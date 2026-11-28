@@ -143,6 +143,7 @@ add_library(biyos_internal STATIC
     io/utils/records.cpp
     io/utils/refuse.cpp
     io/utils/report.cpp
+    linalg/sparse/matrix.cpp
     linalg/sparse/pattern.cpp
     model/compare/compare.cpp
     model/compare/fields.cpp
