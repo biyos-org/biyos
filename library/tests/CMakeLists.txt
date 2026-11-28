@@ -188,6 +188,7 @@ target_include_directories(test_io PRIVATE io/mps/utils io/native/utils io/nl/ut
 target_link_libraries(test_io PRIVATE biyos_internal)
 
 biyos_add_test(test_linalg
+    linalg/test_block.cpp
     linalg/test_matrix.cpp
     linalg/test_pattern.cpp
     linalg/test_permutation.cpp)
