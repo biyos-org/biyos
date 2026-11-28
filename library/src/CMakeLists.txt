@@ -145,6 +145,7 @@ add_library(biyos_internal STATIC
     io/utils/report.cpp
     linalg/sparse/matrix.cpp
     linalg/sparse/pattern.cpp
+    linalg/sparse/permutation.cpp
     model/compare/compare.cpp
     model/compare/fields.cpp
     model/compare/match.cpp
