@@ -17,6 +17,7 @@ from biyos import (
     Objective,
     Objectives,
     ObjectiveSense,
+    SpecialOrderedSet,
     SpecialOrderedSetKind,
     SpecialOrderedSets,
     Variable,
@@ -304,6 +305,9 @@ def indicators(mdl: Model) -> None:
 
 def others(mdl: Model) -> None:
     assert_type(mdl.same(mdl), bool)
+    sos = SpecialOrderedSetKind.ONE
+    assert_type(mdl.addsos(sos, var=flat, coef=reals), SpecialOrderedSet)
+    assert_type(mdl.addsos([sos], [2], flat), SpecialOrderedSets)
     assert_type(mdl.addccon(one, one, real, real), Complement)
     assert_type(mdl.addccon(flat, flat, ub=reals), Complements)
     mdl.setsosname(one, name)
@@ -336,6 +340,8 @@ def others(mdl: Model) -> None:
     assert_type(mdl.getcconname(one), Label)
     assert_type(mdl.getcconname(flat), Labels)
     mdl.setsosname(one, names)  # type: ignore[call-overload]
+    mdl.addsos(sos, [2], flat)  # type: ignore[call-overload]
+    mdl.addsos([sos], var=flat)  # type: ignore[call-overload]
     mdl.setconetol(one, reals)  # type: ignore[call-overload]
     mdl.setconetol(flat, real)  # type: ignore[call-overload]
     mdl.setconename(one, names)  # type: ignore[call-overload]

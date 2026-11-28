@@ -327,6 +327,12 @@ def _total(counts: Array[c_offset] | None) -> Offset:
     return sum(counts)
 
 
+def _length(name: str, count: object, members: Sized) -> list[Offset]:
+    if count is not None:
+        raise TypeError(f"{name} must be omitted with one knd")
+    return [len(members)]
+
+
 def _bounded(con: Logical, made: Made) -> tuple[Operand, Real, Real]:
     if isinstance(con, Comparison):
         con._refuse_open()
@@ -4224,13 +4230,31 @@ class Model:
         """
         return self._delete("BIYOS_delind", Indicators, ind)
 
+    @overload
+    def addsos(
+        self,
+        knd: SpecialOrderedSetKind,
+        *,
+        var: Many[Variable, Variables],
+        coef: Sequence[Real] | None = None,
+    ) -> SpecialOrderedSet: ...
+
+    @overload
     def addsos(
         self,
         knd: Sequence[SpecialOrderedSetKind],
         cnt: Sequence[Offset],
-        var: Sequence[Index | Variable] | Variables,
+        var: Many[Variable, Variables],
         coef: Sequence[Real] | None = None,
-    ) -> SpecialOrderedSets:
+    ) -> SpecialOrderedSets: ...
+
+    def addsos(
+        self,
+        knd: SpecialOrderedSetKind | Sequence[SpecialOrderedSetKind],
+        cnt: Sequence[Offset] | None = None,
+        var: Many[Variable, Variables] | None = None,
+        coef: Sequence[Real] | None = None,
+    ) -> SpecialOrderedSet | SpecialOrderedSets:
         """Add special ordered sets after the last one.
 
         The set ``k`` holds the ``cnt[k]`` members that follow those of set
@@ -4242,7 +4266,9 @@ class Model:
         Parameters
         ----------
         knd
-            The kind of each new set.
+            The kind of each new set. With one kind, ``cnt`` is omitted and
+            one set of every member given is added, as in
+            ``addsos(SpecialOrderedSetKind.ONE, var=x)``.
         cnt
             The number of members of each new set, none negative.
         var
@@ -4255,24 +4281,27 @@ class Model:
         Returns
         -------
         sets
-            The new sets.
+            The new sets, or the new set for one kind.
 
         See Also
         --------
         BIYOS_addsos
         """
+        one, n = counted(knd)
+        if one:
+            cnt = _length("cnt", cnt, sequence("var", var))
         if cnt is None:
             raise TypeError("cnt must be a sequence of int, not NoneType")
-        n = len(knd)
         sizes = counts("cnt", cnt, n)
         size = _total(sizes)
         arrays = (
-            ints("knd", knd, n),
+            ints("knd", knd, n, one),
             sizes,
             indices_of(self, Variables, "var", var, size),
             doubles("coef", coef, size),
         )
-        return self._added(SpecialOrderedSets, lib.BIYOS_addsos, n, *arrays)
+        block = self._added(SpecialOrderedSets, lib.BIYOS_addsos, n, *arrays)
+        return block[0] if one else block
 
     def getnsos(self) -> Index:
         """Return the number of special ordered sets.
