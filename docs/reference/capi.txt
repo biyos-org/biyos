@@ -911,8 +911,8 @@ since 0.1.0
 
 group functions Functions
 text A function of the variables $x$ is $f(x) = c + \sum_j a_j x_j + \sum_{i \le j} q_{ij} x_i x_j + \varphi(x)$: a constant, linear terms, quadratic terms and a nonlinear part. The nonlinear part is the function's expression ([Expressions](#sec-capi-expressions)) plus the part of every callback that covers it ([Callbacks](#sec-capi-callbacks)), and is zero when it has neither. Constraints, objectives, indicators, cones and complements refer to functions by index, so one function may serve several of them. A function's constant must be finite.
-text The terms of many functions travel in compressed form, as three arrays. `cnt` holds one count per function, and `var` and `coef` a variable and its coefficient for each term: the terms of function `j` follow those of function `j - 1`, `cnt[j]` of them. So no count is negative, and the counts add up to the number of terms. A count of entries or a number of terms is a `BIYOS_offset`.
-text A reader of terms writes into arrays the caller gives: `cap` is the number of terms the arrays hold, and a call whose terms do not fit is refused. Each reader has a count reader that gives the number of terms first. A null array is skipped.
+text The terms of many functions travel in compressed form, as three arrays. `cnt` holds one count per function, and `var` and `coef` a variable and its coefficient for each term: the `cnt[j]` terms of function `j` follow those of function `j - 1`. No count is negative, and the counts add up to the number of terms. A count of entries or a number of terms is a `BIYOS_offset`.
+text A reader of terms writes into the caller's arrays: `cap` is the number of terms they hold, and a call whose terms do not fit is refused. Each reader has a count reader that gives the number of terms first. A null array is skipped.
 
 function BIYOS_addfun
 summary Add functions after the last one, each with the constant 0 and no terms.
@@ -922,7 +922,7 @@ param pos out Receives the index of the first new function; skipped when null.
 return `BIYOS_OK` once the functions are added.
 error BIYOS_ERR_BADARG `n` is negative.
 error BIYOS_ERR_NOMEMORY The model would hold more than 2147483647 functions.
-note The constants and terms follow through `BIYOS_setcstrg`, `BIYOS_addrlintermrg` and `BIYOS_addquadtermrg`, or their list forms.
+note Set the constants and terms with `BIYOS_setcstrg`, `BIYOS_addrlintermrg` and `BIYOS_addquadtermrg`, or their list forms.
 see BIYOS_setcstsp BIYOS_addlinterm BIYOS_addquadterm
 since 0.1.0
 
@@ -982,7 +982,7 @@ param end in In the `rg` form, one past the last function to delete.
 param n in In the `sp` form, the number of functions to delete.
 param fun in In the `sp` form, the functions to delete, in any order; may be null when `n` is 0.
 param map out Receives one entry for each function the model held before the call: entry `i` is the new index of function `i`, or -1 when it is deleted; skipped when null.
-return `BIYOS_OK` once the functions are deleted. The others keep their order, their data and their names, and are numbered from 0 again; each record and callback that uses one refers to it by its new index.
+return `BIYOS_OK` once the functions are deleted. The others keep their order, data and names and are numbered from 0 again; each record and callback that uses one refers to it by its new index.
 error BIYOS_ERR_BADARG `n` or `beg` is negative, `end` is less than `beg`, an index is not that of a function, a function is listed more than once, with a message such as `invalid argument: argument 'fun': function 1 is repeated`, or the range ends past the last function.
 error BIYOS_ERR_INUSE A function to delete is used by a constraint, an objective, an indicator, a cone, a complement or a callback, with a message that names one use, such as `in use: function 4: used by constraint 2`.
 note A deleted function's name, constant, terms and expression go with it; the nodes of the expression stay in the model with their ids. Once the call succeeds, a pointer read earlier with `BIYOS_getfunnamesp` is no longer valid.
@@ -996,12 +996,12 @@ param mdl in The model.
 param beg in In the `rg` form, the first function of the range.
 param end in In the `rg` form, one past the last function of the range.
 param n in In the `sp` form, the number of entries.
-param fun in In the `sp` form, the function of each entry; may be null only when there are no entries.
+param fun in In the `sp` form, the function of each entry; may be null when `n` is 0.
 return `BIYOS_OK` once each function given has the constant 0, no linear or quadratic term and no expression. A function listed more than once is emptied once.
 error BIYOS_ERR_BADARG `n` or `beg` is negative, `end` is less than `beg`, a function is not one of the model or the range ends past the last function.
-note The constraints and objectives that use a function keep using it. Its expression's nodes stay in the graph, and other functions that share them keep them.
-note An expression's linear and quadratic parts join the function's own, and nothing tells them apart afterwards, so no call takes an expression back from a function: the function is emptied and built again.
-note A call moves the terms of every function from the lowest one it lists on, so many functions are best emptied in one call.
+note The constraints and objectives that use a function keep using it. Its expression's nodes stay in the graph, and other functions sharing them keep them.
+note An expression's linear and quadratic parts join the function's own and cannot be told apart afterwards, so no call takes an expression back from a function: the function is emptied and built again.
+note A call moves the terms of every function from the lowest it lists on, so empty many functions in one call.
 see BIYOS_attachexprsp BIYOS_addfun
 since 0.1.0
 
@@ -1015,7 +1015,7 @@ param fun in In the `sp` form, the function of each entry; may be null when `n` 
 param name in The new name of each, which the model copies; may be null only when there are no entries, and no entry may be null.
 return `BIYOS_OK` once the names are set.
 error BIYOS_ERR_BADARG `n` or `beg` is negative, `end` is less than `beg`, an index is not that of a function, the range ends past the last function, an entry of `name` is null, or a name is empty or not well-formed UTF-8.
-note A function may appear more than once and several functions may hold one name, as in `BIYOS_setvarnamesp`. Once the call succeeds, a pointer read earlier with `BIYOS_getfunnamesp` for a function it lists is no longer valid.
+note A function may appear more than once, as in `BIYOS_setvarbndsp`. Once the call succeeds, a pointer read earlier with `BIYOS_getfunnamesp` for a function it lists is no longer valid.
 see BIYOS_getfunnamesp BIYOS_findfun BIYOS_delfunnamesp
 since 0.1.0
 
@@ -1029,7 +1029,7 @@ param fun in In the `sp` form, the function of each entry, in any order and any 
 param name out Entry `j` receives the name of function `fun[j]` or `beg + j`, or an empty string when it has none; skipped when null.
 return `BIYOS_OK` once the array is written.
 error BIYOS_ERR_BADARG `n` or `beg` is negative, `end` is less than `beg`, an index is not that of a function or the range ends past the last function.
-note Each pointer stays valid as in `BIYOS_getvarnamesp`: until a call that sets or removes names of functions and lists that function succeeds, a call that deletes functions succeeds, or the model is freed.
+note Each pointer stays valid as in `BIYOS_getvarnamesp`, for functions.
 see BIYOS_setfunnamesp BIYOS_findfun
 since 0.1.0
 
