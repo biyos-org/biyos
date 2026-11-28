@@ -464,8 +464,8 @@ see BIYOS_delmdlopt BIYOS_delenvopt
 since 0.1.0
 
 group events Events
-text biyos writes nothing to standard output or standard error. It reports through events, and a caller reads them by adding a hook on one kind of event at a lowest level. The hook then receives every event of that kind at that level or a more severe one. The hooks of an environment receive an event in the order they were added, and an event no hook wants is not built. They run one at a time: an event sent from one thread waits while a hook runs for another. A model may have hooks of its own, which receive the events of calls on that model alone, in the order they were added and before the hooks of its environment. They too run one at a time, but beside the hooks of other models and of the environment. Each event biyos sends is listed in [Events biyos sends](#sec-capi-sent).
-text While a hook runs, whether it belongs to the environment or to one of its models, the environment delivers an event and is read-only to the hook's thread. The hook may read options, the last error, the event and the models made on the environment. Every call that would change the environment, setting or dropping one of its options, adding or removing a hook, creating a model on it or freeing it, fails with `BIYOS_ERR_BADARG` and the message `invalid argument: environment: is read-only while delivering an event`, and every call that would change, evaluate or free a model made on it or read its derivative patterns fails with `invalid argument: model: is read-only while delivering an event`. Such a failure keeps its message but sends no event, and once the hook returns the last error is again what it was before the hook ran.
+text biyos writes nothing to standard output or standard error. It reports through events. A caller adds a hook on one kind of event at a lowest level, and the hook receives every event of that kind at that level or a more severe one. The hooks of an environment receive an event in the order they were added, and an event no hook wants is not built. They run one at a time: an event sent from one thread waits while a hook runs for another. A model may have its own hooks, which receive the events of calls on that model alone, in the order added and before the environment's hooks. They too run one at a time, but beside the hooks of other models and of the environment. [Events biyos sends](#sec-capi-sent) lists each event.
+text While a hook runs, the environment's or a model's, the environment delivers an event and is read-only to the hook's thread. The hook may read options, the last error, the event and the models made on the environment. A call that would change the environment (set or drop one of its options, add or remove a hook, create a model on it or free it) fails with `BIYOS_ERR_BADARG` and the message `invalid argument: environment: is read-only while delivering an event`. A call that would change, evaluate or free a model made on it, or read its derivative patterns, fails with `invalid argument: model: is read-only while delivering an event`. Such a failure keeps its message but sends no event. Once the hook returns, the last error is again what it was before the hook ran.
 
 table Event kinds
 value BIYOS_EVTKND_MSG A message: a level, the module that sent it, a text and fields.
@@ -491,7 +491,6 @@ param idx out Receives the id of the hook.
 return `BIYOS_OK`, with the id in `*idx`. Ids count from 1 in each environment and are never reused.
 error BIYOS_ERR_BADARG `knd` or `lvl` is unknown.
 error BIYOS_ERR_NOMEMORY The environment has given out 2147483646 ids.
-note A failed call adds nothing.
 see BIYOS_delenvhook BIYOS_hook
 since 0.1.0
 
@@ -515,8 +514,7 @@ param idx out Receives the id of the hook.
 return `BIYOS_OK`, with the id in `*idx`. Ids count from 1 in each model and are never reused.
 error BIYOS_ERR_BADARG `knd` or `lvl` is unknown.
 error BIYOS_ERR_NOMEMORY The model has given out 2147483646 ids.
-note The hook receives every event of a call on `mdl`, its error message, warnings, failed checks and spans, before the hooks of its environment receive it, and the events of no other call. `BIYOS_newmdl`, `BIYOS_readmdl` and `BIYOS_readrepro` are calls on the environment. `BIYOS_copymdl` is a call on its source, so a copy into another environment sends nothing there, and `BIYOS_cmpmdl` is a call on `a`. A copy made by `BIYOS_copymdl` has none of the hooks of its source.
-note A failed call adds nothing.
+note The hook receives every event of a call on `mdl` (its error message, warnings, failed checks and spans) before the hooks of its environment, and no event of another call. `BIYOS_newmdl`, `BIYOS_readmdl` and `BIYOS_readrepro` are calls on the environment. `BIYOS_copymdl` is a call on its source, so a copy into another environment sends nothing there, and `BIYOS_cmpmdl` is a call on `a`. A copy made by `BIYOS_copymdl` has none of the hooks of its source.
 see BIYOS_delmdlhook BIYOS_addenvhook BIYOS_hook
 since 0.1.0
 
