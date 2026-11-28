@@ -2228,8 +2228,8 @@ see BIYOS_setconenamesp
 since 0.1.0
 
 group complements Complements
-text A complement `lb <= f1(x) <= ub ⊥ f2(x)` pairs two functions of the model: `f1` is bounded, and the sign of `f2` follows where `f1` lies. One of three cases holds: `f1(x) = lb` and `f2(x) >= 0`, `f1(x) = ub` and `f2(x) <= 0`, or `lb < f1(x) < ub` and `f2(x) = 0`. The classical `0 <= f1(x) ⊥ f2(x) >= 0` is the case of the bounds 0 and `BIYOS_INF`, and the mixed complementarity of GAMS and PATH the case where `f1` is one variable. A complement holds the indices of its two functions and two bounds, numbered from 0 in a table of their own. Its bounds follow the rule of a constraint's, and both infinite state `f2(x) = 0`. Its functions stay shared: a function may appear in any number of complements, as both functions of one, and beside constraints and objectives. The bounds of a variable inside `f1` stay and hold beside the complement.
-text A complement may hold its own absolute and relative tolerance, each finite and at least 0, which stand for the options `feastol_abs` and `feastol_rel` for that complement alone. It holds none until `BIYOS_setccontolsp` sets them, and `BIYOS_delccontolsp` returns it to the options. No call solves a model yet.
+text A complement `lb <= f1(x) <= ub ⊥ f2(x)` pairs two functions of the model: `f1` is bounded, and the sign of `f2` follows where `f1` lies. One of three cases holds: `f1(x) = lb` and `f2(x) >= 0`, `f1(x) = ub` and `f2(x) <= 0`, or `lb < f1(x) < ub` and `f2(x) = 0`. The classical `0 <= f1(x) ⊥ f2(x) >= 0` is the case of the bounds 0 and `BIYOS_INF`, and the mixed complementarity of GAMS and PATH the case where `f1` is one variable. A complement holds the indices of its two functions and two bounds. Its bounds follow the rule of a constraint's, and both infinite state `f2(x) = 0`. A function may appear in any number of complements, as both functions of one, and beside constraints and objectives. The bounds of a variable inside `f1` still hold beside the complement.
+text A complement may hold its own absolute and relative tolerance, each finite and at least 0, in place of the options `feastol_abs` and `feastol_rel` for that complement alone. It holds none until `BIYOS_setccontolsp` sets them; `BIYOS_delccontolsp` returns it to the options. No call solves a model yet.
 
 function BIYOS_addccon
 summary Add complements after the last one.
@@ -2350,7 +2350,7 @@ param end in In the `rg` form, one past the last complement to delete.
 param n in In the `sp` form, the number of complements to delete.
 param ccon in In the `sp` form, the complements to delete, in any order; may be null when `n` is 0.
 param map out Receives one entry for each complement the model held before the call: entry `i` is the new index of complement `i`, or -1 when it is deleted; skipped when null.
-return `BIYOS_OK` once the complements are deleted. The others keep their order, their data and their names, and are numbered from 0 again.
+return `BIYOS_OK` once the complements are deleted. The others keep their order, data and names and are numbered from 0 again.
 error BIYOS_ERR_BADARG `n` or `beg` is negative, `end` is less than `beg`, an index is not that of a complement, a complement is listed more than once, with a message such as `invalid argument: argument 'ccon': complement 1 is repeated`, or the range ends past the last complement.
 note A deleted complement's name and tolerances go with it; the functions stay in the model. Once the call succeeds, a pointer read earlier with `BIYOS_getcconnamesp` is no longer valid.
 note The call sends the span `delete` from module `model` ([Events biyos sends](#sec-capi-sent)).
@@ -2367,7 +2367,7 @@ param ccon in In the `sp` form, the complement of each entry; may be null when `
 param name in The new name of each, which the model copies; may be null only when there are no entries, and no entry may be null.
 return `BIYOS_OK` once the names are set.
 error BIYOS_ERR_BADARG `n` or `beg` is negative, `end` is less than `beg`, an index is not that of a complement, the range ends past the last complement, an entry of `name` is null, or a name is empty or not well-formed UTF-8.
-note A complement may appear more than once and several complements may hold one name, as in `BIYOS_setvarnamesp`. Once the call succeeds, a pointer read earlier with `BIYOS_getcconnamesp` for a complement it lists is no longer valid.
+note A complement may appear more than once, as in `BIYOS_setvarbndsp`. Once the call succeeds, a pointer read earlier with `BIYOS_getcconnamesp` for a complement it lists is no longer valid.
 see BIYOS_getcconnamesp BIYOS_findccon BIYOS_delcconnamesp
 since 0.1.0
 
@@ -2381,7 +2381,7 @@ param ccon in In the `sp` form, the complement of each entry, in any order and a
 param name out Entry `j` receives the name of complement `ccon[j]` or `beg + j`, or an empty string when it has none; skipped when null.
 return `BIYOS_OK` once the array is written.
 error BIYOS_ERR_BADARG `n` or `beg` is negative, `end` is less than `beg`, an index is not that of a complement or the range ends past the last complement.
-note Each pointer stays valid as in `BIYOS_getvarnamesp`: until a call that sets or removes names of complements and lists that complement succeeds, a call that deletes complements succeeds, or the model is freed.
+note Each pointer stays valid as in `BIYOS_getvarnamesp`, for complements.
 see BIYOS_setcconnamesp BIYOS_findccon
 since 0.1.0
 
