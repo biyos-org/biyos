@@ -47,6 +47,7 @@ A sequence beside one index raises `TypeError`. One value beside several applies
 
 ```python
 model.setvarbnd(x, 0.0, 1.0)       # every variable of x
+z = model.addvar(3, ub=2.0)        # three variables bounded by 2
 ```
 
 Each reader that takes one index has a `typing.overload`, so a type checker reads one value for one index and lists for several.

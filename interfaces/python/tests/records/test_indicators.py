@@ -70,6 +70,24 @@ def test_one_list(model):
     assert model.getnind() == 0
 
 
+def test_shared(model):
+    x = model.addvar(2, BINARY)
+    f = model.addfun(1)
+    model.addind(x, 1, f[0], 0.0, 4.0)
+    model.addind(x, [1] * 2, [f[0]] * 2, [0.0] * 2, [4.0] * 2)
+    assert indexed(model.getind([0, 1])) == indexed(model.getind([2, 3]))
+
+
+def test_shared_refused(model):
+    x = model.addvar(2, BINARY)
+    model.addfun(1)
+    with pytest.raises(ValueError, match="^val has length 1, not 2"):
+        model.addind(x, [1], 0)
+    with pytest.raises(TypeError, match="^lb must be a number, not str"):
+        model.addind(x, 1, 0, "0")
+    assert model.getnind() == 0
+
+
 def test_range(model):
     add_sample(model)
     found = indexed(model.getind(range(1, 3)))

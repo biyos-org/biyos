@@ -930,9 +930,9 @@ class Model:
     def addvar(
         self,
         n: Index,
-        knd: Sequence[VariableKind] | None = None,
-        lb: Sequence[Real] | None = None,
-        ub: Sequence[Real] | None = None,
+        knd: VariableKind | Sequence[VariableKind] | None = None,
+        lb: Real | Sequence[Real] | None = None,
+        ub: Real | Sequence[Real] | None = None,
     ) -> Variables: ...
 
     def addvar(
@@ -949,6 +949,7 @@ class Model:
         n
             The number of variables to add. Omitted, one variable is added
             and each other argument is a scalar, as in ``addvar(lb=0.0)``.
+            Given, a scalar applies to each, as in ``addvar(3, ub=2.0)``.
         knd
             The kind of each, continuous by default.
         lb, ub
@@ -2809,8 +2810,8 @@ class Model:
         fun: Many[Function, Functions]
         | Sequence[Expression | Variable]
         | Sequence[Comparison | Condition],
-        lb: Sequence[Real] | None = None,
-        ub: Sequence[Real] | None = None,
+        lb: Real | Sequence[Real] | None = None,
+        ub: Real | Sequence[Real] | None = None,
     ) -> Constraints: ...
 
     def addcon(
@@ -2845,7 +2846,8 @@ class Model:
             ``x[0] * x[1]``, or comparisons and conditions such as
             ``x[0] * x[1] <= 3`` and ``(x[0] <= 1) | (x[1] >= 2)``. With one
             index, view, expression, variable, comparison or condition, each
-            other argument is a scalar.
+            other argument is a scalar. With several, a scalar applies to
+            each.
         lb, ub
             The bounds of each, unbounded by default. None with comparisons
             and conditions.
@@ -3264,9 +3266,9 @@ class Model:
     def addobj(
         self,
         fun: Many[Function, Functions] | Sequence[Expression | Variable],
-        sense: Sequence[ObjectiveSense] | None = None,
-        prio: Sequence[int] | None = None,
-        coef: Sequence[Real] | None = None,
+        sense: ObjectiveSense | Sequence[ObjectiveSense] | None = None,
+        prio: int | Sequence[int] | None = None,
+        coef: Real | Sequence[Real] | None = None,
     ) -> Objectives: ...
 
     def addobj(
@@ -3297,7 +3299,8 @@ class Model:
             The function each new objective optimizes, or expressions such
             as ``x[0] + biyos.exp(x[1])``. With one index, view, expression
             or variable, each other argument is a scalar, as in
-            ``addobj(x[0] + x[1], ObjectiveSense.MAXIMIZE)``.
+            ``addobj(x[0] + x[1], ObjectiveSense.MAXIMIZE)``. With several, a
+            scalar applies to each.
         sense
             Whether each is minimized or maximized, minimized by default.
         prio
@@ -3836,10 +3839,10 @@ class Model:
     def addind(
         self,
         var: Many[Variable, Variables],
-        val: Sequence[int],
-        fun: Many[Function, Functions],
-        lb: Sequence[Real] | None = None,
-        ub: Sequence[Real] | None = None,
+        val: int | Sequence[int],
+        fun: Selection[Function, Functions],
+        lb: Real | Sequence[Real] | None = None,
+        ub: Real | Sequence[Real] | None = None,
     ) -> Indicators: ...
 
     def addind(
@@ -3862,7 +3865,8 @@ class Model:
         var
             The binary variable that switches each new indicator on. With one
             index or view, each other argument is a scalar, as in
-            ``addind(x[0], 1, 0, ub=5.0)``.
+            ``addind(x[0], 1, 0, ub=5.0)``. With several, a scalar applies to
+            each.
         val
             The value of each variable that switches its indicator on, 0 or
             1, as many as ``var``.
@@ -5161,9 +5165,9 @@ class Model:
     def addccon(
         self,
         fun1: Many[Function, Functions],
-        fun2: Many[Function, Functions],
-        lb: Sequence[Real] | None = None,
-        ub: Sequence[Real] | None = None,
+        fun2: Selection[Function, Functions],
+        lb: Real | Sequence[Real] | None = None,
+        ub: Real | Sequence[Real] | None = None,
     ) -> Complements: ...
 
     def addccon(
@@ -5185,7 +5189,7 @@ class Model:
         fun1
             The bounded function ``f1`` of each new complement. With one
             index or view, each other argument is a scalar, as in
-            ``addccon(0, 1, ub=1.0)``.
+            ``addccon(0, 1, ub=1.0)``. With several, a scalar applies to each.
         fun2
             The function ``f2`` complementary to it, as many as
             ``fun1``.

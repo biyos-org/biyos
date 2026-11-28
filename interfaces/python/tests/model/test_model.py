@@ -547,6 +547,21 @@ def test_one_list(model):
     assert model.getnvar() == 0
 
 
+def test_shared(model):
+    kind = VariableKind.INTEGER
+    model.addvar(2, kind, -1.0, 4.0)
+    model.addvar(2, [kind] * 2, [-1.0] * 2, [4.0] * 2)
+    assert model.getvar([0, 1]) == model.getvar([2, 3])
+
+
+def test_shared_refused(model):
+    with pytest.raises(ValueError, match="^lb has length 1, not 2"):
+        model.addvar(2, lb=[0.0])
+    with pytest.raises(TypeError, match="^lb must be a number, not str"):
+        model.addvar(2, lb="0")
+    assert model.getnvar() == 0
+
+
 def test_sequences(model):
     read_only = memoryview(array.array("d", [4.0, 5.0]).tobytes()).cast("d")
     model.addvar(2, (1, 3), range(2), array.array("d", [2.0, 3.0]))

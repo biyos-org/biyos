@@ -114,6 +114,12 @@ def test_one_refused(model):
     assert model.getnpwl() == 0
 
 
+def test_members(model):
+    with pytest.raises(TypeError, match="^y must be a sequence, not float"):
+        model.addpwl([2, 2], [0.0, 1.0] * 2, 0.0)
+    assert model.getnpwl() == 0
+
+
 def test_block(model):
     model.addpwl([2], [0.0, 1.0], [0.0, 1.0])
     p = model.addpwl([2, 2, 2], [0.0, 1.0] * 3, [1.0, 0.0] * 3)

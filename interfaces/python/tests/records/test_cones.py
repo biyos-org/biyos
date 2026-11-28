@@ -134,6 +134,16 @@ def test_one_refused(model):
     assert model.getncone() == 0
 
 
+def test_members(model):
+    model.addfun(2)
+    kinds = [ConeKind.NONNEGATIVE] * 2
+    with pytest.raises(TypeError, match="^fun must be a sequence, not int"):
+        model.addcone(kinds, [1, 1], 0)
+    with pytest.raises(TypeError, match="^prm must be a sequence, not float"):
+        model.addcone(kinds, [1, 1], [0, 1], [0, 0], 1.0)
+    assert model.getncone() == 0
+
+
 def test_block(model):
     model.addcone([ConeKind.NONNEGATIVE], [1], [0])
     c = add_sample(model)

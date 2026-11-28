@@ -113,6 +113,15 @@ def test_one_refused(model):
     assert model.getnsos() == 0
 
 
+def test_members(model):
+    model.addvar(2)
+    with pytest.raises(TypeError, match="^var must be a sequence, not int"):
+        model.addsos([ONE, ONE], [1, 1], 0)
+    with pytest.raises(TypeError, match="^coef must be a sequence, not float"):
+        model.addsos([ONE, ONE], [1, 1], [0, 1], 1.0)
+    assert model.getnsos() == 0
+
+
 def test_block(model):
     model.addsos([ONE, ONE], [0, 0], [])
     s = model.addsos([TWO] * 3, [1, 1, 1], [0, 1, 2])

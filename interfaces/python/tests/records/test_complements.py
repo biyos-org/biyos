@@ -67,6 +67,22 @@ def test_one_list(model):
     assert model.getnccon() == 0
 
 
+def test_shared(model):
+    f = model.addfun(3)
+    model.addccon(f[:2], f[2], 0.0, 1.0)
+    model.addccon(f[:2], [f[2]] * 2, [0.0] * 2, [1.0] * 2)
+    assert indexed(model.getccon([0, 1])) == indexed(model.getccon([2, 3]))
+
+
+def test_shared_refused(model):
+    f = model.addfun(3)
+    with pytest.raises(ValueError, match="^ub has length 3, not 2"):
+        model.addccon(f[:2], 2, ub=[1.0] * 3)
+    with pytest.raises(TypeError, match="^lb must be a number, not str"):
+        model.addccon(f[:2], 2, "0")
+    assert model.getnccon() == 0
+
+
 def test_range(model):
     add_sample(model)
     found = indexed(model.getccon(range(1, 3)))
