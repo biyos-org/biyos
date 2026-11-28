@@ -8,7 +8,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from run import Instance, parse_list, run
+from run import CHECKS, Instance, parse_list, run
 
 TOOL = """
 import os
@@ -72,7 +72,8 @@ class RunTest(unittest.TestCase):
     def records(self, *instances, limit=LIMIT):
         tool = [sys.executable, "-I", "-c", TOOL]
         with contextlib.redirect_stdout(io.StringIO()):
-            run(instances, self.cache, tool, self.record, limit, STAMP)
+            check = CHECKS["roundtrip"]
+            run(instances, self.cache, tool, check, self.record, limit, STAMP)
         lines = self.record.read_text().splitlines()
         return [json.loads(line) for line in lines]
 

@@ -19,9 +19,23 @@ CHUNK = 1 << 20
 FETCH_SECONDS = 300
 LIMIT_SECONDS = 600.0
 FAILURES = (OSError, ValueError, EOFError, zlib.error, HTTPException)
-OUTCOMES = {0: "same", 1: "differs", 2: "error", 3: "unwritable"}
-PHASES = ("read", "write", "reread")
 FORMS = ("", "fixed", "nl")
+
+
+@dataclass(frozen=True)
+class Check:
+    outcomes: dict
+    phases: tuple
+    scratch: bool
+
+
+CHECKS = {
+    "roundtrip": Check(
+        {0: "same", 1: "differs", 2: "error", 3: "unwritable"},
+        ("read", "write", "reread"),
+        True,
+    ),
+}
 
 
 @dataclass(frozen=True)
@@ -96,11 +110,11 @@ def last_line(text):
     return lines[-1] if lines else ""
 
 
-def timings(output):
+def timings(output, phases):
     times = {}
     for line in output.splitlines():
         fields = line.split()
-        if len(fields) == 2 and fields[0] in PHASES:
+        if len(fields) == 2 and fields[0] in phases:
             times[fields[0]] = float(fields[1])
     return times
 
@@ -111,21 +125,18 @@ def failure_of(done):
     return f"{code}: {reason}" if reason else code
 
 
-def judged(done):
-    outcome = OUTCOMES.get(done.returncode, "crash")
-    timed = outcome in ("same", "differs", "unwritable")
-    times = timings(done.stdout) if timed else {}
-    if outcome in ("differs", "unwritable"):
-        detail = last_line(done.stdout)
-    elif outcome == "same":
-        detail = ""
-    else:
-        detail = failure_of(done)
+def judged(done, check):
+    outcome = check.outcomes.get(done.returncode, "crash")
+    if outcome in ("error", "crash"):
+        return outcome, {}, failure_of(done)
+    times = timings(done.stdout, check.phases)
+    detail = last_line(done.stdout) if done.returncode else ""
     return outcome, times, detail
 
 
-def round_trip(tool, source, scratch, limit, form):
-    command = [*tool, str(source), str(scratch), *([form] if form else [])]
+def measured(tool, check, source, scratch, limit, form):
+    written = [str(scratch)] if check.scratch else []
+    command = [*tool, str(source), *written, *([form] if form else [])]
     start = time.monotonic()
     try:
         done = subprocess.run(
@@ -137,12 +148,12 @@ def round_trip(tool, source, scratch, limit, form):
         )
     except subprocess.TimeoutExpired:
         return "timeout", {"wall": limit}, f"over {limit} s"
-    outcome, times, detail = judged(done)
+    outcome, times, detail = judged(done, check)
     times["wall"] = time.monotonic() - start
     return outcome, times, detail
 
 
-def attempt(instance, cache, tool, limit):
+def attempt(instance, cache, tool, check, limit):
     with tempfile.TemporaryDirectory(dir=cache) as name:
         folder = Path(name)
         try:
@@ -150,7 +161,7 @@ def attempt(instance, cache, tool, limit):
         except FAILURES as error:
             return "refused", {}, str(error)
         scratch = folder / "written"
-        return round_trip(tool, source, scratch, limit, instance.form)
+        return measured(tool, check, source, scratch, limit, instance.form)
 
 
 def record_of(instance, outcome, times, detail, stamp):
@@ -164,10 +175,12 @@ def record_of(instance, outcome, times, detail, stamp):
     }
 
 
-def run(instances, cache, tool, record, limit, stamp):
+def run(instances, cache, tool, check, record, limit, stamp):
     with record.open("a") as file:
         for instance in instances:
-            outcome, times, detail = attempt(instance, cache, tool, limit)
+            outcome, times, detail = attempt(
+                instance, cache, tool, check, limit
+            )
             entry = record_of(instance, outcome, times, detail, stamp)
             file.write(json.dumps(entry) + "\n")
             file.flush()
@@ -221,6 +234,7 @@ def main():
         chosen(instances, given.only),
         given.cache,
         given.tool,
+        CHECKS["roundtrip"],
         given.record,
         given.limit,
         {"commit": commit_of(given.repository), "machine": machine_of()},
