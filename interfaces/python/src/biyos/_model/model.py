@@ -338,14 +338,12 @@ def _bounded(con: Logical, made: Made) -> tuple[Operand, Real, Real]:
 class Model:
     """A model of a problem, made on an environment.
 
-    The model keeps its environment alive and reports its failures there.
-    It is closed by ``close``, on leaving a ``with`` block, or when its
-    environment is closed. Using it once closed raises ``ValueError``, and
-    closing it again does nothing. Closed during one of its own calls, by a
-    hook or a finalizer, it reads as closed at once and is freed when
-    the call returns, or when the outermost call returns if the call was
-    made from a hook. Closed while its environment delivers an event, it
-    reads as closed at once and is freed when the outermost call returns.
+    The model keeps its environment alive and reports its failures there. It is
+    closed by ``close``, on leaving a ``with`` block, or when its environment is
+    closed. Using it once closed raises ``ValueError``, and closing it again
+    does nothing. Closed by a hook or a finalizer during one of its own calls or
+    while its environment delivers an event, it reads as closed at once and is
+    freed when the outermost call returns.
 
     Parameters
     ----------
@@ -420,12 +418,11 @@ class Model:
     def copy(self, env: Env | None = None) -> "Model":
         """Return a copy of the model, made on an environment.
 
-        The copy holds the same variables, functions, constraints,
-        objectives, indicators, special ordered sets, cones and complements
-        under the same indices and names, and changes apart from the model.
-        It keeps the options set on the model itself and reads every other
-        option from its own environment, on which it reports, like any model
-        made there.
+        The copy holds the same variables, functions, constraints, objectives,
+        indicators, special ordered sets, cones and complements under the same
+        indices and names, and changes independently of the model. It keeps the
+        options set on the model itself, reads every other option from its own
+        environment and reports there.
 
         Parameters
         ----------
@@ -470,9 +467,9 @@ class Model:
         bit, so ``0.0`` and ``-0.0`` differ. Options and hooks are not
         compared. The other model may belong to any environment.
 
-        When the models differ, the call sends the first difference as an
-        info message from module ``model`` to the hooks of the model and of
-        its environment, never to those of ``other``.
+        When the models differ, the first difference goes as an info message
+        from module ``model`` to the hooks of the model and of its environment,
+        never to those of ``other``.
 
         Parameters
         ----------
@@ -588,15 +585,14 @@ class Model:
     def readrepro(cls, env: Env, path: str | PathLike[str]) -> "Model":
         """Read a reproducer: set the options and read the model.
 
-        An option the file gives from the model is set on the model read,
-        one from the environment is set on ``env``, and one at its default,
-        or left out, is unset on ``env``. They are set once the whole file
-        is read, so a failed read leaves ``env`` as it was. The hooks of
-        ``env`` stay. A file written by another version of biyos, and an
-        option this version does not know or has retired, are warning
-        events from module ``io``, with the fields ``file`` and ``line``.
-        Setting a deprecated option sends its usual warning. One at its
-        default is not set, so it sends none.
+        Options the file gives from the model are set on the model read, those
+        from the environment on ``env``, and those at their default or left out
+        are unset on ``env``. They are set once the whole file is read, so a
+        failed read leaves ``env`` as it was. The hooks of ``env`` stay. A file
+        written by another version of biyos, and an option this version does not
+        know or has retired, are warning events from module ``io``, with the
+        fields ``file`` and ``line``. A deprecated option sends its usual
+        warning when set; one at its default is not set and sends none.
 
         Parameters
         ----------
@@ -641,9 +637,9 @@ class Model:
         """Write a reproducer: the options in force and the model.
 
         The file is made or replaced. It holds the version of biyos, every
-        option with its value in force for the model and where it comes
-        from, the model, its environment or the default, then the model in
-        the biyos format. A default is written without its value.
+        option with its value in force for the model and where it comes from
+        (the model, its environment or the default), then the model in the biyos
+        format. A default is written without its value.
 
         Parameters
         ----------
@@ -979,9 +975,8 @@ class Model:
         Parameters
         ----------
         var
-            The variables.
-            An index or a view stands for one variable, and each other argument
-            is then a scalar.
+            The variables. With one index or view, each other argument is a
+            scalar.
         lb, ub
             The new bounds of each; ``None`` leaves that side as it is.
 
@@ -1013,9 +1008,8 @@ class Model:
         Parameters
         ----------
         var
-            The variables, in any order, any of them more than once.
-            An index or a view stands for one variable, and each result is then
-            a scalar.
+            The variables, in any order, any of them more than once. With one
+            index or view, each result is a scalar.
 
         Returns
         -------
@@ -1055,9 +1049,8 @@ class Model:
         Parameters
         ----------
         var
-            The variables.
-            An index or a view stands for one variable, and each other argument
-            is then a scalar.
+            The variables. With one index or view, each other argument is a
+            scalar.
         knd
             The new kind of each.
 
@@ -1086,9 +1079,8 @@ class Model:
         Parameters
         ----------
         var
-            The variables, in any order, any of them more than once.
-            An index or a view stands for one variable, and the result is then a
-            scalar.
+            The variables, in any order, any of them more than once. With one
+            index or view, the result is a scalar.
 
         Returns
         -------
@@ -1128,17 +1120,16 @@ class Model:
     ) -> None:
         """Set the tolerances of variables.
 
-        A variable's tolerances stand for the options ``feastol_abs`` and
-        ``feastol_rel`` for that variable alone: each finite and at least 0. A
-        variable that held none keeps the options for the tolerance not given. A
+        A variable's tolerances override the options ``feastol_abs`` and
+        ``feastol_rel`` for it alone, each finite and at least 0. For a
+        tolerance not given, a variable that held none keeps the option. A
         variable may appear more than once; its entries apply in order.
 
         Parameters
         ----------
         var
-            The variables.
-            An index or a view stands for one variable, and each other argument
-            is then a scalar.
+            The variables. With one index or view, each other argument is a
+            scalar.
         atol, rtol
             The new absolute and relative tolerance of each; ``None``
             leaves that tolerance as it is.
@@ -1176,9 +1167,8 @@ class Model:
         Parameters
         ----------
         var
-            The variables, in any order, any of them more than once.
-            An index or a view stands for one variable, and each result is then
-            a scalar.
+            The variables, in any order, any of them more than once. With one
+            index or view, each result is a scalar.
 
         Returns
         -------
@@ -1251,9 +1241,8 @@ class Model:
         ----------
         var
             The variables, in any order, any of them more than once; every
-            variable by default.
-            An index or a view stands for one variable, and each result is then
-            a scalar.
+            variable by default. With one index or view, each result is a
+            scalar.
 
         Returns
         -------
@@ -1297,9 +1286,8 @@ class Model:
         Parameters
         ----------
         var
-            The variables to name.
-            An index or a view stands for one variable, and each other argument
-            is then a scalar.
+            The variables to name. With one index or view, each other argument
+            is a scalar.
         name
             The new name of each, as many as ``var``.
 
@@ -1338,8 +1326,7 @@ class Model:
         ----------
         var
             The variables to read, in any order, any of them more than once.
-            An index or a view stands for one variable, and the result is then a
-            scalar.
+            With one index or view, the result is a scalar.
 
         Returns
         -------
@@ -1502,9 +1489,8 @@ class Model:
         Parameters
         ----------
         fun
-            The functions.
-            An index or a view stands for one function, and each other argument
-            is then a scalar.
+            The functions. With one index or view, each other argument is a
+            scalar.
         cst
             The value each entry adds to its function's constant, finite;
             ``None`` changes nothing. A constant that would leave the finite
@@ -1538,9 +1524,8 @@ class Model:
         Parameters
         ----------
         fun
-            The functions.
-            An index or a view stands for one function, and each other argument
-            is then a scalar.
+            The functions. With one index or view, each other argument is a
+            scalar.
         cst
             The new constant of each, finite; ``None`` changes nothing.
 
@@ -1564,9 +1549,8 @@ class Model:
         Parameters
         ----------
         fun
-            The functions, in any order, any of them more than once.
-            An index or a view stands for one function, and the result is then a
-            scalar.
+            The functions, in any order, any of them more than once. With one
+            index or view, the result is a scalar.
 
         Returns
         -------
@@ -1598,9 +1582,8 @@ class Model:
         Parameters
         ----------
         fun
-            The functions to name.
-            An index or a view stands for one function, and each other argument
-            is then a scalar.
+            The functions to name. With one index or view, each other argument
+            is a scalar.
         name
             The new name of each, as many as ``fun``.
 
@@ -1627,8 +1610,7 @@ class Model:
         Parameters
         ----------
         fun
-            The functions to read.
-            An index or a view stands for one function, and the result is then a
+            The functions to read. With one index or view, the result is a
             scalar.
 
         Returns
@@ -1848,9 +1830,8 @@ class Model:
     ) -> tuple[Functions, Variables, list[Real]]:
         """Read the linear terms of functions, by function.
 
-        The functions and the variables come as blocks, which raise
-        ``ValueError`` once the model has had a deletion. ``indices`` gives
-        them as lists.
+        Each block raises ``ValueError`` once the model has had a deletion;
+        ``indices`` gives it as a list.
 
         Parameters
         ----------
@@ -1977,9 +1958,8 @@ class Model:
     ) -> tuple[Functions, Variables, list[Real]]:
         """Read the linear terms of variables, by variable.
 
-        The functions and the variables come as blocks, which raise
-        ``ValueError`` once the model has had a deletion. ``indices`` gives
-        them as lists.
+        Each block raises ``ValueError`` once the model has had a deletion;
+        ``indices`` gives it as a list.
 
         Parameters
         ----------
@@ -2139,9 +2119,8 @@ class Model:
     ) -> tuple[Functions, Variables, Variables, list[Real]]:
         """Read the quadratic terms of functions.
 
-        The functions and the variables come as blocks, which raise
-        ``ValueError`` once the model has had a deletion. ``indices`` gives
-        them as lists.
+        Each block raises ``ValueError`` once the model has had a deletion;
+        ``indices`` gives it as a list.
 
         Parameters
         ----------
@@ -2315,9 +2294,8 @@ class Model:
         Parameters
         ----------
         fun
-            The functions that gain an expression, each listed once.
-            An index or a view stands for one function, and each other argument
-            is then a scalar.
+            The functions that gain an expression, each listed once. With one
+            index or view, each other argument is a scalar.
         node
             The node each function gains, by id.
 
@@ -2786,17 +2764,16 @@ class Model:
     ) -> Constraints:
         """Add constraints after the last one, one for each function given.
 
-        An expression or a variable, or a list of them, adds a function for
-        each, holding the expression its constraint bounds, and ``lb`` and
-        ``ub`` bound it: ``addcon(x[0] * x[1], [0], [3])`` keeps the product
-        between 0 and 3, which no single comparison can say. A comparison,
-        or a list of them, adds a function the same way and takes its bounds
-        from the comparison. A condition is a logical constraint: its
-        function holds the condition, valued 0 or 1, with bounds 1 and 1.
-        Every expression goes to the model in one ``addexpr`` call, then
-        ``attachexpr`` splits off its constant, linear and quadratic terms.
-        When the model refuses a later step, the nodes and functions already
-        added stay in it.
+        Each expression or variable, alone or in a list, adds a function holding
+        it, which ``lb`` and ``ub`` bound: ``addcon(x[0] * x[1], [0], [3])``
+        keeps the product between 0 and 3, which no single comparison can say.
+        Each comparison, alone or in a list, adds a function the same way,
+        bounded as the comparison says. A condition is a logical constraint: its
+        function holds the condition, valued 0 or 1, with bounds 1 and 1. Every
+        expression goes to the model in one ``addexpr`` call, then
+        ``attachexpr`` splits off its constant, linear and quadratic terms. When
+        the model refuses a later step, the nodes and functions already added
+        stay in it.
 
         Parameters
         ----------
@@ -2867,9 +2844,8 @@ class Model:
         Parameters
         ----------
         con
-            The constraints.
-            An index or a view stands for one constraint, and each other
-            argument is then a scalar.
+            The constraints. With one index or view, each other argument is a
+            scalar.
         lb, ub
             The new bounds of each; ``None`` leaves that side as it is.
 
@@ -2901,9 +2877,8 @@ class Model:
         Parameters
         ----------
         con
-            The constraints, in any order, any of them more than once.
-            An index or a view stands for one constraint, and each result is
-            then a scalar.
+            The constraints, in any order, any of them more than once. With one
+            index or view, each result is a scalar.
 
         Returns
         -------
@@ -2945,17 +2920,16 @@ class Model:
     ) -> None:
         """Set the tolerances of constraints.
 
-        A constraint's tolerances stand for the options ``feastol_abs`` and
-        ``feastol_rel`` for that constraint alone: each finite and at least 0. A
-        constraint that held none keeps the options for the tolerance not given.
-        A constraint may appear more than once; its entries apply in order.
+        A constraint's tolerances override the options ``feastol_abs`` and
+        ``feastol_rel`` for it alone, each finite and at least 0. For a
+        tolerance not given, a constraint that held none keeps the option. A
+        constraint may appear more than once; its entries apply in order.
 
         Parameters
         ----------
         con
-            The constraints.
-            An index or a view stands for one constraint, and each other
-            argument is then a scalar.
+            The constraints. With one index or view, each other argument is a
+            scalar.
         atol, rtol
             The new absolute and relative tolerance of each; ``None``
             leaves that tolerance as it is.
@@ -2993,9 +2967,8 @@ class Model:
         Parameters
         ----------
         con
-            The constraints, in any order, any of them more than once.
-            An index or a view stands for one constraint, and each result is
-            then a scalar.
+            The constraints, in any order, any of them more than once. With one
+            index or view, each result is a scalar.
 
         Returns
         -------
@@ -3059,16 +3032,15 @@ class Model:
     ) -> tuple[Function, Real, Real] | tuple[Functions, list[Real], list[Real]]:
         """Read the functions and bounds of constraints.
 
-        The functions come as a block, which raises ``ValueError`` once the
-        model has had a deletion. ``indices`` gives them as a list.
+        The block raises ``ValueError`` once the model has had a deletion;
+        ``indices`` gives it as a list.
 
         Parameters
         ----------
         con
             The constraints, in any order, any of them more than once; every
-            constraint by default.
-            An index or a view stands for one constraint, and each result is
-            then a scalar.
+            constraint by default. With one index or view, each result is a
+            scalar.
 
         Returns
         -------
@@ -3107,9 +3079,8 @@ class Model:
         Parameters
         ----------
         con
-            The constraints to name.
-            An index or a view stands for one constraint, and each other
-            argument is then a scalar.
+            The constraints to name. With one index or view, each other argument
+            is a scalar.
         name
             The new name of each, as many as ``con``.
 
@@ -3136,9 +3107,8 @@ class Model:
         Parameters
         ----------
         con
-            The constraints to read.
-            An index or a view stands for one constraint, and the result is then
-            a scalar.
+            The constraints to read. With one index or view, the result is a
+            scalar.
 
         Returns
         -------
@@ -3246,10 +3216,10 @@ class Model:
         sense
             Whether each is minimized or maximized, minimized by default.
         prio
-            The priority of each. By default each takes its index at the
-            time it is added, so the objectives are optimized one after
-            another in the order they are added. Once an objective is
-            deleted, a default can repeat a priority already held.
+            The priority of each. By default each takes its index when added, so
+            the objectives are optimized one after another in the order they are
+            added. Once an objective is deleted, a default can repeat a priority
+            already held.
         coef
             The weight of each in the sum of its stage, finite and
             positive, 1 by default.
@@ -3308,9 +3278,8 @@ class Model:
         Parameters
         ----------
         obj
-            The objectives.
-            An index or a view stands for one objective, and each other argument
-            is then a scalar.
+            The objectives. With one index or view, each other argument is a
+            scalar.
         sense
             The new sense of each; ``None`` changes nothing.
 
@@ -3339,9 +3308,8 @@ class Model:
         Parameters
         ----------
         obj
-            The objectives, in any order, any of them more than once.
-            An index or a view stands for one objective, and the result is then
-            a scalar.
+            The objectives, in any order, any of them more than once. With one
+            index or view, the result is a scalar.
 
         Returns
         -------
@@ -3380,9 +3348,8 @@ class Model:
         Parameters
         ----------
         obj
-            The objectives.
-            An index or a view stands for one objective, and each other argument
-            is then a scalar.
+            The objectives. With one index or view, each other argument is a
+            scalar.
         prio
             The new priority of each; ``None`` changes nothing.
 
@@ -3409,9 +3376,8 @@ class Model:
         Parameters
         ----------
         obj
-            The objectives, in any order, any of them more than once.
-            An index or a view stands for one objective, and the result is then
-            a scalar.
+            The objectives, in any order, any of them more than once. With one
+            index or view, the result is a scalar.
 
         Returns
         -------
@@ -3447,9 +3413,8 @@ class Model:
         Parameters
         ----------
         obj
-            The objectives.
-            An index or a view stands for one objective, and each other argument
-            is then a scalar.
+            The objectives. With one index or view, each other argument is a
+            scalar.
         coef
             The new weight of each, finite and positive; ``None`` changes
             nothing.
@@ -3477,9 +3442,8 @@ class Model:
         Parameters
         ----------
         obj
-            The objectives, in any order, any of them more than once.
-            An index or a view stands for one objective, and the result is then
-            a scalar.
+            The objectives, in any order, any of them more than once. With one
+            index or view, the result is a scalar.
 
         Returns
         -------
@@ -3527,9 +3491,8 @@ class Model:
         Parameters
         ----------
         obj
-            The objectives.
-            An index or a view stands for one objective, and each other argument
-            is then a scalar.
+            The objectives. With one index or view, each other argument is a
+            scalar.
         atol, rtol
             The new absolute and relative tolerance of each; ``None``
             leaves that tolerance as it is.
@@ -3562,9 +3525,8 @@ class Model:
         Parameters
         ----------
         obj
-            The objectives, in any order, any of them more than once.
-            An index or a view stands for one objective, and each result is then
-            a scalar.
+            The objectives, in any order, any of them more than once. With one
+            index or view, each result is a scalar.
 
         Returns
         -------
@@ -3616,16 +3578,15 @@ class Model:
     ):
         """Read objectives.
 
-        The functions come as a block, which raises ``ValueError`` once the
-        model has had a deletion. ``indices`` gives them as a list.
+        The block raises ``ValueError`` once the model has had a deletion;
+        ``indices`` gives it as a list.
 
         Parameters
         ----------
         obj
             The objectives, in any order, any of them more than once; every
-            objective by default.
-            An index or a view stands for one objective, and each result is then
-            a scalar.
+            objective by default. With one index or view, each result is a
+            scalar.
 
         Returns
         -------
@@ -3667,9 +3628,8 @@ class Model:
         Parameters
         ----------
         obj
-            The objectives to name.
-            An index or a view stands for one objective, and each other argument
-            is then a scalar.
+            The objectives to name. With one index or view, each other argument
+            is a scalar.
         name
             The new name of each, as many as ``obj``.
 
@@ -3696,9 +3656,8 @@ class Model:
         Parameters
         ----------
         obj
-            The objectives to read.
-            An index or a view stands for one objective, and the result is then
-            a scalar.
+            The objectives to read. With one index or view, the result is a
+            scalar.
 
         Returns
         -------
@@ -3847,9 +3806,8 @@ class Model:
         Parameters
         ----------
         ind
-            The indicators.
-            An index or a view stands for one indicator, and each other argument
-            is then a scalar.
+            The indicators. With one index or view, each other argument is a
+            scalar.
         lb, ub
             The new bounds of each; ``None`` leaves that side as it is.
 
@@ -3881,9 +3839,8 @@ class Model:
         Parameters
         ----------
         ind
-            The indicators, in any order, any of them more than once.
-            An index or a view stands for one indicator, and each result is then
-            a scalar.
+            The indicators, in any order, any of them more than once. With one
+            index or view, each result is a scalar.
 
         Returns
         -------
@@ -3928,9 +3885,8 @@ class Model:
         Parameters
         ----------
         ind
-            The indicators.
-            An index or a view stands for one indicator, and each other argument
-            is then a scalar.
+            The indicators. With one index or view, each other argument is a
+            scalar.
         var
             The new binary variable of each; ``None`` leaves the variables
             as they are.
@@ -3963,15 +3919,14 @@ class Model:
     ) -> tuple[Variable, int] | tuple[Variables, list[int]]:
         """Read the variables that switch indicators on, and their values.
 
-        The variables come as a block, which raises ``ValueError`` once the
-        model has had a deletion. ``indices`` gives them as a list.
+        The block raises ``ValueError`` once the model has had a deletion;
+        ``indices`` gives it as a list.
 
         Parameters
         ----------
         ind
-            The indicators, in any order, any of them more than once.
-            An index or a view stands for one indicator, and each result is then
-            a scalar.
+            The indicators, in any order, any of them more than once. With one
+            index or view, each result is a scalar.
 
         Returns
         -------
@@ -4025,17 +3980,15 @@ class Model:
     ):
         """Read indicators.
 
-        The variables and the functions come as blocks, which raise
-        ``ValueError`` once the model has had a deletion. ``indices`` gives
-        them as lists.
+        Each block raises ``ValueError`` once the model has had a deletion;
+        ``indices`` gives it as a list.
 
         Parameters
         ----------
         ind
             The indicators, in any order, any of them more than once; every
-            indicator by default.
-            An index or a view stands for one indicator, and each result is then
-            a scalar.
+            indicator by default. With one index or view, each result is a
+            scalar.
 
         Returns
         -------
@@ -4079,9 +4032,8 @@ class Model:
         Parameters
         ----------
         ind
-            The indicators to name.
-            An index or a view stands for one indicator, and each other argument
-            is then a scalar.
+            The indicators to name. With one index or view, each other argument
+            is a scalar.
         name
             The new name of each, as many as ``ind``.
 
@@ -4108,9 +4060,8 @@ class Model:
         Parameters
         ----------
         ind
-            The indicators to read.
-            An index or a view stands for one indicator, and the result is then
-            a scalar.
+            The indicators to read. With one index or view, the result is a
+            scalar.
 
         Returns
         -------
@@ -4290,8 +4241,8 @@ class Model:
     ]:
         """Read special ordered sets, as ``addsos`` takes them.
 
-        The members come as a block, which raises ``ValueError`` once the
-        model has had a deletion. ``indices`` gives them as a list.
+        The block raises ``ValueError`` once the model has had a deletion;
+        ``indices`` gives it as a list.
 
         Parameters
         ----------
@@ -4349,9 +4300,8 @@ class Model:
         Parameters
         ----------
         sos
-            The sets to name.
-            An index or a view stands for one set, and each other argument is
-            then a scalar.
+            The sets to name. With one index or view, each other argument is a
+            scalar.
         name
             The new name of each, as many as ``sos``.
 
@@ -4378,9 +4328,7 @@ class Model:
         Parameters
         ----------
         sos
-            The sets to read.
-            An index or a view stands for one set, and the result is then a
-            scalar.
+            The sets to read. With one index or view, the result is a scalar.
 
         Returns
         -------
@@ -4684,17 +4632,15 @@ class Model:
     ) -> None:
         """Set the tolerances of cones.
 
-        A cone's tolerances stand for the options ``feastol_abs`` and
-        ``feastol_rel`` for that cone alone: each finite and at least 0. A cone
-        that held none keeps the options for the tolerance not given. A cone may
+        A cone's tolerances override the options ``feastol_abs`` and
+        ``feastol_rel`` for it alone, each finite and at least 0. For a
+        tolerance not given, a cone that held none keeps the option. A cone may
         appear more than once; its entries apply in order.
 
         Parameters
         ----------
         cone
-            The cones.
-            An index or a view stands for one cone, and each other argument is
-            then a scalar.
+            The cones. With one index or view, each other argument is a scalar.
         atol, rtol
             The new absolute and relative tolerance of each; ``None``
             leaves that tolerance as it is.
@@ -4732,9 +4678,8 @@ class Model:
         Parameters
         ----------
         cone
-            The cones, in any order, any of them more than once.
-            An index or a view stands for one cone, and each result is then a
-            scalar.
+            The cones, in any order, any of them more than once. With one index
+            or view, each result is a scalar.
 
         Returns
         -------
@@ -4815,8 +4760,8 @@ class Model:
     ) -> tuple[list[ConeKind], list[Offset], Functions]:
         """Read the kinds and members of cones.
 
-        The members come as a block, which raises ``ValueError`` once the
-        model has had a deletion. ``indices`` gives them as a list.
+        The block raises ``ValueError`` once the model has had a deletion;
+        ``indices`` gives it as a list.
 
         Parameters
         ----------
@@ -4922,9 +4867,8 @@ class Model:
         Parameters
         ----------
         cone
-            The cones to name.
-            An index or a view stands for one cone, and each other argument is
-            then a scalar.
+            The cones to name. With one index or view, each other argument is a
+            scalar.
         name
             The new name of each, as many as ``cone``.
 
@@ -4949,9 +4893,7 @@ class Model:
         Parameters
         ----------
         cone
-            The cones to read.
-            An index or a view stands for one cone, and the result is then a
-            scalar.
+            The cones to read. With one index or view, the result is a scalar.
 
         Returns
         -------
@@ -5098,9 +5040,8 @@ class Model:
         Parameters
         ----------
         ccon
-            The complements.
-            An index or a view stands for one complement, and each other
-            argument is then a scalar.
+            The complements. With one index or view, each other argument is a
+            scalar.
         lb, ub
             The new bounds of each; ``None`` leaves that side as it is.
 
@@ -5132,9 +5073,8 @@ class Model:
         Parameters
         ----------
         ccon
-            The complements, in any order, any of them more than once.
-            An index or a view stands for one complement, and each result is
-            then a scalar.
+            The complements, in any order, any of them more than once. With one
+            index or view, each result is a scalar.
 
         Returns
         -------
@@ -5176,18 +5116,16 @@ class Model:
     ) -> None:
         """Set the tolerances of complements.
 
-        A complement's tolerances stand for the options ``feastol_abs`` and
-        ``feastol_rel`` for that complement alone: each finite and at least
-        0. A complement that held none keeps the options for the tolerance
-        not given. A complement may appear more than once; its entries
-        apply in order.
+        A complement's tolerances override the options ``feastol_abs`` and
+        ``feastol_rel`` for it alone, each finite and at least 0. For a
+        tolerance not given, a complement that held none keeps the option. A
+        complement may appear more than once; its entries apply in order.
 
         Parameters
         ----------
         ccon
-            The complements.
-            An index or a view stands for one complement, and each other
-            argument is then a scalar.
+            The complements. With one index or view, each other argument is a
+            scalar.
         atol, rtol
             The new absolute and relative tolerance of each; ``None``
             leaves that tolerance as it is.
@@ -5225,9 +5163,8 @@ class Model:
         Parameters
         ----------
         ccon
-            The complements, in any order, any of them more than once.
-            An index or a view stands for one complement, and each result is
-            then a scalar.
+            The complements, in any order, any of them more than once. With one
+            index or view, each result is a scalar.
 
         Returns
         -------
@@ -5296,16 +5233,15 @@ class Model:
     ):
         """Read the functions and bounds of complements.
 
-        The functions come as blocks, which raise ``ValueError`` once the
-        model has had a deletion. ``indices`` gives them as lists.
+        Each block raises ``ValueError`` once the model has had a deletion;
+        ``indices`` gives it as a list.
 
         Parameters
         ----------
         ccon
             The complements, in any order, any of them more than once; every
-            complement by default.
-            An index or a view stands for one complement, and each result is
-            then a scalar.
+            complement by default. With one index or view, each result is a
+            scalar.
 
         Returns
         -------
@@ -5348,9 +5284,8 @@ class Model:
         Parameters
         ----------
         ccon
-            The complements to name.
-            An index or a view stands for one complement, and each other
-            argument is then a scalar.
+            The complements to name. With one index or view, each other argument
+            is a scalar.
         name
             The new name of each, as many as ``ccon``.
 
@@ -5377,9 +5312,8 @@ class Model:
         Parameters
         ----------
         ccon
-            The complements to read.
-            An index or a view stands for one complement, and the result is then
-            a scalar.
+            The complements to read. With one index or view, the result is a
+            scalar.
 
         Returns
         -------
@@ -5629,8 +5563,8 @@ class Model:
     ) -> tuple[list[Offset], Variables]:
         """Read the Jacobian pattern of functions.
 
-        The variables come as a block, which raises ``ValueError`` once the
-        model has had a deletion. ``indices`` gives them as a list.
+        The block raises ``ValueError`` once the model has had a deletion;
+        ``indices`` gives it as a list.
 
         Parameters
         ----------
@@ -5685,8 +5619,8 @@ class Model:
     ) -> tuple[list[Offset], Variables]:
         """Read the Hessian pattern in columns of its lower triangle.
 
-        The variables come as a block, which raises ``ValueError`` once the
-        model has had a deletion. ``indices`` gives them as a list.
+        The block raises ``ValueError`` once the model has had a deletion;
+        ``indices`` gives it as a list.
 
         Parameters
         ----------
