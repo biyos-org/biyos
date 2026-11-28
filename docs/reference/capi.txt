@@ -1,5 +1,5 @@
 group types Types
-text Five types name the numbers the calls take, so a number means the same in every language: an index, a count or a hook id is a `BIYOS_index`, any other integer a `BIYOS_int`, an offset, a count of entries or a total of terms a `BIYOS_offset`, a value a `BIYOS_real`, and a set of parts of a flags option a `BIYOS_mask`. Every handle is an opaque pointer, made and freed by the calls named below, and a program never looks inside it.
+text Five types name the numbers the calls take, so a number means the same in every language. Every handle is an opaque pointer, made and freed by the calls named below. A program never looks inside one.
 
 type BIYOS_index
 summary An index or a count of items: variables, functions, constraints, objectives, fields, and the id of a hook.
@@ -48,19 +48,19 @@ since 0.1.0
 
 type BIYOS_env
 summary An environment.
-note It holds the options, the hooks and the last error of each thread that calls it. Environments share no state, so separate threads may use separate environments at the same time. Threads may share one too: calls on different models of it may run at the same time, and so may calls that only read one model. A call that changes a model, evaluates it or reads one of its derivative patterns runs alone on that model, a call that changes the environment runs alone on it and its models, and a call that would overlap one of them on another thread fails with `BIYOS_ERR_BUSY`. It is freed only once no other thread is in a call on it or will make one. Any thread may call `BIYOS_interrupt` and `BIYOS_lasterror` on it at any time. [Threads](#sec-threads) gives the rule.
+note It holds the options, the hooks and the last error of each thread that calls it. Environments share no state, so threads may use separate ones at the same time. Threads may also share one: calls on different models of it may run at once, and so may calls that only read one model. A call that changes a model, evaluates it or reads one of its derivative patterns runs alone on that model. A call that changes the environment runs alone on it and its models. A call that would overlap either on another thread fails with `BIYOS_ERR_BUSY`. Free it only once no other thread is in a call on it or will make one. Any thread may call `BIYOS_interrupt` and `BIYOS_lasterror` on it at any time ([Threads](#sec-threads)).
 see BIYOS_newenv BIYOS_freeenv
 since 0.1.0
 
 type BIYOS_event
 summary An event, as a hook receives it.
-note It is read with the calls of [Reading an event](#sec-capi-reading) and written as a line with `BIYOS_fmttext` and `BIYOS_fmtjson`, and it is valid only while the hook runs.
+note Read it with the calls of [Reading an event](#sec-capi-reading) and write it as a line with `BIYOS_fmttext` or `BIYOS_fmtjson`. It is valid only while the hook runs.
 see BIYOS_hook BIYOS_getevtknd BIYOS_fmttext
 since 0.1.0
 
 type BIYOS_model
 summary A model.
-note It is made on an environment and holds the variables, functions, constraints and objectives of a problem, and its own values of options.
+note Made on an environment, it holds the variables, functions, constraints and objectives of a problem, and its own option values.
 see BIYOS_newmdl BIYOS_copymdl BIYOS_freemdl
 since 0.1.0
 
@@ -74,7 +74,7 @@ since 0.1.0
 
 type BIYOS_error
 summary The last error of a thread on an environment, as `BIYOS_lasterror` reads it.
-note `size` is set by the caller to `sizeof(BIYOS_error)` before the call. New members are added at the end, so a caller built against an older header keeps working.
+note The caller sets `size` to `sizeof(BIYOS_error)` before the call. New members are added at the end, so a caller built against an older header keeps working.
 note `status` is the status the failed call returned, or `BIYOS_OK` if no call has failed.
 note `mdl` is the model of the failed call, or null for a call on the environment. It is only an address to compare: the model may since have been freed.
 note `msg` is the message of the failed call, or an empty string. It is never null and belongs to the environment.
@@ -97,10 +97,10 @@ text Besides the codes its entry names, every call that returns a status can ret
 table Status codes
 value BIYOS_OK The call succeeded.
 value BIYOS_ERR_BADARG The caller passed something the call does not accept: a null pointer, an unknown name, id or index, a value out of range, a call of the wrong kind for its option, or a change to an environment while it delivers an event. The entry of each call says which.
-value BIYOS_ERR_BADFILE A file breaks the rules of its format, with a message that names the file and the line.
-value BIYOS_ERR_UNSUPPORTED A part of a file that the reader does not handle, with a message that names the part and its line, a model that the format cannot hold, or a callback without the function an evaluation needs.
+value BIYOS_ERR_BADFILE A file breaks the rules of its format. The message names the file and the line.
+value BIYOS_ERR_UNSUPPORTED A part of a file the reader does not handle, its message naming the part and its line; a model the format cannot hold; or a callback without the function an evaluation needs.
 value BIYOS_ERR_BUSY The environment or the model is in a call on another thread that this call may not overlap, or the model is running a callback and this call would change it, evaluate it or read a pattern ([Threads](#sec-threads)).
-value BIYOS_ERR_INUSE An item that another record, a node or a callback uses, so this change of it is refused.
+value BIYOS_ERR_INUSE The change is refused because another record, a node or a callback uses the item.
 value BIYOS_ERR_CALLBACK A callback returned a negative value, or a value that is not finite when checks are on, and stopped the call that asked for it.
 value BIYOS_ERR_NOMEMORY An allocation failed, or a count would pass the largest the model can hold.
 value BIYOS_ERR_FILEIO The system will not open, read or write a file.
@@ -125,7 +125,6 @@ summary Create an environment.
 param env out Receives the environment, with every option at its default and an empty error message; set to null on failure.
 return `BIYOS_OK`, with the environment in `*env`.
 error BIYOS_ERR_BADARG `env` is null.
-note The call keeps no message on failure, since it has no environment yet.
 see BIYOS_freeenv BIYOS_newmdl
 since 0.1.0
 
@@ -141,13 +140,13 @@ since 0.1.0
 function BIYOS_lasterror
 summary Read the last error of the calling thread on an environment.
 param env in The environment.
-param err out Receives the status, the model and the message of the last call on `env` that this thread made and that failed; `err->size` must be set first.
+param err out Receives the status, the model and the message of this thread's last failed call on `env`; `err->size` must be set first.
 return `BIYOS_OK`, with the error in `*err`. If no call has failed, `err->status` is `BIYOS_OK`, `err->mdl` null and `err->msg` empty.
 error BIYOS_ERR_BADARG `env` or `err` is null, or `err->size` is smaller than `offsetof(BIYOS_error, msg) + sizeof err->msg`, the size of `BIYOS_error` in 0.1.0. The call then writes nothing.
 note The call never keeps an error of its own, so a failed read leaves the last error as it was.
-note Each thread reads its own last error: a failure on one thread never replaces another's. The environment keeps the errors of the 256 threads that failed most recently, and dropping one ends the life of its message. If memory runs out on a failure when `env` keeps no error for the thread, no error may be kept for that thread and the read gives `BIYOS_OK`. The failed call's return value still carries its status.
-note The message starts with the kind of failure, `invalid argument`, `bad file`, `unsupported`, `busy`, `in use`, `out of memory`, `file access` or `internal error`, and is written for people: branch on the status, not on the text. Successful calls leave it in place, and it is empty after a failure if memory ran out while keeping the message.
-note `err->msg` stays valid until the next failed call on `env` from the same thread, until the error is dropped or until `env` is freed. A call that fails inside a hook is the last failure only until that hook returns, and a message read inside a hook stays valid only until the hook returns.
+note Each thread reads its own last error: a failure on one thread never replaces another's. The environment keeps the errors of the 256 threads that failed most recently, and dropping one ends the life of its message. If memory runs out on a failure while `env` holds no error for the thread, none may be kept and the read gives `BIYOS_OK`; the failed call's return value still carries its status.
+note The message starts with the kind of failure, `invalid argument`, `bad file`, `unsupported`, `busy`, `in use`, `out of memory`, `file access` or `internal error`, and is written for people: branch on the status, not on the text.
+note `err->msg` stays valid until the next failed call on `env` from the same thread, until the error is dropped or until `env` is freed. A call that fails inside a hook is the last failure only until the hook returns, and a message read inside a hook is valid only until then.
 see BIYOS_error BIYOS_status
 since 0.1.0
 
@@ -156,30 +155,30 @@ summary Ask the call running on an environment to stop.
 param env in The environment.
 return `BIYOS_OK` once the request is made.
 error BIYOS_ERR_BADARG `env` is null.
-note It may run while another thread is inside any call on `env`, even one that changes it, and is the one call a signal handler may make. It counts the request on `env` and returns: it takes no lock, allocates nothing, sends no event and keeps no message. `env` must not be freed while it runs.
-note A long call notes the count when it starts, reads it where it checks its time limits and stops with the termination `BIYOS_TRM_STOP` once the count has moved, an outcome rather than an error code. No call is long enough to read it yet.
+note It may run while another thread is in any call on `env`, even one that changes it, and is the one call a signal handler may make. It counts the request on `env` and returns: it takes no lock, allocates nothing, sends no event and keeps no message. Do not free `env` while it runs.
+note A long call notes the count when it starts, reads it where it checks its time limits, and stops with the termination `BIYOS_TRM_STOP`, an outcome rather than an error code, once the count has moved. No call is long enough to read it yet.
 note A request made before a call starts never stops it, so one made between two calls stops neither, and a call starting on one model leaves alone a request meant for a call running on another. A hook may stop the call that sent its event.
 see BIYOS_TRM_STOP
 since 0.1.0
 
 group options Options
-text An option has a name, an id and a kind. Its kind decides which calls set and get it, and a call of another kind returns `BIYOS_ERR_BADARG`: nothing is converted, so an int option refuses `BIYOS_setenvdblopt`. Every call that takes an option id returns `BIYOS_ERR_BADARG` for an id it does not know, and a failed set leaves the option as it was. [Options](#sec-option-table) lists every option.
-text Ranges include their ends and are checked exactly, with no tolerance, and NaN lies outside every range. Setting a deprecated option sets it and sends a warning event; setting a retired option, by any call, returns `BIYOS_ERR_BADARG` with a message that names the option to use instead, and changes nothing, while getting it still gives its value. An option is deprecated before it is retired, and the option to use instead is neither.
-text Options have two levels. An option set on an environment is shared by every model made on it, and a model may hold its own value of an option, which it reads before the environment's. Each call that sets or reads an option on the environment has a twin on the model, such as `BIYOS_setmdlintopt` beside `BIYOS_setenvintopt`, which checks the value in the same way. `BIYOS_delmdlopt` drops the model's own value, `BIYOS_delenvopt` returns the environment's value to the default, and `BIYOS_getmdloptsrc` tells where the value a model reads comes from. An option of environment scope is set on the environment only, and every model call on it returns `BIYOS_ERR_BADARG` with a message such as `invalid argument: option 'threads': has environment scope`. `threads` is the one option of this release with environment scope.
+text An option has a name, an id and a kind. Its kind decides which calls set and get it. A call of another kind returns `BIYOS_ERR_BADARG`, since nothing is converted: an int option refuses `BIYOS_setenvdblopt`. An unknown option id also gives `BIYOS_ERR_BADARG`. [Options](#sec-option-table) lists every option.
+text Ranges include their ends and are checked exactly, with no tolerance. NaN lies outside every range. Setting a deprecated option sets it and sends a warning event. Setting a retired option, by any call, returns `BIYOS_ERR_BADARG` with a message that names the option to use instead; getting it still gives its value. An option is deprecated before it is retired, and the option to use instead is neither.
+text Options have two levels. A value set on an environment is shared by every model made on it. A model may hold its own value, which it reads before the environment's. Each environment call that sets or reads an option has a model twin that checks the value the same way, such as `BIYOS_setmdlintopt` beside `BIYOS_setenvintopt`. `BIYOS_delmdlopt` drops the model's own value, `BIYOS_delenvopt` returns the environment's value to the default, and `BIYOS_getmdloptsrc` tells where a model's value comes from. An option of environment scope is set on the environment only: every model call on it returns `BIYOS_ERR_BADARG` with a message such as `invalid argument: option 'threads': has environment scope`. `threads` is the one such option in this release.
 
 table Option kinds
 value BIYOS_OPTKND_BOOL A bool, set with `BIYOS_setenvboolopt` and read with `BIYOS_getenvboolopt`.
 value BIYOS_OPTKND_INT An int, set with `BIYOS_setenvintopt` and read with `BIYOS_getenvintopt`.
 value BIYOS_OPTKND_DBL A double, set with `BIYOS_setenvdblopt` and read with `BIYOS_getenvdblopt`.
 value BIYOS_OPTKND_STR A string, set with `BIYOS_setenvstropt` and read with `BIYOS_getenvstropt`.
-value BIYOS_OPTKND_ENUM One of a list of values, set with `BIYOS_setenvintopt` and read with `BIYOS_getenvintopt`, each value a macro of the option's group.
-value BIYOS_OPTKND_FLG A pair of masks, set with `BIYOS_setenvflgopt` and read with `BIYOS_getenvflgopt`: one forces parts on, the other forces parts off, each part a bit macro of the option's group.
+value BIYOS_OPTKND_ENUM One of a list of values, each a macro of the option's group, set with `BIYOS_setenvintopt` and read with `BIYOS_getenvintopt`.
+value BIYOS_OPTKND_FLG A pair of masks, set with `BIYOS_setenvflgopt` and read with `BIYOS_getenvflgopt`. One forces parts on, the other off; each part is a bit macro of the option's group.
 since 0.1.0
 
 table Option sources
 value BIYOS_OPTSRC_MDL The model holds its own value of the option.
 value BIYOS_OPTSRC_ENV The model shares the value set on its environment.
-value BIYOS_OPTSRC_DEFAULT Neither the model nor its environment set the option, so it holds its default.
+value BIYOS_OPTSRC_DEFAULT Neither the model nor its environment set the option: it holds its default.
 since 0.1.0
 
 table Option ids
@@ -200,7 +199,7 @@ since 0.1.0
 
 table Checking
 value BIYOS_CHK_NONE No invariant check runs.
-value BIYOS_CHK_CHEAP The checks that cost little run, such as finite values and dimensions. The default of `checking`.
+value BIYOS_CHK_CHEAP The cheap checks run, such as finite values and dimensions. The default of `checking`.
 value BIYOS_CHK_FULL Every check runs, the costly ones included.
 since 0.1.0
 
@@ -231,7 +230,7 @@ param since out Receives the version that added the option.
 param deprecated out Receives the version that deprecated it, or 0 when it is not deprecated.
 param retired out Receives the version that retired it, or 0 when it is not retired.
 return `BIYOS_OK`, with the three versions written.
-note Each version is written as `10000 * major + 100 * minor + patch`, such as 100 for 0.1.0. A minor or patch number stays below 100, so two versions compare as their numbers do.
+note Each version is `10000 * major + 100 * minor + patch`, such as 100 for 0.1.0. Minor and patch numbers stay below 100, so versions compare as their numbers do.
 since 0.1.0
 
 function BIYOS_setenvboolopt
@@ -277,10 +276,10 @@ summary Set a flags option.
 param env in The environment.
 param opt in The id of a flags option.
 param on in The parts to force on, each a bit macro of the option's group.
-param off in The parts to force off. A part in neither mask keeps its default.
+param off in The parts to force off.
 return `BIYOS_OK` once the option is set.
 error BIYOS_ERR_BADARG `on` or `off` holds a bit that is none of the option's parts, or a bit is in both.
-note The call sets both masks, so a part left out of both returns to its default.
+note The call replaces both masks, so a part in neither returns to its default.
 see BIYOS_getenvflgopt
 since 0.1.0
 
@@ -317,7 +316,7 @@ param env in The environment.
 param opt in The id of a string option.
 param val out Receives the value.
 return `BIYOS_OK`, with the value in `*val`.
-note The string belongs to the environment and stays valid until `env` is freed. Setting the option again, on the environment or on a model, leaves it valid.
+note The string belongs to the environment and stays valid until `env` is freed, even if the option is set again on the environment or a model.
 see BIYOS_setenvstropt
 since 0.1.0
 
@@ -328,7 +327,7 @@ param opt in The id of a flags option.
 param on out Receives the parts forced on.
 param off out Receives the parts forced off.
 return `BIYOS_OK`, with the masks in `*on` and `*off`.
-note The masks are those set, never what a solve ran: a part in neither runs or not as its default decides.
+note The masks are those set, not what a solve ran: a part in neither runs or not as its default decides.
 see BIYOS_setenvflgopt
 since 0.1.0
 
@@ -377,10 +376,10 @@ summary Set a model's own value of a flags option.
 param mdl in The model.
 param opt in The id of a flags option.
 param on in The parts to force on, each a bit macro of the option's group.
-param off in The parts to force off. A part in neither mask keeps its default.
+param off in The parts to force off.
 return `BIYOS_OK` once the option is set.
 error BIYOS_ERR_BADARG The option has environment scope, or `on` or `off` holds a bit that is none of the option's parts, or a bit is in both.
-note The call sets both masks, so a part left out of both returns to its default, not to the environment's value.
+note The call replaces both masks, so a part in neither returns to its default, not to the environment's value.
 see BIYOS_getmdlflgopt BIYOS_delmdlopt BIYOS_setenvflgopt
 since 0.1.0
 
@@ -391,7 +390,6 @@ param opt in The id of a bool option.
 param val out Receives 1 when the option is true and 0 when it is false.
 return `BIYOS_OK`, with the value in `*val`.
 error BIYOS_ERR_BADARG The option has environment scope.
-note The value is the model's own when it holds one, else the environment's.
 see BIYOS_setmdlboolopt BIYOS_getmdloptsrc
 since 0.1.0
 
@@ -402,7 +400,6 @@ param opt in The id of an int or enum option.
 param val out Receives the value.
 return `BIYOS_OK`, with the value in `*val`.
 error BIYOS_ERR_BADARG The option has environment scope.
-note The value is the model's own when it holds one, else the environment's.
 see BIYOS_setmdlintopt BIYOS_getmdloptsrc
 since 0.1.0
 
@@ -413,7 +410,6 @@ param opt in The id of a double option.
 param val out Receives the value.
 return `BIYOS_OK`, with the value in `*val`.
 error BIYOS_ERR_BADARG The option has environment scope.
-note The value is the model's own when it holds one, else the environment's.
 see BIYOS_setmdldblopt BIYOS_getmdloptsrc
 since 0.1.0
 
@@ -424,7 +420,7 @@ param opt in The id of a string option.
 param val out Receives the value.
 return `BIYOS_OK`, with the value in `*val`.
 error BIYOS_ERR_BADARG The option has environment scope.
-note The value is the model's own when it holds one, else the environment's. It stays valid until `mdl` is freed, whichever of the two it came from. Setting the option again, on the model or on its environment, leaves it valid.
+note The string stays valid until `mdl` is freed, whether it came from the model or the environment, even if the option is set again on either.
 see BIYOS_setmdlstropt BIYOS_getmdloptsrc
 since 0.1.0
 
@@ -436,7 +432,6 @@ param on out Receives the parts forced on.
 param off out Receives the parts forced off.
 return `BIYOS_OK`, with the masks in `*on` and `*off`.
 error BIYOS_ERR_BADARG The option has environment scope.
-note The masks are the model's own when it holds them, else the environment's.
 see BIYOS_setmdlflgopt BIYOS_getmdloptsrc
 since 0.1.0
 
@@ -469,8 +464,8 @@ see BIYOS_delmdlopt BIYOS_delenvopt
 since 0.1.0
 
 group events Events
-text biyos writes nothing to standard output or standard error. It reports through events, and a caller reads them by adding a hook on one kind of event at a lowest level. The hook then receives every event of that kind at that level or a more severe one. The hooks of an environment receive an event in the order they were added, and an event no hook wants is not built. They run one at a time: an event sent from one thread waits while a hook runs for another. A model may have hooks of its own, which receive the events of calls on that model alone, in the order they were added and before the hooks of its environment. They too run one at a time, but beside the hooks of other models and of the environment. Each event biyos sends is listed in [Events biyos sends](#sec-capi-sent).
-text While a hook runs, whether it belongs to the environment or to one of its models, the environment delivers an event and is read-only to the hook's thread. The hook may read options, the last error, the event and the models made on the environment. Every call that would change the environment, setting or dropping one of its options, adding or removing a hook, creating a model on it or freeing it, fails with `BIYOS_ERR_BADARG` and the message `invalid argument: environment: is read-only while delivering an event`, and every call that would change, evaluate or free a model made on it or read its derivative patterns fails with `invalid argument: model: is read-only while delivering an event`. Such a failure keeps its message but sends no event, and once the hook returns the last error is again what it was before the hook ran.
+text biyos writes nothing to standard output or standard error. It reports through events. A caller adds a hook on one kind of event at a lowest level, and the hook receives every event of that kind at that level or a more severe one. The hooks of an environment receive an event in the order they were added, and an event no hook wants is not built. They run one at a time: an event sent from one thread waits while a hook runs for another. A model may have its own hooks, which receive the events of calls on that model alone, in the order added and before the environment's hooks. They too run one at a time, but beside the hooks of other models and of the environment. [Events biyos sends](#sec-capi-sent) lists each event.
+text While a hook runs, the environment's or a model's, the environment delivers an event and is read-only to the hook's thread. The hook may read options, the last error, the event and the models made on the environment. A call that would change the environment (set or drop one of its options, add or remove a hook, create a model on it or free it) fails with `BIYOS_ERR_BADARG` and the message `invalid argument: environment: is read-only while delivering an event`. A call that would change, evaluate or free a model made on it, or read its derivative patterns, fails with `invalid argument: model: is read-only while delivering an event`. Such a failure keeps its message but sends no event. Once the hook returns, the last error is again what it was before the hook ran.
 
 table Event kinds
 value BIYOS_EVTKND_MSG A message: a level, the module that sent it, a text and fields.
@@ -496,7 +491,6 @@ param idx out Receives the id of the hook.
 return `BIYOS_OK`, with the id in `*idx`. Ids count from 1 in each environment and are never reused.
 error BIYOS_ERR_BADARG `knd` or `lvl` is unknown.
 error BIYOS_ERR_NOMEMORY The environment has given out 2147483646 ids.
-note A failed call adds nothing.
 see BIYOS_delenvhook BIYOS_hook
 since 0.1.0
 
@@ -520,8 +514,7 @@ param idx out Receives the id of the hook.
 return `BIYOS_OK`, with the id in `*idx`. Ids count from 1 in each model and are never reused.
 error BIYOS_ERR_BADARG `knd` or `lvl` is unknown.
 error BIYOS_ERR_NOMEMORY The model has given out 2147483646 ids.
-note The hook receives every event of a call on `mdl`, its error message, warnings, failed checks and spans, before the hooks of its environment receive it, and the events of no other call. `BIYOS_newmdl`, `BIYOS_readmdl` and `BIYOS_readrepro` are calls on the environment. `BIYOS_copymdl` is a call on its source, so a copy into another environment sends nothing there, and `BIYOS_cmpmdl` is a call on `a`. A copy made by `BIYOS_copymdl` has none of the hooks of its source.
-note A failed call adds nothing.
+note The hook receives every event of a call on `mdl` (its error message, warnings, failed checks and spans) before the hooks of its environment, and no event of another call. `BIYOS_newmdl`, `BIYOS_readmdl` and `BIYOS_readrepro` are calls on the environment. `BIYOS_copymdl` is a call on its source, so a copy into another environment sends nothing there, and `BIYOS_cmpmdl` is a call on `a`. A copy made by `BIYOS_copymdl` has none of the hooks of its source.
 see BIYOS_delmdlhook BIYOS_addenvhook BIYOS_hook
 since 0.1.0
 
@@ -590,8 +583,8 @@ note For `BIYOS_copymdl` it is the model copied.
 since 0.1.0
 
 group formatting Formatting an event
-text These calls write an event as one line into a buffer the caller gives, as `snprintf` does but with the size before the buffer, and nowhere else. They read only the event, so a hook may call them. When `cap` is at least 1 the call writes at most `cap - 1` bytes of the line, then a NUL; a buffer that is too small receives the start of the line, cut at a byte, which may fall inside a UTF-8 character. When `cap` is 0 the call writes nothing, and `buf` may be null, to learn the length alone.
-text The line has no trailing newline. A byte below 0x20 is written as `\n` for a newline, `\t` for a tab and `\u00XX` with lowercase hex digits for any other, so the line never breaks. The time of an event is the wall time since its environment was created, in seconds with six decimals, cut to the microsecond, such as `0.001234` for 1234567 nanoseconds; the decimal point is `.` whatever the locale. These calls take no environment, so a failure keeps no message and sends no event, and a failed call writes nothing.
+text These calls write an event as one line into the caller's buffer and nowhere else, as `snprintf` does but with the size before the buffer. They read only the event, so a hook may call them. When `cap` is at least 1 the call writes at most `cap - 1` bytes of the line, then a NUL. A buffer that is too small receives the start of the line, cut at a byte, which may fall inside a UTF-8 character. When `cap` is 0 the call writes nothing and `buf` may be null, to learn the length alone.
+text The line has no trailing newline. A byte below 0x20 is written as `\n` for a newline, `\t` for a tab and `\u00XX` with lowercase hex digits for any other, so the line never breaks. The time of an event is the wall time since its environment was created, in seconds with six decimals, cut to the microsecond, such as `0.001234` for 1234567 nanoseconds. The decimal point is `.` whatever the locale. These calls take no environment, so a failure sends no event.
 
 function BIYOS_fmttext
 summary Write an event as a line for people.
@@ -601,7 +594,7 @@ param buf out Receives the line; may be null when `cap` is 0.
 param len out Receives the length of the whole line in bytes, without the NUL, whether it fits or not.
 return `BIYOS_OK`. The line fits when `*len` is less than `cap`.
 error BIYOS_ERR_BADARG `evt` or `len` is null, or `buf` is null while `cap` is not 0.
-note The line holds the time, a space, the name of the level, a space, the module and a colon, then a space and the text unless the text is empty, then for each field a space, its name, `=` and its value. Every byte from 0x20 up is written as it is, and nothing is quoted: for a line a program reads, use `BIYOS_fmtjson`.
+note The line holds the time, a space, the level's name, a space, the module and a colon, then a space and the text unless it is empty, then for each field a space, its name, `=` and its value. Every byte from 0x20 up is written as it is and nothing is quoted: for a line a program reads, use `BIYOS_fmtjson`.
 see BIYOS_fmtjson
 since 0.1.0
 
@@ -618,12 +611,12 @@ see BIYOS_fmttext
 since 0.1.0
 
 group model Model
-text A model is made on an environment and reports there: a call on the model that fails keeps its message on that environment and sends its error event to the hooks of the model and then to those of the environment, and while the environment delivers an event the model is read-only. The environment cannot be freed while a model made on it is not, so a model never outlives its environment.
-text The calls on variables, functions, constraints, objectives and complements take many items at once: a count and arrays of that many entries, or, for the terms of functions, arrays in compressed form. biyos reads them during the call and keeps none of them. A call that fails changes nothing. Items are numbered from 0 in the order they are added, each family on its own, and a count or an index of items is a `BIYOS_index`.
-text A call that adds items takes `BIYOS_index *pos` as its last argument. When the call succeeds and `pos` is not null, it receives the index of the first new item, which is the number of items held before the call; the new items follow it in order.
-text A call that sets an attribute of a list of items, such as `BIYOS_setvarbndsp`, has a reader that takes the same arguments, its outputs where the setter's inputs are, so the attribute of any list of items is read in one call. A family reader, such as `BIYOS_getvarrg`, reads a range of items instead.
+text A model is made on an environment and reports there. A failed call on the model keeps its message on that environment and sends its error event to the model's hooks, then to the environment's. While the environment delivers an event, the model is read-only. The environment cannot be freed while a model made on it lives, so a model never outlives its environment.
+text The calls on variables, functions, constraints, objectives and complements take many items at once: a count and arrays of that many entries or, for the terms of functions, arrays in compressed form. biyos reads them during the call and keeps none of them. Items are numbered from 0 in the order they are added, each family on its own.
+text A call that adds items takes `BIYOS_index *pos` as its last argument. On success, a `pos` that is not null receives the index of the first new item, the number of items held before the call; the new items follow it in order.
+text A call that sets an attribute of a list of items, such as `BIYOS_setvarbndsp`, has a reader that takes the same arguments, with outputs where the setter has inputs. A family reader, such as `BIYOS_getvarrg`, reads a range of items instead.
 text The model and each variable, function, constraint, objective, indicator, special ordered set, cone and complement may have a name, as [Names](#sec-model-names) describes. A name is not empty, is well-formed UTF-8 and holds no NUL. A C string ends at its first NUL, so a name passed in C never holds one. Names match byte for byte. An item has no name until one is set, and reads as an empty string while it has none.
-text Names may repeat: setting a name checks no uniqueness, and several items of a family may hold one name. A lookup never chooses among them: it finds an item only when that item alone holds the name. Every family takes the same four calls, named after its short form, `var`, `fun`, `con`, `obj`, `ind`, `sos`, `cone` or `ccon`, and keeps its names apart from those of the other families.
+text Names may repeat: setting a name checks no uniqueness, so several items of a family may hold one name. A lookup never chooses among them: it finds an item only when that item alone holds the name. Every family takes the same four calls, named after its short form, `var`, `fun`, `con`, `obj`, `ind`, `sos`, `cone` or `ccon`, and keeps its names apart from the other families'.
 
 function BIYOS_newmdl
 summary Create an empty model.
@@ -640,9 +633,9 @@ param env in The environment the copy is made on.
 param copy out Receives the copy; set to null on failure.
 return `BIYOS_OK`, with the copy in `*copy`.
 error BIYOS_ERR_BADARG `env` delivers an event.
-note The copy holds the same variables, functions, constraints, objectives, indicators, special ordered sets, cones and complements as `mdl`, under the same indices and the same names, and a change to either leaves the other as it was. It is a model made on `env`: it reports there, and `env` cannot be freed while it lives. Either of the two may be freed first. The copy has none of the hooks of `mdl`.
+note The copy holds the same variables, functions, constraints, objectives, indicators, special ordered sets, cones and complements as `mdl`, under the same indices and names. A change to either leaves the other as it was. The copy is a model made on `env`: it reports there, and `env` cannot be freed while it lives. Either model may be freed first. The copy has none of the hooks of `mdl`.
 note The copy keeps the options set on `mdl` itself and reads every other option from `env`.
-note The call only reads `mdl`, so other threads may read it meanwhile. A change of `mdl`, of its environment or of `env` that would overlap it on another thread refuses one of the two calls with `BIYOS_ERR_BUSY`. It may run while the environment of `mdl` delivers an event. A failure keeps its message on the environment of `mdl`.
+note The call only reads `mdl`, so other threads may read it meanwhile. A change of `mdl`, of its environment or of `env` that would overlap it on another thread refuses one of the two calls with `BIYOS_ERR_BUSY`. The call may run while the environment of `mdl` delivers an event. A failure keeps its message on the environment of `mdl`.
 note The call sends the span `copy` from module `model` on the environment of `mdl` ([Events biyos sends](#sec-capi-sent)).
 see BIYOS_newmdl
 since 0.1.0
@@ -657,7 +650,7 @@ error BIYOS_ERR_BADARG `b` or `same` is null.
 note Two models are the same when they hold the same name and the same variables, functions, constraints, objectives, indicators, special ordered sets, cones, complements, piecewise linear functions and callbacks, under the same indices and the same names. Numbers match bit for bit, so `0.0` and `-0.0` differ. A callback matches on its data pointer and on which of its functions are given, since two functions cannot be told apart. Options and hooks are not compared.
 note When the models differ, the call sends one info message from module `model` whose text names the first difference, such as `variable 0: upper bound 1 against 2` ([Events biyos sends](#sec-capi-sent)). When they are the same it sends none.
 note The call is a call on `a`: its events reach the hooks of `a` and then those of its environment, and a failure keeps its message there. When `b` is on another environment, that environment receives nothing.
-note The call only reads the two models, so other threads may read them meanwhile. A change of either model or of either environment that would overlap it on another thread refuses one of the two calls with `BIYOS_ERR_BUSY`. It may run while either environment delivers an event. A change of `b` or of its environment from a hook of the call is refused with `BIYOS_ERR_BUSY`.
+note The call only reads the two models, so other threads may read them meanwhile. A change of either model or either environment that would overlap it on another thread refuses one of the two calls with `BIYOS_ERR_BUSY`. The call may run while either environment delivers an event. A hook of the call that changes `b` or its environment is refused with `BIYOS_ERR_BUSY`.
 note The call sends the span `compare` from module `model` on the environment of `a` ([Events biyos sends](#sec-capi-sent)).
 see BIYOS_copymdl
 since 0.1.0
@@ -674,7 +667,7 @@ since 0.1.0
 function BIYOS_setmdlname
 summary Name the model.
 param mdl in The model.
-param name in The new name, which the model copies and which replaces the one it has.
+param name in The new name, copied by the model in place of its current one.
 return `BIYOS_OK` once the name is set.
 error BIYOS_ERR_BADARG `name` is empty or not well-formed UTF-8, with a message such as `invalid argument: model: name is not valid UTF-8 at byte 3`.
 note Once the call succeeds, a pointer read earlier with `BIYOS_getmdlname` is no longer valid.
@@ -699,8 +692,8 @@ see BIYOS_setmdlname
 since 0.1.0
 
 group variables Variables
-text Each variable has a kind and a lower and an upper bound. A bound may be `BIYOS_INF` or `-BIYOS_INF`, and no finite bound is taken as infinite, however large. A lower bound of minus infinity or an upper bound of infinity leaves that side unbounded. A lower bound of infinity, an upper bound of minus infinity and NaN are refused, and so is a bound outside the widest bounds of the variable's kind: 0 and 1 for a binary, minus infinity and infinity for any other kind. Any other pair is kept as given, a lower bound above the upper one included.
-text A variable may hold its own absolute and relative tolerance, each finite and at least 0, which stand for the options `feastol_abs` and `feastol_rel` for that variable alone. It holds none until `BIYOS_setvartolsp` sets them, and `BIYOS_delvartolsp` returns it to the options. No call solves a model yet.
+text Each variable has a kind and a lower and an upper bound. A bound may be `BIYOS_INF` or `-BIYOS_INF`; no finite bound is taken as infinite, however large. A lower bound of minus infinity or an upper bound of infinity leaves that side unbounded. A lower bound of infinity, an upper bound of minus infinity and NaN are refused, and so is a bound outside the widest bounds of the kind: 0 and 1 for a binary, minus infinity and infinity for any other. Any other pair is kept as given, a lower bound above the upper one included.
+text A variable may hold its own absolute and relative tolerance, each finite and at least 0, in place of the options `feastol_abs` and `feastol_rel` for that variable alone. It holds none until `BIYOS_setvartolsp` sets them; `BIYOS_delvartolsp` returns it to the options. No call solves a model yet.
 
 table Variable kinds
 value BIYOS_VARKND_CONT Continuous: any value between its bounds.
@@ -807,7 +800,7 @@ param atol out Entry `j` receives the absolute tolerance of variable `var[j]` or
 param rtol out Entry `j` receives its relative tolerance, or NaN when it holds none; skipped when null.
 return `BIYOS_OK` once the arrays are written.
 error BIYOS_ERR_BADARG `n` or `beg` is negative, `end` is less than `beg`, an index is not that of a variable or the range ends past the last variable.
-note It reads what the model holds. A NaN stands for the option, whose value the environment holds.
+note It reads what the model holds. A NaN stands for the option: the model's own value when it holds one, else the environment's.
 see BIYOS_setvartolsp
 since 0.1.0
 
@@ -854,10 +847,10 @@ param end in In the `rg` form, one past the last variable to delete.
 param n in In the `sp` form, the number of variables to delete.
 param var in In the `sp` form, the variables to delete, in any order; may be null when `n` is 0.
 param map out Receives one entry for each variable the model held before the call: entry `i` is the new index of variable `i`, or -1 when it is deleted; skipped when null.
-return `BIYOS_OK` once the variables are deleted. The others keep their order, their data and their names, and are numbered from 0 again; each term, set, indicator, node and callback that uses one refers to it by its new index.
+return `BIYOS_OK` once the variables are deleted. The others keep their order, data and names and are numbered from 0 again; each term, set, indicator, node and callback that uses one refers to it by its new index.
 error BIYOS_ERR_BADARG `n` or `beg` is negative, `end` is less than `beg`, an index is not that of a variable, a variable is listed more than once, with a message such as `invalid argument: argument 'var': variable 1 is repeated`, or the range ends past the last variable.
 error BIYOS_ERR_INUSE A variable to delete has a node, is a member of a set, is the binary of an indicator or is read by a callback that lists it, or a variable is to be deleted while the model has a callback added with `BIYOS_DENSE`, with a message that names one use, such as `in use: variable 3: used by set 1`.
-note A deleted variable's kind, bounds, tolerances and name go with it, and so do its linear and quadratic terms; a function left with no term keeps its constant. A variable keeps its node once `BIYOS_addvarnode` or an expression gives it one, even after the function that used the node is deleted. Once the call succeeds, a pointer read earlier with `BIYOS_getvarnamesp` is no longer valid.
+note A deleted variable's kind, bounds, tolerances, name and linear and quadratic terms go with it; a function left with no term keeps its constant. A variable keeps its node once `BIYOS_addvarnode` or an expression gives it one, even after the function that used the node is deleted. Once the call succeeds, a pointer read earlier with `BIYOS_getvarnamesp` is no longer valid.
 note The call sends the span `delete` from module `model` ([Events biyos sends](#sec-capi-sent)).
 see BIYOS_getnvar BIYOS_delvarnamesp BIYOS_delcbsp
 since 0.1.0
@@ -872,7 +865,7 @@ param var in In the `sp` form, the variable of each entry; may be null when `n` 
 param name in The new name of each, which the model copies; may be null only when there are no entries, and no entry may be null.
 return `BIYOS_OK` once the names are set.
 error BIYOS_ERR_BADARG `n` or `beg` is negative, `end` is less than `beg`, an index is not that of a variable, the range ends past the last variable, an entry of `name` is null, or a name is empty or not well-formed UTF-8, with a message such as `invalid argument: variable 3: name is empty`.
-note A variable may appear more than once: its entries apply in order, so the last one wins, and each must be accepted. No name is checked against the others, so several variables may hold one name.
+note A variable may appear more than once, as in `BIYOS_setvarbndsp`.
 note Once the call succeeds, a pointer read earlier with `BIYOS_getvarnamesp` for a variable it lists is no longer valid.
 see BIYOS_getvarnamesp BIYOS_findvar BIYOS_delvarnamesp
 since 0.1.0
@@ -887,7 +880,7 @@ param var in In the `sp` form, the variable of each entry, in any order and any 
 param name out Entry `j` receives the name of variable `var[j]` or `beg + j`, or an empty string when it has none; skipped when null.
 return `BIYOS_OK` once the array is written.
 error BIYOS_ERR_BADARG `n` or `beg` is negative, `end` is less than `beg`, an index is not that of a variable or the range ends past the last variable.
-note Each pointer stays valid until a call that sets or removes names of variables and lists that variable succeeds, a call that deletes variables succeeds, or the model is freed. Adding items, naming other variables, a failed call and a copy of the model leave it valid.
+note Each pointer stays valid until a call that sets or removes the variable's name or deletes variables succeeds, or the model is freed. Adding items, naming other variables, a failed call and copying the model leave it valid.
 see BIYOS_setvarnamesp BIYOS_findvar
 since 0.1.0
 
@@ -899,7 +892,7 @@ param name in The names, each matched byte for byte; may be null only when `n` i
 param var out Entry `j` receives the index of the variable that alone holds `name[j]`; skipped when null.
 return `BIYOS_OK` once the array is written.
 error BIYOS_ERR_BADARG `n` is negative, an entry of `name` is null, or a name is held by no variable, with a message such as `invalid argument: variable 'x': unknown`, or by several, with a message that counts them, such as `invalid argument: variable 'x': names 3 variables`. The call fails at the first such name.
-note The lookup succeeds again once the other variables holding the name are renamed or lose their names. The names of a family are kept in a hash table, so a lookup does not search the items one by one.
+note A name held by several variables is found again once all but one are renamed or lose their names. The names of a family are kept in a hash table, so a lookup does not search the items one by one.
 see BIYOS_setvarnamesp BIYOS_getvarnamesp
 since 0.1.0
 
@@ -918,8 +911,8 @@ since 0.1.0
 
 group functions Functions
 text A function of the variables $x$ is $f(x) = c + \sum_j a_j x_j + \sum_{i \le j} q_{ij} x_i x_j + \varphi(x)$: a constant, linear terms, quadratic terms and a nonlinear part. The nonlinear part is the function's expression ([Expressions](#sec-capi-expressions)) plus the part of every callback that covers it ([Callbacks](#sec-capi-callbacks)), and is zero when it has neither. Constraints, objectives, indicators, cones and complements refer to functions by index, so one function may serve several of them. A function's constant must be finite.
-text The terms of many functions travel in compressed form, as three arrays. `cnt` holds one count per function, and `var` and `coef` a variable and its coefficient for each term: the terms of function `j` follow those of function `j - 1`, `cnt[j]` of them. So no count is negative, and the counts add up to the number of terms. A count of entries or a number of terms is a `BIYOS_offset`.
-text A reader of terms writes into arrays the caller gives: `cap` is the number of terms the arrays hold, and a call whose terms do not fit is refused. Each reader has a count reader that gives the number of terms first. A null array is skipped.
+text The terms of many functions travel in compressed form, as three arrays. `cnt` holds one count per function, and `var` and `coef` a variable and its coefficient for each term: the `cnt[j]` terms of function `j` follow those of function `j - 1`. No count is negative, and the counts add up to the number of terms. A count of entries or a number of terms is a `BIYOS_offset`.
+text A reader of terms writes into the caller's arrays: `cap` is the number of terms they hold, and a call whose terms do not fit is refused. Each reader has a count reader that gives the number of terms first. A null array is skipped.
 
 function BIYOS_addfun
 summary Add functions after the last one, each with the constant 0 and no terms.
@@ -929,7 +922,7 @@ param pos out Receives the index of the first new function; skipped when null.
 return `BIYOS_OK` once the functions are added.
 error BIYOS_ERR_BADARG `n` is negative.
 error BIYOS_ERR_NOMEMORY The model would hold more than 2147483647 functions.
-note The constants and terms follow through `BIYOS_setcstrg`, `BIYOS_addrlintermrg` and `BIYOS_addquadtermrg`, or their list forms.
+note Set the constants and terms with `BIYOS_setcstrg`, `BIYOS_addrlintermrg` and `BIYOS_addquadtermrg`, or their list forms.
 see BIYOS_setcstsp BIYOS_addlinterm BIYOS_addquadterm
 since 0.1.0
 
@@ -989,7 +982,7 @@ param end in In the `rg` form, one past the last function to delete.
 param n in In the `sp` form, the number of functions to delete.
 param fun in In the `sp` form, the functions to delete, in any order; may be null when `n` is 0.
 param map out Receives one entry for each function the model held before the call: entry `i` is the new index of function `i`, or -1 when it is deleted; skipped when null.
-return `BIYOS_OK` once the functions are deleted. The others keep their order, their data and their names, and are numbered from 0 again; each record and callback that uses one refers to it by its new index.
+return `BIYOS_OK` once the functions are deleted. The others keep their order, data and names and are numbered from 0 again; each record and callback that uses one refers to it by its new index.
 error BIYOS_ERR_BADARG `n` or `beg` is negative, `end` is less than `beg`, an index is not that of a function, a function is listed more than once, with a message such as `invalid argument: argument 'fun': function 1 is repeated`, or the range ends past the last function.
 error BIYOS_ERR_INUSE A function to delete is used by a constraint, an objective, an indicator, a cone, a complement or a callback, with a message that names one use, such as `in use: function 4: used by constraint 2`.
 note A deleted function's name, constant, terms and expression go with it; the nodes of the expression stay in the model with their ids. Once the call succeeds, a pointer read earlier with `BIYOS_getfunnamesp` is no longer valid.
@@ -1003,12 +996,12 @@ param mdl in The model.
 param beg in In the `rg` form, the first function of the range.
 param end in In the `rg` form, one past the last function of the range.
 param n in In the `sp` form, the number of entries.
-param fun in In the `sp` form, the function of each entry; may be null only when there are no entries.
+param fun in In the `sp` form, the function of each entry; may be null when `n` is 0.
 return `BIYOS_OK` once each function given has the constant 0, no linear or quadratic term and no expression. A function listed more than once is emptied once.
 error BIYOS_ERR_BADARG `n` or `beg` is negative, `end` is less than `beg`, a function is not one of the model or the range ends past the last function.
-note The constraints and objectives that use a function keep using it. Its expression's nodes stay in the graph, and other functions that share them keep them.
-note An expression's linear and quadratic parts join the function's own, and nothing tells them apart afterwards, so no call takes an expression back from a function: the function is emptied and built again.
-note A call moves the terms of every function from the lowest one it lists on, so many functions are best emptied in one call.
+note The constraints and objectives that use a function keep using it. Its expression's nodes stay in the graph, and other functions sharing them keep them.
+note An expression's linear and quadratic parts join the function's own and cannot be told apart afterwards, so no call takes an expression back from a function: the function is emptied and built again.
+note A call moves the terms of every function from the lowest it lists on, so empty many functions in one call.
 see BIYOS_attachexprsp BIYOS_addfun
 since 0.1.0
 
@@ -1022,7 +1015,7 @@ param fun in In the `sp` form, the function of each entry; may be null when `n` 
 param name in The new name of each, which the model copies; may be null only when there are no entries, and no entry may be null.
 return `BIYOS_OK` once the names are set.
 error BIYOS_ERR_BADARG `n` or `beg` is negative, `end` is less than `beg`, an index is not that of a function, the range ends past the last function, an entry of `name` is null, or a name is empty or not well-formed UTF-8.
-note A function may appear more than once and several functions may hold one name, as in `BIYOS_setvarnamesp`. Once the call succeeds, a pointer read earlier with `BIYOS_getfunnamesp` for a function it lists is no longer valid.
+note A function may appear more than once, as in `BIYOS_setvarbndsp`. Once the call succeeds, a pointer read earlier with `BIYOS_getfunnamesp` for a function it lists is no longer valid.
 see BIYOS_getfunnamesp BIYOS_findfun BIYOS_delfunnamesp
 since 0.1.0
 
@@ -1036,7 +1029,7 @@ param fun in In the `sp` form, the function of each entry, in any order and any 
 param name out Entry `j` receives the name of function `fun[j]` or `beg + j`, or an empty string when it has none; skipped when null.
 return `BIYOS_OK` once the array is written.
 error BIYOS_ERR_BADARG `n` or `beg` is negative, `end` is less than `beg`, an index is not that of a function or the range ends past the last function.
-note Each pointer stays valid as in `BIYOS_getvarnamesp`: until a call that sets or removes names of functions and lists that function succeeds, a call that deletes functions succeeds, or the model is freed.
+note Each pointer stays valid as in `BIYOS_getvarnamesp`, for functions.
 see BIYOS_setfunnamesp BIYOS_findfun
 since 0.1.0
 
@@ -1066,7 +1059,7 @@ see BIYOS_setfunnamesp
 since 0.1.0
 
 group linear Linear terms
-text A function is added with no linear terms, and three forms add them: `BIYOS_addlinterm` takes coordinates, the function, the variable and the coefficient of each term; `BIYOS_addrlintermsp` and `BIYOS_addclintermsp` take a list of functions or of variables with one count each; `BIYOS_addrlintermrg` and `BIYOS_addclintermrg` take a range with one count per record. Terms may come in any order and are kept sorted by variable; each must name a variable of the model, appear once in the function and have a finite coefficient. A term whose coefficient is 0 is kept.
+text A function is added with no linear terms. Three forms add them: `BIYOS_addlinterm` takes coordinates, the function, the variable and the coefficient of each term; `BIYOS_addrlintermsp` and `BIYOS_addclintermsp` take a list of functions or of variables with one count each; `BIYOS_addrlintermrg` and `BIYOS_addclintermrg` take a range with one count per record. Terms may come in any order and are kept sorted by variable. Each must name a variable of the model, appear once in the function and have a finite coefficient. A term whose coefficient is 0 is kept.
 
 function BIYOS_addlinterm
 summary Add linear terms to functions, as coordinates.
@@ -1078,8 +1071,8 @@ param coef in The coefficient of each term; may be null when `nnz` is 0.
 return `BIYOS_OK` once the terms are added.
 error BIYOS_ERR_BADARG `nnz` is negative, a function or a variable is not one of the model, a function and a variable appear together twice, or a coefficient, or its sum with the one held, is not finite.
 error BIYOS_ERR_NOMEMORY The model would hold more terms than any allocation can hold.
-note Term `k` adds `coef[k]` times variable `var[k]` to function `fun[k]`, and the terms may come in any order. A variable the function already holds adds its coefficient to the one held, so every call adds $a_j x_j$ to its functions and never replaces a term. A term whose coefficient is 0, given or summed, is kept. A refused call changes nothing.
-note A call that adds new terms moves the terms and offsets of every function from its lowest one on, so the terms of many functions are best added in one call.
+note Term `k` adds `coef[k]` times variable `var[k]` to function `fun[k]`. A variable the function already holds adds its coefficient to the one held, so a call adds $a_j x_j$ to its functions and never replaces a term. A term whose coefficient is 0, given or summed, is kept.
+note A call that adds new terms moves the terms and offsets of every function from its lowest one on, so add the terms of many functions in one call.
 see BIYOS_addrlintermsp BIYOS_addclintermsp BIYOS_getrlintermsp
 since 0.1.0
 
@@ -1096,7 +1089,7 @@ param coef in The coefficient of each term; not read when there are no terms.
 return `BIYOS_OK` once the terms are added.
 error BIYOS_ERR_BADARG `n` or `beg` is negative, `end` is less than `beg`, an index is not that of a function, the range ends past the last function, a count in `cnt` is negative or the counts add up past `INT64_MAX`, a variable is not one of the model or appears twice for a function in the call, or a coefficient, or its sum with the one held, is not finite.
 error BIYOS_ERR_NOMEMORY The model would hold more terms than any allocation can hold.
-note Entry `j` gains the `cnt[j]` terms that follow those of entry `j - 1`, entry `j` being function `fun[j]`, or `beg + j` in the `rg` form. A function listed twice gains the terms of both entries, which together name each variable once, as coordinates do. A variable the function already holds adds its coefficient to the one held, as in `BIYOS_addlinterm`. A refused call changes nothing.
+note Entry `j`, function `fun[j]` or `beg + j`, gains the `cnt[j]` terms that follow those of entry `j - 1`. A function listed twice gains the terms of both entries, which together name each variable once, as coordinates do. A variable the function already holds adds its coefficient to the one held, as in `BIYOS_addlinterm`.
 see BIYOS_addlinterm BIYOS_getrlintermsp
 since 0.1.0
 
@@ -1113,7 +1106,7 @@ param coef in The coefficient of each term; not read when there are no terms.
 return `BIYOS_OK` once the terms are added.
 error BIYOS_ERR_BADARG `n` or `beg` is negative, `end` is less than `beg`, an index is not that of a variable, the range ends past the last variable, a count in `cnt` is negative or the counts add up past `INT64_MAX`, a function is not one of the model or appears twice for a variable in the call, or a coefficient, or its sum with the one held, is not finite.
 error BIYOS_ERR_NOMEMORY The model would hold more terms than any allocation can hold.
-note Entry `j` enters the `cnt[j]` functions of `fun` that follow those of entry `j - 1`, entry `j` being variable `var[j]`, or `beg + j` in the `rg` form, so a variable added late joins the functions of existing constraints in one call. A variable listed twice enters the functions of both entries, which together name each function once. A variable a function already holds adds its coefficient to the one held. A refused call changes nothing.
+note Entry `j`, variable `var[j]` or `beg + j`, enters the `cnt[j]` functions of `fun` that follow those of entry `j - 1`, so a variable added late joins the functions of existing constraints in one call. A variable listed twice enters the functions of both entries, which together name each function once. A variable a function already holds adds its coefficient to the one held.
 see BIYOS_addlinterm BIYOS_getclintermsp
 since 0.1.0
 
@@ -1144,7 +1137,6 @@ param var out Receives the variable of each term, each function's sorted by vari
 param coef out Receives the coefficient of each term; skipped when null.
 return `BIYOS_OK` once the arrays are written, the `cnt[j]` terms of entry `j` following those of entry `j - 1`.
 error BIYOS_ERR_BADARG `n`, `beg` or `cap` is negative, `end` is less than `beg`, an index is not that of a function, the range ends past the last function, or `cap` is less than the number of terms `BIYOS_getnrlintermsp` gives.
-note A refused call writes nothing.
 see BIYOS_getnrlintermsp BIYOS_getclintermsp
 since 0.1.0
 
@@ -1176,13 +1168,13 @@ param fun out Receives the function of each term, each variable's sorted by func
 param coef out Receives the coefficient of each term; skipped when null.
 return `BIYOS_OK` once the arrays are written, the `cnt[j]` terms of entry `j` following those of entry `j - 1`.
 error BIYOS_ERR_BADARG `n`, `beg` or `cap` is negative, `end` is less than `beg`, an index is not that of a variable, the range ends past the last variable, or `cap` is less than the number of terms `BIYOS_getnclintermsp` gives.
-note The terms are those `BIYOS_getrlintermsp` reads, grouped by variable instead of by function. The model keeps no copy of them in this order, so each call reads the terms of every function. A refused call writes nothing.
+note The terms are those `BIYOS_getrlintermsp` reads, grouped by variable instead of by function. The model keeps no copy in this order, so each call reads the terms of every function.
 note The call sends the span `columns` from module `model` ([Events biyos sends](#sec-capi-sent)).
 see BIYOS_getnclintermsp BIYOS_getrlintermsp BIYOS_addclintermsp
 since 0.1.0
 
 group quadratic Quadratic terms
-text A function is added with no quadratic terms, and three forms add them: `BIYOS_addquadterm` takes coordinates, `BIYOS_addquadtermsp` a list of functions with one count each and `BIYOS_addquadtermrg` a range with one count per function. Each term is a pair of variables `i` and `j` and its coefficient, taken as written, with no factor ½: $x_0^2$ is the pair (0, 0) with the coefficient 1, and $x_0 x_1$ the pair (0, 1) with the coefficient 1. A pair may be given in either order and is kept as `(i, j)` with `i <= j`, a function's pairs sorted by `i`, then by `j`. Each must name variables of the model, appear once for its function in a call and have a finite coefficient. A pair the function already holds adds its coefficient to the one held, which must stay finite, so every call adds $q_{ij} x_i x_j$ to its functions. A term whose coefficient is 0, given or summed, is kept.
+text A function is added with no quadratic terms. Three forms add them: `BIYOS_addquadterm` takes coordinates, `BIYOS_addquadtermsp` a list of functions with one count each and `BIYOS_addquadtermrg` a range with one count per function. Each term is a pair of variables `i` and `j` and its coefficient, taken as written, with no factor ½: $x_0^2$ is the pair (0, 0) with the coefficient 1, and $x_0 x_1$ the pair (0, 1) with the coefficient 1. A pair may be given in either order and is kept as `(i, j)` with `i <= j`, a function's pairs sorted by `i`, then by `j`. Each must name variables of the model, appear once for its function in a call and have a finite coefficient. A pair the function already holds adds its coefficient to the one held, which must stay finite, so a call adds $q_{ij} x_i x_j$ to its functions. A term whose coefficient is 0, given or summed, is kept.
 
 function BIYOS_addquadterm
 summary Add quadratic terms to functions, as coordinates.
@@ -1195,8 +1187,8 @@ param coef in The coefficient of each term; may be null when `nnz` is 0.
 return `BIYOS_OK` once the terms are added.
 error BIYOS_ERR_BADARG `nnz` is negative, a function or a variable is not one of the model, a pair appears twice for a function, or a coefficient, or its sum with the one held, is not finite.
 error BIYOS_ERR_NOMEMORY The model would hold more quadratic terms than any allocation can hold.
-note Term `k` adds `coef[k]` times the product of variables `var1[k]` and `var2[k]` to function `fun[k]`, and the terms may come in any order. A pair may be given in either order, and a pair the function already holds adds its coefficient to the one held. A refused call changes nothing.
-note A call that adds new pairs moves the terms and offsets of every function from its lowest one on, so the terms of many functions are best added in one call, or those of a function right after it is added.
+note Term `k` adds `coef[k]` times the product of variables `var1[k]` and `var2[k]` to function `fun[k]`.
+note A call that adds new pairs moves the terms and offsets of every function from its lowest one on, so add the terms of many functions in one call, or those of a function right after adding it.
 see BIYOS_addquadtermsp BIYOS_getquadtermsp
 since 0.1.0
 
@@ -1214,7 +1206,7 @@ param coef in The coefficient of each term; not read when there are no terms.
 return `BIYOS_OK` once the terms are added.
 error BIYOS_ERR_BADARG `n` or `beg` is negative, `end` is less than `beg`, an index is not that of a function, the range ends past the last function, a count in `cnt` is negative or the counts add up past `INT64_MAX`, a variable is not one of the model, a pair appears twice for a function in the call, or a coefficient, or its sum with the one held, is not finite.
 error BIYOS_ERR_NOMEMORY The model would hold more quadratic terms than any allocation can hold.
-note Entry `j` gains the `cnt[j]` terms that follow those of entry `j - 1`, entry `j` being function `fun[j]`, or `beg + j` in the `rg` form. A function listed twice gains the terms of both entries, which together name each pair once, as coordinates do. A pair the function already holds adds its coefficient to the one held, as in `BIYOS_addquadterm`. A refused call changes nothing.
+note Entry `j`, function `fun[j]` or `beg + j`, gains the `cnt[j]` terms that follow those of entry `j - 1`. A function listed twice gains the terms of both entries, which together name each pair once, as coordinates do.
 see BIYOS_addquadterm BIYOS_getquadtermsp
 since 0.1.0
 
@@ -1246,13 +1238,12 @@ param var2 out Receives the second variable of each pair, never below the first;
 param coef out Receives the coefficient of each pair; skipped when null.
 return `BIYOS_OK` once the arrays are written, each function's pairs sorted, the `cnt[j]` terms of entry `j` following those of entry `j - 1`.
 error BIYOS_ERR_BADARG `n`, `beg` or `cap` is negative, `end` is less than `beg`, an index is not that of a function, the range ends past the last function, or `cap` is less than the number of terms `BIYOS_getnquadtermsp` gives.
-note A refused call writes nothing.
 see BIYOS_getnquadtermsp BIYOS_addquadterm
 since 0.1.0
 
 group constraints Constraints
-text A constraint `lb <= f(x) <= ub` bounds a function of the model. It holds the index of the function and two bounds, and several constraints may share a function. A constraint's bounds follow the rule of a continuous variable's: `BIYOS_INF` or `-BIYOS_INF` leaves that side unbounded, a lower bound of infinity, an upper bound of minus infinity and NaN are refused, and any other pair is kept as given, a lower bound above the upper one included. A constraint whose bounds are equal is an equality, and one whose bounds are both infinite is free.
-text A constraint may hold its own absolute and relative tolerance, each finite and at least 0, which stand for the options `feastol_abs` and `feastol_rel` for that constraint alone. It holds none until `BIYOS_setcontolsp` sets them, and `BIYOS_delcontolsp` returns it to the options. No call solves a model yet.
+text A constraint `lb <= f(x) <= ub` bounds a function of the model. It holds the index of the function and two bounds; several constraints may share a function. Its bounds follow the rule of a continuous variable's: `BIYOS_INF` or `-BIYOS_INF` leaves that side unbounded; a lower bound of infinity, an upper bound of minus infinity and NaN are refused; any other pair is kept as given, a lower bound above the upper one included. A constraint whose bounds are equal is an equality, and one whose bounds are both infinite is free.
+text A constraint may hold its own absolute and relative tolerance, each finite and at least 0, in place of the options `feastol_abs` and `feastol_rel` for that constraint alone. It holds none until `BIYOS_setcontolsp` sets them; `BIYOS_delcontolsp` returns it to the options. No call solves a model yet.
 
 function BIYOS_addcon
 summary Add constraints after the last one.
@@ -1323,7 +1314,7 @@ param atol out Entry `j` receives the absolute tolerance of constraint `con[j]` 
 param rtol out Entry `j` receives its relative tolerance, or NaN when it holds none; skipped when null.
 return `BIYOS_OK` once the arrays are written.
 error BIYOS_ERR_BADARG `n` or `beg` is negative, `end` is less than `beg`, an index is not that of a constraint or the range ends past the last constraint.
-note It reads what the model holds. A NaN stands for the option, whose value the environment holds.
+note It reads what the model holds. A NaN stands for the option: the model's own value when it holds one, else the environment's.
 see BIYOS_setcontolsp
 since 0.1.0
 
@@ -1370,7 +1361,7 @@ param end in In the `rg` form, one past the last constraint to delete.
 param n in In the `sp` form, the number of constraints to delete.
 param con in In the `sp` form, the constraints to delete, in any order; may be null when `n` is 0.
 param map out Receives one entry for each constraint the model held before the call: entry `i` is the new index of constraint `i`, or -1 when it is deleted; skipped when null.
-return `BIYOS_OK` once the constraints are deleted. The others keep their order, their data and their names, and are numbered from 0 again.
+return `BIYOS_OK` once the constraints are deleted. The others keep their order, data and names and are numbered from 0 again.
 error BIYOS_ERR_BADARG `n` or `beg` is negative, `end` is less than `beg`, an index is not that of a constraint, a constraint is listed more than once, with a message such as `invalid argument: argument 'con': constraint 1 is repeated`, or the range ends past the last constraint.
 note A deleted constraint's name and tolerances go with it. The functions the deleted constraints bounded stay in the model. Once the call succeeds, a pointer read earlier with `BIYOS_getconnamesp` is no longer valid.
 note The call sends the span `delete` from module `model` ([Events biyos sends](#sec-capi-sent)).
@@ -1387,7 +1378,7 @@ param con in In the `sp` form, the constraint of each entry; may be null when `n
 param name in The new name of each, which the model copies; may be null only when there are no entries, and no entry may be null.
 return `BIYOS_OK` once the names are set.
 error BIYOS_ERR_BADARG `n` or `beg` is negative, `end` is less than `beg`, an index is not that of a constraint, the range ends past the last constraint, an entry of `name` is null, or a name is empty or not well-formed UTF-8.
-note A constraint may appear more than once and several constraints may hold one name, as in `BIYOS_setvarnamesp`. Once the call succeeds, a pointer read earlier with `BIYOS_getconnamesp` for a constraint it lists is no longer valid.
+note A constraint may appear more than once, as in `BIYOS_setvarbndsp`. Once the call succeeds, a pointer read earlier with `BIYOS_getconnamesp` for a constraint it lists is no longer valid.
 see BIYOS_getconnamesp BIYOS_findcon BIYOS_delconnamesp
 since 0.1.0
 
@@ -1401,7 +1392,7 @@ param con in In the `sp` form, the constraint of each entry, in any order and an
 param name out Entry `j` receives the name of constraint `con[j]` or `beg + j`, or an empty string when it has none; skipped when null.
 return `BIYOS_OK` once the array is written.
 error BIYOS_ERR_BADARG `n` or `beg` is negative, `end` is less than `beg`, an index is not that of a constraint or the range ends past the last constraint.
-note Each pointer stays valid as in `BIYOS_getvarnamesp`: until a call that sets or removes names of constraints and lists that constraint succeeds, a call that deletes constraints succeeds, or the model is freed.
+note Each pointer stays valid as in `BIYOS_getvarnamesp`, for constraints.
 see BIYOS_setconnamesp BIYOS_findcon
 since 0.1.0
 
@@ -1432,7 +1423,7 @@ since 0.1.0
 
 group objectives Objectives
 text An objective is a function of the model to minimize or maximize, with a priority, a weight and an absolute and a relative tolerance. Several objectives may share a function, and an objective may use the function of a constraint.
-text The objectives are optimized in stages, one for each priority they hold, the lowest priority first. A stage minimizes the weighted sum $\sum w\, s\, f_k(x)$ over the objectives of its priority, where $f_k$ is an objective's function, $s$ is 1 when it minimizes and −1 when it maximizes, and $w$ is its weight. Each later stage keeps every objective of an earlier stage within its tolerances of the optimum found for it, the absolute tolerance in the units of its function and the relative one as a fraction of the size of that optimum. A priority is any `BIYOS_int`. A weight is finite and positive, so the sense alone gives the direction. A tolerance is 0 or more, and `BIYOS_INF` sets no limit. `BIYOS_addobj` takes what defines an objective, its function, sense, priority and weight, as `BIYOS_addcon` takes a function and its bounds; a new objective's tolerances are 0 until `BIYOS_setobjtolsp` sets them. No call optimizes the objectives yet.
+text The objectives are optimized in stages, one for each priority they hold, the lowest first. A stage minimizes the weighted sum $\sum w\, s\, f_k(x)$ over the objectives of its priority, where $f_k$ is an objective's function, $s$ is 1 when it minimizes and −1 when it maximizes, and $w$ is its weight. Each later stage keeps every objective of an earlier stage within its tolerances of the optimum found for it: the absolute tolerance in the units of its function, the relative one as a fraction of the size of that optimum. A priority is any `BIYOS_int`. A weight is finite and positive, so the sense alone gives the direction. A tolerance is 0 or more, and `BIYOS_INF` sets no limit. `BIYOS_addobj` takes an objective's function, sense, priority and weight; its tolerances are 0 until `BIYOS_setobjtolsp` sets them. No call optimizes the objectives yet.
 
 table Senses
 value BIYOS_OBJSENSE_MIN The function is minimized.
@@ -1451,7 +1442,7 @@ param pos out Receives the index of the first new objective; skipped when null.
 return `BIYOS_OK` once the objectives are added, each with tolerances of 0.
 error BIYOS_ERR_BADARG `n` is negative, a function is not one of the model, a sense is unknown or a weight is not finite and positive.
 error BIYOS_ERR_NOMEMORY The model would hold more than 2147483647 objectives.
-note By default the objectives are optimized one after another in the order they are added, and objectives given one priority are blended. Once an objective is deleted, a default priority can repeat one an earlier objective holds.
+note By default the objectives are optimized one after another in the order added; objectives given one priority are blended. Once an objective is deleted, a default priority can repeat one an earlier objective holds.
 see BIYOS_setobjsensesp BIYOS_setobjtolsp BIYOS_getobjrg
 since 0.1.0
 
@@ -1597,7 +1588,7 @@ param end in In the `rg` form, one past the last objective to delete.
 param n in In the `sp` form, the number of objectives to delete.
 param obj in In the `sp` form, the objectives to delete, in any order; may be null when `n` is 0.
 param map out Receives one entry for each objective the model held before the call: entry `i` is the new index of objective `i`, or -1 when it is deleted; skipped when null.
-return `BIYOS_OK` once the objectives are deleted. The others keep their order, their data and their names, and are numbered from 0 again.
+return `BIYOS_OK` once the objectives are deleted. The others keep their order, data and names and are numbered from 0 again.
 error BIYOS_ERR_BADARG `n` or `beg` is negative, `end` is less than `beg`, an index is not that of an objective, an objective is listed more than once, with a message such as `invalid argument: argument 'obj': objective 1 is repeated`, or the range ends past the last objective.
 note A deleted objective's name goes with it. The functions the deleted objectives used stay in the model. Once the call succeeds, a pointer read earlier with `BIYOS_getobjnamesp` is no longer valid.
 note The call sends the span `delete` from module `model` ([Events biyos sends](#sec-capi-sent)).
@@ -1614,7 +1605,7 @@ param obj in In the `sp` form, the objective of each entry; may be null when `n`
 param name in The new name of each, which the model copies; may be null only when there are no entries, and no entry may be null.
 return `BIYOS_OK` once the names are set.
 error BIYOS_ERR_BADARG `n` or `beg` is negative, `end` is less than `beg`, an index is not that of an objective, the range ends past the last objective, an entry of `name` is null, or a name is empty or not well-formed UTF-8.
-note An objective may appear more than once and several objectives may hold one name, as in `BIYOS_setvarnamesp`. Once the call succeeds, a pointer read earlier with `BIYOS_getobjnamesp` for an objective it lists is no longer valid.
+note An objective may appear more than once, as in `BIYOS_setvarbndsp`. Once the call succeeds, a pointer read earlier with `BIYOS_getobjnamesp` for an objective it lists is no longer valid.
 see BIYOS_getobjnamesp BIYOS_findobj BIYOS_delobjnamesp
 since 0.1.0
 
@@ -1628,7 +1619,7 @@ param obj in In the `sp` form, the objective of each entry, in any order and any
 param name out Entry `j` receives the name of objective `obj[j]` or `beg + j`, or an empty string when it has none; skipped when null.
 return `BIYOS_OK` once the array is written.
 error BIYOS_ERR_BADARG `n` or `beg` is negative, `end` is less than `beg`, an index is not that of an objective or the range ends past the last objective.
-note Each pointer stays valid as in `BIYOS_getvarnamesp`: until a call that sets or removes names of objectives and lists that objective succeeds, a call that deletes objectives succeeds, or the model is freed.
+note Each pointer stays valid as in `BIYOS_getvarnamesp`, for objectives.
 see BIYOS_setobjnamesp BIYOS_findobj
 since 0.1.0
 
@@ -1658,7 +1649,7 @@ see BIYOS_setobjnamesp
 since 0.1.0
 
 group indicators Indicators
-text An indicator `x[v] = val => lb <= f(x) <= ub` switches a constraint on: when binary variable `v` takes the value `val`, 0 or 1, function `f` must lie within the bounds, and otherwise it is free. An indicator holds the index of its variable, its value, the index of its function and two bounds, numbered from 0 in a table of their own. Its bounds follow the rule of a constraint's, and its function stays shared, so one function may carry several indicators beside its constraints. The variable is binary while an indicator uses it: one that is not is refused, and a change of its kind is refused with `BIYOS_ERR_INUSE`.
+text An indicator `x[v] = val => lb <= f(x) <= ub` switches a constraint on: when binary variable `v` takes the value `val`, 0 or 1, function `f` must lie within the bounds; otherwise it is free. An indicator holds the index of its variable, its value, the index of its function and two bounds. Its bounds follow the rule of a constraint's. Its function stays shared, so one function may carry several indicators beside its constraints. The variable stays binary while an indicator uses it: one that is not is refused, and a change of its kind is refused with `BIYOS_ERR_INUSE`.
 
 function BIYOS_addind
 summary Add indicators after the last one.
@@ -1767,7 +1758,7 @@ param end in In the `rg` form, one past the last indicator to delete.
 param n in In the `sp` form, the number of indicators to delete.
 param ind in In the `sp` form, the indicators to delete, in any order; may be null when `n` is 0.
 param map out Receives one entry for each indicator the model held before the call: entry `i` is the new index of indicator `i`, or -1 when it is deleted; skipped when null.
-return `BIYOS_OK` once the indicators are deleted. The others keep their order, their data and their names, and are numbered from 0 again.
+return `BIYOS_OK` once the indicators are deleted. The others keep their order, data and names and are numbered from 0 again.
 error BIYOS_ERR_BADARG `n` or `beg` is negative, `end` is less than `beg`, an index is not that of an indicator, an indicator is listed more than once, with a message such as `invalid argument: argument 'ind': indicator 1 is repeated`, or the range ends past the last indicator.
 note A deleted indicator's name goes with it. The variables and functions the deleted indicators used stay in the model. Once the call succeeds, a pointer read earlier with `BIYOS_getindnamesp` is no longer valid.
 note The call sends the span `delete` from module `model` ([Events biyos sends](#sec-capi-sent)).
@@ -1784,7 +1775,7 @@ param ind in In the `sp` form, the indicator of each entry; may be null when `n`
 param name in The new name of each, which the model copies; may be null only when there are no entries, and no entry may be null.
 return `BIYOS_OK` once the names are set.
 error BIYOS_ERR_BADARG `n` or `beg` is negative, `end` is less than `beg`, an index is not that of an indicator, the range ends past the last indicator, an entry of `name` is null, or a name is empty or not well-formed UTF-8.
-note An indicator may appear more than once and several indicators may hold one name, as in `BIYOS_setvarnamesp`. Once the call succeeds, a pointer read earlier with `BIYOS_getindnamesp` for an indicator it lists is no longer valid.
+note An indicator may appear more than once, as in `BIYOS_setvarbndsp`. Once the call succeeds, a pointer read earlier with `BIYOS_getindnamesp` for an indicator it lists is no longer valid.
 see BIYOS_getindnamesp BIYOS_findind BIYOS_delindnamesp
 since 0.1.0
 
@@ -1798,7 +1789,7 @@ param ind in In the `sp` form, the indicator of each entry, in any order and any
 param name out Entry `j` receives the name of indicator `ind[j]` or `beg + j`, or an empty string when it has none; skipped when null.
 return `BIYOS_OK` once the array is written.
 error BIYOS_ERR_BADARG `n` or `beg` is negative, `end` is less than `beg`, an index is not that of an indicator or the range ends past the last indicator.
-note Each pointer stays valid as in `BIYOS_getvarnamesp`: until a call that sets or removes names of indicators and lists that indicator succeeds, a call that deletes indicators succeeds, or the model is freed.
+note Each pointer stays valid as in `BIYOS_getvarnamesp`, for indicators.
 see BIYOS_setindnamesp BIYOS_findind
 since 0.1.0
 
@@ -1828,7 +1819,7 @@ see BIYOS_setindnamesp
 since 0.1.0
 
 group sets Special ordered sets
-text A special ordered set holds variables of the model, its members, each with a weight. In a set of type 1 at most one member is nonzero; in a set of type 2 at most two are, and two nonzero members are adjacent in the order of their weights. The weights of a set are finite and distinct, and the members are kept in the order given, whatever their weights. A variable is a member of a set at most once and may belong to several sets.
+text A special ordered set holds variables of the model, its members, each with a weight. Its type, in the table below, limits how many members are nonzero. The weights of a set are finite and distinct, and the members are kept in the order given, whatever their weights. A variable is a member of a set at most once and may belong to several sets.
 
 table Special ordered set kinds
 value BIYOS_SOSKND_ONE Type 1: at most one member is nonzero.
@@ -1847,7 +1838,7 @@ param pos out Receives the index of the first new set; skipped when null.
 return `BIYOS_OK` once the sets are added.
 error BIYOS_ERR_BADARG `n` is negative, a type is unknown, a count in `cnt` is negative or the counts add up past `INT64_MAX`, a variable is not one of the model or appears twice in a set, or a weight is not finite or appears twice in a set.
 error BIYOS_ERR_NOMEMORY The model would hold more than 2147483647 sets, or more members than any allocation can hold.
-note The set `p + j`, where `p` is the number of sets before the call, holds the `cnt[j]` members that follow those of set `p + j - 1`, in that order. A set may have no members. Weights are compared as numbers, so 0 and −0 are one weight. A refused call changes nothing.
+note Set `p + j`, where `p` is the number of sets before the call, holds the `cnt[j]` members that follow those of set `p + j - 1`, in that order. A set may have no members. Weights are compared as numbers, so 0 and −0 are one weight.
 see BIYOS_getsosrg BIYOS_getnsos
 since 0.1.0
 
@@ -1886,7 +1877,7 @@ param var out Receives the variable of each member; skipped when null.
 param coef out Receives the weight of each member; skipped when null.
 return `BIYOS_OK` once the arrays are written, the `cnt[j]` members of entry `j` following those of entry `j - 1`, in the order they were added.
 error BIYOS_ERR_BADARG `n`, `beg` or `cap` is negative, `end` is less than `beg`, an index is not that of a set, the range ends past the last set, or `cap` is less than the number of members `BIYOS_getnsosvarsp` gives.
-note It reads back what `BIYOS_addsos` takes, the weights included when `coef` was null. A refused call writes nothing.
+note It reads back what `BIYOS_addsos` takes, the weights included when `coef` was null.
 see BIYOS_getnsosvarsp BIYOS_addsos
 since 0.1.0
 
@@ -1898,7 +1889,7 @@ param end in In the `rg` form, one past the last set to delete.
 param n in In the `sp` form, the number of sets to delete.
 param sos in In the `sp` form, the sets to delete, in any order; may be null when `n` is 0.
 param map out Receives one entry for each set the model held before the call: entry `i` is the new index of set `i`, or -1 when it is deleted; skipped when null.
-return `BIYOS_OK` once the sets are deleted. The others keep their order, their data and their names, and are numbered from 0 again.
+return `BIYOS_OK` once the sets are deleted. The others keep their order, data and names and are numbered from 0 again.
 error BIYOS_ERR_BADARG `n` or `beg` is negative, `end` is less than `beg`, an index is not that of a set, a set is listed more than once, with a message such as `invalid argument: argument 'sos': set 1 is repeated`, or the range ends past the last set.
 note A deleted set's name, members and weights go with it; the variables stay in the model. Once the call succeeds, a pointer read earlier with `BIYOS_getsosnamesp` is no longer valid.
 note The call sends the span `delete` from module `model` ([Events biyos sends](#sec-capi-sent)).
@@ -1915,7 +1906,7 @@ param sos in In the `sp` form, the set of each entry; may be null when `n` is 0.
 param name in The new name of each, which the model copies; may be null only when there are no entries, and no entry may be null.
 return `BIYOS_OK` once the names are set.
 error BIYOS_ERR_BADARG `n` or `beg` is negative, `end` is less than `beg`, an index is not that of a set, the range ends past the last set, an entry of `name` is null, or a name is empty or not well-formed UTF-8.
-note A set may appear more than once and several sets may hold one name, as in `BIYOS_setvarnamesp`. Once the call succeeds, a pointer read earlier with `BIYOS_getsosnamesp` for a set it lists is no longer valid.
+note A set may appear more than once, as in `BIYOS_setvarbndsp`. Once the call succeeds, a pointer read earlier with `BIYOS_getsosnamesp` for a set it lists is no longer valid.
 see BIYOS_getsosnamesp BIYOS_findsos BIYOS_delsosnamesp
 since 0.1.0
 
@@ -1929,7 +1920,7 @@ param sos in In the `sp` form, the set of each entry, in any order and any of th
 param name out Entry `j` receives the name of set `sos[j]` or `beg + j`, or an empty string when it has none; skipped when null.
 return `BIYOS_OK` once the array is written.
 error BIYOS_ERR_BADARG `n` or `beg` is negative, `end` is less than `beg`, an index is not that of a set or the range ends past the last set.
-note Each pointer stays valid as in `BIYOS_getvarnamesp`: until a call that sets or removes names of sets and lists that set succeeds, a call that deletes sets succeeds, or the model is freed.
+note Each pointer stays valid as in `BIYOS_getvarnamesp`, for sets.
 see BIYOS_setsosnamesp BIYOS_findsos
 since 0.1.0
 
@@ -1959,7 +1950,7 @@ see BIYOS_setsosnamesp
 since 0.1.0
 
 group pwls Piecewise linear functions
-text A pwl is a piecewise linear function of one argument, given by its points $(x_0, y_0), \dots, (x_n, y_n)$, with $n \ge 1$, $x_0 < x_1 < \dots < x_n$ and every coordinate finite. It is linear between consecutive points, extends its first and last segments past $x_0$ and $x_n$, and takes the value $y_i$ at $x_i$ exactly. The width, the height difference and the slope between consecutive points are finite as well. A pwl is data, kept as given: `BIYOS_addpwlnode`, or a `BIYOS_OP_PWL` entry of `BIYOS_addexpr`, applies it to a node, and any number of nodes may apply one pwl. Pwls are numbered from 0 in the order they are added and stay in the model once added. They take no name.
+text A pwl is a piecewise linear function of one argument, given by its points $(x_0, y_0), \dots, (x_n, y_n)$, with $n \ge 1$, $x_0 < x_1 < \dots < x_n$ and every coordinate finite. It is linear between consecutive points, extends its first and last segments past $x_0$ and $x_n$, and takes the value $y_i$ at $x_i$ exactly. The width, the height difference and the slope between consecutive points are finite as well. A pwl is data, kept as given: `BIYOS_addpwlnode`, or a `BIYOS_OP_PWL` entry of `BIYOS_addexpr`, applies it to a node, and any number of nodes may apply one pwl. Pwls stay in the model once added and take no name.
 
 function BIYOS_addpwl
 summary Add pwls after the last one.
@@ -1972,7 +1963,7 @@ param pos out Receives the index of the first new pwl; skipped when null.
 return `BIYOS_OK` once the pwls are added.
 error BIYOS_ERR_BADARG `n` is negative, a count in `cnt` is negative or the counts add up past `INT64_MAX`, a pwl has fewer than two points, a coordinate is not finite, an `x` is not above the one before it in its pwl, or a width, a height difference or a slope between consecutive points is not finite. The message names the pwl and the point, counted from 0 in the pwl, as in `invalid argument: pwl 2: x 1 is not above x 0`.
 error BIYOS_ERR_NOMEMORY The model would hold more than 2147483647 pwls, or more points than any allocation can hold.
-note Pwl `p + k`, where `p` is the number of pwls before the call, holds the `cnt[k]` points that follow those of pwl `p + k - 1`, in that order. A refused call changes nothing.
+note Pwl `p + k`, where `p` is the number of pwls before the call, holds the `cnt[k]` points that follow those of pwl `p + k - 1`, in that order.
 see BIYOS_getpwlrg BIYOS_addpwlnode
 since 0.1.0
 
@@ -2010,7 +2001,7 @@ param x out Receives the abscissa of each point; skipped when null.
 param y out Receives the value at each point; skipped when null.
 return `BIYOS_OK` once the arrays are written, the `cnt[j]` points of entry `j` following those of entry `j - 1`, in the order they were added.
 error BIYOS_ERR_BADARG `n`, `beg` or `cap` is negative, `end` is less than `beg`, an index is not that of a pwl, the range ends past the last pwl, or `cap` is less than the number of points `BIYOS_getnpwlptsp` gives.
-note It reads back what `BIYOS_addpwl` takes, bit for bit. A refused call writes nothing.
+note It reads back what `BIYOS_addpwl` takes, bit for bit.
 see BIYOS_getnpwlptsp BIYOS_addpwl
 since 0.1.0
 
@@ -2022,14 +2013,14 @@ param arg in The id of the node it applies to.
 param node out Receives the id of the new node; skipped when null.
 return `BIYOS_OK` once the node is added.
 error BIYOS_ERR_BADARG `pwl` is not a pwl of the model or `arg` is not a node of the model.
-note The node is $p(e)$, operator `BIYOS_OP_PWL`, with the node `arg` as its one child. A call that fails adds no node, as with `BIYOS_addnode`.
+note The node is $p(e)$, operator `BIYOS_OP_PWL`, with the node `arg` as its one child.
 see BIYOS_addpwl BIYOS_addnode BIYOS_addexpr
 since 0.1.0
 
 group cones Cones
-text A cone places functions of the model, taken in order, in a set of a given kind: $(f_{k_1}(x), \dots, f_{k_d}(x)) \in \mathcal{K}$. The functions are its members and their number $d$ its dimension. A cone holds its kind, its parameters and its members, kept as given, and cones are numbered from 0 in the order they are added. A function may be a member of several cones, and of constraints and objectives as well, but appears once in a cone. The kinds, their member order and their dimensions follow the Conic Benchmark Format, version 3, so a cone of a kind the two share maps member for member.
-text A cone may hold its own absolute and relative tolerance, each finite and at least 0, which stand for the options `feastol_abs` and `feastol_rel` for that cone alone. It holds none until `BIYOS_setconetolsp` sets them, and `BIYOS_delconetolsp` returns it to the options. No call solves a model yet.
-text Each kind fixes the dimensions its cones may take. The two power cones take one parameter for each of their first $r$ members, a weight $\alpha_i$ that is finite and positive, with $\sigma = \sum_i \alpha_i$; the weights are kept as given and need not sum to 1. Every other kind takes no parameter. In the table, $t$ names the first members and $z$ the rest, and $\lVert z \rVert$ is the Euclidean norm.
+text A cone places functions of the model, taken in order, in a set of a given kind: $(f_{k_1}(x), \dots, f_{k_d}(x)) \in \mathcal{K}$. The functions are its members and their number $d$ its dimension. A cone holds its kind, its parameters and its members, kept as given. A function may be a member of several cones, and of constraints and objectives as well, but appears once in a cone. The kinds, their member order and their dimensions follow the Conic Benchmark Format, version 3, so a cone of a kind the two share maps member for member.
+text A cone may hold its own absolute and relative tolerance, each finite and at least 0, in place of the options `feastol_abs` and `feastol_rel` for that cone alone. It holds none until `BIYOS_setconetolsp` sets them; `BIYOS_delconetolsp` returns it to the options. No call solves a model yet.
+text Each kind fixes the dimensions its cones may take. The two power cones take one parameter for each of their first $r$ members, a finite and positive weight $\alpha_i$, with $\sigma = \sum_i \alpha_i$; the weights are kept as given and need not sum to 1. Every other kind takes no parameter. In the table, $t$ names the first members and $z$ the rest, and $\lVert z \rVert$ is the Euclidean norm.
 
 table Cone kinds
 value BIYOS_CONEKND_NONNEG The nonnegative orthant: every member is 0 or more. Dimension 1 or more.
@@ -2055,7 +2046,7 @@ param pos out Receives the index of the first new cone; skipped when null.
 return `BIYOS_OK` once the cones are added, each without a tolerance of its own.
 error BIYOS_ERR_BADARG `n` is negative, a count in `cnt` or `prmcnt` is negative or the counts of either add up past `INT64_MAX`, a kind is unknown, a cone has no member, a member is not a function of the model or appears twice in a cone, a dimension does not suit the kind, a cone is given parameters its kind does not take or none when it takes some, or a parameter is not finite and positive.
 error BIYOS_ERR_NOMEMORY The model would hold more than 2147483647 cones, or more members or parameters than any allocation can hold.
-note Cone `p + j`, where `p` is the number of cones before the call, takes the kind `knd[j]`, the `cnt[j]` members of `fun` that follow those of cone `p + j - 1` and the `prmcnt[j]` parameters of `prm` that follow its parameters. A refused call changes nothing.
+note Cone `p + j`, where `p` is the number of cones before the call, takes the kind `knd[j]`, the `cnt[j]` members of `fun` that follow those of cone `p + j - 1` and the `prmcnt[j]` parameters of `prm` that follow its parameters.
 see BIYOS_getconerg BIYOS_getconeprmrg BIYOS_setconetolsp
 since 0.1.0
 
@@ -2085,7 +2076,7 @@ param atol out Entry `j` receives the absolute tolerance of cone `cone[j]` or `b
 param rtol out Entry `j` receives its relative tolerance, or NaN when it holds none; skipped when null.
 return `BIYOS_OK` once the arrays are written.
 error BIYOS_ERR_BADARG `n` or `beg` is negative, `end` is less than `beg`, an index is not that of a cone or the range ends past the last cone.
-note It reads what the model holds. A NaN stands for the option, whose value the environment holds.
+note It reads what the model holds. A NaN stands for the option: the model's own value when it holds one, else the environment's.
 see BIYOS_setconetolsp
 since 0.1.0
 
@@ -2135,7 +2126,7 @@ param cnt out Receives `n` counts, `end - beg` in the `rg` form; skipped when nu
 param fun out Receives the members of each entry, in order; skipped when null.
 return `BIYOS_OK` once the arrays are written, the `cnt[j]` members of entry `j` following those of entry `j - 1` in `fun`.
 error BIYOS_ERR_BADARG `n`, `beg` or `cap` is negative, `end` is less than `beg`, an index is not that of a cone, the range ends past the last cone, or `cap` is less than the number of members `BIYOS_getnconefunsp` gives.
-note With `BIYOS_getconeprmsp`, it reads back what `BIYOS_addcone` takes. `BIYOS_getconetolsp` reads the tolerances. A refused call writes nothing.
+note With `BIYOS_getconeprmsp`, it reads back what `BIYOS_addcone` takes. `BIYOS_getconetolsp` reads the tolerances.
 see BIYOS_getnconefunsp BIYOS_getconeprmsp BIYOS_getconetolsp BIYOS_addcone
 since 0.1.0
 
@@ -2165,7 +2156,6 @@ param prmcnt out Receives `n` counts, `end - beg` in the `rg` form; skipped when
 param prm out Receives the parameters of each entry, in order; skipped when null.
 return `BIYOS_OK` once the arrays are written, the `prmcnt[j]` parameters of entry `j` following those of entry `j - 1` in `prm`.
 error BIYOS_ERR_BADARG `n`, `beg` or `cap` is negative, `end` is less than `beg`, an index is not that of a cone, the range ends past the last cone, or `cap` is less than the number of parameters `BIYOS_getnconeprmsp` gives.
-note A refused call writes nothing.
 see BIYOS_getnconeprmsp BIYOS_getconesp BIYOS_addcone
 since 0.1.0
 
@@ -2177,7 +2167,7 @@ param end in In the `rg` form, one past the last cone to delete.
 param n in In the `sp` form, the number of cones to delete.
 param cone in In the `sp` form, the cones to delete, in any order; may be null when `n` is 0.
 param map out Receives one entry for each cone the model held before the call: entry `i` is the new index of cone `i`, or -1 when it is deleted; skipped when null.
-return `BIYOS_OK` once the cones are deleted. The others keep their order, their data and their names, and are numbered from 0 again.
+return `BIYOS_OK` once the cones are deleted. The others keep their order, data and names and are numbered from 0 again.
 error BIYOS_ERR_BADARG `n` or `beg` is negative, `end` is less than `beg`, an index is not that of a cone, a cone is listed more than once, with a message such as `invalid argument: argument 'cone': cone 1 is repeated`, or the range ends past the last cone.
 note A deleted cone's name, members, parameters and tolerances go with it; the functions stay in the model. Once the call succeeds, a pointer read earlier with `BIYOS_getconenamesp` is no longer valid.
 note The call sends the span `delete` from module `model` ([Events biyos sends](#sec-capi-sent)).
@@ -2194,7 +2184,7 @@ param cone in In the `sp` form, the cone of each entry; may be null when `n` is 
 param name in The new name of each, which the model copies; may be null only when there are no entries, and no entry may be null.
 return `BIYOS_OK` once the names are set.
 error BIYOS_ERR_BADARG `n` or `beg` is negative, `end` is less than `beg`, an index is not that of a cone, the range ends past the last cone, an entry of `name` is null, or a name is empty or not well-formed UTF-8.
-note A cone may appear more than once and several cones may hold one name, as in `BIYOS_setvarnamesp`. Once the call succeeds, a pointer read earlier with `BIYOS_getconenamesp` for a cone it lists is no longer valid.
+note A cone may appear more than once, as in `BIYOS_setvarbndsp`. Once the call succeeds, a pointer read earlier with `BIYOS_getconenamesp` for a cone it lists is no longer valid.
 see BIYOS_getconenamesp BIYOS_findcone BIYOS_delconenamesp
 since 0.1.0
 
@@ -2208,7 +2198,7 @@ param cone in In the `sp` form, the cone of each entry, in any order and any of 
 param name out Entry `j` receives the name of cone `cone[j]` or `beg + j`, or an empty string when it has none; skipped when null.
 return `BIYOS_OK` once the array is written.
 error BIYOS_ERR_BADARG `n` or `beg` is negative, `end` is less than `beg`, an index is not that of a cone or the range ends past the last cone.
-note Each pointer stays valid as in `BIYOS_getvarnamesp`: until a call that sets or removes names of cones and lists that cone succeeds, a call that deletes cones succeeds, or the model is freed.
+note Each pointer stays valid as in `BIYOS_getvarnamesp`, for cones.
 see BIYOS_setconenamesp BIYOS_findcone
 since 0.1.0
 
@@ -2238,8 +2228,8 @@ see BIYOS_setconenamesp
 since 0.1.0
 
 group complements Complements
-text A complement `lb <= f1(x) <= ub ⊥ f2(x)` pairs two functions of the model: `f1` is bounded, and the sign of `f2` follows where `f1` lies. One of three cases holds: `f1(x) = lb` and `f2(x) >= 0`, `f1(x) = ub` and `f2(x) <= 0`, or `lb < f1(x) < ub` and `f2(x) = 0`. The classical `0 <= f1(x) ⊥ f2(x) >= 0` is the case of the bounds 0 and `BIYOS_INF`, and the mixed complementarity of GAMS and PATH the case where `f1` is one variable. A complement holds the indices of its two functions and two bounds, numbered from 0 in a table of their own. Its bounds follow the rule of a constraint's, and both infinite state `f2(x) = 0`. Its functions stay shared: a function may appear in any number of complements, as both functions of one, and beside constraints and objectives. The bounds of a variable inside `f1` stay and hold beside the complement.
-text A complement may hold its own absolute and relative tolerance, each finite and at least 0, which stand for the options `feastol_abs` and `feastol_rel` for that complement alone. It holds none until `BIYOS_setccontolsp` sets them, and `BIYOS_delccontolsp` returns it to the options. No call solves a model yet.
+text A complement `lb <= f1(x) <= ub ⊥ f2(x)` pairs two functions of the model: `f1` is bounded, and the sign of `f2` follows where `f1` lies. One of three cases holds: `f1(x) = lb` and `f2(x) >= 0`, `f1(x) = ub` and `f2(x) <= 0`, or `lb < f1(x) < ub` and `f2(x) = 0`. The classical `0 <= f1(x) ⊥ f2(x) >= 0` is the case of the bounds 0 and `BIYOS_INF`, and the mixed complementarity of GAMS and PATH the case where `f1` is one variable. A complement holds the indices of its two functions and two bounds. Its bounds follow the rule of a constraint's, and both infinite state `f2(x) = 0`. A function may appear in any number of complements, as both functions of one, and beside constraints and objectives. The bounds of a variable inside `f1` still hold beside the complement.
+text A complement may hold its own absolute and relative tolerance, each finite and at least 0, in place of the options `feastol_abs` and `feastol_rel` for that complement alone. It holds none until `BIYOS_setccontolsp` sets them; `BIYOS_delccontolsp` returns it to the options. No call solves a model yet.
 
 function BIYOS_addccon
 summary Add complements after the last one.
@@ -2312,7 +2302,7 @@ param atol out Entry `j` receives the absolute tolerance of complement `ccon[j]`
 param rtol out Entry `j` receives its relative tolerance, or NaN when it holds none; skipped when null.
 return `BIYOS_OK` once the arrays are written.
 error BIYOS_ERR_BADARG `n` or `beg` is negative, `end` is less than `beg`, an index is not that of a complement or the range ends past the last complement.
-note It reads what the model holds. A NaN stands for the option, whose value the environment holds.
+note It reads what the model holds. A NaN stands for the option: the model's own value when it holds one, else the environment's.
 see BIYOS_setccontolsp
 since 0.1.0
 
@@ -2360,7 +2350,7 @@ param end in In the `rg` form, one past the last complement to delete.
 param n in In the `sp` form, the number of complements to delete.
 param ccon in In the `sp` form, the complements to delete, in any order; may be null when `n` is 0.
 param map out Receives one entry for each complement the model held before the call: entry `i` is the new index of complement `i`, or -1 when it is deleted; skipped when null.
-return `BIYOS_OK` once the complements are deleted. The others keep their order, their data and their names, and are numbered from 0 again.
+return `BIYOS_OK` once the complements are deleted. The others keep their order, data and names and are numbered from 0 again.
 error BIYOS_ERR_BADARG `n` or `beg` is negative, `end` is less than `beg`, an index is not that of a complement, a complement is listed more than once, with a message such as `invalid argument: argument 'ccon': complement 1 is repeated`, or the range ends past the last complement.
 note A deleted complement's name and tolerances go with it; the functions stay in the model. Once the call succeeds, a pointer read earlier with `BIYOS_getcconnamesp` is no longer valid.
 note The call sends the span `delete` from module `model` ([Events biyos sends](#sec-capi-sent)).
@@ -2377,7 +2367,7 @@ param ccon in In the `sp` form, the complement of each entry; may be null when `
 param name in The new name of each, which the model copies; may be null only when there are no entries, and no entry may be null.
 return `BIYOS_OK` once the names are set.
 error BIYOS_ERR_BADARG `n` or `beg` is negative, `end` is less than `beg`, an index is not that of a complement, the range ends past the last complement, an entry of `name` is null, or a name is empty or not well-formed UTF-8.
-note A complement may appear more than once and several complements may hold one name, as in `BIYOS_setvarnamesp`. Once the call succeeds, a pointer read earlier with `BIYOS_getcconnamesp` for a complement it lists is no longer valid.
+note A complement may appear more than once, as in `BIYOS_setvarbndsp`. Once the call succeeds, a pointer read earlier with `BIYOS_getcconnamesp` for a complement it lists is no longer valid.
 see BIYOS_getcconnamesp BIYOS_findccon BIYOS_delcconnamesp
 since 0.1.0
 
@@ -2391,7 +2381,7 @@ param ccon in In the `sp` form, the complement of each entry, in any order and a
 param name out Entry `j` receives the name of complement `ccon[j]` or `beg + j`, or an empty string when it has none; skipped when null.
 return `BIYOS_OK` once the array is written.
 error BIYOS_ERR_BADARG `n` or `beg` is negative, `end` is less than `beg`, an index is not that of a complement or the range ends past the last complement.
-note Each pointer stays valid as in `BIYOS_getvarnamesp`: until a call that sets or removes names of complements and lists that complement succeeds, a call that deletes complements succeeds, or the model is freed.
+note Each pointer stays valid as in `BIYOS_getvarnamesp`, for complements.
 see BIYOS_setcconnamesp BIYOS_findccon
 since 0.1.0
 
@@ -2421,7 +2411,7 @@ see BIYOS_setcconnamesp
 since 0.1.0
 
 group expressions Expressions
-text An expression is a node of the model's graph, an operator applied to its children, and the `BIYOS_OP_` constants number the operators. `BIYOS_attachexprsp` adds an expression $e(x)$ to a function, as its nonlinear part beside the parts of the callbacks that cover it ([Callbacks](#sec-capi-callbacks)): $f(x) = c + \sum_j a_j x_j + \sum_{i \le j} q_{ij} x_i x_j + e(x)$ for a function no callback covers. A node is named by its id, a `BIYOS_offset` counted from 0 in the order the nodes are added. Passing a node's id again shares the node, which is stored once however many parents use it, and each variable has one node. Every constant, coefficient and exponent of an expression is finite. [The expression graph](#sec-graph) describes each operator.
+text An expression is a node of the model's graph, an operator applied to its children; the `BIYOS_OP_` constants number the operators. `BIYOS_attachexprsp` adds an expression $e(x)$ to a function, as its nonlinear part beside the parts of the callbacks that cover it ([Callbacks](#sec-capi-callbacks)): $f(x) = c + \sum_j a_j x_j + \sum_{i \le j} q_{ij} x_i x_j + e(x)$ for a function no callback covers. A node is named by its id, a `BIYOS_offset` counted from 0 in the order the nodes are added. Passing a node's id again shares the node, stored once however many parents use it. Each variable has one node. Every constant, coefficient and exponent of an expression is finite. [The expression graph](#sec-graph) describes each operator.
 text `BIYOS_addexpr` takes many expressions in one call, in postfix, where each operand comes before the operator that takes it: the form bindings and file readers write. Expression `k` is the `cnt[k]` entries of `code` and `arg` that follow those of expression `k - 1`. An entry's code is a `BIYOS_OP_` constant and its argument a `BIYOS_offset`: for `BIYOS_OP_VAR` the variable, for `BIYOS_OP_NODE` the id of a node the model held before the call, for `BIYOS_OP_PWL` the pwl, and for another operator the number of operands it takes, 0 for `BIYOS_OP_CONST`. The values the operators take, as `BIYOS_addnode` reads them, follow one another in `val` in the order of the entries, expression after expression. Each expression leaves one operand, its top node. A sum that is an operand of a sum built in the same expression is merged into it, and so is a product that is an operand of a product, so $x_0 + (x_1 + x_2)$ becomes one sum of three terms. A node named by `BIYOS_OP_NODE` is used whole. `BIYOS_OP_KEEP`, with the argument 1, makes the operand before it a node of its own, used whole in the same way, so a sum can stay a child of a sum. `BIYOS_OP_REF` names that node again by the position in `code` of the `BIYOS_OP_KEEP` entry, which comes earlier in the same call, so the expressions of one call can share a node they build. Neither takes a value. `BIYOS_getexprsp` writes the expressions of functions back in this form.
 
 table Operators
@@ -2497,7 +2487,7 @@ param val in The values the operator takes, in order; null when it takes none. `
 param node out Receives the id of the new node; skipped when null.
 return `BIYOS_OK` once the node is added.
 error BIYOS_ERR_BADARG `n` is negative, `op` is not an operator the call takes, a child is not a node of the model, the operator does not take `n` children, a child of `BIYOS_OP_AND`, `BIYOS_OP_OR` or `BIYOS_OP_NOT`, or the first child of `BIYOS_OP_IF`, is not a condition, a value is not finite, or the exponent of `BIYOS_OP_SPOW` is not positive.
-note The node is added as given, so a sum among the children of a sum stays a child, and so does a product among those of a product. An id given twice in `arg` names the same child twice.
+note The node is added as given: a sum among the children of a sum stays a child, and so does a product among those of a product. An id given twice in `arg` names the same child twice.
 example BIYOS_offset x, power;
 example BIYOS_addvarnode(mdl, 0, &x);
 example BIYOS_real exponent = 5.2;
@@ -2532,7 +2522,7 @@ return `BIYOS_OK` once the expressions are added.
 error BIYOS_ERR_BADARG `n` or `beg` is negative, `end` is less than `beg`, a function is not one of the model or is listed twice, the range ends past the last function, a node is not one of the model, or a function's constant, or a coefficient summed with one the function holds, would not be finite.
 note The function of entry `k`, `fun[k]` or `beg + k`, becomes $f + e$, where $e$ is node `node[k]`. The constant, linear and quadratic terms of $e$ join the function's, added as `BIYOS_addlinterm` and `BIYOS_addquadterm` add terms, and the rest becomes the function's expression, or is summed in a new node with the expression it has. An expression that holds no constant leaves the function's as it was.
 note The expression is split at its top. Among the terms of its top sum, a constant, $a_j x_j$, $q_{ij} x_i x_j$ and $q_{jj} x_j^2$ move, with negations and constant factors pushed into that sum; any other term stays whole, so no product of sums is expanded. Below the top, a node that other nodes use is kept whole, so a subexpression shared by several functions is stored once.
-note A call whose expressions bring new linear or quadratic terms moves the terms and offsets of every function from its lowest such one on, as `BIYOS_addlinterm` does, so the expressions of many functions are best attached in one call, or a function's right after it is added. An expression that brings no new term moves nothing.
+note A call whose expressions bring new linear or quadratic terms moves the terms and offsets of every function from its lowest such one on, as `BIYOS_addlinterm` does. Attach the expressions of many functions in one call, or a function's right after it is added. An expression that brings no new term moves nothing.
 see BIYOS_addexpr BIYOS_clrfunsp BIYOS_addlinterm BIYOS_addquadterm
 since 0.1.0
 
@@ -2547,7 +2537,7 @@ param nnz out Receives the number of postfix entries of the expressions.
 param nval out Receives the number of values those entries take.
 return `BIYOS_OK`, with the numbers in `*nnz` and `*nval`.
 error BIYOS_ERR_BADARG `n` or `beg` is negative, `end` is less than `beg`, an index is not that of a function, the range ends past the last function, or `nnz` or `nval` is null.
-note The numbers are the `cap` and `valcap` that `BIYOS_getexprsp` and `BIYOS_getexprrg` need for the same entries. A refused call writes nothing.
+note The numbers are the `cap` and `valcap` that `BIYOS_getexprsp` and `BIYOS_getexprrg` need for the same entries.
 see BIYOS_getexprsp
 since 0.1.0
 
@@ -2569,7 +2559,6 @@ error BIYOS_ERR_BADARG `n`, `beg`, `cap` or `valcap` is negative, `end` is less 
 note The expression of a function is the part that stayed in the graph once its constant, linear and quadratic terms were split off, which `BIYOS_getcstsp`, `BIYOS_getrlintermsp` and `BIYOS_getquadtermsp` read. A function with no expression reads as one `BIYOS_OP_CONST` entry with the value 0.
 note A node the expressions use more than once is written once, followed by `BIYOS_OP_KEEP`, and named again by `BIYOS_OP_REF`; so is a sum that is a term of a sum, and a product that is a factor of a product. No entry is `BIYOS_OP_NODE`, so `BIYOS_addexpr` adds the same expressions from these arrays to any model with at least as many variables that holds the same pwls under the same indices.
 note Attached to the functions read, the expressions split as they did, provided the model read added every expression before attaching any, attached each one and cleared no function. Otherwise a node shared with an expression no function holds may split differently.
-note A refused call writes nothing.
 see BIYOS_getnexprsp BIYOS_addexpr BIYOS_attachexprsp
 since 0.1.0
 
@@ -2578,7 +2567,7 @@ text A callback computes in user code its part $\gamma_k(x)$ of the nonlinear pa
 text A callback reads either every variable of the model, when `BIYOS_addcb` is given `BIYOS_DENSE`, or the variables it lists. A listed callback works in the numbering of its list: `x`, `v` and `hv` hold one value for each listed variable, in list order.
 text The derivative patterns are coordinates, as `BIYOS_addlinterm` takes terms: `BIYOS_setcbg` takes a covered function and a variable for each entry, `BIYOS_setcbh` two variables. They name variables in the model's numbering, for a listed callback as well, and hold only variables the callback reads. Entries may come in any order and may repeat, and `BIYOS_cbg` and `BIYOS_cbh` write one value for each entry in the order given, the values of a repeated entry summed.
 text A function's nonlinear part is its expression plus the part of every callback that covers it. A function may be in any number of callbacks and hold an expression beside them, and a callback lists a function at most once. A function emptied by `BIYOS_clrfunsp` stays covered, and `BIYOS_delfunsp` refuses to delete a covered function. A function leaves its callbacks when `BIYOS_delcbsp` deletes them, and may then be deleted. `BIYOS_delvarsp` refuses to delete a variable a callback lists and renumbers the lists and patterns of the others, so a listed callback keeps reading the variables it was written for. A callback added with `BIYOS_DENSE` reads `x` in the numbering of the model when it was written, so no variable can be deleted while the model has one.
-text Each of the four functions is called with a `BIYOS_cbreq`, the array it fills and the callback's `data`. It returns 0 once the array is filled, a positive value when its functions are not defined at `x`, so the solver steps back as it does for a domain error of an expression, and a negative value to stop the call that asked for it. The model is read-only while a callback runs, and a callback runs on one thread at a time. A result found through a callback claims at most `BIYOS_CLM_LOCAL`. The calls of [Evaluation](#sec-capi-evaluation) run callbacks.
+text Each of the four functions is called with a `BIYOS_cbreq`, the array it fills and the callback's `data`. It returns 0 once the array is filled, a positive value when its functions are not defined at `x`, and a negative value to stop the call that asked for it. On a positive value the solver steps back as it does for a domain error of an expression. The model is read-only while a callback runs, and a callback runs on one thread at a time. A result found through a callback claims at most `BIYOS_CLM_LOCAL`. The calls of [Evaluation](#sec-capi-evaluation) run callbacks.
 text The model keeps the function pointers and `data` as given and never frees `data`. A copy made by `BIYOS_copymdl` shares them with its source, so both call the same code with the same `data`.
 
 type BIYOS_cbreq
@@ -2642,7 +2631,7 @@ return `BIYOS_OK` once the callback is added.
 error BIYOS_ERR_BADARG `m` is not positive, `fun` is null, a function is not one of the model or is listed twice, `n` is negative and not `BIYOS_DENSE`, `var` is null while `n` is positive or not null while `n` is `BIYOS_DENSE`, or a variable is not one of the model or is listed twice.
 error BIYOS_ERR_NOMEMORY The model would hold more than 2147483647 callbacks.
 note The callback has no function yet and an empty pattern for each derivative. The calls below give them.
-note Both lists are fixed for the callback's life. Its patterns hold only listed variables.
+note Both lists are fixed for the callback's life.
 see BIYOS_setcbf BIYOS_setcbg BIYOS_setcbh BIYOS_setcbhv BIYOS_setcbdata BIYOS_getcbvar
 since 0.1.0
 
@@ -2667,7 +2656,7 @@ param g in The function; the model keeps it.
 return `BIYOS_OK` once the pattern and the function are kept, in place of those the callback had.
 error BIYOS_ERR_BADARG `cb` is not a callback of the model, `g` is null, `nnz` is negative, `fun` or `var` is null while `nnz` is not 0, a function is not one the callback covers, or a variable is not one of the model or not one the callback reads.
 error BIYOS_ERR_NOMEMORY The pattern would hold more entries than any allocation can hold.
-note The entries may come in any order, and an entry given more than once has its values summed. A variable left out of the entries of function $k$ has a zero derivative of $\gamma_k$.
+note A variable left out of the entries of function $k$ has a zero derivative of $\gamma_k$.
 note A repeated entry sums here and is refused by `BIYOS_addlinterm`: a coefficient is data the model merges once, while a callback's value is computed again at every evaluation, and summing repeats spares the user code a merge of its own.
 see BIYOS_cbg BIYOS_addcb
 since 0.1.0
@@ -2683,7 +2672,7 @@ param h in The function; the model keeps it.
 return `BIYOS_OK` once the pattern and the function are kept, in place of those the callback had.
 error BIYOS_ERR_BADARG `cb` is not a callback of the model, `h` is null, `nnz` is negative, `var1` or `var2` is null while `nnz` is not 0, a variable is not one of the model or not one the callback reads, or a pair has its second variable below its first.
 error BIYOS_ERR_NOMEMORY The pattern would hold more pairs than any allocation can hold.
-note The pairs may come in any order, and a pair given more than once has its values summed. They cover every pair $(i, j)$, $i \le j$, where a second derivative of some $\gamma_k$ may be nonzero.
+note The pairs cover every pair $(i, j)$, $i \le j$, where a second derivative of some $\gamma_k$ may be nonzero.
 note A pair with its second variable below its first is refused rather than folded onto its mirror, since a full symmetric pattern would then count each off-diagonal entry twice.
 see BIYOS_cbh BIYOS_addcb
 since 0.1.0
@@ -2738,7 +2727,7 @@ param cap in The number of functions `fun` holds.
 param fun out Receives the functions, in the order given to `BIYOS_addcb`; skipped when null.
 return `BIYOS_OK` once the array is written.
 error BIYOS_ERR_BADARG `cb` is not a callback of the model, `cap` is negative, or `cap` is less than the number `BIYOS_getncbfun` gives.
-note It reads back what `BIYOS_addcb` takes. A refused call writes nothing.
+note It reads back what `BIYOS_addcb` takes.
 see BIYOS_getncbfun BIYOS_addcb
 since 0.1.0
 
@@ -2761,7 +2750,7 @@ param cap in The number of variables `var` holds.
 param var out Receives the variables, in the order given to `BIYOS_addcb`; skipped when null.
 return `BIYOS_OK` once the array is written.
 error BIYOS_ERR_BADARG `cb` is not a callback of the model, the callback reads every variable, `cap` is negative, or `cap` is less than the number `BIYOS_getncbvar` gives.
-note It reads back what `BIYOS_addcb` takes. A refused call writes nothing.
+note It reads back what `BIYOS_addcb` takes.
 see BIYOS_getncbvar BIYOS_addcb
 since 0.1.0
 
@@ -2773,7 +2762,7 @@ param end in In the `rg` form, one past the last callback to delete.
 param n in In the `sp` form, the number of callbacks to delete.
 param cb in In the `sp` form, the callbacks to delete, in any order; may be null when `n` is 0.
 param map out Receives one entry for each callback the model held before the call: entry `i` is the new index of callback `i`, or -1 when it is deleted; skipped when null.
-return `BIYOS_OK` once the callbacks are deleted. The others keep their order, their functions, their patterns and their `data`, and are numbered from 0 again.
+return `BIYOS_OK` once the callbacks are deleted. The others keep their order, functions, patterns and `data` and are numbered from 0 again.
 error BIYOS_ERR_BADARG `n` or `beg` is negative, `end` is less than `beg`, an index is not that of a callback, a callback is listed more than once, with a message such as `invalid argument: argument 'cb': callback 1 is repeated`, or the range ends past the last callback.
 note A deleted callback no longer covers its functions, so a function no other callback covers may then be deleted. The model never frees the `data` of a deleted callback. A copy made by `BIYOS_copymdl` keeps its own callbacks.
 note The call sends the span `delete` from module `model` ([Events biyos sends](#sec-capi-sent)).
@@ -2781,7 +2770,7 @@ see BIYOS_addcb BIYOS_delfunsp BIYOS_delvarsp
 since 0.1.0
 
 group evaluation Evaluation
-text The calls of this group evaluate a model's functions and their derivatives at a point, and read the patterns of the derivatives, as a solver does. The first of them after a change of the model builds what they need, timed as the phase `evaluation` of module `model`, with the Hessian pattern of a large element timed within it as the phase `pattern` of module `expr`, and the model keeps it until its next change, so later calls skip the build.
+text The calls of this group evaluate a model's functions and their derivatives at a point, and read the patterns of the derivatives, as a solver does. The first of them after a change of the model builds what they need, and the model keeps it until its next change, so later calls skip the build. The build is timed as the phase `evaluation` of module `model`, with the Hessian pattern of a large element timed within it as the phase `pattern` of module `expr`.
 text The Jacobian holds the first derivatives of each function, a row for each function and a column for each variable. Its pattern lists, for each function, the variables it may depend on, sorted. The Hessian of the Lagrangian $\sum_k w_k \nabla^2 f_k(x)$ is symmetric, so its pattern lists the lower triangle alone: for each variable $j$, the variables $i \ge j$ whose entry $(i, j)$ may be nonzero, sorted. An entry is in a pattern when some part of a function may give it a value: a linear or quadratic term, an expression or the pattern a callback declares. It stays in the pattern where its value at a point is 0.
 text Each call changes no data of the model, but it runs alone on the model, as a change does, so a call on another thread that would overlap it fails with `BIYOS_ERR_BUSY`. While an evaluation runs a callback, a call from the callback that would change the model, evaluate it or read a pattern fails with `BIYOS_ERR_BUSY` too; one that only reads the model runs.
 text A callback that returns a positive value leaves NaN in every output it computes for that call, and the call still returns `BIYOS_OK`, so a solver steps back. A negative value stops the call with `BIYOS_ERR_CALLBACK`, and its message names the callback, the part it was asked for and the value, such as `callback: callback 0: function returned -3`.
@@ -2868,9 +2857,9 @@ param fun in In the `sp` form, the function of each entry, in any order and any 
 param cap in The number of variables `var` holds.
 param cnt out Receives a count for each entry, `n` of them, `end - beg` in the `rg` form; skipped when null.
 param var out Receives the variables of each entry's pattern, sorted; skipped when null.
-return `BIYOS_OK` once the arrays are written: in the `sp` form the variables of `fun[0]`, then those of `fun[1]`, and so on; in the `rg` form those of `beg`, then those of `beg + 1`, and so on, `cnt[k]` for entry `k`.
+return `BIYOS_OK` once the arrays are written: the variables of `fun[0]` or `beg`, then those of `fun[1]` or `beg + 1`, and so on, `cnt[k]` for entry `k`.
 error BIYOS_ERR_BADARG `n`, `beg` or `cap` is negative, `end` is less than `beg`, an index is not that of a function, the range ends past the last function, or `cap` is less than the number `BIYOS_getngpatsp` gives.
-note A refused call writes nothing. The order of `BIYOS_getgpatrg` from 0 to the number of functions is the order of the values `BIYOS_evalg` writes.
+note The order of `BIYOS_getgpatrg` from 0 to the number of functions is the order of the values `BIYOS_evalg` writes.
 see BIYOS_getngpatsp BIYOS_evalg
 since 0.1.0
 
@@ -2898,9 +2887,9 @@ param col in In the `sp` form, the variable of each entry, its column, in any or
 param cap in The number of rows `row` holds.
 param cnt out Receives a count for each entry, `n` of them, `end - beg` in the `rg` form; skipped when null.
 param row out Receives the rows of each entry's column, sorted, each at least the column's variable; skipped when null.
-return `BIYOS_OK` once the arrays are written: in the `sp` form the rows of `col[0]`, then those of `col[1]`, and so on; in the `rg` form those of `beg`, then those of `beg + 1`, and so on, `cnt[k]` for entry `k`.
+return `BIYOS_OK` once the arrays are written: the rows of `col[0]` or `beg`, then those of `col[1]` or `beg + 1`, and so on, `cnt[k]` for entry `k`.
 error BIYOS_ERR_BADARG `n`, `beg` or `cap` is negative, `end` is less than `beg`, an index is not that of a variable, the range ends past the last variable, or `cap` is less than the number `BIYOS_getnhpatsp` gives.
-note A refused call writes nothing. The order of `BIYOS_gethpatrg` from 0 to the number of variables is the order of the values `BIYOS_evalh` writes.
+note The order of `BIYOS_gethpatrg` from 0 to the number of variables is the order of the values `BIYOS_evalh` writes.
 see BIYOS_getnhpatsp BIYOS_evalh
 since 0.1.0
 
@@ -2925,7 +2914,7 @@ error BIYOS_ERR_BADARG `path` or `mdl` is null, `fmt` is not a format, or `env` 
 error BIYOS_ERR_FILEIO The file cannot be opened or read.
 error BIYOS_ERR_BADFILE The file breaks a rule of its format. The message names the file and the line, or the byte in binary NL.
 error BIYOS_ERR_UNSUPPORTED The file holds a part the reader does not handle. The message names the part and its line, or its byte in binary NL.
-note Each oddity the reader reads past is a warning event from module `io`, with the fields `file` and `line`, and each part it skips, such as the starting point of an NL file, an info event with the same fields, `byte` taking the place of `line` in binary NL. [File formats](#sec-formats) gives the rules of each format.
+note Each oddity the reader reads past is a warning event from module `io`, with the fields `file` and `line`. Each part it skips, such as the starting point of an NL file, is an info event with the same fields. In binary NL, `byte` takes the place of `line`. [File formats](#sec-formats) gives the rules of each format.
 note The call sends the span `read` from module `io` ([Events biyos sends](#sec-capi-sent)).
 see BIYOS_newmdl BIYOS_freemdl
 since 0.1.0
@@ -2967,7 +2956,7 @@ error BIYOS_ERR_BADARG `path` or `mdl` is null, or `env` delivers an event.
 error BIYOS_ERR_FILEIO The file cannot be opened or read.
 error BIYOS_ERR_BADFILE The file breaks a rule of the format, gives an option a value it does not take, or gives the model a value of an option of environment scope. The message names the file and the line.
 error BIYOS_ERR_UNSUPPORTED The file is of a later version of the format, or its model holds a part the reader does not handle.
-note An option of source `model` is set on the new model, one of source `environment` on `env`, and one of source `default`, or left out, is unset on `env`. So the hooks of `env` stay and the options in force are those of the run that wrote the file. They are set once the whole file is read: a failed call leaves `env` as it was.
+note An option of source `model` is set on the new model, one of source `environment` on `env`, and one of source `default`, or left out, is unset on `env`. The hooks of `env` stay, and the options in force are those of the run that wrote the file. The options are set once the whole file is read, so a failed call leaves `env` as it was.
 note A file written by another version of biyos is read, with a warning event from module `io` naming both versions. An option this version does not know, or has retired, is skipped with a warning event naming it. Both carry the fields `file` and `line`. Setting a deprecated option sends its usual warning. One at its default is not set, so it sends none. [Reproducer](#sec-repro) gives the rules.
 note The call sends the span `read` from module `io` ([Events biyos sends](#sec-capi-sent)).
 see BIYOS_writerepro BIYOS_readmdl BIYOS_freemdl
@@ -3017,4 +3006,4 @@ text Setting a deprecated option sends a warning message at level `BIYOS_EVTLVL_
 text `BIYOS_cmpmdl` sends an info message at level `BIYOS_EVTLVL_INFO` from module `model` when the two models differ. Its text names the first difference, such as `variable 0: upper bound 1 against 2` or `model name 'a' against none`, and it has no fields.
 text An invariant event reports an invariant that does not hold, found by a check the `checking` option runs, and the call then fails. Its level is `BIYOS_EVTLVL_ERR`, its module the module that ran the check, its text the message `BIYOS_lasterror` reads for the failure, and its fields are `invariant`, `object` and `values`, in that order. It is not sent while the environment is delivering an event. A check that fails while biyos is building an event sends no invariant event and does not fail the call: the event being built is not sent, the check's error is dropped, and the last error is left as it was.
 text A span event marks a phase beginning or ending: a phase of a solve, such as presolve, or a call whose entry names its span. Phases nest: a phase begun inside another ends before it. Its level is `BIYOS_EVTLVL_INFO`, its module the module that timed the phase, its text the name of the phase, and its fields are `edge`, `wall` and `cpu`, in that order. `edge` is `begin` or `end`. `wall` is the wall time since the environment was created and `cpu` the CPU time the thread sending the event has used, both read as the phase begins or ends and written in nanoseconds as decimal text.
-text biyos adds up the time of each phase in a timing tree, nested as phases nest, which no call reads yet. The tree leaves out the time spent delivering span events, so a hook never changes it, but the stamps do not: a phase's time in the tree is its end's `wall` and `cpu` less its begin's, less, for each span event sent between the two, the time from that event's stamps until its hooks return. Those events are the phase's own begin event and the events of the phases inside it. Should the CPU time be unreadable as a phase begins, the call fails with `BIYOS_ERR_INTERNAL`, and the phase neither begins nor sends an event. Should it be unreadable as a phase ends, `cpu` repeats its begin value and the phase counts as using no CPU time. A call whose entry names its span times itself as one phase, in a timing tree of its own that lasts for the call.
+text biyos adds up the time of each phase in a timing tree, nested as phases nest, which no call reads yet. The tree leaves out the time spent delivering span events, so a hook never changes it; the stamps do not. A phase's time in the tree is its end's `wall` and `cpu` less its begin's, less, for each span event sent between the two, the time from that event's stamps until its hooks return. Those events are the phase's own begin event and the events of the phases inside it. If the CPU time cannot be read as a phase begins, the call fails with `BIYOS_ERR_INTERNAL`, and the phase neither begins nor sends an event. If it cannot be read as a phase ends, `cpu` repeats its begin value and the phase counts as using no CPU time. A call whose entry names its span times itself as one phase, in a timing tree of its own that lasts for the call.
