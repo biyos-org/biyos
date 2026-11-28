@@ -2018,9 +2018,9 @@ see BIYOS_addpwl BIYOS_addnode BIYOS_addexpr
 since 0.1.0
 
 group cones Cones
-text A cone places functions of the model, taken in order, in a set of a given kind: $(f_{k_1}(x), \dots, f_{k_d}(x)) \in \mathcal{K}$. The functions are its members and their number $d$ its dimension. A cone holds its kind, its parameters and its members, kept as given, and cones are numbered from 0 in the order they are added. A function may be a member of several cones, and of constraints and objectives as well, but appears once in a cone. The kinds, their member order and their dimensions follow the Conic Benchmark Format, version 3, so a cone of a kind the two share maps member for member.
-text A cone may hold its own absolute and relative tolerance, each finite and at least 0, which stand for the options `feastol_abs` and `feastol_rel` for that cone alone. It holds none until `BIYOS_setconetolsp` sets them, and `BIYOS_delconetolsp` returns it to the options. No call solves a model yet.
-text Each kind fixes the dimensions its cones may take. The two power cones take one parameter for each of their first $r$ members, a weight $\alpha_i$ that is finite and positive, with $\sigma = \sum_i \alpha_i$; the weights are kept as given and need not sum to 1. Every other kind takes no parameter. In the table, $t$ names the first members and $z$ the rest, and $\lVert z \rVert$ is the Euclidean norm.
+text A cone places functions of the model, taken in order, in a set of a given kind: $(f_{k_1}(x), \dots, f_{k_d}(x)) \in \mathcal{K}$. The functions are its members and their number $d$ its dimension. A cone holds its kind, its parameters and its members, kept as given. A function may be a member of several cones, and of constraints and objectives as well, but appears once in a cone. The kinds, their member order and their dimensions follow the Conic Benchmark Format, version 3, so a cone of a kind the two share maps member for member.
+text A cone may hold its own absolute and relative tolerance, each finite and at least 0, in place of the options `feastol_abs` and `feastol_rel` for that cone alone. It holds none until `BIYOS_setconetolsp` sets them; `BIYOS_delconetolsp` returns it to the options. No call solves a model yet.
+text Each kind fixes the dimensions its cones may take. The two power cones take one parameter for each of their first $r$ members, a finite and positive weight $\alpha_i$, with $\sigma = \sum_i \alpha_i$; the weights are kept as given and need not sum to 1. Every other kind takes no parameter. In the table, $t$ names the first members and $z$ the rest, and $\lVert z \rVert$ is the Euclidean norm.
 
 table Cone kinds
 value BIYOS_CONEKND_NONNEG The nonnegative orthant: every member is 0 or more. Dimension 1 or more.
@@ -2046,7 +2046,7 @@ param pos out Receives the index of the first new cone; skipped when null.
 return `BIYOS_OK` once the cones are added, each without a tolerance of its own.
 error BIYOS_ERR_BADARG `n` is negative, a count in `cnt` or `prmcnt` is negative or the counts of either add up past `INT64_MAX`, a kind is unknown, a cone has no member, a member is not a function of the model or appears twice in a cone, a dimension does not suit the kind, a cone is given parameters its kind does not take or none when it takes some, or a parameter is not finite and positive.
 error BIYOS_ERR_NOMEMORY The model would hold more than 2147483647 cones, or more members or parameters than any allocation can hold.
-note Cone `p + j`, where `p` is the number of cones before the call, takes the kind `knd[j]`, the `cnt[j]` members of `fun` that follow those of cone `p + j - 1` and the `prmcnt[j]` parameters of `prm` that follow its parameters. A refused call changes nothing.
+note Cone `p + j`, where `p` is the number of cones before the call, takes the kind `knd[j]`, the `cnt[j]` members of `fun` that follow those of cone `p + j - 1` and the `prmcnt[j]` parameters of `prm` that follow its parameters.
 see BIYOS_getconerg BIYOS_getconeprmrg BIYOS_setconetolsp
 since 0.1.0
 
@@ -2126,7 +2126,7 @@ param cnt out Receives `n` counts, `end - beg` in the `rg` form; skipped when nu
 param fun out Receives the members of each entry, in order; skipped when null.
 return `BIYOS_OK` once the arrays are written, the `cnt[j]` members of entry `j` following those of entry `j - 1` in `fun`.
 error BIYOS_ERR_BADARG `n`, `beg` or `cap` is negative, `end` is less than `beg`, an index is not that of a cone, the range ends past the last cone, or `cap` is less than the number of members `BIYOS_getnconefunsp` gives.
-note With `BIYOS_getconeprmsp`, it reads back what `BIYOS_addcone` takes. `BIYOS_getconetolsp` reads the tolerances. A refused call writes nothing.
+note With `BIYOS_getconeprmsp`, it reads back what `BIYOS_addcone` takes. `BIYOS_getconetolsp` reads the tolerances.
 see BIYOS_getnconefunsp BIYOS_getconeprmsp BIYOS_getconetolsp BIYOS_addcone
 since 0.1.0
 
@@ -2167,7 +2167,7 @@ param end in In the `rg` form, one past the last cone to delete.
 param n in In the `sp` form, the number of cones to delete.
 param cone in In the `sp` form, the cones to delete, in any order; may be null when `n` is 0.
 param map out Receives one entry for each cone the model held before the call: entry `i` is the new index of cone `i`, or -1 when it is deleted; skipped when null.
-return `BIYOS_OK` once the cones are deleted. The others keep their order, their data and their names, and are numbered from 0 again.
+return `BIYOS_OK` once the cones are deleted. The others keep their order, data and names and are numbered from 0 again.
 error BIYOS_ERR_BADARG `n` or `beg` is negative, `end` is less than `beg`, an index is not that of a cone, a cone is listed more than once, with a message such as `invalid argument: argument 'cone': cone 1 is repeated`, or the range ends past the last cone.
 note A deleted cone's name, members, parameters and tolerances go with it; the functions stay in the model. Once the call succeeds, a pointer read earlier with `BIYOS_getconenamesp` is no longer valid.
 note The call sends the span `delete` from module `model` ([Events biyos sends](#sec-capi-sent)).
@@ -2184,7 +2184,7 @@ param cone in In the `sp` form, the cone of each entry; may be null when `n` is 
 param name in The new name of each, which the model copies; may be null only when there are no entries, and no entry may be null.
 return `BIYOS_OK` once the names are set.
 error BIYOS_ERR_BADARG `n` or `beg` is negative, `end` is less than `beg`, an index is not that of a cone, the range ends past the last cone, an entry of `name` is null, or a name is empty or not well-formed UTF-8.
-note A cone may appear more than once and several cones may hold one name, as in `BIYOS_setvarnamesp`. Once the call succeeds, a pointer read earlier with `BIYOS_getconenamesp` for a cone it lists is no longer valid.
+note A cone may appear more than once, as in `BIYOS_setvarbndsp`. Once the call succeeds, a pointer read earlier with `BIYOS_getconenamesp` for a cone it lists is no longer valid.
 see BIYOS_getconenamesp BIYOS_findcone BIYOS_delconenamesp
 since 0.1.0
 
@@ -2198,7 +2198,7 @@ param cone in In the `sp` form, the cone of each entry, in any order and any of 
 param name out Entry `j` receives the name of cone `cone[j]` or `beg + j`, or an empty string when it has none; skipped when null.
 return `BIYOS_OK` once the array is written.
 error BIYOS_ERR_BADARG `n` or `beg` is negative, `end` is less than `beg`, an index is not that of a cone or the range ends past the last cone.
-note Each pointer stays valid as in `BIYOS_getvarnamesp`: until a call that sets or removes names of cones and lists that cone succeeds, a call that deletes cones succeeds, or the model is freed.
+note Each pointer stays valid as in `BIYOS_getvarnamesp`, for cones.
 see BIYOS_setconenamesp BIYOS_findcone
 since 0.1.0
 
