@@ -2411,7 +2411,7 @@ see BIYOS_setcconnamesp
 since 0.1.0
 
 group expressions Expressions
-text An expression is a node of the model's graph, an operator applied to its children, and the `BIYOS_OP_` constants number the operators. `BIYOS_attachexprsp` adds an expression $e(x)$ to a function, as its nonlinear part beside the parts of the callbacks that cover it ([Callbacks](#sec-capi-callbacks)): $f(x) = c + \sum_j a_j x_j + \sum_{i \le j} q_{ij} x_i x_j + e(x)$ for a function no callback covers. A node is named by its id, a `BIYOS_offset` counted from 0 in the order the nodes are added. Passing a node's id again shares the node, which is stored once however many parents use it, and each variable has one node. Every constant, coefficient and exponent of an expression is finite. [The expression graph](#sec-graph) describes each operator.
+text An expression is a node of the model's graph, an operator applied to its children; the `BIYOS_OP_` constants number the operators. `BIYOS_attachexprsp` adds an expression $e(x)$ to a function, as its nonlinear part beside the parts of the callbacks that cover it ([Callbacks](#sec-capi-callbacks)): $f(x) = c + \sum_j a_j x_j + \sum_{i \le j} q_{ij} x_i x_j + e(x)$ for a function no callback covers. A node is named by its id, a `BIYOS_offset` counted from 0 in the order the nodes are added. Passing a node's id again shares the node, stored once however many parents use it. Each variable has one node. Every constant, coefficient and exponent of an expression is finite. [The expression graph](#sec-graph) describes each operator.
 text `BIYOS_addexpr` takes many expressions in one call, in postfix, where each operand comes before the operator that takes it: the form bindings and file readers write. Expression `k` is the `cnt[k]` entries of `code` and `arg` that follow those of expression `k - 1`. An entry's code is a `BIYOS_OP_` constant and its argument a `BIYOS_offset`: for `BIYOS_OP_VAR` the variable, for `BIYOS_OP_NODE` the id of a node the model held before the call, for `BIYOS_OP_PWL` the pwl, and for another operator the number of operands it takes, 0 for `BIYOS_OP_CONST`. The values the operators take, as `BIYOS_addnode` reads them, follow one another in `val` in the order of the entries, expression after expression. Each expression leaves one operand, its top node. A sum that is an operand of a sum built in the same expression is merged into it, and so is a product that is an operand of a product, so $x_0 + (x_1 + x_2)$ becomes one sum of three terms. A node named by `BIYOS_OP_NODE` is used whole. `BIYOS_OP_KEEP`, with the argument 1, makes the operand before it a node of its own, used whole in the same way, so a sum can stay a child of a sum. `BIYOS_OP_REF` names that node again by the position in `code` of the `BIYOS_OP_KEEP` entry, which comes earlier in the same call, so the expressions of one call can share a node they build. Neither takes a value. `BIYOS_getexprsp` writes the expressions of functions back in this form.
 
 table Operators
@@ -2487,7 +2487,7 @@ param val in The values the operator takes, in order; null when it takes none. `
 param node out Receives the id of the new node; skipped when null.
 return `BIYOS_OK` once the node is added.
 error BIYOS_ERR_BADARG `n` is negative, `op` is not an operator the call takes, a child is not a node of the model, the operator does not take `n` children, a child of `BIYOS_OP_AND`, `BIYOS_OP_OR` or `BIYOS_OP_NOT`, or the first child of `BIYOS_OP_IF`, is not a condition, a value is not finite, or the exponent of `BIYOS_OP_SPOW` is not positive.
-note The node is added as given, so a sum among the children of a sum stays a child, and so does a product among those of a product. An id given twice in `arg` names the same child twice.
+note The node is added as given: a sum among the children of a sum stays a child, and so does a product among those of a product. An id given twice in `arg` names the same child twice.
 example BIYOS_offset x, power;
 example BIYOS_addvarnode(mdl, 0, &x);
 example BIYOS_real exponent = 5.2;
@@ -2522,7 +2522,7 @@ return `BIYOS_OK` once the expressions are added.
 error BIYOS_ERR_BADARG `n` or `beg` is negative, `end` is less than `beg`, a function is not one of the model or is listed twice, the range ends past the last function, a node is not one of the model, or a function's constant, or a coefficient summed with one the function holds, would not be finite.
 note The function of entry `k`, `fun[k]` or `beg + k`, becomes $f + e$, where $e$ is node `node[k]`. The constant, linear and quadratic terms of $e$ join the function's, added as `BIYOS_addlinterm` and `BIYOS_addquadterm` add terms, and the rest becomes the function's expression, or is summed in a new node with the expression it has. An expression that holds no constant leaves the function's as it was.
 note The expression is split at its top. Among the terms of its top sum, a constant, $a_j x_j$, $q_{ij} x_i x_j$ and $q_{jj} x_j^2$ move, with negations and constant factors pushed into that sum; any other term stays whole, so no product of sums is expanded. Below the top, a node that other nodes use is kept whole, so a subexpression shared by several functions is stored once.
-note A call whose expressions bring new linear or quadratic terms moves the terms and offsets of every function from its lowest such one on, as `BIYOS_addlinterm` does, so the expressions of many functions are best attached in one call, or a function's right after it is added. An expression that brings no new term moves nothing.
+note A call whose expressions bring new linear or quadratic terms moves the terms and offsets of every function from its lowest such one on, as `BIYOS_addlinterm` does. Attach the expressions of many functions in one call, or a function's right after it is added. An expression that brings no new term moves nothing.
 see BIYOS_addexpr BIYOS_clrfunsp BIYOS_addlinterm BIYOS_addquadterm
 since 0.1.0
 
@@ -2537,7 +2537,7 @@ param nnz out Receives the number of postfix entries of the expressions.
 param nval out Receives the number of values those entries take.
 return `BIYOS_OK`, with the numbers in `*nnz` and `*nval`.
 error BIYOS_ERR_BADARG `n` or `beg` is negative, `end` is less than `beg`, an index is not that of a function, the range ends past the last function, or `nnz` or `nval` is null.
-note The numbers are the `cap` and `valcap` that `BIYOS_getexprsp` and `BIYOS_getexprrg` need for the same entries. A refused call writes nothing.
+note The numbers are the `cap` and `valcap` that `BIYOS_getexprsp` and `BIYOS_getexprrg` need for the same entries.
 see BIYOS_getexprsp
 since 0.1.0
 
