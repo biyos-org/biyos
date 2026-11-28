@@ -125,7 +125,6 @@ summary Create an environment.
 param env out Receives the environment, with every option at its default and an empty error message; set to null on failure.
 return `BIYOS_OK`, with the environment in `*env`.
 error BIYOS_ERR_BADARG `env` is null.
-note The call keeps no message on failure, since it has no environment yet.
 see BIYOS_freeenv BIYOS_newmdl
 since 0.1.0
 
@@ -141,13 +140,13 @@ since 0.1.0
 function BIYOS_lasterror
 summary Read the last error of the calling thread on an environment.
 param env in The environment.
-param err out Receives the status, the model and the message of the last call on `env` that this thread made and that failed; `err->size` must be set first.
+param err out Receives the status, the model and the message of this thread's last failed call on `env`; `err->size` must be set first.
 return `BIYOS_OK`, with the error in `*err`. If no call has failed, `err->status` is `BIYOS_OK`, `err->mdl` null and `err->msg` empty.
 error BIYOS_ERR_BADARG `env` or `err` is null, or `err->size` is smaller than `offsetof(BIYOS_error, msg) + sizeof err->msg`, the size of `BIYOS_error` in 0.1.0. The call then writes nothing.
 note The call never keeps an error of its own, so a failed read leaves the last error as it was.
-note Each thread reads its own last error: a failure on one thread never replaces another's. The environment keeps the errors of the 256 threads that failed most recently, and dropping one ends the life of its message. If memory runs out on a failure when `env` keeps no error for the thread, no error may be kept for that thread and the read gives `BIYOS_OK`. The failed call's return value still carries its status.
-note The message starts with the kind of failure, `invalid argument`, `bad file`, `unsupported`, `busy`, `in use`, `out of memory`, `file access` or `internal error`, and is written for people: branch on the status, not on the text. Successful calls leave it in place, and it is empty after a failure if memory ran out while keeping the message.
-note `err->msg` stays valid until the next failed call on `env` from the same thread, until the error is dropped or until `env` is freed. A call that fails inside a hook is the last failure only until that hook returns, and a message read inside a hook stays valid only until the hook returns.
+note Each thread reads its own last error: a failure on one thread never replaces another's. The environment keeps the errors of the 256 threads that failed most recently, and dropping one ends the life of its message. If memory runs out on a failure while `env` holds no error for the thread, none may be kept and the read gives `BIYOS_OK`; the failed call's return value still carries its status.
+note The message starts with the kind of failure, `invalid argument`, `bad file`, `unsupported`, `busy`, `in use`, `out of memory`, `file access` or `internal error`, and is written for people: branch on the status, not on the text.
+note `err->msg` stays valid until the next failed call on `env` from the same thread, until the error is dropped or until `env` is freed. A call that fails inside a hook is the last failure only until the hook returns, and a message read inside a hook is valid only until then.
 see BIYOS_error BIYOS_status
 since 0.1.0
 
@@ -156,8 +155,8 @@ summary Ask the call running on an environment to stop.
 param env in The environment.
 return `BIYOS_OK` once the request is made.
 error BIYOS_ERR_BADARG `env` is null.
-note It may run while another thread is inside any call on `env`, even one that changes it, and is the one call a signal handler may make. It counts the request on `env` and returns: it takes no lock, allocates nothing, sends no event and keeps no message. `env` must not be freed while it runs.
-note A long call notes the count when it starts, reads it where it checks its time limits and stops with the termination `BIYOS_TRM_STOP` once the count has moved, an outcome rather than an error code. No call is long enough to read it yet.
+note It may run while another thread is in any call on `env`, even one that changes it, and is the one call a signal handler may make. It counts the request on `env` and returns: it takes no lock, allocates nothing, sends no event and keeps no message. Do not free `env` while it runs.
+note A long call notes the count when it starts, reads it where it checks its time limits, and stops with the termination `BIYOS_TRM_STOP`, an outcome rather than an error code, once the count has moved. No call is long enough to read it yet.
 note A request made before a call starts never stops it, so one made between two calls stops neither, and a call starting on one model leaves alone a request meant for a call running on another. A hook may stop the call that sent its event.
 see BIYOS_TRM_STOP
 since 0.1.0
