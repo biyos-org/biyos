@@ -583,8 +583,8 @@ note For `BIYOS_copymdl` it is the model copied.
 since 0.1.0
 
 group formatting Formatting an event
-text These calls write an event as one line into a buffer the caller gives, as `snprintf` does but with the size before the buffer, and nowhere else. They read only the event, so a hook may call them. When `cap` is at least 1 the call writes at most `cap - 1` bytes of the line, then a NUL; a buffer that is too small receives the start of the line, cut at a byte, which may fall inside a UTF-8 character. When `cap` is 0 the call writes nothing, and `buf` may be null, to learn the length alone.
-text The line has no trailing newline. A byte below 0x20 is written as `\n` for a newline, `\t` for a tab and `\u00XX` with lowercase hex digits for any other, so the line never breaks. The time of an event is the wall time since its environment was created, in seconds with six decimals, cut to the microsecond, such as `0.001234` for 1234567 nanoseconds; the decimal point is `.` whatever the locale. These calls take no environment, so a failure keeps no message and sends no event, and a failed call writes nothing.
+text These calls write an event as one line into the caller's buffer and nowhere else, as `snprintf` does but with the size before the buffer. They read only the event, so a hook may call them. When `cap` is at least 1 the call writes at most `cap - 1` bytes of the line, then a NUL. A buffer that is too small receives the start of the line, cut at a byte, which may fall inside a UTF-8 character. When `cap` is 0 the call writes nothing and `buf` may be null, to learn the length alone.
+text The line has no trailing newline. A byte below 0x20 is written as `\n` for a newline, `\t` for a tab and `\u00XX` with lowercase hex digits for any other, so the line never breaks. The time of an event is the wall time since its environment was created, in seconds with six decimals, cut to the microsecond, such as `0.001234` for 1234567 nanoseconds. The decimal point is `.` whatever the locale. These calls take no environment, so a failure sends no event.
 
 function BIYOS_fmttext
 summary Write an event as a line for people.
@@ -594,7 +594,7 @@ param buf out Receives the line; may be null when `cap` is 0.
 param len out Receives the length of the whole line in bytes, without the NUL, whether it fits or not.
 return `BIYOS_OK`. The line fits when `*len` is less than `cap`.
 error BIYOS_ERR_BADARG `evt` or `len` is null, or `buf` is null while `cap` is not 0.
-note The line holds the time, a space, the name of the level, a space, the module and a colon, then a space and the text unless the text is empty, then for each field a space, its name, `=` and its value. Every byte from 0x20 up is written as it is, and nothing is quoted: for a line a program reads, use `BIYOS_fmtjson`.
+note The line holds the time, a space, the level's name, a space, the module and a colon, then a space and the text unless it is empty, then for each field a space, its name, `=` and its value. Every byte from 0x20 up is written as it is and nothing is quoted: for a line a program reads, use `BIYOS_fmtjson`.
 see BIYOS_fmtjson
 since 0.1.0
 
