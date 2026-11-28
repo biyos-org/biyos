@@ -5,6 +5,7 @@ from typing_extensions import assert_type
 from biyos import (
     Complement,
     Complements,
+    Cone,
     ConeKind,
     Cones,
     Constraint,
@@ -312,6 +313,9 @@ def others(mdl: Model) -> None:
     assert_type(mdl.addsos([sos], [2], flat), SpecialOrderedSets)
     assert_type(mdl.addpwl(x=reals, y=reals), PiecewiseLinear)
     assert_type(mdl.addpwl([2], reals, reals), PiecewiseLinears)
+    cone = ConeKind.POWER
+    assert_type(mdl.addcone(cone, fun=flat, prm=reals), Cone)
+    assert_type(mdl.addcone([cone], [2], flat, [2], reals), Cones)
     assert_type(mdl.addccon(one, one, real, real), Complement)
     assert_type(mdl.addccon(flat, flat, ub=reals), Complements)
     mdl.setsosname(one, name)
@@ -347,6 +351,8 @@ def others(mdl: Model) -> None:
     mdl.addsos(sos, [2], flat)  # type: ignore[call-overload]
     mdl.addsos([sos], var=flat)  # type: ignore[call-overload]
     mdl.addpwl(reals, reals)  # type: ignore[call-overload]
+    mdl.addcone(cone, [2], flat)  # type: ignore[call-overload]
+    mdl.addcone(cone, fun=flat, prmcnt=[2])  # type: ignore[call-overload]
     mdl.setconetol(one, reals)  # type: ignore[call-overload]
     mdl.setconetol(flat, real)  # type: ignore[call-overload]
     mdl.setconename(one, names)  # type: ignore[call-overload]

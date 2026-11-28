@@ -4686,14 +4686,33 @@ class Model:
         self._call(lib.BIYOS_addpwlnode, pwl, offset("arg", arg), byref(node))
         return node.value
 
+    @overload
+    def addcone(
+        self,
+        knd: ConeKind,
+        *,
+        fun: Many[Function, Functions],
+        prm: Sequence[Real] | None = None,
+    ) -> Cone: ...
+
+    @overload
     def addcone(
         self,
         knd: Sequence[ConeKind],
         cnt: Sequence[Offset],
-        fun: Sequence[Index | Function] | Functions,
+        fun: Many[Function, Functions],
         prmcnt: Sequence[Offset] | None = None,
         prm: Sequence[Real] | None = None,
-    ) -> Cones:
+    ) -> Cones: ...
+
+    def addcone(
+        self,
+        knd: ConeKind | Sequence[ConeKind],
+        cnt: Sequence[Offset] | None = None,
+        fun: Many[Function, Functions] | None = None,
+        prmcnt: Sequence[Offset] | None = None,
+        prm: Sequence[Real] | None = None,
+    ) -> Cone | Cones:
         """Add cones after the last one.
 
         Cone ``k`` places the ``cnt[k]`` functions of ``fun`` that follow
@@ -4704,7 +4723,9 @@ class Model:
         Parameters
         ----------
         knd
-            The kind of each cone.
+            The kind of each cone. With one kind, ``cnt`` and ``prmcnt`` are
+            omitted and one cone of every member and parameter given is
+            added, as in ``addcone(ConeKind.SECOND_ORDER, fun=f)``.
         cnt
             The number of members of each cone, none negative.
         fun
@@ -4720,23 +4741,27 @@ class Model:
         Returns
         -------
         cones
-            The new cones.
+            The new cones, or the new cone for one kind.
 
         See Also
         --------
         BIYOS_addcone
         """
-        n = len(knd)
+        one, n = counted(knd)
+        if one:
+            cnt = _length("cnt", cnt, sequence("fun", fun))
+            prmcnt = _length("prmcnt", prmcnt, [] if prm is None else prm)
         sizes = counts("cnt", cnt, n)
         weights = counts("prmcnt", prmcnt, n)
         arrays = (
-            ints("knd", knd, n),
+            ints("knd", knd, n, one),
             sizes,
             indices_of(self, Functions, "fun", fun, _total(sizes)),
             weights,
             doubles("prm", prm, _total(weights)),
         )
-        return self._added(Cones, lib.BIYOS_addcone, n, *arrays)
+        block = self._added(Cones, lib.BIYOS_addcone, n, *arrays)
+        return block[0] if one else block
 
     @overload
     def setconetol(
