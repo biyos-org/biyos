@@ -97,6 +97,11 @@ def test_shared(model):
         assert calls(model, family)[2](["x"]).indices() == [k % 3]
 
 
+def test_scalar(model):
+    model.setvarname([1, 2], "x")
+    assert names_of(model, "var") == [None, "x", "x"]
+
+
 def test_views(env, model):
     x = model.addvar(2)
     c = model.addcon([0])
@@ -217,8 +222,6 @@ def test_types(model):
         model.findvar("x")
     with pytest.raises(TypeError, match="sequence of str, not NoneType"):
         model.findvar(None)
-    with pytest.raises(TypeError, match="name must be a sequence of str"):
-        model.setvarname([0], "x")
     with pytest.raises(TypeError, match="an entry of name must be a str"):
         model.findvar([None])
     with pytest.raises(TypeError, match="var must be an int, not str"):

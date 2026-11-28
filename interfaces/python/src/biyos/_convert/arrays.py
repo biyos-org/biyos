@@ -30,7 +30,6 @@ if TYPE_CHECKING:
     from biyos._model.model import Model
 
 Element = TypeVar("Element", c_real, c_integer, c_offset, c_char_p)
-Value = TypeVar("Value")
 Entries: TypeAlias = list[tuple[str, Sequence[Any]]]
 
 
@@ -50,16 +49,13 @@ def _alone(name: str, values: object) -> None:
 
 
 def _wrapped(
-    name: str, values: Value | Sequence[Value], one: bool
-) -> Sequence[Value]:
+    name: str, values: object, count: int, one: bool | None
+) -> tuple[Sequence[Any], str]:
     if one:
         _alone(name, values)
-        return [cast(Value, values)]
-    return sequence(name, values)
-
-
-def _entry(name: str, one: bool) -> str:
-    return name if one else f"an entry of {name}"
+    if one is not None and _single(values):
+        return [values] * count, name
+    return sequence(name, values), f"an entry of {name}"
 
 
 def counted(idx: object) -> tuple[bool, int]:
@@ -107,15 +103,14 @@ def doubles(
     name: str,
     values: Real | Sequence[Real] | None,
     count: int,
-    one: bool = False,
+    one: bool | None = None,
 ) -> Array[c_real] | None:
     if values is None:
         return None
-    values = _wrapped(name, values, one)
+    values, entry = _wrapped(name, values, count, one)
     _sized(name, values, count)
     if _shared(values):
         return (c_real * count).from_buffer(values)
-    entry = _entry(name, one)
     items = [_real(entry, value) for value in values]
     return _array(c_real, name, items, count)
 
@@ -124,13 +119,12 @@ def ints(
     name: str,
     values: SupportsIndex | Sequence[SupportsIndex] | None,
     count: int,
-    one: bool = False,
+    one: bool | None = None,
 ) -> Array[c_integer] | None:
     if values is None:
         return None
-    values = _wrapped(name, values, one)
+    values, entry = _wrapped(name, values, count, one)
     _sized(name, values, count)
-    entry = _entry(name, one)
     items = [integer(entry, value) for value in values]
     return _array(c_integer, name, items, count)
 
@@ -146,13 +140,12 @@ def strings(
     name: str,
     values: str | Sequence[str] | None,
     count: int,
-    one: bool = False,
+    one: bool | None = None,
 ) -> Array[c_char_p] | None:
     if values is None:
         return None
-    values = _wrapped(name, values, one)
+    values, entry = _wrapped(name, values, count, one)
     _sized(name, listed(name, values), count)
-    entry = _entry(name, one)
     items = [text(entry, value) for value in values]
     return _array(c_char_p, name, items, count)
 
@@ -162,11 +155,10 @@ def _indices(
     family: type[Block[View]],
     name: str,
     values: Sequence[SupportsIndex] | Block[View],
-    one: bool = False,
+    entry: str,
 ) -> "Indices | list[Index]":
     if isinstance(values, Block):
         return members_of(model, family, name, values)
-    entry = _entry(name, one)
     return [index_of(model, family, entry, value) for value in values]
 
 
@@ -190,16 +182,13 @@ def indices_of(
     name: str,
     values: SupportsIndex | Sequence[SupportsIndex] | Block[View] | None,
     count: int,
-    one: bool = False,
+    one: bool | None = None,
 ) -> Array[c_index] | None:
     if values is None:
         return None
-    if not isinstance(values, Block):
-        values = _wrapped(name, values, one)
-    elif one:
-        _alone(name, values)
+    values, entry = _wrapped(name, values, count, one)
     _sized(name, values, count)
-    items = _indices(model, family, name, values, one)
+    items = _indices(model, family, name, values, entry)
     if isinstance(items, memoryview):
         _sized(name, items, count)
         return index_array(items)
@@ -232,13 +221,12 @@ def int64s(
     name: str,
     values: SupportsIndex | Sequence[SupportsIndex] | None,
     count: int,
-    one: bool = False,
+    one: bool | None = None,
 ) -> Array[c_offset] | None:
     if values is None:
         return None
-    values = _wrapped(name, values, one)
+    values, entry = _wrapped(name, values, count, one)
     _sized(name, values, count)
-    entry = _entry(name, one)
     items = [offset(entry, value) for value in values]
     return _array(c_offset, name, items, count)
 
@@ -286,7 +274,7 @@ def nested_indices(
     items = [
         index
         for part, entry in entries
-        for index in _indices(model, family, part, entry)
+        for index in _indices(model, family, part, entry, f"an entry of {part}")
     ]
     return (c_index * len(items))(*items)
 

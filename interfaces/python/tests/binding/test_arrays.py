@@ -161,7 +161,32 @@ def test_one_view(model):
         indices_of(model, biyos.Variables, "var", f[0], 1, True)
 
 
-def test_adder_scalar(model):
-    kind = biyos.VariableKind.CONTINUOUS
-    with pytest.raises(TypeError, match="^lb must be a sequence, not float"):
-        model.addvar(1, [kind], 0.0)
+def test_shared(model):
+    assert list(doubles("lb", 1.5, 3, False)) == [1.5] * 3
+    assert list(ints("knd", 2, 3, False)) == [2] * 3
+    assert list(int64s("node", 3, 2, False)) == [3, 3]
+    names = strings("name", "ab", 2, False)
+    assert [bytes(b) for b in names] == [b"ab", b"ab"]
+    x = model.addvar(2)
+    found = indices_of(model, biyos.Variables, "var", x[1], 3, False)
+    assert list(found) == [1] * 3
+
+
+def test_shared_entry():
+    with pytest.raises(TypeError, match="^lb must be a number, not str"):
+        doubles("lb", "ab", 2, False)
+    with pytest.raises(TypeError, match="^knd must be an int, not float"):
+        ints("knd", 0.5, 2, False)
+    with pytest.raises(ValueError, match="^lb has length 1, not 3"):
+        doubles("lb", [1.0], 3, False)
+
+
+@pytest.mark.parametrize("convert", [doubles, ints, int64s, strings])
+def test_members(convert):
+    with pytest.raises(TypeError, match="^v must be a sequence, not int"):
+        convert("v", 0, 2)
+
+
+def test_member_scalar(model):
+    with pytest.raises(TypeError, match="^x must be a sequence, not float"):
+        model.addpwl([2], 0.0, [1.0, 2.0])

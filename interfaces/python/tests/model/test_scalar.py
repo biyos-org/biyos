@@ -134,7 +134,7 @@ def other(env):
 
 
 def build(model):
-    x = model.addvar(4, [VariableKind.BINARY] * 4)
+    x = model.addvar(5, [VariableKind.BINARY] * 5)
     f = model.addfun(4)
     g = f[:3]
     sizes = [1, 1, 1]
@@ -176,9 +176,9 @@ def read(model):
     return repr(indexed(found))
 
 
-def listed(args):
+def copies(args, count):
     return {
-        name: value if value is None else [value]
+        name: value if value is None else [value] * count
         for name, value in args.items()
     }
 
@@ -193,7 +193,7 @@ def check_alike(model, other, method, short, args):
     before = read(model)
     k = last(model, short)
     apply(model, method, k, args)
-    apply(other, method, [k], listed(args))
+    apply(other, method, [k], copies(args, 1))
     assert read(model) == read(other)
     assert read(model) != before
 
@@ -225,14 +225,15 @@ def test_writer_list_value(model, method, short, args):
 
 
 @pytest.mark.parametrize("method, short, args", WRITERS)
-def test_writer_scalar_value(model, method, short, args):
+def test_writer_shared(model, other, method, short, args):
     build(model)
+    build(other)
+    before = read(model)
     k = last(model, short)
-    for name, value in args.items():
-        if value is not None:
-            mixed = {**listed(args), name: value}
-            with pytest.raises(TypeError, match=f"^{name} must be a"):
-                apply(model, method, [k], mixed)
+    apply(model, method, [k - 1, k], args)
+    apply(other, method, [k - 1, k], copies(args, 2))
+    assert read(model) == read(other)
+    assert read(model) != before
 
 
 @pytest.mark.parametrize("method, short", DELETERS)
@@ -260,7 +261,7 @@ def test_deleter_view(model, other, method, short):
 
 def test_delvar_map(model):
     x = build(model)["var"]
-    assert model.delvar(x[3]) == [0, 1, 2, -1]
+    assert model.delvar(x[3]) == [0, 1, 2, -1, 3]
 
 
 def test_indvar_view(model):
