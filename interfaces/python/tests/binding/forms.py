@@ -131,8 +131,8 @@ def views(mdl: Model, f: Functions, x: Variables) -> None:
     mdl.setvarbnd(x, reals, reals)
     mdl.setindvar(one, x[0], 1)
     mdl.setindvar(flat, x, [1, 0])
+    mdl.setcst(f, real)
     mdl.setcst(f[0], [real])  # type: ignore[call-overload]
-    mdl.setcst(f, real)  # type: ignore[call-overload]
 
 
 def variables(mdl: Model) -> None:
@@ -148,6 +148,7 @@ def variables(mdl: Model) -> None:
     mdl.setvartol(flat, reals, None)
     mdl.setvarname(one, name)
     mdl.setvarname(flat, names)
+    mdl.setvarname(flat, name)
     assert_type(mdl.getvarbnd(one), Pair)
     assert_type(mdl.getvarbnd(flat), Pairs)
     assert_type(mdl.getvarknd(one), VariableKind)
@@ -160,15 +161,15 @@ def variables(mdl: Model) -> None:
     )
     assert_type(mdl.getvarname(one), Label)
     assert_type(mdl.getvarname(flat), Labels)
+    mdl.setvarbnd(flat, ub=real)
+    mdl.setvarknd(flat, kind)
+    mdl.setvartol(flat, real)
+    assert_type(mdl.addvar(2, kind, real, real), Variables)
     mdl.setvarbnd(one, reals)  # type: ignore[call-overload]
-    mdl.setvarbnd(flat, ub=real)  # type: ignore[call-overload]
     mdl.setvarknd(one, [kind])  # type: ignore[call-overload]
-    mdl.setvarknd(flat, kind)  # type: ignore[call-overload]
     mdl.setvartol(one, rtol=reals)  # type: ignore[call-overload]
-    mdl.setvartol(flat, real)  # type: ignore[call-overload]
     mdl.setvarname(one, names)  # type: ignore[call-overload]
     mdl.addvar(lb=reals)  # type: ignore[call-overload]
-    mdl.addvar(2, lb=real)  # type: ignore[call-overload]
 
 
 def functions(mdl: Model) -> None:
@@ -186,13 +187,13 @@ def functions(mdl: Model) -> None:
     assert_type(mdl.getcst(flat), list[float])
     assert_type(mdl.getfunname(one), Label)
     assert_type(mdl.getfunname(flat), Labels)
+    mdl.addcst(flat, real)
+    mdl.setcst(flat, real)
+    mdl.attachexpr(flat, 0)
     mdl.addcst(one, reals)  # type: ignore[call-overload]
-    mdl.addcst(flat, real)  # type: ignore[call-overload]
     mdl.setcst(one, reals)  # type: ignore[call-overload]
-    mdl.setcst(flat, real)  # type: ignore[call-overload]
     mdl.setfunname(one, names)  # type: ignore[call-overload]
     mdl.attachexpr(one, [0])  # type: ignore[call-overload]
-    mdl.attachexpr(flat, 0)  # type: ignore[call-overload]
 
 
 def constraints(mdl: Model) -> None:
@@ -212,10 +213,10 @@ def constraints(mdl: Model) -> None:
     assert_type(mdl.getcon(flat), tuple[Functions, list[float], list[float]])
     assert_type(mdl.getconname(one), Label)
     assert_type(mdl.getconname(flat), Labels)
+    mdl.setconbnd(flat, real)
+    mdl.setcontol(flat, None, real)
     mdl.setconbnd(one, real, reals)  # type: ignore[call-overload]
-    mdl.setconbnd(flat, real)  # type: ignore[call-overload]
     mdl.setcontol(one, reals)  # type: ignore[call-overload]
-    mdl.setcontol(flat, None, real)  # type: ignore[call-overload]
     mdl.setconname(one, names)  # type: ignore[call-overload]
 
 
@@ -226,8 +227,8 @@ def expressions(mdl: Model, x: Variables) -> None:
     assert_type(mdl.addcon([x[0], x[1]], ub=reals), Constraints)
     assert_type(mdl.addcon(x[0] <= real), Constraint)
     assert_type(mdl.addcon([x[0] <= real]), Constraints)
+    mdl.addcon([x[0]], real)
     mdl.addcon(x[0] * x[1], reals, reals)  # type: ignore[call-overload]
-    mdl.addcon([x[0]], real)  # type: ignore[call-overload]
 
 
 def objectives(mdl: Model, x: Variables) -> None:
@@ -261,17 +262,17 @@ def objectives(mdl: Model, x: Variables) -> None:
     )
     assert_type(mdl.getobjname(one), Label)
     assert_type(mdl.getobjname(flat), Labels)
+    mdl.setobjsense(flat, sense)
+    mdl.setobjprio(flat, 2)
+    mdl.setobjcoef(flat, real)
+    mdl.setobjtol(flat, real)
+    mdl.addobj(flat, coef=real)
     mdl.setobjsense(one, [sense])  # type: ignore[call-overload]
-    mdl.setobjsense(flat, sense)  # type: ignore[call-overload]
     mdl.setobjprio(one, [2])  # type: ignore[call-overload]
-    mdl.setobjprio(flat, 2)  # type: ignore[call-overload]
     mdl.setobjcoef(one, reals)  # type: ignore[call-overload]
-    mdl.setobjcoef(flat, real)  # type: ignore[call-overload]
     mdl.setobjtol(one, reals)  # type: ignore[call-overload]
-    mdl.setobjtol(flat, real)  # type: ignore[call-overload]
     mdl.setobjname(one, names)  # type: ignore[call-overload]
     mdl.addobj(one, [sense])  # type: ignore[call-overload]
-    mdl.addobj(flat, coef=real)  # type: ignore[call-overload]
 
 
 def indicators(mdl: Model) -> None:
@@ -295,15 +296,15 @@ def indicators(mdl: Model) -> None:
     )
     assert_type(mdl.getindname(one), Label)
     assert_type(mdl.getindname(flat), Labels)
+    mdl.setindbnd(flat, real)
+    mdl.setindvar(flat, one)
+    mdl.setindvar(flat, val=0)
+    mdl.addind(flat, [1, 0], flat, real)
     mdl.setindbnd(one, reals)  # type: ignore[call-overload]
-    mdl.setindbnd(flat, real)  # type: ignore[call-overload]
     mdl.setindvar(one, flat)  # type: ignore[call-overload]
-    mdl.setindvar(flat, one)  # type: ignore[call-overload]
     mdl.setindvar(one, val=[0])  # type: ignore[call-overload]
-    mdl.setindvar(flat, val=0)  # type: ignore[call-overload]
     mdl.setindname(one, names)  # type: ignore[call-overload]
     mdl.addind(one, [1], one)  # type: ignore[call-overload]
-    mdl.addind(flat, [1, 0], flat, real)  # type: ignore[call-overload]
 
 
 def others(mdl: Model) -> None:
@@ -347,6 +348,11 @@ def others(mdl: Model) -> None:
     )
     assert_type(mdl.getcconname(one), Label)
     assert_type(mdl.getcconname(flat), Labels)
+    mdl.setconetol(flat, real)
+    mdl.setcconbnd(flat, real)
+    mdl.setccontol(flat, real)
+    mdl.addccon(flat, flat, real)
+    mdl.addind(flat, 1, one)
     mdl.setsosname(one, names)  # type: ignore[call-overload]
     mdl.addsos(sos, [2], flat)  # type: ignore[call-overload]
     mdl.addsos([sos], var=flat)  # type: ignore[call-overload]
@@ -354,15 +360,12 @@ def others(mdl: Model) -> None:
     mdl.addcone(cone, [2], flat)  # type: ignore[call-overload]
     mdl.addcone(cone, fun=flat, prmcnt=[2])  # type: ignore[call-overload]
     mdl.setconetol(one, reals)  # type: ignore[call-overload]
-    mdl.setconetol(flat, real)  # type: ignore[call-overload]
     mdl.setconename(one, names)  # type: ignore[call-overload]
     mdl.setcconbnd(one, reals)  # type: ignore[call-overload]
-    mdl.setcconbnd(flat, real)  # type: ignore[call-overload]
     mdl.setccontol(one, reals)  # type: ignore[call-overload]
-    mdl.setccontol(flat, real)  # type: ignore[call-overload]
     mdl.setcconname(one, names)  # type: ignore[call-overload]
     mdl.addccon(one, flat)  # type: ignore[call-overload]
-    mdl.addccon(flat, flat, real)  # type: ignore[call-overload]
+    mdl.addpwl([2], real, reals)  # type: ignore[call-overload]
 
 
 def lookups(mdl: Model) -> None:

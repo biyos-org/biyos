@@ -99,6 +99,22 @@ def test_one_list(model):
     assert model.getnobj() == 0
 
 
+def test_shared(model):
+    f = model.addfun(2)
+    model.addobj(f, MAX, 2, 0.5)
+    model.addobj(f, [MAX] * 2, [2] * 2, [0.5] * 2)
+    assert indexed(model.getobj([0, 1])) == indexed(model.getobj([2, 3]))
+
+
+def test_shared_refused(model):
+    f = model.addfun(2)
+    with pytest.raises(ValueError, match="^sense has length 1, not 2"):
+        model.addobj(f, [MAX])
+    with pytest.raises(TypeError, match="^coef must be a number, not str"):
+        model.addobj(f, coef="1")
+    assert model.getnobj() == 0
+
+
 def test_range(model):
     add_sample(model)
     tail = tuple(values[1:] for values in SAMPLE)

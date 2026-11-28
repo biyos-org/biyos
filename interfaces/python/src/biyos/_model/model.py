@@ -930,9 +930,9 @@ class Model:
     def addvar(
         self,
         n: Index,
-        knd: Sequence[VariableKind] | None = None,
-        lb: Sequence[Real] | None = None,
-        ub: Sequence[Real] | None = None,
+        knd: VariableKind | Sequence[VariableKind] | None = None,
+        lb: Real | Sequence[Real] | None = None,
+        ub: Real | Sequence[Real] | None = None,
     ) -> Variables: ...
 
     def addvar(
@@ -949,6 +949,7 @@ class Model:
         n
             The number of variables to add. Omitted, one variable is added
             and each other argument is a scalar, as in ``addvar(lb=0.0)``.
+            Given, a scalar applies to each, as in ``addvar(3, ub=2.0)``.
         knd
             The kind of each, continuous by default.
         lb, ub
@@ -985,8 +986,8 @@ class Model:
     def setvarbnd(
         self,
         var: Many[Variable, Variables],
-        lb: Sequence[Real] | None = None,
-        ub: Sequence[Real] | None = None,
+        lb: Real | Sequence[Real] | None = None,
+        ub: Real | Sequence[Real] | None = None,
     ) -> None: ...
 
     def setvarbnd(
@@ -1003,7 +1004,7 @@ class Model:
         ----------
         var
             The variables. With one index or view, each other argument is a
-            scalar.
+            scalar. With several, a scalar applies to each.
         lb, ub
             The new bounds of each; ``None`` leaves that side as it is.
 
@@ -1063,7 +1064,7 @@ class Model:
     def setvarknd(
         self,
         var: Many[Variable, Variables],
-        knd: Sequence[VariableKind] | None,
+        knd: VariableKind | Sequence[VariableKind] | None,
     ) -> None: ...
 
     def setvarknd(
@@ -1077,7 +1078,7 @@ class Model:
         ----------
         var
             The variables. With one index or view, each other argument is a
-            scalar.
+            scalar. With several, a scalar applies to each.
         knd
             The new kind of each.
 
@@ -1135,8 +1136,8 @@ class Model:
     def setvartol(
         self,
         var: Many[Variable, Variables],
-        atol: Sequence[Real] | None = None,
-        rtol: Sequence[Real] | None = None,
+        atol: Real | Sequence[Real] | None = None,
+        rtol: Real | Sequence[Real] | None = None,
     ) -> None: ...
 
     def setvartol(
@@ -1156,7 +1157,7 @@ class Model:
         ----------
         var
             The variables. With one index or view, each other argument is a
-            scalar.
+            scalar. With several, a scalar applies to each.
         atol, rtol
             The new absolute and relative tolerance of each; ``None``
             leaves that tolerance as it is.
@@ -1296,7 +1297,9 @@ class Model:
 
     @overload
     def setvarname(
-        self, var: Many[Variable, Variables], name: Sequence[str]
+        self,
+        var: Many[Variable, Variables],
+        name: str | Sequence[str],
     ) -> None: ...
 
     def setvarname(
@@ -1314,7 +1317,7 @@ class Model:
         ----------
         var
             The variables to name. With one index or view, each other argument
-            is a scalar.
+            is a scalar. With several, a scalar applies to each.
         name
             The new name of each, as many as ``var``.
 
@@ -1509,7 +1512,9 @@ class Model:
 
     @overload
     def addcst(
-        self, fun: Many[Function, Functions], cst: Sequence[Real] | None
+        self,
+        fun: Many[Function, Functions],
+        cst: Real | Sequence[Real] | None,
     ) -> None: ...
 
     def addcst(
@@ -1525,7 +1530,7 @@ class Model:
         ----------
         fun
             The functions. With one index or view, each other argument is a
-            scalar.
+            scalar. With several, a scalar applies to each.
         cst
             The value each entry adds to its function's constant, finite;
             ``None`` changes nothing. A constant that would leave the finite
@@ -1544,7 +1549,9 @@ class Model:
 
     @overload
     def setcst(
-        self, fun: Many[Function, Functions], cst: Sequence[Real] | None
+        self,
+        fun: Many[Function, Functions],
+        cst: Real | Sequence[Real] | None,
     ) -> None: ...
 
     def setcst(
@@ -1560,7 +1567,7 @@ class Model:
         ----------
         fun
             The functions. With one index or view, each other argument is a
-            scalar.
+            scalar. With several, a scalar applies to each.
         cst
             The new constant of each, finite; ``None`` changes nothing.
 
@@ -1606,7 +1613,9 @@ class Model:
 
     @overload
     def setfunname(
-        self, fun: Many[Function, Functions], name: Sequence[str]
+        self,
+        fun: Many[Function, Functions],
+        name: str | Sequence[str],
     ) -> None: ...
 
     def setfunname(
@@ -1618,7 +1627,7 @@ class Model:
         ----------
         fun
             The functions to name. With one index or view, each other argument
-            is a scalar.
+            is a scalar. With several, a scalar applies to each.
         name
             The new name of each, as many as ``fun``.
 
@@ -2311,7 +2320,9 @@ class Model:
 
     @overload
     def attachexpr(
-        self, fun: Many[Function, Functions], node: Sequence[Offset]
+        self,
+        fun: Many[Function, Functions],
+        node: Offset | Sequence[Offset],
     ) -> None: ...
 
     def attachexpr(
@@ -2330,7 +2341,8 @@ class Model:
         ----------
         fun
             The functions that gain an expression, each listed once. With one
-            index or view, each other argument is a scalar.
+            index or view, each other argument is a scalar. With several, a
+            scalar applies to each.
         node
             The node each function gains, by id.
 
@@ -2798,8 +2810,8 @@ class Model:
         fun: Many[Function, Functions]
         | Sequence[Expression | Variable]
         | Sequence[Comparison | Condition],
-        lb: Sequence[Real] | None = None,
-        ub: Sequence[Real] | None = None,
+        lb: Real | Sequence[Real] | None = None,
+        ub: Real | Sequence[Real] | None = None,
     ) -> Constraints: ...
 
     def addcon(
@@ -2834,7 +2846,8 @@ class Model:
             ``x[0] * x[1]``, or comparisons and conditions such as
             ``x[0] * x[1] <= 3`` and ``(x[0] <= 1) | (x[1] >= 2)``. With one
             index, view, expression, variable, comparison or condition, each
-            other argument is a scalar.
+            other argument is a scalar. With several, a scalar applies to
+            each.
         lb, ub
             The bounds of each, unbounded by default. None with comparisons
             and conditions.
@@ -2882,8 +2895,8 @@ class Model:
     def setconbnd(
         self,
         con: Many[Constraint, Constraints],
-        lb: Sequence[Real] | None = None,
-        ub: Sequence[Real] | None = None,
+        lb: Real | Sequence[Real] | None = None,
+        ub: Real | Sequence[Real] | None = None,
     ) -> None: ...
 
     def setconbnd(
@@ -2898,7 +2911,7 @@ class Model:
         ----------
         con
             The constraints. With one index or view, each other argument is a
-            scalar.
+            scalar. With several, a scalar applies to each.
         lb, ub
             The new bounds of each; ``None`` leaves that side as it is.
 
@@ -2961,8 +2974,8 @@ class Model:
     def setcontol(
         self,
         con: Many[Constraint, Constraints],
-        atol: Sequence[Real] | None = None,
-        rtol: Sequence[Real] | None = None,
+        atol: Real | Sequence[Real] | None = None,
+        rtol: Real | Sequence[Real] | None = None,
     ) -> None: ...
 
     def setcontol(
@@ -2982,7 +2995,7 @@ class Model:
         ----------
         con
             The constraints. With one index or view, each other argument is a
-            scalar.
+            scalar. With several, a scalar applies to each.
         atol, rtol
             The new absolute and relative tolerance of each; ``None``
             leaves that tolerance as it is.
@@ -3121,7 +3134,9 @@ class Model:
 
     @overload
     def setconname(
-        self, con: Many[Constraint, Constraints], name: Sequence[str]
+        self,
+        con: Many[Constraint, Constraints],
+        name: str | Sequence[str],
     ) -> None: ...
 
     def setconname(
@@ -3133,7 +3148,7 @@ class Model:
         ----------
         con
             The constraints to name. With one index or view, each other argument
-            is a scalar.
+            is a scalar. With several, a scalar applies to each.
         name
             The new name of each, as many as ``con``.
 
@@ -3251,9 +3266,9 @@ class Model:
     def addobj(
         self,
         fun: Many[Function, Functions] | Sequence[Expression | Variable],
-        sense: Sequence[ObjectiveSense] | None = None,
-        prio: Sequence[int] | None = None,
-        coef: Sequence[Real] | None = None,
+        sense: ObjectiveSense | Sequence[ObjectiveSense] | None = None,
+        prio: int | Sequence[int] | None = None,
+        coef: Real | Sequence[Real] | None = None,
     ) -> Objectives: ...
 
     def addobj(
@@ -3284,7 +3299,8 @@ class Model:
             The function each new objective optimizes, or expressions such
             as ``x[0] + biyos.exp(x[1])``. With one index, view, expression
             or variable, each other argument is a scalar, as in
-            ``addobj(x[0] + x[1], ObjectiveSense.MAXIMIZE)``.
+            ``addobj(x[0] + x[1], ObjectiveSense.MAXIMIZE)``. With several, a
+            scalar applies to each.
         sense
             Whether each is minimized or maximized, minimized by default.
         prio
@@ -3333,7 +3349,7 @@ class Model:
     def setobjsense(
         self,
         obj: Many[Objective, Objectives],
-        sense: Sequence[ObjectiveSense] | None,
+        sense: ObjectiveSense | Sequence[ObjectiveSense] | None,
     ) -> None: ...
 
     def setobjsense(
@@ -3349,7 +3365,7 @@ class Model:
         ----------
         obj
             The objectives. With one index or view, each other argument is a
-            scalar.
+            scalar. With several, a scalar applies to each.
         sense
             The new sense of each; ``None`` changes nothing.
 
@@ -3403,7 +3419,9 @@ class Model:
 
     @overload
     def setobjprio(
-        self, obj: Many[Objective, Objectives], prio: Sequence[int] | None
+        self,
+        obj: Many[Objective, Objectives],
+        prio: int | Sequence[int] | None,
     ) -> None: ...
 
     def setobjprio(
@@ -3419,7 +3437,7 @@ class Model:
         ----------
         obj
             The objectives. With one index or view, each other argument is a
-            scalar.
+            scalar. With several, a scalar applies to each.
         prio
             The new priority of each; ``None`` changes nothing.
 
@@ -3468,7 +3486,9 @@ class Model:
 
     @overload
     def setobjcoef(
-        self, obj: Many[Objective, Objectives], coef: Sequence[Real] | None
+        self,
+        obj: Many[Objective, Objectives],
+        coef: Real | Sequence[Real] | None,
     ) -> None: ...
 
     def setobjcoef(
@@ -3484,7 +3504,7 @@ class Model:
         ----------
         obj
             The objectives. With one index or view, each other argument is a
-            scalar.
+            scalar. With several, a scalar applies to each.
         coef
             The new weight of each, finite and positive; ``None`` changes
             nothing.
@@ -3541,8 +3561,8 @@ class Model:
     def setobjtol(
         self,
         obj: Many[Objective, Objectives],
-        atol: Sequence[Real] | None = None,
-        rtol: Sequence[Real] | None = None,
+        atol: Real | Sequence[Real] | None = None,
+        rtol: Real | Sequence[Real] | None = None,
     ) -> None: ...
 
     def setobjtol(
@@ -3562,7 +3582,7 @@ class Model:
         ----------
         obj
             The objectives. With one index or view, each other argument is a
-            scalar.
+            scalar. With several, a scalar applies to each.
         atol, rtol
             The new absolute and relative tolerance of each; ``None``
             leaves that tolerance as it is.
@@ -3687,7 +3707,9 @@ class Model:
 
     @overload
     def setobjname(
-        self, obj: Many[Objective, Objectives], name: Sequence[str]
+        self,
+        obj: Many[Objective, Objectives],
+        name: str | Sequence[str],
     ) -> None: ...
 
     def setobjname(
@@ -3699,7 +3721,7 @@ class Model:
         ----------
         obj
             The objectives to name. With one index or view, each other argument
-            is a scalar.
+            is a scalar. With several, a scalar applies to each.
         name
             The new name of each, as many as ``obj``.
 
@@ -3817,10 +3839,10 @@ class Model:
     def addind(
         self,
         var: Many[Variable, Variables],
-        val: Sequence[int],
-        fun: Many[Function, Functions],
-        lb: Sequence[Real] | None = None,
-        ub: Sequence[Real] | None = None,
+        val: int | Sequence[int],
+        fun: Selection[Function, Functions],
+        lb: Real | Sequence[Real] | None = None,
+        ub: Real | Sequence[Real] | None = None,
     ) -> Indicators: ...
 
     def addind(
@@ -3843,7 +3865,8 @@ class Model:
         var
             The binary variable that switches each new indicator on. With one
             index or view, each other argument is a scalar, as in
-            ``addind(x[0], 1, 0, ub=5.0)``.
+            ``addind(x[0], 1, 0, ub=5.0)``. With several, a scalar applies to
+            each.
         val
             The value of each variable that switches its indicator on, 0 or
             1, as many as ``var``.
@@ -3884,8 +3907,8 @@ class Model:
     def setindbnd(
         self,
         ind: Many[Indicator, Indicators],
-        lb: Sequence[Real] | None = None,
-        ub: Sequence[Real] | None = None,
+        lb: Real | Sequence[Real] | None = None,
+        ub: Real | Sequence[Real] | None = None,
     ) -> None: ...
 
     def setindbnd(
@@ -3900,7 +3923,7 @@ class Model:
         ----------
         ind
             The indicators. With one index or view, each other argument is a
-            scalar.
+            scalar. With several, a scalar applies to each.
         lb, ub
             The new bounds of each; ``None`` leaves that side as it is.
 
@@ -3963,8 +3986,8 @@ class Model:
     def setindvar(
         self,
         ind: Many[Indicator, Indicators],
-        var: Many[Variable, Variables] | None = None,
-        val: Sequence[int] | None = None,
+        var: Selection[Variable, Variables] | None = None,
+        val: int | Sequence[int] | None = None,
     ) -> None: ...
 
     def setindvar(
@@ -3979,7 +4002,7 @@ class Model:
         ----------
         ind
             The indicators. With one index or view, each other argument is a
-            scalar.
+            scalar. With several, a scalar applies to each.
         var
             The new binary variable of each; ``None`` leaves the variables
             as they are.
@@ -4114,7 +4137,9 @@ class Model:
 
     @overload
     def setindname(
-        self, ind: Many[Indicator, Indicators], name: Sequence[str]
+        self,
+        ind: Many[Indicator, Indicators],
+        name: str | Sequence[str],
     ) -> None: ...
 
     def setindname(
@@ -4126,7 +4151,7 @@ class Model:
         ----------
         ind
             The indicators to name. With one index or view, each other argument
-            is a scalar.
+            is a scalar. With several, a scalar applies to each.
         name
             The new name of each, as many as ``ind``.
 
@@ -4403,7 +4428,7 @@ class Model:
     def setsosname(
         self,
         sos: Many[SpecialOrderedSet, SpecialOrderedSets],
-        name: Sequence[str],
+        name: str | Sequence[str],
     ) -> None: ...
 
     def setsosname(
@@ -4417,7 +4442,7 @@ class Model:
         ----------
         sos
             The sets to name. With one index or view, each other argument is a
-            scalar.
+            scalar. With several, a scalar applies to each.
         name
             The new name of each, as many as ``sos``.
 
@@ -4775,8 +4800,8 @@ class Model:
     def setconetol(
         self,
         cone: Many[Cone, Cones],
-        atol: Sequence[Real] | None = None,
-        rtol: Sequence[Real] | None = None,
+        atol: Real | Sequence[Real] | None = None,
+        rtol: Real | Sequence[Real] | None = None,
     ) -> None: ...
 
     def setconetol(
@@ -4796,6 +4821,7 @@ class Model:
         ----------
         cone
             The cones. With one index or view, each other argument is a scalar.
+            With several, a scalar applies to each.
         atol, rtol
             The new absolute and relative tolerance of each; ``None``
             leaves that tolerance as it is.
@@ -5011,7 +5037,9 @@ class Model:
 
     @overload
     def setconename(
-        self, cone: Many[Cone, Cones], name: Sequence[str]
+        self,
+        cone: Many[Cone, Cones],
+        name: str | Sequence[str],
     ) -> None: ...
 
     def setconename(
@@ -5023,7 +5051,7 @@ class Model:
         ----------
         cone
             The cones to name. With one index or view, each other argument is a
-            scalar.
+            scalar. With several, a scalar applies to each.
         name
             The new name of each, as many as ``cone``.
 
@@ -5137,9 +5165,9 @@ class Model:
     def addccon(
         self,
         fun1: Many[Function, Functions],
-        fun2: Many[Function, Functions],
-        lb: Sequence[Real] | None = None,
-        ub: Sequence[Real] | None = None,
+        fun2: Selection[Function, Functions],
+        lb: Real | Sequence[Real] | None = None,
+        ub: Real | Sequence[Real] | None = None,
     ) -> Complements: ...
 
     def addccon(
@@ -5161,7 +5189,7 @@ class Model:
         fun1
             The bounded function ``f1`` of each new complement. With one
             index or view, each other argument is a scalar, as in
-            ``addccon(0, 1, ub=1.0)``.
+            ``addccon(0, 1, ub=1.0)``. With several, a scalar applies to each.
         fun2
             The function ``f2`` complementary to it, as many as
             ``fun1``.
@@ -5201,8 +5229,8 @@ class Model:
     def setcconbnd(
         self,
         ccon: Many[Complement, Complements],
-        lb: Sequence[Real] | None = None,
-        ub: Sequence[Real] | None = None,
+        lb: Real | Sequence[Real] | None = None,
+        ub: Real | Sequence[Real] | None = None,
     ) -> None: ...
 
     def setcconbnd(
@@ -5217,7 +5245,7 @@ class Model:
         ----------
         ccon
             The complements. With one index or view, each other argument is a
-            scalar.
+            scalar. With several, a scalar applies to each.
         lb, ub
             The new bounds of each; ``None`` leaves that side as it is.
 
@@ -5280,8 +5308,8 @@ class Model:
     def setccontol(
         self,
         ccon: Many[Complement, Complements],
-        atol: Sequence[Real] | None = None,
-        rtol: Sequence[Real] | None = None,
+        atol: Real | Sequence[Real] | None = None,
+        rtol: Real | Sequence[Real] | None = None,
     ) -> None: ...
 
     def setccontol(
@@ -5301,7 +5329,7 @@ class Model:
         ----------
         ccon
             The complements. With one index or view, each other argument is a
-            scalar.
+            scalar. With several, a scalar applies to each.
         atol, rtol
             The new absolute and relative tolerance of each; ``None``
             leaves that tolerance as it is.
@@ -5447,7 +5475,9 @@ class Model:
 
     @overload
     def setcconname(
-        self, ccon: Many[Complement, Complements], name: Sequence[str]
+        self,
+        ccon: Many[Complement, Complements],
+        name: str | Sequence[str],
     ) -> None: ...
 
     def setcconname(
@@ -5461,7 +5491,7 @@ class Model:
         ----------
         ccon
             The complements to name. With one index or view, each other argument
-            is a scalar.
+            is a scalar. With several, a scalar applies to each.
         name
             The new name of each, as many as ``ccon``.
 

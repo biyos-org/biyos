@@ -43,7 +43,14 @@ c = model.addcon(x[0] + y <= 1)    # a Constraint
 p = model.addpwl(x=[0.0, 1.0], y=[1.0, 0.0])
 ```
 
-A sequence beside one index, or one value beside several, raises `TypeError`. Each reader that takes one index has a `typing.overload`, so a type checker reads one value for one index and lists for several.
+A sequence beside one index raises `TypeError`. One value beside several applies to each of them, and a string is one value; the members of a set, a pwl or a cone always come as a sequence:
+
+```python
+model.setvarbnd(x, 0.0, 1.0)       # every variable of x
+z = model.addvar(3, ub=2.0)        # three variables bounded by 2
+```
+
+Each reader that takes one index has a `typing.overload`, so a type checker reads one value for one index and lists for several.
 
 The annotations name each number by what it stands for, as the C types do ([Types](#sec-capi-types)): `Real`, `Index` and `Offset` are `float` and `int` to a type checker. `Selection[Variable, Variables]` is one index or view, `One[Variable]`, or a sequence of them or a block, `Many[Variable, Variables]`, and likewise for the other families.
 
