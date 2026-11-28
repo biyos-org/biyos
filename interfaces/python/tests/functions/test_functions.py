@@ -51,6 +51,14 @@ def test_empty(model):
     assert model.getnfun() == 5
 
 
+def test_one(model):
+    f = model.addfun()
+    assert type(f) is biyos.Function
+    assert index(f) == 0
+    assert model.getnfun() == 1
+    assert model.getcst(f) == 0.0
+
+
 def test_gone(model):
     f = model.addfun(2)
     view = f[0]

@@ -134,7 +134,7 @@ def test_one():
 
 @pytest.mark.parametrize("convert", [doubles, ints, int64s, strings])
 def test_one_list(convert):
-    with pytest.raises(TypeError, match="^v must be one value for one index"):
+    with pytest.raises(TypeError, match="^v must be one value, not list"):
         convert("v", [0], 1, True)
 
 

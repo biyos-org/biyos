@@ -8,7 +8,7 @@ The package has the calls of the C library without the prefix: `BIYOS_addvar` is
 
 ## Blocks and views {#sec-python-blocks}
 
-Each call that adds items returns a block, such as the `Variables` of `addvar`. A block holds its model and the indices of its items: a range, as an adder returns, which costs the same at any size, or a list. It supports `len`, iteration, indexing from either end and slicing with step 1:
+Each call that adds several items returns a block, such as the `Variables` of `addvar`. A block holds its model and the indices of its items: a range, as an adder returns, which costs the same at any size, or a list. It supports `len`, iteration, indexing from either end and slicing with step 1:
 
 ```python
 x = model.addvar(4)
@@ -33,6 +33,14 @@ A call that takes one value per record, such as a setter, a deleter or `getvar`,
 ```python
 model.setvarbnd(x[2], 0.0, 1.0)    # as model.setvarbnd([2], [0.0], [1.0])
 knd, lb, ub = model.getvar(x[2])   # the kind and bounds of x[2]
+```
+
+An adder given one key, such as one function or comparison to `addcon`, adds one record from single values and returns its view. `addvar` and `addfun` do so with `n` omitted, and `addsos`, `addpwl` and `addcone` with the counts omitted, from flat lists of members:
+
+```python
+y = model.addvar(lb=0.0, ub=1.0)   # a Variable
+c = model.addcon(x[0] + y <= 1)    # a Constraint
+p = model.addpwl(x=[0.0, 1.0], y=[1.0, 0.0])
 ```
 
 A sequence beside one index, or one value beside several, raises `TypeError`. Each reader that takes one index has a `typing.overload`, so a type checker reads one value for one index and lists for several.
@@ -79,7 +87,7 @@ A defined quantity can be written two ways. With `y` a variable, `y == sum(...)`
 Python cannot chain `0 <= x[0] * x[1] <= 3` into one comparison, so a constraint bounded on both sides takes the expression and both bounds:
 
 ```python
-model.addcon(x[0] * x[1], [0.0], [3.0])
+model.addcon(x[0] * x[1], 0.0, 3.0)
 ```
 
 A pwl is data that `addpwl` adds and `biyos.piecewise` applies:

@@ -63,15 +63,15 @@ DOUBLE = (
     [0.0, 1.0, -1.0],
 )
 STORED = [
-    (le, "e", "f", ([-biyos.inf], [0.0]), DOUBLE),
-    (ge, "e", "f", ([0.0], [biyos.inf]), DOUBLE),
-    (eq, "e", "f", ([0.0], [0.0]), DOUBLE),
-    (le, "e", 2, ([-biyos.inf], [2.0]), SINGLE),
-    (ge, "e", 2, ([2.0], [biyos.inf]), SINGLE),
-    (eq, "e", 2, ([2.0], [2.0]), SINGLE),
-    (le, 2, "e", ([2.0], [biyos.inf]), SINGLE),
-    (ge, 2, "e", ([-biyos.inf], [2.0]), SINGLE),
-    (eq, 2, "e", ([2.0], [2.0]), SINGLE),
+    (le, "e", "f", (-biyos.inf, 0.0), DOUBLE),
+    (ge, "e", "f", (0.0, biyos.inf), DOUBLE),
+    (eq, "e", "f", (0.0, 0.0), DOUBLE),
+    (le, "e", 2, (-biyos.inf, 2.0), SINGLE),
+    (ge, "e", 2, (2.0, biyos.inf), SINGLE),
+    (eq, "e", 2, (2.0, 2.0), SINGLE),
+    (le, 2, "e", (2.0, biyos.inf), SINGLE),
+    (ge, 2, "e", (-biyos.inf, 2.0), SINGLE),
+    (eq, 2, "e", (2.0, 2.0), SINGLE),
 ]
 LESS_EQUAL = ComparisonSense.LESS_EQUAL
 GREATER_EQUAL = ComparisonSense.GREATER_EQUAL
@@ -162,10 +162,10 @@ def test_expressions(x):
     ("compare", "left", "right", "bounds", "expr"), STORED
 )
 def test_stored(model, terms, compare, left, right, bounds, expr):
-    cons = model.addcon(compared(terms, compare, left, right))
-    funs = model.getcon(cons)[0]
-    assert model.getconbnd(cons) == bounds
-    assert model.getexpr(funs) == expr
+    con = model.addcon(compared(terms, compare, left, right))
+    fun = model.getcon(con)[0]
+    assert model.getconbnd(con) == bounds
+    assert model.getexpr([fun]) == expr
 
 
 @pytest.mark.parametrize(("compare", "left", "right", "kept", "text"), OPERANDS)

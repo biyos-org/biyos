@@ -112,6 +112,28 @@ def test_add(model):
     assert model.getnconeprm() == 2
 
 
+def test_one(model):
+    f = model.addfun(1)
+    c = model.addcone(ConeKind.ROTATED, fun=[4, f[0], 2])
+    d = model.addcone(ConeKind.DUAL_POWER, fun=[1, 3], prm=[0.5])
+    model.addcone(KINDS, CNT, [4, f[0], 2, 1, 3], [0, 1], [0.5])
+    assert type(c) is biyos.Cone
+    assert [index(c), index(d)] == [0, 1]
+    assert indexed(model.getcone([0, 1])) == indexed(model.getcone([2, 3]))
+    assert model.getconeprm([0, 1]) == model.getconeprm([2, 3])
+
+
+def test_one_refused(model):
+    nonnegative = ConeKind.NONNEGATIVE
+    with pytest.raises(TypeError, match="^cnt must be omitted with one knd"):
+        model.addcone(nonnegative, [1], [0])
+    with pytest.raises(TypeError, match="^prmcnt must be omitted with one"):
+        model.addcone(nonnegative, fun=[0], prmcnt=[0])
+    with pytest.raises(TypeError, match="^fun must be a sequence, not int"):
+        model.addcone(nonnegative, fun=0)
+    assert model.getncone() == 0
+
+
 def test_block(model):
     model.addcone([ConeKind.NONNEGATIVE], [1], [0])
     c = add_sample(model)

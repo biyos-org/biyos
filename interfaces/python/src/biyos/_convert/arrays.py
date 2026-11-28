@@ -46,7 +46,7 @@ def _single(values: object) -> bool:
 def _alone(name: str, values: object) -> None:
     if not _single(values):
         found = type(values).__name__
-        raise TypeError(f"{name} must be one value for one index, not {found}")
+        raise TypeError(f"{name} must be one value, not {found}")
 
 
 def _wrapped(

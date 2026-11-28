@@ -3,16 +3,24 @@ from typing import TypeAlias
 from typing_extensions import assert_type
 
 from biyos import (
+    Complement,
     Complements,
+    Cone,
     ConeKind,
     Cones,
+    Constraint,
     Constraints,
     Function,
     Functions,
+    Indicator,
     Indicators,
     Model,
+    Objective,
     Objectives,
     ObjectiveSense,
+    PiecewiseLinear,
+    PiecewiseLinears,
+    SpecialOrderedSet,
     SpecialOrderedSetKind,
     SpecialOrderedSets,
     Variable,
@@ -129,6 +137,9 @@ def views(mdl: Model, f: Functions, x: Variables) -> None:
 
 def variables(mdl: Model) -> None:
     kind = VariableKind.INTEGER
+    assert_type(mdl.addvar(), Variable)
+    assert_type(mdl.addvar(knd=kind, lb=real, ub=real), Variable)
+    assert_type(mdl.addvar(2, [kind, kind], reals, reals), Variables)
     mdl.setvarbnd(one, real, None)
     mdl.setvarbnd(flat, ub=reals)
     mdl.setvarknd(one, kind)
@@ -156,9 +167,13 @@ def variables(mdl: Model) -> None:
     mdl.setvartol(one, rtol=reals)  # type: ignore[call-overload]
     mdl.setvartol(flat, real)  # type: ignore[call-overload]
     mdl.setvarname(one, names)  # type: ignore[call-overload]
+    mdl.addvar(lb=reals)  # type: ignore[call-overload]
+    mdl.addvar(2, lb=real)  # type: ignore[call-overload]
 
 
 def functions(mdl: Model) -> None:
+    assert_type(mdl.addfun(), Function)
+    assert_type(mdl.addfun(2), Functions)
     mdl.addcst(one, real)
     mdl.addcst(flat, reals)
     mdl.setcst(one, None)
@@ -181,6 +196,8 @@ def functions(mdl: Model) -> None:
 
 
 def constraints(mdl: Model) -> None:
+    assert_type(mdl.addcon(one, real, real), Constraint)
+    assert_type(mdl.addcon(flat, reals, reals), Constraints)
     mdl.setconbnd(one, real, real)
     mdl.setconbnd(flat, reals, reals)
     mdl.setcontol(one, atol=real)
@@ -203,16 +220,22 @@ def constraints(mdl: Model) -> None:
 
 
 def expressions(mdl: Model, x: Variables) -> None:
-    assert_type(mdl.addcon(x[0] * x[1], reals, reals), Constraints)
-    assert_type(mdl.addcon(x[0], ub=reals), Constraints)
+    assert_type(mdl.addcon(x[0] * x[1], real, real), Constraint)
+    assert_type(mdl.addcon(x[0], ub=real), Constraint)
     assert_type(mdl.addcon([x[0] * x[1], x[1] * x[1]], reals), Constraints)
     assert_type(mdl.addcon([x[0], x[1]], ub=reals), Constraints)
-    assert_type(mdl.addcon(x[0] <= real), Constraints)
-    mdl.addcon(x[0] * x[1], real, real)  # type: ignore[arg-type]
+    assert_type(mdl.addcon(x[0] <= real), Constraint)
+    assert_type(mdl.addcon([x[0] <= real]), Constraints)
+    mdl.addcon(x[0] * x[1], reals, reals)  # type: ignore[call-overload]
+    mdl.addcon([x[0]], real)  # type: ignore[call-overload]
 
 
-def objectives(mdl: Model) -> None:
+def objectives(mdl: Model, x: Variables) -> None:
     sense = ObjectiveSense.MAXIMIZE
+    assert_type(mdl.addobj(one, sense, 2, real), Objective)
+    assert_type(mdl.addobj(x[0] * x[1], coef=real), Objective)
+    assert_type(mdl.addobj(flat, [sense, sense]), Objectives)
+    assert_type(mdl.addobj([x[0], x[1]], coef=reals), Objectives)
     mdl.setobjsense(one, sense)
     mdl.setobjsense(flat, [sense, sense])
     mdl.setobjprio(one, 2)
@@ -247,9 +270,13 @@ def objectives(mdl: Model) -> None:
     mdl.setobjtol(one, reals)  # type: ignore[call-overload]
     mdl.setobjtol(flat, real)  # type: ignore[call-overload]
     mdl.setobjname(one, names)  # type: ignore[call-overload]
+    mdl.addobj(one, [sense])  # type: ignore[call-overload]
+    mdl.addobj(flat, coef=real)  # type: ignore[call-overload]
 
 
 def indicators(mdl: Model) -> None:
+    assert_type(mdl.addind(one, 1, one, real, real), Indicator)
+    assert_type(mdl.addind(flat, [1, 0], flat, ub=reals), Indicators)
     mdl.setindbnd(one, real, real)
     mdl.setindbnd(flat, reals, reals)
     mdl.setindvar(one, one, 1)
@@ -275,10 +302,22 @@ def indicators(mdl: Model) -> None:
     mdl.setindvar(one, val=[0])  # type: ignore[call-overload]
     mdl.setindvar(flat, val=0)  # type: ignore[call-overload]
     mdl.setindname(one, names)  # type: ignore[call-overload]
+    mdl.addind(one, [1], one)  # type: ignore[call-overload]
+    mdl.addind(flat, [1, 0], flat, real)  # type: ignore[call-overload]
 
 
 def others(mdl: Model) -> None:
     assert_type(mdl.same(mdl), bool)
+    sos = SpecialOrderedSetKind.ONE
+    assert_type(mdl.addsos(sos, var=flat, coef=reals), SpecialOrderedSet)
+    assert_type(mdl.addsos([sos], [2], flat), SpecialOrderedSets)
+    assert_type(mdl.addpwl(x=reals, y=reals), PiecewiseLinear)
+    assert_type(mdl.addpwl([2], reals, reals), PiecewiseLinears)
+    cone = ConeKind.POWER
+    assert_type(mdl.addcone(cone, fun=flat, prm=reals), Cone)
+    assert_type(mdl.addcone([cone], [2], flat, [2], reals), Cones)
+    assert_type(mdl.addccon(one, one, real, real), Complement)
+    assert_type(mdl.addccon(flat, flat, ub=reals), Complements)
     mdl.setsosname(one, name)
     mdl.setsosname(flat, names)
     mdl.setconetol(one, real, real)
@@ -309,6 +348,11 @@ def others(mdl: Model) -> None:
     assert_type(mdl.getcconname(one), Label)
     assert_type(mdl.getcconname(flat), Labels)
     mdl.setsosname(one, names)  # type: ignore[call-overload]
+    mdl.addsos(sos, [2], flat)  # type: ignore[call-overload]
+    mdl.addsos([sos], var=flat)  # type: ignore[call-overload]
+    mdl.addpwl(reals, reals)  # type: ignore[call-overload]
+    mdl.addcone(cone, [2], flat)  # type: ignore[call-overload]
+    mdl.addcone(cone, fun=flat, prmcnt=[2])  # type: ignore[call-overload]
     mdl.setconetol(one, reals)  # type: ignore[call-overload]
     mdl.setconetol(flat, real)  # type: ignore[call-overload]
     mdl.setconename(one, names)  # type: ignore[call-overload]
@@ -317,6 +361,8 @@ def others(mdl: Model) -> None:
     mdl.setccontol(one, reals)  # type: ignore[call-overload]
     mdl.setccontol(flat, real)  # type: ignore[call-overload]
     mdl.setcconname(one, names)  # type: ignore[call-overload]
+    mdl.addccon(one, flat)  # type: ignore[call-overload]
+    mdl.addccon(flat, flat, real)  # type: ignore[call-overload]
 
 
 def lookups(mdl: Model) -> None:

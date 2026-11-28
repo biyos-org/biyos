@@ -7,9 +7,9 @@ def build(size):
     with biyos.Env() as env, biyos.Model(env) as model:
         env.setopt("seed", size)
         x = model.addvar(size, ub=[1.0] * size)
-        f = model.addfun(1)
-        model.addlinterm([f[0]] * size, x, [1.0] * size)
-        return model.getnvar(), model.getnrlinterm(f)
+        f = model.addfun()
+        model.addlinterm(f, x, [1.0] * size)
+        return model.getnvar(), model.getnrlinterm([f])
 
 
 with ThreadPoolExecutor(max_workers=4) as pool:

@@ -1,3 +1,5 @@
+from operator import index
+
 import pytest
 
 import biyos
@@ -99,7 +101,7 @@ def test_shared(model, x):
 
 def test_round_trip(model, x, p):
     o = model.addobj(biyos.piecewise(p[0], x[0] * x[1]))
-    read = model.getexpr(model.getobj(o)[0])
+    read = model.getexpr([model.getobj(o)[0]])
     code = [VAR, VAR, Operator.PRODUCT, PWL]
     assert read == ([4], code, [2, 3, 2, 2], [1.0])
     with biyos.Model(model._env) as other:
@@ -124,8 +126,8 @@ def test_same_graph(env):
 def test_objective(model, x, p):
     o = model.addobj(biyos.piecewise(p[0], x[0]) + x[1])
     f = model.getobj(o)[0]
-    assert indexed(model.getrlinterm(f)) == (f.indices(), [3], [1.0])
-    assert model.getexpr(f) == ([2], [VAR, PWL], [2, 2], [])
+    assert indexed(model.getrlinterm([f])) == ([index(f)], [3], [1.0])
+    assert model.getexpr([f]) == ([2], [VAR, PWL], [2, 2], [])
 
 
 def test_refused(model, x):

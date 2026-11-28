@@ -93,6 +93,26 @@ def test_add(model):
     assert model.getnsosvar() == 5
 
 
+def test_one(model):
+    x = model.addvar(2)
+    s = model.addsos(TWO, var=[2, x[0], 3], coef=[3.0, -1.0, 2.5])
+    t = model.addsos(ONE, var=x)
+    model.addsos([TWO, ONE], [3, 2], [2, x[0], 3, *x], [3.0, -1.0, 2.5, 1, 2])
+    assert type(s) is biyos.SpecialOrderedSet
+    assert [index(s), index(t)] == [0, 1]
+    assert indexed(model.getsos([0, 1])) == indexed(model.getsos([2, 3]))
+
+
+def test_one_refused(model):
+    with pytest.raises(TypeError, match="^cnt must be omitted with one knd"):
+        model.addsos(ONE, [2], [0, 1])
+    with pytest.raises(TypeError, match="^var must be a sequence, not int"):
+        model.addsos(ONE, var=0)
+    with pytest.raises(TypeError, match="^var must be a sequence, not None"):
+        model.addsos(ONE)
+    assert model.getnsos() == 0
+
+
 def test_block(model):
     model.addsos([ONE, ONE], [0, 0], [])
     s = model.addsos([TWO] * 3, [1, 1, 1], [0, 1, 2])

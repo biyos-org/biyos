@@ -98,6 +98,22 @@ def test_add(model):
     assert model.getnpwlpt() == 7
 
 
+def test_one(model):
+    p = model.addpwl(x=X[:3], y=Y[:3])
+    model.addpwl([3], X[:3], Y[:3])
+    assert type(p) is biyos.PiecewiseLinear
+    assert index(p) == 0
+    same(model.getpwl([0]), model.getpwl([1]))
+
+
+def test_one_refused(model):
+    with pytest.raises(TypeError, match="^x must be a sequence, not float"):
+        model.addpwl(x=0.0, y=[0.0])
+    with pytest.raises(TypeError, match="^x must be a sequence, not None"):
+        model.addpwl(y=[0.0, 1.0])
+    assert model.getnpwl() == 0
+
+
 def test_block(model):
     model.addpwl([2], [0.0, 1.0], [0.0, 1.0])
     p = model.addpwl([2, 2, 2], [0.0, 1.0] * 3, [1.0, 0.0] * 3)
@@ -270,8 +286,6 @@ def test_lengths(model):
 
 
 def test_numbers(model):
-    with pytest.raises(TypeError, match="cnt must be a sequence of int"):
-        model.addpwl(None, [], [])
     with pytest.raises(TypeError, match="an entry of cnt must be an int"):
         model.addpwl([2.0], [0.0, 1.0], [0.0, 1.0])
     with pytest.raises(TypeError, match="an entry of x must be a number"):

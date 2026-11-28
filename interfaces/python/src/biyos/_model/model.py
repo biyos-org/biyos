@@ -327,6 +327,12 @@ def _total(counts: Array[c_offset] | None) -> Offset:
     return sum(counts)
 
 
+def _length(name: str, count: object, members: Sized) -> list[Offset]:
+    if count is not None:
+        raise TypeError(f"{name} must be omitted with one knd")
+    return [len(members)]
+
+
 def _bounded(con: Logical, made: Made) -> tuple[Operand, Real, Real]:
     if isinstance(con, Comparison):
         con._refuse_open()
@@ -911,19 +917,38 @@ class Model:
         with self._env._busy():
             self._delhook(idx)
 
+    @overload
+    def addvar(
+        self,
+        n: None = None,
+        knd: VariableKind | None = None,
+        lb: Real | None = None,
+        ub: Real | None = None,
+    ) -> Variable: ...
+
+    @overload
     def addvar(
         self,
         n: Index,
         knd: Sequence[VariableKind] | None = None,
         lb: Sequence[Real] | None = None,
         ub: Sequence[Real] | None = None,
-    ) -> Variables:
+    ) -> Variables: ...
+
+    def addvar(
+        self,
+        n: Index | None = None,
+        knd: VariableKind | Sequence[VariableKind] | None = None,
+        lb: Real | Sequence[Real] | None = None,
+        ub: Real | Sequence[Real] | None = None,
+    ) -> Variable | Variables:
         """Add variables after the last one.
 
         Parameters
         ----------
         n
-            The number of variables to add.
+            The number of variables to add. Omitted, one variable is added
+            and each other argument is a scalar, as in ``addvar(lb=0.0)``.
         knd
             The kind of each, continuous by default.
         lb, ub
@@ -932,19 +957,21 @@ class Model:
         Returns
         -------
         vars
-            The new variables.
+            The new variables, or the new variable when ``n`` is omitted.
 
         See Also
         --------
         BIYOS_addvar
         """
-        n = integer("n", n)
+        one = n is None
+        n = 1 if n is None else integer("n", n)
         arrays = (
-            ints("knd", knd, n),
-            doubles("lb", lb, n),
-            doubles("ub", ub, n),
+            ints("knd", knd, n, one),
+            doubles("lb", lb, n, one),
+            doubles("ub", ub, n, one),
         )
-        return self._added(Variables, lib.BIYOS_addvar, n, *arrays)
+        block = self._added(Variables, lib.BIYOS_addvar, n, *arrays)
+        return block[0] if one else block
 
     @overload
     def setvarbnd(
@@ -1432,24 +1459,32 @@ class Model:
         """
         return self._delete("BIYOS_delvar", Variables, var)
 
-    def addfun(self, n: Index) -> Functions:
+    @overload
+    def addfun(self, n: None = None) -> Function: ...
+
+    @overload
+    def addfun(self, n: Index) -> Functions: ...
+
+    def addfun(self, n: Index | None = None) -> Function | Functions:
         """Add functions after the last one, each with the constant 0 and
         no terms.
 
         Parameters
         ----------
         n
-            The number of functions to add.
+            The number of functions to add. Omitted, one function is added.
 
         Returns
         -------
         funs
-            The new functions.
+            The new functions, or the new function when ``n`` is omitted.
 
         See Also
         --------
         BIYOS_addfun
         """
+        if n is None:
+            return self._added(Functions, lib.BIYOS_addfun, 1)[0]
         n = integer("n", n)
         return self._added(Functions, lib.BIYOS_addfun, n)
 
@@ -2749,24 +2784,41 @@ class Model:
         self._callbacks.deleted(renumbered)
         return renumbered
 
+    @overload
     def addcon(
         self,
-        fun: Sequence[Index | Function]
-        | Functions
+        fun: One[Function] | Expression | Variable | Comparison | Condition,
+        lb: Real | None = None,
+        ub: Real | None = None,
+    ) -> Constraint: ...
+
+    @overload
+    def addcon(
+        self,
+        fun: Many[Function, Functions]
+        | Sequence[Expression | Variable]
+        | Sequence[Comparison | Condition],
+        lb: Sequence[Real] | None = None,
+        ub: Sequence[Real] | None = None,
+    ) -> Constraints: ...
+
+    def addcon(
+        self,
+        fun: Selection[Function, Functions]
         | Expression
         | Variable
         | Sequence[Expression | Variable]
         | Comparison
         | Condition
         | Sequence[Comparison | Condition],
-        lb: Sequence[Real] | None = None,
-        ub: Sequence[Real] | None = None,
-    ) -> Constraints:
+        lb: Real | Sequence[Real] | None = None,
+        ub: Real | Sequence[Real] | None = None,
+    ) -> Constraint | Constraints:
         """Add constraints after the last one, one for each function given.
 
         Each expression or variable, alone or in a list, adds a function holding
-        it, which ``lb`` and ``ub`` bound: ``addcon(x[0] * x[1], [0], [3])``
-        keeps the product between 0 and 3, which no single comparison can say.
+        it, which ``lb`` and ``ub`` bound: ``addcon(x[0] * x[1], 0, 3)`` keeps
+        the product between 0 and 3, which no single comparison can say.
         Each comparison, alone or in a list, adds a function the same way,
         bounded as the comparison says. A condition is a logical constraint: its
         function holds the condition, valued 0 or 1, with bounds 1 and 1. Every
@@ -2780,7 +2832,9 @@ class Model:
         fun
             The function each new constraint bounds, expressions such as
             ``x[0] * x[1]``, or comparisons and conditions such as
-            ``x[0] * x[1] <= 3`` and ``(x[0] <= 1) | (x[1] >= 2)``.
+            ``x[0] * x[1] <= 3`` and ``(x[0] <= 1) | (x[1] >= 2)``. With one
+            index, view, expression, variable, comparison or condition, each
+            other argument is a scalar.
         lb, ub
             The bounds of each, unbounded by default. None with comparisons
             and conditions.
@@ -2788,7 +2842,7 @@ class Model:
         Returns
         -------
         cons
-            The new constraints.
+            The new constraints, or the new constraint for one function.
 
         Raises
         ------
@@ -2805,17 +2859,16 @@ class Model:
         --------
         BIYOS_addcon
         """
+        one, n = counted(fun)
         cons = given(fun, Logical, "a comparison or a condition")
         if cons is not None:
-            return self._compared(cons, lb, ub)
+            block = self._compared(cons, lb, ub)
+            return block[0] if one else block
         trees = given(fun, Operand, "an expression")
-        funs = cast("Sequence[Index | Function] | Functions", fun)
-        n = len(funs) if trees is None else len(trees)
-        bounds = (doubles("lb", lb, n), doubles("ub", ub, n))
-        if trees is not None:
-            funs = attached(self, trees, {})
-        idx = indices_of(self, Functions, "fun", funs, n)
-        return self._added(Constraints, lib.BIYOS_addcon, n, idx, *bounds)
+        bounds = (doubles("lb", lb, n, one), doubles("ub", ub, n, one))
+        idx = self._attached(fun, trees, n, one)
+        block = self._added(Constraints, lib.BIYOS_addcon, n, idx, *bounds)
+        return block[0] if one else block
 
     @overload
     def setconbnd(
@@ -3185,17 +3238,34 @@ class Model:
         """
         return self._delete("BIYOS_delcon", Constraints, con)
 
+    @overload
     def addobj(
         self,
-        fun: Sequence[Index | Function]
-        | Functions
-        | Expression
-        | Variable
-        | Sequence[Expression | Variable],
+        fun: One[Function] | Expression | Variable,
+        sense: ObjectiveSense | None = None,
+        prio: int | None = None,
+        coef: Real | None = None,
+    ) -> Objective: ...
+
+    @overload
+    def addobj(
+        self,
+        fun: Many[Function, Functions] | Sequence[Expression | Variable],
         sense: Sequence[ObjectiveSense] | None = None,
         prio: Sequence[int] | None = None,
         coef: Sequence[Real] | None = None,
-    ) -> Objectives:
+    ) -> Objectives: ...
+
+    def addobj(
+        self,
+        fun: Selection[Function, Functions]
+        | Expression
+        | Variable
+        | Sequence[Expression | Variable],
+        sense: ObjectiveSense | Sequence[ObjectiveSense] | None = None,
+        prio: int | Sequence[int] | None = None,
+        coef: Real | Sequence[Real] | None = None,
+    ) -> Objective | Objectives:
         """Add objectives after the last one, one for each function given.
 
         The objectives are optimized in stages, one for each priority, the
@@ -3212,7 +3282,9 @@ class Model:
         ----------
         fun
             The function each new objective optimizes, or expressions such
-            as ``x[0] + biyos.exp(x[1])``.
+            as ``x[0] + biyos.exp(x[1])``. With one index, view, expression
+            or variable, each other argument is a scalar, as in
+            ``addobj(x[0] + x[1], ObjectiveSense.MAXIMIZE)``.
         sense
             Whether each is minimized or maximized, minimized by default.
         prio
@@ -3227,7 +3299,7 @@ class Model:
         Returns
         -------
         objs
-            The new objectives.
+            The new objectives, or the new objective for one function.
 
         Raises
         ------
@@ -3241,18 +3313,16 @@ class Model:
         --------
         BIYOS_addobj
         """
+        one, n = counted(fun)
         trees = given(fun, Operand, "an expression")
-        funs = cast("Sequence[Index | Function] | Functions", fun)
-        n = len(funs) if trees is None else len(trees)
         arrays = (
-            ints("sense", sense, n),
-            ints("prio", prio, n),
-            doubles("coef", coef, n),
+            ints("sense", sense, n, one),
+            ints("prio", prio, n, one),
+            doubles("coef", coef, n, one),
         )
-        if trees is not None:
-            funs = attached(self, trees, {})
-        idx = indices_of(self, Functions, "fun", funs, n)
-        return self._added(Objectives, lib.BIYOS_addobj, n, idx, *arrays)
+        idx = self._attached(fun, trees, n, one)
+        block = self._added(Objectives, lib.BIYOS_addobj, n, idx, *arrays)
+        return block[0] if one else block
 
     @overload
     def setobjsense(
@@ -3733,14 +3803,34 @@ class Model:
         """
         return self._delete("BIYOS_delobj", Objectives, obj)
 
+    @overload
     def addind(
         self,
-        var: Sequence[Index | Variable] | Variables,
+        var: One[Variable],
+        val: int,
+        fun: One[Function],
+        lb: Real | None = None,
+        ub: Real | None = None,
+    ) -> Indicator: ...
+
+    @overload
+    def addind(
+        self,
+        var: Many[Variable, Variables],
         val: Sequence[int],
-        fun: Sequence[Index | Function] | Functions,
+        fun: Many[Function, Functions],
         lb: Sequence[Real] | None = None,
         ub: Sequence[Real] | None = None,
-    ) -> Indicators:
+    ) -> Indicators: ...
+
+    def addind(
+        self,
+        var: Selection[Variable, Variables],
+        val: int | Sequence[int],
+        fun: Selection[Function, Functions],
+        lb: Real | Sequence[Real] | None = None,
+        ub: Real | Sequence[Real] | None = None,
+    ) -> Indicator | Indicators:
         """Add indicators after the last one, one for each variable given.
 
         An indicator bounds a function while a binary variable takes a
@@ -3751,7 +3841,9 @@ class Model:
         Parameters
         ----------
         var
-            The binary variable that switches each new indicator on.
+            The binary variable that switches each new indicator on. With one
+            index or view, each other argument is a scalar, as in
+            ``addind(x[0], 1, 0, ub=5.0)``.
         val
             The value of each variable that switches its indicator on, 0 or
             1, as many as ``var``.
@@ -3763,21 +3855,22 @@ class Model:
         Returns
         -------
         inds
-            The new indicators.
+            The new indicators, or the new indicator for one variable.
 
         See Also
         --------
         BIYOS_addind
         """
-        n = len(var)
+        one, n = counted(var)
         arrays = (
-            indices_of(self, Variables, "var", var, n),
-            ints("val", val, n),
-            indices_of(self, Functions, "fun", fun, n),
-            doubles("lb", lb, n),
-            doubles("ub", ub, n),
+            indices_of(self, Variables, "var", var, n, one),
+            ints("val", val, n, one),
+            indices_of(self, Functions, "fun", fun, n, one),
+            doubles("lb", lb, n, one),
+            doubles("ub", ub, n, one),
         )
-        return self._added(Indicators, lib.BIYOS_addind, n, *arrays)
+        block = self._added(Indicators, lib.BIYOS_addind, n, *arrays)
+        return block[0] if one else block
 
     @overload
     def setindbnd(
@@ -4137,13 +4230,31 @@ class Model:
         """
         return self._delete("BIYOS_delind", Indicators, ind)
 
+    @overload
+    def addsos(
+        self,
+        knd: SpecialOrderedSetKind,
+        *,
+        var: Many[Variable, Variables],
+        coef: Sequence[Real] | None = None,
+    ) -> SpecialOrderedSet: ...
+
+    @overload
     def addsos(
         self,
         knd: Sequence[SpecialOrderedSetKind],
         cnt: Sequence[Offset],
-        var: Sequence[Index | Variable] | Variables,
+        var: Many[Variable, Variables],
         coef: Sequence[Real] | None = None,
-    ) -> SpecialOrderedSets:
+    ) -> SpecialOrderedSets: ...
+
+    def addsos(
+        self,
+        knd: SpecialOrderedSetKind | Sequence[SpecialOrderedSetKind],
+        cnt: Sequence[Offset] | None = None,
+        var: Many[Variable, Variables] | None = None,
+        coef: Sequence[Real] | None = None,
+    ) -> SpecialOrderedSet | SpecialOrderedSets:
         """Add special ordered sets after the last one.
 
         The set ``k`` holds the ``cnt[k]`` members that follow those of set
@@ -4155,7 +4266,9 @@ class Model:
         Parameters
         ----------
         knd
-            The kind of each new set.
+            The kind of each new set. With one kind, ``cnt`` is omitted and
+            one set of every member given is added, as in
+            ``addsos(SpecialOrderedSetKind.ONE, var=x)``.
         cnt
             The number of members of each new set, none negative.
         var
@@ -4168,24 +4281,27 @@ class Model:
         Returns
         -------
         sets
-            The new sets.
+            The new sets, or the new set for one kind.
 
         See Also
         --------
         BIYOS_addsos
         """
+        one, n = counted(knd)
+        if one:
+            cnt = _length("cnt", cnt, sequence("var", var))
         if cnt is None:
             raise TypeError("cnt must be a sequence of int, not NoneType")
-        n = len(knd)
         sizes = counts("cnt", cnt, n)
         size = _total(sizes)
         arrays = (
-            ints("knd", knd, n),
+            ints("knd", knd, n, one),
             sizes,
             indices_of(self, Variables, "var", var, size),
             doubles("coef", coef, size),
         )
-        return self._added(SpecialOrderedSets, lib.BIYOS_addsos, n, *arrays)
+        block = self._added(SpecialOrderedSets, lib.BIYOS_addsos, n, *arrays)
+        return block[0] if one else block
 
     def getnsos(self) -> Index:
         """Return the number of special ordered sets.
@@ -4409,12 +4525,22 @@ class Model:
         """
         return self._delete("BIYOS_delsos", SpecialOrderedSets, sos)
 
+    @overload
+    def addpwl(
+        self, *, x: Sequence[Real], y: Sequence[Real]
+    ) -> PiecewiseLinear: ...
+
+    @overload
+    def addpwl(
+        self, cnt: Sequence[Offset], x: Sequence[Real], y: Sequence[Real]
+    ) -> PiecewiseLinears: ...
+
     def addpwl(
         self,
-        cnt: Sequence[Offset],
-        x: Sequence[Real],
-        y: Sequence[Real],
-    ) -> PiecewiseLinears:
+        cnt: Sequence[Offset] | None = None,
+        x: Sequence[Real] | None = None,
+        y: Sequence[Real] | None = None,
+    ) -> PiecewiseLinear | PiecewiseLinears:
         """Add piecewise linear functions after the last one.
 
         Pwl ``k`` passes through the ``cnt[k]`` points of ``x`` and ``y``
@@ -4428,7 +4554,9 @@ class Model:
         Parameters
         ----------
         cnt
-            The number of points of each new pwl, 2 or more.
+            The number of points of each new pwl, 2 or more. Omitted, one pwl
+            through every point given is added, as in
+            ``addpwl(x=[0.0, 1.0], y=[1.0, 0.0])``.
         x
             The abscissa of each point, ``sum(cnt)`` of them, finite and
             strictly increasing within a pwl.
@@ -4438,19 +4566,21 @@ class Model:
         Returns
         -------
         pwls
-            The new pwls.
+            The new pwls, or the new pwl when ``cnt`` is omitted.
 
         See Also
         --------
         BIYOS_addpwl
         """
+        one = cnt is None
         if cnt is None:
-            raise TypeError("cnt must be a sequence of int, not NoneType")
+            cnt = [len(sequence("x", x))]
         n = len(cnt)
         sizes = counts("cnt", cnt, n)
         size = _total(sizes)
         arrays = (sizes, doubles("x", x, size), doubles("y", y, size))
-        return self._added(PiecewiseLinears, lib.BIYOS_addpwl, n, *arrays)
+        block = self._added(PiecewiseLinears, lib.BIYOS_addpwl, n, *arrays)
+        return block[0] if one else block
 
     def getnpwl(self) -> Index:
         """Return the number of piecewise linear functions.
@@ -4556,14 +4686,33 @@ class Model:
         self._call(lib.BIYOS_addpwlnode, pwl, offset("arg", arg), byref(node))
         return node.value
 
+    @overload
+    def addcone(
+        self,
+        knd: ConeKind,
+        *,
+        fun: Many[Function, Functions],
+        prm: Sequence[Real] | None = None,
+    ) -> Cone: ...
+
+    @overload
     def addcone(
         self,
         knd: Sequence[ConeKind],
         cnt: Sequence[Offset],
-        fun: Sequence[Index | Function] | Functions,
+        fun: Many[Function, Functions],
         prmcnt: Sequence[Offset] | None = None,
         prm: Sequence[Real] | None = None,
-    ) -> Cones:
+    ) -> Cones: ...
+
+    def addcone(
+        self,
+        knd: ConeKind | Sequence[ConeKind],
+        cnt: Sequence[Offset] | None = None,
+        fun: Many[Function, Functions] | None = None,
+        prmcnt: Sequence[Offset] | None = None,
+        prm: Sequence[Real] | None = None,
+    ) -> Cone | Cones:
         """Add cones after the last one.
 
         Cone ``k`` places the ``cnt[k]`` functions of ``fun`` that follow
@@ -4574,7 +4723,9 @@ class Model:
         Parameters
         ----------
         knd
-            The kind of each cone.
+            The kind of each cone. With one kind, ``cnt`` and ``prmcnt`` are
+            omitted and one cone of every member and parameter given is
+            added, as in ``addcone(ConeKind.SECOND_ORDER, fun=f)``.
         cnt
             The number of members of each cone, none negative.
         fun
@@ -4590,23 +4741,27 @@ class Model:
         Returns
         -------
         cones
-            The new cones.
+            The new cones, or the new cone for one kind.
 
         See Also
         --------
         BIYOS_addcone
         """
-        n = len(knd)
+        one, n = counted(knd)
+        if one:
+            cnt = _length("cnt", cnt, sequence("fun", fun))
+            prmcnt = _length("prmcnt", prmcnt, [] if prm is None else prm)
         sizes = counts("cnt", cnt, n)
         weights = counts("prmcnt", prmcnt, n)
         arrays = (
-            ints("knd", knd, n),
+            ints("knd", knd, n, one),
             sizes,
             indices_of(self, Functions, "fun", fun, _total(sizes)),
             weights,
             doubles("prm", prm, _total(weights)),
         )
-        return self._added(Cones, lib.BIYOS_addcone, n, *arrays)
+        block = self._added(Cones, lib.BIYOS_addcone, n, *arrays)
+        return block[0] if one else block
 
     @overload
     def setconetol(
@@ -4969,13 +5124,31 @@ class Model:
         """
         return self._delete("BIYOS_delcone", Cones, cone)
 
+    @overload
     def addccon(
         self,
-        fun1: Sequence[Index | Function] | Functions,
-        fun2: Sequence[Index | Function] | Functions,
+        fun1: One[Function],
+        fun2: One[Function],
+        lb: Real | None = None,
+        ub: Real | None = None,
+    ) -> Complement: ...
+
+    @overload
+    def addccon(
+        self,
+        fun1: Many[Function, Functions],
+        fun2: Many[Function, Functions],
         lb: Sequence[Real] | None = None,
         ub: Sequence[Real] | None = None,
-    ) -> Complements:
+    ) -> Complements: ...
+
+    def addccon(
+        self,
+        fun1: Selection[Function, Functions],
+        fun2: Selection[Function, Functions],
+        lb: Real | Sequence[Real] | None = None,
+        ub: Real | Sequence[Real] | None = None,
+    ) -> Complement | Complements:
         """Add complements after the last one, one for each pair given.
 
         A complement ``lb <= f1(x) <= ub`` complementary to ``f2(x)`` holds
@@ -4986,7 +5159,9 @@ class Model:
         Parameters
         ----------
         fun1
-            The bounded function ``f1`` of each new complement.
+            The bounded function ``f1`` of each new complement. With one
+            index or view, each other argument is a scalar, as in
+            ``addccon(0, 1, ub=1.0)``.
         fun2
             The function ``f2`` complementary to it, as many as
             ``fun1``.
@@ -4998,20 +5173,21 @@ class Model:
         Returns
         -------
         ccons
-            The new complements.
+            The new complements, or the new complement for one function.
 
         See Also
         --------
         BIYOS_addccon
         """
-        n = len(fun1)
+        one, n = counted(fun1)
         arrays = (
-            indices_of(self, Functions, "fun1", fun1, n),
-            indices_of(self, Functions, "fun2", fun2, n),
-            doubles("lb", lb, n),
-            doubles("ub", ub, n),
+            indices_of(self, Functions, "fun1", fun1, n, one),
+            indices_of(self, Functions, "fun2", fun2, n, one),
+            doubles("lb", lb, n, one),
+            doubles("ub", ub, n, one),
         )
-        return self._added(Complements, lib.BIYOS_addccon, n, *arrays)
+        block = self._added(Complements, lib.BIYOS_addccon, n, *arrays)
+        return block[0] if one else block
 
     @overload
     def setcconbnd(
@@ -5647,8 +5823,8 @@ class Model:
     def _compared(
         self,
         cons: list[Logical],
-        lb: Sequence[Real] | None,
-        ub: Sequence[Real] | None,
+        lb: Real | Sequence[Real] | None,
+        ub: Real | Sequence[Real] | None,
     ) -> Constraints:
         if lb is not None or ub is not None:
             raise TypeError("lb and ub come from the comparisons")
@@ -5657,6 +5833,19 @@ class Model:
         bodies, lower, upper = zip(*rows)
         funs = attached(self, bodies, made)
         return self.addcon(funs, lower, upper)
+
+    def _attached(
+        self,
+        fun: object,
+        trees: list[Operand] | None,
+        n: Index,
+        one: bool,
+    ) -> Array[c_index] | None:
+        funs = cast("Selection[Function, Functions]", fun)
+        if trees is not None:
+            added = attached(self, trees, {})
+            funs = added[0] if one else added
+        return indices_of(self, Functions, "fun", funs, n, one)
 
     def _peer(self, name: str, value: object) -> "Model":
         if not isinstance(value, Model):

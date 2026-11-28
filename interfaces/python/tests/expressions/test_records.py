@@ -1,3 +1,5 @@
+from operator import index
+
 import pytest
 
 import biyos
@@ -44,13 +46,13 @@ def by_hand(env, code, arg, val):
         return records(model, funs)
 
 
-def objective(model, objs):
-    return model.getobj(objs)[0].indices()
+def objective(model, obj):
+    return [index(model.getobj(obj)[0])]
 
 
 def test_acceptance(model, x):
-    objs = model.addobj(x[0] + x[1] + x[2] ** 2 + biyos.log(x[3]))
-    funs = objective(model, objs)
+    obj = model.addobj(x[0] + x[1] + x[2] ** 2 + biyos.log(x[3]))
+    funs = objective(model, obj)
     assert indexed(model.getrlinterm(funs)) == ([0, 0], [0, 1], [1.0, 1.0])
     assert indexed(model.getquadterm(funs)) == ([0], [2], [2], [1.0])
     cnt, code, arg, val = model.getexpr(funs)
@@ -81,9 +83,9 @@ UNARY = [
 
 @pytest.mark.parametrize(("function", "op"), UNARY)
 def test_unary(env, model, x, function, op):
-    objs = model.addobj(function(x[0]))
+    obj = model.addobj(function(x[0]))
     expected = by_hand(env, [VAR, op], [0, 1], [])
-    assert records(model, objective(model, objs)) == expected
+    assert records(model, objective(model, obj)) == expected
 
 
 def sum_of(x):
@@ -166,14 +168,14 @@ OTHERS = [
 
 @pytest.mark.parametrize(("build", "code", "arg", "val"), OTHERS)
 def test_operator(env, model, x, build, code, arg, val):
-    objs = model.addobj(build(x))
+    obj = model.addobj(build(x))
     expected = by_hand(env, code, arg, val)
-    assert records(model, objective(model, objs)) == expected
+    assert records(model, objective(model, obj)) == expected
 
 
 def test_atan2(env, model, x):
-    objs = model.addobj(biyos.atan2(x[1], x[0]))
-    funs = objective(model, objs)
+    obj = model.addobj(biyos.atan2(x[1], x[0]))
+    funs = objective(model, obj)
     code = [VAR, VAR, Operator.ATAN2]
     assert model.getexpr(funs) == ([3], code, [1, 0, 2], [])
     assert records(model, funs) == by_hand(env, code, [1, 0, 2], [])
@@ -181,15 +183,15 @@ def test_atan2(env, model, x):
 
 def test_shared(model, x):
     s = x[0] * x[1]
-    objs = model.addobj(biyos.exp(s) * biyos.sin(s))
-    code = model.getexpr(objective(model, objs))[1]
+    obj = model.addobj(biyos.exp(s) * biyos.sin(s))
+    code = model.getexpr(objective(model, obj))[1]
     assert code.count(Operator.KEEP) == 1
     assert code.count(Operator.REFERENCE) == 1
 
 
 def test_variable(model, x):
-    objs = model.addobj(x[2])
-    funs = objective(model, objs)
+    obj = model.addobj(x[2])
+    funs = objective(model, obj)
     assert indexed(model.getrlinterm(funs)) == ([0], [2], [1.0])
     assert model.getexpr(funs) == ([1], [CONST], [0], [0.0])
 
@@ -212,9 +214,10 @@ def test_lengths(model, x):
 
 
 def test_functions(model, x):
-    funs = model.addfun(1)
-    objs = model.addobj(funs)
-    assert objective(model, objs) == [0]
+    fun = model.addfun()
+    obj = model.addobj(fun)
+    assert type(obj) is biyos.Objective
+    assert objective(model, obj) == [0]
     assert model.getnfun() == 1
 
 
@@ -224,14 +227,14 @@ def bounds(model, cons):
 
 
 def test_less(model, x):
-    cons = model.addcon(x[0] <= x[1])
-    assert type(cons) is biyos.Constraints
-    assert bounds(model, cons) == (([0, 1], [1.0, -1.0]), [-biyos.inf], [0.0])
+    con = model.addcon(x[0] <= x[1])
+    assert type(con) is biyos.Constraint
+    assert bounds(model, [con]) == (([0, 1], [1.0, -1.0]), [-biyos.inf], [0.0])
 
 
 def test_greater(model, x):
-    cons = model.addcon(x[0] >= x[1])
-    assert bounds(model, cons) == (([0, 1], [1.0, -1.0]), [0.0], [biyos.inf])
+    con = model.addcon(x[0] >= x[1])
+    assert bounds(model, [con]) == (([0, 1], [1.0, -1.0]), [0.0], [biyos.inf])
 
 
 def test_reversed(model, x):
@@ -241,17 +244,17 @@ def test_reversed(model, x):
 
 
 def test_equal(model, x):
-    cons = model.addcon(x[0] * x[1] == 2)
-    funs, lb, ub = model.getcon(cons)
-    assert (lb, ub) == ([2.0], [2.0])
-    assert indexed(model.getquadterm(funs)) == ([0], [0], [1], [1.0])
+    con = model.addcon(x[0] * x[1] == 2)
+    fun, lb, ub = model.getcon(con)
+    assert (lb, ub) == (2.0, 2.0)
+    assert indexed(model.getquadterm([fun])) == ([0], [0], [1], [1.0])
 
 
 def test_constant(model, x):
-    cons = model.addcon(x[0] + 3 <= 5)
-    funs, _, ub = model.getcon(cons)
-    assert ub == [5.0]
-    assert model.getcst(funs) == [3.0]
+    con = model.addcon(x[0] + 3 <= 5)
+    fun, _, ub = model.getcon(con)
+    assert ub == 5.0
+    assert model.getcst(fun) == 3.0
 
 
 def by_path(env, cnt, code, arg, val, lb, ub):
@@ -269,19 +272,19 @@ def constrained(model, cons):
 
 
 def test_range(env, model, x):
-    cons = model.addcon(x[0] * x[1], [0.0], [3.0])
-    assert type(cons) is biyos.Constraints
+    con = model.addcon(x[0] * x[1], 0.0, 3.0)
+    assert type(con) is biyos.Constraint
     code = [VAR, VAR, PRODUCT]
     expected = by_path(env, [3], code, [0, 1, 2], [1.0], [0.0], [3.0])
-    assert constrained(model, cons) == expected
+    assert constrained(model, [con]) == expected
 
 
 def test_lone(env, model, x):
-    cons = model.addcon(x[2], [1.0], [2.0])
-    funs = model.getcon(cons)[0]
-    assert indexed(model.getrlinterm(funs)) == ([0], [2], [1.0])
+    con = model.addcon(x[2], 1.0, 2.0)
+    fun = model.getcon(con)[0]
+    assert indexed(model.getrlinterm([fun])) == ([0], [2], [1.0])
     expected = by_path(env, [1], [VAR], [2], [], [1.0], [2.0])
-    assert constrained(model, cons) == expected
+    assert constrained(model, [con]) == expected
 
 
 def test_ranges(env, model, x):
@@ -298,20 +301,20 @@ def test_ranges(env, model, x):
 def test_unbounded(model, x):
     cons = model.addcon([x[0] * x[1], x[2]])
     assert model.getcon(cons)[1:] == ([-biyos.inf] * 2, [biyos.inf] * 2)
-    cons = model.addcon(x[0] * x[1], ub=[3.0])
-    assert model.getcon(cons)[1:] == ([-biyos.inf], [3.0])
+    con = model.addcon(x[0] * x[1], ub=3.0)
+    assert model.getcon(con)[1:] == (-biyos.inf, 3.0)
 
 
 def test_refused(model, x):
     with pytest.raises(biyos.Error):
-        model.addcon(x[0] * x[1], [biyos.inf])
+        model.addcon(x[0] * x[1], biyos.inf)
     assert (model.getnfun(), model.getncon()) == (1, 0)
     assert indexed(model.getquadterm()) == ([0], [0], [1], [1.0])
 
 
 def test_bounds(model, x):
     with pytest.raises(TypeError, match="lb and ub come from"):
-        model.addcon(x[0] <= 1, ub=[2.0])
+        model.addcon(x[0] <= 1, ub=2.0)
     with pytest.raises(TypeError, match="lb and ub come from"):
         model.addcon([x[0] <= 1], lb=[0.0])
     assert model.getnfun() == 0
@@ -340,7 +343,7 @@ def test_stale(model, x):
     with pytest.raises(ValueError, match=STALE):
         model.addcon(e <= 1)
     with pytest.raises(ValueError, match=STALE):
-        model.addcon(e, [0.0], [1.0])
+        model.addcon(e, 0.0, 1.0)
     with pytest.raises(ValueError, match=STALE):
         model.addcon([v], [0.0])
     assert model.getnfun() == 0
@@ -354,7 +357,7 @@ def test_foreign(env, model, x):
         with pytest.raises(ValueError, match="variable of another model"):
             model.addcon(y[0] <= 1)
         with pytest.raises(ValueError, match="variable of another model"):
-            model.addcon(x[0] + y[0], ub=[1.0])
+            model.addcon(x[0] + y[0], ub=1.0)
         with pytest.raises(ValueError, match="variable of another model"):
-            model.addcon(y[0], [0.0])
+            model.addcon(y[0], 0.0)
     assert model.getnfun() == 0

@@ -79,6 +79,26 @@ def test_block(model):
     assert len(model.addobj([])) == 0
 
 
+def test_one(model):
+    f = model.addfun(1)
+    o = model.addobj(1, MAX, 2, 0.5)
+    p = model.addobj(f[0], prio=3, coef=3.0)
+    model.addobj([1, f[0]], [MAX, MIN], [2, 3], [0.5, 3.0])
+    assert type(o) is biyos.Objective
+    assert [index(o), index(p)] == [0, 1]
+    assert indexed(model.getobj([0, 1])) == indexed(model.getobj([2, 3]))
+
+
+def test_one_list(model):
+    with pytest.raises(TypeError, match="^sense must be one value, not list"):
+        model.addobj(1, [MAX])
+    with pytest.raises(TypeError, match="^prio must be one value, not list"):
+        model.addobj(1, prio=[2])
+    with pytest.raises(TypeError, match="^coef must be one value, not list"):
+        model.addobj(1, coef=[2.0])
+    assert model.getnobj() == 0
+
+
 def test_range(model):
     add_sample(model)
     tail = tuple(values[1:] for values in SAMPLE)
