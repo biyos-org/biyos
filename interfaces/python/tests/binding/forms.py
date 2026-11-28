@@ -17,6 +17,8 @@ from biyos import (
     Objective,
     Objectives,
     ObjectiveSense,
+    PiecewiseLinear,
+    PiecewiseLinears,
     SpecialOrderedSet,
     SpecialOrderedSetKind,
     SpecialOrderedSets,
@@ -308,6 +310,8 @@ def others(mdl: Model) -> None:
     sos = SpecialOrderedSetKind.ONE
     assert_type(mdl.addsos(sos, var=flat, coef=reals), SpecialOrderedSet)
     assert_type(mdl.addsos([sos], [2], flat), SpecialOrderedSets)
+    assert_type(mdl.addpwl(x=reals, y=reals), PiecewiseLinear)
+    assert_type(mdl.addpwl([2], reals, reals), PiecewiseLinears)
     assert_type(mdl.addccon(one, one, real, real), Complement)
     assert_type(mdl.addccon(flat, flat, ub=reals), Complements)
     mdl.setsosname(one, name)
@@ -342,6 +346,7 @@ def others(mdl: Model) -> None:
     mdl.setsosname(one, names)  # type: ignore[call-overload]
     mdl.addsos(sos, [2], flat)  # type: ignore[call-overload]
     mdl.addsos([sos], var=flat)  # type: ignore[call-overload]
+    mdl.addpwl(reals, reals)  # type: ignore[call-overload]
     mdl.setconetol(one, reals)  # type: ignore[call-overload]
     mdl.setconetol(flat, real)  # type: ignore[call-overload]
     mdl.setconename(one, names)  # type: ignore[call-overload]

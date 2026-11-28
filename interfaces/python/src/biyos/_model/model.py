@@ -4525,12 +4525,22 @@ class Model:
         """
         return self._delete("BIYOS_delsos", SpecialOrderedSets, sos)
 
+    @overload
+    def addpwl(
+        self, *, x: Sequence[Real], y: Sequence[Real]
+    ) -> PiecewiseLinear: ...
+
+    @overload
+    def addpwl(
+        self, cnt: Sequence[Offset], x: Sequence[Real], y: Sequence[Real]
+    ) -> PiecewiseLinears: ...
+
     def addpwl(
         self,
-        cnt: Sequence[Offset],
-        x: Sequence[Real],
-        y: Sequence[Real],
-    ) -> PiecewiseLinears:
+        cnt: Sequence[Offset] | None = None,
+        x: Sequence[Real] | None = None,
+        y: Sequence[Real] | None = None,
+    ) -> PiecewiseLinear | PiecewiseLinears:
         """Add piecewise linear functions after the last one.
 
         Pwl ``k`` passes through the ``cnt[k]`` points of ``x`` and ``y``
@@ -4544,7 +4554,9 @@ class Model:
         Parameters
         ----------
         cnt
-            The number of points of each new pwl, 2 or more.
+            The number of points of each new pwl, 2 or more. Omitted, one pwl
+            through every point given is added, as in
+            ``addpwl(x=[0.0, 1.0], y=[1.0, 0.0])``.
         x
             The abscissa of each point, ``sum(cnt)`` of them, finite and
             strictly increasing within a pwl.
@@ -4554,19 +4566,21 @@ class Model:
         Returns
         -------
         pwls
-            The new pwls.
+            The new pwls, or the new pwl when ``cnt`` is omitted.
 
         See Also
         --------
         BIYOS_addpwl
         """
+        one = cnt is None
         if cnt is None:
-            raise TypeError("cnt must be a sequence of int, not NoneType")
+            cnt = [len(sequence("x", x))]
         n = len(cnt)
         sizes = counts("cnt", cnt, n)
         size = _total(sizes)
         arrays = (sizes, doubles("x", x, size), doubles("y", y, size))
-        return self._added(PiecewiseLinears, lib.BIYOS_addpwl, n, *arrays)
+        block = self._added(PiecewiseLinears, lib.BIYOS_addpwl, n, *arrays)
+        return block[0] if one else block
 
     def getnpwl(self) -> Index:
         """Return the number of piecewise linear functions.
