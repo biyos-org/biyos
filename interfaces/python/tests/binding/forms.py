@@ -129,6 +129,9 @@ def views(mdl: Model, f: Functions, x: Variables) -> None:
 
 def variables(mdl: Model) -> None:
     kind = VariableKind.INTEGER
+    assert_type(mdl.addvar(), Variable)
+    assert_type(mdl.addvar(knd=kind, lb=real, ub=real), Variable)
+    assert_type(mdl.addvar(2, [kind, kind], reals, reals), Variables)
     mdl.setvarbnd(one, real, None)
     mdl.setvarbnd(flat, ub=reals)
     mdl.setvarknd(one, kind)
@@ -156,9 +159,13 @@ def variables(mdl: Model) -> None:
     mdl.setvartol(one, rtol=reals)  # type: ignore[call-overload]
     mdl.setvartol(flat, real)  # type: ignore[call-overload]
     mdl.setvarname(one, names)  # type: ignore[call-overload]
+    mdl.addvar(lb=reals)  # type: ignore[call-overload]
+    mdl.addvar(2, lb=real)  # type: ignore[call-overload]
 
 
 def functions(mdl: Model) -> None:
+    assert_type(mdl.addfun(), Function)
+    assert_type(mdl.addfun(2), Functions)
     mdl.addcst(one, real)
     mdl.addcst(flat, reals)
     mdl.setcst(one, None)

@@ -911,19 +911,38 @@ class Model:
         with self._env._busy():
             self._delhook(idx)
 
+    @overload
+    def addvar(
+        self,
+        n: None = None,
+        knd: VariableKind | None = None,
+        lb: Real | None = None,
+        ub: Real | None = None,
+    ) -> Variable: ...
+
+    @overload
     def addvar(
         self,
         n: Index,
         knd: Sequence[VariableKind] | None = None,
         lb: Sequence[Real] | None = None,
         ub: Sequence[Real] | None = None,
-    ) -> Variables:
+    ) -> Variables: ...
+
+    def addvar(
+        self,
+        n: Index | None = None,
+        knd: VariableKind | Sequence[VariableKind] | None = None,
+        lb: Real | Sequence[Real] | None = None,
+        ub: Real | Sequence[Real] | None = None,
+    ) -> Variable | Variables:
         """Add variables after the last one.
 
         Parameters
         ----------
         n
-            The number of variables to add.
+            The number of variables to add. Omitted, one variable is added
+            and each other argument is a scalar, as in ``addvar(lb=0.0)``.
         knd
             The kind of each, continuous by default.
         lb, ub
@@ -932,19 +951,21 @@ class Model:
         Returns
         -------
         vars
-            The new variables.
+            The new variables, or the new variable when ``n`` is omitted.
 
         See Also
         --------
         BIYOS_addvar
         """
-        n = integer("n", n)
+        one = n is None
+        n = 1 if n is None else integer("n", n)
         arrays = (
-            ints("knd", knd, n),
-            doubles("lb", lb, n),
-            doubles("ub", ub, n),
+            ints("knd", knd, n, one),
+            doubles("lb", lb, n, one),
+            doubles("ub", ub, n, one),
         )
-        return self._added(Variables, lib.BIYOS_addvar, n, *arrays)
+        block = self._added(Variables, lib.BIYOS_addvar, n, *arrays)
+        return block[0] if one else block
 
     @overload
     def setvarbnd(
@@ -1432,24 +1453,32 @@ class Model:
         """
         return self._delete("BIYOS_delvar", Variables, var)
 
-    def addfun(self, n: Index) -> Functions:
+    @overload
+    def addfun(self, n: None = None) -> Function: ...
+
+    @overload
+    def addfun(self, n: Index) -> Functions: ...
+
+    def addfun(self, n: Index | None = None) -> Function | Functions:
         """Add functions after the last one, each with the constant 0 and
         no terms.
 
         Parameters
         ----------
         n
-            The number of functions to add.
+            The number of functions to add. Omitted, one function is added.
 
         Returns
         -------
         funs
-            The new functions.
+            The new functions, or the new function when ``n`` is omitted.
 
         See Also
         --------
         BIYOS_addfun
         """
+        if n is None:
+            return self._added(Functions, lib.BIYOS_addfun, 1)[0]
         n = integer("n", n)
         return self._added(Functions, lib.BIYOS_addfun, n)
 

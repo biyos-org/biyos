@@ -2,6 +2,7 @@ import array
 import ctypes
 import gc
 from functools import partial
+from operator import index
 
 import pytest
 
@@ -523,6 +524,27 @@ def test_defaults(model):
     assert found[0] == [VariableKind.CONTINUOUS] * 2 + kinds * 3
     assert found[1] == [low, low, 0.0, low, 0.5, 0.75, 0.0, low]
     assert found[2] == [high, high, 1.0, high, 1.0, high, 0.5, 0.75]
+
+
+def test_one(model):
+    x = model.addvar(knd=VariableKind.INTEGER, lb=-1.0, ub=4.0)
+    y = model.addvar()
+    assert type(x) is biyos.Variable
+    assert [index(x), index(y)] == [0, 1]
+    model.addvar(1, [VariableKind.INTEGER], [-1.0], [4.0])
+    kinds = [VariableKind.INTEGER] * 2
+    assert model.getvar([0, 2]) == (kinds, [-1.0] * 2, [4.0] * 2)
+    assert model.getvar([1])[1:] == ([-biyos.inf], [biyos.inf])
+
+
+def test_one_list(model):
+    with pytest.raises(TypeError, match="^lb must be one value, not list"):
+        model.addvar(lb=[0.0])
+    with pytest.raises(TypeError, match="^knd must be one value, not list"):
+        model.addvar(knd=[VariableKind.BINARY])
+    with pytest.raises(TypeError, match="^lb must be a number, not str"):
+        model.addvar(lb="0")
+    assert model.getnvar() == 0
 
 
 def test_sequences(model):
