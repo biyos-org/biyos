@@ -2567,7 +2567,7 @@ text A callback computes in user code its part $\gamma_k(x)$ of the nonlinear pa
 text A callback reads either every variable of the model, when `BIYOS_addcb` is given `BIYOS_DENSE`, or the variables it lists. A listed callback works in the numbering of its list: `x`, `v` and `hv` hold one value for each listed variable, in list order.
 text The derivative patterns are coordinates, as `BIYOS_addlinterm` takes terms: `BIYOS_setcbg` takes a covered function and a variable for each entry, `BIYOS_setcbh` two variables. They name variables in the model's numbering, for a listed callback as well, and hold only variables the callback reads. Entries may come in any order and may repeat, and `BIYOS_cbg` and `BIYOS_cbh` write one value for each entry in the order given, the values of a repeated entry summed.
 text A function's nonlinear part is its expression plus the part of every callback that covers it. A function may be in any number of callbacks and hold an expression beside them, and a callback lists a function at most once. A function emptied by `BIYOS_clrfunsp` stays covered, and `BIYOS_delfunsp` refuses to delete a covered function. A function leaves its callbacks when `BIYOS_delcbsp` deletes them, and may then be deleted. `BIYOS_delvarsp` refuses to delete a variable a callback lists and renumbers the lists and patterns of the others, so a listed callback keeps reading the variables it was written for. A callback added with `BIYOS_DENSE` reads `x` in the numbering of the model when it was written, so no variable can be deleted while the model has one.
-text Each of the four functions is called with a `BIYOS_cbreq`, the array it fills and the callback's `data`. It returns 0 once the array is filled, a positive value when its functions are not defined at `x`, so the solver steps back as it does for a domain error of an expression, and a negative value to stop the call that asked for it. The model is read-only while a callback runs, and a callback runs on one thread at a time. A result found through a callback claims at most `BIYOS_CLM_LOCAL`. The calls of [Evaluation](#sec-capi-evaluation) run callbacks.
+text Each of the four functions is called with a `BIYOS_cbreq`, the array it fills and the callback's `data`. It returns 0 once the array is filled, a positive value when its functions are not defined at `x`, and a negative value to stop the call that asked for it. On a positive value the solver steps back as it does for a domain error of an expression. The model is read-only while a callback runs, and a callback runs on one thread at a time. A result found through a callback claims at most `BIYOS_CLM_LOCAL`. The calls of [Evaluation](#sec-capi-evaluation) run callbacks.
 text The model keeps the function pointers and `data` as given and never frees `data`. A copy made by `BIYOS_copymdl` shares them with its source, so both call the same code with the same `data`.
 
 type BIYOS_cbreq
@@ -2631,7 +2631,7 @@ return `BIYOS_OK` once the callback is added.
 error BIYOS_ERR_BADARG `m` is not positive, `fun` is null, a function is not one of the model or is listed twice, `n` is negative and not `BIYOS_DENSE`, `var` is null while `n` is positive or not null while `n` is `BIYOS_DENSE`, or a variable is not one of the model or is listed twice.
 error BIYOS_ERR_NOMEMORY The model would hold more than 2147483647 callbacks.
 note The callback has no function yet and an empty pattern for each derivative. The calls below give them.
-note Both lists are fixed for the callback's life. Its patterns hold only listed variables.
+note Both lists are fixed for the callback's life.
 see BIYOS_setcbf BIYOS_setcbg BIYOS_setcbh BIYOS_setcbhv BIYOS_setcbdata BIYOS_getcbvar
 since 0.1.0
 
@@ -2656,7 +2656,7 @@ param g in The function; the model keeps it.
 return `BIYOS_OK` once the pattern and the function are kept, in place of those the callback had.
 error BIYOS_ERR_BADARG `cb` is not a callback of the model, `g` is null, `nnz` is negative, `fun` or `var` is null while `nnz` is not 0, a function is not one the callback covers, or a variable is not one of the model or not one the callback reads.
 error BIYOS_ERR_NOMEMORY The pattern would hold more entries than any allocation can hold.
-note The entries may come in any order, and an entry given more than once has its values summed. A variable left out of the entries of function $k$ has a zero derivative of $\gamma_k$.
+note A variable left out of the entries of function $k$ has a zero derivative of $\gamma_k$.
 note A repeated entry sums here and is refused by `BIYOS_addlinterm`: a coefficient is data the model merges once, while a callback's value is computed again at every evaluation, and summing repeats spares the user code a merge of its own.
 see BIYOS_cbg BIYOS_addcb
 since 0.1.0
@@ -2672,7 +2672,7 @@ param h in The function; the model keeps it.
 return `BIYOS_OK` once the pattern and the function are kept, in place of those the callback had.
 error BIYOS_ERR_BADARG `cb` is not a callback of the model, `h` is null, `nnz` is negative, `var1` or `var2` is null while `nnz` is not 0, a variable is not one of the model or not one the callback reads, or a pair has its second variable below its first.
 error BIYOS_ERR_NOMEMORY The pattern would hold more pairs than any allocation can hold.
-note The pairs may come in any order, and a pair given more than once has its values summed. They cover every pair $(i, j)$, $i \le j$, where a second derivative of some $\gamma_k$ may be nonzero.
+note The pairs cover every pair $(i, j)$, $i \le j$, where a second derivative of some $\gamma_k$ may be nonzero.
 note A pair with its second variable below its first is refused rather than folded onto its mirror, since a full symmetric pattern would then count each off-diagonal entry twice.
 see BIYOS_cbh BIYOS_addcb
 since 0.1.0
@@ -2727,7 +2727,7 @@ param cap in The number of functions `fun` holds.
 param fun out Receives the functions, in the order given to `BIYOS_addcb`; skipped when null.
 return `BIYOS_OK` once the array is written.
 error BIYOS_ERR_BADARG `cb` is not a callback of the model, `cap` is negative, or `cap` is less than the number `BIYOS_getncbfun` gives.
-note It reads back what `BIYOS_addcb` takes. A refused call writes nothing.
+note It reads back what `BIYOS_addcb` takes.
 see BIYOS_getncbfun BIYOS_addcb
 since 0.1.0
 
@@ -2750,7 +2750,7 @@ param cap in The number of variables `var` holds.
 param var out Receives the variables, in the order given to `BIYOS_addcb`; skipped when null.
 return `BIYOS_OK` once the array is written.
 error BIYOS_ERR_BADARG `cb` is not a callback of the model, the callback reads every variable, `cap` is negative, or `cap` is less than the number `BIYOS_getncbvar` gives.
-note It reads back what `BIYOS_addcb` takes. A refused call writes nothing.
+note It reads back what `BIYOS_addcb` takes.
 see BIYOS_getncbvar BIYOS_addcb
 since 0.1.0
 
@@ -2762,7 +2762,7 @@ param end in In the `rg` form, one past the last callback to delete.
 param n in In the `sp` form, the number of callbacks to delete.
 param cb in In the `sp` form, the callbacks to delete, in any order; may be null when `n` is 0.
 param map out Receives one entry for each callback the model held before the call: entry `i` is the new index of callback `i`, or -1 when it is deleted; skipped when null.
-return `BIYOS_OK` once the callbacks are deleted. The others keep their order, their functions, their patterns and their `data`, and are numbered from 0 again.
+return `BIYOS_OK` once the callbacks are deleted. The others keep their order, functions, patterns and `data` and are numbered from 0 again.
 error BIYOS_ERR_BADARG `n` or `beg` is negative, `end` is less than `beg`, an index is not that of a callback, a callback is listed more than once, with a message such as `invalid argument: argument 'cb': callback 1 is repeated`, or the range ends past the last callback.
 note A deleted callback no longer covers its functions, so a function no other callback covers may then be deleted. The model never frees the `data` of a deleted callback. A copy made by `BIYOS_copymdl` keeps its own callbacks.
 note The call sends the span `delete` from module `model` ([Events biyos sends](#sec-capi-sent)).
