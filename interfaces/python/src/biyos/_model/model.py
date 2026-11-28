@@ -5056,13 +5056,31 @@ class Model:
         """
         return self._delete("BIYOS_delcone", Cones, cone)
 
+    @overload
     def addccon(
         self,
-        fun1: Sequence[Index | Function] | Functions,
-        fun2: Sequence[Index | Function] | Functions,
+        fun1: One[Function],
+        fun2: One[Function],
+        lb: Real | None = None,
+        ub: Real | None = None,
+    ) -> Complement: ...
+
+    @overload
+    def addccon(
+        self,
+        fun1: Many[Function, Functions],
+        fun2: Many[Function, Functions],
         lb: Sequence[Real] | None = None,
         ub: Sequence[Real] | None = None,
-    ) -> Complements:
+    ) -> Complements: ...
+
+    def addccon(
+        self,
+        fun1: Selection[Function, Functions],
+        fun2: Selection[Function, Functions],
+        lb: Real | Sequence[Real] | None = None,
+        ub: Real | Sequence[Real] | None = None,
+    ) -> Complement | Complements:
         """Add complements after the last one, one for each pair given.
 
         A complement ``lb <= f1(x) <= ub`` complementary to ``f2(x)`` holds
@@ -5073,7 +5091,9 @@ class Model:
         Parameters
         ----------
         fun1
-            The bounded function ``f1`` of each new complement.
+            The bounded function ``f1`` of each new complement. With one
+            index or view, each other argument is a scalar, as in
+            ``addccon(0, 1, ub=1.0)``.
         fun2
             The function ``f2`` complementary to it, as many as
             ``fun1``.
@@ -5085,20 +5105,21 @@ class Model:
         Returns
         -------
         ccons
-            The new complements.
+            The new complements, or the new complement for one function.
 
         See Also
         --------
         BIYOS_addccon
         """
-        n = len(fun1)
+        one, n = counted(fun1)
         arrays = (
-            indices_of(self, Functions, "fun1", fun1, n),
-            indices_of(self, Functions, "fun2", fun2, n),
-            doubles("lb", lb, n),
-            doubles("ub", ub, n),
+            indices_of(self, Functions, "fun1", fun1, n, one),
+            indices_of(self, Functions, "fun2", fun2, n, one),
+            doubles("lb", lb, n, one),
+            doubles("ub", ub, n, one),
         )
-        return self._added(Complements, lib.BIYOS_addccon, n, *arrays)
+        block = self._added(Complements, lib.BIYOS_addccon, n, *arrays)
+        return block[0] if one else block
 
     @overload
     def setcconbnd(

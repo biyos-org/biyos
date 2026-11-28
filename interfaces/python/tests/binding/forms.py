@@ -3,6 +3,7 @@ from typing import TypeAlias
 from typing_extensions import assert_type
 
 from biyos import (
+    Complement,
     Complements,
     ConeKind,
     Cones,
@@ -303,6 +304,8 @@ def indicators(mdl: Model) -> None:
 
 def others(mdl: Model) -> None:
     assert_type(mdl.same(mdl), bool)
+    assert_type(mdl.addccon(one, one, real, real), Complement)
+    assert_type(mdl.addccon(flat, flat, ub=reals), Complements)
     mdl.setsosname(one, name)
     mdl.setsosname(flat, names)
     mdl.setconetol(one, real, real)
@@ -341,6 +344,8 @@ def others(mdl: Model) -> None:
     mdl.setccontol(one, reals)  # type: ignore[call-overload]
     mdl.setccontol(flat, real)  # type: ignore[call-overload]
     mdl.setcconname(one, names)  # type: ignore[call-overload]
+    mdl.addccon(one, flat)  # type: ignore[call-overload]
+    mdl.addccon(flat, flat, real)  # type: ignore[call-overload]
 
 
 def lookups(mdl: Model) -> None:

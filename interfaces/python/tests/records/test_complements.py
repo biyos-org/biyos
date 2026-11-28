@@ -49,6 +49,24 @@ def test_add(model):
     assert len(model.addccon([], [])) == 0
 
 
+def test_one(model):
+    f = model.addfun(1)
+    c = model.addccon(0, 1, ub=2.0)
+    d = model.addccon(f[0], 2, -1.0, 1.0)
+    model.addccon([0, f[0]], [1, 2], [0.0, -1.0], [2.0, 1.0])
+    assert type(c) is biyos.Complement
+    assert [index(c), index(d)] == [0, 1]
+    assert indexed(model.getccon([0, 1])) == indexed(model.getccon([2, 3]))
+
+
+def test_one_list(model):
+    with pytest.raises(TypeError, match="^fun2 must be one value, not list"):
+        model.addccon(0, [1])
+    with pytest.raises(TypeError, match="^ub must be one value, not list"):
+        model.addccon(0, 1, ub=[1.0])
+    assert model.getnccon() == 0
+
+
 def test_range(model):
     add_sample(model)
     found = indexed(model.getccon(range(1, 3)))
