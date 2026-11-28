@@ -1,5 +1,5 @@
 group types Types
-text Five types name the numbers the calls take, so a number means the same in every language: an index, a count or a hook id is a `BIYOS_index`, any other integer a `BIYOS_int`, an offset, a count of entries or a total of terms a `BIYOS_offset`, a value a `BIYOS_real`, and a set of parts of a flags option a `BIYOS_mask`. Every handle is an opaque pointer, made and freed by the calls named below, and a program never looks inside it.
+text Five types name the numbers the calls take, so a number means the same in every language. Every handle is an opaque pointer, made and freed by the calls named below. A program never looks inside one.
 
 type BIYOS_index
 summary An index or a count of items: variables, functions, constraints, objectives, fields, and the id of a hook.
@@ -48,19 +48,19 @@ since 0.1.0
 
 type BIYOS_env
 summary An environment.
-note It holds the options, the hooks and the last error of each thread that calls it. Environments share no state, so separate threads may use separate environments at the same time. Threads may share one too: calls on different models of it may run at the same time, and so may calls that only read one model. A call that changes a model, evaluates it or reads one of its derivative patterns runs alone on that model, a call that changes the environment runs alone on it and its models, and a call that would overlap one of them on another thread fails with `BIYOS_ERR_BUSY`. It is freed only once no other thread is in a call on it or will make one. Any thread may call `BIYOS_interrupt` and `BIYOS_lasterror` on it at any time. [Threads](#sec-threads) gives the rule.
+note It holds the options, the hooks and the last error of each thread that calls it. Environments share no state, so threads may use separate ones at the same time. Threads may also share one: calls on different models of it may run at once, and so may calls that only read one model. A call that changes a model, evaluates it or reads one of its derivative patterns runs alone on that model. A call that changes the environment runs alone on it and its models. A call that would overlap either on another thread fails with `BIYOS_ERR_BUSY`. Free it only once no other thread is in a call on it or will make one. Any thread may call `BIYOS_interrupt` and `BIYOS_lasterror` on it at any time ([Threads](#sec-threads)).
 see BIYOS_newenv BIYOS_freeenv
 since 0.1.0
 
 type BIYOS_event
 summary An event, as a hook receives it.
-note It is read with the calls of [Reading an event](#sec-capi-reading) and written as a line with `BIYOS_fmttext` and `BIYOS_fmtjson`, and it is valid only while the hook runs.
+note Read it with the calls of [Reading an event](#sec-capi-reading) and write it as a line with `BIYOS_fmttext` or `BIYOS_fmtjson`. It is valid only while the hook runs.
 see BIYOS_hook BIYOS_getevtknd BIYOS_fmttext
 since 0.1.0
 
 type BIYOS_model
 summary A model.
-note It is made on an environment and holds the variables, functions, constraints and objectives of a problem, and its own values of options.
+note Made on an environment, it holds the variables, functions, constraints and objectives of a problem, and its own option values.
 see BIYOS_newmdl BIYOS_copymdl BIYOS_freemdl
 since 0.1.0
 
@@ -74,7 +74,7 @@ since 0.1.0
 
 type BIYOS_error
 summary The last error of a thread on an environment, as `BIYOS_lasterror` reads it.
-note `size` is set by the caller to `sizeof(BIYOS_error)` before the call. New members are added at the end, so a caller built against an older header keeps working.
+note The caller sets `size` to `sizeof(BIYOS_error)` before the call. New members are added at the end, so a caller built against an older header keeps working.
 note `status` is the status the failed call returned, or `BIYOS_OK` if no call has failed.
 note `mdl` is the model of the failed call, or null for a call on the environment. It is only an address to compare: the model may since have been freed.
 note `msg` is the message of the failed call, or an empty string. It is never null and belongs to the environment.
