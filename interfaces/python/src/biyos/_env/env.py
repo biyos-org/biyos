@@ -115,10 +115,10 @@ class Env:
         ------
         Error
             When the free is refused because a model is still allocated, as
-            after an interrupted ``Model.close``. An exception raised by a
-            hook during the refusal is raised instead. The environment
-            stays allocated, and only a later ``close`` or its collection
-            tries again; the collection cannot raise and fails silently.
+            after an interrupted ``Model.close``. An exception raised by a hook
+            during the refusal is raised instead. The environment stays
+            allocated, and only a later ``close`` or its collection tries again;
+            a failed collection is silent.
 
         See Also
         --------
@@ -311,13 +311,12 @@ class Env:
     def interrupt(self) -> None:
         """Ask the call running on the environment to stop.
 
-        This is the one method another thread may call while a call runs on
-        the environment or on one of its models. No thread may close the
-        environment while it runs. A long call stops where it checks its
-        time limits, on a request made after it started, so one made between
-        two calls stops neither. A ``KeyboardInterrupt`` raised
-        in a hook makes the same request, and is raised once the call
-        returns.
+        This is the one method another thread may call while a call runs on the
+        environment or on one of its models, and no thread may close the
+        environment while it runs. A long call stops where it checks its time
+        limits, on a request made after it started, so one made between two
+        calls stops neither. A ``KeyboardInterrupt`` raised in a hook makes the
+        same request and is raised once the call returns.
 
         Raises
         ------
