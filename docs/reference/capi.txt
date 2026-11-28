@@ -2914,7 +2914,7 @@ error BIYOS_ERR_BADARG `path` or `mdl` is null, `fmt` is not a format, or `env` 
 error BIYOS_ERR_FILEIO The file cannot be opened or read.
 error BIYOS_ERR_BADFILE The file breaks a rule of its format. The message names the file and the line, or the byte in binary NL.
 error BIYOS_ERR_UNSUPPORTED The file holds a part the reader does not handle. The message names the part and its line, or its byte in binary NL.
-note Each oddity the reader reads past is a warning event from module `io`, with the fields `file` and `line`, and each part it skips, such as the starting point of an NL file, an info event with the same fields, `byte` taking the place of `line` in binary NL. [File formats](#sec-formats) gives the rules of each format.
+note Each oddity the reader reads past is a warning event from module `io`, with the fields `file` and `line`. Each part it skips, such as the starting point of an NL file, is an info event with the same fields. In binary NL, `byte` takes the place of `line`. [File formats](#sec-formats) gives the rules of each format.
 note The call sends the span `read` from module `io` ([Events biyos sends](#sec-capi-sent)).
 see BIYOS_newmdl BIYOS_freemdl
 since 0.1.0
@@ -2956,7 +2956,7 @@ error BIYOS_ERR_BADARG `path` or `mdl` is null, or `env` delivers an event.
 error BIYOS_ERR_FILEIO The file cannot be opened or read.
 error BIYOS_ERR_BADFILE The file breaks a rule of the format, gives an option a value it does not take, or gives the model a value of an option of environment scope. The message names the file and the line.
 error BIYOS_ERR_UNSUPPORTED The file is of a later version of the format, or its model holds a part the reader does not handle.
-note An option of source `model` is set on the new model, one of source `environment` on `env`, and one of source `default`, or left out, is unset on `env`. So the hooks of `env` stay and the options in force are those of the run that wrote the file. They are set once the whole file is read: a failed call leaves `env` as it was.
+note An option of source `model` is set on the new model, one of source `environment` on `env`, and one of source `default`, or left out, is unset on `env`. The hooks of `env` stay, and the options in force are those of the run that wrote the file. The options are set once the whole file is read, so a failed call leaves `env` as it was.
 note A file written by another version of biyos is read, with a warning event from module `io` naming both versions. An option this version does not know, or has retired, is skipped with a warning event naming it. Both carry the fields `file` and `line`. Setting a deprecated option sends its usual warning. One at its default is not set, so it sends none. [Reproducer](#sec-repro) gives the rules.
 note The call sends the span `read` from module `io` ([Events biyos sends](#sec-capi-sent)).
 see BIYOS_writerepro BIYOS_readmdl BIYOS_freemdl
