@@ -1819,7 +1819,7 @@ see BIYOS_setindnamesp
 since 0.1.0
 
 group sets Special ordered sets
-text A special ordered set holds variables of the model, its members, each with a weight. In a set of type 1 at most one member is nonzero; in a set of type 2 at most two are, and two nonzero members are adjacent in the order of their weights. The weights of a set are finite and distinct, and the members are kept in the order given, whatever their weights. A variable is a member of a set at most once and may belong to several sets.
+text A special ordered set holds variables of the model, its members, each with a weight. Its type, in the table below, limits how many members are nonzero. The weights of a set are finite and distinct, and the members are kept in the order given, whatever their weights. A variable is a member of a set at most once and may belong to several sets.
 
 table Special ordered set kinds
 value BIYOS_SOSKND_ONE Type 1: at most one member is nonzero.
@@ -1838,7 +1838,7 @@ param pos out Receives the index of the first new set; skipped when null.
 return `BIYOS_OK` once the sets are added.
 error BIYOS_ERR_BADARG `n` is negative, a type is unknown, a count in `cnt` is negative or the counts add up past `INT64_MAX`, a variable is not one of the model or appears twice in a set, or a weight is not finite or appears twice in a set.
 error BIYOS_ERR_NOMEMORY The model would hold more than 2147483647 sets, or more members than any allocation can hold.
-note The set `p + j`, where `p` is the number of sets before the call, holds the `cnt[j]` members that follow those of set `p + j - 1`, in that order. A set may have no members. Weights are compared as numbers, so 0 and −0 are one weight. A refused call changes nothing.
+note Set `p + j`, where `p` is the number of sets before the call, holds the `cnt[j]` members that follow those of set `p + j - 1`, in that order. A set may have no members. Weights are compared as numbers, so 0 and −0 are one weight.
 see BIYOS_getsosrg BIYOS_getnsos
 since 0.1.0
 
@@ -1877,7 +1877,7 @@ param var out Receives the variable of each member; skipped when null.
 param coef out Receives the weight of each member; skipped when null.
 return `BIYOS_OK` once the arrays are written, the `cnt[j]` members of entry `j` following those of entry `j - 1`, in the order they were added.
 error BIYOS_ERR_BADARG `n`, `beg` or `cap` is negative, `end` is less than `beg`, an index is not that of a set, the range ends past the last set, or `cap` is less than the number of members `BIYOS_getnsosvarsp` gives.
-note It reads back what `BIYOS_addsos` takes, the weights included when `coef` was null. A refused call writes nothing.
+note It reads back what `BIYOS_addsos` takes, the weights included when `coef` was null.
 see BIYOS_getnsosvarsp BIYOS_addsos
 since 0.1.0
 
@@ -1889,7 +1889,7 @@ param end in In the `rg` form, one past the last set to delete.
 param n in In the `sp` form, the number of sets to delete.
 param sos in In the `sp` form, the sets to delete, in any order; may be null when `n` is 0.
 param map out Receives one entry for each set the model held before the call: entry `i` is the new index of set `i`, or -1 when it is deleted; skipped when null.
-return `BIYOS_OK` once the sets are deleted. The others keep their order, their data and their names, and are numbered from 0 again.
+return `BIYOS_OK` once the sets are deleted. The others keep their order, data and names and are numbered from 0 again.
 error BIYOS_ERR_BADARG `n` or `beg` is negative, `end` is less than `beg`, an index is not that of a set, a set is listed more than once, with a message such as `invalid argument: argument 'sos': set 1 is repeated`, or the range ends past the last set.
 note A deleted set's name, members and weights go with it; the variables stay in the model. Once the call succeeds, a pointer read earlier with `BIYOS_getsosnamesp` is no longer valid.
 note The call sends the span `delete` from module `model` ([Events biyos sends](#sec-capi-sent)).
@@ -1906,7 +1906,7 @@ param sos in In the `sp` form, the set of each entry; may be null when `n` is 0.
 param name in The new name of each, which the model copies; may be null only when there are no entries, and no entry may be null.
 return `BIYOS_OK` once the names are set.
 error BIYOS_ERR_BADARG `n` or `beg` is negative, `end` is less than `beg`, an index is not that of a set, the range ends past the last set, an entry of `name` is null, or a name is empty or not well-formed UTF-8.
-note A set may appear more than once and several sets may hold one name, as in `BIYOS_setvarnamesp`. Once the call succeeds, a pointer read earlier with `BIYOS_getsosnamesp` for a set it lists is no longer valid.
+note A set may appear more than once, as in `BIYOS_setvarbndsp`. Once the call succeeds, a pointer read earlier with `BIYOS_getsosnamesp` for a set it lists is no longer valid.
 see BIYOS_getsosnamesp BIYOS_findsos BIYOS_delsosnamesp
 since 0.1.0
 
@@ -1920,7 +1920,7 @@ param sos in In the `sp` form, the set of each entry, in any order and any of th
 param name out Entry `j` receives the name of set `sos[j]` or `beg + j`, or an empty string when it has none; skipped when null.
 return `BIYOS_OK` once the array is written.
 error BIYOS_ERR_BADARG `n` or `beg` is negative, `end` is less than `beg`, an index is not that of a set or the range ends past the last set.
-note Each pointer stays valid as in `BIYOS_getvarnamesp`: until a call that sets or removes names of sets and lists that set succeeds, a call that deletes sets succeeds, or the model is freed.
+note Each pointer stays valid as in `BIYOS_getvarnamesp`, for sets.
 see BIYOS_setsosnamesp BIYOS_findsos
 since 0.1.0
 
