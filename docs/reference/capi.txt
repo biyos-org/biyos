@@ -163,23 +163,23 @@ see BIYOS_TRM_STOP
 since 0.1.0
 
 group options Options
-text An option has a name, an id and a kind. Its kind decides which calls set and get it, and a call of another kind returns `BIYOS_ERR_BADARG`: nothing is converted, so an int option refuses `BIYOS_setenvdblopt`. Every call that takes an option id returns `BIYOS_ERR_BADARG` for an id it does not know, and a failed set leaves the option as it was. [Options](#sec-option-table) lists every option.
-text Ranges include their ends and are checked exactly, with no tolerance, and NaN lies outside every range. Setting a deprecated option sets it and sends a warning event; setting a retired option, by any call, returns `BIYOS_ERR_BADARG` with a message that names the option to use instead, and changes nothing, while getting it still gives its value. An option is deprecated before it is retired, and the option to use instead is neither.
-text Options have two levels. An option set on an environment is shared by every model made on it, and a model may hold its own value of an option, which it reads before the environment's. Each call that sets or reads an option on the environment has a twin on the model, such as `BIYOS_setmdlintopt` beside `BIYOS_setenvintopt`, which checks the value in the same way. `BIYOS_delmdlopt` drops the model's own value, `BIYOS_delenvopt` returns the environment's value to the default, and `BIYOS_getmdloptsrc` tells where the value a model reads comes from. An option of environment scope is set on the environment only, and every model call on it returns `BIYOS_ERR_BADARG` with a message such as `invalid argument: option 'threads': has environment scope`. `threads` is the one option of this release with environment scope.
+text An option has a name, an id and a kind. Its kind decides which calls set and get it. A call of another kind returns `BIYOS_ERR_BADARG`, since nothing is converted: an int option refuses `BIYOS_setenvdblopt`. An unknown option id also gives `BIYOS_ERR_BADARG`. [Options](#sec-option-table) lists every option.
+text Ranges include their ends and are checked exactly, with no tolerance. NaN lies outside every range. Setting a deprecated option sets it and sends a warning event. Setting a retired option, by any call, returns `BIYOS_ERR_BADARG` with a message that names the option to use instead; getting it still gives its value. An option is deprecated before it is retired, and the option to use instead is neither.
+text Options have two levels. A value set on an environment is shared by every model made on it. A model may hold its own value, which it reads before the environment's. Each environment call that sets or reads an option has a model twin that checks the value the same way, such as `BIYOS_setmdlintopt` beside `BIYOS_setenvintopt`. `BIYOS_delmdlopt` drops the model's own value, `BIYOS_delenvopt` returns the environment's value to the default, and `BIYOS_getmdloptsrc` tells where a model's value comes from. An option of environment scope is set on the environment only: every model call on it returns `BIYOS_ERR_BADARG` with a message such as `invalid argument: option 'threads': has environment scope`. `threads` is the one such option in this release.
 
 table Option kinds
 value BIYOS_OPTKND_BOOL A bool, set with `BIYOS_setenvboolopt` and read with `BIYOS_getenvboolopt`.
 value BIYOS_OPTKND_INT An int, set with `BIYOS_setenvintopt` and read with `BIYOS_getenvintopt`.
 value BIYOS_OPTKND_DBL A double, set with `BIYOS_setenvdblopt` and read with `BIYOS_getenvdblopt`.
 value BIYOS_OPTKND_STR A string, set with `BIYOS_setenvstropt` and read with `BIYOS_getenvstropt`.
-value BIYOS_OPTKND_ENUM One of a list of values, set with `BIYOS_setenvintopt` and read with `BIYOS_getenvintopt`, each value a macro of the option's group.
-value BIYOS_OPTKND_FLG A pair of masks, set with `BIYOS_setenvflgopt` and read with `BIYOS_getenvflgopt`: one forces parts on, the other forces parts off, each part a bit macro of the option's group.
+value BIYOS_OPTKND_ENUM One of a list of values, each a macro of the option's group, set with `BIYOS_setenvintopt` and read with `BIYOS_getenvintopt`.
+value BIYOS_OPTKND_FLG A pair of masks, set with `BIYOS_setenvflgopt` and read with `BIYOS_getenvflgopt`. One forces parts on, the other off; each part is a bit macro of the option's group.
 since 0.1.0
 
 table Option sources
 value BIYOS_OPTSRC_MDL The model holds its own value of the option.
 value BIYOS_OPTSRC_ENV The model shares the value set on its environment.
-value BIYOS_OPTSRC_DEFAULT Neither the model nor its environment set the option, so it holds its default.
+value BIYOS_OPTSRC_DEFAULT Neither the model nor its environment set the option: it holds its default.
 since 0.1.0
 
 table Option ids
@@ -200,7 +200,7 @@ since 0.1.0
 
 table Checking
 value BIYOS_CHK_NONE No invariant check runs.
-value BIYOS_CHK_CHEAP The checks that cost little run, such as finite values and dimensions. The default of `checking`.
+value BIYOS_CHK_CHEAP The cheap checks run, such as finite values and dimensions. The default of `checking`.
 value BIYOS_CHK_FULL Every check runs, the costly ones included.
 since 0.1.0
 
@@ -231,7 +231,7 @@ param since out Receives the version that added the option.
 param deprecated out Receives the version that deprecated it, or 0 when it is not deprecated.
 param retired out Receives the version that retired it, or 0 when it is not retired.
 return `BIYOS_OK`, with the three versions written.
-note Each version is written as `10000 * major + 100 * minor + patch`, such as 100 for 0.1.0. A minor or patch number stays below 100, so two versions compare as their numbers do.
+note Each version is `10000 * major + 100 * minor + patch`, such as 100 for 0.1.0. Minor and patch numbers stay below 100, so versions compare as their numbers do.
 since 0.1.0
 
 function BIYOS_setenvboolopt
@@ -277,10 +277,10 @@ summary Set a flags option.
 param env in The environment.
 param opt in The id of a flags option.
 param on in The parts to force on, each a bit macro of the option's group.
-param off in The parts to force off. A part in neither mask keeps its default.
+param off in The parts to force off.
 return `BIYOS_OK` once the option is set.
 error BIYOS_ERR_BADARG `on` or `off` holds a bit that is none of the option's parts, or a bit is in both.
-note The call sets both masks, so a part left out of both returns to its default.
+note The call replaces both masks, so a part in neither returns to its default.
 see BIYOS_getenvflgopt
 since 0.1.0
 
@@ -317,7 +317,7 @@ param env in The environment.
 param opt in The id of a string option.
 param val out Receives the value.
 return `BIYOS_OK`, with the value in `*val`.
-note The string belongs to the environment and stays valid until `env` is freed. Setting the option again, on the environment or on a model, leaves it valid.
+note The string belongs to the environment and stays valid until `env` is freed, even if the option is set again on the environment or a model.
 see BIYOS_setenvstropt
 since 0.1.0
 
@@ -328,7 +328,7 @@ param opt in The id of a flags option.
 param on out Receives the parts forced on.
 param off out Receives the parts forced off.
 return `BIYOS_OK`, with the masks in `*on` and `*off`.
-note The masks are those set, never what a solve ran: a part in neither runs or not as its default decides.
+note The masks are those set, not what a solve ran: a part in neither runs or not as its default decides.
 see BIYOS_setenvflgopt
 since 0.1.0
 
@@ -377,10 +377,10 @@ summary Set a model's own value of a flags option.
 param mdl in The model.
 param opt in The id of a flags option.
 param on in The parts to force on, each a bit macro of the option's group.
-param off in The parts to force off. A part in neither mask keeps its default.
+param off in The parts to force off.
 return `BIYOS_OK` once the option is set.
 error BIYOS_ERR_BADARG The option has environment scope, or `on` or `off` holds a bit that is none of the option's parts, or a bit is in both.
-note The call sets both masks, so a part left out of both returns to its default, not to the environment's value.
+note The call replaces both masks, so a part in neither returns to its default, not to the environment's value.
 see BIYOS_getmdlflgopt BIYOS_delmdlopt BIYOS_setenvflgopt
 since 0.1.0
 
@@ -391,7 +391,6 @@ param opt in The id of a bool option.
 param val out Receives 1 when the option is true and 0 when it is false.
 return `BIYOS_OK`, with the value in `*val`.
 error BIYOS_ERR_BADARG The option has environment scope.
-note The value is the model's own when it holds one, else the environment's.
 see BIYOS_setmdlboolopt BIYOS_getmdloptsrc
 since 0.1.0
 
@@ -402,7 +401,6 @@ param opt in The id of an int or enum option.
 param val out Receives the value.
 return `BIYOS_OK`, with the value in `*val`.
 error BIYOS_ERR_BADARG The option has environment scope.
-note The value is the model's own when it holds one, else the environment's.
 see BIYOS_setmdlintopt BIYOS_getmdloptsrc
 since 0.1.0
 
@@ -413,7 +411,6 @@ param opt in The id of a double option.
 param val out Receives the value.
 return `BIYOS_OK`, with the value in `*val`.
 error BIYOS_ERR_BADARG The option has environment scope.
-note The value is the model's own when it holds one, else the environment's.
 see BIYOS_setmdldblopt BIYOS_getmdloptsrc
 since 0.1.0
 
@@ -424,7 +421,7 @@ param opt in The id of a string option.
 param val out Receives the value.
 return `BIYOS_OK`, with the value in `*val`.
 error BIYOS_ERR_BADARG The option has environment scope.
-note The value is the model's own when it holds one, else the environment's. It stays valid until `mdl` is freed, whichever of the two it came from. Setting the option again, on the model or on its environment, leaves it valid.
+note The string stays valid until `mdl` is freed, whether it came from the model or the environment, even if the option is set again on either.
 see BIYOS_setmdlstropt BIYOS_getmdloptsrc
 since 0.1.0
 
@@ -436,7 +433,6 @@ param on out Receives the parts forced on.
 param off out Receives the parts forced off.
 return `BIYOS_OK`, with the masks in `*on` and `*off`.
 error BIYOS_ERR_BADARG The option has environment scope.
-note The masks are the model's own when it holds them, else the environment's.
 see BIYOS_setmdlflgopt BIYOS_getmdloptsrc
 since 0.1.0
 
