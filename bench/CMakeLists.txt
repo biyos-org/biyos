@@ -32,3 +32,8 @@ add_executable(roundtrip roundtrip.cpp)
 target_link_libraries(roundtrip PRIVATE tool)
 set_target_properties(roundtrip PROPERTIES CXX_STANDARD 20 CXX_STANDARD_REQUIRED ON CXX_EXTENSIONS OFF)
 target_compile_options(roundtrip PRIVATE ${warnings})
+
+add_executable(derivs derivs.cpp)
+target_link_libraries(derivs PRIVATE tool)
+set_target_properties(derivs PROPERTIES CXX_STANDARD 20 CXX_STANDARD_REQUIRED ON CXX_EXTENSIONS OFF)
+target_compile_options(derivs PRIVATE ${warnings})

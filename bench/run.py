@@ -35,6 +35,11 @@ CHECKS = {
         ("read", "write", "reread"),
         True,
     ),
+    "derivs": Check(
+        {0: "agree", 1: "disagree", 2: "error"},
+        ("read", "eval"),
+        False,
+    ),
 }
 
 
@@ -217,6 +222,7 @@ def arguments():
     parser.add_argument("--lists", type=Path, nargs="+", required=True)
     parser.add_argument("--cache", type=Path, required=True)
     parser.add_argument("--tool", nargs="+", required=True)
+    parser.add_argument("--check", choices=CHECKS, default="roundtrip")
     parser.add_argument("--record", type=Path, required=True)
     parser.add_argument("--repository", type=Path, required=True)
     parser.add_argument("--limit", type=float, default=LIMIT_SECONDS)
@@ -234,7 +240,7 @@ def main():
         chosen(instances, given.only),
         given.cache,
         given.tool,
-        CHECKS["roundtrip"],
+        CHECKS[given.check],
         given.record,
         given.limit,
         {"commit": commit_of(given.repository), "machine": machine_of()},

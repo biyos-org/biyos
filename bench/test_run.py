@@ -37,6 +37,22 @@ if text == "differs":
     print("function 0: term count 3 against 5")
     sys.exit(1)
 """
+DERIVS = """
+import sys
+
+text = open(sys.argv[1]).read()
+if sys.argv[2:] not in ([], ["nl"]):
+    sys.exit(4)
+if text == "broken":
+    sys.stderr.write("bad file 'source': line 3\\n")
+    sys.exit(2)
+print("read 0.5")
+print("eval 0.25")
+if text == "disagree":
+    print("1 faults: hess 47 -1908 against -1910")
+    sys.exit(1)
+"""
+TOOLS = {"roundtrip": TOOL, "derivs": DERIVS}
 STAMP = {"commit": "0123abcd", "machine": {"host": "test"}}
 LIMIT = 30.0
 AFIRO = "https://example.org/afiro.mps.gz"
@@ -69,16 +85,17 @@ class RunTest(unittest.TestCase):
         url = path.as_uri()
         return Instance("netlib", name, url, sha256_of(path), form)
 
-    def records(self, *instances, limit=LIMIT):
-        tool = [sys.executable, "-I", "-c", TOOL]
+    def records(self, *instances, limit=LIMIT, check="roundtrip"):
+        tool = [sys.executable, "-I", "-c", TOOLS[check]]
+        chosen = CHECKS[check]
         with contextlib.redirect_stdout(io.StringIO()):
-            check = CHECKS["roundtrip"]
-            run(instances, self.cache, tool, check, self.record, limit, STAMP)
+            run(instances, self.cache, tool, chosen, self.record, limit, STAMP)
         lines = self.record.read_text().splitlines()
         return [json.loads(line) for line in lines]
 
-    def outcome(self, text, limit=LIMIT):
-        return self.records(self.served("afiro", text), limit=limit)[-1]
+    def outcome(self, text, limit=LIMIT, check="roundtrip"):
+        served = self.served("afiro", text)
+        return self.records(served, limit=limit, check=check)[-1]
 
     def cached(self):
         return list((self.cache / "netlib").iterdir())
@@ -158,6 +175,29 @@ class RunTest(unittest.TestCase):
     def test_timeout(self):
         entry = self.outcome("sleep", limit=0.5)
         self.assertEqual(entry["outcome"], "timeout")
+
+    def test_agree(self):
+        entry = self.outcome("agree", check="derivs")
+        self.assertEqual(entry["outcome"], "agree")
+        self.assertEqual(entry["detail"], "")
+        times = entry["times"]
+        self.assertEqual((times["read"], times["eval"]), (0.5, 0.25))
+
+    def test_disagree(self):
+        entry = self.outcome("disagree", check="derivs")
+        self.assertEqual(entry["outcome"], "disagree")
+        detail = "1 faults: hess 47 -1908 against -1910"
+        self.assertEqual(entry["detail"], detail)
+
+    def test_derivs_error(self):
+        entry = self.outcome("broken", check="derivs")
+        self.assertEqual(entry["outcome"], "error")
+        self.assertEqual(entry["detail"], "exit 2: bad file 'source': line 3")
+
+    def test_derivs_form(self):
+        nl = self.served("afiro", "nl", form="nl")
+        entry = self.records(nl, check="derivs")[-1]
+        self.assertEqual(entry["outcome"], "agree")
 
     def test_mismatch(self):
         served = self.served("afiro", "same")
