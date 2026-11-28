@@ -249,11 +249,11 @@ class Block(Generic[Item]):
 class Variable(View, Operand):
     """One variable of a model, as indexing a ``Variables`` block gives.
 
-    A view holds its model and its index, and passes as that index wherever
-    its model takes an index of variables. Any other model refuses it as an
-    index. A view made before a deletion from its model raises ``ValueError``
-    when used, as its index may name another variable. Arithmetic on views
-    builds an ``Expression``.
+    A view holds its model and its index, and passes as that index wherever its
+    model takes an index of variables; any other model refuses it. A view made
+    before a deletion from its model raises ``ValueError`` when used, as its
+    index may name another variable. Arithmetic on views builds an
+    ``Expression``.
     """
 
     __slots__ = ()
@@ -290,13 +290,13 @@ class Variables(Block[Variable]):
     """Variables of a model, as ``Model.addvar`` returns.
 
     A block holds its model and its indices: a range, as an adder gives, which
-    costs the same at any size, or a list of indices. ``len`` gives the count,
-    and iterating gives each variable in order as a ``Variable``, so a block
-    passes wherever its model takes indices of variables. Any other model
-    refuses it as indices, and ``on`` gives the block of the same indices in
-    another model, such as a copy. ``indices`` gives the indices as a new list.
-    A block made before a deletion from its model raises ``ValueError`` when
-    used, as its indices may name other variables.
+    costs the same at any size, or a list. ``len`` gives the count, and
+    iterating gives each variable in order as a ``Variable``, so a block passes
+    wherever its model takes indices of variables; any other model refuses it.
+    ``on`` gives the block of the same indices in another model, such as a copy,
+    and ``indices`` gives them as a new list. A block made before a deletion
+    from its model raises ``ValueError`` when used, as its indices may name
+    other variables.
     """
 
     __slots__ = ()
@@ -309,10 +309,10 @@ class Variables(Block[Variable]):
 class Function(View):
     """One function of a model, as indexing a ``Functions`` block gives.
 
-    A view holds its model and its index, and passes as that index wherever
-    its model takes an index of functions. Any other model refuses it as an
-    index. A view made before a deletion from its model raises ``ValueError``
-    when used, as its index may name another function.
+    A view holds its model and its index, and passes as that index wherever its
+    model takes an index of functions; any other model refuses it. A view made
+    before a deletion from its model raises ``ValueError`` when used, as its
+    index may name another function.
     """
 
     __slots__ = ()
@@ -323,13 +323,13 @@ class Functions(Block[Function]):
     """Functions of a model, as ``Model.addfun`` returns.
 
     A block holds its model and its indices: a range, as an adder gives, which
-    costs the same at any size, or a list of indices. ``len`` gives the count,
-    and iterating gives each function in order as a ``Function``, so a block
-    passes wherever its model takes indices of functions. Any other model
-    refuses it as indices, and ``on`` gives the block of the same indices in
-    another model, such as a copy. ``indices`` gives the indices as a new list.
-    A block made before a deletion from its model raises ``ValueError`` when
-    used, as its indices may name other functions.
+    costs the same at any size, or a list. ``len`` gives the count, and
+    iterating gives each function in order as a ``Function``, so a block passes
+    wherever its model takes indices of functions; any other model refuses it.
+    ``on`` gives the block of the same indices in another model, such as a copy,
+    and ``indices`` gives them as a new list. A block made before a deletion
+    from its model raises ``ValueError`` when used, as its indices may name
+    other functions.
     """
 
     __slots__ = ()
@@ -342,10 +342,10 @@ class Functions(Block[Function]):
 class Constraint(View):
     """One constraint of a model, as indexing a ``Constraints`` block gives.
 
-    A view holds its model and its index, and passes as that index wherever
-    its model takes an index of constraints. Any other model refuses it as an
-    index. A view made before a deletion from its model raises ``ValueError``
-    when used, as its index may name another constraint.
+    A view holds its model and its index, and passes as that index wherever its
+    model takes an index of constraints; any other model refuses it. A view made
+    before a deletion from its model raises ``ValueError`` when used, as its
+    index may name another constraint.
     """
 
     __slots__ = ()
@@ -356,13 +356,13 @@ class Constraints(Block[Constraint]):
     """Constraints of a model, as ``Model.addcon`` returns.
 
     A block holds its model and its indices: a range, as an adder gives, which
-    costs the same at any size, or a list of indices. ``len`` gives the count,
-    and iterating gives each constraint in order as a ``Constraint``, so a
-    block passes wherever its model takes indices of constraints. Any other
-    model refuses it as indices, and ``on`` gives the block of the same indices
-    in another model, such as a copy. ``indices`` gives the indices as a new
-    list. A block made before a deletion from its model raises ``ValueError``
-    when used, as its indices may name other constraints.
+    costs the same at any size, or a list. ``len`` gives the count, and
+    iterating gives each constraint in order as a ``Constraint``, so a block
+    passes wherever its model takes indices of constraints; any other model
+    refuses it. ``on`` gives the block of the same indices in another model,
+    such as a copy, and ``indices`` gives them as a new list. A block made
+    before a deletion from its model raises ``ValueError`` when used, as its
+    indices may name other constraints.
     """
 
     __slots__ = ()
@@ -375,10 +375,10 @@ class Constraints(Block[Constraint]):
 class Objective(View):
     """One objective of a model, as indexing an ``Objectives`` block gives.
 
-    A view holds its model and its index, and passes as that index wherever
-    its model takes an index of objectives. Any other model refuses it as an
-    index. A view made before a deletion from its model raises ``ValueError``
-    when used, as its index may name another objective.
+    A view holds its model and its index, and passes as that index wherever its
+    model takes an index of objectives; any other model refuses it. A view made
+    before a deletion from its model raises ``ValueError`` when used, as its
+    index may name another objective.
     """
 
     __slots__ = ()
@@ -389,13 +389,13 @@ class Objectives(Block[Objective]):
     """Objectives of a model, as ``Model.addobj`` returns.
 
     A block holds its model and its indices: a range, as an adder gives, which
-    costs the same at any size, or a list of indices. ``len`` gives the count,
-    and iterating gives each objective in order as an ``Objective``, so a block
-    passes wherever its model takes indices of objectives. Any other model
-    refuses it as indices, and ``on`` gives the block of the same indices in
-    another model, such as a copy. ``indices`` gives the indices as a new list.
-    A block made before a deletion from its model raises ``ValueError`` when
-    used, as its indices may name other objectives.
+    costs the same at any size, or a list. ``len`` gives the count, and
+    iterating gives each objective in order as an ``Objective``, so a block
+    passes wherever its model takes indices of objectives; any other model
+    refuses it. ``on`` gives the block of the same indices in another model,
+    such as a copy, and ``indices`` gives them as a new list. A block made
+    before a deletion from its model raises ``ValueError`` when used, as its
+    indices may name other objectives.
     """
 
     __slots__ = ()
@@ -408,10 +408,10 @@ class Objectives(Block[Objective]):
 class Indicator(View):
     """One indicator of a model, as indexing an ``Indicators`` block gives.
 
-    A view holds its model and its index, and passes as that index wherever
-    its model takes an index of indicators. Any other model refuses it as an
-    index. A view made before a deletion from its model raises ``ValueError``
-    when used, as its index may name another indicator.
+    A view holds its model and its index, and passes as that index wherever its
+    model takes an index of indicators; any other model refuses it. A view made
+    before a deletion from its model raises ``ValueError`` when used, as its
+    index may name another indicator.
     """
 
     __slots__ = ()
@@ -422,13 +422,13 @@ class Indicators(Block[Indicator]):
     """Indicators of a model, as ``Model.addind`` returns.
 
     A block holds its model and its indices: a range, as an adder gives, which
-    costs the same at any size, or a list of indices. ``len`` gives the count,
-    and iterating gives each indicator in order as an ``Indicator``, so a block
-    passes wherever its model takes indices of indicators. Any other model
-    refuses it as indices, and ``on`` gives the block of the same indices in
-    another model, such as a copy. ``indices`` gives the indices as a new list.
-    A block made before a deletion from its model raises ``ValueError`` when
-    used, as its indices may name other indicators.
+    costs the same at any size, or a list. ``len`` gives the count, and
+    iterating gives each indicator in order as an ``Indicator``, so a block
+    passes wherever its model takes indices of indicators; any other model
+    refuses it. ``on`` gives the block of the same indices in another model,
+    such as a copy, and ``indices`` gives them as a new list. A block made
+    before a deletion from its model raises ``ValueError`` when used, as its
+    indices may name other indicators.
     """
 
     __slots__ = ()
@@ -442,10 +442,10 @@ class SpecialOrderedSet(View):
     """One special ordered set of a model, as indexing a
     ``SpecialOrderedSets`` block gives.
 
-    A view holds its model and its index, and passes as that index wherever
-    its model takes an index of sets. Any other model refuses it as an
-    index. A view made before a deletion from its model raises
-    ``ValueError`` when used, as its index may name another set.
+    A view holds its model and its index, and passes as that index wherever its
+    model takes an index of sets; any other model refuses it. A view made before
+    a deletion from its model raises ``ValueError`` when used, as its index may
+    name another set.
     """
 
     __slots__ = ()
@@ -456,13 +456,13 @@ class SpecialOrderedSets(Block[SpecialOrderedSet]):
     """Special ordered sets of a model, as ``Model.addsos`` returns.
 
     A block holds its model and its indices: a range, as an adder gives, which
-    costs the same at any size, or a list of indices. ``len`` gives the count,
-    and iterating gives each set in order as a ``SpecialOrderedSet``, so a
-    block passes wherever its model takes indices of sets. Any other model
-    refuses it as indices, and ``on`` gives the block of the same indices in
-    another model, such as a copy. ``indices`` gives the indices as a new list.
-    A block made before a deletion from its model raises ``ValueError`` when
-    used, as its indices may name other sets.
+    costs the same at any size, or a list. ``len`` gives the count, and
+    iterating gives each set in order as a ``SpecialOrderedSet``, so a block
+    passes wherever its model takes indices of sets; any other model refuses it.
+    ``on`` gives the block of the same indices in another model, such as a copy,
+    and ``indices`` gives them as a new list. A block made before a deletion
+    from its model raises ``ValueError`` when used, as its indices may name
+    other sets.
     """
 
     __slots__ = ()
@@ -476,10 +476,10 @@ class PiecewiseLinear(View):
     """One piecewise linear function of a model, as indexing a
     ``PiecewiseLinears`` block gives.
 
-    A view holds its model and its index, and passes as that index wherever
-    its model takes an index of pwls. Any other model refuses it as an
-    index. A view made before a deletion from its model raises
-    ``ValueError`` when used, as do the views of every family.
+    A view holds its model and its index, and passes as that index wherever its
+    model takes an index of pwls; any other model refuses it. A view made before
+    a deletion from its model raises ``ValueError`` when used, as do the views
+    of every family.
     """
 
     __slots__ = ()
@@ -490,13 +490,13 @@ class PiecewiseLinears(Block[PiecewiseLinear]):
     """Piecewise linear functions of a model, as ``Model.addpwl`` returns.
 
     A block holds its model and its indices: a range, as an adder gives, which
-    costs the same at any size, or a list of indices. ``len`` gives the count,
-    and iterating gives each pwl in order as a ``PiecewiseLinear``, so a block
-    passes wherever its model takes indices of pwls. Any other model refuses it
-    as indices, and ``on`` gives the block of the same indices in another
-    model, such as a copy. ``indices`` gives the indices as a new list. A block
-    made before a deletion from its model raises ``ValueError`` when used, as
-    do the blocks of every family.
+    costs the same at any size, or a list. ``len`` gives the count, and
+    iterating gives each pwl in order as a ``PiecewiseLinear``, so a block
+    passes wherever its model takes indices of pwls; any other model refuses it.
+    ``on`` gives the block of the same indices in another model, such as a copy,
+    and ``indices`` gives them as a new list. A block made before a deletion
+    from its model raises ``ValueError`` when used, as do the blocks of every
+    family.
     """
 
     __slots__ = ()
@@ -509,10 +509,10 @@ class PiecewiseLinears(Block[PiecewiseLinear]):
 class Cone(View):
     """One cone of a model, as indexing a ``Cones`` block gives.
 
-    A view holds its model and its index, and passes as that index wherever
-    its model takes an index of cones. Any other model refuses it as an
-    index. A view made before a deletion from its model raises ``ValueError``
-    when used, as its index may name another cone.
+    A view holds its model and its index, and passes as that index wherever its
+    model takes an index of cones; any other model refuses it. A view made
+    before a deletion from its model raises ``ValueError`` when used, as its
+    index may name another cone.
     """
 
     __slots__ = ()
@@ -523,13 +523,13 @@ class Cones(Block[Cone]):
     """Cones of a model, as ``Model.addcone`` returns.
 
     A block holds its model and its indices: a range, as an adder gives, which
-    costs the same at any size, or a list of indices. ``len`` gives the count,
-    and iterating gives each cone in order as a ``Cone``, so a block passes
-    wherever its model takes indices of cones. Any other model refuses it as
-    indices, and ``on`` gives the block of the same indices in another model,
-    such as a copy. ``indices`` gives the indices as a new list. A block made
-    before a deletion from its model raises ``ValueError`` when used, as its
-    indices may name other cones.
+    costs the same at any size, or a list. ``len`` gives the count, and
+    iterating gives each cone in order as a ``Cone``, so a block passes wherever
+    its model takes indices of cones; any other model refuses it. ``on`` gives
+    the block of the same indices in another model, such as a copy, and
+    ``indices`` gives them as a new list. A block made before a deletion from
+    its model raises ``ValueError`` when used, as its indices may name other
+    cones.
     """
 
     __slots__ = ()
@@ -542,10 +542,10 @@ class Cones(Block[Cone]):
 class Complement(View):
     """One complement of a model, as indexing a ``Complements`` block gives.
 
-    A view holds its model and its index, and passes as that index wherever
-    its model takes an index of complements. Any other model refuses it as an
-    index. A view made before a deletion from its model raises ``ValueError``
-    when used, as its index may name another complement.
+    A view holds its model and its index, and passes as that index wherever its
+    model takes an index of complements; any other model refuses it. A view made
+    before a deletion from its model raises ``ValueError`` when used, as its
+    index may name another complement.
     """
 
     __slots__ = ()
@@ -556,13 +556,13 @@ class Complements(Block[Complement]):
     """Complements of a model, as ``Model.addccon`` returns.
 
     A block holds its model and its indices: a range, as an adder gives, which
-    costs the same at any size, or a list of indices. ``len`` gives the count,
-    and iterating gives each complement in order as a ``Complement``, so a
-    block passes wherever its model takes indices of complements. Any other
-    model refuses it as indices, and ``on`` gives the block of the same indices
-    in another model, such as a copy. ``indices`` gives the indices as a new
-    list. A block made before a deletion from its model raises ``ValueError``
-    when used, as its indices may name other complements.
+    costs the same at any size, or a list. ``len`` gives the count, and
+    iterating gives each complement in order as a ``Complement``, so a block
+    passes wherever its model takes indices of complements; any other model
+    refuses it. ``on`` gives the block of the same indices in another model,
+    such as a copy, and ``indices`` gives them as a new list. A block made
+    before a deletion from its model raises ``ValueError`` when used, as its
+    indices may name other complements.
     """
 
     __slots__ = ()
