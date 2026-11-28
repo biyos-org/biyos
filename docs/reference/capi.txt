@@ -1950,7 +1950,7 @@ see BIYOS_setsosnamesp
 since 0.1.0
 
 group pwls Piecewise linear functions
-text A pwl is a piecewise linear function of one argument, given by its points $(x_0, y_0), \dots, (x_n, y_n)$, with $n \ge 1$, $x_0 < x_1 < \dots < x_n$ and every coordinate finite. It is linear between consecutive points, extends its first and last segments past $x_0$ and $x_n$, and takes the value $y_i$ at $x_i$ exactly. The width, the height difference and the slope between consecutive points are finite as well. A pwl is data, kept as given: `BIYOS_addpwlnode`, or a `BIYOS_OP_PWL` entry of `BIYOS_addexpr`, applies it to a node, and any number of nodes may apply one pwl. Pwls are numbered from 0 in the order they are added and stay in the model once added. They take no name.
+text A pwl is a piecewise linear function of one argument, given by its points $(x_0, y_0), \dots, (x_n, y_n)$, with $n \ge 1$, $x_0 < x_1 < \dots < x_n$ and every coordinate finite. It is linear between consecutive points, extends its first and last segments past $x_0$ and $x_n$, and takes the value $y_i$ at $x_i$ exactly. The width, the height difference and the slope between consecutive points are finite as well. A pwl is data, kept as given: `BIYOS_addpwlnode`, or a `BIYOS_OP_PWL` entry of `BIYOS_addexpr`, applies it to a node, and any number of nodes may apply one pwl. Pwls stay in the model once added and take no name.
 
 function BIYOS_addpwl
 summary Add pwls after the last one.
@@ -1963,7 +1963,7 @@ param pos out Receives the index of the first new pwl; skipped when null.
 return `BIYOS_OK` once the pwls are added.
 error BIYOS_ERR_BADARG `n` is negative, a count in `cnt` is negative or the counts add up past `INT64_MAX`, a pwl has fewer than two points, a coordinate is not finite, an `x` is not above the one before it in its pwl, or a width, a height difference or a slope between consecutive points is not finite. The message names the pwl and the point, counted from 0 in the pwl, as in `invalid argument: pwl 2: x 1 is not above x 0`.
 error BIYOS_ERR_NOMEMORY The model would hold more than 2147483647 pwls, or more points than any allocation can hold.
-note Pwl `p + k`, where `p` is the number of pwls before the call, holds the `cnt[k]` points that follow those of pwl `p + k - 1`, in that order. A refused call changes nothing.
+note Pwl `p + k`, where `p` is the number of pwls before the call, holds the `cnt[k]` points that follow those of pwl `p + k - 1`, in that order.
 see BIYOS_getpwlrg BIYOS_addpwlnode
 since 0.1.0
 
@@ -2001,7 +2001,7 @@ param x out Receives the abscissa of each point; skipped when null.
 param y out Receives the value at each point; skipped when null.
 return `BIYOS_OK` once the arrays are written, the `cnt[j]` points of entry `j` following those of entry `j - 1`, in the order they were added.
 error BIYOS_ERR_BADARG `n`, `beg` or `cap` is negative, `end` is less than `beg`, an index is not that of a pwl, the range ends past the last pwl, or `cap` is less than the number of points `BIYOS_getnpwlptsp` gives.
-note It reads back what `BIYOS_addpwl` takes, bit for bit. A refused call writes nothing.
+note It reads back what `BIYOS_addpwl` takes, bit for bit.
 see BIYOS_getnpwlptsp BIYOS_addpwl
 since 0.1.0
 
@@ -2013,7 +2013,7 @@ param arg in The id of the node it applies to.
 param node out Receives the id of the new node; skipped when null.
 return `BIYOS_OK` once the node is added.
 error BIYOS_ERR_BADARG `pwl` is not a pwl of the model or `arg` is not a node of the model.
-note The node is $p(e)$, operator `BIYOS_OP_PWL`, with the node `arg` as its one child. A call that fails adds no node, as with `BIYOS_addnode`.
+note The node is $p(e)$, operator `BIYOS_OP_PWL`, with the node `arg` as its one child.
 see BIYOS_addpwl BIYOS_addnode BIYOS_addexpr
 since 0.1.0
 
