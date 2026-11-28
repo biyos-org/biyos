@@ -342,8 +342,7 @@ class Operand:
     def __eq__(self, other: object) -> Any:
         """Return the constraint that the operand equals another.
 
-        A value of another type is not equal to the operand, so ``==``
-        gives False for it, as Python does.
+        ``==`` with a value of another type gives False, as Python does.
 
         Parameters
         ----------
@@ -369,8 +368,7 @@ class Operand:
     def __ne__(self, other: object) -> Any:
         """Return the comparison that the operand differs from another.
 
-        A value of another type differs from the operand, so ``!=`` gives
-        True for it, as Python does.
+        ``!=`` with a value of another type gives True, as Python does.
 
         Parameters
         ----------
@@ -402,17 +400,16 @@ Term = Operand | int | Real
 class Expression(Operand):
     """An expression in the variables of a model, built by arithmetic.
 
-    An expression is a tree: an operator of ``Operator`` applied to its
-    operands, which are expressions, variables or constants, together with
-    the values the operator takes, as ``Model.addnode`` takes them. Applying
-    ``+``, ``-``, ``*``, ``/``, ``**``, unary ``-`` or ``abs`` to a
-    ``Variable`` or an ``Expression``, with ``int`` and ``float`` on either
-    side, gives a new expression and leaves its operands as they were. An
-    operand of any other type, ``bool`` included, raises ``TypeError``.
+    An expression is a tree: an operator of ``Operator`` applied to its operands
+    (expressions, variables or constants) with the values the operator takes, as
+    ``Model.addnode`` takes them. ``+``, ``-``, ``*``, ``/``, ``**``, unary
+    ``-`` and ``abs`` on a ``Variable`` or an ``Expression``, with ``int`` and
+    ``float`` on either side, give a new expression and leave the operands
+    unchanged. An operand of any other type, ``bool`` included, raises
+    ``TypeError``.
 
-    An expression is checked against a model only when the model takes it,
-    so a variable of another model or a view made before a deletion raises
-    ``ValueError`` then.
+    A model checks an expression only when it takes it, so a variable of another
+    model or a view made before a deletion raises ``ValueError`` then.
     """
 
     __slots__ = ("_args", "_op", "_values")
@@ -542,20 +539,20 @@ class ComparisonSense(Enum):
 class Comparison(Logical):
     """A comparison of two operands.
 
-    ``<=``, ``>=`` and ``==`` between expressions, variables and numbers
-    give a comparison, which ``Model.addcon`` takes. With an operand on each
-    side it bounds their difference by 0, and with a number on one side it
-    bounds the other side by the number, so ``x <= 3`` and ``3 >= x`` are
-    the same constraint. The comparison keeps its sides and its sense in
-    ``lhs``, ``rhs`` and ``sense``, and ``repr`` writes it as a formula. A
-    number always lands in ``rhs``, since Python hands ``3 >= x`` to ``x``
-    as ``x <= 3``. ``==`` between two variables is true when both name one
-    variable of one model, so variables serve as keys of dictionaries and
-    sets, and ``!=`` between them is its negation. Any other comparison has
-    no truth value: ``if x + 1 == y`` raises ``TypeError``, and so does a
-    chained ``0 <= x <= 1``. ``<``, ``>`` and ``!=`` give comparisons only
-    a condition takes, since a constraint is closed: ``Model.addcon``
-    refuses ``x < 1`` and takes ``~(x >= 1)``.
+    ``<=``, ``>=`` and ``==`` between expressions, variables and numbers give a
+    comparison, which ``Model.addcon`` takes. With an operand on each side it
+    bounds their difference by 0, and with a number on one side it bounds the
+    other side by the number, so ``x <= 3`` and ``3 >= x`` are the same
+    constraint. The sides and the sense are ``lhs``, ``rhs`` and ``sense``, and
+    ``repr`` writes the comparison as a formula. A number always lands in
+    ``rhs``, since Python hands ``3 >= x`` to ``x`` as ``x <= 3``. ``<``, ``>``
+    and ``!=`` give comparisons only a condition takes, since a constraint is
+    closed: ``Model.addcon`` refuses ``x < 1`` and takes ``~(x >= 1)``.
+
+    ``==`` between two variables is true when both name one variable of one
+    model, and ``!=`` is its negation, so variables serve as keys of
+    dictionaries and sets. Any other comparison has no truth value:
+    ``if x + 1 == y`` raises ``TypeError``, as does a chained ``0 <= x <= 1``.
     """
 
     __slots__ = ("_body", "_lb", "_lhs", "_rhs", "_same", "_sense", "_ub")
