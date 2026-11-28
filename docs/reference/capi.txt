@@ -611,12 +611,12 @@ see BIYOS_fmttext
 since 0.1.0
 
 group model Model
-text A model is made on an environment and reports there: a call on the model that fails keeps its message on that environment and sends its error event to the hooks of the model and then to those of the environment, and while the environment delivers an event the model is read-only. The environment cannot be freed while a model made on it is not, so a model never outlives its environment.
-text The calls on variables, functions, constraints, objectives and complements take many items at once: a count and arrays of that many entries, or, for the terms of functions, arrays in compressed form. biyos reads them during the call and keeps none of them. A call that fails changes nothing. Items are numbered from 0 in the order they are added, each family on its own, and a count or an index of items is a `BIYOS_index`.
-text A call that adds items takes `BIYOS_index *pos` as its last argument. When the call succeeds and `pos` is not null, it receives the index of the first new item, which is the number of items held before the call; the new items follow it in order.
-text A call that sets an attribute of a list of items, such as `BIYOS_setvarbndsp`, has a reader that takes the same arguments, its outputs where the setter's inputs are, so the attribute of any list of items is read in one call. A family reader, such as `BIYOS_getvarrg`, reads a range of items instead.
+text A model is made on an environment and reports there. A failed call on the model keeps its message on that environment and sends its error event to the model's hooks, then to the environment's. While the environment delivers an event, the model is read-only. The environment cannot be freed while a model made on it lives, so a model never outlives its environment.
+text The calls on variables, functions, constraints, objectives and complements take many items at once: a count and arrays of that many entries or, for the terms of functions, arrays in compressed form. biyos reads them during the call and keeps none of them. Items are numbered from 0 in the order they are added, each family on its own.
+text A call that adds items takes `BIYOS_index *pos` as its last argument. On success, a `pos` that is not null receives the index of the first new item, the number of items held before the call; the new items follow it in order.
+text A call that sets an attribute of a list of items, such as `BIYOS_setvarbndsp`, has a reader that takes the same arguments, with outputs where the setter has inputs. A family reader, such as `BIYOS_getvarrg`, reads a range of items instead.
 text The model and each variable, function, constraint, objective, indicator, special ordered set, cone and complement may have a name, as [Names](#sec-model-names) describes. A name is not empty, is well-formed UTF-8 and holds no NUL. A C string ends at its first NUL, so a name passed in C never holds one. Names match byte for byte. An item has no name until one is set, and reads as an empty string while it has none.
-text Names may repeat: setting a name checks no uniqueness, and several items of a family may hold one name. A lookup never chooses among them: it finds an item only when that item alone holds the name. Every family takes the same four calls, named after its short form, `var`, `fun`, `con`, `obj`, `ind`, `sos`, `cone` or `ccon`, and keeps its names apart from those of the other families.
+text Names may repeat: setting a name checks no uniqueness, so several items of a family may hold one name. A lookup never chooses among them: it finds an item only when that item alone holds the name. Every family takes the same four calls, named after its short form, `var`, `fun`, `con`, `obj`, `ind`, `sos`, `cone` or `ccon`, and keeps its names apart from the other families'.
 
 function BIYOS_newmdl
 summary Create an empty model.
@@ -633,9 +633,9 @@ param env in The environment the copy is made on.
 param copy out Receives the copy; set to null on failure.
 return `BIYOS_OK`, with the copy in `*copy`.
 error BIYOS_ERR_BADARG `env` delivers an event.
-note The copy holds the same variables, functions, constraints, objectives, indicators, special ordered sets, cones and complements as `mdl`, under the same indices and the same names, and a change to either leaves the other as it was. It is a model made on `env`: it reports there, and `env` cannot be freed while it lives. Either of the two may be freed first. The copy has none of the hooks of `mdl`.
+note The copy holds the same variables, functions, constraints, objectives, indicators, special ordered sets, cones and complements as `mdl`, under the same indices and names. A change to either leaves the other as it was. The copy is a model made on `env`: it reports there, and `env` cannot be freed while it lives. Either model may be freed first. The copy has none of the hooks of `mdl`.
 note The copy keeps the options set on `mdl` itself and reads every other option from `env`.
-note The call only reads `mdl`, so other threads may read it meanwhile. A change of `mdl`, of its environment or of `env` that would overlap it on another thread refuses one of the two calls with `BIYOS_ERR_BUSY`. It may run while the environment of `mdl` delivers an event. A failure keeps its message on the environment of `mdl`.
+note The call only reads `mdl`, so other threads may read it meanwhile. A change of `mdl`, of its environment or of `env` that would overlap it on another thread refuses one of the two calls with `BIYOS_ERR_BUSY`. The call may run while the environment of `mdl` delivers an event. A failure keeps its message on the environment of `mdl`.
 note The call sends the span `copy` from module `model` on the environment of `mdl` ([Events biyos sends](#sec-capi-sent)).
 see BIYOS_newmdl
 since 0.1.0
@@ -650,7 +650,7 @@ error BIYOS_ERR_BADARG `b` or `same` is null.
 note Two models are the same when they hold the same name and the same variables, functions, constraints, objectives, indicators, special ordered sets, cones, complements, piecewise linear functions and callbacks, under the same indices and the same names. Numbers match bit for bit, so `0.0` and `-0.0` differ. A callback matches on its data pointer and on which of its functions are given, since two functions cannot be told apart. Options and hooks are not compared.
 note When the models differ, the call sends one info message from module `model` whose text names the first difference, such as `variable 0: upper bound 1 against 2` ([Events biyos sends](#sec-capi-sent)). When they are the same it sends none.
 note The call is a call on `a`: its events reach the hooks of `a` and then those of its environment, and a failure keeps its message there. When `b` is on another environment, that environment receives nothing.
-note The call only reads the two models, so other threads may read them meanwhile. A change of either model or of either environment that would overlap it on another thread refuses one of the two calls with `BIYOS_ERR_BUSY`. It may run while either environment delivers an event. A change of `b` or of its environment from a hook of the call is refused with `BIYOS_ERR_BUSY`.
+note The call only reads the two models, so other threads may read them meanwhile. A change of either model or either environment that would overlap it on another thread refuses one of the two calls with `BIYOS_ERR_BUSY`. The call may run while either environment delivers an event. A hook of the call that changes `b` or its environment is refused with `BIYOS_ERR_BUSY`.
 note The call sends the span `compare` from module `model` on the environment of `a` ([Events biyos sends](#sec-capi-sent)).
 see BIYOS_copymdl
 since 0.1.0
@@ -667,7 +667,7 @@ since 0.1.0
 function BIYOS_setmdlname
 summary Name the model.
 param mdl in The model.
-param name in The new name, which the model copies and which replaces the one it has.
+param name in The new name, copied by the model in place of its current one.
 return `BIYOS_OK` once the name is set.
 error BIYOS_ERR_BADARG `name` is empty or not well-formed UTF-8, with a message such as `invalid argument: model: name is not valid UTF-8 at byte 3`.
 note Once the call succeeds, a pointer read earlier with `BIYOS_getmdlname` is no longer valid.
