@@ -27,18 +27,20 @@ std::unique_ptr<Clock> checked(std::unique_ptr<Clock> clock)
 Env::Env() : Env(std::make_unique<SystemClock>()) {}
 
 Env::Env(std::unique_ptr<Clock> clock)
-    : clock_(checked(std::move(clock))), events_(clock_->wall_time()), options_(*this)
+    : clock_(checked(std::move(clock))), events_(clock_->wall_time()), options_(*this),
+      registry_(options_.table())
 {
 }
 
 Env::Env(std::unique_ptr<Clock> clock, std::span<const OptionSpec> table)
-    : clock_(checked(std::move(clock))), events_(clock_->wall_time()), options_(table, *this)
+    : clock_(checked(std::move(clock))), events_(clock_->wall_time()), options_(table, *this),
+      registry_(options_.table())
 {
 }
 
 Env::Env(std::unique_ptr<Clock> clock, std::size_t hardware)
     : clock_(checked(std::move(clock))), events_(clock_->wall_time()), options_(*this),
-      pool_(hardware)
+      registry_(options_.table()), pool_(hardware)
 {
 }
 
@@ -139,6 +141,16 @@ Usage &Env::usage() noexcept
 Pool &Env::pool() noexcept
 {
     return pool_;
+}
+
+Registry &Env::registry() noexcept
+{
+    return registry_;
+}
+
+const Registry &Env::registry() const noexcept
+{
+    return registry_;
 }
 
 Env::Handle::Handle(Env &env) noexcept : env_(env)

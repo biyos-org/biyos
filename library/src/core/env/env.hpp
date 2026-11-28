@@ -1,5 +1,6 @@
 #pragma once
 
+#include "core/bricks/registry.hpp"
 #include "core/env/error.hpp"
 #include "core/env/pool.hpp"
 #include "core/events/deliveries.hpp"
@@ -84,6 +85,9 @@ class Env
 
     Pool &pool() noexcept;
 
+    Registry &registry() noexcept;
+    const Registry &registry() const noexcept;
+
   private:
     friend class ErrorScope;
     friend class Stream;
@@ -94,6 +98,7 @@ class Env
     std::unique_ptr<Clock> clock_;
     Events events_;
     Options options_;
+    Registry registry_;
     Interrupt interrupt_;
     Records records_;
     std::atomic<std::size_t> handles_{0};
