@@ -800,7 +800,7 @@ param atol out Entry `j` receives the absolute tolerance of variable `var[j]` or
 param rtol out Entry `j` receives its relative tolerance, or NaN when it holds none; skipped when null.
 return `BIYOS_OK` once the arrays are written.
 error BIYOS_ERR_BADARG `n` or `beg` is negative, `end` is less than `beg`, an index is not that of a variable or the range ends past the last variable.
-note It reads what the model holds. A NaN stands for the option, whose value the environment holds.
+note It reads what the model holds. A NaN stands for the option: the model's own value when it holds one, else the environment's.
 see BIYOS_setvartolsp
 since 0.1.0
 
@@ -1314,7 +1314,7 @@ param atol out Entry `j` receives the absolute tolerance of constraint `con[j]` 
 param rtol out Entry `j` receives its relative tolerance, or NaN when it holds none; skipped when null.
 return `BIYOS_OK` once the arrays are written.
 error BIYOS_ERR_BADARG `n` or `beg` is negative, `end` is less than `beg`, an index is not that of a constraint or the range ends past the last constraint.
-note It reads what the model holds. A NaN stands for the option, whose value the environment holds.
+note It reads what the model holds. A NaN stands for the option: the model's own value when it holds one, else the environment's.
 see BIYOS_setcontolsp
 since 0.1.0
 
@@ -2076,7 +2076,7 @@ param atol out Entry `j` receives the absolute tolerance of cone `cone[j]` or `b
 param rtol out Entry `j` receives its relative tolerance, or NaN when it holds none; skipped when null.
 return `BIYOS_OK` once the arrays are written.
 error BIYOS_ERR_BADARG `n` or `beg` is negative, `end` is less than `beg`, an index is not that of a cone or the range ends past the last cone.
-note It reads what the model holds. A NaN stands for the option, whose value the environment holds.
+note It reads what the model holds. A NaN stands for the option: the model's own value when it holds one, else the environment's.
 see BIYOS_setconetolsp
 since 0.1.0
 
@@ -2302,7 +2302,7 @@ param atol out Entry `j` receives the absolute tolerance of complement `ccon[j]`
 param rtol out Entry `j` receives its relative tolerance, or NaN when it holds none; skipped when null.
 return `BIYOS_OK` once the arrays are written.
 error BIYOS_ERR_BADARG `n` or `beg` is negative, `end` is less than `beg`, an index is not that of a complement or the range ends past the last complement.
-note It reads what the model holds. A NaN stands for the option, whose value the environment holds.
+note It reads what the model holds. A NaN stands for the option: the model's own value when it holds one, else the environment's.
 see BIYOS_setccontolsp
 since 0.1.0
 
