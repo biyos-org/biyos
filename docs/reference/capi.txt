@@ -1242,8 +1242,8 @@ see BIYOS_getnquadtermsp BIYOS_addquadterm
 since 0.1.0
 
 group constraints Constraints
-text A constraint `lb <= f(x) <= ub` bounds a function of the model. It holds the index of the function and two bounds, and several constraints may share a function. A constraint's bounds follow the rule of a continuous variable's: `BIYOS_INF` or `-BIYOS_INF` leaves that side unbounded, a lower bound of infinity, an upper bound of minus infinity and NaN are refused, and any other pair is kept as given, a lower bound above the upper one included. A constraint whose bounds are equal is an equality, and one whose bounds are both infinite is free.
-text A constraint may hold its own absolute and relative tolerance, each finite and at least 0, which stand for the options `feastol_abs` and `feastol_rel` for that constraint alone. It holds none until `BIYOS_setcontolsp` sets them, and `BIYOS_delcontolsp` returns it to the options. No call solves a model yet.
+text A constraint `lb <= f(x) <= ub` bounds a function of the model. It holds the index of the function and two bounds; several constraints may share a function. Its bounds follow the rule of a continuous variable's: `BIYOS_INF` or `-BIYOS_INF` leaves that side unbounded; a lower bound of infinity, an upper bound of minus infinity and NaN are refused; any other pair is kept as given, a lower bound above the upper one included. A constraint whose bounds are equal is an equality, and one whose bounds are both infinite is free.
+text A constraint may hold its own absolute and relative tolerance, each finite and at least 0, in place of the options `feastol_abs` and `feastol_rel` for that constraint alone. It holds none until `BIYOS_setcontolsp` sets them; `BIYOS_delcontolsp` returns it to the options. No call solves a model yet.
 
 function BIYOS_addcon
 summary Add constraints after the last one.
@@ -1361,7 +1361,7 @@ param end in In the `rg` form, one past the last constraint to delete.
 param n in In the `sp` form, the number of constraints to delete.
 param con in In the `sp` form, the constraints to delete, in any order; may be null when `n` is 0.
 param map out Receives one entry for each constraint the model held before the call: entry `i` is the new index of constraint `i`, or -1 when it is deleted; skipped when null.
-return `BIYOS_OK` once the constraints are deleted. The others keep their order, their data and their names, and are numbered from 0 again.
+return `BIYOS_OK` once the constraints are deleted. The others keep their order, data and names and are numbered from 0 again.
 error BIYOS_ERR_BADARG `n` or `beg` is negative, `end` is less than `beg`, an index is not that of a constraint, a constraint is listed more than once, with a message such as `invalid argument: argument 'con': constraint 1 is repeated`, or the range ends past the last constraint.
 note A deleted constraint's name and tolerances go with it. The functions the deleted constraints bounded stay in the model. Once the call succeeds, a pointer read earlier with `BIYOS_getconnamesp` is no longer valid.
 note The call sends the span `delete` from module `model` ([Events biyos sends](#sec-capi-sent)).
@@ -1378,7 +1378,7 @@ param con in In the `sp` form, the constraint of each entry; may be null when `n
 param name in The new name of each, which the model copies; may be null only when there are no entries, and no entry may be null.
 return `BIYOS_OK` once the names are set.
 error BIYOS_ERR_BADARG `n` or `beg` is negative, `end` is less than `beg`, an index is not that of a constraint, the range ends past the last constraint, an entry of `name` is null, or a name is empty or not well-formed UTF-8.
-note A constraint may appear more than once and several constraints may hold one name, as in `BIYOS_setvarnamesp`. Once the call succeeds, a pointer read earlier with `BIYOS_getconnamesp` for a constraint it lists is no longer valid.
+note A constraint may appear more than once, as in `BIYOS_setvarbndsp`. Once the call succeeds, a pointer read earlier with `BIYOS_getconnamesp` for a constraint it lists is no longer valid.
 see BIYOS_getconnamesp BIYOS_findcon BIYOS_delconnamesp
 since 0.1.0
 
@@ -1392,7 +1392,7 @@ param con in In the `sp` form, the constraint of each entry, in any order and an
 param name out Entry `j` receives the name of constraint `con[j]` or `beg + j`, or an empty string when it has none; skipped when null.
 return `BIYOS_OK` once the array is written.
 error BIYOS_ERR_BADARG `n` or `beg` is negative, `end` is less than `beg`, an index is not that of a constraint or the range ends past the last constraint.
-note Each pointer stays valid as in `BIYOS_getvarnamesp`: until a call that sets or removes names of constraints and lists that constraint succeeds, a call that deletes constraints succeeds, or the model is freed.
+note Each pointer stays valid as in `BIYOS_getvarnamesp`, for constraints.
 see BIYOS_setconnamesp BIYOS_findcon
 since 0.1.0
 
