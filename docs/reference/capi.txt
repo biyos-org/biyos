@@ -1649,7 +1649,7 @@ see BIYOS_setobjnamesp
 since 0.1.0
 
 group indicators Indicators
-text An indicator `x[v] = val => lb <= f(x) <= ub` switches a constraint on: when binary variable `v` takes the value `val`, 0 or 1, function `f` must lie within the bounds, and otherwise it is free. An indicator holds the index of its variable, its value, the index of its function and two bounds, numbered from 0 in a table of their own. Its bounds follow the rule of a constraint's, and its function stays shared, so one function may carry several indicators beside its constraints. The variable is binary while an indicator uses it: one that is not is refused, and a change of its kind is refused with `BIYOS_ERR_INUSE`.
+text An indicator `x[v] = val => lb <= f(x) <= ub` switches a constraint on: when binary variable `v` takes the value `val`, 0 or 1, function `f` must lie within the bounds; otherwise it is free. An indicator holds the index of its variable, its value, the index of its function and two bounds. Its bounds follow the rule of a constraint's. Its function stays shared, so one function may carry several indicators beside its constraints. The variable stays binary while an indicator uses it: one that is not is refused, and a change of its kind is refused with `BIYOS_ERR_INUSE`.
 
 function BIYOS_addind
 summary Add indicators after the last one.
@@ -1758,7 +1758,7 @@ param end in In the `rg` form, one past the last indicator to delete.
 param n in In the `sp` form, the number of indicators to delete.
 param ind in In the `sp` form, the indicators to delete, in any order; may be null when `n` is 0.
 param map out Receives one entry for each indicator the model held before the call: entry `i` is the new index of indicator `i`, or -1 when it is deleted; skipped when null.
-return `BIYOS_OK` once the indicators are deleted. The others keep their order, their data and their names, and are numbered from 0 again.
+return `BIYOS_OK` once the indicators are deleted. The others keep their order, data and names and are numbered from 0 again.
 error BIYOS_ERR_BADARG `n` or `beg` is negative, `end` is less than `beg`, an index is not that of an indicator, an indicator is listed more than once, with a message such as `invalid argument: argument 'ind': indicator 1 is repeated`, or the range ends past the last indicator.
 note A deleted indicator's name goes with it. The variables and functions the deleted indicators used stay in the model. Once the call succeeds, a pointer read earlier with `BIYOS_getindnamesp` is no longer valid.
 note The call sends the span `delete` from module `model` ([Events biyos sends](#sec-capi-sent)).
@@ -1775,7 +1775,7 @@ param ind in In the `sp` form, the indicator of each entry; may be null when `n`
 param name in The new name of each, which the model copies; may be null only when there are no entries, and no entry may be null.
 return `BIYOS_OK` once the names are set.
 error BIYOS_ERR_BADARG `n` or `beg` is negative, `end` is less than `beg`, an index is not that of an indicator, the range ends past the last indicator, an entry of `name` is null, or a name is empty or not well-formed UTF-8.
-note An indicator may appear more than once and several indicators may hold one name, as in `BIYOS_setvarnamesp`. Once the call succeeds, a pointer read earlier with `BIYOS_getindnamesp` for an indicator it lists is no longer valid.
+note An indicator may appear more than once, as in `BIYOS_setvarbndsp`. Once the call succeeds, a pointer read earlier with `BIYOS_getindnamesp` for an indicator it lists is no longer valid.
 see BIYOS_getindnamesp BIYOS_findind BIYOS_delindnamesp
 since 0.1.0
 
@@ -1789,7 +1789,7 @@ param ind in In the `sp` form, the indicator of each entry, in any order and any
 param name out Entry `j` receives the name of indicator `ind[j]` or `beg + j`, or an empty string when it has none; skipped when null.
 return `BIYOS_OK` once the array is written.
 error BIYOS_ERR_BADARG `n` or `beg` is negative, `end` is less than `beg`, an index is not that of an indicator or the range ends past the last indicator.
-note Each pointer stays valid as in `BIYOS_getvarnamesp`: until a call that sets or removes names of indicators and lists that indicator succeeds, a call that deletes indicators succeeds, or the model is freed.
+note Each pointer stays valid as in `BIYOS_getvarnamesp`, for indicators.
 see BIYOS_setindnamesp BIYOS_findind
 since 0.1.0
 
