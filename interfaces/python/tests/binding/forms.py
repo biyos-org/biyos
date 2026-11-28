@@ -6,6 +6,7 @@ from biyos import (
     Complements,
     ConeKind,
     Cones,
+    Constraint,
     Constraints,
     Function,
     Functions,
@@ -188,6 +189,8 @@ def functions(mdl: Model) -> None:
 
 
 def constraints(mdl: Model) -> None:
+    assert_type(mdl.addcon(one, real, real), Constraint)
+    assert_type(mdl.addcon(flat, reals, reals), Constraints)
     mdl.setconbnd(one, real, real)
     mdl.setconbnd(flat, reals, reals)
     mdl.setcontol(one, atol=real)
@@ -210,12 +213,14 @@ def constraints(mdl: Model) -> None:
 
 
 def expressions(mdl: Model, x: Variables) -> None:
-    assert_type(mdl.addcon(x[0] * x[1], reals, reals), Constraints)
-    assert_type(mdl.addcon(x[0], ub=reals), Constraints)
+    assert_type(mdl.addcon(x[0] * x[1], real, real), Constraint)
+    assert_type(mdl.addcon(x[0], ub=real), Constraint)
     assert_type(mdl.addcon([x[0] * x[1], x[1] * x[1]], reals), Constraints)
     assert_type(mdl.addcon([x[0], x[1]], ub=reals), Constraints)
-    assert_type(mdl.addcon(x[0] <= real), Constraints)
-    mdl.addcon(x[0] * x[1], real, real)  # type: ignore[arg-type]
+    assert_type(mdl.addcon(x[0] <= real), Constraint)
+    assert_type(mdl.addcon([x[0] <= real]), Constraints)
+    mdl.addcon(x[0] * x[1], reals, reals)  # type: ignore[call-overload]
+    mdl.addcon([x[0]], real)  # type: ignore[call-overload]
 
 
 def objectives(mdl: Model) -> None:

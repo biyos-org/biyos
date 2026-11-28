@@ -2778,24 +2778,41 @@ class Model:
         self._callbacks.deleted(renumbered)
         return renumbered
 
+    @overload
     def addcon(
         self,
-        fun: Sequence[Index | Function]
-        | Functions
+        fun: One[Function] | Expression | Variable | Comparison | Condition,
+        lb: Real | None = None,
+        ub: Real | None = None,
+    ) -> Constraint: ...
+
+    @overload
+    def addcon(
+        self,
+        fun: Many[Function, Functions]
+        | Sequence[Expression | Variable]
+        | Sequence[Comparison | Condition],
+        lb: Sequence[Real] | None = None,
+        ub: Sequence[Real] | None = None,
+    ) -> Constraints: ...
+
+    def addcon(
+        self,
+        fun: Selection[Function, Functions]
         | Expression
         | Variable
         | Sequence[Expression | Variable]
         | Comparison
         | Condition
         | Sequence[Comparison | Condition],
-        lb: Sequence[Real] | None = None,
-        ub: Sequence[Real] | None = None,
-    ) -> Constraints:
+        lb: Real | Sequence[Real] | None = None,
+        ub: Real | Sequence[Real] | None = None,
+    ) -> Constraint | Constraints:
         """Add constraints after the last one, one for each function given.
 
         Each expression or variable, alone or in a list, adds a function holding
-        it, which ``lb`` and ``ub`` bound: ``addcon(x[0] * x[1], [0], [3])``
-        keeps the product between 0 and 3, which no single comparison can say.
+        it, which ``lb`` and ``ub`` bound: ``addcon(x[0] * x[1], 0, 3)`` keeps
+        the product between 0 and 3, which no single comparison can say.
         Each comparison, alone or in a list, adds a function the same way,
         bounded as the comparison says. A condition is a logical constraint: its
         function holds the condition, valued 0 or 1, with bounds 1 and 1. Every
@@ -2809,7 +2826,9 @@ class Model:
         fun
             The function each new constraint bounds, expressions such as
             ``x[0] * x[1]``, or comparisons and conditions such as
-            ``x[0] * x[1] <= 3`` and ``(x[0] <= 1) | (x[1] >= 2)``.
+            ``x[0] * x[1] <= 3`` and ``(x[0] <= 1) | (x[1] >= 2)``. With one
+            index, view, expression, variable, comparison or condition, each
+            other argument is a scalar.
         lb, ub
             The bounds of each, unbounded by default. None with comparisons
             and conditions.
@@ -2817,7 +2836,7 @@ class Model:
         Returns
         -------
         cons
-            The new constraints.
+            The new constraints, or the new constraint for one function.
 
         Raises
         ------
@@ -2834,17 +2853,20 @@ class Model:
         --------
         BIYOS_addcon
         """
+        one, n = counted(fun)
         cons = given(fun, Logical, "a comparison or a condition")
         if cons is not None:
-            return self._compared(cons, lb, ub)
+            block = self._compared(cons, lb, ub)
+            return block[0] if one else block
         trees = given(fun, Operand, "an expression")
-        funs = cast("Sequence[Index | Function] | Functions", fun)
-        n = len(funs) if trees is None else len(trees)
-        bounds = (doubles("lb", lb, n), doubles("ub", ub, n))
+        funs = cast("Selection[Function, Functions]", fun)
+        bounds = (doubles("lb", lb, n, one), doubles("ub", ub, n, one))
         if trees is not None:
-            funs = attached(self, trees, {})
-        idx = indices_of(self, Functions, "fun", funs, n)
-        return self._added(Constraints, lib.BIYOS_addcon, n, idx, *bounds)
+            added = attached(self, trees, {})
+            funs = added[0] if one else added
+        idx = indices_of(self, Functions, "fun", funs, n, one)
+        block = self._added(Constraints, lib.BIYOS_addcon, n, idx, *bounds)
+        return block[0] if one else block
 
     @overload
     def setconbnd(
@@ -5676,8 +5698,8 @@ class Model:
     def _compared(
         self,
         cons: list[Logical],
-        lb: Sequence[Real] | None,
-        ub: Sequence[Real] | None,
+        lb: Real | Sequence[Real] | None,
+        ub: Real | Sequence[Real] | None,
     ) -> Constraints:
         if lb is not None or ub is not None:
             raise TypeError("lb and ub come from the comparisons")

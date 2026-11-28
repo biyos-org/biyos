@@ -68,6 +68,26 @@ def test_block(model):
     assert len(model.addcon([])) == 0
 
 
+def test_one(model):
+    f = model.addfun(1)
+    c = model.addcon(1, -1.0, 2.0)
+    d = model.addcon(f[0], ub=3.0)
+    model.addcon([1, f[0]], [-1.0, -biyos.inf], [2.0, 3.0])
+    assert type(c) is biyos.Constraint
+    assert [index(c), index(d)] == [0, 1]
+    assert indexed(model.getcon([0, 1])) == indexed(model.getcon([2, 3]))
+
+
+def test_one_list(model):
+    with pytest.raises(TypeError, match="^lb must be one value, not list"):
+        model.addcon(1, [0.0])
+    with pytest.raises(TypeError, match="^ub must be one value, not tuple"):
+        model.addcon(1, ub=(0.0,))
+    with pytest.raises(TypeError, match="^fun must be an int, not float"):
+        model.addcon(1.0)
+    assert model.getncon() == 0
+
+
 def test_range(model):
     add_sample(model)
     assert indexed(model.getcon(range(1, 3))) == ([0, 1], LOWER[1:], UPPER[1:])
@@ -326,24 +346,24 @@ def x(model):
 
 
 def test_condition(model, x):
-    cons = model.addcon((x[0] <= 1) | (x[1] >= 2))
-    funs, lb, ub = model.getcon(cons)
-    assert (lb, ub) == ([1.0], [1.0])
-    assert model.getexpr(funs) == (
+    con = model.addcon((x[0] <= 1) | (x[1] >= 2))
+    fun, lb, ub = model.getcon(con)
+    assert (lb, ub) == (1.0, 1.0)
+    assert model.getexpr([fun]) == (
         [7],
         [VAR, CONST, Operator.LESS_EQUAL, VAR, CONST, Operator.GREATER_EQUAL]
         + [Operator.OR],
         [0, 0, 2, 1, 0, 2, 2],
         [1.0, 2.0],
     )
-    assert indexed(model.getrlinterm(funs)) == ([], [], [])
-    assert model.getcst(funs) == [0.0]
+    assert indexed(model.getrlinterm([fun])) == ([], [], [])
+    assert model.getcst(fun) == 0.0
 
 
 def test_negated(model, x):
-    cons = model.addcon(~(x[0] == x[1]))
-    funs = model.getcon(cons)[0]
-    assert model.getexpr(funs) == (
+    con = model.addcon(~(x[0] == x[1]))
+    fun = model.getcon(con)[0]
+    assert model.getexpr([fun]) == (
         [4],
         [VAR, VAR, Operator.EQUAL, Operator.NOT],
         [0, 1, 2, 1],
@@ -368,8 +388,8 @@ def test_conditions(model, x):
 
 def test_repeated(model, x):
     a = x[0] <= 1
-    cons = model.addcon(a | ~a)
-    code = model.getexpr(model.getcon(cons)[0])[1]
+    con = model.addcon(a | ~a)
+    code = model.getexpr([model.getcon(con)[0]])[1]
     assert code.count(Operator.LESS_EQUAL) == 1
     assert code[-2:] == [Operator.NOT, Operator.OR]
 
@@ -387,15 +407,15 @@ def test_deep(model, x):
     cond = x[0] <= 0
     for _ in range(10**4):
         cond = cond & (x[1] <= 0)
-    cons = model.addcon(cond)
-    code = model.getexpr(model.getcon(cons)[0])[1]
+    con = model.addcon(cond)
+    code = model.getexpr([model.getcon(con)[0]])[1]
     assert code.count(Operator.AND) == 10**4
 
 
 def test_strict_condition(model, x):
-    cons = model.addcon((x[0] < 1) | (x[1] != x[2]) | ~(x[2] > 0))
-    funs = model.getcon(cons)[0]
-    assert model.getexpr(funs)[1] == [
+    con = model.addcon((x[0] < 1) | (x[1] != x[2]) | ~(x[2] > 0))
+    fun = model.getcon(con)[0]
+    assert model.getexpr([fun])[1] == [
         VAR,
         CONST,
         Operator.LESS,
@@ -449,7 +469,7 @@ def test_infinite(model, x, cond):
 
 def test_condition_bounds(model, x):
     with pytest.raises(TypeError, match="lb and ub come from"):
-        model.addcon((x[0] <= 1) | (x[1] <= 1), lb=[0.0])
+        model.addcon((x[0] <= 1) | (x[1] <= 1), lb=0.0)
     with pytest.raises(TypeError, match="fun.1. is int, not a comparison"):
         model.addcon([~(x[0] <= 1), 0])
     assert model.getncon() == 0
