@@ -187,6 +187,11 @@ biyos_add_test(test_io
 target_include_directories(test_io PRIVATE io/mps/utils io/native/utils io/nl/utils model/utils utils)
 target_link_libraries(test_io PRIVATE biyos_internal)
 
+biyos_add_test(test_linalg
+    linalg/test_pattern.cpp)
+target_include_directories(test_linalg PRIVATE linalg/utils model/utils)
+target_link_libraries(test_linalg PRIVATE biyos_internal)
+
 biyos_add_test(test_capi
     capi/bricks/test_bricks.cpp
     capi/bricks/test_tally.cpp
