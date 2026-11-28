@@ -1,3 +1,5 @@
+from operator import index
+
 import pytest
 
 import biyos
@@ -44,13 +46,13 @@ def by_hand(env, code, arg, val):
         return records(model, funs)
 
 
-def objective(model, objs):
-    return model.getobj(objs)[0].indices()
+def objective(model, obj):
+    return [index(model.getobj(obj)[0])]
 
 
 def test_acceptance(model, x):
-    objs = model.addobj(x[0] + x[1] + x[2] ** 2 + biyos.log(x[3]))
-    funs = objective(model, objs)
+    obj = model.addobj(x[0] + x[1] + x[2] ** 2 + biyos.log(x[3]))
+    funs = objective(model, obj)
     assert indexed(model.getrlinterm(funs)) == ([0, 0], [0, 1], [1.0, 1.0])
     assert indexed(model.getquadterm(funs)) == ([0], [2], [2], [1.0])
     cnt, code, arg, val = model.getexpr(funs)
@@ -81,9 +83,9 @@ UNARY = [
 
 @pytest.mark.parametrize(("function", "op"), UNARY)
 def test_unary(env, model, x, function, op):
-    objs = model.addobj(function(x[0]))
+    obj = model.addobj(function(x[0]))
     expected = by_hand(env, [VAR, op], [0, 1], [])
-    assert records(model, objective(model, objs)) == expected
+    assert records(model, objective(model, obj)) == expected
 
 
 def sum_of(x):
@@ -166,14 +168,14 @@ OTHERS = [
 
 @pytest.mark.parametrize(("build", "code", "arg", "val"), OTHERS)
 def test_operator(env, model, x, build, code, arg, val):
-    objs = model.addobj(build(x))
+    obj = model.addobj(build(x))
     expected = by_hand(env, code, arg, val)
-    assert records(model, objective(model, objs)) == expected
+    assert records(model, objective(model, obj)) == expected
 
 
 def test_atan2(env, model, x):
-    objs = model.addobj(biyos.atan2(x[1], x[0]))
-    funs = objective(model, objs)
+    obj = model.addobj(biyos.atan2(x[1], x[0]))
+    funs = objective(model, obj)
     code = [VAR, VAR, Operator.ATAN2]
     assert model.getexpr(funs) == ([3], code, [1, 0, 2], [])
     assert records(model, funs) == by_hand(env, code, [1, 0, 2], [])
@@ -181,15 +183,15 @@ def test_atan2(env, model, x):
 
 def test_shared(model, x):
     s = x[0] * x[1]
-    objs = model.addobj(biyos.exp(s) * biyos.sin(s))
-    code = model.getexpr(objective(model, objs))[1]
+    obj = model.addobj(biyos.exp(s) * biyos.sin(s))
+    code = model.getexpr(objective(model, obj))[1]
     assert code.count(Operator.KEEP) == 1
     assert code.count(Operator.REFERENCE) == 1
 
 
 def test_variable(model, x):
-    objs = model.addobj(x[2])
-    funs = objective(model, objs)
+    obj = model.addobj(x[2])
+    funs = objective(model, obj)
     assert indexed(model.getrlinterm(funs)) == ([0], [2], [1.0])
     assert model.getexpr(funs) == ([1], [CONST], [0], [0.0])
 
@@ -212,9 +214,10 @@ def test_lengths(model, x):
 
 
 def test_functions(model, x):
-    funs = model.addfun(1)
-    objs = model.addobj(funs)
-    assert objective(model, objs) == [0]
+    fun = model.addfun()
+    obj = model.addobj(fun)
+    assert type(obj) is biyos.Objective
+    assert objective(model, obj) == [0]
     assert model.getnfun() == 1
 
 

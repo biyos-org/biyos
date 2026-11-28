@@ -12,6 +12,7 @@ from biyos import (
     Functions,
     Indicators,
     Model,
+    Objective,
     Objectives,
     ObjectiveSense,
     SpecialOrderedSetKind,
@@ -223,8 +224,12 @@ def expressions(mdl: Model, x: Variables) -> None:
     mdl.addcon([x[0]], real)  # type: ignore[call-overload]
 
 
-def objectives(mdl: Model) -> None:
+def objectives(mdl: Model, x: Variables) -> None:
     sense = ObjectiveSense.MAXIMIZE
+    assert_type(mdl.addobj(one, sense, 2, real), Objective)
+    assert_type(mdl.addobj(x[0] * x[1], coef=real), Objective)
+    assert_type(mdl.addobj(flat, [sense, sense]), Objectives)
+    assert_type(mdl.addobj([x[0], x[1]], coef=reals), Objectives)
     mdl.setobjsense(one, sense)
     mdl.setobjsense(flat, [sense, sense])
     mdl.setobjprio(one, 2)
@@ -259,6 +264,8 @@ def objectives(mdl: Model) -> None:
     mdl.setobjtol(one, reals)  # type: ignore[call-overload]
     mdl.setobjtol(flat, real)  # type: ignore[call-overload]
     mdl.setobjname(one, names)  # type: ignore[call-overload]
+    mdl.addobj(one, [sense])  # type: ignore[call-overload]
+    mdl.addobj(flat, coef=real)  # type: ignore[call-overload]
 
 
 def indicators(mdl: Model) -> None:

@@ -2859,12 +2859,8 @@ class Model:
             block = self._compared(cons, lb, ub)
             return block[0] if one else block
         trees = given(fun, Operand, "an expression")
-        funs = cast("Selection[Function, Functions]", fun)
         bounds = (doubles("lb", lb, n, one), doubles("ub", ub, n, one))
-        if trees is not None:
-            added = attached(self, trees, {})
-            funs = added[0] if one else added
-        idx = indices_of(self, Functions, "fun", funs, n, one)
+        idx = self._attached(fun, trees, n, one)
         block = self._added(Constraints, lib.BIYOS_addcon, n, idx, *bounds)
         return block[0] if one else block
 
@@ -3236,17 +3232,34 @@ class Model:
         """
         return self._delete("BIYOS_delcon", Constraints, con)
 
+    @overload
     def addobj(
         self,
-        fun: Sequence[Index | Function]
-        | Functions
-        | Expression
-        | Variable
-        | Sequence[Expression | Variable],
+        fun: One[Function] | Expression | Variable,
+        sense: ObjectiveSense | None = None,
+        prio: int | None = None,
+        coef: Real | None = None,
+    ) -> Objective: ...
+
+    @overload
+    def addobj(
+        self,
+        fun: Many[Function, Functions] | Sequence[Expression | Variable],
         sense: Sequence[ObjectiveSense] | None = None,
         prio: Sequence[int] | None = None,
         coef: Sequence[Real] | None = None,
-    ) -> Objectives:
+    ) -> Objectives: ...
+
+    def addobj(
+        self,
+        fun: Selection[Function, Functions]
+        | Expression
+        | Variable
+        | Sequence[Expression | Variable],
+        sense: ObjectiveSense | Sequence[ObjectiveSense] | None = None,
+        prio: int | Sequence[int] | None = None,
+        coef: Real | Sequence[Real] | None = None,
+    ) -> Objective | Objectives:
         """Add objectives after the last one, one for each function given.
 
         The objectives are optimized in stages, one for each priority, the
@@ -3263,7 +3276,9 @@ class Model:
         ----------
         fun
             The function each new objective optimizes, or expressions such
-            as ``x[0] + biyos.exp(x[1])``.
+            as ``x[0] + biyos.exp(x[1])``. With one index, view, expression
+            or variable, each other argument is a scalar, as in
+            ``addobj(x[0] + x[1], ObjectiveSense.MAXIMIZE)``.
         sense
             Whether each is minimized or maximized, minimized by default.
         prio
@@ -3278,7 +3293,7 @@ class Model:
         Returns
         -------
         objs
-            The new objectives.
+            The new objectives, or the new objective for one function.
 
         Raises
         ------
@@ -3292,18 +3307,16 @@ class Model:
         --------
         BIYOS_addobj
         """
+        one, n = counted(fun)
         trees = given(fun, Operand, "an expression")
-        funs = cast("Sequence[Index | Function] | Functions", fun)
-        n = len(funs) if trees is None else len(trees)
         arrays = (
-            ints("sense", sense, n),
-            ints("prio", prio, n),
-            doubles("coef", coef, n),
+            ints("sense", sense, n, one),
+            ints("prio", prio, n, one),
+            doubles("coef", coef, n, one),
         )
-        if trees is not None:
-            funs = attached(self, trees, {})
-        idx = indices_of(self, Functions, "fun", funs, n)
-        return self._added(Objectives, lib.BIYOS_addobj, n, idx, *arrays)
+        idx = self._attached(fun, trees, n, one)
+        block = self._added(Objectives, lib.BIYOS_addobj, n, idx, *arrays)
+        return block[0] if one else block
 
     @overload
     def setobjsense(
@@ -5708,6 +5721,19 @@ class Model:
         bodies, lower, upper = zip(*rows)
         funs = attached(self, bodies, made)
         return self.addcon(funs, lower, upper)
+
+    def _attached(
+        self,
+        fun: object,
+        trees: list[Operand] | None,
+        n: Index,
+        one: bool,
+    ) -> Array[c_index] | None:
+        funs = cast("Selection[Function, Functions]", fun)
+        if trees is not None:
+            added = attached(self, trees, {})
+            funs = added[0] if one else added
+        return indices_of(self, Functions, "fun", funs, n, one)
 
     def _peer(self, name: str, value: object) -> "Model":
         if not isinstance(value, Model):
