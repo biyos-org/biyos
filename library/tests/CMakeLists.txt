@@ -188,6 +188,7 @@ target_include_directories(test_io PRIVATE io/mps/utils io/native/utils io/nl/ut
 target_link_libraries(test_io PRIVATE biyos_internal)
 
 biyos_add_test(test_capi
+    capi/bricks/test_bricks.cpp
     capi/env/events/test_events.cpp
     capi/env/events/test_format.cpp
     capi/env/events/test_spans.cpp
@@ -229,7 +230,9 @@ biyos_add_test(test_capi
     capi/records/test_objectives.cpp
     capi/records/test_ranges.cpp
     capi/records/test_special_ordered_sets.cpp
-    capi/utils/sample.cpp)
+    capi/utils/sample.cpp
+    capi/utils/tally_table.cpp
+    utils/tally.cpp)
 target_include_directories(test_capi PRIVATE capi/utils io/nl/utils utils)
 target_link_libraries(test_capi PRIVATE biyos::biyos biyos_internal)
 
