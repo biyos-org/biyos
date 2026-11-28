@@ -3797,14 +3797,34 @@ class Model:
         """
         return self._delete("BIYOS_delobj", Objectives, obj)
 
+    @overload
     def addind(
         self,
-        var: Sequence[Index | Variable] | Variables,
+        var: One[Variable],
+        val: int,
+        fun: One[Function],
+        lb: Real | None = None,
+        ub: Real | None = None,
+    ) -> Indicator: ...
+
+    @overload
+    def addind(
+        self,
+        var: Many[Variable, Variables],
         val: Sequence[int],
-        fun: Sequence[Index | Function] | Functions,
+        fun: Many[Function, Functions],
         lb: Sequence[Real] | None = None,
         ub: Sequence[Real] | None = None,
-    ) -> Indicators:
+    ) -> Indicators: ...
+
+    def addind(
+        self,
+        var: Selection[Variable, Variables],
+        val: int | Sequence[int],
+        fun: Selection[Function, Functions],
+        lb: Real | Sequence[Real] | None = None,
+        ub: Real | Sequence[Real] | None = None,
+    ) -> Indicator | Indicators:
         """Add indicators after the last one, one for each variable given.
 
         An indicator bounds a function while a binary variable takes a
@@ -3815,7 +3835,9 @@ class Model:
         Parameters
         ----------
         var
-            The binary variable that switches each new indicator on.
+            The binary variable that switches each new indicator on. With one
+            index or view, each other argument is a scalar, as in
+            ``addind(x[0], 1, 0, ub=5.0)``.
         val
             The value of each variable that switches its indicator on, 0 or
             1, as many as ``var``.
@@ -3827,21 +3849,22 @@ class Model:
         Returns
         -------
         inds
-            The new indicators.
+            The new indicators, or the new indicator for one variable.
 
         See Also
         --------
         BIYOS_addind
         """
-        n = len(var)
+        one, n = counted(var)
         arrays = (
-            indices_of(self, Variables, "var", var, n),
-            ints("val", val, n),
-            indices_of(self, Functions, "fun", fun, n),
-            doubles("lb", lb, n),
-            doubles("ub", ub, n),
+            indices_of(self, Variables, "var", var, n, one),
+            ints("val", val, n, one),
+            indices_of(self, Functions, "fun", fun, n, one),
+            doubles("lb", lb, n, one),
+            doubles("ub", ub, n, one),
         )
-        return self._added(Indicators, lib.BIYOS_addind, n, *arrays)
+        block = self._added(Indicators, lib.BIYOS_addind, n, *arrays)
+        return block[0] if one else block
 
     @overload
     def setindbnd(

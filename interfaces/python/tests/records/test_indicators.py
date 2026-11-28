@@ -49,6 +49,27 @@ def test_add(model):
     assert len(model.addind([], [], [])) == 0
 
 
+def test_one(model):
+    x = model.addvar(knd=BINARY)
+    f = model.addfun(1)
+    i = model.addind(0, 1, 1, ub=4.0)
+    j = model.addind(x, 0, f[0], 1.0, 2.0)
+    model.addind([0, x], [1, 0], [1, f[0]], [-biyos.inf, 1.0], [4.0, 2.0])
+    assert type(i) is biyos.Indicator
+    assert [index(i), index(j)] == [0, 1]
+    assert indexed(model.getind([0, 1])) == indexed(model.getind([2, 3]))
+
+
+def test_one_list(model):
+    with pytest.raises(TypeError, match="^val must be one value, not list"):
+        model.addind(0, [1], 1)
+    with pytest.raises(TypeError, match="^fun must be one value, not list"):
+        model.addind(0, 1, [1])
+    with pytest.raises(TypeError, match="^lb must be one value, not list"):
+        model.addind(0, 1, 1, [0.0])
+    assert model.getnind() == 0
+
+
 def test_range(model):
     add_sample(model)
     found = indexed(model.getind(range(1, 3)))

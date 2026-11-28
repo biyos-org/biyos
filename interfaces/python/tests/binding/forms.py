@@ -10,6 +10,7 @@ from biyos import (
     Constraints,
     Function,
     Functions,
+    Indicator,
     Indicators,
     Model,
     Objective,
@@ -269,6 +270,8 @@ def objectives(mdl: Model, x: Variables) -> None:
 
 
 def indicators(mdl: Model) -> None:
+    assert_type(mdl.addind(one, 1, one, real, real), Indicator)
+    assert_type(mdl.addind(flat, [1, 0], flat, ub=reals), Indicators)
     mdl.setindbnd(one, real, real)
     mdl.setindbnd(flat, reals, reals)
     mdl.setindvar(one, one, 1)
@@ -294,6 +297,8 @@ def indicators(mdl: Model) -> None:
     mdl.setindvar(one, val=[0])  # type: ignore[call-overload]
     mdl.setindvar(flat, val=0)  # type: ignore[call-overload]
     mdl.setindname(one, names)  # type: ignore[call-overload]
+    mdl.addind(one, [1], one)  # type: ignore[call-overload]
+    mdl.addind(flat, [1, 0], flat, real)  # type: ignore[call-overload]
 
 
 def others(mdl: Model) -> None:
