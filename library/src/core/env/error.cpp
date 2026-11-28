@@ -28,6 +28,8 @@ std::string_view kind_name(ErrorKind kind) noexcept
         return "in use";
     case ErrorKind::Callback:
         return "callback";
+    case ErrorKind::Brick:
+        return "brick";
     case ErrorKind::NoMemory:
         return "out of memory";
     case ErrorKind::FileAccess:

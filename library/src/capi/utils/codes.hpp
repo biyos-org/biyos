@@ -22,6 +22,8 @@ inline BIYOS_status status_of(ErrorKind kind) noexcept
         return BIYOS_ERR_INUSE;
     case ErrorKind::Callback:
         return BIYOS_ERR_CALLBACK;
+    case ErrorKind::Brick:
+        return BIYOS_ERR_BRICK;
     case ErrorKind::NoMemory:
         return BIYOS_ERR_NOMEMORY;
     case ErrorKind::FileAccess:

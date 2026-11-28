@@ -52,6 +52,13 @@ TEST(ErrorTest, Callback)
     EXPECT_STREQ(error.what(), "callback: callback 1: returned -2");
 }
 
+TEST(ErrorTest, Brick)
+{
+    const Error error(ErrorKind::Brick, "tally brick 'user'", "count returned -2");
+    EXPECT_EQ(error.kind(), ErrorKind::Brick);
+    EXPECT_STREQ(error.what(), "brick: tally brick 'user': count returned -2");
+}
+
 TEST(ErrorTest, NoMemory)
 {
     const Error error(ErrorKind::NoMemory, "workspace", "needs 3 GB");

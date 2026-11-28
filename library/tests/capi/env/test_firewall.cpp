@@ -64,6 +64,7 @@ constexpr std::array kCodes{
     Code{.kind = ErrorKind::Busy, .status = BIYOS_ERR_BUSY},
     Code{.kind = ErrorKind::InUse, .status = BIYOS_ERR_INUSE},
     Code{.kind = ErrorKind::Callback, .status = BIYOS_ERR_CALLBACK},
+    Code{.kind = ErrorKind::Brick, .status = BIYOS_ERR_BRICK},
     Code{.kind = ErrorKind::NoMemory, .status = BIYOS_ERR_NOMEMORY},
     Code{.kind = ErrorKind::FileAccess, .status = BIYOS_ERR_FILEIO},
     Code{.kind = ErrorKind::Internal, .status = BIYOS_ERR_INTERNAL},
