@@ -23,7 +23,7 @@ def build(model):
         sense=[ObjectiveSense.MINIMIZE, ObjectiveSense.MAXIMIZE],
         prio=[0, 1],
     )
-    model.setobjtol([o[0]], atol=[0.5])
+    model.setobjtol(o[0], atol=0.5)
     return x, f
 
 

@@ -53,7 +53,7 @@ static BIYOS_status objectives(BIYOS_model *mdl)
     const BIYOS_index fun[] = {2, 0};
     const BIYOS_int sense[] = {BIYOS_OBJSENSE_MIN, BIYOS_OBJSENSE_MAX};
     const BIYOS_int prio[] = {0, 1};
-    const BIYOS_real atol[] = {0.5};
+    const BIYOS_real atol = 0.5;
     BIYOS_index pos = 0;
     BIYOS_status status =
         BIYOS_addobj(mdl, 2, fun, sense, prio, NULL, &pos);
@@ -61,7 +61,7 @@ static BIYOS_status objectives(BIYOS_model *mdl)
     {
         return status;
     }
-    return BIYOS_setobjtolsp(mdl, 1, &pos, atol, NULL);
+    return BIYOS_setobjtolsp(mdl, 1, &pos, &atol, NULL);
 }
 
 static int build(BIYOS_model *mdl)
