@@ -59,7 +59,7 @@ model.addlinterm(0, 1, 1.0)
 model.addclinterm(x[2], [f[0], f[1]], [1.0, 2.0])
 ```
 
-## Expressions {#sec-python-expressions}
+## Expressions {#sec-python-expr}
 
 Arithmetic on variable views builds an `Expression`, a tree that computes nothing. `biyos.exp`, `biyos.log` and the other functions of `biyos` give the operators of [Expressions](#sec-model-expressions). `biyos.max` and `biyos.min` stay out of `__all__`, so `from biyos import *` leaves the builtins alone. Dividing by a number multiplies by its inverse, so `x[0] / 10` holds the weight `0.1`, which may differ in the last bit from the quotient written. `repr` writes an expression as its formula, such as `x[0]**2 + 3*x[1]`.
 
