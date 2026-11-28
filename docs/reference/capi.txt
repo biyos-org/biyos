@@ -1059,7 +1059,7 @@ see BIYOS_setfunnamesp
 since 0.1.0
 
 group linear Linear terms
-text A function is added with no linear terms, and three forms add them: `BIYOS_addlinterm` takes coordinates, the function, the variable and the coefficient of each term; `BIYOS_addrlintermsp` and `BIYOS_addclintermsp` take a list of functions or of variables with one count each; `BIYOS_addrlintermrg` and `BIYOS_addclintermrg` take a range with one count per record. Terms may come in any order and are kept sorted by variable; each must name a variable of the model, appear once in the function and have a finite coefficient. A term whose coefficient is 0 is kept.
+text A function is added with no linear terms. Three forms add them: `BIYOS_addlinterm` takes coordinates, the function, the variable and the coefficient of each term; `BIYOS_addrlintermsp` and `BIYOS_addclintermsp` take a list of functions or of variables with one count each; `BIYOS_addrlintermrg` and `BIYOS_addclintermrg` take a range with one count per record. Terms may come in any order and are kept sorted by variable. Each must name a variable of the model, appear once in the function and have a finite coefficient. A term whose coefficient is 0 is kept.
 
 function BIYOS_addlinterm
 summary Add linear terms to functions, as coordinates.
@@ -1071,8 +1071,8 @@ param coef in The coefficient of each term; may be null when `nnz` is 0.
 return `BIYOS_OK` once the terms are added.
 error BIYOS_ERR_BADARG `nnz` is negative, a function or a variable is not one of the model, a function and a variable appear together twice, or a coefficient, or its sum with the one held, is not finite.
 error BIYOS_ERR_NOMEMORY The model would hold more terms than any allocation can hold.
-note Term `k` adds `coef[k]` times variable `var[k]` to function `fun[k]`, and the terms may come in any order. A variable the function already holds adds its coefficient to the one held, so every call adds $a_j x_j$ to its functions and never replaces a term. A term whose coefficient is 0, given or summed, is kept. A refused call changes nothing.
-note A call that adds new terms moves the terms and offsets of every function from its lowest one on, so the terms of many functions are best added in one call.
+note Term `k` adds `coef[k]` times variable `var[k]` to function `fun[k]`. A variable the function already holds adds its coefficient to the one held, so a call adds $a_j x_j$ to its functions and never replaces a term. A term whose coefficient is 0, given or summed, is kept.
+note A call that adds new terms moves the terms and offsets of every function from its lowest one on, so add the terms of many functions in one call.
 see BIYOS_addrlintermsp BIYOS_addclintermsp BIYOS_getrlintermsp
 since 0.1.0
 
@@ -1089,7 +1089,7 @@ param coef in The coefficient of each term; not read when there are no terms.
 return `BIYOS_OK` once the terms are added.
 error BIYOS_ERR_BADARG `n` or `beg` is negative, `end` is less than `beg`, an index is not that of a function, the range ends past the last function, a count in `cnt` is negative or the counts add up past `INT64_MAX`, a variable is not one of the model or appears twice for a function in the call, or a coefficient, or its sum with the one held, is not finite.
 error BIYOS_ERR_NOMEMORY The model would hold more terms than any allocation can hold.
-note Entry `j` gains the `cnt[j]` terms that follow those of entry `j - 1`, entry `j` being function `fun[j]`, or `beg + j` in the `rg` form. A function listed twice gains the terms of both entries, which together name each variable once, as coordinates do. A variable the function already holds adds its coefficient to the one held, as in `BIYOS_addlinterm`. A refused call changes nothing.
+note Entry `j`, function `fun[j]` or `beg + j`, gains the `cnt[j]` terms that follow those of entry `j - 1`. A function listed twice gains the terms of both entries, which together name each variable once, as coordinates do. A variable the function already holds adds its coefficient to the one held, as in `BIYOS_addlinterm`.
 see BIYOS_addlinterm BIYOS_getrlintermsp
 since 0.1.0
 
@@ -1106,7 +1106,7 @@ param coef in The coefficient of each term; not read when there are no terms.
 return `BIYOS_OK` once the terms are added.
 error BIYOS_ERR_BADARG `n` or `beg` is negative, `end` is less than `beg`, an index is not that of a variable, the range ends past the last variable, a count in `cnt` is negative or the counts add up past `INT64_MAX`, a function is not one of the model or appears twice for a variable in the call, or a coefficient, or its sum with the one held, is not finite.
 error BIYOS_ERR_NOMEMORY The model would hold more terms than any allocation can hold.
-note Entry `j` enters the `cnt[j]` functions of `fun` that follow those of entry `j - 1`, entry `j` being variable `var[j]`, or `beg + j` in the `rg` form, so a variable added late joins the functions of existing constraints in one call. A variable listed twice enters the functions of both entries, which together name each function once. A variable a function already holds adds its coefficient to the one held. A refused call changes nothing.
+note Entry `j`, variable `var[j]` or `beg + j`, enters the `cnt[j]` functions of `fun` that follow those of entry `j - 1`, so a variable added late joins the functions of existing constraints in one call. A variable listed twice enters the functions of both entries, which together name each function once. A variable a function already holds adds its coefficient to the one held.
 see BIYOS_addlinterm BIYOS_getclintermsp
 since 0.1.0
 
@@ -1137,7 +1137,6 @@ param var out Receives the variable of each term, each function's sorted by vari
 param coef out Receives the coefficient of each term; skipped when null.
 return `BIYOS_OK` once the arrays are written, the `cnt[j]` terms of entry `j` following those of entry `j - 1`.
 error BIYOS_ERR_BADARG `n`, `beg` or `cap` is negative, `end` is less than `beg`, an index is not that of a function, the range ends past the last function, or `cap` is less than the number of terms `BIYOS_getnrlintermsp` gives.
-note A refused call writes nothing.
 see BIYOS_getnrlintermsp BIYOS_getclintermsp
 since 0.1.0
 
@@ -1169,7 +1168,7 @@ param fun out Receives the function of each term, each variable's sorted by func
 param coef out Receives the coefficient of each term; skipped when null.
 return `BIYOS_OK` once the arrays are written, the `cnt[j]` terms of entry `j` following those of entry `j - 1`.
 error BIYOS_ERR_BADARG `n`, `beg` or `cap` is negative, `end` is less than `beg`, an index is not that of a variable, the range ends past the last variable, or `cap` is less than the number of terms `BIYOS_getnclintermsp` gives.
-note The terms are those `BIYOS_getrlintermsp` reads, grouped by variable instead of by function. The model keeps no copy of them in this order, so each call reads the terms of every function. A refused call writes nothing.
+note The terms are those `BIYOS_getrlintermsp` reads, grouped by variable instead of by function. The model keeps no copy in this order, so each call reads the terms of every function.
 note The call sends the span `columns` from module `model` ([Events biyos sends](#sec-capi-sent)).
 see BIYOS_getnclintermsp BIYOS_getrlintermsp BIYOS_addclintermsp
 since 0.1.0
@@ -1239,7 +1238,6 @@ param var2 out Receives the second variable of each pair, never below the first;
 param coef out Receives the coefficient of each pair; skipped when null.
 return `BIYOS_OK` once the arrays are written, each function's pairs sorted, the `cnt[j]` terms of entry `j` following those of entry `j - 1`.
 error BIYOS_ERR_BADARG `n`, `beg` or `cap` is negative, `end` is less than `beg`, an index is not that of a function, the range ends past the last function, or `cap` is less than the number of terms `BIYOS_getnquadtermsp` gives.
-note A refused call writes nothing.
 see BIYOS_getnquadtermsp BIYOS_addquadterm
 since 0.1.0
 
@@ -2158,7 +2156,6 @@ param prmcnt out Receives `n` counts, `end - beg` in the `rg` form; skipped when
 param prm out Receives the parameters of each entry, in order; skipped when null.
 return `BIYOS_OK` once the arrays are written, the `prmcnt[j]` parameters of entry `j` following those of entry `j - 1` in `prm`.
 error BIYOS_ERR_BADARG `n`, `beg` or `cap` is negative, `end` is less than `beg`, an index is not that of a cone, the range ends past the last cone, or `cap` is less than the number of parameters `BIYOS_getnconeprmsp` gives.
-note A refused call writes nothing.
 see BIYOS_getnconeprmsp BIYOS_getconesp BIYOS_addcone
 since 0.1.0
 
@@ -2562,7 +2559,6 @@ error BIYOS_ERR_BADARG `n`, `beg`, `cap` or `valcap` is negative, `end` is less 
 note The expression of a function is the part that stayed in the graph once its constant, linear and quadratic terms were split off, which `BIYOS_getcstsp`, `BIYOS_getrlintermsp` and `BIYOS_getquadtermsp` read. A function with no expression reads as one `BIYOS_OP_CONST` entry with the value 0.
 note A node the expressions use more than once is written once, followed by `BIYOS_OP_KEEP`, and named again by `BIYOS_OP_REF`; so is a sum that is a term of a sum, and a product that is a factor of a product. No entry is `BIYOS_OP_NODE`, so `BIYOS_addexpr` adds the same expressions from these arrays to any model with at least as many variables that holds the same pwls under the same indices.
 note Attached to the functions read, the expressions split as they did, provided the model read added every expression before attaching any, attached each one and cleared no function. Otherwise a node shared with an expression no function holds may split differently.
-note A refused call writes nothing.
 see BIYOS_getnexprsp BIYOS_addexpr BIYOS_attachexprsp
 since 0.1.0
 
