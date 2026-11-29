@@ -164,6 +164,8 @@ add_library(biyos_internal STATIC
     linalg/sparse/matrix.cpp
     linalg/sparse/pattern.cpp
     linalg/sparse/permutation.cpp
+    linalg/symbolic/adjacency.cpp
+    linalg/symbolic/etree.cpp
     linalg/symbolic/forest.cpp
     model/compare/compare.cpp
     model/compare/fields.cpp
