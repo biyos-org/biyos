@@ -38,6 +38,7 @@ using biyos::linalg::Inertia;
 using biyos::linalg::inertia_of;
 using biyos::linalg::Ldl;
 using biyos::linalg::ldl_for;
+using biyos::linalg::reciprocal_condition;
 using biyos::linalg::solve;
 using biyos::linalg::work_length;
 using biyos::linalg::Workspace;
@@ -69,6 +70,11 @@ class LdlTest : public testing::Test
     bool close(Real a, Real b) const { return tolerances_.approx_equal(a, b); }
     void factor_into(const Block &a, Ldl &ldl, Workspace &work) { factor(a, ldl, work, timing_); }
     void solved(const Ldl &ldl, Block &b) { solve(ldl, b, timing_); }
+    Real estimate(const Ldl &ldl, Workspace &work)
+    {
+        return reciprocal_condition(ldl, work, timing_);
+    }
+    Real condition(const Block &a);
     void expect_solved(const Block &a);
     void expect_solved(const Block &a, const Ldl &ldl);
     std::int64_t timed(std::string_view name) const;
@@ -92,6 +98,13 @@ Inertia LdlTest::relative(const Block &a)
 {
     const Ldl ldl = factored(a);
     return inertia_of(ldl, kSmall * ldl.norm);
+}
+
+Real LdlTest::condition(const Block &a)
+{
+    const Ldl ldl = factored(a);
+    Workspace work = workspace_for(a.rows());
+    return estimate(ldl, work);
 }
 
 std::int64_t LdlTest::timed(std::string_view name) const
@@ -173,10 +186,11 @@ void LdlTest::expect_solved(const Block &a, const Ldl &ldl)
     }
 }
 
-std::string too_small(int reals, int columns)
+std::string too_small(int reals, int indices, int columns)
 {
-    return "invalid argument: ldl: workspace of " + std::to_string(reals) +
-           " reals is too small for " + std::to_string(columns) + " columns";
+    return "invalid argument: ldl: workspace of " + std::to_string(reals) + " reals and " +
+           std::to_string(indices) + " indices is too small for " + std::to_string(columns) +
+           " columns";
 }
 
 Block symmetric(Index n, std::initializer_list<Real> lower)
@@ -371,6 +385,20 @@ TEST_F(LdlTest, Sides)
     EXPECT_EQ(none.columns(), 2);
 }
 
+TEST_F(LdlTest, Condition)
+{
+    EXPECT_TRUE(close(condition(symmetric(2, {4.0, 0.0, 0x1p-10})), 0x1p-12));
+    EXPECT_TRUE(close(condition(symmetric(2, {0.0, 2.0, 0.0})), 1.0));
+    EXPECT_TRUE(close(condition(Block(0, 0)), 1.0));
+    EXPECT_TRUE(close(condition(symmetric(2, {1.0, 0.0, 0.0})), 0.0));
+    for (std::uint64_t seed = 1; seed <= kSeeds; ++seed)
+    {
+        const Real estimate = condition(indefinite(seed, kSizes).dense);
+        EXPECT_GT(estimate, kSmall);
+        EXPECT_LE(estimate, 1.0);
+    }
+}
+
 TEST_F(LdlTest, Blocked)
 {
     const Index n = kBlocked.primal + kBlocked.dual;
@@ -399,6 +427,7 @@ TEST_F(LdlTest, Reuse)
         factor_into(system.dense, ldl, work);
         EXPECT_EQ(inertia_of(ldl, 0.0), system.inertia);
         expect_solved(system.dense, ldl);
+        EXPECT_GT(estimate(ldl, work), kSmall);
     }
     const System small = quasidefinite(1, kSizes);
     factor_into(small.dense, ldl, work);
@@ -415,9 +444,10 @@ TEST_F(LdlTest, Reuse)
 TEST_F(LdlTest, Least)
 {
     Ldl ldl = ldl_for(2);
-    Workspace least{.reals = std::vector<Real>(2)};
+    Workspace least{.reals = std::vector<Real>(4), .indices = std::vector<Index>(2)};
     factor_into(symmetric(2, {4.0, 0.0, 0x1p-10}), ldl, least);
     EXPECT_EQ(inertia_of(ldl, 0.0), (Inertia{.positive = 2, .negative = 0, .zero = 0}));
+    EXPECT_TRUE(close(estimate(ldl, least), 0x1p-12));
 }
 
 TEST_F(LdlTest, Fresh)
@@ -431,6 +461,8 @@ TEST_F(LdlTest, Fresh)
     {
         EXPECT_FALSE(std::isfinite(b.at(i, 0))) << i;
     }
+    Workspace work = workspace_for(3);
+    EXPECT_TRUE(close(estimate(fresh, work), 0.0));
 }
 
 TEST_F(LdlTest, Timed)
@@ -440,6 +472,8 @@ TEST_F(LdlTest, Timed)
     Block b(1, 1);
     solved(factored(symmetric(1, {1.0})), b);
     EXPECT_EQ(timed("solve"), 1);
+    condition(symmetric(1, {1.0}));
+    EXPECT_EQ(timed("condition"), 1);
 }
 
 TEST_F(LdlTest, Refusal)
@@ -452,9 +486,14 @@ TEST_F(LdlTest, Refusal)
               "invalid argument: ldl: right side of 3 rows against 2 columns");
     Ldl two = ldl_for(2);
     Workspace none;
-    EXPECT_EQ(refusal([&] { factor_into(Block(2, 2), two, none); }), too_small(0, 2));
+    EXPECT_EQ(refusal([&] { factor_into(Block(2, 2), two, none); }), too_small(0, 0, 2));
+    EXPECT_EQ(refusal([&] { estimate(ldl, none); }), too_small(0, 0, 2));
     Ldl empty = ldl_for(0);
-    EXPECT_EQ(refusal([&] { factor_into(Block(0, 0), empty, none); }), too_small(0, 0));
+    EXPECT_EQ(refusal([&] { factor_into(Block(0, 0), empty, none); }), too_small(0, 0, 0));
+    Workspace few{.reals = std::vector<Real>(3), .indices = std::vector<Index>(2)};
+    EXPECT_EQ(refusal([&] { estimate(ldl, few); }), too_small(3, 2, 2));
+    Workspace narrow{.reals = std::vector<Real>(4), .indices = std::vector<Index>(1)};
+    EXPECT_EQ(refusal([&] { estimate(ldl, narrow); }), too_small(4, 1, 2));
 }
 
 TEST(LapackTest, Length)

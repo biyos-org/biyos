@@ -56,16 +56,17 @@ Index square(const Block &a)
 
 std::size_t reals_for(Index n)
 {
-    return (std::max)(to_size(n), std::size_t{1});
+    return (std::max)(2 * to_size(n), std::size_t{1});
 }
 
 void check_room(const Workspace &work, Index n)
 {
-    if (work.reals.size() < reals_for(n))
+    if (work.reals.size() < reals_for(n) || work.indices.size() < to_size(n))
     {
         refuse(ErrorKind::InvalidArgument,
-               "workspace of " + text_of(work.reals.size()) + " reals is too small for " +
-                   text_of(n) + " columns");
+               "workspace of " + text_of(work.reals.size()) + " reals and " +
+                   text_of(work.indices.size()) + " indices is too small for " + text_of(n) +
+                   " columns");
     }
 }
 
@@ -119,7 +120,7 @@ Ldl ldl_for(Index n)
 Workspace workspace_for(Index n)
 {
     const std::size_t reals = (std::max)(factor_size(n), reals_for(n));
-    return {.reals = std::vector<Real>(reals)};
+    return {.reals = std::vector<Real>(reals), .indices = std::vector<Index>(to_size(n))};
 }
 
 void factor(const Block &a, Ldl &ldl, Workspace &work, const Timing &timing)
@@ -162,6 +163,30 @@ void solve(const Ldl &ldl, Block &b, const Timing &timing)
               &info,
               1);
     check(info, "dsytrs_3");
+}
+
+Real reciprocal_condition(const Ldl &ldl, Workspace &work, const Timing &timing)
+{
+    const Timer timer(timing.stream, timing.tree, "linalg", "condition");
+    const Index n = ldl.factors.rows();
+    check_room(work, n);
+    const Index lda = leading(n);
+    Real rcond = 0.0;
+    Index info = 0;
+    dsycon_3_(&kLower,
+              &n,
+              ldl.factors.values().data(),
+              &lda,
+              ldl.subdiagonal.data(),
+              ldl.pivots.data(),
+              &ldl.norm,
+              &rcond,
+              work.reals.data(),
+              work.indices.data(),
+              &info,
+              1);
+    check(info, "dsycon_3");
+    return rcond;
 }
 
 }
