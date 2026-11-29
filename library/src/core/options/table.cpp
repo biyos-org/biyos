@@ -132,10 +132,18 @@ constexpr std::array kTable{
         .doc = "Relative tolerance of a comparison in an expression.",
         .versions = {.since = {0, 1, 0}},
     },
+    OptionSpec{
+        .id = Option::LinalgOrder,
+        .name = "linalg_order",
+        .scope = Scope::Model,
+        .rule = StringRule{.default_value = "amd"},
+        .doc = "The fill-reducing ordering of a sparse factor: natural or amd.",
+        .versions = {.since = {0, 1, 0}},
+    },
 };
 
 static_assert(well_formed(kTable, kProject));
-static_assert(kTable.size() == static_cast<std::size_t>(Option::CmpRel));
+static_assert(kTable.size() == static_cast<std::size_t>(Option::LinalgOrder));
 
 }
 

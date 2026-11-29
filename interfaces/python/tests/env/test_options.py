@@ -27,6 +27,7 @@ DEFAULTS = {
     "threads": 1,
     "cmptol_abs": 1e-6,
     "cmptol_rel": 1e-6,
+    "linalg_order": "amd",
 }
 
 VALUES = {
@@ -43,6 +44,7 @@ VALUES = {
     "threads": 4,
     "cmptol_abs": 1e-7,
     "cmptol_rel": 1e-8,
+    "linalg_order": "natural",
 }
 
 ENVIRONMENT = {"threads"}

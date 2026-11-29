@@ -36,6 +36,7 @@ enum class Option
     Threads = BIYOS_OPT_THREADS,
     CmpAbs = BIYOS_OPT_CMPTOLABS,
     CmpRel = BIYOS_OPT_CMPTOLREL,
+    LinalgOrder = BIYOS_OPT_LINALGORDER,
 };
 
 enum class OptionKind
