@@ -197,6 +197,8 @@ biyos_add_test(test_linalg
     linalg/test_ruiz.cpp
     linalg/test_scale.cpp
     linalg/test_systems.cpp
+    linalg/dense/test_tile.cpp
+    linalg/kernel/test_kernel.cpp
     linalg/quotient/test_elimination.cpp
     linalg/quotient/test_graph.cpp
     linalg/quotient/test_marks.cpp
@@ -206,7 +208,10 @@ biyos_add_test(test_linalg
     linalg/utils/entries.cpp
     linalg/utils/graphs.cpp
     linalg/utils/systems/spectrum.cpp
-    linalg/utils/systems/systems.cpp)
+    linalg/utils/systems/systems.cpp
+    linalg/utils/tiles/front.cpp
+    linalg/utils/tiles/naive.cpp
+    linalg/utils/tiles/tiles.cpp)
 target_include_directories(test_linalg PRIVATE linalg/utils linalg/utils/systems model/utils utils)
 target_link_libraries(test_linalg PRIVATE biyos_internal)
 

@@ -18,11 +18,11 @@ constexpr Real kEighth = 0.125;
 constexpr Index kPivots = 3;
 constexpr Real kSmallest = 2.0;
 
+}
+
 Real signed_draw(Engine &engine, Real magnitude)
 {
     return below(engine, 2) == 0 ? magnitude : -magnitude;
-}
-
 }
 
 Index below(Engine &engine, Index n)

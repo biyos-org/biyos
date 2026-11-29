@@ -1,0 +1,163 @@
+#include "linalg/kernel/kernel.hpp"
+
+#include "core/env/error.hpp"
+#include "core/numbers.hpp"
+#include "core/text/text.hpp"
+#include "linalg/dense/tile.hpp"
+
+#include <cstddef>
+#include <string>
+#include <string_view>
+
+namespace biyos::linalg
+{
+
+namespace
+{
+
+[[noreturn]] void refuse(std::string_view operation, const std::string &reason)
+{
+    throw Error(ErrorKind::InvalidArgument, "kernel", std::string(operation) + ": " + reason);
+}
+
+template <typename T> void match(std::string_view operation, std::string_view what, T have, T want)
+{
+    if (have != want)
+    {
+        refuse(operation, std::string(what) + " are " + text_of(have) + ", not " + text_of(want));
+    }
+}
+
+void at_least(std::string_view operation, std::string_view what, Index have, Index least)
+{
+    if (have < least)
+    {
+        refuse(operation,
+               std::string(what) + " are " + text_of(have) + ", below " + text_of(least));
+    }
+}
+
+void check_product(std::string_view operation,
+                   Tile<const Real> target,
+                   Tile<const Real> l,
+                   Tile<const Real> w)
+{
+    match(operation, "l rows", l.rows(), target.rows());
+    match(operation, "w rows", w.rows(), target.columns());
+    match(operation, "w columns", w.columns(), l.columns());
+}
+
+void check_triangle(std::string_view operation, Tile<const Real> l, Tile<const Real> b)
+{
+    at_least(operation, "l rows", l.rows(), l.columns());
+    match(operation, "b rows", b.rows(), l.rows());
+}
+
+void check_rows(std::string_view operation, Rows rows, Index bound)
+{
+    for (const Index row : rows)
+    {
+        if (row < 0 || row >= bound)
+        {
+            refuse(operation, "row " + text_of(row) + " is outside " + text_of(bound) + " rows");
+        }
+    }
+}
+
+void check_moved(std::string_view operation, Rows rows, Index count, Index from, Index to)
+{
+    match(operation, "rows", rows.size(), to_size(count));
+    match(operation, "to columns", to, from);
+}
+
+void check_diagonal(std::string_view operation, const Diagonal &d, Index p)
+{
+    match(operation, "diagonal entries", d.main.size(), to_size(p));
+    match(operation, "below entries", d.below.size(), to_size(p));
+    std::size_t sum = 0;
+    for (const Index size : d.sizes)
+    {
+        if (size != 1 && size != 2)
+        {
+            refuse(operation, "pivot size is " + text_of(size) + ", not 1 or 2");
+        }
+        sum += to_size(size);
+    }
+    match(operation, "pivot sizes", sum, to_size(p));
+}
+
+}
+
+void Kernel::update(Tile<Real> target, Tile<const Real> l, Tile<const Real> w)
+{
+    check_product("update", target, l, w);
+    do_update(target, l, w);
+}
+
+void Kernel::schur(Tile<Real> target, Tile<const Real> l, Tile<const Real> w)
+{
+    const std::string_view operation = "schur";
+    at_least(operation, "target rows", target.rows(), target.columns());
+    check_product(operation, target, l, w);
+    do_schur(target, l, w);
+}
+
+void Kernel::forward(Tile<const Real> l, Tile<Real> b)
+{
+    check_triangle("forward", l, b);
+    do_forward(l, b);
+}
+
+void Kernel::backward(Tile<const Real> l, Tile<Real> b)
+{
+    check_triangle("backward", l, b);
+    do_backward(l, b);
+}
+
+void Kernel::divide_rows(Tile<Real> tile, const Diagonal &d)
+{
+    check_diagonal("divide_rows", d, tile.columns());
+    do_divide_rows(tile, d);
+}
+
+void Kernel::divide_columns(Tile<Real> tile, const Diagonal &d)
+{
+    check_diagonal("divide_columns", d, tile.rows());
+    do_divide_columns(tile, d);
+}
+
+void Kernel::extend_add(Tile<const Real> child, Rows map, Tile<Real> parent)
+{
+    const std::string_view operation = "extend_add";
+    match(operation, "child columns", child.columns(), child.rows());
+    match(operation, "parent columns", parent.columns(), parent.rows());
+    match(operation, "map entries", map.size(), to_size(child.rows()));
+    check_rows(operation, map, parent.rows());
+    do_extend_add(child, map, parent);
+}
+
+void Kernel::gather(Tile<const Real> from, Rows rows, Tile<Real> to)
+{
+    const std::string_view operation = "gather";
+    check_moved(operation, rows, to.rows(), from.columns(), to.columns());
+    check_rows(operation, rows, from.rows());
+    do_gather(from, rows, to);
+}
+
+void Kernel::scatter(Tile<const Real> from, Rows rows, Tile<Real> to)
+{
+    const std::string_view operation = "scatter";
+    check_moved(operation, rows, from.rows(), from.columns(), to.columns());
+    check_rows(operation, rows, to.rows());
+    do_scatter(from, rows, to);
+}
+
+void Kernel::scatter_add(Tile<const Real> from, Rows rows, Tile<Real> to)
+{
+    const std::string_view operation = "scatter_add";
+    check_moved(operation, rows, from.rows(), from.columns(), to.columns());
+    check_rows(operation, rows, to.rows());
+    do_scatter_add(from, rows, to);
+}
+
+}
