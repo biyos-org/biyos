@@ -143,6 +143,7 @@ add_library(biyos_internal STATIC
     io/utils/records.cpp
     io/utils/refuse.cpp
     io/utils/report.cpp
+    linalg/bricks.cpp
     linalg/dense/inertia.cpp
     linalg/dense/ldl.cpp
     linalg/order/amd.cpp
