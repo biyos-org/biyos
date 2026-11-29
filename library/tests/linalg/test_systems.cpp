@@ -42,7 +42,7 @@ using biyos::test::System;
 constexpr Sizes kSizes{.primal = 30, .dual = 12, .links = 3};
 constexpr std::uint64_t kSeeds = 6;
 constexpr Index kCopies = 4;
-constexpr Real kFloor = 1.0 - 0x1p-30;
+constexpr Real kLowerBound = 1.0 - 0x1p-30;
 constexpr Real kZeroBound = 0x1p-40;
 constexpr Real kNonzeroBound = 0x1p-20;
 
@@ -149,7 +149,7 @@ TEST(SystemTest, Quasidefinite)
         EXPECT_EQ(system.inertia, (Inertia{.positive = 30, .negative = 12, .zero = 0}));
         expect_dense(system);
         expect_inertia(system);
-        EXPECT_GE(smallest(eigenvalues(system.dense)), kFloor);
+        EXPECT_GE(smallest(eigenvalues(system.dense)), kLowerBound);
     }
 }
 
