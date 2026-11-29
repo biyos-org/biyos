@@ -31,6 +31,7 @@ DEFAULTS = {
     "linalg_scale": "ruiz",
     "scale_ruiz_sweeps": 20,
     "scale_ruiz_tol": 1e-2,
+    "linalg_factor": "lapack",
 }
 
 VALUES = {
@@ -51,6 +52,7 @@ VALUES = {
     "linalg_scale": "none",
     "scale_ruiz_sweeps": 5,
     "scale_ruiz_tol": 1e-3,
+    "linalg_factor": "lapack",
 }
 
 ENVIRONMENT = {"threads"}
