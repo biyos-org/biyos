@@ -1,0 +1,21 @@
+#pragma once
+
+#include "core/numbers.hpp"
+#include "linalg/dense/tile.hpp"
+#include "linalg/kernel/kernel.hpp"
+
+namespace biyos::test
+{
+
+void naive_update(linalg::Tile<Real> target,
+                  linalg::Tile<const Real> l,
+                  linalg::Tile<const Real> w);
+void naive_schur(linalg::Tile<Real> target, linalg::Tile<const Real> l, linalg::Tile<const Real> w);
+void naive_rows(linalg::Tile<Real> tile, const linalg::Diagonal &d);
+void naive_columns(linalg::Tile<Real> tile, const linalg::Diagonal &d);
+void naive_extend(linalg::Tile<const Real> child, linalg::Rows map, linalg::Tile<Real> parent);
+void naive_gather(linalg::Tile<const Real> from, linalg::Rows rows, linalg::Tile<Real> to);
+void naive_scatter(linalg::Tile<const Real> from, linalg::Rows rows, linalg::Tile<Real> to);
+void naive_scatter_add(linalg::Tile<const Real> from, linalg::Rows rows, linalg::Tile<Real> to);
+
+}

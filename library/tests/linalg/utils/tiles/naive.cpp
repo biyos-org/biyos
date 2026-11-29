@@ -1,0 +1,157 @@
+#include "tiles/naive.hpp"
+
+#include "core/numbers.hpp"
+#include "linalg/dense/tile.hpp"
+#include "linalg/kernel/kernel.hpp"
+
+namespace biyos::test
+{
+
+namespace
+{
+
+using linalg::Diagonal;
+using linalg::Rows;
+using linalg::Tile;
+
+void subtract_entry(Tile<Real> target, Tile<const Real> l, Tile<const Real> w, Index i, Index j)
+{
+    for (Index k = 0; k < l.columns(); ++k)
+    {
+        target.at(i, j) -= l.at(i, k) * w.at(j, k);
+    }
+}
+
+struct Pair
+{
+    Real x;
+    Real y;
+};
+
+Pair divided(const Diagonal &d, Index k, Pair value)
+{
+    const Real a = d.main[to_size(k)];
+    const Real b = d.below[to_size(k)];
+    const Real c = d.main[to_size(k + 1)];
+    const Real determinant = a * c - b * b;
+    return {(c * value.x - b * value.y) / determinant, (a * value.y - b * value.x) / determinant};
+}
+
+}
+
+void naive_update(Tile<Real> target, Tile<const Real> l, Tile<const Real> w)
+{
+    for (Index i = 0; i < target.rows(); ++i)
+    {
+        for (Index j = 0; j < target.columns(); ++j)
+        {
+            subtract_entry(target, l, w, i, j);
+        }
+    }
+}
+
+void naive_schur(Tile<Real> target, Tile<const Real> l, Tile<const Real> w)
+{
+    for (Index i = 0; i < target.rows(); ++i)
+    {
+        for (Index j = 0; j < target.columns() && j <= i; ++j)
+        {
+            subtract_entry(target, l, w, i, j);
+        }
+    }
+}
+
+void naive_rows(Tile<Real> tile, const Diagonal &d)
+{
+    Index k = 0;
+    for (const Index size : d.sizes)
+    {
+        for (Index i = 0; i < tile.rows(); ++i)
+        {
+            if (size == 1)
+            {
+                tile.at(i, k) = tile.at(i, k) / d.main[to_size(k)];
+                continue;
+            }
+            const Pair pair = divided(d, k, {tile.at(i, k), tile.at(i, k + 1)});
+            tile.at(i, k) = pair.x;
+            tile.at(i, k + 1) = pair.y;
+        }
+        k += size;
+    }
+}
+
+void naive_columns(Tile<Real> tile, const Diagonal &d)
+{
+    Index k = 0;
+    for (const Index size : d.sizes)
+    {
+        for (Index c = 0; c < tile.columns(); ++c)
+        {
+            if (size == 1)
+            {
+                tile.at(k, c) = tile.at(k, c) / d.main[to_size(k)];
+                continue;
+            }
+            const Pair pair = divided(d, k, {tile.at(k, c), tile.at(k + 1, c)});
+            tile.at(k, c) = pair.x;
+            tile.at(k + 1, c) = pair.y;
+        }
+        k += size;
+    }
+}
+
+void naive_extend(Tile<const Real> child, Rows map, Tile<Real> parent)
+{
+    for (Index i = 0; i < child.rows(); ++i)
+    {
+        for (Index j = 0; j <= i; ++j)
+        {
+            const Index r = map[to_size(i)];
+            const Index s = map[to_size(j)];
+            if (r >= s)
+            {
+                parent.at(r, s) += child.at(i, j);
+            }
+            else
+            {
+                parent.at(s, r) += child.at(i, j);
+            }
+        }
+    }
+}
+
+void naive_gather(Tile<const Real> from, Rows rows, Tile<Real> to)
+{
+    for (Index i = 0; i < to.rows(); ++i)
+    {
+        for (Index c = 0; c < to.columns(); ++c)
+        {
+            to.at(i, c) = from.at(rows[to_size(i)], c);
+        }
+    }
+}
+
+void naive_scatter(Tile<const Real> from, Rows rows, Tile<Real> to)
+{
+    for (Index i = 0; i < from.rows(); ++i)
+    {
+        for (Index c = 0; c < from.columns(); ++c)
+        {
+            to.at(rows[to_size(i)], c) = from.at(i, c);
+        }
+    }
+}
+
+void naive_scatter_add(Tile<const Real> from, Rows rows, Tile<Real> to)
+{
+    for (Index i = 0; i < from.rows(); ++i)
+    {
+        for (Index c = 0; c < from.columns(); ++c)
+        {
+            to.at(rows[to_size(i)], c) += from.at(i, c);
+        }
+    }
+}
+
+}

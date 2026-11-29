@@ -8,11 +8,13 @@
 #include "linalg/kernel/native.hpp"
 #include "linalg/sparse/block.hpp"
 #include "refusal.hpp"
+#include "tiles/naive.hpp"
+#include "tiles/tiles.hpp"
 
 #include <gtest/gtest.h>
 
-#include <bit>
 #include <cmath>
+#include <cstddef>
 #include <cstdint>
 #include <span>
 #include <vector>
@@ -20,12 +22,10 @@
 namespace
 {
 
-using biyos::Bits;
 using biyos::Env;
 using biyos::Index;
 using biyos::Lookup;
 using biyos::Real;
-using biyos::to_size;
 using biyos::Tolerances;
 using biyos::linalg::Block;
 using biyos::linalg::Diagonal;
@@ -35,18 +35,26 @@ using biyos::linalg::Rows;
 using biyos::linalg::Shape;
 using biyos::linalg::Tile;
 using biyos::linalg::tile_of;
+using biyos::test::drawn;
 using biyos::test::Engine;
+using biyos::test::expect_same;
+using biyos::test::inside;
+using biyos::test::naive_columns;
+using biyos::test::naive_extend;
+using biyos::test::naive_gather;
+using biyos::test::naive_rows;
+using biyos::test::naive_scatter;
+using biyos::test::naive_scatter_add;
+using biyos::test::naive_schur;
+using biyos::test::naive_update;
+using biyos::test::ones_only;
+using biyos::test::order_of;
+using biyos::test::Pivots;
+using biyos::test::pivots_of;
 using biyos::test::refusal;
 using biyos::test::shuffled;
-using biyos::test::signed_draw;
 
 constexpr std::uint64_t kSeed = 8;
-constexpr Index kMargin = 1;
-constexpr int kMantissa = 52;
-constexpr int kDropped = 11;
-constexpr Real kPivot = 1.5;
-constexpr Real kCoupling = 2.0;
-constexpr Real kSpread = 0.5;
 constexpr Real kLarge = 1e200;
 constexpr Real kCoupled = 1e300;
 
@@ -80,246 +88,11 @@ const std::vector<Index> kSizes[] = {
     {2, 2},
 };
 
-struct Pivots
-{
-    std::vector<Real> main;
-    std::vector<Real> below;
-    std::vector<Index> sizes;
-
-    Diagonal view() const { return {.main = main, .below = below, .sizes = sizes}; }
-};
-
-Real uniform(Engine &engine)
-{
-    return std::ldexp(static_cast<Real>(engine() >> kDropped), -kMantissa) - 1.0;
-}
-
-Real spread(Engine &engine, Real centre)
-{
-    return signed_draw(engine, centre + kSpread * uniform(engine));
-}
-
-Pivots pivots_of(Engine &engine, const std::vector<Index> &sizes)
-{
-    Pivots pivots{.main = {}, .below = {}, .sizes = sizes};
-    for (const Index size : sizes)
-    {
-        if (size == 1)
-        {
-            pivots.main.push_back(spread(engine, kPivot));
-            pivots.below.push_back(uniform(engine));
-        }
-        else
-        {
-            pivots.main.push_back(uniform(engine));
-            pivots.main.push_back(uniform(engine));
-            pivots.below.push_back(spread(engine, kCoupling));
-            pivots.below.push_back(uniform(engine));
-        }
-    }
-    return pivots;
-}
-
-bool ones_only(const std::vector<Index> &sizes)
-{
-    for (const Index size : sizes)
-    {
-        if (size != 1)
-        {
-            return false;
-        }
-    }
-    return true;
-}
-
-Index order_of(const std::vector<Index> &sizes)
-{
-    Index p = 0;
-    for (const Index size : sizes)
-    {
-        p += size;
-    }
-    return p;
-}
-
-Block drawn(Engine &engine, Shape shape)
-{
-    Block block(shape.rows + 2 * kMargin, shape.columns + 2 * kMargin);
-    for (Real &value : block.values())
-    {
-        value = uniform(engine);
-    }
-    return block;
-}
-
-template <typename T> Tile<T> inner(Tile<T> tile)
-{
-    return tile.part(kMargin, kMargin, {tile.rows() - 2 * kMargin, tile.columns() - 2 * kMargin});
-}
-
-Tile<Real> inside(Block &block)
-{
-    return inner(tile_of(block));
-}
-
-Tile<const Real> inside(const Block &block)
-{
-    return inner(tile_of(block));
-}
-
-void expect_same(const Block &have, const Block &want)
-{
-    ASSERT_EQ(have.values().size(), want.values().size());
-    for (std::size_t k = 0; k < have.values().size(); ++k)
-    {
-        EXPECT_EQ(std::bit_cast<Bits>(have.values()[k]), std::bit_cast<Bits>(want.values()[k]))
-            << k;
-    }
-}
-
-void subtract_entry(Tile<Real> target, Tile<const Real> l, Tile<const Real> w, Index i, Index j)
-{
-    for (Index k = 0; k < l.columns(); ++k)
-    {
-        target.at(i, j) -= l.at(i, k) * w.at(j, k);
-    }
-}
-
-void naive_update(Tile<Real> target, Tile<const Real> l, Tile<const Real> w)
-{
-    for (Index i = 0; i < target.rows(); ++i)
-    {
-        for (Index j = 0; j < target.columns(); ++j)
-        {
-            subtract_entry(target, l, w, i, j);
-        }
-    }
-}
-
-void naive_schur(Tile<Real> target, Tile<const Real> l, Tile<const Real> w)
-{
-    for (Index i = 0; i < target.rows(); ++i)
-    {
-        for (Index j = 0; j < target.columns() && j <= i; ++j)
-        {
-            subtract_entry(target, l, w, i, j);
-        }
-    }
-}
-
 using Multiply = void (Kernel::*)(Tile<Real>, Tile<const Real>, Tile<const Real>);
 using NaiveMultiply = void (*)(Tile<Real>, Tile<const Real>, Tile<const Real>);
 
-struct Pair
-{
-    Real x;
-    Real y;
-};
-
-Pair divided(const Diagonal &d, Index k, Pair value)
-{
-    const Real a = d.main[to_size(k)];
-    const Real b = d.below[to_size(k)];
-    const Real c = d.main[to_size(k + 1)];
-    const Real determinant = a * c - b * b;
-    return {(c * value.x - b * value.y) / determinant, (a * value.y - b * value.x) / determinant};
-}
-
-void naive_rows(Tile<Real> tile, const Diagonal &d)
-{
-    Index k = 0;
-    for (const Index size : d.sizes)
-    {
-        for (Index i = 0; i < tile.rows(); ++i)
-        {
-            if (size == 1)
-            {
-                tile.at(i, k) = tile.at(i, k) / d.main[to_size(k)];
-                continue;
-            }
-            const Pair pair = divided(d, k, {tile.at(i, k), tile.at(i, k + 1)});
-            tile.at(i, k) = pair.x;
-            tile.at(i, k + 1) = pair.y;
-        }
-        k += size;
-    }
-}
-
-void naive_columns(Tile<Real> tile, const Diagonal &d)
-{
-    Index k = 0;
-    for (const Index size : d.sizes)
-    {
-        for (Index c = 0; c < tile.columns(); ++c)
-        {
-            if (size == 1)
-            {
-                tile.at(k, c) = tile.at(k, c) / d.main[to_size(k)];
-                continue;
-            }
-            const Pair pair = divided(d, k, {tile.at(k, c), tile.at(k + 1, c)});
-            tile.at(k, c) = pair.x;
-            tile.at(k + 1, c) = pair.y;
-        }
-        k += size;
-    }
-}
-
-void naive_extend(Tile<const Real> child, Rows map, Tile<Real> parent)
-{
-    for (Index i = 0; i < child.rows(); ++i)
-    {
-        for (Index j = 0; j <= i; ++j)
-        {
-            const Index r = map[to_size(i)];
-            const Index s = map[to_size(j)];
-            if (r >= s)
-            {
-                parent.at(r, s) += child.at(i, j);
-            }
-            else
-            {
-                parent.at(s, r) += child.at(i, j);
-            }
-        }
-    }
-}
-
 using Divide = void (Kernel::*)(Tile<Real>, const Diagonal &);
 using NaiveDivide = void (*)(Tile<Real>, const Diagonal &);
-
-void naive_gather(Tile<const Real> from, Rows rows, Tile<Real> to)
-{
-    for (Index i = 0; i < to.rows(); ++i)
-    {
-        for (Index c = 0; c < to.columns(); ++c)
-        {
-            to.at(i, c) = from.at(rows[to_size(i)], c);
-        }
-    }
-}
-
-void naive_scatter(Tile<const Real> from, Rows rows, Tile<Real> to)
-{
-    for (Index i = 0; i < from.rows(); ++i)
-    {
-        for (Index c = 0; c < from.columns(); ++c)
-        {
-            to.at(rows[to_size(i)], c) = from.at(i, c);
-        }
-    }
-}
-
-void naive_scatter_add(Tile<const Real> from, Rows rows, Tile<Real> to)
-{
-    for (Index i = 0; i < from.rows(); ++i)
-    {
-        for (Index c = 0; c < from.columns(); ++c)
-        {
-            to.at(rows[to_size(i)], c) += from.at(i, c);
-        }
-    }
-}
 
 using Move = void (Kernel::*)(Tile<const Real>, Rows, Tile<Real>);
 using NaiveMove = void (*)(Tile<const Real>, Rows, Tile<Real>);
