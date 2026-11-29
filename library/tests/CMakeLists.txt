@@ -207,6 +207,7 @@ biyos_add_test(test_linalg
     linalg/kernel/test_kernel.cpp
     linalg/pivot/test_contract.cpp
     linalg/pivot/test_pivot.cpp
+    linalg/pivot/test_quasidefinite.cpp
     linalg/pivot/test_threshold.cpp
     linalg/pivot/utils/harness.cpp
     linalg/quotient/test_elimination.cpp

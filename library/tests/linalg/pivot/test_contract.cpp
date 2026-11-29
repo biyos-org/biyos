@@ -5,6 +5,7 @@
 #include "harness.hpp"
 #include "linalg/factor/factor.hpp"
 #include "linalg/pivot/pivot.hpp"
+#include "linalg/pivot/quasidefinite.hpp"
 #include "linalg/pivot/threshold.hpp"
 #include "linalg/sparse/block.hpp"
 #include "refusal.hpp"
@@ -25,6 +26,7 @@ using biyos::to_index;
 using biyos::linalg::Block;
 using biyos::linalg::Counts;
 using biyos::linalg::Elimination;
+using biyos::linalg::Quasidefinite;
 using biyos::linalg::Report;
 using biyos::linalg::Threshold;
 using biyos::test::failure;
@@ -53,7 +55,7 @@ template <typename Pivot> class PivotingTest : public Harness<Pivot>
     }
 };
 
-using Bricks = testing::Types<Threshold>;
+using Bricks = testing::Types<Threshold, Quasidefinite>;
 TYPED_TEST_SUITE(PivotingTest, Bricks);
 
 }
