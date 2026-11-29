@@ -201,6 +201,8 @@ value BIYOS_OPT_LINALGSCALE The id of `linalg_scale`.
 value BIYOS_OPT_SCALERUIZSWEEPS The id of `scale_ruiz_sweeps`.
 value BIYOS_OPT_SCALERUIZTOL The id of `scale_ruiz_tol`.
 value BIYOS_OPT_LINALGFACTOR The id of `linalg_factor`.
+value BIYOS_OPT_PIVOTTHRESHOLDU The id of `pivot_threshold_u`.
+value BIYOS_OPT_PIVOTTHRESHOLDSMALL The id of `pivot_threshold_small`.
 since 0.1.0
 
 table Checking

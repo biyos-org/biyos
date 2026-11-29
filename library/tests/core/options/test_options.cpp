@@ -180,6 +180,8 @@ TEST(OptionTest, Defaults)
     EXPECT_EQ(options.get_int(Option::ScaleRuizSweeps), 20);
     EXPECT_DOUBLE_EQ(options.get_double(Option::ScaleRuizTol), 1e-2);
     EXPECT_EQ(options.get_string(Option::LinalgFactor), "lapack");
+    EXPECT_DOUBLE_EQ(options.get_double(Option::PivotThresholdU), 1e-2);
+    EXPECT_DOUBLE_EQ(options.get_double(Option::PivotThresholdSmall), 1e-20);
 }
 
 TEST(OptionTest, Bool)
@@ -270,6 +272,24 @@ TEST(OptionTest, RuizRange)
               "invalid argument: option 'scale_ruiz_tol': -1e-09 is outside [0, inf]");
     EXPECT_EQ(options.get_int(Option::ScaleRuizSweeps), 1);
     EXPECT_DOUBLE_EQ(options.get_double(Option::ScaleRuizTol), 0.0);
+}
+
+TEST(OptionTest, PivotRange)
+{
+    Listener listener;
+    Options options(listener.env);
+    options.set_double(Option::PivotThresholdU, 0.5);
+    options.set_double(Option::PivotThresholdSmall, 0.0);
+    options.set_double(Option::PivotThresholdU, std::numeric_limits<Real>::denorm_min());
+    options.set_double(Option::PivotThresholdU, 0.5);
+    EXPECT_EQ(failure([&] { options.set_double(Option::PivotThresholdU, 0.6); }),
+              "invalid argument: option 'pivot_threshold_u': 0.6 is outside [5e-324, 0.5]");
+    EXPECT_EQ(failure([&] { options.set_double(Option::PivotThresholdU, 0.0); }),
+              "invalid argument: option 'pivot_threshold_u': 0 is outside [5e-324, 0.5]");
+    EXPECT_EQ(failure([&] { options.set_double(Option::PivotThresholdSmall, -1e-9); }),
+              "invalid argument: option 'pivot_threshold_small': -1e-09 is outside [0, inf]");
+    EXPECT_DOUBLE_EQ(options.get_double(Option::PivotThresholdU), 0.5);
+    EXPECT_DOUBLE_EQ(options.get_double(Option::PivotThresholdSmall), 0.0);
 }
 
 TEST(OptionTest, Capped)
@@ -447,7 +467,9 @@ TEST(OptionTest, Names)
                                 Option::LinalgScale,
                                 Option::ScaleRuizSweeps,
                                 Option::ScaleRuizTol,
-                                Option::LinalgFactor})
+                                Option::LinalgFactor,
+                                Option::PivotThresholdU,
+                                Option::PivotThresholdSmall})
     {
         EXPECT_EQ(find_option(name_of(option)), option);
         EXPECT_EQ(find_option(static_cast<int>(option)), option);
@@ -476,6 +498,8 @@ TEST(OptionTest, Kinds)
     EXPECT_EQ(kind_of(Option::ScaleRuizSweeps), OptionKind::Int);
     EXPECT_EQ(kind_of(Option::ScaleRuizTol), OptionKind::Double);
     EXPECT_EQ(kind_of(Option::LinalgFactor), OptionKind::String);
+    EXPECT_EQ(kind_of(Option::PivotThresholdU), OptionKind::Double);
+    EXPECT_EQ(kind_of(Option::PivotThresholdSmall), OptionKind::Double);
 }
 
 TEST(OptionTest, Versions)
@@ -495,7 +519,7 @@ TEST(OptionTest, UnknownName)
 TEST(OptionTest, UnknownId)
 {
     EXPECT_EQ(failure([] { find_option(0); }), "invalid argument: option 0: unknown");
-    EXPECT_EQ(failure([] { find_option(19); }), "invalid argument: option 19: unknown");
+    EXPECT_EQ(failure([] { find_option(21); }), "invalid argument: option 21: unknown");
     EXPECT_EQ(failure([] { find_option(-3); }), "invalid argument: option -3: unknown");
 }
 
@@ -503,18 +527,18 @@ TEST(OptionTest, MissingRow)
 {
     Listener listener;
     Options options(listener.env);
-    const Option past = static_cast<Option>(19);
+    const Option past = static_cast<Option>(21);
     const Option zero = static_cast<Option>(0);
     EXPECT_EQ(failure([&] { options.set_int(past, 1); }),
-              "internal error: option 19: has no table row");
+              "internal error: option 21: has no table row");
     EXPECT_EQ(failure([&] { static_cast<void>(options.get_string(zero)); }),
               "internal error: option 0: has no table row");
     EXPECT_EQ(failure([&] { static_cast<void>(name_of(past)); }),
-              "internal error: option 19: has no table row");
+              "internal error: option 21: has no table row");
     EXPECT_EQ(failure([&] { static_cast<void>(kind_of(past)); }),
-              "internal error: option 19: has no table row");
+              "internal error: option 21: has no table row");
     EXPECT_EQ(failure([&] { static_cast<void>(versions_of(past)); }),
-              "internal error: option 19: has no table row");
+              "internal error: option 21: has no table row");
 }
 
 TEST(OptionTest, Sources)
@@ -528,8 +552,8 @@ TEST(OptionTest, Sources)
     static_cast<void>(failure([&] { options.set_double(Option::TimeLimit, -1.0); }));
     EXPECT_EQ(options.source_of(Option::TimeLimit), OptionSource::Default);
     EXPECT_EQ(std::get<int>(options.value_of(Option::Seed)), 3);
-    EXPECT_EQ(failure([&] { static_cast<void>(options.source_of(Option{19})); }),
-              "internal error: option 19: has no table row");
+    EXPECT_EQ(failure([&] { static_cast<void>(options.source_of(Option{21})); }),
+              "internal error: option 21: has no table row");
     EXPECT_EQ(failure([&] { static_cast<void>(options.value_of(Option{0})); }),
               "internal error: option 0: has no table row");
 }
@@ -545,8 +569,8 @@ TEST(OptionTest, Drop)
     EXPECT_EQ(options.source_of(Option::Seed), OptionSource::Default);
     options.drop(Option::TimeLimit);
     EXPECT_EQ(options.source_of(Option::TimeLimit), OptionSource::Default);
-    EXPECT_EQ(failure([&] { options.drop(Option{19}); }),
-              "internal error: option 19: has no table row");
+    EXPECT_EQ(failure([&] { options.drop(Option{21}); }),
+              "internal error: option 21: has no table row");
 }
 
 TEST(OptionTest, DropKept)

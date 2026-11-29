@@ -172,10 +172,26 @@ constexpr std::array kTable{
         .doc = "The solver that factors a symmetric system: lapack.",
         .versions = {.since = {0, 1, 0}},
     },
+    OptionSpec{
+        .id = Option::PivotThresholdU,
+        .name = "pivot_threshold_u",
+        .scope = Scope::Model,
+        .rule = DoubleRule{.default_value = 1e-2, .lower = kTiniest, .upper = 0.5},
+        .doc = "Threshold u of the threshold pivoting: every entry of L is at most 1/u in size.",
+        .versions = {.since = {0, 1, 0}},
+    },
+    OptionSpec{
+        .id = Option::PivotThresholdSmall,
+        .name = "pivot_threshold_small",
+        .scope = Scope::Model,
+        .rule = DoubleRule{.default_value = 1e-20, .lower = 0.0},
+        .doc = "Size below which the threshold pivoting takes a column as zero.",
+        .versions = {.since = {0, 1, 0}},
+    },
 };
 
 static_assert(well_formed(kTable, kProject));
-static_assert(kTable.size() == static_cast<std::size_t>(Option::LinalgFactor));
+static_assert(kTable.size() == static_cast<std::size_t>(Option::PivotThresholdSmall));
 
 }
 
