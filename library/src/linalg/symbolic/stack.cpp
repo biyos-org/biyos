@@ -2,7 +2,7 @@
 
 #include "core/numbers.hpp"
 #include "linalg/symbolic/forest.hpp"
-#include "linalg/symbolic/saturated.hpp"
+#include "linalg/symbolic/utils/saturated.hpp"
 
 #include <algorithm>
 #include <cstddef>

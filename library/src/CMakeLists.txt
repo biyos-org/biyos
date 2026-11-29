@@ -177,6 +177,7 @@ add_library(biyos_internal STATIC
     linalg/symbolic/counts.cpp
     linalg/symbolic/etree.cpp
     linalg/symbolic/forest.cpp
+    linalg/symbolic/fronts.cpp
     linalg/symbolic/stack.cpp
     linalg/symbolic/statistics.cpp
     linalg/symbolic/supernodes.cpp

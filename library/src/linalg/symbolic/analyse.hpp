@@ -6,6 +6,7 @@
 #include "linalg/sparse/permutation.hpp"
 #include "linalg/symbolic/assembly.hpp"
 #include "linalg/symbolic/counts.hpp"
+#include "linalg/symbolic/fronts.hpp"
 #include "linalg/symbolic/statistics.hpp"
 
 #include <vector>
@@ -28,6 +29,7 @@ struct Tree
     std::vector<Index> parent;
     Counts counts;
     std::vector<Node> nodes;
+    Fronts fronts;
     Statistics statistics;
     Slack slack;
 };
