@@ -388,3 +388,17 @@ TEST(ToleranceTest, Model)
     EXPECT_FALSE(model.approx_equal(1e8, 1e8 + 1.0));
     EXPECT_TRUE(shared.approx_equal(1e8, 1e8 + 1.0));
 }
+
+TEST(ToleranceTest, Threshold)
+{
+    Env env;
+    Options options(env);
+    options.set_double(Option::ScaleRuizTol, 0.25);
+    const Tolerances tolerances{Lookup(options)};
+    options.set_double(Option::ScaleRuizTol, 0.5);
+    EXPECT_EQ(tolerances.threshold<Option::ScaleRuizTol>(), 0.25);
+    EXPECT_EQ(defaults().threshold<Option::ScaleRuizTol>(), 1e-2);
+    EXPECT_EQ(defaults().threshold<Option::PivotThresholdU>(), 1e-2);
+    EXPECT_EQ(defaults().threshold<Option::PivotThresholdSmall>(), 1e-20);
+    static_assert(biyos::slot_of(Option::FeasAbs) == biyos::kThresholds.size());
+}

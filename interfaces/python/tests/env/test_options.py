@@ -32,6 +32,8 @@ DEFAULTS = {
     "scale_ruiz_sweeps": 20,
     "scale_ruiz_tol": 1e-2,
     "linalg_factor": "lapack",
+    "pivot_threshold_u": 1e-2,
+    "pivot_threshold_small": 1e-20,
 }
 
 VALUES = {
@@ -53,6 +55,8 @@ VALUES = {
     "scale_ruiz_sweeps": 5,
     "scale_ruiz_tol": 1e-3,
     "linalg_factor": "lapack",
+    "pivot_threshold_u": 0.1,
+    "pivot_threshold_small": 1e-12,
 }
 
 ENVIRONMENT = {"threads"}

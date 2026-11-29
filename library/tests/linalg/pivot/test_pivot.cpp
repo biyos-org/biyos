@@ -1,0 +1,138 @@
+#include "linalg/pivot/pivot.hpp"
+
+#include "core/env/env.hpp"
+#include "core/numbers.hpp"
+#include "core/numeric/tolerances.hpp"
+#include "core/options/lookup.hpp"
+#include "core/options/options.hpp"
+#include "linalg/dense/tile.hpp"
+#include "linalg/kernel/kernel.hpp"
+#include "linalg/kernel/native.hpp"
+#include "linalg/sparse/block.hpp"
+#include "refusal.hpp"
+
+#include <gtest/gtest.h>
+
+#include <limits>
+#include <string>
+#include <vector>
+
+namespace
+{
+
+using biyos::Env;
+using biyos::Index;
+using biyos::Lookup;
+using biyos::Option;
+using biyos::Options;
+using biyos::Real;
+using biyos::Tolerances;
+using biyos::linalg::Block;
+using biyos::linalg::Elimination;
+using biyos::linalg::Front;
+using biyos::linalg::Kernel;
+using biyos::linalg::Native;
+using biyos::linalg::Pivoting;
+using biyos::linalg::settings_of;
+using biyos::linalg::Signs;
+using biyos::linalg::Tile;
+using biyos::linalg::tile_of;
+using biyos::test::refusal;
+
+using Settings = Pivoting::Settings;
+
+constexpr Real kInfinity = std::numeric_limits<Real>::infinity();
+constexpr Real kNan = std::numeric_limits<Real>::quiet_NaN();
+constexpr Real kTiniest = std::numeric_limits<Real>::denorm_min();
+
+class Stub final : public Pivoting
+{
+  public:
+    Capabilities capabilities() const noexcept override
+    {
+        return {.delays = true, .perturbs = false};
+    }
+
+    void prepare(Index) override {}
+
+    int calls = 0;
+
+  private:
+    Elimination do_eliminate(Kernel &, Front, Signs, const Settings &) override
+    {
+        ++calls;
+        return {};
+    }
+};
+
+const Settings kSettings{.u = 0.1, .small = 1e-20};
+
+std::string refused(Front front, Signs signs, const Settings &settings)
+{
+    Native kernel;
+    Stub stub;
+    const std::string message = refusal([&] { stub.eliminate(kernel, front, signs, settings); });
+    EXPECT_EQ(stub.calls, 0);
+    return message;
+}
+
+}
+
+TEST(PivotTest, Front)
+{
+    Block square(3, 3);
+    Block wide(3, 4);
+    const Tile<Real> tile = tile_of(square);
+    const std::vector<signed char> two{1, -1};
+    EXPECT_EQ(refused({tile_of(wide), 3}, {}, kSettings),
+              "invalid argument: pivoting: front columns are 4, not 3");
+    EXPECT_EQ(refused({tile, -1}, {}, kSettings),
+              "invalid argument: pivoting: summed columns are -1, outside [0, 3]");
+    EXPECT_EQ(refused({tile, 4}, {}, kSettings),
+              "invalid argument: pivoting: summed columns are 4, outside [0, 3]");
+    EXPECT_EQ(refused({tile, 3}, two, kSettings), "invalid argument: pivoting: signs are 2, not 3");
+}
+
+TEST(PivotTest, Settings)
+{
+    Block square(2, 2);
+    const Front front{tile_of(square), 2};
+    EXPECT_EQ(refused(front, {}, {.u = -0.1, .small = 0.0}),
+              "invalid argument: pivoting: u is -0.1, outside [5e-324, 0.5]");
+    EXPECT_EQ(refused(front, {}, {.u = 0.0, .small = 0.0}),
+              "invalid argument: pivoting: u is 0, outside [5e-324, 0.5]");
+    EXPECT_EQ(refused(front, {}, {.u = 0.6, .small = 0.0}),
+              "invalid argument: pivoting: u is 0.6, outside [5e-324, 0.5]");
+    EXPECT_EQ(refused(front, {}, {.u = kNan, .small = 0.0}),
+              "invalid argument: pivoting: u is nan, outside [5e-324, 0.5]");
+    EXPECT_EQ(refused(front, {}, {.u = 0.1, .small = -1e-30}),
+              "invalid argument: pivoting: small is -1e-30, not finite and nonnegative");
+    EXPECT_EQ(refused(front, {}, {.u = 0.1, .small = kInfinity}),
+              "invalid argument: pivoting: small is inf, not finite and nonnegative");
+}
+
+TEST(PivotTest, Accepted)
+{
+    Native kernel;
+    Stub stub;
+    Block square(2, 2);
+    const std::vector<signed char> one{1};
+    stub.eliminate(kernel, {tile_of(square), 1}, one, kSettings);
+    stub.eliminate(kernel, {tile_of(square), 2}, {}, {.u = kTiniest, .small = 0.0});
+    stub.eliminate(kernel, {tile_of(square), 0}, {}, {.u = 0.5, .small = 1.0});
+    EXPECT_EQ(stub.calls, 3);
+}
+
+TEST(PivotTest, Tolerances)
+{
+    Env env;
+    Options options(env);
+    options.set_double(Option::PivotThresholdU, 0.25);
+    options.set_double(Option::PivotThresholdSmall, 1e-12);
+    const Settings settings = settings_of(Tolerances(Lookup(options)));
+    EXPECT_DOUBLE_EQ(settings.u, 0.25);
+    EXPECT_DOUBLE_EQ(settings.small, 1e-12);
+    const Settings defaults = settings_of(Tolerances(Lookup(Options(env))));
+    EXPECT_DOUBLE_EQ(defaults.u, 1e-2);
+    EXPECT_DOUBLE_EQ(defaults.small, 1e-20);
+}

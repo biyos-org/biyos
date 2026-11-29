@@ -145,6 +145,7 @@ add_library(biyos_internal STATIC
     io/utils/report.cpp
     linalg/bricks.cpp
     linalg/dense/inertia.cpp
+    linalg/dense/interchange.cpp
     linalg/dense/ldl.cpp
     linalg/dense/parts.cpp
     linalg/dense/tile.cpp
@@ -152,6 +153,8 @@ add_library(biyos_internal STATIC
     linalg/factor/lapack.cpp
     linalg/kernel/kernel.cpp
     linalg/kernel/native.cpp
+    linalg/pivot/pivot.cpp
+    linalg/pivot/threshold.cpp
     linalg/order/amd.cpp
     linalg/order/natural.cpp
     linalg/order/order.cpp

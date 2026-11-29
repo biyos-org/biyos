@@ -1,9 +1,14 @@
 #include "core/numeric/tolerances.hpp"
 
 #include "core/numbers.hpp"
+#include "core/numeric/thresholds.hpp"
+#include "core/options/lookup.hpp"
+#include "core/options/options.hpp"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
+#include <cstddef>
 
 namespace biyos
 {
@@ -26,12 +31,23 @@ bool close(Real a, Real b, Real absolute, Real relative)
     return std::abs(a - b) <= absolute || std::abs(a / scale - b / scale) <= relative;
 }
 
+std::array<Real, kThresholds.size()> thresholds_of(const Lookup &lookup)
+{
+    std::array<Real, kThresholds.size()> values{};
+    for (std::size_t i = 0; i < kThresholds.size(); ++i)
+    {
+        values[i] = lookup.get_double(kThresholds[i]);
+    }
+    return values;
+}
+
 }
 
 Tolerances::Tolerances(const Lookup &lookup)
     : feasabs_(lookup.get_double(Option::FeasAbs)), feasrel_(lookup.get_double(Option::FeasRel)),
       cmpabs_(lookup.get_double(Option::CmpAbs)), cmprel_(lookup.get_double(Option::CmpRel)),
-      inttol_(lookup.get_double(Option::IntTol)), zerotol_(lookup.get_double(Option::ZeroTol))
+      inttol_(lookup.get_double(Option::IntTol)), zerotol_(lookup.get_double(Option::ZeroTol)),
+      thresholds_(thresholds_of(lookup))
 {
 }
 

@@ -2,6 +2,7 @@
 
 #include "core/bricks/registry.hpp"
 #include "core/numbers.hpp"
+#include "core/numeric/tolerances.hpp"
 #include "core/options/lookup.hpp"
 #include "core/options/options.hpp"
 #include "linalg/factor/factor.hpp"
@@ -40,7 +41,7 @@ std::unique_ptr<Scaling> make_unscaled(const Lookup &)
 std::unique_ptr<Scaling> make_ruiz(const Lookup &lookup)
 {
     const int sweeps = lookup.get_int(Option::ScaleRuizSweeps);
-    const Real tolerance = lookup.get_double(Option::ScaleRuizTol);
+    const Real tolerance = Tolerances(lookup).threshold<Option::ScaleRuizTol>();
     return std::make_unique<Ruiz>(sweeps, tolerance);
 }
 

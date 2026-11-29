@@ -41,6 +41,8 @@ enum class Option
     ScaleRuizSweeps = BIYOS_OPT_SCALERUIZSWEEPS,
     ScaleRuizTol = BIYOS_OPT_SCALERUIZTOL,
     LinalgFactor = BIYOS_OPT_LINALGFACTOR,
+    PivotThresholdU = BIYOS_OPT_PIVOTTHRESHOLDU,
+    PivotThresholdSmall = BIYOS_OPT_PIVOTTHRESHOLDSMALL,
 };
 
 enum class OptionKind

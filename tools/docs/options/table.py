@@ -7,6 +7,7 @@ LIMITS = {
     "(std::numeric_limits<int>::max)()": "2147483647",
     "-kInfinity": "-infinity",
     "kInfinity": "infinity",
+    "kTiniest": "5e-324",
 }
 RULE = re.compile(r"struct (\w+)Rule\s*\{(.*?)\};", re.S)
 MEMBER = re.compile(r"\b(lower|upper) = ([^;]+);")
