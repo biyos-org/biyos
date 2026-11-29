@@ -44,6 +44,11 @@ Index Block::columns() const noexcept
     return columns_;
 }
 
+std::span<Real> Block::values() noexcept
+{
+    return values_;
+}
+
 std::span<const Real> Block::values() const noexcept
 {
     return values_;

@@ -143,6 +143,8 @@ add_library(biyos_internal STATIC
     io/utils/records.cpp
     io/utils/refuse.cpp
     io/utils/report.cpp
+    linalg/dense/inertia.cpp
+    linalg/dense/ldl.cpp
     linalg/sparse/block.cpp
     linalg/sparse/matrix.cpp
     linalg/sparse/pattern.cpp
@@ -253,3 +255,7 @@ biyos_set_warnings(biyos)
 
 find_package(Threads REQUIRED)
 target_link_libraries(biyos_internal PUBLIC Threads::Threads)
+
+set(BLA_SIZEOF_INTEGER 4)
+find_package(LAPACK REQUIRED)
+target_link_libraries(biyos_internal PUBLIC LAPACK::LAPACK)

@@ -42,6 +42,9 @@ TEST(BlockTest, Layout)
     EXPECT_EQ(held(view.column(1)), (std::vector<Real>{-2.0, 0.0, 4.0}));
     EXPECT_EQ(view.at(2, 1), 4.0);
     EXPECT_EQ(view.column(1).data(), view.column(0).data() + 3);
+    block.values()[4] = 7.0;
+    EXPECT_EQ(view.at(1, 1), 7.0);
+    EXPECT_EQ(block.values().data(), view.values().data());
 }
 
 TEST(BlockTest, Wide)

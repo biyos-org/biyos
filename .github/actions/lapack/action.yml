@@ -1,0 +1,30 @@
+name: lapack
+description: Install LAPACK and the BLAS it is built on where CMake finds them
+
+runs:
+  using: composite
+  steps:
+    - if: runner.os == 'Linux'
+      shell: bash
+      run: sudo apt-get update && sudo apt-get install -y liblapack-dev
+    - if: runner.os == 'macOS'
+      shell: bash
+      run: |
+        brew install lapack
+        echo "CMAKE_PREFIX_PATH=$(brew --prefix lapack)" >> "$GITHUB_ENV"
+        echo "BLA_VENDOR=Generic" >> "$GITHUB_ENV"
+    - if: runner.os == 'Windows'
+      shell: pwsh
+      env:
+        URL: https://github.com/OpenMathLib/OpenBLAS/releases/download/v0.3.34/OpenBLAS-0.3.34-x64.zip
+        HASH: e9cb6134541f36c27346d5fc5995652f060fba227cebbbabcbda5a5a44d7c76b
+      run: |
+        $zip = "$env:RUNNER_TEMP\openblas.zip"
+        $root = "$env:RUNNER_TEMP\openblas"
+        Invoke-WebRequest $env:URL -OutFile $zip
+        if ((Get-FileHash $zip -Algorithm SHA256).Hash -ne $env:HASH) { throw "OpenBLAS hash differs" }
+        Expand-Archive $zip -DestinationPath $root
+        "CMAKE_PREFIX_PATH=$root" >> $env:GITHUB_ENV
+        "BLA_VENDOR=OpenBLAS" >> $env:GITHUB_ENV
+        "LAPACK_DLL=$root\bin\libopenblas.dll" >> $env:GITHUB_ENV
+        "$root\bin" >> $env:GITHUB_PATH

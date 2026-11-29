@@ -6,7 +6,7 @@ biyos is a C library. A program includes one header, `biyos/biyos.h`, which need
 
 The C library comes as `libbiyos.so` on Linux, `libbiyos.dylib` on macOS and `biyos.dll` on Windows. Its folder, the prefix below, holds the header in `include/biyos`, the library in `lib` (the DLL in `bin`) and a CMake package.
 
-The Python package needs Python 3.10 or later and nothing else:
+The library loads LAPACK and BLAS at run time, so both must be installed. The Python package also needs Python 3.10 or later:
 
 ```sh
 python -m pip install biyos

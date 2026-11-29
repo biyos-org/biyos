@@ -15,6 +15,7 @@ class Block
 
     Index rows() const noexcept;
     Index columns() const noexcept;
+    std::span<Real> values() noexcept;
     std::span<const Real> values() const noexcept;
     std::span<Real> column(Index j) noexcept;
     std::span<const Real> column(Index j) const noexcept;
