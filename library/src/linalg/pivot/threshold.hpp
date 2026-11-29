@@ -24,7 +24,6 @@ class Threshold final : public Pivoting
 
     void zero_at(Tile<Real> a, Index k, Index pivots);
     Diagonal pivot_at(Tile<Real> a, Index k, Index size, Index pivots);
-    void update(Kernel &kernel, Tile<Real> a, Index k, const Diagonal &d);
     Elimination result(Index summed, Index count, Index pivots, const Counts &counts) const;
 
     std::vector<Index> permutation_;

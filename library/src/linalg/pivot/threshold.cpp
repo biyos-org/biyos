@@ -8,7 +8,6 @@
 #include "linalg/kernel/kernel.hpp"
 #include "linalg/pivot/pivot.hpp"
 
-#include <algorithm>
 #include <cmath>
 #include <numeric>
 #include <span>
@@ -242,7 +241,7 @@ Elimination Threshold::do_eliminate(Kernel &kernel, Front front, Signs, const Se
         }
         else
         {
-            update(kernel, a, k, pivot_at(a, k, size, pivots));
+            apply_pivot(kernel, a, k, pivot_at(a, k, size, pivots), panel_);
         }
         count(counts, choice.pivot, main_[to_size(k)]);
         k += size;
@@ -277,20 +276,6 @@ Diagonal Threshold::pivot_at(Tile<Real> a, Index k, Index size, Index pivots)
         .below = std::span<const Real>(below_).subspan(to_size(k), to_size(size)),
         .sizes = std::span<const Index>(sizes_).subspan(to_size(pivots), 1),
     };
-}
-
-void Threshold::update(Kernel &kernel, Tile<Real> a, Index k, const Diagonal &d)
-{
-    const auto size = to_index(d.main.size());
-    const Index rest = a.rows() - k - size;
-    const Tile<Real> panel = a.part(k + size, k, {rest, size});
-    const Tile<Real> copy(panel_, {rest, size}, (std::max)(rest, 1));
-    for (Index j = 0; j < size; ++j)
-    {
-        std::ranges::copy(panel.column(j), copy.column(j).begin());
-    }
-    kernel.divide_rows(panel, d);
-    kernel.schur(a.part(k + size, k + size, {rest, rest}), panel, copy);
 }
 
 Elimination Threshold::result(Index summed, Index count, Index pivots, const Counts &counts) const
