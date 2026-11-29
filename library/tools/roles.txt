@@ -2,6 +2,9 @@ core/stopping: core
 linalg/factor: linalg core
 linalg/order: linalg core
 linalg/scale: linalg core
+linalg/pivot: linalg core
+linalg/kernel: linalg core
+linalg/refine: linalg core
 presolve/reduce: presolve core linalg model
 simplex/pricing: simplex core linalg
 simplex/ratio: simplex core linalg
