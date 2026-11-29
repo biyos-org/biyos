@@ -5,6 +5,7 @@
 #include "core/text/text.hpp"
 #include "core/timing/timer.hpp"
 #include "linalg/dense/lapack.hpp"
+#include "linalg/dense/tile.hpp"
 #include "linalg/sparse/block.hpp"
 
 #include <algorithm>
@@ -70,13 +71,13 @@ void check_room(const Workspace &work, Index n)
     }
 }
 
-void check_rows(const Ldl &ldl, const Block &b)
+void check_rows(const Ldl &ldl, Index rows)
 {
-    if (b.rows() != ldl.factors.rows())
+    if (rows != ldl.factors.rows())
     {
         refuse(ErrorKind::InvalidArgument,
-               "right side of " + text_of(b.rows()) + " rows against " +
-                   text_of(ldl.factors.rows()) + " columns");
+               "right side of " + text_of(rows) + " rows against " + text_of(ldl.factors.rows()) +
+                   " columns");
     }
 }
 
@@ -144,12 +145,17 @@ void factor(const Block &a, Ldl &ldl, Workspace &work, const Timing &timing)
 
 void solve(const Ldl &ldl, Block &b, const Timing &timing)
 {
+    solve(ldl, tile_of(b), timing);
+}
+
+void solve(const Ldl &ldl, Tile<Real> b, const Timing &timing)
+{
     const Timer timer(timing.stream, timing.tree, "linalg", "solve");
-    check_rows(ldl, b);
+    check_rows(ldl, b.rows());
     const Index n = b.rows();
     const Index nrhs = b.columns();
     const Index lda = leading(n);
-    const Index ldb = leading(n);
+    const Index ldb = b.stride();
     Index info = 0;
     dsytrs_3_(&kLower,
               &n,
@@ -158,7 +164,7 @@ void solve(const Ldl &ldl, Block &b, const Timing &timing)
               &lda,
               ldl.subdiagonal.data(),
               ldl.pivots.data(),
-              b.values().data(),
+              b.data(),
               &ldb,
               &info,
               1);

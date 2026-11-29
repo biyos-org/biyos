@@ -3,9 +3,11 @@
 #include "core/numeric/tolerances.hpp"
 #include "core/options/lookup.hpp"
 #include "core/timing/timer.hpp"
+#include "held.hpp"
 #include "linalg/dense/inertia.hpp"
 #include "linalg/dense/lapack.hpp"
 #include "linalg/dense/ldl.hpp"
+#include "linalg/dense/tile.hpp"
 #include "linalg/sparse/block.hpp"
 #include "refusal.hpp"
 #include "systems.hpp"
@@ -19,6 +21,7 @@
 #include <limits>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 namespace
@@ -40,10 +43,13 @@ using biyos::linalg::Ldl;
 using biyos::linalg::ldl_for;
 using biyos::linalg::reciprocal_condition;
 using biyos::linalg::solve;
+using biyos::linalg::Tile;
+using biyos::linalg::tile_of;
 using biyos::linalg::work_length;
 using biyos::linalg::Workspace;
 using biyos::linalg::workspace_for;
 using biyos::test::badly_scaled;
+using biyos::test::held;
 using biyos::test::indefinite;
 using biyos::test::kMild;
 using biyos::test::kSpread;
@@ -70,6 +76,7 @@ class LdlTest : public testing::Test
     bool close(Real a, Real b) const { return tolerances_.approx_equal(a, b); }
     void factor_into(const Block &a, Ldl &ldl, Workspace &work) { factor(a, ldl, work, timing_); }
     void solved(const Ldl &ldl, Block &b) { solve(ldl, b, timing_); }
+    void panel_solved(const Ldl &ldl, Tile<Real> b) { solve(ldl, b, timing_); }
     Real estimate(const Ldl &ldl, Workspace &work)
     {
         return reciprocal_condition(ldl, work, timing_);
@@ -383,6 +390,68 @@ TEST_F(LdlTest, Sides)
     Block none(0, 2);
     solved(factored(Block(0, 0)), none);
     EXPECT_EQ(none.columns(), 2);
+}
+
+TEST_F(LdlTest, Panel)
+{
+    const System system = indefinite(1, kSizes);
+    const Index n = system.dense.rows();
+    const Ldl ldl = factored(system.dense);
+    const Block b = sides(n, 5);
+    Block x = b;
+    panel_solved(ldl, tile_of(x).part(0, 1, {n, 3}));
+    Block middle(n, 3);
+    for (Index j = 0; j < 3; ++j)
+    {
+        for (Index i = 0; i < n; ++i)
+        {
+            middle.at(i, j) = x.at(i, j + 1);
+        }
+    }
+    EXPECT_EQ(held(std::as_const(x).column(0)), held(b.column(0)));
+    EXPECT_EQ(held(std::as_const(x).column(4)), held(b.column(4)));
+    const Block y = product(system.dense, middle);
+    for (Index j = 0; j < 3; ++j)
+    {
+        for (Index i = 0; i < n; ++i)
+        {
+            EXPECT_TRUE(close(y.at(i, j), b.at(i, j + 1))) << i << " " << j;
+        }
+    }
+    Block none(n, 0);
+    panel_solved(ldl, tile_of(none));
+    Block wrong(n + 1, 1);
+    EXPECT_EQ(refusal([&] { panel_solved(ldl, tile_of(wrong)); }),
+              "invalid argument: ldl: right side of " + std::to_string(n + 1) + " rows against " +
+                  std::to_string(n) + " columns");
+}
+
+TEST_F(LdlTest, Stride)
+{
+    const System system = indefinite(1, kSizes);
+    const Index n = system.dense.rows();
+    const Ldl ldl = factored(system.dense);
+    const Block b = sides(n + 2, 2);
+    Block x = b;
+    panel_solved(ldl, tile_of(x).part(1, 0, {n, 2}));
+    Block inner(n, 2);
+    for (Index j = 0; j < 2; ++j)
+    {
+        for (Index i = 0; i < n; ++i)
+        {
+            inner.at(i, j) = b.at(i + 1, j);
+        }
+    }
+    solved(ldl, inner);
+    for (Index j = 0; j < 2; ++j)
+    {
+        EXPECT_EQ(x.at(0, j), b.at(0, j));
+        EXPECT_EQ(x.at(n + 1, j), b.at(n + 1, j));
+        for (Index i = 0; i < n; ++i)
+        {
+            EXPECT_TRUE(close(x.at(i + 1, j), inner.at(i, j))) << i << " " << j;
+        }
+    }
 }
 
 TEST_F(LdlTest, Condition)

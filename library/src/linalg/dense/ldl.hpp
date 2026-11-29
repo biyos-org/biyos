@@ -2,6 +2,7 @@
 
 #include "core/numbers.hpp"
 #include "core/timing/timer.hpp"
+#include "linalg/dense/tile.hpp"
 #include "linalg/sparse/block.hpp"
 
 #include <vector>
@@ -27,6 +28,7 @@ Ldl ldl_for(Index n);
 Workspace workspace_for(Index n);
 void factor(const Block &a, Ldl &ldl, Workspace &work, const Timing &timing);
 void solve(const Ldl &ldl, Block &b, const Timing &timing);
+void solve(const Ldl &ldl, Tile<Real> b, const Timing &timing);
 Real reciprocal_condition(const Ldl &ldl, Workspace &work, const Timing &timing);
 
 }
