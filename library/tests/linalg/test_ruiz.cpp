@@ -7,6 +7,7 @@
 #include "core/options/lookup.hpp"
 #include "core/options/options.hpp"
 #include "entries.hpp"
+#include "environment.hpp"
 #include "linalg/scale/scale.hpp"
 #include "linalg/sparse/block.hpp"
 #include "linalg/sparse/matrix.hpp"
@@ -42,9 +43,11 @@ using biyos::linalg::Scale;
 using biyos::test::assemble;
 using biyos::test::chain;
 using biyos::test::failure;
+using biyos::test::linalg_env;
 using biyos::test::normal;
 using biyos::test::same;
 using biyos::test::scaled;
+using biyos::test::selected;
 using biyos::test::small;
 using biyos::test::System;
 using biyos::test::unbalanced;
@@ -226,4 +229,19 @@ TEST(RuizTest, Unprepared)
     EXPECT_EQ(failure(bare, ErrorKind::Internal), message);
     ruiz.prepare(4, 4);
     EXPECT_EQ(failure(bare, ErrorKind::Internal), message);
+}
+
+TEST(RuizTest, SelectedSweeps)
+{
+    const auto env = linalg_env();
+    env->options().set_int(Option::ScaleRuizSweeps, 2);
+    Ruiz ruiz(2, default_tolerance());
+    EXPECT_TRUE(same(scaled(*selected(*env), chain()).d, scaled(ruiz, chain()).d));
+}
+
+TEST(RuizTest, SelectedTolerance)
+{
+    const auto env = linalg_env();
+    env->options().set_double(Option::ScaleRuizTol, 15.0);
+    EXPECT_TRUE(same(scaled(*selected(*env), small()).d, std::vector<Real>{1.0, 1.0, 1.0}));
 }

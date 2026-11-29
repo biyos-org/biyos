@@ -3,6 +3,7 @@
 #include "core/env/env.hpp"
 #include "core/numbers.hpp"
 #include "core/numeric/identical.hpp"
+#include "core/options/lookup.hpp"
 #include "core/timing/timer.hpp"
 #include "entries.hpp"
 #include "linalg/scale/scale.hpp"
@@ -13,6 +14,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
+#include <memory>
 #include <span>
 #include <vector>
 
@@ -91,6 +93,11 @@ inline bool normal(Real factor)
 inline bool same(std::span<const Real> a, std::span<const Real> b)
 {
     return std::ranges::equal(a, b, identical);
+}
+
+inline std::unique_ptr<linalg::Scaling> selected(Env &env)
+{
+    return env.registry().select<linalg::Scaling>(Lookup(env.options()));
 }
 
 }
