@@ -1,7 +1,12 @@
 #pragma once
 
 #include "core/numbers.hpp"
+#include "core/numeric/thresholds.hpp"
 #include "core/options/lookup.hpp"
+#include "core/options/options.hpp"
+
+#include <array>
+#include <cstddef>
 
 namespace biyos
 {
@@ -20,6 +25,13 @@ class Tolerances
     bool satisfies_upper(Real x, Real upper) const noexcept;
     bool is_integral(Real x) const noexcept;
 
+    template <Option Key> Real threshold() const noexcept
+    {
+        constexpr std::size_t kSlot = slot_of(Key);
+        static_assert(kSlot < kThresholds.size(), "the option is not a registered threshold");
+        return thresholds_[kSlot];
+    }
+
   private:
     bool within(Real gap, Real scaled_gap) const noexcept;
 
@@ -29,6 +41,7 @@ class Tolerances
     Real cmprel_;
     Real inttol_;
     Real zerotol_;
+    std::array<Real, kThresholds.size()> thresholds_;
 };
 
 }
