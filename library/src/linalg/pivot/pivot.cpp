@@ -6,9 +6,11 @@
 #include "core/options/options.hpp"
 #include "core/options/table.hpp"
 #include "core/text/text.hpp"
+#include "linalg/factor/factor.hpp"
 #include "linalg/kernel/kernel.hpp"
 
 #include <cmath>
+#include <cstddef>
 #include <string>
 #include <variant>
 
@@ -38,24 +40,42 @@ void check_front(const Front &front, Signs signs)
     {
         refuse("signs are " + text_of(signs.size()) + ", not " + text_of(front.summed));
     }
+    for (std::size_t i = 0; i < signs.size(); ++i)
+    {
+        if (signs[i] != 1 && signs[i] != -1)
+        {
+            refuse("sign " + text_of(i) + " is " + text_of(int{signs[i]}) + ", not 1 or -1");
+        }
+    }
 }
 
-const DoubleRule &u_rule()
+void check_range(const std::string &name, Real value, Option option)
 {
-    return std::get<DoubleRule>(row_of(option_table(), Option::PivotThresholdU).rule);
+    const DoubleRule &rule = std::get<DoubleRule>(row_of(option_table(), option).rule);
+    if (!(value >= rule.lower && value <= rule.upper))
+    {
+        refuse(name + " is " + text_of(value) + ", outside " + interval_of(rule.lower, rule.upper));
+    }
 }
 
 void check_settings(const Pivoting::Settings &settings)
 {
-    const DoubleRule &rule = u_rule();
-    if (!(settings.u >= rule.lower && settings.u <= rule.upper))
-    {
-        refuse("u is " + text_of(settings.u) + ", outside " + interval_of(rule.lower, rule.upper));
-    }
+    check_range("u", settings.u, Option::PivotThresholdU);
     if (!(settings.small >= 0.0 && std::isfinite(settings.small)))
     {
         refuse("small is " + text_of(settings.small) + ", not finite and nonnegative");
     }
+    check_range("delta", settings.delta, Option::PivotQuasidefiniteDelta);
+}
+
+Report::Claim claim_of(const Elimination &elimination, Index summed, bool delays) noexcept
+{
+    const Counts &counts = elimination.counts;
+    if (counts.nonfinite > 0 || (!delays && elimination.count < summed))
+    {
+        return Report::Claim::None;
+    }
+    return counts.perturbed > 0 ? Report::Claim::Perturbed : Report::Claim::Exact;
 }
 
 }
@@ -64,7 +84,9 @@ Elimination Pivoting::eliminate(Kernel &kernel, Front front, Signs signs, const 
 {
     check_front(front, signs);
     check_settings(settings);
-    return do_eliminate(kernel, front, signs, settings);
+    Elimination elimination = do_eliminate(kernel, front, signs, settings);
+    elimination.claim = claim_of(elimination, front.summed, capabilities().delays);
+    return elimination;
 }
 
 Pivoting::Settings settings_of(const Tolerances &tolerances)
@@ -72,6 +94,7 @@ Pivoting::Settings settings_of(const Tolerances &tolerances)
     return {
         .u = tolerances.threshold<Option::PivotThresholdU>(),
         .small = tolerances.threshold<Option::PivotThresholdSmall>(),
+        .delta = tolerances.threshold<Option::PivotQuasidefiniteDelta>(),
     };
 }
 

@@ -43,6 +43,7 @@ enum class Option
     LinalgFactor = BIYOS_OPT_LINALGFACTOR,
     PivotThresholdU = BIYOS_OPT_PIVOTTHRESHOLDU,
     PivotThresholdSmall = BIYOS_OPT_PIVOTTHRESHOLDSMALL,
+    PivotQuasidefiniteDelta = BIYOS_OPT_PIVOTQUASIDEFINITEDELTA,
 };
 
 enum class OptionKind

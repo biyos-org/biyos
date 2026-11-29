@@ -8,6 +8,7 @@ LIMITS = {
     "-kInfinity": "-infinity",
     "kInfinity": "infinity",
     "kTiniest": "5e-324",
+    "kLargest": "1.7976931348623157e+308",
 }
 RULE = re.compile(r"struct (\w+)Rule\s*\{(.*?)\};", re.S)
 MEMBER = re.compile(r"\b(lower|upper) = ([^;]+);")
@@ -20,6 +21,7 @@ BIT = re.compile(r"^#define (BIYOS_\w+) \(\(BIYOS_mask\)1 << (\d+)\)$", re.M)
 FIELD = re.compile(r"\.(\w+) = ")
 STRING = re.compile(r"\"([^\"]*)\"")
 VERSION = re.compile(r"\.(since|deprecated|retired) = \{(\d+), (\d+), (\d+)\}")
+NAMED = re.compile(r"\bk[A-Z]\w*")
 
 
 @dataclass
@@ -79,13 +81,19 @@ def items_of(array, bits):
     return [item_of(block, bits) for block in ITEM.findall(array)]
 
 
+def limit_of(text):
+    text = text.strip()
+    if text in LIMITS:
+        return LIMITS[text]
+    if NAMED.search(text):
+        raise ValueError(f"unknown constant in {text}")
+    return text
+
+
 def rule_limits(header):
     found = {}
     for kind, body in RULE.findall(header):
-        found[kind] = {
-            k: LIMITS.get(v.strip(), v.strip())
-            for k, v in MEMBER.findall(body)
-        }
+        found[kind] = {k: limit_of(v) for k, v in MEMBER.findall(body)}
     return found
 
 
@@ -93,7 +101,7 @@ def constant(text, constants):
     text = text.strip()
     if text in constants:
         return constants[text]
-    return LIMITS.get(text, text)
+    return limit_of(text)
 
 
 def rule_of(text, limits, constants, arrays):
@@ -137,10 +145,7 @@ def read(library):
     source = (library / "src" / "core" / "options" / "table.cpp").read_text()
     header = (library / "src" / "core" / "options" / "options.hpp").read_text()
     public = (library / "include" / "biyos" / "biyos.h").read_text()
-    constants = {
-        n: LIMITS.get(v.strip(), v.strip())
-        for n, v in CONSTANT.findall(source)
-    }
+    constants = {n: limit_of(v) for n, v in CONSTANT.findall(source)}
     bits = {name: int(bit) for name, bit in BIT.findall(public)}
     arrays = {n: items_of(v, bits) for n, v in ARRAY.findall(source)}
     macros = dict(ENUMERATOR.findall(header))

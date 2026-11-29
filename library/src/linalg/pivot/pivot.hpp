@@ -4,6 +4,7 @@
 #include "core/numbers.hpp"
 #include "core/numeric/tolerances.hpp"
 #include "linalg/dense/tile.hpp"
+#include "linalg/factor/factor.hpp"
 #include "linalg/kernel/kernel.hpp"
 
 #include <span>
@@ -26,6 +27,7 @@ struct Counts
     Index negative;
     Index zero;
     Index pairs;
+    Index perturbed;
     Index nonfinite;
 };
 
@@ -35,6 +37,7 @@ struct Elimination
     std::span<const Index> permutation;
     Diagonal d;
     Counts counts;
+    Report::Claim claim = Report::Claim::None;
 };
 
 class Pivoting : public Brick
@@ -52,6 +55,7 @@ class Pivoting : public Brick
     {
         Real u;
         Real small;
+        Real delta;
     };
 
     virtual Capabilities capabilities() const noexcept = 0;

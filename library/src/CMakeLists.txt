@@ -151,9 +151,11 @@ add_library(biyos_internal STATIC
     linalg/dense/tile.cpp
     linalg/factor/factor.cpp
     linalg/factor/lapack.cpp
+    linalg/front/step.cpp
     linalg/kernel/kernel.cpp
     linalg/kernel/native.cpp
     linalg/pivot/pivot.cpp
+    linalg/pivot/quasidefinite.cpp
     linalg/pivot/threshold.cpp
     linalg/order/amd.cpp
     linalg/order/natural.cpp

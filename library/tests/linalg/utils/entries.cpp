@@ -100,4 +100,15 @@ Block dense_of(const Matrix &matrix)
     return dense;
 }
 
+Block front_of(Index n, const std::vector<Entry> &entries)
+{
+    Block front(n, n);
+    for (const Entry &entry : entries)
+    {
+        front.at(entry.row, entry.column) = entry.value;
+        front.at(entry.column, entry.row) = entry.value;
+    }
+    return front;
+}
+
 }

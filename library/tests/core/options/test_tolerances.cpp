@@ -400,5 +400,6 @@ TEST(ToleranceTest, Threshold)
     EXPECT_EQ(defaults().threshold<Option::ScaleRuizTol>(), 1e-2);
     EXPECT_EQ(defaults().threshold<Option::PivotThresholdU>(), 1e-2);
     EXPECT_EQ(defaults().threshold<Option::PivotThresholdSmall>(), 1e-20);
+    EXPECT_EQ(defaults().threshold<Option::PivotQuasidefiniteDelta>(), 1e-8);
     static_assert(biyos::slot_of(Option::FeasAbs) == biyos::kThresholds.size());
 }
