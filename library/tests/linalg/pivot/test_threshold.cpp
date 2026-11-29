@@ -67,6 +67,7 @@ constexpr Real kTiniest = std::numeric_limits<Real>::denorm_min();
 constexpr Real kUs[] = {kTiniest, 0.01, 0.1, 0.5};
 constexpr Real kSmall = 1e-20;
 constexpr Real kLoose = 1e-8;
+constexpr Real kDelta = 1e-8;
 constexpr Real kTiny = 1e-160;
 constexpr Real kZero = 1e-30;
 constexpr Real kNan = std::numeric_limits<Real>::quiet_NaN();
@@ -92,6 +93,11 @@ Block front_of(Index n, const std::vector<Entry> &entries)
 Block pair_of(Real column, Real row)
 {
     return front_of(3, {{1, 0, 1.0}, {2, 0, column}, {2, 1, row}});
+}
+
+Settings limits(Real u, Real small)
+{
+    return {.u = u, .small = small, .delta = kDelta};
 }
 
 std::vector<System> systems()
@@ -150,7 +156,7 @@ class ThresholdTest : public testing::Test
 
     void expect_reused(Block first, Block second, const Factor &want)
     {
-        const Settings settings{.u = 0.1, .small = kSmall};
+        const Settings settings = limits(0.1, kSmall);
         brick_.prepare(first.rows());
         run(first, first.rows(), settings);
         const Elimination elimination = run(second, second.rows(), settings);
@@ -178,7 +184,7 @@ class ThresholdTest : public testing::Test
     void unprepared()
     {
         Block front(3, 3);
-        brick_.eliminate(kernel_, {tile_of(front), 3}, {}, {.u = 0.1, .small = kSmall});
+        brick_.eliminate(kernel_, {tile_of(front), 3}, {}, limits(0.1, kSmall));
     }
 
     void expect_rebuilt(const Block &have, const Block &want) const
@@ -219,8 +225,7 @@ TEST_F(ThresholdTest, Inertia)
             for (const Index summed : {n, n / 2})
             {
                 Block front = system.dense;
-                const Elimination elimination =
-                    eliminated(front, summed, {.u = u, .small = kLoose});
+                const Elimination elimination = eliminated(front, summed, limits(u, kLoose));
                 const Inertia inertia = inertia_after(front, elimination);
                 EXPECT_EQ(inertia.positive, system.inertia.positive);
                 EXPECT_EQ(inertia.negative, system.inertia.negative);
@@ -240,7 +245,7 @@ TEST_F(ThresholdTest, Rebuilt)
         for (const Index summed : {n, n - 3, 1})
         {
             Block front = system.dense;
-            const Elimination elimination = eliminated(front, summed, {.u = 0.1, .small = kLoose});
+            const Elimination elimination = eliminated(front, summed, limits(0.1, kLoose));
             expect_rebuilt(rebuilt(front, elimination),
                            permuted(system.dense, elimination.permutation));
         }
@@ -258,8 +263,7 @@ TEST_F(ThresholdTest, Multipliers)
                 continue;
             }
             Block front = system.dense;
-            const Elimination elimination =
-                eliminated(front, front.rows(), {.u = u, .small = kSmall});
+            const Elimination elimination = eliminated(front, front.rows(), limits(u, kSmall));
             const Real largest = largest_multiplier(front, elimination);
             EXPECT_TRUE(tolerances_.at_most(largest, 1.0 / u)) << largest << " against " << 1.0 / u;
         }
@@ -269,7 +273,7 @@ TEST_F(ThresholdTest, Multipliers)
 TEST_F(ThresholdTest, Counts)
 {
     Block front = front_of(4, {{0, 0, 2.0}, {1, 0, 1.0}, {1, 1, -3.0}, {2, 2, 0.0}, {3, 2, 1.0}});
-    const Elimination elimination = eliminated(front, 4, {.u = 0.1, .small = kSmall});
+    const Elimination elimination = eliminated(front, 4, limits(0.1, kSmall));
     EXPECT_EQ(elimination.count, 4);
     EXPECT_EQ(elimination.counts.positive, 2);
     EXPECT_EQ(elimination.counts.negative, 2);
@@ -282,13 +286,13 @@ TEST_F(ThresholdTest, Delays)
 {
     const Block front =
         front_of(4, {{0, 0, 1e-3}, {1, 1, 1e-3}, {2, 0, 1.0}, {3, 1, 1.0}, {2, 2, 5.0}});
-    expect_delayed(front, 2, {.u = 0.1, .small = kSmall});
-    expect_delayed(front_of(3, {{2, 0, 1.0}, {2, 1, 1.0}}), 2, {.u = kTiniest, .small = kSmall});
+    expect_delayed(front, 2, limits(0.1, kSmall));
+    expect_delayed(front_of(3, {{2, 0, 1.0}, {2, 1, 1.0}}), 2, limits(kTiniest, kSmall));
 }
 
 TEST_F(ThresholdTest, Dominance)
 {
-    const Settings settings{.u = 0.01, .small = kSmall};
+    const Settings settings = limits(0.01, kSmall);
     expect_delayed(
         front_of(3, {{0, 0, 1.0}, {1, 1, 1.0}, {1, 0, kTiny}, {2, 0, 200.0}, {2, 1, 200.0}}),
         2,
@@ -304,12 +308,12 @@ TEST_F(ThresholdTest, Lopsided)
 {
     const Block front =
         front_of(3, {{0, 0, 1.0}, {1, 1, -0.5}, {1, 0, 0.5}, {2, 0, 1.2}, {2, 1, 1.2}});
-    expect_delayed(front, 2, {.u = 0.01, .small = 1.0});
+    expect_delayed(front, 2, limits(0.01, 1.0));
 }
 
 TEST_F(ThresholdTest, Rows)
 {
-    const Settings settings{.u = 0.5, .small = 0.0};
+    const Settings settings = limits(0.5, 0.0);
     Block first = front_of(4, {{1, 0, 1.0}, {1, 1, 0.9}, {2, 0, 1.5}, {3, 1, 1.0}});
     const Elimination elimination = eliminated(first, 2, settings);
     EXPECT_EQ(elimination.counts.pairs, 0);
@@ -319,7 +323,7 @@ TEST_F(ThresholdTest, Rows)
 
 TEST_F(ThresholdTest, Equal)
 {
-    const Settings settings{.u = 0.01, .small = 1.0};
+    const Settings settings = limits(0.01, 1.0);
     Block front = front_of(3, {{0, 0, 1.0}, {1, 1, -1.0}, {1, 0, 1.0}, {2, 0, 1.5}, {2, 1, 1.5}});
     const Elimination elimination = eliminated(front, 2, settings);
     EXPECT_EQ(elimination.counts.pairs, 1);
@@ -330,13 +334,13 @@ TEST_F(ThresholdTest, Earlier)
 {
     const Block front =
         front_of(3, {{0, 0, 1e-3}, {1, 0, 5.0}, {1, 1, 2.0}, {2, 0, 20.0}, {2, 1, 1.0}});
-    expect_delayed(front, 2, {.u = 0.5, .small = 0.0});
+    expect_delayed(front, 2, limits(0.5, 0.0));
 }
 
 TEST_F(ThresholdTest, Outside)
 {
     Block front = front_of(3, {{1, 0, 1.0}, {1, 1, 0.9}, {2, 0, 1.5}});
-    const Elimination elimination = eliminated(front, 2, {.u = 0.5, .small = 0.0});
+    const Elimination elimination = eliminated(front, 2, limits(0.5, 0.0));
     EXPECT_EQ(elimination.counts.pairs, 1);
     expect_identity(elimination.permutation);
 }
@@ -344,7 +348,7 @@ TEST_F(ThresholdTest, Outside)
 TEST_F(ThresholdTest, Partner)
 {
     Block front = front_of(4, {{1, 0, 1.0}, {2, 0, 1.5}, {3, 2, 5.0}});
-    const Elimination elimination = eliminated(front, 3, {.u = 0.5, .small = 0.0});
+    const Elimination elimination = eliminated(front, 3, limits(0.5, 0.0));
     ASSERT_GE(elimination.count, 2);
     EXPECT_EQ(elimination.d.sizes[0], 2);
     EXPECT_EQ(elimination.permutation[0], 1);
@@ -354,7 +358,7 @@ TEST_F(ThresholdTest, Partner)
 TEST_F(ThresholdTest, Tie)
 {
     Block front = front_of(4, {{1, 0, 1.0}, {2, 0, 1.0}, {3, 2, 5.0}});
-    const Elimination elimination = eliminated(front, 3, {.u = 0.5, .small = 0.0});
+    const Elimination elimination = eliminated(front, 3, limits(0.5, 0.0));
     ASSERT_GE(elimination.count, 2);
     EXPECT_EQ(elimination.d.sizes[0], 2);
     expect_identity(elimination.permutation.first(2));
@@ -362,7 +366,7 @@ TEST_F(ThresholdTest, Tie)
 
 TEST_F(ThresholdTest, Bounds)
 {
-    const Settings settings{.u = 0.5, .small = 0.0};
+    const Settings settings = limits(0.5, 0.0);
     EXPECT_EQ(count(pair_of(1.5, 1.5), 2, settings), 2);
     EXPECT_EQ(count(pair_of(2.0, 1.5), 2, settings), 0);
     EXPECT_EQ(count(pair_of(1.5, 2.0), 2, settings), 0);
@@ -372,16 +376,16 @@ TEST_F(ThresholdTest, Singular)
 {
     const Real small = 1e-3;
     const Block front = front_of(3, {{1, 0, small}, {2, 0, 2.0 * small}, {2, 1, 2.0 * small}});
-    expect_delayed(front, 2, {.u = kTiniest, .small = small});
+    expect_delayed(front, 2, limits(kTiniest, small));
 }
 
 TEST_F(ThresholdTest, Ties)
 {
-    const Settings half{.u = 0.5, .small = 0.0};
+    const Settings half = limits(0.5, 0.0);
     EXPECT_EQ(count(front_of(2, {{0, 0, 1.0}, {1, 0, 2.0}}), 1, half), 0);
     EXPECT_EQ(count(front_of(2, {{0, 0, 1.0}, {1, 0, 1.9}}), 1, half), 1);
     const Real small = 1e-3;
-    const Settings floor{.u = kTiniest, .small = small};
+    const Settings floor = limits(kTiniest, small);
     EXPECT_EQ(count(front_of(2, {{0, 0, small}, {1, 0, 2.0 * small}}), 1, floor), 0);
     Block edge = front_of(2, {{1, 0, small}});
     const Elimination elimination = eliminated(edge, 1, floor);
@@ -392,7 +396,7 @@ TEST_F(ThresholdTest, Zeros)
 {
     Block front =
         front_of(3, {{0, 0, kZero}, {1, 0, kZero}, {1, 1, -kZero}, {2, 1, kZero}, {2, 2, 4.0}});
-    const Elimination elimination = eliminated(front, 2, {.u = 0.1, .small = kSmall});
+    const Elimination elimination = eliminated(front, 2, limits(0.1, kSmall));
     EXPECT_EQ(elimination.count, 2);
     EXPECT_EQ(elimination.counts.zero, 2);
     EXPECT_EQ(elimination.counts.positive, 0);
@@ -424,7 +428,7 @@ TEST_F(ThresholdTest, Reused)
 TEST_F(ThresholdTest, Asymmetric)
 {
     Block front = front_of(4, {{1, 0, 1.0}, {1, 1, 0.5}, {2, 0, 1.9}, {3, 1, 0.9}});
-    const Elimination elimination = eliminated(front, 2, {.u = 0.5, .small = 0.0});
+    const Elimination elimination = eliminated(front, 2, limits(0.5, 0.0));
     EXPECT_EQ(elimination.counts.pairs, 1);
     expect_identity(elimination.permutation);
     EXPECT_EQ(elimination.d.main[1], 0.5);
@@ -433,22 +437,22 @@ TEST_F(ThresholdTest, Asymmetric)
 TEST_F(ThresholdTest, Nan)
 {
     Block front = front_of(3, {{0, 0, 1.0}, {1, 1, 1.0}, {2, 0, kNan}, {2, 1, 1.0}});
-    const Elimination elimination = eliminated(front, 2, {.u = 0.1, .small = kSmall});
+    const Elimination elimination = eliminated(front, 2, limits(0.1, kSmall));
     EXPECT_EQ(elimination.count, 1);
     EXPECT_EQ(elimination.permutation[0], 1);
     Block diagonal = front_of(2, {{0, 0, kNan}, {1, 1, 1.0}});
-    EXPECT_EQ(eliminated(diagonal, 1, {.u = 0.1, .small = kSmall}).count, 0);
+    EXPECT_EQ(eliminated(diagonal, 1, limits(0.1, kSmall)).count, 0);
     Block middle =
         front_of(3,
                  {{0, 0, 1.0}, {1, 1, 1.0}, {2, 2, 4.0}, {1, 0, kNan}, {2, 0, 1.0}, {2, 1, 1.0}});
-    const Elimination later = eliminated(middle, 3, {.u = 0.1, .small = kSmall});
+    const Elimination later = eliminated(middle, 3, limits(0.1, kSmall));
     EXPECT_EQ(later.count, 1);
     EXPECT_EQ(later.permutation[0], 2);
 }
 
 TEST_F(ThresholdTest, Infinite)
 {
-    const Settings settings{.u = 0.1, .small = kSmall};
+    const Settings settings = limits(0.1, kSmall);
     expect_delayed(front_of(2, {{0, 0, kInfinity}, {1, 0, 1.0}, {1, 1, 4.0}}), 1, settings);
     expect_delayed(front_of(3, {{1, 0, -kInfinity}, {2, 0, 1.0}, {2, 1, 1.0}}), 2, settings);
     expect_delayed(front_of(3, {{1, 0, 1.0}, {1, 1, kInfinity}, {2, 1, 1.0}}), 2, settings);
@@ -456,7 +460,7 @@ TEST_F(ThresholdTest, Infinite)
 
 TEST_F(ThresholdTest, Nonfinite)
 {
-    const Settings settings{.u = 0.1, .small = kSmall};
+    const Settings settings = limits(0.1, kSmall);
     Block below = front_of(3, {{1, 0, -kInfinity}, {2, 0, 1.0}, {2, 1, 1.0}});
     EXPECT_EQ(eliminated(below, 2, settings).counts.nonfinite, 2);
     Block finite = front_of(3, {{2, 0, 1.0}, {2, 1, 1.0}});
@@ -475,7 +479,7 @@ TEST_F(ThresholdTest, Nonfinite)
 
 TEST_F(ThresholdTest, Overflow)
 {
-    const Settings settings{.u = kTiniest, .small = kSmall};
+    const Settings settings = limits(kTiniest, kSmall);
     expect_delayed(front_of(2, {{0, 0, 1e-19}, {1, 0, 1e300}, {1, 1, 1.0}}), 1, settings);
     expect_delayed(front_of(3, {{1, 0, 1e-19}, {2, 0, 1e300}}), 2, settings);
 }

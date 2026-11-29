@@ -44,6 +44,7 @@ using Settings = Pivoting::Settings;
 constexpr Real kInfinity = std::numeric_limits<Real>::infinity();
 constexpr Real kNan = std::numeric_limits<Real>::quiet_NaN();
 constexpr Real kTiniest = std::numeric_limits<Real>::denorm_min();
+constexpr Real kLargest = (std::numeric_limits<Real>::max)();
 
 class Stub final : public Pivoting
 {
@@ -65,7 +66,7 @@ class Stub final : public Pivoting
     }
 };
 
-const Settings kSettings{.u = 0.1, .small = 1e-20};
+const Settings kSettings{.u = 0.1, .small = 1e-20, .delta = 1e-8};
 
 std::string refused(Front front, Signs signs, const Settings &settings)
 {
@@ -97,18 +98,25 @@ TEST(PivotTest, Settings)
 {
     Block square(2, 2);
     const Front front{tile_of(square), 2};
-    EXPECT_EQ(refused(front, {}, {.u = -0.1, .small = 0.0}),
-              "invalid argument: pivoting: u is -0.1, outside [5e-324, 0.5]");
-    EXPECT_EQ(refused(front, {}, {.u = 0.0, .small = 0.0}),
-              "invalid argument: pivoting: u is 0, outside [5e-324, 0.5]");
-    EXPECT_EQ(refused(front, {}, {.u = 0.6, .small = 0.0}),
-              "invalid argument: pivoting: u is 0.6, outside [5e-324, 0.5]");
-    EXPECT_EQ(refused(front, {}, {.u = kNan, .small = 0.0}),
-              "invalid argument: pivoting: u is nan, outside [5e-324, 0.5]");
-    EXPECT_EQ(refused(front, {}, {.u = 0.1, .small = -1e-30}),
-              "invalid argument: pivoting: small is -1e-30, not finite and nonnegative");
-    EXPECT_EQ(refused(front, {}, {.u = 0.1, .small = kInfinity}),
-              "invalid argument: pivoting: small is inf, not finite and nonnegative");
+    const std::string u = "invalid argument: pivoting: u is ";
+    const std::string small = "invalid argument: pivoting: small is ";
+    const std::string delta = "invalid argument: pivoting: delta is ";
+    const std::string unit = ", outside [5e-324, 0.5]";
+    const std::string positive = ", outside [5e-324, 1.7976931348623157e+308]";
+    EXPECT_EQ(refused(front, {}, {.u = -0.1, .small = 0.0, .delta = 1.0}), u + "-0.1" + unit);
+    EXPECT_EQ(refused(front, {}, {.u = 0.0, .small = 0.0, .delta = 1.0}), u + "0" + unit);
+    EXPECT_EQ(refused(front, {}, {.u = 0.6, .small = 0.0, .delta = 1.0}), u + "0.6" + unit);
+    EXPECT_EQ(refused(front, {}, {.u = kNan, .small = 0.0, .delta = 1.0}), u + "nan" + unit);
+    EXPECT_EQ(refused(front, {}, {.u = 0.1, .small = -1e-30, .delta = 1.0}),
+              small + "-1e-30, not finite and nonnegative");
+    EXPECT_EQ(refused(front, {}, {.u = 0.1, .small = kInfinity, .delta = 1.0}),
+              small + "inf, not finite and nonnegative");
+    EXPECT_EQ(refused(front, {}, {.u = 0.1, .small = 0.0, .delta = 0.0}), delta + "0" + positive);
+    EXPECT_EQ(refused(front, {}, {.u = 0.1, .small = 0.0, .delta = -1.0}), delta + "-1" + positive);
+    EXPECT_EQ(refused(front, {}, {.u = 0.1, .small = 0.0, .delta = kInfinity}),
+              delta + "inf" + positive);
+    EXPECT_EQ(refused(front, {}, {.u = 0.1, .small = 0.0, .delta = kNan}),
+              delta + "nan" + positive);
 }
 
 TEST(PivotTest, Accepted)
@@ -117,9 +125,11 @@ TEST(PivotTest, Accepted)
     Stub stub;
     Block square(2, 2);
     const std::vector<signed char> one{1};
+    const Settings lowest{.u = kTiniest, .small = 0.0, .delta = kTiniest};
+    const Settings highest{.u = 0.5, .small = 1.0, .delta = kLargest};
     stub.eliminate(kernel, {tile_of(square), 1}, one, kSettings);
-    stub.eliminate(kernel, {tile_of(square), 2}, {}, {.u = kTiniest, .small = 0.0});
-    stub.eliminate(kernel, {tile_of(square), 0}, {}, {.u = 0.5, .small = 1.0});
+    stub.eliminate(kernel, {tile_of(square), 2}, {}, lowest);
+    stub.eliminate(kernel, {tile_of(square), 0}, {}, highest);
     EXPECT_EQ(stub.calls, 3);
 }
 
@@ -129,10 +139,13 @@ TEST(PivotTest, Tolerances)
     Options options(env);
     options.set_double(Option::PivotThresholdU, 0.25);
     options.set_double(Option::PivotThresholdSmall, 1e-12);
+    options.set_double(Option::PivotQuasidefiniteDelta, 1e-6);
     const Settings settings = settings_of(Tolerances(Lookup(options)));
     EXPECT_DOUBLE_EQ(settings.u, 0.25);
     EXPECT_DOUBLE_EQ(settings.small, 1e-12);
+    EXPECT_DOUBLE_EQ(settings.delta, 1e-6);
     const Settings defaults = settings_of(Tolerances(Lookup(Options(env))));
     EXPECT_DOUBLE_EQ(defaults.u, 1e-2);
     EXPECT_DOUBLE_EQ(defaults.small, 1e-20);
+    EXPECT_DOUBLE_EQ(defaults.delta, 1e-8);
 }

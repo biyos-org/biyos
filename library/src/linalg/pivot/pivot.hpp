@@ -52,6 +52,7 @@ class Pivoting : public Brick
     {
         Real u;
         Real small;
+        Real delta;
     };
 
     virtual Capabilities capabilities() const noexcept = 0;

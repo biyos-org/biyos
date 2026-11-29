@@ -40,22 +40,23 @@ void check_front(const Front &front, Signs signs)
     }
 }
 
-const DoubleRule &u_rule()
+void check_range(const std::string &name, Real value, Option option)
 {
-    return std::get<DoubleRule>(row_of(option_table(), Option::PivotThresholdU).rule);
+    const DoubleRule &rule = std::get<DoubleRule>(row_of(option_table(), option).rule);
+    if (!(value >= rule.lower && value <= rule.upper))
+    {
+        refuse(name + " is " + text_of(value) + ", outside " + interval_of(rule.lower, rule.upper));
+    }
 }
 
 void check_settings(const Pivoting::Settings &settings)
 {
-    const DoubleRule &rule = u_rule();
-    if (!(settings.u >= rule.lower && settings.u <= rule.upper))
-    {
-        refuse("u is " + text_of(settings.u) + ", outside " + interval_of(rule.lower, rule.upper));
-    }
+    check_range("u", settings.u, Option::PivotThresholdU);
     if (!(settings.small >= 0.0 && std::isfinite(settings.small)))
     {
         refuse("small is " + text_of(settings.small) + ", not finite and nonnegative");
     }
+    check_range("delta", settings.delta, Option::PivotQuasidefiniteDelta);
 }
 
 }
@@ -72,6 +73,7 @@ Pivoting::Settings settings_of(const Tolerances &tolerances)
     return {
         .u = tolerances.threshold<Option::PivotThresholdU>(),
         .small = tolerances.threshold<Option::PivotThresholdSmall>(),
+        .delta = tolerances.threshold<Option::PivotQuasidefiniteDelta>(),
     };
 }
 
