@@ -50,6 +50,13 @@ constexpr std::array kTable{
         .doc = "Steps.",
         .versions = {.since = {0, 1, 0}},
     },
+    OptionSpec{
+        .id = Option::Delta,
+        .name = "delta",
+        .rule = DoubleRule{.default_value = 1e-8, .lower = kTiniest, .upper = kLargest},
+        .doc = "Delta.",
+        .versions = {.since = {0, 1, 0}},
+    },
 };
 }
 """
@@ -60,6 +67,7 @@ HEADER = """enum class Option
     MaxTime = BIYOS_OPT_MAXTIME,
     Level = BIYOS_OPT_LEVEL,
     Steps = BIYOS_OPT_STEPS,
+    Delta = BIYOS_OPT_DELTA,
 };
 
 struct IntRule
@@ -81,6 +89,7 @@ PUBLIC = """#define BIYOS_OPT_SEED 1
 #define BIYOS_OPT_MAXTIME 2
 #define BIYOS_OPT_LEVEL 3
 #define BIYOS_OPT_STEPS 4
+#define BIYOS_OPT_DELTA 5
 
 #define BIYOS_STEPS_DUAL ((BIYOS_mask)1 << 0)
 #define BIYOS_STEPS_SCALE ((BIYOS_mask)1 << 1)
@@ -113,17 +122,22 @@ class OptionTableTest(unittest.TestCase):
                 ("maxtime", "BIYOS_OPT_MAXTIME", 2, "double"),
                 ("level", "BIYOS_OPT_LEVEL", 3, "enum"),
                 ("steps", "BIYOS_OPT_STEPS", 4, "flags"),
+                ("delta", "BIYOS_OPT_DELTA", 5, "double"),
             ],
         )
 
     def test_rules(self):
-        seed, limit, level, steps = self.options
+        seed, limit, level, steps, delta = self.options
         self.assertEqual(
             (seed.default, seed.lower, seed.upper), ("0", "0", "2147483647")
         )
         self.assertEqual(
             (limit.default, limit.lower, limit.upper),
             ("infinity", "5e-324", "infinity"),
+        )
+        self.assertEqual(
+            (delta.default, delta.lower, delta.upper),
+            ("1e-8", "5e-324", "1.7976931348623157e+308"),
         )
         self.assertEqual(level.default, "BIYOS_LEVEL_LOW")
         self.assertEqual(
@@ -148,7 +162,7 @@ class OptionTableTest(unittest.TestCase):
                 table.read(library)
 
     def test_texts(self):
-        seed, limit, _, _ = self.options
+        seed, limit, _, _, _ = self.options
         self.assertEqual(seed.doc, "Seed of every random choice.")
         self.assertEqual(
             limit.versions, {"since": "0.1.0", "deprecated": "0.2.0"}

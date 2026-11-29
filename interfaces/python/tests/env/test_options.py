@@ -34,6 +34,7 @@ DEFAULTS = {
     "linalg_factor": "lapack",
     "pivot_threshold_u": 1e-2,
     "pivot_threshold_small": 1e-20,
+    "pivot_quasidefinite_delta": 1e-8,
 }
 
 VALUES = {
@@ -57,6 +58,7 @@ VALUES = {
     "linalg_factor": "lapack",
     "pivot_threshold_u": 0.1,
     "pivot_threshold_small": 1e-12,
+    "pivot_quasidefinite_delta": 1e-6,
 }
 
 ENVIRONMENT = {"threads"}

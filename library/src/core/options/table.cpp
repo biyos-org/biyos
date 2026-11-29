@@ -188,10 +188,18 @@ constexpr std::array kTable{
         .doc = "Size below which the threshold pivoting takes a column as zero.",
         .versions = {.since = {0, 1, 0}},
     },
+    OptionSpec{
+        .id = Option::PivotQuasidefiniteDelta,
+        .name = "pivot_quasidefinite_delta",
+        .scope = Scope::Model,
+        .rule = DoubleRule{.default_value = 1e-8, .lower = kTiniest, .upper = kLargest},
+        .doc = "Size the quasidefinite pivoting gives a pivot too small or of the wrong sign.",
+        .versions = {.since = {0, 1, 0}},
+    },
 };
 
 static_assert(well_formed(kTable, kProject));
-static_assert(kTable.size() == static_cast<std::size_t>(Option::PivotThresholdSmall));
+static_assert(kTable.size() == static_cast<std::size_t>(Option::PivotQuasidefiniteDelta));
 
 }
 
