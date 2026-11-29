@@ -33,7 +33,7 @@ CheckOptions:
   readability-identifier-naming.ConceptCase: lower_case
   readability-identifier-naming.TemplateParameterCase: CamelCase
   readability-identifier-naming.FunctionCase: lower_case
-  readability-identifier-naming.FunctionIgnoredRegexp: '^BIYOS_.*'
+  readability-identifier-naming.FunctionIgnoredRegexp: '^(BIYOS_.*|dsytrf_rk_|dsytrs_3_|dsycon_3_|dlansy_)$'
   readability-identifier-naming.MethodCase: lower_case
   readability-identifier-naming.VariableCase: lower_case
   readability-identifier-naming.ParameterCase: lower_case

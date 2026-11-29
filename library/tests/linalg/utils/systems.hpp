@@ -12,6 +12,9 @@ namespace biyos::test
 
 using linalg::Inertia;
 
+constexpr int kSpread = 24;
+constexpr int kMild = 3;
+
 struct System
 {
     linalg::Matrix matrix;
