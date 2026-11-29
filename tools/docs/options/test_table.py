@@ -31,7 +31,7 @@ constexpr std::array kTable{
     OptionSpec{
         .id = Option::MaxTime,
         .name = "maxtime",
-        .rule = DoubleRule{.default_value = kInfinity, .lower = 0.0},
+        .rule = DoubleRule{.default_value = kInfinity, .lower = kTiniest},
         .doc = "Wall time limit.",
         .versions = {.since = {0, 1, 0}, .deprecated = {0, 2, 0}},
         .replacement = Option::Seed,
@@ -122,7 +122,8 @@ class OptionTableTest(unittest.TestCase):
             (seed.default, seed.lower, seed.upper), ("0", "0", "2147483647")
         )
         self.assertEqual(
-            (limit.default, limit.upper), ("infinity", "infinity")
+            (limit.default, limit.lower, limit.upper),
+            ("infinity", "5e-324", "infinity"),
         )
         self.assertEqual(level.default, "BIYOS_LEVEL_LOW")
         self.assertEqual(
