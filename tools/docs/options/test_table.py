@@ -139,6 +139,14 @@ class OptionTableTest(unittest.TestCase):
             ],
         )
 
+    def test_unknown(self):
+        library = Path(self.tmp.name)
+        source = library / "src" / "core" / "options" / "table.cpp"
+        for name in ("kHuge", "-kHuge"):
+            source.write_text(TABLE.replace("kTiniest", name))
+            with self.assertRaisesRegex(ValueError, "kHuge"):
+                table.read(library)
+
     def test_texts(self):
         seed, limit, _, _ = self.options
         self.assertEqual(seed.doc, "Seed of every random choice.")
