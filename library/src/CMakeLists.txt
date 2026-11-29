@@ -147,6 +147,8 @@ add_library(biyos_internal STATIC
     linalg/dense/inertia.cpp
     linalg/dense/ldl.cpp
     linalg/dense/tile.cpp
+    linalg/kernel/kernel.cpp
+    linalg/kernel/native.cpp
     linalg/order/amd.cpp
     linalg/order/natural.cpp
     linalg/order/order.cpp
