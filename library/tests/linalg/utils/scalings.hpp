@@ -8,9 +8,13 @@
 #include "linalg/scale/scale.hpp"
 #include "linalg/sparse/matrix.hpp"
 #include "linalg/sparse/pattern.hpp"
+#include "systems.hpp"
 
 #include <algorithm>
+#include <cmath>
+#include <cstdint>
 #include <span>
+#include <vector>
 
 namespace biyos::test
 {
@@ -49,6 +53,39 @@ inline linalg::Matrix small()
                      {.row = 1, .column = 0, .value = 2.0},
                      {.row = 1, .column = 1, .value = 16.0},
                      {.row = 2, .column = 2, .value = 0.25}});
+}
+
+inline linalg::Matrix chain()
+{
+    return assemble(3,
+                    {{.row = 0, .column = 0, .value = 0.0},
+                     {.row = 1, .column = 0, .value = 1.0},
+                     {.row = 1, .column = 1, .value = 0.0},
+                     {.row = 2, .column = 1, .value = 100.0},
+                     {.row = 2, .column = 2, .value = 0.0}});
+}
+
+inline std::vector<System> unbalanced()
+{
+    constexpr Sizes kSizes{.primal = 30, .dual = 12, .links = 3};
+    constexpr std::uint64_t kSeeds = 6;
+    constexpr Index kCopies = 4;
+    std::vector<System> made;
+    for (std::uint64_t seed = 0; seed < kSeeds; ++seed)
+    {
+        for (const int spread : {kMild, kSpread})
+        {
+            made.push_back(badly_scaled(quasidefinite(seed, kSizes), seed, spread));
+            made.push_back(badly_scaled(indefinite(seed, kSizes), seed, spread));
+            made.push_back(badly_scaled(singular(seed, kSizes, kCopies), seed, spread));
+        }
+    }
+    return made;
+}
+
+inline bool normal(Real factor)
+{
+    return std::isnormal(factor) && factor > 0.0;
 }
 
 inline bool same(std::span<const Real> a, std::span<const Real> b)
