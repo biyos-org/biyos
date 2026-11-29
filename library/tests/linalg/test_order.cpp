@@ -1,3 +1,4 @@
+#include "linalg/order/amd.hpp"
 #include "linalg/order/natural.hpp"
 #include "linalg/order/order.hpp"
 
@@ -9,11 +10,13 @@
 #include "linalg/sparse/pattern.hpp"
 #include "linalg/sparse/permutation.hpp"
 #include "refusal.hpp"
+#include "systems.hpp"
 
 #include <gtest/gtest.h>
 
 #include <algorithm>
 #include <cstddef>
+#include <cstdint>
 #include <numeric>
 #include <ranges>
 #include <span>
@@ -27,6 +30,7 @@ using biyos::Env;
 using biyos::Index;
 using biyos::Offset;
 using biyos::TimingTree;
+using biyos::linalg::Amd;
 using biyos::linalg::Natural;
 using biyos::linalg::Ordering;
 using biyos::linalg::Pattern;
@@ -35,7 +39,10 @@ using biyos::test::arrow;
 using biyos::test::filled;
 using biyos::test::grid;
 using biyos::test::held;
+using biyos::test::quasidefinite;
 using biyos::test::refusal;
+using biyos::test::scattered;
+using biyos::test::Sizes;
 
 Permutation ordered(Ordering &ordering, const Pattern &graph, std::span<const Index> pairs = {})
 {
@@ -56,6 +63,17 @@ std::vector<Index> identity(Index n)
     std::vector<Index> order(static_cast<std::size_t>(n));
     std::iota(order.begin(), order.end(), Index{0});
     return order;
+}
+
+Offset natural_fill(const Pattern &graph)
+{
+    return filled(graph, Permutation(identity(graph.size())));
+}
+
+Offset amd_fill(const Pattern &graph)
+{
+    Amd amd;
+    return filled(graph, ordered(amd, graph));
 }
 
 }
@@ -124,4 +142,63 @@ TEST(OrderTest, Filled)
     EXPECT_EQ(filled(arrow(6), reversed), Offset{11});
     EXPECT_EQ(filled(grid(2), Permutation(identity(4))), Offset{9});
     EXPECT_EQ(filled(grid(3), Permutation(identity(9))), Offset{29});
+}
+
+TEST(OrderTest, Amd)
+{
+    Amd amd;
+    EXPECT_EQ(ordered(amd, grid(4)).size(), 16);
+    EXPECT_FALSE(amd.capabilities().adjacent);
+    EXPECT_FALSE(amd.capabilities().locked);
+}
+
+TEST(OrderTest, AmdArrow)
+{
+    for (const Index n : {5, 20, 200})
+    {
+        EXPECT_EQ(amd_fill(arrow(n)), Offset{2 * n - 1});
+        EXPECT_EQ(natural_fill(arrow(n)), Offset{n} * (n + 1) / 2);
+    }
+}
+
+TEST(OrderTest, AmdGrid)
+{
+    for (const Index side : {4, 8, 16, 24})
+    {
+        EXPECT_LT(amd_fill(grid(side)), natural_fill(grid(side)));
+    }
+}
+
+TEST(OrderTest, AmdScattered)
+{
+    for (std::uint64_t seed = 1; seed <= 20; ++seed)
+    {
+        const Pattern graph = scattered(seed, 60, 120);
+        EXPECT_LT(amd_fill(graph), natural_fill(graph));
+    }
+}
+
+TEST(OrderTest, AmdSystems)
+{
+    const Sizes sizes{.primal = 30, .dual = 12, .links = 3};
+    for (std::uint64_t seed = 1; seed <= 10; ++seed)
+    {
+        const Pattern graph = quasidefinite(seed, sizes).matrix.pattern();
+        EXPECT_LT(amd_fill(graph), natural_fill(graph));
+    }
+}
+
+TEST(OrderTest, AmdFill)
+{
+    EXPECT_EQ(amd_fill(grid(8)), Offset{361});
+    EXPECT_EQ(amd_fill(grid(16)), Offset{2123});
+    EXPECT_EQ(amd_fill(grid(24)), Offset{5835});
+    EXPECT_EQ(amd_fill(grid(32)), Offset{11961});
+    EXPECT_EQ(amd_fill(scattered(1, 200, 600)), Offset{3725});
+    EXPECT_EQ(amd_fill(scattered(2, 200, 600)), Offset{3772});
+    EXPECT_EQ(amd_fill(scattered(3, 200, 600)), Offset{3864});
+    const Sizes sizes{.primal = 60, .dual = 30, .links = 3};
+    EXPECT_EQ(amd_fill(quasidefinite(1, sizes).matrix.pattern()), Offset{1423});
+    EXPECT_EQ(amd_fill(quasidefinite(2, sizes).matrix.pattern()), Offset{1530});
+    EXPECT_EQ(amd_fill(quasidefinite(3, sizes).matrix.pattern()), Offset{1410});
 }
