@@ -205,6 +205,7 @@ biyos_add_test(test_linalg
     linalg/factor/test_role.cpp
     linalg/kernel/test_kernel.cpp
     linalg/pivot/test_pivot.cpp
+    linalg/pivot/test_threshold.cpp
     linalg/quotient/test_elimination.cpp
     linalg/quotient/test_graph.cpp
     linalg/quotient/test_marks.cpp
@@ -220,6 +221,7 @@ biyos_add_test(test_linalg
     linalg/symbolic/test_supernodes.cpp
     linalg/symbolic/test_symbolic.cpp
     linalg/utils/draws.cpp
+    linalg/utils/elimination/elimination.cpp
     linalg/utils/entries.cpp
     linalg/utils/graphs.cpp
     linalg/utils/symbolic/cases.cpp
