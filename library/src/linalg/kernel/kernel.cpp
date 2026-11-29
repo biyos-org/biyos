@@ -5,6 +5,7 @@
 #include "core/text/text.hpp"
 #include "linalg/dense/tile.hpp"
 
+#include <cstddef>
 #include <string>
 #include <string_view>
 
@@ -19,7 +20,7 @@ namespace
     throw Error(ErrorKind::InvalidArgument, "kernel", std::string(operation) + ": " + reason);
 }
 
-void match(std::string_view operation, std::string_view what, Index have, Index want)
+template <typename T> void match(std::string_view operation, std::string_view what, T have, T want)
 {
     if (have != want)
     {
@@ -46,6 +47,22 @@ void check_product(std::string_view operation,
     match(operation, "w columns", w.columns(), l.columns());
 }
 
+void check_diagonal(std::string_view operation, const Diagonal &d, Index p)
+{
+    match(operation, "diagonal entries", d.main.size(), to_size(p));
+    match(operation, "below entries", d.below.size(), to_size(p));
+    std::size_t sum = 0;
+    for (const Index size : d.sizes)
+    {
+        if (size != 1 && size != 2)
+        {
+            refuse(operation, "pivot size is " + text_of(size) + ", not 1 or 2");
+        }
+        sum += to_size(size);
+    }
+    match(operation, "pivot sizes", sum, to_size(p));
+}
+
 }
 
 void Kernel::update(Tile<Real> target, Tile<const Real> l, Tile<const Real> w)
@@ -60,6 +77,18 @@ void Kernel::schur(Tile<Real> target, Tile<const Real> l, Tile<const Real> w)
     at_least(operation, "target rows", target.rows(), target.columns());
     check_product(operation, target, l, w);
     do_schur(target, l, w);
+}
+
+void Kernel::divide_rows(Tile<Real> tile, const Diagonal &d)
+{
+    check_diagonal("divide_rows", d, tile.columns());
+    do_divide_rows(tile, d);
+}
+
+void Kernel::divide_columns(Tile<Real> tile, const Diagonal &d)
+{
+    check_diagonal("divide_columns", d, tile.rows());
+    do_divide_columns(tile, d);
 }
 
 }

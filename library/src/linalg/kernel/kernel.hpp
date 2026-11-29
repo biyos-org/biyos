@@ -4,10 +4,18 @@
 #include "core/numbers.hpp"
 #include "linalg/dense/tile.hpp"
 
+#include <span>
 #include <string_view>
 
 namespace biyos::linalg
 {
+
+struct Diagonal
+{
+    std::span<const Real> main;
+    std::span<const Real> below;
+    std::span<const Index> sizes;
+};
 
 class Kernel : public Brick
 {
@@ -24,10 +32,14 @@ class Kernel : public Brick
 
     void update(Tile<Real> target, Tile<const Real> l, Tile<const Real> w);
     void schur(Tile<Real> target, Tile<const Real> l, Tile<const Real> w);
+    void divide_rows(Tile<Real> tile, const Diagonal &d);
+    void divide_columns(Tile<Real> tile, const Diagonal &d);
 
   private:
     virtual void do_update(Tile<Real> target, Tile<const Real> l, Tile<const Real> w) = 0;
     virtual void do_schur(Tile<Real> target, Tile<const Real> l, Tile<const Real> w) = 0;
+    virtual void do_divide_rows(Tile<Real> tile, const Diagonal &d) = 0;
+    virtual void do_divide_columns(Tile<Real> tile, const Diagonal &d) = 0;
 };
 
 }
