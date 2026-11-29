@@ -197,7 +197,11 @@ biyos_add_test(test_linalg
     linalg/test_ruiz.cpp
     linalg/test_scale.cpp
     linalg/test_systems.cpp
+    linalg/dense/test_parts.cpp
     linalg/dense/test_tile.cpp
+    linalg/factor/test_factor.cpp
+    linalg/factor/test_lapack.cpp
+    linalg/factor/test_role.cpp
     linalg/kernel/test_kernel.cpp
     linalg/quotient/test_elimination.cpp
     linalg/quotient/test_graph.cpp

@@ -3,6 +3,8 @@
 #include "core/numbers.hpp"
 #include "linalg/dense/ldl.hpp"
 
+#include <vector>
+
 namespace biyos::linalg
 {
 
@@ -17,5 +19,6 @@ struct Inertia
 };
 
 Inertia inertia_of(const Ldl &ldl, Real threshold);
+Inertia inertia_of(const Ldl &ldl, Real threshold, std::vector<Index> &zeros);
 
 }

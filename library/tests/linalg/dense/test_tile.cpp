@@ -53,6 +53,7 @@ TEST(TileTest, Part)
     EXPECT_EQ(part.stride(), 4);
     EXPECT_EQ(part.at(0, 0), 5.0);
     EXPECT_EQ(part.at(1, 1), 10.0);
+    EXPECT_EQ(part.data(), values.data() + 5);
     EXPECT_EQ(tile.part(3, 2, {1, 1}).at(0, 0), 11.0);
     EXPECT_EQ(tile.part(0, 0, {4, 3}).at(3, 2), 11.0);
 }

@@ -37,6 +37,7 @@ template <typename T> class Tile
     Index rows() const noexcept { return shape_.rows; }
     Index columns() const noexcept { return shape_.columns; }
     Index stride() const noexcept { return stride_; }
+    T *data() const noexcept { return values_.data(); }
 
     T &at(Index i, Index j) const noexcept
     {

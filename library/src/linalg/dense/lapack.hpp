@@ -13,6 +13,11 @@ namespace biyos::linalg
 
 static_assert(std::is_same_v<Index, std::int32_t>);
 
+constexpr Index leading(Index n) noexcept
+{
+    return (std::max)(n, 1);
+}
+
 constexpr Index work_length(std::size_t size) noexcept
 {
     return to_index((std::min)(size, to_size((std::numeric_limits<Index>::max)())));
@@ -55,6 +60,22 @@ void dsycon_3_(const char *uplo,
                Index *iwork,
                Index *info,
                std::size_t uplo_length);
+
+void dtrsm_(const char *side,
+            const char *uplo,
+            const char *transa,
+            const char *diag,
+            const Index *m,
+            const Index *n,
+            const Real *alpha,
+            const Real *a,
+            const Index *lda,
+            Real *b,
+            const Index *ldb,
+            std::size_t side_length,
+            std::size_t uplo_length,
+            std::size_t transa_length,
+            std::size_t diag_length);
 
 Real dlansy_(const char *norm,
              const char *uplo,

@@ -4,6 +4,8 @@
 #include "core/numbers.hpp"
 #include "core/options/lookup.hpp"
 #include "core/options/options.hpp"
+#include "linalg/factor/factor.hpp"
+#include "linalg/factor/lapack.hpp"
 #include "linalg/order/amd.hpp"
 #include "linalg/order/natural.hpp"
 #include "linalg/order/order.hpp"
@@ -42,6 +44,11 @@ std::unique_ptr<Scaling> make_ruiz(const Lookup &lookup)
     return std::make_unique<Ruiz>(sweeps, tolerance);
 }
 
+std::unique_ptr<LinearSolver> make_lapack(const Lookup &)
+{
+    return std::make_unique<Lapack>();
+}
+
 constexpr std::array kRuizOptions{Option::ScaleRuizSweeps, Option::ScaleRuizTol};
 
 }
@@ -52,6 +59,7 @@ void add_bricks(Registry &registry)
     registry.add<Ordering>("amd", {}, make_amd);
     registry.add<Scaling>("none", {}, make_unscaled);
     registry.add<Scaling>("ruiz", kRuizOptions, make_ruiz);
+    registry.add<LinearSolver>("lapack", {}, make_lapack);
 }
 
 }

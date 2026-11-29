@@ -40,6 +40,7 @@ enum class Option
     LinalgScale = BIYOS_OPT_LINALGSCALE,
     ScaleRuizSweeps = BIYOS_OPT_SCALERUIZSWEEPS,
     ScaleRuizTol = BIYOS_OPT_SCALERUIZTOL,
+    LinalgFactor = BIYOS_OPT_LINALGFACTOR,
 };
 
 enum class OptionKind

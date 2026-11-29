@@ -164,10 +164,18 @@ constexpr std::array kTable{
         .doc = "Largest distance from 1 of a row's infinity norm at which the ruiz scaling stops.",
         .versions = {.since = {0, 1, 0}},
     },
+    OptionSpec{
+        .id = Option::LinalgFactor,
+        .name = "linalg_factor",
+        .scope = Scope::Model,
+        .rule = StringRule{.default_value = "lapack"},
+        .doc = "The solver that factors a symmetric system: lapack.",
+        .versions = {.since = {0, 1, 0}},
+    },
 };
 
 static_assert(well_formed(kTable, kProject));
-static_assert(kTable.size() == static_cast<std::size_t>(Option::ScaleRuizTol));
+static_assert(kTable.size() == static_cast<std::size_t>(Option::LinalgFactor));
 
 }
 
