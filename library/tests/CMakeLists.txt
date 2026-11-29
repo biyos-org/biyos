@@ -204,6 +204,7 @@ biyos_add_test(test_linalg
     linalg/quotient/test_marks.cpp
     linalg/quotient/test_queue.cpp
     linalg/quotient/test_twins.cpp
+    linalg/symbolic/test_forest.cpp
     linalg/utils/draws.cpp
     linalg/utils/entries.cpp
     linalg/utils/graphs.cpp
