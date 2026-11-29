@@ -1,0 +1,40 @@
+#pragma once
+
+#include "core/numbers.hpp"
+#include "core/timing/timer.hpp"
+#include "linalg/sparse/pattern.hpp"
+#include "linalg/sparse/permutation.hpp"
+#include "linalg/symbolic/assembly.hpp"
+#include "linalg/symbolic/counts.hpp"
+#include "linalg/symbolic/statistics.hpp"
+
+#include <vector>
+
+namespace biyos::linalg::symbolic
+{
+
+constexpr Index kNemin = 16;
+constexpr Real kSlack = 0.2;
+
+struct Settings
+{
+    Index nemin = kNemin;
+    Real slack = kSlack;
+};
+
+struct Tree
+{
+    Permutation permutation;
+    std::vector<Index> parent;
+    Counts counts;
+    std::vector<Node> nodes;
+    Statistics statistics;
+    Slack slack;
+};
+
+Tree analyse(const Pattern &pattern,
+             const Permutation &permutation,
+             const Settings &settings,
+             Timing timing);
+
+}

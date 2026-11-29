@@ -212,6 +212,7 @@ biyos_add_test(test_linalg
     linalg/symbolic/test_stack.cpp
     linalg/symbolic/test_statistics.cpp
     linalg/symbolic/test_supernodes.cpp
+    linalg/symbolic/test_symbolic.cpp
     linalg/utils/draws.cpp
     linalg/utils/entries.cpp
     linalg/utils/graphs.cpp
