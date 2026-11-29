@@ -1,6 +1,7 @@
 #pragma once
 
 #include "core/numbers.hpp"
+#include "linalg/dense/inertia.hpp"
 #include "linalg/sparse/block.hpp"
 #include "linalg/sparse/matrix.hpp"
 
@@ -9,14 +10,7 @@
 namespace biyos::test
 {
 
-struct Inertia
-{
-    Index positive;
-    Index negative;
-    Index zero;
-
-    bool operator==(const Inertia &) const = default;
-};
+using linalg::Inertia;
 
 struct System
 {
