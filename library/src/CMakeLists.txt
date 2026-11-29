@@ -154,6 +154,8 @@ add_library(biyos_internal STATIC
     linalg/quotient/marks.cpp
     linalg/quotient/queue.cpp
     linalg/quotient/twins.cpp
+    linalg/scale/none.cpp
+    linalg/scale/scale.cpp
     linalg/sparse/block.cpp
     linalg/sparse/matrix.cpp
     linalg/sparse/pattern.cpp
