@@ -146,6 +146,7 @@ add_library(biyos_internal STATIC
     linalg/bricks.cpp
     linalg/dense/inertia.cpp
     linalg/dense/ldl.cpp
+    linalg/dense/parts.cpp
     linalg/dense/tile.cpp
     linalg/kernel/kernel.cpp
     linalg/kernel/native.cpp

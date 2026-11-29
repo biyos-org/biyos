@@ -27,6 +27,7 @@ struct Workspace
 Ldl ldl_for(Index n);
 Workspace workspace_for(Index n);
 void factor(const Block &a, Ldl &ldl, Workspace &work, const Timing &timing);
+void check_side(const Ldl &ldl, Index rows);
 void solve(const Ldl &ldl, Block &b, const Timing &timing);
 void solve(const Ldl &ldl, Tile<Real> b, const Timing &timing);
 Real reciprocal_condition(const Ldl &ldl, Workspace &work, const Timing &timing);

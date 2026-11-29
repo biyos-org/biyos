@@ -26,11 +26,6 @@ constexpr char kLower = 'L';
 constexpr char kOneNorm = '1';
 constexpr Index kQuery = -1;
 
-Index leading(Index n)
-{
-    return (std::max)(n, 1);
-}
-
 [[noreturn]] void refuse(ErrorKind kind, const std::string &reason)
 {
     throw Error(kind, kObject, reason);
@@ -67,16 +62,6 @@ void check_room(const Workspace &work, Index n)
         refuse(ErrorKind::InvalidArgument,
                "workspace of " + text_of(work.reals.size()) + " reals and " +
                    text_of(work.indices.size()) + " indices is too small for " + text_of(n) +
-                   " columns");
-    }
-}
-
-void check_rows(const Ldl &ldl, Index rows)
-{
-    if (rows != ldl.factors.rows())
-    {
-        refuse(ErrorKind::InvalidArgument,
-               "right side of " + text_of(rows) + " rows against " + text_of(ldl.factors.rows()) +
                    " columns");
     }
 }
@@ -143,6 +128,16 @@ void factor(const Block &a, Ldl &ldl, Workspace &work, const Timing &timing)
     check(info, "dsytrf_rk");
 }
 
+void check_side(const Ldl &ldl, Index rows)
+{
+    if (rows != ldl.factors.rows())
+    {
+        refuse(ErrorKind::InvalidArgument,
+               "right side of " + text_of(rows) + " rows against " + text_of(ldl.factors.rows()) +
+                   " columns");
+    }
+}
+
 void solve(const Ldl &ldl, Block &b, const Timing &timing)
 {
     solve(ldl, tile_of(b), timing);
@@ -151,7 +146,7 @@ void solve(const Ldl &ldl, Block &b, const Timing &timing)
 void solve(const Ldl &ldl, Tile<Real> b, const Timing &timing)
 {
     const Timer timer(timing.stream, timing.tree, "linalg", "solve");
-    check_rows(ldl, b.rows());
+    check_side(ldl, b.rows());
     const Index n = b.rows();
     const Index nrhs = b.columns();
     const Index lda = leading(n);
