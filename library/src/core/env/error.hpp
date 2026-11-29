@@ -16,6 +16,7 @@ enum class ErrorKind
     Busy,
     InUse,
     Callback,
+    Brick,
     NoMemory,
     FileAccess,
     Internal,

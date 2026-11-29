@@ -1,6 +1,6 @@
 from collections.abc import Mapping
 from ctypes import byref, c_void_p, sizeof
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, NoReturn
 
 from biyos._capi import OK, ErrorRecord, lib
 
@@ -51,3 +51,11 @@ def check(handle: c_void_p, status: int, owners: Mapping[int, "Model"]) -> None:
         text = (record.msg or b"").decode(errors="replace")
         model = None if record.mdl is None else owners.get(record.mdl)
         raise Error(text, status, model)
+
+
+def reraise(error: Error, cause: BaseException | None) -> NoReturn:
+    if cause is None:
+        raise error
+    if not isinstance(cause, Exception):
+        raise cause
+    raise error from cause

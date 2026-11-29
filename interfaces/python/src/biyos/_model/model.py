@@ -62,7 +62,7 @@ from biyos._env.event import Event, EventKind, EventLevel
 from biyos._env.hooks import Hooks, checked_hook
 from biyos._env.options import OptionSource
 from biyos._env.values import Value
-from biyos._error import Error
+from biyos._error import Error, reraise
 from biyos._model.blocks import (
     Block,
     Complement,
@@ -6179,12 +6179,7 @@ class Model:
         try:
             self._call(function, *arguments)
         except Error as error:
-            cause = self._callbacks.taken(mdl)
-            if cause is None:
-                raise
-            if not isinstance(cause, Exception):
-                raise cause
-            raise error from cause
+            reraise(error, self._callbacks.taken(mdl))
 
     def _find(
         self,

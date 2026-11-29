@@ -1,4 +1,5 @@
 add_library(biyos_internal STATIC
+    core/bricks/registry.cpp
     core/env/check.cpp
     core/env/env.cpp
     core/env/error.cpp

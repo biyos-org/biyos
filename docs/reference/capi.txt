@@ -102,6 +102,7 @@ value BIYOS_ERR_UNSUPPORTED A part of a file the reader does not handle, its mes
 value BIYOS_ERR_BUSY The environment or the model is in a call on another thread that this call may not overlap, or the model is running a callback and this call would change it, evaluate it or read a pattern ([Threads](#sec-threads)).
 value BIYOS_ERR_INUSE The change is refused because another record, a node or a callback uses the item.
 value BIYOS_ERR_CALLBACK A callback returned a negative value, or a value that is not finite when checks are on, and stopped the call that asked for it.
+value BIYOS_ERR_BRICK A function of a brick the caller registered returned a negative value, or a positive one, which is reserved, and stopped the call that ran it. Its message names the brick, the function and the value. What the brick's step finds, such as a singular matrix, goes in its role's report, never in its return.
 value BIYOS_ERR_NOMEMORY An allocation failed, or a count would pass the largest the model can hold.
 value BIYOS_ERR_FILEIO The system will not open, read or write a file.
 value BIYOS_ERR_INTERNAL A fault in biyos.

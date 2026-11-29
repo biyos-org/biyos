@@ -161,6 +161,10 @@ def test_ok():
     assert _header.BIYOS_OK == _capi.OK
 
 
+def test_brick():
+    assert _header.BIYOS_ERR_BRICK == _capi.ERR_BRICK
+
+
 def test_infinity():
     assert _header.BIYOS_INF == biyos.inf
 

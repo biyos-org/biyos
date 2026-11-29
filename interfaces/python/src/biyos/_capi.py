@@ -26,6 +26,8 @@ leaves that side open."""
 
 OK = 0
 
+ERR_BRICK = -301
+
 DENSE = -1
 
 OPTKND_BOOL = 1

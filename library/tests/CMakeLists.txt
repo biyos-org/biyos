@@ -23,6 +23,7 @@ function(biyos_add_test name)
 endfunction()
 
 biyos_add_test(test_core
+    core/bricks/test_registry.cpp
     core/env/test_check.cpp
     core/env/test_env.cpp
     core/env/test_error.cpp
@@ -51,8 +52,9 @@ biyos_add_test(test_core
     core/text/test_text.cpp
     core/text/test_utf8.cpp
     core/timing/test_clock.cpp
-    core/timing/test_timer.cpp)
-target_include_directories(test_core PRIVATE core/utils expr/utils)
+    core/timing/test_timer.cpp
+    utils/tally.cpp)
+target_include_directories(test_core PRIVATE core/utils expr/utils utils)
 target_link_libraries(test_core PRIVATE biyos_internal)
 
 biyos_add_test(test_allocation
@@ -186,6 +188,8 @@ target_include_directories(test_io PRIVATE io/mps/utils io/native/utils io/nl/ut
 target_link_libraries(test_io PRIVATE biyos_internal)
 
 biyos_add_test(test_capi
+    capi/bricks/test_bricks.cpp
+    capi/bricks/test_tally.cpp
     capi/env/events/test_events.cpp
     capi/env/events/test_format.cpp
     capi/env/events/test_spans.cpp
@@ -227,7 +231,9 @@ biyos_add_test(test_capi
     capi/records/test_objectives.cpp
     capi/records/test_ranges.cpp
     capi/records/test_special_ordered_sets.cpp
-    capi/utils/sample.cpp)
+    capi/utils/sample.cpp
+    capi/utils/tally_table.cpp
+    utils/tally.cpp)
 target_include_directories(test_capi PRIVATE capi/utils io/nl/utils utils)
 target_link_libraries(test_capi PRIVATE biyos::biyos biyos_internal)
 
