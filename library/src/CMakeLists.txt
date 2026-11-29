@@ -145,6 +145,8 @@ add_library(biyos_internal STATIC
     io/utils/report.cpp
     linalg/dense/inertia.cpp
     linalg/dense/ldl.cpp
+    linalg/order/natural.cpp
+    linalg/order/order.cpp
     linalg/sparse/block.cpp
     linalg/sparse/matrix.cpp
     linalg/sparse/pattern.cpp

@@ -191,11 +191,13 @@ biyos_add_test(test_linalg
     linalg/test_block.cpp
     linalg/test_dense.cpp
     linalg/test_matrix.cpp
+    linalg/test_order.cpp
     linalg/test_pattern.cpp
     linalg/test_permutation.cpp
     linalg/test_systems.cpp
     linalg/utils/draws.cpp
     linalg/utils/entries.cpp
+    linalg/utils/graphs.cpp
     linalg/utils/systems/spectrum.cpp
     linalg/utils/systems/systems.cpp)
 target_include_directories(test_linalg PRIVATE linalg/utils linalg/utils/systems model/utils)
