@@ -305,6 +305,33 @@ TEST_F(LdlTest, Floor)
     EXPECT_EQ(counted(wide, 0.5), (Inertia{.positive = 1, .negative = 0, .zero = 0}));
 }
 
+TEST_F(LdlTest, Zeros)
+{
+    std::vector<Index> zeros{7};
+    EXPECT_EQ(inertia_of(pivot(-2.0), kThreshold, zeros).negative, 1);
+    EXPECT_TRUE(zeros.empty());
+    inertia_of(pivot(1.0), kThreshold, zeros);
+    EXPECT_EQ(zeros, (std::vector<Index>{0}));
+    inertia_of(pair(1.0, 2.0, 4.0), kThreshold, zeros);
+    EXPECT_EQ(zeros, (std::vector<Index>{1}));
+    inertia_of(pair(0.0, 1.0, 0.0), kThreshold, zeros);
+    EXPECT_EQ(zeros, (std::vector<Index>{0, 1}));
+    Block factors(3, 3);
+    factors.at(1, 1) = 1.0;
+    factors.at(2, 2) = 4.0;
+    const Ldl mixed{.factors = factors,
+                    .subdiagonal = {0.0, 2.0, 0.0},
+                    .pivots = {1, -2, -2},
+                    .norm = 1.0};
+    EXPECT_EQ(inertia_of(mixed, kThreshold, zeros),
+              (Inertia{.positive = 1, .negative = 0, .zero = 2}));
+    EXPECT_EQ(zeros, (std::vector<Index>{0, 2}));
+    const System system = singular(1, kSizes, kCopies);
+    const Ldl ldl = factored(system.dense);
+    EXPECT_EQ(inertia_of(ldl, kSmall * ldl.norm, zeros), system.inertia);
+    EXPECT_EQ(zeros.size(), to_size(kCopies));
+}
+
 TEST_F(LdlTest, Extremes)
 {
     const Inertia mixed{.positive = 1, .negative = 1, .zero = 0};

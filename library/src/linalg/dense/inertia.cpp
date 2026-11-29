@@ -10,12 +10,19 @@
 #include <algorithm>
 #include <cmath>
 #include <string>
+#include <vector>
 
 namespace biyos::linalg
 {
 
 namespace
 {
+
+struct Zeros
+{
+    std::vector<Index> &list;
+    Index position;
+};
 
 struct Pair
 {
@@ -48,7 +55,7 @@ Pair eigenvalues(Real a, Real b, Real c)
     return {.large = std::scalbn(large, shift), .small = std::scalbn(small, shift)};
 }
 
-void count(Inertia &inertia, Real value, Real threshold)
+void count(Inertia &inertia, Real value, Real threshold, Zeros zeros)
 {
     if (value > threshold)
     {
@@ -61,6 +68,7 @@ void count(Inertia &inertia, Real value, Real threshold)
     else
     {
         ++inertia.zero;
+        zeros.list.push_back(zeros.position);
     }
 }
 
@@ -74,17 +82,21 @@ void check_threshold(Real threshold)
     }
 }
 
-Index read_pivot(Inertia &inertia, const Ldl &ldl, Index k, Real threshold)
+Index read_pivot(Inertia &inertia,
+                 const Ldl &ldl,
+                 Index k,
+                 Real threshold,
+                 std::vector<Index> &zeros)
 {
     const Block &d = ldl.factors;
     if (ldl.pivots[to_size(k)] > 0)
     {
-        count(inertia, d.at(k, k), threshold);
+        count(inertia, d.at(k, k), threshold, {zeros, k});
         return 1;
     }
     const Pair pair = eigenvalues(d.at(k, k), ldl.subdiagonal[to_size(k)], d.at(k + 1, k + 1));
-    count(inertia, pair.large, threshold);
-    count(inertia, pair.small, threshold);
+    count(inertia, pair.large, threshold, {zeros, k});
+    count(inertia, pair.small, threshold, {zeros, k + 1});
     return 2;
 }
 
@@ -92,12 +104,19 @@ Index read_pivot(Inertia &inertia, const Ldl &ldl, Index k, Real threshold)
 
 Inertia inertia_of(const Ldl &ldl, Real threshold)
 {
+    std::vector<Index> zeros;
+    return inertia_of(ldl, threshold, zeros);
+}
+
+Inertia inertia_of(const Ldl &ldl, Real threshold, std::vector<Index> &zeros)
+{
     check_threshold(threshold);
+    zeros.clear();
     Inertia inertia{.positive = 0, .negative = 0, .zero = 0};
     Index k = 0;
     while (k < ldl.factors.rows())
     {
-        k += read_pivot(inertia, ldl, k, threshold);
+        k += read_pivot(inertia, ldl, k, threshold, zeros);
     }
     return inertia;
 }
