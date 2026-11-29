@@ -19,5 +19,6 @@ void naive_extend(linalg::Tile<const Real> child, linalg::Rows map, linalg::Tile
 void naive_gather(linalg::Tile<const Real> from, linalg::Rows rows, linalg::Tile<Real> to);
 void naive_scatter(linalg::Tile<const Real> from, linalg::Rows rows, linalg::Tile<Real> to);
 void naive_scatter_add(linalg::Tile<const Real> from, linalg::Rows rows, linalg::Tile<Real> to);
+void assemble(linalg::Tile<const Real> packed, const linalg::Diagonal &d, linalg::Tile<Real> a);
 
 }

@@ -3,6 +3,11 @@
 #include "core/numbers.hpp"
 #include "linalg/dense/tile.hpp"
 #include "linalg/kernel/kernel.hpp"
+#include "linalg/sparse/block.hpp"
+
+#include <algorithm>
+#include <span>
+#include <vector>
 
 namespace biyos::test
 {
@@ -10,6 +15,7 @@ namespace biyos::test
 namespace
 {
 
+using linalg::Block;
 using linalg::Diagonal;
 using linalg::Rows;
 using linalg::Tile;
@@ -35,6 +41,78 @@ Pair divided(const Diagonal &d, Index k, Pair value)
     const Real c = d.main[to_size(k + 1)];
     const Real determinant = a * c - b * b;
     return {(c * value.x - b * value.y) / determinant, (a * value.y - b * value.x) / determinant};
+}
+
+Block unit_lower(Tile<const Real> packed, Index p)
+{
+    const Index n = packed.rows();
+    Block l(n, n);
+    for (Index j = 0; j < n; ++j)
+    {
+        l.at(j, j) = 1.0;
+        for (Index i = j + 1; i < n && j < p; ++i)
+        {
+            l.at(i, j) = packed.at(i, j);
+        }
+    }
+    return l;
+}
+
+Block middle(Tile<const Real> packed, const Diagonal &d)
+{
+    const Index n = packed.rows();
+    const Index p = static_cast<Index>(d.main.size());
+    Block m(n, n);
+    Index k = 0;
+    for (const Index size : d.sizes)
+    {
+        m.at(k, k) = d.main[to_size(k)];
+        if (size == 2)
+        {
+            m.at(k + 1, k + 1) = d.main[to_size(k + 1)];
+            m.at(k + 1, k) = d.below[to_size(k)];
+            m.at(k, k + 1) = d.below[to_size(k)];
+        }
+        k += size;
+    }
+    for (Index i = p; i < n; ++i)
+    {
+        for (Index j = p; j < n; ++j)
+        {
+            m.at(i, j) = packed.at((std::max)(i, j), (std::min)(i, j));
+        }
+    }
+    return m;
+}
+
+Block product(const Block &x, const Block &y)
+{
+    const Index n = x.rows();
+    Block z(n, n);
+    for (Index i = 0; i < n; ++i)
+    {
+        for (Index j = 0; j < n; ++j)
+        {
+            for (Index k = 0; k < n; ++k)
+            {
+                z.at(i, j) += x.at(i, k) * y.at(k, j);
+            }
+        }
+    }
+    return z;
+}
+
+Block transposed(const Block &x)
+{
+    Block t(x.columns(), x.rows());
+    for (Index j = 0; j < x.columns(); ++j)
+    {
+        for (Index i = 0; i < x.rows(); ++i)
+        {
+            t.at(j, i) = x.at(i, j);
+        }
+    }
+    return t;
 }
 
 }
@@ -178,6 +256,19 @@ void naive_scatter_add(Tile<const Real> from, Rows rows, Tile<Real> to)
         for (Index c = 0; c < from.columns(); ++c)
         {
             to.at(rows[to_size(i)], c) += from.at(i, c);
+        }
+    }
+}
+
+void assemble(Tile<const Real> packed, const Diagonal &d, Tile<Real> a)
+{
+    const Block l = unit_lower(packed, static_cast<Index>(d.main.size()));
+    const Block full = product(product(l, middle(packed, d)), transposed(l));
+    for (Index j = 0; j < a.columns(); ++j)
+    {
+        for (Index i = 0; i < a.rows(); ++i)
+        {
+            a.at(i, j) = full.at(i, j);
         }
     }
 }

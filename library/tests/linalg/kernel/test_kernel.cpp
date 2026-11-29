@@ -8,6 +8,7 @@
 #include "linalg/kernel/native.hpp"
 #include "linalg/sparse/block.hpp"
 #include "refusal.hpp"
+#include "tiles/front.hpp"
 #include "tiles/naive.hpp"
 #include "tiles/tiles.hpp"
 
@@ -35,7 +36,9 @@ using biyos::linalg::Rows;
 using biyos::linalg::Shape;
 using biyos::linalg::Tile;
 using biyos::linalg::tile_of;
+using biyos::test::assemble;
 using biyos::test::drawn;
+using biyos::test::eliminate;
 using biyos::test::Engine;
 using biyos::test::expect_same;
 using biyos::test::inside;
@@ -51,6 +54,7 @@ using biyos::test::naive_schur;
 using biyos::test::naive_update;
 using biyos::test::ones_only;
 using biyos::test::order_of;
+using biyos::test::packed_of;
 using biyos::test::Pivots;
 using biyos::test::pivots_of;
 using biyos::test::refusal;
@@ -106,6 +110,12 @@ constexpr Triangle kTriangles[] = {
     {1, 1, 1},
     {7, 7, 3},
 };
+
+constexpr Index kFront = 9;
+constexpr Index kSolved = 3;
+
+const std::vector<Index> kFrontSizes = {1, 2, 1, 2};
+const std::vector<Index> kSolveSizes = {2, 1, 2, 1};
 
 using Multiply = void (Kernel::*)(Tile<Real>, Tile<const Real>, Tile<const Real>);
 using NaiveMultiply = void (*)(Tile<Real>, Tile<const Real>, Tile<const Real>);
@@ -468,4 +478,54 @@ TEST_F(KernelTest, SolveRefused)
               "invalid argument: kernel: backward: l rows are 2, below 3");
     EXPECT_EQ(refusal([&] { kernel_.backward(tile_of(l), tile_of(b)); }),
               "invalid argument: kernel: backward: b rows are 3, not 4");
+}
+
+TEST_F(KernelTest, Eliminate)
+{
+    const Pivots pivots = pivots_of(engine_, kFrontSizes);
+    const Block packed = packed_of(engine_, pivots, kFront);
+    Block a = drawn(engine_, {kFront, kFront});
+    assemble(inside(packed), pivots.view(), inside(a));
+    const Block original = a;
+    Block want = a;
+    for (Index j = 0; j < kFront; ++j)
+    {
+        for (Index i = j; i < kFront; ++i)
+        {
+            inside(want).at(i, j) = inside(packed).at(i, j);
+        }
+    }
+    const Pivots found = eliminate(kernel_, inside(a), kFrontSizes);
+    expect_close(a, want);
+    Block rebuilt = a;
+    assemble(inside(a), found.view(), inside(rebuilt));
+    expect_close(rebuilt, original);
+}
+
+TEST_F(KernelTest, Solve)
+{
+    const Pivots pivots = pivots_of(engine_, kSolveSizes);
+    const Index p = order_of(kSolveSizes);
+    const Block packed = packed_of(engine_, pivots, p);
+    Block a = drawn(engine_, {p, p});
+    assemble(inside(packed), pivots.view(), inside(a));
+    const Block original = a;
+    const Pivots found = eliminate(kernel_, inside(a), kSolveSizes);
+    const Block b = drawn(engine_, {p, kSolved});
+    Block x = b;
+    kernel_.forward(inside(a), inside(x));
+    kernel_.divide_columns(inside(x), found.view());
+    kernel_.backward(inside(a), inside(x));
+    for (Index c = 0; c < kSolved; ++c)
+    {
+        for (Index i = 0; i < p; ++i)
+        {
+            Real sum = 0.0;
+            for (Index k = 0; k < p; ++k)
+            {
+                sum += inside(original).at(i, k) * inside(x).at(k, c);
+            }
+            EXPECT_TRUE(close(sum, inside(b).at(i, c))) << i << ", " << c;
+        }
+    }
 }
