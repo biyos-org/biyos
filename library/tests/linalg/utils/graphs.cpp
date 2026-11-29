@@ -3,6 +3,7 @@
 #include "core/numbers.hpp"
 #include "draws.hpp"
 #include "entries.hpp"
+#include "linalg/quotient/graph.hpp"
 #include "linalg/sparse/pattern.hpp"
 #include "linalg/sparse/permutation.hpp"
 
@@ -155,6 +156,14 @@ Offset filled(const Pattern &pattern, const Permutation &permutation)
         connect(dense, rows);
     }
     return entries;
+}
+
+linalg::quotient::Graph loaded(const Pattern &pattern, Index dense)
+{
+    linalg::quotient::Graph graph;
+    graph.prepare(pattern.size(), pattern.entries());
+    graph.load(pattern, dense);
+    return graph;
 }
 
 }

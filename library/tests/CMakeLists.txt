@@ -195,6 +195,11 @@ biyos_add_test(test_linalg
     linalg/test_pattern.cpp
     linalg/test_permutation.cpp
     linalg/test_systems.cpp
+    linalg/quotient/test_elimination.cpp
+    linalg/quotient/test_graph.cpp
+    linalg/quotient/test_marks.cpp
+    linalg/quotient/test_queue.cpp
+    linalg/quotient/test_twins.cpp
     linalg/utils/draws.cpp
     linalg/utils/entries.cpp
     linalg/utils/graphs.cpp
