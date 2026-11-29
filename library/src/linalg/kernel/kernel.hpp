@@ -34,6 +34,8 @@ class Kernel : public Brick
 
     void update(Tile<Real> target, Tile<const Real> l, Tile<const Real> w);
     void schur(Tile<Real> target, Tile<const Real> l, Tile<const Real> w);
+    void forward(Tile<const Real> l, Tile<Real> b);
+    void backward(Tile<const Real> l, Tile<Real> b);
     void divide_rows(Tile<Real> tile, const Diagonal &d);
     void divide_columns(Tile<Real> tile, const Diagonal &d);
     void extend_add(Tile<const Real> child, Rows map, Tile<Real> parent);
@@ -44,6 +46,8 @@ class Kernel : public Brick
   private:
     virtual void do_update(Tile<Real> target, Tile<const Real> l, Tile<const Real> w) = 0;
     virtual void do_schur(Tile<Real> target, Tile<const Real> l, Tile<const Real> w) = 0;
+    virtual void do_forward(Tile<const Real> l, Tile<Real> b) = 0;
+    virtual void do_backward(Tile<const Real> l, Tile<Real> b) = 0;
     virtual void do_divide_rows(Tile<Real> tile, const Diagonal &d) = 0;
     virtual void do_divide_columns(Tile<Real> tile, const Diagonal &d) = 0;
     virtual void do_extend_add(Tile<const Real> child, Rows map, Tile<Real> parent) = 0;

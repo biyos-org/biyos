@@ -11,6 +11,8 @@ void naive_update(linalg::Tile<Real> target,
                   linalg::Tile<const Real> l,
                   linalg::Tile<const Real> w);
 void naive_schur(linalg::Tile<Real> target, linalg::Tile<const Real> l, linalg::Tile<const Real> w);
+void naive_forward(linalg::Tile<const Real> l, linalg::Tile<Real> b);
+void naive_backward(linalg::Tile<const Real> l, linalg::Tile<Real> b);
 void naive_rows(linalg::Tile<Real> tile, const linalg::Diagonal &d);
 void naive_columns(linalg::Tile<Real> tile, const linalg::Diagonal &d);
 void naive_extend(linalg::Tile<const Real> child, linalg::Rows map, linalg::Tile<Real> parent);

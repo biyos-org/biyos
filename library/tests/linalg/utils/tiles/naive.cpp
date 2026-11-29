@@ -61,6 +61,34 @@ void naive_schur(Tile<Real> target, Tile<const Real> l, Tile<const Real> w)
     }
 }
 
+void naive_forward(Tile<const Real> l, Tile<Real> b)
+{
+    for (Index c = 0; c < b.columns(); ++c)
+    {
+        for (Index i = 0; i < b.rows(); ++i)
+        {
+            for (Index j = 0; j < i && j < l.columns(); ++j)
+            {
+                b.at(i, c) -= l.at(i, j) * b.at(j, c);
+            }
+        }
+    }
+}
+
+void naive_backward(Tile<const Real> l, Tile<Real> b)
+{
+    for (Index c = 0; c < b.columns(); ++c)
+    {
+        for (Index j = l.columns() - 1; j >= 0; --j)
+        {
+            for (Index i = j + 1; i < l.rows(); ++i)
+            {
+                b.at(j, c) -= l.at(i, j) * b.at(i, c);
+            }
+        }
+    }
+}
+
 void naive_rows(Tile<Real> tile, const Diagonal &d)
 {
     Index k = 0;

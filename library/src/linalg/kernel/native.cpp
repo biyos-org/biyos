@@ -73,6 +73,41 @@ void Native::do_schur(Tile<Real> target, Tile<const Real> l, Tile<const Real> w)
     }
 }
 
+void Native::do_forward(Tile<const Real> l, Tile<Real> b)
+{
+    for (Index c = 0; c < b.columns(); ++c)
+    {
+        const std::span<Real> x = b.column(c);
+        for (Index j = 0; j < l.columns(); ++j)
+        {
+            const std::span<const Real> lj = l.column(j);
+            const Real y = x[to_size(j)];
+            for (Index i = j + 1; i < l.rows(); ++i)
+            {
+                x[to_size(i)] -= lj[to_size(i)] * y;
+            }
+        }
+    }
+}
+
+void Native::do_backward(Tile<const Real> l, Tile<Real> b)
+{
+    for (Index c = 0; c < b.columns(); ++c)
+    {
+        const std::span<Real> x = b.column(c);
+        for (Index j = l.columns() - 1; j >= 0; --j)
+        {
+            const std::span<const Real> lj = l.column(j);
+            Real sum = x[to_size(j)];
+            for (Index i = j + 1; i < l.rows(); ++i)
+            {
+                sum -= lj[to_size(i)] * x[to_size(i)];
+            }
+            x[to_size(j)] = sum;
+        }
+    }
+}
+
 void Native::do_divide_rows(Tile<Real> tile, const Diagonal &d)
 {
     Index k = 0;

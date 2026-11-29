@@ -47,6 +47,12 @@ void check_product(std::string_view operation,
     match(operation, "w columns", w.columns(), l.columns());
 }
 
+void check_triangle(std::string_view operation, Tile<const Real> l, Tile<const Real> b)
+{
+    at_least(operation, "l rows", l.rows(), l.columns());
+    match(operation, "b rows", b.rows(), l.rows());
+}
+
 void check_rows(std::string_view operation, Rows rows, Index bound)
 {
     for (const Index row : rows)
@@ -94,6 +100,18 @@ void Kernel::schur(Tile<Real> target, Tile<const Real> l, Tile<const Real> w)
     at_least(operation, "target rows", target.rows(), target.columns());
     check_product(operation, target, l, w);
     do_schur(target, l, w);
+}
+
+void Kernel::forward(Tile<const Real> l, Tile<Real> b)
+{
+    check_triangle("forward", l, b);
+    do_forward(l, b);
+}
+
+void Kernel::backward(Tile<const Real> l, Tile<Real> b)
+{
+    check_triangle("backward", l, b);
+    do_backward(l, b);
 }
 
 void Kernel::divide_rows(Tile<Real> tile, const Diagonal &d)

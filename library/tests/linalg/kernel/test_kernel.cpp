@@ -39,8 +39,10 @@ using biyos::test::drawn;
 using biyos::test::Engine;
 using biyos::test::expect_same;
 using biyos::test::inside;
+using biyos::test::naive_backward;
 using biyos::test::naive_columns;
 using biyos::test::naive_extend;
+using biyos::test::naive_forward;
 using biyos::test::naive_gather;
 using biyos::test::naive_rows;
 using biyos::test::naive_scatter;
@@ -88,6 +90,23 @@ const std::vector<Index> kSizes[] = {
     {2, 2},
 };
 
+struct Triangle
+{
+    Index rows;
+    Index pivots;
+    Index columns;
+};
+
+constexpr Triangle kTriangles[] = {
+    {5, 3, 2},
+    {3, 3, 1},
+    {0, 0, 2},
+    {4, 0, 3},
+    {4, 2, 0},
+    {1, 1, 1},
+    {7, 7, 3},
+};
+
 using Multiply = void (Kernel::*)(Tile<Real>, Tile<const Real>, Tile<const Real>);
 using NaiveMultiply = void (*)(Tile<Real>, Tile<const Real>, Tile<const Real>);
 
@@ -96,6 +115,9 @@ using NaiveDivide = void (*)(Tile<Real>, const Diagonal &);
 
 using Move = void (Kernel::*)(Tile<const Real>, Rows, Tile<Real>);
 using NaiveMove = void (*)(Tile<const Real>, Rows, Tile<Real>);
+
+using Solve = void (Kernel::*)(Tile<const Real>, Tile<Real>);
+using NaiveSolve = void (*)(Tile<const Real>, Tile<Real>);
 
 class KernelTest : public testing::Test
 {
@@ -107,6 +129,7 @@ class KernelTest : public testing::Test
     void expect_extended(const std::vector<Index> &map, Index n);
     void expect_moved(const std::vector<Index> &rows, Index n, Index columns);
     void expect_scattered(Rows rows, Index n, Index columns, Move move, NaiveMove naive);
+    void expect_solved(const Triangle &triangle, Solve solve, NaiveSolve naive);
 
     Native native_;
     Kernel &kernel_ = native_;
@@ -182,6 +205,16 @@ void KernelTest::expect_scattered(Rows rows, Index n, Index columns, Move move, 
     naive(inside(from), rows, inside(want));
     (kernel_.*move)(inside(from), rows, inside(to));
     expect_same(to, want);
+}
+
+void KernelTest::expect_solved(const Triangle &triangle, Solve solve, NaiveSolve naive)
+{
+    const Block l = drawn(engine_, {triangle.rows, triangle.pivots});
+    Block b = drawn(engine_, {triangle.rows, triangle.columns});
+    Block want = b;
+    naive(inside(l), inside(want));
+    (kernel_.*solve)(inside(l), inside(b));
+    expect_same(b, want);
 }
 
 }
@@ -404,4 +437,35 @@ TEST_F(KernelTest, MoveRefused)
               "invalid argument: kernel: scatter_add: row 5 is outside 5 rows");
     EXPECT_EQ(refusal([&] { kernel_.scatter_add(tile_of(short_block), negative, tile_of(tall)); }),
               "invalid argument: kernel: scatter_add: row -1 is outside 5 rows");
+}
+
+TEST_F(KernelTest, Forward)
+{
+    for (const Triangle &triangle : kTriangles)
+    {
+        expect_solved(triangle, &Kernel::forward, naive_forward);
+    }
+}
+
+TEST_F(KernelTest, Backward)
+{
+    for (const Triangle &triangle : kTriangles)
+    {
+        expect_solved(triangle, &Kernel::backward, naive_backward);
+    }
+}
+
+TEST_F(KernelTest, SolveRefused)
+{
+    Block wide(2, 3);
+    Block l(4, 2);
+    Block b(3, 1);
+    EXPECT_EQ(refusal([&] { kernel_.forward(tile_of(wide), tile_of(b)); }),
+              "invalid argument: kernel: forward: l rows are 2, below 3");
+    EXPECT_EQ(refusal([&] { kernel_.forward(tile_of(l), tile_of(b)); }),
+              "invalid argument: kernel: forward: b rows are 3, not 4");
+    EXPECT_EQ(refusal([&] { kernel_.backward(tile_of(wide), tile_of(b)); }),
+              "invalid argument: kernel: backward: l rows are 2, below 3");
+    EXPECT_EQ(refusal([&] { kernel_.backward(tile_of(l), tile_of(b)); }),
+              "invalid argument: kernel: backward: b rows are 3, not 4");
 }
