@@ -196,9 +196,9 @@ biyos_add_test(test_linalg
     linalg/test_systems.cpp
     linalg/utils/draws.cpp
     linalg/utils/entries.cpp
-    linalg/utils/spectrum.cpp
-    linalg/utils/systems.cpp)
-target_include_directories(test_linalg PRIVATE linalg/utils model/utils)
+    linalg/utils/systems/spectrum.cpp
+    linalg/utils/systems/systems.cpp)
+target_include_directories(test_linalg PRIVATE linalg/utils linalg/utils/systems model/utils)
 target_link_libraries(test_linalg PRIVATE biyos_internal)
 
 biyos_add_test(test_capi
