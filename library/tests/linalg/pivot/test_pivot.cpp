@@ -33,6 +33,7 @@ using biyos::linalg::Front;
 using biyos::linalg::Kernel;
 using biyos::linalg::Native;
 using biyos::linalg::Pivoting;
+using biyos::linalg::Report;
 using biyos::linalg::settings_of;
 using biyos::linalg::Signs;
 using biyos::linalg::Tile;
@@ -51,18 +52,20 @@ class Stub final : public Pivoting
   public:
     Capabilities capabilities() const noexcept override
     {
-        return {.delays = true, .perturbs = false};
+        return {.delays = delays, .perturbs = false};
     }
 
     void prepare(Index) override {}
 
     int calls = 0;
+    bool delays = true;
+    Elimination result{};
 
   private:
     Elimination do_eliminate(Kernel &, Front, Signs, const Settings &) override
     {
         ++calls;
-        return {};
+        return result;
     }
 };
 
@@ -75,6 +78,19 @@ std::string refused(Front front, Signs signs, const Settings &settings)
     const std::string message = refusal([&] { stub.eliminate(kernel, front, signs, settings); });
     EXPECT_EQ(stub.calls, 0);
     return message;
+}
+
+Report::Claim claimed(Index perturbed, Index nonfinite, Index count, bool delays)
+{
+    Native kernel;
+    Stub stub;
+    Block square(2, 2);
+    stub.delays = delays;
+    stub.result.count = count;
+    stub.result.counts.perturbed = perturbed;
+    stub.result.counts.nonfinite = nonfinite;
+    stub.result.claim = Report::Claim::Perturbed;
+    return stub.eliminate(kernel, {tile_of(square), 2}, {}, kSettings).claim;
 }
 
 }
@@ -163,4 +179,17 @@ TEST(PivotTest, Tolerances)
     EXPECT_DOUBLE_EQ(defaults.u, 1e-2);
     EXPECT_DOUBLE_EQ(defaults.small, 1e-20);
     EXPECT_DOUBLE_EQ(defaults.delta, 1e-8);
+}
+
+TEST(PivotTest, Claim)
+{
+    EXPECT_EQ(claimed(0, 0, 2, true), Report::Claim::Exact);
+    EXPECT_EQ(claimed(0, 0, 1, true), Report::Claim::Exact);
+    EXPECT_EQ(claimed(0, 0, 2, false), Report::Claim::Exact);
+    EXPECT_EQ(claimed(1, 0, 2, true), Report::Claim::Perturbed);
+    EXPECT_EQ(claimed(2, 0, 2, false), Report::Claim::Perturbed);
+    EXPECT_EQ(claimed(0, 1, 1, true), Report::Claim::None);
+    EXPECT_EQ(claimed(1, 1, 1, true), Report::Claim::None);
+    EXPECT_EQ(claimed(0, 0, 1, false), Report::Claim::None);
+    EXPECT_EQ(claimed(1, 0, 1, false), Report::Claim::None);
 }

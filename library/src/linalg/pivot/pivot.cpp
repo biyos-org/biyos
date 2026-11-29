@@ -6,6 +6,7 @@
 #include "core/options/options.hpp"
 #include "core/options/table.hpp"
 #include "core/text/text.hpp"
+#include "linalg/factor/factor.hpp"
 #include "linalg/kernel/kernel.hpp"
 
 #include <cmath>
@@ -67,13 +68,25 @@ void check_settings(const Pivoting::Settings &settings)
     check_range("delta", settings.delta, Option::PivotQuasidefiniteDelta);
 }
 
+Report::Claim claim_of(const Elimination &elimination, Index summed, bool delays) noexcept
+{
+    const Counts &counts = elimination.counts;
+    if (counts.nonfinite > 0 || (!delays && elimination.count < summed))
+    {
+        return Report::Claim::None;
+    }
+    return counts.perturbed > 0 ? Report::Claim::Perturbed : Report::Claim::Exact;
+}
+
 }
 
 Elimination Pivoting::eliminate(Kernel &kernel, Front front, Signs signs, const Settings &settings)
 {
     check_front(front, signs);
     check_settings(settings);
-    return do_eliminate(kernel, front, signs, settings);
+    Elimination elimination = do_eliminate(kernel, front, signs, settings);
+    elimination.claim = claim_of(elimination, front.summed, capabilities().delays);
+    return elimination;
 }
 
 Pivoting::Settings settings_of(const Tolerances &tolerances)

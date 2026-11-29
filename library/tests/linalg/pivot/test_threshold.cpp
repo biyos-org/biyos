@@ -38,6 +38,7 @@ using biyos::linalg::Block;
 using biyos::linalg::Elimination;
 using biyos::linalg::Native;
 using biyos::linalg::Pivoting;
+using biyos::linalg::Report;
 using biyos::linalg::Threshold;
 using biyos::linalg::tile_of;
 using biyos::test::Entry;
@@ -230,6 +231,7 @@ TEST_F(ThresholdTest, Inertia)
                 EXPECT_EQ(inertia.positive, system.inertia.positive);
                 EXPECT_EQ(inertia.negative, system.inertia.negative);
                 EXPECT_EQ(inertia.zero, system.inertia.zero);
+                EXPECT_EQ(elimination.claim, Report::Claim::Exact);
                 pairs += elimination.counts.pairs;
             }
         }
@@ -462,9 +464,13 @@ TEST_F(ThresholdTest, Nonfinite)
 {
     const Settings settings = limits(0.1, kSmall);
     Block below = front_of(3, {{1, 0, -kInfinity}, {2, 0, 1.0}, {2, 1, 1.0}});
-    EXPECT_EQ(eliminated(below, 2, settings).counts.nonfinite, 2);
+    const Elimination stopped = eliminated(below, 2, settings);
+    EXPECT_EQ(stopped.counts.nonfinite, 2);
+    EXPECT_EQ(stopped.claim, Report::Claim::None);
     Block finite = front_of(3, {{2, 0, 1.0}, {2, 1, 1.0}});
-    EXPECT_EQ(eliminated(finite, 2, settings).counts.nonfinite, 0);
+    const Elimination delayed = eliminated(finite, 2, settings);
+    EXPECT_EQ(delayed.counts.nonfinite, 0);
+    EXPECT_EQ(delayed.claim, Report::Claim::Exact);
     Block diagonal = front_of(2, {{0, 0, kInfinity}, {1, 1, 1.0}});
     EXPECT_EQ(eliminated(diagonal, 2, settings).counts.nonfinite, 1);
     Block outside = front_of(3, {{0, 0, 1.0}, {1, 1, 1.0}, {2, 0, kNan}});
