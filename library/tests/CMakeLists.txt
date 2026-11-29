@@ -203,6 +203,7 @@ biyos_add_test(test_linalg
     linalg/factor/test_factor.cpp
     linalg/factor/test_lapack.cpp
     linalg/factor/test_role.cpp
+    linalg/front/test_step.cpp
     linalg/kernel/test_kernel.cpp
     linalg/pivot/test_pivot.cpp
     linalg/pivot/test_threshold.cpp

@@ -4,6 +4,7 @@
 #include "core/numbers.hpp"
 #include "linalg/dense/interchange.hpp"
 #include "linalg/dense/tile.hpp"
+#include "linalg/front/step.hpp"
 #include "linalg/kernel/kernel.hpp"
 #include "linalg/pivot/pivot.hpp"
 
@@ -151,21 +152,6 @@ Choice chosen(Tile<const Real> a, Index k, Index p, const Pivoting::Settings &se
         }
     }
     return {.pivot = Pivot::None, .column = kNone, .partner = kNone};
-}
-
-bool finite_at(Tile<const Real> a, Index k, Index c) noexcept
-{
-    return std::isfinite(larger(largest_off(a, k, c, c), std::abs(a.at(c, c))));
-}
-
-Index nonfinite_of(Tile<const Real> a, Index k, Index p) noexcept
-{
-    Index count = 0;
-    for (Index c = k; c < p; ++c)
-    {
-        count += finite_at(a, k, c) ? 0 : 1;
-    }
-    return count;
 }
 
 Index size_of(Pivot pivot) noexcept
