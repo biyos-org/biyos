@@ -4,6 +4,7 @@
 #include "core/numbers.hpp"
 #include "core/text/text.hpp"
 #include "core/timing/timer.hpp"
+#include "linalg/sparse/partner.hpp"
 #include "linalg/sparse/pattern.hpp"
 #include "linalg/sparse/permutation.hpp"
 
@@ -17,8 +18,6 @@ namespace biyos::linalg
 
 namespace
 {
-
-constexpr Index kAlone = -1;
 
 [[noreturn]] void refuse(const std::string &object, const std::string &reason)
 {
