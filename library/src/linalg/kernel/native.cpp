@@ -4,6 +4,7 @@
 #include "linalg/dense/tile.hpp"
 #include "linalg/kernel/kernel.hpp"
 
+#include <algorithm>
 #include <span>
 
 namespace biyos::linalg
@@ -119,6 +120,52 @@ void Native::do_divide_columns(Tile<Real> tile, const Diagonal &d)
             }
         }
         k += size;
+    }
+}
+
+void Native::do_extend_add(Tile<const Real> child, Rows map, Tile<Real> parent)
+{
+    for (Index j = 0; j < child.columns(); ++j)
+    {
+        const Index s = map[to_size(j)];
+        for (Index i = j; i < child.rows(); ++i)
+        {
+            const Index r = map[to_size(i)];
+            parent.at((std::max)(r, s), (std::min)(r, s)) += child.at(i, j);
+        }
+    }
+}
+
+void Native::do_gather(Tile<const Real> from, Rows rows, Tile<Real> to)
+{
+    for (Index c = 0; c < to.columns(); ++c)
+    {
+        for (Index i = 0; i < to.rows(); ++i)
+        {
+            to.at(i, c) = from.at(rows[to_size(i)], c);
+        }
+    }
+}
+
+void Native::do_scatter(Tile<const Real> from, Rows rows, Tile<Real> to)
+{
+    for (Index c = 0; c < from.columns(); ++c)
+    {
+        for (Index i = 0; i < from.rows(); ++i)
+        {
+            to.at(rows[to_size(i)], c) = from.at(i, c);
+        }
+    }
+}
+
+void Native::do_scatter_add(Tile<const Real> from, Rows rows, Tile<Real> to)
+{
+    for (Index c = 0; c < from.columns(); ++c)
+    {
+        for (Index i = 0; i < from.rows(); ++i)
+        {
+            to.at(rows[to_size(i)], c) += from.at(i, c);
+        }
     }
 }
 

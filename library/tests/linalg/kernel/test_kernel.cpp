@@ -31,11 +31,13 @@ using biyos::linalg::Block;
 using biyos::linalg::Diagonal;
 using biyos::linalg::Kernel;
 using biyos::linalg::Native;
+using biyos::linalg::Rows;
 using biyos::linalg::Shape;
 using biyos::linalg::Tile;
 using biyos::linalg::tile_of;
 using biyos::test::Engine;
 using biyos::test::refusal;
+using biyos::test::shuffled;
 using biyos::test::signed_draw;
 
 constexpr std::uint64_t kSeed = 8;
@@ -263,8 +265,64 @@ void naive_columns(Tile<Real> tile, const Diagonal &d)
     }
 }
 
+void naive_extend(Tile<const Real> child, Rows map, Tile<Real> parent)
+{
+    for (Index i = 0; i < child.rows(); ++i)
+    {
+        for (Index j = 0; j <= i; ++j)
+        {
+            const Index r = map[to_size(i)];
+            const Index s = map[to_size(j)];
+            if (r >= s)
+            {
+                parent.at(r, s) += child.at(i, j);
+            }
+            else
+            {
+                parent.at(s, r) += child.at(i, j);
+            }
+        }
+    }
+}
+
 using Divide = void (Kernel::*)(Tile<Real>, const Diagonal &);
 using NaiveDivide = void (*)(Tile<Real>, const Diagonal &);
+
+void naive_gather(Tile<const Real> from, Rows rows, Tile<Real> to)
+{
+    for (Index i = 0; i < to.rows(); ++i)
+    {
+        for (Index c = 0; c < to.columns(); ++c)
+        {
+            to.at(i, c) = from.at(rows[to_size(i)], c);
+        }
+    }
+}
+
+void naive_scatter(Tile<const Real> from, Rows rows, Tile<Real> to)
+{
+    for (Index i = 0; i < from.rows(); ++i)
+    {
+        for (Index c = 0; c < from.columns(); ++c)
+        {
+            to.at(rows[to_size(i)], c) = from.at(i, c);
+        }
+    }
+}
+
+void naive_scatter_add(Tile<const Real> from, Rows rows, Tile<Real> to)
+{
+    for (Index i = 0; i < from.rows(); ++i)
+    {
+        for (Index c = 0; c < from.columns(); ++c)
+        {
+            to.at(rows[to_size(i)], c) += from.at(i, c);
+        }
+    }
+}
+
+using Move = void (Kernel::*)(Tile<const Real>, Rows, Tile<Real>);
+using NaiveMove = void (*)(Tile<const Real>, Rows, Tile<Real>);
 
 class KernelTest : public testing::Test
 {
@@ -273,6 +331,9 @@ class KernelTest : public testing::Test
     bool close(Real have, Real want) const { return tolerances_.approx_equal(have, want); }
     void expect_close(const Block &have, const Block &want) const;
     void expect_divided(Block tile, const Pivots &pivots, Divide divide, NaiveDivide naive);
+    void expect_extended(const std::vector<Index> &map, Index n);
+    void expect_moved(const std::vector<Index> &rows, Index n, Index columns);
+    void expect_scattered(Rows rows, Index n, Index columns, Move move, NaiveMove naive);
 
     Native native_;
     Kernel &kernel_ = native_;
@@ -315,6 +376,39 @@ void KernelTest::expect_divided(Block tile, const Pivots &pivots, Divide divide,
         expect_same(tile, want);
     }
     expect_close(tile, want);
+}
+
+void KernelTest::expect_extended(const std::vector<Index> &map, Index n)
+{
+    const Index c = static_cast<Index>(map.size());
+    const Block child = drawn(engine_, {c, c});
+    Block parent = drawn(engine_, {n, n});
+    Block want = parent;
+    naive_extend(inside(child), map, inside(want));
+    kernel_.extend_add(inside(child), map, inside(parent));
+    expect_same(parent, want);
+}
+
+void KernelTest::expect_moved(const std::vector<Index> &rows, Index n, Index columns)
+{
+    const Block from = drawn(engine_, {n, columns});
+    Block gathered = drawn(engine_, {static_cast<Index>(rows.size()), columns});
+    Block want = gathered;
+    naive_gather(inside(from), rows, inside(want));
+    kernel_.gather(inside(from), rows, inside(gathered));
+    expect_same(gathered, want);
+    expect_scattered(rows, n, columns, &Kernel::scatter, naive_scatter);
+    expect_scattered(rows, n, columns, &Kernel::scatter_add, naive_scatter_add);
+}
+
+void KernelTest::expect_scattered(Rows rows, Index n, Index columns, Move move, NaiveMove naive)
+{
+    const Block from = drawn(engine_, {static_cast<Index>(rows.size()), columns});
+    Block to = drawn(engine_, {n, columns});
+    Block want = to;
+    naive(inside(from), rows, inside(want));
+    (kernel_.*move)(inside(from), rows, inside(to));
+    expect_same(to, want);
 }
 
 }
@@ -446,4 +540,95 @@ TEST_F(KernelTest, DivideRefused)
                            .sizes = std::span<const Index>(ones).first(1)};
     EXPECT_EQ(refusal([&] { kernel_.divide_columns(tile_of(tile), pair); }),
               "invalid argument: kernel: divide_columns: pivot sizes are 1, not 2");
+}
+
+TEST_F(KernelTest, ExtendAdd)
+{
+    expect_extended({4, 1, 5}, 6);
+    expect_extended({0, 2}, 3);
+    expect_extended({}, 4);
+    expect_extended({}, 0);
+    expect_extended({2}, 3);
+    expect_extended(shuffled(engine_, 7), 7);
+}
+
+TEST_F(KernelTest, ExtendRefused)
+{
+    Block child(2, 2);
+    Block wide(2, 3);
+    Block parent(4, 4);
+    Block flat(4, 3);
+    const std::vector<Index> map = {3, 1};
+    const std::vector<Index> outside = {1, 4};
+    const std::vector<Index> negative = {-1, 0};
+    const std::vector<Index> single = {1};
+    EXPECT_EQ(refusal([&] { kernel_.extend_add(tile_of(wide), map, tile_of(parent)); }),
+              "invalid argument: kernel: extend_add: child columns are 3, not 2");
+    EXPECT_EQ(refusal([&] { kernel_.extend_add(tile_of(child), map, tile_of(flat)); }),
+              "invalid argument: kernel: extend_add: parent columns are 3, not 4");
+    EXPECT_EQ(refusal([&] { kernel_.extend_add(tile_of(child), single, tile_of(parent)); }),
+              "invalid argument: kernel: extend_add: map entries are 1, not 2");
+    EXPECT_EQ(refusal([&] { kernel_.extend_add(tile_of(child), outside, tile_of(parent)); }),
+              "invalid argument: kernel: extend_add: row 4 is outside 4 rows");
+    EXPECT_EQ(refusal([&] { kernel_.extend_add(tile_of(child), negative, tile_of(parent)); }),
+              "invalid argument: kernel: extend_add: row -1 is outside 4 rows");
+}
+
+TEST_F(KernelTest, GatherScatter)
+{
+    expect_moved({3, 0, 4}, 5, 3);
+    expect_moved({2, 0, 2}, 3, 2);
+    expect_moved({1}, 2, 1);
+    expect_moved({}, 3, 2);
+    expect_moved({2, 0}, 3, 0);
+    expect_moved(shuffled(engine_, 6), 6, 4);
+}
+
+TEST_F(KernelTest, AddOrder)
+{
+    Block from(2, 1);
+    from.at(0, 0) = -1.0;
+    from.at(1, 0) = 0x1p-60;
+    Block to(1, 1);
+    to.at(0, 0) = 1.0;
+    Block want = to;
+    const std::vector<Index> rows = {0, 0};
+    naive_scatter_add(tile_of(from), rows, tile_of(want));
+    kernel_.scatter_add(tile_of(from), rows, tile_of(to));
+    expect_same(to, want);
+}
+
+TEST_F(KernelTest, MoveRefused)
+{
+    Block tall(5, 2);
+    Block short_block(2, 2);
+    Block wide(2, 3);
+    const std::vector<Index> rows = {4, 0};
+    const std::vector<Index> outside = {4, 5};
+    const std::vector<Index> negative = {0, -1};
+    const std::vector<Index> single = {1};
+    EXPECT_EQ(refusal([&] { kernel_.gather(tile_of(tall), single, tile_of(short_block)); }),
+              "invalid argument: kernel: gather: rows are 1, not 2");
+    EXPECT_EQ(refusal([&] { kernel_.gather(tile_of(tall), rows, tile_of(wide)); }),
+              "invalid argument: kernel: gather: to columns are 3, not 2");
+    EXPECT_EQ(refusal([&] { kernel_.gather(tile_of(tall), outside, tile_of(short_block)); }),
+              "invalid argument: kernel: gather: row 5 is outside 5 rows");
+    EXPECT_EQ(refusal([&] { kernel_.gather(tile_of(tall), negative, tile_of(short_block)); }),
+              "invalid argument: kernel: gather: row -1 is outside 5 rows");
+    EXPECT_EQ(refusal([&] { kernel_.scatter(tile_of(short_block), single, tile_of(tall)); }),
+              "invalid argument: kernel: scatter: rows are 1, not 2");
+    EXPECT_EQ(refusal([&] { kernel_.scatter(tile_of(wide), rows, tile_of(tall)); }),
+              "invalid argument: kernel: scatter: to columns are 2, not 3");
+    EXPECT_EQ(refusal([&] { kernel_.scatter(tile_of(short_block), outside, tile_of(tall)); }),
+              "invalid argument: kernel: scatter: row 5 is outside 5 rows");
+    EXPECT_EQ(refusal([&] { kernel_.scatter(tile_of(short_block), negative, tile_of(tall)); }),
+              "invalid argument: kernel: scatter: row -1 is outside 5 rows");
+    EXPECT_EQ(refusal([&] { kernel_.scatter_add(tile_of(short_block), single, tile_of(tall)); }),
+              "invalid argument: kernel: scatter_add: rows are 1, not 2");
+    EXPECT_EQ(refusal([&] { kernel_.scatter_add(tile_of(wide), rows, tile_of(tall)); }),
+              "invalid argument: kernel: scatter_add: to columns are 2, not 3");
+    EXPECT_EQ(refusal([&] { kernel_.scatter_add(tile_of(short_block), outside, tile_of(tall)); }),
+              "invalid argument: kernel: scatter_add: row 5 is outside 5 rows");
+    EXPECT_EQ(refusal([&] { kernel_.scatter_add(tile_of(short_block), negative, tile_of(tall)); }),
+              "invalid argument: kernel: scatter_add: row -1 is outside 5 rows");
 }

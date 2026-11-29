@@ -47,6 +47,23 @@ void check_product(std::string_view operation,
     match(operation, "w columns", w.columns(), l.columns());
 }
 
+void check_rows(std::string_view operation, Rows rows, Index bound)
+{
+    for (const Index row : rows)
+    {
+        if (row < 0 || row >= bound)
+        {
+            refuse(operation, "row " + text_of(row) + " is outside " + text_of(bound) + " rows");
+        }
+    }
+}
+
+void check_moved(std::string_view operation, Rows rows, Index count, Index from, Index to)
+{
+    match(operation, "rows", rows.size(), to_size(count));
+    match(operation, "to columns", to, from);
+}
+
 void check_diagonal(std::string_view operation, const Diagonal &d, Index p)
 {
     match(operation, "diagonal entries", d.main.size(), to_size(p));
@@ -89,6 +106,40 @@ void Kernel::divide_columns(Tile<Real> tile, const Diagonal &d)
 {
     check_diagonal("divide_columns", d, tile.rows());
     do_divide_columns(tile, d);
+}
+
+void Kernel::extend_add(Tile<const Real> child, Rows map, Tile<Real> parent)
+{
+    const std::string_view operation = "extend_add";
+    match(operation, "child columns", child.columns(), child.rows());
+    match(operation, "parent columns", parent.columns(), parent.rows());
+    match(operation, "map entries", map.size(), to_size(child.rows()));
+    check_rows(operation, map, parent.rows());
+    do_extend_add(child, map, parent);
+}
+
+void Kernel::gather(Tile<const Real> from, Rows rows, Tile<Real> to)
+{
+    const std::string_view operation = "gather";
+    check_moved(operation, rows, to.rows(), from.columns(), to.columns());
+    check_rows(operation, rows, from.rows());
+    do_gather(from, rows, to);
+}
+
+void Kernel::scatter(Tile<const Real> from, Rows rows, Tile<Real> to)
+{
+    const std::string_view operation = "scatter";
+    check_moved(operation, rows, from.rows(), from.columns(), to.columns());
+    check_rows(operation, rows, to.rows());
+    do_scatter(from, rows, to);
+}
+
+void Kernel::scatter_add(Tile<const Real> from, Rows rows, Tile<Real> to)
+{
+    const std::string_view operation = "scatter_add";
+    check_moved(operation, rows, from.rows(), from.columns(), to.columns());
+    check_rows(operation, rows, to.rows());
+    do_scatter_add(from, rows, to);
 }
 
 }

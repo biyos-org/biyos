@@ -10,6 +10,8 @@
 namespace biyos::linalg
 {
 
+using Rows = std::span<const Index>;
+
 struct Diagonal
 {
     std::span<const Real> main;
@@ -34,12 +36,20 @@ class Kernel : public Brick
     void schur(Tile<Real> target, Tile<const Real> l, Tile<const Real> w);
     void divide_rows(Tile<Real> tile, const Diagonal &d);
     void divide_columns(Tile<Real> tile, const Diagonal &d);
+    void extend_add(Tile<const Real> child, Rows map, Tile<Real> parent);
+    void gather(Tile<const Real> from, Rows rows, Tile<Real> to);
+    void scatter(Tile<const Real> from, Rows rows, Tile<Real> to);
+    void scatter_add(Tile<const Real> from, Rows rows, Tile<Real> to);
 
   private:
     virtual void do_update(Tile<Real> target, Tile<const Real> l, Tile<const Real> w) = 0;
     virtual void do_schur(Tile<Real> target, Tile<const Real> l, Tile<const Real> w) = 0;
     virtual void do_divide_rows(Tile<Real> tile, const Diagonal &d) = 0;
     virtual void do_divide_columns(Tile<Real> tile, const Diagonal &d) = 0;
+    virtual void do_extend_add(Tile<const Real> child, Rows map, Tile<Real> parent) = 0;
+    virtual void do_gather(Tile<const Real> from, Rows rows, Tile<Real> to) = 0;
+    virtual void do_scatter(Tile<const Real> from, Rows rows, Tile<Real> to) = 0;
+    virtual void do_scatter_add(Tile<const Real> from, Rows rows, Tile<Real> to) = 0;
 };
 
 }
