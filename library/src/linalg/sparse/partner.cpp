@@ -13,11 +13,6 @@ namespace biyos::linalg
 namespace
 {
 
-[[noreturn]] void refuse(const std::string &object, const std::string &reason)
-{
-    throw Error(ErrorKind::InvalidArgument, object, reason);
-}
-
 [[noreturn]] void refuse_pair(Index i, const std::string &reason)
 {
     refuse("pair of " + text_of(i), reason);
@@ -45,6 +40,11 @@ void check_partner(std::span<const Index> pairs, Index i)
     }
 }
 
+}
+
+void refuse(const std::string &object, const std::string &reason)
+{
+    throw Error(ErrorKind::InvalidArgument, object, reason);
 }
 
 void check_pairs(Index size, std::span<const Index> pairs)

@@ -128,13 +128,16 @@ void factor(const Block &a, Ldl &ldl, Workspace &work, const Timing &timing)
     check(info, "dsytrf_rk");
 }
 
+std::string side_mismatch(Index rows, Index columns)
+{
+    return "right side of " + text_of(rows) + " rows against " + text_of(columns) + " columns";
+}
+
 void check_side(const Ldl &ldl, Index rows)
 {
     if (rows != ldl.factors.rows())
     {
-        refuse(ErrorKind::InvalidArgument,
-               "right side of " + text_of(rows) + " rows against " + text_of(ldl.factors.rows()) +
-                   " columns");
+        refuse(ErrorKind::InvalidArgument, side_mismatch(rows, ldl.factors.rows()));
     }
 }
 
