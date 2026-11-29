@@ -187,6 +187,19 @@ TEST(FrontTest, Relabelled)
     }
 }
 
+TEST(FrontTest, Analysed)
+{
+    for (const Case &item : cases())
+    {
+        for (const Index nemin : kNemins)
+        {
+            SCOPED_TRACE(item.name);
+            const Tree tree = analysed(item, nemin);
+            expect_same(tree.fronts, built(item.pattern, tree));
+        }
+    }
+}
+
 TEST(FrontTest, Empty)
 {
     const Pattern pattern(0, {0}, {});
