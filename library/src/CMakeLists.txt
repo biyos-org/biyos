@@ -162,6 +162,7 @@ add_library(biyos_internal STATIC
     linalg/scale/scale.cpp
     linalg/sparse/block.cpp
     linalg/sparse/matrix.cpp
+    linalg/sparse/partner.cpp
     linalg/sparse/pattern.cpp
     linalg/sparse/permutation.cpp
     linalg/symbolic/adjacency.cpp
