@@ -38,11 +38,13 @@ using biyos::linalg::Inertia;
 using biyos::linalg::inertia_of;
 using biyos::linalg::Ldl;
 using biyos::linalg::ldl_for;
+using biyos::linalg::solve;
 using biyos::linalg::work_length;
 using biyos::linalg::Workspace;
 using biyos::linalg::workspace_for;
 using biyos::test::badly_scaled;
 using biyos::test::indefinite;
+using biyos::test::kMild;
 using biyos::test::kSpread;
 using biyos::test::quasidefinite;
 using biyos::test::refusal;
@@ -66,6 +68,9 @@ class LdlTest : public testing::Test
     Inertia relative(const Block &a);
     bool close(Real a, Real b) const { return tolerances_.approx_equal(a, b); }
     void factor_into(const Block &a, Ldl &ldl, Workspace &work) { factor(a, ldl, work, timing_); }
+    void solved(const Ldl &ldl, Block &b) { solve(ldl, b, timing_); }
+    void expect_solved(const Block &a);
+    void expect_solved(const Block &a, const Ldl &ldl);
     std::int64_t timed(std::string_view name) const;
 
   private:
@@ -117,6 +122,55 @@ Ldl pair(Real a, Real b, Real c)
 Inertia counted(const Ldl &ldl, Real threshold = kThreshold)
 {
     return inertia_of(ldl, threshold);
+}
+
+Block sides(Index n, Index count)
+{
+    Block b(n, count);
+    for (Index j = 0; j < count; ++j)
+    {
+        for (Index i = 0; i < n; ++i)
+        {
+            b.at(i, j) = 1.0 + static_cast<Real>((i * 7 + j * 3) % 11) / 4.0;
+        }
+    }
+    return b;
+}
+
+Block product(const Block &a, const Block &x)
+{
+    Block y(a.rows(), x.columns());
+    for (Index j = 0; j < x.columns(); ++j)
+    {
+        for (Index k = 0; k < a.columns(); ++k)
+        {
+            for (Index i = 0; i < a.rows(); ++i)
+            {
+                y.at(i, j) += a.at(i, k) * x.at(k, j);
+            }
+        }
+    }
+    return y;
+}
+
+void LdlTest::expect_solved(const Block &a)
+{
+    expect_solved(a, factored(a));
+}
+
+void LdlTest::expect_solved(const Block &a, const Ldl &ldl)
+{
+    const Block b = sides(a.rows(), 2);
+    Block x = b;
+    solved(ldl, x);
+    const Block y = product(a, x);
+    for (Index j = 0; j < b.columns(); ++j)
+    {
+        for (Index i = 0; i < b.rows(); ++i)
+        {
+            EXPECT_TRUE(close(y.at(i, j), b.at(i, j))) << i << " " << y.at(i, j);
+        }
+    }
 }
 
 std::string too_small(int reals, int columns)
@@ -284,6 +338,39 @@ TEST_F(LdlTest, Rank)
     EXPECT_EQ(exact(rank_one).rank(), 1);
 }
 
+TEST_F(LdlTest, Solve)
+{
+    for (std::uint64_t seed = 1; seed <= kSeeds; ++seed)
+    {
+        const System system = indefinite(seed, kSizes);
+        expect_solved(system.dense);
+        expect_solved(badly_scaled(system, seed, kMild).dense);
+        expect_solved(quasidefinite(seed, kSizes).dense);
+        expect_solved(indefinite(seed, kSquare).dense);
+    }
+    expect_solved(symmetric(2, {0.0, 1.0, 0.0}));
+    expect_solved(symmetric(3, {4.0, 0.0, 0.0, 0.0, 1.0, 0.0}));
+}
+
+TEST_F(LdlTest, Sides)
+{
+    const Ldl ldl = factored(symmetric(2, {2.0, 0.0, 4.0}));
+    Block b(2, 3);
+    b.at(0, 2) = 6.0;
+    b.at(1, 2) = 8.0;
+    solved(ldl, b);
+    EXPECT_TRUE(close(b.at(0, 2), 3.0));
+    EXPECT_TRUE(close(b.at(1, 2), 2.0));
+    EXPECT_TRUE(close(b.at(0, 0), 0.0));
+    Block single(1, 2);
+    single.at(0, 1) = 6.0;
+    solved(factored(symmetric(1, {2.0})), single);
+    EXPECT_TRUE(close(single.at(0, 1), 3.0));
+    Block none(0, 2);
+    solved(factored(Block(0, 0)), none);
+    EXPECT_EQ(none.columns(), 2);
+}
+
 TEST_F(LdlTest, Blocked)
 {
     const Index n = kBlocked.primal + kBlocked.dual;
@@ -293,6 +380,7 @@ TEST_F(LdlTest, Blocked)
         const System system = indefinite(seed, kBlocked);
         EXPECT_EQ(exact(system.dense), system.inertia);
         EXPECT_EQ(exact(badly_scaled(system, seed, kSpread).dense), system.inertia);
+        expect_solved(system.dense);
     }
 }
 
@@ -310,10 +398,12 @@ TEST_F(LdlTest, Reuse)
         const System system = indefinite(seed, kBlocked);
         factor_into(system.dense, ldl, work);
         EXPECT_EQ(inertia_of(ldl, 0.0), system.inertia);
+        expect_solved(system.dense, ldl);
     }
     const System small = quasidefinite(1, kSizes);
     factor_into(small.dense, ldl, work);
     EXPECT_EQ(inertia_of(ldl, 0.0), small.inertia);
+    expect_solved(small.dense, ldl);
     EXPECT_EQ(ldl.subdiagonal.size(), to_size(small.dense.rows()));
     EXPECT_EQ(ldl.pivots.size(), to_size(small.dense.rows()));
     EXPECT_EQ(ldl.factors.values().data(), factors);
@@ -335,18 +425,31 @@ TEST_F(LdlTest, Fresh)
     const Ldl fresh = ldl_for(3);
     EXPECT_EQ(fresh.pivots, (std::vector<Index>{1, 2, 3}));
     EXPECT_EQ(inertia_of(fresh, 0.0), (Inertia{.positive = 0, .negative = 0, .zero = 3}));
+    Block b = sides(3, 1);
+    solved(fresh, b);
+    for (Index i = 0; i < b.rows(); ++i)
+    {
+        EXPECT_FALSE(std::isfinite(b.at(i, 0))) << i;
+    }
 }
 
 TEST_F(LdlTest, Timed)
 {
     factored(symmetric(1, {1.0}));
     EXPECT_EQ(timed("factor"), 1);
+    Block b(1, 1);
+    solved(factored(symmetric(1, {1.0})), b);
+    EXPECT_EQ(timed("solve"), 1);
 }
 
 TEST_F(LdlTest, Refusal)
 {
     EXPECT_EQ(refusal([this] { factored(Block(3, 2)); }),
               "invalid argument: ldl: block of 3 rows and 2 columns is not square");
+    const Ldl ldl = factored(Block(2, 2));
+    Block wrong(3, 1);
+    EXPECT_EQ(refusal([&] { solved(ldl, wrong); }),
+              "invalid argument: ldl: right side of 3 rows against 2 columns");
     Ldl two = ldl_for(2);
     Workspace none;
     EXPECT_EQ(refusal([&] { factor_into(Block(2, 2), two, none); }), too_small(0, 2));

@@ -25,5 +25,6 @@ struct Workspace
 Ldl ldl_for(Index n);
 Workspace workspace_for(Index n);
 void factor(const Block &a, Ldl &ldl, Workspace &work, const Timing &timing);
+void solve(const Ldl &ldl, Block &b, const Timing &timing);
 
 }
