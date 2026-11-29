@@ -208,12 +208,14 @@ biyos_add_test(test_linalg
     linalg/symbolic/test_counts.cpp
     linalg/symbolic/test_etree.cpp
     linalg/symbolic/test_forest.cpp
+    linalg/symbolic/test_stack.cpp
     linalg/symbolic/test_supernodes.cpp
     linalg/utils/draws.cpp
     linalg/utils/entries.cpp
     linalg/utils/graphs.cpp
     linalg/utils/symbolic/cases.cpp
     linalg/utils/symbolic/exact.cpp
+    linalg/utils/symbolic/simulation.cpp
     linalg/utils/systems/spectrum.cpp
     linalg/utils/systems/systems.cpp
     linalg/utils/tiles/front.cpp
