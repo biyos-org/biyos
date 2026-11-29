@@ -1,0 +1,71 @@
+#pragma once
+
+#include "core/bricks/brick.hpp"
+#include "core/numbers.hpp"
+#include "core/numeric/tolerances.hpp"
+#include "linalg/dense/tile.hpp"
+#include "linalg/kernel/kernel.hpp"
+
+#include <span>
+#include <string_view>
+
+namespace biyos::linalg
+{
+
+using Signs = std::span<const signed char>;
+
+struct Front
+{
+    Tile<Real> values;
+    Index summed;
+};
+
+struct Counts
+{
+    Index positive;
+    Index negative;
+    Index zero;
+    Index pairs;
+    Index nonfinite;
+};
+
+struct Elimination
+{
+    Index count;
+    std::span<const Index> permutation;
+    Diagonal d;
+    Counts counts;
+};
+
+class Pivoting : public Brick
+{
+  public:
+    static constexpr std::string_view kRole = "pivot";
+
+    struct Capabilities
+    {
+        bool delays;
+        bool perturbs;
+    };
+
+    struct Settings
+    {
+        Real u;
+        Real small;
+    };
+
+    virtual Capabilities capabilities() const noexcept = 0;
+    virtual void prepare(Index largest) = 0;
+
+    Elimination eliminate(Kernel &kernel, Front front, Signs signs, const Settings &settings);
+
+  private:
+    virtual Elimination do_eliminate(Kernel &kernel,
+                                     Front front,
+                                     Signs signs,
+                                     const Settings &settings) = 0;
+};
+
+Pivoting::Settings settings_of(const Tolerances &tolerances);
+
+}

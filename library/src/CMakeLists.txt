@@ -152,6 +152,7 @@ add_library(biyos_internal STATIC
     linalg/factor/lapack.cpp
     linalg/kernel/kernel.cpp
     linalg/kernel/native.cpp
+    linalg/pivot/pivot.cpp
     linalg/order/amd.cpp
     linalg/order/natural.cpp
     linalg/order/order.cpp
