@@ -197,6 +197,9 @@ value BIYOS_OPT_THREADS The id of `threads`.
 value BIYOS_OPT_CMPTOLABS The id of `cmptol_abs`.
 value BIYOS_OPT_CMPTOLREL The id of `cmptol_rel`.
 value BIYOS_OPT_LINALGORDER The id of `linalg_order`.
+value BIYOS_OPT_LINALGSCALE The id of `linalg_scale`.
+value BIYOS_OPT_SCALERUIZSWEEPS The id of `scale_ruiz_sweeps`.
+value BIYOS_OPT_SCALERUIZTOL The id of `scale_ruiz_tol`.
 since 0.1.0
 
 table Checking

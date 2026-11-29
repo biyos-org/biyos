@@ -28,6 +28,9 @@ DEFAULTS = {
     "cmptol_abs": 1e-6,
     "cmptol_rel": 1e-6,
     "linalg_order": "amd",
+    "linalg_scale": "ruiz",
+    "scale_ruiz_sweeps": 20,
+    "scale_ruiz_tol": 1e-2,
 }
 
 VALUES = {
@@ -45,6 +48,9 @@ VALUES = {
     "cmptol_abs": 1e-7,
     "cmptol_rel": 1e-8,
     "linalg_order": "natural",
+    "linalg_scale": "none",
+    "scale_ruiz_sweeps": 5,
+    "scale_ruiz_tol": 1e-3,
 }
 
 ENVIRONMENT = {"threads"}

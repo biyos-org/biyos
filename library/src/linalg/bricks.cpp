@@ -1,11 +1,17 @@
 #include "linalg/bricks.hpp"
 
 #include "core/bricks/registry.hpp"
+#include "core/numbers.hpp"
 #include "core/options/lookup.hpp"
+#include "core/options/options.hpp"
 #include "linalg/order/amd.hpp"
 #include "linalg/order/natural.hpp"
 #include "linalg/order/order.hpp"
+#include "linalg/scale/none.hpp"
+#include "linalg/scale/ruiz.hpp"
+#include "linalg/scale/scale.hpp"
 
+#include <array>
 #include <memory>
 
 namespace biyos::linalg
@@ -24,12 +30,28 @@ std::unique_ptr<Ordering> make_amd(const Lookup &)
     return std::make_unique<Amd>();
 }
 
+std::unique_ptr<Scaling> make_unscaled(const Lookup &)
+{
+    return std::make_unique<Unscaled>();
+}
+
+std::unique_ptr<Scaling> make_ruiz(const Lookup &lookup)
+{
+    const int sweeps = lookup.get_int(Option::ScaleRuizSweeps);
+    const Real tolerance = lookup.get_double(Option::ScaleRuizTol);
+    return std::make_unique<Ruiz>(sweeps, tolerance);
+}
+
+constexpr std::array kRuizOptions{Option::ScaleRuizSweeps, Option::ScaleRuizTol};
+
 }
 
 void add_bricks(Registry &registry)
 {
     registry.add<Ordering>("natural", {}, make_natural);
     registry.add<Ordering>("amd", {}, make_amd);
+    registry.add<Scaling>("none", {}, make_unscaled);
+    registry.add<Scaling>("ruiz", kRuizOptions, make_ruiz);
 }
 
 }

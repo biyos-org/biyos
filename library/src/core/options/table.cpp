@@ -140,10 +140,34 @@ constexpr std::array kTable{
         .doc = "The fill-reducing ordering of a sparse factor: natural or amd.",
         .versions = {.since = {0, 1, 0}},
     },
+    OptionSpec{
+        .id = Option::LinalgScale,
+        .name = "linalg_scale",
+        .scope = Scope::Model,
+        .rule = StringRule{.default_value = "ruiz"},
+        .doc = "The scaling of a sparse factor: none or ruiz.",
+        .versions = {.since = {0, 1, 0}},
+    },
+    OptionSpec{
+        .id = Option::ScaleRuizSweeps,
+        .name = "scale_ruiz_sweeps",
+        .scope = Scope::Model,
+        .rule = IntRule{.default_value = 20, .lower = 1},
+        .doc = "Largest number of sweeps of the ruiz scaling.",
+        .versions = {.since = {0, 1, 0}},
+    },
+    OptionSpec{
+        .id = Option::ScaleRuizTol,
+        .name = "scale_ruiz_tol",
+        .scope = Scope::Model,
+        .rule = DoubleRule{.default_value = 1e-2, .lower = 0.0},
+        .doc = "Largest distance from 1 of a row's infinity norm at which the ruiz scaling stops.",
+        .versions = {.since = {0, 1, 0}},
+    },
 };
 
 static_assert(well_formed(kTable, kProject));
-static_assert(kTable.size() == static_cast<std::size_t>(Option::LinalgOrder));
+static_assert(kTable.size() == static_cast<std::size_t>(Option::ScaleRuizTol));
 
 }
 

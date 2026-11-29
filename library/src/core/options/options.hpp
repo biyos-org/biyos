@@ -37,6 +37,9 @@ enum class Option
     CmpAbs = BIYOS_OPT_CMPTOLABS,
     CmpRel = BIYOS_OPT_CMPTOLREL,
     LinalgOrder = BIYOS_OPT_LINALGORDER,
+    LinalgScale = BIYOS_OPT_LINALGSCALE,
+    ScaleRuizSweeps = BIYOS_OPT_SCALERUIZSWEEPS,
+    ScaleRuizTol = BIYOS_OPT_SCALERUIZTOL,
 };
 
 enum class OptionKind

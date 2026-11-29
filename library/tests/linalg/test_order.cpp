@@ -1,4 +1,3 @@
-#include "linalg/bricks.hpp"
 #include "linalg/order/amd.hpp"
 #include "linalg/order/natural.hpp"
 #include "linalg/order/order.hpp"
@@ -9,6 +8,7 @@
 #include "core/options/lookup.hpp"
 #include "core/options/options.hpp"
 #include "core/timing/timer.hpp"
+#include "environment.hpp"
 #include "graphs.hpp"
 #include "held.hpp"
 #include "linalg/sparse/pattern.hpp"
@@ -21,7 +21,6 @@
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
-#include <memory>
 #include <numeric>
 #include <ranges>
 #include <span>
@@ -37,7 +36,6 @@ using biyos::Lookup;
 using biyos::Offset;
 using biyos::Option;
 using biyos::TimingTree;
-using biyos::linalg::add_bricks;
 using biyos::linalg::Amd;
 using biyos::linalg::Natural;
 using biyos::linalg::Ordering;
@@ -49,6 +47,7 @@ using biyos::test::Contract;
 using biyos::test::filled;
 using biyos::test::grid;
 using biyos::test::held;
+using biyos::test::linalg_env;
 using biyos::test::quasidefinite;
 using biyos::test::refusal;
 using biyos::test::registered;
@@ -74,13 +73,6 @@ std::vector<Index> identity(Index n)
     std::vector<Index> order(static_cast<std::size_t>(n));
     std::iota(order.begin(), order.end(), Index{0});
     return order;
-}
-
-std::unique_ptr<Env> linalg_env()
-{
-    auto env = std::make_unique<Env>();
-    add_bricks(env->registry());
-    return env;
 }
 
 std::vector<Pattern> graphs()
