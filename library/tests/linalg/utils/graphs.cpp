@@ -144,16 +144,25 @@ Pattern scattered(std::uint64_t seed, Index size, Index links)
     return linked(size, drawn);
 }
 
-Offset filled(const Pattern &pattern, const Permutation &permutation)
+std::vector<std::vector<Index>> factored(const Pattern &pattern, const Permutation &permutation)
 {
     const Index n = pattern.size();
     Dense dense = permuted(pattern, permutation);
-    Offset entries = 0;
+    std::vector<std::vector<Index>> below;
     for (Index k = 0; k < n; ++k)
     {
-        const std::vector<Index> rows = rows_below(dense, n, k);
+        below.push_back(rows_below(dense, n, k));
+        connect(dense, below.back());
+    }
+    return below;
+}
+
+Offset filled(const Pattern &pattern, const Permutation &permutation)
+{
+    Offset entries = 0;
+    for (const std::vector<Index> &rows : factored(pattern, permutation))
+    {
         entries += 1 + to_offset(rows.size());
-        connect(dense, rows);
     }
     return entries;
 }

@@ -204,9 +204,21 @@ biyos_add_test(test_linalg
     linalg/quotient/test_marks.cpp
     linalg/quotient/test_queue.cpp
     linalg/quotient/test_twins.cpp
+    linalg/symbolic/test_adjacency.cpp
+    linalg/symbolic/test_assembly.cpp
+    linalg/symbolic/test_counts.cpp
+    linalg/symbolic/test_etree.cpp
+    linalg/symbolic/test_forest.cpp
+    linalg/symbolic/test_stack.cpp
+    linalg/symbolic/test_statistics.cpp
+    linalg/symbolic/test_supernodes.cpp
+    linalg/symbolic/test_symbolic.cpp
     linalg/utils/draws.cpp
     linalg/utils/entries.cpp
     linalg/utils/graphs.cpp
+    linalg/utils/symbolic/cases.cpp
+    linalg/utils/symbolic/exact.cpp
+    linalg/utils/symbolic/simulation.cpp
     linalg/utils/systems/spectrum.cpp
     linalg/utils/systems/systems.cpp
     linalg/utils/tiles/front.cpp
