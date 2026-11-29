@@ -94,6 +94,21 @@ TEST(PivotTest, Front)
     EXPECT_EQ(refused({tile, 3}, two, kSettings), "invalid argument: pivoting: signs are 2, not 3");
 }
 
+TEST(PivotTest, Signs)
+{
+    Block square(3, 3);
+    const Front front{tile_of(square), 3};
+    const std::vector<signed char> zero{1, 0, -1};
+    const std::vector<signed char> two{1, -1, 2};
+    const std::vector<signed char> lowest{-128, 1, 1};
+    EXPECT_EQ(refused(front, zero, kSettings),
+              "invalid argument: pivoting: sign 1 is 0, not 1 or -1");
+    EXPECT_EQ(refused(front, two, kSettings),
+              "invalid argument: pivoting: sign 2 is 2, not 1 or -1");
+    EXPECT_EQ(refused(front, lowest, kSettings),
+              "invalid argument: pivoting: sign 0 is -128, not 1 or -1");
+}
+
 TEST(PivotTest, Settings)
 {
     Block square(2, 2);
