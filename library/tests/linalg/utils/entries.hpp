@@ -20,5 +20,6 @@ struct Entry
 void relabel(std::vector<Entry> &entries, const linalg::Permutation &permutation);
 linalg::Matrix assemble(Index n, std::vector<Entry> entries);
 linalg::Block dense_of(const linalg::Matrix &matrix);
+linalg::Block front_of(Index n, const std::vector<Entry> &entries);
 
 }

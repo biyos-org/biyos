@@ -41,8 +41,8 @@ using biyos::linalg::Pivoting;
 using biyos::linalg::Report;
 using biyos::linalg::Threshold;
 using biyos::linalg::tile_of;
-using biyos::test::Entry;
 using biyos::test::failure;
+using biyos::test::front_of;
 using biyos::test::indefinite;
 using biyos::test::Inertia;
 using biyos::test::inertia_after;
@@ -79,17 +79,6 @@ constexpr Sizes kShapes[] = {
     {.primal = 3, .dual = 3, .links = 1},
     {.primal = 9, .dual = 2, .links = 3},
 };
-
-Block front_of(Index n, const std::vector<Entry> &entries)
-{
-    Block front(n, n);
-    for (const Entry &entry : entries)
-    {
-        front.at(entry.row, entry.column) = entry.value;
-        front.at(entry.column, entry.row) = entry.value;
-    }
-    return front;
-}
 
 Block pair_of(Real column, Real row)
 {
