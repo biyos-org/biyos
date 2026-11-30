@@ -80,7 +80,7 @@ std::vector<Named> patterns()
     named.push_back({"forest", forest()});
     named.push_back({"grid", grid(6)});
     named.push_back({"square", grid(9)});
-    for (std::uint64_t seed = 1; seed <= 8; ++seed)
+    for (std::size_t seed = 1; seed <= 8; ++seed)
     {
         const Index size = 10 + to_index(seed) * 7;
         named.push_back({"scattered " + std::to_string(seed),

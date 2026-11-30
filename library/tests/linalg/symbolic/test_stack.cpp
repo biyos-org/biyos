@@ -144,7 +144,7 @@ TEST(StackTest, Order)
 
 TEST(StackTest, Minimum)
 {
-    for (std::uint64_t seed = 1; seed <= 60; ++seed)
+    for (std::size_t seed = 1; seed <= 60; ++seed)
     {
         const Fronts tree = drawn(seed, 4 + to_index(seed % 17));
         Children children(tree.parent);
