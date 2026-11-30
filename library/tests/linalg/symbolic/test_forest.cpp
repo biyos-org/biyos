@@ -111,7 +111,7 @@ TEST(ForestTest, Postorder)
 
 TEST(ForestTest, Contiguous)
 {
-    for (std::uint64_t seed = 1; seed <= 20; ++seed)
+    for (std::size_t seed = 1; seed <= 20; ++seed)
     {
         const std::vector<Index> parent = forest(seed, to_index(seed) * 3);
         const std::vector<Index> order = postorder(Children(parent));
@@ -124,7 +124,7 @@ TEST(ForestTest, Contiguous)
 
 TEST(ForestTest, Relabelled)
 {
-    for (std::uint64_t seed = 1; seed <= 20; ++seed)
+    for (std::size_t seed = 1; seed <= 20; ++seed)
     {
         const std::vector<Index> parent = forest(seed, to_index(seed) * 3);
         const std::vector<Index> order = postorder(Children(parent));
