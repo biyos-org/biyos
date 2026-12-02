@@ -165,6 +165,7 @@ add_library(biyos_internal STATIC
     linalg/numeric/pass.cpp
     linalg/numeric/stack.cpp
     linalg/numeric/store.cpp
+    linalg/numeric/sweep.cpp
     linalg/numeric/tally.cpp
     linalg/numeric/work.cpp
     linalg/pivot/pivot.cpp

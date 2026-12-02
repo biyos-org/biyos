@@ -12,6 +12,8 @@
 #include "linalg/numeric/pass.hpp"
 #include "linalg/numeric/stack.hpp"
 #include "linalg/numeric/store.hpp"
+#include "linalg/numeric/sweep.hpp"
+#include "linalg/numeric/work.hpp"
 #include "linalg/order/order.hpp"
 #include "linalg/pivot/pivot.hpp"
 #include "linalg/scale/scale.hpp"
@@ -53,7 +55,7 @@ class Multifrontal final : public LinearSolver
                     Report &report,
                     Timing timing) override;
     void do_factor(std::span<const Real> values, Report &report, Timing timing) override;
-    void do_solve(Part part, Tile<Real> panel, Timing timing) override;
+    void do_solve(Part part, Tile<Real> block, Timing timing) override;
     bool do_improve() override;
 
     Permutation order_of(const Pattern &pattern, const Hints &hints, Timing timing);
@@ -61,6 +63,9 @@ class Multifrontal final : public LinearSolver
     numeric::Outcome pass(std::span<const Real> values);
     symbolic::Statistics statistics_of(Report::Claim claim);
     void rescale(std::span<const Real> values, Timing timing);
+    void widen(Stream stream);
+    void lower(numeric::Sweep &sweep, Tile<Real> block, const Timing &timing);
+    void upper(numeric::Sweep &sweep, Tile<Real> block, const Timing &timing);
 
     Bricks bricks_;
     Pivoting::Settings settings_;
@@ -74,6 +79,7 @@ class Multifrontal final : public LinearSolver
     numeric::Stack stack_;
     numeric::Scratch scratch_;
     numeric::Census census_;
+    numeric::Work work_;
     std::vector<Real> scale_;
     std::vector<signed char> signs_;
     bool hinted_ = false;
