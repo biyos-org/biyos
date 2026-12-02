@@ -35,6 +35,7 @@ DEFAULTS = {
     "pivot_threshold_u": 1e-2,
     "pivot_threshold_small": 1e-20,
     "pivot_quasidefinite_delta": 1e-8,
+    "linalg_kernel": "native",
 }
 
 VALUES = {
@@ -59,6 +60,7 @@ VALUES = {
     "pivot_threshold_u": 0.1,
     "pivot_threshold_small": 1e-12,
     "pivot_quasidefinite_delta": 1e-6,
+    "linalg_kernel": "native",
 }
 
 ENVIRONMENT = {"threads"}

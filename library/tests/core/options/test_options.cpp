@@ -188,6 +188,7 @@ TEST(OptionTest, Defaults)
     EXPECT_DOUBLE_EQ(options.get_double(Option::PivotThresholdU), 1e-2);
     EXPECT_DOUBLE_EQ(options.get_double(Option::PivotThresholdSmall), 1e-20);
     EXPECT_DOUBLE_EQ(options.get_double(Option::PivotQuasidefiniteDelta), 1e-8);
+    EXPECT_EQ(options.get_string(Option::LinalgKernel), "native");
 }
 
 TEST(OptionTest, Bool)
@@ -491,7 +492,8 @@ TEST(OptionTest, Names)
                                 Option::LinalgFactor,
                                 Option::PivotThresholdU,
                                 Option::PivotThresholdSmall,
-                                Option::PivotQuasidefiniteDelta})
+                                Option::PivotQuasidefiniteDelta,
+                                Option::LinalgKernel})
     {
         EXPECT_EQ(find_option(name_of(option)), option);
         EXPECT_EQ(find_option(static_cast<int>(option)), option);
@@ -523,6 +525,7 @@ TEST(OptionTest, Kinds)
     EXPECT_EQ(kind_of(Option::PivotThresholdU), OptionKind::Double);
     EXPECT_EQ(kind_of(Option::PivotThresholdSmall), OptionKind::Double);
     EXPECT_EQ(kind_of(Option::PivotQuasidefiniteDelta), OptionKind::Double);
+    EXPECT_EQ(kind_of(Option::LinalgKernel), OptionKind::String);
 }
 
 TEST(OptionTest, Versions)
@@ -542,7 +545,7 @@ TEST(OptionTest, UnknownName)
 TEST(OptionTest, UnknownId)
 {
     EXPECT_EQ(failure([] { find_option(0); }), "invalid argument: option 0: unknown");
-    EXPECT_EQ(failure([] { find_option(22); }), "invalid argument: option 22: unknown");
+    EXPECT_EQ(failure([] { find_option(23); }), "invalid argument: option 23: unknown");
     EXPECT_EQ(failure([] { find_option(-3); }), "invalid argument: option -3: unknown");
 }
 
@@ -550,18 +553,18 @@ TEST(OptionTest, MissingRow)
 {
     Listener listener;
     Options options(listener.env);
-    const Option past = static_cast<Option>(22);
+    const Option past = static_cast<Option>(23);
     const Option zero = static_cast<Option>(0);
     EXPECT_EQ(failure([&] { options.set_int(past, 1); }),
-              "internal error: option 22: has no table row");
+              "internal error: option 23: has no table row");
     EXPECT_EQ(failure([&] { static_cast<void>(options.get_string(zero)); }),
               "internal error: option 0: has no table row");
     EXPECT_EQ(failure([&] { static_cast<void>(name_of(past)); }),
-              "internal error: option 22: has no table row");
+              "internal error: option 23: has no table row");
     EXPECT_EQ(failure([&] { static_cast<void>(kind_of(past)); }),
-              "internal error: option 22: has no table row");
+              "internal error: option 23: has no table row");
     EXPECT_EQ(failure([&] { static_cast<void>(versions_of(past)); }),
-              "internal error: option 22: has no table row");
+              "internal error: option 23: has no table row");
 }
 
 TEST(OptionTest, Sources)
@@ -575,8 +578,8 @@ TEST(OptionTest, Sources)
     static_cast<void>(failure([&] { options.set_double(Option::TimeLimit, -1.0); }));
     EXPECT_EQ(options.source_of(Option::TimeLimit), OptionSource::Default);
     EXPECT_EQ(std::get<int>(options.value_of(Option::Seed)), 3);
-    EXPECT_EQ(failure([&] { static_cast<void>(options.source_of(Option{22})); }),
-              "internal error: option 22: has no table row");
+    EXPECT_EQ(failure([&] { static_cast<void>(options.source_of(Option{23})); }),
+              "internal error: option 23: has no table row");
     EXPECT_EQ(failure([&] { static_cast<void>(options.value_of(Option{0})); }),
               "internal error: option 0: has no table row");
 }
@@ -592,8 +595,8 @@ TEST(OptionTest, Drop)
     EXPECT_EQ(options.source_of(Option::Seed), OptionSource::Default);
     options.drop(Option::TimeLimit);
     EXPECT_EQ(options.source_of(Option::TimeLimit), OptionSource::Default);
-    EXPECT_EQ(failure([&] { options.drop(Option{22}); }),
-              "internal error: option 22: has no table row");
+    EXPECT_EQ(failure([&] { options.drop(Option{23}); }),
+              "internal error: option 23: has no table row");
 }
 
 TEST(OptionTest, DropKept)

@@ -44,6 +44,7 @@ enum class Option
     PivotThresholdU = BIYOS_OPT_PIVOTTHRESHOLDU,
     PivotThresholdSmall = BIYOS_OPT_PIVOTTHRESHOLDSMALL,
     PivotQuasidefiniteDelta = BIYOS_OPT_PIVOTQUASIDEFINITEDELTA,
+    LinalgKernel = BIYOS_OPT_LINALGKERNEL,
 };
 
 enum class OptionKind

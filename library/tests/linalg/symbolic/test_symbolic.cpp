@@ -185,9 +185,7 @@ TEST(SymbolicTest, Nemin)
 TEST(SymbolicTest, Slack)
 {
     const Tree tree = analysed(grid(6), natural_of(36), {.slack = 0.5});
-    EXPECT_EQ(tree.slack.stored, (tree.statistics.stored + 1) / 2);
-    EXPECT_EQ(tree.slack.stack, (tree.statistics.stack + 1) / 2);
-    EXPECT_EQ(tree.slack.front, (tree.statistics.front + 1) / 2);
+    EXPECT_DOUBLE_EQ(tree.slack, 0.5);
 }
 
 TEST(SymbolicTest, Empty)

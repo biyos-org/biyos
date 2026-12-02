@@ -31,7 +31,7 @@ struct Tree
     std::vector<Node> nodes;
     Fronts fronts;
     Statistics statistics;
-    Slack slack;
+    Real slack;
 };
 
 Tree analyse(const Pattern &pattern,

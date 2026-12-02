@@ -1,0 +1,76 @@
+#include "linalg/numeric/tally.hpp"
+
+#include "core/numbers.hpp"
+#include "core/numeric/zero.hpp"
+#include "linalg/factor/factor.hpp"
+#include "linalg/kernel/kernel.hpp"
+#include "linalg/numeric/store.hpp"
+#include "linalg/pivot/pivot.hpp"
+
+#include <algorithm>
+#include <span>
+#include <vector>
+
+namespace biyos::linalg::numeric
+{
+
+namespace
+{
+
+Report::Claim worse(Report::Claim a, Report::Claim b) noexcept
+{
+    return a > b ? a : b;
+}
+
+void add_zeros(std::vector<Index> &zeros, const Store &store)
+{
+    const Diagonal d = store.diagonal();
+    const std::span<const Index> order = store.order();
+    std::size_t k = 0;
+    for (const Index size : d.sizes)
+    {
+        if (size == 1 && is_zero(d.main[k]))
+        {
+            zeros.push_back(order[k]);
+        }
+        k += to_size(size);
+    }
+    std::ranges::sort(zeros);
+}
+
+}
+
+void Tally::add(const Elimination &elimination, Index delayed_out) noexcept
+{
+    counts.positive += elimination.counts.positive;
+    counts.negative += elimination.counts.negative;
+    counts.zero += elimination.counts.zero;
+    counts.pairs += elimination.counts.pairs;
+    counts.perturbed += elimination.counts.perturbed;
+    counts.nonfinite += elimination.counts.nonfinite;
+    delayed += delayed_out;
+    claim = worse(claim, elimination.claim);
+}
+
+void Tally::refuse() noexcept
+{
+    claim = Report::Claim::None;
+}
+
+void fill(Report &report, const Tally &tally, const Store &store)
+{
+    report.claim = tally.claim;
+    if (tally.claim == Report::Claim::None)
+    {
+        return;
+    }
+    report.inertia = {.positive = tally.counts.positive,
+                      .negative = tally.counts.negative,
+                      .zero = tally.counts.zero};
+    report.perturbed = tally.counts.perturbed;
+    report.delayed = tally.delayed;
+    report.rank = report.inertia.rank();
+    add_zeros(report.zeros, store);
+}
+
+}

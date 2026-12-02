@@ -1,0 +1,535 @@
+#include "linalg/factor/multifrontal.hpp"
+
+#include "core/env/env.hpp"
+#include "core/env/error.hpp"
+#include "core/events/event.hpp"
+#include "core/numbers.hpp"
+#include "core/numeric/tolerances.hpp"
+#include "core/options/lookup.hpp"
+#include "core/timing/timer.hpp"
+#include "entries.hpp"
+#include "factors.hpp"
+#include "harness.hpp"
+#include "linalg/factor/factor.hpp"
+#include "linalg/kernel/native.hpp"
+#include "linalg/order/amd.hpp"
+#include "linalg/order/natural.hpp"
+#include "linalg/pivot/quasidefinite.hpp"
+#include "linalg/pivot/threshold.hpp"
+#include "linalg/scale/none.hpp"
+#include "linalg/scale/ruiz.hpp"
+#include "linalg/sparse/block.hpp"
+#include "linalg/sparse/matrix.hpp"
+#include "refusal.hpp"
+#include "systems.hpp"
+
+#include <gtest/gtest.h>
+
+#include <algorithm>
+#include <cstdint>
+#include <memory>
+#include <span>
+#include <string>
+#include <vector>
+
+namespace
+{
+
+using biyos::Env;
+using biyos::ErrorKind;
+using biyos::Event;
+using biyos::EventKind;
+using biyos::EventLevel;
+using biyos::Index;
+using biyos::Lookup;
+using biyos::Offset;
+using biyos::Real;
+using biyos::Timing;
+using biyos::TimingTree;
+using biyos::Tolerances;
+using biyos::linalg::Amd;
+using biyos::linalg::Block;
+using biyos::linalg::Hints;
+using biyos::linalg::Inertia;
+using biyos::linalg::LinearSolver;
+using biyos::linalg::Matrix;
+using biyos::linalg::Multifrontal;
+using biyos::linalg::Native;
+using biyos::linalg::Natural;
+using biyos::linalg::Ordering;
+using biyos::linalg::Part;
+using biyos::linalg::Pivoting;
+using biyos::linalg::Quasidefinite;
+using biyos::linalg::Report;
+using biyos::linalg::Ruiz;
+using biyos::linalg::Scaling;
+using biyos::linalg::Threshold;
+using biyos::linalg::Unscaled;
+using biyos::linalg::symbolic::Settings;
+using biyos::test::assemble;
+using biyos::test::Entry;
+using biyos::test::failure;
+using biyos::test::kSettings;
+using biyos::test::restored;
+using biyos::test::scaled;
+using biyos::test::SignList;
+using biyos::test::System;
+
+constexpr Real kLarge = 0x1p1023;
+constexpr Real kStrict = 0.5;
+constexpr Real kLoose = 0.01;
+constexpr Real kRuizTol = 1e-2;
+constexpr Real kRoundoff = 1e-8;
+constexpr int kSweeps = 20;
+constexpr Index kNemins[] = {1, 4, 16};
+constexpr Index kWidth = 6;
+constexpr Index kTail = 60;
+constexpr std::size_t kStackField = 2;
+
+struct Recipe
+{
+    bool quasidefinite = false;
+    bool ruiz = false;
+    bool amd = true;
+    Index nemin = 16;
+    Real slack = 0.2;
+    Real u = kSettings.u;
+    Real small = kSettings.small;
+};
+
+std::unique_ptr<Scaling> scaling_of(const Recipe &recipe)
+{
+    if (recipe.ruiz)
+    {
+        return std::make_unique<Ruiz>(kSweeps, kRuizTol);
+    }
+    return std::make_unique<Unscaled>();
+}
+
+std::unique_ptr<Ordering> ordering_of(const Recipe &recipe)
+{
+    if (recipe.amd)
+    {
+        return std::make_unique<Amd>();
+    }
+    return std::make_unique<Natural>();
+}
+
+std::unique_ptr<Pivoting> pivoting_of(const Recipe &recipe)
+{
+    if (recipe.quasidefinite)
+    {
+        return std::make_unique<Quasidefinite>();
+    }
+    return std::make_unique<Threshold>();
+}
+
+std::unique_ptr<Multifrontal> made(const Recipe &recipe)
+{
+    Pivoting::Settings settings = kSettings;
+    settings.u = recipe.u;
+    settings.small = recipe.small;
+    return std::make_unique<Multifrontal>(
+        Multifrontal::Bricks{.scaling = scaling_of(recipe),
+                             .ordering = ordering_of(recipe),
+                             .pivoting = pivoting_of(recipe),
+                             .kernel = std::make_unique<Native>()},
+        settings,
+        Settings{.nemin = recipe.nemin, .slack = recipe.slack});
+}
+
+Matrix pair(Real diagonal, Real coupling)
+{
+    return assemble(2, {{0, 0, diagonal}, {1, 0, coupling}, {1, 1, diagonal}});
+}
+
+Matrix crowded()
+{
+    return assemble(3,
+                    {{0, 0, 1.0}, {1, 0, 2.0}, {2, 0, 2.0}, {1, 1, 1.0}, {2, 1, 2.0}, {2, 2, 1.0}});
+}
+
+Matrix arrow(Index n)
+{
+    std::vector<biyos::test::Entry> entries{{0, 0, Real(n)}};
+    for (Index i = 1; i < n; ++i)
+    {
+        entries.push_back({i, 0, 1.0});
+        entries.push_back({i, i, 2.0});
+    }
+    return assemble(n, entries);
+}
+
+std::vector<Entry> delaying_at(Index k)
+{
+    return {{k, k, 0.0},
+            {k + 2, k, 1.0},
+            {k + 1, k + 1, 1.0},
+            {k + 2, k + 1, 1.0},
+            {k + 2, k + 2, 1.0}};
+}
+
+Matrix delaying()
+{
+    return assemble(3, delaying_at(0));
+}
+
+Matrix spread(Index blocks)
+{
+    std::vector<Entry> entries;
+    for (Index b = 0; b < blocks; ++b)
+    {
+        const std::vector<Entry> block = delaying_at(3 * b);
+        entries.insert(entries.end(), block.begin(), block.end());
+    }
+    return assemble(3 * blocks, entries);
+}
+
+Matrix early(Index leaves, Index width, Index tail)
+{
+    const Index block = leaves + width;
+    std::vector<Entry> entries;
+    for (Index i = 0; i < leaves; ++i)
+    {
+        entries.push_back({i, i, 0.0});
+        entries.push_back({leaves, i, 1.0});
+    }
+    for (Index j = leaves; j < block; ++j)
+    {
+        entries.push_back({j, j, Real(block + 2)});
+        for (Index i = j + 1; i < block; ++i)
+        {
+            entries.push_back({i, j, 1.0});
+        }
+    }
+    for (Index j = block; j < block + tail; ++j)
+    {
+        entries.push_back({j, j, 1.0});
+    }
+    return assemble(block + tail, entries);
+}
+
+SignList signs_of(const Block &dense)
+{
+    return biyos::test::signs_of(dense, dense.rows());
+}
+
+void expect_regrown(const Event &event, const std::vector<std::string> &values)
+{
+    const std::vector<std::string> names{"values", "rows", "stack", "front"};
+    EXPECT_EQ(event.level, EventLevel::Info);
+    EXPECT_EQ(event.module, "linalg");
+    EXPECT_EQ(event.text, "factor storage regrown");
+    ASSERT_EQ(event.fields.size(), names.size());
+    for (std::size_t k = 0; k < names.size(); ++k)
+    {
+        EXPECT_EQ(event.fields[k].name, names[k]);
+        EXPECT_EQ(event.fields[k].value, values[k]);
+    }
+}
+
+class MultifrontalTest : public testing::Test
+{
+  protected:
+    const Report &factored(LinearSolver &solver, const Matrix &a, const Hints &hints = {})
+    {
+        solver.analyse(a.pattern(), hints, timing_);
+        return solver.factor(a.values(), timing_);
+    }
+
+    void expect_rebuilt(const Multifrontal &solver, const Block &dense) const
+    {
+        biyos::test::expect_rebuilt(tolerances_,
+                                    restored(solver.factors()),
+                                    scaled(dense, solver.scale()));
+    }
+
+    void expect_system(const Recipe &recipe, const System &system, const Hints &hints = {})
+    {
+        const auto solver = made(recipe);
+        const Report &report = factored(*solver, system.matrix, hints);
+        ASSERT_NE(report.claim, Report::Claim::None);
+        EXPECT_EQ(report.inertia, system.inertia);
+        EXPECT_EQ(report.rank, system.inertia.rank());
+        EXPECT_EQ(report.zeros.size(), biyos::to_size(report.inertia.zero));
+        expect_rebuilt(*solver, system.dense);
+    }
+
+    int record()
+    {
+        const auto add = [this](const Event &event) { events_.push_back(event); };
+        return env_.events().add_hook(EventKind::Message, EventLevel::Debug, add);
+    }
+
+    Env env_;
+    Tolerances tolerances_{Lookup(env_.options())};
+    TimingTree tree_;
+    Timing timing_{env_.stream(), tree_};
+    std::vector<Event> events_;
+};
+
+}
+
+TEST_F(MultifrontalTest, Capabilities)
+{
+    const LinearSolver::Capabilities claimed = made({})->capabilities();
+    EXPECT_TRUE(claimed.inertia);
+    EXPECT_TRUE(claimed.reentrant);
+    EXPECT_TRUE(claimed.repeatable);
+    EXPECT_TRUE(claimed.invariant);
+    EXPECT_FALSE(claimed.quasidefinite);
+    EXPECT_FALSE(claimed.threads);
+    EXPECT_FALSE(claimed.inexact);
+    EXPECT_FALSE(claimed.parallel_solve);
+    EXPECT_FALSE(claimed.sparse_side);
+    EXPECT_FALSE(claimed.schur);
+    EXPECT_FALSE(claimed.bordering);
+    EXPECT_FALSE(claimed.rank_update);
+    EXPECT_FALSE(claimed.partial_refactor);
+    EXPECT_FALSE(claimed.null_basis);
+    EXPECT_FALSE(claimed.mixed_precision);
+    EXPECT_FALSE(claimed.gpu);
+    EXPECT_FALSE(claimed.out_of_core);
+    EXPECT_FALSE(claimed.low_rank);
+    EXPECT_TRUE(made({.quasidefinite = true})->capabilities().quasidefinite);
+}
+
+TEST_F(MultifrontalTest, Rebuilt)
+{
+    for (const System &system : biyos::test::mixed_systems())
+    {
+        for (const Index nemin : kNemins)
+        {
+            expect_system({.nemin = nemin, .small = kRoundoff}, system);
+            expect_system({.amd = false, .nemin = nemin, .small = kRoundoff}, system);
+        }
+    }
+}
+
+TEST_F(MultifrontalTest, Scaled)
+{
+    std::uint64_t seed = 0;
+    for (const System &system : biyos::test::mixed_systems())
+    {
+        const System spread = biyos::test::badly_scaled(system, ++seed, biyos::test::kMild);
+        expect_system({.ruiz = true, .nemin = 1, .small = kRoundoff}, spread);
+        expect_system({.ruiz = true, .small = kRoundoff}, spread);
+    }
+}
+
+TEST_F(MultifrontalTest, Quasidefinite)
+{
+    for (const System &system : biyos::test::quasidefinite_systems())
+    {
+        const SignList signs = signs_of(system.dense);
+        for (const Index nemin : kNemins)
+        {
+            expect_system({.quasidefinite = true, .nemin = nemin}, system, {.signs = signs});
+        }
+    }
+}
+
+TEST_F(MultifrontalTest, Delayed)
+{
+    record();
+    const Matrix a = delaying();
+    const auto solver = made({.amd = false, .nemin = 1, .slack = 0.25});
+    const Report &report = factored(*solver, a);
+    EXPECT_EQ(report.claim, Report::Claim::Exact);
+    EXPECT_EQ(report.inertia, (Inertia{.positive = 2, .negative = 1, .zero = 0}));
+    EXPECT_EQ(report.delayed, 1);
+    EXPECT_EQ(report.statistics.front, 2);
+    EXPECT_EQ(report.statistics.supernodes, 3);
+    EXPECT_EQ(report.statistics.entries, Offset{5});
+    EXPECT_EQ(report.statistics.stored, Offset{5});
+    EXPECT_EQ(report.statistics.flops, Offset{6});
+    EXPECT_EQ(report.statistics.stack, Offset{9});
+    expect_rebuilt(*solver, biyos::test::dense_of(a));
+    ASSERT_EQ(events_.size(), 1U);
+    expect_regrown(events_[0], {"7", "7", "9", "3"});
+    EXPECT_EQ(solver->factor(a.values(), timing_).delayed, 1);
+    EXPECT_EQ(events_.size(), 1U);
+}
+
+TEST_F(MultifrontalTest, Regrown)
+{
+    record();
+    const Matrix a = delaying();
+    const auto solver = made({.amd = false, .nemin = 1, .slack = 0.0});
+    EXPECT_EQ(factored(*solver, a).claim, Report::Claim::Exact);
+    expect_rebuilt(*solver, biyos::test::dense_of(a));
+    ASSERT_EQ(events_.size(), 2U);
+    expect_regrown(events_[0], {"5", "5", "8", "2"});
+    expect_regrown(events_[1], {"6", "6", "9", "2"});
+}
+
+TEST_F(MultifrontalTest, Early)
+{
+    record();
+    const auto solver = made({.amd = false, .nemin = 1, .slack = 0.2});
+    constexpr Index kLeaves = 4;
+    const Report &report = factored(*solver, early(kLeaves, kWidth, kTail));
+    EXPECT_EQ(report.claim, Report::Claim::Exact);
+    EXPECT_EQ(report.delayed, kLeaves);
+    ASSERT_EQ(events_.size(), 1U);
+    ASSERT_EQ(events_[0].fields.size(), 4U);
+    EXPECT_EQ(events_[0].fields[kStackField].value, std::to_string(report.statistics.stack));
+}
+
+TEST_F(MultifrontalTest, Excess)
+{
+    record();
+    const auto solver = made({.amd = false, .nemin = 1, .slack = 0.0});
+    EXPECT_EQ(factored(*solver, early(1, kWidth, kTail)).claim, Report::Claim::Exact);
+    EXPECT_EQ(events_.size(), 1U);
+}
+
+TEST_F(MultifrontalTest, Spread)
+{
+    record();
+    constexpr Index kBlocks = 6;
+    const Matrix a = spread(kBlocks);
+    const auto solver = made({.amd = false, .nemin = 1, .slack = 2.0});
+    const Report &report = factored(*solver, a);
+    EXPECT_EQ(report.claim, Report::Claim::Exact);
+    EXPECT_EQ(report.delayed, kBlocks);
+    EXPECT_TRUE(events_.empty());
+}
+
+TEST_F(MultifrontalTest, Statistics)
+{
+    const auto solver = made({.amd = false, .nemin = 1});
+    const Matrix a = arrow(4);
+    solver->analyse(a.pattern(), {}, timing_);
+    const auto statistics = solver->factor(a.values(), timing_).statistics;
+    EXPECT_EQ(statistics.entries, Offset{10});
+    EXPECT_EQ(statistics.front, 4);
+    EXPECT_EQ(statistics.supernodes, 1);
+    EXPECT_EQ(statistics.stored, Offset{10});
+    EXPECT_EQ(statistics.stack, Offset{16});
+}
+
+TEST_F(MultifrontalTest, Hints)
+{
+    const Matrix a = arrow(6);
+    const auto solver = made({.nemin = 1});
+    EXPECT_EQ(factored(*solver, a).statistics.front, 2);
+    const std::vector<Index> natural{0, 1, 2, 3, 4, 5};
+    EXPECT_EQ(factored(*solver, a, {.order = natural}).statistics.front, 6);
+    const std::vector<Real> scale{0.5, 2.0, 1.0, 4.0, 0.25, 1.0};
+    const Report &report = factored(*solver, a, {.scale = scale});
+    EXPECT_EQ(report.claim, Report::Claim::Exact);
+    EXPECT_TRUE(std::ranges::equal(solver->scale(), scale));
+    expect_rebuilt(*solver, biyos::test::dense_of(a));
+}
+
+TEST_F(MultifrontalTest, Zeros)
+{
+    const auto solver = made({.amd = false});
+    const Report &report = factored(*solver, pair(1.0, 1.0));
+    EXPECT_EQ(report.claim, Report::Claim::Exact);
+    EXPECT_EQ(report.inertia, (Inertia{.positive = 1, .negative = 0, .zero = 1}));
+    EXPECT_EQ(report.rank, 1);
+    EXPECT_EQ(report.zeros, (std::vector<Index>{1}));
+    const std::vector<Index> reversed{1, 0};
+    EXPECT_EQ(factored(*solver, pair(1.0, 1.0), {.order = reversed}).zeros,
+              (std::vector<Index>{0}));
+    const Matrix pairs =
+        assemble(4, {{0, 0, 1.0}, {1, 0, 1.0}, {1, 1, 1.0}, {2, 2, 1.0}, {3, 2, 1.0}, {3, 3, 1.0}});
+    const std::vector<Index> backward{3, 2, 1, 0};
+    EXPECT_EQ(factored(*solver, pairs, {.order = backward}).zeros, (std::vector<Index>{0, 2}));
+}
+
+TEST_F(MultifrontalTest, Perturbed)
+{
+    const auto solver = made({.quasidefinite = true, .amd = false, .nemin = 1});
+    const Matrix a = assemble(2, {{0, 0, -1.0}, {1, 1, 1.0}});
+    const SignList signs{1, 1};
+    const Report &report = factored(*solver, a, {.signs = signs});
+    EXPECT_EQ(report.claim, Report::Claim::Perturbed);
+    EXPECT_EQ(report.perturbed, 1);
+    EXPECT_EQ(report.inertia, (Inertia{.positive = 2, .negative = 0, .zero = 0}));
+}
+
+TEST_F(MultifrontalTest, Overflow)
+{
+    const auto solver = made({});
+    const Matrix a = assemble(2, {{0, 0, kLarge}, {1, 0, kLarge}, {1, 1, -kLarge}});
+    const Report &report = factored(*solver, a);
+    EXPECT_EQ(report.claim, Report::Claim::None);
+    EXPECT_EQ(report.inertia, (Inertia{.positive = 0, .negative = 0, .zero = 0}));
+    EXPECT_TRUE(report.zeros.empty());
+    EXPECT_EQ(report.rank, 0);
+    EXPECT_EQ(report.statistics.entries, Offset{3});
+    EXPECT_EQ(report.statistics.supernodes, 1);
+    const Report &again = factored(*solver, pair(2.0, 1.0));
+    EXPECT_EQ(again.claim, Report::Claim::Exact);
+    EXPECT_EQ(again.rank, 2);
+}
+
+TEST_F(MultifrontalTest, Nonfinite)
+{
+    record();
+    const Matrix a = assemble(4,
+                              {{0, 0, kLarge},
+                               {1, 0, kLarge},
+                               {3, 0, 1.0},
+                               {1, 1, -kLarge},
+                               {3, 1, 1.0},
+                               {2, 2, 1.0},
+                               {3, 2, 1.0},
+                               {3, 3, 1.0}});
+    const auto solver = made({.amd = false, .nemin = 1, .slack = 0.0});
+    const Report &report = factored(*solver, a);
+    EXPECT_EQ(report.claim, Report::Claim::None);
+    EXPECT_EQ(report.statistics.supernodes, 3);
+    EXPECT_TRUE(events_.empty());
+}
+
+TEST_F(MultifrontalTest, Leftover)
+{
+    const auto strict = made({.u = kStrict});
+    EXPECT_EQ(factored(*strict, crowded()).claim, Report::Claim::None);
+    const auto solver = made({});
+    const Report &report = factored(*solver, crowded());
+    EXPECT_EQ(report.claim, Report::Claim::Exact);
+    EXPECT_EQ(report.inertia, (Inertia{.positive = 1, .negative = 2, .zero = 0}));
+}
+
+TEST_F(MultifrontalTest, Improve)
+{
+    const auto solver = made({.u = kLoose});
+    EXPECT_EQ(factored(*solver, crowded()).claim, Report::Claim::Exact);
+    EXPECT_TRUE(solver->improve());
+    EXPECT_EQ(solver->factor(crowded().values(), timing_).claim, Report::Claim::Exact);
+    EXPECT_TRUE(solver->improve());
+    EXPECT_EQ(solver->factor(crowded().values(), timing_).claim, Report::Claim::None);
+    EXPECT_FALSE(solver->improve());
+    EXPECT_FALSE(made({.quasidefinite = true})->improve());
+    EXPECT_FALSE(made({.u = 0.0})->improve());
+}
+
+TEST_F(MultifrontalTest, Empty)
+{
+    const auto solver = made({});
+    const Report &report = factored(*solver, assemble(0, {}));
+    EXPECT_EQ(report.claim, Report::Claim::Exact);
+    EXPECT_EQ(report.rank, 0);
+    EXPECT_EQ(report.statistics.supernodes, 0);
+}
+
+TEST_F(MultifrontalTest, Solve)
+{
+    const auto solver = made({});
+    factored(*solver, pair(2.0, 1.0));
+    Block b(2, 1);
+    EXPECT_EQ(failure([&] { solver->solve(Part::All, b, timing_); }, ErrorKind::Unsupported),
+              "unsupported: solve: the multifrontal factor has no solve yet");
+}
+
+TEST_F(MultifrontalTest, Timed)
+{
+    factored(*made({}), pair(2.0, 1.0));
+    const auto named = [](const TimingTree::Node &node) { return node.name == "fronts"; };
+    EXPECT_EQ(std::ranges::count_if(tree_.nodes(), named), 1);
+}

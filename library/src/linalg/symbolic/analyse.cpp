@@ -103,7 +103,7 @@ Tree analyse(const Pattern &pattern,
             .nodes = std::move(assembly.nodes),
             .fronts = std::move(fronts),
             .statistics = statistics,
-            .slack = slack_of(statistics, settings.slack)};
+            .slack = settings.slack};
 }
 
 }
