@@ -166,6 +166,7 @@ add_library(biyos_internal STATIC
     linalg/numeric/stack.cpp
     linalg/numeric/store.cpp
     linalg/numeric/tally.cpp
+    linalg/numeric/work.cpp
     linalg/pivot/pivot.cpp
     linalg/pivot/quasidefinite.cpp
     linalg/pivot/threshold.cpp
