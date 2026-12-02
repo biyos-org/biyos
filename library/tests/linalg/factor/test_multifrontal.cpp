@@ -28,6 +28,8 @@
 #include "linalg/shelves/shelves.hpp"
 #include "linalg/sparse/block.hpp"
 #include "linalg/sparse/matrix.hpp"
+#include "linalg/symbolic/assembly.hpp"
+#include "linalg/symbolic/statistics.hpp"
 #include "refusal.hpp"
 #include "solutions.hpp"
 #include "spy.hpp"
@@ -84,6 +86,7 @@ using biyos::linalg::Threads;
 using biyos::linalg::Threshold;
 using biyos::linalg::Unscaled;
 using biyos::linalg::numeric::kGrain;
+using biyos::linalg::symbolic::flops_of;
 using biyos::linalg::symbolic::Settings;
 using biyos::test::applied;
 using biyos::test::assemble;
@@ -122,6 +125,8 @@ constexpr Index kBranches = 64;
 constexpr Index kBlock = 40;
 constexpr Index kBroad = 300;
 constexpr Offset kWhole = (std::numeric_limits<Offset>::max)();
+constexpr Index kTwigs = 8;
+constexpr Index kStem = 2;
 
 struct Recipe
 {
@@ -253,6 +258,25 @@ Matrix paired(Index leaves, Index width, Index tail)
 Matrix staggered(Index leaves, Index width, Index tail)
 {
     return leaves_on(leaves, width, tail, 1, 2);
+}
+
+Matrix twigs(Index leaves, Index width, Index stem)
+{
+    const Index root = leaves * width;
+    std::vector<Entry> entries = block_at(root, stem, 0);
+    for (Index leaf = 0; leaf < root; leaf += width)
+    {
+        const std::vector<Entry> block = block_at(leaf, width, 0);
+        entries.insert(entries.end(), block.begin(), block.end());
+        for (Index j = leaf; j < leaf + width; ++j)
+        {
+            for (Index i = root; i < root + stem; ++i)
+            {
+                entries.push_back({i, j, 1.0});
+            }
+        }
+    }
+    return assemble(root + stem, entries);
 }
 
 SignList signs_of(const Block &dense)
@@ -847,4 +871,16 @@ TEST_F(MultifrontalTest, Timed)
     factored(*made({}), pair(2.0, 1.0));
     const auto named = [](const TimingTree::Node &node) { return node.name == "fronts"; };
     EXPECT_EQ(std::ranges::count_if(tree_.nodes(), named), 1);
+}
+
+TEST_F(MultifrontalTest, Narrow)
+{
+    const Matrix a = twigs(kTwigs, kWidth, kStem);
+    const Recipe recipe{.amd = false, .nemin = 1, .slack = 0.0};
+    Recipe shelved = recipe;
+    shelved.grain = flops_of({.start = 0, .stop = kWidth, .front = kWidth + kStem, .parent = 0});
+    expect_same(recipe, shelved, a, {});
+    const auto solver = made(shelved);
+    const Offset leaf = Offset{kWidth + kStem} * (kWidth + kStem);
+    EXPECT_EQ(factored(*solver, a).statistics.stack, kTwigs * leaf + Offset{kStem} * kStem);
 }
