@@ -174,6 +174,9 @@ add_library(biyos_internal STATIC
     linalg/quotient/marks.cpp
     linalg/quotient/queue.cpp
     linalg/quotient/twins.cpp
+    linalg/refine/classic.cpp
+    linalg/refine/none.cpp
+    linalg/refine/refine.cpp
     linalg/residual/backward.cpp
     linalg/residual/residual.cpp
     linalg/scale/none.cpp
