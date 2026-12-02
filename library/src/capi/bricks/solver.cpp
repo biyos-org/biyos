@@ -61,7 +61,7 @@ linalg::LinearSolver::Capabilities UserSolver::capabilities() const noexcept
             .reentrant = claims(BIYOS_LDLFLG_REENTRANT),
             .repeatable = claims(BIYOS_LDLFLG_REPEATABLE),
             .invariant = claims(BIYOS_LDLFLG_INVARIANT),
-            .quasidefinite = claims(BIYOS_LDLFLG_QUASIDEFINITE),
+            .quasidefinite = claims(BIYOS_LDLFLG_QUASIDEF),
             .inexact = false,
             .parallel_solve = false,
             .sparse_side = false,

@@ -48,7 +48,7 @@ extern char flag_inertia[BIYOS_LDLFLG_INERTIA == 1 ? 1 : -1];
 extern char flag_reentrant[BIYOS_LDLFLG_REENTRANT == 2 ? 1 : -1];
 extern char flag_repeatable[BIYOS_LDLFLG_REPEATABLE == 4 ? 1 : -1];
 extern char flag_invariant[BIYOS_LDLFLG_INVARIANT == 8 ? 1 : -1];
-extern char flag_quasidefinite[BIYOS_LDLFLG_QUASIDEFINITE == 16 ? 1 : -1];
+extern char flag_quasidefinite[BIYOS_LDLFLG_QUASIDEF == 16 ? 1 : -1];
 
 #if !defined(BIYOS_INF)
 #error "BIYOS_INF must be defined"

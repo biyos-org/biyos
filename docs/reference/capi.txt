@@ -3058,7 +3058,7 @@ value BIYOS_LDLFLG_INERTIA The counts of positive, negative and zero pivots are 
 value BIYOS_LDLFLG_REENTRANT Instances may run at once on different threads. Ignored without `newinst`, since the one instance is shared.
 value BIYOS_LDLFLG_REPEATABLE The same matrix gives the same factor and solutions, to the bit, on the same number of threads.
 value BIYOS_LDLFLG_INVARIANT The same matrix gives the same factor and solutions, to the bit, on any number of threads.
-value BIYOS_LDLFLG_QUASIDEFINITE The brick factors a quasidefinite matrix without pivoting, following the expected signs.
+value BIYOS_LDLFLG_QUASIDEF The brick factors a quasidefinite matrix without pivoting, following the expected signs.
 since 0.1.0
 
 table Linear solver claims

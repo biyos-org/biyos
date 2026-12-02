@@ -20,6 +20,14 @@ SOURCES = {
     "BIYOS_OPTSRC_DFLT": biyos.OptionSource.DEFAULT,
 }
 
+FLAGS = {
+    "BIYOS_LDLFLG_INERTIA": biyos.FactorFlag.INERTIA,
+    "BIYOS_LDLFLG_REENTRANT": biyos.FactorFlag.REENTRANT,
+    "BIYOS_LDLFLG_REPEATABLE": biyos.FactorFlag.REPEATABLE,
+    "BIYOS_LDLFLG_INVARIANT": biyos.FactorFlag.INVARIANT,
+    "BIYOS_LDLFLG_QUASIDEF": biyos.FactorFlag.QUASIDEFINITE,
+}
+
 
 OPERATORS = {
     "BIYOS_OP_CONST": biyos.Operator.CONSTANT,
@@ -153,9 +161,8 @@ def test_checking():
 
 
 def test_factor_flags():
-    flags = biyos.FactorFlag
-    names = {f"BIYOS_LDLFLG_{flag.name}": flag for flag in flags}
-    assert group("BIYOS_LDLFLG_") == names
+    assert set(FLAGS.values()) == set(biyos.FactorFlag)
+    assert group("BIYOS_LDLFLG_") == FLAGS
 
 
 def test_factor_claims():
