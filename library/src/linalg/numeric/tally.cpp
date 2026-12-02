@@ -22,6 +22,16 @@ Report::Claim worse(Report::Claim a, Report::Claim b) noexcept
     return a > b ? a : b;
 }
 
+void add_counts(Counts &sum, const Counts &more) noexcept
+{
+    sum.positive += more.positive;
+    sum.negative += more.negative;
+    sum.zero += more.zero;
+    sum.pairs += more.pairs;
+    sum.perturbed += more.perturbed;
+    sum.nonfinite += more.nonfinite;
+}
+
 void add_zeros(std::vector<Index> &zeros, const Store &store)
 {
     const Diagonal d = store.diagonal();
@@ -42,12 +52,7 @@ void add_zeros(std::vector<Index> &zeros, const Store &store)
 
 void Tally::add(const Elimination &elimination, Index delayed_out) noexcept
 {
-    counts.positive += elimination.counts.positive;
-    counts.negative += elimination.counts.negative;
-    counts.zero += elimination.counts.zero;
-    counts.pairs += elimination.counts.pairs;
-    counts.perturbed += elimination.counts.perturbed;
-    counts.nonfinite += elimination.counts.nonfinite;
+    add_counts(counts, elimination.counts);
     delayed += delayed_out;
     claim = worse(claim, elimination.claim);
 }
@@ -55,6 +60,13 @@ void Tally::add(const Elimination &elimination, Index delayed_out) noexcept
 void Tally::refuse() noexcept
 {
     claim = Report::Claim::None;
+}
+
+void Tally::merge(const Tally &other) noexcept
+{
+    add_counts(counts, other.counts);
+    delayed += other.delayed;
+    claim = worse(claim, other.claim);
 }
 
 void fill(Report &report, const Tally &tally, const Store &store)
