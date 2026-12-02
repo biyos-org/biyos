@@ -9,6 +9,7 @@
 #include "linalg/pivot/pivot.hpp"
 
 #include <cmath>
+#include <memory>
 #include <numeric>
 #include <span>
 #include <utility>
@@ -203,6 +204,11 @@ void place(Tile<Real> a, std::span<Index> permutation, Index k, const Choice &ch
 Pivoting::Capabilities Threshold::capabilities() const noexcept
 {
     return {.delays = true, .perturbs = false};
+}
+
+std::unique_ptr<Pivoting> Threshold::fresh() const
+{
+    return std::make_unique<Threshold>();
 }
 
 void Threshold::prepare(Index largest)

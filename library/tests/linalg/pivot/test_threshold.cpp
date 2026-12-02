@@ -336,6 +336,11 @@ TEST_F(ThresholdTest, Reused)
         {.main = {0.0, 0.0, 0.0, 7.0}, .below = {1.0, 0.0, 0.0, 0.0}, .sizes = {2, 1, 1}});
 }
 
+TEST_F(ThresholdTest, Fresh)
+{
+    expect_fresh(front_of(4, {{0, 0, 1.0}, {3, 1, 1.0}, {2, 2, 5.0}, {3, 3, 0.5}}), 4, {});
+}
+
 TEST_F(ThresholdTest, Asymmetric)
 {
     Block front = front_of(4, {{1, 0, 1.0}, {1, 1, 0.5}, {2, 0, 1.9}, {3, 1, 0.9}});

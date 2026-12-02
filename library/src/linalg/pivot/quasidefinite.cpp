@@ -8,6 +8,7 @@
 #include "linalg/pivot/pivot.hpp"
 
 #include <cmath>
+#include <memory>
 #include <numeric>
 #include <span>
 
@@ -41,6 +42,11 @@ bool lifted(Real d, Real sign, Real delta) noexcept
 Pivoting::Capabilities Quasidefinite::capabilities() const noexcept
 {
     return {.delays = false, .perturbs = true};
+}
+
+std::unique_ptr<Pivoting> Quasidefinite::fresh() const
+{
+    return std::make_unique<Quasidefinite>();
 }
 
 void Quasidefinite::prepare(Index largest)
