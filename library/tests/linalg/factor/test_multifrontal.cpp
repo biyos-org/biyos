@@ -16,6 +16,7 @@
 #include "linalg/factor/factor.hpp"
 #include "linalg/kernel/kernel.hpp"
 #include "linalg/kernel/native.hpp"
+#include "linalg/numeric/split.hpp"
 #include "linalg/order/amd.hpp"
 #include "linalg/order/natural.hpp"
 #include "linalg/pivot/quasidefinite.hpp"
@@ -74,6 +75,7 @@ using biyos::linalg::Ruiz;
 using biyos::linalg::Scaling;
 using biyos::linalg::Threshold;
 using biyos::linalg::Unscaled;
+using biyos::linalg::numeric::kGrain;
 using biyos::linalg::symbolic::Settings;
 using biyos::test::applied;
 using biyos::test::assemble;
@@ -113,6 +115,7 @@ struct Recipe
     Real slack = 0.2;
     Real u = kSettings.u;
     Real small = kSettings.small;
+    Offset grain = kGrain;
 };
 
 std::unique_ptr<Scaling> scaling_of(const Recipe &recipe)
@@ -153,7 +156,8 @@ std::unique_ptr<Multifrontal> made(const Recipe &recipe)
                              .pivoting = pivoting_of(recipe),
                              .kernel = std::make_unique<Native>()},
         settings,
-        Settings{.nemin = recipe.nemin, .slack = recipe.slack});
+        Settings{.nemin = recipe.nemin, .slack = recipe.slack},
+        recipe.grain);
 }
 
 Matrix pair(Real diagonal, Real coupling)
@@ -222,12 +226,12 @@ std::vector<Entry> block_at(Index start, Index width, Index tail)
     return entries;
 }
 
-Matrix leaves_on(Index leaves, Index width, Index tail, Index reach)
+Matrix leaves_on(Index leaves, Index width, Index tail, Index reach, Index period)
 {
     std::vector<Entry> entries = block_at(leaves, width, tail);
     for (Index i = 0; i < leaves; ++i)
     {
-        entries.push_back({i, i, 0.0});
+        entries.push_back({i, i, Real(i % period)});
         entries.push_back({leaves + i % reach, i, 1.0});
     }
     return assemble(leaves + width + tail, entries);
@@ -235,12 +239,17 @@ Matrix leaves_on(Index leaves, Index width, Index tail, Index reach)
 
 Matrix early(Index leaves, Index width, Index tail)
 {
-    return leaves_on(leaves, width, tail, 1);
+    return leaves_on(leaves, width, tail, 1, 1);
 }
 
 Matrix paired(Index leaves, Index width, Index tail)
 {
-    return leaves_on(leaves, width, tail, leaves);
+    return leaves_on(leaves, width, tail, leaves, 1);
+}
+
+Matrix staggered(Index leaves, Index width, Index tail)
+{
+    return leaves_on(leaves, width, tail, 1, 2);
 }
 
 SignList signs_of(const Block &dense)
@@ -356,6 +365,33 @@ class MultifrontalTest : public testing::Test
         const Block middle = solved(solver, Part::Diagonal, lower);
         EXPECT_EQ(bits_of(solved(solver, Part::Upper, middle)), bits_of(whole));
         EXPECT_EQ(bits_of(solved(solver, Part::DiagonalUpper, lower)), bits_of(whole));
+    }
+
+    void expect_same(const Recipe &recipe, const Recipe &other, const Matrix &a, const Hints &hints)
+    {
+        const auto solver = made(recipe);
+        const auto twin = made(other);
+        const Report &report = factored(*solver, a, hints);
+        const Report &copy = factored(*twin, a, hints);
+        ASSERT_NE(report.claim, Report::Claim::None);
+        EXPECT_EQ(copy.claim, report.claim);
+        EXPECT_EQ(copy.inertia, report.inertia);
+        EXPECT_EQ(copy.delayed, report.delayed);
+        EXPECT_EQ(copy.zeros, report.zeros);
+        EXPECT_EQ(bits_of(restored(twin->factors())), bits_of(restored(solver->factors())));
+        if (report.inertia.zero > 0)
+        {
+            return;
+        }
+        const Block b = sides(a.pattern().size(), kSides);
+        EXPECT_EQ(bits_of(solved(*twin, Part::All, b)), bits_of(solved(*solver, Part::All, b)));
+    }
+
+    void expect_shelved(const Recipe &recipe, const Matrix &a, const Hints &hints = {})
+    {
+        Recipe shelved = recipe;
+        shelved.grain = 1;
+        expect_same(recipe, shelved, a, hints);
     }
 
     int record()
@@ -688,6 +724,23 @@ TEST_F(MultifrontalTest, Composed)
     {
         factored(*solver, system.matrix);
         expect_parts(*solver, system.matrix);
+    }
+}
+
+TEST_F(MultifrontalTest, Shelved)
+{
+    constexpr Index kBranches = 64;
+    constexpr Index kBlock = 40;
+    const Matrix systems[] = {early(kBranches, kBlock, kTail),
+                              paired(kBranches, kBlock, kTail),
+                              staggered(kBranches, kBlock, kTail)};
+    for (const Matrix &a : systems)
+    {
+        for (const Index nemin : kNemins)
+        {
+            expect_shelved({.amd = false, .nemin = nemin, .slack = 0.0}, a);
+            expect_shelved({.ruiz = true, .nemin = nemin}, a);
+        }
     }
 }
 

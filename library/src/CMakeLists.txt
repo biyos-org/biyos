@@ -188,6 +188,7 @@ add_library(biyos_internal STATIC
     linalg/scale/none.cpp
     linalg/scale/ruiz.cpp
     linalg/scale/scale.cpp
+    linalg/shelves/shelves.cpp
     linalg/sparse/block.cpp
     linalg/sparse/matrix.cpp
     linalg/sparse/partner.cpp

@@ -11,6 +11,7 @@
 #include "linalg/kernel/blas.hpp"
 #include "linalg/kernel/kernel.hpp"
 #include "linalg/kernel/native.hpp"
+#include "linalg/numeric/split.hpp"
 #include "linalg/order/amd.hpp"
 #include "linalg/order/natural.hpp"
 #include "linalg/order/order.hpp"
@@ -69,7 +70,10 @@ std::unique_ptr<LinearSolver> make_multifrontal(const Registry &registry, const 
                                 .pivoting = std::make_unique<Threshold>(),
                                 .kernel = registry.select<Kernel>(lookup)};
     const Pivoting::Settings settings = settings_of(Tolerances(lookup));
-    return std::make_unique<Multifrontal>(std::move(bricks), settings, symbolic::Settings{});
+    return std::make_unique<Multifrontal>(std::move(bricks),
+                                          settings,
+                                          symbolic::Settings{},
+                                          numeric::kGrain);
 }
 
 std::unique_ptr<Kernel> make_native(const Lookup &)
