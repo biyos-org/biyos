@@ -22,6 +22,22 @@ class Checking(IntEnum):
     FULL = 3
 
 
+class Differences(IntEnum):
+    """The values of the option ``fd``, as ``BIYOS_FD_`` numbers them.
+
+    Attributes
+    ----------
+    FORWARD
+        Forward differences, one call more than the groups. The default.
+    CENTRAL
+        Central differences, two calls for each group, with a smaller
+        error.
+    """
+
+    FORWARD = 1
+    CENTRAL = 2
+
+
 class OptionSource(IntEnum):
     """Where the value a model reads of an option comes from, as
     ``BIYOS_OPTSRC_`` numbers them.
@@ -53,4 +69,7 @@ class Masks(NamedTuple):
     off: int
 
 
-ENUMS: dict[str, type[IntEnum]] = {"checking": Checking}
+ENUMS: dict[str, type[IntEnum]] = {
+    "checking": Checking,
+    "fd": Differences,
+}

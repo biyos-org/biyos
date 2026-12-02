@@ -13,7 +13,8 @@ inline constexpr std::array kThresholds{Option::ScaleRuizTol,
                                         Option::PivotThresholdU,
                                         Option::PivotThresholdSmall,
                                         Option::PivotQuasidefiniteDelta,
-                                        Option::RefineTarget};
+                                        Option::RefineTarget,
+                                        Option::FdNoise};
 
 constexpr std::size_t slot_of(Option option) noexcept
 {

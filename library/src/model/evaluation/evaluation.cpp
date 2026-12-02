@@ -17,6 +17,9 @@
 #include "expr/sparsity/reach.hpp"
 #include "expr/tape/tape.hpp"
 #include "model/evaluation/callbacks.hpp"
+#include "model/evaluation/differences/differences.hpp"
+#include "model/evaluation/differences/notices.hpp"
+#include "model/evaluation/differences/patterns.hpp"
 #include "model/evaluation/layout.hpp"
 #include "model/expressions/callbacks.hpp"
 #include "model/model.hpp"
@@ -46,7 +49,27 @@ using evaluation::widest;
 namespace
 {
 
-constexpr std::size_t kSpans = 5;
+constexpr std::size_t kSpans = 8;
+
+struct Derived
+{
+    std::vector<differences::Pairs> pairs;
+    std::vector<differences::Plan> plans;
+};
+
+Derived derived_of(const Model &model, Stream stream)
+{
+    Derived derived;
+    for (Index c = 0; c < model.n_callbacks(); ++c)
+    {
+        const Callback &callback = model.callback(c);
+        derived.pairs.push_back(differences::pairs_of(callback, model.n_variables()));
+        derived.plans.push_back(
+            differences::plan_of(callback, derived.pairs.back(), model.n_variables()));
+        differences::announce(stream, callback, c, derived.plans.back());
+    }
+    return derived;
+}
 
 Program program_of(const Model &model, Stream stream)
 {
@@ -63,13 +86,16 @@ Program program_of(const Model &model, Stream stream)
             roots.push_back(all[k]);
         }
     }
+    Derived derived = derived_of(model, stream);
     Tape tape(model.graph(), roots);
-    evaluation::Layout layout = layout_of(model, rooted, tape.pattern());
+    evaluation::Layout layout = layout_of(model, rooted, tape.pattern(), derived.pairs);
     std::vector<Real> linear = linear_of(model, layout);
-    Entries entries = entries_of(model);
+    Entries entries = entries_of(model, derived.pairs);
     Hessian hessian(model.graph(), roots, entries.items, {.stream = stream, .tree = tree});
     hessian.widen(model.n_variables());
     return Program{
+        .pairs = std::move(derived.pairs),
+        .plans = std::move(derived.plans),
         .rooted = std::move(rooted),
         .roots = std::move(roots),
         .tape = std::move(tape),
@@ -85,9 +111,9 @@ Program program_of(const Model &model, Stream stream)
 Evaluation::Evaluation(const Model &model, Stream stream, Pool &pool)
     : model_(model), stream_(stream), pool_(pool), program_(program_of(model, stream)),
       team_(program_.tape), values_(to_size(program_.tape.roots())),
-      gradients_(program_.tape.pattern().variables.size()), out_(widest(model)),
+      gradients_(program_.tape.pattern().variables.size()), out_(widest(model, program_.pairs)),
       weights_(program_.roots.size()), covered_(out_.size()), point_(out_.size()),
-      direction_(out_.size())
+      direction_(out_.size()), work_(differences::sizes_of(model, program_.plans))
 {
     tree_.reserve(kSpans);
 }
@@ -132,7 +158,7 @@ void Evaluation::jacobian(const Lookup &lookup, std::span<const Real> x, std::sp
     {
         g[to_size(layout.slots.tape[p])] += gradients_[p];
     }
-    evaluate_jacobian(Checker(stream_, lookup, kModule), {.x = x, .w = {}, .v = {}}, g);
+    evaluate_jacobian(lookup, {.x = x, .w = {}, .v = {}}, g);
 }
 
 void Evaluation::check(std::string_view argument, std::size_t size, std::size_t wanted)
@@ -221,14 +247,38 @@ void Evaluation::evaluate_function(const Checker &checker, const Point &point, s
     }
 }
 
-void Evaluation::evaluate_jacobian(const Checker &checker, const Point &point, std::span<Real> g)
+differences::Input Evaluation::input(const Lookup &lookup,
+                                     const Checker &checker,
+                                     const Request &request)
 {
+    const Callback &callback = model_.callback(request.callback);
+    return {.checker = checker,
+            .callback = callback,
+            .request = request,
+            .scheme = {.differences = lookup.get_enum<Differences>(Option::Differences),
+                       .noise = Tolerances(lookup).threshold<Option::FdNoise>()},
+            .bounds = differences::bounds_of(model_, callback, work_)};
+}
+
+void Evaluation::evaluate_jacobian(const Lookup &lookup, const Point &point, std::span<Real> g)
+{
+    const Checker checker(stream_, lookup, kModule);
     const evaluation::Layout &layout = program_.layout;
     for (Index c = 0; c < model_.n_callbacks(); ++c)
     {
-        const Callback &callback = model_.callback(c);
-        const std::span<Real> out = std::span(out_).first(callback.jacobian_pairs.size());
-        evaluate(checker, callback, Part::Jacobian, request(c, point), out);
+        const differences::Plan &plan = program_.plans[to_size(c)];
+        const std::span<Real> out =
+            std::span(out_).first(program_.pairs[to_size(c)].jacobian.size());
+        const Request arguments = request(c, point);
+        if (plan.jacobian)
+        {
+            const Timer timer(stream_, tree_, kModule, "differences");
+            differences::jacobian(input(lookup, checker, arguments), plan, work_, out);
+        }
+        else
+        {
+            evaluate(checker, model_.callback(c), Part::Jacobian, arguments, out);
+        }
         const std::size_t begin = to_size(layout.starts.callbacks[to_size(c)]);
         for (std::size_t p = 0; p < out.size(); ++p)
         {

@@ -100,6 +100,33 @@ Model listed()
     return model;
 }
 
+Model differenced(bool gradients)
+{
+    Model model = evaluated();
+    const std::array covered{0};
+    const std::array<Index, 1> variables{1};
+    const Index callback = model.add_callback(covered, variables, nullptr);
+    model.set_callback_function(callback, squared);
+    if (gradients)
+    {
+        model.set_callback_jacobian(callback, covered, variables, doubled);
+    }
+    return model;
+}
+
+std::size_t first_order(const Model &model)
+{
+    Env env;
+    Evaluation evaluation(model, env.stream(), env.pool());
+    const Lookup lookup(env.options());
+    std::vector<Real> f(2);
+    std::vector<Real> g(evaluation.jacobian_pattern().variables.size());
+    const std::size_t start = allocations();
+    evaluation.values(lookup, kPoint, f);
+    evaluation.jacobian(lookup, kPoint, g);
+    return allocations() - start;
+}
+
 std::size_t allocated(const Model &model)
 {
     Env env;
@@ -128,4 +155,14 @@ TEST(AllocationTest, Evaluation)
 TEST(AllocationTest, Listed)
 {
     EXPECT_EQ(allocated(listed()), 0U);
+}
+
+TEST(AllocationTest, Jacobian)
+{
+    EXPECT_EQ(first_order(differenced(false)), 0U);
+}
+
+TEST(AllocationTest, Differences)
+{
+    EXPECT_EQ(allocated(differenced(true)), 0U);
 }

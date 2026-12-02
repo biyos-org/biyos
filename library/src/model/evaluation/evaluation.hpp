@@ -12,6 +12,8 @@
 #include "expr/evaluation/threads/team.hpp"
 #include "expr/sparsity/reach.hpp"
 #include "expr/tape/tape.hpp"
+#include "model/evaluation/differences/differences.hpp"
+#include "model/evaluation/differences/patterns.hpp"
 #include "model/evaluation/layout.hpp"
 #include "model/expressions/callbacks.hpp"
 #include "model/model.hpp"
@@ -33,6 +35,8 @@ struct Point
 
 struct Program
 {
+    std::vector<differences::Pairs> pairs;
+    std::vector<differences::Plan> plans;
     std::vector<Index> rooted;
     std::vector<Offset> roots;
     Tape tape;
@@ -72,12 +76,17 @@ class Evaluation
     void term_function(std::span<const Real> x, std::span<Real> f) const;
     void term_jacobian(std::span<const Real> x, std::span<Real> g) const;
     void evaluate_function(const Checker &checker, const Point &point, std::span<Real> f);
-    void evaluate_jacobian(const Checker &checker, const Point &point, std::span<Real> g);
+    void evaluate_jacobian(const Lookup &lookup, const Point &point, std::span<Real> g);
     void term_hessian(std::span<const Real> w, std::span<Real> h) const;
     void term_hessian_product(const Point &point, std::span<Real> hv) const;
-    void evaluate_hessian(const Checker &checker, const Point &point, std::span<Real> h);
-    void evaluate_hessian_product(Checker checker, const Point &point, std::span<Real> hv);
+    void evaluate_hessian(const Lookup &lookup, const Point &point, std::span<Real> h);
+    void evaluate_hessian_product(const Lookup &lookup, const Point &point, std::span<Real> hv);
     void multiply(Index c, std::span<const Real> v, std::span<Real> hv) const noexcept;
+    void product_of(const Lookup &lookup,
+                    const Checker &checker,
+                    const Request &request,
+                    std::span<Real> out);
+    differences::Input input(const Lookup &lookup, const Checker &checker, const Request &request);
 
     const Model &model_;
     Stream stream_;
@@ -91,6 +100,7 @@ class Evaluation
     std::vector<Real> covered_;
     std::vector<Real> point_;
     std::vector<Real> direction_;
+    differences::Workspace work_;
     TimingTree tree_;
 };
 

@@ -97,7 +97,8 @@ extern char flag_quasidefinite[BIYOS_LDLFLG_QUASIDEF == 16 ? 1 : -1];
     BIYOS_OPT_LARUIZSWEEPS != 16 || BIYOS_OPT_LARUIZTOL != 17 || BIYOS_OPT_LALDL != 18 ||          \
     BIYOS_OPT_LAPIVTOL != 19 || BIYOS_OPT_LAPIVZERO != 20 || BIYOS_OPT_LAQDDELTA != 21 ||          \
     BIYOS_OPT_LAKERNEL != 22 || BIYOS_OPT_LAREFINE != 23 || BIYOS_OPT_LAREFINETOL != 24 ||         \
-    BIYOS_OPT_LAREFINERATIO != 25 || BIYOS_OPT_LAREFINECAP != 26
+    BIYOS_OPT_LAREFINERATIO != 25 || BIYOS_OPT_LAREFINECAP != 26 || BIYOS_OPT_FD != 27 ||          \
+    BIYOS_OPT_FDNOISE != 28
 #error "a public option id changed"
 #endif
 #if BIYOS_OPTKND_BOOL != 1 || BIYOS_OPTKND_INT != 2 || BIYOS_OPTKND_DBL != 3 ||                    \
@@ -110,6 +111,9 @@ extern char flag_quasidefinite[BIYOS_LDLFLG_QUASIDEF == 16 ? 1 : -1];
 #endif
 #if !defined(BIYOS_CHK_NONE) || BIYOS_CHK_NONE != 1 || BIYOS_CHK_CHEAP != 2 || BIYOS_CHK_FULL != 3
 #error "a public checking value changed"
+#endif
+#if !defined(BIYOS_FD_FORWARD) || BIYOS_FD_FORWARD != 1 || BIYOS_FD_CENTRAL != 2
+#error "a public difference scheme changed"
 #endif
 #if BIYOS_EVTKND_MSG != 1 || BIYOS_EVTKND_INV != 2 || BIYOS_EVTKND_SPAN != 3
 #error "a public event kind changed"

@@ -3,6 +3,7 @@
 #include "core/numbers.hpp"
 #include "expr/evaluation/hessian/elements.hpp"
 #include "expr/sparsity/reach.hpp"
+#include "model/evaluation/differences/patterns.hpp"
 #include "model/model.hpp"
 
 #include <span>
@@ -38,8 +39,11 @@ struct Entries
     std::vector<Offset> starts;
 };
 
-Layout layout_of(const Model &model, std::span<const Index> rooted, const Pattern &tape);
+Layout layout_of(const Model &model,
+                 std::span<const Index> rooted,
+                 const Pattern &tape,
+                 std::span<const differences::Pairs> pairs);
 std::vector<Real> linear_of(const Model &model, const Layout &layout);
-Entries entries_of(const Model &model);
+Entries entries_of(const Model &model, std::span<const differences::Pairs> pairs);
 
 }

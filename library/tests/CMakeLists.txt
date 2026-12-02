@@ -135,9 +135,12 @@ biyos_add_test(test_model
     model/edits/test_copy.cpp
     model/edits/test_delete.cpp
     model/edits/test_names.cpp
+    model/evaluation/test_differences.cpp
     model/evaluation/test_evaluation.cpp
+    model/evaluation/test_groups.cpp
     model/evaluation/test_mixed.cpp
     model/evaluation/test_numbering.cpp
+    model/evaluation/test_steps.cpp
     model/evaluation/test_threads.cpp
     model/parts/functions/test_callbacks.cpp
     model/parts/functions/test_encoding.cpp

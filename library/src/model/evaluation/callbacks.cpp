@@ -55,6 +55,38 @@ std::string_view name_of(Part part) noexcept
     return "function";
 }
 
+std::string_view missing(Part part) noexcept
+{
+    switch (part)
+    {
+    case Part::Function:
+        return "has no function";
+    case Part::Jacobian:
+        return "has no Jacobian and no function";
+    case Part::Hessian:
+        return "has no Hessian and no Jacobian";
+    case Part::Product:
+        return "has no Hessian product, no Hessian and no Jacobian";
+    }
+    return "has no function";
+}
+
+bool available(const Callback &callback, Part part) noexcept
+{
+    switch (part)
+    {
+    case Part::Function:
+        return has(callback, Part::Function);
+    case Part::Jacobian:
+        return has(callback, Part::Jacobian) || has(callback, Part::Function);
+    case Part::Hessian:
+        return has(callback, Part::Hessian) || has(callback, Part::Jacobian);
+    case Part::Product:
+        return has(callback, Part::Product) || available(callback, Part::Hessian);
+    }
+    return false;
+}
+
 bool infinite(Real value) noexcept
 {
     return !std::isfinite(value);
@@ -84,6 +116,19 @@ void check_finite(const Checker &checker, Index index, Part part, std::span<cons
         .require(Checking::Cheap, ErrorKind::Callback, "finite output", object, never, described);
 }
 
+int status_of(const Callback &callback, Part part, const Request &request, std::span<Real> out)
+{
+    std::ranges::fill(out, 0.0);
+    return function_of(callback, part)(request, out, callback.data);
+}
+
+[[noreturn]] void fail(Index index, Part part, int status, std::string_view purpose)
+{
+    const std::string reason =
+        std::string(name_of(part)) + " returned " + text_of(status) + std::string(purpose);
+    throw Error(ErrorKind::Callback, item("callback", index), reason);
+}
+
 }
 
 bool has(const Callback &callback, Part part) noexcept
@@ -93,10 +138,9 @@ bool has(const Callback &callback, Part part) noexcept
 
 void require(const Callback &callback, Index index, Part part)
 {
-    if (!has(callback, part))
+    if (!available(callback, part))
     {
-        const std::string reason = "has no " + std::string(name_of(part));
-        throw Error(ErrorKind::Unsupported, item("callback", index), reason);
+        throw Error(ErrorKind::Unsupported, item("callback", index), std::string(missing(part)));
     }
 }
 
@@ -114,13 +158,10 @@ void evaluate(const Checker &checker,
               const Request &request,
               std::span<Real> out)
 {
-    require(callback, request.callback, part);
-    std::ranges::fill(out, 0.0);
-    const int status = function_of(callback, part)(request, out, callback.data);
+    const int status = status_of(callback, part, request, out);
     if (status < 0)
     {
-        const std::string reason = std::string(name_of(part)) + " returned " + text_of(status);
-        throw Error(ErrorKind::Callback, item("callback", request.callback), reason);
+        fail(request.callback, part, status, "");
     }
     if (status > 0)
     {
@@ -130,17 +171,37 @@ void evaluate(const Checker &checker,
     check_finite(checker, request.callback, part, out);
 }
 
-std::size_t widest(const Model &model)
+bool sample(const Checker &checker,
+            const Callback &callback,
+            Part part,
+            const Request &request,
+            std::span<Real> out)
+{
+    const int status = status_of(callback, part, request, out);
+    if (status < 0)
+    {
+        fail(request.callback, part, status, " for finite differences");
+    }
+    if (status > 0)
+    {
+        return false;
+    }
+    check_finite(checker, request.callback, part, out);
+    return true;
+}
+
+std::size_t widest(const Model &model, std::span<const differences::Pairs> pairs)
 {
     std::size_t size = 0;
     for (Index c = 0; c < model.n_callbacks(); ++c)
     {
         const Callback &callback = model.callback(c);
+        const differences::Pairs &held = pairs[to_size(c)];
         size =
             (std::max)({size,
                         callback.covered.size(),
-                        callback.jacobian_pairs.size(),
-                        callback.hessian_pairs.size(),
+                        held.jacobian.size(),
+                        held.hessian.size(),
                         callback.dense ? to_size(model.n_variables()) : callback.variables.size()});
     }
     return size;
