@@ -2,6 +2,7 @@
 
 #include "core/env/env.hpp"
 #include "core/env/error.hpp"
+#include "core/env/pool.hpp"
 #include "core/events/event.hpp"
 #include "core/numbers.hpp"
 #include "core/numeric/tolerances.hpp"
@@ -23,6 +24,7 @@
 #include "linalg/pivot/threshold.hpp"
 #include "linalg/scale/none.hpp"
 #include "linalg/scale/ruiz.hpp"
+#include "linalg/shelves/shelves.hpp"
 #include "linalg/sparse/block.hpp"
 #include "linalg/sparse/matrix.hpp"
 #include "refusal.hpp"
@@ -51,6 +53,7 @@ using biyos::Index;
 using biyos::Lookup;
 using biyos::Offset;
 using biyos::Option;
+using biyos::Pool;
 using biyos::Real;
 using biyos::Timing;
 using biyos::TimingTree;
@@ -73,6 +76,7 @@ using biyos::linalg::Quasidefinite;
 using biyos::linalg::Report;
 using biyos::linalg::Ruiz;
 using biyos::linalg::Scaling;
+using biyos::linalg::Threads;
 using biyos::linalg::Threshold;
 using biyos::linalg::Unscaled;
 using biyos::linalg::numeric::kGrain;
@@ -105,6 +109,7 @@ constexpr Index kNemins[] = {1, 4, 16};
 constexpr Index kWidth = 6;
 constexpr Index kTail = 60;
 constexpr std::size_t kStackField = 2;
+constexpr std::size_t kPool = 8;
 
 struct Recipe
 {
@@ -116,6 +121,7 @@ struct Recipe
     Real u = kSettings.u;
     Real small = kSettings.small;
     Offset grain = kGrain;
+    std::size_t threads = 1;
 };
 
 std::unique_ptr<Scaling> scaling_of(const Recipe &recipe)
@@ -143,21 +149,6 @@ std::unique_ptr<Pivoting> pivoting_of(const Recipe &recipe)
         return std::make_unique<Quasidefinite>();
     }
     return std::make_unique<Threshold>();
-}
-
-std::unique_ptr<Multifrontal> made(const Recipe &recipe)
-{
-    Pivoting::Settings settings = kSettings;
-    settings.u = recipe.u;
-    settings.small = recipe.small;
-    return std::make_unique<Multifrontal>(
-        Multifrontal::Bricks{.scaling = scaling_of(recipe),
-                             .ordering = ordering_of(recipe),
-                             .pivoting = pivoting_of(recipe),
-                             .kernel = std::make_unique<Native>()},
-        settings,
-        Settings{.nemin = recipe.nemin, .slack = recipe.slack},
-        recipe.grain);
 }
 
 Matrix pair(Real diagonal, Real coupling)
@@ -315,6 +306,21 @@ std::unique_ptr<LinearSolver> selected(Env &env)
 class MultifrontalTest : public testing::Test
 {
   protected:
+    std::unique_ptr<Multifrontal> made(const Recipe &recipe)
+    {
+        Pivoting::Settings settings = kSettings;
+        settings.u = recipe.u;
+        settings.small = recipe.small;
+        return std::make_unique<Multifrontal>(
+            Multifrontal::Bricks{.scaling = scaling_of(recipe),
+                                 .ordering = ordering_of(recipe),
+                                 .pivoting = pivoting_of(recipe),
+                                 .kernel = std::make_unique<Native>()},
+            settings,
+            Settings{.nemin = recipe.nemin, .slack = recipe.slack},
+            Threads{.pool = pool_, .count = recipe.threads, .grain = recipe.grain});
+    }
+
     const Report &factored(LinearSolver &solver, const Matrix &a, const Hints &hints = {})
     {
         solver.analyse(a.pattern(), hints, timing_);
@@ -401,6 +407,7 @@ class MultifrontalTest : public testing::Test
     }
 
     Env env_;
+    Pool pool_{kPool};
     Tolerances tolerances_{Lookup(env_.options())};
     TimingTree tree_;
     Timing timing_{env_.stream(), tree_};
@@ -417,7 +424,7 @@ TEST_F(MultifrontalTest, Capabilities)
     EXPECT_TRUE(claimed.repeatable);
     EXPECT_TRUE(claimed.invariant);
     EXPECT_FALSE(claimed.quasidefinite);
-    EXPECT_FALSE(claimed.threads);
+    EXPECT_TRUE(claimed.threads);
     EXPECT_FALSE(claimed.inexact);
     EXPECT_FALSE(claimed.parallel_solve);
     EXPECT_FALSE(claimed.sparse_side);

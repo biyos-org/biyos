@@ -104,15 +104,15 @@ void multiply(Tile<Real> block, std::span<const Real> scale)
 Multifrontal::Multifrontal(Bricks bricks,
                            const Pivoting::Settings &settings,
                            const symbolic::Settings &symbolic,
-                           Offset grain)
-    : bricks_(std::move(bricks)), settings_(settings), symbolic_(symbolic), grain_(grain)
+                           const Threads &threads)
+    : bricks_(std::move(bricks)), settings_(settings), symbolic_(symbolic), shelves_(threads)
 {
 }
 
 LinearSolver::Capabilities Multifrontal::capabilities() const noexcept
 {
     return {.inertia = true,
-            .threads = false,
+            .threads = true,
             .reentrant = true,
             .repeatable = true,
             .invariant = bricks_.kernel->capabilities().invariant,
@@ -160,7 +160,7 @@ void Multifrontal::do_analyse(const Pattern &pattern,
     {
         bricks_.scaling->prepare(n, pattern.entries());
     }
-    shelves_.analyse(*tree_, grain_, *bricks_.pivoting, 1);
+    shelves_.analyse(*tree_, *bricks_.pivoting);
     census_.reserve(n, to_index(tree_->nodes.size()));
     const numeric::Extent extent = numeric::extent_of(tree_->nodes, *children_);
     work_.reserve(n, padded(extent, tree_->slack, shelves_.front()), kPanel);

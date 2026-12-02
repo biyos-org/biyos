@@ -1,6 +1,7 @@
 #include "linalg/bricks.hpp"
 
 #include "core/bricks/registry.hpp"
+#include "core/env/pool.hpp"
 #include "core/numbers.hpp"
 #include "core/numeric/tolerances.hpp"
 #include "core/options/lookup.hpp"
@@ -23,6 +24,7 @@
 #include "linalg/scale/none.hpp"
 #include "linalg/scale/ruiz.hpp"
 #include "linalg/scale/scale.hpp"
+#include "linalg/shelves/shelves.hpp"
 #include "linalg/symbolic/analyse.hpp"
 
 #include <array>
@@ -63,17 +65,23 @@ std::unique_ptr<LinearSolver> make_lapack(const Lookup &)
     return std::make_unique<Lapack>();
 }
 
-std::unique_ptr<LinearSolver> make_multifrontal(const Registry &registry, const Lookup &lookup)
+std::unique_ptr<LinearSolver> make_multifrontal(const Registry &registry,
+                                                Pool &pool,
+                                                const Lookup &lookup)
 {
     Multifrontal::Bricks bricks{.scaling = registry.select<Scaling>(lookup),
                                 .ordering = registry.select<Ordering>(lookup),
                                 .pivoting = std::make_unique<Threshold>(),
                                 .kernel = registry.select<Kernel>(lookup)};
     const Pivoting::Settings settings = settings_of(Tolerances(lookup));
+    const Index count = lookup.get_int(Option::Threads);
+    const Threads threads{.pool = pool,
+                          .count = pool.capped(to_size(count)),
+                          .grain = numeric::kGrain};
     return std::make_unique<Multifrontal>(std::move(bricks),
                                           settings,
                                           symbolic::Settings{},
-                                          numeric::kGrain);
+                                          threads);
 }
 
 std::unique_ptr<Kernel> make_native(const Lookup &)
@@ -101,16 +109,17 @@ constexpr std::array kPivotOptions{Option::PivotThresholdU, Option::PivotThresho
 
 }
 
-void add_bricks(Registry &registry)
+void add_bricks(Registry &registry, Pool &pool)
 {
     registry.add<Ordering>("natural", {}, make_natural);
     registry.add<Ordering>("amd", {}, make_amd);
     registry.add<Scaling>("none", {}, make_unscaled);
     registry.add<Scaling>("ruiz", kRuizOptions, make_ruiz);
     registry.add<LinearSolver>("lapack", {}, make_lapack);
-    registry.add<LinearSolver>("multifrontal",
-                               kPivotOptions,
-                               std::bind_front(make_multifrontal, std::cref(registry)));
+    registry.add<LinearSolver>(
+        "multifrontal",
+        kPivotOptions,
+        std::bind_front(make_multifrontal, std::cref(registry), std::ref(pool)));
     registry.add<Kernel>("native", {}, make_native);
     registry.add<Kernel>("blas", {}, make_blas);
     registry.add<Refining>("none", {}, make_unrefined);

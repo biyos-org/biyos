@@ -1,6 +1,10 @@
 #include "linalg/shelves/shelves.hpp"
 
+#include "core/env/fault.hpp"
+#include "core/env/pool.hpp"
 #include "core/numbers.hpp"
+#include "linalg/kernel/kernel.hpp"
+#include "linalg/kernel/tiled.hpp"
 #include "linalg/numeric/budget.hpp"
 #include "linalg/numeric/pass.hpp"
 #include "linalg/numeric/split.hpp"
@@ -12,6 +16,7 @@
 
 #include <algorithm>
 #include <cstddef>
+#include <span>
 #include <vector>
 
 namespace biyos::linalg
@@ -43,17 +48,17 @@ bool refused(const Outcome &outcome) noexcept
 
 }
 
-void Shelves::analyse(const symbolic::Tree &tree,
-                      Offset grain,
-                      const Pivoting &pivoting,
-                      std::size_t lanes)
+Shelves::Shelves(const Threads &threads) noexcept : threads_(threads) {}
+
+void Shelves::analyse(const symbolic::Tree &tree, const Pivoting &pivoting)
 {
-    split_ = numeric::Split(tree.nodes, grain);
+    split_ = numeric::Split(tree.nodes, threads_.grain);
     budgets_ = numeric::budgets_of(tree, split_);
     bases_ = bases_of(tree, split_);
     stacks_.assign(budgets_.size(), numeric::Stack{});
     outcomes_.assign(budgets_.size(), kSkipped);
     lanes_.clear();
+    const std::size_t lanes = (std::max)(threads_.count, std::size_t{1});
     for (std::size_t lane = 0; lane < lanes; ++lane)
     {
         lanes_.push_back({.pivoting = pivoting.fresh(), .scratch = {}});
@@ -65,14 +70,13 @@ void Shelves::analyse(const symbolic::Tree &tree,
 
 bool Shelves::run(const Job &job)
 {
-    bool stopped = false;
-    for (Index task = 0; task < split_.tasks(); ++task)
-    {
-        outcomes_[to_size(task)] = pass(job, task, lanes_.front());
-        stopped = stopped || !outcomes_[to_size(task)].fits || refused(outcomes_[to_size(task)]);
-    }
+    Fault fault;
+    Runner runner{.shelves = *this, .job = job, .fault = fault};
+    threads_.pool.run(threads_.count, to_size(split_.tasks()), runner);
+    fault.raise();
+    Tiled tiled(job.kernel, threads_.pool, threads_.count);
     const Index top = split_.top();
-    outcomes_[to_size(top)] = stopped ? kSkipped : pass(job, top, lanes_.front());
+    outcomes_[to_size(top)] = stopped() ? kSkipped : pass(job, top, lanes_.front(), tiled);
     return std::ranges::all_of(outcomes_, &Outcome::fits);
 }
 
@@ -133,18 +137,37 @@ Index Shelves::front() const noexcept
     return front;
 }
 
-Outcome Shelves::pass(const Job &job, Index shelf, Lane &lane)
+void Shelves::Runner::operator()(std::size_t task, std::size_t lane) const noexcept
+{
+    try
+    {
+        const Index shelf = to_index(task);
+        shelves.outcomes_[task] = shelves.pass(job, shelf, shelves.lanes_[lane], job.kernel);
+    }
+    catch (...)
+    {
+        fault.keep(task);
+    }
+}
+
+Outcome Shelves::pass(const Job &job, Index shelf, Lane &lane, Kernel &kernel)
 {
     const numeric::Plan plan{.tree = job.tree,
                              .children = job.children,
                              .entries = job.entries,
                              .split = split_};
-    const numeric::Tools tools{.kernel = job.kernel,
+    const numeric::Tools tools{.kernel = kernel,
                                .pivoting = *lane.pivoting,
                                .store = store_,
                                .stacks = stacks_,
                                .scratch = lane.scratch};
     return numeric::Pass(plan, job.input, tools, shelf).run(budgets_[to_size(shelf)].room());
+}
+
+bool Shelves::stopped() const noexcept
+{
+    const auto tasks = std::span(outcomes_).first(to_size(split_.tasks()));
+    return !std::ranges::all_of(tasks, &Outcome::fits) || std::ranges::any_of(tasks, refused);
 }
 
 void Shelves::reserve()

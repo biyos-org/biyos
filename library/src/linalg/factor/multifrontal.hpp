@@ -40,7 +40,7 @@ class Multifrontal final : public LinearSolver
     Multifrontal(Bricks bricks,
                  const Pivoting::Settings &settings,
                  const symbolic::Settings &symbolic,
-                 Offset grain);
+                 const Threads &threads);
 
     Capabilities capabilities() const noexcept override;
 
@@ -66,7 +66,6 @@ class Multifrontal final : public LinearSolver
     Bricks bricks_;
     Pivoting::Settings settings_;
     symbolic::Settings symbolic_;
-    Offset grain_;
     Pattern pattern_{0, {0}, {}};
     std::optional<symbolic::Tree> tree_;
     std::optional<symbolic::Children> children_;

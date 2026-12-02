@@ -1,5 +1,7 @@
 #pragma once
 
+#include "core/env/fault.hpp"
+#include "core/env/pool.hpp"
 #include "core/numbers.hpp"
 #include "linalg/kernel/kernel.hpp"
 #include "linalg/numeric/budget.hpp"
@@ -29,13 +31,19 @@ struct Job
     Kernel &kernel;
 };
 
+struct Threads
+{
+    Pool &pool;
+    std::size_t count;
+    Offset grain;
+};
+
 class Shelves
 {
   public:
-    void analyse(const symbolic::Tree &tree,
-                 Offset grain,
-                 const Pivoting &pivoting,
-                 std::size_t lanes);
+    explicit Shelves(const Threads &threads) noexcept;
+
+    void analyse(const symbolic::Tree &tree, const Pivoting &pivoting);
 
     bool run(const Job &job);
     numeric::Room grow();
@@ -52,9 +60,20 @@ class Shelves
         numeric::Scratch scratch;
     };
 
-    numeric::Outcome pass(const Job &job, Index shelf, Lane &lane);
+    struct Runner
+    {
+        Shelves &shelves;
+        const Job &job;
+        Fault &fault;
+
+        void operator()(std::size_t task, std::size_t lane) const noexcept;
+    };
+
+    numeric::Outcome pass(const Job &job, Index shelf, Lane &lane, Kernel &kernel);
+    bool stopped() const noexcept;
     void reserve();
 
+    Threads threads_;
     numeric::Split split_;
     std::vector<numeric::Budget> budgets_;
     std::vector<Index> bases_;
