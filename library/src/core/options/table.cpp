@@ -204,10 +204,42 @@ constexpr std::array kTable{
         .doc = "The dense kernels a native factor runs on: native or blas.",
         .versions = {.since = {0, 1, 0}},
     },
+    OptionSpec{
+        .id = Option::LinalgRefine,
+        .name = "linalg_refine",
+        .scope = Scope::Model,
+        .rule = StringRule{.default_value = "classic"},
+        .doc = "The refinement of a solve: none or classic.",
+        .versions = {.since = {0, 1, 0}},
+    },
+    OptionSpec{
+        .id = Option::RefineTarget,
+        .name = "refine_target",
+        .scope = Scope::Model,
+        .rule = DoubleRule{.default_value = kEpsilon, .lower = 0.0},
+        .doc = "Backward error at which the refinement of a solve stops.",
+        .versions = {.since = {0, 1, 0}},
+    },
+    OptionSpec{
+        .id = Option::RefineRatio,
+        .name = "refine_ratio",
+        .scope = Scope::Model,
+        .rule = DoubleRule{.default_value = 0.5, .lower = 0.0, .upper = 1.0},
+        .doc = "Largest ratio of two successive backward errors that keeps the refinement going.",
+        .versions = {.since = {0, 1, 0}},
+    },
+    OptionSpec{
+        .id = Option::RefineCap,
+        .name = "refine_cap",
+        .scope = Scope::Model,
+        .rule = IntRule{.default_value = 10, .lower = 0},
+        .doc = "Largest number of steps of the refinement of a solve.",
+        .versions = {.since = {0, 1, 0}},
+    },
 };
 
 static_assert(well_formed(kTable, kProject));
-static_assert(kTable.size() == static_cast<std::size_t>(Option::LinalgKernel));
+static_assert(kTable.size() == static_cast<std::size_t>(Option::RefineCap));
 
 }
 

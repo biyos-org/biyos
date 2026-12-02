@@ -45,6 +45,10 @@ enum class Option
     PivotThresholdSmall = BIYOS_OPT_PIVOTTHRESHOLDSMALL,
     PivotQuasidefiniteDelta = BIYOS_OPT_PIVOTQUASIDEFINITEDELTA,
     LinalgKernel = BIYOS_OPT_LINALGKERNEL,
+    LinalgRefine = BIYOS_OPT_LINALGREFINE,
+    RefineTarget = BIYOS_OPT_REFINETARGET,
+    RefineRatio = BIYOS_OPT_REFINERATIO,
+    RefineCap = BIYOS_OPT_REFINECAP,
 };
 
 enum class OptionKind

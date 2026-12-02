@@ -53,7 +53,7 @@ constexpr std::array kTable{
     OptionSpec{
         .id = Option::Delta,
         .name = "delta",
-        .rule = DoubleRule{.default_value = 1e-8, .lower = kTiniest, .upper = kLargest},
+        .rule = DoubleRule{.default_value = kEpsilon, .lower = kTiniest, .upper = kLargest},
         .doc = "Delta.",
         .versions = {.since = {0, 1, 0}},
     },
@@ -137,7 +137,7 @@ class OptionTableTest(unittest.TestCase):
         )
         self.assertEqual(
             (delta.default, delta.lower, delta.upper),
-            ("1e-8", "5e-324", "1.7976931348623157e+308"),
+            ("2.220446049250313e-16", "5e-324", "1.7976931348623157e+308"),
         )
         self.assertEqual(level.default, "BIYOS_LEVEL_LOW")
         self.assertEqual(

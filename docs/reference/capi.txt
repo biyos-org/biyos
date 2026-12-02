@@ -205,6 +205,10 @@ value BIYOS_OPT_PIVOTTHRESHOLDU The id of `pivot_threshold_u`.
 value BIYOS_OPT_PIVOTTHRESHOLDSMALL The id of `pivot_threshold_small`.
 value BIYOS_OPT_PIVOTQUASIDEFINITEDELTA The id of `pivot_quasidefinite_delta`.
 value BIYOS_OPT_LINALGKERNEL The id of `linalg_kernel`.
+value BIYOS_OPT_LINALGREFINE The id of `linalg_refine`.
+value BIYOS_OPT_REFINETARGET The id of `refine_target`.
+value BIYOS_OPT_REFINERATIO The id of `refine_ratio`.
+value BIYOS_OPT_REFINECAP The id of `refine_cap`.
 since 0.1.0
 
 table Checking
