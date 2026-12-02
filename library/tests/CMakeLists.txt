@@ -39,6 +39,7 @@ biyos_add_test(test_core
     core/memory/test_room.cpp
     core/memory/test_slice.cpp
     core/memory/test_usage.cpp
+    core/numeric/test_finite.cpp
     core/numeric/test_identical.cpp
     core/numeric/test_numbers.cpp
     core/options/test_flags.cpp

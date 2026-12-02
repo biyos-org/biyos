@@ -1,6 +1,7 @@
 #include "linalg/factor/lapack.hpp"
 
 #include "core/numbers.hpp"
+#include "core/numeric/finite.hpp"
 #include "core/timing/timer.hpp"
 #include "linalg/dense/inertia.hpp"
 #include "linalg/dense/ldl.hpp"
@@ -39,11 +40,6 @@ symbolic::Statistics dense_statistics(Index n)
     const std::array nodes{
         symbolic::Node{.start = 0, .stop = n, .front = n, .parent = symbolic::kRoot}};
     return symbolic::statistics_of(nodes, counts, 0);
-}
-
-bool all_finite(std::span<const Real> values) noexcept
-{
-    return std::ranges::all_of(values, [](Real value) { return std::isfinite(value); });
 }
 
 }
