@@ -10,6 +10,7 @@
 #include "linalg/numeric/census.hpp"
 #include "linalg/numeric/entries.hpp"
 #include "linalg/numeric/pass.hpp"
+#include "linalg/numeric/split.hpp"
 #include "linalg/numeric/stack.hpp"
 #include "linalg/numeric/store.hpp"
 #include "linalg/numeric/sweep.hpp"
@@ -74,6 +75,7 @@ class Multifrontal final : public LinearSolver
     std::optional<symbolic::Tree> tree_;
     std::optional<symbolic::Children> children_;
     numeric::Entries entries_;
+    numeric::Split split_;
     numeric::Budget budget_;
     numeric::Store store_;
     numeric::Stack stack_;

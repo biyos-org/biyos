@@ -144,7 +144,7 @@ TEST(StoreTest, Second)
     EXPECT_EQ(store.factor(1).at(2, 1), front.at(2, 1));
     EXPECT_TRUE(std::ranges::equal(store.diagonal().main, std::vector<Real>{5.0, 5.0, 6.0}));
     EXPECT_TRUE(std::ranges::equal(store.diagonal().sizes, std::vector<Index>{1, 1, 1}));
-    store.clear();
+    store.clear(0);
     EXPECT_EQ(store.usage(0).values, Offset{0});
     EXPECT_EQ(store.usage(0).rows, Offset{0});
     EXPECT_EQ(store.position(), 0);
@@ -191,8 +191,8 @@ TEST(StoreTest, Join)
     EXPECT_TRUE(same(store.order(), {9, 7, 4}));
     EXPECT_TRUE(std::ranges::equal(store.diagonal().main, std::vector<Real>{5.0, 6.0, 5.0}));
     EXPECT_TRUE(std::ranges::equal(store.diagonal().sizes, std::vector<Index>{1, 1, 1}));
-    store.clear();
-    EXPECT_EQ(store.usage(0).values, Offset{0});
+    store.clear(1);
+    EXPECT_EQ(store.usage(0).values, Offset{6});
     EXPECT_EQ(store.usage(1).values, Offset{0});
     EXPECT_EQ(store.position(), 0);
 }

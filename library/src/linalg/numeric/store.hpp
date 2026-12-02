@@ -41,7 +41,7 @@ class Store
 {
   public:
     void reserve(std::span<const Shelf> shelves, Index size, Index nodes);
-    void clear() noexcept;
+    void clear(Index shelf) noexcept;
 
     Usage usage(Index shelf) const noexcept;
     Index position() const noexcept;

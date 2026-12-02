@@ -5,6 +5,7 @@
 #include "linalg/kernel/kernel.hpp"
 #include "linalg/numeric/budget.hpp"
 #include "linalg/numeric/entries.hpp"
+#include "linalg/numeric/split.hpp"
 #include "linalg/numeric/stack.hpp"
 #include "linalg/numeric/store.hpp"
 #include "linalg/numeric/tally.hpp"
@@ -31,6 +32,7 @@ struct Plan
     const symbolic::Tree &tree;
     const symbolic::Children &children;
     const Entries &entries;
+    const Split &split;
 };
 
 struct Input
@@ -46,7 +48,7 @@ struct Tools
     Kernel &kernel;
     Pivoting &pivoting;
     Store &store;
-    Stack &stack;
+    std::span<Stack> stacks;
     Scratch &scratch;
 };
 
@@ -61,7 +63,7 @@ struct Outcome
 class Pass
 {
   public:
-    Pass(const Plan &plan, const Input &input, const Tools &tools);
+    Pass(const Plan &plan, const Input &input, const Tools &tools, Index shelf);
 
     Outcome run(const Room &room);
 
@@ -73,6 +75,15 @@ class Pass
         Index delays;
     };
 
+    struct Cursor
+    {
+        Offset at;
+        Offset away;
+        Index owner;
+    };
+
+    Index join(Index task, Index node);
+    bool owns(Index node) const noexcept;
     const symbolic::Node &node_at(Index node) const noexcept;
     Frame frame_of(Index node) const noexcept;
     Room need_of(const Frame &frame) const noexcept;
@@ -82,6 +93,8 @@ class Pass
                   const Frame &frame,
                   std::span<const Index> variables,
                   Tile<Real> front) const;
+    std::span<const Index> map_of(Index node, Index child, const Frame &frame, Index offset) const;
+    Tile<const Real> block_of(Index child, Cursor &cursor) const;
     void extend(Index node, const Frame &frame, Offset base, Tile<Real> front);
     Signs signs_of(std::span<const Index> variables, Index summed);
     bool eliminate(Index node, const Frame &frame, Tally &tally);
@@ -89,6 +102,8 @@ class Pass
     Plan plan_;
     Input input_;
     Tools tools_;
+    Index shelf_;
+    Stack &stack_;
 };
 
 }

@@ -62,12 +62,10 @@ void Store::reserve(std::span<const Shelf> shelves, Index size, Index nodes)
     side_.reserve(shelves.size() > 1 ? size : 0);
 }
 
-void Store::clear() noexcept
+void Store::clear(Index shelf) noexcept
 {
-    for (Region &region : regions_)
-    {
-        region.at = region.start;
-    }
+    Region &region = regions_[to_size(shelf)];
+    region.at = region.start;
 }
 
 Usage Store::usage(Index shelf) const noexcept

@@ -164,7 +164,8 @@ void Multifrontal::do_analyse(const Pattern &pattern,
     {
         bricks_.scaling->prepare(n, pattern.entries());
     }
-    budget_ = numeric::budgets_of(*tree_, numeric::Split(tree_->nodes, kWhole)).back();
+    split_ = numeric::Split(tree_->nodes, kWhole);
+    budget_ = numeric::budgets_of(*tree_, split_).back();
     reserve(budget_.room());
     const numeric::Extent extent = numeric::extent_of(tree_->nodes, *children_);
     work_.reserve(n, padded(extent, tree_->slack, budget_.room().front), kPanel);
@@ -257,7 +258,10 @@ void Multifrontal::reserve(const numeric::Room &room)
 
 numeric::Outcome Multifrontal::pass(std::span<const Real> values)
 {
-    const numeric::Plan plan{.tree = *tree_, .children = *children_, .entries = entries_};
+    const numeric::Plan plan{.tree = *tree_,
+                             .children = *children_,
+                             .entries = entries_,
+                             .split = split_};
     const numeric::Input input{.values = values,
                                .scale = scale_,
                                .signs = signs_,
@@ -265,9 +269,9 @@ numeric::Outcome Multifrontal::pass(std::span<const Real> values)
     const numeric::Tools tools{.kernel = *bricks_.kernel,
                                .pivoting = *bricks_.pivoting,
                                .store = store_,
-                               .stack = stack_,
+                               .stacks = std::span(&stack_, 1),
                                .scratch = scratch_};
-    return numeric::Pass(plan, input, tools).run(budget_.room());
+    return numeric::Pass(plan, input, tools, split_.top()).run(budget_.room());
 }
 
 symbolic::Statistics Multifrontal::statistics_of(Report::Claim claim)

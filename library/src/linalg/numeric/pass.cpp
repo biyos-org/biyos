@@ -22,8 +22,6 @@ namespace biyos::linalg::numeric
 namespace
 {
 
-constexpr Index kShelf = 0;
-
 Index delayed_of(const Panel &panel) noexcept
 {
     return panel.summed - panel.count;
@@ -37,31 +35,59 @@ void Scratch::reserve(Index front)
     signs.assign(to_size(front), 0);
 }
 
-Pass::Pass(const Plan &plan, const Input &input, const Tools &tools)
-    : plan_(plan), input_(input), tools_(tools)
+Pass::Pass(const Plan &plan, const Input &input, const Tools &tools, Index shelf)
+    : plan_(plan), input_(input), tools_(tools), shelf_(shelf), stack_(tools.stacks[to_size(shelf)])
 {
 }
 
 Outcome Pass::run(const Room &room)
 {
-    tools_.store.clear();
-    tools_.stack.clear();
+    tools_.store.clear(shelf_);
+    stack_.clear();
     Tally tally;
-    const Index nodes = to_index(plan_.tree.nodes.size());
-    for (Index node = 0; node < nodes; ++node)
+    const std::span<const Index> nodes = plan_.split.shelf(shelf_);
+    const Index last = to_index(plan_.tree.nodes.size());
+    Index task = 0;
+    for (std::size_t k = 0; k < nodes.size(); ++k)
     {
+        const Index node = nodes[k];
+        task = join(task, node);
         const Frame frame = frame_of(node);
         const Room need = need_of(frame);
         if (!fits(need, room))
         {
-            return {.fits = false, .need = need, .node = node, .tally = tally};
+            return {.fits = false, .need = need, .node = to_index(k), .tally = tally};
         }
         if (!eliminate(node, frame, tally))
         {
-            break;
+            return {.fits = true, .need = {}, .node = to_index(nodes.size()), .tally = tally};
         }
     }
-    return {.fits = true, .need = {}, .node = nodes, .tally = tally};
+    join(task, last);
+    return {.fits = true, .need = {}, .node = to_index(nodes.size()), .tally = tally};
+}
+
+Index Pass::join(Index task, Index node)
+{
+    if (shelf_ != plan_.split.top())
+    {
+        return task;
+    }
+    for (; task < plan_.split.tasks(); ++task)
+    {
+        const std::span<const Index> nodes = plan_.split.shelf(task);
+        if (nodes.back() >= node)
+        {
+            break;
+        }
+        tools_.store.join(task, nodes);
+    }
+    return task;
+}
+
+bool Pass::owns(Index node) const noexcept
+{
+    return plan_.split.owner(node) == shelf_;
 }
 
 const symbolic::Node &Pass::node_at(Index node) const noexcept
@@ -83,10 +109,10 @@ Pass::Frame Pass::frame_of(Index node) const noexcept
 
 Room Pass::need_of(const Frame &frame) const noexcept
 {
-    const Usage usage = tools_.store.usage(kShelf);
+    const Usage usage = tools_.store.usage(shelf_);
     return {.values = usage.values + Offset{frame.front} * frame.summed,
             .rows = usage.rows + frame.front,
-            .stack = tools_.stack.top() + Stack::size_of(frame.front),
+            .stack = stack_.top() + Stack::size_of(frame.front),
             .front = frame.front};
 }
 
@@ -95,7 +121,10 @@ Offset Pass::incoming(Index node) const noexcept
     Offset held = 0;
     for (const Index child : plan_.children.of(node))
     {
-        held += Stack::size_of(tools_.store.panel(child).contribution());
+        if (owns(child))
+        {
+            held += Stack::size_of(tools_.store.panel(child).contribution());
+        }
     }
     return held;
 }
@@ -140,30 +169,52 @@ void Pass::assemble(Index node,
     }
 }
 
-void Pass::extend(Index node, const Frame &frame, Offset base, Tile<Real> front)
+std::span<const Index> Pass::map_of(Index node, Index child, const Frame &frame, Index offset) const
 {
     const Index columns = node_at(node).columns();
-    Index offset = columns;
-    Offset at = base;
+    const Panel &panel = tools_.store.panel(child);
+    const Index delayed = delayed_of(panel);
+    const Index size = panel.contribution();
+    const std::span<const Index> below = plan_.tree.fronts.map(child);
+    const std::span<Index> map = std::span(tools_.scratch.map).first(to_size(size));
+    for (Index q = 0; q < delayed; ++q)
+    {
+        map[to_size(q)] = offset + q;
+    }
+    for (Index q = delayed; q < size; ++q)
+    {
+        const Index m = below[to_size(q - delayed)];
+        map[to_size(q)] = m < columns ? m : m + frame.delays;
+    }
+    return map;
+}
+
+Tile<const Real> Pass::block_of(Index child, Cursor &cursor) const
+{
+    const Index size = tools_.store.panel(child).contribution();
+    const Offset length = Stack::size_of(size);
+    const Index owner = plan_.split.owner(child);
+    if (owner == shelf_)
+    {
+        const Offset at = cursor.at;
+        cursor.at += length;
+        return stack_.block(at, size);
+    }
+    const Offset away = owner == cursor.owner ? cursor.away : 0;
+    cursor.away = away + length;
+    cursor.owner = owner;
+    return tools_.stacks[to_size(owner)].block(away, size);
+}
+
+void Pass::extend(Index node, const Frame &frame, Offset base, Tile<Real> front)
+{
+    Index offset = node_at(node).columns();
+    Cursor cursor{.at = base, .away = 0, .owner = shelf_};
     for (const Index child : plan_.children.of(node))
     {
-        const Panel &panel = tools_.store.panel(child);
-        const Index delayed = delayed_of(panel);
-        const Index size = panel.contribution();
-        const std::span<const Index> below = plan_.tree.fronts.map(child);
-        const std::span<Index> map = std::span(tools_.scratch.map).first(to_size(size));
-        for (Index q = 0; q < delayed; ++q)
-        {
-            map[to_size(q)] = offset + q;
-        }
-        for (Index q = delayed; q < size; ++q)
-        {
-            const Index m = below[to_size(q - delayed)];
-            map[to_size(q)] = m < columns ? m : m + frame.delays;
-        }
-        tools_.kernel.extend_add(tools_.stack.block(at, size), map, front);
-        offset += delayed;
-        at += Stack::size_of(size);
+        const std::span<const Index> map = map_of(node, child, frame, offset);
+        tools_.kernel.extend_add(block_of(child, cursor), map, front);
+        offset += delayed_of(tools_.store.panel(child));
     }
 }
 
@@ -183,10 +234,10 @@ Signs Pass::signs_of(std::span<const Index> variables, Index summed)
 
 bool Pass::eliminate(Index node, const Frame &frame, Tally &tally)
 {
-    const Offset base = tools_.stack.top() - incoming(node);
-    const std::span<Index> variables = tools_.store.open(kShelf, node, frame.front, frame.summed);
+    const Offset base = stack_.top() - incoming(node);
+    const std::span<Index> variables = tools_.store.open(shelf_, node, frame.front, frame.summed);
     gather(node, variables);
-    const Tile<Real> front = tools_.stack.open(frame.front);
+    const Tile<Real> front = stack_.open(frame.front);
     assemble(node, frame, variables, front);
     extend(node, frame, base, front);
     const Elimination elimination =
@@ -204,7 +255,7 @@ bool Pass::eliminate(Index node, const Frame &frame, Tally &tally)
     }
     tools_.store.keep(node, elimination, front);
     const Index size = frame.front - elimination.count;
-    tools_.stack.settle(base, front.part(elimination.count, elimination.count, {size, size}));
+    stack_.settle(base, front.part(elimination.count, elimination.count, {size, size}));
     return true;
 }
 
