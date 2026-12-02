@@ -265,7 +265,7 @@ TEST(BudgetTest, Large)
 TEST(BudgetTest, Shelves)
 {
     const Tree tree = star(0.0);
-    const Split split(tree.nodes, 240);
+    const Split split(tree.nodes, 30);
     ASSERT_EQ(split.tasks(), kLeaves / 2);
     const std::vector<Budget> budgets = budgets_of(tree, split);
     ASSERT_EQ(budgets.size(), to_size(split.top()) + 1);

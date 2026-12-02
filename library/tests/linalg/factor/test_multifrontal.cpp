@@ -127,6 +127,7 @@ constexpr Index kBroad = 300;
 constexpr Offset kWhole = (std::numeric_limits<Offset>::max)();
 constexpr Index kTwigs = 8;
 constexpr Index kStem = 2;
+constexpr Offset kSlices = 5;
 
 struct Recipe
 {
@@ -907,7 +908,8 @@ TEST_F(MultifrontalTest, Narrow)
     const Matrix a = twigs(kTwigs, kWidth, kStem);
     const Recipe recipe{.amd = false, .nemin = 1, .slack = 0.0};
     Recipe shelved = recipe;
-    shelved.grain = flops_of({.start = 0, .stop = kWidth, .front = kWidth + kStem, .parent = 0});
+    shelved.grain =
+        flops_of({.start = 0, .stop = kWidth, .front = kWidth + kStem, .parent = 0}) / kSlices;
     expect_same(recipe, shelved, a, {});
     const auto solver = made(shelved);
     const Offset leaf = Offset{kWidth + kStem} * (kWidth + kStem);

@@ -8,6 +8,7 @@
 
 #include <algorithm>
 #include <cstddef>
+#include <limits>
 #include <span>
 #include <vector>
 
@@ -21,6 +22,7 @@ using symbolic::kRoot;
 using symbolic::saturated_sum;
 
 constexpr Offset kParts = 256;
+constexpr Offset kRoom = 8;
 
 struct Subtrees
 {
@@ -102,11 +104,18 @@ std::vector<Group> groups_of(std::span<const symbolic::Node> nodes,
     return groups;
 }
 
+Offset limit_of(Offset grain, Offset total) noexcept
+{
+    constexpr Offset kMost = (std::numeric_limits<Offset>::max)();
+    const Offset room = grain > kMost / kRoom ? kMost : grain * kRoom;
+    return (std::max)(room, total / kParts);
+}
+
 std::vector<Group> tasks_of(std::span<const symbolic::Node> nodes, Offset grain)
 {
     const Subtrees subtrees = subtrees_of(nodes);
     const Offset total = total_of(nodes, subtrees);
-    const Offset limit = (std::max)(grain, total / kParts);
+    const Offset limit = limit_of(grain, total);
     if (total <= limit)
     {
         return {};
