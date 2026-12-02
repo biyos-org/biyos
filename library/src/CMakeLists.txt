@@ -153,6 +153,7 @@ add_library(biyos_internal STATIC
     linalg/factor/lapack.cpp
     linalg/factor/multifrontal.cpp
     linalg/front/step.cpp
+    linalg/kernel/blas.cpp
     linalg/kernel/kernel.cpp
     linalg/kernel/native.cpp
     linalg/numeric/budget.cpp

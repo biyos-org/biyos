@@ -160,4 +160,37 @@ void Kernel::scatter_add(Tile<const Real> from, Rows rows, Tile<Real> to)
     do_scatter_add(from, rows, to);
 }
 
+void Kernel::Unchecked::divide_rows(Kernel &kernel, Tile<Real> tile, const Diagonal &d)
+{
+    kernel.do_divide_rows(tile, d);
+}
+
+void Kernel::Unchecked::divide_columns(Kernel &kernel, Tile<Real> tile, const Diagonal &d)
+{
+    kernel.do_divide_columns(tile, d);
+}
+
+void Kernel::Unchecked::extend_add(Kernel &kernel,
+                                   Tile<const Real> child,
+                                   Rows map,
+                                   Tile<Real> parent)
+{
+    kernel.do_extend_add(child, map, parent);
+}
+
+void Kernel::Unchecked::gather(Kernel &kernel, Tile<const Real> from, Rows rows, Tile<Real> to)
+{
+    kernel.do_gather(from, rows, to);
+}
+
+void Kernel::Unchecked::scatter(Kernel &kernel, Tile<const Real> from, Rows rows, Tile<Real> to)
+{
+    kernel.do_scatter(from, rows, to);
+}
+
+void Kernel::Unchecked::scatter_add(Kernel &kernel, Tile<const Real> from, Rows rows, Tile<Real> to)
+{
+    kernel.do_scatter_add(from, rows, to);
+}
+
 }

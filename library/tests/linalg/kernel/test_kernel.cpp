@@ -6,6 +6,7 @@
 #include "draws.hpp"
 #include "environment.hpp"
 #include "linalg/dense/tile.hpp"
+#include "linalg/kernel/blas.hpp"
 #include "linalg/kernel/kernel.hpp"
 #include "linalg/kernel/native.hpp"
 #include "linalg/sparse/block.hpp"
@@ -33,6 +34,7 @@ using biyos::Index;
 using biyos::Lookup;
 using biyos::Real;
 using biyos::Tolerances;
+using biyos::linalg::Blas;
 using biyos::linalg::Block;
 using biyos::linalg::Diagonal;
 using biyos::linalg::Kernel;
@@ -88,6 +90,8 @@ constexpr Product kProducts[] = {
     {{3, 2}, 0},
     {{7, 7}, 7},
     {{9, 4}, 6},
+    {{150, 140}, 20},
+    {{128, 128}, 3},
 };
 
 constexpr Product kWide = {{0, 3}, 2};
@@ -119,6 +123,7 @@ constexpr Triangle kTriangles[] = {
     {4, 2, 0},
     {1, 1, 1},
     {7, 7, 3},
+    {40, 36, 3},
 };
 
 constexpr Index kFront = 9;
@@ -152,11 +157,20 @@ std::unique_ptr<Kernel> make_native()
     return std::make_unique<Native>();
 }
 
+std::unique_ptr<Kernel> make_blas()
+{
+    return std::make_unique<Blas>(make_native());
+}
+
 const Subject kSubjects[] = {
     {.name = "native",
      .make = make_native,
      .capabilities = {.invariant = true, .repeatable = true},
      .exact = true},
+    {.name = "blas",
+     .make = make_blas,
+     .capabilities = {.invariant = false, .repeatable = true},
+     .exact = false},
 };
 
 std::string name_of(const testing::TestParamInfo<Subject> &info)
@@ -589,4 +603,10 @@ TEST(KernelRegistryTest, Selected)
     EXPECT_TRUE(env->registry().options<Kernel>("native").empty());
     const auto brick = env->registry().select<Kernel>(Lookup(env->options()));
     EXPECT_NE(dynamic_cast<Native *>(brick.get()), nullptr);
+}
+
+TEST(BlasTest, NoNative)
+{
+    EXPECT_EQ(refusal([] { Blas blas(nullptr); }),
+              "invalid argument: kernel: blas: no native kernel");
 }
