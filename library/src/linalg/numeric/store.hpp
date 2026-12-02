@@ -20,6 +20,8 @@ struct Panel
     Index summed;
     Index count;
     Index position;
+
+    Index contribution() const noexcept { return front - count; }
 };
 
 class Store
