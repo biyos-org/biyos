@@ -40,9 +40,9 @@ std::size_t start_of(std::span<const Offset> ends, std::size_t function)
 }
 
 template <typename Term>
-std::span<const Term> held_by(std::span<const Offset> ends,
-                              std::span<const Term> terms,
-                              std::size_t function)
+std::span<const Term> held_terms(std::span<const Offset> ends,
+                                 std::span<const Term> terms,
+                                 std::size_t function)
 {
     const std::size_t begin = start_of(ends, function);
     const auto end = to_size(ends[function]);
@@ -124,7 +124,8 @@ void shift_ends(std::span<Offset> ends, std::size_t from, std::size_t upto, std:
     }
 }
 
-template <typename Term> std::size_t added_by(std::span<const Insertion<Term>> insertions) noexcept
+template <typename Term>
+std::size_t total_added(std::span<const Insertion<Term>> insertions) noexcept
 {
     std::size_t shift = 0;
     for (const Insertion<Term> &insertion : insertions)
@@ -139,7 +140,7 @@ void insert(std::vector<Offset> &ends,
             std::vector<Term> &terms,
             std::span<const Insertion<Term>> insertions) noexcept
 {
-    std::size_t shift = added_by(insertions);
+    std::size_t shift = total_added(insertions);
     std::size_t tail = terms.size();
     terms.resize(tail + shift);
     std::size_t upto = ends.size();
@@ -174,7 +175,7 @@ Merge<Term>::Merge(std::vector<Offset> &ends,
     for (const Addition<Term> &addition : additions)
     {
         const auto function = to_size(addition.function);
-        const std::size_t added = new_terms(addition, held_by<Term>(ends, terms, function));
+        const std::size_t added = new_terms(addition, held_terms<Term>(ends, terms, function));
         insertions_.push_back(Insertion<Term>{
             .function = function,
             .terms = addition.terms,
@@ -182,7 +183,7 @@ Merge<Term>::Merge(std::vector<Offset> &ends,
         });
     }
     std::ranges::sort(insertions_, {}, function_of<Term>);
-    reserve_more(terms_, added_by<Term>(insertions_));
+    reserve_more(terms_, total_added<Term>(insertions_));
 }
 
 template <typename Term> void Merge<Term>::apply() noexcept

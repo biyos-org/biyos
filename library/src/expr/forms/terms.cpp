@@ -29,7 +29,7 @@ void order_pair(QuadraticTerm &term) noexcept
     }
 }
 
-template <typename Term, typename Order> void add_by(std::vector<Term> &terms, Order order)
+template <typename Term, typename Order> void add_sorted(std::vector<Term> &terms, Order order)
 {
     std::stable_sort(terms.begin(), terms.end(), order);
     std::size_t n = 0;
@@ -49,7 +49,7 @@ template <typename Term, typename Order> void add_by(std::vector<Term> &terms, O
 
 void add_alike(std::vector<LinearTerm> &terms)
 {
-    add_by(terms, linear_order);
+    add_sorted(terms, linear_order);
 }
 
 void add_alike(std::vector<QuadraticTerm> &terms)
@@ -58,7 +58,7 @@ void add_alike(std::vector<QuadraticTerm> &terms)
     {
         order_pair(term);
     }
-    add_by(terms, pair_order);
+    add_sorted(terms, pair_order);
 }
 
 }

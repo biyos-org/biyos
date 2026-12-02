@@ -70,8 +70,8 @@ def recorded(seen, function, *arguments):
     return function(*arguments)
 
 
-def transposed(by_function, pos, n):
-    starts, variables, values = by_function
+def transposed(rows, pos, n):
+    starts, variables, values = rows
     found = [[] for _ in range(n)]
     for fun in range(len(starts) - 1):
         for k in range(starts[fun], starts[fun + 1]):
@@ -238,13 +238,13 @@ def test_numbers(model):
     assert terms(model) == SORTED
 
 
-def test_by_variable(model):
+def test_columns(model):
     assert indexed(model.getclinterm()) == spread(HELD_VARS)
     model.addlinterm(*ADDED)
     assert indexed(model.getclinterm()) == spread(MERGED_VARS)
 
 
-def test_by_function(model):
+def test_rows(model):
     assert indexed(model.getrlinterm()) == spread(SORTED, 0, 0)
     assert indexed(model.getrlinterm([2, 0, 2])) == (
         [2, 2, 0, 0, 0, 2, 2],
@@ -284,13 +284,13 @@ def test_transpose(env):
                 added = random_terms(draw, n_vars, len(fun))
                 owners, var, coef = spread(added, 0, 0)
                 model.addlinterm([fun[j] for j in owners], var, coef)
-            by_function = terms(model)
-            whole = transposed(by_function, 0, n_vars)
+            rows = terms(model)
+            whole = transposed(rows, 0, n_vars)
             assert indexed(model.getclinterm()) == spread(whole)
-            assert indexed(model.getrlinterm()) == spread(by_function, 0, 0)
+            assert indexed(model.getrlinterm()) == spread(rows, 0, 0)
             pos = draw.randint(0, n_vars)
             n = draw.randint(0, n_vars - pos)
-            part = transposed(by_function, pos, n)
+            part = transposed(rows, pos, n)
             found = indexed(model.getclinterm(range(pos, pos + n)))
             assert found == spread(part, pos)
             expect_lists(draw, model, "rlinterm", n_funs)

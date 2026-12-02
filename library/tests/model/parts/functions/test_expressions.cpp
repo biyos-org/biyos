@@ -207,7 +207,7 @@ std::vector<Offset> children_of(const Model &model, Offset node)
 
 }
 
-TEST(ExpressionTest, NodeByNode)
+TEST(ExpressionTest, Nodes)
 {
     Model model = with_variables(2);
     const Offset x = model.add_variable_node(0);

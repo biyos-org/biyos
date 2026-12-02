@@ -92,7 +92,7 @@ Room Pass::need_of(const Frame &frame) const noexcept
             .front = frame.front};
 }
 
-Offset Pass::held_by(Index node) const noexcept
+Offset Pass::incoming(Index node) const noexcept
 {
     Offset held = 0;
     for (const Index child : plan_.children.of(node))
@@ -185,7 +185,7 @@ Signs Pass::signs_of(std::span<const Index> variables, Index summed)
 
 bool Pass::eliminate(Index node, const Frame &frame, Tally &tally)
 {
-    const Offset base = tools_.stack.top() - held_by(node);
+    const Offset base = tools_.stack.top() - incoming(node);
     const std::span<Index> variables = tools_.store.open(node, frame.front, frame.summed);
     gather(node, variables);
     const Tile<Real> front = tools_.stack.open(frame.front);

@@ -624,7 +624,7 @@ std::vector<Index> payloads(const Graph &graph)
     return found;
 }
 
-std::string held_by(Model &model, const Indices &indices)
+std::string refusal(Model &model, const Indices &indices)
 {
     const Model before = model;
     const std::string message = failure([&] { model.delete_variables(indices); }, ErrorKind::InUse);
@@ -700,8 +700,8 @@ void expect_held(const Use &use)
     SCOPED_TRACE(use.user);
     Model model = held(use);
     const std::string wanted = "in use: variable 2: used by " + std::string(use.user) + " 1";
-    EXPECT_EQ(held_by(model, {2}), wanted);
-    EXPECT_EQ(held_by(model, {1, 2}), wanted);
+    EXPECT_EQ(refusal(model, {2}), wanted);
+    EXPECT_EQ(refusal(model, {1, 2}), wanted);
 }
 
 }
@@ -840,9 +840,9 @@ TEST(DeleteTest, VariableUses)
         expect_held(use);
     }
     Model model = built(spaced());
-    EXPECT_EQ(held_by(model, {4}), "in use: variable 4: used by node 0");
+    EXPECT_EQ(refusal(model, {4}), "in use: variable 4: used by node 0");
     model.clear_functions(Indices{2});
-    EXPECT_EQ(held_by(model, {4}), "in use: variable 4: used by node 0");
+    EXPECT_EQ(refusal(model, {4}), "in use: variable 4: used by node 0");
 }
 
 TEST(DeleteTest, SplitNode)
@@ -854,15 +854,15 @@ TEST(DeleteTest, SplitNode)
     model.attach_expressions(std::vector<Index>{1}, std::vector<Offset>{scaled});
     ASSERT_EQ(model.linear_terms(1, 2).size(), 2U);
     EXPECT_EQ(model.linear_terms(1, 2).front().variable, 0);
-    EXPECT_EQ(held_by(model, {0}), "in use: variable 0: used by node 4");
+    EXPECT_EQ(refusal(model, {0}), "in use: variable 0: used by node 4");
 }
 
 TEST(DeleteTest, VariableCallbacks)
 {
     Model model = built(spaced());
     model.add_callback(std::array<Index, 1>{1}, nullptr);
-    EXPECT_EQ(held_by(model, {3, 1}), "in use: variable 1: used by callback 0");
-    EXPECT_EQ(held_by(model, {3}), "in use: variable 3: used by callback 0");
+    EXPECT_EQ(refusal(model, {3, 1}), "in use: variable 1: used by callback 0");
+    EXPECT_EQ(refusal(model, {3}), "in use: variable 3: used by callback 0");
     const Model before = model;
     EXPECT_EQ(model.delete_variables(Indices{}), (Map{0, 1, 2, 3, 4}));
     EXPECT_EQ(difference(model, before), "");
@@ -888,9 +888,9 @@ TEST(DeleteTest, VariableListed)
     Model model = built(spaced());
     add_listed(model,
                {.variables = {4, 1}, .columns = {4, 1}, .firsts = {1, 4}, .seconds = {4, 4}});
-    EXPECT_EQ(held_by(model, {3, 1}), "in use: variable 1: used by callback 0");
+    EXPECT_EQ(refusal(model, {3, 1}), "in use: variable 1: used by callback 0");
     model.add_callback(std::array<Index, 1>{0}, nullptr);
-    EXPECT_EQ(held_by(model, {3}), "in use: variable 3: used by callback 1");
+    EXPECT_EQ(refusal(model, {3}), "in use: variable 3: used by callback 1");
 }
 
 TEST(DeleteTest, VariableChecks)

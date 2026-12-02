@@ -35,11 +35,11 @@ namespace biyos
 using evaluation::Entries;
 using evaluation::entries_of;
 using evaluation::evaluate;
+using evaluation::inputs_of;
 using evaluation::layout_of;
 using evaluation::linear_of;
 using evaluation::Part;
 using evaluation::Program;
-using evaluation::read_by;
 using evaluation::require;
 using evaluation::widest;
 
@@ -164,9 +164,9 @@ Request Evaluation::request(Index callback, const Point &point) noexcept
         .session = stream_.session(),
         .callback = callback,
         .thread = 0,
-        .x = read_by(held, point.x, point_),
+        .x = inputs_of(held, point.x, point_),
         .w = point.w,
-        .v = read_by(held, point.v, direction_),
+        .v = inputs_of(held, point.v, direction_),
     };
 }
 

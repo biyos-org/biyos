@@ -51,7 +51,7 @@ struct Linear
     std::vector<LinearTerm> terms;
 };
 
-struct ByVariable
+struct Columns
 {
     std::vector<Offset> starts;
     std::vector<Index> functions;
@@ -142,9 +142,9 @@ std::string term_refusal(Model &model, const Linear &linear)
     return refusal([&] { add_terms(model, linear); });
 }
 
-ByVariable read_variables(const Model &model, Index start, Index stop)
+Columns read_variables(const Model &model, Index start, Index stop)
 {
-    ByVariable read{.starts = variable_starts(model, start, stop), .functions = {}, .values = {}};
+    Columns read{.starts = variable_starts(model, start, stop), .functions = {}, .values = {}};
     const auto total = static_cast<std::size_t>(read.starts.back());
     read.functions.assign(total, -1);
     read.values.assign(total, kNan);
@@ -152,7 +152,7 @@ ByVariable read_variables(const Model &model, Index start, Index stop)
     return read;
 }
 
-void expect_variables(const ByVariable &found, const ByVariable &wanted)
+void expect_variables(const Columns &found, const Columns &wanted)
 {
     EXPECT_EQ(found.starts, wanted.starts);
     EXPECT_EQ(found.functions, wanted.functions);
@@ -533,7 +533,7 @@ TEST(FunctionTest, VariableTerms)
 {
     Model model = with_terms();
     add_terms(model, terms_of(1, {{3, 4.0}, {1, -1.0}}));
-    const ByVariable wanted{
+    const Columns wanted{
         .starts = {0, 0, 2, 3, 5},
         .functions = {0, 1, 2, 0, 1},
         .values = {1.0, -1.0, 3.0, 2.0, 4.0},
@@ -545,18 +545,16 @@ TEST(FunctionTest, VariableRange)
 {
     Model model = with_terms();
     add_terms(model, terms_of(1, {{3, 4.0}, {1, -1.0}}));
-    const ByVariable middle{.starts = {0, 2, 3},
-                            .functions = {0, 1, 2},
-                            .values = {1.0, -1.0, 3.0}};
+    const Columns middle{.starts = {0, 2, 3}, .functions = {0, 1, 2}, .values = {1.0, -1.0, 3.0}};
     expect_variables(read_variables(model, 1, 3), middle);
-    const ByVariable last{.starts = {0, 2}, .functions = {0, 1}, .values = {2.0, 4.0}};
+    const Columns last{.starts = {0, 2}, .functions = {0, 1}, .values = {2.0, 4.0}};
     expect_variables(read_variables(model, 3, 4), last);
     expect_variables(read_variables(model, 0, 1),
-                     ByVariable{.starts = {0, 0}, .functions = {}, .values = {}});
+                     Columns{.starts = {0, 0}, .functions = {}, .values = {}});
     expect_variables(read_variables(model, 4, 4),
-                     ByVariable{.starts = {0}, .functions = {}, .values = {}});
+                     Columns{.starts = {0}, .functions = {}, .values = {}});
     expect_variables(read_variables(with_variables(0), 0, 0),
-                     ByVariable{.starts = {0}, .functions = {}, .values = {}});
+                     Columns{.starts = {0}, .functions = {}, .values = {}});
 }
 
 TEST(FunctionTest, VariableRefused)

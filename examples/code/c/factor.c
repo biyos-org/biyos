@@ -103,7 +103,7 @@ static const BIYOS_factor table = {
     NULL,
 };
 
-static int by_hand(void)
+static int run_table(void)
 {
     const BIYOS_offset cnt[] = {1, 1};
     const BIYOS_index row[] = {0, 1};
@@ -143,7 +143,8 @@ int main(void)
 {
     BIYOS_env *env = NULL;
     int done = BIYOS_newenv(&env) == BIYOS_OK && select_diagonal(env) &&
-               by_hand() && BIYOS_delenvfactor(env, "diagonal") == BIYOS_OK;
+               run_table() &&
+               BIYOS_delenvfactor(env, "diagonal") == BIYOS_OK;
     BIYOS_freeenv(env);
     return done ? 0 : 1;
 }

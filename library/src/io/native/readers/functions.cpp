@@ -28,10 +28,10 @@ template <typename Term> struct Grouped
     std::vector<Term> terms;
 };
 
-template <typename Term> Grouped<Term> grouped(const Terms<Term> &by_function)
+template <typename Term> Grouped<Term> grouped(const Terms<Term> &rows)
 {
     Grouped<Term> found;
-    for (const auto &[function, terms] : by_function)
+    for (const auto &[function, terms] : rows)
     {
         found.functions.push_back(function);
         found.terms.insert(found.terms.end(), terms.begin(), terms.end());

@@ -102,7 +102,7 @@ bool bounded(const Pair &pair, Real column, Real row, const Pivoting::Settings &
            limited(second, determinant, settings.u);
 }
 
-bool two_by_two(Tile<const Real> a, Index k, Index c, Index r, const Pivoting::Settings &settings)
+bool accepts_pair(Tile<const Real> a, Index k, Index c, Index r, const Pivoting::Settings &settings)
 {
     const Real diagonal = a.at(c, c);
     const Real other = a.at(r, r);
@@ -133,7 +133,7 @@ Choice tried(Tile<const Real> a, Index k, Index p, Index c, const Pivoting::Sett
         return {.pivot = Pivot::One, .column = c, .partner = kNone};
     }
     const Index r = partner_of(a, k, p, c);
-    if (r != kNone && two_by_two(a, k, c, r, settings))
+    if (r != kNone && accepts_pair(a, k, c, r, settings))
     {
         return {.pivot = Pivot::Two, .column = c, .partner = r};
     }

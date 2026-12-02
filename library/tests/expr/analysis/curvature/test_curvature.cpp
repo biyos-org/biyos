@@ -246,7 +246,7 @@ void expect_held(const Shapes &shapes, const Graph &graph, Offset node)
     }
 }
 
-Curvature undecided_by(Curvature (*rule)(Interval, std::span<Argument>))
+Curvature opaque(Curvature (*rule)(Interval, std::span<Argument>))
 {
     std::array<Argument, 3> arguments{};
     arguments.fill(Argument{.monotonicity = Monotonicity::Constant});
@@ -583,8 +583,8 @@ TEST(CurvatureTest, Taken)
 
 TEST(CurvatureTest, Undecided)
 {
-    EXPECT_EQ(undecided_by(biyos::condition_curvature), kNeither);
-    EXPECT_EQ(undecided_by(biyos::branch_curvature), kNeither);
+    EXPECT_EQ(opaque(biyos::condition_curvature), kNeither);
+    EXPECT_EQ(opaque(biyos::branch_curvature), kNeither);
 }
 
 TEST(CurvatureTest, DecidedSampled)
