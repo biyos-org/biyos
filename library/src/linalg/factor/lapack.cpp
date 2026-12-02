@@ -63,7 +63,8 @@ LinearSolver::Capabilities Lapack::capabilities() const noexcept
             .mixed_precision = false,
             .gpu = false,
             .out_of_core = false,
-            .low_rank = false};
+            .low_rank = false,
+            .partial = true};
 }
 
 void Lapack::do_analyse(const Pattern &pattern, const Hints &, Report &report, Timing)

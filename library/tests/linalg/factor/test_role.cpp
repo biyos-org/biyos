@@ -47,11 +47,16 @@ constexpr Index kPanel = LinearSolver::kPanel;
 
 using Capabilities = LinearSolver::Capabilities;
 
-constexpr Capabilities kNone{};
+Capabilities partial()
+{
+    Capabilities capabilities{};
+    capabilities.partial = true;
+    return capabilities;
+}
 
 Capabilities sparse_side()
 {
-    Capabilities capabilities{};
+    Capabilities capabilities = partial();
     capabilities.sparse_side = true;
     return capabilities;
 }
@@ -59,7 +64,7 @@ Capabilities sparse_side()
 class Recorder : public LinearSolver
 {
   public:
-    explicit Recorder(Capabilities offered = kNone) : offered_(offered) {}
+    explicit Recorder(Capabilities offered = partial()) : offered_(offered) {}
 
     Capabilities capabilities() const noexcept override { return offered_; }
 
@@ -476,6 +481,20 @@ TEST_F(RoleTest, Refused)
     EXPECT_EQ(failure([&] { solve_sparse(fresh, {rows, values}, rows, solution); },
                       ErrorKind::Unsupported),
               "unsupported: solve: sparse right side needs sparse_side");
+}
+
+TEST_F(RoleTest, Whole)
+{
+    Recorder solver(Capabilities{});
+    factored(solver);
+    Block block(kSize, 1);
+    for (const Part part : {Part::Lower, Part::Diagonal, Part::Upper, Part::DiagonalUpper})
+    {
+        EXPECT_EQ(failure([&] { solve(solver, part, block); }, ErrorKind::Unsupported),
+                  "unsupported: solve: partial solve needs partial");
+    }
+    solve(solver, Part::All, block);
+    EXPECT_EQ(solver.parts, (std::vector<Part>{Part::All}));
 }
 
 TEST_F(RoleTest, Sparse)

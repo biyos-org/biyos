@@ -241,6 +241,10 @@ TEST_P(SolverTest, Families)
 TEST_P(SolverTest, Parts)
 {
     const auto solver = made();
+    if (!solver->capabilities().partial)
+    {
+        return;
+    }
     for (std::uint64_t seed = 1; seed <= kSeeds; ++seed)
     {
         for (const System &system : family(seed))
@@ -274,8 +278,11 @@ TEST_P(SolverTest, Singular)
         EXPECT_TRUE(std::ranges::is_sorted(report.zeros));
         EXPECT_EQ(std::ranges::adjacent_find(report.zeros), report.zeros.end());
         const Block b = sides(n, 1);
-        EXPECT_EQ(solved(*solver, Part::Lower, b).columns(), 1);
-        EXPECT_EQ(solved(*solver, Part::Upper, b).columns(), 1);
+        if (solver->capabilities().partial)
+        {
+            EXPECT_EQ(solved(*solver, Part::Lower, b).columns(), 1);
+            EXPECT_EQ(solved(*solver, Part::Upper, b).columns(), 1);
+        }
     }
 }
 
@@ -351,6 +358,19 @@ TEST_P(SolverTest, Refused)
     std::vector<Real> solution(1);
     EXPECT_EQ(failure([&] { solved_sparse(*solver, rows, solution); }, ErrorKind::Unsupported),
               "unsupported: solve: sparse right side needs sparse_side");
+}
+
+TEST_P(SolverTest, Whole)
+{
+    const auto solver = made();
+    factored(*solver, diagonal({1.0, 2.0}));
+    if (solver->capabilities().partial)
+    {
+        return;
+    }
+    const Block b = sides(2, 1);
+    EXPECT_EQ(failure([&] { solved(*solver, Part::Lower, b); }, ErrorKind::Unsupported),
+              "unsupported: solve: partial solve needs partial");
 }
 
 TEST_P(SolverTest, Empty)

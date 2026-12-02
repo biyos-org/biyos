@@ -162,6 +162,10 @@ const Report &LinearSolver::factor(std::span<const Real> values, Timing timing)
 void LinearSolver::solve(Part part, Block &block, Timing timing)
 {
     const Timer timer(timing.stream, timing.tree, "linalg", "solve");
+    if (part != Part::All && !capabilities().partial)
+    {
+        throw Error(ErrorKind::Unsupported, "solve", "partial solve needs partial");
+    }
     check_factored("solve");
     if (block.rows() != size_)
     {

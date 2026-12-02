@@ -101,7 +101,8 @@ LinearSolver::Capabilities Multifrontal::capabilities() const noexcept
             .mixed_precision = false,
             .gpu = false,
             .out_of_core = false,
-            .low_rank = false};
+            .low_rank = false,
+            .partial = false};
 }
 
 const numeric::Store &Multifrontal::factors() const noexcept

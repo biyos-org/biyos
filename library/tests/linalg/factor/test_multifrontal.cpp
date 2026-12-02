@@ -291,6 +291,7 @@ TEST_F(MultifrontalTest, Capabilities)
     EXPECT_FALSE(claimed.gpu);
     EXPECT_FALSE(claimed.out_of_core);
     EXPECT_FALSE(claimed.low_rank);
+    EXPECT_FALSE(claimed.partial);
     EXPECT_TRUE(made({.quasidefinite = true})->capabilities().quasidefinite);
 }
 
