@@ -25,6 +25,7 @@ using biyos::capi::guarded;
 using biyos::capi::handle_of;
 using biyos::capi::length;
 using biyos::capi::listed;
+using biyos::capi::pointer_of;
 using biyos::capi::require;
 using biyos::capi::writable;
 using biyos::capi::write_array;
@@ -32,11 +33,6 @@ using biyos::capi::write_value;
 
 namespace
 {
-
-const BIYOS_real *start_of(std::span<const Real> values) noexcept
-{
-    return values.empty() ? nullptr : values.data();
-}
 
 struct Caller
 {
@@ -49,9 +45,9 @@ struct Caller
             .mdl = handle_of(request.session),
             .cb = request.callback,
             .thread = request.thread,
-            .x = start_of(request.x),
-            .w = start_of(request.w),
-            .v = start_of(request.v),
+            .x = pointer_of(request.x),
+            .w = pointer_of(request.w),
+            .v = pointer_of(request.v),
         };
         return function(&view, out.data(), data);
     }
