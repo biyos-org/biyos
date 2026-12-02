@@ -9,6 +9,7 @@ LIMITS = {
     "kInfinity": "infinity",
     "kTiniest": "5e-324",
     "kLargest": "1.7976931348623157e+308",
+    "kEpsilon": "2.220446049250313e-16",
 }
 RULE = re.compile(r"struct (\w+)Rule\s*\{(.*?)\};", re.S)
 MEMBER = re.compile(r"\b(lower|upper) = ([^;]+);")

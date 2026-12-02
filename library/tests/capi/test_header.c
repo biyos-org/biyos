@@ -70,7 +70,8 @@ extern char request_end[sizeof(BIYOS_cbreq) == 5 * sizeof(void *) + 8 ? 1 : -1];
     BIYOS_OPT_SCALERUIZSWEEPS != 16 || BIYOS_OPT_SCALERUIZTOL != 17 ||                             \
     BIYOS_OPT_LINALGFACTOR != 18 || BIYOS_OPT_PIVOTTHRESHOLDU != 19 ||                             \
     BIYOS_OPT_PIVOTTHRESHOLDSMALL != 20 || BIYOS_OPT_PIVOTQUASIDEFINITEDELTA != 21 ||              \
-    BIYOS_OPT_LINALGKERNEL != 22
+    BIYOS_OPT_LINALGKERNEL != 22 || BIYOS_OPT_LINALGREFINE != 23 ||                                \
+    BIYOS_OPT_REFINETARGET != 24 || BIYOS_OPT_REFINERATIO != 25 || BIYOS_OPT_REFINECAP != 26
 #error "a public option id changed"
 #endif
 #if BIYOS_OPTKND_BOOL != 1 || BIYOS_OPTKND_INT != 2 || BIYOS_OPTKND_DBL != 3 ||                    \

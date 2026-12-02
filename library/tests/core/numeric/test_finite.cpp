@@ -1,0 +1,56 @@
+#include "core/numeric/finite.hpp"
+
+#include "core/numbers.hpp"
+
+#include <gtest/gtest.h>
+
+#include <limits>
+#include <vector>
+
+using biyos::all_finite;
+using biyos::first_nonfinite;
+using biyos::Real;
+
+namespace
+{
+
+constexpr Real kInfinity = std::numeric_limits<Real>::infinity();
+constexpr Real kNan = std::numeric_limits<Real>::quiet_NaN();
+
+}
+
+TEST(FiniteTest, Empty)
+{
+    EXPECT_EQ(first_nonfinite({}), 0U);
+    EXPECT_TRUE(all_finite({}));
+}
+
+TEST(FiniteTest, Finite)
+{
+    const std::vector<Real> values{1.0, -0.0, (std::numeric_limits<Real>::max)(), 0x1p-1074};
+    EXPECT_EQ(first_nonfinite(values), 4U);
+    EXPECT_TRUE(all_finite(values));
+}
+
+TEST(FiniteTest, First)
+{
+    for (const Real bad : {kInfinity, -kInfinity, kNan})
+    {
+        const std::vector<Real> values{1.0, bad, 2.0, bad};
+        EXPECT_EQ(first_nonfinite(values), 1U);
+        EXPECT_FALSE(all_finite(values));
+    }
+}
+
+TEST(FiniteTest, Front)
+{
+    const std::vector<Real> values{kNan, 1.0, kInfinity};
+    EXPECT_EQ(first_nonfinite(values), 0U);
+}
+
+TEST(FiniteTest, Last)
+{
+    const std::vector<Real> values{1.0, 2.0, kNan};
+    EXPECT_EQ(first_nonfinite(values), 2U);
+    EXPECT_FALSE(all_finite(values));
+}

@@ -36,6 +36,10 @@ DEFAULTS = {
     "pivot_threshold_small": 1e-20,
     "pivot_quasidefinite_delta": 1e-8,
     "linalg_kernel": "native",
+    "linalg_refine": "classic",
+    "refine_target": 2.220446049250313e-16,
+    "refine_ratio": 0.5,
+    "refine_cap": 10,
 }
 
 VALUES = {
@@ -61,6 +65,10 @@ VALUES = {
     "pivot_threshold_small": 1e-12,
     "pivot_quasidefinite_delta": 1e-6,
     "linalg_kernel": "native",
+    "linalg_refine": "none",
+    "refine_target": 1e-12,
+    "refine_ratio": 0.25,
+    "refine_cap": 3,
 }
 
 ENVIRONMENT = {"threads"}

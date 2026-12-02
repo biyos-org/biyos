@@ -39,6 +39,7 @@ biyos_add_test(test_core
     core/memory/test_room.cpp
     core/memory/test_slice.cpp
     core/memory/test_usage.cpp
+    core/numeric/test_finite.cpp
     core/numeric/test_identical.cpp
     core/numeric/test_numbers.cpp
     core/options/test_flags.cpp
@@ -221,6 +222,10 @@ biyos_add_test(test_linalg
     linalg/quotient/test_marks.cpp
     linalg/quotient/test_queue.cpp
     linalg/quotient/test_twins.cpp
+    linalg/refine/test_refine.cpp
+    linalg/residual/test_backward.cpp
+    linalg/residual/test_residual.cpp
+    linalg/residual/utils/symmetric.cpp
     linalg/symbolic/test_adjacency.cpp
     linalg/symbolic/test_assembly.cpp
     linalg/symbolic/test_counts.cpp
@@ -243,7 +248,7 @@ biyos_add_test(test_linalg
     linalg/utils/tiles/front.cpp
     linalg/utils/tiles/naive.cpp
     linalg/utils/tiles/tiles.cpp)
-target_include_directories(test_linalg PRIVATE linalg/factor/utils linalg/pivot/utils linalg/utils linalg/utils/systems model/utils utils)
+target_include_directories(test_linalg PRIVATE linalg/factor/utils linalg/pivot/utils linalg/residual/utils linalg/utils linalg/utils/systems model/utils utils)
 target_link_libraries(test_linalg PRIVATE biyos_internal)
 
 biyos_add_test(test_capi

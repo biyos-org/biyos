@@ -12,7 +12,8 @@ namespace biyos
 inline constexpr std::array kThresholds{Option::ScaleRuizTol,
                                         Option::PivotThresholdU,
                                         Option::PivotThresholdSmall,
-                                        Option::PivotQuasidefiniteDelta};
+                                        Option::PivotQuasidefiniteDelta,
+                                        Option::RefineTarget};
 
 constexpr std::size_t slot_of(Option option) noexcept
 {
