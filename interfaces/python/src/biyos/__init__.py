@@ -2,7 +2,7 @@ from biyos._capi import inf, version
 from biyos._convert.numbers import Index, Offset, Real
 from biyos._env.env import Env
 from biyos._env.event import Event, EventKind, EventLevel
-from biyos._env.options import Checking, Masks, OptionSource
+from biyos._env.options import Checking, Differences, Masks, OptionSource
 from biyos._error import Error
 from biyos._factor import (
     FactorClaim,
@@ -88,6 +88,7 @@ __all__ = [
     "Cones",
     "Constraint",
     "Constraints",
+    "Differences",
     "Env",
     "Error",
     "Event",

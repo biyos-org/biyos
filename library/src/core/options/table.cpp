@@ -19,12 +19,20 @@ namespace
 {
 constexpr Version kProject{BIYOS_VERSION_MAJOR, BIYOS_VERSION_MINOR, BIYOS_VERSION_PATCH};
 
+constexpr Real kBelowOne = 0.9999999999999999;
+
 constexpr std::array kChecking{
     EnumValue{.number = BIYOS_CHK_NONE, .name = "none"},
     EnumValue{.number = BIYOS_CHK_CHEAP, .name = "cheap"},
     EnumValue{.number = BIYOS_CHK_FULL, .name = "full"},
 };
 static_assert(kChecking.size() == static_cast<std::size_t>(Checking::Full));
+
+constexpr std::array kDifferences{
+    EnumValue{.number = BIYOS_FD_FORWARD, .name = "forward"},
+    EnumValue{.number = BIYOS_FD_CENTRAL, .name = "central"},
+};
+static_assert(kDifferences.size() == static_cast<std::size_t>(Differences::Central));
 
 constexpr std::array kTable{
     OptionSpec{
@@ -236,10 +244,26 @@ constexpr std::array kTable{
         .doc = "Largest number of steps of the refinement of a solve.",
         .versions = {.since = {0, 1, 0}},
     },
+    OptionSpec{
+        .id = Option::Differences,
+        .name = "fd",
+        .scope = Scope::Model,
+        .rule = EnumRule{.default_value = BIYOS_FD_FORWARD, .values = kDifferences},
+        .doc = "The finite differences that fill a callback's missing derivatives.",
+        .versions = {.since = {0, 1, 0}},
+    },
+    OptionSpec{
+        .id = Option::FdNoise,
+        .name = "fd_noise",
+        .scope = Scope::Model,
+        .rule = DoubleRule{.default_value = kEpsilon, .lower = kEpsilon, .upper = kBelowOne},
+        .doc = "Relative error of a callback's values, which sets the steps of finite differences.",
+        .versions = {.since = {0, 1, 0}},
+    },
 };
 
 static_assert(well_formed(kTable, kProject));
-static_assert(kTable.size() == static_cast<std::size_t>(Option::RefineCap));
+static_assert(kTable.size() == static_cast<std::size_t>(Option::FdNoise));
 
 }
 

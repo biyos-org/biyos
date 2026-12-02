@@ -49,6 +49,8 @@ enum class Option
     RefineTarget = BIYOS_OPT_LAREFINETOL,
     RefineRatio = BIYOS_OPT_LAREFINERATIO,
     RefineCap = BIYOS_OPT_LAREFINECAP,
+    Differences = BIYOS_OPT_FD,
+    FdNoise = BIYOS_OPT_FDNOISE,
 };
 
 enum class OptionKind
@@ -79,6 +81,12 @@ enum class Checking
     None = BIYOS_CHK_NONE,
     Cheap = BIYOS_CHK_CHEAP,
     Full = BIYOS_CHK_FULL,
+};
+
+enum class Differences
+{
+    Forward = BIYOS_FD_FORWARD,
+    Central = BIYOS_FD_CENTRAL,
 };
 
 struct BoolRule

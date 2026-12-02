@@ -209,12 +209,19 @@ value BIYOS_OPT_LAREFINE The id of `la_refine`.
 value BIYOS_OPT_LAREFINETOL The id of `la_refinetol`.
 value BIYOS_OPT_LAREFINERATIO The id of `la_refineratio`.
 value BIYOS_OPT_LAREFINECAP The id of `la_refinecap`.
+value BIYOS_OPT_FD The id of `fd`.
+value BIYOS_OPT_FDNOISE The id of `fd_noise`.
 since 0.1.0
 
 table Checking
 value BIYOS_CHK_NONE No invariant check runs.
 value BIYOS_CHK_CHEAP The cheap checks run, such as finite values and dimensions. The default of `checking`.
 value BIYOS_CHK_FULL Every check runs, the costly ones included.
+since 0.1.0
+
+table Finite differences
+value BIYOS_FD_FORWARD Forward differences: one call at the point and one for each group of variables. The default of `fd`.
+value BIYOS_FD_CENTRAL Central differences: two calls for each group of variables, with a smaller error.
 since 0.1.0
 
 function BIYOS_getoptid

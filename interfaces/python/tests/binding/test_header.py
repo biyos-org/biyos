@@ -160,6 +160,11 @@ def test_checking():
     assert group("BIYOS_CHK_") == names
 
 
+def test_differences():
+    names = {f"BIYOS_FD_{value.name}": value for value in biyos.Differences}
+    assert group("BIYOS_FD_") == names
+
+
 def test_factor_flags():
     assert set(FLAGS.values()) == set(biyos.FactorFlag)
     assert group("BIYOS_LDLFLG_") == FLAGS

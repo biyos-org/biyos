@@ -40,6 +40,8 @@ DEFAULTS = {
     "la_refinetol": 2.220446049250313e-16,
     "la_refineratio": 0.5,
     "la_refinecap": 10,
+    "fd": biyos.Differences.FORWARD,
+    "fd_noise": 2.220446049250313e-16,
 }
 
 VALUES = {
@@ -69,6 +71,8 @@ VALUES = {
     "la_refinetol": 1e-12,
     "la_refineratio": 0.25,
     "la_refinecap": 3,
+    "fd": biyos.Differences.CENTRAL,
+    "fd_noise": 1e-10,
 }
 
 ENVIRONMENT = {"threads"}
@@ -216,6 +220,20 @@ def test_bad_value(env):
 def test_enum(env, checking):
     env.setopt("checking", int(checking))
     assert env.getopt("checking") is checking
+
+
+@pytest.mark.parametrize("scheme", list(biyos.Differences))
+def test_differences(model, scheme):
+    model.setopt("fd", int(scheme))
+    assert model.getopt("fd") is scheme
+
+
+@pytest.mark.parametrize("noise", [1.0, 1e-16])
+def test_bad_noise(model, noise):
+    with pytest.raises(biyos.Error) as caught:
+        model.setopt("fd_noise", noise)
+    assert caught.value.code == INVALID_ARGUMENT
+    assert model.getopt("fd_noise") == DEFAULTS["fd_noise"]
 
 
 @pytest.mark.parametrize("number", [4, 0, -1])
