@@ -17,6 +17,7 @@
 #include "linalg/factor/factor.hpp"
 #include "linalg/kernel/kernel.hpp"
 #include "linalg/kernel/native.hpp"
+#include "linalg/kernel/tiled.hpp"
 #include "linalg/numeric/split.hpp"
 #include "linalg/order/amd.hpp"
 #include "linalg/order/natural.hpp"
@@ -36,6 +37,7 @@
 
 #include <algorithm>
 #include <cstdint>
+#include <limits>
 #include <memory>
 #include <span>
 #include <string>
@@ -65,6 +67,7 @@ using biyos::linalg::Block;
 using biyos::linalg::Hints;
 using biyos::linalg::Inertia;
 using biyos::linalg::Kernel;
+using biyos::linalg::kWide;
 using biyos::linalg::LinearSolver;
 using biyos::linalg::Matrix;
 using biyos::linalg::Multifrontal;
@@ -118,6 +121,7 @@ constexpr std::size_t kThreads[] = {2, 8};
 constexpr Index kBranches = 64;
 constexpr Index kBlock = 40;
 constexpr Index kBroad = 300;
+constexpr Offset kWhole = (std::numeric_limits<Offset>::max)();
 
 struct Recipe
 {
@@ -795,6 +799,18 @@ TEST_F(MultifrontalTest, Faulted)
         ASSERT_NE(factored(*solver, a).claim, Report::Claim::None);
         EXPECT_EQ(stored_bits(solver->factors()), stored_bits(clean->factors()));
     }
+}
+
+TEST_F(MultifrontalTest, Striped)
+{
+    const Matrix a = staggered(kBranches, kBroad, kTail);
+    auto owned = std::make_unique<Spy>(false);
+    const Spy &spy = *owned;
+    const auto solver = made({.grain = kWhole, .threads = kPool}, std::move(owned));
+    const Report &report = factored(*solver, a);
+    ASSERT_NE(report.claim, Report::Claim::None);
+    EXPECT_GT(report.statistics.front, kWide);
+    EXPECT_LT(spy.widest(), kWide);
 }
 
 TEST_F(MultifrontalTest, Registered)
