@@ -47,6 +47,7 @@ using biyos::test::bits_of;
 using biyos::test::failure;
 using biyos::test::indefinite;
 using biyos::test::kMild;
+using biyos::test::kSides;
 using biyos::test::quasidefinite;
 using biyos::test::refusal;
 using biyos::test::sides;
@@ -60,7 +61,6 @@ constexpr Sizes kSquare{.primal = 8, .dual = 8, .links = 2};
 constexpr Sizes kWide{.primal = 40, .dual = 30, .links = 3};
 constexpr std::uint64_t kSeeds = 4;
 constexpr Index kCopies = 4;
-constexpr Index kSides = LinearSolver::kPanel + 3;
 
 std::vector<System> family(std::uint64_t seed)
 {
@@ -72,6 +72,25 @@ std::vector<System> family(std::uint64_t seed)
             badly_scaled(square, seed, kMild),
             indefinite(seed, kSquare),
             quasidefinite(seed, kWide)};
+}
+
+Block column_of(const Block &b, Index j)
+{
+    Block column(b.rows(), 1);
+    for (Index i = 0; i < b.rows(); ++i)
+    {
+        column.at(i, 0) = b.at(i, j);
+    }
+    return column;
+}
+
+std::vector<Part> parts_of(const LinearSolver &solver)
+{
+    if (!solver.capabilities().partial)
+    {
+        return {Part::All};
+    }
+    return {Part::All, Part::Lower, Part::Diagonal, Part::Upper, Part::DiagonalUpper};
 }
 
 Matrix diagonal(std::vector<Real> values)
@@ -192,6 +211,25 @@ TEST_P(SolverTest, Parts)
                 solved(*solver, Part::Upper, solved(*solver, Part::Diagonal, lower));
             expect_close(upper, whole);
             expect_close(solved(*solver, Part::DiagonalUpper, lower), whole);
+        }
+    }
+}
+
+TEST_P(SolverTest, Columns)
+{
+    const auto solver = made();
+    for (const System &system : family(1))
+    {
+        factored(*solver, system.matrix);
+        const Block b = sides(system.matrix.pattern().size(), kSides);
+        for (const Part part : parts_of(*solver))
+        {
+            const Block whole = solved(*solver, part, b);
+            for (Index j = 0; j < kSides; ++j)
+            {
+                EXPECT_EQ(bits_of(solved(*solver, part, column_of(b, j))),
+                          bits_of(column_of(whole, j)));
+            }
         }
     }
 }

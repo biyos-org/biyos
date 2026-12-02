@@ -2,6 +2,7 @@
 
 #include "core/numbers.hpp"
 #include "core/numeric/tolerances.hpp"
+#include "linalg/factor/factor.hpp"
 #include "linalg/sparse/block.hpp"
 #include "linalg/sparse/matrix.hpp"
 
@@ -10,6 +11,8 @@
 
 namespace biyos::test
 {
+
+constexpr Index kSides = linalg::LinearSolver::kPanel + 3;
 
 linalg::Block sides(Index n, Index count);
 linalg::Block applied(const linalg::Matrix &a, const linalg::Block &x);
