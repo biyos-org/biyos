@@ -3,6 +3,7 @@
 #include "core/numbers.hpp"
 #include "core/numeric/tolerances.hpp"
 #include "core/options/lookup.hpp"
+#include "core/options/options.hpp"
 #include "draws.hpp"
 #include "environment.hpp"
 #include "linalg/dense/tile.hpp"
@@ -32,6 +33,7 @@ namespace
 using biyos::Env;
 using biyos::Index;
 using biyos::Lookup;
+using biyos::Option;
 using biyos::Real;
 using biyos::Tolerances;
 using biyos::linalg::Blas;
@@ -594,7 +596,7 @@ TEST_P(KernelTest, Solve)
 
 TEST(KernelRegistryTest, Listed)
 {
-    EXPECT_EQ((registered<Kernel, linalg_env>()), (std::vector<std::string>{"native"}));
+    EXPECT_EQ((registered<Kernel, linalg_env>()), (std::vector<std::string>{"native", "blas"}));
 }
 
 TEST(KernelRegistryTest, Selected)
@@ -603,6 +605,15 @@ TEST(KernelRegistryTest, Selected)
     EXPECT_TRUE(env->registry().options<Kernel>("native").empty());
     const auto brick = env->registry().select<Kernel>(Lookup(env->options()));
     EXPECT_NE(dynamic_cast<Native *>(brick.get()), nullptr);
+}
+
+TEST(KernelRegistryTest, SelectedBlas)
+{
+    const auto env = linalg_env();
+    env->options().set_string(Option::LinalgKernel, "blas");
+    EXPECT_TRUE(env->registry().options<Kernel>("blas").empty());
+    const auto brick = env->registry().select<Kernel>(Lookup(env->options()));
+    EXPECT_NE(dynamic_cast<Blas *>(brick.get()), nullptr);
 }
 
 TEST(BlasTest, NoNative)

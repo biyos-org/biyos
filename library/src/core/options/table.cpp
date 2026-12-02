@@ -201,7 +201,7 @@ constexpr std::array kTable{
         .name = "linalg_kernel",
         .scope = Scope::Model,
         .rule = StringRule{.default_value = "native"},
-        .doc = "The dense kernels a native factor runs on: native.",
+        .doc = "The dense kernels a native factor runs on: native or blas.",
         .versions = {.since = {0, 1, 0}},
     },
 };

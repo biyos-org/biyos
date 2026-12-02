@@ -7,6 +7,7 @@
 #include "core/options/options.hpp"
 #include "linalg/factor/factor.hpp"
 #include "linalg/factor/lapack.hpp"
+#include "linalg/kernel/blas.hpp"
 #include "linalg/kernel/kernel.hpp"
 #include "linalg/kernel/native.hpp"
 #include "linalg/order/amd.hpp"
@@ -57,6 +58,11 @@ std::unique_ptr<Kernel> make_native(const Lookup &)
     return std::make_unique<Native>();
 }
 
+std::unique_ptr<Kernel> make_blas(const Lookup &)
+{
+    return std::make_unique<Blas>(std::make_unique<Native>());
+}
+
 constexpr std::array kRuizOptions{Option::ScaleRuizSweeps, Option::ScaleRuizTol};
 
 }
@@ -69,6 +75,7 @@ void add_bricks(Registry &registry)
     registry.add<Scaling>("ruiz", kRuizOptions, make_ruiz);
     registry.add<LinearSolver>("lapack", {}, make_lapack);
     registry.add<Kernel>("native", {}, make_native);
+    registry.add<Kernel>("blas", {}, make_blas);
 }
 
 }
