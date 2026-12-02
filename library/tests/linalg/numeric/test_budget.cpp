@@ -82,6 +82,26 @@ Tree split()
                     0.0);
 }
 
+Tree consumed()
+{
+    return analysed(assemble(6,
+                             {{0, 0, 1.0},
+                              {2, 0, 1.0},
+                              {5, 0, 1.0},
+                              {1, 1, 1.0},
+                              {2, 1, 1.0},
+                              {5, 1, 1.0},
+                              {2, 2, 1.0},
+                              {5, 2, 1.0},
+                              {3, 3, 1.0},
+                              {4, 3, 1.0},
+                              {5, 3, 1.0},
+                              {4, 4, 1.0},
+                              {5, 4, 1.0},
+                              {5, 5, 1.0}}),
+                    0.0);
+}
+
 Tree star(double slack)
 {
     std::vector<Entry> entries;
@@ -256,4 +276,15 @@ TEST(BudgetTest, Shelves)
     }
     EXPECT_TRUE(
         same(budgets.back().room(), Room{.values = 100, .rows = 10, .stack = 100, .front = 10}));
+}
+
+TEST(BudgetTest, Consumed)
+{
+    const Tree tree = consumed();
+    ASSERT_EQ(tree.nodes.size(), 5U);
+    const Split split(tree.nodes, kLargest);
+    ASSERT_EQ(split.tasks(), 0);
+    const std::vector<Budget> budgets = budgets_of(tree, split);
+    ASSERT_EQ(budgets.size(), 1U);
+    EXPECT_EQ(budgets.front().room().stack, 13);
 }
