@@ -11,6 +11,8 @@
 namespace biyos::test
 {
 
+constexpr Index kMargin = 1;
+
 struct Pivots
 {
     std::vector<Real> main;
@@ -23,9 +25,9 @@ struct Pivots
 Pivots pivots_of(Engine &engine, const std::vector<Index> &sizes);
 bool ones_only(const std::vector<Index> &sizes);
 Index order_of(const std::vector<Index> &sizes);
-linalg::Block drawn(Engine &engine, linalg::Shape shape);
-linalg::Tile<Real> inside(linalg::Block &block);
-linalg::Tile<const Real> inside(const linalg::Block &block);
+linalg::Block drawn(Engine &engine, linalg::Shape shape, Index margin = kMargin);
+linalg::Tile<Real> inside(linalg::Block &block, Index margin = kMargin);
+linalg::Tile<const Real> inside(const linalg::Block &block, Index margin = kMargin);
 void expect_same(const linalg::Block &have, const linalg::Block &want);
 
 }

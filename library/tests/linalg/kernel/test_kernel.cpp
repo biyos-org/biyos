@@ -68,6 +68,9 @@ using biyos::test::shuffled;
 constexpr std::uint64_t kSeed = 8;
 constexpr Real kLarge = 1e200;
 constexpr Real kCoupled = 1e300;
+constexpr Index kLMargin = 2;
+constexpr Index kWMargin = 3;
+constexpr Index kBMargin = 3;
 
 struct Product
 {
@@ -159,11 +162,11 @@ void KernelTest::expect_product(const Product &product, Multiply multiply, Naive
 {
     const Shape shape = product.target;
     Block target = drawn(engine, shape);
-    const Block l = drawn(engine, {shape.rows, product.inner});
-    const Block w = drawn(engine, {shape.columns, product.inner});
+    const Block l = drawn(engine, {shape.rows, product.inner}, kLMargin);
+    const Block w = drawn(engine, {shape.columns, product.inner}, kWMargin);
     Block want = target;
-    naive(inside(want), inside(l), inside(w));
-    (kernel.*multiply)(inside(target), inside(l), inside(w));
+    naive(inside(want), inside(l, kLMargin), inside(w, kWMargin));
+    (kernel.*multiply)(inside(target), inside(l, kLMargin), inside(w, kWMargin));
     expect_same(target, want);
 }
 
@@ -224,11 +227,11 @@ void KernelTest::expect_scattered(Rows rows, Index n, Index columns, Move move, 
 
 void KernelTest::expect_solved(const Triangle &triangle, Solve solve, NaiveSolve naive)
 {
-    const Block l = drawn(engine, {triangle.rows, triangle.pivots});
-    Block b = drawn(engine, {triangle.rows, triangle.columns});
+    const Block l = drawn(engine, {triangle.rows, triangle.pivots}, kLMargin);
+    Block b = drawn(engine, {triangle.rows, triangle.columns}, kBMargin);
     Block want = b;
-    naive(inside(l), inside(want));
-    (kernel.*solve)(inside(l), inside(b));
+    naive(inside(l, kLMargin), inside(want, kBMargin));
+    (kernel.*solve)(inside(l, kLMargin), inside(b, kBMargin));
     expect_same(b, want);
 }
 
