@@ -32,17 +32,6 @@ Offset stored_of(const Node &node) noexcept
     return k * node.front - k * (k - 1) / 2;
 }
 
-Offset flops_of(const Node &node) noexcept
-{
-    Offset flops = 0;
-    for (Index i = 0; i < node.columns(); ++i)
-    {
-        const Offset below = node.front - 1 - i;
-        flops = saturated_sum(flops, below * (below + 2));
-    }
-    return flops;
-}
-
 Index depth_of(std::span<const Node> nodes)
 {
     std::vector<Index> depths(nodes.size());
@@ -56,6 +45,17 @@ Index depth_of(std::span<const Node> nodes)
     return depth;
 }
 
+}
+
+Offset flops_of(const Node &node) noexcept
+{
+    Offset flops = 0;
+    for (Index i = 0; i < node.columns(); ++i)
+    {
+        const Offset below = node.front - 1 - i;
+        flops = saturated_sum(flops, below * (below + 2));
+    }
+    return flops;
 }
 
 Statistics statistics_of(std::span<const Node> nodes, std::span<const Index> counts, Offset stack)

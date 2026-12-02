@@ -1,8 +1,10 @@
 #pragma once
 
 #include "core/numbers.hpp"
+#include "linalg/numeric/split.hpp"
 #include "linalg/symbolic/analyse.hpp"
 
+#include <span>
 #include <vector>
 
 namespace biyos::linalg::numeric
@@ -22,10 +24,10 @@ class Budget
 {
   public:
     Budget() = default;
-    explicit Budget(const symbolic::Tree &tree);
+    Budget(const symbolic::Tree &tree, std::span<const Index> nodes, Offset stack);
 
     Room room() const noexcept;
-    void grow(const Room &need, Index node) noexcept;
+    void grow(const Room &need, Index step) noexcept;
 
   private:
     Room base_{};
@@ -34,5 +36,7 @@ class Budget
     std::vector<Offset> values_;
     std::vector<Offset> rows_;
 };
+
+std::vector<Budget> budgets_of(const symbolic::Tree &tree, const Split &split);
 
 }

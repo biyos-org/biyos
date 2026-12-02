@@ -2,6 +2,7 @@
 
 #include "core/env/env.hpp"
 #include "core/env/error.hpp"
+#include "core/env/pool.hpp"
 #include "core/events/event.hpp"
 #include "core/numbers.hpp"
 #include "core/numeric/tolerances.hpp"
@@ -16,22 +17,29 @@
 #include "linalg/factor/factor.hpp"
 #include "linalg/kernel/kernel.hpp"
 #include "linalg/kernel/native.hpp"
+#include "linalg/kernel/tiled.hpp"
+#include "linalg/numeric/split.hpp"
 #include "linalg/order/amd.hpp"
 #include "linalg/order/natural.hpp"
 #include "linalg/pivot/quasidefinite.hpp"
 #include "linalg/pivot/threshold.hpp"
 #include "linalg/scale/none.hpp"
 #include "linalg/scale/ruiz.hpp"
+#include "linalg/shelves/shelves.hpp"
 #include "linalg/sparse/block.hpp"
 #include "linalg/sparse/matrix.hpp"
+#include "linalg/symbolic/assembly.hpp"
+#include "linalg/symbolic/statistics.hpp"
 #include "refusal.hpp"
 #include "solutions.hpp"
+#include "spy.hpp"
 #include "systems.hpp"
 
 #include <gtest/gtest.h>
 
 #include <algorithm>
 #include <cstdint>
+#include <limits>
 #include <memory>
 #include <span>
 #include <string>
@@ -50,6 +58,7 @@ using biyos::Index;
 using biyos::Lookup;
 using biyos::Offset;
 using biyos::Option;
+using biyos::Pool;
 using biyos::Real;
 using biyos::Timing;
 using biyos::TimingTree;
@@ -60,6 +69,7 @@ using biyos::linalg::Block;
 using biyos::linalg::Hints;
 using biyos::linalg::Inertia;
 using biyos::linalg::Kernel;
+using biyos::linalg::kWide;
 using biyos::linalg::LinearSolver;
 using biyos::linalg::Matrix;
 using biyos::linalg::Multifrontal;
@@ -72,8 +82,11 @@ using biyos::linalg::Quasidefinite;
 using biyos::linalg::Report;
 using biyos::linalg::Ruiz;
 using biyos::linalg::Scaling;
+using biyos::linalg::Threads;
 using biyos::linalg::Threshold;
 using biyos::linalg::Unscaled;
+using biyos::linalg::numeric::kGrain;
+using biyos::linalg::symbolic::flops_of;
 using biyos::linalg::symbolic::Settings;
 using biyos::test::applied;
 using biyos::test::assemble;
@@ -91,6 +104,9 @@ using biyos::test::restored;
 using biyos::test::scaled;
 using biyos::test::sides;
 using biyos::test::SignList;
+using biyos::test::Spy;
+using biyos::test::stored_bits;
+using biyos::test::stored_indices;
 using biyos::test::System;
 
 constexpr Real kLarge = 0x1p1023;
@@ -103,6 +119,15 @@ constexpr Index kNemins[] = {1, 4, 16};
 constexpr Index kWidth = 6;
 constexpr Index kTail = 60;
 constexpr std::size_t kStackField = 2;
+constexpr std::size_t kPool = 8;
+constexpr std::size_t kThreads[] = {2, 8};
+constexpr Index kBranches = 64;
+constexpr Index kBlock = 40;
+constexpr Index kBroad = 300;
+constexpr Offset kWhole = (std::numeric_limits<Offset>::max)();
+constexpr Index kTwigs = 8;
+constexpr Index kStem = 2;
+constexpr Offset kSlices = 5;
 
 struct Recipe
 {
@@ -113,6 +138,8 @@ struct Recipe
     Real slack = 0.2;
     Real u = kSettings.u;
     Real small = kSettings.small;
+    Offset grain = kGrain;
+    std::size_t threads = 1;
 };
 
 std::unique_ptr<Scaling> scaling_of(const Recipe &recipe)
@@ -140,20 +167,6 @@ std::unique_ptr<Pivoting> pivoting_of(const Recipe &recipe)
         return std::make_unique<Quasidefinite>();
     }
     return std::make_unique<Threshold>();
-}
-
-std::unique_ptr<Multifrontal> made(const Recipe &recipe)
-{
-    Pivoting::Settings settings = kSettings;
-    settings.u = recipe.u;
-    settings.small = recipe.small;
-    return std::make_unique<Multifrontal>(
-        Multifrontal::Bricks{.scaling = scaling_of(recipe),
-                             .ordering = ordering_of(recipe),
-                             .pivoting = pivoting_of(recipe),
-                             .kernel = std::make_unique<Native>()},
-        settings,
-        Settings{.nemin = recipe.nemin, .slack = recipe.slack});
 }
 
 Matrix pair(Real diagonal, Real coupling)
@@ -222,12 +235,12 @@ std::vector<Entry> block_at(Index start, Index width, Index tail)
     return entries;
 }
 
-Matrix leaves_on(Index leaves, Index width, Index tail, Index reach)
+Matrix leaves_on(Index leaves, Index width, Index tail, Index reach, Index period)
 {
     std::vector<Entry> entries = block_at(leaves, width, tail);
     for (Index i = 0; i < leaves; ++i)
     {
-        entries.push_back({i, i, 0.0});
+        entries.push_back({i, i, Real(i % period)});
         entries.push_back({leaves + i % reach, i, 1.0});
     }
     return assemble(leaves + width + tail, entries);
@@ -235,12 +248,65 @@ Matrix leaves_on(Index leaves, Index width, Index tail, Index reach)
 
 Matrix early(Index leaves, Index width, Index tail)
 {
-    return leaves_on(leaves, width, tail, 1);
+    return leaves_on(leaves, width, tail, 1, 1);
 }
 
 Matrix paired(Index leaves, Index width, Index tail)
 {
-    return leaves_on(leaves, width, tail, leaves);
+    return leaves_on(leaves, width, tail, leaves, 1);
+}
+
+Matrix staggered(Index leaves, Index width, Index tail)
+{
+    return leaves_on(leaves, width, tail, 1, 2);
+}
+
+Matrix twigs(Index leaves, Index width, Index stem)
+{
+    const Index root = leaves * width;
+    std::vector<Entry> entries = block_at(root, stem, 0);
+    for (Index leaf = 0; leaf < root; leaf += width)
+    {
+        const std::vector<Entry> block = block_at(leaf, width, 0);
+        entries.insert(entries.end(), block.begin(), block.end());
+        for (Index j = leaf; j < leaf + width; ++j)
+        {
+            for (Index i = root; i < root + stem; ++i)
+            {
+                entries.push_back({i, j, 1.0});
+            }
+        }
+    }
+    return assemble(root + stem, entries);
+}
+
+Matrix overflowing(Index leaves, Index stem)
+{
+    const Index root = leaves + 2;
+    std::vector<Entry> entries = block_at(root, stem, 0);
+    entries.insert(entries.end(),
+                   {{0, 0, kLarge}, {1, 0, kLarge}, {1, 1, -kLarge}, {root + stem - 1, 1, 1.0}});
+    for (Index i = 2; i < root; ++i)
+    {
+        entries.push_back({i, i, 1.0});
+        entries.push_back({root + i % stem, i, 1.0});
+    }
+    return assemble(root + stem, entries);
+}
+
+Matrix nested(Index branches, Index stem)
+{
+    const Index root = 2 * branches;
+    std::vector<Entry> entries = block_at(root, stem, 0);
+    for (Index leaf = 0; leaf < root; leaf += 2)
+    {
+        entries.insert(entries.end(),
+                       {{leaf, leaf, 0.0},
+                        {leaf + 1, leaf, 1.0},
+                        {leaf + 1, leaf + 1, 1.0},
+                        {root + leaf % stem, leaf + 1, 1.0}});
+    }
+    return assemble(root + stem, entries);
 }
 
 SignList signs_of(const Block &dense)
@@ -306,6 +372,22 @@ std::unique_ptr<LinearSolver> selected(Env &env)
 class MultifrontalTest : public testing::Test
 {
   protected:
+    std::unique_ptr<Multifrontal> made(const Recipe &recipe,
+                                       std::unique_ptr<Kernel> kernel = std::make_unique<Native>())
+    {
+        Pivoting::Settings settings = kSettings;
+        settings.u = recipe.u;
+        settings.small = recipe.small;
+        return std::make_unique<Multifrontal>(
+            Multifrontal::Bricks{.scaling = scaling_of(recipe),
+                                 .ordering = ordering_of(recipe),
+                                 .pivoting = pivoting_of(recipe),
+                                 .kernel = std::move(kernel)},
+            settings,
+            Settings{.nemin = recipe.nemin, .slack = recipe.slack},
+            Threads{.pool = pool_, .count = recipe.threads, .grain = recipe.grain});
+    }
+
     const Report &factored(LinearSolver &solver, const Matrix &a, const Hints &hints = {})
     {
         solver.analyse(a.pattern(), hints, timing_);
@@ -358,6 +440,44 @@ class MultifrontalTest : public testing::Test
         EXPECT_EQ(bits_of(solved(solver, Part::DiagonalUpper, lower)), bits_of(whole));
     }
 
+    void expect_same(const Recipe &recipe, const Recipe &other, const Matrix &a, const Hints &hints)
+    {
+        const auto solver = made(recipe);
+        const auto twin = made(other);
+        const Report &report = factored(*solver, a, hints);
+        const Report &copy = factored(*twin, a, hints);
+        ASSERT_NE(report.claim, Report::Claim::None);
+        EXPECT_EQ(copy.claim, report.claim);
+        EXPECT_EQ(copy.inertia, report.inertia);
+        EXPECT_EQ(copy.delayed, report.delayed);
+        EXPECT_EQ(copy.zeros, report.zeros);
+        EXPECT_EQ(stored_indices(twin->factors()), stored_indices(solver->factors()));
+        EXPECT_EQ(stored_bits(twin->factors()), stored_bits(solver->factors()));
+        if (report.inertia.zero > 0)
+        {
+            return;
+        }
+        const Block b = sides(a.pattern().size(), kSides);
+        EXPECT_EQ(bits_of(solved(*twin, Part::All, b)), bits_of(solved(*solver, Part::All, b)));
+    }
+
+    void expect_shelved(const Recipe &recipe, const Matrix &a, const Hints &hints = {})
+    {
+        Recipe shelved = recipe;
+        shelved.grain = 1;
+        expect_same(recipe, shelved, a, hints);
+    }
+
+    void expect_threaded(const Recipe &recipe, const Matrix &a)
+    {
+        for (const std::size_t threads : kThreads)
+        {
+            Recipe threaded = recipe;
+            threaded.threads = threads;
+            expect_same(recipe, threaded, a, {});
+        }
+    }
+
     int record()
     {
         const auto add = [this](const Event &event) { events_.push_back(event); };
@@ -365,6 +485,7 @@ class MultifrontalTest : public testing::Test
     }
 
     Env env_;
+    Pool pool_{kPool};
     Tolerances tolerances_{Lookup(env_.options())};
     TimingTree tree_;
     Timing timing_{env_.stream(), tree_};
@@ -381,7 +502,7 @@ TEST_F(MultifrontalTest, Capabilities)
     EXPECT_TRUE(claimed.repeatable);
     EXPECT_TRUE(claimed.invariant);
     EXPECT_FALSE(claimed.quasidefinite);
-    EXPECT_FALSE(claimed.threads);
+    EXPECT_TRUE(claimed.threads);
     EXPECT_FALSE(claimed.inexact);
     EXPECT_FALSE(claimed.parallel_solve);
     EXPECT_FALSE(claimed.sparse_side);
@@ -691,6 +812,61 @@ TEST_F(MultifrontalTest, Composed)
     }
 }
 
+TEST_F(MultifrontalTest, Shelved)
+{
+    const Matrix systems[] = {early(kBranches, kBlock, kTail),
+                              paired(kBranches, kBlock, kTail),
+                              staggered(kBranches, kBlock, kTail)};
+    for (const Matrix &a : systems)
+    {
+        for (const Index nemin : kNemins)
+        {
+            expect_shelved({.amd = false, .nemin = nemin, .slack = 0.0}, a);
+            expect_shelved({.ruiz = true, .nemin = nemin}, a);
+        }
+    }
+}
+
+TEST_F(MultifrontalTest, Threaded)
+{
+    const Matrix systems[] = {early(kBranches, kBlock, kTail),
+                              paired(kBranches, kBlock, kTail),
+                              staggered(kBranches, kBlock, kTail),
+                              staggered(kBranches, kBroad, kTail)};
+    for (const Matrix &a : systems)
+    {
+        expect_threaded({.amd = false, .nemin = 1, .slack = 0.0, .grain = 1}, a);
+        expect_threaded({.ruiz = true, .grain = 1}, a);
+        expect_threaded({}, a);
+    }
+}
+
+TEST_F(MultifrontalTest, Faulted)
+{
+    const Matrix a = staggered(kBranches, kBlock, kTail);
+    const auto clean = made({.grain = 1});
+    ASSERT_NE(factored(*clean, a).claim, Report::Claim::None);
+    for (const std::size_t threads : kThreads)
+    {
+        const auto solver = made({.grain = 1, .threads = threads}, std::make_unique<Spy>(true));
+        failure([&] { factored(*solver, a); }, ErrorKind::Internal);
+        ASSERT_NE(factored(*solver, a).claim, Report::Claim::None);
+        EXPECT_EQ(stored_bits(solver->factors()), stored_bits(clean->factors()));
+    }
+}
+
+TEST_F(MultifrontalTest, Striped)
+{
+    const Matrix a = staggered(kBranches, kBroad, kTail);
+    auto owned = std::make_unique<Spy>(false);
+    const Spy &spy = *owned;
+    const auto solver = made({.grain = kWhole, .threads = kPool}, std::move(owned));
+    const Report &report = factored(*solver, a);
+    ASSERT_NE(report.claim, Report::Claim::None);
+    EXPECT_GT(report.statistics.front, kWide);
+    EXPECT_LT(spy.widest(), kWide);
+}
+
 TEST_F(MultifrontalTest, Registered)
 {
     const auto env = linalg_env();
@@ -725,4 +901,43 @@ TEST_F(MultifrontalTest, Timed)
     factored(*made({}), pair(2.0, 1.0));
     const auto named = [](const TimingTree::Node &node) { return node.name == "fronts"; };
     EXPECT_EQ(std::ranges::count_if(tree_.nodes(), named), 1);
+}
+
+TEST_F(MultifrontalTest, Narrow)
+{
+    const Matrix a = twigs(kTwigs, kWidth, kStem);
+    const Recipe recipe{.amd = false, .nemin = 1, .slack = 0.0};
+    Recipe shelved = recipe;
+    shelved.grain =
+        flops_of({.start = 0, .stop = kWidth, .front = kWidth + kStem, .parent = 0}) / kSlices;
+    expect_same(recipe, shelved, a, {});
+    const auto solver = made(shelved);
+    const Offset leaf = Offset{kWidth + kStem} * (kWidth + kStem);
+    EXPECT_EQ(factored(*solver, a).statistics.stack, kTwigs * leaf + Offset{kStem} * kStem);
+}
+
+TEST_F(MultifrontalTest, Refused)
+{
+    const Matrix a = overflowing(kBranches, kBlock);
+    auto owned = std::make_unique<Spy>(false);
+    const Spy &spy = *owned;
+    const auto solver = made({.amd = false, .nemin = 1, .grain = 1}, std::move(owned));
+    EXPECT_EQ(factored(*solver, a).claim, Report::Claim::None);
+    EXPECT_EQ(spy.widest(), 1);
+}
+
+TEST_F(MultifrontalTest, Stopped)
+{
+    record();
+    const Matrix a = nested(kBranches, kBlock);
+    auto owned = std::make_unique<Spy>(false);
+    const Spy &spy = *owned;
+    const auto solver =
+        made({.amd = false, .nemin = 1, .slack = 0.0, .grain = 1}, std::move(owned));
+    ASSERT_NE(factored(*solver, a).claim, Report::Claim::None);
+    EXPECT_FALSE(events_.empty());
+    const Index first = spy.above(kBlock / 2);
+    EXPECT_EQ(solver->factor(a.values(), timing_).claim, Report::Claim::Exact);
+    EXPECT_GT(first, 0);
+    EXPECT_EQ(spy.above(kBlock / 2), 2 * first);
 }

@@ -14,6 +14,7 @@
 #include <gtest/gtest.h>
 
 #include <limits>
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -56,6 +57,8 @@ class Stub final : public Pivoting
     }
 
     void prepare(Index) override {}
+
+    std::unique_ptr<Pivoting> fresh() const override { return std::make_unique<Stub>(); }
 
     int calls = 0;
     bool delays = true;

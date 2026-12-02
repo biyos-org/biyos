@@ -8,10 +8,12 @@
 #include "linalg/kernel/native.hpp"
 #include "linalg/pivot/pivot.hpp"
 #include "linalg/sparse/block.hpp"
+#include "solutions.hpp"
 #include "systems.hpp"
 
 #include <gtest/gtest.h>
 
+#include <memory>
 #include <span>
 #include <vector>
 
@@ -62,6 +64,20 @@ template <typename Pivot> class Harness : public testing::Test
     Elimination run(Block &front, Index summed, const SignList &signs, const Settings &settings)
     {
         return brick_.eliminate(kernel_, {linalg::tile_of(front), summed}, signs, settings);
+    }
+
+    void expect_fresh(const Block &front, Index summed, const SignList &signs)
+    {
+        Block first = front;
+        Block second = front;
+        const std::unique_ptr<linalg::Pivoting> fresh = brick_.fresh();
+        ASSERT_NE(dynamic_cast<const Pivot *>(fresh.get()), nullptr);
+        const Elimination want = eliminated(first, summed, signs, kSettings);
+        fresh->prepare(front.rows());
+        const Elimination have =
+            fresh->eliminate(kernel_, {linalg::tile_of(second), summed}, signs, kSettings);
+        EXPECT_EQ(have.count, want.count);
+        EXPECT_EQ(bits_of(second), bits_of(first));
     }
 
     void expect_rebuilt(const Block &have, const Block &want) const

@@ -5,6 +5,7 @@
 #include "linalg/kernel/kernel.hpp"
 #include "linalg/pivot/pivot.hpp"
 
+#include <memory>
 #include <vector>
 
 namespace biyos::linalg
@@ -15,6 +16,7 @@ class Threshold final : public Pivoting
   public:
     Capabilities capabilities() const noexcept override;
     void prepare(Index largest) override;
+    std::unique_ptr<Pivoting> fresh() const override;
 
   private:
     Elimination do_eliminate(Kernel &kernel,

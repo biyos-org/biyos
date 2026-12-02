@@ -6,6 +6,7 @@ add_library(biyos_internal STATIC
     core/env/check.cpp
     core/env/env.cpp
     core/env/error.cpp
+    core/env/fault.cpp
     core/env/pool.cpp
     core/env/status.cpp
     core/env/thread.cpp
@@ -159,12 +160,14 @@ add_library(biyos_internal STATIC
     linalg/kernel/blas.cpp
     linalg/kernel/kernel.cpp
     linalg/kernel/native.cpp
+    linalg/kernel/tiled.cpp
     linalg/numeric/budget.cpp
     linalg/numeric/census.cpp
     linalg/numeric/entries.cpp
     linalg/numeric/pass.cpp
     linalg/numeric/stack.cpp
     linalg/numeric/store.cpp
+    linalg/numeric/split.cpp
     linalg/numeric/sweep.cpp
     linalg/numeric/tally.cpp
     linalg/numeric/work.cpp
@@ -187,6 +190,7 @@ add_library(biyos_internal STATIC
     linalg/scale/none.cpp
     linalg/scale/ruiz.cpp
     linalg/scale/scale.cpp
+    linalg/shelves/shelves.cpp
     linalg/sparse/block.cpp
     linalg/sparse/matrix.cpp
     linalg/sparse/partner.cpp

@@ -1,0 +1,88 @@
+#pragma once
+
+#include "core/env/fault.hpp"
+#include "core/env/pool.hpp"
+#include "core/numbers.hpp"
+#include "linalg/kernel/kernel.hpp"
+#include "linalg/numeric/budget.hpp"
+#include "linalg/numeric/entries.hpp"
+#include "linalg/numeric/pass.hpp"
+#include "linalg/numeric/split.hpp"
+#include "linalg/numeric/stack.hpp"
+#include "linalg/numeric/store.hpp"
+#include "linalg/numeric/tally.hpp"
+#include "linalg/pivot/pivot.hpp"
+#include "linalg/symbolic/analyse.hpp"
+#include "linalg/symbolic/forest.hpp"
+
+#include <cstddef>
+#include <memory>
+#include <vector>
+
+namespace biyos::linalg
+{
+
+struct Job
+{
+    const symbolic::Tree &tree;
+    const symbolic::Children &children;
+    const numeric::Entries &entries;
+    numeric::Input input;
+    Kernel &kernel;
+};
+
+struct Threads
+{
+    Pool &pool;
+    std::size_t count;
+    Offset grain;
+};
+
+class Shelves
+{
+  public:
+    explicit Shelves(const Threads &threads) noexcept;
+
+    void analyse(const symbolic::Tree &tree, const Pivoting &pivoting);
+
+    bool run(const Job &job);
+    numeric::Room grow();
+    numeric::Tally tally() const noexcept;
+
+    const numeric::Store &store() const noexcept;
+    Offset peak() const noexcept;
+    Index front() const noexcept;
+
+  private:
+    struct Lane
+    {
+        std::unique_ptr<Pivoting> pivoting;
+        numeric::Scratch scratch;
+    };
+
+    struct Runner
+    {
+        Shelves &shelves;
+        const Job &job;
+        Fault &fault;
+
+        void operator()(std::size_t task, std::size_t lane) const noexcept;
+    };
+
+    numeric::Outcome pass(const Job &job, Index shelf, Lane &lane, Kernel &kernel);
+    bool stopped() const noexcept;
+    void reserve();
+
+    Threads threads_;
+    numeric::Split split_;
+    std::vector<numeric::Budget> budgets_;
+    std::vector<Index> bases_;
+    numeric::Store store_;
+    std::vector<numeric::Stack> stacks_;
+    std::vector<Lane> lanes_;
+    std::vector<numeric::Outcome> outcomes_;
+    Index size_ = 0;
+    Index nodes_ = 0;
+};
+
+}

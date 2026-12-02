@@ -6,17 +6,14 @@
 #include "linalg/dense/tile.hpp"
 #include "linalg/factor/factor.hpp"
 #include "linalg/kernel/kernel.hpp"
-#include "linalg/numeric/budget.hpp"
 #include "linalg/numeric/census.hpp"
 #include "linalg/numeric/entries.hpp"
-#include "linalg/numeric/pass.hpp"
-#include "linalg/numeric/stack.hpp"
-#include "linalg/numeric/store.hpp"
 #include "linalg/numeric/sweep.hpp"
 #include "linalg/numeric/work.hpp"
 #include "linalg/order/order.hpp"
 #include "linalg/pivot/pivot.hpp"
 #include "linalg/scale/scale.hpp"
+#include "linalg/shelves/shelves.hpp"
 #include "linalg/sparse/pattern.hpp"
 #include "linalg/symbolic/analyse.hpp"
 #include "linalg/symbolic/forest.hpp"
@@ -42,7 +39,8 @@ class Multifrontal final : public LinearSolver
 
     Multifrontal(Bricks bricks,
                  const Pivoting::Settings &settings,
-                 const symbolic::Settings &symbolic);
+                 const symbolic::Settings &symbolic,
+                 const Threads &threads);
 
     Capabilities capabilities() const noexcept override;
 
@@ -59,8 +57,6 @@ class Multifrontal final : public LinearSolver
     bool do_improve() override;
 
     Permutation order_of(const Pattern &pattern, const Hints &hints, Timing timing);
-    void reserve(const numeric::Room &room);
-    numeric::Outcome pass(std::span<const Real> values);
     symbolic::Statistics statistics_of(Report::Claim claim);
     void rescale(std::span<const Real> values, Timing timing);
     void widen(Stream stream);
@@ -74,10 +70,7 @@ class Multifrontal final : public LinearSolver
     std::optional<symbolic::Tree> tree_;
     std::optional<symbolic::Children> children_;
     numeric::Entries entries_;
-    numeric::Budget budget_;
-    numeric::Store store_;
-    numeric::Stack stack_;
-    numeric::Scratch scratch_;
+    Shelves shelves_;
     numeric::Census census_;
     numeric::Work work_;
     std::vector<Real> scale_;

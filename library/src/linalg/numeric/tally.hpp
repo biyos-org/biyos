@@ -16,6 +16,7 @@ struct Tally
 
     void add(const Elimination &elimination, Index delayed_out) noexcept;
     void refuse() noexcept;
+    void merge(const Tally &other) noexcept;
 };
 
 void fill(Report &report, const Tally &tally, const Store &store);

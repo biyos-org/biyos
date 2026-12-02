@@ -213,3 +213,8 @@ TEST_F(QuasidefiniteTest, Reused)
     EXPECT_TRUE(std::ranges::equal(elimination.d.below, std::vector{0.0, 0.0, 0.0}));
     EXPECT_TRUE(std::ranges::equal(elimination.d.sizes, std::vector<Index>{1, 1, 1}));
 }
+
+TEST_F(QuasidefiniteTest, Fresh)
+{
+    expect_fresh(front_of(3, {{0, 0, -5.0}, {1, 0, 1.0}, {1, 1, 3.0}, {2, 2, 7.0}}), 3, {-1, 1, 1});
+}

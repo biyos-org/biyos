@@ -7,6 +7,7 @@
 #include "linalg/factor/factor.hpp"
 #include "linalg/kernel/kernel.hpp"
 
+#include <memory>
 #include <span>
 #include <string_view>
 
@@ -60,6 +61,7 @@ class Pivoting : public Brick
 
     virtual Capabilities capabilities() const noexcept = 0;
     virtual void prepare(Index largest) = 0;
+    virtual std::unique_ptr<Pivoting> fresh() const = 0;
 
     Elimination eliminate(Kernel &kernel, Front front, Signs signs, const Settings &settings);
 

@@ -177,7 +177,7 @@ TEST_F(FactorTest, Shared)
 
 TEST_F(FactorTest, Native)
 {
-    add_bricks(env.registry());
+    add_bricks(env.registry(), env.pool());
     EXPECT_EQ(entered<remove_brick<LinearSolver>>(env, "lapack"), BIYOS_ERR_BADARG);
     EXPECT_EQ(message(), "invalid argument: factor brick 'lapack': is native, not removable");
 }

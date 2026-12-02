@@ -19,6 +19,7 @@ struct Statistics
     Offset stack;
 };
 
+Offset flops_of(const Node &node) noexcept;
 Statistics statistics_of(std::span<const Node> nodes, std::span<const Index> counts, Offset stack);
 
 }

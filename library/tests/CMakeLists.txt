@@ -27,6 +27,7 @@ biyos_add_test(test_core
     core/env/test_check.cpp
     core/env/test_env.cpp
     core/env/test_error.cpp
+    core/env/test_fault.cpp
     core/env/test_pool.cpp
     core/env/test_status.cpp
     core/env/test_thread.cpp
@@ -209,12 +210,16 @@ biyos_add_test(test_linalg
     linalg/factor/test_role.cpp
     linalg/factor/utils/factors.cpp
     linalg/factor/utils/solutions.cpp
+    linalg/factor/utils/spy.cpp
     linalg/front/test_step.cpp
     linalg/kernel/test_kernel.cpp
+    linalg/kernel/test_tiled.cpp
     linalg/numeric/test_budget.cpp
     linalg/numeric/test_entries.cpp
+    linalg/numeric/test_split.cpp
     linalg/numeric/test_stack.cpp
     linalg/numeric/test_store.cpp
+    linalg/numeric/test_tally.cpp
     linalg/numeric/test_work.cpp
     linalg/pivot/test_contract.cpp
     linalg/pivot/test_pivot.cpp

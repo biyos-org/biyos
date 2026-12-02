@@ -1,5 +1,7 @@
 #include "linalg/numeric/budget.hpp"
 
+#include "linalg/numeric/split.hpp"
+
 #include "core/env/env.hpp"
 #include "core/numbers.hpp"
 #include "core/timing/timer.hpp"
@@ -22,10 +24,13 @@ using biyos::Index;
 using biyos::Offset;
 using biyos::Timing;
 using biyos::TimingTree;
+using biyos::to_size;
 using biyos::linalg::Matrix;
 using biyos::linalg::numeric::Budget;
+using biyos::linalg::numeric::budgets_of;
 using biyos::linalg::numeric::fits;
 using biyos::linalg::numeric::Room;
+using biyos::linalg::numeric::Split;
 using biyos::linalg::symbolic::Settings;
 using biyos::linalg::symbolic::Tree;
 using biyos::test::assemble;
@@ -36,6 +41,7 @@ constexpr Index kLast = 3;
 constexpr Index kLeaves = 10;
 constexpr Index kRows = 10;
 constexpr Index kOrder = kLeaves + kRows;
+constexpr Offset kLargest = (std::numeric_limits<Offset>::max)();
 constexpr Room kRoom{.values = 10, .rows = 6, .stack = 8, .front = 3};
 
 Tree analysed(const Matrix &a, double slack)
@@ -76,7 +82,27 @@ Tree split()
                     0.0);
 }
 
-Tree star()
+Tree consumed()
+{
+    return analysed(assemble(6,
+                             {{0, 0, 1.0},
+                              {2, 0, 1.0},
+                              {5, 0, 1.0},
+                              {1, 1, 1.0},
+                              {2, 1, 1.0},
+                              {5, 1, 1.0},
+                              {2, 2, 1.0},
+                              {5, 2, 1.0},
+                              {3, 3, 1.0},
+                              {4, 3, 1.0},
+                              {5, 3, 1.0},
+                              {4, 4, 1.0},
+                              {5, 4, 1.0},
+                              {5, 5, 1.0}}),
+                    0.0);
+}
+
+Tree star(double slack)
 {
     std::vector<Entry> entries;
     for (Index i = 0; i < kLeaves; ++i)
@@ -94,7 +120,7 @@ Tree star()
             entries.push_back({i, j, 1.0});
         }
     }
-    return analysed(assemble(kOrder, entries), 0.2);
+    return analysed(assemble(kOrder, entries), slack);
 }
 
 Tree dense()
@@ -102,6 +128,11 @@ Tree dense()
     return analysed(
         assemble(3, {{0, 0, 1.0}, {1, 0, 1.0}, {2, 0, 1.0}, {1, 1, 1.0}, {2, 1, 1.0}, {2, 2, 1.0}}),
         0.0);
+}
+
+Budget whole(const Tree &tree)
+{
+    return budgets_of(tree, Split(tree.nodes, kLargest)).back();
 }
 
 bool same(const Room &a, const Room &b)
@@ -114,15 +145,15 @@ bool same(const Room &a, const Room &b)
 TEST(BudgetTest, Empty)
 {
     EXPECT_TRUE(same(Budget().room(), Room{}));
-    EXPECT_TRUE(same(Budget(analysed(assemble(0, {}), 0.2)).room(), Room{}));
+    EXPECT_TRUE(same(whole(analysed(assemble(0, {}), 0.2)).room(), Room{}));
 }
 
 TEST(BudgetTest, Room)
 {
     const Tree tree = arrow(0.0);
-    EXPECT_TRUE(same(Budget(tree).room(), Room{.values = 7, .rows = 7, .stack = 6, .front = 2}));
+    EXPECT_TRUE(same(whole(tree).room(), Room{.values = 7, .rows = 7, .stack = 6, .front = 2}));
     const Tree spare = arrow(0.5);
-    EXPECT_TRUE(same(Budget(spare).room(), Room{.values = 11, .rows = 11, .stack = 9, .front = 3}));
+    EXPECT_TRUE(same(whole(spare).room(), Room{.values = 11, .rows = 11, .stack = 9, .front = 3}));
 }
 
 TEST(BudgetTest, Fits)
@@ -137,7 +168,7 @@ TEST(BudgetTest, Fits)
 
 TEST(BudgetTest, Grow)
 {
-    Budget budget(arrow(0.5));
+    Budget budget = whole(arrow(0.5));
     const Room room = budget.room();
     budget.grow(room, kLast);
     EXPECT_TRUE(same(budget.room(), room));
@@ -149,28 +180,28 @@ TEST(BudgetTest, Grow)
 
 TEST(BudgetTest, Zero)
 {
-    Budget budget(arrow(0.0));
+    Budget budget = whole(arrow(0.0));
     budget.grow({.values = 8, .rows = 7, .stack = 6, .front = 2}, kLast);
     EXPECT_TRUE(same(budget.room(), Room{.values = 8, .rows = 7, .stack = 6, .front = 2}));
 }
 
 TEST(BudgetTest, Peak)
 {
-    Budget budget(arrow(0.0));
+    Budget budget = whole(arrow(0.0));
     budget.grow({.values = 4, .rows = 4, .stack = 7, .front = 3}, 1);
     EXPECT_TRUE(same(budget.room(), Room{.values = 7, .rows = 7, .stack = 7, .front = 3}));
 }
 
 TEST(BudgetTest, Ahead)
 {
-    Budget budget(arrow(0.0));
+    Budget budget = whole(arrow(0.0));
     budget.grow({.values = 9, .rows = 8, .stack = 6, .front = 2}, 1);
     EXPECT_TRUE(same(budget.room(), Room{.values = 16, .rows = 14, .stack = 6, .front = 2}));
 }
 
 TEST(BudgetTest, Excess)
 {
-    Budget budget(arrow(0.0));
+    Budget budget = whole(arrow(0.0));
     budget.grow({.values = 5, .rows = 5, .stack = 7, .front = 2}, 1);
     EXPECT_TRUE(same(budget.room(), Room{.values = 9, .rows = 9, .stack = 7, .front = 2}));
 }
@@ -179,7 +210,7 @@ TEST(BudgetTest, Prefix)
 {
     const Tree tree = split();
     ASSERT_EQ(tree.nodes.size(), 3U);
-    Budget budget(tree);
+    Budget budget = whole(tree);
     budget.grow({.values = 8, .rows = 4, .stack = 0, .front = 0}, 0);
     EXPECT_EQ(budget.room().values, Offset{12});
     EXPECT_EQ(budget.room().rows, Offset{8});
@@ -187,17 +218,17 @@ TEST(BudgetTest, Prefix)
 
 TEST(BudgetTest, Siblings)
 {
-    const Tree tree = star();
+    const Tree tree = star(0.2);
     ASSERT_GT(tree.statistics.stack, Offset{kOrder} * kOrder);
-    EXPECT_EQ(Budget(tree).room().stack, tree.statistics.stack);
+    EXPECT_EQ(whole(tree).room().stack, tree.statistics.stack);
 }
 
 TEST(BudgetTest, Beyond)
 {
-    const Tree tree = star();
+    const Tree tree = star(0.2);
     const Offset peak = tree.statistics.stack;
     ASSERT_GT(peak, Offset{kOrder} * kOrder);
-    Budget budget(tree);
+    Budget budget = whole(tree);
     budget.grow({.values = 0, .rows = 0, .stack = peak + 10, .front = 0}, 0);
     EXPECT_EQ(budget.room().stack, peak + 10);
     budget.grow({.values = 0, .rows = 0, .stack = peak + 15, .front = 0}, 0);
@@ -208,14 +239,14 @@ TEST(BudgetTest, Columns)
 {
     const Tree tree = dense();
     ASSERT_EQ(tree.nodes.size(), 1U);
-    EXPECT_TRUE(same(Budget(tree).room(), Room{.values = 9, .rows = 3, .stack = 9, .front = 3}));
+    EXPECT_TRUE(same(whole(tree).room(), Room{.values = 9, .rows = 3, .stack = 9, .front = 3}));
 }
 
 TEST(BudgetTest, Cap)
 {
     EXPECT_TRUE(
-        same(Budget(arrow(1e300)).room(), Room{.values = 16, .rows = 16, .stack = 16, .front = 4}));
-    Budget budget(arrow(1.0));
+        same(whole(arrow(1e300)).room(), Room{.values = 16, .rows = 16, .stack = 16, .front = 4}));
+    Budget budget = whole(arrow(1.0));
     budget.grow({.values = 0, .rows = 0, .stack = 13, .front = 4}, kLast);
     EXPECT_TRUE(same(budget.room(), Room{.values = 14, .rows = 14, .stack = 16, .front = 4}));
     budget.grow({.values = 0, .rows = 0, .stack = 17, .front = 4}, kLast);
@@ -225,9 +256,35 @@ TEST(BudgetTest, Cap)
 TEST(BudgetTest, Large)
 {
     constexpr Index kMost = (std::numeric_limits<Index>::max)();
-    constexpr Offset kLargest = (std::numeric_limits<Offset>::max)();
-    Budget budget(arrow(0.0));
+    Budget budget = whole(arrow(0.0));
     budget.grow({.values = kLargest, .rows = 0, .stack = 0, .front = kMost}, 0);
     EXPECT_TRUE(
         same(budget.room(), Room{.values = kLargest, .rows = 7, .stack = 6, .front = kMost}));
+}
+
+TEST(BudgetTest, Shelves)
+{
+    const Tree tree = star(0.0);
+    const Split split(tree.nodes, 30);
+    ASSERT_EQ(split.tasks(), kLeaves / 2);
+    const std::vector<Budget> budgets = budgets_of(tree, split);
+    ASSERT_EQ(budgets.size(), to_size(split.top()) + 1);
+    for (Index task = 0; task < split.tasks(); ++task)
+    {
+        EXPECT_TRUE(same(budgets[to_size(task)].room(),
+                         Room{.values = 22, .rows = 22, .stack = 221, .front = 11}));
+    }
+    EXPECT_TRUE(
+        same(budgets.back().room(), Room{.values = 100, .rows = 10, .stack = 100, .front = 10}));
+}
+
+TEST(BudgetTest, Consumed)
+{
+    const Tree tree = consumed();
+    ASSERT_EQ(tree.nodes.size(), 5U);
+    const Split split(tree.nodes, kLargest);
+    ASSERT_EQ(split.tasks(), 0);
+    const std::vector<Budget> budgets = budgets_of(tree, split);
+    ASSERT_EQ(budgets.size(), 1U);
+    EXPECT_EQ(budgets.front().room().stack, 13);
 }

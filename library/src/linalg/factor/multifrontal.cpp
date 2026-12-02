@@ -10,11 +10,8 @@
 #include "linalg/dense/tile.hpp"
 #include "linalg/factor/factor.hpp"
 #include "linalg/kernel/kernel.hpp"
-#include "linalg/numeric/budget.hpp"
 #include "linalg/numeric/census.hpp"
 #include "linalg/numeric/entries.hpp"
-#include "linalg/numeric/pass.hpp"
-#include "linalg/numeric/stack.hpp"
 #include "linalg/numeric/store.hpp"
 #include "linalg/numeric/sweep.hpp"
 #include "linalg/numeric/tally.hpp"
@@ -22,6 +19,7 @@
 #include "linalg/order/order.hpp"
 #include "linalg/pivot/pivot.hpp"
 #include "linalg/scale/scale.hpp"
+#include "linalg/shelves/shelves.hpp"
 #include "linalg/sparse/pattern.hpp"
 #include "linalg/sparse/permutation.hpp"
 #include "linalg/symbolic/analyse.hpp"
@@ -105,15 +103,16 @@ void multiply(Tile<Real> block, std::span<const Real> scale)
 
 Multifrontal::Multifrontal(Bricks bricks,
                            const Pivoting::Settings &settings,
-                           const symbolic::Settings &symbolic)
-    : bricks_(std::move(bricks)), settings_(settings), symbolic_(symbolic)
+                           const symbolic::Settings &symbolic,
+                           const Threads &threads)
+    : bricks_(std::move(bricks)), settings_(settings), symbolic_(symbolic), shelves_(threads)
 {
 }
 
 LinearSolver::Capabilities Multifrontal::capabilities() const noexcept
 {
     return {.inertia = true,
-            .threads = false,
+            .threads = true,
             .reentrant = true,
             .repeatable = true,
             .invariant = bricks_.kernel->capabilities().invariant,
@@ -135,7 +134,7 @@ LinearSolver::Capabilities Multifrontal::capabilities() const noexcept
 
 const numeric::Store &Multifrontal::factors() const noexcept
 {
-    return store_;
+    return shelves_.store();
 }
 
 std::span<const Real> Multifrontal::scale() const noexcept
@@ -161,10 +160,10 @@ void Multifrontal::do_analyse(const Pattern &pattern,
     {
         bricks_.scaling->prepare(n, pattern.entries());
     }
-    budget_ = numeric::Budget(*tree_);
-    reserve(budget_.room());
+    shelves_.analyse(*tree_, *bricks_.pivoting);
+    census_.reserve(n, to_index(tree_->nodes.size()));
     const numeric::Extent extent = numeric::extent_of(tree_->nodes, *children_);
-    work_.reserve(n, padded(extent, tree_->slack, budget_.room().front), kPanel);
+    work_.reserve(n, padded(extent, tree_->slack, shelves_.front()), kPanel);
     report.statistics = tree_->statistics;
 }
 
@@ -172,15 +171,17 @@ void Multifrontal::do_factor(std::span<const Real> values, Report &report, Timin
 {
     rescale(values, timing);
     const Timer timer(timing.stream, timing.tree, "linalg", "fronts");
-    numeric::Outcome outcome = pass(values);
-    while (!outcome.fits)
+    const Job job{
+        .tree = *tree_,
+        .children = *children_,
+        .entries = entries_,
+        .input = {.values = values, .scale = scale_, .signs = signs_, .settings = settings_},
+        .kernel = *bricks_.kernel};
+    while (!shelves_.run(job))
     {
-        budget_.grow(outcome.need, outcome.node);
-        reserve(budget_.room());
-        announce(timing.stream, budget_.room());
-        outcome = pass(values);
+        announce(timing.stream, shelves_.grow());
     }
-    numeric::fill(report, outcome.tally, store_);
+    numeric::fill(report, shelves_.tally(), shelves_.store());
     report.statistics = statistics_of(report.claim);
     if (report.claim != Report::Claim::None)
     {
@@ -190,7 +191,9 @@ void Multifrontal::do_factor(std::span<const Real> values, Report &report, Timin
 
 void Multifrontal::do_solve(Part part, Tile<Real> block, Timing timing)
 {
-    const numeric::Factors factors{.tree = *tree_, .children = *children_, .store = store_};
+    const numeric::Factors factors{.tree = *tree_,
+                                   .children = *children_,
+                                   .store = shelves_.store()};
     numeric::Sweep sweep(factors, *bricks_.kernel, work_);
     switch (part)
     {
@@ -240,39 +243,13 @@ Permutation Multifrontal::order_of(const Pattern &pattern, const Hints &hints, T
     return bricks_.ordering->order(pattern, hints.pairs, timing);
 }
 
-void Multifrontal::reserve(const numeric::Room &room)
-{
-    const Index n = pattern_.size();
-    const Index nodes = to_index(tree_->nodes.size());
-    store_.reserve(room, n, nodes);
-    stack_.reserve(room.stack);
-    scratch_.reserve(room.front);
-    census_.reserve(n, nodes);
-    bricks_.pivoting->prepare(room.front);
-}
-
-numeric::Outcome Multifrontal::pass(std::span<const Real> values)
-{
-    const numeric::Plan plan{.tree = *tree_, .children = *children_, .entries = entries_};
-    const numeric::Input input{.values = values,
-                               .scale = scale_,
-                               .signs = signs_,
-                               .settings = settings_};
-    const numeric::Tools tools{.kernel = *bricks_.kernel,
-                               .pivoting = *bricks_.pivoting,
-                               .store = store_,
-                               .stack = stack_,
-                               .scratch = scratch_};
-    return numeric::Pass(plan, input, tools).run(budget_.room());
-}
-
 symbolic::Statistics Multifrontal::statistics_of(Report::Claim claim)
 {
     if (claim == Report::Claim::None)
     {
         return tree_->statistics;
     }
-    return census_.take(*tree_, store_, stack_.peak());
+    return census_.take(*tree_, shelves_.store(), shelves_.peak());
 }
 
 void Multifrontal::lower(numeric::Sweep &sweep, Tile<Real> block, const Timing &timing)
@@ -289,7 +266,7 @@ void Multifrontal::upper(numeric::Sweep &sweep, Tile<Real> block, const Timing &
 
 void Multifrontal::widen(Stream stream)
 {
-    const numeric::Extent extent = numeric::extent_of(store_, *children_);
+    const numeric::Extent extent = numeric::extent_of(shelves_.store(), *children_);
     if (work_.grow(extent, kPanel))
     {
         announce(stream, extent);

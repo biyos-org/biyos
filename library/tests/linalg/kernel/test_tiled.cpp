@@ -1,0 +1,283 @@
+#include "core/env/pool.hpp"
+#include "core/numbers.hpp"
+#include "draws.hpp"
+#include "linalg/dense/tile.hpp"
+#include "linalg/kernel/kernel.hpp"
+#include "linalg/kernel/native.hpp"
+#include "linalg/kernel/tiled.hpp"
+#include "linalg/sparse/block.hpp"
+#include "tiles/tiles.hpp"
+
+#include <gtest/gtest.h>
+
+#include <atomic>
+#include <cstddef>
+#include <cstdint>
+#include <mutex>
+#include <set>
+#include <stdexcept>
+#include <thread>
+#include <vector>
+
+namespace
+{
+
+using biyos::Index;
+using biyos::Pool;
+using biyos::Real;
+using biyos::to_size;
+using biyos::linalg::Block;
+using biyos::linalg::Diagonal;
+using biyos::linalg::Kernel;
+using biyos::linalg::kStrips;
+using biyos::linalg::kTile;
+using biyos::linalg::kWide;
+using biyos::linalg::Native;
+using biyos::linalg::Rows;
+using biyos::linalg::Shape;
+using biyos::linalg::Tile;
+using biyos::linalg::tile_of;
+using biyos::linalg::Tiled;
+using biyos::test::drawn;
+using biyos::test::Engine;
+using biyos::test::expect_same;
+using biyos::test::inside;
+using biyos::test::Pivots;
+using biyos::test::pivots_of;
+
+constexpr std::uint64_t kSeed = 13;
+constexpr std::size_t kThreads[] = {1, 2, 8};
+constexpr std::size_t kPool = 8;
+
+struct Product
+{
+    Shape target;
+    Index inner;
+};
+
+constexpr Product kSchurs[] = {
+    {{300, 280}, 6},
+    {{256, 256}, 3},
+    {{kWide - 1, kWide - 1}, 2},
+    {{330, 320}, 0},
+    {{9, 4}, 5},
+};
+
+constexpr Product kUpdates[] = {
+    {{40, 300}, 5},
+    {{3, kWide}, 2},
+    {{7, kWide - 1}, 4},
+    {{0, 300}, 2},
+};
+
+using Multiply = void (Kernel::*)(Tile<Real>, Tile<const Real>, Tile<const Real>);
+
+class Probe final : public Kernel
+{
+  public:
+    explicit Probe(bool refuse) noexcept : refuse_(refuse) {}
+
+    Capabilities capabilities() const noexcept override
+    {
+        return {.invariant = false, .repeatable = false};
+    }
+
+    std::size_t calls() const noexcept { return calls_; }
+
+    std::size_t seen() const noexcept { return seen_.size(); }
+
+  private:
+    void do_update(Tile<Real>, Tile<const Real>, Tile<const Real>) override { touch(); }
+    void do_schur(Tile<Real>, Tile<const Real>, Tile<const Real>) override { touch(); }
+    void do_forward(Tile<const Real>, Tile<Real>) override {}
+    void do_backward(Tile<const Real>, Tile<Real>) override {}
+    void do_divide_rows(Tile<Real>, const Diagonal &) override {}
+    void do_divide_columns(Tile<Real>, const Diagonal &) override {}
+    void do_extend_add(Tile<const Real>, Rows, Tile<Real>) override {}
+    void do_gather(Tile<const Real>, Rows, Tile<Real>) override {}
+    void do_scatter(Tile<const Real>, Rows, Tile<Real>) override {}
+    void do_scatter_add(Tile<const Real>, Rows, Tile<Real>) override {}
+
+    void touch()
+    {
+        ++calls_;
+        {
+            const std::lock_guard lock(mutex_);
+            seen_.insert(std::this_thread::get_id());
+        }
+        if (refuse_)
+        {
+            throw std::runtime_error("refused");
+        }
+    }
+
+    bool refuse_;
+    std::atomic<std::size_t> calls_{0};
+    std::mutex mutex_;
+    std::set<std::thread::id> seen_;
+};
+
+class TiledTest : public testing::Test
+{
+  protected:
+    void expect_product(const Product &product, Multiply multiply)
+    {
+        const Block l = drawn(engine_, {product.target.rows, product.inner});
+        const Block w = drawn(engine_, {product.target.columns, product.inner});
+        const Block start = drawn(engine_, product.target);
+        Block want = start;
+        (native_.*multiply)(inside(want), inside(l), inside(w));
+        for (const std::size_t threads : kThreads)
+        {
+            Tiled tiled(native_, pool_, threads);
+            Block have = start;
+            (tiled.*multiply)(inside(have), inside(l), inside(w));
+            expect_same(have, want);
+        }
+    }
+
+    std::size_t probed(Shape target, Multiply multiply)
+    {
+        Probe probe(false);
+        Tiled tiled(probe, pool_, kPool);
+        Block block(target.rows, target.columns);
+        const Block l(target.rows, 1);
+        const Block w(target.columns, 1);
+        (tiled.*multiply)(tile_of(block), tile_of(l), tile_of(w));
+        return probe.calls();
+    }
+
+    Engine engine_{kSeed};
+    Native native_;
+    Pool pool_{kPool};
+};
+
+TEST_F(TiledTest, Capabilities)
+{
+    const Tiled native(native_, pool_, kPool);
+    EXPECT_TRUE(native.capabilities().invariant);
+    EXPECT_TRUE(native.capabilities().repeatable);
+    Probe probe(false);
+    const Tiled probed(probe, pool_, kPool);
+    EXPECT_FALSE(probed.capabilities().invariant);
+    EXPECT_FALSE(probed.capabilities().repeatable);
+}
+
+TEST_F(TiledTest, Schur)
+{
+    for (const Product &product : kSchurs)
+    {
+        expect_product(product, &Kernel::schur);
+    }
+}
+
+TEST_F(TiledTest, Update)
+{
+    for (const Product &product : kUpdates)
+    {
+        expect_product(product, &Kernel::update);
+    }
+}
+
+TEST_F(TiledTest, Strips)
+{
+    EXPECT_EQ(probed({kWide - 1, kWide - 1}, &Kernel::schur), 1U);
+    EXPECT_EQ(probed({kWide, kWide}, &Kernel::schur), to_size(kWide / kTile));
+    EXPECT_EQ(probed({330, 5 * kTile}, &Kernel::schur), 5U);
+    EXPECT_EQ(probed({330, 5 * kTile + 1}, &Kernel::schur), 6U);
+    EXPECT_EQ(probed({4, kWide - 1}, &Kernel::update), 1U);
+    EXPECT_EQ(probed({4, kWide + 1}, &Kernel::update), 5U);
+}
+
+TEST_F(TiledTest, Lanes)
+{
+    EXPECT_EQ(Tiled(native_, pool_, 1).lanes(), 1U);
+    EXPECT_EQ(Tiled(native_, pool_, kStrips).lanes(), kStrips);
+    for (std::size_t threads = 1; threads <= 4 * kStrips; ++threads)
+    {
+        EXPECT_LE(Tiled(native_, pool_, threads).lanes(), kStrips);
+    }
+}
+
+TEST_F(TiledTest, Bounded)
+{
+    constexpr Index strips = 40;
+    Probe probe(false);
+    Tiled tiled(probe, pool_, kPool);
+    Block target(4, strips * kTile);
+    const Block l(4, 1);
+    const Block w(strips * kTile, 1);
+    tiled.update(tile_of(target), tile_of(l), tile_of(w));
+    EXPECT_EQ(probe.calls(), to_size(strips));
+    EXPECT_LE(probe.seen(), kStrips);
+}
+
+TEST_F(TiledTest, Refused)
+{
+    Probe probe(true);
+    Tiled tiled(probe, pool_, kPool);
+    Block target(300, 300);
+    const Block l(300, 1);
+    const Block w(300, 1);
+    const auto schur = [&] { tiled.schur(tile_of(target), tile_of(l), tile_of(w)); };
+    EXPECT_THROW(schur(), std::runtime_error);
+    const auto update = [&] { tiled.update(tile_of(target), tile_of(l), tile_of(w)); };
+    EXPECT_THROW(update(), std::runtime_error);
+}
+
+TEST_F(TiledTest, Solves)
+{
+    const Block l = drawn(engine_, {40, 36});
+    const Block start = drawn(engine_, {40, 3});
+    Tiled tiled(native_, pool_, kPool);
+    Block want = start;
+    Block have = start;
+    native_.forward(inside(l), inside(want));
+    tiled.forward(inside(l), inside(have));
+    expect_same(have, want);
+    native_.backward(inside(l), inside(want));
+    tiled.backward(inside(l), inside(have));
+    expect_same(have, want);
+}
+
+TEST_F(TiledTest, Divides)
+{
+    const Pivots pivots = pivots_of(engine_, {1, 2, 1, 2});
+    const Block start = drawn(engine_, {6, 6});
+    Tiled tiled(native_, pool_, kPool);
+    Block want = start;
+    Block have = start;
+    native_.divide_rows(inside(want), pivots.view());
+    tiled.divide_rows(inside(have), pivots.view());
+    expect_same(have, want);
+    native_.divide_columns(inside(want), pivots.view());
+    tiled.divide_columns(inside(have), pivots.view());
+    expect_same(have, want);
+}
+
+TEST_F(TiledTest, Moves)
+{
+    const std::vector<Index> map{4, 1, 5};
+    const std::vector<Index> rows{3, 0, 4};
+    const Block child = drawn(engine_, {3, 3});
+    const Block start = drawn(engine_, {6, 6});
+    Tiled tiled(native_, pool_, kPool);
+    Block want = start;
+    Block have = start;
+    native_.extend_add(inside(child), map, inside(want));
+    tiled.extend_add(inside(child), map, inside(have));
+    expect_same(have, want);
+    Block gathered = drawn(engine_, {3, 6});
+    Block expected = gathered;
+    native_.gather(inside(want), rows, inside(expected));
+    tiled.gather(inside(have), rows, inside(gathered));
+    expect_same(gathered, expected);
+    native_.scatter(inside(gathered), rows, inside(want));
+    tiled.scatter(inside(gathered), rows, inside(have));
+    expect_same(have, want);
+    native_.scatter_add(inside(gathered), rows, inside(want));
+    tiled.scatter_add(inside(gathered), rows, inside(have));
+    expect_same(have, want);
+}
+
+}
