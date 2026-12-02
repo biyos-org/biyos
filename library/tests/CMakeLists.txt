@@ -206,6 +206,7 @@ biyos_add_test(test_linalg
     linalg/front/test_step.cpp
     linalg/kernel/test_kernel.cpp
     linalg/numeric/test_budget.cpp
+    linalg/numeric/test_entries.cpp
     linalg/numeric/test_stack.cpp
     linalg/pivot/test_contract.cpp
     linalg/pivot/test_pivot.cpp

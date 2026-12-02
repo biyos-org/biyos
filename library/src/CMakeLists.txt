@@ -155,6 +155,7 @@ add_library(biyos_internal STATIC
     linalg/kernel/kernel.cpp
     linalg/kernel/native.cpp
     linalg/numeric/budget.cpp
+    linalg/numeric/entries.cpp
     linalg/numeric/stack.cpp
     linalg/pivot/pivot.cpp
     linalg/pivot/quasidefinite.cpp
