@@ -9,13 +9,14 @@ from biyos._capi import lib
 from biyos._convert.handles import Handles
 from biyos._convert.integers import integer
 from biyos._convert.numbers import Index, c_index, c_integer
-from biyos._convert.text import encoded
+from biyos._convert.text import encoded, text
 from biyos._env import values
 from biyos._env.event import Event, EventKind, EventLevel
 from biyos._env.hooks import Hooks, checked_hook
 from biyos._env.relay import Relay
 from biyos._env.values import Value
 from biyos._error import Error, check
+from biyos._factor import LinearSolver, checked_solver
 from biyos._versions import Versions, version_text
 
 if TYPE_CHECKING:
@@ -86,6 +87,7 @@ class Env:
         self._arm()
         self._relay = Relay(handle, self._owners)
         self._hooks = Hooks(self._relay, self._owners)
+        self._factors: dict[str, LinearSolver] = {}
         self._calls = 0
         self._closing = False
         self._pending = False
@@ -308,6 +310,61 @@ class Env:
         with self._busy():
             self._delhook(idx)
 
+    def addfactor(self, name: str, solver: LinearSolver) -> None:
+        """Register a linear solver under a name.
+
+        The option ``linalg_factor`` then selects it by that name. The
+        environment keeps the solver until ``delfactor`` or until it closes.
+
+        Parameters
+        ----------
+        name
+            The name of the solver.
+        solver
+            The solver.
+
+        Raises
+        ------
+        TypeError
+            When ``name`` is not a str or ``solver`` not a ``LinearSolver``.
+        Error
+            When ``name`` is empty or another linear solver has that name.
+
+        See Also
+        --------
+        BIYOS_addenvfactor
+        """
+        key = text("name", name)
+        table = checked_solver(solver)._filled()
+        with self._busy():
+            self._call(lib.BIYOS_addenvfactor, key, byref(table), None)
+            self._factors[name] = solver
+
+    def delfactor(self, name: str) -> None:
+        """Remove a linear solver.
+
+        Parameters
+        ----------
+        name
+            The name ``addfactor`` registered it under.
+
+        Raises
+        ------
+        TypeError
+            When ``name`` is not a str.
+        Error
+            When no linear solver has that name, or it names a built-in
+            solver such as ``lapack``.
+
+        See Also
+        --------
+        BIYOS_delenvfactor
+        """
+        key = text("name", name)
+        with self._busy():
+            self._call(lib.BIYOS_delenvfactor, key)
+            self._factors.pop(name, None)
+
     def interrupt(self) -> None:
         """Ask the call running on the environment to stop.
 
@@ -422,6 +479,7 @@ class Env:
         status = _release(self._models, self._handle)
         if status == _capi.OK:
             self._hooks.clear()
+            self._factors.clear()
         else:
             self._arm()
         return status
