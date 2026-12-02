@@ -202,7 +202,9 @@ biyos_add_test(test_linalg
     linalg/dense/test_tile.cpp
     linalg/factor/test_factor.cpp
     linalg/factor/test_lapack.cpp
+    linalg/factor/test_multifrontal.cpp
     linalg/factor/test_role.cpp
+    linalg/factor/utils/factors.cpp
     linalg/front/test_step.cpp
     linalg/kernel/test_kernel.cpp
     linalg/numeric/test_budget.cpp
@@ -241,7 +243,7 @@ biyos_add_test(test_linalg
     linalg/utils/tiles/front.cpp
     linalg/utils/tiles/naive.cpp
     linalg/utils/tiles/tiles.cpp)
-target_include_directories(test_linalg PRIVATE linalg/pivot/utils linalg/utils linalg/utils/systems model/utils utils)
+target_include_directories(test_linalg PRIVATE linalg/factor/utils linalg/pivot/utils linalg/utils linalg/utils/systems model/utils utils)
 target_link_libraries(test_linalg PRIVATE biyos_internal)
 
 biyos_add_test(test_capi
