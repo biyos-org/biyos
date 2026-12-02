@@ -169,7 +169,7 @@ constexpr std::array kTable{
         .name = "la_ldl",
         .scope = Scope::Model,
         .rule = StringRule{.default_value = "lapack"},
-        .doc = "The solver that factors a symmetric system: lapack.",
+        .doc = "The solver that factors a symmetric system: lapack or multifrontal.",
         .versions = {.since = {0, 1, 0}},
     },
     OptionSpec{

@@ -22,11 +22,6 @@ namespace biyos::linalg::numeric
 namespace
 {
 
-Index contribution_of(const Panel &panel) noexcept
-{
-    return panel.front - panel.count;
-}
-
 Index delayed_of(const Panel &panel) noexcept
 {
     return panel.summed - panel.count;
@@ -97,7 +92,7 @@ Offset Pass::incoming(Index node) const noexcept
     Offset held = 0;
     for (const Index child : plan_.children.of(node))
     {
-        held += Stack::size_of(contribution_of(tools_.store.panel(child)));
+        held += Stack::size_of(tools_.store.panel(child).contribution());
     }
     return held;
 }
@@ -151,7 +146,7 @@ void Pass::extend(Index node, const Frame &frame, Offset base, Tile<Real> front)
     {
         const Panel &panel = tools_.store.panel(child);
         const Index delayed = delayed_of(panel);
-        const Index size = contribution_of(panel);
+        const Index size = panel.contribution();
         const std::span<const Index> below = plan_.tree.fronts.map(child);
         const std::span<Index> map = std::span(tools_.scratch.map).first(to_size(size));
         for (Index q = 0; q < delayed; ++q)

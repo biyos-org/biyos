@@ -1,6 +1,5 @@
 #include "linalg/factor/multifrontal.hpp"
 
-#include "core/env/error.hpp"
 #include "core/events/event.hpp"
 #include "core/events/stream.hpp"
 #include "core/numbers.hpp"
@@ -17,7 +16,9 @@
 #include "linalg/numeric/pass.hpp"
 #include "linalg/numeric/stack.hpp"
 #include "linalg/numeric/store.hpp"
+#include "linalg/numeric/sweep.hpp"
 #include "linalg/numeric/tally.hpp"
+#include "linalg/numeric/work.hpp"
 #include "linalg/order/order.hpp"
 #include "linalg/pivot/pivot.hpp"
 #include "linalg/scale/scale.hpp"
@@ -26,6 +27,7 @@
 #include "linalg/symbolic/analyse.hpp"
 #include "linalg/symbolic/assembly.hpp"
 #include "linalg/symbolic/forest.hpp"
+#include "linalg/symbolic/utils/saturated.hpp"
 
 #include <algorithm>
 #include <cstddef>
@@ -67,10 +69,36 @@ void describe(Event &event, const numeric::Room &room)
                     Field{.name = "front", .value = text_of(room.front)}};
 }
 
-void announce(Stream stream, const numeric::Room &room) noexcept
+void describe(Event &event, const numeric::Extent &extent)
 {
-    const auto fill = [&](Event &event) { describe(event, room); };
+    event.module = "linalg";
+    event.text = "solve workspace regrown";
+    event.fields = {Field{.name = "front", .value = text_of(extent.front)},
+                    Field{.name = "held", .value = text_of(extent.held)}};
+}
+
+template <typename Size> void announce(Stream stream, const Size &size) noexcept
+{
+    const auto fill = [&](Event &event) { describe(event, size); };
     stream.emit(EventKind::Message, EventLevel::Info, fill);
+}
+
+numeric::Extent padded(const numeric::Extent &extent, Real slack, Index front) noexcept
+{
+    const Offset held = symbolic::share_of(extent.held, slack);
+    return {.front = front, .held = symbolic::saturated_sum(extent.held, held)};
+}
+
+void multiply(Tile<Real> block, std::span<const Real> scale)
+{
+    for (Index c = 0; c < block.columns(); ++c)
+    {
+        const std::span<Real> column = block.column(c);
+        for (std::size_t i = 0; i < column.size(); ++i)
+        {
+            column[i] *= scale[i];
+        }
+    }
 }
 
 }
@@ -102,7 +130,7 @@ LinearSolver::Capabilities Multifrontal::capabilities() const noexcept
             .gpu = false,
             .out_of_core = false,
             .low_rank = false,
-            .partial = false};
+            .partial = true};
 }
 
 const numeric::Store &Multifrontal::factors() const noexcept
@@ -135,6 +163,8 @@ void Multifrontal::do_analyse(const Pattern &pattern,
     }
     budget_ = numeric::Budget(*tree_);
     reserve(budget_.room());
+    const numeric::Extent extent = numeric::extent_of(tree_->nodes, *children_);
+    work_.reserve(n, padded(extent, tree_->slack, budget_.room().front), kPanel);
     report.statistics = tree_->statistics;
 }
 
@@ -152,11 +182,37 @@ void Multifrontal::do_factor(std::span<const Real> values, Report &report, Timin
     }
     numeric::fill(report, outcome.tally, store_);
     report.statistics = statistics_of(report.claim);
+    if (report.claim != Report::Claim::None)
+    {
+        widen(timing.stream);
+    }
 }
 
-void Multifrontal::do_solve(Part, Tile<Real>, Timing)
+void Multifrontal::do_solve(Part part, Tile<Real> block, Timing timing)
 {
-    throw Error(ErrorKind::Unsupported, "solve", "the multifrontal factor has no solve yet");
+    const numeric::Factors factors{.tree = *tree_, .children = *children_, .store = store_};
+    numeric::Sweep sweep(factors, *bricks_.kernel, work_);
+    switch (part)
+    {
+    case Part::All:
+        lower(sweep, block, timing);
+        sweep.divide(block, timing);
+        upper(sweep, block, timing);
+        return;
+    case Part::Lower:
+        lower(sweep, block, timing);
+        return;
+    case Part::Diagonal:
+        sweep.divide(block, timing);
+        return;
+    case Part::Upper:
+        upper(sweep, block, timing);
+        return;
+    case Part::DiagonalUpper:
+        sweep.divide(block, timing);
+        upper(sweep, block, timing);
+        return;
+    }
 }
 
 bool Multifrontal::do_improve()
@@ -217,6 +273,27 @@ symbolic::Statistics Multifrontal::statistics_of(Report::Claim claim)
         return tree_->statistics;
     }
     return census_.take(*tree_, store_, stack_.peak());
+}
+
+void Multifrontal::lower(numeric::Sweep &sweep, Tile<Real> block, const Timing &timing)
+{
+    multiply(block, scale_);
+    sweep.forward(block, timing);
+}
+
+void Multifrontal::upper(numeric::Sweep &sweep, Tile<Real> block, const Timing &timing)
+{
+    sweep.backward(block, timing);
+    multiply(block, scale_);
+}
+
+void Multifrontal::widen(Stream stream)
+{
+    const numeric::Extent extent = numeric::extent_of(store_, *children_);
+    if (work_.grow(extent, kPanel))
+    {
+        announce(stream, extent);
+    }
 }
 
 void Multifrontal::rescale(std::span<const Real> values, Timing timing)

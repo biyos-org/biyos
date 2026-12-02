@@ -81,7 +81,8 @@ class LapackSolverTest : public testing::Test
 
 TEST_F(LapackSolverTest, Listed)
 {
-    EXPECT_EQ((registered<LinearSolver, linalg_env>()), (std::vector<std::string>{"lapack"}));
+    EXPECT_EQ((registered<LinearSolver, linalg_env>()),
+              (std::vector<std::string>{"lapack", "multifrontal"}));
     EXPECT_TRUE(env_->registry().options<LinearSolver>("lapack").empty());
 }
 

@@ -12,17 +12,16 @@
 #include "linalg/sparse/matrix.hpp"
 #include "linalg/sparse/pattern.hpp"
 #include "refusal.hpp"
+#include "solutions.hpp"
 #include "solvers.hpp"
 #include "systems.hpp"
 
 #include <gtest/gtest.h>
 
 #include <algorithm>
-#include <bit>
 #include <cstdint>
 #include <memory>
 #include <ostream>
-#include <span>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -33,7 +32,6 @@ namespace
 using biyos::ErrorKind;
 using biyos::Index;
 using biyos::Lookup;
-using biyos::Offset;
 using biyos::Real;
 using biyos::to_size;
 using biyos::linalg::Block;
@@ -42,13 +40,17 @@ using biyos::linalg::LinearSolver;
 using biyos::linalg::Matrix;
 using biyos::linalg::Part;
 using biyos::linalg::Report;
+using biyos::test::applied;
 using biyos::test::assemble;
 using biyos::test::badly_scaled;
+using biyos::test::bits_of;
 using biyos::test::failure;
 using biyos::test::indefinite;
 using biyos::test::kMild;
+using biyos::test::kSides;
 using biyos::test::quasidefinite;
 using biyos::test::refusal;
+using biyos::test::sides;
 using biyos::test::singular;
 using biyos::test::Sizes;
 using biyos::test::SolverTest;
@@ -59,7 +61,6 @@ constexpr Sizes kSquare{.primal = 8, .dual = 8, .links = 2};
 constexpr Sizes kWide{.primal = 40, .dual = 30, .links = 3};
 constexpr std::uint64_t kSeeds = 4;
 constexpr Index kCopies = 4;
-constexpr Index kSides = LinearSolver::kPanel + 3;
 
 std::vector<System> family(std::uint64_t seed)
 {
@@ -73,48 +74,23 @@ std::vector<System> family(std::uint64_t seed)
             quasidefinite(seed, kWide)};
 }
 
-Block sides(Index n, Index count)
+Block column_of(const Block &b, Index j)
 {
-    Block b(n, count);
-    for (Index j = 0; j < count; ++j)
+    Block column(b.rows(), 1);
+    for (Index i = 0; i < b.rows(); ++i)
     {
-        for (Index i = 0; i < n; ++i)
-        {
-            b.at(i, j) = 1.0 + static_cast<Real>((i * 5 + j * 3) % 7) / 2.0;
-        }
+        column.at(i, 0) = b.at(i, j);
     }
-    return b;
+    return column;
 }
 
-Block applied(const Matrix &a, const Block &x)
+std::vector<Part> parts_of(const LinearSolver &solver)
 {
-    const std::span<const Offset> starts = a.pattern().starts();
-    const std::span<const Index> rows = a.pattern().rows();
-    Block y(x.rows(), x.columns());
-    for (Index c = 0; c < x.columns(); ++c)
+    if (!solver.capabilities().partial)
     {
-        for (Index j = 0; j < a.pattern().size(); ++j)
-        {
-            for (Offset p = starts[to_size(j)]; p < starts[to_size(j) + 1]; ++p)
-            {
-                const Index i = rows[to_size(p)];
-                const Real value = a.values()[to_size(p)];
-                y.at(i, c) += value * x.at(j, c);
-                y.at(j, c) += i == j ? 0.0 : value * x.at(i, c);
-            }
-        }
+        return {Part::All};
     }
-    return y;
-}
-
-std::vector<std::uint64_t> bits_of(const Block &block)
-{
-    std::vector<std::uint64_t> bits;
-    for (const Real value : block.values())
-    {
-        bits.push_back(std::bit_cast<std::uint64_t>(value));
-    }
-    return bits;
+    return {Part::All, Part::Lower, Part::Diagonal, Part::Upper, Part::DiagonalUpper};
 }
 
 Matrix diagonal(std::vector<Real> values)
@@ -174,16 +150,7 @@ std::unique_ptr<linalg::LinearSolver> SolverTest::made() const
 
 void SolverTest::expect_close(const linalg::Block &a, const linalg::Block &b) const
 {
-    ASSERT_EQ(a.rows(), b.rows());
-    ASSERT_EQ(a.columns(), b.columns());
-    for (Index j = 0; j < a.columns(); ++j)
-    {
-        for (Index i = 0; i < a.rows(); ++i)
-        {
-            EXPECT_TRUE(tolerances_.approx_equal(a.at(i, j), b.at(i, j)))
-                << i << " " << j << " " << a.at(i, j) << " " << b.at(i, j);
-        }
-    }
+    test::expect_close(tolerances_, a, b);
 }
 
 void SolverTest::expect_solves(linalg::LinearSolver &solver, const linalg::Matrix &a)
@@ -244,6 +211,25 @@ TEST_P(SolverTest, Parts)
                 solved(*solver, Part::Upper, solved(*solver, Part::Diagonal, lower));
             expect_close(upper, whole);
             expect_close(solved(*solver, Part::DiagonalUpper, lower), whole);
+        }
+    }
+}
+
+TEST_P(SolverTest, Columns)
+{
+    const auto solver = made();
+    for (const System &system : family(1))
+    {
+        factored(*solver, system.matrix);
+        const Block b = sides(system.matrix.pattern().size(), kSides);
+        for (const Part part : parts_of(*solver))
+        {
+            const Block whole = solved(*solver, part, b);
+            for (Index j = 0; j < kSides; ++j)
+            {
+                EXPECT_EQ(bits_of(solved(*solver, part, column_of(b, j))),
+                          bits_of(column_of(whole, j)));
+            }
         }
     }
 }

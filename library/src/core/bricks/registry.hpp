@@ -24,6 +24,8 @@ class Registry
 {
   public:
     explicit Registry(std::span<const OptionSpec> specs);
+    Registry(const Registry &) = delete;
+    Registry &operator=(const Registry &) = delete;
 
     template <role R>
     void add(std::string_view name, std::span<const Option> options, Factory<R> factory)
