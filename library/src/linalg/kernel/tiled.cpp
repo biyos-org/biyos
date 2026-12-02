@@ -67,6 +67,11 @@ Kernel::Capabilities Tiled::capabilities() const noexcept
     return inner_.capabilities();
 }
 
+std::size_t Tiled::lanes() const noexcept
+{
+    return (std::min)(threads_, kStrips);
+}
+
 void Tiled::do_update(Tile<Real> target, Tile<const Real> l, Tile<const Real> w)
 {
     spread(target, l, w, false);
@@ -137,7 +142,7 @@ void Tiled::spread(Tile<Real> target, Tile<const Real> l, Tile<const Real> w, bo
                   .lower = lower,
                   .fault = fault};
     const std::size_t count = to_size((target.columns() + kTile - 1) / kTile);
-    pool_.run(threads_, count, strips);
+    pool_.run(lanes(), count, strips);
     fault.raise();
 }
 

@@ -13,7 +13,10 @@
 #include <atomic>
 #include <cstddef>
 #include <cstdint>
+#include <mutex>
+#include <set>
 #include <stdexcept>
+#include <thread>
 #include <vector>
 
 namespace
@@ -26,6 +29,7 @@ using biyos::to_size;
 using biyos::linalg::Block;
 using biyos::linalg::Diagonal;
 using biyos::linalg::Kernel;
+using biyos::linalg::kStrips;
 using biyos::linalg::kTile;
 using biyos::linalg::kWide;
 using biyos::linalg::Native;
@@ -80,6 +84,8 @@ class Probe final : public Kernel
 
     std::size_t calls() const noexcept { return calls_; }
 
+    std::size_t seen() const noexcept { return seen_.size(); }
+
   private:
     void do_update(Tile<Real>, Tile<const Real>, Tile<const Real>) override { touch(); }
     void do_schur(Tile<Real>, Tile<const Real>, Tile<const Real>) override { touch(); }
@@ -95,6 +101,10 @@ class Probe final : public Kernel
     void touch()
     {
         ++calls_;
+        {
+            const std::lock_guard lock(mutex_);
+            seen_.insert(std::this_thread::get_id());
+        }
         if (refuse_)
         {
             throw std::runtime_error("refused");
@@ -103,6 +113,8 @@ class Probe final : public Kernel
 
     bool refuse_;
     std::atomic<std::size_t> calls_{0};
+    std::mutex mutex_;
+    std::set<std::thread::id> seen_;
 };
 
 class TiledTest : public testing::Test
@@ -175,6 +187,29 @@ TEST_F(TiledTest, Strips)
     EXPECT_EQ(probed({330, 5 * kTile + 1}, &Kernel::schur), 6U);
     EXPECT_EQ(probed({4, kWide - 1}, &Kernel::update), 1U);
     EXPECT_EQ(probed({4, kWide + 1}, &Kernel::update), 5U);
+}
+
+TEST_F(TiledTest, Lanes)
+{
+    EXPECT_EQ(Tiled(native_, pool_, 1).lanes(), 1U);
+    EXPECT_EQ(Tiled(native_, pool_, kStrips).lanes(), kStrips);
+    for (std::size_t threads = 1; threads <= 4 * kStrips; ++threads)
+    {
+        EXPECT_LE(Tiled(native_, pool_, threads).lanes(), kStrips);
+    }
+}
+
+TEST_F(TiledTest, Bounded)
+{
+    constexpr Index strips = 40;
+    Probe probe(false);
+    Tiled tiled(probe, pool_, kPool);
+    Block target(4, strips * kTile);
+    const Block l(4, 1);
+    const Block w(strips * kTile, 1);
+    tiled.update(tile_of(target), tile_of(l), tile_of(w));
+    EXPECT_EQ(probe.calls(), to_size(strips));
+    EXPECT_LE(probe.seen(), kStrips);
 }
 
 TEST_F(TiledTest, Refused)

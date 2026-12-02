@@ -12,6 +12,7 @@ namespace biyos::linalg
 
 constexpr Index kTile = 64;
 constexpr Index kWide = 256;
+constexpr std::size_t kStrips = 4;
 
 class Tiled final : public Kernel
 {
@@ -19,6 +20,7 @@ class Tiled final : public Kernel
     Tiled(Kernel &inner, Pool &pool, std::size_t threads) noexcept;
 
     Capabilities capabilities() const noexcept override;
+    std::size_t lanes() const noexcept;
 
   private:
     void do_update(Tile<Real> target, Tile<const Real> l, Tile<const Real> w) override;
