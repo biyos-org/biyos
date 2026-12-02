@@ -6,6 +6,7 @@ add_library(biyos_internal STATIC
     core/env/check.cpp
     core/env/env.cpp
     core/env/error.cpp
+    core/env/fault.cpp
     core/env/pool.cpp
     core/env/status.cpp
     core/env/thread.cpp

@@ -27,6 +27,7 @@ biyos_add_test(test_core
     core/env/test_check.cpp
     core/env/test_env.cpp
     core/env/test_error.cpp
+    core/env/test_fault.cpp
     core/env/test_pool.cpp
     core/env/test_status.cpp
     core/env/test_thread.cpp
