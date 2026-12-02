@@ -222,6 +222,7 @@ biyos_add_test(test_linalg
     linalg/quotient/test_marks.cpp
     linalg/quotient/test_queue.cpp
     linalg/quotient/test_twins.cpp
+    linalg/residual/test_backward.cpp
     linalg/symbolic/test_adjacency.cpp
     linalg/symbolic/test_assembly.cpp
     linalg/symbolic/test_counts.cpp
