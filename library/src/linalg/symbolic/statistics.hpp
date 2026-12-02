@@ -19,14 +19,6 @@ struct Statistics
     Offset stack;
 };
 
-struct Slack
-{
-    Offset stored;
-    Offset stack;
-    Index front;
-};
-
 Statistics statistics_of(std::span<const Node> nodes, std::span<const Index> counts, Offset stack);
-Slack slack_of(const Statistics &statistics, Real ratio);
 
 }

@@ -3,6 +3,7 @@
 #include "core/numbers.hpp"
 #include "linalg/symbolic/assembly.hpp"
 #include "linalg/symbolic/forest.hpp"
+#include "linalg/symbolic/utils/saturated.hpp"
 
 #include <gtest/gtest.h>
 
@@ -16,8 +17,7 @@ using biyos::Index;
 using biyos::Offset;
 using biyos::linalg::symbolic::kRoot;
 using biyos::linalg::symbolic::Node;
-using biyos::linalg::symbolic::Slack;
-using biyos::linalg::symbolic::slack_of;
+using biyos::linalg::symbolic::share_of;
 using biyos::linalg::symbolic::Statistics;
 using biyos::linalg::symbolic::statistics_of;
 
@@ -63,27 +63,20 @@ TEST(StatisticTest, Empty)
     EXPECT_EQ(statistics.depth, 0);
 }
 
-TEST(StatisticTest, Slack)
+TEST(StatisticTest, Share)
 {
-    const Statistics statistics = statistics_of(kNodes, std::vector<Index>{4, 3, 3, 2, 1}, 30);
-    const Slack quarter = slack_of(statistics, 0.25);
-    EXPECT_EQ(quarter.stored, Offset{4});
-    EXPECT_EQ(quarter.stack, Offset{8});
-    EXPECT_EQ(quarter.front, 1);
-    const Slack none = slack_of(statistics, 0.0);
-    EXPECT_EQ(none.stored, Offset{0});
-    EXPECT_EQ(none.stack, Offset{0});
-    EXPECT_EQ(none.front, 0);
+    EXPECT_EQ(share_of(Offset{13}, 0.25), Offset{4});
+    EXPECT_EQ(share_of(Offset{30}, 0.25), Offset{8});
+    EXPECT_EQ(share_of(4, 0.25), 1);
+    EXPECT_EQ(share_of(Offset{13}, 0.0), Offset{0});
+    EXPECT_EQ(share_of(4, 0.0), 0);
 }
 
 TEST(StatisticTest, Saturated)
 {
-    const Statistics statistics = statistics_of(kNodes, std::vector<Index>{4, 3, 3, 2, 1}, 30);
-    const Slack huge = slack_of(statistics, 1e300);
-    EXPECT_EQ(huge.stored, kMost);
-    EXPECT_EQ(huge.stack, kMost);
-    EXPECT_EQ(huge.front, kLargest);
-    EXPECT_EQ(slack_of(statistics, 8e8).front, kLargest);
+    EXPECT_EQ(share_of(Offset{13}, 1e300), kMost);
+    EXPECT_EQ(share_of(4, 1e300), kLargest);
+    EXPECT_EQ(share_of(4, 8e8), kLargest);
     constexpr Index kWide = 3'100'000;
     const Node wide{.start = 0, .stop = kWide, .front = kWide, .parent = kRoot};
     EXPECT_EQ(statistics_of({&wide, 1}, {}, 0).flops, kMost);

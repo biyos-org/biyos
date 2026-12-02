@@ -76,11 +76,4 @@ Statistics statistics_of(std::span<const Node> nodes, std::span<const Index> cou
     return statistics;
 }
 
-Slack slack_of(const Statistics &statistics, Real ratio)
-{
-    return {.stored = share_of(statistics.stored, ratio),
-            .stack = share_of(statistics.stack, ratio),
-            .front = share_of(statistics.front, ratio)};
-}
-
 }
