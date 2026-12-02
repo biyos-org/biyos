@@ -1,8 +1,10 @@
+#include "contract.hpp"
 #include "core/env/env.hpp"
 #include "core/numbers.hpp"
 #include "core/numeric/tolerances.hpp"
 #include "core/options/lookup.hpp"
 #include "draws.hpp"
+#include "environment.hpp"
 #include "linalg/dense/tile.hpp"
 #include "linalg/kernel/kernel.hpp"
 #include "linalg/kernel/native.hpp"
@@ -18,6 +20,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <span>
+#include <string>
 #include <vector>
 
 namespace
@@ -42,6 +45,7 @@ using biyos::test::eliminate;
 using biyos::test::Engine;
 using biyos::test::expect_same;
 using biyos::test::inside;
+using biyos::test::linalg_env;
 using biyos::test::naive_backward;
 using biyos::test::naive_columns;
 using biyos::test::naive_extend;
@@ -58,6 +62,7 @@ using biyos::test::packed_of;
 using biyos::test::Pivots;
 using biyos::test::pivots_of;
 using biyos::test::refusal;
+using biyos::test::registered;
 using biyos::test::shuffled;
 
 constexpr std::uint64_t kSeed = 8;
@@ -234,6 +239,19 @@ TEST_F(KernelTest, Capabilities)
     const Kernel::Capabilities capabilities = kernel_.capabilities();
     EXPECT_TRUE(capabilities.invariant);
     EXPECT_TRUE(capabilities.repeatable);
+}
+
+TEST_F(KernelTest, Listed)
+{
+    EXPECT_EQ((registered<Kernel, linalg_env>()), (std::vector<std::string>{"native"}));
+}
+
+TEST_F(KernelTest, Selected)
+{
+    const auto env = linalg_env();
+    EXPECT_TRUE(env->registry().options<Kernel>("native").empty());
+    const auto brick = env->registry().select<Kernel>(Lookup(env->options()));
+    EXPECT_NE(dynamic_cast<Native *>(brick.get()), nullptr);
 }
 
 TEST_F(KernelTest, Update)

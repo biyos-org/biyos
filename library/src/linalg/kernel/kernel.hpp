@@ -2,6 +2,7 @@
 
 #include "core/bricks/brick.hpp"
 #include "core/numbers.hpp"
+#include "core/options/options.hpp"
 #include "linalg/dense/tile.hpp"
 
 #include <span>
@@ -23,6 +24,7 @@ class Kernel : public Brick
 {
   public:
     static constexpr std::string_view kRole = "kernel";
+    static constexpr Option kOption = Option::LinalgKernel;
 
     struct Capabilities
     {
