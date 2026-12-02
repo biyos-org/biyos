@@ -1,6 +1,8 @@
 #include "entered.hpp"
 #include "handles.hpp"
 #include "script.hpp"
+#include "solvers.hpp"
+#include "wrapped.hpp"
 
 #include "biyos/biyos.h"
 #include "capi/bricks/bricks.hpp"
@@ -41,10 +43,14 @@ using biyos::linalg::Pattern;
 using biyos::linalg::Report;
 using biyos::test::added;
 using biyos::test::entered;
+using biyos::test::factor_env;
 using biyos::test::made;
 using biyos::test::older_table;
 using biyos::test::Script;
 using biyos::test::scripted_table;
+using biyos::test::Solver;
+using biyos::test::solver_name;
+using biyos::test::SolverTest;
 
 constexpr Index kSize = 3;
 constexpr Index kPanel = LinearSolver::kPanel;
@@ -289,3 +295,8 @@ TEST(EntryTest, Factor)
     EXPECT_EQ(BIYOS_delenvfactor(env.get(), "lapack"), BIYOS_ERR_BADARG);
     EXPECT_EQ(BIYOS_addenvfactor(nullptr, "user", &table, &script), BIYOS_ERR_BADARG);
 }
+
+INSTANTIATE_TEST_SUITE_P(Table,
+                         SolverTest,
+                         testing::Values(Solver{.name = "table", .build = factor_env}),
+                         solver_name);
