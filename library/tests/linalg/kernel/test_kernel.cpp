@@ -19,8 +19,10 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <memory>
 #include <span>
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace
@@ -137,20 +139,46 @@ using NaiveMove = void (*)(Tile<const Real>, Rows, Tile<Real>);
 using Solve = void (Kernel::*)(Tile<const Real>, Tile<Real>);
 using NaiveSolve = void (*)(Tile<const Real>, Tile<Real>);
 
-class KernelTest : public testing::Test
+struct Subject
+{
+    std::string_view name;
+    std::unique_ptr<Kernel> (*make)();
+    Kernel::Capabilities capabilities;
+    bool exact;
+};
+
+std::unique_ptr<Kernel> make_native()
+{
+    return std::make_unique<Native>();
+}
+
+const Subject kSubjects[] = {
+    {.name = "native",
+     .make = make_native,
+     .capabilities = {.invariant = true, .repeatable = true},
+     .exact = true},
+};
+
+std::string name_of(const testing::TestParamInfo<Subject> &info)
+{
+    return std::string(info.param.name);
+}
+
+class KernelTest : public testing::TestWithParam<Subject>
 {
   protected:
     void expect_product(const Product &product, Multiply multiply, NaiveMultiply naive);
     bool close(Real have, Real want) const { return tolerances_.approx_equal(have, want); }
     void expect_close(const Block &have, const Block &want) const;
+    void expect_match(const Block &have, const Block &want) const;
     void expect_divided(Block tile, const Pivots &pivots, Divide divide, NaiveDivide naive);
     void expect_extended(const std::vector<Index> &map, Index n);
     void expect_moved(const std::vector<Index> &rows, Index n, Index columns);
     void expect_scattered(Rows rows, Index n, Index columns, Move move, NaiveMove naive);
     void expect_solved(const Triangle &triangle, Solve solve, NaiveSolve naive);
 
-    Native native;
-    Kernel &kernel = native;
+    std::unique_ptr<Kernel> brick = GetParam().make();
+    Kernel &kernel = *brick;
     Engine engine{kSeed};
 
   private:
@@ -167,7 +195,7 @@ void KernelTest::expect_product(const Product &product, Multiply multiply, Naive
     Block want = target;
     naive(inside(want), inside(l, kLMargin), inside(w, kWMargin));
     (kernel.*multiply)(inside(target), inside(l, kLMargin), inside(w, kWMargin));
-    expect_same(target, want);
+    expect_match(target, want);
 }
 
 void KernelTest::expect_close(const Block &have, const Block &want) const
@@ -178,6 +206,15 @@ void KernelTest::expect_close(const Block &have, const Block &want) const
         EXPECT_TRUE(close(have.values()[k], want.values()[k]))
             << k << ": " << have.values()[k] << " against " << want.values()[k];
     }
+}
+
+void KernelTest::expect_match(const Block &have, const Block &want) const
+{
+    if (GetParam().exact)
+    {
+        expect_same(have, want);
+    }
+    expect_close(have, want);
 }
 
 void KernelTest::expect_divided(Block tile, const Pivots &pivots, Divide divide, NaiveDivide naive)
@@ -232,32 +269,22 @@ void KernelTest::expect_solved(const Triangle &triangle, Solve solve, NaiveSolve
     Block want = b;
     naive(inside(l, kLMargin), inside(want, kBMargin));
     (kernel.*solve)(inside(l, kLMargin), inside(b, kBMargin));
-    expect_same(b, want);
+    expect_match(b, want);
 }
 
 }
 
-TEST_F(KernelTest, Capabilities)
+INSTANTIATE_TEST_SUITE_P(Brick, KernelTest, testing::ValuesIn(kSubjects), name_of);
+
+TEST_P(KernelTest, Capabilities)
 {
-    const Kernel::Capabilities capabilities = kernel.capabilities();
-    EXPECT_TRUE(capabilities.invariant);
-    EXPECT_TRUE(capabilities.repeatable);
+    const Kernel::Capabilities have = kernel.capabilities();
+    const Kernel::Capabilities want = GetParam().capabilities;
+    EXPECT_EQ(have.invariant, want.invariant);
+    EXPECT_EQ(have.repeatable, want.repeatable);
 }
 
-TEST_F(KernelTest, Listed)
-{
-    EXPECT_EQ((registered<Kernel, linalg_env>()), (std::vector<std::string>{"native"}));
-}
-
-TEST_F(KernelTest, Selected)
-{
-    const auto env = linalg_env();
-    EXPECT_TRUE(env->registry().options<Kernel>("native").empty());
-    const auto brick = env->registry().select<Kernel>(Lookup(env->options()));
-    EXPECT_NE(dynamic_cast<Native *>(brick.get()), nullptr);
-}
-
-TEST_F(KernelTest, Update)
+TEST_P(KernelTest, Update)
 {
     for (const Product &product : kProducts)
     {
@@ -266,7 +293,7 @@ TEST_F(KernelTest, Update)
     expect_product(kWide, &Kernel::update, naive_update);
 }
 
-TEST_F(KernelTest, Schur)
+TEST_P(KernelTest, Schur)
 {
     for (const Product &product : kProducts)
     {
@@ -274,7 +301,7 @@ TEST_F(KernelTest, Schur)
     }
 }
 
-TEST_F(KernelTest, UpdateRefused)
+TEST_P(KernelTest, UpdateRefused)
 {
     Block target(3, 2);
     Block l(3, 4);
@@ -290,7 +317,7 @@ TEST_F(KernelTest, UpdateRefused)
               "invalid argument: kernel: update: w columns are 3, not 4");
 }
 
-TEST_F(KernelTest, SchurRefused)
+TEST_P(KernelTest, SchurRefused)
 {
     Block wide(2, 3);
     Block l(2, 1);
@@ -303,7 +330,7 @@ TEST_F(KernelTest, SchurRefused)
               "invalid argument: kernel: schur: l rows are 2, not 3");
 }
 
-TEST_F(KernelTest, DivideRows)
+TEST_P(KernelTest, DivideRows)
 {
     for (const std::vector<Index> &sizes : kSizes)
     {
@@ -316,7 +343,7 @@ TEST_F(KernelTest, DivideRows)
     }
 }
 
-TEST_F(KernelTest, DivideColumns)
+TEST_P(KernelTest, DivideColumns)
 {
     for (const std::vector<Index> &sizes : kSizes)
     {
@@ -329,7 +356,7 @@ TEST_F(KernelTest, DivideColumns)
     }
 }
 
-TEST_F(KernelTest, LargePivot)
+TEST_P(KernelTest, LargePivot)
 {
     const std::vector<Real> main = {kLarge, kLarge};
     const std::vector<Real> below = {kCoupled, 0.0};
@@ -346,7 +373,7 @@ TEST_F(KernelTest, LargePivot)
     EXPECT_TRUE(close(tile.at(0, 1) * kCoupled, 2.0));
 }
 
-TEST_F(KernelTest, DivideRefused)
+TEST_P(KernelTest, DivideRefused)
 {
     Block tile(2, 3);
     const std::vector<Real> three = {1.0, 2.0, 3.0};
@@ -379,7 +406,7 @@ TEST_F(KernelTest, DivideRefused)
               "invalid argument: kernel: divide_columns: pivot sizes are 1, not 2");
 }
 
-TEST_F(KernelTest, ExtendAdd)
+TEST_P(KernelTest, ExtendAdd)
 {
     expect_extended({4, 1, 5}, 6);
     expect_extended({0, 2}, 3);
@@ -389,7 +416,7 @@ TEST_F(KernelTest, ExtendAdd)
     expect_extended(shuffled(engine, 7), 7);
 }
 
-TEST_F(KernelTest, ExtendRefused)
+TEST_P(KernelTest, ExtendRefused)
 {
     Block child(2, 2);
     Block wide(2, 3);
@@ -411,7 +438,7 @@ TEST_F(KernelTest, ExtendRefused)
               "invalid argument: kernel: extend_add: row -1 is outside 4 rows");
 }
 
-TEST_F(KernelTest, GatherScatter)
+TEST_P(KernelTest, GatherScatter)
 {
     expect_moved({3, 0, 4}, 5, 3);
     expect_moved({2, 0, 2}, 3, 2);
@@ -421,7 +448,7 @@ TEST_F(KernelTest, GatherScatter)
     expect_moved(shuffled(engine, 6), 6, 4);
 }
 
-TEST_F(KernelTest, AddOrder)
+TEST_P(KernelTest, AddOrder)
 {
     Block from(2, 1);
     from.at(0, 0) = -1.0;
@@ -435,7 +462,7 @@ TEST_F(KernelTest, AddOrder)
     expect_same(to, want);
 }
 
-TEST_F(KernelTest, MoveRefused)
+TEST_P(KernelTest, MoveRefused)
 {
     Block tall(5, 2);
     Block short_block(2, 2);
@@ -470,7 +497,7 @@ TEST_F(KernelTest, MoveRefused)
               "invalid argument: kernel: scatter_add: row -1 is outside 5 rows");
 }
 
-TEST_F(KernelTest, Forward)
+TEST_P(KernelTest, Forward)
 {
     for (const Triangle &triangle : kTriangles)
     {
@@ -478,7 +505,7 @@ TEST_F(KernelTest, Forward)
     }
 }
 
-TEST_F(KernelTest, Backward)
+TEST_P(KernelTest, Backward)
 {
     for (const Triangle &triangle : kTriangles)
     {
@@ -486,7 +513,7 @@ TEST_F(KernelTest, Backward)
     }
 }
 
-TEST_F(KernelTest, SolveRefused)
+TEST_P(KernelTest, SolveRefused)
 {
     Block wide(2, 3);
     Block l(4, 2);
@@ -501,7 +528,7 @@ TEST_F(KernelTest, SolveRefused)
               "invalid argument: kernel: backward: b rows are 3, not 4");
 }
 
-TEST_F(KernelTest, Eliminate)
+TEST_P(KernelTest, Eliminate)
 {
     const Pivots pivots = pivots_of(engine, kFrontSizes);
     const Block packed = packed_of(engine, pivots, kFront);
@@ -523,7 +550,7 @@ TEST_F(KernelTest, Eliminate)
     expect_close(rebuilt, original);
 }
 
-TEST_F(KernelTest, Solve)
+TEST_P(KernelTest, Solve)
 {
     const Pivots pivots = pivots_of(engine, kSolveSizes);
     const Index p = order_of(kSolveSizes);
@@ -549,4 +576,17 @@ TEST_F(KernelTest, Solve)
             EXPECT_TRUE(close(sum, inside(b).at(i, c))) << i << ", " << c;
         }
     }
+}
+
+TEST(KernelRegistryTest, Listed)
+{
+    EXPECT_EQ((registered<Kernel, linalg_env>()), (std::vector<std::string>{"native"}));
+}
+
+TEST(KernelRegistryTest, Selected)
+{
+    const auto env = linalg_env();
+    EXPECT_TRUE(env->registry().options<Kernel>("native").empty());
+    const auto brick = env->registry().select<Kernel>(Lookup(env->options()));
+    EXPECT_NE(dynamic_cast<Native *>(brick.get()), nullptr);
 }
