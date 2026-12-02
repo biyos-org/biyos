@@ -1,6 +1,6 @@
 # Linear solvers {#sec-solvers}
 
-A solve factors sparse symmetric matrices and solves with the factors. biyos does this with its built-in linear solver, `lapack`, unless the option [`linalg_factor`](#opt-linalg_factor) names another. A program brings its own linear solver as a brick: a table of functions registered on an environment under a name.
+A solve factors sparse symmetric matrices and solves with the factors. biyos does this with its built-in linear solver, `lapack`, unless the option [`la_ldl`](#opt-la_ldl) names another. A program brings its own linear solver as a brick: a table of functions registered on an environment under a name.
 
 ## The table {#sec-solvers-table}
 
@@ -20,7 +20,7 @@ A brick fills a `BIYOS_ldl`. `analyse` receives the pattern of a matrix, the low
 
 ## Selecting a brick {#sec-solvers-select}
 
-`BIYOS_addenvldl` copies the table onto an environment under a name, and the option `linalg_factor` selects it:
+`BIYOS_addenvldl` copies the table onto an environment under a name, and the option `la_ldl` selects it:
 
 ```{.c file="examples/code/c/factor.c" item="select_diagonal"}
 ```
@@ -52,7 +52,7 @@ class Diagonal(biyos.LinearSolver):
 
 
 env.addfactor("diagonal", Diagonal())
-env.setopt("linalg_factor", "diagonal")
+env.setopt("la_ldl", "diagonal")
 ```
 
 One object serves every factor, so it holds one at a time. An exception raised in a method fails the call that ran it with `BIYOS_ERR_BRICK` ([Linear solvers](#sec-python-linear-solvers)).

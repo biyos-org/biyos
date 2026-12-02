@@ -134,7 +134,7 @@ constexpr std::array kTable{
     },
     OptionSpec{
         .id = Option::LinalgOrder,
-        .name = "linalg_order",
+        .name = "la_order",
         .scope = Scope::Model,
         .rule = StringRule{.default_value = "amd"},
         .doc = "The fill-reducing ordering of a sparse factor: natural or amd.",
@@ -142,7 +142,7 @@ constexpr std::array kTable{
     },
     OptionSpec{
         .id = Option::LinalgScale,
-        .name = "linalg_scale",
+        .name = "la_scale",
         .scope = Scope::Model,
         .rule = StringRule{.default_value = "ruiz"},
         .doc = "The scaling of a sparse factor: none or ruiz.",
@@ -150,7 +150,7 @@ constexpr std::array kTable{
     },
     OptionSpec{
         .id = Option::ScaleRuizSweeps,
-        .name = "scale_ruiz_sweeps",
+        .name = "la_ruizsweeps",
         .scope = Scope::Model,
         .rule = IntRule{.default_value = 20, .lower = 1},
         .doc = "Largest number of sweeps of the ruiz scaling.",
@@ -158,7 +158,7 @@ constexpr std::array kTable{
     },
     OptionSpec{
         .id = Option::ScaleRuizTol,
-        .name = "scale_ruiz_tol",
+        .name = "la_ruiztol",
         .scope = Scope::Model,
         .rule = DoubleRule{.default_value = 1e-2, .lower = 0.0},
         .doc = "Largest distance from 1 of a row's infinity norm at which the ruiz scaling stops.",
@@ -166,7 +166,7 @@ constexpr std::array kTable{
     },
     OptionSpec{
         .id = Option::LinalgFactor,
-        .name = "linalg_factor",
+        .name = "la_ldl",
         .scope = Scope::Model,
         .rule = StringRule{.default_value = "lapack"},
         .doc = "The solver that factors a symmetric system: lapack.",
@@ -174,7 +174,7 @@ constexpr std::array kTable{
     },
     OptionSpec{
         .id = Option::PivotThresholdU,
-        .name = "pivot_threshold_u",
+        .name = "la_pivtol",
         .scope = Scope::Model,
         .rule = DoubleRule{.default_value = 1e-2, .lower = kTiniest, .upper = 0.5},
         .doc = "Threshold u of the threshold pivoting: every entry of L is at most 1/u in size.",
@@ -182,7 +182,7 @@ constexpr std::array kTable{
     },
     OptionSpec{
         .id = Option::PivotThresholdSmall,
-        .name = "pivot_threshold_small",
+        .name = "la_pivzero",
         .scope = Scope::Model,
         .rule = DoubleRule{.default_value = 1e-20, .lower = 0.0},
         .doc = "Size below which the threshold pivoting takes a column as zero.",
@@ -190,7 +190,7 @@ constexpr std::array kTable{
     },
     OptionSpec{
         .id = Option::PivotQuasidefiniteDelta,
-        .name = "pivot_quasidefinite_delta",
+        .name = "la_qddelta",
         .scope = Scope::Model,
         .rule = DoubleRule{.default_value = 1e-8, .lower = kTiniest, .upper = kLargest},
         .doc = "Size the quasidefinite pivoting gives a pivot too small or of the wrong sign.",
@@ -198,7 +198,7 @@ constexpr std::array kTable{
     },
     OptionSpec{
         .id = Option::LinalgKernel,
-        .name = "linalg_kernel",
+        .name = "la_kernel",
         .scope = Scope::Model,
         .rule = StringRule{.default_value = "native"},
         .doc = "The dense kernels a native factor runs on: native or blas.",
@@ -206,7 +206,7 @@ constexpr std::array kTable{
     },
     OptionSpec{
         .id = Option::LinalgRefine,
-        .name = "linalg_refine",
+        .name = "la_refine",
         .scope = Scope::Model,
         .rule = StringRule{.default_value = "classic"},
         .doc = "The refinement of a solve: none or classic.",
@@ -214,7 +214,7 @@ constexpr std::array kTable{
     },
     OptionSpec{
         .id = Option::RefineTarget,
-        .name = "refine_target",
+        .name = "la_refinetol",
         .scope = Scope::Model,
         .rule = DoubleRule{.default_value = kEpsilon, .lower = 0.0},
         .doc = "Backward error at which the refinement of a solve stops.",
@@ -222,7 +222,7 @@ constexpr std::array kTable{
     },
     OptionSpec{
         .id = Option::RefineRatio,
-        .name = "refine_ratio",
+        .name = "la_refineratio",
         .scope = Scope::Model,
         .rule = DoubleRule{.default_value = 0.5, .lower = 0.0, .upper = 1.0},
         .doc = "Largest ratio of two successive backward errors that keeps the refinement going.",
@@ -230,7 +230,7 @@ constexpr std::array kTable{
     },
     OptionSpec{
         .id = Option::RefineCap,
-        .name = "refine_cap",
+        .name = "la_refinecap",
         .scope = Scope::Model,
         .rule = IntRule{.default_value = 10, .lower = 0},
         .doc = "Largest number of steps of the refinement of a solve.",

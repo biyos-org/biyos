@@ -196,19 +196,19 @@ value BIYOS_OPT_MAXCPUTIME The id of `maxcputime`.
 value BIYOS_OPT_THREADS The id of `threads`.
 value BIYOS_OPT_CMPTOLABS The id of `cmptol_abs`.
 value BIYOS_OPT_CMPTOLREL The id of `cmptol_rel`.
-value BIYOS_OPT_LINALGORDER The id of `linalg_order`.
-value BIYOS_OPT_LINALGSCALE The id of `linalg_scale`.
-value BIYOS_OPT_SCALERUIZSWEEPS The id of `scale_ruiz_sweeps`.
-value BIYOS_OPT_SCALERUIZTOL The id of `scale_ruiz_tol`.
-value BIYOS_OPT_LINALGFACTOR The id of `linalg_factor`.
-value BIYOS_OPT_PIVOTTHRESHOLDU The id of `pivot_threshold_u`.
-value BIYOS_OPT_PIVOTTHRESHOLDSMALL The id of `pivot_threshold_small`.
-value BIYOS_OPT_PIVOTQUASIDEFINITEDELTA The id of `pivot_quasidefinite_delta`.
-value BIYOS_OPT_LINALGKERNEL The id of `linalg_kernel`.
-value BIYOS_OPT_LINALGREFINE The id of `linalg_refine`.
-value BIYOS_OPT_REFINETARGET The id of `refine_target`.
-value BIYOS_OPT_REFINERATIO The id of `refine_ratio`.
-value BIYOS_OPT_REFINECAP The id of `refine_cap`.
+value BIYOS_OPT_LAORDER The id of `la_order`.
+value BIYOS_OPT_LASCALE The id of `la_scale`.
+value BIYOS_OPT_LARUIZSWEEPS The id of `la_ruizsweeps`.
+value BIYOS_OPT_LARUIZTOL The id of `la_ruiztol`.
+value BIYOS_OPT_LALDL The id of `la_ldl`.
+value BIYOS_OPT_LAPIVTOL The id of `la_pivtol`.
+value BIYOS_OPT_LAPIVZERO The id of `la_pivzero`.
+value BIYOS_OPT_LAQDDELTA The id of `la_qddelta`.
+value BIYOS_OPT_LAKERNEL The id of `la_kernel`.
+value BIYOS_OPT_LAREFINE The id of `la_refine`.
+value BIYOS_OPT_LAREFINETOL The id of `la_refinetol`.
+value BIYOS_OPT_LAREFINERATIO The id of `la_refineratio`.
+value BIYOS_OPT_LAREFINECAP The id of `la_refinecap`.
 since 0.1.0
 
 table Checking
@@ -3023,7 +3023,7 @@ text A span event marks a phase beginning or ending: a phase of a solve, such as
 text biyos adds up the time of each phase in a timing tree, nested as phases nest, which no call reads yet. The tree leaves out the time spent delivering span events, so a hook never changes it; the stamps do not. A phase's time in the tree is its end's `wall` and `cpu` less its begin's, less, for each span event sent between the two, the time from that event's stamps until its hooks return. Those events are the phase's own begin event and the events of the phases inside it. If the CPU time cannot be read as a phase begins, the call fails with `BIYOS_ERR_INTERNAL`, and the phase neither begins nor sends an event. If it cannot be read as a phase ends, `cpu` repeats its begin value and the phase counts as using no CPU time. A call whose entry names its span times itself as one phase, in a timing tree of its own that lasts for the call.
 
 group factor Linear solvers
-text A linear solver factors the sparse symmetric matrices of a solve and solves with the factor. A caller brings its own as a brick: a table of functions registered on an environment under a name, which the option `linalg_factor` then selects in place of the built-in `lapack`. biyos checks what the brick is given and what it reports.
+text A linear solver factors the sparse symmetric matrices of a solve and solves with the factor. A caller brings its own as a brick: a table of functions registered on an environment under a name, which the option `la_ldl` then selects in place of the built-in `lapack`. biyos checks what the brick is given and what it reports.
 text The brick works on one matrix at a time, in three steps. `analyse` receives the pattern once, `factor` the values of each matrix with that pattern, and `solve` the right-hand sides of a factored matrix. The pattern is the lower triangle by columns: column $j$ holds `cnt[j]` entries, the diagonal first, their rows in `row` in increasing order, the columns one after the other. `factor` receives the values in the same order. A matrix is factored many times after one analysis, and solved many times after one factor.
 text Each function returns 0 on success and a negative value to stop the call that ran it, which then fails with `BIYOS_ERR_BRICK`. A positive value is reserved and treated as a failure. What a step finds, such as a singular matrix, goes in the report `factor` fills, never in its return.
 text An instance is the state of one factor. biyos makes one for each solver it needs through `newinst` and frees it through `freeinst`, and passes it to the other functions. Without `newinst`, the instance is the brick's `data` itself, shared by every solver made from the brick. `getflg` says what the brick can do, once for each instance made; without it, the brick claims nothing.
@@ -3070,7 +3070,7 @@ since 0.1.0
 function BIYOS_addenvldl
 summary Register a linear solver brick on an environment.
 param env in The environment.
-param name in The name the option `linalg_factor` selects the brick by.
+param name in The name the option `la_ldl` selects the brick by.
 param table in The brick's functions; copied, so the caller may free it after the call.
 param data in Passed to `newinst` and `getflg`, and to the other functions when the table has no `newinst`; the environment never frees it.
 return `BIYOS_OK` once the brick is registered.

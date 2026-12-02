@@ -135,8 +135,7 @@ static int run_table(void)
 static int select_diagonal(BIYOS_env *env)
 {
     return BIYOS_addenvldl(env, "diagonal", &table, NULL) == BIYOS_OK &&
-           BIYOS_setenvstropt(env, BIYOS_OPT_LINALGFACTOR, "diagonal") ==
-               BIYOS_OK;
+           BIYOS_setenvstropt(env, BIYOS_OPT_LALDL, "diagonal") == BIYOS_OK;
 }
 
 int main(void)

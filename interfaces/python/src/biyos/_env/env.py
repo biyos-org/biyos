@@ -313,7 +313,7 @@ class Env:
     def addfactor(self, name: str, solver: LinearSolver) -> None:
         """Register a linear solver under a name.
 
-        The option ``linalg_factor`` then selects it by that name. The
+        The option ``la_ldl`` then selects it by that name. The
         environment keeps the solver until ``delfactor`` or until it closes.
 
         Parameters
