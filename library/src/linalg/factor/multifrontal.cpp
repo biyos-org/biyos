@@ -14,6 +14,7 @@
 #include "linalg/numeric/census.hpp"
 #include "linalg/numeric/entries.hpp"
 #include "linalg/numeric/pass.hpp"
+#include "linalg/numeric/split.hpp"
 #include "linalg/numeric/stack.hpp"
 #include "linalg/numeric/store.hpp"
 #include "linalg/numeric/sweep.hpp"
@@ -31,6 +32,7 @@
 
 #include <algorithm>
 #include <cstddef>
+#include <limits>
 #include <span>
 #include <utility>
 #include <variant>
@@ -43,6 +45,7 @@ namespace
 {
 
 constexpr Real kRaise = 10.0;
+constexpr Offset kWhole = (std::numeric_limits<Offset>::max)();
 
 std::vector<Index> parents_of(std::span<const symbolic::Node> nodes)
 {
@@ -161,7 +164,7 @@ void Multifrontal::do_analyse(const Pattern &pattern,
     {
         bricks_.scaling->prepare(n, pattern.entries());
     }
-    budget_ = numeric::Budget(*tree_);
+    budget_ = numeric::budgets_of(*tree_, numeric::Split(tree_->nodes, kWhole)).back();
     reserve(budget_.room());
     const numeric::Extent extent = numeric::extent_of(tree_->nodes, *children_);
     work_.reserve(n, padded(extent, tree_->slack, budget_.room().front), kPanel);

@@ -1,12 +1,15 @@
 #include "linalg/numeric/budget.hpp"
 
 #include "core/numbers.hpp"
+#include "linalg/numeric/split.hpp"
 #include "linalg/numeric/stack.hpp"
 #include "linalg/symbolic/analyse.hpp"
 #include "linalg/symbolic/assembly.hpp"
+#include "linalg/symbolic/forest.hpp"
 #include "linalg/symbolic/utils/saturated.hpp"
 
 #include <algorithm>
+#include <cstddef>
 #include <limits>
 #include <span>
 #include <vector>
@@ -17,6 +20,9 @@ namespace biyos::linalg::numeric
 namespace
 {
 
+using symbolic::kRoot;
+using symbolic::Node;
+using symbolic::saturated_sum;
 using symbolic::share_of;
 
 constexpr Offset kLargest = (std::numeric_limits<Offset>::max)();
@@ -63,17 +69,59 @@ Offset rows_in(const symbolic::Node &node) noexcept
 }
 
 template <typename Measure>
-std::vector<Offset> prefix_of(std::span<const symbolic::Node> nodes, Measure measure)
+std::vector<Offset> prefix_of(std::span<const Node> nodes,
+                              std::span<const Index> list,
+                              Measure measure)
 {
     std::vector<Offset> prefix;
-    prefix.reserve(nodes.size());
+    prefix.reserve(list.size());
     Offset sum = 0;
-    for (const symbolic::Node &node : nodes)
+    for (const Index node : list)
     {
-        sum += measure(node);
+        sum += measure(nodes[to_size(node)]);
         prefix.push_back(sum);
     }
     return prefix;
+}
+
+Index front_of(std::span<const Node> nodes, std::span<const Index> list) noexcept
+{
+    Index front = 0;
+    for (const Index node : list)
+    {
+        front = (std::max)(front, nodes[to_size(node)].front);
+    }
+    return front;
+}
+
+std::vector<Offset> incoming_of(std::span<const Node> nodes, const Split &split)
+{
+    std::vector<Offset> incoming(nodes.size(), 0);
+    for (std::size_t c = 0; c < nodes.size(); ++c)
+    {
+        const Index parent = nodes[c].parent;
+        if (parent != kRoot && split.owner(parent) == split.owner(to_index(c)))
+        {
+            Offset &held = incoming[to_size(parent)];
+            held = saturated_sum(held, Stack::size_of(nodes[c].contribution()));
+        }
+    }
+    return incoming;
+}
+
+Offset peak_of(std::span<const Node> nodes,
+               std::span<const Offset> incoming,
+               std::span<const Index> list) noexcept
+{
+    Offset top = 0;
+    Offset peak = 0;
+    for (const Index node : list)
+    {
+        const Node &at = nodes[to_size(node)];
+        peak = (std::max)(peak, saturated_sum(top, Stack::size_of(at.front)));
+        top = saturated_sum(top - incoming[to_size(node)], Stack::size_of(at.contribution()));
+    }
+    return peak;
 }
 
 Offset last_of(const std::vector<Offset> &prefix) noexcept
@@ -89,14 +137,14 @@ bool fits(const Room &need, const Room &room) noexcept
            need.front <= room.front;
 }
 
-Budget::Budget(const symbolic::Tree &tree)
-    : values_(prefix_of(tree.nodes, values_in)), rows_(prefix_of(tree.nodes, rows_in))
+Budget::Budget(const symbolic::Tree &tree, std::span<const Index> nodes, Offset stack)
+    : values_(prefix_of(tree.nodes, nodes, values_in)), rows_(prefix_of(tree.nodes, nodes, rows_in))
 {
     const Index order = tree.permutation.size();
     base_ = {.values = last_of(values_),
              .rows = last_of(rows_),
-             .stack = tree.statistics.stack,
-             .front = tree.statistics.front};
+             .stack = stack,
+             .front = front_of(tree.nodes, nodes)};
     cap_ = {.values = Stack::size_of(order),
             .rows = Offset{order} * to_index(tree.nodes.size()),
             .stack = Stack::size_of(order),
@@ -112,14 +160,27 @@ Room Budget::room() const noexcept
     return room_;
 }
 
-void Budget::grow(const Room &need, Index node) noexcept
+void Budget::grow(const Room &need, Index step) noexcept
 {
-    const std::size_t at = to_size(node);
+    const std::size_t at = to_size(step);
     room_ = {.values = projected(base_.values, room_.values, need.values, values_[at], cap_.values),
              .rows = projected(base_.rows, room_.rows, need.rows, rows_[at], cap_.rows),
              .stack = regrown(base_.stack, room_.stack, need.stack, cap_.stack),
              .front =
                  static_cast<Index>(regrown(base_.front, room_.front, need.front, cap_.front))};
+}
+
+std::vector<Budget> budgets_of(const symbolic::Tree &tree, const Split &split)
+{
+    const std::vector<Offset> incoming = incoming_of(tree.nodes, split);
+    std::vector<Budget> budgets;
+    budgets.reserve(to_size(split.top()) + 1);
+    for (Index shelf = 0; shelf <= split.top(); ++shelf)
+    {
+        const std::span<const Index> nodes = split.shelf(shelf);
+        budgets.emplace_back(tree, nodes, peak_of(tree.nodes, incoming, nodes));
+    }
+    return budgets;
 }
 
 }
