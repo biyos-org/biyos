@@ -33,6 +33,7 @@ using biyos::linalg::tile_of;
 using biyos::linalg::numeric::Extent;
 using biyos::linalg::numeric::extent_of;
 using biyos::linalg::numeric::Room;
+using biyos::linalg::numeric::Shelf;
 using biyos::linalg::numeric::Store;
 using biyos::linalg::numeric::Work;
 using biyos::linalg::symbolic::Children;
@@ -41,6 +42,7 @@ using biyos::linalg::symbolic::Node;
 using biyos::test::failure;
 
 constexpr Room kRoom{.values = 40, .rows = 20, .stack = 0, .front = 5};
+const std::vector<Shelf> kShelves{{.room = kRoom, .base = 0}};
 constexpr Extent kExtent{.front = 4, .held = 6};
 constexpr Index kWidth = 2;
 
@@ -66,7 +68,7 @@ const std::vector<Kept> kKept{{.front = 3, .summed = 1, .count = 0},
 
 void keep(Store &store, Index node, const Kept &kept)
 {
-    store.open(node, kept.front, kept.summed);
+    store.open(0, node, kept.front, kept.summed);
     std::vector<Index> permutation(to_size(kept.summed));
     std::iota(permutation.begin(), permutation.end(), 0);
     const std::vector<Real> main(to_size(kept.count), 1.0);
@@ -93,7 +95,7 @@ TEST(WorkTest, Analysed)
 TEST(WorkTest, Factored)
 {
     Store store;
-    store.reserve(kRoom, 10, 5);
+    store.reserve(kShelves, 10, 5);
     for (std::size_t node = 0; node < kKept.size(); ++node)
     {
         keep(store, to_index(node), kKept[node]);

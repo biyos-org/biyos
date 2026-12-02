@@ -22,6 +22,8 @@ namespace biyos::linalg::numeric
 namespace
 {
 
+constexpr Index kShelf = 0;
+
 Index delayed_of(const Panel &panel) noexcept
 {
     return panel.summed - panel.count;
@@ -81,8 +83,9 @@ Pass::Frame Pass::frame_of(Index node) const noexcept
 
 Room Pass::need_of(const Frame &frame) const noexcept
 {
-    return {.values = tools_.store.values() + Offset{frame.front} * frame.summed,
-            .rows = tools_.store.rows() + frame.front,
+    const Usage usage = tools_.store.usage(kShelf);
+    return {.values = usage.values + Offset{frame.front} * frame.summed,
+            .rows = usage.rows + frame.front,
             .stack = tools_.stack.top() + Stack::size_of(frame.front),
             .front = frame.front};
 }
@@ -181,7 +184,7 @@ Signs Pass::signs_of(std::span<const Index> variables, Index summed)
 bool Pass::eliminate(Index node, const Frame &frame, Tally &tally)
 {
     const Offset base = tools_.stack.top() - incoming(node);
-    const std::span<Index> variables = tools_.store.open(node, frame.front, frame.summed);
+    const std::span<Index> variables = tools_.store.open(kShelf, node, frame.front, frame.summed);
     gather(node, variables);
     const Tile<Real> front = tools_.stack.open(frame.front);
     assemble(node, frame, variables, front);

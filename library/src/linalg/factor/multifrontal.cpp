@@ -247,7 +247,8 @@ void Multifrontal::reserve(const numeric::Room &room)
 {
     const Index n = pattern_.size();
     const Index nodes = to_index(tree_->nodes.size());
-    store_.reserve(room, n, nodes);
+    const numeric::Shelf shelf{.room = room, .base = 0};
+    store_.reserve(std::span(&shelf, 1), n, nodes);
     stack_.reserve(room.stack);
     scratch_.reserve(room.front);
     census_.reserve(n, nodes);
