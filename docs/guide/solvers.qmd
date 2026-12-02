@@ -1,0 +1,58 @@
+# Linear solvers {#sec-solvers}
+
+A solve factors sparse symmetric matrices and solves with the factors. biyos does this with its built-in linear solver, `lapack`, unless the option [`linalg_factor`](#opt-linalg_factor) names another. A program brings its own linear solver as a brick: a table of functions registered on an environment under a name.
+
+## The table {#sec-solvers-table}
+
+A brick fills a `BIYOS_factor`. `analyse` receives the pattern of a matrix, the lower triangle by columns, `factor` its values and `solve` the right-hand sides. This brick handles diagonal matrices only:
+
+```{.c file="examples/code/c/factor.c" item="factor"}
+```
+
+`factor` fills a report: the number of positive, negative and zero pivots, the rows of the zero pivots and what the factor proves. biyos checks the report, and a report that breaks the rules fails the call with `BIYOS_ERR_BRICK`, as does a function that returns a negative value ([Errors](#sec-errors)).
+
+`newinst` and `freeinst` make and free the state of one factor, since biyos may need several at once. `getflg` says what the brick can do, such as count pivots exactly:
+
+```{.c file="examples/code/c/factor.c" item="getflg"}
+```
+
+[Linear solvers](#sec-capi-factor) gives the whole contract.
+
+## Selecting a brick {#sec-solvers-select}
+
+`BIYOS_addenvfactor` copies the table onto an environment under a name, and the option `linalg_factor` selects it:
+
+```{.c file="examples/code/c/factor.c" item="select_diagonal"}
+```
+
+`BIYOS_delenvfactor` removes it. A table built against an older header, with fewer functions, still registers.
+
+## In Python {#sec-solvers-python}
+
+A Python linear solver subclasses `LinearSolver` and returns a `FactorReport` from `factor`. `Env.addfactor` registers it:
+
+```python
+class Diagonal(biyos.LinearSolver):
+    flags = biyos.FactorFlag.INERTIA
+
+    def analyse(self, n, cnt, row, sign, pair, order, scale):
+        self.n = n
+
+    def factor(self, val):
+        self.pivots = val
+        zeros = [j for j, pivot in enumerate(val) if pivot == 0.0]
+        positive = sum(1 for pivot in val if pivot > 0.0)
+        negative = self.n - positive - len(zeros)
+        rank = self.n - len(zeros)
+        claim = biyos.FactorClaim.EXACT
+        return biyos.FactorReport(claim, positive, negative, zeros, rank)
+
+    def solve(self, rhs):
+        return [[b / p for b, p in zip(x, self.pivots)] for x in rhs]
+
+
+env.addfactor("diagonal", Diagonal())
+env.setopt("linalg_factor", "diagonal")
+```
+
+One object serves every factor, so it holds one at a time. An exception raised in a method fails the call that ran it with `BIYOS_ERR_BRICK` ([Linear solvers](#sec-python-linear-solvers)).
