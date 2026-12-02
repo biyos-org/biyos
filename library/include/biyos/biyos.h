@@ -1383,6 +1383,12 @@ typedef struct BIYOS_factor
     int (*improve)(BIYOS_int *done, void *inst);
 } BIYOS_factor;
 
+BIYOS_API BIYOS_status BIYOS_addenvfactor(BIYOS_env *env,
+                                          const char *name,
+                                          const BIYOS_factor *table,
+                                          void *data);
+BIYOS_API BIYOS_status BIYOS_delenvfactor(BIYOS_env *env, const char *name);
+
 #ifdef __cplusplus
 }
 #endif

@@ -254,7 +254,10 @@ target_link_libraries(test_linalg PRIVATE biyos_internal)
 
 biyos_add_test(test_capi
     capi/bricks/test_bricks.cpp
+    capi/bricks/test_factor.cpp
+    capi/bricks/test_report.cpp
     capi/bricks/test_tally.cpp
+    capi/bricks/utils/script.cpp
     capi/env/events/test_events.cpp
     capi/env/events/test_format.cpp
     capi/env/events/test_spans.cpp
@@ -299,7 +302,7 @@ biyos_add_test(test_capi
     capi/utils/sample.cpp
     capi/utils/tally_table.cpp
     utils/tally.cpp)
-target_include_directories(test_capi PRIVATE capi/utils io/nl/utils utils)
+target_include_directories(test_capi PRIVATE capi/bricks/utils capi/utils io/nl/utils utils)
 target_link_libraries(test_capi PRIVATE biyos::biyos biyos_internal)
 
 add_executable(test_capi_c capi/test_header.c)

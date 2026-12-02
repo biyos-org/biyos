@@ -70,6 +70,39 @@ class RequestRecord(ctypes.Structure):
 CALLBACK = CFUNCTYPE(c_status, POINTER(RequestRecord), c_void_p, c_void_p)
 
 
+class FactorRecord(ctypes.Structure):
+    _fields_ = [
+        ("size", c_size_t),
+        ("zeroidx", POINTER(c_index)),
+        ("clm", c_integer),
+        ("npos", c_index),
+        ("nneg", c_index),
+        ("nzero", c_index),
+        ("rank", c_index),
+        ("perturbed", c_index),
+        ("delayed", c_index),
+    ]
+
+
+_HINTS = (_INTEGERS, _INDICES, _INDICES, _REALS)
+_ANALYSE = (c_index, _OFFSETS, _INDICES, *_HINTS, c_void_p)
+_FACTOR = (_REALS, POINTER(FactorRecord), c_void_p)
+GETFLG = CFUNCTYPE(c_status, POINTER(c_mask), c_void_p)
+
+
+class FactorTable(ctypes.Structure):
+    _fields_ = [
+        ("size", c_size_t),
+        ("analyse", CFUNCTYPE(c_status, *_ANALYSE)),
+        ("factor", CFUNCTYPE(c_status, *_FACTOR)),
+        ("solve", CFUNCTYPE(c_status, c_index, _REALS, c_void_p)),
+        ("newinst", CFUNCTYPE(c_status, c_void_p, POINTER(c_void_p))),
+        ("freeinst", CFUNCTYPE(None, c_void_p)),
+        ("getflg", GETFLG),
+        ("improve", CFUNCTYPE(c_status, _INTEGERS, c_void_p)),
+    ]
+
+
 def _reader(
     lib: ctypes.CDLL, name: str, result: type | None, *arguments: type
 ) -> None:
@@ -122,6 +155,7 @@ def _load() -> ctypes.CDLL:
     _declare(lib, "BIYOS_getenvflgopt", c_void_p, c_integer, *pointers)
     _declare_events(lib)
     _declare_model(lib)
+    _declare_factors(lib)
     return lib
 
 
@@ -371,6 +405,12 @@ def _declare_evaluation(lib: ctypes.CDLL) -> None:
     for name in ("gpat", "hpat"):
         _declare_pair(lib, f"BIYOS_getn{name}", _OFFSETS)
         _declare_pair(lib, f"BIYOS_get{name}", c_offset, _OFFSETS, _INDICES)
+
+
+def _declare_factors(lib: ctypes.CDLL) -> None:
+    table = POINTER(FactorTable)
+    _declare(lib, "BIYOS_addenvfactor", c_void_p, c_char_p, table, c_void_p)
+    _declare(lib, "BIYOS_delenvfactor", c_void_p, c_char_p)
 
 
 lib = _load()

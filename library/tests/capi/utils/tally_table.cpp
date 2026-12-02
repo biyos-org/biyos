@@ -2,6 +2,7 @@
 
 #include "entered.hpp"
 
+#include "capi/bricks/bound.hpp"
 #include "capi/bricks/bricks.hpp"
 #include "capi/utils/entry.hpp"
 #include "capi/utils/returns.hpp"
@@ -16,8 +17,8 @@
 namespace biyos::test
 {
 
-UserTally::UserTally(const TallyTable &table, void *data, const std::string &label)
-    : table_(table), data_(data), label_(label)
+UserTally::UserTally(const capi::Bound<TallyTable> &bound)
+    : table_(bound.table), data_(bound.data), label_(bound.label)
 {
 }
 
