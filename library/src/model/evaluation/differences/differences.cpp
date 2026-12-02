@@ -10,6 +10,7 @@
 #include "model/model.hpp"
 
 #include <algorithm>
+#include <cmath>
 #include <cstddef>
 #include <limits>
 #include <span>
@@ -115,6 +116,11 @@ bool based(const Scheme &scheme, std::span<const Step> steps) noexcept
     return scheme.differences == Differences::Forward || !std::ranges::all_of(steps, central);
 }
 
+bool finite(const Step &step) noexcept
+{
+    return std::isfinite(step.first) && std::isfinite(step.second);
+}
+
 bool nonzero(Real value) noexcept
 {
     return value < 0.0 || value > 0.0;
@@ -200,6 +206,10 @@ bool directional(const Input &input, const Source &source, Workspace &work, std:
     const std::span<const Real> x = input.request.x;
     const std::span<const Real> v = input.request.v;
     const Step step = step_along(input.scheme, x, v, input.bounds);
+    if (!finite(step))
+    {
+        return false;
+    }
     const Samples samples = samples_of(work, x.size());
     const std::span<Real> point = std::span(work.point).first(x.size());
     if (step.form != Form::Central && !source(x, samples.base))

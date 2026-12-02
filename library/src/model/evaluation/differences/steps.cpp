@@ -121,7 +121,7 @@ class Ray
 template <line Line> Real cut(const Line &held, Real sign) noexcept
 {
     Real t = sign * held.room(sign);
-    while (std::abs(t) > 0.0 && !held.fits(t))
+    while (std::isfinite(t) && std::abs(t) > 0.0 && !held.fits(t))
     {
         t *= kHalf;
     }

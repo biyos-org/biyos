@@ -201,6 +201,16 @@ TEST(StepTest, Ray)
     EXPECT_NEAR(ray_step(far, near), -0x1p-22, kLoose);
 }
 
+TEST(StepTest, Tiny)
+{
+    const std::array x{1.0, 1.0};
+    const std::array v{1e-320, 0.0};
+    const std::array lower{-kInfinity, -kInfinity};
+    const std::array upper{kInfinity, kInfinity};
+    const Step step = step_along(kForward, x, v, Bounds{.lower = lower, .upper = upper});
+    EXPECT_FALSE(std::isfinite(step.first));
+}
+
 struct Box
 {
     Real lower;

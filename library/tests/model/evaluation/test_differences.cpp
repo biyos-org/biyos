@@ -453,6 +453,15 @@ TEST(DifferenceTest, Positive)
     EXPECT_FALSE(std::isnan(jacobian[1][1]));
 }
 
+TEST(DifferenceTest, Tiny)
+{
+    Slots slots{.at = {}, .status = 0};
+    Probe probe(called({.listed = true, .gradient = true, .hessian = false}, slots));
+    const std::vector<Real> hv = probe.product({1e-320, 0.0, 0.0, 0.0});
+    EXPECT_TRUE(std::isnan(hv[0]));
+    EXPECT_FALSE(std::isnan(hv[1]));
+}
+
 TEST(DifferenceTest, Threads)
 {
     for (const Differences scheme : kSchemes)
