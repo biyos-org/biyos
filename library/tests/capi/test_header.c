@@ -22,34 +22,33 @@ extern char request_x[offsetof(BIYOS_cbreq, x) == 2 * sizeof(void *) + 8 ? 1 : -
 extern char request_w[offsetof(BIYOS_cbreq, w) == 3 * sizeof(void *) + 8 ? 1 : -1];
 extern char request_v[offsetof(BIYOS_cbreq, v) == 4 * sizeof(void *) + 8 ? 1 : -1];
 extern char request_end[sizeof(BIYOS_cbreq) == 5 * sizeof(void *) + 8 ? 1 : -1];
-extern char report_size[offsetof(BIYOS_factorrep, size) == 0 ? 1 : -1];
-extern char report_zeroidx[offsetof(BIYOS_factorrep, zeroidx) == sizeof(size_t) ? 1 : -1];
-extern char report_clm[offsetof(BIYOS_factorrep, clm) == 2 * sizeof(void *) ? 1 : -1];
-extern char report_npos[offsetof(BIYOS_factorrep, npos) == 2 * sizeof(void *) + 4 ? 1 : -1];
-extern char report_nneg[offsetof(BIYOS_factorrep, nneg) == 2 * sizeof(void *) + 8 ? 1 : -1];
-extern char report_nzero[offsetof(BIYOS_factorrep, nzero) == 2 * sizeof(void *) + 12 ? 1 : -1];
-extern char report_rank[offsetof(BIYOS_factorrep, rank) == 2 * sizeof(void *) + 16 ? 1 : -1];
-extern char
-    report_perturbed[offsetof(BIYOS_factorrep, perturbed) == 2 * sizeof(void *) + 20 ? 1 : -1];
-extern char report_delayed[offsetof(BIYOS_factorrep, delayed) == 2 * sizeof(void *) + 24 ? 1 : -1];
-extern char report_end[sizeof(BIYOS_factorrep) == (2 * sizeof(void *) + 28 + sizeof(void *) - 1) /
-                                                      sizeof(void *) * sizeof(void *)
+extern char report_size[offsetof(BIYOS_ldlrep, size) == 0 ? 1 : -1];
+extern char report_zeroidx[offsetof(BIYOS_ldlrep, zeroidx) == sizeof(size_t) ? 1 : -1];
+extern char report_clm[offsetof(BIYOS_ldlrep, clm) == 2 * sizeof(void *) ? 1 : -1];
+extern char report_npos[offsetof(BIYOS_ldlrep, npos) == 2 * sizeof(void *) + 4 ? 1 : -1];
+extern char report_nneg[offsetof(BIYOS_ldlrep, nneg) == 2 * sizeof(void *) + 8 ? 1 : -1];
+extern char report_nzero[offsetof(BIYOS_ldlrep, nzero) == 2 * sizeof(void *) + 12 ? 1 : -1];
+extern char report_rank[offsetof(BIYOS_ldlrep, rank) == 2 * sizeof(void *) + 16 ? 1 : -1];
+extern char report_perturbed[offsetof(BIYOS_ldlrep, perturbed) == 2 * sizeof(void *) + 20 ? 1 : -1];
+extern char report_delayed[offsetof(BIYOS_ldlrep, delayed) == 2 * sizeof(void *) + 24 ? 1 : -1];
+extern char report_end[sizeof(BIYOS_ldlrep) == (2 * sizeof(void *) + 28 + sizeof(void *) - 1) /
+                                                   sizeof(void *) * sizeof(void *)
                            ? 1
                            : -1];
-extern char factor_size[offsetof(BIYOS_factor, size) == 0 ? 1 : -1];
-extern char factor_analyse[offsetof(BIYOS_factor, analyse) == sizeof(size_t) ? 1 : -1];
-extern char factor_factor[offsetof(BIYOS_factor, factor) == 2 * sizeof(void *) ? 1 : -1];
-extern char factor_solve[offsetof(BIYOS_factor, solve) == 3 * sizeof(void *) ? 1 : -1];
-extern char factor_newinst[offsetof(BIYOS_factor, newinst) == 4 * sizeof(void *) ? 1 : -1];
-extern char factor_freeinst[offsetof(BIYOS_factor, freeinst) == 5 * sizeof(void *) ? 1 : -1];
-extern char factor_getflg[offsetof(BIYOS_factor, getflg) == 6 * sizeof(void *) ? 1 : -1];
-extern char factor_improve[offsetof(BIYOS_factor, improve) == 7 * sizeof(void *) ? 1 : -1];
-extern char factor_end[sizeof(BIYOS_factor) == 8 * sizeof(void *) ? 1 : -1];
-extern char flag_inertia[BIYOS_FACTORFLG_INERTIA == 1 ? 1 : -1];
-extern char flag_reentrant[BIYOS_FACTORFLG_REENTRANT == 2 ? 1 : -1];
-extern char flag_repeatable[BIYOS_FACTORFLG_REPEATABLE == 4 ? 1 : -1];
-extern char flag_invariant[BIYOS_FACTORFLG_INVARIANT == 8 ? 1 : -1];
-extern char flag_quasidefinite[BIYOS_FACTORFLG_QUASIDEFINITE == 16 ? 1 : -1];
+extern char factor_size[offsetof(BIYOS_ldl, size) == 0 ? 1 : -1];
+extern char factor_analyse[offsetof(BIYOS_ldl, analyse) == sizeof(size_t) ? 1 : -1];
+extern char factor_factor[offsetof(BIYOS_ldl, factor) == 2 * sizeof(void *) ? 1 : -1];
+extern char factor_solve[offsetof(BIYOS_ldl, solve) == 3 * sizeof(void *) ? 1 : -1];
+extern char factor_newinst[offsetof(BIYOS_ldl, newinst) == 4 * sizeof(void *) ? 1 : -1];
+extern char factor_freeinst[offsetof(BIYOS_ldl, freeinst) == 5 * sizeof(void *) ? 1 : -1];
+extern char factor_getflg[offsetof(BIYOS_ldl, getflg) == 6 * sizeof(void *) ? 1 : -1];
+extern char factor_improve[offsetof(BIYOS_ldl, improve) == 7 * sizeof(void *) ? 1 : -1];
+extern char factor_end[sizeof(BIYOS_ldl) == 8 * sizeof(void *) ? 1 : -1];
+extern char flag_inertia[BIYOS_LDLFLG_INERTIA == 1 ? 1 : -1];
+extern char flag_reentrant[BIYOS_LDLFLG_REENTRANT == 2 ? 1 : -1];
+extern char flag_repeatable[BIYOS_LDLFLG_REPEATABLE == 4 ? 1 : -1];
+extern char flag_invariant[BIYOS_LDLFLG_INVARIANT == 8 ? 1 : -1];
+extern char flag_quasidefinite[BIYOS_LDLFLG_QUASIDEFINITE == 16 ? 1 : -1];
 
 #if !defined(BIYOS_INF)
 #error "BIYOS_INF must be defined"
@@ -169,8 +168,8 @@ extern char flag_quasidefinite[BIYOS_FACTORFLG_QUASIDEFINITE == 16 ? 1 : -1];
     BIYOS_OP_IF != 44
 #error "a public operator changed"
 #endif
-#if !defined(BIYOS_FACTORCLM_NONE) || BIYOS_FACTORCLM_NONE != 0 || BIYOS_FACTORCLM_EXACT != 1 ||   \
-    BIYOS_FACTORCLM_PERTURBED != 2
+#if !defined(BIYOS_LDLCLM_NONE) || BIYOS_LDLCLM_NONE != 0 || BIYOS_LDLCLM_EXACT != 1 ||            \
+    BIYOS_LDLCLM_PERTURBED != 2
 #error "a public factor claim changed"
 #endif
 

@@ -94,8 +94,8 @@ class FactorTest : public testing::Test
 
 TEST_F(FactorTest, Current)
 {
-    const BIYOS_factor table = scripted_table();
-    script.flags = BIYOS_FACTORFLG_INERTIA | BIYOS_FACTORFLG_REENTRANT;
+    const BIYOS_ldl table = scripted_table();
+    script.flags = BIYOS_LDLFLG_INERTIA | BIYOS_LDLFLG_REENTRANT;
     ASSERT_EQ(added(env, &table, script), BIYOS_OK);
     const auto solver = made(env);
     EXPECT_TRUE(solver->capabilities().inertia);
@@ -106,14 +106,14 @@ TEST_F(FactorTest, Current)
     EXPECT_EQ(report.claim, Report::Claim::Exact);
     EXPECT_EQ(report.inertia.positive, 3);
     EXPECT_EQ(report.rank, 3);
-    EXPECT_EQ(script.seen, sizeof(BIYOS_factorrep));
+    EXPECT_EQ(script.seen, sizeof(BIYOS_ldlrep));
     EXPECT_EQ(script.counts, (std::vector<BIYOS_offset>{1, 1, 1}));
     EXPECT_TRUE(solver->improve());
 }
 
 TEST_F(FactorTest, Older)
 {
-    const BIYOS_factor table = older_table();
+    const BIYOS_ldl table = older_table();
     ASSERT_EQ(added(env, &table, script), BIYOS_OK);
     const auto solver = made(env);
     EXPECT_FALSE(solver->capabilities().inertia);
@@ -131,7 +131,7 @@ TEST_F(FactorTest, Newer)
 {
     struct Grown
     {
-        BIYOS_factor table;
+        BIYOS_ldl table;
         int (*later)(void *);
     };
     Grown grown{.table = scripted_table(), .later = nullptr};
@@ -142,14 +142,14 @@ TEST_F(FactorTest, Newer)
 
 TEST_F(FactorTest, Smaller)
 {
-    BIYOS_factor table = scripted_table();
+    BIYOS_ldl table = scripted_table();
     table.size = UserSolver::kFirst - 1;
     EXPECT_EQ(added(env, &table, script), BIYOS_ERR_BADARG);
 }
 
 TEST_F(FactorTest, Required)
 {
-    BIYOS_factor table = scripted_table();
+    BIYOS_ldl table = scripted_table();
     table.solve = nullptr;
     EXPECT_EQ(added(env, &table, script), BIYOS_ERR_BADARG);
     EXPECT_EQ(message(), "invalid argument: argument 'solve': is null");
@@ -157,7 +157,7 @@ TEST_F(FactorTest, Required)
 
 TEST_F(FactorTest, Unpaired)
 {
-    BIYOS_factor table = scripted_table();
+    BIYOS_ldl table = scripted_table();
     table.newinst = nullptr;
     EXPECT_EQ(added(env, &table, script), BIYOS_ERR_BADARG);
     EXPECT_EQ(message(), "invalid argument: argument 'table': has freeinst but no newinst");
@@ -165,10 +165,10 @@ TEST_F(FactorTest, Unpaired)
 
 TEST_F(FactorTest, Shared)
 {
-    BIYOS_factor table = scripted_table();
+    BIYOS_ldl table = scripted_table();
     table.newinst = nullptr;
     table.freeinst = nullptr;
-    script.flags = BIYOS_FACTORFLG_REENTRANT | BIYOS_FACTORFLG_REPEATABLE;
+    script.flags = BIYOS_LDLFLG_REENTRANT | BIYOS_LDLFLG_REPEATABLE;
     ASSERT_EQ(added(env, &table, script), BIYOS_OK);
     const auto solver = made(env);
     EXPECT_FALSE(solver->capabilities().reentrant);
@@ -184,7 +184,7 @@ TEST_F(FactorTest, Native)
 
 TEST_F(FactorTest, Instances)
 {
-    const BIYOS_factor table = scripted_table();
+    const BIYOS_ldl table = scripted_table();
     ASSERT_EQ(added(env, &table, script), BIYOS_OK);
     {
         const auto first = made(env);
@@ -197,7 +197,7 @@ TEST_F(FactorTest, Instances)
 
 TEST_F(FactorTest, Failure)
 {
-    const BIYOS_factor table = scripted_table();
+    const BIYOS_ldl table = scripted_table();
     script.failing = "factor";
     script.code = -3;
     ASSERT_EQ(added(env, &table, script), BIYOS_OK);
@@ -211,7 +211,7 @@ TEST_F(FactorTest, Failure)
 
 TEST_F(FactorTest, Positive)
 {
-    const BIYOS_factor table = scripted_table();
+    const BIYOS_ldl table = scripted_table();
     script.failing = "analyse";
     script.code = 2;
     ASSERT_EQ(added(env, &table, script), BIYOS_OK);
@@ -222,7 +222,7 @@ TEST_F(FactorTest, Positive)
 
 TEST_F(FactorTest, Calls)
 {
-    const BIYOS_factor table = scripted_table();
+    const BIYOS_ldl table = scripted_table();
     ASSERT_EQ(added(env, &table, script), BIYOS_OK);
     for (const std::string function : {"getflg", "newinst", "solve", "improve"})
     {
@@ -244,7 +244,7 @@ TEST_F(FactorTest, Calls)
 
 TEST_F(FactorTest, Panels)
 {
-    const BIYOS_factor table = scripted_table();
+    const BIYOS_ldl table = scripted_table();
     ASSERT_EQ(added(env, &table, script), BIYOS_OK);
     const auto solver = made(env);
     factored(*solver);
@@ -255,7 +255,7 @@ TEST_F(FactorTest, Panels)
 
 TEST_F(FactorTest, Parts)
 {
-    const BIYOS_factor table = scripted_table();
+    const BIYOS_ldl table = scripted_table();
     ASSERT_EQ(added(env, &table, script), BIYOS_OK);
     const auto solver = made(env);
     factored(*solver);
@@ -267,7 +267,7 @@ TEST_F(FactorTest, Parts)
 
 TEST_F(FactorTest, Signs)
 {
-    const BIYOS_factor table = scripted_table();
+    const BIYOS_ldl table = scripted_table();
     ASSERT_EQ(added(env, &table, script), BIYOS_OK);
     const auto solver = made(env);
     analyse(*solver);
@@ -282,18 +282,18 @@ TEST(EntryTest, Factor)
 {
     const biyos::test::Env env;
     Script script;
-    const BIYOS_factor table = scripted_table();
-    EXPECT_EQ(BIYOS_addenvfactor(env.get(), "user", &table, &script), BIYOS_OK);
-    EXPECT_EQ(BIYOS_addenvfactor(env.get(), "user", &table, &script), BIYOS_ERR_BADARG);
+    const BIYOS_ldl table = scripted_table();
+    EXPECT_EQ(BIYOS_addenvldl(env.get(), "user", &table, &script), BIYOS_OK);
+    EXPECT_EQ(BIYOS_addenvldl(env.get(), "user", &table, &script), BIYOS_ERR_BADARG);
     EXPECT_EQ(env.message(), "invalid argument: factor brick 'user': is already registered");
-    EXPECT_EQ(BIYOS_addenvfactor(env.get(), "other", nullptr, &script), BIYOS_ERR_BADARG);
+    EXPECT_EQ(BIYOS_addenvldl(env.get(), "other", nullptr, &script), BIYOS_ERR_BADARG);
     EXPECT_EQ(env.message(), "invalid argument: argument 'table': is null");
-    EXPECT_EQ(BIYOS_delenvfactor(env.get(), "user"), BIYOS_OK);
-    EXPECT_EQ(BIYOS_delenvfactor(env.get(), "user"), BIYOS_ERR_BADARG);
-    EXPECT_EQ(BIYOS_addenvfactor(env.get(), "", &table, &script), BIYOS_ERR_BADARG);
+    EXPECT_EQ(BIYOS_delenvldl(env.get(), "user"), BIYOS_OK);
+    EXPECT_EQ(BIYOS_delenvldl(env.get(), "user"), BIYOS_ERR_BADARG);
+    EXPECT_EQ(BIYOS_addenvldl(env.get(), "", &table, &script), BIYOS_ERR_BADARG);
     EXPECT_EQ(env.message(), "invalid argument: brick name: is empty");
-    EXPECT_EQ(BIYOS_delenvfactor(env.get(), "lapack"), BIYOS_ERR_BADARG);
-    EXPECT_EQ(BIYOS_addenvfactor(nullptr, "user", &table, &script), BIYOS_ERR_BADARG);
+    EXPECT_EQ(BIYOS_delenvldl(env.get(), "lapack"), BIYOS_ERR_BADARG);
+    EXPECT_EQ(BIYOS_addenvldl(nullptr, "user", &table, &script), BIYOS_ERR_BADARG);
 }
 
 INSTANTIATE_TEST_SUITE_P(Table,

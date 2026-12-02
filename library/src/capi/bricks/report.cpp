@@ -23,11 +23,11 @@ Claim claim_of(BIYOS_int claim)
 {
     switch (claim)
     {
-    case BIYOS_FACTORCLM_NONE:
+    case BIYOS_LDLCLM_NONE:
         return Claim::None;
-    case BIYOS_FACTORCLM_EXACT:
+    case BIYOS_LDLCLM_EXACT:
         return Claim::Exact;
-    case BIYOS_FACTORCLM_PERTURBED:
+    case BIYOS_LDLCLM_PERTURBED:
         return Claim::Perturbed;
     }
     throw Error(ErrorKind::Brick,
@@ -37,7 +37,7 @@ Claim claim_of(BIYOS_int claim)
 
 }
 
-void read_report(const BIYOS_factorrep &rep, Index size, linalg::Report &report)
+void read_report(const BIYOS_ldlrep &rep, Index size, linalg::Report &report)
 {
     report.claim = claim_of(rep.clm);
     const Index count = std::clamp(rep.nzero, Index{0}, size);

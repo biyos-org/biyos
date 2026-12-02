@@ -154,14 +154,14 @@ def test_checking():
 
 def test_factor_flags():
     flags = biyos.FactorFlag
-    names = {f"BIYOS_FACTORFLG_{flag.name}": flag for flag in flags}
-    assert group("BIYOS_FACTORFLG_") == names
+    names = {f"BIYOS_LDLFLG_{flag.name}": flag for flag in flags}
+    assert group("BIYOS_LDLFLG_") == names
 
 
 def test_factor_claims():
     claims = biyos.FactorClaim
-    names = {f"BIYOS_FACTORCLM_{claim.name}": claim for claim in claims}
-    assert group("BIYOS_FACTORCLM_") == names
+    names = {f"BIYOS_LDLCLM_{claim.name}": claim for claim in claims}
+    assert group("BIYOS_LDLCLM_") == names
 
 
 def test_sources():

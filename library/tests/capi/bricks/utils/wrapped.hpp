@@ -8,7 +8,7 @@
 namespace biyos::test
 {
 
-BIYOS_factor wrapped_table();
+BIYOS_ldl wrapped_table();
 std::unique_ptr<biyos::Env> factor_env();
 
 }

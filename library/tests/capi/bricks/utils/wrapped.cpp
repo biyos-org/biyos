@@ -92,13 +92,13 @@ BIYOS_int claim_of(Claim claim)
     switch (claim)
     {
     case Claim::Exact:
-        return BIYOS_FACTORCLM_EXACT;
+        return BIYOS_LDLCLM_EXACT;
     case Claim::Perturbed:
-        return BIYOS_FACTORCLM_PERTURBED;
+        return BIYOS_LDLCLM_PERTURBED;
     case Claim::None:
-        return BIYOS_FACTORCLM_NONE;
+        return BIYOS_LDLCLM_NONE;
     }
-    return BIYOS_FACTORCLM_NONE;
+    return BIYOS_LDLCLM_NONE;
 }
 
 void analysed(Wrapped &w, const linalg::Pattern &pattern, const linalg::Hints &hints)
@@ -108,7 +108,7 @@ void analysed(Wrapped &w, const linalg::Pattern &pattern, const linalg::Hints &h
     w.entries = pattern.entries();
 }
 
-void factored(Wrapped &w, const BIYOS_real *val, BIYOS_factorrep &rep)
+void factored(Wrapped &w, const BIYOS_real *val, BIYOS_ldlrep &rep)
 {
     const linalg::Report &report = w.solver.factor({val, to_size(w.entries)}, w.timing());
     rep.clm = claim_of(report.claim);
@@ -147,7 +147,7 @@ int analyse(BIYOS_index n,
     return caught([&] { analysed(wrapped(inst), pattern_of(n, cnt, row), hints); });
 }
 
-int factor(const BIYOS_real *val, BIYOS_factorrep *rep, void *inst)
+int factor(const BIYOS_real *val, BIYOS_ldlrep *rep, void *inst)
 {
     return caught([&] { factored(wrapped(inst), val, *rep); });
 }
@@ -169,7 +169,7 @@ void freeinst(void *inst)
 
 int getflg(BIYOS_mask *flg, void *)
 {
-    *flg = BIYOS_FACTORFLG_INERTIA | BIYOS_FACTORFLG_REENTRANT | BIYOS_FACTORFLG_REPEATABLE;
+    *flg = BIYOS_LDLFLG_INERTIA | BIYOS_LDLFLG_REENTRANT | BIYOS_LDLFLG_REPEATABLE;
     return 0;
 }
 
@@ -181,9 +181,9 @@ int improve(BIYOS_int *done, void *inst)
 
 }
 
-BIYOS_factor wrapped_table()
+BIYOS_ldl wrapped_table()
 {
-    return {.size = sizeof(BIYOS_factor),
+    return {.size = sizeof(BIYOS_ldl),
             .analyse = analyse,
             .factor = factor,
             .solve = solve,
@@ -196,7 +196,7 @@ BIYOS_factor wrapped_table()
 std::unique_ptr<biyos::Env> factor_env()
 {
     auto env = linalg_env();
-    const BIYOS_factor table = wrapped_table();
+    const BIYOS_ldl table = wrapped_table();
     const BIYOS_status status =
         entered<capi::add_brick<capi::UserSolver>>(*env,
                                                    "table",

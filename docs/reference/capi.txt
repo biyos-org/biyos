@@ -3029,45 +3029,45 @@ text Each function returns 0 on success and a negative value to stop the call th
 text An instance is the state of one factor. biyos makes one for each solver it needs through `newinst` and frees it through `freeinst`, and passes it to the other functions. Without `newinst`, the instance is the brick's `data` itself, shared by every solver made from the brick. `getflg` says what the brick can do, once for each instance made; without it, the brick claims nothing.
 text Only whole solves reach a brick: a solve of part of the factor is refused before it is called.
 
-type BIYOS_factor
+type BIYOS_ldl
 summary The functions of a linear solver brick.
-note The caller sets `size` to `sizeof(BIYOS_factor)`. New members are added at the end, so a table built against an older header keeps working. A table must reach at least to `newinst`, and may end there.
+note The caller sets `size` to `sizeof(BIYOS_ldl)`. New members are added at the end, so a table built against an older header keeps working. A table must reach at least to `newinst`, and may end there.
 note `analyse`, `factor` and `solve` are required. `newinst`, `freeinst`, `getflg` and `improve` may be null, and `freeinst` only when `newinst` is.
 note `analyse(n, cnt, row, sign, pair, order, scale, inst)` receives the pattern of an `n` by `n` matrix and hints, each null when not given. `sign` holds 1 or -1 for each row, the sign its pivot is expected to have. `pair` holds for each row the row it is expected to form a 2 by 2 pivot with, or -1. `order` is a permutation of the rows, the order to eliminate them in. `scale` holds a positive factor for each row, the scaling to use. A hint is advice the brick may ignore.
 note `factor(val, rep, inst)` factors the matrix with the values `val` and fills the report `rep`. biyos sets the report's `size` and `zeroidx` before the call, and its counts to 0; the brick keeps `size` and `zeroidx`.
 note `solve(nrhs, rhs, inst)` overwrites the `nrhs` right-hand sides in `rhs` with the solutions. They are stored one after the other, `n` values each. biyos passes at most 32 at a time.
 note `newinst(data, inst)` stores a new instance in `*inst`. `freeinst(inst)` frees one, and returns nothing.
-note `getflg(flg, data)` stores the brick's `BIYOS_FACTORFLG_` flags in `*flg`.
+note `getflg(flg, data)` stores the brick's `BIYOS_LDLFLG_` flags in `*flg`.
 note `improve(done, inst)` raises the brick's pivot threshold for the next factor and sets `*done` to 1, or sets it to 0 when the threshold cannot go higher. Without `improve`, the threshold never rises.
-see BIYOS_addenvfactor BIYOS_factorrep
+see BIYOS_addenvldl BIYOS_ldlrep
 since 0.1.0
 
-type BIYOS_factorrep
+type BIYOS_ldlrep
 summary What a linear solver brick found when it factored a matrix.
-note `size` is `sizeof(BIYOS_factorrep)` as biyos was built. New members are added at the end.
-note `clm` is a `BIYOS_FACTORCLM_` value. biyos sets it to `BIYOS_FACTORCLM_NONE` before the call, so a brick that leaves it claims nothing and the rest of the report is ignored.
-note `npos`, `nneg` and `nzero` count the positive, negative and zero pivots, and add up to `n` when the brick has the flag `BIYOS_FACTORFLG_INERTIA`. Without it, only `nzero` is read.
+note `size` is `sizeof(BIYOS_ldlrep)` as biyos was built. New members are added at the end.
+note `clm` is a `BIYOS_LDLCLM_` value. biyos sets it to `BIYOS_LDLCLM_NONE` before the call, so a brick that leaves it claims nothing and the rest of the report is ignored.
+note `npos`, `nneg` and `nzero` count the positive, negative and zero pivots, and add up to `n` when the brick has the flag `BIYOS_LDLFLG_INERTIA`. Without it, only `nzero` is read.
 note `rank` is the rank of the factor, `perturbed` the number of pivots the brick changed to keep going and `delayed` the number it eliminated later than the analysis planned. Each lies between 0 and `n`.
 note `zeroidx` has room for `n` rows. The brick writes the rows of its zero pivots in its first `nzero` entries, in any order, each once.
 note A report that breaks these rules fails the call with `BIYOS_ERR_BRICK`.
-see BIYOS_factor
+see BIYOS_ldl
 since 0.1.0
 
 table Linear solver flags
-value BIYOS_FACTORFLG_INERTIA The counts of positive, negative and zero pivots are exact.
-value BIYOS_FACTORFLG_REENTRANT Instances may run at once on different threads. Ignored without `newinst`, since the one instance is shared.
-value BIYOS_FACTORFLG_REPEATABLE The same matrix gives the same factor and solutions, to the bit, on the same number of threads.
-value BIYOS_FACTORFLG_INVARIANT The same matrix gives the same factor and solutions, to the bit, on any number of threads.
-value BIYOS_FACTORFLG_QUASIDEFINITE The brick factors a quasidefinite matrix without pivoting, following the expected signs.
+value BIYOS_LDLFLG_INERTIA The counts of positive, negative and zero pivots are exact.
+value BIYOS_LDLFLG_REENTRANT Instances may run at once on different threads. Ignored without `newinst`, since the one instance is shared.
+value BIYOS_LDLFLG_REPEATABLE The same matrix gives the same factor and solutions, to the bit, on the same number of threads.
+value BIYOS_LDLFLG_INVARIANT The same matrix gives the same factor and solutions, to the bit, on any number of threads.
+value BIYOS_LDLFLG_QUASIDEFINITE The brick factors a quasidefinite matrix without pivoting, following the expected signs.
 since 0.1.0
 
 table Linear solver claims
-value BIYOS_FACTORCLM_NONE The factor proves nothing: the counts are not to be trusted.
-value BIYOS_FACTORCLM_EXACT No pivot was changed: the factor is of the matrix given, and `perturbed` is 0.
-value BIYOS_FACTORCLM_PERTURBED Some pivots were changed: the factor is of a nearby matrix, `perturbed` counting the changes.
+value BIYOS_LDLCLM_NONE The factor proves nothing: the counts are not to be trusted.
+value BIYOS_LDLCLM_EXACT No pivot was changed: the factor is of the matrix given, and `perturbed` is 0.
+value BIYOS_LDLCLM_PERTURBED Some pivots were changed: the factor is of a nearby matrix, `perturbed` counting the changes.
 since 0.1.0
 
-function BIYOS_addenvfactor
+function BIYOS_addenvldl
 summary Register a linear solver brick on an environment.
 param env in The environment.
 param name in The name the option `linalg_factor` selects the brick by.
@@ -3075,14 +3075,14 @@ param table in The brick's functions; copied, so the caller may free it after th
 param data in Passed to `newinst` and `getflg`, and to the other functions when the table has no `newinst`; the environment never frees it.
 return `BIYOS_OK` once the brick is registered.
 error BIYOS_ERR_BADARG `name` or `table` is null, `name` is empty or taken by another linear solver, `table->size` is less than the offset of `newinst` or ends inside a member, a required function is null, or `freeinst` is given without `newinst`.
-see BIYOS_delenvfactor BIYOS_factor
+see BIYOS_delenvldl BIYOS_ldl
 since 0.1.0
 
-function BIYOS_delenvfactor
+function BIYOS_delenvldl
 summary Remove a linear solver brick from an environment.
 param env in The environment.
 param name in The name the brick was registered under.
 return `BIYOS_OK` once the brick is removed.
 error BIYOS_ERR_BADARG `name` is null, no linear solver is registered under it, or it names a built-in solver such as `lapack`.
-see BIYOS_addenvfactor
+see BIYOS_addenvldl
 since 0.1.0

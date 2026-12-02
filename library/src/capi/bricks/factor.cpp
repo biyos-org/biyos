@@ -11,15 +11,12 @@ using biyos::capi::remove_brick;
 using biyos::capi::UserSolver;
 using biyos::linalg::LinearSolver;
 
-BIYOS_status BIYOS_addenvfactor(BIYOS_env *env,
-                                const char *name,
-                                const BIYOS_factor *table,
-                                void *data)
+BIYOS_status BIYOS_addenvldl(BIYOS_env *env, const char *name, const BIYOS_ldl *table, void *data)
 {
     return guarded<add_brick<UserSolver>>(env, name, table, data);
 }
 
-BIYOS_status BIYOS_delenvfactor(BIYOS_env *env, const char *name)
+BIYOS_status BIYOS_delenvldl(BIYOS_env *env, const char *name)
 {
     return guarded<remove_brick<LinearSolver>>(env, name);
 }

@@ -7,6 +7,6 @@
 namespace biyos::capi
 {
 
-void read_report(const BIYOS_factorrep &rep, Index size, linalg::Report &report);
+void read_report(const BIYOS_ldlrep &rep, Index size, linalg::Report &report);
 
 }

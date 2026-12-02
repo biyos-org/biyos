@@ -8,7 +8,7 @@ from biyos._capi import GETFLG, FactorTable
 
 
 class FactorFlag(IntFlag):
-    """What a linear solver can do, as ``BIYOS_FACTORFLG_`` numbers it.
+    """What a linear solver can do, as ``BIYOS_LDLFLG_`` numbers it.
 
     Attributes
     ----------
@@ -35,7 +35,7 @@ class FactorFlag(IntFlag):
 
 
 class FactorClaim(IntEnum):
-    """What a factor proves, as ``BIYOS_FACTORCLM_`` numbers it.
+    """What a factor proves, as ``BIYOS_LDLCLM_`` numbers it.
 
     Attributes
     ----------

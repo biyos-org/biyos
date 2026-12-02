@@ -4,7 +4,7 @@ A solve factors sparse symmetric matrices and solves with the factors. biyos doe
 
 ## The table {#sec-solvers-table}
 
-A brick fills a `BIYOS_factor`. `analyse` receives the pattern of a matrix, the lower triangle by columns, `factor` its values and `solve` the right-hand sides. This brick handles diagonal matrices only:
+A brick fills a `BIYOS_ldl`. `analyse` receives the pattern of a matrix, the lower triangle by columns, `factor` its values and `solve` the right-hand sides. This brick handles diagonal matrices only:
 
 ```{.c file="examples/code/c/factor.c" item="factor"}
 ```
@@ -20,12 +20,12 @@ A brick fills a `BIYOS_factor`. `analyse` receives the pattern of a matrix, the 
 
 ## Selecting a brick {#sec-solvers-select}
 
-`BIYOS_addenvfactor` copies the table onto an environment under a name, and the option `linalg_factor` selects it:
+`BIYOS_addenvldl` copies the table onto an environment under a name, and the option `linalg_factor` selects it:
 
 ```{.c file="examples/code/c/factor.c" item="select_diagonal"}
 ```
 
-`BIYOS_delenvfactor` removes it. A table built against an older header, with fewer functions, still registers.
+`BIYOS_delenvldl` removes it. A table built against an older header, with fewer functions, still registers.
 
 ## In Python {#sec-solvers-python}
 

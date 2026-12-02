@@ -332,12 +332,12 @@ class Env:
 
         See Also
         --------
-        BIYOS_addenvfactor
+        BIYOS_addenvldl
         """
         key = text("name", name)
         table = checked_solver(solver)._filled()
         with self._busy():
-            self._call(lib.BIYOS_addenvfactor, key, byref(table), None)
+            self._call(lib.BIYOS_addenvldl, key, byref(table), None)
             self._factors[name] = solver
 
     def delfactor(self, name: str) -> None:
@@ -358,11 +358,11 @@ class Env:
 
         See Also
         --------
-        BIYOS_delenvfactor
+        BIYOS_delenvldl
         """
         key = text("name", name)
         with self._busy():
-            self._call(lib.BIYOS_delenvfactor, key)
+            self._call(lib.BIYOS_delenvldl, key)
             self._factors.pop(name, None)
 
     def interrupt(self) -> None:
