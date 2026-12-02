@@ -198,5 +198,16 @@ class Callbacks:
         self._kept.append(caller)
         return caller
 
+    def routine(
+        self,
+        name: str,
+        function: Callable[..., object] | None,
+        count: Index,
+        size: Offset,
+    ) -> object:
+        if function is None:
+            return CALLBACK()
+        return self.caller(checked(name, function), count, size).pointer
+
     def taken(self, mdl: int | None) -> BaseException | None:
         return self._raised.pop(mdl, None)

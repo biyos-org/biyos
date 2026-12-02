@@ -8,6 +8,7 @@ import pytest
 import biyos
 from biyos import EventKind, EventLevel, Operator
 from biyos._capi import CALLBACK, RequestRecord, lib
+from listed import indexed
 from refusal import LOCKED, refusal
 
 SETTERS = (
@@ -256,6 +257,25 @@ def test_blocks(model, seen):
     assert message == "invalid argument: " + uncovered
 
 
+def squares(req, out, data):
+    out[0] = req.x[2] * req.x[2]
+    out[1] = req.x[0] * req.x[2]
+
+
+def test_differenced(model, seen):
+    cb = model.addcb([0, 1])
+    model.setcbf(cb, squares)
+    model.setcbg(cb, [0, 1, 1], [2, 0, 2], None)
+    model.setcbh(cb, [0], [2], None)
+    assert seen[-2:] == [None, None]
+    assert indexed(model.getgpat()) == ([1, 2, 0], [2, 0, 2])
+    assert indexed(model.gethpat()) == ([1, 0, 0], [2])
+    x = [1.5, 0.0, 2.0]
+    assert model.evalg(x) == pytest.approx([4.0, 2.0, 1.5], rel=1e-6)
+    model.setcbg(cb, [], [], None)
+    assert model.evalg(x) == []
+
+
 def attach_exp(model, idx):
     node = model.addexpr([2], [Operator.VARIABLE, Operator.EXP], [1, 1])
     model.attachexpr(idx, node * len(idx))
@@ -332,8 +352,8 @@ def test_lengths(model):
         model.setcbh(cb, [0, 1], [1], answer)
     with pytest.raises(TypeError, match="f must be callable, not int"):
         model.setcbf(cb, 3)
-    with pytest.raises(TypeError, match="g must be callable, not None"):
-        model.setcbg(cb, [], [], None)
+    with pytest.raises(TypeError, match="g must be callable, not int"):
+        model.setcbg(cb, [], [], 3)
     with pytest.raises(TypeError, match="cb must be an int, not float"):
         model.setcbdata(0.0, None)
 

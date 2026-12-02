@@ -2531,7 +2531,7 @@ class Model:
         cb: Index,
         fun: Sequence[Index | Function] | Functions,
         var: Sequence[Index | Variable] | Variables,
-        g: Callable[..., object],
+        g: Callable[..., object] | None,
     ) -> None:
         """Give a callback its Jacobian pattern and the function that
         evaluates it.
@@ -2552,12 +2552,14 @@ class Model:
             The variable of each entry.
         g
             The function, as ``addcb`` describes. It writes the derivative
-            of each entry at the point, in the order of the pattern.
+            of each entry at the point, in the order of the pattern. With
+            None, the entries are found by finite differences of the
+            values.
 
         Raises
         ------
         TypeError
-            When ``g`` is not callable.
+            When ``g`` is neither callable nor None.
 
         See Also
         --------
@@ -2568,8 +2570,8 @@ class Model:
         functions = indices_of(self, Functions, "fun", fun, nnz)
         variables = indices_of(self, Variables, "var", var, nnz)
         count = self._callbacks.count(cb)
-        caller = self._callbacks.caller(checked("g", g), count, nnz)
-        pattern = (nnz, functions, variables, caller.pointer)
+        routine = self._callbacks.routine("g", g, count, nnz)
+        pattern = (nnz, functions, variables, routine)
         self._call(lib.BIYOS_setcbg, cb, *pattern)
 
     def setcbh(
@@ -2577,7 +2579,7 @@ class Model:
         cb: Index,
         var1: Sequence[Index | Variable] | Variables,
         var2: Sequence[Index | Variable] | Variables,
-        h: Callable[..., object],
+        h: Callable[..., object] | None,
     ) -> None:
         """Give a callback its Hessian pattern and the function that
         evaluates it.
@@ -2598,12 +2600,13 @@ class Model:
         h
             The function, as ``addcb`` describes. It writes, for each pair,
             the entry of the sum of the Hessians of the callback's parts,
-            each weighted by ``req.w``, at the point.
+            each weighted by ``req.w``, at the point. With None, the pairs
+            are found by finite differences of the Jacobian.
 
         Raises
         ------
         TypeError
-            When ``h`` is not callable.
+            When ``h`` is neither callable nor None.
 
         See Also
         --------
@@ -2614,8 +2617,8 @@ class Model:
         first = indices_of(self, Variables, "var1", var1, nnz)
         second = indices_of(self, Variables, "var2", var2, nnz)
         count = self._callbacks.count(cb)
-        caller = self._callbacks.caller(checked("h", h), count, nnz)
-        pairs = (nnz, first, second, caller.pointer)
+        routine = self._callbacks.routine("h", h, count, nnz)
+        pairs = (nnz, first, second, routine)
         self._call(lib.BIYOS_setcbh, cb, *pairs)
 
     def setcbhv(self, cb: Index, hv: Callable[..., object]) -> None:
