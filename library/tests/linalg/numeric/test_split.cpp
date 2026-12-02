@@ -109,4 +109,50 @@ TEST(SplitTest, Relative)
     EXPECT_EQ(listed(split.shelf(split.top())), (std::vector<Index>{2}));
 }
 
+TEST(SplitTest, Nested)
+{
+    const std::vector<Node> nodes{{.start = 0, .stop = 1, .front = 3, .parent = 1},
+                                  {.start = 1, .stop = 2, .front = 3, .parent = 2},
+                                  {.start = 2, .stop = 3, .front = 3, .parent = 3},
+                                  {.start = 3, .stop = 103, .front = 100, .parent = kRoot}};
+    const Split split(nodes, 1);
+    ASSERT_EQ(split.tasks(), 1);
+    EXPECT_EQ(listed(split.shelf(0)), (std::vector<Index>{0, 1, 2}));
+    EXPECT_EQ(listed(split.shelf(split.top())), (std::vector<Index>{3}));
+}
+
+TEST(SplitTest, Edge)
+{
+    const std::vector<Node> nodes{{.start = 0, .stop = 1, .front = 3, .parent = 1},
+                                  {.start = 1, .stop = 2, .front = 3, .parent = 2},
+                                  {.start = 2, .stop = 17, .front = 23, .parent = kRoot}};
+    const Split split(nodes, 1);
+    ASSERT_EQ(split.tasks(), 1);
+    EXPECT_EQ(listed(split.shelf(0)), (std::vector<Index>{0, 1}));
+}
+
+TEST(SplitTest, Forest)
+{
+    const std::vector<Node> nodes{{.start = 0, .stop = 1, .front = 3, .parent = kRoot},
+                                  {.start = 1, .stop = 2, .front = 3, .parent = 2},
+                                  {.start = 2, .stop = 102, .front = 100, .parent = kRoot}};
+    const Split split(nodes, 1);
+    ASSERT_EQ(split.tasks(), 2);
+    EXPECT_EQ(listed(split.shelf(0)), (std::vector<Index>{0}));
+    EXPECT_EQ(listed(split.shelf(1)), (std::vector<Index>{1}));
+}
+
+TEST(SplitTest, Between)
+{
+    const std::vector<Node> nodes{{.start = 0, .stop = 1, .front = 3, .parent = 3},
+                                  {.start = 1, .stop = 21, .front = 20, .parent = 3},
+                                  {.start = 21, .stop = 22, .front = 3, .parent = 3},
+                                  {.start = 22, .stop = 122, .front = 100, .parent = kRoot}};
+    const Split split(nodes, 1);
+    ASSERT_EQ(split.tasks(), 2);
+    EXPECT_EQ(listed(split.shelf(0)), (std::vector<Index>{0}));
+    EXPECT_EQ(listed(split.shelf(1)), (std::vector<Index>{2}));
+    EXPECT_EQ(listed(split.shelf(split.top())), (std::vector<Index>{1, 3}));
+}
+
 }
