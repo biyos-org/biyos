@@ -17,7 +17,15 @@ VARIABLES = {
 SOURCES = {
     "BIYOS_OPTSRC_MDL": biyos.OptionSource.MODEL,
     "BIYOS_OPTSRC_ENV": biyos.OptionSource.ENV,
-    "BIYOS_OPTSRC_DEFAULT": biyos.OptionSource.DEFAULT,
+    "BIYOS_OPTSRC_DFLT": biyos.OptionSource.DEFAULT,
+}
+
+FLAGS = {
+    "BIYOS_LDLFLG_INERTIA": biyos.FactorFlag.INERTIA,
+    "BIYOS_LDLFLG_REENTRANT": biyos.FactorFlag.REENTRANT,
+    "BIYOS_LDLFLG_REPEATABLE": biyos.FactorFlag.REPEATABLE,
+    "BIYOS_LDLFLG_INVARIANT": biyos.FactorFlag.INVARIANT,
+    "BIYOS_LDLFLG_QUASIDEF": biyos.FactorFlag.QUASIDEFINITE,
 }
 
 
@@ -153,15 +161,14 @@ def test_checking():
 
 
 def test_factor_flags():
-    flags = biyos.FactorFlag
-    names = {f"BIYOS_FACTORFLG_{flag.name}": flag for flag in flags}
-    assert group("BIYOS_FACTORFLG_") == names
+    assert set(FLAGS.values()) == set(biyos.FactorFlag)
+    assert group("BIYOS_LDLFLG_") == FLAGS
 
 
 def test_factor_claims():
     claims = biyos.FactorClaim
-    names = {f"BIYOS_FACTORCLM_{claim.name}": claim for claim in claims}
-    assert group("BIYOS_FACTORCLM_") == names
+    names = {f"BIYOS_LDLCLM_{claim.name}": claim for claim in claims}
+    assert group("BIYOS_LDLCLM_") == names
 
 
 def test_sources():

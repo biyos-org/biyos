@@ -44,15 +44,15 @@ class ReportTest : public testing::Test
     }
 
     std::vector<BIYOS_index> zeros{2, 0, 1, 3};
-    BIYOS_factorrep rep{.size = sizeof(BIYOS_factorrep),
-                        .zeroidx = zeros.data(),
-                        .clm = BIYOS_FACTORCLM_EXACT,
-                        .npos = 2,
-                        .nneg = 1,
-                        .nzero = 1,
-                        .rank = 3,
-                        .perturbed = 4,
-                        .delayed = 1};
+    BIYOS_ldlrep rep{.size = sizeof(BIYOS_ldlrep),
+                     .zeroidx = zeros.data(),
+                     .clm = BIYOS_LDLCLM_EXACT,
+                     .npos = 2,
+                     .nneg = 1,
+                     .nzero = 1,
+                     .rank = 3,
+                     .perturbed = 4,
+                     .delayed = 1};
 };
 
 }
@@ -72,9 +72,9 @@ TEST_F(ReportTest, Copied)
 
 TEST_F(ReportTest, Claims)
 {
-    rep.clm = BIYOS_FACTORCLM_NONE;
+    rep.clm = BIYOS_LDLCLM_NONE;
     EXPECT_EQ(read().claim, Report::Claim::None);
-    rep.clm = BIYOS_FACTORCLM_PERTURBED;
+    rep.clm = BIYOS_LDLCLM_PERTURBED;
     EXPECT_EQ(read().claim, Report::Claim::Perturbed);
 }
 

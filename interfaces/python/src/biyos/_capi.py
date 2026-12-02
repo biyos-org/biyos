@@ -409,8 +409,8 @@ def _declare_evaluation(lib: ctypes.CDLL) -> None:
 
 def _declare_factors(lib: ctypes.CDLL) -> None:
     table = POINTER(FactorTable)
-    _declare(lib, "BIYOS_addenvfactor", c_void_p, c_char_p, table, c_void_p)
-    _declare(lib, "BIYOS_delenvfactor", c_void_p, c_char_p)
+    _declare(lib, "BIYOS_addenvldl", c_void_p, c_char_p, table, c_void_p)
+    _declare(lib, "BIYOS_delenvldl", c_void_p, c_char_p)
 
 
 lib = _load()

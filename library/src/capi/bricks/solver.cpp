@@ -19,7 +19,7 @@
 namespace biyos::capi
 {
 
-UserSolver::UserSolver(const Bound<BIYOS_factor> &bound)
+UserSolver::UserSolver(const Bound<BIYOS_ldl> &bound)
     : table_(bound.table), label_(bound.label), instance_(bound.data)
 {
     if (table_.getflg != nullptr)
@@ -28,7 +28,7 @@ UserSolver::UserSolver(const Bound<BIYOS_factor> &bound)
     }
     if (table_.newinst == nullptr)
     {
-        flags_ &= ~BIYOS_FACTORFLG_REENTRANT;
+        flags_ &= ~BIYOS_LDLFLG_REENTRANT;
         return;
     }
     instance_ = nullptr;
@@ -43,7 +43,7 @@ UserSolver::~UserSolver()
     }
 }
 
-void UserSolver::check(const BIYOS_factor &table)
+void UserSolver::check(const BIYOS_ldl &table)
 {
     require(table.analyse, "analyse");
     require(table.factor, "factor");
@@ -56,12 +56,12 @@ void UserSolver::check(const BIYOS_factor &table)
 
 linalg::LinearSolver::Capabilities UserSolver::capabilities() const noexcept
 {
-    return {.inertia = claims(BIYOS_FACTORFLG_INERTIA),
+    return {.inertia = claims(BIYOS_LDLFLG_INERTIA),
             .threads = false,
-            .reentrant = claims(BIYOS_FACTORFLG_REENTRANT),
-            .repeatable = claims(BIYOS_FACTORFLG_REPEATABLE),
-            .invariant = claims(BIYOS_FACTORFLG_INVARIANT),
-            .quasidefinite = claims(BIYOS_FACTORFLG_QUASIDEFINITE),
+            .reentrant = claims(BIYOS_LDLFLG_REENTRANT),
+            .repeatable = claims(BIYOS_LDLFLG_REPEATABLE),
+            .invariant = claims(BIYOS_LDLFLG_INVARIANT),
+            .quasidefinite = claims(BIYOS_LDLFLG_QUASIDEF),
             .inexact = false,
             .parallel_solve = false,
             .sparse_side = false,
@@ -102,10 +102,10 @@ void UserSolver::do_analyse(const linalg::Pattern &pattern,
 
 void UserSolver::do_factor(std::span<const Real> values, linalg::Report &report, Timing)
 {
-    BIYOS_factorrep given{};
+    BIYOS_ldlrep given{};
     given.size = sizeof(given);
     given.zeroidx = zeros_.data();
-    given.clm = BIYOS_FACTORCLM_NONE;
+    given.clm = BIYOS_LDLCLM_NONE;
     check_return(table_.factor(values.data(), &given, instance_), label_, "factor");
     read_report(given, size_, report);
 }

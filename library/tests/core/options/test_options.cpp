@@ -277,10 +277,10 @@ TEST(OptionTest, RuizRange)
     Options options(listener.env);
     options.set_int(Option::ScaleRuizSweeps, 1);
     EXPECT_EQ(failure([&] { options.set_int(Option::ScaleRuizSweeps, 0); }),
-              "invalid argument: option 'scale_ruiz_sweeps': 0 is outside [1, 2147483647]");
+              "invalid argument: option 'la_ruizsweeps': 0 is outside [1, 2147483647]");
     options.set_double(Option::ScaleRuizTol, 0.0);
     EXPECT_EQ(failure([&] { options.set_double(Option::ScaleRuizTol, -1e-9); }),
-              "invalid argument: option 'scale_ruiz_tol': -1e-09 is outside [0, inf]");
+              "invalid argument: option 'la_ruiztol': -1e-09 is outside [0, inf]");
     EXPECT_EQ(options.get_int(Option::ScaleRuizSweeps), 1);
     EXPECT_DOUBLE_EQ(options.get_double(Option::ScaleRuizTol), 0.0);
 }
@@ -294,11 +294,11 @@ TEST(OptionTest, PivotRange)
     options.set_double(Option::PivotThresholdU, std::numeric_limits<Real>::denorm_min());
     options.set_double(Option::PivotThresholdU, 0.5);
     EXPECT_EQ(failure([&] { options.set_double(Option::PivotThresholdU, 0.6); }),
-              "invalid argument: option 'pivot_threshold_u': 0.6 is outside [5e-324, 0.5]");
+              "invalid argument: option 'la_pivtol': 0.6 is outside [5e-324, 0.5]");
     EXPECT_EQ(failure([&] { options.set_double(Option::PivotThresholdU, 0.0); }),
-              "invalid argument: option 'pivot_threshold_u': 0 is outside [5e-324, 0.5]");
+              "invalid argument: option 'la_pivtol': 0 is outside [5e-324, 0.5]");
     EXPECT_EQ(failure([&] { options.set_double(Option::PivotThresholdSmall, -1e-9); }),
-              "invalid argument: option 'pivot_threshold_small': -1e-09 is outside [0, inf]");
+              "invalid argument: option 'la_pivzero': -1e-09 is outside [0, inf]");
     EXPECT_DOUBLE_EQ(options.get_double(Option::PivotThresholdU), 0.5);
     EXPECT_DOUBLE_EQ(options.get_double(Option::PivotThresholdSmall), 0.0);
 }
@@ -312,9 +312,9 @@ TEST(OptionTest, DeltaRange)
     options.set_double(Option::PivotQuasidefiniteDelta, std::numeric_limits<Real>::denorm_min());
     options.set_double(Option::PivotQuasidefiniteDelta, largest);
     EXPECT_EQ(delta_failure(options, 0.0),
-              "invalid argument: option 'pivot_quasidefinite_delta': 0 is outside " + range);
+              "invalid argument: option 'la_qddelta': 0 is outside " + range);
     EXPECT_EQ(delta_failure(options, kInfinity),
-              "invalid argument: option 'pivot_quasidefinite_delta': inf is outside " + range);
+              "invalid argument: option 'la_qddelta': inf is outside " + range);
     EXPECT_DOUBLE_EQ(options.get_double(Option::PivotQuasidefiniteDelta), largest);
 }
 
@@ -327,11 +327,11 @@ TEST(OptionTest, RefineRange)
     options.set_double(Option::RefineRatio, 1.0);
     options.set_int(Option::RefineCap, 0);
     EXPECT_EQ(failure([&] { options.set_double(Option::RefineTarget, -1e-9); }),
-              "invalid argument: option 'refine_target': -1e-09 is outside [0, inf]");
+              "invalid argument: option 'la_refinetol': -1e-09 is outside [0, inf]");
     EXPECT_EQ(failure([&] { options.set_double(Option::RefineRatio, 1.5); }),
-              "invalid argument: option 'refine_ratio': 1.5 is outside [0, 1]");
+              "invalid argument: option 'la_refineratio': 1.5 is outside [0, 1]");
     EXPECT_EQ(failure([&] { options.set_int(Option::RefineCap, -1); }),
-              "invalid argument: option 'refine_cap': -1 is outside [0, 2147483647]");
+              "invalid argument: option 'la_refinecap': -1 is outside [0, 2147483647]");
     EXPECT_DOUBLE_EQ(options.get_double(Option::RefineTarget), 0.0);
     EXPECT_DOUBLE_EQ(options.get_double(Option::RefineRatio), 1.0);
     EXPECT_EQ(options.get_int(Option::RefineCap), 0);

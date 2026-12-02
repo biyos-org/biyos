@@ -469,19 +469,20 @@ TEST_F(RefineTest, BadSettings)
     Settings settings = defaults_;
     settings.target = -1.0;
     EXPECT_EQ(refused(settings),
-              "invalid argument: refining: refine_target is -1, outside [0, inf]");
+              "invalid argument: refining: la_refinetol is -1, outside [0, inf]");
     settings.target = kNan;
     EXPECT_EQ(refused(settings),
-              "invalid argument: refining: refine_target is nan, outside [0, inf]");
+              "invalid argument: refining: la_refinetol is nan, outside [0, inf]");
     settings = defaults_;
     settings.ratio = 1.5;
-    EXPECT_EQ(refused(settings), "invalid argument: refining: refine_ratio is 1.5, outside [0, 1]");
+    EXPECT_EQ(refused(settings),
+              "invalid argument: refining: la_refineratio is 1.5, outside [0, 1]");
     settings.ratio = -0.5;
     EXPECT_EQ(refused(settings),
-              "invalid argument: refining: refine_ratio is -0.5, outside [0, 1]");
+              "invalid argument: refining: la_refineratio is -0.5, outside [0, 1]");
     settings = capped(-1);
     EXPECT_EQ(refused(settings),
-              "invalid argument: refining: refine_cap is -1, outside [0, 2147483647]");
+              "invalid argument: refining: la_refinecap is -1, outside [0, 2147483647]");
 }
 
 TEST_F(RefineTest, BadShape)

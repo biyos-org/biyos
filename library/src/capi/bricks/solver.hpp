@@ -20,14 +20,14 @@ class UserSolver final : public linalg::LinearSolver
 {
   public:
     using Role = linalg::LinearSolver;
-    using Table = BIYOS_factor;
+    using Table = BIYOS_ldl;
 
-    static constexpr std::size_t kFirst = offsetof(BIYOS_factor, newinst);
+    static constexpr std::size_t kFirst = offsetof(BIYOS_ldl, newinst);
 
-    explicit UserSolver(const Bound<BIYOS_factor> &bound);
+    explicit UserSolver(const Bound<BIYOS_ldl> &bound);
     ~UserSolver() override;
 
-    static void check(const BIYOS_factor &table);
+    static void check(const BIYOS_ldl &table);
 
     Capabilities capabilities() const noexcept override;
 
@@ -42,7 +42,7 @@ class UserSolver final : public linalg::LinearSolver
 
     bool claims(BIYOS_mask flag) const noexcept;
 
-    BIYOS_factor table_;
+    BIYOS_ldl table_;
     std::string label_;
     BIYOS_mask flags_ = 0;
     void *instance_ = nullptr;

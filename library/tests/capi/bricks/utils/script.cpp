@@ -47,10 +47,10 @@ int analyse(BIYOS_index n,
     return code_of(script, "analyse");
 }
 
-int factor(const BIYOS_real *, BIYOS_factorrep *rep, void *inst)
+int factor(const BIYOS_real *, BIYOS_ldlrep *rep, void *inst)
 {
     Script &script = script_of(inst);
-    const BIYOS_factorrep given = *rep;
+    const BIYOS_ldlrep given = *rep;
     script.seen = given.size;
     *rep = script.report;
     rep->size = given.size;
@@ -93,9 +93,9 @@ int improve(BIYOS_int *done, void *inst)
 
 }
 
-BIYOS_factor scripted_table()
+BIYOS_ldl scripted_table()
 {
-    return {.size = sizeof(BIYOS_factor),
+    return {.size = sizeof(BIYOS_ldl),
             .analyse = analyse,
             .factor = factor,
             .solve = solve,
@@ -105,14 +105,14 @@ BIYOS_factor scripted_table()
             .improve = improve};
 }
 
-BIYOS_factor older_table()
+BIYOS_ldl older_table()
 {
-    BIYOS_factor table = scripted_table();
+    BIYOS_ldl table = scripted_table();
     table.size = capi::UserSolver::kFirst;
     return table;
 }
 
-BIYOS_status added(biyos::Env &env, const BIYOS_factor *table, Script &script)
+BIYOS_status added(biyos::Env &env, const BIYOS_ldl *table, Script &script)
 {
     return entered<capi::add_brick<capi::UserSolver>>(env,
                                                       kUser,

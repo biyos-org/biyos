@@ -36,7 +36,7 @@ static int analyse(BIYOS_index n,
     return diagonal->pivot == NULL ? -1 : 0;
 }
 
-static int factor(const BIYOS_real *val, BIYOS_factorrep *rep, void *inst)
+static int factor(const BIYOS_real *val, BIYOS_ldlrep *rep, void *inst)
 {
     Diagonal *diagonal = inst;
     for (BIYOS_index j = 0; j < diagonal->n; ++j)
@@ -56,7 +56,7 @@ static int factor(const BIYOS_real *val, BIYOS_factorrep *rep, void *inst)
         }
     }
     rep->rank = rep->npos + rep->nneg;
-    rep->clm = BIYOS_FACTORCLM_EXACT;
+    rep->clm = BIYOS_LDLCLM_EXACT;
     return 0;
 }
 
@@ -87,13 +87,13 @@ static void freeinst(void *inst)
 static int getflg(BIYOS_mask *flg, void *data)
 {
     (void)data;
-    *flg = BIYOS_FACTORFLG_INERTIA | BIYOS_FACTORFLG_REENTRANT |
-           BIYOS_FACTORFLG_INVARIANT;
+    *flg = BIYOS_LDLFLG_INERTIA | BIYOS_LDLFLG_REENTRANT |
+           BIYOS_LDLFLG_INVARIANT;
     return 0;
 }
 
-static const BIYOS_factor table = {
-    sizeof(BIYOS_factor),
+static const BIYOS_ldl table = {
+    sizeof(BIYOS_ldl),
     analyse,
     factor,
     solve,
@@ -110,8 +110,8 @@ static int run_table(void)
     const BIYOS_real val[] = {2.0, -4.0};
     BIYOS_real rhs[] = {1.0, 1.0};
     BIYOS_index zeroidx[2];
-    BIYOS_factorrep rep =
-        {sizeof rep, zeroidx, BIYOS_FACTORCLM_NONE, 0, 0, 0, 0, 0, 0};
+    BIYOS_ldlrep rep =
+        {sizeof rep, zeroidx, BIYOS_LDLCLM_NONE, 0, 0, 0, 0, 0, 0};
     void *inst = NULL;
     int done =
         table.newinst(NULL, &inst) == 0 &&
@@ -134,17 +134,15 @@ static int run_table(void)
 
 static int select_diagonal(BIYOS_env *env)
 {
-    return BIYOS_addenvfactor(env, "diagonal", &table, NULL) == BIYOS_OK &&
-           BIYOS_setenvstropt(env, BIYOS_OPT_LINALGFACTOR, "diagonal") ==
-               BIYOS_OK;
+    return BIYOS_addenvldl(env, "diagonal", &table, NULL) == BIYOS_OK &&
+           BIYOS_setenvstropt(env, BIYOS_OPT_LALDL, "diagonal") == BIYOS_OK;
 }
 
 int main(void)
 {
     BIYOS_env *env = NULL;
     int done = BIYOS_newenv(&env) == BIYOS_OK && select_diagonal(env) &&
-               run_table() &&
-               BIYOS_delenvfactor(env, "diagonal") == BIYOS_OK;
+               run_table() && BIYOS_delenvldl(env, "diagonal") == BIYOS_OK;
     BIYOS_freeenv(env);
     return done ? 0 : 1;
 }

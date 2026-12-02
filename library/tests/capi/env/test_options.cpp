@@ -185,58 +185,21 @@ BIYOS_int source_of(const Model &model, BIYOS_int option)
 TEST(CApiTest, OptionIds)
 {
     const Env env;
-    const char *names[] = {"seed",
-                           "maxtime",
-                           "checking",
-                           "presolve",
-                           "repro",
-                           "feastol_abs",
-                           "feastol_rel",
-                           "inttol",
-                           "zerotol",
-                           "maxcputime",
-                           "threads",
-                           "cmptol_abs",
-                           "cmptol_rel",
-                           "linalg_order",
-                           "linalg_scale",
-                           "scale_ruiz_sweeps",
-                           "scale_ruiz_tol",
-                           "linalg_factor",
-                           "pivot_threshold_u",
-                           "pivot_threshold_small",
-                           "pivot_quasidefinite_delta",
-                           "linalg_kernel",
-                           "linalg_refine",
-                           "refine_target",
-                           "refine_ratio",
-                           "refine_cap"};
-    const int ids[] = {BIYOS_OPT_SEED,
-                       BIYOS_OPT_MAXTIME,
-                       BIYOS_OPT_CHK,
-                       BIYOS_OPT_PRESOLVE,
-                       BIYOS_OPT_REPRO,
-                       BIYOS_OPT_FEASTOLABS,
-                       BIYOS_OPT_FEASTOLREL,
-                       BIYOS_OPT_INTTOL,
-                       BIYOS_OPT_ZEROTOL,
-                       BIYOS_OPT_MAXCPUTIME,
-                       BIYOS_OPT_THREADS,
-                       BIYOS_OPT_CMPTOLABS,
-                       BIYOS_OPT_CMPTOLREL,
-                       BIYOS_OPT_LINALGORDER,
-                       BIYOS_OPT_LINALGSCALE,
-                       BIYOS_OPT_SCALERUIZSWEEPS,
-                       BIYOS_OPT_SCALERUIZTOL,
-                       BIYOS_OPT_LINALGFACTOR,
-                       BIYOS_OPT_PIVOTTHRESHOLDU,
-                       BIYOS_OPT_PIVOTTHRESHOLDSMALL,
-                       BIYOS_OPT_PIVOTQUASIDEFINITEDELTA,
-                       BIYOS_OPT_LINALGKERNEL,
-                       BIYOS_OPT_LINALGREFINE,
-                       BIYOS_OPT_REFINETARGET,
-                       BIYOS_OPT_REFINERATIO,
-                       BIYOS_OPT_REFINECAP};
+    const char *names[] = {"seed",           "maxtime",     "checking",    "presolve",
+                           "repro",          "feastol_abs", "feastol_rel", "inttol",
+                           "zerotol",        "maxcputime",  "threads",     "cmptol_abs",
+                           "cmptol_rel",     "la_order",    "la_scale",    "la_ruizsweeps",
+                           "la_ruiztol",     "la_ldl",      "la_pivtol",   "la_pivzero",
+                           "la_qddelta",     "la_kernel",   "la_refine",   "la_refinetol",
+                           "la_refineratio", "la_refinecap"};
+    const int ids[] = {
+        BIYOS_OPT_SEED,          BIYOS_OPT_MAXTIME,    BIYOS_OPT_CHK,        BIYOS_OPT_PRESOLVE,
+        BIYOS_OPT_REPRO,         BIYOS_OPT_FEASTOLABS, BIYOS_OPT_FEASTOLREL, BIYOS_OPT_INTTOL,
+        BIYOS_OPT_ZEROTOL,       BIYOS_OPT_MAXCPUTIME, BIYOS_OPT_THREADS,    BIYOS_OPT_CMPTOLABS,
+        BIYOS_OPT_CMPTOLREL,     BIYOS_OPT_LAORDER,    BIYOS_OPT_LASCALE,    BIYOS_OPT_LARUIZSWEEPS,
+        BIYOS_OPT_LARUIZTOL,     BIYOS_OPT_LALDL,      BIYOS_OPT_LAPIVTOL,   BIYOS_OPT_LAPIVZERO,
+        BIYOS_OPT_LAQDDELTA,     BIYOS_OPT_LAKERNEL,   BIYOS_OPT_LAREFINE,   BIYOS_OPT_LAREFINETOL,
+        BIYOS_OPT_LAREFINERATIO, BIYOS_OPT_LAREFINECAP};
     for (std::size_t i = 0; i < std::size(ids); ++i)
     {
         BIYOS_int id = 0;
@@ -248,32 +211,14 @@ TEST(CApiTest, OptionIds)
 TEST(CApiTest, OptionKinds)
 {
     const Env env;
-    const int ids[] = {BIYOS_OPT_SEED,
-                       BIYOS_OPT_MAXTIME,
-                       BIYOS_OPT_CHK,
-                       BIYOS_OPT_PRESOLVE,
-                       BIYOS_OPT_REPRO,
-                       BIYOS_OPT_FEASTOLABS,
-                       BIYOS_OPT_FEASTOLREL,
-                       BIYOS_OPT_INTTOL,
-                       BIYOS_OPT_ZEROTOL,
-                       BIYOS_OPT_MAXCPUTIME,
-                       BIYOS_OPT_THREADS,
-                       BIYOS_OPT_CMPTOLABS,
-                       BIYOS_OPT_CMPTOLREL,
-                       BIYOS_OPT_LINALGORDER,
-                       BIYOS_OPT_LINALGSCALE,
-                       BIYOS_OPT_SCALERUIZSWEEPS,
-                       BIYOS_OPT_SCALERUIZTOL,
-                       BIYOS_OPT_LINALGFACTOR,
-                       BIYOS_OPT_PIVOTTHRESHOLDU,
-                       BIYOS_OPT_PIVOTTHRESHOLDSMALL,
-                       BIYOS_OPT_PIVOTQUASIDEFINITEDELTA,
-                       BIYOS_OPT_LINALGKERNEL,
-                       BIYOS_OPT_LINALGREFINE,
-                       BIYOS_OPT_REFINETARGET,
-                       BIYOS_OPT_REFINERATIO,
-                       BIYOS_OPT_REFINECAP};
+    const int ids[] = {
+        BIYOS_OPT_SEED,          BIYOS_OPT_MAXTIME,    BIYOS_OPT_CHK,        BIYOS_OPT_PRESOLVE,
+        BIYOS_OPT_REPRO,         BIYOS_OPT_FEASTOLABS, BIYOS_OPT_FEASTOLREL, BIYOS_OPT_INTTOL,
+        BIYOS_OPT_ZEROTOL,       BIYOS_OPT_MAXCPUTIME, BIYOS_OPT_THREADS,    BIYOS_OPT_CMPTOLABS,
+        BIYOS_OPT_CMPTOLREL,     BIYOS_OPT_LAORDER,    BIYOS_OPT_LASCALE,    BIYOS_OPT_LARUIZSWEEPS,
+        BIYOS_OPT_LARUIZTOL,     BIYOS_OPT_LALDL,      BIYOS_OPT_LAPIVTOL,   BIYOS_OPT_LAPIVZERO,
+        BIYOS_OPT_LAQDDELTA,     BIYOS_OPT_LAKERNEL,   BIYOS_OPT_LAREFINE,   BIYOS_OPT_LAREFINETOL,
+        BIYOS_OPT_LAREFINERATIO, BIYOS_OPT_LAREFINECAP};
     const int kinds[] = {BIYOS_OPTKND_INT, BIYOS_OPTKND_DBL, BIYOS_OPTKND_ENUM, BIYOS_OPTKND_BOOL,
                          BIYOS_OPTKND_STR, BIYOS_OPTKND_DBL, BIYOS_OPTKND_DBL,  BIYOS_OPTKND_DBL,
                          BIYOS_OPTKND_DBL, BIYOS_OPTKND_DBL, BIYOS_OPTKND_INT,  BIYOS_OPTKND_DBL,
@@ -292,7 +237,7 @@ TEST(CApiTest, OptionKinds)
 TEST(CApiTest, OptionVersions)
 {
     const Env env;
-    for (int id = BIYOS_OPT_SEED; id <= BIYOS_OPT_REFINECAP; ++id)
+    for (int id = BIYOS_OPT_SEED; id <= BIYOS_OPT_LAREFINECAP; ++id)
     {
         BIYOS_int since = -1;
         BIYOS_int deprecated = -1;
@@ -693,12 +638,12 @@ TEST(CApiTest, OptionSources)
 {
     const Env env;
     const Model model(env.get());
-    EXPECT_EQ(source_of(model, BIYOS_OPT_SEED), BIYOS_OPTSRC_DEFAULT);
+    EXPECT_EQ(source_of(model, BIYOS_OPT_SEED), BIYOS_OPTSRC_DFLT);
     ASSERT_EQ(BIYOS_setenvintopt(env.get(), BIYOS_OPT_SEED, 0), BIYOS_OK);
     EXPECT_EQ(source_of(model, BIYOS_OPT_SEED), BIYOS_OPTSRC_ENV);
     ASSERT_EQ(BIYOS_setmdlintopt(model.get(), BIYOS_OPT_SEED, 0), BIYOS_OK);
     EXPECT_EQ(source_of(model, BIYOS_OPT_SEED), BIYOS_OPTSRC_MDL);
-    EXPECT_EQ(source_of(model, BIYOS_OPT_MAXTIME), BIYOS_OPTSRC_DEFAULT);
+    EXPECT_EQ(source_of(model, BIYOS_OPT_MAXTIME), BIYOS_OPTSRC_DFLT);
 }
 
 TEST(CApiTest, DeletedOption)
@@ -714,7 +659,7 @@ TEST(CApiTest, DeletedOption)
     EXPECT_EQ(BIYOS_delmdlopt(model.get(), BIYOS_OPT_SEED), BIYOS_OK);
     EXPECT_EQ(BIYOS_delmdlopt(model.get(), BIYOS_OPT_MAXTIME), BIYOS_OK);
     EXPECT_EQ(model_int(model, BIYOS_OPT_SEED), 3);
-    EXPECT_EQ(source_of(model, BIYOS_OPT_MAXTIME), BIYOS_OPTSRC_DEFAULT);
+    EXPECT_EQ(source_of(model, BIYOS_OPT_MAXTIME), BIYOS_OPTSRC_DFLT);
     EXPECT_EQ(BIYOS_delmdlopt(model.get(), 0), BIYOS_ERR_BADARG);
     EXPECT_EQ(env.message(), "invalid argument: option 0: unknown");
 }
@@ -728,12 +673,12 @@ TEST(CApiTest, DroppedOption)
     ASSERT_EQ(BIYOS_setmdlintopt(own.get(), BIYOS_OPT_SEED, 7), BIYOS_OK);
     EXPECT_EQ(BIYOS_delenvopt(env.get(), BIYOS_OPT_SEED), BIYOS_OK);
     EXPECT_EQ(model_int(shared, BIYOS_OPT_SEED), 0);
-    EXPECT_EQ(source_of(shared, BIYOS_OPT_SEED), BIYOS_OPTSRC_DEFAULT);
+    EXPECT_EQ(source_of(shared, BIYOS_OPT_SEED), BIYOS_OPTSRC_DFLT);
     EXPECT_EQ(model_int(own, BIYOS_OPT_SEED), 7);
     EXPECT_EQ(source_of(own, BIYOS_OPT_SEED), BIYOS_OPTSRC_MDL);
     EXPECT_EQ(BIYOS_delenvopt(env.get(), BIYOS_OPT_SEED), BIYOS_OK);
     EXPECT_EQ(BIYOS_delenvopt(env.get(), BIYOS_OPT_MAXTIME), BIYOS_OK);
-    EXPECT_EQ(source_of(shared, BIYOS_OPT_MAXTIME), BIYOS_OPTSRC_DEFAULT);
+    EXPECT_EQ(source_of(shared, BIYOS_OPT_MAXTIME), BIYOS_OPTSRC_DFLT);
     EXPECT_EQ(BIYOS_delenvopt(env.get(), 0), BIYOS_ERR_BADARG);
     EXPECT_EQ(env.message(), "invalid argument: option 0: unknown");
     EXPECT_EQ(BIYOS_delenvopt(nullptr, BIYOS_OPT_SEED), BIYOS_ERR_BADARG);
@@ -756,14 +701,14 @@ TEST(CApiTest, RefusedOption)
     const Model model(env.get());
     EXPECT_EQ(BIYOS_setmdlintopt(model.get(), BIYOS_OPT_SEED, -1), BIYOS_ERR_BADARG);
     EXPECT_EQ(env.message(), "invalid argument: option 'seed': -1 is outside [0, 2147483647]");
-    EXPECT_EQ(source_of(model, BIYOS_OPT_SEED), BIYOS_OPTSRC_DEFAULT);
+    EXPECT_EQ(source_of(model, BIYOS_OPT_SEED), BIYOS_OPTSRC_DFLT);
     ASSERT_EQ(BIYOS_setmdlintopt(model.get(), BIYOS_OPT_SEED, 5), BIYOS_OK);
     EXPECT_EQ(BIYOS_setmdldblopt(model.get(), BIYOS_OPT_SEED, 1.0), BIYOS_ERR_BADARG);
     EXPECT_EQ(env.message(), "invalid argument: option 'seed': is an int, not a double");
     EXPECT_EQ(BIYOS_setmdlintopt(model.get(), BIYOS_OPT_SEED, -1), BIYOS_ERR_BADARG);
     EXPECT_EQ(model_int(model, BIYOS_OPT_SEED), 5);
     EXPECT_EQ(BIYOS_setmdlintopt(model.get(), BIYOS_OPT_CHK, 7), BIYOS_ERR_BADARG);
-    EXPECT_EQ(source_of(model, BIYOS_OPT_CHK), BIYOS_OPTSRC_DEFAULT);
+    EXPECT_EQ(source_of(model, BIYOS_OPT_CHK), BIYOS_OPTSRC_DFLT);
     EXPECT_EQ(BIYOS_setmdlintopt(model.get(), 99, 1), BIYOS_ERR_BADARG);
     EXPECT_EQ(env.message(), "invalid argument: option 99: unknown");
 }
@@ -782,7 +727,7 @@ TEST(CApiTest, CopiedOptions)
     EXPECT_EQ(source_of(copy, BIYOS_OPT_SEED), BIYOS_OPTSRC_MDL);
     EXPECT_EQ(BIYOS_getmdlstropt(copy.get(), BIYOS_OPT_REPRO, &path), BIYOS_OK);
     EXPECT_STREQ(path, "copy.txt");
-    EXPECT_EQ(source_of(copy, BIYOS_OPT_MAXTIME), BIYOS_OPTSRC_DEFAULT);
+    EXPECT_EQ(source_of(copy, BIYOS_OPT_MAXTIME), BIYOS_OPTSRC_DFLT);
 }
 
 TEST(CApiTest, OtherOptions)
@@ -826,8 +771,8 @@ TEST(CApiTest, LockedOptions)
     {
         EXPECT_EQ(attempt.messages[k], locked) << k;
     }
-    EXPECT_EQ(source_of(model, BIYOS_OPT_SEED), BIYOS_OPTSRC_DEFAULT);
-    EXPECT_EQ(source_of(model, BIYOS_OPT_REPRO), BIYOS_OPTSRC_DEFAULT);
+    EXPECT_EQ(source_of(model, BIYOS_OPT_SEED), BIYOS_OPTSRC_DFLT);
+    EXPECT_EQ(source_of(model, BIYOS_OPT_REPRO), BIYOS_OPTSRC_DFLT);
 }
 
 TEST(CApiTest, EnvironmentScope)
@@ -954,7 +899,7 @@ TEST(CApiTest, ModelNulls)
     EXPECT_EQ(BIYOS_getmdloptsrc(nullptr, BIYOS_OPT_SEED, &value), BIYOS_ERR_BADARG);
     EXPECT_EQ(BIYOS_setmdlstropt(model.get(), BIYOS_OPT_REPRO, nullptr), BIYOS_ERR_BADARG);
     EXPECT_EQ(env.message(), "invalid argument: argument 'val': is null");
-    EXPECT_EQ(source_of(model, BIYOS_OPT_REPRO), BIYOS_OPTSRC_DEFAULT);
+    EXPECT_EQ(source_of(model, BIYOS_OPT_REPRO), BIYOS_OPTSRC_DFLT);
     EXPECT_EQ(BIYOS_getmdlintopt(model.get(), BIYOS_OPT_SEED, nullptr), BIYOS_ERR_BADARG);
     EXPECT_EQ(env.message(), "invalid argument: argument 'val': is null");
     EXPECT_EQ(BIYOS_getmdloptsrc(model.get(), BIYOS_OPT_SEED, nullptr), BIYOS_ERR_BADARG);

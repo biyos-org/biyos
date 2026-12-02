@@ -18,15 +18,15 @@ struct Script
     std::string failing;
     int code = 0;
     BIYOS_mask flags = 0;
-    BIYOS_factorrep report{.size = 0,
-                           .zeroidx = nullptr,
-                           .clm = BIYOS_FACTORCLM_EXACT,
-                           .npos = 3,
-                           .nneg = 0,
-                           .nzero = 0,
-                           .rank = 3,
-                           .perturbed = 0,
-                           .delayed = 0};
+    BIYOS_ldlrep report{.size = 0,
+                        .zeroidx = nullptr,
+                        .clm = BIYOS_LDLCLM_EXACT,
+                        .npos = 3,
+                        .nneg = 0,
+                        .nzero = 0,
+                        .rank = 3,
+                        .perturbed = 0,
+                        .delayed = 0};
     std::vector<BIYOS_index> zeros;
     std::size_t seen = 0;
     std::vector<BIYOS_offset> counts;
@@ -39,9 +39,9 @@ struct Script
 
 inline constexpr const char *kUser = "user";
 
-BIYOS_factor scripted_table();
-BIYOS_factor older_table();
-BIYOS_status added(biyos::Env &env, const BIYOS_factor *table, Script &script);
+BIYOS_ldl scripted_table();
+BIYOS_ldl older_table();
+BIYOS_status added(biyos::Env &env, const BIYOS_ldl *table, Script &script);
 std::unique_ptr<linalg::LinearSolver> made(const biyos::Env &env);
 
 }

@@ -75,19 +75,19 @@ BIYOS_API BIYOS_status BIYOS_interrupt(BIYOS_env *env);
 #define BIYOS_OPT_THREADS 11
 #define BIYOS_OPT_CMPTOLABS 12
 #define BIYOS_OPT_CMPTOLREL 13
-#define BIYOS_OPT_LINALGORDER 14
-#define BIYOS_OPT_LINALGSCALE 15
-#define BIYOS_OPT_SCALERUIZSWEEPS 16
-#define BIYOS_OPT_SCALERUIZTOL 17
-#define BIYOS_OPT_LINALGFACTOR 18
-#define BIYOS_OPT_PIVOTTHRESHOLDU 19
-#define BIYOS_OPT_PIVOTTHRESHOLDSMALL 20
-#define BIYOS_OPT_PIVOTQUASIDEFINITEDELTA 21
-#define BIYOS_OPT_LINALGKERNEL 22
-#define BIYOS_OPT_LINALGREFINE 23
-#define BIYOS_OPT_REFINETARGET 24
-#define BIYOS_OPT_REFINERATIO 25
-#define BIYOS_OPT_REFINECAP 26
+#define BIYOS_OPT_LAORDER 14
+#define BIYOS_OPT_LASCALE 15
+#define BIYOS_OPT_LARUIZSWEEPS 16
+#define BIYOS_OPT_LARUIZTOL 17
+#define BIYOS_OPT_LALDL 18
+#define BIYOS_OPT_LAPIVTOL 19
+#define BIYOS_OPT_LAPIVZERO 20
+#define BIYOS_OPT_LAQDDELTA 21
+#define BIYOS_OPT_LAKERNEL 22
+#define BIYOS_OPT_LAREFINE 23
+#define BIYOS_OPT_LAREFINETOL 24
+#define BIYOS_OPT_LAREFINERATIO 25
+#define BIYOS_OPT_LAREFINECAP 26
 
 #define BIYOS_CHK_NONE 1
 #define BIYOS_CHK_CHEAP 2
@@ -102,7 +102,7 @@ BIYOS_API BIYOS_status BIYOS_interrupt(BIYOS_env *env);
 
 #define BIYOS_OPTSRC_MDL 1
 #define BIYOS_OPTSRC_ENV 2
-#define BIYOS_OPTSRC_DEFAULT 3
+#define BIYOS_OPTSRC_DFLT 3
 
 BIYOS_API BIYOS_status BIYOS_getoptid(BIYOS_env *env, const char *name, BIYOS_int *opt);
 BIYOS_API BIYOS_status BIYOS_getoptknd(BIYOS_env *env, BIYOS_int opt, BIYOS_int *knd);
@@ -1341,17 +1341,17 @@ BIYOS_API BIYOS_status BIYOS_gethpatrg(BIYOS_model *mdl,
 #define BIYOS_CLM_LOCAL 1
 #define BIYOS_CLM_GLOBAL 2
 
-#define BIYOS_FACTORFLG_INERTIA (UINT64_C(1) << 0)
-#define BIYOS_FACTORFLG_REENTRANT (UINT64_C(1) << 1)
-#define BIYOS_FACTORFLG_REPEATABLE (UINT64_C(1) << 2)
-#define BIYOS_FACTORFLG_INVARIANT (UINT64_C(1) << 3)
-#define BIYOS_FACTORFLG_QUASIDEFINITE (UINT64_C(1) << 4)
+#define BIYOS_LDLFLG_INERTIA (UINT64_C(1) << 0)
+#define BIYOS_LDLFLG_REENTRANT (UINT64_C(1) << 1)
+#define BIYOS_LDLFLG_REPEATABLE (UINT64_C(1) << 2)
+#define BIYOS_LDLFLG_INVARIANT (UINT64_C(1) << 3)
+#define BIYOS_LDLFLG_QUASIDEF (UINT64_C(1) << 4)
 
-#define BIYOS_FACTORCLM_NONE 0
-#define BIYOS_FACTORCLM_EXACT 1
-#define BIYOS_FACTORCLM_PERTURBED 2
+#define BIYOS_LDLCLM_NONE 0
+#define BIYOS_LDLCLM_EXACT 1
+#define BIYOS_LDLCLM_PERTURBED 2
 
-typedef struct BIYOS_factorrep
+typedef struct BIYOS_ldlrep
 {
     size_t size;
     BIYOS_index *zeroidx;
@@ -1362,9 +1362,9 @@ typedef struct BIYOS_factorrep
     BIYOS_index rank;
     BIYOS_index perturbed;
     BIYOS_index delayed;
-} BIYOS_factorrep;
+} BIYOS_ldlrep;
 
-typedef struct BIYOS_factor
+typedef struct BIYOS_ldl
 {
     size_t size;
     int (*analyse)(BIYOS_index n,
@@ -1375,19 +1375,19 @@ typedef struct BIYOS_factor
                    const BIYOS_index *order,
                    const BIYOS_real *scale,
                    void *inst);
-    int (*factor)(const BIYOS_real *val, BIYOS_factorrep *rep, void *inst);
+    int (*factor)(const BIYOS_real *val, BIYOS_ldlrep *rep, void *inst);
     int (*solve)(BIYOS_index nrhs, BIYOS_real *rhs, void *inst);
     int (*newinst)(void *data, void **inst);
     void (*freeinst)(void *inst);
     int (*getflg)(BIYOS_mask *flg, void *data);
     int (*improve)(BIYOS_int *done, void *inst);
-} BIYOS_factor;
+} BIYOS_ldl;
 
-BIYOS_API BIYOS_status BIYOS_addenvfactor(BIYOS_env *env,
-                                          const char *name,
-                                          const BIYOS_factor *table,
-                                          void *data);
-BIYOS_API BIYOS_status BIYOS_delenvfactor(BIYOS_env *env, const char *name);
+BIYOS_API BIYOS_status BIYOS_addenvldl(BIYOS_env *env,
+                                       const char *name,
+                                       const BIYOS_ldl *table,
+                                       void *data);
+BIYOS_API BIYOS_status BIYOS_delenvldl(BIYOS_env *env, const char *name);
 
 #ifdef __cplusplus
 }
