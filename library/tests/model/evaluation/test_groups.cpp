@@ -167,6 +167,27 @@ TEST(GroupTest, Hollow)
     expect_direct(grouping, pairs);
 }
 
+TEST(GroupTest, Full)
+{
+    std::vector<IndexPair> pairs;
+    for (Index row = 0; row < static_cast<Index>(kSize); ++row)
+    {
+        for (Index column = 0; column <= row; ++column)
+        {
+            pairs.push_back({.row = row, .column = column});
+        }
+    }
+    pairs.push_back({.row = 0, .column = 1});
+    const Grouping grouping = hessian_groups(pairs, kSize);
+    EXPECT_EQ(grouping.groups.size(), kSize);
+    for (const Group &group : grouping.groups)
+    {
+        EXPECT_EQ(group.columns.size(), 1U);
+    }
+    EXPECT_EQ(reads_per_entry(grouping, pairs.size()), std::vector<int>(pairs.size(), 1));
+    expect_direct(grouping, pairs);
+}
+
 TEST(GroupTest, Repeated)
 {
     const std::vector<IndexPair> pairs{{.row = 0, .column = 1},

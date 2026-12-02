@@ -8,6 +8,7 @@
 
 #include <algorithm>
 #include <cstddef>
+#include <iterator>
 #include <numeric>
 #include <span>
 #include <utility>
@@ -168,6 +169,41 @@ Index symmetric_longest(std::span<const IndexPair> pairs, std::size_t size)
     return counts.empty() ? 0 : *std::ranges::max_element(counts);
 }
 
+std::vector<Read> reads_of(const Distinct &distinct)
+{
+    std::vector<Read> reads;
+    reads.reserve(distinct.pairs.size());
+    for (std::size_t k = 0; k < distinct.pairs.size(); ++k)
+    {
+        const IndexPair &pair = distinct.pairs[k];
+        reads.push_back({.entry = distinct.entries[k], .row = pair.row, .column = pair.column});
+    }
+    return reads;
+}
+
+IndexPair upper_of(const IndexPair &pair) noexcept
+{
+    return {.row = (std::min)(pair.row, pair.column), .column = (std::max)(pair.row, pair.column)};
+}
+
+bool full(std::span<const IndexPair> pairs, std::size_t size)
+{
+    std::vector<IndexPair> upper;
+    upper.reserve(pairs.size());
+    std::ranges::transform(pairs, std::back_inserter(upper), upper_of);
+    std::ranges::sort(upper);
+    const auto repeats = std::ranges::unique(upper);
+    upper.erase(repeats.begin(), repeats.end());
+    return upper.size() == size * (size + 1) / 2;
+}
+
+Grouping single_groups(const Distinct &distinct, std::size_t size)
+{
+    std::vector<Index> colors(size);
+    std::iota(colors.begin(), colors.end(), 0);
+    return grouping_of(colors, reads_of(distinct), symmetric_longest(distinct.pairs, size));
+}
+
 }
 
 Grouping jacobian_groups(std::span<const IndexPair> pairs, std::size_t rows, std::size_t columns)
@@ -177,19 +213,16 @@ Grouping jacobian_groups(std::span<const IndexPair> pairs, std::size_t rows, std
     const Lists column_lists =
         lists_of(distinct.pairs, columns, &IndexPair::column, &IndexPair::row);
     const std::vector<Index> colors = column_colors(row_lists, column_lists, columns);
-    std::vector<Read> reads;
-    reads.reserve(distinct.pairs.size());
-    for (std::size_t k = 0; k < distinct.pairs.size(); ++k)
-    {
-        const IndexPair &pair = distinct.pairs[k];
-        reads.push_back({.entry = distinct.entries[k], .row = pair.row, .column = pair.column});
-    }
-    return grouping_of(colors, reads, longest_of(row_lists));
+    return grouping_of(colors, reads_of(distinct), longest_of(row_lists));
 }
 
 Grouping hessian_groups(std::span<const IndexPair> pairs, std::size_t size)
 {
     const Distinct distinct = distinct_of(pairs);
+    if (full(distinct.pairs, size))
+    {
+        return single_groups(distinct, size);
+    }
     std::vector<Entry> entries;
     entries.reserve(distinct.pairs.size());
     for (const IndexPair &pair : distinct.pairs)
