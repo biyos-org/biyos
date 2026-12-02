@@ -115,6 +115,7 @@ TEST_F(LapackSolverTest, Capabilities)
     EXPECT_FALSE(claimed.gpu);
     EXPECT_FALSE(claimed.out_of_core);
     EXPECT_FALSE(claimed.low_rank);
+    EXPECT_TRUE(claimed.partial);
     EXPECT_FALSE(made()->improve());
 }
 

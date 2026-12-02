@@ -1,4 +1,7 @@
 add_library(biyos_internal STATIC
+    capi/bricks/report.cpp
+    capi/bricks/solver.cpp
+    capi/utils/arrays.cpp
     core/bricks/registry.cpp
     core/env/check.cpp
     core/env/env.cpp
@@ -252,6 +255,7 @@ set_target_properties(biyos_internal PROPERTIES
 biyos_set_warnings(biyos_internal)
 
 add_library(biyos
+    capi/bricks/factor.cpp
     capi/env/env.cpp
     capi/env/events.cpp
     capi/env/format.cpp
@@ -280,8 +284,7 @@ add_library(biyos
     capi/records/constraints.cpp
     capi/records/indicators.cpp
     capi/records/objectives.cpp
-    capi/records/special_ordered_sets.cpp
-    capi/utils/arrays.cpp)
+    capi/records/special_ordered_sets.cpp)
 add_library(biyos::biyos ALIAS biyos)
 
 target_sources(biyos PUBLIC

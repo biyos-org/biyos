@@ -34,6 +34,7 @@ book:
         - guide/copy.qmd
         - guide/errors.qmd
         - guide/threads.qmd
+        - guide/solvers.qmd
         - guide/python.qmd
     - part: Reference
       chapters:
@@ -217,3 +218,6 @@ quartodoc:
     - title: Callbacks
       desc: What a callback receives.
       contents: [CallbackRequest]
+    - title: Linear solvers
+      desc: A linear solver written in Python, and what it reports.
+      contents: [LinearSolver, FactorReport, FactorFlag, FactorClaim]

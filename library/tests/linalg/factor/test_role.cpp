@@ -29,6 +29,7 @@ using biyos::Offset;
 using biyos::Real;
 using biyos::Timing;
 using biyos::TimingTree;
+using biyos::to_index;
 using biyos::to_size;
 using biyos::linalg::Block;
 using biyos::linalg::Hints;
@@ -47,11 +48,16 @@ constexpr Index kPanel = LinearSolver::kPanel;
 
 using Capabilities = LinearSolver::Capabilities;
 
-constexpr Capabilities kNone{};
+Capabilities partial()
+{
+    Capabilities capabilities{};
+    capabilities.partial = true;
+    return capabilities;
+}
 
 Capabilities sparse_side()
 {
-    Capabilities capabilities{};
+    Capabilities capabilities = partial();
     capabilities.sparse_side = true;
     return capabilities;
 }
@@ -59,7 +65,7 @@ Capabilities sparse_side()
 class Recorder : public LinearSolver
 {
   public:
-    explicit Recorder(Capabilities offered = kNone) : offered_(offered) {}
+    explicit Recorder(Capabilities offered = partial()) : offered_(offered) {}
 
     Capabilities capabilities() const noexcept override { return offered_; }
 
@@ -97,9 +103,11 @@ class Recorder : public LinearSolver
         {
             report.zeros.push_back(zero);
         }
+        report.inertia.zero = to_index(zeros.size());
         if (fills)
         {
-            report.inertia = {.positive = 1, .negative = 1, .zero = 1};
+            report.inertia.positive = 1;
+            report.inertia.negative = 1;
             report.perturbed = 1;
             report.delayed = 1;
             report.rank = 2;
@@ -328,6 +336,7 @@ TEST_F(RoleTest, Cleared)
 {
     Recorder solver;
     solver.fills = true;
+    solver.claim = Report::Claim::Perturbed;
     const Report &report = factored(solver);
     EXPECT_EQ(report.rank, 2);
     solver.fills = false;
@@ -345,6 +354,23 @@ TEST_F(RoleTest, Cleared)
     EXPECT_EQ(report.rank, 0);
     EXPECT_TRUE(report.zeros.empty());
     EXPECT_EQ(report.claim, Report::Claim::None);
+}
+
+TEST_F(RoleTest, Settled)
+{
+    Recorder solver;
+    solver.zeros = {2, 0};
+    solver.fills = true;
+    solver.claim = Report::Claim::Perturbed;
+    const Report &report = factored(solver);
+    EXPECT_EQ(report.zeros, (std::vector<Index>{0, 2}));
+    EXPECT_EQ(report.inertia, (Inertia{.positive = 0, .negative = 0, .zero = 2}));
+    solver.claim = Report::Claim::Exact;
+    EXPECT_EQ(failure([&] { factor(solver, ones(kSize)); }, ErrorKind::Brick),
+              "brick: factor: reported 1 perturbed pivots with an exact claim");
+    Block block(kSize, 1);
+    EXPECT_EQ(refusal([&] { solve(solver, Part::Lower, block); }),
+              "invalid argument: solve: has no factor");
 }
 
 TEST_F(RoleTest, Failed)
@@ -476,6 +502,20 @@ TEST_F(RoleTest, Refused)
     EXPECT_EQ(failure([&] { solve_sparse(fresh, {rows, values}, rows, solution); },
                       ErrorKind::Unsupported),
               "unsupported: solve: sparse right side needs sparse_side");
+}
+
+TEST_F(RoleTest, Whole)
+{
+    Recorder solver(Capabilities{});
+    factored(solver);
+    Block block(kSize, 1);
+    for (const Part part : {Part::Lower, Part::Diagonal, Part::Upper, Part::DiagonalUpper})
+    {
+        EXPECT_EQ(failure([&] { solve(solver, part, block); }, ErrorKind::Unsupported),
+                  "unsupported: solve: partial solve needs partial");
+    }
+    solve(solver, Part::All, block);
+    EXPECT_EQ(solver.parts, (std::vector<Part>{Part::All}));
 }
 
 TEST_F(RoleTest, Sparse)

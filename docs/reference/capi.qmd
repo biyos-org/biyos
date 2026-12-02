@@ -93,3 +93,6 @@ Each entry gives the declaration, then each parameter with its direction, then w
 
 ::: {source="reference/_capi/status.md"}
 :::
+
+::: {source="reference/_capi/factor.md"}
+:::

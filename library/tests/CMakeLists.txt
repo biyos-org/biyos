@@ -201,9 +201,11 @@ biyos_add_test(test_linalg
     linalg/dense/test_interchange.cpp
     linalg/dense/test_parts.cpp
     linalg/dense/test_tile.cpp
+    linalg/factor/test_bricks.cpp
     linalg/factor/test_factor.cpp
     linalg/factor/test_lapack.cpp
     linalg/factor/test_multifrontal.cpp
+    linalg/factor/test_report.cpp
     linalg/factor/test_role.cpp
     linalg/factor/utils/factors.cpp
     linalg/front/test_step.cpp
@@ -253,7 +255,11 @@ target_link_libraries(test_linalg PRIVATE biyos_internal)
 
 biyos_add_test(test_capi
     capi/bricks/test_bricks.cpp
+    capi/bricks/test_factor.cpp
+    capi/bricks/test_report.cpp
     capi/bricks/test_tally.cpp
+    capi/bricks/utils/script.cpp
+    capi/bricks/utils/wrapped.cpp
     capi/env/events/test_events.cpp
     capi/env/events/test_format.cpp
     capi/env/events/test_spans.cpp
@@ -297,8 +303,13 @@ biyos_add_test(test_capi
     capi/records/test_special_ordered_sets.cpp
     capi/utils/sample.cpp
     capi/utils/tally_table.cpp
+    linalg/factor/test_factor.cpp
+    linalg/utils/draws.cpp
+    linalg/utils/entries.cpp
+    linalg/utils/systems/spectrum.cpp
+    linalg/utils/systems/systems.cpp
     utils/tally.cpp)
-target_include_directories(test_capi PRIVATE capi/utils io/nl/utils utils)
+target_include_directories(test_capi PRIVATE capi/bricks/utils capi/utils io/nl/utils linalg/factor/utils linalg/utils linalg/utils/systems model/utils utils)
 target_link_libraries(test_capi PRIVATE biyos::biyos biyos_internal)
 
 add_executable(test_capi_c capi/test_header.c)

@@ -86,6 +86,7 @@ class LinearSolver : public Brick
         bool gpu;
         bool out_of_core;
         bool low_rank;
+        bool partial;
     };
 
     virtual Capabilities capabilities() const noexcept = 0;
@@ -120,5 +121,7 @@ class LinearSolver : public Brick
     bool factored_ = false;
     Report report_{};
 };
+
+void settle(Report &report, Index size, bool inertia);
 
 }

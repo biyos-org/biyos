@@ -1,5 +1,6 @@
 #pragma once
 
+#include "capi/bricks/bound.hpp"
 #include "capi/utils/entry.hpp"
 #include "capi/utils/table.hpp"
 #include "core/bricks/brick.hpp"
@@ -17,24 +18,21 @@ namespace biyos::capi
 {
 
 template <typename A>
-concept adapter =
-    sized_table<typename A::Table> && role<typename A::Role> &&
-    std::derived_from<A, typename A::Role> &&
-    std::constructible_from<A, const typename A::Table &, void *, const std::string &> &&
-    requires(const typename A::Table &table) {
-        A::check(table);
-        { A::kFirst } -> std::convertible_to<std::size_t>;
-    };
+concept adapter = sized_table<typename A::Table> && role<typename A::Role> &&
+                  std::derived_from<A, typename A::Role> &&
+                  std::constructible_from<A, const Bound<typename A::Table> &> &&
+                  requires(const typename A::Table &table) {
+                      A::check(table);
+                      { A::kFirst } -> std::convertible_to<std::size_t>;
+                  };
 
 template <adapter A> struct Adapted
 {
-    typename A::Table table;
-    void *data;
-    std::string label;
+    Bound<typename A::Table> bound;
 
     std::unique_ptr<typename A::Role> operator()(const Lookup &) const
     {
-        return std::make_unique<A>(table, data, label);
+        return std::make_unique<A>(bound);
     }
 };
 
@@ -45,7 +43,7 @@ void add_brick(Env &env, const char *name, const typename A::Table *table, void 
     const std::string_view given(require(name, "name"));
     const typename A::Table read = read_table(table, A::kFirst);
     A::check(read);
-    Adapted<A> made{.table = read, .data = data, .label = label_of(R::kRole, given)};
+    Adapted<A> made{.bound = {.table = read, .data = data, .label = label_of(R::kRole, given)}};
     writable(env).registry().template add_user<R>(given, std::move(made));
 }
 

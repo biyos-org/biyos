@@ -15,4 +15,4 @@ cuts: core linalg model relax
 heur: core model relax simplex ipm
 callback: core tree
 solver: core linalg expr cones model io presolve simplex ipm relax propagate tree branch cuts heur callback
-capi: core model io solver
+capi: core linalg model io solver

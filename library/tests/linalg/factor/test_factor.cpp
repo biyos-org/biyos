@@ -1,6 +1,5 @@
 #include "linalg/factor/factor.hpp"
 
-#include "contract.hpp"
 #include "core/env/env.hpp"
 #include "core/env/error.hpp"
 #include "core/numbers.hpp"
@@ -9,11 +8,11 @@
 #include "core/options/options.hpp"
 #include "core/timing/timer.hpp"
 #include "entries.hpp"
-#include "environment.hpp"
 #include "linalg/sparse/block.hpp"
 #include "linalg/sparse/matrix.hpp"
 #include "linalg/sparse/pattern.hpp"
 #include "refusal.hpp"
+#include "solvers.hpp"
 #include "systems.hpp"
 
 #include <gtest/gtest.h>
@@ -22,6 +21,7 @@
 #include <bit>
 #include <cstdint>
 #include <memory>
+#include <ostream>
 #include <span>
 #include <string>
 #include <string_view>
@@ -34,12 +34,8 @@ using biyos::ErrorKind;
 using biyos::Index;
 using biyos::Lookup;
 using biyos::Offset;
-using biyos::Option;
 using biyos::Real;
-using biyos::Timing;
-using biyos::TimingTree;
 using biyos::to_size;
-using biyos::Tolerances;
 using biyos::linalg::Block;
 using biyos::linalg::Inertia;
 using biyos::linalg::LinearSolver;
@@ -48,17 +44,14 @@ using biyos::linalg::Part;
 using biyos::linalg::Report;
 using biyos::test::assemble;
 using biyos::test::badly_scaled;
-using biyos::test::brick_name;
-using biyos::test::Contract;
 using biyos::test::failure;
 using biyos::test::indefinite;
 using biyos::test::kMild;
-using biyos::test::linalg_env;
 using biyos::test::quasidefinite;
 using biyos::test::refusal;
-using biyos::test::registered;
 using biyos::test::singular;
 using biyos::test::Sizes;
+using biyos::test::SolverTest;
 using biyos::test::System;
 
 constexpr Sizes kSizes{.primal = 30, .dual = 12, .links = 3};
@@ -149,43 +142,37 @@ Matrix zero_column()
                      {4, 4, 2.0}});
 }
 
-class SolverTest : public Contract<LinearSolver, linalg_env>
+}
+
+namespace biyos::test
 {
-  protected:
-    const Report &factored(LinearSolver &solver, const Matrix &a)
+
+std::vector<Solver> solvers_in(Build build)
+{
+    std::vector<Solver> solvers;
+    for (const std::string &name : build()->registry().names<linalg::LinearSolver>())
     {
-        solver.analyse(a.pattern(), {}, timing_);
-        return solver.factor(a.values(), timing_);
+        solvers.push_back({.name = name, .build = build});
     }
+    return solvers;
+}
 
-    const Report &refactored(LinearSolver &solver, const Matrix &a)
-    {
-        return solver.factor(a.values(), timing_);
-    }
+std::string solver_name(const testing::TestParamInfo<Solver> &info)
+{
+    return info.param.name;
+}
 
-    Block solved(LinearSolver &solver, Part part, Block b)
-    {
-        solver.solve(part, b, timing_);
-        return b;
-    }
+void PrintTo(const Solver &solver, std::ostream *out)
+{
+    *out << solver.name;
+}
 
-    void solved_sparse(LinearSolver &solver, std::span<const Index> rows, std::span<Real> solution)
-    {
-        const std::vector<Real> values(rows.size(), 1.0);
-        solver.solve_sparse({rows, values}, rows, solution, timing_);
-    }
+std::unique_ptr<linalg::LinearSolver> SolverTest::made() const
+{
+    return env_->registry().make<linalg::LinearSolver>(GetParam().name, Lookup(env_->options()));
+}
 
-    void expect_close(const Block &a, const Block &b) const;
-    void expect_solves(LinearSolver &solver, const Matrix &a);
-    std::int64_t timed(std::string_view name) const;
-
-  private:
-    TimingTree tree_;
-    Timing timing_{env_->stream(), tree_};
-    Tolerances tolerances_{Lookup(env_->options())};
-};
-
-void SolverTest::expect_close(const Block &a, const Block &b) const
+void SolverTest::expect_close(const linalg::Block &a, const linalg::Block &b) const
 {
     ASSERT_EQ(a.rows(), b.rows());
     ASSERT_EQ(a.columns(), b.columns());
@@ -199,7 +186,7 @@ void SolverTest::expect_close(const Block &a, const Block &b) const
     }
 }
 
-void SolverTest::expect_solves(LinearSolver &solver, const Matrix &a)
+void SolverTest::expect_solves(linalg::LinearSolver &solver, const linalg::Matrix &a)
 {
     const Block b = sides(a.pattern().size(), kSides);
     expect_close(applied(a, solved(solver, Part::All, b)), b);
@@ -241,6 +228,10 @@ TEST_P(SolverTest, Families)
 TEST_P(SolverTest, Parts)
 {
     const auto solver = made();
+    if (!solver->capabilities().partial)
+    {
+        return;
+    }
     for (std::uint64_t seed = 1; seed <= kSeeds; ++seed)
     {
         for (const System &system : family(seed))
@@ -274,8 +265,11 @@ TEST_P(SolverTest, Singular)
         EXPECT_TRUE(std::ranges::is_sorted(report.zeros));
         EXPECT_EQ(std::ranges::adjacent_find(report.zeros), report.zeros.end());
         const Block b = sides(n, 1);
-        EXPECT_EQ(solved(*solver, Part::Lower, b).columns(), 1);
-        EXPECT_EQ(solved(*solver, Part::Upper, b).columns(), 1);
+        if (solver->capabilities().partial)
+        {
+            EXPECT_EQ(solved(*solver, Part::Lower, b).columns(), 1);
+            EXPECT_EQ(solved(*solver, Part::Upper, b).columns(), 1);
+        }
     }
 }
 
@@ -353,6 +347,19 @@ TEST_P(SolverTest, Refused)
               "unsupported: solve: sparse right side needs sparse_side");
 }
 
+TEST_P(SolverTest, Whole)
+{
+    const auto solver = made();
+    factored(*solver, diagonal({1.0, 2.0}));
+    if (solver->capabilities().partial)
+    {
+        return;
+    }
+    const Block b = sides(2, 1);
+    EXPECT_EQ(failure([&] { solved(*solver, Part::Lower, b); }, ErrorKind::Unsupported),
+              "unsupported: solve: partial solve needs partial");
+}
+
 TEST_P(SolverTest, Empty)
 {
     const auto solver = made();
@@ -361,8 +368,3 @@ TEST_P(SolverTest, Empty)
     EXPECT_TRUE(report.zeros.empty());
     EXPECT_EQ(solved(*solver, Part::All, Block(0, 3)).columns(), 3);
 }
-
-INSTANTIATE_TEST_SUITE_P(Bricks,
-                         SolverTest,
-                         testing::ValuesIn(registered<LinearSolver, linalg_env>()),
-                         brick_name);

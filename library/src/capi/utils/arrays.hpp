@@ -57,6 +57,11 @@ template <typename T> std::span<T> given(T *array, std::size_t size)
     return array == nullptr ? std::span<T>() : std::span<T>(array, size);
 }
 
+template <typename T> const T *pointer_of(std::span<const T> items) noexcept
+{
+    return items.empty() ? nullptr : items.data();
+}
+
 template <typename T> void write_array(std::span<const std::type_identity_t<T>> from, T *to)
 {
     if (to != nullptr)

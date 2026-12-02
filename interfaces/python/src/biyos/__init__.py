@@ -4,6 +4,12 @@ from biyos._env.env import Env
 from biyos._env.event import Event, EventKind, EventLevel
 from biyos._env.options import Checking, Masks, OptionSource
 from biyos._error import Error
+from biyos._factor import (
+    FactorClaim,
+    FactorFlag,
+    FactorReport,
+    LinearSolver,
+)
 from biyos._model.blocks import (
     Complement,
     Complements,
@@ -88,12 +94,16 @@ __all__ = [
     "EventKind",
     "EventLevel",
     "Expression",
+    "FactorClaim",
+    "FactorFlag",
+    "FactorReport",
     "FileFormat",
     "Function",
     "Functions",
     "Index",
     "Indicator",
     "Indicators",
+    "LinearSolver",
     "Masks",
     "Model",
     "Objective",

@@ -2,6 +2,7 @@
 
 #include "tally.hpp"
 
+#include "capi/bricks/bound.hpp"
 #include "core/env/env.hpp"
 
 #include <cstddef>
@@ -27,7 +28,7 @@ class UserTally final : public Tally
 
     static constexpr std::size_t kFirst = offsetof(TallyTable, prepare);
 
-    UserTally(const TallyTable &table, void *data, const std::string &label);
+    explicit UserTally(const capi::Bound<TallyTable> &bound);
 
     static void check(const TallyTable &table);
 
