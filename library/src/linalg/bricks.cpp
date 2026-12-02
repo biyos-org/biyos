@@ -7,21 +7,27 @@
 #include "core/options/options.hpp"
 #include "linalg/factor/factor.hpp"
 #include "linalg/factor/lapack.hpp"
+#include "linalg/factor/multifrontal.hpp"
 #include "linalg/kernel/blas.hpp"
 #include "linalg/kernel/kernel.hpp"
 #include "linalg/kernel/native.hpp"
 #include "linalg/order/amd.hpp"
 #include "linalg/order/natural.hpp"
 #include "linalg/order/order.hpp"
+#include "linalg/pivot/pivot.hpp"
+#include "linalg/pivot/threshold.hpp"
 #include "linalg/refine/classic.hpp"
 #include "linalg/refine/none.hpp"
 #include "linalg/refine/refine.hpp"
 #include "linalg/scale/none.hpp"
 #include "linalg/scale/ruiz.hpp"
 #include "linalg/scale/scale.hpp"
+#include "linalg/symbolic/analyse.hpp"
 
 #include <array>
+#include <functional>
 #include <memory>
+#include <utility>
 
 namespace biyos::linalg
 {
@@ -56,6 +62,16 @@ std::unique_ptr<LinearSolver> make_lapack(const Lookup &)
     return std::make_unique<Lapack>();
 }
 
+std::unique_ptr<LinearSolver> make_multifrontal(const Registry &registry, const Lookup &lookup)
+{
+    Multifrontal::Bricks bricks{.scaling = registry.select<Scaling>(lookup),
+                                .ordering = registry.select<Ordering>(lookup),
+                                .pivoting = std::make_unique<Threshold>(),
+                                .kernel = registry.select<Kernel>(lookup)};
+    const Pivoting::Settings settings = settings_of(Tolerances(lookup));
+    return std::make_unique<Multifrontal>(std::move(bricks), settings, symbolic::Settings{});
+}
+
 std::unique_ptr<Kernel> make_native(const Lookup &)
 {
     return std::make_unique<Native>();
@@ -77,6 +93,7 @@ std::unique_ptr<Refining> make_classic(const Lookup &)
 }
 
 constexpr std::array kRuizOptions{Option::ScaleRuizSweeps, Option::ScaleRuizTol};
+constexpr std::array kPivotOptions{Option::PivotThresholdU, Option::PivotThresholdSmall};
 
 }
 
@@ -87,6 +104,9 @@ void add_bricks(Registry &registry)
     registry.add<Scaling>("none", {}, make_unscaled);
     registry.add<Scaling>("ruiz", kRuizOptions, make_ruiz);
     registry.add<LinearSolver>("lapack", {}, make_lapack);
+    registry.add<LinearSolver>("multifrontal",
+                               kPivotOptions,
+                               std::bind_front(make_multifrontal, std::cref(registry)));
     registry.add<Kernel>("native", {}, make_native);
     registry.add<Kernel>("blas", {}, make_blas);
     registry.add<Refining>("none", {}, make_unrefined);

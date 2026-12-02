@@ -6,11 +6,15 @@
 #include "core/numbers.hpp"
 #include "core/numeric/tolerances.hpp"
 #include "core/options/lookup.hpp"
+#include "core/options/options.hpp"
+#include "core/options/table.hpp"
 #include "core/timing/timer.hpp"
 #include "entries.hpp"
+#include "environment.hpp"
 #include "factors.hpp"
 #include "harness.hpp"
 #include "linalg/factor/factor.hpp"
+#include "linalg/kernel/kernel.hpp"
 #include "linalg/kernel/native.hpp"
 #include "linalg/order/amd.hpp"
 #include "linalg/order/natural.hpp"
@@ -45,6 +49,7 @@ using biyos::EventLevel;
 using biyos::Index;
 using biyos::Lookup;
 using biyos::Offset;
+using biyos::Option;
 using biyos::Real;
 using biyos::Timing;
 using biyos::TimingTree;
@@ -54,6 +59,7 @@ using biyos::linalg::Amd;
 using biyos::linalg::Block;
 using biyos::linalg::Hints;
 using biyos::linalg::Inertia;
+using biyos::linalg::Kernel;
 using biyos::linalg::LinearSolver;
 using biyos::linalg::Matrix;
 using biyos::linalg::Multifrontal;
@@ -79,6 +85,7 @@ using biyos::test::failure;
 using biyos::test::kMild;
 using biyos::test::kSettings;
 using biyos::test::kSides;
+using biyos::test::linalg_env;
 using biyos::test::mixed_systems;
 using biyos::test::restored;
 using biyos::test::scaled;
@@ -278,6 +285,22 @@ void expect_regrown(const Event &event, const std::vector<std::string> &values)
 void expect_widened(const Event &event, const std::vector<std::string> &values)
 {
     expect_event(event, "solve workspace regrown", {"front", "held"}, values);
+}
+
+template <typename R, typename Made> struct Counted
+{
+    int *calls;
+
+    std::unique_ptr<R> operator()(const Lookup &) const
+    {
+        ++*calls;
+        return std::make_unique<Made>();
+    }
+};
+
+std::unique_ptr<LinearSolver> selected(Env &env)
+{
+    return env.registry().make<LinearSolver>("multifrontal", Lookup(env.options()));
 }
 
 class MultifrontalTest : public testing::Test
@@ -666,6 +689,35 @@ TEST_F(MultifrontalTest, Composed)
         factored(*solver, system.matrix);
         expect_parts(*solver, system.matrix);
     }
+}
+
+TEST_F(MultifrontalTest, Registered)
+{
+    const auto env = linalg_env();
+    const std::vector<Option> options{Option::PivotThresholdU, Option::PivotThresholdSmall};
+    EXPECT_TRUE(std::ranges::equal(env->registry().options<LinearSolver>("multifrontal"), options));
+    const std::string_view doc = biyos::row_of(biyos::option_table(), Option::LinalgFactor).doc;
+    EXPECT_NE(doc.find("multifrontal"), std::string_view::npos);
+    const auto loose = selected(*env);
+    EXPECT_EQ(factored(*loose, crowded()).claim, Report::Claim::Exact);
+    env->options().set_double(Option::PivotThresholdU, kStrict);
+    const auto strict = selected(*env);
+    EXPECT_EQ(factored(*strict, crowded()).claim, Report::Claim::None);
+}
+
+TEST_F(MultifrontalTest, Selected)
+{
+    const auto env = linalg_env();
+    int calls = 0;
+    env->registry().add_user<Scaling>("counted", Counted<Scaling, Unscaled>{&calls});
+    env->registry().add_user<Ordering>("counted", Counted<Ordering, Natural>{&calls});
+    env->registry().add_user<Kernel>("counted", Counted<Kernel, Native>{&calls});
+    env->options().set_string(Option::LinalgScale, "counted");
+    env->options().set_string(Option::LinalgOrder, "counted");
+    env->options().set_string(Option::LinalgKernel, "counted");
+    const auto solver = selected(*env);
+    EXPECT_EQ(calls, 3);
+    expect_solved(*solver, pair(2.0, 1.0));
 }
 
 TEST_F(MultifrontalTest, Timed)
