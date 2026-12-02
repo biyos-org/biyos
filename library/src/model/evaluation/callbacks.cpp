@@ -157,9 +157,9 @@ std::span<const Real> gather(std::span<const Index> indices,
     return into.first(indices.size());
 }
 
-std::span<const Real> read_by(const Callback &callback,
-                              std::span<const Real> values,
-                              std::span<Real> into) noexcept
+std::span<const Real> inputs_of(const Callback &callback,
+                                std::span<const Real> values,
+                                std::span<Real> into) noexcept
 {
     if (callback.dense || values.empty())
     {

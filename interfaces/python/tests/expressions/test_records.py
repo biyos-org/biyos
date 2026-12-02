@@ -37,7 +37,7 @@ def records(model, funs):
     )
 
 
-def by_hand(env, code, arg, val):
+def records_of(env, code, arg, val):
     with biyos.Model(env) as model:
         model.addvar(4)
         nodes = model.addexpr([len(code)], code, arg, val)
@@ -84,7 +84,7 @@ UNARY = [
 @pytest.mark.parametrize(("function", "op"), UNARY)
 def test_unary(env, model, x, function, op):
     obj = model.addobj(function(x[0]))
-    expected = by_hand(env, [VAR, op], [0, 1], [])
+    expected = records_of(env, [VAR, op], [0, 1], [])
     assert records(model, objective(model, obj)) == expected
 
 
@@ -169,7 +169,7 @@ OTHERS = [
 @pytest.mark.parametrize(("build", "code", "arg", "val"), OTHERS)
 def test_operator(env, model, x, build, code, arg, val):
     obj = model.addobj(build(x))
-    expected = by_hand(env, code, arg, val)
+    expected = records_of(env, code, arg, val)
     assert records(model, objective(model, obj)) == expected
 
 
@@ -178,7 +178,7 @@ def test_atan2(env, model, x):
     funs = objective(model, obj)
     code = [VAR, VAR, Operator.ATAN2]
     assert model.getexpr(funs) == ([3], code, [1, 0, 2], [])
-    assert records(model, funs) == by_hand(env, code, [1, 0, 2], [])
+    assert records(model, funs) == records_of(env, code, [1, 0, 2], [])
 
 
 def test_shared(model, x):
@@ -257,7 +257,7 @@ def test_constant(model, x):
     assert model.getcst(fun) == 3.0
 
 
-def by_path(env, cnt, code, arg, val, lb, ub):
+def constraint_of(env, cnt, code, arg, val, lb, ub):
     with biyos.Model(env) as model:
         model.addvar(4)
         nodes = model.addexpr(cnt, code, arg, val)
@@ -275,7 +275,7 @@ def test_range(env, model, x):
     con = model.addcon(x[0] * x[1], 0.0, 3.0)
     assert type(con) is biyos.Constraint
     code = [VAR, VAR, PRODUCT]
-    expected = by_path(env, [3], code, [0, 1, 2], [1.0], [0.0], [3.0])
+    expected = constraint_of(env, [3], code, [0, 1, 2], [1.0], [0.0], [3.0])
     assert constrained(model, [con]) == expected
 
 
@@ -283,7 +283,7 @@ def test_lone(env, model, x):
     con = model.addcon(x[2], 1.0, 2.0)
     fun = model.getcon(con)[0]
     assert indexed(model.getrlinterm([fun])) == ([0], [2], [1.0])
-    expected = by_path(env, [1], [VAR], [2], [], [1.0], [2.0])
+    expected = constraint_of(env, [1], [VAR], [2], [], [1.0], [2.0])
     assert constrained(model, [con]) == expected
 
 
@@ -294,7 +294,7 @@ def test_ranges(env, model, x):
     code = [VAR, VAR, VAR, SUM, VAR, EXP]
     arg = [0, 1, 2, 2, 3, 1]
     val = [0.0, 1.0, 2.0]
-    expected = by_path(env, [1, 3, 2], code, arg, val, lb, ub)
+    expected = constraint_of(env, [1, 3, 2], code, arg, val, lb, ub)
     assert constrained(model, cons) == expected
 
 

@@ -8,6 +8,12 @@
 namespace biyos::test
 {
 
+enum class Axis
+{
+    row,
+    column,
+};
+
 inline std::vector<BIYOS_index> expanded(const std::vector<BIYOS_offset> &counts,
                                          const std::vector<BIYOS_index> &listed)
 {

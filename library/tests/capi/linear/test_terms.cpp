@@ -16,6 +16,7 @@
 namespace
 {
 
+using biyos::test::Axis;
 using biyos::test::below;
 using biyos::test::build_sample;
 using biyos::test::Engine;
@@ -54,7 +55,7 @@ struct Reader
     CountRanged n_ranged;
     ReadListed listed;
     ReadRanged ranged;
-    bool by_row;
+    Axis axis;
     std::string family;
 };
 
@@ -64,7 +65,7 @@ const Reader kRows{
     .n_ranged = BIYOS_getnrlintermrg,
     .listed = BIYOS_getrlintermsp,
     .ranged = BIYOS_getrlintermrg,
-    .by_row = true,
+    .axis = Axis::row,
     .family = "function",
 };
 
@@ -74,7 +75,7 @@ const Reader kColumns{
     .n_ranged = BIYOS_getnclintermrg,
     .listed = BIYOS_getclintermsp,
     .ranged = BIYOS_getclintermrg,
-    .by_row = false,
+    .axis = Axis::column,
     .family = "variable",
 };
 
@@ -181,7 +182,7 @@ Coords arranged(const Reader &reader, const Indices &listed, const Read &read)
 {
     Indices records = expanded(read.counts, listed);
     EXPECT_EQ(records.size(), read.values.size());
-    if (reader.by_row)
+    if (reader.axis == Axis::row)
     {
         return {.functions = records, .variables = read.other, .values = bits(read.values)};
     }

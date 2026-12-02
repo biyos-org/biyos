@@ -21,6 +21,7 @@
 namespace
 {
 
+using biyos::test::Axis;
 using biyos::test::below;
 using biyos::test::build_sample;
 using biyos::test::Engine;
@@ -119,10 +120,10 @@ Added shuffled(const Added &added, Engine &engine)
     return found;
 }
 
-Compressed compressed(const Added &added, int count, bool by_row)
+Compressed compressed(const Added &added, int count, Axis axis)
 {
-    const Indices &records = by_row ? added.functions : added.variables;
-    const Indices &others = by_row ? added.variables : added.functions;
+    const Indices &records = axis == Axis::row ? added.functions : added.variables;
+    const Indices &others = axis == Axis::row ? added.variables : added.functions;
     Compressed found;
     for (int record = 0; record < count; ++record)
     {
@@ -155,9 +156,9 @@ void push_part(Listed &listed,
     }
 }
 
-Listed split(const Added &added, int count, bool by_row)
+Listed split(const Added &added, int count, Axis axis)
 {
-    const Compressed whole = compressed(added, count, by_row);
+    const Compressed whole = compressed(added, count, axis);
     Listed found;
     std::size_t end = whole.others.size();
     for (int record = count - 1; record >= 0; --record)
@@ -171,19 +172,19 @@ Listed split(const Added &added, int count, bool by_row)
     return found;
 }
 
-Added coordinates_of(const Listed &listed, bool by_row)
+Added coordinates_of(const Listed &listed, Axis axis)
 {
     const Indices owners = expanded(listed.terms.counts, listed.records);
     return Added{
-        .functions = by_row ? owners : listed.terms.others,
-        .variables = by_row ? listed.terms.others : owners,
+        .functions = axis == Axis::row ? owners : listed.terms.others,
+        .variables = axis == Axis::row ? listed.terms.others : owners,
         .values = listed.terms.values,
     };
 }
 
-BIYOS_status add_list(const Model &model, const Listed &listed, bool by_row)
+BIYOS_status add_list(const Model &model, const Listed &listed, Axis axis)
 {
-    const auto add = by_row ? BIYOS_addrlintermsp : BIYOS_addclintermsp;
+    const auto add = axis == Axis::row ? BIYOS_addrlintermsp : BIYOS_addclintermsp;
     return add(model.get(),
                static_cast<BIYOS_index>(listed.records.size()),
                listed.records.data(),
@@ -194,19 +195,19 @@ BIYOS_status add_list(const Model &model, const Listed &listed, bool by_row)
 
 BIYOS_status add_row_split(const Model &model, const Added &added)
 {
-    return add_list(model, split(added, n_functions(model), true), true);
+    return add_list(model, split(added, n_functions(model), Axis::row), Axis::row);
 }
 
 BIYOS_status add_column_split(const Model &model, const Added &added)
 {
-    return add_list(model, split(added, n_variables(model), false), false);
+    return add_list(model, split(added, n_variables(model), Axis::column), Axis::column);
 }
 
-Listed read_list(const Model &model, const Indices &records, bool by_row)
+Listed read_list(const Model &model, const Indices &records, Axis axis)
 {
     const auto n = static_cast<BIYOS_index>(records.size());
-    const auto count = by_row ? BIYOS_getnrlintermsp : BIYOS_getnclintermsp;
-    const auto read = by_row ? BIYOS_getrlintermsp : BIYOS_getclintermsp;
+    const auto count = axis == Axis::row ? BIYOS_getnrlintermsp : BIYOS_getnclintermsp;
+    const auto read = axis == Axis::row ? BIYOS_getrlintermsp : BIYOS_getclintermsp;
     BIYOS_offset nnz = -1;
     EXPECT_EQ(count(model.get(), n, records.data(), &nnz), BIYOS_OK);
     const auto size = static_cast<std::size_t>(nnz);
@@ -242,7 +243,7 @@ BIYOS_status add_listed(const Model &model, const Added &added)
 BIYOS_status add_rows(const Model &model, const Added &added)
 {
     const int n = n_functions(model);
-    const Compressed rows = compressed(added, n, true);
+    const Compressed rows = compressed(added, n, Axis::row);
     const BIYOS_index *variables = rows.others.data();
     return BIYOS_addrlintermrg(model.get(),
                                0,
@@ -255,7 +256,7 @@ BIYOS_status add_rows(const Model &model, const Added &added)
 BIYOS_status add_columns(const Model &model, const Added &added)
 {
     const int n = n_variables(model);
-    const Compressed columns = compressed(added, n, false);
+    const Compressed columns = compressed(added, n, Axis::column);
     const BIYOS_index *functions = columns.others.data();
     const double *values = columns.values.data();
     return BIYOS_addclintermrg(model.get(), 0, n, columns.counts.data(), functions, values);
@@ -459,17 +460,17 @@ TEST(AdderTest, Arguments)
 
 TEST(AdderTest, Scattered)
 {
-    for (const bool by_row : {true, false})
+    for (const Axis axis : {Axis::row, Axis::column})
     {
         const Env env;
         const Model model(env);
         ASSERT_EQ(BIYOS_addvar(model.get(), 10, nullptr, nullptr, nullptr, nullptr), BIYOS_OK);
         ASSERT_EQ(BIYOS_addfun(model.get(), 10, nullptr), BIYOS_OK);
         const Model listed(env, model);
-        ASSERT_EQ(add_list(listed, kScattered, by_row), BIYOS_OK);
-        ASSERT_EQ(add_listed(model, coordinates_of(kScattered, by_row)), BIYOS_OK);
+        ASSERT_EQ(add_list(listed, kScattered, axis), BIYOS_OK);
+        ASSERT_EQ(add_listed(model, coordinates_of(kScattered, axis)), BIYOS_OK);
         EXPECT_EQ(difference(listed, model), "");
-        const Listed read = read_list(listed, kScattered.records, by_row);
+        const Listed read = read_list(listed, kScattered.records, axis);
         EXPECT_EQ(read.terms.counts, kScattered.terms.counts);
         EXPECT_EQ(read.terms.others, kScattered.terms.others);
     }

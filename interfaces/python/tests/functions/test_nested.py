@@ -79,9 +79,9 @@ def test_column(env):
     var = [4, 5]
     fun = [[0], [1, 2]]
     coef = [[9.0], [8.0, 7.0]]
-    by_variable = built(env, COLUMN, var, fun, coef)
+    columns = built(env, COLUMN, var, fun, coef)
     flat = joined(fun), repeated(var, fun), joined(coef)
-    assert by_variable == built(env, LINEAR, *flat)
+    assert columns == built(env, LINEAR, *flat)
 
 
 def test_quadratic(env):
@@ -185,11 +185,11 @@ def test_named(model):
 def test_read_back(env, model):
     model.addlinterm(FUN, VAR, COEF)
     model.addquadterm(FUN, VAR, SECONDS, COEF)
-    by_function = built(env, LINEAR, *indexed(model.getrlinterm()))
-    by_variable = built(env, LINEAR, *indexed(model.getclinterm()))
+    rows = built(env, LINEAR, *indexed(model.getrlinterm()))
+    columns = built(env, LINEAR, *indexed(model.getclinterm()))
     quadratic = built(env, QUADRATIC, *indexed(model.getquadterm()))
-    assert by_function[0] == held(model)[0]
-    assert by_variable[0] == held(model)[0]
+    assert rows[0] == held(model)[0]
+    assert columns[0] == held(model)[0]
     assert quadratic[1] == held(model)[1]
 
 

@@ -249,13 +249,13 @@ void expect_writes(const Held &held,
                    Ranged ranged,
                    const std::vector<Values> &...values)
 {
-    const Model by_list(held.env, held.model);
-    const Model by_range(held.env, held.model);
+    const Model sparse(held.env, held.model);
+    const Model dense(held.env, held.model);
     const Indices indices = indices_of(span);
-    EXPECT_EQ(listed(by_list.get(), span.stop - span.start, indices.data(), values.data()...),
+    EXPECT_EQ(listed(sparse.get(), span.stop - span.start, indices.data(), values.data()...),
               BIYOS_OK);
-    EXPECT_EQ(ranged(by_range.get(), span.start, span.stop, values.data()...), BIYOS_OK);
-    EXPECT_EQ(difference(by_list.get()->model(), by_range.get()->model()), "");
+    EXPECT_EQ(ranged(dense.get(), span.start, span.stop, values.data()...), BIYOS_OK);
+    EXPECT_EQ(difference(sparse.get()->model(), dense.get()->model()), "");
 }
 
 template <typename Listed, typename... Values>

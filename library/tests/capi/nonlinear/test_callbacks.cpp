@@ -149,7 +149,7 @@ std::string deleted(const Env &env, const Model &model, BIYOS_index function)
     return in_use(env, status);
 }
 
-std::vector<BIYOS_index> covered_by(const Model &model)
+std::vector<BIYOS_index> first_covered(const Model &model)
 {
     std::vector<BIYOS_index> found;
     const biyos::Model &stored = model.get()->model();
@@ -648,7 +648,7 @@ TEST(CallbackTest, Dropped)
     const std::vector<BIYOS_index> idx{1};
     EXPECT_EQ(BIYOS_delcbsp(model.get(), 1, idx.data(), map.data()), BIYOS_OK);
     EXPECT_EQ(map, (std::vector<BIYOS_index>{0, -1, 1}));
-    EXPECT_EQ(covered_by(model), (std::vector<BIYOS_index>{2, 3}));
+    EXPECT_EQ(first_covered(model), (std::vector<BIYOS_index>{2, 3}));
     EXPECT_EQ(data_of(model, 1), &tag);
     EXPECT_EQ(count_of(model, 1), 2);
     const BIYOS_index function = 2;
@@ -690,7 +690,7 @@ TEST(CallbackTest, DropRefused)
     EXPECT_EQ(range_refusal(env, model, 1, 4), kBad + "callback 3: unknown");
     EXPECT_EQ(range_refusal(env, model, 2, 1), kBad + "argument 'end': 1 is below 'beg' 2");
     EXPECT_EQ(range_refusal(env, model, -1, 1), kBad + "callback -1: unknown");
-    EXPECT_EQ(covered_by(model), (std::vector<BIYOS_index>{2, 1, 3}));
+    EXPECT_EQ(first_covered(model), (std::vector<BIYOS_index>{2, 1, 3}));
 }
 
 TEST(CallbackTest, DropCopied)
@@ -700,7 +700,7 @@ TEST(CallbackTest, DropCopied)
     cover(source);
     const Model copy(env, source);
     ASSERT_EQ(BIYOS_delcbrg(source.get(), 0, 2, nullptr), BIYOS_OK);
-    EXPECT_EQ(covered_by(source), (std::vector<BIYOS_index>{3}));
-    EXPECT_EQ(covered_by(copy), (std::vector<BIYOS_index>{2, 1, 3}));
+    EXPECT_EQ(first_covered(source), (std::vector<BIYOS_index>{3}));
+    EXPECT_EQ(first_covered(copy), (std::vector<BIYOS_index>{2, 1, 3}));
     EXPECT_EQ(count_of(copy, 1), 2);
 }
