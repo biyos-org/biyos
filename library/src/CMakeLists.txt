@@ -208,6 +208,7 @@ add_library(biyos_internal STATIC
     model/compare/records.cpp
     model/compare/tables.cpp
     model/evaluation/callbacks.cpp
+    model/evaluation/differences/groups.cpp
     model/evaluation/differences/steps.cpp
     model/evaluation/evaluation.cpp
     model/evaluation/hessian.cpp
