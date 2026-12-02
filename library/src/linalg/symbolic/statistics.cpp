@@ -6,9 +6,7 @@
 #include "linalg/symbolic/utils/saturated.hpp"
 
 #include <algorithm>
-#include <cmath>
 #include <cstddef>
-#include <limits>
 #include <span>
 #include <vector>
 
@@ -56,13 +54,6 @@ Index depth_of(std::span<const Node> nodes)
         depth = (std::max)(depth, depths[s]);
     }
     return depth;
-}
-
-template <typename T> T share_of(T value, Real ratio) noexcept
-{
-    const Real room = std::ceil(ratio * static_cast<Real>(value));
-    const Real limit = static_cast<Real>((std::numeric_limits<T>::max)());
-    return room < limit ? static_cast<T>(room) : (std::numeric_limits<T>::max)();
 }
 
 }
