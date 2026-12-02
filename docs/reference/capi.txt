@@ -204,6 +204,7 @@ value BIYOS_OPT_LINALGFACTOR The id of `linalg_factor`.
 value BIYOS_OPT_PIVOTTHRESHOLDU The id of `pivot_threshold_u`.
 value BIYOS_OPT_PIVOTTHRESHOLDSMALL The id of `pivot_threshold_small`.
 value BIYOS_OPT_PIVOTQUASIDEFINITEDELTA The id of `pivot_quasidefinite_delta`.
+value BIYOS_OPT_LINALGKERNEL The id of `linalg_kernel`.
 since 0.1.0
 
 table Checking

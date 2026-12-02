@@ -196,10 +196,18 @@ constexpr std::array kTable{
         .doc = "Size the quasidefinite pivoting gives a pivot too small or of the wrong sign.",
         .versions = {.since = {0, 1, 0}},
     },
+    OptionSpec{
+        .id = Option::LinalgKernel,
+        .name = "linalg_kernel",
+        .scope = Scope::Model,
+        .rule = StringRule{.default_value = "native"},
+        .doc = "The dense kernels a native factor runs on: native.",
+        .versions = {.since = {0, 1, 0}},
+    },
 };
 
 static_assert(well_formed(kTable, kProject));
-static_assert(kTable.size() == static_cast<std::size_t>(Option::PivotQuasidefiniteDelta));
+static_assert(kTable.size() == static_cast<std::size_t>(Option::LinalgKernel));
 
 }
 
