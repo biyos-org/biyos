@@ -284,8 +284,8 @@ TEST(CallbackTest, Nulls)
     EXPECT_EQ(BIYOS_setcbh(mdl, 0, 0, nullptr, nullptr, record), BIYOS_OK);
     EXPECT_EQ(mdl->model().n_callbacks(), 1);
     const Callback &first = held(model, 0);
-    EXPECT_TRUE(first.jacobian_pairs.empty());
-    EXPECT_TRUE(first.hessian_pairs.empty());
+    EXPECT_EQ(first.jacobian_pairs, std::vector<IndexPair>{});
+    EXPECT_EQ(first.hessian_pairs, std::vector<IndexPair>{});
     EXPECT_FALSE(first.function);
 }
 

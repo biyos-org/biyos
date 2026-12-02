@@ -104,7 +104,8 @@ std::vector<Index> inputs_of(const Callback &callback, Index variables)
 Pairs pairs_of(const Callback &callback, Index variables)
 {
     const std::vector<Index> inputs = inputs_of(callback, variables);
-    Pairs pairs{.jacobian = callback.jacobian_pairs, .hessian = callback.hessian_pairs};
+    Pairs pairs{.jacobian = callback.jacobian_pairs.value_or(std::vector<IndexPair>{}),
+                .hessian = callback.hessian_pairs.value_or(std::vector<IndexPair>{})};
     if (!has(callback, Part::Jacobian) && has(callback, Part::Function))
     {
         pairs.jacobian = dense_jacobian(callback, inputs);

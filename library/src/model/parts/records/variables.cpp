@@ -112,14 +112,20 @@ void renumber_callback(Callback &callback, std::span<const Index> map) noexcept
     {
         renumber(variable, map);
     }
-    for (IndexPair &pair : callback.jacobian_pairs)
+    if (callback.jacobian_pairs)
     {
-        renumber(pair.column, map);
+        for (IndexPair &pair : *callback.jacobian_pairs)
+        {
+            renumber(pair.column, map);
+        }
     }
-    for (IndexPair &pair : callback.hessian_pairs)
+    if (callback.hessian_pairs)
     {
-        renumber(pair.row, map);
-        renumber(pair.column, map);
+        for (IndexPair &pair : *callback.hessian_pairs)
+        {
+            renumber(pair.row, map);
+            renumber(pair.column, map);
+        }
     }
 }
 

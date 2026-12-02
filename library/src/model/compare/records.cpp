@@ -7,9 +7,11 @@
 #include "model/model.hpp"
 #include "model/parts/attributes/records.hpp"
 
+#include <optional>
 #include <span>
 #include <string>
 #include <string_view>
+#include <vector>
 
 namespace biyos
 {
@@ -25,13 +27,24 @@ std::string point_difference(const PiecewiseLinear &a, const PiecewiseLinear &b,
     });
 }
 
-std::string presence(std::string_view field, const Routine &a, const Routine &b)
+template <typename T> std::string presence(std::string_view field, const T &a, const T &b)
 {
     if (static_cast<bool>(a) == static_cast<bool>(b))
     {
         return "";
     }
     return std::string(field) + (a ? " given against none" : " none against given");
+}
+
+std::string pair_table(std::string_view noun,
+                       const std::optional<std::vector<IndexPair>> &a,
+                       const std::optional<std::vector<IndexPair>> &b)
+{
+    if (!a || !b)
+    {
+        return "";
+    }
+    return term_table(noun, std::span(*a), std::span(*b));
 }
 
 std::string density(bool a, bool b)
@@ -151,9 +164,11 @@ std::string differ(const Callback &a, const Callback &b)
         value_table("listed variable", "index", std::span(a.variables), std::span(b.variables)),
         a.data == b.data ? "" : "data differs",
         presence("value function", a.function, b.function),
-        term_table("Jacobian entry", std::span(a.jacobian_pairs), std::span(b.jacobian_pairs)),
+        presence("Jacobian pattern", a.jacobian_pairs, b.jacobian_pairs),
+        pair_table("Jacobian entry", a.jacobian_pairs, b.jacobian_pairs),
         presence("Jacobian function", a.jacobian, b.jacobian),
-        term_table("Hessian entry", std::span(a.hessian_pairs), std::span(b.hessian_pairs)),
+        presence("Hessian pattern", a.hessian_pairs, b.hessian_pairs),
+        pair_table("Hessian entry", a.hessian_pairs, b.hessian_pairs),
         presence("Hessian function", a.hessian, b.hessian),
         presence("Hessian product", a.hessian_product, b.hessian_product),
     });

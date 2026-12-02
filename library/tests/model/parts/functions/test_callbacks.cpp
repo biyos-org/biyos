@@ -104,7 +104,7 @@ std::string hessian_refusal(Model &model,
 std::vector<Index> firsts(const Callback &callback)
 {
     std::vector<Index> found;
-    for (const IndexPair &pair : callback.hessian_pairs)
+    for (const IndexPair &pair : callback.hessian_pairs.value())
     {
         found.push_back(pair.row);
     }
@@ -114,7 +114,7 @@ std::vector<Index> firsts(const Callback &callback)
 std::vector<Index> seconds(const Callback &callback)
 {
     std::vector<Index> found;
-    for (const IndexPair &pair : callback.hessian_pairs)
+    for (const IndexPair &pair : callback.hessian_pairs.value())
     {
         found.push_back(pair.column);
     }
@@ -165,8 +165,8 @@ TEST(CallbackTest, Added)
     const Callback &first = model.callback(0);
     EXPECT_EQ(first.covered, (std::vector<Index>{2, 0}));
     EXPECT_EQ(first.data, &data);
-    EXPECT_TRUE(first.jacobian_pairs.empty());
-    EXPECT_TRUE(first.hessian_pairs.empty());
+    EXPECT_FALSE(first.jacobian_pairs);
+    EXPECT_FALSE(first.hessian_pairs);
     EXPECT_FALSE(first.function);
     EXPECT_FALSE(first.jacobian);
     EXPECT_FALSE(first.hessian);
@@ -335,7 +335,7 @@ TEST(CallbackTest, Jacobian)
     EXPECT_EQ(held.jacobian_pairs, (std::vector<IndexPair>{{1, 2}, {0, 1}, {1, 0}, {1, 2}}));
     EXPECT_TRUE(held.jacobian);
     set_jacobian(model, 0, {}, {});
-    EXPECT_TRUE(held.jacobian_pairs.empty());
+    EXPECT_EQ(held.jacobian_pairs, std::vector<IndexPair>{});
 }
 
 TEST(CallbackTest, JacobianRefused)
@@ -377,7 +377,7 @@ TEST(CallbackTest, Hessian)
     EXPECT_EQ(seconds(held), (std::vector<Index>{1, 2, 2, 0, 1}));
     EXPECT_TRUE(held.hessian);
     set_hessian(model, {}, {});
-    EXPECT_TRUE(held.hessian_pairs.empty());
+    EXPECT_EQ(held.hessian_pairs, std::vector<IndexPair>{});
 }
 
 TEST(CallbackTest, HessianRefused)
@@ -475,6 +475,14 @@ TEST(CallbackTest, Difference)
     Model product = copy;
     product.set_callback_hessian_product(0, succeed);
     EXPECT_EQ(difference(product, model), "callback 0: Hessian product given against none");
+    Model bare = with_functions(3);
+    bare.add_callback(std::vector<Index>{2, 0}, &data);
+    Model empty = bare;
+    set_jacobian(empty, 0, {}, {});
+    EXPECT_EQ(difference(empty, bare), "callback 0: Jacobian pattern given against none");
+    Model none = bare;
+    set_hessian(none, {}, {});
+    EXPECT_EQ(difference(bare, none), "callback 0: Hessian pattern none against given");
 }
 
 TEST(CallbackTest, ListDifference)
