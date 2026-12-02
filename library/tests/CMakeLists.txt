@@ -208,6 +208,7 @@ biyos_add_test(test_linalg
     linalg/factor/test_report.cpp
     linalg/factor/test_role.cpp
     linalg/factor/utils/factors.cpp
+    linalg/factor/utils/solutions.cpp
     linalg/front/test_step.cpp
     linalg/kernel/test_kernel.cpp
     linalg/numeric/test_budget.cpp
@@ -304,6 +305,7 @@ biyos_add_test(test_capi
     capi/utils/sample.cpp
     capi/utils/tally_table.cpp
     linalg/factor/test_factor.cpp
+    linalg/factor/utils/solutions.cpp
     linalg/utils/draws.cpp
     linalg/utils/entries.cpp
     linalg/utils/systems/spectrum.cpp

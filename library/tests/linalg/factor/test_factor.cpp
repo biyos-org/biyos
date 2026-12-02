@@ -12,17 +12,16 @@
 #include "linalg/sparse/matrix.hpp"
 #include "linalg/sparse/pattern.hpp"
 #include "refusal.hpp"
+#include "solutions.hpp"
 #include "solvers.hpp"
 #include "systems.hpp"
 
 #include <gtest/gtest.h>
 
 #include <algorithm>
-#include <bit>
 #include <cstdint>
 #include <memory>
 #include <ostream>
-#include <span>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -33,7 +32,6 @@ namespace
 using biyos::ErrorKind;
 using biyos::Index;
 using biyos::Lookup;
-using biyos::Offset;
 using biyos::Real;
 using biyos::to_size;
 using biyos::linalg::Block;
@@ -42,13 +40,16 @@ using biyos::linalg::LinearSolver;
 using biyos::linalg::Matrix;
 using biyos::linalg::Part;
 using biyos::linalg::Report;
+using biyos::test::applied;
 using biyos::test::assemble;
 using biyos::test::badly_scaled;
+using biyos::test::bits_of;
 using biyos::test::failure;
 using biyos::test::indefinite;
 using biyos::test::kMild;
 using biyos::test::quasidefinite;
 using biyos::test::refusal;
+using biyos::test::sides;
 using biyos::test::singular;
 using biyos::test::Sizes;
 using biyos::test::SolverTest;
@@ -71,50 +72,6 @@ std::vector<System> family(std::uint64_t seed)
             badly_scaled(square, seed, kMild),
             indefinite(seed, kSquare),
             quasidefinite(seed, kWide)};
-}
-
-Block sides(Index n, Index count)
-{
-    Block b(n, count);
-    for (Index j = 0; j < count; ++j)
-    {
-        for (Index i = 0; i < n; ++i)
-        {
-            b.at(i, j) = 1.0 + static_cast<Real>((i * 5 + j * 3) % 7) / 2.0;
-        }
-    }
-    return b;
-}
-
-Block applied(const Matrix &a, const Block &x)
-{
-    const std::span<const Offset> starts = a.pattern().starts();
-    const std::span<const Index> rows = a.pattern().rows();
-    Block y(x.rows(), x.columns());
-    for (Index c = 0; c < x.columns(); ++c)
-    {
-        for (Index j = 0; j < a.pattern().size(); ++j)
-        {
-            for (Offset p = starts[to_size(j)]; p < starts[to_size(j) + 1]; ++p)
-            {
-                const Index i = rows[to_size(p)];
-                const Real value = a.values()[to_size(p)];
-                y.at(i, c) += value * x.at(j, c);
-                y.at(j, c) += i == j ? 0.0 : value * x.at(i, c);
-            }
-        }
-    }
-    return y;
-}
-
-std::vector<std::uint64_t> bits_of(const Block &block)
-{
-    std::vector<std::uint64_t> bits;
-    for (const Real value : block.values())
-    {
-        bits.push_back(std::bit_cast<std::uint64_t>(value));
-    }
-    return bits;
 }
 
 Matrix diagonal(std::vector<Real> values)
@@ -174,16 +131,7 @@ std::unique_ptr<linalg::LinearSolver> SolverTest::made() const
 
 void SolverTest::expect_close(const linalg::Block &a, const linalg::Block &b) const
 {
-    ASSERT_EQ(a.rows(), b.rows());
-    ASSERT_EQ(a.columns(), b.columns());
-    for (Index j = 0; j < a.columns(); ++j)
-    {
-        for (Index i = 0; i < a.rows(); ++i)
-        {
-            EXPECT_TRUE(tolerances_.approx_equal(a.at(i, j), b.at(i, j)))
-                << i << " " << j << " " << a.at(i, j) << " " << b.at(i, j);
-        }
-    }
+    test::expect_close(tolerances_, a, b);
 }
 
 void SolverTest::expect_solves(linalg::LinearSolver &solver, const linalg::Matrix &a)
