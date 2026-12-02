@@ -122,4 +122,6 @@ class LinearSolver : public Brick
     Report report_{};
 };
 
+void settle(Report &report, Index size, bool inertia);
+
 }

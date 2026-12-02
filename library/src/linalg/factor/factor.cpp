@@ -12,6 +12,7 @@
 #include "linalg/sparse/permutation.hpp"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
@@ -117,6 +118,82 @@ bool divides(Part part) noexcept
     return true;
 }
 
+struct Count
+{
+    std::string_view name;
+    Index value;
+};
+
+[[noreturn]] void wrong(const std::string &reason)
+{
+    throw Error(ErrorKind::Brick, std::string(LinearSolver::kRole), "reported " + reason);
+}
+
+void check_counts(const Report &report, Index size)
+{
+    const std::array counts{
+        Count{.name = "positive", .value = report.inertia.positive},
+        Count{.name = "negative", .value = report.inertia.negative},
+        Count{.name = "zero", .value = report.inertia.zero},
+        Count{.name = "rank", .value = report.rank},
+        Count{.name = "perturbed", .value = report.perturbed},
+        Count{.name = "delayed", .value = report.delayed},
+    };
+    for (const Count &count : counts)
+    {
+        if (count.value < 0 || count.value > size)
+        {
+            wrong(std::string(count.name) + " " + text_of(count.value) + " for size " +
+                  text_of(size));
+        }
+    }
+}
+
+void check_inertia(const Inertia &inertia, Index size)
+{
+    const Offset sum = Offset{inertia.positive} + inertia.negative + inertia.zero;
+    if (sum != size)
+    {
+        wrong("inertia " + text_of(inertia.positive) + " + " + text_of(inertia.negative) + " + " +
+              text_of(inertia.zero) + " for size " + text_of(size));
+    }
+}
+
+void check_zeros(const Report &report, Index size)
+{
+    if (report.zeros.size() != to_size(report.inertia.zero))
+    {
+        wrong(text_of(report.zeros.size()) + " zero pivot rows for zero " +
+              text_of(report.inertia.zero));
+    }
+    for (std::size_t k = 0; k < report.zeros.size(); ++k)
+    {
+        const Index zero = report.zeros[k];
+        if (zero < 0 || zero >= size)
+        {
+            wrong("zero pivot " + text_of(zero) + " out of range");
+        }
+        if (k > 0 && report.zeros[k - 1] == zero)
+        {
+            wrong("zero pivot " + text_of(zero) + " twice");
+        }
+    }
+}
+
+void check_report(const Report &report, Index size, bool inertia)
+{
+    check_counts(report, size);
+    if (inertia)
+    {
+        check_inertia(report.inertia, size);
+    }
+    if (report.claim == Report::Claim::Exact && report.perturbed > 0)
+    {
+        wrong(text_of(report.perturbed) + " perturbed pivots with an exact claim");
+    }
+    check_zeros(report, size);
+}
+
 void reset(Report &report) noexcept
 {
     report.inertia = {.positive = 0, .negative = 0, .zero = 0};
@@ -127,6 +204,22 @@ void reset(Report &report) noexcept
     report.claim = Report::Claim::None;
 }
 
+}
+
+void settle(Report &report, Index size, bool inertia)
+{
+    if (report.claim == Report::Claim::None)
+    {
+        reset(report);
+        return;
+    }
+    if (!inertia)
+    {
+        report.inertia.positive = 0;
+        report.inertia.negative = 0;
+    }
+    std::ranges::sort(report.zeros);
+    check_report(report, size, inertia);
 }
 
 void LinearSolver::analyse(const Pattern &pattern, const Hints &hints, Timing timing)
@@ -155,6 +248,7 @@ const Report &LinearSolver::factor(std::span<const Real> values, Timing timing)
     factored_ = false;
     reset(report_);
     do_factor(values, report_, timing);
+    settle(report_, size_, capabilities().inertia);
     factored_ = true;
     return report_;
 }

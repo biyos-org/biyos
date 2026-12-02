@@ -204,6 +204,7 @@ biyos_add_test(test_linalg
     linalg/factor/test_factor.cpp
     linalg/factor/test_lapack.cpp
     linalg/factor/test_multifrontal.cpp
+    linalg/factor/test_report.cpp
     linalg/factor/test_role.cpp
     linalg/factor/utils/factors.cpp
     linalg/front/test_step.cpp

@@ -29,6 +29,7 @@ using biyos::Offset;
 using biyos::Real;
 using biyos::Timing;
 using biyos::TimingTree;
+using biyos::to_index;
 using biyos::to_size;
 using biyos::linalg::Block;
 using biyos::linalg::Hints;
@@ -102,9 +103,11 @@ class Recorder : public LinearSolver
         {
             report.zeros.push_back(zero);
         }
+        report.inertia.zero = to_index(zeros.size());
         if (fills)
         {
-            report.inertia = {.positive = 1, .negative = 1, .zero = 1};
+            report.inertia.positive = 1;
+            report.inertia.negative = 1;
             report.perturbed = 1;
             report.delayed = 1;
             report.rank = 2;
@@ -333,6 +336,7 @@ TEST_F(RoleTest, Cleared)
 {
     Recorder solver;
     solver.fills = true;
+    solver.claim = Report::Claim::Perturbed;
     const Report &report = factored(solver);
     EXPECT_EQ(report.rank, 2);
     solver.fills = false;
@@ -350,6 +354,23 @@ TEST_F(RoleTest, Cleared)
     EXPECT_EQ(report.rank, 0);
     EXPECT_TRUE(report.zeros.empty());
     EXPECT_EQ(report.claim, Report::Claim::None);
+}
+
+TEST_F(RoleTest, Settled)
+{
+    Recorder solver;
+    solver.zeros = {2, 0};
+    solver.fills = true;
+    solver.claim = Report::Claim::Perturbed;
+    const Report &report = factored(solver);
+    EXPECT_EQ(report.zeros, (std::vector<Index>{0, 2}));
+    EXPECT_EQ(report.inertia, (Inertia{.positive = 0, .negative = 0, .zero = 2}));
+    solver.claim = Report::Claim::Exact;
+    EXPECT_EQ(failure([&] { factor(solver, ones(kSize)); }, ErrorKind::Brick),
+              "brick: factor: reported 1 perturbed pivots with an exact claim");
+    Block block(kSize, 1);
+    EXPECT_EQ(refusal([&] { solve(solver, Part::Lower, block); }),
+              "invalid argument: solve: has no factor");
 }
 
 TEST_F(RoleTest, Failed)
