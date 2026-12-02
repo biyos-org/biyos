@@ -1,0 +1,112 @@
+#include "linalg/numeric/split.hpp"
+
+#include "core/numbers.hpp"
+#include "linalg/symbolic/assembly.hpp"
+#include "linalg/symbolic/forest.hpp"
+
+#include <gtest/gtest.h>
+
+#include <span>
+#include <vector>
+
+namespace
+{
+
+using biyos::Index;
+using biyos::linalg::numeric::Split;
+using biyos::linalg::symbolic::kRoot;
+using biyos::linalg::symbolic::Node;
+
+std::vector<Index> listed(std::span<const Index> shelf)
+{
+    return {shelf.begin(), shelf.end()};
+}
+
+std::vector<Node> bush()
+{
+    return {{.start = 0, .stop = 1, .front = 3, .parent = 4},
+            {.start = 1, .stop = 2, .front = 3, .parent = 4},
+            {.start = 2, .stop = 3, .front = 3, .parent = 4},
+            {.start = 3, .stop = 4, .front = 2, .parent = 4},
+            {.start = 4, .stop = 8, .front = 4, .parent = kRoot}};
+}
+
+TEST(SplitTest, Empty)
+{
+    const Split split;
+    EXPECT_EQ(split.tasks(), 0);
+    EXPECT_EQ(split.top(), 0);
+    EXPECT_TRUE(split.shelf(split.top()).empty());
+}
+
+TEST(SplitTest, Small)
+{
+    const std::vector<Node> nodes = bush();
+    const Split split(nodes, 53);
+    EXPECT_EQ(split.tasks(), 0);
+    EXPECT_EQ(listed(split.shelf(split.top())), (std::vector<Index>{0, 1, 2, 3, 4}));
+    for (Index node = 0; node < 5; ++node)
+    {
+        EXPECT_EQ(split.owner(node), split.top());
+    }
+}
+
+TEST(SplitTest, Grouped)
+{
+    const std::vector<Node> nodes = bush();
+    const Split split(nodes, 16);
+    ASSERT_EQ(split.tasks(), 1);
+    EXPECT_EQ(listed(split.shelf(0)), (std::vector<Index>{0, 1}));
+    EXPECT_EQ(listed(split.shelf(split.top())), (std::vector<Index>{2, 3, 4}));
+    EXPECT_EQ(split.owner(0), 0);
+    EXPECT_EQ(split.owner(1), 0);
+    EXPECT_EQ(split.owner(2), split.top());
+    EXPECT_EQ(split.owner(3), split.top());
+}
+
+TEST(SplitTest, Light)
+{
+    const std::vector<Node> nodes = bush();
+    const Split split(nodes, 17);
+    EXPECT_EQ(split.tasks(), 0);
+    EXPECT_EQ(listed(split.shelf(split.top())), (std::vector<Index>{0, 1, 2, 3, 4}));
+}
+
+TEST(SplitTest, Parents)
+{
+    const std::vector<Node> nodes{{.start = 0, .stop = 1, .front = 3, .parent = 1},
+                                  {.start = 1, .stop = 2, .front = 5, .parent = 3},
+                                  {.start = 2, .stop = 3, .front = 3, .parent = 3},
+                                  {.start = 3, .stop = 7, .front = 4, .parent = kRoot}};
+    const Split split(nodes, 8);
+    ASSERT_EQ(split.tasks(), 2);
+    EXPECT_EQ(listed(split.shelf(0)), (std::vector<Index>{0}));
+    EXPECT_EQ(listed(split.shelf(1)), (std::vector<Index>{2}));
+    EXPECT_EQ(listed(split.shelf(split.top())), (std::vector<Index>{1, 3}));
+    EXPECT_EQ(split.owner(1), split.top());
+    EXPECT_EQ(split.owner(2), 1);
+}
+
+TEST(SplitTest, Subtree)
+{
+    const std::vector<Node> nodes{{.start = 0, .stop = 1, .front = 3, .parent = 1},
+                                  {.start = 1, .stop = 2, .front = 3, .parent = 2},
+                                  {.start = 2, .stop = 7, .front = 7, .parent = kRoot}};
+    const Split split(nodes, 16);
+    ASSERT_EQ(split.tasks(), 1);
+    EXPECT_EQ(listed(split.shelf(0)), (std::vector<Index>{0, 1}));
+    EXPECT_EQ(listed(split.shelf(split.top())), (std::vector<Index>{2}));
+}
+
+TEST(SplitTest, Relative)
+{
+    const std::vector<Node> nodes{{.start = 0, .stop = 1, .front = 3, .parent = 2},
+                                  {.start = 1, .stop = 2, .front = 3, .parent = 2},
+                                  {.start = 2, .stop = 102, .front = 100, .parent = kRoot}};
+    const Split split(nodes, 1);
+    ASSERT_EQ(split.tasks(), 1);
+    EXPECT_EQ(listed(split.shelf(0)), (std::vector<Index>{0, 1}));
+    EXPECT_EQ(listed(split.shelf(split.top())), (std::vector<Index>{2}));
+}
+
+}
