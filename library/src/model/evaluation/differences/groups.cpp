@@ -199,7 +199,7 @@ Grouping hessian_groups(std::span<const IndexPair> pairs, std::size_t size)
     const Coloring coloring = star_coloring(entries, size);
     std::vector<Read> reads;
     reads.reserve(coloring.reads.size());
-    for (const auto &read : coloring.reads)
+    for (const biyos::Read &read : coloring.reads)
     {
         const IndexPair &pair = distinct.pairs[to_size(read.part)];
         const Index other = read.row == pair.row ? pair.column : pair.row;

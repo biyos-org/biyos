@@ -54,38 +54,14 @@ Request moved(const Request &request, std::span<const Real> point) noexcept
             .v = {}};
 }
 
-bool values(const Input &input, std::span<const Real> point, std::span<Real> into)
-{
-    return sample(input.checker, input.callback, Part::Function, moved(input.request, point), into);
-}
-
-bool gradients(const Input &input,
-               const Plan &plan,
-               std::span<Real> raw,
-               std::span<const Real> point,
-               std::span<Real> into)
-{
-    if (!sample(input.checker, input.callback, Part::Jacobian, moved(input.request, point), raw))
-    {
-        return false;
-    }
-    std::ranges::fill(into, 0.0);
-    const std::span<const Real> w = input.request.w;
-    for (std::size_t p = 0; p < raw.size(); ++p)
-    {
-        const IndexPair &pair = plan.gradient[p];
-        into[to_size(pair.column)] += w[to_size(pair.row)] * raw[p];
-    }
-    return true;
-}
-
 struct Values
 {
     const Input &input;
 
     bool operator()(std::span<const Real> point, std::span<Real> into) const
     {
-        return values(input, point, into);
+        const Request request = moved(input.request, point);
+        return sample(input.checker, input.callback, Part::Function, request, into);
     }
 };
 
@@ -97,7 +73,19 @@ struct Gradients
 
     bool operator()(std::span<const Real> point, std::span<Real> into) const
     {
-        return gradients(input, plan, raw, point, into);
+        const Request request = moved(input.request, point);
+        if (!sample(input.checker, input.callback, Part::Jacobian, request, raw))
+        {
+            return false;
+        }
+        std::ranges::fill(into, 0.0);
+        const std::span<const Real> w = input.request.w;
+        for (std::size_t p = 0; p < raw.size(); ++p)
+        {
+            const IndexPair &pair = plan.gradient[p];
+            into[to_size(pair.column)] += w[to_size(pair.row)] * raw[p];
+        }
+        return true;
     }
 };
 

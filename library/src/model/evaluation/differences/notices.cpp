@@ -24,25 +24,27 @@ struct Notice
     std::string_view part;
 };
 
+std::string stamp(Event &event, const Notice &notice)
+{
+    event.module = std::string(kModule.text());
+    event.fields.push_back(Field{.name = "callback", .value = text_of(notice.index)});
+    event.fields.push_back(Field{.name = "part", .value = std::string(notice.part)});
+    return "callback " + text_of(notice.index) + ": ";
+}
+
 void describe(Event &event, const Notice &notice, const Grouping &grouping)
 {
     const std::string groups = text_of(grouping.groups.size());
-    event.module = std::string(kModule.text());
-    event.text = "callback " + text_of(notice.index) + ": " + std::string(notice.part) +
-                 " by differences in " + groups + " groups";
-    event.fields.push_back(Field{.name = "callback", .value = text_of(notice.index)});
-    event.fields.push_back(Field{.name = "part", .value = std::string(notice.part)});
+    event.text = stamp(event, notice) + std::string(notice.part) + " by differences in " + groups +
+                 " groups";
     event.fields.push_back(Field{.name = "groups", .value = groups});
     event.fields.push_back(Field{.name = "longest", .value = text_of(grouping.longest)});
 }
 
 void caution(Event &event, const Notice &notice)
 {
-    event.module = std::string(kModule.text());
-    event.text = "callback " + text_of(notice.index) + ": dense " + std::string(notice.part) +
+    event.text = stamp(event, notice) + "dense " + std::string(notice.part) +
                  " by differences over every variable; listing the variables it reads narrows it";
-    event.fields.push_back(Field{.name = "callback", .value = text_of(notice.index)});
-    event.fields.push_back(Field{.name = "part", .value = std::string(notice.part)});
 }
 
 void report(Stream stream, const Callback &callback, const Notice &notice, const Grouping &grouping)
