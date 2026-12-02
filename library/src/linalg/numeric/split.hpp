@@ -24,7 +24,7 @@ class Split
 
   private:
     std::vector<Index> nodes_;
-    std::vector<Offset> starts_{0, 0};
+    std::vector<Index> starts_{0, 0};
     std::vector<Index> owners_;
 };
 
