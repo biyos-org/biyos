@@ -21,6 +21,8 @@ To change one model from several threads, give each thread its own copy ([Copyin
 
 An evaluation shares its work among as many threads as the option [`threads`](#opt-threads) says, 1 by default. Every count gives the same result, bit for bit. Callbacks run on the thread that made the call. While one model evaluates on the environment's threads, an evaluation of another model runs on its calling thread alone.
 
+The `multifrontal` factor of a linear system shares its work among the same threads, with the same guarantee: the factor and its solutions are the same, bit for bit, for every count. Each thread keeps scratch the size of the largest front, so memory grows with the count.
+
 ## Hooks {#sec-threads-hooks}
 
 A hook runs on the thread whose call sent the event. The hooks of an environment run one at a time, so they need no lock among themselves. The hooks of a model also run one at a time, but beside those of other models and of the environment, so data shared with them needs a lock.
