@@ -29,6 +29,7 @@
 #include "linalg/sparse/matrix.hpp"
 #include "refusal.hpp"
 #include "solutions.hpp"
+#include "spy.hpp"
 #include "systems.hpp"
 
 #include <gtest/gtest.h>
@@ -97,6 +98,7 @@ using biyos::test::restored;
 using biyos::test::scaled;
 using biyos::test::sides;
 using biyos::test::SignList;
+using biyos::test::Spy;
 using biyos::test::stored_bits;
 using biyos::test::stored_indices;
 using biyos::test::System;
@@ -312,7 +314,8 @@ std::unique_ptr<LinearSolver> selected(Env &env)
 class MultifrontalTest : public testing::Test
 {
   protected:
-    std::unique_ptr<Multifrontal> made(const Recipe &recipe)
+    std::unique_ptr<Multifrontal> made(const Recipe &recipe,
+                                       std::unique_ptr<Kernel> kernel = std::make_unique<Native>())
     {
         Pivoting::Settings settings = kSettings;
         settings.u = recipe.u;
@@ -321,7 +324,7 @@ class MultifrontalTest : public testing::Test
             Multifrontal::Bricks{.scaling = scaling_of(recipe),
                                  .ordering = ordering_of(recipe),
                                  .pivoting = pivoting_of(recipe),
-                                 .kernel = std::make_unique<Native>()},
+                                 .kernel = std::move(kernel)},
             settings,
             Settings{.nemin = recipe.nemin, .slack = recipe.slack},
             Threads{.pool = pool_, .count = recipe.threads, .grain = recipe.grain});
@@ -777,6 +780,20 @@ TEST_F(MultifrontalTest, Threaded)
         expect_threaded({.amd = false, .nemin = 1, .slack = 0.0, .grain = 1}, a);
         expect_threaded({.ruiz = true, .grain = 1}, a);
         expect_threaded({}, a);
+    }
+}
+
+TEST_F(MultifrontalTest, Faulted)
+{
+    const Matrix a = staggered(kBranches, kBlock, kTail);
+    const auto clean = made({.grain = 1});
+    ASSERT_NE(factored(*clean, a).claim, Report::Claim::None);
+    for (const std::size_t threads : kThreads)
+    {
+        const auto solver = made({.grain = 1, .threads = threads}, std::make_unique<Spy>(true));
+        failure([&] { factored(*solver, a); }, ErrorKind::Internal);
+        ASSERT_NE(factored(*solver, a).claim, Report::Claim::None);
+        EXPECT_EQ(stored_bits(solver->factors()), stored_bits(clean->factors()));
     }
 }
 
