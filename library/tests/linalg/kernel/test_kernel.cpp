@@ -3,9 +3,11 @@
 #include "core/numbers.hpp"
 #include "core/numeric/tolerances.hpp"
 #include "core/options/lookup.hpp"
+#include "core/options/options.hpp"
 #include "draws.hpp"
 #include "environment.hpp"
 #include "linalg/dense/tile.hpp"
+#include "linalg/kernel/blas.hpp"
 #include "linalg/kernel/kernel.hpp"
 #include "linalg/kernel/native.hpp"
 #include "linalg/sparse/block.hpp"
@@ -19,8 +21,10 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <memory>
 #include <span>
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace
@@ -29,8 +33,10 @@ namespace
 using biyos::Env;
 using biyos::Index;
 using biyos::Lookup;
+using biyos::Option;
 using biyos::Real;
 using biyos::Tolerances;
+using biyos::linalg::Blas;
 using biyos::linalg::Block;
 using biyos::linalg::Diagonal;
 using biyos::linalg::Kernel;
@@ -68,6 +74,9 @@ using biyos::test::shuffled;
 constexpr std::uint64_t kSeed = 8;
 constexpr Real kLarge = 1e200;
 constexpr Real kCoupled = 1e300;
+constexpr Index kLMargin = 2;
+constexpr Index kWMargin = 3;
+constexpr Index kBMargin = 3;
 
 struct Product
 {
@@ -83,6 +92,8 @@ constexpr Product kProducts[] = {
     {{3, 2}, 0},
     {{7, 7}, 7},
     {{9, 4}, 6},
+    {{150, 140}, 20},
+    {{128, 128}, 3},
 };
 
 constexpr Product kWide = {{0, 3}, 2};
@@ -114,6 +125,7 @@ constexpr Triangle kTriangles[] = {
     {4, 2, 0},
     {1, 1, 1},
     {7, 7, 3},
+    {40, 36, 3},
 };
 
 constexpr Index kFront = 9;
@@ -134,21 +146,56 @@ using NaiveMove = void (*)(Tile<const Real>, Rows, Tile<Real>);
 using Solve = void (Kernel::*)(Tile<const Real>, Tile<Real>);
 using NaiveSolve = void (*)(Tile<const Real>, Tile<Real>);
 
-class KernelTest : public testing::Test
+struct Subject
+{
+    std::string_view name;
+    std::unique_ptr<Kernel> (*make)();
+    Kernel::Capabilities capabilities;
+    bool exact;
+};
+
+std::unique_ptr<Kernel> make_native()
+{
+    return std::make_unique<Native>();
+}
+
+std::unique_ptr<Kernel> make_blas()
+{
+    return std::make_unique<Blas>(make_native());
+}
+
+const Subject kSubjects[] = {
+    {.name = "native",
+     .make = make_native,
+     .capabilities = {.invariant = true, .repeatable = true},
+     .exact = true},
+    {.name = "blas",
+     .make = make_blas,
+     .capabilities = {.invariant = false, .repeatable = true},
+     .exact = false},
+};
+
+std::string name_of(const testing::TestParamInfo<Subject> &info)
+{
+    return std::string(info.param.name);
+}
+
+class KernelTest : public testing::TestWithParam<Subject>
 {
   protected:
     void expect_product(const Product &product, Multiply multiply, NaiveMultiply naive);
     bool close(Real have, Real want) const { return tolerances_.approx_equal(have, want); }
     void expect_close(const Block &have, const Block &want) const;
+    void expect_match(const Block &have, const Block &want) const;
     void expect_divided(Block tile, const Pivots &pivots, Divide divide, NaiveDivide naive);
     void expect_extended(const std::vector<Index> &map, Index n);
     void expect_moved(const std::vector<Index> &rows, Index n, Index columns);
     void expect_scattered(Rows rows, Index n, Index columns, Move move, NaiveMove naive);
     void expect_solved(const Triangle &triangle, Solve solve, NaiveSolve naive);
 
-    Native native_;
-    Kernel &kernel_ = native_;
-    Engine engine_{kSeed};
+    std::unique_ptr<Kernel> brick = GetParam().make();
+    Kernel &kernel = *brick;
+    Engine engine{kSeed};
 
   private:
     Env env_;
@@ -158,13 +205,13 @@ class KernelTest : public testing::Test
 void KernelTest::expect_product(const Product &product, Multiply multiply, NaiveMultiply naive)
 {
     const Shape shape = product.target;
-    Block target = drawn(engine_, shape);
-    const Block l = drawn(engine_, {shape.rows, product.inner});
-    const Block w = drawn(engine_, {shape.columns, product.inner});
+    Block target = drawn(engine, shape);
+    const Block l = drawn(engine, {shape.rows, product.inner}, kLMargin);
+    const Block w = drawn(engine, {shape.columns, product.inner}, kWMargin);
     Block want = target;
-    naive(inside(want), inside(l), inside(w));
-    (kernel_.*multiply)(inside(target), inside(l), inside(w));
-    expect_same(target, want);
+    naive(inside(want), inside(l, kLMargin), inside(w, kWMargin));
+    (kernel.*multiply)(inside(target), inside(l, kLMargin), inside(w, kWMargin));
+    expect_match(target, want);
 }
 
 void KernelTest::expect_close(const Block &have, const Block &want) const
@@ -177,11 +224,20 @@ void KernelTest::expect_close(const Block &have, const Block &want) const
     }
 }
 
+void KernelTest::expect_match(const Block &have, const Block &want) const
+{
+    if (GetParam().exact)
+    {
+        expect_same(have, want);
+    }
+    expect_close(have, want);
+}
+
 void KernelTest::expect_divided(Block tile, const Pivots &pivots, Divide divide, NaiveDivide naive)
 {
     Block want = tile;
     naive(inside(want), pivots.view());
-    (kernel_.*divide)(inside(tile), pivots.view());
+    (kernel.*divide)(inside(tile), pivots.view());
     if (ones_only(pivots.sizes))
     {
         expect_same(tile, want);
@@ -192,21 +248,21 @@ void KernelTest::expect_divided(Block tile, const Pivots &pivots, Divide divide,
 void KernelTest::expect_extended(const std::vector<Index> &map, Index n)
 {
     const Index c = static_cast<Index>(map.size());
-    const Block child = drawn(engine_, {c, c});
-    Block parent = drawn(engine_, {n, n});
+    const Block child = drawn(engine, {c, c});
+    Block parent = drawn(engine, {n, n});
     Block want = parent;
     naive_extend(inside(child), map, inside(want));
-    kernel_.extend_add(inside(child), map, inside(parent));
+    kernel.extend_add(inside(child), map, inside(parent));
     expect_same(parent, want);
 }
 
 void KernelTest::expect_moved(const std::vector<Index> &rows, Index n, Index columns)
 {
-    const Block from = drawn(engine_, {n, columns});
-    Block gathered = drawn(engine_, {static_cast<Index>(rows.size()), columns});
+    const Block from = drawn(engine, {n, columns});
+    Block gathered = drawn(engine, {static_cast<Index>(rows.size()), columns});
     Block want = gathered;
     naive_gather(inside(from), rows, inside(want));
-    kernel_.gather(inside(from), rows, inside(gathered));
+    kernel.gather(inside(from), rows, inside(gathered));
     expect_same(gathered, want);
     expect_scattered(rows, n, columns, &Kernel::scatter, naive_scatter);
     expect_scattered(rows, n, columns, &Kernel::scatter_add, naive_scatter_add);
@@ -214,47 +270,37 @@ void KernelTest::expect_moved(const std::vector<Index> &rows, Index n, Index col
 
 void KernelTest::expect_scattered(Rows rows, Index n, Index columns, Move move, NaiveMove naive)
 {
-    const Block from = drawn(engine_, {static_cast<Index>(rows.size()), columns});
-    Block to = drawn(engine_, {n, columns});
+    const Block from = drawn(engine, {static_cast<Index>(rows.size()), columns});
+    Block to = drawn(engine, {n, columns});
     Block want = to;
     naive(inside(from), rows, inside(want));
-    (kernel_.*move)(inside(from), rows, inside(to));
+    (kernel.*move)(inside(from), rows, inside(to));
     expect_same(to, want);
 }
 
 void KernelTest::expect_solved(const Triangle &triangle, Solve solve, NaiveSolve naive)
 {
-    const Block l = drawn(engine_, {triangle.rows, triangle.pivots});
-    Block b = drawn(engine_, {triangle.rows, triangle.columns});
+    const Block l = drawn(engine, {triangle.rows, triangle.pivots}, kLMargin);
+    Block b = drawn(engine, {triangle.rows, triangle.columns}, kBMargin);
     Block want = b;
-    naive(inside(l), inside(want));
-    (kernel_.*solve)(inside(l), inside(b));
-    expect_same(b, want);
+    naive(inside(l, kLMargin), inside(want, kBMargin));
+    (kernel.*solve)(inside(l, kLMargin), inside(b, kBMargin));
+    expect_match(b, want);
 }
 
 }
 
-TEST_F(KernelTest, Capabilities)
+INSTANTIATE_TEST_SUITE_P(Brick, KernelTest, testing::ValuesIn(kSubjects), name_of);
+
+TEST_P(KernelTest, Capabilities)
 {
-    const Kernel::Capabilities capabilities = kernel_.capabilities();
-    EXPECT_TRUE(capabilities.invariant);
-    EXPECT_TRUE(capabilities.repeatable);
+    const Kernel::Capabilities have = kernel.capabilities();
+    const Kernel::Capabilities want = GetParam().capabilities;
+    EXPECT_EQ(have.invariant, want.invariant);
+    EXPECT_EQ(have.repeatable, want.repeatable);
 }
 
-TEST_F(KernelTest, Listed)
-{
-    EXPECT_EQ((registered<Kernel, linalg_env>()), (std::vector<std::string>{"native"}));
-}
-
-TEST_F(KernelTest, Selected)
-{
-    const auto env = linalg_env();
-    EXPECT_TRUE(env->registry().options<Kernel>("native").empty());
-    const auto brick = env->registry().select<Kernel>(Lookup(env->options()));
-    EXPECT_NE(dynamic_cast<Native *>(brick.get()), nullptr);
-}
-
-TEST_F(KernelTest, Update)
+TEST_P(KernelTest, Update)
 {
     for (const Product &product : kProducts)
     {
@@ -263,7 +309,7 @@ TEST_F(KernelTest, Update)
     expect_product(kWide, &Kernel::update, naive_update);
 }
 
-TEST_F(KernelTest, Schur)
+TEST_P(KernelTest, Schur)
 {
     for (const Product &product : kProducts)
     {
@@ -271,7 +317,7 @@ TEST_F(KernelTest, Schur)
     }
 }
 
-TEST_F(KernelTest, UpdateRefused)
+TEST_P(KernelTest, UpdateRefused)
 {
     Block target(3, 2);
     Block l(3, 4);
@@ -279,54 +325,54 @@ TEST_F(KernelTest, UpdateRefused)
     Block short_l(2, 4);
     Block short_w(3, 4);
     Block thin_w(2, 3);
-    EXPECT_EQ(refusal([&] { kernel_.update(tile_of(target), tile_of(short_l), tile_of(w)); }),
+    EXPECT_EQ(refusal([&] { kernel.update(tile_of(target), tile_of(short_l), tile_of(w)); }),
               "invalid argument: kernel: update: l rows are 2, not 3");
-    EXPECT_EQ(refusal([&] { kernel_.update(tile_of(target), tile_of(l), tile_of(short_w)); }),
+    EXPECT_EQ(refusal([&] { kernel.update(tile_of(target), tile_of(l), tile_of(short_w)); }),
               "invalid argument: kernel: update: w rows are 3, not 2");
-    EXPECT_EQ(refusal([&] { kernel_.update(tile_of(target), tile_of(l), tile_of(thin_w)); }),
+    EXPECT_EQ(refusal([&] { kernel.update(tile_of(target), tile_of(l), tile_of(thin_w)); }),
               "invalid argument: kernel: update: w columns are 3, not 4");
 }
 
-TEST_F(KernelTest, SchurRefused)
+TEST_P(KernelTest, SchurRefused)
 {
     Block wide(2, 3);
     Block l(2, 1);
     Block w(3, 1);
     Block square(3, 3);
     Block short_l(2, 1);
-    EXPECT_EQ(refusal([&] { kernel_.schur(tile_of(wide), tile_of(l), tile_of(w)); }),
+    EXPECT_EQ(refusal([&] { kernel.schur(tile_of(wide), tile_of(l), tile_of(w)); }),
               "invalid argument: kernel: schur: target rows are 2, below 3");
-    EXPECT_EQ(refusal([&] { kernel_.schur(tile_of(square), tile_of(short_l), tile_of(w)); }),
+    EXPECT_EQ(refusal([&] { kernel.schur(tile_of(square), tile_of(short_l), tile_of(w)); }),
               "invalid argument: kernel: schur: l rows are 2, not 3");
 }
 
-TEST_F(KernelTest, DivideRows)
+TEST_P(KernelTest, DivideRows)
 {
     for (const std::vector<Index> &sizes : kSizes)
     {
         for (const Index count : kCounts)
         {
-            const Pivots pivots = pivots_of(engine_, sizes);
-            const Block tile = drawn(engine_, {count, order_of(sizes)});
+            const Pivots pivots = pivots_of(engine, sizes);
+            const Block tile = drawn(engine, {count, order_of(sizes)});
             expect_divided(tile, pivots, &Kernel::divide_rows, naive_rows);
         }
     }
 }
 
-TEST_F(KernelTest, DivideColumns)
+TEST_P(KernelTest, DivideColumns)
 {
     for (const std::vector<Index> &sizes : kSizes)
     {
         for (const Index count : kCounts)
         {
-            const Pivots pivots = pivots_of(engine_, sizes);
-            const Block tile = drawn(engine_, {order_of(sizes), count});
+            const Pivots pivots = pivots_of(engine, sizes);
+            const Block tile = drawn(engine, {order_of(sizes), count});
             expect_divided(tile, pivots, &Kernel::divide_columns, naive_columns);
         }
     }
 }
 
-TEST_F(KernelTest, LargePivot)
+TEST_P(KernelTest, LargePivot)
 {
     const std::vector<Real> main = {kLarge, kLarge};
     const std::vector<Real> below = {kCoupled, 0.0};
@@ -337,13 +383,13 @@ TEST_F(KernelTest, LargePivot)
     tile.at(0, 1) = 3.0;
     Block plain = tile;
     naive_rows(tile_of(plain), d);
-    kernel_.divide_rows(tile_of(tile), d);
+    kernel.divide_rows(tile_of(tile), d);
     EXPECT_FALSE(std::isfinite(plain.at(0, 0)));
     EXPECT_TRUE(close(tile.at(0, 0) * kCoupled, 3.0));
     EXPECT_TRUE(close(tile.at(0, 1) * kCoupled, 2.0));
 }
 
-TEST_F(KernelTest, DivideRefused)
+TEST_P(KernelTest, DivideRefused)
 {
     Block tile(2, 3);
     const std::vector<Real> three = {1.0, 2.0, 3.0};
@@ -354,7 +400,7 @@ TEST_F(KernelTest, DivideRefused)
     const std::vector<Index> negative = {-1, 2, 2};
     const std::vector<Index> long_sizes = {2, 2};
     const std::vector<Index> short_sizes = {1, 1};
-    const auto divide = [&](const Diagonal &d) { kernel_.divide_rows(tile_of(tile), d); };
+    const auto divide = [&](const Diagonal &d) { kernel.divide_rows(tile_of(tile), d); };
     EXPECT_EQ(refusal([&] { divide({.main = two, .below = three, .sizes = ones}); }),
               "invalid argument: kernel: divide_rows: diagonal entries are 2, not 3");
     EXPECT_EQ(refusal([&] { divide({.main = three, .below = two, .sizes = ones}); }),
@@ -372,21 +418,21 @@ TEST_F(KernelTest, DivideRefused)
     const Diagonal pair = {.main = two,
                            .below = two,
                            .sizes = std::span<const Index>(ones).first(1)};
-    EXPECT_EQ(refusal([&] { kernel_.divide_columns(tile_of(tile), pair); }),
+    EXPECT_EQ(refusal([&] { kernel.divide_columns(tile_of(tile), pair); }),
               "invalid argument: kernel: divide_columns: pivot sizes are 1, not 2");
 }
 
-TEST_F(KernelTest, ExtendAdd)
+TEST_P(KernelTest, ExtendAdd)
 {
     expect_extended({4, 1, 5}, 6);
     expect_extended({0, 2}, 3);
     expect_extended({}, 4);
     expect_extended({}, 0);
     expect_extended({2}, 3);
-    expect_extended(shuffled(engine_, 7), 7);
+    expect_extended(shuffled(engine, 7), 7);
 }
 
-TEST_F(KernelTest, ExtendRefused)
+TEST_P(KernelTest, ExtendRefused)
 {
     Block child(2, 2);
     Block wide(2, 3);
@@ -396,29 +442,29 @@ TEST_F(KernelTest, ExtendRefused)
     const std::vector<Index> outside = {1, 4};
     const std::vector<Index> negative = {-1, 0};
     const std::vector<Index> single = {1};
-    EXPECT_EQ(refusal([&] { kernel_.extend_add(tile_of(wide), map, tile_of(parent)); }),
+    EXPECT_EQ(refusal([&] { kernel.extend_add(tile_of(wide), map, tile_of(parent)); }),
               "invalid argument: kernel: extend_add: child columns are 3, not 2");
-    EXPECT_EQ(refusal([&] { kernel_.extend_add(tile_of(child), map, tile_of(flat)); }),
+    EXPECT_EQ(refusal([&] { kernel.extend_add(tile_of(child), map, tile_of(flat)); }),
               "invalid argument: kernel: extend_add: parent columns are 3, not 4");
-    EXPECT_EQ(refusal([&] { kernel_.extend_add(tile_of(child), single, tile_of(parent)); }),
+    EXPECT_EQ(refusal([&] { kernel.extend_add(tile_of(child), single, tile_of(parent)); }),
               "invalid argument: kernel: extend_add: map entries are 1, not 2");
-    EXPECT_EQ(refusal([&] { kernel_.extend_add(tile_of(child), outside, tile_of(parent)); }),
+    EXPECT_EQ(refusal([&] { kernel.extend_add(tile_of(child), outside, tile_of(parent)); }),
               "invalid argument: kernel: extend_add: row 4 is outside 4 rows");
-    EXPECT_EQ(refusal([&] { kernel_.extend_add(tile_of(child), negative, tile_of(parent)); }),
+    EXPECT_EQ(refusal([&] { kernel.extend_add(tile_of(child), negative, tile_of(parent)); }),
               "invalid argument: kernel: extend_add: row -1 is outside 4 rows");
 }
 
-TEST_F(KernelTest, GatherScatter)
+TEST_P(KernelTest, GatherScatter)
 {
     expect_moved({3, 0, 4}, 5, 3);
     expect_moved({2, 0, 2}, 3, 2);
     expect_moved({1}, 2, 1);
     expect_moved({}, 3, 2);
     expect_moved({2, 0}, 3, 0);
-    expect_moved(shuffled(engine_, 6), 6, 4);
+    expect_moved(shuffled(engine, 6), 6, 4);
 }
 
-TEST_F(KernelTest, AddOrder)
+TEST_P(KernelTest, AddOrder)
 {
     Block from(2, 1);
     from.at(0, 0) = -1.0;
@@ -428,11 +474,11 @@ TEST_F(KernelTest, AddOrder)
     Block want = to;
     const std::vector<Index> rows = {0, 0};
     naive_scatter_add(tile_of(from), rows, tile_of(want));
-    kernel_.scatter_add(tile_of(from), rows, tile_of(to));
+    kernel.scatter_add(tile_of(from), rows, tile_of(to));
     expect_same(to, want);
 }
 
-TEST_F(KernelTest, MoveRefused)
+TEST_P(KernelTest, MoveRefused)
 {
     Block tall(5, 2);
     Block short_block(2, 2);
@@ -441,33 +487,33 @@ TEST_F(KernelTest, MoveRefused)
     const std::vector<Index> outside = {4, 5};
     const std::vector<Index> negative = {0, -1};
     const std::vector<Index> single = {1};
-    EXPECT_EQ(refusal([&] { kernel_.gather(tile_of(tall), single, tile_of(short_block)); }),
+    EXPECT_EQ(refusal([&] { kernel.gather(tile_of(tall), single, tile_of(short_block)); }),
               "invalid argument: kernel: gather: rows are 1, not 2");
-    EXPECT_EQ(refusal([&] { kernel_.gather(tile_of(tall), rows, tile_of(wide)); }),
+    EXPECT_EQ(refusal([&] { kernel.gather(tile_of(tall), rows, tile_of(wide)); }),
               "invalid argument: kernel: gather: to columns are 3, not 2");
-    EXPECT_EQ(refusal([&] { kernel_.gather(tile_of(tall), outside, tile_of(short_block)); }),
+    EXPECT_EQ(refusal([&] { kernel.gather(tile_of(tall), outside, tile_of(short_block)); }),
               "invalid argument: kernel: gather: row 5 is outside 5 rows");
-    EXPECT_EQ(refusal([&] { kernel_.gather(tile_of(tall), negative, tile_of(short_block)); }),
+    EXPECT_EQ(refusal([&] { kernel.gather(tile_of(tall), negative, tile_of(short_block)); }),
               "invalid argument: kernel: gather: row -1 is outside 5 rows");
-    EXPECT_EQ(refusal([&] { kernel_.scatter(tile_of(short_block), single, tile_of(tall)); }),
+    EXPECT_EQ(refusal([&] { kernel.scatter(tile_of(short_block), single, tile_of(tall)); }),
               "invalid argument: kernel: scatter: rows are 1, not 2");
-    EXPECT_EQ(refusal([&] { kernel_.scatter(tile_of(wide), rows, tile_of(tall)); }),
+    EXPECT_EQ(refusal([&] { kernel.scatter(tile_of(wide), rows, tile_of(tall)); }),
               "invalid argument: kernel: scatter: to columns are 2, not 3");
-    EXPECT_EQ(refusal([&] { kernel_.scatter(tile_of(short_block), outside, tile_of(tall)); }),
+    EXPECT_EQ(refusal([&] { kernel.scatter(tile_of(short_block), outside, tile_of(tall)); }),
               "invalid argument: kernel: scatter: row 5 is outside 5 rows");
-    EXPECT_EQ(refusal([&] { kernel_.scatter(tile_of(short_block), negative, tile_of(tall)); }),
+    EXPECT_EQ(refusal([&] { kernel.scatter(tile_of(short_block), negative, tile_of(tall)); }),
               "invalid argument: kernel: scatter: row -1 is outside 5 rows");
-    EXPECT_EQ(refusal([&] { kernel_.scatter_add(tile_of(short_block), single, tile_of(tall)); }),
+    EXPECT_EQ(refusal([&] { kernel.scatter_add(tile_of(short_block), single, tile_of(tall)); }),
               "invalid argument: kernel: scatter_add: rows are 1, not 2");
-    EXPECT_EQ(refusal([&] { kernel_.scatter_add(tile_of(wide), rows, tile_of(tall)); }),
+    EXPECT_EQ(refusal([&] { kernel.scatter_add(tile_of(wide), rows, tile_of(tall)); }),
               "invalid argument: kernel: scatter_add: to columns are 2, not 3");
-    EXPECT_EQ(refusal([&] { kernel_.scatter_add(tile_of(short_block), outside, tile_of(tall)); }),
+    EXPECT_EQ(refusal([&] { kernel.scatter_add(tile_of(short_block), outside, tile_of(tall)); }),
               "invalid argument: kernel: scatter_add: row 5 is outside 5 rows");
-    EXPECT_EQ(refusal([&] { kernel_.scatter_add(tile_of(short_block), negative, tile_of(tall)); }),
+    EXPECT_EQ(refusal([&] { kernel.scatter_add(tile_of(short_block), negative, tile_of(tall)); }),
               "invalid argument: kernel: scatter_add: row -1 is outside 5 rows");
 }
 
-TEST_F(KernelTest, Forward)
+TEST_P(KernelTest, Forward)
 {
     for (const Triangle &triangle : kTriangles)
     {
@@ -475,7 +521,7 @@ TEST_F(KernelTest, Forward)
     }
 }
 
-TEST_F(KernelTest, Backward)
+TEST_P(KernelTest, Backward)
 {
     for (const Triangle &triangle : kTriangles)
     {
@@ -483,26 +529,26 @@ TEST_F(KernelTest, Backward)
     }
 }
 
-TEST_F(KernelTest, SolveRefused)
+TEST_P(KernelTest, SolveRefused)
 {
     Block wide(2, 3);
     Block l(4, 2);
     Block b(3, 1);
-    EXPECT_EQ(refusal([&] { kernel_.forward(tile_of(wide), tile_of(b)); }),
+    EXPECT_EQ(refusal([&] { kernel.forward(tile_of(wide), tile_of(b)); }),
               "invalid argument: kernel: forward: l rows are 2, below 3");
-    EXPECT_EQ(refusal([&] { kernel_.forward(tile_of(l), tile_of(b)); }),
+    EXPECT_EQ(refusal([&] { kernel.forward(tile_of(l), tile_of(b)); }),
               "invalid argument: kernel: forward: b rows are 3, not 4");
-    EXPECT_EQ(refusal([&] { kernel_.backward(tile_of(wide), tile_of(b)); }),
+    EXPECT_EQ(refusal([&] { kernel.backward(tile_of(wide), tile_of(b)); }),
               "invalid argument: kernel: backward: l rows are 2, below 3");
-    EXPECT_EQ(refusal([&] { kernel_.backward(tile_of(l), tile_of(b)); }),
+    EXPECT_EQ(refusal([&] { kernel.backward(tile_of(l), tile_of(b)); }),
               "invalid argument: kernel: backward: b rows are 3, not 4");
 }
 
-TEST_F(KernelTest, Eliminate)
+TEST_P(KernelTest, Eliminate)
 {
-    const Pivots pivots = pivots_of(engine_, kFrontSizes);
-    const Block packed = packed_of(engine_, pivots, kFront);
-    Block a = drawn(engine_, {kFront, kFront});
+    const Pivots pivots = pivots_of(engine, kFrontSizes);
+    const Block packed = packed_of(engine, pivots, kFront);
+    Block a = drawn(engine, {kFront, kFront});
     assemble(inside(packed), pivots.view(), inside(a));
     const Block original = a;
     Block want = a;
@@ -513,27 +559,27 @@ TEST_F(KernelTest, Eliminate)
             inside(want).at(i, j) = inside(packed).at(i, j);
         }
     }
-    const Pivots found = eliminate(kernel_, inside(a), kFrontSizes);
+    const Pivots found = eliminate(kernel, inside(a), kFrontSizes);
     expect_close(a, want);
     Block rebuilt = a;
     assemble(inside(a), found.view(), inside(rebuilt));
     expect_close(rebuilt, original);
 }
 
-TEST_F(KernelTest, Solve)
+TEST_P(KernelTest, Solve)
 {
-    const Pivots pivots = pivots_of(engine_, kSolveSizes);
+    const Pivots pivots = pivots_of(engine, kSolveSizes);
     const Index p = order_of(kSolveSizes);
-    const Block packed = packed_of(engine_, pivots, p);
-    Block a = drawn(engine_, {p, p});
+    const Block packed = packed_of(engine, pivots, p);
+    Block a = drawn(engine, {p, p});
     assemble(inside(packed), pivots.view(), inside(a));
     const Block original = a;
-    const Pivots found = eliminate(kernel_, inside(a), kSolveSizes);
-    const Block b = drawn(engine_, {p, kSolved});
+    const Pivots found = eliminate(kernel, inside(a), kSolveSizes);
+    const Block b = drawn(engine, {p, kSolved});
     Block x = b;
-    kernel_.forward(inside(a), inside(x));
-    kernel_.divide_columns(inside(x), found.view());
-    kernel_.backward(inside(a), inside(x));
+    kernel.forward(inside(a), inside(x));
+    kernel.divide_columns(inside(x), found.view());
+    kernel.backward(inside(a), inside(x));
     for (Index c = 0; c < kSolved; ++c)
     {
         for (Index i = 0; i < p; ++i)
@@ -546,4 +592,32 @@ TEST_F(KernelTest, Solve)
             EXPECT_TRUE(close(sum, inside(b).at(i, c))) << i << ", " << c;
         }
     }
+}
+
+TEST(KernelRegistryTest, Listed)
+{
+    EXPECT_EQ((registered<Kernel, linalg_env>()), (std::vector<std::string>{"native", "blas"}));
+}
+
+TEST(KernelRegistryTest, Selected)
+{
+    const auto env = linalg_env();
+    EXPECT_TRUE(env->registry().options<Kernel>("native").empty());
+    const auto brick = env->registry().select<Kernel>(Lookup(env->options()));
+    EXPECT_NE(dynamic_cast<Native *>(brick.get()), nullptr);
+}
+
+TEST(KernelRegistryTest, SelectedBlas)
+{
+    const auto env = linalg_env();
+    env->options().set_string(Option::LinalgKernel, "blas");
+    EXPECT_TRUE(env->registry().options<Kernel>("blas").empty());
+    const auto brick = env->registry().select<Kernel>(Lookup(env->options()));
+    EXPECT_NE(dynamic_cast<Blas *>(brick.get()), nullptr);
+}
+
+TEST(BlasTest, NoNative)
+{
+    EXPECT_EQ(refusal([] { Blas blas(nullptr); }),
+              "invalid argument: kernel: blas: no native kernel");
 }

@@ -45,6 +45,17 @@ class Kernel : public Brick
     void scatter(Tile<const Real> from, Rows rows, Tile<Real> to);
     void scatter_add(Tile<const Real> from, Rows rows, Tile<Real> to);
 
+  protected:
+    struct Unchecked
+    {
+        static void divide_rows(Kernel &kernel, Tile<Real> tile, const Diagonal &d);
+        static void divide_columns(Kernel &kernel, Tile<Real> tile, const Diagonal &d);
+        static void extend_add(Kernel &kernel, Tile<const Real> child, Rows map, Tile<Real> parent);
+        static void gather(Kernel &kernel, Tile<const Real> from, Rows rows, Tile<Real> to);
+        static void scatter(Kernel &kernel, Tile<const Real> from, Rows rows, Tile<Real> to);
+        static void scatter_add(Kernel &kernel, Tile<const Real> from, Rows rows, Tile<Real> to);
+    };
+
   private:
     virtual void do_update(Tile<Real> target, Tile<const Real> l, Tile<const Real> w) = 0;
     virtual void do_schur(Tile<Real> target, Tile<const Real> l, Tile<const Real> w) = 0;

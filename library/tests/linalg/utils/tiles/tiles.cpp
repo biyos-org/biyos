@@ -23,7 +23,6 @@ using linalg::Shape;
 using linalg::Tile;
 using linalg::tile_of;
 
-constexpr Index kMargin = 1;
 constexpr int kMantissa = 52;
 constexpr int kDropped = 11;
 constexpr Real kPivot = 1.5;
@@ -40,9 +39,9 @@ Real spread(Engine &engine, Real centre)
     return signed_draw(engine, centre + kSpread * uniform(engine));
 }
 
-template <typename T> Tile<T> inner(Tile<T> tile)
+template <typename T> Tile<T> inner(Tile<T> tile, Index margin)
 {
-    return tile.part(kMargin, kMargin, {tile.rows() - 2 * kMargin, tile.columns() - 2 * kMargin});
+    return tile.part(margin, margin, {tile.rows() - 2 * margin, tile.columns() - 2 * margin});
 }
 
 }
@@ -90,9 +89,9 @@ Index order_of(const std::vector<Index> &sizes)
     return p;
 }
 
-Block drawn(Engine &engine, Shape shape)
+Block drawn(Engine &engine, Shape shape, Index margin)
 {
-    Block block(shape.rows + 2 * kMargin, shape.columns + 2 * kMargin);
+    Block block(shape.rows + 2 * margin, shape.columns + 2 * margin);
     for (Real &value : block.values())
     {
         value = uniform(engine);
@@ -100,14 +99,14 @@ Block drawn(Engine &engine, Shape shape)
     return block;
 }
 
-Tile<Real> inside(Block &block)
+Tile<Real> inside(Block &block, Index margin)
 {
-    return inner(tile_of(block));
+    return inner(tile_of(block), margin);
 }
 
-Tile<const Real> inside(const Block &block)
+Tile<const Real> inside(const Block &block, Index margin)
 {
-    return inner(tile_of(block));
+    return inner(tile_of(block), margin);
 }
 
 void expect_same(const Block &have, const Block &want)
