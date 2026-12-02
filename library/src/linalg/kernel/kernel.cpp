@@ -160,6 +160,32 @@ void Kernel::scatter_add(Tile<const Real> from, Rows rows, Tile<Real> to)
     do_scatter_add(from, rows, to);
 }
 
+void Kernel::Unchecked::update(Kernel &kernel,
+                               Tile<Real> target,
+                               Tile<const Real> l,
+                               Tile<const Real> w)
+{
+    kernel.do_update(target, l, w);
+}
+
+void Kernel::Unchecked::schur(Kernel &kernel,
+                              Tile<Real> target,
+                              Tile<const Real> l,
+                              Tile<const Real> w)
+{
+    kernel.do_schur(target, l, w);
+}
+
+void Kernel::Unchecked::forward(Kernel &kernel, Tile<const Real> l, Tile<Real> b)
+{
+    kernel.do_forward(l, b);
+}
+
+void Kernel::Unchecked::backward(Kernel &kernel, Tile<const Real> l, Tile<Real> b)
+{
+    kernel.do_backward(l, b);
+}
+
 void Kernel::Unchecked::divide_rows(Kernel &kernel, Tile<Real> tile, const Diagonal &d)
 {
     kernel.do_divide_rows(tile, d);

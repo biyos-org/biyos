@@ -48,6 +48,16 @@ class Kernel : public Brick
   protected:
     struct Unchecked
     {
+        static void update(Kernel &kernel,
+                           Tile<Real> target,
+                           Tile<const Real> l,
+                           Tile<const Real> w);
+        static void schur(Kernel &kernel,
+                          Tile<Real> target,
+                          Tile<const Real> l,
+                          Tile<const Real> w);
+        static void forward(Kernel &kernel, Tile<const Real> l, Tile<Real> b);
+        static void backward(Kernel &kernel, Tile<const Real> l, Tile<Real> b);
         static void divide_rows(Kernel &kernel, Tile<Real> tile, const Diagonal &d);
         static void divide_columns(Kernel &kernel, Tile<Real> tile, const Diagonal &d);
         static void extend_add(Kernel &kernel, Tile<const Real> child, Rows map, Tile<Real> parent);
