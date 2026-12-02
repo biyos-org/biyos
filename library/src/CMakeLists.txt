@@ -299,5 +299,6 @@ find_package(Threads REQUIRED)
 target_link_libraries(biyos_internal PUBLIC Threads::Threads)
 
 set(BLA_SIZEOF_INTEGER 4)
+find_package(BLAS REQUIRED)
 find_package(LAPACK REQUIRED)
-target_link_libraries(biyos_internal PUBLIC LAPACK::LAPACK)
+target_link_libraries(biyos_internal PUBLIC LAPACK::LAPACK BLAS::BLAS)
