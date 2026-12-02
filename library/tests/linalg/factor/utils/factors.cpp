@@ -7,7 +7,9 @@
 #include "linalg/sparse/block.hpp"
 
 #include <algorithm>
+#include <bit>
 #include <cstddef>
+#include <cstdint>
 #include <span>
 #include <vector>
 
@@ -91,6 +93,27 @@ Real product(const Block &l, const Block &d, Index i, Index j)
     return sum;
 }
 
+void add_bits(std::vector<std::uint64_t> &bits, std::span<const Real> values)
+{
+    for (const Real value : values)
+    {
+        bits.push_back(std::bit_cast<std::uint64_t>(value));
+    }
+}
+
+void add_factor(std::vector<std::uint64_t> &bits, const Store &store, Index node)
+{
+    const Panel &panel = store.panel(node);
+    const Tile<const Real> factor = store.factor(node);
+    for (Index k = 0; k < panel.count; ++k)
+    {
+        for (Index i = k + 1; i < panel.front; ++i)
+        {
+            bits.push_back(std::bit_cast<std::uint64_t>(factor.at(i, k)));
+        }
+    }
+}
+
 }
 
 Block restored(const Store &store)
@@ -109,6 +132,35 @@ Block restored(const Store &store)
         }
     }
     return result;
+}
+
+std::vector<std::uint64_t> stored_bits(const Store &store)
+{
+    const Diagonal d = store.diagonal();
+    std::vector<std::uint64_t> bits;
+    add_bits(bits, d.main);
+    add_bits(bits, d.below);
+    for (Index node = 0; node < store.nodes(); ++node)
+    {
+        add_factor(bits, store, node);
+    }
+    return bits;
+}
+
+std::vector<Index> stored_indices(const Store &store)
+{
+    const Diagonal d = store.diagonal();
+    std::vector<Index> indices(store.order().begin(), store.order().end());
+    indices.insert(indices.end(), d.sizes.begin(), d.sizes.end());
+    for (Index node = 0; node < store.nodes(); ++node)
+    {
+        const Panel &panel = store.panel(node);
+        indices.push_back(panel.position);
+        indices.push_back(panel.count);
+        const std::span<const Index> rows = store.rows(node);
+        indices.insert(indices.end(), rows.begin(), rows.end());
+    }
+    return indices;
 }
 
 Block scaled(const Block &dense, std::span<const Real> scale)

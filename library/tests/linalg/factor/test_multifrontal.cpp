@@ -97,6 +97,8 @@ using biyos::test::restored;
 using biyos::test::scaled;
 using biyos::test::sides;
 using biyos::test::SignList;
+using biyos::test::stored_bits;
+using biyos::test::stored_indices;
 using biyos::test::System;
 
 constexpr Real kLarge = 0x1p1023;
@@ -110,6 +112,10 @@ constexpr Index kWidth = 6;
 constexpr Index kTail = 60;
 constexpr std::size_t kStackField = 2;
 constexpr std::size_t kPool = 8;
+constexpr std::size_t kThreads[] = {2, 8};
+constexpr Index kBranches = 64;
+constexpr Index kBlock = 40;
+constexpr Index kBroad = 300;
 
 struct Recipe
 {
@@ -384,7 +390,8 @@ class MultifrontalTest : public testing::Test
         EXPECT_EQ(copy.inertia, report.inertia);
         EXPECT_EQ(copy.delayed, report.delayed);
         EXPECT_EQ(copy.zeros, report.zeros);
-        EXPECT_EQ(bits_of(restored(twin->factors())), bits_of(restored(solver->factors())));
+        EXPECT_EQ(stored_indices(twin->factors()), stored_indices(solver->factors()));
+        EXPECT_EQ(stored_bits(twin->factors()), stored_bits(solver->factors()));
         if (report.inertia.zero > 0)
         {
             return;
@@ -398,6 +405,16 @@ class MultifrontalTest : public testing::Test
         Recipe shelved = recipe;
         shelved.grain = 1;
         expect_same(recipe, shelved, a, hints);
+    }
+
+    void expect_threaded(const Recipe &recipe, const Matrix &a)
+    {
+        for (const std::size_t threads : kThreads)
+        {
+            Recipe threaded = recipe;
+            threaded.threads = threads;
+            expect_same(recipe, threaded, a, {});
+        }
     }
 
     int record()
@@ -736,8 +753,6 @@ TEST_F(MultifrontalTest, Composed)
 
 TEST_F(MultifrontalTest, Shelved)
 {
-    constexpr Index kBranches = 64;
-    constexpr Index kBlock = 40;
     const Matrix systems[] = {early(kBranches, kBlock, kTail),
                               paired(kBranches, kBlock, kTail),
                               staggered(kBranches, kBlock, kTail)};
@@ -748,6 +763,20 @@ TEST_F(MultifrontalTest, Shelved)
             expect_shelved({.amd = false, .nemin = nemin, .slack = 0.0}, a);
             expect_shelved({.ruiz = true, .nemin = nemin}, a);
         }
+    }
+}
+
+TEST_F(MultifrontalTest, Threaded)
+{
+    const Matrix systems[] = {early(kBranches, kBlock, kTail),
+                              paired(kBranches, kBlock, kTail),
+                              staggered(kBranches, kBlock, kTail),
+                              staggered(kBranches, kBroad, kTail)};
+    for (const Matrix &a : systems)
+    {
+        expect_threaded({.amd = false, .nemin = 1, .slack = 0.0, .grain = 1}, a);
+        expect_threaded({.ruiz = true, .grain = 1}, a);
+        expect_threaded({}, a);
     }
 }
 
