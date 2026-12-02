@@ -279,6 +279,35 @@ Matrix twigs(Index leaves, Index width, Index stem)
     return assemble(root + stem, entries);
 }
 
+Matrix overflowing(Index leaves, Index stem)
+{
+    const Index root = leaves + 2;
+    std::vector<Entry> entries = block_at(root, stem, 0);
+    entries.insert(entries.end(),
+                   {{0, 0, kLarge}, {1, 0, kLarge}, {1, 1, -kLarge}, {root + stem - 1, 1, 1.0}});
+    for (Index i = 2; i < root; ++i)
+    {
+        entries.push_back({i, i, 1.0});
+        entries.push_back({root + i % stem, i, 1.0});
+    }
+    return assemble(root + stem, entries);
+}
+
+Matrix nested(Index branches, Index stem)
+{
+    const Index root = 2 * branches;
+    std::vector<Entry> entries = block_at(root, stem, 0);
+    for (Index leaf = 0; leaf < root; leaf += 2)
+    {
+        entries.insert(entries.end(),
+                       {{leaf, leaf, 0.0},
+                        {leaf + 1, leaf, 1.0},
+                        {leaf + 1, leaf + 1, 1.0},
+                        {root + leaf % stem, leaf + 1, 1.0}});
+    }
+    return assemble(root + stem, entries);
+}
+
 SignList signs_of(const Block &dense)
 {
     return biyos::test::signs_of(dense, dense.rows());
@@ -883,4 +912,30 @@ TEST_F(MultifrontalTest, Narrow)
     const auto solver = made(shelved);
     const Offset leaf = Offset{kWidth + kStem} * (kWidth + kStem);
     EXPECT_EQ(factored(*solver, a).statistics.stack, kTwigs * leaf + Offset{kStem} * kStem);
+}
+
+TEST_F(MultifrontalTest, Refused)
+{
+    const Matrix a = overflowing(kBranches, kBlock);
+    auto owned = std::make_unique<Spy>(false);
+    const Spy &spy = *owned;
+    const auto solver = made({.amd = false, .nemin = 1, .grain = 1}, std::move(owned));
+    EXPECT_EQ(factored(*solver, a).claim, Report::Claim::None);
+    EXPECT_EQ(spy.widest(), 1);
+}
+
+TEST_F(MultifrontalTest, Stopped)
+{
+    record();
+    const Matrix a = nested(kBranches, kBlock);
+    auto owned = std::make_unique<Spy>(false);
+    const Spy &spy = *owned;
+    const auto solver =
+        made({.amd = false, .nemin = 1, .slack = 0.0, .grain = 1}, std::move(owned));
+    ASSERT_NE(factored(*solver, a).claim, Report::Claim::None);
+    EXPECT_FALSE(events_.empty());
+    const Index first = spy.above(kBlock / 2);
+    EXPECT_EQ(solver->factor(a.values(), timing_).claim, Report::Claim::Exact);
+    EXPECT_GT(first, 0);
+    EXPECT_EQ(spy.above(kBlock / 2), 2 * first);
 }
