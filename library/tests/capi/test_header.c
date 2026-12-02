@@ -105,7 +105,7 @@ extern char flag_quasidefinite[BIYOS_LDLFLG_QUASIDEFINITE == 16 ? 1 : -1];
 #error "a public option kind changed"
 #endif
 #if !defined(BIYOS_OPTSRC_MDL) || BIYOS_OPTSRC_MDL != 1 || BIYOS_OPTSRC_ENV != 2 ||                \
-    BIYOS_OPTSRC_DEFAULT != 3
+    BIYOS_OPTSRC_DFLT != 3
 #error "a public option source changed"
 #endif
 #if !defined(BIYOS_CHK_NONE) || BIYOS_CHK_NONE != 1 || BIYOS_CHK_CHEAP != 2 || BIYOS_CHK_FULL != 3

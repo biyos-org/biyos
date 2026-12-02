@@ -71,7 +71,7 @@ enum class OptionSource
 {
     Model = BIYOS_OPTSRC_MDL,
     Environment = BIYOS_OPTSRC_ENV,
-    Default = BIYOS_OPTSRC_DEFAULT,
+    Default = BIYOS_OPTSRC_DFLT,
 };
 
 enum class Checking

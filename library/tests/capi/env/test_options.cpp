@@ -638,12 +638,12 @@ TEST(CApiTest, OptionSources)
 {
     const Env env;
     const Model model(env.get());
-    EXPECT_EQ(source_of(model, BIYOS_OPT_SEED), BIYOS_OPTSRC_DEFAULT);
+    EXPECT_EQ(source_of(model, BIYOS_OPT_SEED), BIYOS_OPTSRC_DFLT);
     ASSERT_EQ(BIYOS_setenvintopt(env.get(), BIYOS_OPT_SEED, 0), BIYOS_OK);
     EXPECT_EQ(source_of(model, BIYOS_OPT_SEED), BIYOS_OPTSRC_ENV);
     ASSERT_EQ(BIYOS_setmdlintopt(model.get(), BIYOS_OPT_SEED, 0), BIYOS_OK);
     EXPECT_EQ(source_of(model, BIYOS_OPT_SEED), BIYOS_OPTSRC_MDL);
-    EXPECT_EQ(source_of(model, BIYOS_OPT_MAXTIME), BIYOS_OPTSRC_DEFAULT);
+    EXPECT_EQ(source_of(model, BIYOS_OPT_MAXTIME), BIYOS_OPTSRC_DFLT);
 }
 
 TEST(CApiTest, DeletedOption)
@@ -659,7 +659,7 @@ TEST(CApiTest, DeletedOption)
     EXPECT_EQ(BIYOS_delmdlopt(model.get(), BIYOS_OPT_SEED), BIYOS_OK);
     EXPECT_EQ(BIYOS_delmdlopt(model.get(), BIYOS_OPT_MAXTIME), BIYOS_OK);
     EXPECT_EQ(model_int(model, BIYOS_OPT_SEED), 3);
-    EXPECT_EQ(source_of(model, BIYOS_OPT_MAXTIME), BIYOS_OPTSRC_DEFAULT);
+    EXPECT_EQ(source_of(model, BIYOS_OPT_MAXTIME), BIYOS_OPTSRC_DFLT);
     EXPECT_EQ(BIYOS_delmdlopt(model.get(), 0), BIYOS_ERR_BADARG);
     EXPECT_EQ(env.message(), "invalid argument: option 0: unknown");
 }
@@ -673,12 +673,12 @@ TEST(CApiTest, DroppedOption)
     ASSERT_EQ(BIYOS_setmdlintopt(own.get(), BIYOS_OPT_SEED, 7), BIYOS_OK);
     EXPECT_EQ(BIYOS_delenvopt(env.get(), BIYOS_OPT_SEED), BIYOS_OK);
     EXPECT_EQ(model_int(shared, BIYOS_OPT_SEED), 0);
-    EXPECT_EQ(source_of(shared, BIYOS_OPT_SEED), BIYOS_OPTSRC_DEFAULT);
+    EXPECT_EQ(source_of(shared, BIYOS_OPT_SEED), BIYOS_OPTSRC_DFLT);
     EXPECT_EQ(model_int(own, BIYOS_OPT_SEED), 7);
     EXPECT_EQ(source_of(own, BIYOS_OPT_SEED), BIYOS_OPTSRC_MDL);
     EXPECT_EQ(BIYOS_delenvopt(env.get(), BIYOS_OPT_SEED), BIYOS_OK);
     EXPECT_EQ(BIYOS_delenvopt(env.get(), BIYOS_OPT_MAXTIME), BIYOS_OK);
-    EXPECT_EQ(source_of(shared, BIYOS_OPT_MAXTIME), BIYOS_OPTSRC_DEFAULT);
+    EXPECT_EQ(source_of(shared, BIYOS_OPT_MAXTIME), BIYOS_OPTSRC_DFLT);
     EXPECT_EQ(BIYOS_delenvopt(env.get(), 0), BIYOS_ERR_BADARG);
     EXPECT_EQ(env.message(), "invalid argument: option 0: unknown");
     EXPECT_EQ(BIYOS_delenvopt(nullptr, BIYOS_OPT_SEED), BIYOS_ERR_BADARG);
@@ -701,14 +701,14 @@ TEST(CApiTest, RefusedOption)
     const Model model(env.get());
     EXPECT_EQ(BIYOS_setmdlintopt(model.get(), BIYOS_OPT_SEED, -1), BIYOS_ERR_BADARG);
     EXPECT_EQ(env.message(), "invalid argument: option 'seed': -1 is outside [0, 2147483647]");
-    EXPECT_EQ(source_of(model, BIYOS_OPT_SEED), BIYOS_OPTSRC_DEFAULT);
+    EXPECT_EQ(source_of(model, BIYOS_OPT_SEED), BIYOS_OPTSRC_DFLT);
     ASSERT_EQ(BIYOS_setmdlintopt(model.get(), BIYOS_OPT_SEED, 5), BIYOS_OK);
     EXPECT_EQ(BIYOS_setmdldblopt(model.get(), BIYOS_OPT_SEED, 1.0), BIYOS_ERR_BADARG);
     EXPECT_EQ(env.message(), "invalid argument: option 'seed': is an int, not a double");
     EXPECT_EQ(BIYOS_setmdlintopt(model.get(), BIYOS_OPT_SEED, -1), BIYOS_ERR_BADARG);
     EXPECT_EQ(model_int(model, BIYOS_OPT_SEED), 5);
     EXPECT_EQ(BIYOS_setmdlintopt(model.get(), BIYOS_OPT_CHK, 7), BIYOS_ERR_BADARG);
-    EXPECT_EQ(source_of(model, BIYOS_OPT_CHK), BIYOS_OPTSRC_DEFAULT);
+    EXPECT_EQ(source_of(model, BIYOS_OPT_CHK), BIYOS_OPTSRC_DFLT);
     EXPECT_EQ(BIYOS_setmdlintopt(model.get(), 99, 1), BIYOS_ERR_BADARG);
     EXPECT_EQ(env.message(), "invalid argument: option 99: unknown");
 }
@@ -727,7 +727,7 @@ TEST(CApiTest, CopiedOptions)
     EXPECT_EQ(source_of(copy, BIYOS_OPT_SEED), BIYOS_OPTSRC_MDL);
     EXPECT_EQ(BIYOS_getmdlstropt(copy.get(), BIYOS_OPT_REPRO, &path), BIYOS_OK);
     EXPECT_STREQ(path, "copy.txt");
-    EXPECT_EQ(source_of(copy, BIYOS_OPT_MAXTIME), BIYOS_OPTSRC_DEFAULT);
+    EXPECT_EQ(source_of(copy, BIYOS_OPT_MAXTIME), BIYOS_OPTSRC_DFLT);
 }
 
 TEST(CApiTest, OtherOptions)
@@ -771,8 +771,8 @@ TEST(CApiTest, LockedOptions)
     {
         EXPECT_EQ(attempt.messages[k], locked) << k;
     }
-    EXPECT_EQ(source_of(model, BIYOS_OPT_SEED), BIYOS_OPTSRC_DEFAULT);
-    EXPECT_EQ(source_of(model, BIYOS_OPT_REPRO), BIYOS_OPTSRC_DEFAULT);
+    EXPECT_EQ(source_of(model, BIYOS_OPT_SEED), BIYOS_OPTSRC_DFLT);
+    EXPECT_EQ(source_of(model, BIYOS_OPT_REPRO), BIYOS_OPTSRC_DFLT);
 }
 
 TEST(CApiTest, EnvironmentScope)
@@ -899,7 +899,7 @@ TEST(CApiTest, ModelNulls)
     EXPECT_EQ(BIYOS_getmdloptsrc(nullptr, BIYOS_OPT_SEED, &value), BIYOS_ERR_BADARG);
     EXPECT_EQ(BIYOS_setmdlstropt(model.get(), BIYOS_OPT_REPRO, nullptr), BIYOS_ERR_BADARG);
     EXPECT_EQ(env.message(), "invalid argument: argument 'val': is null");
-    EXPECT_EQ(source_of(model, BIYOS_OPT_REPRO), BIYOS_OPTSRC_DEFAULT);
+    EXPECT_EQ(source_of(model, BIYOS_OPT_REPRO), BIYOS_OPTSRC_DFLT);
     EXPECT_EQ(BIYOS_getmdlintopt(model.get(), BIYOS_OPT_SEED, nullptr), BIYOS_ERR_BADARG);
     EXPECT_EQ(env.message(), "invalid argument: argument 'val': is null");
     EXPECT_EQ(BIYOS_getmdloptsrc(model.get(), BIYOS_OPT_SEED, nullptr), BIYOS_ERR_BADARG);

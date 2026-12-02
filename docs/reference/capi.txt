@@ -179,7 +179,7 @@ since 0.1.0
 table Option sources
 value BIYOS_OPTSRC_MDL The model holds its own value of the option.
 value BIYOS_OPTSRC_ENV The model shares the value set on its environment.
-value BIYOS_OPTSRC_DEFAULT Neither the model nor its environment set the option: it holds its default.
+value BIYOS_OPTSRC_DFLT Neither the model nor its environment set the option: it holds its default.
 since 0.1.0
 
 table Option ids
