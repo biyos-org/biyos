@@ -22,25 +22,7 @@ using evaluation::evaluate;
 using evaluation::gather;
 using evaluation::has;
 using evaluation::Part;
-using evaluation::require;
 using evaluation::scatter;
-
-namespace
-{
-
-void require_products(const Model &model)
-{
-    for (Index c = 0; c < model.n_callbacks(); ++c)
-    {
-        const Callback &callback = model.callback(c);
-        if (!has(callback, Part::Product))
-        {
-            require(callback, c, Part::Hessian);
-        }
-    }
-}
-
-}
 
 void Evaluation::hessian(const Lookup &lookup, const Point &point, std::span<Real> h)
 {
@@ -48,11 +30,11 @@ void Evaluation::hessian(const Lookup &lookup, const Point &point, std::span<Rea
     check(point.x);
     weigh(point.w);
     check("h", h.size(), hessian_pattern().rows.size());
-    require(model_, Part::Hessian);
+    evaluation::require(model_, Part::Hessian);
     fit(lookup);
     program_.hessian.values(point.x, weights_, Tolerances(lookup), h, pool_, {stream_, tree_});
     term_hessian(point.w, h);
-    evaluate_hessian(Checker(stream_, lookup, kModule), point, h);
+    evaluate_hessian(lookup, point, h);
 }
 
 void Evaluation::product(const Lookup &lookup, const Point &point, std::span<Real> hv)
@@ -62,11 +44,11 @@ void Evaluation::product(const Lookup &lookup, const Point &point, std::span<Rea
     weigh(point.w);
     check("v", point.v.size(), point.x.size());
     check("hv", hv.size(), point.x.size());
-    require_products(model_);
+    evaluation::require(model_, Part::Product);
     fit(lookup);
     program_.hessian.product(point.x, weights_, point.v, Tolerances(lookup), hv, pool_);
     term_hessian_product(point, hv);
-    evaluate_hessian_product(Checker(stream_, lookup, kModule), point, hv);
+    evaluate_hessian_product(lookup, point, hv);
 }
 
 void Evaluation::weigh(std::span<const Real> w)
@@ -117,16 +99,27 @@ void Evaluation::term_hessian_product(const Point &point, std::span<Real> hv) co
     }
 }
 
-void Evaluation::evaluate_hessian(const Checker &checker, const Point &point, std::span<Real> h)
+void Evaluation::evaluate_hessian(const Lookup &lookup, const Point &point, std::span<Real> h)
 {
+    const Checker checker(stream_, lookup, kModule);
     const std::span<const Offset> declared = program_.hessian.declared();
     for (Index c = 0; c < model_.n_callbacks(); ++c)
     {
         const Callback &callback = model_.callback(c);
-        const std::span<Real> out = std::span(out_).first(callback.hessian_pairs.size());
+        const differences::Plan &plan = program_.plans[to_size(c)];
+        const std::span<Real> out =
+            std::span(out_).first(program_.pairs[to_size(c)].hessian.size());
         const std::span<const Real> w = covered(callback, point.w);
         const Request arguments = request(c, {.x = point.x, .w = w, .v = {}});
-        evaluate(checker, callback, Part::Hessian, arguments, out);
+        if (plan.hessian)
+        {
+            const Timer timer(stream_, tree_, kModule, "differences");
+            differences::hessian(input(lookup, checker, arguments), plan, work_, out);
+        }
+        else
+        {
+            evaluate(checker, callback, Part::Hessian, arguments, out);
+        }
         const std::size_t begin = to_size(program_.entries.starts[to_size(c)]);
         for (std::size_t p = 0; p < out.size(); ++p)
         {
@@ -135,17 +128,21 @@ void Evaluation::evaluate_hessian(const Checker &checker, const Point &point, st
     }
 }
 
-void Evaluation::evaluate_hessian_product(Checker checker, const Point &point, std::span<Real> hv)
+void Evaluation::evaluate_hessian_product(const Lookup &lookup,
+                                          const Point &point,
+                                          std::span<Real> hv)
 {
+    const Checker checker(stream_, lookup, kModule);
     for (Index c = 0; c < model_.n_callbacks(); ++c)
     {
         const Callback &callback = model_.callback(c);
+        const differences::Plan &plan = program_.plans[to_size(c)];
         const std::span<const Real> w = covered(callback, point.w);
-        if (has(callback, Part::Product))
+        if (has(callback, Part::Product) || plan.product)
         {
             const Request arguments = request(c, {.x = point.x, .w = w, .v = point.v});
-            const std::span<Real> out = std::span(out_).first(arguments.v.size());
-            evaluate(checker, callback, Part::Product, arguments, out);
+            const std::span<Real> out = std::span(out_).first(arguments.x.size());
+            product_of(lookup, checker, arguments, out);
             scatter(callback, out, hv);
             continue;
         }
@@ -154,6 +151,21 @@ void Evaluation::evaluate_hessian_product(Checker checker, const Point &point, s
         evaluate(checker, callback, Part::Hessian, arguments, out);
         multiply(c, point.v, hv);
     }
+}
+
+void Evaluation::product_of(const Lookup &lookup,
+                            const Checker &checker,
+                            const Request &request,
+                            std::span<Real> out)
+{
+    const differences::Plan &plan = program_.plans[to_size(request.callback)];
+    if (!plan.product)
+    {
+        evaluate(checker, model_.callback(request.callback), Part::Product, request, out);
+        return;
+    }
+    const Timer timer(stream_, tree_, kModule, "differences");
+    differences::product(input(lookup, checker, request), plan, work_, out);
 }
 
 void Evaluation::multiply(Index c, std::span<const Real> v, std::span<Real> hv) const noexcept

@@ -2,6 +2,7 @@
 
 #include "core/env/check.hpp"
 #include "core/numbers.hpp"
+#include "model/evaluation/differences/patterns.hpp"
 #include "model/expressions/callbacks.hpp"
 #include "model/model.hpp"
 
@@ -28,7 +29,12 @@ void evaluate(const Checker &checker,
               Part part,
               const Request &request,
               std::span<Real> out);
-std::size_t widest(const Model &model);
+bool sample(const Checker &checker,
+            const Callback &callback,
+            Part part,
+            const Request &request,
+            std::span<Real> out);
+std::size_t widest(const Model &model, std::span<const differences::Pairs> pairs);
 std::span<const Real> gather(std::span<const Index> indices,
                              std::span<const Real> values,
                              std::span<Real> into) noexcept;

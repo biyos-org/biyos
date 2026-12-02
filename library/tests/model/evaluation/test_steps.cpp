@@ -1,7 +1,12 @@
+#include "core/env/env.hpp"
 #include "core/numbers.hpp"
 #include "core/numeric/limits.hpp"
+#include "core/options/lookup.hpp"
 #include "core/options/options.hpp"
 #include "model/evaluation/differences/steps.hpp"
+#include "model/evaluation/evaluation.hpp"
+#include "model/expressions/callbacks.hpp"
+#include "model/model.hpp"
 
 #include <gtest/gtest.h>
 
@@ -10,14 +15,24 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <span>
 #include <vector>
 
 namespace
 {
 
 using biyos::Differences;
+using biyos::Env;
+using biyos::Evaluation;
 using biyos::kInfinity;
+using biyos::Lookup;
+using biyos::Model;
+using biyos::Offset;
+using biyos::Option;
 using biyos::Real;
+using biyos::Request;
+using biyos::Variable;
+using biyos::VariableKind;
 using biyos::differences::Bounds;
 using biyos::differences::combine;
 using biyos::differences::Form;
@@ -184,6 +199,55 @@ TEST(StepTest, Ray)
     const Real far = 3.0 * 0x1p-22;
     EXPECT_NEAR(ray_step(near, far), 0x1p-22, kLoose);
     EXPECT_NEAR(ray_step(far, near), -0x1p-22, kLoose);
+}
+
+struct Box
+{
+    Real lower;
+    Real upper;
+    int calls;
+};
+
+int boxed(const Request &request, std::span<Real> out, void *data)
+{
+    auto &box = *static_cast<Box *>(data);
+    ++box.calls;
+    if (!within(request.x[0], box.lower, box.upper))
+    {
+        return -1;
+    }
+    out[0] = std::exp(request.x[0]);
+    return 0;
+}
+
+Real slope_at(Real x, Differences differences)
+{
+    Env env;
+    env.options().set_int(Option::Differences, static_cast<int>(differences));
+    Box box{.lower = 0.0, .upper = 1.0, .calls = 0};
+    Model model;
+    model.add_variables(
+        std::vector{Variable{.kind = VariableKind::Continuous, .lower = 0.0, .upper = 1.0}});
+    model.add_functions(std::vector{0.0}, std::vector<Offset>{0, 0}, {});
+    const std::array covered{0};
+    model.set_callback_function(model.add_callback(covered, &box), boxed);
+    Evaluation evaluation(model, env.stream(), env.pool());
+    std::vector<Real> g(1);
+    const std::array point{x};
+    evaluation.jacobian(Lookup(env.options()), point, g);
+    EXPECT_GT(box.calls, 0);
+    return g[0];
+}
+
+TEST(StepTest, Bounds)
+{
+    for (const Differences scheme : {Differences::Forward, Differences::Central})
+    {
+        for (const Real x : {0.0, 1e-9, 0.25, 1.0 - 1e-9, 1.0})
+        {
+            EXPECT_NEAR(slope_at(x, scheme), std::exp(x), kRelative * std::exp(x)) << x;
+        }
+    }
 }
 
 }

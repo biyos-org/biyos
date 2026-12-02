@@ -380,7 +380,7 @@ TEST(EvaluationTest, Missing)
     expect_near(f, std::vector(1, kStale), kExact);
     std::vector<Real> g(1, kStale);
     EXPECT_EQ(failure([&] { evaluation.jacobian(lookup, x, g); }, ErrorKind::Unsupported),
-              "unsupported: callback 0: has no Jacobian");
+              "unsupported: callback 0: has no Jacobian and no function");
     expect_near(g, std::vector(1, kStale), kExact);
 }
 
@@ -464,10 +464,10 @@ TEST(EvaluationTest, Unsupported)
     const Point point{.x = x, .w = w, .v = x};
     std::vector<Real> h(evaluation.hessian_pattern().rows.size());
     EXPECT_EQ(failure([&] { evaluation.hessian(lookup, point, h); }, ErrorKind::Unsupported),
-              "unsupported: callback 0: has no Hessian");
+              "unsupported: callback 0: has no Hessian and no Jacobian");
     std::vector<Real> hv(2, kStale);
     EXPECT_EQ(failure([&] { evaluation.product(lookup, point, hv); }, ErrorKind::Unsupported),
-              "unsupported: callback 0: has no Hessian");
+              "unsupported: callback 0: has no Hessian product, no Hessian and no Jacobian");
     expect_near(hv, std::vector(2, kStale), kExact);
 }
 

@@ -2589,6 +2589,7 @@ text A callback reads either every variable of the model, when `BIYOS_addcb` is 
 text The derivative patterns are coordinates, as `BIYOS_addlinterm` takes terms: `BIYOS_setcbg` takes a covered function and a variable for each entry, `BIYOS_setcbh` two variables. They name variables in the model's numbering, for a listed callback as well, and hold only variables the callback reads. Entries may come in any order and may repeat, and `BIYOS_cbg` and `BIYOS_cbh` write one value for each entry in the order given, the values of a repeated entry summed.
 text A function's nonlinear part is its expression plus the part of every callback that covers it. A function may be in any number of callbacks and hold an expression beside them, and a callback lists a function at most once. A function emptied by `BIYOS_clrfunsp` stays covered, and `BIYOS_delfunsp` refuses to delete a covered function. A function leaves its callbacks when `BIYOS_delcbsp` deletes them, and may then be deleted. `BIYOS_delvarsp` refuses to delete a variable a callback lists and renumbers the lists and patterns of the others, so a listed callback keeps reading the variables it was written for. A callback added with `BIYOS_DENSE` reads `x` in the numbering of the model when it was written, so no variable can be deleted while the model has one.
 text Each of the four functions is called with a `BIYOS_cbreq`, the array it fills and the callback's `data`. It returns 0 once the array is filled, a positive value when its functions are not defined at `x`, and a negative value to stop the call that asked for it. On a positive value the solver steps back as it does for a domain error of an expression. The model is read-only while a callback runs, and a callback runs on one thread at a time. A result found through a callback claims at most `BIYOS_CLM_LOCAL`. The calls of [Evaluation](#sec-capi-evaluation) run callbacks.
+text A callback without `BIYOS_cbg` has its Jacobian found by finite differences of its `BIYOS_cbf`, over every variable it reads for each function it covers. One with `BIYOS_cbg` but without `BIYOS_cbh` has its part of the Hessian found by differences of its `BIYOS_cbg`, over every pair of variables it reads; without `BIYOS_cbhv` either, its part of a product takes one difference of `BIYOS_cbg` along the vector. A Hessian is never found by differences of `BIYOS_cbf` alone. The option `fd` picks forward or central differences and `fd_noise` the relative error of the callback's values, which sets the step. Variables that share no function, or for a Hessian no pair, are moved together, so a sparse pattern takes few calls. A step stays within the bounds of a variable whose value lies within them, so a callback is never called outside bounds it is called within. A callback's value that is not defined at a moved point leaves NaN in the part found from it.
 text The model keeps the function pointers and `data` as given and never frees `data`. A copy made by `BIYOS_copymdl` shares them with its source, so both call the same code with the same `data`.
 
 type BIYOS_cbreq
@@ -2792,7 +2793,7 @@ since 0.1.0
 
 group evaluation Evaluation
 text The calls of this group evaluate a model's functions and their derivatives at a point, and read the patterns of the derivatives, as a solver does. The first of them after a change of the model builds what they need, and the model keeps it until its next change, so later calls skip the build. The build is timed as the phase `evaluation` of module `model`, with the Hessian pattern of a large element timed within it as the phase `pattern` of module `expr`.
-text The Jacobian holds the first derivatives of each function, a row for each function and a column for each variable. Its pattern lists, for each function, the variables it may depend on, sorted. The Hessian of the Lagrangian $\sum_k w_k \nabla^2 f_k(x)$ is symmetric, so its pattern lists the lower triangle alone: for each variable $j$, the variables $i \ge j$ whose entry $(i, j)$ may be nonzero, sorted. An entry is in a pattern when some part of a function may give it a value: a linear or quadratic term, an expression or the pattern a callback declares. It stays in the pattern where its value at a point is 0.
+text The Jacobian holds the first derivatives of each function, a row for each function and a column for each variable. Its pattern lists, for each function, the variables it may depend on, sorted. The Hessian of the Lagrangian $\sum_k w_k \nabla^2 f_k(x)$ is symmetric, so its pattern lists the lower triangle alone: for each variable $j$, the variables $i \ge j$ whose entry $(i, j)$ may be nonzero, sorted. An entry is in a pattern when some part of a function may give it a value: a linear or quadratic term, an expression, the pattern a callback declares or the block a callback's part found by differences covers. It stays in the pattern where its value at a point is 0.
 text Each call changes no data of the model, but it runs alone on the model, as a change does, so a call on another thread that would overlap it fails with `BIYOS_ERR_BUSY`. While an evaluation runs a callback, a call from the callback that would change the model, evaluate it or read a pattern fails with `BIYOS_ERR_BUSY` too; one that only reads the model runs.
 text A callback that returns a positive value leaves NaN in every output it computes for that call, and the call still returns `BIYOS_OK`, so a solver steps back. A negative value stops the call with `BIYOS_ERR_CALLBACK`, and its message names the callback, the part it was asked for and the value, such as `callback: callback 0: function returned -3`.
 
@@ -2816,10 +2817,10 @@ param x in The point, a value for each variable; may be null when the model has 
 param g out Receives a value for each entry of the Jacobian pattern, in the order `BIYOS_getgpatrg` gives from 0 to the number of functions; may be null when the pattern is empty.
 return `BIYOS_OK` once `g` is written.
 error BIYOS_ERR_BADARG `x` or `g` is null while the model or the pattern has entries for it.
-error BIYOS_ERR_UNSUPPORTED A callback of the model has no `BIYOS_cbg`.
+error BIYOS_ERR_UNSUPPORTED A callback of the model has neither `BIYOS_cbg` nor `BIYOS_cbf`.
 error BIYOS_ERR_CALLBACK A callback returned a negative value, or a value that is not finite when checks are on.
 note `BIYOS_getngpatrg` from 0 to the number of functions gives the number of values.
-note The call sends the span `jacobian` from module `model` ([Events biyos sends](#sec-capi-sent)).
+note The call sends the span `jacobian` from module `model`, and within it the span `differences` from module `model` for each callback whose part is found by differences ([Events biyos sends](#sec-capi-sent)).
 see BIYOS_getgpatrg BIYOS_setcbg
 since 0.1.0
 
@@ -2831,10 +2832,10 @@ param w in The weight $w_k$ of each function; may be null when the model has no 
 param h out Receives a value for each entry of the lower Hessian pattern, in the order `BIYOS_gethpatrg` gives from 0 to the number of variables; may be null when the pattern is empty.
 return `BIYOS_OK` once `h` is written.
 error BIYOS_ERR_BADARG `x`, `w` or `h` is null while the model or the pattern has entries for it.
-error BIYOS_ERR_UNSUPPORTED A callback of the model has no `BIYOS_cbh`.
+error BIYOS_ERR_UNSUPPORTED A callback of the model has neither `BIYOS_cbh` nor `BIYOS_cbg`.
 error BIYOS_ERR_CALLBACK A callback returned a negative value, or a value that is not finite when checks are on.
 note `BIYOS_getnhpatrg` from 0 to the number of variables gives the number of values.
-note The call sends the span `hessian` from module `model`, and within it the span `pushing` from module `expr` when a large element is computed by edge pushing ([Events biyos sends](#sec-capi-sent)).
+note The call sends the span `hessian` from module `model`, and within it the span `pushing` from module `expr` when a large element is computed by edge pushing and the span `differences` from module `model` for each callback whose part is found by differences ([Events biyos sends](#sec-capi-sent)).
 see BIYOS_gethpatrg BIYOS_evalhv BIYOS_setcbh
 since 0.1.0
 
@@ -2847,10 +2848,10 @@ param v in The vector, a value for each variable; may be null when the model has
 param hv out Receives the product, a value for each variable; may be null when the model has no variable.
 return `BIYOS_OK` once `hv` is written.
 error BIYOS_ERR_BADARG `x`, `w`, `v` or `hv` is null while the model has variables or functions for it.
-error BIYOS_ERR_UNSUPPORTED A callback of the model has neither `BIYOS_cbhv` nor `BIYOS_cbh`.
+error BIYOS_ERR_UNSUPPORTED A callback of the model has none of `BIYOS_cbhv`, `BIYOS_cbh` and `BIYOS_cbg`.
 error BIYOS_ERR_CALLBACK A callback returned a negative value, or a value that is not finite when checks are on.
-note A callback without `BIYOS_cbhv` gives its part of the product through its `BIYOS_cbh`.
-note The call sends the span `product` from module `model` ([Events biyos sends](#sec-capi-sent)).
+note A callback without `BIYOS_cbhv` gives its part of the product through its `BIYOS_cbh`, or without that by differences of its `BIYOS_cbg` along `v`.
+note The call sends the span `product` from module `model`, and within it the span `differences` from module `model` for each callback whose part is found by differences ([Events biyos sends](#sec-capi-sent)).
 see BIYOS_evalh BIYOS_setcbhv
 since 0.1.0
 
@@ -3021,9 +3022,10 @@ value BIYOS_CLM_GLOBAL What the termination says holds for the whole model.
 since 0.1.0
 
 group sent Events biyos sends
-text A field is a name and a value, both text. The messages so far are an error when a call fails, a warning when a deprecated option is set, the warnings of `BIYOS_readmdl`, `BIYOS_writemdl` and `BIYOS_readrepro` from module `io`, an info message when two compared models differ, and a debug message from module `expr` naming the method each large Hessian element takes. A debug message's text and fields may change in any release.
+text A field is a name and a value, both text. The messages so far are an error when a call fails, a warning when a deprecated option is set, the warnings of `BIYOS_readmdl`, `BIYOS_writemdl` and `BIYOS_readrepro` from module `io`, an info message when two compared models differ, the info messages and warnings of the evaluation build on finite differences, and a debug message from module `expr` naming the method each large Hessian element takes. A debug message's text and fields may change in any release.
 text A call on an environment that fails sends an error message, unless the environment is delivering an event. Its level is `BIYOS_EVTLVL_ERR`, its module `capi`, its text the message `BIYOS_lasterror` reads for the failure, and its one field `code` the returned status as decimal text, such as `-100`, so a hook can tell the group from the range.
 text Setting a deprecated option sends a warning message at level `BIYOS_EVTLVL_WARN` from module `core`, with a text such as `option 'old': deprecated in 0.2.0, use 'new'` and the fields `option`, `deprecated` and `replacement`, in that order: the name of the option, the version that deprecated it and the name of the option to use instead. A failed set sends no warning. No option is deprecated yet.
+text The first evaluation after a change of the model sends an info message at level `BIYOS_EVTLVL_INFO` from module `model` for each callback part it finds by differences, with a text such as `callback 0: Jacobian by differences in 3 groups` and the fields `callback`, `part`, `groups` and `longest`, in that order: the index of the callback, `Jacobian` or `Hessian`, the number of groups of variables moved together and the number of variables in the longest row of the part's pattern. For a callback that reads every variable it then sends a warning at level `BIYOS_EVTLVL_WARN`, with a text such as `callback 0: dense Hessian by differences over every variable; listing the variables it reads narrows it` and the fields `callback` and `part`.
 text `BIYOS_cmpmdl` sends an info message at level `BIYOS_EVTLVL_INFO` from module `model` when the two models differ. Its text names the first difference, such as `variable 0: upper bound 1 against 2` or `model name 'a' against none`, and it has no fields.
 text An invariant event reports an invariant that does not hold, found by a check the `checking` option runs, and the call then fails. Its level is `BIYOS_EVTLVL_ERR`, its module the module that ran the check, its text the message `BIYOS_lasterror` reads for the failure, and its fields are `invariant`, `object` and `values`, in that order. It is not sent while the environment is delivering an event. A check that fails while biyos is building an event sends no invariant event and does not fail the call: the event being built is not sent, the check's error is dropped, and the last error is left as it was.
 text A span event marks a phase beginning or ending: a phase of a solve, such as presolve, or a call whose entry names its span. Phases nest: a phase begun inside another ends before it. Its level is `BIYOS_EVTLVL_INFO`, its module the module that timed the phase, its text the name of the phase, and its fields are `edge`, `wall` and `cpu`, in that order. `edge` is `begin` or `end`. `wall` is the wall time since the environment was created and `cpu` the CPU time the thread sending the event has used, both read as the phase begins or ends and written in nanoseconds as decimal text.

@@ -18,6 +18,8 @@
 namespace biyos::evaluation
 {
 
+using differences::Pairs;
+
 namespace
 {
 
@@ -68,12 +70,12 @@ void add_tape(std::span<const Index> rooted, const Pattern &tape, std::vector<In
     }
 }
 
-void add_callbacks(const Model &model, std::vector<IndexPair> &found)
+void add_callbacks(const Model &model, std::span<const Pairs> pairs, std::vector<IndexPair> &found)
 {
     for (Index c = 0; c < model.n_callbacks(); ++c)
     {
         const Callback &callback = model.callback(c);
-        for (const IndexPair &pair : callback.jacobian_pairs)
+        for (const IndexPair &pair : pairs[to_size(c)].jacobian)
         {
             const Index function = callback.covered[to_size(pair.row)];
             found.push_back({.row = function, .column = pair.column});
@@ -130,13 +132,13 @@ void map_tape(std::span<const Index> rooted, const Pattern &tape, Layout &layout
     }
 }
 
-void map_callbacks(const Model &model, Layout &layout)
+void map_callbacks(const Model &model, std::span<const Pairs> pairs, Layout &layout)
 {
     layout.starts.callbacks.push_back(0);
     for (Index c = 0; c < model.n_callbacks(); ++c)
     {
         const Callback &callback = model.callback(c);
-        for (const IndexPair &pair : callback.jacobian_pairs)
+        for (const IndexPair &pair : pairs[to_size(c)].jacobian)
         {
             const Index function = callback.covered[to_size(pair.row)];
             layout.slots.callbacks.push_back(slot_of(layout.pattern, function, pair.column));
@@ -147,7 +149,10 @@ void map_callbacks(const Model &model, Layout &layout)
 
 }
 
-Layout layout_of(const Model &model, std::span<const Index> rooted, const Pattern &tape)
+Layout layout_of(const Model &model,
+                 std::span<const Index> rooted,
+                 const Pattern &tape,
+                 std::span<const Pairs> pairs)
 {
     Layout layout;
     layout.starts.linear = starts_of(model, &Model::linear_terms);
@@ -155,11 +160,11 @@ Layout layout_of(const Model &model, std::span<const Index> rooted, const Patter
     std::vector<IndexPair> found;
     add_terms(model, layout, found);
     add_tape(rooted, tape, found);
-    add_callbacks(model, found);
+    add_callbacks(model, pairs, found);
     layout.pattern = pattern_of(model.n_functions(), std::move(found));
     map_quadratic(model, layout);
     map_tape(rooted, tape, layout);
-    map_callbacks(model, layout);
+    map_callbacks(model, pairs, layout);
     return layout;
 }
 
@@ -179,7 +184,7 @@ std::vector<Real> linear_of(const Model &model, const Layout &layout)
     return sums;
 }
 
-Entries entries_of(const Model &model)
+Entries entries_of(const Model &model, std::span<const Pairs> pairs)
 {
     Entries entries;
     for (const QuadraticTerm &term : model.quadratic_terms(0, model.n_functions()))
@@ -189,7 +194,7 @@ Entries entries_of(const Model &model)
     entries.starts.push_back(to_offset(entries.items.size()));
     for (Index c = 0; c < model.n_callbacks(); ++c)
     {
-        for (const IndexPair &pair : model.callback(c).hessian_pairs)
+        for (const IndexPair &pair : pairs[to_size(c)].hessian)
         {
             entries.items.push_back({.row = pair.row, .column = pair.column});
         }
