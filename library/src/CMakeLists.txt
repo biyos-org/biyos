@@ -160,6 +160,7 @@ add_library(biyos_internal STATIC
     linalg/kernel/blas.cpp
     linalg/kernel/kernel.cpp
     linalg/kernel/native.cpp
+    linalg/kernel/tiled.cpp
     linalg/numeric/budget.cpp
     linalg/numeric/census.cpp
     linalg/numeric/entries.cpp

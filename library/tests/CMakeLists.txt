@@ -212,6 +212,7 @@ biyos_add_test(test_linalg
     linalg/factor/utils/solutions.cpp
     linalg/front/test_step.cpp
     linalg/kernel/test_kernel.cpp
+    linalg/kernel/test_tiled.cpp
     linalg/numeric/test_budget.cpp
     linalg/numeric/test_entries.cpp
     linalg/numeric/test_split.cpp
