@@ -1341,6 +1341,48 @@ BIYOS_API BIYOS_status BIYOS_gethpatrg(BIYOS_model *mdl,
 #define BIYOS_CLM_LOCAL 1
 #define BIYOS_CLM_GLOBAL 2
 
+#define BIYOS_FACTORFLG_INERTIA (UINT64_C(1) << 0)
+#define BIYOS_FACTORFLG_REENTRANT (UINT64_C(1) << 1)
+#define BIYOS_FACTORFLG_REPEATABLE (UINT64_C(1) << 2)
+#define BIYOS_FACTORFLG_INVARIANT (UINT64_C(1) << 3)
+#define BIYOS_FACTORFLG_QUASIDEFINITE (UINT64_C(1) << 4)
+
+#define BIYOS_FACTORCLM_NONE 0
+#define BIYOS_FACTORCLM_EXACT 1
+#define BIYOS_FACTORCLM_PERTURBED 2
+
+typedef struct BIYOS_factorrep
+{
+    size_t size;
+    BIYOS_index *zeroidx;
+    BIYOS_int clm;
+    BIYOS_index npos;
+    BIYOS_index nneg;
+    BIYOS_index nzero;
+    BIYOS_index rank;
+    BIYOS_index perturbed;
+    BIYOS_index delayed;
+} BIYOS_factorrep;
+
+typedef struct BIYOS_factor
+{
+    size_t size;
+    int (*analyse)(BIYOS_index n,
+                   const BIYOS_offset *cnt,
+                   const BIYOS_index *row,
+                   const BIYOS_int *sign,
+                   const BIYOS_index *pair,
+                   const BIYOS_index *order,
+                   const BIYOS_real *scale,
+                   void *inst);
+    int (*factor)(const BIYOS_real *val, BIYOS_factorrep *rep, void *inst);
+    int (*solve)(BIYOS_index nrhs, BIYOS_real *rhs, void *inst);
+    int (*newinst)(void *data, void **inst);
+    void (*freeinst)(void *inst);
+    int (*getflg)(BIYOS_mask *flg, void *data);
+    int (*improve)(BIYOS_int *done, void *inst);
+} BIYOS_factor;
+
 #ifdef __cplusplus
 }
 #endif
