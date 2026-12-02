@@ -13,9 +13,11 @@
 #include <cmath>
 #include <cstddef>
 #include <limits>
+#include <optional>
 #include <span>
 #include <string>
 #include <string_view>
+#include <vector>
 
 namespace biyos::evaluation
 {
@@ -71,6 +73,11 @@ std::string_view missing(Part part) noexcept
     return "has no function";
 }
 
+bool zero(const std::optional<std::vector<IndexPair>> &pairs) noexcept
+{
+    return pairs && pairs->empty();
+}
+
 bool available(const Callback &callback, Part part) noexcept
 {
     switch (part)
@@ -78,9 +85,11 @@ bool available(const Callback &callback, Part part) noexcept
     case Part::Function:
         return has(callback, Part::Function);
     case Part::Jacobian:
-        return has(callback, Part::Jacobian) || has(callback, Part::Function);
+        return has(callback, Part::Jacobian) || has(callback, Part::Function) ||
+               zero(callback.jacobian_pairs);
     case Part::Hessian:
-        return has(callback, Part::Hessian) || has(callback, Part::Jacobian);
+        return has(callback, Part::Hessian) || has(callback, Part::Jacobian) ||
+               zero(callback.hessian_pairs);
     case Part::Product:
         return has(callback, Part::Product) || available(callback, Part::Hessian);
     }

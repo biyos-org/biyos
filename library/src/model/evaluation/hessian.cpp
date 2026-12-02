@@ -116,7 +116,7 @@ void Evaluation::evaluate_hessian(const Lookup &lookup, const Point &point, std:
             const Timer timer(stream_, tree_, kModule, "differences");
             differences::hessian(input(lookup, checker, arguments), plan, work_, out);
         }
-        else
+        else if (has(callback, Part::Hessian))
         {
             evaluate(checker, callback, Part::Hessian, arguments, out);
         }
@@ -144,6 +144,10 @@ void Evaluation::evaluate_hessian_product(const Lookup &lookup,
             const std::span<Real> out = std::span(out_).first(arguments.x.size());
             product_of(lookup, checker, arguments, out);
             scatter(callback, out, hv);
+            continue;
+        }
+        if (!has(callback, Part::Hessian))
+        {
             continue;
         }
         const Request arguments = request(c, {.x = point.x, .w = w, .v = {}});

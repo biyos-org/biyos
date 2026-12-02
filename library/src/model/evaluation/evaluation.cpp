@@ -38,6 +38,7 @@ namespace biyos
 using evaluation::Entries;
 using evaluation::entries_of;
 using evaluation::evaluate;
+using evaluation::has;
 using evaluation::inputs_of;
 using evaluation::layout_of;
 using evaluation::linear_of;
@@ -275,7 +276,7 @@ void Evaluation::evaluate_jacobian(const Lookup &lookup, const Point &point, std
             const Timer timer(stream_, tree_, kModule, "differences");
             differences::jacobian(input(lookup, checker, arguments), plan, work_, out);
         }
-        else
+        else if (has(model_.callback(c), Part::Jacobian))
         {
             evaluate(checker, model_.callback(c), Part::Jacobian, arguments, out);
         }

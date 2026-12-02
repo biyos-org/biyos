@@ -22,6 +22,7 @@ struct Notice
 {
     Index index;
     std::string_view part;
+    bool dense;
 };
 
 std::string stamp(Event &event, const Notice &notice)
@@ -47,11 +48,11 @@ void caution(Event &event, const Notice &notice)
                  " by differences over every variable; listing the variables it reads narrows it";
 }
 
-void report(Stream stream, const Callback &callback, const Notice &notice, const Grouping &grouping)
+void report(Stream stream, const Notice &notice, const Grouping &grouping)
 {
     const auto fill = [&](Event &event) { describe(event, notice, grouping); };
     stream.emit(EventKind::Message, EventLevel::Info, fill);
-    if (callback.dense)
+    if (notice.dense)
     {
         const auto warn = [&](Event &event) { caution(event, notice); };
         stream.emit(EventKind::Message, EventLevel::Warning, warn);
@@ -64,13 +65,15 @@ void announce(Stream stream, const Callback &callback, Index index, const Plan &
 {
     if (plan.jacobian)
     {
-        const Notice notice{.index = index, .part = "Jacobian"};
-        report(stream, callback, notice, *plan.jacobian);
+        const bool dense = callback.dense && !callback.jacobian_pairs;
+        const Notice notice{.index = index, .part = "Jacobian", .dense = dense};
+        report(stream, notice, *plan.jacobian);
     }
     if (plan.hessian)
     {
-        const Notice notice{.index = index, .part = "Hessian"};
-        report(stream, callback, notice, *plan.hessian);
+        const bool dense = callback.dense && !callback.hessian_pairs;
+        const Notice notice{.index = index, .part = "Hessian", .dense = dense};
+        report(stream, notice, *plan.hessian);
     }
 }
 
