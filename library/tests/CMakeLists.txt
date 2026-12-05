@@ -225,6 +225,8 @@ biyos_add_test(test_ipm
     ipm/start/test_start.cpp
     ipm/step/test_step.cpp
     ipm/test_bricks.cpp
+    ipm/test_engine.cpp
+    ipm/test_nonfinite.cpp
     ipm/utils/quadratic.cpp)
 target_include_directories(test_ipm PRIVATE core/utils ipm/utils linalg/utils utils)
 target_link_libraries(test_ipm PRIVATE biyos_internal)

@@ -1,0 +1,738 @@
+#include "core/bricks/registry.hpp"
+#include "core/env/env.hpp"
+#include "core/env/error.hpp"
+#include "core/env/status.hpp"
+#include "core/events/event.hpp"
+#include "core/numbers.hpp"
+#include "core/numeric/limits.hpp"
+#include "core/numeric/tolerances.hpp"
+#include "core/options/lookup.hpp"
+#include "core/options/options.hpp"
+#include "core/stopping/stopping.hpp"
+#include "core/text/text.hpp"
+#include "core/timing/deadline.hpp"
+#include "core/timing/timer.hpp"
+#include "ipm/barrier/barrier.hpp"
+#include "ipm/barrier/monotone.hpp"
+#include "ipm/block/blocks.hpp"
+#include "ipm/block/orthant.hpp"
+#include "ipm/correct/correct.hpp"
+#include "ipm/correct/fixed.hpp"
+#include "ipm/engine.hpp"
+#include "ipm/form/form.hpp"
+#include "ipm/form/iterate.hpp"
+#include "ipm/form/problem.hpp"
+#include "ipm/globalize/globalize.hpp"
+#include "ipm/kkt/kkt.hpp"
+#include "ipm/step/boundary.hpp"
+#include "ipm/step/step.hpp"
+#include "linalg/dense/inertia.hpp"
+#include "linalg/factor/factor.hpp"
+#include "linalg/refine/refine.hpp"
+#include "linalg/residual/operator.hpp"
+#include "linalg/residual/residual.hpp"
+#include "linalg/sparse/columns.hpp"
+#include "linalg/sparse/pattern.hpp"
+#include "quadratic.hpp"
+#include "solver/bricks.hpp"
+
+#include <gtest/gtest.h>
+
+#include <bit>
+#include <cmath>
+#include <cstddef>
+#include <cstdint>
+#include <limits>
+#include <memory>
+#include <optional>
+#include <span>
+#include <string>
+#include <string_view>
+#include <utility>
+#include <vector>
+
+namespace
+{
+
+using biyos::Band;
+using biyos::Claim;
+using biyos::Deadline;
+using biyos::Env;
+using biyos::Error;
+using biyos::ErrorKind;
+using biyos::Event;
+using biyos::EventKind;
+using biyos::EventLevel;
+using biyos::Factory;
+using biyos::Index;
+using biyos::kInfinity;
+using biyos::Lookup;
+using biyos::Option;
+using biyos::Options;
+using biyos::Real;
+using biyos::Registry;
+using biyos::TerminationStatus;
+using biyos::text_of;
+using biyos::Timing;
+using biyos::TimingTree;
+using biyos::ipm::Accepted;
+using biyos::ipm::Barrier;
+using biyos::ipm::Blocks;
+using biyos::ipm::Boundary;
+using biyos::ipm::Bounds;
+using biyos::ipm::Correction;
+using biyos::ipm::Delta;
+using biyos::ipm::Duals;
+using biyos::ipm::Fixed;
+using biyos::ipm::Form;
+using biyos::ipm::Globalization;
+using biyos::ipm::Iterate;
+using biyos::ipm::Lengths;
+using biyos::ipm::Monotone;
+using biyos::ipm::Outcome;
+using biyos::ipm::Problem;
+using biyos::ipm::Shape;
+using biyos::ipm::Subproblem;
+using biyos::linalg::Columns;
+using biyos::linalg::Inertia;
+using biyos::linalg::LinearSolver;
+using biyos::linalg::Operator;
+using biyos::linalg::Pattern;
+using biyos::linalg::Refinement;
+using biyos::linalg::Refining;
+using biyos::linalg::Residual;
+using biyos::stopping::Check;
+using biyos::stopping::Report;
+using biyos::test::Bound;
+using biyos::test::Quadratic;
+using biyos::test::Row;
+
+using Reals = std::vector<Real>;
+using Bits = std::vector<std::uint64_t>;
+using Events = std::vector<Event>;
+
+constexpr Real kNear = 1e-6;
+constexpr Real kNan = std::numeric_limits<Real>::quiet_NaN();
+
+enum class Fault
+{
+    None,
+    Objective,
+    Gradient,
+    Row,
+    Jacobian,
+    Hessian,
+    Throw,
+};
+
+class Exponential final : public Problem
+{
+  public:
+    explicit Exponential(Fault fault) : fault_(fault) {}
+
+    Shape shape() const override { return {.variables = 2, .rows = 2}; }
+    Bounds variable_bounds() const override { return {lower_, upper_, own_}; }
+    Bounds row_bounds() const override { return {row_lower_, row_upper_, own_}; }
+    const Columns &jacobian_pattern() const override { return jacobian_; }
+    const Pattern &hessian_pattern() const override { return hessian_; }
+
+    Real objective(std::span<const Real> x) override;
+    void gradient(std::span<const Real> x, std::span<Real> g) override;
+    void rows(std::span<const Real> x, std::span<Real> values) override;
+    void jacobian(std::span<const Real> x, std::span<Real> values) override;
+    void hessian(std::span<const Real> x,
+                 Real weight,
+                 std::span<const Real> weights,
+                 std::span<Real> values) override;
+
+  private:
+    Real poisoned(Fault fault, Real value) const { return fault_ == fault ? kNan : value; }
+
+    Fault fault_;
+    Reals lower_{-kInfinity, -kInfinity};
+    Reals upper_{kInfinity, 10.0};
+    Reals row_lower_{1.0, -kInfinity};
+    Reals row_upper_{kInfinity, 3.0};
+    std::vector<Band> own_{{}, {}};
+    Columns jacobian_{2, {0, 2, 4}, {0, 1, 0, 1}};
+    Pattern hessian_{2, {0, 1, 2}, {0, 1}};
+};
+
+Real Exponential::objective(std::span<const Real> x)
+{
+    if (fault_ == Fault::Throw)
+    {
+        throw Error(ErrorKind::Callback, "objective", "failed");
+    }
+    return poisoned(Fault::Objective, std::exp(x[0]) + std::exp(x[1]));
+}
+
+void Exponential::gradient(std::span<const Real> x, std::span<Real> g)
+{
+    g[0] = std::exp(x[0]);
+    g[1] = poisoned(Fault::Gradient, std::exp(x[1]));
+}
+
+void Exponential::rows(std::span<const Real> x, std::span<Real> values)
+{
+    values[0] = x[0] + x[1];
+    values[1] = poisoned(Fault::Row, x[0] - x[1]);
+}
+
+void Exponential::jacobian(std::span<const Real>, std::span<Real> values)
+{
+    values[0] = 1.0;
+    values[1] = 1.0;
+    values[2] = 1.0;
+    values[3] = poisoned(Fault::Jacobian, -1.0);
+}
+
+void Exponential::hessian(std::span<const Real> x,
+                          Real weight,
+                          std::span<const Real>,
+                          std::span<Real> values)
+{
+    values[0] = poisoned(Fault::Hessian, weight * std::exp(x[0]));
+    values[1] = weight * std::exp(x[1]);
+}
+
+struct Trace
+{
+    Reals u;
+    Reals w;
+    Real infeasibility = 0.0;
+    Real scale = 0.0;
+    Real threshold = 0.0;
+};
+
+using Traces = std::vector<Trace>;
+
+class Recorded final : public Barrier
+{
+  public:
+    explicit Recorded(Traces &traces) : traces_(traces) {}
+
+    Real start() const noexcept override { return Monotone::kStart; }
+
+  private:
+    Real do_update(Real mu, const Subproblem &subproblem) noexcept override;
+
+    Traces &traces_;
+};
+
+Real Recorded::do_update(Real mu, const Subproblem &subproblem) noexcept
+{
+    traces_.push_back({.u = Reals(subproblem.u.begin(), subproblem.u.end()),
+                       .w = Reals(subproblem.w.begin(), subproblem.w.end()),
+                       .infeasibility = subproblem.infeasibility,
+                       .scale = subproblem.scale,
+                       .threshold = subproblem.threshold});
+    return mu;
+}
+
+class Retry final : public Correction
+{
+  public:
+    static constexpr Real kShift = 3.0;
+
+    Delta first() const noexcept override { return {}; }
+    std::optional<Delta> retry(const biyos::linalg::Report &, const Inertia &) noexcept override;
+
+  private:
+    bool retried_ = false;
+};
+
+std::optional<Delta> Retry::retry(const biyos::linalg::Report &, const Inertia &) noexcept
+{
+    if (retried_)
+    {
+        return std::nullopt;
+    }
+    retried_ = true;
+    return Delta{.w = kShift, .c = 0.0};
+}
+
+class Counted final : public Globalization
+{
+  public:
+    static constexpr Index kTrials = 3;
+
+  private:
+    Accepted do_accept(const Iterate &, const Iterate &, Lengths lengths) override
+    {
+        return {.lengths = lengths, .trials = kTrials};
+    }
+};
+
+class Poisoned final : public Refining
+{
+  private:
+    void reserve(Index) override {}
+    Refinement do_refine(const Operator &,
+                         LinearSolver &,
+                         std::span<const Real>,
+                         std::span<Real> x,
+                         const Settings &,
+                         Residual &,
+                         Timing) override
+    {
+        x[0] = kNan;
+        return {.steps = 0, .backward = {}, .outcome = Refinement::Outcome::Converged};
+    }
+};
+
+Factory<Barrier> recorded(Traces &traces)
+{
+    return [&traces](const Lookup &) { return std::make_unique<Recorded>(traces); };
+}
+
+std::unique_ptr<Correction> make_retry(const Lookup &)
+{
+    return std::make_unique<Retry>();
+}
+
+std::unique_ptr<Globalization> make_counted(const Lookup &)
+{
+    return std::make_unique<Counted>();
+}
+
+std::unique_ptr<Refining> make_poisoned(const Lookup &)
+{
+    return std::make_unique<Poisoned>();
+}
+
+void add_fakes(Registry &registry, Traces &traces)
+{
+    registry.add<Barrier>("recorded", {}, recorded(traces));
+    registry.add<Correction>("retry", {}, make_retry);
+    registry.add<Globalization>("counted", {}, make_counted);
+    registry.add<Refining>("poisoned", {}, make_poisoned);
+}
+
+const std::vector<Bound> kFree{{.lower = -kInfinity, .upper = kInfinity},
+                               {.lower = -kInfinity, .upper = kInfinity}};
+const Reals kIdentity{1.0, 0.0, 0.0, 1.0};
+
+Quadratic equality()
+{
+    const std::vector<Row> rows{{.function = {.linear = {1.0, 1.0}, .quadratic = {}},
+                                 .bound = {.lower = 2.0, .upper = 2.0}}};
+    return {{.linear = {0.0, 0.0}, .quadratic = kIdentity}, kFree, rows};
+}
+
+Quadratic boxed()
+{
+    const std::vector<Bound> variables{{.lower = 0.0, .upper = 1.0}, {.lower = 0.0, .upper = 1.0}};
+    return {{.linear = {-2.0, 1.0}, .quadratic = kIdentity}, variables, {}};
+}
+
+Quadratic inequality()
+{
+    const std::vector<Row> rows{{.function = {.linear = {1.0, 1.0}, .quadratic = {}},
+                                 .bound = {.lower = -kInfinity, .upper = 2.0}},
+                                {.function = {.linear = {1.0, -1.0}, .quadratic = {}},
+                                 .bound = {.lower = -5.0, .upper = kInfinity}}};
+    return {{.linear = {-3.0, -3.0}, .quadratic = kIdentity}, kFree, rows};
+}
+
+Quadratic concave()
+{
+    const std::vector<Bound> variables{{.lower = -kInfinity, .upper = kInfinity}};
+    return {{.linear = {0.0}, .quadratic = {-2.0}}, variables, {}};
+}
+
+Quadratic ray(Real cost)
+{
+    const std::vector<Bound> variables{{.lower = 0.0, .upper = kInfinity}};
+    return {{.linear = {cost}, .quadratic = {0.0}}, variables, {}};
+}
+
+const Check &check_of(const Report &report, std::string_view name)
+{
+    for (const Check &check : report.checks)
+    {
+        if (check.name == name)
+        {
+            return check;
+        }
+    }
+    throw Error(ErrorKind::Internal, "test", "no check");
+}
+
+std::string field(const Event &event, std::string_view name)
+{
+    for (const biyos::Field &entry : event.fields)
+    {
+        if (entry.name == name)
+        {
+            return entry.value;
+        }
+    }
+    return {};
+}
+
+Real number(const Event &event, std::string_view name)
+{
+    return std::stod(field(event, name));
+}
+
+std::uint64_t bits_of(Real value)
+{
+    return std::bit_cast<std::uint64_t>(value);
+}
+
+Bits bits_of(const Reals &values)
+{
+    Bits bits;
+    for (const Real value : values)
+    {
+        bits.push_back(bits_of(value));
+    }
+    return bits;
+}
+
+std::vector<Bits> bits_of(const Outcome &outcome)
+{
+    return {bits_of(outcome.iterate.x),
+            bits_of(outcome.iterate.s),
+            bits_of(outcome.iterate.lambda),
+            bits_of(outcome.iterate.w)};
+}
+
+void expect_near(std::span<const Real> values, const Reals &expected)
+{
+    ASSERT_EQ(values.size(), expected.size());
+    for (std::size_t i = 0; i < values.size(); ++i)
+    {
+        EXPECT_NEAR(values[i], expected[i], kNear) << i;
+    }
+}
+
+void expect_local(const Outcome &outcome)
+{
+    EXPECT_EQ(outcome.report.status, TerminationStatus::LocallySolved);
+    EXPECT_EQ(outcome.report.claim, Claim::Local);
+}
+
+void expect_numeric(const Outcome &outcome)
+{
+    EXPECT_EQ(outcome.report.status, TerminationStatus::NumericalTrouble);
+    EXPECT_EQ(outcome.report.claim, Claim::None);
+}
+
+class EngineTest : public testing::Test
+{
+  protected:
+    void SetUp() override
+    {
+        biyos::solver::add_bricks(env.registry(), env.pool());
+        add_fakes(env.registry(), traces);
+        env.events().add_hook(EventKind::Iteration, EventLevel::Info, keep(iterations));
+        env.events().add_hook(EventKind::Message, EventLevel::Warning, keep(warnings));
+    }
+
+    static biyos::Hook keep(Events &events)
+    {
+        return [&events](const Event &event) { events.push_back(event); };
+    }
+
+    Outcome solve(Problem &problem, const Reals &start)
+    {
+        Form form = Form::build(problem, lookup, timing);
+        const Deadline deadline(lookup, env.clock(), env.interrupt());
+        return biyos::ipm::solve(form, start, env.registry(), lookup, deadline, timing);
+    }
+
+    Reals selected(Problem &problem, const Outcome &outcome)
+    {
+        const Form form = Form::build(problem, lookup, timing);
+        const Blocks blocks(form);
+        Reals u(biyos::to_size(blocks.size()));
+        blocks.select(outcome.iterate.x, outcome.iterate.s, u);
+        return u;
+    }
+
+    Duals duals(Problem &problem, const Outcome &outcome)
+    {
+        const Form form = Form::build(problem, lookup, timing);
+        const Blocks blocks(form);
+        return blocks.duals(outcome.iterate.w);
+    }
+
+    Env env;
+    Options options{env};
+    Lookup lookup{options};
+    TimingTree tree;
+    Timing timing{env.stream(), tree};
+    Events iterations;
+    Events warnings;
+    Traces traces;
+};
+
+}
+
+TEST_F(EngineTest, Equality)
+{
+    Quadratic problem = equality();
+    const Outcome outcome = solve(problem, {0.0, 0.0});
+    expect_local(outcome);
+    expect_near(outcome.iterate.x, {1.0, 1.0});
+    expect_near(outcome.iterate.lambda, {1.0});
+}
+
+TEST_F(EngineTest, Bounds)
+{
+    Quadratic problem = boxed();
+    const Outcome outcome = solve(problem, {0.5, 0.5});
+    expect_local(outcome);
+    expect_near(outcome.iterate.x, {1.0, 0.0});
+    const Duals found = duals(problem, outcome);
+    expect_near(found.zl, {0.0, 1.0});
+    expect_near(found.zu, {1.0, 0.0});
+}
+
+TEST_F(EngineTest, Inequality)
+{
+    Quadratic problem = inequality();
+    const Outcome outcome = solve(problem, {0.0, 0.0});
+    expect_local(outcome);
+    expect_near(outcome.iterate.x, {1.0, 1.0});
+    expect_near(outcome.iterate.lambda, {-2.0, 0.0});
+}
+
+TEST_F(EngineTest, Exponential)
+{
+    Exponential problem(Fault::None);
+    const Outcome outcome = solve(problem, {0.0, 0.0});
+    expect_local(outcome);
+    expect_near(outcome.iterate.x, {0.5, 0.5});
+    expect_near(outcome.iterate.lambda, {std::exp(0.5), 0.0});
+    expect_near(duals(problem, outcome).zu, {0.0});
+}
+
+TEST_F(EngineTest, Limit)
+{
+    options.set_int(Option::IterationLimit, 2);
+    Quadratic problem = boxed();
+    const Outcome outcome = solve(problem, {0.5, 0.5});
+    EXPECT_EQ(outcome.report.status, TerminationStatus::IterationLimit);
+    EXPECT_EQ(outcome.report.claim, Claim::None);
+    EXPECT_EQ(outcome.iterations, 2);
+}
+
+TEST_F(EngineTest, Interrupt)
+{
+    Quadratic problem = boxed();
+    Form form = Form::build(problem, lookup, timing);
+    const Deadline deadline(lookup, env.clock(), env.interrupt());
+    env.interrupt().request();
+    const Outcome outcome =
+        biyos::ipm::solve(form, Reals{0.5, 0.5}, env.registry(), lookup, deadline, timing);
+    EXPECT_EQ(outcome.report.status, TerminationStatus::UserStop);
+    EXPECT_EQ(outcome.report.claim, Claim::None);
+    EXPECT_EQ(outcome.iterations, 0);
+}
+
+TEST_F(EngineTest, Nan)
+{
+    const std::vector<std::pair<Fault, std::string>> cases{
+        {Fault::Objective, "the objective is not finite"},
+        {Fault::Gradient, "the objective is not finite"},
+        {Fault::Row, "row 1 is not finite"},
+        {Fault::Jacobian, "row 1 is not finite"}};
+    for (const auto &[fault, text] : cases)
+    {
+        SCOPED_TRACE(text);
+        warnings.clear();
+        Exponential problem(fault);
+        const Outcome outcome = solve(problem, {0.0, 0.0});
+        expect_numeric(outcome);
+        EXPECT_EQ(outcome.iterations, 0);
+        ASSERT_EQ(warnings.size(), 1U);
+        EXPECT_EQ(warnings[0].module, "ipm");
+        EXPECT_EQ(warnings[0].text, text);
+    }
+}
+
+TEST_F(EngineTest, Hessian)
+{
+    Exponential problem(Fault::Hessian);
+    const Outcome outcome = solve(problem, {0.0, 0.0});
+    expect_numeric(outcome);
+    ASSERT_EQ(warnings.size(), 1U);
+    EXPECT_EQ(warnings[0].text, "the Hessian is not finite");
+}
+
+TEST_F(EngineTest, Direction)
+{
+    options.set_string(Option::LinalgRefine, "poisoned");
+    Quadratic problem = boxed();
+    const Outcome outcome = solve(problem, {0.5, 0.5});
+    expect_numeric(outcome);
+    ASSERT_EQ(warnings.size(), 1U);
+    EXPECT_EQ(warnings[0].text, "the Newton direction is not finite");
+}
+
+TEST_F(EngineTest, Inertia)
+{
+    Quadratic problem = concave();
+    const Outcome outcome = solve(problem, {1.0});
+    expect_numeric(outcome);
+    ASSERT_EQ(warnings.size(), 1U);
+    EXPECT_EQ(warnings[0].text, "the KKT matrix has the wrong inertia");
+}
+
+TEST_F(EngineTest, Throw)
+{
+    Exponential problem(Fault::Throw);
+    EXPECT_THROW(solve(problem, {0.0, 0.0}), Error);
+}
+
+TEST_F(EngineTest, Events)
+{
+    Exponential problem(Fault::None);
+    const Outcome outcome = solve(problem, {0.0, 0.0});
+    ASSERT_EQ(iterations.size(), biyos::to_size(outcome.iterations) + 1);
+    const std::vector<std::string>
+        names{"iter", "obj", "primal", "dual", "compl", "mu", "step", "zstep", "delta", "trials"};
+    for (std::size_t k = 0; k < iterations.size(); ++k)
+    {
+        const Event &event = iterations[k];
+        EXPECT_EQ(event.module, "ipm");
+        EXPECT_EQ(event.text, "");
+        ASSERT_EQ(event.fields.size(), names.size());
+        for (std::size_t f = 0; f < names.size(); ++f)
+        {
+            EXPECT_EQ(event.fields[f].name, names[f]);
+        }
+        EXPECT_EQ(event.fields[0].value, text_of(biyos::to_index(k)));
+        EXPECT_EQ(event.fields[9].value, k == 0 ? "0" : "1");
+    }
+    EXPECT_EQ(iterations[0].fields[1].value, text_of(2.0));
+    EXPECT_EQ(iterations[0].fields[6].value, "0");
+    EXPECT_EQ(iterations[1].fields[8].value, text_of(Fixed::kDelta));
+}
+
+TEST_F(EngineTest, Threads)
+{
+    for (const std::string &name : env.registry().names<LinearSolver>())
+    {
+        SCOPED_TRACE(name);
+        options.set_string(Option::LinalgFactor, name);
+        options.set_int(Option::Threads, 1);
+        Exponential one(Fault::None);
+        const Outcome first = solve(one, {0.0, 0.0});
+        options.set_int(Option::Threads, 4);
+        Exponential four(Fault::None);
+        const Outcome second = solve(four, {0.0, 0.0});
+        expect_local(second);
+        EXPECT_EQ(bits_of(first), bits_of(second));
+    }
+}
+
+TEST_F(EngineTest, Target)
+{
+    constexpr Index kTraced = 3;
+    options.set_string(Option::IpmBarrier, "recorded");
+    options.set_int(Option::IterationLimit, kTraced);
+    Quadratic problem = ray(200.0);
+    solve(problem, {1.0});
+    ASSERT_EQ(traces.size(), biyos::to_size(kTraced));
+    const Traces traced = traces;
+    for (Index k = 0; k < kTraced; ++k)
+    {
+        SCOPED_TRACE(k);
+        options.set_int(Option::IterationLimit, k);
+        const Outcome outcome = solve(problem, {1.0});
+        const Check &stationarity = check_of(outcome.report, "stationarity");
+        const Check &complementarity = check_of(outcome.report, "complementarity");
+        const Trace &trace = traced[biyos::to_size(k)];
+        EXPECT_EQ(bits_of(trace.infeasibility), bits_of(stationarity.value / stationarity.scale));
+        EXPECT_EQ(bits_of(trace.scale), bits_of(complementarity.scale));
+        EXPECT_EQ(bits_of(trace.threshold), bits_of(complementarity.threshold));
+        EXPECT_EQ(bits_of(trace.u), bits_of(selected(problem, outcome)));
+        EXPECT_EQ(bits_of(trace.w), bits_of(outcome.iterate.w));
+    }
+    EXPECT_GT(traced[1].scale, 1.0);
+}
+
+TEST_F(EngineTest, Primal)
+{
+    options.set_string(Option::IpmBarrier, "recorded");
+    options.set_int(Option::IterationLimit, 1);
+    Quadratic problem = equality();
+    solve(problem, {0.0, 0.0});
+    ASSERT_EQ(traces.size(), 1U);
+    EXPECT_NEAR(traces[0].infeasibility, 2.0, kNear);
+    EXPECT_NEAR(number(iterations[0], "primal"), 2.0, kNear);
+}
+
+TEST_F(EngineTest, Fields)
+{
+    options.set_int(Option::IterationLimit, 0);
+    Quadratic problem = ray(3.0);
+    solve(problem, {1.0});
+    ASSERT_EQ(iterations.size(), 1U);
+    EXPECT_EQ(field(iterations[0], "primal"), "0");
+    EXPECT_NEAR(number(iterations[0], "dual"), 2.0, kNear);
+    EXPECT_NEAR(number(iterations[0], "compl"), 1.0, kNear);
+    EXPECT_EQ(field(iterations[0], "mu"), text_of(Monotone::kStart));
+}
+
+TEST_F(EngineTest, Barrier)
+{
+    options.set_int(Option::IterationLimit, 1);
+    Quadratic problem = ray(1.0);
+    const Outcome outcome = solve(problem, {1.0});
+    ASSERT_EQ(iterations.size(), 2U);
+    const Real mu = number(iterations[1], "mu");
+    EXPECT_LT(mu, Monotone::kStart);
+    EXPECT_NEAR(selected(problem, outcome)[0], mu, kNear);
+}
+
+TEST_F(EngineTest, Lengths)
+{
+    options.set_int(Option::IterationLimit, 1);
+    Quadratic problem = ray(2.0);
+    const Outcome outcome = solve(problem, {1.0});
+    ASSERT_EQ(iterations.size(), 2U);
+    const Real mu = number(iterations[1], "mu");
+    EXPECT_NEAR(number(iterations[1], "step"), Boundary::kFraction / (2.0 - mu), kNear);
+    EXPECT_EQ(field(iterations[1], "zstep"), "1");
+    EXPECT_NEAR(outcome.iterate.x[0], 1.0 - Boundary::kFraction, kNear);
+    expect_near(outcome.iterate.w, {2.0});
+}
+
+TEST_F(EngineTest, Reset)
+{
+    options.set_int(Option::IterationLimit, 1);
+    Quadratic problem = ray(1e12);
+    const Outcome outcome = solve(problem, {1.0});
+    ASSERT_EQ(iterations.size(), 2U);
+    const Real mu = number(iterations[1], "mu");
+    const Real cap = Boundary::kDeviation * mu / selected(problem, outcome)[0];
+    EXPECT_LT(cap, 1e12);
+    EXPECT_NEAR(outcome.iterate.w[0] / cap, 1.0, kNear);
+}
+
+TEST_F(EngineTest, Retry)
+{
+    options.set_string(Option::IpmCorrect, "retry");
+    options.set_int(Option::IterationLimit, 1);
+    Quadratic problem = concave();
+    const Outcome outcome = solve(problem, {1.0});
+    EXPECT_EQ(outcome.report.status, TerminationStatus::IterationLimit);
+    EXPECT_TRUE(warnings.empty());
+    ASSERT_EQ(iterations.size(), 2U);
+    EXPECT_EQ(field(iterations[1], "delta"), text_of(Retry::kShift));
+}
+
+TEST_F(EngineTest, Trials)
+{
+    options.set_string(Option::IpmGlobalize, "counted");
+    options.set_int(Option::IterationLimit, 1);
+    Quadratic problem = ray(1.0);
+    solve(problem, {1.0});
+    ASSERT_EQ(iterations.size(), 2U);
+    EXPECT_EQ(field(iterations[1], "trials"), text_of(Counted::kTrials));
+}

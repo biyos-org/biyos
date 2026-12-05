@@ -178,6 +178,7 @@ add_library(biyos_internal STATIC
     ipm/block/orthant.cpp
     ipm/bricks.cpp
     ipm/correct/fixed.cpp
+    ipm/engine.cpp
     ipm/form/form.cpp
     ipm/form/iterate.cpp
     ipm/form/layout.cpp
@@ -192,6 +193,8 @@ add_library(biyos_internal STATIC
     ipm/start/start.cpp
     ipm/step/boundary.cpp
     ipm/step/step.cpp
+    ipm/utils/nonfinite.cpp
+    ipm/utils/progress.cpp
     linalg/bricks.cpp
     linalg/dense/inertia.cpp
     linalg/dense/interchange.cpp
