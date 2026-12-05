@@ -1,0 +1,88 @@
+#include "allocations.hpp"
+#include "core/env/env.hpp"
+#include "core/numbers.hpp"
+#include "core/numeric/limits.hpp"
+#include "core/options/lookup.hpp"
+#include "core/timing/timer.hpp"
+#include "ipm/form/form.hpp"
+#include "ipm/form/iterate.hpp"
+#include "ipm/form/residuals.hpp"
+#include "quadratic.hpp"
+
+#include <gtest/gtest.h>
+
+#include <cstddef>
+#include <vector>
+
+namespace
+{
+
+using biyos::Env;
+using biyos::kInfinity;
+using biyos::Lookup;
+using biyos::Real;
+using biyos::Timing;
+using biyos::TimingTree;
+using biyos::to_size;
+using biyos::ipm::Form;
+using biyos::ipm::Iterate;
+using biyos::ipm::measure;
+using biyos::ipm::Residuals;
+using biyos::ipm::Values;
+using biyos::test::allocations;
+using biyos::test::Bound;
+using biyos::test::Quadratic;
+using biyos::test::Row;
+
+Quadratic problem()
+{
+    const std::vector<Bound> variables{{.lower = 0.0, .upper = 1.0},
+                                       {.lower = 2.0, .upper = 2.0},
+                                       {.lower = -kInfinity, .upper = kInfinity}};
+    const std::vector<Row> rows{{.function = {.linear = {1.0, 1.0, 1.0}, .quadratic = {}},
+                                 .bound = {.lower = 3.0, .upper = 3.0}},
+                                {.function = {.linear = {1.0, 0.0, -1.0}, .quadratic = {}},
+                                 .bound = {.lower = -1.0, .upper = 4.0}}};
+    return {{.linear = {1.0, 2.0, 3.0}, .quadratic = {}}, variables, rows};
+}
+
+struct Pass
+{
+    explicit Pass(Form &built)
+        : form(built), values(built.values()), iterate(built.counts()), residuals(built.counts()),
+          hessian(to_size(built.hessian_pattern().entries())),
+          weights(to_size(built.counts().rows), 1.0)
+    {
+    }
+
+    void run(Timing timing)
+    {
+        form.evaluate(iterate.x, values, timing);
+        form.hessian(iterate.x, 1.0, weights, hessian, timing);
+        measure(form, values, iterate, 0.1, residuals, timing);
+    }
+
+    Form &form;
+    Values values;
+    Iterate iterate;
+    Residuals residuals;
+    std::vector<Real> hessian;
+    std::vector<Real> weights;
+};
+
+}
+
+TEST(AllocationTest, Ipm)
+{
+    Env env;
+    TimingTree tree;
+    const Timing timing{env.stream(), tree};
+    Quadratic quadratic = problem();
+    Form form = Form::build(quadratic, Lookup(env.options()), timing);
+    Pass pass(form);
+    pass.run(timing);
+    const std::size_t first = allocations();
+    pass.run(timing);
+    pass.run(timing);
+    EXPECT_EQ(allocations(), first);
+}

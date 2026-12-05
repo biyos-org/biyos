@@ -166,7 +166,10 @@ add_library(biyos_internal STATIC
     io/utils/refuse.cpp
     io/utils/report.cpp
     ipm/form/form.cpp
+    ipm/form/gaps.cpp
+    ipm/form/iterate.cpp
     ipm/form/layout.cpp
+    ipm/form/residuals.cpp
     linalg/bricks.cpp
     linalg/dense/inertia.cpp
     linalg/dense/interchange.cpp
