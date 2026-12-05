@@ -76,9 +76,9 @@ bool inequality(const Entry &entry) noexcept
     return limited(entry) && !ipm::pinned(entry.lower, entry.upper);
 }
 
-std::vector<Real> paired(std::span<const Entry> bounds,
-                         std::span<const Entry> rows,
-                         const Point &point)
+std::vector<Real> bound_multipliers(std::span<const Entry> bounds,
+                                    std::span<const Entry> rows,
+                                    const Point &point)
 {
     std::vector<Real> multipliers;
     for (std::size_t j = 0; j < bounds.size(); ++j)
@@ -140,7 +140,7 @@ stopping::Report verify(ipm::Problem &problem,
 {
     const std::vector<Entry> bounds = entries_at(problem.variable_bounds(), point.x);
     const std::vector<Entry> rows = entries_at(problem.row_bounds(), rows_of(problem, point.x));
-    const std::vector<Real> multipliers = paired(bounds, rows, point);
+    const std::vector<Real> multipliers = bound_multipliers(bounds, rows, point);
     const stopping::Record record{
         .bounds = bounds,
         .rows = rows,
