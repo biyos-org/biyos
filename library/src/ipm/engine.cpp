@@ -37,11 +37,15 @@ namespace biyos::ipm
 namespace
 {
 
+using linalg::LinearSolver;
 using stopping::Check;
+using stopping::check_of;
+using stopping::kComplementarity;
+using stopping::kStationarity;
 
 struct Roles
 {
-    std::unique_ptr<linalg::LinearSolver> solver;
+    std::unique_ptr<LinearSolver> solver;
     std::unique_ptr<Start> start;
     std::unique_ptr<Hessian> hessian;
     std::unique_ptr<Kkt> kkt;
@@ -53,7 +57,7 @@ struct Roles
 
 Roles roles_of(const Registry &registry, const Lookup &lookup)
 {
-    return {.solver = registry.select<linalg::LinearSolver>(lookup),
+    return {.solver = registry.select<LinearSolver>(lookup),
             .start = registry.select<Start>(lookup),
             .hessian = registry.select<Hessian>(lookup),
             .kkt = registry.select<Kkt>(lookup),
@@ -215,8 +219,8 @@ const linalg::Report &Engine::assemble(std::span<const Real> hessian, Delta delt
 
 void Engine::target()
 {
-    const Check &stationarity = stopping::check_of(*report_, stopping::kStationarity);
-    const Check &complementarity = stopping::check_of(*report_, stopping::kComplementarity);
+    const Check &stationarity = check_of(*report_, kStationarity);
+    const Check &complementarity = check_of(*report_, kComplementarity);
     blocks_.select(iterate_.x, iterate_.s, u_);
     const Subproblem subproblem{
         .u = u_,
