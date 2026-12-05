@@ -18,6 +18,7 @@
 
 #include <algorithm>
 #include <memory>
+#include <optional>
 #include <ostream>
 #include <span>
 #include <string_view>
@@ -36,14 +37,19 @@ struct Times
     double analyse;
     double factor;
     double refactor;
-    double solve;
+};
+
+struct Solved
+{
+    double seconds;
+    Real backward;
 };
 
 struct Run
 {
     Times times;
     linalg::Report report;
-    Real backward;
+    std::optional<Solved> solved;
 };
 
 class Phase
@@ -89,30 +95,39 @@ Real backward_of(const linalg::Symmetric &product, std::span<const Real> b, std:
     return residual.measure(a, b, x).worst();
 }
 
-Run run_solver(Env &env, const linalg::Matrix &matrix)
+Solved solve_ones(Env &env, linalg::LinearSolver &solver, const linalg::Matrix &matrix)
 {
-    const Lookup lookup(env.options());
-    const std::unique_ptr<linalg::LinearSolver> solver =
-        env.registry().select<linalg::LinearSolver>(lookup);
     const Index size = matrix.pattern().size();
     const linalg::Symmetric product(matrix);
     const std::vector<Real> b = right_side(product, size);
     linalg::Block x(size, 1);
     std::ranges::copy(b, x.values().begin());
+    Phase solve(env);
+    solver.solve(linalg::Part::All, x, solve.timing());
+    return {.seconds = solve.seconds(), .backward = backward_of(product, b, x.values())};
+}
+
+Run run_solver(Env &env, const linalg::Matrix &matrix)
+{
+    const Lookup lookup(env.options());
+    const std::unique_ptr<linalg::LinearSolver> solver =
+        env.registry().select<linalg::LinearSolver>(lookup);
     Phase analyse(env);
     solver->analyse(matrix.pattern(), {}, analyse.timing());
     Phase factor(env);
     solver->factor(matrix.values(), factor.timing());
     Phase refactor(env);
-    const linalg::Report &report = solver->factor(matrix.values(), refactor.timing());
-    Phase solve(env);
-    solver->solve(linalg::Part::All, x, solve.timing());
-    return {.times = {.analyse = analyse.seconds(),
+    const linalg::Report report = solver->factor(matrix.values(), refactor.timing());
+    Run run{.times = {.analyse = analyse.seconds(),
                       .factor = factor.seconds(),
-                      .refactor = refactor.seconds(),
-                      .solve = solve.seconds()},
+                      .refactor = refactor.seconds()},
             .report = report,
-            .backward = backward_of(product, b, x.values())};
+            .solved = std::nullopt};
+    if (run.report.inertia.zero == 0)
+    {
+        run.solved = solve_ones(env, *solver, matrix);
+    }
+    return run;
 }
 
 void print(const Run &run, std::ostream &out)
@@ -121,7 +136,6 @@ void print(const Run &run, std::ostream &out)
     out << "analyse " << run.times.analyse << '\n';
     out << "factor " << run.times.factor << '\n';
     out << "refactor " << run.times.refactor << '\n';
-    out << "solve " << run.times.solve << '\n';
     out << "entries " << report.statistics.entries << '\n';
     out << "stored " << report.statistics.stored << '\n';
     out << "flops " << report.statistics.flops << '\n';
@@ -133,7 +147,11 @@ void print(const Run &run, std::ostream &out)
     out << "delayed " << report.delayed << '\n';
     out << "perturbed " << report.perturbed << '\n';
     out << "claim " << claim_name(report.claim) << '\n';
-    out << "backward " << run.backward << '\n';
+    if (run.solved)
+    {
+        out << "solve " << run.solved->seconds << '\n';
+        out << "backward " << run.solved->backward << '\n';
+    }
 }
 
 }
@@ -151,9 +169,14 @@ int time_phases(Env &env, const System &system, std::ostream &out)
             << system.inertia->negative << ' ' << system.inertia->zero << '\n';
         return kMismatch;
     }
-    if (!(run.backward <= kAccurate))
+    if (!run.solved)
     {
-        out << "backward " << run.backward << " above " << kAccurate << '\n';
+        out << "singular with " << run.report.inertia.zero << " zero pivots\n";
+        return kSingular;
+    }
+    if (!(run.solved->backward <= kAccurate))
+    {
+        out << "backward " << run.solved->backward << " above " << kAccurate << '\n';
         return kInaccurate;
     }
     return kSolved;

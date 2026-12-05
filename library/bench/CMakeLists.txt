@@ -25,6 +25,7 @@ biyos_add_bench(spec grid:x:2)
 biyos_add_bench(crowded grid:2:3)
 biyos_add_bench(missing missing.mtx)
 set_tests_properties(bench.spec bench.crowded bench.missing PROPERTIES WILL_FAIL TRUE)
+set_tests_properties(bench.lapack bench.native PROPERTIES FAIL_REGULAR_EXPRESSION "refactor 0\n")
 
 file(WRITE ${CMAKE_CURRENT_BINARY_DIR}/small.mtx
     "%%MatrixMarket matrix coordinate real symmetric\n"
@@ -56,3 +57,13 @@ file(WRITE ${CMAKE_CURRENT_BINARY_DIR}/repeat.mtx
 biyos_add_bench(repeat ${CMAKE_CURRENT_BINARY_DIR}/repeat.mtx)
 set_tests_properties(bench.repeat PROPERTIES
     PASS_REGULAR_EXPRESSION "line 5: repeats the entry of line 3")
+
+file(WRITE ${CMAKE_CURRENT_BINARY_DIR}/singular.mtx
+    "%%MatrixMarket matrix coordinate real symmetric\n"
+    "2 2 3\n"
+    "1 1 1\n"
+    "2 1 1\n"
+    "2 2 1\n")
+biyos_add_bench(singular ${CMAKE_CURRENT_BINARY_DIR}/singular.mtx)
+set_tests_properties(bench.singular PROPERTIES
+    PASS_REGULAR_EXPRESSION "positive 1\nnegative 0\nzero 1\n.*singular with 1 zero pivots\n")
