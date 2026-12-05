@@ -8,7 +8,14 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from run import CHECKS, Instance, parse_list, run
+from run import (
+    CHECKS,
+    Instance,
+    arguments,
+    generated,
+    parse_list,
+    run,
+)
 
 TOOL = """
 import os
@@ -55,7 +62,8 @@ if text == "disagree":
 LINALG = """
 import sys
 
-text = open(sys.argv[1]).read()
+spec = sys.argv[1].startswith("grid:")
+text = "solved" if spec else open(sys.argv[1]).read()
 if text == "broken":
     sys.stderr.write("bad file 'source': line 3: has '9' outside 1 to 2\\n")
     sys.exit(2)
@@ -258,6 +266,24 @@ class RunTest(unittest.TestCase):
         self.assertEqual(entry["outcome"], "error")
         self.assertIn("line 3", entry["detail"])
         self.assertEqual(entry["figures"], {})
+
+    def test_generated(self):
+        spec = generated(["grid:3:2"])
+        self.assertEqual(spec, [Instance("generated", "grid:3:2", "", "")])
+        entry = self.records(*spec, check="linalg")[-1]
+        self.assertEqual(entry["library"], "generated")
+        self.assertEqual(entry["instance"], "grid:3:2")
+        self.assertEqual(entry["outcome"], "solved")
+        self.assertEqual(list(self.cache.iterdir()), [])
+
+    def test_nothing(self):
+        argv = ["--cache", "c", "--tool", "t", "--record", "r"]
+        argv += ["--repository", "."]
+        with contextlib.redirect_stderr(io.StringIO()) as error:
+            with self.assertRaises(SystemExit) as raised:
+                arguments(argv)
+        self.assertEqual(raised.exception.code, 2)
+        self.assertIn("needs --lists or --generate", error.getvalue())
 
     def test_no_figures(self):
         self.assertEqual(self.outcome("same")["figures"], {})

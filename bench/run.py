@@ -20,6 +20,7 @@ FETCH_SECONDS = 300
 LIMIT_SECONDS = 600.0
 FAILURES = (OSError, ValueError, EOFError, zlib.error, HTTPException)
 FORMS = ("", "fixed", "nl", "cbf")
+GENERATED = "generated"
 FIGURES = (
     "size",
     "nonzeros",
@@ -91,6 +92,10 @@ def parse_list(path):
             )
         instances.append(Instance(library, *fields[:3], form))
     return instances
+
+
+def generated(specs):
+    return [Instance(GENERATED, spec, "", "") for spec in specs]
 
 
 def sha256_of(path):
@@ -199,11 +204,17 @@ def measured(tool, check, source, scratch, limit, form):
     return outcome, times, detail, figures
 
 
+def source_of(instance, cache, folder):
+    if instance.library == GENERATED:
+        return instance.name
+    return expanded(fetch(instance, cache), folder)
+
+
 def attempt(instance, cache, tool, check, limit):
     with tempfile.TemporaryDirectory(dir=cache) as name:
         folder = Path(name)
         try:
-            source = expanded(fetch(instance, cache), folder)
+            source = source_of(instance, cache, folder)
         except FAILURES as error:
             return "refused", {}, str(error), {}
         scratch = folder / "written"
@@ -259,9 +270,10 @@ def chosen(instances, names):
     return [instance for instance in instances if instance.name in names]
 
 
-def arguments():
+def arguments(argv=None):
     parser = argparse.ArgumentParser()
-    parser.add_argument("--lists", type=Path, nargs="+", required=True)
+    parser.add_argument("--lists", type=Path, nargs="+", default=[])
+    parser.add_argument("--generate", nargs="+", default=[])
     parser.add_argument("--cache", type=Path, required=True)
     parser.add_argument("--tool", nargs="+", required=True)
     parser.add_argument("--check", choices=CHECKS, default="roundtrip")
@@ -269,14 +281,17 @@ def arguments():
     parser.add_argument("--repository", type=Path, required=True)
     parser.add_argument("--limit", type=float, default=LIMIT_SECONDS)
     parser.add_argument("--only", nargs="+", default=[])
-    return parser.parse_args()
+    given = parser.parse_args(argv)
+    if not given.lists and not given.generate:
+        parser.error("needs --lists or --generate")
+    return given
 
 
 def main():
     given = arguments()
     instances = [
         instance for path in given.lists for instance in parse_list(path)
-    ]
+    ] + generated(given.generate)
     given.cache.mkdir(parents=True, exist_ok=True)
     run(
         chosen(instances, given.only),
