@@ -10,6 +10,7 @@
 #include "core/timing/timer.hpp"
 #include "ipm/engine.hpp"
 #include "ipm/form/form.hpp"
+#include "ipm/form/iterate.hpp"
 #include "model/session/session.hpp"
 #include "solver/nlp/point.hpp"
 #include "solver/nlp/problem.hpp"
@@ -95,6 +96,15 @@ nlp::Problem adapt(Session &session, const Lookup &lookup, Timing timing)
     return nlp::Problem(session.model(), session.evaluation(), lookup);
 }
 
+Point recover(const ipm::Form &form,
+              nlp::Problem &problem,
+              const ipm::Iterate &iterate,
+              Timing timing)
+{
+    const Timer timer(timing.stream, timing.tree, kSolver, "point");
+    return nlp::point_of(form, problem, iterate);
+}
+
 Verified verify(nlp::Problem &problem, const Point &point, const Context &context)
 {
     const Timer timer(context.timing.stream, context.timing.tree, kSolver, "verify");
@@ -124,7 +134,7 @@ Result solve(Session &session, std::span<const Real> start)
     nlp::Problem problem = adapt(session, lookup, timing);
     ipm::Form form = ipm::Form::build(problem, lookup, timing);
     const ipm::Outcome outcome = ipm::solve(form, start, env.registry(), lookup, deadline, timing);
-    Point point = nlp::point_of(form, problem, outcome.iterate);
+    Point point = recover(form, problem, outcome.iterate, timing);
     const Verified verified = verify(problem, point, {env.registry(), lookup, timing});
     return result_of(std::move(point), verified, outcome.report);
 }
