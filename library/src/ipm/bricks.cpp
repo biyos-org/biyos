@@ -2,10 +2,14 @@
 
 #include "core/bricks/registry.hpp"
 #include "core/options/lookup.hpp"
+#include "ipm/barrier/barrier.hpp"
+#include "ipm/barrier/monotone.hpp"
 #include "ipm/correct/correct.hpp"
 #include "ipm/correct/fixed.hpp"
 #include "ipm/kkt/augmented.hpp"
 #include "ipm/kkt/kkt.hpp"
+#include "ipm/step/boundary.hpp"
+#include "ipm/step/step.hpp"
 #include "linalg/refine/refine.hpp"
 
 #include <functional>
@@ -28,12 +32,24 @@ std::unique_ptr<Correction> make_fixed(const Lookup &)
     return std::make_unique<Fixed>();
 }
 
+std::unique_ptr<Barrier> make_monotone(const Lookup &)
+{
+    return std::make_unique<Monotone>();
+}
+
+std::unique_ptr<Step> make_boundary(const Lookup &)
+{
+    return std::make_unique<Boundary>();
+}
+
 }
 
 void add_bricks(Registry &registry)
 {
     registry.add<Kkt>("augmented", {}, std::bind_front(make_augmented, std::cref(registry)));
     registry.add<Correction>("fixed", {}, make_fixed);
+    registry.add<Barrier>("monotone", {}, make_monotone);
+    registry.add<Step>("boundary", {}, make_boundary);
 }
 
 }
