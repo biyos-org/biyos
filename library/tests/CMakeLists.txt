@@ -47,6 +47,10 @@ biyos_add_test(test_core
     core/options/test_options.cpp
     core/options/test_settings.cpp
     core/options/test_tolerances.cpp
+    core/stopping/test_feasibility.cpp
+    core/stopping/test_limits.cpp
+    core/stopping/test_measures.cpp
+    core/stopping/test_stopping.cpp
     core/text/test_bignum.cpp
     core/text/test_chars.cpp
     core/text/test_name.cpp
@@ -61,6 +65,7 @@ target_link_libraries(test_core PRIVATE biyos_internal)
 
 biyos_add_test(test_allocation
     core/memory/test_allocation.cpp
+    core/stopping/test_allocation.cpp
     core/utils/allocations.cpp
     expr/test_allocation.cpp
     io/test_allocation.cpp

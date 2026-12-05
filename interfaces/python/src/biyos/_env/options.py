@@ -38,6 +38,24 @@ class Differences(IntEnum):
     CENTRAL = 2
 
 
+class Stopping(IntEnum):
+    """The values of the option ``stopping``, as ``BIYOS_STOP_`` numbers
+    them.
+
+    Attributes
+    ----------
+    AUTO
+        The tests suited to the method that runs. The default.
+    NONCONVEX
+        Feasibility, stationarity and complementarity at their
+        tolerances, with the iteration and time limits, for a local
+        solution of a nonconvex problem.
+    """
+
+    AUTO = 1
+    NONCONVEX = 2
+
+
 class OptionSource(IntEnum):
     """Where the value a model reads of an option comes from, as
     ``BIYOS_OPTSRC_`` numbers them.
@@ -72,4 +90,5 @@ class Masks(NamedTuple):
 ENUMS: dict[str, type[IntEnum]] = {
     "checking": Checking,
     "fd": Differences,
+    "stopping": Stopping,
 }

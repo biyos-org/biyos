@@ -1,0 +1,109 @@
+#pragma once
+
+#include "core/bricks/brick.hpp"
+#include "core/bricks/registry.hpp"
+#include "core/env/status.hpp"
+#include "core/numbers.hpp"
+#include "core/numeric/tolerances.hpp"
+#include "core/options/lookup.hpp"
+#include "core/timing/deadline.hpp"
+#include "core/timing/timer.hpp"
+
+#include <memory>
+#include <optional>
+#include <span>
+#include <string_view>
+#include <vector>
+
+namespace biyos::stopping
+{
+
+inline constexpr Real kMultiplierCap = 100.0;
+
+struct Entry
+{
+    Real value;
+    Real lower;
+    Real upper;
+    Band own;
+};
+
+struct Scales
+{
+    std::optional<Real> gradient;
+    std::optional<Real> multipliers;
+    std::optional<Real> bound_multipliers;
+};
+
+struct Record
+{
+    std::optional<std::span<const Entry>> bounds;
+    std::optional<std::span<const Entry>> rows;
+    std::optional<Real> stationarity;
+    std::optional<Real> complementarity;
+    Scales scales;
+    std::optional<Index> iteration;
+    const biyos::Deadline *deadline = nullptr;
+};
+
+enum class Kind
+{
+    Convergence,
+    Limit,
+};
+
+enum class Verdict
+{
+    Held,
+    Failed,
+    Unchecked,
+};
+
+struct Check
+{
+    std::string_view name;
+    Kind kind;
+    Verdict verdict;
+    TerminationStatus status;
+    Real value;
+    Real scale;
+    Real absolute;
+    Real relative;
+    Real threshold;
+};
+
+struct Report
+{
+    TerminationStatus status = TerminationStatus::NotSolved;
+    Claim claim = Claim::None;
+    std::vector<Check> checks;
+};
+
+class StoppingTest : public Brick
+{
+  public:
+    static constexpr std::string_view kRole = "stopping";
+
+    virtual Check check(const Record &record) const = 0;
+};
+
+Check unchecked(Kind kind) noexcept;
+Check scaled(Real value, Real scale, Band band) noexcept;
+Real multiplier_scale(Real mean) noexcept;
+
+class Policy
+{
+  public:
+    Policy(const Registry &registry, const Lookup &lookup);
+
+    const Report &decide(const Record &record, Timing timing);
+
+  private:
+    void conclude() noexcept;
+
+    std::span<const std::string_view> names_;
+    std::vector<std::unique_ptr<StoppingTest>> tests_;
+    Report report_;
+};
+
+}

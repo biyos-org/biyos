@@ -166,6 +166,11 @@ def test_differences():
     assert group("BIYOS_FD_") == names
 
 
+def test_stopping():
+    names = {f"BIYOS_STOP_{value.name}": value for value in biyos.Stopping}
+    assert group("BIYOS_STOP_") == names
+
+
 def test_factor_flags():
     assert set(FLAGS.values()) == set(biyos.FactorFlag)
     assert group("BIYOS_LDLFLG_") == FLAGS

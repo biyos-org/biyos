@@ -1,0 +1,143 @@
+#include "core/stopping/stopping.hpp"
+
+#include "core/bricks/registry.hpp"
+#include "core/env/status.hpp"
+#include "core/numbers.hpp"
+#include "core/numeric/tolerances.hpp"
+#include "core/options/lookup.hpp"
+#include "core/options/options.hpp"
+#include "core/timing/timer.hpp"
+
+#include <algorithm>
+#include <array>
+#include <cstddef>
+#include <limits>
+#include <span>
+#include <string_view>
+
+namespace biyos::stopping
+{
+
+namespace
+{
+
+constexpr Real kMissing = std::numeric_limits<Real>::quiet_NaN();
+
+constexpr std::array<std::string_view, 5> kNonconvex{"feasibility",
+                                                     "stationarity",
+                                                     "complementarity",
+                                                     "iterations",
+                                                     "deadline"};
+
+std::span<const std::string_view> preset_of(Stopping stopping) noexcept
+{
+    switch (stopping)
+    {
+    case Stopping::Auto:
+    case Stopping::Nonconvex:
+        return kNonconvex;
+    }
+    return kNonconvex;
+}
+
+bool converged(std::span<const Check> checks) noexcept
+{
+    bool any = false;
+    for (const Check &check : checks)
+    {
+        if (check.kind == Kind::Convergence)
+        {
+            if (check.verdict != Verdict::Held)
+            {
+                return false;
+            }
+            any = true;
+        }
+    }
+    return any;
+}
+
+bool reached(const Check &check) noexcept
+{
+    return check.kind == Kind::Limit && check.verdict == Verdict::Held;
+}
+
+const Check *limit_of(std::span<const Check> checks) noexcept
+{
+    const auto held = std::ranges::find_if(checks, reached);
+    return held == checks.end() ? nullptr : &*held;
+}
+
+}
+
+Check unchecked(Kind kind) noexcept
+{
+    return {.name = {},
+            .kind = kind,
+            .verdict = Verdict::Unchecked,
+            .status = TerminationStatus::NotSolved,
+            .value = kMissing,
+            .scale = kMissing,
+            .absolute = kMissing,
+            .relative = kMissing,
+            .threshold = kMissing};
+}
+
+Check scaled(Real value, Real scale, Band band) noexcept
+{
+    const Real relative = band.relative > 0.0 ? band.relative * scale : 0.0;
+    const Real threshold = (std::min)(relative, band.absolute);
+    const bool held = value >= 0.0 && value <= threshold;
+    return {.name = {},
+            .kind = Kind::Convergence,
+            .verdict = held ? Verdict::Held : Verdict::Failed,
+            .status = TerminationStatus::NotSolved,
+            .value = value,
+            .scale = scale,
+            .absolute = band.absolute,
+            .relative = band.relative,
+            .threshold = threshold};
+}
+
+Real multiplier_scale(Real mean) noexcept
+{
+    return (std::max)(kMultiplierCap, mean) / kMultiplierCap;
+}
+
+Policy::Policy(const Registry &registry, const Lookup &lookup)
+    : names_(preset_of(lookup.get_enum<Stopping>(Option::Stopping)))
+{
+    tests_.reserve(names_.size());
+    for (const std::string_view name : names_)
+    {
+        tests_.push_back(registry.make<StoppingTest>(name, lookup));
+    }
+    report_.checks.resize(names_.size(), unchecked(Kind::Convergence));
+}
+
+const Report &Policy::decide(const Record &record, Timing timing)
+{
+    const Timer timer(timing.stream, timing.tree, "core", "stopping");
+    for (std::size_t i = 0; i < tests_.size(); ++i)
+    {
+        report_.checks[i] = tests_[i]->check(record);
+        report_.checks[i].name = names_[i];
+    }
+    conclude();
+    return report_;
+}
+
+void Policy::conclude() noexcept
+{
+    if (converged(report_.checks))
+    {
+        report_.status = TerminationStatus::LocallySolved;
+        report_.claim = Claim::Local;
+        return;
+    }
+    const Check *limit = limit_of(report_.checks);
+    report_.status = limit == nullptr ? TerminationStatus::NotSolved : limit->status;
+    report_.claim = Claim::None;
+}
+
+}

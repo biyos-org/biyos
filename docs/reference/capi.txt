@@ -211,6 +211,12 @@ value BIYOS_OPT_LAREFINERATIO The id of `la_refineratio`.
 value BIYOS_OPT_LAREFINECAP The id of `la_refinecap`.
 value BIYOS_OPT_FD The id of `fd`.
 value BIYOS_OPT_FDNOISE The id of `fd_noise`.
+value BIYOS_OPT_STOPPING The id of `stopping`.
+value BIYOS_OPT_STATTOLABS The id of `stattol_abs`.
+value BIYOS_OPT_STATTOLREL The id of `stattol_rel`.
+value BIYOS_OPT_COMPLTOLABS The id of `compltol_abs`.
+value BIYOS_OPT_COMPLTOLREL The id of `compltol_rel`.
+value BIYOS_OPT_MAXITER The id of `maxiter`.
 since 0.1.0
 
 table Checking
@@ -222,6 +228,11 @@ since 0.1.0
 table Finite differences
 value BIYOS_FD_FORWARD Forward differences: one call at the point and one for each group of variables. The default of `fd`.
 value BIYOS_FD_CENTRAL Central differences: two calls for each group of variables, with a smaller error.
+since 0.1.0
+
+table Stopping
+value BIYOS_STOP_AUTO The tests suited to the method that runs. The default of `stopping`.
+value BIYOS_STOP_NONCONVEX Feasibility, stationarity and complementarity at their tolerances, with the iteration and time limits, for a local solution of a nonconvex problem.
 since 0.1.0
 
 function BIYOS_getoptid

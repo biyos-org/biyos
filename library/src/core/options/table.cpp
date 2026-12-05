@@ -34,6 +34,12 @@ constexpr std::array kDifferences{
 };
 static_assert(kDifferences.size() == static_cast<std::size_t>(Differences::Central));
 
+constexpr std::array kStopping{
+    EnumValue{.number = BIYOS_STOP_AUTO, .name = "auto"},
+    EnumValue{.number = BIYOS_STOP_NONCONVEX, .name = "nonconvex"},
+};
+static_assert(kStopping.size() == static_cast<std::size_t>(Stopping::Nonconvex));
+
 constexpr std::array kTable{
     OptionSpec{
         .id = Option::Seed,
@@ -260,10 +266,58 @@ constexpr std::array kTable{
         .doc = "Relative error of a callback's values, which sets the steps of finite differences.",
         .versions = {.since = {0, 1, 0}},
     },
+    OptionSpec{
+        .id = Option::Stopping,
+        .name = "stopping",
+        .scope = Scope::Model,
+        .rule = EnumRule{.default_value = BIYOS_STOP_AUTO, .values = kStopping},
+        .doc = "The tests that decide when a solve stops, chosen for the method that runs.",
+        .versions = {.since = {0, 1, 0}},
+    },
+    OptionSpec{
+        .id = Option::StatAbs,
+        .name = "stattol_abs",
+        .scope = Scope::Model,
+        .rule = DoubleRule{.default_value = 1e-3, .lower = 0.0},
+        .doc = "Absolute tolerance of the stationarity test.",
+        .versions = {.since = {0, 1, 0}},
+    },
+    OptionSpec{
+        .id = Option::StatRel,
+        .name = "stattol_rel",
+        .scope = Scope::Model,
+        .rule = DoubleRule{.default_value = 1e-6, .lower = 0.0},
+        .doc = "Relative tolerance of the stationarity test.",
+        .versions = {.since = {0, 1, 0}},
+    },
+    OptionSpec{
+        .id = Option::ComplAbs,
+        .name = "compltol_abs",
+        .scope = Scope::Model,
+        .rule = DoubleRule{.default_value = 1e-3, .lower = 0.0},
+        .doc = "Absolute tolerance of the complementarity test.",
+        .versions = {.since = {0, 1, 0}},
+    },
+    OptionSpec{
+        .id = Option::ComplRel,
+        .name = "compltol_rel",
+        .scope = Scope::Model,
+        .rule = DoubleRule{.default_value = 1e-6, .lower = 0.0},
+        .doc = "Relative tolerance of the complementarity test.",
+        .versions = {.since = {0, 1, 0}},
+    },
+    OptionSpec{
+        .id = Option::IterationLimit,
+        .name = "maxiter",
+        .scope = Scope::Model,
+        .rule = IntRule{.default_value = 3000, .lower = 0},
+        .doc = "Iteration limit of a solve.",
+        .versions = {.since = {0, 1, 0}},
+    },
 };
 
 static_assert(well_formed(kTable, kProject));
-static_assert(kTable.size() == static_cast<std::size_t>(Option::FdNoise));
+static_assert(kTable.size() == static_cast<std::size_t>(Option::IterationLimit));
 
 }
 

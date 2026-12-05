@@ -1,0 +1,21 @@
+#pragma once
+
+#include "core/numeric/tolerances.hpp"
+#include "core/options/lookup.hpp"
+#include "core/stopping/stopping.hpp"
+
+namespace biyos::stopping
+{
+
+class Stationarity final : public StoppingTest
+{
+  public:
+    explicit Stationarity(const Lookup &lookup);
+
+    Check check(const Record &record) const override;
+
+  private:
+    Band band_;
+};
+
+}

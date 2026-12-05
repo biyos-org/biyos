@@ -1,0 +1,192 @@
+#include "core/env/env.hpp"
+#include "core/numbers.hpp"
+#include "core/options/lookup.hpp"
+#include "core/options/options.hpp"
+#include "core/stopping/complementarity.hpp"
+#include "core/stopping/stationarity.hpp"
+#include "core/stopping/stopping.hpp"
+
+#include <gtest/gtest.h>
+
+#include <limits>
+
+namespace
+{
+
+using biyos::Env;
+using biyos::Lookup;
+using biyos::Option;
+using biyos::Options;
+using biyos::Real;
+using biyos::stopping::Check;
+using biyos::stopping::Complementarity;
+using biyos::stopping::Kind;
+using biyos::stopping::Record;
+using biyos::stopping::Stationarity;
+using biyos::stopping::Verdict;
+
+constexpr Real kNan = std::numeric_limits<Real>::quiet_NaN();
+
+Record stationary(Real value, Real gradient, Real multipliers)
+{
+    Record record;
+    record.stationarity = value;
+    record.scales.gradient = gradient;
+    record.scales.multipliers = multipliers;
+    return record;
+}
+
+Record complementary(Real value, Real multipliers)
+{
+    Record record;
+    record.complementarity = value;
+    record.scales.bound_multipliers = multipliers;
+    return record;
+}
+
+class MeasureTest : public testing::Test
+{
+  protected:
+    Check stationarity(const Record &record) const
+    {
+        return Stationarity(Lookup(options_)).check(record);
+    }
+
+    Check complementarity(const Record &record) const
+    {
+        return Complementarity(Lookup(options_)).check(record);
+    }
+
+    Env env_;
+    Options options_{env_};
+};
+
+}
+
+TEST_F(MeasureTest, Stationary)
+{
+    const Check check = stationarity(stationary(5e-7, 0.5, 10.0));
+    EXPECT_EQ(check.kind, Kind::Convergence);
+    EXPECT_EQ(check.verdict, Verdict::Held);
+    EXPECT_EQ(check.value, 5e-7);
+    EXPECT_EQ(check.scale, 1.0);
+    EXPECT_EQ(check.absolute, 1e-3);
+    EXPECT_EQ(check.relative, 1e-6);
+    EXPECT_EQ(check.threshold, 1e-6);
+    EXPECT_EQ(stationarity(stationary(2e-6, 0.5, 10.0)).verdict, Verdict::Failed);
+}
+
+TEST_F(MeasureTest, Gradient)
+{
+    const Check check = stationarity(stationary(5e-5, 100.0, 10.0));
+    EXPECT_EQ(check.scale, 100.0);
+    EXPECT_EQ(check.verdict, Verdict::Held);
+    EXPECT_EQ(stationarity(stationary(2e-4, 100.0, 10.0)).verdict, Verdict::Failed);
+    EXPECT_EQ(stationarity(stationary(0.0, 500.0, 1e4)).scale, 500.0);
+}
+
+TEST_F(MeasureTest, Multipliers)
+{
+    const Check check = stationarity(stationary(5e-5, 2.0, 1e4));
+    EXPECT_EQ(check.scale, 100.0);
+    EXPECT_EQ(check.verdict, Verdict::Held);
+    EXPECT_EQ(stationarity(stationary(0.0, 2.0, 50.0)).scale, 2.0);
+}
+
+TEST_F(MeasureTest, Absolute)
+{
+    const Check check = stationarity(stationary(2e-3, 1e6, 0.0));
+    EXPECT_EQ(check.threshold, 1e-3);
+    EXPECT_EQ(check.verdict, Verdict::Failed);
+    EXPECT_EQ(stationarity(stationary(5e-4, 1e6, 0.0)).verdict, Verdict::Held);
+}
+
+TEST_F(MeasureTest, UnfilledStationarity)
+{
+    Record record = stationary(0.0, 1.0, 1.0);
+    record.stationarity.reset();
+    EXPECT_EQ(stationarity(record).verdict, Verdict::Unchecked);
+    record = stationary(0.0, 1.0, 1.0);
+    record.scales.gradient.reset();
+    EXPECT_EQ(stationarity(record).verdict, Verdict::Unchecked);
+    record = stationary(0.0, 1.0, 1.0);
+    record.scales.multipliers.reset();
+    EXPECT_EQ(stationarity(record).verdict, Verdict::Unchecked);
+    EXPECT_EQ(stationarity(record).kind, Kind::Convergence);
+    EXPECT_EQ(stationarity(stationary(kNan, 1.0, 1.0)).verdict, Verdict::Failed);
+}
+
+TEST_F(MeasureTest, NanScale)
+{
+    EXPECT_EQ(stationarity(stationary(0.0, kNan, 0.0)).scale, 1.0);
+    EXPECT_EQ(stationarity(stationary(0.0, 0.5, kNan)).scale, 1.0);
+}
+
+TEST_F(MeasureTest, Negative)
+{
+    EXPECT_EQ(stationarity(stationary(-5.0, 1.0, 1.0)).verdict, Verdict::Failed);
+    EXPECT_EQ(complementarity(complementary(-5.0, 1.0)).verdict, Verdict::Failed);
+    EXPECT_EQ(complementarity(complementary(-0.0, 1.0)).verdict, Verdict::Held);
+}
+
+TEST_F(MeasureTest, StationarityOptions)
+{
+    options_.set_double(Option::StatAbs, 1e-8);
+    options_.set_double(Option::StatRel, 1e-2);
+    const Check check = stationarity(stationary(5e-9, 1.0, 1.0));
+    EXPECT_EQ(check.absolute, 1e-8);
+    EXPECT_EQ(check.relative, 1e-2);
+    EXPECT_EQ(check.threshold, 1e-8);
+    EXPECT_EQ(check.verdict, Verdict::Held);
+    options_.set_double(Option::ComplAbs, 0.0);
+    EXPECT_EQ(stationarity(stationary(5e-9, 1.0, 1.0)).verdict, Verdict::Held);
+}
+
+TEST_F(MeasureTest, Complementary)
+{
+    const Check check = complementarity(complementary(5e-7, 10.0));
+    EXPECT_EQ(check.kind, Kind::Convergence);
+    EXPECT_EQ(check.verdict, Verdict::Held);
+    EXPECT_EQ(check.value, 5e-7);
+    EXPECT_EQ(check.scale, 1.0);
+    EXPECT_EQ(check.absolute, 1e-3);
+    EXPECT_EQ(check.relative, 1e-6);
+    EXPECT_EQ(complementarity(complementary(2e-6, 10.0)).verdict, Verdict::Failed);
+    const Check scaled = complementarity(complementary(5e-5, 1e4));
+    EXPECT_EQ(scaled.scale, 100.0);
+    EXPECT_EQ(scaled.verdict, Verdict::Held);
+    EXPECT_EQ(complementarity(complementary(2e-3, 1e10)).verdict, Verdict::Failed);
+}
+
+TEST_F(MeasureTest, NoGradient)
+{
+    Record record = complementary(5e-5, 10.0);
+    record.scales.gradient = 1e6;
+    record.scales.multipliers = 1e6;
+    EXPECT_EQ(complementarity(record).scale, 1.0);
+    EXPECT_EQ(complementarity(record).verdict, Verdict::Failed);
+}
+
+TEST_F(MeasureTest, UnfilledComplementarity)
+{
+    Record record = complementary(0.0, 1.0);
+    record.complementarity.reset();
+    EXPECT_EQ(complementarity(record).verdict, Verdict::Unchecked);
+    record = complementary(0.0, 1.0);
+    record.scales.bound_multipliers.reset();
+    record.scales.multipliers = 1.0;
+    EXPECT_EQ(complementarity(record).verdict, Verdict::Unchecked);
+    EXPECT_EQ(complementarity(complementary(kNan, 1.0)).verdict, Verdict::Failed);
+}
+
+TEST_F(MeasureTest, ComplementarityOptions)
+{
+    options_.set_double(Option::ComplAbs, 1e-8);
+    options_.set_double(Option::ComplRel, 1e-2);
+    const Check check = complementarity(complementary(5e-9, 1.0));
+    EXPECT_EQ(check.absolute, 1e-8);
+    EXPECT_EQ(check.relative, 1e-2);
+    EXPECT_EQ(check.verdict, Verdict::Held);
+    options_.set_double(Option::StatAbs, 0.0);
+    EXPECT_EQ(complementarity(complementary(5e-9, 1.0)).verdict, Verdict::Held);
+}
