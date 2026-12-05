@@ -69,7 +69,6 @@ inline linalg::Matrix chain()
 
 inline std::vector<System> unbalanced()
 {
-    constexpr Sizes kSizes{.primal = 30, .dual = 12, .links = 3};
     constexpr std::uint64_t kSeeds = 6;
     constexpr Index kCopies = 4;
     std::vector<System> made;
