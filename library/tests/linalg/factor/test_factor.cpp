@@ -48,6 +48,7 @@ using biyos::test::failure;
 using biyos::test::indefinite;
 using biyos::test::kMild;
 using biyos::test::kSides;
+using biyos::test::kSizes;
 using biyos::test::quasidefinite;
 using biyos::test::refusal;
 using biyos::test::sides;
@@ -56,7 +57,6 @@ using biyos::test::Sizes;
 using biyos::test::SolverTest;
 using biyos::test::System;
 
-constexpr Sizes kSizes{.primal = 30, .dual = 12, .links = 3};
 constexpr Sizes kSquare{.primal = 8, .dual = 8, .links = 2};
 constexpr Sizes kWide{.primal = 40, .dual = 30, .links = 3};
 constexpr std::uint64_t kSeeds = 4;

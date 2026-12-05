@@ -72,9 +72,13 @@ biyos_add_test(test_allocation
     io/test_allocation.cpp
     ipm/test_allocation.cpp
     ipm/utils/quadratic.cpp
+    linalg/factor/test_allocation.cpp
+    linalg/utils/draws.cpp
+    linalg/utils/entries.cpp
+    linalg/utils/systems/systems.cpp
     model/evaluation/test_allocation.cpp
     model/test_allocation.cpp)
-target_include_directories(test_allocation PRIVATE core/utils ipm/utils linalg/utils)
+target_include_directories(test_allocation PRIVATE core/utils ipm/utils linalg/utils linalg/utils/systems utils)
 target_link_libraries(test_allocation PRIVATE biyos_internal)
 
 add_library(local_name OBJECT EXCLUDE_FROM_ALL core/text/local_name.cpp)

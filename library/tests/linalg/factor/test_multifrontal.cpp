@@ -5,6 +5,7 @@
 #include "core/env/pool.hpp"
 #include "core/events/event.hpp"
 #include "core/numbers.hpp"
+#include "core/numeric/identical.hpp"
 #include "core/numeric/tolerances.hpp"
 #include "core/options/lookup.hpp"
 #include "core/options/options.hpp"
@@ -34,6 +35,7 @@
 #include "linalg/symbolic/assembly.hpp"
 #include "linalg/symbolic/statistics.hpp"
 #include "refusal.hpp"
+#include "scalings.hpp"
 #include "solutions.hpp"
 #include "spy.hpp"
 #include "systems.hpp"
@@ -57,6 +59,7 @@ using biyos::ErrorKind;
 using biyos::Event;
 using biyos::EventKind;
 using biyos::EventLevel;
+using biyos::identical;
 using biyos::Index;
 using biyos::Lookup;
 using biyos::Offset;
@@ -588,6 +591,23 @@ TEST_F(MultifrontalTest, Scaled)
     }
 }
 
+TEST_F(MultifrontalTest, Rescaled)
+{
+    const auto solver = made({.ruiz = true, .nemin = 1});
+    Ruiz ruiz(kSweeps, kRuizTol);
+    std::uint64_t seed = 0;
+    for (const System &system : mixed_systems())
+    {
+        const System spread = badly_scaled(system, ++seed, kMild);
+        solver->analyse(system.matrix.pattern(), {}, timing_);
+        for (const Matrix *a : {&spread.matrix, &system.matrix})
+        {
+            solver->factor(a->values(), timing_);
+            EXPECT_TRUE(std::ranges::equal(solver->scale(), scaled(ruiz, *a).d, identical));
+        }
+    }
+}
+
 TEST_F(MultifrontalTest, Quasidefinite)
 {
     for (const System &system : biyos::test::quasidefinite_systems())
@@ -615,6 +635,7 @@ TEST_F(MultifrontalTest, Delayed)
     EXPECT_EQ(report.statistics.stored, Offset{5});
     EXPECT_EQ(report.statistics.flops, Offset{6});
     EXPECT_EQ(report.statistics.stack, Offset{9});
+    EXPECT_EQ(report.statistics.depth, 2);
     expect_rebuilt(*solver, biyos::test::dense_of(a));
     ASSERT_EQ(events_.size(), 1U);
     expect_regrown(events_[0], {"7", "7", "9", "3"});
@@ -721,6 +742,7 @@ TEST_F(MultifrontalTest, Statistics)
     EXPECT_EQ(statistics.supernodes, 1);
     EXPECT_EQ(statistics.stored, Offset{10});
     EXPECT_EQ(statistics.stack, Offset{16});
+    EXPECT_EQ(statistics.depth, 1);
 }
 
 TEST_F(MultifrontalTest, Hints)

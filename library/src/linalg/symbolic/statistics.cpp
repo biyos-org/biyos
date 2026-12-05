@@ -58,14 +58,17 @@ Offset flops_of(const Node &node) noexcept
     return flops;
 }
 
-Statistics statistics_of(std::span<const Node> nodes, std::span<const Index> counts, Offset stack)
+Statistics statistics_of(std::span<const Node> nodes,
+                         std::span<const Index> counts,
+                         Offset stack,
+                         Index depth) noexcept
 {
     Statistics statistics{.entries = entries_of(counts),
                           .stored = 0,
                           .flops = 0,
                           .supernodes = to_index(nodes.size()),
                           .front = 0,
-                          .depth = depth_of(nodes),
+                          .depth = depth,
                           .stack = stack};
     for (const Node &node : nodes)
     {
@@ -74,6 +77,11 @@ Statistics statistics_of(std::span<const Node> nodes, std::span<const Index> cou
         statistics.front = (std::max)(statistics.front, node.front);
     }
     return statistics;
+}
+
+Statistics statistics_of(std::span<const Node> nodes, std::span<const Index> counts, Offset stack)
+{
+    return statistics_of(nodes, counts, stack, depth_of(nodes));
 }
 
 }

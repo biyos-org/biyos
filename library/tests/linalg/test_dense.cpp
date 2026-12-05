@@ -52,6 +52,7 @@ using biyos::test::badly_scaled;
 using biyos::test::held;
 using biyos::test::indefinite;
 using biyos::test::kMild;
+using biyos::test::kSizes;
 using biyos::test::kSpread;
 using biyos::test::quasidefinite;
 using biyos::test::refusal;
@@ -59,7 +60,6 @@ using biyos::test::singular;
 using biyos::test::Sizes;
 using biyos::test::System;
 
-constexpr Sizes kSizes{.primal = 30, .dual = 12, .links = 3};
 constexpr Sizes kSquare{.primal = 8, .dual = 8, .links = 2};
 constexpr Sizes kBlocked{.primal = 100, .dual = 50, .links = 3};
 constexpr std::uint64_t kSeeds = 6;

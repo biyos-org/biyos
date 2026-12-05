@@ -49,12 +49,11 @@ using biyos::test::badly_scaled;
 using biyos::test::held;
 using biyos::test::indefinite;
 using biyos::test::kMild;
+using biyos::test::kSizes;
 using biyos::test::quasidefinite;
 using biyos::test::refusal;
-using biyos::test::Sizes;
 using biyos::test::System;
 
-constexpr Sizes kSizes{.primal = 30, .dual = 12, .links = 3};
 constexpr std::uint64_t kSeeds = 4;
 constexpr Index kSides = 3;
 

@@ -29,6 +29,8 @@ struct Sizes
     Index links;
 };
 
+constexpr Sizes kSizes{.primal = 30, .dual = 12, .links = 3};
+
 System quasidefinite(std::uint64_t seed, const Sizes &sizes);
 System indefinite(std::uint64_t seed, const Sizes &sizes);
 System singular(std::uint64_t seed, const Sizes &sizes, Index copies);

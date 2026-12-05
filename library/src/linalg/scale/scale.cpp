@@ -42,18 +42,22 @@ void check_values(const Pattern &pattern, std::span<const Real> values)
 
 }
 
-Scale Scaling::scale(const Pattern &pattern, std::span<const Real> values, Timing timing)
+void Scale::reset(Index size)
+{
+    d.assign(to_size(size), 1.0);
+    partners.assign(to_size(size), kAlone);
+    rank = kUnknown;
+}
+
+void Scaling::scale(const Pattern &pattern,
+                    std::span<const Real> values,
+                    Scale &result,
+                    Timing timing)
 {
     const Timer timer(timing.stream, timing.tree, "linalg", "scale");
     check_values(pattern, values);
-    const std::size_t n = to_size(pattern.size());
-    Scale scale{
-        .d = std::vector<Real>(n, 1.0),
-        .partners = std::vector<Index>(n, kAlone),
-        .rank = Scale::kUnknown,
-    };
-    fill(pattern, values, scale);
-    return scale;
+    result.reset(pattern.size());
+    fill(pattern, values, result);
 }
 
 }

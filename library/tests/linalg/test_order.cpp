@@ -47,6 +47,7 @@ using biyos::test::Contract;
 using biyos::test::filled;
 using biyos::test::grid;
 using biyos::test::held;
+using biyos::test::kSizes;
 using biyos::test::linalg_env;
 using biyos::test::quasidefinite;
 using biyos::test::refusal;
@@ -206,10 +207,9 @@ TEST(OrderTest, AmdScattered)
 
 TEST(OrderTest, AmdSystems)
 {
-    const Sizes sizes{.primal = 30, .dual = 12, .links = 3};
     for (std::uint64_t seed = 1; seed <= 10; ++seed)
     {
-        const Pattern graph = quasidefinite(seed, sizes).matrix.pattern();
+        const Pattern graph = quasidefinite(seed, kSizes).matrix.pattern();
         EXPECT_LT(amd_fill(graph), natural_fill(graph));
     }
 }

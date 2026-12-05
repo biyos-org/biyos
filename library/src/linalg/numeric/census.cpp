@@ -31,7 +31,7 @@ symbolic::Statistics Census::take(const symbolic::Tree &tree, const Store &store
             counts_[to_size(panel.position + k)] = panel.front - k;
         }
     }
-    return symbolic::statistics_of(nodes_, counts_, stack);
+    return symbolic::statistics_of(nodes_, counts_, stack, tree.statistics.depth);
 }
 
 }

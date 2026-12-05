@@ -52,6 +52,20 @@ TEST(StatisticTest, Depth)
     EXPECT_EQ(statistics_of(chain, std::vector<Index>{2, 2, 1, 1}, 0).depth, 3);
 }
 
+TEST(StatisticTest, Given)
+{
+    const std::vector<Index> counts{4, 3, 3, 2, 1};
+    const Statistics given = statistics_of(kNodes, counts, 30, 7);
+    const Statistics computed = statistics_of(kNodes, counts, 30);
+    EXPECT_EQ(given.depth, 7);
+    EXPECT_EQ(given.entries, computed.entries);
+    EXPECT_EQ(given.stored, computed.stored);
+    EXPECT_EQ(given.flops, computed.flops);
+    EXPECT_EQ(given.supernodes, computed.supernodes);
+    EXPECT_EQ(given.front, computed.front);
+    EXPECT_EQ(given.stack, computed.stack);
+}
+
 TEST(StatisticTest, Empty)
 {
     const Statistics statistics = statistics_of({}, {}, 0);
