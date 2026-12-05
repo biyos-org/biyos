@@ -27,6 +27,7 @@ using biyos::to_size;
 using biyos::ipm::Form;
 using biyos::ipm::Iterate;
 using biyos::ipm::measure;
+using biyos::ipm::Recorder;
 using biyos::ipm::Residuals;
 using biyos::ipm::Values;
 using biyos::test::allocations;
@@ -50,7 +51,7 @@ struct Pass
 {
     explicit Pass(Form &built)
         : form(built), values(built.values()), iterate(built.counts()), residuals(built.counts()),
-          hessian(to_size(built.hessian_pattern().entries())),
+          recorder(built), hessian(to_size(built.hessian_pattern().entries())),
           weights(to_size(built.counts().rows), 1.0)
     {
     }
@@ -60,12 +61,14 @@ struct Pass
         form.evaluate(iterate.x, values, timing);
         form.hessian(iterate.x, 1.0, weights, hessian, timing);
         measure(form, values, iterate, 0.1, residuals, timing);
+        recorder.record(values, iterate, residuals, timing);
     }
 
     Form &form;
     Values values;
     Iterate iterate;
     Residuals residuals;
+    Recorder recorder;
     std::vector<Real> hessian;
     std::vector<Real> weights;
 };
@@ -84,5 +87,20 @@ TEST(AllocationTest, Ipm)
     const std::size_t first = allocations();
     pass.run(timing);
     pass.run(timing);
+    EXPECT_EQ(allocations(), first);
+}
+
+TEST(AllocationTest, Record)
+{
+    Env env;
+    TimingTree tree;
+    const Timing timing{env.stream(), tree};
+    Quadratic quadratic = problem();
+    Form form = Form::build(quadratic, Lookup(env.options()), timing);
+    Pass pass(form);
+    pass.run(timing);
+    Recorder recorder(form);
+    const std::size_t first = allocations();
+    recorder.record(pass.values, pass.iterate, pass.residuals, timing);
     EXPECT_EQ(allocations(), first);
 }

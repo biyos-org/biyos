@@ -1,6 +1,7 @@
 #include "ipm/form/residuals.hpp"
 
 #include "core/numbers.hpp"
+#include "core/stopping/stopping.hpp"
 #include "core/timing/timer.hpp"
 #include "ipm/form/form.hpp"
 #include "ipm/form/gaps.hpp"
@@ -8,14 +9,18 @@
 #include "ipm/form/layout.hpp"
 #include "ipm/form/problem.hpp"
 #include "linalg/sparse/columns.hpp"
+#include "linalg/vector/norm.hpp"
 
 #include <array>
 #include <cstddef>
+#include <optional>
 #include <span>
 #include <vector>
 
 namespace biyos::ipm
 {
+
+using stopping::Entry;
 
 namespace
 {
@@ -96,6 +101,42 @@ void complement(const Gaps &table, Real mu) noexcept
     }
 }
 
+std::vector<Entry> entries_of(const Records &records)
+{
+    std::vector<Entry> entries;
+    entries.reserve(records.own.size());
+    for (std::size_t i = 0; i < records.own.size(); ++i)
+    {
+        entries.push_back({.value = 0.0,
+                           .lower = records.box.lower[i],
+                           .upper = records.box.upper[i],
+                           .own = records.own[i]});
+    }
+    return entries;
+}
+
+Real largest(const Gaps &table) noexcept
+{
+    std::array<Real, 4> norms{};
+    for (std::size_t k = 0; k < table.size(); ++k)
+    {
+        norms[k] = linalg::infinity_norm(table[k].out);
+    }
+    return linalg::infinity_norm(norms);
+}
+
+void bound_multipliers(const Gaps &table, std::vector<Real> &out)
+{
+    out.clear();
+    for (const Gap &gap : table)
+    {
+        for (const Index k : gap.side.finite)
+        {
+            out.push_back(gap.side.multiplier[to_size(k)]);
+        }
+    }
+}
+
 }
 
 Residuals::Residuals(Counts counts)
@@ -116,6 +157,46 @@ void measure(const Form &form,
     dual_s(form, iterate, residuals.dual.s);
     primal(form, values, iterate, residuals.primal);
     complement(gaps_of(form, iterate, residuals.lower, residuals.upper), mu);
+}
+
+Recorder::Recorder(const Form &form)
+    : form_(form), x_(form.original().variables.own.size()), lower_(parts_of(form.counts())),
+      upper_(parts_of(form.counts())), bounds_(entries_of(form.original().variables)),
+      rows_(entries_of(form.original().rows))
+{
+    const Counts counts = form.counts();
+    multipliers_.reserve(2 * to_size(counts.variables + counts.slacks));
+}
+
+stopping::Record Recorder::record(const Values &values,
+                                  const Iterate &iterate,
+                                  const Residuals &residuals,
+                                  Timing timing)
+{
+    const Timer timer(timing.stream, timing.tree, "ipm", "record");
+    form_.expand(iterate.x, x_);
+    for (std::size_t j = 0; j < bounds_.size(); ++j)
+    {
+        bounds_[j].value = x_[j];
+    }
+    for (std::size_t i = 0; i < rows_.size(); ++i)
+    {
+        rows_[i].value = values.rows[i];
+    }
+    const Gaps table = gaps_of(form_, iterate, lower_, upper_);
+    complement(table, 0.0);
+    bound_multipliers(table, multipliers_);
+    const std::array<Real, 2> duals{linalg::infinity_norm(residuals.dual.x),
+                                    linalg::infinity_norm(residuals.dual.s)};
+    return {.bounds = bounds_,
+            .rows = rows_,
+            .stationarity = linalg::infinity_norm(duals),
+            .complementarity = largest(table),
+            .scales = {.gradient = linalg::infinity_norm(values.gradient),
+                       .multipliers =
+                           stopping::Multipliers{.rows = iterate.lambda, .bounds = multipliers_}},
+            .iteration = std::nullopt,
+            .deadline = nullptr};
 }
 
 }

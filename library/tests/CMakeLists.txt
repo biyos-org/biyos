@@ -209,7 +209,7 @@ biyos_add_test(test_ipm
     ipm/form/test_iterate.cpp
     ipm/form/test_residuals.cpp
     ipm/utils/quadratic.cpp)
-target_include_directories(test_ipm PRIVATE ipm/utils)
+target_include_directories(test_ipm PRIVATE ipm/utils linalg/utils)
 target_link_libraries(test_ipm PRIVATE biyos_internal)
 
 biyos_add_test(test_linalg
