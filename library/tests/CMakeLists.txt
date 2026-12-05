@@ -203,6 +203,7 @@ target_link_libraries(test_io PRIVATE biyos_internal)
 
 biyos_add_test(test_linalg
     linalg/test_block.cpp
+    linalg/test_columns.cpp
     linalg/test_dense.cpp
     linalg/test_matrix.cpp
     linalg/test_order.cpp
