@@ -5,13 +5,13 @@
 
 #include <span>
 
-namespace biyos::test
+namespace biyos::linalg
 {
 
 class Symmetric
 {
   public:
-    explicit Symmetric(const linalg::Matrix &matrix) noexcept;
+    explicit Symmetric(const Matrix &matrix) noexcept;
 
     void apply(std::span<const Real> x, std::span<Real> y) const;
     void apply_abs(std::span<const Real> x, std::span<Real> y) const;
@@ -19,7 +19,7 @@ class Symmetric
   private:
     void product(std::span<const Real> x, std::span<Real> y, bool absolute) const;
 
-    const linalg::Matrix &matrix_;
+    const Matrix &matrix_;
 };
 
 }

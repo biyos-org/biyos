@@ -14,11 +14,11 @@
 #include "linalg/dense/tile.hpp"
 #include "linalg/factor/factor.hpp"
 #include "linalg/residual/backward.hpp"
+#include "linalg/residual/symmetric.hpp"
 #include "linalg/sparse/block.hpp"
 #include "linalg/sparse/matrix.hpp"
 #include "linalg/sparse/pattern.hpp"
 #include "refusal.hpp"
-#include "symmetric.hpp"
 #include "systems.hpp"
 
 #include <gtest/gtest.h>
@@ -55,6 +55,7 @@ using biyos::linalg::Refinement;
 using biyos::linalg::Refining;
 using biyos::linalg::Report;
 using biyos::linalg::settings_of;
+using biyos::linalg::Symmetric;
 using biyos::linalg::Tile;
 using biyos::linalg::Unrefined;
 using biyos::test::assemble;
@@ -64,7 +65,6 @@ using biyos::test::indefinite;
 using biyos::test::linalg_env;
 using biyos::test::refusal;
 using biyos::test::registered;
-using biyos::test::Symmetric;
 using biyos::test::System;
 
 using Outcome = Refinement::Outcome;
