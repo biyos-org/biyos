@@ -1,11 +1,18 @@
+#include "core/env/env.hpp"
 #include "core/env/error.hpp"
+#include "core/env/status.hpp"
+#include "core/events/event.hpp"
 #include "core/numbers.hpp"
 #include "core/numeric/limits.hpp"
 #include "model/expressions/callbacks.hpp"
 #include "model/model.hpp"
+#include "model/session/session.hpp"
 #include "models.hpp"
 #include "refusal.hpp"
+#include "solver/bricks.hpp"
 #include "solver/nlp/refuse.hpp"
+#include "solver/result.hpp"
+#include "solver/solve.hpp"
 
 #include <gtest/gtest.h>
 
@@ -18,7 +25,11 @@
 namespace
 {
 
+using biyos::Env;
 using biyos::ErrorKind;
+using biyos::Event;
+using biyos::EventKind;
+using biyos::EventLevel;
 using biyos::Index;
 using biyos::kInfinity;
 using biyos::Model;
@@ -26,7 +37,9 @@ using biyos::ObjectiveSense;
 using biyos::Offset;
 using biyos::Real;
 using biyos::Request;
+using biyos::Session;
 using biyos::VariableKind;
+using biyos::solver::Result;
 using biyos::solver::nlp::check_model;
 using biyos::solver::nlp::check_start;
 using biyos::test::failure;
@@ -35,6 +48,12 @@ using biyos::test::quadratic;
 int square(const Request &request, std::span<Real> out, void *)
 {
     out[0] = request.x[0] * request.x[0];
+    return 0;
+}
+
+int slope(const Request &request, std::span<Real> out, void *)
+{
+    out[0] = 2.0 * request.x[0];
     return 0;
 }
 
@@ -63,6 +82,47 @@ Model with_kind(VariableKind kind)
                         std::array{biyos::Variable{.kind = kind, .lower = 0.0, .upper = 1.0}});
     return model;
 }
+
+Model with_callback()
+{
+    Model model = base();
+    const std::array covered{add_function(model)};
+    const Index callback = model.add_callback(covered, nullptr);
+    model.set_callback_function(callback, square);
+    model.add_constraints(
+        std::array{biyos::Constraint{.function = covered[0], .lower = -kInfinity, .upper = 4.0}});
+    return model;
+}
+
+class Solver
+{
+  public:
+    Solver() : session_(env_)
+    {
+        biyos::solver::add_bricks(env_.registry(), env_.pool());
+        env_.events().add_hook(EventKind::Iteration, EventLevel::Info, count());
+    }
+
+    Result solve(const Model &model, const std::vector<Real> &start)
+    {
+        session_.change() = model;
+        return biyos::solver::solve(session_, start);
+    }
+
+    int iterations() const noexcept { return iterations_; }
+
+  private:
+    biyos::Hook count()
+    {
+        return [this](const Event &) { ++iterations_; };
+    }
+
+    Env env_;
+    Session session_;
+    int iterations_ = 0;
+};
+
+const std::vector<Real> kStart(4, 0.0);
 
 std::string unsupported(const Model &model)
 {
@@ -186,6 +246,28 @@ TEST(RefuseTest, CallbackHessian)
     EXPECT_NE(message.find("has no Hessian and no Jacobian"), std::string::npos) << message;
 }
 
+TEST(RefuseTest, CallbackSolves)
+{
+    Model model = with_callback();
+    const Index callback = model.n_callbacks() - 1;
+    const Index function = model.n_functions() - 1;
+    model.set_callback_jacobian(callback, std::array{function}, std::array<Index, 1>{0}, slope);
+    Solver solver;
+    const Result result = solver.solve(model, kStart);
+    EXPECT_EQ(result.claim, biyos::Claim::Local);
+    EXPECT_NEAR(result.point.x[0], 1.5, 1e-5);
+}
+
+TEST(RefuseTest, CallbackRefused)
+{
+    Solver solver;
+    const Model model = with_callback();
+    const std::string message =
+        failure([&] { solver.solve(model, kStart); }, ErrorKind::Unsupported);
+    EXPECT_NE(message.find("has no Hessian and no Jacobian"), std::string::npos) << message;
+    EXPECT_EQ(solver.iterations(), 0);
+}
+
 TEST(RefuseTest, StartSize)
 {
     const std::string message = refused(base(), {0.0, 0.0, 0.0});
@@ -203,6 +285,17 @@ TEST(RefuseTest, StartInfinite)
 {
     const std::string message = refused(base(), {-kInfinity, 0.0, 0.0, 0.0});
     EXPECT_NE(message.find("variable 0: start is minus infinity"), std::string::npos) << message;
+}
+
+TEST(RefuseTest, SolveNaN)
+{
+    Solver solver;
+    const Model model = base();
+    const std::vector<Real> start{std::numeric_limits<Real>::quiet_NaN(), 0.0, 0.0, 0.0};
+    const std::string message =
+        failure([&] { solver.solve(model, start); }, ErrorKind::InvalidArgument);
+    EXPECT_NE(message.find("variable 0: start is NaN"), std::string::npos) << message;
+    EXPECT_EQ(solver.iterations(), 0);
 }
 
 TEST(RefuseTest, FiniteStart)
