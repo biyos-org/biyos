@@ -215,6 +215,7 @@ biyos_add_test(test_ipm
     ipm/form/test_iterate.cpp
     ipm/form/test_residuals.cpp
     ipm/kkt/test_kkt.cpp
+    ipm/step/test_step.cpp
     ipm/test_bricks.cpp
     ipm/utils/quadratic.cpp)
 target_include_directories(test_ipm PRIVATE core/utils ipm/utils linalg/utils utils)

@@ -11,6 +11,7 @@
 #include "ipm/form/iterate.hpp"
 #include "ipm/form/residuals.hpp"
 #include "ipm/kkt/augmented.hpp"
+#include "ipm/step/boundary.hpp"
 #include "linalg/factor/factor.hpp"
 #include "linalg/refine/refine.hpp"
 #include "quadratic.hpp"
@@ -33,6 +34,7 @@ using biyos::TimingTree;
 using biyos::to_size;
 using biyos::ipm::Augmented;
 using biyos::ipm::Blocks;
+using biyos::ipm::Boundary;
 using biyos::ipm::Fixed;
 using biyos::ipm::Form;
 using biyos::ipm::Iterate;
@@ -143,5 +145,29 @@ TEST(AllocationTest, Kkt)
     const std::size_t first = allocations();
     kkt.assemble(pass.iterate, pass.values, pass.hessian, 0.01, {.w = 1e-6, .c = 1e-6}, timing);
     kkt.solve(pass.residuals, direction, timing);
+    EXPECT_EQ(allocations(), first);
+}
+
+TEST(AllocationTest, Step)
+{
+    Env env;
+    TimingTree tree;
+    const Timing timing{env.stream(), tree};
+    Quadratic quadratic = problem();
+    Form form = Form::build(quadratic, Lookup(env.options()), timing);
+    Pass pass(form);
+    pass.iterate.x.assign(pass.iterate.x.size(), 0.5);
+    pass.iterate.s.assign(pass.iterate.s.size(), 0.5);
+    pass.iterate.w.assign(pass.iterate.w.size(), 1.0);
+    Iterate direction(form.counts(), pass.blocks.size());
+    direction.x.assign(direction.x.size(), -1.0);
+    direction.w.assign(direction.w.size(), -1.0);
+    Boundary step;
+    step.prepare(pass.blocks);
+    step.lengths(pass.iterate, direction, 0.1, timing);
+    step.reset(pass.iterate, 0.1, timing);
+    const std::size_t first = allocations();
+    step.lengths(pass.iterate, direction, 0.01, timing);
+    step.reset(pass.iterate, 0.01, timing);
     EXPECT_EQ(allocations(), first);
 }

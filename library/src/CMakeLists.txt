@@ -182,6 +182,8 @@ add_library(biyos_internal STATIC
     ipm/form/residuals.cpp
     ipm/kkt/augmented.cpp
     ipm/kkt/kkt.cpp
+    ipm/step/boundary.cpp
+    ipm/step/step.cpp
     linalg/bricks.cpp
     linalg/dense/inertia.cpp
     linalg/dense/interchange.cpp

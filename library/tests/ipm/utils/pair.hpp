@@ -7,6 +7,8 @@
 
 #include <algorithm>
 #include <array>
+#include <cmath>
+#include <initializer_list>
 #include <span>
 #include <utility>
 #include <vector>
@@ -28,8 +30,14 @@ class Pair final : public ipm::Block
     Index degree() const noexcept override { return 2; }
     bool interior(Span) const noexcept override { return true; }
     bool dual_interior(Span) const noexcept override { return true; }
-    Real step(Span, Span, Real) const noexcept override { return kInfinity; }
-    Real dual_step(Span, Span, Real) const noexcept override { return kInfinity; }
+    Real step(Span u, Span du, Real fraction) const noexcept override
+    {
+        return boundary(u, du, fraction);
+    }
+    Real dual_step(Span w, Span dw, Real fraction) const noexcept override
+    {
+        return boundary(w, dw, fraction);
+    }
     Real complementarity(Span, Span) const noexcept override { return 0.0; }
     void gaps(Span u, Span w, Real mu, std::span<Real> out) const noexcept override
     {
@@ -45,9 +53,27 @@ class Pair final : public ipm::Block
         out[0] = w[0] - mu * u[1];
         out[1] = w[1] + mu * u[0];
     }
-    void reset(Span, Real, Real, std::span<Real>) const noexcept override {}
+    void reset(Span, Real mu, Real deviation, std::span<Real> w) const noexcept override
+    {
+        w[0] = (std::max)(w[0], std::abs(w[1]) + mu / deviation);
+    }
 
     static constexpr std::array kSigma{2.0, 0.5, 1.0};
+
+  private:
+    static Real boundary(Span v, Span dv, Real fraction) noexcept
+    {
+        Real alpha = kInfinity;
+        for (const Real sign : {1.0, -1.0})
+        {
+            const Real slope = dv[0] + sign * dv[1];
+            if (slope < 0.0)
+            {
+                alpha = (std::min)(alpha, -fraction * (v[0] + sign * v[1]) / slope);
+            }
+        }
+        return alpha;
+    }
 };
 
 }
