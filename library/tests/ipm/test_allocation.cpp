@@ -6,6 +6,7 @@
 #include "core/timing/timer.hpp"
 #include "environment.hpp"
 #include "ipm/block/blocks.hpp"
+#include "ipm/correct/fixed.hpp"
 #include "ipm/form/form.hpp"
 #include "ipm/form/iterate.hpp"
 #include "ipm/form/residuals.hpp"
@@ -32,6 +33,7 @@ using biyos::TimingTree;
 using biyos::to_size;
 using biyos::ipm::Augmented;
 using biyos::ipm::Blocks;
+using biyos::ipm::Fixed;
 using biyos::ipm::Form;
 using biyos::ipm::Iterate;
 using biyos::ipm::measure;
@@ -136,7 +138,7 @@ TEST(AllocationTest, Kkt)
     Augmented kkt(env->registry().make<Refining>("classic", lookup),
                   biyos::linalg::settings_of(lookup));
     kkt.prepare(form, pass.blocks, *solver, timing);
-    kkt.assemble(pass.iterate, pass.values, pass.hessian, 0.1, {.w = 1e-8, .c = 1e-8}, timing);
+    kkt.assemble(pass.iterate, pass.values, pass.hessian, 0.1, Fixed().first(), timing);
     kkt.solve(pass.residuals, direction, timing);
     const std::size_t first = allocations();
     kkt.assemble(pass.iterate, pass.values, pass.hessian, 0.01, {.w = 1e-6, .c = 1e-6}, timing);

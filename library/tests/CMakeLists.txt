@@ -209,6 +209,7 @@ target_link_libraries(test_io PRIVATE biyos_internal)
 
 biyos_add_test(test_ipm
     ipm/block/test_orthant.cpp
+    ipm/correct/test_correct.cpp
     ipm/form/test_form.cpp
     ipm/form/test_iterate.cpp
     ipm/form/test_residuals.cpp

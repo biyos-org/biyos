@@ -8,6 +8,7 @@
 #include "ipm/block/block.hpp"
 #include "ipm/block/blocks.hpp"
 #include "ipm/block/orthant.hpp"
+#include "ipm/correct/fixed.hpp"
 #include "ipm/form/form.hpp"
 #include "ipm/form/iterate.hpp"
 #include "ipm/form/residuals.hpp"
@@ -51,6 +52,7 @@ using biyos::ipm::Augmented;
 using biyos::ipm::Block;
 using biyos::ipm::Blocks;
 using biyos::ipm::Delta;
+using biyos::ipm::Fixed;
 using biyos::ipm::Form;
 using biyos::ipm::Iterate;
 using biyos::ipm::Kkt;
@@ -81,7 +83,7 @@ using Span = std::span<const Real>;
 constexpr Real kMu = 0.1;
 constexpr Real kSlack = 64.0;
 constexpr Real kTarget = 1e-10;
-constexpr Delta kDelta{.w = 1e-8, .c = 1e-8};
+constexpr Delta kDelta{.w = Fixed::kDelta, .c = Fixed::kDelta};
 
 Quadratic convex()
 {
