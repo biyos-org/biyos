@@ -767,6 +767,20 @@ TEST_F(EngineTest, Trials)
     EXPECT_EQ(field(iterations[1], "trials"), text_of(Counted::kTrials));
 }
 
+TEST_F(EngineTest, LargeCost)
+{
+    options.set_double(Option::ComplAbs, 1e-9);
+    Quadratic problem = ray(1e10);
+    expect_local(solve(problem, {1.0}));
+}
+
+TEST_F(EngineTest, TinyCompltol)
+{
+    options.set_double(Option::ComplAbs, 1e-20);
+    Quadratic problem = ray(1.0);
+    expect_local(solve(problem, {1.0}));
+}
+
 TEST_F(EngineTest, ZeroCompltol)
 {
     const std::string text = "the complementarity tolerance is zero, so the solve ends on a limit";

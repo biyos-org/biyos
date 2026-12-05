@@ -323,8 +323,10 @@ TEST(ToleranceTest, Scale)
 TEST(ToleranceTest, BarrierFloor)
 {
     EXPECT_EQ(Tolerances::barrier_floor(0.0), std::numeric_limits<Real>::epsilon());
-    EXPECT_EQ(Tolerances::barrier_floor(-1.0), std::numeric_limits<Real>::epsilon());
-    EXPECT_EQ(Tolerances::barrier_floor(1e-7), 1e-7);
+    EXPECT_EQ(Tolerances::barrier_floor(1.0), 0.1);
+    EXPECT_LT(Tolerances::barrier_floor(1e-6), 1e-6);
+    EXPECT_LT(Tolerances::barrier_floor(1e-20), 1e-20);
+    EXPECT_GT(Tolerances::barrier_floor(1e-20), 0.0);
 }
 
 TEST(ToleranceTest, Overflow)
