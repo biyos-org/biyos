@@ -8,6 +8,7 @@
 #include <vector>
 
 using biyos::all_finite;
+using biyos::bounded;
 using biyos::first_nonfinite;
 using biyos::Real;
 
@@ -53,4 +54,13 @@ TEST(FiniteTest, Last)
     const std::vector<Real> values{1.0, 2.0, kNan};
     EXPECT_EQ(first_nonfinite(values), 2U);
     EXPECT_FALSE(all_finite(values));
+}
+
+TEST(FiniteTest, Bounded)
+{
+    EXPECT_TRUE(bounded(0.0));
+    EXPECT_TRUE(bounded(-(std::numeric_limits<Real>::max)()));
+    EXPECT_TRUE(bounded(kNan));
+    EXPECT_FALSE(bounded(kInfinity));
+    EXPECT_FALSE(bounded(-kInfinity));
 }

@@ -1,6 +1,7 @@
 #include "core/numeric/tolerances.hpp"
 
 #include "core/numbers.hpp"
+#include "core/numeric/finite.hpp"
 #include "core/numeric/thresholds.hpp"
 #include "core/options/lookup.hpp"
 #include "core/options/options.hpp"
@@ -90,7 +91,7 @@ bool Tolerances::satisfies_upper(Real x, Real upper) const noexcept
 
 bool Tolerances::satisfies_lower(Real x, Real lower, Band own) const noexcept
 {
-    if (std::isinf(lower) || std::isinf(x))
+    if (!bounded(lower) || !bounded(x))
     {
         return x >= lower;
     }
@@ -100,7 +101,7 @@ bool Tolerances::satisfies_lower(Real x, Real lower, Band own) const noexcept
 
 bool Tolerances::satisfies_upper(Real x, Real upper, Band own) const noexcept
 {
-    if (std::isinf(upper) || std::isinf(x))
+    if (!bounded(upper) || !bounded(x))
     {
         return x <= upper;
     }
@@ -122,7 +123,7 @@ Real Tolerances::allowance(Real bound, Band own) const noexcept
 
 Real Tolerances::scale_of(Real bound) noexcept
 {
-    return std::isinf(bound) ? 1.0 : (std::max)(1.0, std::abs(bound));
+    return bounded(bound) ? (std::max)(1.0, std::abs(bound)) : 1.0;
 }
 
 bool Tolerances::is_integral(Real x) const noexcept
