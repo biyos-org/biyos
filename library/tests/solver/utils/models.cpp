@@ -75,4 +75,30 @@ Model exponential()
     return model;
 }
 
+Model upper_bound()
+{
+    Model model;
+    model.add_variables(std::array{continuous(-1.0, 1.0)});
+    model.add_functions(std::array{0.0},
+                        std::array<Offset, 2>{0, 1},
+                        {{.variable = 0, .coefficient = -2.0}});
+    model.add_quadratic_terms(std::array<Index, 1>{0},
+                              std::array<Offset, 2>{0, 1},
+                              {{.row = 0, .column = 0, .coefficient = 0.5}});
+    add_objective(model, 0, ObjectiveSense::Minimize);
+    return model;
+}
+
+Model infeasible()
+{
+    Model model;
+    model.add_variables(std::array{continuous(0.0, 1.0)});
+    model.add_functions(std::array{0.0, 0.0},
+                        std::array<Offset, 3>{0, 1, 2},
+                        {{.variable = 0, .coefficient = 1.0}, {.variable = 0, .coefficient = 1.0}});
+    model.add_constraints(std::array{Constraint{.function = 1, .lower = 2.0, .upper = kInfinity}});
+    add_objective(model, 0, ObjectiveSense::Minimize);
+    return model;
+}
+
 }

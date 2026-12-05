@@ -1,8 +1,13 @@
+#include "core/bricks/registry.hpp"
 #include "core/env/env.hpp"
 #include "core/env/status.hpp"
 #include "core/events/event.hpp"
 #include "core/numbers.hpp"
+#include "core/options/lookup.hpp"
+#include "core/options/options.hpp"
 #include "core/stopping/stopping.hpp"
+#include "ipm/bricks.hpp"
+#include "linalg/bricks.hpp"
 #include "model/model.hpp"
 #include "model/session/session.hpp"
 #include "models.hpp"
@@ -12,10 +17,14 @@
 
 #include <gtest/gtest.h>
 
+#include <array>
 #include <cmath>
 #include <cstddef>
+#include <memory>
 #include <set>
 #include <string>
+#include <string_view>
+#include <utility>
 #include <vector>
 
 namespace
@@ -26,20 +35,31 @@ using biyos::Env;
 using biyos::Event;
 using biyos::EventKind;
 using biyos::EventLevel;
+using biyos::Lookup;
 using biyos::Model;
 using biyos::ObjectiveSense;
+using biyos::Option;
 using biyos::Real;
 using biyos::ResultStatus;
 using biyos::Session;
 using biyos::TerminationStatus;
 using biyos::solver::Result;
 using biyos::stopping::Check;
+using biyos::stopping::check_of;
 using biyos::stopping::Kind;
+using biyos::stopping::Record;
+using biyos::stopping::StoppingTest;
 using biyos::stopping::Verdict;
 
 using Reals = std::vector<Real>;
 
 constexpr Real kNear = 1e-5;
+
+constexpr std::array<std::string_view, 5> kNames{biyos::stopping::kFeasibility,
+                                                 biyos::stopping::kStationarity,
+                                                 biyos::stopping::kComplementarity,
+                                                 "iterations",
+                                                 "deadline"};
 
 struct Expected
 {
@@ -92,6 +112,29 @@ Expected quadratic_optimum(Real objective)
             .objective = objective};
 }
 
+class Rejecting final : public StoppingTest
+{
+  public:
+    Rejecting(std::unique_ptr<StoppingTest> test, bool rejected)
+        : test_(std::move(test)), rejected_(rejected)
+    {
+    }
+
+    Check check(const Record &record) const override
+    {
+        Check check = test_->check(record);
+        if (rejected_ && !record.iteration)
+        {
+            check.verdict = Verdict::Failed;
+        }
+        return check;
+    }
+
+  private:
+    std::unique_ptr<StoppingTest> test_;
+    bool rejected_;
+};
+
 class SolveTest : public testing::Test
 {
   protected:
@@ -115,6 +158,37 @@ class SolveTest : public testing::Test
 
     Env env;
     std::set<std::string> spans;
+};
+
+class RecheckTest : public testing::Test
+{
+  protected:
+    void SetUp() override { biyos::solver::add_bricks(native.registry(), native.pool()); }
+
+    Result solve(std::string_view rejected)
+    {
+        biyos::linalg::add_bricks(env.registry(), env.pool());
+        biyos::ipm::add_bricks(env.registry());
+        for (const std::string_view name : kNames)
+        {
+            env.registry().add<StoppingTest>(name, {}, rejecting(name, name == rejected));
+        }
+        Session session(env);
+        session.change() = biyos::test::quadratic(ObjectiveSense::Minimize);
+        return biyos::solver::solve(session);
+    }
+
+    biyos::Factory<StoppingTest> rejecting(std::string_view name, bool rejected)
+    {
+        return [this, name, rejected](const Lookup &lookup)
+        {
+            return std::make_unique<Rejecting>(native.registry().make<StoppingTest>(name, lookup),
+                                               rejected);
+        };
+    }
+
+    Env native;
+    Env env;
 };
 
 TEST_F(SolveTest, Quadratic)
@@ -149,12 +223,50 @@ TEST_F(SolveTest, Signs)
     EXPECT_LT(result.point.rows[0], 0.0);
 }
 
+TEST_F(SolveTest, Upper)
+{
+    const Result result = solve(biyos::test::upper_bound());
+    expect_result(result, {.x = {1.0}, .rows = {}, .bounds = {-1.0}, .objective = -1.5});
+    EXPECT_LT(result.point.bounds[0], 0.0);
+}
+
+TEST_F(SolveTest, Infeasible)
+{
+    env.options().set_int(Option::IterationLimit, 30);
+    const Result result = solve(biyos::test::infeasible());
+    EXPECT_EQ(result.termination, TerminationStatus::IterationLimit);
+    EXPECT_EQ(result.report.status, TerminationStatus::IterationLimit);
+    EXPECT_EQ(result.primal, ResultStatus::Infeasible);
+    EXPECT_EQ(result.claim, Claim::None);
+    EXPECT_EQ(check_of(result.report, biyos::stopping::kFeasibility).verdict, Verdict::Failed);
+    EXPECT_EQ(check_of(result.report, "iterations").verdict, Verdict::Held);
+}
+
 TEST_F(SolveTest, Spans)
 {
     solve(biyos::test::exponential());
     EXPECT_TRUE(spans.contains("solver/solve"));
     EXPECT_TRUE(spans.contains("solver/problem"));
     EXPECT_TRUE(spans.contains("solver/verify"));
+}
+
+TEST_F(RecheckTest, Feasibility)
+{
+    const Result result = solve(biyos::stopping::kFeasibility);
+    EXPECT_EQ(result.termination, TerminationStatus::NotSolved);
+    EXPECT_EQ(result.report.status, TerminationStatus::NotSolved);
+    EXPECT_EQ(result.claim, Claim::None);
+    EXPECT_EQ(result.primal, ResultStatus::Infeasible);
+    EXPECT_EQ(result.dual, ResultStatus::Feasible);
+}
+
+TEST_F(RecheckTest, Complementarity)
+{
+    const Result result = solve(biyos::stopping::kComplementarity);
+    EXPECT_EQ(result.termination, TerminationStatus::NotSolved);
+    EXPECT_EQ(result.claim, Claim::None);
+    EXPECT_EQ(result.primal, ResultStatus::Feasible);
+    EXPECT_EQ(result.dual, ResultStatus::Infeasible);
 }
 
 }

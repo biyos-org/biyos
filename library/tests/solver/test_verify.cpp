@@ -18,6 +18,7 @@
 
 #include <gtest/gtest.h>
 
+#include <cmath>
 #include <vector>
 
 namespace
@@ -36,11 +37,15 @@ using biyos::solver::Point;
 using biyos::solver::nlp::Problem;
 using biyos::stopping::Check;
 using biyos::stopping::check_of;
+using biyos::stopping::kComplementarity;
 using biyos::stopping::Kind;
+using biyos::stopping::kMultiplierCap;
+using biyos::stopping::kStationarity;
 using biyos::stopping::Report;
 using biyos::stopping::Verdict;
 
 const std::vector<Real> kStart(4, 0.0);
+const std::vector<Real> kOptimum{1.5, 0.0, 1.0, 0.5};
 
 struct Solved
 {
@@ -109,6 +114,36 @@ TEST_F(VerifyTest, WrongSign)
     const Report report = verify(point);
     EXPECT_EQ(check_of(report, biyos::stopping::kStationarity).verdict, Verdict::Failed);
     EXPECT_EQ(report.claim, Claim::None);
+}
+
+TEST_F(VerifyTest, Inactive)
+{
+    Point point = solve().point;
+    point.bounds[3] = 1.0;
+    const Report report = verify(point);
+    EXPECT_EQ(check_of(report, kComplementarity).verdict, Verdict::Failed);
+    EXPECT_EQ(report.claim, Claim::None);
+}
+
+TEST_F(VerifyTest, WrongSide)
+{
+    Point point = solve().point;
+    point.bounds[0] = 1e-2;
+    const Report report = verify(point);
+    EXPECT_EQ(check_of(report, kComplementarity).verdict, Verdict::Failed);
+    EXPECT_EQ(report.claim, Claim::None);
+}
+
+TEST_F(VerifyTest, Scale)
+{
+    const std::vector<Real> rows{-3e3, 6e3};
+    const Point point{.x = kOptimum,
+                      .rows = rows,
+                      .bounds = biyos::solver::nlp::lagrangian(problem, kOptimum, rows)};
+    const Real total = std::abs(rows[0]) + 2.0 * std::abs(rows[1]) + std::abs(point.bounds[1]) +
+                       std::abs(point.bounds[2]) + std::abs(point.bounds[3]);
+    const Report report = verify(point);
+    EXPECT_DOUBLE_EQ(check_of(report, kStationarity).scale, total / 6.0 / kMultiplierCap);
 }
 
 }
