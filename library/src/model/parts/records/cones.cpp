@@ -4,6 +4,7 @@
 #include "core/memory/slice.hpp"
 #include "core/numbers.hpp"
 #include "core/text/text.hpp"
+#include "core/triangle/triangle.hpp"
 #include "model/utils/checks.hpp"
 #include "model/utils/compressed.hpp"
 #include "model/utils/renumber.hpp"
@@ -51,12 +52,8 @@ bool parametric(ConeKind kind) noexcept
 
 bool triangular(std::size_t dimension) noexcept
 {
-    std::size_t total = 0;
-    for (std::size_t order = 1; total < dimension; ++order)
-    {
-        total += order;
-    }
-    return total == dimension;
+    const Offset cells = to_offset(dimension);
+    return triangle::n_cells(triangle::order_of(cells)) == cells;
 }
 
 std::string dimension_of(std::size_t dimension)
