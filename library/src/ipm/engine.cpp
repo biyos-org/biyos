@@ -3,6 +3,7 @@
 #include "core/bricks/registry.hpp"
 #include "core/env/status.hpp"
 #include "core/numbers.hpp"
+#include "core/numeric/tolerances.hpp"
 #include "core/options/lookup.hpp"
 #include "core/stopping/stopping.hpp"
 #include "core/timing/deadline.hpp"
@@ -54,6 +55,12 @@ struct Roles
     std::unique_ptr<Step> step;
     std::unique_ptr<Globalization> globalization;
 };
+
+bool unreachable(const Lookup &lookup, const Blocks &blocks)
+{
+    const Band band = Tolerances(lookup).complementarity();
+    return blocks.size() > 0 && (std::min)(band.absolute, band.relative) <= 0.0;
+}
 
 Roles roles_of(const Registry &registry, const Lookup &lookup)
 {
@@ -121,6 +128,10 @@ Engine::Engine(Form &form,
     roles_.kkt->prepare(form_, blocks_, *roles_.solver, timing_);
     roles_.barrier->prepare(blocks_);
     roles_.step->prepare(blocks_);
+    if (unreachable(lookup, blocks_))
+    {
+        warn(timing_.stream, "the complementarity tolerance is zero, so the solve ends on a limit");
+    }
 }
 
 Outcome Engine::run(std::span<const Real> start)
