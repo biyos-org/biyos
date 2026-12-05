@@ -167,6 +167,8 @@ target_include_directories(test_model PRIVATE core/utils model/utils utils)
 target_link_libraries(test_model PRIVATE biyos_internal)
 
 biyos_add_test(test_io
+    io/cbf/test_cbf.cpp
+    io/cbf/test_faults.cpp
     io/mps/test_faults.cpp
     io/mps/test_fixed.cpp
     io/mps/test_leftovers.cpp
@@ -189,7 +191,7 @@ biyos_add_test(test_io
     io/nl/test_write.cpp
     io/test_lines.cpp
     io/test_reproducer.cpp)
-target_include_directories(test_io PRIVATE io/mps/utils io/native/utils io/nl/utils model/utils utils)
+target_include_directories(test_io PRIVATE io/cbf/utils io/mps/utils io/native/utils io/nl/utils model/utils utils)
 target_link_libraries(test_io PRIVATE biyos_internal)
 
 biyos_add_test(test_linalg
