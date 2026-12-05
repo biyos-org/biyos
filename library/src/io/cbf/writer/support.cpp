@@ -4,7 +4,6 @@
 #include "io/utils/refuse.hpp"
 #include "model/model.hpp"
 
-#include <cstddef>
 #include <string_view>
 
 namespace biyos::cbf
@@ -81,18 +80,6 @@ void check_kinds(const Model &model)
     }
 }
 
-void check_cones(const Model &model)
-{
-    const auto kinds = model.cone_kinds(0, model.n_cones());
-    for (std::size_t k = 0; k < kinds.size(); ++k)
-    {
-        if (kinds[k] == ConeKind::Semidefinite)
-        {
-            refuse_part(kFormat, "cone", to_index(k), "a semidefinite cone");
-        }
-    }
-}
-
 }
 
 void check_support(const Model &model)
@@ -107,7 +94,6 @@ void check_support(const Model &model)
     check_absent(kFormat, model, Family::SpecialOrderedSet, "special ordered sets");
     check_absent(kFormat, model, Family::Complement, "complements");
     check_kinds(model);
-    check_cones(model);
 }
 
 }

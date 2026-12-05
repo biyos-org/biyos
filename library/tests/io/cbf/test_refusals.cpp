@@ -9,7 +9,6 @@
 
 #include <vector>
 
-using biyos::ConeKind;
 using biyos::Constraint;
 using biyos::default_objective;
 using biyos::Index;
@@ -120,17 +119,6 @@ TEST(CbfTest, Kinds)
     parts.variables[2].kind = VariableKind::SemiInteger;
     EXPECT_EQ(cbf_refusal(built(parts)),
               "unsupported: variable 2: CBF cannot hold a semi-integer variable");
-}
-
-TEST(CbfTest, Matrix)
-{
-    Parts parts = writable();
-    parts.cones.kinds.push_back(ConeKind::Semidefinite);
-    parts.cones.starts.push_back(8);
-    parts.cones.functions.insert(parts.cones.functions.end(), {0, 1, 2});
-    parts.cones.parameter_starts.push_back(2);
-    EXPECT_EQ(cbf_refusal(built(parts)),
-              "unsupported: cone 2: CBF cannot hold a semidefinite cone");
 }
 
 TEST(CbfTest, Shifts)

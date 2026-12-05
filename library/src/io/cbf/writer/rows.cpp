@@ -164,9 +164,10 @@ Rows rows_of(const Model &model, const Columns &columns)
     {
         add_constraint(model, k, pieces);
     }
+    const auto kinds = model.cone_kinds(0, model.n_cones());
     for (Index cone = 0; cone < model.n_cones(); ++cone)
     {
-        if (!columns.conic[to_size(cone)])
+        if (!columns.conic[to_size(cone)] && kinds[to_size(cone)] != ConeKind::Semidefinite)
         {
             add_cone(model, cone, pieces);
         }

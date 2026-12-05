@@ -1,5 +1,6 @@
 #include "core/numbers.hpp"
 #include "core/numeric/identical.hpp"
+#include "core/numeric/limits.hpp"
 #include "core/triangle/triangle.hpp"
 #include "io/cbf/coordinates.hpp"
 
@@ -9,8 +10,11 @@
 #include <random>
 
 using biyos::identical;
+using biyos::kLargest;
+using biyos::kTiniest;
 using biyos::Real;
 using biyos::cbf::doubled;
+using biyos::cbf::halvable;
 using biyos::cbf::halved;
 using biyos::triangle::Cell;
 
@@ -38,6 +42,18 @@ TEST(CoordinateTest, Halves)
     EXPECT_TRUE(identical(halved(kSide, 3.0), 1.5));
 }
 
+TEST(CoordinateTest, Halvable)
+{
+    EXPECT_TRUE(halvable(3.0));
+    EXPECT_TRUE(halvable(0.0));
+    EXPECT_TRUE(halvable(kLargest));
+    EXPECT_TRUE(halvable(2.0 * kTiniest));
+    EXPECT_TRUE(halvable(-6.0 * kTiniest));
+    EXPECT_FALSE(halvable(kTiniest));
+    EXPECT_FALSE(halvable(3.0 * kTiniest));
+    EXPECT_FALSE(halvable(-3.0 * kTiniest));
+}
+
 TEST(CoordinateTest, RoundTrip)
 {
     std::mt19937_64 engine(5);
@@ -45,5 +61,6 @@ TEST(CoordinateTest, RoundTrip)
     {
         const Real value = drawn(engine);
         EXPECT_TRUE(identical(halved(kSide, doubled(kSide, value)), value)) << value;
+        EXPECT_TRUE(halvable(doubled(kSide, value))) << value;
     }
 }

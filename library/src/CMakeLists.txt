@@ -103,6 +103,8 @@ add_library(biyos_internal STATIC
     io/cbf/reader/matrices/functions.cpp
     io/cbf/reader/structure.cpp
     io/cbf/writer/columns.cpp
+    io/cbf/writer/matrices/blocks.cpp
+    io/cbf/writer/matrices/variables.cpp
     io/cbf/writer/rows.cpp
     io/cbf/writer/support.cpp
     io/cbf/writer/tables.cpp

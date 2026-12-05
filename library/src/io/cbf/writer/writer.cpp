@@ -7,6 +7,7 @@
 #include "expr/forms/terms.hpp"
 #include "io/cbf/domains.hpp"
 #include "io/cbf/writer/columns.hpp"
+#include "io/cbf/writer/matrices/blocks.hpp"
 #include "io/cbf/writer/rows.hpp"
 #include "io/cbf/writer/support.hpp"
 #include "io/cbf/writer/tables.hpp"
@@ -15,7 +16,9 @@
 #include "model/model.hpp"
 
 #include <cstddef>
+#include <iterator>
 #include <ostream>
+#include <ranges>
 #include <span>
 #include <string>
 #include <string_view>
@@ -89,9 +92,20 @@ bool integral(VariableKind kind) noexcept
     return kind == VariableKind::Integer || kind == VariableKind::Binary;
 }
 
-std::size_t n_terms(const Model &model, const Row &row)
+auto scalar_terms(const Model &model, const Columns &columns, Index function)
 {
-    return row.function == kNone ? 1 : model.linear_terms(row.function, row.function + 1).size();
+    const auto scalar = [&columns](LinearTerm term) { return !in_matrix(columns, term.variable); };
+    return model.linear_terms(function, function + 1) | std::views::filter(scalar);
+}
+
+std::size_t n_terms(const Model &model, const Columns &columns, const Row &row)
+{
+    if (row.function == kNone)
+    {
+        return 1;
+    }
+    return static_cast<std::size_t>(
+        std::ranges::distance(scalar_terms(model, columns, row.function)));
 }
 
 std::vector<bool> used_functions(const Model &model)
@@ -115,7 +129,8 @@ std::vector<bool> used_functions(const Model &model)
 }
 
 Plan::Plan(const Model &model)
-    : model_(supported(model)), columns_(columns_of(model)), rows_(rows_of(model, columns_))
+    : model_(supported(model)), columns_(columns_of(model)), rows_(rows_of(model, columns_)),
+      matrix_constraints_(matrix_constraints_of(model, columns_))
 {
     assign_tables(model_, columns_.runs, tables_);
     assign_tables(model_, rows_.runs, tables_);
@@ -127,12 +142,18 @@ void Plan::print(std::ostream &output) const
     print_tables(output, "POWCONES", tables_.powers);
     print_tables(output, "POW*CONES", tables_.duals);
     output << "OBJSENSE\n" << sense_word(model_) << "\n\n";
+    print_matrix_variables(output, columns_.matrix_variables);
     print_runs(output, "VAR", columns_.runs);
     print_integers(output);
+    print_matrix_constraints(output, model_, matrix_constraints_);
     print_runs(output, "CON", rows_.runs);
+    print_objective_matrices(output, model_, columns_);
     print_objective(output);
+    print_matrices(output, model_, columns_, rows_);
     print_terms(output);
     print_constants(output);
+    print_matrix_terms(output, model_, matrix_constraints_);
+    print_matrix_constants(output, model_, matrix_constraints_);
 }
 
 void Plan::report(Stream stream, const std::string &file) const
@@ -168,10 +189,10 @@ void Plan::print_objective(std::ostream &output) const
         return;
     }
     const Index function = model_.objective(0).function;
-    const auto terms = model_.linear_terms(function, function + 1);
+    auto terms = scalar_terms(model_, columns_, function);
     if (!terms.empty())
     {
-        output << "OBJACOORD\n" << terms.size() << '\n';
+        output << "OBJACOORD\n" << std::ranges::distance(terms) << '\n';
         for (const LinearTerm &term : terms)
         {
             output << term.variable << ' ' << text_of(term.coefficient) << '\n';
@@ -212,7 +233,7 @@ void Plan::print_terms(std::ostream &output) const
     std::size_t total = 0;
     for (const Row &row : rows_.rows)
     {
-        total += n_terms(model_, row);
+        total += n_terms(model_, columns_, row);
     }
     if (total == 0)
     {
@@ -227,7 +248,7 @@ void Plan::print_terms(std::ostream &output) const
             output << i << ' ' << row.variable << " 1\n";
             continue;
         }
-        for (const LinearTerm &term : model_.linear_terms(row.function, row.function + 1))
+        for (const LinearTerm &term : scalar_terms(model_, columns_, row.function))
         {
             output << i << ' ' << term.variable << ' ' << text_of(term.coefficient) << '\n';
         }
