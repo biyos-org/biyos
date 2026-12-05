@@ -9,6 +9,7 @@
 #include "core/stopping/iterations.hpp"
 #include "core/stopping/stationarity.hpp"
 #include "core/stopping/stopping.hpp"
+#include "ipm/bricks.hpp"
 #include "linalg/bricks.hpp"
 
 #include <memory>
@@ -60,6 +61,7 @@ void add_stopping(Registry &registry)
 void add_bricks(Registry &registry, Pool &pool)
 {
     linalg::add_bricks(registry, pool);
+    ipm::add_bricks(registry);
     add_stopping(registry);
 }
 

@@ -1,0 +1,181 @@
+#include "ipm/block/orthant.hpp"
+
+#include "core/numbers.hpp"
+#include "core/numeric/limits.hpp"
+#include "ipm/block/block.hpp"
+#include "ipm/form/form.hpp"
+#include "linalg/sparse/pattern.hpp"
+
+#include <algorithm>
+#include <array>
+#include <cstddef>
+#include <numeric>
+#include <span>
+#include <vector>
+
+namespace biyos::ipm
+{
+
+namespace
+{
+
+struct Side
+{
+    std::span<const Index> finite;
+    std::span<const Real> bound;
+    Index shift;
+    Real sign;
+};
+
+std::array<Side, 4> sides_of(const Form &form) noexcept
+{
+    const Relaxed &relaxed = form.relaxed();
+    const Finite &finite = form.finite();
+    const Index n = form.counts().variables;
+    return {{{finite.x.lower, relaxed.x.lower, 0, 1.0},
+             {finite.x.upper, relaxed.x.upper, 0, -1.0},
+             {finite.s.lower, relaxed.s.lower, n, 1.0},
+             {finite.s.upper, relaxed.s.upper, n, -1.0}}};
+}
+
+Selection selection_of(const Form &form)
+{
+    Selection selection;
+    for (const Side &side : sides_of(form))
+    {
+        for (const Index k : side.finite)
+        {
+            selection.columns.push_back(side.shift + k);
+            selection.signs.push_back(side.sign);
+            selection.offsets.push_back(side.bound[to_size(k)]);
+        }
+    }
+    return selection;
+}
+
+Orthant::Starts starts_of(const Form &form) noexcept
+{
+    Orthant::Starts starts{};
+    const std::array<Side, 4> sides = sides_of(form);
+    for (std::size_t k = 0; k < sides.size(); ++k)
+    {
+        starts[k + 1] = starts[k] + to_index(sides[k].finite.size());
+    }
+    return starts;
+}
+
+linalg::Pattern diagonal(Index size)
+{
+    std::vector<Offset> starts(to_size(size) + 1);
+    std::iota(starts.begin(), starts.end(), Offset{0});
+    std::vector<Index> rows(to_size(size));
+    std::iota(rows.begin(), rows.end(), Index{0});
+    return {size, std::move(starts), std::move(rows)};
+}
+
+bool positive(Real value) noexcept
+{
+    return value > 0.0;
+}
+
+Real boundary(std::span<const Real> v, std::span<const Real> dv) noexcept
+{
+    Real alpha = kInfinity;
+    for (std::size_t k = 0; k < v.size(); ++k)
+    {
+        if (dv[k] < 0.0)
+        {
+            alpha = (std::min)(alpha, -v[k] / dv[k]);
+        }
+    }
+    return alpha;
+}
+
+}
+
+Orthant::Orthant(const Form &form) : Orthant(form, starts_of(form)) {}
+
+Orthant::Orthant(const Form &form, const Starts &starts)
+    : Block(selection_of(form), diagonal(starts.back())), starts_(starts)
+{
+}
+
+Duals Orthant::duals(std::span<const Real> w) const noexcept
+{
+    return {.zl = slice_of(w, starts_, 0),
+            .zu = slice_of(w, starts_, 1),
+            .vl = slice_of(w, starts_, 2),
+            .vu = slice_of(w, starts_, 3)};
+}
+
+Index Orthant::degree() const noexcept
+{
+    return size();
+}
+
+bool Orthant::interior(std::span<const Real> u) const noexcept
+{
+    return std::ranges::all_of(u, positive);
+}
+
+bool Orthant::dual_interior(std::span<const Real> w) const noexcept
+{
+    return std::ranges::all_of(w, positive);
+}
+
+Real Orthant::step(std::span<const Real> u, std::span<const Real> du) const noexcept
+{
+    return boundary(u, du);
+}
+
+Real Orthant::dual_step(std::span<const Real> w, std::span<const Real> dw) const noexcept
+{
+    return boundary(w, dw);
+}
+
+Real Orthant::complementarity(std::span<const Real> u, std::span<const Real> w) const noexcept
+{
+    return std::inner_product(u.begin(), u.end(), w.begin(), 0.0);
+}
+
+void Orthant::gaps(std::span<const Real> u,
+                   std::span<const Real> w,
+                   Real mu,
+                   std::span<Real> out) const noexcept
+{
+    for (std::size_t k = 0; k < out.size(); ++k)
+    {
+        out[k] = u[k] * w[k] - mu;
+    }
+}
+
+void Orthant::scale(std::span<const Real> u,
+                    std::span<const Real> w,
+                    std::span<Real> values) const noexcept
+{
+    for (std::size_t k = 0; k < values.size(); ++k)
+    {
+        values[k] = w[k] / u[k];
+    }
+}
+
+void Orthant::right_side(std::span<const Real> u,
+                         std::span<const Real> w,
+                         Real mu,
+                         std::span<Real> out) const noexcept
+{
+    for (std::size_t k = 0; k < out.size(); ++k)
+    {
+        out[k] = w[k] - mu / u[k];
+    }
+}
+
+void Orthant::reset(std::span<const Real> u, Real mu, Real kappa, std::span<Real> w) const noexcept
+{
+    for (std::size_t k = 0; k < w.size(); ++k)
+    {
+        w[k] = (std::max)((std::min)(w[k], kappa * mu / u[k]), mu / (kappa * u[k]));
+    }
+}
+
+}

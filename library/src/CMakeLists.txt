@@ -171,11 +171,17 @@ add_library(biyos_internal STATIC
     io/utils/records.cpp
     io/utils/refuse.cpp
     io/utils/report.cpp
+    ipm/block/block.cpp
+    ipm/block/blocks.cpp
+    ipm/block/orthant.cpp
+    ipm/bricks.cpp
+    ipm/correct/fixed.cpp
     ipm/form/form.cpp
-    ipm/form/gaps.cpp
     ipm/form/iterate.cpp
     ipm/form/layout.cpp
     ipm/form/residuals.cpp
+    ipm/kkt/augmented.cpp
+    ipm/kkt/kkt.cpp
     linalg/bricks.cpp
     linalg/dense/inertia.cpp
     linalg/dense/interchange.cpp

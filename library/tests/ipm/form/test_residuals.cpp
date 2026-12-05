@@ -10,6 +10,7 @@
 #include "core/stopping/stopping.hpp"
 #include "core/timing/timer.hpp"
 #include "held.hpp"
+#include "ipm/block/blocks.hpp"
 #include "ipm/form/form.hpp"
 #include "ipm/form/iterate.hpp"
 #include "ipm/form/problem.hpp"
@@ -38,6 +39,7 @@ using biyos::Real;
 using biyos::Timing;
 using biyos::TimingTree;
 using biyos::Tolerances;
+using biyos::ipm::Blocks;
 using biyos::ipm::Form;
 using biyos::ipm::Iterate;
 using biyos::ipm::measure;
@@ -99,16 +101,18 @@ Quadratic known()
     return kkt({0.8, 1.4, 0.0, 0.8});
 }
 
+Iterate blank(const Form &form)
+{
+    return Iterate(form.counts(), Blocks(form).size());
+}
+
 Iterate solution(const Form &form)
 {
-    Iterate iterate(form.counts());
+    Iterate iterate = blank(form);
     iterate.x = {0.2, 0.8, 0.5};
     iterate.s = {0.3, 0.7, 0.64};
     iterate.lambda = {1.5, 0.7, 0.0, 0.0};
-    iterate.zl = {5.0, 5.0, 2.0};
-    iterate.zu = {0.5, 7.0, 0.0};
-    iterate.vl = {0.7, 3.0, 4.0};
-    iterate.vu = {0.0, 0.0, 0.0};
+    iterate.w = {2.0, 0.5, 0.0, 0.7, 0.0, 0.0, 0.0};
     return iterate;
 }
 
@@ -118,12 +122,11 @@ Iterate relaxed_solution(const Form &form)
     const Real x0 = relaxed.x.upper[0];
     const Real x1 = 1.0 - x0;
     const Real x3 = relaxed.x.lower[2];
-    Iterate iterate(form.counts());
+    Iterate iterate = blank(form);
     iterate.x = {x0, x1, x3};
     iterate.s = {x1 - x3, x0 + x3, x1 * x1};
     iterate.lambda = {x1 + 1.4, 0.0, 0.0, 0.0};
-    iterate.zl = {0.0, 0.0, x3 + 0.8};
-    iterate.zu = {x1 + 1.4 - x0 - 0.8, 0.0, 0.0};
+    iterate.w = {x3 + 0.8, x1 + 1.4 - x0 - 0.8, 0.0, 0.0, 0.0, 0.0, 0.0};
     return iterate;
 }
 
@@ -147,10 +150,14 @@ class ResidualTest : public testing::Test
 
     Run run(Form &form, const Iterate &iterate, Real mu)
     {
-        Run result{.values = form.values(), .residuals = Residuals(form.counts()), .record = {}};
+        recorder.reset();
+        blocks.emplace(form);
+        Run result{.values = form.values(),
+                   .residuals = Residuals(form.counts(), blocks->size()),
+                   .record = {}};
         form.evaluate(iterate.x, result.values, timing);
-        measure(form, result.values, iterate, mu, result.residuals, timing);
-        recorder.emplace(form);
+        measure(form, *blocks, result.values, iterate, mu, result.residuals, timing);
+        recorder.emplace(form, *blocks);
         result.record = recorder->record(result.values, iterate, result.residuals, timing);
         return result;
     }
@@ -161,6 +168,7 @@ class ResidualTest : public testing::Test
     Options options{env};
     TimingTree tree;
     Timing timing{env.stream(), tree};
+    std::optional<Blocks> blocks;
     std::optional<Recorder> recorder;
 };
 
@@ -176,10 +184,7 @@ TEST_F(ResidualTest, Kkt)
     expect_zero(residuals.dual.x);
     expect_zero(residuals.dual.s);
     expect_zero(residuals.primal);
-    expect_zero(residuals.lower.x);
-    expect_zero(residuals.lower.s);
-    expect_zero(residuals.upper.x);
-    expect_zero(residuals.upper.s);
+    expect_zero(residuals.gaps);
     EXPECT_NEAR(*result.record.stationarity, 0.0, kRounding);
     EXPECT_EQ(*result.record.complementarity, 0.0);
 }
@@ -203,9 +208,9 @@ TEST_F(ResidualTest, Optimum)
         const std::vector<Bound> variables{{.lower = -kInfinity, .upper = bound}};
         Quadratic problem({.linear = {-2.0 * bound}, .quadratic = {1.0}}, variables, {});
         Form built = form(problem);
-        Iterate iterate(built.counts());
+        Iterate iterate = blank(built);
         iterate.x[0] = built.relaxed().x.upper[0];
-        iterate.zu[0] = 2.0 * bound - iterate.x[0];
+        iterate.w[0] = 2.0 * bound - iterate.x[0];
         const Run result = run(built, iterate, 0.0);
         const Lookup lookup(options);
         EXPECT_GT(iterate.x[0], bound);
@@ -220,19 +225,15 @@ TEST_F(ResidualTest, Gaps)
     Quadratic problem = known();
     Form built = form(problem);
     const Run result = run(built, solution(built), 0.25);
-    const Residuals &residuals = result.residuals;
-    EXPECT_EQ(residuals.lower.x[0], 0.0);
-    EXPECT_EQ(residuals.lower.x[1], 0.0);
-    EXPECT_NEAR(residuals.lower.x[2], 2.0 * 1e-8 - 0.25, kRounding);
-    EXPECT_NEAR(residuals.upper.x[0], 0.5 * 1e-8 - 0.25, kRounding);
-    EXPECT_EQ(residuals.upper.x[1], 0.0);
-    EXPECT_NEAR(residuals.upper.x[2], -0.25, kRounding);
-    EXPECT_NEAR(residuals.lower.s[0], 0.7 * 1e-8 - 0.25, kRounding);
-    EXPECT_EQ(residuals.lower.s[1], 0.0);
-    EXPECT_EQ(residuals.lower.s[2], 0.0);
-    EXPECT_NEAR(residuals.upper.s[0], -0.25, kRounding);
-    EXPECT_NEAR(residuals.upper.s[1], -0.25, kRounding);
-    EXPECT_NEAR(residuals.upper.s[2], -0.25, kRounding);
+    const std::vector<Real> &gaps = result.residuals.gaps;
+    ASSERT_EQ(gaps.size(), 7U);
+    EXPECT_NEAR(gaps[0], 2.0 * 1e-8 - 0.25, kRounding);
+    EXPECT_NEAR(gaps[1], 0.5 * 1e-8 - 0.25, kRounding);
+    EXPECT_NEAR(gaps[2], -0.25, kRounding);
+    EXPECT_NEAR(gaps[3], 0.7 * 1e-8 - 0.25, kRounding);
+    EXPECT_NEAR(gaps[4], -0.25, kRounding);
+    EXPECT_NEAR(gaps[5], -0.25, kRounding);
+    EXPECT_NEAR(gaps[6], -0.25, kRounding);
 }
 
 TEST_F(ResidualTest, Sign)
@@ -240,17 +241,17 @@ TEST_F(ResidualTest, Sign)
     Quadratic problem = known();
     Form built = form(problem);
     Iterate iterate = solution(built);
-    iterate.zl[2] = 3.0;
-    iterate.zu[0] = 3.5;
-    iterate.vu[0] = 4.0;
-    iterate.vu[1] = 6.0;
+    iterate.w[0] = 3.0;
+    iterate.w[1] = 3.5;
+    iterate.w[4] = 4.0;
+    iterate.w[5] = 6.0;
     const Run result = run(built, iterate, 0.0);
     EXPECT_NEAR(result.residuals.dual.x[0], 3.0, kRounding);
     EXPECT_NEAR(result.residuals.dual.x[2], -1.0, kRounding);
     EXPECT_NEAR(result.residuals.dual.s[0], 4.0, kRounding);
     EXPECT_NEAR(result.residuals.dual.s[1], 6.0, kRounding);
-    EXPECT_NEAR(result.residuals.upper.s[0], (4.7 + 5e-8) * 4.0, kRounding);
-    EXPECT_NEAR(result.residuals.upper.s[1], (2.3 + 3e-8) * 6.0, kRounding);
+    EXPECT_NEAR(result.residuals.gaps[4], (4.7 + 5e-8) * 4.0, kRounding);
+    EXPECT_NEAR(result.residuals.gaps[5], (2.3 + 3e-8) * 6.0, kRounding);
     EXPECT_NEAR(*result.record.stationarity, 6.0, kRounding);
 }
 
@@ -274,7 +275,7 @@ TEST_F(ResidualTest, Scales)
     Form built = form(problem);
     Iterate iterate = solution(built);
     iterate.lambda[0] = -1.5;
-    iterate.zu[0] = -0.5;
+    iterate.w[1] = -0.5;
     const Run result = run(built, iterate, 0.0);
     EXPECT_DOUBLE_EQ(*result.record.scales.gradient, 2.2);
     const Multipliers &multipliers = *result.record.scales.multipliers;
@@ -287,7 +288,7 @@ TEST_F(ResidualTest, Empty)
     const std::vector<Bound> variables{{.lower = -kInfinity, .upper = kInfinity}};
     Quadratic problem({.linear = {-3.0}, .quadratic = {}}, variables, {});
     Form built = form(problem);
-    const Run result = run(built, Iterate(built.counts()), 0.0);
+    const Run result = run(built, blank(built), 0.0);
     EXPECT_EQ(*result.record.scales.gradient, 3.0);
     EXPECT_TRUE(result.record.scales.multipliers->rows.empty());
     EXPECT_TRUE(result.record.scales.multipliers->bounds.empty());
@@ -302,8 +303,8 @@ TEST_F(ResidualTest, Original)
     iterate.x[0] = built.relaxed().x.upper[0];
     iterate.s[0] = built.relaxed().s.lower[0];
     const Run result = run(built, iterate, 0.0);
-    EXPECT_EQ(result.residuals.upper.x[0], 0.0);
-    EXPECT_EQ(result.residuals.lower.s[0], 0.0);
+    EXPECT_EQ(result.residuals.gaps[1], 0.0);
+    EXPECT_EQ(result.residuals.gaps[3], 0.0);
     const std::span<const Entry> bounds = *result.record.bounds;
     ASSERT_EQ(bounds.size(), 4U);
     EXPECT_EQ(bounds[0].upper, 0.2);
@@ -345,32 +346,15 @@ TEST_F(ResidualTest, Nan)
     Quadratic problem = kkt({kNan, 1.4, 0.0, 0.8});
     Form built = form(problem);
     Iterate iterate = solution(built);
-    iterate.zu[0] = kNan;
+    iterate.w[1] = kNan;
     const Run result = run(built, iterate, 0.0);
     EXPECT_TRUE(std::isnan(result.residuals.dual.x[0]));
-    EXPECT_TRUE(std::isnan(result.residuals.upper.x[0]));
+    EXPECT_TRUE(std::isnan(result.residuals.gaps[1]));
     EXPECT_TRUE(std::isnan(*result.record.stationarity));
     EXPECT_TRUE(std::isnan(*result.record.complementarity));
     EXPECT_TRUE(std::isnan(*result.record.scales.gradient));
     const Band band{.absolute = 1e-3, .relative = 1e-6};
     EXPECT_TRUE(std::isnan(scaled_by(0.0, 1.0, *result.record.scales.multipliers, band).scale));
-}
-
-TEST_F(ResidualTest, Unbounded)
-{
-    Quadratic problem = known();
-    Form built = form(problem);
-    Iterate iterate = solution(built);
-    const Run reference = run(built, iterate, 0.0);
-    iterate.zl[0] = kNan;
-    iterate.zu[1] = kInfinity;
-    iterate.vl[1] = kNan;
-    const Run result = run(built, iterate, 0.0);
-    EXPECT_EQ(result.residuals.dual.x, reference.residuals.dual.x);
-    EXPECT_EQ(result.residuals.dual.s, reference.residuals.dual.s);
-    EXPECT_EQ(result.residuals.lower.x, reference.residuals.lower.x);
-    EXPECT_EQ(result.residuals.upper.x, reference.residuals.upper.x);
-    EXPECT_EQ(result.residuals.lower.s, reference.residuals.lower.s);
 }
 
 TEST_F(ResidualTest, Fixed)
@@ -383,7 +367,7 @@ TEST_F(ResidualTest, Fixed)
     ASSERT_EQ(built.counts().slacks, 0);
     for (const Real lambda : {kNan, kInfinity, -kInfinity})
     {
-        Iterate iterate(built.counts());
+        Iterate iterate = blank(built);
         iterate.lambda[0] = lambda;
         const Run result = run(built, iterate, 0.0);
         EXPECT_EQ(*result.record.stationarity, 0.0);
@@ -409,12 +393,10 @@ TEST_F(ResidualTest, Sizes)
 {
     Quadratic problem = known();
     const Form built = form(problem);
-    const Residuals residuals(built.counts());
+    const Residuals residuals(built.counts(), Blocks(built).size());
     EXPECT_EQ(residuals.dual.x.size(), 3U);
     EXPECT_EQ(residuals.dual.s.size(), 3U);
     EXPECT_EQ(residuals.primal.size(), 4U);
-    EXPECT_EQ(residuals.lower.x.size(), 3U);
-    EXPECT_EQ(residuals.lower.s.size(), 3U);
-    EXPECT_EQ(residuals.upper.x.size(), 3U);
-    EXPECT_EQ(residuals.upper.s.size(), 3U);
+    EXPECT_EQ(residuals.scratch.size(), 7U);
+    EXPECT_EQ(residuals.gaps.size(), 7U);
 }

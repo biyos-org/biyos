@@ -48,6 +48,8 @@ DEFAULTS = {
     "compltol_abs": 1e-3,
     "compltol_rel": 1e-6,
     "maxiter": 3000,
+    "ipm_kkt": "augmented",
+    "ipm_correct": "fixed",
 }
 
 VALUES = {
@@ -85,6 +87,8 @@ VALUES = {
     "compltol_abs": 1e-4,
     "compltol_rel": 1e-7,
     "maxiter": 50,
+    "ipm_kkt": "augmented",
+    "ipm_correct": "fixed",
 }
 
 ENVIRONMENT = {"threads"}
