@@ -28,7 +28,9 @@ add_library(biyos_internal STATIC
     core/options/text.cpp
     core/options/value.cpp
     core/stopping/complementarity.cpp
+    core/stopping/deadline.cpp
     core/stopping/feasibility.cpp
+    core/stopping/iterations.cpp
     core/stopping/stopping.cpp
     core/stopping/stationarity.cpp
     core/text/bignum.cpp
