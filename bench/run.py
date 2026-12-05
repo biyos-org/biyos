@@ -1,4 +1,5 @@
 import argparse
+import bz2
 import gzip
 import hashlib
 import json
@@ -28,6 +29,7 @@ FAILURES = (
     tarfile.TarError,
 )
 ARCHIVE = ".tar.gz"
+OPENERS = {".gz": gzip.open, ".bz2": bz2.open}
 FORMS = ("", "fixed", "nl", "cbf")
 GENERATED = "generated"
 FIGURES = (
@@ -170,10 +172,11 @@ def unpacked(fetched, folder):
 def expanded(fetched, folder):
     if fetched.name.endswith(ARCHIVE):
         return unpacked(fetched, folder)
-    if fetched.suffix != ".gz":
+    opener = OPENERS.get(fetched.suffix)
+    if opener is None:
         return fetched
     source = folder / "source"
-    with gzip.open(fetched, "rb") as packed, source.open("wb") as file:
+    with opener(fetched, "rb") as packed, source.open("wb") as file:
         shutil.copyfileobj(packed, file, CHUNK)
     return source
 
