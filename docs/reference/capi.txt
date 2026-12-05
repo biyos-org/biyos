@@ -221,6 +221,9 @@ value BIYOS_OPT_IPMKKT The id of `ipm_kkt`.
 value BIYOS_OPT_IPMCORRECT The id of `ipm_correct`.
 value BIYOS_OPT_IPMBARRIER The id of `ipm_barrier`.
 value BIYOS_OPT_IPMSTEP The id of `ipm_step`.
+value BIYOS_OPT_IPMGLOBALIZE The id of `ipm_globalize`.
+value BIYOS_OPT_IPMSTART The id of `ipm_start`.
+value BIYOS_OPT_IPMHESSIAN The id of `ipm_hessian`.
 since 0.1.0
 
 table Checking

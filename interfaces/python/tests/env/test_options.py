@@ -52,6 +52,9 @@ DEFAULTS = {
     "ipm_correct": "fixed",
     "ipm_barrier": "monotone",
     "ipm_step": "boundary",
+    "ipm_globalize": "none",
+    "ipm_start": "push",
+    "ipm_hessian": "exact",
 }
 
 VALUES = {
@@ -93,6 +96,9 @@ VALUES = {
     "ipm_correct": "fixed",
     "ipm_barrier": "monotone",
     "ipm_step": "boundary",
+    "ipm_globalize": "none",
+    "ipm_start": "push",
+    "ipm_hessian": "exact",
 }
 
 ENVIRONMENT = {"threads"}

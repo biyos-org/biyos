@@ -61,6 +61,9 @@ enum class Option
     IpmCorrect = BIYOS_OPT_IPMCORRECT,
     IpmBarrier = BIYOS_OPT_IPMBARRIER,
     IpmStep = BIYOS_OPT_IPMSTEP,
+    IpmGlobalize = BIYOS_OPT_IPMGLOBALIZE,
+    IpmStart = BIYOS_OPT_IPMSTART,
+    IpmHessian = BIYOS_OPT_IPMHESSIAN,
 };
 
 enum class OptionKind

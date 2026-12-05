@@ -346,10 +346,34 @@ constexpr std::array kTable{
         .doc = "The step length rule of an interior point method: boundary.",
         .versions = {.since = {0, 1, 0}},
     },
+    OptionSpec{
+        .id = Option::IpmGlobalize,
+        .name = "ipm_globalize",
+        .scope = Scope::Model,
+        .rule = StringRule{.default_value = "none"},
+        .doc = "The globalization of an interior point method: none.",
+        .versions = {.since = {0, 1, 0}},
+    },
+    OptionSpec{
+        .id = Option::IpmStart,
+        .name = "ipm_start",
+        .scope = Scope::Model,
+        .rule = StringRule{.default_value = "push"},
+        .doc = "The starting point of an interior point method: push.",
+        .versions = {.since = {0, 1, 0}},
+    },
+    OptionSpec{
+        .id = Option::IpmHessian,
+        .name = "ipm_hessian",
+        .scope = Scope::Model,
+        .rule = StringRule{.default_value = "exact"},
+        .doc = "The Hessian of an interior point method: exact.",
+        .versions = {.since = {0, 1, 0}},
+    },
 };
 
 static_assert(well_formed(kTable, kProject));
-static_assert(kTable.size() == static_cast<std::size_t>(Option::IpmStep));
+static_assert(kTable.size() == static_cast<std::size_t>(Option::IpmHessian));
 
 }
 
