@@ -4,6 +4,7 @@ import hashlib
 import io
 import json
 import sys
+import tarfile
 import tempfile
 import unittest
 from pathlib import Path
@@ -114,6 +115,17 @@ class RunTest(unittest.TestCase):
         path.write_bytes(gzip.compress(data) if packed else data)
         url = path.as_uri()
         return Instance("netlib", name, url, sha256_of(path), form)
+
+    def archived(self, name, members):
+        path = self.file_of(f"{name}.tar.gz")
+        path.parent.mkdir(exist_ok=True)
+        with tarfile.open(path, "w:gz") as archive:
+            for member, text in members.items():
+                info = tarfile.TarInfo(member)
+                data = text.encode()
+                info.size = len(data)
+                archive.addfile(info, io.BytesIO(data))
+        return Instance("kkt", name, path.as_uri(), sha256_of(path))
 
     def records(self, *instances, limit=LIMIT, check="roundtrip"):
         tool = [sys.executable, "-I", "-c", TOOLS[check]]
@@ -284,6 +296,38 @@ class RunTest(unittest.TestCase):
                 arguments(argv)
         self.assertEqual(raised.exception.code, 2)
         self.assertIn("needs --lists or --generate", error.getvalue())
+
+    def test_archive(self):
+        members = {"qp/qp_b.mtx": "broken", "qp/qp.mtx": "solved"}
+        archive = self.archived("qp", members)
+        entry = self.records(archive, check="linalg")[-1]
+        self.assertEqual(entry["outcome"], "solved")
+
+    def test_archive_without_matrix(self):
+        archive = self.archived("qp", {"../qp.mtx": "solved"})
+        entry = self.records(archive, check="linalg")[-1]
+        self.assertEqual(entry["outcome"], "refused")
+        self.assertIn("qp/qp.mtx", entry["detail"])
+
+    def test_archive_link(self):
+        path = self.file_of("qp.tar.gz")
+        path.parent.mkdir(exist_ok=True)
+        with tarfile.open(path, "w:gz") as archive:
+            link = tarfile.TarInfo("qp/qp.mtx")
+            link.type = tarfile.SYMTYPE
+            link.linkname = "/etc/passwd"
+            archive.addfile(link)
+        served = Instance("kkt", "qp", path.as_uri(), sha256_of(path))
+        entry = self.records(served, check="linalg")[-1]
+        self.assertEqual(entry["outcome"], "refused")
+
+    def test_broken_archive(self):
+        archive = self.archived("qp", {"qp/qp.mtx": "solved"})
+        path = self.file_of("qp.tar.gz")
+        path.write_bytes(path.read_bytes()[:-30])
+        broken = Instance("kkt", "qp", archive.url, sha256_of(path))
+        entry = self.records(broken, check="linalg")[-1]
+        self.assertEqual(entry["outcome"], "refused")
 
     def test_no_figures(self):
         self.assertEqual(self.outcome("same")["figures"], {})

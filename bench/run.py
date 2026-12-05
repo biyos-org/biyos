@@ -7,6 +7,7 @@ import platform
 import shutil
 import subprocess
 import sys
+import tarfile
 import tempfile
 import time
 import urllib.request
@@ -18,7 +19,15 @@ from pathlib import Path
 CHUNK = 1 << 20
 FETCH_SECONDS = 300
 LIMIT_SECONDS = 600.0
-FAILURES = (OSError, ValueError, EOFError, zlib.error, HTTPException)
+FAILURES = (
+    OSError,
+    ValueError,
+    EOFError,
+    zlib.error,
+    HTTPException,
+    tarfile.TarError,
+)
+ARCHIVE = ".tar.gz"
 FORMS = ("", "fixed", "nl", "cbf")
 GENERATED = "generated"
 FIGURES = (
@@ -131,7 +140,30 @@ def fetch(instance, cache):
     return part.replace(target)
 
 
+def member_of(archive, wanted):
+    try:
+        member = archive.getmember(wanted)
+    except KeyError:
+        raise ValueError(f"the archive holds no {wanted}") from None
+    if not member.isfile():
+        raise ValueError(f"{wanted} in the archive is not a file")
+    return member
+
+
+def unpacked(fetched, folder):
+    stem = fetched.name.removesuffix(ARCHIVE)
+    wanted = f"{stem}/{stem}.mtx"
+    source = folder / "source"
+    with tarfile.open(fetched, "r:gz") as archive:
+        member = member_of(archive, wanted)
+        with archive.extractfile(member) as packed, source.open("wb") as file:
+            shutil.copyfileobj(packed, file, CHUNK)
+    return source
+
+
 def expanded(fetched, folder):
+    if fetched.name.endswith(ARCHIVE):
+        return unpacked(fetched, folder)
     if fetched.suffix != ".gz":
         return fetched
     source = folder / "source"
