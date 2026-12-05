@@ -21,6 +21,7 @@
 #include "linalg/sparse/pattern.hpp"
 #include "pair.hpp"
 #include "quadratic.hpp"
+#include "spans.hpp"
 
 #include <gtest/gtest.h>
 
@@ -33,8 +34,6 @@
 #include <memory>
 #include <span>
 #include <string>
-#include <string_view>
-#include <utility>
 #include <vector>
 
 namespace
@@ -80,6 +79,9 @@ using biyos::test::Pair;
 using biyos::test::Quadratic;
 using biyos::test::registered;
 using biyos::test::Row;
+using biyos::test::Spans;
+using biyos::test::spans;
+using biyos::test::top;
 
 using Reals = std::vector<Real>;
 using Span = std::span<const Real>;
@@ -321,34 +323,6 @@ void KktTest::expect_pair(Index k) const
         equations.add(j, right[j]);
     }
     equations.expect_small();
-}
-
-using Spans = std::vector<std::pair<std::string_view, std::int64_t>>;
-
-Spans spans(const TimingTree &tree, std::size_t parent)
-{
-    Spans found;
-    for (const TimingTree::Node &node : tree.nodes())
-    {
-        if (node.parent == parent)
-        {
-            found.emplace_back(node.name, node.count);
-        }
-    }
-    return found;
-}
-
-std::size_t top(const TimingTree &tree, std::string_view name)
-{
-    const std::span<const TimingTree::Node> nodes = tree.nodes();
-    for (std::size_t k = 0; k < nodes.size(); ++k)
-    {
-        if (nodes[k].parent == TimingTree::kNone && nodes[k].name == name)
-        {
-            return k;
-        }
-    }
-    return TimingTree::kNone;
 }
 
 }
