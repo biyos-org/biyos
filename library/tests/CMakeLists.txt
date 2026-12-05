@@ -306,8 +306,9 @@ target_link_libraries(test_linalg PRIVATE biyos_internal)
 
 biyos_add_test(test_solver
     solver/test_problem.cpp
+    solver/test_refuse.cpp
     solver/utils/models.cpp)
-target_include_directories(test_solver PRIVATE solver/utils)
+target_include_directories(test_solver PRIVATE model/utils solver/utils)
 target_link_libraries(test_solver PRIVATE biyos_internal)
 
 biyos_add_test(test_capi
