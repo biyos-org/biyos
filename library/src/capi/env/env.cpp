@@ -5,8 +5,10 @@
 #include "capi/utils/firewall.hpp"
 #include "core/env/env.hpp"
 #include "core/env/error.hpp"
+#include "solver/bricks.hpp"
 
 #include <cstddef>
+#include <memory>
 #include <string>
 
 using biyos::Env;
@@ -18,11 +20,19 @@ using biyos::capi::guarded;
 using biyos::capi::handle_of;
 using biyos::capi::status_of;
 using biyos::capi::writable;
+using biyos::solver::add_bricks;
 
 namespace
 {
 
 constexpr std::size_t kErrorSize = offsetof(BIYOS_error, msg) + sizeof(BIYOS_error::msg);
+
+BIYOS_env *created()
+{
+    auto env = std::make_unique<BIYOS_env>();
+    add_bricks(env->core.registry(), env->core.pool());
+    return env.release();
+}
 
 void freeable(Env &env)
 {
@@ -42,7 +52,7 @@ BIYOS_status BIYOS_newenv(BIYOS_env **env)
         return BIYOS_ERR_BADARG;
     }
     *env = nullptr;
-    return guard([&] { *env = new BIYOS_env; });
+    return guard([&] { *env = created(); });
 }
 
 BIYOS_status BIYOS_freeenv(BIYOS_env *env)

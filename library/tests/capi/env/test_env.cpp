@@ -15,6 +15,28 @@ using biyos::test::Model;
 namespace
 {
 
+int analyse(BIYOS_index,
+            const BIYOS_offset *,
+            const BIYOS_index *,
+            const BIYOS_int *,
+            const BIYOS_index *,
+            const BIYOS_index *,
+            const BIYOS_real *,
+            void *)
+{
+    return 0;
+}
+
+int factor(const BIYOS_real *, BIYOS_ldlrep *, void *)
+{
+    return 0;
+}
+
+int solve(BIYOS_index, BIYOS_real *, void *)
+{
+    return 0;
+}
+
 void fail_read(BIYOS_env *env, BIYOS_int id, std::latch &failed, std::string &seen)
 {
     BIYOS_int value = 0;
@@ -94,4 +116,33 @@ TEST(CApiTest, ShortError)
     EXPECT_EQ(error.msg, nullptr);
     EXPECT_EQ(env.message(), held);
     EXPECT_EQ(last_error(env.get()).status, BIYOS_ERR_BADARG);
+}
+
+TEST(CApiTest, NativeRemove)
+{
+    const Env env;
+    EXPECT_EQ(BIYOS_delenvldl(env.get(), "lapack"), BIYOS_ERR_BADARG);
+    EXPECT_EQ(env.message(), "invalid argument: factor brick 'lapack': is native, not removable");
+}
+
+TEST(CApiTest, NativeAdd)
+{
+    const Env env;
+    const BIYOS_ldl table{.size = sizeof(BIYOS_ldl),
+                          .analyse = analyse,
+                          .factor = factor,
+                          .solve = solve,
+                          .newinst = nullptr,
+                          .freeinst = nullptr,
+                          .getflg = nullptr,
+                          .improve = nullptr};
+    EXPECT_EQ(BIYOS_addenvldl(env.get(), "multifrontal", &table, nullptr), BIYOS_ERR_BADARG);
+    EXPECT_EQ(env.message(),
+              "invalid argument: factor brick 'multifrontal': is already registered");
+}
+
+TEST(CApiTest, NativeOption)
+{
+    const Env env;
+    EXPECT_EQ(BIYOS_setenvstropt(env.get(), BIYOS_OPT_LALDL, "multifrontal"), BIYOS_OK);
 }
