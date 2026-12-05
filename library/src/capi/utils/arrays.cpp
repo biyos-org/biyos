@@ -65,7 +65,7 @@ std::vector<Offset> starts_of(std::size_t n, const BIYOS_offset *counts, std::st
         {
             refuse_count(name, std::to_string(counts[k]) + " is negative", k);
         }
-        if (counts[k] > kMostOffset - starts[k])
+        if (counts[k] > kLargestOffset - starts[k])
         {
             refuse_count(name, "sum overflows", k);
         }

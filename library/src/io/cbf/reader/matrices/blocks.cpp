@@ -49,9 +49,10 @@ std::vector<Matrix> matrices_of(Body &body)
         {
             bad_file(body.lines(), "a matrix has order 0");
         }
-        if (n_cells(order) > kMostIndex - first)
+        if (n_cells(order) > kLargestIndex - first)
         {
-            bad_file(body.lines(), "the matrices hold more than " + text_of(kMostIndex) + " cells");
+            bad_file(body.lines(),
+                     "the matrices hold more than " + text_of(kLargestIndex) + " cells");
         }
         matrices.push_back(Matrix{.order = order,
                                   .first = static_cast<Index>(first),

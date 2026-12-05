@@ -45,9 +45,9 @@ bool same(const Entry &a, const Entry &b) noexcept
 void add_matrix_variables(Model &model, const Instance &instance, const std::string &file)
 {
     const Offset cells = n_cells_in(instance.matrix_variables);
-    if (cells > kMostIndex - to_offset(instance.variables.size()))
+    if (cells > kLargestIndex - to_offset(instance.variables.size()))
     {
-        bad_file("file '" + file + "'", "holds more than " + text_of(kMostIndex) + " variables");
+        bad_file("file '" + file + "'", "holds more than " + text_of(kLargestIndex) + " variables");
     }
     const Variable unbounded{.kind = VariableKind::Continuous,
                              .lower = lower_of(Linear::Free),
