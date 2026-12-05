@@ -432,3 +432,72 @@ TEST(ToleranceTest, GlobalBand)
     EXPECT_TRUE(std::isnan(band.absolute));
     EXPECT_TRUE(std::isnan(band.relative));
 }
+
+TEST(ToleranceTest, OwnBand)
+{
+    const Tolerances tolerances = tolerances_of(1e-2, 1e-4);
+    const Band global = tolerances.feasibility({});
+    EXPECT_EQ(global.absolute, 1e-2);
+    EXPECT_EQ(global.relative, 1e-4);
+    const Band absolute = tolerances.feasibility({.absolute = 0.5});
+    EXPECT_EQ(absolute.absolute, 0.5);
+    EXPECT_EQ(absolute.relative, 1e-4);
+    const Band relative = tolerances.feasibility({.relative = 0.0});
+    EXPECT_EQ(relative.absolute, 1e-2);
+    EXPECT_EQ(relative.relative, 0.0);
+    const Band both = tolerances.feasibility({.absolute = 0.0, .relative = kInfinity});
+    EXPECT_EQ(both.absolute, 0.0);
+    EXPECT_EQ(both.relative, kInfinity);
+}
+
+TEST(ToleranceTest, OwnBounds)
+{
+    const Tolerances tolerances = defaults();
+    EXPECT_FALSE(tolerances.satisfies_lower(-1e-3, 0.0));
+    EXPECT_TRUE(tolerances.satisfies_lower(-1e-3, 0.0, {.absolute = 1e-2}));
+    EXPECT_FALSE(tolerances.satisfies_lower(-2e-2, 0.0, {.absolute = 1e-2}));
+    EXPECT_TRUE(tolerances.satisfies_upper(1e-3, 0.0, {.absolute = 1e-2}));
+    EXPECT_FALSE(tolerances.satisfies_upper(2e-2, 0.0, {.absolute = 1e-2}));
+    EXPECT_TRUE(tolerances.satisfies_lower(-5e-7, 0.0));
+    EXPECT_FALSE(tolerances.satisfies_lower(-5e-7, 0.0, {.absolute = 0.0, .relative = 0.0}));
+    EXPECT_FALSE(tolerances.satisfies_upper(5e-7, 0.0, {.absolute = 0.0, .relative = 0.0}));
+    EXPECT_TRUE(tolerances.satisfies_lower(9.95, 10.0, {.relative = 1e-2}));
+    EXPECT_FALSE(tolerances.satisfies_lower(9.85, 10.0, {.relative = 1e-2}));
+    EXPECT_TRUE(tolerances.satisfies_upper(10.05, 10.0, {.relative = 1e-2}));
+    EXPECT_FALSE(tolerances.satisfies_upper(10.15, 10.0, {.relative = 1e-2}));
+    EXPECT_TRUE(tolerances.satisfies_lower(kInfinity, 0.0, {.absolute = 0.0}));
+    EXPECT_FALSE(tolerances.satisfies_lower(-kInfinity, 0.0, {.absolute = kInfinity}));
+    EXPECT_FALSE(tolerances.satisfies_lower(kNan, 0.0, {.absolute = kInfinity}));
+}
+
+TEST(ToleranceTest, Allowance)
+{
+    EXPECT_EQ(Tolerances::scale_of(0.5), 1.0);
+    EXPECT_EQ(Tolerances::scale_of(-20.0), 20.0);
+    EXPECT_EQ(Tolerances::scale_of(kInfinity), 1.0);
+    EXPECT_EQ(Tolerances::scale_of(-kInfinity), 1.0);
+    const Tolerances tolerances = tolerances_of(1e-2, 1e-4);
+    EXPECT_EQ(tolerances.allowance(0.0, {}), 1e-2);
+    EXPECT_EQ(tolerances.allowance(1e3, {}), 1e-1);
+    EXPECT_EQ(tolerances.allowance(-kInfinity, {}), 1e-2);
+    EXPECT_EQ(tolerances.allowance(1e3, {.absolute = 0.5}), 0.5);
+    EXPECT_EQ(tolerances.allowance(1e3, {.relative = 0.0}), 1e-2);
+}
+
+TEST(ToleranceTest, GlobalOwn)
+{
+    const std::array grid{-1e9, -1.0, -1e-6, -5e-7, 0.0, 5e-7, 1e-6, 1.0, 1e9 - 500.0, 1e9};
+    for (const Tolerances &tolerances : {defaults(), tolerances_of(0.0, 0.5), uniform(0.1)})
+    {
+        for (const Real x : grid)
+        {
+            for (const Real bound : grid)
+            {
+                EXPECT_EQ(tolerances.satisfies_lower(x, bound, {}),
+                          tolerances.satisfies_lower(x, bound));
+                EXPECT_EQ(tolerances.satisfies_upper(x, bound, {}),
+                          tolerances.satisfies_upper(x, bound));
+            }
+        }
+    }
+}

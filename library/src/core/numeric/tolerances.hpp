@@ -30,6 +30,11 @@ class Tolerances
     bool compares_at_most(Real a, Real b) const noexcept;
     bool satisfies_lower(Real x, Real lower) const noexcept;
     bool satisfies_upper(Real x, Real upper) const noexcept;
+    bool satisfies_lower(Real x, Real lower, Band own) const noexcept;
+    bool satisfies_upper(Real x, Real upper, Band own) const noexcept;
+    Band feasibility(Band own) const noexcept;
+    Real allowance(Real bound, Band own) const noexcept;
+    static Real scale_of(Real bound) noexcept;
     bool is_integral(Real x) const noexcept;
     Band stationarity() const noexcept;
     Band complementarity() const noexcept;
@@ -42,7 +47,7 @@ class Tolerances
     }
 
   private:
-    bool within(Real gap, Real scaled_gap) const noexcept;
+    static bool within(Real gap, Real scaled_gap, Band band) noexcept;
 
     Real feasabs_;
     Real feasrel_;

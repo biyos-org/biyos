@@ -80,22 +80,49 @@ bool Tolerances::compares_at_most(Real a, Real b) const noexcept
 
 bool Tolerances::satisfies_lower(Real x, Real lower) const noexcept
 {
+    return satisfies_lower(x, lower, Band{});
+}
+
+bool Tolerances::satisfies_upper(Real x, Real upper) const noexcept
+{
+    return satisfies_upper(x, upper, Band{});
+}
+
+bool Tolerances::satisfies_lower(Real x, Real lower, Band own) const noexcept
+{
     if (std::isinf(lower) || std::isinf(x))
     {
         return x >= lower;
     }
-    const Real scale = (std::max)(1.0, std::abs(lower));
-    return within(lower - x, lower / scale - x / scale);
+    const Real scale = scale_of(lower);
+    return within(lower - x, lower / scale - x / scale, feasibility(own));
 }
 
-bool Tolerances::satisfies_upper(Real x, Real upper) const noexcept
+bool Tolerances::satisfies_upper(Real x, Real upper, Band own) const noexcept
 {
     if (std::isinf(upper) || std::isinf(x))
     {
         return x <= upper;
     }
-    const Real scale = (std::max)(1.0, std::abs(upper));
-    return within(x - upper, x / scale - upper / scale);
+    const Real scale = scale_of(upper);
+    return within(x - upper, x / scale - upper / scale, feasibility(own));
+}
+
+Band Tolerances::feasibility(Band own) const noexcept
+{
+    return {.absolute = std::isnan(own.absolute) ? feasabs_ : own.absolute,
+            .relative = std::isnan(own.relative) ? feasrel_ : own.relative};
+}
+
+Real Tolerances::allowance(Real bound, Band own) const noexcept
+{
+    const Band band = feasibility(own);
+    return (std::max)(band.absolute, band.relative * scale_of(bound));
+}
+
+Real Tolerances::scale_of(Real bound) noexcept
+{
+    return std::isinf(bound) ? 1.0 : (std::max)(1.0, std::abs(bound));
 }
 
 bool Tolerances::is_integral(Real x) const noexcept
@@ -113,9 +140,9 @@ Band Tolerances::complementarity() const noexcept
     return complementarity_;
 }
 
-bool Tolerances::within(Real gap, Real scaled_gap) const noexcept
+bool Tolerances::within(Real gap, Real scaled_gap, Band band) noexcept
 {
-    return gap <= feasabs_ || scaled_gap <= feasrel_;
+    return gap <= band.absolute || scaled_gap <= band.relative;
 }
 
 }
