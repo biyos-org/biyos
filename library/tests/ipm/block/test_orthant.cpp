@@ -14,7 +14,9 @@
 
 #include <gtest/gtest.h>
 
+#include <cmath>
 #include <cstddef>
+#include <limits>
 #include <span>
 #include <vector>
 
@@ -169,14 +171,31 @@ TEST_F(OrthantTest, Step)
 {
     const Reals u{1.0, 2.0, 0.75, 3.0};
     const Reals du{-0.5, 1.0, -0.25, 0.0};
-    const Real alpha = orthant.step(u, du);
+    const Real alpha = orthant.step(u, du, 1.0);
     EXPECT_EQ(alpha, 2.0);
     EXPECT_EQ(u[0] + alpha * du[0], 0.0);
     EXPECT_GT(u[2] + alpha * du[2], 0.0);
-    EXPECT_EQ(orthant.dual_step(u, du), 2.0);
+    EXPECT_EQ(orthant.dual_step(u, du, 1.0), 2.0);
     const Reals up{1.0, 0.0, 2.0, 0.5};
-    EXPECT_EQ(orthant.step(u, up), kInfinity);
-    EXPECT_EQ(orthant.dual_step(u, up), kInfinity);
+    EXPECT_EQ(orthant.step(u, up, 1.0), kInfinity);
+    EXPECT_EQ(orthant.dual_step(u, up, 1.0), kInfinity);
+}
+
+TEST_F(OrthantTest, Fraction)
+{
+    const Reals u{1.0, 2.0, 0.75, 3.0};
+    const Reals du{-0.5, 1.0, -0.5, 0.0};
+    EXPECT_EQ(orthant.step(u, du, 0.75), 1.125);
+    EXPECT_EQ(orthant.dual_step(u, du, 0.75), 1.125);
+    EXPECT_EQ(orthant.dual_step(u, du, 0.5), 0.75);
+}
+
+TEST_F(OrthantTest, Nan)
+{
+    const Real nan = std::numeric_limits<Real>::quiet_NaN();
+    const Reals u{1.0, 2.0, 0.75, 3.0};
+    EXPECT_TRUE(std::isnan(orthant.step(u, Reals{nan, -1.0, 0.0, 1.0}, 1.0)));
+    EXPECT_TRUE(std::isnan(orthant.dual_step(u, Reals{-1.0, 0.0, 1.0, nan}, 1.0)));
 }
 
 TEST_F(OrthantTest, Interior)

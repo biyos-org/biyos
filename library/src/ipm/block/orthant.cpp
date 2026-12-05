@@ -1,6 +1,7 @@
 #include "ipm/block/orthant.hpp"
 
 #include "core/numbers.hpp"
+#include "core/numeric/lesser.hpp"
 #include "core/numeric/limits.hpp"
 #include "ipm/block/block.hpp"
 #include "ipm/form/form.hpp"
@@ -78,14 +79,14 @@ bool positive(Real value) noexcept
     return value > 0.0;
 }
 
-Real boundary(std::span<const Real> v, std::span<const Real> dv) noexcept
+Real boundary(std::span<const Real> v, std::span<const Real> dv, Real fraction) noexcept
 {
     Real alpha = kInfinity;
     for (std::size_t k = 0; k < v.size(); ++k)
     {
-        if (dv[k] < 0.0)
+        if (!(dv[k] >= 0.0))
         {
-            alpha = (std::min)(alpha, -v[k] / dv[k]);
+            alpha = lesser(alpha, -fraction * v[k] / dv[k]);
         }
     }
     return alpha;
@@ -123,14 +124,16 @@ bool Orthant::dual_interior(std::span<const Real> w) const noexcept
     return std::ranges::all_of(w, positive);
 }
 
-Real Orthant::step(std::span<const Real> u, std::span<const Real> du) const noexcept
+Real Orthant::step(std::span<const Real> u, std::span<const Real> du, Real fraction) const noexcept
 {
-    return boundary(u, du);
+    return boundary(u, du, fraction);
 }
 
-Real Orthant::dual_step(std::span<const Real> w, std::span<const Real> dw) const noexcept
+Real Orthant::dual_step(std::span<const Real> w,
+                        std::span<const Real> dw,
+                        Real fraction) const noexcept
 {
-    return boundary(w, dw);
+    return boundary(w, dw, fraction);
 }
 
 Real Orthant::complementarity(std::span<const Real> u, std::span<const Real> w) const noexcept

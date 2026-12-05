@@ -30,8 +30,12 @@ class Orthant final : public Block
     Index degree() const noexcept override;
     bool interior(std::span<const Real> u) const noexcept override;
     bool dual_interior(std::span<const Real> w) const noexcept override;
-    Real step(std::span<const Real> u, std::span<const Real> du) const noexcept override;
-    Real dual_step(std::span<const Real> w, std::span<const Real> dw) const noexcept override;
+    Real step(std::span<const Real> u,
+              std::span<const Real> du,
+              Real fraction) const noexcept override;
+    Real dual_step(std::span<const Real> w,
+                   std::span<const Real> dw,
+                   Real fraction) const noexcept override;
     Real complementarity(std::span<const Real> u, std::span<const Real> w) const noexcept override;
     void gaps(std::span<const Real> u,
               std::span<const Real> w,

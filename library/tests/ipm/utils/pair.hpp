@@ -28,8 +28,8 @@ class Pair final : public ipm::Block
     Index degree() const noexcept override { return 2; }
     bool interior(Span) const noexcept override { return true; }
     bool dual_interior(Span) const noexcept override { return true; }
-    Real step(Span, Span) const noexcept override { return kInfinity; }
-    Real dual_step(Span, Span) const noexcept override { return kInfinity; }
+    Real step(Span, Span, Real) const noexcept override { return kInfinity; }
+    Real dual_step(Span, Span, Real) const noexcept override { return kInfinity; }
     Real complementarity(Span, Span) const noexcept override { return 0.0; }
     void gaps(Span u, Span w, Real mu, std::span<Real> out) const noexcept override
     {
