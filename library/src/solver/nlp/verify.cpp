@@ -2,9 +2,9 @@
 
 #include "core/numbers.hpp"
 #include "core/numeric/finite.hpp"
-#include "core/numeric/identical.hpp"
 #include "core/stopping/stopping.hpp"
 #include "core/timing/timer.hpp"
+#include "ipm/form/layout.hpp"
 #include "ipm/form/problem.hpp"
 #include "linalg/vector/norm.hpp"
 #include "solver/nlp/point.hpp"
@@ -56,18 +56,13 @@ Real gap(const Entry &entry, Real multiplier) noexcept
     return std::abs(multiplier);
 }
 
-bool equality(const Entry &entry) noexcept
-{
-    return identical(entry.lower, entry.upper);
-}
-
 void add_gaps(std::span<const Entry> entries,
               std::span<const Real> multipliers,
               std::vector<Real> &gaps)
 {
     for (std::size_t i = 0; i < entries.size(); ++i)
     {
-        if (!equality(entries[i]))
+        if (!ipm::pinned(entries[i].lower, entries[i].upper))
         {
             gaps.push_back(gap(entries[i], multipliers[i]));
         }
@@ -81,7 +76,7 @@ bool limited(const Entry &entry) noexcept
 
 bool inequality(const Entry &entry) noexcept
 {
-    return limited(entry) && !equality(entry);
+    return limited(entry) && !ipm::pinned(entry.lower, entry.upper);
 }
 
 std::vector<Real> paired(std::span<const Entry> bounds,

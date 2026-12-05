@@ -31,6 +31,7 @@ template <typename P> struct Reduced
     std::vector<Offset> positions;
 };
 
+bool pinned(Real lower, Real upper) noexcept;
 Layout layout_of(const Problem &problem);
 Reduced<linalg::Columns> reduce_jacobian(const linalg::Columns &jacobian, const Subset &variables);
 Reduced<linalg::Pattern> reduce_hessian(const linalg::Pattern &hessian, const Subset &variables);
