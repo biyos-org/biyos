@@ -246,10 +246,6 @@ TEST(CallbackTest, Nulls)
     BIYOS_model *mdl = model.get();
     const std::string null = kBad + "argument '";
     EXPECT_EQ(failed(env, BIYOS_setcbf(mdl, 0, nullptr)), null + "f': is null");
-    EXPECT_EQ(failed(env, BIYOS_setcbg(mdl, 0, 0, nullptr, nullptr, nullptr)),
-              null + "g': is null");
-    EXPECT_EQ(failed(env, BIYOS_setcbh(mdl, 0, 0, nullptr, nullptr, nullptr)),
-              null + "h': is null");
     EXPECT_EQ(failed(env, BIYOS_setcbhv(mdl, 0, nullptr)), null + "hv': is null");
     EXPECT_EQ(failed(env, BIYOS_getcbdata(mdl, 0, nullptr)), null + "data': is null");
     EXPECT_EQ(failed(env, BIYOS_getncbfun(mdl, 0, nullptr)), null + "n': is null");
@@ -284,8 +280,8 @@ TEST(CallbackTest, Nulls)
     EXPECT_EQ(BIYOS_setcbh(mdl, 0, 0, nullptr, nullptr, record), BIYOS_OK);
     EXPECT_EQ(mdl->model().n_callbacks(), 1);
     const Callback &first = held(model, 0);
-    EXPECT_TRUE(first.jacobian_pairs.empty());
-    EXPECT_TRUE(first.hessian_pairs.empty());
+    EXPECT_EQ(first.jacobian_pairs, std::vector<IndexPair>{});
+    EXPECT_EQ(first.hessian_pairs, std::vector<IndexPair>{});
     EXPECT_FALSE(first.function);
 }
 
@@ -382,6 +378,35 @@ TEST(CallbackTest, Patterns)
               kBad + "callback 0: Hessian pair (1, 0) has its second variable below its first");
     EXPECT_EQ(held(model, 0).jacobian_pairs, (std::vector<IndexPair>{{1, 2}, {0, 1}}));
     EXPECT_FALSE(held(model, 0).hessian);
+}
+
+TEST(CallbackTest, NullRoutine)
+{
+    const Env env;
+    const Model model(env);
+    build(model, 3, 2);
+    add(model, {1, 0}, nullptr);
+    BIYOS_model *mdl = model.get();
+    const std::vector<BIYOS_index> fun{0, 1};
+    const std::vector<BIYOS_index> var{2, 0};
+    ASSERT_EQ(BIYOS_setcbg(mdl, 0, 2, fun.data(), var.data(), record), BIYOS_OK);
+    ASSERT_EQ(BIYOS_setcbg(mdl, 0, 2, fun.data(), var.data(), nullptr), BIYOS_OK);
+    const BIYOS_index first = 0;
+    const BIYOS_index second = 2;
+    ASSERT_EQ(BIYOS_setcbh(mdl, 0, 1, &first, &second, nullptr), BIYOS_OK);
+    EXPECT_FALSE(held(model, 0).jacobian);
+    EXPECT_FALSE(held(model, 0).hessian);
+    EXPECT_EQ(held(model, 0).hessian_pairs, (std::vector<IndexPair>{{0, 2}}));
+    std::vector<BIYOS_offset> rows(2, -1);
+    std::vector<BIYOS_index> columns(2, -1);
+    EXPECT_EQ(BIYOS_getgpatrg(mdl, 0, 2, 2, rows.data(), columns.data()), BIYOS_OK);
+    EXPECT_EQ(rows, (std::vector<BIYOS_offset>{1, 1}));
+    EXPECT_EQ(columns, (std::vector<BIYOS_index>{2, 0}));
+    std::vector<BIYOS_offset> counts(3, -1);
+    BIYOS_index item = -1;
+    EXPECT_EQ(BIYOS_gethpatrg(mdl, 0, 3, 1, counts.data(), &item), BIYOS_OK);
+    EXPECT_EQ(counts, (std::vector<BIYOS_offset>{1, 0, 0}));
+    EXPECT_EQ(item, 2);
 }
 
 TEST(CallbackTest, Expression)

@@ -48,6 +48,32 @@ std::vector<IndexPair> dense_hessian(std::span<const Index> inputs)
     return pairs;
 }
 
+std::vector<IndexPair> jacobian_of(const Callback &callback, std::span<const Index> inputs)
+{
+    if (callback.jacobian_pairs)
+    {
+        return *callback.jacobian_pairs;
+    }
+    if (has(callback, Part::Function))
+    {
+        return dense_jacobian(callback, inputs);
+    }
+    return {};
+}
+
+std::vector<IndexPair> hessian_of(const Callback &callback, std::span<const Index> inputs)
+{
+    if (callback.hessian_pairs)
+    {
+        return *callback.hessian_pairs;
+    }
+    if (has(callback, Part::Jacobian))
+    {
+        return dense_hessian(inputs);
+    }
+    return {};
+}
+
 class Numbering
 {
   public:
@@ -104,16 +130,7 @@ std::vector<Index> inputs_of(const Callback &callback, Index variables)
 Pairs pairs_of(const Callback &callback, Index variables)
 {
     const std::vector<Index> inputs = inputs_of(callback, variables);
-    Pairs pairs{.jacobian = callback.jacobian_pairs, .hessian = callback.hessian_pairs};
-    if (!has(callback, Part::Jacobian) && has(callback, Part::Function))
-    {
-        pairs.jacobian = dense_jacobian(callback, inputs);
-    }
-    if (!has(callback, Part::Hessian) && has(callback, Part::Jacobian))
-    {
-        pairs.hessian = dense_hessian(inputs);
-    }
-    return pairs;
+    return {.jacobian = jacobian_of(callback, inputs), .hessian = hessian_of(callback, inputs)};
 }
 
 Plan plan_of(const Callback &callback, const Pairs &pairs, Index variables)
@@ -124,18 +141,19 @@ Plan plan_of(const Callback &callback, const Pairs &pairs, Index variables)
     Plan plan{.gradient = {}, .jacobian = {}, .hessian = {}, .product = false};
     if (!has(callback, Part::Jacobian))
     {
-        if (has(callback, Part::Function))
+        if (has(callback, Part::Function) && !pairs.jacobian.empty())
         {
             plan.jacobian = jacobian_groups(gradient, callback.covered.size(), inputs);
         }
         return plan;
     }
     plan.gradient = gradient;
-    if (!has(callback, Part::Hessian))
+    if (has(callback, Part::Hessian) || pairs.hessian.empty())
     {
-        plan.hessian = hessian_groups(local_hessian(numbering, pairs.hessian), inputs);
+        return plan;
     }
-    plan.product = !has(callback, Part::Product) && !has(callback, Part::Hessian);
+    plan.hessian = hessian_groups(local_hessian(numbering, pairs.hessian), inputs);
+    plan.product = !has(callback, Part::Product);
     return plan;
 }
 

@@ -18,6 +18,7 @@ using biyos::Index;
 using biyos::Model;
 using biyos::Real;
 using biyos::Request;
+using biyos::Routine;
 using biyos::Session;
 using biyos::to_index;
 using biyos::capi::check_capacity;
@@ -52,6 +53,15 @@ struct Caller
         return function(&view, out.data(), data);
     }
 };
+
+Routine routine_of(BIYOS_cbf function)
+{
+    if (function == nullptr)
+    {
+        return {};
+    }
+    return Caller{function};
+}
 
 void check_dense(const BIYOS_index *variables)
 {
@@ -96,14 +106,13 @@ void set_jacobian(Session &session,
                   BIYOS_cbg g)
 {
     Model &model = writable(session);
-    const Caller caller{require(g, "g")};
     const std::size_t size = length(nnz, "nnz");
     if (size > 0)
     {
         require(functions, "fun");
         require(variables, "var");
     }
-    model.set_callback_jacobian(cb, {functions, size}, {variables, size}, caller);
+    model.set_callback_jacobian(cb, {functions, size}, {variables, size}, routine_of(g));
 }
 
 void set_hessian(Session &session,
@@ -114,14 +123,13 @@ void set_hessian(Session &session,
                  BIYOS_cbh h)
 {
     Model &model = writable(session);
-    const Caller caller{require(h, "h")};
     const std::size_t size = length(nnz, "nnz");
     if (size > 0)
     {
         require(rows, "var1");
         require(columns, "var2");
     }
-    model.set_callback_hessian(cb, {rows, size}, {columns, size}, caller);
+    model.set_callback_hessian(cb, {rows, size}, {columns, size}, routine_of(h));
 }
 
 void set_product(Session &session, BIYOS_index cb, BIYOS_cbhv hv)

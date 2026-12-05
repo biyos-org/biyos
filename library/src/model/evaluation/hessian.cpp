@@ -116,7 +116,7 @@ void Evaluation::evaluate_hessian(const Lookup &lookup, const Point &point, std:
             const Timer timer(stream_, tree_, kModule, "differences");
             differences::hessian(input(lookup, checker, arguments), plan, work_, out);
         }
-        else
+        else if (has(callback, Part::Hessian))
         {
             evaluate(checker, callback, Part::Hessian, arguments, out);
         }
@@ -146,8 +146,13 @@ void Evaluation::evaluate_hessian_product(const Lookup &lookup,
             scatter(callback, out, hv);
             continue;
         }
+        if (!has(callback, Part::Hessian))
+        {
+            continue;
+        }
         const Request arguments = request(c, {.x = point.x, .w = w, .v = {}});
-        const std::span<Real> out = std::span(out_).first(callback.hessian_pairs.size());
+        const std::span<Real> out =
+            std::span(out_).first(program_.pairs[to_size(c)].hessian.size());
         evaluate(checker, callback, Part::Hessian, arguments, out);
         multiply(c, point.v, hv);
     }
@@ -170,7 +175,7 @@ void Evaluation::product_of(const Lookup &lookup,
 
 void Evaluation::multiply(Index c, std::span<const Real> v, std::span<Real> hv) const noexcept
 {
-    const std::vector<IndexPair> &pairs = model_.callback(c).hessian_pairs;
+    const std::vector<IndexPair> &pairs = program_.pairs[to_size(c)].hessian;
     for (std::size_t p = 0; p < pairs.size(); ++p)
     {
         const IndexPair &pair = pairs[p];

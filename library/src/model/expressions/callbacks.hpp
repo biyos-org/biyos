@@ -5,6 +5,7 @@
 
 #include <compare>
 #include <functional>
+#include <optional>
 #include <span>
 #include <vector>
 
@@ -40,9 +41,9 @@ struct Callback
     std::vector<Index> variables;
     void *data;
     Routine function;
-    std::vector<IndexPair> jacobian_pairs;
+    std::optional<std::vector<IndexPair>> jacobian_pairs;
     Routine jacobian;
-    std::vector<IndexPair> hessian_pairs;
+    std::optional<std::vector<IndexPair>> hessian_pairs;
     Routine hessian;
     Routine hessian_product;
 };
