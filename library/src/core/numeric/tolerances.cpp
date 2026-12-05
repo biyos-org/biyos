@@ -47,6 +47,8 @@ Tolerances::Tolerances(const Lookup &lookup)
     : feasabs_(lookup.get_double(Option::FeasAbs)), feasrel_(lookup.get_double(Option::FeasRel)),
       cmpabs_(lookup.get_double(Option::CmpAbs)), cmprel_(lookup.get_double(Option::CmpRel)),
       inttol_(lookup.get_double(Option::IntTol)), zerotol_(lookup.get_double(Option::ZeroTol)),
+      stationarity_{lookup.get_double(Option::StatAbs), lookup.get_double(Option::StatRel)},
+      complementarity_{lookup.get_double(Option::ComplAbs), lookup.get_double(Option::ComplRel)},
       thresholds_(thresholds_of(lookup))
 {
 }
@@ -99,6 +101,16 @@ bool Tolerances::satisfies_upper(Real x, Real upper) const noexcept
 bool Tolerances::is_integral(Real x) const noexcept
 {
     return std::abs(x - std::round(x)) <= inttol_;
+}
+
+Band Tolerances::stationarity() const noexcept
+{
+    return stationarity_;
+}
+
+Band Tolerances::complementarity() const noexcept
+{
+    return complementarity_;
 }
 
 bool Tolerances::within(Real gap, Real scaled_gap) const noexcept

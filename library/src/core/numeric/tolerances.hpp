@@ -7,9 +7,16 @@
 
 #include <array>
 #include <cstddef>
+#include <limits>
 
 namespace biyos
 {
+
+struct Band
+{
+    Real absolute = std::numeric_limits<Real>::quiet_NaN();
+    Real relative = std::numeric_limits<Real>::quiet_NaN();
+};
 
 class Tolerances
 {
@@ -24,6 +31,8 @@ class Tolerances
     bool satisfies_lower(Real x, Real lower) const noexcept;
     bool satisfies_upper(Real x, Real upper) const noexcept;
     bool is_integral(Real x) const noexcept;
+    Band stationarity() const noexcept;
+    Band complementarity() const noexcept;
 
     template <Option Key> Real threshold() const noexcept
     {
@@ -41,6 +50,8 @@ class Tolerances
     Real cmprel_;
     Real inttol_;
     Real zerotol_;
+    Band stationarity_;
+    Band complementarity_;
     std::array<Real, kThresholds.size()> thresholds_;
 };
 

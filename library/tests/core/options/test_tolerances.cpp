@@ -16,6 +16,7 @@
 namespace
 {
 
+using biyos::Band;
 using biyos::Env;
 using biyos::Lookup;
 using biyos::Option;
@@ -403,4 +404,31 @@ TEST(ToleranceTest, Threshold)
     EXPECT_EQ(defaults().threshold<Option::PivotQuasidefiniteDelta>(), 1e-8);
     EXPECT_EQ(defaults().threshold<Option::RefineTarget>(), std::numeric_limits<Real>::epsilon());
     static_assert(biyos::slot_of(Option::FeasAbs) == biyos::kThresholds.size());
+}
+
+TEST(ToleranceTest, Stopping)
+{
+    EXPECT_EQ(defaults().stationarity().absolute, 1e-3);
+    EXPECT_EQ(defaults().stationarity().relative, 1e-6);
+    EXPECT_EQ(defaults().complementarity().absolute, 1e-3);
+    EXPECT_EQ(defaults().complementarity().relative, 1e-6);
+    Env env;
+    Options options(env);
+    options.set_double(Option::StatAbs, 0.25);
+    options.set_double(Option::StatRel, 0.5);
+    options.set_double(Option::ComplAbs, 2.0);
+    options.set_double(Option::ComplRel, 4.0);
+    const Tolerances tolerances{Lookup(options)};
+    options.set_double(Option::StatAbs, 8.0);
+    EXPECT_EQ(tolerances.stationarity().absolute, 0.25);
+    EXPECT_EQ(tolerances.stationarity().relative, 0.5);
+    EXPECT_EQ(tolerances.complementarity().absolute, 2.0);
+    EXPECT_EQ(tolerances.complementarity().relative, 4.0);
+}
+
+TEST(ToleranceTest, GlobalBand)
+{
+    const Band band;
+    EXPECT_TRUE(std::isnan(band.absolute));
+    EXPECT_TRUE(std::isnan(band.relative));
 }
