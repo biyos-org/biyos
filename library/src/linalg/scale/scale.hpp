@@ -17,9 +17,11 @@ struct Scale
 {
     static constexpr Index kUnknown = -1;
 
+    void reset(Index size);
+
     std::vector<Real> d;
     std::vector<Index> partners;
-    Index rank;
+    Index rank = kUnknown;
 };
 
 class Scaling : public Brick
@@ -37,7 +39,7 @@ class Scaling : public Brick
     virtual Capabilities capabilities() const noexcept = 0;
     virtual void prepare(Index size, Offset entries) = 0;
 
-    Scale scale(const Pattern &pattern, std::span<const Real> values, Timing timing);
+    void scale(const Pattern &pattern, std::span<const Real> values, Scale &result, Timing timing);
 
   private:
     virtual void fill(const Pattern &pattern, std::span<const Real> values, Scale &scale) = 0;

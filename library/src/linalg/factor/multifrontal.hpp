@@ -73,7 +73,7 @@ class Multifrontal final : public LinearSolver
     Shelves shelves_;
     numeric::Census census_;
     numeric::Work work_;
-    std::vector<Real> scale_;
+    Scale scale_;
     std::vector<signed char> signs_;
     bool hinted_ = false;
 };

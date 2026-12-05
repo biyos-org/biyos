@@ -21,13 +21,23 @@
 namespace biyos::test
 {
 
+inline void unprepared(linalg::Scaling &scaling,
+                       const linalg::Pattern &pattern,
+                       std::span<const Real> values,
+                       linalg::Scale &scale)
+{
+    Env env;
+    TimingTree tree;
+    scaling.scale(pattern, values, scale, {env.stream(), tree});
+}
+
 inline linalg::Scale unprepared(linalg::Scaling &scaling,
                                 const linalg::Pattern &pattern,
                                 std::span<const Real> values)
 {
-    Env env;
-    TimingTree tree;
-    return scaling.scale(pattern, values, {env.stream(), tree});
+    linalg::Scale scale;
+    unprepared(scaling, pattern, values, scale);
+    return scale;
 }
 
 inline linalg::Scale unprepared(linalg::Scaling &scaling, const linalg::Matrix &matrix)
@@ -41,6 +51,12 @@ inline linalg::Scale scaled(linalg::Scaling &scaling,
 {
     scaling.prepare(pattern.size(), pattern.entries());
     return unprepared(scaling, pattern, values);
+}
+
+inline void scaled(linalg::Scaling &scaling, const linalg::Matrix &matrix, linalg::Scale &scale)
+{
+    scaling.prepare(matrix.pattern().size(), matrix.pattern().entries());
+    unprepared(scaling, matrix.pattern(), matrix.values(), scale);
 }
 
 inline linalg::Scale scaled(linalg::Scaling &scaling, const linalg::Matrix &matrix)

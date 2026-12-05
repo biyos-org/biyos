@@ -118,7 +118,8 @@ TEST(ScaleTest, Timed)
     Unscaled unscaled;
     const Matrix matrix = small();
     unscaled.prepare(3, 4);
-    unscaled.scale(matrix.pattern(), matrix.values(), {env.stream(), tree});
+    Scale scale;
+    unscaled.scale(matrix.pattern(), matrix.values(), scale, {env.stream(), tree});
     const auto named = [](const TimingTree::Node &node) { return node.name == "scale"; };
     EXPECT_EQ(std::ranges::count_if(tree.nodes(), named), 1);
 }
@@ -145,6 +146,20 @@ TEST_P(ScalingTest, Repeats)
         const Scale first = scaled(*brick, matrix);
         EXPECT_TRUE(same(scaled(*brick, matrix).d, first.d));
         EXPECT_TRUE(same(scaled(*other, matrix).d, first.d));
+    }
+}
+
+TEST_P(ScalingTest, Reused)
+{
+    const auto brick = made();
+    const auto other = made();
+    Scale scale{.d = {3.0}, .partners = {0}, .rank = 1};
+    for (const Matrix &matrix : matrices())
+    {
+        scaled(*brick, matrix, scale);
+        EXPECT_TRUE(same(scale.d, scaled(*other, matrix).d));
+        EXPECT_EQ(scale.partners, std::vector<Index>(scale.d.size(), -1));
+        EXPECT_EQ(scale.rank, -1);
     }
 }
 

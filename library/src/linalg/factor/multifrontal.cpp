@@ -139,7 +139,7 @@ const numeric::Store &Multifrontal::factors() const noexcept
 
 std::span<const Real> Multifrontal::scale() const noexcept
 {
-    return scale_;
+    return scale_.d;
 }
 
 void Multifrontal::do_analyse(const Pattern &pattern,
@@ -151,8 +151,8 @@ void Multifrontal::do_analyse(const Pattern &pattern,
     pattern_ = pattern;
     signs_.assign(hints.signs.begin(), hints.signs.end());
     hinted_ = !hints.scale.empty();
-    scale_.assign(to_size(n), 1.0);
-    std::ranges::copy(hints.scale, scale_.begin());
+    scale_.reset(n);
+    std::ranges::copy(hints.scale, scale_.d.begin());
     tree_.emplace(symbolic::analyse(pattern, order_of(pattern, hints, timing), symbolic_, timing));
     children_.emplace(parents_of(tree_->nodes));
     entries_ = numeric::Entries(pattern, *tree_);
@@ -175,7 +175,7 @@ void Multifrontal::do_factor(std::span<const Real> values, Report &report, Timin
         .tree = *tree_,
         .children = *children_,
         .entries = entries_,
-        .input = {.values = values, .scale = scale_, .signs = signs_, .settings = settings_},
+        .input = {.values = values, .scale = scale_.d, .signs = signs_, .settings = settings_},
         .kernel = *bricks_.kernel};
     while (!shelves_.run(job))
     {
@@ -254,14 +254,14 @@ symbolic::Statistics Multifrontal::statistics_of(Report::Claim claim)
 
 void Multifrontal::lower(numeric::Sweep &sweep, Tile<Real> block, const Timing &timing)
 {
-    multiply(block, scale_);
+    multiply(block, scale_.d);
     sweep.forward(block, timing);
 }
 
 void Multifrontal::upper(numeric::Sweep &sweep, Tile<Real> block, const Timing &timing)
 {
     sweep.backward(block, timing);
-    multiply(block, scale_);
+    multiply(block, scale_.d);
 }
 
 void Multifrontal::widen(Stream stream)
@@ -279,8 +279,7 @@ void Multifrontal::rescale(std::span<const Real> values, Timing timing)
     {
         return;
     }
-    const Scale scale = bricks_.scaling->scale(pattern_, values, timing);
-    std::ranges::copy(scale.d, scale_.begin());
+    bricks_.scaling->scale(pattern_, values, scale_, timing);
 }
 
 }

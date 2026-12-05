@@ -5,6 +5,7 @@
 #include "core/env/pool.hpp"
 #include "core/events/event.hpp"
 #include "core/numbers.hpp"
+#include "core/numeric/identical.hpp"
 #include "core/numeric/tolerances.hpp"
 #include "core/options/lookup.hpp"
 #include "core/options/options.hpp"
@@ -34,6 +35,7 @@
 #include "linalg/symbolic/assembly.hpp"
 #include "linalg/symbolic/statistics.hpp"
 #include "refusal.hpp"
+#include "scalings.hpp"
 #include "solutions.hpp"
 #include "spy.hpp"
 #include "systems.hpp"
@@ -57,6 +59,7 @@ using biyos::ErrorKind;
 using biyos::Event;
 using biyos::EventKind;
 using biyos::EventLevel;
+using biyos::identical;
 using biyos::Index;
 using biyos::Lookup;
 using biyos::Offset;
@@ -585,6 +588,23 @@ TEST_F(MultifrontalTest, Scaled)
         const System spread = badly_scaled(system, ++seed, kMild);
         expect_system({.ruiz = true, .nemin = 1, .small = kRoundoff}, spread);
         expect_system({.ruiz = true, .small = kRoundoff}, spread);
+    }
+}
+
+TEST_F(MultifrontalTest, Rescaled)
+{
+    const auto solver = made({.ruiz = true, .nemin = 1});
+    Ruiz ruiz(kSweeps, kRuizTol);
+    std::uint64_t seed = 0;
+    for (const System &system : mixed_systems())
+    {
+        const System spread = badly_scaled(system, ++seed, kMild);
+        solver->analyse(system.matrix.pattern(), {}, timing_);
+        for (const Matrix *a : {&spread.matrix, &system.matrix})
+        {
+            solver->factor(a->values(), timing_);
+            EXPECT_TRUE(std::ranges::equal(solver->scale(), scaled(ruiz, *a).d, identical));
+        }
     }
 }
 

@@ -60,6 +60,11 @@ void expect_quiet(const Matrix &a, const Hints &hints)
 
 }
 
+TEST(AllocationTest, Factor)
+{
+    expect_quiet(indefinite_matrix(), {});
+}
+
 TEST(AllocationTest, Hinted)
 {
     const Matrix a = indefinite_matrix();
