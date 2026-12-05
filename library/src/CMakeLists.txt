@@ -302,8 +302,10 @@ add_library(biyos_internal STATIC
     model/utils/compressed.cpp
     model/utils/renumber.cpp
     solver/bricks.cpp
+    solver/nlp/point.cpp
     solver/nlp/problem.cpp
-    solver/nlp/refuse.cpp)
+    solver/nlp/refuse.cpp
+    solver/nlp/verify.cpp)
 
 target_include_directories(biyos_internal PUBLIC
     $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}>
