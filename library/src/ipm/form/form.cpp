@@ -212,7 +212,7 @@ void Form::hessian(std::span<const Real> x,
                    std::span<Real> values,
                    Timing timing)
 {
-    const Timer timer(timing.stream, timing.tree, "ipm", "hessian");
+    const Timer timer(timing.stream, timing.tree, "ipm", "lagrangian");
     expand(x, work_.x);
     problem_.hessian(work_.x, weight, weights, work_.hessian);
     gather<Offset>(hessian_.positions, work_.hessian, values);

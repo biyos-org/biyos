@@ -92,7 +92,7 @@ TEST_F(ExactTest, Timing)
     TimingTree calls;
     exact.evaluate(iterate, values, {env.stream(), calls});
     EXPECT_EQ(spans(calls, TimingTree::kNone), (Spans{{"hessian", 1}}));
-    EXPECT_EQ(spans(calls, top(calls, "hessian")), (Spans{{"hessian", 1}}));
+    EXPECT_EQ(spans(calls, top(calls, "hessian")), (Spans{{"lagrangian", 1}}));
 }
 
 TEST_F(ExactTest, Unprepared)
