@@ -1,0 +1,54 @@
+# Mittelmann's LP benchmarks, https://plato.asu.edu/ftp/lpopt.html dated
+# 19 Nov 2026 and https://plato.asu.edu/ftp/lpfeas.html dated 18 Nov 2026,
+# both linked from https://plato.asu.edu/bench.html. The two pages disclose
+# the same 49 instances. The last 16 of each benchmark are undisclosed.
+# Terms: none stated on either page or in lptestset/00README, read on
+# 2026-11-28 and 2026-12-05. The MIPLIB 2010 site states none and gives as
+# its reference Koch et al., MIPLIB 2010, Mathematical Programming
+# Computation 3(2), 103-163, 2011.
+# Sources as the pages give them: rail02, shs1023 and stp3d from MIPLIB
+# 2010, the rest from plato.asu.edu/ftp/lptestset/, whose 00README says
+# its MIPLIB 2017 files were converted to LP and renamed. Names are the
+# file names. The hashes are those served on 2026-12-05.
+# Left out, packed in netlib's compressed MPS, which needs EMPS:
+# L1_sixm250obs, L1_sixm1000obs, Linf_520c and bdry2 from lptestset,
+# cont1, cont11, neos, neos3, ns1687037, ns1688926 and stormG2_1000 from
+# its misc folder, fome13, nug08-3rd, pds-100 and rail4284 from its fome,
+# nug, pds and rail folders, stat96v2 and degme from the SZTAKI test set.
+# Left out too: the 20 instances of the lpfeas addendum, from Oliver
+# Hinder's pages rather than the sources the page names, and outside the
+# 65 the benchmark scores.
+# Mittelmann's SOCP benchmarks, read through the CBF reader, are a later
+# addition.
+a2864 https://plato.asu.edu/ftp/lptestset/a2864.mps.bz2 f97c2bbf584347f14a4ac6986c88475ea664fbd077aee99a5be9c35f21fad41a
+datt256_lp https://plato.asu.edu/ftp/lptestset/datt256_lp.mps.bz2 a59e35370bcb02f1e6bff7af195bfb6e14ade24800f9ebf64862ac66b7776104
+dlr1 https://plato.asu.edu/ftp/lptestset/dlr1.mps.bz2 0300780c3f3815fbf551d545c0a151a7bd9e31e24612abcc0a8ff19679124590
+ex10 https://plato.asu.edu/ftp/lptestset/ex10.mps.bz2 c6ef7ba5e1b4f57502993fcbbad4e9ba008c16e617c22562d1e08fb98406d89e
+fhnw-binschedule1 https://plato.asu.edu/ftp/lptestset/fhnw-binschedule1.mps.bz2 b9deea5bde2ca774d06557fae2b8fa3f389dd342465cfd55f86476dfa5565241
+graph40-40 https://plato.asu.edu/ftp/lptestset/graph40-40.mps.bz2 879419be39f530996bea7711e16115c0d15057fcb3156599d81953cb6d5c6013
+irish-electricity https://plato.asu.edu/ftp/lptestset/irish-electricity.mps.bz2 1c1c117d1fda3922e5aaff5cadb14581522f1b8b5dc6741cddc318cf1d9ae875
+neos-3025225 https://plato.asu.edu/ftp/lptestset/neos-3025225.mps.bz2 d60255ee6b76071ab12002775ca33245d0098dcbfcbef94b187f56d9fb5065bd
+neos-5052403-cygnet https://plato.asu.edu/ftp/lptestset/neos-5052403-cygnet.mps.bz2 171d51bad7a0f457f92fdda864d0f3a9b9a52d3c5a7fec89a6e205ca2f742866
+neos-5251015 https://plato.asu.edu/ftp/lptestset/neos-5251015.mps.bz2 ee63abe9d2859e7f5692b53c7991403d790ea6dca137a299891ffc510b3ad68c
+physiciansched3-3 https://plato.asu.edu/ftp/lptestset/physiciansched3-3.mps.bz2 85b6ea50bd53385e397bb4a137b2f38af081f90226837b6d4936f189908cf481
+qap15 https://plato.asu.edu/ftp/lptestset/qap15.mps.bz2 edc084e9e3d8ccc5dd25f30c6593e6dbb00cba86c5e664c471d1de37ae28b68a
+rail02 https://miplib2010.zib.de/download/rail02.mps.gz b27f990bb5214ca7a83cefe1f1cbc0579729a2ccff226dc3495f68f6f0a22b42
+rmine15 https://plato.asu.edu/ftp/lptestset/rmine15.mps.bz2 8b9a80f802bf5ed0c4fa2cc7a62823e5786fcfbf82fbc76dfeb24a543b150e66
+s82 https://plato.asu.edu/ftp/lptestset/s82.mps.bz2 ca2c10524c3729aef216d441426a59448e921b1c78431a88dc22f77167259f11
+s100 https://plato.asu.edu/ftp/lptestset/s100.mps.bz2 2d151aa3e2e6ffba47341066e9fc24044df411457cd1d54ccdaa4cf84d7c2256
+s250r10 https://plato.asu.edu/ftp/lptestset/s250r10.mps.bz2 bd438ccbc61061f5cb9ad8cdad17f8ba0481d98e81f292bacf8a9df5ff3beb2d
+savsched1 https://plato.asu.edu/ftp/lptestset/savsched1.mps.bz2 19547524cb3c23957ab93dd256d62d692a3a27164cacbdd3fa9c17493cc0a938
+scpm1 https://plato.asu.edu/ftp/lptestset/scpm1.mps.bz2 b3f8a1f8b8197938e0c035adf90407af4ed72b9df488bd93ced35eae62c13306
+shs1023 https://miplib2010.zib.de/download/shs1023.mps.gz 95e41925e978f125cc460143f02d015fd54d233f3f8d125f65eabfa20e1cc536
+square41 https://plato.asu.edu/ftp/lptestset/square41.mps.bz2 c48443ebead4490b917c85831fd240e88d79481c440a3ceda3246aa6f7596b24
+stp3d https://miplib2010.zib.de/download/stp3d.mps.gz 2a45dadaa7f4c2b151d660a38ddde06b9460e8a0879cc72bdd3b769cf3925202
+supportcase10 https://plato.asu.edu/ftp/lptestset/supportcase10.mps.bz2 7ae9279ef7d66fec1a60be7ccf5831a0f1dbad66831d4a510e7807e293ca2bf7
+tpl-tub-ws1617 https://plato.asu.edu/ftp/lptestset/tpl-tub-ws1617.mps.bz2 192e9c9063ddc09d6c9b55e6e8098d3f85ff107ed74acbda8aae30b704b955ca
+woodlands09 https://plato.asu.edu/ftp/lptestset/woodlands09.mps.bz2 1efccdbe21a7a4be25d02eee18f57ce98ee5c6abf460e49e4f59127348726fa5
+Dual2_5000 https://plato.asu.edu/ftp/lptestset/Dual2_5000.mps.bz2 b432507c8ded0119c3a8e7fa3fb0fe2fdfffeb266e2e8afe537fda76912fba1d
+Primal2_1000 https://plato.asu.edu/ftp/lptestset/Primal2_1000.mps.bz2 56cb26f4aa65ac51904efa1e1086f6b6234c2e1345274731b5bdd37eea376578
+thk_48 https://plato.asu.edu/ftp/lptestset/thk_48.mps.bz2 4aef2f3a71ebca093cf947ff8751e2fb99f5386ca91e49876d0352cd4cfcf27f
+thk_63 https://plato.asu.edu/ftp/lptestset/thk_63.mps.bz2 31ba2f0d0a26c132ef55cc5e180905054da4cb1fd490d3c8f3b194143edc8a4e
+L2CTA3D https://plato.asu.edu/ftp/lptestset/L2CTA3D.mps.bz2 ec56d6664a83e366864f202f47bf9d4c81dd8272cf95eaf053a43f124b556a35
+dlr2 https://plato.asu.edu/ftp/lptestset/dlr2.mps.bz2 69a97ee68bd79ded5f40a8d48d6c55dcb568e46865cbb2b83903d350b2bfd67b
+set-cover-model https://plato.asu.edu/ftp/lptestset/set-cover-model.mps.bz2 23b037e8cb9e02892aae0927afdf01c961396eddb7b9bca62d5c512a79a57217
