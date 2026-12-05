@@ -182,6 +182,8 @@ add_library(biyos_internal STATIC
     ipm/form/iterate.cpp
     ipm/form/layout.cpp
     ipm/form/residuals.cpp
+    ipm/hessian/exact.cpp
+    ipm/hessian/hessian.cpp
     ipm/kkt/augmented.cpp
     ipm/kkt/kkt.cpp
     ipm/step/boundary.cpp

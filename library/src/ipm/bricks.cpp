@@ -6,6 +6,8 @@
 #include "ipm/barrier/monotone.hpp"
 #include "ipm/correct/correct.hpp"
 #include "ipm/correct/fixed.hpp"
+#include "ipm/hessian/exact.hpp"
+#include "ipm/hessian/hessian.hpp"
 #include "ipm/kkt/augmented.hpp"
 #include "ipm/kkt/kkt.hpp"
 #include "ipm/step/boundary.hpp"
@@ -32,6 +34,11 @@ std::unique_ptr<Correction> make_fixed(const Lookup &)
     return std::make_unique<Fixed>();
 }
 
+std::unique_ptr<Hessian> make_exact(const Lookup &)
+{
+    return std::make_unique<Exact>();
+}
+
 std::unique_ptr<Barrier> make_monotone(const Lookup &)
 {
     return std::make_unique<Monotone>();
@@ -48,6 +55,7 @@ void add_bricks(Registry &registry)
 {
     registry.add<Kkt>("augmented", {}, std::bind_front(make_augmented, std::cref(registry)));
     registry.add<Correction>("fixed", {}, make_fixed);
+    registry.add<Hessian>("exact", {}, make_exact);
     registry.add<Barrier>("monotone", {}, make_monotone);
     registry.add<Step>("boundary", {}, make_boundary);
 }
