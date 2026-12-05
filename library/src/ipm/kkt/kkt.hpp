@@ -12,6 +12,7 @@
 #include "linalg/factor/factor.hpp"
 #include "linalg/refine/refine.hpp"
 
+#include <optional>
 #include <span>
 #include <string_view>
 
@@ -28,7 +29,7 @@ struct Newton
 {
     Delta delta;
     linalg::Inertia inertia;
-    linalg::Refinement refinement;
+    std::optional<linalg::Refinement> refinement;
 };
 
 class Kkt : public Brick
@@ -58,11 +59,11 @@ class Kkt : public Brick
                                               const Values &values,
                                               std::span<const Real> hessian,
                                               Delta delta) = 0;
-    virtual linalg::Refinement do_solve(const Residuals &residuals,
-                                        Real mu,
-                                        linalg::LinearSolver &solver,
-                                        Iterate &direction,
-                                        Timing timing) = 0;
+    virtual std::optional<linalg::Refinement> do_solve(const Residuals &residuals,
+                                                       Real mu,
+                                                       linalg::LinearSolver &solver,
+                                                       Iterate &direction,
+                                                       Timing timing) = 0;
 
     linalg::LinearSolver *solver_ = nullptr;
     linalg::Inertia expected_{};

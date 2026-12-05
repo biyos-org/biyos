@@ -1,6 +1,7 @@
 #include "ipm/kkt/augmented.hpp"
 
 #include "core/numbers.hpp"
+#include "core/numeric/finite.hpp"
 #include "core/timing/timer.hpp"
 #include "ipm/block/block.hpp"
 #include "ipm/block/blocks.hpp"
@@ -22,6 +23,7 @@
 #include <functional>
 #include <initializer_list>
 #include <memory>
+#include <optional>
 #include <span>
 #include <utility>
 #include <vector>
@@ -260,15 +262,23 @@ std::span<const Real> Augmented::do_assemble(const Iterate &iterate,
     return factored_;
 }
 
-linalg::Refinement Augmented::do_solve(const Residuals &residuals,
-                                       Real mu,
-                                       linalg::LinearSolver &solver,
-                                       Iterate &direction,
-                                       Timing timing)
+std::optional<linalg::Refinement> Augmented::do_solve(const Residuals &residuals,
+                                                      Real mu,
+                                                      linalg::LinearSolver &solver,
+                                                      Iterate &direction,
+                                                      Timing timing)
 {
     fill(residuals, mu);
+    if (!all_finite(rhs_.values()))
+    {
+        return std::nullopt;
+    }
     std::ranges::copy(rhs_.values(), solution_.values().begin());
     solver.solve(linalg::Part::All, solution_, timing);
+    if (!all_finite(solution_.values()))
+    {
+        return std::nullopt;
+    }
     const Symmetric matrix(pattern_, values_);
     const linalg::Refinement refinement =
         refining_->refine(matrix, solver, rhs_, solution_, settings_, timing).front();

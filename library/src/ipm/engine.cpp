@@ -191,8 +191,8 @@ bool Engine::advanced()
         return false;
     }
     target();
-    roles_.kkt->solve(residuals_, progress_.mu, direction_, timing_);
-    if (!defined(direction_))
+    const Newton newton = roles_.kkt->solve(residuals_, progress_.mu, direction_, timing_);
+    if (!newton.refinement || !defined(direction_))
     {
         fail("the Newton direction is not finite");
         return false;

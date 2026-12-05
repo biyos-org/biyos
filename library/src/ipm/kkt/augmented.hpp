@@ -15,6 +15,7 @@
 
 #include <cstdint>
 #include <memory>
+#include <optional>
 #include <span>
 #include <vector>
 
@@ -44,11 +45,11 @@ class Augmented final : public Kkt
                                       const Values &values,
                                       std::span<const Real> hessian,
                                       Delta delta) override;
-    linalg::Refinement do_solve(const Residuals &residuals,
-                                Real mu,
-                                linalg::LinearSolver &solver,
-                                Iterate &direction,
-                                Timing timing) override;
+    std::optional<linalg::Refinement> do_solve(const Residuals &residuals,
+                                               Real mu,
+                                               linalg::LinearSolver &solver,
+                                               Iterate &direction,
+                                               Timing timing) override;
 
     void scale(const Iterate &iterate);
     void fill(const Residuals &residuals, Real mu);

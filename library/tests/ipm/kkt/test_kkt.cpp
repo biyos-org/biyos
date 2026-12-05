@@ -352,7 +352,7 @@ TEST_P(KktTest, Target)
 TEST_P(KktTest, Refined)
 {
     Augmented system = refined({.target = kTarget, .ratio = 0.5, .cap = 10});
-    const Refinement refinement = solved(system, {.w = 1e-4, .c = 1e-4}).refinement;
+    const Refinement refinement = solved(system, {.w = 1e-4, .c = 1e-4}).refinement.value();
     EXPECT_EQ(refinement.outcome, Refinement::Outcome::Converged);
     EXPECT_EQ(refinement.steps, 2);
     EXPECT_LE(refinement.backward.worst(), kTarget);
@@ -361,7 +361,7 @@ TEST_P(KktTest, Refined)
 TEST_P(KktTest, Unrefined)
 {
     Augmented system = refined({.target = kTarget, .ratio = 0.5, .cap = 0});
-    const Refinement refinement = solved(system, kDelta).refinement;
+    const Refinement refinement = solved(system, kDelta).refinement.value();
     EXPECT_EQ(refinement.outcome, Refinement::Outcome::Capped);
     EXPECT_EQ(refinement.steps, 0);
     EXPECT_LE(refinement.backward.worst(), kSlack * kDelta.c);
@@ -373,9 +373,15 @@ TEST_P(KktTest, Stalled)
     iterate.s = {1.1, 4.0 - 1e-6};
     iterate.w = {1e6, 0.6, 0.6, 0.6, 0.6, 1e6};
     evaluate();
-    const Refinement refinement = solved().refinement;
+    const Refinement refinement = solved().refinement.value();
     EXPECT_EQ(refinement.outcome, Refinement::Outcome::Stalled);
     EXPECT_GT(refinement.backward.worst(), kTarget);
+}
+
+TEST_P(KktTest, Overflow)
+{
+    residuals.primal[0] = kInfinity;
+    EXPECT_FALSE(solved().refinement.has_value());
 }
 
 TEST_P(KktTest, Hints)
