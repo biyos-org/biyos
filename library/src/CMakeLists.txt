@@ -40,6 +40,7 @@ add_library(biyos_internal STATIC
     core/timing/clock.cpp
     core/timing/deadline.cpp
     core/timing/timer.cpp
+    core/triangle/triangle.cpp
     expr/analysis/curvature/arithmetic.cpp
     expr/analysis/curvature/bends.cpp
     expr/analysis/curvature/curvature.cpp
