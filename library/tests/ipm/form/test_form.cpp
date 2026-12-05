@@ -43,6 +43,7 @@ using biyos::Tolerances;
 using biyos::ipm::Form;
 using biyos::ipm::kNone;
 using biyos::ipm::Problem;
+using biyos::ipm::reduce;
 using biyos::ipm::Values;
 using biyos::linalg::Columns;
 using biyos::linalg::Pattern;
@@ -179,6 +180,15 @@ TEST_F(FormTest, Expand)
     std::vector<Real> full(3);
     built.expand(std::vector<Real>{0.25, -4.0}, full);
     EXPECT_EQ(full, (std::vector<Real>{0.25, 2.0, -4.0}));
+}
+
+TEST_F(FormTest, Reduce)
+{
+    Quadratic problem = sample();
+    const Form built = form(problem);
+    std::vector<Real> reduced(2);
+    reduce(built.layout().variables, std::vector<Real>{0.25, 2.0, -4.0}, reduced);
+    EXPECT_EQ(reduced, (std::vector<Real>{0.25, -4.0}));
 }
 
 TEST_F(FormTest, Relaxed)

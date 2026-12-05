@@ -1,6 +1,7 @@
 #include "core/stopping/stopping.hpp"
 
 #include "core/bricks/registry.hpp"
+#include "core/env/error.hpp"
 #include "core/env/status.hpp"
 #include "core/numbers.hpp"
 #include "core/numeric/finite.hpp"
@@ -15,6 +16,7 @@
 #include <cstddef>
 #include <limits>
 #include <span>
+#include <string>
 #include <string_view>
 
 namespace biyos::stopping
@@ -26,8 +28,8 @@ namespace
 constexpr Real kMissing = std::numeric_limits<Real>::quiet_NaN();
 
 constexpr std::array<std::string_view, 5> kNonconvex{"feasibility",
-                                                     "stationarity",
-                                                     "complementarity",
+                                                     kStationarity,
+                                                     kComplementarity,
                                                      "iterations",
                                                      "deadline"};
 
@@ -125,6 +127,16 @@ Check scaled_by(Real value, Real floor, Multipliers multipliers, Band band) noex
     return scaled(value,
                   (std::max)(floor, (std::max)(kMultiplierCap, mean) / kMultiplierCap),
                   band);
+}
+
+const Check &check_of(const Report &report, std::string_view name)
+{
+    const auto found = std::ranges::find(report.checks, name, &Check::name);
+    if (found == report.checks.end())
+    {
+        throw Error(ErrorKind::Internal, "stopping", "no " + std::string(name) + " test");
+    }
+    return *found;
 }
 
 Policy::Policy(const Registry &registry, const Lookup &lookup)

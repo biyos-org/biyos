@@ -38,5 +38,6 @@ void expand(const Subset &subset,
             std::span<const Real> reduced,
             std::span<const Real> fixed,
             std::span<Real> full) noexcept;
+void reduce(const Subset &subset, std::span<const Real> full, std::span<Real> reduced) noexcept;
 
 }

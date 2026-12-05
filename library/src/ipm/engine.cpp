@@ -1,0 +1,277 @@
+#include "ipm/engine.hpp"
+
+#include "core/bricks/registry.hpp"
+#include "core/env/status.hpp"
+#include "core/numbers.hpp"
+#include "core/options/lookup.hpp"
+#include "core/stopping/stopping.hpp"
+#include "core/timing/deadline.hpp"
+#include "core/timing/timer.hpp"
+#include "ipm/barrier/barrier.hpp"
+#include "ipm/block/blocks.hpp"
+#include "ipm/correct/correct.hpp"
+#include "ipm/form/form.hpp"
+#include "ipm/form/iterate.hpp"
+#include "ipm/form/residuals.hpp"
+#include "ipm/globalize/globalize.hpp"
+#include "ipm/hessian/hessian.hpp"
+#include "ipm/kkt/kkt.hpp"
+#include "ipm/start/start.hpp"
+#include "ipm/step/step.hpp"
+#include "ipm/utils/nonfinite.hpp"
+#include "ipm/utils/progress.hpp"
+#include "linalg/factor/factor.hpp"
+#include "linalg/vector/norm.hpp"
+
+#include <algorithm>
+#include <memory>
+#include <optional>
+#include <span>
+#include <string>
+#include <utility>
+#include <vector>
+
+namespace biyos::ipm
+{
+
+namespace
+{
+
+using linalg::LinearSolver;
+using stopping::Check;
+using stopping::check_of;
+using stopping::kComplementarity;
+using stopping::kStationarity;
+
+struct Roles
+{
+    std::unique_ptr<LinearSolver> solver;
+    std::unique_ptr<Start> start;
+    std::unique_ptr<Hessian> hessian;
+    std::unique_ptr<Kkt> kkt;
+    std::unique_ptr<Correction> correction;
+    std::unique_ptr<Barrier> barrier;
+    std::unique_ptr<Step> step;
+    std::unique_ptr<Globalization> globalization;
+};
+
+Roles roles_of(const Registry &registry, const Lookup &lookup)
+{
+    return {.solver = registry.select<LinearSolver>(lookup),
+            .start = registry.select<Start>(lookup),
+            .hessian = registry.select<Hessian>(lookup),
+            .kkt = registry.select<Kkt>(lookup),
+            .correction = registry.select<Correction>(lookup),
+            .barrier = registry.select<Barrier>(lookup),
+            .step = registry.select<Step>(lookup),
+            .globalization = registry.select<Globalization>(lookup)};
+}
+
+class Engine
+{
+  public:
+    Engine(Form &form,
+           const Registry &registry,
+           const Lookup &lookup,
+           const Deadline &deadline,
+           Timing timing);
+
+    Outcome run(std::span<const Real> start);
+
+  private:
+    bool next(Index iteration);
+    bool decided(Index iteration);
+    void check(Index iteration);
+    bool advanced();
+    bool factored(std::span<const Real> hessian);
+    const linalg::Report &assemble(std::span<const Real> hessian, Delta delta);
+    void target();
+    void take_step();
+    void fail(const std::string &text);
+    Outcome outcome(Index iterations);
+
+    Form &form_;
+    const Deadline &deadline_;
+    Timing timing_;
+    Roles roles_;
+    Blocks blocks_;
+    Values values_;
+    Iterate iterate_;
+    Iterate direction_;
+    Residuals residuals_;
+    Recorder recorder_;
+    stopping::Policy policy_;
+    std::vector<Real> u_;
+    const stopping::Report *report_ = nullptr;
+    Progress progress_;
+    bool trouble_ = false;
+};
+
+Engine::Engine(Form &form,
+               const Registry &registry,
+               const Lookup &lookup,
+               const Deadline &deadline,
+               Timing timing)
+    : form_(form), deadline_(deadline), timing_(timing), roles_(roles_of(registry, lookup)),
+      blocks_(form), values_(form.values()), iterate_(form.counts(), blocks_.size()),
+      direction_(form.counts(), blocks_.size()), residuals_(form.counts(), blocks_.size()),
+      recorder_(form, blocks_), policy_(registry, lookup), u_(to_size(blocks_.size()))
+{
+    roles_.hessian->prepare(form_);
+    roles_.kkt->prepare(form_, blocks_, *roles_.solver, timing_);
+    roles_.barrier->prepare(blocks_);
+    roles_.step->prepare(blocks_);
+}
+
+Outcome Engine::run(std::span<const Real> start)
+{
+    roles_.start->point(form_, start, iterate_, timing_);
+    form_.evaluate(iterate_.x, values_, timing_);
+    roles_.start->complete(form_, values_, iterate_, timing_);
+    progress_.mu = roles_.barrier->start();
+    Index iteration = 0;
+    while (next(iteration))
+    {
+        ++iteration;
+    }
+    return outcome(iteration);
+}
+
+bool Engine::next(Index iteration)
+{
+    const Timer timer(timing_.stream, timing_.tree, "ipm", "iteration");
+    return !decided(iteration) && advanced();
+}
+
+bool Engine::decided(Index iteration)
+{
+    check(iteration);
+    announce(timing_.stream, progress_);
+    if (const std::optional<std::string> fault = nonfinite(form_, values_))
+    {
+        fail(*fault);
+        return true;
+    }
+    return report_->status != TerminationStatus::NotSolved;
+}
+
+void Engine::check(Index iteration)
+{
+    measure(form_, blocks_, values_, iterate_, progress_.mu, residuals_, timing_);
+    stopping::Record record = recorder_.record(values_, iterate_, residuals_, timing_);
+    record.iteration = iteration;
+    record.deadline = &deadline_;
+    report_ = &policy_.decide(record, timing_);
+    progress_.iteration = iteration;
+    progress_.objective = values_.objective;
+    progress_.primal = linalg::infinity_norm(residuals_.primal);
+    progress_.dual = *record.stationarity;
+    progress_.complementarity = *record.complementarity;
+}
+
+bool Engine::advanced()
+{
+    const auto hessian = roles_.hessian->evaluate(iterate_, values_, timing_);
+    if (!hessian)
+    {
+        fail("the Hessian is not finite");
+        return false;
+    }
+    if (!factored(*hessian))
+    {
+        fail("the KKT matrix has the wrong inertia");
+        return false;
+    }
+    target();
+    const Newton newton = roles_.kkt->solve(residuals_, progress_.mu, direction_, timing_);
+    if (!newton.refinement || !all_finite(direction_))
+    {
+        fail("the Newton direction is not finite");
+        return false;
+    }
+    take_step();
+    return true;
+}
+
+bool Engine::factored(std::span<const Real> hessian)
+{
+    const linalg::Inertia expected = roles_.kkt->expected();
+    Delta delta = roles_.correction->first();
+    const linalg::Report *report = &assemble(hessian, delta);
+    while (report->inertia != expected)
+    {
+        const std::optional<Delta> retried = roles_.correction->retry(*report, expected);
+        if (!retried)
+        {
+            return false;
+        }
+        delta = *retried;
+        report = &assemble(hessian, delta);
+    }
+    progress_.delta = delta.w;
+    return true;
+}
+
+const linalg::Report &Engine::assemble(std::span<const Real> hessian, Delta delta)
+{
+    return roles_.kkt->assemble(iterate_, values_, hessian, delta, timing_);
+}
+
+void Engine::target()
+{
+    const Check &stationarity = check_of(*report_, kStationarity);
+    const Check &complementarity = check_of(*report_, kComplementarity);
+    blocks_.select(iterate_.x, iterate_.s, u_);
+    const Subproblem subproblem{
+        .u = u_,
+        .w = iterate_.w,
+        .infeasibility = (std::max)(stationarity.value / stationarity.scale, progress_.primal),
+        .scale = complementarity.scale,
+        .threshold = complementarity.threshold};
+    progress_.mu = roles_.barrier->update(progress_.mu, subproblem, timing_);
+}
+
+void Engine::take_step()
+{
+    const Lengths lengths = roles_.step->lengths(iterate_, direction_, progress_.mu, timing_);
+    const Accepted accepted = roles_.globalization->accept(iterate_, direction_, lengths, timing_);
+    move(iterate_, direction_, accepted.lengths.primal, accepted.lengths.dual);
+    roles_.step->reset(iterate_, progress_.mu, timing_);
+    form_.evaluate(iterate_.x, values_, timing_);
+    progress_.step = accepted.lengths.primal;
+    progress_.zstep = accepted.lengths.dual;
+    progress_.trials = accepted.trials;
+}
+
+void Engine::fail(const std::string &text)
+{
+    warn(timing_.stream, text);
+    trouble_ = true;
+}
+
+Outcome Engine::outcome(Index iterations)
+{
+    Outcome outcome{.iterate = std::move(iterate_), .report = *report_, .iterations = iterations};
+    if (trouble_)
+    {
+        outcome.report.status = TerminationStatus::NumericalTrouble;
+        outcome.report.claim = Claim::None;
+    }
+    return outcome;
+}
+
+}
+
+Outcome solve(Form &form,
+              std::span<const Real> start,
+              const Registry &registry,
+              const Lookup &lookup,
+              const Deadline &deadline,
+              Timing timing)
+{
+    const Timer timer(timing.stream, timing.tree, "ipm", "engine");
+    Engine engine(form, registry, lookup, deadline, timing);
+    return engine.run(start);
+}
+
+}

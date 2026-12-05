@@ -3,12 +3,15 @@
 #include "core/numbers.hpp"
 #include "core/numeric/limits.hpp"
 #include "core/options/lookup.hpp"
+#include "core/options/options.hpp"
+#include "core/timing/deadline.hpp"
 #include "core/timing/timer.hpp"
 #include "environment.hpp"
 #include "ipm/barrier/barrier.hpp"
 #include "ipm/barrier/monotone.hpp"
 #include "ipm/block/blocks.hpp"
 #include "ipm/correct/fixed.hpp"
+#include "ipm/engine.hpp"
 #include "ipm/form/form.hpp"
 #include "ipm/form/iterate.hpp"
 #include "ipm/form/residuals.hpp"
@@ -17,6 +20,7 @@
 #include "linalg/factor/factor.hpp"
 #include "linalg/refine/refine.hpp"
 #include "quadratic.hpp"
+#include "solver/bricks.hpp"
 
 #include <gtest/gtest.h>
 
@@ -28,9 +32,13 @@
 namespace
 {
 
+using biyos::Deadline;
 using biyos::Env;
+using biyos::Index;
 using biyos::kInfinity;
 using biyos::Lookup;
+using biyos::Option;
+using biyos::Options;
 using biyos::Real;
 using biyos::Timing;
 using biyos::TimingTree;
@@ -43,6 +51,7 @@ using biyos::ipm::Form;
 using biyos::ipm::Iterate;
 using biyos::ipm::measure;
 using biyos::ipm::Monotone;
+using biyos::ipm::Outcome;
 using biyos::ipm::Recorder;
 using biyos::ipm::Residuals;
 using biyos::ipm::Subproblem;
@@ -93,6 +102,25 @@ struct Pass
     std::vector<Real> hessian;
     std::vector<Real> weights;
 };
+
+std::size_t solve_allocations(Env &env, int limit)
+{
+    Options options(env);
+    options.set_int(Option::IterationLimit, limit);
+    const Lookup lookup(options);
+    TimingTree tree;
+    const Timing timing{env.stream(), tree};
+    Quadratic quadratic = problem();
+    Form form = Form::build(quadratic, lookup, timing);
+    const Deadline deadline(lookup, env.clock(), env.interrupt());
+    const std::vector<Real> start{0.5, 2.0, 0.5};
+    const std::size_t before = allocations();
+    const Outcome outcome =
+        biyos::ipm::solve(form, start, env.registry(), lookup, deadline, timing);
+    const std::size_t after = allocations();
+    EXPECT_EQ(outcome.iterations, Index{limit});
+    return after - before;
+}
 
 }
 
@@ -148,11 +176,11 @@ TEST(AllocationTest, Kkt)
         Augmented kkt(env->registry().make<Refining>("classic", lookup),
                       biyos::linalg::settings_of(lookup));
         kkt.prepare(form, pass.blocks, *solver, timing);
-        kkt.assemble(pass.iterate, pass.values, pass.hessian, 0.1, Fixed().first(), timing);
-        kkt.solve(pass.residuals, direction, timing);
+        kkt.assemble(pass.iterate, pass.values, pass.hessian, Fixed().first(), timing);
+        kkt.solve(pass.residuals, 0.1, direction, timing);
         const std::size_t first = allocations();
-        kkt.assemble(pass.iterate, pass.values, pass.hessian, 0.01, {.w = 1e-6, .c = 1e-6}, timing);
-        kkt.solve(pass.residuals, direction, timing);
+        kkt.assemble(pass.iterate, pass.values, pass.hessian, {.w = 1e-6, .c = 1e-6}, timing);
+        kkt.solve(pass.residuals, 0.01, direction, timing);
         EXPECT_EQ(allocations(), first);
     }
 }
@@ -202,4 +230,11 @@ TEST(AllocationTest, Barrier)
     const std::size_t first = allocations();
     EXPECT_LT(barrier.update(barrier.start(), subproblem, timing), barrier.start());
     EXPECT_EQ(allocations(), first);
+}
+
+TEST(AllocationTest, Engine)
+{
+    Env env;
+    biyos::solver::add_bricks(env.registry(), env.pool());
+    EXPECT_EQ(solve_allocations(env, 1), solve_allocations(env, 4));
 }

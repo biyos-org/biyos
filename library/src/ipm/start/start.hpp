@@ -1,0 +1,32 @@
+#pragma once
+
+#include "core/bricks/brick.hpp"
+#include "core/numbers.hpp"
+#include "core/options/options.hpp"
+#include "core/timing/timer.hpp"
+#include "ipm/form/form.hpp"
+#include "ipm/form/iterate.hpp"
+
+#include <span>
+#include <string_view>
+
+namespace biyos::ipm
+{
+
+class Start : public Brick
+{
+  public:
+    static constexpr std::string_view kRole = "start";
+    static constexpr Option kOption = Option::IpmStart;
+
+    void point(const Form &form, std::span<const Real> start, Iterate &iterate, Timing timing);
+    void complete(const Form &form, const Values &values, Iterate &iterate, Timing timing);
+
+  private:
+    virtual void do_point(const Form &form, std::span<Real> x) const noexcept = 0;
+    virtual void do_complete(const Form &form,
+                             const Values &values,
+                             Iterate &iterate) const noexcept = 0;
+};
+
+}

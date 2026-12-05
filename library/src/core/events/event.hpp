@@ -19,6 +19,7 @@ enum class EventKind
     Message = BIYOS_EVTKND_MSG,
     Invariant = BIYOS_EVTKND_INV,
     Span = BIYOS_EVTKND_SPAN,
+    Iteration = BIYOS_EVTKND_ITER,
 };
 
 enum class EventLevel
@@ -29,7 +30,10 @@ enum class EventLevel
     Error = BIYOS_EVTLVL_ERR,
 };
 
-inline constexpr std::array kEventKinds{EventKind::Message, EventKind::Invariant, EventKind::Span};
+inline constexpr std::array kEventKinds{EventKind::Message,
+                                        EventKind::Invariant,
+                                        EventKind::Span,
+                                        EventKind::Iteration};
 
 EventKind find_kind(int id);
 EventLevel find_level(int id);

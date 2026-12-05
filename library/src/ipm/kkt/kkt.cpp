@@ -29,23 +29,22 @@ void Kkt::prepare(const Form &form,
 const linalg::Report &Kkt::assemble(const Iterate &iterate,
                                     const Values &values,
                                     std::span<const Real> hessian,
-                                    Real mu,
                                     Delta delta,
                                     Timing timing)
 {
     const Timer timer(timing.stream, timing.tree, "ipm", "assemble");
     check_prepared(solver_ != nullptr, "kkt", "assemble");
     const linalg::Report &report =
-        solver_->factor(do_assemble(iterate, values, hessian, mu, delta), timing);
+        solver_->factor(do_assemble(iterate, values, hessian, delta), timing);
     newton_ = {.delta = delta, .inertia = report.inertia, .refinement = {}};
     return report;
 }
 
-Newton Kkt::solve(const Residuals &residuals, Iterate &direction, Timing timing)
+Newton Kkt::solve(const Residuals &residuals, Real mu, Iterate &direction, Timing timing)
 {
     const Timer timer(timing.stream, timing.tree, "ipm", "solve");
     check_prepared(solver_ != nullptr, "kkt", "solve");
-    newton_.refinement = do_solve(residuals, *solver_, direction, timing);
+    newton_.refinement = do_solve(residuals, mu, *solver_, direction, timing);
     return newton_;
 }
 

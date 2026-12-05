@@ -18,4 +18,6 @@ struct Iterate
     std::vector<Real> w;
 };
 
+void move(Iterate &iterate, const Iterate &direction, Real primal, Real dual) noexcept;
+
 }

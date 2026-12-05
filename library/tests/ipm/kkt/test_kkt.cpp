@@ -187,8 +187,8 @@ class KktTest : public testing::TestWithParam<std::string>
     Newton solved(Kkt &system, Delta delta)
     {
         system.prepare(form, blocks, *solver, timing);
-        system.assemble(iterate, values, hessian, kMu, delta, timing);
-        return system.solve(residuals, direction, timing);
+        system.assemble(iterate, values, hessian, delta, timing);
+        return system.solve(residuals, kMu, direction, timing);
     }
 
     Augmented refined(Refining::Settings settings)
@@ -340,10 +340,19 @@ TEST_P(KktTest, Newton)
     expect_orthant();
 }
 
+TEST_P(KktTest, Target)
+{
+    kkt.prepare(form, blocks, *solver, timing);
+    kkt.assemble(iterate, values, hessian, kDelta, timing);
+    kkt.solve(residuals, 1.0, direction, timing);
+    kkt.solve(residuals, kMu, direction, timing);
+    expect_newton();
+}
+
 TEST_P(KktTest, Refined)
 {
     Augmented system = refined({.target = kTarget, .ratio = 0.5, .cap = 10});
-    const Refinement refinement = solved(system, {.w = 1e-4, .c = 1e-4}).refinement;
+    const Refinement refinement = solved(system, {.w = 1e-4, .c = 1e-4}).refinement.value();
     EXPECT_EQ(refinement.outcome, Refinement::Outcome::Converged);
     EXPECT_EQ(refinement.steps, 2);
     EXPECT_LE(refinement.backward.worst(), kTarget);
@@ -352,7 +361,7 @@ TEST_P(KktTest, Refined)
 TEST_P(KktTest, Unrefined)
 {
     Augmented system = refined({.target = kTarget, .ratio = 0.5, .cap = 0});
-    const Refinement refinement = solved(system, kDelta).refinement;
+    const Refinement refinement = solved(system, kDelta).refinement.value();
     EXPECT_EQ(refinement.outcome, Refinement::Outcome::Capped);
     EXPECT_EQ(refinement.steps, 0);
     EXPECT_LE(refinement.backward.worst(), kSlack * kDelta.c);
@@ -364,9 +373,15 @@ TEST_P(KktTest, Stalled)
     iterate.s = {1.1, 4.0 - 1e-6};
     iterate.w = {1e6, 0.6, 0.6, 0.6, 0.6, 1e6};
     evaluate();
-    const Refinement refinement = solved().refinement;
+    const Refinement refinement = solved().refinement.value();
     EXPECT_EQ(refinement.outcome, Refinement::Outcome::Stalled);
     EXPECT_GT(refinement.backward.worst(), kTarget);
+}
+
+TEST_P(KktTest, Overflow)
+{
+    residuals.primal[0] = kInfinity;
+    EXPECT_FALSE(solved().refinement.has_value());
 }
 
 TEST_P(KktTest, Hints)
@@ -388,8 +403,8 @@ TEST_P(KktTest, Analysis)
     kkt.prepare(form, blocks, *solver, timing);
     for (const Real mu : {1.0, 0.1, 0.01})
     {
-        kkt.assemble(iterate, values, hessian, mu, kDelta, timing);
-        kkt.solve(residuals, direction, timing);
+        kkt.assemble(iterate, values, hessian, kDelta, timing);
+        kkt.solve(residuals, mu, direction, timing);
     }
     EXPECT_EQ(spans(tree, top(tree, "prepare")), (Spans{{"analyse", 1}}));
     EXPECT_EQ(spans(tree, top(tree, "assemble")), (Spans{{"factor", 3}}));
@@ -442,8 +457,8 @@ TEST_P(KktTest, Timing)
     kkt.prepare(form, blocks, *solver, timed);
     for (int k = 0; k < 2; ++k)
     {
-        kkt.assemble(iterate, values, hessian, kMu, kDelta, timed);
-        kkt.solve(residuals, direction, timed);
+        kkt.assemble(iterate, values, hessian, kDelta, timed);
+        kkt.solve(residuals, kMu, direction, timed);
     }
     EXPECT_EQ(spans(calls, TimingTree::kNone),
               (Spans{{"prepare", 1}, {"assemble", 2}, {"solve", 2}}));
@@ -457,9 +472,9 @@ TEST_P(KktTest, Timing)
 
 TEST_P(KktTest, Unprepared)
 {
-    EXPECT_EQ(failure([&] { kkt.assemble(iterate, values, hessian, kMu, {}, timing); }),
+    EXPECT_EQ(failure([&] { kkt.assemble(iterate, values, hessian, {}, timing); }),
               "internal error: kkt: assemble before prepare");
-    EXPECT_EQ(failure([&] { kkt.solve(residuals, direction, timing); }),
+    EXPECT_EQ(failure([&] { kkt.solve(residuals, kMu, direction, timing); }),
               "internal error: kkt: solve before prepare");
 }
 

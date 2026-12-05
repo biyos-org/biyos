@@ -92,7 +92,7 @@ class CorrectionTest : public testing::TestWithParam<std::string>
                       biyos::linalg::settings_of(lookup));
         kkt.prepare(form, blocks, *solver, timing);
         expected = kkt.expected();
-        report = kkt.assemble(iterate, values, hessian, 0.1, fixed.first(), timing);
+        report = kkt.assemble(iterate, values, hessian, fixed.first(), timing);
         return report.inertia;
     }
 

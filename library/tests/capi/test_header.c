@@ -101,7 +101,8 @@ extern char flag_quasidefinite[BIYOS_LDLFLG_QUASIDEF == 16 ? 1 : -1];
     BIYOS_OPT_FDNOISE != 28 || BIYOS_OPT_STOPPING != 29 || BIYOS_OPT_STATTOLABS != 30 ||           \
     BIYOS_OPT_STATTOLREL != 31 || BIYOS_OPT_COMPLTOLABS != 32 || BIYOS_OPT_COMPLTOLREL != 33 ||    \
     BIYOS_OPT_MAXITER != 34 || BIYOS_OPT_IPMKKT != 35 || BIYOS_OPT_IPMCORRECT != 36 ||             \
-    BIYOS_OPT_IPMBARRIER != 37 || BIYOS_OPT_IPMSTEP != 38
+    BIYOS_OPT_IPMBARRIER != 37 || BIYOS_OPT_IPMSTEP != 38 || BIYOS_OPT_IPMGLOBALIZE != 39 ||       \
+    BIYOS_OPT_IPMSTART != 40 || BIYOS_OPT_IPMHESSIAN != 41
 #error "a public option id changed"
 #endif
 #if BIYOS_OPTKND_BOOL != 1 || BIYOS_OPTKND_INT != 2 || BIYOS_OPTKND_DBL != 3 ||                    \
@@ -121,7 +122,8 @@ extern char flag_quasidefinite[BIYOS_LDLFLG_QUASIDEF == 16 ? 1 : -1];
 #if !defined(BIYOS_STOP_AUTO) || BIYOS_STOP_AUTO != 1 || BIYOS_STOP_NONCONVEX != 2
 #error "a public stopping preset changed"
 #endif
-#if BIYOS_EVTKND_MSG != 1 || BIYOS_EVTKND_INV != 2 || BIYOS_EVTKND_SPAN != 3
+#if BIYOS_EVTKND_MSG != 1 || BIYOS_EVTKND_INV != 2 || BIYOS_EVTKND_SPAN != 3 ||                    \
+    BIYOS_EVTKND_ITER != 4
 #error "a public event kind changed"
 #endif
 #if BIYOS_EVTLVL_DBG != 1 || BIYOS_EVTLVL_INFO != 2 || BIYOS_EVTLVL_WARN != 3 ||                   \

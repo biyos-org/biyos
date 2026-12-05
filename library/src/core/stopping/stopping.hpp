@@ -19,6 +19,8 @@ namespace biyos::stopping
 {
 
 inline constexpr Real kMultiplierCap = 100.0;
+inline constexpr std::string_view kStationarity = "stationarity";
+inline constexpr std::string_view kComplementarity = "complementarity";
 
 struct Entry
 {
@@ -95,6 +97,7 @@ class StoppingTest : public Brick
 Check unchecked(Kind kind) noexcept;
 Check scaled(Real value, Real scale, Band band) noexcept;
 Check scaled_by(Real value, Real floor, Multipliers multipliers, Band band) noexcept;
+const Check &check_of(const Report &report, std::string_view name);
 
 class Policy
 {

@@ -1,6 +1,7 @@
 #include "ipm/kkt/augmented.hpp"
 
 #include "core/numbers.hpp"
+#include "core/numeric/finite.hpp"
 #include "core/timing/timer.hpp"
 #include "ipm/block/block.hpp"
 #include "ipm/block/blocks.hpp"
@@ -22,6 +23,7 @@
 #include <functional>
 #include <initializer_list>
 #include <memory>
+#include <optional>
 #include <span>
 #include <utility>
 #include <vector>
@@ -151,11 +153,6 @@ std::vector<Offset> slots_of(const Pattern &pattern, const Entries &entries)
     return slots;
 }
 
-std::span<const Real> part(const Blocks &blocks, const std::vector<Real> &all, Index k) noexcept
-{
-    return blocks.slice(std::span<const Real>(all), k);
-}
-
 std::span<Real> part(const Blocks &blocks, std::vector<Real> &all, Index k) noexcept
 {
     return blocks.slice(std::span<Real>(all), k);
@@ -208,6 +205,7 @@ linalg::Inertia Augmented::do_prepare(const Form &form,
     factored_.assign(values_.size(), 0.0);
     sigma_.assign(to_size(sigma_starts_.back()), 0.0);
     u_.assign(to_size(blocks.size()), 0.0);
+    w_.assign(u_.size(), 0.0);
     right_.assign(u_.size(), 0.0);
     du_.assign(u_.size(), 0.0);
     rhs_ = linalg::Block(size, 1);
@@ -222,23 +220,19 @@ std::span<Real> Augmented::sigma(Index block) noexcept
     return slice_of(std::span<Real>(sigma_), sigma_starts_, block);
 }
 
-void Augmented::scale(const Iterate &iterate, Real mu)
+void Augmented::scale(const Iterate &iterate)
 {
     blocks_->select(iterate.x, iterate.s, u_);
+    std::ranges::copy(iterate.w, w_.begin());
     for (Index k = 0; k < blocks_->count(); ++k)
     {
-        const Block &block = blocks_->block(k);
-        const std::span<const Real> u = part(*blocks_, u_, k);
-        const std::span<const Real> w = part(*blocks_, iterate.w, k);
-        block.scale(u, w, sigma(k));
-        block.right_side(u, w, mu, part(*blocks_, right_, k));
+        blocks_->block(k).scale(part(*blocks_, u_, k), part(*blocks_, w_, k), sigma(k));
     }
 }
 
 std::span<const Real> Augmented::do_assemble(const Iterate &iterate,
                                              const Values &values,
                                              std::span<const Real> hessian,
-                                             Real mu,
                                              Delta delta)
 {
     std::ranges::fill(values_, 0.0);
@@ -254,7 +248,7 @@ std::span<const Real> Augmented::do_assemble(const Iterate &iterate,
     {
         values_[to_size(slot)] += 1.0;
     }
-    scale(iterate, mu);
+    scale(iterate);
     for (std::size_t k = 0; k < sigma_.size(); ++k)
     {
         values_[to_size(slots_.scaling[k])] += weights_[k] * sigma_[k];
@@ -268,14 +262,23 @@ std::span<const Real> Augmented::do_assemble(const Iterate &iterate,
     return factored_;
 }
 
-linalg::Refinement Augmented::do_solve(const Residuals &residuals,
-                                       linalg::LinearSolver &solver,
-                                       Iterate &direction,
-                                       Timing timing)
+std::optional<linalg::Refinement> Augmented::do_solve(const Residuals &residuals,
+                                                      Real mu,
+                                                      linalg::LinearSolver &solver,
+                                                      Iterate &direction,
+                                                      Timing timing)
 {
-    fill(residuals);
+    fill(residuals, mu);
+    if (!all_finite(rhs_.values()))
+    {
+        return std::nullopt;
+    }
     std::ranges::copy(rhs_.values(), solution_.values().begin());
     solver.solve(linalg::Part::All, solution_, timing);
+    if (!all_finite(solution_.values()))
+    {
+        return std::nullopt;
+    }
     const Symmetric matrix(pattern_, values_);
     const linalg::Refinement refinement =
         refining_->refine(matrix, solver, rhs_, solution_, settings_, timing).front();
@@ -289,8 +292,15 @@ linalg::Refinement Augmented::do_solve(const Residuals &residuals,
     return refinement;
 }
 
-void Augmented::fill(const Residuals &residuals)
+void Augmented::fill(const Residuals &residuals, Real mu)
 {
+    for (Index k = 0; k < blocks_->count(); ++k)
+    {
+        blocks_->block(k).right_side(part(*blocks_, u_, k),
+                                     part(*blocks_, w_, k),
+                                     mu,
+                                     part(*blocks_, right_, k));
+    }
     const std::span<Real> b = rhs_.column(0);
     const std::span<Real> bx = b.first(residuals.dual.x.size());
     const std::span<Real> bs = b.subspan(bx.size(), residuals.dual.s.size());
