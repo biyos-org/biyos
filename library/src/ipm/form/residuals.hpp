@@ -29,6 +29,7 @@ struct Residuals
     std::vector<Real> gaps;
 };
 
+std::vector<stopping::Entry> entries_of(const Bounds &bounds);
 void measure(const Form &form,
              const Blocks &blocks,
              const Values &values,

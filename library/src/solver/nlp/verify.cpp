@@ -6,6 +6,7 @@
 #include "core/timing/timer.hpp"
 #include "ipm/form/layout.hpp"
 #include "ipm/form/problem.hpp"
+#include "ipm/form/residuals.hpp"
 #include "linalg/vector/norm.hpp"
 #include "solver/nlp/point.hpp"
 #include "solver/result.hpp"
@@ -24,16 +25,12 @@ namespace
 
 using stopping::Entry;
 
-std::vector<Entry> entries_of(const ipm::Bounds &bounds, std::span<const Real> values)
+std::vector<Entry> entries_at(const ipm::Bounds &bounds, std::span<const Real> values)
 {
-    std::vector<Entry> entries;
-    entries.reserve(values.size());
-    for (std::size_t i = 0; i < values.size(); ++i)
+    std::vector<Entry> entries = ipm::entries_of(bounds);
+    for (std::size_t i = 0; i < entries.size(); ++i)
     {
-        entries.push_back({.value = values[i],
-                           .lower = bounds.lower[i],
-                           .upper = bounds.upper[i],
-                           .own = bounds.own[i]});
+        entries[i].value = values[i];
     }
     return entries;
 }
@@ -141,8 +138,8 @@ stopping::Report verify(ipm::Problem &problem,
                         stopping::Policy &policy,
                         Timing timing)
 {
-    const std::vector<Entry> bounds = entries_of(problem.variable_bounds(), point.x);
-    const std::vector<Entry> rows = entries_of(problem.row_bounds(), rows_of(problem, point.x));
+    const std::vector<Entry> bounds = entries_at(problem.variable_bounds(), point.x);
+    const std::vector<Entry> rows = entries_at(problem.row_bounds(), rows_of(problem, point.x));
     const std::vector<Real> multipliers = paired(bounds, rows, point);
     const stopping::Record record{
         .bounds = bounds,
