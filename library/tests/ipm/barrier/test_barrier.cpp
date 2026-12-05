@@ -1,0 +1,217 @@
+#include "core/env/env.hpp"
+#include "core/numbers.hpp"
+#include "core/numeric/limits.hpp"
+#include "core/numeric/tolerances.hpp"
+#include "core/options/lookup.hpp"
+#include "core/options/options.hpp"
+#include "core/timing/timer.hpp"
+#include "failure.hpp"
+#include "ipm/barrier/barrier.hpp"
+#include "ipm/barrier/monotone.hpp"
+#include "ipm/block/blocks.hpp"
+#include "ipm/form/form.hpp"
+#include "pair.hpp"
+#include "quadratic.hpp"
+#include "spans.hpp"
+
+#include <gtest/gtest.h>
+
+#include <memory>
+#include <vector>
+
+namespace
+{
+
+using biyos::Env;
+using biyos::Index;
+using biyos::kInfinity;
+using biyos::Lookup;
+using biyos::Options;
+using biyos::Real;
+using biyos::Timing;
+using biyos::TimingTree;
+using biyos::Tolerances;
+using biyos::ipm::Barrier;
+using biyos::ipm::Blocks;
+using biyos::ipm::Form;
+using biyos::ipm::Monotone;
+using biyos::ipm::Subproblem;
+using biyos::test::Bound;
+using biyos::test::failure;
+using biyos::test::Pair;
+using biyos::test::Quadratic;
+using biyos::test::Row;
+using biyos::test::Spans;
+using biyos::test::spans;
+using biyos::test::top;
+
+using Reals = std::vector<Real>;
+
+constexpr Real kThreshold = 1e-6;
+
+Quadratic bounded()
+{
+    const std::vector<Bound> variables{{.lower = 0.0, .upper = kInfinity}};
+    const std::vector<Row> rows{{.function = {.linear = {1.0}, .quadratic = {}},
+                                 .bound = {.lower = -kInfinity, .upper = kInfinity}}};
+    return {{.linear = {0.0}, .quadratic = {}}, variables, rows};
+}
+
+class Gauge final : public Barrier
+{
+  public:
+    Real start() const noexcept override { return 0.0; }
+
+  private:
+    Real do_update(Real mu, const Subproblem &subproblem) noexcept override
+    {
+        return error_of(subproblem, mu);
+    }
+};
+
+class BarrierTest : public testing::Test
+{
+  protected:
+    void SetUp() override
+    {
+        barrier.prepare(blocks);
+        gauge.prepare(blocks);
+    }
+
+    Subproblem subproblem(Real infeasibility)
+    {
+        return {.u = u,
+                .w = w,
+                .infeasibility = infeasibility,
+                .scale = 1.0,
+                .threshold = threshold};
+    }
+
+    Real error(const Subproblem &part, Real mu) { return gauge.update(mu, part, timing); }
+
+    Real updated(Real mu, Real infeasibility)
+    {
+        return barrier.update(mu, subproblem(infeasibility), timing);
+    }
+
+    void add_pair()
+    {
+        blocks.add(std::make_unique<Pair>(std::vector<Index>{0, 0}, Reals{1.0, 1.0}));
+        u = {1.0, 1.0, 1.0};
+        w = {0.0, 0.0, 0.0};
+        SetUp();
+    }
+
+    Env env;
+    Options options{env};
+    TimingTree tree;
+    Timing timing{env.stream(), tree};
+    Quadratic problem = bounded();
+    Form form = Form::build(problem, Lookup(options), timing);
+    Blocks blocks{form};
+    Reals u{1.0};
+    Reals w{0.0};
+    Real threshold = kThreshold;
+    Monotone barrier;
+    Gauge gauge;
+};
+
+}
+
+TEST_F(BarrierTest, Start)
+{
+    ASSERT_EQ(blocks.size(), 1);
+    EXPECT_EQ(barrier.start(), 0.1);
+}
+
+TEST_F(BarrierTest, Sequence)
+{
+    const Reals sequence{0.1,
+                         0.02,
+                         0.002828427124746191,
+                         1.5042412372345582e-4,
+                         1.8449144625279508e-6,
+                         1e-7};
+    Real mu = barrier.start();
+    EXPECT_EQ(mu, sequence[0]);
+    for (std::size_t k = 1; k < sequence.size(); ++k)
+    {
+        mu = updated(mu, Monotone::kAccuracy * mu);
+        EXPECT_DOUBLE_EQ(mu, sequence[k]) << "update " << k;
+    }
+}
+
+TEST_F(BarrierTest, Switch)
+{
+    EXPECT_DOUBLE_EQ(updated(0.05, 0.5), 0.2 * 0.05);
+    EXPECT_DOUBLE_EQ(updated(0.03, 0.3), 0.005196152422706632);
+}
+
+TEST_F(BarrierTest, Floor)
+{
+    EXPECT_EQ(updated(0.1, 0.0), Monotone::kFloor * kThreshold);
+    EXPECT_EQ(updated(Monotone::kFloor * kThreshold, 0.0), Monotone::kFloor * kThreshold);
+    EXPECT_EQ(updated(1e-9, 0.0), 1e-9);
+}
+
+TEST_F(BarrierTest, Zero)
+{
+    threshold = 0.0;
+    EXPECT_EQ(updated(0.1, 0.0), Tolerances::barrier_floor(0.0));
+    EXPECT_GT(updated(0.1, 0.0), 0.0);
+}
+
+TEST_F(BarrierTest, Failed)
+{
+    EXPECT_EQ(updated(0.1, 1.0 + 1e-12), 0.1);
+    w = {1.2};
+    EXPECT_EQ(updated(0.1, 0.0), 0.1);
+}
+
+TEST_F(BarrierTest, Loop)
+{
+    w = {0.011};
+    EXPECT_DOUBLE_EQ(updated(0.1, 0.0), 1.5042412372345582e-4);
+}
+
+TEST_F(BarrierTest, Error)
+{
+    w = {0.5};
+    EXPECT_EQ(error(subproblem(0.25), 0.1), 0.4);
+    EXPECT_EQ(error(subproblem(0.75), 0.1), 0.75);
+    Subproblem scaled = subproblem(0.1);
+    scaled.scale = 2.0;
+    EXPECT_EQ(error(scaled, 0.1), 0.2);
+}
+
+TEST_F(BarrierTest, Gap)
+{
+    w = {1.05};
+    EXPECT_DOUBLE_EQ(updated(0.1, 0.0), Monotone::kLinear * 0.1);
+}
+
+TEST_F(BarrierTest, Block)
+{
+    add_pair();
+    EXPECT_EQ(updated(0.1, 0.0), Monotone::kFloor * kThreshold);
+    w = {0.0, 0.0, 2.0};
+    EXPECT_EQ(updated(0.1, 0.0), 0.1);
+}
+
+TEST_F(BarrierTest, Timing)
+{
+    add_pair();
+    TimingTree calls;
+    const Timing timed{env.stream(), calls};
+    barrier.update(0.1, subproblem(0.0), timed);
+    barrier.update(0.1, subproblem(1.0), timed);
+    EXPECT_EQ(spans(calls, TimingTree::kNone), (Spans{{"barrier", 2}}));
+    EXPECT_TRUE(spans(calls, top(calls, "barrier")).empty());
+}
+
+TEST_F(BarrierTest, Unprepared)
+{
+    Monotone fresh;
+    EXPECT_EQ(failure([&] { fresh.update(0.1, subproblem(0.0), timing); }),
+              "internal error: barrier: update before prepare");
+}

@@ -171,6 +171,8 @@ add_library(biyos_internal STATIC
     io/utils/records.cpp
     io/utils/refuse.cpp
     io/utils/report.cpp
+    ipm/barrier/barrier.cpp
+    ipm/barrier/monotone.cpp
     ipm/block/block.cpp
     ipm/block/blocks.cpp
     ipm/block/orthant.cpp

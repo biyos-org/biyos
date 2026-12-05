@@ -5,6 +5,8 @@
 #include "core/options/lookup.hpp"
 #include "core/timing/timer.hpp"
 #include "environment.hpp"
+#include "ipm/barrier/barrier.hpp"
+#include "ipm/barrier/monotone.hpp"
 #include "ipm/block/blocks.hpp"
 #include "ipm/correct/fixed.hpp"
 #include "ipm/form/form.hpp"
@@ -39,8 +41,10 @@ using biyos::ipm::Fixed;
 using biyos::ipm::Form;
 using biyos::ipm::Iterate;
 using biyos::ipm::measure;
+using biyos::ipm::Monotone;
 using biyos::ipm::Recorder;
 using biyos::ipm::Residuals;
+using biyos::ipm::Subproblem;
 using biyos::ipm::Values;
 using biyos::linalg::LinearSolver;
 using biyos::linalg::Refining;
@@ -169,5 +173,28 @@ TEST(AllocationTest, Step)
     const std::size_t first = allocations();
     step.lengths(pass.iterate, direction, 0.01, timing);
     step.reset(pass.iterate, 0.01, timing);
+    EXPECT_EQ(allocations(), first);
+}
+
+TEST(AllocationTest, Barrier)
+{
+    Env env;
+    TimingTree tree;
+    const Timing timing{env.stream(), tree};
+    Quadratic quadratic = problem();
+    Form form = Form::build(quadratic, Lookup(env.options()), timing);
+    const Blocks blocks(form);
+    const std::vector<Real> u(to_size(blocks.size()), 1.0);
+    const std::vector<Real> w(to_size(blocks.size()), 0.011);
+    const Subproblem subproblem{.u = u,
+                                .w = w,
+                                .infeasibility = 0.0,
+                                .scale = 1.0,
+                                .threshold = 1e-6};
+    Monotone barrier;
+    barrier.prepare(blocks);
+    barrier.update(barrier.start(), subproblem, timing);
+    const std::size_t first = allocations();
+    EXPECT_LT(barrier.update(barrier.start(), subproblem, timing), barrier.start());
     EXPECT_EQ(allocations(), first);
 }

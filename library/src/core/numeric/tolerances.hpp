@@ -35,6 +35,7 @@ class Tolerances
     Band feasibility(Band own) const noexcept;
     Real allowance(Real bound, Band own) const noexcept;
     static Real scale_of(Real bound) noexcept;
+    static Real barrier_floor(Real floor) noexcept;
     bool is_integral(Real x) const noexcept;
     Band stationarity() const noexcept;
     Band complementarity() const noexcept;

@@ -320,6 +320,13 @@ TEST(ToleranceTest, Scale)
     EXPECT_FALSE(coarse.satisfies_upper(1.8, 1.0));
 }
 
+TEST(ToleranceTest, BarrierFloor)
+{
+    EXPECT_EQ(Tolerances::barrier_floor(0.0), std::numeric_limits<Real>::epsilon());
+    EXPECT_EQ(Tolerances::barrier_floor(-1.0), std::numeric_limits<Real>::epsilon());
+    EXPECT_EQ(Tolerances::barrier_floor(1e-7), 1e-7);
+}
+
 TEST(ToleranceTest, Overflow)
 {
     const Tolerances wide = tolerances_of(0.0, 1.5);
