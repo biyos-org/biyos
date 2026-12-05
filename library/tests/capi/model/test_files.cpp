@@ -8,6 +8,7 @@
 #include "handles.hpp"
 #include "probes.hpp"
 #include "sample.hpp"
+#include "temp.hpp"
 
 #include "../../io/mps/utils/samples.hpp"
 
@@ -30,6 +31,7 @@ using biyos::test::Env;
 using biyos::test::kLpMpsFile;
 using biyos::test::mark;
 using biyos::test::Model;
+using biyos::test::temp_path;
 using biyos::test::written;
 using biyos::test::nl::kLinearNlFile;
 
@@ -127,7 +129,7 @@ TEST(CApiTest, WriteNl)
     const std::string source = written("biyos_lp.nl", kLinearNlFile);
     const Read made = read(env, source.c_str(), BIYOS_FILEFMT_NL);
     ASSERT_EQ(made.status, BIYOS_OK);
-    const std::string path = testing::TempDir() + "biyos_written.nl";
+    const std::string path = temp_path("biyos_written.nl");
     EXPECT_EQ(BIYOS_writemdl(made.model, path.c_str(), BIYOS_FILEFMT_NL), BIYOS_OK);
     const Read back = read(env, path.c_str(), BIYOS_FILEFMT_NL);
     ASSERT_EQ(back.status, BIYOS_OK);
@@ -198,7 +200,7 @@ TEST(CApiTest, WriteFile)
     const std::string source = written("biyos_lp.mps", kLpMpsFile);
     const Read made = read(env, source.c_str(), BIYOS_FILEFMT_MPS);
     ASSERT_EQ(made.status, BIYOS_OK);
-    const std::string path = testing::TempDir() + "biyos_written.mps";
+    const std::string path = temp_path("biyos_written.mps");
     EXPECT_EQ(BIYOS_writemdl(made.model, path.c_str(), BIYOS_FILEFMT_MPS), BIYOS_OK);
     const Read back = read(env, path.c_str(), BIYOS_FILEFMT_MPS);
     ASSERT_EQ(back.status, BIYOS_OK);

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "biyos/biyos.h"
+#include "temp.hpp"
 
 #include <gtest/gtest.h>
 
@@ -19,7 +20,7 @@ inline void mark(const BIYOS_event *event, void *data)
 
 inline std::string written(std::string_view name, std::string_view text)
 {
-    const std::string path = testing::TempDir() + std::string(name);
+    const std::string path = temp_path(name);
     std::ofstream(path) << text;
     return path;
 }
