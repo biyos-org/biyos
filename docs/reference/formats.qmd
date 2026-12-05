@@ -300,7 +300,7 @@ Left out with a warning, as for MPS: the tolerances of variables and constraints
 
 ## CBF {#sec-cbf}
 
-`BIYOS_FILEFMT_CBF` reads the Conic Benchmark Format, version 3, by the rules of its manual [@friberg2018], the format of the CBLIB library [@friberg2016]. Its semidefinite parts are refused. Where the manual says nothing, biyos sets its own rule ([Choices](#sec-cbf-choices)). The writer writes version 3 ([Writing](#sec-cbf-writing)).
+`BIYOS_FILEFMT_CBF` reads the Conic Benchmark Format, version 3, by the rules of its manual [@friberg2018], the format of the CBLIB library [@friberg2016]. Where the manual says nothing, biyos sets its own rule ([Choices](#sec-cbf-choices)). The writer writes version 3 ([Writing](#sec-cbf-writing)).
 
 ### Lines
 
@@ -308,7 +308,7 @@ A file is a sequence of blocks: a keyword alone on its line, then the lines of i
 
 ### Keywords
 
-`VER` comes first. Then come the tables of parametric cones, then the structure of the problem, then its data. Each keyword appears at most once, `INT` after `VAR`, and `CON` after `VAR`. `VER` and `OBJSENSE` are required.
+`VER` comes first. Then come the tables of parametric cones, then the structure of the problem, then its data. Each keyword appears at most once, and `INT`, `PSDCON` and `CON` come after `VAR` and `PSDVAR`. `VER` and `OBJSENSE` are required.
 
 | Keyword | Read as |
 |---|---|
@@ -321,7 +321,12 @@ A file is a sequence of blocks: a keyword alone on its line, then the lines of i
 | `OBJACOORD`, `OBJBCOORD` | The linear terms and the constant of the objective. |
 | `ACOORD`, `BCOORD` | The coefficients $a_{ij}$ and the constants $b_i$ of the rows. |
 | `CHANGE` | The end of the model. The instances that follow it are skipped with an info event. |
-| `PSDVAR`, `PSDCON`, `OBJFCOORD`, `FCOORD`, `HCOORD`, `DCOORD` | Refused with `BIYOS_ERR_UNSUPPORTED`. |
+| `PSDVAR` | The matrix variables: their number, then the order of each, one a line. |
+| `PSDCON` | The matrix rows $\sum_j x_j H_{ij} + D_i$, in the form of `PSDVAR`. |
+| `OBJFCOORD` | The coefficients of the objective on the matrix variables: the matrix, the row and the column of the cell, the value. |
+| `FCOORD` | The coefficients of the rows on the matrix variables: the row, then the fields of `OBJFCOORD`. |
+| `HCOORD` | The coefficients $H_{ij}$ of the matrix rows: the matrix row, the variable, the row and the column of the cell, the value. |
+| `DCOORD` | The constants $D_i$ of the matrix rows: the matrix row, the row and the column of the cell, the value. |
 
 ### Domains
 
@@ -339,7 +344,13 @@ Each domain of `VAR` holds the variables it lists, and each domain of `CON` the 
 
 The variables of a cone domain have no bounds. The cones follow the member order of the manual, as `BIYOS_CONEKND_` states them.
 
-The model holds one function for each row, in order, then the objective's function, then one function $x_j$ for each variable of a cone domain, in the order of `VAR`. A cone on variables is a cone over those functions. The constraints follow the rows. The cones on variables come first, in the order of `VAR`, then the cones on rows. The model has one objective, with the sense of `OBJSENSE`.
+### Matrices
+
+A matrix is symmetric, so a cell and its transpose are one coefficient, and either may be given. A matrix variable of order $n$ is $n(n+1)/2$ free continuous variables after those of `VAR`, one for each cell of its lower triangle, column by column. A coefficient on a cell off the diagonal of a matrix variable is doubled, as it multiplies the cell and its transpose. A matrix variable and a matrix row are each a semidefinite cone, whose members are scaled as `BIYOS_CONEKND_PSD` states: the members of a matrix variable are its variables, times $\sqrt{2}$ off the diagonal, and the members of a matrix row are its cells, the coefficients and the constant times $\sqrt{2}$ off the diagonal.
+
+### Layout
+
+The model holds one function for each row, in order, then the objective's function, then one function $x_j$ for each variable of a cone domain, in the order of `VAR`, then the members of the matrix variables, then those of the matrix rows. A cone on variables is a cone over those functions. The constraints follow the rows. The cones on variables come first, in the order of `VAR`, then the cones on rows, then the matrix variables, then the matrix rows. The model has one objective, with the sense of `OBJSENSE`.
 
 ### Choices {#sec-cbf-choices}
 
@@ -349,7 +360,9 @@ The model holds one function for each row, in order, then the objective's functi
 | `CHANGE` | The manual allows it to be read as the end of the file. |
 | A comment or an empty line inside a block | Refused, as the manual allows them between blocks alone. |
 | A keyword inside a block | Refused, as the block is shorter than its header says. |
-| A repeated coordinate | Refused, naming its second line. |
+| A repeated coordinate | Refused, naming its second line. A cell and its transpose are the same coordinate. |
+| A matrix of order 0 | Refused. |
+| A coefficient that overflows once doubled or times $\sqrt{2}$ | Refused. |
 | A domain of size 0 | Refused. |
 | A variable listed twice in `INT` | Refused. |
 | A line longer than 512 bytes | Read. The manual's limit is not checked. |
@@ -359,16 +372,18 @@ The model holds one function for each row, in order, then the objective's functi
 
 ### Writing {#sec-cbf-writing}
 
-`BIYOS_FILEFMT_CBF` writes version 3, with no comments. A model read from CBF reads back the same, every number bit for bit, when no cone on rows is written as a cone on variables, which happens to a cone over rows that are each one variable with coefficient 1 and constant 0, the variables consecutive and free. Any other model reads back with the changes the table gives, which `BIYOS_cmpmdl` and `Model.same` detect.
+`BIYOS_FILEFMT_CBF` writes version 3, with no comments. A model read from CBF reads back the same, every number bit for bit, when no cone on rows is written as a cone on variables, which happens to a cone over rows that are each one variable with coefficient 1 and constant 0, the variables consecutive and free. Coefficients of a semidefinite cone off the diagonal are divided by $\sqrt{2}$ when written. Those read from CBF read back bit for bit; others read back within one rounding. Any other model reads back with the changes the table gives, which `BIYOS_cmpmdl` and `Model.same` detect.
 
 | Part | Written as |
 |---|---|
-| Blocks | `VER`, `POWCONES` and `POW*CONES` when a cone uses them, `OBJSENSE`, `VAR`, `INT`, `CON`, `OBJACOORD`, `OBJBCOORD`, `ACOORD`, `BCOORD`, each block but `VER` and `OBJSENSE` only when it holds something. |
+| Blocks | `VER`, `POWCONES` and `POW*CONES` when a cone uses them, `OBJSENSE`, `PSDVAR`, `VAR`, `INT`, `PSDCON`, `CON`, `OBJFCOORD`, `OBJACOORD`, `OBJBCOORD`, `FCOORD`, `ACOORD`, `BCOORD`, `HCOORD`, `DCOORD`, each block but `VER` and `OBJSENSE` only when it holds something. |
 | Objective | The sense in `OBJSENSE`, its terms in `OBJACOORD` and its constant in `OBJBCOORD`. A model with no objective is written with `MIN` and reads back with an objective of 0. |
 | Cones on variables | A cone whose members are each one variable with coefficient 1 and constant 0, the variables consecutive, increasing, free, continuous or integer and in no other such cone, is a domain of `VAR` over them. |
+| Matrix variables | A semidefinite cone whose members are each one variable, with coefficient 1 on the diagonal and $\sqrt{2}$ off it and constant 0, the variables consecutive, increasing, free, continuous and in no other semidefinite cone or domain of `VAR`, is a matrix variable when those cones together hold the last variables of the model. Terms on its variables go to `OBJFCOORD` and `FCOORD`, halved off the diagonal, so no coefficient of a variable off the diagonal may be an odd multiple of $2^{-1074}$, which halving would round. |
 | Variables | Every other variable is in a domain of `VAR` from its bounds: `L=` when both are 0, `L+` when the lower is 0, `L-` when the upper is 0, else `F`. Each finite bound other than 0 is a row of `CON` on the variable alone, `L+` with constant $-l$ or `L-` with constant $-u$, or one row `L=` with constant $-l$ when the bounds are equal. These rows come after all others and read back as constraints. |
 | Constraints | A row for each finite bound, its constant $c - l$ in `L+` or $c - u$ in `L-`, or one row `L=` with $c - l$ when the bounds are equal, or one row `F` when both are infinite. A constraint with two finite bounds reads back as two. |
-| Cones on rows | Every other cone is a domain of `CON` over one row for each member, with its constant. A nonnegative cone is rows `L+` and reads back as constraints. |
+| Cones on rows | Every other cone but a semidefinite one is a domain of `CON` over one row for each member, with its constant. A nonnegative cone is rows `L+` and reads back as constraints. |
+| Matrix rows | Every other semidefinite cone is a matrix row of `PSDCON`, its terms in `HCOORD` and its constants in `DCOORD`, divided by $\sqrt{2}$ off the diagonal. |
 | Order of rows | The rows of each constraint or cone come in the order of the first function they hold. Adjacent rows of one linear domain share it. |
 | Power tables | One table for each distinct list of weights, in the order the cones are written. |
 | Kinds | `INT` lists the variables of kind integer and binary. A binary variable reads back as an integer one, its bounds as rows. |
@@ -379,7 +394,6 @@ The writer refuses with `BIYOS_ERR_UNSUPPORTED`, naming the first record in the 
 - a second objective, or a weight other than 1 on the only one;
 - quadratic terms, an expression, a callback, an indicator, a special ordered set or a complement;
 - a semi-continuous or semi-integer variable;
-- a semidefinite cone;
 - a constraint bound that overflows once it moves into the constant, or whose difference with the constant is not exact.
 
 Left out with a warning, as for MPS: the tolerances of variables and constraints, the tolerances and the priority of the objective, and the model's options. Also with a warning: the binary variables written as integers, and the names.
