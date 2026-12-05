@@ -81,6 +81,7 @@ FORMATS = {
     "BIYOS_FILEFMT_FIXMPS": biyos.FileFormat.FIXED_MPS,
     "BIYOS_FILEFMT_NL": biyos.FileFormat.NL,
     "BIYOS_FILEFMT_BYS": biyos.FileFormat.BYS,
+    "BIYOS_FILEFMT_CBF": biyos.FileFormat.CBF,
 }
 
 SENSES = {

@@ -3,7 +3,7 @@ import pytest
 import biyos
 from biyos import FileFormat
 from listed import indexed
-from samples import LP_MPS, LP_NL, STRUCTURE_MPS, written
+from samples import CONE_CBF, LP_MPS, LP_NL, STRUCTURE_MPS, written
 
 UNSUPPORTED = -201
 FILEIO = -401
@@ -93,6 +93,16 @@ def test_nl(env, tmp_path):
     with biyos.Model.read(env, source, FileFormat.NL) as model:
         model.write(path, FileFormat.NL)
         with biyos.Model.read(env, path, FileFormat.NL) as back:
+            assert model.same(back)
+
+
+def test_cbf(env, tmp_path):
+    source = written(tmp_path / "source.cbf", CONE_CBF)
+    path = tmp_path / "cone.cbf"
+    with biyos.Model.read(env, source, FileFormat.CBF) as model:
+        assert model.getncone() == 1
+        model.write(path, FileFormat.CBF)
+        with biyos.Model.read(env, path, FileFormat.CBF) as back:
             assert model.same(back)
 
 
