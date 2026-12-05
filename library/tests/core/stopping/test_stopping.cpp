@@ -13,6 +13,7 @@
 #include "core/timing/deadline.hpp"
 #include "core/timing/interrupt.hpp"
 #include "core/timing/timer.hpp"
+#include "failure.hpp"
 #include "solver/bricks.hpp"
 
 #include <gtest/gtest.h>
@@ -46,8 +47,11 @@ using biyos::TerminationStatus;
 using biyos::Timing;
 using biyos::TimingTree;
 using biyos::stopping::Check;
+using biyos::stopping::check_of;
 using biyos::stopping::Entry;
+using biyos::stopping::kComplementarity;
 using biyos::stopping::Kind;
+using biyos::stopping::kStationarity;
 using biyos::stopping::Multipliers;
 using biyos::stopping::Policy;
 using biyos::stopping::Record;
@@ -58,6 +62,7 @@ using biyos::stopping::unchecked;
 using biyos::stopping::Verdict;
 using biyos::test::brick_name;
 using biyos::test::Contract;
+using biyos::test::failure;
 using biyos::test::registered;
 using Role = biyos::stopping::StoppingTest;
 
@@ -275,6 +280,14 @@ TEST_F(PolicyTest, Repeated)
     EXPECT_EQ(first, second);
     EXPECT_EQ(second->status, TerminationStatus::NotSolved);
     EXPECT_EQ(second->checks[0].name, kNames[0]);
+}
+
+TEST_F(PolicyTest, Lookup)
+{
+    const Report report = decided();
+    EXPECT_EQ(&check_of(report, kStationarity), &report.checks[1]);
+    EXPECT_EQ(&check_of(report, kComplementarity), &report.checks[2]);
+    EXPECT_EQ(failure([&] { check_of(report, "gap"); }), "internal error: stopping: no gap test");
 }
 
 TEST(RoleTest, Unselectable)

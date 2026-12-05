@@ -1,7 +1,6 @@
 #include "ipm/engine.hpp"
 
 #include "core/bricks/registry.hpp"
-#include "core/env/error.hpp"
 #include "core/env/status.hpp"
 #include "core/numbers.hpp"
 #include "core/numeric/finite.hpp"
@@ -30,7 +29,6 @@
 #include <optional>
 #include <span>
 #include <string>
-#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -64,16 +62,6 @@ Roles roles_of(const Registry &registry, const Lookup &lookup)
             .barrier = registry.select<Barrier>(lookup),
             .step = registry.select<Step>(lookup),
             .globalization = registry.select<Globalization>(lookup)};
-}
-
-const Check &check_of(const stopping::Report &report, std::string_view name)
-{
-    const auto found = std::ranges::find(report.checks, name, &Check::name);
-    if (found == report.checks.end())
-    {
-        throw Error(ErrorKind::Internal, "ipm", "no " + std::string(name) + " test");
-    }
-    return *found;
 }
 
 class Engine
@@ -223,8 +211,8 @@ bool Engine::factored(std::span<const Real> hessian)
 
 void Engine::target()
 {
-    const Check &stationarity = check_of(*report_, "stationarity");
-    const Check &complementarity = check_of(*report_, "complementarity");
+    const Check &stationarity = stopping::check_of(*report_, stopping::kStationarity);
+    const Check &complementarity = stopping::check_of(*report_, stopping::kComplementarity);
     blocks_.select(iterate_.x, iterate_.s, u_);
     const Subproblem subproblem{
         .u = u_,

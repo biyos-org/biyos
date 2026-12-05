@@ -95,7 +95,9 @@ using biyos::linalg::Inertia;
 using biyos::linalg::LinearSolver;
 using biyos::linalg::Pattern;
 using biyos::stopping::Check;
-using biyos::stopping::Report;
+using biyos::stopping::check_of;
+using biyos::stopping::kComplementarity;
+using biyos::stopping::kStationarity;
 using biyos::test::Bound;
 using biyos::test::Quadratic;
 using biyos::test::Row;
@@ -324,18 +326,6 @@ Quadratic below(Real upper)
     const std::vector<Row> rows{{.function = {.linear = {1.0}, .quadratic = {}},
                                  .bound = {.lower = -kInfinity, .upper = upper}}};
     return {{.linear = {0.0}, .quadratic = {0.0}}, variables, rows};
-}
-
-const Check &check_of(const Report &report, std::string_view name)
-{
-    for (const Check &check : report.checks)
-    {
-        if (check.name == name)
-        {
-            return check;
-        }
-    }
-    throw Error(ErrorKind::Internal, "test", "no check");
 }
 
 std::string field(const Event &event, std::string_view name)
@@ -643,8 +633,8 @@ TEST_F(EngineTest, Target)
         SCOPED_TRACE(k);
         options.set_int(Option::IterationLimit, k);
         const Outcome outcome = solve(problem, {1.0});
-        const Check &stationarity = check_of(outcome.report, "stationarity");
-        const Check &complementarity = check_of(outcome.report, "complementarity");
+        const Check &stationarity = check_of(outcome.report, kStationarity);
+        const Check &complementarity = check_of(outcome.report, kComplementarity);
         const Trace &trace = traced[biyos::to_size(k)];
         EXPECT_EQ(bits_of(trace.infeasibility), bits_of(stationarity.value / stationarity.scale));
         EXPECT_EQ(bits_of(trace.scale), bits_of(complementarity.scale));
