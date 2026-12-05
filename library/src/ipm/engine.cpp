@@ -5,6 +5,7 @@
 #include "core/numbers.hpp"
 #include "core/numeric/tolerances.hpp"
 #include "core/options/lookup.hpp"
+#include "core/options/options.hpp"
 #include "core/stopping/stopping.hpp"
 #include "core/timing/deadline.hpp"
 #include "core/timing/timer.hpp"
@@ -55,6 +56,21 @@ struct Roles
     std::unique_ptr<Step> step;
     std::unique_ptr<Globalization> globalization;
 };
+
+std::string zero_options(Band band)
+{
+    const std::string absolute(name_of(Option::ComplAbs));
+    const std::string relative(name_of(Option::ComplRel));
+    if (band.absolute > 0.0)
+    {
+        return relative;
+    }
+    if (band.relative > 0.0)
+    {
+        return absolute;
+    }
+    return absolute + " and " + relative;
+}
 
 Roles roles_of(const Registry &registry, const Lookup &lookup)
 {
@@ -122,9 +138,11 @@ Engine::Engine(Form &form,
     roles_.kkt->prepare(form_, blocks_, *roles_.solver, timing_);
     roles_.barrier->prepare(blocks_);
     roles_.step->prepare(blocks_);
-    if (blocks_.size() > 0 && stopping::exact(Tolerances(lookup).complementarity()))
+    const Band band = Tolerances(lookup).complementarity();
+    if (blocks_.size() > 0 && stopping::exact(band))
     {
-        warn(timing_.stream, "the complementarity tolerance is zero, so the solve ends on a limit");
+        warn(timing_.stream,
+             "the complementarity test cannot pass with " + zero_options(band) + " at zero");
     }
 }
 

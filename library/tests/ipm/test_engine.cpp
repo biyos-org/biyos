@@ -452,6 +452,20 @@ class EngineTest : public testing::Test
         return u;
     }
 
+    std::string zero_warning()
+    {
+        warnings.clear();
+        Quadratic problem = ray(1.0);
+        EXPECT_EQ(solve(problem, {1.0}).report.status, TerminationStatus::IterationLimit);
+        EXPECT_EQ(warnings.size(), 1U);
+        if (warnings.empty())
+        {
+            return {};
+        }
+        EXPECT_EQ(warnings[0].module, "ipm");
+        return warnings[0].text;
+    }
+
     Duals duals(Problem &problem, const Outcome &outcome)
     {
         const Form form = Form::build(problem, lookup, timing);
@@ -783,23 +797,17 @@ TEST_F(EngineTest, TinyCompltol)
 
 TEST_F(EngineTest, ZeroCompltol)
 {
-    const std::string text = "the complementarity tolerance is zero, so the solve ends on a limit";
-    for (const Option option : {Option::ComplAbs, Option::ComplRel})
-    {
-        SCOPED_TRACE(static_cast<int>(option));
-        options.set_double(option, 0.0);
-        options.set_int(Option::IterationLimit, 2);
-        warnings.clear();
-        Quadratic problem = ray(1.0);
-        EXPECT_EQ(solve(problem, {1.0}).report.status, TerminationStatus::IterationLimit);
-        ASSERT_EQ(warnings.size(), 1U);
-        EXPECT_EQ(warnings[0].module, "ipm");
-        EXPECT_EQ(warnings[0].text, text);
-        warnings.clear();
-        Quadratic free = equality();
-        options.drop(Option::IterationLimit);
-        expect_local(solve(free, {0.0, 0.0}));
-        EXPECT_TRUE(warnings.empty());
-        options.drop(option);
-    }
+    options.set_int(Option::IterationLimit, 2);
+    options.set_double(Option::ComplAbs, 0.0);
+    EXPECT_EQ(zero_warning(), "the complementarity test cannot pass with compltol_abs at zero");
+    options.set_double(Option::ComplRel, 0.0);
+    EXPECT_EQ(zero_warning(),
+              "the complementarity test cannot pass with compltol_abs and compltol_rel at zero");
+    options.drop(Option::ComplAbs);
+    EXPECT_EQ(zero_warning(), "the complementarity test cannot pass with compltol_rel at zero");
+    options.drop(Option::IterationLimit);
+    warnings.clear();
+    Quadratic free = equality();
+    expect_local(solve(free, {0.0, 0.0}));
+    EXPECT_TRUE(warnings.empty());
 }
