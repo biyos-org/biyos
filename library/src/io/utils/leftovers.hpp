@@ -10,6 +10,8 @@
 namespace biyos
 {
 
+bool named(const Model &model);
+
 void warn_leftovers(Stream stream,
                     const Model &model,
                     const Settings &settings,

@@ -12,6 +12,7 @@
 #include "io/nl/writer/printer.hpp"
 #include "io/nl/writer/sets.hpp"
 #include "io/nl/writer/usage.hpp"
+#include "io/utils/leftovers.hpp"
 #include "io/utils/report.hpp"
 #include "model/model.hpp"
 
@@ -92,21 +93,6 @@ void print_terms(std::ostream &output, std::span<const LinearTerm> terms)
     {
         output << term.variable << ' ' << text_of(term.coefficient) << '\n';
     }
-}
-
-bool named(const Model &model)
-{
-    for (const Family family : kFamilies)
-    {
-        for (Index k = 0; k < model.n_of(family); ++k)
-        {
-            if (model.name_of(family, k) != nullptr)
-            {
-                return true;
-            }
-        }
-    }
-    return model.name() != nullptr;
 }
 
 }
