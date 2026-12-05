@@ -2925,6 +2925,7 @@ value BIYOS_FILEFMT_MPS Free MPS, for linear and mixed-integer models.
 value BIYOS_FILEFMT_FIXMPS Fixed MPS, for linear and mixed-integer models. Read only.
 value BIYOS_FILEFMT_NL NL, text or binary, for nonlinear models. Written as text.
 value BIYOS_FILEFMT_BYS The biyos format, which holds every part of a model but its callbacks and its options.
+value BIYOS_FILEFMT_CBF CBF, the Conic Benchmark Format, for linear, conic and mixed-integer models. Its semidefinite parts are not read.
 since 0.1.0
 
 function BIYOS_readmdl

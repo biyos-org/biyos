@@ -146,7 +146,7 @@ extern char flag_quasidefinite[BIYOS_LDLFLG_QUASIDEF == 16 ? 1 : -1];
 #error "a public objective sense changed"
 #endif
 #if !defined(BIYOS_FILEFMT_MPS) || BIYOS_FILEFMT_MPS != 1 || BIYOS_FILEFMT_FIXMPS != 2 ||          \
-    BIYOS_FILEFMT_NL != 3 || BIYOS_FILEFMT_BYS != 4
+    BIYOS_FILEFMT_NL != 3 || BIYOS_FILEFMT_BYS != 4 || BIYOS_FILEFMT_CBF != 5
 #error "a public file format changed"
 #endif
 #if !defined(BIYOS_SOSKND_ONE) || BIYOS_SOSKND_ONE != 1 || BIYOS_SOSKND_TWO != 2

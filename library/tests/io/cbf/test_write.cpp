@@ -5,7 +5,10 @@
 #include "rewriting.hpp"
 #include "sample.hpp"
 
+#include "core/env/env.hpp"
 #include "core/numbers.hpp"
+#include "core/options/settings.hpp"
+#include "io/files.hpp"
 #include "model/compare/compare.hpp"
 #include "model/model.hpp"
 
@@ -19,10 +22,13 @@
 using biyos::ConeKind;
 using biyos::Constraint;
 using biyos::difference;
+using biyos::Env;
 using biyos::Family;
+using biyos::FileFormat;
 using biyos::Index;
 using biyos::Model;
 using biyos::ObjectiveSense;
+using biyos::Settings;
 using biyos::Variable;
 using biyos::VariableKind;
 using biyos::test::blank;
@@ -217,4 +223,13 @@ TEST(CbfTest, Reports)
         "file 't.cbf': CBF leaves out function 5, which no record uses",
     };
     EXPECT_EQ(cbf_reports(model), wanted);
+}
+
+TEST(CbfTest, File)
+{
+    const std::string path = testing::TempDir() + "biyos_written.cbf";
+    const Model model = read_cbf_sample(biyos::test::kMixedCbfFile);
+    Env env;
+    write_file(env.stream(), model, Settings(), path, FileFormat::Cbf);
+    EXPECT_EQ(difference(model, read_file(env, path, FileFormat::Cbf)), "");
 }

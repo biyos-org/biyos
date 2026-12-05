@@ -6,6 +6,8 @@
 #include "core/options/lookup.hpp"
 #include "core/options/settings.hpp"
 #include "core/timing/timer.hpp"
+#include "io/cbf/cbf.hpp"
+#include "io/cbf/writer/writer.hpp"
 #include "io/draft/draft.hpp"
 #include "io/draft/sketch.hpp"
 #include "io/mps/mps.hpp"
@@ -112,6 +114,18 @@ void write_nl(Stream stream,
     plan.report(stream, file);
 }
 
+void write_cbf(Stream stream,
+               const Model &model,
+               const Settings &settings,
+               const std::string &file,
+               std::string_view path)
+{
+    const cbf::Plan plan(model);
+    print_file(file, path, [&plan](std::ostream &output) { plan.print(output); });
+    warn_leftovers(stream, model, settings, file, "CBF");
+    plan.report(stream, file);
+}
+
 }
 
 FileFormat find_format(int id)
@@ -139,6 +153,8 @@ Model read_file(Env &env, std::string_view path, FileFormat format)
         return read_mps(env.stream(), input, file, MpsForm::Fixed);
     case FileFormat::Nl:
         return read_nl(env.stream(), input, file);
+    case FileFormat::Cbf:
+        return read_cbf(env.stream(), input, file);
     case FileFormat::Bys:
         break;
     }
@@ -166,6 +182,9 @@ void write_file(Stream stream,
         return;
     case FileFormat::Bys:
         write_native(stream, model, settings, file, path);
+        return;
+    case FileFormat::Cbf:
+        write_cbf(stream, model, settings, file, path);
         return;
     }
     const Draft draft = draft_of(model);
