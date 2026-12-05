@@ -19,6 +19,7 @@
 
 #include <cstddef>
 #include <memory>
+#include <string>
 #include <vector>
 
 namespace
@@ -133,15 +134,19 @@ TEST(AllocationTest, Kkt)
     pass.iterate.w.assign(pass.iterate.w.size(), 1.0);
     pass.run(timing);
     Iterate direction(form.counts(), pass.blocks.size());
-    const std::unique_ptr<LinearSolver> solver =
-        env->registry().make<LinearSolver>("lapack", lookup);
-    Augmented kkt(env->registry().make<Refining>("classic", lookup),
-                  biyos::linalg::settings_of(lookup));
-    kkt.prepare(form, pass.blocks, *solver, timing);
-    kkt.assemble(pass.iterate, pass.values, pass.hessian, 0.1, Fixed().first(), timing);
-    kkt.solve(pass.residuals, direction, timing);
-    const std::size_t first = allocations();
-    kkt.assemble(pass.iterate, pass.values, pass.hessian, 0.01, {.w = 1e-6, .c = 1e-6}, timing);
-    kkt.solve(pass.residuals, direction, timing);
-    EXPECT_EQ(allocations(), first);
+    for (const std::string &name : env->registry().names<LinearSolver>())
+    {
+        SCOPED_TRACE(name);
+        const std::unique_ptr<LinearSolver> solver =
+            env->registry().make<LinearSolver>(name, lookup);
+        Augmented kkt(env->registry().make<Refining>("classic", lookup),
+                      biyos::linalg::settings_of(lookup));
+        kkt.prepare(form, pass.blocks, *solver, timing);
+        kkt.assemble(pass.iterate, pass.values, pass.hessian, 0.1, Fixed().first(), timing);
+        kkt.solve(pass.residuals, direction, timing);
+        const std::size_t first = allocations();
+        kkt.assemble(pass.iterate, pass.values, pass.hessian, 0.01, {.w = 1e-6, .c = 1e-6}, timing);
+        kkt.solve(pass.residuals, direction, timing);
+        EXPECT_EQ(allocations(), first);
+    }
 }
