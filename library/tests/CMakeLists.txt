@@ -219,6 +219,7 @@ biyos_add_test(test_ipm
     ipm/form/test_form.cpp
     ipm/form/test_iterate.cpp
     ipm/form/test_residuals.cpp
+    ipm/globalize/test_globalize.cpp
     ipm/hessian/test_hessian.cpp
     ipm/kkt/test_kkt.cpp
     ipm/start/test_start.cpp
