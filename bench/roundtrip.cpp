@@ -98,7 +98,7 @@ int main(int argc, char **argv)
     const std::optional<BIYOS_int> format = format_of(argc, argv);
     if (!format)
     {
-        std::cerr << "usage: roundtrip <file> <scratch> [fixed|nl]\n";
+        std::cerr << "usage: roundtrip <file> <scratch> [fixed|nl|cbf]\n";
         return bench::kError;
     }
     try

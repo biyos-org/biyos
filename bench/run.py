@@ -19,7 +19,7 @@ CHUNK = 1 << 20
 FETCH_SECONDS = 300
 LIMIT_SECONDS = 600.0
 FAILURES = (OSError, ValueError, EOFError, zlib.error, HTTPException)
-FORMS = ("", "fixed", "nl")
+FORMS = ("", "fixed", "nl", "cbf")
 
 
 @dataclass(frozen=True)
