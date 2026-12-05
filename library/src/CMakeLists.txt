@@ -227,6 +227,7 @@ add_library(biyos_internal STATIC
     linalg/symbolic/stack.cpp
     linalg/symbolic/statistics.cpp
     linalg/symbolic/supernodes.cpp
+    linalg/vector/norm.cpp
     model/compare/compare.cpp
     model/compare/fields.cpp
     model/compare/match.cpp
