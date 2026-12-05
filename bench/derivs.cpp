@@ -433,7 +433,7 @@ int main(int argc, char **argv)
     const std::optional<BIYOS_int> format = format_of(argc, argv);
     if (!format)
     {
-        std::cerr << "usage: derivs <file> [fixed|nl]\n";
+        std::cerr << "usage: derivs <file> [fixed|nl|cbf]\n";
         return bench::kError;
     }
     try

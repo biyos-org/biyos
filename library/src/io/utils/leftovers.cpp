@@ -84,6 +84,18 @@ void leave_out(const Place &place, bool left, std::string_view part)
 
 }
 
+bool named(const Model &model)
+{
+    for (const Family family : kFamilies)
+    {
+        if (named(model, family))
+        {
+            return true;
+        }
+    }
+    return model.name() != nullptr;
+}
+
 void warn_leftovers(Stream stream,
                     const Model &model,
                     const Settings &settings,

@@ -85,6 +85,18 @@ add_library(biyos_internal STATIC
     expr/tape/plan.cpp
     expr/tape/reads.cpp
     expr/tape/tape.cpp
+    io/cbf/cbf.cpp
+    io/cbf/domains.cpp
+    io/cbf/reader/body.cpp
+    io/cbf/reader/data.cpp
+    io/cbf/reader/instance.cpp
+    io/cbf/reader/keywords.cpp
+    io/cbf/reader/structure.cpp
+    io/cbf/writer/columns.cpp
+    io/cbf/writer/rows.cpp
+    io/cbf/writer/support.cpp
+    io/cbf/writer/tables.cpp
+    io/cbf/writer/writer.cpp
     io/draft/column_shape.cpp
     io/draft/draft.cpp
     io/draft/labels.cpp

@@ -19,6 +19,7 @@ enum class FileFormat
     FixedMps = BIYOS_FILEFMT_FIXMPS,
     Nl = BIYOS_FILEFMT_NL,
     Bys = BIYOS_FILEFMT_BYS,
+    Cbf = BIYOS_FILEFMT_CBF,
 };
 
 inline constexpr std::array kFormats{
@@ -26,6 +27,7 @@ inline constexpr std::array kFormats{
     FileFormat::FixedMps,
     FileFormat::Nl,
     FileFormat::Bys,
+    FileFormat::Cbf,
 };
 
 FileFormat find_format(int id);

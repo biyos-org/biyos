@@ -64,6 +64,10 @@ std::optional<BIYOS_int> format_named(std::string_view name)
     {
         return BIYOS_FILEFMT_NL;
     }
+    if (name == "cbf")
+    {
+        return BIYOS_FILEFMT_CBF;
+    }
     return std::nullopt;
 }
 

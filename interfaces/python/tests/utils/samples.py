@@ -104,3 +104,32 @@ G0 2
 def written(path, text):
     path.write_text(text)
     return path
+
+CONE_CBF = """\
+VER
+3
+
+OBJSENSE
+MIN
+
+VAR
+3 1
+Q 3
+
+CON
+1 1
+L= 1
+
+OBJACOORD
+1
+0 1.0
+
+ACOORD
+2
+0 1 1.0
+0 2 1.0
+
+BCOORD
+1
+0 -1.0
+"""
