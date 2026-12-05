@@ -65,6 +65,7 @@ target_link_libraries(test_core PRIVATE biyos_internal)
 
 biyos_add_test(test_allocation
     core/memory/test_allocation.cpp
+    core/stopping/test_allocation.cpp
     core/utils/allocations.cpp
     expr/test_allocation.cpp
     io/test_allocation.cpp

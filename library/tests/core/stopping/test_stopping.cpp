@@ -1,3 +1,4 @@
+#include "contract.hpp"
 #include "core/bricks/brick.hpp"
 #include "core/bricks/registry.hpp"
 #include "core/env/env.hpp"
@@ -8,7 +9,11 @@
 #include "core/options/lookup.hpp"
 #include "core/options/options.hpp"
 #include "core/stopping/stopping.hpp"
+#include "core/timing/clock.hpp"
+#include "core/timing/deadline.hpp"
+#include "core/timing/interrupt.hpp"
 #include "core/timing/timer.hpp"
+#include "solver/bricks.hpp"
 
 #include <gtest/gtest.h>
 
@@ -16,14 +21,20 @@
 #include <cmath>
 #include <cstddef>
 #include <memory>
+#include <span>
+#include <string>
 #include <string_view>
+#include <vector>
 
 namespace
 {
 
 using biyos::Band;
 using biyos::Claim;
+using biyos::Deadline;
 using biyos::Env;
+using biyos::FakeClock;
+using biyos::Interrupt;
 using biyos::kInfinity;
 using biyos::Lookup;
 using biyos::Option;
@@ -35,6 +46,7 @@ using biyos::TerminationStatus;
 using biyos::Timing;
 using biyos::TimingTree;
 using biyos::stopping::Check;
+using biyos::stopping::Entry;
 using biyos::stopping::Kind;
 using biyos::stopping::multiplier_scale;
 using biyos::stopping::Policy;
@@ -43,6 +55,9 @@ using biyos::stopping::Report;
 using biyos::stopping::scaled;
 using biyos::stopping::unchecked;
 using biyos::stopping::Verdict;
+using biyos::test::brick_name;
+using biyos::test::Contract;
+using biyos::test::registered;
 using Role = biyos::stopping::StoppingTest;
 
 constexpr std::array<std::string_view, 5> kNames{"feasibility",
@@ -84,6 +99,34 @@ Check limit(Verdict outcome, TerminationStatus status)
 {
     return verdict(Kind::Limit, outcome, status);
 }
+
+std::unique_ptr<Env> solver_env()
+{
+    auto env = std::make_unique<Env>();
+    biyos::solver::add_bricks(env->registry(), env->pool());
+    return env;
+}
+
+Record filled(const Deadline &deadline)
+{
+    Record record;
+    record.bounds = std::span<const Entry>{};
+    record.rows = std::span<const Entry>{};
+    record.stationarity = 0.0;
+    record.complementarity = 0.0;
+    record.scales = {.gradient = 1.0, .multipliers = 1.0, .bound_multipliers = 1.0};
+    record.iteration = 0;
+    record.deadline = &deadline;
+    return record;
+}
+
+class StoppingTest : public Contract<Role, solver_env>
+{
+  protected:
+    FakeClock clock_;
+    Interrupt interrupt_;
+    Deadline deadline_{Lookup(env_->options()), clock_, interrupt_};
+};
 
 class PolicyTest : public testing::Test
 {
@@ -292,4 +335,78 @@ TEST(VerdictTest, Unchecked)
         EXPECT_TRUE(std::isnan(check.value));
         EXPECT_TRUE(std::isnan(check.threshold));
     }
+}
+
+TEST_P(StoppingTest, Unfilled)
+{
+    const Check check = made()->check(Record{});
+    EXPECT_EQ(check.verdict, Verdict::Unchecked);
+    EXPECT_EQ(check.status, TerminationStatus::NotSolved);
+}
+
+TEST_P(StoppingTest, Filled)
+{
+    const auto brick = made();
+    const Check check = brick->check(filled(deadline_));
+    const Verdict expected = check.kind == Kind::Convergence ? Verdict::Held : Verdict::Failed;
+    EXPECT_EQ(check.verdict, expected);
+    EXPECT_EQ(check.kind, made()->check(Record{}).kind);
+}
+
+TEST_P(StoppingTest, Repeated)
+{
+    const auto brick = made();
+    const Record record = filled(deadline_);
+    const Check first = brick->check(record);
+    const Check second = brick->check(record);
+    EXPECT_EQ(first.verdict, second.verdict);
+    EXPECT_EQ(first.status, second.status);
+}
+
+INSTANTIATE_TEST_SUITE_P(Bricks,
+                         StoppingTest,
+                         testing::ValuesIn(registered<Role, solver_env>()),
+                         brick_name);
+
+TEST(RegistrationTest, Preset)
+{
+    const std::vector<std::string> names = registered<Role, solver_env>();
+    ASSERT_EQ(names.size(), kNames.size());
+    for (std::size_t i = 0; i < kNames.size(); ++i)
+    {
+        EXPECT_EQ(names[i], kNames[i]);
+        EXPECT_TRUE(solver_env()->registry().options<Role>(names[i]).empty());
+    }
+}
+
+TEST(RegistrationTest, Solved)
+{
+    const std::unique_ptr<Env> env = solver_env();
+    const Lookup lookup(env->options());
+    const FakeClock clock;
+    const Interrupt interrupt;
+    const Deadline deadline(lookup, clock, interrupt);
+    Policy policy(env->registry(), lookup);
+    TimingTree tree;
+    const Report &report = policy.decide(filled(deadline), Timing{env->stream(), tree});
+    EXPECT_EQ(report.status, TerminationStatus::LocallySolved);
+    EXPECT_EQ(report.claim, Claim::Local);
+}
+
+TEST(RegistrationTest, Limited)
+{
+    const std::unique_ptr<Env> env = solver_env();
+    Options options(*env);
+    options.set_int(Option::IterationLimit, 0);
+    const Lookup lookup(options);
+    const FakeClock clock;
+    const Interrupt interrupt;
+    const Deadline deadline(lookup, clock, interrupt);
+    Record record = filled(deadline);
+    record.stationarity = 1.0;
+    Policy policy(env->registry(), lookup);
+    TimingTree tree;
+    const Report &report = policy.decide(record, Timing{env->stream(), tree});
+    EXPECT_EQ(report.status, TerminationStatus::IterationLimit);
+    EXPECT_EQ(report.claim, Claim::None);
 }

@@ -2,14 +2,65 @@
 
 #include "core/bricks/registry.hpp"
 #include "core/env/pool.hpp"
+#include "core/options/lookup.hpp"
+#include "core/stopping/complementarity.hpp"
+#include "core/stopping/deadline.hpp"
+#include "core/stopping/feasibility.hpp"
+#include "core/stopping/iterations.hpp"
+#include "core/stopping/stationarity.hpp"
+#include "core/stopping/stopping.hpp"
 #include "linalg/bricks.hpp"
+
+#include <memory>
 
 namespace biyos::solver
 {
 
+namespace
+{
+
+using stopping::StoppingTest;
+
+std::unique_ptr<StoppingTest> make_feasibility(const Lookup &lookup)
+{
+    return std::make_unique<stopping::Feasibility>(lookup);
+}
+
+std::unique_ptr<StoppingTest> make_stationarity(const Lookup &lookup)
+{
+    return std::make_unique<stopping::Stationarity>(lookup);
+}
+
+std::unique_ptr<StoppingTest> make_complementarity(const Lookup &lookup)
+{
+    return std::make_unique<stopping::Complementarity>(lookup);
+}
+
+std::unique_ptr<StoppingTest> make_iterations(const Lookup &lookup)
+{
+    return std::make_unique<stopping::Iterations>(lookup);
+}
+
+std::unique_ptr<StoppingTest> make_deadline(const Lookup &)
+{
+    return std::make_unique<stopping::Deadline>();
+}
+
+void add_stopping(Registry &registry)
+{
+    registry.add<StoppingTest>("feasibility", {}, make_feasibility);
+    registry.add<StoppingTest>("stationarity", {}, make_stationarity);
+    registry.add<StoppingTest>("complementarity", {}, make_complementarity);
+    registry.add<StoppingTest>("iterations", {}, make_iterations);
+    registry.add<StoppingTest>("deadline", {}, make_deadline);
+}
+
+}
+
 void add_bricks(Registry &registry, Pool &pool)
 {
     linalg::add_bricks(registry, pool);
+    add_stopping(registry);
 }
 
 }
