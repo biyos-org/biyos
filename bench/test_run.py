@@ -52,7 +52,29 @@ if text == "disagree":
     print("1 faults: hess 47 -1908 against -1910")
     sys.exit(1)
 """
-TOOLS = {"roundtrip": TOOL, "derivs": DERIVS}
+LINALG = """
+import sys
+
+text = open(sys.argv[1]).read()
+if text == "broken":
+    sys.stderr.write("bad file 'source': line 3: has '9' outside 1 to 2\\n")
+    sys.exit(2)
+print("size 3")
+print("analyse 0.5")
+print("factor 0.25")
+print("refactor 0.125")
+print("solve 0.0625")
+print("positive 2")
+print("claim exact")
+print("backward 1e-16")
+if text == "mismatch":
+    print("inertia 2 1 0 against 1 2 0")
+    sys.exit(3)
+if text == "inaccurate":
+    print("backward 0.001 above 1e-08")
+    sys.exit(1)
+"""
+TOOLS = {"roundtrip": TOOL, "derivs": DERIVS, "linalg": LINALG}
 STAMP = {"commit": "0123abcd", "machine": {"host": "test"}}
 LIMIT = 30.0
 AFIRO = "https://example.org/afiro.mps.gz"
@@ -203,6 +225,42 @@ class RunTest(unittest.TestCase):
         nl = self.served("afiro", "nl", form="nl")
         entry = self.records(nl, check="derivs")[-1]
         self.assertEqual(entry["outcome"], "agree")
+
+    def test_solved(self):
+        entry = self.outcome("solved", check="linalg")
+        self.assertEqual(entry["outcome"], "solved")
+        self.assertEqual(entry["detail"], "")
+        times = entry["times"]
+        phases = ("analyse", "factor", "refactor", "solve")
+        self.assertEqual(
+            tuple(times[phase] for phase in phases), (0.5, 0.25, 0.125, 0.0625)
+        )
+        figures = entry["figures"]
+        self.assertEqual(figures["size"], 3.0)
+        self.assertEqual(figures["positive"], 2.0)
+        self.assertEqual(figures["claim"], "exact")
+        self.assertEqual(figures["backward"], 1e-16)
+
+    def test_inertia(self):
+        entry = self.outcome("mismatch", check="linalg")
+        self.assertEqual(entry["outcome"], "mismatch")
+        self.assertEqual(entry["detail"], "inertia 2 1 0 against 1 2 0")
+        self.assertEqual(entry["figures"]["positive"], 2.0)
+
+    def test_inaccurate(self):
+        entry = self.outcome("inaccurate", check="linalg")
+        self.assertEqual(entry["outcome"], "inaccurate")
+        self.assertEqual(entry["detail"], "backward 0.001 above 1e-08")
+        self.assertEqual(entry["figures"]["backward"], 1e-16)
+
+    def test_linalg_error(self):
+        entry = self.outcome("broken", check="linalg")
+        self.assertEqual(entry["outcome"], "error")
+        self.assertIn("line 3", entry["detail"])
+        self.assertEqual(entry["figures"], {})
+
+    def test_no_figures(self):
+        self.assertEqual(self.outcome("same")["figures"], {})
 
     def test_mismatch(self):
         served = self.served("afiro", "same")

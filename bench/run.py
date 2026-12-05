@@ -20,6 +20,24 @@ FETCH_SECONDS = 300
 LIMIT_SECONDS = 600.0
 FAILURES = (OSError, ValueError, EOFError, zlib.error, HTTPException)
 FORMS = ("", "fixed", "nl", "cbf")
+FIGURES = (
+    "size",
+    "nonzeros",
+    "summed",
+    "entries",
+    "stored",
+    "flops",
+    "front",
+    "supernodes",
+    "positive",
+    "negative",
+    "zero",
+    "delayed",
+    "perturbed",
+    "claim",
+    "backward",
+    "repeats",
+)
 
 
 @dataclass(frozen=True)
@@ -27,6 +45,7 @@ class Check:
     outcomes: dict
     phases: tuple
     scratch: bool
+    figures: tuple = ()
 
 
 CHECKS = {
@@ -39,6 +58,12 @@ CHECKS = {
         {0: "agree", 1: "disagree", 2: "error"},
         ("read", "eval"),
         False,
+    ),
+    "linalg": Check(
+        {0: "solved", 1: "inaccurate", 2: "error", 3: "mismatch"},
+        ("analyse", "factor", "refactor", "solve"),
+        False,
+        FIGURES,
     ),
 }
 
@@ -124,6 +149,22 @@ def timings(output, phases):
     return times
 
 
+def value_of(text):
+    try:
+        return float(text)
+    except ValueError:
+        return text
+
+
+def figures_of(output, names):
+    figures = {}
+    for line in output.splitlines():
+        fields = line.split()
+        if len(fields) == 2 and fields[0] in names:
+            figures[fields[0]] = value_of(fields[1])
+    return figures
+
+
 def failure_of(done):
     code = f"exit {done.returncode}"
     reason = last_line(done.stderr)
@@ -133,10 +174,10 @@ def failure_of(done):
 def judged(done, check):
     outcome = check.outcomes.get(done.returncode, "crash")
     if outcome in ("error", "crash"):
-        return outcome, {}, failure_of(done)
+        return outcome, {}, failure_of(done), {}
     times = timings(done.stdout, check.phases)
     detail = last_line(done.stdout) if done.returncode else ""
-    return outcome, times, detail
+    return outcome, times, detail, figures_of(done.stdout, check.figures)
 
 
 def measured(tool, check, source, scratch, limit, form):
@@ -152,10 +193,10 @@ def measured(tool, check, source, scratch, limit, form):
             timeout=limit,
         )
     except subprocess.TimeoutExpired:
-        return "timeout", {"wall": limit}, f"over {limit} s"
-    outcome, times, detail = judged(done, check)
+        return "timeout", {"wall": limit}, f"over {limit} s", {}
+    outcome, times, detail, figures = judged(done, check)
     times["wall"] = time.monotonic() - start
-    return outcome, times, detail
+    return outcome, times, detail, figures
 
 
 def attempt(instance, cache, tool, check, limit):
@@ -164,18 +205,19 @@ def attempt(instance, cache, tool, check, limit):
         try:
             source = expanded(fetch(instance, cache), folder)
         except FAILURES as error:
-            return "refused", {}, str(error)
+            return "refused", {}, str(error), {}
         scratch = folder / "written"
         return measured(tool, check, source, scratch, limit, instance.form)
 
 
-def record_of(instance, outcome, times, detail, stamp):
+def record_of(instance, outcome, times, detail, figures, stamp):
     return {
         "library": instance.library,
         "instance": instance.name,
         "outcome": outcome,
         "times": times,
         "detail": detail,
+        "figures": figures,
         **stamp,
     }
 
@@ -183,10 +225,10 @@ def record_of(instance, outcome, times, detail, stamp):
 def run(instances, cache, tool, check, record, limit, stamp):
     with record.open("a") as file:
         for instance in instances:
-            outcome, times, detail = attempt(
+            outcome, times, detail, figures = attempt(
                 instance, cache, tool, check, limit
             )
-            entry = record_of(instance, outcome, times, detail, stamp)
+            entry = record_of(instance, outcome, times, detail, figures, stamp)
             file.write(json.dumps(entry) + "\n")
             file.flush()
             print(instance.library, instance.name, outcome, detail, flush=True)
