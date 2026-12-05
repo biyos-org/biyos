@@ -544,6 +544,10 @@ class Model:
             When ``fmt`` is not a format, the file cannot be read, breaks
             a rule of its format or holds a part the reader does not handle.
 
+        Notes
+        -----
+        Ctrl-C during the call is described in ``Env.interrupt``.
+
         See Also
         --------
         BIYOS_readmdl
@@ -583,6 +587,10 @@ class Model:
         Error
             When ``fmt`` is not a format or is read only, the file cannot
             be written or the format cannot hold a part of the model.
+
+        Notes
+        -----
+        Ctrl-C during the call is described in ``Env.interrupt``.
 
         See Also
         --------
@@ -632,6 +640,10 @@ class Model:
             gives an option a value it does not take, or holds a part the
             reader does not handle.
 
+        Notes
+        -----
+        Ctrl-C during the call is described in ``Env.interrupt``.
+
         See Also
         --------
         BIYOS_readrepro
@@ -668,6 +680,10 @@ class Model:
             UTF-8, or the model is closed.
         Error
             When the file cannot be written or the model holds a callback.
+
+        Notes
+        -----
+        Ctrl-C during the call is described in ``Env.interrupt``.
 
         See Also
         --------

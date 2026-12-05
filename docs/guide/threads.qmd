@@ -43,3 +43,5 @@ The package releases the interpreter lock during each C call, so threads that wo
 Each thread builds its own model on its own environment. A hook written in Python takes the interpreter lock while it runs.
 
 `Env.interrupt` makes the same request from another thread. A `KeyboardInterrupt` raised in a hook makes it too, and is raised again once the call returns.
+
+`Model.read`, `Model.write`, `Model.readrepro` and `Model.writerepro`, called from the main thread, make the same request when Ctrl-C lands during them. The signal's handler runs once they return. Python's default handler raises `KeyboardInterrupt`. Under `asyncio.run` on Python 3.11 and later, asyncio's own handler runs instead. A call stops early only where it checks the request. No reader or writer checks it yet, so they run to their end. Called from another thread, they get no request. `Env.interrupt` holds the details.

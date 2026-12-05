@@ -380,6 +380,17 @@ class Env:
         calls stops neither. A ``KeyboardInterrupt`` raised in a hook makes the
         same request and is raised once the call returns.
 
+        A file call made from the main thread, ``Model.read``, ``write``,
+        ``readrepro`` or ``writerepro``, makes the same request when a SIGINT
+        such as Ctrl-C lands during it, and the signal's handler runs once
+        the call returns. Python's default handler raises
+        ``KeyboardInterrupt``. Under ``asyncio.run`` on Python 3.11 and
+        later, asyncio's own handler runs instead. The call stops early only
+        if it checks the request, and no reader or writer does yet, so it
+        runs to its end first. A call made from another thread gets no
+        request. During the call the package holds the signal wakeup file
+        descriptor, and it gives the previous one back after.
+
         Raises
         ------
         ValueError
