@@ -1,9 +1,13 @@
 #include "io/cbf/reader/instance.hpp"
 
 #include "core/numbers.hpp"
+#include "core/numeric/limits.hpp"
 #include "core/text/text.hpp"
+#include "core/triangle/triangle.hpp"
 #include "expr/forms/terms.hpp"
 #include "io/cbf/domains.hpp"
+#include "io/cbf/reader/matrices/blocks.hpp"
+#include "io/cbf/reader/matrices/functions.hpp"
 #include "io/utils/report.hpp"
 #include "model/model.hpp"
 
@@ -36,6 +40,19 @@ bool before(const Entry &a, const Entry &b) noexcept
 bool same(const Entry &a, const Entry &b) noexcept
 {
     return a.row == b.row && a.column == b.column;
+}
+
+void add_matrix_variables(Model &model, const Instance &instance, const std::string &file)
+{
+    const Offset cells = n_cells_in(instance.matrix_variables);
+    if (cells > kMostIndex - to_offset(instance.variables.size()))
+    {
+        bad_file("file '" + file + "'", "holds more than " + text_of(kMostIndex) + " variables");
+    }
+    const Variable unbounded{.kind = VariableKind::Continuous,
+                             .lower = lower_of(Linear::Free),
+                             .upper = upper_of(Linear::Free)};
+    model.add_variables(std::vector<Variable>(to_size(cells), unbounded));
 }
 
 void sort_entries(std::vector<Entry> &entries, const std::string &file)
@@ -108,6 +125,7 @@ void add_functions(Model &model, Instance &instance, const std::string &file)
     terms.insert(terms.end(), instance.objective.begin(), instance.objective.end());
     starts.push_back(to_offset(terms.size()));
     append_members(instance, starts, terms);
+    append_matrix_functions(instance, constants, starts, terms);
     model.add_functions(constants, starts, std::move(terms));
 }
 
@@ -184,14 +202,32 @@ class Cones
         }
     }
 
+    Index add_matrices(const std::vector<Matrix> &matrices, Index first)
+    {
+        for (const Matrix &matrix : matrices)
+        {
+            const auto size = static_cast<Index>(triangle::n_cells(matrix.order));
+            add_range(ConeKind::Semidefinite, {}, first, size, matrix.line);
+            first += size;
+        }
+        return first;
+    }
+
   private:
     void add_block(const Block &block, const Conic &conic, Index first)
     {
-        functions_.resize(to_size(block.size));
+        add_range(conic.kind, parameters_of(instance_, conic), first, block.size, block.line);
+    }
+
+    void add_range(ConeKind kind,
+                   std::span<const Real> parameters,
+                   Index first,
+                   Index size,
+                   std::size_t line)
+    {
+        functions_.resize(to_size(size));
         std::iota(functions_.begin(), functions_.end(), first);
-        const std::span<const Real> parameters = parameters_of(instance_, conic);
-        checked(at(file_, block.line),
-                [&] { add_cone(model_, conic.kind, functions_, parameters); });
+        checked(at(file_, line), [&] { add_cone(model_, kind, functions_, parameters); });
     }
 
     Model &model_;
@@ -206,11 +242,15 @@ Model model_of(Instance &instance, const std::string &file)
 {
     Model model;
     model.add_variables(instance.variables);
+    add_matrix_variables(model, instance, file);
     add_functions(model, instance, file);
     add_constraints(model, instance);
     Cones cones(model, instance, file);
-    cones.add_columns(to_index(instance.constants.size()) + 1);
+    const Index first = to_index(instance.constants.size()) + 1;
+    cones.add_columns(first);
     cones.add_rows();
+    const Index next = cones.add_matrices(instance.matrix_variables, first + n_members(instance));
+    cones.add_matrices(instance.matrix_constraints, next);
     Objective objective = default_objective(to_index(instance.constants.size()), 0);
     objective.sense = instance.sense;
     model.add_objectives(std::span(&objective, 1));

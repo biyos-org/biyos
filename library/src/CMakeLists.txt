@@ -40,6 +40,7 @@ add_library(biyos_internal STATIC
     core/timing/clock.cpp
     core/timing/deadline.cpp
     core/timing/timer.cpp
+    core/triangle/triangle.cpp
     expr/analysis/curvature/arithmetic.cpp
     expr/analysis/curvature/bends.cpp
     expr/analysis/curvature/curvature.cpp
@@ -92,13 +93,18 @@ add_library(biyos_internal STATIC
     expr/tape/reads.cpp
     expr/tape/tape.cpp
     io/cbf/cbf.cpp
+    io/cbf/coordinates.cpp
     io/cbf/domains.cpp
     io/cbf/reader/body.cpp
     io/cbf/reader/data.cpp
     io/cbf/reader/instance.cpp
     io/cbf/reader/keywords.cpp
+    io/cbf/reader/matrices/blocks.cpp
+    io/cbf/reader/matrices/functions.cpp
     io/cbf/reader/structure.cpp
     io/cbf/writer/columns.cpp
+    io/cbf/writer/matrices/blocks.cpp
+    io/cbf/writer/matrices/variables.cpp
     io/cbf/writer/rows.cpp
     io/cbf/writer/support.cpp
     io/cbf/writer/tables.cpp

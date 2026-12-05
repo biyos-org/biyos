@@ -196,4 +196,108 @@ inline std::string generated(unsigned seed)
     return text;
 }
 
+inline std::vector<int> orders(Generator &random)
+{
+    std::vector<int> orders;
+    const int count = random.below(3);
+    for (int k = 0; k < count; ++k)
+    {
+        orders.push_back(random.below(3) + 1);
+    }
+    return orders;
+}
+
+inline std::string order_section(std::string_view keyword, const std::vector<int> &orders)
+{
+    std::vector<std::string> lines;
+    for (const int order : orders)
+    {
+        lines.push_back(std::to_string(order));
+    }
+    return section(keyword, lines);
+}
+
+inline std::string cell_text(Generator &random, int row, int column)
+{
+    if (random.below(2) == 0)
+    {
+        std::swap(row, column);
+    }
+    return std::to_string(row) + " " + std::to_string(column);
+}
+
+inline void add_cells(Generator &random,
+                      int order,
+                      const std::string &prefix,
+                      std::vector<std::string> &lines)
+{
+    for (int column = 0; column < order; ++column)
+    {
+        for (int row = column; row < order; ++row)
+        {
+            if (random.below(3) == 0)
+            {
+                lines.push_back(prefix + cell_text(random, row, column) + " " +
+                                text_of(random.number()));
+            }
+        }
+    }
+}
+
+inline std::string matrix_terms(Generator &random,
+                                const std::vector<int> &columns,
+                                const std::vector<int> &rows,
+                                int m,
+                                int n)
+{
+    std::vector<std::string> objective;
+    std::vector<std::string> entries;
+    std::vector<std::string> terms;
+    std::vector<std::string> constants;
+    for (std::size_t k = 0; k < columns.size(); ++k)
+    {
+        add_cells(random, columns[k], std::to_string(k) + " ", objective);
+        for (int i = 0; i < m; ++i)
+        {
+            add_cells(random,
+                      columns[k],
+                      std::to_string(i) + " " + std::to_string(k) + " ",
+                      entries);
+        }
+    }
+    for (std::size_t i = 0; i < rows.size(); ++i)
+    {
+        for (int j = 0; j < n; ++j)
+        {
+            add_cells(random, rows[i], std::to_string(i) + " " + std::to_string(j) + " ", terms);
+        }
+        add_cells(random, rows[i], std::to_string(i) + " ", constants);
+    }
+    return section("OBJFCOORD", objective) + section("FCOORD", entries) + section("HCOORD", terms) +
+           section("DCOORD", constants);
+}
+
+inline std::string semidefinite(unsigned seed)
+{
+    Generator random(seed);
+    const Blocks rows = blocks(random);
+    const Blocks columns = blocks(random);
+    const std::vector<int> variables = orders(random);
+    const std::vector<int> constraints = orders(random);
+    const int n = columns.total;
+    const int m = rows.total;
+    std::string text = "VER\n3\n\nPOWCONES\n1 2\n2\n0.25\n0.5\n\nPOW*CONES\n1 1\n1\n3\n\n";
+    text += random.below(2) == 0 ? "OBJSENSE\nMIN\n\n" : "OBJSENSE\nMAX\n\n";
+    text += order_section("PSDVAR", variables);
+    text += header("VAR", columns);
+    text += section("INT", integers(random, n));
+    text += order_section("PSDCON", constraints);
+    text += header("CON", rows);
+    const std::string matrices = matrix_terms(random, variables, constraints, m, n);
+    text += section("OBJACOORD", picked(random, n, ""));
+    text += section("ACOORD", entries(random, m, n));
+    text += section("BCOORD", picked(random, m, ""));
+    return text + matrices;
+}
+
 }

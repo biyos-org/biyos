@@ -4,6 +4,7 @@
 #include "core/numeric/identical.hpp"
 #include "core/numeric/zero.hpp"
 #include "io/cbf/domains.hpp"
+#include "io/cbf/writer/matrices/variables.hpp"
 #include "model/model.hpp"
 
 #include <cmath>
@@ -111,6 +112,11 @@ Linear linear_of(const Variable &variable) noexcept
     return is_zero(variable.upper) ? Linear::Nonpositive : Linear::Free;
 }
 
+bool in_matrix(const Columns &columns, Index variable) noexcept
+{
+    return variable >= columns.scalars;
+}
+
 Columns columns_of(const Model &model)
 {
     std::vector<Index> owner(to_size(model.n_variables()), kNone);
@@ -122,8 +128,19 @@ Columns columns_of(const Model &model)
             claim(model, cone, owner);
         }
     }
-    Columns columns{.runs = {}, .conic = std::vector<bool>(kinds.size(), false)};
-    for (Index j = 0; j < model.n_variables();)
+    Columns columns{.runs = {},
+                    .conic = std::vector<bool>(kinds.size(), false),
+                    .matrix_variables = claim_matrix_variables(model, owner),
+                    .scalars = model.n_variables()};
+    for (const MatrixVariable &matrix : columns.matrix_variables)
+    {
+        columns.conic[to_size(matrix.cone)] = true;
+    }
+    if (!columns.matrix_variables.empty())
+    {
+        columns.scalars = columns.matrix_variables.front().first;
+    }
+    for (Index j = 0; j < columns.scalars;)
     {
         const Index cone = owner[to_size(j)];
         if (cone == kNone)

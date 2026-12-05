@@ -178,9 +178,3 @@ TEST(CbfTest, Numbers)
     EXPECT_EQ(cbf_fault(with_rows("BCOORD\n1\n0 one\n")), cbf_line(13, "'one' is not a number"));
     EXPECT_EQ(cbf_fault(with_rows("OBJBCOORD\n1e999\n")), cbf_line(12, "'1e999' is not a number"));
 }
-
-TEST(CbfTest, Semidefinite)
-{
-    EXPECT_EQ(cbf_fault(head("PSDVAR\n1\n2\n")),
-              "unsupported: file 't.cbf' line 5: the semidefinite keyword PSDVAR is not read");
-}

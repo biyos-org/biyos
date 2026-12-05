@@ -59,6 +59,7 @@ biyos_add_test(test_core
     core/text/test_utf8.cpp
     core/timing/test_clock.cpp
     core/timing/test_timer.cpp
+    core/triangle/test_triangle.cpp
     utils/tally.cpp)
 target_include_directories(test_core PRIVATE core/utils expr/utils utils)
 target_link_libraries(test_core PRIVATE biyos_internal)
@@ -175,8 +176,11 @@ target_link_libraries(test_model PRIVATE biyos_internal)
 
 biyos_add_test(test_io
     io/cbf/test_cbf.cpp
+    io/cbf/test_coordinates.cpp
     io/cbf/test_faults.cpp
+    io/cbf/test_matrices.cpp
     io/cbf/test_refusals.cpp
+    io/cbf/test_semidefinite.cpp
     io/cbf/test_write.cpp
     io/mps/test_faults.cpp
     io/mps/test_fixed.cpp

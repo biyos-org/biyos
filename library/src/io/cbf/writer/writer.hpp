@@ -1,6 +1,7 @@
 #pragma once
 
 #include "core/events/stream.hpp"
+#include "core/numbers.hpp"
 #include "io/cbf/writer/columns.hpp"
 #include "io/cbf/writer/rows.hpp"
 #include "io/cbf/writer/tables.hpp"
@@ -8,6 +9,7 @@
 
 #include <ostream>
 #include <string>
+#include <vector>
 
 namespace biyos::cbf
 {
@@ -29,6 +31,7 @@ class Plan
     const Model &model_;
     Columns columns_;
     Rows rows_;
+    std::vector<Index> matrix_constraints_;
     Tables tables_;
 };
 

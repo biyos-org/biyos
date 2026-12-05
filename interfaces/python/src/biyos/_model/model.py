@@ -210,8 +210,8 @@ class FileFormat(IntEnum):
         The biyos format, which holds every part of a model but its
         callbacks and its options.
     CBF
-        CBF, the Conic Benchmark Format, for linear, conic and
-        mixed-integer models. Its semidefinite parts are not read.
+        CBF, the Conic Benchmark Format, for linear, conic,
+        semidefinite and mixed-integer models.
     """
 
     MPS = 1
