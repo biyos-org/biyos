@@ -3,7 +3,6 @@
 #include "core/bricks/registry.hpp"
 #include "core/env/status.hpp"
 #include "core/numbers.hpp"
-#include "core/numeric/finite.hpp"
 #include "core/options/lookup.hpp"
 #include "core/stopping/stopping.hpp"
 #include "core/timing/deadline.hpp"
@@ -167,13 +166,14 @@ void Engine::check(Index iteration)
 
 bool Engine::advanced()
 {
-    const std::span<const Real> hessian = roles_.hessian->evaluate(iterate_, values_, timing_);
-    if (!all_finite(hessian))
+    const std::optional<std::span<const Real>> hessian =
+        roles_.hessian->evaluate(iterate_, values_, timing_);
+    if (!hessian)
     {
         fail("the Hessian is not finite");
         return false;
     }
-    if (!factored(hessian))
+    if (!factored(*hessian))
     {
         fail("the KKT matrix has the wrong inertia");
         return false;

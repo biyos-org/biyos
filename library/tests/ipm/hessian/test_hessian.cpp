@@ -35,6 +35,7 @@ using biyos::test::Quadratic;
 using biyos::test::Row;
 using biyos::test::Spans;
 using biyos::test::spans;
+using biyos::test::top;
 
 using Reals = std::vector<Real>;
 
@@ -74,8 +75,15 @@ class ExactTest : public testing::Test
 TEST_F(ExactTest, Lagrangian)
 {
     exact.prepare(form);
-    const std::span<const Real> hessian = exact.evaluate(iterate, values, timing);
+    const std::span<const Real> hessian = exact.evaluate(iterate, values, timing).value();
     EXPECT_EQ(Reals(hessian.begin(), hessian.end()), (Reals{1.0, 1.0, 1.0}));
+}
+
+TEST_F(ExactTest, Overflow)
+{
+    exact.prepare(form);
+    iterate.lambda = {1e308};
+    EXPECT_FALSE(exact.evaluate(iterate, values, timing).has_value());
 }
 
 TEST_F(ExactTest, Timing)
@@ -84,6 +92,7 @@ TEST_F(ExactTest, Timing)
     TimingTree calls;
     exact.evaluate(iterate, values, {env.stream(), calls});
     EXPECT_EQ(spans(calls, TimingTree::kNone), (Spans{{"hessian", 1}}));
+    EXPECT_EQ(spans(calls, top(calls, "hessian")), (Spans{{"hessian", 1}}));
 }
 
 TEST_F(ExactTest, Unprepared)

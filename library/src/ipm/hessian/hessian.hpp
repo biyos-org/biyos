@@ -7,6 +7,7 @@
 #include "ipm/form/form.hpp"
 #include "ipm/form/iterate.hpp"
 
+#include <optional>
 #include <span>
 #include <string_view>
 #include <vector>
@@ -21,7 +22,9 @@ class Hessian : public Brick
     static constexpr Option kOption = Option::IpmHessian;
 
     void prepare(Form &form);
-    std::span<const Real> evaluate(const Iterate &iterate, const Values &values, Timing timing);
+    std::optional<std::span<const Real>> evaluate(const Iterate &iterate,
+                                                  const Values &values,
+                                                  Timing timing);
 
   private:
     virtual void do_evaluate(Form &form,
