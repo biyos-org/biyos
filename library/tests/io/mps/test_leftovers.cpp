@@ -1,3 +1,4 @@
+#include "temp.hpp"
 #include "writable.hpp"
 
 #include "core/env/env.hpp"
@@ -32,6 +33,7 @@ using biyos::write_file;
 using biyos::test::built;
 using biyos::test::Parts;
 using biyos::test::sample;
+using biyos::test::temp_path;
 using biyos::test::writable;
 
 namespace
@@ -49,14 +51,14 @@ std::vector<std::string> heard(const Model &model, const Settings &settings)
     const auto record = [&texts](const Event &event)
     { texts.push_back(event.module + " " + event.text); };
     env.events().add_hook(EventKind::Message, EventLevel::Warning, record);
-    const std::string path = testing::TempDir() + "biyos_left.mps";
+    const std::string path = temp_path("biyos_left.mps");
     write_file(env.stream(), model, settings, path, FileFormat::Mps);
     return texts;
 }
 
 std::string left(std::string_view part)
 {
-    return "io file '" + testing::TempDir() + "biyos_left.mps': free MPS leaves out " +
+    return "io file '" + temp_path("biyos_left.mps") + "': free MPS leaves out " +
            std::string(part);
 }
 
