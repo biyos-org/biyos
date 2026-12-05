@@ -1,7 +1,9 @@
+import threading
 import weakref
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from ctypes import byref, c_void_p
+from functools import partial
 from typing import TYPE_CHECKING, NoReturn
 
 from biyos import _capi
@@ -15,6 +17,7 @@ from biyos._env.event import Event, EventKind, EventLevel
 from biyos._env.hooks import Hooks, checked_hook
 from biyos._env.relay import Relay
 from biyos._env.values import Value
+from biyos._env.watch import watched
 from biyos._error import Error, check
 from biyos._factor import LinearSolver, checked_solver
 from biyos._versions import Versions, version_text
@@ -49,9 +52,10 @@ _GETTERS: dict[int, Callable[..., int]] = {
 }
 
 
-def _release(models: Handles, handle: c_void_p) -> int:
-    models.release()
-    status: int = lib.BIYOS_freeenv(handle)
+def _release(lock: threading.Lock, models: Handles, handle: c_void_p) -> int:
+    with lock:
+        models.release()
+        status: int = lib.BIYOS_freeenv(handle)
     return status
 
 
@@ -80,6 +84,7 @@ class Env:
         if status != _capi.OK:
             raise Error("cannot create the environment", status)
         self._handle = handle
+        self._lock = threading.Lock()
         self._models = Handles()
         self._owners: weakref.WeakValueDictionary[int, Model] = (
             weakref.WeakValueDictionary()
@@ -452,11 +457,19 @@ class Env:
         self._relay.finish(status, outer)
         check(self._handle, status, self._owners)
 
+    def _watched(self, function: Callable[..., int]) -> Callable[..., int]:
+        return partial(watched, self._request, function)
+
+    def _request(self) -> None:
+        with self._lock:
+            if self._free.alive:
+                lib.BIYOS_interrupt(self._handle)
+
     def _open(self) -> bool:
         return self._free.alive and not self._closing
 
     def _arm(self) -> None:
-        arguments = (self._models, self._handle)
+        arguments = (self._lock, self._models, self._handle)
         self._free = weakref.finalize(self, _release, *arguments)
 
     def _settle(self) -> None:
@@ -476,7 +489,7 @@ class Env:
         self._pending = False
         if self._free.detach() is None:
             return _capi.OK
-        status = _release(self._models, self._handle)
+        status = _release(self._lock, self._models, self._handle)
         if status == _capi.OK:
             self._hooks.clear()
             self._factors.clear()

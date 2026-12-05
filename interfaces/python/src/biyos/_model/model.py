@@ -554,7 +554,8 @@ class Model:
         model = cls.__new__(cls)
         model._start(env)
         with env._busy():
-            model._make(env._call, lib.BIYOS_readmdl, name, number)
+            reader = env._watched(lib.BIYOS_readmdl)
+            model._make(env._call, reader, name, number)
         model._hold()
         return model
 
@@ -589,7 +590,8 @@ class Model:
         """
         name = text("path", fspath(path))
         number = integer("fmt", fmt)
-        self._call(lib.BIYOS_writemdl, name, number)
+        writer = self._env._watched(lib.BIYOS_writemdl)
+        self._call(writer, name, number)
 
     @classmethod
     def readrepro(cls, env: Env, path: str | PathLike[str]) -> "Model":
@@ -639,7 +641,8 @@ class Model:
         model = cls.__new__(cls)
         model._start(env)
         with env._busy():
-            model._make(env._call, lib.BIYOS_readrepro, name)
+            reader = env._watched(lib.BIYOS_readrepro)
+            model._make(env._call, reader, name)
         model._hold()
         return model
 
@@ -671,7 +674,8 @@ class Model:
         BIYOS_writerepro
         """
         name = text("path", fspath(path))
-        self._call(lib.BIYOS_writerepro, name)
+        writer = self._env._watched(lib.BIYOS_writerepro)
+        self._call(writer, name)
 
     def setname(self, name: str) -> None:
         """Name the model.
