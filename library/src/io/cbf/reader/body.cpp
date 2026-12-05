@@ -69,7 +69,7 @@ Offset Body::integer(std::string_view field) const
 Index Body::count(std::string_view field) const
 {
     const Offset value = integer(field);
-    if (value < 0 || value > kMostIndex)
+    if (value < 0 || value > kLargestIndex)
     {
         bad_file(lines_, quote(field) + " is not a count");
     }

@@ -21,7 +21,7 @@ namespace
 
 Offset sum_values(Offset n) noexcept
 {
-    return n < 0 ? 0 : (std::min)(n, kMostOffset - 1) + 1;
+    return n < 0 ? 0 : (std::min)(n, kLargestOffset - 1) + 1;
 }
 
 std::span<const Real> taken(std::span<const Real> values, Offset n)

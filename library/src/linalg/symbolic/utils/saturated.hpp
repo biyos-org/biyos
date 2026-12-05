@@ -11,7 +11,7 @@ namespace biyos::linalg::symbolic
 
 constexpr Offset saturated_sum(Offset a, Offset b) noexcept
 {
-    return b > kMostOffset - a ? kMostOffset : a + b;
+    return b > kLargestOffset - a ? kLargestOffset : a + b;
 }
 
 template <typename T> T share_of(T value, Real ratio) noexcept

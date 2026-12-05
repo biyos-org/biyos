@@ -187,7 +187,7 @@ Index defined_of(const Lines &lines, const Rows &rows)
     const std::array<Index, kColumns> &common = rows[kCommon];
     const auto end = common.begin() + kWidths[kCommon];
     const Offset defined = std::accumulate(common.begin(), end, Offset{0});
-    if (defined > kMostIndex - rows[kSizes][0])
+    if (defined > kLargestIndex - rows[kSizes][0])
     {
         bad_file(lines, "the header counts more variables than a model holds");
     }
@@ -197,7 +197,7 @@ Index defined_of(const Lines &lines, const Rows &rows)
 void check_functions(const Lines &lines, const Rows &rows)
 {
     const std::array<Index, kColumns> &sizes = rows[kSizes];
-    if (Offset{sizes[1]} + sizes[2] + sizes[kLogical] > kMostIndex)
+    if (Offset{sizes[1]} + sizes[2] + sizes[kLogical] > kLargestIndex)
     {
         bad_file(lines, "the header counts more functions than a model holds");
     }
