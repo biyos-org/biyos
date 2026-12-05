@@ -80,6 +80,7 @@ class Engine
     void check(Index iteration);
     bool advanced();
     bool factored(std::span<const Real> hessian);
+    const linalg::Report &assemble(std::span<const Real> hessian, Delta delta);
     void target();
     void take_step();
     void fail(const std::string &text);
@@ -166,8 +167,7 @@ void Engine::check(Index iteration)
 
 bool Engine::advanced()
 {
-    const std::optional<std::span<const Real>> hessian =
-        roles_.hessian->evaluate(iterate_, values_, timing_);
+    const auto hessian = roles_.hessian->evaluate(iterate_, values_, timing_);
     if (!hessian)
     {
         fail("the Hessian is not finite");
@@ -193,8 +193,7 @@ bool Engine::factored(std::span<const Real> hessian)
 {
     const linalg::Inertia expected = roles_.kkt->expected();
     Delta delta = roles_.correction->first();
-    const linalg::Report *report =
-        &roles_.kkt->assemble(iterate_, values_, hessian, delta, timing_);
+    const linalg::Report *report = &assemble(hessian, delta);
     while (report->inertia != expected)
     {
         const std::optional<Delta> retried = roles_.correction->retry(*report, expected);
@@ -203,10 +202,15 @@ bool Engine::factored(std::span<const Real> hessian)
             return false;
         }
         delta = *retried;
-        report = &roles_.kkt->assemble(iterate_, values_, hessian, delta, timing_);
+        report = &assemble(hessian, delta);
     }
     progress_.delta = delta.w;
     return true;
+}
+
+const linalg::Report &Engine::assemble(std::span<const Real> hessian, Delta delta)
+{
+    return roles_.kkt->assemble(iterate_, values_, hessian, delta, timing_);
 }
 
 void Engine::target()
