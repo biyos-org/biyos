@@ -94,6 +94,8 @@ class StoppingTest : public Brick
     virtual Check check(const Record &record) const = 0;
 };
 
+Real threshold_of(Real scale, Band band) noexcept;
+bool exact(Band band) noexcept;
 Check unchecked(Kind kind) noexcept;
 Check scaled(Real value, Real scale, Band band) noexcept;
 Check scaled_by(Real value, Real floor, Multipliers multipliers, Band band) noexcept;

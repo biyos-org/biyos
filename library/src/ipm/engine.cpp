@@ -56,12 +56,6 @@ struct Roles
     std::unique_ptr<Globalization> globalization;
 };
 
-bool unreachable(const Lookup &lookup, const Blocks &blocks)
-{
-    const Band band = Tolerances(lookup).complementarity();
-    return blocks.size() > 0 && (std::min)(band.absolute, band.relative) <= 0.0;
-}
-
 Roles roles_of(const Registry &registry, const Lookup &lookup)
 {
     return {.solver = registry.select<LinearSolver>(lookup),
@@ -128,7 +122,7 @@ Engine::Engine(Form &form,
     roles_.kkt->prepare(form_, blocks_, *roles_.solver, timing_);
     roles_.barrier->prepare(blocks_);
     roles_.step->prepare(blocks_);
-    if (unreachable(lookup, blocks_))
+    if (blocks_.size() > 0 && stopping::exact(Tolerances(lookup).complementarity()))
     {
         warn(timing_.stream, "the complementarity tolerance is zero, so the solve ends on a limit");
     }

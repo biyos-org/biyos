@@ -97,10 +97,20 @@ Check unchecked(Kind kind) noexcept
             .threshold = kMissing};
 }
 
-Check scaled(Real value, Real scale, Band band) noexcept
+Real threshold_of(Real scale, Band band) noexcept
 {
     const Real relative = band.relative > 0.0 ? band.relative * scale : 0.0;
-    const Real threshold = (std::min)(relative, band.absolute);
+    return (std::min)(relative, band.absolute);
+}
+
+bool exact(Band band) noexcept
+{
+    return threshold_of(1.0, band) <= 0.0;
+}
+
+Check scaled(Real value, Real scale, Band band) noexcept
+{
+    const Real threshold = threshold_of(scale, band);
     const bool held = value >= 0.0 && value <= threshold;
     return {.name = {},
             .kind = Kind::Convergence,
