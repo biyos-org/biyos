@@ -544,6 +544,10 @@ class Model:
             When ``fmt`` is not a format, the file cannot be read, breaks
             a rule of its format or holds a part the reader does not handle.
 
+        Notes
+        -----
+        Ctrl-C during the call is described in ``Env.interrupt``.
+
         See Also
         --------
         BIYOS_readmdl
@@ -554,7 +558,8 @@ class Model:
         model = cls.__new__(cls)
         model._start(env)
         with env._busy():
-            model._make(env._call, lib.BIYOS_readmdl, name, number)
+            reader = env._watched(lib.BIYOS_readmdl)
+            model._make(env._call, reader, name, number)
         model._hold()
         return model
 
@@ -583,13 +588,18 @@ class Model:
             When ``fmt`` is not a format or is read only, the file cannot
             be written or the format cannot hold a part of the model.
 
+        Notes
+        -----
+        Ctrl-C during the call is described in ``Env.interrupt``.
+
         See Also
         --------
         BIYOS_writemdl
         """
         name = text("path", fspath(path))
         number = integer("fmt", fmt)
-        self._call(lib.BIYOS_writemdl, name, number)
+        writer = self._env._watched(lib.BIYOS_writemdl)
+        self._call(writer, name, number)
 
     @classmethod
     def readrepro(cls, env: Env, path: str | PathLike[str]) -> "Model":
@@ -630,6 +640,10 @@ class Model:
             gives an option a value it does not take, or holds a part the
             reader does not handle.
 
+        Notes
+        -----
+        Ctrl-C during the call is described in ``Env.interrupt``.
+
         See Also
         --------
         BIYOS_readrepro
@@ -639,7 +653,8 @@ class Model:
         model = cls.__new__(cls)
         model._start(env)
         with env._busy():
-            model._make(env._call, lib.BIYOS_readrepro, name)
+            reader = env._watched(lib.BIYOS_readrepro)
+            model._make(env._call, reader, name)
         model._hold()
         return model
 
@@ -666,12 +681,17 @@ class Model:
         Error
             When the file cannot be written or the model holds a callback.
 
+        Notes
+        -----
+        Ctrl-C during the call is described in ``Env.interrupt``.
+
         See Also
         --------
         BIYOS_writerepro
         """
         name = text("path", fspath(path))
-        self._call(lib.BIYOS_writerepro, name)
+        writer = self._env._watched(lib.BIYOS_writerepro)
+        self._call(writer, name)
 
     def setname(self, name: str) -> None:
         """Name the model.
