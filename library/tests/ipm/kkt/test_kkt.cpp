@@ -5,6 +5,7 @@
 #include "core/options/lookup.hpp"
 #include "core/timing/timer.hpp"
 #include "environment.hpp"
+#include "failure.hpp"
 #include "ipm/block/block.hpp"
 #include "ipm/block/blocks.hpp"
 #include "ipm/block/orthant.hpp"
@@ -72,6 +73,7 @@ using biyos::linalg::Report;
 using biyos::linalg::Tile;
 using biyos::test::Bound;
 using biyos::test::brick_name;
+using biyos::test::failure;
 using biyos::test::linalg_env;
 using biyos::test::Quadratic;
 using biyos::test::registered;
@@ -513,8 +515,10 @@ TEST_P(KktTest, Timing)
 
 TEST_P(KktTest, Unprepared)
 {
-    EXPECT_THROW(kkt.assemble(iterate, values, hessian, kMu, {}, timing), biyos::Error);
-    EXPECT_THROW(kkt.solve(residuals, direction, timing), biyos::Error);
+    EXPECT_EQ(failure([&] { kkt.assemble(iterate, values, hessian, kMu, {}, timing); }),
+              "internal error: kkt: assemble before prepare");
+    EXPECT_EQ(failure([&] { kkt.solve(residuals, direction, timing); }),
+              "internal error: kkt: solve before prepare");
 }
 
 INSTANTIATE_TEST_SUITE_P(Solvers,
