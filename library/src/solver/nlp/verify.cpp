@@ -56,13 +56,21 @@ Real gap(const Entry &entry, Real multiplier) noexcept
     return std::abs(multiplier);
 }
 
+bool equality(const Entry &entry) noexcept
+{
+    return identical(entry.lower, entry.upper);
+}
+
 void add_gaps(std::span<const Entry> entries,
               std::span<const Real> multipliers,
               std::vector<Real> &gaps)
 {
     for (std::size_t i = 0; i < entries.size(); ++i)
     {
-        gaps.push_back(gap(entries[i], multipliers[i]));
+        if (!equality(entries[i]))
+        {
+            gaps.push_back(gap(entries[i], multipliers[i]));
+        }
     }
 }
 
@@ -73,7 +81,7 @@ bool limited(const Entry &entry) noexcept
 
 bool inequality(const Entry &entry) noexcept
 {
-    return limited(entry) && !identical(entry.lower, entry.upper);
+    return limited(entry) && !equality(entry);
 }
 
 std::vector<Real> paired(std::span<const Entry> bounds,

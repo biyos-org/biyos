@@ -146,4 +146,14 @@ TEST_F(VerifyTest, Scale)
     EXPECT_DOUBLE_EQ(check_of(report, kStationarity).scale, total / 6.0 / kMultiplierCap);
 }
 
+TEST_F(VerifyTest, Equality)
+{
+    const Point point{.x = {1.5 + 1e-7, 0.0, 1.0, 0.5},
+                      .rows = {1e3, 1.5},
+                      .bounds = {0.0, 2.0, 1.5, 0.0}};
+    const Report report = verify(point);
+    EXPECT_EQ(check_of(report, biyos::stopping::kFeasibility).verdict, Verdict::Held);
+    EXPECT_EQ(check_of(report, kComplementarity).verdict, Verdict::Held);
+}
+
 }
