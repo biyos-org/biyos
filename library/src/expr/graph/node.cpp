@@ -2,6 +2,7 @@
 
 #include "core/env/error.hpp"
 #include "core/numbers.hpp"
+#include "core/numeric/limits.hpp"
 #include "core/text/text.hpp"
 
 #include <cmath>
@@ -18,8 +19,6 @@ namespace biyos
 
 namespace
 {
-
-constexpr Offset kMany = (std::numeric_limits<Offset>::max)();
 
 struct Shape
 {
@@ -51,9 +50,9 @@ std::optional<Shape> find_shape(Operator op) noexcept
     case Operator::Variable:
         return Shape{.payload = Payload::Variable, .least = 0, .most = 0};
     case Operator::Sum:
-        return Shape{.payload = Payload::Coefficients, .least = 1, .most = kMany};
+        return Shape{.payload = Payload::Coefficients, .least = 1, .most = kMostOffset};
     case Operator::Product:
-        return Shape{.payload = Payload::Constant, .least = 1, .most = kMany};
+        return Shape{.payload = Payload::Constant, .least = 1, .most = kMostOffset};
     case Operator::ConstantPower:
         return Shape{.payload = Payload::Constant, .least = 1, .most = 1};
     case Operator::SignPower:
@@ -93,13 +92,13 @@ std::optional<Shape> find_shape(Operator op) noexcept
         return Shape{.payload = Payload::None, .least = 2, .most = 2, .condition = true};
     case Operator::Max:
     case Operator::Min:
-        return Shape{.payload = Payload::None, .least = 1, .most = kMany};
+        return Shape{.payload = Payload::None, .least = 1, .most = kMostOffset};
     case Operator::And:
     case Operator::Or:
         return Shape{
             .payload = Payload::None,
             .least = 1,
-            .most = kMany,
+            .most = kMostOffset,
             .condition = true,
             .connective = true,
         };

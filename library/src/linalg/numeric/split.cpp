@@ -1,6 +1,7 @@
 #include "linalg/numeric/split.hpp"
 
 #include "core/numbers.hpp"
+#include "core/numeric/limits.hpp"
 #include "linalg/symbolic/assembly.hpp"
 #include "linalg/symbolic/forest.hpp"
 #include "linalg/symbolic/statistics.hpp"
@@ -8,7 +9,6 @@
 
 #include <algorithm>
 #include <cstddef>
-#include <limits>
 #include <span>
 #include <vector>
 
@@ -106,8 +106,7 @@ std::vector<Group> groups_of(std::span<const symbolic::Node> nodes,
 
 Offset limit_of(Offset grain, Offset total) noexcept
 {
-    constexpr Offset kMost = (std::numeric_limits<Offset>::max)();
-    const Offset room = grain > kMost / kRoom ? kMost : grain * kRoom;
+    const Offset room = grain > kMostOffset / kRoom ? kMostOffset : grain * kRoom;
     return (std::max)(room, total / kParts);
 }
 
