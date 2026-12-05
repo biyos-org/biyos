@@ -171,6 +171,8 @@ add_library(biyos_internal STATIC
     io/utils/records.cpp
     io/utils/refuse.cpp
     io/utils/report.cpp
+    ipm/barrier/barrier.cpp
+    ipm/barrier/monotone.cpp
     ipm/block/block.cpp
     ipm/block/blocks.cpp
     ipm/block/orthant.cpp
@@ -182,6 +184,8 @@ add_library(biyos_internal STATIC
     ipm/form/residuals.cpp
     ipm/kkt/augmented.cpp
     ipm/kkt/kkt.cpp
+    ipm/step/boundary.cpp
+    ipm/step/step.cpp
     linalg/bricks.cpp
     linalg/dense/inertia.cpp
     linalg/dense/interchange.cpp

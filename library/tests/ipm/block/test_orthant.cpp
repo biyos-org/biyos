@@ -14,7 +14,9 @@
 
 #include <gtest/gtest.h>
 
+#include <cmath>
 #include <cstddef>
+#include <limits>
 #include <span>
 #include <vector>
 
@@ -169,14 +171,31 @@ TEST_F(OrthantTest, Step)
 {
     const Reals u{1.0, 2.0, 0.75, 3.0};
     const Reals du{-0.5, 1.0, -0.25, 0.0};
-    const Real alpha = orthant.step(u, du);
+    const Real alpha = orthant.step(u, du, 1.0);
     EXPECT_EQ(alpha, 2.0);
     EXPECT_EQ(u[0] + alpha * du[0], 0.0);
     EXPECT_GT(u[2] + alpha * du[2], 0.0);
-    EXPECT_EQ(orthant.dual_step(u, du), 2.0);
+    EXPECT_EQ(orthant.dual_step(u, du, 1.0), 2.0);
     const Reals up{1.0, 0.0, 2.0, 0.5};
-    EXPECT_EQ(orthant.step(u, up), kInfinity);
-    EXPECT_EQ(orthant.dual_step(u, up), kInfinity);
+    EXPECT_EQ(orthant.step(u, up, 1.0), kInfinity);
+    EXPECT_EQ(orthant.dual_step(u, up, 1.0), kInfinity);
+}
+
+TEST_F(OrthantTest, Fraction)
+{
+    const Reals u{1.0, 2.0, 0.75, 3.0};
+    const Reals du{-0.5, 1.0, -0.5, 0.0};
+    EXPECT_EQ(orthant.step(u, du, 0.75), 1.125);
+    EXPECT_EQ(orthant.dual_step(u, du, 0.75), 1.125);
+    EXPECT_EQ(orthant.dual_step(u, du, 0.5), 0.75);
+}
+
+TEST_F(OrthantTest, Nan)
+{
+    const Real nan = std::numeric_limits<Real>::quiet_NaN();
+    const Reals u{1.0, 2.0, 0.75, 3.0};
+    EXPECT_TRUE(std::isnan(orthant.step(u, Reals{nan, -1.0, 0.0, 1.0}, 1.0)));
+    EXPECT_TRUE(std::isnan(orthant.dual_step(u, Reals{-1.0, 0.0, 1.0, nan}, 1.0)));
 }
 
 TEST_F(OrthantTest, Interior)
@@ -193,13 +212,13 @@ TEST_F(OrthantTest, Reset)
     const Reals u{1.0, 2.0, 4.0, 0.5};
     Reals w{1e6, 0.25, 1e-9, 2.0};
     const Real mu = 0.5;
-    const Real kappa = 10.0;
-    orthant.reset(u, mu, kappa, w);
+    const Real deviation = 10.0;
+    orthant.reset(u, mu, deviation, w);
     EXPECT_EQ(w, (Reals{5.0, 0.25, 0.0125, 2.0}));
     for (std::size_t k = 0; k < w.size(); ++k)
     {
-        EXPECT_LE(w[k], kappa * mu / u[k]);
-        EXPECT_GE(w[k], mu / (kappa * u[k]));
+        EXPECT_LE(w[k], deviation * mu / u[k]);
+        EXPECT_GE(w[k], mu / (deviation * u[k]));
     }
 }
 

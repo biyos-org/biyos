@@ -59,6 +59,8 @@ enum class Option
     IterationLimit = BIYOS_OPT_MAXITER,
     IpmKkt = BIYOS_OPT_IPMKKT,
     IpmCorrect = BIYOS_OPT_IPMCORRECT,
+    IpmBarrier = BIYOS_OPT_IPMBARRIER,
+    IpmStep = BIYOS_OPT_IPMSTEP,
 };
 
 enum class OptionKind

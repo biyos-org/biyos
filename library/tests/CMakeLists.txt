@@ -42,6 +42,7 @@ biyos_add_test(test_core
     core/memory/test_usage.cpp
     core/numeric/test_finite.cpp
     core/numeric/test_identical.cpp
+    core/numeric/test_lesser.cpp
     core/numeric/test_numbers.cpp
     core/options/test_flags.cpp
     core/options/test_options.cpp
@@ -212,15 +213,17 @@ target_include_directories(test_io PRIVATE io/cbf/utils io/mps/utils io/native/u
 target_link_libraries(test_io PRIVATE biyos_internal)
 
 biyos_add_test(test_ipm
+    ipm/barrier/test_barrier.cpp
     ipm/block/test_orthant.cpp
     ipm/correct/test_correct.cpp
     ipm/form/test_form.cpp
     ipm/form/test_iterate.cpp
     ipm/form/test_residuals.cpp
     ipm/kkt/test_kkt.cpp
+    ipm/step/test_step.cpp
     ipm/test_bricks.cpp
     ipm/utils/quadratic.cpp)
-target_include_directories(test_ipm PRIVATE ipm/utils linalg/utils utils)
+target_include_directories(test_ipm PRIVATE core/utils ipm/utils linalg/utils utils)
 target_link_libraries(test_ipm PRIVATE biyos_internal)
 
 biyos_add_test(test_linalg

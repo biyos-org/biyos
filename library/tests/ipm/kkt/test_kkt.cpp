@@ -5,6 +5,7 @@
 #include "core/options/lookup.hpp"
 #include "core/timing/timer.hpp"
 #include "environment.hpp"
+#include "failure.hpp"
 #include "ipm/block/block.hpp"
 #include "ipm/block/blocks.hpp"
 #include "ipm/block/orthant.hpp"
@@ -18,7 +19,9 @@
 #include "linalg/factor/factor.hpp"
 #include "linalg/refine/refine.hpp"
 #include "linalg/sparse/pattern.hpp"
+#include "pair.hpp"
 #include "quadratic.hpp"
+#include "spans.hpp"
 
 #include <gtest/gtest.h>
 
@@ -31,8 +34,6 @@
 #include <memory>
 #include <span>
 #include <string>
-#include <string_view>
-#include <utility>
 #include <vector>
 
 namespace
@@ -72,10 +73,15 @@ using biyos::linalg::Report;
 using biyos::linalg::Tile;
 using biyos::test::Bound;
 using biyos::test::brick_name;
+using biyos::test::failure;
 using biyos::test::linalg_env;
+using biyos::test::Pair;
 using biyos::test::Quadratic;
 using biyos::test::registered;
 using biyos::test::Row;
+using biyos::test::Spans;
+using biyos::test::spans;
+using biyos::test::top;
 
 using Reals = std::vector<Real>;
 using Span = std::span<const Real>;
@@ -105,40 +111,6 @@ Quadratic convex()
         quadratic{2.0, 1.0, 0.0, 0.0, 1.0, 3.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0};
     return {{.linear = {1.0, -2.0, 0.0, 0.5}, .quadratic = quadratic}, variables, rows};
 }
-
-class Pair final : public Block
-{
-  public:
-    Pair(std::vector<Index> columns, Reals signs)
-        : Block({.columns = std::move(columns), .signs = std::move(signs), .offsets = {0.0, 0.0}},
-                Pattern(2, {0, 2, 3}, {0, 1, 1}))
-    {
-    }
-
-    Index degree() const noexcept override { return 2; }
-    bool interior(Span) const noexcept override { return true; }
-    bool dual_interior(Span) const noexcept override { return true; }
-    Real step(Span, Span) const noexcept override { return kInfinity; }
-    Real dual_step(Span, Span) const noexcept override { return kInfinity; }
-    Real complementarity(Span, Span) const noexcept override { return 0.0; }
-    void gaps(Span u, Span w, Real mu, std::span<Real> out) const noexcept override
-    {
-        out[0] = u[0] * w[0] - mu;
-        out[1] = u[1] * w[1] - 2.0 * mu;
-    }
-    void scale(Span, Span, std::span<Real> values) const noexcept override
-    {
-        std::ranges::copy(kSigma, values.begin());
-    }
-    void right_side(Span u, Span w, Real mu, std::span<Real> out) const noexcept override
-    {
-        out[0] = w[0] - mu * u[1];
-        out[1] = w[1] + mu * u[0];
-    }
-    void reset(Span, Real, Real, std::span<Real>) const noexcept override {}
-
-    static constexpr std::array kSigma{2.0, 0.5, 1.0};
-};
 
 class Spy final : public LinearSolver
 {
@@ -353,34 +325,6 @@ void KktTest::expect_pair(Index k) const
     equations.expect_small();
 }
 
-using Spans = std::vector<std::pair<std::string_view, std::int64_t>>;
-
-Spans spans(const TimingTree &tree, std::size_t parent)
-{
-    Spans found;
-    for (const TimingTree::Node &node : tree.nodes())
-    {
-        if (node.parent == parent)
-        {
-            found.emplace_back(node.name, node.count);
-        }
-    }
-    return found;
-}
-
-std::size_t top(const TimingTree &tree, std::string_view name)
-{
-    const std::span<const TimingTree::Node> nodes = tree.nodes();
-    for (std::size_t k = 0; k < nodes.size(); ++k)
-    {
-        if (nodes[k].parent == TimingTree::kNone && nodes[k].name == name)
-        {
-            return k;
-        }
-    }
-    return TimingTree::kNone;
-}
-
 }
 
 TEST_P(KktTest, Newton)
@@ -513,8 +457,10 @@ TEST_P(KktTest, Timing)
 
 TEST_P(KktTest, Unprepared)
 {
-    EXPECT_THROW(kkt.assemble(iterate, values, hessian, kMu, {}, timing), biyos::Error);
-    EXPECT_THROW(kkt.solve(residuals, direction, timing), biyos::Error);
+    EXPECT_EQ(failure([&] { kkt.assemble(iterate, values, hessian, kMu, {}, timing); }),
+              "internal error: kkt: assemble before prepare");
+    EXPECT_EQ(failure([&] { kkt.solve(residuals, direction, timing); }),
+              "internal error: kkt: solve before prepare");
 }
 
 INSTANTIATE_TEST_SUITE_P(Solvers,

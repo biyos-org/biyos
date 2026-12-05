@@ -56,8 +56,12 @@ class Block
     virtual Index degree() const noexcept = 0;
     virtual bool interior(std::span<const Real> u) const noexcept = 0;
     virtual bool dual_interior(std::span<const Real> w) const noexcept = 0;
-    virtual Real step(std::span<const Real> u, std::span<const Real> du) const noexcept = 0;
-    virtual Real dual_step(std::span<const Real> w, std::span<const Real> dw) const noexcept = 0;
+    virtual Real step(std::span<const Real> u,
+                      std::span<const Real> du,
+                      Real fraction) const noexcept = 0;
+    virtual Real dual_step(std::span<const Real> w,
+                           std::span<const Real> dw,
+                           Real fraction) const noexcept = 0;
     virtual Real complementarity(std::span<const Real> u,
                                  std::span<const Real> w) const noexcept = 0;
     virtual void gaps(std::span<const Real> u,
@@ -73,7 +77,7 @@ class Block
                             std::span<Real> out) const noexcept = 0;
     virtual void reset(std::span<const Real> u,
                        Real mu,
-                       Real kappa,
+                       Real deviation,
                        std::span<Real> w) const noexcept = 0;
 
   private:

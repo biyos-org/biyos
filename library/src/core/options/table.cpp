@@ -330,10 +330,26 @@ constexpr std::array kTable{
         .doc = "The regularisation of the interior point Newton system: fixed.",
         .versions = {.since = {0, 1, 0}},
     },
+    OptionSpec{
+        .id = Option::IpmBarrier,
+        .name = "ipm_barrier",
+        .scope = Scope::Model,
+        .rule = StringRule{.default_value = "monotone"},
+        .doc = "The barrier parameter update of an interior point method: monotone.",
+        .versions = {.since = {0, 1, 0}},
+    },
+    OptionSpec{
+        .id = Option::IpmStep,
+        .name = "ipm_step",
+        .scope = Scope::Model,
+        .rule = StringRule{.default_value = "boundary"},
+        .doc = "The step length rule of an interior point method: boundary.",
+        .versions = {.since = {0, 1, 0}},
+    },
 };
 
 static_assert(well_formed(kTable, kProject));
-static_assert(kTable.size() == static_cast<std::size_t>(Option::IpmCorrect));
+static_assert(kTable.size() == static_cast<std::size_t>(Option::IpmStep));
 
 }
 

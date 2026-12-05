@@ -2,6 +2,7 @@
 
 #include "core/numbers.hpp"
 #include "core/numeric/finite.hpp"
+#include "core/numeric/limits.hpp"
 #include "core/numeric/thresholds.hpp"
 #include "core/options/lookup.hpp"
 #include "core/options/options.hpp"
@@ -124,6 +125,11 @@ Real Tolerances::allowance(Real bound, Band own) const noexcept
 Real Tolerances::scale_of(Real bound) noexcept
 {
     return bounded(bound) ? (std::max)(1.0, std::abs(bound)) : 1.0;
+}
+
+Real Tolerances::barrier_floor(Real floor) noexcept
+{
+    return (std::max)(kEpsilon, floor);
 }
 
 bool Tolerances::is_integral(Real x) const noexcept

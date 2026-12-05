@@ -1,7 +1,9 @@
 #include "core/env/env.hpp"
 #include "core/options/lookup.hpp"
+#include "ipm/barrier/barrier.hpp"
 #include "ipm/correct/correct.hpp"
 #include "ipm/kkt/kkt.hpp"
+#include "ipm/step/step.hpp"
 #include "solver/bricks.hpp"
 
 #include <gtest/gtest.h>
@@ -11,8 +13,10 @@ namespace
 
 using biyos::Env;
 using biyos::Lookup;
+using biyos::ipm::Barrier;
 using biyos::ipm::Correction;
 using biyos::ipm::Kkt;
+using biyos::ipm::Step;
 
 class BrickTest : public testing::Test
 {
@@ -35,8 +39,20 @@ TEST_F(BrickTest, Correction)
     EXPECT_NE(env.registry().make<Correction>("fixed", lookup), nullptr);
 }
 
+TEST_F(BrickTest, Barrier)
+{
+    EXPECT_NE(env.registry().make<Barrier>("monotone", lookup), nullptr);
+}
+
+TEST_F(BrickTest, Step)
+{
+    EXPECT_NE(env.registry().make<Step>("boundary", lookup), nullptr);
+}
+
 TEST_F(BrickTest, Selected)
 {
     EXPECT_NE(env.registry().select<Kkt>(lookup), nullptr);
     EXPECT_NE(env.registry().select<Correction>(lookup), nullptr);
+    EXPECT_NE(env.registry().select<Barrier>(lookup), nullptr);
+    EXPECT_NE(env.registry().select<Step>(lookup), nullptr);
 }

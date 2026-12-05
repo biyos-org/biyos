@@ -5,12 +5,15 @@
 #include "core/options/lookup.hpp"
 #include "core/timing/timer.hpp"
 #include "environment.hpp"
+#include "ipm/barrier/barrier.hpp"
+#include "ipm/barrier/monotone.hpp"
 #include "ipm/block/blocks.hpp"
 #include "ipm/correct/fixed.hpp"
 #include "ipm/form/form.hpp"
 #include "ipm/form/iterate.hpp"
 #include "ipm/form/residuals.hpp"
 #include "ipm/kkt/augmented.hpp"
+#include "ipm/step/boundary.hpp"
 #include "linalg/factor/factor.hpp"
 #include "linalg/refine/refine.hpp"
 #include "quadratic.hpp"
@@ -34,12 +37,15 @@ using biyos::TimingTree;
 using biyos::to_size;
 using biyos::ipm::Augmented;
 using biyos::ipm::Blocks;
+using biyos::ipm::Boundary;
 using biyos::ipm::Fixed;
 using biyos::ipm::Form;
 using biyos::ipm::Iterate;
 using biyos::ipm::measure;
+using biyos::ipm::Monotone;
 using biyos::ipm::Recorder;
 using biyos::ipm::Residuals;
+using biyos::ipm::Subproblem;
 using biyos::ipm::Values;
 using biyos::linalg::LinearSolver;
 using biyos::linalg::Refining;
@@ -149,4 +155,51 @@ TEST(AllocationTest, Kkt)
         kkt.solve(pass.residuals, direction, timing);
         EXPECT_EQ(allocations(), first);
     }
+}
+
+TEST(AllocationTest, Step)
+{
+    Env env;
+    TimingTree tree;
+    const Timing timing{env.stream(), tree};
+    Quadratic quadratic = problem();
+    Form form = Form::build(quadratic, Lookup(env.options()), timing);
+    Pass pass(form);
+    pass.iterate.x.assign(pass.iterate.x.size(), 0.5);
+    pass.iterate.s.assign(pass.iterate.s.size(), 0.5);
+    pass.iterate.w.assign(pass.iterate.w.size(), 1.0);
+    Iterate direction(form.counts(), pass.blocks.size());
+    direction.x.assign(direction.x.size(), -1.0);
+    direction.w.assign(direction.w.size(), -1.0);
+    Boundary step;
+    step.prepare(pass.blocks);
+    step.lengths(pass.iterate, direction, 0.1, timing);
+    step.reset(pass.iterate, 0.1, timing);
+    const std::size_t first = allocations();
+    step.lengths(pass.iterate, direction, 0.01, timing);
+    step.reset(pass.iterate, 0.01, timing);
+    EXPECT_EQ(allocations(), first);
+}
+
+TEST(AllocationTest, Barrier)
+{
+    Env env;
+    TimingTree tree;
+    const Timing timing{env.stream(), tree};
+    Quadratic quadratic = problem();
+    Form form = Form::build(quadratic, Lookup(env.options()), timing);
+    const Blocks blocks(form);
+    const std::vector<Real> u(to_size(blocks.size()), 1.0);
+    const std::vector<Real> w(to_size(blocks.size()), 0.011);
+    const Subproblem subproblem{.u = u,
+                                .w = w,
+                                .infeasibility = 0.0,
+                                .scale = 1.0,
+                                .threshold = 1e-6};
+    Monotone barrier;
+    barrier.prepare(blocks);
+    barrier.update(barrier.start(), subproblem, timing);
+    const std::size_t first = allocations();
+    EXPECT_LT(barrier.update(barrier.start(), subproblem, timing), barrier.start());
+    EXPECT_EQ(allocations(), first);
 }

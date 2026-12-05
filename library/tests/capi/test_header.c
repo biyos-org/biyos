@@ -100,7 +100,8 @@ extern char flag_quasidefinite[BIYOS_LDLFLG_QUASIDEF == 16 ? 1 : -1];
     BIYOS_OPT_LAREFINERATIO != 25 || BIYOS_OPT_LAREFINECAP != 26 || BIYOS_OPT_FD != 27 ||          \
     BIYOS_OPT_FDNOISE != 28 || BIYOS_OPT_STOPPING != 29 || BIYOS_OPT_STATTOLABS != 30 ||           \
     BIYOS_OPT_STATTOLREL != 31 || BIYOS_OPT_COMPLTOLABS != 32 || BIYOS_OPT_COMPLTOLREL != 33 ||    \
-    BIYOS_OPT_MAXITER != 34 || BIYOS_OPT_IPMKKT != 35 || BIYOS_OPT_IPMCORRECT != 36
+    BIYOS_OPT_MAXITER != 34 || BIYOS_OPT_IPMKKT != 35 || BIYOS_OPT_IPMCORRECT != 36 ||             \
+    BIYOS_OPT_IPMBARRIER != 37 || BIYOS_OPT_IPMSTEP != 38
 #error "a public option id changed"
 #endif
 #if BIYOS_OPTKND_BOOL != 1 || BIYOS_OPTKND_INT != 2 || BIYOS_OPTKND_DBL != 3 ||                    \
