@@ -12,13 +12,13 @@
 namespace biyos::bench
 {
 
-namespace
-{
-
 std::pair<Index, Index> place_of(const Entry &entry) noexcept
 {
     return {entry.column, entry.row};
 }
+
+namespace
+{
 
 bool same_place(const Entry &a, const Entry &b) noexcept
 {

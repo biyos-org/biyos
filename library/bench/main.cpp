@@ -4,12 +4,14 @@
 #include "front.hpp"
 #include "io/utils/lines.hpp"
 #include "linalg/bricks.hpp"
+#include "market.hpp"
 #include "phases.hpp"
 #include "systems.hpp"
 #include "utils/integer.hpp"
 #include "utils/spec.hpp"
 
 #include <exception>
+#include <fstream>
 #include <iostream>
 #include <optional>
 #include <span>
@@ -28,9 +30,11 @@ using biyos::bench::integer_of;
 using biyos::bench::kError;
 using biyos::bench::kkt;
 using biyos::bench::kSolved;
+using biyos::bench::read_market;
 using biyos::bench::Shape;
 using biyos::bench::Spec;
 using biyos::bench::spec_of;
+using biyos::bench::System;
 using biyos::bench::time_front;
 using biyos::bench::time_phases;
 
@@ -96,6 +100,16 @@ void set_option(Env &env, std::string_view argument)
     }
 }
 
+System read_file(const std::string &path)
+{
+    std::ifstream input(path);
+    if (!input)
+    {
+        throw Error(ErrorKind::FileAccess, "file '" + path + "'", "cannot be opened");
+    }
+    return {.matrix = read_market(input, path), .inertia = std::nullopt};
+}
+
 int time_spec(Env &env, const Spec &spec)
 {
     switch (spec.shape)
@@ -127,11 +141,11 @@ int run(std::span<char *const> arguments)
     }
     const std::string source = arguments.back();
     const std::optional<Spec> spec = spec_of(source);
-    if (!spec)
+    if (spec)
     {
-        throw Error(ErrorKind::InvalidArgument, "source '" + source + "'", "is not a spec");
+        return time_spec(env, *spec);
     }
-    return time_spec(env, *spec);
+    return time_phases(env, read_file(source), std::cout);
 }
 
 }

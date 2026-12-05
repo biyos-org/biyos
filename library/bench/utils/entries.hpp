@@ -4,6 +4,7 @@
 #include "linalg/sparse/matrix.hpp"
 
 #include <limits>
+#include <utility>
 #include <vector>
 
 namespace biyos::bench
@@ -17,6 +18,8 @@ struct Entry
     Index column;
     Real value;
 };
+
+std::pair<Index, Index> place_of(const Entry &entry) noexcept;
 
 linalg::Matrix assembled(Index size, std::vector<Entry> entries);
 

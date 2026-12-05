@@ -1,6 +1,7 @@
 add_executable(linalg
     front.cpp
     main.cpp
+    market.cpp
     phases.cpp
     systems.cpp
     utils/entries.cpp
@@ -22,5 +23,36 @@ biyos_add_bench(threads la_ldl=multifrontal threads=2 cube:4:20)
 biyos_add_bench(front front:40:20)
 biyos_add_bench(spec grid:x:2)
 biyos_add_bench(crowded grid:2:3)
-set_tests_properties(bench.spec bench.crowded PROPERTIES WILL_FAIL TRUE)
+biyos_add_bench(missing missing.mtx)
+set_tests_properties(bench.spec bench.crowded bench.missing PROPERTIES WILL_FAIL TRUE)
 
+file(WRITE ${CMAKE_CURRENT_BINARY_DIR}/small.mtx
+    "%%MatrixMarket matrix coordinate real symmetric\n"
+    "% comment\n"
+    "3 3 4\n"
+    "1 1 1\n"
+    "2 1 1.5\n"
+    "2 2 4\n"
+    "3 3 -1.5e0\n")
+biyos_add_bench(market ${CMAKE_CURRENT_BINARY_DIR}/small.mtx)
+set_tests_properties(bench.market PROPERTIES
+    PASS_REGULAR_EXPRESSION "nonzeros 4\n.*positive 2\nnegative 1\nzero 0\n")
+
+file(WRITE ${CMAKE_CURRENT_BINARY_DIR}/upper.mtx
+    "%%MatrixMarket matrix coordinate real symmetric\n"
+    "2 2 2\n"
+    "1 1 1\n"
+    "1 2 1\n")
+biyos_add_bench(upper ${CMAKE_CURRENT_BINARY_DIR}/upper.mtx)
+set_tests_properties(bench.upper PROPERTIES
+    PASS_REGULAR_EXPRESSION "line 4: has an entry above the diagonal")
+
+file(WRITE ${CMAKE_CURRENT_BINARY_DIR}/repeat.mtx
+    "%%MatrixMarket matrix coordinate real symmetric\n"
+    "2 2 3\n"
+    "2 1 1\n"
+    "1 1 1\n"
+    "2 1 1\n")
+biyos_add_bench(repeat ${CMAKE_CURRENT_BINARY_DIR}/repeat.mtx)
+set_tests_properties(bench.repeat PROPERTIES
+    PASS_REGULAR_EXPRESSION "line 5: repeats the entry of line 3")
