@@ -72,6 +72,19 @@ const Check *limit_of(std::span<const Check> checks) noexcept
     return held == checks.end() ? nullptr : &*held;
 }
 
+void conclude(Report &report) noexcept
+{
+    if (converged(report.checks))
+    {
+        report.status = TerminationStatus::LocallySolved;
+        report.claim = Claim::Local;
+        return;
+    }
+    const Check *limit = limit_of(report.checks);
+    report.status = limit == nullptr ? TerminationStatus::NotSolved : limit->status;
+    report.claim = Claim::None;
+}
+
 Real magnitude(std::span<const Real> values) noexcept
 {
     Real total = 0.0;
@@ -139,6 +152,23 @@ const Check &check_of(const Report &report, std::string_view name)
     return *found;
 }
 
+Report merged(Report recheck, const Report &engine)
+{
+    for (Check &check : recheck.checks)
+    {
+        if (check.kind == Kind::Limit)
+        {
+            check = check_of(engine, check.name);
+        }
+    }
+    conclude(recheck);
+    if (recheck.claim == Claim::None && engine.status == TerminationStatus::NumericalTrouble)
+    {
+        recheck.status = TerminationStatus::NumericalTrouble;
+    }
+    return recheck;
+}
+
 Policy::Policy(const Registry &registry, const Lookup &lookup)
     : names_(preset_of(lookup.get_enum<Stopping>(Option::Stopping)))
 {
@@ -158,21 +188,8 @@ const Report &Policy::decide(const Record &record, Timing timing)
         report_.checks[i] = tests_[i]->check(record);
         report_.checks[i].name = names_[i];
     }
-    conclude();
+    conclude(report_);
     return report_;
-}
-
-void Policy::conclude() noexcept
-{
-    if (converged(report_.checks))
-    {
-        report_.status = TerminationStatus::LocallySolved;
-        report_.claim = Claim::Local;
-        return;
-    }
-    const Check *limit = limit_of(report_.checks);
-    report_.status = limit == nullptr ? TerminationStatus::NotSolved : limit->status;
-    report_.claim = Claim::None;
 }
 
 }

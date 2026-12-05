@@ -99,6 +99,7 @@ Check unchecked(Kind kind) noexcept;
 Check scaled(Real value, Real scale, Band band) noexcept;
 Check scaled_by(Real value, Real floor, Multipliers multipliers, Band band) noexcept;
 const Check &check_of(const Report &report, std::string_view name);
+Report merged(Report recheck, const Report &engine);
 
 class Policy
 {
@@ -108,8 +109,6 @@ class Policy
     const Report &decide(const Record &record, Timing timing);
 
   private:
-    void conclude() noexcept;
-
     std::span<const std::string_view> names_;
     std::vector<std::unique_ptr<StoppingTest>> tests_;
     Report report_;

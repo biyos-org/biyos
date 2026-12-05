@@ -27,9 +27,7 @@ namespace biyos::solver
 namespace
 {
 
-using stopping::Check;
 using stopping::check_of;
-using stopping::Kind;
 using stopping::Report;
 using stopping::Verdict;
 
@@ -77,42 +75,18 @@ ResultStatus dual_of(const Report &report)
     return ResultStatus::Unknown;
 }
 
-TerminationStatus termination_of(const Report &verified, const Report &engine) noexcept
-{
-    if (verified.claim == Claim::Local)
-    {
-        return TerminationStatus::LocallySolved;
-    }
-    if (engine.status == TerminationStatus::LocallySolved)
-    {
-        return TerminationStatus::NotSolved;
-    }
-    return engine.status;
-}
-
-Report merged(Report verified, const Report &engine)
-{
-    for (Check &check : verified.checks)
-    {
-        if (check.kind == Kind::Limit)
-        {
-            check = check_of(engine, check.name);
-        }
-    }
-    verified.status = termination_of(verified, engine);
-    return verified;
-}
-
 Result result_of(Point point, const Verified &verified, const Report &engine)
 {
-    const Report &report = verified.report;
-    return {.termination = termination_of(report, engine),
-            .primal = status_of(check_of(report, stopping::kFeasibility).verdict),
-            .dual = dual_of(report),
+    Report report = stopping::merged(verified.report, engine);
+    const ResultStatus primal = status_of(check_of(report, stopping::kFeasibility).verdict);
+    const ResultStatus dual = dual_of(report);
+    return {.termination = report.status,
+            .primal = primal,
+            .dual = dual,
             .claim = report.claim,
             .objective = verified.objective,
             .point = std::move(point),
-            .report = merged(report, engine)};
+            .report = std::move(report)};
 }
 
 nlp::Problem adapt(Session &session, const Lookup &lookup, Timing timing)
