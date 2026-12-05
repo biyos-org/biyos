@@ -298,6 +298,92 @@ The writer refuses with `BIYOS_ERR_UNSUPPORTED`, naming the first record in the 
 
 Left out with a warning, as for MPS: the tolerances of variables and constraints, the tolerances and the priority of each objective, and the model's options. Also with a warning: the binary variables written as integers, and the names.
 
+## CBF {#sec-cbf}
+
+`BIYOS_FILEFMT_CBF` reads the Conic Benchmark Format, version 3, by the rules of its manual [@friberg2018], the format of the CBLIB library [@friberg2016]. Its semidefinite parts are refused. Where the manual says nothing, biyos sets its own rule ([Choices](#sec-cbf-choices)). The writer writes version 3 ([Writing](#sec-cbf-writing)).
+
+### Lines
+
+A file is a sequence of blocks: a keyword alone on its line, then the lines of its data. Fields are separated by white space, and leading and trailing white space is ignored. A line whose first byte is `#` is a comment. Comments and empty lines may only come between blocks. Numbers are decimal or exponential.
+
+### Keywords
+
+`VER` comes first. Then come the tables of parametric cones, then the structure of the problem, then its data. Each keyword appears at most once, `INT` after `VAR`, and `CON` after `VAR`. `VER` and `OBJSENSE` are required.
+
+| Keyword | Read as |
+|---|---|
+| `VER` | The version. Versions 1 to 3 are read; a later one is refused with `BIYOS_ERR_UNSUPPORTED`. |
+| `POWCONES`, `POW*CONES` | The parameter tables of the domains `@k:POW` and `@k:POW*`: the number of tables and of parameters, then each table as its size and its values, one a line. Each value is positive. |
+| `OBJSENSE` | `MIN` or `MAX`, the sense of the objective. |
+| `VAR` | The variables: their number and the number of domains, then one line for each domain with its name and its size. |
+| `INT` | The variables of kind integer, which keep the bounds of their domain. |
+| `CON` | The rows $a_i^T x + b_i$, in the form of `VAR`. |
+| `OBJACOORD`, `OBJBCOORD` | The linear terms and the constant of the objective. |
+| `ACOORD`, `BCOORD` | The coefficients $a_{ij}$ and the constants $b_i$ of the rows. |
+| `CHANGE` | The end of the model. The instances that follow it are skipped with an info event. |
+| `PSDVAR`, `PSDCON`, `OBJFCOORD`, `FCOORD`, `HCOORD`, `DCOORD` | Refused with `BIYOS_ERR_UNSUPPORTED`. |
+
+### Domains
+
+Each domain of `VAR` holds the variables it lists, and each domain of `CON` the rows it lists, in order.
+
+| Domain | On variables | On rows |
+|---|---|---|
+| `F` | No bounds. | A constraint with no bounds. |
+| `L+` | Lower bound 0. | A constraint with lower bound 0. |
+| `L-` | Upper bound 0. | A constraint with upper bound 0. |
+| `L=` | Bounds 0 and 0. | A constraint with bounds 0 and 0. |
+| `Q`, `QR` | A second-order or rotated second-order cone. | The same cone over the rows. |
+| `EXP`, `EXP*` | An exponential or dual exponential cone. | The same cone over the rows. |
+| `@k:POW`, `@k:POW*` | A power or dual power cone, its weights the table $k$ of `POWCONES` or `POW*CONES`. | The same cone over the rows. |
+
+The variables of a cone domain have no bounds. The cones follow the member order of the manual, as `BIYOS_CONEKND_` states them.
+
+The model holds one function for each row, in order, then the objective's function, then one function $x_j$ for each variable of a cone domain, in the order of `VAR`. A cone on variables is a cone over those functions. The constraints follow the rows. The cones on variables come first, in the order of `VAR`, then the cones on rows. The model has one objective, with the sense of `OBJSENSE`.
+
+### Choices {#sec-cbf-choices}
+
+| Case | biyos's rule |
+|---|---|
+| Versions 1 and 2 | Read by the rules of version 3, which adds the parametric cones and the power cone to version 2, and the exponential cone as well to version 1. |
+| `CHANGE` | The manual allows it to be read as the end of the file. |
+| A comment or an empty line inside a block | Refused, as the manual allows them between blocks alone. |
+| A keyword inside a block | Refused, as the block is shorter than its header says. |
+| A repeated coordinate | Refused, naming its second line. |
+| A domain of size 0 | Refused. |
+| A variable listed twice in `INT` | Refused. |
+| A line longer than 512 bytes | Read. The manual's limit is not checked. |
+| An integer with a leading `+` | Read, as C reads a decimal integer. |
+| A coefficient of 0 | Kept as a term of the function. |
+| Names | CBF holds none. |
+
+### Writing {#sec-cbf-writing}
+
+`BIYOS_FILEFMT_CBF` writes version 3, with no comments. A model read from CBF reads back the same, every number bit for bit, when no cone on rows is written as a cone on variables, which happens to a cone over rows that are each one variable with coefficient 1 and constant 0, the variables consecutive and free. Any other model reads back with the changes the table gives, which `BIYOS_cmpmdl` and `Model.same` detect.
+
+| Part | Written as |
+|---|---|
+| Blocks | `VER`, `POWCONES` and `POW*CONES` when a cone uses them, `OBJSENSE`, `VAR`, `INT`, `CON`, `OBJACOORD`, `OBJBCOORD`, `ACOORD`, `BCOORD`, each block but `VER` and `OBJSENSE` only when it holds something. |
+| Objective | The sense in `OBJSENSE`, its terms in `OBJACOORD` and its constant in `OBJBCOORD`. A model with no objective is written with `MIN` and reads back with an objective of 0. |
+| Cones on variables | A cone whose members are each one variable with coefficient 1 and constant 0, the variables consecutive, increasing, free, continuous or integer and in no other such cone, is a domain of `VAR` over them. |
+| Variables | Every other variable is in a domain of `VAR` from its bounds: `L=` when both are 0, `L+` when the lower is 0, `L-` when the upper is 0, else `F`. Each finite bound other than 0 is a row of `CON` on the variable alone, `L+` with constant $-l$ or `L-` with constant $-u$, or one row `L=` with constant $-l$ when the bounds are equal. These rows come after all others and read back as constraints. |
+| Constraints | A row for each finite bound, its constant $c - l$ in `L+` or $c - u$ in `L-`, or one row `L=` with $c - l$ when the bounds are equal, or one row `F` when both are infinite. A constraint with two finite bounds reads back as two. |
+| Cones on rows | Every other cone is a domain of `CON` over one row for each member, with its constant. A nonnegative cone is rows `L+` and reads back as constraints. |
+| Order of rows | The rows of each constraint or cone come in the order of the first function they hold. Adjacent rows of one linear domain share it. |
+| Power tables | One table for each distinct list of weights, in the order the cones are written. |
+| Kinds | `INT` lists the variables of kind integer and binary. A binary variable reads back as an integer one, its bounds as rows. |
+| Functions | A function several records use is written once for each, and reads back as that many functions. A function no record uses is left out, with an info event from module `io`, with the field `file`, naming it. |
+
+The writer refuses with `BIYOS_ERR_UNSUPPORTED`, naming the first record in the way:
+
+- a second objective, or a weight other than 1 on the only one;
+- quadratic terms, an expression, a callback, an indicator, a special ordered set or a complement;
+- a semi-continuous or semi-integer variable;
+- a semidefinite cone;
+- a constraint bound that overflows once it moves into the constant, or whose difference with the constant is not exact.
+
+Left out with a warning, as for MPS: the tolerances of variables and constraints, the tolerances and the priority of the objective, and the model's options. Also with a warning: the binary variables written as integers, and the names.
+
 ## Native {#sec-native}
 
 `BIYOS_FILEFMT_BYS` is biyos's own format. It holds every part of a model but its callbacks and its options, and the reader reads a written file back to the same model, every number bit for bit.
