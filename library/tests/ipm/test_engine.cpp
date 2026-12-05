@@ -94,6 +94,7 @@ using biyos::linalg::Columns;
 using biyos::linalg::Inertia;
 using biyos::linalg::LinearSolver;
 using biyos::linalg::Pattern;
+using biyos::linalg::Report;
 using biyos::stopping::Check;
 using biyos::stopping::check_of;
 using biyos::stopping::kComplementarity;
@@ -232,13 +233,13 @@ class Retry final : public Correction
     static constexpr Real kShift = 3.0;
 
     Delta first() const noexcept override { return {}; }
-    std::optional<Delta> retry(const biyos::linalg::Report &, const Inertia &) noexcept override;
+    std::optional<Delta> retry(const Report &, const Inertia &) noexcept override;
 
   private:
     bool retried_ = false;
 };
 
-std::optional<Delta> Retry::retry(const biyos::linalg::Report &, const Inertia &) noexcept
+std::optional<Delta> Retry::retry(const Report &, const Inertia &) noexcept
 {
     if (retried_)
     {
