@@ -19,6 +19,7 @@
 #include "linalg/factor/factor.hpp"
 #include "linalg/refine/refine.hpp"
 #include "linalg/sparse/pattern.hpp"
+#include "pair.hpp"
 #include "quadratic.hpp"
 
 #include <gtest/gtest.h>
@@ -75,6 +76,7 @@ using biyos::test::Bound;
 using biyos::test::brick_name;
 using biyos::test::failure;
 using biyos::test::linalg_env;
+using biyos::test::Pair;
 using biyos::test::Quadratic;
 using biyos::test::registered;
 using biyos::test::Row;
@@ -107,40 +109,6 @@ Quadratic convex()
         quadratic{2.0, 1.0, 0.0, 0.0, 1.0, 3.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0};
     return {{.linear = {1.0, -2.0, 0.0, 0.5}, .quadratic = quadratic}, variables, rows};
 }
-
-class Pair final : public Block
-{
-  public:
-    Pair(std::vector<Index> columns, Reals signs)
-        : Block({.columns = std::move(columns), .signs = std::move(signs), .offsets = {0.0, 0.0}},
-                Pattern(2, {0, 2, 3}, {0, 1, 1}))
-    {
-    }
-
-    Index degree() const noexcept override { return 2; }
-    bool interior(Span) const noexcept override { return true; }
-    bool dual_interior(Span) const noexcept override { return true; }
-    Real step(Span, Span) const noexcept override { return kInfinity; }
-    Real dual_step(Span, Span) const noexcept override { return kInfinity; }
-    Real complementarity(Span, Span) const noexcept override { return 0.0; }
-    void gaps(Span u, Span w, Real mu, std::span<Real> out) const noexcept override
-    {
-        out[0] = u[0] * w[0] - mu;
-        out[1] = u[1] * w[1] - 2.0 * mu;
-    }
-    void scale(Span, Span, std::span<Real> values) const noexcept override
-    {
-        std::ranges::copy(kSigma, values.begin());
-    }
-    void right_side(Span u, Span w, Real mu, std::span<Real> out) const noexcept override
-    {
-        out[0] = w[0] - mu * u[1];
-        out[1] = w[1] + mu * u[0];
-    }
-    void reset(Span, Real, Real, std::span<Real>) const noexcept override {}
-
-    static constexpr std::array kSigma{2.0, 0.5, 1.0};
-};
 
 class Spy final : public LinearSolver
 {
