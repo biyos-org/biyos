@@ -20,6 +20,10 @@ class Brick
 template <typename R>
 concept role = std::derived_from<R, Brick> && requires {
     { R::kRole } -> std::convertible_to<std::string_view>;
+};
+
+template <typename R>
+concept selectable = role<R> && requires {
     { R::kOption } -> std::convertible_to<Option>;
 };
 

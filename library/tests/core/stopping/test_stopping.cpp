@@ -1,0 +1,295 @@
+#include "core/bricks/brick.hpp"
+#include "core/bricks/registry.hpp"
+#include "core/env/env.hpp"
+#include "core/env/status.hpp"
+#include "core/numbers.hpp"
+#include "core/numeric/limits.hpp"
+#include "core/numeric/tolerances.hpp"
+#include "core/options/lookup.hpp"
+#include "core/options/options.hpp"
+#include "core/stopping/stopping.hpp"
+#include "core/timing/timer.hpp"
+
+#include <gtest/gtest.h>
+
+#include <array>
+#include <cmath>
+#include <cstddef>
+#include <memory>
+#include <string_view>
+
+namespace
+{
+
+using biyos::Band;
+using biyos::Claim;
+using biyos::Env;
+using biyos::kInfinity;
+using biyos::Lookup;
+using biyos::Option;
+using biyos::Options;
+using biyos::Real;
+using biyos::selectable;
+using biyos::Stopping;
+using biyos::TerminationStatus;
+using biyos::Timing;
+using biyos::TimingTree;
+using biyos::stopping::Check;
+using biyos::stopping::Kind;
+using biyos::stopping::multiplier_scale;
+using biyos::stopping::Policy;
+using biyos::stopping::Record;
+using biyos::stopping::Report;
+using biyos::stopping::scaled;
+using biyos::stopping::unchecked;
+using biyos::stopping::Verdict;
+using Role = biyos::stopping::StoppingTest;
+
+constexpr std::array<std::string_view, 5> kNames{"feasibility",
+                                                 "stationarity",
+                                                 "complementarity",
+                                                 "iterations",
+                                                 "deadline"};
+
+class Scripted final : public Role
+{
+  public:
+    explicit Scripted(const Check &script) : script_(script) {}
+
+    Check check(const Record &) const override { return script_; }
+
+  private:
+    const Check &script_;
+};
+
+biyos::Factory<Role> scripted(const Check &script)
+{
+    return [&script](const Lookup &) { return std::make_unique<Scripted>(script); };
+}
+
+Check verdict(Kind kind, Verdict verdict, TerminationStatus status)
+{
+    Check check = unchecked(kind);
+    check.verdict = verdict;
+    check.status = status;
+    return check;
+}
+
+Check converging(Verdict outcome)
+{
+    return verdict(Kind::Convergence, outcome, TerminationStatus::NotSolved);
+}
+
+Check limit(Verdict outcome, TerminationStatus status)
+{
+    return verdict(Kind::Limit, outcome, status);
+}
+
+class PolicyTest : public testing::Test
+{
+  protected:
+    PolicyTest()
+    {
+        for (std::size_t i = 0; i < kNames.size(); ++i)
+        {
+            env_.registry().add<Role>(kNames[i], {}, scripted(script_[i]));
+        }
+        held();
+    }
+
+    void held()
+    {
+        script_[0] = converging(Verdict::Held);
+        script_[1] = converging(Verdict::Held);
+        script_[2] = converging(Verdict::Held);
+        script_[3] = limit(Verdict::Failed, TerminationStatus::NotSolved);
+        script_[4] = limit(Verdict::Failed, TerminationStatus::NotSolved);
+    }
+
+    Report decided()
+    {
+        Policy policy(env_.registry(), Lookup(options_));
+        TimingTree tree;
+        return policy.decide(Record{}, Timing{env_.stream(), tree});
+    }
+
+    Env env_;
+    Options options_{env_};
+    std::array<Check, kNames.size()> script_{};
+};
+
+}
+
+TEST_F(PolicyTest, AllHeld)
+{
+    const Report report = decided();
+    EXPECT_EQ(report.status, TerminationStatus::LocallySolved);
+    EXPECT_EQ(report.claim, Claim::Local);
+}
+
+TEST_F(PolicyTest, OneFailed)
+{
+    for (std::size_t i = 0; i < 3; ++i)
+    {
+        held();
+        script_[i] = converging(Verdict::Failed);
+        const Report report = decided();
+        EXPECT_EQ(report.status, TerminationStatus::NotSolved);
+        EXPECT_EQ(report.claim, Claim::None);
+    }
+}
+
+TEST_F(PolicyTest, Unchecked)
+{
+    for (std::size_t i = 0; i < 3; ++i)
+    {
+        held();
+        script_[i] = unchecked(Kind::Convergence);
+        const Report report = decided();
+        EXPECT_EQ(report.status, TerminationStatus::NotSolved);
+        EXPECT_EQ(report.claim, Claim::None);
+        EXPECT_EQ(report.checks[i].verdict, Verdict::Unchecked);
+    }
+}
+
+TEST_F(PolicyTest, LimitHeld)
+{
+    script_[3] = limit(Verdict::Held, TerminationStatus::IterationLimit);
+    script_[4] = limit(Verdict::Held, TerminationStatus::TimeLimit);
+    const Report report = decided();
+    EXPECT_EQ(report.status, TerminationStatus::LocallySolved);
+    EXPECT_EQ(report.claim, Claim::Local);
+}
+
+TEST_F(PolicyTest, LimitAlone)
+{
+    script_[1] = converging(Verdict::Failed);
+    script_[4] = limit(Verdict::Held, TerminationStatus::UserStop);
+    Report report = decided();
+    EXPECT_EQ(report.status, TerminationStatus::UserStop);
+    EXPECT_EQ(report.claim, Claim::None);
+    script_[3] = limit(Verdict::Held, TerminationStatus::IterationLimit);
+    report = decided();
+    EXPECT_EQ(report.status, TerminationStatus::IterationLimit);
+    EXPECT_EQ(report.claim, Claim::None);
+}
+
+TEST_F(PolicyTest, UncheckedLimit)
+{
+    script_[1] = converging(Verdict::Failed);
+    script_[3] = unchecked(Kind::Limit);
+    script_[3].status = TerminationStatus::IterationLimit;
+    script_[4] = limit(Verdict::Failed, TerminationStatus::TimeLimit);
+    const Report report = decided();
+    EXPECT_EQ(report.status, TerminationStatus::NotSolved);
+    EXPECT_EQ(report.claim, Claim::None);
+}
+
+TEST_F(PolicyTest, NoConvergence)
+{
+    for (std::size_t i = 0; i < 3; ++i)
+    {
+        script_[i] = limit(Verdict::Failed, TerminationStatus::NotSolved);
+    }
+    const Report report = decided();
+    EXPECT_EQ(report.status, TerminationStatus::NotSolved);
+    EXPECT_EQ(report.claim, Claim::None);
+}
+
+TEST_F(PolicyTest, Names)
+{
+    for (const Stopping preset : {Stopping::Auto, Stopping::Nonconvex})
+    {
+        options_.set_int(Option::Stopping, static_cast<int>(preset));
+        const Report report = decided();
+        ASSERT_EQ(report.checks.size(), kNames.size());
+        for (std::size_t i = 0; i < kNames.size(); ++i)
+        {
+            EXPECT_EQ(report.checks[i].name, kNames[i]);
+        }
+    }
+}
+
+TEST_F(PolicyTest, Repeated)
+{
+    Policy policy(env_.registry(), Lookup(options_));
+    TimingTree tree;
+    const Timing timing{env_.stream(), tree};
+    const Report *first = &policy.decide(Record{}, timing);
+    EXPECT_EQ(first->status, TerminationStatus::LocallySolved);
+    script_[0] = converging(Verdict::Failed);
+    const Report *second = &policy.decide(Record{}, timing);
+    EXPECT_EQ(first, second);
+    EXPECT_EQ(second->status, TerminationStatus::NotSolved);
+    EXPECT_EQ(second->checks[0].name, kNames[0]);
+}
+
+TEST(RoleTest, Unselectable)
+{
+    EXPECT_FALSE(selectable<Role>);
+}
+
+TEST(VerdictTest, Threshold)
+{
+    const Band band{.absolute = 1e-3, .relative = 1e-6};
+    const Check small = scaled(5e-7, 1.0, band);
+    EXPECT_EQ(small.verdict, Verdict::Held);
+    EXPECT_EQ(small.kind, Kind::Convergence);
+    EXPECT_EQ(small.threshold, 1e-6);
+    EXPECT_EQ(small.value, 5e-7);
+    EXPECT_EQ(small.scale, 1.0);
+    EXPECT_EQ(small.absolute, 1e-3);
+    EXPECT_EQ(small.relative, 1e-6);
+    EXPECT_EQ(scaled(2e-6, 1.0, band).verdict, Verdict::Failed);
+    EXPECT_EQ(scaled(1e-6, 1.0, band).verdict, Verdict::Held);
+    const Check capped = scaled(2e-3, 1e6, band);
+    EXPECT_EQ(capped.threshold, 1e-3);
+    EXPECT_EQ(capped.verdict, Verdict::Failed);
+    EXPECT_EQ(scaled(1e-3, 1e6, band).verdict, Verdict::Held);
+}
+
+TEST(VerdictTest, NanFails)
+{
+    const Band band{.absolute = 1e-3, .relative = 1e-6};
+    const Real nan = std::nan("");
+    EXPECT_EQ(scaled(nan, 1.0, band).verdict, Verdict::Failed);
+    EXPECT_EQ(scaled(0.0, nan, band).verdict, Verdict::Failed);
+}
+
+TEST(VerdictTest, Negative)
+{
+    const Band band{.absolute = 1e-3, .relative = 1e-6};
+    EXPECT_EQ(scaled(-5.0, 1.0, band).verdict, Verdict::Failed);
+    EXPECT_EQ(scaled(-kInfinity, 1.0, band).verdict, Verdict::Failed);
+    EXPECT_EQ(scaled(-0.0, 1.0, band).verdict, Verdict::Held);
+}
+
+TEST(VerdictTest, NoRelative)
+{
+    const Band band{.absolute = 1e-3, .relative = 0.0};
+    const Check check = scaled(0.0, kInfinity, band);
+    EXPECT_EQ(check.threshold, 0.0);
+    EXPECT_EQ(check.verdict, Verdict::Held);
+    EXPECT_EQ(scaled(1e-9, 1.0, band).verdict, Verdict::Failed);
+}
+
+TEST(VerdictTest, Multipliers)
+{
+    EXPECT_EQ(multiplier_scale(0.0), 1.0);
+    EXPECT_EQ(multiplier_scale(50.0), 1.0);
+    EXPECT_EQ(multiplier_scale(100.0), 1.0);
+    EXPECT_EQ(multiplier_scale(1e4), 100.0);
+}
+
+TEST(VerdictTest, Unchecked)
+{
+    for (const Kind kind : {Kind::Convergence, Kind::Limit})
+    {
+        const Check check = unchecked(kind);
+        EXPECT_EQ(check.kind, kind);
+        EXPECT_EQ(check.verdict, Verdict::Unchecked);
+        EXPECT_EQ(check.status, TerminationStatus::NotSolved);
+        EXPECT_TRUE(std::isnan(check.value));
+        EXPECT_TRUE(std::isnan(check.threshold));
+    }
+}

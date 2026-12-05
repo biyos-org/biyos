@@ -1,6 +1,7 @@
 #include "failure.hpp"
 #include "tally.hpp"
 
+#include "core/bricks/brick.hpp"
 #include "core/bricks/registry.hpp"
 #include "core/env/env.hpp"
 #include "core/options/lookup.hpp"
@@ -12,14 +13,18 @@
 #include <array>
 #include <memory>
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace
 {
 
+using biyos::Brick;
 using biyos::Env;
 using biyos::Lookup;
 using biyos::Option;
+using biyos::role;
+using biyos::selectable;
 using biyos::SystemClock;
 using biyos::test::failure;
 using biyos::test::kScanOptions;
@@ -30,6 +35,12 @@ using biyos::test::Scan;
 using biyos::test::Sorted;
 using biyos::test::Tally;
 using biyos::test::tally_env;
+
+class Preset : public Brick
+{
+  public:
+    static constexpr std::string_view kRole = "preset";
+};
 
 std::unique_ptr<Tally> nothing(const Lookup &)
 {
@@ -47,6 +58,13 @@ TEST(RegistryTest, Names)
 {
     const auto env = tally_env();
     EXPECT_EQ(env->registry().names<Tally>(), (std::vector<std::string>{"scan", "sorted"}));
+}
+
+TEST(RegistryTest, Selectable)
+{
+    EXPECT_TRUE(selectable<Tally>);
+    EXPECT_TRUE(role<Preset>);
+    EXPECT_FALSE(selectable<Preset>);
 }
 
 TEST(RegistryTest, Options)

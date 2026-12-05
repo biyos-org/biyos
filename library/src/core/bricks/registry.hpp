@@ -45,7 +45,7 @@ class Registry
         return std::unique_ptr<R>(static_cast<R *>(built(R::kRole, name, lookup).release()));
     }
 
-    template <role R> std::unique_ptr<R> select(const Lookup &lookup) const
+    template <selectable R> std::unique_ptr<R> select(const Lookup &lookup) const
     {
         return make<R>(chosen(R::kOption, lookup), lookup);
     }
