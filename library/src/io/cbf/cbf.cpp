@@ -5,6 +5,7 @@
 #include "io/cbf/reader/data.hpp"
 #include "io/cbf/reader/instance.hpp"
 #include "io/cbf/reader/keywords.hpp"
+#include "io/cbf/reader/matrices/blocks.hpp"
 #include "io/cbf/reader/structure.hpp"
 #include "io/utils/lines.hpp"
 #include "io/utils/records.hpp"
@@ -90,13 +91,23 @@ bool read_block(Stream stream, Body &body, Keyword keyword, Instance &instance)
         cbf::read_constants(body, instance);
         return true;
     case Keyword::MatrixVariables:
+        cbf::read_matrix_variables(body, instance);
+        return true;
     case Keyword::MatrixConstraints:
+        cbf::read_matrix_constraints(body, instance);
+        return true;
     case Keyword::ObjectiveMatrices:
+        cbf::read_objective_matrices(body, instance);
+        return true;
     case Keyword::Matrices:
+        cbf::read_matrices(body, instance);
+        return true;
     case Keyword::MatrixTerms:
+        cbf::read_matrix_terms(body, instance);
+        return true;
     case Keyword::MatrixConstants:
-        unsupported(body.lines(),
-                    "the semidefinite keyword " + std::string(body.keyword()) + " is not read");
+        cbf::read_matrix_constants(body, instance);
+        return true;
     case Keyword::Change:
         inform(stream, body.lines(), "the instances from CHANGE on are skipped");
         return false;

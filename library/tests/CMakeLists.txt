@@ -174,7 +174,9 @@ target_link_libraries(test_model PRIVATE biyos_internal)
 
 biyos_add_test(test_io
     io/cbf/test_cbf.cpp
+    io/cbf/test_coordinates.cpp
     io/cbf/test_faults.cpp
+    io/cbf/test_matrices.cpp
     io/cbf/test_refusals.cpp
     io/cbf/test_write.cpp
     io/mps/test_faults.cpp

@@ -93,11 +93,14 @@ add_library(biyos_internal STATIC
     expr/tape/reads.cpp
     expr/tape/tape.cpp
     io/cbf/cbf.cpp
+    io/cbf/coordinates.cpp
     io/cbf/domains.cpp
     io/cbf/reader/body.cpp
     io/cbf/reader/data.cpp
     io/cbf/reader/instance.cpp
     io/cbf/reader/keywords.cpp
+    io/cbf/reader/matrices/blocks.cpp
+    io/cbf/reader/matrices/functions.cpp
     io/cbf/reader/structure.cpp
     io/cbf/writer/columns.cpp
     io/cbf/writer/rows.cpp

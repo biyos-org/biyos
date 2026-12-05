@@ -27,6 +27,13 @@ struct Entry
     std::size_t line;
 };
 
+struct Matrix
+{
+    Index order;
+    Index first;
+    std::size_t line;
+};
+
 struct Instance
 {
     std::vector<std::vector<Real>> powers;
@@ -39,6 +46,10 @@ struct Instance
     std::vector<LinearTerm> objective;
     Real constant = 0.0;
     std::vector<Entry> entries;
+    std::vector<Matrix> matrix_variables;
+    std::vector<Matrix> matrix_constraints;
+    std::vector<Entry> matrix_entries;
+    std::vector<Real> matrix_constants;
 };
 
 Model model_of(Instance &instance, const std::string &file);

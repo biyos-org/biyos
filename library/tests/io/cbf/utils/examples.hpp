@@ -180,4 +180,61 @@ BCOORD
 3 2.0
 )";
 
+inline constexpr std::string_view kSemidefiniteCbfFile = R"(VER
+3
+
+OBJSENSE
+MIN
+
+PSDVAR
+1
+2
+
+VAR
+1 1
+F 1
+
+PSDCON
+1
+2
+
+CON
+1 1
+L= 1
+
+OBJFCOORD
+2
+0 0 0 1
+0 1 0 0.5
+
+OBJACOORD
+1
+0 2
+
+FCOORD
+3
+0 0 0 0 1
+0 0 1 0 1
+0 0 1 1 1
+
+ACOORD
+1
+0 0 -1
+
+BCOORD
+1
+0 -3
+
+HCOORD
+2
+0 0 0 0 1
+0 0 1 0 0.25
+
+DCOORD
+2
+0 0 0 -1
+0 1 1 2
+
+)";
+
 }
