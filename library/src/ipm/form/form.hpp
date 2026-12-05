@@ -1,0 +1,114 @@
+#pragma once
+
+#include "core/numbers.hpp"
+#include "core/numeric/tolerances.hpp"
+#include "core/options/lookup.hpp"
+#include "core/timing/timer.hpp"
+#include "ipm/form/layout.hpp"
+#include "ipm/form/problem.hpp"
+#include "linalg/sparse/columns.hpp"
+#include "linalg/sparse/pattern.hpp"
+
+#include <span>
+#include <vector>
+
+namespace biyos::ipm
+{
+
+inline constexpr Real kRelaxation = 1e-2;
+
+struct Counts
+{
+    Index variables = 0;
+    Index rows = 0;
+    Index slacks = 0;
+};
+
+struct Box
+{
+    std::vector<Real> lower;
+    std::vector<Real> upper;
+};
+
+struct Records
+{
+    Box box;
+    std::vector<Band> own;
+};
+
+struct Original
+{
+    Records variables;
+    Records rows;
+};
+
+struct Relaxed
+{
+    Box x;
+    Box s;
+};
+
+struct Indices
+{
+    std::vector<Index> lower;
+    std::vector<Index> upper;
+};
+
+struct Finite
+{
+    Indices x;
+    Indices s;
+};
+
+struct Values
+{
+    Real objective = 0.0;
+    std::vector<Real> gradient;
+    std::vector<Real> rows;
+    std::vector<Real> jacobian;
+};
+
+class Form
+{
+  public:
+    static Form build(Problem &problem, const Lookup &lookup, Timing timing);
+
+    Counts counts() const noexcept;
+    const Layout &layout() const noexcept;
+    const Original &original() const noexcept;
+    const Relaxed &relaxed() const noexcept;
+    const Finite &finite() const noexcept;
+    const linalg::Columns &jacobian_pattern() const noexcept;
+    const linalg::Pattern &hessian_pattern() const noexcept;
+
+    Values values() const;
+    void expand(std::span<const Real> x, std::span<Real> full) const noexcept;
+    void evaluate(std::span<const Real> x, Values &values, Timing timing);
+    void hessian(std::span<const Real> x,
+                 Real weight,
+                 std::span<const Real> weights,
+                 std::span<Real> values,
+                 Timing timing);
+
+  private:
+    Form(Problem &problem, const Lookup &lookup);
+
+    struct Workspace
+    {
+        std::vector<Real> x;
+        std::vector<Real> gradient;
+        std::vector<Real> jacobian;
+        std::vector<Real> hessian;
+    };
+
+    Problem &problem_;
+    Original original_;
+    Layout layout_;
+    Relaxed relaxed_;
+    Finite finite_;
+    Reduced<linalg::Columns> jacobian_;
+    Reduced<linalg::Pattern> hessian_;
+    Workspace work_;
+};
+
+}

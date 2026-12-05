@@ -26,6 +26,7 @@ using biyos::Real;
 using biyos::Timing;
 using biyos::TimingTree;
 using biyos::stopping::Entry;
+using biyos::stopping::Multipliers;
 using biyos::stopping::Policy;
 using biyos::stopping::Record;
 using biyos::test::allocations;
@@ -49,7 +50,7 @@ TEST(AllocationTest, Stopping)
     record.rows = entries;
     record.stationarity = 1.0;
     record.complementarity = 1.0;
-    record.scales = {.gradient = 1.0, .multipliers = 1.0, .bound_multipliers = 1.0};
+    record.scales = {.gradient = 1.0, .multipliers = Multipliers{}};
     record.iteration = 1;
     record.deadline = &deadline;
     Policy policy(env.registry(), lookup);

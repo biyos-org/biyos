@@ -165,6 +165,11 @@ add_library(biyos_internal STATIC
     io/utils/records.cpp
     io/utils/refuse.cpp
     io/utils/report.cpp
+    ipm/form/form.cpp
+    ipm/form/gaps.cpp
+    ipm/form/iterate.cpp
+    ipm/form/layout.cpp
+    ipm/form/residuals.cpp
     linalg/bricks.cpp
     linalg/dense/inertia.cpp
     linalg/dense/interchange.cpp
@@ -211,6 +216,8 @@ add_library(biyos_internal STATIC
     linalg/scale/scale.cpp
     linalg/shelves/shelves.cpp
     linalg/sparse/block.cpp
+    linalg/sparse/checks.cpp
+    linalg/sparse/columns.cpp
     linalg/sparse/matrix.cpp
     linalg/sparse/partner.cpp
     linalg/sparse/pattern.cpp
@@ -225,6 +232,7 @@ add_library(biyos_internal STATIC
     linalg/symbolic/stack.cpp
     linalg/symbolic/statistics.cpp
     linalg/symbolic/supernodes.cpp
+    linalg/vector/norm.cpp
     model/compare/compare.cpp
     model/compare/fields.cpp
     model/compare/match.cpp

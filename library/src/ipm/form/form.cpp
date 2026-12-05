@@ -1,0 +1,221 @@
+#include "ipm/form/form.hpp"
+
+#include "core/env/error.hpp"
+#include "core/numbers.hpp"
+#include "core/numeric/finite.hpp"
+#include "core/numeric/limits.hpp"
+#include "core/numeric/tolerances.hpp"
+#include "core/options/lookup.hpp"
+#include "core/text/text.hpp"
+#include "core/timing/timer.hpp"
+#include "ipm/form/layout.hpp"
+#include "ipm/form/problem.hpp"
+#include "linalg/sparse/columns.hpp"
+#include "linalg/sparse/pattern.hpp"
+
+#include <algorithm>
+#include <cstddef>
+#include <span>
+#include <string>
+#include <string_view>
+#include <vector>
+
+namespace biyos::ipm
+{
+
+namespace
+{
+
+[[noreturn]] void refuse(const std::string &reason)
+{
+    throw Error(ErrorKind::Internal, "interior point problem", reason);
+}
+
+void check_bounds(const Bounds &bounds, Index count, std::string_view family)
+{
+    const std::size_t size = to_size(count);
+    if (bounds.lower.size() != size || bounds.upper.size() != size || bounds.own.size() != size)
+    {
+        refuse(std::string(family) + " bounds do not match the count " + text_of(count));
+    }
+}
+
+void check(const Problem &problem)
+{
+    const Shape shape = problem.shape();
+    if (shape.variables < 0 || shape.rows < 0)
+    {
+        refuse("a count is negative");
+    }
+    check_bounds(problem.variable_bounds(), shape.variables, "variable");
+    check_bounds(problem.row_bounds(), shape.rows, "row");
+    const linalg::Columns &jacobian = problem.jacobian_pattern();
+    if (jacobian.height() != shape.rows || jacobian.width() != shape.variables)
+    {
+        refuse("the Jacobian pattern does not match the counts");
+    }
+    if (problem.hessian_pattern().size() != shape.variables)
+    {
+        refuse("the Hessian pattern does not match the variable count");
+    }
+}
+
+Records records_of(const Bounds &bounds)
+{
+    return {.box = {.lower = {bounds.lower.begin(), bounds.lower.end()},
+                    .upper = {bounds.upper.begin(), bounds.upper.end()}},
+            .own = {bounds.own.begin(), bounds.own.end()}};
+}
+
+Real relaxed(Real bound, Real shift) noexcept
+{
+    return bounded(bound) ? std::clamp(bound + shift, -kLargest, kLargest) : bound;
+}
+
+Box relaxed_box(const Records &records, const Subset &subset, const Tolerances &tolerances)
+{
+    Box box;
+    for (const Index i : subset.members)
+    {
+        const std::size_t at = to_size(i);
+        const Real lower = records.box.lower[at];
+        const Real upper = records.box.upper[at];
+        const Band own = records.own[at];
+        box.lower.push_back(relaxed(lower, -kRelaxation * tolerances.allowance(lower, own)));
+        box.upper.push_back(relaxed(upper, kRelaxation * tolerances.allowance(upper, own)));
+    }
+    return box;
+}
+
+Relaxed relaxed_of(const Original &original, const Layout &layout, const Lookup &lookup)
+{
+    const Tolerances tolerances(lookup);
+    return {.x = relaxed_box(original.variables, layout.variables, tolerances),
+            .s = relaxed_box(original.rows, layout.rows, tolerances)};
+}
+
+std::vector<Index> finite_of(std::span<const Real> bounds)
+{
+    std::vector<Index> finite;
+    for (std::size_t k = 0; k < bounds.size(); ++k)
+    {
+        if (bounded(bounds[k]))
+        {
+            finite.push_back(to_index(k));
+        }
+    }
+    return finite;
+}
+
+Indices indices_of(const Box &box)
+{
+    return {.lower = finite_of(box.lower), .upper = finite_of(box.upper)};
+}
+
+template <typename I>
+void gather(std::span<const I> at, std::span<const Real> from, std::span<Real> to) noexcept
+{
+    for (std::size_t k = 0; k < at.size(); ++k)
+    {
+        to[k] = from[to_size(at[k])];
+    }
+}
+
+}
+
+Form Form::build(Problem &problem, const Lookup &lookup, Timing timing)
+{
+    const Timer timer(timing.stream, timing.tree, "ipm", "form");
+    check(problem);
+    return Form(problem, lookup);
+}
+
+Form::Form(Problem &problem, const Lookup &lookup)
+    : problem_(problem), original_{.variables = records_of(problem.variable_bounds()),
+                                   .rows = records_of(problem.row_bounds())},
+      layout_(layout_of(problem)), relaxed_(relaxed_of(original_, layout_, lookup)),
+      finite_{.x = indices_of(relaxed_.x), .s = indices_of(relaxed_.s)},
+      jacobian_(reduce_jacobian(problem.jacobian_pattern(), layout_.variables)),
+      hessian_(reduce_hessian(problem.hessian_pattern(), layout_.variables)),
+      work_{.x = std::vector<Real>(original_.variables.own.size()),
+            .gradient = std::vector<Real>(original_.variables.own.size()),
+            .jacobian = std::vector<Real>(to_size(problem.jacobian_pattern().entries())),
+            .hessian = std::vector<Real>(to_size(problem.hessian_pattern().entries()))}
+{
+}
+
+Counts Form::counts() const noexcept
+{
+    return {.variables = to_index(layout_.variables.members.size()),
+            .rows = to_index(original_.rows.own.size()),
+            .slacks = to_index(layout_.rows.members.size())};
+}
+
+const Layout &Form::layout() const noexcept
+{
+    return layout_;
+}
+
+const Original &Form::original() const noexcept
+{
+    return original_;
+}
+
+const Relaxed &Form::relaxed() const noexcept
+{
+    return relaxed_;
+}
+
+const Finite &Form::finite() const noexcept
+{
+    return finite_;
+}
+
+const linalg::Columns &Form::jacobian_pattern() const noexcept
+{
+    return jacobian_.pattern;
+}
+
+const linalg::Pattern &Form::hessian_pattern() const noexcept
+{
+    return hessian_.pattern;
+}
+
+Values Form::values() const
+{
+    return {.objective = 0.0,
+            .gradient = std::vector<Real>(to_size(counts().variables)),
+            .rows = std::vector<Real>(to_size(counts().rows)),
+            .jacobian = std::vector<Real>(jacobian_.positions.size())};
+}
+
+void Form::expand(std::span<const Real> x, std::span<Real> full) const noexcept
+{
+    ipm::expand(layout_.variables, x, original_.variables.box.lower, full);
+}
+
+void Form::evaluate(std::span<const Real> x, Values &values, Timing timing)
+{
+    const Timer timer(timing.stream, timing.tree, "ipm", "evaluate");
+    expand(x, work_.x);
+    values.objective = problem_.objective(work_.x);
+    problem_.gradient(work_.x, work_.gradient);
+    gather<Index>(layout_.variables.members, work_.gradient, values.gradient);
+    problem_.rows(work_.x, values.rows);
+    problem_.jacobian(work_.x, work_.jacobian);
+    gather<Offset>(jacobian_.positions, work_.jacobian, values.jacobian);
+}
+
+void Form::hessian(std::span<const Real> x,
+                   Real weight,
+                   std::span<const Real> weights,
+                   std::span<Real> values,
+                   Timing timing)
+{
+    const Timer timer(timing.stream, timing.tree, "ipm", "hessian");
+    expand(x, work_.x);
+    problem_.hessian(work_.x, weight, weights, work_.hessian);
+    gather<Offset>(hessian_.positions, work_.hessian, values);
+}
+
+}

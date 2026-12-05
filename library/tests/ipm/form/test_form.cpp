@@ -1,0 +1,283 @@
+#include "core/env/env.hpp"
+#include "core/env/error.hpp"
+#include "core/numbers.hpp"
+#include "core/numeric/limits.hpp"
+#include "core/numeric/tolerances.hpp"
+#include "core/options/lookup.hpp"
+#include "core/options/options.hpp"
+#include "core/timing/timer.hpp"
+#include "ipm/form/form.hpp"
+#include "ipm/form/layout.hpp"
+#include "ipm/form/problem.hpp"
+#include "linalg/sparse/columns.hpp"
+#include "linalg/sparse/pattern.hpp"
+#include "quadratic.hpp"
+#include "shaped.hpp"
+
+#include <gtest/gtest.h>
+
+#include <cstddef>
+#include <functional>
+#include <optional>
+#include <vector>
+
+namespace
+{
+
+using biyos::Band;
+using biyos::Env;
+using biyos::Error;
+using biyos::ErrorKind;
+using biyos::Index;
+using biyos::kInfinity;
+using biyos::kLargest;
+using biyos::kTiniest;
+using biyos::Lookup;
+using biyos::Offset;
+using biyos::Option;
+using biyos::Options;
+using biyos::Real;
+using biyos::Timing;
+using biyos::TimingTree;
+using biyos::Tolerances;
+using biyos::ipm::Form;
+using biyos::ipm::kNone;
+using biyos::ipm::Problem;
+using biyos::ipm::Values;
+using biyos::linalg::Columns;
+using biyos::linalg::Pattern;
+using biyos::test::Bound;
+using biyos::test::Function;
+using biyos::test::Quadratic;
+using biyos::test::Row;
+using biyos::test::Shaped;
+
+Quadratic sample()
+{
+    const Function objective{.linear = {1.0, 2.0, 3.0},
+                             .quadratic = {2.0, 1.0, 0.0, 1.0, 4.0, 5.0, 0.0, 5.0, 6.0}};
+    const std::vector<Bound> variables{{.lower = 0.0, .upper = 1.0},
+                                       {.lower = 2.0, .upper = 2.0},
+                                       {.lower = -kInfinity, .upper = kInfinity}};
+    const std::vector<Row> rows{
+        {.function = {.linear = {1.0, 1.0, 1.0}, .quadratic = {}},
+         .bound = {.lower = 3.0, .upper = 3.0}},
+        {.function = {.linear = {1.0, 0.0, -1.0}, .quadratic = {}},
+         .bound = {.lower = -1.0, .upper = kInfinity}},
+        {.function = {.linear = {0.0, 1.0, 0.0},
+                      .quadratic = {0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0}},
+         .bound = {.lower = -kInfinity, .upper = 4.0}}};
+    return {objective, variables, rows};
+}
+
+Quadratic bounded(const std::vector<Bound> &variables)
+{
+    const Function objective{.linear = std::vector<Real>(variables.size()), .quadratic = {}};
+    return {objective, variables, {}};
+}
+
+void expect_close(const std::vector<Real> &actual, const std::vector<Real> &expected)
+{
+    ASSERT_EQ(actual.size(), expected.size());
+    for (std::size_t i = 0; i < actual.size(); ++i)
+    {
+        EXPECT_DOUBLE_EQ(actual[i], expected[i]) << "at " << i;
+    }
+}
+
+class FormTest : public testing::Test
+{
+  protected:
+    Form form(Problem &problem) { return Form::build(problem, Lookup(options), timing); }
+
+    std::optional<ErrorKind> refused(const std::function<void(Shaped &)> &breaks)
+    {
+        Shaped shaped;
+        breaks(shaped);
+        try
+        {
+            form(shaped);
+        }
+        catch (const Error &error)
+        {
+            return error.kind();
+        }
+        return std::nullopt;
+    }
+
+    Env env;
+    Options options{env};
+    TimingTree tree;
+    Timing timing{env.stream(), tree};
+};
+
+}
+
+TEST_F(FormTest, Rows)
+{
+    Quadratic problem = sample();
+    const Form built = form(problem);
+    EXPECT_EQ(built.counts().rows, 3);
+    EXPECT_EQ(built.counts().slacks, 2);
+    EXPECT_EQ(built.layout().rows.members, (std::vector<Index>{1, 2}));
+    EXPECT_EQ(built.layout().rows.slots, (std::vector<Index>{kNone, 0, 1}));
+    EXPECT_EQ(built.jacobian_pattern().height(), 3);
+}
+
+TEST_F(FormTest, Fixed)
+{
+    Quadratic problem = sample();
+    const Form built = form(problem);
+    EXPECT_EQ(built.counts().variables, 2);
+    EXPECT_EQ(built.layout().variables.members, (std::vector<Index>{0, 2}));
+    EXPECT_EQ(built.layout().variables.slots, (std::vector<Index>{0, kNone, 1}));
+    const Columns &jacobian = built.jacobian_pattern();
+    EXPECT_EQ(jacobian.width(), 2);
+    EXPECT_EQ(std::vector<Offset>(jacobian.starts().begin(), jacobian.starts().end()),
+              (std::vector<Offset>{0, 3, 6}));
+    EXPECT_EQ(std::vector<Index>(jacobian.rows().begin(), jacobian.rows().end()),
+              (std::vector<Index>{0, 1, 2, 0, 1, 2}));
+    const Pattern &hessian = built.hessian_pattern();
+    EXPECT_EQ(hessian.size(), 2);
+    EXPECT_EQ(std::vector<Offset>(hessian.starts().begin(), hessian.starts().end()),
+              (std::vector<Offset>{0, 2, 3}));
+    EXPECT_EQ(std::vector<Index>(hessian.rows().begin(), hessian.rows().end()),
+              (std::vector<Index>{0, 1, 1}));
+}
+
+TEST_F(FormTest, Finite)
+{
+    Quadratic problem = sample();
+    const Form built = form(problem);
+    EXPECT_EQ(built.finite().x.lower, (std::vector<Index>{0}));
+    EXPECT_EQ(built.finite().x.upper, (std::vector<Index>{0}));
+    EXPECT_EQ(built.finite().s.lower, (std::vector<Index>{0}));
+    EXPECT_EQ(built.finite().s.upper, (std::vector<Index>{1}));
+}
+
+TEST_F(FormTest, Values)
+{
+    Quadratic problem = sample();
+    Form built = form(problem);
+    Values values = built.values();
+    const std::vector<Real> x{0.5, 1.5};
+    built.evaluate(x, values, timing);
+    EXPECT_EQ(values.objective, 40.0);
+    EXPECT_EQ(values.gradient, (std::vector<Real>{4.0, 22.0}));
+    EXPECT_EQ(values.rows, (std::vector<Real>{4.0, -1.0, 2.75}));
+    EXPECT_EQ(values.jacobian, (std::vector<Real>{1.0, 1.0, 1.5, 1.0, -1.0, 0.5}));
+    std::vector<Real> hessian(3);
+    const std::vector<Real> weights{7.0, 8.0, 10.0};
+    built.hessian(x, 0.5, weights, hessian, timing);
+    EXPECT_EQ(hessian, (std::vector<Real>{1.0, 10.0, 3.0}));
+}
+
+TEST_F(FormTest, Expand)
+{
+    Quadratic problem = sample();
+    const Form built = form(problem);
+    std::vector<Real> full(3);
+    built.expand(std::vector<Real>{0.25, -4.0}, full);
+    EXPECT_EQ(full, (std::vector<Real>{0.25, 2.0, -4.0}));
+}
+
+TEST_F(FormTest, Relaxed)
+{
+    const Band own{.absolute = 1e-3, .relative = 0.0};
+    const Band relative{.absolute = 0.0, .relative = 1e-3};
+    const std::vector<Bound> bounds{{.lower = 0.0, .upper = 1.0},
+                                    {.lower = -1e6, .upper = 3e6},
+                                    {.lower = 5.0, .upper = 9.0, .own = own},
+                                    {.lower = 0.5, .upper = 0.75, .own = relative}};
+    Quadratic problem = bounded(bounds);
+    const Form built = form(problem);
+    const auto &relaxed = built.relaxed().x;
+    expect_close(relaxed.lower, {-1e-8, -1e6 - 1e-2, 5.0 - 1e-5, 0.5 - 1e-5});
+    expect_close(relaxed.upper, {1.0 + 1e-8, 3e6 + 3e-2, 9.0 + 1e-5, 0.75 + 1e-5});
+    const Tolerances tolerances{Lookup(options)};
+    for (std::size_t j = 0; j < bounds.size(); ++j)
+    {
+        EXPECT_LT(relaxed.lower[j], bounds[j].lower);
+        EXPECT_GT(relaxed.upper[j], bounds[j].upper);
+        EXPECT_TRUE(tolerances.satisfies_lower(relaxed.lower[j], bounds[j].lower, bounds[j].own));
+        EXPECT_TRUE(tolerances.satisfies_upper(relaxed.upper[j], bounds[j].upper, bounds[j].own));
+    }
+}
+
+TEST_F(FormTest, Slacks)
+{
+    Quadratic problem = sample();
+    const Form built = form(problem);
+    expect_close(built.relaxed().s.lower, {-1.0 - 1e-8, -kInfinity});
+    expect_close(built.relaxed().s.upper, {kInfinity, 4.0 + 4e-8});
+}
+
+TEST_F(FormTest, Infinite)
+{
+    Quadratic problem = sample();
+    const Form built = form(problem);
+    EXPECT_EQ(built.relaxed().x.lower[1], -kInfinity);
+    EXPECT_EQ(built.relaxed().x.upper[1], kInfinity);
+}
+
+TEST_F(FormTest, Huge)
+{
+    const std::vector<Bound> bounds{{.lower = -kLargest, .upper = kLargest},
+                                    {.lower = -1e300, .upper = 1e300}};
+    Quadratic problem = bounded(bounds);
+    const Form built = form(problem);
+    const auto &relaxed = built.relaxed().x;
+    expect_close(relaxed.lower, {-kLargest, -1e300 * (1.0 + 1e-8)});
+    expect_close(relaxed.upper, {kLargest, 1e300 * (1.0 + 1e-8)});
+    EXPECT_EQ(relaxed.lower[0], -kLargest);
+    EXPECT_EQ(relaxed.upper[0], kLargest);
+}
+
+TEST_F(FormTest, Tiny)
+{
+    options.set_double(Option::FeasAbs, 0.0);
+    options.set_double(Option::FeasRel, 0.0);
+    const Real tiny = kTiniest;
+    const std::vector<Bound> bounds{{.lower = 0.0, .upper = tiny}};
+    Quadratic problem = bounded(bounds);
+    const Form built = form(problem);
+    EXPECT_EQ(built.counts().variables, 1);
+    EXPECT_EQ(built.relaxed().x.lower, (std::vector<Real>{0.0}));
+    EXPECT_EQ(built.relaxed().x.upper, (std::vector<Real>{tiny}));
+}
+
+TEST_F(FormTest, Zeros)
+{
+    const std::vector<Bound> bounds{{.lower = -0.0, .upper = 0.0}, {.lower = 0.0, .upper = 0.0}};
+    Quadratic problem = bounded(bounds);
+    const Form built = form(problem);
+    EXPECT_EQ(built.layout().variables.members, (std::vector<Index>{0}));
+}
+
+TEST_F(FormTest, Shapes)
+{
+    EXPECT_EQ(refused([](Shaped &) {}), std::nullopt);
+    EXPECT_EQ(refused([](Shaped &p) { p.size.variables = -1; }), ErrorKind::Internal);
+    EXPECT_EQ(refused([](Shaped &p) { p.size.rows = -1; }), ErrorKind::Internal);
+    EXPECT_EQ(refused([](Shaped &p) { p.lower.push_back(0.0); }), ErrorKind::Internal);
+    EXPECT_EQ(refused([](Shaped &p) { p.upper.push_back(0.0); }), ErrorKind::Internal);
+    EXPECT_EQ(refused([](Shaped &p) { p.own.push_back({}); }), ErrorKind::Internal);
+    EXPECT_EQ(refused([](Shaped &p) { p.row_lower.clear(); }), ErrorKind::Internal);
+    EXPECT_EQ(refused([](Shaped &p) { p.columns = Columns(2, {0, 1}, {0}); }), ErrorKind::Internal);
+    EXPECT_EQ(refused([](Shaped &p) { p.columns = Columns(0, {0, 0}, {}); }), ErrorKind::Internal);
+    EXPECT_EQ(refused([](Shaped &p) { p.columns = Columns(1, {0}, {}); }), ErrorKind::Internal);
+    EXPECT_EQ(refused([](Shaped &p) { p.columns = Columns(1, {0, 1, 1}, {0}); }),
+              ErrorKind::Internal);
+    EXPECT_EQ(refused([](Shaped &p) { p.triangle = Pattern(0, {0}, {}); }), ErrorKind::Internal);
+}
+
+TEST_F(FormTest, Point)
+{
+    Shaped shaped;
+    shaped.row_lower = {1.0};
+    shaped.row_upper = {1.0};
+    Form built = form(shaped);
+    std::vector<Real> hessian(1);
+    built.hessian(std::vector<Real>{0.5}, 1.0, std::vector<Real>{1.0}, hessian, timing);
+    EXPECT_EQ(shaped.seen, (std::vector<Real>{0.5}));
+}

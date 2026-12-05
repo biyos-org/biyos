@@ -69,9 +69,11 @@ biyos_add_test(test_allocation
     core/utils/allocations.cpp
     expr/test_allocation.cpp
     io/test_allocation.cpp
+    ipm/test_allocation.cpp
+    ipm/utils/quadratic.cpp
     model/evaluation/test_allocation.cpp
     model/test_allocation.cpp)
-target_include_directories(test_allocation PRIVATE core/utils)
+target_include_directories(test_allocation PRIVATE core/utils ipm/utils)
 target_link_libraries(test_allocation PRIVATE biyos_internal)
 
 add_library(local_name OBJECT EXCLUDE_FROM_ALL core/text/local_name.cpp)
@@ -201,8 +203,18 @@ biyos_add_test(test_io
 target_include_directories(test_io PRIVATE io/cbf/utils io/mps/utils io/native/utils io/nl/utils model/utils utils)
 target_link_libraries(test_io PRIVATE biyos_internal)
 
+biyos_add_test(test_ipm
+    ipm/form/test_form.cpp
+    ipm/form/test_gaps.cpp
+    ipm/form/test_iterate.cpp
+    ipm/form/test_residuals.cpp
+    ipm/utils/quadratic.cpp)
+target_include_directories(test_ipm PRIVATE ipm/utils linalg/utils)
+target_link_libraries(test_ipm PRIVATE biyos_internal)
+
 biyos_add_test(test_linalg
     linalg/test_block.cpp
+    linalg/test_columns.cpp
     linalg/test_dense.cpp
     linalg/test_matrix.cpp
     linalg/test_order.cpp
@@ -257,6 +269,7 @@ biyos_add_test(test_linalg
     linalg/symbolic/test_statistics.cpp
     linalg/symbolic/test_supernodes.cpp
     linalg/symbolic/test_symbolic.cpp
+    linalg/vector/test_norm.cpp
     linalg/utils/draws.cpp
     linalg/utils/elimination/elimination.cpp
     linalg/utils/entries.cpp

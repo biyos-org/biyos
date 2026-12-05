@@ -16,6 +16,11 @@ inline std::size_t first_nonfinite(std::span<const Real> values) noexcept
     return static_cast<std::size_t>(bad - values.begin());
 }
 
+inline bool bounded(Real bound) noexcept
+{
+    return !std::isinf(bound);
+}
+
 inline bool all_finite(std::span<const Real> values) noexcept
 {
     return first_nonfinite(values) == values.size();

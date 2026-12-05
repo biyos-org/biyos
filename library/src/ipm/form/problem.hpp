@@ -1,0 +1,50 @@
+#pragma once
+
+#include "core/numbers.hpp"
+#include "core/numeric/tolerances.hpp"
+#include "linalg/sparse/columns.hpp"
+#include "linalg/sparse/pattern.hpp"
+
+#include <span>
+
+namespace biyos::ipm
+{
+
+struct Bounds
+{
+    std::span<const Real> lower;
+    std::span<const Real> upper;
+    std::span<const Band> own;
+};
+
+struct Shape
+{
+    Index variables = 0;
+    Index rows = 0;
+};
+
+class Problem
+{
+  public:
+    Problem() = default;
+    Problem(const Problem &) = delete;
+    Problem &operator=(const Problem &) = delete;
+    virtual ~Problem() = default;
+
+    virtual Shape shape() const = 0;
+    virtual Bounds variable_bounds() const = 0;
+    virtual Bounds row_bounds() const = 0;
+    virtual const linalg::Columns &jacobian_pattern() const = 0;
+    virtual const linalg::Pattern &hessian_pattern() const = 0;
+
+    virtual Real objective(std::span<const Real> x) = 0;
+    virtual void gradient(std::span<const Real> x, std::span<Real> g) = 0;
+    virtual void rows(std::span<const Real> x, std::span<Real> values) = 0;
+    virtual void jacobian(std::span<const Real> x, std::span<Real> values) = 0;
+    virtual void hessian(std::span<const Real> x,
+                         Real weight,
+                         std::span<const Real> weights,
+                         std::span<Real> values) = 0;
+};
+
+}

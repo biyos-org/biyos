@@ -1,5 +1,6 @@
 #include "core/env/env.hpp"
 #include "core/numbers.hpp"
+#include "core/numeric/limits.hpp"
 #include "core/options/lookup.hpp"
 #include "core/options/options.hpp"
 #include "core/stopping/complementarity.hpp"
@@ -8,12 +9,15 @@
 
 #include <gtest/gtest.h>
 
+#include <array>
 #include <limits>
+#include <vector>
 
 namespace
 {
 
 using biyos::Env;
+using biyos::kInfinity;
 using biyos::Lookup;
 using biyos::Option;
 using biyos::Options;
@@ -21,32 +25,35 @@ using biyos::Real;
 using biyos::stopping::Check;
 using biyos::stopping::Complementarity;
 using biyos::stopping::Kind;
+using biyos::stopping::Multipliers;
 using biyos::stopping::Record;
 using biyos::stopping::Stationarity;
 using biyos::stopping::Verdict;
 
 constexpr Real kNan = std::numeric_limits<Real>::quiet_NaN();
 
-Record stationary(Real value, Real gradient, Real multipliers)
-{
-    Record record;
-    record.stationarity = value;
-    record.scales.gradient = gradient;
-    record.scales.multipliers = multipliers;
-    return record;
-}
-
-Record complementary(Real value, Real multipliers)
-{
-    Record record;
-    record.complementarity = value;
-    record.scales.bound_multipliers = multipliers;
-    return record;
-}
-
 class MeasureTest : public testing::Test
 {
   protected:
+    Record stationary(Real value, Real gradient, Real multiplier)
+    {
+        multipliers_.assign(1, multiplier);
+        Record record;
+        record.stationarity = value;
+        record.scales.gradient = gradient;
+        record.scales.multipliers = Multipliers{.rows = multipliers_, .bounds = {}};
+        return record;
+    }
+
+    Record complementary(Real value, Real multiplier)
+    {
+        multipliers_.assign(1, multiplier);
+        Record record;
+        record.complementarity = value;
+        record.scales.multipliers = Multipliers{.rows = {}, .bounds = multipliers_};
+        return record;
+    }
+
     Check stationarity(const Record &record) const
     {
         return Stationarity(Lookup(options_)).check(record);
@@ -59,6 +66,7 @@ class MeasureTest : public testing::Test
 
     Env env_;
     Options options_{env_};
+    std::vector<Real> multipliers_;
 };
 
 }
@@ -119,7 +127,20 @@ TEST_F(MeasureTest, UnfilledStationarity)
 TEST_F(MeasureTest, NanScale)
 {
     EXPECT_EQ(stationarity(stationary(0.0, kNan, 0.0)).scale, 1.0);
-    EXPECT_EQ(stationarity(stationary(0.0, 0.5, kNan)).scale, 1.0);
+    EXPECT_EQ(stationarity(stationary(0.0, kNan, 0.0)).verdict, Verdict::Held);
+}
+
+TEST_F(MeasureTest, Nonfinite)
+{
+    for (const Real multiplier : {kNan, kInfinity, -kInfinity})
+    {
+        EXPECT_EQ(stationarity(stationary(0.0, 0.5, multiplier)).verdict, Verdict::Failed);
+        EXPECT_EQ(complementarity(complementary(0.0, multiplier)).verdict, Verdict::Failed);
+    }
+    options_.set_double(Option::StatRel, 0.0);
+    options_.set_double(Option::ComplRel, 0.0);
+    EXPECT_EQ(stationarity(stationary(0.0, 0.5, kNan)).verdict, Verdict::Failed);
+    EXPECT_EQ(complementarity(complementary(0.0, kInfinity)).verdict, Verdict::Failed);
 }
 
 TEST_F(MeasureTest, Negative)
@@ -160,9 +181,10 @@ TEST_F(MeasureTest, Complementary)
 
 TEST_F(MeasureTest, NoGradient)
 {
+    const std::array<Real, 2> rows{1e6, 1e6};
     Record record = complementary(5e-5, 10.0);
     record.scales.gradient = 1e6;
-    record.scales.multipliers = 1e6;
+    record.scales.multipliers->rows = rows;
     EXPECT_EQ(complementarity(record).scale, 1.0);
     EXPECT_EQ(complementarity(record).verdict, Verdict::Failed);
 }
@@ -173,8 +195,7 @@ TEST_F(MeasureTest, UnfilledComplementarity)
     record.complementarity.reset();
     EXPECT_EQ(complementarity(record).verdict, Verdict::Unchecked);
     record = complementary(0.0, 1.0);
-    record.scales.bound_multipliers.reset();
-    record.scales.multipliers = 1.0;
+    record.scales.multipliers.reset();
     EXPECT_EQ(complementarity(record).verdict, Verdict::Unchecked);
     EXPECT_EQ(complementarity(complementary(kNan, 1.0)).verdict, Verdict::Failed);
 }
