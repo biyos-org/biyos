@@ -7,7 +7,7 @@
 #include "ipm/correct/correct.hpp"
 #include "ipm/correct/fixed.hpp"
 #include "ipm/globalize/globalize.hpp"
-#include "ipm/globalize/none.hpp"
+#include "ipm/globalize/unguarded.hpp"
 #include "ipm/hessian/exact.hpp"
 #include "ipm/hessian/hessian.hpp"
 #include "ipm/kkt/augmented.hpp"
