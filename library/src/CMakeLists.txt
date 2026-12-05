@@ -92,6 +92,11 @@ add_library(biyos_internal STATIC
     io/cbf/reader/instance.cpp
     io/cbf/reader/keywords.cpp
     io/cbf/reader/structure.cpp
+    io/cbf/writer/columns.cpp
+    io/cbf/writer/rows.cpp
+    io/cbf/writer/support.cpp
+    io/cbf/writer/tables.cpp
+    io/cbf/writer/writer.cpp
     io/draft/column_shape.cpp
     io/draft/draft.cpp
     io/draft/labels.cpp
