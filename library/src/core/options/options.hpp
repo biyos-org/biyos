@@ -57,6 +57,8 @@ enum class Option
     ComplAbs = BIYOS_OPT_COMPLTOLABS,
     ComplRel = BIYOS_OPT_COMPLTOLREL,
     IterationLimit = BIYOS_OPT_MAXITER,
+    IpmKkt = BIYOS_OPT_IPMKKT,
+    IpmCorrect = BIYOS_OPT_IPMCORRECT,
 };
 
 enum class OptionKind

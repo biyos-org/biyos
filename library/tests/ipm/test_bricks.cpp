@@ -34,3 +34,9 @@ TEST_F(BrickTest, Correction)
 {
     EXPECT_NE(env.registry().make<Correction>("fixed", lookup), nullptr);
 }
+
+TEST_F(BrickTest, Selected)
+{
+    EXPECT_NE(env.registry().select<Kkt>(lookup), nullptr);
+    EXPECT_NE(env.registry().select<Correction>(lookup), nullptr);
+}
