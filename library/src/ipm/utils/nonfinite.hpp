@@ -10,6 +10,6 @@ namespace biyos::ipm
 {
 
 std::optional<std::string> nonfinite(const Form &form, const Values &values);
-bool defined(const Iterate &iterate) noexcept;
+bool all_finite(const Iterate &iterate) noexcept;
 
 }

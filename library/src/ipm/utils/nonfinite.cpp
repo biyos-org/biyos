@@ -14,6 +14,8 @@
 namespace biyos::ipm
 {
 
+using biyos::all_finite;
+
 namespace
 {
 
@@ -43,7 +45,7 @@ std::optional<std::string> nonfinite(const Form &form, const Values &values)
     return std::nullopt;
 }
 
-bool defined(const Iterate &iterate) noexcept
+bool all_finite(const Iterate &iterate) noexcept
 {
     return all_finite(iterate.x) && all_finite(iterate.s) && all_finite(iterate.lambda) &&
            all_finite(iterate.w);

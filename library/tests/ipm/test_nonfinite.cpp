@@ -28,9 +28,9 @@ Iterate iterate()
 
 }
 
-TEST(NonfiniteTest, Defined)
+TEST(NonfiniteTest, Iterate)
 {
-    EXPECT_TRUE(defined(iterate()));
+    EXPECT_TRUE(all_finite(iterate()));
     for (std::vector<Real> Iterate::*part :
          {&Iterate::x, &Iterate::s, &Iterate::lambda, &Iterate::w})
     {
@@ -38,7 +38,7 @@ TEST(NonfiniteTest, Defined)
         {
             Iterate broken = iterate();
             (broken.*part)[0] = value;
-            EXPECT_FALSE(defined(broken));
+            EXPECT_FALSE(all_finite(broken));
         }
     }
 }

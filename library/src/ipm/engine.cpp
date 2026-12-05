@@ -180,7 +180,7 @@ bool Engine::advanced()
     }
     target();
     const Newton newton = roles_.kkt->solve(residuals_, progress_.mu, direction_, timing_);
-    if (!newton.refinement || !defined(direction_))
+    if (!newton.refinement || !all_finite(direction_))
     {
         fail("the Newton direction is not finite");
         return false;
