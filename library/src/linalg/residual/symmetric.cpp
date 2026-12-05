@@ -1,4 +1,4 @@
-#include "symmetric.hpp"
+#include "linalg/residual/symmetric.hpp"
 
 #include "core/numbers.hpp"
 #include "linalg/sparse/matrix.hpp"
@@ -9,7 +9,7 @@
 #include <cstddef>
 #include <span>
 
-namespace biyos::test
+namespace biyos::linalg
 {
 
 namespace
@@ -22,7 +22,7 @@ Real taken(Real value, bool absolute) noexcept
 
 }
 
-Symmetric::Symmetric(const linalg::Matrix &matrix) noexcept : matrix_(matrix) {}
+Symmetric::Symmetric(const Matrix &matrix) noexcept : matrix_(matrix) {}
 
 void Symmetric::apply(std::span<const Real> x, std::span<Real> y) const
 {
@@ -36,7 +36,7 @@ void Symmetric::apply_abs(std::span<const Real> x, std::span<Real> y) const
 
 void Symmetric::product(std::span<const Real> x, std::span<Real> y, bool absolute) const
 {
-    const linalg::Pattern &pattern = matrix_.pattern();
+    const Pattern &pattern = matrix_.pattern();
     const std::span<const Real> values = matrix_.values();
     std::ranges::fill(y, 0.0);
     for (Index j = 0; j < pattern.size(); ++j)

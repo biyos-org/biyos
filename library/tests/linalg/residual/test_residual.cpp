@@ -10,9 +10,9 @@
 #include "linalg/factor/factor.hpp"
 #include "linalg/residual/backward.hpp"
 #include "linalg/residual/operator.hpp"
+#include "linalg/residual/symmetric.hpp"
 #include "linalg/sparse/block.hpp"
 #include "linalg/sparse/matrix.hpp"
-#include "symmetric.hpp"
 
 #include <gtest/gtest.h>
 
@@ -36,9 +36,9 @@ using biyos::linalg::Matrix;
 using biyos::linalg::Operator;
 using biyos::linalg::Part;
 using biyos::linalg::Residual;
+using biyos::linalg::Symmetric;
 using biyos::test::assemble;
 using biyos::test::linalg_env;
-using biyos::test::Symmetric;
 
 class ResidualTest : public testing::Test
 {

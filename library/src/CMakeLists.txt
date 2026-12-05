@@ -205,6 +205,7 @@ add_library(biyos_internal STATIC
     linalg/refine/refine.cpp
     linalg/residual/backward.cpp
     linalg/residual/residual.cpp
+    linalg/residual/symmetric.cpp
     linalg/scale/none.cpp
     linalg/scale/ruiz.cpp
     linalg/scale/scale.cpp

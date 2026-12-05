@@ -7,6 +7,7 @@ import platform
 import shutil
 import subprocess
 import sys
+import tarfile
 import tempfile
 import time
 import urllib.request
@@ -18,8 +19,35 @@ from pathlib import Path
 CHUNK = 1 << 20
 FETCH_SECONDS = 300
 LIMIT_SECONDS = 600.0
-FAILURES = (OSError, ValueError, EOFError, zlib.error, HTTPException)
+FAILURES = (
+    OSError,
+    ValueError,
+    EOFError,
+    zlib.error,
+    HTTPException,
+    tarfile.TarError,
+)
+ARCHIVE = ".tar.gz"
 FORMS = ("", "fixed", "nl", "cbf")
+GENERATED = "generated"
+FIGURES = (
+    "size",
+    "nonzeros",
+    "summed",
+    "entries",
+    "stored",
+    "flops",
+    "front",
+    "supernodes",
+    "positive",
+    "negative",
+    "zero",
+    "delayed",
+    "perturbed",
+    "claim",
+    "backward",
+    "repeats",
+)
 
 
 @dataclass(frozen=True)
@@ -27,6 +55,7 @@ class Check:
     outcomes: dict
     phases: tuple
     scratch: bool
+    figures: tuple = ()
 
 
 CHECKS = {
@@ -39,6 +68,18 @@ CHECKS = {
         {0: "agree", 1: "disagree", 2: "error"},
         ("read", "eval"),
         False,
+    ),
+    "linalg": Check(
+        {
+            0: "solved",
+            1: "inaccurate",
+            2: "error",
+            3: "mismatch",
+            4: "singular",
+        },
+        ("analyse", "factor", "refactor", "solve"),
+        False,
+        FIGURES,
     ),
 }
 
@@ -66,6 +107,10 @@ def parse_list(path):
             )
         instances.append(Instance(library, *fields[:3], form))
     return instances
+
+
+def generated(specs):
+    return [Instance(GENERATED, spec, "", "") for spec in specs]
 
 
 def sha256_of(path):
@@ -101,7 +146,30 @@ def fetch(instance, cache):
     return part.replace(target)
 
 
+def member_of(archive, wanted):
+    try:
+        member = archive.getmember(wanted)
+    except KeyError:
+        raise ValueError(f"the archive holds no {wanted}") from None
+    if not member.isfile():
+        raise ValueError(f"{wanted} in the archive is not a file")
+    return member
+
+
+def unpacked(fetched, folder):
+    stem = fetched.name.removesuffix(ARCHIVE)
+    wanted = f"{stem}/{stem}.mtx"
+    source = folder / "source"
+    with tarfile.open(fetched, "r:gz") as archive:
+        member = member_of(archive, wanted)
+        with archive.extractfile(member) as packed, source.open("wb") as file:
+            shutil.copyfileobj(packed, file, CHUNK)
+    return source
+
+
 def expanded(fetched, folder):
+    if fetched.name.endswith(ARCHIVE):
+        return unpacked(fetched, folder)
     if fetched.suffix != ".gz":
         return fetched
     source = folder / "source"
@@ -124,6 +192,22 @@ def timings(output, phases):
     return times
 
 
+def value_of(text):
+    try:
+        return float(text)
+    except ValueError:
+        return text
+
+
+def figures_of(output, names):
+    figures = {}
+    for line in output.splitlines():
+        fields = line.split()
+        if len(fields) == 2 and fields[0] in names:
+            figures[fields[0]] = value_of(fields[1])
+    return figures
+
+
 def failure_of(done):
     code = f"exit {done.returncode}"
     reason = last_line(done.stderr)
@@ -133,10 +217,10 @@ def failure_of(done):
 def judged(done, check):
     outcome = check.outcomes.get(done.returncode, "crash")
     if outcome in ("error", "crash"):
-        return outcome, {}, failure_of(done)
+        return outcome, {}, failure_of(done), {}
     times = timings(done.stdout, check.phases)
     detail = last_line(done.stdout) if done.returncode else ""
-    return outcome, times, detail
+    return outcome, times, detail, figures_of(done.stdout, check.figures)
 
 
 def measured(tool, check, source, scratch, limit, form):
@@ -152,30 +236,37 @@ def measured(tool, check, source, scratch, limit, form):
             timeout=limit,
         )
     except subprocess.TimeoutExpired:
-        return "timeout", {"wall": limit}, f"over {limit} s"
-    outcome, times, detail = judged(done, check)
+        return "timeout", {"wall": limit}, f"over {limit} s", {}
+    outcome, times, detail, figures = judged(done, check)
     times["wall"] = time.monotonic() - start
-    return outcome, times, detail
+    return outcome, times, detail, figures
+
+
+def source_of(instance, cache, folder):
+    if instance.library == GENERATED:
+        return instance.name
+    return expanded(fetch(instance, cache), folder)
 
 
 def attempt(instance, cache, tool, check, limit):
     with tempfile.TemporaryDirectory(dir=cache) as name:
         folder = Path(name)
         try:
-            source = expanded(fetch(instance, cache), folder)
+            source = source_of(instance, cache, folder)
         except FAILURES as error:
-            return "refused", {}, str(error)
+            return "refused", {}, str(error), {}
         scratch = folder / "written"
         return measured(tool, check, source, scratch, limit, instance.form)
 
 
-def record_of(instance, outcome, times, detail, stamp):
+def record_of(instance, outcome, times, detail, figures, stamp):
     return {
         "library": instance.library,
         "instance": instance.name,
         "outcome": outcome,
         "times": times,
         "detail": detail,
+        "figures": figures,
         **stamp,
     }
 
@@ -183,10 +274,10 @@ def record_of(instance, outcome, times, detail, stamp):
 def run(instances, cache, tool, check, record, limit, stamp):
     with record.open("a") as file:
         for instance in instances:
-            outcome, times, detail = attempt(
+            outcome, times, detail, figures = attempt(
                 instance, cache, tool, check, limit
             )
-            entry = record_of(instance, outcome, times, detail, stamp)
+            entry = record_of(instance, outcome, times, detail, figures, stamp)
             file.write(json.dumps(entry) + "\n")
             file.flush()
             print(instance.library, instance.name, outcome, detail, flush=True)
@@ -201,6 +292,24 @@ def commit_of(folder):
     return done.stdout.strip() if done.returncode == 0 else None
 
 
+def committed_at(folder):
+    done = subprocess.run(
+        ["git", "-C", str(folder), "log", "-1", "--format=%ct"],
+        capture_output=True,
+        text=True,
+    )
+    return int(done.stdout) if done.returncode == 0 else None
+
+
+def stale(executable, committed):
+    path = shutil.which(executable)
+    if path is None:
+        return f"{executable}: no such tool"
+    if committed is not None and os.path.getmtime(path) < committed:
+        return f"{path}: built before the commit the record would name"
+    return None
+
+
 def machine_of():
     return {
         "host": platform.node(),
@@ -211,15 +320,24 @@ def machine_of():
     }
 
 
+def stamp_of(repository, tool):
+    return {
+        "commit": commit_of(repository),
+        "machine": machine_of(),
+        "tool": tool,
+    }
+
+
 def chosen(instances, names):
     if not names:
         return instances
     return [instance for instance in instances if instance.name in names]
 
 
-def arguments():
+def arguments(argv=None):
     parser = argparse.ArgumentParser()
-    parser.add_argument("--lists", type=Path, nargs="+", required=True)
+    parser.add_argument("--lists", type=Path, nargs="+", default=[])
+    parser.add_argument("--generate", nargs="+", default=[])
     parser.add_argument("--cache", type=Path, required=True)
     parser.add_argument("--tool", nargs="+", required=True)
     parser.add_argument("--check", choices=CHECKS, default="roundtrip")
@@ -227,14 +345,20 @@ def arguments():
     parser.add_argument("--repository", type=Path, required=True)
     parser.add_argument("--limit", type=float, default=LIMIT_SECONDS)
     parser.add_argument("--only", nargs="+", default=[])
-    return parser.parse_args()
+    given = parser.parse_args(argv)
+    if not given.lists and not given.generate:
+        parser.error("needs --lists or --generate")
+    return given
 
 
 def main():
     given = arguments()
+    problem = stale(given.tool[0], committed_at(given.repository))
+    if problem:
+        sys.exit(problem)
     instances = [
         instance for path in given.lists for instance in parse_list(path)
-    ]
+    ] + generated(given.generate)
     given.cache.mkdir(parents=True, exist_ok=True)
     run(
         chosen(instances, given.only),
@@ -243,7 +367,7 @@ def main():
         CHECKS[given.check],
         given.record,
         given.limit,
-        {"commit": commit_of(given.repository), "machine": machine_of()},
+        stamp_of(given.repository, given.tool),
     )
     return 0
 

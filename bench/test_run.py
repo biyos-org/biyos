@@ -3,12 +3,23 @@ import gzip
 import hashlib
 import io
 import json
+import os
 import sys
+import tarfile
 import tempfile
 import unittest
 from pathlib import Path
 
-from run import CHECKS, Instance, parse_list, run
+from run import (
+    CHECKS,
+    Instance,
+    arguments,
+    generated,
+    parse_list,
+    run,
+    stale,
+    stamp_of,
+)
 
 TOOL = """
 import os
@@ -52,7 +63,34 @@ if text == "disagree":
     print("1 faults: hess 47 -1908 against -1910")
     sys.exit(1)
 """
-TOOLS = {"roundtrip": TOOL, "derivs": DERIVS}
+LINALG = """
+import sys
+
+spec = sys.argv[1].startswith("grid:")
+text = "solved" if spec else open(sys.argv[1]).read()
+if text == "broken":
+    sys.stderr.write("bad file 'source': line 3: has '9' outside 1 to 2\\n")
+    sys.exit(2)
+print("size 3")
+print("analyse 0.5")
+print("factor 0.25")
+print("refactor 0.125")
+if text == "singular":
+    print("zero 1")
+    print("singular with 1 zero pivots")
+    sys.exit(4)
+print("solve 0.0625")
+print("positive 2")
+print("claim exact")
+print("backward 1e-16")
+if text == "mismatch":
+    print("inertia 2 1 0 against 1 2 0")
+    sys.exit(3)
+if text == "inaccurate":
+    print("backward 0.001 above 1e-08")
+    sys.exit(1)
+"""
+TOOLS = {"roundtrip": TOOL, "derivs": DERIVS, "linalg": LINALG}
 STAMP = {"commit": "0123abcd", "machine": {"host": "test"}}
 LIMIT = 30.0
 AFIRO = "https://example.org/afiro.mps.gz"
@@ -84,6 +122,17 @@ class RunTest(unittest.TestCase):
         path.write_bytes(gzip.compress(data) if packed else data)
         url = path.as_uri()
         return Instance("netlib", name, url, sha256_of(path), form)
+
+    def archived(self, name, members):
+        path = self.file_of(f"{name}.tar.gz")
+        path.parent.mkdir(exist_ok=True)
+        with tarfile.open(path, "w:gz") as archive:
+            for member, text in members.items():
+                info = tarfile.TarInfo(member)
+                data = text.encode()
+                info.size = len(data)
+                archive.addfile(info, io.BytesIO(data))
+        return Instance("kkt", name, path.as_uri(), sha256_of(path))
 
     def records(self, *instances, limit=LIMIT, check="roundtrip"):
         tool = [sys.executable, "-I", "-c", TOOLS[check]]
@@ -204,6 +253,99 @@ class RunTest(unittest.TestCase):
         entry = self.records(nl, check="derivs")[-1]
         self.assertEqual(entry["outcome"], "agree")
 
+    def test_solved(self):
+        entry = self.outcome("solved", check="linalg")
+        self.assertEqual(entry["outcome"], "solved")
+        self.assertEqual(entry["detail"], "")
+        times = entry["times"]
+        phases = ("analyse", "factor", "refactor", "solve")
+        self.assertEqual(
+            tuple(times[phase] for phase in phases), (0.5, 0.25, 0.125, 0.0625)
+        )
+        figures = entry["figures"]
+        self.assertEqual(figures["size"], 3.0)
+        self.assertEqual(figures["positive"], 2.0)
+        self.assertEqual(figures["claim"], "exact")
+        self.assertEqual(figures["backward"], 1e-16)
+
+    def test_inertia(self):
+        entry = self.outcome("mismatch", check="linalg")
+        self.assertEqual(entry["outcome"], "mismatch")
+        self.assertEqual(entry["detail"], "inertia 2 1 0 against 1 2 0")
+        self.assertEqual(entry["figures"]["positive"], 2.0)
+
+    def test_inaccurate(self):
+        entry = self.outcome("inaccurate", check="linalg")
+        self.assertEqual(entry["outcome"], "inaccurate")
+        self.assertEqual(entry["detail"], "backward 0.001 above 1e-08")
+        self.assertEqual(entry["figures"]["backward"], 1e-16)
+
+    def test_singular(self):
+        entry = self.outcome("singular", check="linalg")
+        self.assertEqual(entry["outcome"], "singular")
+        self.assertEqual(entry["detail"], "singular with 1 zero pivots")
+        self.assertNotIn("solve", entry["times"])
+        self.assertEqual(entry["figures"]["zero"], 1.0)
+
+    def test_linalg_error(self):
+        entry = self.outcome("broken", check="linalg")
+        self.assertEqual(entry["outcome"], "error")
+        self.assertIn("line 3", entry["detail"])
+        self.assertEqual(entry["figures"], {})
+
+    def test_generated(self):
+        spec = generated(["grid:3:2"])
+        self.assertEqual(spec, [Instance("generated", "grid:3:2", "", "")])
+        entry = self.records(*spec, check="linalg")[-1]
+        self.assertEqual(entry["library"], "generated")
+        self.assertEqual(entry["instance"], "grid:3:2")
+        self.assertEqual(entry["outcome"], "solved")
+        self.assertEqual(list(self.cache.iterdir()), [])
+
+    def test_nothing(self):
+        argv = ["--cache", "c", "--tool", "t", "--record", "r"]
+        argv += ["--repository", "."]
+        with contextlib.redirect_stderr(io.StringIO()) as error:
+            with self.assertRaises(SystemExit) as raised:
+                arguments(argv)
+        self.assertEqual(raised.exception.code, 2)
+        self.assertIn("needs --lists or --generate", error.getvalue())
+
+    def test_archive(self):
+        members = {"qp/qp_b.mtx": "broken", "qp/qp.mtx": "solved"}
+        archive = self.archived("qp", members)
+        entry = self.records(archive, check="linalg")[-1]
+        self.assertEqual(entry["outcome"], "solved")
+
+    def test_archive_without_matrix(self):
+        archive = self.archived("qp", {"../qp.mtx": "solved"})
+        entry = self.records(archive, check="linalg")[-1]
+        self.assertEqual(entry["outcome"], "refused")
+        self.assertIn("qp/qp.mtx", entry["detail"])
+
+    def test_archive_link(self):
+        path = self.file_of("qp.tar.gz")
+        path.parent.mkdir(exist_ok=True)
+        with tarfile.open(path, "w:gz") as archive:
+            link = tarfile.TarInfo("qp/qp.mtx")
+            link.type = tarfile.SYMTYPE
+            link.linkname = "/etc/passwd"
+            archive.addfile(link)
+        served = Instance("kkt", "qp", path.as_uri(), sha256_of(path))
+        entry = self.records(served, check="linalg")[-1]
+        self.assertEqual(entry["outcome"], "refused")
+
+    def test_broken_archive(self):
+        archive = self.archived("qp", {"qp/qp.mtx": "solved"})
+        path = self.file_of("qp.tar.gz")
+        path.write_bytes(path.read_bytes()[:-30])
+        broken = Instance("kkt", "qp", archive.url, sha256_of(path))
+        entry = self.records(broken, check="linalg")[-1]
+        self.assertEqual(entry["outcome"], "refused")
+
+    def test_no_figures(self):
+        self.assertEqual(self.outcome("same")["figures"], {})
+
     def test_mismatch(self):
         served = self.served("afiro", "same")
         wrong = Instance("netlib", "afiro", served.url, "0" * 64)
@@ -236,6 +378,24 @@ class RunTest(unittest.TestCase):
         entries = self.records(served)
         outcomes = [entry["outcome"] for entry in entries]
         self.assertEqual(outcomes, ["same", "same"])
+
+    def test_stamp(self):
+        tool = ["linalg", "la_ldl=multifrontal"]
+        stamp = stamp_of(self.root, tool)
+        self.assertEqual(stamp["tool"], tool)
+
+    def test_old_tool(self):
+        tool = self.root / "tool"
+        tool.write_text("")
+        tool.chmod(0o755)
+        os.utime(tool, (1000, 1000))
+        self.assertIn("built before", stale(str(tool), 2000))
+        self.assertIsNone(stale(str(tool), 500))
+        self.assertIsNone(stale(str(tool), None))
+
+    def test_no_tool(self):
+        missing = str(self.root / "missing")
+        self.assertIn("no such tool", stale(missing, None))
 
     def test_stale(self):
         served = self.served("afiro", "same")

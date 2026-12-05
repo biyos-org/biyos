@@ -1,0 +1,54 @@
+# Symmetric indefinite KKT and saddle point matrices from the SuiteSparse
+# Matrix Collection, https://sparse.tamu.edu/
+# Terms: the collection's about page puts the matrices under CC-BY 4.0 and
+# asks users to cite T. A. Davis and Y. Hu, The University of Florida
+# Sparse Matrix Collection, ACM TOMS 38(1), 2011, doi 10.1145/2049662.2049663,
+# and Kolodziej et al., The SuiteSparse Matrix Collection Website Interface,
+# JOSS 4(35), 1244, 2019, doi 10.21105/joss.01244.
+# Each archive holds the matrix as <name>/<name>.mtx, the one the bench
+# reads, beside any right-hand side. The hashes are those served on
+# 2026-12-05.
+c-18 https://sparse.tamu.edu/MM/Schenk_IBMNA/c-18.tar.gz fa4869d8c914ce30e90acee9455b4d7b3b7338cc230c575dcf5d9396a8f3c407
+c-20 https://sparse.tamu.edu/MM/Schenk_IBMNA/c-20.tar.gz d428f910b39a0968359b047b7df33cc3bee28a8cf1e7978f17f6055e4ac4bc14
+c-24 https://sparse.tamu.edu/MM/Schenk_IBMNA/c-24.tar.gz dec5e7b7371a98e12a70826e3eaf7b9f95a0be60dd970d26be5a533f51f3e922
+c-30 https://sparse.tamu.edu/MM/Schenk_IBMNA/c-30.tar.gz 1fb9bbf1d4b4c6c01e300375fe8b0994a0180a953b18ab4e79dab159c564da18
+c-40 https://sparse.tamu.edu/MM/Schenk_IBMNA/c-40.tar.gz df44a0e594a7c751cf7d2397082a42b7b82ed0e9e317bf9b20d923a67cc560cf
+tuma2 https://sparse.tamu.edu/MM/GHS_indef/tuma2.tar.gz 908675c18e773b482f28e5d1ab81892e2d94210544be3f17f9fb7964e1faaeca
+ncvxqp9 https://sparse.tamu.edu/MM/GHS_indef/ncvxqp9.tar.gz c08bb83a118080fe89f4547f4b07558fe1765ed9bedc8be832e8c74e840a6ddb
+ncvxqp1 https://sparse.tamu.edu/MM/GHS_indef/ncvxqp1.tar.gz 5a5698b153fe588b86b04cce223c23eaa7e056936ca1b0f1c2893857325e9f2f
+linverse https://sparse.tamu.edu/MM/GHS_indef/linverse.tar.gz e099999a41a9fcadd6e89ff85f521be84669473b97cfdbac279af50282a934b3
+cvxqp3 https://sparse.tamu.edu/MM/GHS_indef/cvxqp3.tar.gz 6665ed766f37fbb3ec7bb2831ebf3ed4c49a98e510cc68832ca45c037446527e
+qpband https://sparse.tamu.edu/MM/GHS_indef/qpband.tar.gz 76d6fcc093b36d5a7ab629b1725f083035052476f58e37131c39228445bc60e3
+stokes64 https://sparse.tamu.edu/MM/GHS_indef/stokes64.tar.gz 10795b74c5fb6615282930706536321dd41f4636fa26d4479caf97d59838484b
+sit100 https://sparse.tamu.edu/MM/GHS_indef/sit100.tar.gz 2758cc75e27ba3db0e8226645109e0b15a84ac43e2b73ddc0302e0a848b6e1f9
+tuma1 https://sparse.tamu.edu/MM/GHS_indef/tuma1.tar.gz e27f752105a56cf28b4a82ec324ff04fce6fccd73cec19dd7fd6552fd52e3cfb
+dtoc https://sparse.tamu.edu/MM/GHS_indef/dtoc.tar.gz 32ae3fa454901e3e42b76c49df3722219415b813f862b3e6f56959c1e57914e0
+aug3d https://sparse.tamu.edu/MM/GHS_indef/aug3d.tar.gz 8ba2f1106ed03fabfe613cc3786e47e4771618e1b2a75727dd111ebb09cf7585
+aug2d https://sparse.tamu.edu/MM/GHS_indef/aug2d.tar.gz 10c84fb70755f462d40ae5aac85a99ece314006047237f93ab5dbbc33e1b902a
+aug2dc https://sparse.tamu.edu/MM/GHS_indef/aug2dc.tar.gz 46c008a32351830ad3663eff34a8b5e3aafb052809f73ec1e927a1e1632ee62c
+brainpc2 https://sparse.tamu.edu/MM/GHS_indef/brainpc2.tar.gz 5730ebaa01ccd45812556b4c6867f0b8d370b85f19abed2f871da9bbcd110ec5
+spmsrtls https://sparse.tamu.edu/MM/GHS_indef/spmsrtls.tar.gz c11c408a58d7ea881154c1f2b902e7ae37f956c5d5cb203df71c55dd5cf08e5c
+aug3dcqp https://sparse.tamu.edu/MM/GHS_indef/aug3dcqp.tar.gz d3304f9e91779469602c694bf01223796fb87a6163f6f2755d6c937888e7f3aa
+mario001 https://sparse.tamu.edu/MM/GHS_indef/mario001.tar.gz 96e6d3055c8cf6e5158c47d1f8c2ba30a54dba95b95d61f5b410984d7e0a5e78
+bloweya https://sparse.tamu.edu/MM/GHS_indef/bloweya.tar.gz eee06e9bd033e0427b69806b77aa6f1fef9bda529642ae28404305b8f76904db
+dixmaanl https://sparse.tamu.edu/MM/GHS_indef/dixmaanl.tar.gz eb09a2bae0d7bb6dc10d043726dc0692cfcafc36a140bbe84c1225eab2629da7
+a5esindl https://sparse.tamu.edu/MM/GHS_indef/a5esindl.tar.gz c28d0b80aac1f1911d7d7ab74705dd389ba584bdf8136429e09b1f4fdb9f4146
+ncvxbqp1 https://sparse.tamu.edu/MM/GHS_indef/ncvxbqp1.tar.gz e230591fdc26023a277c0da8d48a424fc8118cc6f46e49516f8911b82dceb430
+c-55 https://sparse.tamu.edu/MM/GHS_indef/c-55.tar.gz 2f8eceab2451a32ecce1a75c62b1cd53f8f6890951377a4d241b7c4896d562ae
+c-63 https://sparse.tamu.edu/MM/GHS_indef/c-63.tar.gz 988c760f2b384a518ca6f6a71f0a14ca6ad839f8da001bd9d52b73f7eb86e6e4
+a0nsdsil https://sparse.tamu.edu/MM/GHS_indef/a0nsdsil.tar.gz 4e5f7277cfd9eed85623e0919c421ac36bea836e161c35bf5f53e9c30a10c0a7
+a2nnsnsl https://sparse.tamu.edu/MM/GHS_indef/a2nnsnsl.tar.gz 781c7c58ffb353e889882d84c2a3a8913ba4f31aa5e4c4126c49a05904c00094
+helm3d01 https://sparse.tamu.edu/MM/GHS_indef/helm3d01.tar.gz 6795be5760fed9ed93e39bea5f5ce09a45c475d156f6a32a38494c472a17dfc4
+cont-201 https://sparse.tamu.edu/MM/GHS_indef/cont-201.tar.gz 85a953612690b728a1a9527740f1b6e752954171ddb6cc34da1d515c78a76697
+c-59 https://sparse.tamu.edu/MM/GHS_indef/c-59.tar.gz 3dd9b39e9155803bf1ff70eff346fae3b86cc5cdcbf9b152cb2609ea385034ed
+ncvxqp5 https://sparse.tamu.edu/MM/GHS_indef/ncvxqp5.tar.gz 3a39b18e80e937d132903190e65d1c1229cc73e61ea246e78dc11b481d938ed9
+ncvxqp3 https://sparse.tamu.edu/MM/GHS_indef/ncvxqp3.tar.gz 344164db8951f457d5e380a447df0beb1e9e31304c553d14e3f444055f60fdbe
+c-58 https://sparse.tamu.edu/MM/GHS_indef/c-58.tar.gz 774a2f522f7e34307ab94293e3ff8e053289ccd2a51c31b1466d992970c8d69f
+k1_san https://sparse.tamu.edu/MM/GHS_indef/k1_san.tar.gz c92761693e5546e499637d770be5182e9b24c10784e66a2c7da5e0ab25c246f3
+c-68 https://sparse.tamu.edu/MM/GHS_indef/c-68.tar.gz 25e4292ffe7a02ab26deb20d4fe12370c0fab79bab95a4fe57b8944af20e97e0
+ncvxqp7 https://sparse.tamu.edu/MM/GHS_indef/ncvxqp7.tar.gz 40086e6eef93d80a3da280915731b00ff9ea35bd863e8519e34078e8da172bd7
+blockqp1 https://sparse.tamu.edu/MM/GHS_indef/blockqp1.tar.gz 7ab06807e3bc96a7708741f694bcb53593a470c1dbd69038caa45985ca94e836
+c-71 https://sparse.tamu.edu/MM/GHS_indef/c-71.tar.gz 122f76644b5791d418f7dafbde031cf94c665320c16fa0ef803ebe0a6dd4ec14
+cont-300 https://sparse.tamu.edu/MM/GHS_indef/cont-300.tar.gz 0bb50de5f7cae0495f4bbdc075ead19be21acdaafbdba7f4c25cf2904e062732
+boyd1 https://sparse.tamu.edu/MM/GHS_indef/boyd1.tar.gz 8b9dbf7bf5f3141297f6ecdae9882dae415ebf5f5f3ca6e886457ebeb10155b8
+exdata_1 https://sparse.tamu.edu/MM/GHS_indef/exdata_1.tar.gz 44455e151332d824bc884684ca89ba1cd922fbe025c4db00c46497cd19befcb9
