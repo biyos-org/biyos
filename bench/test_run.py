@@ -75,6 +75,10 @@ print("size 3")
 print("analyse 0.5")
 print("factor 0.25")
 print("refactor 0.125")
+if text == "singular":
+    print("zero 1")
+    print("singular with 1 zero pivots")
+    sys.exit(4)
 print("solve 0.0625")
 print("positive 2")
 print("claim exact")
@@ -275,6 +279,13 @@ class RunTest(unittest.TestCase):
         self.assertEqual(entry["outcome"], "inaccurate")
         self.assertEqual(entry["detail"], "backward 0.001 above 1e-08")
         self.assertEqual(entry["figures"]["backward"], 1e-16)
+
+    def test_singular(self):
+        entry = self.outcome("singular", check="linalg")
+        self.assertEqual(entry["outcome"], "singular")
+        self.assertEqual(entry["detail"], "singular with 1 zero pivots")
+        self.assertNotIn("solve", entry["times"])
+        self.assertEqual(entry["figures"]["zero"], 1.0)
 
     def test_linalg_error(self):
         entry = self.outcome("broken", check="linalg")

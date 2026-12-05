@@ -70,7 +70,13 @@ CHECKS = {
         False,
     ),
     "linalg": Check(
-        {0: "solved", 1: "inaccurate", 2: "error", 3: "mismatch"},
+        {
+            0: "solved",
+            1: "inaccurate",
+            2: "error",
+            3: "mismatch",
+            4: "singular",
+        },
         ("analyse", "factor", "refactor", "solve"),
         False,
         FIGURES,
