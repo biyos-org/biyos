@@ -28,6 +28,7 @@ KINDS = {
     "BIYOS_EVTKND_MSG": EventKind.MESSAGE,
     "BIYOS_EVTKND_INV": EventKind.INVARIANT,
     "BIYOS_EVTKND_SPAN": EventKind.SPAN,
+    "BIYOS_EVTKND_ITER": EventKind.ITERATION,
 }
 
 LEVELS = {

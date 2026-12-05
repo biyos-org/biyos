@@ -11,6 +11,7 @@ Every event has a kind:
 | `BIYOS_EVTKND_MSG` | a message |
 | `BIYOS_EVTKND_INV` | a failed check |
 | `BIYOS_EVTKND_SPAN` | a phase beginning or ending, with its time |
+| `BIYOS_EVTKND_ITER` | one iteration of a method, with its measures |
 
 It also has a level, from `BIYOS_EVTLVL_DBG` up to `BIYOS_EVTLVL_ERR`, the module that sent it, such as `capi`, a text and a list of named fields.
 
@@ -60,7 +61,7 @@ A hook can also read an event part by part, with `BIYOS_getevtknd`, `BIYOS_getev
 
 Every failed call sends an error message from `capi`, with the status in its field `code`, so one hook sees every failure. Other messages come from deprecated options ([Versions](#sec-options-versions)), from oddities met while reading or writing a file ([File formats](#sec-formats)) and from `BIYOS_cmpmdl` when two models differ.
 
-A failed check is sent when `checking` finds an invariant that does not hold, and the call then fails. Today the one check is that a callback leaves its outputs finite. A span marks a phase, such as reading a file, beginning or ending, with its wall and CPU time. [Error codes and events](#sec-codes) describes every event field by field.
+A failed check is sent when `checking` finds an invariant that does not hold, and the call then fails. Today the one check is that a callback leaves its outputs finite. A span marks a phase, such as reading a file, beginning or ending, with its wall and CPU time. An iteration event reports one iteration of a solve's method, with the measures that tell how it progresses. [Error codes and events](#sec-codes) describes every event field by field.
 
 ## Inside a hook {#sec-events-inside}
 

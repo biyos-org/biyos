@@ -66,6 +66,8 @@ std::string_view name_of(EventKind kind) noexcept
         return "invariant";
     case EventKind::Span:
         return "span";
+    case EventKind::Iteration:
+        return "iteration";
     }
     return "";
 }

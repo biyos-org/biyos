@@ -22,11 +22,14 @@ class EventKind(IntEnum):
         A failed check of an invariant.
     SPAN
         A phase beginning or ending, with the wall and CPU time.
+    ITERATION
+        One iteration of a method, with its measures.
     """
 
     MESSAGE = 1
     INVARIANT = 2
     SPAN = 3
+    ITERATION = 4
 
 
 class EventLevel(IntEnum):

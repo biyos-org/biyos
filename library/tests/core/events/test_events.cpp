@@ -145,8 +145,9 @@ TEST_F(EventTest, KindIds)
     EXPECT_EQ(find_kind(BIYOS_EVTKND_MSG), EventKind::Message);
     EXPECT_EQ(find_kind(BIYOS_EVTKND_INV), EventKind::Invariant);
     EXPECT_EQ(find_kind(BIYOS_EVTKND_SPAN), EventKind::Span);
+    EXPECT_EQ(find_kind(BIYOS_EVTKND_ITER), EventKind::Iteration);
     EXPECT_EQ(failure([] { find_kind(0); }), "invalid argument: event kind 0: unknown");
-    EXPECT_EQ(failure([] { find_kind(4); }), "invalid argument: event kind 4: unknown");
+    EXPECT_EQ(failure([] { find_kind(5); }), "invalid argument: event kind 5: unknown");
 }
 
 TEST_F(EventTest, LevelIds)
@@ -164,6 +165,7 @@ TEST_F(EventTest, Names)
     EXPECT_EQ(name_of(EventKind::Message), "message");
     EXPECT_EQ(name_of(EventKind::Invariant), "invariant");
     EXPECT_EQ(name_of(EventKind::Span), "span");
+    EXPECT_EQ(name_of(EventKind::Iteration), "iteration");
     EXPECT_EQ(name_of(EventLevel::Debug), "debug");
     EXPECT_EQ(name_of(EventLevel::Info), "info");
     EXPECT_EQ(name_of(EventLevel::Warning), "warning");
