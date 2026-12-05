@@ -615,6 +615,7 @@ TEST_F(MultifrontalTest, Delayed)
     EXPECT_EQ(report.statistics.stored, Offset{5});
     EXPECT_EQ(report.statistics.flops, Offset{6});
     EXPECT_EQ(report.statistics.stack, Offset{9});
+    EXPECT_EQ(report.statistics.depth, 2);
     expect_rebuilt(*solver, biyos::test::dense_of(a));
     ASSERT_EQ(events_.size(), 1U);
     expect_regrown(events_[0], {"7", "7", "9", "3"});
@@ -721,6 +722,7 @@ TEST_F(MultifrontalTest, Statistics)
     EXPECT_EQ(statistics.supernodes, 1);
     EXPECT_EQ(statistics.stored, Offset{10});
     EXPECT_EQ(statistics.stack, Offset{16});
+    EXPECT_EQ(statistics.depth, 1);
 }
 
 TEST_F(MultifrontalTest, Hints)
