@@ -42,6 +42,12 @@ DEFAULTS = {
     "la_refinecap": 10,
     "fd": biyos.Differences.FORWARD,
     "fd_noise": 2.220446049250313e-16,
+    "stopping": biyos.Stopping.AUTO,
+    "stattol_abs": 1e-3,
+    "stattol_rel": 1e-6,
+    "compltol_abs": 1e-3,
+    "compltol_rel": 1e-6,
+    "maxiter": 3000,
 }
 
 VALUES = {
@@ -73,6 +79,12 @@ VALUES = {
     "la_refinecap": 3,
     "fd": biyos.Differences.CENTRAL,
     "fd_noise": 1e-10,
+    "stopping": biyos.Stopping.NONCONVEX,
+    "stattol_abs": 1e-5,
+    "stattol_rel": 1e-8,
+    "compltol_abs": 1e-4,
+    "compltol_rel": 1e-7,
+    "maxiter": 50,
 }
 
 ENVIRONMENT = {"threads"}
@@ -226,6 +238,29 @@ def test_enum(env, checking):
 def test_differences(model, scheme):
     model.setopt("fd", int(scheme))
     assert model.getopt("fd") is scheme
+
+
+@pytest.mark.parametrize("preset", list(biyos.Stopping))
+def test_stopping(model, preset):
+    model.setopt("stopping", int(preset))
+    assert model.getopt("stopping") is preset
+
+
+@pytest.mark.parametrize(
+    "name", ["stattol_abs", "stattol_rel", "compltol_abs", "compltol_rel"]
+)
+def test_bad_tolerance(model, name):
+    with pytest.raises(biyos.Error) as caught:
+        model.setopt(name, -1e-3)
+    assert caught.value.code == INVALID_ARGUMENT
+    assert model.getopt(name) == DEFAULTS[name]
+
+
+def test_bad_maxiter(model):
+    with pytest.raises(biyos.Error) as caught:
+        model.setopt("maxiter", -1)
+    assert caught.value.code == INVALID_ARGUMENT
+    assert model.getopt("maxiter") == DEFAULTS["maxiter"]
 
 
 @pytest.mark.parametrize("noise", [1.0, 1e-16])

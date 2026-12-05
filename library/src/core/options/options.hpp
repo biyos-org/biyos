@@ -51,6 +51,12 @@ enum class Option
     RefineCap = BIYOS_OPT_LAREFINECAP,
     Differences = BIYOS_OPT_FD,
     FdNoise = BIYOS_OPT_FDNOISE,
+    Stopping = BIYOS_OPT_STOPPING,
+    StatAbs = BIYOS_OPT_STATTOLABS,
+    StatRel = BIYOS_OPT_STATTOLREL,
+    ComplAbs = BIYOS_OPT_COMPLTOLABS,
+    ComplRel = BIYOS_OPT_COMPLTOLREL,
+    IterationLimit = BIYOS_OPT_MAXITER,
 };
 
 enum class OptionKind
@@ -87,6 +93,12 @@ enum class Differences
 {
     Forward = BIYOS_FD_FORWARD,
     Central = BIYOS_FD_CENTRAL,
+};
+
+enum class Stopping
+{
+    Auto = BIYOS_STOP_AUTO,
+    Nonconvex = BIYOS_STOP_NONCONVEX,
 };
 
 struct BoolRule

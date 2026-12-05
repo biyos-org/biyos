@@ -133,7 +133,7 @@ quartodoc:
   sections:
     - title: Environments
       desc: An environment holds the options and the hooks, and every model is made on one.
-      contents: [Env, Checking, Differences, Masks, OptionSource, Error, version, Versions]
+      contents: [Env, Checking, Differences, Stopping, Masks, OptionSource, Error, version, Versions]
     - title: Models
       desc: A model holds the variables, functions, constraints, objectives, cones and complements of a problem.
       contents: [Model, inf, Real, Index, Offset, VariableKind, ObjectiveSense, SpecialOrderedSetKind, ConeKind, FileFormat, Operator]
