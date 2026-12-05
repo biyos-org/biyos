@@ -8,10 +8,9 @@
 namespace biyos::ipm
 {
 
-Iterate::Iterate(Counts counts)
+Iterate::Iterate(Counts counts, Index duals)
     : x(to_size(counts.variables)), s(to_size(counts.slacks)), lambda(to_size(counts.rows)),
-      zl(to_size(counts.variables)), zu(to_size(counts.variables)), vl(to_size(counts.slacks)),
-      vu(to_size(counts.slacks))
+      w(to_size(duals))
 {
 }
 

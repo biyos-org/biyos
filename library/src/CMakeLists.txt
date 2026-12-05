@@ -175,7 +175,6 @@ add_library(biyos_internal STATIC
     ipm/block/blocks.cpp
     ipm/block/orthant.cpp
     ipm/form/form.cpp
-    ipm/form/gaps.cpp
     ipm/form/iterate.cpp
     ipm/form/layout.cpp
     ipm/form/residuals.cpp

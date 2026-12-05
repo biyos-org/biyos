@@ -4,6 +4,7 @@
 #include "core/numeric/limits.hpp"
 #include "core/options/lookup.hpp"
 #include "core/timing/timer.hpp"
+#include "ipm/block/blocks.hpp"
 #include "ipm/form/form.hpp"
 #include "ipm/form/iterate.hpp"
 #include "ipm/form/residuals.hpp"
@@ -24,6 +25,7 @@ using biyos::Real;
 using biyos::Timing;
 using biyos::TimingTree;
 using biyos::to_size;
+using biyos::ipm::Blocks;
 using biyos::ipm::Form;
 using biyos::ipm::Iterate;
 using biyos::ipm::measure;
@@ -50,8 +52,9 @@ Quadratic problem()
 struct Pass
 {
     explicit Pass(Form &built)
-        : form(built), values(built.values()), iterate(built.counts()), residuals(built.counts()),
-          recorder(built), hessian(to_size(built.hessian_pattern().entries())),
+        : form(built), blocks(built), values(built.values()),
+          iterate(built.counts(), blocks.size()), residuals(built.counts(), blocks.size()),
+          recorder(built, blocks), hessian(to_size(built.hessian_pattern().entries())),
           weights(to_size(built.counts().rows), 1.0)
     {
     }
@@ -60,11 +63,12 @@ struct Pass
     {
         form.evaluate(iterate.x, values, timing);
         form.hessian(iterate.x, 1.0, weights, hessian, timing);
-        measure(form, values, iterate, 0.1, residuals, timing);
+        measure(form, blocks, values, iterate, 0.1, residuals, timing);
         recorder.record(values, iterate, residuals, timing);
     }
 
     Form &form;
+    Blocks blocks;
     Values values;
     Iterate iterate;
     Residuals residuals;
@@ -99,7 +103,7 @@ TEST(AllocationTest, Record)
     Form form = Form::build(quadratic, Lookup(env.options()), timing);
     Pass pass(form);
     pass.run(timing);
-    Recorder recorder(form);
+    Recorder recorder(form, pass.blocks);
     const std::size_t first = allocations();
     recorder.record(pass.values, pass.iterate, pass.residuals, timing);
     EXPECT_EQ(allocations(), first);
