@@ -247,7 +247,7 @@ bool Pass::eliminate(Index node, const Frame &frame, Tally &tally)
                                   input_.settings);
     const bool root = node_at(node).parent == symbolic::kRoot;
     const bool left = elimination.count < frame.summed;
-    tally.add(elimination, frame.summed - elimination.count);
+    tally.add(elimination, node_at(node).columns());
     if (elimination.claim == Report::Claim::None || (root && left))
     {
         tally.refuse();

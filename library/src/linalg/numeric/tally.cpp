@@ -48,12 +48,25 @@ void add_zeros(std::vector<Index> &zeros, const Store &store)
     std::ranges::sort(zeros);
 }
 
+Index late_of(const Elimination &elimination, Index planned) noexcept
+{
+    Index late = 0;
+    for (const Index k : elimination.permutation.first(to_size(elimination.count)))
+    {
+        if (k >= planned)
+        {
+            ++late;
+        }
+    }
+    return late;
 }
 
-void Tally::add(const Elimination &elimination, Index delayed_out) noexcept
+}
+
+void Tally::add(const Elimination &elimination, Index planned) noexcept
 {
     add_counts(counts, elimination.counts);
-    delayed += delayed_out;
+    delayed += late_of(elimination, planned);
     claim = worse(claim, elimination.claim);
 }
 

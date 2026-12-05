@@ -5,12 +5,33 @@
 
 #include <gtest/gtest.h>
 
+#include <vector>
+
 namespace
 {
 
+using biyos::Index;
 using biyos::linalg::Counts;
+using biyos::linalg::Elimination;
 using biyos::linalg::Report;
 using biyos::linalg::numeric::Tally;
+
+TEST(TallyTest, Late)
+{
+    const std::vector<Index> permutation{3, 0, 2, 1, 4};
+    const Elimination elimination{.count = 3,
+                                  .permutation = permutation,
+                                  .d = {},
+                                  .counts = {},
+                                  .claim = Report::Claim::Exact};
+    Tally tally;
+    tally.add(elimination, 2);
+    EXPECT_EQ(tally.delayed, 2);
+    tally.add(elimination, 3);
+    EXPECT_EQ(tally.delayed, 3);
+    tally.add(elimination, 4);
+    EXPECT_EQ(tally.delayed, 3);
+}
 
 TEST(TallyTest, Merge)
 {
