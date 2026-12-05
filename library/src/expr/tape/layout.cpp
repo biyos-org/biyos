@@ -2,6 +2,7 @@
 
 #include "core/env/error.hpp"
 #include "core/numbers.hpp"
+#include "core/numeric/limits.hpp"
 #include "expr/graph/graph.hpp"
 #include "expr/tape/plan.hpp"
 
@@ -18,7 +19,7 @@ namespace biyos
 namespace
 {
 
-constexpr Offset kHeld = (std::numeric_limits<Offset>::max)();
+constexpr Offset kHeld = kMostOffset;
 constexpr std::size_t kLimit = (std::numeric_limits<std::uint32_t>::max)();
 
 }
