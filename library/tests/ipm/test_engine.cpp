@@ -28,6 +28,9 @@
 #include "ipm/step/step.hpp"
 #include "linalg/dense/inertia.hpp"
 #include "linalg/factor/factor.hpp"
+#include "linalg/refine/refine.hpp"
+#include "linalg/residual/operator.hpp"
+#include "linalg/residual/residual.hpp"
 #include "linalg/sparse/columns.hpp"
 #include "linalg/sparse/pattern.hpp"
 #include "quadratic.hpp"
@@ -93,8 +96,12 @@ using biyos::ipm::Subproblem;
 using biyos::linalg::Columns;
 using biyos::linalg::Inertia;
 using biyos::linalg::LinearSolver;
+using biyos::linalg::Operator;
 using biyos::linalg::Pattern;
+using biyos::linalg::Refinement;
+using biyos::linalg::Refining;
 using biyos::linalg::Report;
+using biyos::linalg::Residual;
 using biyos::stopping::Check;
 using biyos::stopping::check_of;
 using biyos::stopping::kComplementarity;
@@ -261,6 +268,23 @@ class Counted final : public Globalization
     }
 };
 
+class Poisoned final : public Refining
+{
+  private:
+    void reserve(Index) override {}
+    Refinement do_refine(const Operator &,
+                         LinearSolver &,
+                         std::span<const Real>,
+                         std::span<Real> x,
+                         const Settings &,
+                         Residual &,
+                         Timing) override
+    {
+        x[0] = kNan;
+        return {.steps = 0, .backward = {}, .outcome = Refinement::Outcome::Converged};
+    }
+};
+
 Factory<Barrier> recorded(Traces &traces)
 {
     return [&traces](const Lookup &) { return std::make_unique<Recorded>(traces); };
@@ -276,11 +300,17 @@ std::unique_ptr<Globalization> make_counted(const Lookup &)
     return std::make_unique<Counted>();
 }
 
+std::unique_ptr<Refining> make_poisoned(const Lookup &)
+{
+    return std::make_unique<Poisoned>();
+}
+
 void add_fakes(Registry &registry, Traces &traces)
 {
     registry.add<Barrier>("recorded", {}, recorded(traces));
     registry.add<Correction>("retry", {}, make_retry);
     registry.add<Globalization>("counted", {}, make_counted);
+    registry.add<Refining>("poisoned", {}, make_poisoned);
 }
 
 const std::vector<Bound> kFree{{.lower = -kInfinity, .upper = kInfinity},
@@ -561,6 +591,16 @@ TEST_F(EngineTest, Residual)
         ASSERT_EQ(warnings.size(), 1U);
         EXPECT_EQ(warnings[0].text, "the Newton direction is not finite");
     }
+}
+
+TEST_F(EngineTest, Direction)
+{
+    options.set_string(Option::LinalgRefine, "poisoned");
+    Quadratic problem = boxed();
+    const Outcome outcome = solve(problem, {0.5, 0.5});
+    expect_numeric(outcome);
+    ASSERT_EQ(warnings.size(), 1U);
+    EXPECT_EQ(warnings[0].text, "the Newton direction is not finite");
 }
 
 TEST_F(EngineTest, Inertia)
