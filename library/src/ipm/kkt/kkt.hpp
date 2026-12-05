@@ -44,10 +44,9 @@ class Kkt : public Brick
     const linalg::Report &assemble(const Iterate &iterate,
                                    const Values &values,
                                    std::span<const Real> hessian,
-                                   Real mu,
                                    Delta delta,
                                    Timing timing);
-    Newton solve(const Residuals &residuals, Iterate &direction, Timing timing);
+    Newton solve(const Residuals &residuals, Real mu, Iterate &direction, Timing timing);
     linalg::Inertia expected() const noexcept;
 
   private:
@@ -58,9 +57,9 @@ class Kkt : public Brick
     virtual std::span<const Real> do_assemble(const Iterate &iterate,
                                               const Values &values,
                                               std::span<const Real> hessian,
-                                              Real mu,
                                               Delta delta) = 0;
     virtual linalg::Refinement do_solve(const Residuals &residuals,
+                                        Real mu,
                                         linalg::LinearSolver &solver,
                                         Iterate &direction,
                                         Timing timing) = 0;

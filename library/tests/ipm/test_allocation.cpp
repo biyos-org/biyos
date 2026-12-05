@@ -148,11 +148,11 @@ TEST(AllocationTest, Kkt)
         Augmented kkt(env->registry().make<Refining>("classic", lookup),
                       biyos::linalg::settings_of(lookup));
         kkt.prepare(form, pass.blocks, *solver, timing);
-        kkt.assemble(pass.iterate, pass.values, pass.hessian, 0.1, Fixed().first(), timing);
-        kkt.solve(pass.residuals, direction, timing);
+        kkt.assemble(pass.iterate, pass.values, pass.hessian, Fixed().first(), timing);
+        kkt.solve(pass.residuals, 0.1, direction, timing);
         const std::size_t first = allocations();
-        kkt.assemble(pass.iterate, pass.values, pass.hessian, 0.01, {.w = 1e-6, .c = 1e-6}, timing);
-        kkt.solve(pass.residuals, direction, timing);
+        kkt.assemble(pass.iterate, pass.values, pass.hessian, {.w = 1e-6, .c = 1e-6}, timing);
+        kkt.solve(pass.residuals, 0.01, direction, timing);
         EXPECT_EQ(allocations(), first);
     }
 }

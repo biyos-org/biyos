@@ -43,15 +43,15 @@ class Augmented final : public Kkt
     std::span<const Real> do_assemble(const Iterate &iterate,
                                       const Values &values,
                                       std::span<const Real> hessian,
-                                      Real mu,
                                       Delta delta) override;
     linalg::Refinement do_solve(const Residuals &residuals,
+                                Real mu,
                                 linalg::LinearSolver &solver,
                                 Iterate &direction,
                                 Timing timing) override;
 
-    void scale(const Iterate &iterate, Real mu);
-    void fill(const Residuals &residuals);
+    void scale(const Iterate &iterate);
+    void fill(const Residuals &residuals, Real mu);
     void recover(Iterate &direction);
     std::span<Real> sigma(Index block) noexcept;
 
@@ -68,6 +68,7 @@ class Augmented final : public Kkt
     std::vector<Real> factored_;
     std::vector<Real> sigma_;
     std::vector<Real> u_;
+    std::vector<Real> w_;
     std::vector<Real> right_;
     std::vector<Real> du_;
     linalg::Block rhs_{0, 1};
