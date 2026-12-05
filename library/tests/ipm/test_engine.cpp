@@ -594,12 +594,12 @@ TEST_F(EngineTest, Events)
         {
             EXPECT_EQ(event.fields[f].name, names[f]);
         }
-        EXPECT_EQ(event.fields[0].value, text_of(biyos::to_index(k)));
-        EXPECT_EQ(event.fields[9].value, k == 0 ? "0" : "1");
+        EXPECT_EQ(field(event, "iter"), text_of(biyos::to_index(k)));
+        EXPECT_EQ(field(event, "trials"), k == 0 ? "0" : "1");
     }
-    EXPECT_EQ(iterations[0].fields[1].value, text_of(2.0));
-    EXPECT_EQ(iterations[0].fields[6].value, "0");
-    EXPECT_EQ(iterations[1].fields[8].value, text_of(Fixed::kDelta));
+    EXPECT_EQ(field(iterations[0], "obj"), text_of(2.0));
+    EXPECT_EQ(field(iterations[0], "step"), "0");
+    EXPECT_EQ(field(iterations[1], "delta"), text_of(Fixed::kDelta));
 }
 
 TEST_F(EngineTest, Threads)
