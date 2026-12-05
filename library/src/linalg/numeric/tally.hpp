@@ -14,7 +14,7 @@ struct Tally
     Index delayed = 0;
     Report::Claim claim = Report::Claim::Exact;
 
-    void add(const Elimination &elimination, Index delayed_out) noexcept;
+    void add(const Elimination &elimination, Index planned) noexcept;
     void refuse() noexcept;
     void merge(const Tally &other) noexcept;
 };

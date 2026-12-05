@@ -10,9 +10,11 @@
 #include "core/options/options.hpp"
 #include "core/options/table.hpp"
 #include "core/timing/timer.hpp"
+#include "draws.hpp"
 #include "entries.hpp"
 #include "environment.hpp"
 #include "factors.hpp"
+#include "graphs.hpp"
 #include "harness.hpp"
 #include "linalg/factor/factor.hpp"
 #include "linalg/kernel/kernel.hpp"
@@ -28,6 +30,7 @@
 #include "linalg/shelves/shelves.hpp"
 #include "linalg/sparse/block.hpp"
 #include "linalg/sparse/matrix.hpp"
+#include "linalg/sparse/pattern.hpp"
 #include "linalg/symbolic/assembly.hpp"
 #include "linalg/symbolic/statistics.hpp"
 #include "refusal.hpp"
@@ -77,6 +80,7 @@ using biyos::linalg::Native;
 using biyos::linalg::Natural;
 using biyos::linalg::Ordering;
 using biyos::linalg::Part;
+using biyos::linalg::Pattern;
 using biyos::linalg::Pivoting;
 using biyos::linalg::Quasidefinite;
 using biyos::linalg::Report;
@@ -92,6 +96,8 @@ using biyos::test::applied;
 using biyos::test::assemble;
 using biyos::test::badly_scaled;
 using biyos::test::bits_of;
+using biyos::test::dyadic;
+using biyos::test::Engine;
 using biyos::test::Entry;
 using biyos::test::expect_close;
 using biyos::test::failure;
@@ -102,6 +108,7 @@ using biyos::test::linalg_env;
 using biyos::test::mixed_systems;
 using biyos::test::restored;
 using biyos::test::scaled;
+using biyos::test::scattered;
 using biyos::test::sides;
 using biyos::test::SignList;
 using biyos::test::Spy;
@@ -128,6 +135,10 @@ constexpr Offset kWhole = (std::numeric_limits<Offset>::max)();
 constexpr Index kTwigs = 8;
 constexpr Index kStem = 2;
 constexpr Offset kSlices = 5;
+constexpr std::uint64_t kGraphSeed = 7;
+constexpr std::uint64_t kDrawSeed = 11;
+constexpr Index kScattered = 3000;
+constexpr Index kHoled = 657;
 
 struct Recipe
 {
@@ -203,6 +214,41 @@ std::vector<Entry> delaying_at(Index k)
 Matrix delaying()
 {
     return assemble(3, delaying_at(0));
+}
+
+Matrix relayed()
+{
+    return assemble(5,
+                    {{0, 0, 0.0},
+                     {1, 0, 0.0},
+                     {3, 0, 1.0},
+                     {1, 1, 2.0},
+                     {2, 1, 1.0},
+                     {2, 2, 2.0},
+                     {3, 2, 1.0},
+                     {4, 2, 1.0},
+                     {3, 3, 1.0},
+                     {4, 4, 1.0}});
+}
+
+Real drawn(Engine &engine, Index row, Index column)
+{
+    const Real value = dyadic(engine);
+    return row == column && column % 2 == 0 ? 0.0 : value;
+}
+
+Matrix holed(const Pattern &pattern)
+{
+    Engine engine(kDrawSeed);
+    std::vector<Real> values;
+    for (Index j = 0; j < pattern.size(); ++j)
+    {
+        for (const Index i : pattern.column(j))
+        {
+            values.push_back(drawn(engine, i, j));
+        }
+    }
+    return {pattern, values};
 }
 
 Matrix spread(Index blocks)
@@ -574,6 +620,27 @@ TEST_F(MultifrontalTest, Delayed)
     expect_regrown(events_[0], {"7", "7", "9", "3"});
     EXPECT_EQ(solver->factor(a.values(), timing_).delayed, 1);
     EXPECT_EQ(events_.size(), 1U);
+}
+
+TEST_F(MultifrontalTest, Relayed)
+{
+    const auto solver = made({.amd = false, .nemin = 1});
+    const Report &report = factored(*solver, relayed());
+    EXPECT_EQ(report.claim, Report::Claim::Exact);
+    EXPECT_EQ(report.statistics.supernodes, 3);
+    EXPECT_EQ(report.delayed, 1);
+}
+
+TEST_F(MultifrontalTest, Holed)
+{
+    const Matrix a = holed(scattered(kGraphSeed, kScattered, 2 * kScattered));
+    const auto solver = made({.nemin = 1});
+    const auto twin = made({.nemin = 1, .grain = 1, .threads = kPool});
+    const Report &report = factored(*solver, a);
+    const Report &copy = factored(*twin, a);
+    ASSERT_NE(report.claim, Report::Claim::None);
+    EXPECT_EQ(report.delayed, kHoled);
+    EXPECT_EQ(copy.delayed, report.delayed);
 }
 
 TEST_F(MultifrontalTest, Regrown)
