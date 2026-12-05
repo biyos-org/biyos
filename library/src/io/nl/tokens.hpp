@@ -5,13 +5,10 @@
 #include "io/utils/records.hpp"
 
 #include <cstddef>
-#include <limits>
 #include <string_view>
 
 namespace biyos::nl
 {
-
-inline constexpr Offset kMostIndex = (std::numeric_limits<Index>::max)();
 
 class Entry
 {

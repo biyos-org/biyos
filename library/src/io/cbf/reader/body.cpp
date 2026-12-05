@@ -1,6 +1,7 @@
 #include "io/cbf/reader/body.hpp"
 
 #include "core/numbers.hpp"
+#include "core/numeric/limits.hpp"
 #include "core/text/text.hpp"
 #include "io/cbf/reader/keywords.hpp"
 #include "io/utils/lines.hpp"
@@ -9,20 +10,12 @@
 
 #include <charconv>
 #include <cstddef>
-#include <limits>
 #include <string>
 #include <string_view>
 #include <system_error>
 
 namespace biyos::cbf
 {
-
-namespace
-{
-
-constexpr Offset kMostCount = (std::numeric_limits<Index>::max)();
-
-}
 
 Body::Body(Lines &lines, std::string_view keyword) noexcept : lines_(lines), keyword_(keyword) {}
 
@@ -76,7 +69,7 @@ Offset Body::integer(std::string_view field) const
 Index Body::count(std::string_view field) const
 {
     const Offset value = integer(field);
-    if (value < 0 || value > kMostCount)
+    if (value < 0 || value > kMostIndex)
     {
         bad_file(lines_, quote(field) + " is not a count");
     }

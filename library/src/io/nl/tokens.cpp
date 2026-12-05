@@ -1,6 +1,7 @@
 #include "io/nl/tokens.hpp"
 
 #include "core/numbers.hpp"
+#include "core/numeric/limits.hpp"
 #include "core/text/text.hpp"
 #include "io/utils/lines.hpp"
 #include "io/utils/records.hpp"

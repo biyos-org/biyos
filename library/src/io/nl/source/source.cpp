@@ -3,6 +3,7 @@
 #include "core/env/error.hpp"
 #include "core/events/stream.hpp"
 #include "core/numbers.hpp"
+#include "core/numeric/limits.hpp"
 #include "core/text/text.hpp"
 #include "io/nl/header.hpp"
 #include "io/nl/source/binary.hpp"
