@@ -48,6 +48,10 @@ class Block
     Index size() const noexcept;
     const Selection &selection() const noexcept;
     const linalg::Pattern &pattern() const noexcept;
+    void recover(std::span<const Real> sigma,
+                 std::span<const Real> right,
+                 std::span<const Real> du,
+                 std::span<Real> dw) const;
 
     virtual Index degree() const noexcept = 0;
     virtual bool interior(std::span<const Real> u) const noexcept = 0;

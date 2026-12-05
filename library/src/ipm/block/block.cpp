@@ -1,6 +1,7 @@
 #include "ipm/block/block.hpp"
 
 #include "core/numbers.hpp"
+#include "linalg/residual/symmetric.hpp"
 #include "linalg/sparse/pattern.hpp"
 
 #include <cstddef>
@@ -72,6 +73,18 @@ const Selection &Block::selection() const noexcept
 const linalg::Pattern &Block::pattern() const noexcept
 {
     return pattern_;
+}
+
+void Block::recover(std::span<const Real> sigma,
+                    std::span<const Real> right,
+                    std::span<const Real> du,
+                    std::span<Real> dw) const
+{
+    linalg::Symmetric(pattern_, sigma).apply(du, dw);
+    for (std::size_t k = 0; k < dw.size(); ++k)
+    {
+        dw[k] = -right[k] - dw[k];
+    }
 }
 
 }

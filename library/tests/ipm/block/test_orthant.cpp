@@ -155,6 +155,16 @@ TEST_F(OrthantTest, Right)
     EXPECT_EQ(out, (Reals{1.0, 0.0, 2.875, -0.5}));
 }
 
+TEST_F(OrthantTest, Recover)
+{
+    const Reals sigma{4.0, 0.125, 0.75, 0.0};
+    const Reals right{1.0, 0.0, 2.875, -0.5};
+    const Reals du{1.0, 2.0, -1.0, 0.5};
+    Reals dw(4);
+    orthant.recover(sigma, right, du, dw);
+    EXPECT_EQ(dw, (Reals{-5.0, -0.25, -2.125, 0.5}));
+}
+
 TEST_F(OrthantTest, Step)
 {
     const Reals u{1.0, 2.0, 0.75, 3.0};

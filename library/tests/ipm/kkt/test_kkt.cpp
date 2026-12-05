@@ -1,0 +1,521 @@
+#include "contract.hpp"
+#include "core/env/env.hpp"
+#include "core/numbers.hpp"
+#include "core/numeric/limits.hpp"
+#include "core/options/lookup.hpp"
+#include "core/timing/timer.hpp"
+#include "environment.hpp"
+#include "ipm/block/block.hpp"
+#include "ipm/block/blocks.hpp"
+#include "ipm/block/orthant.hpp"
+#include "ipm/form/form.hpp"
+#include "ipm/form/iterate.hpp"
+#include "ipm/form/residuals.hpp"
+#include "ipm/kkt/augmented.hpp"
+#include "ipm/kkt/kkt.hpp"
+#include "linalg/dense/tile.hpp"
+#include "linalg/factor/factor.hpp"
+#include "linalg/refine/refine.hpp"
+#include "linalg/sparse/pattern.hpp"
+#include "quadratic.hpp"
+
+#include <gtest/gtest.h>
+
+#include <algorithm>
+#include <array>
+#include <cmath>
+#include <cstddef>
+#include <cstdint>
+#include <functional>
+#include <memory>
+#include <span>
+#include <string>
+#include <string_view>
+#include <utility>
+#include <vector>
+
+namespace
+{
+
+using biyos::Env;
+using biyos::Index;
+using biyos::kEpsilon;
+using biyos::kInfinity;
+using biyos::Lookup;
+using biyos::Real;
+using biyos::Timing;
+using biyos::TimingTree;
+using biyos::to_size;
+using biyos::ipm::apply;
+using biyos::ipm::Augmented;
+using biyos::ipm::Block;
+using biyos::ipm::Blocks;
+using biyos::ipm::Delta;
+using biyos::ipm::Form;
+using biyos::ipm::Iterate;
+using biyos::ipm::Kkt;
+using biyos::ipm::measure;
+using biyos::ipm::Newton;
+using biyos::ipm::Residuals;
+using biyos::ipm::select;
+using biyos::ipm::Selection;
+using biyos::ipm::Values;
+using biyos::linalg::Hints;
+using biyos::linalg::LinearSolver;
+using biyos::linalg::Part;
+using biyos::linalg::Pattern;
+using biyos::linalg::Refinement;
+using biyos::linalg::Refining;
+using biyos::linalg::Report;
+using biyos::linalg::Tile;
+using biyos::test::Bound;
+using biyos::test::brick_name;
+using biyos::test::linalg_env;
+using biyos::test::Quadratic;
+using biyos::test::registered;
+using biyos::test::Row;
+
+using Reals = std::vector<Real>;
+using Span = std::span<const Real>;
+
+constexpr Real kMu = 0.1;
+constexpr Real kSlack = 64.0;
+constexpr Real kTarget = 1e-10;
+constexpr Delta kDelta{.w = 1e-8, .c = 1e-8};
+
+Quadratic convex()
+{
+    const std::vector<Bound> variables{{.lower = 0.0, .upper = 2.0},
+                                       {.lower = -kInfinity, .upper = kInfinity},
+                                       {.lower = 1.0, .upper = 1.0},
+                                       {.lower = -kInfinity, .upper = 3.0}};
+    const std::vector<Row> rows{
+        {.function = {.linear = {1.0, 1.0, 1.0, 0.0}, .quadratic = {}},
+         .bound = {.lower = 2.0, .upper = 2.0}},
+        {.function = {.linear = {0.0, 1.0, 0.0, -1.0}, .quadratic = {}},
+         .bound = {.lower = -1.0, .upper = 4.0}},
+        {.function =
+             {.linear = {1.0, 0.0, 0.0, 0.0},
+              .quadratic =
+                  {0.0, 0.0, 0.0, 0.0, 0.0, 2.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0}},
+         .bound = {.lower = -kInfinity, .upper = 4.0}}};
+    const Reals
+        quadratic{2.0, 1.0, 0.0, 0.0, 1.0, 3.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0};
+    return {{.linear = {1.0, -2.0, 0.0, 0.5}, .quadratic = quadratic}, variables, rows};
+}
+
+class Pair final : public Block
+{
+  public:
+    Pair(std::vector<Index> columns, Reals signs)
+        : Block({.columns = std::move(columns), .signs = std::move(signs), .offsets = {0.0, 0.0}},
+                Pattern(2, {0, 2, 3}, {0, 1, 1}))
+    {
+    }
+
+    Index degree() const noexcept override { return 2; }
+    bool interior(Span) const noexcept override { return true; }
+    bool dual_interior(Span) const noexcept override { return true; }
+    Real step(Span, Span) const noexcept override { return kInfinity; }
+    Real dual_step(Span, Span) const noexcept override { return kInfinity; }
+    Real complementarity(Span, Span) const noexcept override { return 0.0; }
+    void gaps(Span u, Span w, Real mu, std::span<Real> out) const noexcept override
+    {
+        out[0] = u[0] * w[0] - mu;
+        out[1] = u[1] * w[1] - 2.0 * mu;
+    }
+    void scale(Span, Span, std::span<Real> values) const noexcept override
+    {
+        std::ranges::copy(kSigma, values.begin());
+    }
+    void right_side(Span u, Span w, Real mu, std::span<Real> out) const noexcept override
+    {
+        out[0] = w[0] - mu * u[1];
+        out[1] = w[1] + mu * u[0];
+    }
+    void reset(Span, Real, Real, std::span<Real>) const noexcept override {}
+
+    static constexpr std::array kSigma{2.0, 0.5, 1.0};
+};
+
+class Spy final : public LinearSolver
+{
+  public:
+    Capabilities capabilities() const noexcept override { return {}; }
+
+    std::vector<std::int8_t> signs;
+
+  private:
+    void do_analyse(const Pattern &, const Hints &hints, Report &, Timing) override
+    {
+        signs.assign(hints.signs.begin(), hints.signs.end());
+    }
+    void do_factor(Span, Report &, Timing) override {}
+    void do_solve(Part, Tile<Real>, Timing) override {}
+    bool do_improve() override { return false; }
+};
+
+class Equations
+{
+  public:
+    explicit Equations(std::size_t size) : residual_(size), scale_(size) {}
+
+    void add(std::size_t k, Real term)
+    {
+        residual_[k] += term;
+        scale_[k] += std::abs(term);
+    }
+
+    void expect_small() const
+    {
+        for (std::size_t k = 0; k < residual_.size(); ++k)
+        {
+            EXPECT_LE(std::abs(residual_[k]), kSlack * kEpsilon * scale_[k]) << "equation " << k;
+        }
+    }
+
+  private:
+    Reals residual_;
+    Reals scale_;
+};
+
+class KktTest : public testing::TestWithParam<std::string>
+{
+  protected:
+    void SetUp() override
+    {
+        iterate.x = {0.7, 0.4, 1.5};
+        iterate.s = {1.1, 1.2};
+        iterate.lambda = {0.3, -0.2, -0.5};
+        iterate.w.assign(iterate.w.size(), 0.6);
+        evaluate();
+    }
+
+    void evaluate()
+    {
+        form.evaluate(iterate.x, values, timing);
+        Reals weights(iterate.lambda.size());
+        std::ranges::transform(iterate.lambda, weights.begin(), std::negate<>());
+        form.hessian(iterate.x, 1.0, weights, hessian, timing);
+        measure(form, blocks, values, iterate, kMu, residuals, timing);
+    }
+
+    void resize()
+    {
+        iterate.w.resize(to_size(blocks.size()), 0.6);
+        direction.w.resize(iterate.w.size());
+        residuals = Residuals(form.counts(), blocks.size());
+        evaluate();
+    }
+
+    Newton solved() { return solved(kkt, kDelta); }
+
+    Newton solved(Kkt &system, Delta delta)
+    {
+        system.prepare(form, blocks, *solver, timing);
+        system.assemble(iterate, values, hessian, kMu, delta, timing);
+        return system.solve(residuals, direction, timing);
+    }
+
+    Augmented refined(Refining::Settings settings)
+    {
+        return Augmented(env->registry().make<Refining>("classic", lookup), settings);
+    }
+
+    void expect_newton() const;
+    void expect_orthant() const;
+    void expect_pair(Index k) const;
+
+    std::unique_ptr<Env> env = linalg_env();
+    Lookup lookup{env->options()};
+    TimingTree tree;
+    Timing timing{env->stream(), tree};
+    Quadratic problem = convex();
+    Form form = Form::build(problem, lookup, timing);
+    Blocks blocks{form};
+    Values values = form.values();
+    Reals hessian = Reals(to_size(form.hessian_pattern().entries()));
+    Iterate iterate{form.counts(), blocks.size()};
+    Iterate direction{form.counts(), blocks.size()};
+    Residuals residuals{form.counts(), blocks.size()};
+    std::unique_ptr<LinearSolver> solver = env->registry().make<LinearSolver>(GetParam(), lookup);
+    Augmented kkt{env->registry().make<Refining>("classic", lookup),
+                  biyos::linalg::settings_of(lookup)};
+};
+
+void KktTest::expect_newton() const
+{
+    const std::size_t n = iterate.x.size();
+    const std::size_t ns = iterate.s.size();
+    Equations equations(n + ns + iterate.lambda.size());
+    const Pattern &h = form.hessian_pattern();
+    for (Index j = 0; j < h.size(); ++j)
+    {
+        for (std::size_t k = to_size(h.starts()[to_size(j)]);
+             k < to_size(h.starts()[to_size(j) + 1]);
+             ++k)
+        {
+            const std::size_t i = to_size(h.rows()[k]);
+            equations.add(i, hessian[k] * direction.x[to_size(j)]);
+            if (i != to_size(j))
+            {
+                equations.add(to_size(j), hessian[k] * direction.x[i]);
+            }
+        }
+    }
+    const biyos::linalg::Columns &jacobian = form.jacobian_pattern();
+    for (Index j = 0; j < jacobian.width(); ++j)
+    {
+        for (std::size_t k = to_size(jacobian.starts()[to_size(j)]);
+             k < to_size(jacobian.starts()[to_size(j) + 1]);
+             ++k)
+        {
+            const std::size_t i = to_size(jacobian.rows()[k]);
+            equations.add(to_size(j), -values.jacobian[k] * direction.lambda[i]);
+            equations.add(n + ns + i, values.jacobian[k] * direction.x[to_size(j)]);
+        }
+    }
+    const std::span<const Index> members = form.layout().rows.members;
+    for (std::size_t k = 0; k < ns; ++k)
+    {
+        equations.add(n + k, direction.lambda[to_size(members[k])]);
+        equations.add(n + ns + to_size(members[k]), -direction.s[k]);
+    }
+    for (Index b = 0; b < blocks.count(); ++b)
+    {
+        const Selection &selection = blocks.block(b).selection();
+        const Span dw = blocks.slice(Span(direction.w), b);
+        for (std::size_t k = 0; k < dw.size(); ++k)
+        {
+            equations.add(to_size(selection.columns[k]), -selection.signs[k] * dw[k]);
+        }
+    }
+    for (std::size_t j = 0; j < n; ++j)
+    {
+        equations.add(j, residuals.dual.x[j]);
+    }
+    for (std::size_t k = 0; k < ns; ++k)
+    {
+        equations.add(n + k, residuals.dual.s[k]);
+    }
+    for (std::size_t i = 0; i < iterate.lambda.size(); ++i)
+    {
+        equations.add(n + ns + i, residuals.primal[i]);
+    }
+    equations.expect_small();
+}
+
+void KktTest::expect_orthant() const
+{
+    const Block &orthant = blocks.block(0);
+    Reals u(to_size(orthant.size()));
+    Reals du(u.size());
+    select(orthant.selection(), iterate.x, iterate.s, u);
+    apply(orthant.selection(), direction.x, direction.s, du);
+    const Span w = blocks.slice(Span(iterate.w), 0);
+    const Span dw = blocks.slice(Span(direction.w), 0);
+    Equations equations(u.size());
+    for (std::size_t k = 0; k < u.size(); ++k)
+    {
+        equations.add(k, w[k] * du[k]);
+        equations.add(k, u[k] * dw[k]);
+        equations.add(k, u[k] * w[k]);
+        equations.add(k, -kMu);
+    }
+    equations.expect_small();
+}
+
+void KktTest::expect_pair(Index k) const
+{
+    const Block &pair = blocks.block(k);
+    Reals u(2);
+    Reals du(2);
+    Reals right(2);
+    select(pair.selection(), iterate.x, iterate.s, u);
+    apply(pair.selection(), direction.x, direction.s, du);
+    const Span w = blocks.slice(Span(iterate.w), k);
+    pair.right_side(u, w, kMu, right);
+    const Span dw = blocks.slice(Span(direction.w), k);
+    const Span gaps = blocks.slice(Span(residuals.gaps), k);
+    EXPECT_EQ(gaps[0], u[0] * w[0] - kMu);
+    EXPECT_EQ(gaps[1], u[1] * w[1] - 2.0 * kMu);
+    const std::array<Real, 3> &sigma = Pair::kSigma;
+    Equations equations(2);
+    equations.add(0, sigma[0] * du[0] + sigma[1] * du[1]);
+    equations.add(1, sigma[1] * du[0] + sigma[2] * du[1]);
+    for (std::size_t j = 0; j < 2; ++j)
+    {
+        equations.add(j, dw[j]);
+        equations.add(j, right[j]);
+    }
+    equations.expect_small();
+}
+
+using Spans = std::vector<std::pair<std::string_view, std::int64_t>>;
+
+Spans spans(const TimingTree &tree, std::size_t parent)
+{
+    Spans found;
+    for (const TimingTree::Node &node : tree.nodes())
+    {
+        if (node.parent == parent)
+        {
+            found.emplace_back(node.name, node.count);
+        }
+    }
+    return found;
+}
+
+std::size_t top(const TimingTree &tree, std::string_view name)
+{
+    const std::span<const TimingTree::Node> nodes = tree.nodes();
+    for (std::size_t k = 0; k < nodes.size(); ++k)
+    {
+        if (nodes[k].parent == TimingTree::kNone && nodes[k].name == name)
+        {
+            return k;
+        }
+    }
+    return TimingTree::kNone;
+}
+
+}
+
+TEST_P(KktTest, Newton)
+{
+    ASSERT_EQ(blocks.size(), 6);
+    iterate.w = {0.5, 1.2, 0.8, 2.0, 0.3, 0.9};
+    evaluate();
+    const Newton newton = solved();
+    EXPECT_EQ(newton.delta.w, kDelta.w);
+    EXPECT_EQ(newton.delta.c, kDelta.c);
+    EXPECT_EQ(newton.inertia, kkt.expected());
+    expect_newton();
+    expect_orthant();
+}
+
+TEST_P(KktTest, Refined)
+{
+    Augmented system = refined({.target = kTarget, .ratio = 0.5, .cap = 10});
+    const Refinement refinement = solved(system, {.w = 1e-4, .c = 1e-4}).refinement;
+    EXPECT_EQ(refinement.outcome, Refinement::Outcome::Converged);
+    EXPECT_EQ(refinement.steps, 2);
+    EXPECT_LE(refinement.backward.worst(), kTarget);
+}
+
+TEST_P(KktTest, Unrefined)
+{
+    Augmented system = refined({.target = kTarget, .ratio = 0.5, .cap = 0});
+    const Refinement refinement = solved(system, kDelta).refinement;
+    EXPECT_EQ(refinement.outcome, Refinement::Outcome::Capped);
+    EXPECT_EQ(refinement.steps, 0);
+    EXPECT_LE(refinement.backward.worst(), kSlack * kDelta.c);
+}
+
+TEST_P(KktTest, Stalled)
+{
+    iterate.x = {1e-6, 0.0, 1.5};
+    iterate.s = {1.1, 4.0 - 1e-6};
+    iterate.w = {1e6, 0.6, 0.6, 0.6, 0.6, 1e6};
+    evaluate();
+    const Refinement refinement = solved().refinement;
+    EXPECT_EQ(refinement.outcome, Refinement::Outcome::Stalled);
+    EXPECT_GT(refinement.backward.worst(), kTarget);
+}
+
+TEST_P(KktTest, Hints)
+{
+    Spy spy;
+    kkt.prepare(form, blocks, spy, timing);
+    EXPECT_EQ(spy.signs, (std::vector<std::int8_t>{1, 1, 1, 1, 1, -1, -1, -1}));
+}
+
+TEST_P(KktTest, Expected)
+{
+    kkt.prepare(form, blocks, *solver, timing);
+    EXPECT_EQ(kkt.expected(), (biyos::linalg::Inertia{.positive = 5, .negative = 3, .zero = 0}));
+}
+
+TEST_P(KktTest, Analysis)
+{
+    resize();
+    kkt.prepare(form, blocks, *solver, timing);
+    for (const Real mu : {1.0, 0.1, 0.01})
+    {
+        kkt.assemble(iterate, values, hessian, mu, kDelta, timing);
+        kkt.solve(residuals, direction, timing);
+    }
+    EXPECT_EQ(spans(tree, top(tree, "prepare")), (Spans{{"analyse", 1}}));
+    EXPECT_EQ(spans(tree, top(tree, "assemble")), (Spans{{"factor", 3}}));
+}
+
+TEST_P(KktTest, Block)
+{
+    blocks.add(std::make_unique<Pair>(std::vector<Index>{1, 4}, Reals{1.0, -1.0}));
+    resize();
+    solved();
+    expect_newton();
+    expect_orthant();
+    expect_pair(1);
+}
+
+TEST_P(KktTest, Reversed)
+{
+    blocks.add(std::make_unique<Pair>(std::vector<Index>{4, 1}, Reals{1.0, -1.0}));
+    resize();
+    solved();
+    expect_newton();
+    expect_pair(1);
+}
+
+TEST_P(KktTest, Prepared)
+{
+    kkt.prepare(form, blocks, *solver, timing);
+    blocks.add(std::make_unique<Pair>(std::vector<Index>{1, 4}, Reals{1.0, -1.0}));
+    resize();
+    solved();
+    expect_newton();
+    expect_pair(1);
+}
+
+TEST_P(KktTest, Folded)
+{
+    blocks.add(std::make_unique<Pair>(std::vector<Index>{1, 1}, Reals{1.0, -1.0}));
+    resize();
+    solved();
+    expect_newton();
+    expect_pair(1);
+}
+
+TEST_P(KktTest, Timing)
+{
+    blocks.add(std::make_unique<Pair>(std::vector<Index>{1, 4}, Reals{1.0, -1.0}));
+    resize();
+    TimingTree calls;
+    const Timing timed{env->stream(), calls};
+    kkt.prepare(form, blocks, *solver, timed);
+    for (int k = 0; k < 2; ++k)
+    {
+        kkt.assemble(iterate, values, hessian, kMu, kDelta, timed);
+        kkt.solve(residuals, direction, timed);
+    }
+    EXPECT_EQ(spans(calls, TimingTree::kNone),
+              (Spans{{"prepare", 1}, {"assemble", 2}, {"solve", 2}}));
+    EXPECT_EQ(spans(calls, top(calls, "prepare")), (Spans{{"analyse", 1}}));
+    EXPECT_EQ(spans(calls, top(calls, "assemble")), (Spans{{"factor", 2}}));
+    for (const auto &[name, count] : spans(calls, top(calls, "solve")))
+    {
+        EXPECT_TRUE(name == "solve" || name == "refine") << name;
+    }
+}
+
+TEST_P(KktTest, Unprepared)
+{
+    EXPECT_THROW(kkt.assemble(iterate, values, hessian, kMu, {}, timing), biyos::Error);
+    EXPECT_THROW(kkt.solve(residuals, direction, timing), biyos::Error);
+}
+
+INSTANTIATE_TEST_SUITE_P(Solvers,
+                         KktTest,
+                         testing::ValuesIn(registered<LinearSolver, linalg_env>()),
+                         brick_name);

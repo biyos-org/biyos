@@ -4,15 +4,20 @@
 #include "core/numeric/limits.hpp"
 #include "core/options/lookup.hpp"
 #include "core/timing/timer.hpp"
+#include "environment.hpp"
 #include "ipm/block/blocks.hpp"
 #include "ipm/form/form.hpp"
 #include "ipm/form/iterate.hpp"
 #include "ipm/form/residuals.hpp"
+#include "ipm/kkt/augmented.hpp"
+#include "linalg/factor/factor.hpp"
+#include "linalg/refine/refine.hpp"
 #include "quadratic.hpp"
 
 #include <gtest/gtest.h>
 
 #include <cstddef>
+#include <memory>
 #include <vector>
 
 namespace
@@ -25,6 +30,7 @@ using biyos::Real;
 using biyos::Timing;
 using biyos::TimingTree;
 using biyos::to_size;
+using biyos::ipm::Augmented;
 using biyos::ipm::Blocks;
 using biyos::ipm::Form;
 using biyos::ipm::Iterate;
@@ -32,6 +38,8 @@ using biyos::ipm::measure;
 using biyos::ipm::Recorder;
 using biyos::ipm::Residuals;
 using biyos::ipm::Values;
+using biyos::linalg::LinearSolver;
+using biyos::linalg::Refining;
 using biyos::test::allocations;
 using biyos::test::Bound;
 using biyos::test::Quadratic;
@@ -106,5 +114,32 @@ TEST(AllocationTest, Record)
     Recorder recorder(form, pass.blocks);
     const std::size_t first = allocations();
     recorder.record(pass.values, pass.iterate, pass.residuals, timing);
+    EXPECT_EQ(allocations(), first);
+}
+
+TEST(AllocationTest, Kkt)
+{
+    const std::unique_ptr<Env> env = biyos::test::linalg_env();
+    const Lookup lookup(env->options());
+    TimingTree tree;
+    const Timing timing{env->stream(), tree};
+    Quadratic quadratic = problem();
+    Form form = Form::build(quadratic, lookup, timing);
+    Pass pass(form);
+    pass.iterate.x.assign(pass.iterate.x.size(), 0.5);
+    pass.iterate.s.assign(pass.iterate.s.size(), 0.5);
+    pass.iterate.w.assign(pass.iterate.w.size(), 1.0);
+    pass.run(timing);
+    Iterate direction(form.counts(), pass.blocks.size());
+    const std::unique_ptr<LinearSolver> solver =
+        env->registry().make<LinearSolver>("lapack", lookup);
+    Augmented kkt(env->registry().make<Refining>("classic", lookup),
+                  biyos::linalg::settings_of(lookup));
+    kkt.prepare(form, pass.blocks, *solver, timing);
+    kkt.assemble(pass.iterate, pass.values, pass.hessian, 0.1, {.w = 1e-8, .c = 1e-8}, timing);
+    kkt.solve(pass.residuals, direction, timing);
+    const std::size_t first = allocations();
+    kkt.assemble(pass.iterate, pass.values, pass.hessian, 0.01, {.w = 1e-6, .c = 1e-6}, timing);
+    kkt.solve(pass.residuals, direction, timing);
     EXPECT_EQ(allocations(), first);
 }
