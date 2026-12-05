@@ -185,15 +185,15 @@ BIYOS_int source_of(const Model &model, BIYOS_int option)
 TEST(CApiTest, OptionIds)
 {
     const Env env;
-    const char *names[] = {"seed",           "maxtime",      "checking",    "presolve",
-                           "repro",          "feastol_abs",  "feastol_rel", "inttol",
-                           "zerotol",        "maxcputime",   "threads",     "cmptol_abs",
-                           "cmptol_rel",     "la_order",     "la_scale",    "la_ruizsweeps",
-                           "la_ruiztol",     "la_ldl",       "la_pivtol",   "la_pivzero",
-                           "la_qddelta",     "la_kernel",    "la_refine",   "la_refinetol",
-                           "la_refineratio", "la_refinecap", "fd",          "fd_noise",
-                           "stopping",       "stattol_abs",  "stattol_rel", "compltol_abs",
-                           "compltol_rel",   "maxiter",      "ipm_kkt",     "ipm_correct"};
+    const char *names[] = {
+        "seed",          "maxtime",      "checking",     "presolve",     "repro",
+        "feastol_abs",   "feastol_rel",  "inttol",       "zerotol",      "maxcputime",
+        "threads",       "cmptol_abs",   "cmptol_rel",   "la_order",     "la_scale",
+        "la_ruizsweeps", "la_ruiztol",   "la_ldl",       "la_pivtol",    "la_pivzero",
+        "la_qddelta",    "la_kernel",    "la_refine",    "la_refinetol", "la_refineratio",
+        "la_refinecap",  "fd",           "fd_noise",     "stopping",     "stattol_abs",
+        "stattol_rel",   "compltol_abs", "compltol_rel", "maxiter",      "ipm_kkt",
+        "ipm_correct",   "ipm_barrier",  "ipm_step"};
     const int ids[] = {BIYOS_OPT_SEED,          BIYOS_OPT_MAXTIME,     BIYOS_OPT_CHK,
                        BIYOS_OPT_PRESOLVE,      BIYOS_OPT_REPRO,       BIYOS_OPT_FEASTOLABS,
                        BIYOS_OPT_FEASTOLREL,    BIYOS_OPT_INTTOL,      BIYOS_OPT_ZEROTOL,
@@ -205,7 +205,8 @@ TEST(CApiTest, OptionIds)
                        BIYOS_OPT_LAREFINERATIO, BIYOS_OPT_LAREFINECAP, BIYOS_OPT_FD,
                        BIYOS_OPT_FDNOISE,       BIYOS_OPT_STOPPING,    BIYOS_OPT_STATTOLABS,
                        BIYOS_OPT_STATTOLREL,    BIYOS_OPT_COMPLTOLABS, BIYOS_OPT_COMPLTOLREL,
-                       BIYOS_OPT_MAXITER,       BIYOS_OPT_IPMKKT,      BIYOS_OPT_IPMCORRECT};
+                       BIYOS_OPT_MAXITER,       BIYOS_OPT_IPMKKT,      BIYOS_OPT_IPMCORRECT,
+                       BIYOS_OPT_IPMBARRIER,    BIYOS_OPT_IPMSTEP};
     for (std::size_t i = 0; i < std::size(ids); ++i)
     {
         BIYOS_int id = 0;
@@ -228,16 +229,17 @@ TEST(CApiTest, OptionKinds)
                        BIYOS_OPT_LAREFINERATIO, BIYOS_OPT_LAREFINECAP, BIYOS_OPT_FD,
                        BIYOS_OPT_FDNOISE,       BIYOS_OPT_STOPPING,    BIYOS_OPT_STATTOLABS,
                        BIYOS_OPT_STATTOLREL,    BIYOS_OPT_COMPLTOLABS, BIYOS_OPT_COMPLTOLREL,
-                       BIYOS_OPT_MAXITER,       BIYOS_OPT_IPMKKT,      BIYOS_OPT_IPMCORRECT};
-    const int kinds[] = {BIYOS_OPTKND_INT,  BIYOS_OPTKND_DBL, BIYOS_OPTKND_ENUM, BIYOS_OPTKND_BOOL,
-                         BIYOS_OPTKND_STR,  BIYOS_OPTKND_DBL, BIYOS_OPTKND_DBL,  BIYOS_OPTKND_DBL,
-                         BIYOS_OPTKND_DBL,  BIYOS_OPTKND_DBL, BIYOS_OPTKND_INT,  BIYOS_OPTKND_DBL,
-                         BIYOS_OPTKND_DBL,  BIYOS_OPTKND_STR, BIYOS_OPTKND_STR,  BIYOS_OPTKND_INT,
-                         BIYOS_OPTKND_DBL,  BIYOS_OPTKND_STR, BIYOS_OPTKND_DBL,  BIYOS_OPTKND_DBL,
-                         BIYOS_OPTKND_DBL,  BIYOS_OPTKND_STR, BIYOS_OPTKND_STR,  BIYOS_OPTKND_DBL,
-                         BIYOS_OPTKND_DBL,  BIYOS_OPTKND_INT, BIYOS_OPTKND_ENUM, BIYOS_OPTKND_DBL,
-                         BIYOS_OPTKND_ENUM, BIYOS_OPTKND_DBL, BIYOS_OPTKND_DBL,  BIYOS_OPTKND_DBL,
-                         BIYOS_OPTKND_DBL,  BIYOS_OPTKND_INT, BIYOS_OPTKND_STR,  BIYOS_OPTKND_STR};
+                       BIYOS_OPT_MAXITER,       BIYOS_OPT_IPMKKT,      BIYOS_OPT_IPMCORRECT,
+                       BIYOS_OPT_IPMBARRIER,    BIYOS_OPT_IPMSTEP};
+    const int kinds[] = {
+        BIYOS_OPTKND_INT, BIYOS_OPTKND_DBL,  BIYOS_OPTKND_ENUM, BIYOS_OPTKND_BOOL, BIYOS_OPTKND_STR,
+        BIYOS_OPTKND_DBL, BIYOS_OPTKND_DBL,  BIYOS_OPTKND_DBL,  BIYOS_OPTKND_DBL,  BIYOS_OPTKND_DBL,
+        BIYOS_OPTKND_INT, BIYOS_OPTKND_DBL,  BIYOS_OPTKND_DBL,  BIYOS_OPTKND_STR,  BIYOS_OPTKND_STR,
+        BIYOS_OPTKND_INT, BIYOS_OPTKND_DBL,  BIYOS_OPTKND_STR,  BIYOS_OPTKND_DBL,  BIYOS_OPTKND_DBL,
+        BIYOS_OPTKND_DBL, BIYOS_OPTKND_STR,  BIYOS_OPTKND_STR,  BIYOS_OPTKND_DBL,  BIYOS_OPTKND_DBL,
+        BIYOS_OPTKND_INT, BIYOS_OPTKND_ENUM, BIYOS_OPTKND_DBL,  BIYOS_OPTKND_ENUM, BIYOS_OPTKND_DBL,
+        BIYOS_OPTKND_DBL, BIYOS_OPTKND_DBL,  BIYOS_OPTKND_DBL,  BIYOS_OPTKND_INT,  BIYOS_OPTKND_STR,
+        BIYOS_OPTKND_STR, BIYOS_OPTKND_STR,  BIYOS_OPTKND_STR};
     for (std::size_t i = 0; i < std::size(ids); ++i)
     {
         BIYOS_int kind = 0;
@@ -249,7 +251,7 @@ TEST(CApiTest, OptionKinds)
 TEST(CApiTest, OptionVersions)
 {
     const Env env;
-    for (int id = BIYOS_OPT_SEED; id <= BIYOS_OPT_IPMCORRECT; ++id)
+    for (int id = BIYOS_OPT_SEED; id <= BIYOS_OPT_IPMSTEP; ++id)
     {
         BIYOS_int since = -1;
         BIYOS_int deprecated = -1;
@@ -267,8 +269,8 @@ TEST(CApiTest, VersionArguments)
     BIYOS_int since = -1;
     BIYOS_int deprecated = -1;
     BIYOS_int retired = -1;
-    EXPECT_EQ(BIYOS_getoptver(env.get(), 37, &since, &deprecated, &retired), BIYOS_ERR_BADARG);
-    EXPECT_EQ(env.message(), "invalid argument: option 37: unknown");
+    EXPECT_EQ(BIYOS_getoptver(env.get(), 39, &since, &deprecated, &retired), BIYOS_ERR_BADARG);
+    EXPECT_EQ(env.message(), "invalid argument: option 39: unknown");
     EXPECT_EQ(BIYOS_getoptver(env.get(), BIYOS_OPT_SEED, nullptr, &deprecated, &retired),
               BIYOS_ERR_BADARG);
     EXPECT_EQ(env.message(), "invalid argument: argument 'since': is null");

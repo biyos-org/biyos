@@ -2,6 +2,7 @@
 
 #include "core/bricks/brick.hpp"
 #include "core/numbers.hpp"
+#include "core/options/options.hpp"
 #include "core/timing/timer.hpp"
 #include "ipm/block/blocks.hpp"
 
@@ -25,6 +26,7 @@ class Barrier : public Brick
 {
   public:
     static constexpr std::string_view kRole = "barrier";
+    static constexpr Option kOption = Option::IpmBarrier;
 
     void prepare(const Blocks &blocks);
     virtual Real start() const noexcept = 0;

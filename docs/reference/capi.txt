@@ -219,6 +219,8 @@ value BIYOS_OPT_COMPLTOLREL The id of `compltol_rel`.
 value BIYOS_OPT_MAXITER The id of `maxiter`.
 value BIYOS_OPT_IPMKKT The id of `ipm_kkt`.
 value BIYOS_OPT_IPMCORRECT The id of `ipm_correct`.
+value BIYOS_OPT_IPMBARRIER The id of `ipm_barrier`.
+value BIYOS_OPT_IPMSTEP The id of `ipm_step`.
 since 0.1.0
 
 table Checking

@@ -53,4 +53,6 @@ TEST_F(BrickTest, Selected)
 {
     EXPECT_NE(env.registry().select<Kkt>(lookup), nullptr);
     EXPECT_NE(env.registry().select<Correction>(lookup), nullptr);
+    EXPECT_NE(env.registry().select<Barrier>(lookup), nullptr);
+    EXPECT_NE(env.registry().select<Step>(lookup), nullptr);
 }

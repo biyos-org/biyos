@@ -50,6 +50,8 @@ DEFAULTS = {
     "maxiter": 3000,
     "ipm_kkt": "augmented",
     "ipm_correct": "fixed",
+    "ipm_barrier": "monotone",
+    "ipm_step": "boundary",
 }
 
 VALUES = {
@@ -89,6 +91,8 @@ VALUES = {
     "maxiter": 50,
     "ipm_kkt": "augmented",
     "ipm_correct": "fixed",
+    "ipm_barrier": "monotone",
+    "ipm_step": "boundary",
 }
 
 ENVIRONMENT = {"threads"}
