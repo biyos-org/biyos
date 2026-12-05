@@ -246,6 +246,7 @@ TEST_F(SolveTest, Spans)
 {
     solve(biyos::test::exponential());
     EXPECT_TRUE(spans.contains("solver/solve"));
+    EXPECT_TRUE(spans.contains("solver/check"));
     EXPECT_TRUE(spans.contains("solver/problem"));
     EXPECT_TRUE(spans.contains("solver/point"));
     EXPECT_TRUE(spans.contains("solver/verify"));

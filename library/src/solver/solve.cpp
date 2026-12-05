@@ -11,6 +11,7 @@
 #include "ipm/engine.hpp"
 #include "ipm/form/form.hpp"
 #include "ipm/form/iterate.hpp"
+#include "model/model.hpp"
 #include "model/session/session.hpp"
 #include "solver/nlp/point.hpp"
 #include "solver/nlp/problem.hpp"
@@ -90,6 +91,13 @@ Result result_of(Point point, const Verified &verified, const Report &engine)
             .report = std::move(report)};
 }
 
+void check(const Model &model, std::span<const Real> start, Timing timing)
+{
+    const Timer timer(timing.stream, timing.tree, kSolver, "check");
+    nlp::check_model(model);
+    nlp::check_start(model, start);
+}
+
 nlp::Problem adapt(Session &session, const Lookup &lookup, Timing timing)
 {
     const Timer timer(timing.stream, timing.tree, kSolver, "problem");
@@ -126,8 +134,7 @@ Result solve(Session &session, std::span<const Real> start)
     TimingTree tree;
     const Timing timing{.stream = session.stream(), .tree = tree};
     const Timer timer(timing.stream, tree, kSolver, "solve");
-    nlp::check_model(session.model());
-    nlp::check_start(session.model(), start);
+    check(session.model(), start, timing);
     const Lookup lookup = session.lookup();
     const Env &env = session.env();
     const Deadline deadline(lookup, env.clock(), env.interrupt());
