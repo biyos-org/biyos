@@ -48,17 +48,22 @@ using biyos::TimingTree;
 using biyos::stopping::Check;
 using biyos::stopping::Entry;
 using biyos::stopping::Kind;
-using biyos::stopping::multiplier_scale;
+using biyos::stopping::Multipliers;
 using biyos::stopping::Policy;
 using biyos::stopping::Record;
 using biyos::stopping::Report;
 using biyos::stopping::scaled;
+using biyos::stopping::scaled_by;
 using biyos::stopping::unchecked;
 using biyos::stopping::Verdict;
 using biyos::test::brick_name;
 using biyos::test::Contract;
 using biyos::test::registered;
 using Role = biyos::stopping::StoppingTest;
+
+constexpr std::array<Real, 1> kFifty{50.0};
+constexpr std::array<Real, 2> kHundred{100.0, -100.0};
+constexpr std::array<Real, 2> kLarge{-1e4, 3e4};
 
 constexpr std::array<std::string_view, 5> kNames{"feasibility",
                                                  "stationarity",
@@ -114,10 +119,15 @@ Record filled(const Deadline &deadline)
     record.rows = std::span<const Entry>{};
     record.stationarity = 0.0;
     record.complementarity = 0.0;
-    record.scales = {.gradient = 1.0, .multipliers = 1.0, .bound_multipliers = 1.0};
+    record.scales = {.gradient = 1.0, .multipliers = Multipliers{}};
     record.iteration = 0;
     record.deadline = &deadline;
     return record;
+}
+
+Real scale_of(Real floor, Multipliers multipliers)
+{
+    return scaled_by(0.0, floor, multipliers, {.absolute = 1e-3, .relative = 1e-6}).scale;
 }
 
 class StoppingTest : public Contract<Role, solver_env>
@@ -318,10 +328,37 @@ TEST(VerdictTest, NoRelative)
 
 TEST(VerdictTest, Multipliers)
 {
-    EXPECT_EQ(multiplier_scale(0.0), 1.0);
-    EXPECT_EQ(multiplier_scale(50.0), 1.0);
-    EXPECT_EQ(multiplier_scale(100.0), 1.0);
-    EXPECT_EQ(multiplier_scale(1e4), 100.0);
+    EXPECT_EQ(scale_of(1.0, {}), 1.0);
+    EXPECT_EQ(scale_of(1.0, {.rows = kFifty, .bounds = {}}), 1.0);
+    EXPECT_EQ(scale_of(1.0, {.rows = {}, .bounds = kHundred}), 1.0);
+    EXPECT_EQ(scale_of(1.0, {.rows = kLarge, .bounds = {}}), 200.0);
+    EXPECT_EQ(scale_of(1.0, {.rows = kLarge, .bounds = kHundred}), 100.5);
+    EXPECT_EQ(scale_of(1.0, {.rows = kHundred, .bounds = kLarge}), 100.5);
+}
+
+TEST(VerdictTest, Floor)
+{
+    EXPECT_EQ(scale_of(7.0, {}), 7.0);
+    EXPECT_EQ(scale_of(0.5, {}), 1.0);
+    EXPECT_EQ(scale_of(150.0, {.rows = kLarge, .bounds = {}}), 200.0);
+    EXPECT_EQ(scale_of(300.0, {.rows = kLarge, .bounds = {}}), 300.0);
+}
+
+TEST(VerdictTest, Nonfinite)
+{
+    const std::array<Real, 2> nan{1.0, std::nan("")};
+    const std::array<Real, 1> infinite{-kInfinity};
+    const Band band{.absolute = 1e-3, .relative = 0.0};
+    for (const Multipliers multipliers : {Multipliers{.rows = nan, .bounds = {}},
+                                          Multipliers{.rows = {}, .bounds = nan},
+                                          Multipliers{.rows = infinite, .bounds = kHundred},
+                                          Multipliers{.rows = kHundred, .bounds = infinite}})
+    {
+        const Check check = scaled_by(0.0, 1.0, multipliers, band);
+        EXPECT_EQ(check.verdict, Verdict::Failed);
+        EXPECT_FALSE(std::isfinite(check.scale));
+        EXPECT_EQ(check.value, 0.0);
+    }
 }
 
 TEST(VerdictTest, Unchecked)

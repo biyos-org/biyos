@@ -20,8 +20,7 @@ Check Stationarity::check(const Record &record) const
         return unchecked(Kind::Convergence);
     }
     const Real gradient = (std::max)(1.0, *scales.gradient);
-    const Real scale = (std::max)(gradient, multiplier_scale(*scales.multipliers));
-    return scaled(*record.stationarity, scale, band_);
+    return scaled_by(*record.stationarity, gradient, *scales.multipliers, band_);
 }
 
 }

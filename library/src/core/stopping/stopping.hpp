@@ -28,11 +28,16 @@ struct Entry
     Band own;
 };
 
+struct Multipliers
+{
+    std::span<const Real> rows;
+    std::span<const Real> bounds;
+};
+
 struct Scales
 {
     std::optional<Real> gradient;
-    std::optional<Real> multipliers;
-    std::optional<Real> bound_multipliers;
+    std::optional<Multipliers> multipliers;
 };
 
 struct Record
@@ -89,7 +94,7 @@ class StoppingTest : public Brick
 
 Check unchecked(Kind kind) noexcept;
 Check scaled(Real value, Real scale, Band band) noexcept;
-Real multiplier_scale(Real mean) noexcept;
+Check scaled_by(Real value, Real floor, Multipliers multipliers, Band band) noexcept;
 
 class Policy
 {

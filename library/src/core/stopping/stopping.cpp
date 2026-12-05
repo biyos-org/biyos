@@ -3,6 +3,7 @@
 #include "core/bricks/registry.hpp"
 #include "core/env/status.hpp"
 #include "core/numbers.hpp"
+#include "core/numeric/finite.hpp"
 #include "core/numeric/tolerances.hpp"
 #include "core/options/lookup.hpp"
 #include "core/options/options.hpp"
@@ -10,6 +11,7 @@
 
 #include <algorithm>
 #include <array>
+#include <cmath>
 #include <cstddef>
 #include <limits>
 #include <span>
@@ -68,6 +70,16 @@ const Check *limit_of(std::span<const Check> checks) noexcept
     return held == checks.end() ? nullptr : &*held;
 }
 
+Real magnitude(std::span<const Real> values) noexcept
+{
+    Real total = 0.0;
+    for (const Real value : values)
+    {
+        total += std::abs(value);
+    }
+    return total;
+}
+
 }
 
 Check unchecked(Kind kind) noexcept
@@ -99,9 +111,20 @@ Check scaled(Real value, Real scale, Band band) noexcept
             .threshold = threshold};
 }
 
-Real multiplier_scale(Real mean) noexcept
+Check scaled_by(Real value, Real floor, Multipliers multipliers, Band band) noexcept
 {
-    return (std::max)(kMultiplierCap, mean) / kMultiplierCap;
+    const std::size_t count = multipliers.rows.size() + multipliers.bounds.size();
+    const Real total = magnitude(multipliers.rows) + magnitude(multipliers.bounds);
+    const Real mean = count == 0 ? 0.0 : total / static_cast<Real>(count);
+    if (!all_finite(multipliers.rows) || !all_finite(multipliers.bounds))
+    {
+        Check check = scaled(value, mean / kMultiplierCap, band);
+        check.verdict = Verdict::Failed;
+        return check;
+    }
+    return scaled(value,
+                  (std::max)(floor, (std::max)(kMultiplierCap, mean) / kMultiplierCap),
+                  band);
 }
 
 Policy::Policy(const Registry &registry, const Lookup &lookup)
