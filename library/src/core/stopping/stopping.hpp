@@ -19,6 +19,7 @@ namespace biyos::stopping
 {
 
 inline constexpr Real kMultiplierCap = 100.0;
+inline constexpr std::string_view kFeasibility = "feasibility";
 inline constexpr std::string_view kStationarity = "stationarity";
 inline constexpr std::string_view kComplementarity = "complementarity";
 

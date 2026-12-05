@@ -27,7 +27,7 @@ namespace
 
 constexpr Real kMissing = std::numeric_limits<Real>::quiet_NaN();
 
-constexpr std::array<std::string_view, 5> kNonconvex{"feasibility",
+constexpr std::array<std::string_view, 5> kNonconvex{kFeasibility,
                                                      kStationarity,
                                                      kComplementarity,
                                                      "iterations",
