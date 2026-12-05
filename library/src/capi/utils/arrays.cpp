@@ -3,10 +3,10 @@
 #include "capi/utils/entry.hpp"
 #include "core/env/error.hpp"
 #include "core/numbers.hpp"
+#include "core/numeric/limits.hpp"
 #include "model/model.hpp"
 
 #include <cstddef>
-#include <limits>
 #include <span>
 #include <string>
 #include <string_view>
@@ -65,7 +65,7 @@ std::vector<Offset> starts_of(std::size_t n, const BIYOS_offset *counts, std::st
         {
             refuse_count(name, std::to_string(counts[k]) + " is negative", k);
         }
-        if (counts[k] > (std::numeric_limits<Offset>::max)() - starts[k])
+        if (counts[k] > kMostOffset - starts[k])
         {
             refuse_count(name, "sum overflows", k);
         }

@@ -1,6 +1,7 @@
 #include "linalg/numeric/budget.hpp"
 
 #include "core/numbers.hpp"
+#include "core/numeric/limits.hpp"
 #include "linalg/numeric/split.hpp"
 #include "linalg/numeric/stack.hpp"
 #include "linalg/symbolic/analyse.hpp"
@@ -10,7 +11,6 @@
 
 #include <algorithm>
 #include <cstddef>
-#include <limits>
 #include <span>
 #include <vector>
 
@@ -25,8 +25,6 @@ using symbolic::Node;
 using symbolic::saturated_sum;
 using symbolic::share_of;
 
-constexpr Offset kLargest = (std::numeric_limits<Offset>::max)();
-
 Offset raised(Offset base, Offset by, Offset cap) noexcept
 {
     return base + (std::min)(by, cap - base);
@@ -39,7 +37,7 @@ Offset padded(Offset base, Real ratio, Offset cap) noexcept
 
 Offset doubled(Offset base, Offset room, Offset cap) noexcept
 {
-    return raised(room, room - base, room < cap ? cap : kLargest);
+    return raised(room, room - base, room < cap ? cap : kMostOffset);
 }
 
 Offset regrown(Offset base, Offset room, Offset need, Offset cap) noexcept

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "core/numbers.hpp"
+#include "core/numeric/limits.hpp"
 
 #include <cmath>
 #include <limits>
@@ -10,8 +11,7 @@ namespace biyos::linalg::symbolic
 
 constexpr Offset saturated_sum(Offset a, Offset b) noexcept
 {
-    constexpr Offset kMost = (std::numeric_limits<Offset>::max)();
-    return b > kMost - a ? kMost : a + b;
+    return b > kMostOffset - a ? kMostOffset : a + b;
 }
 
 template <typename T> T share_of(T value, Real ratio) noexcept

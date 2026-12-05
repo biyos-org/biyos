@@ -2,13 +2,13 @@
 
 #include "core/env/error.hpp"
 #include "core/numbers.hpp"
+#include "core/numeric/limits.hpp"
 #include "core/text/text.hpp"
 #include "expr/graph/graph.hpp"
 #include "expr/graph/node.hpp"
 
 #include <algorithm>
 #include <cstddef>
-#include <limits>
 #include <optional>
 #include <span>
 #include <string>
@@ -19,11 +19,9 @@ namespace biyos
 namespace
 {
 
-constexpr Offset kMost = (std::numeric_limits<Offset>::max)();
-
 Offset sum_values(Offset n) noexcept
 {
-    return n < 0 ? 0 : (std::min)(n, kMost - 1) + 1;
+    return n < 0 ? 0 : (std::min)(n, kMostOffset - 1) + 1;
 }
 
 std::span<const Real> taken(std::span<const Real> values, Offset n)
