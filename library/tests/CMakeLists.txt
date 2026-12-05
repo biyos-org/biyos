@@ -201,6 +201,12 @@ biyos_add_test(test_io
 target_include_directories(test_io PRIVATE io/cbf/utils io/mps/utils io/native/utils io/nl/utils model/utils utils)
 target_link_libraries(test_io PRIVATE biyos_internal)
 
+biyos_add_test(test_ipm
+    ipm/form/test_form.cpp
+    ipm/utils/quadratic.cpp)
+target_include_directories(test_ipm PRIVATE ipm/utils)
+target_link_libraries(test_ipm PRIVATE biyos_internal)
+
 biyos_add_test(test_linalg
     linalg/test_block.cpp
     linalg/test_columns.cpp
