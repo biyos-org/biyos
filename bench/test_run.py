@@ -1,3 +1,4 @@
+import bz2
 import contextlib
 import gzip
 import hashlib
@@ -133,6 +134,12 @@ class RunTest(unittest.TestCase):
                 info.size = len(data)
                 archive.addfile(info, io.BytesIO(data))
         return Instance("kkt", name, path.as_uri(), sha256_of(path))
+
+    def bzipped(self, name, text):
+        path = self.file_of(f"{name}.mps.bz2")
+        path.parent.mkdir(exist_ok=True)
+        path.write_bytes(bz2.compress(text.encode()))
+        return Instance("netlib", name, path.as_uri(), sha256_of(path))
 
     def records(self, *instances, limit=LIMIT, check="roundtrip"):
         tool = [sys.executable, "-I", "-c", TOOLS[check]]
@@ -363,6 +370,17 @@ class RunTest(unittest.TestCase):
     def test_broken_gzip(self):
         served = self.served("afiro", "same")
         path = self.file_of("afiro.mps.gz")
+        path.write_bytes(path.read_bytes()[:-8])
+        broken = Instance("netlib", "afiro", served.url, sha256_of(path))
+        self.assertEqual(self.records(broken)[-1]["outcome"], "refused")
+
+    def test_bzip2(self):
+        served = self.bzipped("afiro", "same")
+        self.assertEqual(self.records(served)[-1]["outcome"], "same")
+
+    def test_broken_bzip2(self):
+        served = self.bzipped("afiro", "same")
+        path = self.file_of("afiro.mps.bz2")
         path.write_bytes(path.read_bytes()[:-8])
         broken = Instance("netlib", "afiro", served.url, sha256_of(path))
         self.assertEqual(self.records(broken)[-1]["outcome"], "refused")
