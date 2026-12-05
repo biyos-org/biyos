@@ -19,7 +19,7 @@ namespace biyos
 namespace
 {
 
-constexpr Offset kHeld = kMostOffset;
+constexpr Offset kHeld = kLargestOffset;
 constexpr std::size_t kLimit = (std::numeric_limits<std::uint32_t>::max)();
 
 }

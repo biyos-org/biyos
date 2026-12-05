@@ -108,7 +108,7 @@ Offset integer_of(const Lines &lines, std::string_view field)
 Index count_of(const Lines &lines, std::string_view field)
 {
     const Offset value = integer_of(lines, field);
-    if (value < 0 || value > kMostIndex)
+    if (value < 0 || value > kLargestIndex)
     {
         bad_file(lines, quote(field) + " is not a count");
     }

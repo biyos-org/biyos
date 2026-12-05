@@ -106,7 +106,7 @@ std::vector<Group> groups_of(std::span<const symbolic::Node> nodes,
 
 Offset limit_of(Offset grain, Offset total) noexcept
 {
-    const Offset room = grain > kMostOffset / kRoom ? kMostOffset : grain * kRoom;
+    const Offset room = grain > kLargestOffset / kRoom ? kLargestOffset : grain * kRoom;
     return (std::max)(room, total / kParts);
 }
 

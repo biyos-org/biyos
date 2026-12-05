@@ -37,7 +37,7 @@ Offset padded(Offset base, Real ratio, Offset cap) noexcept
 
 Offset doubled(Offset base, Offset room, Offset cap) noexcept
 {
-    return raised(room, room - base, room < cap ? cap : kMostOffset);
+    return raised(room, room - base, room < cap ? cap : kLargestOffset);
 }
 
 Offset regrown(Offset base, Offset room, Offset need, Offset cap) noexcept
