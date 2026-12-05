@@ -4,6 +4,7 @@
 #include "ipm/correct/correct.hpp"
 #include "ipm/hessian/hessian.hpp"
 #include "ipm/kkt/kkt.hpp"
+#include "ipm/start/start.hpp"
 #include "ipm/step/step.hpp"
 #include "solver/bricks.hpp"
 
@@ -18,6 +19,7 @@ using biyos::ipm::Barrier;
 using biyos::ipm::Correction;
 using biyos::ipm::Hessian;
 using biyos::ipm::Kkt;
+using biyos::ipm::Start;
 using biyos::ipm::Step;
 
 class BrickTest : public testing::Test
@@ -51,6 +53,11 @@ TEST_F(BrickTest, Barrier)
     EXPECT_NE(env.registry().make<Barrier>("monotone", lookup), nullptr);
 }
 
+TEST_F(BrickTest, Start)
+{
+    EXPECT_NE(env.registry().make<Start>("push", lookup), nullptr);
+}
+
 TEST_F(BrickTest, Step)
 {
     EXPECT_NE(env.registry().make<Step>("boundary", lookup), nullptr);
@@ -62,5 +69,6 @@ TEST_F(BrickTest, Selected)
     EXPECT_NE(env.registry().select<Correction>(lookup), nullptr);
     EXPECT_NE(env.registry().select<Hessian>(lookup), nullptr);
     EXPECT_NE(env.registry().select<Barrier>(lookup), nullptr);
+    EXPECT_NE(env.registry().select<Start>(lookup), nullptr);
     EXPECT_NE(env.registry().select<Step>(lookup), nullptr);
 }

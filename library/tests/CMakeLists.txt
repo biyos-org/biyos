@@ -221,6 +221,7 @@ biyos_add_test(test_ipm
     ipm/form/test_residuals.cpp
     ipm/hessian/test_hessian.cpp
     ipm/kkt/test_kkt.cpp
+    ipm/start/test_start.cpp
     ipm/step/test_step.cpp
     ipm/test_bricks.cpp
     ipm/utils/quadratic.cpp)

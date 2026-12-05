@@ -186,6 +186,8 @@ add_library(biyos_internal STATIC
     ipm/hessian/hessian.cpp
     ipm/kkt/augmented.cpp
     ipm/kkt/kkt.cpp
+    ipm/start/push.cpp
+    ipm/start/start.cpp
     ipm/step/boundary.cpp
     ipm/step/step.cpp
     linalg/bricks.cpp
