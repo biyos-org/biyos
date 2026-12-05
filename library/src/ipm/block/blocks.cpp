@@ -1,0 +1,99 @@
+#include "ipm/block/blocks.hpp"
+
+#include "core/numbers.hpp"
+#include "ipm/block/block.hpp"
+#include "ipm/block/orthant.hpp"
+#include "ipm/form/form.hpp"
+
+#include <memory>
+#include <span>
+#include <utility>
+
+namespace biyos::ipm
+{
+
+Blocks::Blocks(const Form &form) : starts_{0}
+{
+    auto orthant = std::make_unique<Orthant>(form);
+    orthant_ = orthant.get();
+    add(std::move(orthant));
+}
+
+void Blocks::add(std::unique_ptr<Block> block)
+{
+    starts_.push_back(starts_.back() + block->size());
+    blocks_.push_back(std::move(block));
+}
+
+Index Blocks::count() const noexcept
+{
+    return to_index(blocks_.size());
+}
+
+Index Blocks::size() const noexcept
+{
+    return starts_.back();
+}
+
+const Block &Blocks::block(Index k) const noexcept
+{
+    return *blocks_[to_size(k)];
+}
+
+std::span<Real> Blocks::slice(std::span<Real> all, Index k) const noexcept
+{
+    return slice_of(all, starts_, k);
+}
+
+std::span<const Real> Blocks::slice(std::span<const Real> all, Index k) const noexcept
+{
+    return slice_of(all, starts_, k);
+}
+
+Duals Blocks::duals(std::span<const Real> w) const noexcept
+{
+    return orthant_->duals(slice(w, 0));
+}
+
+void Blocks::select(std::span<const Real> x,
+                    std::span<const Real> s,
+                    std::span<Real> u) const noexcept
+{
+    for (Index k = 0; k < count(); ++k)
+    {
+        ipm::select(block(k).selection(), x, s, slice(u, k));
+    }
+}
+
+void Blocks::apply(std::span<const Real> dx,
+                   std::span<const Real> ds,
+                   std::span<Real> du) const noexcept
+{
+    for (Index k = 0; k < count(); ++k)
+    {
+        ipm::apply(block(k).selection(), dx, ds, slice(du, k));
+    }
+}
+
+void Blocks::subtract_transposed(std::span<const Real> w,
+                                 std::span<Real> x,
+                                 std::span<Real> s) const noexcept
+{
+    for (Index k = 0; k < count(); ++k)
+    {
+        ipm::subtract_transposed(block(k).selection(), slice(w, k), x, s);
+    }
+}
+
+void Blocks::gaps(std::span<const Real> u,
+                  std::span<const Real> w,
+                  Real mu,
+                  std::span<Real> out) const noexcept
+{
+    for (Index k = 0; k < count(); ++k)
+    {
+        block(k).gaps(slice(u, k), slice(w, k), mu, slice(out, k));
+    }
+}
+
+}

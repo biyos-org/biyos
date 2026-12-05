@@ -3,6 +3,7 @@
 #include "core/numbers.hpp"
 #include "core/stopping/stopping.hpp"
 #include "core/timing/timer.hpp"
+#include "ipm/block/blocks.hpp"
 #include "ipm/form/form.hpp"
 #include "ipm/form/iterate.hpp"
 #include "ipm/form/problem.hpp"
@@ -20,15 +21,16 @@ struct Parts
 
 struct Residuals
 {
-    explicit Residuals(Counts counts);
+    Residuals(Counts counts, Index duals);
 
     Parts dual;
     std::vector<Real> primal;
-    Parts lower;
-    Parts upper;
+    std::vector<Real> scratch;
+    std::vector<Real> gaps;
 };
 
 void measure(const Form &form,
+             const Blocks &blocks,
              const Values &values,
              const Iterate &iterate,
              Real mu,
@@ -38,7 +40,7 @@ void measure(const Form &form,
 class Recorder
 {
   public:
-    explicit Recorder(const Form &form);
+    Recorder(const Form &form, const Blocks &blocks);
 
     stopping::Record record(const Values &values,
                             const Iterate &iterate,
@@ -47,10 +49,10 @@ class Recorder
 
   private:
     const Form &form_;
+    const Blocks &blocks_;
     std::vector<Real> x_;
-    Parts lower_;
-    Parts upper_;
-    std::vector<Real> multipliers_;
+    std::vector<Real> u_;
+    std::vector<Real> gaps_;
     std::vector<stopping::Entry> bounds_;
     std::vector<stopping::Entry> rows_;
 };

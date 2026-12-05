@@ -314,10 +314,26 @@ constexpr std::array kTable{
         .doc = "Iteration limit of a solve.",
         .versions = {.since = {0, 1, 0}},
     },
+    OptionSpec{
+        .id = Option::IpmKkt,
+        .name = "ipm_kkt",
+        .scope = Scope::Model,
+        .rule = StringRule{.default_value = "augmented"},
+        .doc = "The Newton system an interior point method solves: augmented.",
+        .versions = {.since = {0, 1, 0}},
+    },
+    OptionSpec{
+        .id = Option::IpmCorrect,
+        .name = "ipm_correct",
+        .scope = Scope::Model,
+        .rule = StringRule{.default_value = "fixed"},
+        .doc = "The regularisation of the interior point Newton system: fixed.",
+        .versions = {.since = {0, 1, 0}},
+    },
 };
 
 static_assert(well_formed(kTable, kProject));
-static_assert(kTable.size() == static_cast<std::size_t>(Option::IterationLimit));
+static_assert(kTable.size() == static_cast<std::size_t>(Option::IpmCorrect));
 
 }
 

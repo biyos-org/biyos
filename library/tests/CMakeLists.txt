@@ -74,7 +74,7 @@ biyos_add_test(test_allocation
     ipm/utils/quadratic.cpp
     model/evaluation/test_allocation.cpp
     model/test_allocation.cpp)
-target_include_directories(test_allocation PRIVATE core/utils ipm/utils)
+target_include_directories(test_allocation PRIVATE core/utils ipm/utils linalg/utils)
 target_link_libraries(test_allocation PRIVATE biyos_internal)
 
 add_library(local_name OBJECT EXCLUDE_FROM_ALL core/text/local_name.cpp)
@@ -208,12 +208,15 @@ target_include_directories(test_io PRIVATE io/cbf/utils io/mps/utils io/native/u
 target_link_libraries(test_io PRIVATE biyos_internal)
 
 biyos_add_test(test_ipm
+    ipm/block/test_orthant.cpp
+    ipm/correct/test_correct.cpp
     ipm/form/test_form.cpp
-    ipm/form/test_gaps.cpp
     ipm/form/test_iterate.cpp
     ipm/form/test_residuals.cpp
+    ipm/kkt/test_kkt.cpp
+    ipm/test_bricks.cpp
     ipm/utils/quadratic.cpp)
-target_include_directories(test_ipm PRIVATE ipm/utils linalg/utils)
+target_include_directories(test_ipm PRIVATE ipm/utils linalg/utils utils)
 target_link_libraries(test_ipm PRIVATE biyos_internal)
 
 biyos_add_test(test_linalg
