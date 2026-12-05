@@ -286,6 +286,24 @@ def commit_of(folder):
     return done.stdout.strip() if done.returncode == 0 else None
 
 
+def committed_at(folder):
+    done = subprocess.run(
+        ["git", "-C", str(folder), "log", "-1", "--format=%ct"],
+        capture_output=True,
+        text=True,
+    )
+    return int(done.stdout) if done.returncode == 0 else None
+
+
+def stale(executable, committed):
+    path = shutil.which(executable)
+    if path is None:
+        return f"{executable}: no such tool"
+    if committed is not None and os.path.getmtime(path) < committed:
+        return f"{path}: built before the commit the record would name"
+    return None
+
+
 def machine_of():
     return {
         "host": platform.node(),
@@ -293,6 +311,14 @@ def machine_of():
         "arch": platform.machine(),
         "cpus": os.cpu_count(),
         "python": platform.python_version(),
+    }
+
+
+def stamp_of(repository, tool):
+    return {
+        "commit": commit_of(repository),
+        "machine": machine_of(),
+        "tool": tool,
     }
 
 
@@ -321,6 +347,9 @@ def arguments(argv=None):
 
 def main():
     given = arguments()
+    problem = stale(given.tool[0], committed_at(given.repository))
+    if problem:
+        sys.exit(problem)
     instances = [
         instance for path in given.lists for instance in parse_list(path)
     ] + generated(given.generate)
@@ -332,7 +361,7 @@ def main():
         CHECKS[given.check],
         given.record,
         given.limit,
-        {"commit": commit_of(given.repository), "machine": machine_of()},
+        stamp_of(given.repository, given.tool),
     )
     return 0
 

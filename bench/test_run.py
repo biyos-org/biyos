@@ -3,6 +3,7 @@ import gzip
 import hashlib
 import io
 import json
+import os
 import sys
 import tarfile
 import tempfile
@@ -16,6 +17,8 @@ from run import (
     generated,
     parse_list,
     run,
+    stale,
+    stamp_of,
 )
 
 TOOL = """
@@ -364,6 +367,24 @@ class RunTest(unittest.TestCase):
         entries = self.records(served)
         outcomes = [entry["outcome"] for entry in entries]
         self.assertEqual(outcomes, ["same", "same"])
+
+    def test_stamp(self):
+        tool = ["linalg", "la_ldl=multifrontal"]
+        stamp = stamp_of(self.root, tool)
+        self.assertEqual(stamp["tool"], tool)
+
+    def test_old_tool(self):
+        tool = self.root / "tool"
+        tool.write_text("")
+        tool.chmod(0o755)
+        os.utime(tool, (1000, 1000))
+        self.assertIn("built before", stale(str(tool), 2000))
+        self.assertIsNone(stale(str(tool), 500))
+        self.assertIsNone(stale(str(tool), None))
+
+    def test_no_tool(self):
+        missing = str(self.root / "missing")
+        self.assertIn("no such tool", stale(missing, None))
 
     def test_stale(self):
         served = self.served("afiro", "same")
