@@ -1,0 +1,204 @@
+#include "core/env/env.hpp"
+#include "core/numbers.hpp"
+#include "core/numeric/limits.hpp"
+#include "core/options/lookup.hpp"
+#include "core/options/options.hpp"
+#include "core/timing/timer.hpp"
+#include "held.hpp"
+#include "ipm/block/block.hpp"
+#include "ipm/block/blocks.hpp"
+#include "ipm/block/orthant.hpp"
+#include "ipm/form/form.hpp"
+#include "linalg/sparse/pattern.hpp"
+#include "quadratic.hpp"
+
+#include <gtest/gtest.h>
+
+#include <cstddef>
+#include <span>
+#include <vector>
+
+namespace
+{
+
+using biyos::Env;
+using biyos::Index;
+using biyos::kInfinity;
+using biyos::Lookup;
+using biyos::Offset;
+using biyos::Options;
+using biyos::Real;
+using biyos::Timing;
+using biyos::TimingTree;
+using biyos::ipm::Blocks;
+using biyos::ipm::Duals;
+using biyos::ipm::Form;
+using biyos::ipm::Orthant;
+using biyos::ipm::Relaxed;
+using biyos::ipm::Selection;
+using biyos::test::Bound;
+using biyos::test::held;
+using biyos::test::Quadratic;
+using biyos::test::Row;
+
+using Reals = std::vector<Real>;
+
+Quadratic mixed()
+{
+    const std::vector<Bound> variables{{.lower = 0.0, .upper = 1.0},
+                                       {.lower = -kInfinity, .upper = kInfinity},
+                                       {.lower = -kInfinity, .upper = 2.0}};
+    const std::vector<Row> rows{{.function = {.linear = {1.0, 1.0, 0.0}, .quadratic = {}},
+                                 .bound = {.lower = 1.0, .upper = kInfinity}},
+                                {.function = {.linear = {0.0, 1.0, -1.0}, .quadratic = {}},
+                                 .bound = {.lower = 0.0, .upper = 0.0}}};
+    return {{.linear = {0.0, 0.0, 0.0}, .quadratic = {}}, variables, rows};
+}
+
+class OrthantTest : public testing::Test
+{
+  protected:
+    Env env;
+    Options options{env};
+    TimingTree tree;
+    Timing timing{env.stream(), tree};
+    Quadratic problem = mixed();
+    Form form = Form::build(problem, Lookup(options), timing);
+    Orthant orthant{form};
+    const Relaxed &relaxed = form.relaxed();
+};
+
+}
+
+TEST_F(OrthantTest, Selection)
+{
+    const Selection &selection = orthant.selection();
+    EXPECT_EQ(selection.columns, (std::vector<Index>{0, 0, 2, 3}));
+    EXPECT_EQ(selection.signs, (Reals{1.0, -1.0, -1.0, 1.0}));
+    EXPECT_EQ(
+        selection.offsets,
+        (Reals{relaxed.x.lower[0], relaxed.x.upper[0], relaxed.x.upper[2], relaxed.s.lower[0]}));
+}
+
+TEST_F(OrthantTest, Absent)
+{
+    EXPECT_EQ(orthant.size(), 4);
+    EXPECT_EQ(orthant.degree(), 4);
+    const Reals w{1.0, 2.0, 3.0, 4.0};
+    const Duals duals = orthant.duals(w);
+    EXPECT_EQ(held(duals.zl), (Reals{1.0}));
+    EXPECT_EQ(held(duals.zu), (Reals{2.0, 3.0}));
+    EXPECT_EQ(held(duals.vl), (Reals{4.0}));
+    EXPECT_TRUE(duals.vu.empty());
+}
+
+TEST_F(OrthantTest, Select)
+{
+    const Reals x{0.5, 7.0, -1.0};
+    const Reals s{3.0};
+    Reals u(4);
+    select(orthant.selection(), x, s, u);
+    EXPECT_EQ(u[0], 0.5 - relaxed.x.lower[0]);
+    EXPECT_EQ(u[1], -(0.5 - relaxed.x.upper[0]));
+    EXPECT_EQ(u[2], -(-1.0 - relaxed.x.upper[2]));
+    EXPECT_EQ(u[3], 3.0 - relaxed.s.lower[0]);
+}
+
+TEST_F(OrthantTest, Apply)
+{
+    const Reals dx{0.5, 7.0, -1.0};
+    const Reals ds{3.0};
+    Reals du(4);
+    apply(orthant.selection(), dx, ds, du);
+    EXPECT_EQ(du, (Reals{0.5, -0.5, 1.0, 3.0}));
+}
+
+TEST_F(OrthantTest, Transposed)
+{
+    const Reals w{1.0, 2.0, 3.0, 4.0};
+    Reals x{10.0, 10.0, 10.0};
+    Reals s{10.0};
+    subtract_transposed(orthant.selection(), w, x, s);
+    EXPECT_EQ(x, (Reals{11.0, 10.0, 13.0}));
+    EXPECT_EQ(s, (Reals{6.0}));
+}
+
+TEST_F(OrthantTest, Gaps)
+{
+    const Reals u{0.5, 2.0, 4.0, 1.0};
+    const Reals w{2.0, 0.25, 3.0, 0.0};
+    Reals out(4);
+    orthant.gaps(u, w, 0.5, out);
+    EXPECT_EQ(out, (Reals{0.5, 0.0, 11.5, -0.5}));
+    EXPECT_EQ(orthant.complementarity(u, w), 13.5);
+}
+
+TEST_F(OrthantTest, Scale)
+{
+    const Reals u{0.5, 2.0, 4.0, 1.0};
+    const Reals w{2.0, 0.25, 3.0, 0.0};
+    Reals values(4);
+    orthant.scale(u, w, values);
+    EXPECT_EQ(values, (Reals{4.0, 0.125, 0.75, 0.0}));
+    const biyos::linalg::Pattern &pattern = orthant.pattern();
+    EXPECT_EQ(pattern.size(), 4);
+    EXPECT_EQ(held(pattern.starts()), (std::vector<Offset>{0, 1, 2, 3, 4}));
+    EXPECT_EQ(held(pattern.rows()), (std::vector<Index>{0, 1, 2, 3}));
+}
+
+TEST_F(OrthantTest, Right)
+{
+    const Reals u{0.5, 2.0, 4.0, 1.0};
+    const Reals w{2.0, 0.25, 3.0, 0.0};
+    Reals out(4);
+    orthant.right_side(u, w, 0.5, out);
+    EXPECT_EQ(out, (Reals{1.0, 0.0, 2.875, -0.5}));
+}
+
+TEST_F(OrthantTest, Step)
+{
+    const Reals u{1.0, 2.0, 0.75, 3.0};
+    const Reals du{-0.5, 1.0, -0.25, 0.0};
+    const Real alpha = orthant.step(u, du);
+    EXPECT_EQ(alpha, 2.0);
+    EXPECT_EQ(u[0] + alpha * du[0], 0.0);
+    EXPECT_GT(u[2] + alpha * du[2], 0.0);
+    EXPECT_EQ(orthant.dual_step(u, du), 2.0);
+    const Reals up{1.0, 0.0, 2.0, 0.5};
+    EXPECT_EQ(orthant.step(u, up), kInfinity);
+    EXPECT_EQ(orthant.dual_step(u, up), kInfinity);
+}
+
+TEST_F(OrthantTest, Interior)
+{
+    EXPECT_TRUE(orthant.interior(Reals{1.0, 2.0, 1e-300, 3.0}));
+    EXPECT_FALSE(orthant.interior(Reals{1.0, 0.0, 1.0, 3.0}));
+    EXPECT_FALSE(orthant.interior(Reals{1.0, 2.0, -1.0, 3.0}));
+    EXPECT_TRUE(orthant.dual_interior(Reals{1.0, 2.0, 1e-300, 3.0}));
+    EXPECT_FALSE(orthant.dual_interior(Reals{1.0, 2.0, 1.0, 0.0}));
+}
+
+TEST_F(OrthantTest, Reset)
+{
+    const Reals u{1.0, 2.0, 4.0, 0.5};
+    Reals w{1e6, 0.25, 1e-9, 2.0};
+    const Real mu = 0.5;
+    const Real kappa = 10.0;
+    orthant.reset(u, mu, kappa, w);
+    EXPECT_EQ(w, (Reals{5.0, 0.25, 0.0125, 2.0}));
+    for (std::size_t k = 0; k < w.size(); ++k)
+    {
+        EXPECT_LE(w[k], kappa * mu / u[k]);
+        EXPECT_GE(w[k], mu / (kappa * u[k]));
+    }
+}
+
+TEST_F(OrthantTest, Set)
+{
+    const Blocks blocks(form);
+    EXPECT_EQ(blocks.count(), 1);
+    EXPECT_EQ(blocks.size(), 4);
+    const Reals w{1.0, 2.0, 3.0, 4.0};
+    EXPECT_EQ(held(blocks.duals(w).zu), (Reals{2.0, 3.0}));
+    EXPECT_EQ(held(blocks.slice(std::span<const Real>(w), 0)), w);
+}

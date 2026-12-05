@@ -1,0 +1,58 @@
+#pragma once
+
+#include "core/numbers.hpp"
+#include "ipm/block/block.hpp"
+#include "ipm/form/form.hpp"
+
+#include <array>
+#include <span>
+
+namespace biyos::ipm
+{
+
+struct Duals
+{
+    std::span<const Real> zl;
+    std::span<const Real> zu;
+    std::span<const Real> vl;
+    std::span<const Real> vu;
+};
+
+class Orthant final : public Block
+{
+  public:
+    using Starts = std::array<Index, 5>;
+
+    explicit Orthant(const Form &form);
+
+    Duals duals(std::span<const Real> w) const noexcept;
+
+    Index degree() const noexcept override;
+    bool interior(std::span<const Real> u) const noexcept override;
+    bool dual_interior(std::span<const Real> w) const noexcept override;
+    Real step(std::span<const Real> u, std::span<const Real> du) const noexcept override;
+    Real dual_step(std::span<const Real> w, std::span<const Real> dw) const noexcept override;
+    Real complementarity(std::span<const Real> u, std::span<const Real> w) const noexcept override;
+    void gaps(std::span<const Real> u,
+              std::span<const Real> w,
+              Real mu,
+              std::span<Real> out) const noexcept override;
+    void scale(std::span<const Real> u,
+               std::span<const Real> w,
+               std::span<Real> values) const noexcept override;
+    void right_side(std::span<const Real> u,
+                    std::span<const Real> w,
+                    Real mu,
+                    std::span<Real> out) const noexcept override;
+    void reset(std::span<const Real> u,
+               Real mu,
+               Real kappa,
+               std::span<Real> w) const noexcept override;
+
+  private:
+    Orthant(const Form &form, const Starts &starts);
+
+    Starts starts_;
+};
+
+}
