@@ -805,9 +805,13 @@ TEST_F(EngineTest, ZeroCompltol)
               "the complementarity test cannot pass with compltol_abs and compltol_rel at zero");
     options.drop(Option::ComplAbs);
     EXPECT_EQ(zero_warning(), "the complementarity test cannot pass with compltol_rel at zero");
-    options.drop(Option::IterationLimit);
-    warnings.clear();
-    Quadratic free = equality();
-    expect_local(solve(free, {0.0, 0.0}));
+}
+
+TEST_F(EngineTest, ZeroBoundless)
+{
+    options.set_double(Option::ComplAbs, 0.0);
+    options.set_double(Option::ComplRel, 0.0);
+    Quadratic problem = equality();
+    expect_local(solve(problem, {0.0, 0.0}));
     EXPECT_TRUE(warnings.empty());
 }
