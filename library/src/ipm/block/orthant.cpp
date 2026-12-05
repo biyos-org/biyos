@@ -170,11 +170,14 @@ void Orthant::right_side(std::span<const Real> u,
     }
 }
 
-void Orthant::reset(std::span<const Real> u, Real mu, Real kappa, std::span<Real> w) const noexcept
+void Orthant::reset(std::span<const Real> u,
+                    Real mu,
+                    Real deviation,
+                    std::span<Real> w) const noexcept
 {
     for (std::size_t k = 0; k < w.size(); ++k)
     {
-        w[k] = (std::max)((std::min)(w[k], kappa * mu / u[k]), mu / (kappa * u[k]));
+        w[k] = (std::max)((std::min)(w[k], deviation * mu / u[k]), mu / (deviation * u[k]));
     }
 }
 

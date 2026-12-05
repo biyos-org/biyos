@@ -46,7 +46,7 @@ class Orthant final : public Block
                     std::span<Real> out) const noexcept override;
     void reset(std::span<const Real> u,
                Real mu,
-               Real kappa,
+               Real deviation,
                std::span<Real> w) const noexcept override;
 
   private:

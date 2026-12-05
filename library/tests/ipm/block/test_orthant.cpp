@@ -193,13 +193,13 @@ TEST_F(OrthantTest, Reset)
     const Reals u{1.0, 2.0, 4.0, 0.5};
     Reals w{1e6, 0.25, 1e-9, 2.0};
     const Real mu = 0.5;
-    const Real kappa = 10.0;
-    orthant.reset(u, mu, kappa, w);
+    const Real deviation = 10.0;
+    orthant.reset(u, mu, deviation, w);
     EXPECT_EQ(w, (Reals{5.0, 0.25, 0.0125, 2.0}));
     for (std::size_t k = 0; k < w.size(); ++k)
     {
-        EXPECT_LE(w[k], kappa * mu / u[k]);
-        EXPECT_GE(w[k], mu / (kappa * u[k]));
+        EXPECT_LE(w[k], deviation * mu / u[k]);
+        EXPECT_GE(w[k], mu / (deviation * u[k]));
     }
 }
 

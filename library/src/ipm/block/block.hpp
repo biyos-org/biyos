@@ -73,7 +73,7 @@ class Block
                             std::span<Real> out) const noexcept = 0;
     virtual void reset(std::span<const Real> u,
                        Real mu,
-                       Real kappa,
+                       Real deviation,
                        std::span<Real> w) const noexcept = 0;
 
   private:
