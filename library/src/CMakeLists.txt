@@ -27,8 +27,10 @@ add_library(biyos_internal STATIC
     core/options/table.cpp
     core/options/text.cpp
     core/options/value.cpp
+    core/stopping/complementarity.cpp
     core/stopping/feasibility.cpp
     core/stopping/stopping.cpp
+    core/stopping/stationarity.cpp
     core/text/bignum.cpp
     core/text/chars.cpp
     core/text/strings.cpp
