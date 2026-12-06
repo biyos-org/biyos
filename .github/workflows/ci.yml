@@ -120,6 +120,10 @@ jobs:
           --library library/CMakeLists.txt
           --examples examples/CMakeLists.txt
           --python interfaces/python/pyproject.toml
+      - run: >-
+          python3 tools/ci/windows.py
+          --headers library/include/biyos
+          --sources library examples bench interfaces
       - run: python3 -m unittest discover -s tools/docs/capi -p 'test_*.py'
       - run: python3 -m unittest discover -s tools/docs/options -p 'test_*.py'
       - run: python3 -m unittest discover -s tools/docs/book -p 'test_*.py'
