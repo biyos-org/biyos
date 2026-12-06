@@ -27,8 +27,8 @@ static int report(const BIYOS_result *res)
     BIYOS_real x[2];
     BIYOS_real y = 0.0;
     if (BIYOS_getresobj(res, &obj) != BIYOS_OK ||
-        BIYOS_getresvarrg(res, 0, 2, x) != BIYOS_OK ||
-        BIYOS_getresconrg(res, 0, 1, &y) != BIYOS_OK)
+        BIYOS_getresxrg(res, 0, 2, x) != BIYOS_OK ||
+        BIYOS_getresmulrg(res, 0, 1, &y) != BIYOS_OK)
     {
         return 0;
     }
