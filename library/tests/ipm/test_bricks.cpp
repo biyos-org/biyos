@@ -47,6 +47,7 @@ TEST_F(BrickTest, Correction)
 
 TEST_F(BrickTest, Globalization)
 {
+    EXPECT_NE(env.registry().make<Globalization>("filter", lookup), nullptr);
     EXPECT_NE(env.registry().make<Globalization>("none", lookup), nullptr);
 }
 

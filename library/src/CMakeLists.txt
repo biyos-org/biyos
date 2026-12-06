@@ -183,6 +183,7 @@ add_library(biyos_internal STATIC
     ipm/form/iterate.cpp
     ipm/form/layout.cpp
     ipm/form/residuals.cpp
+    ipm/globalize/filter.cpp
     ipm/globalize/globalize.cpp
     ipm/globalize/unguarded.cpp
     ipm/hessian/exact.cpp

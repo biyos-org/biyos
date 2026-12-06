@@ -201,6 +201,65 @@ void Exponential::hessian(std::span<const Real> x,
     values[1] = weight * std::exp(x[1]);
 }
 
+class Hyperbolic final : public Problem
+{
+  public:
+    Shape shape() const override { return {.variables = 2, .rows = 1}; }
+    Bounds variable_bounds() const override { return {lower_, upper_, own_}; }
+    Bounds row_bounds() const override { return {zero_, zero_, row_}; }
+    const Columns &jacobian_pattern() const override { return jacobian_; }
+    const Pattern &hessian_pattern() const override { return hessian_; }
+
+    Real objective(std::span<const Real> x) override;
+    void gradient(std::span<const Real> x, std::span<Real> g) override;
+    void rows(std::span<const Real> x, std::span<Real> values) override;
+    void jacobian(std::span<const Real> x, std::span<Real> values) override;
+    void hessian(std::span<const Real> x,
+                 Real weight,
+                 std::span<const Real> weights,
+                 std::span<Real> values) override;
+
+  private:
+    Reals lower_{-kInfinity, -kInfinity};
+    Reals upper_{kInfinity, kInfinity};
+    Reals zero_{0.0};
+    std::vector<Band> own_{{}, {}};
+    std::vector<Band> row_{{}};
+    Columns jacobian_{1, {0, 1, 2}, {0, 0}};
+    Pattern hessian_{2, {0, 1, 2}, {0, 1}};
+};
+
+Real Hyperbolic::objective(std::span<const Real> x)
+{
+    return std::hypot(1.0, x[0]) + std::hypot(1.0, x[1]);
+}
+
+void Hyperbolic::gradient(std::span<const Real> x, std::span<Real> g)
+{
+    g[0] = x[0] / std::hypot(1.0, x[0]);
+    g[1] = x[1] / std::hypot(1.0, x[1]);
+}
+
+void Hyperbolic::rows(std::span<const Real> x, std::span<Real> values)
+{
+    values[0] = x[0] - x[1];
+}
+
+void Hyperbolic::jacobian(std::span<const Real>, std::span<Real> values)
+{
+    values[0] = 1.0;
+    values[1] = -1.0;
+}
+
+void Hyperbolic::hessian(std::span<const Real> x,
+                         Real weight,
+                         std::span<const Real>,
+                         std::span<Real> values)
+{
+    values[0] = weight / std::pow(std::hypot(1.0, x[0]), 3);
+    values[1] = weight / std::pow(std::hypot(1.0, x[1]), 3);
+}
+
 struct Trace
 {
     Reals u;
@@ -630,6 +689,18 @@ TEST_F(EngineTest, Direction)
     expect_numeric(outcome);
     ASSERT_EQ(warnings.size(), 1U);
     EXPECT_EQ(warnings[0].text, "the Newton direction is not finite");
+}
+
+TEST_F(EngineTest, Filter)
+{
+    Hyperbolic problem;
+    options.set_int(Option::IterationLimit, 100);
+    options.set_string(Option::IpmGlobalize, "none");
+    EXPECT_EQ(solve(problem, {2.0, 2.0}).report.status, TerminationStatus::IterationLimit);
+    options.set_string(Option::IpmGlobalize, "filter");
+    const Outcome outcome = solve(problem, {2.0, 2.0});
+    expect_local(outcome);
+    expect_near(outcome.iterate.x, {0.0, 0.0});
 }
 
 TEST_F(EngineTest, Search)

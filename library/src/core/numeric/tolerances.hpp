@@ -37,6 +37,7 @@ class Tolerances
     Real weight(Real bound, Band own) const noexcept;
     static Real scale_of(Real bound) noexcept;
     static Real barrier_floor(Real threshold) noexcept;
+    static Real step_floor(Real shortest, Real longest) noexcept;
     bool is_integral(Real x) const noexcept;
     Band stationarity() const noexcept;
     Band complementarity() const noexcept;

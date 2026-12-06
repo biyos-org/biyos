@@ -139,6 +139,11 @@ Real Tolerances::barrier_floor(Real threshold) noexcept
     return threshold > 0.0 ? kFloor * threshold : kEpsilon;
 }
 
+Real Tolerances::step_floor(Real shortest, Real longest) noexcept
+{
+    return (std::max)(shortest, kEpsilon * longest);
+}
+
 bool Tolerances::is_integral(Real x) const noexcept
 {
     return std::abs(x - std::round(x)) <= inttol_;

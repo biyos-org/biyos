@@ -1,0 +1,47 @@
+#pragma once
+
+#include "core/numbers.hpp"
+#include "ipm/globalize/globalize.hpp"
+#include "ipm/step/step.hpp"
+
+#include <optional>
+#include <span>
+#include <vector>
+
+namespace biyos::ipm
+{
+
+class Filter final : public Globalization
+{
+  public:
+    std::span<const Measures> corners() const noexcept;
+
+  private:
+    struct Reference
+    {
+        Measures measures;
+        Real phi = 0.0;
+        Real slope = 0.0;
+    };
+
+    void do_prepare(Index iterations) override;
+    std::optional<Accepted> do_accept(Trial &trial, Lengths lengths, Real mu) override;
+
+    void start(const Measures &first) noexcept;
+    Real shortest(const Reference &now) const noexcept;
+    bool acceptable(const Reference &now,
+                    const Measures &next,
+                    Real phi,
+                    Real alpha,
+                    Real mu) const noexcept;
+    Accepted take(const Reference &now, Real phi, Lengths lengths, Index trials);
+    bool admitted(const Measures &next, Real phi, Real mu) const noexcept;
+    void augment(const Measures &corner);
+
+    std::vector<Measures> corners_;
+    Real theta_max_ = 0.0;
+    Real theta_min_ = 0.0;
+    bool started_ = false;
+};
+
+}
