@@ -24,6 +24,7 @@ using biyos::Timing;
 using biyos::TimingTree;
 using biyos::ipm::Acceptance;
 using biyos::ipm::Accepted;
+using biyos::ipm::Corrected;
 using biyos::ipm::Filter;
 using biyos::ipm::Lengths;
 using biyos::ipm::Measures;
@@ -31,18 +32,26 @@ using biyos::ipm::Slope;
 using biyos::ipm::Trial;
 
 using Answers = std::vector<Measures>;
+using Corrections = std::vector<Corrected>;
 
 constexpr Real kMu = 0.1;
 constexpr Real kNan = std::numeric_limits<Real>::quiet_NaN();
 constexpr Lengths kLengths{.primal = 1.0, .dual = 0.75};
 constexpr Measures kBroken{.theta = kNan, .objective = kNan, .barrier = kNan};
 constexpr Slope kRising{.objective = 1.0, .barrier = 0.0};
+constexpr Slope kFalling{.objective = -1.0, .barrier = 0.0};
+constexpr Corrected kRefused{.measures = kBroken, .lengths = {}};
+constexpr Real kSmall = 0x1p-20;
+constexpr Measures kNear{.theta = kSmall, .objective = 0.0, .barrier = 0.0};
+constexpr Measures kRaised{.theta = 2.0 * kSmall, .objective = 1e-3, .barrier = 0.0};
+constexpr Measures kLowered{.theta = 2.0 * kSmall, .objective = -1.0, .barrier = 0.0};
 
 class Scripted final : public Trial
 {
   public:
-    Scripted(Measures now, Slope slope, Answers answers)
-        : now_(now), slope_(slope), answers_(std::move(answers))
+    Scripted(Measures now, Slope slope, Answers answers, Corrections corrections = {})
+        : now_(now), slope_(slope), answers_(std::move(answers)),
+          corrections_(std::move(corrections))
     {
     }
 
@@ -53,13 +62,24 @@ class Scripted final : public Trial
         alphas.push_back(alpha);
         return answers_[(std::min)(alphas.size(), answers_.size()) - 1];
     }
+    Corrected correct(Real weight, Real) override
+    {
+        weights.push_back(weight);
+        if (weights.size() > corrections_.size())
+        {
+            return kRefused;
+        }
+        return corrections_[weights.size() - 1];
+    }
 
     std::vector<Real> alphas;
+    std::vector<Real> weights;
 
   private:
     Measures now_;
     Slope slope_;
     Answers answers_;
+    Corrections corrections_;
 };
 
 class FilterTest : public testing::Test
@@ -108,7 +128,7 @@ TEST_F(FilterTest, Armijo)
     ASSERT_TRUE(accepted.has_value());
     EXPECT_EQ(accepted->lengths.primal, 0.5);
     EXPECT_EQ(accepted->lengths.dual, kLengths.dual);
-    EXPECT_EQ(accepted->trials, 2);
+    EXPECT_EQ(accepted->trials, 3);
     EXPECT_EQ(accepted->kind, Acceptance::Objective);
     EXPECT_EQ(trial.alphas, (std::vector<Real>{1.0, 0.5}));
     EXPECT_TRUE(filter.corners().empty());
@@ -123,7 +143,7 @@ TEST_F(FilterTest, Barrier)
                {{.theta = 0.0, .objective = 0.9, .barrier = 4.0},
                 {.theta = 0.0, .objective = 0.96, .barrier = 2.0}});
     ASSERT_TRUE(accepted.has_value());
-    EXPECT_EQ(accepted->trials, 2);
+    EXPECT_EQ(accepted->trials, 3);
 }
 
 TEST_F(FilterTest, Switch)
@@ -148,7 +168,7 @@ TEST_F(FilterTest, Decrease)
                {{.theta = 1.0, .objective = -5e-6, .barrier = 0.0},
                 {.theta = 1.0, .objective = -1.5e-5, .barrier = 0.0}});
     ASSERT_TRUE(accepted.has_value());
-    EXPECT_EQ(accepted->trials, 2);
+    EXPECT_EQ(accepted->trials, 3);
 }
 
 TEST_F(FilterTest, Augment)
@@ -176,7 +196,7 @@ TEST_F(FilterTest, Corner)
                     {.theta = 0.2, .objective = 5.0, .barrier = 0.0}});
     const std::optional<Accepted> accepted = accept(trial);
     ASSERT_TRUE(accepted.has_value());
-    EXPECT_EQ(accepted->trials, 2);
+    EXPECT_EQ(accepted->trials, 3);
 }
 
 TEST_F(FilterTest, Margin)
@@ -191,14 +211,14 @@ TEST_F(FilterTest, Margin)
                       {.theta = 0.999985, .objective = 5.0, .barrier = 0.0}})
                   .value()
                   .trials,
-              2);
+              3);
     EXPECT_EQ(accept(now,
                      kRising,
                      {{.theta = 1.5, .objective = -1e-5, .barrier = 0.0},
                       {.theta = 1.5, .objective = -1.5e-5, .barrier = 0.0}})
                   .value()
                   .trials,
-              2);
+              3);
 }
 
 TEST_F(FilterTest, Prune)
@@ -245,7 +265,7 @@ TEST_F(FilterTest, Ceiling)
     const Measures below{.theta = 1.5e4, .objective = -1e6, .barrier = 0.0};
     const std::optional<Accepted> accepted = accept(now, kRising, {ceiling, below});
     ASSERT_TRUE(accepted.has_value());
-    EXPECT_EQ(accepted->trials, 2);
+    EXPECT_EQ(accepted->trials, 3);
     EXPECT_FALSE(
         accept({.theta = 3.0, .objective = 0.0, .barrier = 0.0}, kRising, {ceiling}).has_value());
 }
@@ -362,4 +382,141 @@ TEST_F(FilterTest, Unlimited)
 {
     EXPECT_NO_THROW(filter.prepare((std::numeric_limits<Index>::max)()));
     EXPECT_TRUE(filter.corners().empty());
+}
+
+TEST_F(FilterTest, Correction)
+{
+    const Lengths lengths{.primal = 0.8, .dual = 0.75};
+    Scripted trial(kNear,
+                   kFalling,
+                   {kRaised},
+                   {{.measures = {.theta = 0.5 * kSmall, .objective = -1e-3, .barrier = 0.0},
+                     .lengths = {.primal = 0.7, .dual = 0.6}}});
+    const std::optional<Accepted> accepted = filter.accept(trial, lengths, kMu, timing);
+    ASSERT_TRUE(accepted.has_value());
+    EXPECT_TRUE(accepted->along_correction);
+    EXPECT_EQ(accepted->lengths.primal, 0.7);
+    EXPECT_EQ(accepted->lengths.dual, 0.6);
+    EXPECT_EQ(accepted->trials, 2);
+    EXPECT_EQ(accepted->kind, Acceptance::Objective);
+    EXPECT_EQ(trial.alphas, (std::vector<Real>{0.8}));
+    EXPECT_EQ(trial.weights, (std::vector<Real>{0.8}));
+}
+
+TEST_F(FilterTest, Original)
+{
+    Scripted trial(kNear,
+                   kFalling,
+                   {kRaised, kLowered},
+                   {{.measures = {.theta = 0.5 * kSmall, .objective = -5e-5, .barrier = 0.0},
+                     .lengths = {.primal = 0.01, .dual = 0.01}}});
+    const std::optional<Accepted> accepted = accept(trial);
+    ASSERT_TRUE(accepted.has_value());
+    EXPECT_FALSE(accepted->along_correction);
+    EXPECT_EQ(accepted->lengths.primal, 0.5);
+    EXPECT_EQ(accepted->trials, 3);
+    EXPECT_EQ(trial.alphas, (std::vector<Real>{1.0, 0.5}));
+}
+
+TEST_F(FilterTest, Fallen)
+{
+    Scripted trial(kNear,
+                   kFalling,
+                   {{.theta = 0.5 * kSmall, .objective = 1e-3, .barrier = 0.0}, kLowered});
+    const std::optional<Accepted> accepted = accept(trial);
+    ASSERT_TRUE(accepted.has_value());
+    EXPECT_EQ(accepted->trials, 2);
+    EXPECT_TRUE(trial.weights.empty());
+}
+
+TEST_F(FilterTest, Backtracked)
+{
+    Scripted trial(kNear,
+                   kFalling,
+                   {{.theta = 0.5 * kSmall, .objective = 1e-3, .barrier = 0.0}, kRaised, kLowered});
+    const std::optional<Accepted> accepted = accept(trial);
+    ASSERT_TRUE(accepted.has_value());
+    EXPECT_EQ(accepted->trials, 3);
+    EXPECT_EQ(trial.alphas, (std::vector<Real>{1.0, 0.5, 0.25}));
+    EXPECT_TRUE(trial.weights.empty());
+}
+
+TEST_F(FilterTest, Corrections)
+{
+    Corrections corrections;
+    Real theta = kSmall;
+    for (const Real length : {0.9, 0.8, 0.7, 0.6, 0.5})
+    {
+        theta *= 0.25;
+        corrections.push_back({.measures = {.theta = theta, .objective = 1e-3, .barrier = 0.0},
+                               .lengths = {.primal = length, .dual = length}});
+    }
+    Scripted trial(kNear, kFalling, {kRaised, kLowered}, corrections);
+    const std::optional<Accepted> accepted = accept(trial);
+    ASSERT_TRUE(accepted.has_value());
+    EXPECT_FALSE(accepted->along_correction);
+    EXPECT_EQ(accepted->lengths.primal, 0.5);
+    EXPECT_EQ(accepted->trials, 6);
+    EXPECT_EQ(trial.weights, (std::vector<Real>{1.0, 0.9, 0.8, 0.7}));
+    EXPECT_EQ(trial.alphas, (std::vector<Real>{1.0, 0.5}));
+}
+
+TEST_F(FilterTest, Contraction)
+{
+    const Corrected taken{.measures = {.theta = 0.0, .objective = -1.0, .barrier = 0.0},
+                          .lengths = {.primal = 1.0, .dual = 1.0}};
+    const Corrected slow{.measures = {.theta = 0.3 * kSmall, .objective = 1e-3, .barrier = 0.0},
+                         .lengths = {.primal = 1.0, .dual = 1.0}};
+    Scripted first(kNear, kFalling, {kRaised, kLowered}, {slow, taken});
+    EXPECT_FALSE(accept(first).value().along_correction);
+    EXPECT_EQ(first.weights.size(), 1U);
+    EXPECT_EQ(first.alphas, (std::vector<Real>{1.0, 0.5}));
+    const Corrected fast{.measures = {.theta = 0.25 * kSmall, .objective = 1e-3, .barrier = 0.0},
+                         .lengths = {.primal = 1.0, .dual = 1.0}};
+    const Corrected stalled{
+        .measures = {.theta = 0.125 * kSmall, .objective = 1e-3, .barrier = 0.0},
+        .lengths = {.primal = 1.0, .dual = 1.0}};
+    Scripted second(kNear, kFalling, {kRaised, kLowered}, {fast, stalled, taken});
+    EXPECT_FALSE(accept(second).value().along_correction);
+    EXPECT_EQ(second.weights.size(), 2U);
+}
+
+TEST_F(FilterTest, Switched)
+{
+    const Measures now{.theta = 1.0, .objective = 0.0, .barrier = 0.0};
+    Scripted trial(now,
+                   {.objective = -2.0, .barrier = 0.0},
+                   {{.theta = 1.0, .objective = 1.0, .barrier = 0.0}},
+                   {{.measures = {.theta = 0.1, .objective = -1e-3, .barrier = 0.0},
+                     .lengths = {.primal = 0.01, .dual = 0.01}}});
+    const std::optional<Accepted> accepted = accept(trial);
+    ASSERT_TRUE(accepted.has_value());
+    EXPECT_TRUE(accepted->along_correction);
+    EXPECT_EQ(accepted->kind, Acceptance::Feasibility);
+    expect_corners(filter, {now});
+}
+
+TEST_F(FilterTest, Inside)
+{
+    const Measures corner{.theta = 0.1, .objective = 0.0, .barrier = 0.0};
+    ASSERT_TRUE(
+        accept(corner, kRising, {{.theta = 0.05, .objective = 10.0, .barrier = 0.0}}).has_value());
+    expect_corners(filter, {corner});
+    const Measures now{.theta = 1.0, .objective = -1.0, .barrier = 0.0};
+    const Corrected inside{.measures = {.theta = 0.2, .objective = 1.0, .barrier = 0.0},
+                           .lengths = {.primal = 1.0, .dual = 1.0}};
+    const Corrected taken{.measures = {.theta = 0.01, .objective = -2.0, .barrier = 0.0},
+                          .lengths = {.primal = 1.0, .dual = 1.0}};
+    Scripted trial(now,
+                   kRising,
+                   {{.theta = 2.0, .objective = 5.0, .barrier = 0.0},
+                    {.theta = 0.5, .objective = -1.0, .barrier = 0.0}},
+                   {inside, taken});
+    const std::optional<Accepted> accepted = accept(trial);
+    ASSERT_TRUE(accepted.has_value());
+    EXPECT_FALSE(accepted->along_correction);
+    EXPECT_EQ(accepted->lengths.primal, 0.5);
+    EXPECT_EQ(accepted->trials, 3);
+    EXPECT_EQ(trial.weights, (std::vector<Real>{1.0}));
+    EXPECT_EQ(trial.alphas, (std::vector<Real>{1.0, 0.5}));
 }

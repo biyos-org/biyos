@@ -24,6 +24,12 @@ class Filter final : public Globalization
         Real slope = 0.0;
     };
 
+    struct Series
+    {
+        std::optional<Corrected> taken;
+        Index count = 0;
+    };
+
     void do_prepare(Index iterations) override;
     std::optional<Accepted> do_accept(Trial &trial, Lengths lengths, Real mu) override;
 
@@ -34,7 +40,13 @@ class Filter final : public Globalization
                     Real phi,
                     Real alpha,
                     Real mu) const noexcept;
-    Accepted take(const Reference &now, Real phi, Lengths lengths, Index trials);
+    bool sufficient(const Reference &now,
+                    const Measures &next,
+                    Real phi,
+                    Real alpha) const noexcept;
+    Series second_order(Trial &trial, const Reference &now, Real alpha, Real mu) const;
+    Accepted adopt(const Reference &now, const Corrected &point, Index trials, Real mu);
+    Acceptance take(const Reference &now, Real phi, Real alpha);
     static Acceptance kind_of(const Reference &now, Real phi, Real alpha) noexcept;
     bool admitted(const Measures &next, Real phi, Real mu) const noexcept;
     void augment(const Measures &corner);

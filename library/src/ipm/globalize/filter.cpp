@@ -28,6 +28,8 @@ constexpr Real kSafety = 0.05;
 constexpr Real kCeiling = 1e4;
 constexpr Real kFloor = 1e-4;
 constexpr Real kBacktrack = 0.5;
+constexpr Index kCorrections = 4;
+constexpr Real kContraction = 0.25;
 constexpr std::size_t kCorners = 4096;
 
 Real phi_of(const Measures &measures, Real mu) noexcept
@@ -50,6 +52,11 @@ bool decreased(const Measures &next, Real phi, const Measures &now, Real referen
 {
     return next.theta <= (1.0 - kThetaMargin) * now.theta ||
            phi <= reference - kPhiMargin * now.theta;
+}
+
+bool contracted(Real theta, Real previous) noexcept
+{
+    return theta <= kContraction * previous;
 }
 
 bool outside(const Measures &next, Real phi, const Measures &corner, Real mu) noexcept
@@ -95,7 +102,18 @@ std::optional<Accepted> Filter::do_accept(Trial &trial, Lengths lengths, Real mu
         const Real phi = phi_of(next, mu);
         if (acceptable(now, next, phi, alpha, mu))
         {
-            return take(now, phi, {.primal = alpha, .dual = lengths.dual}, trials);
+            return Accepted{.lengths = {.primal = alpha, .dual = lengths.dual},
+                            .trials = trials,
+                            .kind = take(now, phi, alpha)};
+        }
+        if (trials == 1 && next.theta >= now.measures.theta)
+        {
+            const Series series = second_order(trial, now, alpha, mu);
+            trials += series.count;
+            if (series.taken)
+            {
+                return adopt(now, *series.taken, trials, mu);
+            }
         }
         alpha *= kBacktrack;
         if (alpha < least)
@@ -139,10 +157,14 @@ bool Filter::acceptable(const Reference &now,
                         Real alpha,
                         Real mu) const noexcept
 {
-    if (!std::isfinite(phi) || !admitted(next, phi, mu))
-    {
-        return false;
-    }
+    return admitted(next, phi, mu) && sufficient(now, next, phi, alpha);
+}
+
+bool Filter::sufficient(const Reference &now,
+                        const Measures &next,
+                        Real phi,
+                        Real alpha) const noexcept
+{
     if (now.measures.theta <= theta_min_ && switching(now.measures.theta, now.slope, alpha))
     {
         return armijo(phi, now.phi, now.slope, alpha);
@@ -150,14 +172,48 @@ bool Filter::acceptable(const Reference &now,
     return decreased(next, phi, now.measures, now.phi);
 }
 
-Accepted Filter::take(const Reference &now, Real phi, Lengths lengths, Index trials)
+Filter::Series Filter::second_order(Trial &trial, const Reference &now, Real alpha, Real mu) const
 {
-    const Acceptance kind = kind_of(now, phi, lengths.primal);
+    Real weight = alpha;
+    Real theta = now.measures.theta;
+    for (Index count = 1; count <= kCorrections; ++count)
+    {
+        const Corrected point = trial.correct(weight, mu);
+        const Real phi = phi_of(point.measures, mu);
+        if (!admitted(point.measures, phi, mu))
+        {
+            return {.taken = std::nullopt, .count = count};
+        }
+        if (sufficient(now, point.measures, phi, alpha))
+        {
+            return {.taken = point, .count = count};
+        }
+        if (!contracted(point.measures.theta, theta))
+        {
+            return {.taken = std::nullopt, .count = count};
+        }
+        theta = point.measures.theta;
+        weight = point.lengths.primal;
+    }
+    return {.taken = std::nullopt, .count = kCorrections};
+}
+
+Accepted Filter::adopt(const Reference &now, const Corrected &point, Index trials, Real mu)
+{
+    return Accepted{.lengths = point.lengths,
+                    .trials = trials,
+                    .kind = take(now, phi_of(point.measures, mu), point.lengths.primal),
+                    .along_correction = true};
+}
+
+Acceptance Filter::take(const Reference &now, Real phi, Real alpha)
+{
+    const Acceptance kind = kind_of(now, phi, alpha);
     if (kind == Acceptance::Feasibility)
     {
         augment(now.measures);
     }
-    return {.lengths = lengths, .trials = trials, .kind = kind};
+    return kind;
 }
 
 Acceptance Filter::kind_of(const Reference &now, Real phi, Real alpha) noexcept
@@ -172,7 +228,7 @@ Acceptance Filter::kind_of(const Reference &now, Real phi, Real alpha) noexcept
 bool Filter::admitted(const Measures &next, Real phi, Real mu) const noexcept
 {
     const auto clear = [&](const Measures &corner) { return outside(next, phi, corner, mu); };
-    return next.theta < theta_max_ && std::ranges::all_of(corners_, clear);
+    return std::isfinite(phi) && next.theta < theta_max_ && std::ranges::all_of(corners_, clear);
 }
 
 void Filter::augment(const Measures &corner)

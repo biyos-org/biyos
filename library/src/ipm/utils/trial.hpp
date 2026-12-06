@@ -7,6 +7,8 @@
 #include "ipm/form/iterate.hpp"
 #include "ipm/form/residuals.hpp"
 #include "ipm/globalize/globalize.hpp"
+#include "ipm/kkt/kkt.hpp"
+#include "ipm/step/step.hpp"
 
 #include <span>
 #include <vector>
@@ -22,16 +24,30 @@ struct Point
     const Residuals &residuals;
 };
 
+struct Methods
+{
+    Kkt &kkt;
+    Step &step;
+};
+
 class Line final : public Trial
 {
   public:
-    Line(Form &form, const Blocks &blocks, const Violation &violation, Point point, Timing timing);
+    Line(Form &form,
+         const Blocks &blocks,
+         const Violation &violation,
+         Point point,
+         Methods methods,
+         Timing timing);
 
     Measures current() override;
     Slope slope() override;
     Measures at(Real alpha) override;
+    Corrected correct(Real weight, Real mu) override;
+    const Iterate &correction() const noexcept;
 
   private:
+    Measures along(const Iterate &direction, Real alpha);
     Measures measures_of(std::span<const Real> x,
                          std::span<const Real> s,
                          Real objective,
@@ -41,6 +57,7 @@ class Line final : public Trial
     const Blocks &blocks_;
     const Violation &violation_;
     Point point_;
+    Methods methods_;
     Timing timing_;
     Values values_;
     std::vector<Real> x_;
@@ -48,6 +65,9 @@ class Line final : public Trial
     std::vector<Real> u_;
     std::vector<Real> du_;
     std::vector<Real> primal_;
+    std::vector<Real> chain_;
+    Residuals right_;
+    Iterate correction_;
 };
 
 }

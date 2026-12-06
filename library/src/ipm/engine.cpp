@@ -137,8 +137,12 @@ Engine::Engine(Form &form,
     : form_(form), deadline_(deadline), timing_(timing), roles_(roles_of(registry, lookup)),
       blocks_(form), values_(form.values()), iterate_(form.counts(), blocks_.size()),
       direction_(form.counts(), blocks_.size()), residuals_(form.counts(), blocks_.size()),
-      violation_(form, Tolerances(lookup)),
-      line_(form, blocks_, violation_, {values_, iterate_, direction_, residuals_}, timing),
+      violation_(form, Tolerances(lookup)), line_(form,
+                                                  blocks_,
+                                                  violation_,
+                                                  {values_, iterate_, direction_, residuals_},
+                                                  {*roles_.kkt, *roles_.step},
+                                                  timing),
       recorder_(form, blocks_), policy_(registry, lookup), u_(to_size(blocks_.size()))
 {
     roles_.correction->prepare(roles_.solver->capabilities());
@@ -298,7 +302,8 @@ bool Engine::take_step()
     {
         return false;
     }
-    move(iterate_, direction_, accepted->lengths.primal, accepted->lengths.dual);
+    const Iterate &along = accepted->along_correction ? line_.correction() : direction_;
+    move(iterate_, along, accepted->lengths.primal, accepted->lengths.dual);
     roles_.step->reset(iterate_, progress_.mu, timing_);
     form_.evaluate(iterate_.x, values_, timing_);
     progress_.step = accepted->lengths.primal;

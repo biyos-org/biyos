@@ -7,8 +7,13 @@
 #include "ipm/form/iterate.hpp"
 #include "ipm/form/residuals.hpp"
 #include "ipm/globalize/globalize.hpp"
+#include "ipm/kkt/kkt.hpp"
+#include "ipm/step/step.hpp"
+#include "ipm/utils/nonfinite.hpp"
 
+#include <algorithm>
 #include <cstddef>
+#include <limits>
 #include <numeric>
 #include <span>
 #include <vector>
@@ -18,6 +23,9 @@ namespace biyos::ipm
 
 namespace
 {
+
+constexpr Real kNan = std::numeric_limits<Real>::quiet_NaN();
+constexpr Measures kBroken{.theta = kNan, .objective = kNan, .barrier = kNan};
 
 void advance(std::span<const Real> from,
              std::span<const Real> along,
@@ -30,16 +38,31 @@ void advance(std::span<const Real> from,
     }
 }
 
+void accumulate(Real weight, std::span<const Real> added, std::span<Real> sum) noexcept
+{
+    for (std::size_t i = 0; i < sum.size(); ++i)
+    {
+        sum[i] = weight * sum[i] + added[i];
+    }
 }
 
-Line::Line(Form &form, const Blocks &blocks, const Violation &violation, Point point, Timing timing)
-    : form_(form), blocks_(blocks), violation_(violation), point_(point), timing_(timing),
-      values_{.objective = 0.0,
-              .gradient = {},
-              .rows = std::vector<Real>(to_size(form.counts().rows)),
-              .jacobian = {}},
+}
+
+Line::Line(Form &form,
+           const Blocks &blocks,
+           const Violation &violation,
+           Point point,
+           Methods methods,
+           Timing timing)
+    : form_(form), blocks_(blocks), violation_(violation), point_(point), methods_(methods),
+      timing_(timing), values_{.objective = 0.0,
+                               .gradient = {},
+                               .rows = std::vector<Real>(to_size(form.counts().rows)),
+                               .jacobian = {}},
       x_(to_size(form.counts().variables)), s_(to_size(form.counts().slacks)),
-      u_(to_size(blocks.size())), du_(u_.size()), primal_(values_.rows.size())
+      u_(to_size(blocks.size())), du_(u_.size()), primal_(values_.rows.size()),
+      chain_(primal_.size()), right_(form.counts(), blocks.size()),
+      correction_(form.counts(), blocks.size())
 {
 }
 
@@ -63,8 +86,33 @@ Slope Line::slope()
 
 Measures Line::at(Real alpha)
 {
-    advance(point_.iterate.x, point_.direction.x, alpha, x_);
-    advance(point_.iterate.s, point_.direction.s, alpha, s_);
+    std::ranges::copy(point_.residuals.primal, chain_.begin());
+    return along(point_.direction, alpha);
+}
+
+Corrected Line::correct(Real weight, Real mu)
+{
+    accumulate(weight, primal_, chain_);
+    right_ = point_.residuals;
+    std::ranges::copy(chain_, right_.primal.begin());
+    const Newton newton = methods_.kkt.solve(right_, mu, correction_, timing_);
+    if (!newton.refinement || !all_finite(correction_))
+    {
+        return {.measures = kBroken, .lengths = {}};
+    }
+    const Lengths lengths = methods_.step.lengths(point_.iterate, correction_, mu, timing_);
+    return {.measures = along(correction_, lengths.primal), .lengths = lengths};
+}
+
+const Iterate &Line::correction() const noexcept
+{
+    return correction_;
+}
+
+Measures Line::along(const Iterate &direction, Real alpha)
+{
+    advance(point_.iterate.x, direction.x, alpha, x_);
+    advance(point_.iterate.s, direction.s, alpha, s_);
     form_.values_at(x_, values_, timing_);
     primal(form_, values_.rows, s_, primal_);
     return measures_of(x_, s_, values_.objective, primal_);
