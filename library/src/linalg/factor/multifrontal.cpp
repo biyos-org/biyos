@@ -3,6 +3,7 @@
 #include "core/events/event.hpp"
 #include "core/events/stream.hpp"
 #include "core/numbers.hpp"
+#include "core/numeric/tolerances.hpp"
 #include "core/options/options.hpp"
 #include "core/options/table.hpp"
 #include "core/text/text.hpp"
@@ -171,12 +172,14 @@ void Multifrontal::do_factor(std::span<const Real> values, Report &report, Timin
 {
     rescale(values, timing);
     const Timer timer(timing.stream, timing.tree, "linalg", "fronts");
-    const Job job{
-        .tree = *tree_,
-        .children = *children_,
-        .entries = entries_,
-        .input = {.values = values, .scale = scale_.d, .signs = signs_, .settings = settings_},
-        .kernel = *bricks_.kernel};
+    const Job job{.tree = *tree_,
+                  .children = *children_,
+                  .entries = entries_,
+                  .input = {.values = values,
+                            .scale = scale_.d,
+                            .signs = signs_,
+                            .settings = floored(values)},
+                  .kernel = *bricks_.kernel};
     while (!shelves_.run(job))
     {
         announce(timing.stream, shelves_.grow());
@@ -271,6 +274,14 @@ void Multifrontal::widen(Stream stream)
     {
         announce(stream, extent);
     }
+}
+
+Pivoting::Settings Multifrontal::floored(std::span<const Real> values) const
+{
+    Pivoting::Settings settings = settings_;
+    const Real largest = largest_scaled(pattern_, values, scale_.d);
+    settings.small = Tolerances::pivot_floor(settings_.small, largest);
+    return settings;
 }
 
 void Multifrontal::rescale(std::span<const Real> values, Timing timing)

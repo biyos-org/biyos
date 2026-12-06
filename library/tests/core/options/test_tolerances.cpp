@@ -337,6 +337,18 @@ TEST(ToleranceTest, StepFloor)
     EXPECT_EQ(Tolerances::step_floor(1e-3, 1.0), 1e-3);
 }
 
+TEST(ToleranceTest, PivotFloor)
+{
+    const Real infinity = std::numeric_limits<Real>::infinity();
+    EXPECT_EQ(Tolerances::pivot_floor(1e-3, 1.0), 1e-3);
+    EXPECT_EQ(Tolerances::pivot_floor(0.5, 0x1p40), 0x1p39);
+    EXPECT_EQ(Tolerances::pivot_floor(1.0, kLargest), kLargest);
+    EXPECT_EQ(Tolerances::pivot_floor(0.5, 0.0), 0.0);
+    EXPECT_EQ(Tolerances::pivot_floor(0.0, 1.0), 0.0);
+    EXPECT_EQ(Tolerances::pivot_floor(0.5, infinity), 0.0);
+    EXPECT_EQ(Tolerances::pivot_floor(0.5, std::nan("")), 0.0);
+}
+
 TEST(ToleranceTest, Overflow)
 {
     const Tolerances wide = tolerances_of(0.0, 1.5);

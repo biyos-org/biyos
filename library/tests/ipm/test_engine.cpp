@@ -586,6 +586,16 @@ Quadratic repeated()
     return {{.linear = {0.0, 0.0}, .quadratic = kIdentity}, variables, rows};
 }
 
+Quadratic duplicated()
+{
+    const Row row{.function = {.linear = {3.0, 1.0}, .quadratic = {}},
+                  .bound = {.lower = 0.0, .upper = 0.0}};
+    const std::vector<Bound> variables{{.lower = -4.0, .upper = 7.0},
+                                       {.lower = -3.0, .upper = kInfinity}};
+    const std::vector<Row> rows{row, row};
+    return {{.linear = {-2.0, 3.0}, .quadratic = {8.0, -2.0, -2.0, 1.0}}, variables, rows};
+}
+
 Quadratic unused()
 {
     const std::vector<Bound> variables{{.lower = 0.0, .upper = kTop},
@@ -1063,6 +1073,16 @@ TEST_F(EngineTest, Deficient)
     EXPECT_EQ(messages[0].level, EventLevel::Info);
     EXPECT_EQ(messages[0].module, "ipm");
     EXPECT_EQ(messages[0].text, kSingular);
+}
+
+TEST_F(EngineTest, Duplicated)
+{
+    options.set_string(Option::IpmCorrect, "inertia");
+    options.set_string(Option::LinalgFactor, "lapack");
+    Quadratic problem = duplicated();
+    const Outcome outcome = solve(problem, {0.0, 0.0});
+    expect_local(outcome);
+    expect_near(outcome.iterate.x, {11.0 / 29.0, -33.0 / 29.0});
 }
 
 TEST_F(EngineTest, Hidden)

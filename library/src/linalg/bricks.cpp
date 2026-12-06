@@ -60,9 +60,10 @@ std::unique_ptr<Scaling> make_ruiz(const Lookup &lookup)
     return std::make_unique<Ruiz>(sweeps, tolerance);
 }
 
-std::unique_ptr<LinearSolver> make_lapack(const Lookup &)
+std::unique_ptr<LinearSolver> make_lapack(const Registry &registry, const Lookup &lookup)
 {
-    return std::make_unique<Lapack>();
+    const Real small = Tolerances(lookup).threshold<Option::PivotThresholdSmall>();
+    return std::make_unique<Lapack>(registry.select<Scaling>(lookup), small);
 }
 
 std::unique_ptr<LinearSolver> make_multifrontal(const Registry &registry,
@@ -105,7 +106,7 @@ std::unique_ptr<Refining> make_classic(const Lookup &)
 }
 
 constexpr std::array kRuizOptions{Option::ScaleRuizSweeps, Option::ScaleRuizTol};
-constexpr std::array kPivotOptions{Option::PivotThresholdU, Option::PivotThresholdSmall};
+constexpr std::array kPivotOptions{Option::PivotThresholdU};
 
 }
 
@@ -115,7 +116,7 @@ void add_bricks(Registry &registry, Pool &pool)
     registry.add<Ordering>("amd", {}, make_amd);
     registry.add<Scaling>("none", {}, make_unscaled);
     registry.add<Scaling>("ruiz", kRuizOptions, make_ruiz);
-    registry.add<LinearSolver>("lapack", {}, make_lapack);
+    registry.add<LinearSolver>("lapack", {}, std::bind_front(make_lapack, std::cref(registry)));
     registry.add<LinearSolver>(
         "multifrontal",
         kPivotOptions,

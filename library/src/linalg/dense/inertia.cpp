@@ -9,6 +9,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <span>
 #include <string>
 #include <vector>
 
@@ -82,19 +83,39 @@ void check_threshold(Real threshold)
     }
 }
 
+void check_scale(const Ldl &ldl, std::span<const Real> scale)
+{
+    if (!scale.empty() && scale.size() != to_size(ldl.factors.rows()))
+    {
+        const std::string reason = "scale has " + text_of(scale.size()) + " entries for " +
+                                   text_of(ldl.factors.rows()) + " pivots";
+        throw Error(ErrorKind::InvalidArgument, "inertia", reason);
+    }
+}
+
+Real scale_at(std::span<const Real> scale, Index k)
+{
+    return scale.empty() ? 1.0 : scale[to_size(k)];
+}
+
 Index read_pivot(Inertia &inertia,
                  const Ldl &ldl,
                  Index k,
                  Real threshold,
+                 std::span<const Real> scale,
                  std::vector<Index> &zeros)
 {
     const Block &d = ldl.factors;
+    const Real first = scale_at(scale, k);
     if (ldl.pivots[to_size(k)] > 0)
     {
-        count(inertia, d.at(k, k), threshold, {zeros, k});
+        count(inertia, first * d.at(k, k) * first, threshold, {zeros, k});
         return 1;
     }
-    const Pair pair = eigenvalues(d.at(k, k), ldl.subdiagonal[to_size(k)], d.at(k + 1, k + 1));
+    const Real second = scale_at(scale, k + 1);
+    const Pair pair = eigenvalues(first * d.at(k, k) * first,
+                                  first * ldl.subdiagonal[to_size(k)] * second,
+                                  second * d.at(k + 1, k + 1) * second);
     count(inertia, pair.large, threshold, {zeros, k});
     count(inertia, pair.small, threshold, {zeros, k + 1});
     return 2;
@@ -110,13 +131,22 @@ Inertia inertia_of(const Ldl &ldl, Real threshold)
 
 Inertia inertia_of(const Ldl &ldl, Real threshold, std::vector<Index> &zeros)
 {
+    return inertia_of(ldl, threshold, {}, zeros);
+}
+
+Inertia inertia_of(const Ldl &ldl,
+                   Real threshold,
+                   std::span<const Real> scale,
+                   std::vector<Index> &zeros)
+{
     check_threshold(threshold);
+    check_scale(ldl, scale);
     zeros.clear();
     Inertia inertia{.positive = 0, .negative = 0, .zero = 0};
     Index k = 0;
     while (k < ldl.factors.rows())
     {
-        k += read_pivot(inertia, ldl, k, threshold, zeros);
+        k += read_pivot(inertia, ldl, k, threshold, scale, zeros);
     }
     return inertia;
 }

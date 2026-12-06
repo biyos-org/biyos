@@ -313,7 +313,9 @@ TEST(OptionTest, PivotRange)
     EXPECT_EQ(failure([&] { options.set_double(Option::PivotThresholdU, 0.0); }),
               "invalid argument: option 'la_pivtol': 0 is outside [5e-324, 0.5]");
     EXPECT_EQ(failure([&] { options.set_double(Option::PivotThresholdSmall, -1e-9); }),
-              "invalid argument: option 'la_pivzero': -1e-09 is outside [0, inf]");
+              "invalid argument: option 'la_pivzero': -1e-09 is outside [0, 1]");
+    EXPECT_EQ(failure([&] { options.set_double(Option::PivotThresholdSmall, 1.5); }),
+              "invalid argument: option 'la_pivzero': 1.5 is outside [0, 1]");
     EXPECT_DOUBLE_EQ(options.get_double(Option::PivotThresholdU), 0.5);
     EXPECT_DOUBLE_EQ(options.get_double(Option::PivotThresholdSmall), 0.0);
 }

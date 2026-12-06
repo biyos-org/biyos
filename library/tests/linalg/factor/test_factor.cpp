@@ -109,6 +109,21 @@ Matrix zero_column()
                      {4, 4, 2.0}});
 }
 
+Matrix duplicated()
+{
+    return assemble(4,
+                    {{0, 0, 7e-7},
+                     {1, 0, 0.3},
+                     {2, 0, -0.3},
+                     {3, 0, -0.3},
+                     {1, 1, 0.6},
+                     {2, 1, 0.8},
+                     {3, 1, 0.8},
+                     {2, 2, 0.0},
+                     {3, 2, 0.0},
+                     {3, 3, 0.0}});
+}
+
 }
 
 namespace biyos::test
@@ -266,6 +281,14 @@ TEST_P(SolverTest, Zeros)
         assemble(4, {{0, 0, 0.0}, {3, 0, 1.0}, {1, 1, 0.0}, {2, 2, 0.0}, {3, 3, 0.0}});
     EXPECT_EQ(factored(*solver, swapped).zeros, (std::vector<Index>{1, 2}));
     EXPECT_EQ(report.inertia, (Inertia{.positive = 1, .negative = 1, .zero = 2}));
+}
+
+TEST_P(SolverTest, Duplicate)
+{
+    const auto solver = made();
+    const Report &report = factored(*solver, duplicated());
+    EXPECT_EQ(report.zeros.size(), 1U);
+    EXPECT_EQ(report.inertia, (Inertia{.positive = 2, .negative = 1, .zero = 1}));
 }
 
 TEST_P(SolverTest, Refactor)

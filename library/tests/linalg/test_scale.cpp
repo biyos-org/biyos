@@ -33,6 +33,7 @@ using biyos::Option;
 using biyos::Real;
 using biyos::TimingTree;
 using biyos::to_size;
+using biyos::linalg::largest_scaled;
 using biyos::linalg::Matrix;
 using biyos::linalg::Pattern;
 using biyos::linalg::Ruiz;
@@ -109,6 +110,17 @@ TEST(ScaleTest, NotFinite)
     EXPECT_EQ(refused({1.0, infinity, 3.0, 4.0}), "invalid argument: value 1: is not finite");
     EXPECT_EQ(refused({1.0, 2.0, 3.0, -infinity}), "invalid argument: value 3: is not finite");
     EXPECT_EQ(refused({nan, 2.0, 3.0, 4.0}), "invalid argument: value 0: is not finite");
+}
+
+TEST(ScaleTest, Largest)
+{
+    const Matrix matrix = small();
+    EXPECT_EQ(largest_scaled(matrix.pattern(), matrix.values(), std::vector<Real>{1, 1, 1}), 16.0);
+    EXPECT_EQ(largest_scaled(matrix.pattern(), matrix.values(), std::vector<Real>{1, 0.5, 16}),
+              64.0);
+    const std::vector<Real> negative{4.0, -32.0, 16.0, 0.25};
+    EXPECT_EQ(largest_scaled(matrix.pattern(), negative, std::vector<Real>{1, 1, 1}), 32.0);
+    EXPECT_EQ(largest_scaled(Pattern(0, {0}, {}), {}, {}), 0.0);
 }
 
 TEST(ScaleTest, Timed)

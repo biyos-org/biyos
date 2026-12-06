@@ -159,6 +159,11 @@ Real Tolerances::step_floor(Real shortest, Real longest) noexcept
     return (std::max)(shortest, kEpsilon * longest);
 }
 
+Real Tolerances::pivot_floor(Real small, Real largest) noexcept
+{
+    return std::isfinite(largest) ? small * largest : 0.0;
+}
+
 bool Tolerances::is_integral(Real x) const noexcept
 {
     return std::abs(x - std::round(x)) <= inttol_;

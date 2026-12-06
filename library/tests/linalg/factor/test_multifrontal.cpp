@@ -899,6 +899,17 @@ TEST_F(MultifrontalTest, Scales)
     }
 }
 
+TEST_F(MultifrontalTest, Floored)
+{
+    const Matrix a = assemble(2, {{0, 0, 1e6}, {1, 1, 1e-3}});
+    const auto loose = made({.small = 1e-8});
+    EXPECT_EQ(factored(*loose, a).zeros, (std::vector<Index>{1}));
+    const auto tight = made({.small = 1e-10});
+    EXPECT_TRUE(factored(*tight, a).zeros.empty());
+    const std::vector<Real> scale{1e-3, 1.0};
+    EXPECT_TRUE(factored(*loose, a, {.scale = scale}).zeros.empty());
+}
+
 TEST_F(MultifrontalTest, Postponed)
 {
     expect_solved({.amd = false, .nemin = 1, .slack = 0.25}, delaying());
@@ -980,7 +991,7 @@ TEST_F(MultifrontalTest, Striped)
 TEST_F(MultifrontalTest, Registered)
 {
     const auto env = linalg_env();
-    const std::vector<Option> options{Option::PivotThresholdU, Option::PivotThresholdSmall};
+    const std::vector<Option> options{Option::PivotThresholdU};
     EXPECT_TRUE(std::ranges::equal(env->registry().options<LinearSolver>("multifrontal"), options));
     const std::string_view doc = biyos::row_of(biyos::option_table(), Option::LinalgFactor).doc;
     EXPECT_NE(doc.find("multifrontal"), std::string_view::npos);

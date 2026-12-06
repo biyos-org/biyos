@@ -332,6 +332,34 @@ TEST_F(LdlTest, Zeros)
     EXPECT_EQ(zeros.size(), to_size(kCopies));
 }
 
+TEST_F(LdlTest, Scaled)
+{
+    std::vector<Index> zeros;
+    const std::vector<Real> twice{2.0};
+    EXPECT_EQ(inertia_of(pivot(1.0), kThreshold, twice, zeros),
+              (Inertia{.positive = 1, .negative = 0, .zero = 0}));
+    const std::vector<Real> half{0.5};
+    EXPECT_EQ(inertia_of(pivot(-2.0), kThreshold, half, zeros),
+              (Inertia{.positive = 0, .negative = 0, .zero = 1}));
+    EXPECT_EQ(zeros, (std::vector<Index>{0}));
+    Block factors(3, 3);
+    factors.at(0, 0) = -2.0;
+    factors.at(1, 1) = 2.0;
+    factors.at(2, 2) = 3.0;
+    const Ldl mixed{.factors = factors,
+                    .subdiagonal = {0.0, 1.0, 0.0},
+                    .pivots = {1, -2, -2},
+                    .norm = 1.0};
+    const std::vector<Real> spread{1.0, 2.0, 0.5};
+    EXPECT_EQ(inertia_of(mixed, kThreshold, spread, zeros),
+              (Inertia{.positive = 1, .negative = 1, .zero = 1}));
+    EXPECT_EQ(zeros, (std::vector<Index>{2}));
+    EXPECT_EQ(inertia_of(mixed, kThreshold, {}, zeros),
+              (Inertia{.positive = 2, .negative = 1, .zero = 0}));
+    EXPECT_EQ(refusal([&] { inertia_of(pivot(1.0), kThreshold, spread, zeros); }),
+              "invalid argument: inertia: scale has 3 entries for 1 pivots");
+}
+
 TEST_F(LdlTest, Extremes)
 {
     const Inertia mixed{.positive = 1, .negative = 1, .zero = 0};

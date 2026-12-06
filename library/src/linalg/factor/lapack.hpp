@@ -5,9 +5,11 @@
 #include "linalg/dense/ldl.hpp"
 #include "linalg/dense/tile.hpp"
 #include "linalg/factor/factor.hpp"
+#include "linalg/scale/scale.hpp"
 #include "linalg/sparse/block.hpp"
 #include "linalg/sparse/pattern.hpp"
 
+#include <memory>
 #include <span>
 #include <vector>
 
@@ -17,6 +19,8 @@ namespace biyos::linalg
 class Lapack final : public LinearSolver
 {
   public:
+    Lapack(std::unique_ptr<Scaling> scaling, Real small);
+
     Capabilities capabilities() const noexcept override;
 
   private:
@@ -29,9 +33,15 @@ class Lapack final : public LinearSolver
     bool do_improve() override;
 
     void scatter(std::span<const Real> values);
-    void count(Report &report);
+    void rescale(std::span<const Real> values, Timing timing);
+    void count(std::span<const Real> values, Report &report);
     bool finite() const noexcept;
 
+    std::unique_ptr<Scaling> scaling_;
+    Real small_;
+    bool hinted_ = false;
+    Scale scale_;
+    std::vector<Real> pivot_scale_;
     Pattern pattern_{0, {0}, {}};
     Block dense_{0, 0};
     Ldl ldl_ = ldl_for(0);
