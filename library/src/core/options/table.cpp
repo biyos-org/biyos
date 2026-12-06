@@ -159,7 +159,7 @@ constexpr std::array kTable{
         .name = "la_scale",
         .scope = Scope::Model,
         .rule = StringRule{.default_value = "ruiz"},
-        .doc = "The scaling of a sparse factor: none or ruiz.",
+        .doc = "The scaling of a factored matrix: none or ruiz.",
         .versions = {.since = {0, 1, 0}},
     },
     OptionSpec{

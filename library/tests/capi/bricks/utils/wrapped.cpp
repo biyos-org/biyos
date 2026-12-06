@@ -8,9 +8,9 @@
 #include "capi/bricks/solver.hpp"
 #include "core/env/env.hpp"
 #include "core/numbers.hpp"
+#include "core/options/lookup.hpp"
 #include "core/timing/timer.hpp"
 #include "linalg/factor/factor.hpp"
-#include "linalg/factor/lapack.hpp"
 #include "linalg/sparse/block.hpp"
 #include "linalg/sparse/pattern.hpp"
 
@@ -34,13 +34,15 @@ using Claim = linalg::Report::Claim;
 
 struct Wrapped
 {
-    Env env;
+    std::unique_ptr<Env> env = linalg_env();
     TimingTree tree;
-    linalg::Lapack solver;
+    std::unique_ptr<linalg::LinearSolver> lapack =
+        env->registry().make<linalg::LinearSolver>("lapack", Lookup(env->options()));
+    linalg::LinearSolver &solver = *lapack;
     Index size = 0;
     Offset entries = 0;
 
-    Timing timing() { return {env.stream(), tree}; }
+    Timing timing() { return {env->stream(), tree}; }
 };
 
 Wrapped &wrapped(void *inst)

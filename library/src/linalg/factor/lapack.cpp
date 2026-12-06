@@ -2,12 +2,14 @@
 
 #include "core/numbers.hpp"
 #include "core/numeric/finite.hpp"
+#include "core/numeric/tolerances.hpp"
 #include "core/timing/timer.hpp"
 #include "linalg/dense/inertia.hpp"
 #include "linalg/dense/ldl.hpp"
 #include "linalg/dense/parts.hpp"
 #include "linalg/dense/tile.hpp"
 #include "linalg/factor/factor.hpp"
+#include "linalg/scale/scale.hpp"
 #include "linalg/sparse/block.hpp"
 #include "linalg/sparse/pattern.hpp"
 #include "linalg/symbolic/assembly.hpp"
@@ -17,8 +19,11 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <cstddef>
+#include <memory>
 #include <numeric>
 #include <span>
+#include <utility>
 #include <vector>
 
 namespace biyos::linalg
@@ -26,8 +31,6 @@ namespace biyos::linalg
 
 namespace
 {
-
-constexpr Real kExact = 0.0;
 
 symbolic::Statistics dense_statistics(Index n)
 {
@@ -42,6 +45,11 @@ symbolic::Statistics dense_statistics(Index n)
     return symbolic::statistics_of(nodes, counts, 0);
 }
 
+}
+
+Lapack::Lapack(std::unique_ptr<Scaling> scaling, Real small)
+    : scaling_(std::move(scaling)), small_(small)
+{
 }
 
 LinearSolver::Capabilities Lapack::capabilities() const noexcept
@@ -67,10 +75,18 @@ LinearSolver::Capabilities Lapack::capabilities() const noexcept
             .partial = true};
 }
 
-void Lapack::do_analyse(const Pattern &pattern, const Hints &, Report &report, Timing)
+void Lapack::do_analyse(const Pattern &pattern, const Hints &hints, Report &report, Timing)
 {
     const Index n = pattern.size();
     pattern_ = pattern;
+    hinted_ = !hints.scale.empty();
+    scale_.reset(n);
+    std::ranges::copy(hints.scale, scale_.d.begin());
+    pivot_scale_.assign(to_size(n), 1.0);
+    if (!hinted_)
+    {
+        scaling_->prepare(n, pattern.entries());
+    }
     dense_ = Block(n, n);
     ldl_ = ldl_for(n);
     work_ = workspace_for(n);
@@ -80,10 +96,11 @@ void Lapack::do_analyse(const Pattern &pattern, const Hints &, Report &report, T
 
 void Lapack::do_factor(std::span<const Real> values, Report &report, Timing timing)
 {
+    rescale(values, timing);
     scatter(values);
     linalg::factor(dense_, ldl_, work_, timing);
     pivot_order(ldl_, order_);
-    count(report);
+    count(values, report);
 }
 
 void Lapack::do_solve(Part part, Tile<Real> panel, Timing timing)
@@ -127,14 +144,28 @@ void Lapack::scatter(std::span<const Real> values)
     }
 }
 
-void Lapack::count(Report &report)
+void Lapack::rescale(std::span<const Real> values, Timing timing)
+{
+    if (hinted_)
+    {
+        return;
+    }
+    scaling_->scale(pattern_, values, scale_, timing);
+}
+
+void Lapack::count(std::span<const Real> values, Report &report)
 {
     if (!finite())
     {
         report.claim = Report::Claim::None;
         return;
     }
-    report.inertia = inertia_of(ldl_, kExact, report.zeros);
+    for (std::size_t k = 0; k < pivot_scale_.size(); ++k)
+    {
+        pivot_scale_[k] = scale_.d[to_size(order_[k])];
+    }
+    const Real floor = Tolerances::pivot_floor(small_, largest_scaled(pattern_, values, scale_.d));
+    report.inertia = inertia_of(ldl_, floor, pivot_scale_, report.zeros);
     for (Index &zero : report.zeros)
     {
         zero = order_[to_size(zero)];

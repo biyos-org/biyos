@@ -32,6 +32,7 @@ using biyos::Real;
 using biyos::Timing;
 using biyos::TimingTree;
 using biyos::linalg::Block;
+using biyos::linalg::Hints;
 using biyos::linalg::Inertia;
 using biyos::linalg::Lapack;
 using biyos::linalg::LinearSolver;
@@ -54,6 +55,11 @@ Matrix pair(Real diagonal, Real coupling)
     return assemble(2, {{0, 0, diagonal}, {1, 0, coupling}, {1, 1, diagonal}});
 }
 
+Matrix stiff()
+{
+    return assemble(3, {{0, 0, 1e16}, {2, 0, -1.0}, {1, 1, 1e16}, {2, 1, 1.0}, {2, 2, -1e-8}});
+}
+
 class LapackSolverTest : public testing::Test
 {
   protected:
@@ -62,9 +68,9 @@ class LapackSolverTest : public testing::Test
         return env_->registry().make<LinearSolver>("lapack", Lookup(env_->options()));
     }
 
-    const Report &factored(LinearSolver &solver, const Matrix &a)
+    const Report &factored(LinearSolver &solver, const Matrix &a, const Hints &hints = {})
     {
-        solver.analyse(a.pattern(), {}, timing_);
+        solver.analyse(a.pattern(), hints, timing_);
         return solver.factor(a.values(), timing_);
     }
 
@@ -146,6 +152,30 @@ TEST_F(LapackSolverTest, Exact)
     EXPECT_EQ(singular.zeros, (std::vector<Index>{1}));
     EXPECT_EQ(singular.rank, 1);
     EXPECT_EQ(singular.claim, Report::Claim::Exact);
+}
+
+TEST_F(LapackSolverTest, Floored)
+{
+    env_->options().set_string(Option::LinalgScale, "none");
+    const Matrix a = assemble(2, {{0, 0, 1e6}, {1, 1, 1e-3}});
+    env_->options().set_double(Option::PivotThresholdSmall, 1e-8);
+    const auto loose = made();
+    EXPECT_EQ(factored(*loose, a).zeros, (std::vector<Index>{1}));
+    env_->options().set_double(Option::PivotThresholdSmall, 1e-10);
+    const auto tight = made();
+    EXPECT_TRUE(factored(*tight, a).zeros.empty());
+}
+
+TEST_F(LapackSolverTest, Stiff)
+{
+    const Inertia full{.positive = 2, .negative = 1, .zero = 0};
+    const auto ruiz = made();
+    EXPECT_EQ(factored(*ruiz, stiff()).inertia, full);
+    env_->options().set_string(Option::LinalgScale, "none");
+    const auto unscaled = made();
+    EXPECT_EQ(factored(*unscaled, stiff()).zeros, (std::vector<Index>{2}));
+    const std::vector<Real> scale{1e-8, 1e-8, 1e4};
+    EXPECT_EQ(factored(*unscaled, stiff(), {.scale = scale}).inertia, full);
 }
 
 TEST_F(LapackSolverTest, Spread)

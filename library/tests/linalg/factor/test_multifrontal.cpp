@@ -991,7 +991,7 @@ TEST_F(MultifrontalTest, Striped)
 TEST_F(MultifrontalTest, Registered)
 {
     const auto env = linalg_env();
-    const std::vector<Option> options{Option::PivotThresholdU, Option::PivotThresholdSmall};
+    const std::vector<Option> options{Option::PivotThresholdU};
     EXPECT_TRUE(std::ranges::equal(env->registry().options<LinearSolver>("multifrontal"), options));
     const std::string_view doc = biyos::row_of(biyos::option_table(), Option::LinalgFactor).doc;
     EXPECT_NE(doc.find("multifrontal"), std::string_view::npos);
