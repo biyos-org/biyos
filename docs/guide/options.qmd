@@ -64,8 +64,3 @@ Python sets and reads options by name, with `setopt` and `getopt` on an environm
 
 ```{.python file="examples/code/python/options.py"}
 ```
-
-::: {.callout-note}
-## Not used yet
-biyos solves nothing yet, so options are only checked, stored and read back.
-:::
