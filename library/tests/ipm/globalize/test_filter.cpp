@@ -22,6 +22,7 @@ using biyos::Index;
 using biyos::Real;
 using biyos::Timing;
 using biyos::TimingTree;
+using biyos::ipm::Acceptance;
 using biyos::ipm::Accepted;
 using biyos::ipm::Filter;
 using biyos::ipm::Lengths;
@@ -108,6 +109,7 @@ TEST_F(FilterTest, Armijo)
     EXPECT_EQ(accepted->lengths.primal, 0.5);
     EXPECT_EQ(accepted->lengths.dual, kLengths.dual);
     EXPECT_EQ(accepted->trials, 2);
+    EXPECT_EQ(accepted->kind, Acceptance::Objective);
     EXPECT_EQ(trial.alphas, (std::vector<Real>{1.0, 0.5}));
     EXPECT_TRUE(filter.corners().empty());
 }
@@ -133,6 +135,7 @@ TEST_F(FilterTest, Switch)
                {{.theta = 0.5, .objective = 0.0, .barrier = 0.0}});
     ASSERT_TRUE(accepted.has_value());
     EXPECT_EQ(accepted->trials, 1);
+    EXPECT_EQ(accepted->kind, Acceptance::Feasibility);
     expect_corners(filter, {now});
 }
 

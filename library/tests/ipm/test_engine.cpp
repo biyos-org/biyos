@@ -697,10 +697,14 @@ TEST_F(EngineTest, Filter)
     options.set_int(Option::IterationLimit, 100);
     options.set_string(Option::IpmGlobalize, "none");
     EXPECT_EQ(solve(problem, {2.0, 2.0}).report.status, TerminationStatus::IterationLimit);
+    EXPECT_EQ(field(iterations.back(), "accept"), "none");
+    iterations.clear();
     options.set_string(Option::IpmGlobalize, "filter");
     const Outcome outcome = solve(problem, {2.0, 2.0});
     expect_local(outcome);
     expect_near(outcome.iterate.x, {0.0, 0.0});
+    EXPECT_EQ(field(iterations[0], "theta"), "0");
+    EXPECT_EQ(field(iterations[1], "accept"), "objective");
 }
 
 TEST_F(EngineTest, Search)
@@ -731,11 +735,22 @@ TEST_F(EngineTest, Throw)
 
 TEST_F(EngineTest, Events)
 {
+    options.set_string(Option::IpmGlobalize, "filter");
     Exponential problem(Fault::None);
     const Outcome outcome = solve(problem, {0.0, 0.0});
     ASSERT_EQ(iterations.size(), biyos::to_size(outcome.iterations) + 1);
-    const std::vector<std::string>
-        names{"iter", "obj", "primal", "dual", "compl", "mu", "step", "zstep", "delta", "trials"};
+    const std::vector<std::string> names{"iter",
+                                         "obj",
+                                         "primal",
+                                         "dual",
+                                         "compl",
+                                         "mu",
+                                         "step",
+                                         "zstep",
+                                         "delta",
+                                         "trials",
+                                         "theta",
+                                         "accept"};
     for (std::size_t k = 0; k < iterations.size(); ++k)
     {
         const Event &event = iterations[k];
@@ -748,6 +763,7 @@ TEST_F(EngineTest, Events)
         }
         EXPECT_EQ(field(event, "iter"), text_of(biyos::to_index(k)));
         EXPECT_EQ(field(event, "trials"), k == 0 ? "0" : "1");
+        EXPECT_EQ(field(event, "accept") == "none", k == 0);
     }
     EXPECT_EQ(field(iterations[0], "obj"), text_of(2.0));
     EXPECT_EQ(field(iterations[0], "step"), "0");

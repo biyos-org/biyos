@@ -6,9 +6,24 @@
 #include "ipm/utils/prepared.hpp"
 
 #include <optional>
+#include <string_view>
 
 namespace biyos::ipm
 {
+
+std::string_view name_of(Acceptance acceptance) noexcept
+{
+    switch (acceptance)
+    {
+    case Acceptance::None:
+        return "none";
+    case Acceptance::Objective:
+        return "objective";
+    case Acceptance::Feasibility:
+        return "feasibility";
+    }
+    return {};
+}
 
 void Globalization::prepare(Index iterations)
 {

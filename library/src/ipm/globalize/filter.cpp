@@ -152,12 +152,21 @@ bool Filter::acceptable(const Reference &now,
 
 Accepted Filter::take(const Reference &now, Real phi, Lengths lengths, Index trials)
 {
-    if (!switching(now.measures.theta, now.slope, lengths.primal) ||
-        !armijo(phi, now.phi, now.slope, lengths.primal))
+    const Acceptance kind = kind_of(now, phi, lengths.primal);
+    if (kind == Acceptance::Feasibility)
     {
         augment(now.measures);
     }
-    return {.lengths = lengths, .trials = trials};
+    return {.lengths = lengths, .trials = trials, .kind = kind};
+}
+
+Acceptance Filter::kind_of(const Reference &now, Real phi, Real alpha) noexcept
+{
+    if (switching(now.measures.theta, now.slope, alpha) && armijo(phi, now.phi, now.slope, alpha))
+    {
+        return Acceptance::Objective;
+    }
+    return Acceptance::Feasibility;
 }
 
 bool Filter::admitted(const Measures &next, Real phi, Real mu) const noexcept

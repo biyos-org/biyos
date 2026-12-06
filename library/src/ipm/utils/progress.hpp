@@ -2,6 +2,7 @@
 
 #include "core/events/stream.hpp"
 #include "core/numbers.hpp"
+#include "ipm/globalize/globalize.hpp"
 
 #include <string>
 
@@ -20,6 +21,8 @@ struct Progress
     Real zstep = 0.0;
     Real delta = 0.0;
     Index trials = 0;
+    Real theta = 0.0;
+    Acceptance accept = Acceptance::None;
 };
 
 void announce(Stream stream, const Progress &progress) noexcept;

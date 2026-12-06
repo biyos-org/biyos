@@ -38,10 +38,20 @@ class Trial
     virtual Measures at(Real alpha) = 0;
 };
 
+enum class Acceptance
+{
+    None,
+    Objective,
+    Feasibility,
+};
+
+std::string_view name_of(Acceptance acceptance) noexcept;
+
 struct Accepted
 {
     Lengths lengths;
     Index trials = 0;
+    Acceptance kind = Acceptance::None;
 };
 
 class Globalization : public Brick

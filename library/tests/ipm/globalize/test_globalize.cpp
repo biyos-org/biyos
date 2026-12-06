@@ -17,6 +17,7 @@ namespace
 using biyos::Env;
 using biyos::Real;
 using biyos::TimingTree;
+using biyos::ipm::Acceptance;
 using biyos::ipm::Accepted;
 using biyos::ipm::Measures;
 using biyos::ipm::Slope;
@@ -61,6 +62,7 @@ TEST(GlobalizationTest, Unguarded)
     EXPECT_EQ(accepted->lengths.primal, 0.5);
     EXPECT_EQ(accepted->lengths.dual, 0.25);
     EXPECT_EQ(accepted->trials, 1);
+    EXPECT_EQ(accepted->kind, Acceptance::None);
     EXPECT_EQ(spans(tree, TimingTree::kNone), (Spans{{"globalize", 1}}));
 }
 
@@ -72,4 +74,11 @@ TEST(GlobalizationTest, Unprepared)
     Unguarded none;
     EXPECT_EQ(failure([&] { none.accept(trial, {}, 0.1, {env.stream(), tree}); }),
               "internal error: globalize: accept before prepare");
+}
+
+TEST(GlobalizationTest, Names)
+{
+    EXPECT_EQ(name_of(Acceptance::None), "none");
+    EXPECT_EQ(name_of(Acceptance::Objective), "objective");
+    EXPECT_EQ(name_of(Acceptance::Feasibility), "feasibility");
 }

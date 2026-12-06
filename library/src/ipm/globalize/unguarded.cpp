@@ -13,7 +13,7 @@ void Unguarded::do_prepare(Index) {}
 
 std::optional<Accepted> Unguarded::do_accept(Trial &, Lengths lengths, Real)
 {
-    return Accepted{.lengths = lengths, .trials = 1};
+    return Accepted{.lengths = lengths, .trials = 1, .kind = Acceptance::None};
 }
 
 }

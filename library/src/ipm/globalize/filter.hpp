@@ -35,6 +35,7 @@ class Filter final : public Globalization
                     Real alpha,
                     Real mu) const noexcept;
     Accepted take(const Reference &now, Real phi, Lengths lengths, Index trials);
+    static Acceptance kind_of(const Reference &now, Real phi, Real alpha) noexcept;
     bool admitted(const Measures &next, Real phi, Real mu) const noexcept;
     void augment(const Measures &corner);
 

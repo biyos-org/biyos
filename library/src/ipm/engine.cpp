@@ -194,6 +194,7 @@ void Engine::check(Index iteration)
     progress_.iteration = iteration;
     progress_.objective = values_.objective;
     progress_.primal = linalg::infinity_norm(residuals_.primal);
+    progress_.theta = violation_.norm(residuals_.primal);
     progress_.dual = *record.stationarity;
     progress_.complementarity = *record.complementarity;
 }
@@ -279,6 +280,7 @@ bool Engine::take_step()
     progress_.step = accepted->lengths.primal;
     progress_.zstep = accepted->lengths.dual;
     progress_.trials = accepted->trials;
+    progress_.accept = accepted->kind;
     return true;
 }
 
