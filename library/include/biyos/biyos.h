@@ -1387,19 +1387,19 @@ BIYOS_API BIYOS_status BIYOS_getresxrg(const BIYOS_result *res,
                                        BIYOS_index beg,
                                        BIYOS_index end,
                                        BIYOS_real *val);
-BIYOS_API BIYOS_status BIYOS_getresmulsp(const BIYOS_result *res,
-                                         BIYOS_index n,
-                                         const BIYOS_index *con,
-                                         BIYOS_real *val);
-BIYOS_API BIYOS_status BIYOS_getresmulrg(const BIYOS_result *res,
-                                         BIYOS_index beg,
-                                         BIYOS_index end,
-                                         BIYOS_real *val);
-BIYOS_API BIYOS_status BIYOS_getresbndmulsp(const BIYOS_result *res,
+BIYOS_API BIYOS_status BIYOS_getresconmulsp(const BIYOS_result *res,
+                                            BIYOS_index n,
+                                            const BIYOS_index *con,
+                                            BIYOS_real *val);
+BIYOS_API BIYOS_status BIYOS_getresconmulrg(const BIYOS_result *res,
+                                            BIYOS_index beg,
+                                            BIYOS_index end,
+                                            BIYOS_real *val);
+BIYOS_API BIYOS_status BIYOS_getresvarmulsp(const BIYOS_result *res,
                                             BIYOS_index n,
                                             const BIYOS_index *var,
                                             BIYOS_real *val);
-BIYOS_API BIYOS_status BIYOS_getresbndmulrg(const BIYOS_result *res,
+BIYOS_API BIYOS_status BIYOS_getresvarmulrg(const BIYOS_result *res,
                                             BIYOS_index beg,
                                             BIYOS_index end,
                                             BIYOS_real *val);

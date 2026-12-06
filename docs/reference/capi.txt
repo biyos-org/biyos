@@ -3097,10 +3097,10 @@ param var in In the `sp` form, the variable of each entry, in any order and any 
 param val out Entry `j` receives the value of variable `var[j]` or `beg + j`; may be null when there are no entries.
 return `BIYOS_OK` once `val` is written.
 error BIYOS_ERR_BADARG `n` or `beg` is negative, `end` is less than `beg`, an index is not that of a variable of the model solved, the range ends past its last variable, or `val` is null while there are entries.
-see BIYOS_getresbndmulsp
+see BIYOS_getresvarmulsp
 since 0.1.0
 
-function BIYOS_getresmulsp BIYOS_getresmulrg
+function BIYOS_getresconmulsp BIYOS_getresconmulrg
 summary Read the row multipliers of a result.
 param res in The result.
 param beg in In the `rg` form, the first constraint to read.
@@ -3111,10 +3111,10 @@ param val out Entry `j` receives the multiplier of constraint `con[j]` or `beg +
 return `BIYOS_OK` once `val` is written.
 error BIYOS_ERR_BADARG `n` or `beg` is negative, `end` is less than `beg`, an index is not that of a constraint of the model solved, the range ends past its last constraint, or `val` is null while there are entries.
 note The sign follows the rule of [Solving](#sec-capi-result): positive when the lower bound of the constraint binds.
-see BIYOS_getresbndmulsp
+see BIYOS_getresvarmulsp
 since 0.1.0
 
-function BIYOS_getresbndmulsp BIYOS_getresbndmulrg
+function BIYOS_getresvarmulsp BIYOS_getresvarmulrg
 summary Read the bound multipliers of a result.
 param res in The result.
 param beg in In the `rg` form, the first variable to read.
@@ -3125,7 +3125,7 @@ param val out Entry `j` receives the multiplier of the bounds of variable `var[j
 return `BIYOS_OK` once `val` is written.
 error BIYOS_ERR_BADARG `n` or `beg` is negative, `end` is less than `beg`, an index is not that of a variable of the model solved, the range ends past its last variable, or `val` is null while there are entries.
 note One multiplier covers both bounds of a variable. The sign follows the rule of [Solving](#sec-capi-result): positive when the lower bound binds, negative when the upper does.
-see BIYOS_getresmulsp
+see BIYOS_getresconmulsp
 since 0.1.0
 
 function BIYOS_getnrestest

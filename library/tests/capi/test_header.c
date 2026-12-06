@@ -149,8 +149,7 @@ extern char flag_quasidefinite[BIYOS_LDLFLG_QDEF == 16 ? 1 : -1];
 #if !defined(BIYOS_TESTKND_CONV) || BIYOS_TESTKND_CONV != 1 || BIYOS_TESTKND_LIM != 2
 #error "a public test kind changed"
 #endif
-#if !defined(BIYOS_VRD_PASS) || BIYOS_VRD_PASS != 1 || BIYOS_VRD_FAIL != 2 ||                    \
-    BIYOS_VRD_SKIP != 3
+#if !defined(BIYOS_VRD_PASS) || BIYOS_VRD_PASS != 1 || BIYOS_VRD_FAIL != 2 || BIYOS_VRD_SKIP != 3
 #error "a public verdict changed"
 #endif
 #if !defined(BIYOS_VARKND_CONT) || BIYOS_VARKND_CONT != 1 || BIYOS_VARKND_BIN != 2 ||              \
@@ -650,10 +649,10 @@ static BIYOS_status read_result(const BIYOS_result *res)
         BIYOS_getresobj(res, &obj) != BIYOS_OK || fabs(obj) > 1e-6 ||
         BIYOS_getresxsp(res, 1, &var, &x) != BIYOS_OK || fabs(x - 1.0) > 1e-6 ||
         BIYOS_getresxrg(res, 0, 1, &x) != BIYOS_OK ||
-        BIYOS_getresmulsp(res, 0, NULL, NULL) != BIYOS_OK ||
-        BIYOS_getresmulrg(res, 0, 0, NULL) != BIYOS_OK ||
-        BIYOS_getresbndmulsp(res, 1, &var, &z) != BIYOS_OK ||
-        BIYOS_getresbndmulrg(res, 0, 1, &z) != BIYOS_OK || fabs(z) > 1e-6)
+        BIYOS_getresconmulsp(res, 0, NULL, NULL) != BIYOS_OK ||
+        BIYOS_getresconmulrg(res, 0, 0, NULL) != BIYOS_OK ||
+        BIYOS_getresvarmulsp(res, 1, &var, &z) != BIYOS_OK ||
+        BIYOS_getresvarmulrg(res, 0, 1, &z) != BIYOS_OK || fabs(z) > 1e-6)
     {
         return BIYOS_ERR_INTERNAL;
     }

@@ -111,8 +111,8 @@ void expect_ranges(const BIYOS_result *res)
     Reals rows(2, kUnset);
     Reals bounds(4, kUnset);
     EXPECT_EQ(BIYOS_getresxrg(res, 0, 4, x.data()), BIYOS_OK);
-    EXPECT_EQ(BIYOS_getresmulrg(res, 0, 2, rows.data()), BIYOS_OK);
-    EXPECT_EQ(BIYOS_getresbndmulrg(res, 0, 4, bounds.data()), BIYOS_OK);
+    EXPECT_EQ(BIYOS_getresconmulrg(res, 0, 2, rows.data()), BIYOS_OK);
+    EXPECT_EQ(BIYOS_getresvarmulrg(res, 0, 4, bounds.data()), BIYOS_OK);
     expect_near(x, kPrimal, "x");
     expect_near(rows, kRows, "row");
     expect_near(bounds, kBounds, "bound");
@@ -214,8 +214,8 @@ TEST_F(ResultTest, Listed)
     Reals rows(1, kUnset);
     Reals bounds(3, kUnset);
     EXPECT_EQ(BIYOS_getresxsp(res, 3, var.data(), x.data()), BIYOS_OK);
-    EXPECT_EQ(BIYOS_getresmulsp(res, 1, con.data(), rows.data()), BIYOS_OK);
-    EXPECT_EQ(BIYOS_getresbndmulsp(res, 3, var.data(), bounds.data()), BIYOS_OK);
+    EXPECT_EQ(BIYOS_getresconmulsp(res, 1, con.data(), rows.data()), BIYOS_OK);
+    EXPECT_EQ(BIYOS_getresvarmulsp(res, 3, var.data(), bounds.data()), BIYOS_OK);
     expect_near(x, {1.0, 0.0, 1.0}, "x");
     expect_near(rows, {1.5}, "row");
     expect_near(bounds, {1.5, 2.0, 1.5}, "bound");
@@ -226,7 +226,7 @@ TEST_F(ResultTest, Empty)
 {
     BIYOS_result *res = solved(model.get());
     EXPECT_EQ(BIYOS_getresxrg(res, 2, 2, nullptr), BIYOS_OK);
-    EXPECT_EQ(BIYOS_getresmulsp(res, 0, nullptr, nullptr), BIYOS_OK);
+    EXPECT_EQ(BIYOS_getresconmulsp(res, 0, nullptr, nullptr), BIYOS_OK);
     EXPECT_EQ(BIYOS_freeres(res), BIYOS_OK);
 }
 
@@ -259,10 +259,10 @@ TEST_F(ResultTest, Arguments)
     Reals values(5, kUnset);
     const Indices outside{4};
     expect_invalid(BIYOS_getresxrg(res, 0, 5, values.data()), "variable 4: unknown");
-    expect_invalid(BIYOS_getresmulrg(res, 0, 3, values.data()), "constraint 2: unknown");
-    expect_invalid(BIYOS_getresmulrg(res, 1, 0, values.data()),
+    expect_invalid(BIYOS_getresconmulrg(res, 0, 3, values.data()), "constraint 2: unknown");
+    expect_invalid(BIYOS_getresconmulrg(res, 1, 0, values.data()),
                    "argument 'end': 0 is below 'beg' 1");
-    expect_invalid(BIYOS_getresbndmulsp(res, 1, outside.data(), values.data()),
+    expect_invalid(BIYOS_getresvarmulsp(res, 1, outside.data(), values.data()),
                    "variable 4: unknown");
     expect_invalid(BIYOS_getresxsp(res, -1, outside.data(), values.data()),
                    "argument 'n': -1 is negative");
