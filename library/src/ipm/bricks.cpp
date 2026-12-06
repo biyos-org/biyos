@@ -6,6 +6,7 @@
 #include "ipm/barrier/monotone.hpp"
 #include "ipm/correct/correct.hpp"
 #include "ipm/correct/fixed.hpp"
+#include "ipm/correct/inertia.hpp"
 #include "ipm/globalize/filter.hpp"
 #include "ipm/globalize/globalize.hpp"
 #include "ipm/globalize/unguarded.hpp"
@@ -37,6 +38,11 @@ std::unique_ptr<Kkt> make_augmented(const Registry &registry, const Lookup &look
 std::unique_ptr<Correction> make_fixed(const Lookup &)
 {
     return std::make_unique<Fixed>();
+}
+
+std::unique_ptr<Correction> make_inertia(const Lookup &)
+{
+    return std::make_unique<Inertial>();
 }
 
 std::unique_ptr<Globalization> make_filter(const Lookup &)
@@ -75,6 +81,7 @@ void add_bricks(Registry &registry)
 {
     registry.add<Kkt>("augmented", {}, std::bind_front(make_augmented, std::cref(registry)));
     registry.add<Correction>("fixed", {}, make_fixed);
+    registry.add<Correction>("inertia", {}, make_inertia);
     registry.add<Globalization>("filter", {}, make_filter);
     registry.add<Globalization>("none", {}, make_none);
     registry.add<Hessian>("exact", {}, make_exact);

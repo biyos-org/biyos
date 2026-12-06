@@ -9,7 +9,7 @@
 namespace biyos::ipm
 {
 
-Delta Fixed::first(Real) const noexcept
+Delta Fixed::first(Real) noexcept
 {
     return {.w = kDelta, .c = kDelta};
 }

@@ -21,7 +21,8 @@ class Correction : public Brick
 
     void prepare(const linalg::LinearSolver::Capabilities &capabilities);
     bool accepts(const linalg::Report &report, const linalg::Inertia &expected) const noexcept;
-    virtual Delta first(Real mu) const noexcept = 0;
+    static bool singular(const linalg::Report &report) noexcept;
+    virtual Delta first(Real mu) noexcept = 0;
     virtual std::optional<Delta> retry(const linalg::Report &report,
                                        const linalg::Inertia &expected,
                                        Real mu) noexcept = 0;

@@ -327,7 +327,7 @@ constexpr std::array kTable{
         .name = "ipm_correct",
         .scope = Scope::Model,
         .rule = StringRule{.default_value = "fixed"},
-        .doc = "The regularisation of the interior point Newton system: fixed.",
+        .doc = "The regularisation of the interior point Newton system: fixed or inertia.",
         .versions = {.since = {0, 1, 0}},
     },
     OptionSpec{

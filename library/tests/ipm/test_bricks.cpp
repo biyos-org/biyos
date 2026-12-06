@@ -43,6 +43,7 @@ TEST_F(BrickTest, Kkt)
 TEST_F(BrickTest, Correction)
 {
     EXPECT_NE(env.registry().make<Correction>("fixed", lookup), nullptr);
+    EXPECT_NE(env.registry().make<Correction>("inertia", lookup), nullptr);
 }
 
 TEST_F(BrickTest, Globalization)

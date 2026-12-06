@@ -1,5 +1,6 @@
 #include "biyos/biyos.h"
 #include "handles.hpp"
+#include "script.hpp"
 #include "solved.hpp"
 
 #include <gtest/gtest.h>
@@ -13,8 +14,11 @@ namespace
 {
 
 using biyos::test::Env;
+using biyos::test::kUser;
 using biyos::test::last_message;
 using biyos::test::Model;
+using biyos::test::Script;
+using biyos::test::scripted_table;
 using biyos::test::solved;
 using Reals = std::vector<double>;
 using Indices = std::vector<BIYOS_index>;
@@ -296,6 +300,21 @@ TEST_F(ResultTest, Refused)
     EXPECT_EQ(env.message(),
               "unsupported: variable 1: the interior point cannot solve an integer variable");
     EXPECT_EQ(BIYOS_freeres(kept), BIYOS_OK);
+}
+
+TEST_F(ResultTest, Uncounted)
+{
+    Script script;
+    const BIYOS_ldl table = scripted_table();
+    ASSERT_EQ(BIYOS_addenvldl(env.get(), kUser, &table, &script), BIYOS_OK);
+    ASSERT_EQ(BIYOS_setenvstropt(env.get(), BIYOS_OPT_LALDL, kUser), BIYOS_OK);
+    ASSERT_EQ(BIYOS_setenvstropt(env.get(), BIYOS_OPT_IPMCORRECT, "inertia"), BIYOS_OK);
+    BIYOS_result *res = nullptr;
+    EXPECT_EQ(BIYOS_solve(model.get(), &res), BIYOS_ERR_UNSUPPORTED);
+    EXPECT_EQ(res, nullptr);
+    EXPECT_EQ(env.message(),
+              "unsupported: option 'ipm_correct': inertia needs a linear solver that counts its "
+              "pivots exactly");
 }
 
 TEST_F(ResultTest, Delivering)

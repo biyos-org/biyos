@@ -1,0 +1,78 @@
+#include "ipm/correct/inertia.hpp"
+
+#include "core/env/error.hpp"
+#include "core/numbers.hpp"
+#include "core/options/options.hpp"
+#include "core/options/text.hpp"
+#include "ipm/kkt/kkt.hpp"
+#include "linalg/dense/inertia.hpp"
+#include "linalg/factor/factor.hpp"
+
+#include <algorithm>
+#include <cmath>
+#include <optional>
+
+namespace biyos::ipm
+{
+
+Real Inertial::shift(Real mu) noexcept
+{
+    return kShift * std::pow(mu, kShiftPower);
+}
+
+Delta Inertial::first(Real) noexcept
+{
+    if (trial_)
+    {
+        accepted_ = trial_->w;
+    }
+    trial_.reset();
+    return {};
+}
+
+std::optional<Delta> Inertial::retry(const linalg::Report &report,
+                                     const linalg::Inertia &,
+                                     Real mu) noexcept
+{
+    const bool shifted = trial_ && trial_->c > 0.0;
+    const bool has_zeros = singular(report);
+    const Real c = shifted || has_zeros ? shift(mu) : 0.0;
+    trial_ = Delta{.w = has_zeros && !shifted ? kept() : next(), .c = c};
+    if (trial_->w > kCeiling)
+    {
+        trial_.reset();
+    }
+    return trial_;
+}
+
+void Inertial::do_prepare(const linalg::LinearSolver::Capabilities &capabilities)
+{
+    if (!capabilities.inertia)
+    {
+        throw Error(ErrorKind::Unsupported,
+                    subject(name_of(Option::IpmCorrect)),
+                    "inertia needs a linear solver that counts its pivots exactly");
+    }
+}
+
+Real Inertial::next() const noexcept
+{
+    return trial_ ? grown(trial_->w) : start();
+}
+
+Real Inertial::kept() const noexcept
+{
+    return trial_ ? trial_->w : start();
+}
+
+Real Inertial::start() const noexcept
+{
+    return accepted_ > 0.0 ? (std::max)(kFloor, kShrink * accepted_) : kStart;
+}
+
+Real Inertial::grown(Real w) const noexcept
+{
+    return w * (accepted_ > 0.0 ? kGrowth : kFirstGrowth);
+}
+
+}

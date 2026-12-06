@@ -17,9 +17,14 @@ bool Correction::accepts(const linalg::Report &report,
 {
     if (blind_)
     {
-        return report.claim != linalg::Report::Claim::None && report.zeros.empty();
+        return report.claim != linalg::Report::Claim::None && !singular(report);
     }
     return report.inertia == expected;
+}
+
+bool Correction::singular(const linalg::Report &report) noexcept
+{
+    return !report.zeros.empty();
 }
 
 }

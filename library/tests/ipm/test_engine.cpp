@@ -125,6 +125,8 @@ using Events = std::vector<Event>;
 constexpr Real kNear = 1e-6;
 constexpr Real kNan = std::numeric_limits<Real>::quiet_NaN();
 constexpr Real kHuge = 1.5e308;
+constexpr Real kConcave = -2.0;
+constexpr Real kTop = 2.0;
 
 enum class Fault
 {
@@ -306,7 +308,7 @@ class Retry final : public Correction
   public:
     static constexpr Real kShift = 3.0;
 
-    Delta first(Real) const noexcept override { return {}; }
+    Delta first(Real) noexcept override { return {}; }
     std::optional<Delta> retry(const Report &, const Inertia &, Real) noexcept override;
 
   private:
@@ -470,8 +472,8 @@ Quadratic inequality()
 
 Quadratic concave()
 {
-    const std::vector<Bound> variables{{.lower = -kInfinity, .upper = kInfinity}};
-    return {{.linear = {0.0}, .quadratic = {-2.0}}, variables, {}};
+    const std::vector<Bound> variables{{.lower = -kInfinity, .upper = kTop}};
+    return {{.linear = {0.0}, .quadratic = {kConcave}}, variables, {}};
 }
 
 Quadratic ray(Real cost, Real lower = 0.0)
@@ -812,6 +814,20 @@ TEST_F(EngineTest, Blind)
     const Outcome outcome = solve(problem, {0.0, 0.0});
     expect_local(outcome);
     expect_near(outcome.iterate.x, {1.0, 1.0});
+    EXPECT_TRUE(warnings.empty());
+}
+
+TEST_F(EngineTest, Nonconvex)
+{
+    options.set_string(Option::IpmCorrect, "inertia");
+    Quadratic problem = concave();
+    const Outcome outcome = solve(problem, {1.0});
+    expect_local(outcome);
+    expect_near(outcome.iterate.x, {kTop});
+    EXPECT_GT(kConcave + outcome.iterate.w[0] / selected(problem, outcome)[0], 0.0);
+    ASSERT_GE(iterations.size(), 3U);
+    EXPECT_NE(field(iterations[1], "delta"), "0");
+    EXPECT_EQ(field(iterations.back(), "delta"), "0");
     EXPECT_TRUE(warnings.empty());
 }
 
