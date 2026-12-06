@@ -103,6 +103,7 @@ class Engine
     bool advanced();
     bool factored(std::span<const Real> hessian);
     const linalg::Report &assemble(std::span<const Real> hessian, Delta delta);
+    void note_shift(bool singular, Delta delta);
     void target();
     bool take_step();
     void fail(const std::string &text);
@@ -125,6 +126,7 @@ class Engine
     const stopping::Report *report_ = nullptr;
     Progress progress_;
     bool trouble_ = false;
+    bool shift_noted_ = false;
 };
 
 Engine::Engine(Form &form,
@@ -234,6 +236,7 @@ bool Engine::factored(std::span<const Real> hessian)
     progress_.factors = 0;
     Delta delta = roles_.correction->first(progress_.mu);
     const linalg::Report *report = &assemble(hessian, delta);
+    bool singular = Correction::singular(*report);
     while (!roles_.correction->accepts(*report, expected))
     {
         const std::optional<Delta> retried =
@@ -244,9 +247,11 @@ bool Engine::factored(std::span<const Real> hessian)
         }
         delta = *retried;
         report = &assemble(hessian, delta);
+        singular = singular || Correction::singular(*report);
     }
     progress_.delta = delta.w;
     progress_.deltac = delta.c;
+    note_shift(singular, delta);
     return true;
 }
 
@@ -254,6 +259,16 @@ const linalg::Report &Engine::assemble(std::span<const Real> hessian, Delta delt
 {
     ++progress_.factors;
     return roles_.kkt->assemble(iterate_, values_, hessian, delta, timing_);
+}
+
+void Engine::note_shift(bool singular, Delta delta)
+{
+    if (shift_noted_ || !singular || delta.c <= 0.0 || form_.counts().rows == 0)
+    {
+        return;
+    }
+    inform(timing_.stream, "the KKT matrix is singular, so its constraint block is shifted");
+    shift_noted_ = true;
 }
 
 void Engine::target()

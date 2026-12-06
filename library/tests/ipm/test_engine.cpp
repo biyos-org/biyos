@@ -129,6 +129,8 @@ constexpr Real kNan = std::numeric_limits<Real>::quiet_NaN();
 constexpr Real kHuge = 1.5e308;
 constexpr Real kConcave = -2.0;
 constexpr Real kTop = 2.0;
+constexpr std::string_view kSingular =
+    "the KKT matrix is singular, so its constraint block is shifted";
 
 enum class Fault
 {
@@ -327,21 +329,23 @@ std::optional<Delta> Retry::retry(const Report &, const Inertia &, Real) noexcep
     return Delta{.w = kShift, .c = 0.0};
 }
 
-class Blind final : public LinearSolver
+class Wrapped : public LinearSolver
 {
   public:
-    explicit Blind(std::unique_ptr<LinearSolver> inner) : inner_(std::move(inner)) {}
+    explicit Wrapped(std::unique_ptr<LinearSolver> inner) : inner_(std::move(inner)) {}
 
-    Capabilities capabilities() const noexcept override { return {}; }
+    Capabilities capabilities() const noexcept override { return inner_->capabilities(); }
+
+  protected:
+    void do_factor(std::span<const Real> values, Report &report, Timing timing) override
+    {
+        report = inner_->factor(values, timing);
+    }
 
   private:
     void do_analyse(const Pattern &pattern, const Hints &hints, Report &, Timing timing) override
     {
         inner_->analyse(pattern, hints, timing);
-    }
-    void do_factor(std::span<const Real> values, Report &report, Timing timing) override
-    {
-        report = inner_->factor(values, timing);
     }
     void do_solve(Part part, Tile<Real> panel, Timing timing) override;
     bool do_improve() override { return false; }
@@ -349,7 +353,7 @@ class Blind final : public LinearSolver
     std::unique_ptr<LinearSolver> inner_;
 };
 
-void Blind::do_solve(Part part, Tile<Real> panel, Timing timing)
+void Wrapped::do_solve(Part part, Tile<Real> panel, Timing timing)
 {
     Block block(panel.rows(), panel.columns());
     for (Index j = 0; j < panel.columns(); ++j)
@@ -368,6 +372,40 @@ void Blind::do_solve(Part part, Tile<Real> panel, Timing timing)
         }
     }
 }
+
+class Blind final : public Wrapped
+{
+  public:
+    using Wrapped::Wrapped;
+
+    Capabilities capabilities() const noexcept override { return {}; }
+};
+
+class Hiding final : public Wrapped
+{
+  public:
+    using Wrapped::Wrapped;
+
+  private:
+    void do_factor(std::span<const Real> values, Report &report, Timing timing) override
+    {
+        Wrapped::do_factor(values, report, timing);
+        if (report.zeros.empty())
+        {
+            return;
+        }
+        hide_ = !hide_;
+        if (hide_)
+        {
+            report.inertia.positive += report.inertia.zero;
+            report.inertia.zero = 0;
+            report.rank = report.inertia.rank();
+            report.zeros.clear();
+        }
+    }
+
+    bool hide_ = false;
+};
 
 class Counted final : public Globalization
 {
@@ -416,6 +454,11 @@ std::unique_ptr<LinearSolver> make_blind(const Registry &registry, const Lookup 
     return std::make_unique<Blind>(registry.make<LinearSolver>("lapack", lookup));
 }
 
+std::unique_ptr<LinearSolver> make_hiding(const Registry &registry, const Lookup &lookup)
+{
+    return std::make_unique<Hiding>(registry.make<LinearSolver>("lapack", lookup));
+}
+
 std::unique_ptr<Correction> make_retry(const Lookup &)
 {
     return std::make_unique<Retry>();
@@ -439,6 +482,7 @@ std::unique_ptr<Refining> make_poisoned(const Lookup &)
 void add_fakes(Registry &registry, Traces &traces)
 {
     registry.add<LinearSolver>("blind", {}, std::bind_front(make_blind, std::cref(registry)));
+    registry.add<LinearSolver>("hiding", {}, std::bind_front(make_hiding, std::cref(registry)));
     registry.add<Barrier>("recorded", {}, recorded(traces));
     registry.add<Correction>("retry", {}, make_retry);
     registry.add<Globalization>("counted", {}, make_counted);
@@ -467,6 +511,22 @@ Quadratic repeated()
     return {{.linear = {0.0, 0.0}, .quadratic = kIdentity}, variables, rows};
 }
 
+Quadratic unused()
+{
+    const std::vector<Bound> variables{{.lower = 0.0, .upper = kTop},
+                                       {.lower = -kInfinity, .upper = kInfinity}};
+    return {{.linear = {-1.0, 0.0}, .quadratic = {1.0, 0.0, 0.0, 0.0}}, variables, {}};
+}
+
+Quadratic loose()
+{
+    const std::vector<Bound> variables{{.lower = 0.0, .upper = kTop},
+                                       {.lower = -kInfinity, .upper = kInfinity}};
+    const std::vector<Row> rows{{.function = {.linear = {1.0, 0.0}, .quadratic = {}},
+                                 .bound = {.lower = 1.0, .upper = 1.0}}};
+    return {{.linear = {1.0, 0.0}, .quadratic = {}}, variables, rows};
+}
+
 Quadratic boxed()
 {
     const std::vector<Bound> variables{{.lower = 0.0, .upper = 1.0}, {.lower = 0.0, .upper = 1.0}};
@@ -486,6 +546,12 @@ Quadratic concave()
 {
     const std::vector<Bound> variables{{.lower = -kInfinity, .upper = kTop}};
     return {{.linear = {0.0}, .quadratic = {kConcave}}, variables, {}};
+}
+
+Quadratic rowless()
+{
+    const std::vector<Bound> variables{{.lower = -kInfinity, .upper = kInfinity}};
+    return {{.linear = {1.0}, .quadratic = {-Inertial::kStart}}, variables, {}};
 }
 
 Quadratic ray(Real cost, Real lower = 0.0)
@@ -579,6 +645,7 @@ class EngineTest : public testing::Test
         add_fakes(env.registry(), traces);
         env.events().add_hook(EventKind::Iteration, EventLevel::Info, keep(iterations));
         env.events().add_hook(EventKind::Message, EventLevel::Warning, keep(warnings));
+        env.events().add_hook(EventKind::Message, EventLevel::Info, keep(messages));
     }
 
     static biyos::Hook keep(Events &events)
@@ -630,6 +697,7 @@ class EngineTest : public testing::Test
     Timing timing{env.stream(), tree};
     Events iterations;
     Events warnings;
+    Events messages;
     Traces traces;
 };
 
@@ -642,6 +710,7 @@ TEST_F(EngineTest, Equality)
     expect_local(outcome);
     expect_near(outcome.iterate.x, {1.0, 1.0});
     expect_near(outcome.iterate.lambda, {1.0});
+    EXPECT_TRUE(messages.empty());
 }
 
 TEST_F(EngineTest, Bounds)
@@ -855,6 +924,78 @@ TEST_F(EngineTest, Deficient)
     ASSERT_GE(iterations.size(), 3U);
     const Real mu = std::stod(field(iterations[2], "mu"));
     EXPECT_EQ(field(iterations[2], "deltac"), text_of(Inertial::shift(mu)));
+    ASSERT_EQ(messages.size(), 1U);
+    EXPECT_EQ(messages[0].level, EventLevel::Info);
+    EXPECT_EQ(messages[0].module, "ipm");
+    EXPECT_EQ(messages[0].text, kSingular);
+}
+
+TEST_F(EngineTest, Hidden)
+{
+    options.set_string(Option::IpmCorrect, "inertia");
+    options.set_string(Option::LinalgFactor, "hiding");
+    Quadratic problem = repeated();
+    const Outcome outcome = solve(problem, {0.5, 0.5});
+    expect_local(outcome);
+    expect_near(outcome.iterate.x, {1.0, 1.0});
+    ASSERT_GE(iterations.size(), 3U);
+    EXPECT_EQ(field(iterations[1], "factors"), "3");
+    EXPECT_EQ(field(iterations[2], "factors"), "3");
+    ASSERT_EQ(messages.size(), 1U);
+    EXPECT_EQ(messages[0].text, kSingular);
+}
+
+TEST_F(EngineTest, Unused)
+{
+    options.set_string(Option::IpmCorrect, "inertia");
+    Quadratic problem = unused();
+    solve(problem, {0.5, 0.0});
+    ASSERT_GE(iterations.size(), 2U);
+    EXPECT_NE(field(iterations[1], "deltac"), "0");
+    EXPECT_TRUE(messages.empty());
+}
+
+TEST_F(EngineTest, Loose)
+{
+    options.set_string(Option::IpmCorrect, "inertia");
+    Quadratic problem = loose();
+    const Outcome outcome = solve(problem, {0.5, 0.0});
+    expect_local(outcome);
+    ASSERT_GE(iterations.size(), 2U);
+    EXPECT_NE(field(iterations[1], "deltac"), "0");
+    ASSERT_EQ(messages.size(), 1U);
+    EXPECT_EQ(messages[0].text, kSingular);
+}
+
+TEST_F(EngineTest, Unshifted)
+{
+    options.set_string(Option::IpmCorrect, "retry");
+    options.set_int(Option::IterationLimit, 1);
+    Quadratic problem = loose();
+    solve(problem, {0.5, 0.0});
+    ASSERT_EQ(iterations.size(), 2U);
+    EXPECT_EQ(field(iterations[1], "factors"), "2");
+    EXPECT_EQ(field(iterations[1], "deltac"), "0");
+    EXPECT_TRUE(messages.empty());
+}
+
+TEST_F(EngineTest, Rowless)
+{
+    options.set_string(Option::IpmCorrect, "inertia");
+    options.set_int(Option::IterationLimit, 1);
+    Quadratic problem = rowless();
+    solve(problem, {0.0});
+    ASSERT_EQ(iterations.size(), 2U);
+    EXPECT_EQ(field(iterations[1], "factors"), "4");
+    EXPECT_TRUE(messages.empty());
+}
+
+TEST_F(EngineTest, Full)
+{
+    options.set_string(Option::IpmCorrect, "inertia");
+    Quadratic problem = equality();
+    expect_local(solve(problem, {0.0, 0.0}));
+    EXPECT_TRUE(messages.empty());
 }
 
 TEST_F(EngineTest, Throw)
@@ -1018,6 +1159,18 @@ TEST_F(EngineTest, Retry)
     ASSERT_EQ(iterations.size(), 2U);
     EXPECT_EQ(field(iterations[1], "delta"), text_of(Retry::kShift));
     EXPECT_EQ(field(iterations[1], "factors"), "2");
+}
+
+TEST_F(EngineTest, Free)
+{
+    options.set_string(Option::IpmCorrect, "retry");
+    options.set_int(Option::IterationLimit, 1);
+    Quadratic problem = ray(1.0, -kInfinity);
+    solve(problem, {0.0});
+    ASSERT_EQ(iterations.size(), 2U);
+    EXPECT_EQ(field(iterations[1], "factors"), "2");
+    EXPECT_EQ(field(iterations[1], "deltac"), "0");
+    EXPECT_TRUE(messages.empty());
 }
 
 TEST_F(EngineTest, Trials)

@@ -29,5 +29,6 @@ struct Progress
 
 void announce(Stream stream, const Progress &progress) noexcept;
 void warn(Stream stream, const std::string &text) noexcept;
+void inform(Stream stream, const std::string &text) noexcept;
 
 }

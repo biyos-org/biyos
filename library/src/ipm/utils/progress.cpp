@@ -38,6 +38,12 @@ void describe(Event &event, const std::string &text)
     event.text = text;
 }
 
+void send(Stream stream, EventLevel level, const std::string &text) noexcept
+{
+    const auto fill = [&](Event &event) { describe(event, text); };
+    stream.emit(EventKind::Message, level, fill);
+}
+
 }
 
 void announce(Stream stream, const Progress &progress) noexcept
@@ -48,8 +54,12 @@ void announce(Stream stream, const Progress &progress) noexcept
 
 void warn(Stream stream, const std::string &text) noexcept
 {
-    const auto fill = [&](Event &event) { describe(event, text); };
-    stream.emit(EventKind::Message, EventLevel::Warning, fill);
+    send(stream, EventLevel::Warning, text);
+}
+
+void inform(Stream stream, const std::string &text) noexcept
+{
+    send(stream, EventLevel::Info, text);
 }
 
 }
