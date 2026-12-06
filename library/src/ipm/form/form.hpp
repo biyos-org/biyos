@@ -84,6 +84,7 @@ class Form
     Values values() const;
     void expand(std::span<const Real> x, std::span<Real> full) const noexcept;
     void evaluate(std::span<const Real> x, Values &values, Timing timing);
+    void values_at(std::span<const Real> x, Values &values, Timing timing);
     void hessian(std::span<const Real> x,
                  Real weight,
                  std::span<const Real> weights,
