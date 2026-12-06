@@ -175,7 +175,7 @@ A callback that returns a positive value leaves NaN in its results and the call 
 
 The Python package has the same calls without the prefix. Each method that adds items returns a block, which holds the first index and the count of the new items, and indexing a block gives a view of one item. A block or a view passes wherever the model takes indices, so the code reads as the mathematics does:
 
-```{.python file="examples/code/python/model.py" item="build"}
+```{.python file="examples/code/python/model/model.py" item="build"}
 ```
 
 A block costs the same at any size. [The Python package](#sec-python) covers the rest.

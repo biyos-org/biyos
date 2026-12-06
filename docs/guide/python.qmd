@@ -88,7 +88,7 @@ Arithmetic on variable views builds an `Expression`, a tree that computes nothin
 
 A defined quantity can be written two ways. With `y` a variable, `y == sum(...)` is an equality constraint, which keeps `y` equal to the sum. Written `y = sum(...)`, `y` is an expression and no variable, and every expression built from it holds the same tree, which one `addcon` or `addobj` call sends once.
 
-```{.python file="examples/code/python/expressions.py" item="build"}
+```{.python file="examples/code/python/model/expressions.py" item="build"}
 ```
 
 Python cannot chain `0 <= x[0] * x[1] <= 3` into one comparison, so a constraint bounded on both sides takes the expression and both bounds:
@@ -99,14 +99,14 @@ model.addcon(x[0] * x[1], 0.0, 3.0)
 
 A pwl is data that `addpwl` adds and `biyos.piecewise` applies:
 
-```{.python file="examples/code/python/piecewise.py" item="build"}
+```{.python file="examples/code/python/model/piecewise.py" item="build"}
 ```
 
 ## Evaluation {#sec-python-evaluation}
 
 `evalf`, `evalg`, `evalh` and `evalhv` evaluate the model at a point and return lists ([Evaluating a model](#sec-model-evaluating)). The values of `evalg` follow the pattern `getgpat()` reads, and those of `evalh` the lower triangle `gethpat()` reads:
 
-```{.python file="examples/code/python/evaluation.py" item="evaluate"}
+```{.python file="examples/code/python/model/evaluation.py" item="evaluate"}
 ```
 
 A callback that raises an `Exception` makes the call raise `biyos.Error`, with the callback's exception as its `__cause__` ([`Model.evalf`](#sec-python-models)).
