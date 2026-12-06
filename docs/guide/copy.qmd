@@ -26,5 +26,5 @@ Unlike `BIYOS_cmpmdl`, `<` and `>` treat `0.0` and `-0.0` as equal.
 
 `Model.copy` copies a model. A block, such as the variables `addvar` returned, names items of its own model only. `on` gives the block of the same indices in another model, such as the copy:
 
-```{.python file="examples/code/python/copies.py"}
+```{.python file="examples/code/python/model/copies.py"}
 ```

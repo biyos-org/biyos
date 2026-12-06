@@ -4,18 +4,22 @@ import sys
 import pytest
 
 NAMES = [
-    "copies",
     "errors",
-    "evaluation",
     "events",
-    "expressions",
-    "model",
+    "model/copies",
+    "model/evaluation",
+    "model/expressions",
+    "model/model",
+    "model/piecewise",
     "options",
-    "piecewise",
     "solve",
     "start",
     "threads",
 ]
+
+
+def name_of(path, examples):
+    return path.relative_to(examples).with_suffix("").as_posix()
 
 
 @pytest.fixture
@@ -24,7 +28,8 @@ def examples(request):
 
 
 def test_listed(examples):
-    assert sorted(path.stem for path in examples.glob("*.py")) == NAMES
+    found = examples.rglob("*.py")
+    assert sorted(name_of(path, examples) for path in found) == NAMES
 
 
 @pytest.mark.parametrize("name", NAMES)
