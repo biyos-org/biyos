@@ -60,6 +60,8 @@ class Augmented final : public Kkt
     void fill(const Residuals &residuals, Real mu);
     linalg::Refinement refined(linalg::LinearSolver &solver, Iterate &direction, Timing timing);
     void recover(Iterate &direction);
+    void load(const Iterate &direction);
+    void store(Iterate &direction) const;
     std::span<Real> sigma(Index block) noexcept;
 
     std::unique_ptr<linalg::Refining> refining_;

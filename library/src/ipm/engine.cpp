@@ -119,11 +119,11 @@ class Engine
     Iterate direction_;
     Residuals residuals_;
     NewtonProbe probe_;
+    Tolerances tolerances_;
     Violation violation_;
     Line line_;
     Recorder recorder_;
     stopping::Policy policy_;
-    Tolerances tolerances_;
     stopping::Measures measures_{};
     std::vector<Real> u_;
     const stopping::Report *report_ = nullptr;
@@ -145,21 +145,21 @@ Engine::Engine(Form &form,
              form.counts(),
              blocks_.size(),
              timing),
-      violation_(form, Tolerances(lookup)), line_(form,
-                                                  blocks_,
-                                                  violation_,
-                                                  {values_, iterate_, direction_, residuals_},
-                                                  {*roles_.kkt, *roles_.step},
-                                                  timing),
-      recorder_(form, blocks_), policy_(registry, lookup), tolerances_(lookup),
-      u_(to_size(blocks_.size()))
+      tolerances_(lookup), violation_(form, tolerances_),
+      line_(form,
+            blocks_,
+            violation_,
+            {values_, iterate_, direction_, residuals_},
+            {*roles_.kkt, *roles_.step},
+            timing),
+      recorder_(form, blocks_), policy_(registry, lookup), u_(to_size(blocks_.size()))
 {
     roles_.correction->prepare(roles_.solver->capabilities());
     roles_.hessian->prepare(form_);
     roles_.kkt->prepare(form_, blocks_, *roles_.solver, timing_);
     roles_.barrier->prepare(blocks_);
     roles_.step->prepare(blocks_);
-    const Band band = Tolerances(lookup).complementarity();
+    const Band band = tolerances_.complementarity();
     if (blocks_.size() > 0 && stopping::exact(band))
     {
         warn(timing_.stream,

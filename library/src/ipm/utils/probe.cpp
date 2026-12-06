@@ -88,13 +88,16 @@ const Iterate &NewtonProbe::direction(Real requested)
     }
     if (!first_.ready)
     {
-        return solved(first_, mu).direction;
+        solve(first_, mu);
+        return first_.direction;
     }
     if (!second_.ready)
     {
-        return solved(second_, mu).direction;
+        solve(second_, mu);
+        return second_.direction;
     }
-    return combined(mu).direction;
+    combine(mu);
+    return combined_.direction;
 }
 
 Lengths NewtonProbe::lengths(const Iterate &direction, Real fraction)
@@ -102,7 +105,7 @@ Lengths NewtonProbe::lengths(const Iterate &direction, Real fraction)
     return methods_.step.reach(origin_.iterate, direction, fraction, timing_);
 }
 
-NewtonProbe::Sample &NewtonProbe::solved(Sample &sample, Real mu)
+void NewtonProbe::solve(Sample &sample, Real mu)
 {
     const Newton newton = methods_.kkt.solve(origin_.residuals, mu, sample.direction, timing_);
     if (!newton.refinement)
@@ -111,10 +114,9 @@ NewtonProbe::Sample &NewtonProbe::solved(Sample &sample, Real mu)
     }
     sample.mu = mu;
     sample.ready = true;
-    return sample;
 }
 
-NewtonProbe::Sample &NewtonProbe::combined(Real mu)
+void NewtonProbe::combine(Real mu)
 {
     const Real t = (mu - first_.mu) / (second_.mu - first_.mu);
     blend(first_.direction, second_.direction, t, combined_.direction);
@@ -122,14 +124,13 @@ NewtonProbe::Sample &NewtonProbe::combined(Real mu)
     combined_.ready = true;
     if (!all_finite(combined_.direction))
     {
-        return combined_;
+        return;
     }
     const Newton newton = methods_.kkt.refine(origin_.residuals, mu, combined_.direction, timing_);
     if (!newton.refinement)
     {
         spoil(combined_.direction);
     }
-    return combined_;
 }
 
 }

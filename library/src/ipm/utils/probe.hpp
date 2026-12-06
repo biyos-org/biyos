@@ -37,8 +37,8 @@ class NewtonProbe final : public Probe
         bool holds(Real at) const noexcept;
     };
 
-    Sample &solved(Sample &sample, Real mu);
-    Sample &combined(Real mu);
+    void solve(Sample &sample, Real mu);
+    void combine(Real mu);
 
     Methods methods_;
     Origin origin_;
