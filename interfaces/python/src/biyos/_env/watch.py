@@ -31,7 +31,8 @@ def watched(
             for fd in previous:
                 signal.set_wakeup_fd(fd)
         finally:
-            writer.shutdown(socket.SHUT_WR)
+            with suppress(OSError):
+                writer.shutdown(socket.SHUT_WR)
             try:
                 watcher.join()
             finally:
