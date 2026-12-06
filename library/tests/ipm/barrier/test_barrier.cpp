@@ -74,6 +74,16 @@ class Gauge final : public Barrier
     }
 };
 
+class Halving final : public Barrier
+{
+  public:
+    Real start() const noexcept override { return 1.0; }
+
+  private:
+    Real do_update(Real mu, const Subproblem &, Probe &) noexcept override { return mu; }
+    Real do_restored(Real mu) noexcept override { return mu / 2.0; }
+};
+
 class BarrierTest : public testing::Test
 {
   protected:
@@ -81,6 +91,7 @@ class BarrierTest : public testing::Test
     {
         barrier.prepare(blocks);
         gauge.prepare(blocks);
+        halving.prepare(blocks);
     }
 
     Subproblem subproblem(Real infeasibility)
@@ -122,6 +133,7 @@ class BarrierTest : public testing::Test
     Real threshold = kThreshold;
     Monotone barrier;
     Gauge gauge;
+    Halving halving;
     Tally probe;
 };
 
@@ -254,4 +266,12 @@ TEST_F(BarrierTest, Events)
     expect_kept(barrier.restored(0.02), 0.02);
     EXPECT_DOUBLE_EQ(updated(0.02, Monotone::kAccuracy * 0.02), 0.002828427124746191);
     EXPECT_EQ(probe.calls(), 0);
+}
+
+TEST_F(BarrierTest, Restored)
+{
+    const Shift restored = halving.restored(0.02);
+    EXPECT_EQ(restored.mu, 0.01);
+    EXPECT_TRUE(restored.changed);
+    expect_kept(halving.accepted(0.02), 0.02);
 }

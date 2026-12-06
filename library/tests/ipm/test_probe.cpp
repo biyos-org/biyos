@@ -68,6 +68,8 @@ constexpr Real kLoose = 1e-12;
 constexpr Real kFirst = 0.1;
 constexpr Real kSecond = 0.01;
 constexpr Real kFar = 1.0;
+constexpr Real kHalf = 0.5;
+constexpr Real kLong = 1e3;
 
 Quadratic sample()
 {
@@ -224,9 +226,11 @@ TEST_F(ProbeTest, Cleared)
     NewtonProbe probe = probe_of(*kkt, timed);
     probe.direction(kFirst);
     probe.direction(kSecond);
-    probe.clear();
     probe.direction(kFar);
-    EXPECT_EQ(spans(timed, TimingTree::kNone), (Spans{{"solve", 3}}));
+    probe.clear();
+    probe.direction(kSecond);
+    probe.direction(kFar);
+    EXPECT_EQ(spans(timed, TimingTree::kNone), (Spans{{"solve", 4}, {"refine", 1}}));
 }
 
 TEST_F(ProbeTest, Zero)
@@ -262,4 +266,25 @@ TEST_F(ProbeTest, Lengths)
     const Lengths expected = step.lengths(iterate, direction, kSecond, timing);
     EXPECT_DOUBLE_EQ(found.primal, expected.primal);
     EXPECT_DOUBLE_EQ(found.dual, expected.dual);
+}
+
+TEST_F(ProbeTest, Fraction)
+{
+    const std::unique_ptr<Augmented> kkt = factored(settings);
+    TimingTree timed;
+    NewtonProbe probe = probe_of(*kkt, timed);
+    Iterate direction = probe.direction(kFirst);
+    for (Reals *part : {&direction.x, &direction.s, &direction.lambda, &direction.w})
+    {
+        for (Real &value : *part)
+        {
+            value *= kLong;
+        }
+    }
+    const Lengths full = probe.lengths(direction, Boundary::kFraction);
+    const Lengths half = probe.lengths(direction, kHalf);
+    ASSERT_LT(full.primal, 1.0);
+    ASSERT_LT(full.dual, 1.0);
+    EXPECT_NEAR(half.primal, full.primal * kHalf / Boundary::kFraction, kLoose);
+    EXPECT_NEAR(half.dual, full.dual * kHalf / Boundary::kFraction, kLoose);
 }
