@@ -66,7 +66,7 @@ since 0.1.0
 
 type BIYOS_result
 summary The result of a solve.
-note It holds the termination, the result statuses, the claim, the objective value, the primal point and the multipliers. It never changes, keeps the environment of its model and outlives the model ([Solving](#sec-capi-result)).
+note It holds the termination, the result statuses, the claim, the objective value, the primal point, the multipliers and the report of the stopping tests. It never changes, keeps the environment of its model and outlives the model ([Solving](#sec-capi-result)).
 see BIYOS_solve BIYOS_freeres
 since 0.1.0
 
@@ -3015,6 +3015,18 @@ since 0.1.0
 group result Solving
 text `BIYOS_solve` solves a model and makes a result, which holds what the solve found and what it claims. A result never changes. It keeps the environment of its model, which cannot be freed while the result lives, and outlives the model: a change to the model or its free leaves the result as it was. A call on a result keeps its error on that environment, in an error record that names no model, and fails with `BIYOS_ERR_BUSY` when it would overlap a call that changes the environment.
 text The status readers cannot fail: a null result gives `BIYOS_TRM_NONE`, `BIYOS_RES_NONE` or `BIYOS_CLM_NONE`. Multipliers take one sign rule for either sense: with `s` 1 for a minimisation and -1 for a maximisation, the gradient of `s` times the objective equals the transposed Jacobian of the rows times the row multipliers, plus the bound multipliers. A multiplier is positive when its lower bound binds and negative when its upper bound does.
+text The report lists the stopping tests of the preset the solve ran (option `stopping`), in its order, each with a kind, a verdict and its numbers. `BIYOS_TRM_LOCAL` means every convergence test held. A convergence test is decided again at the returned point, on the model as given, with its bounds and the tolerances its variables and constraints hold, so its verdict is never that of a relaxed or scaled form. A limit test keeps the verdict of the solve's last check. An unchecked test never counts as held.
+
+table Test kinds
+value BIYOS_TESTKND_CONV A convergence test. A solution is claimed only when every one holds.
+value BIYOS_TESTKND_LIM A limit test, such as the iteration limit. One that holds stops the solve, which then claims nothing unless every convergence test held as well.
+since 0.1.0
+
+table Verdicts
+value BIYOS_VRD_HELD The test held: a convergence test met its tolerance, or a limit was reached.
+value BIYOS_VRD_FAILED The test was checked and did not hold.
+value BIYOS_VRD_UNCHECKED The test was not checked, and its numbers are NaN.
+since 0.1.0
 
 function BIYOS_solve
 summary Solve a model.
@@ -3114,6 +3126,44 @@ return `BIYOS_OK` once `val` is written.
 error BIYOS_ERR_BADARG `n` or `beg` is negative, `end` is less than `beg`, an index is not that of a variable of the model solved, the range ends past its last variable, or `val` is null while there are entries.
 note One multiplier covers both bounds of a variable. The sign follows the rule of [Solving](#sec-capi-result): positive when the lower bound binds, negative when the upper does.
 see BIYOS_getresconsp
+since 0.1.0
+
+function BIYOS_getnrestest
+summary Give the number of stopping tests in the report of a result.
+param res in The result.
+return The number of tests; 0 for a null result.
+see BIYOS_getrestest
+since 0.1.0
+
+function BIYOS_getrestest
+summary Read a stopping test of the report of a result.
+param res in The result.
+param idx in The index of the test, from 0 to `BIYOS_getnrestest(res) - 1`.
+param knd out Receives its kind, a `BIYOS_TESTKND_` value; skipped when null.
+param vrd out Receives its verdict, a `BIYOS_VRD_` value; skipped when null.
+param val out Receives the value the test measured; skipped when null.
+param scale out Receives the scale its relative tolerance applies to; skipped when null.
+param atol out Receives its absolute tolerance; skipped when null.
+param rtol out Receives its relative tolerance; skipped when null.
+return `BIYOS_OK` once the outputs are written.
+error BIYOS_ERR_BADARG `idx` is not that of a test of the result, with a message such as `invalid argument: test 5: unknown`.
+note `feasibility` holds when every variable and every constraint is off its bounds by at most the larger of its `atol` and its `rtol` times `max(1, |b|)`, `b` the bound it misses. Its numbers are those of the one off by the most, among those that fail when one does: `val` is how far it is off, `scale` is `max(1, |b|)`, and `atol` and `rtol` are its own tolerances or else `feastol_abs` and `feastol_rel`.
+note `stationarity` and `complementarity` hold when `val` is at most the smaller of `atol` and `rtol` times `scale`, and `scale` grows with the size of the multipliers, never below 1. For `stationarity`, `val` is the largest entry of the gradient of the Lagrangian, `scale` is never below the largest entry of the objective's gradient either, and the tolerances are `stattol_abs` and `stattol_rel`. For `complementarity`, `val` is the largest product of a multiplier and the distance to its bound, over the bounds of the variables and the inequality constraints, and the tolerances are `compltol_abs` and `compltol_rel`.
+note `iterations` holds when the solve ran `maxiter` iterations, and `val` is the number it ran. `deadline` holds when the wall time limit was reached or `BIYOS_interrupt` stopped the solve, and has no numbers. A number a test does not have is NaN.
+see BIYOS_getrestestname
+since 0.1.0
+
+function BIYOS_getrestestname
+summary Read the name of a stopping test of the report of a result.
+param res in The result.
+param idx in The index of the test.
+param cap in The size of `buf` in bytes.
+param buf out Receives the name; may be null when `cap` is 0.
+param len out Receives the length of the whole name in bytes, without the NUL, whether it fits or not.
+return `BIYOS_OK`. The name fits when `*len` is less than `cap`.
+error BIYOS_ERR_BADARG `idx` is not that of a test of the result, `len` is null, or `buf` is null while `cap` is not 0.
+note The names of the preset `nonconvex` are `feasibility`, `stationarity`, `complementarity`, `iterations` and `deadline`.
+see BIYOS_getrestest
 since 0.1.0
 
 group status Solve status

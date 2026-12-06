@@ -37,3 +37,22 @@ row multiplier -1.000
 ```
 
 Termination 102 is `BIYOS_TRM_LOCAL` and claim 1 is `BIYOS_CLM_LOCAL`: the point is a local optimum. The row multiplier is negative because the upper bound of the row binds. A multiplier is positive when its lower bound binds, for a minimisation and a maximisation alike. [Solving](#sec-capi-result) gives the rule and every reader.
+
+## Reading the report {#sec-solve-tests}
+
+A result also holds the report of its stopping tests: the tests the solve applied, each with a verdict.
+
+```{.c file="examples/code/c/solve.c" item="print_test print_tests"}
+```
+
+The program goes on to print:
+
+```text
+feasibility held
+stationarity held
+complementarity held
+iterations failed
+deadline failed
+```
+
+The first three are convergence tests, decided again at the returned point on the model as given. The solve claims a local solution because all three held. The last two are limits, and a limit holds when it was reached. `BIYOS_getrestest` also gives the value each test measured and the tolerances it was held to ([Solving](#sec-capi-result)).
