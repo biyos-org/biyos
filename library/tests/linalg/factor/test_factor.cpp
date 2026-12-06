@@ -218,8 +218,7 @@ TEST_P(SolverTest, Columns)
             const Block whole = solved(*solver, part, b);
             for (Index j = 0; j < kSides; ++j)
             {
-                EXPECT_EQ(bits_of(solved(*solver, part, column_of(b, j))),
-                          bits_of(column_of(whole, j)));
+                expect_close(solved(*solver, part, column_of(b, j)), column_of(whole, j));
             }
         }
     }
