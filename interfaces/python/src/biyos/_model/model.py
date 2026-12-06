@@ -8,9 +8,9 @@ from ctypes import (
     c_char_p,
     c_void_p,
     py_object,
-    sizeof,
 )
 from enum import IntEnum
+from functools import partial
 from math import isnan
 from os import PathLike, fspath
 from typing import (
@@ -100,6 +100,7 @@ from biyos._model.expression import (
 )
 from biyos._model.operators import Operator, node_values, postfix_values
 from biyos._model.postfix import Made, attached, expression_of, given
+from biyos._model.selection import Chosen, chosen
 
 
 class VariableKind(IntEnum):
@@ -221,7 +222,6 @@ class FileFormat(IntEnum):
     CBF = 5
 
 
-_INT_MAX = 2 ** (8 * sizeof(c_index) - 1) - 1
 _Block = TypeVar("_Block", bound=Block[View])
 _Argument = tuple[type[Block[View]], str, Any]
 _Column = type[c_integer | c_real] | type[Block[View]]
@@ -5983,19 +5983,10 @@ class Model:
         idx: Sequence[SupportsIndex] | Block[View],
         outputs: int = 0,
         word: str | None = None,
-    ) -> tuple[Callable[..., int], Index, object]:
+    ) -> Chosen:
         name = _WORDS[family] if word is None else word
-        span = span_of(self, family, name, sequence(name, idx))
-        if span is None:
-            n = len(idx)
-            indices = indices_of(self, family, name, idx, n)
-            return getattr(lib, f"{call}sp"), n, indices
-        start = integer(f"the start of {name}", span.start)
-        stop = integer(f"the stop of {name}", min(start + len(span), _INT_MAX))
-        function = getattr(lib, f"{call}rg")
-        if outputs > 0 and not self._inside(family, start, stop):
-            self._call(function, start, stop, *([None] * outputs))
-        return function, start, stop
+        ranged = partial(self._ranged, family, outputs) if outputs else None
+        return chosen(self, call, family, name, idx, ranged)
 
     def _selected(
         self,
@@ -6008,11 +5999,17 @@ class Model:
         rows = picked(self, family, _WORDS[family], idx)
         return one, n, self._chosen(call, family, rows, outputs)
 
-    def _inside(
-        self, family: type[Block[View]], start: Index, stop: Index
-    ) -> bool:
+    def _ranged(
+        self,
+        family: type[Block[View]],
+        outputs: int,
+        function: Callable[..., int],
+        start: Index,
+        stop: Index,
+    ) -> None:
         total: Index = getattr(self, f"getn{_WORDS[family]}")()
-        return 0 <= start <= stop <= total
+        if not 0 <= start <= stop <= total:
+            self._call(function, start, stop, *([None] * outputs))
 
     def _setname(
         self,

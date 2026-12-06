@@ -578,7 +578,7 @@ def _indefinite(noun: str) -> str:
 
 
 def _member(
-    model: "Model", family: type[Block[View]], name: str, view: View
+    model: "Model | None", family: type[Block[View]], name: str, view: View
 ) -> None:
     noun = _indefinite(family._element._noun)
     if not isinstance(view, family._element):
@@ -589,7 +589,10 @@ def _member(
 
 
 def index_of(
-    model: "Model", family: type[Block[View]], name: str, value: SupportsIndex
+    model: "Model | None",
+    family: type[Block[View]],
+    name: str,
+    value: SupportsIndex,
 ) -> Index:
     if isinstance(value, View):
         _member(model, family, name, value)
@@ -597,7 +600,10 @@ def index_of(
 
 
 def members_of(
-    model: "Model", family: type[Block[View]], name: str, block: Block[View]
+    model: "Model | None",
+    family: type[Block[View]],
+    name: str,
+    block: Block[View],
 ) -> Indices:
     if not isinstance(block, family):
         found = block._element._noun
