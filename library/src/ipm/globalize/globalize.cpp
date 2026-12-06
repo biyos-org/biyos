@@ -38,4 +38,10 @@ std::optional<Accepted> Globalization::accept(Trial &trial, Lengths lengths, Rea
     return do_accept(trial, lengths, mu);
 }
 
+void Globalization::reset()
+{
+    check_prepared(prepared_, "globalize", "reset");
+    do_reset();
+}
+
 }

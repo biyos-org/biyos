@@ -15,7 +15,7 @@ class Stationarity final : public StoppingTest
     Check check(const Record &record) const override;
 
   private:
-    Band band_;
+    Tolerances tolerances_;
 };
 
 }

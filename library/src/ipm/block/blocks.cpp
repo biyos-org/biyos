@@ -55,6 +55,16 @@ Duals Blocks::duals(std::span<const Real> w) const noexcept
     return orthant_->duals(slice(w, 0));
 }
 
+Index Blocks::degree() const noexcept
+{
+    Index sum = 0;
+    for (Index k = 0; k < count(); ++k)
+    {
+        sum += block(k).degree();
+    }
+    return sum;
+}
+
 void Blocks::select(std::span<const Real> x,
                     std::span<const Real> s,
                     std::span<Real> u) const noexcept
@@ -83,6 +93,22 @@ void Blocks::subtract_transposed(std::span<const Real> w,
     {
         ipm::subtract_transposed(block(k).selection(), slice(w, k), x, s);
     }
+}
+
+Real Blocks::complementarity(std::span<const Real> u, std::span<const Real> w) const noexcept
+{
+    Real sum = 0.0;
+    for (Index k = 0; k < count(); ++k)
+    {
+        sum += block(k).complementarity(slice(u, k), slice(w, k));
+    }
+    return sum;
+}
+
+Real Blocks::average(std::span<const Real> u, std::span<const Real> w) const noexcept
+{
+    const Index total = degree();
+    return total == 0 ? 0.0 : complementarity(u, w) / static_cast<Real>(total);
 }
 
 Real Blocks::barrier(std::span<const Real> u) const noexcept

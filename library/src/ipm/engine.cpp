@@ -21,6 +21,7 @@
 #include "ipm/start/start.hpp"
 #include "ipm/step/step.hpp"
 #include "ipm/utils/nonfinite.hpp"
+#include "ipm/utils/probe.hpp"
 #include "ipm/utils/progress.hpp"
 #include "ipm/utils/trial.hpp"
 #include "linalg/factor/factor.hpp"
@@ -42,9 +43,6 @@ namespace
 
 using linalg::LinearSolver;
 using stopping::Check;
-using stopping::check_of;
-using stopping::kComplementarity;
-using stopping::kStationarity;
 
 struct Roles
 {
@@ -100,11 +98,13 @@ class Engine
     bool next(Index iteration);
     bool decided(Index iteration);
     void check(Index iteration);
+    stopping::Measures measured(const stopping::Record &record) const;
     bool advanced();
     bool factored(std::span<const Real> hessian);
     void accept(bool singular, Delta delta);
     void note_shift(bool singular, Delta delta);
     void target();
+    void follow(Shift shift);
     bool take_step();
     void fail(const std::string &text);
     Outcome outcome(Index iterations);
@@ -118,10 +118,13 @@ class Engine
     Iterate iterate_;
     Iterate direction_;
     Residuals residuals_;
+    NewtonProbe probe_;
+    Tolerances tolerances_;
     Violation violation_;
     Line line_;
     Recorder recorder_;
     stopping::Policy policy_;
+    stopping::Measures measures_{};
     std::vector<Real> u_;
     const stopping::Report *report_ = nullptr;
     Progress progress_;
@@ -137,12 +140,18 @@ Engine::Engine(Form &form,
     : form_(form), deadline_(deadline), timing_(timing), roles_(roles_of(registry, lookup)),
       blocks_(form), values_(form.values()), iterate_(form.counts(), blocks_.size()),
       direction_(form.counts(), blocks_.size()), residuals_(form.counts(), blocks_.size()),
-      violation_(form, Tolerances(lookup)), line_(form,
-                                                  blocks_,
-                                                  violation_,
-                                                  {values_, iterate_, direction_, residuals_},
-                                                  {*roles_.kkt, *roles_.step},
-                                                  timing),
+      probe_({*roles_.kkt, *roles_.step},
+             {iterate_, residuals_},
+             form.counts(),
+             blocks_.size(),
+             timing),
+      tolerances_(lookup), violation_(form, tolerances_),
+      line_(form,
+            blocks_,
+            violation_,
+            {values_, iterate_, direction_, residuals_},
+            {*roles_.kkt, *roles_.step},
+            timing),
       recorder_(form, blocks_), policy_(registry, lookup), u_(to_size(blocks_.size()))
 {
     roles_.correction->prepare(roles_.solver->capabilities());
@@ -150,7 +159,7 @@ Engine::Engine(Form &form,
     roles_.kkt->prepare(form_, blocks_, *roles_.solver, timing_);
     roles_.barrier->prepare(blocks_);
     roles_.step->prepare(blocks_);
-    const Band band = Tolerances(lookup).complementarity();
+    const Band band = tolerances_.complementarity();
     if (blocks_.size() > 0 && stopping::exact(band))
     {
         warn(timing_.stream,
@@ -198,12 +207,19 @@ void Engine::check(Index iteration)
     record.iteration = iteration;
     record.deadline = &deadline_;
     report_ = &policy_.decide(record, timing_);
+    measures_ = measured(record);
     progress_.iteration = iteration;
     progress_.objective = values_.objective;
     progress_.primal = linalg::infinity_norm(residuals_.primal);
     progress_.theta = violation_.norm(residuals_.primal);
     progress_.dual = *record.stationarity;
     progress_.complementarity = *record.complementarity;
+}
+
+stopping::Measures Engine::measured(const stopping::Record &record) const
+{
+    const Timer timer(timing_.stream, timing_.tree, "ipm", "measures");
+    return stopping::measures(record, tolerances_);
 }
 
 bool Engine::advanced()
@@ -214,13 +230,14 @@ bool Engine::advanced()
         fail("the Hessian is not finite");
         return false;
     }
-    target();
     if (!factored(*hessian))
     {
         return false;
     }
-    const Newton newton = roles_.kkt->solve(residuals_, progress_.mu, direction_, timing_);
-    if (!newton.refinement || !all_finite(direction_))
+    probe_.clear();
+    target();
+    direction_ = probe_.direction(progress_.mu);
+    if (!all_finite(direction_))
     {
         fail("the Newton direction is not finite");
         return false;
@@ -230,6 +247,7 @@ bool Engine::advanced()
         fail("the line search found no acceptable step");
         return false;
     }
+    follow(roles_.barrier->accepted(progress_.mu));
     return true;
 }
 
@@ -281,8 +299,8 @@ void Engine::note_shift(bool singular, Delta delta)
 
 void Engine::target()
 {
-    const Check &stationarity = check_of(*report_, kStationarity);
-    const Check &complementarity = check_of(*report_, kComplementarity);
+    const Check &stationarity = measures_.stationarity;
+    const Check &complementarity = measures_.complementarity;
     blocks_.select(iterate_.x, iterate_.s, u_);
     const Subproblem subproblem{
         .u = u_,
@@ -290,7 +308,16 @@ void Engine::target()
         .infeasibility = (std::max)(stationarity.value / stationarity.scale, progress_.primal),
         .scale = complementarity.scale,
         .threshold = complementarity.threshold};
-    progress_.mu = roles_.barrier->update(progress_.mu, subproblem, timing_);
+    follow(roles_.barrier->update(progress_.mu, subproblem, probe_, timing_));
+}
+
+void Engine::follow(Shift shift)
+{
+    progress_.mu = shift.mu;
+    if (shift.changed)
+    {
+        roles_.globalization->reset();
+    }
 }
 
 bool Engine::take_step()

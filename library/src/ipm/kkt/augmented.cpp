@@ -279,17 +279,54 @@ std::optional<linalg::Refinement> Augmented::do_solve(const Residuals &residuals
     {
         return std::nullopt;
     }
+    return refined(solver, direction, timing);
+}
+
+std::optional<linalg::Refinement> Augmented::do_refine(const Residuals &residuals,
+                                                       Real mu,
+                                                       linalg::LinearSolver &solver,
+                                                       Iterate &direction,
+                                                       Timing timing)
+{
+    fill(residuals, mu);
+    load(direction);
+    if (!all_finite(rhs_.values()) || !all_finite(solution_.values()))
+    {
+        return std::nullopt;
+    }
+    return refined(solver, direction, timing);
+}
+
+linalg::Refinement Augmented::refined(linalg::LinearSolver &solver,
+                                      Iterate &direction,
+                                      Timing timing)
+{
     const Symmetric matrix(pattern_, values_);
     const linalg::Refinement refinement =
         refining_->refine(matrix, solver, rhs_, solution_, settings_, timing).front();
+    store(direction);
+    recover(direction);
+    return refinement;
+}
+
+void Augmented::load(const Iterate &direction)
+{
+    const std::span<Real> y = solution_.column(0);
+    const std::size_t n = direction.x.size();
+    const std::size_t ns = direction.s.size();
+    std::ranges::copy(direction.x, y.begin());
+    std::ranges::copy(direction.s, y.subspan(n).begin());
+    std::ranges::copy(direction.lambda, y.subspan(n + ns).begin());
+}
+
+void Augmented::store(Iterate &direction) const
+{
     const std::span<const Real> y = solution_.column(0);
     const std::size_t n = direction.x.size();
     const std::size_t ns = direction.s.size();
     std::ranges::copy(y.first(n), direction.x.begin());
     std::ranges::copy(y.subspan(n, ns), direction.s.begin());
     std::ranges::copy(y.subspan(n + ns), direction.lambda.begin());
-    recover(direction);
-    return refinement;
 }
 
 void Augmented::fill(const Residuals &residuals, Real mu)

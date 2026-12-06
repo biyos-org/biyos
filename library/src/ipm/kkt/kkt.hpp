@@ -49,6 +49,7 @@ class Kkt : public Brick
                   Timing timing);
     const linalg::Report &factor(Timing timing);
     Newton solve(const Residuals &residuals, Real mu, Iterate &direction, Timing timing);
+    Newton refine(const Residuals &residuals, Real mu, Iterate &direction, Timing timing);
     linalg::Inertia expected() const noexcept;
 
   private:
@@ -74,6 +75,11 @@ class Kkt : public Brick
                                                        linalg::LinearSolver &solver,
                                                        Iterate &direction,
                                                        Timing timing) = 0;
+    virtual std::optional<linalg::Refinement> do_refine(const Residuals &residuals,
+                                                        Real mu,
+                                                        linalg::LinearSolver &solver,
+                                                        Iterate &direction,
+                                                        Timing timing) = 0;
 
     linalg::LinearSolver *solver_ = nullptr;
     std::span<const Real> matrix_{};

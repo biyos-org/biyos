@@ -32,6 +32,7 @@ class Filter final : public Globalization
 
     void do_prepare(Index iterations) override;
     std::optional<Accepted> do_accept(Trial &trial, Lengths lengths, Real mu) override;
+    void do_reset() noexcept override;
 
     void start(const Measures &first) noexcept;
     Real shortest(const Reference &now) const noexcept;

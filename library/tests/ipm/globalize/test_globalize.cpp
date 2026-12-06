@@ -80,6 +80,7 @@ TEST(GlobalizationTest, Unprepared)
     Unguarded none;
     EXPECT_EQ(failure([&] { none.accept(trial, {}, 0.1, {env.stream(), tree}); }),
               "internal error: globalize: accept before prepare");
+    EXPECT_EQ(failure([&] { none.reset(); }), "internal error: globalize: reset before prepare");
 }
 
 TEST(GlobalizationTest, Names)

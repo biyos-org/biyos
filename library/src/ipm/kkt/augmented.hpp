@@ -50,10 +50,18 @@ class Augmented final : public Kkt
                                                linalg::LinearSolver &solver,
                                                Iterate &direction,
                                                Timing timing) override;
+    std::optional<linalg::Refinement> do_refine(const Residuals &residuals,
+                                                Real mu,
+                                                linalg::LinearSolver &solver,
+                                                Iterate &direction,
+                                                Timing timing) override;
 
     void scale(const Iterate &iterate);
     void fill(const Residuals &residuals, Real mu);
+    linalg::Refinement refined(linalg::LinearSolver &solver, Iterate &direction, Timing timing);
     void recover(Iterate &direction);
+    void load(const Iterate &direction);
+    void store(Iterate &direction) const;
     std::span<Real> sigma(Index block) noexcept;
 
     std::unique_ptr<linalg::Refining> refining_;

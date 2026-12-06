@@ -81,6 +81,13 @@ struct Check
     Real threshold;
 };
 
+struct Measures
+{
+    Check feasibility;
+    Check stationarity;
+    Check complementarity;
+};
+
 struct Report
 {
     TerminationStatus status = TerminationStatus::NotSolved;
@@ -101,6 +108,10 @@ bool exact(Band band) noexcept;
 Check unchecked(Kind kind) noexcept;
 Check scaled(Real value, Real scale, Band band) noexcept;
 Check scaled_by(Real value, Real floor, Multipliers multipliers, Band band) noexcept;
+Check feasibility_of(const Record &record, const Tolerances &tolerances) noexcept;
+Check stationarity_of(const Record &record, const Tolerances &tolerances) noexcept;
+Check complementarity_of(const Record &record, const Tolerances &tolerances) noexcept;
+Measures measures(const Record &record, const Tolerances &tolerances) noexcept;
 const Check &check_of(const Report &report, std::string_view name);
 Report merged(Report recheck, const Report &engine);
 

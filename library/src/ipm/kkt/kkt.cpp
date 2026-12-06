@@ -62,6 +62,14 @@ Newton Kkt::solve(const Residuals &residuals, Real mu, Iterate &direction, Timin
     return newton_;
 }
 
+Newton Kkt::refine(const Residuals &residuals, Real mu, Iterate &direction, Timing timing)
+{
+    const Timer timer(timing.stream, timing.tree, "ipm", "refine");
+    require(Stage::Factored, "refine", "factor");
+    newton_.refinement = do_refine(residuals, mu, *solver_, direction, timing);
+    return newton_;
+}
+
 void Kkt::require(Stage stage, std::string_view call, std::string_view after) const
 {
     check_prepared(solver_ != nullptr, "kkt", call);

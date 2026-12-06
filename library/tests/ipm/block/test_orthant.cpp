@@ -135,6 +135,17 @@ TEST_F(OrthantTest, Gaps)
     EXPECT_EQ(orthant.complementarity(u, w), 13.5);
 }
 
+TEST_F(OrthantTest, Centrality)
+{
+    const Reals u{0.5, 2.0, 4.0, 1.0};
+    const Reals w{2.0, 0.25, 3.0, 0.5};
+    EXPECT_EQ(orthant.centrality(u, w, 2.0), 0.25);
+    EXPECT_EQ(orthant.centrality(u, w, 0.5), 1.0);
+    EXPECT_EQ(orthant.centrality(Reals{}, Reals{}, 1.0), kInfinity);
+    const Reals nan{2.0, std::numeric_limits<Real>::quiet_NaN(), 3.0, 0.5};
+    EXPECT_TRUE(std::isnan(orthant.centrality(u, nan, 2.0)));
+}
+
 TEST_F(OrthantTest, Scale)
 {
     const Reals u{0.5, 2.0, 4.0, 1.0};

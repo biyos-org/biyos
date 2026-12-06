@@ -214,6 +214,7 @@ target_link_libraries(test_io PRIVATE biyos_internal)
 
 biyos_add_test(test_ipm
     ipm/barrier/test_barrier.cpp
+    ipm/block/test_blocks.cpp
     ipm/block/test_orthant.cpp
     ipm/correct/test_correct.cpp
     ipm/form/test_form.cpp
@@ -228,6 +229,7 @@ biyos_add_test(test_ipm
     ipm/test_bricks.cpp
     ipm/test_engine.cpp
     ipm/test_nonfinite.cpp
+    ipm/test_probe.cpp
     ipm/test_trial.cpp
     ipm/utils/quadratic.cpp)
 target_include_directories(test_ipm PRIVATE core/utils ipm/utils linalg/utils utils)

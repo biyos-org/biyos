@@ -1,0 +1,88 @@
+#include "core/env/env.hpp"
+#include "core/numbers.hpp"
+#include "core/numeric/limits.hpp"
+#include "core/options/lookup.hpp"
+#include "core/options/options.hpp"
+#include "core/timing/timer.hpp"
+#include "ipm/block/blocks.hpp"
+#include "ipm/form/form.hpp"
+#include "pair.hpp"
+#include "quadratic.hpp"
+
+#include <gtest/gtest.h>
+
+#include <memory>
+#include <vector>
+
+namespace
+{
+
+using biyos::Env;
+using biyos::Index;
+using biyos::kInfinity;
+using biyos::Lookup;
+using biyos::Options;
+using biyos::Real;
+using biyos::Timing;
+using biyos::TimingTree;
+using biyos::ipm::Blocks;
+using biyos::ipm::Form;
+using biyos::test::Bound;
+using biyos::test::Pair;
+using biyos::test::Quadratic;
+
+using Reals = std::vector<Real>;
+
+Quadratic boxed(Real lower, Real upper)
+{
+    const std::vector<Bound> variables{{.lower = lower, .upper = upper}};
+    return {{.linear = {0.0}, .quadratic = {}}, variables, {}};
+}
+
+class BlocksTest : public testing::Test
+{
+  protected:
+    Form built(Quadratic &problem) { return Form::build(problem, Lookup(options), timing); }
+
+    Env env;
+    Options options{env};
+    TimingTree tree;
+    Timing timing{env.stream(), tree};
+};
+
+}
+
+TEST_F(BlocksTest, Orthant)
+{
+    Quadratic problem = boxed(0.0, 1.0);
+    const Form form = built(problem);
+    const Blocks blocks(form);
+    const Reals u{0.5, 2.0};
+    const Reals w{2.0, 0.25};
+    EXPECT_EQ(blocks.degree(), 2);
+    EXPECT_EQ(blocks.complementarity(u, w), 1.5);
+    EXPECT_EQ(blocks.average(u, w), 0.75);
+}
+
+TEST_F(BlocksTest, Sums)
+{
+    Quadratic problem = boxed(0.0, 1.0);
+    const Form form = built(problem);
+    Blocks blocks(form);
+    blocks.add(std::make_unique<Pair>(std::vector<Index>{0, 0}, Reals{1.0, 1.0}));
+    const Reals u{0.5, 2.0, 3.0, 1.0};
+    const Reals w{2.0, 0.25, 1.0, 2.0};
+    EXPECT_EQ(blocks.degree(), 4);
+    EXPECT_EQ(blocks.complementarity(u, w), 6.5);
+    EXPECT_EQ(blocks.average(u, w), 1.625);
+}
+
+TEST_F(BlocksTest, Empty)
+{
+    Quadratic problem = boxed(-kInfinity, kInfinity);
+    const Form form = built(problem);
+    const Blocks blocks(form);
+    EXPECT_EQ(blocks.degree(), 0);
+    EXPECT_EQ(blocks.complementarity(Reals{}, Reals{}), 0.0);
+    EXPECT_EQ(blocks.average(Reals{}, Reals{}), 0.0);
+}

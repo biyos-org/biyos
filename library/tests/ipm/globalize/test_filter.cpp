@@ -335,6 +335,23 @@ TEST_F(FilterTest, Prepare)
     EXPECT_TRUE(filter.corners().empty());
 }
 
+TEST_F(FilterTest, Reset)
+{
+    const Measures now{.theta = 2.0, .objective = 0.0, .barrier = 0.0};
+    ASSERT_TRUE(
+        accept(now, kRising, {{.theta = 0.5, .objective = 10.0, .barrier = 0.0}}).has_value());
+    expect_corners(filter, {now});
+    filter.reset();
+    EXPECT_TRUE(filter.corners().empty());
+    const Measures above{.theta = 100.0, .objective = 0.0, .barrier = 0.0};
+    const Measures ceiling{.theta = 2e4, .objective = -1e6, .barrier = 0.0};
+    EXPECT_FALSE(accept(above, kRising, {ceiling}).has_value());
+    Filter fresh;
+    fresh.prepare(10);
+    Scripted trial(above, kRising, {ceiling});
+    EXPECT_TRUE(fresh.accept(trial, kLengths, kMu, timing).has_value());
+}
+
 TEST_F(FilterTest, Nonfinite)
 {
     const Measures now{.theta = 1.0, .objective = 0.0, .barrier = 0.0};

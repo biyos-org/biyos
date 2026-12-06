@@ -5,6 +5,7 @@
 #include "core/env/status.hpp"
 #include "core/numbers.hpp"
 #include "core/numeric/finite.hpp"
+#include "core/numeric/limits.hpp"
 #include "core/numeric/tolerances.hpp"
 #include "core/options/lookup.hpp"
 #include "core/options/options.hpp"
@@ -15,6 +16,7 @@
 #include <cmath>
 #include <cstddef>
 #include <limits>
+#include <optional>
 #include <span>
 #include <string>
 #include <string_view>
@@ -95,6 +97,84 @@ Real magnitude(std::span<const Real> values) noexcept
     return total;
 }
 
+constexpr Entry kEmpty{.value = 0.0, .lower = 0.0, .upper = 0.0, .own = {}};
+
+struct Pick
+{
+    const Entry *entry = nullptr;
+    bool failed = false;
+    Real violation = 0.0;
+};
+
+Real excess(Real from, Real to) noexcept
+{
+    return from > to ? from - to : 0.0;
+}
+
+Real violation_of(const Entry &entry) noexcept
+{
+    if (std::isnan(entry.value))
+    {
+        return std::numeric_limits<Real>::quiet_NaN();
+    }
+    return (std::max)(excess(entry.lower, entry.value), excess(entry.value, entry.upper));
+}
+
+Real bound_of(const Entry &entry) noexcept
+{
+    const bool upper = excess(entry.value, entry.upper) > excess(entry.lower, entry.value);
+    return upper ? entry.upper : entry.lower;
+}
+
+Real severity(Real violation) noexcept
+{
+    return std::isnan(violation) ? kInfinity : violation;
+}
+
+Pick judged(const Entry &entry, const Tolerances &tolerances) noexcept
+{
+    const bool held = tolerances.satisfies_lower(entry.value, entry.lower, entry.own) &&
+                      tolerances.satisfies_upper(entry.value, entry.upper, entry.own);
+    return {.entry = &entry, .failed = !held, .violation = violation_of(entry)};
+}
+
+Pick worst_of(const Record &record, const Tolerances &tolerances) noexcept
+{
+    Pick worst;
+    for (const std::span<const Entry> entries : {*record.bounds, *record.rows})
+    {
+        for (const Entry &entry : entries)
+        {
+            const Pick candidate = judged(entry, tolerances);
+            const bool first = worst.entry == nullptr;
+            const bool fails = candidate.failed && !worst.failed;
+            const bool larger = candidate.failed == worst.failed &&
+                                severity(candidate.violation) > severity(worst.violation);
+            if (first || fails || larger)
+            {
+                worst = candidate;
+            }
+        }
+    }
+    return worst;
+}
+
+Check reported(const Pick &pick, const Tolerances &tolerances) noexcept
+{
+    const Entry &entry = pick.entry == nullptr ? kEmpty : *pick.entry;
+    const Real bound = bound_of(entry);
+    const Band band = tolerances.feasibility(entry.own);
+    return {.name = {},
+            .kind = Kind::Convergence,
+            .verdict = pick.failed ? Verdict::Failed : Verdict::Held,
+            .status = TerminationStatus::NotSolved,
+            .value = pick.violation,
+            .scale = Tolerances::scale_of(bound),
+            .absolute = band.absolute,
+            .relative = band.relative,
+            .threshold = tolerances.allowance(bound, entry.own)};
+}
+
 }
 
 Check unchecked(Kind kind) noexcept
@@ -150,6 +230,47 @@ Check scaled_by(Real value, Real floor, Multipliers multipliers, Band band) noex
     return scaled(value,
                   (std::max)(floor, (std::max)(kMultiplierCap, mean) / kMultiplierCap),
                   band);
+}
+
+Check feasibility_of(const Record &record, const Tolerances &tolerances) noexcept
+{
+    if (!record.bounds || !record.rows)
+    {
+        return unchecked(Kind::Convergence);
+    }
+    return reported(worst_of(record, tolerances), tolerances);
+}
+
+Check stationarity_of(const Record &record, const Tolerances &tolerances) noexcept
+{
+    const Scales &scales = record.scales;
+    if (!record.stationarity || !scales.gradient || !scales.multipliers)
+    {
+        return unchecked(Kind::Convergence);
+    }
+    const Real gradient = (std::max)(1.0, *scales.gradient);
+    return scaled_by(*record.stationarity,
+                     gradient,
+                     *scales.multipliers,
+                     tolerances.stationarity());
+}
+
+Check complementarity_of(const Record &record, const Tolerances &tolerances) noexcept
+{
+    const std::optional<Multipliers> &multipliers = record.scales.multipliers;
+    if (!record.complementarity || !multipliers)
+    {
+        return unchecked(Kind::Convergence);
+    }
+    const Multipliers bounds{.rows = {}, .bounds = multipliers->bounds};
+    return scaled_by(*record.complementarity, 1.0, bounds, tolerances.complementarity());
+}
+
+Measures measures(const Record &record, const Tolerances &tolerances) noexcept
+{
+    return {.feasibility = feasibility_of(record, tolerances),
+            .stationarity = stationarity_of(record, tolerances),
+            .complementarity = complementarity_of(record, tolerances)};
 }
 
 const Check &check_of(const Report &report, std::string_view name)

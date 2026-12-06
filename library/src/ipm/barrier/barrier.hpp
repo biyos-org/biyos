@@ -5,6 +5,8 @@
 #include "core/options/options.hpp"
 #include "core/timing/timer.hpp"
 #include "ipm/block/blocks.hpp"
+#include "ipm/form/iterate.hpp"
+#include "ipm/step/step.hpp"
 
 #include <span>
 #include <string_view>
@@ -22,6 +24,24 @@ struct Subproblem
     Real threshold;
 };
 
+struct Shift
+{
+    Real mu;
+    bool changed;
+};
+
+class Probe
+{
+  public:
+    Probe() = default;
+    Probe(const Probe &) = delete;
+    Probe &operator=(const Probe &) = delete;
+    virtual ~Probe() = default;
+
+    virtual const Iterate &direction(Real mu) = 0;
+    virtual Lengths lengths(const Iterate &direction, Real fraction) = 0;
+};
+
 class Barrier : public Brick
 {
   public:
@@ -30,13 +50,17 @@ class Barrier : public Brick
 
     void prepare(const Blocks &blocks);
     virtual Real start() const noexcept = 0;
-    Real update(Real mu, const Subproblem &subproblem, Timing timing);
+    Shift update(Real mu, const Subproblem &subproblem, Probe &probe, Timing timing);
+    Shift accepted(Real mu);
+    Shift restored(Real mu);
 
   protected:
     Real error_of(const Subproblem &subproblem, Real mu) noexcept;
 
   private:
-    virtual Real do_update(Real mu, const Subproblem &subproblem) noexcept = 0;
+    virtual Real do_update(Real mu, const Subproblem &subproblem, Probe &probe) = 0;
+    virtual Real do_accepted(Real mu) noexcept;
+    virtual Real do_restored(Real mu) noexcept;
 
     const Blocks *blocks_ = nullptr;
     std::vector<Real> scratch_;
