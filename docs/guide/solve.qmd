@@ -55,4 +55,4 @@ iterations failed
 deadline failed
 ```
 
-The first three are convergence tests, decided again at the returned point on the model as given. The solve claims a local solution because all three held. The last two are limits, and a limit holds when it was reached. `BIYOS_getrestest` also gives the value each test measured and the tolerances it was held to ([Solving](#sec-capi-result)).
+The first three are convergence tests, decided again at the returned point on the model as given. The solve claims a local solution because all three held. The last two are limits, and a limit holds when it was reached. `BIYOS_getrestest` also gives the value each test measured and the threshold it was held to ([Solving](#sec-capi-result)).

@@ -33,6 +33,7 @@ struct Reading
     double scale = 0.0;
     double atol = 0.0;
     double rtol = 0.0;
+    double tol = 0.0;
 };
 
 struct Band
@@ -89,7 +90,8 @@ Reading test_of(const BIYOS_result *res, BIYOS_index idx)
                                                  &test.val,
                                                  &test.scale,
                                                  &test.atol,
-                                                 &test.rtol);
+                                                 &test.rtol,
+                                                 &test.tol);
     EXPECT_EQ(status, BIYOS_OK);
     return test;
 }
@@ -102,16 +104,6 @@ std::vector<Reading> tests_of(const BIYOS_result *res)
         tests.push_back(test_of(res, idx));
     }
     return tests;
-}
-
-double threshold(const Reading &test)
-{
-    const double relative = test.rtol * test.scale;
-    if (test.name == kFeasibility)
-    {
-        return (std::max)(test.atol, relative);
-    }
-    return (std::min)(test.atol, relative);
 }
 
 bool converges(const Reading &test)
@@ -167,7 +159,7 @@ TEST_F(ReadingTest, Local)
         if (converges(test))
         {
             EXPECT_EQ(test.vrd, BIYOS_VRD_HELD) << test.name;
-            EXPECT_LE(test.val, threshold(test)) << test.name;
+            EXPECT_LE(test.val, test.tol) << test.name;
         }
         else
         {
@@ -207,6 +199,7 @@ TEST_F(ReadingTest, Limit)
     const auto limit = std::ranges::find_if(tests, reached);
     ASSERT_NE(limit, tests.end());
     EXPECT_DOUBLE_EQ(limit->val, 1.0);
+    EXPECT_DOUBLE_EQ(limit->tol, 1.0);
     EXPECT_EQ(std::ranges::count_if(tests, reached), 1);
     const auto stationarity = named(tests, kStationarity);
     ASSERT_NE(stationarity, tests.end());
@@ -216,7 +209,7 @@ TEST_F(ReadingTest, Limit)
         if (converges(test))
         {
             const bool held = test.vrd == BIYOS_VRD_HELD;
-            EXPECT_EQ(held, test.val <= threshold(test)) << test.name;
+            EXPECT_EQ(held, test.val <= test.tol) << test.name;
         }
     }
     EXPECT_EQ(BIYOS_freeres(res), BIYOS_OK);
@@ -242,7 +235,7 @@ TEST_F(ReadingTest, Unread)
 {
     BIYOS_result *res = solved(model.get());
     const BIYOS_status status =
-        BIYOS_getrestest(res, 0, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr);
+        BIYOS_getrestest(res, 0, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr);
     EXPECT_EQ(status, BIYOS_OK);
     EXPECT_EQ(BIYOS_freeres(res), BIYOS_OK);
 }
@@ -255,10 +248,12 @@ TEST_F(ReadingTest, Arguments)
     BIYOS_int knd = 0;
     char buf[4] = {};
     size_t len = 0;
-    expect_refused(BIYOS_getrestest(res, n, &knd, nullptr, nullptr, nullptr, nullptr, nullptr),
-                   past);
-    expect_refused(BIYOS_getrestest(res, -1, &knd, nullptr, nullptr, nullptr, nullptr, nullptr),
-                   "test -1: unknown");
+    expect_refused(
+        BIYOS_getrestest(res, n, &knd, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr),
+        past);
+    expect_refused(
+        BIYOS_getrestest(res, -1, &knd, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr),
+        "test -1: unknown");
     expect_refused(BIYOS_getrestestname(res, n, 4, buf, &len), past);
     expect_refused(BIYOS_getrestestname(res, 0, 4, buf, nullptr), "argument 'len': is null");
     expect_refused(BIYOS_getrestestname(res, 0, 4, nullptr, &len), "argument 'buf': is null");
@@ -269,8 +264,9 @@ TEST_F(ReadingTest, Null)
 {
     size_t len = 0;
     EXPECT_EQ(BIYOS_getnrestest(nullptr), 0);
-    EXPECT_EQ(BIYOS_getrestest(nullptr, 0, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr),
-              BIYOS_ERR_BADARG);
+    EXPECT_EQ(
+        BIYOS_getrestest(nullptr, 0, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr),
+        BIYOS_ERR_BADARG);
     EXPECT_EQ(BIYOS_getrestestname(nullptr, 0, 0, nullptr, &len), BIYOS_ERR_BADARG);
 }
 

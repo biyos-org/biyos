@@ -43,7 +43,8 @@ void get_test(const Result &result,
               BIYOS_real *val,
               BIYOS_real *scale,
               BIYOS_real *atol,
-              BIYOS_real *rtol)
+              BIYOS_real *rtol,
+              BIYOS_real *tol)
 {
     const Check &check = test_of(result, idx);
     write_value(static_cast<BIYOS_int>(check.kind), knd);
@@ -52,6 +53,7 @@ void get_test(const Result &result,
     write_value(check.scale, scale);
     write_value(check.absolute, atol);
     write_value(check.relative, rtol);
+    write_value(check.threshold, tol);
 }
 
 void get_name(const Result &result, Index idx, std::size_t cap, char *buf, std::size_t *len)
@@ -73,9 +75,10 @@ BIYOS_status BIYOS_getrestest(const BIYOS_result *res,
                               BIYOS_real *val,
                               BIYOS_real *scale,
                               BIYOS_real *atol,
-                              BIYOS_real *rtol)
+                              BIYOS_real *rtol,
+                              BIYOS_real *tol)
 {
-    return guarded<get_test>(res, idx, knd, vrd, val, scale, atol, rtol);
+    return guarded<get_test>(res, idx, knd, vrd, val, scale, atol, rtol, tol);
 }
 
 BIYOS_status BIYOS_getrestestname(const BIYOS_result *res,

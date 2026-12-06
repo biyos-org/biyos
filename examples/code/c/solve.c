@@ -44,7 +44,7 @@ static int print_test(const BIYOS_result *res, BIYOS_index i)
     size_t len = 0;
     BIYOS_int vrd = 0;
     BIYOS_status status =
-        BIYOS_getrestest(res, i, NULL, &vrd, NULL, NULL, NULL, NULL);
+        BIYOS_getrestest(res, i, NULL, &vrd, NULL, NULL, NULL, NULL, NULL);
     if (status == BIYOS_OK)
     {
         status = BIYOS_getrestestname(res, i, sizeof name, name, &len);

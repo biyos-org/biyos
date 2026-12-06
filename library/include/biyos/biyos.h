@@ -1411,7 +1411,8 @@ BIYOS_API BIYOS_status BIYOS_getrestest(const BIYOS_result *res,
                                         BIYOS_real *val,
                                         BIYOS_real *scale,
                                         BIYOS_real *atol,
-                                        BIYOS_real *rtol);
+                                        BIYOS_real *rtol,
+                                        BIYOS_real *tol);
 BIYOS_API BIYOS_status BIYOS_getrestestname(const BIYOS_result *res,
                                             BIYOS_index idx,
                                             size_t cap,

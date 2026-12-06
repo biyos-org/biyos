@@ -668,10 +668,11 @@ static BIYOS_status read_report(const BIYOS_result *res)
     BIYOS_real scale = 0.0;
     BIYOS_real atol = 0.0;
     BIYOS_real rtol = 0.0;
+    BIYOS_real tol = 0.0;
     char name[32] = "";
     size_t len = 0;
     if (BIYOS_getnrestest(res) < 1 ||
-        BIYOS_getrestest(res, 0, &knd, &vrd, &val, &scale, &atol, &rtol) != BIYOS_OK ||
+        BIYOS_getrestest(res, 0, &knd, &vrd, &val, &scale, &atol, &rtol, &tol) != BIYOS_OK ||
         knd != BIYOS_TESTKND_CONV || vrd != BIYOS_VRD_HELD ||
         BIYOS_getrestestname(res, 0, sizeof name, name, &len) != BIYOS_OK || len != strlen(name))
     {

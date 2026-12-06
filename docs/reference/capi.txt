@@ -3145,11 +3145,13 @@ param val out Receives the value the test measured; skipped when null.
 param scale out Receives the scale its relative tolerance applies to; skipped when null.
 param atol out Receives its absolute tolerance; skipped when null.
 param rtol out Receives its relative tolerance; skipped when null.
+param tol out Receives its threshold; skipped when null.
 return `BIYOS_OK` once the outputs are written.
 error BIYOS_ERR_BADARG `idx` is not that of a test of the result, with a message such as `invalid argument: test 5: unknown`.
-note `feasibility` holds when every variable and every constraint is off its bounds by at most the larger of its `atol` and its `rtol` times `max(1, |b|)`, `b` the bound it misses. Its numbers are those of the one off by the most, among those that fail when one does: `val` is how far it is off, `scale` is `max(1, |b|)`, and `atol` and `rtol` are its own tolerances or else `feastol_abs` and `feastol_rel`.
-note `stationarity` and `complementarity` hold when `val` is at most the smaller of `atol` and `rtol` times `scale`, and `scale` grows with the size of the multipliers, never below 1. For `stationarity`, `val` is the largest entry of the gradient of the Lagrangian, `scale` is never below the largest entry of the objective's gradient either, and the tolerances are `stattol_abs` and `stattol_rel`. For `complementarity`, `val` is the largest product of a multiplier and the distance to its bound, over the bounds of the variables and the inequality constraints, and the tolerances are `compltol_abs` and `compltol_rel`.
-note `iterations` holds when the solve ran `maxiter` iterations, and `val` is the number it ran. `deadline` holds when the wall time limit was reached or `BIYOS_interrupt` stopped the solve, and has no numbers. A number a test does not have is NaN.
+note A convergence test holds when `val` is at most `tol`, which the test draws from `atol`, `rtol` and `scale`.
+note For `feasibility`, the numbers are those of the variable or constraint off its bounds by the most, among those that fail when one does: `val` is how far it is off, `scale` is `max(1, |b|)`, `b` the bound it misses, and `atol` and `rtol` are its own tolerances or else `feastol_abs` and `feastol_rel`.
+note For `stationarity`, `val` is the largest entry of the gradient of the Lagrangian, `scale` grows with the size of the multipliers and of the objective's gradient, never below 1, and the tolerances are `stattol_abs` and `stattol_rel`. For `complementarity`, `val` is the largest product of a multiplier and the distance to its bound, over the bounds of the variables and the inequality constraints, `scale` grows with the size of the multipliers, never below 1, and the tolerances are `compltol_abs` and `compltol_rel`.
+note `iterations` holds when the solve ran `maxiter` iterations: `val` is the number it ran and `tol` is `maxiter`. `deadline` holds when the wall time limit was reached or `BIYOS_interrupt` stopped the solve, and has no numbers. A number a test does not have is NaN.
 see BIYOS_getrestestname
 since 0.1.0
 
