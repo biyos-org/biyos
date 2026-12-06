@@ -353,7 +353,9 @@ add_library(biyos
     capi/records/constraints.cpp
     capi/records/indicators.cpp
     capi/records/objectives.cpp
-    capi/records/special_ordered_sets.cpp)
+    capi/records/special_ordered_sets.cpp
+    capi/solve/readers.cpp
+    capi/solve/solve.cpp)
 add_library(biyos::biyos ALIAS biyos)
 
 target_sources(biyos PUBLIC

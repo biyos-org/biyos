@@ -156,6 +156,7 @@ def _load() -> ctypes.CDLL:
     _declare_events(lib)
     _declare_model(lib)
     _declare_factors(lib)
+    _declare_results(lib)
     return lib
 
 
@@ -411,6 +412,16 @@ def _declare_factors(lib: ctypes.CDLL) -> None:
     table = POINTER(FactorTable)
     _declare(lib, "BIYOS_addenvldl", c_void_p, c_char_p, table, c_void_p)
     _declare(lib, "BIYOS_delenvldl", c_void_p, c_char_p)
+
+
+def _declare_results(lib: ctypes.CDLL) -> None:
+    _declare(lib, "BIYOS_solve", c_void_p, POINTER(c_void_p))
+    _declare(lib, "BIYOS_freeres", c_void_p)
+    for name in ("trm", "prim", "dual", "clm"):
+        _reader(lib, f"BIYOS_getres{name}", c_integer, c_void_p)
+    _declare(lib, "BIYOS_getresobj", c_void_p, _REALS)
+    for name in ("var", "con", "bnd"):
+        _declare_pair(lib, f"BIYOS_getres{name}", _REALS)
 
 
 lib = _load()

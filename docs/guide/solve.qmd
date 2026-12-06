@@ -1,0 +1,39 @@
+# Solving {#sec-solve}
+
+`BIYOS_solve` solves a model with the interior point method and returns a result. This chapter solves a small problem:
+
+$$
+\begin{aligned}
+\text{minimize}\quad & (x_0 - 1)^2 + (x_1 - 2)^2 \\
+\text{subject to}\quad & x_0 + x_1 \le 2, \quad x_0, x_1 \ge 0
+\end{aligned}
+$$
+
+Function 0 is the objective, expanded as $5 - 2x_0 - 4x_1 + x_0^2 + x_1^2$, and function 1 the row ([Building a model](#sec-model)):
+
+```{.c file="examples/code/c/solve.c" item="build"}
+```
+
+## Checking the outcome {#sec-solve-outcome}
+
+```{.c file="examples/code/c/solve.c" item="solve"}
+```
+
+`BIYOS_solve` returns `BIYOS_OK` whatever the outcome, since a limit reached or an infeasible model is an outcome, not a failed call. The termination says why the solve stopped and the claim what it proved, so check them before using the point ([Solve status](#sec-capi-status)). The program prints both, reads the point only when the claim is not `BIYOS_CLM_NONE`, and exits 0 for any outcome. A model the method cannot solve, such as one with an integer variable, fails with `BIYOS_ERR_UNSUPPORTED` and gives no result.
+
+A result never changes. It outlives its model and keeps its environment, so free it with `BIYOS_freeres` before the environment.
+
+## Reading the result {#sec-solve-read}
+
+```{.c file="examples/code/c/solve.c" item="report"}
+```
+
+The program prints:
+
+```text
+termination 102, claim 1
+objective 0.500 at (0.500, 1.500)
+row multiplier -1.000
+```
+
+Termination 102 is `BIYOS_TRM_LOCAL` and claim 1 is `BIYOS_CLM_LOCAL`: the point is a local optimum. The row multiplier is negative because the upper bound of the row binds. A multiplier is positive when its lower bound binds, for a minimisation and a maximisation alike. [Solving](#sec-capi-result) gives the rule and every reader.

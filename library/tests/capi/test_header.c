@@ -632,6 +632,55 @@ static BIYOS_status use_evaluation(BIYOS_env *env)
     return status;
 }
 
+static BIYOS_status read_result(const BIYOS_result *res)
+{
+    const BIYOS_index var = 0;
+    BIYOS_real obj = 1.0;
+    BIYOS_real x = 0.0;
+    BIYOS_real z = 1.0;
+    if (BIYOS_getrestrm(res) != BIYOS_TRM_LOCAL || BIYOS_getresprim(res) != BIYOS_RES_FEAS ||
+        BIYOS_getresdual(res) != BIYOS_RES_FEAS || BIYOS_getresclm(res) != BIYOS_CLM_LOCAL ||
+        BIYOS_getresobj(res, &obj) != BIYOS_OK || fabs(obj) > 1e-6 ||
+        BIYOS_getresvarsp(res, 1, &var, &x) != BIYOS_OK || fabs(x - 1.0) > 1e-6 ||
+        BIYOS_getresvarrg(res, 0, 1, &x) != BIYOS_OK ||
+        BIYOS_getresconsp(res, 0, NULL, NULL) != BIYOS_OK ||
+        BIYOS_getresconrg(res, 0, 0, NULL) != BIYOS_OK ||
+        BIYOS_getresbndsp(res, 1, &var, &z) != BIYOS_OK ||
+        BIYOS_getresbndrg(res, 0, 1, &z) != BIYOS_OK || fabs(z) > 1e-6)
+    {
+        return BIYOS_ERR_INTERNAL;
+    }
+    return BIYOS_OK;
+}
+
+static BIYOS_status use_results(BIYOS_env *env)
+{
+    BIYOS_model *model = NULL;
+    BIYOS_result *res = NULL;
+    const BIYOS_index fun = 0;
+    const BIYOS_index var = 0;
+    const BIYOS_real cst = 1.0;
+    const BIYOS_real lin = -2.0;
+    const BIYOS_real quad = 1.0;
+    BIYOS_status status = BIYOS_newmdl(env, &model);
+    if (status == BIYOS_OK && (BIYOS_addvar(model, 1, NULL, NULL, NULL, NULL) != BIYOS_OK ||
+                               BIYOS_addfun(model, 1, NULL) != BIYOS_OK ||
+                               BIYOS_addcstsp(model, 1, &fun, &cst) != BIYOS_OK ||
+                               BIYOS_addlinterm(model, 1, &fun, &var, &lin) != BIYOS_OK ||
+                               BIYOS_addquadterm(model, 1, &fun, &var, &var, &quad) != BIYOS_OK ||
+                               BIYOS_addobj(model, 1, &fun, NULL, NULL, NULL, NULL) != BIYOS_OK ||
+                               BIYOS_solve(model, &res) != BIYOS_OK))
+    {
+        status = BIYOS_ERR_INTERNAL;
+    }
+    if (BIYOS_freemdl(model) != BIYOS_OK || read_result(res) != BIYOS_OK ||
+        BIYOS_freeres(res) != BIYOS_OK || BIYOS_freeres(NULL) != BIYOS_OK)
+    {
+        status = BIYOS_ERR_INTERNAL;
+    }
+    return status;
+}
+
 static int matches(const char *found, const char *wanted)
 {
     return found != NULL && strcmp(found, wanted) == 0;
@@ -984,7 +1033,7 @@ int main(void)
     {
         status = BIYOS_ERR_INTERNAL;
     }
-    if (use_evaluation(env) != BIYOS_OK)
+    if (use_evaluation(env) != BIYOS_OK || use_results(env) != BIYOS_OK)
     {
         status = BIYOS_ERR_INTERNAL;
     }

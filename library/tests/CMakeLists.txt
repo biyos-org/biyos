@@ -361,6 +361,7 @@ biyos_add_test(test_capi
     capi/records/test_objectives.cpp
     capi/records/test_ranges.cpp
     capi/records/test_special_ordered_sets.cpp
+    capi/solve/test_solve.cpp
     capi/utils/sample.cpp
     capi/utils/tally_table.cpp
     linalg/factor/test_factor.cpp
