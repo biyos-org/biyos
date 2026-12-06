@@ -1,6 +1,7 @@
 #pragma once
 
 #include "core/bricks/brick.hpp"
+#include "core/numbers.hpp"
 #include "core/options/options.hpp"
 #include "ipm/kkt/kkt.hpp"
 #include "linalg/dense/inertia.hpp"
@@ -18,9 +19,18 @@ class Correction : public Brick
     static constexpr std::string_view kRole = "correct";
     static constexpr Option kOption = Option::IpmCorrect;
 
-    virtual Delta first() const noexcept = 0;
+    void prepare(const linalg::LinearSolver::Capabilities &capabilities);
+    bool accepts(const linalg::Report &report, const linalg::Inertia &expected) const noexcept;
+    static bool singular(const linalg::Report &report) noexcept;
+    virtual Delta first(Real mu) noexcept = 0;
     virtual std::optional<Delta> retry(const linalg::Report &report,
-                                       const linalg::Inertia &expected) noexcept = 0;
+                                       const linalg::Inertia &expected,
+                                       Real mu) noexcept = 0;
+
+  private:
+    virtual void do_prepare(const linalg::LinearSolver::Capabilities &) {}
+
+    bool blind_ = false;
 };
 
 }

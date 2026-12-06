@@ -5,8 +5,11 @@
 #include "core/options/lookup.hpp"
 #include "core/timing/timer.hpp"
 #include "environment.hpp"
+#include "failure.hpp"
 #include "ipm/block/blocks.hpp"
+#include "ipm/correct/correct.hpp"
 #include "ipm/correct/fixed.hpp"
+#include "ipm/correct/inertia.hpp"
 #include "ipm/form/form.hpp"
 #include "ipm/form/iterate.hpp"
 #include "ipm/kkt/augmented.hpp"
@@ -17,8 +20,11 @@
 
 #include <gtest/gtest.h>
 
+#include <cstddef>
 #include <memory>
+#include <optional>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace
@@ -33,21 +39,31 @@ using biyos::TimingTree;
 using biyos::to_size;
 using biyos::ipm::Augmented;
 using biyos::ipm::Blocks;
+using biyos::ipm::Correction;
+using biyos::ipm::Delta;
 using biyos::ipm::Fixed;
 using biyos::ipm::Form;
+using biyos::ipm::Inertial;
 using biyos::ipm::Iterate;
 using biyos::ipm::Values;
 using biyos::linalg::Inertia;
 using biyos::linalg::LinearSolver;
 using biyos::linalg::Refining;
+using biyos::linalg::Report;
 using biyos::test::Bound;
 using biyos::test::brick_name;
+using biyos::test::failure;
 using biyos::test::linalg_env;
 using biyos::test::Quadratic;
 using biyos::test::registered;
 using biyos::test::Row;
 
 using Reals = std::vector<Real>;
+using Deltas = std::vector<Delta>;
+
+constexpr Real kMu = 0.1;
+constexpr int kSearches = 60;
+const Inertia kExpected{.positive = 2, .negative = 1, .zero = 0};
 
 Quadratic curved(Real curvature)
 {
@@ -58,7 +74,7 @@ Quadratic curved(Real curvature)
     return {{.linear = {1.0, 0.0}, .quadratic = {curvature, 0.0, 0.0, curvature}}, variables, rows};
 }
 
-Quadratic deficient()
+Quadratic deficient(Real curvature)
 {
     const std::vector<Bound> variables{{.lower = 0.0, .upper = 2.0},
                                        {.lower = -kInfinity, .upper = kInfinity},
@@ -66,49 +82,90 @@ Quadratic deficient()
     const Row row{.function = {.linear = {1.0, 1.0, 0.0}, .quadratic = {}},
                   .bound = {.lower = 1.0, .upper = 1.0}};
     const std::vector<Row> rows{row, row};
-    const Reals quadratic{2.0, 0.0, 0.0, 0.0, 2.0, 0.0, 0.0, 0.0, 0.0};
+    const Reals quadratic{curvature, 0.0, 0.0, 0.0, curvature, 0.0, 0.0, 0.0, 0.0};
     return {{.linear = {1.0, 0.0, 0.0}, .quadratic = quadratic}, variables, rows};
+}
+
+class System
+{
+  public:
+    System(Quadratic &problem, Env &env, const Lookup &lookup, const std::string &solver);
+
+    const Report &factor(Delta delta);
+
+    TimingTree tree;
+    Timing timing;
+    Form form;
+    Blocks blocks;
+    Values values;
+    Iterate iterate;
+    Reals hessian;
+    std::unique_ptr<LinearSolver> solver;
+    Augmented kkt;
+};
+
+System::System(Quadratic &problem, Env &env, const Lookup &lookup, const std::string &name)
+    : timing{env.stream(), tree}, form(Form::build(problem, lookup, timing)), blocks(form),
+      values(form.values()), iterate(form.counts(), blocks.size()),
+      hessian(to_size(form.hessian_pattern().entries())),
+      solver(env.registry().make<LinearSolver>(name, lookup)),
+      kkt(env.registry().make<Refining>("classic", lookup), biyos::linalg::settings_of(lookup))
+{
+    iterate.x.assign(iterate.x.size(), 0.5);
+    iterate.w.assign(iterate.w.size(), 1.0);
+    form.evaluate(iterate.x, values, timing);
+    form.hessian(iterate.x, 1.0, Reals(iterate.lambda.size()), hessian, timing);
+    kkt.prepare(form, blocks, *solver, timing);
+}
+
+const Report &System::factor(Delta delta)
+{
+    return kkt.assemble(iterate, values, hessian, delta, timing);
 }
 
 class CorrectionTest : public testing::TestWithParam<std::string>
 {
   protected:
-    Inertia factored(Quadratic problem)
+    Deltas corrected(Correction &correction, Quadratic &&problem)
     {
-        TimingTree tree;
-        const Timing timing{env->stream(), tree};
-        Form form = Form::build(problem, lookup, timing);
-        const Blocks blocks(form);
-        Values values = form.values();
-        Iterate iterate(form.counts(), blocks.size());
-        iterate.x.assign(iterate.x.size(), 0.5);
-        iterate.w.assign(iterate.w.size(), 1.0);
-        form.evaluate(iterate.x, values, timing);
-        Reals hessian(to_size(form.hessian_pattern().entries()));
-        form.hessian(iterate.x, 1.0, Reals(iterate.lambda.size()), hessian, timing);
-        const std::unique_ptr<LinearSolver> solver =
-            env->registry().make<LinearSolver>(GetParam(), lookup);
-        Augmented kkt(env->registry().make<Refining>("classic", lookup),
-                      biyos::linalg::settings_of(lookup));
-        kkt.prepare(form, blocks, *solver, timing);
-        expected = kkt.expected();
-        report = kkt.assemble(iterate, values, hessian, fixed.first(), timing);
+        System system(problem, *env, lookup, GetParam());
+        correction.prepare(system.solver->capabilities());
+        expected = system.kkt.expected();
+        Deltas trials{correction.first(kMu)};
+        report = system.factor(trials.back());
+        while (!correction.accepts(report, expected))
+        {
+            const std::optional<Delta> retried = correction.retry(report, expected, kMu);
+            if (!retried)
+            {
+                break;
+            }
+            trials.push_back(*retried);
+            report = system.factor(*retried);
+        }
+        return trials;
+    }
+
+    Inertia factored(Quadratic &&problem)
+    {
+        corrected(fixed, std::move(problem));
         return report.inertia;
     }
 
     std::unique_ptr<Env> env = linalg_env();
     Lookup lookup{env->options()};
     Fixed fixed;
+    Inertial inertial;
     Inertia expected{};
-    biyos::linalg::Report report{};
+    Report report{};
 };
 
 }
 
 TEST_P(CorrectionTest, First)
 {
-    EXPECT_EQ(fixed.first().w, Fixed::kDelta);
-    EXPECT_EQ(fixed.first().c, Fixed::kDelta);
+    EXPECT_EQ(fixed.first(kMu).w, Fixed::kDelta);
+    EXPECT_EQ(fixed.first(kMu).c, Fixed::kDelta);
 }
 
 TEST_P(CorrectionTest, Convex)
@@ -119,7 +176,7 @@ TEST_P(CorrectionTest, Convex)
 
 TEST_P(CorrectionTest, Deficient)
 {
-    EXPECT_EQ(factored(deficient()), (Inertia{.positive = 3, .negative = 2, .zero = 0}));
+    EXPECT_EQ(factored(deficient(2.0)), (Inertia{.positive = 3, .negative = 2, .zero = 0}));
     EXPECT_EQ(report.inertia, expected);
 }
 
@@ -127,7 +184,180 @@ TEST_P(CorrectionTest, Nonconvex)
 {
     EXPECT_EQ(factored(curved(-6.0)), (Inertia{.positive = 1, .negative = 2, .zero = 0}));
     EXPECT_NE(report.inertia, expected);
-    EXPECT_FALSE(fixed.retry(report, expected).has_value());
+    EXPECT_FALSE(fixed.retry(report, expected, kMu).has_value());
+}
+
+TEST_P(CorrectionTest, Blind)
+{
+    fixed.prepare({});
+    report.claim = Report::Claim::Exact;
+    EXPECT_TRUE(fixed.accepts(report, kExpected));
+    report.claim = Report::Claim::None;
+    EXPECT_FALSE(fixed.accepts(report, kExpected));
+    report.claim = Report::Claim::Perturbed;
+    report.zeros = {0};
+    report.inertia.zero = 1;
+    EXPECT_FALSE(fixed.accepts(report, kExpected));
+}
+
+TEST_P(CorrectionTest, Judged)
+{
+    fixed.prepare(env->registry().make<LinearSolver>(GetParam(), lookup)->capabilities());
+    report.claim = Report::Claim::Exact;
+    EXPECT_FALSE(fixed.accepts(report, kExpected));
+    report.inertia = kExpected;
+    EXPECT_TRUE(fixed.accepts(report, kExpected));
+}
+
+TEST_P(CorrectionTest, Indefinite)
+{
+    const Deltas trials = corrected(inertial, curved(-6.0));
+    EXPECT_EQ(report.inertia, expected);
+    ASSERT_GE(trials.size(), 3U);
+    EXPECT_EQ(trials[0].w, 0.0);
+    EXPECT_EQ(trials[1].w, Inertial::kStart);
+    for (std::size_t k = 2; k < trials.size(); ++k)
+    {
+        EXPECT_DOUBLE_EQ(trials[k].w, Inertial::kFirstGrowth * trials[k - 1].w) << k;
+    }
+    for (const Delta &trial : trials)
+    {
+        EXPECT_EQ(trial.c, 0.0);
+    }
+}
+
+TEST_P(CorrectionTest, Unmodified)
+{
+    EXPECT_EQ(corrected(inertial, curved(2.0)).size(), 1U);
+    EXPECT_EQ(report.inertia, expected);
+}
+
+TEST_P(CorrectionTest, Singular)
+{
+    const Deltas trials = corrected(inertial, deficient(2.0));
+    EXPECT_EQ(report.inertia, expected);
+    ASSERT_EQ(trials.size(), 2U);
+    EXPECT_EQ(trials[1].w, Inertial::kStart);
+    EXPECT_DOUBLE_EQ(trials[1].c, Inertial::shift(kMu));
+}
+
+TEST_P(CorrectionTest, Shifted)
+{
+    const Deltas trials = corrected(inertial, deficient(-6.0));
+    EXPECT_EQ(report.inertia, expected);
+    ASSERT_GE(trials.size(), 3U);
+    for (std::size_t k = 1; k < trials.size(); ++k)
+    {
+        EXPECT_DOUBLE_EQ(trials[k].c, Inertial::shift(kMu)) << k;
+    }
+}
+
+TEST_P(CorrectionTest, Late)
+{
+    const Real shift = Inertial::shift(kMu);
+    inertial.first(kMu);
+    inertial.retry(report, expected, kMu);
+    const Delta plain = *inertial.retry(report, expected, kMu);
+    EXPECT_DOUBLE_EQ(plain.w, Inertial::kFirstGrowth * Inertial::kStart);
+    EXPECT_EQ(plain.c, 0.0);
+    report.zeros = {0};
+    const Delta shifted = *inertial.retry(report, expected, kMu);
+    EXPECT_EQ(shifted.w, plain.w);
+    EXPECT_DOUBLE_EQ(shifted.c, shift);
+    const Delta again = *inertial.retry(report, expected, kMu);
+    EXPECT_DOUBLE_EQ(again.w, Inertial::kFirstGrowth * shifted.w);
+    EXPECT_DOUBLE_EQ(again.c, shift);
+    report.zeros.clear();
+    const Delta grown = *inertial.retry(report, expected, kMu);
+    EXPECT_DOUBLE_EQ(grown.w, Inertial::kFirstGrowth * again.w);
+    EXPECT_DOUBLE_EQ(grown.c, shift);
+    inertial.first(kMu);
+    EXPECT_EQ(inertial.retry(report, expected, kMu)->c, 0.0);
+}
+
+TEST_P(CorrectionTest, Memory)
+{
+    const Real last = corrected(inertial, curved(-6.0)).back().w;
+    const Deltas trials = corrected(inertial, curved(-6.0));
+    ASSERT_GE(trials.size(), 2U);
+    EXPECT_DOUBLE_EQ(trials[1].w, Inertial::kShrink * last);
+    for (std::size_t k = 2; k < trials.size(); ++k)
+    {
+        EXPECT_DOUBLE_EQ(trials[k].w, Inertial::kGrowth * trials[k - 1].w) << k;
+    }
+    EXPECT_EQ(report.inertia, expected);
+}
+
+TEST_P(CorrectionTest, Regrown)
+{
+    const Real last = corrected(inertial, curved(-6.0)).back().w;
+    const Deltas trials = corrected(inertial, curved(-600.0));
+    ASSERT_GE(trials.size(), 3U);
+    EXPECT_DOUBLE_EQ(trials[1].w, Inertial::kShrink * last);
+    for (std::size_t k = 2; k < trials.size(); ++k)
+    {
+        EXPECT_DOUBLE_EQ(trials[k].w, Inertial::kGrowth * trials[k - 1].w) << k;
+    }
+    EXPECT_EQ(report.inertia, expected);
+}
+
+TEST_P(CorrectionTest, Kept)
+{
+    const Real last = corrected(inertial, curved(-6.0)).back().w;
+    EXPECT_EQ(corrected(inertial, curved(2.0)).size(), 1U);
+    EXPECT_DOUBLE_EQ(corrected(inertial, curved(-6.0))[1].w, Inertial::kShrink * last);
+}
+
+TEST_P(CorrectionTest, Floor)
+{
+    corrected(inertial, curved(-6.0));
+    for (int k = 0; k < kSearches; ++k)
+    {
+        inertial.first(kMu);
+        inertial.retry(report, expected, kMu);
+    }
+    inertial.first(kMu);
+    const std::optional<Delta> trial = inertial.retry(report, expected, kMu);
+    ASSERT_TRUE(trial.has_value());
+    EXPECT_EQ(trial->w, Inertial::kFloor);
+}
+
+TEST_P(CorrectionTest, Ceiling)
+{
+    inertial.first(kMu);
+    std::optional<Delta> trial = inertial.retry(report, expected, kMu);
+    Real last = 0.0;
+    while (trial)
+    {
+        EXPECT_LE(trial->w, Inertial::kCeiling);
+        last = trial->w;
+        trial = inertial.retry(report, expected, kMu);
+    }
+    EXPECT_GT(Inertial::kFirstGrowth * last, Inertial::kCeiling);
+    inertial.first(kMu);
+    EXPECT_EQ(inertial.retry(report, expected, kMu)->w, Inertial::kStart);
+}
+
+TEST_P(CorrectionTest, Constants)
+{
+    EXPECT_EQ(Inertial::kFloor, 1e-20);
+    EXPECT_EQ(Inertial::kStart, 1e-4);
+    EXPECT_EQ(Inertial::kCeiling, 1e40);
+    EXPECT_EQ(Inertial::kShift, 1e-8);
+    EXPECT_EQ(Inertial::kFirstGrowth, 100.0);
+    EXPECT_EQ(Inertial::kGrowth, 8.0);
+    EXPECT_EQ(Inertial::kShrink, 1.0 / 3.0);
+    EXPECT_EQ(Inertial::kShiftPower, 0.25);
+    EXPECT_DOUBLE_EQ(Inertial::shift(1e-4), 1e-9);
+}
+
+TEST_P(CorrectionTest, Unsupported)
+{
+    EXPECT_EQ(failure([this] { inertial.prepare({}); }),
+              "unsupported: option 'ipm_correct': inertia needs a linear solver that counts its "
+              "pivots exactly");
+    EXPECT_NO_THROW(
+        inertial.prepare(env->registry().make<LinearSolver>(GetParam(), lookup)->capabilities()));
 }
 
 INSTANTIATE_TEST_SUITE_P(Solvers,

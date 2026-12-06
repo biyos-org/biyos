@@ -20,6 +20,8 @@ struct Progress
     Real step = 0.0;
     Real zstep = 0.0;
     Real delta = 0.0;
+    Real deltac = 0.0;
+    Index factors = 0;
     Index trials = 0;
     Real theta = 0.0;
     Acceptance accept = Acceptance::None;
@@ -27,5 +29,6 @@ struct Progress
 
 void announce(Stream stream, const Progress &progress) noexcept;
 void warn(Stream stream, const std::string &text) noexcept;
+void inform(Stream stream, const std::string &text) noexcept;
 
 }

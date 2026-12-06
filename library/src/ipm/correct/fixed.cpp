@@ -9,12 +9,12 @@
 namespace biyos::ipm
 {
 
-Delta Fixed::first() const noexcept
+Delta Fixed::first(Real) noexcept
 {
     return {.w = kDelta, .c = kDelta};
 }
 
-std::optional<Delta> Fixed::retry(const linalg::Report &, const linalg::Inertia &) noexcept
+std::optional<Delta> Fixed::retry(const linalg::Report &, const linalg::Inertia &, Real) noexcept
 {
     return std::nullopt;
 }

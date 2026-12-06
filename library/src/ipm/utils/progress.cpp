@@ -25,6 +25,8 @@ void describe(Event &event, const Progress &progress)
                     {"step", text_of(progress.step)},
                     {"zstep", text_of(progress.zstep)},
                     {"delta", text_of(progress.delta)},
+                    {"deltac", text_of(progress.deltac)},
+                    {"factors", text_of(progress.factors)},
                     {"trials", text_of(progress.trials)},
                     {"theta", text_of(progress.theta)},
                     {"accept", std::string(name_of(progress.accept))}};
@@ -34,6 +36,12 @@ void describe(Event &event, const std::string &text)
 {
     event.module = "ipm";
     event.text = text;
+}
+
+void send(Stream stream, EventLevel level, const std::string &text) noexcept
+{
+    const auto fill = [&](Event &event) { describe(event, text); };
+    stream.emit(EventKind::Message, level, fill);
 }
 
 }
@@ -46,8 +54,12 @@ void announce(Stream stream, const Progress &progress) noexcept
 
 void warn(Stream stream, const std::string &text) noexcept
 {
-    const auto fill = [&](Event &event) { describe(event, text); };
-    stream.emit(EventKind::Message, EventLevel::Warning, fill);
+    send(stream, EventLevel::Warning, text);
+}
+
+void inform(Stream stream, const std::string &text) noexcept
+{
+    send(stream, EventLevel::Info, text);
 }
 
 }
