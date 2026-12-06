@@ -10,7 +10,7 @@ from functools import partial
 import pytest
 
 import biyos
-from biyos import EventKind, EventLevel, FileFormat
+from biyos import EventKind, EventLevel, FileFormat, Termination
 from biyos._capi import lib
 from samples import LP_MPS, written
 from spies import preceded
@@ -34,10 +34,11 @@ class Requests:
         self._changed = threading.Condition()
 
     def __call__(self, handle):
+        status = self._function(handle)
         with self._changed:
             self.handles.append(handle.value)
             self._changed.notify_all()
-        return self._function(handle)
+        return status
 
     def reach(self, count):
         with self._changed:
@@ -228,6 +229,18 @@ def readrepro(env, path):
             pass
 
 
+def solve(env, path):
+    model = biyos.Model.read(env, path, FileFormat.MPS)
+    with model, model.solve() as res:
+        return res.gettrm()
+
+
+def signalled(requests, event):
+    if not requests.handles:
+        signal.raise_signal(signal.SIGINT)
+        requests.reach(1)
+
+
 def test_signal(env, fifo, requests, sigint):
     with fed(fifo, requests, 1) as reached, pytest.raises(KeyboardInterrupt):
         read(env, fifo)
@@ -273,7 +286,15 @@ def test_restore(env, path, owner, monkeypatch):
     assert wakeup() == before
 
 
-@pytest.mark.parametrize("function", [read, write, readrepro])
+def test_solve(env, path, requests, caught):
+    hook = partial(signalled, requests)
+    env.addhook(hook, EventKind.ITERATION, EventLevel.INFO)
+    assert solve(env, path) == Termination.STOP
+    assert caught == [signal.SIGINT]
+    assert requests.handles == [env._handle.value]
+
+
+@pytest.mark.parametrize("function", [read, write, readrepro, solve])
 def test_hooks(env, path, function):
     seen = []
     env.addhook(partial(record, seen), EventKind.SPAN, EventLevel.DEBUG)

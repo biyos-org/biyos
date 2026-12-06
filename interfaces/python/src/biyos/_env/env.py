@@ -52,9 +52,12 @@ _GETTERS: dict[int, Callable[..., int]] = {
 }
 
 
-def _release(lock: threading.Lock, models: Handles, handle: c_void_p) -> int:
+def _release(
+    lock: threading.Lock, held: tuple[Handles, ...], handle: c_void_p
+) -> int:
     with lock:
-        models.release()
+        for handles in held:
+            handles.release()
         status: int = lib.BIYOS_freeenv(handle)
     return status
 
@@ -66,7 +69,8 @@ class Env:
     the environment's.
 
     The environment is closed by ``close``, on leaving a ``with`` block, or
-    when it is collected, and closing it closes the models still open on it.
+    when it is collected, and closing it closes the models and the results
+    still open on it.
 
     Raises
     ------
@@ -86,6 +90,8 @@ class Env:
         self._handle = handle
         self._lock = threading.Lock()
         self._models = Handles("BIYOS_freemdl")
+        self._results = Handles("BIYOS_freeres")
+        self._held = (self._models, self._results)
         self._owners: weakref.WeakValueDictionary[int, Model] = (
             weakref.WeakValueDictionary()
         )
@@ -110,22 +116,22 @@ class Env:
         self.__copy__()
 
     def close(self) -> None:
-        """Free the environment and every model made on it.
+        """Free the environment and every model and result made on it.
 
-        The models still open are closed first, so using one afterwards
-        raises ``ValueError``. Closing a freed environment does nothing.
-        Closed during a call on it or on one of its models, by a hook or
-        a finalizer, it reads as closed at once and is freed when the
+        The models and results still open are closed first, so using one
+        afterwards raises ``ValueError``. Closing a freed environment does
+        nothing. Closed during a call on it or on one of its models, by a
+        hook or a finalizer, it reads as closed at once and is freed when the
         outermost call returns. Such a deferred close never raises.
 
         Raises
         ------
         Error
-            When the free is refused because a model is still allocated, as
-            after an interrupted ``Model.close``. An exception raised by a hook
-            during the refusal is raised instead. The environment stays
-            allocated, and only a later ``close`` or its collection tries again;
-            a failed collection is silent.
+            When the free is refused because a model or a result is still
+            allocated, as after an interrupted ``Model.close``. An exception
+            raised by a hook during the refusal is raised instead. The
+            environment stays allocated, and only a later ``close`` or its
+            collection tries again; a failed collection is silent.
 
         See Also
         --------
@@ -380,16 +386,17 @@ class Env:
         calls stops neither. A ``KeyboardInterrupt`` raised in a hook makes the
         same request and is raised once the call returns.
 
-        A file call made from the main thread, ``Model.read``, ``write``,
-        ``readrepro`` or ``writerepro``, makes the same request when a SIGINT
-        such as Ctrl-C lands during it, and the signal's handler runs once
-        the call returns. Python's default handler raises
-        ``KeyboardInterrupt``. Under ``asyncio.run`` on Python 3.11 and
-        later, asyncio's own handler runs instead. The call stops early only
-        if it checks the request, and no reader or writer does yet, so it
-        runs to its end first. A call made from another thread gets no
-        request. During the call the package holds the signal wakeup file
-        descriptor, and it gives the previous one back after.
+        ``Model.solve`` and the file calls ``Model.read``, ``write``,
+        ``readrepro`` and ``writerepro``, made from the main thread, make the
+        same request when a SIGINT such as Ctrl-C lands during them, and the
+        signal's handler runs once the call returns. Python's default handler
+        raises ``KeyboardInterrupt``. Under ``asyncio.run`` on Python 3.11
+        and later, asyncio's own handler runs instead. A solve stops early
+        and its result reads ``Termination.STOP``. No reader or writer checks
+        the request yet, so a file call runs to its end first. A call made
+        from another thread gets no request. During the call the package
+        holds the signal wakeup file descriptor, and it gives the previous
+        one back after.
 
         Raises
         ------
@@ -480,7 +487,7 @@ class Env:
         return self._free.alive and not self._closing
 
     def _arm(self) -> None:
-        arguments = (self._lock, self._models, self._handle)
+        arguments = (self._lock, self._held, self._handle)
         self._free = weakref.finalize(self, _release, *arguments)
 
     def _settle(self) -> None:
@@ -492,7 +499,8 @@ class Env:
     def _drain(self) -> None:
         self._calls += 1
         try:
-            self._models.drain()
+            for handles in self._held:
+                handles.drain()
         finally:
             self._calls -= 1
 
@@ -500,7 +508,7 @@ class Env:
         self._pending = False
         if self._free.detach() is None:
             return _capi.OK
-        status = _release(self._lock, self._models, self._handle)
+        status = _release(self._lock, self._held, self._handle)
         if status == _capi.OK:
             self._hooks.clear()
             self._factors.clear()

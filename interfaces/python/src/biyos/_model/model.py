@@ -101,6 +101,7 @@ from biyos._model.expression import (
 from biyos._model.operators import Operator, node_values, postfix_values
 from biyos._model.postfix import Made, attached, expression_of, given
 from biyos._model.selection import Chosen, chosen
+from biyos._solve.result import Result, solved
 
 
 class VariableKind(IntEnum):
@@ -5859,6 +5860,40 @@ class Model(Held):
         """
         every = range(self.getnvar()) if col is None else col
         return self._pattern("hpat", Variables, every, "col")
+
+    def solve(self) -> Result:
+        """Solve the model.
+
+        The call evaluates the model, so it runs alone on it, and sends the
+        span ``solve`` from module ``solver`` with an iteration event per
+        iteration. An ``Env.interrupt`` stops it with ``Termination.STOP``.
+
+        Returns
+        -------
+        res
+            The result, whatever the outcome. Its termination, statuses and
+            claim tell the outcome.
+
+        Raises
+        ------
+        ValueError
+            When the model is closed.
+        Error
+            With ``code`` ``BIYOS_ERR_NOTSUP`` when the model holds a part
+            the method cannot solve, which the message names, such as an
+            integer variable. With ``BIYOS_ERR_CALLBACK`` when a callback
+            fails, as for ``evalf``. While the environment delivers an
+            event.
+
+        Notes
+        -----
+        Ctrl-C during the call is described in ``Env.interrupt``.
+
+        See Also
+        --------
+        BIYOS_solve
+        """
+        return solved(self, self._env._watched(lib.BIYOS_solve))
 
     def _compared(
         self,
