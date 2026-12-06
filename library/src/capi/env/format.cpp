@@ -2,27 +2,18 @@
 
 #include "capi/env/event.hpp"
 #include "capi/utils/firewall.hpp"
+#include "capi/utils/text.hpp"
 #include "core/events/format.hpp"
 
 #include <cstddef>
-#include <string>
 
 using biyos::format_json;
 using biyos::format_text;
 using biyos::capi::guard;
+using biyos::capi::write_text;
 
 namespace
 {
-
-void copy_line(const std::string &line, char *buffer, std::size_t capacity, std::size_t *needed)
-{
-    if (capacity > 0)
-    {
-        const std::size_t written = line.copy(buffer, capacity - 1);
-        buffer[written] = '\0';
-    }
-    *needed = line.size();
-}
 
 template <auto Formatter>
 BIYOS_status formatted(const BIYOS_event *event,
@@ -30,11 +21,11 @@ BIYOS_status formatted(const BIYOS_event *event,
                        std::size_t capacity,
                        std::size_t *needed) noexcept
 {
-    if (event == nullptr || needed == nullptr || (buffer == nullptr && capacity > 0))
+    if (event == nullptr)
     {
         return BIYOS_ERR_BADARG;
     }
-    return guard([&] { copy_line(Formatter(*event->core), buffer, capacity, needed); });
+    return guard([&] { write_text(Formatter(*event->core), capacity, buffer, needed); });
 }
 
 }

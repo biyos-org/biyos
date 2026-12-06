@@ -37,6 +37,38 @@ static int report(const BIYOS_result *res)
     return 1;
 }
 
+static int print_test(const BIYOS_result *res, BIYOS_index i)
+{
+    const char *verdict[] = {"unknown", "held", "failed", "unchecked"};
+    char name[32];
+    size_t len = 0;
+    BIYOS_int vrd = 0;
+    BIYOS_status status =
+        BIYOS_getrestest(res, i, NULL, &vrd, NULL, NULL, NULL, NULL, NULL);
+    if (status == BIYOS_OK)
+    {
+        status = BIYOS_getrestestname(res, i, sizeof name, name, &len);
+    }
+    if (status == BIYOS_OK)
+    {
+        int known = vrd >= BIYOS_VRD_HELD && vrd <= BIYOS_VRD_UNCHECKED;
+        printf("%s %s\n", name, verdict[known ? vrd : 0]);
+    }
+    return status == BIYOS_OK;
+}
+
+static int print_tests(const BIYOS_result *res)
+{
+    for (BIYOS_index i = 0; i < BIYOS_getnrestest(res); ++i)
+    {
+        if (!print_test(res, i))
+        {
+            return 0;
+        }
+    }
+    return 1;
+}
+
 static int solve(BIYOS_model *mdl)
 {
     BIYOS_result *res = NULL;
@@ -47,7 +79,7 @@ static int solve(BIYOS_model *mdl)
     BIYOS_int trm = BIYOS_getrestrm(res);
     BIYOS_int clm = BIYOS_getresclm(res);
     printf("termination %d, claim %d\n", (int)trm, (int)clm);
-    int read = clm == BIYOS_CLM_NONE || report(res);
+    int read = (clm == BIYOS_CLM_NONE || report(res)) && print_tests(res);
     BIYOS_freeres(res);
     return read;
 }

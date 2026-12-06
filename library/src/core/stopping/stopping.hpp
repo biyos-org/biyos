@@ -1,5 +1,6 @@
 #pragma once
 
+#include "biyos/biyos.h"
 #include "core/bricks/brick.hpp"
 #include "core/bricks/registry.hpp"
 #include "core/env/status.hpp"
@@ -56,15 +57,15 @@ struct Record
 
 enum class Kind
 {
-    Convergence,
-    Limit,
+    Convergence = BIYOS_TESTKND_CONV,
+    Limit = BIYOS_TESTKND_LIM,
 };
 
 enum class Verdict
 {
-    Held,
-    Failed,
-    Unchecked,
+    Held = BIYOS_VRD_HELD,
+    Failed = BIYOS_VRD_FAILED,
+    Unchecked = BIYOS_VRD_UNCHECKED,
 };
 
 struct Check

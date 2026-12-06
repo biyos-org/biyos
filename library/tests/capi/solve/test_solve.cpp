@@ -1,5 +1,6 @@
 #include "biyos/biyos.h"
 #include "handles.hpp"
+#include "solved.hpp"
 
 #include <gtest/gtest.h>
 
@@ -14,6 +15,7 @@ namespace
 using biyos::test::Env;
 using biyos::test::last_message;
 using biyos::test::Model;
+using biyos::test::solved;
 using Reals = std::vector<double>;
 using Indices = std::vector<BIYOS_index>;
 
@@ -73,14 +75,6 @@ void build(BIYOS_model *mdl, BIYOS_int kind = BIYOS_VARKND_CONT)
     add_variables(mdl, kind);
     add_functions(mdl);
     add_rows(mdl);
-}
-
-BIYOS_result *solved(BIYOS_model *mdl)
-{
-    BIYOS_result *res = nullptr;
-    EXPECT_EQ(BIYOS_solve(mdl, &res), BIYOS_OK);
-    EXPECT_NE(res, nullptr);
-    return res;
 }
 
 void expect_near(const Reals &found, const Reals &expected, const char *what)
