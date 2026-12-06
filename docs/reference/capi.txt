@@ -3244,7 +3244,7 @@ summary What a linear solver brick found when it factored a matrix.
 note `size` is `sizeof(BIYOS_ldlrep)` as biyos was built. New members are added at the end.
 note `clm` is a `BIYOS_LDLCLM_` value. biyos sets it to `BIYOS_LDLCLM_NONE` before the call, so a brick that leaves it claims nothing and the rest of the report is ignored.
 note `npos`, `nneg` and `nzero` count the positive, negative and zero pivots, and add up to `n` when the brick has the flag `BIYOS_LDLFLG_INRT`. Without it, only `nzero` is read.
-note `rank` is the rank of the factor, `perturbed` the number of pivots the brick changed to keep going and `delayed` the number it eliminated later than the analysis planned. Each lies between 0 and `n`.
+note `rank` is the rank of the factor, `npert` the number of pivots the brick changed to keep going and `ndelay` the number it eliminated later than the analysis planned. Each lies between 0 and `n`.
 note `zeroidx` has room for `n` rows. The brick writes the rows of its zero pivots in its first `nzero` entries, in any order, each once.
 note A report that breaks these rules fails the call with `BIYOS_ERR_BRICK`.
 see BIYOS_ldl
@@ -3260,8 +3260,8 @@ since 0.1.0
 
 table Linear solver claims
 value BIYOS_LDLCLM_NONE The factor proves nothing: the counts are not to be trusted.
-value BIYOS_LDLCLM_EXACT No pivot was changed: the factor is of the matrix given, and `perturbed` is 0.
-value BIYOS_LDLCLM_NEAR Some pivots were changed: the factor is of a nearby matrix, `perturbed` counting the changes.
+value BIYOS_LDLCLM_EXACT No pivot was changed: the factor is of the matrix given, and `npert` is 0.
+value BIYOS_LDLCLM_NEAR Some pivots were changed: the factor is of a nearby matrix, `npert` counting the changes.
 since 0.1.0
 
 function BIYOS_addenvldl

@@ -118,8 +118,8 @@ void factored(Wrapped &w, const BIYOS_real *val, BIYOS_ldlrep &rep)
     rep.nneg = report.inertia.negative;
     rep.nzero = report.inertia.zero;
     rep.rank = report.rank;
-    rep.perturbed = report.perturbed;
-    rep.delayed = report.delayed;
+    rep.npert = report.perturbed;
+    rep.ndelay = report.delayed;
     std::ranges::copy(report.zeros, rep.zeroidx);
 }
 

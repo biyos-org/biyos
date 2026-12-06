@@ -25,8 +25,8 @@ struct Script
                         .nneg = 0,
                         .nzero = 0,
                         .rank = 3,
-                        .perturbed = 0,
-                        .delayed = 0};
+                        .npert = 0,
+                        .ndelay = 0};
     std::vector<BIYOS_index> zeros;
     std::size_t seen = 0;
     std::vector<BIYOS_offset> counts;

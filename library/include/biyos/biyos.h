@@ -1438,8 +1438,8 @@ typedef struct BIYOS_ldlrep
     BIYOS_index nneg;
     BIYOS_index nzero;
     BIYOS_index rank;
-    BIYOS_index perturbed;
-    BIYOS_index delayed;
+    BIYOS_index npert;
+    BIYOS_index ndelay;
 } BIYOS_ldlrep;
 
 typedef struct BIYOS_ldl

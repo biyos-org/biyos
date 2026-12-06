@@ -79,8 +79,8 @@ class FactorRecord(ctypes.Structure):
         ("nneg", c_index),
         ("nzero", c_index),
         ("rank", c_index),
-        ("perturbed", c_index),
-        ("delayed", c_index),
+        ("npert", c_index),
+        ("ndelay", c_index),
     ]
 
 

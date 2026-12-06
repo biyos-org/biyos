@@ -51,8 +51,8 @@ class ReportTest : public testing::Test
                      .nneg = 1,
                      .nzero = 1,
                      .rank = 3,
-                     .perturbed = 4,
-                     .delayed = 1};
+                     .npert = 4,
+                     .ndelay = 1};
 };
 
 }

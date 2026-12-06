@@ -29,8 +29,8 @@ extern char report_npos[offsetof(BIYOS_ldlrep, npos) == 2 * sizeof(void *) + 4 ?
 extern char report_nneg[offsetof(BIYOS_ldlrep, nneg) == 2 * sizeof(void *) + 8 ? 1 : -1];
 extern char report_nzero[offsetof(BIYOS_ldlrep, nzero) == 2 * sizeof(void *) + 12 ? 1 : -1];
 extern char report_rank[offsetof(BIYOS_ldlrep, rank) == 2 * sizeof(void *) + 16 ? 1 : -1];
-extern char report_perturbed[offsetof(BIYOS_ldlrep, perturbed) == 2 * sizeof(void *) + 20 ? 1 : -1];
-extern char report_delayed[offsetof(BIYOS_ldlrep, delayed) == 2 * sizeof(void *) + 24 ? 1 : -1];
+extern char report_npert[offsetof(BIYOS_ldlrep, npert) == 2 * sizeof(void *) + 20 ? 1 : -1];
+extern char report_ndelay[offsetof(BIYOS_ldlrep, ndelay) == 2 * sizeof(void *) + 24 ? 1 : -1];
 extern char report_end[sizeof(BIYOS_ldlrep) == (2 * sizeof(void *) + 28 + sizeof(void *) - 1) /
                                                    sizeof(void *) * sizeof(void *)
                            ? 1
