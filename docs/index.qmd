@@ -56,7 +56,7 @@ Every function, type and constant of the C API, every option, every code and eve
 
 ## Where biyos stands {.unnumbered}
 
-biyos is at its start. It holds a model, checks every part of it, and evaluates expressions, their derivatives and their ranges. It solves nothing yet.
+biyos is at its start. It holds a model, checks every part of it, and evaluates expressions, their derivatives and their ranges. It solves a model of continuous variables, constraints and one objective by an interior point method, to a local solution ([Solving](#sec-solve)).
 
 - A model holds variables of five kinds, functions, constraints, objectives in priority order, indicators, complements, cones and special ordered sets. It is built, read back and copied in C and in Python ([Building a model](#sec-model)).
 - Options are typed, checked when set and versioned ([Options](#sec-options)).
