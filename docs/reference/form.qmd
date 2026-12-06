@@ -18,7 +18,7 @@ $$ {#eq-form}
 
 over $x \in \mathbb{R}^n$. The functions $f_0, f_1, \dots$ form one table, and every record names its functions by index, never by copy, so a function may serve several records of any family, such as a constraint, a cone and an objective at once. Bounds $l$ and $u$ may be infinite, and the objectives are optimized in the order of their priorities $p$ ([Several objectives](#sec-form-objectives)).
 
-A model holds every part of @eq-form, each family of records in a table of its own over the same functions. No call solves it yet.
+A model holds every part of @eq-form, each family of records in a table of its own over the same functions. `BIYOS_solve` takes continuous variables, constraints and one objective, and refuses any other part with `BIYOS_ERR_NOTSUP` ([Solving](#sec-capi-result)).
 
 ## Notation {#sec-form-notation}
 
