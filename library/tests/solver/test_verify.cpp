@@ -152,8 +152,8 @@ TEST_F(VerifyTest, Equality)
                       .rows = {1e3, 1.5},
                       .bounds = {0.0, 2.0, 1.5, 0.0}};
     const Report report = verify(point);
-    EXPECT_EQ(check_of(report, biyos::stopping::kFeasibility).verdict, Verdict::Held);
-    EXPECT_EQ(check_of(report, kComplementarity).verdict, Verdict::Held);
+    EXPECT_EQ(check_of(report, biyos::stopping::kFeasibility).verdict, Verdict::Passed);
+    EXPECT_EQ(check_of(report, kComplementarity).verdict, Verdict::Passed);
 }
 
 }

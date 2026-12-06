@@ -63,9 +63,9 @@ enum class Kind
 
 enum class Verdict
 {
-    Held = BIYOS_VRD_HELD,
-    Failed = BIYOS_VRD_FAILED,
-    Unchecked = BIYOS_VRD_UNCHECKED,
+    Passed = BIYOS_VRD_PASS,
+    Failed = BIYOS_VRD_FAIL,
+    Skipped = BIYOS_VRD_SKIP,
 };
 
 struct Check

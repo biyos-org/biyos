@@ -96,7 +96,7 @@ BIYOS_int claim_of(Claim claim)
     case Claim::Exact:
         return BIYOS_LDLCLM_EXACT;
     case Claim::Perturbed:
-        return BIYOS_LDLCLM_PERTURBED;
+        return BIYOS_LDLCLM_NEAR;
     case Claim::None:
         return BIYOS_LDLCLM_NONE;
     }
@@ -118,8 +118,8 @@ void factored(Wrapped &w, const BIYOS_real *val, BIYOS_ldlrep &rep)
     rep.nneg = report.inertia.negative;
     rep.nzero = report.inertia.zero;
     rep.rank = report.rank;
-    rep.perturbed = report.perturbed;
-    rep.delayed = report.delayed;
+    rep.npert = report.perturbed;
+    rep.ndelay = report.delayed;
     std::ranges::copy(report.zeros, rep.zeroidx);
 }
 
@@ -171,7 +171,7 @@ void freeinst(void *inst)
 
 int getflg(BIYOS_mask *flg, void *)
 {
-    *flg = BIYOS_LDLFLG_INERTIA | BIYOS_LDLFLG_REENTRANT | BIYOS_LDLFLG_REPEATABLE;
+    *flg = BIYOS_LDLFLG_INRT | BIYOS_LDLFLG_REENT | BIYOS_LDLFLG_DET;
     return 0;
 }
 

@@ -21,11 +21,17 @@ SOURCES = {
 }
 
 FLAGS = {
-    "BIYOS_LDLFLG_INERTIA": biyos.FactorFlag.INERTIA,
-    "BIYOS_LDLFLG_REENTRANT": biyos.FactorFlag.REENTRANT,
-    "BIYOS_LDLFLG_REPEATABLE": biyos.FactorFlag.REPEATABLE,
-    "BIYOS_LDLFLG_INVARIANT": biyos.FactorFlag.INVARIANT,
-    "BIYOS_LDLFLG_QUASIDEF": biyos.FactorFlag.QUASIDEFINITE,
+    "BIYOS_LDLFLG_INRT": biyos.FactorFlag.INERTIA,
+    "BIYOS_LDLFLG_REENT": biyos.FactorFlag.REENTRANT,
+    "BIYOS_LDLFLG_DET": biyos.FactorFlag.REPEATABLE,
+    "BIYOS_LDLFLG_INVAR": biyos.FactorFlag.INVARIANT,
+    "BIYOS_LDLFLG_QDEF": biyos.FactorFlag.QUASIDEFINITE,
+}
+
+CLAIMS = {
+    "BIYOS_LDLCLM_NONE": biyos.FactorClaim.NONE,
+    "BIYOS_LDLCLM_EXACT": biyos.FactorClaim.EXACT,
+    "BIYOS_LDLCLM_NEAR": biyos.FactorClaim.PERTURBED,
 }
 
 
@@ -177,9 +183,8 @@ def test_factor_flags():
 
 
 def test_factor_claims():
-    claims = biyos.FactorClaim
-    names = {f"BIYOS_LDLCLM_{claim.name}": claim for claim in claims}
-    assert group("BIYOS_LDLCLM_") == names
+    assert set(CLAIMS.values()) == set(biyos.FactorClaim)
+    assert group("BIYOS_LDLCLM_") == CLAIMS
 
 
 def test_sources():

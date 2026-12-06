@@ -27,7 +27,7 @@ Claim claim_of(BIYOS_int claim)
         return Claim::None;
     case BIYOS_LDLCLM_EXACT:
         return Claim::Exact;
-    case BIYOS_LDLCLM_PERTURBED:
+    case BIYOS_LDLCLM_NEAR:
         return Claim::Perturbed;
     }
     throw Error(ErrorKind::Brick,
@@ -45,8 +45,8 @@ void read_report(const BIYOS_ldlrep &rep, Index size, linalg::Report &report)
     report.zeros.assign(zeros.begin(), zeros.end());
     report.inertia = {.positive = rep.npos, .negative = rep.nneg, .zero = rep.nzero};
     report.rank = rep.rank;
-    report.perturbed = rep.perturbed;
-    report.delayed = rep.delayed;
+    report.perturbed = rep.npert;
+    report.delayed = rep.ndelay;
 }
 
 }

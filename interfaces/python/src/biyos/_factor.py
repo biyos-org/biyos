@@ -215,7 +215,7 @@ class LinearSolver(Brick):
         record.clm = found.claim
         record.npos, record.nneg = found.positive, found.negative
         record.nzero, record.rank = len(found.zeros), found.rank
-        record.perturbed, record.delayed = found.perturbed, found.delayed
+        record.npert, record.ndelay = found.perturbed, found.delayed
 
     def _solve(self, nrhs: int, rhs: Any, inst: int | None) -> None:
         n = self._n

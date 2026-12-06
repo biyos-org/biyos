@@ -249,8 +249,7 @@ TEST(CApiTest, WriteFixed)
     const Env env;
     const Model model(env);
     const std::string path = testing::TempDir() + "biyos_fixed_written.mps";
-    EXPECT_EQ(BIYOS_writemdl(model.get(), path.c_str(), BIYOS_FILEFMT_FIXMPS),
-              BIYOS_ERR_UNSUPPORTED);
+    EXPECT_EQ(BIYOS_writemdl(model.get(), path.c_str(), BIYOS_FILEFMT_FIXMPS), BIYOS_ERR_NOTSUP);
     const std::string reason = "fixed MPS files are read, never written";
     EXPECT_EQ(env.message(), "unsupported: file '" + path + "': " + reason);
     EXPECT_FALSE(std::ifstream(path).is_open());

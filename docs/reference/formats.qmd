@@ -3,7 +3,7 @@
 `BIYOS_readmdl` and `Model.read` read a model from a file in the format the caller names, and `BIYOS_writemdl` and `Model.write` write one. When reading:
 
 - a file that breaks a rule gives `BIYOS_ERR_BADFILE`;
-- a section or segment the reader does not handle gives `BIYOS_ERR_UNSUPPORTED`;
+- a section or segment the reader does not handle gives `BIYOS_ERR_NOTSUP`;
 - each oddity the reader reads past is a warning event from module `io`, with the fields `file` and `line`;
 - each part it skips is an info event with the same fields.
 
@@ -97,7 +97,7 @@ Each rule below is biyos's rule, with the document it follows where there is one
 |---|---|
 | No `N` row | The model has no objective. Neither document requires an `N` row. |
 | `N` rows after the first | Each is a constraint on its function with no lower and no upper bound. CPLEX discards them. |
-| `OBJNAME`, or an `N` row with objective fields | Refused with `BIYOS_ERR_UNSUPPORTED`. |
+| `OBJNAME`, or an `N` row with objective fields | Refused with `BIYOS_ERR_NOTSUP`. |
 | A second right-hand side or range on a row | Refused, within the vector read. |
 | A range on an `N` row | Ignored, with a warning. The CPLEX range table covers `G`, `L` and `E` rows only. |
 | A column that crosses a marker line | Refused: a column lies wholly inside or wholly outside an integer block. |
@@ -138,7 +138,7 @@ Each rule below is biyos's rule, with the document it follows where there is one
 | Indicators | After the constraints, one row for each function and bounds, its sense from the bounds as for a constraint. Indicators on one function with the same bounds share its row, as several lines naming one row read back. The row is named `I` and the index of its first indicator, with the suffix rule of names. Each indicator is a line in `INDICATORS`, without its name. |
 | Functions | A function several records use is written once for each, and reads back as that many functions. A function no record uses is left out. |
 
-The writer refuses with `BIYOS_ERR_UNSUPPORTED`, naming the first record in the way:
+The writer refuses with `BIYOS_ERR_NOTSUP`, naming the first record in the way:
 
 - a second objective, or a weight other than 1 on the only one;
 - quadratic terms, an expression, a callback, a cone or a complement;
@@ -152,7 +152,7 @@ Left out with a warning: the tolerances of variables and constraints, the tolera
 
 ## Fixed MPS {#sec-mps-fixed}
 
-`BIYOS_FILEFMT_FIXMPS` reads fixed MPS, the form of MPS in which each field of a data line starts in a set column and names may hold blanks. Every rule of free MPS holds but the split of a data line into fields. The columns are those of the Gurobi [MPS reference](https://docs.gurobi.com/projects/optimizer/en/current/reference/fileformats/modelformats.html#mps-format), which states where each field starts; the CPLEX reference describes fields separated by white space alone. Fixed MPS is read, never written: writing it gives `BIYOS_ERR_UNSUPPORTED`.
+`BIYOS_FILEFMT_FIXMPS` reads fixed MPS, the form of MPS in which each field of a data line starts in a set column and names may hold blanks. Every rule of free MPS holds but the split of a data line into fields. The columns are those of the Gurobi [MPS reference](https://docs.gurobi.com/projects/optimizer/en/current/reference/fileformats/modelformats.html#mps-format), which states where each field starts; the CPLEX reference describes fields separated by white space alone. Fixed MPS is read, never written: writing it gives `BIYOS_ERR_NOTSUP`.
 
 | Field | Columns |
 |---|---|
@@ -184,11 +184,11 @@ The first field of a line is a letter, often followed by a number in the same fi
 
 ### Header
 
-The file starts with ten lines. The first starts with `g` for text or `b` for binary. The other forms AMPL writes, `h` and `z` for large files and `B`, `G`, `H` and `Z` for debugging, are refused with `BIYOS_ERR_UNSUPPORTED`. The next nine hold counts in the order Gay gives. The second line starts with the numbers of variables, constraints and objectives, and its sixth value, which a file may leave out, is the number of logical constraints. The counts fix the kind of each variable from its place in the order of variables in Gay's tables [@gay2017]. Every variable they do not mark integer or binary is continuous.
+The file starts with ten lines. The first starts with `g` for text or `b` for binary. The other forms AMPL writes, `h` and `z` for large files and `B`, `G`, `H` and `Z` for debugging, are refused with `BIYOS_ERR_NOTSUP`. The next nine hold counts in the order Gay gives. The second line starts with the numbers of variables, constraints and objectives, and its sixth value, which a file may leave out, is the number of logical constraints. The counts fix the kind of each variable from its place in the order of variables in Gay's tables [@gay2017]. Every variable they do not mark integer or binary is continuous.
 
 ### Binary
 
-The header of a binary file is the same ten lines of text. The third count of its sixth line, `arith`, gives the byte order of what follows: `1` little-endian, `2` big-endian. Any other value, `0` among them, is refused with `BIYOS_ERR_UNSUPPORTED`.
+The header of a binary file is the same ten lines of text. The third count of its sixth line, `arith`, gives the byte order of what follows: `1` little-endian, `2` big-endian. Any other value, `0` among them, is refused with `BIYOS_ERR_NOTSUP`.
 
 After the header, the file holds the same items as text with no white space and no newlines:
 
@@ -217,9 +217,9 @@ After the header, each segment starts with a letter. Segments may come in any or
 | `G` | The linear terms of an objective. |
 | `x` | A starting point, skipped with an info event. |
 | `d` | Dual guesses, skipped with an info event. |
-| `S` | A suffix, skipped with an info event naming it, but for the integer suffix `sosno` and the suffix `ref` on variables, which give special ordered sets [@gay2017]. Each nonzero value of `sosno` is a set, of type 1 when it is positive and 2 when negative, and `ref` gives the weight of each member. A real `sosno` is refused with `BIYOS_ERR_UNSUPPORTED`. |
+| `S` | A suffix, skipped with an info event naming it, but for the integer suffix `sosno` and the suffix `ref` on variables, which give special ordered sets [@gay2017]. Each nonzero value of `sosno` is a set, of type 1 when it is positive and 2 when negative, and `ref` gives the weight of each member. A real `sosno` is refused with `BIYOS_ERR_NOTSUP`. |
 
-A bound line starts with a code: `0` gives a lower and an upper bound, `1` an upper bound, `2` a lower bound, `3` neither and `4` one value for both. In `r`, code `5` with two integers $k$ and $i$ pairs the constraint with variable $i$, counted from 1, as a complement. Its function becomes the second function of the complement and the variable alone the first. The bounds are those of the variable, which keeps them. $k$ is 1 when the lower bound is finite, 2 when the upper one is, 3 when both are and 0 when neither is. Code `5` in `b` is refused with `BIYOS_ERR_BADFILE`, and the segment `F` (imported functions) with `BIYOS_ERR_UNSUPPORTED`.
+A bound line starts with a code: `0` gives a lower and an upper bound, `1` an upper bound, `2` a lower bound, `3` neither and `4` one value for both. In `r`, code `5` with two integers $k$ and $i$ pairs the constraint with variable $i$, counted from 1, as a complement. Its function becomes the second function of the complement and the variable alone the first. The bounds are those of the variable, which keeps them. $k$ is 1 when the lower bound is finite, 2 when the upper one is, 3 when both are and 0 when neither is. Code `5` in `b` is refused with `BIYOS_ERR_BADFILE`, and the segment `F` (imported functions) with `BIYOS_ERR_NOTSUP`.
 
 ### Expressions
 
@@ -242,7 +242,7 @@ An expression is written in prefix order, one item a line: `n` and a number for 
 | `and`, `or`, `not` | The same operator, both the two-operand and the list form of `and` and `or`. |
 | `if` | `BIYOS_OP_IF`, its first operand a condition. |
 
-Every other operator, among them `implies`, `iff`, `floor`, `ceil` and `round`, is refused with `BIYOS_ERR_UNSUPPORTED`, as are imported functions (`f`) and strings (`h`).
+Every other operator, among them `implies`, `iff`, `floor`, `ceil` and `round`, is refused with `BIYOS_ERR_NOTSUP`, as are imported functions (`f`) and strings (`h`).
 
 ### Choices {#sec-nl-choices}
 
@@ -256,8 +256,8 @@ Every other operator, among them `implies`, `iff`, `floor`, `ceil` and `round`, 
 | `plterm` | Slopes and breakpoints become the points of a piecewise linear function that is 0 at 0, as in AMPL, with one more point beyond the first and the last breakpoint so that the end slopes hold. Breakpoints that do not increase are refused. |
 | Kinds of variables | The variables used nonlinearly in objectives alone, the integer ones among them, number the second count of the fifth header line less the first. |
 | A binary variable | Bounds outside 0 and 1 are refused. |
-| A complementarity | A code $k$ that does not match the bounds of its variable is refused with `BIYOS_ERR_BADFILE`. A variable paired twice is refused with `BIYOS_ERR_UNSUPPORTED`, as the writer refuses it. The linear and nonlinear complements of the third header line must add up to the rows code `5` pairs, and to no more than the constraints, or the file is refused with `BIYOS_ERR_BADFILE`. Complements follow the constraints in the order of their rows. |
-| Special ordered sets | Sets are in the order of the absolute value of `sosno`, a positive value before its negative, and members in the order of variables. A set with no member in `ref`, as is each set when `ref` is absent, has the weights 1, 2, 3 in member order, as `BIYOS_addsos` gives with no weights. In any other set, a member `ref` does not list has weight 0. Weights repeated in a set are refused with `BIYOS_ERR_UNSUPPORTED`, as a model cannot hold them. `ref` without `sosno`, and either suffix on constraints, objectives or the problem, is skipped with an info event. |
+| A complementarity | A code $k$ that does not match the bounds of its variable is refused with `BIYOS_ERR_BADFILE`. A variable paired twice is refused with `BIYOS_ERR_NOTSUP`, as the writer refuses it. The linear and nonlinear complements of the third header line must add up to the rows code `5` pairs, and to no more than the constraints, or the file is refused with `BIYOS_ERR_BADFILE`. Complements follow the constraints in the order of their rows. |
+| Special ordered sets | Sets are in the order of the absolute value of `sosno`, a positive value before its negative, and members in the order of variables. A set with no member in `ref`, as is each set when `ref` is absent, has the weights 1, 2, 3 in member order, as `BIYOS_addsos` gives with no weights. In any other set, a member `ref` does not list has weight 0. Weights repeated in a set are refused with `BIYOS_ERR_NOTSUP`, as a model cannot hold them. `ref` without `sosno`, and either suffix on constraints, objectives or the problem, is skipped with an info event. |
 
 ### Writing {#sec-nl-writing}
 
@@ -287,7 +287,7 @@ Any other model reads back with the changes the table gives, which `BIYOS_cmpmdl
 | Defined variables | Each written once as a `V` segment and named again: a node used by several parents, the operand of a piecewise linear function, the constant exponent of a power, and a sum that is not `plus`, `sum` or `minus` whose terms are variables, or variables then one term of weight 1 with no constant. Such a sum has its variables as the linear terms of the segment, the form in which the reader reads a defined variable back. Those used by several records come first, the others just before the segment of their record, with the third integer Gay gives. |
 | Functions | A function several records use is written once for each, and reads back as that many functions. A function no record uses is left out, with an info event from module `io`, with the field `file`, naming it. |
 
-The writer refuses with `BIYOS_ERR_UNSUPPORTED`, naming the first record in the way:
+The writer refuses with `BIYOS_ERR_NOTSUP`, naming the first record in the way:
 
 - a callback, a cone or an indicator;
 - a complement whose first function is not one variable with coefficient 1, whose bounds are not those of that variable, whose variable is free, or whose variable another complement holds;
@@ -312,7 +312,7 @@ A file is a sequence of blocks: a keyword alone on its line, then the lines of i
 
 | Keyword | Read as |
 |---|---|
-| `VER` | The version. Versions 1 to 3 are read; a later one is refused with `BIYOS_ERR_UNSUPPORTED`. |
+| `VER` | The version. Versions 1 to 3 are read; a later one is refused with `BIYOS_ERR_NOTSUP`. |
 | `POWCONES`, `POW*CONES` | The parameter tables of the domains `@k:POW` and `@k:POW*`: the number of tables and of parameters, then each table as its size and its values, one a line. Each value is positive. |
 | `OBJSENSE` | `MIN` or `MAX`, the sense of the objective. |
 | `VAR` | The variables: their number and the number of domains, then one line for each domain with its name and its size. |
@@ -389,7 +389,7 @@ The model holds one function for each row, in order, then the objective's functi
 | Kinds | `INT` lists the variables of kind integer and binary. A binary variable reads back as an integer one, its bounds as rows. |
 | Functions | A function several records use is written once for each, and reads back as that many functions. A function no record uses is left out, with an info event from module `io`, with the field `file`, naming it. |
 
-The writer refuses with `BIYOS_ERR_UNSUPPORTED`, naming the first record in the way:
+The writer refuses with `BIYOS_ERR_NOTSUP`, naming the first record in the way:
 
 - a second objective, or a weight other than 1 on the only one;
 - quadratic terms, an expression, a callback, an indicator, a special ordered set or a complement;
@@ -404,7 +404,7 @@ Left out with a warning, as for MPS: the tolerances of variables and constraints
 
 ### Lines
 
-A line is a record of fields separated by white space. Blank lines are skipped, and no line is a comment. The first line is `BIYOS 1`, the version of the format; a later version is refused with `BIYOS_ERR_UNSUPPORTED`. The last line is `END`, and only blank lines may follow it. A word that names no section is refused with `BIYOS_ERR_BADFILE`, since every section of the format is read.
+A line is a record of fields separated by white space. Blank lines are skipped, and no line is a comment. The first line is `BIYOS 1`, the version of the format; a later version is refused with `BIYOS_ERR_NOTSUP`. The last line is `END`, and only blank lines may follow it. A word that names no section is refused with `BIYOS_ERR_BADFILE`, since every section of the format is read.
 
 | Field | Written as |
 |---|---|
@@ -441,7 +441,7 @@ Each section is checked as the C API checks the same records. A record the model
 
 ### Writing {#sec-native-writing}
 
-The writer refuses a model with a callback with `BIYOS_ERR_UNSUPPORTED`, naming the first, before the file is made. Options set on the model are left out with a warning.
+The writer refuses a model with a callback with `BIYOS_ERR_NOTSUP`, naming the first, before the file is made. Options set on the model are left out with a warning.
 
 ```
 BIYOS 1
@@ -474,7 +474,7 @@ A reproducer holds a run: the options in force and the model. `BIYOS_writerepro`
 
 | Part | Holds |
 |---|---|
-| `REPRO 1` | The version of the format; a later version is refused with `BIYOS_ERR_UNSUPPORTED`. |
+| `REPRO 1` | The version of the format; a later version is refused with `BIYOS_ERR_NOTSUP`. |
 | `VERSION` | The version of biyos that wrote the file, such as `0.1.0`. |
 | `OPTIONS` | The number of options, then one line for each: the name of the option, its source and its value. |
 | The model | The model in the native format, from `BIYOS 1` to `END`. |
@@ -494,7 +494,7 @@ A reproducer holds a run: the options in force and the model. `BIYOS_writerepro`
 | Enum | The name of its value, such as `full` for `BIYOS_CHK_FULL`. |
 | Flags | One field for each part set on or off: `+` or `-`, then the name of the part. A part left at its default is no field. |
 
-The writer writes every option but those retired, in the order of the option table, each with the value in force for the model and its source: its own value, else that of its environment, else the default. A model with a callback is refused with `BIYOS_ERR_UNSUPPORTED`, naming the first, before the file is made.
+The writer writes every option but those retired, in the order of the option table, each with the value in force for the model and its source: its own value, else that of its environment, else the default. A model with a callback is refused with `BIYOS_ERR_NOTSUP`, naming the first, before the file is made.
 
 The reader reads the whole file before it sets any option, so a refused file leaves the environment as it was. It then sets each option by its source, and unsets on the environment an option the file leaves out. Setting a deprecated option sends its usual warning; one at its default is not set, so it sends none.
 

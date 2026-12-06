@@ -67,15 +67,15 @@ TEST_F(LimitTest, Iterations)
     EXPECT_EQ(below.threshold, 3000.0);
     EXPECT_TRUE(std::isnan(below.scale));
     const Check reached = iterations(3000);
-    EXPECT_EQ(reached.verdict, Verdict::Held);
+    EXPECT_EQ(reached.verdict, Verdict::Passed);
     EXPECT_EQ(reached.status, TerminationStatus::IterationLimit);
-    EXPECT_EQ(iterations(3001).verdict, Verdict::Held);
+    EXPECT_EQ(iterations(3001).verdict, Verdict::Passed);
 }
 
 TEST_F(LimitTest, IterationOptions)
 {
     options_.set_int(Option::IterationLimit, 0);
-    EXPECT_EQ(iterations(0).verdict, Verdict::Held);
+    EXPECT_EQ(iterations(0).verdict, Verdict::Passed);
     options_.set_int(Option::IterationLimit, 5);
     EXPECT_EQ(iterations(4).verdict, Verdict::Failed);
     EXPECT_EQ(iterations(5).status, TerminationStatus::IterationLimit);
@@ -85,7 +85,7 @@ TEST_F(LimitTest, NoIteration)
 {
     const Check check = Iterations(Lookup(options_)).check(Record{});
     EXPECT_EQ(check.kind, Kind::Limit);
-    EXPECT_EQ(check.verdict, Verdict::Unchecked);
+    EXPECT_EQ(check.verdict, Verdict::Skipped);
     EXPECT_EQ(check.status, TerminationStatus::NotSolved);
 }
 
@@ -93,7 +93,7 @@ TEST_F(LimitTest, NoDeadline)
 {
     const Check check = biyos::stopping::Deadline().check(Record{});
     EXPECT_EQ(check.kind, Kind::Limit);
-    EXPECT_EQ(check.verdict, Verdict::Unchecked);
+    EXPECT_EQ(check.verdict, Verdict::Skipped);
     EXPECT_EQ(check.status, TerminationStatus::NotSolved);
 }
 
@@ -116,7 +116,7 @@ TEST_F(LimitTest, Wall)
     EXPECT_EQ(timed(deadline).verdict, Verdict::Failed);
     clock_.advance_wall(1ms);
     const Check check = timed(deadline);
-    EXPECT_EQ(check.verdict, Verdict::Held);
+    EXPECT_EQ(check.verdict, Verdict::Passed);
     EXPECT_EQ(check.status, TerminationStatus::TimeLimit);
 }
 
@@ -126,7 +126,7 @@ TEST_F(LimitTest, Cpu)
     const Deadline deadline(Lookup(options_), clock_, interrupt_);
     clock_.advance_cpu(1s);
     const Check check = timed(deadline);
-    EXPECT_EQ(check.verdict, Verdict::Held);
+    EXPECT_EQ(check.verdict, Verdict::Passed);
     EXPECT_EQ(check.status, TerminationStatus::CpuTimeLimit);
 }
 
@@ -135,6 +135,6 @@ TEST_F(LimitTest, Interrupted)
     const Deadline deadline(Lookup(options_), clock_, interrupt_);
     interrupt_.request();
     const Check check = timed(deadline);
-    EXPECT_EQ(check.verdict, Verdict::Held);
+    EXPECT_EQ(check.verdict, Verdict::Passed);
     EXPECT_EQ(check.status, TerminationStatus::UserStop);
 }

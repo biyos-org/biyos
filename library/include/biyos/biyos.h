@@ -47,7 +47,7 @@ typedef struct BIYOS_error
 #define BIYOS_OK 0
 #define BIYOS_ERR_BADARG (-100)
 #define BIYOS_ERR_BADFILE (-200)
-#define BIYOS_ERR_UNSUPPORTED (-201)
+#define BIYOS_ERR_NOTSUP (-201)
 #define BIYOS_ERR_BUSY (-202)
 #define BIYOS_ERR_INUSE (-203)
 #define BIYOS_ERR_CALLBACK (-300)
@@ -1368,9 +1368,9 @@ BIYOS_API BIYOS_status BIYOS_gethpatrg(BIYOS_model *mdl,
 #define BIYOS_TESTKND_CONV 1
 #define BIYOS_TESTKND_LIM 2
 
-#define BIYOS_VRD_HELD 1
-#define BIYOS_VRD_FAILED 2
-#define BIYOS_VRD_UNCHECKED 3
+#define BIYOS_VRD_PASS 1
+#define BIYOS_VRD_FAIL 2
+#define BIYOS_VRD_SKIP 3
 
 BIYOS_API BIYOS_status BIYOS_solve(BIYOS_model *mdl, BIYOS_result **res);
 BIYOS_API BIYOS_status BIYOS_freeres(BIYOS_result *res);
@@ -1387,19 +1387,19 @@ BIYOS_API BIYOS_status BIYOS_getresxrg(const BIYOS_result *res,
                                        BIYOS_index beg,
                                        BIYOS_index end,
                                        BIYOS_real *val);
-BIYOS_API BIYOS_status BIYOS_getresmulsp(const BIYOS_result *res,
-                                         BIYOS_index n,
-                                         const BIYOS_index *con,
-                                         BIYOS_real *val);
-BIYOS_API BIYOS_status BIYOS_getresmulrg(const BIYOS_result *res,
-                                         BIYOS_index beg,
-                                         BIYOS_index end,
-                                         BIYOS_real *val);
-BIYOS_API BIYOS_status BIYOS_getresbndmulsp(const BIYOS_result *res,
+BIYOS_API BIYOS_status BIYOS_getresconmulsp(const BIYOS_result *res,
+                                            BIYOS_index n,
+                                            const BIYOS_index *con,
+                                            BIYOS_real *val);
+BIYOS_API BIYOS_status BIYOS_getresconmulrg(const BIYOS_result *res,
+                                            BIYOS_index beg,
+                                            BIYOS_index end,
+                                            BIYOS_real *val);
+BIYOS_API BIYOS_status BIYOS_getresvarmulsp(const BIYOS_result *res,
                                             BIYOS_index n,
                                             const BIYOS_index *var,
                                             BIYOS_real *val);
-BIYOS_API BIYOS_status BIYOS_getresbndmulrg(const BIYOS_result *res,
+BIYOS_API BIYOS_status BIYOS_getresvarmulrg(const BIYOS_result *res,
                                             BIYOS_index beg,
                                             BIYOS_index end,
                                             BIYOS_real *val);
@@ -1419,15 +1419,15 @@ BIYOS_API BIYOS_status BIYOS_getrestestname(const BIYOS_result *res,
                                             char *buf,
                                             size_t *len);
 
-#define BIYOS_LDLFLG_INERTIA (UINT64_C(1) << 0)
-#define BIYOS_LDLFLG_REENTRANT (UINT64_C(1) << 1)
-#define BIYOS_LDLFLG_REPEATABLE (UINT64_C(1) << 2)
-#define BIYOS_LDLFLG_INVARIANT (UINT64_C(1) << 3)
-#define BIYOS_LDLFLG_QUASIDEF (UINT64_C(1) << 4)
+#define BIYOS_LDLFLG_INRT (UINT64_C(1) << 0)
+#define BIYOS_LDLFLG_REENT (UINT64_C(1) << 1)
+#define BIYOS_LDLFLG_DET (UINT64_C(1) << 2)
+#define BIYOS_LDLFLG_INVAR (UINT64_C(1) << 3)
+#define BIYOS_LDLFLG_QDEF (UINT64_C(1) << 4)
 
 #define BIYOS_LDLCLM_NONE 0
 #define BIYOS_LDLCLM_EXACT 1
-#define BIYOS_LDLCLM_PERTURBED 2
+#define BIYOS_LDLCLM_NEAR 2
 
 typedef struct BIYOS_ldlrep
 {
@@ -1438,8 +1438,8 @@ typedef struct BIYOS_ldlrep
     BIYOS_index nneg;
     BIYOS_index nzero;
     BIYOS_index rank;
-    BIYOS_index perturbed;
-    BIYOS_index delayed;
+    BIYOS_index npert;
+    BIYOS_index ndelay;
 } BIYOS_ldlrep;
 
 typedef struct BIYOS_ldl

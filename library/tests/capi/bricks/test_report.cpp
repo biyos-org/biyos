@@ -51,8 +51,8 @@ class ReportTest : public testing::Test
                      .nneg = 1,
                      .nzero = 1,
                      .rank = 3,
-                     .perturbed = 4,
-                     .delayed = 1};
+                     .npert = 4,
+                     .ndelay = 1};
 };
 
 }
@@ -74,7 +74,7 @@ TEST_F(ReportTest, Claims)
 {
     rep.clm = BIYOS_LDLCLM_NONE;
     EXPECT_EQ(read().claim, Report::Claim::None);
-    rep.clm = BIYOS_LDLCLM_PERTURBED;
+    rep.clm = BIYOS_LDLCLM_NEAR;
     EXPECT_EQ(read().claim, Report::Claim::Perturbed);
 }
 

@@ -28,7 +28,7 @@ static int report(const BIYOS_result *res)
     BIYOS_real y = 0.0;
     if (BIYOS_getresobj(res, &obj) != BIYOS_OK ||
         BIYOS_getresxrg(res, 0, 2, x) != BIYOS_OK ||
-        BIYOS_getresmulrg(res, 0, 1, &y) != BIYOS_OK)
+        BIYOS_getresconmulrg(res, 0, 1, &y) != BIYOS_OK)
     {
         return 0;
     }
@@ -51,7 +51,7 @@ static int print_test(const BIYOS_result *res, BIYOS_index i)
     }
     if (status == BIYOS_OK)
     {
-        int known = vrd >= BIYOS_VRD_HELD && vrd <= BIYOS_VRD_UNCHECKED;
+        int known = vrd >= BIYOS_VRD_PASS && vrd <= BIYOS_VRD_SKIP;
         printf("%s %s\n", name, verdict[known ? vrd : 0]);
     }
     return status == BIYOS_OK;

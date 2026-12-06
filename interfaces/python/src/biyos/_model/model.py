@@ -5642,7 +5642,7 @@ class Model:
             With ``code`` ``BIYOS_ERR_CALLBACK`` when a callback returns a
             negative int, raises an ``Exception``, which is then the
             error's ``__cause__``, or writes a value that is not finite
-            while ``checking`` is on. With ``BIYOS_ERR_UNSUPPORTED`` when a
+            while ``checking`` is on. With ``BIYOS_ERR_NOTSUP`` when a
             callback has no function of its values.
 
         Notes
@@ -5679,7 +5679,7 @@ class Model:
         ------
         Error
             With ``BIYOS_ERR_CALLBACK`` as ``evalf`` gives it, and with
-            ``BIYOS_ERR_UNSUPPORTED`` when a callback has no Jacobian.
+            ``BIYOS_ERR_NOTSUP`` when a callback has no Jacobian.
 
         See Also
         --------
@@ -5713,7 +5713,7 @@ class Model:
         ------
         Error
             With ``BIYOS_ERR_CALLBACK`` as ``evalf`` gives it, and with
-            ``BIYOS_ERR_UNSUPPORTED`` when a callback has no Hessian.
+            ``BIYOS_ERR_NOTSUP`` when a callback has no Hessian.
 
         See Also
         --------
@@ -5747,7 +5747,7 @@ class Model:
         ------
         Error
             With ``BIYOS_ERR_CALLBACK`` as ``evalf`` gives it, and with
-            ``BIYOS_ERR_UNSUPPORTED`` when a callback has neither a product
+            ``BIYOS_ERR_NOTSUP`` when a callback has neither a product
             nor a Hessian.
 
         Notes

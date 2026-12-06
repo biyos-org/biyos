@@ -28,7 +28,7 @@ UserSolver::UserSolver(const Bound<BIYOS_ldl> &bound)
     }
     if (table_.newinst == nullptr)
     {
-        flags_ &= ~BIYOS_LDLFLG_REENTRANT;
+        flags_ &= ~BIYOS_LDLFLG_REENT;
         return;
     }
     instance_ = nullptr;
@@ -56,12 +56,12 @@ void UserSolver::check(const BIYOS_ldl &table)
 
 linalg::LinearSolver::Capabilities UserSolver::capabilities() const noexcept
 {
-    return {.inertia = claims(BIYOS_LDLFLG_INERTIA),
+    return {.inertia = claims(BIYOS_LDLFLG_INRT),
             .threads = false,
-            .reentrant = claims(BIYOS_LDLFLG_REENTRANT),
-            .repeatable = claims(BIYOS_LDLFLG_REPEATABLE),
-            .invariant = claims(BIYOS_LDLFLG_INVARIANT),
-            .quasidefinite = claims(BIYOS_LDLFLG_QUASIDEF),
+            .reentrant = claims(BIYOS_LDLFLG_REENT),
+            .repeatable = claims(BIYOS_LDLFLG_DET),
+            .invariant = claims(BIYOS_LDLFLG_INVAR),
+            .quasidefinite = claims(BIYOS_LDLFLG_QDEF),
             .inexact = false,
             .parallel_solve = false,
             .sparse_side = false,

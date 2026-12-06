@@ -79,8 +79,8 @@ class FactorRecord(ctypes.Structure):
         ("nneg", c_index),
         ("nzero", c_index),
         ("rank", c_index),
-        ("perturbed", c_index),
-        ("delayed", c_index),
+        ("npert", c_index),
+        ("ndelay", c_index),
     ]
 
 
@@ -420,7 +420,7 @@ def _declare_results(lib: ctypes.CDLL) -> None:
     for name in ("trm", "prim", "dual", "clm"):
         _reader(lib, f"BIYOS_getres{name}", c_integer, c_void_p)
     _declare(lib, "BIYOS_getresobj", c_void_p, _REALS)
-    for name in ("x", "mul", "bndmul"):
+    for name in ("x", "conmul", "varmul"):
         _declare_pair(lib, f"BIYOS_getres{name}", _REALS)
     _reader(lib, "BIYOS_getnrestest", c_index, c_void_p)
     codes = (_INTEGERS, _INTEGERS)

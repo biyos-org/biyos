@@ -60,7 +60,7 @@ int round_trip(const char *source, const char *scratch, BIYOS_int given)
     watch.lap("read");
     const BIYOS_int format = written_as(given);
     const BIYOS_status written = BIYOS_writemdl(model.get(), scratch, format);
-    if (written == BIYOS_ERR_UNSUPPORTED)
+    if (written == BIYOS_ERR_NOTSUP)
     {
         std::cout << message_of(env.get(), written) << '\n';
         return kUnwritable;

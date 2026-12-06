@@ -216,9 +216,9 @@ TEST_F(ResidualTest, Optimum)
         const Run result = run(built, iterate, 0.0);
         const Lookup lookup(options);
         EXPECT_GT(iterate.x[0], bound);
-        EXPECT_EQ(Feasibility(lookup).check(result.record).verdict, Verdict::Held);
-        EXPECT_EQ(Stationarity(lookup).check(result.record).verdict, Verdict::Held);
-        EXPECT_EQ(Complementarity(lookup).check(result.record).verdict, Verdict::Held);
+        EXPECT_EQ(Feasibility(lookup).check(result.record).verdict, Verdict::Passed);
+        EXPECT_EQ(Stationarity(lookup).check(result.record).verdict, Verdict::Passed);
+        EXPECT_EQ(Complementarity(lookup).check(result.record).verdict, Verdict::Passed);
     }
 }
 
@@ -374,7 +374,7 @@ TEST_F(ResidualTest, Fixed)
         const Run result = run(built, iterate, 0.0);
         EXPECT_EQ(*result.record.stationarity, 0.0);
         EXPECT_EQ(Stationarity(Lookup(options)).check(result.record).verdict, Verdict::Failed);
-        EXPECT_EQ(Complementarity(Lookup(options)).check(result.record).verdict, Verdict::Held);
+        EXPECT_EQ(Complementarity(Lookup(options)).check(result.record).verdict, Verdict::Passed);
     }
 }
 

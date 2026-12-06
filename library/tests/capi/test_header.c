@@ -29,8 +29,8 @@ extern char report_npos[offsetof(BIYOS_ldlrep, npos) == 2 * sizeof(void *) + 4 ?
 extern char report_nneg[offsetof(BIYOS_ldlrep, nneg) == 2 * sizeof(void *) + 8 ? 1 : -1];
 extern char report_nzero[offsetof(BIYOS_ldlrep, nzero) == 2 * sizeof(void *) + 12 ? 1 : -1];
 extern char report_rank[offsetof(BIYOS_ldlrep, rank) == 2 * sizeof(void *) + 16 ? 1 : -1];
-extern char report_perturbed[offsetof(BIYOS_ldlrep, perturbed) == 2 * sizeof(void *) + 20 ? 1 : -1];
-extern char report_delayed[offsetof(BIYOS_ldlrep, delayed) == 2 * sizeof(void *) + 24 ? 1 : -1];
+extern char report_npert[offsetof(BIYOS_ldlrep, npert) == 2 * sizeof(void *) + 20 ? 1 : -1];
+extern char report_ndelay[offsetof(BIYOS_ldlrep, ndelay) == 2 * sizeof(void *) + 24 ? 1 : -1];
 extern char report_end[sizeof(BIYOS_ldlrep) == (2 * sizeof(void *) + 28 + sizeof(void *) - 1) /
                                                    sizeof(void *) * sizeof(void *)
                            ? 1
@@ -44,11 +44,11 @@ extern char factor_freeinst[offsetof(BIYOS_ldl, freeinst) == 5 * sizeof(void *) 
 extern char factor_getflg[offsetof(BIYOS_ldl, getflg) == 6 * sizeof(void *) ? 1 : -1];
 extern char factor_improve[offsetof(BIYOS_ldl, improve) == 7 * sizeof(void *) ? 1 : -1];
 extern char factor_end[sizeof(BIYOS_ldl) == 8 * sizeof(void *) ? 1 : -1];
-extern char flag_inertia[BIYOS_LDLFLG_INERTIA == 1 ? 1 : -1];
-extern char flag_reentrant[BIYOS_LDLFLG_REENTRANT == 2 ? 1 : -1];
-extern char flag_repeatable[BIYOS_LDLFLG_REPEATABLE == 4 ? 1 : -1];
-extern char flag_invariant[BIYOS_LDLFLG_INVARIANT == 8 ? 1 : -1];
-extern char flag_quasidefinite[BIYOS_LDLFLG_QUASIDEF == 16 ? 1 : -1];
+extern char flag_inertia[BIYOS_LDLFLG_INRT == 1 ? 1 : -1];
+extern char flag_reentrant[BIYOS_LDLFLG_REENT == 2 ? 1 : -1];
+extern char flag_repeatable[BIYOS_LDLFLG_DET == 4 ? 1 : -1];
+extern char flag_invariant[BIYOS_LDLFLG_INVAR == 8 ? 1 : -1];
+extern char flag_quasidefinite[BIYOS_LDLFLG_QDEF == 16 ? 1 : -1];
 
 #if !defined(BIYOS_INF)
 #error "BIYOS_INF must be defined"
@@ -65,8 +65,8 @@ extern char flag_quasidefinite[BIYOS_LDLFLG_QUASIDEF == 16 ? 1 : -1];
 #if BIYOS_ERR_BADFILE > -200 || BIYOS_ERR_BADFILE < -299
 #error "BIYOS_ERR_BADFILE must be a model error"
 #endif
-#if BIYOS_ERR_UNSUPPORTED > -200 || BIYOS_ERR_UNSUPPORTED < -299
-#error "BIYOS_ERR_UNSUPPORTED must be a model error"
+#if BIYOS_ERR_NOTSUP > -200 || BIYOS_ERR_NOTSUP < -299
+#error "BIYOS_ERR_NOTSUP must be a model error"
 #endif
 #if BIYOS_ERR_BUSY > -200 || BIYOS_ERR_BUSY < -299
 #error "BIYOS_ERR_BUSY must be a model error"
@@ -149,8 +149,7 @@ extern char flag_quasidefinite[BIYOS_LDLFLG_QUASIDEF == 16 ? 1 : -1];
 #if !defined(BIYOS_TESTKND_CONV) || BIYOS_TESTKND_CONV != 1 || BIYOS_TESTKND_LIM != 2
 #error "a public test kind changed"
 #endif
-#if !defined(BIYOS_VRD_HELD) || BIYOS_VRD_HELD != 1 || BIYOS_VRD_FAILED != 2 ||                    \
-    BIYOS_VRD_UNCHECKED != 3
+#if !defined(BIYOS_VRD_PASS) || BIYOS_VRD_PASS != 1 || BIYOS_VRD_FAIL != 2 || BIYOS_VRD_SKIP != 3
 #error "a public verdict changed"
 #endif
 #if !defined(BIYOS_VARKND_CONT) || BIYOS_VARKND_CONT != 1 || BIYOS_VARKND_BIN != 2 ||              \
@@ -187,7 +186,7 @@ extern char flag_quasidefinite[BIYOS_LDLFLG_QUASIDEF == 16 ? 1 : -1];
 #error "a public operator changed"
 #endif
 #if !defined(BIYOS_LDLCLM_NONE) || BIYOS_LDLCLM_NONE != 0 || BIYOS_LDLCLM_EXACT != 1 ||            \
-    BIYOS_LDLCLM_PERTURBED != 2
+    BIYOS_LDLCLM_NEAR != 2
 #error "a public factor claim changed"
 #endif
 
@@ -650,10 +649,10 @@ static BIYOS_status read_result(const BIYOS_result *res)
         BIYOS_getresobj(res, &obj) != BIYOS_OK || fabs(obj) > 1e-6 ||
         BIYOS_getresxsp(res, 1, &var, &x) != BIYOS_OK || fabs(x - 1.0) > 1e-6 ||
         BIYOS_getresxrg(res, 0, 1, &x) != BIYOS_OK ||
-        BIYOS_getresmulsp(res, 0, NULL, NULL) != BIYOS_OK ||
-        BIYOS_getresmulrg(res, 0, 0, NULL) != BIYOS_OK ||
-        BIYOS_getresbndmulsp(res, 1, &var, &z) != BIYOS_OK ||
-        BIYOS_getresbndmulrg(res, 0, 1, &z) != BIYOS_OK || fabs(z) > 1e-6)
+        BIYOS_getresconmulsp(res, 0, NULL, NULL) != BIYOS_OK ||
+        BIYOS_getresconmulrg(res, 0, 0, NULL) != BIYOS_OK ||
+        BIYOS_getresvarmulsp(res, 1, &var, &z) != BIYOS_OK ||
+        BIYOS_getresvarmulrg(res, 0, 1, &z) != BIYOS_OK || fabs(z) > 1e-6)
     {
         return BIYOS_ERR_INTERNAL;
     }
@@ -673,7 +672,7 @@ static BIYOS_status read_report(const BIYOS_result *res)
     size_t len = 0;
     if (BIYOS_getnrestest(res) < 1 ||
         BIYOS_getrestest(res, 0, &knd, &vrd, &val, &scale, &atol, &rtol, &tol) != BIYOS_OK ||
-        knd != BIYOS_TESTKND_CONV || vrd != BIYOS_VRD_HELD ||
+        knd != BIYOS_TESTKND_CONV || vrd != BIYOS_VRD_PASS ||
         BIYOS_getrestestname(res, 0, sizeof name, name, &len) != BIYOS_OK || len != strlen(name))
     {
         return BIYOS_ERR_INTERNAL;

@@ -112,23 +112,23 @@ BIYOS_status BIYOS_getresxrg(const BIYOS_result *res,
     return guarded<get_ranged>(res, kPrimal, Range{beg, end}, val);
 }
 
-BIYOS_status BIYOS_getresmulsp(const BIYOS_result *res,
-                               BIYOS_index n,
-                               const BIYOS_index *con,
-                               BIYOS_real *val)
+BIYOS_status BIYOS_getresconmulsp(const BIYOS_result *res,
+                                  BIYOS_index n,
+                                  const BIYOS_index *con,
+                                  BIYOS_real *val)
 {
     return guarded<get_listed>(res, kRows, List{n, con}, val);
 }
 
-BIYOS_status BIYOS_getresmulrg(const BIYOS_result *res,
-                               BIYOS_index beg,
-                               BIYOS_index end,
-                               BIYOS_real *val)
+BIYOS_status BIYOS_getresconmulrg(const BIYOS_result *res,
+                                  BIYOS_index beg,
+                                  BIYOS_index end,
+                                  BIYOS_real *val)
 {
     return guarded<get_ranged>(res, kRows, Range{beg, end}, val);
 }
 
-BIYOS_status BIYOS_getresbndmulsp(const BIYOS_result *res,
+BIYOS_status BIYOS_getresvarmulsp(const BIYOS_result *res,
                                   BIYOS_index n,
                                   const BIYOS_index *var,
                                   BIYOS_real *val)
@@ -136,7 +136,7 @@ BIYOS_status BIYOS_getresbndmulsp(const BIYOS_result *res,
     return guarded<get_listed>(res, kBounds, List{n, var}, val);
 }
 
-BIYOS_status BIYOS_getresbndmulrg(const BIYOS_result *res,
+BIYOS_status BIYOS_getresvarmulrg(const BIYOS_result *res,
                                   BIYOS_index beg,
                                   BIYOS_index end,
                                   BIYOS_real *val)
