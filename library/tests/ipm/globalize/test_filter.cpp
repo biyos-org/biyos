@@ -285,6 +285,29 @@ TEST_F(FilterTest, Floor)
     EXPECT_EQ(accepted->trials, 2);
 }
 
+TEST_F(FilterTest, Unit)
+{
+    Filter ceiling;
+    ceiling.prepare(10, 8.0);
+    Scripted above({.theta = 2.0, .objective = 0.0, .barrier = 0.0},
+                   kRising,
+                   {{.theta = 8e4, .objective = -1e6, .barrier = 0.0},
+                    {.theta = 7e4, .objective = -1e6, .barrier = 0.0}});
+    const std::optional<Accepted> below = ceiling.accept(above, kLengths, kMu, timing);
+    ASSERT_TRUE(below.has_value());
+    EXPECT_EQ(below->trials, 3);
+    Filter floor;
+    floor.prepare(10, 8.0);
+    Scripted switched({.theta = 5e-4, .objective = 0.0, .barrier = 0.0},
+                      {.objective = -100.0, .barrier = 0.0},
+                      {{.theta = 1e-4, .objective = 0.0, .barrier = 0.0},
+                       {.theta = 1e-4, .objective = -1.0, .barrier = 0.0}});
+    const std::optional<Accepted> accepted = floor.accept(switched, kLengths, kMu, timing);
+    ASSERT_TRUE(accepted.has_value());
+    EXPECT_EQ(accepted->trials, 2);
+    EXPECT_EQ(accepted->kind, Acceptance::Objective);
+}
+
 TEST_F(FilterTest, Edge)
 {
     Scripted armijo({.theta = 0.0, .objective = 1.0, .barrier = 0.0},

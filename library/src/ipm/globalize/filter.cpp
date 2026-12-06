@@ -79,8 +79,9 @@ std::span<const Measures> Filter::corners() const noexcept
     return corners_;
 }
 
-void Filter::do_prepare(Index iterations, Real)
+void Filter::do_prepare(Index iterations, Real unit)
 {
+    unit_ = unit;
     corners_.clear();
     corners_.reserve((std::min)(to_size(iterations) + 1, kCorners));
     started_ = false;
@@ -135,8 +136,8 @@ void Filter::start(const Measures &first) noexcept
     {
         return;
     }
-    theta_max_ = kCeiling * (std::max)(1.0, first.theta);
-    theta_min_ = kFloor * (std::max)(1.0, first.theta);
+    theta_max_ = kCeiling * (std::max)(unit_, first.theta);
+    theta_min_ = kFloor * (std::max)(unit_, first.theta);
     started_ = true;
 }
 

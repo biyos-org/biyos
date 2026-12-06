@@ -53,6 +53,7 @@ class Filter final : public Globalization
     void augment(const Measures &corner);
 
     std::vector<Measures> corners_;
+    Real unit_ = 1.0;
     Real theta_max_ = 0.0;
     Real theta_min_ = 0.0;
     bool started_ = false;

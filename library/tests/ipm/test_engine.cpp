@@ -968,6 +968,20 @@ TEST_F(EngineTest, Maratos)
     }
 }
 
+TEST_F(EngineTest, Ceiling)
+{
+    options.set_string(Option::IpmGlobalize, "filter");
+    Quadratic problem = unit_circle();
+    const Outcome outcome = solve(problem, {std::cos(1.0), std::sin(1.0)});
+    expect_local(outcome);
+    expect_near(outcome.iterate.x, {1.0, 0.0});
+    ASSERT_GE(iterations.size(), 2U);
+    EXPECT_EQ(field(iterations[0], "theta"), "0");
+    EXPECT_EQ(field(iterations[1], "step"), "1");
+    EXPECT_EQ(field(iterations[1], "trials"), "1");
+    EXPECT_GT(number(iterations[1], "primal"), 1e-2);
+}
+
 TEST_F(EngineTest, Search)
 {
     options.set_string(Option::IpmGlobalize, "refused");
