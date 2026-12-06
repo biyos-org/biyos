@@ -1,6 +1,7 @@
 #pragma once
 
 #include "core/numbers.hpp"
+#include "core/numeric/tolerances.hpp"
 #include "core/stopping/stopping.hpp"
 #include "core/timing/timer.hpp"
 #include "ipm/block/blocks.hpp"
@@ -8,6 +9,7 @@
 #include "ipm/form/iterate.hpp"
 #include "ipm/form/problem.hpp"
 
+#include <span>
 #include <vector>
 
 namespace biyos::ipm
@@ -27,6 +29,18 @@ struct Residuals
     std::vector<Real> primal;
     std::vector<Real> scratch;
     std::vector<Real> gaps;
+};
+
+class Violation
+{
+  public:
+    Violation(const Form &form, const Tolerances &tolerances);
+
+    std::span<const Real> weights() const noexcept;
+    Real norm(std::span<const Real> primal) const noexcept;
+
+  private:
+    std::vector<Real> weights_;
 };
 
 std::vector<stopping::Entry> entries_of(const Bounds &bounds);

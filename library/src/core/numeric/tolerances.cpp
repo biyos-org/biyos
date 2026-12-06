@@ -124,6 +124,11 @@ Real Tolerances::allowance(Real bound, Band own) const noexcept
     return (std::max)(band.absolute, band.relative * scale_of(bound));
 }
 
+Real Tolerances::weight(Real bound, Band own) const noexcept
+{
+    return (std::max)(kEpsilon, allowance(bound, own));
+}
+
 Real Tolerances::scale_of(Real bound) noexcept
 {
     return bounded(bound) ? (std::max)(1.0, std::abs(bound)) : 1.0;

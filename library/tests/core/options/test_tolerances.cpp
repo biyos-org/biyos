@@ -493,6 +493,16 @@ TEST(ToleranceTest, Allowance)
     EXPECT_EQ(tolerances.allowance(1e3, {.relative = 0.0}), 1e-2);
 }
 
+TEST(ToleranceTest, Weight)
+{
+    const Real epsilon = std::numeric_limits<Real>::epsilon();
+    const Tolerances tolerances = tolerances_of(1e-2, 1e-4);
+    EXPECT_EQ(tolerances.weight(1e3, {}), 1e-1);
+    EXPECT_EQ(tolerances.weight(1e3, {.absolute = 0.0, .relative = 0.0}), epsilon);
+    EXPECT_EQ(tolerances_of(0.0, 0.0).weight(0.0, {}), epsilon);
+    EXPECT_EQ(tolerances_of(0.0, 0.0).weight(-kInfinity, {}), epsilon);
+}
+
 TEST(ToleranceTest, GlobalOwn)
 {
     const std::array grid{-1e9, -1.0, -1e-6, -5e-7, 0.0, 5e-7, 1e-6, 1.0, 1e9 - 500.0, 1e9};

@@ -1,6 +1,8 @@
 #include "ipm/form/residuals.hpp"
 
 #include "core/numbers.hpp"
+#include "core/numeric/finite.hpp"
+#include "core/numeric/tolerances.hpp"
 #include "core/stopping/stopping.hpp"
 #include "core/timing/timer.hpp"
 #include "ipm/block/blocks.hpp"
@@ -11,7 +13,9 @@
 #include "linalg/sparse/columns.hpp"
 #include "linalg/vector/norm.hpp"
 
+#include <algorithm>
 #include <array>
+#include <cmath>
 #include <cstddef>
 #include <optional>
 #include <span>
@@ -63,6 +67,50 @@ Bounds bounds_of(const Records &records) noexcept
     return {.lower = records.box.lower, .upper = records.box.upper, .own = records.own};
 }
 
+Real weight_of(Real lower, Real upper, Band own, const Tolerances &tolerances) noexcept
+{
+    if (!bounded(lower))
+    {
+        return tolerances.weight(upper, own);
+    }
+    if (!bounded(upper))
+    {
+        return tolerances.weight(lower, own);
+    }
+    return (std::min)(tolerances.weight(lower, own), tolerances.weight(upper, own));
+}
+
+std::vector<Real> weights_of(const Records &rows, const Tolerances &tolerances)
+{
+    std::vector<Real> weights;
+    weights.reserve(rows.own.size());
+    for (std::size_t i = 0; i < rows.own.size(); ++i)
+    {
+        weights.push_back(weight_of(rows.box.lower[i], rows.box.upper[i], rows.own[i], tolerances));
+    }
+    return weights;
+}
+
+}
+
+Violation::Violation(const Form &form, const Tolerances &tolerances)
+    : weights_(weights_of(form.original().rows, tolerances))
+{
+}
+
+std::span<const Real> Violation::weights() const noexcept
+{
+    return weights_;
+}
+
+Real Violation::norm(std::span<const Real> primal) const noexcept
+{
+    Real sum = 0.0;
+    for (std::size_t i = 0; i < primal.size(); ++i)
+    {
+        sum += std::abs(primal[i]) / weights_[i];
+    }
+    return sum;
 }
 
 std::vector<Entry> entries_of(const Bounds &bounds)

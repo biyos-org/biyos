@@ -34,6 +34,7 @@ using biyos::Band;
 using biyos::Env;
 using biyos::kInfinity;
 using biyos::Lookup;
+using biyos::Option;
 using biyos::Options;
 using biyos::Real;
 using biyos::Timing;
@@ -48,6 +49,7 @@ using biyos::ipm::Recorder;
 using biyos::ipm::Relaxed;
 using biyos::ipm::Residuals;
 using biyos::ipm::Values;
+using biyos::ipm::Violation;
 using biyos::stopping::Complementarity;
 using biyos::stopping::Entry;
 using biyos::stopping::Feasibility;
@@ -387,6 +389,54 @@ TEST_F(ResidualTest, Row)
     EXPECT_TRUE(std::isnan(result.residuals.primal[2]));
     EXPECT_TRUE(std::isnan((*result.record.bounds)[0].value));
     EXPECT_TRUE(std::isnan((*result.record.rows)[0].value));
+}
+
+TEST_F(ResidualTest, Theta)
+{
+    Quadratic problem = known();
+    const Form built = form(problem);
+    const Violation violation(built, Tolerances(Lookup(options)));
+    const std::vector<Real> weights(violation.weights().begin(), violation.weights().end());
+    ASSERT_EQ(weights.size(), 4U);
+    EXPECT_DOUBLE_EQ(weights[0], 2e-6);
+    EXPECT_DOUBLE_EQ(weights[1], 1e-6);
+    EXPECT_DOUBLE_EQ(weights[2], 3e-6);
+    EXPECT_DOUBLE_EQ(weights[3], 1e-3);
+    const std::vector<Real> primal{2e-6, -3e-6, 0.0, -1e-3};
+    EXPECT_DOUBLE_EQ(violation.norm(primal), 5.0);
+}
+
+TEST_F(ResidualTest, Ranged)
+{
+    const std::vector<Bound> variables{{.lower = -kInfinity, .upper = kInfinity}};
+    const std::vector<Row> rows{
+        {.function = {.linear = {1.0}, .quadratic = {}}, .bound = {.lower = -5.0, .upper = 0.3}},
+        {.function = {.linear = {1.0}, .quadratic = {}},
+         .bound = {.lower = -kInfinity, .upper = kInfinity}}};
+    Quadratic problem({.linear = {0.0}, .quadratic = {}}, variables, rows);
+    const Form built = form(problem);
+    const Violation violation(built, Tolerances(Lookup(options)));
+    ASSERT_EQ(violation.weights().size(), 2U);
+    EXPECT_DOUBLE_EQ(violation.weights()[0], 1e-6);
+    EXPECT_DOUBLE_EQ(violation.weights()[1], 1e-6);
+}
+
+TEST_F(ResidualTest, Exact)
+{
+    const std::vector<Bound> variables{{.lower = -kInfinity, .upper = kInfinity}};
+    const std::vector<Row> rows{
+        {.function = {.linear = {1.0}, .quadratic = {}}, .bound = {.lower = 1.0, .upper = 1.0}},
+        {.function = {.linear = {1.0}, .quadratic = {}},
+         .bound = {.lower = 0.0, .upper = 2.0, .own = {.absolute = 0.0, .relative = 0.0}}}};
+    Quadratic problem({.linear = {0.0}, .quadratic = {}}, variables, rows);
+    const Form built = form(problem);
+    options.set_double(Option::FeasAbs, 0.0);
+    options.set_double(Option::FeasRel, 0.0);
+    const Violation violation(built, Tolerances(Lookup(options)));
+    EXPECT_EQ(violation.norm(std::vector<Real>{0.0, 0.0}), 0.0);
+    const Real theta = violation.norm(std::vector<Real>{1.0, -2.0});
+    EXPECT_TRUE(std::isfinite(theta));
+    EXPECT_GT(theta, 0.0);
 }
 
 TEST_F(ResidualTest, Sizes)
