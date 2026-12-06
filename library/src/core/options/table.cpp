@@ -198,8 +198,9 @@ constexpr std::array kTable{
         .id = Option::PivotThresholdSmall,
         .name = "la_pivzero",
         .scope = Scope::Model,
-        .rule = DoubleRule{.default_value = 1e-20, .lower = 0.0},
-        .doc = "Size below which the threshold pivoting takes a column as zero.",
+        .rule = DoubleRule{.default_value = 1e-20, .lower = 0.0, .upper = 1.0},
+        .doc = "Size, relative to the largest entry of the scaled matrix, at or below which a "
+               "pivot is zero.",
         .versions = {.since = {0, 1, 0}},
     },
     OptionSpec{

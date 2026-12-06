@@ -59,6 +59,7 @@ class Multifrontal final : public LinearSolver
     Permutation order_of(const Pattern &pattern, const Hints &hints, Timing timing);
     symbolic::Statistics statistics_of(Report::Claim claim);
     void rescale(std::span<const Real> values, Timing timing);
+    Pivoting::Settings floored(std::span<const Real> values) const;
     void widen(Stream stream);
     void lower(numeric::Sweep &sweep, Tile<Real> block, const Timing &timing);
     void upper(numeric::Sweep &sweep, Tile<Real> block, const Timing &timing);
