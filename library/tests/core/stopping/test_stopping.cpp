@@ -19,12 +19,15 @@
 #include <gtest/gtest.h>
 
 #include <array>
+#include <bit>
 #include <cmath>
 #include <cstddef>
+#include <cstdint>
 #include <memory>
 #include <span>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 namespace
@@ -46,6 +49,7 @@ using biyos::Stopping;
 using biyos::TerminationStatus;
 using biyos::Timing;
 using biyos::TimingTree;
+using biyos::Tolerances;
 using biyos::stopping::Check;
 using biyos::stopping::check_of;
 using biyos::stopping::Entry;
@@ -53,6 +57,8 @@ using biyos::stopping::exact;
 using biyos::stopping::kComplementarity;
 using biyos::stopping::Kind;
 using biyos::stopping::kStationarity;
+using biyos::stopping::Measures;
+using biyos::stopping::measures;
 using biyos::stopping::merged;
 using biyos::stopping::Multipliers;
 using biyos::stopping::Policy;
@@ -130,6 +136,18 @@ Record filled(const Deadline &deadline)
     record.iteration = 0;
     record.deadline = &deadline;
     return record;
+}
+
+void expect_same(const Check &check, const Check &measured)
+{
+    EXPECT_EQ(check.verdict, measured.verdict);
+    EXPECT_EQ(check.kind, measured.kind);
+    EXPECT_EQ(std::bit_cast<std::uint64_t>(check.value),
+              std::bit_cast<std::uint64_t>(measured.value));
+    EXPECT_EQ(std::bit_cast<std::uint64_t>(check.scale),
+              std::bit_cast<std::uint64_t>(measured.scale));
+    EXPECT_EQ(std::bit_cast<std::uint64_t>(check.threshold),
+              std::bit_cast<std::uint64_t>(measured.threshold));
 }
 
 Real scale_of(Real floor, Multipliers multipliers)
@@ -443,6 +461,46 @@ TEST(VerdictTest, Unchecked)
         EXPECT_TRUE(std::isnan(check.value));
         EXPECT_TRUE(std::isnan(check.threshold));
     }
+}
+
+TEST(VerdictTest, Measures)
+{
+    const std::unique_ptr<Env> env = solver_env();
+    Options options(*env);
+    options.set_double(Option::ComplRel, 1e-4);
+    const Lookup lookup(options);
+    const FakeClock clock;
+    const Interrupt interrupt;
+    const Deadline deadline(lookup, clock, interrupt);
+    const std::array<Entry, 2> bounds{{{.value = -2e-6, .lower = 0.0, .upper = 1.0, .own = {}},
+                                       {.value = 3.0, .lower = 0.0, .upper = 2.5, .own = {}}}};
+    const std::array<Entry, 1> rows{{{.value = 1.0, .lower = 1.0, .upper = 1.0, .own = {}}}};
+    Record record = filled(deadline);
+    record.bounds = bounds;
+    record.rows = rows;
+    record.stationarity = 0.25;
+    record.complementarity = 3e-3;
+    record.scales = {.gradient = 40.0,
+                     .multipliers = Multipliers{.rows = kLarge, .bounds = kHundred}};
+    const Measures measured = measures(record, Tolerances(lookup));
+    const Measures unfilled = measures(Record{}, Tolerances(lookup));
+    const std::array<std::pair<std::string_view, const Check *>, 3> pairs{
+        {{kNames[0], &measured.feasibility},
+         {kNames[1], &measured.stationarity},
+         {kNames[2], &measured.complementarity}}};
+    for (const auto &[name, check] : pairs)
+    {
+        SCOPED_TRACE(name);
+        const std::unique_ptr<Role> brick = env->registry().make<Role>(name, lookup);
+        expect_same(brick->check(record), *check);
+        EXPECT_EQ(brick->check(Record{}).verdict, Verdict::Unchecked);
+    }
+    EXPECT_EQ(measured.feasibility.value, 0.5);
+    EXPECT_EQ(measured.stationarity.scale, 100.5);
+    EXPECT_EQ(measured.complementarity.relative, 1e-4);
+    EXPECT_EQ(unfilled.feasibility.verdict, Verdict::Unchecked);
+    EXPECT_EQ(unfilled.stationarity.verdict, Verdict::Unchecked);
+    EXPECT_EQ(unfilled.complementarity.verdict, Verdict::Unchecked);
 }
 
 TEST_P(StoppingTest, Unfilled)

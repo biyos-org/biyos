@@ -42,9 +42,6 @@ namespace
 
 using linalg::LinearSolver;
 using stopping::Check;
-using stopping::check_of;
-using stopping::kComplementarity;
-using stopping::kStationarity;
 
 struct Roles
 {
@@ -100,6 +97,7 @@ class Engine
     bool next(Index iteration);
     bool decided(Index iteration);
     void check(Index iteration);
+    stopping::Measures measured(const stopping::Record &record) const;
     bool advanced();
     bool factored(std::span<const Real> hessian);
     void accept(bool singular, Delta delta);
@@ -122,6 +120,8 @@ class Engine
     Line line_;
     Recorder recorder_;
     stopping::Policy policy_;
+    Tolerances tolerances_;
+    stopping::Measures measures_{};
     std::vector<Real> u_;
     const stopping::Report *report_ = nullptr;
     Progress progress_;
@@ -143,7 +143,8 @@ Engine::Engine(Form &form,
                                                   {values_, iterate_, direction_, residuals_},
                                                   {*roles_.kkt, *roles_.step},
                                                   timing),
-      recorder_(form, blocks_), policy_(registry, lookup), u_(to_size(blocks_.size()))
+      recorder_(form, blocks_), policy_(registry, lookup), tolerances_(lookup),
+      u_(to_size(blocks_.size()))
 {
     roles_.correction->prepare(roles_.solver->capabilities());
     roles_.hessian->prepare(form_);
@@ -198,12 +199,19 @@ void Engine::check(Index iteration)
     record.iteration = iteration;
     record.deadline = &deadline_;
     report_ = &policy_.decide(record, timing_);
+    measures_ = measured(record);
     progress_.iteration = iteration;
     progress_.objective = values_.objective;
     progress_.primal = linalg::infinity_norm(residuals_.primal);
     progress_.theta = violation_.norm(residuals_.primal);
     progress_.dual = *record.stationarity;
     progress_.complementarity = *record.complementarity;
+}
+
+stopping::Measures Engine::measured(const stopping::Record &record) const
+{
+    const Timer timer(timing_.stream, timing_.tree, "ipm", "measures");
+    return stopping::measures(record, tolerances_);
 }
 
 bool Engine::advanced()
@@ -281,8 +289,8 @@ void Engine::note_shift(bool singular, Delta delta)
 
 void Engine::target()
 {
-    const Check &stationarity = check_of(*report_, kStationarity);
-    const Check &complementarity = check_of(*report_, kComplementarity);
+    const Check &stationarity = measures_.stationarity;
+    const Check &complementarity = measures_.complementarity;
     blocks_.select(iterate_.x, iterate_.s, u_);
     const Subproblem subproblem{
         .u = u_,
