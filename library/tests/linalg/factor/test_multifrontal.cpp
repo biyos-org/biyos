@@ -99,6 +99,7 @@ using biyos::test::applied;
 using biyos::test::assemble;
 using biyos::test::badly_scaled;
 using biyos::test::bits_of;
+using biyos::test::column_of;
 using biyos::test::dyadic;
 using biyos::test::Engine;
 using biyos::test::Entry;
@@ -616,6 +617,26 @@ TEST_F(MultifrontalTest, Quasidefinite)
         for (const Index nemin : kNemins)
         {
             expect_system({.quasidefinite = true, .nemin = nemin}, system, {.signs = signs});
+        }
+    }
+}
+
+TEST_F(MultifrontalTest, Columns)
+{
+    const auto solver = made({});
+    for (const System &system : regular_systems())
+    {
+        ASSERT_NE(factored(*solver, system.matrix).claim, Report::Claim::None);
+        const Block b = sides(system.matrix.pattern().size(), kSides);
+        for (const Part part :
+             {Part::All, Part::Lower, Part::Diagonal, Part::Upper, Part::DiagonalUpper})
+        {
+            const Block whole = solved(*solver, part, b);
+            for (Index j = 0; j < kSides; ++j)
+            {
+                EXPECT_EQ(bits_of(solved(*solver, part, column_of(b, j))),
+                          bits_of(column_of(whole, j)));
+            }
         }
     }
 }
