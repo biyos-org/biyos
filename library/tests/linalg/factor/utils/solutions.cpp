@@ -51,6 +51,16 @@ Block applied(const linalg::Matrix &a, const Block &x)
     return y;
 }
 
+Block column_of(const Block &b, Index j)
+{
+    Block column(b.rows(), 1);
+    for (Index i = 0; i < b.rows(); ++i)
+    {
+        column.at(i, 0) = b.at(i, j);
+    }
+    return column;
+}
+
 std::vector<std::uint64_t> bits_of(const Block &block)
 {
     std::vector<std::uint64_t> bits;

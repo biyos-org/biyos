@@ -44,6 +44,7 @@ using biyos::test::applied;
 using biyos::test::assemble;
 using biyos::test::badly_scaled;
 using biyos::test::bits_of;
+using biyos::test::column_of;
 using biyos::test::failure;
 using biyos::test::indefinite;
 using biyos::test::kMild;
@@ -72,16 +73,6 @@ std::vector<System> family(std::uint64_t seed)
             badly_scaled(square, seed, kMild),
             indefinite(seed, kSquare),
             quasidefinite(seed, kWide)};
-}
-
-Block column_of(const Block &b, Index j)
-{
-    Block column(b.rows(), 1);
-    for (Index i = 0; i < b.rows(); ++i)
-    {
-        column.at(i, 0) = b.at(i, j);
-    }
-    return column;
 }
 
 std::vector<Part> parts_of(const LinearSolver &solver)
