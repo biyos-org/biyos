@@ -1,19 +1,26 @@
 #include "ipm/globalize/globalize.hpp"
 
+#include "core/numbers.hpp"
 #include "core/timing/timer.hpp"
-#include "ipm/form/iterate.hpp"
 #include "ipm/step/step.hpp"
+#include "ipm/utils/prepared.hpp"
+
+#include <optional>
 
 namespace biyos::ipm
 {
 
-Accepted Globalization::accept(const Iterate &iterate,
-                               const Iterate &direction,
-                               Lengths lengths,
-                               Timing timing)
+void Globalization::prepare(Index iterations)
+{
+    do_prepare(iterations);
+    prepared_ = true;
+}
+
+std::optional<Accepted> Globalization::accept(Trial &trial, Lengths lengths, Real mu, Timing timing)
 {
     const Timer timer(timing.stream, timing.tree, "ipm", "globalize");
-    return do_accept(iterate, direction, lengths);
+    check_prepared(prepared_, "globalize", "accept");
+    return do_accept(trial, lengths, mu);
 }
 
 }

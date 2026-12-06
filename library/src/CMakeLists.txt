@@ -195,6 +195,7 @@ add_library(biyos_internal STATIC
     ipm/step/step.cpp
     ipm/utils/nonfinite.cpp
     ipm/utils/progress.cpp
+    ipm/utils/trial.cpp
     linalg/bricks.cpp
     linalg/dense/inertia.cpp
     linalg/dense/interchange.cpp

@@ -53,15 +53,6 @@ void dual_s(const Form &form, const Iterate &iterate, std::span<Real> out)
     }
 }
 
-void primal(const Form &form, const Values &values, const Iterate &iterate, std::span<Real> out)
-{
-    expand(form.layout().rows, iterate.s, form.original().rows.box.lower, out);
-    for (std::size_t i = 0; i < out.size(); ++i)
-    {
-        out[i] = values.rows[i] - out[i];
-    }
-}
-
 Bounds bounds_of(const Records &records) noexcept
 {
     return {.lower = records.box.lower, .upper = records.box.upper, .own = records.own};
@@ -113,6 +104,18 @@ Real Violation::norm(std::span<const Real> primal) const noexcept
     return sum;
 }
 
+void primal(const Form &form,
+            std::span<const Real> rows,
+            std::span<const Real> s,
+            std::span<Real> out) noexcept
+{
+    expand(form.layout().rows, s, form.original().rows.box.lower, out);
+    for (std::size_t i = 0; i < out.size(); ++i)
+    {
+        out[i] = rows[i] - out[i];
+    }
+}
+
 std::vector<Entry> entries_of(const Bounds &bounds)
 {
     std::vector<Entry> entries;
@@ -145,7 +148,7 @@ void measure(const Form &form,
     dual_x(form, values, iterate, residuals.dual.x);
     dual_s(form, iterate, residuals.dual.s);
     blocks.subtract_transposed(iterate.w, residuals.dual.x, residuals.dual.s);
-    primal(form, values, iterate, residuals.primal);
+    primal(form, values.rows, iterate.s, residuals.primal);
     blocks.select(iterate.x, iterate.s, residuals.scratch);
     blocks.gaps(residuals.scratch, iterate.w, mu, residuals.gaps);
 }

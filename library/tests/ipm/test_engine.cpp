@@ -93,6 +93,7 @@ using biyos::ipm::Outcome;
 using biyos::ipm::Problem;
 using biyos::ipm::Shape;
 using biyos::ipm::Subproblem;
+using biyos::ipm::Trial;
 using biyos::linalg::Columns;
 using biyos::linalg::Inertia;
 using biyos::linalg::LinearSolver;
@@ -262,10 +263,18 @@ class Counted final : public Globalization
     static constexpr Index kTrials = 3;
 
   private:
-    Accepted do_accept(const Iterate &, const Iterate &, Lengths lengths) override
+    void do_prepare(Index) override {}
+    std::optional<Accepted> do_accept(Trial &, Lengths lengths, Real) override
     {
-        return {.lengths = lengths, .trials = kTrials};
+        return Accepted{.lengths = lengths, .trials = kTrials};
     }
+};
+
+class Refused final : public Globalization
+{
+  private:
+    void do_prepare(Index) override {}
+    std::optional<Accepted> do_accept(Trial &, Lengths, Real) override { return std::nullopt; }
 };
 
 class Poisoned final : public Refining
@@ -300,6 +309,11 @@ std::unique_ptr<Globalization> make_counted(const Lookup &)
     return std::make_unique<Counted>();
 }
 
+std::unique_ptr<Globalization> make_refused(const Lookup &)
+{
+    return std::make_unique<Refused>();
+}
+
 std::unique_ptr<Refining> make_poisoned(const Lookup &)
 {
     return std::make_unique<Poisoned>();
@@ -310,6 +324,7 @@ void add_fakes(Registry &registry, Traces &traces)
     registry.add<Barrier>("recorded", {}, recorded(traces));
     registry.add<Correction>("retry", {}, make_retry);
     registry.add<Globalization>("counted", {}, make_counted);
+    registry.add<Globalization>("refused", {}, make_refused);
     registry.add<Refining>("poisoned", {}, make_poisoned);
 }
 
@@ -615,6 +630,17 @@ TEST_F(EngineTest, Direction)
     expect_numeric(outcome);
     ASSERT_EQ(warnings.size(), 1U);
     EXPECT_EQ(warnings[0].text, "the Newton direction is not finite");
+}
+
+TEST_F(EngineTest, Search)
+{
+    options.set_string(Option::IpmGlobalize, "refused");
+    Quadratic problem = boxed();
+    const Outcome outcome = solve(problem, {0.5, 0.5});
+    expect_numeric(outcome);
+    EXPECT_EQ(outcome.iterations, 0);
+    ASSERT_EQ(warnings.size(), 1U);
+    EXPECT_EQ(warnings[0].text, "the line search found no acceptable step");
 }
 
 TEST_F(EngineTest, Inertia)

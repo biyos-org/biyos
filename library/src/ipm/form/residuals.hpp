@@ -43,6 +43,10 @@ class Violation
     std::vector<Real> weights_;
 };
 
+void primal(const Form &form,
+            std::span<const Real> rows,
+            std::span<const Real> s,
+            std::span<Real> out) noexcept;
 std::vector<stopping::Entry> entries_of(const Bounds &bounds);
 void measure(const Form &form,
              const Blocks &blocks,

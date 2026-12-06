@@ -1,15 +1,19 @@
 #include "ipm/globalize/unguarded.hpp"
 
-#include "ipm/form/iterate.hpp"
+#include "core/numbers.hpp"
 #include "ipm/globalize/globalize.hpp"
 #include "ipm/step/step.hpp"
+
+#include <optional>
 
 namespace biyos::ipm
 {
 
-Accepted Unguarded::do_accept(const Iterate &, const Iterate &, Lengths lengths)
+void Unguarded::do_prepare(Index) {}
+
+std::optional<Accepted> Unguarded::do_accept(Trial &, Lengths lengths, Real)
 {
-    return {.lengths = lengths, .trials = 1};
+    return Accepted{.lengths = lengths, .trials = 1};
 }
 
 }

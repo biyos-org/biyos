@@ -1,8 +1,10 @@
 #pragma once
 
-#include "ipm/form/iterate.hpp"
+#include "core/numbers.hpp"
 #include "ipm/globalize/globalize.hpp"
 #include "ipm/step/step.hpp"
+
+#include <optional>
 
 namespace biyos::ipm
 {
@@ -10,7 +12,8 @@ namespace biyos::ipm
 class Unguarded final : public Globalization
 {
   private:
-    Accepted do_accept(const Iterate &iterate, const Iterate &direction, Lengths lengths) override;
+    void do_prepare(Index iterations) override;
+    std::optional<Accepted> do_accept(Trial &trial, Lengths lengths, Real mu) override;
 };
 
 }

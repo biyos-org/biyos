@@ -1,8 +1,7 @@
 #include "core/env/env.hpp"
 #include "core/numbers.hpp"
 #include "core/timing/timer.hpp"
-#include "ipm/form/form.hpp"
-#include "ipm/form/iterate.hpp"
+#include "failure.hpp"
 #include "ipm/globalize/globalize.hpp"
 #include "ipm/globalize/unguarded.hpp"
 #include "ipm/step/step.hpp"
@@ -10,16 +9,42 @@
 
 #include <gtest/gtest.h>
 
+#include <optional>
+
 namespace
 {
 
 using biyos::Env;
+using biyos::Real;
 using biyos::TimingTree;
 using biyos::ipm::Accepted;
-using biyos::ipm::Iterate;
+using biyos::ipm::Measures;
+using biyos::ipm::Slope;
+using biyos::ipm::Trial;
 using biyos::ipm::Unguarded;
+using biyos::test::failure;
 using biyos::test::Spans;
 using biyos::test::spans;
+
+class Untouched final : public Trial
+{
+  public:
+    Measures current() override
+    {
+        ADD_FAILURE();
+        return {};
+    }
+    Slope slope() override
+    {
+        ADD_FAILURE();
+        return {};
+    }
+    Measures at(Real) override
+    {
+        ADD_FAILURE();
+        return {};
+    }
+};
 
 }
 
@@ -27,12 +52,24 @@ TEST(GlobalizationTest, Unguarded)
 {
     Env env;
     TimingTree tree;
-    const Iterate iterate({.variables = 1, .rows = 0, .slacks = 0}, 1);
+    Untouched trial;
     Unguarded none;
-    const Accepted accepted =
-        none.accept(iterate, iterate, {.primal = 0.5, .dual = 0.25}, {env.stream(), tree});
-    EXPECT_EQ(accepted.lengths.primal, 0.5);
-    EXPECT_EQ(accepted.lengths.dual, 0.25);
-    EXPECT_EQ(accepted.trials, 1);
+    none.prepare(1);
+    const std::optional<Accepted> accepted =
+        none.accept(trial, {.primal = 0.5, .dual = 0.25}, 0.1, {env.stream(), tree});
+    ASSERT_TRUE(accepted.has_value());
+    EXPECT_EQ(accepted->lengths.primal, 0.5);
+    EXPECT_EQ(accepted->lengths.dual, 0.25);
+    EXPECT_EQ(accepted->trials, 1);
     EXPECT_EQ(spans(tree, TimingTree::kNone), (Spans{{"globalize", 1}}));
+}
+
+TEST(GlobalizationTest, Unprepared)
+{
+    Env env;
+    TimingTree tree;
+    Untouched trial;
+    Unguarded none;
+    EXPECT_EQ(failure([&] { none.accept(trial, {}, 0.1, {env.stream(), tree}); }),
+              "internal error: globalize: accept before prepare");
 }

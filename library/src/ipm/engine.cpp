@@ -22,6 +22,7 @@
 #include "ipm/step/step.hpp"
 #include "ipm/utils/nonfinite.hpp"
 #include "ipm/utils/progress.hpp"
+#include "ipm/utils/trial.hpp"
 #include "linalg/factor/factor.hpp"
 #include "linalg/vector/norm.hpp"
 
@@ -103,7 +104,7 @@ class Engine
     bool factored(std::span<const Real> hessian);
     const linalg::Report &assemble(std::span<const Real> hessian, Delta delta);
     void target();
-    void take_step();
+    bool take_step();
     void fail(const std::string &text);
     Outcome outcome(Index iterations);
 
@@ -116,6 +117,8 @@ class Engine
     Iterate iterate_;
     Iterate direction_;
     Residuals residuals_;
+    Violation violation_;
+    Line line_;
     Recorder recorder_;
     stopping::Policy policy_;
     std::vector<Real> u_;
@@ -132,6 +135,8 @@ Engine::Engine(Form &form,
     : form_(form), deadline_(deadline), timing_(timing), roles_(roles_of(registry, lookup)),
       blocks_(form), values_(form.values()), iterate_(form.counts(), blocks_.size()),
       direction_(form.counts(), blocks_.size()), residuals_(form.counts(), blocks_.size()),
+      violation_(form, Tolerances(lookup)),
+      line_(form, blocks_, violation_, {values_, iterate_, direction_, residuals_}, timing),
       recorder_(form, blocks_), policy_(registry, lookup), u_(to_size(blocks_.size()))
 {
     roles_.hessian->prepare(form_);
@@ -144,6 +149,7 @@ Engine::Engine(Form &form,
         warn(timing_.stream,
              "the complementarity test cannot pass with " + zero_options(band) + " at zero");
     }
+    roles_.globalization->prepare(lookup.get_int(Option::IterationLimit));
 }
 
 Outcome Engine::run(std::span<const Real> start)
@@ -212,7 +218,11 @@ bool Engine::advanced()
         fail("the Newton direction is not finite");
         return false;
     }
-    take_step();
+    if (!take_step())
+    {
+        fail("the line search found no acceptable step");
+        return false;
+    }
     return true;
 }
 
@@ -254,16 +264,22 @@ void Engine::target()
     progress_.mu = roles_.barrier->update(progress_.mu, subproblem, timing_);
 }
 
-void Engine::take_step()
+bool Engine::take_step()
 {
     const Lengths lengths = roles_.step->lengths(iterate_, direction_, progress_.mu, timing_);
-    const Accepted accepted = roles_.globalization->accept(iterate_, direction_, lengths, timing_);
-    move(iterate_, direction_, accepted.lengths.primal, accepted.lengths.dual);
+    const std::optional<Accepted> accepted =
+        roles_.globalization->accept(line_, lengths, progress_.mu, timing_);
+    if (!accepted)
+    {
+        return false;
+    }
+    move(iterate_, direction_, accepted->lengths.primal, accepted->lengths.dual);
     roles_.step->reset(iterate_, progress_.mu, timing_);
     form_.evaluate(iterate_.x, values_, timing_);
-    progress_.step = accepted.lengths.primal;
-    progress_.zstep = accepted.lengths.dual;
-    progress_.trials = accepted.trials;
+    progress_.step = accepted->lengths.primal;
+    progress_.zstep = accepted->lengths.dual;
+    progress_.trials = accepted->trials;
+    return true;
 }
 
 void Engine::fail(const std::string &text)
