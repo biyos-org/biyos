@@ -184,9 +184,11 @@ TEST(AllocationTest, Kkt)
                       biyos::linalg::settings_of(lookup));
         kkt.prepare(form, pass.blocks, *solver, timing);
         kkt.assemble(pass.iterate, pass.values, pass.hessian, Fixed().first(0.1), timing);
+        kkt.factor(timing);
         kkt.solve(pass.residuals, 0.1, direction, timing);
         const std::size_t first = allocations();
         kkt.assemble(pass.iterate, pass.values, pass.hessian, {.w = 1e-6, .c = 1e-6}, timing);
+        kkt.factor(timing);
         kkt.solve(pass.residuals, 0.01, direction, timing);
         EXPECT_EQ(allocations(), first);
     }

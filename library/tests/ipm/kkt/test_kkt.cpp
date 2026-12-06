@@ -188,6 +188,7 @@ class KktTest : public testing::TestWithParam<std::string>
     {
         system.prepare(form, blocks, *solver, timing);
         system.assemble(iterate, values, hessian, delta, timing);
+        system.factor(timing);
         return system.solve(residuals, kMu, direction, timing);
     }
 
@@ -344,6 +345,7 @@ TEST_P(KktTest, Target)
 {
     kkt.prepare(form, blocks, *solver, timing);
     kkt.assemble(iterate, values, hessian, kDelta, timing);
+    kkt.factor(timing);
     kkt.solve(residuals, 1.0, direction, timing);
     kkt.solve(residuals, kMu, direction, timing);
     expect_newton();
@@ -404,10 +406,12 @@ TEST_P(KktTest, Analysis)
     for (const Real mu : {1.0, 0.1, 0.01})
     {
         kkt.assemble(iterate, values, hessian, kDelta, timing);
+        kkt.factor(timing);
         kkt.solve(residuals, mu, direction, timing);
     }
     EXPECT_EQ(spans(tree, top(tree, "prepare")), (Spans{{"analyse", 1}}));
-    EXPECT_EQ(spans(tree, top(tree, "assemble")), (Spans{{"factor", 3}}));
+    EXPECT_TRUE(spans(tree, top(tree, "assemble")).empty());
+    EXPECT_EQ(tree.nodes()[top(tree, "factor")].count, 3);
 }
 
 TEST_P(KktTest, Block)
@@ -458,12 +462,13 @@ TEST_P(KktTest, Timing)
     for (int k = 0; k < 2; ++k)
     {
         kkt.assemble(iterate, values, hessian, kDelta, timed);
+        kkt.factor(timed);
         kkt.solve(residuals, kMu, direction, timed);
     }
     EXPECT_EQ(spans(calls, TimingTree::kNone),
-              (Spans{{"prepare", 1}, {"assemble", 2}, {"solve", 2}}));
+              (Spans{{"prepare", 1}, {"assemble", 2}, {"factor", 2}, {"solve", 2}}));
     EXPECT_EQ(spans(calls, top(calls, "prepare")), (Spans{{"analyse", 1}}));
-    EXPECT_EQ(spans(calls, top(calls, "assemble")), (Spans{{"factor", 2}}));
+    EXPECT_TRUE(spans(calls, top(calls, "assemble")).empty());
     for (const auto &[name, count] : spans(calls, top(calls, "solve")))
     {
         EXPECT_TRUE(name == "solve" || name == "refine") << name;
@@ -474,8 +479,18 @@ TEST_P(KktTest, Unprepared)
 {
     EXPECT_EQ(failure([&] { kkt.assemble(iterate, values, hessian, {}, timing); }),
               "internal error: kkt: assemble before prepare");
+    EXPECT_EQ(failure([&] { kkt.factor(timing); }), "internal error: kkt: factor before prepare");
     EXPECT_EQ(failure([&] { kkt.solve(residuals, kMu, direction, timing); }),
               "internal error: kkt: solve before prepare");
+}
+
+TEST_P(KktTest, Unfactored)
+{
+    kkt.prepare(form, blocks, *solver, timing);
+    EXPECT_EQ(failure([&] { kkt.factor(timing); }), "internal error: kkt: factor before assemble");
+    kkt.assemble(iterate, values, hessian, kDelta, timing);
+    EXPECT_EQ(failure([&] { kkt.solve(residuals, kMu, direction, timing); }),
+              "internal error: kkt: solve before factor");
 }
 
 INSTANTIATE_TEST_SUITE_P(Solvers,
