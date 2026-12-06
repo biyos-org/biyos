@@ -68,7 +68,7 @@ TEST_F(FeasibilityTest, Held)
     const std::vector<Entry> rows{entry(2.0, 2.0, 2.0), entry(1.0 + excess, 0.0, 1.0)};
     const Check check = checked(bounds, rows);
     EXPECT_EQ(check.kind, Kind::Convergence);
-    EXPECT_EQ(check.verdict, Verdict::Held);
+    EXPECT_EQ(check.verdict, Verdict::Passed);
     EXPECT_EQ(check.value, excess);
     EXPECT_EQ(check.scale, 1.0);
     EXPECT_EQ(check.absolute, 1e-6);
@@ -90,7 +90,7 @@ TEST_F(FeasibilityTest, Failed)
 TEST_F(FeasibilityTest, Empty)
 {
     const Check check = checked({}, {});
-    EXPECT_EQ(check.verdict, Verdict::Held);
+    EXPECT_EQ(check.verdict, Verdict::Passed);
     EXPECT_EQ(check.value, 0.0);
     EXPECT_EQ(check.scale, 1.0);
     EXPECT_EQ(check.absolute, 1e-6);
@@ -102,27 +102,27 @@ TEST_F(FeasibilityTest, Unfilled)
     const std::vector<Entry> entries{entry(0.0, 0.0, 0.0)};
     Record record;
     const Feasibility feasibility{Lookup(options_)};
-    EXPECT_EQ(feasibility.check(record).verdict, Verdict::Unchecked);
+    EXPECT_EQ(feasibility.check(record).verdict, Verdict::Skipped);
     record.bounds = entries;
-    EXPECT_EQ(feasibility.check(record).verdict, Verdict::Unchecked);
+    EXPECT_EQ(feasibility.check(record).verdict, Verdict::Skipped);
     record.bounds.reset();
     record.rows = entries;
-    EXPECT_EQ(feasibility.check(record).verdict, Verdict::Unchecked);
+    EXPECT_EQ(feasibility.check(record).verdict, Verdict::Skipped);
     record.bounds = entries;
-    EXPECT_EQ(feasibility.check(record).verdict, Verdict::Held);
+    EXPECT_EQ(feasibility.check(record).verdict, Verdict::Passed);
     EXPECT_EQ(feasibility.check(record).kind, Kind::Convergence);
 }
 
 TEST_F(FeasibilityTest, Relative)
 {
     const Check check = row(entry(1e9 - 500.0, 1e9, kInfinity));
-    EXPECT_EQ(check.verdict, Verdict::Held);
+    EXPECT_EQ(check.verdict, Verdict::Passed);
     EXPECT_EQ(check.value, 500.0);
     EXPECT_EQ(check.scale, 1e9);
     EXPECT_EQ(check.threshold, 1e3);
     EXPECT_EQ(row(entry(1e9 - 2000.0, 1e9, kInfinity)).verdict, Verdict::Failed);
     const Check upper = row(entry(-1e9 + 500.0, -kInfinity, -1e9));
-    EXPECT_EQ(upper.verdict, Verdict::Held);
+    EXPECT_EQ(upper.verdict, Verdict::Passed);
     EXPECT_EQ(upper.scale, 1e9);
 }
 
@@ -130,17 +130,17 @@ TEST_F(FeasibilityTest, Overrides)
 {
     EXPECT_EQ(row(owned(-1e-3, 0.0, {})).verdict, Verdict::Failed);
     const Check loose = row(owned(-1e-3, 0.0, {.absolute = 1e-2}));
-    EXPECT_EQ(loose.verdict, Verdict::Held);
+    EXPECT_EQ(loose.verdict, Verdict::Passed);
     EXPECT_EQ(loose.absolute, 1e-2);
     EXPECT_EQ(loose.relative, 1e-6);
     EXPECT_EQ(loose.threshold, 1e-2);
-    EXPECT_EQ(row(owned(-5e-7, 0.0, {})).verdict, Verdict::Held);
+    EXPECT_EQ(row(owned(-5e-7, 0.0, {})).verdict, Verdict::Passed);
     const Check tight = row(owned(-5e-7, 0.0, {.absolute = 0.0, .relative = 0.0}));
     EXPECT_EQ(tight.verdict, Verdict::Failed);
     EXPECT_EQ(tight.absolute, 0.0);
     EXPECT_EQ(tight.relative, 0.0);
     const Check relative = row(owned(9.95, 10.0, {.relative = 1e-2}));
-    EXPECT_EQ(relative.verdict, Verdict::Held);
+    EXPECT_EQ(relative.verdict, Verdict::Passed);
     EXPECT_EQ(relative.absolute, 1e-6);
     EXPECT_EQ(relative.relative, 1e-2);
     EXPECT_EQ(relative.scale, 10.0);
@@ -168,7 +168,7 @@ TEST_F(FeasibilityTest, Worst)
     EXPECT_EQ(failing.value, 1e-3);
     const std::vector<Entry> passing{entry(-5e-7, 0.0, 1.0), entry(1e9 - 500.0, 1e9, kInfinity)};
     const Check largest = checked(passing, {});
-    EXPECT_EQ(largest.verdict, Verdict::Held);
+    EXPECT_EQ(largest.verdict, Verdict::Passed);
     EXPECT_EQ(largest.value, 500.0);
     EXPECT_EQ(largest.scale, 1e9);
     const std::vector<Entry> reversed{entry(-1e-3, 0.0, 1.0), entry(1e9 - 500.0, 1e9, kInfinity)};
@@ -193,7 +193,7 @@ TEST_F(FeasibilityTest, Sides)
 
 TEST_F(FeasibilityTest, Infinite)
 {
-    EXPECT_EQ(row(entry(kInfinity, 0.0, kInfinity)).verdict, Verdict::Held);
+    EXPECT_EQ(row(entry(kInfinity, 0.0, kInfinity)).verdict, Verdict::Passed);
     EXPECT_EQ(row(entry(kInfinity, 0.0, kInfinity)).value, 0.0);
     EXPECT_EQ(row(entry(-kInfinity, -kInfinity, 0.0)).value, 0.0);
     const Check below = row(entry(-kInfinity, 0.0, 1.0));
@@ -218,10 +218,10 @@ TEST_F(FeasibilityTest, ReadsOptions)
 {
     options_.set_double(Option::FeasAbs, 1e-2);
     const Check check = row(entry(-1e-3, 0.0, 1.0));
-    EXPECT_EQ(check.verdict, Verdict::Held);
+    EXPECT_EQ(check.verdict, Verdict::Passed);
     EXPECT_EQ(check.absolute, 1e-2);
     options_.set_double(Option::FeasAbs, 0.0);
     options_.set_double(Option::FeasRel, 1e-2);
-    EXPECT_EQ(row(entry(9.95, 10.0, 20.0)).verdict, Verdict::Held);
+    EXPECT_EQ(row(entry(9.95, 10.0, 20.0)).verdict, Verdict::Passed);
     EXPECT_EQ(row(entry(0.995, 1.0, 2.0)).relative, 1e-2);
 }

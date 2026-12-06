@@ -51,7 +51,7 @@ static int print_test(const BIYOS_result *res, BIYOS_index i)
     }
     if (status == BIYOS_OK)
     {
-        int known = vrd >= BIYOS_VRD_HELD && vrd <= BIYOS_VRD_UNCHECKED;
+        int known = vrd >= BIYOS_VRD_PASS && vrd <= BIYOS_VRD_SKIP;
         printf("%s %s\n", name, verdict[known ? vrd : 0]);
     }
     return status == BIYOS_OK;

@@ -52,11 +52,11 @@ ResultStatus status_of(Verdict verdict) noexcept
 {
     switch (verdict)
     {
-    case Verdict::Held:
+    case Verdict::Passed:
         return ResultStatus::Feasible;
     case Verdict::Failed:
         return ResultStatus::Infeasible;
-    case Verdict::Unchecked:
+    case Verdict::Skipped:
         return ResultStatus::Unknown;
     }
     return ResultStatus::Unknown;
@@ -70,7 +70,7 @@ ResultStatus dual_of(const Report &report)
     {
         return ResultStatus::Infeasible;
     }
-    if (stationarity == Verdict::Held && complementarity == Verdict::Held)
+    if (stationarity == Verdict::Passed && complementarity == Verdict::Passed)
     {
         return ResultStatus::Feasible;
     }

@@ -14,7 +14,7 @@ Check Deadline::check(const Record &record) const
     {
         check.status = record.deadline->termination();
         check.verdict =
-            check.status == TerminationStatus::NotSolved ? Verdict::Failed : Verdict::Held;
+            check.status == TerminationStatus::NotSolved ? Verdict::Failed : Verdict::Passed;
     }
     return check;
 }

@@ -53,7 +53,7 @@ bool converged(std::span<const Check> checks) noexcept
     {
         if (check.kind == Kind::Convergence)
         {
-            if (check.verdict != Verdict::Held)
+            if (check.verdict != Verdict::Passed)
             {
                 return false;
             }
@@ -65,7 +65,7 @@ bool converged(std::span<const Check> checks) noexcept
 
 bool reached(const Check &check) noexcept
 {
-    return check.kind == Kind::Limit && check.verdict == Verdict::Held;
+    return check.kind == Kind::Limit && check.verdict == Verdict::Passed;
 }
 
 const Check *limit_of(std::span<const Check> checks) noexcept
@@ -166,7 +166,7 @@ Check reported(const Pick &pick, const Tolerances &tolerances) noexcept
     const Band band = tolerances.feasibility(entry.own);
     return {.name = {},
             .kind = Kind::Convergence,
-            .verdict = pick.failed ? Verdict::Failed : Verdict::Held,
+            .verdict = pick.failed ? Verdict::Failed : Verdict::Passed,
             .status = TerminationStatus::NotSolved,
             .value = pick.violation,
             .scale = Tolerances::scale_of(bound),
@@ -181,7 +181,7 @@ Check unchecked(Kind kind) noexcept
 {
     return {.name = {},
             .kind = kind,
-            .verdict = Verdict::Unchecked,
+            .verdict = Verdict::Skipped,
             .status = TerminationStatus::NotSolved,
             .value = kMissing,
             .scale = kMissing,
@@ -207,7 +207,7 @@ Check scaled(Real value, Real scale, Band band) noexcept
     const bool held = value >= 0.0 && value <= threshold;
     return {.name = {},
             .kind = Kind::Convergence,
-            .verdict = held ? Verdict::Held : Verdict::Failed,
+            .verdict = held ? Verdict::Passed : Verdict::Failed,
             .status = TerminationStatus::NotSolved,
             .value = value,
             .scale = scale,

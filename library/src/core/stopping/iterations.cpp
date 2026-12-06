@@ -17,7 +17,7 @@ Check Iterations::check(const Record &record) const
     if (record.iteration)
     {
         const bool reached = *record.iteration >= limit_;
-        check.verdict = reached ? Verdict::Held : Verdict::Failed;
+        check.verdict = reached ? Verdict::Passed : Verdict::Failed;
         check.status = reached ? TerminationStatus::IterationLimit : TerminationStatus::NotSolved;
         check.value = static_cast<Real>(*record.iteration);
         check.threshold = static_cast<Real>(limit_);

@@ -177,9 +177,9 @@ class PolicyTest : public testing::Test
 
     void held()
     {
-        script_[0] = converging(Verdict::Held);
-        script_[1] = converging(Verdict::Held);
-        script_[2] = converging(Verdict::Held);
+        script_[0] = converging(Verdict::Passed);
+        script_[1] = converging(Verdict::Passed);
+        script_[2] = converging(Verdict::Passed);
         script_[3] = limit(Verdict::Failed, TerminationStatus::NotSolved);
         script_[4] = limit(Verdict::Failed, TerminationStatus::NotSolved);
     }
@@ -226,14 +226,14 @@ TEST_F(PolicyTest, Unchecked)
         const Report report = decided();
         EXPECT_EQ(report.status, TerminationStatus::NotSolved);
         EXPECT_EQ(report.claim, Claim::None);
-        EXPECT_EQ(report.checks[i].verdict, Verdict::Unchecked);
+        EXPECT_EQ(report.checks[i].verdict, Verdict::Skipped);
     }
 }
 
 TEST_F(PolicyTest, LimitHeld)
 {
-    script_[3] = limit(Verdict::Held, TerminationStatus::IterationLimit);
-    script_[4] = limit(Verdict::Held, TerminationStatus::TimeLimit);
+    script_[3] = limit(Verdict::Passed, TerminationStatus::IterationLimit);
+    script_[4] = limit(Verdict::Passed, TerminationStatus::TimeLimit);
     const Report report = decided();
     EXPECT_EQ(report.status, TerminationStatus::LocallySolved);
     EXPECT_EQ(report.claim, Claim::Local);
@@ -242,11 +242,11 @@ TEST_F(PolicyTest, LimitHeld)
 TEST_F(PolicyTest, LimitAlone)
 {
     script_[1] = converging(Verdict::Failed);
-    script_[4] = limit(Verdict::Held, TerminationStatus::UserStop);
+    script_[4] = limit(Verdict::Passed, TerminationStatus::UserStop);
     Report report = decided();
     EXPECT_EQ(report.status, TerminationStatus::UserStop);
     EXPECT_EQ(report.claim, Claim::None);
-    script_[3] = limit(Verdict::Held, TerminationStatus::IterationLimit);
+    script_[3] = limit(Verdict::Passed, TerminationStatus::IterationLimit);
     report = decided();
     EXPECT_EQ(report.status, TerminationStatus::IterationLimit);
     EXPECT_EQ(report.claim, Claim::None);
@@ -313,27 +313,27 @@ TEST_F(PolicyTest, Lookup)
 TEST_F(PolicyTest, MergedLimit)
 {
     script_[1] = converging(Verdict::Failed);
-    script_[3] = limit(Verdict::Held, TerminationStatus::IterationLimit);
+    script_[3] = limit(Verdict::Passed, TerminationStatus::IterationLimit);
     const Report engine = decided();
     script_[3] = unchecked(Kind::Limit);
     script_[4] = unchecked(Kind::Limit);
     const Report report = merged(decided(), engine);
     EXPECT_EQ(report.status, TerminationStatus::IterationLimit);
     EXPECT_EQ(report.claim, Claim::None);
-    EXPECT_EQ(report.checks[3].verdict, Verdict::Held);
+    EXPECT_EQ(report.checks[3].verdict, Verdict::Passed);
     EXPECT_EQ(report.checks[3].name, kNames[3]);
 }
 
 TEST_F(PolicyTest, MergedVerdict)
 {
     script_[1] = converging(Verdict::Failed);
-    script_[4] = limit(Verdict::Held, TerminationStatus::TimeLimit);
+    script_[4] = limit(Verdict::Passed, TerminationStatus::TimeLimit);
     const Report engine = decided();
     held();
     const Report report = merged(decided(), engine);
     EXPECT_EQ(report.status, TerminationStatus::LocallySolved);
     EXPECT_EQ(report.claim, Claim::Local);
-    EXPECT_EQ(report.checks[4].verdict, Verdict::Held);
+    EXPECT_EQ(report.checks[4].verdict, Verdict::Passed);
 }
 
 TEST_F(PolicyTest, MergedRejected)
@@ -367,7 +367,7 @@ TEST(VerdictTest, Threshold)
 {
     const Band band{.absolute = 1e-3, .relative = 1e-6};
     const Check small = scaled(5e-7, 1.0, band);
-    EXPECT_EQ(small.verdict, Verdict::Held);
+    EXPECT_EQ(small.verdict, Verdict::Passed);
     EXPECT_EQ(small.kind, Kind::Convergence);
     EXPECT_EQ(small.threshold, 1e-6);
     EXPECT_EQ(small.value, 5e-7);
@@ -375,11 +375,11 @@ TEST(VerdictTest, Threshold)
     EXPECT_EQ(small.absolute, 1e-3);
     EXPECT_EQ(small.relative, 1e-6);
     EXPECT_EQ(scaled(2e-6, 1.0, band).verdict, Verdict::Failed);
-    EXPECT_EQ(scaled(1e-6, 1.0, band).verdict, Verdict::Held);
+    EXPECT_EQ(scaled(1e-6, 1.0, band).verdict, Verdict::Passed);
     const Check capped = scaled(2e-3, 1e6, band);
     EXPECT_EQ(capped.threshold, 1e-3);
     EXPECT_EQ(capped.verdict, Verdict::Failed);
-    EXPECT_EQ(scaled(1e-3, 1e6, band).verdict, Verdict::Held);
+    EXPECT_EQ(scaled(1e-3, 1e6, band).verdict, Verdict::Passed);
 }
 
 TEST(VerdictTest, NanFails)
@@ -395,7 +395,7 @@ TEST(VerdictTest, Negative)
     const Band band{.absolute = 1e-3, .relative = 1e-6};
     EXPECT_EQ(scaled(-5.0, 1.0, band).verdict, Verdict::Failed);
     EXPECT_EQ(scaled(-kInfinity, 1.0, band).verdict, Verdict::Failed);
-    EXPECT_EQ(scaled(-0.0, 1.0, band).verdict, Verdict::Held);
+    EXPECT_EQ(scaled(-0.0, 1.0, band).verdict, Verdict::Passed);
 }
 
 TEST(VerdictTest, NoRelative)
@@ -403,7 +403,7 @@ TEST(VerdictTest, NoRelative)
     const Band band{.absolute = 1e-3, .relative = 0.0};
     const Check check = scaled(0.0, kInfinity, band);
     EXPECT_EQ(check.threshold, 0.0);
-    EXPECT_EQ(check.verdict, Verdict::Held);
+    EXPECT_EQ(check.verdict, Verdict::Passed);
     EXPECT_EQ(scaled(1e-9, 1.0, band).verdict, Verdict::Failed);
 }
 
@@ -456,7 +456,7 @@ TEST(VerdictTest, Unchecked)
     {
         const Check check = unchecked(kind);
         EXPECT_EQ(check.kind, kind);
-        EXPECT_EQ(check.verdict, Verdict::Unchecked);
+        EXPECT_EQ(check.verdict, Verdict::Skipped);
         EXPECT_EQ(check.status, TerminationStatus::NotSolved);
         EXPECT_TRUE(std::isnan(check.value));
         EXPECT_TRUE(std::isnan(check.threshold));
@@ -493,20 +493,20 @@ TEST(VerdictTest, Measures)
         SCOPED_TRACE(name);
         const std::unique_ptr<Role> brick = env->registry().make<Role>(name, lookup);
         expect_same(brick->check(record), *check);
-        EXPECT_EQ(brick->check(Record{}).verdict, Verdict::Unchecked);
+        EXPECT_EQ(brick->check(Record{}).verdict, Verdict::Skipped);
     }
     EXPECT_EQ(measured.feasibility.value, 0.5);
     EXPECT_EQ(measured.stationarity.scale, 100.5);
     EXPECT_EQ(measured.complementarity.relative, 1e-4);
-    EXPECT_EQ(unfilled.feasibility.verdict, Verdict::Unchecked);
-    EXPECT_EQ(unfilled.stationarity.verdict, Verdict::Unchecked);
-    EXPECT_EQ(unfilled.complementarity.verdict, Verdict::Unchecked);
+    EXPECT_EQ(unfilled.feasibility.verdict, Verdict::Skipped);
+    EXPECT_EQ(unfilled.stationarity.verdict, Verdict::Skipped);
+    EXPECT_EQ(unfilled.complementarity.verdict, Verdict::Skipped);
 }
 
 TEST_P(StoppingTest, Unfilled)
 {
     const Check check = made()->check(Record{});
-    EXPECT_EQ(check.verdict, Verdict::Unchecked);
+    EXPECT_EQ(check.verdict, Verdict::Skipped);
     EXPECT_EQ(check.status, TerminationStatus::NotSolved);
 }
 
@@ -514,7 +514,7 @@ TEST_P(StoppingTest, Filled)
 {
     const auto brick = made();
     const Check check = brick->check(filled(deadline_));
-    const Verdict expected = check.kind == Kind::Convergence ? Verdict::Held : Verdict::Failed;
+    const Verdict expected = check.kind == Kind::Convergence ? Verdict::Passed : Verdict::Failed;
     EXPECT_EQ(check.verdict, expected);
     EXPECT_EQ(check.kind, made()->check(Record{}).kind);
 }

@@ -1368,9 +1368,9 @@ BIYOS_API BIYOS_status BIYOS_gethpatrg(BIYOS_model *mdl,
 #define BIYOS_TESTKND_CONV 1
 #define BIYOS_TESTKND_LIM 2
 
-#define BIYOS_VRD_HELD 1
-#define BIYOS_VRD_FAILED 2
-#define BIYOS_VRD_UNCHECKED 3
+#define BIYOS_VRD_PASS 1
+#define BIYOS_VRD_FAIL 2
+#define BIYOS_VRD_SKIP 3
 
 BIYOS_API BIYOS_status BIYOS_solve(BIYOS_model *mdl, BIYOS_result **res);
 BIYOS_API BIYOS_status BIYOS_freeres(BIYOS_result *res);

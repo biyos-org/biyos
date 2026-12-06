@@ -149,8 +149,8 @@ extern char flag_quasidefinite[BIYOS_LDLFLG_QUASIDEF == 16 ? 1 : -1];
 #if !defined(BIYOS_TESTKND_CONV) || BIYOS_TESTKND_CONV != 1 || BIYOS_TESTKND_LIM != 2
 #error "a public test kind changed"
 #endif
-#if !defined(BIYOS_VRD_HELD) || BIYOS_VRD_HELD != 1 || BIYOS_VRD_FAILED != 2 ||                    \
-    BIYOS_VRD_UNCHECKED != 3
+#if !defined(BIYOS_VRD_PASS) || BIYOS_VRD_PASS != 1 || BIYOS_VRD_FAIL != 2 ||                    \
+    BIYOS_VRD_SKIP != 3
 #error "a public verdict changed"
 #endif
 #if !defined(BIYOS_VARKND_CONT) || BIYOS_VARKND_CONT != 1 || BIYOS_VARKND_BIN != 2 ||              \
@@ -673,7 +673,7 @@ static BIYOS_status read_report(const BIYOS_result *res)
     size_t len = 0;
     if (BIYOS_getnrestest(res) < 1 ||
         BIYOS_getrestest(res, 0, &knd, &vrd, &val, &scale, &atol, &rtol, &tol) != BIYOS_OK ||
-        knd != BIYOS_TESTKND_CONV || vrd != BIYOS_VRD_HELD ||
+        knd != BIYOS_TESTKND_CONV || vrd != BIYOS_VRD_PASS ||
         BIYOS_getrestestname(res, 0, sizeof name, name, &len) != BIYOS_OK || len != strlen(name))
     {
         return BIYOS_ERR_INTERNAL;

@@ -3023,9 +3023,9 @@ value BIYOS_TESTKND_LIM A limit test, such as the iteration limit. One that hold
 since 0.1.0
 
 table Verdicts
-value BIYOS_VRD_HELD The test held: a convergence test met its tolerance, or a limit was reached.
-value BIYOS_VRD_FAILED The test was checked and did not hold.
-value BIYOS_VRD_UNCHECKED The test was not checked, and its numbers are NaN.
+value BIYOS_VRD_PASS The test held: a convergence test met its tolerance, or a limit was reached.
+value BIYOS_VRD_FAIL The test was checked and did not hold.
+value BIYOS_VRD_SKIP The test was not checked, and its numbers are NaN.
 since 0.1.0
 
 function BIYOS_solve

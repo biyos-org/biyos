@@ -113,12 +113,12 @@ bool converges(const Reading &test)
 
 bool failed(const Reading &test)
 {
-    return converges(test) && test.vrd == BIYOS_VRD_FAILED;
+    return converges(test) && test.vrd == BIYOS_VRD_FAIL;
 }
 
 bool reached(const Reading &test)
 {
-    return test.knd == BIYOS_TESTKND_LIM && test.vrd == BIYOS_VRD_HELD;
+    return test.knd == BIYOS_TESTKND_LIM && test.vrd == BIYOS_VRD_PASS;
 }
 
 std::ptrdiff_t count_named(const std::vector<Reading> &tests, std::string_view name)
@@ -158,12 +158,12 @@ TEST_F(ReadingTest, Local)
     {
         if (converges(test))
         {
-            EXPECT_EQ(test.vrd, BIYOS_VRD_HELD) << test.name;
+            EXPECT_EQ(test.vrd, BIYOS_VRD_PASS) << test.name;
             EXPECT_LE(test.val, test.tol) << test.name;
         }
         else
         {
-            EXPECT_NE(test.vrd, BIYOS_VRD_HELD) << test.name;
+            EXPECT_NE(test.vrd, BIYOS_VRD_PASS) << test.name;
         }
     }
     EXPECT_EQ(BIYOS_freeres(res), BIYOS_OK);
@@ -208,7 +208,7 @@ TEST_F(ReadingTest, Limit)
     {
         if (converges(test))
         {
-            const bool held = test.vrd == BIYOS_VRD_HELD;
+            const bool held = test.vrd == BIYOS_VRD_PASS;
             EXPECT_EQ(held, test.val <= test.tol) << test.name;
         }
     }

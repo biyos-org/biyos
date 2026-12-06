@@ -90,7 +90,7 @@ void expect_solved(const Result &result)
     {
         if (check.kind == Kind::Convergence)
         {
-            EXPECT_EQ(check.verdict, Verdict::Held) << check.name;
+            EXPECT_EQ(check.verdict, Verdict::Passed) << check.name;
         }
     }
 }
@@ -239,7 +239,7 @@ TEST_F(SolveTest, Infeasible)
     EXPECT_EQ(result.primal, ResultStatus::Infeasible);
     EXPECT_EQ(result.claim, Claim::None);
     EXPECT_EQ(check_of(result.report, biyos::stopping::kFeasibility).verdict, Verdict::Failed);
-    EXPECT_EQ(check_of(result.report, "iterations").verdict, Verdict::Held);
+    EXPECT_EQ(check_of(result.report, "iterations").verdict, Verdict::Passed);
 }
 
 TEST_F(SolveTest, Spans)
