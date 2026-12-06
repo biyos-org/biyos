@@ -229,6 +229,17 @@ TEST_F(ProbeTest, Cleared)
     EXPECT_EQ(spans(timed, TimingTree::kNone), (Spans{{"solve", 3}}));
 }
 
+TEST_F(ProbeTest, Zero)
+{
+    const std::unique_ptr<Augmented> kkt = factored(settings);
+    TimingTree timed;
+    NewtonProbe probe = probe_of(*kkt, timed);
+    probe.direction(0.0);
+    probe.direction(-0.0);
+    EXPECT_TRUE(all_finite(probe.direction(kFirst)));
+    EXPECT_EQ(spans(timed, TimingTree::kNone), (Spans{{"solve", 2}}));
+}
+
 TEST_F(ProbeTest, Spoiled)
 {
     const std::unique_ptr<Augmented> kkt = factored(settings);

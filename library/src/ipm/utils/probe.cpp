@@ -42,6 +42,11 @@ void blend(const Iterate &from, const Iterate &to, Real t, Iterate &out) noexcep
     blend(from.w, to.w, t, out.w);
 }
 
+Real unsigned_zero(Real mu) noexcept
+{
+    return mu + 0.0;
+}
+
 void spoil(Iterate &direction) noexcept
 {
     std::ranges::fill(direction.x, kNan);
@@ -71,8 +76,9 @@ void NewtonProbe::clear() noexcept
     combined_.ready = false;
 }
 
-const Iterate &NewtonProbe::direction(Real mu)
+const Iterate &NewtonProbe::direction(Real requested)
 {
+    const Real mu = unsigned_zero(requested);
     for (const Sample *sample : {&first_, &second_, &combined_})
     {
         if (sample->holds(mu))
