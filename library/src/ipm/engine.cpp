@@ -235,9 +235,8 @@ bool Engine::factored(std::span<const Real> hessian)
     progress_.factors = 0;
     Delta delta = roles_.correction->first(progress_.mu);
     bool singular = false;
-    while (true)
+    while (roles_.kkt->assemble(iterate_, values_, hessian, delta, timing_))
     {
-        roles_.kkt->assemble(iterate_, values_, hessian, delta, timing_);
         ++progress_.factors;
         const linalg::Report &report = roles_.kkt->factor(timing_);
         singular = singular || Correction::singular(report);
@@ -255,6 +254,8 @@ bool Engine::factored(std::span<const Real> hessian)
         }
         delta = *retried;
     }
+    fail("the KKT matrix is not finite");
+    return false;
 }
 
 void Engine::accept(bool singular, Delta delta)

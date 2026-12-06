@@ -329,6 +329,16 @@ std::optional<Delta> Retry::retry(const Report &, const Inertia &, Real) noexcep
     return Delta{.w = kShift, .c = 0.0};
 }
 
+class Infinite final : public Correction
+{
+  public:
+    Delta first(Real) noexcept override { return {.w = kInfinity, .c = 0.0}; }
+    std::optional<Delta> retry(const Report &, const Inertia &, Real) noexcept override
+    {
+        return std::nullopt;
+    }
+};
+
 class Wrapped : public LinearSolver
 {
   public:
@@ -464,6 +474,11 @@ std::unique_ptr<Correction> make_retry(const Lookup &)
     return std::make_unique<Retry>();
 }
 
+std::unique_ptr<Correction> make_infinite(const Lookup &)
+{
+    return std::make_unique<Infinite>();
+}
+
 std::unique_ptr<Globalization> make_counted(const Lookup &)
 {
     return std::make_unique<Counted>();
@@ -485,6 +500,7 @@ void add_fakes(Registry &registry, Traces &traces)
     registry.add<LinearSolver>("hiding", {}, std::bind_front(make_hiding, std::cref(registry)));
     registry.add<Barrier>("recorded", {}, recorded(traces));
     registry.add<Correction>("retry", {}, make_retry);
+    registry.add<Correction>("infinite", {}, make_infinite);
     registry.add<Globalization>("counted", {}, make_counted);
     registry.add<Globalization>("refused", {}, make_refused);
     registry.add<Refining>("poisoned", {}, make_poisoned);
@@ -886,6 +902,27 @@ TEST_F(EngineTest, Inertia)
     expect_numeric(outcome);
     ASSERT_EQ(warnings.size(), 1U);
     EXPECT_EQ(warnings[0].text, "the KKT matrix has the wrong inertia");
+}
+
+TEST_F(EngineTest, Nonfinite)
+{
+    options.set_string(Option::IpmCorrect, "infinite");
+    Quadratic problem = boxed();
+    const Outcome outcome = solve(problem, {0.5, 0.5});
+    expect_numeric(outcome);
+    EXPECT_EQ(outcome.iterations, 0);
+    ASSERT_EQ(warnings.size(), 1U);
+    EXPECT_EQ(warnings[0].text, "the KKT matrix is not finite");
+}
+
+TEST_F(EngineTest, Underflow)
+{
+    const Real lower = 1e9;
+    Quadratic problem = ray(1e-3, lower);
+    const Outcome outcome = solve(problem, {lower + 1.0});
+    expect_numeric(outcome);
+    ASSERT_EQ(warnings.size(), 1U);
+    EXPECT_EQ(warnings[0].text, "the KKT matrix is not finite");
 }
 
 TEST_F(EngineTest, Blind)

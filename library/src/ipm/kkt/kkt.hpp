@@ -42,7 +42,7 @@ class Kkt : public Brick
                  const Blocks &blocks,
                  linalg::LinearSolver &solver,
                  Timing timing);
-    void assemble(const Iterate &iterate,
+    bool assemble(const Iterate &iterate,
                   const Values &values,
                   std::span<const Real> hessian,
                   Delta delta,

@@ -31,6 +31,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <functional>
+#include <limits>
 #include <memory>
 #include <span>
 #include <string>
@@ -89,6 +90,7 @@ using Span = std::span<const Real>;
 constexpr Real kMu = 0.1;
 constexpr Real kSlack = 64.0;
 constexpr Real kTarget = 1e-10;
+constexpr Real kNan = std::numeric_limits<Real>::quiet_NaN();
 constexpr Delta kDelta{.w = Fixed::kDelta, .c = Fixed::kDelta};
 
 Quadratic convex()
@@ -386,6 +388,30 @@ TEST_P(KktTest, Overflow)
     EXPECT_FALSE(solved().refinement.has_value());
 }
 
+TEST_P(KktTest, Infinite)
+{
+    const std::size_t variable = 0;
+    const std::size_t slack = 3;
+    solved();
+    for (const Real bad : {kInfinity, kNan})
+    {
+        for (const std::size_t k : {variable, slack})
+        {
+            SCOPED_TRACE(k);
+            const Reals kept = iterate.w;
+            iterate.w[k] = bad;
+            EXPECT_FALSE(kkt.assemble(iterate, values, hessian, kDelta, timing));
+            iterate.w = kept;
+        }
+        const Reals kept = hessian;
+        hessian[0] = bad;
+        EXPECT_FALSE(kkt.assemble(iterate, values, hessian, kDelta, timing));
+        hessian = kept;
+    }
+    EXPECT_EQ(failure([&] { kkt.solve(residuals, kMu, direction, timing); }),
+              "internal error: kkt: solve before factor");
+}
+
 TEST_P(KktTest, Hints)
 {
     Spy spy;
@@ -487,7 +513,8 @@ TEST_P(KktTest, Unprepared)
 TEST_P(KktTest, Unfactored)
 {
     kkt.prepare(form, blocks, *solver, timing);
-    EXPECT_EQ(failure([&] { kkt.factor(timing); }), "internal error: kkt: factor before assemble");
+    EXPECT_EQ(failure([&] { kkt.factor(timing); }),
+              "internal error: kkt: factor before a finite assemble");
     kkt.assemble(iterate, values, hessian, kDelta, timing);
     EXPECT_EQ(failure([&] { kkt.solve(residuals, kMu, direction, timing); }),
               "internal error: kkt: solve before factor");

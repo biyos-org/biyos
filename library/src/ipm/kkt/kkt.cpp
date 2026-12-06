@@ -2,6 +2,7 @@
 
 #include "core/env/error.hpp"
 #include "core/numbers.hpp"
+#include "core/numeric/finite.hpp"
 #include "core/timing/timer.hpp"
 #include "ipm/block/blocks.hpp"
 #include "ipm/form/form.hpp"
@@ -30,7 +31,7 @@ void Kkt::prepare(const Form &form,
     stage_ = Stage::Prepared;
 }
 
-void Kkt::assemble(const Iterate &iterate,
+bool Kkt::assemble(const Iterate &iterate,
                    const Values &values,
                    std::span<const Real> hessian,
                    Delta delta,
@@ -40,12 +41,13 @@ void Kkt::assemble(const Iterate &iterate,
     check_prepared(solver_ != nullptr, "kkt", "assemble");
     matrix_ = do_assemble(iterate, values, hessian, delta);
     newton_ = {.delta = delta, .inertia = {}, .refinement = {}};
-    stage_ = Stage::Assembled;
+    stage_ = all_finite(matrix_) ? Stage::Assembled : Stage::Prepared;
+    return stage_ == Stage::Assembled;
 }
 
 const linalg::Report &Kkt::factor(Timing timing)
 {
-    require(Stage::Assembled, "factor", "assemble");
+    require(Stage::Assembled, "factor", "a finite assemble");
     const linalg::Report &report = solver_->factor(matrix_, timing);
     newton_.inertia = report.inertia;
     stage_ = Stage::Factored;
