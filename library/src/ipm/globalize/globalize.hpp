@@ -68,12 +68,12 @@ class Globalization : public Brick
     static constexpr std::string_view kRole = "globalize";
     static constexpr Option kOption = Option::IpmGlobalize;
 
-    void prepare(Index iterations);
+    void prepare(Index iterations, Real unit);
     std::optional<Accepted> accept(Trial &trial, Lengths lengths, Real mu, Timing timing);
     void reset();
 
   private:
-    virtual void do_prepare(Index iterations) = 0;
+    virtual void do_prepare(Index iterations, Real unit) = 0;
     virtual std::optional<Accepted> do_accept(Trial &trial, Lengths lengths, Real mu) = 0;
     virtual void do_reset() noexcept = 0;
 

@@ -452,7 +452,7 @@ class Counted final : public Globalization
     static constexpr Index kTrials = 3;
 
   private:
-    void do_prepare(Index) override {}
+    void do_prepare(Index, Real) override {}
     std::optional<Accepted> do_accept(Trial &, Lengths lengths, Real) override
     {
         return Accepted{.lengths = lengths, .trials = kTrials};
@@ -463,7 +463,7 @@ class Counted final : public Globalization
 class Refused final : public Globalization
 {
   private:
-    void do_prepare(Index) override {}
+    void do_prepare(Index, Real) override {}
     std::optional<Accepted> do_accept(Trial &, Lengths, Real) override { return std::nullopt; }
     void do_reset() noexcept override {}
 };
@@ -474,7 +474,7 @@ class Watched final : public Globalization
     explicit Watched(Watch &watch) : watch_(watch) {}
 
   private:
-    void do_prepare(Index) override {}
+    void do_prepare(Index, Real) override {}
     std::optional<Accepted> do_accept(Trial &, Lengths lengths, Real) override
     {
         return Accepted{.lengths = lengths};

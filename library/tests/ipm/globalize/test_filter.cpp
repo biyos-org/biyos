@@ -85,7 +85,7 @@ class Scripted final : public Trial
 class FilterTest : public testing::Test
 {
   protected:
-    FilterTest() { filter.prepare(10); }
+    FilterTest() { filter.prepare(10, 1.0); }
 
     std::optional<Accepted> accept(Scripted &trial)
     {
@@ -292,7 +292,7 @@ TEST_F(FilterTest, Edge)
                     {{.theta = 0.0, .objective = 1.0 - 1e-4, .barrier = 0.0}});
     EXPECT_EQ(accept(armijo).value().trials, 1);
     Filter fresh;
-    fresh.prepare(10);
+    fresh.prepare(10, 1.0);
     Scripted threshold({.theta = 1e-4, .objective = 0.0, .barrier = 0.0},
                        {.objective = -100.0, .barrier = 0.0},
                        {{.theta = 5e-5, .objective = 0.0, .barrier = 0.0},
@@ -317,7 +317,7 @@ TEST_F(FilterTest, Shortest)
     {
         SCOPED_TRACE(tried.slope);
         Filter fresh;
-        fresh.prepare(10);
+        fresh.prepare(10, 1.0);
         Scripted trial({.theta = tried.theta, .objective = 0.0, .barrier = 0.0},
                        {.objective = tried.slope, .barrier = 0.0},
                        {kBroken});
@@ -331,7 +331,7 @@ TEST_F(FilterTest, Prepare)
     const Measures now{.theta = 1.0, .objective = 0.0, .barrier = 0.0};
     ASSERT_TRUE(
         accept(now, kRising, {{.theta = 0.5, .objective = 0.0, .barrier = 0.0}}).has_value());
-    filter.prepare(10);
+    filter.prepare(10, 1.0);
     EXPECT_TRUE(filter.corners().empty());
 }
 
@@ -347,7 +347,7 @@ TEST_F(FilterTest, Reset)
     const Measures ceiling{.theta = 2e4, .objective = -1e6, .barrier = 0.0};
     EXPECT_FALSE(accept(above, kRising, {ceiling}).has_value());
     Filter fresh;
-    fresh.prepare(10);
+    fresh.prepare(10, 1.0);
     Scripted trial(above, kRising, {ceiling});
     EXPECT_TRUE(fresh.accept(trial, kLengths, kMu, timing).has_value());
 }
@@ -360,7 +360,7 @@ TEST_F(FilterTest, Nonfinite)
     {
         SCOPED_TRACE(objective);
         Filter fresh;
-        fresh.prepare(10);
+        fresh.prepare(10, 1.0);
         Scripted trial(now,
                        kRising,
                        {{.theta = 0.5, .objective = objective, .barrier = 0.0},
@@ -397,7 +397,7 @@ TEST_F(FilterTest, Flat)
 
 TEST_F(FilterTest, Unlimited)
 {
-    EXPECT_NO_THROW(filter.prepare((std::numeric_limits<Index>::max)()));
+    EXPECT_NO_THROW(filter.prepare((std::numeric_limits<Index>::max)(), 1.0));
     EXPECT_TRUE(filter.corners().empty());
 }
 

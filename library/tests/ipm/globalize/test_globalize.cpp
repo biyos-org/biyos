@@ -61,7 +61,7 @@ TEST(GlobalizationTest, Unguarded)
     TimingTree tree;
     Untouched trial;
     Unguarded none;
-    none.prepare(1);
+    none.prepare(1, 1.0);
     const std::optional<Accepted> accepted =
         none.accept(trial, {.primal = 0.5, .dual = 0.25}, 0.1, {env.stream(), tree});
     ASSERT_TRUE(accepted.has_value());

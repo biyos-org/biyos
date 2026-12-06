@@ -79,7 +79,7 @@ std::span<const Measures> Filter::corners() const noexcept
     return corners_;
 }
 
-void Filter::do_prepare(Index iterations)
+void Filter::do_prepare(Index iterations, Real)
 {
     corners_.clear();
     corners_.reserve((std::min)(to_size(iterations) + 1, kCorners));

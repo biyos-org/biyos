@@ -30,7 +30,7 @@ class Filter final : public Globalization
         Index count = 0;
     };
 
-    void do_prepare(Index iterations) override;
+    void do_prepare(Index iterations, Real unit) override;
     std::optional<Accepted> do_accept(Trial &trial, Lengths lengths, Real mu) override;
     void do_reset() noexcept override;
 
