@@ -9,7 +9,7 @@
 namespace biyos::ipm
 {
 
-void Unguarded::do_prepare(Index) {}
+void Unguarded::do_prepare(Index, Real) {}
 
 std::optional<Accepted> Unguarded::do_accept(Trial &, Lengths lengths, Real)
 {

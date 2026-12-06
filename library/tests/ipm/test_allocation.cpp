@@ -319,7 +319,7 @@ TEST(AllocationTest, Filter)
               {kkt, step},
               timing);
     Filter filter;
-    filter.prepare(4);
+    filter.prepare(4, 1.0);
     filter.accept(line, {.primal = 1.0, .dual = 1.0}, 0.1, timing);
     ASSERT_TRUE(std::isfinite(line.correct(1.0, 0.1).measures.theta));
     const std::size_t first = allocations();

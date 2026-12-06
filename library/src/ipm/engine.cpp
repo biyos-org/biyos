@@ -165,7 +165,8 @@ Engine::Engine(Form &form,
         warn(timing_.stream,
              "the complementarity test cannot pass with " + zero_options(band) + " at zero");
     }
-    roles_.globalization->prepare(lookup.get_int(Option::IterationLimit));
+    roles_.globalization->prepare(lookup.get_int(Option::IterationLimit),
+                                  Tolerances::violation_unit(violation_.weights()));
 }
 
 Outcome Engine::run(std::span<const Real> start)

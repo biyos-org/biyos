@@ -30,7 +30,7 @@ class Filter final : public Globalization
         Index count = 0;
     };
 
-    void do_prepare(Index iterations) override;
+    void do_prepare(Index iterations, Real unit) override;
     std::optional<Accepted> do_accept(Trial &trial, Lengths lengths, Real mu) override;
     void do_reset() noexcept override;
 
@@ -53,6 +53,7 @@ class Filter final : public Globalization
     void augment(const Measures &corner);
 
     std::vector<Measures> corners_;
+    Real unit_ = 1.0;
     Real theta_max_ = 0.0;
     Real theta_min_ = 0.0;
     bool started_ = false;

@@ -8,6 +8,7 @@
 #include <array>
 #include <cstddef>
 #include <limits>
+#include <span>
 
 namespace biyos
 {
@@ -35,6 +36,7 @@ class Tolerances
     Band feasibility(Band own) const noexcept;
     Real allowance(Real bound, Band own) const noexcept;
     Real weight(Real bound, Band own) const noexcept;
+    static Real violation_unit(std::span<const Real> weights) noexcept;
     static Real scale_of(Real bound) noexcept;
     static Real barrier_floor(Real threshold) noexcept;
     static Real step_floor(Real shortest, Real longest) noexcept;

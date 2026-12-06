@@ -452,7 +452,7 @@ class Counted final : public Globalization
     static constexpr Index kTrials = 3;
 
   private:
-    void do_prepare(Index) override {}
+    void do_prepare(Index, Real) override {}
     std::optional<Accepted> do_accept(Trial &, Lengths lengths, Real) override
     {
         return Accepted{.lengths = lengths, .trials = kTrials};
@@ -463,7 +463,7 @@ class Counted final : public Globalization
 class Refused final : public Globalization
 {
   private:
-    void do_prepare(Index) override {}
+    void do_prepare(Index, Real) override {}
     std::optional<Accepted> do_accept(Trial &, Lengths, Real) override { return std::nullopt; }
     void do_reset() noexcept override {}
 };
@@ -474,7 +474,7 @@ class Watched final : public Globalization
     explicit Watched(Watch &watch) : watch_(watch) {}
 
   private:
-    void do_prepare(Index) override {}
+    void do_prepare(Index, Real) override {}
     std::optional<Accepted> do_accept(Trial &, Lengths lengths, Real) override
     {
         return Accepted{.lengths = lengths};
@@ -966,6 +966,20 @@ TEST_F(EngineTest, Maratos)
     {
         EXPECT_EQ(field(iterations[k], "step"), "1") << k;
     }
+}
+
+TEST_F(EngineTest, Ceiling)
+{
+    options.set_string(Option::IpmGlobalize, "filter");
+    Quadratic problem = unit_circle();
+    const Outcome outcome = solve(problem, {std::cos(1.0), std::sin(1.0)});
+    expect_local(outcome);
+    expect_near(outcome.iterate.x, {1.0, 0.0});
+    ASSERT_GE(iterations.size(), 2U);
+    EXPECT_EQ(field(iterations[0], "theta"), "0");
+    EXPECT_EQ(field(iterations[1], "step"), "1");
+    EXPECT_EQ(field(iterations[1], "trials"), "1");
+    EXPECT_GT(number(iterations[1], "primal"), 1e-2);
 }
 
 TEST_F(EngineTest, Search)
