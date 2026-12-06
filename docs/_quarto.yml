@@ -29,6 +29,7 @@ book:
       chapters:
         - guide/start.qmd
         - guide/model.qmd
+        - guide/solve.qmd
         - guide/options.qmd
         - guide/events.qmd
         - guide/copy.qmd
