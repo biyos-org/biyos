@@ -208,12 +208,12 @@ bool Engine::advanced()
         fail("the Hessian is not finite");
         return false;
     }
+    target();
     if (!factored(*hessian))
     {
         fail("the KKT matrix has the wrong inertia");
         return false;
     }
-    target();
     const Newton newton = roles_.kkt->solve(residuals_, progress_.mu, direction_, timing_);
     if (!newton.refinement || !all_finite(direction_))
     {

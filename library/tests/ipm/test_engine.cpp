@@ -18,6 +18,7 @@
 #include "ipm/block/orthant.hpp"
 #include "ipm/correct/correct.hpp"
 #include "ipm/correct/fixed.hpp"
+#include "ipm/correct/inertia.hpp"
 #include "ipm/engine.hpp"
 #include "ipm/form/form.hpp"
 #include "ipm/form/iterate.hpp"
@@ -89,6 +90,7 @@ using biyos::ipm::Duals;
 using biyos::ipm::Fixed;
 using biyos::ipm::Form;
 using biyos::ipm::Globalization;
+using biyos::ipm::Inertial;
 using biyos::ipm::Iterate;
 using biyos::ipm::Lengths;
 using biyos::ipm::Monotone;
@@ -453,6 +455,16 @@ Quadratic equality()
     const std::vector<Row> rows{{.function = {.linear = {1.0, 1.0}, .quadratic = {}},
                                  .bound = {.lower = 2.0, .upper = 2.0}}};
     return {{.linear = {0.0, 0.0}, .quadratic = kIdentity}, kFree, rows};
+}
+
+Quadratic repeated()
+{
+    const Row row{.function = {.linear = {1.0, 1.0}, .quadratic = {}},
+                  .bound = {.lower = 2.0, .upper = 2.0}};
+    const std::vector<Bound> variables{{.lower = 0.0, .upper = kTop},
+                                       {.lower = 0.0, .upper = kTop}};
+    const std::vector<Row> rows{row, row};
+    return {{.linear = {0.0, 0.0}, .quadratic = kIdentity}, variables, rows};
 }
 
 Quadratic boxed()
@@ -831,6 +843,18 @@ TEST_F(EngineTest, Nonconvex)
     EXPECT_EQ(field(iterations.back(), "delta"), "0");
     EXPECT_EQ(field(iterations.back(), "factors"), "1");
     EXPECT_TRUE(warnings.empty());
+}
+
+TEST_F(EngineTest, Deficient)
+{
+    options.set_string(Option::IpmCorrect, "inertia");
+    Quadratic problem = repeated();
+    const Outcome outcome = solve(problem, {0.5, 0.5});
+    expect_local(outcome);
+    expect_near(outcome.iterate.x, {1.0, 1.0});
+    ASSERT_GE(iterations.size(), 3U);
+    const Real mu = std::stod(field(iterations[2], "mu"));
+    EXPECT_EQ(field(iterations[2], "deltac"), text_of(Inertial::shift(mu)));
 }
 
 TEST_F(EngineTest, Throw)
