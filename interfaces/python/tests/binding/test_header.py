@@ -21,11 +21,11 @@ SOURCES = {
 }
 
 FLAGS = {
-    "BIYOS_LDLFLG_INERTIA": biyos.FactorFlag.INERTIA,
-    "BIYOS_LDLFLG_REENTRANT": biyos.FactorFlag.REENTRANT,
-    "BIYOS_LDLFLG_REPEATABLE": biyos.FactorFlag.REPEATABLE,
-    "BIYOS_LDLFLG_INVARIANT": biyos.FactorFlag.INVARIANT,
-    "BIYOS_LDLFLG_QUASIDEF": biyos.FactorFlag.QUASIDEFINITE,
+    "BIYOS_LDLFLG_INRT": biyos.FactorFlag.INERTIA,
+    "BIYOS_LDLFLG_REENT": biyos.FactorFlag.REENTRANT,
+    "BIYOS_LDLFLG_DET": biyos.FactorFlag.REPEATABLE,
+    "BIYOS_LDLFLG_INVAR": biyos.FactorFlag.INVARIANT,
+    "BIYOS_LDLFLG_QDEF": biyos.FactorFlag.QUASIDEFINITE,
 }
 
 

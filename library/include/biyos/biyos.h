@@ -1419,11 +1419,11 @@ BIYOS_API BIYOS_status BIYOS_getrestestname(const BIYOS_result *res,
                                             char *buf,
                                             size_t *len);
 
-#define BIYOS_LDLFLG_INERTIA (UINT64_C(1) << 0)
-#define BIYOS_LDLFLG_REENTRANT (UINT64_C(1) << 1)
-#define BIYOS_LDLFLG_REPEATABLE (UINT64_C(1) << 2)
-#define BIYOS_LDLFLG_INVARIANT (UINT64_C(1) << 3)
-#define BIYOS_LDLFLG_QUASIDEF (UINT64_C(1) << 4)
+#define BIYOS_LDLFLG_INRT (UINT64_C(1) << 0)
+#define BIYOS_LDLFLG_REENT (UINT64_C(1) << 1)
+#define BIYOS_LDLFLG_DET (UINT64_C(1) << 2)
+#define BIYOS_LDLFLG_INVAR (UINT64_C(1) << 3)
+#define BIYOS_LDLFLG_QDEF (UINT64_C(1) << 4)
 
 #define BIYOS_LDLCLM_NONE 0
 #define BIYOS_LDLCLM_EXACT 1

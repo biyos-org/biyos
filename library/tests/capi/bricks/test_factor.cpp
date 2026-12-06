@@ -95,7 +95,7 @@ class FactorTest : public testing::Test
 TEST_F(FactorTest, Current)
 {
     const BIYOS_ldl table = scripted_table();
-    script.flags = BIYOS_LDLFLG_INERTIA | BIYOS_LDLFLG_REENTRANT;
+    script.flags = BIYOS_LDLFLG_INRT | BIYOS_LDLFLG_REENT;
     ASSERT_EQ(added(env, &table, script), BIYOS_OK);
     const auto solver = made(env);
     EXPECT_TRUE(solver->capabilities().inertia);
@@ -168,7 +168,7 @@ TEST_F(FactorTest, Shared)
     BIYOS_ldl table = scripted_table();
     table.newinst = nullptr;
     table.freeinst = nullptr;
-    script.flags = BIYOS_LDLFLG_REENTRANT | BIYOS_LDLFLG_REPEATABLE;
+    script.flags = BIYOS_LDLFLG_REENT | BIYOS_LDLFLG_DET;
     ASSERT_EQ(added(env, &table, script), BIYOS_OK);
     const auto solver = made(env);
     EXPECT_FALSE(solver->capabilities().reentrant);

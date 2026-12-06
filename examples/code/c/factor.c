@@ -87,8 +87,7 @@ static void freeinst(void *inst)
 static int getflg(BIYOS_mask *flg, void *data)
 {
     (void)data;
-    *flg = BIYOS_LDLFLG_INERTIA | BIYOS_LDLFLG_REENTRANT |
-           BIYOS_LDLFLG_INVARIANT;
+    *flg = BIYOS_LDLFLG_INRT | BIYOS_LDLFLG_REENT | BIYOS_LDLFLG_INVAR;
     return 0;
 }
 

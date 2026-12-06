@@ -44,11 +44,11 @@ extern char factor_freeinst[offsetof(BIYOS_ldl, freeinst) == 5 * sizeof(void *) 
 extern char factor_getflg[offsetof(BIYOS_ldl, getflg) == 6 * sizeof(void *) ? 1 : -1];
 extern char factor_improve[offsetof(BIYOS_ldl, improve) == 7 * sizeof(void *) ? 1 : -1];
 extern char factor_end[sizeof(BIYOS_ldl) == 8 * sizeof(void *) ? 1 : -1];
-extern char flag_inertia[BIYOS_LDLFLG_INERTIA == 1 ? 1 : -1];
-extern char flag_reentrant[BIYOS_LDLFLG_REENTRANT == 2 ? 1 : -1];
-extern char flag_repeatable[BIYOS_LDLFLG_REPEATABLE == 4 ? 1 : -1];
-extern char flag_invariant[BIYOS_LDLFLG_INVARIANT == 8 ? 1 : -1];
-extern char flag_quasidefinite[BIYOS_LDLFLG_QUASIDEF == 16 ? 1 : -1];
+extern char flag_inertia[BIYOS_LDLFLG_INRT == 1 ? 1 : -1];
+extern char flag_reentrant[BIYOS_LDLFLG_REENT == 2 ? 1 : -1];
+extern char flag_repeatable[BIYOS_LDLFLG_DET == 4 ? 1 : -1];
+extern char flag_invariant[BIYOS_LDLFLG_INVAR == 8 ? 1 : -1];
+extern char flag_quasidefinite[BIYOS_LDLFLG_QDEF == 16 ? 1 : -1];
 
 #if !defined(BIYOS_INF)
 #error "BIYOS_INF must be defined"

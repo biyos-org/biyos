@@ -171,7 +171,7 @@ void freeinst(void *inst)
 
 int getflg(BIYOS_mask *flg, void *)
 {
-    *flg = BIYOS_LDLFLG_INERTIA | BIYOS_LDLFLG_REENTRANT | BIYOS_LDLFLG_REPEATABLE;
+    *flg = BIYOS_LDLFLG_INRT | BIYOS_LDLFLG_REENT | BIYOS_LDLFLG_DET;
     return 0;
 }
 

@@ -3034,7 +3034,7 @@ param mdl in The model.
 param res out Receives the result, which the caller frees with `BIYOS_freeres`; set to null on failure.
 return `BIYOS_OK`, with the result in `*res`, whatever the outcome of the solve. The termination, the result statuses and the claim tell the outcome ([Solve status](#sec-capi-status)).
 error BIYOS_ERR_BADARG `res` is null, or the environment of `mdl` delivers an event.
-error BIYOS_ERR_UNSUPPORTED The model holds a part the interior point method cannot solve: more than one objective, a variable that is not continuous, a cone, a complementarity constraint, a special ordered set, an indicator or a piecewise linear function. The message names one such record. A callback with neither `BIYOS_cbh` nor `BIYOS_cbg` is refused as by `BIYOS_evalh`. `ipm_correct` set to `inertia` is refused when the linear solver `la_ldl` selects lacks `BIYOS_LDLFLG_INERTIA`.
+error BIYOS_ERR_UNSUPPORTED The model holds a part the interior point method cannot solve: more than one objective, a variable that is not continuous, a cone, a complementarity constraint, a special ordered set, an indicator or a piecewise linear function. The message names one such record. A callback with neither `BIYOS_cbh` nor `BIYOS_cbg` is refused as by `BIYOS_evalh`. `ipm_correct` set to `inertia` is refused when the linear solver `la_ldl` selects lacks `BIYOS_LDLFLG_INRT`.
 error BIYOS_ERR_CALLBACK A callback returned a negative value, or a value that is not finite when checks are on.
 error BIYOS_ERR_BRICK A brick the caller registered failed.
 note The call evaluates the model, so it runs alone on it ([Threads](#sec-threads)).
@@ -3243,7 +3243,7 @@ type BIYOS_ldlrep
 summary What a linear solver brick found when it factored a matrix.
 note `size` is `sizeof(BIYOS_ldlrep)` as biyos was built. New members are added at the end.
 note `clm` is a `BIYOS_LDLCLM_` value. biyos sets it to `BIYOS_LDLCLM_NONE` before the call, so a brick that leaves it claims nothing and the rest of the report is ignored.
-note `npos`, `nneg` and `nzero` count the positive, negative and zero pivots, and add up to `n` when the brick has the flag `BIYOS_LDLFLG_INERTIA`. Without it, only `nzero` is read.
+note `npos`, `nneg` and `nzero` count the positive, negative and zero pivots, and add up to `n` when the brick has the flag `BIYOS_LDLFLG_INRT`. Without it, only `nzero` is read.
 note `rank` is the rank of the factor, `perturbed` the number of pivots the brick changed to keep going and `delayed` the number it eliminated later than the analysis planned. Each lies between 0 and `n`.
 note `zeroidx` has room for `n` rows. The brick writes the rows of its zero pivots in its first `nzero` entries, in any order, each once.
 note A report that breaks these rules fails the call with `BIYOS_ERR_BRICK`.
@@ -3251,11 +3251,11 @@ see BIYOS_ldl
 since 0.1.0
 
 table Linear solver flags
-value BIYOS_LDLFLG_INERTIA The counts of positive, negative and zero pivots are exact.
-value BIYOS_LDLFLG_REENTRANT Instances may run at once on different threads. Ignored without `newinst`, since the one instance is shared.
-value BIYOS_LDLFLG_REPEATABLE The same matrix gives the same factor and solutions, to the bit, on the same number of threads.
-value BIYOS_LDLFLG_INVARIANT The same matrix gives the same factor and solutions, to the bit, on any number of threads.
-value BIYOS_LDLFLG_QUASIDEF The brick factors a quasidefinite matrix without pivoting, following the expected signs.
+value BIYOS_LDLFLG_INRT The counts of positive, negative and zero pivots are exact.
+value BIYOS_LDLFLG_REENT Instances may run at once on different threads. Ignored without `newinst`, since the one instance is shared.
+value BIYOS_LDLFLG_DET The same matrix gives the same factor and solutions, to the bit, on the same number of threads.
+value BIYOS_LDLFLG_INVAR The same matrix gives the same factor and solutions, to the bit, on any number of threads.
+value BIYOS_LDLFLG_QDEF The brick factors a quasidefinite matrix without pivoting, following the expected signs.
 since 0.1.0
 
 table Linear solver claims
