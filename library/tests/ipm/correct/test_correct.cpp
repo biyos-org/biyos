@@ -40,6 +40,7 @@ using biyos::ipm::Values;
 using biyos::linalg::Inertia;
 using biyos::linalg::LinearSolver;
 using biyos::linalg::Refining;
+using biyos::linalg::Report;
 using biyos::test::Bound;
 using biyos::test::brick_name;
 using biyos::test::linalg_env;
@@ -48,6 +49,8 @@ using biyos::test::registered;
 using biyos::test::Row;
 
 using Reals = std::vector<Real>;
+
+const Inertia kExpected{.positive = 2, .negative = 1, .zero = 0};
 
 Quadratic curved(Real curvature)
 {
@@ -100,7 +103,7 @@ class CorrectionTest : public testing::TestWithParam<std::string>
     Lookup lookup{env->options()};
     Fixed fixed;
     Inertia expected{};
-    biyos::linalg::Report report{};
+    Report report{};
 };
 
 }
@@ -128,6 +131,28 @@ TEST_P(CorrectionTest, Nonconvex)
     EXPECT_EQ(factored(curved(-6.0)), (Inertia{.positive = 1, .negative = 2, .zero = 0}));
     EXPECT_NE(report.inertia, expected);
     EXPECT_FALSE(fixed.retry(report, expected).has_value());
+}
+
+TEST_P(CorrectionTest, Blind)
+{
+    fixed.prepare({});
+    report.claim = Report::Claim::Exact;
+    EXPECT_TRUE(fixed.accepts(report, kExpected));
+    report.claim = Report::Claim::None;
+    EXPECT_FALSE(fixed.accepts(report, kExpected));
+    report.claim = Report::Claim::Perturbed;
+    report.zeros = {0};
+    report.inertia.zero = 1;
+    EXPECT_FALSE(fixed.accepts(report, kExpected));
+}
+
+TEST_P(CorrectionTest, Judged)
+{
+    fixed.prepare(env->registry().make<LinearSolver>(GetParam(), lookup)->capabilities());
+    report.claim = Report::Claim::Exact;
+    EXPECT_FALSE(fixed.accepts(report, kExpected));
+    report.inertia = kExpected;
+    EXPECT_TRUE(fixed.accepts(report, kExpected));
 }
 
 INSTANTIATE_TEST_SUITE_P(Solvers,

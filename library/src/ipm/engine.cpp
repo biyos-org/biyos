@@ -139,6 +139,7 @@ Engine::Engine(Form &form,
       line_(form, blocks_, violation_, {values_, iterate_, direction_, residuals_}, timing),
       recorder_(form, blocks_), policy_(registry, lookup), u_(to_size(blocks_.size()))
 {
+    roles_.correction->prepare(roles_.solver->capabilities());
     roles_.hessian->prepare(form_);
     roles_.kkt->prepare(form_, blocks_, *roles_.solver, timing_);
     roles_.barrier->prepare(blocks_);
@@ -232,7 +233,7 @@ bool Engine::factored(std::span<const Real> hessian)
     const linalg::Inertia expected = roles_.kkt->expected();
     Delta delta = roles_.correction->first();
     const linalg::Report *report = &assemble(hessian, delta);
-    while (report->inertia != expected)
+    while (!roles_.correction->accepts(*report, expected))
     {
         const std::optional<Delta> retried = roles_.correction->retry(*report, expected);
         if (!retried)

@@ -18,9 +18,16 @@ class Correction : public Brick
     static constexpr std::string_view kRole = "correct";
     static constexpr Option kOption = Option::IpmCorrect;
 
+    void prepare(const linalg::LinearSolver::Capabilities &capabilities);
+    bool accepts(const linalg::Report &report, const linalg::Inertia &expected) const noexcept;
     virtual Delta first() const noexcept = 0;
     virtual std::optional<Delta> retry(const linalg::Report &report,
                                        const linalg::Inertia &expected) noexcept = 0;
+
+  private:
+    virtual void do_prepare(const linalg::LinearSolver::Capabilities &) {}
+
+    bool blind_ = false;
 };
 
 }

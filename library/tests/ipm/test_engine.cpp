@@ -27,10 +27,12 @@
 #include "ipm/step/boundary.hpp"
 #include "ipm/step/step.hpp"
 #include "linalg/dense/inertia.hpp"
+#include "linalg/dense/tile.hpp"
 #include "linalg/factor/factor.hpp"
 #include "linalg/refine/refine.hpp"
 #include "linalg/residual/operator.hpp"
 #include "linalg/residual/residual.hpp"
+#include "linalg/sparse/block.hpp"
 #include "linalg/sparse/columns.hpp"
 #include "linalg/sparse/pattern.hpp"
 #include "quadratic.hpp"
@@ -42,6 +44,7 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <functional>
 #include <limits>
 #include <memory>
 #include <optional>
@@ -94,15 +97,19 @@ using biyos::ipm::Problem;
 using biyos::ipm::Shape;
 using biyos::ipm::Subproblem;
 using biyos::ipm::Trial;
+using biyos::linalg::Block;
 using biyos::linalg::Columns;
+using biyos::linalg::Hints;
 using biyos::linalg::Inertia;
 using biyos::linalg::LinearSolver;
 using biyos::linalg::Operator;
+using biyos::linalg::Part;
 using biyos::linalg::Pattern;
 using biyos::linalg::Refinement;
 using biyos::linalg::Refining;
 using biyos::linalg::Report;
 using biyos::linalg::Residual;
+using biyos::linalg::Tile;
 using biyos::stopping::Check;
 using biyos::stopping::check_of;
 using biyos::stopping::kComplementarity;
@@ -316,6 +323,48 @@ std::optional<Delta> Retry::retry(const Report &, const Inertia &) noexcept
     return Delta{.w = kShift, .c = 0.0};
 }
 
+class Blind final : public LinearSolver
+{
+  public:
+    explicit Blind(std::unique_ptr<LinearSolver> inner) : inner_(std::move(inner)) {}
+
+    Capabilities capabilities() const noexcept override { return {}; }
+
+  private:
+    void do_analyse(const Pattern &pattern, const Hints &hints, Report &, Timing timing) override
+    {
+        inner_->analyse(pattern, hints, timing);
+    }
+    void do_factor(std::span<const Real> values, Report &report, Timing timing) override
+    {
+        report = inner_->factor(values, timing);
+    }
+    void do_solve(Part part, Tile<Real> panel, Timing timing) override;
+    bool do_improve() override { return false; }
+
+    std::unique_ptr<LinearSolver> inner_;
+};
+
+void Blind::do_solve(Part part, Tile<Real> panel, Timing timing)
+{
+    Block block(panel.rows(), panel.columns());
+    for (Index j = 0; j < panel.columns(); ++j)
+    {
+        for (Index i = 0; i < panel.rows(); ++i)
+        {
+            block.at(i, j) = panel.at(i, j);
+        }
+    }
+    inner_->solve(part, block, timing);
+    for (Index j = 0; j < panel.columns(); ++j)
+    {
+        for (Index i = 0; i < panel.rows(); ++i)
+        {
+            panel.at(i, j) = block.at(i, j);
+        }
+    }
+}
+
 class Counted final : public Globalization
 {
   public:
@@ -358,6 +407,11 @@ Factory<Barrier> recorded(Traces &traces)
     return [&traces](const Lookup &) { return std::make_unique<Recorded>(traces); };
 }
 
+std::unique_ptr<LinearSolver> make_blind(const Registry &registry, const Lookup &lookup)
+{
+    return std::make_unique<Blind>(registry.make<LinearSolver>("lapack", lookup));
+}
+
 std::unique_ptr<Correction> make_retry(const Lookup &)
 {
     return std::make_unique<Retry>();
@@ -380,6 +434,7 @@ std::unique_ptr<Refining> make_poisoned(const Lookup &)
 
 void add_fakes(Registry &registry, Traces &traces)
 {
+    registry.add<LinearSolver>("blind", {}, std::bind_front(make_blind, std::cref(registry)));
     registry.add<Barrier>("recorded", {}, recorded(traces));
     registry.add<Correction>("retry", {}, make_retry);
     registry.add<Globalization>("counted", {}, make_counted);
@@ -748,6 +803,16 @@ TEST_F(EngineTest, Inertia)
     expect_numeric(outcome);
     ASSERT_EQ(warnings.size(), 1U);
     EXPECT_EQ(warnings[0].text, "the KKT matrix has the wrong inertia");
+}
+
+TEST_F(EngineTest, Blind)
+{
+    options.set_string(Option::LinalgFactor, "blind");
+    Quadratic problem = equality();
+    const Outcome outcome = solve(problem, {0.0, 0.0});
+    expect_local(outcome);
+    expect_near(outcome.iterate.x, {1.0, 1.0});
+    EXPECT_TRUE(warnings.empty());
 }
 
 TEST_F(EngineTest, Throw)
