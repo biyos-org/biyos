@@ -4,8 +4,9 @@ from biyos._capi import OK, lib
 
 
 class Handles:
-    def __init__(self) -> None:
+    def __init__(self, free: str) -> None:
         self.closed = False
+        self._free = free
         self._live: dict[int, c_void_p] = {}
         self._parked: list[c_void_p] = []
         self._kept: dict[int, object] = {}
@@ -31,7 +32,7 @@ class Handles:
                 handle = self._parked.pop()
             except IndexError:
                 return
-            if self.take(handle) and lib.BIYOS_freemdl(handle) != OK:
+            if self.take(handle) and self._freed(handle) != OK:
                 self.add(handle)
             else:
                 self._kept.pop(id(handle), None)
@@ -40,5 +41,9 @@ class Handles:
         self.closed = True
         self._parked.clear()
         while self._live:
-            lib.BIYOS_freemdl(self._live.popitem()[1])
+            self._freed(self._live.popitem()[1])
         self._kept.clear()
+
+    def _freed(self, handle: c_void_p) -> int:
+        status: int = getattr(lib, self._free)(handle)
+        return status

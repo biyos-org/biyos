@@ -85,7 +85,7 @@ class Env:
             raise Error("cannot create the environment", status)
         self._handle = handle
         self._lock = threading.Lock()
-        self._models = Handles()
+        self._models = Handles("BIYOS_freemdl")
         self._owners: weakref.WeakValueDictionary[int, Model] = (
             weakref.WeakValueDictionary()
         )
