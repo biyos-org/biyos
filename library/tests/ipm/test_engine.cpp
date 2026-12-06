@@ -452,6 +452,20 @@ class EngineTest : public testing::Test
         return u;
     }
 
+    std::string zero_warning()
+    {
+        warnings.clear();
+        Quadratic problem = ray(1.0);
+        EXPECT_EQ(solve(problem, {1.0}).report.status, TerminationStatus::IterationLimit);
+        EXPECT_EQ(warnings.size(), 1U);
+        if (warnings.empty())
+        {
+            return {};
+        }
+        EXPECT_EQ(warnings[0].module, "ipm");
+        return warnings[0].text;
+    }
+
     Duals duals(Problem &problem, const Outcome &outcome)
     {
         const Form form = Form::build(problem, lookup, timing);
@@ -765,4 +779,39 @@ TEST_F(EngineTest, Trials)
     solve(problem, {1.0});
     ASSERT_EQ(iterations.size(), 2U);
     EXPECT_EQ(field(iterations[1], "trials"), text_of(Counted::kTrials));
+}
+
+TEST_F(EngineTest, LargeCost)
+{
+    options.set_double(Option::ComplAbs, 1e-9);
+    Quadratic problem = ray(1e10);
+    expect_local(solve(problem, {1.0}));
+}
+
+TEST_F(EngineTest, TinyCompltol)
+{
+    options.set_double(Option::ComplAbs, 1e-20);
+    Quadratic problem = ray(1.0);
+    expect_local(solve(problem, {1.0}));
+}
+
+TEST_F(EngineTest, ZeroCompltol)
+{
+    options.set_int(Option::IterationLimit, 2);
+    options.set_double(Option::ComplAbs, 0.0);
+    EXPECT_EQ(zero_warning(), "the complementarity test cannot pass with compltol_abs at zero");
+    options.set_double(Option::ComplRel, 0.0);
+    EXPECT_EQ(zero_warning(),
+              "the complementarity test cannot pass with compltol_abs and compltol_rel at zero");
+    options.drop(Option::ComplAbs);
+    EXPECT_EQ(zero_warning(), "the complementarity test cannot pass with compltol_rel at zero");
+}
+
+TEST_F(EngineTest, ZeroBoundless)
+{
+    options.set_double(Option::ComplAbs, 0.0);
+    options.set_double(Option::ComplRel, 0.0);
+    Quadratic problem = equality();
+    expect_local(solve(problem, {0.0, 0.0}));
+    EXPECT_TRUE(warnings.empty());
 }

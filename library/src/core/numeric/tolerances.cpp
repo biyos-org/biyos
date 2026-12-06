@@ -18,6 +18,8 @@ namespace biyos
 namespace
 {
 
+constexpr Real kFloor = 0.1;
+
 bool same_infinity(Real a, Real b)
 {
     return std::isinf(a) && std::isinf(b) && std::signbit(a) == std::signbit(b);
@@ -127,9 +129,9 @@ Real Tolerances::scale_of(Real bound) noexcept
     return bounded(bound) ? (std::max)(1.0, std::abs(bound)) : 1.0;
 }
 
-Real Tolerances::barrier_floor(Real floor) noexcept
+Real Tolerances::barrier_floor(Real threshold) noexcept
 {
-    return (std::max)(kEpsilon, floor);
+    return threshold > 0.0 ? kFloor * threshold : kEpsilon;
 }
 
 bool Tolerances::is_integral(Real x) const noexcept

@@ -49,6 +49,7 @@ using biyos::TimingTree;
 using biyos::stopping::Check;
 using biyos::stopping::check_of;
 using biyos::stopping::Entry;
+using biyos::stopping::exact;
 using biyos::stopping::kComplementarity;
 using biyos::stopping::Kind;
 using biyos::stopping::kStationarity;
@@ -337,6 +338,14 @@ TEST(VerdictTest, NoRelative)
     EXPECT_EQ(check.threshold, 0.0);
     EXPECT_EQ(check.verdict, Verdict::Held);
     EXPECT_EQ(scaled(1e-9, 1.0, band).verdict, Verdict::Failed);
+}
+
+TEST(VerdictTest, Exact)
+{
+    EXPECT_FALSE(exact({.absolute = 1e-3, .relative = 1e-6}));
+    EXPECT_TRUE(exact({.absolute = 0.0, .relative = 1e-6}));
+    EXPECT_TRUE(exact({.absolute = 1e-3, .relative = 0.0}));
+    EXPECT_TRUE(exact({.absolute = 0.0, .relative = 0.0}));
 }
 
 TEST(VerdictTest, Multipliers)

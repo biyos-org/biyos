@@ -24,6 +24,7 @@ namespace
 
 using biyos::Env;
 using biyos::Index;
+using biyos::kEpsilon;
 using biyos::kInfinity;
 using biyos::Lookup;
 using biyos::Options;
@@ -83,7 +84,7 @@ class BarrierTest : public testing::Test
         return {.u = u,
                 .w = w,
                 .infeasibility = infeasibility,
-                .scale = 1.0,
+                .scale = scale,
                 .threshold = threshold};
     }
 
@@ -111,6 +112,7 @@ class BarrierTest : public testing::Test
     Blocks blocks{form};
     Reals u{1.0};
     Reals w{0.0};
+    Real scale = 1.0;
     Real threshold = kThreshold;
     Monotone barrier;
     Gauge gauge;
@@ -149,16 +151,23 @@ TEST_F(BarrierTest, Switch)
 
 TEST_F(BarrierTest, Floor)
 {
-    EXPECT_EQ(updated(0.1, 0.0), Monotone::kFloor * kThreshold);
-    EXPECT_EQ(updated(Monotone::kFloor * kThreshold, 0.0), Monotone::kFloor * kThreshold);
+    const Real lowest = Tolerances::barrier_floor(kThreshold);
+    EXPECT_EQ(updated(0.1, 0.0), lowest);
+    EXPECT_EQ(updated(lowest, 0.0), lowest);
     EXPECT_EQ(updated(1e-9, 0.0), 1e-9);
 }
 
 TEST_F(BarrierTest, Zero)
 {
     threshold = 0.0;
-    EXPECT_EQ(updated(0.1, 0.0), Tolerances::barrier_floor(0.0));
-    EXPECT_GT(updated(0.1, 0.0), 0.0);
+    scale = 1e6;
+    EXPECT_EQ(updated(0.1, 0.0), kEpsilon);
+}
+
+TEST_F(BarrierTest, Tiny)
+{
+    threshold = 1e-20;
+    EXPECT_LT(updated(0.1, 0.0), threshold);
 }
 
 TEST_F(BarrierTest, Failed)
@@ -193,7 +202,7 @@ TEST_F(BarrierTest, Gap)
 TEST_F(BarrierTest, Block)
 {
     add_pair();
-    EXPECT_EQ(updated(0.1, 0.0), Monotone::kFloor * kThreshold);
+    EXPECT_EQ(updated(0.1, 0.0), Tolerances::barrier_floor(kThreshold));
     w = {0.0, 0.0, 2.0};
     EXPECT_EQ(updated(0.1, 0.0), 0.1);
 }
