@@ -1,6 +1,4 @@
-import weakref
-from collections.abc import Callable, Iterator, Sequence, Sized
-from contextlib import contextmanager
+from collections.abc import Callable, Sequence, Sized
 from ctypes import (
     Array,
     addressof,
@@ -45,6 +43,7 @@ from biyos._convert.arrays import (
     span_of,
     strings,
 )
+from biyos._convert.handles import Handles
 from biyos._convert.integers import integer, offset
 from biyos._convert.numbers import (
     Index,
@@ -59,6 +58,7 @@ from biyos._convert.text import decoded, text
 from biyos._env import values
 from biyos._env.env import Env
 from biyos._env.event import Event, EventKind, EventLevel
+from biyos._env.held import Held
 from biyos._env.hooks import Hooks, checked_hook
 from biyos._env.options import OptionSource
 from biyos._env.values import Value
@@ -345,7 +345,7 @@ def _bounded(con: Logical, made: Made) -> tuple[Operand, Real, Real]:
     return expression_of(con, made), 1.0, 1.0
 
 
-class Model:
+class Model(Held):
     """A model of a problem, made on an environment.
 
     The model keeps its environment alive and reports its failures there. It is
@@ -364,6 +364,9 @@ class Model:
     --------
     BIYOS_newmdl
     """
+
+    _noun = "model"
+    _freer = "BIYOS_freemdl"
 
     def __init__(self, env: Env) -> None:
         self._start(_checked_env(env))
@@ -402,28 +405,8 @@ class Model:
         BIYOS_freemdl
         """
         with self._env._busy():
-            self._close()
-
-    def _close(self) -> None:
-        if not self._open():
-            return
-        if self._calls > 0:
-            self._closing = True
-            return
-        if not self._env._relay.idle():
-            self._free()
-            return
-        models = self._env._models
-        models.take(self._handle)
-        if self._free.detach() is None:
-            return
-        try:
-            self._env._run(lib.BIYOS_freemdl, self._handle)
-        except Error:
-            models.add(self._handle)
-            self._hold()
-            raise
-        self._hooks.clear()
+            if self._release():
+                self._hooks.clear()
 
     def copy(self, env: Env | None = None) -> "Model":
         """Return a copy of the model, made on an environment.
@@ -5911,25 +5894,23 @@ class Model:
         return value
 
     def _start(self, env: Env) -> None:
-        self._env = env
-        self._handle = c_void_p()
-        self._calls = 0
-        self._closing = False
+        super()._start(env)
         self._gen = 0
         self._callbacks = Callbacks()
         self._hooks = Hooks(env._relay, env._owners)
 
+    def _handles(self) -> Handles:
+        return self._env._models
+
+    def _kept(self) -> object:
+        return self._hooks.callback
+
     def _make(self, call: Callable[..., None], *arguments: object) -> None:
-        models = self._env._models
-        handle = self._handle
-        models.add(handle)
         try:
-            call(*arguments, byref(handle))
+            super()._make(call, *arguments)
         finally:
-            if handle.value is None:
-                models.take(handle)
-            else:
-                self._env._owners[handle.value] = self
+            if self._handle.value is not None:
+                self._env._owners[self._handle.value] = self
 
     def _copy(self, source: "Model") -> None:
         if not self._env._open():
@@ -5937,11 +5918,6 @@ class Model:
         target = self._env._handle
         self._callbacks = source._callbacks.copy()
         self._make(source._call, lib.BIYOS_copymdl, target)
-
-    def _hold(self) -> None:
-        park = self._env._models.park
-        callback = self._hooks.callback
-        self._free = weakref.finalize(self, park, self._handle, callback)
 
     def _addhook(
         self,
@@ -5970,11 +5946,6 @@ class Model:
         except Error as error:
             error.model = self
             raise
-
-    def _open(self) -> bool:
-        if self._closing:
-            return False
-        return self._free.alive and self._env._open()
 
     def _chosen(
         self,
@@ -6228,25 +6199,3 @@ class Model:
         self._call(function, n, *arguments, byref(pos))
         return family(self, range(pos.value, pos.value + n), self._gen)
 
-    def _call(self, function: Callable[..., int], *arguments: object) -> None:
-        with self._env._busy():
-            self._run(function, *arguments)
-
-    def _run(self, function: Callable[..., int], *arguments: object) -> None:
-        with self._entered():
-            self._env._run(function, self._handle, *arguments)
-
-    @contextmanager
-    def _entered(self) -> Iterator[None]:
-        self._calls += 1
-        try:
-            if not self._open():
-                raise ValueError("the model is closed")
-            yield
-        finally:
-            self._calls -= 1
-            self._settle()
-
-    def _settle(self) -> None:
-        if self._calls == 0 and self._closing:
-            self._free()
