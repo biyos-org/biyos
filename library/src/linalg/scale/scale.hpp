@@ -45,4 +45,8 @@ class Scaling : public Brick
     virtual void fill(const Pattern &pattern, std::span<const Real> values, Scale &scale) = 0;
 };
 
+Real largest_scaled(const Pattern &pattern,
+                    std::span<const Real> values,
+                    std::span<const Real> scale);
+
 }
