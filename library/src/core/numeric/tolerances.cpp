@@ -11,6 +11,7 @@
 #include <array>
 #include <cmath>
 #include <cstddef>
+#include <span>
 
 namespace biyos
 {
@@ -127,6 +128,20 @@ Real Tolerances::allowance(Real bound, Band own) const noexcept
 Real Tolerances::weight(Real bound, Band own) const noexcept
 {
     return (std::max)(kEpsilon, allowance(bound, own));
+}
+
+Real Tolerances::violation_unit(std::span<const Real> weights) noexcept
+{
+    if (weights.empty())
+    {
+        return 1.0;
+    }
+    Real sum = 0.0;
+    for (const Real weight : weights)
+    {
+        sum += 1.0 / weight;
+    }
+    return sum;
 }
 
 Real Tolerances::scale_of(Real bound) noexcept

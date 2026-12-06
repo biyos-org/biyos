@@ -511,6 +511,13 @@ TEST(ToleranceTest, Weight)
     EXPECT_EQ(tolerances_of(0.0, 0.0).weight(-kInfinity, {}), epsilon);
 }
 
+TEST(ToleranceTest, ViolationUnit)
+{
+    EXPECT_EQ(Tolerances::violation_unit(std::array{0.5, 0.25}), 6.0);
+    EXPECT_EQ(Tolerances::violation_unit(std::array{4.0}), 0.25);
+    EXPECT_EQ(Tolerances::violation_unit({}), 1.0);
+}
+
 TEST(ToleranceTest, GlobalOwn)
 {
     const std::array grid{-1e9, -1.0, -1e-6, -5e-7, 0.0, 5e-7, 1e-6, 1.0, 1e9 - 500.0, 1e9};
