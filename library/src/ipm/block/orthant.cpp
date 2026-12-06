@@ -142,6 +142,18 @@ Real Orthant::complementarity(std::span<const Real> u, std::span<const Real> w) 
     return std::inner_product(u.begin(), u.end(), w.begin(), 0.0);
 }
 
+Real Orthant::centrality(std::span<const Real> u,
+                         std::span<const Real> w,
+                         Real average) const noexcept
+{
+    Real least = kInfinity;
+    for (std::size_t k = 0; k < u.size(); ++k)
+    {
+        least = lesser(least, u[k] * w[k]);
+    }
+    return least / average;
+}
+
 Real Orthant::barrier(std::span<const Real> u) const noexcept
 {
     Real sum = 0.0;

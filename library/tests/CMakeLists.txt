@@ -214,6 +214,7 @@ target_link_libraries(test_io PRIVATE biyos_internal)
 
 biyos_add_test(test_ipm
     ipm/barrier/test_barrier.cpp
+    ipm/block/test_blocks.cpp
     ipm/block/test_orthant.cpp
     ipm/correct/test_correct.cpp
     ipm/form/test_form.cpp
