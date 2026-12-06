@@ -64,6 +64,8 @@ class Block
                            Real fraction) const noexcept = 0;
     virtual Real complementarity(std::span<const Real> u,
                                  std::span<const Real> w) const noexcept = 0;
+    virtual Real barrier(std::span<const Real> u) const noexcept = 0;
+    virtual Real slope(std::span<const Real> u, std::span<const Real> du) const noexcept = 0;
     virtual void gaps(std::span<const Real> u,
                       std::span<const Real> w,
                       Real mu,

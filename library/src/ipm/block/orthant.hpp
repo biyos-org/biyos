@@ -37,6 +37,8 @@ class Orthant final : public Block
                    std::span<const Real> dw,
                    Real fraction) const noexcept override;
     Real complementarity(std::span<const Real> u, std::span<const Real> w) const noexcept override;
+    Real barrier(std::span<const Real> u) const noexcept override;
+    Real slope(std::span<const Real> u, std::span<const Real> du) const noexcept override;
     void gaps(std::span<const Real> u,
               std::span<const Real> w,
               Real mu,

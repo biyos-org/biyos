@@ -157,6 +157,32 @@ TEST_F(OrthantTest, Right)
     EXPECT_EQ(out, (Reals{1.0, 0.0, 2.875, -0.5}));
 }
 
+TEST_F(OrthantTest, Barrier)
+{
+    const Reals u{1.0, 2.0, 4.0, 0.5};
+    EXPECT_DOUBLE_EQ(orthant.barrier(u), -std::log(4.0));
+    EXPECT_DOUBLE_EQ(Blocks(form).barrier(u), -std::log(4.0));
+    EXPECT_EQ(orthant.barrier(Reals{}), 0.0);
+}
+
+TEST_F(OrthantTest, Slope)
+{
+    const Reals u{1.0, 2.0, 4.0, 0.5};
+    const Reals du{1.0, -2.0, 2.0, 0.25};
+    EXPECT_EQ(orthant.slope(u, du), -1.0);
+    EXPECT_EQ(Blocks(form).slope(u, du), -1.0);
+    constexpr Real kStep = 1e-6;
+    Reals ahead(u.size());
+    Reals behind(u.size());
+    for (std::size_t k = 0; k < u.size(); ++k)
+    {
+        ahead[k] = u[k] + kStep * du[k];
+        behind[k] = u[k] - kStep * du[k];
+    }
+    const Real difference = (orthant.barrier(ahead) - orthant.barrier(behind)) / (2.0 * kStep);
+    EXPECT_NEAR(difference, orthant.slope(u, du), 1e-8);
+}
+
 TEST_F(OrthantTest, Recover)
 {
     const Reals sigma{4.0, 0.125, 0.75, 0.0};
