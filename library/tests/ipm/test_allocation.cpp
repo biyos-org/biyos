@@ -263,7 +263,8 @@ TEST(AllocationTest, Filter)
     Augmented kkt(env->registry().make<Refining>("classic", lookup),
                   biyos::linalg::settings_of(lookup));
     kkt.prepare(form, pass.blocks, *solver, timing);
-    kkt.assemble(pass.iterate, pass.values, pass.hessian, Fixed().first(), timing);
+    kkt.assemble(pass.iterate, pass.values, pass.hessian, Fixed().first(0.1), timing);
+    kkt.factor(timing);
     Boundary step;
     step.prepare(pass.blocks);
     Line line(form,
