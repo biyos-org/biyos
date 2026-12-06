@@ -827,7 +827,9 @@ TEST_F(EngineTest, Nonconvex)
     EXPECT_GT(kConcave + outcome.iterate.w[0] / selected(problem, outcome)[0], 0.0);
     ASSERT_GE(iterations.size(), 3U);
     EXPECT_NE(field(iterations[1], "delta"), "0");
+    EXPECT_GT(std::stoi(field(iterations[1], "factors")), 2);
     EXPECT_EQ(field(iterations.back(), "delta"), "0");
+    EXPECT_EQ(field(iterations.back(), "factors"), "1");
     EXPECT_TRUE(warnings.empty());
 }
 
@@ -852,6 +854,8 @@ TEST_F(EngineTest, Events)
                                          "step",
                                          "zstep",
                                          "delta",
+                                         "deltac",
+                                         "factors",
                                          "trials",
                                          "theta",
                                          "accept"};
@@ -867,11 +871,14 @@ TEST_F(EngineTest, Events)
         }
         EXPECT_EQ(field(event, "iter"), text_of(biyos::to_index(k)));
         EXPECT_EQ(field(event, "trials"), k == 0 ? "0" : "1");
+        EXPECT_EQ(field(event, "factors"), k == 0 ? "0" : "1");
         EXPECT_EQ(field(event, "accept") == "none", k == 0);
     }
     EXPECT_EQ(field(iterations[0], "obj"), text_of(2.0));
     EXPECT_EQ(field(iterations[0], "step"), "0");
+    EXPECT_EQ(field(iterations[0], "deltac"), "0");
     EXPECT_EQ(field(iterations[1], "delta"), text_of(Fixed::kDelta));
+    EXPECT_EQ(field(iterations[1], "deltac"), text_of(Fixed::kDelta));
 }
 
 TEST_F(EngineTest, Threads)
@@ -986,6 +993,7 @@ TEST_F(EngineTest, Retry)
     EXPECT_TRUE(warnings.empty());
     ASSERT_EQ(iterations.size(), 2U);
     EXPECT_EQ(field(iterations[1], "delta"), text_of(Retry::kShift));
+    EXPECT_EQ(field(iterations[1], "factors"), "2");
 }
 
 TEST_F(EngineTest, Trials)

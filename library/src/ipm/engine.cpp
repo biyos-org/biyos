@@ -231,6 +231,7 @@ bool Engine::advanced()
 bool Engine::factored(std::span<const Real> hessian)
 {
     const linalg::Inertia expected = roles_.kkt->expected();
+    progress_.factors = 0;
     Delta delta = roles_.correction->first(progress_.mu);
     const linalg::Report *report = &assemble(hessian, delta);
     while (!roles_.correction->accepts(*report, expected))
@@ -245,11 +246,13 @@ bool Engine::factored(std::span<const Real> hessian)
         report = &assemble(hessian, delta);
     }
     progress_.delta = delta.w;
+    progress_.deltac = delta.c;
     return true;
 }
 
 const linalg::Report &Engine::assemble(std::span<const Real> hessian, Delta delta)
 {
+    ++progress_.factors;
     return roles_.kkt->assemble(iterate_, values_, hessian, delta, timing_);
 }
 
