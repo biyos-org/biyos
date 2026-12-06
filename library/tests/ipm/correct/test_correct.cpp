@@ -50,6 +50,7 @@ using biyos::test::Row;
 
 using Reals = std::vector<Real>;
 
+constexpr Real kMu = 0.1;
 const Inertia kExpected{.positive = 2, .negative = 1, .zero = 0};
 
 Quadratic curved(Real curvature)
@@ -95,7 +96,7 @@ class CorrectionTest : public testing::TestWithParam<std::string>
                       biyos::linalg::settings_of(lookup));
         kkt.prepare(form, blocks, *solver, timing);
         expected = kkt.expected();
-        report = kkt.assemble(iterate, values, hessian, fixed.first(), timing);
+        report = kkt.assemble(iterate, values, hessian, fixed.first(kMu), timing);
         return report.inertia;
     }
 
@@ -110,8 +111,8 @@ class CorrectionTest : public testing::TestWithParam<std::string>
 
 TEST_P(CorrectionTest, First)
 {
-    EXPECT_EQ(fixed.first().w, Fixed::kDelta);
-    EXPECT_EQ(fixed.first().c, Fixed::kDelta);
+    EXPECT_EQ(fixed.first(kMu).w, Fixed::kDelta);
+    EXPECT_EQ(fixed.first(kMu).c, Fixed::kDelta);
 }
 
 TEST_P(CorrectionTest, Convex)
@@ -130,7 +131,7 @@ TEST_P(CorrectionTest, Nonconvex)
 {
     EXPECT_EQ(factored(curved(-6.0)), (Inertia{.positive = 1, .negative = 2, .zero = 0}));
     EXPECT_NE(report.inertia, expected);
-    EXPECT_FALSE(fixed.retry(report, expected).has_value());
+    EXPECT_FALSE(fixed.retry(report, expected, kMu).has_value());
 }
 
 TEST_P(CorrectionTest, Blind)

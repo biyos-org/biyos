@@ -231,11 +231,12 @@ bool Engine::advanced()
 bool Engine::factored(std::span<const Real> hessian)
 {
     const linalg::Inertia expected = roles_.kkt->expected();
-    Delta delta = roles_.correction->first();
+    Delta delta = roles_.correction->first(progress_.mu);
     const linalg::Report *report = &assemble(hessian, delta);
     while (!roles_.correction->accepts(*report, expected))
     {
-        const std::optional<Delta> retried = roles_.correction->retry(*report, expected);
+        const std::optional<Delta> retried =
+            roles_.correction->retry(*report, expected, progress_.mu);
         if (!retried)
         {
             return false;

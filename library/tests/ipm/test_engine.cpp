@@ -306,14 +306,14 @@ class Retry final : public Correction
   public:
     static constexpr Real kShift = 3.0;
 
-    Delta first() const noexcept override { return {}; }
-    std::optional<Delta> retry(const Report &, const Inertia &) noexcept override;
+    Delta first(Real) const noexcept override { return {}; }
+    std::optional<Delta> retry(const Report &, const Inertia &, Real) noexcept override;
 
   private:
     bool retried_ = false;
 };
 
-std::optional<Delta> Retry::retry(const Report &, const Inertia &) noexcept
+std::optional<Delta> Retry::retry(const Report &, const Inertia &, Real) noexcept
 {
     if (retried_)
     {
