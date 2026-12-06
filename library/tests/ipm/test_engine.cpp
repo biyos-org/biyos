@@ -425,6 +425,13 @@ Quadratic ray(Real cost, Real lower = 0.0)
     return {{.linear = {cost}, .quadratic = {0.0}}, variables, {}};
 }
 
+Quadratic circle()
+{
+    const std::vector<Row> rows{{.function = {.linear = {0.0, 0.0}, .quadratic = kIdentity},
+                                 .bound = {.lower = 4.0, .upper = 4.0}}};
+    return {{.linear = {-10.0, 0.0}, .quadratic = kIdentity}, kFree, rows};
+}
+
 Quadratic below(Real upper)
 {
     const std::vector<Bound> variables{{.lower = -kInfinity, .upper = kInfinity}};
@@ -705,6 +712,22 @@ TEST_F(EngineTest, Filter)
     expect_near(outcome.iterate.x, {0.0, 0.0});
     EXPECT_EQ(field(iterations[0], "theta"), "0");
     EXPECT_EQ(field(iterations[1], "accept"), "objective");
+}
+
+TEST_F(EngineTest, Corners)
+{
+    options.set_string(Option::IpmGlobalize, "filter");
+    Quadratic problem = circle();
+    const Outcome outcome = solve(problem, {5.0, 1.0});
+    expect_local(outcome);
+    expect_near(outcome.iterate.x, {std::sqrt(8.0), 0.0});
+    ASSERT_GE(iterations.size(), 2U);
+    EXPECT_GT(number(iterations[1], "obj"), number(iterations[0], "obj"));
+    EXPECT_LT(number(iterations[1], "theta"), number(iterations[0], "theta"));
+    for (std::size_t k = 1; k < iterations.size(); ++k)
+    {
+        EXPECT_EQ(field(iterations[k], "accept"), "feasibility") << k;
+    }
 }
 
 TEST_F(EngineTest, Search)
