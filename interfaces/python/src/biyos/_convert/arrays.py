@@ -65,7 +65,7 @@ def counted(idx: object) -> tuple[bool, int]:
 
 
 def picked(
-    model: "Model",
+    model: "Model | None",
     family: type[Block[View]],
     name: str,
     idx: SupportsIndex | Sequence[SupportsIndex] | Block[View],
@@ -151,7 +151,7 @@ def strings(
 
 
 def _indices(
-    model: "Model",
+    model: "Model | None",
     family: type[Block[View]],
     name: str,
     values: Sequence[SupportsIndex] | Block[View],
@@ -163,7 +163,7 @@ def _indices(
 
 
 def span_of(
-    model: "Model",
+    model: "Model | None",
     family: type[Block[View]],
     name: str,
     values: Sequence[SupportsIndex] | Block[View],
@@ -177,7 +177,7 @@ def span_of(
 
 
 def indices_of(
-    model: "Model",
+    model: "Model | None",
     family: type[Block[View]],
     name: str,
     values: SupportsIndex | Sequence[SupportsIndex] | Block[View] | None,

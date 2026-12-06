@@ -3,6 +3,7 @@ from typing import TypeAlias
 from typing_extensions import assert_type
 
 from biyos import (
+    Claim,
     Complement,
     Complements,
     Cone,
@@ -10,6 +11,7 @@ from biyos import (
     Cones,
     Constraint,
     Constraints,
+    Criterion,
     Function,
     Functions,
     Indicator,
@@ -20,9 +22,12 @@ from biyos import (
     ObjectiveSense,
     PiecewiseLinear,
     PiecewiseLinears,
+    Result,
+    ResultStatus,
     SpecialOrderedSet,
     SpecialOrderedSetKind,
     SpecialOrderedSets,
+    Termination,
     Variable,
     Variables,
     VariableKind,
@@ -400,3 +405,21 @@ def members(mdl: Model) -> None:
     assert_type(mdl.getcone(), tuple[list[ConeKind], list[int], Functions])
     assert_type(mdl.getgpat(), tuple[list[int], Variables])
     assert_type(mdl.gethpat(), tuple[list[int], Variables])
+
+
+def results(mdl: Model, x: Variable, c: Constraints) -> None:
+    res = mdl.solve()
+    assert_type(res, Result)
+    assert_type(res.gettrm(), Termination)
+    assert_type(res.getprim(), ResultStatus)
+    assert_type(res.getdual(), ResultStatus)
+    assert_type(res.getclm(), Claim)
+    assert_type(res.getobj(), float)
+    assert_type(res.getx(one), float)
+    assert_type(res.getx(x), float)
+    assert_type(res.getx(flat), list[float])
+    assert_type(res.getconmul(one), float)
+    assert_type(res.getconmul(c), list[float])
+    assert_type(res.getvarmul(range(2)), list[float])
+    assert_type(res.getntest(), int)
+    assert_type(res.gettest(one), Criterion)

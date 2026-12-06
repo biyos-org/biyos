@@ -34,7 +34,7 @@ def freed(monkeypatch):
 
 
 def test_closed_park(freed):
-    handles = Handles()
+    handles = Handles("BIYOS_freemdl")
     handles.add(1)
     handles.closed = True
     handles.park(1, None)
@@ -42,13 +42,13 @@ def test_closed_park(freed):
 
 
 def test_stray_park(freed):
-    handles = Handles()
+    handles = Handles("BIYOS_freemdl")
     handles.park(1, None)
     assert handles._parked == []
 
 
 def test_closed_drain(freed):
-    handles = Handles()
+    handles = Handles("BIYOS_freemdl")
     handles.add(1)
     handles.park(1, None)
     handles.closed = True
@@ -57,7 +57,7 @@ def test_closed_drain(freed):
 
 
 def test_taken_drain(freed):
-    handles = Handles()
+    handles = Handles("BIYOS_freemdl")
     handles.add(1)
     handles.park(1, None)
     assert handles.take(1)
@@ -67,7 +67,7 @@ def test_taken_drain(freed):
 
 
 def test_nested_drain(freed):
-    handles = Handles()
+    handles = Handles("BIYOS_freemdl")
     handles._parked = Parked([handles.drain])
     handles.add(1)
     handles.park(1, None)
@@ -76,7 +76,7 @@ def test_nested_drain(freed):
 
 
 def test_kept(freed):
-    handles = Handles()
+    handles = Handles("BIYOS_freemdl")
     handles.add(1)
     handles.park(1, "callback")
     assert handles._kept == {id(1): "callback"}
@@ -87,7 +87,7 @@ def test_kept(freed):
 
 def test_refused(monkeypatch):
     monkeypatch.setattr(lib, "BIYOS_freemdl", refuse)
-    handles = Handles()
+    handles = Handles("BIYOS_freemdl")
     handles.add(1)
     handles.park(1, "callback")
     handles.drain()

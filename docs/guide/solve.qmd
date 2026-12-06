@@ -56,3 +56,12 @@ deadline failed
 ```
 
 The first three are convergence tests, decided again at the returned point on the model as given. The solve claims a local solution because all three held. The last two are limits, and a limit holds when it was reached. `BIYOS_getrestest` also gives the value each test measured and the threshold it was held to ([Solving](#sec-capi-result)).
+
+## Solving in Python {#sec-solve-python}
+
+`model.solve()` returns a `Result`, whose readers drop the `res` of the C names: `res.gettrm()`, `res.getx(x)`, `res.getconmul(row)`. Termination, statuses and claim read as members of `Termination`, `ResultStatus` and `Claim`, and `res.gettest(idx)` as a `Criterion`. The same problem in Python:
+
+```{.python file="examples/code/python/solve.py"}
+```
+
+A `with` block or `close` frees the result. It outlives its model, and closing the environment closes it. A view or a block of the model passes to its readers until a deletion from the model. Ctrl-C during the solve stops it with `Termination.STOP` ([`Env.interrupt`](#sec-python-environments)).
