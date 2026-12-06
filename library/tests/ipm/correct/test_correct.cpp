@@ -120,7 +120,8 @@ System::System(Quadratic &problem, Env &env, const Lookup &lookup, const std::st
 
 const Report &System::factor(Delta delta)
 {
-    return kkt.assemble(iterate, values, hessian, delta, timing);
+    kkt.assemble(iterate, values, hessian, delta, timing);
+    return kkt.factor(timing);
 }
 
 class CorrectionTest : public testing::TestWithParam<std::string>

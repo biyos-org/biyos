@@ -1,6 +1,8 @@
 #include "ipm/kkt/kkt.hpp"
 
+#include "core/env/error.hpp"
 #include "core/numbers.hpp"
+#include "core/numeric/finite.hpp"
 #include "core/timing/timer.hpp"
 #include "ipm/block/blocks.hpp"
 #include "ipm/form/form.hpp"
@@ -12,6 +14,8 @@
 #include "linalg/refine/refine.hpp"
 
 #include <span>
+#include <string>
+#include <string_view>
 
 namespace biyos::ipm
 {
@@ -24,28 +28,49 @@ void Kkt::prepare(const Form &form,
     const Timer timer(timing.stream, timing.tree, "ipm", "prepare");
     solver_ = &solver;
     expected_ = do_prepare(form, blocks, solver, timing);
+    stage_ = Stage::Prepared;
 }
 
-const linalg::Report &Kkt::assemble(const Iterate &iterate,
-                                    const Values &values,
-                                    std::span<const Real> hessian,
-                                    Delta delta,
-                                    Timing timing)
+bool Kkt::assemble(const Iterate &iterate,
+                   const Values &values,
+                   std::span<const Real> hessian,
+                   Delta delta,
+                   Timing timing)
 {
     const Timer timer(timing.stream, timing.tree, "ipm", "assemble");
     check_prepared(solver_ != nullptr, "kkt", "assemble");
-    const linalg::Report &report =
-        solver_->factor(do_assemble(iterate, values, hessian, delta), timing);
-    newton_ = {.delta = delta, .inertia = report.inertia, .refinement = {}};
+    matrix_ = do_assemble(iterate, values, hessian, delta);
+    newton_ = {.delta = delta, .inertia = {}, .refinement = {}};
+    stage_ = all_finite(matrix_) ? Stage::Assembled : Stage::Prepared;
+    return stage_ == Stage::Assembled;
+}
+
+const linalg::Report &Kkt::factor(Timing timing)
+{
+    require(Stage::Assembled, "factor", "a finite assemble");
+    const linalg::Report &report = solver_->factor(matrix_, timing);
+    newton_.inertia = report.inertia;
+    stage_ = Stage::Factored;
     return report;
 }
 
 Newton Kkt::solve(const Residuals &residuals, Real mu, Iterate &direction, Timing timing)
 {
     const Timer timer(timing.stream, timing.tree, "ipm", "solve");
-    check_prepared(solver_ != nullptr, "kkt", "solve");
+    require(Stage::Factored, "solve", "factor");
     newton_.refinement = do_solve(residuals, mu, *solver_, direction, timing);
     return newton_;
+}
+
+void Kkt::require(Stage stage, std::string_view call, std::string_view after) const
+{
+    check_prepared(solver_ != nullptr, "kkt", call);
+    if (stage_ != stage)
+    {
+        throw Error(ErrorKind::Internal,
+                    "kkt",
+                    std::string(call) + " before " + std::string(after));
+    }
 }
 
 linalg::Inertia Kkt::expected() const noexcept

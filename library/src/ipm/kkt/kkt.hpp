@@ -42,15 +42,25 @@ class Kkt : public Brick
                  const Blocks &blocks,
                  linalg::LinearSolver &solver,
                  Timing timing);
-    const linalg::Report &assemble(const Iterate &iterate,
-                                   const Values &values,
-                                   std::span<const Real> hessian,
-                                   Delta delta,
-                                   Timing timing);
+    bool assemble(const Iterate &iterate,
+                  const Values &values,
+                  std::span<const Real> hessian,
+                  Delta delta,
+                  Timing timing);
+    const linalg::Report &factor(Timing timing);
     Newton solve(const Residuals &residuals, Real mu, Iterate &direction, Timing timing);
     linalg::Inertia expected() const noexcept;
 
   private:
+    enum class Stage
+    {
+        Prepared,
+        Assembled,
+        Factored,
+    };
+
+    void require(Stage stage, std::string_view call, std::string_view after) const;
+
     virtual linalg::Inertia do_prepare(const Form &form,
                                        const Blocks &blocks,
                                        linalg::LinearSolver &solver,
@@ -66,6 +76,8 @@ class Kkt : public Brick
                                                        Timing timing) = 0;
 
     linalg::LinearSolver *solver_ = nullptr;
+    std::span<const Real> matrix_{};
+    Stage stage_ = Stage::Prepared;
     linalg::Inertia expected_{};
     Newton newton_{};
 };

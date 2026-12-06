@@ -102,7 +102,7 @@ class Engine
     void check(Index iteration);
     bool advanced();
     bool factored(std::span<const Real> hessian);
-    const linalg::Report &assemble(std::span<const Real> hessian, Delta delta);
+    void accept(bool singular, Delta delta);
     void note_shift(bool singular, Delta delta);
     void target();
     bool take_step();
@@ -213,7 +213,6 @@ bool Engine::advanced()
     target();
     if (!factored(*hessian))
     {
-        fail("the KKT matrix has the wrong inertia");
         return false;
     }
     const Newton newton = roles_.kkt->solve(residuals_, progress_.mu, direction_, timing_);
@@ -235,30 +234,35 @@ bool Engine::factored(std::span<const Real> hessian)
     const linalg::Inertia expected = roles_.kkt->expected();
     progress_.factors = 0;
     Delta delta = roles_.correction->first(progress_.mu);
-    const linalg::Report *report = &assemble(hessian, delta);
-    bool singular = Correction::singular(*report);
-    while (!roles_.correction->accepts(*report, expected))
+    bool singular = false;
+    while (roles_.kkt->assemble(iterate_, values_, hessian, delta, timing_))
     {
+        ++progress_.factors;
+        const linalg::Report &report = roles_.kkt->factor(timing_);
+        singular = singular || Correction::singular(report);
+        if (roles_.correction->accepts(report, expected))
+        {
+            accept(singular, delta);
+            return true;
+        }
         const std::optional<Delta> retried =
-            roles_.correction->retry(*report, expected, progress_.mu);
+            roles_.correction->retry(report, expected, progress_.mu);
         if (!retried)
         {
+            fail("the KKT matrix has the wrong inertia");
             return false;
         }
         delta = *retried;
-        report = &assemble(hessian, delta);
-        singular = singular || Correction::singular(*report);
     }
+    fail("the KKT matrix is not finite");
+    return false;
+}
+
+void Engine::accept(bool singular, Delta delta)
+{
     progress_.delta = delta.w;
     progress_.deltac = delta.c;
     note_shift(singular, delta);
-    return true;
-}
-
-const linalg::Report &Engine::assemble(std::span<const Real> hessian, Delta delta)
-{
-    ++progress_.factors;
-    return roles_.kkt->assemble(iterate_, values_, hessian, delta, timing_);
 }
 
 void Engine::note_shift(bool singular, Delta delta)
