@@ -3261,7 +3261,7 @@ since 0.1.0
 table Linear solver claims
 value BIYOS_LDLCLM_NONE The factor proves nothing: the counts are not to be trusted.
 value BIYOS_LDLCLM_EXACT No pivot was changed: the factor is of the matrix given, and `perturbed` is 0.
-value BIYOS_LDLCLM_PERTURBED Some pivots were changed: the factor is of a nearby matrix, `perturbed` counting the changes.
+value BIYOS_LDLCLM_NEAR Some pivots were changed: the factor is of a nearby matrix, `perturbed` counting the changes.
 since 0.1.0
 
 function BIYOS_addenvldl

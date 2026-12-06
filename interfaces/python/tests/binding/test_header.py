@@ -28,6 +28,12 @@ FLAGS = {
     "BIYOS_LDLFLG_QDEF": biyos.FactorFlag.QUASIDEFINITE,
 }
 
+CLAIMS = {
+    "BIYOS_LDLCLM_NONE": biyos.FactorClaim.NONE,
+    "BIYOS_LDLCLM_EXACT": biyos.FactorClaim.EXACT,
+    "BIYOS_LDLCLM_NEAR": biyos.FactorClaim.PERTURBED,
+}
+
 
 OPERATORS = {
     "BIYOS_OP_CONST": biyos.Operator.CONSTANT,
@@ -177,9 +183,8 @@ def test_factor_flags():
 
 
 def test_factor_claims():
-    claims = biyos.FactorClaim
-    names = {f"BIYOS_LDLCLM_{claim.name}": claim for claim in claims}
-    assert group("BIYOS_LDLCLM_") == names
+    assert set(CLAIMS.values()) == set(biyos.FactorClaim)
+    assert group("BIYOS_LDLCLM_") == CLAIMS
 
 
 def test_sources():

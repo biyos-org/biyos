@@ -187,7 +187,7 @@ extern char flag_quasidefinite[BIYOS_LDLFLG_QDEF == 16 ? 1 : -1];
 #error "a public operator changed"
 #endif
 #if !defined(BIYOS_LDLCLM_NONE) || BIYOS_LDLCLM_NONE != 0 || BIYOS_LDLCLM_EXACT != 1 ||            \
-    BIYOS_LDLCLM_PERTURBED != 2
+    BIYOS_LDLCLM_NEAR != 2
 #error "a public factor claim changed"
 #endif
 

@@ -27,7 +27,7 @@ Claim claim_of(BIYOS_int claim)
         return Claim::None;
     case BIYOS_LDLCLM_EXACT:
         return Claim::Exact;
-    case BIYOS_LDLCLM_PERTURBED:
+    case BIYOS_LDLCLM_NEAR:
         return Claim::Perturbed;
     }
     throw Error(ErrorKind::Brick,

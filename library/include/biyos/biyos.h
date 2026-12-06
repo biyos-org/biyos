@@ -1427,7 +1427,7 @@ BIYOS_API BIYOS_status BIYOS_getrestestname(const BIYOS_result *res,
 
 #define BIYOS_LDLCLM_NONE 0
 #define BIYOS_LDLCLM_EXACT 1
-#define BIYOS_LDLCLM_PERTURBED 2
+#define BIYOS_LDLCLM_NEAR 2
 
 typedef struct BIYOS_ldlrep
 {

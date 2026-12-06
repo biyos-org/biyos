@@ -96,7 +96,7 @@ BIYOS_int claim_of(Claim claim)
     case Claim::Exact:
         return BIYOS_LDLCLM_EXACT;
     case Claim::Perturbed:
-        return BIYOS_LDLCLM_PERTURBED;
+        return BIYOS_LDLCLM_NEAR;
     case Claim::None:
         return BIYOS_LDLCLM_NONE;
     }

@@ -74,7 +74,7 @@ TEST_F(ReportTest, Claims)
 {
     rep.clm = BIYOS_LDLCLM_NONE;
     EXPECT_EQ(read().claim, Report::Claim::None);
-    rep.clm = BIYOS_LDLCLM_PERTURBED;
+    rep.clm = BIYOS_LDLCLM_NEAR;
     EXPECT_EQ(read().claim, Report::Claim::Perturbed);
 }
 
