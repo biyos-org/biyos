@@ -68,7 +68,8 @@ inline Blocks blocks(Generator &random)
     const int count = random.below(4) + 1;
     for (int k = 0; k < count; ++k)
     {
-        const Shape &shape = kShapes[static_cast<std::size_t>(random.below(kShapes.size()))];
+        const Shape &shape =
+            kShapes[static_cast<std::size_t>(random.below(static_cast<int>(kShapes.size())))];
         const int size = shape.least + random.below(shape.most - shape.least + 1);
         blocks.text += std::string(shape.word) + " " + std::to_string(size) + "\n";
         blocks.total += size;
