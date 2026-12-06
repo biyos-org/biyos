@@ -146,6 +146,13 @@ extern char flag_quasidefinite[BIYOS_LDLFLG_QUASIDEF == 16 ? 1 : -1];
 #if !defined(BIYOS_CLM_NONE) || BIYOS_CLM_NONE != 0 || BIYOS_CLM_LOCAL != 1 || BIYOS_CLM_GLOBAL != 2
 #error "a public claim changed"
 #endif
+#if !defined(BIYOS_TESTKND_CONV) || BIYOS_TESTKND_CONV != 1 || BIYOS_TESTKND_LIM != 2
+#error "a public test kind changed"
+#endif
+#if !defined(BIYOS_VRD_HELD) || BIYOS_VRD_HELD != 1 || BIYOS_VRD_FAILED != 2 ||                    \
+    BIYOS_VRD_UNCHECKED != 3
+#error "a public verdict changed"
+#endif
 #if !defined(BIYOS_VARKND_CONT) || BIYOS_VARKND_CONT != 1 || BIYOS_VARKND_BIN != 2 ||              \
     BIYOS_VARKND_INT != 3 || BIYOS_VARKND_SEMICONT != 4 || BIYOS_VARKND_SEMIINT != 5
 #error "a public variable kind changed"
@@ -653,6 +660,26 @@ static BIYOS_status read_result(const BIYOS_result *res)
     return BIYOS_OK;
 }
 
+static BIYOS_status read_report(const BIYOS_result *res)
+{
+    BIYOS_int knd = 0;
+    BIYOS_int vrd = 0;
+    BIYOS_real val = 0.0;
+    BIYOS_real scale = 0.0;
+    BIYOS_real atol = 0.0;
+    BIYOS_real rtol = 0.0;
+    char name[32] = "";
+    size_t len = 0;
+    if (BIYOS_getnrestest(res) < 1 ||
+        BIYOS_getrestest(res, 0, &knd, &vrd, &val, &scale, &atol, &rtol) != BIYOS_OK ||
+        knd != BIYOS_TESTKND_CONV || vrd != BIYOS_VRD_HELD ||
+        BIYOS_getrestestname(res, 0, sizeof name, name, &len) != BIYOS_OK || len != strlen(name))
+    {
+        return BIYOS_ERR_INTERNAL;
+    }
+    return BIYOS_OK;
+}
+
 static BIYOS_status use_results(BIYOS_env *env)
 {
     BIYOS_model *model = NULL;
@@ -674,7 +701,8 @@ static BIYOS_status use_results(BIYOS_env *env)
         status = BIYOS_ERR_INTERNAL;
     }
     if (BIYOS_freemdl(model) != BIYOS_OK || read_result(res) != BIYOS_OK ||
-        BIYOS_freeres(res) != BIYOS_OK || BIYOS_freeres(NULL) != BIYOS_OK)
+        read_report(res) != BIYOS_OK || BIYOS_freeres(res) != BIYOS_OK ||
+        BIYOS_freeres(NULL) != BIYOS_OK)
     {
         status = BIYOS_ERR_INTERNAL;
     }

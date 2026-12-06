@@ -1365,6 +1365,13 @@ BIYOS_API BIYOS_status BIYOS_gethpatrg(BIYOS_model *mdl,
 #define BIYOS_CLM_LOCAL 1
 #define BIYOS_CLM_GLOBAL 2
 
+#define BIYOS_TESTKND_CONV 1
+#define BIYOS_TESTKND_LIM 2
+
+#define BIYOS_VRD_HELD 1
+#define BIYOS_VRD_FAILED 2
+#define BIYOS_VRD_UNCHECKED 3
+
 BIYOS_API BIYOS_status BIYOS_solve(BIYOS_model *mdl, BIYOS_result **res);
 BIYOS_API BIYOS_status BIYOS_freeres(BIYOS_result *res);
 BIYOS_API BIYOS_int BIYOS_getrestrm(const BIYOS_result *res);
@@ -1396,6 +1403,20 @@ BIYOS_API BIYOS_status BIYOS_getresbndrg(const BIYOS_result *res,
                                          BIYOS_index beg,
                                          BIYOS_index end,
                                          BIYOS_real *val);
+BIYOS_API BIYOS_index BIYOS_getnrestest(const BIYOS_result *res);
+BIYOS_API BIYOS_status BIYOS_getrestest(const BIYOS_result *res,
+                                        BIYOS_index idx,
+                                        BIYOS_int *knd,
+                                        BIYOS_int *vrd,
+                                        BIYOS_real *val,
+                                        BIYOS_real *scale,
+                                        BIYOS_real *atol,
+                                        BIYOS_real *rtol);
+BIYOS_API BIYOS_status BIYOS_getrestestname(const BIYOS_result *res,
+                                            BIYOS_index idx,
+                                            size_t cap,
+                                            char *buf,
+                                            size_t *len);
 
 #define BIYOS_LDLFLG_INERTIA (UINT64_C(1) << 0)
 #define BIYOS_LDLFLG_REENTRANT (UINT64_C(1) << 1)

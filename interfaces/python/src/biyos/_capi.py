@@ -422,6 +422,12 @@ def _declare_results(lib: ctypes.CDLL) -> None:
     _declare(lib, "BIYOS_getresobj", c_void_p, _REALS)
     for name in ("var", "con", "bnd"):
         _declare_pair(lib, f"BIYOS_getres{name}", _REALS)
+    _reader(lib, "BIYOS_getnrestest", c_index, c_void_p)
+    codes = (_INTEGERS, _INTEGERS)
+    values = (_REALS, _REALS, _REALS, _REALS)
+    _declare(lib, "BIYOS_getrestest", c_void_p, c_index, *codes, *values)
+    text = (c_size_t, POINTER(c_char), POINTER(c_size_t))
+    _declare(lib, "BIYOS_getrestestname", c_void_p, c_index, *text)
 
 
 lib = _load()
