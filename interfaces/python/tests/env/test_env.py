@@ -11,6 +11,7 @@ from biyos._capi import OK, lib
 from spies import followed, interrupted, preceded, spied
 
 REFUSED = -100
+HELD = "has a model or a result that is not freed"
 
 CALLS = [
     "BIYOS_getoptver",
@@ -224,7 +225,7 @@ def test_draining(monkeypatch):
 def test_refused(monkeypatch):
     env = biyos.Env()
     handle = stranded(env, monkeypatch)
-    with pytest.raises(biyos.Error, match="has a model that is not freed"):
+    with pytest.raises(biyos.Error, match=HELD):
         env.close()
     assert env._free.alive
     lib.BIYOS_freemdl(handle)
@@ -258,13 +259,13 @@ def test_explicit_retry(monkeypatch):
     env.addhook(events.append, EventKind.MESSAGE, EventLevel.ERROR)
     other = biyos.Model(env)
     handle = stranded(env, monkeypatch)
-    with pytest.raises(biyos.Error, match="has a model that is not freed"):
+    with pytest.raises(biyos.Error, match=HELD):
         env.close()
     other.close()
     with pytest.raises(ValueError, match="the environment is closed"):
         env.getopt("seed")
     assert statuses == [REFUSED]
-    with pytest.raises(biyos.Error, match="has a model that is not freed"):
+    with pytest.raises(biyos.Error, match=HELD):
         env.close()
     assert statuses == [REFUSED, REFUSED]
     assert len(events) == 2

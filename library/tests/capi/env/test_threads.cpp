@@ -320,6 +320,18 @@ TEST(ThreadTest, ModelBusy)
     EXPECT_EQ(add_one(model), BIYOS_OK);
 }
 
+TEST(ThreadTest, SolveBusy)
+{
+    const biyos::test::Env env;
+    const Model model(env);
+    Held held(run<hold_model, BIYOS_model>, model.get());
+    BIYOS_result *res = nullptr;
+    EXPECT_EQ(BIYOS_solve(model.get(), &res), BIYOS_ERR_BUSY);
+    EXPECT_EQ(res, nullptr);
+    EXPECT_EQ(env.message(), "busy: model: is in a call on another thread");
+    EXPECT_EQ(held.release(), BIYOS_OK);
+}
+
 TEST(ThreadTest, OptionBusy)
 {
     const biyos::test::Env env;

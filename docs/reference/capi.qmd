@@ -91,6 +91,9 @@ Each entry gives the declaration, then each parameter with its direction, then w
 ::: {source="reference/_capi/files.md"}
 :::
 
+::: {source="reference/_capi/result.md"}
+:::
+
 ::: {source="reference/_capi/status.md"}
 :::
 

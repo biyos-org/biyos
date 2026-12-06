@@ -64,6 +64,12 @@ note Made on an environment, it holds the variables, functions, constraints and 
 see BIYOS_newmdl BIYOS_copymdl BIYOS_freemdl
 since 0.1.0
 
+type BIYOS_result
+summary The result of a solve.
+note It holds the termination, the result statuses, the claim, the objective value, the primal point and the multipliers. It never changes, keeps the environment of its model and outlives the model ([Solving](#sec-capi-result)).
+see BIYOS_solve BIYOS_freeres
+since 0.1.0
+
 type BIYOS_hook
 summary A function that receives events.
 param evt in The event, valid until the hook returns.
@@ -98,7 +104,7 @@ table Status codes
 value BIYOS_OK The call succeeded.
 value BIYOS_ERR_BADARG The caller passed something the call does not accept: a null pointer, an unknown name, id or index, a value out of range, a call of the wrong kind for its option, or a change to an environment while it delivers an event. The entry of each call says which.
 value BIYOS_ERR_BADFILE A file breaks the rules of its format. The message names the file and the line.
-value BIYOS_ERR_UNSUPPORTED A part of a file the reader does not handle, its message naming the part and its line; a model the format cannot hold; or a callback without the function an evaluation needs.
+value BIYOS_ERR_UNSUPPORTED A part of a file the reader does not handle, its message naming the part and its line; a model the format cannot hold; a callback without the function an evaluation needs; or a part of a model the solve cannot handle, its message naming the record.
 value BIYOS_ERR_BUSY The environment or the model is in a call on another thread that this call may not overlap, or the model is running a callback and this call would change it, evaluate it or read a pattern ([Threads](#sec-threads)).
 value BIYOS_ERR_INUSE The change is refused because another record, a node or a callback uses the item.
 value BIYOS_ERR_CALLBACK A callback returned a negative value, or a value that is not finite when checks are on, and stopped the call that asked for it.
@@ -133,9 +139,9 @@ function BIYOS_freeenv
 summary Free an environment.
 param env in The environment to free, with every string read from it; null does nothing and returns `BIYOS_OK`.
 return `BIYOS_OK` once the environment is freed.
-error BIYOS_ERR_BADARG `env` delivers an event, or has a model that is not freed, with the message `invalid argument: environment: has a model that is not freed`. The call then frees nothing.
+error BIYOS_ERR_BADARG `env` delivers an event, or has a model or a result that is not freed, with the message `invalid argument: environment: has a model or a result that is not freed`. The call then frees nothing.
 note A call on `env` from another thread refuses the free with `BIYOS_ERR_BUSY`, but nothing refuses a call that starts while the free runs or after it returns: free `env` only once no other thread is in a call on it or will make one ([Threads](#sec-threads)).
-see BIYOS_newenv BIYOS_freemdl
+see BIYOS_newenv BIYOS_freemdl BIYOS_freeres
 since 0.1.0
 
 function BIYOS_lasterror
@@ -3006,8 +3012,112 @@ note The call sends the span `read` from module `io` ([Events biyos sends](#sec-
 see BIYOS_writerepro BIYOS_readmdl BIYOS_freemdl
 since 0.1.0
 
+group result Solving
+text `BIYOS_solve` solves a model and makes a result, which holds what the solve found and what it claims. A result never changes. It keeps the environment of its model, which cannot be freed while the result lives, and outlives the model: a change to the model or its free leaves the result as it was. A call on a result keeps its error on that environment, in an error record that names no model, and fails with `BIYOS_ERR_BUSY` when it would overlap a call that changes the environment.
+text The status readers cannot fail: a null result gives `BIYOS_TRM_NONE`, `BIYOS_RES_NONE` or `BIYOS_CLM_NONE`. Multipliers take one sign rule for either sense: with `s` 1 for a minimisation and -1 for a maximisation, the gradient of `s` times the objective equals the transposed Jacobian of the rows times the row multipliers, plus the bound multipliers. A multiplier is positive when its lower bound binds and negative when its upper bound does.
+
+function BIYOS_solve
+summary Solve a model.
+param mdl in The model.
+param res out Receives the result, which the caller frees with `BIYOS_freeres`; set to null on failure.
+return `BIYOS_OK`, with the result in `*res`, whatever the outcome of the solve. The termination, the result statuses and the claim tell the outcome ([Solve status](#sec-capi-status)).
+error BIYOS_ERR_BADARG `res` is null, or the environment of `mdl` delivers an event.
+error BIYOS_ERR_UNSUPPORTED The model holds a part the interior point method cannot solve: more than one objective, a variable that is not continuous, a cone, a complementarity constraint, a special ordered set, an indicator or a piecewise linear function. The message names one such record. A callback with neither `BIYOS_cbh` nor `BIYOS_cbg` is refused as by `BIYOS_evalh`.
+error BIYOS_ERR_CALLBACK A callback returned a negative value, or a value that is not finite when checks are on.
+error BIYOS_ERR_BRICK A brick the caller registered failed.
+note The call evaluates the model, so it runs alone on it ([Threads](#sec-threads)).
+note The call sends the span `solve` from module `solver`, with the spans of the solve's phases inside it ([Events biyos sends](#sec-capi-sent)).
+see BIYOS_freeres BIYOS_getrestrm
+since 0.1.0
+
+function BIYOS_freeres
+summary Free a result.
+param res in The result; null does nothing and returns `BIYOS_OK`.
+return `BIYOS_OK` once the result is freed.
+note A call on `res` from another thread may still be reading it: free `res` only once no other thread is in a call on it or will make one.
+see BIYOS_solve
+since 0.1.0
+
+function BIYOS_getrestrm
+summary Give why a solve stopped.
+param res in The result.
+return Its termination, a `BIYOS_TRM_` value.
+see BIYOS_getresclm
+since 0.1.0
+
+function BIYOS_getresprim
+summary Give the status of the primal point of a result.
+param res in The result.
+return Its primal result status, a `BIYOS_RES_` value.
+see BIYOS_getresdual
+since 0.1.0
+
+function BIYOS_getresdual
+summary Give the status of the dual point of a result: its row and bound multipliers.
+param res in The result.
+return Its dual result status, a `BIYOS_RES_` value.
+see BIYOS_getresprim
+since 0.1.0
+
+function BIYOS_getresclm
+summary Give what a solve proved.
+param res in The result.
+return Its claim, a `BIYOS_CLM_` value.
+see BIYOS_getrestrm
+since 0.1.0
+
+function BIYOS_getresobj
+summary Read the objective value of a result.
+param res in The result.
+param val out Receives the value of the objective at the primal point.
+return `BIYOS_OK` once `*val` is written.
+error BIYOS_ERR_BADARG `val` is null.
+see BIYOS_getresvarsp
+since 0.1.0
+
+function BIYOS_getresvarsp BIYOS_getresvarrg
+summary Read the primal point of a result.
+param res in The result.
+param beg in In the `rg` form, the first variable to read.
+param end in In the `rg` form, one past the last variable to read.
+param n in In the `sp` form, the number of entries.
+param var in In the `sp` form, the variable of each entry, in any order and any of them more than once; may be null when `n` is 0.
+param val out Entry `j` receives the value of variable `var[j]` or `beg + j`; may be null when there are no entries.
+return `BIYOS_OK` once `val` is written.
+error BIYOS_ERR_BADARG `n` or `beg` is negative, `end` is less than `beg`, an index is not that of a variable of the model solved, the range ends past its last variable, or `val` is null while there are entries.
+see BIYOS_getresbndsp
+since 0.1.0
+
+function BIYOS_getresconsp BIYOS_getresconrg
+summary Read the row multipliers of a result.
+param res in The result.
+param beg in In the `rg` form, the first constraint to read.
+param end in In the `rg` form, one past the last constraint to read.
+param n in In the `sp` form, the number of entries.
+param con in In the `sp` form, the constraint of each entry, in any order and any of them more than once; may be null when `n` is 0.
+param val out Entry `j` receives the multiplier of constraint `con[j]` or `beg + j`; may be null when there are no entries.
+return `BIYOS_OK` once `val` is written.
+error BIYOS_ERR_BADARG `n` or `beg` is negative, `end` is less than `beg`, an index is not that of a constraint of the model solved, the range ends past its last constraint, or `val` is null while there are entries.
+note The sign follows the rule of [Solving](#sec-capi-result): positive when the lower bound of the constraint binds.
+see BIYOS_getresbndsp
+since 0.1.0
+
+function BIYOS_getresbndsp BIYOS_getresbndrg
+summary Read the bound multipliers of a result.
+param res in The result.
+param beg in In the `rg` form, the first variable to read.
+param end in In the `rg` form, one past the last variable to read.
+param n in In the `sp` form, the number of entries.
+param var in In the `sp` form, the variable of each entry, in any order and any of them more than once; may be null when `n` is 0.
+param val out Entry `j` receives the multiplier of the bounds of variable `var[j]` or `beg + j`; may be null when there are no entries.
+return `BIYOS_OK` once `val` is written.
+error BIYOS_ERR_BADARG `n` or `beg` is negative, `end` is less than `beg`, an index is not that of a variable of the model solved, the range ends past its last variable, or `val` is null while there are entries.
+note One multiplier covers both bounds of a variable. The sign follows the rule of [Solving](#sec-capi-result): positive when the lower bound binds, negative when the upper does.
+see BIYOS_getresconsp
+since 0.1.0
+
 group status Solve status
-text Three groups of constants describe how a solve ended. The termination says why the solve stopped, a result status says what a returned point is, the primal and the dual point each having one, and the claim says what was proved. They are kept apart, so a result never says more than its method proved. None of them is an error code: a limit reached or an infeasible model is an outcome, not a failed call. No call returns them yet.
+text Three groups of constants describe how a solve ended. The termination says why the solve stopped, a result status says what a returned point is, the primal and the dual point each having one, and the claim says what was proved. They are kept apart, so a result never says more than its method proved. None of them is an error code: a limit reached or an infeasible model is an outcome, not a failed call. The readers of [Solving](#sec-capi-result) give them.
 text Terminations are grouped by hundreds, like the error codes: 100 to 199 solved, 200 to 299 stopped early by a limit or by the user, 300 to 399 infeasibility or unboundedness detected, 400 to 499 no progress. A new one joins its group, so test a group by range. For the dual point, feasible means feasible for the dual problem.
 
 table Terminations

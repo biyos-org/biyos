@@ -38,7 +38,7 @@ void freeable(Env &env)
 {
     if (writable(env).handles() > 0)
     {
-        const std::string reason = "has a model that is not freed";
+        const std::string reason = "has a model or a result that is not freed";
         throw Error(ErrorKind::InvalidArgument, "environment", reason);
     }
 }
