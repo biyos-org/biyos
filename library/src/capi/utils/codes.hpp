@@ -15,7 +15,7 @@ inline BIYOS_status status_of(ErrorKind kind) noexcept
     case ErrorKind::BadFile:
         return BIYOS_ERR_BADFILE;
     case ErrorKind::Unsupported:
-        return BIYOS_ERR_UNSUPPORTED;
+        return BIYOS_ERR_NOTSUP;
     case ErrorKind::Busy:
         return BIYOS_ERR_BUSY;
     case ErrorKind::InUse:

@@ -104,7 +104,7 @@ table Status codes
 value BIYOS_OK The call succeeded.
 value BIYOS_ERR_BADARG The caller passed something the call does not accept: a null pointer, an unknown name, id or index, a value out of range, a call of the wrong kind for its option, or a change to an environment while it delivers an event. The entry of each call says which.
 value BIYOS_ERR_BADFILE A file breaks the rules of its format. The message names the file and the line.
-value BIYOS_ERR_UNSUPPORTED A part of a file the reader does not handle, its message naming the part and its line; a model the format cannot hold; a callback without the function an evaluation needs; or a part of a model the solve cannot handle, its message naming the record.
+value BIYOS_ERR_NOTSUP A part of a file the reader does not handle, its message naming the part and its line; a model the format cannot hold; a callback without the function an evaluation needs; or a part of a model the solve cannot handle, its message naming the record.
 value BIYOS_ERR_BUSY The environment or the model is in a call on another thread that this call may not overlap, or the model is running a callback and this call would change it, evaluate it or read a pattern ([Threads](#sec-threads)).
 value BIYOS_ERR_INUSE The change is refused because another record, a node or a callback uses the item.
 value BIYOS_ERR_CALLBACK A callback returned a negative value, or a value that is not finite when checks are on, and stopped the call that asked for it.
@@ -2831,7 +2831,7 @@ param x in The point, a value for each variable; may be null when the model has 
 param f out Receives a value for each function, in the order of the functions; may be null when the model has no function.
 return `BIYOS_OK` once `f` is written.
 error BIYOS_ERR_BADARG `x` or `f` is null while the model has variables or functions for it.
-error BIYOS_ERR_UNSUPPORTED A callback of the model has no `BIYOS_cbf`.
+error BIYOS_ERR_NOTSUP A callback of the model has no `BIYOS_cbf`.
 error BIYOS_ERR_CALLBACK A callback returned a negative value, or a value that is not finite when checks are on.
 note The call sends the span `values` from module `model` ([Events biyos sends](#sec-capi-sent)).
 see BIYOS_evalg BIYOS_setcbf
@@ -2844,7 +2844,7 @@ param x in The point, a value for each variable; may be null when the model has 
 param g out Receives a value for each entry of the Jacobian pattern, in the order `BIYOS_getgpatrg` gives from 0 to the number of functions; may be null when the pattern is empty.
 return `BIYOS_OK` once `g` is written.
 error BIYOS_ERR_BADARG `x` or `g` is null while the model or the pattern has entries for it.
-error BIYOS_ERR_UNSUPPORTED A callback of the model has neither `BIYOS_cbg` nor `BIYOS_cbf`.
+error BIYOS_ERR_NOTSUP A callback of the model has neither `BIYOS_cbg` nor `BIYOS_cbf`.
 error BIYOS_ERR_CALLBACK A callback returned a negative value, or a value that is not finite when checks are on.
 note `BIYOS_getngpatrg` from 0 to the number of functions gives the number of values.
 note The call sends the span `jacobian` from module `model`, and within it the span `differences` from module `model` for each callback whose part is found by differences ([Events biyos sends](#sec-capi-sent)).
@@ -2859,7 +2859,7 @@ param w in The weight $w_k$ of each function; may be null when the model has no 
 param h out Receives a value for each entry of the lower Hessian pattern, in the order `BIYOS_gethpatrg` gives from 0 to the number of variables; may be null when the pattern is empty.
 return `BIYOS_OK` once `h` is written.
 error BIYOS_ERR_BADARG `x`, `w` or `h` is null while the model or the pattern has entries for it.
-error BIYOS_ERR_UNSUPPORTED A callback of the model has neither `BIYOS_cbh` nor `BIYOS_cbg`.
+error BIYOS_ERR_NOTSUP A callback of the model has neither `BIYOS_cbh` nor `BIYOS_cbg`.
 error BIYOS_ERR_CALLBACK A callback returned a negative value, or a value that is not finite when checks are on.
 note `BIYOS_getnhpatrg` from 0 to the number of variables gives the number of values.
 note The call sends the span `hessian` from module `model`, and within it the span `pushing` from module `expr` when a large element is computed by edge pushing and the span `differences` from module `model` for each callback whose part is found by differences ([Events biyos sends](#sec-capi-sent)).
@@ -2875,7 +2875,7 @@ param v in The vector, a value for each variable; may be null when the model has
 param hv out Receives the product, a value for each variable; may be null when the model has no variable.
 return `BIYOS_OK` once `hv` is written.
 error BIYOS_ERR_BADARG `x`, `w`, `v` or `hv` is null while the model has variables or functions for it.
-error BIYOS_ERR_UNSUPPORTED A callback of the model has none of `BIYOS_cbhv`, `BIYOS_cbh` and `BIYOS_cbg`.
+error BIYOS_ERR_NOTSUP A callback of the model has none of `BIYOS_cbhv`, `BIYOS_cbh` and `BIYOS_cbg`.
 error BIYOS_ERR_CALLBACK A callback returned a negative value, or a value that is not finite when checks are on.
 note A callback without `BIYOS_cbhv` gives its part of the product through its `BIYOS_cbh`, or without that by differences of its `BIYOS_cbg` along `v`.
 note The call sends the span `product` from module `model`, and within it the span `differences` from module `model` for each callback whose part is found by differences ([Events biyos sends](#sec-capi-sent)).
@@ -2963,7 +2963,7 @@ return `BIYOS_OK`, with the model in `*mdl`.
 error BIYOS_ERR_BADARG `path` or `mdl` is null, `fmt` is not a format, or `env` delivers an event.
 error BIYOS_ERR_FILEIO The file cannot be opened or read.
 error BIYOS_ERR_BADFILE The file breaks a rule of its format. The message names the file and the line, or the byte in binary NL.
-error BIYOS_ERR_UNSUPPORTED The file holds a part the reader does not handle. The message names the part and its line, or its byte in binary NL.
+error BIYOS_ERR_NOTSUP The file holds a part the reader does not handle. The message names the part and its line, or its byte in binary NL.
 note Each oddity the reader reads past is a warning event from module `io`, with the fields `file` and `line`. Each part it skips, such as the starting point of an NL file, is an info event with the same fields. In binary NL, `byte` takes the place of `line`. [File formats](#sec-formats) gives the rules of each format.
 note The call sends the span `read` from module `io` ([Events biyos sends](#sec-capi-sent)).
 see BIYOS_newmdl BIYOS_freemdl
@@ -2977,7 +2977,7 @@ param fmt in The format of the file, a `BIYOS_FILEFMT_` constant.
 return `BIYOS_OK` once the file is written.
 error BIYOS_ERR_BADARG `path` is null, `fmt` is not a format, or the environment of `mdl` delivers an event.
 error BIYOS_ERR_FILEIO The file cannot be opened or written.
-error BIYOS_ERR_UNSUPPORTED The format is read only, or the model holds a part the format cannot carry. When a part cannot be carried, the message names the first record that holds it.
+error BIYOS_ERR_NOTSUP The format is read only, or the model holds a part the format cannot carry. When a part cannot be carried, the message names the first record that holds it.
 note Each part of the model the format leaves out, such as a tolerance, is a warning event from module `io`, with the field `file`. [File formats](#sec-formats) gives the rules of each format.
 note The call sends the span `write` from module `io` ([Events biyos sends](#sec-capi-sent)).
 see BIYOS_readmdl
@@ -2990,7 +2990,7 @@ param path in The path of the file, in UTF-8. A file already there is replaced.
 return `BIYOS_OK` once the file is written.
 error BIYOS_ERR_BADARG `path` is null, or the environment of `mdl` delivers an event.
 error BIYOS_ERR_FILEIO The file cannot be opened or written.
-error BIYOS_ERR_UNSUPPORTED The model holds a callback. The message names the first.
+error BIYOS_ERR_NOTSUP The model holds a callback. The message names the first.
 note The file holds the version of biyos, then every option with the value in force for `mdl` and its source: `model` for its own value, else `environment` for that of its environment, else `default`, written without a value. The model follows in the biyos format. [Reproducer](#sec-repro) gives the rules.
 note The call sends the span `write` from module `io` ([Events biyos sends](#sec-capi-sent)).
 see BIYOS_readrepro BIYOS_writemdl
@@ -3005,7 +3005,7 @@ return `BIYOS_OK`, with the model in `*mdl`, and its options and those of `env` 
 error BIYOS_ERR_BADARG `path` or `mdl` is null, or `env` delivers an event.
 error BIYOS_ERR_FILEIO The file cannot be opened or read.
 error BIYOS_ERR_BADFILE The file breaks a rule of the format, gives an option a value it does not take, or gives the model a value of an option of environment scope. The message names the file and the line.
-error BIYOS_ERR_UNSUPPORTED The file is of a later version of the format, or its model holds a part the reader does not handle.
+error BIYOS_ERR_NOTSUP The file is of a later version of the format, or its model holds a part the reader does not handle.
 note An option of source `model` is set on the new model, one of source `environment` on `env`, and one of source `default`, or left out, is unset on `env`. The hooks of `env` stay, and the options in force are those of the run that wrote the file. The options are set once the whole file is read, so a failed call leaves `env` as it was.
 note A file written by another version of biyos is read, with a warning event from module `io` naming both versions. An option this version does not know, or has retired, is skipped with a warning event naming it. Both carry the fields `file` and `line`. Setting a deprecated option sends its usual warning. One at its default is not set, so it sends none. [Reproducer](#sec-repro) gives the rules.
 note The call sends the span `read` from module `io` ([Events biyos sends](#sec-capi-sent)).
@@ -3034,7 +3034,7 @@ param mdl in The model.
 param res out Receives the result, which the caller frees with `BIYOS_freeres`; set to null on failure.
 return `BIYOS_OK`, with the result in `*res`, whatever the outcome of the solve. The termination, the result statuses and the claim tell the outcome ([Solve status](#sec-capi-status)).
 error BIYOS_ERR_BADARG `res` is null, or the environment of `mdl` delivers an event.
-error BIYOS_ERR_UNSUPPORTED The model holds a part the interior point method cannot solve: more than one objective, a variable that is not continuous, a cone, a complementarity constraint, a special ordered set, an indicator or a piecewise linear function. The message names one such record. A callback with neither `BIYOS_cbh` nor `BIYOS_cbg` is refused as by `BIYOS_evalh`. `ipm_correct` set to `inertia` is refused when the linear solver `la_ldl` selects lacks `BIYOS_LDLFLG_INRT`.
+error BIYOS_ERR_NOTSUP The model holds a part the interior point method cannot solve: more than one objective, a variable that is not continuous, a cone, a complementarity constraint, a special ordered set, an indicator or a piecewise linear function. The message names one such record. A callback with neither `BIYOS_cbh` nor `BIYOS_cbg` is refused as by `BIYOS_evalh`. `ipm_correct` set to `inertia` is refused when the linear solver `la_ldl` selects lacks `BIYOS_LDLFLG_INRT`.
 error BIYOS_ERR_CALLBACK A callback returned a negative value, or a value that is not finite when checks are on.
 error BIYOS_ERR_BRICK A brick the caller registered failed.
 note The call evaluates the model, so it runs alone on it ([Threads](#sec-threads)).

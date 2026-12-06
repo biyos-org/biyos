@@ -60,7 +60,7 @@ struct Code
 constexpr std::array kCodes{
     Code{.kind = ErrorKind::InvalidArgument, .status = BIYOS_ERR_BADARG},
     Code{.kind = ErrorKind::BadFile, .status = BIYOS_ERR_BADFILE},
-    Code{.kind = ErrorKind::Unsupported, .status = BIYOS_ERR_UNSUPPORTED},
+    Code{.kind = ErrorKind::Unsupported, .status = BIYOS_ERR_NOTSUP},
     Code{.kind = ErrorKind::Busy, .status = BIYOS_ERR_BUSY},
     Code{.kind = ErrorKind::InUse, .status = BIYOS_ERR_INUSE},
     Code{.kind = ErrorKind::Callback, .status = BIYOS_ERR_CALLBACK},

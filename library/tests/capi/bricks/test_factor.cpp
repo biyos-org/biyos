@@ -261,7 +261,7 @@ TEST_F(FactorTest, Parts)
     factored(*solver);
     Block block(kSize, 1);
     const auto run = [&] { solve(*solver, block, Part::Lower); };
-    EXPECT_EQ(guarded(run), BIYOS_ERR_UNSUPPORTED);
+    EXPECT_EQ(guarded(run), BIYOS_ERR_NOTSUP);
     EXPECT_TRUE(script.widths.empty());
 }
 

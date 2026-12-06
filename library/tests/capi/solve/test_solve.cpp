@@ -295,7 +295,7 @@ TEST_F(ResultTest, Refused)
     build(mixed.get(), BIYOS_VARKND_INT);
     BIYOS_result *kept = solved(model.get());
     BIYOS_result *res = kept;
-    EXPECT_EQ(BIYOS_solve(mixed.get(), &res), BIYOS_ERR_UNSUPPORTED);
+    EXPECT_EQ(BIYOS_solve(mixed.get(), &res), BIYOS_ERR_NOTSUP);
     EXPECT_EQ(res, nullptr);
     EXPECT_EQ(env.message(),
               "unsupported: variable 1: the interior point cannot solve an integer variable");
@@ -310,7 +310,7 @@ TEST_F(ResultTest, Uncounted)
     ASSERT_EQ(BIYOS_setenvstropt(env.get(), BIYOS_OPT_LALDL, kUser), BIYOS_OK);
     ASSERT_EQ(BIYOS_setenvstropt(env.get(), BIYOS_OPT_IPMCORRECT, "inertia"), BIYOS_OK);
     BIYOS_result *res = nullptr;
-    EXPECT_EQ(BIYOS_solve(model.get(), &res), BIYOS_ERR_UNSUPPORTED);
+    EXPECT_EQ(BIYOS_solve(model.get(), &res), BIYOS_ERR_NOTSUP);
     EXPECT_EQ(res, nullptr);
     EXPECT_EQ(env.message(),
               "unsupported: option 'ipm_correct': inertia needs a linear solver that counts its "

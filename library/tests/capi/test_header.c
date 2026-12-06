@@ -65,8 +65,8 @@ extern char flag_quasidefinite[BIYOS_LDLFLG_QDEF == 16 ? 1 : -1];
 #if BIYOS_ERR_BADFILE > -200 || BIYOS_ERR_BADFILE < -299
 #error "BIYOS_ERR_BADFILE must be a model error"
 #endif
-#if BIYOS_ERR_UNSUPPORTED > -200 || BIYOS_ERR_UNSUPPORTED < -299
-#error "BIYOS_ERR_UNSUPPORTED must be a model error"
+#if BIYOS_ERR_NOTSUP > -200 || BIYOS_ERR_NOTSUP < -299
+#error "BIYOS_ERR_NOTSUP must be a model error"
 #endif
 #if BIYOS_ERR_BUSY > -200 || BIYOS_ERR_BUSY < -299
 #error "BIYOS_ERR_BUSY must be a model error"

@@ -186,7 +186,7 @@ TEST(EvaluationTest, Absent)
     EXPECT_DOUBLE_EQ(g, 0.0);
     const double w = 1.0;
     double hv = -1.0;
-    EXPECT_EQ(BIYOS_evalhv(model.get(), &x, &w, &x, &hv), BIYOS_ERR_UNSUPPORTED);
+    EXPECT_EQ(BIYOS_evalhv(model.get(), &x, &w, &x, &hv), BIYOS_ERR_NOTSUP);
     EXPECT_EQ(env.message(),
               "unsupported: callback 0: has no Hessian product, no Hessian and no Jacobian");
 }

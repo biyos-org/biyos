@@ -19,7 +19,7 @@ Function 0 is the objective, expanded as $5 - 2x_0 - 4x_1 + x_0^2 + x_1^2$, and 
 ```{.c file="examples/code/c/solve.c" item="solve"}
 ```
 
-`BIYOS_solve` returns `BIYOS_OK` whatever the outcome, since a limit reached or an infeasible model is an outcome, not a failed call. The termination says why the solve stopped and the claim what it proved, so check them before using the point ([Solve status](#sec-capi-status)). The program prints both, reads the point only when the claim is not `BIYOS_CLM_NONE`, and exits 0 for any outcome. A model the method cannot solve, such as one with an integer variable, fails with `BIYOS_ERR_UNSUPPORTED` and gives no result.
+`BIYOS_solve` returns `BIYOS_OK` whatever the outcome, since a limit reached or an infeasible model is an outcome, not a failed call. The termination says why the solve stopped and the claim what it proved, so check them before using the point ([Solve status](#sec-capi-status)). The program prints both, reads the point only when the claim is not `BIYOS_CLM_NONE`, and exits 0 for any outcome. A model the method cannot solve, such as one with an integer variable, fails with `BIYOS_ERR_NOTSUP` and gives no result.
 
 A result never changes. It outlives its model and keeps its environment, so free it with `BIYOS_freeres` before the environment.
 

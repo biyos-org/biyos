@@ -47,7 +47,7 @@ typedef struct BIYOS_error
 #define BIYOS_OK 0
 #define BIYOS_ERR_BADARG (-100)
 #define BIYOS_ERR_BADFILE (-200)
-#define BIYOS_ERR_UNSUPPORTED (-201)
+#define BIYOS_ERR_NOTSUP (-201)
 #define BIYOS_ERR_BUSY (-202)
 #define BIYOS_ERR_INUSE (-203)
 #define BIYOS_ERR_CALLBACK (-300)
