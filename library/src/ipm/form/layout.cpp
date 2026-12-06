@@ -23,7 +23,7 @@ Subset subset_of(const Bounds &bounds)
     subset.slots.assign(bounds.lower.size(), kNone);
     for (std::size_t i = 0; i < bounds.lower.size(); ++i)
     {
-        if (!identical(bounds.lower[i], bounds.upper[i]))
+        if (!pinned(bounds.lower[i], bounds.upper[i]))
         {
             subset.slots[i] = to_index(subset.members.size());
             subset.members.push_back(to_index(i));
@@ -32,6 +32,11 @@ Subset subset_of(const Bounds &bounds)
     return subset;
 }
 
+}
+
+bool pinned(Real lower, Real upper) noexcept
+{
+    return identical(lower, upper);
 }
 
 Layout layout_of(const Problem &problem)

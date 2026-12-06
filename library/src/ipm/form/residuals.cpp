@@ -58,20 +58,25 @@ void primal(const Form &form, const Values &values, const Iterate &iterate, std:
     }
 }
 
-std::vector<Entry> entries_of(const Records &records)
+Bounds bounds_of(const Records &records) noexcept
 {
-    std::vector<Entry> entries;
-    entries.reserve(records.own.size());
-    for (std::size_t i = 0; i < records.own.size(); ++i)
-    {
-        entries.push_back({.value = 0.0,
-                           .lower = records.box.lower[i],
-                           .upper = records.box.upper[i],
-                           .own = records.own[i]});
-    }
-    return entries;
+    return {.lower = records.box.lower, .upper = records.box.upper, .own = records.own};
 }
 
+}
+
+std::vector<Entry> entries_of(const Bounds &bounds)
+{
+    std::vector<Entry> entries;
+    entries.reserve(bounds.own.size());
+    for (std::size_t i = 0; i < bounds.own.size(); ++i)
+    {
+        entries.push_back({.value = 0.0,
+                           .lower = bounds.lower[i],
+                           .upper = bounds.upper[i],
+                           .own = bounds.own[i]});
+    }
+    return entries;
 }
 
 Residuals::Residuals(Counts counts, Index duals)
@@ -100,7 +105,8 @@ void measure(const Form &form,
 Recorder::Recorder(const Form &form, const Blocks &blocks)
     : form_(form), blocks_(blocks), x_(form.original().variables.own.size()),
       u_(to_size(blocks.size())), gaps_(to_size(blocks.size())),
-      bounds_(entries_of(form.original().variables)), rows_(entries_of(form.original().rows))
+      bounds_(entries_of(bounds_of(form.original().variables))),
+      rows_(entries_of(bounds_of(form.original().rows)))
 {
 }
 

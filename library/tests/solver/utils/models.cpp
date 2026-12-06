@@ -1,0 +1,104 @@
+#include "models.hpp"
+
+#include "biyos/biyos.h"
+#include "core/numbers.hpp"
+#include "core/numeric/limits.hpp"
+#include "expr/forms/terms.hpp"
+#include "model/model.hpp"
+
+#include <array>
+#include <vector>
+
+namespace biyos::test
+{
+
+Variable continuous(Real lower, Real upper) noexcept
+{
+    return {.kind = VariableKind::Continuous, .lower = lower, .upper = upper};
+}
+
+void add_objective(Model &model, Index function, ObjectiveSense sense)
+{
+    Objective objective = default_objective(function, 0);
+    objective.sense = sense;
+    model.add_objectives(std::array{objective});
+}
+
+Model quadratic(ObjectiveSense sense)
+{
+    const Real sign = sense == ObjectiveSense::Minimize ? 1.0 : -1.0;
+    Model model;
+    model.add_variables(std::array{continuous(-kInfinity, kInfinity),
+                                   continuous(0.0, 5.0),
+                                   continuous(1.0, 1.0),
+                                   continuous(-5.0, 5.0)});
+    model.add_functions(std::array{9.0 * sign, 0.0, 0.0},
+                        std::array<Offset, 4>{0, 3, 5, 7},
+                        {{.variable = 0, .coefficient = -4.0 * sign},
+                         {.variable = 1, .coefficient = 2.0 * sign},
+                         {.variable = 3, .coefficient = -4.0 * sign},
+                         {.variable = 0, .coefficient = 1.0},
+                         {.variable = 3, .coefficient = 1.0},
+                         {.variable = 0, .coefficient = 1.0},
+                         {.variable = 3, .coefficient = -1.0}});
+    model.add_quadratic_terms(std::array<Index, 1>{0},
+                              std::array<Offset, 2>{0, 4},
+                              {{.row = 0, .column = 0, .coefficient = sign},
+                               {.row = 1, .column = 1, .coefficient = sign},
+                               {.row = 3, .column = 3, .coefficient = sign},
+                               {.row = 0, .column = 2, .coefficient = sign}});
+    model.add_constraints(std::array{Constraint{.function = 1, .lower = 2.0, .upper = 2.0},
+                                     Constraint{.function = 2, .lower = 1.0, .upper = kInfinity}});
+    add_objective(model, 0, sense);
+    return model;
+}
+
+Model exponential()
+{
+    Model model;
+    model.add_variables(std::array{continuous(0.5, kInfinity), continuous(-kInfinity, kInfinity)});
+    model.add_functions(std::array{0.0, 0.0, 0.0},
+                        std::array<Offset, 4>{0, 0, 2, 4},
+                        {{.variable = 0, .coefficient = 1.0},
+                         {.variable = 1, .coefficient = 1.0},
+                         {.variable = 0, .coefficient = 1.0},
+                         {.variable = 1, .coefficient = -1.0}});
+    const std::array first{model.add_variable_node(0)};
+    const std::array second{model.add_variable_node(1)};
+    const std::array terms{model.add_node(BIYOS_OP_EXP, first, {}),
+                           model.add_node(BIYOS_OP_EXP, second, {})};
+    const std::array sum{model.add_node(BIYOS_OP_SUM, terms, std::array{0.0, 1.0, 1.0})};
+    model.attach_expressions(std::array<Index, 1>{0}, sum);
+    model.add_constraints(std::array{Constraint{.function = 1, .lower = 0.0, .upper = 0.0},
+                                     Constraint{.function = 2, .lower = -kInfinity, .upper = 3.0}});
+    add_objective(model, 0, ObjectiveSense::Minimize);
+    return model;
+}
+
+Model upper_bound()
+{
+    Model model;
+    model.add_variables(std::array{continuous(-1.0, 1.0)});
+    model.add_functions(std::array{0.0},
+                        std::array<Offset, 2>{0, 1},
+                        {{.variable = 0, .coefficient = -2.0}});
+    model.add_quadratic_terms(std::array<Index, 1>{0},
+                              std::array<Offset, 2>{0, 1},
+                              {{.row = 0, .column = 0, .coefficient = 0.5}});
+    add_objective(model, 0, ObjectiveSense::Minimize);
+    return model;
+}
+
+Model infeasible()
+{
+    Model model;
+    model.add_variables(std::array{continuous(0.0, 1.0)});
+    model.add_functions(std::array{0.0, 0.0},
+                        std::array<Offset, 3>{0, 1, 2},
+                        {{.variable = 0, .coefficient = 1.0}, {.variable = 0, .coefficient = 1.0}});
+    model.add_constraints(std::array{Constraint{.function = 1, .lower = 2.0, .upper = kInfinity}});
+    add_objective(model, 0, ObjectiveSense::Minimize);
+    return model;
+}
+
+}

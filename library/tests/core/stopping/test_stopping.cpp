@@ -53,6 +53,7 @@ using biyos::stopping::exact;
 using biyos::stopping::kComplementarity;
 using biyos::stopping::Kind;
 using biyos::stopping::kStationarity;
+using biyos::stopping::merged;
 using biyos::stopping::Multipliers;
 using biyos::stopping::Policy;
 using biyos::stopping::Record;
@@ -289,6 +290,54 @@ TEST_F(PolicyTest, Lookup)
     EXPECT_EQ(&check_of(report, kStationarity), &report.checks[1]);
     EXPECT_EQ(&check_of(report, kComplementarity), &report.checks[2]);
     EXPECT_EQ(failure([&] { check_of(report, "gap"); }), "internal error: stopping: no gap test");
+}
+
+TEST_F(PolicyTest, MergedLimit)
+{
+    script_[1] = converging(Verdict::Failed);
+    script_[3] = limit(Verdict::Held, TerminationStatus::IterationLimit);
+    const Report engine = decided();
+    script_[3] = unchecked(Kind::Limit);
+    script_[4] = unchecked(Kind::Limit);
+    const Report report = merged(decided(), engine);
+    EXPECT_EQ(report.status, TerminationStatus::IterationLimit);
+    EXPECT_EQ(report.claim, Claim::None);
+    EXPECT_EQ(report.checks[3].verdict, Verdict::Held);
+    EXPECT_EQ(report.checks[3].name, kNames[3]);
+}
+
+TEST_F(PolicyTest, MergedVerdict)
+{
+    script_[1] = converging(Verdict::Failed);
+    script_[4] = limit(Verdict::Held, TerminationStatus::TimeLimit);
+    const Report engine = decided();
+    held();
+    const Report report = merged(decided(), engine);
+    EXPECT_EQ(report.status, TerminationStatus::LocallySolved);
+    EXPECT_EQ(report.claim, Claim::Local);
+    EXPECT_EQ(report.checks[4].verdict, Verdict::Held);
+}
+
+TEST_F(PolicyTest, MergedRejected)
+{
+    const Report engine = decided();
+    script_[0] = converging(Verdict::Failed);
+    const Report report = merged(decided(), engine);
+    EXPECT_EQ(engine.status, TerminationStatus::LocallySolved);
+    EXPECT_EQ(report.status, TerminationStatus::NotSolved);
+    EXPECT_EQ(report.claim, Claim::None);
+}
+
+TEST_F(PolicyTest, MergedTrouble)
+{
+    Report engine = decided();
+    engine.status = TerminationStatus::NumericalTrouble;
+    engine.claim = Claim::None;
+    EXPECT_EQ(merged(decided(), engine).status, TerminationStatus::LocallySolved);
+    script_[2] = converging(Verdict::Failed);
+    const Report report = merged(decided(), engine);
+    EXPECT_EQ(report.status, TerminationStatus::NumericalTrouble);
+    EXPECT_EQ(report.claim, Claim::None);
 }
 
 TEST(RoleTest, Unselectable)

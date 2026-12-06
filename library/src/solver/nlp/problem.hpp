@@ -1,0 +1,80 @@
+#pragma once
+
+#include "core/numbers.hpp"
+#include "core/numeric/tolerances.hpp"
+#include "core/options/lookup.hpp"
+#include "ipm/form/problem.hpp"
+#include "linalg/sparse/columns.hpp"
+#include "linalg/sparse/pattern.hpp"
+#include "model/evaluation/evaluation.hpp"
+#include "model/model.hpp"
+
+#include <optional>
+#include <span>
+#include <vector>
+
+namespace biyos::solver::nlp
+{
+
+struct Records
+{
+    std::vector<Real> lower;
+    std::vector<Real> upper;
+    std::vector<Band> own;
+};
+
+template <typename P> struct Mapped
+{
+    P pattern;
+    std::vector<Offset> positions;
+};
+
+struct Cache
+{
+    std::vector<Real> x;
+    std::vector<Real> out;
+    bool valid = false;
+};
+
+class Problem final : public ipm::Problem
+{
+  public:
+    Problem(const Model &model, Evaluation &evaluation, const Lookup &lookup);
+
+    Real sense() const noexcept;
+
+    ipm::Shape shape() const override;
+    ipm::Bounds variable_bounds() const override;
+    ipm::Bounds row_bounds() const override;
+    const linalg::Columns &jacobian_pattern() const override;
+    const linalg::Pattern &hessian_pattern() const override;
+
+    Real objective(std::span<const Real> x) override;
+    void gradient(std::span<const Real> x, std::span<Real> g) override;
+    void rows(std::span<const Real> x, std::span<Real> values) override;
+    void jacobian(std::span<const Real> x, std::span<Real> values) override;
+    void hessian(std::span<const Real> x,
+                 Real weight,
+                 std::span<const Real> weights,
+                 std::span<Real> values) override;
+
+  private:
+    std::span<const Real> values_at(std::span<const Real> x);
+    std::span<const Real> jacobian_at(std::span<const Real> x);
+
+    Evaluation &evaluation_;
+    Lookup lookup_;
+    std::optional<Index> objective_;
+    Real sense_;
+    std::vector<Index> functions_;
+    Records variables_;
+    Records rows_;
+    Mapped<linalg::Columns> jacobian_;
+    Mapped<linalg::Pattern> hessian_;
+    Cache values_;
+    Cache derivatives_;
+    std::vector<Real> weights_;
+    std::vector<Real> second_;
+};
+
+}
