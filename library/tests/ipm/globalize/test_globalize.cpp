@@ -19,6 +19,7 @@ using biyos::Real;
 using biyos::TimingTree;
 using biyos::ipm::Acceptance;
 using biyos::ipm::Accepted;
+using biyos::ipm::Corrected;
 using biyos::ipm::Measures;
 using biyos::ipm::Slope;
 using biyos::ipm::Trial;
@@ -41,6 +42,11 @@ class Untouched final : public Trial
         return {};
     }
     Measures at(Real) override
+    {
+        ADD_FAILURE();
+        return {};
+    }
+    Corrected correct(Real, Real) override
     {
         ADD_FAILURE();
         return {};

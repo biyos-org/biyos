@@ -135,8 +135,12 @@ Engine::Engine(Form &form,
     : form_(form), deadline_(deadline), timing_(timing), roles_(roles_of(registry, lookup)),
       blocks_(form), values_(form.values()), iterate_(form.counts(), blocks_.size()),
       direction_(form.counts(), blocks_.size()), residuals_(form.counts(), blocks_.size()),
-      violation_(form, Tolerances(lookup)),
-      line_(form, blocks_, violation_, {values_, iterate_, direction_, residuals_}, timing),
+      violation_(form, Tolerances(lookup)), line_(form,
+                                                  blocks_,
+                                                  violation_,
+                                                  {values_, iterate_, direction_, residuals_},
+                                                  {*roles_.kkt, *roles_.step},
+                                                  timing),
       recorder_(form, blocks_), policy_(registry, lookup), u_(to_size(blocks_.size()))
 {
     roles_.hessian->prepare(form_);

@@ -27,6 +27,7 @@
 
 #include <gtest/gtest.h>
 
+#include <cmath>
 #include <cstddef>
 #include <memory>
 #include <string>
@@ -241,32 +242,43 @@ TEST(AllocationTest, Barrier)
 
 TEST(AllocationTest, Filter)
 {
-    Env env;
-    const Lookup lookup(env.options());
+    const std::unique_ptr<Env> env = biyos::test::linalg_env();
+    const Lookup lookup(env->options());
     TimingTree tree;
-    const Timing timing{env.stream(), tree};
+    const Timing timing{env->stream(), tree};
     Quadratic quadratic = problem();
     Form form = Form::build(quadratic, lookup, timing);
     Pass pass(form);
     pass.iterate.x.assign(pass.iterate.x.size(), 0.5);
     pass.iterate.s.assign(pass.iterate.s.size(), 0.5);
+    pass.iterate.w.assign(pass.iterate.w.size(), 1.0);
     pass.run(timing);
     Iterate direction(form.counts(), pass.blocks.size());
     direction.x.assign(direction.x.size(), 0.25);
     direction.s.assign(direction.s.size(), -0.25);
     const Violation violation(form, Tolerances(lookup));
+    const std::unique_ptr<LinearSolver> solver = env->registry().select<LinearSolver>(lookup);
+    Augmented kkt(env->registry().make<Refining>("classic", lookup),
+                  biyos::linalg::settings_of(lookup));
+    kkt.prepare(form, pass.blocks, *solver, timing);
+    kkt.assemble(pass.iterate, pass.values, pass.hessian, Fixed().first(), timing);
+    Boundary step;
+    step.prepare(pass.blocks);
     Line line(form,
               pass.blocks,
               violation,
               {pass.values, pass.iterate, direction, pass.residuals},
+              {kkt, step},
               timing);
     Filter filter;
     filter.prepare(4);
     filter.accept(line, {.primal = 1.0, .dual = 1.0}, 0.1, timing);
+    ASSERT_TRUE(std::isfinite(line.correct(1.0, 0.1).measures.theta));
     const std::size_t first = allocations();
     for (const Real mu : {0.05, 0.01, 0.005})
     {
         filter.accept(line, {.primal = 1.0, .dual = 1.0}, mu, timing);
+        line.correct(1.0, mu);
     }
     EXPECT_EQ(allocations(), first);
     EXPECT_FALSE(filter.corners().empty());

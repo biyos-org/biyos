@@ -25,6 +25,12 @@ struct Slope
     Real barrier = 0.0;
 };
 
+struct Corrected
+{
+    Measures measures;
+    Lengths lengths;
+};
+
 class Trial
 {
   public:
@@ -36,6 +42,7 @@ class Trial
     virtual Measures current() = 0;
     virtual Slope slope() = 0;
     virtual Measures at(Real alpha) = 0;
+    virtual Corrected correct(Real weight, Real mu) = 0;
 };
 
 enum class Acceptance

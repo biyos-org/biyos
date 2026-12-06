@@ -24,6 +24,7 @@ using biyos::Timing;
 using biyos::TimingTree;
 using biyos::ipm::Acceptance;
 using biyos::ipm::Accepted;
+using biyos::ipm::Corrected;
 using biyos::ipm::Filter;
 using biyos::ipm::Lengths;
 using biyos::ipm::Measures;
@@ -52,6 +53,11 @@ class Scripted final : public Trial
     {
         alphas.push_back(alpha);
         return answers_[(std::min)(alphas.size(), answers_.size()) - 1];
+    }
+    Corrected correct(Real, Real) override
+    {
+        ADD_FAILURE();
+        return {};
     }
 
     std::vector<Real> alphas;

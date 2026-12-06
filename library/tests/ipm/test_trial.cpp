@@ -5,17 +5,29 @@
 #include "core/options/lookup.hpp"
 #include "core/options/options.hpp"
 #include "core/timing/timer.hpp"
+#include "environment.hpp"
 #include "ipm/block/blocks.hpp"
+#include "ipm/correct/fixed.hpp"
 #include "ipm/form/form.hpp"
 #include "ipm/form/iterate.hpp"
 #include "ipm/form/residuals.hpp"
 #include "ipm/globalize/globalize.hpp"
+#include "ipm/kkt/augmented.hpp"
+#include "ipm/kkt/kkt.hpp"
+#include "ipm/step/boundary.hpp"
+#include "ipm/step/step.hpp"
 #include "ipm/utils/trial.hpp"
+#include "linalg/factor/factor.hpp"
+#include "linalg/refine/refine.hpp"
 #include "quadratic.hpp"
 #include "spans.hpp"
 
 #include <gtest/gtest.h>
 
+#include <cmath>
+#include <cstddef>
+#include <memory>
+#include <span>
 #include <utility>
 #include <vector>
 
@@ -29,34 +41,49 @@ using biyos::Options;
 using biyos::Real;
 using biyos::Timing;
 using biyos::TimingTree;
+using biyos::to_size;
 using biyos::Tolerances;
+using biyos::ipm::Augmented;
 using biyos::ipm::Blocks;
+using biyos::ipm::Boundary;
+using biyos::ipm::Corrected;
+using biyos::ipm::Fixed;
 using biyos::ipm::Form;
 using biyos::ipm::Iterate;
+using biyos::ipm::Lengths;
 using biyos::ipm::Line;
 using biyos::ipm::measure;
 using biyos::ipm::Measures;
+using biyos::ipm::Methods;
 using biyos::ipm::Residuals;
 using biyos::ipm::Slope;
 using biyos::ipm::Values;
 using biyos::ipm::Violation;
+using biyos::linalg::LinearSolver;
+using biyos::linalg::Refining;
 using biyos::test::Bound;
 using biyos::test::Quadratic;
 using biyos::test::Row;
 using biyos::test::Spans;
 using biyos::test::spans;
 
+using Reals = std::vector<Real>;
+
 constexpr Real kStep = 1e-6;
 constexpr Real kNear = 1e-6;
+constexpr Real kAlpha = 0.5;
+constexpr Real kMu = 0.1;
+constexpr Real kHuge = 1e300;
 
 Quadratic sample()
 {
     const std::vector<Bound> variables{{.lower = 0.0, .upper = kInfinity},
                                        {.lower = 0.0, .upper = kInfinity}};
-    const std::vector<Row> rows{{.function = {.linear = {1.0, 2.0}, .quadratic = {}},
-                                 .bound = {.lower = 2.0, .upper = 2.0}},
-                                {.function = {.linear = {1.0, -1.0}, .quadratic = {}},
-                                 .bound = {.lower = -kInfinity, .upper = 1.0}}};
+    const std::vector<Row> rows{
+        {.function = {.linear = {1.0, 2.0}, .quadratic = {1.0, 0.0, 0.0, 0.0}},
+         .bound = {.lower = 2.5, .upper = 2.5}},
+        {.function = {.linear = {1.0, -1.0}, .quadratic = {}},
+         .bound = {.lower = -kInfinity, .upper = 1.0}}};
     return Quadratic({.linear = {1.0, 3.0}, .quadratic = {1.0, 0.0, 0.0, 1.0}}, variables, rows);
 }
 
@@ -65,6 +92,7 @@ Iterate start(const Form &form, const Blocks &blocks)
     Iterate iterate(form.counts(), blocks.size());
     iterate.x = {1.0, 2.0};
     iterate.s = {0.5};
+    iterate.w.assign(iterate.w.size(), 1.0);
     return iterate;
 }
 
@@ -78,10 +106,15 @@ Iterate along(const Form &form, const Blocks &blocks)
 
 struct Scene
 {
-    Scene(Form &form, const Blocks &blocks, const Violation &violation, Iterate at, Timing timing)
+    Scene(Form &form,
+          const Blocks &blocks,
+          const Violation &violation,
+          Iterate at,
+          Methods methods,
+          Timing timing)
         : values(form.values()), iterate(std::move(at)), direction(along(form, blocks)),
           residuals(form.counts(), blocks.size()),
-          line(form, blocks, violation, {values, iterate, direction, residuals}, timing)
+          line(form, blocks, violation, {values, iterate, direction, residuals}, methods, timing)
     {
         form.evaluate(iterate.x, values, timing);
         measure(form, blocks, values, iterate, 0.0, residuals, timing);
@@ -94,18 +127,83 @@ struct Scene
     Line line;
 };
 
+void expect_near(const Reals &found, const Reals &expected)
+{
+    ASSERT_EQ(found.size(), expected.size());
+    for (std::size_t i = 0; i < found.size(); ++i)
+    {
+        EXPECT_NEAR(found[i], expected[i], kNear) << i;
+    }
+}
+
+void expect_near(const Iterate &found, const Iterate &expected)
+{
+    expect_near(found.x, expected.x);
+    expect_near(found.s, expected.s);
+    expect_near(found.lambda, expected.lambda);
+    expect_near(found.w, expected.w);
+}
+
 class LineTest : public testing::Test
 {
   protected:
-    Env env;
-    Options options{env};
+    LineTest()
+    {
+        kkt.prepare(form, blocks, *solver, timing);
+        step.prepare(blocks);
+    }
+
+    void factor()
+    {
+        const Reals weights(scene.iterate.lambda.size(), 0.0);
+        form.hessian(scene.iterate.x, 1.0, weights, hessian, timing);
+        kkt.assemble(scene.iterate, scene.values, hessian, Fixed().first(), timing);
+    }
+
+    Scene at(Iterate iterate, Timing timed)
+    {
+        return {form, blocks, violation, std::move(iterate), methods, timed};
+    }
+
+    Iterate moved(const Iterate &direction, Real alpha)
+    {
+        Iterate iterate = start(form, blocks);
+        move(iterate, direction, alpha, 0.0);
+        return iterate;
+    }
+
+    Line timed_line(TimingTree &timed)
+    {
+        return {form,
+                blocks,
+                violation,
+                {scene.values, scene.iterate, scene.direction, scene.residuals},
+                methods,
+                {env->stream(), timed}};
+    }
+
+    Iterate solved(const Residuals &right)
+    {
+        Iterate direction(form.counts(), blocks.size());
+        kkt.solve(right, kMu, direction, timing);
+        return direction;
+    }
+
+    std::unique_ptr<Env> env = biyos::test::linalg_env();
+    Options options{*env};
     TimingTree tree;
-    Timing timing{env.stream(), tree};
+    Timing timing{env->stream(), tree};
     Quadratic problem = sample();
     Form form = Form::build(problem, Lookup(options), timing);
     Blocks blocks{form};
     Violation violation{form, Tolerances(Lookup(options))};
-    Scene scene{form, blocks, violation, start(form, blocks), timing};
+    Reals hessian = Reals(to_size(form.hessian_pattern().entries()));
+    std::unique_ptr<LinearSolver> solver = env->registry().select<LinearSolver>(Lookup(options));
+    Augmented kkt{env->registry().make<Refining>("classic", Lookup(options)),
+                  biyos::linalg::settings_of(Lookup(options))};
+    Boundary step;
+    Methods methods{kkt, step};
+    Scene scene = at(start(form, blocks), timing);
 };
 
 }
@@ -119,15 +217,9 @@ TEST_F(LineTest, Current)
 
 TEST_F(LineTest, Moved)
 {
-    Iterate moved = start(form, blocks);
-    move(moved, scene.direction, 0.5, 0.0);
-    Scene there(form, blocks, violation, moved, timing);
+    Scene there = at(moved(scene.direction, 0.5), timing);
     TimingTree timed;
-    Line line(form,
-              blocks,
-              violation,
-              {scene.values, scene.iterate, scene.direction, scene.residuals},
-              {env.stream(), timed});
+    Line line = timed_line(timed);
     const Measures trial = line.at(0.5);
     const Measures expected = there.line.current();
     EXPECT_DOUBLE_EQ(trial.theta, expected.theta);
@@ -144,4 +236,65 @@ TEST_F(LineTest, Slope)
     EXPECT_NEAR(slope.objective, (ahead.objective - behind.objective) / (2.0 * kStep), kNear);
     EXPECT_NEAR(slope.barrier, (ahead.barrier - behind.barrier) / (2.0 * kStep), kNear);
     EXPECT_DOUBLE_EQ(slope.objective, -1.5);
+}
+
+TEST_F(LineTest, Corrected)
+{
+    factor();
+    scene.line.at(kAlpha);
+    const Scene trial = at(moved(scene.direction, kAlpha), timing);
+    Residuals right = scene.residuals;
+    for (std::size_t i = 0; i < right.primal.size(); ++i)
+    {
+        right.primal[i] = kAlpha * scene.residuals.primal[i] + trial.residuals.primal[i];
+    }
+    const Iterate first = solved(right);
+    TimingTree timed;
+    Line line = timed_line(timed);
+    line.at(kAlpha);
+    const Corrected corrected = line.correct(kAlpha, kMu);
+    expect_near(line.correction(), first);
+    const Lengths lengths = step.lengths(scene.iterate, first, kMu, timing);
+    EXPECT_DOUBLE_EQ(corrected.lengths.primal, lengths.primal);
+    EXPECT_DOUBLE_EQ(corrected.lengths.dual, lengths.dual);
+    Scene there = at(moved(first, lengths.primal), timing);
+    const Measures expected = there.line.current();
+    EXPECT_DOUBLE_EQ(corrected.measures.theta, expected.theta);
+    EXPECT_DOUBLE_EQ(corrected.measures.objective, expected.objective);
+    EXPECT_DOUBLE_EQ(corrected.measures.barrier, expected.barrier);
+    EXPECT_EQ(spans(timed, TimingTree::kNone), (Spans{{"evaluate", 2}, {"solve", 1}, {"step", 1}}));
+}
+
+TEST_F(LineTest, Chained)
+{
+    factor();
+    scene.line.at(kAlpha);
+    const Corrected corrected = scene.line.correct(kAlpha, kMu);
+    const Iterate first = scene.line.correction();
+    const Real soc = corrected.lengths.primal;
+    const Scene trial = at(moved(scene.direction, kAlpha), timing);
+    const Scene there = at(moved(first, soc), timing);
+    Residuals right = scene.residuals;
+    for (std::size_t i = 0; i < right.primal.size(); ++i)
+    {
+        right.primal[i] = soc * kAlpha * scene.residuals.primal[i] +
+                          soc * trial.residuals.primal[i] + there.residuals.primal[i];
+    }
+    scene.line.correct(soc, kMu);
+    expect_near(scene.line.correction(), solved(right));
+    scene.line.at(kAlpha);
+    scene.line.correct(kAlpha, kMu);
+    expect_near(scene.line.correction(), first);
+}
+
+TEST_F(LineTest, Unsolved)
+{
+    factor();
+    TimingTree timed;
+    Line line = timed_line(timed);
+    line.at(kHuge);
+    const Corrected corrected = line.correct(kAlpha, kMu);
+    EXPECT_TRUE(std::isnan(corrected.measures.theta));
+    EXPECT_EQ(corrected.lengths.primal, 0.0);
+    EXPECT_EQ(spans(timed, TimingTree::kNone), (Spans{{"evaluate", 1}, {"solve", 1}}));
 }
