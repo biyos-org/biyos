@@ -2,6 +2,7 @@
 #include "core/env/env.hpp"
 #include "core/numbers.hpp"
 #include "core/numeric/limits.hpp"
+#include "core/numeric/tolerances.hpp"
 #include "core/options/lookup.hpp"
 #include "core/options/options.hpp"
 #include "core/timing/deadline.hpp"
@@ -15,8 +16,10 @@
 #include "ipm/form/form.hpp"
 #include "ipm/form/iterate.hpp"
 #include "ipm/form/residuals.hpp"
+#include "ipm/globalize/filter.hpp"
 #include "ipm/kkt/augmented.hpp"
 #include "ipm/step/boundary.hpp"
+#include "ipm/utils/trial.hpp"
 #include "linalg/factor/factor.hpp"
 #include "linalg/refine/refine.hpp"
 #include "quadratic.hpp"
@@ -43,12 +46,15 @@ using biyos::Real;
 using biyos::Timing;
 using biyos::TimingTree;
 using biyos::to_size;
+using biyos::Tolerances;
 using biyos::ipm::Augmented;
 using biyos::ipm::Blocks;
 using biyos::ipm::Boundary;
+using biyos::ipm::Filter;
 using biyos::ipm::Fixed;
 using biyos::ipm::Form;
 using biyos::ipm::Iterate;
+using biyos::ipm::Line;
 using biyos::ipm::measure;
 using biyos::ipm::Monotone;
 using biyos::ipm::Outcome;
@@ -56,6 +62,7 @@ using biyos::ipm::Recorder;
 using biyos::ipm::Residuals;
 using biyos::ipm::Subproblem;
 using biyos::ipm::Values;
+using biyos::ipm::Violation;
 using biyos::linalg::LinearSolver;
 using biyos::linalg::Refining;
 using biyos::test::allocations;
@@ -230,6 +237,39 @@ TEST(AllocationTest, Barrier)
     const std::size_t first = allocations();
     EXPECT_LT(barrier.update(barrier.start(), subproblem, timing), barrier.start());
     EXPECT_EQ(allocations(), first);
+}
+
+TEST(AllocationTest, Filter)
+{
+    Env env;
+    const Lookup lookup(env.options());
+    TimingTree tree;
+    const Timing timing{env.stream(), tree};
+    Quadratic quadratic = problem();
+    Form form = Form::build(quadratic, lookup, timing);
+    Pass pass(form);
+    pass.iterate.x.assign(pass.iterate.x.size(), 0.5);
+    pass.iterate.s.assign(pass.iterate.s.size(), 0.5);
+    pass.run(timing);
+    Iterate direction(form.counts(), pass.blocks.size());
+    direction.x.assign(direction.x.size(), 0.25);
+    direction.s.assign(direction.s.size(), -0.25);
+    const Violation violation(form, Tolerances(lookup));
+    Line line(form,
+              pass.blocks,
+              violation,
+              {pass.values, pass.iterate, direction, pass.residuals},
+              timing);
+    Filter filter;
+    filter.prepare(4);
+    filter.accept(line, {.primal = 1.0, .dual = 1.0}, 0.1, timing);
+    const std::size_t first = allocations();
+    for (const Real mu : {0.05, 0.01, 0.005})
+    {
+        filter.accept(line, {.primal = 1.0, .dual = 1.0}, mu, timing);
+    }
+    EXPECT_EQ(allocations(), first);
+    EXPECT_FALSE(filter.corners().empty());
 }
 
 TEST(AllocationTest, Engine)

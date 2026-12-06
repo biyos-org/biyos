@@ -9,6 +9,7 @@
 
 #include <algorithm>
 #include <array>
+#include <cmath>
 #include <cstddef>
 #include <numeric>
 #include <span>
@@ -139,6 +140,26 @@ Real Orthant::dual_step(std::span<const Real> w,
 Real Orthant::complementarity(std::span<const Real> u, std::span<const Real> w) const noexcept
 {
     return std::inner_product(u.begin(), u.end(), w.begin(), 0.0);
+}
+
+Real Orthant::barrier(std::span<const Real> u) const noexcept
+{
+    Real sum = 0.0;
+    for (const Real value : u)
+    {
+        sum -= std::log(value);
+    }
+    return sum;
+}
+
+Real Orthant::slope(std::span<const Real> u, std::span<const Real> du) const noexcept
+{
+    Real sum = 0.0;
+    for (std::size_t k = 0; k < u.size(); ++k)
+    {
+        sum -= du[k] / u[k];
+    }
+    return sum;
 }
 
 void Orthant::gaps(std::span<const Real> u,

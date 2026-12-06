@@ -206,6 +206,14 @@ void Form::evaluate(std::span<const Real> x, Values &values, Timing timing)
     gather<Offset>(jacobian_.positions, work_.jacobian, values.jacobian);
 }
 
+void Form::values_at(std::span<const Real> x, Values &values, Timing timing)
+{
+    const Timer timer(timing.stream, timing.tree, "ipm", "evaluate");
+    expand(x, work_.x);
+    values.objective = problem_.objective(work_.x);
+    problem_.rows(work_.x, values.rows);
+}
+
 void Form::hessian(std::span<const Real> x,
                    Real weight,
                    std::span<const Real> weights,

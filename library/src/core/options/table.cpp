@@ -351,7 +351,7 @@ constexpr std::array kTable{
         .name = "ipm_globalize",
         .scope = Scope::Model,
         .rule = StringRule{.default_value = "none"},
-        .doc = "The globalization of an interior point method: none.",
+        .doc = "The globalization of an interior point method: filter or none.",
         .versions = {.since = {0, 1, 0}},
     },
     OptionSpec{

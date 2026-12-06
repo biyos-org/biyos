@@ -93,6 +93,7 @@ using biyos::ipm::Outcome;
 using biyos::ipm::Problem;
 using biyos::ipm::Shape;
 using biyos::ipm::Subproblem;
+using biyos::ipm::Trial;
 using biyos::linalg::Columns;
 using biyos::linalg::Inertia;
 using biyos::linalg::LinearSolver;
@@ -200,6 +201,65 @@ void Exponential::hessian(std::span<const Real> x,
     values[1] = weight * std::exp(x[1]);
 }
 
+class Hyperbolic final : public Problem
+{
+  public:
+    Shape shape() const override { return {.variables = 2, .rows = 1}; }
+    Bounds variable_bounds() const override { return {lower_, upper_, own_}; }
+    Bounds row_bounds() const override { return {zero_, zero_, row_}; }
+    const Columns &jacobian_pattern() const override { return jacobian_; }
+    const Pattern &hessian_pattern() const override { return hessian_; }
+
+    Real objective(std::span<const Real> x) override;
+    void gradient(std::span<const Real> x, std::span<Real> g) override;
+    void rows(std::span<const Real> x, std::span<Real> values) override;
+    void jacobian(std::span<const Real> x, std::span<Real> values) override;
+    void hessian(std::span<const Real> x,
+                 Real weight,
+                 std::span<const Real> weights,
+                 std::span<Real> values) override;
+
+  private:
+    Reals lower_{-kInfinity, -kInfinity};
+    Reals upper_{kInfinity, kInfinity};
+    Reals zero_{0.0};
+    std::vector<Band> own_{{}, {}};
+    std::vector<Band> row_{{}};
+    Columns jacobian_{1, {0, 1, 2}, {0, 0}};
+    Pattern hessian_{2, {0, 1, 2}, {0, 1}};
+};
+
+Real Hyperbolic::objective(std::span<const Real> x)
+{
+    return std::hypot(1.0, x[0]) + std::hypot(1.0, x[1]);
+}
+
+void Hyperbolic::gradient(std::span<const Real> x, std::span<Real> g)
+{
+    g[0] = x[0] / std::hypot(1.0, x[0]);
+    g[1] = x[1] / std::hypot(1.0, x[1]);
+}
+
+void Hyperbolic::rows(std::span<const Real> x, std::span<Real> values)
+{
+    values[0] = x[0] - x[1];
+}
+
+void Hyperbolic::jacobian(std::span<const Real>, std::span<Real> values)
+{
+    values[0] = 1.0;
+    values[1] = -1.0;
+}
+
+void Hyperbolic::hessian(std::span<const Real> x,
+                         Real weight,
+                         std::span<const Real>,
+                         std::span<Real> values)
+{
+    values[0] = weight / std::pow(std::hypot(1.0, x[0]), 3);
+    values[1] = weight / std::pow(std::hypot(1.0, x[1]), 3);
+}
+
 struct Trace
 {
     Reals u;
@@ -262,10 +322,18 @@ class Counted final : public Globalization
     static constexpr Index kTrials = 3;
 
   private:
-    Accepted do_accept(const Iterate &, const Iterate &, Lengths lengths) override
+    void do_prepare(Index) override {}
+    std::optional<Accepted> do_accept(Trial &, Lengths lengths, Real) override
     {
-        return {.lengths = lengths, .trials = kTrials};
+        return Accepted{.lengths = lengths, .trials = kTrials};
     }
+};
+
+class Refused final : public Globalization
+{
+  private:
+    void do_prepare(Index) override {}
+    std::optional<Accepted> do_accept(Trial &, Lengths, Real) override { return std::nullopt; }
 };
 
 class Poisoned final : public Refining
@@ -300,6 +368,11 @@ std::unique_ptr<Globalization> make_counted(const Lookup &)
     return std::make_unique<Counted>();
 }
 
+std::unique_ptr<Globalization> make_refused(const Lookup &)
+{
+    return std::make_unique<Refused>();
+}
+
 std::unique_ptr<Refining> make_poisoned(const Lookup &)
 {
     return std::make_unique<Poisoned>();
@@ -310,6 +383,7 @@ void add_fakes(Registry &registry, Traces &traces)
     registry.add<Barrier>("recorded", {}, recorded(traces));
     registry.add<Correction>("retry", {}, make_retry);
     registry.add<Globalization>("counted", {}, make_counted);
+    registry.add<Globalization>("refused", {}, make_refused);
     registry.add<Refining>("poisoned", {}, make_poisoned);
 }
 
@@ -349,6 +423,13 @@ Quadratic ray(Real cost, Real lower = 0.0)
 {
     const std::vector<Bound> variables{{.lower = lower, .upper = kInfinity}};
     return {{.linear = {cost}, .quadratic = {0.0}}, variables, {}};
+}
+
+Quadratic circle()
+{
+    const std::vector<Row> rows{{.function = {.linear = {0.0, 0.0}, .quadratic = kIdentity},
+                                 .bound = {.lower = 4.0, .upper = 4.0}}};
+    return {{.linear = {-10.0, 0.0}, .quadratic = kIdentity}, kFree, rows};
 }
 
 Quadratic below(Real upper)
@@ -617,6 +698,49 @@ TEST_F(EngineTest, Direction)
     EXPECT_EQ(warnings[0].text, "the Newton direction is not finite");
 }
 
+TEST_F(EngineTest, Filter)
+{
+    Hyperbolic problem;
+    options.set_int(Option::IterationLimit, 100);
+    options.set_string(Option::IpmGlobalize, "none");
+    EXPECT_EQ(solve(problem, {2.0, 2.0}).report.status, TerminationStatus::IterationLimit);
+    EXPECT_EQ(field(iterations.back(), "accept"), "none");
+    iterations.clear();
+    options.set_string(Option::IpmGlobalize, "filter");
+    const Outcome outcome = solve(problem, {2.0, 2.0});
+    expect_local(outcome);
+    expect_near(outcome.iterate.x, {0.0, 0.0});
+    EXPECT_EQ(field(iterations[0], "theta"), "0");
+    EXPECT_EQ(field(iterations[1], "accept"), "objective");
+}
+
+TEST_F(EngineTest, Corners)
+{
+    options.set_string(Option::IpmGlobalize, "filter");
+    Quadratic problem = circle();
+    const Outcome outcome = solve(problem, {5.0, 1.0});
+    expect_local(outcome);
+    expect_near(outcome.iterate.x, {std::sqrt(8.0), 0.0});
+    ASSERT_GE(iterations.size(), 2U);
+    EXPECT_GT(number(iterations[1], "obj"), number(iterations[0], "obj"));
+    EXPECT_LT(number(iterations[1], "theta"), number(iterations[0], "theta"));
+    for (std::size_t k = 1; k < iterations.size(); ++k)
+    {
+        EXPECT_EQ(field(iterations[k], "accept"), "feasibility") << k;
+    }
+}
+
+TEST_F(EngineTest, Search)
+{
+    options.set_string(Option::IpmGlobalize, "refused");
+    Quadratic problem = boxed();
+    const Outcome outcome = solve(problem, {0.5, 0.5});
+    expect_numeric(outcome);
+    EXPECT_EQ(outcome.iterations, 0);
+    ASSERT_EQ(warnings.size(), 1U);
+    EXPECT_EQ(warnings[0].text, "the line search found no acceptable step");
+}
+
 TEST_F(EngineTest, Inertia)
 {
     Quadratic problem = concave();
@@ -634,11 +758,22 @@ TEST_F(EngineTest, Throw)
 
 TEST_F(EngineTest, Events)
 {
+    options.set_string(Option::IpmGlobalize, "filter");
     Exponential problem(Fault::None);
     const Outcome outcome = solve(problem, {0.0, 0.0});
     ASSERT_EQ(iterations.size(), biyos::to_size(outcome.iterations) + 1);
-    const std::vector<std::string>
-        names{"iter", "obj", "primal", "dual", "compl", "mu", "step", "zstep", "delta", "trials"};
+    const std::vector<std::string> names{"iter",
+                                         "obj",
+                                         "primal",
+                                         "dual",
+                                         "compl",
+                                         "mu",
+                                         "step",
+                                         "zstep",
+                                         "delta",
+                                         "trials",
+                                         "theta",
+                                         "accept"};
     for (std::size_t k = 0; k < iterations.size(); ++k)
     {
         const Event &event = iterations[k];
@@ -651,6 +786,7 @@ TEST_F(EngineTest, Events)
         }
         EXPECT_EQ(field(event, "iter"), text_of(biyos::to_index(k)));
         EXPECT_EQ(field(event, "trials"), k == 0 ? "0" : "1");
+        EXPECT_EQ(field(event, "accept") == "none", k == 0);
     }
     EXPECT_EQ(field(iterations[0], "obj"), text_of(2.0));
     EXPECT_EQ(field(iterations[0], "step"), "0");

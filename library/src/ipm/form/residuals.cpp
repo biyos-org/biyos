@@ -1,6 +1,8 @@
 #include "ipm/form/residuals.hpp"
 
 #include "core/numbers.hpp"
+#include "core/numeric/finite.hpp"
+#include "core/numeric/tolerances.hpp"
 #include "core/stopping/stopping.hpp"
 #include "core/timing/timer.hpp"
 #include "ipm/block/blocks.hpp"
@@ -11,7 +13,9 @@
 #include "linalg/sparse/columns.hpp"
 #include "linalg/vector/norm.hpp"
 
+#include <algorithm>
 #include <array>
+#include <cmath>
 #include <cstddef>
 #include <optional>
 #include <span>
@@ -49,20 +53,67 @@ void dual_s(const Form &form, const Iterate &iterate, std::span<Real> out)
     }
 }
 
-void primal(const Form &form, const Values &values, const Iterate &iterate, std::span<Real> out)
-{
-    expand(form.layout().rows, iterate.s, form.original().rows.box.lower, out);
-    for (std::size_t i = 0; i < out.size(); ++i)
-    {
-        out[i] = values.rows[i] - out[i];
-    }
-}
-
 Bounds bounds_of(const Records &records) noexcept
 {
     return {.lower = records.box.lower, .upper = records.box.upper, .own = records.own};
 }
 
+Real weight_of(Real lower, Real upper, Band own, const Tolerances &tolerances) noexcept
+{
+    if (!bounded(lower))
+    {
+        return tolerances.weight(upper, own);
+    }
+    if (!bounded(upper))
+    {
+        return tolerances.weight(lower, own);
+    }
+    return (std::min)(tolerances.weight(lower, own), tolerances.weight(upper, own));
+}
+
+std::vector<Real> weights_of(const Records &rows, const Tolerances &tolerances)
+{
+    std::vector<Real> weights;
+    weights.reserve(rows.own.size());
+    for (std::size_t i = 0; i < rows.own.size(); ++i)
+    {
+        weights.push_back(weight_of(rows.box.lower[i], rows.box.upper[i], rows.own[i], tolerances));
+    }
+    return weights;
+}
+
+}
+
+Violation::Violation(const Form &form, const Tolerances &tolerances)
+    : weights_(weights_of(form.original().rows, tolerances))
+{
+}
+
+std::span<const Real> Violation::weights() const noexcept
+{
+    return weights_;
+}
+
+Real Violation::norm(std::span<const Real> primal) const noexcept
+{
+    Real sum = 0.0;
+    for (std::size_t i = 0; i < primal.size(); ++i)
+    {
+        sum += std::abs(primal[i]) / weights_[i];
+    }
+    return sum;
+}
+
+void primal(const Form &form,
+            std::span<const Real> rows,
+            std::span<const Real> s,
+            std::span<Real> out) noexcept
+{
+    expand(form.layout().rows, s, form.original().rows.box.lower, out);
+    for (std::size_t i = 0; i < out.size(); ++i)
+    {
+        out[i] = rows[i] - out[i];
+    }
 }
 
 std::vector<Entry> entries_of(const Bounds &bounds)
@@ -97,7 +148,7 @@ void measure(const Form &form,
     dual_x(form, values, iterate, residuals.dual.x);
     dual_s(form, iterate, residuals.dual.s);
     blocks.subtract_transposed(iterate.w, residuals.dual.x, residuals.dual.s);
-    primal(form, values, iterate, residuals.primal);
+    primal(form, values.rows, iterate.s, residuals.primal);
     blocks.select(iterate.x, iterate.s, residuals.scratch);
     blocks.gaps(residuals.scratch, iterate.w, mu, residuals.gaps);
 }

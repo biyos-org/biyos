@@ -4,18 +4,54 @@
 #include "core/numbers.hpp"
 #include "core/options/options.hpp"
 #include "core/timing/timer.hpp"
-#include "ipm/form/iterate.hpp"
 #include "ipm/step/step.hpp"
 
+#include <optional>
 #include <string_view>
 
 namespace biyos::ipm
 {
 
+struct Measures
+{
+    Real theta = 0.0;
+    Real objective = 0.0;
+    Real barrier = 0.0;
+};
+
+struct Slope
+{
+    Real objective = 0.0;
+    Real barrier = 0.0;
+};
+
+class Trial
+{
+  public:
+    Trial() = default;
+    Trial(const Trial &) = delete;
+    Trial &operator=(const Trial &) = delete;
+    virtual ~Trial() = default;
+
+    virtual Measures current() = 0;
+    virtual Slope slope() = 0;
+    virtual Measures at(Real alpha) = 0;
+};
+
+enum class Acceptance
+{
+    None,
+    Objective,
+    Feasibility,
+};
+
+std::string_view name_of(Acceptance acceptance) noexcept;
+
 struct Accepted
 {
     Lengths lengths;
     Index trials = 0;
+    Acceptance kind = Acceptance::None;
 };
 
 class Globalization : public Brick
@@ -24,15 +60,14 @@ class Globalization : public Brick
     static constexpr std::string_view kRole = "globalize";
     static constexpr Option kOption = Option::IpmGlobalize;
 
-    Accepted accept(const Iterate &iterate,
-                    const Iterate &direction,
-                    Lengths lengths,
-                    Timing timing);
+    void prepare(Index iterations);
+    std::optional<Accepted> accept(Trial &trial, Lengths lengths, Real mu, Timing timing);
 
   private:
-    virtual Accepted do_accept(const Iterate &iterate,
-                               const Iterate &direction,
-                               Lengths lengths) = 0;
+    virtual void do_prepare(Index iterations) = 0;
+    virtual std::optional<Accepted> do_accept(Trial &trial, Lengths lengths, Real mu) = 0;
+
+    bool prepared_ = false;
 };
 
 }

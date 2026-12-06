@@ -329,6 +329,14 @@ TEST(ToleranceTest, BarrierFloor)
     EXPECT_GT(Tolerances::barrier_floor(1e-20), 0.0);
 }
 
+TEST(ToleranceTest, StepFloor)
+{
+    const Real epsilon = std::numeric_limits<Real>::epsilon();
+    EXPECT_EQ(Tolerances::step_floor(0.0, 1.0), epsilon);
+    EXPECT_EQ(Tolerances::step_floor(0.0, 0.5), 0.5 * epsilon);
+    EXPECT_EQ(Tolerances::step_floor(1e-3, 1.0), 1e-3);
+}
+
 TEST(ToleranceTest, Overflow)
 {
     const Tolerances wide = tolerances_of(0.0, 1.5);
@@ -491,6 +499,16 @@ TEST(ToleranceTest, Allowance)
     EXPECT_EQ(tolerances.allowance(-kInfinity, {}), 1e-2);
     EXPECT_EQ(tolerances.allowance(1e3, {.absolute = 0.5}), 0.5);
     EXPECT_EQ(tolerances.allowance(1e3, {.relative = 0.0}), 1e-2);
+}
+
+TEST(ToleranceTest, Weight)
+{
+    const Real epsilon = std::numeric_limits<Real>::epsilon();
+    const Tolerances tolerances = tolerances_of(1e-2, 1e-4);
+    EXPECT_EQ(tolerances.weight(1e3, {}), 1e-1);
+    EXPECT_EQ(tolerances.weight(1e3, {.absolute = 0.0, .relative = 0.0}), epsilon);
+    EXPECT_EQ(tolerances_of(0.0, 0.0).weight(0.0, {}), epsilon);
+    EXPECT_EQ(tolerances_of(0.0, 0.0).weight(-kInfinity, {}), epsilon);
 }
 
 TEST(ToleranceTest, GlobalOwn)

@@ -85,6 +85,26 @@ void Blocks::subtract_transposed(std::span<const Real> w,
     }
 }
 
+Real Blocks::barrier(std::span<const Real> u) const noexcept
+{
+    Real sum = 0.0;
+    for (Index k = 0; k < count(); ++k)
+    {
+        sum += block(k).barrier(slice(u, k));
+    }
+    return sum;
+}
+
+Real Blocks::slope(std::span<const Real> u, std::span<const Real> du) const noexcept
+{
+    Real sum = 0.0;
+    for (Index k = 0; k < count(); ++k)
+    {
+        sum += block(k).slope(slice(u, k), slice(du, k));
+    }
+    return sum;
+}
+
 void Blocks::gaps(std::span<const Real> u,
                   std::span<const Real> w,
                   Real mu,

@@ -13,6 +13,7 @@
 #include "linalg/sparse/pattern.hpp"
 #include "quadratic.hpp"
 #include "shaped.hpp"
+#include "spans.hpp"
 
 #include <gtest/gtest.h>
 
@@ -52,6 +53,8 @@ using biyos::test::Function;
 using biyos::test::Quadratic;
 using biyos::test::Row;
 using biyos::test::Shaped;
+using biyos::test::Spans;
+using biyos::test::spans;
 
 Quadratic sample()
 {
@@ -171,6 +174,25 @@ TEST_F(FormTest, Values)
     const std::vector<Real> weights{7.0, 8.0, 10.0};
     built.hessian(x, 0.5, weights, hessian, timing);
     EXPECT_EQ(hessian, (std::vector<Real>{1.0, 10.0, 3.0}));
+}
+
+TEST_F(FormTest, Partial)
+{
+    Quadratic problem = sample();
+    Form built = form(problem);
+    const std::vector<Real> x{0.5, 1.5};
+    Values full = built.values();
+    built.evaluate(x, full, timing);
+    Values partial = built.values();
+    partial.gradient.assign(partial.gradient.size(), -1.0);
+    partial.jacobian.assign(partial.jacobian.size(), -1.0);
+    TimingTree timed;
+    built.values_at(x, partial, {env.stream(), timed});
+    EXPECT_EQ(partial.objective, full.objective);
+    EXPECT_EQ(partial.rows, full.rows);
+    EXPECT_EQ(partial.gradient, std::vector<Real>(2, -1.0));
+    EXPECT_EQ(partial.jacobian, std::vector<Real>(6, -1.0));
+    EXPECT_EQ(spans(timed, TimingTree::kNone), (Spans{{"evaluate", 1}}));
 }
 
 TEST_F(FormTest, Expand)

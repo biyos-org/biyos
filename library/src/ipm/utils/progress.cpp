@@ -3,6 +3,7 @@
 #include "core/events/event.hpp"
 #include "core/events/stream.hpp"
 #include "core/text/text.hpp"
+#include "ipm/globalize/globalize.hpp"
 
 #include <string>
 
@@ -24,7 +25,9 @@ void describe(Event &event, const Progress &progress)
                     {"step", text_of(progress.step)},
                     {"zstep", text_of(progress.zstep)},
                     {"delta", text_of(progress.delta)},
-                    {"trials", text_of(progress.trials)}};
+                    {"trials", text_of(progress.trials)},
+                    {"theta", text_of(progress.theta)},
+                    {"accept", std::string(name_of(progress.accept))}};
 }
 
 void describe(Event &event, const std::string &text)
