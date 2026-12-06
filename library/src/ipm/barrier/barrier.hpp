@@ -24,6 +24,12 @@ struct Subproblem
     Real threshold;
 };
 
+struct Shift
+{
+    Real mu;
+    bool changed;
+};
+
 class Probe
 {
   public:
@@ -44,13 +50,17 @@ class Barrier : public Brick
 
     void prepare(const Blocks &blocks);
     virtual Real start() const noexcept = 0;
-    Real update(Real mu, const Subproblem &subproblem, Timing timing);
+    Shift update(Real mu, const Subproblem &subproblem, Probe &probe, Timing timing);
+    Shift accepted(Real mu);
+    Shift restored(Real mu);
 
   protected:
     Real error_of(const Subproblem &subproblem, Real mu) noexcept;
 
   private:
-    virtual Real do_update(Real mu, const Subproblem &subproblem) noexcept = 0;
+    virtual Real do_update(Real mu, const Subproblem &subproblem, Probe &probe) = 0;
+    virtual Real do_accepted(Real mu) noexcept;
+    virtual Real do_restored(Real mu) noexcept;
 
     const Blocks *blocks_ = nullptr;
     std::vector<Real> scratch_;

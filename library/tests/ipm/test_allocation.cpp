@@ -25,6 +25,7 @@
 #include "linalg/refine/refine.hpp"
 #include "quadratic.hpp"
 #include "solver/bricks.hpp"
+#include "tally.hpp"
 
 #include <gtest/gtest.h>
 
@@ -72,6 +73,7 @@ using biyos::test::allocations;
 using biyos::test::Bound;
 using biyos::test::Quadratic;
 using biyos::test::Row;
+using biyos::test::Tally;
 
 Quadratic problem()
 {
@@ -276,10 +278,12 @@ TEST(AllocationTest, Barrier)
                                 .scale = 1.0,
                                 .threshold = 1e-6};
     Monotone barrier;
+    Tally probe;
     barrier.prepare(blocks);
-    barrier.update(barrier.start(), subproblem, timing);
+    barrier.update(barrier.start(), subproblem, probe, timing);
     const std::size_t first = allocations();
-    EXPECT_LT(barrier.update(barrier.start(), subproblem, timing), barrier.start());
+    EXPECT_LT(barrier.update(barrier.start(), subproblem, probe, timing).mu, barrier.start());
+    barrier.accepted(barrier.start());
     EXPECT_EQ(allocations(), first);
 }
 

@@ -17,7 +17,7 @@ class Monotone final : public Barrier
     Real start() const noexcept override;
 
   private:
-    Real do_update(Real mu, const Subproblem &subproblem) noexcept override;
+    Real do_update(Real mu, const Subproblem &subproblem, Probe &probe) noexcept override;
 };
 
 }

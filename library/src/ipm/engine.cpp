@@ -104,6 +104,7 @@ class Engine
     void accept(bool singular, Delta delta);
     void note_shift(bool singular, Delta delta);
     void target();
+    void follow(Shift shift);
     bool take_step();
     void fail(const std::string &text);
     Outcome outcome(Index iterations);
@@ -246,6 +247,7 @@ bool Engine::advanced()
         fail("the line search found no acceptable step");
         return false;
     }
+    follow(roles_.barrier->accepted(progress_.mu));
     return true;
 }
 
@@ -306,7 +308,16 @@ void Engine::target()
         .infeasibility = (std::max)(stationarity.value / stationarity.scale, progress_.primal),
         .scale = complementarity.scale,
         .threshold = complementarity.threshold};
-    progress_.mu = roles_.barrier->update(progress_.mu, subproblem, timing_);
+    follow(roles_.barrier->update(progress_.mu, subproblem, probe_, timing_));
+}
+
+void Engine::follow(Shift shift)
+{
+    progress_.mu = shift.mu;
+    if (shift.changed)
+    {
+        roles_.globalization->reset();
+    }
 }
 
 bool Engine::take_step()

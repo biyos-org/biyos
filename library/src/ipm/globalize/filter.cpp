@@ -86,6 +86,11 @@ void Filter::do_prepare(Index iterations)
     started_ = false;
 }
 
+void Filter::do_reset() noexcept
+{
+    corners_.clear();
+}
+
 std::optional<Accepted> Filter::do_accept(Trial &trial, Lengths lengths, Real mu)
 {
     const Measures current = trial.current();

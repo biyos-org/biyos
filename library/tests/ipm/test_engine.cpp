@@ -27,6 +27,7 @@
 #include "ipm/kkt/kkt.hpp"
 #include "ipm/step/boundary.hpp"
 #include "ipm/step/step.hpp"
+#include "ipm/utils/nonfinite.hpp"
 #include "linalg/dense/inertia.hpp"
 #include "linalg/dense/tile.hpp"
 #include "linalg/factor/factor.hpp"
@@ -80,6 +81,7 @@ using biyos::text_of;
 using biyos::Timing;
 using biyos::TimingTree;
 using biyos::ipm::Accepted;
+using biyos::ipm::all_finite;
 using biyos::ipm::Barrier;
 using biyos::ipm::Blocks;
 using biyos::ipm::Boundary;
@@ -95,6 +97,7 @@ using biyos::ipm::Iterate;
 using biyos::ipm::Lengths;
 using biyos::ipm::Monotone;
 using biyos::ipm::Outcome;
+using biyos::ipm::Probe;
 using biyos::ipm::Problem;
 using biyos::ipm::Shape;
 using biyos::ipm::Subproblem;
@@ -292,12 +295,12 @@ class Recorded final : public Barrier
     Real start() const noexcept override { return Monotone::kStart; }
 
   private:
-    Real do_update(Real mu, const Subproblem &subproblem) noexcept override;
+    Real do_update(Real mu, const Subproblem &subproblem, Probe &) noexcept override;
 
     Traces &traces_;
 };
 
-Real Recorded::do_update(Real mu, const Subproblem &subproblem) noexcept
+Real Recorded::do_update(Real mu, const Subproblem &subproblem, Probe &) noexcept
 {
     traces_.push_back({.u = Reals(subproblem.u.begin(), subproblem.u.end()),
                        .w = Reals(subproblem.w.begin(), subproblem.w.end()),
@@ -306,6 +309,32 @@ Real Recorded::do_update(Real mu, const Subproblem &subproblem) noexcept
                        .threshold = subproblem.threshold});
     return mu;
 }
+
+struct Watch
+{
+    bool update = false;
+    bool accepted = false;
+    Index resets = 0;
+    Index probes = 0;
+};
+
+class Shifting final : public Barrier
+{
+  public:
+    explicit Shifting(Watch &watch) : watch_(watch) {}
+
+    Real start() const noexcept override { return Monotone::kStart; }
+
+  private:
+    Real do_update(Real mu, const Subproblem &, Probe &probe) override
+    {
+        watch_.probes += all_finite(probe.direction(0.5 * mu)) ? 1 : 0;
+        return watch_.update ? 0.5 * mu : mu;
+    }
+    Real do_accepted(Real mu) noexcept override { return watch_.accepted ? 0.5 * mu : mu; }
+
+    Watch &watch_;
+};
 
 class Retry final : public Correction
 {
@@ -428,6 +457,7 @@ class Counted final : public Globalization
     {
         return Accepted{.lengths = lengths, .trials = kTrials};
     }
+    void do_reset() noexcept override {}
 };
 
 class Refused final : public Globalization
@@ -435,6 +465,23 @@ class Refused final : public Globalization
   private:
     void do_prepare(Index) override {}
     std::optional<Accepted> do_accept(Trial &, Lengths, Real) override { return std::nullopt; }
+    void do_reset() noexcept override {}
+};
+
+class Watched final : public Globalization
+{
+  public:
+    explicit Watched(Watch &watch) : watch_(watch) {}
+
+  private:
+    void do_prepare(Index) override {}
+    std::optional<Accepted> do_accept(Trial &, Lengths lengths, Real) override
+    {
+        return Accepted{.lengths = lengths};
+    }
+    void do_reset() noexcept override { ++watch_.resets; }
+
+    Watch &watch_;
 };
 
 class Poisoned final : public Refining
@@ -469,6 +516,16 @@ std::unique_ptr<LinearSolver> make_hiding(const Registry &registry, const Lookup
     return std::make_unique<Hiding>(registry.make<LinearSolver>("lapack", lookup));
 }
 
+Factory<Barrier> shifting(Watch &watch)
+{
+    return [&watch](const Lookup &) { return std::make_unique<Shifting>(watch); };
+}
+
+Factory<Globalization> watched(Watch &watch)
+{
+    return [&watch](const Lookup &) { return std::make_unique<Watched>(watch); };
+}
+
 std::unique_ptr<Correction> make_retry(const Lookup &)
 {
     return std::make_unique<Retry>();
@@ -494,11 +551,13 @@ std::unique_ptr<Refining> make_poisoned(const Lookup &)
     return std::make_unique<Poisoned>();
 }
 
-void add_fakes(Registry &registry, Traces &traces)
+void add_fakes(Registry &registry, Traces &traces, Watch &watch)
 {
     registry.add<LinearSolver>("blind", {}, std::bind_front(make_blind, std::cref(registry)));
     registry.add<LinearSolver>("hiding", {}, std::bind_front(make_hiding, std::cref(registry)));
     registry.add<Barrier>("recorded", {}, recorded(traces));
+    registry.add<Barrier>("shifting", {}, shifting(watch));
+    registry.add<Globalization>("watched", {}, watched(watch));
     registry.add<Correction>("retry", {}, make_retry);
     registry.add<Correction>("infinite", {}, make_infinite);
     registry.add<Globalization>("counted", {}, make_counted);
@@ -666,7 +725,7 @@ class EngineTest : public testing::Test
     void SetUp() override
     {
         biyos::solver::add_bricks(env.registry(), env.pool());
-        add_fakes(env.registry(), traces);
+        add_fakes(env.registry(), traces, watch);
         env.events().add_hook(EventKind::Iteration, EventLevel::Info, keep(iterations));
         env.events().add_hook(EventKind::Message, EventLevel::Warning, keep(warnings));
         env.events().add_hook(EventKind::Message, EventLevel::Info, keep(messages));
@@ -723,6 +782,7 @@ class EngineTest : public testing::Test
     Events warnings;
     Events messages;
     Traces traces;
+    Watch watch;
 };
 
 }
@@ -1207,6 +1267,24 @@ TEST_F(EngineTest, Reset)
     const Real cap = Boundary::kDeviation * mu / selected(problem, outcome)[0];
     EXPECT_LT(cap, 1e12);
     EXPECT_NEAR(outcome.iterate.w[0] / cap, 1.0, kNear);
+}
+
+TEST_F(EngineTest, Restart)
+{
+    options.set_string(Option::IpmBarrier, "shifting");
+    options.set_string(Option::IpmGlobalize, "watched");
+    options.set_int(Option::IterationLimit, 3);
+    Quadratic problem = ray(1.0);
+    const Index taken = solve(problem, {1.0}).iterations;
+    EXPECT_EQ(watch.resets, 0);
+    EXPECT_EQ(watch.probes, taken);
+    watch.update = true;
+    EXPECT_EQ(solve(problem, {1.0}).iterations, taken);
+    EXPECT_EQ(watch.resets, taken);
+    watch = {.update = false, .accepted = true};
+    EXPECT_EQ(solve(problem, {1.0}).iterations, taken);
+    EXPECT_EQ(watch.resets, taken);
+    EXPECT_GT(taken, 0);
 }
 
 TEST_F(EngineTest, Retry)

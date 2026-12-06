@@ -25,7 +25,7 @@ Real Monotone::start() const noexcept
     return kStart;
 }
 
-Real Monotone::do_update(Real mu, const Subproblem &subproblem) noexcept
+Real Monotone::do_update(Real mu, const Subproblem &subproblem, Probe &) noexcept
 {
     const Real lowest = Tolerances::barrier_floor(subproblem.threshold);
     Real next = decreased(mu, lowest);

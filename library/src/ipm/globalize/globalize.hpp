@@ -70,10 +70,12 @@ class Globalization : public Brick
 
     void prepare(Index iterations);
     std::optional<Accepted> accept(Trial &trial, Lengths lengths, Real mu, Timing timing);
+    void reset();
 
   private:
     virtual void do_prepare(Index iterations) = 0;
     virtual std::optional<Accepted> do_accept(Trial &trial, Lengths lengths, Real mu) = 0;
+    virtual void do_reset() noexcept = 0;
 
     bool prepared_ = false;
 };

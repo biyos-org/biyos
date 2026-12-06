@@ -13,6 +13,7 @@
 #include "pair.hpp"
 #include "quadratic.hpp"
 #include "spans.hpp"
+#include "tally.hpp"
 
 #include <gtest/gtest.h>
 
@@ -36,6 +37,8 @@ using biyos::ipm::Barrier;
 using biyos::ipm::Blocks;
 using biyos::ipm::Form;
 using biyos::ipm::Monotone;
+using biyos::ipm::Probe;
+using biyos::ipm::Shift;
 using biyos::ipm::Subproblem;
 using biyos::test::Bound;
 using biyos::test::failure;
@@ -44,6 +47,7 @@ using biyos::test::Quadratic;
 using biyos::test::Row;
 using biyos::test::Spans;
 using biyos::test::spans;
+using biyos::test::Tally;
 using biyos::test::top;
 
 using Reals = std::vector<Real>;
@@ -64,7 +68,7 @@ class Gauge final : public Barrier
     Real start() const noexcept override { return 0.0; }
 
   private:
-    Real do_update(Real mu, const Subproblem &subproblem) noexcept override
+    Real do_update(Real mu, const Subproblem &subproblem, Probe &) noexcept override
     {
         return error_of(subproblem, mu);
     }
@@ -88,11 +92,13 @@ class BarrierTest : public testing::Test
                 .threshold = threshold};
     }
 
-    Real error(const Subproblem &part, Real mu) { return gauge.update(mu, part, timing); }
+    Real error(const Subproblem &part, Real mu) { return gauge.update(mu, part, probe, timing).mu; }
 
-    Real updated(Real mu, Real infeasibility)
+    Real updated(Real mu, Real infeasibility) { return shifted(mu, infeasibility).mu; }
+
+    Shift shifted(Real mu, Real infeasibility)
     {
-        return barrier.update(mu, subproblem(infeasibility), timing);
+        return barrier.update(mu, subproblem(infeasibility), probe, timing);
     }
 
     void add_pair()
@@ -116,7 +122,14 @@ class BarrierTest : public testing::Test
     Real threshold = kThreshold;
     Monotone barrier;
     Gauge gauge;
+    Tally probe;
 };
+
+void expect_kept(Shift shift, Real mu)
+{
+    EXPECT_EQ(shift.mu, mu);
+    EXPECT_FALSE(shift.changed);
+}
 
 }
 
@@ -212,8 +225,10 @@ TEST_F(BarrierTest, Timing)
     add_pair();
     TimingTree calls;
     const Timing timed{env.stream(), calls};
-    barrier.update(0.1, subproblem(0.0), timed);
-    barrier.update(0.1, subproblem(1.0), timed);
+    barrier.update(0.1, subproblem(0.0), probe, timed);
+    barrier.update(0.1, subproblem(1.0), probe, timed);
+    barrier.accepted(0.1);
+    barrier.restored(0.1);
     EXPECT_EQ(spans(calls, TimingTree::kNone), (Spans{{"barrier", 2}}));
     EXPECT_TRUE(spans(calls, top(calls, "barrier")).empty());
 }
@@ -221,6 +236,22 @@ TEST_F(BarrierTest, Timing)
 TEST_F(BarrierTest, Unprepared)
 {
     Monotone fresh;
-    EXPECT_EQ(failure([&] { fresh.update(0.1, subproblem(0.0), timing); }),
+    EXPECT_EQ(failure([&] { fresh.update(0.1, subproblem(0.0), probe, timing); }),
               "internal error: barrier: update before prepare");
+    EXPECT_EQ(failure([&] { fresh.accepted(0.1); }),
+              "internal error: barrier: accepted before prepare");
+    EXPECT_EQ(failure([&] { fresh.restored(0.1); }),
+              "internal error: barrier: restored before prepare");
+}
+
+TEST_F(BarrierTest, Events)
+{
+    const Shift decreased = shifted(0.1, Monotone::kAccuracy * 0.1);
+    EXPECT_DOUBLE_EQ(decreased.mu, 0.02);
+    EXPECT_TRUE(decreased.changed);
+    expect_kept(shifted(0.1, 1.0 + 1e-12), 0.1);
+    expect_kept(barrier.accepted(0.02), 0.02);
+    expect_kept(barrier.restored(0.02), 0.02);
+    EXPECT_DOUBLE_EQ(updated(0.02, Monotone::kAccuracy * 0.02), 0.002828427124746191);
+    EXPECT_EQ(probe.calls(), 0);
 }
