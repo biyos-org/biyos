@@ -278,7 +278,8 @@ bool Engine::take_step()
     {
         return false;
     }
-    move(iterate_, direction_, accepted->lengths.primal, accepted->lengths.dual);
+    const Iterate &along = accepted->along_correction ? line_.correction() : direction_;
+    move(iterate_, along, accepted->lengths.primal, accepted->lengths.dual);
     roles_.step->reset(iterate_, progress_.mu, timing_);
     form_.evaluate(iterate_.x, values_, timing_);
     progress_.step = accepted->lengths.primal;

@@ -432,6 +432,14 @@ Quadratic circle()
     return {{.linear = {-10.0, 0.0}, .quadratic = kIdentity}, kFree, rows};
 }
 
+Quadratic unit_circle()
+{
+    const std::vector<Row> rows{
+        {.function = {.linear = {0.0, 0.0}, .quadratic = {2.0, 0.0, 0.0, 2.0}},
+         .bound = {.lower = 1.0, .upper = 1.0}}};
+    return {{.linear = {-1.0, 0.0}, .quadratic = {4.0, 0.0, 0.0, 4.0}}, kFree, rows};
+}
+
 Quadratic below(Real upper)
 {
     const std::vector<Bound> variables{{.lower = -kInfinity, .upper = kInfinity}};
@@ -727,6 +735,22 @@ TEST_F(EngineTest, Corners)
     for (std::size_t k = 1; k < iterations.size(); ++k)
     {
         EXPECT_EQ(field(iterations[k], "accept"), "feasibility") << k;
+    }
+}
+
+TEST_F(EngineTest, Maratos)
+{
+    options.set_string(Option::IpmGlobalize, "filter");
+    Quadratic problem = unit_circle();
+    const Outcome outcome = solve(problem, {std::cos(0.1), std::sin(0.1)});
+    expect_local(outcome);
+    expect_near(outcome.iterate.x, {1.0, 0.0});
+    ASSERT_GE(iterations.size(), 3U);
+    EXPECT_EQ(field(iterations[2], "trials"), "2");
+    EXPECT_LT(number(iterations[2], "theta"), number(iterations[1], "theta"));
+    for (std::size_t k = 1; k < iterations.size(); ++k)
+    {
+        EXPECT_EQ(field(iterations[k], "step"), "1") << k;
     }
 }
 

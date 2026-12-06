@@ -59,6 +59,7 @@ struct Accepted
     Lengths lengths;
     Index trials = 0;
     Acceptance kind = Acceptance::None;
+    bool along_correction = false;
 };
 
 class Globalization : public Brick
