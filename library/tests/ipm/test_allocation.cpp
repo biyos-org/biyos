@@ -19,6 +19,7 @@
 #include "ipm/globalize/filter.hpp"
 #include "ipm/kkt/augmented.hpp"
 #include "ipm/step/boundary.hpp"
+#include "ipm/utils/probe.hpp"
 #include "ipm/utils/trial.hpp"
 #include "linalg/factor/factor.hpp"
 #include "linalg/refine/refine.hpp"
@@ -58,6 +59,7 @@ using biyos::ipm::Iterate;
 using biyos::ipm::Line;
 using biyos::ipm::measure;
 using biyos::ipm::Monotone;
+using biyos::ipm::NewtonProbe;
 using biyos::ipm::Outcome;
 using biyos::ipm::Recorder;
 using biyos::ipm::Residuals;
@@ -193,6 +195,45 @@ TEST(AllocationTest, Kkt)
         kkt.solve(pass.residuals, 0.01, direction, timing);
         EXPECT_EQ(allocations(), first);
     }
+}
+
+TEST(AllocationTest, Probe)
+{
+    const std::unique_ptr<Env> env = biyos::test::linalg_env();
+    const Lookup lookup(env->options());
+    TimingTree tree;
+    const Timing timing{env->stream(), tree};
+    Quadratic quadratic = problem();
+    Form form = Form::build(quadratic, lookup, timing);
+    Pass pass(form);
+    pass.iterate.x.assign(pass.iterate.x.size(), 0.5);
+    pass.iterate.s.assign(pass.iterate.s.size(), 0.5);
+    pass.iterate.w.assign(pass.iterate.w.size(), 1.0);
+    pass.run(timing);
+    const std::unique_ptr<LinearSolver> solver = env->registry().select<LinearSolver>(lookup);
+    Augmented kkt(env->registry().make<Refining>("classic", lookup),
+                  biyos::linalg::settings_of(lookup));
+    kkt.prepare(form, pass.blocks, *solver, timing);
+    Boundary step;
+    step.prepare(pass.blocks);
+    NewtonProbe probe({kkt, step},
+                      {pass.iterate, pass.residuals},
+                      form.counts(),
+                      pass.blocks.size(),
+                      timing);
+    std::size_t first = 0;
+    for (const Real delta : {0.0, 1e-6})
+    {
+        first = allocations();
+        kkt.assemble(pass.iterate, pass.values, pass.hessian, {.w = delta, .c = delta}, timing);
+        kkt.factor(timing);
+        probe.clear();
+        for (const Real mu : {0.1, 0.01, 1.0, 0.5})
+        {
+            probe.lengths(probe.direction(mu), 0.99);
+        }
+    }
+    EXPECT_EQ(allocations(), first);
 }
 
 TEST(AllocationTest, Step)

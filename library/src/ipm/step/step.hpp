@@ -20,6 +20,13 @@ struct Lengths
     Real dual = 0.0;
 };
 
+Lengths longest(const Blocks &blocks,
+                std::span<const Real> u,
+                std::span<const Real> du,
+                std::span<const Real> w,
+                std::span<const Real> dw,
+                Real fraction) noexcept;
+
 class Step : public Brick
 {
   public:
@@ -28,6 +35,7 @@ class Step : public Brick
 
     void prepare(const Blocks &blocks);
     Lengths lengths(const Iterate &iterate, const Iterate &direction, Real mu, Timing timing);
+    Lengths reach(const Iterate &iterate, const Iterate &direction, Real fraction, Timing timing);
     void reset(Iterate &iterate, Real mu, Timing timing);
 
   private:

@@ -1,13 +1,36 @@
 #include "ipm/step/step.hpp"
 
 #include "core/numbers.hpp"
+#include "core/numeric/lesser.hpp"
 #include "core/timing/timer.hpp"
+#include "ipm/block/block.hpp"
 #include "ipm/block/blocks.hpp"
 #include "ipm/form/iterate.hpp"
 #include "ipm/utils/prepared.hpp"
 
+#include <span>
+
 namespace biyos::ipm
 {
+
+Lengths longest(const Blocks &blocks,
+                std::span<const Real> u,
+                std::span<const Real> du,
+                std::span<const Real> w,
+                std::span<const Real> dw,
+                Real fraction) noexcept
+{
+    Lengths lengths{.primal = 1.0, .dual = 1.0};
+    for (Index k = 0; k < blocks.count(); ++k)
+    {
+        const Block &block = blocks.block(k);
+        const Real primal = block.step(blocks.slice(u, k), blocks.slice(du, k), fraction);
+        const Real dual = block.dual_step(blocks.slice(w, k), blocks.slice(dw, k), fraction);
+        lengths.primal = lesser(lengths.primal, primal);
+        lengths.dual = lesser(lengths.dual, dual);
+    }
+    return lengths;
+}
 
 void Step::prepare(const Blocks &blocks)
 {
@@ -23,6 +46,15 @@ Lengths Step::lengths(const Iterate &iterate, const Iterate &direction, Real mu,
     blocks_->select(iterate.x, iterate.s, u_);
     blocks_->apply(direction.x, direction.s, du_);
     return do_lengths(*blocks_, u_, du_, iterate.w, direction.w, mu);
+}
+
+Lengths Step::reach(const Iterate &iterate, const Iterate &direction, Real fraction, Timing timing)
+{
+    const Timer timer(timing.stream, timing.tree, "ipm", "step");
+    check_prepared(blocks_ != nullptr, "step", "reach");
+    blocks_->select(iterate.x, iterate.s, u_);
+    blocks_->apply(direction.x, direction.s, du_);
+    return longest(*blocks_, u_, du_, iterate.w, direction.w, fraction);
 }
 
 void Step::reset(Iterate &iterate, Real mu, Timing timing)

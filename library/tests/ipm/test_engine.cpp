@@ -983,7 +983,7 @@ TEST_F(EngineTest, Deficient)
     expect_local(outcome);
     expect_near(outcome.iterate.x, {1.0, 1.0});
     ASSERT_GE(iterations.size(), 3U);
-    const Real mu = std::stod(field(iterations[2], "mu"));
+    const Real mu = std::stod(field(iterations[1], "mu"));
     EXPECT_EQ(field(iterations[2], "deltac"), text_of(Inertial::shift(mu)));
     ASSERT_EQ(messages.size(), 1U);
     EXPECT_EQ(messages[0].level, EventLevel::Info);

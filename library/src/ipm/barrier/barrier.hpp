@@ -5,6 +5,8 @@
 #include "core/options/options.hpp"
 #include "core/timing/timer.hpp"
 #include "ipm/block/blocks.hpp"
+#include "ipm/form/iterate.hpp"
+#include "ipm/step/step.hpp"
 
 #include <span>
 #include <string_view>
@@ -20,6 +22,18 @@ struct Subproblem
     Real infeasibility;
     Real scale;
     Real threshold;
+};
+
+class Probe
+{
+  public:
+    Probe() = default;
+    Probe(const Probe &) = delete;
+    Probe &operator=(const Probe &) = delete;
+    virtual ~Probe() = default;
+
+    virtual const Iterate &direction(Real mu) = 0;
+    virtual Lengths lengths(const Iterate &direction, Real fraction) = 0;
 };
 
 class Barrier : public Brick

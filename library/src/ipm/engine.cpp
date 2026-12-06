@@ -21,6 +21,7 @@
 #include "ipm/start/start.hpp"
 #include "ipm/step/step.hpp"
 #include "ipm/utils/nonfinite.hpp"
+#include "ipm/utils/probe.hpp"
 #include "ipm/utils/progress.hpp"
 #include "ipm/utils/trial.hpp"
 #include "linalg/factor/factor.hpp"
@@ -116,6 +117,7 @@ class Engine
     Iterate iterate_;
     Iterate direction_;
     Residuals residuals_;
+    NewtonProbe probe_;
     Violation violation_;
     Line line_;
     Recorder recorder_;
@@ -137,6 +139,11 @@ Engine::Engine(Form &form,
     : form_(form), deadline_(deadline), timing_(timing), roles_(roles_of(registry, lookup)),
       blocks_(form), values_(form.values()), iterate_(form.counts(), blocks_.size()),
       direction_(form.counts(), blocks_.size()), residuals_(form.counts(), blocks_.size()),
+      probe_({*roles_.kkt, *roles_.step},
+             {iterate_, residuals_},
+             form.counts(),
+             blocks_.size(),
+             timing),
       violation_(form, Tolerances(lookup)), line_(form,
                                                   blocks_,
                                                   violation_,
@@ -222,13 +229,14 @@ bool Engine::advanced()
         fail("the Hessian is not finite");
         return false;
     }
-    target();
     if (!factored(*hessian))
     {
         return false;
     }
-    const Newton newton = roles_.kkt->solve(residuals_, progress_.mu, direction_, timing_);
-    if (!newton.refinement || !all_finite(direction_))
+    probe_.clear();
+    target();
+    direction_ = probe_.direction(progress_.mu);
+    if (!all_finite(direction_))
     {
         fail("the Newton direction is not finite");
         return false;
