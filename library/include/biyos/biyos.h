@@ -1379,30 +1379,30 @@ BIYOS_API BIYOS_int BIYOS_getresprim(const BIYOS_result *res);
 BIYOS_API BIYOS_int BIYOS_getresdual(const BIYOS_result *res);
 BIYOS_API BIYOS_int BIYOS_getresclm(const BIYOS_result *res);
 BIYOS_API BIYOS_status BIYOS_getresobj(const BIYOS_result *res, BIYOS_real *val);
-BIYOS_API BIYOS_status BIYOS_getresvarsp(const BIYOS_result *res,
-                                         BIYOS_index n,
-                                         const BIYOS_index *var,
-                                         BIYOS_real *val);
-BIYOS_API BIYOS_status BIYOS_getresvarrg(const BIYOS_result *res,
-                                         BIYOS_index beg,
-                                         BIYOS_index end,
-                                         BIYOS_real *val);
-BIYOS_API BIYOS_status BIYOS_getresconsp(const BIYOS_result *res,
+BIYOS_API BIYOS_status BIYOS_getresxsp(const BIYOS_result *res,
+                                       BIYOS_index n,
+                                       const BIYOS_index *var,
+                                       BIYOS_real *val);
+BIYOS_API BIYOS_status BIYOS_getresxrg(const BIYOS_result *res,
+                                       BIYOS_index beg,
+                                       BIYOS_index end,
+                                       BIYOS_real *val);
+BIYOS_API BIYOS_status BIYOS_getresmulsp(const BIYOS_result *res,
                                          BIYOS_index n,
                                          const BIYOS_index *con,
                                          BIYOS_real *val);
-BIYOS_API BIYOS_status BIYOS_getresconrg(const BIYOS_result *res,
+BIYOS_API BIYOS_status BIYOS_getresmulrg(const BIYOS_result *res,
                                          BIYOS_index beg,
                                          BIYOS_index end,
                                          BIYOS_real *val);
-BIYOS_API BIYOS_status BIYOS_getresbndsp(const BIYOS_result *res,
-                                         BIYOS_index n,
-                                         const BIYOS_index *var,
-                                         BIYOS_real *val);
-BIYOS_API BIYOS_status BIYOS_getresbndrg(const BIYOS_result *res,
-                                         BIYOS_index beg,
-                                         BIYOS_index end,
-                                         BIYOS_real *val);
+BIYOS_API BIYOS_status BIYOS_getresbndmulsp(const BIYOS_result *res,
+                                            BIYOS_index n,
+                                            const BIYOS_index *var,
+                                            BIYOS_real *val);
+BIYOS_API BIYOS_status BIYOS_getresbndmulrg(const BIYOS_result *res,
+                                            BIYOS_index beg,
+                                            BIYOS_index end,
+                                            BIYOS_real *val);
 BIYOS_API BIYOS_index BIYOS_getnrestest(const BIYOS_result *res);
 BIYOS_API BIYOS_status BIYOS_getrestest(const BIYOS_result *res,
                                         BIYOS_index idx,

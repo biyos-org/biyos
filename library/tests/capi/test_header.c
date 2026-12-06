@@ -648,12 +648,12 @@ static BIYOS_status read_result(const BIYOS_result *res)
     if (BIYOS_getrestrm(res) != BIYOS_TRM_LOCAL || BIYOS_getresprim(res) != BIYOS_RES_FEAS ||
         BIYOS_getresdual(res) != BIYOS_RES_FEAS || BIYOS_getresclm(res) != BIYOS_CLM_LOCAL ||
         BIYOS_getresobj(res, &obj) != BIYOS_OK || fabs(obj) > 1e-6 ||
-        BIYOS_getresvarsp(res, 1, &var, &x) != BIYOS_OK || fabs(x - 1.0) > 1e-6 ||
-        BIYOS_getresvarrg(res, 0, 1, &x) != BIYOS_OK ||
-        BIYOS_getresconsp(res, 0, NULL, NULL) != BIYOS_OK ||
-        BIYOS_getresconrg(res, 0, 0, NULL) != BIYOS_OK ||
-        BIYOS_getresbndsp(res, 1, &var, &z) != BIYOS_OK ||
-        BIYOS_getresbndrg(res, 0, 1, &z) != BIYOS_OK || fabs(z) > 1e-6)
+        BIYOS_getresxsp(res, 1, &var, &x) != BIYOS_OK || fabs(x - 1.0) > 1e-6 ||
+        BIYOS_getresxrg(res, 0, 1, &x) != BIYOS_OK ||
+        BIYOS_getresmulsp(res, 0, NULL, NULL) != BIYOS_OK ||
+        BIYOS_getresmulrg(res, 0, 0, NULL) != BIYOS_OK ||
+        BIYOS_getresbndmulsp(res, 1, &var, &z) != BIYOS_OK ||
+        BIYOS_getresbndmulrg(res, 0, 1, &z) != BIYOS_OK || fabs(z) > 1e-6)
     {
         return BIYOS_ERR_INTERNAL;
     }
