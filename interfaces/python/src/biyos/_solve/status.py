@@ -1,0 +1,109 @@
+from enum import IntEnum
+
+
+class Termination(IntEnum):
+    """Why a solve stopped, as ``BIYOS_TRM_`` numbers it.
+
+    The numbers are grouped by hundreds: 100 to 199 solved, 200 to 299
+    stopped early by a limit or by the user, 300 to 399 infeasibility or
+    unboundedness detected, 400 to 499 no progress.
+
+    Attributes
+    ----------
+    NONE
+        No solve has ended.
+    OPTIMAL
+        A global optimum was found and proved, with ``Claim.GLOBAL``.
+    LOCAL
+        A local solution: every convergence test held at its tolerance.
+    NEAR_LOCAL
+        Every convergence test held at its relaxed tolerance only.
+    ITERATION_LIMIT
+        The iteration limit was reached.
+    TIME_LIMIT
+        The wall time limit was reached.
+    CPU_LIMIT
+        The CPU time limit was reached.
+    EVALUATION_LIMIT
+        The limit on function evaluations was reached.
+    STOP
+        The user asked the solve to stop, as ``Env.interrupt`` does.
+    INFEASIBLE
+        The model was proved infeasible. The dual status says whether a
+        certificate comes with it.
+    LOCALLY_INFEASIBLE
+        The solve reached a local minimum of the infeasibility that is not
+        zero. Nothing proves the model infeasible.
+    UNBOUNDED
+        The objective is unbounded below on the feasible set.
+    SLOW
+        Progress stalled before the convergence tests held.
+    NUMERIC
+        Numerical difficulties kept the solve from going on.
+    """
+
+    NONE = 0
+    OPTIMAL = 101
+    LOCAL = 102
+    NEAR_LOCAL = 103
+    ITERATION_LIMIT = 201
+    TIME_LIMIT = 202
+    CPU_LIMIT = 203
+    EVALUATION_LIMIT = 204
+    STOP = 205
+    INFEASIBLE = 301
+    LOCALLY_INFEASIBLE = 302
+    UNBOUNDED = 303
+    SLOW = 401
+    NUMERIC = 402
+
+
+class ResultStatus(IntEnum):
+    """What a returned point is, as ``BIYOS_RES_`` numbers it.
+
+    For the dual point, feasible means feasible for the dual problem.
+
+    Attributes
+    ----------
+    NONE
+        No point is returned.
+    FEASIBLE
+        The point is feasible.
+    NEAR_FEASIBLE
+        The point is feasible only at the relaxed tolerance.
+    INFEASIBLE
+        The point is infeasible.
+    CERTIFICATE
+        The point is a certificate of infeasibility: a primal one proves
+        the dual problem infeasible, a dual one the primal problem.
+    NEAR_CERTIFICATE
+        The point is a certificate only at the relaxed tolerance.
+    UNKNOWN
+        A point is returned, and nothing is known of it.
+    """
+
+    NONE = 0
+    FEASIBLE = 1
+    NEAR_FEASIBLE = 2
+    INFEASIBLE = 3
+    CERTIFICATE = 4
+    NEAR_CERTIFICATE = 5
+    UNKNOWN = 6
+
+
+class Claim(IntEnum):
+    """What a solve proved, as ``BIYOS_CLM_`` numbers it.
+
+    Attributes
+    ----------
+    NONE
+        Nothing is proved.
+    LOCAL
+        What the termination says holds near the returned point.
+    GLOBAL
+        What the termination says holds for the whole model.
+    """
+
+    NONE = 0
+    LOCAL = 1
+    GLOBAL = 2

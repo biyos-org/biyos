@@ -4,7 +4,7 @@ The package has the calls of the C library without the prefix: `BIYOS_addvar` is
 
 ## Environments and models {#sec-python-handles}
 
-`Env()` creates an environment and `Model(env)` a model on it. A `with` block or `close` frees them, and closing an environment closes its models first. Using a closed environment or model raises `ValueError`. [`Model.close`](#sec-python-models) and [`Env.close`](#sec-python-environments) give the rules for a close made inside a hook.
+`Env()` creates an environment and `Model(env)` a model on it. A `with` block or `close` frees them, and closing an environment closes its models and results first. Using a closed environment or model raises `ValueError`. [`Model.close`](#sec-python-models) and [`Env.close`](#sec-python-environments) give the rules for a close made inside a hook.
 
 ## Blocks and views {#sec-python-blocks}
 
@@ -110,6 +110,10 @@ A pwl is data that `addpwl` adds and `biyos.piecewise` applies:
 ```
 
 A callback that raises an `Exception` makes the call raise `biyos.Error`, with the callback's exception as its `__cause__` ([`Model.evalf`](#sec-python-models)).
+
+## Results {#sec-python-results}
+
+`model.solve()` returns a [`Result`](#sec-python-solving), which a `with` block or `close` frees like a model. Its readers take indices as the model's readers do and return lists, or one value for one index ([Solving in Python](#sec-solve-python)).
 
 ## Constants {#sec-python-constants}
 

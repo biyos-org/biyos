@@ -34,6 +34,43 @@ CLAIMS = {
     "BIYOS_LDLCLM_NEAR": biyos.FactorClaim.PERTURBED,
 }
 
+TERMINATIONS = {
+    "BIYOS_TRM_NONE": biyos.Termination.NONE,
+    "BIYOS_TRM_OPTIMAL": biyos.Termination.OPTIMAL,
+    "BIYOS_TRM_LOCAL": biyos.Termination.LOCAL,
+    "BIYOS_TRM_NEARLOCAL": biyos.Termination.NEAR_LOCAL,
+    "BIYOS_TRM_ITERLIM": biyos.Termination.ITERATION_LIMIT,
+    "BIYOS_TRM_TIMELIM": biyos.Termination.TIME_LIMIT,
+    "BIYOS_TRM_CPULIM": biyos.Termination.CPU_LIMIT,
+    "BIYOS_TRM_EVALLIM": biyos.Termination.EVALUATION_LIMIT,
+    "BIYOS_TRM_STOP": biyos.Termination.STOP,
+    "BIYOS_TRM_INFEAS": biyos.Termination.INFEASIBLE,
+    "BIYOS_TRM_LOCINFEAS": biyos.Termination.LOCALLY_INFEASIBLE,
+    "BIYOS_TRM_UNBND": biyos.Termination.UNBOUNDED,
+    "BIYOS_TRM_SLOW": biyos.Termination.SLOW,
+    "BIYOS_TRM_NUMERIC": biyos.Termination.NUMERIC,
+}
+
+STATUSES = {
+    "BIYOS_RES_NONE": biyos.ResultStatus.NONE,
+    "BIYOS_RES_FEAS": biyos.ResultStatus.FEASIBLE,
+    "BIYOS_RES_NEARFEAS": biyos.ResultStatus.NEAR_FEASIBLE,
+    "BIYOS_RES_INFEAS": biyos.ResultStatus.INFEASIBLE,
+    "BIYOS_RES_CER": biyos.ResultStatus.CERTIFICATE,
+    "BIYOS_RES_NEARCER": biyos.ResultStatus.NEAR_CERTIFICATE,
+    "BIYOS_RES_UNKNOWN": biyos.ResultStatus.UNKNOWN,
+}
+
+CRITERIA = {
+    "BIYOS_TESTKND_CONV": biyos.CriterionKind.CONVERGENCE,
+    "BIYOS_TESTKND_LIM": biyos.CriterionKind.LIMIT,
+}
+
+VERDICTS = {
+    "BIYOS_VRD_PASS": biyos.Verdict.PASSED,
+    "BIYOS_VRD_FAIL": biyos.Verdict.FAILED,
+    "BIYOS_VRD_SKIP": biyos.Verdict.SKIPPED,
+}
 
 OPERATORS = {
     "BIYOS_OP_CONST": biyos.Operator.CONSTANT,
@@ -185,6 +222,31 @@ def test_factor_flags():
 def test_factor_claims():
     assert set(CLAIMS.values()) == set(biyos.FactorClaim)
     assert group("BIYOS_LDLCLM_") == CLAIMS
+
+
+def test_terminations():
+    assert set(TERMINATIONS.values()) == set(biyos.Termination)
+    assert group("BIYOS_TRM_") == TERMINATIONS
+
+
+def test_statuses():
+    assert set(STATUSES.values()) == set(biyos.ResultStatus)
+    assert group("BIYOS_RES_") == STATUSES
+
+
+def test_criteria():
+    assert set(CRITERIA.values()) == set(biyos.CriterionKind)
+    assert group("BIYOS_TESTKND_") == CRITERIA
+
+
+def test_verdicts():
+    assert set(VERDICTS.values()) == set(biyos.Verdict)
+    assert group("BIYOS_VRD_") == VERDICTS
+
+
+def test_claims():
+    names = {f"BIYOS_CLM_{value.name}": value for value in biyos.Claim}
+    assert group("BIYOS_CLM_") == names
 
 
 def test_sources():

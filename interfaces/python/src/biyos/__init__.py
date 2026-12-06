@@ -79,11 +79,15 @@ from biyos._model.model import (
     VariableKind,
 )
 from biyos._model.operators import Operator
+from biyos._solve.criterion import Criterion, CriterionKind, Verdict
+from biyos._solve.result import Result
+from biyos._solve.status import Claim, ResultStatus, Termination
 from biyos._versions import Versions
 
 __all__ = [
     "CallbackRequest",
     "Checking",
+    "Claim",
     "Comparison",
     "ComparisonSense",
     "Complement",
@@ -94,6 +98,8 @@ __all__ = [
     "Cones",
     "Constraint",
     "Constraints",
+    "Criterion",
+    "CriterionKind",
     "Differences",
     "Env",
     "Error",
@@ -122,13 +128,17 @@ __all__ = [
     "PiecewiseLinear",
     "PiecewiseLinears",
     "Real",
+    "Result",
+    "ResultStatus",
     "SpecialOrderedSet",
     "SpecialOrderedSetKind",
     "SpecialOrderedSets",
     "Stopping",
+    "Termination",
     "Variable",
     "VariableKind",
     "Variables",
+    "Verdict",
     "Versions",
     "acos",
     "acosh",

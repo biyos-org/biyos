@@ -213,6 +213,9 @@ quartodoc:
         - max
         - min
         - ifelse
+    - title: Solving
+      desc: What a solve returns.
+      contents: [Result, Termination, ResultStatus, Claim, Criterion, CriterionKind, Verdict]
     - title: Events
       desc: What a hook receives.
       contents: [Event, EventKind, EventLevel]
