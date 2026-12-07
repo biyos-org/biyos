@@ -75,7 +75,7 @@ std::unique_ptr<LinearSolver> make_multifrontal(const Registry &registry,
                                 .pivoting = std::make_unique<Threshold>(),
                                 .kernel = registry.select<Kernel>(lookup)};
     const Pivoting::Settings settings = settings_of(Tolerances(lookup));
-    const Index count = lookup.get_int(Option::Threads);
+    const Index count = lookup.options().get_int(Option::Threads);
     const Threads threads{.pool = pool,
                           .count = pool.capped(to_size(count)),
                           .grain = numeric::kGrain};
