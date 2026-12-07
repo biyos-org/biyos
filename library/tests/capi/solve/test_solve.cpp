@@ -205,6 +205,14 @@ TEST_F(ResultTest, Optimum)
     EXPECT_EQ(BIYOS_freeres(res), BIYOS_OK);
 }
 
+TEST_F(ResultTest, Multifrontal)
+{
+    ASSERT_EQ(BIYOS_setenvstropt(env.get(), BIYOS_OPT_LALDL, "multifrontal"), BIYOS_OK);
+    BIYOS_result *res = solved(model.get());
+    expect_optimum(res);
+    EXPECT_EQ(BIYOS_freeres(res), BIYOS_OK);
+}
+
 TEST_F(ResultTest, Listed)
 {
     BIYOS_result *res = solved(model.get());
