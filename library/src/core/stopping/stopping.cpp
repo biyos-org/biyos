@@ -199,6 +199,32 @@ Check reported(const Pick &pick, const Tolerances &tolerances) noexcept
             .threshold = tolerances.allowance(bound, entry.own)};
 }
 
+Real per_pair(const Record &record, const Tolerances &tolerances) noexcept
+{
+    const Check gap = gap_of(record, tolerances);
+    if (gap.verdict == Verdict::Skipped)
+    {
+        return kInfinity;
+    }
+    return gap.threshold / static_cast<Real>((std::max)(Index{1}, record.pairs));
+}
+
+Real barrier_of(Real threshold,
+                const Record &record,
+                const Tolerances &tolerances,
+                Stopping preset) noexcept
+{
+    switch (preset)
+    {
+    case Stopping::Auto:
+    case Stopping::Nonconvex:
+        return threshold;
+    case Stopping::Linear:
+        return (std::min)(threshold, per_pair(record, tolerances));
+    }
+    return threshold;
+}
+
 }
 
 Check unchecked(Kind kind) noexcept
@@ -324,11 +350,13 @@ Check linear_complementarity_of(const Record &record, const Tolerances &toleranc
     return scaled(*record.complementarity, 1.0, tolerances.complementarity());
 }
 
-Measures measures(const Record &record, const Tolerances &tolerances) noexcept
+Measures measures(const Record &record, const Tolerances &tolerances, Stopping preset) noexcept
 {
+    const Check complementarity = complementarity_of(record, tolerances);
     return {.feasibility = feasibility_of(record, tolerances),
             .stationarity = stationarity_of(record, tolerances),
-            .complementarity = complementarity_of(record, tolerances)};
+            .complementarity = complementarity,
+            .barrier = barrier_of(complementarity.threshold, record, tolerances, preset)};
 }
 
 const Check &check_of(const Report &report, std::string_view name)

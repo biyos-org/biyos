@@ -97,6 +97,7 @@ struct Measures
     Check feasibility;
     Check stationarity;
     Check complementarity;
+    Real barrier;
 };
 
 struct Report
@@ -125,7 +126,7 @@ Check complementarity_of(const Record &record, const Tolerances &tolerances) noe
 Check gap_of(const Record &record, const Tolerances &tolerances) noexcept;
 Check linear_stationarity_of(const Record &record, const Tolerances &tolerances) noexcept;
 Check linear_complementarity_of(const Record &record, const Tolerances &tolerances) noexcept;
-Measures measures(const Record &record, const Tolerances &tolerances) noexcept;
+Measures measures(const Record &record, const Tolerances &tolerances, Stopping preset) noexcept;
 const Check &check_of(const Report &report, std::string_view name);
 Report merged(Report recheck, const Report &engine);
 std::span<const Fill> fills_of(Stopping preset) noexcept;

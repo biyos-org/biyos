@@ -491,8 +491,8 @@ TEST(VerdictTest, Measures)
     record.scales = {.gradient = 40.0,
                      .multipliers = Multipliers{.rows = kLarge, .bounds = kHundred},
                      .objective = 1.0};
-    const Measures measured = measures(record, Tolerances(lookup));
-    const Measures unfilled = measures(Record{}, Tolerances(lookup));
+    const Measures measured = measures(record, Tolerances(lookup), Stopping::Nonconvex);
+    const Measures unfilled = measures(Record{}, Tolerances(lookup), Stopping::Nonconvex);
     const std::array<std::pair<std::string_view, const Check *>, 3> pairs{
         {{kNames[0], &measured.feasibility},
          {kNames[1], &measured.stationarity},
@@ -507,6 +507,7 @@ TEST(VerdictTest, Measures)
     EXPECT_EQ(measured.feasibility.value, 0.5);
     EXPECT_EQ(measured.stationarity.scale, 100.5);
     EXPECT_EQ(measured.complementarity.relative, 1e-4);
+    EXPECT_EQ(measured.barrier, measured.complementarity.threshold);
     EXPECT_EQ(unfilled.feasibility.verdict, Verdict::Skipped);
     EXPECT_EQ(unfilled.stationarity.verdict, Verdict::Skipped);
     EXPECT_EQ(unfilled.complementarity.verdict, Verdict::Skipped);

@@ -101,4 +101,20 @@ Model infeasible()
     return model;
 }
 
+Model spread(Index count)
+{
+    Model model;
+    model.add_variables(std::vector<Variable>(to_size(count), continuous(0.0, kInfinity)));
+    std::vector<LinearTerm> terms;
+    for (Index variable = 0; variable < count; ++variable)
+    {
+        terms.push_back({.variable = variable, .coefficient = 1.0});
+    }
+    terms.push_back({.variable = 0, .coefficient = 1.0});
+    model.add_functions(std::array{0.0, 0.0}, std::array<Offset, 3>{0, count, count + 1}, terms);
+    model.add_constraints(std::array{Constraint{.function = 1, .lower = 1.0, .upper = kInfinity}});
+    add_objective(model, 0, ObjectiveSense::Minimize);
+    return model;
+}
+
 }

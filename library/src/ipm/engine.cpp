@@ -124,6 +124,7 @@ class Engine
     Violation violation_;
     Line line_;
     Recorder recorder_;
+    Stopping preset_;
     stopping::Policy policy_;
     stopping::Measures measures_{};
     std::vector<Real> u_;
@@ -154,7 +155,8 @@ Engine::Engine(Form &form,
             {values_, iterate_, direction_, residuals_},
             {*roles_.kkt, *roles_.step},
             timing),
-      recorder_(form, blocks_), policy_(registry, lookup, preset), u_(to_size(blocks_.size()))
+      recorder_(form, blocks_), preset_(preset), policy_(registry, lookup, preset),
+      u_(to_size(blocks_.size()))
 {
     roles_.correction->prepare(roles_.solver->capabilities());
     roles_.hessian->prepare(form_);
@@ -222,7 +224,7 @@ void Engine::check(Index iteration)
 stopping::Measures Engine::measured(const stopping::Record &record) const
 {
     const Timer timer(timing_.stream, timing_.tree, "ipm", "measures");
-    return stopping::measures(record, tolerances_);
+    return stopping::measures(record, tolerances_, preset_);
 }
 
 bool Engine::advanced()
@@ -310,7 +312,7 @@ void Engine::target()
         .w = iterate_.w,
         .infeasibility = (std::max)(stationarity.value / stationarity.scale, progress_.primal),
         .scale = complementarity.scale,
-        .threshold = complementarity.threshold};
+        .threshold = measures_.barrier};
     follow(roles_.barrier->update(progress_.mu, subproblem, probe_, timing_));
 }
 

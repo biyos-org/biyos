@@ -46,6 +46,8 @@ using biyos::stopping::kComplementarity;
 using biyos::stopping::kFeasibility;
 using biyos::stopping::kGap;
 using biyos::stopping::kStationarity;
+using biyos::stopping::Measures;
+using biyos::stopping::measures;
 using biyos::stopping::Multipliers;
 using biyos::stopping::Policy;
 using biyos::stopping::Record;
@@ -221,4 +223,30 @@ TEST_F(PresetTest, UserSet)
     expect_band(linear.stationarity(), kInfinity, 1e-4);
     expect_band(linear.feasibility({}), 1e-6, 1e-8);
     expect_band(linear.complementarity(), kInfinity, 1e-8);
+}
+
+TEST_F(PresetTest, Barrier)
+{
+    const Tolerances linear(lookup(Stopping::Linear));
+    record_.pairs = 100000;
+    const Measures measured = measures(record_, linear, Stopping::Linear);
+    EXPECT_EQ(measured.complementarity.threshold, 1e-8);
+    EXPECT_EQ(measured.barrier, 1e4 * 1e-8 / 1e5);
+    EXPECT_EQ(measures(record_, linear, Stopping::Nonconvex).barrier, 1e-8);
+    EXPECT_EQ(measures(record_, linear, Stopping::Auto).barrier, 1e-8);
+    record_.pairs = 10;
+    EXPECT_EQ(measures(record_, linear, Stopping::Linear).barrier, 1e-8);
+    record_.pairs = 100000;
+    record_.gap.reset();
+    EXPECT_EQ(measures(record_, linear, Stopping::Linear).barrier, 1e-8);
+}
+
+TEST_F(PresetTest, Unpaired)
+{
+    options_.set_double(Option::ComplRel, 1e-6);
+    record_.scales.objective = 0.5;
+    const Measures measured =
+        measures(record_, Tolerances(lookup(Stopping::Linear)), Stopping::Linear);
+    EXPECT_EQ(measured.complementarity.threshold, 1e-6);
+    EXPECT_EQ(measured.barrier, 1e-8);
 }
