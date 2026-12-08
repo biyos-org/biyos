@@ -184,9 +184,11 @@ stopping::Record Recorder::record(const Values &values,
             .rows = rows_,
             .stationarity = linalg::infinity_norm(duals),
             .complementarity = linalg::infinity_norm(gaps_),
+            .gap = std::nullopt,
             .scales = {.gradient = linalg::infinity_norm(values.gradient),
                        .multipliers =
-                           stopping::Multipliers{.rows = iterate.lambda, .bounds = iterate.w}},
+                           stopping::Multipliers{.rows = iterate.lambda, .bounds = iterate.w},
+                       .objective = std::nullopt},
             .iteration = std::nullopt,
             .deadline = nullptr};
 }

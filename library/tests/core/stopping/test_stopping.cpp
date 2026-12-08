@@ -83,6 +83,12 @@ constexpr std::array<std::string_view, 5> kNames{"feasibility",
                                                  "complementarity",
                                                  "iterations",
                                                  "deadline"};
+constexpr std::array<std::string_view, 6> kBricks{"feasibility",
+                                                  "stationarity",
+                                                  "complementarity",
+                                                  "gap",
+                                                  "iterations",
+                                                  "deadline"};
 
 class Scripted final : public Role
 {
@@ -132,7 +138,8 @@ Record filled(const Deadline &deadline)
     record.rows = std::span<const Entry>{};
     record.stationarity = 0.0;
     record.complementarity = 0.0;
-    record.scales = {.gradient = 1.0, .multipliers = Multipliers{}};
+    record.gap = 0.0;
+    record.scales = {.gradient = 1.0, .multipliers = Multipliers{}, .objective = 1.0};
     record.iteration = 0;
     record.deadline = &deadline;
     return record;
@@ -481,7 +488,8 @@ TEST(VerdictTest, Measures)
     record.stationarity = 0.25;
     record.complementarity = 3e-3;
     record.scales = {.gradient = 40.0,
-                     .multipliers = Multipliers{.rows = kLarge, .bounds = kHundred}};
+                     .multipliers = Multipliers{.rows = kLarge, .bounds = kHundred},
+                     .objective = 1.0};
     const Measures measured = measures(record, Tolerances(lookup));
     const Measures unfilled = measures(Record{}, Tolerances(lookup));
     const std::array<std::pair<std::string_view, const Check *>, 3> pairs{
@@ -534,13 +542,13 @@ INSTANTIATE_TEST_SUITE_P(Bricks,
                          testing::ValuesIn(registered<Role, solver_env>()),
                          brick_name);
 
-TEST(RegistrationTest, Preset)
+TEST(RegistrationTest, Names)
 {
     const std::vector<std::string> names = registered<Role, solver_env>();
-    ASSERT_EQ(names.size(), kNames.size());
-    for (std::size_t i = 0; i < kNames.size(); ++i)
+    ASSERT_EQ(names.size(), kBricks.size());
+    for (std::size_t i = 0; i < kBricks.size(); ++i)
     {
-        EXPECT_EQ(names[i], kNames[i]);
+        EXPECT_EQ(names[i], kBricks[i]);
         EXPECT_TRUE(solver_env()->registry().options<Role>(names[i]).empty());
     }
 }

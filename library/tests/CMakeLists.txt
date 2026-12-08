@@ -49,6 +49,7 @@ biyos_add_test(test_core
     core/options/test_settings.cpp
     core/options/test_tolerances.cpp
     core/stopping/test_feasibility.cpp
+    core/stopping/test_gap.cpp
     core/stopping/test_limits.cpp
     core/stopping/test_measures.cpp
     core/stopping/test_stopping.cpp

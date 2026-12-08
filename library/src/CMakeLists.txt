@@ -30,6 +30,7 @@ add_library(biyos_internal STATIC
     core/stopping/complementarity.cpp
     core/stopping/deadline.cpp
     core/stopping/feasibility.cpp
+    core/stopping/gap.cpp
     core/stopping/iterations.cpp
     core/stopping/stopping.cpp
     core/stopping/stationarity.cpp

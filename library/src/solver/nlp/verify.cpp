@@ -146,8 +146,10 @@ stopping::Report verify(ipm::Problem &problem,
         .rows = rows,
         .stationarity = stationarity(problem, point),
         .complementarity = complementarity(bounds, rows, point),
+        .gap = std::nullopt,
         .scales = {.gradient = gradient_norm(problem, point.x),
-                   .multipliers = stopping::Multipliers{.rows = point.rows, .bounds = multipliers}},
+                   .multipliers = stopping::Multipliers{.rows = point.rows, .bounds = multipliers},
+                   .objective = std::nullopt},
         .iteration = std::nullopt,
         .deadline = nullptr};
     return policy.decide(record, timing);

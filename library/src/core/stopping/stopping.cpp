@@ -266,6 +266,21 @@ Check complementarity_of(const Record &record, const Tolerances &tolerances) noe
     return scaled_by(*record.complementarity, 1.0, bounds, tolerances.complementarity());
 }
 
+Check gap_of(const Record &record, const Tolerances &tolerances) noexcept
+{
+    if (!record.gap || !record.scales.objective)
+    {
+        return unchecked(Kind::Convergence);
+    }
+    const Real objective = *record.scales.objective;
+    Check check = scaled(*record.gap, (std::max)(1.0, std::abs(objective)), tolerances.gap());
+    if (!std::isfinite(objective))
+    {
+        check.verdict = Verdict::Failed;
+    }
+    return check;
+}
+
 Measures measures(const Record &record, const Tolerances &tolerances) noexcept
 {
     return {.feasibility = feasibility_of(record, tolerances),

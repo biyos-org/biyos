@@ -23,6 +23,7 @@ inline constexpr Real kMultiplierCap = 100.0;
 inline constexpr std::string_view kFeasibility = "feasibility";
 inline constexpr std::string_view kStationarity = "stationarity";
 inline constexpr std::string_view kComplementarity = "complementarity";
+inline constexpr std::string_view kGap = "gap";
 
 struct Entry
 {
@@ -42,6 +43,7 @@ struct Scales
 {
     std::optional<Real> gradient;
     std::optional<Multipliers> multipliers;
+    std::optional<Real> objective;
 };
 
 struct Record
@@ -50,6 +52,7 @@ struct Record
     std::optional<std::span<const Entry>> rows;
     std::optional<Real> stationarity;
     std::optional<Real> complementarity;
+    std::optional<Real> gap;
     Scales scales;
     std::optional<Index> iteration;
     const biyos::Deadline *deadline = nullptr;
@@ -111,6 +114,7 @@ Check scaled_by(Real value, Real floor, Multipliers multipliers, Band band) noex
 Check feasibility_of(const Record &record, const Tolerances &tolerances) noexcept;
 Check stationarity_of(const Record &record, const Tolerances &tolerances) noexcept;
 Check complementarity_of(const Record &record, const Tolerances &tolerances) noexcept;
+Check gap_of(const Record &record, const Tolerances &tolerances) noexcept;
 Measures measures(const Record &record, const Tolerances &tolerances) noexcept;
 const Check &check_of(const Report &report, std::string_view name);
 Report merged(Report recheck, const Report &engine);
