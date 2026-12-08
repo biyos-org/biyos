@@ -4,6 +4,8 @@
 #include "core/options/table.hpp"
 #include "core/options/value.hpp"
 
+#include <algorithm>
+#include <span>
 #include <string_view>
 
 namespace biyos
@@ -21,6 +23,19 @@ const Options &Lookup::options() const noexcept
     return options_;
 }
 
+Lookup Lookup::filled(std::span<const Fill> fills) const noexcept
+{
+    Lookup lookup = *this;
+    lookup.fills_ = fills;
+    return lookup;
+}
+
+const Fill *Lookup::fill_of(Option option) const noexcept
+{
+    const auto found = std::ranges::find(fills_, option, &Fill::option);
+    return found == fills_.end() ? nullptr : &*found;
+}
+
 Found Lookup::find(Option option) const
 {
     const OptionValue *own = settings_ != nullptr ? settings_->find(option) : nullptr;
@@ -28,7 +43,13 @@ Found Lookup::find(Option option) const
     {
         return Found{.value = *own, .source = OptionSource::Model};
     }
-    return Found{.value = options_.value_of(option), .source = options_.source_of(option)};
+    const OptionSource source = options_.source_of(option);
+    const Fill *fill = fill_of(option);
+    if (source == OptionSource::Default && fill != nullptr)
+    {
+        return Found{.value = fill->value, .source = source};
+    }
+    return Found{.value = options_.value_of(option), .source = source};
 }
 
 bool Lookup::get_bool(Option option) const

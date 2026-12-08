@@ -4,6 +4,7 @@
 #include "core/options/options.hpp"
 #include "core/options/settings.hpp"
 
+#include <span>
 #include <string_view>
 #include <type_traits>
 
@@ -16,6 +17,12 @@ struct Found
     OptionSource source;
 };
 
+struct Fill
+{
+    Option option;
+    OptionValue value;
+};
+
 class Lookup
 {
   public:
@@ -24,6 +31,7 @@ class Lookup
     explicit Lookup(const Options &options) noexcept;
 
     const Options &options() const noexcept;
+    Lookup filled(std::span<const Fill> fills) const noexcept;
     Found find(Option option) const;
 
     bool get_bool(Option option) const;
@@ -42,9 +50,11 @@ class Lookup
 
   private:
     int enum_value(Option option) const;
+    const Fill *fill_of(Option option) const noexcept;
 
     const Settings *settings_;
     const Options &options_;
+    std::span<const Fill> fills_;
 };
 
 }

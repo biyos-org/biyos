@@ -27,6 +27,7 @@ using biyos::Error;
 using biyos::Event;
 using biyos::EventKind;
 using biyos::EventLevel;
+using biyos::Fill;
 using biyos::IntRule;
 using biyos::Lookup;
 using biyos::Option;
@@ -334,6 +335,32 @@ TEST_F(LookupTest, Models)
     EXPECT_EQ(second.get_int(kNew), 3);
     EXPECT_EQ(shared.get_int(kNew), 3);
     EXPECT_EQ(shared.find(kNew).source, OptionSource::Environment);
+}
+
+TEST_F(LookupTest, Fills)
+{
+    static constexpr std::array kFills{Fill{.option = kNew, .value = 7}};
+    const Lookup filled = lookup.filled(kFills);
+    EXPECT_EQ(filled.get_int(kNew), 7);
+    EXPECT_EQ(filled.find(kNew).source, OptionSource::Default);
+    EXPECT_EQ(filled.get_int(kOld), 1);
+    EXPECT_EQ(found(kNew), 1);
+    options.set_int(kNew, 3);
+    EXPECT_EQ(filled.get_int(kNew), 3);
+    EXPECT_EQ(filled.find(kNew).source, OptionSource::Environment);
+    options.drop(kNew);
+    settings.set_int(kNew, 5, env.stream());
+    EXPECT_EQ(filled.get_int(kNew), 5);
+    EXPECT_EQ(filled.find(kNew).source, OptionSource::Model);
+}
+
+TEST_F(LookupTest, SharedFills)
+{
+    static constexpr std::array kFills{Fill{.option = kHost, .value = 8}};
+    const Lookup shared = Lookup(options).filled(kFills);
+    EXPECT_EQ(shared.get_int(kHost), 8);
+    options.set_int(kHost, 6);
+    EXPECT_EQ(shared.get_int(kHost), 6);
 }
 
 TEST_F(LookupTest, MissingRow)
