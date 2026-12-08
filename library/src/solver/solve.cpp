@@ -4,6 +4,7 @@
 #include "core/env/status.hpp"
 #include "core/numbers.hpp"
 #include "core/options/lookup.hpp"
+#include "core/options/options.hpp"
 #include "core/stopping/stopping.hpp"
 #include "core/text/name.hpp"
 #include "core/timing/deadline.hpp"
@@ -13,6 +14,7 @@
 #include "ipm/form/iterate.hpp"
 #include "model/model.hpp"
 #include "model/session/session.hpp"
+#include "model/utils/linear.hpp"
 #include "solver/nlp/point.hpp"
 #include "solver/nlp/problem.hpp"
 #include "solver/nlp/refuse.hpp"
@@ -92,6 +94,20 @@ Result result_of(Point point, const Verified &verified, const Report &engine)
             .report = std::move(report)};
 }
 
+Stopping preset_of(const Model &model, const Lookup &lookup)
+{
+    const Stopping chosen = lookup.get_enum<Stopping>(Option::Stopping);
+    switch (chosen)
+    {
+    case Stopping::Auto:
+        return linear(model) ? Stopping::Linear : Stopping::Nonconvex;
+    case Stopping::Nonconvex:
+    case Stopping::Linear:
+        return chosen;
+    }
+    return chosen;
+}
+
 void check(const Model &model, std::span<const Real> start, Timing timing)
 {
     const Timer timer(timing.stream, timing.tree, kSolver, "check");
@@ -137,7 +153,7 @@ Result solve(Session &session, std::span<const Real> start)
     const Timer timer(timing.stream, tree, kSolver, "solve");
     check(session.model(), start, timing);
     const Lookup options = session.lookup();
-    const Stopping preset = options.get_enum<Stopping>(Option::Stopping);
+    const Stopping preset = preset_of(session.model(), options);
     const Lookup lookup = options.filled(stopping::fills_of(preset));
     const Env &env = session.env();
     const Deadline deadline(lookup, env.clock(), env.interrupt());
