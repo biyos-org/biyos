@@ -312,6 +312,7 @@ target_include_directories(test_linalg PRIVATE linalg/factor/utils linalg/pivot/
 target_link_libraries(test_linalg PRIVATE biyos_internal)
 
 biyos_add_test(test_solver
+    solver/test_point.cpp
     solver/test_problem.cpp
     solver/test_refuse.cpp
     solver/test_solve.cpp

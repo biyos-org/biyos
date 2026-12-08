@@ -8,6 +8,7 @@
 #include "linalg/sparse/columns.hpp"
 #include "solver/result.hpp"
 
+#include <algorithm>
 #include <cstddef>
 #include <span>
 #include <vector>
@@ -33,12 +34,21 @@ std::vector<Real> lagrangian(ipm::Problem &problem,
     return gradient;
 }
 
+void clamp_into(const ipm::Box &box, std::span<Real> x) noexcept
+{
+    for (std::size_t j = 0; j < x.size(); ++j)
+    {
+        x[j] = (std::max)((std::min)(x[j], box.upper[j]), box.lower[j]);
+    }
+}
+
 Point point_of(const ipm::Form &form, ipm::Problem &problem, const ipm::Iterate &iterate)
 {
     Point point{.x = std::vector<Real>(form.original().variables.own.size()),
                 .rows = iterate.lambda,
                 .bounds = {}};
     form.expand(iterate.x, point.x);
+    clamp_into(form.original().variables.box, point.x);
     point.bounds = lagrangian(problem, point.x, point.rows);
     std::vector<Real> x(iterate.x.size(), 0.0);
     std::vector<Real> s(iterate.s.size(), 0.0);

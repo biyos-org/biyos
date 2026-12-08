@@ -266,6 +266,15 @@ TEST_P(SolveTest, Linear)
     EXPECT_NEAR(result.objective, 1.0, 1e-6);
 }
 
+TEST_P(SolveTest, Inside)
+{
+    env.options().set_int(Option::Stopping, BIYOS_STOP_LINEAR);
+    const Result result = solve(biyos::test::spread(200));
+    expect_solved(result);
+    EXPECT_GE((std::ranges::min)(result.point.x), 0.0);
+    EXPECT_NEAR(result.objective, 1.0, env.options().get_double(Option::GapRel));
+}
+
 TEST_P(SolveTest, Auto)
 {
     const Result result = solve(biyos::test::spread(10));
