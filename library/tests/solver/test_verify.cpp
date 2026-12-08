@@ -2,6 +2,7 @@
 #include "core/env/status.hpp"
 #include "core/numbers.hpp"
 #include "core/options/lookup.hpp"
+#include "core/options/options.hpp"
 #include "core/stopping/stopping.hpp"
 #include "core/timing/deadline.hpp"
 #include "core/timing/timer.hpp"
@@ -18,6 +19,7 @@
 
 #include <gtest/gtest.h>
 
+#include <algorithm>
 #include <cmath>
 #include <vector>
 
@@ -31,6 +33,7 @@ using biyos::Lookup;
 using biyos::Model;
 using biyos::ObjectiveSense;
 using biyos::Real;
+using biyos::Stopping;
 using biyos::Timing;
 using biyos::TimingTree;
 using biyos::solver::Point;
@@ -38,6 +41,7 @@ using biyos::solver::nlp::Problem;
 using biyos::stopping::Check;
 using biyos::stopping::check_of;
 using biyos::stopping::kComplementarity;
+using biyos::stopping::kGap;
 using biyos::stopping::Kind;
 using biyos::stopping::kMultiplierCap;
 using biyos::stopping::kStationarity;
@@ -68,9 +72,9 @@ class VerifyTest : public testing::Test
                 .engine = outcome.report};
     }
 
-    Report verify(const Point &point)
+    Report verify(const Point &point, Stopping preset = Stopping::Nonconvex)
     {
-        biyos::stopping::Policy policy(env.registry(), lookup, biyos::Stopping::Nonconvex);
+        biyos::stopping::Policy policy(env.registry(), lookup, preset);
         return biyos::solver::nlp::verify(problem, point, policy, timing);
     }
 
@@ -154,6 +158,36 @@ TEST_F(VerifyTest, Equality)
     const Report report = verify(point);
     EXPECT_EQ(check_of(report, biyos::stopping::kFeasibility).verdict, Verdict::Passed);
     EXPECT_EQ(check_of(report, kComplementarity).verdict, Verdict::Passed);
+}
+
+TEST_F(VerifyTest, Gap)
+{
+    Point point = solve().point;
+    point.bounds[3] = 1.0;
+    const Report report = verify(point, Stopping::Linear);
+    const Check &gap = check_of(report, kGap);
+    const Check &complementarity = check_of(report, kComplementarity);
+    EXPECT_EQ(gap.verdict, Verdict::Failed);
+    EXPECT_GE(gap.value, complementarity.value);
+    EXPECT_NEAR(gap.value, complementarity.value, 1e-6);
+    EXPECT_EQ(gap.scale, (std::max)(1.0, std::abs(problem.objective(point.x))));
+}
+
+TEST_F(VerifyTest, Sum)
+{
+    const Point solved = solve().point;
+    Point first = solved;
+    first.bounds[3] = 1.0;
+    Point second = solved;
+    second.bounds[0] = 1e-2;
+    Point both = first;
+    both.bounds[0] = 1e-2;
+    const Real one = check_of(verify(first, Stopping::Linear), kGap).value;
+    const Real other = check_of(verify(second, Stopping::Linear), kGap).value;
+    const Report report = verify(both, Stopping::Linear);
+    EXPECT_GT((std::min)(one, other), 1e-3);
+    EXPECT_NEAR(check_of(report, kGap).value, one + other, 1e-6);
+    EXPECT_NEAR(check_of(report, kComplementarity).value, (std::max)(one, other), 1e-6);
 }
 
 }
