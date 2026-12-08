@@ -31,7 +31,7 @@ DEFAULTS = {
     "la_scale": "ruiz",
     "la_ruizsweeps": 20,
     "la_ruiztol": 1e-2,
-    "la_ldl": "lapack",
+    "la_ldl": "multifrontal",
     "la_pivtol": 1e-2,
     "la_pivzero": 1e-20,
     "la_qddelta": 1e-8,

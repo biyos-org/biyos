@@ -94,8 +94,6 @@ TEST_F(LapackSolverTest, Listed)
 
 TEST_F(LapackSolverTest, Selected)
 {
-    const auto solver = env_->registry().select<LinearSolver>(Lookup(env_->options()));
-    EXPECT_NE(dynamic_cast<Lapack *>(solver.get()), nullptr);
     env_->options().set_string(Option::LinalgFactor, "lapack");
     const auto named = env_->registry().select<LinearSolver>(Lookup(env_->options()));
     EXPECT_NE(dynamic_cast<Lapack *>(named.get()), nullptr);
