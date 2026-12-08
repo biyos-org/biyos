@@ -3100,6 +3100,7 @@ param var in In the `sp` form, the variable of each entry, in any order and any 
 param val out Entry `j` receives the value of variable `var[j]` or `beg + j`; may be null when there are no entries.
 return `BIYOS_OK` once `val` is written.
 error BIYOS_ERR_BADARG `n` or `beg` is negative, `end` is less than `beg`, an index is not that of a variable of the model solved, the range ends past its last variable, or `val` is null while there are entries.
+note Each value lies within its variable's bounds, or on the lower one where they cross.
 see BIYOS_getresvarmulsp
 since 0.1.0
 
