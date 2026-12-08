@@ -39,6 +39,7 @@ struct Context
 {
     const Registry &registry;
     const Lookup &lookup;
+    Stopping preset;
     Timing timing;
 };
 
@@ -116,8 +117,7 @@ Point recover(const ipm::Form &form,
 Verified verify(nlp::Problem &problem, const Point &point, const Context &context)
 {
     const Timer timer(context.timing.stream, context.timing.tree, kSolver, "verify");
-    const Stopping preset = context.lookup.get_enum<Stopping>(Option::Stopping);
-    stopping::Policy policy(context.registry, context.lookup, preset);
+    stopping::Policy policy(context.registry, context.lookup, context.preset);
     return {.report = nlp::verify(problem, point, policy, context.timing),
             .objective = problem.sense() * problem.objective(point.x)};
 }
@@ -136,14 +136,17 @@ Result solve(Session &session, std::span<const Real> start)
     const Timing timing{.stream = session.stream(), .tree = tree};
     const Timer timer(timing.stream, tree, kSolver, "solve");
     check(session.model(), start, timing);
-    const Lookup lookup = session.lookup();
+    const Lookup options = session.lookup();
+    const Stopping preset = options.get_enum<Stopping>(Option::Stopping);
+    const Lookup lookup = options.filled(stopping::fills_of(preset));
     const Env &env = session.env();
     const Deadline deadline(lookup, env.clock(), env.interrupt());
     nlp::Problem problem = adapt(session, lookup, timing);
     ipm::Form form = ipm::Form::build(problem, lookup, timing);
-    const ipm::Outcome outcome = ipm::solve(form, start, env.registry(), lookup, deadline, timing);
+    const ipm::Outcome outcome =
+        ipm::solve(form, start, env.registry(), lookup, preset, deadline, timing);
     Point point = recover(form, problem, outcome.iterate, timing);
-    const Verified verified = verify(problem, point, {env.registry(), lookup, timing});
+    const Verified verified = verify(problem, point, {env.registry(), lookup, preset, timing});
     return result_of(std::move(point), verified, outcome.report);
 }
 

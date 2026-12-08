@@ -3,6 +3,7 @@
 #include "core/bricks/registry.hpp"
 #include "core/numbers.hpp"
 #include "core/options/lookup.hpp"
+#include "core/options/options.hpp"
 #include "core/stopping/stopping.hpp"
 #include "core/timing/deadline.hpp"
 #include "core/timing/timer.hpp"
@@ -25,6 +26,7 @@ Outcome solve(Form &form,
               std::span<const Real> start,
               const Registry &registry,
               const Lookup &lookup,
+              Stopping preset,
               const Deadline &deadline,
               Timing timing);
 

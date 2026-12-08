@@ -66,8 +66,13 @@ class VerifyTest : public testing::Test
     {
         biyos::ipm::Form form = biyos::ipm::Form::build(problem, lookup, timing);
         const biyos::Deadline deadline(lookup, env.clock(), env.interrupt());
-        const biyos::ipm::Outcome outcome =
-            biyos::ipm::solve(form, kStart, env.registry(), lookup, deadline, timing);
+        const biyos::ipm::Outcome outcome = biyos::ipm::solve(form,
+                                                              kStart,
+                                                              env.registry(),
+                                                              lookup,
+                                                              Stopping::Nonconvex,
+                                                              deadline,
+                                                              timing);
         return {.point = biyos::solver::nlp::point_of(form, problem, outcome.iterate),
                 .engine = outcome.report};
     }

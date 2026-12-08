@@ -89,6 +89,7 @@ class Engine
     Engine(Form &form,
            const Registry &registry,
            const Lookup &lookup,
+           Stopping preset,
            const Deadline &deadline,
            Timing timing);
 
@@ -135,6 +136,7 @@ class Engine
 Engine::Engine(Form &form,
                const Registry &registry,
                const Lookup &lookup,
+               Stopping preset,
                const Deadline &deadline,
                Timing timing)
     : form_(form), deadline_(deadline), timing_(timing), roles_(roles_of(registry, lookup)),
@@ -152,9 +154,7 @@ Engine::Engine(Form &form,
             {values_, iterate_, direction_, residuals_},
             {*roles_.kkt, *roles_.step},
             timing),
-      recorder_(form, blocks_),
-      policy_(registry, lookup, lookup.get_enum<Stopping>(Option::Stopping)),
-      u_(to_size(blocks_.size()))
+      recorder_(form, blocks_), policy_(registry, lookup, preset), u_(to_size(blocks_.size()))
 {
     roles_.correction->prepare(roles_.solver->capabilities());
     roles_.hessian->prepare(form_);
@@ -366,11 +366,12 @@ Outcome solve(Form &form,
               std::span<const Real> start,
               const Registry &registry,
               const Lookup &lookup,
+              Stopping preset,
               const Deadline &deadline,
               Timing timing)
 {
     const Timer timer(timing.stream, timing.tree, "ipm", "engine");
-    Engine engine(form, registry, lookup, deadline, timing);
+    Engine engine(form, registry, lookup, preset, deadline, timing);
     return engine.run(start);
 }
 
