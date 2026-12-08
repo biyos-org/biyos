@@ -1,4 +1,5 @@
 #include "biyos/biyos.h"
+#include "contract.hpp"
 #include "core/bricks/registry.hpp"
 #include "core/env/env.hpp"
 #include "core/env/status.hpp"
@@ -7,8 +8,10 @@
 #include "core/options/lookup.hpp"
 #include "core/options/options.hpp"
 #include "core/stopping/stopping.hpp"
+#include "environment.hpp"
 #include "ipm/bricks.hpp"
 #include "linalg/bricks.hpp"
+#include "linalg/factor/factor.hpp"
 #include "model/model.hpp"
 #include "model/session/session.hpp"
 #include "models.hpp"
@@ -45,6 +48,7 @@ using biyos::Real;
 using biyos::ResultStatus;
 using biyos::Session;
 using biyos::TerminationStatus;
+using biyos::linalg::LinearSolver;
 using biyos::solver::Result;
 using biyos::stopping::Check;
 using biyos::stopping::check_of;
@@ -52,6 +56,9 @@ using biyos::stopping::Kind;
 using biyos::stopping::Record;
 using biyos::stopping::StoppingTest;
 using biyos::stopping::Verdict;
+using biyos::test::brick_name;
+using biyos::test::linalg_env;
+using biyos::test::registered;
 
 using Reals = std::vector<Real>;
 
@@ -142,12 +149,13 @@ class Rejecting final : public StoppingTest
     bool rejected_;
 };
 
-class SolveTest : public testing::Test
+class SolveTest : public testing::TestWithParam<std::string>
 {
   protected:
     void SetUp() override
     {
         biyos::solver::add_bricks(env.registry(), env.pool());
+        env.options().set_string(Option::LinalgFactor, GetParam());
         env.events().add_hook(EventKind::Span, EventLevel::Info, keep());
     }
 
@@ -198,19 +206,19 @@ class RecheckTest : public testing::Test
     Env env;
 };
 
-TEST_F(SolveTest, Quadratic)
+TEST_P(SolveTest, Quadratic)
 {
     const Result result = solve(biyos::test::quadratic(ObjectiveSense::Minimize));
     expect_result(result, quadratic_optimum(5.0));
 }
 
-TEST_F(SolveTest, Maximize)
+TEST_P(SolveTest, Maximize)
 {
     const Result result = solve(biyos::test::quadratic(ObjectiveSense::Maximize));
     expect_result(result, quadratic_optimum(-5.0));
 }
 
-TEST_F(SolveTest, Exponential)
+TEST_P(SolveTest, Exponential)
 {
     const Real low = std::exp(-0.5);
     const Real high = std::exp(0.5);
@@ -222,7 +230,7 @@ TEST_F(SolveTest, Exponential)
                    .objective = high + low});
 }
 
-TEST_F(SolveTest, Signs)
+TEST_P(SolveTest, Signs)
 {
     const Result result = solve(biyos::test::quadratic(ObjectiveSense::Minimize));
     EXPECT_GT(result.point.bounds[1], 0.0);
@@ -230,14 +238,14 @@ TEST_F(SolveTest, Signs)
     EXPECT_LT(result.point.rows[0], 0.0);
 }
 
-TEST_F(SolveTest, Upper)
+TEST_P(SolveTest, Upper)
 {
     const Result result = solve(biyos::test::upper_bound());
     expect_result(result, {.x = {1.0}, .rows = {}, .bounds = {-1.0}, .objective = -1.5});
     EXPECT_LT(result.point.bounds[0], 0.0);
 }
 
-TEST_F(SolveTest, Infeasible)
+TEST_P(SolveTest, Infeasible)
 {
     env.options().set_int(Option::IterationLimit, 30);
     const Result result = solve(biyos::test::infeasible());
@@ -249,7 +257,7 @@ TEST_F(SolveTest, Infeasible)
     EXPECT_EQ(check_of(result.report, "iterations").verdict, Verdict::Passed);
 }
 
-TEST_F(SolveTest, Linear)
+TEST_P(SolveTest, Linear)
 {
     env.options().set_int(Option::Stopping, BIYOS_STOP_LINEAR);
     const Result result = solve(biyos::test::spread(2000));
@@ -258,14 +266,14 @@ TEST_F(SolveTest, Linear)
     EXPECT_NEAR(result.objective, 1.0, 1e-6);
 }
 
-TEST_F(SolveTest, Auto)
+TEST_P(SolveTest, Auto)
 {
     const Result result = solve(biyos::test::spread(10));
     expect_solved(result);
     EXPECT_TRUE(std::ranges::any_of(result.report.checks, gap));
 }
 
-TEST_F(SolveTest, Chosen)
+TEST_P(SolveTest, Chosen)
 {
     env.options().set_int(Option::Stopping, BIYOS_STOP_NONCONVEX);
     const Result result = solve(biyos::test::spread(10));
@@ -273,13 +281,13 @@ TEST_F(SolveTest, Chosen)
     EXPECT_FALSE(std::ranges::any_of(result.report.checks, gap));
 }
 
-TEST_F(SolveTest, Nonlinear)
+TEST_P(SolveTest, Nonlinear)
 {
     const Result result = solve(biyos::test::quadratic(ObjectiveSense::Minimize));
     EXPECT_FALSE(std::ranges::any_of(result.report.checks, gap));
 }
 
-TEST_F(SolveTest, Spans)
+TEST_P(SolveTest, Spans)
 {
     solve(biyos::test::exponential());
     EXPECT_TRUE(spans.contains("solver/solve"));
@@ -288,6 +296,11 @@ TEST_F(SolveTest, Spans)
     EXPECT_TRUE(spans.contains("solver/point"));
     EXPECT_TRUE(spans.contains("solver/verify"));
 }
+
+INSTANTIATE_TEST_SUITE_P(Solvers,
+                         SolveTest,
+                         testing::ValuesIn(registered<LinearSolver, linalg_env>()),
+                         brick_name);
 
 TEST_F(RecheckTest, Feasibility)
 {
