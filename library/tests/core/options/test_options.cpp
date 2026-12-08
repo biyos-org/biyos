@@ -476,6 +476,18 @@ TEST(OptionTest, TypedEnum)
               "invalid argument: option 'seed': is an int, not an enum");
 }
 
+TEST(OptionTest, StoppingValues)
+{
+    using biyos::Stopping;
+    Listener listener;
+    Options options(listener.env);
+    options.set_int(Option::Stopping, BIYOS_STOP_LINEAR);
+    EXPECT_EQ(options.get_enum<Stopping>(Option::Stopping), Stopping::Linear);
+    EXPECT_EQ(failure([&] { options.set_int(Option::Stopping, 4); }),
+              "invalid argument: option 'stopping': 4 is not one of 1 (auto), 2 (nonconvex), "
+              "3 (linear)");
+}
+
 TEST(OptionTest, WrongKind)
 {
     Listener listener;

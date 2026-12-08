@@ -70,7 +70,7 @@ class VerifyTest : public testing::Test
 
     Report verify(const Point &point)
     {
-        biyos::stopping::Policy policy(env.registry(), lookup);
+        biyos::stopping::Policy policy(env.registry(), lookup, biyos::Stopping::Nonconvex);
         return biyos::solver::nlp::verify(problem, point, policy, timing);
     }
 

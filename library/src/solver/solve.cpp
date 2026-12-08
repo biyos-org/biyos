@@ -116,7 +116,8 @@ Point recover(const ipm::Form &form,
 Verified verify(nlp::Problem &problem, const Point &point, const Context &context)
 {
     const Timer timer(context.timing.stream, context.timing.tree, kSolver, "verify");
-    stopping::Policy policy(context.registry, context.lookup);
+    const Stopping preset = context.lookup.get_enum<Stopping>(Option::Stopping);
+    stopping::Policy policy(context.registry, context.lookup, preset);
     return {.report = nlp::verify(problem, point, policy, context.timing),
             .objective = problem.sense() * problem.objective(point.x)};
 }

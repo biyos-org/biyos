@@ -83,9 +83,11 @@ constexpr std::array<std::string_view, 5> kNames{"feasibility",
                                                  "complementarity",
                                                  "iterations",
                                                  "deadline"};
-constexpr std::array<std::string_view, 6> kBricks{"feasibility",
+constexpr std::array<std::string_view, 8> kBricks{"feasibility",
                                                   "stationarity",
                                                   "complementarity",
+                                                  "linear_stationarity",
+                                                  "linear_complementarity",
                                                   "gap",
                                                   "iterations",
                                                   "deadline"};
@@ -191,9 +193,9 @@ class PolicyTest : public testing::Test
         script_[4] = limit(Verdict::Failed, TerminationStatus::NotSolved);
     }
 
-    Report decided()
+    Report decided(Stopping preset = Stopping::Nonconvex)
     {
-        Policy policy(env_.registry(), Lookup(options_));
+        Policy policy(env_.registry(), Lookup(options_), preset);
         TimingTree tree;
         return policy.decide(Record{}, Timing{env_.stream(), tree});
     }
@@ -285,8 +287,7 @@ TEST_F(PolicyTest, Names)
 {
     for (const Stopping preset : {Stopping::Auto, Stopping::Nonconvex})
     {
-        options_.set_int(Option::Stopping, static_cast<int>(preset));
-        const Report report = decided();
+        const Report report = decided(preset);
         ASSERT_EQ(report.checks.size(), kNames.size());
         for (std::size_t i = 0; i < kNames.size(); ++i)
         {
@@ -297,7 +298,7 @@ TEST_F(PolicyTest, Names)
 
 TEST_F(PolicyTest, Repeated)
 {
-    Policy policy(env_.registry(), Lookup(options_));
+    Policy policy(env_.registry(), Lookup(options_), Stopping::Nonconvex);
     TimingTree tree;
     const Timing timing{env_.stream(), tree};
     const Report *first = &policy.decide(Record{}, timing);
@@ -560,7 +561,7 @@ TEST(RegistrationTest, Solved)
     const FakeClock clock;
     const Interrupt interrupt;
     const Deadline deadline(lookup, clock, interrupt);
-    Policy policy(env->registry(), lookup);
+    Policy policy(env->registry(), lookup, Stopping::Nonconvex);
     TimingTree tree;
     const Report &report = policy.decide(filled(deadline), Timing{env->stream(), tree});
     EXPECT_EQ(report.status, TerminationStatus::LocallySolved);
@@ -578,7 +579,7 @@ TEST(RegistrationTest, Limited)
     const Deadline deadline(lookup, clock, interrupt);
     Record record = filled(deadline);
     record.stationarity = 1.0;
-    Policy policy(env->registry(), lookup);
+    Policy policy(env->registry(), lookup, Stopping::Nonconvex);
     TimingTree tree;
     const Report &report = policy.decide(record, Timing{env->stream(), tree});
     EXPECT_EQ(report.status, TerminationStatus::IterationLimit);

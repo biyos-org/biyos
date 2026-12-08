@@ -152,7 +152,9 @@ Engine::Engine(Form &form,
             {values_, iterate_, direction_, residuals_},
             {*roles_.kkt, *roles_.step},
             timing),
-      recorder_(form, blocks_), policy_(registry, lookup), u_(to_size(blocks_.size()))
+      recorder_(form, blocks_),
+      policy_(registry, lookup, lookup.get_enum<Stopping>(Option::Stopping)),
+      u_(to_size(blocks_.size()))
 {
     roles_.correction->prepare(roles_.solver->capabilities());
     roles_.hessian->prepare(form_);

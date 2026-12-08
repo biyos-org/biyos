@@ -246,8 +246,9 @@ value BIYOS_FD_CENTRAL Central differences: two calls for each group of variable
 since 0.1.0
 
 table Stopping
-value BIYOS_STOP_AUTO The tests suited to the method that runs. The default of `stopping`.
+value BIYOS_STOP_AUTO `linear` for an LP, `nonconvex` otherwise. The default of `stopping`.
 value BIYOS_STOP_NONCONVEX Feasibility, stationarity and complementarity at their tolerances, with the iteration and time limits, for a local solution of a nonconvex problem.
+value BIYOS_STOP_LINEAR Feasibility, stationarity, complementarity and the gap on the scale of the data, with the iteration and time limits, for an LP. A tolerance not set on the model or its environment defaults to 1e-8 relative with no absolute part: `feastol_abs` is 0, `stattol_abs`, `compltol_abs` and `gaptol_abs` are infinite.
 since 0.1.0
 
 function BIYOS_getoptid
@@ -3152,7 +3153,7 @@ return `BIYOS_OK` once the outputs are written.
 error BIYOS_ERR_BADARG `idx` is not that of a test of the result, with a message such as `invalid argument: test 5: unknown`.
 note A convergence test holds when `val` is at most `tol`, which the test draws from `atol`, `rtol` and `scale`.
 note For `feasibility`, the numbers are those of the variable or constraint off its bounds by the most, among those that fail when one does: `val` is how far it is off, `scale` is `max(1, |b|)`, `b` the bound it misses, and `atol` and `rtol` are its own tolerances or else `feastol_abs` and `feastol_rel`.
-note For `stationarity`, `val` is the largest entry of the gradient of the Lagrangian, `scale` grows with the size of the multipliers and of the objective's gradient, never below 1, and the tolerances are `stattol_abs` and `stattol_rel`. For `complementarity`, `val` is the largest product of a multiplier and the distance to its bound, over the bounds of the variables and the inequality constraints, `scale` grows with the size of the multipliers, never below 1, and the tolerances are `compltol_abs` and `compltol_rel`.
+note For `stationarity`, `val` is the largest entry of the gradient of the Lagrangian, `scale` grows with the size of the multipliers and of the objective's gradient, never below 1, and the tolerances are `stattol_abs` and `stattol_rel`. For `complementarity`, `val` is the largest product of a multiplier and the distance to its bound, over the bounds of the variables and the inequality constraints, `scale` grows with the size of the multipliers, never below 1, and the tolerances are `compltol_abs` and `compltol_rel`. Under `linear`, neither scale grows with the multipliers: that of `stationarity` is `max(1, g)`, `g` the largest entry of the gradient of the objective, and that of `complementarity` is 1.
 note For `gap`, `val` is the sum of the products of a multiplier and the distance to its bound, over the same bounds and constraints, `scale` is `max(1, |f|)`, `f` the objective, and the tolerances are `gaptol_abs` and `gaptol_rel`.
 note `iterations` holds when the solve ran `maxiter` iterations: `val` is the number it ran and `tol` is `maxiter`. `deadline` holds when the wall time limit was reached or `BIYOS_interrupt` stopped the solve, and has no numbers. A number a test does not have is NaN.
 see BIYOS_getrestestname
@@ -3167,7 +3168,7 @@ param buf out Receives the name; may be null when `cap` is 0.
 param len out Receives the length of the whole name in bytes, without the NUL, whether it fits or not.
 return `BIYOS_OK`. The name fits when `*len` is less than `cap`.
 error BIYOS_ERR_BADARG `idx` is not that of a test of the result, `len` is null, or `buf` is null while `cap` is not 0.
-note The names of the preset `nonconvex` are `feasibility`, `stationarity`, `complementarity`, `iterations` and `deadline`.
+note The names of the preset `nonconvex` are `feasibility`, `stationarity`, `complementarity`, `iterations` and `deadline`. Those of `linear` are `feasibility`, `stationarity`, `complementarity`, `gap`, `iterations` and `deadline`.
 see BIYOS_getrestest
 since 0.1.0
 

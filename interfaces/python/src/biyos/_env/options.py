@@ -45,15 +45,21 @@ class Stopping(IntEnum):
     Attributes
     ----------
     AUTO
-        The tests suited to the method that runs. The default.
+        ``LINEAR`` for an LP, ``NONCONVEX`` otherwise. The default.
     NONCONVEX
         Feasibility, stationarity and complementarity at their
         tolerances, with the iteration and time limits, for a local
         solution of a nonconvex problem.
+    LINEAR
+        Feasibility, stationarity, complementarity and the gap on the
+        scale of the data, with the iteration and time limits, for an
+        LP. A tolerance not set defaults to 1e-8 relative with no
+        absolute part.
     """
 
     AUTO = 1
     NONCONVEX = 2
+    LINEAR = 3
 
 
 class OptionSource(IntEnum):

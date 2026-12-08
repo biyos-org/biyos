@@ -108,6 +108,7 @@ enum class Stopping
 {
     Auto = BIYOS_STOP_AUTO,
     Nonconvex = BIYOS_STOP_NONCONVEX,
+    Linear = BIYOS_STOP_LINEAR,
 };
 
 struct BoolRule

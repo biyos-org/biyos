@@ -52,6 +52,7 @@ biyos_add_test(test_core
     core/stopping/test_gap.cpp
     core/stopping/test_limits.cpp
     core/stopping/test_measures.cpp
+    core/stopping/test_preset.cpp
     core/stopping/test_stopping.cpp
     core/text/test_bignum.cpp
     core/text/test_chars.cpp
