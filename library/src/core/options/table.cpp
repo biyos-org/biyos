@@ -371,10 +371,26 @@ constexpr std::array kTable{
         .doc = "The Hessian of an interior point method: exact.",
         .versions = {.since = {0, 1, 0}},
     },
+    OptionSpec{
+        .id = Option::GapAbs,
+        .name = "gaptol_abs",
+        .scope = Scope::Model,
+        .rule = DoubleRule{.default_value = kInfinity, .lower = 0.0},
+        .doc = "Absolute tolerance of the gap test.",
+        .versions = {.since = {0, 1, 0}},
+    },
+    OptionSpec{
+        .id = Option::GapRel,
+        .name = "gaptol_rel",
+        .scope = Scope::Model,
+        .rule = DoubleRule{.default_value = 1e-8, .lower = 0.0},
+        .doc = "Relative tolerance of the gap test.",
+        .versions = {.since = {0, 1, 0}},
+    },
 };
 
 static_assert(well_formed(kTable, kProject));
-static_assert(kTable.size() == static_cast<std::size_t>(Option::IpmHessian));
+static_assert(kTable.size() == static_cast<std::size_t>(Option::GapRel));
 
 }
 

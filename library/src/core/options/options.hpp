@@ -64,6 +64,8 @@ enum class Option
     IpmGlobalize = BIYOS_OPT_IPMGLOBALIZE,
     IpmStart = BIYOS_OPT_IPMSTART,
     IpmHessian = BIYOS_OPT_IPMHESSIAN,
+    GapAbs = BIYOS_OPT_GAPTOLABS,
+    GapRel = BIYOS_OPT_GAPTOLREL,
 };
 
 enum class OptionKind

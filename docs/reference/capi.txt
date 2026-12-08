@@ -230,6 +230,8 @@ value BIYOS_OPT_IPMSTEP The id of `ipm_step`.
 value BIYOS_OPT_IPMGLOBALIZE The id of `ipm_globalize`.
 value BIYOS_OPT_IPMSTART The id of `ipm_start`.
 value BIYOS_OPT_IPMHESSIAN The id of `ipm_hessian`.
+value BIYOS_OPT_GAPTOLABS The id of `gaptol_abs`.
+value BIYOS_OPT_GAPTOLREL The id of `gaptol_rel`.
 since 0.1.0
 
 table Checking

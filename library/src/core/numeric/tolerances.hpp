@@ -44,6 +44,7 @@ class Tolerances
     bool is_integral(Real x) const noexcept;
     Band stationarity() const noexcept;
     Band complementarity() const noexcept;
+    Band gap() const noexcept;
 
     template <Option Key> Real threshold() const noexcept
     {
@@ -63,6 +64,7 @@ class Tolerances
     Real zerotol_;
     Band stationarity_;
     Band complementarity_;
+    Band gap_;
     std::array<Real, kThresholds.size()> thresholds_;
 };
 
