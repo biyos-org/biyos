@@ -177,7 +177,8 @@ biyos_add_test(test_model
     model/session/test_stream.cpp
     model/session/test_timer.cpp
     model/session/test_warnings.cpp
-    model/test_gather.cpp)
+    model/test_gather.cpp
+    model/test_linear.cpp)
 target_include_directories(test_model PRIVATE core/utils model/utils utils)
 target_link_libraries(test_model PRIVATE biyos_internal)
 

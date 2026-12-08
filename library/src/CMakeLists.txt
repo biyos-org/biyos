@@ -306,6 +306,7 @@ add_library(biyos_internal STATIC
     model/session/session.cpp
     model/utils/checks.cpp
     model/utils/compressed.cpp
+    model/utils/linear.cpp
     model/utils/renumber.cpp
     solver/bricks.cpp
     solver/nlp/point.cpp
