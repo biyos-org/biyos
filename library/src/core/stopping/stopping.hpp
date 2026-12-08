@@ -54,6 +54,7 @@ struct Record
     std::optional<Real> stationarity;
     std::optional<Real> complementarity;
     std::optional<Real> gap;
+    Index pairs = 0;
     Scales scales;
     std::optional<Index> iteration;
     const biyos::Deadline *deadline = nullptr;

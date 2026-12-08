@@ -185,6 +185,7 @@ stopping::Record Recorder::record(const Values &values,
             .stationarity = linalg::infinity_norm(duals),
             .complementarity = linalg::infinity_norm(gaps_),
             .gap = linalg::one_norm(gaps_),
+            .pairs = blocks_.size(),
             .scales = {.gradient = linalg::infinity_norm(values.gradient),
                        .multipliers =
                            stopping::Multipliers{.rows = iterate.lambda, .bounds = iterate.w},

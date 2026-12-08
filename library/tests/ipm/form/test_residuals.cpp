@@ -245,6 +245,7 @@ TEST_F(ResidualTest, Sum)
     const Run result = run(built, solution(built), 0.25);
     EXPECT_NEAR(*result.record.gap, (2.0 + 0.5 + 0.7) * 1e-8, kRounding);
     EXPECT_EQ(*result.record.scales.objective, result.values.objective);
+    EXPECT_EQ(result.record.pairs, 7);
 }
 
 TEST_F(ResidualTest, Sign)
