@@ -124,8 +124,8 @@ Check feasibility_of(const Record &record, const Tolerances &tolerances) noexcep
 Check stationarity_of(const Record &record, const Tolerances &tolerances) noexcept;
 Check complementarity_of(const Record &record, const Tolerances &tolerances) noexcept;
 Check gap_of(const Record &record, const Tolerances &tolerances) noexcept;
-Check linear_stationarity_of(const Record &record, const Tolerances &tolerances) noexcept;
-Check linear_complementarity_of(const Record &record, const Tolerances &tolerances) noexcept;
+Check gap_stationarity_of(const Record &record, const Tolerances &tolerances) noexcept;
+Check gap_complementarity_of(const Record &record, const Tolerances &tolerances) noexcept;
 Measures measures(const Record &record, const Tolerances &tolerances, Stopping preset) noexcept;
 const Check &check_of(const Report &report, std::string_view name);
 Report merged(Report recheck, const Report &engine);

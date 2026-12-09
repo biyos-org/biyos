@@ -38,14 +38,14 @@ std::unique_ptr<StoppingTest> make_complementarity(const Lookup &lookup)
     return std::make_unique<stopping::Complementarity>(lookup);
 }
 
-std::unique_ptr<StoppingTest> make_linear_stationarity(const Lookup &lookup)
+std::unique_ptr<StoppingTest> make_gap_stationarity(const Lookup &lookup)
 {
-    return std::make_unique<stopping::LinearStationarity>(lookup);
+    return std::make_unique<stopping::GapStationarity>(lookup);
 }
 
-std::unique_ptr<StoppingTest> make_linear_complementarity(const Lookup &lookup)
+std::unique_ptr<StoppingTest> make_gap_complementarity(const Lookup &lookup)
 {
-    return std::make_unique<stopping::LinearComplementarity>(lookup);
+    return std::make_unique<stopping::GapComplementarity>(lookup);
 }
 
 std::unique_ptr<StoppingTest> make_gap(const Lookup &lookup)
@@ -68,8 +68,8 @@ void add_stopping(Registry &registry)
     registry.add<StoppingTest>("feasibility", {}, make_feasibility);
     registry.add<StoppingTest>("stationarity", {}, make_stationarity);
     registry.add<StoppingTest>("complementarity", {}, make_complementarity);
-    registry.add<StoppingTest>("linear_stationarity", {}, make_linear_stationarity);
-    registry.add<StoppingTest>("linear_complementarity", {}, make_linear_complementarity);
+    registry.add<StoppingTest>("gap_stationarity", {}, make_gap_stationarity);
+    registry.add<StoppingTest>("gap_complementarity", {}, make_gap_complementarity);
     registry.add<StoppingTest>("gap", {}, make_gap);
     registry.add<StoppingTest>("iterations", {}, make_iterations);
     registry.add<StoppingTest>("deadline", {}, make_deadline);

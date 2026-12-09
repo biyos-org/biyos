@@ -120,8 +120,7 @@ extern char flag_quasidefinite[BIYOS_LDLFLG_QDEF == 16 ? 1 : -1];
 #if !defined(BIYOS_FD_FORWARD) || BIYOS_FD_FORWARD != 1 || BIYOS_FD_CENTRAL != 2
 #error "a public difference scheme changed"
 #endif
-#if !defined(BIYOS_STOP_AUTO) || BIYOS_STOP_AUTO != 1 || BIYOS_STOP_KKT != 2 ||                    \
-    BIYOS_STOP_LINEAR != 3
+#if !defined(BIYOS_STOP_AUTO) || BIYOS_STOP_AUTO != 1 || BIYOS_STOP_KKT != 2 || BIYOS_STOP_GAP != 3
 #error "a public stopping preset changed"
 #endif
 #if BIYOS_EVTKND_MSG != 1 || BIYOS_EVTKND_INV != 2 || BIYOS_EVTKND_SPAN != 3 ||                    \

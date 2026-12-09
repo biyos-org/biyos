@@ -14,11 +14,11 @@ Check Stationarity::check(const Record &record) const
     return stationarity_of(record, tolerances_);
 }
 
-LinearStationarity::LinearStationarity(const Lookup &lookup) : tolerances_(lookup) {}
+GapStationarity::GapStationarity(const Lookup &lookup) : tolerances_(lookup) {}
 
-Check LinearStationarity::check(const Record &record) const
+Check GapStationarity::check(const Record &record) const
 {
-    return linear_stationarity_of(record, tolerances_);
+    return gap_stationarity_of(record, tolerances_);
 }
 
 }

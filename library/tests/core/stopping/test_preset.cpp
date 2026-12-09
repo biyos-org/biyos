@@ -108,7 +108,7 @@ class PresetTest : public testing::Test
 
 TEST_F(PresetTest, Names)
 {
-    const Report report = decided(Stopping::Linear);
+    const Report report = decided(Stopping::Gap);
     ASSERT_EQ(report.checks.size(), kNames.size());
     for (std::size_t i = 0; i < kNames.size(); ++i)
     {
@@ -118,7 +118,7 @@ TEST_F(PresetTest, Names)
 
 TEST_F(PresetTest, Thresholds)
 {
-    const Report report = decided(Stopping::Linear);
+    const Report report = decided(Stopping::Gap);
     EXPECT_EQ(report.status, TerminationStatus::LocallySolved);
     EXPECT_EQ(report.claim, Claim::Local);
     const Check &feasibility = check_of(report, kFeasibility);
@@ -144,7 +144,7 @@ TEST_F(PresetTest, Gap)
     record_.gap = 1e-3;
     record_.scales.objective = 1.0;
     EXPECT_EQ(decided(Stopping::Kkt).status, TerminationStatus::LocallySolved);
-    const Report report = decided(Stopping::Linear);
+    const Report report = decided(Stopping::Gap);
     EXPECT_EQ(report.status, TerminationStatus::NotSolved);
     EXPECT_EQ(report.claim, Claim::None);
     EXPECT_EQ(check_of(report, kGap).verdict, Verdict::Failed);
@@ -155,7 +155,7 @@ TEST_F(PresetTest, Feasibility)
 {
     bounds_[0].value = 100.0 + 2e-6;
     EXPECT_EQ(decided(Stopping::Kkt).status, TerminationStatus::LocallySolved);
-    const Report report = decided(Stopping::Linear);
+    const Report report = decided(Stopping::Gap);
     EXPECT_EQ(report.status, TerminationStatus::NotSolved);
     EXPECT_EQ(check_of(report, kFeasibility).verdict, Verdict::Failed);
 }
@@ -166,7 +166,7 @@ TEST_F(PresetTest, Multipliers)
     record_.stationarity = 1e-6;
     record_.complementarity = 1e-7;
     EXPECT_EQ(decided(Stopping::Kkt).status, TerminationStatus::LocallySolved);
-    const Report report = decided(Stopping::Linear);
+    const Report report = decided(Stopping::Gap);
     EXPECT_EQ(check_of(report, kStationarity).scale, 50.0);
     EXPECT_EQ(check_of(report, kStationarity).verdict, Verdict::Failed);
     EXPECT_EQ(check_of(report, kComplementarity).scale, 1.0);
@@ -176,15 +176,15 @@ TEST_F(PresetTest, Multipliers)
 TEST_F(PresetTest, Unfilled)
 {
     record_.scales.multipliers.reset();
-    Report report = decided(Stopping::Linear);
+    Report report = decided(Stopping::Gap);
     EXPECT_EQ(report.status, TerminationStatus::LocallySolved);
     record_.stationarity.reset();
-    report = decided(Stopping::Linear);
+    report = decided(Stopping::Gap);
     EXPECT_EQ(check_of(report, kStationarity).verdict, Verdict::Skipped);
     record_.stationarity = 1e-7;
     record_.scales.gradient.reset();
     record_.complementarity.reset();
-    report = decided(Stopping::Linear);
+    report = decided(Stopping::Gap);
     EXPECT_EQ(report.status, TerminationStatus::NotSolved);
     EXPECT_EQ(check_of(report, kStationarity).verdict, Verdict::Skipped);
     EXPECT_EQ(check_of(report, kComplementarity).verdict, Verdict::Skipped);
@@ -195,7 +195,7 @@ TEST_F(PresetTest, Bands)
     options_.set_double(Option::StatRel, 1e-4);
     options_.set_double(Option::ComplRel, 1e-6);
     record_.scales.gradient = 0.5;
-    const Report report = decided(Stopping::Linear);
+    const Report report = decided(Stopping::Gap);
     const Check &stationarity = check_of(report, kStationarity);
     EXPECT_EQ(stationarity.scale, 1.0);
     EXPECT_EQ(stationarity.threshold, 1e-4);
@@ -204,11 +204,11 @@ TEST_F(PresetTest, Bands)
 
 TEST_F(PresetTest, Fills)
 {
-    const Tolerances linear(lookup(Stopping::Linear));
-    expect_band(linear.feasibility({}), 0.0, 1e-8);
-    expect_band(linear.stationarity(), kInfinity, 1e-8);
-    expect_band(linear.complementarity(), kInfinity, 1e-8);
-    expect_band(linear.gap(), kInfinity, 1e-8);
+    const Tolerances gap(lookup(Stopping::Gap));
+    expect_band(gap.feasibility({}), 0.0, 1e-8);
+    expect_band(gap.stationarity(), kInfinity, 1e-8);
+    expect_band(gap.complementarity(), kInfinity, 1e-8);
+    expect_band(gap.gap(), kInfinity, 1e-8);
     for (const Stopping preset : {Stopping::Auto, Stopping::Kkt})
     {
         EXPECT_TRUE(fills_of(preset).empty());
@@ -219,34 +219,33 @@ TEST_F(PresetTest, UserSet)
 {
     options_.set_double(Option::StatRel, 1e-4);
     options_.set_double(Option::FeasAbs, 1e-6);
-    const Tolerances linear(lookup(Stopping::Linear));
-    expect_band(linear.stationarity(), kInfinity, 1e-4);
-    expect_band(linear.feasibility({}), 1e-6, 1e-8);
-    expect_band(linear.complementarity(), kInfinity, 1e-8);
+    const Tolerances gap(lookup(Stopping::Gap));
+    expect_band(gap.stationarity(), kInfinity, 1e-4);
+    expect_band(gap.feasibility({}), 1e-6, 1e-8);
+    expect_band(gap.complementarity(), kInfinity, 1e-8);
 }
 
 TEST_F(PresetTest, Barrier)
 {
-    const Tolerances linear(lookup(Stopping::Linear));
+    const Tolerances gap(lookup(Stopping::Gap));
     record_.pairs = 100000;
-    const Measures measured = measures(record_, linear, Stopping::Linear);
+    const Measures measured = measures(record_, gap, Stopping::Gap);
     EXPECT_EQ(measured.complementarity.threshold, 1e-8);
     EXPECT_EQ(measured.barrier, 1e4 * 1e-8 / 1e5);
-    EXPECT_EQ(measures(record_, linear, Stopping::Kkt).barrier, 1e-8);
-    EXPECT_EQ(measures(record_, linear, Stopping::Auto).barrier, 1e-8);
+    EXPECT_EQ(measures(record_, gap, Stopping::Kkt).barrier, 1e-8);
+    EXPECT_EQ(measures(record_, gap, Stopping::Auto).barrier, 1e-8);
     record_.pairs = 10;
-    EXPECT_EQ(measures(record_, linear, Stopping::Linear).barrier, 1e-8);
+    EXPECT_EQ(measures(record_, gap, Stopping::Gap).barrier, 1e-8);
     record_.pairs = 100000;
     record_.gap.reset();
-    EXPECT_EQ(measures(record_, linear, Stopping::Linear).barrier, 1e-8);
+    EXPECT_EQ(measures(record_, gap, Stopping::Gap).barrier, 1e-8);
 }
 
 TEST_F(PresetTest, Unpaired)
 {
     options_.set_double(Option::ComplRel, 1e-6);
     record_.scales.objective = 0.5;
-    const Measures measured =
-        measures(record_, Tolerances(lookup(Stopping::Linear)), Stopping::Linear);
+    const Measures measured = measures(record_, Tolerances(lookup(Stopping::Gap)), Stopping::Gap);
     EXPECT_EQ(measured.complementarity.threshold, 1e-6);
     EXPECT_EQ(measured.barrier, 1e-8);
 }

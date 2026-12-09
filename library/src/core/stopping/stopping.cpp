@@ -29,7 +29,7 @@ namespace
 
 constexpr Real kMissing = std::numeric_limits<Real>::quiet_NaN();
 
-constexpr Real kLinearTolerance = 1e-8;
+constexpr Real kGapTolerance = 1e-8;
 
 constexpr std::array kKktSlots{
     Slot{.name = kFeasibility, .brick = kFeasibility},
@@ -39,22 +39,22 @@ constexpr std::array kKktSlots{
     Slot{.name = "deadline", .brick = "deadline"},
 };
 
-constexpr std::array kLinear{
+constexpr std::array kGapSlots{
     Slot{.name = kFeasibility, .brick = kFeasibility},
-    Slot{.name = kStationarity, .brick = "linear_stationarity"},
-    Slot{.name = kComplementarity, .brick = "linear_complementarity"},
+    Slot{.name = kStationarity, .brick = "gap_stationarity"},
+    Slot{.name = kComplementarity, .brick = "gap_complementarity"},
     Slot{.name = kGap, .brick = kGap},
     Slot{.name = "iterations", .brick = "iterations"},
     Slot{.name = "deadline", .brick = "deadline"},
 };
 
-const std::array kLinearFills{
+const std::array kGapFills{
     Fill{.option = Option::FeasAbs, .value = 0.0},
-    Fill{.option = Option::FeasRel, .value = kLinearTolerance},
+    Fill{.option = Option::FeasRel, .value = kGapTolerance},
     Fill{.option = Option::StatAbs, .value = kInfinity},
-    Fill{.option = Option::StatRel, .value = kLinearTolerance},
+    Fill{.option = Option::StatRel, .value = kGapTolerance},
     Fill{.option = Option::ComplAbs, .value = kInfinity},
-    Fill{.option = Option::ComplRel, .value = kLinearTolerance},
+    Fill{.option = Option::ComplRel, .value = kGapTolerance},
 };
 
 std::span<const Slot> slots_of(Stopping preset) noexcept
@@ -64,8 +64,8 @@ std::span<const Slot> slots_of(Stopping preset) noexcept
     case Stopping::Auto:
     case Stopping::Kkt:
         return kKktSlots;
-    case Stopping::Linear:
-        return kLinear;
+    case Stopping::Gap:
+        return kGapSlots;
     }
     return kKktSlots;
 }
@@ -219,7 +219,7 @@ Real barrier_of(Real threshold,
     case Stopping::Auto:
     case Stopping::Kkt:
         return threshold;
-    case Stopping::Linear:
+    case Stopping::Gap:
         return (std::min)(threshold, per_pair(record, tolerances));
     }
     return threshold;
@@ -331,7 +331,7 @@ Check gap_of(const Record &record, const Tolerances &tolerances) noexcept
     return check;
 }
 
-Check linear_stationarity_of(const Record &record, const Tolerances &tolerances) noexcept
+Check gap_stationarity_of(const Record &record, const Tolerances &tolerances) noexcept
 {
     if (!record.stationarity || !record.scales.gradient)
     {
@@ -341,7 +341,7 @@ Check linear_stationarity_of(const Record &record, const Tolerances &tolerances)
     return scaled(*record.stationarity, gradient, tolerances.stationarity());
 }
 
-Check linear_complementarity_of(const Record &record, const Tolerances &tolerances) noexcept
+Check gap_complementarity_of(const Record &record, const Tolerances &tolerances) noexcept
 {
     if (!record.complementarity)
     {
@@ -393,8 +393,8 @@ std::span<const Fill> fills_of(Stopping preset) noexcept
     case Stopping::Auto:
     case Stopping::Kkt:
         return {};
-    case Stopping::Linear:
-        return kLinearFills;
+    case Stopping::Gap:
+        return kGapFills;
     }
     return {};
 }

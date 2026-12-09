@@ -100,9 +100,9 @@ Stopping preset_of(const Model &model, const Lookup &lookup)
     switch (chosen)
     {
     case Stopping::Auto:
-        return linear(model) ? Stopping::Linear : Stopping::Kkt;
+        return linear(model) ? Stopping::Gap : Stopping::Kkt;
     case Stopping::Kkt:
-    case Stopping::Linear:
+    case Stopping::Gap:
         return chosen;
     }
     return chosen;

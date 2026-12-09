@@ -169,7 +169,7 @@ TEST_F(VerifyTest, Gap)
 {
     Point point = solve().point;
     point.bounds[3] = 1.0;
-    const Report report = verify(point, Stopping::Linear);
+    const Report report = verify(point, Stopping::Gap);
     const Check &gap = check_of(report, kGap);
     const Check &complementarity = check_of(report, kComplementarity);
     EXPECT_EQ(gap.verdict, Verdict::Failed);
@@ -187,9 +187,9 @@ TEST_F(VerifyTest, Sum)
     second.bounds[0] = 1e-2;
     Point both = first;
     both.bounds[0] = 1e-2;
-    const Real one = check_of(verify(first, Stopping::Linear), kGap).value;
-    const Real other = check_of(verify(second, Stopping::Linear), kGap).value;
-    const Report report = verify(both, Stopping::Linear);
+    const Real one = check_of(verify(first, Stopping::Gap), kGap).value;
+    const Real other = check_of(verify(second, Stopping::Gap), kGap).value;
+    const Report report = verify(both, Stopping::Gap);
     EXPECT_GT((std::min)(one, other), 1e-3);
     EXPECT_NEAR(check_of(report, kGap).value, one + other, 1e-6);
     EXPECT_NEAR(check_of(report, kComplementarity).value, (std::max)(one, other), 1e-6);

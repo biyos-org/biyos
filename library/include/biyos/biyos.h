@@ -116,7 +116,7 @@ BIYOS_API BIYOS_status BIYOS_interrupt(BIYOS_env *env);
 
 #define BIYOS_STOP_AUTO 1
 #define BIYOS_STOP_KKT 2
-#define BIYOS_STOP_LINEAR 3
+#define BIYOS_STOP_GAP 3
 
 #define BIYOS_OPTKND_BOOL 1
 #define BIYOS_OPTKND_INT 2

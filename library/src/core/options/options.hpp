@@ -108,7 +108,7 @@ enum class Stopping
 {
     Auto = BIYOS_STOP_AUTO,
     Kkt = BIYOS_STOP_KKT,
-    Linear = BIYOS_STOP_LINEAR,
+    Gap = BIYOS_STOP_GAP,
 };
 
 struct BoolRule

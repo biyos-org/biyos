@@ -45,20 +45,21 @@ class Stopping(IntEnum):
     Attributes
     ----------
     AUTO
-        ``LINEAR`` for an LP, ``KKT`` otherwise. The default.
+        ``GAP`` for an LP, ``KKT`` otherwise. The default.
     KKT
         Feasibility, stationarity and complementarity at their
         tolerances, with the iteration and time limits.
-    LINEAR
+    GAP
         Feasibility, stationarity, complementarity and the gap on the
-        scale of the data, with the iteration and time limits, for an
-        LP. A tolerance not set defaults to 1e-8 relative with no
+        scale of the data, with the iteration and time limits. On an
+        LP the gap is the distance between the primal and dual
+        objectives. A tolerance not set defaults to 1e-8 relative with no
         absolute part.
     """
 
     AUTO = 1
     KKT = 2
-    LINEAR = 3
+    GAP = 3
 
 
 class OptionSource(IntEnum):

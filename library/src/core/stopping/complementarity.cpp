@@ -14,11 +14,11 @@ Check Complementarity::check(const Record &record) const
     return complementarity_of(record, tolerances_);
 }
 
-LinearComplementarity::LinearComplementarity(const Lookup &lookup) : tolerances_(lookup) {}
+GapComplementarity::GapComplementarity(const Lookup &lookup) : tolerances_(lookup) {}
 
-Check LinearComplementarity::check(const Record &record) const
+Check GapComplementarity::check(const Record &record) const
 {
-    return linear_complementarity_of(record, tolerances_);
+    return gap_complementarity_of(record, tolerances_);
 }
 
 }
