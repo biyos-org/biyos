@@ -114,6 +114,9 @@ extern char flag_quasidefinite[BIYOS_LDLFLG_QDEF == 16 ? 1 : -1];
     BIYOS_OPTSRC_DFLT != 3
 #error "a public option source changed"
 #endif
+#if !defined(BIYOS_OPTSCOPE_MDL) || BIYOS_OPTSCOPE_MDL != 1 || BIYOS_OPTSCOPE_ENV != 2
+#error "a public option scope changed"
+#endif
 #if !defined(BIYOS_CHK_NONE) || BIYOS_CHK_NONE != 1 || BIYOS_CHK_CHEAP != 2 || BIYOS_CHK_FULL != 3
 #error "a public checking value changed"
 #endif

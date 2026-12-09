@@ -80,8 +80,8 @@ enum class OptionKind
 
 enum class Scope
 {
-    Model = 1,
-    Environment,
+    Model = BIYOS_OPTSCOPE_MDL,
+    Environment = BIYOS_OPTSCOPE_ENV,
 };
 
 enum class OptionSource

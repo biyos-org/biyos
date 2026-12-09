@@ -188,6 +188,11 @@ value BIYOS_OPTSRC_ENV The model shares the value set on its environment.
 value BIYOS_OPTSRC_DFLT Neither the model nor its environment set the option: it holds its default.
 since 0.1.0
 
+table Option scopes
+value BIYOS_OPTSCOPE_MDL A model may hold its own value of the option.
+value BIYOS_OPTSCOPE_ENV The option is set on the environment only, and every model call on it fails.
+since 0.1.0
+
 table Option ids
 value BIYOS_OPT_SEED The id of `seed`.
 value BIYOS_OPT_MAXTIME The id of `maxtime`.

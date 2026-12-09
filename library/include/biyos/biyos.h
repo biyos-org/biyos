@@ -129,6 +129,9 @@ BIYOS_API BIYOS_status BIYOS_interrupt(BIYOS_env *env);
 #define BIYOS_OPTSRC_ENV 2
 #define BIYOS_OPTSRC_DFLT 3
 
+#define BIYOS_OPTSCOPE_MDL 1
+#define BIYOS_OPTSCOPE_ENV 2
+
 BIYOS_API BIYOS_status BIYOS_getoptid(BIYOS_env *env, const char *name, BIYOS_int *opt);
 BIYOS_API BIYOS_status BIYOS_getoptknd(BIYOS_env *env, BIYOS_int opt, BIYOS_int *knd);
 BIYOS_API BIYOS_status BIYOS_getoptver(BIYOS_env *env,
