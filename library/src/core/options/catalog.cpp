@@ -49,6 +49,11 @@ constexpr OptionKind kind_of(const FlagsRule &)
 
 }
 
+int n_options()
+{
+    return static_cast<int>(option_table().size());
+}
+
 Option find_option(std::string_view name)
 {
     const std::span<const OptionSpec> table = option_table();
@@ -72,6 +77,16 @@ Option find_option(int id)
 std::string_view name_of(Option option)
 {
     return row_of(option_table(), option).name;
+}
+
+std::string_view doc_of(Option option)
+{
+    return row_of(option_table(), option).doc;
+}
+
+Scope scope_of(Option option)
+{
+    return row_of(option_table(), option).scope;
 }
 
 OptionKind kind_of(Option option)

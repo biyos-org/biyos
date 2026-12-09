@@ -6,6 +6,7 @@ from biyos._env.options import (
     Checking,
     Differences,
     Masks,
+    OptionScope,
     OptionSource,
     Stopping,
 )
@@ -124,6 +125,7 @@ __all__ = [
     "Objectives",
     "Offset",
     "Operator",
+    "OptionScope",
     "OptionSource",
     "PiecewiseLinear",
     "PiecewiseLinears",

@@ -2,7 +2,7 @@ import threading
 import weakref
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
-from ctypes import byref, c_void_p
+from ctypes import byref, c_char_p, c_void_p
 from functools import partial
 from typing import TYPE_CHECKING, NoReturn
 
@@ -15,6 +15,7 @@ from biyos._convert.text import encoded, text
 from biyos._env import values
 from biyos._env.event import Event, EventKind, EventLevel
 from biyos._env.hooks import Hooks, checked_hook
+from biyos._env.options import OptionScope
 from biyos._env.relay import Relay
 from biyos._env.values import Value
 from biyos._env.watch import watched
@@ -258,6 +259,108 @@ class Env:
         self._call(lib.BIYOS_getoptver, option, *pointers)
         return Versions(*(version_text(number.value) for number in numbers))
 
+    def getnopt(self) -> int:
+        """Count the options.
+
+        Their ids run from 1 to the count, and ``getoptname`` gives the
+        name of each.
+
+        Returns
+        -------
+        n
+            The number of options.
+
+        See Also
+        --------
+        BIYOS_getnopt
+        """
+        n = c_integer()
+        self._call(lib.BIYOS_getnopt, byref(n))
+        return n.value
+
+    def getoptname(self, opt: int) -> str:
+        """Read the name of an option from its id.
+
+        Parameters
+        ----------
+        opt
+            The id of the option, from 1 to ``getnopt()``.
+
+        Returns
+        -------
+        name
+            The name, such as ``"maxtime"``.
+
+        Raises
+        ------
+        TypeError
+            When ``opt`` is not an int.
+        OverflowError
+            When ``opt`` does not fit in a C int.
+        Error
+            When no option has that id.
+
+        See Also
+        --------
+        BIYOS_getoptname
+        """
+        option = integer("opt", opt)
+        return self._option_text(lib.BIYOS_getoptname, option)
+
+    def getoptdoc(self, name: str) -> str:
+        """Read the one-line description of an option.
+
+        Parameters
+        ----------
+        name
+            The name of the option.
+
+        Returns
+        -------
+        doc
+            The description, a sentence such as
+            ``"Wall time limit in seconds."``.
+
+        Raises
+        ------
+        Error
+            When the name is unknown.
+
+        See Also
+        --------
+        BIYOS_getoptdoc
+        """
+        option = self._option(name)
+        return self._option_text(lib.BIYOS_getoptdoc, option)
+
+    def getoptscope(self, name: str) -> OptionScope:
+        """Read whether a model may hold its own value of an option.
+
+        Parameters
+        ----------
+        name
+            The name of the option.
+
+        Returns
+        -------
+        scope
+            ``OptionScope.MODEL`` when a model may hold its own value,
+            ``OptionScope.ENV`` when only the environment holds one.
+
+        Raises
+        ------
+        Error
+            When the name is unknown.
+
+        See Also
+        --------
+        BIYOS_getoptscope
+        """
+        option = self._option(name)
+        scope = c_integer()
+        self._call(lib.BIYOS_getoptscope, option, byref(scope))
+        return OptionScope(scope.value)
+
     def addhook(
         self,
         hk: Callable[[Event], object],
@@ -441,6 +544,11 @@ class Env:
         option = c_integer()
         self._call(lib.BIYOS_getoptid, _name(name), byref(option))
         return option.value
+
+    def _option_text(self, function: Callable[..., int], option: int) -> str:
+        found = c_char_p()
+        self._call(function, option, byref(found))
+        return (found.value or b"").decode()
 
     def _call(self, function: Callable[..., int], *arguments: object) -> None:
         with self._busy():

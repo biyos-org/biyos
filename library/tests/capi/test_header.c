@@ -114,6 +114,9 @@ extern char flag_quasidefinite[BIYOS_LDLFLG_QDEF == 16 ? 1 : -1];
     BIYOS_OPTSRC_DFLT != 3
 #error "a public option source changed"
 #endif
+#if !defined(BIYOS_OPTSCOPE_MDL) || BIYOS_OPTSCOPE_MDL != 1 || BIYOS_OPTSCOPE_ENV != 2
+#error "a public option scope changed"
+#endif
 #if !defined(BIYOS_CHK_NONE) || BIYOS_CHK_NONE != 1 || BIYOS_CHK_CHEAP != 2 || BIYOS_CHK_FULL != 3
 #error "a public checking value changed"
 #endif
@@ -715,6 +718,23 @@ static int matches(const char *found, const char *wanted)
     return found != NULL && strcmp(found, wanted) == 0;
 }
 
+static BIYOS_status use_catalog(BIYOS_env *env)
+{
+    BIYOS_int n = 0;
+    BIYOS_int scope = 0;
+    const char *name = NULL;
+    const char *doc = NULL;
+    if (BIYOS_getnopt(env, &n) != BIYOS_OK || n < BIYOS_OPT_SEED ||
+        BIYOS_getoptname(env, BIYOS_OPT_SEED, &name) != BIYOS_OK || !matches(name, "seed") ||
+        BIYOS_getoptdoc(env, BIYOS_OPT_SEED, &doc) != BIYOS_OK || doc == NULL ||
+        BIYOS_getoptscope(env, BIYOS_OPT_THREADS, &scope) != BIYOS_OK ||
+        scope != BIYOS_OPTSCOPE_ENV)
+    {
+        return BIYOS_ERR_INTERNAL;
+    }
+    return BIYOS_OK;
+}
+
 static BIYOS_status set_names(BIYOS_model *model)
 {
     const BIYOS_index idx[2] = {1, 0};
@@ -1010,7 +1030,8 @@ int main(void)
     {
         status = BIYOS_ERR_INTERNAL;
     }
-    if (BIYOS_getoptknd(env, BIYOS_OPT_SEED, &kind) != BIYOS_OK || kind != BIYOS_OPTKND_INT)
+    if (BIYOS_getoptknd(env, BIYOS_OPT_SEED, &kind) != BIYOS_OK || kind != BIYOS_OPTKND_INT ||
+        use_catalog(env) != BIYOS_OK)
     {
         status = BIYOS_ERR_INTERNAL;
     }
