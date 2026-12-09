@@ -35,6 +35,7 @@ using biyos::Real;
 using biyos::Timing;
 using biyos::TimingTree;
 using biyos::to_size;
+using biyos::ipm::advance;
 using biyos::ipm::Blocks;
 using biyos::ipm::Boundary;
 using biyos::ipm::Form;
@@ -266,4 +267,15 @@ TEST_F(StepTest, Unprepared)
               "internal error: step: lengths before prepare");
     EXPECT_EQ(failure([&] { fresh.reset(iterate, kMu, timing); }),
               "internal error: step: reset before prepare");
+}
+
+TEST(AdvanceTest, Point)
+{
+    const Reals from{1.0, 2.0};
+    const Reals direction{-2.0, 4.0};
+    Reals to(2);
+    advance(from, direction, 0.25, to);
+    EXPECT_EQ(to, (Reals{0.5, 3.0}));
+    advance(from, direction, 0.0, to);
+    EXPECT_EQ(to, from);
 }

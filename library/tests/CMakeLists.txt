@@ -296,6 +296,7 @@ biyos_add_test(test_linalg
     linalg/symbolic/test_statistics.cpp
     linalg/symbolic/test_supernodes.cpp
     linalg/symbolic/test_symbolic.cpp
+    linalg/vector/test_blend.cpp
     linalg/vector/test_norm.cpp
     linalg/utils/draws.cpp
     linalg/utils/elimination/elimination.cpp

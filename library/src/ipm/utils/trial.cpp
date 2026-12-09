@@ -27,17 +27,6 @@ namespace
 constexpr Real kNan = std::numeric_limits<Real>::quiet_NaN();
 constexpr Measures kBroken{.theta = kNan, .objective = kNan, .barrier = kNan};
 
-void advance(std::span<const Real> from,
-             std::span<const Real> along,
-             Real alpha,
-             std::span<Real> to) noexcept
-{
-    for (std::size_t i = 0; i < to.size(); ++i)
-    {
-        to[i] = from[i] + alpha * along[i];
-    }
-}
-
 void accumulate(Real weight, std::span<const Real> added, std::span<Real> sum) noexcept
 {
     for (std::size_t i = 0; i < sum.size(); ++i)

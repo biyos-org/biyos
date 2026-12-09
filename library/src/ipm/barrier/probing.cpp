@@ -31,11 +31,8 @@ Real Probing::centering(Real average, const Subproblem &subproblem, Probe &probe
     const Iterate &direction = probe.direction(0.0);
     const Lengths lengths = probe.lengths(direction, 1.0);
     blocks().apply(direction.x, direction.s, du_);
-    for (std::size_t i = 0; i < u_.size(); ++i)
-    {
-        u_[i] = subproblem.u[i] + lengths.primal * du_[i];
-        w_[i] = subproblem.w[i] + lengths.dual * direction.w[i];
-    }
+    advance(subproblem.u, du_, lengths.primal, u_);
+    advance(subproblem.w, direction.w, lengths.dual, w_);
     const Real sigma = std::pow((std::max)(0.0, blocks().average(u_, w_) / average), power_);
     if (safeguard_ && efficiency(average, direction.w) > kEfficiency)
     {
