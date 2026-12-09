@@ -6,6 +6,7 @@
 #include "core/options/table.hpp"
 #include "core/timing/clock.hpp"
 #include "handles.hpp"
+#include "messages.hpp"
 
 #include <gtest/gtest.h>
 
@@ -27,6 +28,7 @@ using biyos::PartDefault;
 using biyos::row_of;
 using biyos::Scope;
 using biyos::Version;
+using biyos::test::kOption;
 using biyos::test::last_message;
 
 namespace
@@ -289,7 +291,7 @@ TEST(CApiTest, CatalogIds)
     ASSERT_EQ(BIYOS_getnopt(env.get(), &n), BIYOS_OK);
     for (const BIYOS_int opt : {0, n + 1})
     {
-        const std::string message = "invalid argument: option " + std::to_string(opt) + ": unknown";
+        const std::string message = std::string(kOption) + std::to_string(opt) + ": unknown";
         const char *text = nullptr;
         BIYOS_int scope = 0;
         EXPECT_EQ(BIYOS_getoptname(env.get(), opt, &text), BIYOS_ERR_BADARG);
