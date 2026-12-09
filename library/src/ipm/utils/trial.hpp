@@ -45,6 +45,7 @@ class Line final : public Trial
     Measures at(Real alpha) override;
     Corrected correct(Real weight, Real mu) override;
     const Iterate &correction() const noexcept;
+    Measures measure(std::span<const Real> x, std::span<const Real> s);
 
   private:
     Measures along(const Iterate &direction, Real alpha);

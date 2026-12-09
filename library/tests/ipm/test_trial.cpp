@@ -229,6 +229,19 @@ TEST_F(LineTest, Moved)
     EXPECT_EQ(spans(timed, TimingTree::kNone), (Spans{{"evaluate", 1}}));
 }
 
+TEST_F(LineTest, Measured)
+{
+    const Iterate there = moved(scene.direction, 0.5);
+    TimingTree timed;
+    Line line = timed_line(timed);
+    const Measures found = line.measure(there.x, there.s);
+    const Measures expected = scene.line.at(0.5);
+    EXPECT_DOUBLE_EQ(found.theta, expected.theta);
+    EXPECT_DOUBLE_EQ(found.objective, expected.objective);
+    EXPECT_DOUBLE_EQ(found.barrier, expected.barrier);
+    EXPECT_EQ(spans(timed, TimingTree::kNone), (Spans{{"evaluate", 1}}));
+}
+
 TEST_F(LineTest, Slope)
 {
     const Slope slope = scene.line.slope();

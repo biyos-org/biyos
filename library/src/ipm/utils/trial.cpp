@@ -102,9 +102,14 @@ Measures Line::along(const Iterate &direction, Real alpha)
 {
     advance(point_.iterate.x, direction.x, alpha, x_);
     advance(point_.iterate.s, direction.s, alpha, s_);
-    form_.values_at(x_, values_, timing_);
-    primal(form_, values_.rows, s_, primal_);
-    return measures_of(x_, s_, values_.objective, primal_);
+    return measure(x_, s_);
+}
+
+Measures Line::measure(std::span<const Real> x, std::span<const Real> s)
+{
+    form_.values_at(x, values_, timing_);
+    primal(form_, values_.rows, s, primal_);
+    return measures_of(x, s, values_.objective, primal_);
 }
 
 Measures Line::measures_of(std::span<const Real> x,
