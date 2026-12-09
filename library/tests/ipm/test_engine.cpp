@@ -122,8 +122,11 @@ using biyos::linalg::Residual;
 using biyos::linalg::Tile;
 using biyos::stopping::Check;
 using biyos::stopping::check_of;
+using biyos::stopping::error_of;
 using biyos::stopping::kComplementarity;
+using biyos::stopping::kFeasibility;
 using biyos::stopping::kStationarity;
+using biyos::stopping::Measures;
 using biyos::test::below;
 using biyos::test::boxed;
 using biyos::test::circle;
@@ -299,6 +302,7 @@ struct Trace
     Real infeasibility = 0.0;
     Real scale = 0.0;
     Real threshold = 0.0;
+    Real error = 0.0;
 };
 
 using Traces = std::vector<Trace>;
@@ -322,7 +326,8 @@ Real Recorded::do_update(Real mu, const Subproblem &subproblem, Probe &) noexcep
                        .w = Reals(subproblem.w.begin(), subproblem.w.end()),
                        .infeasibility = subproblem.infeasibility,
                        .scale = subproblem.scale,
-                       .threshold = subproblem.threshold});
+                       .threshold = subproblem.threshold,
+                       .error = subproblem.error});
     return mu;
 }
 
@@ -1183,8 +1188,13 @@ TEST_F(EngineTest, Target)
         const Outcome outcome = solve(problem, {1.0});
         const Check &stationarity = check_of(outcome.report, kStationarity);
         const Check &complementarity = check_of(outcome.report, kComplementarity);
+        const Measures measured{.feasibility = check_of(outcome.report, kFeasibility),
+                                .stationarity = stationarity,
+                                .complementarity = complementarity,
+                                .barrier = complementarity.threshold};
         const Trace &trace = traced[biyos::to_size(k)];
         EXPECT_EQ(bits_of(trace.infeasibility), bits_of(stationarity.value / stationarity.scale));
+        EXPECT_EQ(bits_of(trace.error), bits_of(error_of(measured)));
         EXPECT_EQ(bits_of(trace.scale), bits_of(complementarity.scale));
         EXPECT_EQ(bits_of(trace.threshold), bits_of(complementarity.threshold));
         EXPECT_EQ(bits_of(trace.u), bits_of(selected(problem, outcome)));

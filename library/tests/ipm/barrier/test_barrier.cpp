@@ -100,7 +100,8 @@ class BarrierTest : public testing::Test
                 .w = w,
                 .infeasibility = infeasibility,
                 .scale = scale,
-                .threshold = threshold};
+                .threshold = threshold,
+                .error = phi};
     }
 
     Real error(const Subproblem &part, Real mu) { return gauge.update(mu, part, probe, timing).mu; }
@@ -131,6 +132,7 @@ class BarrierTest : public testing::Test
     Reals w{0.0};
     Real scale = 1.0;
     Real threshold = kThreshold;
+    Real phi = 0.0;
     Monotone barrier;
     Gauge gauge;
     Halving halving;

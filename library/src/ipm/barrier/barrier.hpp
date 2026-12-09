@@ -22,6 +22,7 @@ struct Subproblem
     Real infeasibility;
     Real scale;
     Real threshold;
+    Real error;
 };
 
 struct Shift

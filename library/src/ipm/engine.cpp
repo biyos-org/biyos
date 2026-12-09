@@ -313,7 +313,8 @@ void Engine::target()
         .w = iterate_.w,
         .infeasibility = (std::max)(stationarity.value / stationarity.scale, progress_.primal),
         .scale = complementarity.scale,
-        .threshold = measures_.barrier};
+        .threshold = measures_.barrier,
+        .error = stopping::error_of(measures_)};
     follow(roles_.barrier->update(progress_.mu, subproblem, probe_, timing_));
 }
 

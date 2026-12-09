@@ -277,7 +277,8 @@ TEST(AllocationTest, Barrier)
                                 .w = w,
                                 .infeasibility = 0.0,
                                 .scale = 1.0,
-                                .threshold = 1e-6};
+                                .threshold = 1e-6,
+                                .error = 0.0};
     Monotone barrier;
     Tally probe;
     barrier.prepare(blocks);

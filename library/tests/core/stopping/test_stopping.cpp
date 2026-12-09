@@ -23,6 +23,7 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <limits>
 #include <memory>
 #include <span>
 #include <string>
@@ -53,6 +54,7 @@ using biyos::Tolerances;
 using biyos::stopping::Check;
 using biyos::stopping::check_of;
 using biyos::stopping::Entry;
+using biyos::stopping::error_of;
 using biyos::stopping::exact;
 using biyos::stopping::kComplementarity;
 using biyos::stopping::Kind;
@@ -511,6 +513,29 @@ TEST(VerdictTest, Measures)
     EXPECT_EQ(unfilled.feasibility.verdict, Verdict::Skipped);
     EXPECT_EQ(unfilled.stationarity.verdict, Verdict::Skipped);
     EXPECT_EQ(unfilled.complementarity.verdict, Verdict::Skipped);
+}
+
+TEST(VerdictTest, Error)
+{
+    const Real nan = std::numeric_limits<Real>::quiet_NaN();
+    Measures measured{.feasibility = scaled(0.5, 2.0, {}),
+                      .stationarity = scaled(3.0, 4.0, {}),
+                      .complementarity = scaled(0.1, 1.0, {}),
+                      .barrier = 0.0};
+    EXPECT_EQ(error_of(measured), 0.75);
+    measured.stationarity = unchecked(Kind::Convergence);
+    EXPECT_EQ(error_of(measured), 0.25);
+    measured.feasibility.value = -1.0;
+    EXPECT_EQ(error_of(measured), 0.1);
+    measured.complementarity = unchecked(Kind::Convergence);
+    EXPECT_EQ(error_of(measured), 0.0);
+    measured.stationarity = scaled(nan, 1.0, {});
+    EXPECT_TRUE(std::isnan(error_of(measured)));
+    measured.complementarity = scaled(9.0, 1.0, {});
+    EXPECT_TRUE(std::isnan(error_of(measured)));
+    measured.feasibility = scaled(nan, 1.0, {});
+    measured.stationarity = scaled(9.0, 1.0, {});
+    EXPECT_TRUE(std::isnan(error_of(measured)));
 }
 
 TEST_P(StoppingTest, Unfilled)
