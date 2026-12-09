@@ -1011,6 +1011,16 @@ TEST_F(EngineTest, Nonconvex)
     EXPECT_TRUE(warnings.empty());
 }
 
+TEST_F(EngineTest, Probing)
+{
+    options.set_string(Option::IpmCorrect, "inertia");
+    options.set_string(Option::IpmBarrier, "probing");
+    Quadratic problem = concave();
+    const Outcome outcome = solve(problem, {1.0});
+    expect_local(outcome);
+    expect_near(outcome.iterate.x, {kTop});
+}
+
 TEST_F(EngineTest, Deficient)
 {
     options.set_string(Option::IpmCorrect, "inertia");

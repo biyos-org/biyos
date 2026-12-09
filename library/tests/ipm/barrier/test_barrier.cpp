@@ -1,36 +1,53 @@
+#include "biyos/biyos.h"
 #include "core/env/env.hpp"
+#include "core/env/status.hpp"
 #include "core/numbers.hpp"
 #include "core/numeric/limits.hpp"
 #include "core/numeric/tolerances.hpp"
 #include "core/options/lookup.hpp"
 #include "core/options/options.hpp"
+#include "core/stopping/stopping.hpp"
+#include "core/timing/deadline.hpp"
 #include "core/timing/timer.hpp"
 #include "failure.hpp"
 #include "ipm/barrier/barrier.hpp"
 #include "ipm/barrier/monotone.hpp"
+#include "ipm/barrier/probing.hpp"
 #include "ipm/block/blocks.hpp"
+#include "ipm/engine.hpp"
 #include "ipm/form/form.hpp"
+#include "ipm/form/iterate.hpp"
+#include "ipm/step/step.hpp"
 #include "pair.hpp"
+#include "problems.hpp"
 #include "quadratic.hpp"
+#include "solver/bricks.hpp"
 #include "spans.hpp"
 #include "tally.hpp"
 
 #include <gtest/gtest.h>
 
+#include <cstddef>
 #include <limits>
 #include <memory>
+#include <string_view>
 #include <vector>
 
 namespace
 {
 
+using biyos::BarrierMode;
+using biyos::Deadline;
 using biyos::Env;
 using biyos::Index;
 using biyos::kEpsilon;
 using biyos::kInfinity;
 using biyos::Lookup;
+using biyos::Option;
 using biyos::Options;
 using biyos::Real;
+using biyos::Stopping;
+using biyos::TerminationStatus;
 using biyos::Timing;
 using biyos::TimingTree;
 using biyos::Tolerances;
@@ -38,24 +55,37 @@ using biyos::ipm::Adaptive;
 using biyos::ipm::Barrier;
 using biyos::ipm::Blocks;
 using biyos::ipm::Form;
+using biyos::ipm::Iterate;
+using biyos::ipm::Lengths;
 using biyos::ipm::Mode;
 using biyos::ipm::Monotone;
+using biyos::ipm::Outcome;
 using biyos::ipm::Probe;
+using biyos::ipm::Probing;
 using biyos::ipm::Shift;
 using biyos::ipm::Subproblem;
+using biyos::solver::add_bricks;
 using biyos::test::Bound;
+using biyos::test::boxed;
+using biyos::test::duplicated;
 using biyos::test::failure;
+using biyos::test::inequality;
+using biyos::test::loose;
 using biyos::test::Pair;
 using biyos::test::Quadratic;
+using biyos::test::ray;
+using biyos::test::repeated;
 using biyos::test::Row;
 using biyos::test::Spans;
 using biyos::test::spans;
 using biyos::test::Tally;
 using biyos::test::top;
+using biyos::test::unused;
 
 using Reals = std::vector<Real>;
 
 constexpr Real kThreshold = 1e-6;
+constexpr Real kNear = 1e-6;
 
 Quadratic bounded()
 {
@@ -89,6 +119,7 @@ class Halving final : public Barrier
 
 constexpr Adaptive::Settings kSettings{.lowest = 1e-6,
                                        .highest = 1000.0,
+                                       .mode = BarrierMode::Adaptive,
                                        .ratio = 0.9999,
                                        .window = 5,
                                        .fallback = 0.8};
@@ -107,6 +138,29 @@ class Constant final : public Adaptive
         ++calls;
         return value;
     }
+};
+
+class Scripted final : public Probe
+{
+  public:
+    Scripted(const Form &form, Index size) : affine(form.counts(), size) {}
+
+    const Iterate &direction(Real mu) override
+    {
+        target = mu;
+        return affine;
+    }
+
+    Lengths lengths(const Iterate &, Real share) override
+    {
+        fraction = share;
+        return taken;
+    }
+
+    Iterate affine;
+    Lengths taken;
+    Real target = -1.0;
+    Real fraction = -1.0;
 };
 
 class BarrierTest : public testing::Test
@@ -140,9 +194,44 @@ class BarrierTest : public testing::Test
         return adaptive.update(mu, subproblem(1.0), probe, timing).mu;
     }
 
+    void aim(const Reals &dw)
+    {
+        script.affine.x = {-1.0};
+        script.affine.w = dw;
+        script.taken = {.primal = 0.5, .dual = 1.0};
+    }
+
+    Real probed(Barrier &rule, Real error)
+    {
+        phi = error;
+        return rule.update(0.1, subproblem(1.0), script, timing).mu;
+    }
+
+    std::unique_ptr<Barrier> made()
+    {
+        std::unique_ptr<Barrier> rule = env.registry().make<Barrier>("probing", Lookup(options));
+        rule->prepare(blocks);
+        return rule;
+    }
+
     Shift shifted(Real mu, Real infeasibility)
     {
         return barrier.update(mu, subproblem(infeasibility), probe, timing);
+    }
+
+    Outcome solved(Quadratic &model, const Reals &start, std::string_view rule)
+    {
+        options.set_string(Option::IpmBarrier, rule);
+        const Lookup lookup(options);
+        Form built = Form::build(model, lookup, timing);
+        const Deadline deadline(lookup, env.clock(), env.interrupt());
+        return biyos::ipm::solve(built,
+                                 start,
+                                 env.registry(),
+                                 lookup,
+                                 Stopping::Kkt,
+                                 deadline,
+                                 timing);
     }
 
     void add_pair()
@@ -170,6 +259,7 @@ class BarrierTest : public testing::Test
     Halving halving;
     Constant adaptive{kSettings};
     Tally probe;
+    Scripted script{form, blocks.size()};
 };
 
 void expect_kept(Shift shift, Real mu)
@@ -383,6 +473,21 @@ TEST_F(BarrierTest, Window)
     EXPECT_EQ(adapted(2.0, 0.1), kSettings.fallback * 0.04);
 }
 
+TEST_F(BarrierTest, Free)
+{
+    Adaptive::Settings settings = kSettings;
+    settings.mode = BarrierMode::Free;
+    Constant free{settings};
+    free.prepare(blocks);
+    w = {0.04};
+    for (const Real error : {1.0, 2.0, 4.0})
+    {
+        phi = error;
+        EXPECT_DOUBLE_EQ(free.update(0.1, subproblem(1.0), probe, timing).mu, 0.02);
+        EXPECT_EQ(free.mode(), Mode::Free);
+    }
+}
+
 TEST_F(BarrierTest, Clip)
 {
     w = {1.0};
@@ -397,4 +502,104 @@ TEST_F(BarrierTest, Clip)
     const Index calls = adaptive.calls;
     EXPECT_EQ(adapted(0.125, 0.1), Tolerances::barrier_floor(kThreshold));
     EXPECT_EQ(adaptive.calls, calls);
+}
+
+TEST_F(BarrierTest, Sigma)
+{
+    w = {0.5};
+    aim({-0.25});
+    for (const auto &[power, mu] : {std::pair{3.0, 0.5 / 64.0}, std::pair{1.0, 0.125}})
+    {
+        Probing probing(kSettings, power);
+        probing.prepare(blocks);
+        EXPECT_EQ(probing.update(0.1, subproblem(1.0), script, timing).mu, mu);
+    }
+    EXPECT_EQ(script.target, 0.0);
+    EXPECT_EQ(script.fraction, 1.0);
+    EXPECT_EQ(u, Reals{1.0});
+    EXPECT_EQ(w, Reals{0.5});
+}
+
+TEST_F(BarrierTest, Overshoot)
+{
+    w = {0.5};
+    aim({0.0});
+    script.taken = {.primal = 2.0, .dual = 1.0};
+    Probing probing(kSettings, 2.5);
+    probing.prepare(blocks);
+    EXPECT_EQ(probing.update(0.1, subproblem(1.0), script, timing).mu, kSettings.lowest * 0.5);
+    EXPECT_EQ(probing.mode(), Mode::Free);
+}
+
+TEST_F(BarrierTest, Options)
+{
+    add_bricks(env.registry(), env.pool());
+    options.set_double(Option::BarrierPower, 2.0);
+    options.set_double(Option::BarrierLowest, 0.01);
+    options.set_double(Option::BarrierHighest, 2.0);
+    options.set_double(Option::BarrierRatio, 0.5);
+    options.set_int(Option::BarrierWindow, 1);
+    options.set_double(Option::BarrierFallback, 0.25);
+    w = {0.5};
+    aim({-0.25});
+    const std::unique_ptr<Barrier> rule = made();
+    for (const Real error : {1.0, 0.4, 0.15, 0.19})
+    {
+        EXPECT_DOUBLE_EQ(probed(*rule, error), 0.03125);
+        EXPECT_EQ(rule->mode(), Mode::Free);
+    }
+    EXPECT_EQ(probed(*rule, 0.3), updated(0.125, 1.0));
+    EXPECT_EQ(rule->mode(), Mode::Monotone);
+    script.affine.w = {-0.5};
+    EXPECT_DOUBLE_EQ(probed(*made(), 1.0), 0.005);
+    script.affine.x = {1.0};
+    script.affine.w = {0.5};
+    EXPECT_DOUBLE_EQ(probed(*made(), 1.0), 1.0);
+}
+
+TEST_F(BarrierTest, Choices)
+{
+    add_bricks(env.registry(), env.pool());
+    options.set_double(Option::BarrierPower, 2.0);
+    options.set_int(Option::BarrierMode, BIYOS_BARMODE_FREE);
+    w = {0.5};
+    aim({0.1});
+    const std::unique_ptr<Barrier> rule = made();
+    for (const Real error : {1.0, 2.0, 4.0})
+    {
+        EXPECT_DOUBLE_EQ(probed(*rule, error), 0.18);
+        EXPECT_EQ(rule->mode(), Mode::Free);
+    }
+}
+
+TEST_F(BarrierTest, Probing)
+{
+    add_bricks(env.registry(), env.pool());
+    options.set_string(Option::IpmCorrect, "inertia");
+    struct Case
+    {
+        Quadratic (*made)();
+        Reals start;
+    };
+    const std::vector<Case> cases{{boxed, {0.5, 0.5}},
+                                  {inequality, {0.0, 0.0}},
+                                  {repeated, {0.5, 0.5}},
+                                  {duplicated, {0.0, 0.0}},
+                                  {loose, {0.5, 0.0}},
+                                  {unused, {0.5, 0.0}},
+                                  {[] { return ray(1.0); }, {1.0}}};
+    for (const Case &item : cases)
+    {
+        Quadratic model = item.made();
+        const Outcome monotone = solved(model, item.start, "monotone");
+        const Outcome probing = solved(model, item.start, "probing");
+        EXPECT_EQ(monotone.report.status, TerminationStatus::LocallySolved);
+        EXPECT_EQ(probing.report.status, TerminationStatus::LocallySolved);
+        EXPECT_LT(probing.iterations, monotone.iterations);
+        ASSERT_EQ(probing.iterate.x.size(), monotone.iterate.x.size());
+        for (std::size_t i = 0; i < probing.iterate.x.size(); ++i)
+        {
+            EXPECT_NEAR(probing.iterate.x[i], monotone.iterate.x[i], kNear);
+        }
+    }
 }

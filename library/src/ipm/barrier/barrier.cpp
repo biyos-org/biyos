@@ -20,6 +20,7 @@ void Barrier::prepare(const Blocks &blocks)
 {
     blocks_ = &blocks;
     scratch_.assign(to_size(blocks.size()), 0.0);
+    do_prepare(blocks);
 }
 
 namespace
@@ -65,6 +66,8 @@ const Blocks &Barrier::blocks() const noexcept
 {
     return *blocks_;
 }
+
+void Barrier::do_prepare(const Blocks &) {}
 
 Real Barrier::do_accepted(Real mu) noexcept
 {
@@ -120,7 +123,7 @@ Real Adaptive::do_update(Real mu, const Subproblem &subproblem, Probe &probe)
         }
         mode_ = Mode::Free;
     }
-    else if (filled_ > 0 && !within(subproblem.error, largest()))
+    else if (failing(subproblem.error))
     {
         return fall_back(subproblem);
     }
@@ -136,6 +139,18 @@ Real Adaptive::do_update(Real mu, const Subproblem &subproblem, Probe &probe)
         return fall_back(subproblem);
     }
     return floored(std::clamp(sigma, settings_.lowest, settings_.highest) * average_, subproblem);
+}
+
+bool Adaptive::failing(Real error) const noexcept
+{
+    switch (settings_.mode)
+    {
+    case BarrierMode::Adaptive:
+        return filled_ > 0 && !within(error, largest());
+    case BarrierMode::Free:
+        return false;
+    }
+    return false;
 }
 
 bool Adaptive::within(Real error, Real bound) const noexcept

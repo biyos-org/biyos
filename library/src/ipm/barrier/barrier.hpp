@@ -73,6 +73,7 @@ class Barrier : public Brick
     Real decrease(Real mu, const Subproblem &subproblem) noexcept;
 
   private:
+    virtual void do_prepare(const Blocks &blocks);
     virtual Real do_update(Real mu, const Subproblem &subproblem, Probe &probe) = 0;
     virtual Real do_accepted(Real mu) noexcept;
     virtual Real do_restored(Real mu) noexcept;
@@ -88,6 +89,7 @@ class Adaptive : public Barrier
     {
         Real lowest;
         Real highest;
+        BarrierMode mode;
         Real ratio;
         Index window;
         Real fallback;
@@ -102,6 +104,7 @@ class Adaptive : public Barrier
     Real do_update(Real mu, const Subproblem &subproblem, Probe &probe) final;
     virtual Real centering(Real average, const Subproblem &subproblem, Probe &probe) = 0;
 
+    bool failing(Real error) const noexcept;
     bool within(Real error, Real bound) const noexcept;
     Real largest() const noexcept;
     void remember(Real error) noexcept;

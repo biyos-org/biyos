@@ -237,6 +237,13 @@ value BIYOS_OPT_IPMSTART The id of `ipm_start`.
 value BIYOS_OPT_IPMHESSIAN The id of `ipm_hessian`.
 value BIYOS_OPT_GAPTOLABS The id of `gaptol_abs`.
 value BIYOS_OPT_GAPTOLREL The id of `gaptol_rel`.
+value BIYOS_OPT_IPMBARRIERPOWER The id of `ipm_barrier_power`.
+value BIYOS_OPT_IPMBARRIERLOWEST The id of `ipm_barrier_lowest`.
+value BIYOS_OPT_IPMBARRIERHIGHEST The id of `ipm_barrier_highest`.
+value BIYOS_OPT_IPMBARRIERMODE The id of `ipm_barrier_mode`.
+value BIYOS_OPT_IPMBARRIERRATIO The id of `ipm_barrier_ratio`.
+value BIYOS_OPT_IPMBARRIERWINDOW The id of `ipm_barrier_window`.
+value BIYOS_OPT_IPMBARRIERFALLBACK The id of `ipm_barrier_fallback`.
 since 0.1.0
 
 table Checking
@@ -254,6 +261,11 @@ table Stopping
 value BIYOS_STOP_AUTO `gap` for an LP, `kkt` otherwise. The default of `stopping`.
 value BIYOS_STOP_KKT Feasibility, stationarity and complementarity at their tolerances, with the iteration and time limits.
 value BIYOS_STOP_GAP Feasibility, stationarity, complementarity and the gap on the scale of the data, with the iteration and time limits. On an LP the gap is the distance between the primal and dual objectives. A tolerance not set on the model or its environment defaults to 1e-8 relative with no absolute part: `feastol_abs` is 0, `stattol_abs`, `compltol_abs` and `gaptol_abs` are infinite.
+since 0.1.0
+
+table Barrier modes
+value BIYOS_BARMODE_ADAPTIVE An adaptive barrier rule falls back to a monotone decrease while the KKT error does not fall. The default of `ipm_barrier_mode`.
+value BIYOS_BARMODE_FREE An adaptive barrier rule sets every barrier parameter by its own rule.
 since 0.1.0
 
 function BIYOS_getnopt

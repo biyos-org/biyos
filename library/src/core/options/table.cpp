@@ -41,6 +41,12 @@ constexpr std::array kStopping{
 };
 static_assert(kStopping.size() == static_cast<std::size_t>(Stopping::Gap));
 
+constexpr std::array kBarrierModes{
+    EnumValue{.number = BIYOS_BARMODE_ADAPTIVE, .name = "adaptive"},
+    EnumValue{.number = BIYOS_BARMODE_FREE, .name = "free"},
+};
+static_assert(kBarrierModes.size() == static_cast<std::size_t>(BarrierMode::Free));
+
 constexpr std::array kTable{
     OptionSpec{
         .id = Option::Seed,
@@ -338,7 +344,7 @@ constexpr std::array kTable{
         .name = "ipm_barrier",
         .scope = Scope::Model,
         .rule = StringRule{.default_value = "monotone"},
-        .doc = "The barrier parameter update of an interior point method: monotone.",
+        .doc = "The barrier parameter update of an interior point method: monotone or probing.",
         .versions = {.since = {0, 1, 0}},
     },
     OptionSpec{
@@ -389,10 +395,70 @@ constexpr std::array kTable{
         .doc = "Relative tolerance of the gap test.",
         .versions = {.since = {0, 1, 0}},
     },
+    OptionSpec{
+        .id = Option::BarrierPower,
+        .name = "ipm_barrier_power",
+        .scope = Scope::Model,
+        .rule = DoubleRule{.default_value = 3.0, .lower = 0.0},
+        .doc = "Exponent of the probing rule, applied to the ratio of the complementarity after an "
+               "affine step to the current one.",
+        .versions = {.since = {0, 1, 0}},
+    },
+    OptionSpec{
+        .id = Option::BarrierLowest,
+        .name = "ipm_barrier_lowest",
+        .scope = Scope::Model,
+        .rule = DoubleRule{.default_value = 1e-6, .lower = 0.0, .upper = 1.0},
+        .doc = "Smallest multiple of the average complementarity an adaptive barrier rule may set.",
+        .versions = {.since = {0, 1, 0}},
+    },
+    OptionSpec{
+        .id = Option::BarrierHighest,
+        .name = "ipm_barrier_highest",
+        .scope = Scope::Model,
+        .rule = DoubleRule{.default_value = 1000.0, .lower = 1.0},
+        .doc = "Largest multiple of the average complementarity an adaptive barrier rule may set.",
+        .versions = {.since = {0, 1, 0}},
+    },
+    OptionSpec{
+        .id = Option::BarrierMode,
+        .name = "ipm_barrier_mode",
+        .scope = Scope::Model,
+        .rule = EnumRule{.default_value = BIYOS_BARMODE_ADAPTIVE, .values = kBarrierModes},
+        .doc = "Whether an adaptive barrier rule falls back to a monotone decrease when the KKT "
+               "error grows.",
+        .versions = {.since = {0, 1, 0}},
+    },
+    OptionSpec{
+        .id = Option::BarrierRatio,
+        .name = "ipm_barrier_ratio",
+        .scope = Scope::Model,
+        .rule = DoubleRule{.default_value = 0.9999, .lower = 0.0, .upper = kBelowOne},
+        .doc = "Fraction of the largest recent KKT error a point must not exceed to keep an "
+               "adaptive barrier rule free.",
+        .versions = {.since = {0, 1, 0}},
+    },
+    OptionSpec{
+        .id = Option::BarrierWindow,
+        .name = "ipm_barrier_window",
+        .scope = Scope::Model,
+        .rule = IntRule{.default_value = 5, .lower = 0, .upper = 1000},
+        .doc = "Number of past points whose KKT errors an adaptive barrier rule compares against, "
+               "besides the last.",
+        .versions = {.since = {0, 1, 0}},
+    },
+    OptionSpec{
+        .id = Option::BarrierFallback,
+        .name = "ipm_barrier_fallback",
+        .scope = Scope::Model,
+        .rule = DoubleRule{.default_value = 0.8, .lower = 0.0, .upper = 1.0},
+        .doc = "Fraction of the average complementarity at which a monotone decrease starts.",
+        .versions = {.since = {0, 1, 0}},
+    },
 };
 
 static_assert(well_formed(kTable, kProject));
-static_assert(kTable.size() == static_cast<std::size_t>(Option::GapRel));
+static_assert(kTable.size() == static_cast<std::size_t>(Option::BarrierFallback));
 
 }
 

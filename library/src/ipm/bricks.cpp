@@ -4,6 +4,7 @@
 #include "core/options/lookup.hpp"
 #include "ipm/barrier/barrier.hpp"
 #include "ipm/barrier/monotone.hpp"
+#include "ipm/barrier/probing.hpp"
 #include "ipm/correct/correct.hpp"
 #include "ipm/correct/fixed.hpp"
 #include "ipm/correct/inertia.hpp"
@@ -20,6 +21,7 @@
 #include "ipm/step/step.hpp"
 #include "linalg/refine/refine.hpp"
 
+#include <array>
 #include <functional>
 #include <memory>
 
@@ -65,6 +67,19 @@ std::unique_ptr<Barrier> make_monotone(const Lookup &)
     return std::make_unique<Monotone>();
 }
 
+std::unique_ptr<Barrier> make_probing(const Lookup &lookup)
+{
+    const Adaptive::Settings settings{
+        .lowest = lookup.get_double(Option::BarrierLowest),
+        .highest = lookup.get_double(Option::BarrierHighest),
+        .mode = lookup.get_enum<BarrierMode>(Option::BarrierMode),
+        .ratio = lookup.get_double(Option::BarrierRatio),
+        .window = lookup.get_int(Option::BarrierWindow),
+        .fallback = lookup.get_double(Option::BarrierFallback),
+    };
+    return std::make_unique<Probing>(settings, lookup.get_double(Option::BarrierPower));
+}
+
 std::unique_ptr<Start> make_push(const Lookup &)
 {
     return std::make_unique<Push>();
@@ -74,6 +89,16 @@ std::unique_ptr<Step> make_boundary(const Lookup &)
 {
     return std::make_unique<Boundary>();
 }
+
+constexpr std::array kProbingOptions{
+    Option::BarrierPower,
+    Option::BarrierLowest,
+    Option::BarrierHighest,
+    Option::BarrierMode,
+    Option::BarrierRatio,
+    Option::BarrierWindow,
+    Option::BarrierFallback,
+};
 
 }
 
@@ -86,6 +111,7 @@ void add_bricks(Registry &registry)
     registry.add<Globalization>("none", {}, make_none);
     registry.add<Hessian>("exact", {}, make_exact);
     registry.add<Barrier>("monotone", {}, make_monotone);
+    registry.add<Barrier>("probing", kProbingOptions, make_probing);
     registry.add<Start>("push", {}, make_push);
     registry.add<Step>("boundary", {}, make_boundary);
 }

@@ -33,6 +33,7 @@
 #include <cstddef>
 #include <memory>
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace
@@ -116,10 +117,11 @@ struct Pass
     std::vector<Real> weights;
 };
 
-std::size_t solve_allocations(Env &env, int limit)
+std::size_t solve_allocations(Env &env, int limit, std::string_view barrier)
 {
     Options options(env);
     options.set_int(Option::IterationLimit, limit);
+    options.set_string(Option::IpmBarrier, barrier);
     const Lookup lookup(options);
     TimingTree tree;
     const Timing timing{env.stream(), tree};
@@ -338,5 +340,12 @@ TEST(AllocationTest, Engine)
 {
     Env env;
     biyos::solver::add_bricks(env.registry(), env.pool());
-    EXPECT_EQ(solve_allocations(env, 1), solve_allocations(env, 4));
+    EXPECT_EQ(solve_allocations(env, 1, "monotone"), solve_allocations(env, 4, "monotone"));
+}
+
+TEST(AllocationTest, Probing)
+{
+    Env env;
+    biyos::solver::add_bricks(env.registry(), env.pool());
+    EXPECT_EQ(solve_allocations(env, 1, "probing"), solve_allocations(env, 4, "probing"));
 }

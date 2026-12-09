@@ -219,6 +219,13 @@ def test_stopping():
     assert group("BIYOS_STOP_") == names
 
 
+def test_barrier_mode():
+    names = {
+        f"BIYOS_BARMODE_{value.name}": value for value in biyos.BarrierMode
+    }
+    assert group("BIYOS_BARMODE_") == names
+
+
 def test_factor_flags():
     assert set(FLAGS.values()) == set(biyos.FactorFlag)
     assert group("BIYOS_LDLFLG_") == FLAGS
