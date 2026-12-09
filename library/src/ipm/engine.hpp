@@ -18,6 +18,7 @@
 #include "ipm/globalize/globalize.hpp"
 #include "ipm/hessian/hessian.hpp"
 #include "ipm/kkt/kkt.hpp"
+#include "ipm/restore/restore.hpp"
 #include "ipm/start/start.hpp"
 #include "ipm/step/step.hpp"
 #include "ipm/utils/probe.hpp"
@@ -50,6 +51,7 @@ struct Roles
     std::unique_ptr<Barrier> barrier;
     std::unique_ptr<Step> step;
     std::unique_ptr<Globalization> globalization;
+    std::unique_ptr<Restoration> restore;
 };
 
 Roles roles_of(const Registry &registry, const Lookup &lookup);

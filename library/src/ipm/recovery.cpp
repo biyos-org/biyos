@@ -1,0 +1,96 @@
+#include "ipm/recovery.hpp"
+
+#include "core/bricks/registry.hpp"
+#include "core/numbers.hpp"
+#include "core/options/lookup.hpp"
+#include "core/stopping/stopping.hpp"
+#include "core/timing/deadline.hpp"
+#include "core/timing/timer.hpp"
+#include "ipm/engine.hpp"
+#include "ipm/form/form.hpp"
+#include "ipm/form/iterate.hpp"
+#include "ipm/form/problem.hpp"
+#include "ipm/globalize/globalize.hpp"
+#include "ipm/restore/restore.hpp"
+#include "ipm/utils/trial.hpp"
+
+#include <cmath>
+#include <span>
+#include <vector>
+
+namespace biyos::ipm
+{
+
+namespace
+{
+
+constexpr Real kShrink = 0.9;
+
+Roles inner_roles(const Registry &registry, const Lookup &lookup)
+{
+    Roles roles = roles_of(registry, lookup);
+    roles.globalization = registry.make<Globalization>("filter", lookup);
+    roles.restore = registry.make<Restoration>("none", lookup);
+    return roles;
+}
+
+bool defined(const Measures &measures) noexcept
+{
+    return std::isfinite(measures.theta) && std::isfinite(measures.objective) &&
+           std::isfinite(measures.barrier);
+}
+
+class Return final : public Exit
+{
+  public:
+    Return(const Restoration &brick, const Target &target, std::span<Real> x, std::span<Real> s)
+        : brick_(brick), target_(target), x_(x), s_(s)
+    {
+    }
+
+    bool accepts(const Iterate &iterate) override
+    {
+        brick_.recover(iterate, x_, s_);
+        return reached(target_.line.measure(x_, s_), target_.goal);
+    }
+
+  private:
+    const Restoration &brick_;
+    const Target &target_;
+    std::span<Real> x_;
+    std::span<Real> s_;
+};
+
+}
+
+bool reached(const Measures &measures, const Goal &goal)
+{
+    return defined(measures) && measures.theta <= kShrink * goal.theta &&
+           goal.globalization.acceptable(measures, goal.mu);
+}
+
+Recovery::Recovery(Inner inner,
+                   const Registry &registry,
+                   const Lookup &lookup,
+                   Stopping preset,
+                   const Deadline &deadline,
+                   Timing timing)
+    : brick_(inner.brick), form_(Form::build(inner.problem, lookup, timing)),
+      engine_(form_, inner_roles(registry, lookup), registry, lookup, preset, deadline, timing),
+      start_(engine_.iterate()), x_(to_size(inner.outer.variables)), s_(to_size(inner.outer.slacks))
+{
+}
+
+Resumed Recovery::run(const Entry &entry, Index first, const Target &target)
+{
+    const Real mu = brick_.start(entry, start_);
+    Return exit(brick_, target, x_, s_);
+    return engine_.resume(start_, mu, first, exit);
+}
+
+void Recovery::recover(std::span<Real> x, std::span<Real> s) const
+{
+    brick_.recover(engine_.iterate(), x, s);
+}
+
+}

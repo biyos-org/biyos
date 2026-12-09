@@ -185,6 +185,7 @@ add_library(biyos_internal STATIC
     ipm/correct/fixed.cpp
     ipm/correct/inertia.cpp
     ipm/engine.cpp
+    ipm/recovery.cpp
     ipm/form/form.cpp
     ipm/form/iterate.cpp
     ipm/form/layout.cpp

@@ -10,6 +10,8 @@
 #include "ipm/form/form.hpp"
 #include "ipm/form/iterate.hpp"
 #include "ipm/form/problem.hpp"
+#include "ipm/globalize/globalize.hpp"
+#include "ipm/recovery.hpp"
 #include "ipm/restore/feasibility.hpp"
 #include "ipm/restore/restore.hpp"
 #include "ipm/restore/unrestored.hpp"
@@ -20,6 +22,8 @@
 
 #include <cmath>
 #include <cstddef>
+#include <limits>
+#include <optional>
 #include <span>
 #include <utility>
 #include <vector>
@@ -36,11 +40,19 @@ using biyos::Real;
 using biyos::Timing;
 using biyos::TimingTree;
 using biyos::to_size;
+using biyos::ipm::Accepted;
 using biyos::ipm::Blocks;
 using biyos::ipm::Feasibility;
 using biyos::ipm::Form;
+using biyos::ipm::Globalization;
+using biyos::ipm::Goal;
 using biyos::ipm::Iterate;
+using biyos::ipm::Lengths;
+using biyos::ipm::Measures;
 using biyos::ipm::Problem;
+using biyos::ipm::reached;
+using biyos::ipm::Setup;
+using biyos::ipm::Trial;
 using biyos::ipm::Unrestored;
 using biyos::test::Bound;
 using biyos::test::circle;
@@ -54,6 +66,7 @@ constexpr Real kStep = 1e-4;
 constexpr Real kNear = 1e-6;
 constexpr Real kMu = 0.1;
 constexpr Real kPinned = 1.0;
+constexpr Real kNan = std::numeric_limits<Real>::quiet_NaN();
 
 Quadratic mixed()
 {
@@ -68,6 +81,27 @@ Quadratic mixed()
          .bound = {.lower = -kInfinity, .upper = 1.0}}};
     return {{.linear = {1.0, 1.0, 1.0}, .quadratic = {}}, variables, rows};
 }
+
+struct Gate
+{
+    bool open = true;
+    int augments = 0;
+};
+
+class Refused final : public Globalization
+{
+  public:
+    explicit Refused(Gate &gate) : gate_(gate) {}
+
+  private:
+    void do_prepare(const Setup &) override {}
+    std::optional<Accepted> do_accept(Trial &, Lengths, Real) override { return std::nullopt; }
+    bool do_acceptable(const Measures &, Real) const noexcept override { return gate_.open; }
+    void do_augment(const Measures &) override { ++gate_.augments; }
+    void do_reset() noexcept override {}
+
+    Gate &gate_;
+};
 
 std::vector<Real> dense_jacobian(Problem &problem, std::span<const Real> y)
 {
@@ -280,4 +314,18 @@ TEST_F(RestorationTest, Mapped)
     feasibility.recover(inner, x, s);
     EXPECT_EQ(x, (std::vector<Real>{1.0, 2.0}));
     EXPECT_EQ(s, (std::vector<Real>{7.0}));
+}
+
+TEST(RecoveryTest, Reached)
+{
+    Gate gate;
+    Refused globalization(gate);
+    globalization.prepare({});
+    const Goal goal{.globalization = globalization, .theta = 1.0, .mu = kMu};
+    EXPECT_TRUE(reached({.theta = 0.9, .objective = 1.0, .barrier = 1.0}, goal));
+    EXPECT_FALSE(reached({.theta = 0.95, .objective = 1.0, .barrier = 1.0}, goal));
+    EXPECT_FALSE(reached({.theta = 0.5, .objective = kNan, .barrier = 1.0}, goal));
+    EXPECT_FALSE(reached({.theta = 0.5, .objective = 1.0, .barrier = kInfinity}, goal));
+    gate.open = false;
+    EXPECT_FALSE(reached({.theta = 0.5, .objective = 1.0, .barrier = 1.0}, goal));
 }

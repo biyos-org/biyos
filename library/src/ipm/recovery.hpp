@@ -1,0 +1,67 @@
+#pragma once
+
+#include "core/bricks/registry.hpp"
+#include "core/numbers.hpp"
+#include "core/options/lookup.hpp"
+#include "core/stopping/stopping.hpp"
+#include "core/timing/deadline.hpp"
+#include "core/timing/timer.hpp"
+#include "ipm/engine.hpp"
+#include "ipm/form/form.hpp"
+#include "ipm/form/iterate.hpp"
+#include "ipm/form/problem.hpp"
+#include "ipm/globalize/globalize.hpp"
+#include "ipm/restore/restore.hpp"
+#include "ipm/utils/trial.hpp"
+
+#include <span>
+#include <vector>
+
+namespace biyos::ipm
+{
+
+struct Goal
+{
+    const Globalization &globalization;
+    Real theta = 0.0;
+    Real mu = 0.0;
+};
+
+struct Target
+{
+    Line &line;
+    Goal goal;
+};
+
+struct Inner
+{
+    Problem &problem;
+    Restoration &brick;
+    Counts outer;
+};
+
+bool reached(const Measures &measures, const Goal &goal);
+
+class Recovery
+{
+  public:
+    Recovery(Inner inner,
+             const Registry &registry,
+             const Lookup &lookup,
+             Stopping preset,
+             const Deadline &deadline,
+             Timing timing);
+
+    Resumed run(const Entry &entry, Index first, const Target &target);
+    void recover(std::span<Real> x, std::span<Real> s) const;
+
+  private:
+    Restoration &brick_;
+    Form form_;
+    Engine engine_;
+    Iterate start_;
+    std::vector<Real> x_;
+    std::vector<Real> s_;
+};
+
+}

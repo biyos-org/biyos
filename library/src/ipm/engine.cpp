@@ -18,6 +18,7 @@
 #include "ipm/globalize/globalize.hpp"
 #include "ipm/hessian/hessian.hpp"
 #include "ipm/kkt/kkt.hpp"
+#include "ipm/restore/restore.hpp"
 #include "ipm/start/start.hpp"
 #include "ipm/step/step.hpp"
 #include "ipm/utils/nonfinite.hpp"
@@ -70,7 +71,8 @@ Roles roles_of(const Registry &registry, const Lookup &lookup)
             .correction = registry.select<Correction>(lookup),
             .barrier = registry.select<Barrier>(lookup),
             .step = registry.select<Step>(lookup),
-            .globalization = registry.select<Globalization>(lookup)};
+            .globalization = registry.select<Globalization>(lookup),
+            .restore = registry.select<Restoration>(lookup)};
 }
 
 Engine::Engine(Form &form,
