@@ -344,6 +344,7 @@ struct Watch
     Index clears = 0;
     Index resets = 0;
     Index probes = 0;
+    bool corrections = false;
 };
 
 class Shifting final : public Barrier
@@ -503,7 +504,7 @@ class Watched final : public Globalization
     explicit Watched(Watch &watch) : watch_(watch) {}
 
   private:
-    void do_prepare(const Setup &) override {}
+    void do_prepare(const Setup &setup) override { watch_.corrections = setup.corrections; }
     std::optional<Accepted> do_accept(Trial &, Lengths lengths, Real) override
     {
         return Accepted{.lengths = lengths};
@@ -1520,4 +1521,26 @@ TEST_F(EngineTest, Cleared)
     Counting again(1);
     engine.resume(from, 0.25, 0, again);
     EXPECT_EQ(watch.clears, 2);
+}
+
+TEST_F(EngineTest, Uncorrected)
+{
+    options.set_string(Option::IpmGlobalize, "watched");
+    Quadratic problem = boxed();
+    Form form = Form::build(problem, lookup, timing);
+    const Deadline deadline(lookup, env.clock(), env.interrupt());
+    Engine engine(form,
+                  roles_of(env.registry(), lookup),
+                  env.registry(),
+                  lookup,
+                  Stopping::Kkt,
+                  deadline,
+                  timing);
+    EXPECT_TRUE(watch.corrections);
+    Iterate from(form.counts(), Blocks(form).size());
+    std::ranges::fill(from.x, 0.5);
+    std::ranges::fill(from.w, 1.0);
+    Counting exit(1);
+    engine.resume(from, 0.25, 0, exit);
+    EXPECT_FALSE(watch.corrections);
 }

@@ -104,7 +104,7 @@ class Engine
     bool take_step();
     void widen();
     void fail(const std::string &text);
-    void restart();
+    void restart(bool corrections);
     TerminationStatus status() const noexcept;
     Outcome outcome();
 

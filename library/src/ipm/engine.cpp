@@ -103,7 +103,7 @@ Engine::Engine(Form &form,
     roles_.kkt->prepare(form_, blocks_, *roles_.solver, timing_);
     roles_.barrier->prepare(blocks_);
     roles_.step->prepare(blocks_);
-    restart();
+    restart(true);
 }
 
 Outcome Engine::run(std::span<const Real> start)
@@ -133,7 +133,7 @@ Resumed Engine::resume(const Iterate &from, Real mu, Index first, Exit &exit)
     roles_.barrier->reset();
     progress_.mu = mu;
     progress_.mode = roles_.barrier->mode();
-    restart();
+    restart(false);
     trouble_ = false;
     exit_ = &exit;
     exited_ = false;
@@ -355,10 +355,11 @@ void Engine::fail(const std::string &text)
     trouble_ = true;
 }
 
-void Engine::restart()
+void Engine::restart(bool corrections)
 {
-    roles_.globalization->prepare(
-        {.iterations = limit_, .unit = Tolerances::violation_unit(violation_.weights())});
+    roles_.globalization->prepare({.iterations = limit_,
+                                   .unit = Tolerances::violation_unit(violation_.weights()),
+                                   .corrections = corrections});
 }
 
 TerminationStatus Engine::status() const noexcept
