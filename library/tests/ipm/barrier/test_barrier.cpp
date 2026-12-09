@@ -379,9 +379,9 @@ class BarrierTest : public testing::Test
         return rule.update(0.1, subproblem(1.0), script, timing).mu;
     }
 
-    std::unique_ptr<Barrier> made()
+    std::unique_ptr<Barrier> made(std::string_view name = "probing")
     {
-        std::unique_ptr<Barrier> rule = env.registry().make<Barrier>("probing", Lookup(options));
+        std::unique_ptr<Barrier> rule = env.registry().make<Barrier>(name, Lookup(options));
         rule->prepare(blocks);
         return rule;
     }
@@ -393,9 +393,14 @@ class BarrierTest : public testing::Test
 
     Outcome solved(Quadratic &model, const Reals &start, std::string_view rule)
     {
+        return solved(model, start, rule, timing);
+    }
+
+    Outcome solved(Quadratic &model, const Reals &start, std::string_view rule, Timing timed)
+    {
         options.set_string(Option::IpmBarrier, rule);
         const Lookup lookup(options);
-        Form built = Form::build(model, lookup, timing);
+        Form built = Form::build(model, lookup, timed);
         const Deadline deadline(lookup, env.clock(), env.interrupt());
         return biyos::ipm::solve(built,
                                  start,
@@ -403,7 +408,7 @@ class BarrierTest : public testing::Test
                                  lookup,
                                  Stopping::Kkt,
                                  deadline,
-                                 timing);
+                                 timed);
     }
 
     void add_pair()
@@ -975,4 +980,49 @@ TEST_F(BarrierTest, QualitySearch)
     {
         EXPECT_LE(item.chosen, item.paper);
     }
+}
+
+TEST_F(BarrierTest, Quality)
+{
+    add_bricks(env.registry(), env.pool());
+    options.set_string(Option::IpmCorrect, "inertia");
+    for (const Case &item : slice())
+    {
+        Quadratic model = item.made();
+        TimingTree calls;
+        const Outcome probing = solved(model, item.start, "probing");
+        const Outcome quality = solved(model, item.start, "quality", {env.stream(), calls});
+        EXPECT_EQ(quality.report.status, TerminationStatus::LocallySolved);
+        const std::size_t iteration = child(calls, top(calls, "engine"), "iteration");
+        const std::size_t rule = child(calls, iteration, "barrier");
+        ASSERT_NE(rule, TimingTree::kNone);
+        EXPECT_EQ(calls.nodes()[rule].count, quality.iterations);
+        EXPECT_EQ(spans(calls, rule), (Spans{{"solve", 2 * quality.iterations}}));
+        ASSERT_EQ(quality.iterate.x.size(), probing.iterate.x.size());
+        for (std::size_t i = 0; i < quality.iterate.x.size(); ++i)
+        {
+            EXPECT_NEAR(quality.iterate.x[i], probing.iterate.x[i], kNear);
+        }
+    }
+}
+
+TEST_F(BarrierTest, QualityOptions)
+{
+    add_bricks(env.registry(), env.pool());
+    options.set_double(Option::BarrierLowest, 1.0);
+    options.set_double(Option::BarrierHighest, 1.0);
+    options.set_double(Option::BarrierFallback, 0.25);
+    w = {0.5};
+    phi = 1.0;
+    Twin twin(form, blocks.size());
+    twin.affine.x = {-1.0};
+    twin.affine.w = {-0.25};
+    twin.centred.x = {1.0};
+    twin.centred.w = {-0.25};
+    const std::unique_ptr<Barrier> rule = made("quality");
+    EXPECT_EQ(rule->update(0.1, subproblem(1.0), twin, timing).mu, 0.5);
+    EXPECT_EQ(rule->mode(), Mode::Free);
+    twin.centred.x = {kNan};
+    EXPECT_EQ(made("quality")->update(0.1, subproblem(1.0), twin, timing).mu,
+              updated(0.25 * 0.5, 1.0));
 }

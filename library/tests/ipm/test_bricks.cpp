@@ -61,6 +61,7 @@ TEST_F(BrickTest, Barrier)
 {
     EXPECT_NE(env.registry().make<Barrier>("monotone", lookup), nullptr);
     EXPECT_NE(env.registry().make<Barrier>("probing", lookup), nullptr);
+    EXPECT_NE(env.registry().make<Barrier>("quality", lookup), nullptr);
 }
 
 TEST_F(BrickTest, Start)

@@ -350,3 +350,10 @@ TEST(AllocationTest, Probing)
     biyos::solver::add_bricks(env.registry(), env.pool());
     EXPECT_EQ(solve_allocations(env, 1, "probing"), solve_allocations(env, 4, "probing"));
 }
+
+TEST(AllocationTest, Quality)
+{
+    Env env;
+    biyos::solver::add_bricks(env.registry(), env.pool());
+    EXPECT_EQ(solve_allocations(env, 1, "quality"), solve_allocations(env, 4, "quality"));
+}
