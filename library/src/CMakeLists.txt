@@ -195,6 +195,7 @@ add_library(biyos_internal STATIC
     ipm/hessian/hessian.cpp
     ipm/kkt/augmented.cpp
     ipm/kkt/kkt.cpp
+    ipm/restore/feasibility.cpp
     ipm/restore/restore.cpp
     ipm/restore/unrestored.cpp
     ipm/start/push.cpp

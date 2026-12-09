@@ -56,6 +56,7 @@ TEST_F(BrickTest, Globalization)
 
 TEST_F(BrickTest, Restoration)
 {
+    EXPECT_NE(env.registry().make<Restoration>("feasibility", lookup), nullptr);
     EXPECT_NE(env.registry().make<Restoration>("none", lookup), nullptr);
 }
 
