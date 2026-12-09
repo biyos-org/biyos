@@ -60,12 +60,16 @@ _DEFAULTS: dict[int, Callable[..., int]] = {
     _capi.OPTKND_ENUM: lib.BIYOS_getoptintdflt,
 }
 
-_RANGELESS = {
+_NOUNS = {
     _capi.OPTKND_BOOL: "a bool",
+    _capi.OPTKND_INT: "an int",
+    _capi.OPTKND_DBL: "a double",
     _capi.OPTKND_STR: "a string",
     _capi.OPTKND_ENUM: "an enum",
     _capi.OPTKND_FLG: "flags",
 }
+
+_RANGED = {_capi.OPTKND_INT, _capi.OPTKND_DBL}
 
 
 def _release(
@@ -443,8 +447,8 @@ class Env:
         BIYOS_getoptintbnd, BIYOS_getoptdblbnd
         """
         option, kind = self._lookup(name)
-        if kind in _RANGELESS:
-            held = _RANGELESS[kind]
+        if kind not in _RANGED:
+            held = _NOUNS[kind]
             raise TypeError(f"option '{name}' is {held}, which has no range")
         if kind == _capi.OPTKND_DBL:
             reals = c_real(), c_real()
