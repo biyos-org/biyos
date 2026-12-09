@@ -10,14 +10,14 @@ from biyos import _capi
 from biyos._capi import lib
 from biyos._convert.handles import Handles
 from biyos._convert.integers import integer
-from biyos._convert.numbers import Index, c_index, c_integer
+from biyos._convert.numbers import Index, Real, c_index, c_integer, c_real
 from biyos._convert.text import encoded, text
 from biyos._env import values
 from biyos._env.event import Event, EventKind, EventLevel
 from biyos._env.hooks import Hooks, checked_hook
 from biyos._env.options import OptionScope
 from biyos._env.relay import Relay
-from biyos._env.values import Value
+from biyos._env.values import Scalar, Value
 from biyos._env.watch import watched
 from biyos._error import Error, check
 from biyos._factor import LinearSolver, checked_solver
@@ -50,6 +50,21 @@ _GETTERS: dict[int, Callable[..., int]] = {
     _capi.OPTKND_STR: lib.BIYOS_getenvstropt,
     _capi.OPTKND_ENUM: lib.BIYOS_getenvintopt,
     _capi.OPTKND_FLG: lib.BIYOS_getenvflgopt,
+}
+
+_DEFAULTS: dict[int, Callable[..., int]] = {
+    _capi.OPTKND_BOOL: lib.BIYOS_getoptbooldflt,
+    _capi.OPTKND_INT: lib.BIYOS_getoptintdflt,
+    _capi.OPTKND_DBL: lib.BIYOS_getoptdbldflt,
+    _capi.OPTKND_STR: lib.BIYOS_getoptstrdflt,
+    _capi.OPTKND_ENUM: lib.BIYOS_getoptintdflt,
+}
+
+_RANGELESS = {
+    _capi.OPTKND_BOOL: "a bool",
+    _capi.OPTKND_STR: "a string",
+    _capi.OPTKND_ENUM: "an enum",
+    _capi.OPTKND_FLG: "flags",
 }
 
 
@@ -360,6 +375,84 @@ class Env:
         scope = c_integer()
         self._call(lib.BIYOS_getoptscope, option, byref(scope))
         return OptionScope(scope.value)
+
+    def getoptdflt(self, name: str) -> Scalar:
+        """Read the default of an option.
+
+        The default is the library's own, which a value set on the
+        environment does not change.
+
+        Parameters
+        ----------
+        name
+            The name of the option.
+
+        Returns
+        -------
+        dflt
+            The default, of the type the option's kind gives, as ``getopt``
+            reads it on a fresh environment. An enum option gives a member
+            of its class, such as ``Checking.CHEAP``.
+
+        Raises
+        ------
+        TypeError
+            When the option is a flags option, whose default is per part.
+        Error
+            When the name is unknown.
+
+        See Also
+        --------
+        BIYOS_getoptbooldflt, BIYOS_getoptintdflt,
+        BIYOS_getoptdbldflt, BIYOS_getoptstrdflt
+        """
+        option, kind = self._lookup(name)
+        if kind == _capi.OPTKND_FLG:
+            raise TypeError(
+                f"option '{name}' is flags, whose default is per part"
+            )
+        found = values.slots(kind)
+        self._call(_DEFAULTS[kind], option, *map(byref, found))
+        return values.scalar(name, kind, found)
+
+    def getoptbnd(self, name: str) -> tuple[int, int] | tuple[Real, Real]:
+        """Read the range an int or double option accepts.
+
+        Parameters
+        ----------
+        name
+            The name of the option.
+
+        Returns
+        -------
+        bnd
+            The smallest and the largest value ``setopt`` accepts: two
+            ``int`` for an int option, two ``float`` for a double option,
+            where ``-inf`` and ``inf`` stand for no bound.
+
+        Raises
+        ------
+        TypeError
+            When the option is neither an int nor a double option. An enum
+            option has values rather than a range.
+        Error
+            When the name is unknown.
+
+        See Also
+        --------
+        BIYOS_getoptintbnd, BIYOS_getoptdblbnd
+        """
+        option, kind = self._lookup(name)
+        if kind in _RANGELESS:
+            held = _RANGELESS[kind]
+            raise TypeError(f"option '{name}' is {held}, which has no range")
+        if kind == _capi.OPTKND_DBL:
+            reals = c_real(), c_real()
+            self._call(lib.BIYOS_getoptdblbnd, option, *map(byref, reals))
+            return reals[0].value, reals[1].value
+        ints = c_integer(), c_integer()
+        self._call(lib.BIYOS_getoptintbnd, option, *map(byref, ints))
+        return ints[0].value, ints[1].value
 
     def addhook(
         self,

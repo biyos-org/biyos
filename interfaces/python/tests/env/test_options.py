@@ -214,15 +214,58 @@ def test_catalog_type(env, read):
 
 
 @pytest.mark.parametrize("name, default", DEFAULTS.items())
+def test_option_default(env, name, default):
+    found = env.getoptdflt(name)
+    assert type(found) is type(default)
+    assert found == default
+
+
+def test_default_kept(env):
+    env.setopt("seed", 42)
+    env.setopt("checking", biyos.Checking.FULL)
+    assert env.getoptdflt("seed") == 0
+    assert env.getoptdflt("checking") is biyos.Checking.CHEAP
+
+
+def test_flags_default(env, monkeypatch):
+    as_flags(env, monkeypatch, "seed")
+    message = "option 'seed' is flags, whose default is per part"
+    with pytest.raises(TypeError, match=message):
+        env.getoptdflt("seed")
+
+
+def test_ranges(env):
+    assert env.getoptbnd("maxtime") == (0.0, biyos.inf)
+    assert env.getoptbnd("seed") == (0, 2**31 - 1)
+    assert all(type(bound) is float for bound in env.getoptbnd("maxtime"))
+    assert all(type(bound) is int for bound in env.getoptbnd("seed"))
+
+
+@pytest.mark.parametrize("name", ["checking", "presolve", "repro"])
+def test_range_kind(env, name):
+    message = f"option '{name}' is {HELD[name]}, which has no range"
+    with pytest.raises(TypeError, match=message):
+        env.getoptbnd(name)
+
+
+def test_flags_range(env, monkeypatch):
+    as_flags(env, monkeypatch, "seed")
+    message = "option 'seed' is flags, which has no range"
+    with pytest.raises(TypeError, match=message):
+        env.getoptbnd("seed")
+
+
+@pytest.mark.parametrize("name, default", DEFAULTS.items())
 def test_default(env, name, default):
     value = env.getopt(name)
     assert type(value) is type(default)
     assert value == default
 
 
-def test_unknown_name(env):
+@pytest.mark.parametrize("read", ["getopt", "getoptdflt", "getoptbnd"])
+def test_unknown_name(env, read):
     with pytest.raises(biyos.Error) as caught:
-        env.getopt("seeds")
+        getattr(env, read)("seeds")
     assert str(caught.value) == "invalid argument: option 'seeds': unknown"
     assert caught.value.code == INVALID_ARGUMENT
 
