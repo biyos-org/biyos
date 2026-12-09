@@ -185,6 +185,37 @@ TEST_F(FilterTest, Feasibility)
     expect_corners(filter, {now});
 }
 
+TEST_F(FilterTest, Acceptable)
+{
+    EXPECT_FALSE(filter.acceptable({.theta = 0.5, .objective = 0.0, .barrier = 0.0}, kMu));
+    filter.augment({.theta = 1.0, .objective = 2.0, .barrier = 3.0});
+    EXPECT_TRUE(filter.acceptable({.theta = 0.5, .objective = 10.0, .barrier = 3.0}, kMu));
+    EXPECT_TRUE(filter.acceptable({.theta = 1.0, .objective = 1.0, .barrier = 3.0}, kMu));
+    EXPECT_TRUE(filter.acceptable({.theta = 1.0, .objective = 2.0, .barrier = 2.0}, kMu));
+    EXPECT_FALSE(filter.acceptable({.theta = 1.0, .objective = 2.0, .barrier = 3.0}, kMu));
+    EXPECT_FALSE(filter.acceptable({.theta = 0.999995, .objective = 2.0, .barrier = 3.0}, kMu));
+    EXPECT_FALSE(filter.acceptable({.theta = 1.0, .objective = 2.0 - 5e-6, .barrier = 3.0}, kMu));
+    EXPECT_FALSE(filter.acceptable({.theta = 0.5, .objective = kNan, .barrier = 0.0}, kMu));
+    EXPECT_FALSE(filter.acceptable({.theta = 1e4, .objective = -1e9, .barrier = 0.0}, kMu));
+    EXPECT_TRUE(filter.acceptable({.theta = 9e3, .objective = -1e9, .barrier = 0.0}, kMu));
+}
+
+TEST_F(FilterTest, Augment)
+{
+    const Measures first{.theta = 2.0, .objective = 2.0, .barrier = 3.0};
+    filter.augment(first);
+    expect_corners(filter, {first});
+    EXPECT_TRUE(filter.acceptable({.theta = 1.9e4, .objective = -1e9, .barrier = 0.0}, kMu));
+    EXPECT_FALSE(filter.acceptable({.theta = 2e4, .objective = -1e9, .barrier = 0.0}, kMu));
+    const Measures beside{.theta = 1.0, .objective = 5.0, .barrier = 3.0};
+    filter.augment(beside);
+    expect_corners(filter, {first, beside});
+    const Measures over{.theta = 0.5, .objective = 1.0, .barrier = 3.0};
+    filter.augment(over);
+    expect_corners(filter, {over});
+    EXPECT_TRUE(filter.acceptable({.theta = 1.9e4, .objective = -1e9, .barrier = 0.0}, kMu));
+}
+
 TEST_F(FilterTest, Corner)
 {
     const Measures corner{.theta = 1.0, .objective = 0.0, .barrier = 0.0};

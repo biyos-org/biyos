@@ -106,7 +106,7 @@ std::optional<Accepted> Filter::do_accept(Trial &trial, Lengths lengths, Real mu
     {
         const Measures next = trial.at(alpha);
         const Real phi = phi_of(next, mu);
-        if (acceptable(now, next, phi, alpha, mu))
+        if (admitted(next, phi, mu) && sufficient(now, next, phi, alpha))
         {
             return Accepted{.lengths = {.primal = alpha, .dual = lengths.dual},
                             .trials = trials,
@@ -128,6 +128,17 @@ std::optional<Accepted> Filter::do_accept(Trial &trial, Lengths lengths, Real mu
         }
     }
     return std::nullopt;
+}
+
+bool Filter::do_acceptable(const Measures &measures, Real mu) const noexcept
+{
+    return admitted(measures, phi_of(measures, mu), mu);
+}
+
+void Filter::do_augment(const Measures &measures)
+{
+    start(measures);
+    insert(measures);
 }
 
 void Filter::start(const Measures &first) noexcept
@@ -155,15 +166,6 @@ Real Filter::shortest(const Reference &now) const noexcept
     }
     const Real switched = kSwitch * std::pow(theta, kThetaPower) / std::pow(-now.slope, kPhiPower);
     return kSafety * (std::min)(margin, switched);
-}
-
-bool Filter::acceptable(const Reference &now,
-                        const Measures &next,
-                        Real phi,
-                        Real alpha,
-                        Real mu) const noexcept
-{
-    return admitted(next, phi, mu) && sufficient(now, next, phi, alpha);
 }
 
 bool Filter::sufficient(const Reference &now,
@@ -217,7 +219,7 @@ Acceptance Filter::take(const Reference &now, Real phi, Real alpha)
     const Acceptance kind = kind_of(now, phi, alpha);
     if (kind == Acceptance::Feasibility)
     {
-        augment(now.measures);
+        insert(now.measures);
     }
     return kind;
 }
@@ -237,7 +239,7 @@ bool Filter::admitted(const Measures &next, Real phi, Real mu) const noexcept
     return std::isfinite(phi) && next.theta < theta_max_ && std::ranges::all_of(corners_, clear);
 }
 
-void Filter::augment(const Measures &corner)
+void Filter::insert(const Measures &corner)
 {
     std::erase_if(corners_, [&](const Measures &held) { return dominates(corner, held); });
     corners_.push_back(corner);

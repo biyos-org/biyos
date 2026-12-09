@@ -70,11 +70,15 @@ class Globalization : public Brick
 
     void prepare(Index iterations, Real unit);
     std::optional<Accepted> accept(Trial &trial, Lengths lengths, Real mu, Timing timing);
+    bool acceptable(const Measures &measures, Real mu) const;
+    void augment(const Measures &measures);
     void reset();
 
   private:
     virtual void do_prepare(Index iterations, Real unit) = 0;
     virtual std::optional<Accepted> do_accept(Trial &trial, Lengths lengths, Real mu) = 0;
+    virtual bool do_acceptable(const Measures &measures, Real mu) const noexcept;
+    virtual void do_augment(const Measures &measures);
     virtual void do_reset() noexcept = 0;
 
     bool prepared_ = false;

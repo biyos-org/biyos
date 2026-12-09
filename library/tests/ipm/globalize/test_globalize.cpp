@@ -81,6 +81,20 @@ TEST(GlobalizationTest, Unprepared)
     EXPECT_EQ(failure([&] { none.accept(trial, {}, 0.1, {env.stream(), tree}); }),
               "internal error: globalize: accept before prepare");
     EXPECT_EQ(failure([&] { none.reset(); }), "internal error: globalize: reset before prepare");
+    EXPECT_EQ(failure([&] { static_cast<void>(none.acceptable({}, 0.1)); }),
+              "internal error: globalize: acceptable before prepare");
+    EXPECT_EQ(failure([&] { none.augment({}); }),
+              "internal error: globalize: augment before prepare");
+}
+
+TEST(GlobalizationTest, Open)
+{
+    Unguarded none;
+    none.prepare(1, 1.0);
+    const Measures held{.theta = 1.0, .objective = 2.0, .barrier = 3.0};
+    none.augment(held);
+    EXPECT_TRUE(none.acceptable(held, 0.1));
+    EXPECT_TRUE(none.acceptable({.theta = 1e300, .objective = 1e300, .barrier = 0.0}, 0.1));
 }
 
 TEST(GlobalizationTest, Names)
