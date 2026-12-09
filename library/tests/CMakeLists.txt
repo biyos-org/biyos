@@ -337,6 +337,7 @@ biyos_add_test(test_capi
     capi/env/test_interrupt.cpp
     capi/env/test_options.cpp
     capi/env/test_threads.cpp
+    capi/env/test_values.cpp
     capi/env/test_version.cpp
     capi/evaluation/mixed.cpp
     capi/evaluation/test_cache.cpp

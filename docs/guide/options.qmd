@@ -6,7 +6,7 @@ Options are set on an environment, and every model made on it reads them. biyos 
 
 An option has a name, such as `maxtime`, and an id, such as `BIYOS_OPT_MAXTIME`. `BIYOS_getoptid` finds the id of a name, so a program can set options it reads from a file.
 
-`BIYOS_getnopt` counts the options, whose ids run from 1 to that count. `BIYOS_getoptname`, `BIYOS_getoptdoc` and `BIYOS_getoptscope` describe each. `BIYOS_getoptintdflt` and the other default readers give its default, and `BIYOS_getoptintbnd` and `BIYOS_getoptdblbnd` its range ([Options in the C API](#sec-capi-options)).
+`BIYOS_getnopt` counts the options, whose ids run from 1 to that count. `BIYOS_getoptname`, `BIYOS_getoptdoc` and `BIYOS_getoptscope` describe each. `BIYOS_getoptintdflt` and the other default readers give its default, `BIYOS_getoptintbnd` and `BIYOS_getoptdblbnd` its range, and `BIYOS_getoptval` the values of an enum option ([Options in the C API](#sec-capi-options)).
 
 The kind of an option decides which call sets it: `BIYOS_setenvdblopt` for a double, `BIYOS_setenvintopt` for an int or an enum, and so on ([Options in the C API](#sec-capi-options)). Nothing is converted, so an int option refuses `BIYOS_setenvdblopt`. The values of an enum option are macros, such as `BIYOS_CHK_FULL` for `checking`.
 

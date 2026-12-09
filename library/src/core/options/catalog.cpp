@@ -135,4 +135,9 @@ const DoubleRule &double_rule(Option option)
     return rule_of<DoubleRule>(row_of(option_table(), option));
 }
 
+const EnumRule &enum_rule(Option option)
+{
+    return rule_of<EnumRule>(row_of(option_table(), option));
+}
+
 }

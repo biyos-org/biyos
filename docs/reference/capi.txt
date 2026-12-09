@@ -392,6 +392,30 @@ note `BIYOS_setenvdblopt` and `BIYOS_setmdldblopt` refuse a value outside `[*lb,
 see BIYOS_getoptdbldflt
 since 0.1.0
 
+function BIYOS_getnoptval
+summary Count the values of an enum option.
+param env in The environment.
+param opt in The id of an enum option.
+param n out Receives the number of values the option accepts.
+return `BIYOS_OK`, with the count in `*n`.
+error BIYOS_ERR_BADARG The option is not an enum option.
+note The count is the `cap` that `BIYOS_getoptval` needs.
+see BIYOS_getoptval
+since 0.1.0
+
+function BIYOS_getoptval
+summary List the values of an enum option, by number and name.
+param env in The environment.
+param opt in The id of an enum option.
+param cap in The number of values the output arrays hold.
+param val out Receives the number of each value, such as `BIYOS_CHK_FULL`; skipped when null.
+param name out Receives the name of each value, such as `full`; skipped when null.
+return `BIYOS_OK` once the arrays are written.
+error BIYOS_ERR_BADARG The option is not an enum option, `cap` is negative, or `cap` is less than the count `BIYOS_getnoptval` gives.
+note The strings belong to the library and stay valid as long as it is loaded. `BIYOS_setenvintopt` and `BIYOS_setmdlintopt` accept exactly these numbers for the option.
+see BIYOS_getnoptval BIYOS_getoptintdflt
+since 0.1.0
+
 function BIYOS_setenvboolopt
 summary Set a bool option.
 param env in The environment.
