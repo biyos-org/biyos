@@ -18,10 +18,10 @@ class Stationarity final : public StoppingTest
     Tolerances tolerances_;
 };
 
-class LinearStationarity final : public StoppingTest
+class GapStationarity final : public StoppingTest
 {
   public:
-    explicit LinearStationarity(const Lookup &lookup);
+    explicit GapStationarity(const Lookup &lookup);
 
     Check check(const Record &record) const override;
 

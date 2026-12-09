@@ -55,7 +55,7 @@ TEST(AllocationTest, Stopping)
     record.scales = {.gradient = 1.0, .multipliers = Multipliers{}, .objective = 1.0};
     record.iteration = 1;
     record.deadline = &deadline;
-    Policy policy(env.registry(), lookup, Stopping::Nonconvex);
+    Policy policy(env.registry(), lookup, Stopping::Kkt);
     TimingTree tree;
     const Timing timing{env.stream(), tree};
     policy.decide(record, timing);

@@ -755,7 +755,7 @@ class EngineTest : public testing::Test
                                  start,
                                  env.registry(),
                                  lookup,
-                                 Stopping::Nonconvex,
+                                 Stopping::Kkt,
                                  deadline,
                                  timing);
     }
@@ -864,7 +864,7 @@ TEST_F(EngineTest, Interrupt)
                                               Reals{0.5, 0.5},
                                               env.registry(),
                                               lookup,
-                                              Stopping::Nonconvex,
+                                              Stopping::Kkt,
                                               deadline,
                                               timing);
     EXPECT_EQ(outcome.report.status, TerminationStatus::UserStop);

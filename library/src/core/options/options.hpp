@@ -107,8 +107,8 @@ enum class Differences
 enum class Stopping
 {
     Auto = BIYOS_STOP_AUTO,
-    Nonconvex = BIYOS_STOP_NONCONVEX,
-    Linear = BIYOS_STOP_LINEAR,
+    Kkt = BIYOS_STOP_KKT,
+    Gap = BIYOS_STOP_GAP,
 };
 
 struct BoolRule

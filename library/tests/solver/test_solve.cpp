@@ -257,9 +257,9 @@ TEST_P(SolveTest, Infeasible)
     EXPECT_EQ(check_of(result.report, "iterations").verdict, Verdict::Passed);
 }
 
-TEST_P(SolveTest, Linear)
+TEST_P(SolveTest, Gap)
 {
-    env.options().set_int(Option::Stopping, BIYOS_STOP_LINEAR);
+    env.options().set_int(Option::Stopping, BIYOS_STOP_GAP);
     const Result result = solve(biyos::test::spread(2000));
     expect_solved(result);
     EXPECT_EQ(check_of(result.report, biyos::stopping::kGap).verdict, Verdict::Passed);
@@ -268,7 +268,7 @@ TEST_P(SolveTest, Linear)
 
 TEST_P(SolveTest, Inside)
 {
-    env.options().set_int(Option::Stopping, BIYOS_STOP_LINEAR);
+    env.options().set_int(Option::Stopping, BIYOS_STOP_GAP);
     const Result result = solve(biyos::test::spread(200));
     expect_solved(result);
     EXPECT_GE((std::ranges::min)(result.point.x), 0.0);
@@ -284,7 +284,7 @@ TEST_P(SolveTest, Auto)
 
 TEST_P(SolveTest, Chosen)
 {
-    env.options().set_int(Option::Stopping, BIYOS_STOP_NONCONVEX);
+    env.options().set_int(Option::Stopping, BIYOS_STOP_KKT);
     const Result result = solve(biyos::test::spread(10));
     expect_solved(result);
     EXPECT_FALSE(std::ranges::any_of(result.report.checks, gap));

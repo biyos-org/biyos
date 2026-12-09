@@ -86,8 +86,8 @@ constexpr std::array<std::string_view, 5> kNames{"feasibility",
 constexpr std::array<std::string_view, 8> kBricks{"feasibility",
                                                   "stationarity",
                                                   "complementarity",
-                                                  "linear_stationarity",
-                                                  "linear_complementarity",
+                                                  "gap_stationarity",
+                                                  "gap_complementarity",
                                                   "gap",
                                                   "iterations",
                                                   "deadline"};
@@ -193,7 +193,7 @@ class PolicyTest : public testing::Test
         script_[4] = limit(Verdict::Failed, TerminationStatus::NotSolved);
     }
 
-    Report decided(Stopping preset = Stopping::Nonconvex)
+    Report decided(Stopping preset = Stopping::Kkt)
     {
         Policy policy(env_.registry(), Lookup(options_), preset);
         TimingTree tree;
@@ -285,7 +285,7 @@ TEST_F(PolicyTest, NoConvergence)
 
 TEST_F(PolicyTest, Names)
 {
-    for (const Stopping preset : {Stopping::Auto, Stopping::Nonconvex})
+    for (const Stopping preset : {Stopping::Auto, Stopping::Kkt})
     {
         const Report report = decided(preset);
         ASSERT_EQ(report.checks.size(), kNames.size());
@@ -298,7 +298,7 @@ TEST_F(PolicyTest, Names)
 
 TEST_F(PolicyTest, Repeated)
 {
-    Policy policy(env_.registry(), Lookup(options_), Stopping::Nonconvex);
+    Policy policy(env_.registry(), Lookup(options_), Stopping::Kkt);
     TimingTree tree;
     const Timing timing{env_.stream(), tree};
     const Report *first = &policy.decide(Record{}, timing);
@@ -491,8 +491,8 @@ TEST(VerdictTest, Measures)
     record.scales = {.gradient = 40.0,
                      .multipliers = Multipliers{.rows = kLarge, .bounds = kHundred},
                      .objective = 1.0};
-    const Measures measured = measures(record, Tolerances(lookup), Stopping::Nonconvex);
-    const Measures unfilled = measures(Record{}, Tolerances(lookup), Stopping::Nonconvex);
+    const Measures measured = measures(record, Tolerances(lookup), Stopping::Kkt);
+    const Measures unfilled = measures(Record{}, Tolerances(lookup), Stopping::Kkt);
     const std::array<std::pair<std::string_view, const Check *>, 3> pairs{
         {{kNames[0], &measured.feasibility},
          {kNames[1], &measured.stationarity},
@@ -562,7 +562,7 @@ TEST(RegistrationTest, Solved)
     const FakeClock clock;
     const Interrupt interrupt;
     const Deadline deadline(lookup, clock, interrupt);
-    Policy policy(env->registry(), lookup, Stopping::Nonconvex);
+    Policy policy(env->registry(), lookup, Stopping::Kkt);
     TimingTree tree;
     const Report &report = policy.decide(filled(deadline), Timing{env->stream(), tree});
     EXPECT_EQ(report.status, TerminationStatus::LocallySolved);
@@ -580,7 +580,7 @@ TEST(RegistrationTest, Limited)
     const Deadline deadline(lookup, clock, interrupt);
     Record record = filled(deadline);
     record.stationarity = 1.0;
-    Policy policy(env->registry(), lookup, Stopping::Nonconvex);
+    Policy policy(env->registry(), lookup, Stopping::Kkt);
     TimingTree tree;
     const Report &report = policy.decide(record, Timing{env->stream(), tree});
     EXPECT_EQ(report.status, TerminationStatus::IterationLimit);

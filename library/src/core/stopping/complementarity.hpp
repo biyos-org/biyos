@@ -18,10 +18,10 @@ class Complementarity final : public StoppingTest
     Tolerances tolerances_;
 };
 
-class LinearComplementarity final : public StoppingTest
+class GapComplementarity final : public StoppingTest
 {
   public:
-    explicit LinearComplementarity(const Lookup &lookup);
+    explicit GapComplementarity(const Lookup &lookup);
 
     Check check(const Record &record) const override;
 
