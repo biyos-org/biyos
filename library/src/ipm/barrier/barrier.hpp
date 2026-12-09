@@ -20,7 +20,8 @@ struct Subproblem
 {
     std::span<const Real> u;
     std::span<const Real> w;
-    Real infeasibility;
+    Real stationarity;
+    Real primal;
     Real scale;
     Real threshold;
     Real error;

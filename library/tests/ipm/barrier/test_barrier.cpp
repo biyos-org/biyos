@@ -27,6 +27,7 @@
 
 #include <gtest/gtest.h>
 
+#include <cmath>
 #include <cstddef>
 #include <limits>
 #include <memory>
@@ -87,6 +88,7 @@ using Reals = std::vector<Real>;
 
 constexpr Real kThreshold = 1e-6;
 constexpr Real kNear = 1e-6;
+constexpr Real kNan = std::numeric_limits<Real>::quiet_NaN();
 
 Quadratic bounded()
 {
@@ -175,11 +177,12 @@ class BarrierTest : public testing::Test
         adaptive.prepare(blocks);
     }
 
-    Subproblem subproblem(Real infeasibility)
+    Subproblem subproblem(Real stationarity)
     {
         return {.u = u,
                 .w = w,
-                .infeasibility = infeasibility,
+                .stationarity = stationarity,
+                .primal = 0.0,
                 .scale = scale,
                 .threshold = threshold,
                 .error = phi};
@@ -187,7 +190,7 @@ class BarrierTest : public testing::Test
 
     Real error(const Subproblem &part, Real mu) { return gauge.update(mu, part, probe, timing).mu; }
 
-    Real updated(Real mu, Real infeasibility) { return shifted(mu, infeasibility).mu; }
+    Real updated(Real mu, Real stationarity) { return shifted(mu, stationarity).mu; }
 
     Real adapted(Real error, Real mu)
     {
@@ -215,9 +218,9 @@ class BarrierTest : public testing::Test
         return rule;
     }
 
-    Shift shifted(Real mu, Real infeasibility)
+    Shift shifted(Real mu, Real stationarity)
     {
-        return barrier.update(mu, subproblem(infeasibility), probe, timing);
+        return barrier.update(mu, subproblem(stationarity), probe, timing);
     }
 
     Outcome solved(Quadratic &model, const Reals &start, std::string_view rule)
@@ -343,6 +346,11 @@ TEST_F(BarrierTest, Error)
     w = {0.5};
     EXPECT_EQ(error(subproblem(0.25), 0.1), 0.4);
     EXPECT_EQ(error(subproblem(0.75), 0.1), 0.75);
+    Subproblem primal = subproblem(0.25);
+    primal.primal = 0.5;
+    EXPECT_EQ(error(primal, 0.1), 0.5);
+    primal.primal = kNan;
+    EXPECT_TRUE(std::isnan(error(primal, 0.1)));
     Subproblem scaled = subproblem(0.1);
     scaled.scale = 2.0;
     EXPECT_EQ(error(scaled, 0.1), 0.2);

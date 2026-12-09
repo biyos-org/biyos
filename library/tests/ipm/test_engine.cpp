@@ -299,7 +299,8 @@ struct Trace
 {
     Reals u;
     Reals w;
-    Real infeasibility = 0.0;
+    Real stationarity = 0.0;
+    Real primal = 0.0;
     Real scale = 0.0;
     Real threshold = 0.0;
     Real error = 0.0;
@@ -324,7 +325,8 @@ Real Recorded::do_update(Real mu, const Subproblem &subproblem, Probe &) noexcep
 {
     traces_.push_back({.u = Reals(subproblem.u.begin(), subproblem.u.end()),
                        .w = Reals(subproblem.w.begin(), subproblem.w.end()),
-                       .infeasibility = subproblem.infeasibility,
+                       .stationarity = subproblem.stationarity,
+                       .primal = subproblem.primal,
                        .scale = subproblem.scale,
                        .threshold = subproblem.threshold,
                        .error = subproblem.error});
@@ -1206,7 +1208,8 @@ TEST_F(EngineTest, Target)
                                 .complementarity = complementarity,
                                 .barrier = complementarity.threshold};
         const Trace &trace = traced[biyos::to_size(k)];
-        EXPECT_EQ(bits_of(trace.infeasibility), bits_of(stationarity.value / stationarity.scale));
+        EXPECT_EQ(bits_of(trace.stationarity), bits_of(stationarity.value / stationarity.scale));
+        EXPECT_EQ(field(iterations.back(), "primal"), text_of(trace.primal));
         EXPECT_EQ(bits_of(trace.error), bits_of(error_of(measured)));
         EXPECT_EQ(bits_of(trace.scale), bits_of(complementarity.scale));
         EXPECT_EQ(bits_of(trace.threshold), bits_of(complementarity.threshold));
@@ -1223,7 +1226,7 @@ TEST_F(EngineTest, Primal)
     Quadratic problem = equality();
     solve(problem, {0.0, 0.0});
     ASSERT_EQ(traces.size(), 1U);
-    EXPECT_NEAR(traces[0].infeasibility, 2.0, kNear);
+    EXPECT_NEAR(traces[0].primal, 2.0, kNear);
     EXPECT_NEAR(number(iterations[0], "primal"), 2.0, kNear);
 }
 
