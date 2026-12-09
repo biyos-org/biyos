@@ -11,6 +11,7 @@
 #include "core/timing/timer.hpp"
 #include "ipm/barrier/barrier.hpp"
 #include "ipm/block/blocks.hpp"
+#include "ipm/block/response.hpp"
 #include "ipm/correct/correct.hpp"
 #include "ipm/form/form.hpp"
 #include "ipm/form/iterate.hpp"
@@ -29,6 +30,7 @@
 #include <memory>
 #include <span>
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace biyos::ipm
@@ -74,6 +76,8 @@ struct Resumed
     TerminationStatus status = TerminationStatus::NotSolved;
 };
 
+class Recovery;
+
 class Engine
 {
   public:
@@ -84,6 +88,9 @@ class Engine
            Stopping preset,
            const Deadline &deadline,
            Timing timing);
+    Engine(const Engine &) = delete;
+    Engine &operator=(const Engine &) = delete;
+    ~Engine();
 
     Outcome run(std::span<const Real> start);
     Resumed resume(const Iterate &from, Real mu, Index first, Exit &exit);
@@ -104,6 +111,9 @@ class Engine
     void target();
     void follow(Shift shift);
     bool take_step();
+    void moved(const Accepted &accepted);
+    bool restored(std::string_view text);
+    void leave();
     void widen();
     void fail(const std::string &text);
     void restart(bool corrections);
@@ -128,6 +138,9 @@ class Engine
     stopping::Policy policy_;
     stopping::Measures measures_{};
     std::vector<Real> u_;
+    std::vector<Real> du_;
+    Response response_;
+    std::unique_ptr<Recovery> recovery_;
     const stopping::Report *report_ = nullptr;
     Progress progress_;
     Exit *exit_ = nullptr;

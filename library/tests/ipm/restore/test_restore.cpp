@@ -1,12 +1,19 @@
 #include "core/env/env.hpp"
+#include "core/env/status.hpp"
+#include "core/events/event.hpp"
 #include "core/numbers.hpp"
 #include "core/numeric/limits.hpp"
 #include "core/numeric/tolerances.hpp"
 #include "core/options/lookup.hpp"
 #include "core/options/options.hpp"
+#include "core/stopping/stopping.hpp"
+#include "core/text/text.hpp"
+#include "core/timing/deadline.hpp"
 #include "core/timing/timer.hpp"
 #include "failure.hpp"
+#include "ipm/barrier/barrier.hpp"
 #include "ipm/block/blocks.hpp"
+#include "ipm/engine.hpp"
 #include "ipm/form/form.hpp"
 #include "ipm/form/iterate.hpp"
 #include "ipm/form/problem.hpp"
@@ -17,31 +24,47 @@
 #include "ipm/restore/unrestored.hpp"
 #include "problems.hpp"
 #include "quadratic.hpp"
+#include "solver/bricks.hpp"
 
 #include <gtest/gtest.h>
 
 #include <cmath>
 #include <cstddef>
 #include <limits>
+#include <memory>
 #include <optional>
 #include <span>
+#include <string>
 #include <utility>
 #include <vector>
 
 namespace
 {
 
+using biyos::Claim;
+using biyos::Deadline;
 using biyos::Env;
+using biyos::Event;
+using biyos::EventKind;
+using biyos::EventLevel;
+using biyos::Factory;
+using biyos::Index;
 using biyos::kInfinity;
 using biyos::Lookup;
 using biyos::Offset;
+using biyos::Option;
 using biyos::Options;
 using biyos::Real;
+using biyos::Stopping;
+using biyos::TerminationStatus;
+using biyos::text_of;
 using biyos::Timing;
 using biyos::TimingTree;
 using biyos::to_size;
 using biyos::ipm::Accepted;
+using biyos::ipm::Barrier;
 using biyos::ipm::Blocks;
+using biyos::ipm::Entry;
 using biyos::ipm::Feasibility;
 using biyos::ipm::Form;
 using biyos::ipm::Globalization;
@@ -49,13 +72,18 @@ using biyos::ipm::Goal;
 using biyos::ipm::Iterate;
 using biyos::ipm::Lengths;
 using biyos::ipm::Measures;
+using biyos::ipm::Outcome;
+using biyos::ipm::Probe;
 using biyos::ipm::Problem;
 using biyos::ipm::reached;
+using biyos::ipm::Restoration;
 using biyos::ipm::Setup;
+using biyos::ipm::Subproblem;
 using biyos::ipm::Trial;
 using biyos::ipm::Unrestored;
 using biyos::test::Bound;
 using biyos::test::circle;
+using biyos::test::equality;
 using biyos::test::failure;
 using biyos::test::Quadratic;
 using biyos::test::Row;
@@ -66,7 +94,19 @@ constexpr Real kStep = 1e-4;
 constexpr Real kNear = 1e-6;
 constexpr Real kMu = 0.1;
 constexpr Real kPinned = 1.0;
+constexpr Real kSolution = 1e-7;
+constexpr Real kCentred = 0.1;
+constexpr Real kLowered = 1e-3;
 constexpr Real kNan = std::numeric_limits<Real>::quiet_NaN();
+
+using Events = std::vector<Event>;
+using Texts = std::vector<std::string>;
+
+const std::string kLineSearch = "the line search found no acceptable step";
+const std::string kStopped = "the restoration phase stopped without an acceptable point";
+const std::string kStarts = "restoration starts";
+const std::string kEnds = "restoration ends";
+const std::vector<Real> kCorner{3.0, 3.0};
 
 Quadratic mixed()
 {
@@ -80,6 +120,25 @@ Quadratic mixed()
         {.function = {.linear = {0.0, 1.0, -1.0}, .quadratic = {}},
          .bound = {.lower = -kInfinity, .upper = 1.0}}};
     return {{.linear = {1.0, 1.0, 1.0}, .quadratic = {}}, variables, rows};
+}
+
+Quadratic pushed()
+{
+    const std::vector<Bound> variables{{.lower = 0.0, .upper = kInfinity},
+                                       {.lower = -kInfinity, .upper = kInfinity}};
+    const std::vector<Row> rows{{.function = {.linear = {1.0, 0.0}, .quadratic = {}},
+                                 .bound = {.lower = 5.0, .upper = 5.0}}};
+    return {{.linear = {1.0, 0.0}, .quadratic = {0.0, 0.0, 0.0, 1.0}}, variables, rows};
+}
+
+Quadratic disc()
+{
+    const std::vector<Bound> variables{{.lower = -kInfinity, .upper = kInfinity},
+                                       {.lower = -kInfinity, .upper = kInfinity}};
+    const std::vector<Row> rows{
+        {.function = {.linear = {0.0, 0.0}, .quadratic = {2.0, 0.0, 0.0, 2.0}},
+         .bound = {.lower = -kInfinity, .upper = 1.0}}};
+    return {{.linear = {1.0, 2.0}, .quadratic = {}}, variables, rows};
 }
 
 struct Gate
@@ -102,6 +161,131 @@ class Refused final : public Globalization
 
     Gate &gate_;
 };
+
+Factory<Globalization> refused(Gate &gate)
+{
+    return [&gate](const Lookup &) { return std::make_unique<Refused>(gate); };
+}
+
+class Lowered final : public Restoration
+{
+  private:
+    Problem *do_prepare(Form &form, Timing timing) override
+    {
+        return feasibility_.prepare(form, timing);
+    }
+
+    Real do_start(const Entry &entry, Iterate &inner) override
+    {
+        feasibility_.start(entry, inner);
+        return kLowered;
+    }
+
+    void do_recover(const Iterate &inner,
+                    std::span<Real> x,
+                    std::span<Real> s) const noexcept override
+    {
+        feasibility_.recover(inner, x, s);
+    }
+
+    Feasibility feasibility_;
+};
+
+class Counted final : public Barrier
+{
+  public:
+    explicit Counted(Index &restorations) : restorations_(restorations) {}
+
+    Real start() const noexcept override { return kStart; }
+
+  private:
+    Real do_update(Real mu, const Subproblem &subproblem, Probe &) noexcept override
+    {
+        return decrease(mu, subproblem);
+    }
+
+    Real do_restored(Real mu) noexcept override
+    {
+        ++restorations_;
+        return mu;
+    }
+
+    Index &restorations_;
+};
+
+Factory<Barrier> counted(Index &restorations)
+{
+    return [&restorations](const Lookup &) { return std::make_unique<Counted>(restorations); };
+}
+
+Texts texts(const Events &events, EventLevel level)
+{
+    Texts found;
+    for (const Event &event : events)
+    {
+        if (event.level == level)
+        {
+            found.push_back(event.text);
+        }
+    }
+    return found;
+}
+
+std::string field(const Event &event, std::string_view name)
+{
+    for (const biyos::Field &entry : event.fields)
+    {
+        if (entry.name == name)
+        {
+            return entry.value;
+        }
+    }
+    return {};
+}
+
+Events inside(const Events &log)
+{
+    Events found;
+    bool restoring = false;
+    for (const Event &event : log)
+    {
+        if (event.kind == EventKind::Message)
+        {
+            restoring = event.text == kStarts || (restoring && event.text != kEnds);
+        }
+        else if (restoring)
+        {
+            found.push_back(event);
+        }
+    }
+    return found;
+}
+
+Events returned(const Events &log)
+{
+    Events found;
+    for (std::size_t k = 1; k < log.size(); ++k)
+    {
+        if (log[k].kind == EventKind::Iteration && log[k - 1].text == kEnds)
+        {
+            found.push_back(log[k]);
+        }
+    }
+    return found;
+}
+
+std::size_t timed(const TimingTree &tree, std::string_view name)
+{
+    std::size_t count = 0;
+    for (const TimingTree::Node &node : tree.nodes())
+    {
+        if (node.name == name)
+        {
+            count += to_size(node.count);
+        }
+    }
+    return count;
+}
 
 std::vector<Real> dense_jacobian(Problem &problem, std::span<const Real> y)
 {
@@ -150,11 +334,55 @@ std::vector<Real> shifted(std::span<const Real> y, std::size_t j, Real step)
 class RestorationTest : public testing::Test
 {
   protected:
+    void SetUp() override
+    {
+        biyos::solver::add_bricks(env.registry(), env.pool());
+        env.registry().add<Globalization>("refused", {}, refused(gate));
+        env.registry().add<Barrier>("counted", {}, counted(restorations));
+        env.registry().add<Restoration>("lowered",
+                                        {},
+                                        [](const Lookup &) { return std::make_unique<Lowered>(); });
+        env.events().add_hook(EventKind::Iteration, EventLevel::Info, keep(iterations));
+        env.events().add_hook(EventKind::Message, EventLevel::Debug, keep(messages));
+        env.events().add_hook(EventKind::Iteration, EventLevel::Info, keep(log));
+        env.events().add_hook(EventKind::Message, EventLevel::Debug, keep(log));
+        options.set_string(Option::IpmGlobalize, "filter");
+        options.set_string(Option::IpmCorrect, "inertia");
+    }
+
+    static biyos::Hook keep(Events &events)
+    {
+        return [&events](const Event &event) { events.push_back(event); };
+    }
+
+    Outcome solve(Problem &problem, const std::vector<Real> &start, const char *restore)
+    {
+        options.set_string(Option::IpmRestore, restore);
+        iterations.clear();
+        messages.clear();
+        log.clear();
+        tree = TimingTree();
+        Form form = Form::build(problem, lookup, timing);
+        const Deadline deadline(lookup, env.clock(), env.interrupt());
+        return biyos::ipm::solve(form,
+                                 start,
+                                 env.registry(),
+                                 lookup,
+                                 Stopping::Kkt,
+                                 deadline,
+                                 timing);
+    }
+
     Env env;
     Options options{env};
     Lookup lookup{options};
     TimingTree tree;
     Timing timing{env.stream(), tree};
+    Events iterations;
+    Events messages;
+    Events log;
+    Gate gate;
+    Index restorations = 0;
 };
 
 }
@@ -314,6 +542,107 @@ TEST_F(RestorationTest, Mapped)
     feasibility.recover(inner, x, s);
     EXPECT_EQ(x, (std::vector<Real>{1.0, 2.0}));
     EXPECT_EQ(s, (std::vector<Real>{7.0}));
+}
+
+TEST_F(RestorationTest, Recover)
+{
+    Quadratic problem = disc();
+    const Outcome unrestored = solve(problem, kCorner, "none");
+    EXPECT_EQ(unrestored.report.status, TerminationStatus::NumericalTrouble);
+    EXPECT_EQ(texts(messages, EventLevel::Warning), Texts{kLineSearch});
+    const Outcome restored = solve(problem, kCorner, "feasibility");
+    EXPECT_EQ(restored.report.status, TerminationStatus::LocallySolved);
+    EXPECT_EQ(restored.report.claim, Claim::Local);
+    EXPECT_NEAR(restored.iterate.x[0], -1.0 / std::sqrt(5.0), kSolution);
+    EXPECT_NEAR(restored.iterate.x[1], -2.0 / std::sqrt(5.0), kSolution);
+    EXPECT_TRUE(texts(messages, EventLevel::Warning).empty());
+    const Texts debug = texts(messages, EventLevel::Debug);
+    ASSERT_FALSE(debug.empty());
+    EXPECT_EQ(debug.size() % 2, 0U);
+    for (std::size_t k = 0; k < debug.size(); ++k)
+    {
+        EXPECT_EQ(debug[k], k % 2 == 0 ? kStarts : kEnds);
+    }
+    EXPECT_EQ(timed(tree, "restore"), debug.size() / 2);
+    ASSERT_EQ(iterations.size(), to_size(restored.iterations) + 1);
+    for (std::size_t k = 0; k < iterations.size(); ++k)
+    {
+        EXPECT_EQ(field(iterations[k], "iter"), text_of(biyos::to_index(k)));
+    }
+    const Events inner = inside(log);
+    ASSERT_FALSE(inner.empty());
+    for (const Event &event : inner)
+    {
+        EXPECT_NE(field(event, "accept"), "none");
+    }
+    const Events back = returned(log);
+    ASSERT_EQ(back.size(), debug.size() / 2);
+    for (const Event &event : back)
+    {
+        EXPECT_EQ(field(event, "step"), "1");
+    }
+}
+
+TEST_F(RestorationTest, Return)
+{
+    options.set_string(Option::IpmGlobalize, "refused");
+    Quadratic problem = pushed();
+    solve(problem, {0.0, -5.0}, "feasibility");
+    const Events back = returned(log);
+    ASSERT_FALSE(back.empty());
+    EXPECT_LT(std::stod(field(back.front(), "zstep")), 1.0);
+    EXPECT_GT(std::stod(field(back.front(), "compl")),
+              kCentred * std::stod(field(back.front(), "mu")));
+    for (const Event &event : back)
+    {
+        EXPECT_EQ(field(event, "moved"), "0");
+    }
+    EXPECT_EQ(to_size(gate.augments), back.size());
+}
+
+TEST_F(RestorationTest, Shifted)
+{
+    options.set_string(Option::IpmGlobalize, "refused");
+    options.set_string(Option::IpmBarrier, "counted");
+    Quadratic problem = pushed();
+    solve(problem, {0.0, -5.0}, "feasibility");
+    const Events back = returned(log);
+    ASSERT_FALSE(back.empty());
+    EXPECT_EQ(to_size(restorations), back.size());
+}
+
+TEST_F(RestorationTest, Lowered)
+{
+    options.set_string(Option::IpmGlobalize, "refused");
+    Quadratic problem = pushed();
+    solve(problem, {0.0, -5.0}, "lowered");
+    const Events inner = inside(log);
+    ASSERT_FALSE(inner.empty());
+    EXPECT_LE(std::stod(field(inner.front(), "mu")), kLowered);
+}
+
+TEST_F(RestorationTest, Closed)
+{
+    options.set_string(Option::IpmGlobalize, "refused");
+    gate.open = false;
+    Quadratic problem = disc();
+    const Outcome outcome = solve(problem, kCorner, "feasibility");
+    EXPECT_EQ(outcome.report.status, TerminationStatus::NumericalTrouble);
+    EXPECT_EQ(texts(messages, EventLevel::Warning), Texts{kStopped});
+    EXPECT_EQ(texts(messages, EventLevel::Debug), (Texts{kStarts, kEnds}));
+    EXPECT_EQ(gate.augments, 1);
+}
+
+TEST_F(RestorationTest, Feasible)
+{
+    options.set_string(Option::IpmGlobalize, "refused");
+    Quadratic problem = equality();
+    const Outcome outcome = solve(problem, {1.0, 1.0}, "feasibility");
+    EXPECT_EQ(outcome.report.status, TerminationStatus::NumericalTrouble);
+    EXPECT_EQ(outcome.report.claim, Claim::None);
+    EXPECT_EQ(texts(messages, EventLevel::Warning), Texts{kLineSearch});
+    EXPECT_TRUE(texts(messages, EventLevel::Debug).empty());
+    EXPECT_EQ(timed(tree, "restore"), 0U);
 }
 
 TEST(RecoveryTest, Reached)

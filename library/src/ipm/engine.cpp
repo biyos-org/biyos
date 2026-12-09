@@ -11,6 +11,7 @@
 #include "core/timing/timer.hpp"
 #include "ipm/barrier/barrier.hpp"
 #include "ipm/block/blocks.hpp"
+#include "ipm/block/response.hpp"
 #include "ipm/correct/correct.hpp"
 #include "ipm/form/form.hpp"
 #include "ipm/form/iterate.hpp"
@@ -18,6 +19,7 @@
 #include "ipm/globalize/globalize.hpp"
 #include "ipm/hessian/hessian.hpp"
 #include "ipm/kkt/kkt.hpp"
+#include "ipm/recovery.hpp"
 #include "ipm/restore/restore.hpp"
 #include "ipm/start/start.hpp"
 #include "ipm/step/step.hpp"
@@ -29,10 +31,12 @@
 #include "linalg/vector/norm.hpp"
 
 #include <algorithm>
+#include <functional>
 #include <memory>
 #include <optional>
 #include <span>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -98,7 +102,8 @@ Engine::Engine(Form &form,
             {*roles_.kkt, *roles_.step},
             timing),
       recorder_(form, blocks_), preset_(preset), policy_(registry, lookup, preset),
-      u_(to_size(blocks_.size())), limit_(lookup.get_int(Option::IterationLimit))
+      u_(to_size(blocks_.size())), du_(u_.size()), response_(blocks_),
+      limit_(lookup.get_int(Option::IterationLimit))
 {
     roles_.correction->prepare(roles_.solver->capabilities());
     roles_.hessian->prepare(form_);
@@ -106,7 +111,19 @@ Engine::Engine(Form &form,
     roles_.barrier->prepare(blocks_);
     roles_.step->prepare(blocks_);
     restart(true);
+    if (Problem *elastic = roles_.restore->prepare(form_, timing_))
+    {
+        recovery_ = std::make_unique<Recovery>(
+            Inner{.problem = *elastic, .brick = *roles_.restore, .outer = form_.counts()},
+            registry,
+            lookup,
+            preset,
+            deadline,
+            timing);
+    }
 }
+
+Engine::~Engine() = default;
 
 Outcome Engine::run(std::span<const Real> start)
 {
@@ -228,13 +245,12 @@ bool Engine::advanced()
         fail("the Newton direction is not finite");
         return false;
     }
-    if (!take_step())
+    if (take_step())
     {
-        fail("the line search found no acceptable step");
-        return false;
+        follow(roles_.barrier->accepted(progress_.mu));
+        return true;
     }
-    follow(roles_.barrier->accepted(progress_.mu));
-    return true;
+    return restored("the line search found no acceptable step");
 }
 
 bool Engine::factored(std::span<const Real> hessian)
@@ -334,14 +350,66 @@ bool Engine::take_step()
     }
     const Iterate &along = accepted->along_correction ? line_.correction() : direction_;
     move(iterate_, along, accepted->lengths.primal, accepted->lengths.dual);
+    moved(*accepted);
+    return true;
+}
+
+void Engine::moved(const Accepted &accepted)
+{
     widen();
     roles_.step->reset(iterate_, progress_.mu, timing_);
     form_.evaluate(iterate_.x, values_, timing_);
-    progress_.step = accepted->lengths.primal;
-    progress_.zstep = accepted->lengths.dual;
-    progress_.trials = accepted->trials;
-    progress_.accept = accepted->kind;
-    return true;
+    progress_.step = accepted.lengths.primal;
+    progress_.zstep = accepted.lengths.dual;
+    progress_.trials = accepted.trials;
+    progress_.accept = accepted.kind;
+}
+
+bool Engine::restored(std::string_view text)
+{
+    if (!recovery_ || measures_.feasibility.verdict == stopping::Verdict::Passed)
+    {
+        fail(std::string(text));
+        return false;
+    }
+    const Timer timer(timing_.stream, timing_.tree, "ipm", "restore");
+    const Measures corner = line_.current();
+    roles_.globalization->augment(corner);
+    debug(timing_.stream, "restoration starts");
+    const Entry entry{.point = iterate_, .residual = residuals_.primal, .mu = progress_.mu};
+    const Target target{.line = line_,
+                        .goal = {.globalization = *roles_.globalization,
+                                 .theta = corner.theta,
+                                 .mu = progress_.mu}};
+    const Resumed resumed = recovery_->run(entry, iteration_, target);
+    debug(timing_.stream, "restoration ends");
+    iteration_ = resumed.last;
+    if (resumed.exited)
+    {
+        leave();
+        follow(roles_.barrier->restored(progress_.mu));
+        return true;
+    }
+    check();
+    if (report_->status == TerminationStatus::NotSolved)
+    {
+        fail("the restoration phase stopped without an acceptable point");
+    }
+    return false;
+}
+
+void Engine::leave()
+{
+    blocks_.select(iterate_.x, iterate_.s, u_);
+    recovery_->recover(direction_.x, direction_.s);
+    std::ranges::transform(direction_.x, iterate_.x, direction_.x.begin(), std::minus<>());
+    std::ranges::transform(direction_.s, iterate_.s, direction_.s.begin(), std::minus<>());
+    blocks_.apply(direction_.x, direction_.s, du_);
+    response_.dual(u_, iterate_.w, du_, progress_.mu, direction_.w);
+    const Lengths lengths = roles_.step->lengths(iterate_, direction_, progress_.mu, timing_);
+    move(iterate_, direction_, 0.0, lengths.dual);
+    recovery_->recover(iterate_.x, iterate_.s);
+    moved({.lengths = {.primal = 1.0, .dual = lengths.dual}, .trials = 0});
 }
 
 void Engine::widen()
