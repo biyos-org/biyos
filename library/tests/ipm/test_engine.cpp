@@ -341,6 +341,7 @@ struct Watch
 {
     bool update = false;
     bool accepted = false;
+    Index clears = 0;
     Index resets = 0;
     Index probes = 0;
 };
@@ -359,6 +360,7 @@ class Shifting final : public Barrier
         return watch_.update ? 0.5 * mu : mu;
     }
     Real do_accepted(Real mu) noexcept override { return watch_.accepted ? 0.5 * mu : mu; }
+    void do_reset() noexcept override { ++watch_.clears; }
 
     Watch &watch_;
 };
@@ -1468,4 +1470,29 @@ TEST_F(EngineTest, Exit)
         EXPECT_EQ(field(iterations[k], "iter"), text_of(kFirst + 1 + biyos::to_index(k)));
         EXPECT_EQ(field(iterations[k], "mu"), text_of(kMu));
     }
+}
+
+TEST_F(EngineTest, Cleared)
+{
+    options.set_string(Option::IpmBarrier, "shifting");
+    Quadratic problem = boxed();
+    Form form = Form::build(problem, lookup, timing);
+    const Deadline deadline(lookup, env.clock(), env.interrupt());
+    Engine engine(form,
+                  roles_of(env.registry(), lookup),
+                  env.registry(),
+                  lookup,
+                  Stopping::Kkt,
+                  deadline,
+                  timing);
+    EXPECT_EQ(watch.clears, 0);
+    Iterate from(form.counts(), Blocks(form).size());
+    std::ranges::fill(from.x, 0.5);
+    std::ranges::fill(from.w, 1.0);
+    Counting once(1);
+    engine.resume(from, 0.25, 0, once);
+    EXPECT_EQ(watch.clears, 1);
+    Counting again(1);
+    engine.resume(from, 0.25, 0, again);
+    EXPECT_EQ(watch.clears, 2);
 }

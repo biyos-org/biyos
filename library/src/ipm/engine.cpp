@@ -134,6 +134,7 @@ Resumed Engine::resume(const Iterate &from, Real mu, Index first, Exit &exit)
     iterate_.lambda = from.lambda;
     iterate_.w = from.w;
     form_.evaluate(iterate_.x, values_, timing_);
+    roles_.barrier->reset();
     progress_.mu = mu;
     progress_.mode = roles_.barrier->mode();
     restart();
