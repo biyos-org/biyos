@@ -103,6 +103,7 @@ using Events = std::vector<Event>;
 using Texts = std::vector<std::string>;
 
 const std::string kLineSearch = "the line search found no acceptable step";
+const std::string kInertia = "the KKT matrix has the wrong inertia";
 const std::string kStopped = "the restoration phase stopped without an acceptable point";
 const std::string kStarts = "restoration starts";
 const std::string kEnds = "restoration ends";
@@ -643,6 +644,24 @@ TEST_F(RestorationTest, Feasible)
     EXPECT_EQ(texts(messages, EventLevel::Warning), Texts{kLineSearch});
     EXPECT_TRUE(texts(messages, EventLevel::Debug).empty());
     EXPECT_EQ(timed(tree, "restore"), 0U);
+}
+
+TEST_F(RestorationTest, Correction)
+{
+    options.set_string(Option::IpmCorrect, "fixed");
+    Quadratic problem = circle();
+    const Outcome unrestored = solve(problem, {0.0, 0.0}, "none");
+    EXPECT_EQ(unrestored.report.status, TerminationStatus::NumericalTrouble);
+    EXPECT_EQ(texts(messages, EventLevel::Warning), Texts{kInertia});
+    EXPECT_TRUE(texts(messages, EventLevel::Debug).empty());
+    const Outcome restored = solve(problem, {0.0, 0.0}, "feasibility");
+    EXPECT_EQ(restored.report.status, TerminationStatus::NumericalTrouble);
+    EXPECT_EQ(texts(messages, EventLevel::Warning), Texts{kInertia});
+    const Texts debug = texts(messages, EventLevel::Debug);
+    ASSERT_FALSE(debug.empty());
+    EXPECT_EQ(debug.front(), kStarts);
+    EXPECT_GT(timed(tree, "restore"), 0U);
+    EXPECT_GT(restored.iterations, unrestored.iterations);
 }
 
 TEST(RecoveryTest, Reached)

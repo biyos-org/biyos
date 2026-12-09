@@ -233,10 +233,17 @@ bool Engine::advanced()
         fail("the Hessian is not finite");
         return false;
     }
-    if (!factored(*hessian))
+    const Factoring factoring = factored(*hessian);
+    if (factoring == Factoring::Failed)
     {
         return false;
     }
+    return factoring == Factoring::Done ? searched()
+                                        : restored("the KKT matrix has the wrong inertia");
+}
+
+bool Engine::searched()
+{
     probe_.clear();
     target();
     direction_ = probe_.direction(progress_.mu);
@@ -253,7 +260,7 @@ bool Engine::advanced()
     return restored("the line search found no acceptable step");
 }
 
-bool Engine::factored(std::span<const Real> hessian)
+Engine::Factoring Engine::factored(std::span<const Real> hessian)
 {
     const linalg::Inertia expected = roles_.kkt->expected();
     progress_.factors = 0;
@@ -267,19 +274,18 @@ bool Engine::factored(std::span<const Real> hessian)
         if (roles_.correction->accepts(report, expected))
         {
             accept(singular, delta);
-            return true;
+            return Factoring::Done;
         }
         const std::optional<Delta> retried =
             roles_.correction->retry(report, expected, progress_.mu);
         if (!retried)
         {
-            fail("the KKT matrix has the wrong inertia");
-            return false;
+            return Factoring::Refused;
         }
         delta = *retried;
     }
     fail("the KKT matrix is not finite");
-    return false;
+    return Factoring::Failed;
 }
 
 void Engine::accept(bool singular, Delta delta)

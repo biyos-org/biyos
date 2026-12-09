@@ -97,6 +97,13 @@ class Engine
     const Iterate &iterate() const noexcept;
 
   private:
+    enum class Factoring
+    {
+        Done,
+        Refused,
+        Failed
+    };
+
     bool opened();
     bool next();
     bool decided();
@@ -104,7 +111,8 @@ class Engine
     void check();
     stopping::Measures measured(const stopping::Record &record) const;
     bool advanced();
-    bool factored(std::span<const Real> hessian);
+    Factoring factored(std::span<const Real> hessian);
+    bool searched();
     void accept(bool singular, Delta delta);
     void note_exact();
     void note_shift(bool singular, Delta delta);
