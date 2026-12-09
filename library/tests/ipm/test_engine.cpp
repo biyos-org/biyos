@@ -107,6 +107,7 @@ using biyos::ipm::Probe;
 using biyos::ipm::Problem;
 using biyos::ipm::Resumed;
 using biyos::ipm::roles_of;
+using biyos::ipm::Setup;
 using biyos::ipm::Shape;
 using biyos::ipm::Subproblem;
 using biyos::ipm::Trial;
@@ -478,7 +479,7 @@ class Counted final : public Globalization
     static constexpr Index kTrials = 3;
 
   private:
-    void do_prepare(Index, Real) override {}
+    void do_prepare(const Setup &) override {}
     std::optional<Accepted> do_accept(Trial &, Lengths lengths, Real) override
     {
         return Accepted{.lengths = lengths, .trials = kTrials};
@@ -489,7 +490,7 @@ class Counted final : public Globalization
 class Refused final : public Globalization
 {
   private:
-    void do_prepare(Index, Real) override {}
+    void do_prepare(const Setup &) override {}
     std::optional<Accepted> do_accept(Trial &, Lengths, Real) override { return std::nullopt; }
     void do_reset() noexcept override {}
 };
@@ -500,7 +501,7 @@ class Watched final : public Globalization
     explicit Watched(Watch &watch) : watch_(watch) {}
 
   private:
-    void do_prepare(Index, Real) override {}
+    void do_prepare(const Setup &) override {}
     std::optional<Accepted> do_accept(Trial &, Lengths lengths, Real) override
     {
         return Accepted{.lengths = lengths};

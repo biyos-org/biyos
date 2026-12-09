@@ -79,11 +79,12 @@ std::span<const Measures> Filter::corners() const noexcept
     return corners_;
 }
 
-void Filter::do_prepare(Index iterations, Real unit)
+void Filter::do_prepare(const Setup &setup)
 {
-    unit_ = unit;
+    unit_ = setup.unit;
+    corrections_ = setup.corrections;
     corners_.clear();
-    corners_.reserve((std::min)(to_size(iterations) + 1, kCorners));
+    corners_.reserve((std::min)(to_size(setup.iterations) + 1, kCorners));
     started_ = false;
 }
 
@@ -112,7 +113,7 @@ std::optional<Accepted> Filter::do_accept(Trial &trial, Lengths lengths, Real mu
                             .trials = trials,
                             .kind = take(now, phi, alpha)};
         }
-        if (trials == 1 && next.theta >= now.measures.theta)
+        if (corrections_ && trials == 1 && next.theta >= now.measures.theta)
         {
             const Series series = second_order(trial, now, alpha, mu);
             trials += series.count;

@@ -85,7 +85,7 @@ class Scripted final : public Trial
 class FilterTest : public testing::Test
 {
   protected:
-    FilterTest() { filter.prepare(10, 1.0); }
+    FilterTest() { filter.prepare({.iterations = 10, .unit = 1.0}); }
 
     std::optional<Accepted> accept(Scripted &trial)
     {
@@ -319,7 +319,7 @@ TEST_F(FilterTest, Floor)
 TEST_F(FilterTest, Unit)
 {
     Filter ceiling;
-    ceiling.prepare(10, 8.0);
+    ceiling.prepare({.iterations = 10, .unit = 8.0});
     Scripted above({.theta = 2.0, .objective = 0.0, .barrier = 0.0},
                    kRising,
                    {{.theta = 8e4, .objective = -1e6, .barrier = 0.0},
@@ -328,7 +328,7 @@ TEST_F(FilterTest, Unit)
     ASSERT_TRUE(below.has_value());
     EXPECT_EQ(below->trials, 3);
     Filter floor;
-    floor.prepare(10, 8.0);
+    floor.prepare({.iterations = 10, .unit = 8.0});
     Scripted switched({.theta = 5e-4, .objective = 0.0, .barrier = 0.0},
                       {.objective = -100.0, .barrier = 0.0},
                       {{.theta = 1e-4, .objective = 0.0, .barrier = 0.0},
@@ -346,7 +346,7 @@ TEST_F(FilterTest, Edge)
                     {{.theta = 0.0, .objective = 1.0 - 1e-4, .barrier = 0.0}});
     EXPECT_EQ(accept(armijo).value().trials, 1);
     Filter fresh;
-    fresh.prepare(10, 1.0);
+    fresh.prepare({.iterations = 10, .unit = 1.0});
     Scripted threshold({.theta = 1e-4, .objective = 0.0, .barrier = 0.0},
                        {.objective = -100.0, .barrier = 0.0},
                        {{.theta = 5e-5, .objective = 0.0, .barrier = 0.0},
@@ -371,7 +371,7 @@ TEST_F(FilterTest, Shortest)
     {
         SCOPED_TRACE(tried.slope);
         Filter fresh;
-        fresh.prepare(10, 1.0);
+        fresh.prepare({.iterations = 10, .unit = 1.0});
         Scripted trial({.theta = tried.theta, .objective = 0.0, .barrier = 0.0},
                        {.objective = tried.slope, .barrier = 0.0},
                        {kBroken});
@@ -385,7 +385,7 @@ TEST_F(FilterTest, Prepare)
     const Measures now{.theta = 1.0, .objective = 0.0, .barrier = 0.0};
     ASSERT_TRUE(
         accept(now, kRising, {{.theta = 0.5, .objective = 0.0, .barrier = 0.0}}).has_value());
-    filter.prepare(10, 1.0);
+    filter.prepare({.iterations = 10, .unit = 1.0});
     EXPECT_TRUE(filter.corners().empty());
 }
 
@@ -401,7 +401,7 @@ TEST_F(FilterTest, Reset)
     const Measures ceiling{.theta = 2e4, .objective = -1e6, .barrier = 0.0};
     EXPECT_FALSE(accept(above, kRising, {ceiling}).has_value());
     Filter fresh;
-    fresh.prepare(10, 1.0);
+    fresh.prepare({.iterations = 10, .unit = 1.0});
     Scripted trial(above, kRising, {ceiling});
     EXPECT_TRUE(fresh.accept(trial, kLengths, kMu, timing).has_value());
 }
@@ -414,7 +414,7 @@ TEST_F(FilterTest, Nonfinite)
     {
         SCOPED_TRACE(objective);
         Filter fresh;
-        fresh.prepare(10, 1.0);
+        fresh.prepare({.iterations = 10, .unit = 1.0});
         Scripted trial(now,
                        kRising,
                        {{.theta = 0.5, .objective = objective, .barrier = 0.0},
@@ -451,7 +451,8 @@ TEST_F(FilterTest, Flat)
 
 TEST_F(FilterTest, Unlimited)
 {
-    EXPECT_NO_THROW(filter.prepare((std::numeric_limits<Index>::max)(), 1.0));
+    EXPECT_NO_THROW(
+        filter.prepare({.iterations = (std::numeric_limits<Index>::max)(), .unit = 1.0}));
     EXPECT_TRUE(filter.corners().empty());
 }
 
@@ -590,4 +591,19 @@ TEST_F(FilterTest, Inside)
     EXPECT_EQ(accepted->trials, 3);
     EXPECT_EQ(trial.weights, (std::vector<Real>{1.0}));
     EXPECT_EQ(trial.alphas, (std::vector<Real>{1.0, 0.5}));
+}
+
+TEST_F(FilterTest, Uncorrected)
+{
+    filter.prepare({.iterations = 10, .unit = 1.0, .corrections = false});
+    Scripted trial(kNear,
+                   kFalling,
+                   {kRaised, kLowered},
+                   {{.measures = {.theta = 0.5 * kSmall, .objective = -1e-3, .barrier = 0.0},
+                     .lengths = {.primal = 0.7, .dual = 0.6}}});
+    const std::optional<Accepted> accepted = accept(trial);
+    ASSERT_TRUE(accepted.has_value());
+    EXPECT_FALSE(accepted->along_correction);
+    EXPECT_EQ(accepted->trials, 2);
+    EXPECT_TRUE(trial.weights.empty());
 }

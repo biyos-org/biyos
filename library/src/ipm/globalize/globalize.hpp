@@ -54,6 +54,13 @@ enum class Acceptance
 
 std::string_view name_of(Acceptance acceptance) noexcept;
 
+struct Setup
+{
+    Index iterations = 0;
+    Real unit = 1.0;
+    bool corrections = true;
+};
+
 struct Accepted
 {
     Lengths lengths;
@@ -68,14 +75,14 @@ class Globalization : public Brick
     static constexpr std::string_view kRole = "globalize";
     static constexpr Option kOption = Option::IpmGlobalize;
 
-    void prepare(Index iterations, Real unit);
+    void prepare(const Setup &setup);
     std::optional<Accepted> accept(Trial &trial, Lengths lengths, Real mu, Timing timing);
     bool acceptable(const Measures &measures, Real mu) const;
     void augment(const Measures &measures);
     void reset();
 
   private:
-    virtual void do_prepare(Index iterations, Real unit) = 0;
+    virtual void do_prepare(const Setup &setup) = 0;
     virtual std::optional<Accepted> do_accept(Trial &trial, Lengths lengths, Real mu) = 0;
     virtual bool do_acceptable(const Measures &measures, Real mu) const noexcept;
     virtual void do_augment(const Measures &measures);

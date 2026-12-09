@@ -348,7 +348,8 @@ void Engine::fail(const std::string &text)
 
 void Engine::restart()
 {
-    roles_.globalization->prepare(limit_, Tolerances::violation_unit(violation_.weights()));
+    roles_.globalization->prepare(
+        {.iterations = limit_, .unit = Tolerances::violation_unit(violation_.weights())});
 }
 
 TerminationStatus Engine::status() const noexcept

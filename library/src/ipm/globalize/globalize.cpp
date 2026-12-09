@@ -25,9 +25,9 @@ std::string_view name_of(Acceptance acceptance) noexcept
     return {};
 }
 
-void Globalization::prepare(Index iterations, Real unit)
+void Globalization::prepare(const Setup &setup)
 {
-    do_prepare(iterations, unit);
+    do_prepare(setup);
     prepared_ = true;
 }
 

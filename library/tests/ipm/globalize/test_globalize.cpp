@@ -61,7 +61,7 @@ TEST(GlobalizationTest, Unguarded)
     TimingTree tree;
     Untouched trial;
     Unguarded none;
-    none.prepare(1, 1.0);
+    none.prepare({.iterations = 1, .unit = 1.0});
     const std::optional<Accepted> accepted =
         none.accept(trial, {.primal = 0.5, .dual = 0.25}, 0.1, {env.stream(), tree});
     ASSERT_TRUE(accepted.has_value());
@@ -90,7 +90,7 @@ TEST(GlobalizationTest, Unprepared)
 TEST(GlobalizationTest, Open)
 {
     Unguarded none;
-    none.prepare(1, 1.0);
+    none.prepare({.iterations = 1, .unit = 1.0});
     const Measures held{.theta = 1.0, .objective = 2.0, .barrier = 3.0};
     none.augment(held);
     EXPECT_TRUE(none.acceptable(held, 0.1));
