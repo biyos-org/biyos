@@ -70,6 +70,7 @@ class Barrier : public Brick
     Shift update(Real mu, const Subproblem &subproblem, Probe &probe, Timing timing);
     Shift accepted(Real mu);
     Shift restored(Real mu);
+    void reset() noexcept;
 
   protected:
     const Blocks &blocks() const noexcept;
@@ -81,6 +82,7 @@ class Barrier : public Brick
     virtual Real do_update(Real mu, const Subproblem &subproblem, Probe &probe) = 0;
     virtual Real do_accepted(Real mu) noexcept;
     virtual Real do_restored(Real mu) noexcept;
+    virtual void do_reset() noexcept;
 
     const Blocks *blocks_ = nullptr;
     std::vector<Real> scratch_;
@@ -116,6 +118,7 @@ class Adaptive : public Barrier
 
   private:
     Real do_update(Real mu, const Subproblem &subproblem, Probe &probe) final;
+    void do_reset() noexcept final;
     virtual Real centering(Real average, const Subproblem &subproblem, Probe &probe) = 0;
 
     bool failing(Real error) const noexcept;

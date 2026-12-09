@@ -648,6 +648,23 @@ TEST_F(BarrierTest, NotFinite)
     EXPECT_EQ(adaptive.calls, calls);
 }
 
+TEST_F(BarrierTest, Reset)
+{
+    w = {0.04};
+    adaptive.value = 1e-9;
+    adapted(1.0, 0.1);
+    EXPECT_TRUE(adaptive.clipped());
+    adaptive.reset();
+    EXPECT_FALSE(adaptive.clipped());
+    adaptive.value = 0.5;
+    adapted(1.0, 0.1);
+    adapted(2.0, 0.1);
+    EXPECT_EQ(adaptive.mode(), Mode::Monotone);
+    adaptive.reset();
+    EXPECT_EQ(adaptive.mode(), Mode::Free);
+    EXPECT_DOUBLE_EQ(adapted(4.0, 0.1), 0.02);
+}
+
 TEST_F(BarrierTest, Window)
 {
     w = {0.04};
