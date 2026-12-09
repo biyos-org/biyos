@@ -227,6 +227,7 @@ biyos_add_test(test_ipm
     ipm/globalize/test_globalize.cpp
     ipm/hessian/test_hessian.cpp
     ipm/kkt/test_kkt.cpp
+    ipm/restore/test_restore.cpp
     ipm/start/test_start.cpp
     ipm/step/test_step.cpp
     ipm/test_bricks.cpp

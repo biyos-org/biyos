@@ -218,6 +218,7 @@ TEST(OptionTest, Defaults)
     EXPECT_EQ(options.get_int(Option::BarrierWindow), 5);
     EXPECT_DOUBLE_EQ(options.get_double(Option::BarrierFallback), 0.8);
     EXPECT_FALSE(options.get_bool(Option::BarrierSafeguard));
+    EXPECT_EQ(options.get_string(Option::IpmRestore), "none");
 }
 
 TEST(OptionTest, Bool)
@@ -629,7 +630,8 @@ TEST(OptionTest, Names)
                                 Option::BarrierRatio,
                                 Option::BarrierWindow,
                                 Option::BarrierFallback,
-                                Option::BarrierSafeguard})
+                                Option::BarrierSafeguard,
+                                Option::IpmRestore})
     {
         EXPECT_EQ(find_option(name_of(option)), option);
         EXPECT_EQ(find_option(static_cast<int>(option)), option);
@@ -687,6 +689,7 @@ TEST(OptionTest, Kinds)
     EXPECT_EQ(kind_of(Option::BarrierMode), OptionKind::Enum);
     EXPECT_EQ(kind_of(Option::BarrierWindow), OptionKind::Int);
     EXPECT_EQ(kind_of(Option::BarrierSafeguard), OptionKind::Bool);
+    EXPECT_EQ(kind_of(Option::IpmRestore), OptionKind::String);
 }
 
 TEST(OptionTest, Versions)
@@ -706,7 +709,7 @@ TEST(OptionTest, UnknownName)
 TEST(OptionTest, UnknownId)
 {
     EXPECT_EQ(failure([] { find_option(0); }), "invalid argument: option 0: unknown");
-    EXPECT_EQ(failure([] { find_option(52); }), "invalid argument: option 52: unknown");
+    EXPECT_EQ(failure([] { find_option(53); }), "invalid argument: option 53: unknown");
     EXPECT_EQ(failure([] { find_option(-3); }), "invalid argument: option -3: unknown");
 }
 
@@ -714,18 +717,18 @@ TEST(OptionTest, MissingRow)
 {
     Listener listener;
     Options options(listener.env);
-    const Option past = static_cast<Option>(52);
+    const Option past = static_cast<Option>(53);
     const Option zero = static_cast<Option>(0);
     EXPECT_EQ(failure([&] { options.set_int(past, 1); }),
-              "internal error: option 52: has no table row");
+              "internal error: option 53: has no table row");
     EXPECT_EQ(failure([&] { static_cast<void>(options.get_string(zero)); }),
               "internal error: option 0: has no table row");
     EXPECT_EQ(failure([&] { static_cast<void>(name_of(past)); }),
-              "internal error: option 52: has no table row");
+              "internal error: option 53: has no table row");
     EXPECT_EQ(failure([&] { static_cast<void>(kind_of(past)); }),
-              "internal error: option 52: has no table row");
+              "internal error: option 53: has no table row");
     EXPECT_EQ(failure([&] { static_cast<void>(versions_of(past)); }),
-              "internal error: option 52: has no table row");
+              "internal error: option 53: has no table row");
 }
 
 TEST(OptionTest, Sources)
@@ -739,8 +742,8 @@ TEST(OptionTest, Sources)
     static_cast<void>(failure([&] { options.set_double(Option::TimeLimit, -1.0); }));
     EXPECT_EQ(options.source_of(Option::TimeLimit), OptionSource::Default);
     EXPECT_EQ(std::get<int>(options.value_of(Option::Seed)), 3);
-    EXPECT_EQ(failure([&] { static_cast<void>(options.source_of(Option{52})); }),
-              "internal error: option 52: has no table row");
+    EXPECT_EQ(failure([&] { static_cast<void>(options.source_of(Option{53})); }),
+              "internal error: option 53: has no table row");
     EXPECT_EQ(failure([&] { static_cast<void>(options.value_of(Option{0})); }),
               "internal error: option 0: has no table row");
 }
@@ -756,8 +759,8 @@ TEST(OptionTest, Drop)
     EXPECT_EQ(options.source_of(Option::Seed), OptionSource::Default);
     options.drop(Option::TimeLimit);
     EXPECT_EQ(options.source_of(Option::TimeLimit), OptionSource::Default);
-    EXPECT_EQ(failure([&] { options.drop(Option{52}); }),
-              "internal error: option 52: has no table row");
+    EXPECT_EQ(failure([&] { options.drop(Option{53}); }),
+              "internal error: option 53: has no table row");
 }
 
 TEST(OptionTest, DropKept)
