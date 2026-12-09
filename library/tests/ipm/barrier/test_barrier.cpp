@@ -277,6 +277,8 @@ TEST_F(BarrierTest, Start)
     EXPECT_EQ(barrier.start(), 0.1);
     EXPECT_EQ(barrier.mode(), Mode::Monotone);
     EXPECT_EQ(adaptive.mode(), Mode::Free);
+    EXPECT_FALSE(barrier.clipped());
+    EXPECT_FALSE(adaptive.clipped());
 }
 
 TEST_F(BarrierTest, Sequence)
@@ -494,15 +496,19 @@ TEST_F(BarrierTest, Clip)
     w = {1.0};
     adaptive.value = 1e-9;
     EXPECT_EQ(adapted(1.0, 0.1), kSettings.lowest);
+    EXPECT_TRUE(adaptive.clipped());
     adaptive.value = 1e5;
     EXPECT_EQ(adapted(0.5, 0.1), kSettings.highest);
-    adaptive.value = 0.5;
-    w = {1e-12};
-    EXPECT_EQ(adapted(0.25, 0.1), Tolerances::barrier_floor(kThreshold));
+    EXPECT_TRUE(adaptive.clipped());
     w = {0.0};
     const Index calls = adaptive.calls;
-    EXPECT_EQ(adapted(0.125, 0.1), Tolerances::barrier_floor(kThreshold));
+    EXPECT_EQ(adapted(0.25, 0.1), Tolerances::barrier_floor(kThreshold));
     EXPECT_EQ(adaptive.calls, calls);
+    EXPECT_FALSE(adaptive.clipped());
+    adaptive.value = 0.5;
+    w = {1e-12};
+    EXPECT_EQ(adapted(0.125, 0.1), Tolerances::barrier_floor(kThreshold));
+    EXPECT_FALSE(adaptive.clipped());
 }
 
 TEST_F(BarrierTest, Sigma)

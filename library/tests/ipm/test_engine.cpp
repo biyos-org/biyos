@@ -1133,6 +1133,9 @@ TEST_F(EngineTest, Events)
                                          "dual",
                                          "compl",
                                          "mu",
+                                         "sigma",
+                                         "clipped",
+                                         "mode",
                                          "step",
                                          "zstep",
                                          "delta",
@@ -1234,6 +1237,9 @@ TEST_F(EngineTest, Fields)
     EXPECT_NEAR(number(iterations[0], "dual"), 2.0, kNear);
     EXPECT_NEAR(number(iterations[0], "compl"), 1.0, kNear);
     EXPECT_EQ(field(iterations[0], "mu"), text_of(Monotone::kStart));
+    EXPECT_EQ(field(iterations[0], "sigma"), "0");
+    EXPECT_EQ(field(iterations[0], "clipped"), "0");
+    EXPECT_EQ(field(iterations[0], "mode"), "monotone");
 }
 
 TEST_F(EngineTest, Barrier)
@@ -1245,6 +1251,47 @@ TEST_F(EngineTest, Barrier)
     const Real mu = number(iterations[1], "mu");
     EXPECT_LT(mu, Monotone::kStart);
     EXPECT_NEAR(selected(problem, outcome)[0], mu, kNear);
+}
+
+TEST_F(EngineTest, Sigma)
+{
+    options.set_string(Option::IpmBarrier, "probing");
+    options.set_int(Option::IterationLimit, 0);
+    Quadratic problem = ray(1.0);
+    const Outcome start = solve(problem, {2.0});
+    const Real average = selected(problem, start)[0] * start.iterate.w[0];
+    iterations.clear();
+    options.set_int(Option::IterationLimit, 1);
+    solve(problem, {2.0});
+    ASSERT_EQ(iterations.size(), 2U);
+    EXPECT_EQ(field(iterations[0], "sigma"), "0");
+    EXPECT_EQ(field(iterations[0], "mode"), "free");
+    EXPECT_EQ(field(iterations[1], "mode"), "free");
+    const Real sigma = number(iterations[1], "sigma");
+    EXPECT_NEAR(sigma * average / number(iterations[1], "mu"), 1.0, kNear);
+    iterations.clear();
+    Quadratic boundless = equality();
+    solve(boundless, {0.0, 0.0});
+    ASSERT_EQ(iterations.size(), 2U);
+    EXPECT_EQ(field(iterations[1], "sigma"), "0");
+}
+
+TEST_F(EngineTest, Fallback)
+{
+    options.set_string(Option::IpmCorrect, "inertia");
+    options.set_string(Option::IpmBarrier, "probing");
+    options.set_int(Option::IterationLimit, 10);
+    Quadratic problem = ray(-1.0);
+    solve(problem, {0.5});
+    ASSERT_EQ(iterations.size(), 11U);
+    EXPECT_EQ(field(iterations[1], "clipped"), "1");
+    Index monotone = 0;
+    for (std::size_t k = 1; k < iterations.size(); ++k)
+    {
+        EXPECT_GT(number(iterations[k], "sigma"), 0.0);
+        monotone += field(iterations[k], "mode") == "monotone" ? 1 : 0;
+    }
+    EXPECT_GT(monotone, 0);
 }
 
 TEST_F(EngineTest, Lengths)

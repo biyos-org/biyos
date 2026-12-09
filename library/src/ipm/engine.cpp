@@ -180,6 +180,7 @@ Outcome Engine::run(std::span<const Real> start)
     form_.evaluate(iterate_.x, values_, timing_);
     roles_.start->complete(form_, values_, iterate_, timing_);
     progress_.mu = roles_.barrier->start();
+    progress_.mode = roles_.barrier->mode();
     Index iteration = 0;
     while (next(iteration))
     {
@@ -316,6 +317,10 @@ void Engine::target()
         .threshold = measures_.barrier,
         .error = stopping::error_of(measures_)};
     follow(roles_.barrier->update(progress_.mu, subproblem, probe_, timing_));
+    const Real average = blocks_.average(u_, iterate_.w);
+    progress_.sigma = average > 0.0 ? progress_.mu / average : 0.0;
+    progress_.clipped = roles_.barrier->clipped();
+    progress_.mode = roles_.barrier->mode();
 }
 
 void Engine::follow(Shift shift)

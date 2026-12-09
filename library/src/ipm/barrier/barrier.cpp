@@ -12,9 +12,22 @@
 #include <array>
 #include <cmath>
 #include <span>
+#include <string_view>
 
 namespace biyos::ipm
 {
+
+std::string_view name_of(Mode mode) noexcept
+{
+    switch (mode)
+    {
+    case Mode::Free:
+        return "free";
+    case Mode::Monotone:
+        return "monotone";
+    }
+    return {};
+}
 
 void Barrier::prepare(const Blocks &blocks)
 {
@@ -60,6 +73,11 @@ Shift Barrier::restored(Real mu)
 Mode Barrier::mode() const noexcept
 {
     return Mode::Monotone;
+}
+
+bool Barrier::clipped() const noexcept
+{
+    return false;
 }
 
 const Blocks &Barrier::blocks() const noexcept
@@ -113,8 +131,14 @@ Mode Adaptive::mode() const noexcept
     return mode_;
 }
 
+bool Adaptive::clipped() const noexcept
+{
+    return clipped_;
+}
+
 Real Adaptive::do_update(Real mu, const Subproblem &subproblem, Probe &probe)
 {
+    clipped_ = false;
     if (mode_ == Mode::Monotone)
     {
         if (!within(subproblem.error, largest()))
@@ -138,6 +162,7 @@ Real Adaptive::do_update(Real mu, const Subproblem &subproblem, Probe &probe)
     {
         return fall_back(subproblem);
     }
+    clipped_ = sigma < settings_.lowest || sigma > settings_.highest;
     return floored(std::clamp(sigma, settings_.lowest, settings_.highest) * average_, subproblem);
 }
 

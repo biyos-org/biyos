@@ -50,6 +50,8 @@ enum class Mode
     Monotone,
 };
 
+std::string_view name_of(Mode mode) noexcept;
+
 class Barrier : public Brick
 {
   public:
@@ -63,6 +65,7 @@ class Barrier : public Brick
     void prepare(const Blocks &blocks);
     virtual Real start() const noexcept = 0;
     virtual Mode mode() const noexcept;
+    virtual bool clipped() const noexcept;
     Shift update(Real mu, const Subproblem &subproblem, Probe &probe, Timing timing);
     Shift accepted(Real mu);
     Shift restored(Real mu);
@@ -99,6 +102,7 @@ class Adaptive : public Barrier
 
     Real start() const noexcept override;
     Mode mode() const noexcept override;
+    bool clipped() const noexcept override;
 
   private:
     Real do_update(Real mu, const Subproblem &subproblem, Probe &probe) final;
@@ -116,6 +120,7 @@ class Adaptive : public Barrier
     std::size_t next_ = 0;
     std::size_t filled_ = 0;
     Mode mode_ = Mode::Free;
+    bool clipped_ = false;
     Real average_ = 0.0;
 };
 
