@@ -455,10 +455,19 @@ constexpr std::array kTable{
         .doc = "Fraction of the average complementarity at which a monotone decrease starts.",
         .versions = {.since = {0, 1, 0}},
     },
+    OptionSpec{
+        .id = Option::BarrierSafeguard,
+        .name = "ipm_barrier_safeguard",
+        .scope = Scope::Model,
+        .rule = BoolRule{.default_value = false},
+        .doc = "Whether the probing rule raises its multiple when the affine step loses "
+               "complementarity.",
+        .versions = {.since = {0, 1, 0}},
+    },
 };
 
 static_assert(well_formed(kTable, kProject));
-static_assert(kTable.size() == static_cast<std::size_t>(Option::BarrierFallback));
+static_assert(kTable.size() == static_cast<std::size_t>(Option::BarrierSafeguard));
 
 }
 

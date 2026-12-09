@@ -106,7 +106,8 @@ extern char flag_quasidefinite[BIYOS_LDLFLG_QDEF == 16 ? 1 : -1];
     BIYOS_OPT_GAPTOLREL != 43 || BIYOS_OPT_IPMBARRIERPOWER != 44 ||                                \
     BIYOS_OPT_IPMBARRIERLOWEST != 45 || BIYOS_OPT_IPMBARRIERHIGHEST != 46 ||                       \
     BIYOS_OPT_IPMBARRIERMODE != 47 || BIYOS_OPT_IPMBARRIERRATIO != 48 ||                           \
-    BIYOS_OPT_IPMBARRIERWINDOW != 49 || BIYOS_OPT_IPMBARRIERFALLBACK != 50
+    BIYOS_OPT_IPMBARRIERWINDOW != 49 || BIYOS_OPT_IPMBARRIERFALLBACK != 50 ||                      \
+    BIYOS_OPT_IPMBARRIERSAFEGUARD != 51
 #error "a public option id changed"
 #endif
 #if BIYOS_OPTKND_BOOL != 1 || BIYOS_OPTKND_INT != 2 || BIYOS_OPTKND_DBL != 3 ||                    \

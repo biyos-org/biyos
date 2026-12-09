@@ -244,6 +244,7 @@ value BIYOS_OPT_IPMBARRIERMODE The id of `ipm_barrier_mode`.
 value BIYOS_OPT_IPMBARRIERRATIO The id of `ipm_barrier_ratio`.
 value BIYOS_OPT_IPMBARRIERWINDOW The id of `ipm_barrier_window`.
 value BIYOS_OPT_IPMBARRIERFALLBACK The id of `ipm_barrier_fallback`.
+value BIYOS_OPT_IPMBARRIERSAFEGUARD The id of `ipm_barrier_safeguard`.
 since 0.1.0
 
 table Checking

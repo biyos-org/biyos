@@ -31,6 +31,7 @@
 #include <limits>
 #include <memory>
 #include <string_view>
+#include <tuple>
 #include <vector>
 
 namespace
@@ -510,7 +511,7 @@ TEST_F(BarrierTest, Sigma)
     aim({-0.25});
     for (const auto &[power, mu] : {std::pair{3.0, 0.5 / 64.0}, std::pair{1.0, 0.125}})
     {
-        Probing probing(kSettings, power);
+        Probing probing(kSettings, power, false);
         probing.prepare(blocks);
         EXPECT_EQ(probing.update(0.1, subproblem(1.0), script, timing).mu, mu);
     }
@@ -525,7 +526,7 @@ TEST_F(BarrierTest, Overshoot)
     w = {0.5};
     aim({0.0});
     script.taken = {.primal = 2.0, .dual = 1.0};
-    Probing probing(kSettings, 2.5);
+    Probing probing(kSettings, 2.5, false);
     probing.prepare(blocks);
     EXPECT_EQ(probing.update(0.1, subproblem(1.0), script, timing).mu, kSettings.lowest * 0.5);
     EXPECT_EQ(probing.mode(), Mode::Free);
@@ -561,15 +562,47 @@ TEST_F(BarrierTest, Choices)
 {
     add_bricks(env.registry(), env.pool());
     options.set_double(Option::BarrierPower, 2.0);
+    options.set_bool(Option::BarrierSafeguard, true);
     options.set_int(Option::BarrierMode, BIYOS_BARMODE_FREE);
     w = {0.5};
     aim({0.1});
     const std::unique_ptr<Barrier> rule = made();
     for (const Real error : {1.0, 2.0, 4.0})
     {
-        EXPECT_DOUBLE_EQ(probed(*rule, error), 0.18);
+        EXPECT_DOUBLE_EQ(probed(*rule, error), 0.36);
         EXPECT_EQ(rule->mode(), Mode::Free);
     }
+}
+
+TEST_F(BarrierTest, Safeguard)
+{
+    w = {0.5};
+    for (const auto &[dw, safeguard, mu] : {std::tuple{0.1, true, 0.6},
+                                            std::tuple{0.1, false, 0.3},
+                                            std::tuple{0.04, true, 0.54},
+                                            std::tuple{0.025, true, 0.2625}})
+    {
+        aim({dw});
+        Probing probing(kSettings, 1.0, safeguard);
+        probing.prepare(blocks);
+        EXPECT_DOUBLE_EQ(probing.update(0.1, subproblem(1.0), script, timing).mu, mu);
+    }
+    script.affine.x = {-0.5};
+    script.affine.w = {0.1};
+    script.taken = {.primal = 1.0, .dual = 0.5};
+    Probing probing(kSettings, 1.0, true);
+    probing.prepare(blocks);
+    EXPECT_DOUBLE_EQ(probing.update(0.1, subproblem(1.0), script, timing).mu, 0.55);
+}
+
+TEST_F(BarrierTest, Degree)
+{
+    add_pair();
+    w = {0.5, 0.5, 0.5};
+    aim({0.02, 0.02, 0.02});
+    Probing probing(kSettings, 1.0, true);
+    probing.prepare(blocks);
+    EXPECT_DOUBLE_EQ(probing.update(0.1, subproblem(1.0), script, timing).mu, 0.26);
 }
 
 TEST_F(BarrierTest, Probing)

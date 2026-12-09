@@ -63,6 +63,7 @@ DEFAULTS = {
     "ipm_barrier_ratio": 0.9999,
     "ipm_barrier_window": 5,
     "ipm_barrier_fallback": 0.8,
+    "ipm_barrier_safeguard": False,
 }
 
 VALUES = {
@@ -116,6 +117,7 @@ VALUES = {
     "ipm_barrier_ratio": 0.99,
     "ipm_barrier_window": 3,
     "ipm_barrier_fallback": 0.5,
+    "ipm_barrier_safeguard": True,
 }
 
 ENVIRONMENT = {"threads"}

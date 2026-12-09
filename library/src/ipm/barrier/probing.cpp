@@ -8,11 +8,15 @@
 #include <algorithm>
 #include <cmath>
 #include <cstddef>
+#include <span>
 
 namespace biyos::ipm
 {
 
-Probing::Probing(const Settings &settings, Real power) : Adaptive(settings), power_(power) {}
+Probing::Probing(const Settings &settings, Real power, bool safeguard)
+    : Adaptive(settings), power_(power), safeguard_(safeguard)
+{
+}
 
 void Probing::do_prepare(const Blocks &blocks)
 {
@@ -32,7 +36,18 @@ Real Probing::centering(Real average, const Subproblem &subproblem, Probe &probe
         u_[i] = subproblem.u[i] + lengths.primal * du_[i];
         w_[i] = subproblem.w[i] + lengths.dual * direction.w[i];
     }
-    return std::pow((std::max)(0.0, blocks().average(u_, w_) / average), power_);
+    const Real sigma = std::pow((std::max)(0.0, blocks().average(u_, w_) / average), power_);
+    if (safeguard_ && efficiency(average, direction.w) > kEfficiency)
+    {
+        return sigma / (std::min)(lengths.primal, lengths.dual);
+    }
+    return sigma;
+}
+
+Real Probing::efficiency(Real average, std::span<const Real> dw) const noexcept
+{
+    const Real total = average * static_cast<Real>(blocks().degree());
+    return 1.0 - 2.0 * blocks().complementarity(du_, dw) / total;
 }
 
 }

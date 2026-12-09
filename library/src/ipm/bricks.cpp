@@ -77,7 +77,9 @@ std::unique_ptr<Barrier> make_probing(const Lookup &lookup)
         .window = lookup.get_int(Option::BarrierWindow),
         .fallback = lookup.get_double(Option::BarrierFallback),
     };
-    return std::make_unique<Probing>(settings, lookup.get_double(Option::BarrierPower));
+    return std::make_unique<Probing>(settings,
+                                     lookup.get_double(Option::BarrierPower),
+                                     lookup.get_bool(Option::BarrierSafeguard));
 }
 
 std::unique_ptr<Start> make_push(const Lookup &)
@@ -98,6 +100,7 @@ constexpr std::array kProbingOptions{
     Option::BarrierRatio,
     Option::BarrierWindow,
     Option::BarrierFallback,
+    Option::BarrierSafeguard,
 };
 
 }

@@ -73,6 +73,7 @@ enum class Option
     BarrierRatio = BIYOS_OPT_IPMBARRIERRATIO,
     BarrierWindow = BIYOS_OPT_IPMBARRIERWINDOW,
     BarrierFallback = BIYOS_OPT_IPMBARRIERFALLBACK,
+    BarrierSafeguard = BIYOS_OPT_IPMBARRIERSAFEGUARD,
 };
 
 enum class OptionKind
