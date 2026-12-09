@@ -70,6 +70,11 @@ const Selection &Block::selection() const noexcept
     return selection_;
 }
 
+std::span<Real> Block::offsets() noexcept
+{
+    return selection_.offsets;
+}
+
 const linalg::Pattern &Block::pattern() const noexcept
 {
     return pattern_;

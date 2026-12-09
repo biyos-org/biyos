@@ -30,6 +30,7 @@ using biyos::test::tolerances_of;
 constexpr Real kInfinity = std::numeric_limits<Real>::infinity();
 constexpr Real kNan = std::numeric_limits<Real>::quiet_NaN();
 constexpr Real kLargest = (std::numeric_limits<Real>::max)();
+constexpr Real kEpsilon = std::numeric_limits<Real>::epsilon();
 
 Tolerances defaults()
 {
@@ -335,6 +336,25 @@ TEST(ToleranceTest, StepFloor)
     EXPECT_EQ(Tolerances::step_floor(0.0, 1.0), epsilon);
     EXPECT_EQ(Tolerances::step_floor(0.0, 0.5), 0.5 * epsilon);
     EXPECT_EQ(Tolerances::step_floor(1e-3, 1.0), 1e-3);
+}
+
+TEST(ToleranceTest, GapFloor)
+{
+    EXPECT_EQ(Tolerances::gap_floor(1.0), kEpsilon);
+    EXPECT_EQ(Tolerances::gap_floor(1e-8), kEpsilon * 1e-8);
+    EXPECT_EQ(Tolerances::gap_floor(0.0), 0.0);
+}
+
+TEST(ToleranceTest, BoundMove)
+{
+    EXPECT_EQ(Tolerances::bound_move(0.0), 10.0 * kEpsilon);
+    EXPECT_EQ(Tolerances::bound_move(0.5), 10.0 * kEpsilon);
+    EXPECT_EQ(Tolerances::bound_move(-1e9), 10.0 * kEpsilon * 1e9);
+    for (const Real bound : {0.0, 0.5, 1e9, -1e20, 1e300})
+    {
+        SCOPED_TRACE(bound);
+        EXPECT_LT(bound - Tolerances::bound_move(bound), bound);
+    }
 }
 
 TEST(ToleranceTest, PivotFloor)

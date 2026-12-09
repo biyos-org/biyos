@@ -42,6 +42,7 @@
 
 #include <gtest/gtest.h>
 
+#include <algorithm>
 #include <bit>
 #include <cmath>
 #include <cstddef>
@@ -81,6 +82,7 @@ using biyos::TerminationStatus;
 using biyos::text_of;
 using biyos::Timing;
 using biyos::TimingTree;
+using biyos::Tolerances;
 using biyos::ipm::Accepted;
 using biyos::ipm::all_finite;
 using biyos::ipm::Barrier;
@@ -1040,9 +1042,30 @@ TEST_F(EngineTest, Underflow)
     const Real lower = 1e9;
     Quadratic problem = ray(1e-3, lower);
     const Outcome outcome = solve(problem, {lower + 1.0});
+    expect_local(outcome);
+    EXPECT_TRUE(warnings.empty());
+    EXPECT_TRUE(Tolerances(lookup).satisfies_lower(outcome.iterate.x[0], lower));
+}
+
+TEST_F(EngineTest, Twice)
+{
+    const Real lower = 1e9;
+    Quadratic problem = ray(10.0, lower);
+    const Outcome outcome = solve(problem, {lower + 1.0});
     expect_numeric(outcome);
     ASSERT_EQ(warnings.size(), 1U);
     EXPECT_EQ(warnings[0].text, "the KKT matrix is not finite");
+}
+
+TEST_F(EngineTest, Widen)
+{
+    Quadratic problem = boxed();
+    const Outcome outcome = solve(problem, {0.5, 0.5});
+    const std::span<const TimingTree::Node> nodes = tree.nodes();
+    const auto widen = std::ranges::find(nodes, "widen", &TimingTree::Node::name);
+    ASSERT_NE(widen, nodes.end());
+    EXPECT_EQ(nodes[widen->parent].name, "iteration");
+    EXPECT_EQ(widen->count, outcome.iterations);
 }
 
 TEST_F(EngineTest, Blind)

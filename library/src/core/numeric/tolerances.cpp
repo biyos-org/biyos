@@ -20,6 +20,7 @@ namespace
 {
 
 constexpr Real kFloor = 0.1;
+constexpr Real kMove = 10.0;
 
 bool same_infinity(Real a, Real b)
 {
@@ -158,6 +159,16 @@ Real Tolerances::barrier_floor(Real threshold) noexcept
 Real Tolerances::step_floor(Real shortest, Real longest) noexcept
 {
     return (std::max)(shortest, kEpsilon * longest);
+}
+
+Real Tolerances::gap_floor(Real mu) noexcept
+{
+    return kEpsilon * mu;
+}
+
+Real Tolerances::bound_move(Real bound) noexcept
+{
+    return kMove * kEpsilon * scale_of(bound);
 }
 
 Real Tolerances::pivot_floor(Real small, Real largest) noexcept

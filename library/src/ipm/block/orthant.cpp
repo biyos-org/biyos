@@ -3,6 +3,7 @@
 #include "core/numbers.hpp"
 #include "core/numeric/lesser.hpp"
 #include "core/numeric/limits.hpp"
+#include "core/numeric/tolerances.hpp"
 #include "ipm/block/block.hpp"
 #include "ipm/form/form.hpp"
 #include "linalg/sparse/pattern.hpp"
@@ -98,7 +99,8 @@ Real boundary(std::span<const Real> v, std::span<const Real> dv, Real fraction) 
 Orthant::Orthant(const Form &form) : Orthant(form, starts_of(form)) {}
 
 Orthant::Orthant(const Form &form, const Starts &starts)
-    : Block(selection_of(form), diagonal(starts.back())), starts_(starts)
+    : Block(selection_of(form), diagonal(starts.back())), starts_(starts),
+      moved_(to_size(starts.back()), false)
 {
 }
 
@@ -108,6 +110,23 @@ Duals Orthant::duals(std::span<const Real> w) const noexcept
             .zu = slice_of(w, starts_, 1),
             .vl = slice_of(w, starts_, 2),
             .vu = slice_of(w, starts_, 3)};
+}
+
+Index Orthant::widen(std::span<const Real> u, Real floor) noexcept
+{
+    const std::span<Real> bounds = offsets();
+    const std::span<const Real> signs = selection().signs;
+    Index moved = 0;
+    for (std::size_t k = 0; k < u.size(); ++k)
+    {
+        if (u[k] < floor && !moved_[k])
+        {
+            bounds[k] -= signs[k] * Tolerances::bound_move(bounds[k]);
+            moved_[k] = true;
+            ++moved;
+        }
+    }
+    return moved;
 }
 
 Index Orthant::degree() const noexcept

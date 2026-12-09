@@ -6,6 +6,7 @@
 
 #include <array>
 #include <span>
+#include <vector>
 
 namespace biyos::ipm
 {
@@ -26,6 +27,7 @@ class Orthant final : public Block
     explicit Orthant(const Form &form);
 
     Duals duals(std::span<const Real> w) const noexcept;
+    Index widen(std::span<const Real> u, Real floor) noexcept;
 
     Index degree() const noexcept override;
     bool interior(std::span<const Real> u) const noexcept override;
@@ -62,6 +64,7 @@ class Orthant final : public Block
     Orthant(const Form &form, const Starts &starts);
 
     Starts starts_;
+    std::vector<bool> moved_;
 };
 
 }
