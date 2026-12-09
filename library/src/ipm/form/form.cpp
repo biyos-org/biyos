@@ -214,6 +214,19 @@ void Form::values_at(std::span<const Real> x, Values &values, Timing timing)
     problem_.rows(work_.x, values.rows);
 }
 
+void Form::rows_at(std::span<const Real> x, std::span<Real> rows)
+{
+    expand(x, work_.x);
+    problem_.rows(work_.x, rows);
+}
+
+void Form::jacobian_at(std::span<const Real> x, std::span<Real> values)
+{
+    expand(x, work_.x);
+    problem_.jacobian(work_.x, work_.jacobian);
+    gather<Offset>(jacobian_.positions, work_.jacobian, values);
+}
+
 void Form::hessian(std::span<const Real> x,
                    Real weight,
                    std::span<const Real> weights,
@@ -221,6 +234,14 @@ void Form::hessian(std::span<const Real> x,
                    Timing timing)
 {
     const Timer timer(timing.stream, timing.tree, "ipm", "lagrangian");
+    hessian_at(x, weight, weights, values);
+}
+
+void Form::hessian_at(std::span<const Real> x,
+                      Real weight,
+                      std::span<const Real> weights,
+                      std::span<Real> values)
+{
     expand(x, work_.x);
     problem_.hessian(work_.x, weight, weights, work_.hessian);
     gather<Offset>(hessian_.positions, work_.hessian, values);

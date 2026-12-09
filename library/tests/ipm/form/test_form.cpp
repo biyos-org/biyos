@@ -195,6 +195,22 @@ TEST_F(FormTest, Partial)
     EXPECT_EQ(spans(timed, TimingTree::kNone), (Spans{{"evaluate", 1}}));
 }
 
+TEST_F(FormTest, Parts)
+{
+    Quadratic problem = sample();
+    Form built = form(problem);
+    const std::vector<Real> x{0.5, 1.5};
+    std::vector<Real> rows(3);
+    std::vector<Real> jacobian(6);
+    built.rows_at(x, rows);
+    std::vector<Real> hessian(3);
+    built.jacobian_at(x, jacobian);
+    built.hessian_at(x, 0.5, std::vector<Real>{7.0, 8.0, 10.0}, hessian);
+    EXPECT_EQ(rows, (std::vector<Real>{4.0, -1.0, 2.75}));
+    EXPECT_EQ(jacobian, (std::vector<Real>{1.0, 1.0, 1.5, 1.0, -1.0, 0.5}));
+    EXPECT_EQ(hessian, (std::vector<Real>{1.0, 10.0, 3.0}));
+}
+
 TEST_F(FormTest, Expand)
 {
     Quadratic problem = sample();
