@@ -66,14 +66,14 @@ enum class Option
     IpmHessian = BIYOS_OPT_IPMHESSIAN,
     GapAbs = BIYOS_OPT_GAPTOLABS,
     GapRel = BIYOS_OPT_GAPTOLREL,
-    BarrierPower = BIYOS_OPT_IPMBARRIERPOWER,
-    BarrierLowest = BIYOS_OPT_IPMBARRIERLOWEST,
-    BarrierHighest = BIYOS_OPT_IPMBARRIERHIGHEST,
-    BarrierMode = BIYOS_OPT_IPMBARRIERMODE,
-    BarrierRatio = BIYOS_OPT_IPMBARRIERRATIO,
-    BarrierWindow = BIYOS_OPT_IPMBARRIERWINDOW,
-    BarrierFallback = BIYOS_OPT_IPMBARRIERFALLBACK,
-    BarrierSafeguard = BIYOS_OPT_IPMBARRIERSAFEGUARD,
+    BarrierPower = BIYOS_OPT_IPMBARPOWER,
+    BarrierLowest = BIYOS_OPT_IPMBARLOW,
+    BarrierHighest = BIYOS_OPT_IPMBARHIGH,
+    BarrierMode = BIYOS_OPT_IPMBARMODE,
+    BarrierRatio = BIYOS_OPT_IPMBARRATIO,
+    BarrierWindow = BIYOS_OPT_IPMBARWIN,
+    BarrierFallback = BIYOS_OPT_IPMBARFALL,
+    BarrierSafeguard = BIYOS_OPT_IPMBARGUARD,
 };
 
 enum class OptionKind

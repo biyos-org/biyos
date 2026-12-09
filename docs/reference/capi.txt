@@ -237,14 +237,14 @@ value BIYOS_OPT_IPMSTART The id of `ipm_start`.
 value BIYOS_OPT_IPMHESSIAN The id of `ipm_hessian`.
 value BIYOS_OPT_GAPTOLABS The id of `gaptol_abs`.
 value BIYOS_OPT_GAPTOLREL The id of `gaptol_rel`.
-value BIYOS_OPT_IPMBARRIERPOWER The id of `ipm_barrier_power`.
-value BIYOS_OPT_IPMBARRIERLOWEST The id of `ipm_barrier_lowest`.
-value BIYOS_OPT_IPMBARRIERHIGHEST The id of `ipm_barrier_highest`.
-value BIYOS_OPT_IPMBARRIERMODE The id of `ipm_barrier_mode`.
-value BIYOS_OPT_IPMBARRIERRATIO The id of `ipm_barrier_ratio`.
-value BIYOS_OPT_IPMBARRIERWINDOW The id of `ipm_barrier_window`.
-value BIYOS_OPT_IPMBARRIERFALLBACK The id of `ipm_barrier_fallback`.
-value BIYOS_OPT_IPMBARRIERSAFEGUARD The id of `ipm_barrier_safeguard`.
+value BIYOS_OPT_IPMBARPOWER The id of `ipm_barrier_power`.
+value BIYOS_OPT_IPMBARLOW The id of `ipm_barrier_lowest`.
+value BIYOS_OPT_IPMBARHIGH The id of `ipm_barrier_highest`.
+value BIYOS_OPT_IPMBARMODE The id of `ipm_barrier_mode`.
+value BIYOS_OPT_IPMBARRATIO The id of `ipm_barrier_ratio`.
+value BIYOS_OPT_IPMBARWIN The id of `ipm_barrier_window`.
+value BIYOS_OPT_IPMBARFALL The id of `ipm_barrier_fallback`.
+value BIYOS_OPT_IPMBARGUARD The id of `ipm_barrier_safeguard`.
 since 0.1.0
 
 table Checking
