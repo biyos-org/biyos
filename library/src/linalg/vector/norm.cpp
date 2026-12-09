@@ -24,4 +24,14 @@ Real infinity_norm(std::span<const Real> values) noexcept
     return norm;
 }
 
+Real one_norm(std::span<const Real> values) noexcept
+{
+    Real norm = 0.0;
+    for (const Real value : values)
+    {
+        norm += std::abs(value);
+    }
+    return norm;
+}
+
 }

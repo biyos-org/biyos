@@ -208,6 +208,8 @@ TEST(OptionTest, Defaults)
     EXPECT_EQ(options.get_string(Option::IpmGlobalize), "none");
     EXPECT_EQ(options.get_string(Option::IpmStart), "push");
     EXPECT_EQ(options.get_string(Option::IpmHessian), "exact");
+    EXPECT_EQ(options.get_double(Option::GapAbs), kInfinity);
+    EXPECT_DOUBLE_EQ(options.get_double(Option::GapRel), 1e-8);
 }
 
 TEST(OptionTest, Bool)
@@ -298,6 +300,20 @@ TEST(OptionTest, RuizRange)
               "invalid argument: option 'la_ruiztol': -1e-09 is outside [0, inf]");
     EXPECT_EQ(options.get_int(Option::ScaleRuizSweeps), 1);
     EXPECT_DOUBLE_EQ(options.get_double(Option::ScaleRuizTol), 0.0);
+}
+
+TEST(OptionTest, GapRange)
+{
+    Listener listener;
+    Options options(listener.env);
+    options.set_double(Option::GapAbs, 0.0);
+    options.set_double(Option::GapRel, 0.0);
+    EXPECT_EQ(failure([&] { options.set_double(Option::GapAbs, -1e-9); }),
+              "invalid argument: option 'gaptol_abs': -1e-09 is outside [0, inf]");
+    EXPECT_EQ(failure([&] { options.set_double(Option::GapRel, -1e-9); }),
+              "invalid argument: option 'gaptol_rel': -1e-09 is outside [0, inf]");
+    EXPECT_EQ(options.get_double(Option::GapAbs), 0.0);
+    EXPECT_EQ(options.get_double(Option::GapRel), 0.0);
 }
 
 TEST(OptionTest, PivotRange)
@@ -460,6 +476,18 @@ TEST(OptionTest, TypedEnum)
               "invalid argument: option 'seed': is an int, not an enum");
 }
 
+TEST(OptionTest, StoppingValues)
+{
+    using biyos::Stopping;
+    Listener listener;
+    Options options(listener.env);
+    options.set_int(Option::Stopping, BIYOS_STOP_LINEAR);
+    EXPECT_EQ(options.get_enum<Stopping>(Option::Stopping), Stopping::Linear);
+    EXPECT_EQ(failure([&] { options.set_int(Option::Stopping, 4); }),
+              "invalid argument: option 'stopping': 4 is not one of 1 (auto), 2 (nonconvex), "
+              "3 (linear)");
+}
+
 TEST(OptionTest, WrongKind)
 {
     Listener listener;
@@ -552,7 +580,9 @@ TEST(OptionTest, Names)
                                 Option::IpmStep,
                                 Option::IpmGlobalize,
                                 Option::IpmStart,
-                                Option::IpmHessian})
+                                Option::IpmHessian,
+                                Option::GapAbs,
+                                Option::GapRel})
     {
         EXPECT_EQ(find_option(name_of(option)), option);
         EXPECT_EQ(find_option(static_cast<int>(option)), option);
@@ -604,6 +634,8 @@ TEST(OptionTest, Kinds)
     EXPECT_EQ(kind_of(Option::IpmGlobalize), OptionKind::String);
     EXPECT_EQ(kind_of(Option::IpmStart), OptionKind::String);
     EXPECT_EQ(kind_of(Option::IpmHessian), OptionKind::String);
+    EXPECT_EQ(kind_of(Option::GapAbs), OptionKind::Double);
+    EXPECT_EQ(kind_of(Option::GapRel), OptionKind::Double);
 }
 
 TEST(OptionTest, Versions)
@@ -623,7 +655,7 @@ TEST(OptionTest, UnknownName)
 TEST(OptionTest, UnknownId)
 {
     EXPECT_EQ(failure([] { find_option(0); }), "invalid argument: option 0: unknown");
-    EXPECT_EQ(failure([] { find_option(42); }), "invalid argument: option 42: unknown");
+    EXPECT_EQ(failure([] { find_option(44); }), "invalid argument: option 44: unknown");
     EXPECT_EQ(failure([] { find_option(-3); }), "invalid argument: option -3: unknown");
 }
 
@@ -631,18 +663,18 @@ TEST(OptionTest, MissingRow)
 {
     Listener listener;
     Options options(listener.env);
-    const Option past = static_cast<Option>(42);
+    const Option past = static_cast<Option>(44);
     const Option zero = static_cast<Option>(0);
     EXPECT_EQ(failure([&] { options.set_int(past, 1); }),
-              "internal error: option 42: has no table row");
+              "internal error: option 44: has no table row");
     EXPECT_EQ(failure([&] { static_cast<void>(options.get_string(zero)); }),
               "internal error: option 0: has no table row");
     EXPECT_EQ(failure([&] { static_cast<void>(name_of(past)); }),
-              "internal error: option 42: has no table row");
+              "internal error: option 44: has no table row");
     EXPECT_EQ(failure([&] { static_cast<void>(kind_of(past)); }),
-              "internal error: option 42: has no table row");
+              "internal error: option 44: has no table row");
     EXPECT_EQ(failure([&] { static_cast<void>(versions_of(past)); }),
-              "internal error: option 42: has no table row");
+              "internal error: option 44: has no table row");
 }
 
 TEST(OptionTest, Sources)
@@ -656,8 +688,8 @@ TEST(OptionTest, Sources)
     static_cast<void>(failure([&] { options.set_double(Option::TimeLimit, -1.0); }));
     EXPECT_EQ(options.source_of(Option::TimeLimit), OptionSource::Default);
     EXPECT_EQ(std::get<int>(options.value_of(Option::Seed)), 3);
-    EXPECT_EQ(failure([&] { static_cast<void>(options.source_of(Option{42})); }),
-              "internal error: option 42: has no table row");
+    EXPECT_EQ(failure([&] { static_cast<void>(options.source_of(Option{44})); }),
+              "internal error: option 44: has no table row");
     EXPECT_EQ(failure([&] { static_cast<void>(options.value_of(Option{0})); }),
               "internal error: option 0: has no table row");
 }
@@ -673,8 +705,8 @@ TEST(OptionTest, Drop)
     EXPECT_EQ(options.source_of(Option::Seed), OptionSource::Default);
     options.drop(Option::TimeLimit);
     EXPECT_EQ(options.source_of(Option::TimeLimit), OptionSource::Default);
-    EXPECT_EQ(failure([&] { options.drop(Option{42}); }),
-              "internal error: option 42: has no table row");
+    EXPECT_EQ(failure([&] { options.drop(Option{44}); }),
+              "internal error: option 44: has no table row");
 }
 
 TEST(OptionTest, DropKept)

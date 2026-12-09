@@ -55,6 +55,8 @@ DEFAULTS = {
     "ipm_globalize": "none",
     "ipm_start": "push",
     "ipm_hessian": "exact",
+    "gaptol_abs": biyos.inf,
+    "gaptol_rel": 1e-8,
 }
 
 VALUES = {
@@ -99,6 +101,8 @@ VALUES = {
     "ipm_globalize": "none",
     "ipm_start": "push",
     "ipm_hessian": "exact",
+    "gaptol_abs": 1e-6,
+    "gaptol_rel": 1e-9,
 }
 
 ENVIRONMENT = {"threads"}
@@ -261,7 +265,15 @@ def test_stopping(model, preset):
 
 
 @pytest.mark.parametrize(
-    "name", ["stattol_abs", "stattol_rel", "compltol_abs", "compltol_rel"]
+    "name",
+    [
+        "stattol_abs",
+        "stattol_rel",
+        "compltol_abs",
+        "compltol_rel",
+        "gaptol_abs",
+        "gaptol_rel",
+    ],
 )
 def test_bad_tolerance(model, name):
     with pytest.raises(biyos.Error) as caught:

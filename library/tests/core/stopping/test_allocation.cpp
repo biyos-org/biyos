@@ -1,6 +1,7 @@
 #include "allocations.hpp"
 #include "core/env/env.hpp"
 #include "core/options/lookup.hpp"
+#include "core/options/options.hpp"
 #include "core/stopping/stopping.hpp"
 #include "core/timing/clock.hpp"
 #include "core/timing/deadline.hpp"
@@ -23,6 +24,7 @@ using biyos::FakeClock;
 using biyos::Interrupt;
 using biyos::Lookup;
 using biyos::Real;
+using biyos::Stopping;
 using biyos::Timing;
 using biyos::TimingTree;
 using biyos::stopping::Entry;
@@ -50,10 +52,10 @@ TEST(AllocationTest, Stopping)
     record.rows = entries;
     record.stationarity = 1.0;
     record.complementarity = 1.0;
-    record.scales = {.gradient = 1.0, .multipliers = Multipliers{}};
+    record.scales = {.gradient = 1.0, .multipliers = Multipliers{}, .objective = 1.0};
     record.iteration = 1;
     record.deadline = &deadline;
-    Policy policy(env.registry(), lookup);
+    Policy policy(env.registry(), lookup, Stopping::Nonconvex);
     TimingTree tree;
     const Timing timing{env.stream(), tree};
     policy.decide(record, timing);

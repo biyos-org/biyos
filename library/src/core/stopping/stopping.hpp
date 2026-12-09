@@ -7,6 +7,7 @@
 #include "core/numbers.hpp"
 #include "core/numeric/tolerances.hpp"
 #include "core/options/lookup.hpp"
+#include "core/options/options.hpp"
 #include "core/timing/deadline.hpp"
 #include "core/timing/timer.hpp"
 
@@ -23,6 +24,7 @@ inline constexpr Real kMultiplierCap = 100.0;
 inline constexpr std::string_view kFeasibility = "feasibility";
 inline constexpr std::string_view kStationarity = "stationarity";
 inline constexpr std::string_view kComplementarity = "complementarity";
+inline constexpr std::string_view kGap = "gap";
 
 struct Entry
 {
@@ -42,6 +44,7 @@ struct Scales
 {
     std::optional<Real> gradient;
     std::optional<Multipliers> multipliers;
+    std::optional<Real> objective;
 };
 
 struct Record
@@ -50,6 +53,8 @@ struct Record
     std::optional<std::span<const Entry>> rows;
     std::optional<Real> stationarity;
     std::optional<Real> complementarity;
+    std::optional<Real> gap;
+    Index pairs = 0;
     Scales scales;
     std::optional<Index> iteration;
     const biyos::Deadline *deadline = nullptr;
@@ -66,6 +71,12 @@ enum class Verdict
     Passed = BIYOS_VRD_PASS,
     Failed = BIYOS_VRD_FAIL,
     Skipped = BIYOS_VRD_SKIP,
+};
+
+struct Slot
+{
+    std::string_view name;
+    std::string_view brick;
 };
 
 struct Check
@@ -86,6 +97,7 @@ struct Measures
     Check feasibility;
     Check stationarity;
     Check complementarity;
+    Real barrier;
 };
 
 struct Report
@@ -111,19 +123,23 @@ Check scaled_by(Real value, Real floor, Multipliers multipliers, Band band) noex
 Check feasibility_of(const Record &record, const Tolerances &tolerances) noexcept;
 Check stationarity_of(const Record &record, const Tolerances &tolerances) noexcept;
 Check complementarity_of(const Record &record, const Tolerances &tolerances) noexcept;
-Measures measures(const Record &record, const Tolerances &tolerances) noexcept;
+Check gap_of(const Record &record, const Tolerances &tolerances) noexcept;
+Check linear_stationarity_of(const Record &record, const Tolerances &tolerances) noexcept;
+Check linear_complementarity_of(const Record &record, const Tolerances &tolerances) noexcept;
+Measures measures(const Record &record, const Tolerances &tolerances, Stopping preset) noexcept;
 const Check &check_of(const Report &report, std::string_view name);
 Report merged(Report recheck, const Report &engine);
+std::span<const Fill> fills_of(Stopping preset) noexcept;
 
 class Policy
 {
   public:
-    Policy(const Registry &registry, const Lookup &lookup);
+    Policy(const Registry &registry, const Lookup &lookup, Stopping preset);
 
     const Report &decide(const Record &record, Timing timing);
 
   private:
-    std::span<const std::string_view> names_;
+    std::span<const Slot> slots_;
     std::vector<std::unique_ptr<StoppingTest>> tests_;
     Report report_;
 };

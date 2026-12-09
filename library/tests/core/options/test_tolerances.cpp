@@ -441,18 +441,24 @@ TEST(ToleranceTest, Stopping)
     EXPECT_EQ(defaults().stationarity().relative, 1e-6);
     EXPECT_EQ(defaults().complementarity().absolute, 1e-3);
     EXPECT_EQ(defaults().complementarity().relative, 1e-6);
+    EXPECT_EQ(defaults().gap().absolute, kInfinity);
+    EXPECT_EQ(defaults().gap().relative, 1e-8);
     Env env;
     Options options(env);
     options.set_double(Option::StatAbs, 0.25);
     options.set_double(Option::StatRel, 0.5);
     options.set_double(Option::ComplAbs, 2.0);
     options.set_double(Option::ComplRel, 4.0);
+    options.set_double(Option::GapAbs, 16.0);
+    options.set_double(Option::GapRel, 32.0);
     const Tolerances tolerances{Lookup(options)};
     options.set_double(Option::StatAbs, 8.0);
     EXPECT_EQ(tolerances.stationarity().absolute, 0.25);
     EXPECT_EQ(tolerances.stationarity().relative, 0.5);
     EXPECT_EQ(tolerances.complementarity().absolute, 2.0);
     EXPECT_EQ(tolerances.complementarity().relative, 4.0);
+    EXPECT_EQ(tolerances.gap().absolute, 16.0);
+    EXPECT_EQ(tolerances.gap().relative, 32.0);
 }
 
 TEST(ToleranceTest, GlobalBand)

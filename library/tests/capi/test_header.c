@@ -102,7 +102,8 @@ extern char flag_quasidefinite[BIYOS_LDLFLG_QDEF == 16 ? 1 : -1];
     BIYOS_OPT_STATTOLREL != 31 || BIYOS_OPT_COMPLTOLABS != 32 || BIYOS_OPT_COMPLTOLREL != 33 ||    \
     BIYOS_OPT_MAXITER != 34 || BIYOS_OPT_IPMKKT != 35 || BIYOS_OPT_IPMCORRECT != 36 ||             \
     BIYOS_OPT_IPMBARRIER != 37 || BIYOS_OPT_IPMSTEP != 38 || BIYOS_OPT_IPMGLOBALIZE != 39 ||       \
-    BIYOS_OPT_IPMSTART != 40 || BIYOS_OPT_IPMHESSIAN != 41
+    BIYOS_OPT_IPMSTART != 40 || BIYOS_OPT_IPMHESSIAN != 41 || BIYOS_OPT_GAPTOLABS != 42 ||         \
+    BIYOS_OPT_GAPTOLREL != 43
 #error "a public option id changed"
 #endif
 #if BIYOS_OPTKND_BOOL != 1 || BIYOS_OPTKND_INT != 2 || BIYOS_OPTKND_DBL != 3 ||                    \
@@ -119,7 +120,8 @@ extern char flag_quasidefinite[BIYOS_LDLFLG_QDEF == 16 ? 1 : -1];
 #if !defined(BIYOS_FD_FORWARD) || BIYOS_FD_FORWARD != 1 || BIYOS_FD_CENTRAL != 2
 #error "a public difference scheme changed"
 #endif
-#if !defined(BIYOS_STOP_AUTO) || BIYOS_STOP_AUTO != 1 || BIYOS_STOP_NONCONVEX != 2
+#if !defined(BIYOS_STOP_AUTO) || BIYOS_STOP_AUTO != 1 || BIYOS_STOP_NONCONVEX != 2 ||              \
+    BIYOS_STOP_LINEAR != 3
 #error "a public stopping preset changed"
 #endif
 #if BIYOS_EVTKND_MSG != 1 || BIYOS_EVTKND_INV != 2 || BIYOS_EVTKND_SPAN != 3 ||                    \

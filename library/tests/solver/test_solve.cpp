@@ -1,3 +1,4 @@
+#include "biyos/biyos.h"
 #include "core/bricks/registry.hpp"
 #include "core/env/env.hpp"
 #include "core/env/status.hpp"
@@ -17,6 +18,7 @@
 
 #include <gtest/gtest.h>
 
+#include <algorithm>
 #include <array>
 #include <cmath>
 #include <cstddef>
@@ -102,6 +104,11 @@ void expect_result(const Result &result, const Expected &expected)
     expect_near(result.point.rows, expected.rows, "row");
     expect_near(result.point.bounds, expected.bounds, "bound");
     EXPECT_NEAR(result.objective, expected.objective, kNear);
+}
+
+bool gap(const Check &check)
+{
+    return check.name == biyos::stopping::kGap;
 }
 
 Expected quadratic_optimum(Real objective)
@@ -240,6 +247,36 @@ TEST_F(SolveTest, Infeasible)
     EXPECT_EQ(result.claim, Claim::None);
     EXPECT_EQ(check_of(result.report, biyos::stopping::kFeasibility).verdict, Verdict::Failed);
     EXPECT_EQ(check_of(result.report, "iterations").verdict, Verdict::Passed);
+}
+
+TEST_F(SolveTest, Linear)
+{
+    env.options().set_int(Option::Stopping, BIYOS_STOP_LINEAR);
+    const Result result = solve(biyos::test::spread(2000));
+    expect_solved(result);
+    EXPECT_EQ(check_of(result.report, biyos::stopping::kGap).verdict, Verdict::Passed);
+    EXPECT_NEAR(result.objective, 1.0, 1e-6);
+}
+
+TEST_F(SolveTest, Auto)
+{
+    const Result result = solve(biyos::test::spread(10));
+    expect_solved(result);
+    EXPECT_TRUE(std::ranges::any_of(result.report.checks, gap));
+}
+
+TEST_F(SolveTest, Chosen)
+{
+    env.options().set_int(Option::Stopping, BIYOS_STOP_NONCONVEX);
+    const Result result = solve(biyos::test::spread(10));
+    expect_solved(result);
+    EXPECT_FALSE(std::ranges::any_of(result.report.checks, gap));
+}
+
+TEST_F(SolveTest, Nonlinear)
+{
+    const Result result = solve(biyos::test::quadratic(ObjectiveSense::Minimize));
+    EXPECT_FALSE(std::ranges::any_of(result.report.checks, gap));
 }
 
 TEST_F(SolveTest, Spans)

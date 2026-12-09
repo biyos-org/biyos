@@ -108,13 +108,15 @@ Real stationarity(ipm::Problem &problem, const Point &point)
     return linalg::infinity_norm(residual);
 }
 
-Real complementarity(std::span<const Entry> bounds, std::span<const Entry> rows, const Point &point)
+std::vector<Real> gaps_of(std::span<const Entry> bounds,
+                          std::span<const Entry> rows,
+                          const Point &point)
 {
     std::vector<Real> gaps;
     gaps.reserve(bounds.size() + rows.size());
     add_gaps(bounds, point.bounds, gaps);
     add_gaps(rows, point.rows, gaps);
-    return linalg::infinity_norm(gaps);
+    return gaps;
 }
 
 std::vector<Real> rows_of(ipm::Problem &problem, std::span<const Real> x)
@@ -141,13 +143,16 @@ stopping::Report verify(ipm::Problem &problem,
     const std::vector<Entry> bounds = entries_at(problem.variable_bounds(), point.x);
     const std::vector<Entry> rows = entries_at(problem.row_bounds(), rows_of(problem, point.x));
     const std::vector<Real> multipliers = bound_multipliers(bounds, rows, point);
+    const std::vector<Real> gaps = gaps_of(bounds, rows, point);
     const stopping::Record record{
         .bounds = bounds,
         .rows = rows,
         .stationarity = stationarity(problem, point),
-        .complementarity = complementarity(bounds, rows, point),
+        .complementarity = linalg::infinity_norm(gaps),
+        .gap = linalg::one_norm(gaps),
         .scales = {.gradient = gradient_norm(problem, point.x),
-                   .multipliers = stopping::Multipliers{.rows = point.rows, .bounds = multipliers}},
+                   .multipliers = stopping::Multipliers{.rows = point.rows, .bounds = multipliers},
+                   .objective = problem.objective(point.x)},
         .iteration = std::nullopt,
         .deadline = nullptr};
     return policy.decide(record, timing);

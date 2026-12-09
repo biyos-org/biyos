@@ -29,19 +29,43 @@ namespace
 
 constexpr Real kMissing = std::numeric_limits<Real>::quiet_NaN();
 
-constexpr std::array<std::string_view, 5> kNonconvex{kFeasibility,
-                                                     kStationarity,
-                                                     kComplementarity,
-                                                     "iterations",
-                                                     "deadline"};
+constexpr Real kLinearTolerance = 1e-8;
 
-std::span<const std::string_view> preset_of(Stopping stopping) noexcept
+constexpr std::array kNonconvex{
+    Slot{.name = kFeasibility, .brick = kFeasibility},
+    Slot{.name = kStationarity, .brick = kStationarity},
+    Slot{.name = kComplementarity, .brick = kComplementarity},
+    Slot{.name = "iterations", .brick = "iterations"},
+    Slot{.name = "deadline", .brick = "deadline"},
+};
+
+constexpr std::array kLinear{
+    Slot{.name = kFeasibility, .brick = kFeasibility},
+    Slot{.name = kStationarity, .brick = "linear_stationarity"},
+    Slot{.name = kComplementarity, .brick = "linear_complementarity"},
+    Slot{.name = kGap, .brick = kGap},
+    Slot{.name = "iterations", .brick = "iterations"},
+    Slot{.name = "deadline", .brick = "deadline"},
+};
+
+const std::array kLinearFills{
+    Fill{.option = Option::FeasAbs, .value = 0.0},
+    Fill{.option = Option::FeasRel, .value = kLinearTolerance},
+    Fill{.option = Option::StatAbs, .value = kInfinity},
+    Fill{.option = Option::StatRel, .value = kLinearTolerance},
+    Fill{.option = Option::ComplAbs, .value = kInfinity},
+    Fill{.option = Option::ComplRel, .value = kLinearTolerance},
+};
+
+std::span<const Slot> slots_of(Stopping preset) noexcept
 {
-    switch (stopping)
+    switch (preset)
     {
     case Stopping::Auto:
     case Stopping::Nonconvex:
         return kNonconvex;
+    case Stopping::Linear:
+        return kLinear;
     }
     return kNonconvex;
 }
@@ -175,6 +199,32 @@ Check reported(const Pick &pick, const Tolerances &tolerances) noexcept
             .threshold = tolerances.allowance(bound, entry.own)};
 }
 
+Real per_pair(const Record &record, const Tolerances &tolerances) noexcept
+{
+    const Check gap = gap_of(record, tolerances);
+    if (gap.verdict == Verdict::Skipped)
+    {
+        return kInfinity;
+    }
+    return gap.threshold / static_cast<Real>((std::max)(Index{1}, record.pairs));
+}
+
+Real barrier_of(Real threshold,
+                const Record &record,
+                const Tolerances &tolerances,
+                Stopping preset) noexcept
+{
+    switch (preset)
+    {
+    case Stopping::Auto:
+    case Stopping::Nonconvex:
+        return threshold;
+    case Stopping::Linear:
+        return (std::min)(threshold, per_pair(record, tolerances));
+    }
+    return threshold;
+}
+
 }
 
 Check unchecked(Kind kind) noexcept
@@ -266,11 +316,47 @@ Check complementarity_of(const Record &record, const Tolerances &tolerances) noe
     return scaled_by(*record.complementarity, 1.0, bounds, tolerances.complementarity());
 }
 
-Measures measures(const Record &record, const Tolerances &tolerances) noexcept
+Check gap_of(const Record &record, const Tolerances &tolerances) noexcept
 {
+    if (!record.gap || !record.scales.objective)
+    {
+        return unchecked(Kind::Convergence);
+    }
+    const Real objective = *record.scales.objective;
+    Check check = scaled(*record.gap, (std::max)(1.0, std::abs(objective)), tolerances.gap());
+    if (!std::isfinite(objective))
+    {
+        check.verdict = Verdict::Failed;
+    }
+    return check;
+}
+
+Check linear_stationarity_of(const Record &record, const Tolerances &tolerances) noexcept
+{
+    if (!record.stationarity || !record.scales.gradient)
+    {
+        return unchecked(Kind::Convergence);
+    }
+    const Real gradient = (std::max)(1.0, *record.scales.gradient);
+    return scaled(*record.stationarity, gradient, tolerances.stationarity());
+}
+
+Check linear_complementarity_of(const Record &record, const Tolerances &tolerances) noexcept
+{
+    if (!record.complementarity)
+    {
+        return unchecked(Kind::Convergence);
+    }
+    return scaled(*record.complementarity, 1.0, tolerances.complementarity());
+}
+
+Measures measures(const Record &record, const Tolerances &tolerances, Stopping preset) noexcept
+{
+    const Check complementarity = complementarity_of(record, tolerances);
     return {.feasibility = feasibility_of(record, tolerances),
             .stationarity = stationarity_of(record, tolerances),
-            .complementarity = complementarity_of(record, tolerances)};
+            .complementarity = complementarity,
+            .barrier = barrier_of(complementarity.threshold, record, tolerances, preset)};
 }
 
 const Check &check_of(const Report &report, std::string_view name)
@@ -300,15 +386,28 @@ Report merged(Report recheck, const Report &engine)
     return recheck;
 }
 
-Policy::Policy(const Registry &registry, const Lookup &lookup)
-    : names_(preset_of(lookup.get_enum<Stopping>(Option::Stopping)))
+std::span<const Fill> fills_of(Stopping preset) noexcept
 {
-    tests_.reserve(names_.size());
-    for (const std::string_view name : names_)
+    switch (preset)
     {
-        tests_.push_back(registry.make<StoppingTest>(name, lookup));
+    case Stopping::Auto:
+    case Stopping::Nonconvex:
+        return {};
+    case Stopping::Linear:
+        return kLinearFills;
     }
-    report_.checks.resize(names_.size(), unchecked(Kind::Convergence));
+    return {};
+}
+
+Policy::Policy(const Registry &registry, const Lookup &lookup, Stopping preset)
+    : slots_(slots_of(preset))
+{
+    tests_.reserve(slots_.size());
+    for (const Slot &slot : slots_)
+    {
+        tests_.push_back(registry.make<StoppingTest>(slot.brick, lookup));
+    }
+    report_.checks.resize(slots_.size(), unchecked(Kind::Convergence));
 }
 
 const Report &Policy::decide(const Record &record, Timing timing)
@@ -317,7 +416,7 @@ const Report &Policy::decide(const Record &record, Timing timing)
     for (std::size_t i = 0; i < tests_.size(); ++i)
     {
         report_.checks[i] = tests_[i]->check(record);
-        report_.checks[i].name = names_[i];
+        report_.checks[i].name = slots_[i].name;
     }
     conclude(report_);
     return report_;

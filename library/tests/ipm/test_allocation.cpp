@@ -46,6 +46,7 @@ using biyos::Lookup;
 using biyos::Option;
 using biyos::Options;
 using biyos::Real;
+using biyos::Stopping;
 using biyos::Timing;
 using biyos::TimingTree;
 using biyos::to_size;
@@ -127,8 +128,13 @@ std::size_t solve_allocations(Env &env, int limit)
     const Deadline deadline(lookup, env.clock(), env.interrupt());
     const std::vector<Real> start{0.5, 2.0, 0.5};
     const std::size_t before = allocations();
-    const Outcome outcome =
-        biyos::ipm::solve(form, start, env.registry(), lookup, deadline, timing);
+    const Outcome outcome = biyos::ipm::solve(form,
+                                              start,
+                                              env.registry(),
+                                              lookup,
+                                              Stopping::Nonconvex,
+                                              deadline,
+                                              timing);
     const std::size_t after = allocations();
     EXPECT_EQ(outcome.iterations, Index{limit});
     return after - before;

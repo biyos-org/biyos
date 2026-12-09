@@ -76,6 +76,7 @@ using biyos::Option;
 using biyos::Options;
 using biyos::Real;
 using biyos::Registry;
+using biyos::Stopping;
 using biyos::TerminationStatus;
 using biyos::text_of;
 using biyos::Timing;
@@ -750,7 +751,13 @@ class EngineTest : public testing::Test
     {
         Form form = Form::build(problem, lookup, timing);
         const Deadline deadline(lookup, env.clock(), env.interrupt());
-        return biyos::ipm::solve(form, start, env.registry(), lookup, deadline, timing);
+        return biyos::ipm::solve(form,
+                                 start,
+                                 env.registry(),
+                                 lookup,
+                                 Stopping::Nonconvex,
+                                 deadline,
+                                 timing);
     }
 
     Reals selected(Problem &problem, const Outcome &outcome)
@@ -853,8 +860,13 @@ TEST_F(EngineTest, Interrupt)
     Form form = Form::build(problem, lookup, timing);
     const Deadline deadline(lookup, env.clock(), env.interrupt());
     env.interrupt().request();
-    const Outcome outcome =
-        biyos::ipm::solve(form, Reals{0.5, 0.5}, env.registry(), lookup, deadline, timing);
+    const Outcome outcome = biyos::ipm::solve(form,
+                                              Reals{0.5, 0.5},
+                                              env.registry(),
+                                              lookup,
+                                              Stopping::Nonconvex,
+                                              deadline,
+                                              timing);
     EXPECT_EQ(outcome.report.status, TerminationStatus::UserStop);
     EXPECT_EQ(outcome.report.claim, Claim::None);
     EXPECT_EQ(outcome.iterations, 0);

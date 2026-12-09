@@ -83,6 +83,14 @@ constexpr std::array<std::string_view, 5> kNames{"feasibility",
                                                  "complementarity",
                                                  "iterations",
                                                  "deadline"};
+constexpr std::array<std::string_view, 8> kBricks{"feasibility",
+                                                  "stationarity",
+                                                  "complementarity",
+                                                  "linear_stationarity",
+                                                  "linear_complementarity",
+                                                  "gap",
+                                                  "iterations",
+                                                  "deadline"};
 
 class Scripted final : public Role
 {
@@ -132,7 +140,8 @@ Record filled(const Deadline &deadline)
     record.rows = std::span<const Entry>{};
     record.stationarity = 0.0;
     record.complementarity = 0.0;
-    record.scales = {.gradient = 1.0, .multipliers = Multipliers{}};
+    record.gap = 0.0;
+    record.scales = {.gradient = 1.0, .multipliers = Multipliers{}, .objective = 1.0};
     record.iteration = 0;
     record.deadline = &deadline;
     return record;
@@ -184,9 +193,9 @@ class PolicyTest : public testing::Test
         script_[4] = limit(Verdict::Failed, TerminationStatus::NotSolved);
     }
 
-    Report decided()
+    Report decided(Stopping preset = Stopping::Nonconvex)
     {
-        Policy policy(env_.registry(), Lookup(options_));
+        Policy policy(env_.registry(), Lookup(options_), preset);
         TimingTree tree;
         return policy.decide(Record{}, Timing{env_.stream(), tree});
     }
@@ -278,8 +287,7 @@ TEST_F(PolicyTest, Names)
 {
     for (const Stopping preset : {Stopping::Auto, Stopping::Nonconvex})
     {
-        options_.set_int(Option::Stopping, static_cast<int>(preset));
-        const Report report = decided();
+        const Report report = decided(preset);
         ASSERT_EQ(report.checks.size(), kNames.size());
         for (std::size_t i = 0; i < kNames.size(); ++i)
         {
@@ -290,7 +298,7 @@ TEST_F(PolicyTest, Names)
 
 TEST_F(PolicyTest, Repeated)
 {
-    Policy policy(env_.registry(), Lookup(options_));
+    Policy policy(env_.registry(), Lookup(options_), Stopping::Nonconvex);
     TimingTree tree;
     const Timing timing{env_.stream(), tree};
     const Report *first = &policy.decide(Record{}, timing);
@@ -481,9 +489,10 @@ TEST(VerdictTest, Measures)
     record.stationarity = 0.25;
     record.complementarity = 3e-3;
     record.scales = {.gradient = 40.0,
-                     .multipliers = Multipliers{.rows = kLarge, .bounds = kHundred}};
-    const Measures measured = measures(record, Tolerances(lookup));
-    const Measures unfilled = measures(Record{}, Tolerances(lookup));
+                     .multipliers = Multipliers{.rows = kLarge, .bounds = kHundred},
+                     .objective = 1.0};
+    const Measures measured = measures(record, Tolerances(lookup), Stopping::Nonconvex);
+    const Measures unfilled = measures(Record{}, Tolerances(lookup), Stopping::Nonconvex);
     const std::array<std::pair<std::string_view, const Check *>, 3> pairs{
         {{kNames[0], &measured.feasibility},
          {kNames[1], &measured.stationarity},
@@ -498,6 +507,7 @@ TEST(VerdictTest, Measures)
     EXPECT_EQ(measured.feasibility.value, 0.5);
     EXPECT_EQ(measured.stationarity.scale, 100.5);
     EXPECT_EQ(measured.complementarity.relative, 1e-4);
+    EXPECT_EQ(measured.barrier, measured.complementarity.threshold);
     EXPECT_EQ(unfilled.feasibility.verdict, Verdict::Skipped);
     EXPECT_EQ(unfilled.stationarity.verdict, Verdict::Skipped);
     EXPECT_EQ(unfilled.complementarity.verdict, Verdict::Skipped);
@@ -534,13 +544,13 @@ INSTANTIATE_TEST_SUITE_P(Bricks,
                          testing::ValuesIn(registered<Role, solver_env>()),
                          brick_name);
 
-TEST(RegistrationTest, Preset)
+TEST(RegistrationTest, Names)
 {
     const std::vector<std::string> names = registered<Role, solver_env>();
-    ASSERT_EQ(names.size(), kNames.size());
-    for (std::size_t i = 0; i < kNames.size(); ++i)
+    ASSERT_EQ(names.size(), kBricks.size());
+    for (std::size_t i = 0; i < kBricks.size(); ++i)
     {
-        EXPECT_EQ(names[i], kNames[i]);
+        EXPECT_EQ(names[i], kBricks[i]);
         EXPECT_TRUE(solver_env()->registry().options<Role>(names[i]).empty());
     }
 }
@@ -552,7 +562,7 @@ TEST(RegistrationTest, Solved)
     const FakeClock clock;
     const Interrupt interrupt;
     const Deadline deadline(lookup, clock, interrupt);
-    Policy policy(env->registry(), lookup);
+    Policy policy(env->registry(), lookup, Stopping::Nonconvex);
     TimingTree tree;
     const Report &report = policy.decide(filled(deadline), Timing{env->stream(), tree});
     EXPECT_EQ(report.status, TerminationStatus::LocallySolved);
@@ -570,7 +580,7 @@ TEST(RegistrationTest, Limited)
     const Deadline deadline(lookup, clock, interrupt);
     Record record = filled(deadline);
     record.stationarity = 1.0;
-    Policy policy(env->registry(), lookup);
+    Policy policy(env->registry(), lookup, Stopping::Nonconvex);
     TimingTree tree;
     const Report &report = policy.decide(record, Timing{env->stream(), tree});
     EXPECT_EQ(report.status, TerminationStatus::IterationLimit);

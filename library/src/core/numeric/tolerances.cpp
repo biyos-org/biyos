@@ -54,6 +54,7 @@ Tolerances::Tolerances(const Lookup &lookup)
       inttol_(lookup.get_double(Option::IntTol)), zerotol_(lookup.get_double(Option::ZeroTol)),
       stationarity_{lookup.get_double(Option::StatAbs), lookup.get_double(Option::StatRel)},
       complementarity_{lookup.get_double(Option::ComplAbs), lookup.get_double(Option::ComplRel)},
+      gap_{lookup.get_double(Option::GapAbs), lookup.get_double(Option::GapRel)},
       thresholds_(thresholds_of(lookup))
 {
 }
@@ -177,6 +178,11 @@ Band Tolerances::stationarity() const noexcept
 Band Tolerances::complementarity() const noexcept
 {
     return complementarity_;
+}
+
+Band Tolerances::gap() const noexcept
+{
+    return gap_;
 }
 
 bool Tolerances::within(Real gap, Real scaled_gap, Band band) noexcept

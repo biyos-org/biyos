@@ -30,6 +30,7 @@ add_library(biyos_internal STATIC
     core/stopping/complementarity.cpp
     core/stopping/deadline.cpp
     core/stopping/feasibility.cpp
+    core/stopping/gap.cpp
     core/stopping/iterations.cpp
     core/stopping/stopping.cpp
     core/stopping/stationarity.cpp
@@ -305,6 +306,7 @@ add_library(biyos_internal STATIC
     model/session/session.cpp
     model/utils/checks.cpp
     model/utils/compressed.cpp
+    model/utils/linear.cpp
     model/utils/renumber.cpp
     solver/bricks.cpp
     solver/nlp/point.cpp

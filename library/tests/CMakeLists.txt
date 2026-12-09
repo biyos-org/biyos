@@ -49,8 +49,10 @@ biyos_add_test(test_core
     core/options/test_settings.cpp
     core/options/test_tolerances.cpp
     core/stopping/test_feasibility.cpp
+    core/stopping/test_gap.cpp
     core/stopping/test_limits.cpp
     core/stopping/test_measures.cpp
+    core/stopping/test_preset.cpp
     core/stopping/test_stopping.cpp
     core/text/test_bignum.cpp
     core/text/test_chars.cpp
@@ -175,7 +177,8 @@ biyos_add_test(test_model
     model/session/test_stream.cpp
     model/session/test_timer.cpp
     model/session/test_warnings.cpp
-    model/test_gather.cpp)
+    model/test_gather.cpp
+    model/test_linear.cpp)
 target_include_directories(test_model PRIVATE core/utils model/utils utils)
 target_link_libraries(test_model PRIVATE biyos_internal)
 
