@@ -211,6 +211,12 @@ std::string_view doc_of(Option option);
 Scope scope_of(Option option);
 OptionKind kind_of(Option option);
 Versions versions_of(Option option);
+bool bool_default(Option option);
+int int_default(Option option);
+Real double_default(Option option);
+std::string_view string_default(Option option);
+const IntRule &int_rule(Option option);
+const DoubleRule &double_rule(Option option);
 
 class Options
 {

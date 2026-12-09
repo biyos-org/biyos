@@ -735,6 +735,30 @@ static BIYOS_status use_catalog(BIYOS_env *env)
     return BIYOS_OK;
 }
 
+static BIYOS_status use_defaults(BIYOS_env *env)
+{
+    BIYOS_int presolve = 0;
+    BIYOS_int seed = -1;
+    BIYOS_int lower = -1;
+    BIYOS_int upper = 0;
+    BIYOS_real maxtime = 0.0;
+    BIYOS_real least = BIYOS_INF;
+    BIYOS_real most = 0.0;
+    const char *repro = NULL;
+    if (BIYOS_getoptbooldflt(env, BIYOS_OPT_PRESOLVE, &presolve) != BIYOS_OK || presolve != 1 ||
+        BIYOS_getoptintdflt(env, BIYOS_OPT_SEED, &seed) != BIYOS_OK || seed != 0 ||
+        BIYOS_getoptdbldflt(env, BIYOS_OPT_MAXTIME, &maxtime) != BIYOS_OK || !isinf(maxtime) ||
+        BIYOS_getoptstrdflt(env, BIYOS_OPT_REPRO, &repro) != BIYOS_OK || !matches(repro, "") ||
+        BIYOS_getoptintbnd(env, BIYOS_OPT_SEED, &lower, &upper) != BIYOS_OK || lower != 0 ||
+        upper != INT32_MAX ||
+        BIYOS_getoptdblbnd(env, BIYOS_OPT_MAXTIME, &least, &most) != BIYOS_OK || isinf(least) ||
+        !isinf(most))
+    {
+        return BIYOS_ERR_INTERNAL;
+    }
+    return BIYOS_OK;
+}
+
 static BIYOS_status set_names(BIYOS_model *model)
 {
     const BIYOS_index idx[2] = {1, 0};
@@ -1031,7 +1055,7 @@ int main(void)
         status = BIYOS_ERR_INTERNAL;
     }
     if (BIYOS_getoptknd(env, BIYOS_OPT_SEED, &kind) != BIYOS_OK || kind != BIYOS_OPTKND_INT ||
-        use_catalog(env) != BIYOS_OK)
+        use_catalog(env) != BIYOS_OK || use_defaults(env) != BIYOS_OK)
     {
         status = BIYOS_ERR_INTERNAL;
     }

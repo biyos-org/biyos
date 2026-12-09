@@ -3,6 +3,7 @@
 #include "core/env/error.hpp"
 #include "core/options/table.hpp"
 #include "core/options/text.hpp"
+#include "core/options/value.hpp"
 #include "core/text/text.hpp"
 
 #include <algorithm>
@@ -98,6 +99,40 @@ OptionKind kind_of(Option option)
 Versions versions_of(Option option)
 {
     return row_of(option_table(), option).versions;
+}
+
+bool bool_default(Option option)
+{
+    const OptionSpec &spec = row_of(option_table(), option);
+    return bool_of(spec, default_of(spec));
+}
+
+int int_default(Option option)
+{
+    const OptionSpec &spec = row_of(option_table(), option);
+    return int_of(spec, default_of(spec));
+}
+
+Real double_default(Option option)
+{
+    const OptionSpec &spec = row_of(option_table(), option);
+    return double_of(spec, default_of(spec));
+}
+
+std::string_view string_default(Option option)
+{
+    const OptionSpec &spec = row_of(option_table(), option);
+    return string_of(spec, default_of(spec));
+}
+
+const IntRule &int_rule(Option option)
+{
+    return rule_of<IntRule>(row_of(option_table(), option));
+}
+
+const DoubleRule &double_rule(Option option)
+{
+    return rule_of<DoubleRule>(row_of(option_table(), option));
 }
 
 }

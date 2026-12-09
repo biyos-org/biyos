@@ -331,6 +331,7 @@ biyos_add_test(test_capi
     capi/env/events/test_events.cpp
     capi/env/events/test_format.cpp
     capi/env/events/test_spans.cpp
+    capi/env/test_defaults.cpp
     capi/env/test_env.cpp
     capi/env/test_firewall.cpp
     capi/env/test_interrupt.cpp
