@@ -20,17 +20,6 @@ namespace biyos
 namespace
 {
 
-template <typename Rule> const Rule &rule_of(const OptionSpec &spec)
-{
-    if (const Rule *rule = std::get_if<Rule>(&spec.rule))
-    {
-        return *rule;
-    }
-    const std::string held(noun(spec));
-    const std::string wanted(noun(Rule{}));
-    throw Error(ErrorKind::InvalidArgument, subject(spec.name), "is " + held + ", not " + wanted);
-}
-
 template <typename Rule, typename T>
 void check_range(const OptionSpec &spec, const Rule &rule, T value)
 {
