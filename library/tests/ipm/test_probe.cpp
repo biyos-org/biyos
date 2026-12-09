@@ -25,8 +25,6 @@
 #include <cstddef>
 #include <limits>
 #include <memory>
-#include <span>
-#include <string_view>
 #include <vector>
 
 namespace
@@ -55,6 +53,7 @@ using biyos::ipm::Values;
 using biyos::linalg::LinearSolver;
 using biyos::linalg::Refining;
 using biyos::test::Bound;
+using biyos::test::child;
 using biyos::test::Quadratic;
 using biyos::test::Row;
 using biyos::test::Spans;
@@ -90,19 +89,6 @@ Iterate start(const Form &form, const Blocks &blocks)
     iterate.s = {0.5};
     iterate.w.assign(iterate.w.size(), 1.0);
     return iterate;
-}
-
-std::size_t child(const TimingTree &tree, std::size_t parent, std::string_view name)
-{
-    const std::span<const TimingTree::Node> nodes = tree.nodes();
-    for (std::size_t k = 0; k < nodes.size(); ++k)
-    {
-        if (nodes[k].parent == parent && nodes[k].name == name)
-        {
-            return k;
-        }
-    }
-    return TimingTree::kNone;
 }
 
 void expect_near(const Reals &found, const Reals &expected, Real near)
