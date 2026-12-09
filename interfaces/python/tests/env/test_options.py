@@ -88,7 +88,7 @@ VALUES = {
     "la_refinecap": 3,
     "fd": biyos.Differences.CENTRAL,
     "fd_noise": 1e-10,
-    "stopping": biyos.Stopping.NONCONVEX,
+    "stopping": biyos.Stopping.KKT,
     "stattol_abs": 1e-5,
     "stattol_rel": 1e-8,
     "compltol_abs": 1e-4,

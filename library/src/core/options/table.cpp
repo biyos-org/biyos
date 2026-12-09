@@ -36,7 +36,7 @@ static_assert(kDifferences.size() == static_cast<std::size_t>(Differences::Centr
 
 constexpr std::array kStopping{
     EnumValue{.number = BIYOS_STOP_AUTO, .name = "auto"},
-    EnumValue{.number = BIYOS_STOP_NONCONVEX, .name = "nonconvex"},
+    EnumValue{.number = BIYOS_STOP_KKT, .name = "kkt"},
     EnumValue{.number = BIYOS_STOP_LINEAR, .name = "linear"},
 };
 static_assert(kStopping.size() == static_cast<std::size_t>(Stopping::Linear));
@@ -274,7 +274,7 @@ constexpr std::array kTable{
         .scope = Scope::Model,
         .rule = EnumRule{.default_value = BIYOS_STOP_AUTO, .values = kStopping},
         .doc = "The tests that decide when a solve stops; auto picks linear for an LP and "
-               "nonconvex otherwise. A preset sets the defaults of the tolerances it reads.",
+               "kkt otherwise. A preset sets the defaults of the tolerances it reads.",
         .versions = {.since = {0, 1, 0}},
     },
     OptionSpec{

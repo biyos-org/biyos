@@ -107,7 +107,7 @@ enum class Differences
 enum class Stopping
 {
     Auto = BIYOS_STOP_AUTO,
-    Nonconvex = BIYOS_STOP_NONCONVEX,
+    Kkt = BIYOS_STOP_KKT,
     Linear = BIYOS_STOP_LINEAR,
 };
 

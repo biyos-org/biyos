@@ -284,7 +284,7 @@ TEST_P(SolveTest, Auto)
 
 TEST_P(SolveTest, Chosen)
 {
-    env.options().set_int(Option::Stopping, BIYOS_STOP_NONCONVEX);
+    env.options().set_int(Option::Stopping, BIYOS_STOP_KKT);
     const Result result = solve(biyos::test::spread(10));
     expect_solved(result);
     EXPECT_FALSE(std::ranges::any_of(result.report.checks, gap));

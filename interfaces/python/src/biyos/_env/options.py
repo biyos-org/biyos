@@ -45,11 +45,10 @@ class Stopping(IntEnum):
     Attributes
     ----------
     AUTO
-        ``LINEAR`` for an LP, ``NONCONVEX`` otherwise. The default.
-    NONCONVEX
+        ``LINEAR`` for an LP, ``KKT`` otherwise. The default.
+    KKT
         Feasibility, stationarity and complementarity at their
-        tolerances, with the iteration and time limits, for a local
-        solution of a nonconvex problem.
+        tolerances, with the iteration and time limits.
     LINEAR
         Feasibility, stationarity, complementarity and the gap on the
         scale of the data, with the iteration and time limits, for an
@@ -58,7 +57,7 @@ class Stopping(IntEnum):
     """
 
     AUTO = 1
-    NONCONVEX = 2
+    KKT = 2
     LINEAR = 3
 
 

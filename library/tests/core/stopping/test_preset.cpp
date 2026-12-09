@@ -143,7 +143,7 @@ TEST_F(PresetTest, Gap)
 {
     record_.gap = 1e-3;
     record_.scales.objective = 1.0;
-    EXPECT_EQ(decided(Stopping::Nonconvex).status, TerminationStatus::LocallySolved);
+    EXPECT_EQ(decided(Stopping::Kkt).status, TerminationStatus::LocallySolved);
     const Report report = decided(Stopping::Linear);
     EXPECT_EQ(report.status, TerminationStatus::NotSolved);
     EXPECT_EQ(report.claim, Claim::None);
@@ -154,7 +154,7 @@ TEST_F(PresetTest, Gap)
 TEST_F(PresetTest, Feasibility)
 {
     bounds_[0].value = 100.0 + 2e-6;
-    EXPECT_EQ(decided(Stopping::Nonconvex).status, TerminationStatus::LocallySolved);
+    EXPECT_EQ(decided(Stopping::Kkt).status, TerminationStatus::LocallySolved);
     const Report report = decided(Stopping::Linear);
     EXPECT_EQ(report.status, TerminationStatus::NotSolved);
     EXPECT_EQ(check_of(report, kFeasibility).verdict, Verdict::Failed);
@@ -165,7 +165,7 @@ TEST_F(PresetTest, Multipliers)
     record_.scales.multipliers = Multipliers{.rows = kLarge, .bounds = kLarge};
     record_.stationarity = 1e-6;
     record_.complementarity = 1e-7;
-    EXPECT_EQ(decided(Stopping::Nonconvex).status, TerminationStatus::LocallySolved);
+    EXPECT_EQ(decided(Stopping::Kkt).status, TerminationStatus::LocallySolved);
     const Report report = decided(Stopping::Linear);
     EXPECT_EQ(check_of(report, kStationarity).scale, 50.0);
     EXPECT_EQ(check_of(report, kStationarity).verdict, Verdict::Failed);
@@ -209,7 +209,7 @@ TEST_F(PresetTest, Fills)
     expect_band(linear.stationarity(), kInfinity, 1e-8);
     expect_band(linear.complementarity(), kInfinity, 1e-8);
     expect_band(linear.gap(), kInfinity, 1e-8);
-    for (const Stopping preset : {Stopping::Auto, Stopping::Nonconvex})
+    for (const Stopping preset : {Stopping::Auto, Stopping::Kkt})
     {
         EXPECT_TRUE(fills_of(preset).empty());
     }
@@ -232,7 +232,7 @@ TEST_F(PresetTest, Barrier)
     const Measures measured = measures(record_, linear, Stopping::Linear);
     EXPECT_EQ(measured.complementarity.threshold, 1e-8);
     EXPECT_EQ(measured.barrier, 1e4 * 1e-8 / 1e5);
-    EXPECT_EQ(measures(record_, linear, Stopping::Nonconvex).barrier, 1e-8);
+    EXPECT_EQ(measures(record_, linear, Stopping::Kkt).barrier, 1e-8);
     EXPECT_EQ(measures(record_, linear, Stopping::Auto).barrier, 1e-8);
     record_.pairs = 10;
     EXPECT_EQ(measures(record_, linear, Stopping::Linear).barrier, 1e-8);

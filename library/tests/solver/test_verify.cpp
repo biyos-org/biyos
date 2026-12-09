@@ -70,14 +70,14 @@ class VerifyTest : public testing::Test
                                                               kStart,
                                                               env.registry(),
                                                               lookup,
-                                                              Stopping::Nonconvex,
+                                                              Stopping::Kkt,
                                                               deadline,
                                                               timing);
         return {.point = biyos::solver::nlp::point_of(form, problem, outcome.iterate),
                 .engine = outcome.report};
     }
 
-    Report verify(const Point &point, Stopping preset = Stopping::Nonconvex)
+    Report verify(const Point &point, Stopping preset = Stopping::Kkt)
     {
         biyos::stopping::Policy policy(env.registry(), lookup, preset);
         return biyos::solver::nlp::verify(problem, point, policy, timing);

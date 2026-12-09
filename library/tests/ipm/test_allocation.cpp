@@ -128,13 +128,8 @@ std::size_t solve_allocations(Env &env, int limit)
     const Deadline deadline(lookup, env.clock(), env.interrupt());
     const std::vector<Real> start{0.5, 2.0, 0.5};
     const std::size_t before = allocations();
-    const Outcome outcome = biyos::ipm::solve(form,
-                                              start,
-                                              env.registry(),
-                                              lookup,
-                                              Stopping::Nonconvex,
-                                              deadline,
-                                              timing);
+    const Outcome outcome =
+        biyos::ipm::solve(form, start, env.registry(), lookup, Stopping::Kkt, deadline, timing);
     const std::size_t after = allocations();
     EXPECT_EQ(outcome.iterations, Index{limit});
     return after - before;

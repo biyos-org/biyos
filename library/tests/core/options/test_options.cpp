@@ -484,7 +484,7 @@ TEST(OptionTest, StoppingValues)
     options.set_int(Option::Stopping, BIYOS_STOP_LINEAR);
     EXPECT_EQ(options.get_enum<Stopping>(Option::Stopping), Stopping::Linear);
     EXPECT_EQ(failure([&] { options.set_int(Option::Stopping, 4); }),
-              "invalid argument: option 'stopping': 4 is not one of 1 (auto), 2 (nonconvex), "
+              "invalid argument: option 'stopping': 4 is not one of 1 (auto), 2 (kkt), "
               "3 (linear)");
 }
 

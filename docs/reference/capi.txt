@@ -246,8 +246,8 @@ value BIYOS_FD_CENTRAL Central differences: two calls for each group of variable
 since 0.1.0
 
 table Stopping
-value BIYOS_STOP_AUTO `linear` for an LP, `nonconvex` otherwise. The default of `stopping`.
-value BIYOS_STOP_NONCONVEX Feasibility, stationarity and complementarity at their tolerances, with the iteration and time limits, for a local solution of a nonconvex problem.
+value BIYOS_STOP_AUTO `linear` for an LP, `kkt` otherwise. The default of `stopping`.
+value BIYOS_STOP_KKT Feasibility, stationarity and complementarity at their tolerances, with the iteration and time limits.
 value BIYOS_STOP_LINEAR Feasibility, stationarity, complementarity and the gap on the scale of the data, with the iteration and time limits, for an LP. A tolerance not set on the model or its environment defaults to 1e-8 relative with no absolute part: `feastol_abs` is 0, `stattol_abs`, `compltol_abs` and `gaptol_abs` are infinite.
 since 0.1.0
 
@@ -3169,7 +3169,7 @@ param buf out Receives the name; may be null when `cap` is 0.
 param len out Receives the length of the whole name in bytes, without the NUL, whether it fits or not.
 return `BIYOS_OK`. The name fits when `*len` is less than `cap`.
 error BIYOS_ERR_BADARG `idx` is not that of a test of the result, `len` is null, or `buf` is null while `cap` is not 0.
-note The names of the preset `nonconvex` are `feasibility`, `stationarity`, `complementarity`, `iterations` and `deadline`. Those of `linear` are `feasibility`, `stationarity`, `complementarity`, `gap`, `iterations` and `deadline`.
+note The names of the preset `kkt` are `feasibility`, `stationarity`, `complementarity`, `iterations` and `deadline`. Those of `linear` are `feasibility`, `stationarity`, `complementarity`, `gap`, `iterations` and `deadline`.
 see BIYOS_getrestest
 since 0.1.0
 

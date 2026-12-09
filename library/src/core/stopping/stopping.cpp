@@ -31,7 +31,7 @@ constexpr Real kMissing = std::numeric_limits<Real>::quiet_NaN();
 
 constexpr Real kLinearTolerance = 1e-8;
 
-constexpr std::array kNonconvex{
+constexpr std::array kKktSlots{
     Slot{.name = kFeasibility, .brick = kFeasibility},
     Slot{.name = kStationarity, .brick = kStationarity},
     Slot{.name = kComplementarity, .brick = kComplementarity},
@@ -62,12 +62,12 @@ std::span<const Slot> slots_of(Stopping preset) noexcept
     switch (preset)
     {
     case Stopping::Auto:
-    case Stopping::Nonconvex:
-        return kNonconvex;
+    case Stopping::Kkt:
+        return kKktSlots;
     case Stopping::Linear:
         return kLinear;
     }
-    return kNonconvex;
+    return kKktSlots;
 }
 
 bool converged(std::span<const Check> checks) noexcept
@@ -217,7 +217,7 @@ Real barrier_of(Real threshold,
     switch (preset)
     {
     case Stopping::Auto:
-    case Stopping::Nonconvex:
+    case Stopping::Kkt:
         return threshold;
     case Stopping::Linear:
         return (std::min)(threshold, per_pair(record, tolerances));
@@ -391,7 +391,7 @@ std::span<const Fill> fills_of(Stopping preset) noexcept
     switch (preset)
     {
     case Stopping::Auto:
-    case Stopping::Nonconvex:
+    case Stopping::Kkt:
         return {};
     case Stopping::Linear:
         return kLinearFills;
