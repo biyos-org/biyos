@@ -1431,6 +1431,31 @@ TEST_F(EngineTest, ZeroCompltol)
     EXPECT_EQ(zero_warning(), "the complementarity test cannot pass with compltol_rel at zero");
 }
 
+TEST_F(EngineTest, ZeroResumed)
+{
+    options.set_double(Option::ComplAbs, 0.0);
+    Quadratic problem = boxed();
+    Form form = Form::build(problem, lookup, timing);
+    const Deadline deadline(lookup, env.clock(), env.interrupt());
+    Engine engine(form,
+                  roles_of(env.registry(), lookup),
+                  env.registry(),
+                  lookup,
+                  Stopping::Kkt,
+                  deadline,
+                  timing);
+    EXPECT_TRUE(warnings.empty());
+    Iterate from(form.counts(), Blocks(form).size());
+    std::ranges::fill(from.x, 0.5);
+    std::ranges::fill(from.w, 1.0);
+    Counting once(1);
+    engine.resume(from, 1.0, 0, once);
+    Counting again(1);
+    engine.resume(from, 1.0, 0, again);
+    ASSERT_EQ(warnings.size(), 1U);
+    EXPECT_EQ(warnings[0].text, "the complementarity test cannot pass with compltol_abs at zero");
+}
+
 TEST_F(EngineTest, ZeroBoundless)
 {
     options.set_double(Option::ComplAbs, 0.0);

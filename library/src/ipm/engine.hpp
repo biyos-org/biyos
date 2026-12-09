@@ -97,6 +97,7 @@ class Engine
     bool advanced();
     bool factored(std::span<const Real> hessian);
     void accept(bool singular, Delta delta);
+    void note_exact();
     void note_shift(bool singular, Delta delta);
     void target();
     void follow(Shift shift);
@@ -132,6 +133,7 @@ class Engine
     Index limit_ = 0;
     bool exited_ = false;
     bool trouble_ = false;
+    bool exact_noted_ = false;
     bool shift_noted_ = false;
 };
 

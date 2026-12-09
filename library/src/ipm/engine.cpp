@@ -103,17 +103,12 @@ Engine::Engine(Form &form,
     roles_.kkt->prepare(form_, blocks_, *roles_.solver, timing_);
     roles_.barrier->prepare(blocks_);
     roles_.step->prepare(blocks_);
-    const Band band = tolerances_.complementarity();
-    if (blocks_.size() > 0 && stopping::exact(band))
-    {
-        warn(timing_.stream,
-             "the complementarity test cannot pass with " + zero_options(band) + " at zero");
-    }
     restart();
 }
 
 Outcome Engine::run(std::span<const Real> start)
 {
+    note_exact();
     roles_.start->point(form_, start, iterate_, timing_);
     form_.evaluate(iterate_.x, values_, timing_);
     roles_.start->complete(form_, values_, iterate_, timing_);
@@ -129,6 +124,7 @@ Outcome Engine::run(std::span<const Real> start)
 
 Resumed Engine::resume(const Iterate &from, Real mu, Index first, Exit &exit)
 {
+    note_exact();
     iterate_.x = from.x;
     iterate_.s = from.s;
     iterate_.lambda = from.lambda;
@@ -273,6 +269,18 @@ void Engine::accept(bool singular, Delta delta)
     progress_.delta = delta.w;
     progress_.deltac = delta.c;
     note_shift(singular, delta);
+}
+
+void Engine::note_exact()
+{
+    const Band band = tolerances_.complementarity();
+    if (exact_noted_ || blocks_.size() == 0 || !stopping::exact(band))
+    {
+        return;
+    }
+    warn(timing_.stream,
+         "the complementarity test cannot pass with " + zero_options(band) + " at zero");
+    exact_noted_ = true;
 }
 
 void Engine::note_shift(bool singular, Delta delta)
