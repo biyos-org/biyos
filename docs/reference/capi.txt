@@ -237,14 +237,14 @@ value BIYOS_OPT_IPMSTART The id of `ipm_start`.
 value BIYOS_OPT_IPMHESSIAN The id of `ipm_hessian`.
 value BIYOS_OPT_GAPTOLABS The id of `gaptol_abs`.
 value BIYOS_OPT_GAPTOLREL The id of `gaptol_rel`.
-value BIYOS_OPT_IPMBARPOWER The id of `ipm_barrier_power`.
-value BIYOS_OPT_IPMBARLOW The id of `ipm_barrier_lowest`.
-value BIYOS_OPT_IPMBARHIGH The id of `ipm_barrier_highest`.
-value BIYOS_OPT_IPMBARMODE The id of `ipm_barrier_mode`.
-value BIYOS_OPT_IPMBARRATIO The id of `ipm_barrier_ratio`.
-value BIYOS_OPT_IPMBARWIN The id of `ipm_barrier_window`.
-value BIYOS_OPT_IPMBARFALL The id of `ipm_barrier_fallback`.
-value BIYOS_OPT_IPMBARGUARD The id of `ipm_barrier_safeguard`.
+value BIYOS_OPT_IPMBARPOWER The id of `ipm_bar_power`.
+value BIYOS_OPT_IPMBARLOW The id of `ipm_bar_low`.
+value BIYOS_OPT_IPMBARHIGH The id of `ipm_bar_high`.
+value BIYOS_OPT_IPMBARMODE The id of `ipm_bar_mode`.
+value BIYOS_OPT_IPMBARRATIO The id of `ipm_bar_ratio`.
+value BIYOS_OPT_IPMBARWIN The id of `ipm_bar_win`.
+value BIYOS_OPT_IPMBARFALL The id of `ipm_bar_fall`.
+value BIYOS_OPT_IPMBARGUARD The id of `ipm_bar_guard`.
 since 0.1.0
 
 table Checking
@@ -265,7 +265,7 @@ value BIYOS_STOP_GAP Feasibility, stationarity, complementarity and the gap on t
 since 0.1.0
 
 table Barrier modes
-value BIYOS_BARMODE_ADAPTIVE An adaptive barrier rule falls back to a monotone decrease while the KKT error does not fall. The default of `ipm_barrier_mode`.
+value BIYOS_BARMODE_ADAPTIVE An adaptive barrier rule falls back to a monotone decrease while the KKT error does not fall. The default of `ipm_bar_mode`.
 value BIYOS_BARMODE_FREE An adaptive barrier rule sets every barrier parameter by its own rule.
 since 0.1.0
 

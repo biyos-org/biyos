@@ -397,7 +397,7 @@ constexpr std::array kTable{
     },
     OptionSpec{
         .id = Option::BarrierPower,
-        .name = "ipm_barrier_power",
+        .name = "ipm_bar_power",
         .scope = Scope::Model,
         .rule = DoubleRule{.default_value = 3.0, .lower = 0.0},
         .doc = "Exponent of the probing rule, applied to the ratio of the complementarity after an "
@@ -406,7 +406,7 @@ constexpr std::array kTable{
     },
     OptionSpec{
         .id = Option::BarrierLowest,
-        .name = "ipm_barrier_lowest",
+        .name = "ipm_bar_low",
         .scope = Scope::Model,
         .rule = DoubleRule{.default_value = 1e-6, .lower = 0.0, .upper = 1.0},
         .doc = "Smallest multiple of the average complementarity an adaptive barrier rule may set.",
@@ -414,7 +414,7 @@ constexpr std::array kTable{
     },
     OptionSpec{
         .id = Option::BarrierHighest,
-        .name = "ipm_barrier_highest",
+        .name = "ipm_bar_high",
         .scope = Scope::Model,
         .rule = DoubleRule{.default_value = 1000.0, .lower = 1.0},
         .doc = "Largest multiple of the average complementarity an adaptive barrier rule may set.",
@@ -422,7 +422,7 @@ constexpr std::array kTable{
     },
     OptionSpec{
         .id = Option::BarrierMode,
-        .name = "ipm_barrier_mode",
+        .name = "ipm_bar_mode",
         .scope = Scope::Model,
         .rule = EnumRule{.default_value = BIYOS_BARMODE_ADAPTIVE, .values = kBarrierModes},
         .doc = "Whether an adaptive barrier rule falls back to a monotone decrease when the KKT "
@@ -431,7 +431,7 @@ constexpr std::array kTable{
     },
     OptionSpec{
         .id = Option::BarrierRatio,
-        .name = "ipm_barrier_ratio",
+        .name = "ipm_bar_ratio",
         .scope = Scope::Model,
         .rule = DoubleRule{.default_value = 0.9999, .lower = 0.0, .upper = kBelowOne},
         .doc = "Fraction of the largest recent KKT error a point must not exceed to keep an "
@@ -440,7 +440,7 @@ constexpr std::array kTable{
     },
     OptionSpec{
         .id = Option::BarrierWindow,
-        .name = "ipm_barrier_window",
+        .name = "ipm_bar_win",
         .scope = Scope::Model,
         .rule = IntRule{.default_value = 5, .lower = 0, .upper = 1000},
         .doc = "Number of past points whose KKT errors an adaptive barrier rule compares against, "
@@ -449,7 +449,7 @@ constexpr std::array kTable{
     },
     OptionSpec{
         .id = Option::BarrierFallback,
-        .name = "ipm_barrier_fallback",
+        .name = "ipm_bar_fall",
         .scope = Scope::Model,
         .rule = DoubleRule{.default_value = 0.8, .lower = 0.0, .upper = 1.0},
         .doc = "Fraction of the average complementarity at which a monotone decrease starts.",
@@ -457,7 +457,7 @@ constexpr std::array kTable{
     },
     OptionSpec{
         .id = Option::BarrierSafeguard,
-        .name = "ipm_barrier_safeguard",
+        .name = "ipm_bar_guard",
         .scope = Scope::Model,
         .rule = BoolRule{.default_value = false},
         .doc = "Whether the probing rule raises its multiple when the affine step loses "

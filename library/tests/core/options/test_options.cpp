@@ -335,19 +335,19 @@ TEST(OptionTest, BarrierRange)
     options.set_int(Option::BarrierWindow, 1000);
     options.set_double(Option::BarrierFallback, 0.0);
     EXPECT_EQ(failure([&] { options.set_double(Option::BarrierPower, -1e-9); }),
-              "invalid argument: option 'ipm_barrier_power': -1e-09 is outside [0, inf]");
+              "invalid argument: option 'ipm_bar_power': -1e-09 is outside [0, inf]");
     EXPECT_EQ(failure([&] { options.set_double(Option::BarrierLowest, 1.5); }),
-              "invalid argument: option 'ipm_barrier_lowest': 1.5 is outside [0, 1]");
+              "invalid argument: option 'ipm_bar_low': 1.5 is outside [0, 1]");
     EXPECT_EQ(failure([&] { options.set_double(Option::BarrierHighest, 0.5); }),
-              "invalid argument: option 'ipm_barrier_highest': 0.5 is outside [1, inf]");
+              "invalid argument: option 'ipm_bar_high': 0.5 is outside [1, inf]");
     EXPECT_EQ(failure([&] { options.set_double(Option::BarrierRatio, 1.0); }),
-              "invalid argument: option 'ipm_barrier_ratio': 1 is outside [0, 0.9999999999999999]");
+              "invalid argument: option 'ipm_bar_ratio': 1 is outside [0, 0.9999999999999999]");
     EXPECT_EQ(failure([&] { options.set_int(Option::BarrierWindow, 1001); }),
-              "invalid argument: option 'ipm_barrier_window': 1001 is outside [0, 1000]");
+              "invalid argument: option 'ipm_bar_win': 1001 is outside [0, 1000]");
     EXPECT_EQ(failure([&] { options.set_double(Option::BarrierFallback, 1.5); }),
-              "invalid argument: option 'ipm_barrier_fallback': 1.5 is outside [0, 1]");
+              "invalid argument: option 'ipm_bar_fall': 1.5 is outside [0, 1]");
     EXPECT_EQ(failure([&] { options.set_int(Option::BarrierMode, 3); }),
-              "invalid argument: option 'ipm_barrier_mode': 3 is not one of 1 (adaptive), "
+              "invalid argument: option 'ipm_bar_mode': 3 is not one of 1 (adaptive), "
               "2 (free)");
     options.set_int(Option::BarrierMode, BIYOS_BARMODE_FREE);
     EXPECT_EQ(options.get_enum<biyos::BarrierMode>(Option::BarrierMode), biyos::BarrierMode::Free);
