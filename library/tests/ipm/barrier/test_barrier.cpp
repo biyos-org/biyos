@@ -17,6 +17,7 @@
 
 #include <gtest/gtest.h>
 
+#include <limits>
 #include <memory>
 #include <vector>
 
@@ -33,9 +34,11 @@ using biyos::Real;
 using biyos::Timing;
 using biyos::TimingTree;
 using biyos::Tolerances;
+using biyos::ipm::Adaptive;
 using biyos::ipm::Barrier;
 using biyos::ipm::Blocks;
 using biyos::ipm::Form;
+using biyos::ipm::Mode;
 using biyos::ipm::Monotone;
 using biyos::ipm::Probe;
 using biyos::ipm::Shift;
@@ -84,6 +87,28 @@ class Halving final : public Barrier
     Real do_restored(Real mu) noexcept override { return mu / 2.0; }
 };
 
+constexpr Adaptive::Settings kSettings{.lowest = 1e-6,
+                                       .highest = 1000.0,
+                                       .ratio = 0.9999,
+                                       .window = 5,
+                                       .fallback = 0.8};
+
+class Constant final : public Adaptive
+{
+  public:
+    using Adaptive::Adaptive;
+
+    Real value = 0.5;
+    Index calls = 0;
+
+  private:
+    Real centering(Real, const Subproblem &, Probe &) noexcept override
+    {
+        ++calls;
+        return value;
+    }
+};
+
 class BarrierTest : public testing::Test
 {
   protected:
@@ -92,6 +117,7 @@ class BarrierTest : public testing::Test
         barrier.prepare(blocks);
         gauge.prepare(blocks);
         halving.prepare(blocks);
+        adaptive.prepare(blocks);
     }
 
     Subproblem subproblem(Real infeasibility)
@@ -107,6 +133,12 @@ class BarrierTest : public testing::Test
     Real error(const Subproblem &part, Real mu) { return gauge.update(mu, part, probe, timing).mu; }
 
     Real updated(Real mu, Real infeasibility) { return shifted(mu, infeasibility).mu; }
+
+    Real adapted(Real error, Real mu)
+    {
+        phi = error;
+        return adaptive.update(mu, subproblem(1.0), probe, timing).mu;
+    }
 
     Shift shifted(Real mu, Real infeasibility)
     {
@@ -136,6 +168,7 @@ class BarrierTest : public testing::Test
     Monotone barrier;
     Gauge gauge;
     Halving halving;
+    Constant adaptive{kSettings};
     Tally probe;
 };
 
@@ -151,6 +184,8 @@ TEST_F(BarrierTest, Start)
 {
     ASSERT_EQ(blocks.size(), 1);
     EXPECT_EQ(barrier.start(), 0.1);
+    EXPECT_EQ(barrier.mode(), Mode::Monotone);
+    EXPECT_EQ(adaptive.mode(), Mode::Free);
 }
 
 TEST_F(BarrierTest, Sequence)
@@ -276,4 +311,90 @@ TEST_F(BarrierTest, Restored)
     EXPECT_EQ(restored.mu, 0.01);
     EXPECT_TRUE(restored.changed);
     expect_kept(halving.accepted(0.02), 0.02);
+}
+
+TEST_F(BarrierTest, Modes)
+{
+    w = {0.04};
+    EXPECT_EQ(adaptive.start(), Barrier::kStart);
+    EXPECT_DOUBLE_EQ(adapted(1.0, 0.1), 0.02);
+    EXPECT_DOUBLE_EQ(adapted(0.9, 0.02), 0.02);
+    EXPECT_EQ(adaptive.mode(), Mode::Free);
+    w = {0.5};
+    EXPECT_EQ(adapted(1.0, 0.02), kSettings.fallback * 0.04);
+    EXPECT_EQ(adaptive.mode(), Mode::Monotone);
+    EXPECT_EQ(adaptive.calls, 2);
+    w = {0.011};
+    phi = 0.99995;
+    const Real decreased = adaptive.update(0.03, subproblem(0.0), probe, timing).mu;
+    EXPECT_EQ(decreased, updated(0.03, 0.0));
+    EXPECT_LT(decreased, 0.03);
+    EXPECT_EQ(adapted(0.99995, 0.03), 0.03);
+    EXPECT_EQ(adaptive.calls, 2);
+    EXPECT_DOUBLE_EQ(adapted(0.9999, 0.03), 0.5 * 0.011);
+    EXPECT_EQ(adaptive.mode(), Mode::Free);
+    EXPECT_EQ(adaptive.calls, 3);
+    EXPECT_EQ(probe.calls(), 0);
+}
+
+TEST_F(BarrierTest, Fallback)
+{
+    w = {1.0};
+    adapted(1.0, 0.1);
+    w = {0.005};
+    phi = 2.0;
+    const Real decreased = adaptive.update(0.1, subproblem(0.0), probe, timing).mu;
+    EXPECT_EQ(decreased, updated(kSettings.fallback, 0.0));
+    EXPECT_LT(decreased, kSettings.fallback * Barrier::kLinear);
+}
+
+TEST_F(BarrierTest, Frozen)
+{
+    w = {0.04};
+    adapted(1.0, 0.1);
+    adapted(2.0, 0.1);
+    EXPECT_EQ(adaptive.mode(), Mode::Monotone);
+    adapted(1.5, 0.1);
+    EXPECT_EQ(adaptive.mode(), Mode::Monotone);
+}
+
+TEST_F(BarrierTest, NotFinite)
+{
+    w = {0.04};
+    adaptive.value = std::numeric_limits<Real>::quiet_NaN();
+    EXPECT_EQ(adapted(1.0, 0.1), updated(kSettings.fallback * 0.04, 1.0));
+    EXPECT_EQ(adaptive.mode(), Mode::Monotone);
+    adaptive.value = 0.5;
+    const Index calls = adaptive.calls;
+    EXPECT_LT(adapted(2.0, 0.1), 0.1);
+    EXPECT_EQ(adaptive.mode(), Mode::Monotone);
+    EXPECT_EQ(adaptive.calls, calls);
+}
+
+TEST_F(BarrierTest, Window)
+{
+    w = {0.04};
+    adapted(3.0, 0.1);
+    for (int k = 0; k < kSettings.window; ++k)
+    {
+        adapted(1.0, 0.1);
+    }
+    EXPECT_DOUBLE_EQ(adapted(2.0, 0.1), 0.02);
+    EXPECT_EQ(adapted(2.0, 0.1), kSettings.fallback * 0.04);
+}
+
+TEST_F(BarrierTest, Clip)
+{
+    w = {1.0};
+    adaptive.value = 1e-9;
+    EXPECT_EQ(adapted(1.0, 0.1), kSettings.lowest);
+    adaptive.value = 1e5;
+    EXPECT_EQ(adapted(0.5, 0.1), kSettings.highest);
+    adaptive.value = 0.5;
+    w = {1e-12};
+    EXPECT_EQ(adapted(0.25, 0.1), Tolerances::barrier_floor(kThreshold));
+    w = {0.0};
+    const Index calls = adaptive.calls;
+    EXPECT_EQ(adapted(0.125, 0.1), Tolerances::barrier_floor(kThreshold));
+    EXPECT_EQ(adaptive.calls, calls);
 }

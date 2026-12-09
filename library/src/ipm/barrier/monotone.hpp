@@ -9,8 +9,6 @@ namespace biyos::ipm
 class Monotone final : public Barrier
 {
   public:
-    static constexpr Real kStart = 0.1;
-
     Real start() const noexcept override;
 
   private:

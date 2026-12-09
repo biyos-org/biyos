@@ -11,6 +11,7 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <span>
 
 namespace biyos::ipm
 {
@@ -55,6 +56,16 @@ Shift Barrier::restored(Real mu)
     return shift_of(mu, do_restored(mu));
 }
 
+Mode Barrier::mode() const noexcept
+{
+    return Mode::Monotone;
+}
+
+const Blocks &Barrier::blocks() const noexcept
+{
+    return *blocks_;
+}
+
 Real Barrier::do_accepted(Real mu) noexcept
 {
     return mu;
@@ -82,6 +93,77 @@ Real Barrier::decrease(Real mu, const Subproblem &subproblem) noexcept
         next = decreased(mu, lowest);
     }
     return mu;
+}
+
+Adaptive::Adaptive(const Settings &settings)
+    : settings_(settings), window_(to_size(settings.window) + 1, 0.0)
+{
+}
+
+Real Adaptive::start() const noexcept
+{
+    return kStart;
+}
+
+Mode Adaptive::mode() const noexcept
+{
+    return mode_;
+}
+
+Real Adaptive::do_update(Real mu, const Subproblem &subproblem, Probe &probe)
+{
+    if (mode_ == Mode::Monotone)
+    {
+        if (!within(subproblem.error, largest()))
+        {
+            return decrease(mu, subproblem);
+        }
+        mode_ = Mode::Free;
+    }
+    else if (filled_ > 0 && !within(subproblem.error, largest()))
+    {
+        return fall_back(subproblem);
+    }
+    remember(subproblem.error);
+    average_ = blocks().average(subproblem.u, subproblem.w);
+    if (average_ <= 0.0)
+    {
+        return floored(0.0, subproblem);
+    }
+    const Real sigma = centering(average_, subproblem, probe);
+    if (!std::isfinite(sigma))
+    {
+        return fall_back(subproblem);
+    }
+    return floored(std::clamp(sigma, settings_.lowest, settings_.highest) * average_, subproblem);
+}
+
+bool Adaptive::within(Real error, Real bound) const noexcept
+{
+    return error <= settings_.ratio * bound;
+}
+
+Real Adaptive::largest() const noexcept
+{
+    return *std::ranges::max_element(std::span(window_).first(filled_));
+}
+
+void Adaptive::remember(Real error) noexcept
+{
+    window_[next_] = error;
+    next_ = (next_ + 1) % window_.size();
+    filled_ = (std::min)(filled_ + 1, window_.size());
+}
+
+Real Adaptive::floored(Real mu, const Subproblem &subproblem) const noexcept
+{
+    return (std::max)(mu, Tolerances::barrier_floor(subproblem.threshold));
+}
+
+Real Adaptive::fall_back(const Subproblem &subproblem) noexcept
+{
+    mode_ = Mode::Monotone;
+    return decrease(floored(settings_.fallback * average_, subproblem), subproblem);
 }
 
 }
