@@ -210,6 +210,14 @@ TEST(OptionTest, Defaults)
     EXPECT_EQ(options.get_string(Option::IpmHessian), "exact");
     EXPECT_EQ(options.get_double(Option::GapAbs), kInfinity);
     EXPECT_DOUBLE_EQ(options.get_double(Option::GapRel), 1e-8);
+    EXPECT_DOUBLE_EQ(options.get_double(Option::BarrierPower), 3.0);
+    EXPECT_DOUBLE_EQ(options.get_double(Option::BarrierLowest), 1e-6);
+    EXPECT_DOUBLE_EQ(options.get_double(Option::BarrierHighest), 1000.0);
+    EXPECT_EQ(options.get_int(Option::BarrierMode), BIYOS_BARMODE_ADAPTIVE);
+    EXPECT_DOUBLE_EQ(options.get_double(Option::BarrierRatio), 0.9999);
+    EXPECT_EQ(options.get_int(Option::BarrierWindow), 5);
+    EXPECT_DOUBLE_EQ(options.get_double(Option::BarrierFallback), 0.8);
+    EXPECT_FALSE(options.get_bool(Option::BarrierSafeguard));
 }
 
 TEST(OptionTest, Bool)
@@ -314,6 +322,37 @@ TEST(OptionTest, GapRange)
               "invalid argument: option 'gaptol_rel': -1e-09 is outside [0, inf]");
     EXPECT_EQ(options.get_double(Option::GapAbs), 0.0);
     EXPECT_EQ(options.get_double(Option::GapRel), 0.0);
+}
+
+TEST(OptionTest, BarrierRange)
+{
+    Listener listener;
+    Options options(listener.env);
+    options.set_double(Option::BarrierPower, 0.0);
+    options.set_double(Option::BarrierLowest, 1.0);
+    options.set_double(Option::BarrierHighest, 1.0);
+    options.set_double(Option::BarrierRatio, 0.0);
+    options.set_int(Option::BarrierWindow, 1000);
+    options.set_double(Option::BarrierFallback, 0.0);
+    EXPECT_EQ(failure([&] { options.set_double(Option::BarrierPower, -1e-9); }),
+              "invalid argument: option 'ipm_barrier_power': -1e-09 is outside [0, inf]");
+    EXPECT_EQ(failure([&] { options.set_double(Option::BarrierLowest, 1.5); }),
+              "invalid argument: option 'ipm_barrier_lowest': 1.5 is outside [0, 1]");
+    EXPECT_EQ(failure([&] { options.set_double(Option::BarrierHighest, 0.5); }),
+              "invalid argument: option 'ipm_barrier_highest': 0.5 is outside [1, inf]");
+    EXPECT_EQ(failure([&] { options.set_double(Option::BarrierRatio, 1.0); }),
+              "invalid argument: option 'ipm_barrier_ratio': 1 is outside [0, 0.9999999999999999]");
+    EXPECT_EQ(failure([&] { options.set_int(Option::BarrierWindow, 1001); }),
+              "invalid argument: option 'ipm_barrier_window': 1001 is outside [0, 1000]");
+    EXPECT_EQ(failure([&] { options.set_double(Option::BarrierFallback, 1.5); }),
+              "invalid argument: option 'ipm_barrier_fallback': 1.5 is outside [0, 1]");
+    EXPECT_EQ(failure([&] { options.set_int(Option::BarrierMode, 3); }),
+              "invalid argument: option 'ipm_barrier_mode': 3 is not one of 1 (adaptive), "
+              "2 (free)");
+    options.set_int(Option::BarrierMode, BIYOS_BARMODE_FREE);
+    EXPECT_EQ(options.get_enum<biyos::BarrierMode>(Option::BarrierMode), biyos::BarrierMode::Free);
+    EXPECT_DOUBLE_EQ(options.get_double(Option::BarrierLowest), 1.0);
+    EXPECT_EQ(options.get_int(Option::BarrierWindow), 1000);
 }
 
 TEST(OptionTest, PivotRange)
@@ -582,7 +621,15 @@ TEST(OptionTest, Names)
                                 Option::IpmStart,
                                 Option::IpmHessian,
                                 Option::GapAbs,
-                                Option::GapRel})
+                                Option::GapRel,
+                                Option::BarrierPower,
+                                Option::BarrierLowest,
+                                Option::BarrierHighest,
+                                Option::BarrierMode,
+                                Option::BarrierRatio,
+                                Option::BarrierWindow,
+                                Option::BarrierFallback,
+                                Option::BarrierSafeguard})
     {
         EXPECT_EQ(find_option(name_of(option)), option);
         EXPECT_EQ(find_option(static_cast<int>(option)), option);
@@ -636,6 +683,10 @@ TEST(OptionTest, Kinds)
     EXPECT_EQ(kind_of(Option::IpmHessian), OptionKind::String);
     EXPECT_EQ(kind_of(Option::GapAbs), OptionKind::Double);
     EXPECT_EQ(kind_of(Option::GapRel), OptionKind::Double);
+    EXPECT_EQ(kind_of(Option::BarrierPower), OptionKind::Double);
+    EXPECT_EQ(kind_of(Option::BarrierMode), OptionKind::Enum);
+    EXPECT_EQ(kind_of(Option::BarrierWindow), OptionKind::Int);
+    EXPECT_EQ(kind_of(Option::BarrierSafeguard), OptionKind::Bool);
 }
 
 TEST(OptionTest, Versions)
@@ -655,7 +706,7 @@ TEST(OptionTest, UnknownName)
 TEST(OptionTest, UnknownId)
 {
     EXPECT_EQ(failure([] { find_option(0); }), "invalid argument: option 0: unknown");
-    EXPECT_EQ(failure([] { find_option(44); }), "invalid argument: option 44: unknown");
+    EXPECT_EQ(failure([] { find_option(52); }), "invalid argument: option 52: unknown");
     EXPECT_EQ(failure([] { find_option(-3); }), "invalid argument: option -3: unknown");
 }
 
@@ -663,18 +714,18 @@ TEST(OptionTest, MissingRow)
 {
     Listener listener;
     Options options(listener.env);
-    const Option past = static_cast<Option>(44);
+    const Option past = static_cast<Option>(52);
     const Option zero = static_cast<Option>(0);
     EXPECT_EQ(failure([&] { options.set_int(past, 1); }),
-              "internal error: option 44: has no table row");
+              "internal error: option 52: has no table row");
     EXPECT_EQ(failure([&] { static_cast<void>(options.get_string(zero)); }),
               "internal error: option 0: has no table row");
     EXPECT_EQ(failure([&] { static_cast<void>(name_of(past)); }),
-              "internal error: option 44: has no table row");
+              "internal error: option 52: has no table row");
     EXPECT_EQ(failure([&] { static_cast<void>(kind_of(past)); }),
-              "internal error: option 44: has no table row");
+              "internal error: option 52: has no table row");
     EXPECT_EQ(failure([&] { static_cast<void>(versions_of(past)); }),
-              "internal error: option 44: has no table row");
+              "internal error: option 52: has no table row");
 }
 
 TEST(OptionTest, Sources)
@@ -688,8 +739,8 @@ TEST(OptionTest, Sources)
     static_cast<void>(failure([&] { options.set_double(Option::TimeLimit, -1.0); }));
     EXPECT_EQ(options.source_of(Option::TimeLimit), OptionSource::Default);
     EXPECT_EQ(std::get<int>(options.value_of(Option::Seed)), 3);
-    EXPECT_EQ(failure([&] { static_cast<void>(options.source_of(Option{44})); }),
-              "internal error: option 44: has no table row");
+    EXPECT_EQ(failure([&] { static_cast<void>(options.source_of(Option{52})); }),
+              "internal error: option 52: has no table row");
     EXPECT_EQ(failure([&] { static_cast<void>(options.value_of(Option{0})); }),
               "internal error: option 0: has no table row");
 }
@@ -705,8 +756,8 @@ TEST(OptionTest, Drop)
     EXPECT_EQ(options.source_of(Option::Seed), OptionSource::Default);
     options.drop(Option::TimeLimit);
     EXPECT_EQ(options.source_of(Option::TimeLimit), OptionSource::Default);
-    EXPECT_EQ(failure([&] { options.drop(Option{44}); }),
-              "internal error: option 44: has no table row");
+    EXPECT_EQ(failure([&] { options.drop(Option{52}); }),
+              "internal error: option 52: has no table row");
 }
 
 TEST(OptionTest, DropKept)

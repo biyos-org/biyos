@@ -66,6 +66,14 @@ enum class Option
     IpmHessian = BIYOS_OPT_IPMHESSIAN,
     GapAbs = BIYOS_OPT_GAPTOLABS,
     GapRel = BIYOS_OPT_GAPTOLREL,
+    BarrierPower = BIYOS_OPT_IPMBARRIERPOWER,
+    BarrierLowest = BIYOS_OPT_IPMBARRIERLOWEST,
+    BarrierHighest = BIYOS_OPT_IPMBARRIERHIGHEST,
+    BarrierMode = BIYOS_OPT_IPMBARRIERMODE,
+    BarrierRatio = BIYOS_OPT_IPMBARRIERRATIO,
+    BarrierWindow = BIYOS_OPT_IPMBARRIERWINDOW,
+    BarrierFallback = BIYOS_OPT_IPMBARRIERFALLBACK,
+    BarrierSafeguard = BIYOS_OPT_IPMBARRIERSAFEGUARD,
 };
 
 enum class OptionKind
@@ -109,6 +117,12 @@ enum class Stopping
     Auto = BIYOS_STOP_AUTO,
     Kkt = BIYOS_STOP_KKT,
     Gap = BIYOS_STOP_GAP,
+};
+
+enum class BarrierMode
+{
+    Adaptive = BIYOS_BARMODE_ADAPTIVE,
+    Free = BIYOS_BARMODE_FREE,
 };
 
 struct BoolRule

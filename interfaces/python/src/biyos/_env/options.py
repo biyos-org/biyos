@@ -62,6 +62,24 @@ class Stopping(IntEnum):
     GAP = 3
 
 
+class BarrierMode(IntEnum):
+    """The values of the option ``ipm_barrier_mode``, as
+    ``BIYOS_BARMODE_`` numbers them.
+
+    Attributes
+    ----------
+    ADAPTIVE
+        An adaptive barrier rule falls back to a monotone decrease while
+        the KKT error does not fall. The default.
+    FREE
+        An adaptive barrier rule sets every barrier parameter by its own
+        rule.
+    """
+
+    ADAPTIVE = 1
+    FREE = 2
+
+
 class OptionSource(IntEnum):
     """Where the value a model reads of an option comes from, as
     ``BIYOS_OPTSRC_`` numbers them.
@@ -113,4 +131,5 @@ ENUMS: dict[str, type[IntEnum]] = {
     "checking": Checking,
     "fd": Differences,
     "stopping": Stopping,
+    "ipm_barrier_mode": BarrierMode,
 }

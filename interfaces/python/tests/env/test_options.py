@@ -56,6 +56,14 @@ DEFAULTS = {
     "ipm_hessian": "exact",
     "gaptol_abs": biyos.inf,
     "gaptol_rel": 1e-8,
+    "ipm_barrier_power": 3.0,
+    "ipm_barrier_lowest": 1e-6,
+    "ipm_barrier_highest": 1000.0,
+    "ipm_barrier_mode": biyos.BarrierMode.ADAPTIVE,
+    "ipm_barrier_ratio": 0.9999,
+    "ipm_barrier_window": 5,
+    "ipm_barrier_fallback": 0.8,
+    "ipm_barrier_safeguard": False,
 }
 
 VALUES = {
@@ -102,6 +110,14 @@ VALUES = {
     "ipm_hessian": "exact",
     "gaptol_abs": 1e-6,
     "gaptol_rel": 1e-9,
+    "ipm_barrier_power": 2.0,
+    "ipm_barrier_lowest": 1e-4,
+    "ipm_barrier_highest": 100.0,
+    "ipm_barrier_mode": biyos.BarrierMode.FREE,
+    "ipm_barrier_ratio": 0.99,
+    "ipm_barrier_window": 3,
+    "ipm_barrier_fallback": 0.5,
+    "ipm_barrier_safeguard": True,
 }
 
 ENVIRONMENT = {"threads"}
@@ -404,6 +420,12 @@ def test_differences(model, scheme):
 def test_stopping(model, preset):
     model.setopt("stopping", int(preset))
     assert model.getopt("stopping") is preset
+
+
+@pytest.mark.parametrize("mode", list(biyos.BarrierMode))
+def test_barrier_mode(model, mode):
+    model.setopt("ipm_barrier_mode", int(mode))
+    assert model.getopt("ipm_barrier_mode") is mode
 
 
 @pytest.mark.parametrize(

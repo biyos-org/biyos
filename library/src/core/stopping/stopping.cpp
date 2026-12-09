@@ -359,6 +359,21 @@ Measures measures(const Record &record, const Tolerances &tolerances, Stopping p
             .barrier = barrier_of(complementarity.threshold, record, tolerances, preset)};
 }
 
+Real error_of(const Measures &measures) noexcept
+{
+    Real largest = 0.0;
+    for (const Check *check :
+         {&measures.feasibility, &measures.stationarity, &measures.complementarity})
+    {
+        const Real ratio = check->value / check->scale;
+        if (check->verdict != Verdict::Skipped && (std::isnan(ratio) || ratio > largest))
+        {
+            largest = ratio;
+        }
+    }
+    return largest;
+}
+
 const Check &check_of(const Report &report, std::string_view name)
 {
     const auto found = std::ranges::find(report.checks, name, &Check::name);

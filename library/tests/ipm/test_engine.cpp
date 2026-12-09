@@ -37,6 +37,7 @@
 #include "linalg/sparse/block.hpp"
 #include "linalg/sparse/columns.hpp"
 #include "linalg/sparse/pattern.hpp"
+#include "problems.hpp"
 #include "quadratic.hpp"
 #include "solver/bricks.hpp"
 
@@ -121,11 +122,27 @@ using biyos::linalg::Residual;
 using biyos::linalg::Tile;
 using biyos::stopping::Check;
 using biyos::stopping::check_of;
+using biyos::stopping::error_of;
 using biyos::stopping::kComplementarity;
+using biyos::stopping::kFeasibility;
 using biyos::stopping::kStationarity;
-using biyos::test::Bound;
+using biyos::stopping::Measures;
+using biyos::test::below;
+using biyos::test::boxed;
+using biyos::test::circle;
+using biyos::test::concave;
+using biyos::test::duplicated;
+using biyos::test::equality;
+using biyos::test::inequality;
+using biyos::test::kConcave;
+using biyos::test::kTop;
+using biyos::test::loose;
 using biyos::test::Quadratic;
-using biyos::test::Row;
+using biyos::test::ray;
+using biyos::test::repeated;
+using biyos::test::rowless;
+using biyos::test::unit_circle;
+using biyos::test::unused;
 
 using Reals = std::vector<Real>;
 using Bits = std::vector<std::uint64_t>;
@@ -134,8 +151,6 @@ using Events = std::vector<Event>;
 constexpr Real kNear = 1e-6;
 constexpr Real kNan = std::numeric_limits<Real>::quiet_NaN();
 constexpr Real kHuge = 1.5e308;
-constexpr Real kConcave = -2.0;
-constexpr Real kTop = 2.0;
 constexpr std::string_view kSingular =
     "the KKT matrix is singular, so its constraint block is shifted";
 
@@ -287,6 +302,7 @@ struct Trace
     Real infeasibility = 0.0;
     Real scale = 0.0;
     Real threshold = 0.0;
+    Real error = 0.0;
 };
 
 using Traces = std::vector<Trace>;
@@ -310,7 +326,8 @@ Real Recorded::do_update(Real mu, const Subproblem &subproblem, Probe &) noexcep
                        .w = Reals(subproblem.w.begin(), subproblem.w.end()),
                        .infeasibility = subproblem.infeasibility,
                        .scale = subproblem.scale,
-                       .threshold = subproblem.threshold});
+                       .threshold = subproblem.threshold,
+                       .error = subproblem.error});
     return mu;
 }
 
@@ -567,109 +584,6 @@ void add_fakes(Registry &registry, Traces &traces, Watch &watch)
     registry.add<Globalization>("counted", {}, make_counted);
     registry.add<Globalization>("refused", {}, make_refused);
     registry.add<Refining>("poisoned", {}, make_poisoned);
-}
-
-const std::vector<Bound> kFree{{.lower = -kInfinity, .upper = kInfinity},
-                               {.lower = -kInfinity, .upper = kInfinity}};
-const Reals kIdentity{1.0, 0.0, 0.0, 1.0};
-
-Quadratic equality()
-{
-    const std::vector<Row> rows{{.function = {.linear = {1.0, 1.0}, .quadratic = {}},
-                                 .bound = {.lower = 2.0, .upper = 2.0}}};
-    return {{.linear = {0.0, 0.0}, .quadratic = kIdentity}, kFree, rows};
-}
-
-Quadratic repeated()
-{
-    const Row row{.function = {.linear = {1.0, 1.0}, .quadratic = {}},
-                  .bound = {.lower = 2.0, .upper = 2.0}};
-    const std::vector<Bound> variables{{.lower = 0.0, .upper = kTop},
-                                       {.lower = 0.0, .upper = kTop}};
-    const std::vector<Row> rows{row, row};
-    return {{.linear = {0.0, 0.0}, .quadratic = kIdentity}, variables, rows};
-}
-
-Quadratic duplicated()
-{
-    const Row row{.function = {.linear = {3.0, 1.0}, .quadratic = {}},
-                  .bound = {.lower = 0.0, .upper = 0.0}};
-    const std::vector<Bound> variables{{.lower = -4.0, .upper = 7.0},
-                                       {.lower = -3.0, .upper = kInfinity}};
-    const std::vector<Row> rows{row, row};
-    return {{.linear = {-2.0, 3.0}, .quadratic = {8.0, -2.0, -2.0, 1.0}}, variables, rows};
-}
-
-Quadratic unused()
-{
-    const std::vector<Bound> variables{{.lower = 0.0, .upper = kTop},
-                                       {.lower = -kInfinity, .upper = kInfinity}};
-    return {{.linear = {-1.0, 0.0}, .quadratic = {1.0, 0.0, 0.0, 0.0}}, variables, {}};
-}
-
-Quadratic loose()
-{
-    const std::vector<Bound> variables{{.lower = 0.0, .upper = kTop},
-                                       {.lower = -kInfinity, .upper = kInfinity}};
-    const std::vector<Row> rows{{.function = {.linear = {1.0, 0.0}, .quadratic = {}},
-                                 .bound = {.lower = 1.0, .upper = 1.0}}};
-    return {{.linear = {1.0, 0.0}, .quadratic = {}}, variables, rows};
-}
-
-Quadratic boxed()
-{
-    const std::vector<Bound> variables{{.lower = 0.0, .upper = 1.0}, {.lower = 0.0, .upper = 1.0}};
-    return {{.linear = {-2.0, 1.0}, .quadratic = kIdentity}, variables, {}};
-}
-
-Quadratic inequality()
-{
-    const std::vector<Row> rows{{.function = {.linear = {1.0, 1.0}, .quadratic = {}},
-                                 .bound = {.lower = -kInfinity, .upper = 2.0}},
-                                {.function = {.linear = {1.0, -1.0}, .quadratic = {}},
-                                 .bound = {.lower = -5.0, .upper = kInfinity}}};
-    return {{.linear = {-3.0, -3.0}, .quadratic = kIdentity}, kFree, rows};
-}
-
-Quadratic concave()
-{
-    const std::vector<Bound> variables{{.lower = -kInfinity, .upper = kTop}};
-    return {{.linear = {0.0}, .quadratic = {kConcave}}, variables, {}};
-}
-
-Quadratic rowless()
-{
-    const std::vector<Bound> variables{{.lower = -kInfinity, .upper = kInfinity}};
-    return {{.linear = {1.0}, .quadratic = {-Inertial::kStart}}, variables, {}};
-}
-
-Quadratic ray(Real cost, Real lower = 0.0)
-{
-    const std::vector<Bound> variables{{.lower = lower, .upper = kInfinity}};
-    return {{.linear = {cost}, .quadratic = {0.0}}, variables, {}};
-}
-
-Quadratic circle()
-{
-    const std::vector<Row> rows{{.function = {.linear = {0.0, 0.0}, .quadratic = kIdentity},
-                                 .bound = {.lower = 4.0, .upper = 4.0}}};
-    return {{.linear = {-10.0, 0.0}, .quadratic = kIdentity}, kFree, rows};
-}
-
-Quadratic unit_circle()
-{
-    const std::vector<Row> rows{
-        {.function = {.linear = {0.0, 0.0}, .quadratic = {2.0, 0.0, 0.0, 2.0}},
-         .bound = {.lower = 1.0, .upper = 1.0}}};
-    return {{.linear = {-1.0, 0.0}, .quadratic = {4.0, 0.0, 0.0, 4.0}}, kFree, rows};
-}
-
-Quadratic below(Real upper)
-{
-    const std::vector<Bound> variables{{.lower = -kInfinity, .upper = kInfinity}};
-    const std::vector<Row> rows{{.function = {.linear = {1.0}, .quadratic = {}},
-                                 .bound = {.lower = -kInfinity, .upper = upper}}};
-    return {{.linear = {0.0}, .quadratic = {0.0}}, variables, rows};
 }
 
 std::string field(const Event &event, std::string_view name)
@@ -1097,6 +1011,16 @@ TEST_F(EngineTest, Nonconvex)
     EXPECT_TRUE(warnings.empty());
 }
 
+TEST_F(EngineTest, Probing)
+{
+    options.set_string(Option::IpmCorrect, "inertia");
+    options.set_string(Option::IpmBarrier, "probing");
+    Quadratic problem = concave();
+    const Outcome outcome = solve(problem, {1.0});
+    expect_local(outcome);
+    expect_near(outcome.iterate.x, {kTop});
+}
+
 TEST_F(EngineTest, Deficient)
 {
     options.set_string(Option::IpmCorrect, "inertia");
@@ -1209,6 +1133,9 @@ TEST_F(EngineTest, Events)
                                          "dual",
                                          "compl",
                                          "mu",
+                                         "sigma",
+                                         "clipped",
+                                         "mode",
                                          "step",
                                          "zstep",
                                          "delta",
@@ -1274,8 +1201,13 @@ TEST_F(EngineTest, Target)
         const Outcome outcome = solve(problem, {1.0});
         const Check &stationarity = check_of(outcome.report, kStationarity);
         const Check &complementarity = check_of(outcome.report, kComplementarity);
+        const Measures measured{.feasibility = check_of(outcome.report, kFeasibility),
+                                .stationarity = stationarity,
+                                .complementarity = complementarity,
+                                .barrier = complementarity.threshold};
         const Trace &trace = traced[biyos::to_size(k)];
         EXPECT_EQ(bits_of(trace.infeasibility), bits_of(stationarity.value / stationarity.scale));
+        EXPECT_EQ(bits_of(trace.error), bits_of(error_of(measured)));
         EXPECT_EQ(bits_of(trace.scale), bits_of(complementarity.scale));
         EXPECT_EQ(bits_of(trace.threshold), bits_of(complementarity.threshold));
         EXPECT_EQ(bits_of(trace.u), bits_of(selected(problem, outcome)));
@@ -1305,6 +1237,9 @@ TEST_F(EngineTest, Fields)
     EXPECT_NEAR(number(iterations[0], "dual"), 2.0, kNear);
     EXPECT_NEAR(number(iterations[0], "compl"), 1.0, kNear);
     EXPECT_EQ(field(iterations[0], "mu"), text_of(Monotone::kStart));
+    EXPECT_EQ(field(iterations[0], "sigma"), "0");
+    EXPECT_EQ(field(iterations[0], "clipped"), "0");
+    EXPECT_EQ(field(iterations[0], "mode"), "monotone");
 }
 
 TEST_F(EngineTest, Barrier)
@@ -1316,6 +1251,47 @@ TEST_F(EngineTest, Barrier)
     const Real mu = number(iterations[1], "mu");
     EXPECT_LT(mu, Monotone::kStart);
     EXPECT_NEAR(selected(problem, outcome)[0], mu, kNear);
+}
+
+TEST_F(EngineTest, Sigma)
+{
+    options.set_string(Option::IpmBarrier, "probing");
+    options.set_int(Option::IterationLimit, 0);
+    Quadratic problem = ray(1.0);
+    const Outcome start = solve(problem, {2.0});
+    const Real average = selected(problem, start)[0] * start.iterate.w[0];
+    iterations.clear();
+    options.set_int(Option::IterationLimit, 1);
+    solve(problem, {2.0});
+    ASSERT_EQ(iterations.size(), 2U);
+    EXPECT_EQ(field(iterations[0], "sigma"), "0");
+    EXPECT_EQ(field(iterations[0], "mode"), "free");
+    EXPECT_EQ(field(iterations[1], "mode"), "free");
+    const Real sigma = number(iterations[1], "sigma");
+    EXPECT_NEAR(sigma * average / number(iterations[1], "mu"), 1.0, kNear);
+    iterations.clear();
+    Quadratic boundless = equality();
+    solve(boundless, {0.0, 0.0});
+    ASSERT_EQ(iterations.size(), 2U);
+    EXPECT_EQ(field(iterations[1], "sigma"), "0");
+}
+
+TEST_F(EngineTest, Fallback)
+{
+    options.set_string(Option::IpmCorrect, "inertia");
+    options.set_string(Option::IpmBarrier, "probing");
+    options.set_int(Option::IterationLimit, 10);
+    Quadratic problem = ray(-1.0);
+    solve(problem, {0.5});
+    ASSERT_EQ(iterations.size(), 11U);
+    EXPECT_EQ(field(iterations[1], "clipped"), "1");
+    Index monotone = 0;
+    for (std::size_t k = 1; k < iterations.size(); ++k)
+    {
+        EXPECT_GT(number(iterations[k], "sigma"), 0.0);
+        monotone += field(iterations[k], "mode") == "monotone" ? 1 : 0;
+    }
+    EXPECT_GT(monotone, 0);
 }
 
 TEST_F(EngineTest, Lengths)

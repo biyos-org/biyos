@@ -2,6 +2,7 @@
 
 #include "core/events/stream.hpp"
 #include "core/numbers.hpp"
+#include "ipm/barrier/barrier.hpp"
 #include "ipm/globalize/globalize.hpp"
 
 #include <string>
@@ -17,6 +18,9 @@ struct Progress
     Real dual = 0.0;
     Real complementarity = 0.0;
     Real mu = 0.0;
+    Real sigma = 0.0;
+    bool clipped = false;
+    Mode mode = Mode::Monotone;
     Real step = 0.0;
     Real zstep = 0.0;
     Real delta = 0.0;

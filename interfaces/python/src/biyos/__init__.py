@@ -3,6 +3,7 @@ from biyos._convert.numbers import Index, Offset, Real
 from biyos._env.env import Env
 from biyos._env.event import Event, EventKind, EventLevel
 from biyos._env.options import (
+    BarrierMode,
     Checking,
     Differences,
     Masks,
@@ -86,6 +87,7 @@ from biyos._solve.status import Claim, ResultStatus, Termination
 from biyos._versions import Versions
 
 __all__ = [
+    "BarrierMode",
     "CallbackRequest",
     "Checking",
     "Claim",

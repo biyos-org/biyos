@@ -60,6 +60,7 @@ TEST_F(BrickTest, Hessian)
 TEST_F(BrickTest, Barrier)
 {
     EXPECT_NE(env.registry().make<Barrier>("monotone", lookup), nullptr);
+    EXPECT_NE(env.registry().make<Barrier>("probing", lookup), nullptr);
 }
 
 TEST_F(BrickTest, Start)

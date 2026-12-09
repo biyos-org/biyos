@@ -103,7 +103,11 @@ extern char flag_quasidefinite[BIYOS_LDLFLG_QDEF == 16 ? 1 : -1];
     BIYOS_OPT_MAXITER != 34 || BIYOS_OPT_IPMKKT != 35 || BIYOS_OPT_IPMCORRECT != 36 ||             \
     BIYOS_OPT_IPMBARRIER != 37 || BIYOS_OPT_IPMSTEP != 38 || BIYOS_OPT_IPMGLOBALIZE != 39 ||       \
     BIYOS_OPT_IPMSTART != 40 || BIYOS_OPT_IPMHESSIAN != 41 || BIYOS_OPT_GAPTOLABS != 42 ||         \
-    BIYOS_OPT_GAPTOLREL != 43
+    BIYOS_OPT_GAPTOLREL != 43 || BIYOS_OPT_IPMBARRIERPOWER != 44 ||                                \
+    BIYOS_OPT_IPMBARRIERLOWEST != 45 || BIYOS_OPT_IPMBARRIERHIGHEST != 46 ||                       \
+    BIYOS_OPT_IPMBARRIERMODE != 47 || BIYOS_OPT_IPMBARRIERRATIO != 48 ||                           \
+    BIYOS_OPT_IPMBARRIERWINDOW != 49 || BIYOS_OPT_IPMBARRIERFALLBACK != 50 ||                      \
+    BIYOS_OPT_IPMBARRIERSAFEGUARD != 51
 #error "a public option id changed"
 #endif
 #if BIYOS_OPTKND_BOOL != 1 || BIYOS_OPTKND_INT != 2 || BIYOS_OPTKND_DBL != 3 ||                    \
@@ -125,6 +129,9 @@ extern char flag_quasidefinite[BIYOS_LDLFLG_QDEF == 16 ? 1 : -1];
 #endif
 #if !defined(BIYOS_STOP_AUTO) || BIYOS_STOP_AUTO != 1 || BIYOS_STOP_KKT != 2 || BIYOS_STOP_GAP != 3
 #error "a public stopping preset changed"
+#endif
+#if !defined(BIYOS_BARMODE_ADAPTIVE) || BIYOS_BARMODE_ADAPTIVE != 1 || BIYOS_BARMODE_FREE != 2
+#error "a public barrier mode changed"
 #endif
 #if BIYOS_EVTKND_MSG != 1 || BIYOS_EVTKND_INV != 2 || BIYOS_EVTKND_SPAN != 3 ||                    \
     BIYOS_EVTKND_ITER != 4

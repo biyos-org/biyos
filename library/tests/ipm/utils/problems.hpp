@@ -1,0 +1,26 @@
+#pragma once
+
+#include "core/numbers.hpp"
+#include "quadratic.hpp"
+
+namespace biyos::test
+{
+
+constexpr Real kConcave = -2.0;
+constexpr Real kTop = 2.0;
+
+Quadratic equality();
+Quadratic repeated();
+Quadratic duplicated();
+Quadratic unused();
+Quadratic loose();
+Quadratic boxed();
+Quadratic inequality();
+Quadratic concave();
+Quadratic rowless();
+Quadratic ray(Real cost, Real lower = 0.0);
+Quadratic circle();
+Quadratic unit_circle();
+Quadratic below(Real upper);
+
+}
