@@ -71,6 +71,7 @@ using biyos::EventKind;
 using biyos::EventLevel;
 using biyos::Factory;
 using biyos::Index;
+using biyos::kEpsilon;
 using biyos::kInfinity;
 using biyos::Lookup;
 using biyos::Option;
@@ -1045,6 +1046,8 @@ TEST_F(EngineTest, Underflow)
     expect_local(outcome);
     EXPECT_TRUE(warnings.empty());
     EXPECT_TRUE(Tolerances(lookup).satisfies_lower(outcome.iterate.x[0], lower));
+    const auto moved = [](const Event &event) { return field(event, "moved") == "1"; };
+    EXPECT_EQ(std::ranges::count_if(iterations, moved), 1);
 }
 
 TEST_F(EngineTest, Twice)
@@ -1212,6 +1215,7 @@ TEST_F(EngineTest, Events)
                                          "deltac",
                                          "factors",
                                          "trials",
+                                         "moved",
                                          "theta",
                                          "accept"};
     for (std::size_t k = 0; k < iterations.size(); ++k)
@@ -1227,6 +1231,7 @@ TEST_F(EngineTest, Events)
         EXPECT_EQ(field(event, "iter"), text_of(biyos::to_index(k)));
         EXPECT_EQ(field(event, "trials"), k == 0 ? "0" : "1");
         EXPECT_EQ(field(event, "factors"), k == 0 ? "0" : "1");
+        EXPECT_EQ(field(event, "moved"), "0");
         EXPECT_EQ(field(event, "accept") == "none", k == 0);
     }
     EXPECT_EQ(field(iterations[0], "obj"), text_of(2.0));
@@ -1403,6 +1408,17 @@ TEST_F(EngineTest, TinyCompltol)
     options.set_double(Option::ComplAbs, 1e-20);
     Quadratic problem = ray(1.0);
     expect_local(solve(problem, {1.0}));
+}
+
+TEST_F(EngineTest, Unmoved)
+{
+    options.set_double(Option::ComplAbs, 1e-20);
+    Quadratic problem = ray(1.0);
+    const Outcome outcome = solve(problem, {1.0});
+    expect_local(outcome);
+    EXPECT_LT(outcome.iterate.x[0], kEpsilon);
+    const auto moved = [](const Event &event) { return field(event, "moved") != "0"; };
+    EXPECT_EQ(std::ranges::count_if(iterations, moved), 0);
 }
 
 TEST_F(EngineTest, ZeroCompltol)
