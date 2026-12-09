@@ -171,7 +171,7 @@ TEST_F(FilterTest, Decrease)
     EXPECT_EQ(accepted->trials, 3);
 }
 
-TEST_F(FilterTest, Augment)
+TEST_F(FilterTest, Feasibility)
 {
     const Measures now{.theta = 1.0, .objective = 2.0, .barrier = 3.0};
     ASSERT_TRUE(
