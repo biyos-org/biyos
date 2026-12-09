@@ -82,6 +82,22 @@ class OptionSource(IntEnum):
     DEFAULT = 3
 
 
+class OptionScope(IntEnum):
+    """Whether a model may hold its own value of an option, as
+    ``BIYOS_OPTSCOPE_`` numbers them.
+
+    Attributes
+    ----------
+    MODEL
+        A model may hold its own value of the option.
+    ENV
+        The option is set on the environment only, and a model refuses it.
+    """
+
+    MODEL = 1
+    ENV = 2
+
+
 class Masks(NamedTuple):
     """The value of a flags option: the parts forced on and those forced off.
 

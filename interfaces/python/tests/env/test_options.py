@@ -1,12 +1,11 @@
-from ctypes import byref, c_int
 from fractions import Fraction
 from functools import partial
 
 import pytest
 
 import biyos
-from biyos import EventKind, EventLevel, OptionSource
-from biyos._capi import OPTKND_FLG, OK, lib
+from biyos import EventKind, EventLevel, OptionScope, OptionSource
+from biyos._capi import OPTKND_FLG
 from biyos._versions import version_text
 from number import Number
 from refusal import LOCKED
@@ -161,16 +160,57 @@ def as_flags(env, monkeypatch, name):
     monkeypatch.setattr(env, "_lookup", lambda _: (option, OPTKND_FLG))
 
 
-def n_opts(env):
-    count = 0
-    kind = c_int()
-    while lib.BIYOS_getoptknd(env._handle, count + 1, byref(kind)) == OK:
-        count += 1
-    return count
-
-
 def test_complete(env):
-    assert n_opts(env) == len(DEFAULTS)
+    assert env.getnopt() == len(DEFAULTS)
+
+
+def test_catalog(env):
+    ids = range(1, env.getnopt() + 1)
+    names = [env.getoptname(opt) for opt in ids]
+    assert set(names) == set(DEFAULTS)
+    assert [env._option(name) for name in names] == list(ids)
+
+
+def test_doc(env):
+    assert env.getoptdoc("seed") == "Seed of every random choice."
+    assert all(env.getoptdoc(name) for name in DEFAULTS)
+
+
+def test_scope(env):
+    assert env.getoptscope("seed") is OptionScope.MODEL
+    assert env.getoptscope("threads") is OptionScope.ENV
+
+
+@pytest.mark.parametrize("opt", [0, len(DEFAULTS) + 1])
+def test_unknown_id(env, opt):
+    with pytest.raises(biyos.Error) as caught:
+        env.getoptname(opt)
+    assert str(caught.value) == f"invalid argument: option {opt}: unknown"
+    assert caught.value.code == INVALID_ARGUMENT
+
+
+@pytest.mark.parametrize("opt", ["seed", True, 1.0])
+def test_id_type(env, opt):
+    with pytest.raises(TypeError):
+        env.getoptname(opt)
+
+
+def test_id_overflow(env):
+    with pytest.raises(OverflowError):
+        env.getoptname(2**31)
+
+
+@pytest.mark.parametrize("read", ["getoptdoc", "getoptscope"])
+def test_unknown_catalog(env, read):
+    with pytest.raises(biyos.Error) as caught:
+        getattr(env, read)("seeds")
+    assert caught.value.code == INVALID_ARGUMENT
+
+
+@pytest.mark.parametrize("read", ["getoptdoc", "getoptscope"])
+def test_catalog_type(env, read):
+    with pytest.raises(TypeError):
+        getattr(env, read)(1)
 
 
 @pytest.mark.parametrize("name, default", DEFAULTS.items())

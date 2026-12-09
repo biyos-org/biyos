@@ -20,6 +20,11 @@ SOURCES = {
     "BIYOS_OPTSRC_DFLT": biyos.OptionSource.DEFAULT,
 }
 
+SCOPES = {
+    "BIYOS_OPTSCOPE_MDL": biyos.OptionScope.MODEL,
+    "BIYOS_OPTSCOPE_ENV": biyos.OptionScope.ENV,
+}
+
 FLAGS = {
     "BIYOS_LDLFLG_INRT": biyos.FactorFlag.INERTIA,
     "BIYOS_LDLFLG_REENT": biyos.FactorFlag.REENTRANT,
@@ -252,6 +257,11 @@ def test_claims():
 def test_sources():
     assert set(SOURCES.values()) == set(biyos.OptionSource)
     assert group("BIYOS_OPTSRC_") == SOURCES
+
+
+def test_scopes():
+    assert set(SCOPES.values()) == set(biyos.OptionScope)
+    assert group("BIYOS_OPTSCOPE_") == SCOPES
 
 
 def test_ok():
