@@ -13,7 +13,6 @@
 #include <string>
 #include <string_view>
 #include <utility>
-#include <variant>
 #include <vector>
 
 namespace biyos
@@ -21,42 +20,6 @@ namespace biyos
 
 namespace
 {
-
-bool default_of(const BoolRule &rule)
-{
-    return rule.default_value;
-}
-
-int default_of(const IntRule &rule)
-{
-    return rule.default_value;
-}
-
-Real default_of(const DoubleRule &rule)
-{
-    return rule.default_value;
-}
-
-std::string_view default_of(const StringRule &rule)
-{
-    return rule.default_value;
-}
-
-int default_of(const EnumRule &rule)
-{
-    return rule.default_value;
-}
-
-Masks default_of(const FlagsRule &)
-{
-    return Masks{};
-}
-
-OptionValue default_of(const OptionSpec &spec)
-{
-    const auto value_of = [](const auto &rule) { return OptionValue(default_of(rule)); };
-    return std::visit(value_of, spec.rule);
-}
 
 std::span<const OptionSpec> checked(std::span<const OptionSpec> table)
 {

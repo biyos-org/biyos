@@ -43,6 +43,7 @@ void warn_capped(Stream stream,
                  std::size_t limit) noexcept;
 
 OptionValue kept(Strings &strings, const OptionValue &value);
+OptionValue default_of(const OptionSpec &spec);
 
 bool bool_of(const OptionSpec &spec, const OptionValue &value);
 int int_of(const OptionSpec &spec, const OptionValue &value);
