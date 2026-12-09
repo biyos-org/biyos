@@ -37,6 +37,7 @@
 #include "linalg/sparse/block.hpp"
 #include "linalg/sparse/columns.hpp"
 #include "linalg/sparse/pattern.hpp"
+#include "problems.hpp"
 #include "quadratic.hpp"
 #include "solver/bricks.hpp"
 
@@ -123,9 +124,22 @@ using biyos::stopping::Check;
 using biyos::stopping::check_of;
 using biyos::stopping::kComplementarity;
 using biyos::stopping::kStationarity;
-using biyos::test::Bound;
+using biyos::test::below;
+using biyos::test::boxed;
+using biyos::test::circle;
+using biyos::test::concave;
+using biyos::test::duplicated;
+using biyos::test::equality;
+using biyos::test::inequality;
+using biyos::test::kConcave;
+using biyos::test::kTop;
+using biyos::test::loose;
 using biyos::test::Quadratic;
-using biyos::test::Row;
+using biyos::test::ray;
+using biyos::test::repeated;
+using biyos::test::rowless;
+using biyos::test::unit_circle;
+using biyos::test::unused;
 
 using Reals = std::vector<Real>;
 using Bits = std::vector<std::uint64_t>;
@@ -134,8 +148,6 @@ using Events = std::vector<Event>;
 constexpr Real kNear = 1e-6;
 constexpr Real kNan = std::numeric_limits<Real>::quiet_NaN();
 constexpr Real kHuge = 1.5e308;
-constexpr Real kConcave = -2.0;
-constexpr Real kTop = 2.0;
 constexpr std::string_view kSingular =
     "the KKT matrix is singular, so its constraint block is shifted";
 
@@ -567,109 +579,6 @@ void add_fakes(Registry &registry, Traces &traces, Watch &watch)
     registry.add<Globalization>("counted", {}, make_counted);
     registry.add<Globalization>("refused", {}, make_refused);
     registry.add<Refining>("poisoned", {}, make_poisoned);
-}
-
-const std::vector<Bound> kFree{{.lower = -kInfinity, .upper = kInfinity},
-                               {.lower = -kInfinity, .upper = kInfinity}};
-const Reals kIdentity{1.0, 0.0, 0.0, 1.0};
-
-Quadratic equality()
-{
-    const std::vector<Row> rows{{.function = {.linear = {1.0, 1.0}, .quadratic = {}},
-                                 .bound = {.lower = 2.0, .upper = 2.0}}};
-    return {{.linear = {0.0, 0.0}, .quadratic = kIdentity}, kFree, rows};
-}
-
-Quadratic repeated()
-{
-    const Row row{.function = {.linear = {1.0, 1.0}, .quadratic = {}},
-                  .bound = {.lower = 2.0, .upper = 2.0}};
-    const std::vector<Bound> variables{{.lower = 0.0, .upper = kTop},
-                                       {.lower = 0.0, .upper = kTop}};
-    const std::vector<Row> rows{row, row};
-    return {{.linear = {0.0, 0.0}, .quadratic = kIdentity}, variables, rows};
-}
-
-Quadratic duplicated()
-{
-    const Row row{.function = {.linear = {3.0, 1.0}, .quadratic = {}},
-                  .bound = {.lower = 0.0, .upper = 0.0}};
-    const std::vector<Bound> variables{{.lower = -4.0, .upper = 7.0},
-                                       {.lower = -3.0, .upper = kInfinity}};
-    const std::vector<Row> rows{row, row};
-    return {{.linear = {-2.0, 3.0}, .quadratic = {8.0, -2.0, -2.0, 1.0}}, variables, rows};
-}
-
-Quadratic unused()
-{
-    const std::vector<Bound> variables{{.lower = 0.0, .upper = kTop},
-                                       {.lower = -kInfinity, .upper = kInfinity}};
-    return {{.linear = {-1.0, 0.0}, .quadratic = {1.0, 0.0, 0.0, 0.0}}, variables, {}};
-}
-
-Quadratic loose()
-{
-    const std::vector<Bound> variables{{.lower = 0.0, .upper = kTop},
-                                       {.lower = -kInfinity, .upper = kInfinity}};
-    const std::vector<Row> rows{{.function = {.linear = {1.0, 0.0}, .quadratic = {}},
-                                 .bound = {.lower = 1.0, .upper = 1.0}}};
-    return {{.linear = {1.0, 0.0}, .quadratic = {}}, variables, rows};
-}
-
-Quadratic boxed()
-{
-    const std::vector<Bound> variables{{.lower = 0.0, .upper = 1.0}, {.lower = 0.0, .upper = 1.0}};
-    return {{.linear = {-2.0, 1.0}, .quadratic = kIdentity}, variables, {}};
-}
-
-Quadratic inequality()
-{
-    const std::vector<Row> rows{{.function = {.linear = {1.0, 1.0}, .quadratic = {}},
-                                 .bound = {.lower = -kInfinity, .upper = 2.0}},
-                                {.function = {.linear = {1.0, -1.0}, .quadratic = {}},
-                                 .bound = {.lower = -5.0, .upper = kInfinity}}};
-    return {{.linear = {-3.0, -3.0}, .quadratic = kIdentity}, kFree, rows};
-}
-
-Quadratic concave()
-{
-    const std::vector<Bound> variables{{.lower = -kInfinity, .upper = kTop}};
-    return {{.linear = {0.0}, .quadratic = {kConcave}}, variables, {}};
-}
-
-Quadratic rowless()
-{
-    const std::vector<Bound> variables{{.lower = -kInfinity, .upper = kInfinity}};
-    return {{.linear = {1.0}, .quadratic = {-Inertial::kStart}}, variables, {}};
-}
-
-Quadratic ray(Real cost, Real lower = 0.0)
-{
-    const std::vector<Bound> variables{{.lower = lower, .upper = kInfinity}};
-    return {{.linear = {cost}, .quadratic = {0.0}}, variables, {}};
-}
-
-Quadratic circle()
-{
-    const std::vector<Row> rows{{.function = {.linear = {0.0, 0.0}, .quadratic = kIdentity},
-                                 .bound = {.lower = 4.0, .upper = 4.0}}};
-    return {{.linear = {-10.0, 0.0}, .quadratic = kIdentity}, kFree, rows};
-}
-
-Quadratic unit_circle()
-{
-    const std::vector<Row> rows{
-        {.function = {.linear = {0.0, 0.0}, .quadratic = {2.0, 0.0, 0.0, 2.0}},
-         .bound = {.lower = 1.0, .upper = 1.0}}};
-    return {{.linear = {-1.0, 0.0}, .quadratic = {4.0, 0.0, 0.0, 4.0}}, kFree, rows};
-}
-
-Quadratic below(Real upper)
-{
-    const std::vector<Bound> variables{{.lower = -kInfinity, .upper = kInfinity}};
-    const std::vector<Row> rows{{.function = {.linear = {1.0}, .quadratic = {}},
-                                 .bound = {.lower = -kInfinity, .upper = upper}}};
-    return {{.linear = {0.0}, .quadratic = {0.0}}, variables, rows};
 }
 
 std::string field(const Event &event, std::string_view name)
