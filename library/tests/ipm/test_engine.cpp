@@ -98,7 +98,6 @@ using biyos::ipm::Fixed;
 using biyos::ipm::Form;
 using biyos::ipm::Globalization;
 using biyos::ipm::Inertial;
-using biyos::ipm::Iterate;
 using biyos::ipm::Lengths;
 using biyos::ipm::Monotone;
 using biyos::ipm::Outcome;
