@@ -759,6 +759,20 @@ static BIYOS_status use_defaults(BIYOS_env *env)
     return BIYOS_OK;
 }
 
+static BIYOS_status use_values(BIYOS_env *env)
+{
+    BIYOS_index n = 0;
+    BIYOS_int val[2] = {0, 0};
+    const char *name[2] = {NULL, NULL};
+    if (BIYOS_getnoptval(env, BIYOS_OPT_FD, &n) != BIYOS_OK || n != 2 ||
+        BIYOS_getoptval(env, BIYOS_OPT_FD, n, val, name) != BIYOS_OK ||
+        val[1] != BIYOS_FD_CENTRAL || !matches(name[1], "central"))
+    {
+        return BIYOS_ERR_INTERNAL;
+    }
+    return BIYOS_OK;
+}
+
 static BIYOS_status set_names(BIYOS_model *model)
 {
     const BIYOS_index idx[2] = {1, 0};
@@ -1055,7 +1069,8 @@ int main(void)
         status = BIYOS_ERR_INTERNAL;
     }
     if (BIYOS_getoptknd(env, BIYOS_OPT_SEED, &kind) != BIYOS_OK || kind != BIYOS_OPTKND_INT ||
-        use_catalog(env) != BIYOS_OK || use_defaults(env) != BIYOS_OK)
+        use_catalog(env) != BIYOS_OK || use_defaults(env) != BIYOS_OK ||
+        use_values(env) != BIYOS_OK)
     {
         status = BIYOS_ERR_INTERNAL;
     }

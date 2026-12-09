@@ -337,6 +337,7 @@ biyos_add_test(test_capi
     capi/env/test_interrupt.cpp
     capi/env/test_options.cpp
     capi/env/test_threads.cpp
+    capi/env/test_values.cpp
     capi/env/test_version.cpp
     capi/evaluation/mixed.cpp
     capi/evaluation/test_cache.cpp
@@ -381,7 +382,7 @@ biyos_add_test(test_capi
     linalg/utils/systems/spectrum.cpp
     linalg/utils/systems/systems.cpp
     utils/tally.cpp)
-target_include_directories(test_capi PRIVATE capi/bricks/utils capi/solve/utils capi/utils io/nl/utils linalg/factor/utils linalg/utils linalg/utils/systems model/utils utils)
+target_include_directories(test_capi PRIVATE capi/bricks/utils capi/env/utils capi/solve/utils capi/utils io/nl/utils linalg/factor/utils linalg/utils linalg/utils/systems model/utils utils)
 target_link_libraries(test_capi PRIVATE biyos::biyos biyos_internal)
 
 add_executable(test_capi_c capi/test_header.c)

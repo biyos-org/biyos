@@ -3,6 +3,7 @@ import weakref
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from ctypes import byref, c_char_p, c_void_p
+from enum import IntEnum
 from functools import partial
 from typing import TYPE_CHECKING, NoReturn
 
@@ -15,7 +16,7 @@ from biyos._convert.text import encoded, text
 from biyos._env import values
 from biyos._env.event import Event, EventKind, EventLevel
 from biyos._env.hooks import Hooks, checked_hook
-from biyos._env.options import OptionScope
+from biyos._env.options import ENUMS, OptionScope
 from biyos._env.relay import Relay
 from biyos._env.values import Scalar, Value
 from biyos._env.watch import watched
@@ -60,12 +61,16 @@ _DEFAULTS: dict[int, Callable[..., int]] = {
     _capi.OPTKND_ENUM: lib.BIYOS_getoptintdflt,
 }
 
-_RANGELESS = {
+_NOUNS = {
     _capi.OPTKND_BOOL: "a bool",
+    _capi.OPTKND_INT: "an int",
+    _capi.OPTKND_DBL: "a double",
     _capi.OPTKND_STR: "a string",
     _capi.OPTKND_ENUM: "an enum",
     _capi.OPTKND_FLG: "flags",
 }
+
+_RANGED = {_capi.OPTKND_INT, _capi.OPTKND_DBL}
 
 
 def _release(
@@ -443,8 +448,8 @@ class Env:
         BIYOS_getoptintbnd, BIYOS_getoptdblbnd
         """
         option, kind = self._lookup(name)
-        if kind in _RANGELESS:
-            held = _RANGELESS[kind]
+        if kind not in _RANGED:
+            held = _NOUNS[kind]
             raise TypeError(f"option '{name}' is {held}, which has no range")
         if kind == _capi.OPTKND_DBL:
             reals = c_real(), c_real()
@@ -453,6 +458,46 @@ class Env:
         ints = c_integer(), c_integer()
         self._call(lib.BIYOS_getoptintbnd, option, *map(byref, ints))
         return ints[0].value, ints[1].value
+
+    def getoptval(self, name: str) -> list[tuple[IntEnum, str]]:
+        """List the values an enum option accepts.
+
+        Parameters
+        ----------
+        name
+            The name of the option.
+
+        Returns
+        -------
+        val
+            Each value as a pair ``(number, name)``, the number a member of
+            the option's class, such as ``(Checking.FULL, "full")``.
+
+        Raises
+        ------
+        TypeError
+            When the option is not an enum option.
+        Error
+            When the name is unknown.
+
+        See Also
+        --------
+        BIYOS_getnoptval, BIYOS_getoptval
+        """
+        option, kind = self._lookup(name)
+        if kind != _capi.OPTKND_ENUM:
+            held = _NOUNS[kind]
+            raise TypeError(f"option '{name}' is {held}, which has no values")
+        n = c_index()
+        self._call(lib.BIYOS_getnoptval, option, byref(n))
+        numbers = (c_integer * n.value)()
+        names = (c_char_p * n.value)()
+        self._call(lib.BIYOS_getoptval, option, n.value, numbers, names)
+        member = ENUMS[name]
+        return [
+            (member(number), (label or b"").decode())
+            for number, label in zip(numbers, names)
+        ]
 
     def addhook(
         self,

@@ -155,6 +155,12 @@ BIYOS_API BIYOS_status BIYOS_getoptdblbnd(BIYOS_env *env,
                                           BIYOS_int opt,
                                           BIYOS_real *lb,
                                           BIYOS_real *ub);
+BIYOS_API BIYOS_status BIYOS_getnoptval(BIYOS_env *env, BIYOS_int opt, BIYOS_index *n);
+BIYOS_API BIYOS_status BIYOS_getoptval(BIYOS_env *env,
+                                       BIYOS_int opt,
+                                       BIYOS_index cap,
+                                       BIYOS_int *val,
+                                       const char **name);
 BIYOS_API BIYOS_status BIYOS_setenvboolopt(BIYOS_env *env, BIYOS_int opt, BIYOS_int val);
 BIYOS_API BIYOS_status BIYOS_setenvintopt(BIYOS_env *env, BIYOS_int opt, BIYOS_int val);
 BIYOS_API BIYOS_status BIYOS_setenvdblopt(BIYOS_env *env, BIYOS_int opt, BIYOS_real val);

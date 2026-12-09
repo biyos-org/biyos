@@ -217,6 +217,7 @@ Real double_default(Option option);
 std::string_view string_default(Option option);
 const IntRule &int_rule(Option option);
 const DoubleRule &double_rule(Option option);
+const EnumRule &enum_rule(Option option);
 
 class Options
 {

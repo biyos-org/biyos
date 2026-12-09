@@ -5,7 +5,7 @@ import pytest
 
 import biyos
 from biyos import EventKind, EventLevel, OptionScope, OptionSource
-from biyos._capi import OPTKND_FLG
+from biyos._capi import OPTKND_FLG, lib
 from biyos._versions import version_text
 from number import Number
 from refusal import LOCKED
@@ -142,6 +142,23 @@ NOT_MASKS = [("1", 0), (True, 0), (0, 1.0), (0, None)]
 
 WIDE = [(-1, 0), (0, -1), (2**64, 0), (0, 2**64 + 1)]
 
+ENUM_VALUES = {
+    "checking": [
+        (biyos.Checking.NONE, "none"),
+        (biyos.Checking.CHEAP, "cheap"),
+        (biyos.Checking.FULL, "full"),
+    ],
+    "fd": [
+        (biyos.Differences.FORWARD, "forward"),
+        (biyos.Differences.CENTRAL, "central"),
+    ],
+    "stopping": [
+        (biyos.Stopping.AUTO, "auto"),
+        (biyos.Stopping.KKT, "kkt"),
+        (biyos.Stopping.GAP, "gap"),
+    ],
+}
+
 
 @pytest.fixture
 def env():
@@ -158,6 +175,10 @@ def model(env):
 def as_flags(env, monkeypatch, name):
     option = env._option(name)
     monkeypatch.setattr(env, "_lookup", lambda _: (option, OPTKND_FLG))
+
+
+def shortened(function, handle, opt, cap, *arrays):
+    return function(handle, opt, cap - 1, *arrays)
 
 
 def test_complete(env):
@@ -253,6 +274,44 @@ def test_flags_range(env, monkeypatch):
     message = "option 'seed' is flags, which has no range"
     with pytest.raises(TypeError, match=message):
         env.getoptbnd("seed")
+
+
+@pytest.mark.parametrize("name, listed", ENUM_VALUES.items())
+def test_option_values(env, name, listed):
+    found = env.getoptval(name)
+    assert found == listed
+    assert [type(number) for number, _ in found] == [
+        type(number) for number, _ in listed
+    ]
+
+
+@pytest.mark.parametrize("name", ["seed", "maxtime", "presolve", "repro"])
+def test_value_kind(env, name):
+    message = f"option '{name}' is {HELD[name]}, which has no values"
+    with pytest.raises(TypeError, match=message):
+        env.getoptval(name)
+
+
+def test_flags_values(env, monkeypatch):
+    as_flags(env, monkeypatch, "seed")
+    message = "option 'seed' is flags, which has no values"
+    with pytest.raises(TypeError, match=message):
+        env.getoptval("seed")
+
+
+def test_unknown_values(env):
+    with pytest.raises(biyos.Error) as caught:
+        env.getoptval("seeds")
+    assert caught.value.code == INVALID_ARGUMENT
+
+
+def test_short_values(env, monkeypatch):
+    short = partial(shortened, lib.BIYOS_getoptval)
+    monkeypatch.setattr(lib, "BIYOS_getoptval", short)
+    with pytest.raises(biyos.Error) as caught:
+        env.getoptval("checking")
+    message = "invalid argument: argument 'cap': holds 2 of the 3 values"
+    assert str(caught.value) == message
 
 
 @pytest.mark.parametrize("name, default", DEFAULTS.items())

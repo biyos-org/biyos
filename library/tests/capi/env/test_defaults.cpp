@@ -1,6 +1,7 @@
 #include "biyos/biyos.h"
 #include "core/options/options.hpp"
 #include "handles.hpp"
+#include "messages.hpp"
 
 #include <gtest/gtest.h>
 
@@ -13,11 +14,12 @@
 
 using biyos::OptionKind;
 using biyos::test::Env;
+using biyos::test::kArgument;
+using biyos::test::kOption;
 
 namespace
 {
 
-constexpr std::string_view kOption = "invalid argument: option ";
 constexpr std::string_view kNullVal = "invalid argument: argument 'val': is null";
 
 void expect_bool(const Env &env, BIYOS_int opt)
@@ -209,7 +211,6 @@ TEST(CApiTest, DefaultIds)
 TEST(CApiTest, DefaultNulls)
 {
     const Env env;
-    const std::string message = "invalid argument: argument ";
     BIYOS_int number = 0;
     BIYOS_real value = 0.0;
     EXPECT_EQ(BIYOS_getoptbooldflt(env.get(), BIYOS_OPT_PRESOLVE, nullptr), BIYOS_ERR_BADARG);
@@ -221,13 +222,13 @@ TEST(CApiTest, DefaultNulls)
     EXPECT_EQ(BIYOS_getoptstrdflt(env.get(), BIYOS_OPT_REPRO, nullptr), BIYOS_ERR_BADARG);
     EXPECT_EQ(env.message(), kNullVal);
     EXPECT_EQ(BIYOS_getoptintbnd(env.get(), BIYOS_OPT_SEED, nullptr, &number), BIYOS_ERR_BADARG);
-    EXPECT_EQ(env.message(), message + "'lb': is null");
+    EXPECT_EQ(env.message(), std::string(kArgument) + "'lb': is null");
     EXPECT_EQ(BIYOS_getoptintbnd(env.get(), BIYOS_OPT_SEED, &number, nullptr), BIYOS_ERR_BADARG);
-    EXPECT_EQ(env.message(), message + "'ub': is null");
+    EXPECT_EQ(env.message(), std::string(kArgument) + "'ub': is null");
     EXPECT_EQ(BIYOS_getoptdblbnd(env.get(), BIYOS_OPT_MAXTIME, nullptr, &value), BIYOS_ERR_BADARG);
-    EXPECT_EQ(env.message(), message + "'lb': is null");
+    EXPECT_EQ(env.message(), std::string(kArgument) + "'lb': is null");
     EXPECT_EQ(BIYOS_getoptdblbnd(env.get(), BIYOS_OPT_MAXTIME, &value, nullptr), BIYOS_ERR_BADARG);
-    EXPECT_EQ(env.message(), message + "'ub': is null");
+    EXPECT_EQ(env.message(), std::string(kArgument) + "'ub': is null");
     EXPECT_EQ(BIYOS_getoptintdflt(nullptr, BIYOS_OPT_SEED, &number), BIYOS_ERR_BADARG);
     EXPECT_EQ(number, 0);
     EXPECT_EQ(bits_of(value), bits_of(0.0));

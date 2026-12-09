@@ -1,5 +1,6 @@
 #include "biyos/biyos.h"
 
+#include "capi/utils/arrays.hpp"
 #include "capi/utils/entry.hpp"
 #include "core/env/env.hpp"
 #include "core/env/version.hpp"
@@ -8,7 +9,9 @@
 #include "core/options/options.hpp"
 #include "core/options/settings.hpp"
 
+#include <cstddef>
 #include <optional>
+#include <span>
 #include <string_view>
 
 using biyos::bool_default;
@@ -16,6 +19,8 @@ using biyos::doc_of;
 using biyos::double_default;
 using biyos::double_rule;
 using biyos::DoubleRule;
+using biyos::enum_rule;
+using biyos::EnumValue;
 using biyos::Env;
 using biyos::find_option;
 using biyos::int_default;
@@ -38,9 +43,11 @@ using biyos::string_default;
 using biyos::Version;
 using biyos::Versions;
 using biyos::versions_of;
+using biyos::capi::check_capacity;
 using biyos::capi::guarded;
 using biyos::capi::require;
 using biyos::capi::writable;
+using biyos::capi::write_field;
 
 namespace
 {
@@ -140,6 +147,31 @@ void double_bounds(Env &, BIYOS_int option, BIYOS_real *lower, BIYOS_real *upper
     require(upper, "ub");
     *lower = rule.lower;
     *upper = rule.upper;
+}
+
+void value_count(Env &, BIYOS_int option, BIYOS_index *n)
+{
+    const std::size_t found = enum_rule(find_option(option)).values.size();
+    *require(n, "n") = static_cast<BIYOS_index>(found);
+}
+
+void enum_values(Env &,
+                 BIYOS_int option,
+                 BIYOS_index capacity,
+                 BIYOS_int *numbers,
+                 const char **names)
+{
+    const std::span<const EnumValue> found = enum_rule(find_option(option)).values;
+    check_capacity(capacity, found.size(), "cap", "values");
+    write_field(found, &EnumValue::number, numbers);
+    if (names == nullptr)
+    {
+        return;
+    }
+    for (std::size_t k = 0; k < found.size(); ++k)
+    {
+        names[k] = found[k].name.data();
+    }
 }
 
 void set_bool(Env &env, BIYOS_int option, BIYOS_int value)
@@ -362,6 +394,20 @@ BIYOS_status BIYOS_getoptintbnd(BIYOS_env *env, BIYOS_int opt, BIYOS_int *lb, BI
 BIYOS_status BIYOS_getoptdblbnd(BIYOS_env *env, BIYOS_int opt, BIYOS_real *lb, BIYOS_real *ub)
 {
     return guarded<double_bounds>(env, opt, lb, ub);
+}
+
+BIYOS_status BIYOS_getnoptval(BIYOS_env *env, BIYOS_int opt, BIYOS_index *n)
+{
+    return guarded<value_count>(env, opt, n);
+}
+
+BIYOS_status BIYOS_getoptval(BIYOS_env *env,
+                             BIYOS_int opt,
+                             BIYOS_index cap,
+                             BIYOS_int *val,
+                             const char **name)
+{
+    return guarded<enum_values>(env, opt, cap, val, name);
 }
 
 BIYOS_status BIYOS_setenvboolopt(BIYOS_env *env, BIYOS_int opt, BIYOS_int val)
