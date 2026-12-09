@@ -137,6 +137,13 @@ bool Adaptive::clipped() const noexcept
     return clipped_;
 }
 
+Adaptive::Range Adaptive::range(Real average, const Subproblem &subproblem) const noexcept
+{
+    const Real floor = Tolerances::barrier_floor(subproblem.threshold) / average;
+    return {.lowest = std::clamp(floor, settings_.lowest, settings_.highest),
+            .highest = settings_.highest};
+}
+
 Real Adaptive::do_update(Real mu, const Subproblem &subproblem, Probe &probe)
 {
     clipped_ = false;

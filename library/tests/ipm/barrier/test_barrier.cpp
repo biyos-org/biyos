@@ -13,6 +13,7 @@
 #include "ipm/barrier/barrier.hpp"
 #include "ipm/barrier/monotone.hpp"
 #include "ipm/barrier/probing.hpp"
+#include "ipm/barrier/quality.hpp"
 #include "ipm/block/blocks.hpp"
 #include "ipm/engine.hpp"
 #include "ipm/form/form.hpp"
@@ -31,6 +32,7 @@
 #include <cstddef>
 #include <limits>
 #include <memory>
+#include <numbers>
 #include <string_view>
 #include <tuple>
 #include <vector>
@@ -44,6 +46,8 @@ using biyos::Env;
 using biyos::Index;
 using biyos::kEpsilon;
 using biyos::kInfinity;
+using biyos::kLargest;
+using biyos::kTiniest;
 using biyos::Lookup;
 using biyos::Option;
 using biyos::Options;
@@ -64,11 +68,13 @@ using biyos::ipm::Monotone;
 using biyos::ipm::Outcome;
 using biyos::ipm::Probe;
 using biyos::ipm::Probing;
+using biyos::ipm::Quality;
 using biyos::ipm::Shift;
 using biyos::ipm::Subproblem;
 using biyos::solver::add_bricks;
 using biyos::test::Bound;
 using biyos::test::boxed;
+using biyos::test::child;
 using biyos::test::duplicated;
 using biyos::test::failure;
 using biyos::test::inequality;
@@ -96,6 +102,32 @@ Quadratic bounded()
     const std::vector<Row> rows{{.function = {.linear = {1.0}, .quadratic = {}},
                                  .bound = {.lower = -kInfinity, .upper = kInfinity}}};
     return {{.linear = {0.0}, .quadratic = {}}, variables, rows};
+}
+
+Quadratic orthant()
+{
+    const std::vector<Bound> variables{{.lower = 0.0, .upper = kInfinity},
+                                       {.lower = 0.0, .upper = kInfinity}};
+    const std::vector<Row> rows{{.function = {.linear = {1.0, 1.0}, .quadratic = {}},
+                                 .bound = {.lower = -kInfinity, .upper = kInfinity}}};
+    return {{.linear = {0.0, 0.0}, .quadratic = {}}, variables, rows};
+}
+
+struct Case
+{
+    Quadratic (*made)();
+    Reals start;
+};
+
+std::vector<Case> slice()
+{
+    return {{boxed, {0.5, 0.5}},
+            {inequality, {0.0, 0.0}},
+            {repeated, {0.5, 0.5}},
+            {duplicated, {0.0, 0.0}},
+            {loose, {0.5, 0.0}},
+            {unused, {0.5, 0.0}},
+            {[] { return ray(1.0); }, {1.0}}};
 }
 
 class Gauge final : public Barrier
@@ -131,6 +163,7 @@ class Constant final : public Adaptive
 {
   public:
     using Adaptive::Adaptive;
+    using Adaptive::range;
 
     Real value = 0.5;
     Index calls = 0;
@@ -164,6 +197,141 @@ class Scripted final : public Probe
     Lengths taken;
     Real target = -1.0;
     Real fraction = -1.0;
+};
+
+class Twin final : public Probe
+{
+  public:
+    Twin(const Form &form, Index size) : affine(form.counts(), size), centred(form.counts(), size)
+    {
+    }
+
+    const Iterate &direction(Real mu) override
+    {
+        targets.push_back(mu);
+        return mu > 0.0 ? centred : affine;
+    }
+
+    Lengths lengths(const Iterate &, Real) override { return {}; }
+
+    Iterate affine;
+    Iterate centred;
+    Reals targets;
+};
+
+struct Valley
+{
+    Real star;
+    Real sigma;
+    Adaptive::Range range;
+};
+
+void crossing(Twin &twin)
+{
+    twin.affine.x = {-1.0};
+    twin.affine.w = {-1.0};
+    twin.centred.x = {1.0};
+    twin.centred.w = {-0.25};
+}
+
+class Trisection
+{
+  public:
+    static constexpr Real kRatio = std::numbers::phi - 1.0;
+    static constexpr Index kEvaluations = 12;
+    static constexpr Real kWidth = 1e-2;
+
+    explicit Trisection(Quality::Score &score) : score_(score) {}
+
+    Real sigma(Adaptive::Range range)
+    {
+        const Real below = at(0.99);
+        const Real above = at(1.0);
+        lower_ = below <= above ? range.lowest : 1.0;
+        upper_ = below <= above ? 1.0 : range.highest;
+        left_ = {.sigma = upper_ - kRatio * (upper_ - lower_)};
+        right_ = {.sigma = lower_ + kRatio * (upper_ - lower_)};
+        left_.value = at(left_.sigma);
+        right_.value = at(right_.sigma);
+        while (evaluations_ < kEvaluations && upper_ - lower_ >= kWidth * upper_)
+        {
+            narrow();
+        }
+        return best_.sigma;
+    }
+
+  private:
+    struct Point
+    {
+        Real sigma = 1.0;
+        Real value = kInfinity;
+    };
+
+    Real at(Real sigma)
+    {
+        const Real value = score_.at(sigma);
+        const Real found = std::isfinite(value) ? value : kInfinity;
+        ++evaluations_;
+        if (found < best_.value)
+        {
+            best_ = {.sigma = sigma, .value = found};
+        }
+        return found;
+    }
+
+    void narrow()
+    {
+        if (left_.value <= right_.value)
+        {
+            upper_ = right_.sigma;
+            right_ = left_;
+            left_.sigma = upper_ - kRatio * (upper_ - lower_);
+            left_.value = at(left_.sigma);
+            return;
+        }
+        lower_ = left_.sigma;
+        left_ = right_;
+        right_.sigma = lower_ + kRatio * (upper_ - lower_);
+        right_.value = at(right_.sigma);
+    }
+
+    Quality::Score &score_;
+    Index evaluations_ = 0;
+    Point best_;
+    Point left_;
+    Point right_;
+    Real lower_ = 0.0;
+    Real upper_ = 0.0;
+};
+
+struct Comparison
+{
+    Real chosen;
+    Real paper;
+};
+
+class Compared final : public Adaptive
+{
+  public:
+    explicit Compared(std::vector<Comparison> &found) : Adaptive(kSettings), found_(found) {}
+
+  private:
+    void do_prepare(const Blocks &blocks) override { score_.prepare(blocks); }
+
+    Real centering(Real average, const Subproblem &subproblem, Probe &probe) override
+    {
+        const Iterate &affine = probe.direction(0.0);
+        const Iterate &centred = probe.direction(average);
+        score_.aim(subproblem, affine, centred);
+        const Range bounds = range(average, subproblem);
+        const Real sigma = Quality::search(score_, bounds);
+        const Real paper = Trisection(score_).sigma(bounds);
+        found_.push_back({.chosen = score_.at(sigma), .paper = score_.at(paper)});
+        return sigma;
+    }
+
+    Quality::Score score_;
+    std::vector<Comparison> &found_;
 };
 
 class BarrierTest : public testing::Test
@@ -253,6 +421,9 @@ class BarrierTest : public testing::Test
     Quadratic problem = bounded();
     Form form = Form::build(problem, Lookup(options), timing);
     Blocks blocks{form};
+    Quadratic plane = orthant();
+    Form plane_form = Form::build(plane, Lookup(options), timing);
+    Blocks plane_blocks{plane_form};
     Reals u{1.0};
     Reals w{0.0};
     Real scale = 1.0;
@@ -623,19 +794,7 @@ TEST_F(BarrierTest, Probing)
 {
     add_bricks(env.registry(), env.pool());
     options.set_string(Option::IpmCorrect, "inertia");
-    struct Case
-    {
-        Quadratic (*made)();
-        Reals start;
-    };
-    const std::vector<Case> cases{{boxed, {0.5, 0.5}},
-                                  {inequality, {0.0, 0.0}},
-                                  {repeated, {0.5, 0.5}},
-                                  {duplicated, {0.0, 0.0}},
-                                  {loose, {0.5, 0.0}},
-                                  {unused, {0.5, 0.0}},
-                                  {[] { return ray(1.0); }, {1.0}}};
-    for (const Case &item : cases)
+    for (const Case &item : slice())
     {
         Quadratic model = item.made();
         const Outcome monotone = solved(model, item.start, "monotone");
@@ -648,5 +807,172 @@ TEST_F(BarrierTest, Probing)
         {
             EXPECT_NEAR(probing.iterate.x[i], monotone.iterate.x[i], kNear);
         }
+    }
+}
+
+TEST_F(BarrierTest, Range)
+{
+    EXPECT_EQ(adaptive.range(1.0, subproblem(1.0)).lowest, kSettings.lowest);
+    EXPECT_EQ(adaptive.range(1.0, subproblem(1.0)).highest, kSettings.highest);
+    EXPECT_DOUBLE_EQ(adaptive.range(1e-3, subproblem(1.0)).lowest, 1e-4);
+    EXPECT_EQ(adaptive.range(1e-12, subproblem(1.0)).lowest, kSettings.highest);
+    threshold = 0.0;
+    EXPECT_EQ(adaptive.range(1e-3, subproblem(1.0)).lowest, kSettings.lowest);
+}
+
+TEST_F(BarrierTest, QualityScore)
+{
+    w = {0.5};
+    scale = 2.0;
+    Subproblem part = subproblem(1.0);
+    part.primal = 0.5;
+    Twin twin(form, blocks.size());
+    crossing(twin);
+    Quality::Score score;
+    score.prepare(blocks);
+    score.aim(part, twin.affine, twin.centred);
+    EXPECT_DOUBLE_EQ(score.at(0.0), 0.2525125000390624);
+    EXPECT_DOUBLE_EQ(score.at(0.5), 0.04161756249999999);
+    EXPECT_DOUBLE_EQ(score.at(1.0), 0.0625);
+    EXPECT_EQ(u, Reals{1.0});
+    EXPECT_EQ(w, Reals{0.5});
+}
+
+TEST_F(BarrierTest, QualityEnds)
+{
+    w = {0.5};
+    Twin twin(form, blocks.size());
+    crossing(twin);
+    Quality::Score score;
+    score.prepare(blocks);
+    score.aim(subproblem(1.0), twin.affine, twin.centred);
+    EXPECT_EQ(Quality::search(score, {.lowest = 0.0, .highest = kInfinity}),
+              Quality::search(score, {.lowest = kTiniest, .highest = kLargest}));
+    EXPECT_EQ(Quality::search(score, {.lowest = kSettings.lowest, .highest = kInfinity}),
+              Quality::search(score, {.lowest = kSettings.lowest, .highest = kLargest}));
+}
+
+TEST_F(BarrierTest, QualityModes)
+{
+    constexpr Real kSecond = 8.38;
+    ASSERT_EQ(plane_blocks.size(), 2);
+    Twin twin(plane_form, plane_blocks.size());
+    twin.affine.x = {-0.5, 4.0};
+    twin.affine.w = {-0.5, -2.0};
+    twin.centred.x = {-2.0, 2.0};
+    twin.centred.w = {-2.0, 2.0};
+    u = {1.0, 1.0};
+    w = {1.0, 1.0};
+    phi = 1.0;
+    Subproblem part = subproblem(1.0);
+    part.primal = 1.0;
+    Quality quality(kSettings);
+    quality.prepare(plane_blocks);
+    const Real mu = quality.update(0.1, part, twin, timing).mu;
+    EXPECT_GT(mu, 0.2);
+    EXPECT_LT(mu, 0.3);
+    EXPECT_EQ(quality.mode(), Mode::Free);
+    EXPECT_EQ(twin.targets, (Reals{0.0, 1.0}));
+    Quality::Score score;
+    score.prepare(plane_blocks);
+    score.aim(part, twin.affine, twin.centred);
+    EXPECT_LT(score.at(mu), score.at(kSecond));
+    EXPECT_GT(Trisection(score).sigma({.lowest = kSettings.lowest, .highest = kSettings.highest}),
+              1.0);
+}
+
+TEST_F(BarrierTest, QualityFlat)
+{
+    constexpr Real kSlope = 5e-9;
+    constexpr Real kEdge = 0.19;
+    u = {1.0, 1.0};
+    w = {1.0 - kSlope * kEdge, 1.0};
+    Twin twin(plane_form, plane_blocks.size());
+    twin.centred.x = {0.0, -kSlope};
+    Quality::Score score;
+    score.prepare(plane_blocks);
+    score.aim(subproblem(0.0), twin.affine, twin.centred);
+    const Real sigma = Quality::search(score, {.lowest = 0.1, .highest = 1e8});
+    EXPECT_EQ(score.at(sigma), score.at(1e8));
+    EXPECT_LT(score.at(kEdge * 0.99), score.at(0.1));
+    EXPECT_GT(score.at(kEdge * 0.99), score.at(1e8));
+    EXPECT_DOUBLE_EQ(sigma, 0.19216108788497685);
+}
+
+TEST_F(BarrierTest, QualityValley)
+{
+    constexpr Real kSlope = 9e-4;
+    constexpr Real kGap = 0.4;
+    constexpr Real kResolved = 1.04;
+    constexpr Adaptive::Range kDefault{.lowest = kSettings.lowest, .highest = kSettings.highest};
+    const std::vector<Valley> valleys{{1.5e-6, 1.4973209073550055e-6, kDefault},
+                                      {0.5, 0.4955053124100614, kDefault},
+                                      {600.0, 605.49789649279933, kDefault},
+                                      {24.0, 23.650231299245139, {.lowest = 1.0, .highest = 1e9}}};
+    u = {1.0, 1.0};
+    w = {1.0, kGap};
+    for (const Valley &valley : valleys)
+    {
+        Twin twin(plane_form, plane_blocks.size());
+        twin.centred.x = {-kSlope, 0.0};
+        twin.centred.w = {0.0, (1.0 - kSlope * valley.star - kGap) / valley.star};
+        Quality::Score score;
+        score.prepare(plane_blocks);
+        score.aim(subproblem(0.0), twin.affine, twin.centred);
+        const Real sigma = Quality::search(score, valley.range);
+        EXPECT_LT(std::abs(std::log(sigma / valley.star)), std::log(kResolved));
+        EXPECT_DOUBLE_EQ(sigma, valley.sigma);
+    }
+}
+
+TEST_F(BarrierTest, QualityNan)
+{
+    w = {0.04};
+    phi = 1.0;
+    script.affine.x = {kNan};
+    script.affine.w = {kNan};
+    Quality quality(kSettings);
+    quality.prepare(blocks);
+    const Real mu = quality.update(0.1, subproblem(1.0), script, timing).mu;
+    EXPECT_EQ(script.target, 0.04);
+    EXPECT_EQ(mu, updated(kSettings.fallback * 0.04, 1.0));
+    EXPECT_EQ(quality.mode(), Mode::Monotone);
+}
+
+TEST_F(BarrierTest, QualityPartial)
+{
+    u = {0.0};
+    w = {1e308};
+    Twin twin(form, blocks.size());
+    twin.affine.w = {1e308};
+    twin.centred.w = {0.0};
+    Quality::Score score;
+    score.prepare(blocks);
+    score.aim(subproblem(1.0), twin.affine, twin.centred);
+    EXPECT_TRUE(std::isnan(score.at(kSettings.lowest)));
+    const Real sigma =
+        Quality::search(score, {.lowest = kSettings.lowest, .highest = kSettings.highest});
+    EXPECT_TRUE(std::isfinite(score.at(sigma)));
+}
+
+TEST_F(BarrierTest, QualitySearch)
+{
+    add_bricks(env.registry(), env.pool());
+    options.set_string(Option::IpmCorrect, "inertia");
+    std::vector<Comparison> found;
+    env.registry().add<Barrier>("compared",
+                                {},
+                                [&found](const Lookup &)
+                                { return std::make_unique<Compared>(found); });
+    for (const Case &item : slice())
+    {
+        Quadratic model = item.made();
+        EXPECT_EQ(solved(model, item.start, "compared").report.status,
+                  TerminationStatus::LocallySolved);
+    }
+    ASSERT_FALSE(found.empty());
+    for (const Comparison &item : found)
+    {
+        EXPECT_LE(item.chosen, item.paper);
     }
 }
