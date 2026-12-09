@@ -11,15 +11,20 @@
 #include <optional>
 #include <string_view>
 
+using biyos::doc_of;
 using biyos::Env;
 using biyos::find_option;
 using biyos::kind_of;
 using biyos::Masks;
+using biyos::n_options;
+using biyos::name_of;
 using biyos::number_of;
 using biyos::Option;
 using biyos::OptionKind;
 using biyos::Options;
 using biyos::OptionSource;
+using biyos::Scope;
+using biyos::scope_of;
 using biyos::Session;
 using biyos::Settings;
 using biyos::Version;
@@ -32,16 +37,39 @@ using biyos::capi::writable;
 namespace
 {
 
+void option_count(Env &, BIYOS_int *n)
+{
+    *require(n, "n") = n_options();
+}
+
 void option_id(Env &, const char *name, BIYOS_int *option)
 {
     const Option found = find_option(std::string_view(require(name, "name")));
     *require(option, "opt") = static_cast<BIYOS_int>(found);
 }
 
+void option_name(Env &, BIYOS_int option, const char **name)
+{
+    const char *found = name_of(find_option(option)).data();
+    *require(name, "name") = found;
+}
+
+void option_doc(Env &, BIYOS_int option, const char **doc)
+{
+    const char *found = doc_of(find_option(option)).data();
+    *require(doc, "doc") = found;
+}
+
 void option_kind(Env &, BIYOS_int option, BIYOS_int *kind)
 {
     const OptionKind found = kind_of(find_option(option));
     *require(kind, "knd") = static_cast<BIYOS_int>(found);
+}
+
+void option_scope(Env &, BIYOS_int option, BIYOS_int *scope)
+{
+    const Scope found = scope_of(find_option(option));
+    *require(scope, "scope") = static_cast<BIYOS_int>(found);
 }
 
 BIYOS_int optional_number(std::optional<Version> version)
@@ -217,14 +245,34 @@ void get_model_source(const Session &session, BIYOS_int option, BIYOS_int *sourc
 
 }
 
+BIYOS_status BIYOS_getnopt(BIYOS_env *env, BIYOS_int *n)
+{
+    return guarded<option_count>(env, n);
+}
+
 BIYOS_status BIYOS_getoptid(BIYOS_env *env, const char *name, BIYOS_int *opt)
 {
     return guarded<option_id>(env, name, opt);
 }
 
+BIYOS_status BIYOS_getoptname(BIYOS_env *env, BIYOS_int opt, const char **name)
+{
+    return guarded<option_name>(env, opt, name);
+}
+
+BIYOS_status BIYOS_getoptdoc(BIYOS_env *env, BIYOS_int opt, const char **doc)
+{
+    return guarded<option_doc>(env, opt, doc);
+}
+
 BIYOS_status BIYOS_getoptknd(BIYOS_env *env, BIYOS_int opt, BIYOS_int *knd)
 {
     return guarded<option_kind>(env, opt, knd);
+}
+
+BIYOS_status BIYOS_getoptscope(BIYOS_env *env, BIYOS_int opt, BIYOS_int *scope)
+{
+    return guarded<option_scope>(env, opt, scope);
 }
 
 BIYOS_status BIYOS_getoptver(BIYOS_env *env,

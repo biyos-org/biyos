@@ -3,6 +3,7 @@
 #include "core/env/env.hpp"
 #include "core/env/version.hpp"
 #include "core/options/options.hpp"
+#include "core/options/table.hpp"
 #include "core/timing/clock.hpp"
 #include "handles.hpp"
 
@@ -10,6 +11,7 @@
 
 #include <array>
 #include <cstddef>
+#include <initializer_list>
 #include <memory>
 #include <string>
 #include <string_view>
@@ -19,8 +21,10 @@ using biyos::FakeClock;
 using biyos::FlagPart;
 using biyos::FlagsRule;
 using biyos::Option;
+using biyos::option_table;
 using biyos::OptionSpec;
 using biyos::PartDefault;
+using biyos::row_of;
 using biyos::Scope;
 using biyos::Version;
 using biyos::test::last_message;
@@ -252,6 +256,67 @@ TEST(CApiTest, OptionKinds)
         EXPECT_EQ(BIYOS_getoptknd(env.get(), ids[i], &kind), BIYOS_OK);
         EXPECT_EQ(kind, kinds[i]) << ids[i];
     }
+}
+
+TEST(CApiTest, OptionCatalog)
+{
+    const Env env;
+    BIYOS_int n = 0;
+    ASSERT_EQ(BIYOS_getnopt(env.get(), &n), BIYOS_OK);
+    EXPECT_EQ(static_cast<std::size_t>(n), option_table().size());
+    for (BIYOS_int opt = 1; opt <= n; ++opt)
+    {
+        const char *name = nullptr;
+        BIYOS_int id = 0;
+        EXPECT_EQ(BIYOS_getoptname(env.get(), opt, &name), BIYOS_OK);
+        EXPECT_EQ(BIYOS_getoptid(env.get(), name, &id), BIYOS_OK);
+        EXPECT_EQ(id, opt) << name;
+    }
+    const char *doc = nullptr;
+    BIYOS_int scope = 0;
+    EXPECT_EQ(BIYOS_getoptdoc(env.get(), BIYOS_OPT_SEED, &doc), BIYOS_OK);
+    EXPECT_EQ(std::string_view(doc), row_of(option_table(), Option::Seed).doc);
+    EXPECT_EQ(BIYOS_getoptscope(env.get(), BIYOS_OPT_SEED, &scope), BIYOS_OK);
+    EXPECT_EQ(scope, BIYOS_OPTSCOPE_MDL);
+    EXPECT_EQ(BIYOS_getoptscope(env.get(), BIYOS_OPT_THREADS, &scope), BIYOS_OK);
+    EXPECT_EQ(scope, BIYOS_OPTSCOPE_ENV);
+}
+
+TEST(CApiTest, CatalogIds)
+{
+    const Env env;
+    BIYOS_int n = 0;
+    ASSERT_EQ(BIYOS_getnopt(env.get(), &n), BIYOS_OK);
+    for (const BIYOS_int opt : {0, n + 1})
+    {
+        const std::string message = "invalid argument: option " + std::to_string(opt) + ": unknown";
+        const char *text = nullptr;
+        BIYOS_int scope = 0;
+        EXPECT_EQ(BIYOS_getoptname(env.get(), opt, &text), BIYOS_ERR_BADARG);
+        EXPECT_EQ(env.message(), message);
+        EXPECT_EQ(BIYOS_getoptdoc(env.get(), opt, &text), BIYOS_ERR_BADARG);
+        EXPECT_EQ(env.message(), message);
+        EXPECT_EQ(BIYOS_getoptscope(env.get(), opt, &scope), BIYOS_ERR_BADARG);
+        EXPECT_EQ(env.message(), message);
+        EXPECT_EQ(text, nullptr);
+        EXPECT_EQ(scope, 0);
+    }
+}
+
+TEST(CApiTest, CatalogNulls)
+{
+    const Env env;
+    BIYOS_int n = 0;
+    EXPECT_EQ(BIYOS_getnopt(env.get(), nullptr), BIYOS_ERR_BADARG);
+    EXPECT_EQ(env.message(), "invalid argument: argument 'n': is null");
+    EXPECT_EQ(BIYOS_getoptname(env.get(), BIYOS_OPT_SEED, nullptr), BIYOS_ERR_BADARG);
+    EXPECT_EQ(env.message(), "invalid argument: argument 'name': is null");
+    EXPECT_EQ(BIYOS_getoptdoc(env.get(), BIYOS_OPT_SEED, nullptr), BIYOS_ERR_BADARG);
+    EXPECT_EQ(env.message(), "invalid argument: argument 'doc': is null");
+    EXPECT_EQ(BIYOS_getoptscope(env.get(), BIYOS_OPT_SEED, nullptr), BIYOS_ERR_BADARG);
+    EXPECT_EQ(env.message(), "invalid argument: argument 'scope': is null");
+    EXPECT_EQ(BIYOS_getnopt(nullptr, &n), BIYOS_ERR_BADARG);
+    EXPECT_EQ(n, 0);
 }
 
 TEST(CApiTest, OptionVersions)

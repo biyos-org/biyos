@@ -256,6 +256,15 @@ value BIYOS_STOP_KKT Feasibility, stationarity and complementarity at their tole
 value BIYOS_STOP_GAP Feasibility, stationarity, complementarity and the gap on the scale of the data, with the iteration and time limits. On an LP the gap is the distance between the primal and dual objectives. A tolerance not set on the model or its environment defaults to 1e-8 relative with no absolute part: `feastol_abs` is 0, `stattol_abs`, `compltol_abs` and `gaptol_abs` are infinite.
 since 0.1.0
 
+function BIYOS_getnopt
+summary Count the options.
+param env in The environment.
+param n out Receives the number of options. Their ids run from 1 to `*n`.
+return `BIYOS_OK`, with the count in `*n`.
+note With `BIYOS_getoptname`, `BIYOS_getoptdoc`, `BIYOS_getoptknd` and `BIYOS_getoptscope`, it lists every option, so a program needs no copy of the table.
+see BIYOS_getoptname
+since 0.1.0
+
 function BIYOS_getoptid
 summary Find the id of an option by its name.
 param env in The environment.
@@ -266,6 +275,26 @@ error BIYOS_ERR_BADARG No option has that name.
 see BIYOS_getoptknd
 since 0.1.0
 
+function BIYOS_getoptname
+summary Give the name of an option.
+param env in The environment.
+param opt in The id of the option.
+param name out Receives the name, such as `maxtime`.
+return `BIYOS_OK`, with the name in `*name`.
+note The string belongs to the library and stays valid as long as it is loaded.
+see BIYOS_getoptid
+since 0.1.0
+
+function BIYOS_getoptdoc
+summary Give the one-line description of an option.
+param env in The environment.
+param opt in The id of the option.
+param doc out Receives the description, a sentence such as `Wall time limit in seconds.`
+return `BIYOS_OK`, with the description in `*doc`.
+note The string belongs to the library and stays valid as long as it is loaded.
+see BIYOS_getoptname
+since 0.1.0
+
 function BIYOS_getoptknd
 summary Give the kind of an option.
 param env in The environment.
@@ -273,6 +302,15 @@ param opt in The id of the option.
 param knd out Receives the kind, one of the `BIYOS_OPTKND_` values.
 return `BIYOS_OK`, with the kind in `*knd`.
 see BIYOS_getoptid
+since 0.1.0
+
+function BIYOS_getoptscope
+summary Give the scope of an option: whether a model may hold its own value.
+param env in The environment.
+param opt in The id of the option.
+param scope out Receives the scope, one of the `BIYOS_OPTSCOPE_` values.
+return `BIYOS_OK`, with the scope in `*scope`.
+see BIYOS_getmdloptsrc
 since 0.1.0
 
 function BIYOS_getoptver

@@ -203,9 +203,12 @@ struct OptionSpec
 
 using OptionValue = std::variant<bool, int, Real, std::string_view, Masks>;
 
+int n_options();
 Option find_option(std::string_view name);
 Option find_option(int id);
 std::string_view name_of(Option option);
+std::string_view doc_of(Option option);
+Scope scope_of(Option option);
 OptionKind kind_of(Option option);
 Versions versions_of(Option option);
 
