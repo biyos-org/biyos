@@ -1002,6 +1002,13 @@ TEST_F(MultifrontalTest, Registered)
     EXPECT_EQ(factored(*strict, crowded()).claim, Report::Claim::None);
 }
 
+TEST_F(MultifrontalTest, Default)
+{
+    const auto env = linalg_env();
+    const auto solver = env->registry().select<LinearSolver>(Lookup(env->options()));
+    EXPECT_NE(dynamic_cast<Multifrontal *>(solver.get()), nullptr);
+}
+
 TEST_F(MultifrontalTest, Selected)
 {
     const auto env = linalg_env();

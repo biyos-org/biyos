@@ -1,6 +1,6 @@
 # Linear solvers {#sec-solvers}
 
-A solve factors sparse symmetric matrices and solves with the factors. biyos has two built-in linear solvers, `lapack`, the default, and `multifrontal`; the option [`la_ldl`](#opt-la_ldl) picks one or names another. A program brings its own linear solver as a brick: a table of functions registered on an environment under a name.
+A solve factors sparse symmetric matrices and solves with the factors. biyos has two built-in linear solvers, `multifrontal`, the default, and `lapack`, a dense one; the option [`la_ldl`](#opt-la_ldl) picks one or names another. A program brings its own linear solver as a brick: a table of functions registered on an environment under a name.
 
 ## The table {#sec-solvers-table}
 

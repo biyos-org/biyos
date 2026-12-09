@@ -16,7 +16,7 @@ function(biyos_add_bench name)
     add_test(NAME bench.${name} COMMAND linalg ${ARGN})
 endfunction()
 
-biyos_add_bench(lapack grid:6:10)
+biyos_add_bench(lapack la_ldl=lapack grid:6:10)
 biyos_add_bench(native la_ldl=multifrontal grid:6:10)
 biyos_add_bench(blas la_ldl=multifrontal la_kernel=blas cube:4:20)
 biyos_add_bench(threads la_ldl=multifrontal threads=2 cube:4:20)
