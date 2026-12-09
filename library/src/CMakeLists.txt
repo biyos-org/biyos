@@ -179,6 +179,7 @@ add_library(biyos_internal STATIC
     ipm/block/block.cpp
     ipm/block/blocks.cpp
     ipm/block/orthant.cpp
+    ipm/block/response.cpp
     ipm/bricks.cpp
     ipm/correct/correct.cpp
     ipm/correct/fixed.cpp
