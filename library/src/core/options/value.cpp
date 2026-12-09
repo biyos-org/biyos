@@ -20,17 +20,6 @@ namespace biyos
 namespace
 {
 
-template <typename Rule> const Rule &rule_of(const OptionSpec &spec)
-{
-    if (const Rule *rule = std::get_if<Rule>(&spec.rule))
-    {
-        return *rule;
-    }
-    const std::string held(noun(spec));
-    const std::string wanted(noun(Rule{}));
-    throw Error(ErrorKind::InvalidArgument, subject(spec.name), "is " + held + ", not " + wanted);
-}
-
 template <typename Rule, typename T>
 void check_range(const OptionSpec &spec, const Rule &rule, T value)
 {
@@ -72,6 +61,36 @@ void check_value(const OptionSpec &spec, const FlagsRule &rule, const Masks &val
         const std::string reason = "sets " + bits(both) + " both on and off";
         throw Error(ErrorKind::InvalidArgument, subject(spec.name), reason);
     }
+}
+
+bool default_of(const BoolRule &rule)
+{
+    return rule.default_value;
+}
+
+int default_of(const IntRule &rule)
+{
+    return rule.default_value;
+}
+
+Real default_of(const DoubleRule &rule)
+{
+    return rule.default_value;
+}
+
+std::string_view default_of(const StringRule &rule)
+{
+    return rule.default_value;
+}
+
+int default_of(const EnumRule &rule)
+{
+    return rule.default_value;
+}
+
+Masks default_of(const FlagsRule &)
+{
+    return Masks{};
 }
 
 const OptionSpec &settable(std::span<const OptionSpec> table, Option option)
@@ -188,6 +207,12 @@ OptionValue kept(Strings &strings, const OptionValue &value)
         return strings.keep(*text);
     }
     return value;
+}
+
+OptionValue default_of(const OptionSpec &spec)
+{
+    const auto value_of = [](const auto &rule) { return OptionValue(default_of(rule)); };
+    return std::visit(value_of, spec.rule);
 }
 
 bool bool_of(const OptionSpec &spec, const OptionValue &value)

@@ -324,6 +324,74 @@ return `BIYOS_OK`, with the three versions written.
 note Each version is `10000 * major + 100 * minor + patch`, such as 100 for 0.1.0. Minor and patch numbers stay below 100, so versions compare as their numbers do.
 since 0.1.0
 
+function BIYOS_getoptbooldflt
+summary Give the default of a bool option.
+param env in The environment.
+param opt in The id of a bool option.
+param val out Receives 1 for true, 0 for false.
+return `BIYOS_OK`, with the default in `*val`.
+error BIYOS_ERR_BADARG The option is not a bool option.
+note The default is the library's own, the value a fresh environment holds. A value set on `env` does not change it.
+see BIYOS_getenvboolopt
+since 0.1.0
+
+function BIYOS_getoptintdflt
+summary Give the default of an int or enum option.
+param env in The environment.
+param opt in The id of an int or enum option.
+param val out Receives the default. For an enum option, one of its values, such as `BIYOS_CHK_CHEAP`.
+return `BIYOS_OK`, with the default in `*val`.
+error BIYOS_ERR_BADARG The option is neither an int nor an enum option.
+note The default is the library's own, the value a fresh environment holds. A value set on `env` does not change it.
+see BIYOS_getoptintbnd
+since 0.1.0
+
+function BIYOS_getoptdbldflt
+summary Give the default of a double option.
+param env in The environment.
+param opt in The id of a double option.
+param val out Receives the default.
+return `BIYOS_OK`, with the default in `*val`.
+error BIYOS_ERR_BADARG The option is not a double option.
+note The default is the library's own, the value a fresh environment holds. A value set on `env` does not change it.
+see BIYOS_getoptdblbnd
+since 0.1.0
+
+function BIYOS_getoptstrdflt
+summary Give the default of a string option.
+param env in The environment.
+param opt in The id of a string option.
+param val out Receives the default.
+return `BIYOS_OK`, with the default in `*val`.
+error BIYOS_ERR_BADARG The option is not a string option.
+note The default is the library's own, the value a fresh environment holds. A value set on `env` does not change it. The string belongs to the library and stays valid as long as it is loaded.
+see BIYOS_getenvstropt
+since 0.1.0
+
+function BIYOS_getoptintbnd
+summary Give the range an int option accepts.
+param env in The environment.
+param opt in The id of an int option.
+param lb out Receives the smallest value the option accepts.
+param ub out Receives the largest value the option accepts.
+return `BIYOS_OK`, with the range in `*lb` and `*ub`.
+error BIYOS_ERR_BADARG The option is not an int option. An enum option has values rather than a range.
+note `BIYOS_setenvintopt` and `BIYOS_setmdlintopt` refuse a value outside `[*lb, *ub]`.
+see BIYOS_getoptintdflt
+since 0.1.0
+
+function BIYOS_getoptdblbnd
+summary Give the range a double option accepts.
+param env in The environment.
+param opt in The id of a double option.
+param lb out Receives the smallest value the option accepts, or `-BIYOS_INF`.
+param ub out Receives the largest value the option accepts, or `BIYOS_INF`.
+return `BIYOS_OK`, with the range in `*lb` and `*ub`.
+error BIYOS_ERR_BADARG The option is not a double option.
+note `BIYOS_setenvdblopt` and `BIYOS_setmdldblopt` refuse a value outside `[*lb, *ub]` and NaN.
+see BIYOS_getoptdbldflt
+since 0.1.0
+
 function BIYOS_setenvboolopt
 summary Set a bool option.
 param env in The environment.

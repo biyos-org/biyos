@@ -11,9 +11,16 @@
 #include <optional>
 #include <string_view>
 
+using biyos::bool_default;
 using biyos::doc_of;
+using biyos::double_default;
+using biyos::double_rule;
+using biyos::DoubleRule;
 using biyos::Env;
 using biyos::find_option;
+using biyos::int_default;
+using biyos::int_rule;
+using biyos::IntRule;
 using biyos::kind_of;
 using biyos::Masks;
 using biyos::n_options;
@@ -27,6 +34,7 @@ using biyos::Scope;
 using biyos::scope_of;
 using biyos::Session;
 using biyos::Settings;
+using biyos::string_default;
 using biyos::Version;
 using biyos::Versions;
 using biyos::versions_of;
@@ -90,6 +98,48 @@ void option_versions(Env &,
     *since = number_of(versions.since);
     *deprecated = optional_number(versions.deprecated);
     *retired = optional_number(versions.retired);
+}
+
+void default_bool(Env &, BIYOS_int option, BIYOS_int *value)
+{
+    const bool found = bool_default(find_option(option));
+    *require(value, "val") = found ? 1 : 0;
+}
+
+void default_int(Env &, BIYOS_int option, BIYOS_int *value)
+{
+    const BIYOS_int found = int_default(find_option(option));
+    *require(value, "val") = found;
+}
+
+void default_double(Env &, BIYOS_int option, BIYOS_real *value)
+{
+    const BIYOS_real found = double_default(find_option(option));
+    *require(value, "val") = found;
+}
+
+void default_string(Env &, BIYOS_int option, const char **value)
+{
+    const char *found = string_default(find_option(option)).data();
+    *require(value, "val") = found;
+}
+
+void int_bounds(Env &, BIYOS_int option, BIYOS_int *lower, BIYOS_int *upper)
+{
+    const IntRule &rule = int_rule(find_option(option));
+    require(lower, "lb");
+    require(upper, "ub");
+    *lower = rule.lower;
+    *upper = rule.upper;
+}
+
+void double_bounds(Env &, BIYOS_int option, BIYOS_real *lower, BIYOS_real *upper)
+{
+    const DoubleRule &rule = double_rule(find_option(option));
+    require(lower, "lb");
+    require(upper, "ub");
+    *lower = rule.lower;
+    *upper = rule.upper;
 }
 
 void set_bool(Env &env, BIYOS_int option, BIYOS_int value)
@@ -282,6 +332,36 @@ BIYOS_status BIYOS_getoptver(BIYOS_env *env,
                              BIYOS_int *retired)
 {
     return guarded<option_versions>(env, opt, since, deprecated, retired);
+}
+
+BIYOS_status BIYOS_getoptbooldflt(BIYOS_env *env, BIYOS_int opt, BIYOS_int *val)
+{
+    return guarded<default_bool>(env, opt, val);
+}
+
+BIYOS_status BIYOS_getoptintdflt(BIYOS_env *env, BIYOS_int opt, BIYOS_int *val)
+{
+    return guarded<default_int>(env, opt, val);
+}
+
+BIYOS_status BIYOS_getoptdbldflt(BIYOS_env *env, BIYOS_int opt, BIYOS_real *val)
+{
+    return guarded<default_double>(env, opt, val);
+}
+
+BIYOS_status BIYOS_getoptstrdflt(BIYOS_env *env, BIYOS_int opt, const char **val)
+{
+    return guarded<default_string>(env, opt, val);
+}
+
+BIYOS_status BIYOS_getoptintbnd(BIYOS_env *env, BIYOS_int opt, BIYOS_int *lb, BIYOS_int *ub)
+{
+    return guarded<int_bounds>(env, opt, lb, ub);
+}
+
+BIYOS_status BIYOS_getoptdblbnd(BIYOS_env *env, BIYOS_int opt, BIYOS_real *lb, BIYOS_real *ub)
+{
+    return guarded<double_bounds>(env, opt, lb, ub);
 }
 
 BIYOS_status BIYOS_setenvboolopt(BIYOS_env *env, BIYOS_int opt, BIYOS_int val)

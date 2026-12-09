@@ -9,7 +9,8 @@ from biyos._convert.numbers import Real, c_integer, c_mask, c_real
 from biyos._convert.text import encoded
 from biyos._env.options import ENUMS, Masks
 
-Value = bool | int | Real | str | Masks
+Scalar = bool | int | Real | str
+Value = Scalar | Masks
 
 
 def _rejected(name: str, noun: str, value: object) -> TypeError:
@@ -57,7 +58,7 @@ _CONVERTERS: dict[int, Callable[..., object]] = {
     _capi.OPTKND_ENUM: _int,
 }
 
-_READERS: dict[int, tuple[type, Callable[..., Value]]] = {
+_READERS: dict[int, tuple[type, Callable[..., Scalar]]] = {
     _capi.OPTKND_BOOL: (c_integer, bool),
     _capi.OPTKND_INT: (c_integer, int),
     _capi.OPTKND_DBL: (c_real, float),
@@ -79,11 +80,15 @@ def slots(kind: int) -> tuple[Any, ...]:
     return (slot(),)
 
 
-def value(name: str, kind: int, found: tuple[Any, ...]) -> Value:
-    if kind == _capi.OPTKND_FLG:
-        on, off = found
-        return Masks(on.value, off.value)
+def scalar(name: str, kind: int, found: tuple[Any, ...]) -> Scalar:
     if kind == _capi.OPTKND_ENUM:
         return ENUMS[name](found[0].value)
     _, convert = _READERS[kind]
     return convert(found[0].value)
+
+
+def value(name: str, kind: int, found: tuple[Any, ...]) -> Value:
+    if kind == _capi.OPTKND_FLG:
+        on, off = found
+        return Masks(on.value, off.value)
+    return scalar(name, kind, found)
