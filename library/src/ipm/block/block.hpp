@@ -85,6 +85,9 @@ class Block
                        Real deviation,
                        std::span<Real> w) const noexcept = 0;
 
+  protected:
+    std::span<Real> offsets() noexcept;
+
   private:
     Selection selection_;
     linalg::Pattern pattern_;

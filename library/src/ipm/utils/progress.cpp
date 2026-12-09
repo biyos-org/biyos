@@ -28,6 +28,7 @@ void describe(Event &event, const Progress &progress)
                     {"deltac", text_of(progress.deltac)},
                     {"factors", text_of(progress.factors)},
                     {"trials", text_of(progress.trials)},
+                    {"moved", text_of(progress.moved)},
                     {"theta", text_of(progress.theta)},
                     {"accept", std::string(name_of(progress.accept))}};
 }

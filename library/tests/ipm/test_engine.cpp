@@ -42,6 +42,7 @@
 
 #include <gtest/gtest.h>
 
+#include <algorithm>
 #include <bit>
 #include <cmath>
 #include <cstddef>
@@ -70,6 +71,7 @@ using biyos::EventKind;
 using biyos::EventLevel;
 using biyos::Factory;
 using biyos::Index;
+using biyos::kEpsilon;
 using biyos::kInfinity;
 using biyos::Lookup;
 using biyos::Option;
@@ -81,6 +83,7 @@ using biyos::TerminationStatus;
 using biyos::text_of;
 using biyos::Timing;
 using biyos::TimingTree;
+using biyos::Tolerances;
 using biyos::ipm::Accepted;
 using biyos::ipm::all_finite;
 using biyos::ipm::Barrier;
@@ -1040,9 +1043,32 @@ TEST_F(EngineTest, Underflow)
     const Real lower = 1e9;
     Quadratic problem = ray(1e-3, lower);
     const Outcome outcome = solve(problem, {lower + 1.0});
+    expect_local(outcome);
+    EXPECT_TRUE(warnings.empty());
+    EXPECT_TRUE(Tolerances(lookup).satisfies_lower(outcome.iterate.x[0], lower));
+    const auto moved = [](const Event &event) { return field(event, "moved") == "1"; };
+    EXPECT_EQ(std::ranges::count_if(iterations, moved), 1);
+}
+
+TEST_F(EngineTest, Twice)
+{
+    const Real lower = 1e9;
+    Quadratic problem = ray(10.0, lower);
+    const Outcome outcome = solve(problem, {lower + 1.0});
     expect_numeric(outcome);
     ASSERT_EQ(warnings.size(), 1U);
     EXPECT_EQ(warnings[0].text, "the KKT matrix is not finite");
+}
+
+TEST_F(EngineTest, Widen)
+{
+    Quadratic problem = boxed();
+    const Outcome outcome = solve(problem, {0.5, 0.5});
+    const std::span<const TimingTree::Node> nodes = tree.nodes();
+    const auto widen = std::ranges::find(nodes, "widen", &TimingTree::Node::name);
+    ASSERT_NE(widen, nodes.end());
+    EXPECT_EQ(nodes[widen->parent].name, "iteration");
+    EXPECT_EQ(widen->count, outcome.iterations);
 }
 
 TEST_F(EngineTest, Blind)
@@ -1189,6 +1215,7 @@ TEST_F(EngineTest, Events)
                                          "deltac",
                                          "factors",
                                          "trials",
+                                         "moved",
                                          "theta",
                                          "accept"};
     for (std::size_t k = 0; k < iterations.size(); ++k)
@@ -1204,6 +1231,7 @@ TEST_F(EngineTest, Events)
         EXPECT_EQ(field(event, "iter"), text_of(biyos::to_index(k)));
         EXPECT_EQ(field(event, "trials"), k == 0 ? "0" : "1");
         EXPECT_EQ(field(event, "factors"), k == 0 ? "0" : "1");
+        EXPECT_EQ(field(event, "moved"), "0");
         EXPECT_EQ(field(event, "accept") == "none", k == 0);
     }
     EXPECT_EQ(field(iterations[0], "obj"), text_of(2.0));
@@ -1380,6 +1408,17 @@ TEST_F(EngineTest, TinyCompltol)
     options.set_double(Option::ComplAbs, 1e-20);
     Quadratic problem = ray(1.0);
     expect_local(solve(problem, {1.0}));
+}
+
+TEST_F(EngineTest, Unmoved)
+{
+    options.set_double(Option::ComplAbs, 1e-20);
+    Quadratic problem = ray(1.0);
+    const Outcome outcome = solve(problem, {1.0});
+    expect_local(outcome);
+    EXPECT_LT(outcome.iterate.x[0], kEpsilon);
+    const auto moved = [](const Event &event) { return field(event, "moved") != "0"; };
+    EXPECT_EQ(std::ranges::count_if(iterations, moved), 0);
 }
 
 TEST_F(EngineTest, ZeroCompltol)

@@ -40,6 +40,8 @@ class Tolerances
     static Real scale_of(Real bound) noexcept;
     static Real barrier_floor(Real threshold) noexcept;
     static Real step_floor(Real shortest, Real longest) noexcept;
+    static Real gap_floor(Real mu) noexcept;
+    static Real bound_move(Real bound) noexcept;
     static Real pivot_floor(Real small, Real largest) noexcept;
     bool is_integral(Real x) const noexcept;
     Band stationarity() const noexcept;

@@ -42,9 +42,10 @@ class Blocks
               std::span<const Real> w,
               Real mu,
               std::span<Real> out) const noexcept;
+    Index widen(std::span<const Real> u, Real floor) noexcept;
 
   private:
-    const Orthant *orthant_;
+    Orthant *orthant_;
     std::vector<std::unique_ptr<Block>> blocks_;
     std::vector<Index> starts_;
 };

@@ -1,6 +1,7 @@
 #include "core/env/env.hpp"
 #include "core/numbers.hpp"
 #include "core/numeric/limits.hpp"
+#include "core/numeric/tolerances.hpp"
 #include "core/options/lookup.hpp"
 #include "core/options/options.hpp"
 #include "core/timing/timer.hpp"
@@ -32,6 +33,7 @@ using biyos::Options;
 using biyos::Real;
 using biyos::Timing;
 using biyos::TimingTree;
+using biyos::Tolerances;
 using biyos::ipm::Blocks;
 using biyos::ipm::Duals;
 using biyos::ipm::Form;
@@ -44,6 +46,8 @@ using biyos::test::Quadratic;
 using biyos::test::Row;
 
 using Reals = std::vector<Real>;
+
+constexpr Real kFloor = 1e-20;
 
 Quadratic mixed()
 {
@@ -133,6 +137,26 @@ TEST_F(OrthantTest, Gaps)
     orthant.gaps(u, w, 0.5, out);
     EXPECT_EQ(out, (Reals{0.5, 0.0, 11.5, -0.5}));
     EXPECT_EQ(orthant.complementarity(u, w), 13.5);
+}
+
+TEST_F(OrthantTest, Widen)
+{
+    const Reals before = orthant.selection().offsets;
+    EXPECT_EQ(orthant.widen(Reals{0.0, kFloor, 0.5 * kFloor, 1.0}, kFloor), 2);
+    const Reals &after = orthant.selection().offsets;
+    EXPECT_EQ(after[0], before[0] - Tolerances::bound_move(before[0]));
+    EXPECT_EQ(after[1], before[1]);
+    EXPECT_EQ(after[2], before[2] + Tolerances::bound_move(before[2]));
+    EXPECT_EQ(after[3], before[3]);
+}
+
+TEST_F(OrthantTest, Once)
+{
+    const Reals gaps{0.0, 0.0, 0.0, 0.0};
+    EXPECT_EQ(orthant.widen(gaps, kFloor), 4);
+    const Reals moved = orthant.selection().offsets;
+    EXPECT_EQ(orthant.widen(gaps, kFloor), 0);
+    EXPECT_EQ(orthant.selection().offsets, moved);
 }
 
 TEST_F(OrthantTest, Centrality)

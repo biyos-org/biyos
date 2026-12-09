@@ -107,6 +107,7 @@ class Engine
     void target();
     void follow(Shift shift);
     bool take_step();
+    void widen();
     void fail(const std::string &text);
     Outcome outcome(Index iterations);
 
@@ -336,6 +337,7 @@ bool Engine::take_step()
     }
     const Iterate &along = accepted->along_correction ? line_.correction() : direction_;
     move(iterate_, along, accepted->lengths.primal, accepted->lengths.dual);
+    widen();
     roles_.step->reset(iterate_, progress_.mu, timing_);
     form_.evaluate(iterate_.x, values_, timing_);
     progress_.step = accepted->lengths.primal;
@@ -343,6 +345,13 @@ bool Engine::take_step()
     progress_.trials = accepted->trials;
     progress_.accept = accepted->kind;
     return true;
+}
+
+void Engine::widen()
+{
+    const Timer timer(timing_.stream, timing_.tree, "ipm", "widen");
+    blocks_.select(iterate_.x, iterate_.s, u_);
+    progress_.moved = blocks_.widen(u_, Tolerances::gap_floor(progress_.mu));
 }
 
 void Engine::fail(const std::string &text)
