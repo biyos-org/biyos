@@ -10,9 +10,6 @@ class Monotone final : public Barrier
 {
   public:
     static constexpr Real kStart = 0.1;
-    static constexpr Real kLinear = 0.2;
-    static constexpr Real kPower = 1.5;
-    static constexpr Real kAccuracy = 10.0;
 
     Real start() const noexcept override;
 

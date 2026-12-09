@@ -2,12 +2,15 @@
 
 #include "core/numbers.hpp"
 #include "core/numeric/identical.hpp"
+#include "core/numeric/tolerances.hpp"
 #include "core/timing/timer.hpp"
 #include "ipm/block/blocks.hpp"
 #include "ipm/utils/prepared.hpp"
 #include "linalg/vector/norm.hpp"
 
+#include <algorithm>
 #include <array>
+#include <cmath>
 
 namespace biyos::ipm
 {
@@ -24,6 +27,11 @@ namespace
 Shift shift_of(Real mu, Real next) noexcept
 {
     return {.mu = next, .changed = !identical(mu, next)};
+}
+
+Real decreased(Real mu, Real lowest) noexcept
+{
+    return (std::max)(lowest, (std::min)(Barrier::kLinear * mu, std::pow(mu, Barrier::kPower)));
 }
 
 }
@@ -62,6 +70,18 @@ Real Barrier::error_of(const Subproblem &subproblem, Real mu) noexcept
     blocks_->gaps(subproblem.u, subproblem.w, mu, scratch_);
     const Real complementarity = linalg::infinity_norm(scratch_) / subproblem.scale;
     return linalg::infinity_norm(std::array{subproblem.infeasibility, complementarity});
+}
+
+Real Barrier::decrease(Real mu, const Subproblem &subproblem) noexcept
+{
+    const Real lowest = Tolerances::barrier_floor(subproblem.threshold);
+    Real next = decreased(mu, lowest);
+    while (next < mu && error_of(subproblem, mu) <= kAccuracy * mu)
+    {
+        mu = next;
+        next = decreased(mu, lowest);
+    }
+    return mu;
 }
 
 }

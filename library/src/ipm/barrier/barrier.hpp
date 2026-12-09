@@ -47,6 +47,9 @@ class Barrier : public Brick
   public:
     static constexpr std::string_view kRole = "barrier";
     static constexpr Option kOption = Option::IpmBarrier;
+    static constexpr Real kLinear = 0.2;
+    static constexpr Real kPower = 1.5;
+    static constexpr Real kAccuracy = 10.0;
 
     void prepare(const Blocks &blocks);
     virtual Real start() const noexcept = 0;
@@ -56,6 +59,7 @@ class Barrier : public Brick
 
   protected:
     Real error_of(const Subproblem &subproblem, Real mu) noexcept;
+    Real decrease(Real mu, const Subproblem &subproblem) noexcept;
 
   private:
     virtual Real do_update(Real mu, const Subproblem &subproblem, Probe &probe) = 0;

@@ -163,7 +163,7 @@ TEST_F(BarrierTest, Sequence)
     EXPECT_EQ(mu, sequence[0]);
     for (std::size_t k = 1; k < sequence.size(); ++k)
     {
-        mu = updated(mu, Monotone::kAccuracy * mu);
+        mu = updated(mu, Barrier::kAccuracy * mu);
         EXPECT_DOUBLE_EQ(mu, sequence[k]) << "update " << k;
     }
 }
@@ -221,7 +221,7 @@ TEST_F(BarrierTest, Error)
 TEST_F(BarrierTest, Gap)
 {
     w = {1.05};
-    EXPECT_DOUBLE_EQ(updated(0.1, 0.0), Monotone::kLinear * 0.1);
+    EXPECT_DOUBLE_EQ(updated(0.1, 0.0), Barrier::kLinear * 0.1);
 }
 
 TEST_F(BarrierTest, Block)
@@ -258,13 +258,13 @@ TEST_F(BarrierTest, Unprepared)
 
 TEST_F(BarrierTest, Events)
 {
-    const Shift decreased = shifted(0.1, Monotone::kAccuracy * 0.1);
+    const Shift decreased = shifted(0.1, Barrier::kAccuracy * 0.1);
     EXPECT_DOUBLE_EQ(decreased.mu, 0.02);
     EXPECT_TRUE(decreased.changed);
     expect_kept(shifted(0.1, 1.0 + 1e-12), 0.1);
     expect_kept(barrier.accepted(0.02), 0.02);
     expect_kept(barrier.restored(0.02), 0.02);
-    EXPECT_DOUBLE_EQ(updated(0.02, Monotone::kAccuracy * 0.02), 0.002828427124746191);
+    EXPECT_DOUBLE_EQ(updated(0.02, Barrier::kAccuracy * 0.02), 0.002828427124746191);
     EXPECT_EQ(probe.calls(), 0);
 }
 
