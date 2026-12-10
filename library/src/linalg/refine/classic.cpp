@@ -2,9 +2,9 @@
 
 #include "core/numbers.hpp"
 #include "core/timing/timer.hpp"
-#include "linalg/factor/factor.hpp"
 #include "linalg/refine/refine.hpp"
 #include "linalg/residual/backward.hpp"
+#include "linalg/residual/inverse.hpp"
 #include "linalg/residual/operator.hpp"
 #include "linalg/residual/residual.hpp"
 
@@ -20,7 +20,7 @@ void Classic::reserve(Index size)
 }
 
 Refinement Classic::do_refine(const Operator &a,
-                              LinearSolver &solver,
+                              const Inverse &inverse,
                               std::span<const Real> b,
                               std::span<Real> x,
                               const Settings &settings,
@@ -40,7 +40,7 @@ Refinement Classic::do_refine(const Operator &a,
             return result;
         }
         std::ranges::copy(x, previous_.begin());
-        residual.correct(solver, x, timing);
+        residual.correct(inverse, x, timing);
         const Backward next = residual.measure(a, b, x);
         const Real now = result.backward.worst();
         if (!(next.worst() < now))

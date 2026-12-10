@@ -5,8 +5,8 @@
 #include "core/numeric/finite.hpp"
 #include "core/text/text.hpp"
 #include "core/timing/timer.hpp"
-#include "linalg/factor/factor.hpp"
 #include "linalg/residual/backward.hpp"
+#include "linalg/residual/inverse.hpp"
 #include "linalg/residual/operator.hpp"
 #include "linalg/sparse/block.hpp"
 
@@ -75,9 +75,9 @@ Backward Residual::measure(const Operator &a, std::span<const Real> b, std::span
     });
 }
 
-void Residual::correct(LinearSolver &solver, std::span<Real> x, Timing timing)
+void Residual::correct(const Inverse &inverse, std::span<Real> x, Timing timing)
 {
-    solver.solve(Part::All, residual_, timing);
+    inverse.solve(residual_, timing);
     const std::span<const Real> r = residual_.column(0);
     for (std::size_t i = 0; i < x.size(); ++i)
     {

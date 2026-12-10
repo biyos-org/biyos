@@ -9,6 +9,7 @@
 #include "environment.hpp"
 #include "linalg/factor/factor.hpp"
 #include "linalg/residual/backward.hpp"
+#include "linalg/residual/inverse.hpp"
 #include "linalg/residual/operator.hpp"
 #include "linalg/residual/symmetric.hpp"
 #include "linalg/sparse/block.hpp"
@@ -31,6 +32,7 @@ using biyos::Timing;
 using biyos::TimingTree;
 using biyos::linalg::Backward;
 using biyos::linalg::Block;
+using biyos::linalg::Inverse;
 using biyos::linalg::LinearSolver;
 using biyos::linalg::Matrix;
 using biyos::linalg::Operator;
@@ -121,7 +123,7 @@ TEST_F(ResidualTest, Correct)
     Residual residual(2);
     residual.weigh(a_);
     residual.measure(a_, b_, x_);
-    residual.correct(*solver, x_, timing_);
+    residual.correct(Inverse(*solver), x_, timing_);
     const std::vector<Real> expected{1.0 + step.at(0, 0), 2.0 + step.at(1, 0)};
     EXPECT_TRUE(std::ranges::equal(x_, expected, identical));
 }

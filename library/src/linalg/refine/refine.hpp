@@ -5,8 +5,8 @@
 #include "core/options/lookup.hpp"
 #include "core/options/options.hpp"
 #include "core/timing/timer.hpp"
-#include "linalg/factor/factor.hpp"
 #include "linalg/residual/backward.hpp"
+#include "linalg/residual/inverse.hpp"
 #include "linalg/residual/operator.hpp"
 #include "linalg/residual/residual.hpp"
 #include "linalg/sparse/block.hpp"
@@ -47,27 +47,27 @@ class Refining : public Brick
 
     void prepare(Index size, Index columns);
 
-    template <linear_operator A>
+    template <linear_operator A, typename S>
     std::span<const Refinement> refine(const A &a,
-                                       LinearSolver &solver,
+                                       S &solver,
                                        const Block &b,
                                        Block &x,
                                        const Settings &settings,
                                        Timing timing)
     {
-        return run(Operator(a), solver, b, x, settings, timing);
+        return run(Operator(a), Inverse(solver), b, x, settings, timing);
     }
 
   private:
     std::span<const Refinement> run(const Operator &a,
-                                    LinearSolver &solver,
+                                    const Inverse &inverse,
                                     const Block &b,
                                     Block &x,
                                     const Settings &settings,
                                     Timing timing);
     virtual void reserve(Index size) = 0;
     virtual Refinement do_refine(const Operator &a,
-                                 LinearSolver &solver,
+                                 const Inverse &inverse,
                                  std::span<const Real> b,
                                  std::span<Real> x,
                                  const Settings &settings,

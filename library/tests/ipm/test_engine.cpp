@@ -32,6 +32,7 @@
 #include "linalg/dense/tile.hpp"
 #include "linalg/factor/factor.hpp"
 #include "linalg/refine/refine.hpp"
+#include "linalg/residual/inverse.hpp"
 #include "linalg/residual/operator.hpp"
 #include "linalg/residual/residual.hpp"
 #include "linalg/sparse/block.hpp"
@@ -115,6 +116,7 @@ using biyos::linalg::Block;
 using biyos::linalg::Columns;
 using biyos::linalg::Hints;
 using biyos::linalg::Inertia;
+using biyos::linalg::Inverse;
 using biyos::linalg::LinearSolver;
 using biyos::linalg::Operator;
 using biyos::linalg::Part;
@@ -556,7 +558,7 @@ class Poisoned final : public Refining
   private:
     void reserve(Index) override {}
     Refinement do_refine(const Operator &,
-                         LinearSolver &,
+                         const Inverse &,
                          std::span<const Real>,
                          std::span<Real> x,
                          const Settings &,
