@@ -101,7 +101,7 @@ void print_terms(std::ostream &output, std::span<const LinearTerm> terms)
 Plan::Plan(const Model &model)
     : model_(model), records_(records_of(model)), usage_(model, records_.rows),
       columns_(columns_of(model, usage_)), entries_(model, usage_, columns_.position),
-      defined_(model, usage_)
+      defined_(model, usage_, n_rows())
 {
 }
 
@@ -149,14 +149,6 @@ void Plan::report(Stream stream, const std::string &file) const
 
 void Plan::print_header(std::ostream &output) const
 {
-    Index ranges = 0;
-    Index equations = 0;
-    for (const Constraint &constraint : model_.constraints(0, model_.n_constraints()))
-    {
-        const Bound bound = bound_of(constraint.lower, constraint.upper);
-        ranges += bound == Bound::Range ? 1 : 0;
-        equations += bound == Bound::Equal ? 1 : 0;
-    }
     Offset jacobian = 0;
     for (Index m = 0; m < n_rows(); ++m)
     {
@@ -175,7 +167,7 @@ void Plan::print_header(std::ostream &output) const
         output << ' ' << option;
     }
     output << '\n';
-    print_row(output, {model_.n_variables(), n_rows(), model_.n_objectives(), ranges, equations});
+    print_sizes(output);
     print_nonlinear(output);
     print_row(output, {0, 0});
     print_row(output, {counts.in_constraints, counts.in_objectives, counts.in_both});
@@ -189,6 +181,32 @@ void Plan::print_header(std::ostream &output) const
     print_row(output, {jacobian, gradient});
     print_row(output, {0, 0});
     print_row(output, {defined[0], defined[1], defined[2], defined[3], defined[4]});
+}
+
+void Plan::print_sizes(std::ostream &output) const
+{
+    Index ranges = 0;
+    Index equations = 0;
+    for (Index m = 0; m < n_rows(); ++m)
+    {
+        const Row &row = records_.rows[to_size(m)];
+        if (row.family == Family::Constraint)
+        {
+            const Constraint &constraint = model_.constraint(row.record);
+            const Bound bound = bound_of(constraint.lower, constraint.upper);
+            ranges += bound == Bound::Range ? 1 : 0;
+            equations += bound == Bound::Equal ? 1 : 0;
+        }
+    }
+    const Index variables = model_.n_variables();
+    const Index objectives = model_.n_objectives();
+    const Index logical = records_.logical_rows;
+    if (logical == 0)
+    {
+        print_row(output, {variables, n_rows(), objectives, ranges, equations});
+        return;
+    }
+    print_row(output, {variables, n_rows(), objectives, ranges, equations, logical});
 }
 
 void Plan::print_nonlinear(std::ostream &output) const
@@ -234,16 +252,21 @@ void Plan::print_records(std::ostream &output, Printer &printer) const
         output << 'O' << q << ' ' << sense << '\n';
         printer.print_top(objective.function);
     }
+    for (Index k = 0; k < records_.logical_rows; ++k)
+    {
+        output << 'L' << k << '\n';
+        printer.print_top(function_of(n_rows() + k));
+    }
 }
 
 void Plan::print_ranges(std::ostream &output) const
 {
-    if (records_.rows.empty())
+    if (n_rows() == 0)
     {
         return;
     }
     output << "r\n";
-    for (const Row &row : records_.rows)
+    for (const Row &row : std::span(records_.rows).first(to_size(n_rows())))
     {
         if (row.family == Family::Complement)
         {
@@ -328,7 +351,7 @@ Index Plan::function_of(Index row) const noexcept
 
 Index Plan::n_rows() const noexcept
 {
-    return to_index(records_.rows.size());
+    return to_index(records_.rows.size()) - records_.logical_rows;
 }
 
 }

@@ -27,13 +27,13 @@ Key key_of(const Definition &definition) noexcept
     return {definition.scope, definition.record};
 }
 
-Definition definition_of(Offset node, const Reach &reach) noexcept
+Definition definition_of(Offset node, const Reach &reach, Index algebraic) noexcept
 {
     if (reach.constraint != kNobody && reach.objective != kNobody)
     {
         return {.node = node, .scope = Scope::Both, .record = 0};
     }
-    if (reach.constraint == kSeveral)
+    if (reach.constraint == kSeveral || reach.constraint >= algebraic)
     {
         return {.node = node, .scope = Scope::Constraints, .record = 0};
     }
@@ -112,7 +112,7 @@ Index lead_of(const Graph &graph, Offset node) noexcept
     return lead == children.size() || body ? to_index(lead) : 0;
 }
 
-Defined::Defined(const Model &model, const Usage &usage)
+Defined::Defined(const Model &model, const Usage &usage, Index algebraic)
     : constraints_(model.n_constraints() + model.n_complements()),
       indices_(to_size(model.graph().size()), kNobody)
 {
@@ -123,7 +123,7 @@ Defined::Defined(const Model &model, const Usage &usage)
         const bool wanted = usage.shared(node) || marks[to_size(node)] || spread(graph, node);
         if (usage.used(node) && graph.op(node) != Operator::Variable && wanted)
         {
-            definitions_.push_back(definition_of(node, usage.node_reach(node)));
+            definitions_.push_back(definition_of(node, usage.node_reach(node), algebraic));
         }
     }
     std::ranges::stable_sort(definitions_, {}, key_of);

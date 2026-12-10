@@ -129,6 +129,7 @@ add_library(biyos_internal STATIC
     io/mps/readers/vectors.cpp
     io/mps/sections.cpp
     io/nl/header.cpp
+    io/nl/logical.cpp
     io/nl/nl.cpp
     io/nl/operators.cpp
     io/nl/reader/bodies.cpp
