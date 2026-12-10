@@ -45,12 +45,6 @@ struct Context
     Timing timing;
 };
 
-struct Verified
-{
-    Report report;
-    Real objective;
-};
-
 ResultStatus status_of(Verdict verdict) noexcept
 {
     switch (verdict)
@@ -80,16 +74,16 @@ ResultStatus dual_of(const Report &report)
     return ResultStatus::Unknown;
 }
 
-Result result_of(Point point, const Verified &verified, const Report &engine)
+Result result_of(Point point, Real objective, const Report &verified, const Report &engine)
 {
-    Report report = stopping::merged(verified.report, engine);
+    Report report = stopping::merged(verified, engine);
     const ResultStatus primal = status_of(check_of(report, stopping::kFeasibility).verdict);
     const ResultStatus dual = dual_of(report);
     return {.termination = report.status,
             .primal = primal,
             .dual = dual,
             .claim = report.claim,
-            .objective = verified.objective,
+            .objective = objective,
             .point = std::move(point),
             .report = std::move(report)};
 }
@@ -130,12 +124,18 @@ Point recover(const ipm::Form &form,
     return nlp::point_of(form, problem, iterate);
 }
 
-Verified verify(nlp::Problem &problem, const Point &point, const Context &context)
+Report verify(nlp::Problem &problem, const Point &point, const Context &context)
 {
     const Timer timer(context.timing.stream, context.timing.tree, kSolver, "verify");
     stopping::Policy policy(context.registry, context.lookup, context.preset);
-    return {.report = nlp::verify(problem, point, policy, context.timing),
-            .objective = problem.sense() * problem.objective(point.x)};
+    return nlp::verify(problem, point, policy, context.timing);
+}
+
+Real settle(const ipm::Form &form, nlp::Problem &problem, Point &point, Timing timing)
+{
+    const Timer timer(timing.stream, timing.tree, kSolver, "settle");
+    nlp::clamp_into(form.original().variables.box, point.x);
+    return problem.sense() * problem.objective(point.x);
 }
 
 }
@@ -162,8 +162,9 @@ Result solve(Session &session, std::span<const Real> start)
     const ipm::Outcome outcome =
         ipm::solve(form, start, env.registry(), lookup, preset, deadline, timing);
     Point point = recover(form, problem, outcome.iterate, timing);
-    const Verified verified = verify(problem, point, {env.registry(), lookup, preset, timing});
-    return result_of(std::move(point), verified, outcome.report);
+    const Report verified = verify(problem, point, {env.registry(), lookup, preset, timing});
+    const Real objective = settle(form, problem, point, timing);
+    return result_of(std::move(point), objective, verified, outcome.report);
 }
 
 }

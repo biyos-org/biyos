@@ -117,4 +117,19 @@ Model spread(Index count)
     return model;
 }
 
+Model tied(Real upper)
+{
+    Model model;
+    model.add_variables(std::array{continuous(0.0, upper), continuous(-kInfinity, kInfinity)});
+    model.add_functions(std::array{0.0, 0.0},
+                        std::array<Offset, 3>{0, 2, 4},
+                        {{.variable = 0, .coefficient = -2.0},
+                         {.variable = 1, .coefficient = 1.0},
+                         {.variable = 0, .coefficient = -1.0},
+                         {.variable = 1, .coefficient = 1.0}});
+    model.add_constraints(std::array{Constraint{.function = 1, .lower = 0.0, .upper = kInfinity}});
+    add_objective(model, 0, ObjectiveSense::Minimize);
+    return model;
+}
+
 }

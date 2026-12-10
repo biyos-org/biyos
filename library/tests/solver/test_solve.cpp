@@ -275,6 +275,14 @@ TEST_P(SolveTest, Inside)
     EXPECT_NEAR(result.objective, 1.0, env.options().get_double(Option::GapRel));
 }
 
+TEST_P(SolveTest, Tied)
+{
+    env.options().set_int(Option::Stopping, BIYOS_STOP_KKT);
+    const Result result = solve(biyos::test::tied(1e4));
+    expect_solved(result);
+    EXPECT_LE(result.point.x[0], 1e4);
+}
+
 TEST_P(SolveTest, Auto)
 {
     const Result result = solve(biyos::test::spread(10));
@@ -304,6 +312,7 @@ TEST_P(SolveTest, Spans)
     EXPECT_TRUE(spans.contains("solver/problem"));
     EXPECT_TRUE(spans.contains("solver/point"));
     EXPECT_TRUE(spans.contains("solver/verify"));
+    EXPECT_TRUE(spans.contains("solver/settle"));
 }
 
 INSTANTIATE_TEST_SUITE_P(Solvers,

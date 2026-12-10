@@ -13,5 +13,6 @@ Model exponential();
 Model upper_bound();
 Model infeasible();
 Model spread(Index count);
+Model tied(Real upper);
 
 }
