@@ -63,7 +63,7 @@ class Stopping(IntEnum):
 
 
 class BarrierMode(IntEnum):
-    """The values of the option ``ipm_barrier_mode``, as
+    """The values of the option ``ipm_bar_mode``, as
     ``BIYOS_BARMODE_`` numbers them.
 
     Attributes
@@ -131,5 +131,5 @@ ENUMS: dict[str, type[IntEnum]] = {
     "checking": Checking,
     "fd": Differences,
     "stopping": Stopping,
-    "ipm_barrier_mode": BarrierMode,
+    "ipm_bar_mode": BarrierMode,
 }
