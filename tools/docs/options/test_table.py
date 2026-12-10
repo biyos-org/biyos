@@ -32,7 +32,9 @@ constexpr std::array kTable{
         .id = Option::MaxTime,
         .name = "maxtime",
         .rule = DoubleRule{.default_value = kInfinity, .lower = kTiniest},
-        .doc = "Wall time limit.",
+        .doc =
+            "Wall time "
+            "limit.",
         .versions = {.since = {0, 1, 0}, .deprecated = {0, 2, 0}},
         .replacement = Option::Seed,
     },
@@ -164,6 +166,7 @@ class OptionTableTest(unittest.TestCase):
     def test_texts(self):
         seed, limit, _, _, _ = self.options
         self.assertEqual(seed.doc, "Seed of every random choice.")
+        self.assertEqual(limit.doc, "Wall time limit.")
         self.assertEqual(
             limit.versions, {"since": "0.1.0", "deprecated": "0.2.0"}
         )
