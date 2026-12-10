@@ -48,7 +48,6 @@ Point point_of(const ipm::Form &form, ipm::Problem &problem, const ipm::Iterate 
                 .rows = iterate.lambda,
                 .bounds = {}};
     form.expand(iterate.x, point.x);
-    clamp_into(form.original().variables.box, point.x);
     point.bounds = lagrangian(problem, point.x, point.rows);
     std::vector<Real> x(iterate.x.size(), 0.0);
     std::vector<Real> s(iterate.s.size(), 0.0);
