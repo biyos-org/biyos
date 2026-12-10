@@ -11,6 +11,7 @@
 #include "core/timing/timer.hpp"
 #include "failure.hpp"
 #include "ipm/barrier/barrier.hpp"
+#include "ipm/barrier/centrality.hpp"
 #include "ipm/barrier/monotone.hpp"
 #include "ipm/barrier/probing.hpp"
 #include "ipm/barrier/quality.hpp"
@@ -60,6 +61,7 @@ using biyos::Tolerances;
 using biyos::ipm::Adaptive;
 using biyos::ipm::Barrier;
 using biyos::ipm::Blocks;
+using biyos::ipm::Centrality;
 using biyos::ipm::Form;
 using biyos::ipm::Iterate;
 using biyos::ipm::Lengths;
@@ -409,6 +411,15 @@ class BarrierTest : public testing::Test
                                  Stopping::Kkt,
                                  deadline,
                                  timed);
+    }
+
+    Real sigma_at(Barrier &rule, Real xi)
+    {
+        rule.prepare(plane_blocks);
+        u = {1.0, 1.0};
+        w = {xi / (2.0 - xi), 1.0};
+        phi = 1.0;
+        return rule.update(0.1, subproblem(1.0), probe, timing).mu / plane_blocks.average(u, w);
     }
 
     void add_pair()
@@ -840,6 +851,47 @@ TEST_F(BarrierTest, Range)
     EXPECT_EQ(adaptive.range(1e-12, subproblem(1.0)).lowest, kSettings.highest);
     threshold = 0.0;
     EXPECT_EQ(adaptive.range(1e-3, subproblem(1.0)).lowest, kSettings.lowest);
+}
+
+TEST_F(BarrierTest, CentralityEdge)
+{
+    for (const Real xi : {0.0, 0.02})
+    {
+        Centrality rule(kSettings);
+        EXPECT_DOUBLE_EQ(sigma_at(rule, xi), 0.8);
+        EXPECT_FALSE(rule.clipped());
+        EXPECT_EQ(rule.mode(), Mode::Free);
+    }
+    EXPECT_EQ(probe.calls(), 0);
+}
+
+TEST_F(BarrierTest, CentralityClip)
+{
+    Centrality rule(kSettings);
+    EXPECT_EQ(sigma_at(rule, 1.0), kSettings.lowest);
+    EXPECT_TRUE(rule.clipped());
+    EXPECT_EQ(rule.mode(), Mode::Free);
+    EXPECT_EQ(probe.calls(), 0);
+}
+
+TEST_F(BarrierTest, CentralityRatio)
+{
+    for (const Real ratio : {1.0, 1.5})
+    {
+        Centrality rule(kSettings);
+        EXPECT_NEAR(sigma_at(rule, 0.05 / (0.05 + ratio)), 0.1 * ratio * ratio * ratio, kNear);
+        EXPECT_FALSE(rule.clipped());
+    }
+    EXPECT_EQ(probe.calls(), 0);
+}
+
+TEST_F(BarrierTest, CentralityNan)
+{
+    Centrality rule(kSettings);
+    sigma_at(rule, kNan);
+    EXPECT_EQ(rule.mode(), Mode::Monotone);
+    EXPECT_FALSE(rule.clipped());
+    EXPECT_EQ(probe.calls(), 0);
 }
 
 TEST_F(BarrierTest, QualityScore)
