@@ -24,19 +24,24 @@ struct Entry
 {
     std::string_view name;
     Command command;
+    bool takes_format;
+    bool takes_output;
 };
 
 constexpr std::array kCommands = {
-    Entry{.name = "check", .command = check},
-    Entry{.name = "convert", .command = convert},
-    Entry{.name = "version", .command = version},
+    Entry{.name = "check", .command = check, .takes_format = true, .takes_output = false},
+    Entry{.name = "convert", .command = convert, .takes_format = true, .takes_output = false},
+    Entry{.name = "replay", .command = replay, .takes_format = false, .takes_output = true},
+    Entry{.name = "solve", .command = solve, .takes_format = true, .takes_output = true},
+    Entry{.name = "version", .command = version, .takes_format = false, .takes_output = false},
 };
 
 constexpr const char *kUsage =
-    "usage: biyos [--json] [--level debug|info|warn|err] [--quiet] [--format NAME]"
-    " (check FILE | convert IN OUT | version)";
+    "usage: biyos [--json] [--level debug|info|warn|err] [--quiet] [--format NAME] [-o PATH]"
+    " (check FILE | convert IN OUT | replay REPRO [name=value ...] |"
+    " solve FILE [name=value ...] | version)";
 
-Command command_named(const std::string &name)
+const Entry &entry_named(const std::string &name)
 {
     if (name.empty())
     {
@@ -46,10 +51,23 @@ Command command_named(const std::string &name)
     {
         if (entry.name == name)
         {
-            return entry.command;
+            return entry;
         }
     }
     throw Usage{.problem = "unknown command '" + name + "'"};
+}
+
+void refuse_unused(const Entry &entry, const Arguments &args)
+{
+    const std::string name(entry.name);
+    if (!args.format.empty() && !entry.takes_format)
+    {
+        throw Usage{.problem = name + " takes no --format"};
+    }
+    if (!args.output.empty() && !entry.takes_output)
+    {
+        throw Usage{.problem = name + " takes no -o"};
+    }
 }
 
 void complain(std::string_view text)
@@ -78,7 +96,8 @@ int report(BIYOS_env *env, BIYOS_status status, const Printer &printer)
 
 int run(const Arguments &args)
 {
-    const Command command = command_named(args.command);
+    const Entry &entry = entry_named(args.command);
+    refuse_unused(entry, args);
     Printer printer = printer_for(args.json);
     BIYOS_env *raw_env = nullptr;
     if (BIYOS_newenv(&raw_env) != BIYOS_OK)
@@ -90,7 +109,7 @@ int run(const Arguments &args)
     try
     {
         listen(env.get(), printer, args.level);
-        command(env.get(), args);
+        entry.command(env.get(), args);
     }
     catch (const Failure &failure)
     {

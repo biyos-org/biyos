@@ -14,6 +14,7 @@ struct Arguments
     std::string command;
     std::vector<std::string> operands;
     std::string format;
+    std::string output;
     bool json = false;
     BIYOS_int level = BIYOS_EVTLVL_INFO;
 };

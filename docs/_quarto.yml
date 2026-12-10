@@ -36,7 +36,8 @@ book:
         - guide/errors.qmd
         - guide/threads.qmd
         - guide/solvers.qmd
-        - guide/python.qmd
+        - interfaces/cli.qmd
+        - interfaces/python.qmd
     - part: Reference
       chapters:
         - reference/capi.qmd
