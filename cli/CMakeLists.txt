@@ -29,7 +29,8 @@ add_executable(biyos
     src/commands/version.cpp
     src/events.cpp
     src/formats.cpp
-    src/main.cpp)
+    src/main.cpp
+    src/models.cpp)
 target_include_directories(biyos PRIVATE src)
 target_link_libraries(biyos PRIVATE biyos::biyos)
 set_target_properties(biyos PROPERTIES CXX_STANDARD 20 CXX_STANDARD_REQUIRED ON CXX_EXTENSIONS OFF)
