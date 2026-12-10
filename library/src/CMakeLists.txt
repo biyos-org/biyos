@@ -197,6 +197,8 @@ add_library(biyos_internal STATIC
     ipm/hessian/hessian.cpp
     ipm/kkt/augmented.cpp
     ipm/kkt/kkt.cpp
+    ipm/kkt/normal.cpp
+    ipm/newton/constraints.cpp
     ipm/newton/entries.cpp
     ipm/newton/refiner.cpp
     ipm/newton/scaling.cpp

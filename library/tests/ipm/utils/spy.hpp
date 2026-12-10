@@ -19,6 +19,7 @@ class Spy final : public linalg::LinearSolver
     Capabilities capabilities() const noexcept override { return {}; }
 
     std::vector<std::int8_t> signs;
+    std::vector<Real> values;
 
   private:
     void do_analyse(const linalg::Pattern &,
@@ -28,7 +29,10 @@ class Spy final : public linalg::LinearSolver
     {
         signs.assign(hints.signs.begin(), hints.signs.end());
     }
-    void do_factor(std::span<const Real>, linalg::Report &, Timing) override {}
+    void do_factor(std::span<const Real> matrix, linalg::Report &, Timing) override
+    {
+        values.assign(matrix.begin(), matrix.end());
+    }
     void do_solve(linalg::Part, linalg::Tile<Real>, Timing) override {}
     bool do_improve() override { return false; }
 };
