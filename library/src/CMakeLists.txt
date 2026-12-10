@@ -137,6 +137,7 @@ add_library(biyos_internal STATIC
     io/nl/reader/pieces.cpp
     io/nl/reader/sets.cpp
     io/nl/reader/suffixes.cpp
+    io/nl/sol/codes.cpp
     io/nl/source/binary.cpp
     io/nl/source/bounds.cpp
     io/nl/source/source.cpp
