@@ -101,7 +101,8 @@ Real Barrier::error_of(const Subproblem &subproblem, Real mu) noexcept
 {
     blocks_->gaps(subproblem.u, subproblem.w, mu, scratch_);
     const Real complementarity = linalg::infinity_norm(scratch_) / subproblem.scale;
-    return linalg::infinity_norm(std::array{subproblem.infeasibility, complementarity});
+    return linalg::infinity_norm(
+        std::array{subproblem.stationarity, subproblem.primal, complementarity});
 }
 
 Real Barrier::decrease(Real mu, const Subproblem &subproblem) noexcept
@@ -134,6 +135,13 @@ Mode Adaptive::mode() const noexcept
 bool Adaptive::clipped() const noexcept
 {
     return clipped_;
+}
+
+Adaptive::Range Adaptive::range(Real average, const Subproblem &subproblem) const noexcept
+{
+    const Real floor = Tolerances::barrier_floor(subproblem.threshold) / average;
+    return {.lowest = std::clamp(floor, settings_.lowest, settings_.highest),
+            .highest = settings_.highest};
 }
 
 Real Adaptive::do_update(Real mu, const Subproblem &subproblem, Probe &probe)

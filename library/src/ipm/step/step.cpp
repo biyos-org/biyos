@@ -8,6 +8,7 @@
 #include "ipm/form/iterate.hpp"
 #include "ipm/utils/prepared.hpp"
 
+#include <cstddef>
 #include <span>
 
 namespace biyos::ipm
@@ -30,6 +31,17 @@ Lengths longest(const Blocks &blocks,
         lengths.dual = lesser(lengths.dual, dual);
     }
     return lengths;
+}
+
+void advance(std::span<const Real> from,
+             std::span<const Real> direction,
+             Real length,
+             std::span<Real> to) noexcept
+{
+    for (std::size_t i = 0; i < to.size(); ++i)
+    {
+        to[i] = from[i] + length * direction[i];
+    }
 }
 
 void Step::prepare(const Blocks &blocks)

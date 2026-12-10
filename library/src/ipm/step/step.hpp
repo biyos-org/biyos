@@ -27,6 +27,11 @@ Lengths longest(const Blocks &blocks,
                 std::span<const Real> dw,
                 Real fraction) noexcept;
 
+void advance(std::span<const Real> from,
+             std::span<const Real> direction,
+             Real length,
+             std::span<Real> to) noexcept;
+
 class Step : public Brick
 {
   public:

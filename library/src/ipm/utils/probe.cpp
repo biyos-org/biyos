@@ -8,12 +8,11 @@
 #include "ipm/kkt/kkt.hpp"
 #include "ipm/step/step.hpp"
 #include "ipm/utils/nonfinite.hpp"
+#include "linalg/vector/blend.hpp"
 
 #include <algorithm>
-#include <cstddef>
 #include <initializer_list>
 #include <limits>
-#include <vector>
 
 namespace biyos::ipm
 {
@@ -23,23 +22,12 @@ namespace
 
 constexpr Real kNan = std::numeric_limits<Real>::quiet_NaN();
 
-void blend(const std::vector<Real> &from,
-           const std::vector<Real> &to,
-           Real t,
-           std::vector<Real> &out) noexcept
-{
-    for (std::size_t i = 0; i < out.size(); ++i)
-    {
-        out[i] = from[i] + t * (to[i] - from[i]);
-    }
-}
-
 void blend(const Iterate &from, const Iterate &to, Real t, Iterate &out) noexcept
 {
-    blend(from.x, to.x, t, out.x);
-    blend(from.s, to.s, t, out.s);
-    blend(from.lambda, to.lambda, t, out.lambda);
-    blend(from.w, to.w, t, out.w);
+    linalg::blend(from.x, to.x, t, out.x);
+    linalg::blend(from.s, to.s, t, out.s);
+    linalg::blend(from.lambda, to.lambda, t, out.lambda);
+    linalg::blend(from.w, to.w, t, out.w);
 }
 
 Real unsigned_zero(Real mu) noexcept

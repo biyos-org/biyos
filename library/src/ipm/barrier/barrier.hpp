@@ -20,7 +20,8 @@ struct Subproblem
 {
     std::span<const Real> u;
     std::span<const Real> w;
-    Real infeasibility;
+    Real stationarity;
+    Real primal;
     Real scale;
     Real threshold;
     Real error;
@@ -98,11 +99,20 @@ class Adaptive : public Barrier
         Real fallback;
     };
 
+    struct Range
+    {
+        Real lowest;
+        Real highest;
+    };
+
     explicit Adaptive(const Settings &settings);
 
     Real start() const noexcept override;
     Mode mode() const noexcept override;
     bool clipped() const noexcept override;
+
+  protected:
+    Range range(Real average, const Subproblem &subproblem) const noexcept;
 
   private:
     Real do_update(Real mu, const Subproblem &subproblem, Probe &probe) final;

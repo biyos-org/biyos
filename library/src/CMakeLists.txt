@@ -175,6 +175,7 @@ add_library(biyos_internal STATIC
     ipm/barrier/barrier.cpp
     ipm/barrier/monotone.cpp
     ipm/barrier/probing.cpp
+    ipm/barrier/quality.cpp
     ipm/block/block.cpp
     ipm/block/blocks.cpp
     ipm/block/orthant.cpp
@@ -264,6 +265,7 @@ add_library(biyos_internal STATIC
     linalg/symbolic/stack.cpp
     linalg/symbolic/statistics.cpp
     linalg/symbolic/supernodes.cpp
+    linalg/vector/blend.cpp
     linalg/vector/norm.cpp
     model/compare/compare.cpp
     model/compare/fields.cpp

@@ -309,13 +309,13 @@ void Engine::target()
     const Check &stationarity = measures_.stationarity;
     const Check &complementarity = measures_.complementarity;
     blocks_.select(iterate_.x, iterate_.s, u_);
-    const Subproblem subproblem{
-        .u = u_,
-        .w = iterate_.w,
-        .infeasibility = (std::max)(stationarity.value / stationarity.scale, progress_.primal),
-        .scale = complementarity.scale,
-        .threshold = measures_.barrier,
-        .error = stopping::error_of(measures_)};
+    const Subproblem subproblem{.u = u_,
+                                .w = iterate_.w,
+                                .stationarity = stationarity.value / stationarity.scale,
+                                .primal = progress_.primal,
+                                .scale = complementarity.scale,
+                                .threshold = measures_.barrier,
+                                .error = stopping::error_of(measures_)};
     follow(roles_.barrier->update(progress_.mu, subproblem, probe_, timing_));
     const Real average = blocks_.average(u_, iterate_.w);
     progress_.sigma = average > 0.0 ? progress_.mu / average : 0.0;

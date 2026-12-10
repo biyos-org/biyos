@@ -277,7 +277,8 @@ TEST(AllocationTest, Barrier)
     const std::vector<Real> w(to_size(blocks.size()), 0.011);
     const Subproblem subproblem{.u = u,
                                 .w = w,
-                                .infeasibility = 0.0,
+                                .stationarity = 0.0,
+                                .primal = 0.0,
                                 .scale = 1.0,
                                 .threshold = 1e-6,
                                 .error = 0.0};
@@ -348,4 +349,11 @@ TEST(AllocationTest, Probing)
     Env env;
     biyos::solver::add_bricks(env.registry(), env.pool());
     EXPECT_EQ(solve_allocations(env, 1, "probing"), solve_allocations(env, 4, "probing"));
+}
+
+TEST(AllocationTest, Quality)
+{
+    Env env;
+    biyos::solver::add_bricks(env.registry(), env.pool());
+    EXPECT_EQ(solve_allocations(env, 1, "quality"), solve_allocations(env, 4, "quality"));
 }

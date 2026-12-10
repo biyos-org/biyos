@@ -27,17 +27,22 @@ inline Spans spans(const TimingTree &tree, std::size_t parent)
     return found;
 }
 
-inline std::size_t top(const TimingTree &tree, std::string_view name)
+inline std::size_t child(const TimingTree &tree, std::size_t parent, std::string_view name)
 {
     const std::span<const TimingTree::Node> nodes = tree.nodes();
     for (std::size_t k = 0; k < nodes.size(); ++k)
     {
-        if (nodes[k].parent == TimingTree::kNone && nodes[k].name == name)
+        if (nodes[k].parent == parent && nodes[k].name == name)
         {
             return k;
         }
     }
     return TimingTree::kNone;
+}
+
+inline std::size_t top(const TimingTree &tree, std::string_view name)
+{
+    return child(tree, TimingTree::kNone, name);
 }
 
 }
