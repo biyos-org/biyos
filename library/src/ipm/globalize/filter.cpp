@@ -27,7 +27,6 @@ constexpr Real kArmijo = 1e-4;
 constexpr Real kSafety = 0.05;
 constexpr Real kCeiling = 1e4;
 constexpr Real kFloor = 1e-4;
-constexpr Real kBacktrack = 0.5;
 constexpr Index kCorrections = 4;
 constexpr Real kContraction = 0.25;
 constexpr std::size_t kCorners = 4096;

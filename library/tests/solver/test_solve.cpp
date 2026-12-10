@@ -331,10 +331,14 @@ TEST_P(SolveTest, Spans)
 
 TEST_P(SolveTest, Overflow)
 {
-    env.options().set_string(Option::IpmGlobalize, "filter");
-    const Result result = solve(overflowing(), {kFar});
-    expect_solved(result);
-    EXPECT_NEAR(result.point.x[0], std::log(2.0), kNear);
+    for (const char *globalize : {"filter", "none"})
+    {
+        SCOPED_TRACE(globalize);
+        env.options().set_string(Option::IpmGlobalize, globalize);
+        const Result result = solve(overflowing(), {kFar});
+        expect_solved(result);
+        EXPECT_NEAR(result.point.x[0], std::log(2.0), kNear);
+    }
 }
 
 TEST_P(SolveTest, OverflowStart)

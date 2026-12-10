@@ -9,7 +9,12 @@
 
 #include <gtest/gtest.h>
 
+#include <algorithm>
+#include <cstddef>
+#include <limits>
 #include <optional>
+#include <utility>
+#include <vector>
 
 namespace
 {
@@ -20,6 +25,7 @@ using biyos::TimingTree;
 using biyos::ipm::Acceptance;
 using biyos::ipm::Accepted;
 using biyos::ipm::Corrected;
+using biyos::ipm::Lengths;
 using biyos::ipm::Measures;
 using biyos::ipm::Slope;
 using biyos::ipm::Trial;
@@ -53,13 +59,58 @@ class Untouched final : public Trial
     }
 };
 
+class Listed final : public Trial
+{
+  public:
+    explicit Listed(std::vector<Measures> answers) : answers_(std::move(answers)) {}
+
+    Measures current() override
+    {
+        ADD_FAILURE();
+        return {};
+    }
+    Slope slope() override
+    {
+        ADD_FAILURE();
+        return {};
+    }
+    Measures at(Real alpha) override
+    {
+        alphas.push_back(alpha);
+        return answers_[(std::min)(alphas.size(), answers_.size()) - 1];
+    }
+    Corrected correct(Real, Real) override
+    {
+        ADD_FAILURE();
+        return {};
+    }
+
+    std::vector<Real> alphas;
+
+  private:
+    std::vector<Measures> answers_;
+};
+
+constexpr Real kInf = std::numeric_limits<Real>::infinity();
+constexpr Measures kFinite{.theta = 1.0, .objective = 2.0, .barrier = 3.0};
+constexpr Measures kOverflow{.theta = kInf, .objective = kInf, .barrier = kInf};
+
+std::optional<Accepted> unguarded(Listed &trial, Lengths lengths)
+{
+    Env env;
+    TimingTree tree;
+    Unguarded none;
+    none.prepare({.iterations = 1, .unit = 1.0});
+    return none.accept(trial, lengths, 0.1, {env.stream(), tree});
+}
+
 }
 
 TEST(GlobalizationTest, Unguarded)
 {
     Env env;
     TimingTree tree;
-    Untouched trial;
+    Listed trial({kFinite});
     Unguarded none;
     none.prepare({.iterations = 1, .unit = 1.0});
     const std::optional<Accepted> accepted =
@@ -69,7 +120,55 @@ TEST(GlobalizationTest, Unguarded)
     EXPECT_EQ(accepted->lengths.dual, 0.25);
     EXPECT_EQ(accepted->trials, 1);
     EXPECT_EQ(accepted->kind, Acceptance::None);
+    EXPECT_EQ(trial.alphas, (std::vector<Real>{0.5}));
     EXPECT_EQ(spans(tree, TimingTree::kNone), (Spans{{"globalize", 1}}));
+}
+
+TEST(GlobalizationTest, Backoff)
+{
+    Listed trial({kOverflow, kOverflow, kFinite});
+    const std::optional<Accepted> accepted = unguarded(trial, {.primal = 1.0, .dual = 0.25});
+    ASSERT_TRUE(accepted.has_value());
+    EXPECT_EQ(accepted->lengths.primal, 0.25);
+    EXPECT_EQ(accepted->lengths.dual, 0.25);
+    EXPECT_EQ(accepted->trials, 3);
+    EXPECT_EQ(trial.alphas, (std::vector<Real>{1.0, 0.5, 0.25}));
+}
+
+TEST(GlobalizationTest, Exhausted)
+{
+    Listed trial({kOverflow});
+    EXPECT_FALSE(unguarded(trial, {.primal = 1.0, .dual = 0.25}).has_value());
+    ASSERT_EQ(trial.alphas.size(), std::size_t{std::numeric_limits<Real>::digits});
+    EXPECT_EQ(trial.alphas.back(), std::numeric_limits<Real>::epsilon());
+}
+
+TEST(GlobalizationTest, Barrier)
+{
+    Listed trial({{.theta = 1.0, .objective = 2.0, .barrier = kInf}});
+    const std::optional<Accepted> accepted = unguarded(trial, {.primal = 1.0, .dual = 0.25});
+    ASSERT_TRUE(accepted.has_value());
+    EXPECT_EQ(accepted->lengths.primal, 1.0);
+}
+
+TEST(GlobalizationTest, Values)
+{
+    Listed trial({{.theta = 1.0, .objective = kInf, .barrier = 3.0},
+                  {.theta = kInf, .objective = 2.0, .barrier = 3.0}});
+    const std::optional<Accepted> accepted = unguarded(trial, {.primal = 1.0, .dual = 0.25});
+    ASSERT_TRUE(accepted.has_value());
+    EXPECT_EQ(accepted->lengths.primal, 0.5);
+}
+
+TEST(GlobalizationTest, Standstill)
+{
+    Listed taken({kFinite});
+    const std::optional<Accepted> accepted = unguarded(taken, {.primal = 0.0, .dual = 0.25});
+    ASSERT_TRUE(accepted.has_value());
+    EXPECT_EQ(accepted->lengths.primal, 0.0);
+    Listed refused({kOverflow});
+    EXPECT_FALSE(unguarded(refused, {.primal = 0.0, .dual = 0.25}).has_value());
+    EXPECT_EQ(refused.alphas, (std::vector<Real>{0.0}));
 }
 
 TEST(GlobalizationTest, Unprepared)
