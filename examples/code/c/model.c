@@ -1,3 +1,7 @@
+/* Builds a model with continuous, integer and binary variables, two
+   constraints and two ranked objectives, then reads its quadratic terms.
+   Guide: Building a model. */
+
 #include <biyos/biyos.h>
 #include <stdio.h>
 

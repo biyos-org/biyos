@@ -1,3 +1,7 @@
+"""Prints the library version and the default of an option.
+
+Guide: Getting started."""
+
 import biyos
 
 print("biyos", biyos.version())

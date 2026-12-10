@@ -1,3 +1,7 @@
+/* Writes a diagonal LDL solver as a table of callbacks, runs it on a
+   2x2 matrix, then registers and selects it on an environment.
+   Guide: Linear solvers. */
+
 #include <biyos/biyos.h>
 #include <stdio.h>
 #include <stdlib.h>

@@ -1,3 +1,8 @@
+"""Catches a model error and names who is at fault by its code, then
+shows that a mistyped option keeps its value.
+
+Guide: Errors."""
+
 import biyos
 from biyos import VariableKind
 

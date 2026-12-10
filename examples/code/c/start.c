@@ -1,3 +1,6 @@
+/* Prints the library version, then creates and frees an environment.
+   Guide: Getting started. */
+
 #include <biyos/biyos.h>
 #include <stdio.h>
 

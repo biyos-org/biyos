@@ -1,3 +1,8 @@
+"""Evaluates an objective, its gradient and its Hessian at a point,
+with their sparsity patterns.
+
+Guide: The Python package."""
+
 import biyos
 
 

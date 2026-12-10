@@ -1,3 +1,8 @@
+"""Solves a two-variable quadratic program with one linear constraint and
+prints the claim, the solution, the multiplier and the result's tests.
+
+Guide: Solving."""
+
 import biyos
 
 

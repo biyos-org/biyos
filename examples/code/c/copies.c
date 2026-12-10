@@ -1,3 +1,6 @@
+/* Copies a model into a second environment and grows the copy alone.
+   Guide: Copying models. */
+
 #include <biyos/biyos.h>
 #include <stdio.h>
 
