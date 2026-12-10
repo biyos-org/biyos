@@ -67,13 +67,14 @@ linalg::Columns dense_columns(Index height, Index width)
     return {height, std::move(starts), std::move(rows)};
 }
 
-linalg::Pattern dense_lower(Index size)
+linalg::Pattern lower_of(Index size, Structure structure)
 {
     std::vector<Offset> starts{0};
     std::vector<Index> rows;
     for (Index j = 0; j < size; ++j)
     {
-        for (Index i = j; i < size; ++i)
+        const Index last = structure == Structure::Dense ? size : j + 1;
+        for (Index i = j; i < last; ++i)
         {
             rows.push_back(i);
         }
@@ -86,9 +87,10 @@ linalg::Pattern dense_lower(Index size)
 
 Quadratic::Quadratic(Function objective,
                      std::span<const Bound> variables,
-                     std::span<const Row> rows)
+                     std::span<const Row> rows,
+                     Structure structure)
     : size_(to_index(variables.size())), objective_(std::move(objective)),
-      jacobian_(dense_columns(to_index(rows.size()), size_)), hessian_(dense_lower(size_)),
+      jacobian_(dense_columns(to_index(rows.size()), size_)), hessian_(lower_of(size_, structure)),
       work_(variables.size())
 {
     for (const Bound &bound : variables)
@@ -167,17 +169,17 @@ void Quadratic::hessian(std::span<const Real>,
                         std::span<const Real> weights,
                         std::span<Real> values)
 {
-    std::size_t p = 0;
     for (Index j = 0; j < size_; ++j)
     {
-        for (Index i = j; i < size_; ++i)
+        for (Offset p = hessian_.starts()[to_size(j)]; p < hessian_.starts()[to_size(j) + 1]; ++p)
         {
+            const Index i = hessian_.rows()[to_size(p)];
             Real sum = weight * entry(objective_, size_, i, j);
             for (std::size_t r = 0; r < functions_.size(); ++r)
             {
                 sum += weights[r] * entry(functions_[r], size_, i, j);
             }
-            values[p++] = sum;
+            values[to_size(p)] = sum;
         }
     }
 }
