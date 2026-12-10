@@ -208,4 +208,19 @@ System badly_scaled(const System &system, std::uint64_t seed, int spread)
     return {.matrix = std::move(matrix), .dense = std::move(dense), .inertia = system.inertia};
 }
 
+System dependent()
+{
+    Matrix matrix = assemble(5,
+                             {{0, 0, 8.0},
+                              {3, 0, 3.0},
+                              {4, 0, 4.0},
+                              {1, 1, 4.0},
+                              {2, 2, 4.0},
+                              {3, 3, 0.0},
+                              {4, 4, 0.0}});
+    Block dense = dense_of(matrix);
+    const Inertia inertia{.positive = 3, .negative = 1, .zero = 1};
+    return {.matrix = std::move(matrix), .dense = std::move(dense), .inertia = inertia};
+}
+
 }

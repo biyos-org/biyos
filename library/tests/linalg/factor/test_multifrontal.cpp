@@ -100,6 +100,7 @@ using biyos::test::assemble;
 using biyos::test::badly_scaled;
 using biyos::test::bits_of;
 using biyos::test::column_of;
+using biyos::test::dependent;
 using biyos::test::dyadic;
 using biyos::test::Engine;
 using biyos::test::Entry;
@@ -125,6 +126,7 @@ constexpr Real kStrict = 0.5;
 constexpr Real kLoose = 0.01;
 constexpr Real kRuizTol = 1e-2;
 constexpr Real kRoundoff = 1e-8;
+constexpr Real kPivotZero = 100.0 * std::numeric_limits<Real>::epsilon();
 constexpr int kSweeps = 20;
 constexpr Index kNemins[] = {1, 4, 16};
 constexpr Index kWidth = 6;
@@ -944,6 +946,19 @@ TEST_F(MultifrontalTest, Tiny)
     const auto solver = made({.small = 1e-4});
     const Report &report = factored(*solver, a);
     EXPECT_EQ(report.inertia, (Inertia{.positive = 2, .negative = 0, .zero = 0}));
+}
+
+TEST_F(MultifrontalTest, Dependent)
+{
+    const System system = dependent();
+    for (const bool amd : {false, true})
+    {
+        const auto solver = made({.ruiz = true, .amd = amd, .nemin = 1, .small = kPivotZero});
+        const Report &report = factored(*solver, system.matrix);
+        EXPECT_EQ(report.inertia, system.inertia);
+        EXPECT_EQ(report.rank, 4);
+        EXPECT_EQ(report.zeros.size(), 1U);
+    }
 }
 
 TEST_F(MultifrontalTest, DelayedFloor)

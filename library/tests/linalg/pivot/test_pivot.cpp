@@ -183,7 +183,7 @@ TEST(PivotTest, Tolerances)
     EXPECT_DOUBLE_EQ(settings.delta, 1e-6);
     const Settings defaults = settings_of(Tolerances(Lookup(Options(env))));
     EXPECT_DOUBLE_EQ(defaults.u, 1e-2);
-    EXPECT_DOUBLE_EQ(defaults.small, 1e-20);
+    EXPECT_EQ(defaults.small, 100.0 * std::numeric_limits<Real>::epsilon());
     EXPECT_DOUBLE_EQ(defaults.delta, 1e-8);
 }
 

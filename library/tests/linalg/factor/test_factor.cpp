@@ -45,6 +45,7 @@ using biyos::test::assemble;
 using biyos::test::badly_scaled;
 using biyos::test::bits_of;
 using biyos::test::column_of;
+using biyos::test::dependent;
 using biyos::test::failure;
 using biyos::test::indefinite;
 using biyos::test::kMild;
@@ -281,6 +282,16 @@ TEST_P(SolverTest, Zeros)
         assemble(4, {{0, 0, 0.0}, {3, 0, 1.0}, {1, 1, 0.0}, {2, 2, 0.0}, {3, 3, 0.0}});
     EXPECT_EQ(factored(*solver, swapped).zeros, (std::vector<Index>{1, 2}));
     EXPECT_EQ(report.inertia, (Inertia{.positive = 1, .negative = 1, .zero = 2}));
+}
+
+TEST_P(SolverTest, Dependent)
+{
+    const auto solver = made();
+    const System system = dependent();
+    const Report &report = factored(*solver, system.matrix);
+    EXPECT_EQ(report.inertia, system.inertia);
+    EXPECT_EQ(report.rank, 4);
+    EXPECT_EQ(report.zeros.size(), 1U);
 }
 
 TEST_P(SolverTest, Duplicate)

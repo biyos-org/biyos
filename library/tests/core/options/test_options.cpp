@@ -186,7 +186,8 @@ TEST(OptionTest, Defaults)
     EXPECT_DOUBLE_EQ(options.get_double(Option::ScaleRuizTol), 1e-2);
     EXPECT_EQ(options.get_string(Option::LinalgFactor), "multifrontal");
     EXPECT_DOUBLE_EQ(options.get_double(Option::PivotThresholdU), 1e-2);
-    EXPECT_DOUBLE_EQ(options.get_double(Option::PivotThresholdSmall), 1e-20);
+    EXPECT_EQ(options.get_double(Option::PivotThresholdSmall),
+              100.0 * std::numeric_limits<Real>::epsilon());
     EXPECT_DOUBLE_EQ(options.get_double(Option::PivotQuasidefiniteDelta), 1e-8);
     EXPECT_EQ(options.get_string(Option::LinalgKernel), "native");
     EXPECT_EQ(options.get_string(Option::LinalgRefine), "classic");
