@@ -16,6 +16,7 @@
 #include "ipm/hessian/hessian.hpp"
 #include "ipm/kkt/augmented.hpp"
 #include "ipm/kkt/kkt.hpp"
+#include "ipm/kkt/normal.hpp"
 #include "ipm/restore/feasibility.hpp"
 #include "ipm/restore/restore.hpp"
 #include "ipm/restore/unrestored.hpp"
@@ -39,6 +40,12 @@ std::unique_ptr<Kkt> make_augmented(const Registry &registry, const Lookup &look
 {
     return std::make_unique<Augmented>(registry.select<linalg::Refining>(lookup),
                                        linalg::settings_of(lookup));
+}
+
+std::unique_ptr<Kkt> make_normal(const Registry &registry, const Lookup &lookup)
+{
+    return std::make_unique<Normal>(registry.select<linalg::Refining>(lookup),
+                                    linalg::settings_of(lookup));
 }
 
 std::unique_ptr<Correction> make_fixed(const Lookup &)
@@ -131,6 +138,7 @@ constexpr std::array kProbingOptions{
 void add_bricks(Registry &registry)
 {
     registry.add<Kkt>("augmented", {}, std::bind_front(make_augmented, std::cref(registry)));
+    registry.add<Kkt>("normal", {}, std::bind_front(make_normal, std::cref(registry)));
     registry.add<Correction>("fixed", {}, make_fixed);
     registry.add<Correction>("inertia", {}, make_inertia);
     registry.add<Globalization>("filter", {}, make_filter);

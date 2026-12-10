@@ -328,7 +328,9 @@ constexpr std::array kTable{
         .name = "ipm_kkt",
         .scope = Scope::Model,
         .rule = StringRule{.default_value = "augmented"},
-        .doc = "The Newton system an interior point method solves: augmented.",
+        .doc =
+            "The Newton system an interior point method solves: augmented or normal. Under "
+            "normal, a linear solver that does not count its pivots cannot see a negative pivot.",
         .versions = {.since = {0, 1, 0}},
     },
     OptionSpec{
@@ -336,7 +338,8 @@ constexpr std::array kTable{
         .name = "ipm_correct",
         .scope = Scope::Model,
         .rule = StringRule{.default_value = "fixed"},
-        .doc = "The regularisation of the interior point Newton system: fixed or inertia.",
+        .doc = "The regularisation of the interior point Newton system: fixed or inertia. Under "
+               "normal, fixed raises its primal shift when a factor fails.",
         .versions = {.since = {0, 1, 0}},
     },
     OptionSpec{

@@ -12,6 +12,7 @@
 #include "core/text/text.hpp"
 #include "core/timing/deadline.hpp"
 #include "core/timing/timer.hpp"
+#include "failure.hpp"
 #include "ipm/barrier/barrier.hpp"
 #include "ipm/barrier/monotone.hpp"
 #include "ipm/block/blocks.hpp"
@@ -139,9 +140,11 @@ using biyos::test::circle;
 using biyos::test::concave;
 using biyos::test::duplicated;
 using biyos::test::equality;
+using biyos::test::failure;
 using biyos::test::inequality;
 using biyos::test::kConcave;
 using biyos::test::kTop;
+using biyos::test::linear;
 using biyos::test::loose;
 using biyos::test::Quadratic;
 using biyos::test::ray;
@@ -1019,6 +1022,49 @@ TEST_F(EngineTest, Inertia)
     expect_numeric(outcome);
     ASSERT_EQ(warnings.size(), 1U);
     EXPECT_EQ(warnings[0].text, "the KKT matrix has the wrong inertia");
+}
+
+TEST_F(EngineTest, Normal)
+{
+    Quadratic augmented = linear();
+    const Outcome expected = solve(augmented, {1.0, 0.5, 0.5});
+    expect_local(expected);
+    expect_near(expected.iterate.x, {1.5, 0.5, 0.0});
+    options.set_string(Option::IpmKkt, "normal");
+    Quadratic normal = linear();
+    const Outcome outcome = solve(normal, {1.0, 0.5, 0.5});
+    expect_local(outcome);
+    EXPECT_EQ(outcome.iterations, expected.iterations);
+    expect_near(outcome.iterate.x, expected.iterate.x);
+    expect_near(outcome.iterate.lambda, expected.iterate.lambda);
+}
+
+TEST_F(EngineTest, Definite)
+{
+    options.set_string(Option::IpmKkt, "normal");
+    options.set_string(Option::IpmCorrect, "inertia");
+    options.set_string(Option::LinalgFactor, "blind");
+    Quadratic problem = linear();
+    const Outcome outcome = solve(problem, {1.0, 0.5, 0.5});
+    expect_local(outcome);
+    expect_near(outcome.iterate.x, {1.5, 0.5, 0.0});
+}
+
+TEST_F(EngineTest, Raised)
+{
+    options.set_string(Option::IpmKkt, "normal");
+    Quadratic problem = concave();
+    const Outcome outcome = solve(problem, {1.0});
+    expect_local(outcome);
+    expect_near(outcome.iterate.x, {kTop});
+}
+
+TEST_F(EngineTest, Nondiagonal)
+{
+    options.set_string(Option::IpmKkt, "normal");
+    Quadratic problem = equality();
+    EXPECT_EQ(failure([&] { solve(problem, {0.0, 0.0}); }),
+              "unsupported: option 'ipm_kkt': normal needs a diagonal Hessian");
 }
 
 TEST_F(EngineTest, Nonfinite)
