@@ -15,13 +15,13 @@
 #include "ipm/form/residuals.hpp"
 #include "ipm/kkt/augmented.hpp"
 #include "ipm/kkt/kkt.hpp"
-#include "linalg/dense/tile.hpp"
 #include "linalg/factor/factor.hpp"
 #include "linalg/refine/refine.hpp"
 #include "linalg/sparse/pattern.hpp"
 #include "pair.hpp"
 #include "quadratic.hpp"
 #include "spans.hpp"
+#include "spy.hpp"
 
 #include <gtest/gtest.h>
 
@@ -64,14 +64,10 @@ using biyos::ipm::Residuals;
 using biyos::ipm::select;
 using biyos::ipm::Selection;
 using biyos::ipm::Values;
-using biyos::linalg::Hints;
 using biyos::linalg::LinearSolver;
-using biyos::linalg::Part;
 using biyos::linalg::Pattern;
 using biyos::linalg::Refinement;
 using biyos::linalg::Refining;
-using biyos::linalg::Report;
-using biyos::linalg::Tile;
 using biyos::test::Bound;
 using biyos::test::brick_name;
 using biyos::test::failure;
@@ -82,6 +78,7 @@ using biyos::test::registered;
 using biyos::test::Row;
 using biyos::test::Spans;
 using biyos::test::spans;
+using biyos::test::Spy;
 using biyos::test::top;
 
 using Reals = std::vector<Real>;
@@ -113,23 +110,6 @@ Quadratic convex()
         quadratic{2.0, 1.0, 0.0, 0.0, 1.0, 3.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0};
     return {{.linear = {1.0, -2.0, 0.0, 0.5}, .quadratic = quadratic}, variables, rows};
 }
-
-class Spy final : public LinearSolver
-{
-  public:
-    Capabilities capabilities() const noexcept override { return {}; }
-
-    std::vector<std::int8_t> signs;
-
-  private:
-    void do_analyse(const Pattern &, const Hints &hints, Report &, Timing) override
-    {
-        signs.assign(hints.signs.begin(), hints.signs.end());
-    }
-    void do_factor(Span, Report &, Timing) override {}
-    void do_solve(Part, Tile<Real>, Timing) override {}
-    bool do_improve() override { return false; }
-};
 
 class Equations
 {
