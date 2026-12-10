@@ -12,6 +12,8 @@
 namespace biyos::ipm
 {
 
+inline constexpr Real kBacktrack = 0.5;
+
 struct Measures
 {
     Real theta = 0.0;

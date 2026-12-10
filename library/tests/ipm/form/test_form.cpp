@@ -193,6 +193,9 @@ TEST_F(FormTest, Partial)
     EXPECT_EQ(partial.gradient, std::vector<Real>(2, -1.0));
     EXPECT_EQ(partial.jacobian, std::vector<Real>(6, -1.0));
     EXPECT_EQ(spans(timed, TimingTree::kNone), (Spans{{"evaluate", 1}}));
+    std::vector<Real> rows(3);
+    EXPECT_EQ(built.trial_at(x, rows), full.objective);
+    EXPECT_EQ(rows, full.rows);
 }
 
 TEST_F(FormTest, Parts)

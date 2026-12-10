@@ -4,13 +4,36 @@
 #include "core/numbers.hpp"
 #include "core/numeric/limits.hpp"
 #include "expr/forms/terms.hpp"
+#include "model/expressions/callbacks.hpp"
 #include "model/model.hpp"
 
 #include <array>
+#include <cmath>
+#include <span>
 #include <vector>
 
 namespace biyos::test
 {
+
+namespace
+{
+
+Real exp_below(Real x, Real limit) noexcept
+{
+    return x > limit ? kInfinity : std::exp(x);
+}
+
+int exp_part(const Request &request, std::span<Real> out, void *data)
+{
+    if (data != nullptr)
+    {
+        ++*static_cast<Index *>(data);
+    }
+    out[0] = exp_below(request.x[0], kEdge);
+    return 0;
+}
+
+}
 
 Variable continuous(Real lower, Real upper) noexcept
 {
@@ -128,6 +151,22 @@ Model tied(Real upper)
                          {.variable = 0, .coefficient = -1.0},
                          {.variable = 1, .coefficient = 1.0}});
     model.add_constraints(std::array{Constraint{.function = 1, .lower = 0.0, .upper = kInfinity}});
+    add_objective(model, 0, ObjectiveSense::Minimize);
+    return model;
+}
+
+Model overflowing(Index *calls)
+{
+    Model model;
+    model.add_variables(std::array{continuous(-kInfinity, kInfinity)});
+    model.add_functions(std::array{0.0},
+                        std::array<Offset, 2>{0, 1},
+                        {{.variable = 0, .coefficient = -2.0}});
+    const std::array<Index, 1> functions{0};
+    const std::array<Index, 1> variables{0};
+    const Index callback = model.add_callback(functions, calls);
+    model.set_callback_function(callback, exp_part);
+    model.set_callback_jacobian(callback, functions, variables, exp_part);
     add_objective(model, 0, ObjectiveSense::Minimize);
     return model;
 }

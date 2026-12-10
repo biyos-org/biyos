@@ -1,6 +1,8 @@
 #include "ipm/utils/trial.hpp"
 
 #include "core/numbers.hpp"
+#include "core/numeric/finite.hpp"
+#include "core/numeric/limits.hpp"
 #include "core/timing/timer.hpp"
 #include "ipm/block/blocks.hpp"
 #include "ipm/form/form.hpp"
@@ -12,6 +14,7 @@
 #include "ipm/utils/nonfinite.hpp"
 
 #include <algorithm>
+#include <cmath>
 #include <cstddef>
 #include <limits>
 #include <numeric>
@@ -21,11 +24,14 @@
 namespace biyos::ipm
 {
 
+using biyos::all_finite;
+
 namespace
 {
 
 constexpr Real kNan = std::numeric_limits<Real>::quiet_NaN();
 constexpr Measures kBroken{.theta = kNan, .objective = kNan, .barrier = kNan};
+constexpr Measures kOverflow{.theta = kInfinity, .objective = kInfinity, .barrier = kInfinity};
 
 void accumulate(Real weight, std::span<const Real> added, std::span<Real> sum) noexcept
 {
@@ -109,7 +115,17 @@ Measures Line::measure(std::span<const Real> x, std::span<const Real> s)
 {
     form_.values_at(x, values_, timing_);
     primal(form_, values_.rows, s, primal_);
+    if (!std::isfinite(values_.objective) || !all_finite(values_.rows))
+    {
+        ++nonfinite_;
+        return kOverflow;
+    }
     return measures_of(x, s, values_.objective, primal_);
+}
+
+Index Line::nonfinite() const noexcept
+{
+    return nonfinite_;
 }
 
 Measures Line::measures_of(std::span<const Real> x,

@@ -1,4 +1,5 @@
 #include "core/env/env.hpp"
+#include "core/env/error.hpp"
 #include "core/numbers.hpp"
 #include "core/numeric/limits.hpp"
 #include "core/options/lookup.hpp"
@@ -8,6 +9,7 @@
 #include "model/evaluation/evaluation.hpp"
 #include "model/model.hpp"
 #include "models.hpp"
+#include "refusal.hpp"
 #include "solver/nlp/problem.hpp"
 
 #include <gtest/gtest.h>
@@ -22,6 +24,7 @@ namespace
 {
 
 using biyos::Env;
+using biyos::ErrorKind;
 using biyos::Evaluation;
 using biyos::Index;
 using biyos::kInfinity;
@@ -31,6 +34,9 @@ using biyos::ObjectiveSense;
 using biyos::Offset;
 using biyos::Real;
 using biyos::solver::nlp::Problem;
+using biyos::test::failure;
+using biyos::test::kEdge;
+using biyos::test::overflowing;
 using biyos::test::quadratic;
 
 using Reals = std::vector<Real>;
@@ -211,6 +217,9 @@ TEST_F(ProblemTest, Values)
     const Model model = quadratic(ObjectiveSense::Minimize);
     Problem problem = adapt(model);
     const Reals x{1.5, 0.0, 1.0, 0.5};
+    Reals rows(2);
+    EXPECT_NEAR(problem.trial(x, rows), 5.0, 1e-12);
+    EXPECT_EQ(rows, (Reals{2.0, 1.0}));
     EXPECT_NEAR(problem.objective(x), 5.0, 1e-12);
     EXPECT_EQ(rows_of(problem, x), (Reals{2.0, 1.0}));
     EXPECT_EQ(gradient_of(problem, x), (Reals{0.0, 2.0, 1.5, -3.0}));
@@ -257,6 +266,28 @@ TEST_F(ProblemTest, Exponential)
     const Model model = biyos::test::exponential();
     Problem problem = adapt(model);
     expect_derivatives(problem, {0.9, -0.3}, {0.4, 1.7});
+}
+
+TEST_F(ProblemTest, Trial)
+{
+    Index calls = 0;
+    const Model model = overflowing(&calls);
+    Problem problem = adapt(model);
+    const Reals x{0.0};
+    EXPECT_EQ(problem.trial(x, {}), 1.0);
+    const Index evaluated = calls;
+    EXPECT_EQ(problem.objective(x), 1.0);
+    EXPECT_EQ(calls, evaluated);
+}
+
+TEST_F(ProblemTest, NonfiniteTrial)
+{
+    const Model model = overflowing();
+    Problem problem = adapt(model);
+    const Reals x{2.0 * kEdge};
+    EXPECT_EQ(problem.trial(x, {}), kInfinity);
+    EXPECT_EQ(failure([&] { problem.objective(x); }, ErrorKind::Callback),
+              "callback: callback 0: check 'finite output' failed: function output 0 is inf");
 }
 
 TEST_F(ProblemTest, SharedFunctions)

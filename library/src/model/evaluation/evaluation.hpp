@@ -33,6 +33,12 @@ struct Point
     std::span<const Real> v;
 };
 
+enum class Outputs
+{
+    Checked,
+    Unchecked,
+};
+
 struct Program
 {
     std::vector<differences::Pairs> pairs;
@@ -55,13 +61,17 @@ class Evaluation
 {
   public:
     using Point = evaluation::Point;
+    using Outputs = evaluation::Outputs;
 
     Evaluation(const Model &model, Stream stream, Pool &pool);
 
     const Pattern &jacobian_pattern() const noexcept;
     const Lower &hessian_pattern() const noexcept;
 
-    void values(const Lookup &lookup, std::span<const Real> x, std::span<Real> f);
+    void values(const Lookup &lookup,
+                std::span<const Real> x,
+                std::span<Real> f,
+                Outputs outputs = Outputs::Checked);
     void jacobian(const Lookup &lookup, std::span<const Real> x, std::span<Real> g);
     void hessian(const Lookup &lookup, const Point &point, std::span<Real> h);
     void product(const Lookup &lookup, const Point &point, std::span<Real> hv);
@@ -75,7 +85,10 @@ class Evaluation
     std::span<const Real> covered(const Callback &callback, std::span<const Real> w);
     void term_function(std::span<const Real> x, std::span<Real> f) const;
     void term_jacobian(std::span<const Real> x, std::span<Real> g) const;
-    void evaluate_function(const Checker &checker, const Point &point, std::span<Real> f);
+    void evaluate_function(const Checker &checker,
+                           const Point &point,
+                           std::span<Real> f,
+                           Outputs outputs);
     void evaluate_jacobian(const Lookup &lookup, const Point &point, std::span<Real> g);
     void term_hessian(std::span<const Real> w, std::span<Real> h) const;
     void term_hessian_product(const Point &point, std::span<Real> hv) const;

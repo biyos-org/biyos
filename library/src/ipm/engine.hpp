@@ -119,7 +119,7 @@ class Engine
     void target();
     void follow(Shift shift);
     bool take_step();
-    void moved(const Accepted &accepted);
+    void moved(const Accepted &accepted, Index nonfinite);
     bool restored(std::string_view text);
     void leave();
     void widen();

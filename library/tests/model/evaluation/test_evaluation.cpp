@@ -44,6 +44,7 @@ using biyos::Real;
 using biyos::Request;
 using biyos::Variable;
 using biyos::VariableKind;
+using biyos::evaluation::Outputs;
 using biyos::evaluation::Point;
 using biyos::test::failure;
 using biyos::test::refusal;
@@ -365,6 +366,36 @@ TEST(EvaluationTest, Unknown)
     const Lookup none = at_level(env, Checking::None);
     evaluation.values(none, std::vector{1.0, 2.0}, f);
     EXPECT_TRUE(std::isnan(f[0]));
+}
+
+TEST(EvaluationTest, Unchecked)
+{
+    Env env;
+    const Model model = unknown_model();
+    Evaluation evaluation(model, env.stream(), env.pool());
+    std::vector<Real> f(1);
+    evaluation.values(at_level(env, Checking::Cheap), std::vector{1.0, 2.0}, f, Outputs::Unchecked);
+    EXPECT_TRUE(std::isnan(f[0]));
+}
+
+TEST(EvaluationTest, Statuses)
+{
+    Env env;
+    int status = 0;
+    const Model model = returning_model(status);
+    Evaluation evaluation(model, env.stream(), env.pool());
+    const Lookup lookup(env.options());
+    std::vector<Real> f(2);
+    evaluation.values(lookup, std::vector{1.0, 2.0}, f, Outputs::Unchecked);
+    EXPECT_EQ(f[1], 1.0);
+    status = 1;
+    evaluation.values(lookup, std::vector{1.0, 2.0}, f, Outputs::Unchecked);
+    EXPECT_TRUE(std::isnan(f[1]));
+    status = -1;
+    EXPECT_EQ(failure([&]
+                      { evaluation.values(lookup, std::vector{1.0, 2.0}, f, Outputs::Unchecked); },
+                      ErrorKind::Callback),
+              "callback: callback 0: function returned -1");
 }
 
 TEST(EvaluationTest, Missing)

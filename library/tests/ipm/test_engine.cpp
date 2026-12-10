@@ -299,6 +299,43 @@ void Hyperbolic::hessian(std::span<const Real> x,
     values[1] = weight / std::pow(std::hypot(1.0, x[1]), 3);
 }
 
+class Steep final : public Problem
+{
+  public:
+    static constexpr Real kEdge = 5.0;
+
+    Shape shape() const override { return {.variables = 1, .rows = 0}; }
+    Bounds variable_bounds() const override { return {lower_, upper_, own_}; }
+    Bounds row_bounds() const override { return {{}, {}, {}}; }
+    const Columns &jacobian_pattern() const override { return jacobian_; }
+    const Pattern &hessian_pattern() const override { return hessian_; }
+
+    Real objective(std::span<const Real> x) override
+    {
+        return x[0] > kEdge ? kInfinity : std::exp(x[0]) - 2.0 * x[0];
+    }
+    void gradient(std::span<const Real> x, std::span<Real> g) override
+    {
+        g[0] = std::exp(x[0]) - 2.0;
+    }
+    void rows(std::span<const Real>, std::span<Real>) override {}
+    void jacobian(std::span<const Real>, std::span<Real>) override {}
+    void hessian(std::span<const Real> x,
+                 Real weight,
+                 std::span<const Real>,
+                 std::span<Real> values) override
+    {
+        values[0] = weight * std::exp(x[0]);
+    }
+
+  private:
+    Reals lower_{-kInfinity};
+    Reals upper_{kInfinity};
+    std::vector<Band> own_{{}};
+    Columns jacobian_{0, {0, 0}, {}};
+    Pattern hessian_{1, {0, 1}, {0}};
+};
+
 struct Trace
 {
     Reals u;
@@ -897,6 +934,25 @@ TEST_F(EngineTest, Filter)
     EXPECT_EQ(field(iterations[1], "accept"), "objective");
 }
 
+TEST_F(EngineTest, Steep)
+{
+    for (const char *globalize : {"none", "filter"})
+    {
+        SCOPED_TRACE(globalize);
+        options.set_string(Option::IpmGlobalize, globalize);
+        iterations.clear();
+        Steep problem;
+        const Outcome outcome = solve(problem, {-3.0});
+        expect_local(outcome);
+        expect_near(outcome.iterate.x, {std::log(2.0)});
+        ASSERT_GE(iterations.size(), 3U);
+        EXPECT_EQ(field(iterations[1], "step"), "0.125");
+        EXPECT_EQ(field(iterations[1], "trials"), "4");
+        EXPECT_EQ(field(iterations[1], "nonfinite"), "3");
+        EXPECT_EQ(field(iterations[2], "nonfinite"), "0");
+    }
+}
+
 TEST_F(EngineTest, Corners)
 {
     options.set_string(Option::IpmGlobalize, "filter");
@@ -1164,6 +1220,7 @@ TEST_F(EngineTest, Events)
                                          "deltac",
                                          "factors",
                                          "trials",
+                                         "nonfinite",
                                          "moved",
                                          "theta",
                                          "accept"};
@@ -1180,6 +1237,7 @@ TEST_F(EngineTest, Events)
         EXPECT_EQ(field(event, "iter"), text_of(biyos::to_index(k)));
         EXPECT_EQ(field(event, "trials"), k == 0 ? "0" : "1");
         EXPECT_EQ(field(event, "factors"), k == 0 ? "0" : "1");
+        EXPECT_EQ(field(event, "nonfinite"), "0");
         EXPECT_EQ(field(event, "moved"), "0");
         EXPECT_EQ(field(event, "accept") == "none", k == 0);
     }
