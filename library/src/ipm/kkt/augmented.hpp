@@ -7,10 +7,11 @@
 #include "ipm/form/iterate.hpp"
 #include "ipm/form/residuals.hpp"
 #include "ipm/kkt/kkt.hpp"
+#include "ipm/newton/refiner.hpp"
+#include "ipm/newton/scaling.hpp"
 #include "linalg/dense/inertia.hpp"
 #include "linalg/factor/factor.hpp"
 #include "linalg/refine/refine.hpp"
-#include "linalg/sparse/block.hpp"
 #include "linalg/sparse/pattern.hpp"
 
 #include <cstdint>
@@ -56,32 +57,14 @@ class Augmented final : public Kkt
                                                 Iterate &direction,
                                                 Timing timing) override;
 
-    void scale(const Iterate &iterate);
-    void fill(const Residuals &residuals, Real mu);
-    linalg::Refinement refined(linalg::LinearSolver &solver, Iterate &direction, Timing timing);
-    void recover(Iterate &direction);
-    void load(const Iterate &direction);
-    void store(Iterate &direction) const;
-    std::span<Real> sigma(Index block) noexcept;
-
-    std::unique_ptr<linalg::Refining> refining_;
-    linalg::Refining::Settings settings_;
-    const Blocks *blocks_ = nullptr;
+    newton::Scaling scaling_;
+    newton::Refiner refiner_;
     Counts counts_{};
     linalg::Pattern pattern_{0, {0}, {}};
     Slots slots_;
-    std::vector<Real> weights_;
-    std::vector<Index> sigma_starts_;
     std::vector<std::int8_t> signs_;
     std::vector<Real> values_;
     std::vector<Real> factored_;
-    std::vector<Real> sigma_;
-    std::vector<Real> u_;
-    std::vector<Real> w_;
-    std::vector<Real> right_;
-    std::vector<Real> du_;
-    linalg::Block rhs_{0, 1};
-    linalg::Block solution_{0, 1};
 };
 
 }
