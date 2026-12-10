@@ -1,6 +1,8 @@
 #include "ipm/block/blocks.hpp"
 
 #include "core/numbers.hpp"
+#include "core/numeric/lesser.hpp"
+#include "core/numeric/limits.hpp"
 #include "ipm/block/block.hpp"
 #include "ipm/block/orthant.hpp"
 #include "ipm/form/form.hpp"
@@ -109,6 +111,18 @@ Real Blocks::average(std::span<const Real> u, std::span<const Real> w) const noe
 {
     const Index total = degree();
     return total == 0 ? 0.0 : complementarity(u, w) / static_cast<Real>(total);
+}
+
+Real Blocks::centrality(std::span<const Real> u,
+                        std::span<const Real> w,
+                        Real average) const noexcept
+{
+    Real least = kInfinity;
+    for (Index k = 0; k < count(); ++k)
+    {
+        least = lesser(least, block(k).centrality(slice(u, k), slice(w, k), average));
+    }
+    return least;
 }
 
 Real Blocks::barrier(std::span<const Real> u) const noexcept

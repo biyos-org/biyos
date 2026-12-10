@@ -36,6 +36,7 @@ class Blocks
                              std::span<Real> s) const noexcept;
     Real complementarity(std::span<const Real> u, std::span<const Real> w) const noexcept;
     Real average(std::span<const Real> u, std::span<const Real> w) const noexcept;
+    Real centrality(std::span<const Real> u, std::span<const Real> w, Real average) const noexcept;
     Real barrier(std::span<const Real> u) const noexcept;
     Real slope(std::span<const Real> u, std::span<const Real> du) const noexcept;
     void gaps(std::span<const Real> u,
