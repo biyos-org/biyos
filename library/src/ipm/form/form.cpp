@@ -209,9 +209,13 @@ void Form::evaluate(std::span<const Real> x, Values &values, Timing timing)
 void Form::values_at(std::span<const Real> x, Values &values, Timing timing)
 {
     const Timer timer(timing.stream, timing.tree, "ipm", "evaluate");
+    values.objective = trial_at(x, values.rows);
+}
+
+Real Form::trial_at(std::span<const Real> x, std::span<Real> rows)
+{
     expand(x, work_.x);
-    values.objective = problem_.objective(work_.x);
-    problem_.rows(work_.x, values.rows);
+    return problem_.trial(work_.x, rows);
 }
 
 void Form::rows_at(std::span<const Real> x, std::span<Real> rows)

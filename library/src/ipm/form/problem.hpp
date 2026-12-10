@@ -40,6 +40,12 @@ class Problem
     virtual Real objective(std::span<const Real> x) = 0;
     virtual void gradient(std::span<const Real> x, std::span<Real> g) = 0;
     virtual void rows(std::span<const Real> x, std::span<Real> values) = 0;
+    virtual Real trial(std::span<const Real> x, std::span<Real> values)
+    {
+        const Real value = objective(x);
+        rows(x, values);
+        return value;
+    }
     virtual void jacobian(std::span<const Real> x, std::span<Real> values) = 0;
     virtual void hessian(std::span<const Real> x,
                          Real weight,
