@@ -40,6 +40,11 @@ void check_front(const Front &front, Signs signs)
     {
         refuse("signs are " + text_of(signs.size()) + ", not " + text_of(front.summed));
     }
+    if (!front.references.empty() && front.references.size() != to_size(front.summed))
+    {
+        const std::string count = text_of(front.references.size());
+        refuse("references are " + count + ", not " + text_of(front.summed));
+    }
     for (std::size_t i = 0; i < signs.size(); ++i)
     {
         if (signs[i] != 1 && signs[i] != -1)

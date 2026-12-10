@@ -33,6 +33,7 @@ void Scratch::reserve(Index front)
 {
     map.assign(to_size(front), 0);
     signs.assign(to_size(front), 0);
+    references.assign(to_size(front), 0.0);
 }
 
 Pass::Pass(const Plan &plan, const Input &input, const Tools &tools, Index shelf)
@@ -232,6 +233,16 @@ Signs Pass::signs_of(std::span<const Index> variables, Index summed)
     return signs;
 }
 
+std::span<const Real> Pass::references_of(std::span<const Index> variables, Index summed)
+{
+    const std::span<Real> references = std::span(tools_.scratch.references).first(to_size(summed));
+    for (std::size_t q = 0; q < references.size(); ++q)
+    {
+        references[q] = input_.references[to_size(variables[q])];
+    }
+    return references;
+}
+
 bool Pass::eliminate(Index node, const Frame &frame, Tally &tally)
 {
     const Offset base = stack_.top() - incoming(node);
@@ -240,11 +251,13 @@ bool Pass::eliminate(Index node, const Frame &frame, Tally &tally)
     const Tile<Real> front = stack_.open(frame.front);
     assemble(node, frame, variables, front);
     extend(node, frame, base, front);
-    const Elimination elimination =
-        tools_.pivoting.eliminate(tools_.kernel,
-                                  {.values = front, .summed = frame.summed},
-                                  signs_of(variables, frame.summed),
-                                  input_.settings);
+    const Front columns{.values = front,
+                        .summed = frame.summed,
+                        .references = references_of(variables, frame.summed)};
+    const Elimination elimination = tools_.pivoting.eliminate(tools_.kernel,
+                                                              columns,
+                                                              signs_of(variables, frame.summed),
+                                                              input_.settings);
     const bool root = node_at(node).parent == symbolic::kRoot;
     const bool left = elimination.count < frame.summed;
     tally.add(elimination, node_at(node).columns());

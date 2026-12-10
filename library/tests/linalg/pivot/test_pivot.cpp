@@ -111,6 +111,9 @@ TEST(PivotTest, Front)
     EXPECT_EQ(refused({tile, 4}, {}, kSettings),
               "invalid argument: pivoting: summed columns are 4, outside [0, 3]");
     EXPECT_EQ(refused({tile, 3}, two, kSettings), "invalid argument: pivoting: signs are 2, not 3");
+    const std::vector<Real> references{1.0, 1.0};
+    EXPECT_EQ(refused({tile, 3, references}, {}, kSettings),
+              "invalid argument: pivoting: references are 2, not 3");
 }
 
 TEST(PivotTest, Signs)

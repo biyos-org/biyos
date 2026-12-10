@@ -29,6 +29,7 @@ class Threshold final : public Pivoting
     Elimination result(Index summed, Index count, Index pivots, const Counts &counts) const;
 
     std::vector<Index> permutation_;
+    std::vector<Real> floors_;
     std::vector<Real> main_;
     std::vector<Real> below_;
     std::vector<Index> sizes_;
