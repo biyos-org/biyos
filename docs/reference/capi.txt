@@ -833,6 +833,7 @@ return `BIYOS_OK`, with the copy in `*copy`.
 error BIYOS_ERR_BADARG `env` delivers an event.
 note The copy holds the same variables, functions, constraints, objectives, indicators, special ordered sets, cones and complements as `mdl`, under the same indices and names. A change to either leaves the other as it was. The copy is a model made on `env`: it reports there, and `env` cannot be freed while it lives. Either model may be freed first. The copy has none of the hooks of `mdl`.
 note The copy keeps the options set on `mdl` itself and reads every other option from `env`.
+note The copy keeps what `mdl` holds of the NL file it was read from, so `BIYOS_writesol` answers that file for either model.
 note The call only reads `mdl`, so other threads may read it meanwhile. A change of `mdl`, of its environment or of `env` that would overlap it on another thread refuses one of the two calls with `BIYOS_ERR_BUSY`. The call may run while the environment of `mdl` delivers an event. A failure keeps its message on the environment of `mdl`.
 note The call sends the span `copy` from module `model` on the environment of `mdl` ([Events biyos sends](#sec-capi-sent)).
 see BIYOS_newmdl
@@ -845,7 +846,7 @@ param b in The second model, on the environment of `a` or another.
 param same out Receives 1 when the models are the same, 0 when they differ.
 return `BIYOS_OK`, with the answer in `*same`.
 error BIYOS_ERR_BADARG `b` or `same` is null.
-note Two models are the same when they hold the same name and the same variables, functions, constraints, objectives, indicators, special ordered sets, cones, complements, piecewise linear functions and callbacks, under the same indices and the same names. Numbers match bit for bit, so `0.0` and `-0.0` differ. A callback matches on its data pointer and on which of its functions are given, since two functions cannot be told apart. Options and hooks are not compared.
+note Two models are the same when they hold the same name and the same variables, functions, constraints, objectives, indicators, special ordered sets, cones, complements, piecewise linear functions and callbacks, under the same indices and the same names. Numbers match bit for bit, so `0.0` and `-0.0` differ. A callback matches on its data pointer and on which of its functions are given, since two functions cannot be told apart. Options, hooks and what a model holds of the NL file it was read from are not compared.
 note When the models differ, the call sends one info message from module `model` whose text names the first difference, such as `variable 0: upper bound 1 against 2` ([Events biyos sends](#sec-capi-sent)). When they are the same it sends none.
 note The call is a call on `a`: its events reach the hooks of `a` and then those of its environment, and a failure keeps its message there. When `b` is on another environment, that environment receives nothing.
 note The call only reads the two models, so other threads may read them meanwhile. A change of either model or either environment that would overlap it on another thread refuses one of the two calls with `BIYOS_ERR_BUSY`. The call may run while either environment delivers an event. A hook of the call that changes `b` or its environment is refused with `BIYOS_ERR_BUSY`.
@@ -3320,6 +3321,21 @@ return `BIYOS_OK`. The name fits when `*len` is less than `cap`.
 error BIYOS_ERR_BADARG `idx` is not that of a test of the result, `len` is null, or `buf` is null while `cap` is not 0.
 note The names of the preset `kkt` are `feasibility`, `stationarity`, `complementarity`, `iterations` and `deadline`. Those of `gap` are `feasibility`, `stationarity`, `complementarity`, `gap`, `iterations` and `deadline`.
 see BIYOS_getrestest
+since 0.1.0
+
+function BIYOS_writesol
+summary Write the AMPL solution file of a result.
+param res in The result.
+param mdl in The model `res` was solved from.
+param path in The path of the file, in UTF-8. A file already there is replaced.
+return `BIYOS_OK` once the file is written.
+error BIYOS_ERR_BADARG `res`, `mdl` or `path` is null, `res` does not fit `mdl` or belongs to another environment, or the environment of `mdl` delivers an event.
+error BIYOS_ERR_FILEIO The file cannot be opened or written.
+error BIYOS_ERR_NOTSUP `mdl` holds a part that `BIYOS_writemdl` cannot write to NL, or a complementarity constraint. The message names the first record that holds it.
+note `res` must come from a solve of `mdl`, and `mdl` must not have changed since. A change in the number of variables or constraints is caught as `BIYOS_ERR_BADARG`; any other change gives a file that does not answer the model.
+note For a model read from an NL file, the file answers that file: its rows and variables come in that file's order, and it repeats the file's options. Adding or deleting at least one variable, constraint or complement forgets the file, as its order no longer fits the model. Any other model gets the file `BIYOS_writemdl` writes for it. A dual is the row multiplier times `s` of [Solving](#sec-capi-result), the derivative of the optimal objective with respect to the row's bound. A logical constraint gets no dual. The termination becomes AMPL's `solve_result_num` ([Solution](#sec-nl-sol)).
+note The call sends the span `write` from module `io` ([Events biyos sends](#sec-capi-sent)).
+see BIYOS_writemdl BIYOS_solve
 since 0.1.0
 
 group status Solve status

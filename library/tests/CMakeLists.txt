@@ -378,6 +378,7 @@ biyos_add_test(test_capi
     capi/records/test_ranges.cpp
     capi/records/test_special_ordered_sets.cpp
     capi/solve/test_report.cpp
+    capi/solve/test_sol.cpp
     capi/solve/test_solve.cpp
     capi/utils/sample.cpp
     capi/utils/tally_table.cpp

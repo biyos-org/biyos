@@ -1,0 +1,201 @@
+#include "biyos/biyos.h"
+#include "handles.hpp"
+#include "solved.hpp"
+#include "temp.hpp"
+
+#include <gtest/gtest.h>
+
+#include <fstream>
+#include <string>
+#include <string_view>
+#include <vector>
+
+namespace
+{
+
+using biyos::test::Env;
+using biyos::test::Model;
+using biyos::test::solved;
+using biyos::test::temp_path;
+
+constexpr double kNear = 1e-6;
+constexpr std::size_t kDual = 11;
+constexpr std::size_t kPrimal = 12;
+
+constexpr std::string_view kNlFile = R"(g3 0 1 0
+ 1 1 1 0 0
+ 0 0
+ 0 0
+ 0 0 0
+ 0 0 0 1
+ 0 0 0 0 0
+ 1 1
+ 0 0
+ 0 0 0 0 0
+C0
+n0
+O0 0
+n0
+r
+2 1
+b
+3
+k0
+J0 1
+0 1
+G0 1
+0 2
+)";
+
+struct Lp
+{
+    BIYOS_int sense;
+    double coefficient;
+    double lower;
+    double upper;
+};
+
+void build(BIYOS_model *mdl, const Lp &lp)
+{
+    ASSERT_EQ(BIYOS_addvar(mdl, 1, nullptr, nullptr, nullptr, nullptr), BIYOS_OK);
+    ASSERT_EQ(BIYOS_addfun(mdl, 2, nullptr), BIYOS_OK);
+    const BIYOS_index fun[] = {0, 1};
+    const BIYOS_index var[] = {0, 0};
+    const double coef[] = {lp.coefficient, 1.0};
+    ASSERT_EQ(BIYOS_addlinterm(mdl, 2, fun, var, coef), BIYOS_OK);
+    const BIYOS_index row[] = {1};
+    ASSERT_EQ(BIYOS_addcon(mdl, 1, row, &lp.lower, &lp.upper, nullptr), BIYOS_OK);
+    const BIYOS_index objective[] = {0};
+    const BIYOS_int prio[] = {0};
+    const double weight[] = {1.0};
+    const BIYOS_status status = BIYOS_addobj(mdl, 1, objective, &lp.sense, prio, weight, nullptr);
+    ASSERT_EQ(status, BIYOS_OK);
+}
+
+std::vector<std::string> lines_of(const std::string &path)
+{
+    std::ifstream input(path);
+    std::vector<std::string> lines;
+    for (std::string line; std::getline(input, line);)
+    {
+        lines.push_back(line);
+    }
+    return lines;
+}
+
+std::vector<std::string> written(const Lp &lp)
+{
+    const Env env;
+    const Model model(env);
+    build(model.get(), lp);
+    BIYOS_result *res = solved(model.get());
+    const std::string path = temp_path("biyos.sol");
+    EXPECT_EQ(BIYOS_writesol(res, model.get(), path.c_str()), BIYOS_OK);
+    EXPECT_EQ(BIYOS_freeres(res), BIYOS_OK);
+    return lines_of(path);
+}
+
+void expect_dual(const Lp &lp, double primal, double dual)
+{
+    const std::vector<std::string> lines = written(lp);
+    ASSERT_EQ(lines.size(), 14U);
+    EXPECT_EQ(lines[1], "");
+    EXPECT_EQ(lines[2], "Options");
+    EXPECT_NEAR(std::stod(lines[kPrimal]), primal, kNear);
+    EXPECT_NEAR(std::stod(lines[kDual]), dual, kNear);
+    EXPECT_EQ(lines.back(), "objno 0 1");
+}
+
+class SolutionTest : public testing::Test
+{
+  protected:
+    SolutionTest() : model_(env_)
+    {
+        build(model_.get(),
+              {.sense = BIYOS_OBJSENSE_MIN, .coefficient = 2.0, .lower = 1.0, .upper = BIYOS_INF});
+        res_ = solved(model_.get());
+    }
+
+    ~SolutionTest() override { BIYOS_freeres(res_); }
+
+    Env env_;
+    Model model_;
+    BIYOS_result *res_ = nullptr;
+    std::string path_ = temp_path("biyos.sol");
+};
+
+}
+
+TEST(DualTest, Minimize)
+{
+    expect_dual({.sense = BIYOS_OBJSENSE_MIN, .coefficient = 2.0, .lower = 1.0, .upper = BIYOS_INF},
+                1.0,
+                2.0);
+}
+
+TEST(DualTest, Maximize)
+{
+    expect_dual(
+        {.sense = BIYOS_OBJSENSE_MAX, .coefficient = 3.0, .lower = -BIYOS_INF, .upper = 2.0},
+        2.0,
+        3.0);
+}
+
+TEST_F(SolutionTest, Null)
+{
+    EXPECT_EQ(BIYOS_writesol(nullptr, model_.get(), path_.c_str()), BIYOS_ERR_BADARG);
+    EXPECT_EQ(BIYOS_writesol(res_, nullptr, path_.c_str()), BIYOS_ERR_BADARG);
+    EXPECT_EQ(BIYOS_writesol(res_, model_.get(), nullptr), BIYOS_ERR_BADARG);
+}
+
+TEST_F(SolutionTest, OtherModel)
+{
+    const Model other(env_);
+    EXPECT_EQ(BIYOS_writesol(res_, other.get(), path_.c_str()), BIYOS_ERR_BADARG);
+    EXPECT_EQ(env_.message(), "invalid argument: result: does not fit the model");
+}
+
+TEST_F(SolutionTest, OtherEnvironment)
+{
+    const Env env;
+    const Model copy(env, model_);
+    EXPECT_EQ(BIYOS_writesol(res_, copy.get(), path_.c_str()), BIYOS_ERR_BADARG);
+    EXPECT_EQ(env.message(), "invalid argument: result: belongs to another environment");
+}
+
+TEST_F(SolutionTest, Directory)
+{
+    const std::string path = testing::TempDir();
+    EXPECT_EQ(BIYOS_writesol(res_, model_.get(), path.c_str()), BIYOS_ERR_FILEIO);
+}
+
+TEST_F(SolutionTest, Complement)
+{
+    const BIYOS_index fun[] = {1};
+    const BIYOS_index mul[] = {0};
+    const double lower[] = {0.0};
+    const double upper[] = {BIYOS_INF};
+    ASSERT_EQ(BIYOS_addccon(model_.get(), 1, fun, mul, lower, upper, nullptr), BIYOS_OK);
+    EXPECT_EQ(BIYOS_writesol(res_, model_.get(), path_.c_str()), BIYOS_ERR_NOTSUP);
+    EXPECT_EQ(env_.message(),
+              "unsupported: complement 0: an AMPL solution file cannot hold complementarity "
+              "constraints");
+}
+
+TEST(RecordTest, EmptyDeletion)
+{
+    const Env env;
+    const std::string path = temp_path("biyos.nl");
+    std::ofstream(path) << kNlFile;
+    BIYOS_model *mdl = nullptr;
+    ASSERT_EQ(BIYOS_readmdl(env.get(), path.c_str(), BIYOS_FILEFMT_NL, &mdl), BIYOS_OK);
+    EXPECT_EQ(BIYOS_delvarrg(mdl, 0, 0, nullptr), BIYOS_OK);
+    BIYOS_result *res = solved(mdl);
+    const std::string sol = temp_path("biyos.sol");
+    EXPECT_EQ(BIYOS_writesol(res, mdl, sol.c_str()), BIYOS_OK);
+    const std::vector<std::string> lines = lines_of(sol);
+    ASSERT_GT(lines.size(), 4U);
+    EXPECT_EQ(lines[4], "0");
+    BIYOS_freeres(res);
+    BIYOS_freemdl(mdl);
+}

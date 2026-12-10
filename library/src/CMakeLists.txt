@@ -375,6 +375,7 @@ add_library(biyos
     capi/records/special_ordered_sets.cpp
     capi/solve/readers.cpp
     capi/solve/report.cpp
+    capi/solve/sol.cpp
     capi/solve/solve.cpp)
 add_library(biyos::biyos ALIAS biyos)
 
