@@ -48,5 +48,9 @@ class Scaling : public Brick
 Real largest_scaled(const Pattern &pattern,
                     std::span<const Real> values,
                     std::span<const Real> scale);
+void column_largest(const Pattern &pattern,
+                    std::span<const Real> values,
+                    std::span<const Real> scale,
+                    std::span<Real> largest);
 
 }
