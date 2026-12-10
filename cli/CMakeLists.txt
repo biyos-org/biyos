@@ -26,6 +26,7 @@ endif()
 add_executable(biyos
     src/arguments.cpp
     src/convert.cpp
+    src/events.cpp
     src/formats.cpp
     src/main.cpp
     src/version.cpp)

@@ -1,6 +1,7 @@
 #include "arguments.hpp"
 #include "commands.hpp"
 #include "errors.hpp"
+#include "events.hpp"
 #include "handles.hpp"
 
 #include <array>
@@ -30,7 +31,9 @@ constexpr std::array kCommands = {
     Entry{.name = "version", .command = version},
 };
 
-constexpr const char *kUsage = "usage: biyos [--format NAME] (version | convert IN OUT)";
+constexpr const char *kUsage =
+    "usage: biyos [--json] [--level debug|info|warn|err] [--quiet] [--format NAME]"
+    " (version | convert IN OUT)";
 
 Command command_named(const std::string &name)
 {
@@ -53,8 +56,12 @@ void complain(std::string_view text)
     std::fprintf(stderr, "biyos: %.*s\n", static_cast<int>(text.size()), text.data());
 }
 
-int report(BIYOS_env *env, BIYOS_status status)
+int report(BIYOS_env *env, BIYOS_status status, const Printer &printer)
 {
+    if (printer.error_shown)
+    {
+        return 1;
+    }
     BIYOS_error err{};
     err.size = sizeof err;
     if (BIYOS_lasterror(env, &err) == BIYOS_OK && err.msg[0] != '\0')
@@ -71,6 +78,7 @@ int report(BIYOS_env *env, BIYOS_status status)
 int run(const Arguments &args)
 {
     const Command command = command_named(args.command);
+    Printer printer = printer_for(args.json);
     BIYOS_env *raw_env = nullptr;
     if (BIYOS_newenv(&raw_env) != BIYOS_OK)
     {
@@ -80,11 +88,12 @@ int run(const Arguments &args)
     const Env env(raw_env);
     try
     {
+        listen(env.get(), printer, args.level);
         command(env.get(), args);
     }
     catch (const Failure &failure)
     {
-        return report(env.get(), failure.status);
+        return report(env.get(), failure.status, printer);
     }
     return 0;
 }

@@ -45,3 +45,12 @@ BOUNDS
  MI bnd       y
 ENDATA
 ]=])
+
+set(bare_mps [=[NAME          bare
+ROWS
+ N  cost
+ L  limit
+COLUMNS
+    x         cost         1.0   limit        1.0
+ENDATA
+]=])

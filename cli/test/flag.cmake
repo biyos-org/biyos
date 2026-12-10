@@ -3,6 +3,12 @@ include(${CMAKE_CURRENT_LIST_DIR}/utils/run.cmake)
 run(2 --loud version)
 expect_match("${err}" "unknown flag --loud\nusage: biyos")
 
+run(2 --level loud version)
+expect_match("${err}" "unknown level 'loud'")
+
+run(2 version --level)
+expect_match("${err}" "--level needs a value")
+
 run(2 version --format)
 expect_match("${err}" "--format needs a value")
 

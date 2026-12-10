@@ -1,5 +1,7 @@
 #pragma once
 
+#include <biyos/biyos.h>
+
 #include <span>
 #include <string>
 #include <vector>
@@ -12,6 +14,8 @@ struct Arguments
     std::string command;
     std::vector<std::string> operands;
     std::string format;
+    bool json = false;
+    BIYOS_int level = BIYOS_EVTLVL_INFO;
 };
 
 Arguments parse(std::span<char *const> words);
