@@ -1,5 +1,5 @@
 #include "arguments.hpp"
-#include "commands.hpp"
+#include "commands/commands.hpp"
 #include "errors.hpp"
 #include "events.hpp"
 #include "handles.hpp"
