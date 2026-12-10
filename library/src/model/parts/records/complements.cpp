@@ -63,6 +63,7 @@ void Model::add_complements(std::span<const Complement> added)
         check(to_index(complements_.size() + k), added[k], n_functions());
     }
     complements_.insert(complements_.end(), added.begin(), added.end());
+    forget_file(added.size());
 }
 
 void Model::set_complements(std::span<const Index> indices, std::span<const Complement> changed)
@@ -88,6 +89,7 @@ std::vector<Index> Model::delete_complements(std::span<const Index> indices)
     keep(complements_, map);
     renumber_tolerances(Family::Complement, map);
     renumber_names(Family::Complement, map);
+    forget_file(indices.size());
     return map;
 }
 

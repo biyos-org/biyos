@@ -297,6 +297,7 @@ add_library(biyos_internal STATIC
     model/model.cpp
     model/parts/attributes/names.cpp
     model/parts/attributes/naming.cpp
+    model/parts/attributes/nl_file.cpp
     model/parts/attributes/records.cpp
     model/parts/attributes/tolerances.cpp
     model/parts/functions/attach.cpp

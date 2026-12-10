@@ -180,6 +180,7 @@ std::vector<Index> Model::delete_variables(std::span<const Index> indices)
     renumber_terms(quadratic_ends_, quadratic_terms_, map);
     renumber_variables(map);
     renumber_names(Family::Variable, map);
+    forget_file(indices.size());
     return map;
 }
 

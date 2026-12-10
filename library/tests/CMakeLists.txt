@@ -171,6 +171,7 @@ biyos_add_test(test_model
     model/parts/records/test_objectives.cpp
     model/parts/records/test_special_ordered_sets.cpp
     model/parts/records/test_variables.cpp
+    model/parts/test_nl_file.cpp
     model/parts/test_tolerances.cpp
     model/session/test_routes.cpp
     model/session/test_session.cpp
