@@ -64,6 +64,7 @@ DEFAULTS = {
     "ipm_bar_win": 5,
     "ipm_bar_fall": 0.8,
     "ipm_bar_guard": False,
+    "ipm_restore": "none",
 }
 
 VALUES = {
@@ -118,6 +119,7 @@ VALUES = {
     "ipm_bar_win": 3,
     "ipm_bar_fall": 0.5,
     "ipm_bar_guard": True,
+    "ipm_restore": "none",
 }
 
 ENVIRONMENT = {"threads"}

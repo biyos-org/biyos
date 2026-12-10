@@ -6,6 +6,7 @@
 #include "ipm/globalize/globalize.hpp"
 
 #include <string>
+#include <string_view>
 
 namespace biyos::ipm
 {
@@ -35,5 +36,6 @@ struct Progress
 void announce(Stream stream, const Progress &progress) noexcept;
 void warn(Stream stream, const std::string &text) noexcept;
 void inform(Stream stream, const std::string &text) noexcept;
+void debug(Stream stream, std::string_view text) noexcept;
 
 }

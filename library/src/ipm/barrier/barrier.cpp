@@ -70,6 +70,11 @@ Shift Barrier::restored(Real mu)
     return shift_of(mu, do_restored(mu));
 }
 
+void Barrier::reset() noexcept
+{
+    do_reset();
+}
+
 Mode Barrier::mode() const noexcept
 {
     return Mode::Monotone;
@@ -96,6 +101,8 @@ Real Barrier::do_restored(Real mu) noexcept
 {
     return mu;
 }
+
+void Barrier::do_reset() noexcept {}
 
 Real Barrier::error_of(const Subproblem &subproblem, Real mu) noexcept
 {
@@ -172,6 +179,15 @@ Real Adaptive::do_update(Real mu, const Subproblem &subproblem, Probe &probe)
     }
     clipped_ = sigma < settings_.lowest || sigma > settings_.highest;
     return floored(std::clamp(sigma, settings_.lowest, settings_.highest) * average_, subproblem);
+}
+
+void Adaptive::do_reset() noexcept
+{
+    next_ = 0;
+    filled_ = 0;
+    mode_ = Mode::Free;
+    clipped_ = false;
+    average_ = 0.0;
 }
 
 bool Adaptive::failing(Real error) const noexcept

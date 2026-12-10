@@ -179,11 +179,13 @@ add_library(biyos_internal STATIC
     ipm/block/block.cpp
     ipm/block/blocks.cpp
     ipm/block/orthant.cpp
+    ipm/block/response.cpp
     ipm/bricks.cpp
     ipm/correct/correct.cpp
     ipm/correct/fixed.cpp
     ipm/correct/inertia.cpp
     ipm/engine.cpp
+    ipm/recovery.cpp
     ipm/form/form.cpp
     ipm/form/iterate.cpp
     ipm/form/layout.cpp
@@ -195,6 +197,9 @@ add_library(biyos_internal STATIC
     ipm/hessian/hessian.cpp
     ipm/kkt/augmented.cpp
     ipm/kkt/kkt.cpp
+    ipm/restore/feasibility.cpp
+    ipm/restore/restore.cpp
+    ipm/restore/unrestored.cpp
     ipm/start/push.cpp
     ipm/start/start.cpp
     ipm/step/boundary.cpp

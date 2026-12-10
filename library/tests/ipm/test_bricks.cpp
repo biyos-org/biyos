@@ -5,6 +5,7 @@
 #include "ipm/globalize/globalize.hpp"
 #include "ipm/hessian/hessian.hpp"
 #include "ipm/kkt/kkt.hpp"
+#include "ipm/restore/restore.hpp"
 #include "ipm/start/start.hpp"
 #include "ipm/step/step.hpp"
 #include "solver/bricks.hpp"
@@ -21,6 +22,7 @@ using biyos::ipm::Correction;
 using biyos::ipm::Globalization;
 using biyos::ipm::Hessian;
 using biyos::ipm::Kkt;
+using biyos::ipm::Restoration;
 using biyos::ipm::Start;
 using biyos::ipm::Step;
 
@@ -50,6 +52,12 @@ TEST_F(BrickTest, Globalization)
 {
     EXPECT_NE(env.registry().make<Globalization>("filter", lookup), nullptr);
     EXPECT_NE(env.registry().make<Globalization>("none", lookup), nullptr);
+}
+
+TEST_F(BrickTest, Restoration)
+{
+    EXPECT_NE(env.registry().make<Restoration>("feasibility", lookup), nullptr);
+    EXPECT_NE(env.registry().make<Restoration>("none", lookup), nullptr);
 }
 
 TEST_F(BrickTest, Hessian)
@@ -83,4 +91,5 @@ TEST_F(BrickTest, Selected)
     EXPECT_NE(env.registry().select<Barrier>(lookup), nullptr);
     EXPECT_NE(env.registry().select<Start>(lookup), nullptr);
     EXPECT_NE(env.registry().select<Step>(lookup), nullptr);
+    EXPECT_NE(env.registry().select<Restoration>(lookup), nullptr);
 }

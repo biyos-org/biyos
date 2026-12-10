@@ -7,6 +7,7 @@
 #include "ipm/globalize/globalize.hpp"
 
 #include <string>
+#include <string_view>
 
 namespace biyos::ipm
 {
@@ -37,13 +38,13 @@ void describe(Event &event, const Progress &progress)
                     {"accept", std::string(name_of(progress.accept))}};
 }
 
-void describe(Event &event, const std::string &text)
+void describe(Event &event, std::string_view text)
 {
     event.module = "ipm";
     event.text = text;
 }
 
-void send(Stream stream, EventLevel level, const std::string &text) noexcept
+void send(Stream stream, EventLevel level, std::string_view text) noexcept
 {
     const auto fill = [&](Event &event) { describe(event, text); };
     stream.emit(EventKind::Message, level, fill);
@@ -65,6 +66,11 @@ void warn(Stream stream, const std::string &text) noexcept
 void inform(Stream stream, const std::string &text) noexcept
 {
     send(stream, EventLevel::Info, text);
+}
+
+void debug(Stream stream, std::string_view text) noexcept
+{
+    send(stream, EventLevel::Debug, text);
 }
 
 }

@@ -117,6 +117,16 @@ struct Pass
     std::vector<Real> weights;
 };
 
+Quadratic disc()
+{
+    const std::vector<Bound> variables{{.lower = -kInfinity, .upper = kInfinity},
+                                       {.lower = -kInfinity, .upper = kInfinity}};
+    const std::vector<Row> rows{
+        {.function = {.linear = {0.0, 0.0}, .quadratic = {2.0, 0.0, 0.0, 2.0}},
+         .bound = {.lower = -kInfinity, .upper = 1.0}}};
+    return {{.linear = {1.0, 2.0}, .quadratic = {}}, variables, rows};
+}
+
 std::size_t solve_allocations(Env &env, int limit, std::string_view barrier)
 {
     Options options(env);
@@ -328,7 +338,7 @@ TEST(AllocationTest, Filter)
               {kkt, step},
               timing);
     Filter filter;
-    filter.prepare(4, 1.0);
+    filter.prepare({.iterations = 4, .unit = 1.0});
     filter.accept(line, {.primal = 1.0, .dual = 1.0}, 0.1, timing);
     ASSERT_TRUE(std::isfinite(line.correct(1.0, 0.1).measures.theta));
     const std::size_t first = allocations();
@@ -346,6 +356,42 @@ TEST(AllocationTest, Engine)
     Env env;
     biyos::solver::add_bricks(env.registry(), env.pool());
     EXPECT_EQ(solve_allocations(env, 1, "monotone"), solve_allocations(env, 4, "monotone"));
+}
+
+std::size_t restore_allocations(Env &env, int limit)
+{
+    Options options(env);
+    options.set_int(Option::IterationLimit, limit);
+    options.set_string(Option::IpmGlobalize, "filter");
+    options.set_string(Option::IpmCorrect, "inertia");
+    options.set_string(Option::IpmRestore, "feasibility");
+    const Lookup lookup(options);
+    TimingTree tree;
+    const Timing timing{env.stream(), tree};
+    Quadratic quadratic = disc();
+    Form form = Form::build(quadratic, lookup, timing);
+    const Deadline deadline(lookup, env.clock(), env.interrupt());
+    const std::vector<Real> start{3.0, 3.0};
+    biyos::ipm::Engine engine(form,
+                              biyos::ipm::roles_of(env.registry(), lookup),
+                              env.registry(),
+                              lookup,
+                              Stopping::Kkt,
+                              deadline,
+                              timing);
+    const std::size_t before = allocations();
+    const Outcome outcome = engine.run(start);
+    const std::size_t after = allocations();
+    EXPECT_EQ(outcome.iterations, Index{limit});
+    EXPECT_EQ(outcome.report.status, biyos::TerminationStatus::IterationLimit);
+    return after - before;
+}
+
+TEST(AllocationTest, Restore)
+{
+    Env env;
+    biyos::solver::add_bricks(env.registry(), env.pool());
+    EXPECT_EQ(restore_allocations(env, 2), restore_allocations(env, 4));
 }
 
 TEST(AllocationTest, Probing)

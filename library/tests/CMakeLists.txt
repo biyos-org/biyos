@@ -219,6 +219,7 @@ biyos_add_test(test_ipm
     ipm/barrier/test_barrier.cpp
     ipm/block/test_blocks.cpp
     ipm/block/test_orthant.cpp
+    ipm/block/test_response.cpp
     ipm/correct/test_correct.cpp
     ipm/form/test_form.cpp
     ipm/form/test_iterate.cpp
@@ -227,6 +228,7 @@ biyos_add_test(test_ipm
     ipm/globalize/test_globalize.cpp
     ipm/hessian/test_hessian.cpp
     ipm/kkt/test_kkt.cpp
+    ipm/restore/test_restore.cpp
     ipm/start/test_start.cpp
     ipm/step/test_step.cpp
     ipm/test_bricks.cpp

@@ -1,16 +1,37 @@
 #pragma once
 
 #include "core/bricks/registry.hpp"
+#include "core/env/status.hpp"
 #include "core/numbers.hpp"
+#include "core/numeric/tolerances.hpp"
 #include "core/options/lookup.hpp"
 #include "core/options/options.hpp"
 #include "core/stopping/stopping.hpp"
 #include "core/timing/deadline.hpp"
 #include "core/timing/timer.hpp"
+#include "ipm/barrier/barrier.hpp"
+#include "ipm/block/blocks.hpp"
+#include "ipm/block/response.hpp"
+#include "ipm/correct/correct.hpp"
 #include "ipm/form/form.hpp"
 #include "ipm/form/iterate.hpp"
+#include "ipm/form/residuals.hpp"
+#include "ipm/globalize/globalize.hpp"
+#include "ipm/hessian/hessian.hpp"
+#include "ipm/kkt/kkt.hpp"
+#include "ipm/restore/restore.hpp"
+#include "ipm/start/start.hpp"
+#include "ipm/step/step.hpp"
+#include "ipm/utils/probe.hpp"
+#include "ipm/utils/progress.hpp"
+#include "ipm/utils/trial.hpp"
+#include "linalg/factor/factor.hpp"
 
+#include <memory>
 #include <span>
+#include <string>
+#include <string_view>
+#include <vector>
 
 namespace biyos::ipm
 {
@@ -20,6 +41,123 @@ struct Outcome
     Iterate iterate;
     stopping::Report report;
     Index iterations = 0;
+};
+
+struct Roles
+{
+    std::unique_ptr<linalg::LinearSolver> solver;
+    std::unique_ptr<Start> start;
+    std::unique_ptr<Hessian> hessian;
+    std::unique_ptr<Kkt> kkt;
+    std::unique_ptr<Correction> correction;
+    std::unique_ptr<Barrier> barrier;
+    std::unique_ptr<Step> step;
+    std::unique_ptr<Globalization> globalization;
+    std::unique_ptr<Restoration> restore;
+};
+
+Roles roles_of(const Registry &registry, const Lookup &lookup);
+
+class Exit
+{
+  public:
+    Exit() = default;
+    Exit(const Exit &) = delete;
+    Exit &operator=(const Exit &) = delete;
+    virtual ~Exit() = default;
+
+    virtual bool accepts(const Iterate &iterate) = 0;
+};
+
+struct Resumed
+{
+    Index last = 0;
+    bool exited = false;
+    TerminationStatus status = TerminationStatus::NotSolved;
+};
+
+class Recovery;
+
+class Engine
+{
+  public:
+    Engine(Form &form,
+           Roles roles,
+           const Registry &registry,
+           const Lookup &lookup,
+           Stopping preset,
+           const Deadline &deadline,
+           Timing timing);
+    Engine(const Engine &) = delete;
+    Engine &operator=(const Engine &) = delete;
+    ~Engine();
+
+    Outcome run(std::span<const Real> start);
+    Resumed resume(const Iterate &from, Real mu, Index first, Exit &exit);
+    const Iterate &iterate() const noexcept;
+
+  private:
+    enum class Factoring
+    {
+        Done,
+        Refused,
+        Failed
+    };
+
+    bool opened();
+    bool next();
+    bool decided();
+    bool exited();
+    void check();
+    stopping::Measures measured(const stopping::Record &record) const;
+    bool advanced();
+    Factoring factored(std::span<const Real> hessian);
+    bool searched();
+    void accept(bool singular, Delta delta);
+    void note_exact();
+    void note_shift(bool singular, Delta delta);
+    void target();
+    void follow(Shift shift);
+    bool take_step();
+    void moved(const Accepted &accepted);
+    bool restored(std::string_view text);
+    void leave();
+    void widen();
+    void fail(const std::string &text);
+    void restart(bool corrections);
+    TerminationStatus status() const noexcept;
+    Outcome outcome();
+
+    Form &form_;
+    const Deadline &deadline_;
+    Timing timing_;
+    Roles roles_;
+    Blocks blocks_;
+    Values values_;
+    Iterate iterate_;
+    Iterate direction_;
+    Residuals residuals_;
+    NewtonProbe probe_;
+    Tolerances tolerances_;
+    Violation violation_;
+    Line line_;
+    Recorder recorder_;
+    Stopping preset_;
+    stopping::Policy policy_;
+    stopping::Measures measures_{};
+    std::vector<Real> u_;
+    std::vector<Real> du_;
+    Response response_;
+    std::unique_ptr<Recovery> recovery_;
+    const stopping::Report *report_ = nullptr;
+    Progress progress_;
+    Exit *exit_ = nullptr;
+    Index iteration_ = 0;
+    Index limit_ = 0;
+    bool exited_ = false;
+    bool trouble_ = false;
+    bool exact_noted_ = false;
+    bool shift_noted_ = false;
 };
 
 Outcome solve(Form &form,

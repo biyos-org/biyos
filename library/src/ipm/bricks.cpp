@@ -16,6 +16,9 @@
 #include "ipm/hessian/hessian.hpp"
 #include "ipm/kkt/augmented.hpp"
 #include "ipm/kkt/kkt.hpp"
+#include "ipm/restore/feasibility.hpp"
+#include "ipm/restore/restore.hpp"
+#include "ipm/restore/unrestored.hpp"
 #include "ipm/start/push.hpp"
 #include "ipm/start/start.hpp"
 #include "ipm/step/boundary.hpp"
@@ -56,6 +59,16 @@ std::unique_ptr<Globalization> make_filter(const Lookup &)
 std::unique_ptr<Globalization> make_none(const Lookup &)
 {
     return std::make_unique<Unguarded>();
+}
+
+std::unique_ptr<Restoration> make_feasibility(const Lookup &)
+{
+    return std::make_unique<Feasibility>();
+}
+
+std::unique_ptr<Restoration> make_unrestored(const Lookup &)
+{
+    return std::make_unique<Unrestored>();
 }
 
 std::unique_ptr<Hessian> make_exact(const Lookup &)
@@ -122,6 +135,8 @@ void add_bricks(Registry &registry)
     registry.add<Correction>("inertia", {}, make_inertia);
     registry.add<Globalization>("filter", {}, make_filter);
     registry.add<Globalization>("none", {}, make_none);
+    registry.add<Restoration>("feasibility", {}, make_feasibility);
+    registry.add<Restoration>("none", {}, make_unrestored);
     registry.add<Hessian>("exact", {}, make_exact);
     registry.add<Barrier>("monotone", {}, make_monotone);
     registry.add<Barrier>("probing", kProbingOptions, make_probing);

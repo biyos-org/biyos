@@ -245,6 +245,7 @@ value BIYOS_OPT_IPMBARRATIO The id of `ipm_bar_ratio`.
 value BIYOS_OPT_IPMBARWIN The id of `ipm_bar_win`.
 value BIYOS_OPT_IPMBARFALL The id of `ipm_bar_fall`.
 value BIYOS_OPT_IPMBARGUARD The id of `ipm_bar_guard`.
+value BIYOS_OPT_IPMRESTORE The id of `ipm_restore`.
 since 0.1.0
 
 table Checking

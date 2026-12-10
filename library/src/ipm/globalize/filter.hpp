@@ -30,17 +30,14 @@ class Filter final : public Globalization
         Index count = 0;
     };
 
-    void do_prepare(Index iterations, Real unit) override;
+    void do_prepare(const Setup &setup) override;
     std::optional<Accepted> do_accept(Trial &trial, Lengths lengths, Real mu) override;
+    bool do_acceptable(const Measures &measures, Real mu) const noexcept override;
+    void do_augment(const Measures &measures) override;
     void do_reset() noexcept override;
 
     void start(const Measures &first) noexcept;
     Real shortest(const Reference &now) const noexcept;
-    bool acceptable(const Reference &now,
-                    const Measures &next,
-                    Real phi,
-                    Real alpha,
-                    Real mu) const noexcept;
     bool sufficient(const Reference &now,
                     const Measures &next,
                     Real phi,
@@ -50,12 +47,13 @@ class Filter final : public Globalization
     Acceptance take(const Reference &now, Real phi, Real alpha);
     static Acceptance kind_of(const Reference &now, Real phi, Real alpha) noexcept;
     bool admitted(const Measures &next, Real phi, Real mu) const noexcept;
-    void augment(const Measures &corner);
+    void insert(const Measures &corner);
 
     std::vector<Measures> corners_;
     Real unit_ = 1.0;
     Real theta_max_ = 0.0;
     Real theta_min_ = 0.0;
+    bool corrections_ = true;
     bool started_ = false;
 };
 

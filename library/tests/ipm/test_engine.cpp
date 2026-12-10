@@ -94,15 +94,20 @@ using biyos::ipm::Bounds;
 using biyos::ipm::Correction;
 using biyos::ipm::Delta;
 using biyos::ipm::Duals;
+using biyos::ipm::Engine;
 using biyos::ipm::Fixed;
 using biyos::ipm::Form;
 using biyos::ipm::Globalization;
 using biyos::ipm::Inertial;
+using biyos::ipm::Iterate;
 using biyos::ipm::Lengths;
 using biyos::ipm::Monotone;
 using biyos::ipm::Outcome;
 using biyos::ipm::Probe;
 using biyos::ipm::Problem;
+using biyos::ipm::Resumed;
+using biyos::ipm::roles_of;
+using biyos::ipm::Setup;
 using biyos::ipm::Shape;
 using biyos::ipm::Subproblem;
 using biyos::ipm::Trial;
@@ -336,8 +341,10 @@ struct Watch
 {
     bool update = false;
     bool accepted = false;
+    Index clears = 0;
     Index resets = 0;
     Index probes = 0;
+    bool corrections = false;
 };
 
 class Shifting final : public Barrier
@@ -354,6 +361,7 @@ class Shifting final : public Barrier
         return watch_.update ? 0.5 * mu : mu;
     }
     Real do_accepted(Real mu) noexcept override { return watch_.accepted ? 0.5 * mu : mu; }
+    void do_reset() noexcept override { ++watch_.clears; }
 
     Watch &watch_;
 };
@@ -474,7 +482,7 @@ class Counted final : public Globalization
     static constexpr Index kTrials = 3;
 
   private:
-    void do_prepare(Index, Real) override {}
+    void do_prepare(const Setup &) override {}
     std::optional<Accepted> do_accept(Trial &, Lengths lengths, Real) override
     {
         return Accepted{.lengths = lengths, .trials = kTrials};
@@ -485,7 +493,7 @@ class Counted final : public Globalization
 class Refused final : public Globalization
 {
   private:
-    void do_prepare(Index, Real) override {}
+    void do_prepare(const Setup &) override {}
     std::optional<Accepted> do_accept(Trial &, Lengths, Real) override { return std::nullopt; }
     void do_reset() noexcept override {}
 };
@@ -496,7 +504,7 @@ class Watched final : public Globalization
     explicit Watched(Watch &watch) : watch_(watch) {}
 
   private:
-    void do_prepare(Index, Real) override {}
+    void do_prepare(const Setup &setup) override { watch_.corrections = setup.corrections; }
     std::optional<Accepted> do_accept(Trial &, Lengths lengths, Real) override
     {
         return Accepted{.lengths = lengths};
@@ -521,6 +529,19 @@ class Poisoned final : public Refining
         x[0] = kNan;
         return {.steps = 0, .backward = {}, .outcome = Refinement::Outcome::Converged};
     }
+};
+
+class Counting final : public biyos::ipm::Exit
+{
+  public:
+    explicit Counting(Index after) : after_(after) {}
+
+    bool accepts(const Iterate &) override { return ++calls == after_; }
+
+    Index calls = 0;
+
+  private:
+    Index after_;
 };
 
 Factory<Barrier> recorded(Traces &traces)
@@ -1411,6 +1432,31 @@ TEST_F(EngineTest, ZeroCompltol)
     EXPECT_EQ(zero_warning(), "the complementarity test cannot pass with compltol_rel at zero");
 }
 
+TEST_F(EngineTest, ZeroResumed)
+{
+    options.set_double(Option::ComplAbs, 0.0);
+    Quadratic problem = boxed();
+    Form form = Form::build(problem, lookup, timing);
+    const Deadline deadline(lookup, env.clock(), env.interrupt());
+    Engine engine(form,
+                  roles_of(env.registry(), lookup),
+                  env.registry(),
+                  lookup,
+                  Stopping::Kkt,
+                  deadline,
+                  timing);
+    EXPECT_TRUE(warnings.empty());
+    Iterate from(form.counts(), Blocks(form).size());
+    std::ranges::fill(from.x, 0.5);
+    std::ranges::fill(from.w, 1.0);
+    Counting once(1);
+    engine.resume(from, 1.0, 0, once);
+    Counting again(1);
+    engine.resume(from, 1.0, 0, again);
+    ASSERT_EQ(warnings.size(), 1U);
+    EXPECT_EQ(warnings[0].text, "the complementarity test cannot pass with compltol_abs at zero");
+}
+
 TEST_F(EngineTest, ZeroBoundless)
 {
     options.set_double(Option::ComplAbs, 0.0);
@@ -1418,4 +1464,83 @@ TEST_F(EngineTest, ZeroBoundless)
     Quadratic problem = equality();
     expect_local(solve(problem, {0.0, 0.0}));
     EXPECT_TRUE(warnings.empty());
+}
+
+TEST_F(EngineTest, Exit)
+{
+    constexpr Real kMu = 0.25;
+    constexpr Index kFirst = 5;
+    options.set_string(Option::IpmBarrier, "shifting");
+    Quadratic problem = boxed();
+    Form form = Form::build(problem, lookup, timing);
+    const Deadline deadline(lookup, env.clock(), env.interrupt());
+    Engine engine(form,
+                  roles_of(env.registry(), lookup),
+                  env.registry(),
+                  lookup,
+                  Stopping::Kkt,
+                  deadline,
+                  timing);
+    Iterate from(form.counts(), Blocks(form).size());
+    std::ranges::fill(from.x, 0.5);
+    std::ranges::fill(from.w, 1.0);
+    Counting exit(3);
+    const Resumed resumed = engine.resume(from, kMu, kFirst, exit);
+    EXPECT_TRUE(resumed.exited);
+    EXPECT_EQ(resumed.last, kFirst + 3);
+    EXPECT_EQ(resumed.status, TerminationStatus::NotSolved);
+    EXPECT_EQ(exit.calls, 3);
+    ASSERT_EQ(iterations.size(), 3U);
+    for (std::size_t k = 0; k < iterations.size(); ++k)
+    {
+        EXPECT_EQ(field(iterations[k], "iter"), text_of(kFirst + 1 + biyos::to_index(k)));
+        EXPECT_EQ(field(iterations[k], "mu"), text_of(kMu));
+    }
+}
+
+TEST_F(EngineTest, Cleared)
+{
+    options.set_string(Option::IpmBarrier, "shifting");
+    Quadratic problem = boxed();
+    Form form = Form::build(problem, lookup, timing);
+    const Deadline deadline(lookup, env.clock(), env.interrupt());
+    Engine engine(form,
+                  roles_of(env.registry(), lookup),
+                  env.registry(),
+                  lookup,
+                  Stopping::Kkt,
+                  deadline,
+                  timing);
+    EXPECT_EQ(watch.clears, 0);
+    Iterate from(form.counts(), Blocks(form).size());
+    std::ranges::fill(from.x, 0.5);
+    std::ranges::fill(from.w, 1.0);
+    Counting once(1);
+    engine.resume(from, 0.25, 0, once);
+    EXPECT_EQ(watch.clears, 1);
+    Counting again(1);
+    engine.resume(from, 0.25, 0, again);
+    EXPECT_EQ(watch.clears, 2);
+}
+
+TEST_F(EngineTest, Uncorrected)
+{
+    options.set_string(Option::IpmGlobalize, "watched");
+    Quadratic problem = boxed();
+    Form form = Form::build(problem, lookup, timing);
+    const Deadline deadline(lookup, env.clock(), env.interrupt());
+    Engine engine(form,
+                  roles_of(env.registry(), lookup),
+                  env.registry(),
+                  lookup,
+                  Stopping::Kkt,
+                  deadline,
+                  timing);
+    EXPECT_TRUE(watch.corrections);
+    Iterate from(form.counts(), Blocks(form).size());
+    std::ranges::fill(from.x, 0.5);
+    std::ranges::fill(from.w, 1.0);
+    Counting exit(1);
+    engine.resume(from, 0.25, 0, exit);
+    EXPECT_FALSE(watch.corrections);
 }

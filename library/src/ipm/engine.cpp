@@ -11,6 +11,7 @@
 #include "core/timing/timer.hpp"
 #include "ipm/barrier/barrier.hpp"
 #include "ipm/block/blocks.hpp"
+#include "ipm/block/response.hpp"
 #include "ipm/correct/correct.hpp"
 #include "ipm/form/form.hpp"
 #include "ipm/form/iterate.hpp"
@@ -18,6 +19,8 @@
 #include "ipm/globalize/globalize.hpp"
 #include "ipm/hessian/hessian.hpp"
 #include "ipm/kkt/kkt.hpp"
+#include "ipm/recovery.hpp"
+#include "ipm/restore/restore.hpp"
 #include "ipm/start/start.hpp"
 #include "ipm/step/step.hpp"
 #include "ipm/utils/nonfinite.hpp"
@@ -28,10 +31,12 @@
 #include "linalg/vector/norm.hpp"
 
 #include <algorithm>
+#include <functional>
 #include <memory>
 #include <optional>
 #include <span>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -43,18 +48,6 @@ namespace
 
 using linalg::LinearSolver;
 using stopping::Check;
-
-struct Roles
-{
-    std::unique_ptr<LinearSolver> solver;
-    std::unique_ptr<Start> start;
-    std::unique_ptr<Hessian> hessian;
-    std::unique_ptr<Kkt> kkt;
-    std::unique_ptr<Correction> correction;
-    std::unique_ptr<Barrier> barrier;
-    std::unique_ptr<Step> step;
-    std::unique_ptr<Globalization> globalization;
-};
 
 std::string zero_options(Band band)
 {
@@ -71,6 +64,8 @@ std::string zero_options(Band band)
     return absolute + " and " + relative;
 }
 
+}
+
 Roles roles_of(const Registry &registry, const Lookup &lookup)
 {
     return {.solver = registry.select<LinearSolver>(lookup),
@@ -80,69 +75,19 @@ Roles roles_of(const Registry &registry, const Lookup &lookup)
             .correction = registry.select<Correction>(lookup),
             .barrier = registry.select<Barrier>(lookup),
             .step = registry.select<Step>(lookup),
-            .globalization = registry.select<Globalization>(lookup)};
+            .globalization = registry.select<Globalization>(lookup),
+            .restore = registry.select<Restoration>(lookup)};
 }
 
-class Engine
-{
-  public:
-    Engine(Form &form,
-           const Registry &registry,
-           const Lookup &lookup,
-           Stopping preset,
-           const Deadline &deadline,
-           Timing timing);
-
-    Outcome run(std::span<const Real> start);
-
-  private:
-    bool next(Index iteration);
-    bool decided(Index iteration);
-    void check(Index iteration);
-    stopping::Measures measured(const stopping::Record &record) const;
-    bool advanced();
-    bool factored(std::span<const Real> hessian);
-    void accept(bool singular, Delta delta);
-    void note_shift(bool singular, Delta delta);
-    void target();
-    void follow(Shift shift);
-    bool take_step();
-    void widen();
-    void fail(const std::string &text);
-    Outcome outcome(Index iterations);
-
-    Form &form_;
-    const Deadline &deadline_;
-    Timing timing_;
-    Roles roles_;
-    Blocks blocks_;
-    Values values_;
-    Iterate iterate_;
-    Iterate direction_;
-    Residuals residuals_;
-    NewtonProbe probe_;
-    Tolerances tolerances_;
-    Violation violation_;
-    Line line_;
-    Recorder recorder_;
-    Stopping preset_;
-    stopping::Policy policy_;
-    stopping::Measures measures_{};
-    std::vector<Real> u_;
-    const stopping::Report *report_ = nullptr;
-    Progress progress_;
-    bool trouble_ = false;
-    bool shift_noted_ = false;
-};
-
 Engine::Engine(Form &form,
+               Roles roles,
                const Registry &registry,
                const Lookup &lookup,
                Stopping preset,
                const Deadline &deadline,
                Timing timing)
-    : form_(form), deadline_(deadline), timing_(timing), roles_(roles_of(registry, lookup)),
-      blocks_(form), values_(form.values()), iterate_(form.counts(), blocks_.size()),
+    : form_(form), deadline_(deadline), timing_(timing), roles_(std::move(roles)), blocks_(form),
+      values_(form.values()), iterate_(form.counts(), blocks_.size()),
       direction_(form.counts(), blocks_.size()), residuals_(form.counts(), blocks_.size()),
       probe_({*roles_.kkt, *roles_.step},
              {iterate_, residuals_},
@@ -157,65 +102,116 @@ Engine::Engine(Form &form,
             {*roles_.kkt, *roles_.step},
             timing),
       recorder_(form, blocks_), preset_(preset), policy_(registry, lookup, preset),
-      u_(to_size(blocks_.size()))
+      u_(to_size(blocks_.size())), du_(u_.size()), response_(blocks_),
+      limit_(lookup.get_int(Option::IterationLimit))
 {
     roles_.correction->prepare(roles_.solver->capabilities());
     roles_.hessian->prepare(form_);
     roles_.kkt->prepare(form_, blocks_, *roles_.solver, timing_);
     roles_.barrier->prepare(blocks_);
     roles_.step->prepare(blocks_);
-    const Band band = tolerances_.complementarity();
-    if (blocks_.size() > 0 && stopping::exact(band))
+    restart(true);
+    if (Problem *elastic = roles_.restore->prepare(form_, timing_))
     {
-        warn(timing_.stream,
-             "the complementarity test cannot pass with " + zero_options(band) + " at zero");
+        recovery_ = std::make_unique<Recovery>(
+            Inner{.problem = *elastic, .brick = *roles_.restore, .outer = form_.counts()},
+            registry,
+            lookup,
+            preset,
+            deadline,
+            timing);
     }
-    roles_.globalization->prepare(lookup.get_int(Option::IterationLimit),
-                                  Tolerances::violation_unit(violation_.weights()));
 }
+
+Engine::~Engine() = default;
 
 Outcome Engine::run(std::span<const Real> start)
 {
+    note_exact();
     roles_.start->point(form_, start, iterate_, timing_);
     form_.evaluate(iterate_.x, values_, timing_);
     roles_.start->complete(form_, values_, iterate_, timing_);
     progress_.mu = roles_.barrier->start();
     progress_.mode = roles_.barrier->mode();
-    Index iteration = 0;
-    while (next(iteration))
+    iteration_ = 0;
+    while (next())
     {
-        ++iteration;
+        ++iteration_;
     }
-    return outcome(iteration);
+    return outcome();
 }
 
-bool Engine::next(Index iteration)
+Resumed Engine::resume(const Iterate &from, Real mu, Index first, Exit &exit)
+{
+    note_exact();
+    iterate_.x = from.x;
+    iterate_.s = from.s;
+    iterate_.lambda = from.lambda;
+    iterate_.w = from.w;
+    form_.evaluate(iterate_.x, values_, timing_);
+    roles_.barrier->reset();
+    progress_.mu = mu;
+    progress_.mode = roles_.barrier->mode();
+    restart(false);
+    trouble_ = false;
+    exit_ = &exit;
+    exited_ = false;
+    iteration_ = first;
+    bool going = opened();
+    while (going)
+    {
+        ++iteration_;
+        going = next();
+    }
+    exit_ = nullptr;
+    return {.last = iteration_, .exited = exited_, .status = status()};
+}
+
+const Iterate &Engine::iterate() const noexcept
+{
+    return iterate_;
+}
+
+bool Engine::opened()
 {
     const Timer timer(timing_.stream, timing_.tree, "ipm", "iteration");
-    return !decided(iteration) && advanced();
+    check();
+    return report_->status == TerminationStatus::NotSolved && advanced();
 }
 
-bool Engine::decided(Index iteration)
+bool Engine::next()
 {
-    check(iteration);
+    const Timer timer(timing_.stream, timing_.tree, "ipm", "iteration");
+    return !decided() && advanced();
+}
+
+bool Engine::decided()
+{
+    check();
     announce(timing_.stream, progress_);
     if (const std::optional<std::string> fault = nonfinite(form_, values_))
     {
         fail(*fault);
         return true;
     }
-    return report_->status != TerminationStatus::NotSolved;
+    return exited() || report_->status != TerminationStatus::NotSolved;
 }
 
-void Engine::check(Index iteration)
+bool Engine::exited()
+{
+    exited_ = exit_ != nullptr && exit_->accepts(iterate_);
+    return exited_;
+}
+
+void Engine::check()
 {
     measure(form_, blocks_, values_, iterate_, progress_.mu, residuals_, timing_);
     stopping::Record record = recorder_.record(values_, iterate_, residuals_, timing_);
-    record.iteration = iteration;
+    record.iteration = iteration_;
     record.deadline = &deadline_;
     report_ = &policy_.decide(record, timing_);
     measures_ = measured(record);
-    progress_.iteration = iteration;
+    progress_.iteration = iteration_;
     progress_.objective = values_.objective;
     progress_.primal = linalg::infinity_norm(residuals_.primal);
     progress_.theta = violation_.norm(residuals_.primal);
@@ -237,10 +233,17 @@ bool Engine::advanced()
         fail("the Hessian is not finite");
         return false;
     }
-    if (!factored(*hessian))
+    const Factoring factoring = factored(*hessian);
+    if (factoring == Factoring::Failed)
     {
         return false;
     }
+    return factoring == Factoring::Done ? searched()
+                                        : restored("the KKT matrix has the wrong inertia");
+}
+
+bool Engine::searched()
+{
     probe_.clear();
     target();
     direction_ = probe_.direction(progress_.mu);
@@ -249,16 +252,15 @@ bool Engine::advanced()
         fail("the Newton direction is not finite");
         return false;
     }
-    if (!take_step())
+    if (take_step())
     {
-        fail("the line search found no acceptable step");
-        return false;
+        follow(roles_.barrier->accepted(progress_.mu));
+        return true;
     }
-    follow(roles_.barrier->accepted(progress_.mu));
-    return true;
+    return restored("the line search found no acceptable step");
 }
 
-bool Engine::factored(std::span<const Real> hessian)
+Engine::Factoring Engine::factored(std::span<const Real> hessian)
 {
     const linalg::Inertia expected = roles_.kkt->expected();
     progress_.factors = 0;
@@ -272,19 +274,18 @@ bool Engine::factored(std::span<const Real> hessian)
         if (roles_.correction->accepts(report, expected))
         {
             accept(singular, delta);
-            return true;
+            return Factoring::Done;
         }
         const std::optional<Delta> retried =
             roles_.correction->retry(report, expected, progress_.mu);
         if (!retried)
         {
-            fail("the KKT matrix has the wrong inertia");
-            return false;
+            return Factoring::Refused;
         }
         delta = *retried;
     }
     fail("the KKT matrix is not finite");
-    return false;
+    return Factoring::Failed;
 }
 
 void Engine::accept(bool singular, Delta delta)
@@ -292,6 +293,18 @@ void Engine::accept(bool singular, Delta delta)
     progress_.delta = delta.w;
     progress_.deltac = delta.c;
     note_shift(singular, delta);
+}
+
+void Engine::note_exact()
+{
+    const Band band = tolerances_.complementarity();
+    if (exact_noted_ || blocks_.size() == 0 || !stopping::exact(band))
+    {
+        return;
+    }
+    warn(timing_.stream,
+         "the complementarity test cannot pass with " + zero_options(band) + " at zero");
+    exact_noted_ = true;
 }
 
 void Engine::note_shift(bool singular, Delta delta)
@@ -343,14 +356,66 @@ bool Engine::take_step()
     }
     const Iterate &along = accepted->along_correction ? line_.correction() : direction_;
     move(iterate_, along, accepted->lengths.primal, accepted->lengths.dual);
+    moved(*accepted);
+    return true;
+}
+
+void Engine::moved(const Accepted &accepted)
+{
     widen();
     roles_.step->reset(iterate_, progress_.mu, timing_);
     form_.evaluate(iterate_.x, values_, timing_);
-    progress_.step = accepted->lengths.primal;
-    progress_.zstep = accepted->lengths.dual;
-    progress_.trials = accepted->trials;
-    progress_.accept = accepted->kind;
-    return true;
+    progress_.step = accepted.lengths.primal;
+    progress_.zstep = accepted.lengths.dual;
+    progress_.trials = accepted.trials;
+    progress_.accept = accepted.kind;
+}
+
+bool Engine::restored(std::string_view text)
+{
+    if (!recovery_ || measures_.feasibility.verdict == stopping::Verdict::Passed)
+    {
+        fail(std::string(text));
+        return false;
+    }
+    const Timer timer(timing_.stream, timing_.tree, "ipm", "restore");
+    const Measures corner = line_.current();
+    roles_.globalization->augment(corner);
+    debug(timing_.stream, "restoration starts");
+    const Entry entry{.point = iterate_, .residual = residuals_.primal, .mu = progress_.mu};
+    const Target target{.line = line_,
+                        .goal = {.globalization = *roles_.globalization,
+                                 .theta = corner.theta,
+                                 .mu = progress_.mu}};
+    const Resumed resumed = recovery_->run(entry, iteration_, target);
+    debug(timing_.stream, "restoration ends");
+    iteration_ = resumed.last;
+    if (resumed.exited)
+    {
+        leave();
+        follow(roles_.barrier->restored(progress_.mu));
+        return true;
+    }
+    check();
+    if (report_->status == TerminationStatus::NotSolved)
+    {
+        fail("the restoration phase stopped without an acceptable point");
+    }
+    return false;
+}
+
+void Engine::leave()
+{
+    blocks_.select(iterate_.x, iterate_.s, u_);
+    recovery_->recover(direction_.x, direction_.s);
+    std::ranges::transform(direction_.x, iterate_.x, direction_.x.begin(), std::minus<>());
+    std::ranges::transform(direction_.s, iterate_.s, direction_.s.begin(), std::minus<>());
+    blocks_.apply(direction_.x, direction_.s, du_);
+    response_.dual(u_, iterate_.w, du_, progress_.mu, direction_.w);
+    const Lengths lengths = roles_.step->lengths(iterate_, direction_, progress_.mu, timing_);
+    move(iterate_, direction_, 0.0, lengths.dual);
+    recovery_->recover(iterate_.x, iterate_.s);
+    moved({.lengths = {.primal = 1.0, .dual = lengths.dual}, .trials = 0});
 }
 
 void Engine::widen()
@@ -366,17 +431,27 @@ void Engine::fail(const std::string &text)
     trouble_ = true;
 }
 
-Outcome Engine::outcome(Index iterations)
+void Engine::restart(bool corrections)
 {
-    Outcome outcome{.iterate = std::move(iterate_), .report = *report_, .iterations = iterations};
+    roles_.globalization->prepare({.iterations = limit_,
+                                   .unit = Tolerances::violation_unit(violation_.weights()),
+                                   .corrections = corrections});
+}
+
+TerminationStatus Engine::status() const noexcept
+{
+    return trouble_ ? TerminationStatus::NumericalTrouble : report_->status;
+}
+
+Outcome Engine::outcome()
+{
+    Outcome outcome{.iterate = std::move(iterate_), .report = *report_, .iterations = iteration_};
     if (trouble_)
     {
         outcome.report.status = TerminationStatus::NumericalTrouble;
         outcome.report.claim = Claim::None;
     }
     return outcome;
-}
-
 }
 
 Outcome solve(Form &form,
@@ -388,7 +463,7 @@ Outcome solve(Form &form,
               Timing timing)
 {
     const Timer timer(timing.stream, timing.tree, "ipm", "engine");
-    Engine engine(form, registry, lookup, preset, deadline, timing);
+    Engine engine(form, roles_of(registry, lookup), registry, lookup, preset, deadline, timing);
     return engine.run(start);
 }
 

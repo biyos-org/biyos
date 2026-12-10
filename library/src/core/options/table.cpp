@@ -465,10 +465,18 @@ constexpr std::array kTable{
                "complementarity.",
         .versions = {.since = {0, 1, 0}},
     },
+    OptionSpec{
+        .id = Option::IpmRestore,
+        .name = "ipm_restore",
+        .scope = Scope::Model,
+        .rule = StringRule{.default_value = "none"},
+        .doc = "The feasibility restoration of an interior point method: feasibility or none.",
+        .versions = {.since = {0, 1, 0}},
+    },
 };
 
 static_assert(well_formed(kTable, kProject));
-static_assert(kTable.size() == static_cast<std::size_t>(Option::BarrierSafeguard));
+static_assert(kTable.size() == static_cast<std::size_t>(Option::IpmRestore));
 
 }
 
