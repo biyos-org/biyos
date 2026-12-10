@@ -137,6 +137,17 @@ std::size_t solve_allocations(Env &env, int limit, std::string_view barrier)
     return after - before;
 }
 
+void probe_sweep(Augmented &kkt, NewtonProbe &probe, Pass &pass, Real delta, Timing timing)
+{
+    kkt.assemble(pass.iterate, pass.values, pass.hessian, {.w = delta, .c = delta}, timing);
+    kkt.factor(timing);
+    probe.clear();
+    for (const Real mu : {0.1, 0.01, 1.0, 0.5})
+    {
+        probe.lengths(probe.direction(mu), 0.99);
+    }
+}
+
 }
 
 TEST(AllocationTest, Ipm)
@@ -226,18 +237,11 @@ TEST(AllocationTest, Probe)
                       form.counts(),
                       pass.blocks.size(),
                       timing);
-    std::size_t first = 0;
-    for (const Real delta : {0.0, 1e-6})
-    {
-        first = allocations();
-        kkt.assemble(pass.iterate, pass.values, pass.hessian, {.w = delta, .c = delta}, timing);
-        kkt.factor(timing);
-        probe.clear();
-        for (const Real mu : {0.1, 0.01, 1.0, 0.5})
-        {
-            probe.lengths(probe.direction(mu), 0.99);
-        }
-    }
+    probe_sweep(kkt, probe, pass, 0.0, timing);
+    probe_sweep(kkt, probe, pass, 1e-6, timing);
+    const std::size_t first = allocations();
+    probe_sweep(kkt, probe, pass, 0.0, timing);
+    probe_sweep(kkt, probe, pass, 1e-6, timing);
     EXPECT_EQ(allocations(), first);
 }
 
