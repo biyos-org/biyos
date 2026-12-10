@@ -130,4 +130,19 @@ Quadratic below(Real upper)
     return {{.linear = {0.0}, .quadratic = {0.0}}, variables, rows};
 }
 
+Quadratic dependent()
+{
+    const std::vector<Bound> variables(3, {.lower = -kInfinity, .upper = kInfinity});
+    const std::vector<Row> rows{
+        {.function = {.linear = {3.0, 0.0, 0.0},
+                      .quadratic = {0.0, 0.0, 0.0, 0.0, -4.0, 0.0, 0.0, 0.0, 0.0}},
+         .bound = {.lower = 7.0, .upper = 7.0}},
+        {.function = {.linear = {4.0, 0.0, 0.0},
+                      .quadratic = {0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, -2.0}},
+         .bound = {.lower = 11.0, .upper = 11.0}}};
+    const Function objective{.linear = {-33.0, 16.0, -24.0},
+                             .quadratic = {8.0, 0.0, 0.0, 0.0, 4.0, 0.0, 0.0, 0.0, 4.0}};
+    return {objective, variables, rows};
+}
+
 }

@@ -23,5 +23,6 @@ Quadratic ray(Real cost, Real lower = 0.0);
 Quadratic circle();
 Quadratic unit_circle();
 Quadratic below(Real upper);
+Quadratic dependent();
 
 }
