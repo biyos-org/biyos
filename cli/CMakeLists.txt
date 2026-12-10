@@ -27,6 +27,7 @@ add_executable(biyos
     src/arguments.cpp
     src/commands/check.cpp
     src/commands/convert.cpp
+    src/commands/replay.cpp
     src/commands/solve.cpp
     src/commands/version.cpp
     src/events.cpp
