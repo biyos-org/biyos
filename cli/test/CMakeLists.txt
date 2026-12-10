@@ -10,4 +10,8 @@ function(add_run name file)
 endfunction()
 
 add_run(Version version)
+add_run(RoundTrip round_trip)
+add_run(Fixed fixed)
+add_run(Extension extension)
+add_run(Missing missing)
 add_run(Flag flag)

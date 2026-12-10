@@ -2,6 +2,7 @@
 
 #include "errors.hpp"
 
+#include <cstddef>
 #include <string_view>
 
 namespace biyos::cli
@@ -9,6 +10,16 @@ namespace biyos::cli
 
 namespace
 {
+
+std::string value_after(std::span<char *const> words, std::size_t &at)
+{
+    const std::string flag = words[at];
+    if (++at == words.size())
+    {
+        throw Usage{.problem = flag + " needs a value"};
+    }
+    return words[at];
+}
 
 bool is_flag(std::string_view word)
 {
@@ -36,9 +47,17 @@ void add_word(Arguments &args, std::string_view word)
 Arguments parse(std::span<char *const> words)
 {
     Arguments args;
-    for (const std::string_view word : words)
+    for (std::size_t at = 0; at < words.size(); ++at)
     {
-        add_word(args, word);
+        const std::string_view word = words[at];
+        if (word == "--format")
+        {
+            args.format = value_after(words, at);
+        }
+        else
+        {
+            add_word(args, word);
+        }
     }
     return args;
 }

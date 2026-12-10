@@ -25,6 +25,8 @@ endif()
 
 add_executable(biyos
     src/arguments.cpp
+    src/convert.cpp
+    src/formats.cpp
     src/main.cpp
     src/version.cpp)
 target_link_libraries(biyos PRIVATE biyos::biyos)
