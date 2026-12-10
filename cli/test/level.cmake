@@ -1,0 +1,25 @@
+include(${CMAKE_CURRENT_LIST_DIR}/utils/run.cmake)
+include(${CMAKE_CURRENT_LIST_DIR}/utils/samples.cmake)
+
+file(WRITE "${WORK}/bare.mps" "${bare_mps}")
+
+function(expect_warning)
+    run(0 ${ARGN} convert bare.mps bare.bys)
+    expect_match("${err}" "warning io: [^\n]*the file has no RHS section")
+endfunction()
+
+function(expect_silent)
+    run(0 ${ARGN} convert bare.mps bare.bys)
+    if(NOT err STREQUAL "")
+        message(FATAL_ERROR "biyos ${ARGN} printed: ${err}")
+    endif()
+endfunction()
+
+expect_warning()
+expect_warning(--level debug)
+expect_warning(--level info)
+expect_warning(--level warn)
+expect_silent(--level err)
+expect_silent(--quiet)
+expect_warning(--quiet --level warn)
+expect_silent(--level warn --quiet)

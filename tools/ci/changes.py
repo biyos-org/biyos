@@ -13,7 +13,7 @@ CPP = (
     "library/.clang-tidy",
 )
 AREAS = {
-    "cpp": (*CPP, "bench/*"),
+    "cpp": (*CPP, "bench/*", "cli/*"),
     "format": ("*.c", "*.h", "*.cpp", "*.hpp", "library/.clang-format"),
     "python": (
         "interfaces/python/*",

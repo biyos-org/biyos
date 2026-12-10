@@ -85,6 +85,12 @@ jobs:
       - if: env.RUN == 'true'
         run: ctest --test-dir build/examples -C Release --output-on-failure
       - if: env.RUN == 'true'
+        run: cmake -S cli -B build/cli -DCMAKE_BUILD_TYPE=Release -DBIYOS_WARNINGS_AS_ERRORS=ON "-DCMAKE_PREFIX_PATH=${{ env.PREFIX }}"
+      - if: env.RUN == 'true'
+        run: cmake --build build/cli --config Release
+      - if: env.RUN == 'true'
+        run: ctest --test-dir build/cli -C Release --output-on-failure
+      - if: env.RUN == 'true'
         run: cmake -S bench -B build/bench -DCMAKE_BUILD_TYPE=Release -DBIYOS_WARNINGS_AS_ERRORS=ON "-DCMAKE_PREFIX_PATH=${{ env.PREFIX }}"
       - if: env.RUN == 'true'
         run: cmake --build build/bench --config Release
@@ -116,14 +122,15 @@ jobs:
           --licence LICENSE
           --copies $(git ls-files '*LICENSE')
           --format library/.clang-format
-          --format-copies examples/.clang-format bench/.clang-format
+          --format-copies examples/.clang-format bench/.clang-format cli/.clang-format
           --library library/CMakeLists.txt
           --examples examples/CMakeLists.txt
           --python interfaces/python/pyproject.toml
+          --cli cli/CMakeLists.txt
       - run: >-
           python3 tools/ci/windows.py
           --headers library/include/biyos
-          --sources library examples bench interfaces
+          --sources library examples bench interfaces cli
       - run: python3 -m unittest discover -s tools/docs/capi -p 'test_*.py'
       - run: python3 -m unittest discover -s tools/docs/options -p 'test_*.py'
       - run: python3 -m unittest discover -s tools/docs/book -p 'test_*.py'
@@ -152,6 +159,9 @@ jobs:
       - run: cmake -S examples -B build/examples -DCMAKE_BUILD_TYPE=Debug -DBIYOS_WARNINGS_AS_ERRORS=ON "-DCMAKE_C_FLAGS=$FLAGS" "-DCMAKE_PREFIX_PATH=${{ env.PREFIX }}"
       - run: cmake --build build/examples
       - run: ctest --test-dir build/examples --output-on-failure
+      - run: cmake -S cli -B build/cli -DCMAKE_BUILD_TYPE=Debug -DBIYOS_WARNINGS_AS_ERRORS=ON "-DCMAKE_CXX_FLAGS=$FLAGS" "-DCMAKE_PREFIX_PATH=${{ env.PREFIX }}"
+      - run: cmake --build build/cli
+      - run: ctest --test-dir build/cli --output-on-failure
 
   threads:
     needs: changes
@@ -175,6 +185,9 @@ jobs:
       - run: cmake -S examples -B build/examples -DCMAKE_BUILD_TYPE=Debug -DBIYOS_WARNINGS_AS_ERRORS=ON "-DCMAKE_C_FLAGS=$FLAGS" "-DCMAKE_PREFIX_PATH=${{ env.PREFIX }}"
       - run: cmake --build build/examples
       - run: ctest --test-dir build/examples --output-on-failure
+      - run: cmake -S cli -B build/cli -DCMAKE_BUILD_TYPE=Debug -DBIYOS_WARNINGS_AS_ERRORS=ON "-DCMAKE_CXX_FLAGS=$FLAGS" "-DCMAKE_PREFIX_PATH=${{ env.PREFIX }}"
+      - run: cmake --build build/cli
+      - run: ctest --test-dir build/cli --output-on-failure
 
   tidy:
     needs: changes
@@ -186,6 +199,10 @@ jobs:
       - run: pip install clang-tidy==21.1.6
       - run: cmake -S library -B build -DBIYOS_BUILD_TESTS=OFF
       - run: git ls-files 'library/src/*.cpp' | xargs clang-tidy -p build --quiet
+      - run: cmake --build build
+      - run: cmake --install build --prefix "${{ env.PREFIX }}"
+      - run: cmake -S cli -B build/cli -DCMAKE_EXPORT_COMPILE_COMMANDS=ON "-DCMAKE_PREFIX_PATH=${{ env.PREFIX }}"
+      - run: git ls-files 'cli/src/*.cpp' | xargs clang-tidy -p build/cli --config-file library/.clang-tidy --quiet
 
   python:
     needs: changes

@@ -27,6 +27,7 @@ class CopyTest(unittest.TestCase):
         self.library = root / "CMakeLists.txt"
         self.examples = root / "examples" / "CMakeLists.txt"
         self.python = root / "python" / "pyproject.toml"
+        self.cli = root / "cli" / "CMakeLists.txt"
         self.write(self.licence, LICENCE)
         self.write(self.copy, LICENCE)
         self.write(self.format, FORMAT)
@@ -34,6 +35,7 @@ class CopyTest(unittest.TestCase):
         self.write(self.library, LIBRARY)
         self.write(self.examples, EXAMPLES)
         self.write(self.python, PYTHON)
+        self.write(self.cli, EXAMPLES)
 
     def tearDown(self):
         self.tmp.cleanup()
@@ -51,6 +53,7 @@ class CopyTest(unittest.TestCase):
             self.library,
             self.examples,
             self.python,
+            self.cli,
         )
 
     def test_agreeing(self):
@@ -102,6 +105,13 @@ class CopyTest(unittest.TestCase):
             [f"{self.examples}: version 0.2, {self.library} has 0.1.0"],
         )
 
+    def test_cli_version(self):
+        self.write(self.cli, EXAMPLES.replace("0.1.0", "0.1.2"))
+        self.assertEqual(
+            self.problems(),
+            [f"{self.cli}: version 0.1.2, {self.library} has 0.1.0"],
+        )
+
     def test_python_version(self):
         self.write(self.python, PYTHON.replace("0.1.0", "0.1.1"))
         self.assertEqual(
@@ -120,6 +130,7 @@ class CopyTest(unittest.TestCase):
             [
                 f"{self.examples}: version 0.1.0, {self.library} has 0.3.0",
                 f"{self.python}: version 0.1.0, {self.library} has 0.3.0",
+                f"{self.cli}: version 0.1.0, {self.library} has 0.3.0",
             ],
         )
 
