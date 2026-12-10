@@ -51,6 +51,7 @@ class Kkt : public Brick
     Newton solve(const Residuals &residuals, Real mu, Iterate &direction, Timing timing);
     Newton refine(const Residuals &residuals, Real mu, Iterate &direction, Timing timing);
     linalg::Inertia expected() const noexcept;
+    virtual bool definite() const noexcept;
 
   private:
     enum class Stage
@@ -70,6 +71,9 @@ class Kkt : public Brick
                                               const Values &values,
                                               std::span<const Real> hessian,
                                               Delta delta) = 0;
+    virtual const linalg::Report &do_factor(linalg::LinearSolver &solver,
+                                            std::span<const Real> matrix,
+                                            Timing timing);
     virtual std::optional<linalg::Refinement> do_solve(const Residuals &residuals,
                                                        Real mu,
                                                        linalg::LinearSolver &solver,

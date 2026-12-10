@@ -77,6 +77,18 @@ Quadratic inequality()
     return {{.linear = {-3.0, -3.0}, .quadratic = kIdentity}, kFree, rows};
 }
 
+Quadratic linear()
+{
+    const std::vector<Bound> variables{{.lower = 0.0, .upper = 4.0},
+                                       {.lower = 0.0, .upper = 4.0},
+                                       {.lower = 0.0, .upper = kInfinity}};
+    const std::vector<Row> rows{{.function = {.linear = {1.0, 1.0, 1.0}, .quadratic = {}},
+                                 .bound = {.lower = 2.0, .upper = 2.0}},
+                                {.function = {.linear = {1.0, -1.0, 0.0}, .quadratic = {}},
+                                 .bound = {.lower = -kInfinity, .upper = 1.0}}};
+    return {{.linear = {-1.0, 1.0, 0.5}, .quadratic = {}}, variables, rows, Structure::Diagonal};
+}
+
 Quadratic concave()
 {
     const std::vector<Bound> variables{{.lower = -kInfinity, .upper = kTop}};

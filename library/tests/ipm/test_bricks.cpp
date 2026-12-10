@@ -40,6 +40,7 @@ class BrickTest : public testing::Test
 TEST_F(BrickTest, Kkt)
 {
     EXPECT_NE(env.registry().make<Kkt>("augmented", lookup), nullptr);
+    EXPECT_NE(env.registry().make<Kkt>("normal", lookup), nullptr);
 }
 
 TEST_F(BrickTest, Correction)

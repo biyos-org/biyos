@@ -59,7 +59,6 @@ using biyos::stopping::Kind;
 using biyos::stopping::Record;
 using biyos::stopping::StoppingTest;
 using biyos::stopping::Verdict;
-using biyos::test::brick_name;
 using biyos::test::failure;
 using biyos::test::kEdge;
 using biyos::test::linalg_env;
@@ -120,6 +119,30 @@ void expect_result(const Result &result, const Expected &expected)
     EXPECT_NEAR(result.objective, expected.objective, kNear);
 }
 
+struct Setting
+{
+    std::string solver;
+    std::string kkt;
+};
+
+std::vector<Setting> settings()
+{
+    std::vector<Setting> settings;
+    for (const std::string &solver : registered<LinearSolver, linalg_env>())
+    {
+        for (const std::string kkt : {"augmented", "normal"})
+        {
+            settings.push_back({.solver = solver, .kkt = kkt});
+        }
+    }
+    return settings;
+}
+
+std::string setting_name(const testing::TestParamInfo<Setting> &info)
+{
+    return info.param.solver + "_" + info.param.kkt;
+}
+
 bool gap(const Check &check)
 {
     return check.name == biyos::stopping::kGap;
@@ -156,13 +179,14 @@ class Rejecting final : public StoppingTest
     bool rejected_;
 };
 
-class SolveTest : public testing::TestWithParam<std::string>
+class SolveTest : public testing::TestWithParam<Setting>
 {
   protected:
     void SetUp() override
     {
         biyos::solver::add_bricks(env.registry(), env.pool());
-        env.options().set_string(Option::LinalgFactor, GetParam());
+        env.options().set_string(Option::LinalgFactor, GetParam().solver);
+        env.options().set_string(Option::IpmKkt, GetParam().kkt);
         env.events().add_hook(EventKind::Span, EventLevel::Info, keep());
     }
 
@@ -352,10 +376,7 @@ TEST_P(SolveTest, OverflowStart)
     }
 }
 
-INSTANTIATE_TEST_SUITE_P(Solvers,
-                         SolveTest,
-                         testing::ValuesIn(registered<LinearSolver, linalg_env>()),
-                         brick_name);
+INSTANTIATE_TEST_SUITE_P(Settings, SolveTest, testing::ValuesIn(settings()), setting_name);
 
 TEST_F(RecheckTest, Feasibility)
 {

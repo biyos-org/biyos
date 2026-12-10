@@ -9,7 +9,7 @@
 #include "core/options/table.hpp"
 #include "core/text/text.hpp"
 #include "core/timing/timer.hpp"
-#include "linalg/factor/factor.hpp"
+#include "linalg/residual/inverse.hpp"
 #include "linalg/residual/operator.hpp"
 #include "linalg/residual/residual.hpp"
 #include "linalg/sparse/block.hpp"
@@ -81,7 +81,7 @@ void Refining::prepare(Index size, Index columns)
 }
 
 std::span<const Refinement> Refining::run(const Operator &a,
-                                          LinearSolver &solver,
+                                          const Inverse &inverse,
                                           const Block &b,
                                           Block &x,
                                           const Settings &settings,
@@ -102,7 +102,7 @@ std::span<const Refinement> Refining::run(const Operator &a,
     for (Index j = 0; j < b.columns(); ++j)
     {
         results_[to_size(j)] =
-            do_refine(a, solver, b.column(j), x.column(j), settings, residual_, timing);
+            do_refine(a, inverse, b.column(j), x.column(j), settings, residual_, timing);
     }
     return std::span<const Refinement>(results_).first(to_size(b.columns()));
 }

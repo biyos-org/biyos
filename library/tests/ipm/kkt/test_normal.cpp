@@ -1,0 +1,600 @@
+#include "contract.hpp"
+#include "core/env/env.hpp"
+#include "core/numbers.hpp"
+#include "core/numeric/limits.hpp"
+#include "core/options/lookup.hpp"
+#include "core/timing/timer.hpp"
+#include "environment.hpp"
+#include "failure.hpp"
+#include "ipm/block/blocks.hpp"
+#include "ipm/correct/fixed.hpp"
+#include "ipm/correct/inertia.hpp"
+#include "ipm/form/form.hpp"
+#include "ipm/form/iterate.hpp"
+#include "ipm/form/residuals.hpp"
+#include "ipm/kkt/augmented.hpp"
+#include "ipm/kkt/kkt.hpp"
+#include "ipm/kkt/normal.hpp"
+#include "linalg/dense/inertia.hpp"
+#include "linalg/dense/tile.hpp"
+#include "linalg/factor/factor.hpp"
+#include "linalg/refine/refine.hpp"
+#include "linalg/residual/inverse.hpp"
+#include "linalg/residual/operator.hpp"
+#include "linalg/residual/residual.hpp"
+#include "linalg/sparse/pattern.hpp"
+#include "pair.hpp"
+#include "quadratic.hpp"
+#include "spans.hpp"
+#include "spy.hpp"
+
+#include <gtest/gtest.h>
+
+#include <algorithm>
+#include <cmath>
+#include <cstddef>
+#include <cstdint>
+#include <functional>
+#include <limits>
+#include <memory>
+#include <optional>
+#include <span>
+#include <string>
+#include <vector>
+
+namespace
+{
+
+using biyos::Env;
+using biyos::Index;
+using biyos::kInfinity;
+using biyos::Lookup;
+using biyos::Real;
+using biyos::Timing;
+using biyos::TimingTree;
+using biyos::to_size;
+using biyos::ipm::Augmented;
+using biyos::ipm::Blocks;
+using biyos::ipm::Delta;
+using biyos::ipm::Fixed;
+using biyos::ipm::Form;
+using biyos::ipm::Inertial;
+using biyos::ipm::Iterate;
+using biyos::ipm::Kkt;
+using biyos::ipm::measure;
+using biyos::ipm::Newton;
+using biyos::ipm::Normal;
+using biyos::ipm::Residuals;
+using biyos::ipm::Values;
+using biyos::linalg::Hints;
+using biyos::linalg::Inertia;
+using biyos::linalg::Inverse;
+using biyos::linalg::LinearSolver;
+using biyos::linalg::Operator;
+using biyos::linalg::Part;
+using biyos::linalg::Pattern;
+using biyos::linalg::Refinement;
+using biyos::linalg::Refining;
+using biyos::linalg::Report;
+using biyos::linalg::Residual;
+using biyos::linalg::Tile;
+using biyos::test::Bound;
+using biyos::test::brick_name;
+using biyos::test::failure;
+using biyos::test::Function;
+using biyos::test::linalg_env;
+using biyos::test::Pair;
+using biyos::test::Quadratic;
+using biyos::test::registered;
+using biyos::test::Row;
+using biyos::test::Spans;
+using biyos::test::spans;
+using biyos::test::Spy;
+using biyos::test::Structure;
+using biyos::test::top;
+
+using Reals = std::vector<Real>;
+
+constexpr Real kMu = 0.1;
+constexpr Real kTarget = 1e-10;
+constexpr Real kAgree = 1e-9;
+constexpr Real kNan = std::numeric_limits<Real>::quiet_NaN();
+constexpr Delta kDelta{.w = Fixed::kDelta, .c = Fixed::kDelta};
+constexpr Refining::Settings kSettings{.target = kTarget, .ratio = 0.5, .cap = 10};
+constexpr Inertia kFailed{.positive = 0, .negative = 1, .zero = 0};
+
+Reals diagonal_of(const Reals &diagonal)
+{
+    const std::size_t n = diagonal.size();
+    Reals matrix(n * n, 0.0);
+    for (std::size_t i = 0; i < n; ++i)
+    {
+        matrix[i * n + i] = diagonal[i];
+    }
+    return matrix;
+}
+
+struct Spec
+{
+    Function objective;
+    std::vector<Bound> variables;
+    std::vector<Row> rows;
+    Structure structure = Structure::Diagonal;
+};
+
+Spec separable(const Reals &quadratic)
+{
+    const std::vector<Bound> variables{{.lower = 0.0, .upper = 4.0},
+                                       {.lower = -kInfinity, .upper = kInfinity},
+                                       {.lower = -kInfinity, .upper = 3.0}};
+    const std::vector<Row> rows{{.function = {.linear = {1.0, 1.0, 1.0}, .quadratic = {}},
+                                 .bound = {.lower = 2.0, .upper = 2.0}},
+                                {.function = {.linear = {0.0, 1.0, -1.0}, .quadratic = {}},
+                                 .bound = {.lower = -1.0, .upper = 4.0}},
+                                {.function = {.linear = {1.0, 0.0, 2.0}, .quadratic = {}},
+                                 .bound = {.lower = -kInfinity, .upper = 4.0}}};
+    return {.objective = {.linear = {1.0, -2.0, 0.5}, .quadratic = quadratic},
+            .variables = variables,
+            .rows = rows,
+            .structure = Structure::Diagonal};
+}
+
+Spec unconstrained()
+{
+    const std::vector<Bound> variables{{.lower = 0.0, .upper = 4.0},
+                                       {.lower = -kInfinity, .upper = 3.0}};
+    return {.objective = {.linear = {1.0, -2.0}, .quadratic = diagonal_of({2.0, 1.0})},
+            .variables = variables,
+            .rows = {},
+            .structure = Structure::Diagonal};
+}
+
+Spec isolated()
+{
+    const std::vector<Bound> variables{{.lower = 0.0, .upper = 4.0},
+                                       {.lower = -kInfinity, .upper = kInfinity}};
+    return {.objective = {.linear = {1.0, -2.0}, .quadratic = {}},
+            .variables = variables,
+            .rows = {},
+            .structure = Structure::Diagonal};
+}
+
+class Counting final : public LinearSolver
+{
+  public:
+    explicit Counting(Inertia inertia) : inertia_(inertia) {}
+
+    Capabilities capabilities() const noexcept override
+    {
+        Capabilities capabilities{};
+        capabilities.inertia = true;
+        return capabilities;
+    }
+
+  private:
+    void do_analyse(const Pattern &, const Hints &, Report &, Timing) override {}
+    void do_factor(std::span<const Real>, Report &report, Timing) override
+    {
+        report.inertia = inertia_;
+        report.claim = Report::Claim::Exact;
+    }
+    void do_solve(Part, Tile<Real>, Timing) override {}
+    bool do_improve() override { return false; }
+
+    Inertia inertia_;
+};
+
+struct Products
+{
+    Reals applied;
+    Reals magnitude;
+};
+
+class Recording final : public Refining
+{
+  public:
+    explicit Recording(Products &products) : products_(products) {}
+
+  private:
+    void reserve(Index) override {}
+    Refinement do_refine(const Operator &a,
+                         const Inverse &,
+                         std::span<const Real>,
+                         std::span<Real> x,
+                         const Settings &,
+                         Residual &,
+                         Timing) override
+    {
+        const Reals ones(x.size(), 1.0);
+        products_.applied.assign(x.size(), 0.0);
+        products_.magnitude.assign(x.size(), 0.0);
+        a.apply(ones, products_.applied);
+        a.apply_abs(ones, products_.magnitude);
+        return {.steps = 0, .backward = {}, .outcome = Refinement::Outcome::Converged};
+    }
+
+    Products &products_;
+};
+
+void expect_agree(std::span<const Real> expected, std::span<const Real> actual)
+{
+    ASSERT_EQ(expected.size(), actual.size());
+    Real scale = 1.0;
+    for (const Real value : expected)
+    {
+        scale = (std::max)(scale, 1.0 + std::abs(value));
+    }
+    for (std::size_t k = 0; k < expected.size(); ++k)
+    {
+        EXPECT_NEAR(actual[k], expected[k], kAgree * scale) << "component " << k;
+    }
+}
+
+void expect_failed(const Report &report)
+{
+    EXPECT_EQ(report.claim, Report::Claim::None);
+    EXPECT_EQ(report.inertia, kFailed);
+    EXPECT_TRUE(report.zeros.empty());
+}
+
+struct Model
+{
+    Model(const Spec &spec, const Lookup &lookup, Timing timing)
+        : problem(spec.objective, spec.variables, spec.rows, spec.structure),
+          form(Form::build(problem, lookup, timing)), blocks(form), values(form.values()),
+          hessian(to_size(form.hessian_pattern().entries())), iterate(form.counts(), blocks.size()),
+          direction(form.counts(), blocks.size()), residuals(form.counts(), blocks.size())
+    {
+        iterate.x.assign(iterate.x.size(), 0.7);
+        iterate.x[0] = 1.5;
+        iterate.s.assign(iterate.s.size(), 1.1);
+        iterate.lambda.assign(iterate.lambda.size(), 0.3);
+        iterate.w.assign(iterate.w.size(), 0.6);
+    }
+
+    Quadratic problem;
+    Form form;
+    Blocks blocks;
+    Values values;
+    Reals hessian;
+    Iterate iterate;
+    Iterate direction;
+    Residuals residuals;
+};
+
+class NormalTest : public testing::TestWithParam<std::string>
+{
+  protected:
+    void SetUp() override { use(separable({})); }
+
+    void use(const Spec &spec)
+    {
+        model = std::make_unique<Model>(spec, lookup, timing);
+        evaluate();
+    }
+
+    void add(std::vector<Index> columns)
+    {
+        model->blocks.add(std::make_unique<Pair>(std::move(columns), Reals{1.0, -1.0}));
+        const Index size = model->blocks.size();
+        model->iterate.w.resize(to_size(size), 0.6);
+        model->direction.w.resize(to_size(size));
+        model->residuals = Residuals(model->form.counts(), size);
+        evaluate();
+    }
+
+    void evaluate()
+    {
+        Model &m = *model;
+        m.form.evaluate(m.iterate.x, m.values, timing);
+        Reals weights(m.iterate.lambda.size());
+        std::ranges::transform(m.iterate.lambda, weights.begin(), std::negate<>());
+        m.form.hessian(m.iterate.x, 1.0, weights, m.hessian, timing);
+        measure(m.form, m.blocks, m.values, m.iterate, kMu, m.residuals, timing);
+    }
+
+    void prepare(LinearSolver &linear) { kkt.prepare(model->form, model->blocks, linear, timing); }
+
+    bool assemble(Delta delta)
+    {
+        return kkt.assemble(model->iterate, model->values, model->hessian, delta, timing);
+    }
+
+    Newton solved(Delta delta)
+    {
+        prepare(*solver);
+        assemble(delta);
+        kkt.factor(timing);
+        return kkt.solve(model->residuals, kMu, model->direction, timing);
+    }
+
+    Iterate run(Kkt &system, Delta delta)
+    {
+        Model &m = *model;
+        const std::unique_ptr<LinearSolver> own =
+            env->registry().make<LinearSolver>(GetParam(), lookup);
+        Iterate found(m.form.counts(), m.blocks.size());
+        system.prepare(m.form, m.blocks, *own, timing);
+        system.assemble(m.iterate, m.values, m.hessian, delta, timing);
+        system.factor(timing);
+        system.solve(m.residuals, kMu, found, timing);
+        return found;
+    }
+
+    Iterate reference(Delta delta)
+    {
+        Augmented augmented(env->registry().make<Refining>("classic", lookup), kSettings);
+        return run(augmented, delta);
+    }
+
+    void expect_reference(Delta delta)
+    {
+        const Iterate expected = reference(delta);
+        const Iterate &direction = model->direction;
+        expect_agree(expected.x, direction.x);
+        expect_agree(expected.s, direction.s);
+        expect_agree(expected.lambda, direction.lambda);
+        expect_agree(expected.w, direction.w);
+    }
+
+    std::unique_ptr<Env> env = linalg_env();
+    Lookup lookup{env->options()};
+    TimingTree tree;
+    Timing timing{env->stream(), tree};
+    std::unique_ptr<Model> model;
+    std::unique_ptr<LinearSolver> solver = env->registry().make<LinearSolver>(GetParam(), lookup);
+    Normal kkt{env->registry().make<Refining>("classic", lookup), kSettings};
+};
+
+}
+
+TEST_P(NormalTest, Linear)
+{
+    const Newton newton = solved(kDelta);
+    EXPECT_EQ(newton.delta.w, kDelta.w);
+    EXPECT_EQ(newton.inertia, kkt.expected());
+    expect_reference(kDelta);
+}
+
+TEST_P(NormalTest, Separable)
+{
+    use(separable(diagonal_of({2.0, 0.0, 1.0})));
+    solved(kDelta);
+    expect_reference(kDelta);
+}
+
+TEST_P(NormalTest, Shifted)
+{
+    const Delta delta{.w = 1e-2, .c = 1e-3};
+    solved(delta);
+    expect_reference(delta);
+}
+
+TEST_P(NormalTest, Regularised)
+{
+    Spy spy;
+    prepare(spy);
+    ASSERT_TRUE(assemble({.w = 1.0, .c = 0.0}));
+    kkt.factor(timing);
+    const Reals plain = spy.values;
+    ASSERT_TRUE(assemble({.w = 1.0, .c = 2.0}));
+    kkt.factor(timing);
+    ASSERT_EQ(spy.values.size(), plain.size());
+    Real added = 0.0;
+    for (std::size_t k = 0; k < plain.size(); ++k)
+    {
+        added += spy.values[k] - plain[k];
+    }
+    EXPECT_NEAR(added, 2.0 * static_cast<Real>(model->form.counts().rows), kAgree);
+}
+
+TEST_P(NormalTest, Folded)
+{
+    add({1, 1});
+    solved(kDelta);
+    expect_reference(kDelta);
+}
+
+TEST_P(NormalTest, Unconstrained)
+{
+    use(unconstrained());
+    ASSERT_EQ(model->form.counts().rows, 0);
+    solved(kDelta);
+    expect_reference(kDelta);
+}
+
+TEST_P(NormalTest, Refined)
+{
+    const Refinement refinement = solved(kDelta).refinement.value();
+    EXPECT_EQ(refinement.outcome, Refinement::Outcome::Converged);
+    EXPECT_LE(refinement.backward.worst(), kTarget);
+}
+
+TEST_P(NormalTest, Refine)
+{
+    solved(kDelta);
+    const Iterate first = model->direction;
+    Iterate &direction = model->direction;
+    const Refinement refinement =
+        kkt.refine(model->residuals, kMu, direction, timing).refinement.value();
+    EXPECT_EQ(refinement.outcome, Refinement::Outcome::Converged);
+    expect_agree(first.x, direction.x);
+    expect_agree(first.lambda, direction.lambda);
+    expect_agree(first.w, direction.w);
+}
+
+TEST_P(NormalTest, Restart)
+{
+    for (const auto part : {&Iterate::x, &Iterate::s, &Iterate::lambda})
+    {
+        solved(kDelta);
+        const Iterate first = model->direction;
+        Iterate &direction = model->direction;
+        std::ranges::fill(direction.*part, 0.0);
+        const Refinement refinement =
+            kkt.refine(model->residuals, kMu, direction, timing).refinement.value();
+        EXPECT_GT(refinement.steps, 0);
+        expect_agree(first.*part, direction.*part);
+    }
+}
+
+TEST_P(NormalTest, Operator)
+{
+    use(separable(diagonal_of({-6.0, 0.0, 1.0})));
+    const Delta delta{.w = 7.0, .c = 1e-3};
+    Products normal;
+    Products augmented;
+    Normal recorded(std::make_unique<Recording>(normal), kSettings);
+    Augmented reference(std::make_unique<Recording>(augmented), kSettings);
+    run(recorded, delta);
+    run(reference, delta);
+    expect_agree(augmented.applied, normal.applied);
+    expect_agree(augmented.magnitude, normal.magnitude);
+}
+
+TEST_P(NormalTest, Overflow)
+{
+    use(separable(diagonal_of({2.0, 0.0, 1.0})));
+    prepare(*solver);
+    const Real huge = (std::numeric_limits<Real>::max)();
+    const Real tiny = std::numeric_limits<Real>::denorm_min();
+    ASSERT_TRUE(assemble({.w = tiny, .c = kDelta.c}));
+    expect_failed(kkt.factor(timing));
+    model->hessian[0] = huge;
+    ASSERT_TRUE(assemble({.w = huge, .c = kDelta.c}));
+    expect_failed(kkt.factor(timing));
+}
+
+TEST_P(NormalTest, Hints)
+{
+    Spy spy;
+    prepare(spy);
+    EXPECT_EQ(spy.signs, (std::vector<std::int8_t>{1, 1, 1}));
+}
+
+TEST_P(NormalTest, Expected)
+{
+    prepare(*solver);
+    EXPECT_EQ(kkt.expected(), (Inertia{.positive = 3, .negative = 0, .zero = 0}));
+    EXPECT_TRUE(kkt.definite());
+}
+
+TEST_P(NormalTest, Nondiagonal)
+{
+    Spec spec = separable(diagonal_of({2.0, 1.0, 1.0}));
+    spec.structure = Structure::Dense;
+    use(spec);
+    EXPECT_EQ(failure([&] { prepare(*solver); }),
+              "unsupported: option 'ipm_kkt': normal needs a diagonal Hessian");
+}
+
+TEST_P(NormalTest, Coupled)
+{
+    add({1, 4});
+    EXPECT_EQ(failure([&] { prepare(*solver); }),
+              "unsupported: option 'ipm_kkt': normal needs a diagonal cone scaling");
+}
+
+TEST_P(NormalTest, Nonpositive)
+{
+    prepare(*solver);
+    ASSERT_TRUE(assemble({}));
+    expect_failed(kkt.factor(timing));
+}
+
+TEST_P(NormalTest, Isolated)
+{
+    use(isolated());
+    prepare(*solver);
+    ASSERT_TRUE(assemble({}));
+    expect_failed(kkt.factor(timing));
+}
+
+TEST_P(NormalTest, Corrected)
+{
+    use(separable(diagonal_of({-6.0, 0.0, 1.0})));
+    Inertial inertial;
+    inertial.prepare(solver->capabilities(), kkt.definite());
+    prepare(*solver);
+    std::optional<Delta> delta = inertial.first(kMu);
+    int factors = 0;
+    while (delta && assemble(*delta))
+    {
+        ++factors;
+        const Report &report = kkt.factor(timing);
+        if (inertial.accepts(report, kkt.expected()))
+        {
+            break;
+        }
+        delta = inertial.retry(report, kkt.expected(), kMu);
+    }
+    ASSERT_TRUE(delta.has_value());
+    EXPECT_GT(factors, 1);
+    EXPECT_GT(delta->w, 0.0);
+    EXPECT_EQ(delta->c, 0.0);
+    kkt.solve(model->residuals, kMu, model->direction, timing);
+    expect_reference(*delta);
+}
+
+TEST_P(NormalTest, Negative)
+{
+    Counting definite(Inertia{.positive = 3, .negative = 0, .zero = 0});
+    prepare(definite);
+    assemble(kDelta);
+    EXPECT_EQ(kkt.factor(timing).inertia, kkt.expected());
+    Counting indefinite(Inertia{.positive = 2, .negative = 1, .zero = 0});
+    prepare(indefinite);
+    assemble(kDelta);
+    expect_failed(kkt.factor(timing));
+}
+
+TEST_P(NormalTest, Infinite)
+{
+    use(separable(diagonal_of({2.0, 0.0, 1.0})));
+    prepare(*solver);
+    Model &m = *model;
+    for (const Real bad : {kInfinity, kNan})
+    {
+        const Reals w = m.iterate.w;
+        m.iterate.w[0] = bad;
+        EXPECT_FALSE(assemble(kDelta));
+        m.iterate.w = w;
+        const Reals hessian = m.hessian;
+        m.hessian[0] = bad;
+        EXPECT_FALSE(assemble(kDelta));
+        m.hessian = hessian;
+        const Reals jacobian = m.values.jacobian;
+        m.values.jacobian[0] = bad;
+        EXPECT_FALSE(assemble(kDelta));
+        m.values.jacobian = jacobian;
+    }
+    EXPECT_TRUE(assemble(kDelta));
+    solved(kDelta);
+    m.direction.x[0] = kNan;
+    EXPECT_FALSE(kkt.refine(m.residuals, kMu, m.direction, timing).refinement);
+    m.residuals.primal[0] = kInfinity;
+    EXPECT_FALSE(solved(kDelta).refinement.has_value());
+}
+
+TEST_P(NormalTest, Timing)
+{
+    TimingTree calls;
+    const Timing timed{env->stream(), calls};
+    Model &m = *model;
+    kkt.prepare(m.form, m.blocks, *solver, timed);
+    for (int k = 0; k < 2; ++k)
+    {
+        kkt.assemble(m.iterate, m.values, m.hessian, kDelta, timed);
+        kkt.factor(timed);
+        kkt.solve(m.residuals, kMu, m.direction, timed);
+    }
+    EXPECT_EQ(spans(calls, TimingTree::kNone),
+              (Spans{{"prepare", 1}, {"assemble", 2}, {"factor", 2}, {"solve", 2}}));
+    EXPECT_EQ(spans(calls, top(calls, "prepare")), (Spans{{"analyse", 1}}));
+    EXPECT_TRUE(spans(calls, top(calls, "assemble")).empty());
+}
+
+INSTANTIATE_TEST_SUITE_P(Solvers,
+                         NormalTest,
+                         testing::ValuesIn(registered<LinearSolver, linalg_env>()),
+                         brick_name);

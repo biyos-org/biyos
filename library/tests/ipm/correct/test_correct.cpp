@@ -130,7 +130,7 @@ class CorrectionTest : public testing::TestWithParam<std::string>
     Deltas corrected(Correction &correction, Quadratic &&problem)
     {
         System system(problem, *env, lookup, GetParam());
-        correction.prepare(system.solver->capabilities());
+        correction.prepare(system.solver->capabilities(), system.kkt.definite());
         expected = system.kkt.expected();
         Deltas trials{correction.first(kMu)};
         report = system.factor(trials.back());
@@ -188,9 +188,29 @@ TEST_P(CorrectionTest, Nonconvex)
     EXPECT_FALSE(fixed.retry(report, expected, kMu).has_value());
 }
 
+TEST_P(CorrectionTest, Raised)
+{
+    fixed.prepare({}, true);
+    fixed.first(kMu);
+    Real last = Fixed::kDelta;
+    std::optional<Delta> trial = fixed.retry(report, expected, kMu);
+    ASSERT_TRUE(trial.has_value());
+    while (trial)
+    {
+        EXPECT_DOUBLE_EQ(trial->w, Fixed::kGrowth * last);
+        EXPECT_EQ(trial->c, Fixed::kDelta);
+        EXPECT_LE(trial->w, Fixed::kCeiling);
+        last = trial->w;
+        trial = fixed.retry(report, expected, kMu);
+    }
+    EXPECT_GT(Fixed::kGrowth * last, Fixed::kCeiling);
+    fixed.first(kMu);
+    EXPECT_DOUBLE_EQ(fixed.retry(report, expected, kMu)->w, Fixed::kGrowth * Fixed::kDelta);
+}
+
 TEST_P(CorrectionTest, Blind)
 {
-    fixed.prepare({});
+    fixed.prepare({}, false);
     report.claim = Report::Claim::Exact;
     EXPECT_TRUE(fixed.accepts(report, kExpected));
     report.claim = Report::Claim::None;
@@ -203,7 +223,7 @@ TEST_P(CorrectionTest, Blind)
 
 TEST_P(CorrectionTest, Judged)
 {
-    fixed.prepare(env->registry().make<LinearSolver>(GetParam(), lookup)->capabilities());
+    fixed.prepare(env->registry().make<LinearSolver>(GetParam(), lookup)->capabilities(), false);
     report.claim = Report::Claim::Exact;
     EXPECT_FALSE(fixed.accepts(report, kExpected));
     report.inertia = kExpected;
@@ -354,11 +374,22 @@ TEST_P(CorrectionTest, Constants)
 
 TEST_P(CorrectionTest, Unsupported)
 {
-    EXPECT_EQ(failure([this] { inertial.prepare({}); }),
+    EXPECT_EQ(failure([this] { inertial.prepare({}, false); }),
               "unsupported: option 'ipm_correct': inertia needs a linear solver that counts its "
               "pivots exactly");
     EXPECT_NO_THROW(
-        inertial.prepare(env->registry().make<LinearSolver>(GetParam(), lookup)->capabilities()));
+        inertial.prepare(env->registry().make<LinearSolver>(GetParam(), lookup)->capabilities(),
+                         false));
+}
+
+TEST_P(CorrectionTest, Definite)
+{
+    EXPECT_NO_THROW(inertial.prepare({}, true));
+    report.claim = Report::Claim::Exact;
+    EXPECT_TRUE(inertial.accepts(report, kExpected));
+    report.zeros = {0};
+    report.inertia.zero = 1;
+    EXPECT_FALSE(inertial.accepts(report, kExpected));
 }
 
 INSTANTIATE_TEST_SUITE_P(Solvers,

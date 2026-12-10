@@ -45,9 +45,9 @@ std::optional<Delta> Inertial::retry(const linalg::Report &report,
     return trial_;
 }
 
-void Inertial::do_prepare(const linalg::LinearSolver::Capabilities &capabilities)
+void Inertial::do_prepare(const linalg::LinearSolver::Capabilities &capabilities, bool definite)
 {
-    if (!capabilities.inertia)
+    if (!capabilities.inertia && !definite)
     {
         throw Error(ErrorKind::Unsupported,
                     subject(name_of(Option::IpmCorrect)),

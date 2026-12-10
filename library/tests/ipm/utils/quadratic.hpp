@@ -31,10 +31,19 @@ struct Row
     Bound bound;
 };
 
+enum class Structure
+{
+    Dense,
+    Diagonal,
+};
+
 class Quadratic final : public ipm::Problem
 {
   public:
-    Quadratic(Function objective, std::span<const Bound> variables, std::span<const Row> rows);
+    Quadratic(Function objective,
+              std::span<const Bound> variables,
+              std::span<const Row> rows,
+              Structure structure = Structure::Dense);
 
     ipm::Shape shape() const override;
     ipm::Bounds variable_bounds() const override;

@@ -16,6 +16,7 @@ Quadratic unused();
 Quadratic loose();
 Quadratic boxed();
 Quadratic inequality();
+Quadratic linear();
 Quadratic concave();
 Quadratic rowless();
 Quadratic ray(Real cost, Real lower = 0.0);

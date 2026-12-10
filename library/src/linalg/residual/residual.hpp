@@ -2,8 +2,8 @@
 
 #include "core/numbers.hpp"
 #include "core/timing/timer.hpp"
-#include "linalg/factor/factor.hpp"
 #include "linalg/residual/backward.hpp"
+#include "linalg/residual/inverse.hpp"
 #include "linalg/residual/operator.hpp"
 #include "linalg/sparse/block.hpp"
 
@@ -21,7 +21,7 @@ class Residual
     Index size() const noexcept;
     void weigh(const Operator &a);
     Backward measure(const Operator &a, std::span<const Real> b, std::span<const Real> x);
-    void correct(LinearSolver &solver, std::span<Real> x, Timing timing);
+    void correct(const Inverse &inverse, std::span<Real> x, Timing timing);
 
   private:
     Block residual_;

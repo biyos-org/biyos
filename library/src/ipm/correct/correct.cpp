@@ -6,9 +6,9 @@
 namespace biyos::ipm
 {
 
-void Correction::prepare(const linalg::LinearSolver::Capabilities &capabilities)
+void Correction::prepare(const linalg::LinearSolver::Capabilities &capabilities, bool definite)
 {
-    do_prepare(capabilities);
+    do_prepare(capabilities, definite);
     blind_ = !capabilities.inertia;
 }
 
