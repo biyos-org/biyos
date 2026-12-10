@@ -24,7 +24,7 @@ void replay(BIYOS_env *env, const Arguments &args)
     const Model mdl(raw_model);
     set_options(env, settings);
     set_options(mdl.get(), settings);
-    solve_model(mdl.get(), args.output);
+    solve_model(env, mdl.get(), args.output);
 }
 
 }

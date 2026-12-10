@@ -35,6 +35,7 @@ add_executable(biyos
     src/main.cpp
     src/models.cpp
     src/options.cpp
+    src/solving/interrupt.cpp
     src/solving/outcome.cpp
     src/solving/point.cpp
     src/solving/solve.cpp

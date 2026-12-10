@@ -7,6 +7,6 @@
 namespace biyos::cli
 {
 
-void solve_model(BIYOS_model *mdl, const std::string &output);
+void solve_model(BIYOS_env *env, BIYOS_model *mdl, const std::string &output);
 
 }
