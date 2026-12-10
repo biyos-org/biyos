@@ -15,11 +15,19 @@ class Fixed final : public Correction
 {
   public:
     static constexpr Real kDelta = 1e-8;
+    static constexpr Real kGrowth = 100.0;
+    static constexpr Real kCeiling = 1e40;
 
     Delta first(Real mu) noexcept override;
     std::optional<Delta> retry(const linalg::Report &report,
                                const linalg::Inertia &expected,
                                Real mu) noexcept override;
+
+  private:
+    void do_prepare(const linalg::LinearSolver::Capabilities &capabilities, bool definite) override;
+
+    bool definite_ = false;
+    Delta trial_{.w = kDelta, .c = kDelta};
 };
 
 }

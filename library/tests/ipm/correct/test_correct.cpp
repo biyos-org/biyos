@@ -188,6 +188,26 @@ TEST_P(CorrectionTest, Nonconvex)
     EXPECT_FALSE(fixed.retry(report, expected, kMu).has_value());
 }
 
+TEST_P(CorrectionTest, Raised)
+{
+    fixed.prepare({}, true);
+    fixed.first(kMu);
+    Real last = Fixed::kDelta;
+    std::optional<Delta> trial = fixed.retry(report, expected, kMu);
+    ASSERT_TRUE(trial.has_value());
+    while (trial)
+    {
+        EXPECT_DOUBLE_EQ(trial->w, Fixed::kGrowth * last);
+        EXPECT_EQ(trial->c, Fixed::kDelta);
+        EXPECT_LE(trial->w, Fixed::kCeiling);
+        last = trial->w;
+        trial = fixed.retry(report, expected, kMu);
+    }
+    EXPECT_GT(Fixed::kGrowth * last, Fixed::kCeiling);
+    fixed.first(kMu);
+    EXPECT_DOUBLE_EQ(fixed.retry(report, expected, kMu)->w, Fixed::kGrowth * Fixed::kDelta);
+}
+
 TEST_P(CorrectionTest, Blind)
 {
     fixed.prepare({}, false);

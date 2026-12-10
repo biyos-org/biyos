@@ -11,12 +11,23 @@ namespace biyos::ipm
 
 Delta Fixed::first(Real) noexcept
 {
-    return {.w = kDelta, .c = kDelta};
+    trial_ = {.w = kDelta, .c = kDelta};
+    return trial_;
 }
 
 std::optional<Delta> Fixed::retry(const linalg::Report &, const linalg::Inertia &, Real) noexcept
 {
-    return std::nullopt;
+    trial_.w *= kGrowth;
+    if (!definite_ || trial_.w > kCeiling)
+    {
+        return std::nullopt;
+    }
+    return trial_;
+}
+
+void Fixed::do_prepare(const linalg::LinearSolver::Capabilities &, bool definite)
+{
+    definite_ = definite;
 }
 
 }
