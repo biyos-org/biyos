@@ -24,6 +24,7 @@
 #include "ipm/restore/unrestored.hpp"
 #include "problems.hpp"
 #include "quadratic.hpp"
+#include "shaped.hpp"
 #include "solver/bricks.hpp"
 
 #include <gtest/gtest.h>
@@ -87,6 +88,7 @@ using biyos::test::equality;
 using biyos::test::failure;
 using biyos::test::Quadratic;
 using biyos::test::Row;
+using biyos::test::Shaped;
 
 constexpr Real kExact = 1e-12;
 constexpr Real kClose = 1e-9;
@@ -487,6 +489,33 @@ TEST_F(RestorationTest, Derivatives)
             EXPECT_NEAR(change, hessian[to_size(k)], kNear);
         }
     }
+}
+
+TEST_F(RestorationTest, Trial)
+{
+    Shaped problem;
+    problem.trial_row = 2.0;
+    Form form = Form::build(problem, lookup, timing);
+    Feasibility feasibility;
+    Problem &elastic = *feasibility.prepare(form, timing);
+    const std::vector<Real> y{0.5, 0.25, 1.0};
+    std::vector<Real> rows{0.0};
+    EXPECT_EQ(elastic.trial(y, rows), elastic.objective(y));
+    EXPECT_EQ(rows, std::vector<Real>{2.75});
+    rows = {0.0};
+    elastic.rows(y, rows);
+    EXPECT_EQ(rows, std::vector<Real>{0.75});
+}
+
+TEST_F(RestorationTest, Overflow)
+{
+    Shaped problem;
+    problem.trial_value = kInfinity;
+    Form form = Form::build(problem, lookup, timing);
+    Feasibility feasibility;
+    Problem &elastic = *feasibility.prepare(form, timing);
+    std::vector<Real> rows{0.0};
+    EXPECT_EQ(elastic.trial(std::vector<Real>{0.5, 0.25, 1.0}, rows), kInfinity);
 }
 
 TEST_F(RestorationTest, Start)

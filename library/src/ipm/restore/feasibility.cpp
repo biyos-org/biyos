@@ -130,6 +130,7 @@ class Elastic final : public Problem
     Real objective(std::span<const Real> x) override;
     void gradient(std::span<const Real> x, std::span<Real> g) override;
     void rows(std::span<const Real> x, std::span<Real> values) override;
+    Real trial(std::span<const Real> x, std::span<Real> values) override;
     void jacobian(std::span<const Real> x, std::span<Real> values) override;
     void hessian(std::span<const Real> x,
                  Real weight,
@@ -140,6 +141,8 @@ class Elastic final : public Problem
     void center(std::span<const Real> x, Real mu) noexcept;
 
   private:
+    void relax(std::span<const Real> x, std::span<Real> values) const noexcept;
+
     Form &form_;
     std::size_t count_;
     std::size_t height_;
@@ -210,6 +213,18 @@ void Elastic::gradient(std::span<const Real> x, std::span<Real> g)
 void Elastic::rows(std::span<const Real> x, std::span<Real> values)
 {
     form_.rows_at(x.first(count_), values);
+    relax(x, values);
+}
+
+Real Elastic::trial(std::span<const Real> x, std::span<Real> values)
+{
+    const Real outer = form_.trial_at(x.first(count_), values);
+    relax(x, values);
+    return std::isfinite(outer) ? objective(x) : outer;
+}
+
+void Elastic::relax(std::span<const Real> x, std::span<Real> values) const noexcept
+{
     for (std::size_t i = 0; i < height_; ++i)
     {
         values[i] += x[count_ + height_ + i] - x[count_ + i];

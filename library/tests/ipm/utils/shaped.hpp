@@ -6,6 +6,7 @@
 #include "linalg/sparse/columns.hpp"
 #include "linalg/sparse/pattern.hpp"
 
+#include <algorithm>
 #include <span>
 #include <vector>
 
@@ -23,6 +24,11 @@ class Shaped final : public ipm::Problem
     Real objective(std::span<const Real>) override { return 0.0; }
     void gradient(std::span<const Real>, std::span<Real>) override {}
     void rows(std::span<const Real>, std::span<Real>) override {}
+    Real trial(std::span<const Real>, std::span<Real> values) override
+    {
+        std::ranges::fill(values, trial_row);
+        return trial_value;
+    }
     void jacobian(std::span<const Real>, std::span<Real>) override {}
     void hessian(std::span<const Real> x, Real, std::span<const Real>, std::span<Real>) override
     {
@@ -39,6 +45,8 @@ class Shaped final : public ipm::Problem
     linalg::Columns columns{1, {0, 1}, {0}};
     linalg::Pattern triangle{1, {0, 1}, {0}};
     std::vector<Real> seen;
+    Real trial_row = 0.0;
+    Real trial_value = 0.0;
 };
 
 }
