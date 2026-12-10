@@ -4,10 +4,13 @@
 #include "io/utils/lines.hpp"
 #include "model/model.hpp"
 
+#include <array>
 #include <vector>
 
 namespace biyos::nl
 {
+
+inline constexpr std::array kOptions{1, 1, 0};
 
 enum class Encoding
 {

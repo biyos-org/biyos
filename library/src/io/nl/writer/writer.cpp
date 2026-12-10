@@ -5,6 +5,7 @@
 #include "core/numeric/identical.hpp"
 #include "core/text/text.hpp"
 #include "expr/forms/terms.hpp"
+#include "io/nl/header.hpp"
 #include "io/nl/source/bounds.hpp"
 #include "io/nl/writer/defined.hpp"
 #include "io/nl/writer/entries.hpp"
@@ -168,7 +169,12 @@ void Plan::print_header(std::ostream &output) const
     }
     const Counts &counts = columns_.counts;
     const auto defined = defined_.counts();
-    output << "g3 1 1 0\n";
+    output << 'g' << kOptions.size();
+    for (const int option : kOptions)
+    {
+        output << ' ' << option;
+    }
+    output << '\n';
     print_row(output, {model_.n_variables(), n_rows(), model_.n_objectives(), ranges, equations});
     print_nonlinear(output);
     print_row(output, {0, 0});
