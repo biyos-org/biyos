@@ -1,3 +1,7 @@
+/* Makes two calls fail, reads each error and names who is at fault by
+   its code. The rejected option keeps its value.
+   Guide: Errors. */
+
 #include <biyos/biyos.h>
 #include <stdio.h>
 

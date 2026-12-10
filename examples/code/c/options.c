@@ -1,3 +1,7 @@
+/* Sets and reads environment options, overrides one on a model, removes
+   the override and describes options by name.
+   Guide: Options. */
+
 #include <biyos/biyos.h>
 #include <stdio.h>
 

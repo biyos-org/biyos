@@ -1,3 +1,7 @@
+"""Copies a model into a second environment and changes the copy alone.
+
+Guide: Copying models."""
+
 import biyos
 
 with biyos.Env() as env, biyos.Env() as other, biyos.Model(env) as model:

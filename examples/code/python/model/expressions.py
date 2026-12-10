@@ -1,3 +1,8 @@
+"""Builds nonlinear functions from expressions, then reads back their
+linear, quadratic and expression tree parts.
+
+Guide: The Python package."""
+
 import biyos
 from biyos import Operator
 

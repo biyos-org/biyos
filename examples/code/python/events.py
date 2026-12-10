@@ -1,3 +1,8 @@
+"""Forwards message events to Python logging and records error events,
+then sets a bad option to raise one.
+
+Guide: Events and timing."""
+
 import logging
 from functools import partial
 

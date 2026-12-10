@@ -1,3 +1,8 @@
+"""Puts one piecewise-linear function in the objective and in a
+constraint, then reads its breakpoints and expressions back.
+
+Guide: The Python package."""
+
 import biyos
 from biyos import Operator
 

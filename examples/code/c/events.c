@@ -1,3 +1,7 @@
+/* Hooks text and JSON printers to an environment and a code reader to a
+   model, then sets a bad option to raise an error event.
+   Guide: Events and timing. */
+
 #include <biyos/biyos.h>
 #include <stdio.h>
 #include <stdlib.h>

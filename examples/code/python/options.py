@@ -1,3 +1,8 @@
+"""Sets and reads environment options, overrides one on a model, removes
+the override and reads an option's versions.
+
+Guide: Options."""
+
 import biyos
 
 with biyos.Env() as env:

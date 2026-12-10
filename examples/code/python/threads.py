@@ -1,3 +1,7 @@
+"""Builds four models on parallel threads, each in its own environment.
+
+Guide: Threads."""
+
 from concurrent.futures import ThreadPoolExecutor
 
 import biyos
