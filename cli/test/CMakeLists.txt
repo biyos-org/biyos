@@ -1,0 +1,13 @@
+function(add_run name file)
+    add_test(NAME ProgramTest.${name}
+        COMMAND ${CMAKE_COMMAND}
+            -D PROGRAM=$<TARGET_FILE:biyos>
+            -D WORK=${CMAKE_CURRENT_BINARY_DIR}/${file}
+            -D VERSION=${biyos_VERSION}
+            -P ${CMAKE_CURRENT_SOURCE_DIR}/${file}.cmake)
+    set_tests_properties(ProgramTest.${name} PROPERTIES
+        ENVIRONMENT_MODIFICATION PATH=path_list_prepend:$<TARGET_FILE_DIR:biyos::biyos>)
+endfunction()
+
+add_run(Version version)
+add_run(Flag flag)
