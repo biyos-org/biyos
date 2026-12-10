@@ -18,8 +18,8 @@ expect_match("${err}" "unknown format 'xyz'")
 run(2)
 expect_match("${err}" "no command")
 
-run(2 solve small.mps)
-expect_match("${err}" "unknown command 'solve'")
+run(2 fly small.mps)
+expect_match("${err}" "unknown command 'fly'")
 
 run(2 version 1)
 expect_match("${err}" "version takes no operand")

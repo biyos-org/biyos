@@ -9,6 +9,7 @@ namespace biyos::cli
 
 void check(BIYOS_env *env, const Arguments &args);
 void convert(BIYOS_env *env, const Arguments &args);
+void solve(BIYOS_env *env, const Arguments &args);
 void version(BIYOS_env *env, const Arguments &args);
 
 }
