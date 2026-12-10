@@ -1,6 +1,7 @@
 #include "biyos/biyos.h"
 #include "core/env/env.hpp"
 #include "core/env/status.hpp"
+#include "core/events/event.hpp"
 #include "core/numbers.hpp"
 #include "core/numeric/limits.hpp"
 #include "core/numeric/tolerances.hpp"
@@ -11,6 +12,7 @@
 #include "core/timing/timer.hpp"
 #include "failure.hpp"
 #include "ipm/barrier/barrier.hpp"
+#include "ipm/barrier/centrality.hpp"
 #include "ipm/barrier/monotone.hpp"
 #include "ipm/barrier/probing.hpp"
 #include "ipm/barrier/quality.hpp"
@@ -41,8 +43,12 @@ namespace
 {
 
 using biyos::BarrierMode;
+using biyos::Claim;
 using biyos::Deadline;
 using biyos::Env;
+using biyos::Event;
+using biyos::EventKind;
+using biyos::EventLevel;
 using biyos::Index;
 using biyos::kEpsilon;
 using biyos::kInfinity;
@@ -60,6 +66,7 @@ using biyos::Tolerances;
 using biyos::ipm::Adaptive;
 using biyos::ipm::Barrier;
 using biyos::ipm::Blocks;
+using biyos::ipm::Centrality;
 using biyos::ipm::Form;
 using biyos::ipm::Iterate;
 using biyos::ipm::Lengths;
@@ -128,6 +135,24 @@ std::vector<Case> slice()
             {loose, {0.5, 0.0}},
             {unused, {0.5, 0.0}},
             {[] { return ray(1.0); }, {1.0}}};
+}
+
+biyos::Hook kept(std::vector<Event> &events)
+{
+    return [&events](const Event &event) { events.push_back(event); };
+}
+
+Index monotone_steps(const std::vector<Event> &iterations)
+{
+    Index count = 0;
+    for (const Event &event : iterations)
+    {
+        for (const biyos::Field &entry : event.fields)
+        {
+            count += entry.name == "mode" && entry.value == "monotone" ? 1 : 0;
+        }
+    }
+    return count;
 }
 
 class Gauge final : public Barrier
@@ -409,6 +434,15 @@ class BarrierTest : public testing::Test
                                  Stopping::Kkt,
                                  deadline,
                                  timed);
+    }
+
+    Real sigma_at(Barrier &rule, Real xi)
+    {
+        rule.prepare(plane_blocks);
+        u = {1.0, 1.0};
+        w = {xi / (2.0 - xi), 1.0};
+        phi = 1.0;
+        return rule.update(0.1, subproblem(1.0), probe, timing).mu / plane_blocks.average(u, w);
     }
 
     void add_pair()
@@ -840,6 +874,91 @@ TEST_F(BarrierTest, Range)
     EXPECT_EQ(adaptive.range(1e-12, subproblem(1.0)).lowest, kSettings.highest);
     threshold = 0.0;
     EXPECT_EQ(adaptive.range(1e-3, subproblem(1.0)).lowest, kSettings.lowest);
+}
+
+TEST_F(BarrierTest, CentralityEdge)
+{
+    for (const Real xi : {0.0, 0.02})
+    {
+        Centrality rule(kSettings);
+        EXPECT_DOUBLE_EQ(sigma_at(rule, xi), 0.8);
+        EXPECT_FALSE(rule.clipped());
+        EXPECT_EQ(rule.mode(), Mode::Free);
+    }
+    EXPECT_EQ(probe.calls(), 0);
+}
+
+TEST_F(BarrierTest, CentralityClip)
+{
+    Centrality rule(kSettings);
+    EXPECT_EQ(sigma_at(rule, 1.0), kSettings.lowest);
+    EXPECT_TRUE(rule.clipped());
+    EXPECT_EQ(rule.mode(), Mode::Free);
+    EXPECT_EQ(probe.calls(), 0);
+}
+
+TEST_F(BarrierTest, CentralityRatio)
+{
+    for (const Real ratio : {1.0, 1.5})
+    {
+        Centrality rule(kSettings);
+        EXPECT_NEAR(sigma_at(rule, 0.05 / (0.05 + ratio)), 0.1 * ratio * ratio * ratio, kNear);
+        EXPECT_FALSE(rule.clipped());
+    }
+    EXPECT_EQ(probe.calls(), 0);
+}
+
+TEST_F(BarrierTest, CentralityNan)
+{
+    Centrality rule(kSettings);
+    sigma_at(rule, kNan);
+    EXPECT_EQ(rule.mode(), Mode::Monotone);
+    EXPECT_FALSE(rule.clipped());
+    EXPECT_EQ(probe.calls(), 0);
+}
+
+TEST_F(BarrierTest, CentralityOptions)
+{
+    add_bricks(env.registry(), env.pool());
+    options.set_double(Option::BarrierLowest, 0.5);
+    const std::unique_ptr<Barrier> rule = made("centrality");
+    EXPECT_EQ(sigma_at(*rule, 1.0), 0.5);
+    EXPECT_TRUE(rule->clipped());
+}
+
+TEST_F(BarrierTest, Centrality)
+{
+    add_bricks(env.registry(), env.pool());
+    options.set_string(Option::IpmCorrect, "inertia");
+    for (const Case &item : slice())
+    {
+        Quadratic model = item.made();
+        TimingTree calls;
+        const Outcome monotone = solved(model, item.start, "monotone");
+        const Outcome centrality = solved(model, item.start, "centrality", {env.stream(), calls});
+        EXPECT_EQ(centrality.report.status, TerminationStatus::LocallySolved);
+        const std::size_t iteration = child(calls, top(calls, "engine"), "iteration");
+        const std::size_t rule = child(calls, iteration, "barrier");
+        ASSERT_NE(rule, TimingTree::kNone);
+        EXPECT_EQ(calls.nodes()[rule].count, centrality.iterations);
+        EXPECT_TRUE(spans(calls, rule).empty());
+        const std::size_t solve = child(calls, iteration, "solve");
+        ASSERT_NE(solve, TimingTree::kNone);
+        EXPECT_EQ(calls.nodes()[solve].count, centrality.iterations);
+        ASSERT_EQ(centrality.iterate.x.size(), monotone.iterate.x.size());
+        for (std::size_t i = 0; i < centrality.iterate.x.size(); ++i)
+        {
+            EXPECT_NEAR(centrality.iterate.x[i], monotone.iterate.x[i], kNear);
+        }
+    }
+    options.set_int(Option::IterationLimit, 100);
+    std::vector<Event> iterations;
+    env.events().add_hook(EventKind::Iteration, EventLevel::Info, kept(iterations));
+    Quadratic unbounded = ray(-1.0);
+    const Outcome outcome = solved(unbounded, {1.0}, "centrality");
+    EXPECT_EQ(outcome.report.status, TerminationStatus::IterationLimit);
+    EXPECT_EQ(outcome.report.claim, Claim::None);
+    EXPECT_GT(monotone_steps(iterations), 0);
 }
 
 TEST_F(BarrierTest, QualityScore)

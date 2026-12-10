@@ -173,6 +173,7 @@ add_library(biyos_internal STATIC
     io/utils/refuse.cpp
     io/utils/report.cpp
     ipm/barrier/barrier.cpp
+    ipm/barrier/centrality.cpp
     ipm/barrier/monotone.cpp
     ipm/barrier/probing.cpp
     ipm/barrier/quality.cpp

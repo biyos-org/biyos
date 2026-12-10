@@ -11,6 +11,8 @@
 
 #include <gtest/gtest.h>
 
+#include <cmath>
+#include <limits>
 #include <memory>
 #include <vector>
 
@@ -32,6 +34,8 @@ using biyos::test::Pair;
 using biyos::test::Quadratic;
 
 using Reals = std::vector<Real>;
+
+constexpr Real kNan = std::numeric_limits<Real>::quiet_NaN();
 
 Quadratic boxed(Real lower, Real upper)
 {
@@ -85,4 +89,22 @@ TEST_F(BlocksTest, Empty)
     EXPECT_EQ(blocks.degree(), 0);
     EXPECT_EQ(blocks.complementarity(Reals{}, Reals{}), 0.0);
     EXPECT_EQ(blocks.average(Reals{}, Reals{}), 0.0);
+    EXPECT_EQ(blocks.centrality(Reals{}, Reals{}, 1.0), kInfinity);
+}
+
+TEST_F(BlocksTest, Centrality)
+{
+    Quadratic problem = boxed(0.0, 1.0);
+    const Form form = built(problem);
+    Blocks blocks(form);
+    blocks.add(std::make_unique<Pair>(std::vector<Index>{0, 0}, Reals{1.0, 1.0}));
+    const Reals u{0.5, 2.0, 3.0, 1.0};
+    const Reals w{2.0, 0.25, 1.0, 2.0};
+    EXPECT_EQ(blocks.centrality(u, w, 0.5), 1.0);
+    const Reals tight{2.0, 0.25, 0.1, 0.1};
+    EXPECT_EQ(blocks.centrality(u, tight, 0.5), 0.4);
+    const Reals first{kNan, 0.25, 1.0, 2.0};
+    EXPECT_TRUE(std::isnan(blocks.centrality(u, first, 0.5)));
+    const Reals last{2.0, 0.25, kNan, 2.0};
+    EXPECT_TRUE(std::isnan(blocks.centrality(u, last, 0.5)));
 }

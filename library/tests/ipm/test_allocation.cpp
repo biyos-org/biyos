@@ -407,3 +407,10 @@ TEST(AllocationTest, Quality)
     biyos::solver::add_bricks(env.registry(), env.pool());
     EXPECT_EQ(solve_allocations(env, 1, "quality"), solve_allocations(env, 4, "quality"));
 }
+
+TEST(AllocationTest, Centrality)
+{
+    Env env;
+    biyos::solver::add_bricks(env.registry(), env.pool());
+    EXPECT_EQ(solve_allocations(env, 1, "centrality"), solve_allocations(env, 4, "centrality"));
+}

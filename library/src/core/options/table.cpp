@@ -344,8 +344,8 @@ constexpr std::array kTable{
         .name = "ipm_barrier",
         .scope = Scope::Model,
         .rule = StringRule{.default_value = "monotone"},
-        .doc = "The barrier parameter update of an interior point method: monotone, probing or "
-               "quality.",
+        .doc = "The barrier parameter update of an interior point method: monotone, probing, "
+               "quality or centrality.",
         .versions = {.since = {0, 1, 0}},
     },
     OptionSpec{
