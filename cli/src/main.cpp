@@ -27,13 +27,14 @@ struct Entry
 };
 
 constexpr std::array kCommands = {
+    Entry{.name = "check", .command = check},
     Entry{.name = "convert", .command = convert},
     Entry{.name = "version", .command = version},
 };
 
 constexpr const char *kUsage =
     "usage: biyos [--json] [--level debug|info|warn|err] [--quiet] [--format NAME]"
-    " (version | convert IN OUT)";
+    " (check FILE | convert IN OUT | version)";
 
 Command command_named(const std::string &name)
 {
