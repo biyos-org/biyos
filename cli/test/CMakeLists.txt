@@ -4,6 +4,7 @@ function(add_run name file)
             -D PROGRAM=$<TARGET_FILE:biyos>
             -D WORK=${CMAKE_CURRENT_BINARY_DIR}/${file}
             -D VERSION=${biyos_VERSION}
+            -D UTILS=${CMAKE_CURRENT_SOURCE_DIR}/utils
             -P ${CMAKE_CURRENT_SOURCE_DIR}/${file}.cmake)
     set_tests_properties(ProgramTest.${name} PROPERTIES
         ENVIRONMENT_MODIFICATION PATH=path_list_prepend:$<TARGET_FILE_DIR:biyos::biyos>)
