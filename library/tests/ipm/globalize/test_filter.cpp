@@ -426,6 +426,34 @@ TEST_F(FilterTest, Nonfinite)
     }
 }
 
+TEST_F(FilterTest, Overflow)
+{
+    const Real infinity = std::numeric_limits<Real>::infinity();
+    Scripted trial(kNear,
+                   kFalling,
+                   {{.theta = infinity, .objective = infinity, .barrier = infinity}, kLowered},
+                   {{.measures = kLowered, .lengths = kLengths}});
+    const std::optional<Accepted> accepted = accept(trial);
+    ASSERT_TRUE(accepted.has_value());
+    EXPECT_FALSE(accepted->along_correction);
+    EXPECT_EQ(accepted->trials, 2);
+    EXPECT_EQ(trial.alphas, (std::vector<Real>{1.0, 0.5}));
+    EXPECT_TRUE(trial.weights.empty());
+}
+
+TEST_F(FilterTest, Underflow)
+{
+    const Real infinity = std::numeric_limits<Real>::infinity();
+    Scripted trial(kNear,
+                   kFalling,
+                   {{.theta = 2.0 * kSmall, .objective = -1.0, .barrier = infinity}},
+                   {{.measures = kLowered, .lengths = kLengths}});
+    const std::optional<Accepted> accepted = accept(trial);
+    ASSERT_TRUE(accepted.has_value());
+    EXPECT_TRUE(accepted->along_correction);
+    EXPECT_EQ(trial.weights, (std::vector<Real>{1.0}));
+}
+
 TEST_F(FilterTest, Boundary)
 {
     const Lengths lengths{.primal = 1e-8, .dual = 1.0};
