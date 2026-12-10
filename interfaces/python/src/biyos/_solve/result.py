@@ -2,6 +2,7 @@ import weakref
 from collections.abc import Callable, Sequence
 from ctypes import byref, c_size_t, create_string_buffer
 from functools import partial
+from os import PathLike, fspath
 from typing import TYPE_CHECKING, NoReturn, SupportsIndex, overload
 
 from biyos._capi import lib
@@ -9,6 +10,7 @@ from biyos._convert.arrays import counted, picked
 from biyos._convert.handles import Handles
 from biyos._convert.integers import integer
 from biyos._convert.numbers import Index, Real, c_integer, c_real
+from biyos._convert.text import text
 from biyos._env.held import Held
 from biyos._model.blocks import (
     Block,
@@ -319,6 +321,55 @@ class Result(Held):
             *(value.value for value in values),
         )
 
+    def writesol(self, path: str | PathLike[str]) -> None:
+        """Write the AMPL solution file of the result.
+
+        The file is made or replaced. It answers the NL file the model was
+        read from, until a variable, constraint or complement is added or
+        deleted, and otherwise the NL file ``Model.write`` writes for the
+        model with ``FileFormat.NL``: the duals of its rows and the values
+        of its variables in that file's order, and the termination as
+        AMPL's ``solve_result_num``. A dual is the multiplier
+        of a constraint times 1 for a minimisation and -1 for a maximisation,
+        the derivative of the optimal objective with respect to the
+        constraint's bound.
+
+        The model must not have changed since the solve. An added variable
+        or constraint raises ``Error`` and a deletion ``ValueError``; any
+        other change gives a file that does not answer the model.
+
+        Parameters
+        ----------
+        path
+            The path of the file.
+
+        Raises
+        ------
+        TypeError
+            When ``path`` is not a str or a path.
+        ValueError
+            When ``path`` holds a null character or cannot be encoded as
+            UTF-8, the result or its model is closed, or the result predates
+            a deletion from its model.
+        Error
+            When the model no longer fits the result, the file cannot be
+            written, or the model holds a part NL cannot carry or a
+            complementarity constraint.
+
+        Notes
+        -----
+        Ctrl-C during the call is described in ``Env.interrupt``.
+
+        See Also
+        --------
+        BIYOS_writesol
+        """
+        name = text("path", fspath(path))
+        model = self._solved()
+        writer = self._env._watched(lib.BIYOS_writesol)
+        with self._env._busy(), model._entered():
+            self._run(writer, model._handle, name)
+
     def _begin(self, model: "Model") -> None:
         self._start(model._env)
         self._model = weakref.ref(model)
@@ -335,6 +386,12 @@ class Result(Held):
         model = self._model()
         if not isinstance(idx, (View, Block)) or model is None:
             return model
+        return self._solved()
+
+    def _solved(self) -> "Model":
+        model = self._model()
+        if model is None:
+            raise ValueError("the model is closed")
         if model._gen != self._gen:
             raise ValueError("the result predates a deletion from its model")
         return model
