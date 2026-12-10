@@ -138,6 +138,21 @@ int status_of(const Callback &callback, Part part, const Request &request, std::
     throw Error(ErrorKind::Callback, item("callback", index), reason);
 }
 
+bool computed(const Callback &callback, Part part, const Request &request, std::span<Real> out)
+{
+    const int status = status_of(callback, part, request, out);
+    if (status < 0)
+    {
+        fail(request.callback, part, status, "");
+    }
+    if (status > 0)
+    {
+        std::ranges::fill(out, std::numeric_limits<Real>::quiet_NaN());
+        return false;
+    }
+    return true;
+}
+
 }
 
 bool has(const Callback &callback, Part part) noexcept
@@ -161,23 +176,21 @@ void require(const Model &model, Part part)
     }
 }
 
+void evaluate(const Callback &callback, Part part, const Request &request, std::span<Real> out)
+{
+    computed(callback, part, request, out);
+}
+
 void evaluate(const Checker &checker,
               const Callback &callback,
               Part part,
               const Request &request,
               std::span<Real> out)
 {
-    const int status = status_of(callback, part, request, out);
-    if (status < 0)
+    if (computed(callback, part, request, out))
     {
-        fail(request.callback, part, status, "");
+        check_finite(checker, request.callback, part, out);
     }
-    if (status > 0)
-    {
-        std::ranges::fill(out, std::numeric_limits<Real>::quiet_NaN());
-        return;
-    }
-    check_finite(checker, request.callback, part, out);
 }
 
 bool sample(const Checker &checker,

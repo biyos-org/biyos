@@ -129,7 +129,10 @@ const Lower &Evaluation::hessian_pattern() const noexcept
     return program_.hessian.pattern();
 }
 
-void Evaluation::values(const Lookup &lookup, std::span<const Real> x, std::span<Real> f)
+void Evaluation::values(const Lookup &lookup,
+                        std::span<const Real> x,
+                        std::span<Real> f,
+                        Outputs outputs)
 {
     const Timer timer(stream_, tree_, kModule, "values");
     check(x);
@@ -142,7 +145,7 @@ void Evaluation::values(const Lookup &lookup, std::span<const Real> x, std::span
     {
         f[to_size(program_.rooted[e])] += values_[e];
     }
-    evaluate_function(Checker(stream_, lookup, kModule), {.x = x, .w = {}, .v = {}}, f);
+    evaluate_function(Checker(stream_, lookup, kModule), {.x = x, .w = {}, .v = {}}, f, outputs);
 }
 
 void Evaluation::jacobian(const Lookup &lookup, std::span<const Real> x, std::span<Real> g)
@@ -234,13 +237,23 @@ void Evaluation::term_jacobian(std::span<const Real> x, std::span<Real> g) const
     }
 }
 
-void Evaluation::evaluate_function(const Checker &checker, const Point &point, std::span<Real> f)
+void Evaluation::evaluate_function(const Checker &checker,
+                                   const Point &point,
+                                   std::span<Real> f,
+                                   Outputs outputs)
 {
     for (Index c = 0; c < model_.n_callbacks(); ++c)
     {
         const Callback &callback = model_.callback(c);
         const std::span<Real> out = std::span(out_).first(callback.covered.size());
-        evaluate(checker, callback, Part::Function, request(c, point), out);
+        if (outputs == Outputs::Checked)
+        {
+            evaluate(checker, callback, Part::Function, request(c, point), out);
+        }
+        else
+        {
+            evaluate(callback, Part::Function, request(c, point), out);
+        }
         for (std::size_t i = 0; i < out.size(); ++i)
         {
             f[to_size(callback.covered[i])] += out[i];
