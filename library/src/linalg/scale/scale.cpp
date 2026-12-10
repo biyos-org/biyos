@@ -61,24 +61,6 @@ void Scaling::scale(const Pattern &pattern,
     fill(pattern, values, result);
 }
 
-Real largest_scaled(const Pattern &pattern,
-                    std::span<const Real> values,
-                    std::span<const Real> scale)
-{
-    const std::span<const Offset> starts = pattern.starts();
-    const std::span<const Index> rows = pattern.rows();
-    Real largest = 0.0;
-    for (Index j = 0; j < pattern.size(); ++j)
-    {
-        for (Offset p = starts[to_size(j)]; p < starts[to_size(j) + 1]; ++p)
-        {
-            const Real both = scale[to_size(rows[to_size(p)])] * scale[to_size(j)];
-            largest = (std::max)(largest, std::abs(both * values[to_size(p)]));
-        }
-    }
-    return largest;
-}
-
 void column_largest(const Pattern &pattern,
                     std::span<const Real> values,
                     std::span<const Real> scale,

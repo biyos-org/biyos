@@ -42,6 +42,8 @@ class Lapack final : public LinearSolver
     bool hinted_ = false;
     Scale scale_;
     std::vector<Real> pivot_scale_;
+    std::vector<Real> references_;
+    std::vector<Real> floors_;
     Pattern pattern_{0, {0}, {}};
     Block dense_{0, 0};
     Ldl ldl_ = ldl_for(0);

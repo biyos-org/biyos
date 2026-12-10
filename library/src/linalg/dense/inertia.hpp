@@ -19,11 +19,14 @@ struct Inertia
     bool operator==(const Inertia &) const = default;
 };
 
+struct Pivots
+{
+    std::span<const Real> floors;
+    std::span<const Real> scale = {};
+};
+
 Inertia inertia_of(const Ldl &ldl, Real threshold);
 Inertia inertia_of(const Ldl &ldl, Real threshold, std::vector<Index> &zeros);
-Inertia inertia_of(const Ldl &ldl,
-                   Real threshold,
-                   std::span<const Real> scale,
-                   std::vector<Index> &zeros);
+Inertia inertia_of(const Ldl &ldl, Pivots pivots, std::vector<Index> &zeros);
 
 }
