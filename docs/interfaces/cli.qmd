@@ -12,7 +12,7 @@ The `biyos` program reads, checks and solves a model file from a terminal. It ca
 | `biyos solve FILE [name=value ...]` | Solves the model in `FILE` and prints the outcome. |
 | `biyos replay REPRO [name=value ...]` | Solves the model of a [reproducer](#sec-repro) with its options and prints the outcome. |
 
-The extension of a file gives its format: `.mps`, `.nl`, `.bys` or `.cbf` ([File formats](#sec-formats)). `--format NAME` overrides it for the file read, with `mps`, `fixmps`, `nl`, `bys` or `cbf`, and is the only way to read fixed MPS.
+The extension of a file gives its format: `.mps`, `.nl`, `.bys` or `.cbf` ([File formats](#sec-formats)). `--format NAME` overrides it for the file read by `check`, `convert` or `solve`, with `mps`, `fixmps`, `nl`, `bys` or `cbf`, and is the only way to read fixed MPS.
 
 ## Options {#sec-cli-options}
 
@@ -46,7 +46,7 @@ test deadline fail - -
 
 Each code is its macro without the prefix, in lower case: `local` is `BIYOS_TRM_LOCAL` ([Solve status](#sec-capi-status)). A value that does not apply prints as `-`.
 
-`-o PATH` also writes the point to `PATH`, one record per line: the kind, the index from 0, the value and the name, empty when the record has none. The kinds come in order: `x` for the variables, `conmul` for the constraint multipliers, then `varmul` for the bound multipliers. The name comes last, since a fixed MPS name may hold spaces. Values print with 17 significant digits, so they read back exactly.
+`-o PATH`, on `solve` and `replay` only, also writes the point to `PATH`, one record per line: the kind, the index from 0, the value and the name, empty when the record has none. The kinds come in order: `x` for the variables, `conmul` for the constraint multipliers, then `varmul` for the bound multipliers. The name comes last, since a fixed MPS name may hold spaces. Values print with 17 significant digits, so they read back exactly.
 
 ```text
 x 0 3.3333333326638512 x

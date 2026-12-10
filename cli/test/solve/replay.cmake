@@ -31,5 +31,8 @@ expect_match("${err}" "replay takes REPRO")
 run(2 replay curve.repro maxiter=x)
 expect_match("${err}" "bad value in 'maxiter=x'")
 
+run(2 --format bys replay curve.repro)
+expect_match("${err}" "replay takes no --format")
+
 run(1 replay curve.bys)
 expect_match("${err}" "error ")
