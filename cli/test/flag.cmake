@@ -26,3 +26,6 @@ expect_match("${err}" "version takes no operand")
 
 run(2 convert small.mps)
 expect_match("${err}" "convert takes IN and OUT")
+
+run(2 check small.mps small.bys)
+expect_match("${err}" "check takes FILE")
