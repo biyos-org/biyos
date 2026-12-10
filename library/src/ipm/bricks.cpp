@@ -3,6 +3,7 @@
 #include "core/bricks/registry.hpp"
 #include "core/options/lookup.hpp"
 #include "ipm/barrier/barrier.hpp"
+#include "ipm/barrier/centrality.hpp"
 #include "ipm/barrier/monotone.hpp"
 #include "ipm/barrier/probing.hpp"
 #include "ipm/barrier/quality.hpp"
@@ -105,6 +106,11 @@ std::unique_ptr<Barrier> make_quality(const Lookup &lookup)
     return std::make_unique<Quality>(adaptive_settings(lookup));
 }
 
+std::unique_ptr<Barrier> make_centrality(const Lookup &lookup)
+{
+    return std::make_unique<Centrality>(adaptive_settings(lookup));
+}
+
 std::unique_ptr<Start> make_push(const Lookup &)
 {
     return std::make_unique<Push>();
@@ -141,6 +147,7 @@ void add_bricks(Registry &registry)
     registry.add<Barrier>("monotone", {}, make_monotone);
     registry.add<Barrier>("probing", kProbingOptions, make_probing);
     registry.add<Barrier>("quality", {}, make_quality);
+    registry.add<Barrier>("centrality", {}, make_centrality);
     registry.add<Start>("push", {}, make_push);
     registry.add<Step>("boundary", {}, make_boundary);
 }
