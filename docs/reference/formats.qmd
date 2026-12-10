@@ -184,7 +184,7 @@ The first field of a line is a letter, often followed by a number in the same fi
 
 ### Header
 
-The file starts with ten lines. The first starts with `g` for text or `b` for binary. The other forms AMPL writes, `h` and `z` for large files and `B`, `G`, `H` and `Z` for debugging, are refused with `BIYOS_ERR_NOTSUP`. The next nine hold counts in the order Gay gives. The second line starts with the numbers of variables, constraints and objectives, and its sixth value, which a file may leave out, is the number of logical constraints. The counts fix the kind of each variable from its place in the order of variables in Gay's tables [@gay2017]. Every variable they do not mark integer or binary is continuous.
+The file starts with ten lines. The first starts with `g` for text or `b` for binary. The other forms AMPL writes, `h` and `z` for large files and `B`, `G`, `H` and `Z` for debugging, are refused with `BIYOS_ERR_NOTSUP`. The letter may be followed by a count of options, at most 9, the options, and the tolerance `vbtol` when the second option is 3. The model keeps them, with the order of the file's rows and variables, for its [solution file](#sec-nl-sol). The next nine hold counts in the order Gay gives. The second line starts with the numbers of variables, constraints and objectives, and its sixth value, which a file may leave out, is the number of logical constraints. The counts fix the kind of each variable from its place in the order of variables in Gay's tables [@gay2017]. Every variable they do not mark integer or binary is continuous.
 
 ### Binary
 

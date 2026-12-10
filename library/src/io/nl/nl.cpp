@@ -18,6 +18,7 @@
 #include <algorithm>
 #include <istream>
 #include <memory>
+#include <numeric>
 #include <optional>
 #include <span>
 #include <string>
@@ -70,6 +71,7 @@ class NlReader
     Bounds read_bound();
     void finish();
     std::vector<Constraint> constraints_of(Index first) const;
+    NlFile file_of() const;
     void check_bodies(Index first, Index n, std::string_view noun);
 
     Stream stream_;
@@ -110,6 +112,7 @@ Model NlReader::read()
         segment();
     }
     finish();
+    model_.set_nl_file(file_of());
     return std::move(model_);
 }
 
@@ -387,6 +390,18 @@ std::vector<Constraint> NlReader::constraints_of(Index first) const
         constraints.push_back({.function = logical + k, .lower = 1.0, .upper = 1.0});
     }
     return constraints;
+}
+
+NlFile NlReader::file_of() const
+{
+    std::vector<Index> rows(to_size(header_.constraints - header_.complements));
+    std::iota(rows.begin(), rows.end(), Index{0});
+    std::vector<Index> columns(to_size(header_.variables));
+    std::iota(columns.begin(), columns.end(), Index{0});
+    return {.rows = std::move(rows),
+            .columns = std::move(columns),
+            .options = header_.options,
+            .vbtol = header_.vbtol};
 }
 
 void NlReader::check_bodies(Index first, Index n, std::string_view noun)

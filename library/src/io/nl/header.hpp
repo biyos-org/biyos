@@ -5,6 +5,7 @@
 #include "model/model.hpp"
 
 #include <array>
+#include <optional>
 #include <vector>
 
 namespace biyos::nl
@@ -29,6 +30,8 @@ struct Header
     Index logical;
     std::vector<VariableKind> kinds;
     Encoding encoding;
+    std::vector<Offset> options;
+    std::optional<Real> vbtol;
 };
 
 Header read_header(Lines &lines, Offset bytes);
