@@ -74,4 +74,9 @@ BIYOS_int format_of(std::string_view path)
     throw Usage{.problem = "no format for '" + std::string(path) + "', give --format"};
 }
 
+BIYOS_int read_format(std::string_view path, std::string_view name)
+{
+    return name.empty() ? format_of(path) : format_named(name);
+}
+
 }

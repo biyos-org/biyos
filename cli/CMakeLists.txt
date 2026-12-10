@@ -25,11 +25,14 @@ endif()
 
 add_executable(biyos
     src/arguments.cpp
-    src/convert.cpp
+    src/commands/check.cpp
+    src/commands/convert.cpp
+    src/commands/version.cpp
     src/events.cpp
     src/formats.cpp
     src/main.cpp
-    src/version.cpp)
+    src/models.cpp)
+target_include_directories(biyos PRIVATE src)
 target_link_libraries(biyos PRIVATE biyos::biyos)
 set_target_properties(biyos PROPERTIES CXX_STANDARD 20 CXX_STANDARD_REQUIRED ON CXX_EXTENSIONS OFF)
 target_compile_options(biyos PRIVATE ${warnings})
