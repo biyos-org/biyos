@@ -35,6 +35,7 @@ add_executable(biyos
     src/models.cpp
     src/options.cpp
     src/solving/outcome.cpp
+    src/solving/point.cpp
     src/solving/solve.cpp
     src/solving/text.cpp)
 target_include_directories(biyos PRIVATE src)

@@ -24,7 +24,7 @@ void solve(BIYOS_env *env, const Arguments &args)
     set_options(env, settings);
     const Model mdl = read_model(env, file, format);
     set_options(mdl.get(), settings);
-    solve_model(mdl.get());
+    solve_model(mdl.get(), args.output);
 }
 
 }

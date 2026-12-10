@@ -92,6 +92,10 @@ Arguments parse(std::span<char *const> words)
         {
             args.format = value_after(words, at);
         }
+        else if (word == "-o")
+        {
+            args.output = value_after(words, at);
+        }
         else
         {
             add_word(args, word);

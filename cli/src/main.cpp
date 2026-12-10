@@ -34,7 +34,7 @@ constexpr std::array kCommands = {
 };
 
 constexpr const char *kUsage =
-    "usage: biyos [--json] [--level debug|info|warn|err] [--quiet] [--format NAME]"
+    "usage: biyos [--json] [--level debug|info|warn|err] [--quiet] [--format NAME] [-o PATH]"
     " (check FILE | convert IN OUT | solve FILE [name=value ...] | version)";
 
 Command command_named(const std::string &name)
