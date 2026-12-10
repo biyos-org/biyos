@@ -626,6 +626,7 @@ TEST_F(RestorationTest, Return)
     for (const Event &event : back)
     {
         EXPECT_EQ(field(event, "moved"), "0");
+        EXPECT_EQ(field(event, "nonfinite"), "0");
     }
     EXPECT_EQ(to_size(gate.augments), back.size());
 }

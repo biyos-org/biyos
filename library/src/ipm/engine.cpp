@@ -347,6 +347,7 @@ void Engine::follow(Shift shift)
 
 bool Engine::take_step()
 {
+    const Index before = line_.nonfinite();
     const Lengths lengths = roles_.step->lengths(iterate_, direction_, progress_.mu, timing_);
     const std::optional<Accepted> accepted =
         roles_.globalization->accept(line_, lengths, progress_.mu, timing_);
@@ -356,11 +357,11 @@ bool Engine::take_step()
     }
     const Iterate &along = accepted->along_correction ? line_.correction() : direction_;
     move(iterate_, along, accepted->lengths.primal, accepted->lengths.dual);
-    moved(*accepted);
+    moved(*accepted, line_.nonfinite() - before);
     return true;
 }
 
-void Engine::moved(const Accepted &accepted)
+void Engine::moved(const Accepted &accepted, Index nonfinite)
 {
     widen();
     roles_.step->reset(iterate_, progress_.mu, timing_);
@@ -368,6 +369,7 @@ void Engine::moved(const Accepted &accepted)
     progress_.step = accepted.lengths.primal;
     progress_.zstep = accepted.lengths.dual;
     progress_.trials = accepted.trials;
+    progress_.nonfinite = nonfinite;
     progress_.accept = accepted.kind;
 }
 
@@ -415,7 +417,7 @@ void Engine::leave()
     const Lengths lengths = roles_.step->lengths(iterate_, direction_, progress_.mu, timing_);
     move(iterate_, direction_, 0.0, lengths.dual);
     recovery_->recover(iterate_.x, iterate_.s);
-    moved({.lengths = {.primal = 1.0, .dual = lengths.dual}, .trials = 0});
+    moved({.lengths = {.primal = 1.0, .dual = lengths.dual}, .trials = 0}, 0);
 }
 
 void Engine::widen()

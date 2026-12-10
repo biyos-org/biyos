@@ -28,6 +28,7 @@ struct Progress
     Real deltac = 0.0;
     Index factors = 0;
     Index trials = 0;
+    Index nonfinite = 0;
     Index moved = 0;
     Real theta = 0.0;
     Acceptance accept = Acceptance::None;
