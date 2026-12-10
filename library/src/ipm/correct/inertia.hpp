@@ -30,7 +30,7 @@ class Inertial final : public Correction
                                Real mu) noexcept override;
 
   private:
-    void do_prepare(const linalg::LinearSolver::Capabilities &capabilities) override;
+    void do_prepare(const linalg::LinearSolver::Capabilities &capabilities, bool definite) override;
     Real next() const noexcept;
     Real kept() const noexcept;
     Real start() const noexcept;

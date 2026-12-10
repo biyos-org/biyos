@@ -48,7 +48,7 @@ bool Kkt::assemble(const Iterate &iterate,
 const linalg::Report &Kkt::factor(Timing timing)
 {
     require(Stage::Assembled, "factor", "a finite assemble");
-    const linalg::Report &report = solver_->factor(matrix_, timing);
+    const linalg::Report &report = do_factor(*solver_, matrix_, timing);
     newton_.inertia = report.inertia;
     stage_ = Stage::Factored;
     return report;
@@ -84,6 +84,18 @@ void Kkt::require(Stage stage, std::string_view call, std::string_view after) co
 linalg::Inertia Kkt::expected() const noexcept
 {
     return expected_;
+}
+
+bool Kkt::definite() const noexcept
+{
+    return false;
+}
+
+const linalg::Report &Kkt::do_factor(linalg::LinearSolver &solver,
+                                     std::span<const Real> matrix,
+                                     Timing timing)
+{
+    return solver.factor(matrix, timing);
 }
 
 }

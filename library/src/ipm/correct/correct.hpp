@@ -19,7 +19,7 @@ class Correction : public Brick
     static constexpr std::string_view kRole = "correct";
     static constexpr Option kOption = Option::IpmCorrect;
 
-    void prepare(const linalg::LinearSolver::Capabilities &capabilities);
+    void prepare(const linalg::LinearSolver::Capabilities &capabilities, bool definite);
     bool accepts(const linalg::Report &report, const linalg::Inertia &expected) const noexcept;
     static bool singular(const linalg::Report &report) noexcept;
     virtual Delta first(Real mu) noexcept = 0;
@@ -28,7 +28,7 @@ class Correction : public Brick
                                        Real mu) noexcept = 0;
 
   private:
-    virtual void do_prepare(const linalg::LinearSolver::Capabilities &) {}
+    virtual void do_prepare(const linalg::LinearSolver::Capabilities &, bool) {}
 
     bool blind_ = false;
 };

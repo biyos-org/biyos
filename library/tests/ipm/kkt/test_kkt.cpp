@@ -425,6 +425,11 @@ TEST_P(KktTest, Expected)
     EXPECT_EQ(kkt.expected(), (biyos::linalg::Inertia{.positive = 5, .negative = 3, .zero = 0}));
 }
 
+TEST_P(KktTest, Indefinite)
+{
+    EXPECT_FALSE(kkt.definite());
+}
+
 TEST_P(KktTest, Analysis)
 {
     resize();

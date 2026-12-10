@@ -105,7 +105,7 @@ Engine::Engine(Form &form,
       u_(to_size(blocks_.size())), du_(u_.size()), response_(blocks_),
       limit_(lookup.get_int(Option::IterationLimit))
 {
-    roles_.correction->prepare(roles_.solver->capabilities());
+    roles_.correction->prepare(roles_.solver->capabilities(), roles_.kkt->definite());
     roles_.hessian->prepare(form_);
     roles_.kkt->prepare(form_, blocks_, *roles_.solver, timing_);
     roles_.barrier->prepare(blocks_);
