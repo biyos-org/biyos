@@ -5,7 +5,7 @@ import tomllib
 from pathlib import Path
 
 LIBRARY = re.compile(r"project\(biyos VERSION ([0-9.]+)")
-EXAMPLES = re.compile(r"find_package\(biyos ([0-9.]+) EXACT")
+PINNED = re.compile(r"find_package\(biyos ([0-9.]+) EXACT")
 OWN_KEYS = {"ColumnLimit"}
 
 
@@ -89,7 +89,7 @@ def disagreeing(library, expected, others):
 def check(licence, copies, format, format_copies, library, examples, python):
     expected = cmake_version(LIBRARY, library)
     others = {
-        examples: cmake_version(EXAMPLES, examples),
+        examples: cmake_version(PINNED, examples),
         python: package_version(python),
     }
     return (
