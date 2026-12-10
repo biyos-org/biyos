@@ -20,12 +20,14 @@
 #include "linalg/factor/factor.hpp"
 #include "linalg/refine/refine.hpp"
 #include "quadratic.hpp"
+#include "shaped.hpp"
 #include "spans.hpp"
 
 #include <gtest/gtest.h>
 
 #include <cmath>
 #include <cstddef>
+#include <limits>
 #include <memory>
 #include <span>
 #include <utility>
@@ -35,6 +37,7 @@ namespace
 {
 
 using biyos::Env;
+using biyos::Index;
 using biyos::kInfinity;
 using biyos::Lookup;
 using biyos::Options;
@@ -64,6 +67,7 @@ using biyos::linalg::Refining;
 using biyos::test::Bound;
 using biyos::test::Quadratic;
 using biyos::test::Row;
+using biyos::test::Shaped;
 using biyos::test::Spans;
 using biyos::test::spans;
 
@@ -74,6 +78,7 @@ constexpr Real kNear = 1e-6;
 constexpr Real kAlpha = 0.5;
 constexpr Real kMu = 0.1;
 constexpr Real kHuge = 1e300;
+constexpr Real kNan = std::numeric_limits<Real>::quiet_NaN();
 
 Quadratic sample()
 {
@@ -110,9 +115,10 @@ struct Scene
           const Blocks &blocks,
           const Violation &violation,
           Iterate at,
+          Iterate towards,
           Methods methods,
           Timing timing)
-        : values(form.values()), iterate(std::move(at)), direction(along(form, blocks)),
+        : values(form.values()), iterate(std::move(at)), direction(std::move(towards)),
           residuals(form.counts(), blocks.size()),
           line(form, blocks, violation, {values, iterate, direction, residuals}, methods, timing)
     {
@@ -126,6 +132,31 @@ struct Scene
     Residuals residuals;
     Line line;
 };
+
+struct Flat
+{
+    Flat(const Options &options, Methods methods, Timing timing)
+        : form(Form::build(shaped, Lookup(options), timing)), blocks(form),
+          violation(form, Tolerances(Lookup(options))),
+          scene(form, blocks, violation, zero(), zero(), methods, timing)
+    {
+    }
+
+    Iterate zero() const { return {form.counts(), blocks.size()}; }
+
+    Shaped shaped;
+    Form form;
+    Blocks blocks;
+    Violation violation;
+    Scene scene;
+};
+
+void expect_overflow(const Measures &measures)
+{
+    EXPECT_EQ(measures.theta, kInfinity);
+    EXPECT_EQ(measures.objective, kInfinity);
+    EXPECT_EQ(measures.barrier, kInfinity);
+}
 
 void expect_near(const Reals &found, const Reals &expected)
 {
@@ -163,7 +194,7 @@ class LineTest : public testing::Test
 
     Scene at(Iterate iterate, Timing timed)
     {
-        return {form, blocks, violation, std::move(iterate), methods, timed};
+        return {form, blocks, violation, std::move(iterate), along(form, blocks), methods, timed};
     }
 
     Iterate moved(const Iterate &direction, Real alpha)
@@ -311,4 +342,22 @@ TEST_F(LineTest, Unsolved)
     EXPECT_TRUE(std::isnan(corrected.measures.theta));
     EXPECT_EQ(corrected.lengths.primal, 0.0);
     EXPECT_EQ(spans(timed, TimingTree::kNone), (Spans{{"evaluate", 1}, {"solve", 1}}));
+}
+
+TEST_F(LineTest, Nonfinite)
+{
+    Flat flat(options, methods, timing);
+    const Reals x{0.5};
+    const Reals s(flat.scene.iterate.s.size(), 0.5);
+    flat.shaped.trial_value = kInfinity;
+    expect_overflow(flat.scene.line.measure(x, s));
+    flat.shaped.trial_value = 0.0;
+    flat.shaped.trial_row = kNan;
+    expect_overflow(flat.scene.line.measure(x, s));
+    flat.shaped.trial_row = 0.5;
+    const Measures finite = flat.scene.line.measure(x, s);
+    EXPECT_TRUE(std::isfinite(finite.theta));
+    EXPECT_TRUE(std::isfinite(finite.objective));
+    EXPECT_TRUE(std::isfinite(finite.barrier));
+    EXPECT_EQ(flat.scene.line.nonfinite(), 2);
 }

@@ -46,6 +46,7 @@ class Line final : public Trial
     Corrected correct(Real weight, Real mu) override;
     const Iterate &correction() const noexcept;
     Measures measure(std::span<const Real> x, std::span<const Real> s);
+    Index nonfinite() const noexcept;
 
   private:
     Measures along(const Iterate &direction, Real alpha);
@@ -69,6 +70,7 @@ class Line final : public Trial
     std::vector<Real> chain_;
     Residuals right_;
     Iterate correction_;
+    Index nonfinite_ = 0;
 };
 
 }
