@@ -6,6 +6,8 @@
 namespace biyos::test
 {
 
+constexpr Real kEdge = 5.0;
+
 Variable continuous(Real lower, Real upper) noexcept;
 void add_objective(Model &model, Index function, ObjectiveSense sense);
 Model quadratic(ObjectiveSense sense);
@@ -14,5 +16,6 @@ Model upper_bound();
 Model infeasible();
 Model spread(Index count);
 Model tied(Real upper);
+Model overflowing(Index *calls = nullptr);
 
 }

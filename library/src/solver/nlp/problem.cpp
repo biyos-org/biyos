@@ -2,6 +2,7 @@
 
 #include "core/memory/slice.hpp"
 #include "core/numbers.hpp"
+#include "core/numeric/finite.hpp"
 #include "core/numeric/identical.hpp"
 #include "core/numeric/tolerances.hpp"
 #include "core/options/lookup.hpp"
@@ -251,6 +252,15 @@ void Problem::rows(std::span<const Real> x, std::span<Real> values)
     }
 }
 
+Real Problem::trial(std::span<const Real> x, std::span<Real> values)
+{
+    refresh(x, evaluation::Outputs::Unchecked);
+    const Real value = objective(x);
+    rows(x, values);
+    values_.valid = all_finite(values_.out);
+    return value;
+}
+
 void Problem::jacobian(std::span<const Real> x, std::span<Real> values)
 {
     const std::span<const Real> derivatives = jacobian_at(x);
@@ -282,14 +292,19 @@ void Problem::hessian(std::span<const Real> x,
     }
 }
 
-std::span<const Real> Problem::values_at(std::span<const Real> x)
+void Problem::refresh(std::span<const Real> x, evaluation::Outputs outputs)
 {
     if (!fresh(values_, x))
     {
         values_.valid = false;
-        evaluation_.values(lookup_, x, values_.out);
+        evaluation_.values(lookup_, x, values_.out, outputs);
         remember(values_, x);
     }
+}
+
+std::span<const Real> Problem::values_at(std::span<const Real> x)
+{
+    refresh(x, evaluation::Outputs::Checked);
     return values_.out;
 }
 

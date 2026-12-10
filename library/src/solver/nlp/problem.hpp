@@ -52,6 +52,7 @@ class Problem final : public ipm::Problem
     Real objective(std::span<const Real> x) override;
     void gradient(std::span<const Real> x, std::span<Real> g) override;
     void rows(std::span<const Real> x, std::span<Real> values) override;
+    Real trial(std::span<const Real> x, std::span<Real> values) override;
     void jacobian(std::span<const Real> x, std::span<Real> values) override;
     void hessian(std::span<const Real> x,
                  Real weight,
@@ -59,6 +60,7 @@ class Problem final : public ipm::Problem
                  std::span<Real> values) override;
 
   private:
+    void refresh(std::span<const Real> x, evaluation::Outputs outputs);
     std::span<const Real> values_at(std::span<const Real> x);
     std::span<const Real> jacobian_at(std::span<const Real> x);
 

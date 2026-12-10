@@ -2,6 +2,7 @@
 #include "contract.hpp"
 #include "core/bricks/registry.hpp"
 #include "core/env/env.hpp"
+#include "core/env/error.hpp"
 #include "core/env/status.hpp"
 #include "core/events/event.hpp"
 #include "core/numbers.hpp"
@@ -15,6 +16,7 @@
 #include "model/model.hpp"
 #include "model/session/session.hpp"
 #include "models.hpp"
+#include "refusal.hpp"
 #include "solver/bricks.hpp"
 #include "solver/result.hpp"
 #include "solver/solve.hpp"
@@ -37,6 +39,7 @@ namespace
 
 using biyos::Claim;
 using biyos::Env;
+using biyos::ErrorKind;
 using biyos::Event;
 using biyos::EventKind;
 using biyos::EventLevel;
@@ -57,12 +60,16 @@ using biyos::stopping::Record;
 using biyos::stopping::StoppingTest;
 using biyos::stopping::Verdict;
 using biyos::test::brick_name;
+using biyos::test::failure;
+using biyos::test::kEdge;
 using biyos::test::linalg_env;
+using biyos::test::overflowing;
 using biyos::test::registered;
 
 using Reals = std::vector<Real>;
 
 constexpr Real kNear = 1e-5;
+constexpr Real kFar = -3.0;
 
 constexpr std::array<std::string_view, 5> kNames{biyos::stopping::kFeasibility,
                                                  biyos::stopping::kStationarity,
@@ -169,6 +176,13 @@ class SolveTest : public testing::TestWithParam<std::string>
         Session session(env);
         session.change() = model;
         return biyos::solver::solve(session);
+    }
+
+    Result solve(const Model &model, const Reals &start)
+    {
+        Session session(env);
+        session.change() = model;
+        return biyos::solver::solve(session, start);
     }
 
     Env env;
@@ -313,6 +327,25 @@ TEST_P(SolveTest, Spans)
     EXPECT_TRUE(spans.contains("solver/point"));
     EXPECT_TRUE(spans.contains("solver/verify"));
     EXPECT_TRUE(spans.contains("solver/settle"));
+}
+
+TEST_P(SolveTest, Overflow)
+{
+    env.options().set_string(Option::IpmGlobalize, "filter");
+    const Result result = solve(overflowing(), {kFar});
+    expect_solved(result);
+    EXPECT_NEAR(result.point.x[0], std::log(2.0), kNear);
+}
+
+TEST_P(SolveTest, OverflowStart)
+{
+    for (const char *globalize : {"filter", "none"})
+    {
+        SCOPED_TRACE(globalize);
+        env.options().set_string(Option::IpmGlobalize, globalize);
+        EXPECT_EQ(failure([&] { solve(overflowing(), {2.0 * kEdge}); }, ErrorKind::Callback),
+                  "callback: callback 0: check 'finite output' failed: function output 0 is inf");
+    }
 }
 
 INSTANTIATE_TEST_SUITE_P(Solvers,
