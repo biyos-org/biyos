@@ -36,6 +36,7 @@ book:
         - guide/errors.qmd
         - guide/threads.qmd
         - guide/solvers.qmd
+        - interfaces/cli.qmd
         - interfaces/python.qmd
     - part: Reference
       chapters:
