@@ -123,6 +123,16 @@ ipm::Bounds Quadratic::row_bounds() const
     return {.lower = rows_.lower, .upper = rows_.upper, .own = rows_.own};
 }
 
+ipm::MultiplierStarts Quadratic::multiplier_starts() const
+{
+    return {.rows = multipliers_};
+}
+
+void Quadratic::set_multipliers(std::vector<Real> rows)
+{
+    multipliers_ = std::move(rows);
+}
+
 const linalg::Columns &Quadratic::jacobian_pattern() const
 {
     return jacobian_;

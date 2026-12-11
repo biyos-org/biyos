@@ -43,6 +43,8 @@ using biyos::ErrorKind;
 using biyos::Event;
 using biyos::EventKind;
 using biyos::EventLevel;
+using biyos::Family;
+using biyos::Index;
 using biyos::Lookup;
 using biyos::Model;
 using biyos::ObjectiveSense;
@@ -281,6 +283,32 @@ TEST_P(SolveTest, Upper)
     const Result result = solve(biyos::test::upper_bound());
     expect_result(result, {.x = {1.0}, .rows = {}, .bounds = {-1.0}, .objective = -1.5});
     EXPECT_LT(result.point.bounds[0], 0.0);
+}
+
+TEST_P(SolveTest, Start)
+{
+    for (const Real start : {-1.5, 1.5})
+    {
+        Model model = biyos::test::double_well();
+        model.set_starts(Family::Variable, std::array<Index, 1>{0}, std::array{start});
+        const Result result = solve(model);
+        expect_solved(result);
+        const Real x = result.point.x[0];
+        EXPECT_NEAR(4.0 * x * x * x - 4.0 * x + 0.5, 0.0, kNear);
+        EXPECT_GT(x * start, 0.0);
+    }
+}
+
+TEST_P(SolveTest, ModelStart)
+{
+    const Model plain = biyos::test::double_well();
+    for (const Real start : {-1.5, 1.5})
+    {
+        Model model = plain;
+        model.set_starts(Family::Variable, std::array<Index, 1>{0}, std::array{start});
+        EXPECT_EQ(solve(model).point.x, solve(plain, Reals{start}).point.x);
+    }
+    EXPECT_EQ(solve(plain).point.x, solve(plain, Reals{0.0}).point.x);
 }
 
 TEST_P(SolveTest, Infeasible)

@@ -16,6 +16,7 @@ Model upper_bound();
 Model infeasible();
 Model spread(Index count);
 Model tied(Real upper);
+Model double_well();
 Model overflowing(Index *calls = nullptr);
 
 }
