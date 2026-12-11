@@ -4,10 +4,13 @@
 
 #include <span>
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace biyos::cli
 {
+
+constexpr std::string_view kAmpl = "-AMPL";
 
 struct Arguments
 {

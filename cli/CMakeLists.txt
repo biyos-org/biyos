@@ -25,6 +25,7 @@ endif()
 
 add_executable(biyos
     src/arguments.cpp
+    src/commands/ampl.cpp
     src/commands/check.cpp
     src/commands/convert.cpp
     src/commands/replay.cpp
@@ -38,6 +39,7 @@ add_executable(biyos
     src/solving/interrupt.cpp
     src/solving/outcome.cpp
     src/solving/point.cpp
+    src/solving/sol.cpp
     src/solving/solve.cpp
     src/solving/text.cpp)
 target_include_directories(biyos PRIVATE src)
