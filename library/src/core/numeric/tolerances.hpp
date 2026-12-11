@@ -19,6 +19,12 @@ struct Band
     Real relative = std::numeric_limits<Real>::quiet_NaN();
 };
 
+struct Noisy
+{
+    Real value = 0.0;
+    Real noise = 0.0;
+};
+
 class Tolerances
 {
   public:
@@ -43,6 +49,8 @@ class Tolerances
     static Real gap_floor(Real mu) noexcept;
     static Real bound_move(Real bound) noexcept;
     static Real pivot_floor(Real small, Real largest) noexcept;
+    Real noise(Real magnitude) const noexcept;
+    static bool exceeds(Noisy a, Noisy b) noexcept;
     bool is_integral(Real x) const noexcept;
     Band stationarity() const noexcept;
     Band complementarity() const noexcept;
