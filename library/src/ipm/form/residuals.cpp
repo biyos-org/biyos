@@ -71,6 +71,22 @@ Real weight_of(Real lower, Real upper, Band own, const Tolerances &tolerances) n
     return (std::min)(tolerances.weight(lower, own), tolerances.weight(upper, own));
 }
 
+void add_terms(const linalg::Columns &columns,
+               std::span<const Real> values,
+               std::span<const Real> x,
+               std::span<Real> sums) noexcept
+{
+    for (Index j = 0; j < columns.width(); ++j)
+    {
+        const Offset end = columns.starts()[to_size(j) + 1];
+        for (Offset p = columns.starts()[to_size(j)]; p < end; ++p)
+        {
+            const std::size_t at = to_size(p);
+            sums[to_size(columns.rows()[at])] += std::abs(values[at] * x[to_size(j)]);
+        }
+    }
+}
+
 std::vector<Real> weights_of(const Records &rows, const Tolerances &tolerances)
 {
     std::vector<Real> weights;
@@ -85,7 +101,7 @@ std::vector<Real> weights_of(const Records &rows, const Tolerances &tolerances)
 }
 
 Violation::Violation(const Form &form, const Tolerances &tolerances)
-    : weights_(weights_of(form.original().rows, tolerances))
+    : weights_(weights_of(form.original().rows, tolerances)), tolerances_(tolerances)
 {
 }
 
@@ -102,6 +118,20 @@ Real Violation::norm(std::span<const Real> primal) const noexcept
         sum += std::abs(primal[i]) / weights_[i];
     }
     return sum;
+}
+
+Real Violation::noise(const Form &form,
+                      const Values &values,
+                      const Iterate &iterate,
+                      std::span<Real> magnitudes) const noexcept
+{
+    expand(form.layout().rows, iterate.s, form.original().rows.box.lower, magnitudes);
+    for (std::size_t i = 0; i < magnitudes.size(); ++i)
+    {
+        magnitudes[i] = std::abs(values.rows[i]) + std::abs(magnitudes[i]);
+    }
+    add_terms(form.jacobian_pattern(), values.jacobian, iterate.x, magnitudes);
+    return tolerances_.noise(norm(magnitudes));
 }
 
 void primal(const Form &form,

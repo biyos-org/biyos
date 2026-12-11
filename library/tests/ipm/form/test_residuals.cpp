@@ -20,7 +20,10 @@
 
 #include <gtest/gtest.h>
 
+#include <algorithm>
+#include <array>
 #include <cmath>
+#include <cstddef>
 #include <limits>
 #include <optional>
 #include <span>
@@ -34,6 +37,7 @@ using biyos::Band;
 using biyos::Env;
 using biyos::kInfinity;
 using biyos::Lookup;
+using biyos::Noisy;
 using biyos::Option;
 using biyos::Options;
 using biyos::Real;
@@ -44,6 +48,7 @@ using biyos::ipm::Blocks;
 using biyos::ipm::Form;
 using biyos::ipm::Iterate;
 using biyos::ipm::measure;
+using biyos::ipm::primal;
 using biyos::ipm::Problem;
 using biyos::ipm::Recorder;
 using biyos::ipm::Relaxed;
@@ -67,6 +72,8 @@ using biyos::test::Shaped;
 
 constexpr Real kNan = std::numeric_limits<Real>::quiet_NaN();
 constexpr Real kRounding = 1e-14;
+constexpr Real kEpsilon = std::numeric_limits<Real>::epsilon();
+constexpr Real kLarge = 1e8;
 
 Function identity(std::vector<Real> linear)
 {
@@ -130,6 +137,18 @@ Iterate relaxed_solution(const Form &form)
     iterate.lambda = {x1 + 1.4, 0.0, 0.0, 0.0};
     iterate.w = {x3 + 0.8, x1 + 1.4 - x0 - 0.8, 0.0, 0.0, 0.0, 0.0, 0.0};
     return iterate;
+}
+
+std::vector<Real> nudged(std::size_t code)
+{
+    constexpr std::array<Real, 3> kTowards{0.0, 1.0, 2.0};
+    std::vector<Real> x(3);
+    for (Real &value : x)
+    {
+        value = std::nextafter(1.0, kTowards[code % 3]);
+        code /= 3;
+    }
+    return x;
 }
 
 void expect_zero(std::span<const Real> values)
@@ -447,6 +466,59 @@ TEST_F(ResidualTest, Exact)
     const Real theta = violation.norm(std::vector<Real>{1.0, -2.0});
     EXPECT_TRUE(std::isfinite(theta));
     EXPECT_GT(theta, 0.0);
+}
+
+TEST_F(ResidualTest, Noise)
+{
+    const std::vector<Bound> variables{{.lower = -kInfinity, .upper = kInfinity},
+                                       {.lower = -kInfinity, .upper = kInfinity}};
+    const std::vector<Row> rows{{.function = {.linear = {2.0, -3.0}, .quadratic = {}},
+                                 .bound = {.lower = 1.0, .upper = 5.0}},
+                                {.function = {.linear = {1.0, 0.0}, .quadratic = {}},
+                                 .bound = {.lower = -0.5, .upper = -0.5}}};
+    Quadratic problem({.linear = {0.0, 0.0}, .quadratic = {}}, variables, rows);
+    Form built = form(problem);
+    const Violation violation(built, Tolerances(Lookup(options)));
+    Iterate iterate = blank(built);
+    iterate.x = {-1.0, 2.0};
+    iterate.s = {-4.0};
+    const Run result = run(built, iterate, 0.0);
+    std::vector<Real> magnitudes(2);
+    const Real noise = violation.noise(built, result.values, iterate, magnitudes);
+    const std::span<const Real> weights = violation.weights();
+    EXPECT_DOUBLE_EQ(noise, kEpsilon * (20.0 / weights[0] + 2.5 / weights[1]));
+}
+
+TEST_F(ResidualTest, Cancel)
+{
+    const std::vector<Bound> variables(3, {.lower = -kInfinity, .upper = kInfinity});
+    const std::vector<Row> rows{{.function = {.linear = {kLarge, -kLarge, 1.0}, .quadratic = {}},
+                                 .bound = {.lower = 1.0, .upper = 1.0}}};
+    Quadratic problem({.linear = {0.0, 0.0, 0.0}, .quadratic = {}}, variables, rows);
+    Form built = form(problem);
+    const Violation violation(built, Tolerances(Lookup(options)));
+    std::vector<Real> magnitudes(1);
+    std::vector<Real> residual(1);
+    Iterate iterate = blank(built);
+    iterate.x = {1.0, 1.0, 1.0};
+    const Run center = run(built, iterate, 0.0);
+    primal(built, center.values.rows, iterate.s, residual);
+    const Noisy reference{.value = violation.norm(residual),
+                          .noise = violation.noise(built, center.values, iterate, magnitudes)};
+    Real spread = 0.0;
+    for (std::size_t code = 0; code < 27; ++code)
+    {
+        Iterate moved = blank(built);
+        moved.x = nudged(code);
+        const Run result = run(built, moved, 0.0);
+        primal(built, result.values.rows, moved.s, residual);
+        const Noisy theta{.value = violation.norm(residual),
+                          .noise = violation.noise(built, result.values, moved, magnitudes)};
+        EXPECT_FALSE(Tolerances::exceeds(theta, reference));
+        EXPECT_FALSE(Tolerances::exceeds(reference, theta));
+        spread = (std::max)(spread, std::abs(theta.value - reference.value));
+    }
+    EXPECT_GT(spread, 0.25 * reference.noise);
 }
 
 TEST_F(ResidualTest, Sizes)
