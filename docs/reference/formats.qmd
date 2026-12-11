@@ -148,7 +148,7 @@ The writer refuses with `BIYOS_ERR_NOTSUP`, naming the first record in the way:
 - a binary variable with bounds other than 0 and 1, a semi-continuous or semi-integer variable with no upper bound;
 - constraint bounds no row reads back exactly, or that overflow once the constant moves into them.
 
-Left out with a warning: the tolerances of variables and constraints, the tolerances and the priority of the objective, the names of indicators, and the model's options.
+Left out with a warning: the tolerances of variables and constraints, the starts of variables, the multiplier starts of constraints, the tolerances and the priority of the objective, the names of indicators, and the model's options.
 
 ## Fixed MPS {#sec-mps-fixed}
 
@@ -432,7 +432,7 @@ The writer refuses with `BIYOS_ERR_NOTSUP`, naming the first record in the way:
 - a semi-continuous or semi-integer variable;
 - a constraint bound that overflows once it moves into the constant, or whose difference with the constant is not exact.
 
-Left out with a warning, as for MPS: the tolerances of variables and constraints, the tolerances and the priority of the objective, and the model's options. Also with a warning: the binary variables written as integers, and the names.
+Left out with a warning, as for MPS: the tolerances of variables and constraints, the starts of variables, the multiplier starts of constraints, the tolerances and the priority of the objective, and the model's options. Also with a warning: the binary variables written as integers, and the names.
 
 ## Native {#sec-native}
 
