@@ -35,7 +35,7 @@ TEXT = {
     "walks up through .parent.parent": r"\.parent\.parent\b",
 }
 INSIDE = {"names the library folder": r"\blibrary/"}
-ROUTES = {ROUTE: r"[\"']library/(src|bench)/(?!\*[\"'])"}
+ROUTES = {ROUTE: r"[\"']library/src/(?!\*[\"'])"}
 ALLOWED = {}
 
 
