@@ -2,6 +2,7 @@
 
 #include "biyos/biyos.h"
 #include "capi/bricks/bound.hpp"
+#include "capi/bricks/flags.hpp"
 #include "capi/bricks/report.hpp"
 #include "capi/utils/arrays.hpp"
 #include "capi/utils/entry.hpp"
@@ -56,25 +57,7 @@ void UserSolver::check(const BIYOS_ldl &table)
 
 linalg::LinearSolver::Capabilities UserSolver::capabilities() const noexcept
 {
-    return {.inertia = claims(BIYOS_LDLFLG_INRT),
-            .threads = false,
-            .reentrant = claims(BIYOS_LDLFLG_REENT),
-            .repeatable = claims(BIYOS_LDLFLG_DET),
-            .invariant = claims(BIYOS_LDLFLG_INVAR),
-            .quasidefinite = claims(BIYOS_LDLFLG_QDEF),
-            .inexact = false,
-            .parallel_solve = false,
-            .sparse_side = false,
-            .schur = false,
-            .bordering = false,
-            .rank_update = false,
-            .partial_refactor = false,
-            .null_basis = false,
-            .mixed_precision = false,
-            .gpu = false,
-            .out_of_core = false,
-            .low_rank = false,
-            .partial = false};
+    return capabilities_of(flags_);
 }
 
 void UserSolver::do_analyse(const linalg::Pattern &pattern,
@@ -128,11 +111,6 @@ bool UserSolver::do_improve()
     BIYOS_int done = 0;
     check_return(table_.improve(&done, instance_), label_, "improve");
     return done != 0;
-}
-
-bool UserSolver::claims(BIYOS_mask flag) const noexcept
-{
-    return (flags_ & flag) != 0;
 }
 
 }
