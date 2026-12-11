@@ -38,9 +38,7 @@ TEXT = {
 }
 INSIDE = {"names the library folder": r"\blibrary/"}
 ROUTES = {ROUTE: r"[\"']library/(src|bench)/(?!\*[\"'])"}
-ALLOWED = {
-    (CHANGES, ROUTE): "docs run on the options sources they parse",
-}
+ALLOWED = {}
 
 
 def tracked(root):
