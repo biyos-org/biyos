@@ -24,12 +24,7 @@ if(PROJECT_IS_TOP_LEVEL)
     include(CMakePackageConfigHelpers)
 
     set(package_dir ${CMAKE_INSTALL_LIBDIR}/cmake/biyos)
-    set(installed biyos)
-    if(NOT BUILD_SHARED_LIBS)
-        list(APPEND installed biyos_internal)
-    endif()
-
-    install(TARGETS ${installed} EXPORT biyosTargets FILE_SET HEADERS)
+    install(TARGETS biyos EXPORT biyosTargets FILE_SET HEADERS)
     install(EXPORT biyosTargets NAMESPACE biyos:: DESTINATION ${package_dir})
 
     configure_package_config_file(cmake/biyosConfig.cmake.in biyosConfig.cmake
