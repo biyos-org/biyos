@@ -10,16 +10,19 @@ from listed import indexed
 
 NAMED = ("var", "fun", "con", "obj", "ind", "sos", "cone", "ccon")
 TOLERANCES = ("var", "con", "obj", "cone", "ccon")
+STARTS = (("var", "varstart"), ("con", "conmulstart"))
 SELECTIONS = ("idx", *NAMED, "pwl")
 WRITERS = [
     ("setvarbnd", "var", {"lb": 1.0, "ub": 1.0}),
     ("setvarknd", "var", {"knd": VariableKind.INTEGER}),
     ("setvartol", "var", {"atol": 0.5, "rtol": None}),
+    ("setvarstart", "var", {"start": 1.5}),
     ("setcst", "fun", {"cst": 1.5}),
     ("addcst", "fun", {"cst": 1.5}),
     ("attachexpr", "fun", {"node": 0}),
     ("setconbnd", "con", {"lb": -1.0, "ub": 1.0}),
     ("setcontol", "con", {"atol": 0.5, "rtol": 0.25}),
+    ("setconmulstart", "con", {"mulstart": -0.5}),
     ("setobjsense", "obj", {"sense": ObjectiveSense.MAXIMIZE}),
     ("setobjprio", "obj", {"prio": 3}),
     ("setobjcoef", "obj", {"coef": 2.0}),
@@ -35,16 +38,19 @@ DELETERS = (
     + [("clrfun", "fun")]
     + [(f"del{short}name", short) for short in NAMED]
     + [(f"del{short}tol", short) for short in TOLERANCES if short != "obj"]
+    + [(f"del{start}", short) for short, start in STARTS]
 )
 READERS = [
     ("getnvar", None),
     ("getnfun", None),
     ("getvar", "var"),
     ("getvartol", "var"),
+    ("getvarstart", "var"),
     ("getcst", "fun"),
     ("getrlinterm", None),
     ("getcon", "con"),
     ("getcontol", "con"),
+    ("getconmulstart", "con"),
     ("getobj", "obj"),
     ("getobjtol", "obj"),
     ("getind", "ind"),
@@ -58,10 +64,12 @@ SCALAR_READERS = [
     ("getvarbnd", "var"),
     ("getvarknd", "var"),
     ("getvartol", "var"),
+    ("getvarstart", "var"),
     ("getvar", "var"),
     ("getcst", "fun"),
     ("getconbnd", "con"),
     ("getcontol", "con"),
+    ("getconmulstart", "con"),
     ("getcon", "con"),
     ("getobjsense", "obj"),
     ("getobjprio", "obj"),
@@ -158,6 +166,9 @@ def build(model):
     for short in TOLERANCES:
         count = len(blocks[short])
         getattr(model, f"set{short}tol")(blocks[short], [0.125] * count)
+    for short, start in STARTS:
+        count = len(blocks[short])
+        getattr(model, f"set{start}")(blocks[short], [0.25] * count)
     return blocks
 
 
