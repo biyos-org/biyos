@@ -267,7 +267,12 @@ Engine::Factoring Engine::factored(std::span<const Real> hessian)
     progress_.factors = 0;
     Delta delta = roles_.correction->first(progress_.mu);
     bool singular = false;
-    while (roles_.kkt->assemble(iterate_, values_, hessian, delta, {}, timing_))
+    while (roles_.kkt->assemble(iterate_,
+                                values_,
+                                hessian,
+                                delta,
+                                roles_.correction->retained(delta),
+                                timing_))
     {
         ++progress_.factors;
         const linalg::Report &report = roles_.kkt->factor(timing_);
