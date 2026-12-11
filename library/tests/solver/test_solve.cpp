@@ -285,6 +285,8 @@ TEST_P(SolveTest, Upper)
 
 TEST_P(SolveTest, Infeasible)
 {
+    env.options().set_string(Option::IpmCorrect, "fixed");
+    env.options().set_string(Option::IpmGlobalize, "none");
     env.options().set_int(Option::IterationLimit, 30);
     const Result result = solve(biyos::test::infeasible());
     EXPECT_EQ(result.termination, TerminationStatus::IterationLimit);
