@@ -272,7 +272,8 @@ constexpr std::array kTable{
         .name = "fd_noise",
         .scope = Scope::Model,
         .rule = DoubleRule{.default_value = kEpsilon, .lower = kEpsilon, .upper = kBelowOne},
-        .doc = "Relative error of a callback's values, which sets the steps of finite differences.",
+        .doc = "Relative error of a function's values, which sets the steps of finite differences "
+               "and the changes the interior point line search treats as rounding.",
         .versions = {.since = {0, 1, 0}},
     },
     OptionSpec{
