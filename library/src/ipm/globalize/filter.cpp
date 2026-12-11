@@ -73,13 +73,23 @@ bool armijo(Noisy phi, Noisy reference, Real slope, Real alpha) noexcept
     return !Tolerances::exceeds(phi, shifted(reference, kArmijo * alpha * slope));
 }
 
+Noisy target_of(const Measures &now) noexcept
+{
+    return {.value = (1.0 - kThetaMargin) * now.theta, .noise = now.noise.theta};
+}
+
 bool decreased(const Measures &next, Noisy phi, const Measures &now, Noisy reference) noexcept
 {
     const Noisy theta = theta_of(next);
     const Noisy before = theta_of(now);
-    const Noisy target{.value = (1.0 - kThetaMargin) * now.theta, .noise = now.noise.theta};
     const Noisy level = shifted(reference, -kPhiMargin * now.theta);
-    return lowered(theta, target, phi, reference) || lowered(phi, level, theta, before);
+    return lowered(theta, target_of(now), phi, reference) || lowered(phi, level, theta, before);
+}
+
+bool improved(const Measures &next, Noisy phi, const Measures &now, Noisy reference) noexcept
+{
+    return !Tolerances::exceeds(theta_of(next), target_of(now)) ||
+           decreased(next, phi, now, reference);
 }
 
 bool unchanged(const Measures &next, Noisy phi, const Measures &now, Noisy reference) noexcept
@@ -240,7 +250,7 @@ bool Filter::sufficient(const Reference &now,
     {
         return armijo(phi, now.phi, now.slope, alpha);
     }
-    return decreased(next, phi, now.measures, now.phi);
+    return improved(next, phi, now.measures, now.phi);
 }
 
 Filter::Series Filter::second_order(Trial &trial, const Reference &now, Real alpha, Real mu) const

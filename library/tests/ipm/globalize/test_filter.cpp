@@ -662,7 +662,7 @@ TEST_F(FilterTest, Unequal)
 {
     EXPECT_FALSE(accept(kFlat, kTilted, {kBand}).has_value());
     EXPECT_FALSE(
-        accept(kFlat, kLevel, {{.theta = 1.0, .objective = 2.0, .barrier = 0.0, .noise = kWide}})
+        accept(kFlat, kLevel, {{.theta = 3.0, .objective = 2.0, .barrier = 0.0, .noise = kWide}})
             .has_value());
     EXPECT_FALSE(
         accept(kFlat, kLevel, {{.theta = 5.0, .objective = 1.0, .barrier = 0.0, .noise = kWide}})
@@ -738,9 +738,7 @@ TEST_F(FilterTest, Rounded)
     const Noise noise{.theta = 1e-5, .phi = 1e-3};
     const Measures now{.theta = 1.0, .objective = 0.0, .barrier = 0.0, .noise = noise};
     const Measures raised{.theta = 1.0 - 1e-6, .objective = 1.0, .barrier = 0.0, .noise = noise};
-    EXPECT_FALSE(accept(now, kRising, {raised}).has_value());
-    const Measures kept{.theta = 1.0 - 1e-6, .objective = 5e-4, .barrier = 0.0, .noise = noise};
-    const std::optional<Accepted> accepted = accept(now, kRising, {kept});
+    const std::optional<Accepted> accepted = accept(now, kRising, {raised});
     ASSERT_TRUE(accepted.has_value());
     EXPECT_EQ(accepted->kind, Acceptance::Feasibility);
     const Measures exact{.theta = 1.0, .objective = 0.0, .barrier = 0.0};
