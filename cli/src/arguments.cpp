@@ -68,11 +68,21 @@ void add_word(Arguments &args, std::string_view word)
     }
 }
 
+void enter_ampl(Arguments &args)
+{
+    if (!args.command.empty())
+    {
+        args.operands.insert(args.operands.begin(), args.command);
+    }
+    args.command = kAmpl;
+}
+
 }
 
 Arguments parse(std::span<char *const> words)
 {
     Arguments args;
+    bool ampl = false;
     for (std::size_t at = 0; at < words.size(); ++at)
     {
         const std::string_view word = words[at];
@@ -96,10 +106,18 @@ Arguments parse(std::span<char *const> words)
         {
             args.output = value_after(words, at);
         }
+        else if (word == kAmpl)
+        {
+            ampl = true;
+        }
         else
         {
             add_word(args, word);
         }
+    }
+    if (ampl)
+    {
+        enter_ampl(args);
     }
     return args;
 }

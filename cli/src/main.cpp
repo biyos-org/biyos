@@ -29,6 +29,7 @@ struct Entry
 };
 
 constexpr std::array kCommands = {
+    Entry{.name = kAmpl, .command = ampl, .takes_format = false, .takes_output = false},
     Entry{.name = "check", .command = check, .takes_format = true, .takes_output = false},
     Entry{.name = "convert", .command = convert, .takes_format = true, .takes_output = false},
     Entry{.name = "replay", .command = replay, .takes_format = false, .takes_output = true},
@@ -39,7 +40,7 @@ constexpr std::array kCommands = {
 constexpr const char *kUsage =
     "usage: biyos [--json] [--level debug|info|warn|err] [--quiet] [--format NAME] [-o PATH]"
     " (check FILE | convert IN OUT | replay REPRO [name=value ...] |"
-    " solve FILE [name=value ...] | version)";
+    " solve FILE [name=value ...] | version | STUB -AMPL [name=value ...])";
 
 const Entry &entry_named(const std::string &name)
 {

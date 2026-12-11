@@ -25,6 +25,7 @@ endif()
 
 add_executable(biyos
     src/arguments.cpp
+    src/commands/ampl.cpp
     src/commands/check.cpp
     src/commands/convert.cpp
     src/commands/replay.cpp
@@ -38,12 +39,16 @@ add_executable(biyos
     src/solving/interrupt.cpp
     src/solving/outcome.cpp
     src/solving/point.cpp
+    src/solving/sol.cpp
     src/solving/solve.cpp
     src/solving/text.cpp)
 target_include_directories(biyos PRIVATE src)
 target_link_libraries(biyos PRIVATE biyos::biyos)
 set_target_properties(biyos PROPERTIES CXX_STANDARD 20 CXX_STANDARD_REQUIRED ON CXX_EXTENSIONS OFF)
 target_compile_options(biyos PRIVATE ${warnings})
+if(MSVC)
+    target_compile_definitions(biyos PRIVATE _CRT_SECURE_NO_WARNINGS)
+endif()
 
 enable_testing()
 
