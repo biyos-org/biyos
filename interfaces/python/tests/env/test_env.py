@@ -11,7 +11,7 @@ from biyos._capi import OK, lib
 from spies import followed, interrupted, preceded, spied
 
 REFUSED = -100
-HELD = "has a model or a result that is not freed"
+HELD = "has a model, a result or a linear solver instance that is not freed"
 
 CALLS = [
     "BIYOS_getoptver",

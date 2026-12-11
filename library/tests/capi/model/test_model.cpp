@@ -258,7 +258,8 @@ TEST(CApiTest, HeldFree)
     ASSERT_EQ(BIYOS_newmdl(env, &second), BIYOS_OK);
     EXPECT_EQ(BIYOS_freeenv(env), BIYOS_ERR_BADARG);
     EXPECT_STREQ(last_message(env),
-                 "invalid argument: environment: has a model or a result that is not freed");
+                 "invalid argument: environment: has a model, a result or a linear solver instance "
+                 "that is not freed");
     EXPECT_EQ(BIYOS_freemdl(first), BIYOS_OK);
     EXPECT_EQ(BIYOS_freeenv(env), BIYOS_ERR_BADARG);
     EXPECT_EQ(BIYOS_setenvintopt(env, BIYOS_OPT_SEED, 5), BIYOS_OK);

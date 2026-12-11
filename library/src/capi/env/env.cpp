@@ -1,5 +1,6 @@
 #include "biyos/biyos.h"
 
+#include "capi/bricks/builtin.hpp"
 #include "capi/utils/codes.hpp"
 #include "capi/utils/entry.hpp"
 #include "capi/utils/firewall.hpp"
@@ -15,6 +16,7 @@ using biyos::Env;
 using biyos::Error;
 using biyos::ErrorKind;
 using biyos::RecordView;
+using biyos::capi::builtins_of;
 using biyos::capi::guard;
 using biyos::capi::guarded;
 using biyos::capi::handle_of;
@@ -31,6 +33,7 @@ BIYOS_env *created()
 {
     auto env = std::make_unique<BIYOS_env>();
     add_bricks(env->core.registry(), env->core.pool());
+    env->builtins = builtins_of(env.get());
     return env.release();
 }
 
@@ -38,7 +41,8 @@ void freeable(Env &env)
 {
     if (writable(env).handles() > 0)
     {
-        const std::string reason = "has a model or a result that is not freed";
+        const std::string reason =
+            "has a model, a result or a linear solver instance that is not freed";
         throw Error(ErrorKind::InvalidArgument, "environment", reason);
     }
 }

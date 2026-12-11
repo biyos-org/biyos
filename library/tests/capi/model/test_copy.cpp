@@ -204,8 +204,8 @@ TEST(CApiTest, OtherCopy)
 
 TEST(CApiTest, HeldCopy)
 {
-    const std::string held =
-        "invalid argument: environment: has a model or a result that is not freed";
+    const std::string held = "invalid argument: environment: has a model, a result or a linear "
+                             "solver instance that is not freed";
     const Held source = made_on(created());
     const Held same = copied(source, source.env);
     const Held other = copied(source, created());

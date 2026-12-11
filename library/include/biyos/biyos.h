@@ -1509,6 +1509,10 @@ BIYOS_API BIYOS_status BIYOS_addenvldl(BIYOS_env *env,
                                        const BIYOS_ldl *table,
                                        void *data);
 BIYOS_API BIYOS_status BIYOS_delenvldl(BIYOS_env *env, const char *name);
+BIYOS_API BIYOS_status BIYOS_getenvldl(BIYOS_env *env,
+                                       const char *name,
+                                       BIYOS_ldl *table,
+                                       void **data);
 
 #ifdef __cplusplus
 }

@@ -8,6 +8,7 @@
 #include "linalg/factor/factor.hpp"
 
 #include <algorithm>
+#include <cstddef>
 #include <span>
 #include <string>
 
@@ -35,6 +36,22 @@ Claim claim_of(BIYOS_int claim)
                 "reported claim " + text_of(claim));
 }
 
+BIYOS_int code_of(Claim claim) noexcept
+{
+    switch (claim)
+    {
+    case Claim::None:
+        return BIYOS_LDLCLM_NONE;
+    case Claim::Exact:
+        return BIYOS_LDLCLM_EXACT;
+    case Claim::Perturbed:
+        return BIYOS_LDLCLM_NEAR;
+    }
+    return BIYOS_LDLCLM_NONE;
+}
+
+constexpr std::size_t kReported = offsetof(BIYOS_ldlrep, ndelay) + sizeof(BIYOS_index);
+
 }
 
 void read_report(const BIYOS_ldlrep &rep, Index size, linalg::Report &report)
@@ -47,6 +64,28 @@ void read_report(const BIYOS_ldlrep &rep, Index size, linalg::Report &report)
     report.rank = rep.rank;
     report.perturbed = rep.npert;
     report.delayed = rep.ndelay;
+}
+
+void check_size(const BIYOS_ldlrep &rep)
+{
+    if (rep.size < kReported)
+    {
+        const std::string reason =
+            "has size " + text_of(rep.size) + ", below " + text_of(kReported);
+        throw Error(ErrorKind::InvalidArgument, "argument 'rep'", reason);
+    }
+}
+
+void write_report(const linalg::Report &report, BIYOS_ldlrep &rep)
+{
+    rep.clm = code_of(report.claim);
+    rep.npos = report.inertia.positive;
+    rep.nneg = report.inertia.negative;
+    rep.nzero = report.inertia.zero;
+    rep.rank = report.rank;
+    rep.npert = report.perturbed;
+    rep.ndelay = report.delayed;
+    write_array(std::span<const Index>(report.zeros), rep.zeroidx);
 }
 
 }

@@ -371,7 +371,8 @@ TEST_F(ResultTest, FreeEnv)
     EXPECT_EQ(BIYOS_freemdl(mdl), BIYOS_OK);
     EXPECT_EQ(BIYOS_freeenv(held), BIYOS_ERR_BADARG);
     EXPECT_STREQ(last_message(held),
-                 "invalid argument: environment: has a model or a result that is not freed");
+                 "invalid argument: environment: has a model, a result or a linear solver instance "
+                 "that is not freed");
     EXPECT_EQ(BIYOS_freeres(res), BIYOS_OK);
     EXPECT_EQ(BIYOS_freeenv(held), BIYOS_OK);
 }

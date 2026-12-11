@@ -337,6 +337,7 @@ target_link_libraries(test_bench PRIVATE biyos_internal)
 biyos_add_test(test_capi
     capi/bricks/test_bricks.cpp
     capi/bricks/test_factor.cpp
+    capi/bricks/test_reader.cpp
     capi/bricks/test_report.cpp
     capi/bricks/test_tally.cpp
     capi/bricks/utils/script.cpp
