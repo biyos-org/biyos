@@ -94,7 +94,7 @@ void Filter::do_reset() noexcept
 
 std::optional<Accepted> Filter::do_accept(Trial &trial, Lengths lengths, Real mu)
 {
-    const Measures current = trial.current();
+    const Measures current = trial.current(mu);
     const Slope slope = trial.slope();
     const Reference now{.measures = current,
                         .phi = phi_of(current, mu),

@@ -37,7 +37,7 @@ using biyos::test::spans;
 class Untouched final : public Trial
 {
   public:
-    Measures current() override
+    Measures current(Real) override
     {
         ADD_FAILURE();
         return {};
@@ -64,7 +64,7 @@ class Listed final : public Trial
   public:
     explicit Listed(std::vector<Measures> answers) : answers_(std::move(answers)) {}
 
-    Measures current() override
+    Measures current(Real) override
     {
         ADD_FAILURE();
         return {};

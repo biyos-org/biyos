@@ -80,7 +80,7 @@ constexpr Real kMu = 0.1;
 constexpr Real kHuge = 1e300;
 constexpr Real kNan = std::numeric_limits<Real>::quiet_NaN();
 
-Quadratic sample()
+Quadratic sample(Reals objective)
 {
     const std::vector<Bound> variables{{.lower = 0.0, .upper = kInfinity},
                                        {.lower = 0.0, .upper = kInfinity}};
@@ -89,7 +89,9 @@ Quadratic sample()
          .bound = {.lower = 2.5, .upper = 2.5}},
         {.function = {.linear = {1.0, -1.0}, .quadratic = {}},
          .bound = {.lower = -kInfinity, .upper = 1.0}}};
-    return Quadratic({.linear = {1.0, 3.0}, .quadratic = {1.0, 0.0, 0.0, 1.0}}, variables, rows);
+    return Quadratic({.linear = std::move(objective), .quadratic = {1.0, 0.0, 0.0, 1.0}},
+                     variables,
+                     rows);
 }
 
 Iterate start(const Form &form, const Blocks &blocks)
@@ -114,13 +116,19 @@ struct Scene
     Scene(Form &form,
           const Blocks &blocks,
           const Violation &violation,
+          const Tolerances &tolerances,
           Iterate at,
           Iterate towards,
           Methods methods,
           Timing timing)
         : values(form.values()), iterate(std::move(at)), direction(std::move(towards)),
-          residuals(form.counts(), blocks.size()),
-          line(form, blocks, violation, {values, iterate, direction, residuals}, methods, timing)
+          residuals(form.counts(), blocks.size()), line(form,
+                                                        blocks,
+                                                        violation,
+                                                        tolerances,
+                                                        {values, iterate, direction, residuals},
+                                                        methods,
+                                                        timing)
     {
         form.evaluate(iterate.x, values, timing);
         measure(form, blocks, values, iterate, 0.0, residuals, timing);
@@ -137,8 +145,14 @@ struct Flat
 {
     Flat(const Options &options, Methods methods, Timing timing)
         : form(Form::build(shaped, Lookup(options), timing)), blocks(form),
-          violation(form, Tolerances(Lookup(options))),
-          scene(form, blocks, violation, zero(), zero(), methods, timing)
+          violation(form, Tolerances(Lookup(options))), scene(form,
+                                                              blocks,
+                                                              violation,
+                                                              Tolerances(Lookup(options)),
+                                                              zero(),
+                                                              zero(),
+                                                              methods,
+                                                              timing)
     {
     }
 
@@ -194,7 +208,14 @@ class LineTest : public testing::Test
 
     Scene at(Iterate iterate, Timing timed)
     {
-        return {form, blocks, violation, std::move(iterate), along(form, blocks), methods, timed};
+        return {form,
+                blocks,
+                violation,
+                tolerances,
+                std::move(iterate),
+                along(form, blocks),
+                methods,
+                timed};
     }
 
     Iterate moved(const Iterate &direction, Real alpha)
@@ -209,6 +230,7 @@ class LineTest : public testing::Test
         return {form,
                 blocks,
                 violation,
+                tolerances,
                 {scene.values, scene.iterate, scene.direction, scene.residuals},
                 methods,
                 {env->stream(), timed}};
@@ -225,10 +247,11 @@ class LineTest : public testing::Test
     Options options{*env};
     TimingTree tree;
     Timing timing{env->stream(), tree};
-    Quadratic problem = sample();
+    Quadratic problem = sample({1.0, 3.0});
     Form form = Form::build(problem, Lookup(options), timing);
     Blocks blocks{form};
-    Violation violation{form, Tolerances(Lookup(options))};
+    Tolerances tolerances{Lookup(options)};
+    Violation violation{form, tolerances};
     Reals hessian = Reals(to_size(form.hessian_pattern().entries()));
     std::unique_ptr<LinearSolver> solver = env->registry().select<LinearSolver>(Lookup(options));
     Augmented kkt{env->registry().make<Refining>("classic", Lookup(options)),
@@ -242,9 +265,49 @@ class LineTest : public testing::Test
 
 TEST_F(LineTest, Current)
 {
-    const Measures current = scene.line.current();
+    const Measures current = scene.line.current(kMu);
     EXPECT_DOUBLE_EQ(current.theta, 3.0 / violation.weights()[0] + 1.5 / violation.weights()[1]);
     EXPECT_DOUBLE_EQ(current.objective, 9.5);
+}
+
+TEST_F(LineTest, Noise)
+{
+    TimingTree timed;
+    Line line = timed_line(timed);
+    const Measures current = line.current(kMu);
+    Reals magnitudes(scene.residuals.primal.size());
+    Reals u(to_size(blocks.size()));
+    blocks.select(scene.iterate.x, scene.iterate.s, u);
+    const Real theta = violation.noise(form, scene.values, scene.iterate, magnitudes);
+    const Real phi = tolerances.noise(21.5 + kMu * blocks.magnitude(u));
+    EXPECT_GT(blocks.magnitude(u), 0.0);
+    EXPECT_EQ(current.noise.theta, theta);
+    EXPECT_DOUBLE_EQ(current.noise.phi, phi);
+    const Measures trial = line.at(kAlpha);
+    EXPECT_EQ(trial.noise.theta, theta);
+    EXPECT_EQ(trial.noise.phi, current.noise.phi);
+    EXPECT_EQ(spans(timed, TimingTree::kNone), (Spans{{"noise", 1}, {"evaluate", 1}}));
+}
+
+TEST_F(LineTest, Signs)
+{
+    Quadratic downhill = sample({-1.0, -3.0});
+    Form built = Form::build(downhill, Lookup(options), timing);
+    Blocks own{built};
+    const Violation measured{built, tolerances};
+    Scene there{built,
+                own,
+                measured,
+                tolerances,
+                start(built, own),
+                along(built, own),
+                methods,
+                timing};
+    const Measures current = there.line.current(kMu);
+    Reals u(to_size(own.size()));
+    own.select(there.iterate.x, there.iterate.s, u);
+    EXPECT_DOUBLE_EQ(current.objective, -4.5);
+    EXPECT_DOUBLE_EQ(current.noise.phi, tolerances.noise(6.5 + kMu * own.magnitude(u)));
 }
 
 TEST_F(LineTest, Moved)
@@ -253,7 +316,7 @@ TEST_F(LineTest, Moved)
     TimingTree timed;
     Line line = timed_line(timed);
     const Measures trial = line.at(0.5);
-    const Measures expected = there.line.current();
+    const Measures expected = there.line.current(kMu);
     EXPECT_DOUBLE_EQ(trial.theta, expected.theta);
     EXPECT_DOUBLE_EQ(trial.objective, expected.objective);
     EXPECT_DOUBLE_EQ(trial.barrier, expected.barrier);
@@ -303,7 +366,7 @@ TEST_F(LineTest, Corrected)
     EXPECT_DOUBLE_EQ(corrected.lengths.primal, lengths.primal);
     EXPECT_DOUBLE_EQ(corrected.lengths.dual, lengths.dual);
     Scene there = at(moved(first, lengths.primal), timing);
-    const Measures expected = there.line.current();
+    const Measures expected = there.line.current(kMu);
     EXPECT_DOUBLE_EQ(corrected.measures.theta, expected.theta);
     EXPECT_DOUBLE_EQ(corrected.measures.objective, expected.objective);
     EXPECT_DOUBLE_EQ(corrected.measures.barrier, expected.barrier);

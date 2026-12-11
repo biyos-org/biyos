@@ -55,7 +55,7 @@ class Scripted final : public Trial
     {
     }
 
-    Measures current() override { return now_; }
+    Measures current(Real) override { return now_; }
     Slope slope() override { return slope_; }
     Measures at(Real alpha) override
     {
