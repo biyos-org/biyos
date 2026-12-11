@@ -52,7 +52,7 @@ class Filter final : public Globalization
                     Real alpha) const noexcept;
     Series second_order(Trial &trial, const Reference &now, Real alpha, Real mu) const;
     Accepted adopt(const Reference &now, const Corrected &point, Index trials, Real mu);
-    Acceptance take(const Reference &now, Noisy phi, Real alpha);
+    Acceptance take(const Reference &now, const Measures &next, Noisy phi, Real alpha);
     static Acceptance kind_of(const Reference &now, Noisy phi, Real alpha) noexcept;
     bool admitted(const Measures &next, Noisy phi, Real mu) const noexcept;
     void insert(const Measures &corner);

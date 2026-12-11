@@ -232,7 +232,7 @@ std::optional<Acceptance> Filter::judge(const Reference &now,
     }
     if (sufficient(now, next, phi, alpha))
     {
-        return take(now, phi, alpha);
+        return take(now, next, phi, alpha);
     }
     if (flat(now) && unchanged(next, phi, now.measures, now.phi))
     {
@@ -283,16 +283,17 @@ Accepted Filter::adopt(const Reference &now, const Corrected &point, Index trial
 {
     return Accepted{.lengths = point.lengths,
                     .trials = trials,
-                    .kind = take(now, phi_of(point.measures, mu), point.lengths.primal),
+                    .kind =
+                        take(now, point.measures, phi_of(point.measures, mu), point.lengths.primal),
                     .along_correction = true};
 }
 
-Acceptance Filter::take(const Reference &now, Noisy phi, Real alpha)
+Acceptance Filter::take(const Reference &now, const Measures &next, Noisy phi, Real alpha)
 {
     const Acceptance kind = kind_of(now, phi, alpha);
     if (kind == Acceptance::Feasibility)
     {
-        insert(now.measures);
+        insert(decreased(next, phi, now.measures, now.phi) ? now.measures : next);
     }
     return kind;
 }

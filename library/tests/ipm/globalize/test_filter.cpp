@@ -746,6 +746,36 @@ TEST_F(FilterTest, Rounded)
                      .has_value());
 }
 
+TEST_F(FilterTest, Lenient)
+{
+    const Noise noise{.theta = 1e-5, .phi = 1e-3};
+    const Measures now{.theta = 1e-6, .objective = 0.0, .barrier = 0.0, .noise = noise};
+    const Measures raised{.theta = 2e-6, .objective = 1.0, .barrier = 0.0, .noise = noise};
+    const std::optional<Accepted> accepted = accept(now, kRising, {raised});
+    ASSERT_TRUE(accepted.has_value());
+    EXPECT_EQ(accepted->kind, Acceptance::Feasibility);
+    expect_corners(filter, {raised});
+    EXPECT_TRUE(filter.acceptable(raised, kMu));
+    const Measures higher{.theta = 3e-6, .objective = 2.0, .barrier = 0.0, .noise = noise};
+    EXPECT_FALSE(accept(raised, kRising, {higher}).has_value());
+}
+
+TEST_F(FilterTest, Repaired)
+{
+    const Noise noise{.theta = 1e-5, .phi = 1e-3};
+    const Measures now{.theta = 1e-6, .objective = 0.0, .barrier = 0.0, .noise = noise};
+    const Measures raised{.theta = 2e-6, .objective = 1.0, .barrier = 0.0, .noise = noise};
+    Scripted trial(now,
+                   kRising,
+                   {{.theta = 1.0, .objective = 0.0, .barrier = 0.0, .noise = noise}},
+                   {{.measures = raised, .lengths = {.primal = 0.7, .dual = 0.6}}});
+    const std::optional<Accepted> accepted = accept(trial);
+    ASSERT_TRUE(accepted.has_value());
+    EXPECT_TRUE(accepted->along_correction);
+    EXPECT_EQ(accepted->kind, Acceptance::Feasibility);
+    expect_corners(filter, {raised});
+}
+
 TEST_F(FilterTest, Sloped)
 {
     const Noise noise{.theta = 0.0, .phi = 1e-3};
