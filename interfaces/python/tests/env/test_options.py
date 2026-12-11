@@ -50,10 +50,10 @@ DEFAULTS = {
     "compltol_rel": 1e-6,
     "maxiter": 3000,
     "ipm_kkt": "augmented",
-    "ipm_correct": "fixed",
+    "ipm_correct": "inertia",
     "ipm_barrier": "monotone",
     "ipm_step": "boundary",
-    "ipm_globalize": "none",
+    "ipm_globalize": "filter",
     "ipm_start": "push",
     "ipm_hessian": "exact",
     "gaptol_abs": biyos.inf,
@@ -66,7 +66,7 @@ DEFAULTS = {
     "ipm_bar_win": 5,
     "ipm_bar_fall": 0.8,
     "ipm_bar_guard": False,
-    "ipm_restore": "none",
+    "ipm_restore": "feasibility",
 }
 
 VALUES = {
