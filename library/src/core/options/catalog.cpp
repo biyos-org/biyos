@@ -1,6 +1,7 @@
 #include "core/options/options.hpp"
 
 #include "core/env/error.hpp"
+#include "core/options/choices.hpp"
 #include "core/options/table.hpp"
 #include "core/options/text.hpp"
 #include "core/options/value.hpp"
@@ -138,6 +139,16 @@ const DoubleRule &double_rule(Option option)
 const EnumRule &enum_rule(Option option)
 {
     return rule_of<EnumRule>(row_of(option_table(), option));
+}
+
+std::size_t n_choices(Option option)
+{
+    return n_choices(row_of(option_table(), option));
+}
+
+std::span<const FlagPart> parts_of(Option option)
+{
+    return parts_of(row_of(option_table(), option));
 }
 
 }

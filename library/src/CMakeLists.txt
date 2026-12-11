@@ -27,6 +27,7 @@ add_library(biyos_internal ${internal_kind}
     core/memory/usage.cpp
     core/numeric/tolerances.cpp
     core/options/catalog.cpp
+    core/options/choices.cpp
     core/options/lookup.cpp
     core/options/options.cpp
     core/options/settings.cpp

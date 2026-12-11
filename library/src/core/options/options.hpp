@@ -6,6 +6,7 @@
 #include "core/numeric/limits.hpp"
 #include "core/text/strings.hpp"
 
+#include <cstddef>
 #include <cstdint>
 #include <limits>
 #include <optional>
@@ -233,6 +234,8 @@ std::string_view string_default(Option option);
 const IntRule &int_rule(Option option);
 const DoubleRule &double_rule(Option option);
 const EnumRule &enum_rule(Option option);
+std::size_t n_choices(Option option);
+std::span<const FlagPart> parts_of(Option option);
 
 class Options
 {

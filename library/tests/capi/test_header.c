@@ -769,10 +769,12 @@ static BIYOS_status use_values(BIYOS_env *env)
 {
     BIYOS_index n = 0;
     BIYOS_int val[2] = {0, 0};
+    BIYOS_mask bit[2] = {0, 0};
     const char *name[2] = {NULL, NULL};
     if (BIYOS_getnoptval(env, BIYOS_OPT_FD, &n) != BIYOS_OK || n != 2 ||
         BIYOS_getoptval(env, BIYOS_OPT_FD, n, val, name) != BIYOS_OK ||
-        val[1] != BIYOS_FD_CENTRAL || !matches(name[1], "central"))
+        val[1] != BIYOS_FD_CENTRAL || !matches(name[1], "central") ||
+        BIYOS_getoptflg(env, BIYOS_OPT_FD, n, bit, name) != BIYOS_ERR_BADARG || bit[0] != 0)
     {
         return BIYOS_ERR_INTERNAL;
     }

@@ -1,4 +1,5 @@
 #include "biyos/biyos.h"
+#include "core/options/options.hpp"
 #include "handles.hpp"
 #include "messages.hpp"
 
@@ -11,6 +12,7 @@
 #include <utility>
 #include <vector>
 
+using biyos::OptionKind;
 using biyos::test::Env;
 using biyos::test::kArgument;
 using biyos::test::kOption;
@@ -35,6 +37,68 @@ Values values_of(const Env &env, BIYOS_int opt)
     return found;
 }
 
+Values parts_of(const Env &env, BIYOS_int opt)
+{
+    BIYOS_index n = -1;
+    EXPECT_EQ(BIYOS_getnoptval(env.get(), opt, &n), BIYOS_OK);
+    std::vector<BIYOS_mask> bits(static_cast<std::size_t>(n), 0);
+    std::vector<const char *> names(static_cast<std::size_t>(n), nullptr);
+    EXPECT_EQ(BIYOS_getoptflg(env.get(), opt, n, bits.data(), names.data()), BIYOS_OK);
+    Values found;
+    for (std::size_t k = 0; k < bits.size(); ++k)
+    {
+        EXPECT_EQ(bits[k], BIYOS_mask{1} << k) << opt;
+        found.emplace_back(static_cast<BIYOS_int>(k), names[k] == nullptr ? "(null)" : names[k]);
+    }
+    return found;
+}
+
+void expect_refused(const Env &env, BIYOS_int opt)
+{
+    BIYOS_index n = -1;
+    BIYOS_int number = -1;
+    BIYOS_mask bit = 0;
+    EXPECT_EQ(BIYOS_getnoptval(env.get(), opt, &n), BIYOS_ERR_BADARG) << opt;
+    EXPECT_EQ(BIYOS_getoptval(env.get(), opt, 1, &number, nullptr), BIYOS_ERR_BADARG) << opt;
+    EXPECT_EQ(BIYOS_getoptflg(env.get(), opt, 1, &bit, nullptr), BIYOS_ERR_BADARG) << opt;
+}
+
+void expect_choices(const Env &env, BIYOS_int opt)
+{
+    BIYOS_int kind = 0;
+    BIYOS_int number = -1;
+    BIYOS_mask bit = 0;
+    ASSERT_EQ(BIYOS_getoptknd(env.get(), opt, &kind), BIYOS_OK);
+    switch (static_cast<OptionKind>(kind))
+    {
+    case OptionKind::Bool:
+    case OptionKind::Int:
+    case OptionKind::Double:
+    case OptionKind::String:
+        expect_refused(env, opt);
+        break;
+    case OptionKind::Enum:
+        EXPECT_FALSE(values_of(env, opt).empty()) << opt;
+        EXPECT_EQ(BIYOS_getoptflg(env.get(), opt, 64, &bit, nullptr), BIYOS_ERR_BADARG) << opt;
+        break;
+    case OptionKind::Flags:
+        EXPECT_FALSE(parts_of(env, opt).empty()) << opt;
+        EXPECT_EQ(BIYOS_getoptval(env.get(), opt, 64, &number, nullptr), BIYOS_ERR_BADARG) << opt;
+        break;
+    }
+}
+
+}
+
+TEST(CApiTest, OptionChoices)
+{
+    const Env env;
+    BIYOS_int n = 0;
+    ASSERT_EQ(BIYOS_getnopt(env.get(), &n), BIYOS_OK);
+    for (BIYOS_int opt = 1; opt <= n; ++opt)
+    {
+        expect_choices(env, opt);
+    }
 }
 
 TEST(CApiTest, OptionValues)
@@ -68,13 +132,17 @@ TEST(CApiTest, ValueKinds)
     const Env env;
     BIYOS_index n = -1;
     BIYOS_int number = -1;
+    BIYOS_mask bit = 7;
     const char *name = nullptr;
     EXPECT_EQ(BIYOS_getnoptval(env.get(), BIYOS_OPT_MAXTIME, &n), BIYOS_ERR_BADARG);
-    EXPECT_EQ(env.message(), std::string(kOption) + "'maxtime': is a double, not an enum");
+    EXPECT_EQ(env.message(), std::string(kOption) + "'maxtime': is a double, not an enum or flags");
     EXPECT_EQ(BIYOS_getoptval(env.get(), BIYOS_OPT_SEED, 1, &number, &name), BIYOS_ERR_BADARG);
     EXPECT_EQ(env.message(), std::string(kOption) + "'seed': is an int, not an enum");
+    EXPECT_EQ(BIYOS_getoptflg(env.get(), BIYOS_OPT_CHK, 3, &bit, &name), BIYOS_ERR_BADARG);
+    EXPECT_EQ(env.message(), std::string(kOption) + "'checking': is an enum, not flags");
     EXPECT_EQ(n, -1);
     EXPECT_EQ(number, -1);
+    EXPECT_EQ(bit, 7U);
     EXPECT_EQ(name, nullptr);
 }
 
@@ -103,11 +171,15 @@ TEST(CApiTest, ValueIds)
         const std::string message = std::string(kOption) + std::to_string(opt) + ": unknown";
         BIYOS_index count = -1;
         BIYOS_int number = -1;
+        BIYOS_mask bit = 7;
         const char *name = nullptr;
         EXPECT_EQ(BIYOS_getnoptval(env.get(), opt, &count), BIYOS_ERR_BADARG);
         EXPECT_EQ(env.message(), message);
         EXPECT_EQ(BIYOS_getoptval(env.get(), opt, 1, &number, &name), BIYOS_ERR_BADARG);
         EXPECT_EQ(env.message(), message);
+        EXPECT_EQ(BIYOS_getoptflg(env.get(), opt, 1, &bit, &name), BIYOS_ERR_BADARG);
+        EXPECT_EQ(env.message(), message);
+        EXPECT_EQ(bit, 7U);
         EXPECT_EQ(count, -1);
         EXPECT_EQ(number, -1);
         EXPECT_EQ(name, nullptr);
@@ -119,10 +191,13 @@ TEST(CApiTest, ValueNulls)
     const Env env;
     BIYOS_index n = -1;
     BIYOS_int number = -1;
+    BIYOS_mask bit = 7;
     EXPECT_EQ(BIYOS_getnoptval(env.get(), BIYOS_OPT_CHK, nullptr), BIYOS_ERR_BADARG);
     EXPECT_EQ(env.message(), std::string(kArgument) + "'n': is null");
     EXPECT_EQ(BIYOS_getnoptval(nullptr, BIYOS_OPT_CHK, &n), BIYOS_ERR_BADARG);
     EXPECT_EQ(BIYOS_getoptval(nullptr, BIYOS_OPT_CHK, 1, &number, nullptr), BIYOS_ERR_BADARG);
+    EXPECT_EQ(BIYOS_getoptflg(nullptr, BIYOS_OPT_CHK, 1, &bit, nullptr), BIYOS_ERR_BADARG);
+    EXPECT_EQ(bit, 7U);
     EXPECT_EQ(n, -1);
     EXPECT_EQ(number, -1);
 }
