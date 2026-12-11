@@ -44,6 +44,9 @@ target_include_directories(biyos PRIVATE src)
 target_link_libraries(biyos PRIVATE biyos::biyos)
 set_target_properties(biyos PROPERTIES CXX_STANDARD 20 CXX_STANDARD_REQUIRED ON CXX_EXTENSIONS OFF)
 target_compile_options(biyos PRIVATE ${warnings})
+if(MSVC)
+    target_compile_definitions(biyos PRIVATE _CRT_SECURE_NO_WARNINGS)
+endif()
 
 enable_testing()
 
