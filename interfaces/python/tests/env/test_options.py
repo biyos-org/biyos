@@ -242,7 +242,8 @@ def test_id_overflow(env):
 
 
 @pytest.mark.parametrize(
-    "read", ["getoptdoc", "getoptscope", "getoptflg", "getoptflgdflt"]
+    "read",
+    ["getoptdoc", "getoptscope", "getoptflg", "getoptflgdflt", "getoptrepl"],
 )
 def test_unknown_catalog(env, read):
     with pytest.raises(biyos.Error) as caught:
@@ -251,7 +252,8 @@ def test_unknown_catalog(env, read):
 
 
 @pytest.mark.parametrize(
-    "read", ["getoptdoc", "getoptscope", "getoptflg", "getoptflgdflt"]
+    "read",
+    ["getoptdoc", "getoptscope", "getoptflg", "getoptflgdflt", "getoptrepl"],
 )
 def test_catalog_type(env, read):
     with pytest.raises(TypeError):
@@ -306,6 +308,23 @@ def test_part_defaults_kind(env, name):
     message = f"option '{name}' is {HELD[name]}, which has no parts"
     with pytest.raises(TypeError, match=message):
         env.getoptflgdflt(name)
+
+
+def test_replacements(env):
+    for name in DEFAULTS:
+        deprecated = env.getoptver(name).deprecated
+        assert (env.getoptrepl(name) is None) == (deprecated is None)
+
+
+def replaced_by(option, handle, opt, repl):
+    repl._obj.value = option
+    return OK
+
+
+def test_replacement(env, monkeypatch):
+    replaced = partial(replaced_by, env._option("seed"))
+    monkeypatch.setattr(lib, "BIYOS_getoptrepl", replaced)
+    assert env.getoptrepl("maxtime") == "seed"
 
 
 def test_ranges(env):

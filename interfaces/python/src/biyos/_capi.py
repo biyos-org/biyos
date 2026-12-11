@@ -145,6 +145,7 @@ def _load() -> ctypes.CDLL:
     _declare(lib, "BIYOS_getoptscope", c_void_p, c_integer, _INTEGERS)
     versions = (c_void_p, c_integer, _INTEGERS, _INTEGERS, _INTEGERS)
     _declare(lib, "BIYOS_getoptver", *versions)
+    _declare(lib, "BIYOS_getoptrepl", c_void_p, c_integer, _INTEGERS)
     _declare(lib, "BIYOS_getoptbooldflt", c_void_p, c_integer, _INTEGERS)
     _declare(lib, "BIYOS_getoptintdflt", c_void_p, c_integer, _INTEGERS)
     _declare(lib, "BIYOS_getoptdbldflt", c_void_p, c_integer, _REALS)

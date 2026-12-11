@@ -286,6 +286,36 @@ class Env:
         self._call(lib.BIYOS_getoptver, option, *pointers)
         return Versions(*(version_text(number.value) for number in numbers))
 
+    def getoptrepl(self, name: str) -> str | None:
+        """Read the option that replaces a deprecated one.
+
+        Parameters
+        ----------
+        name
+            The name of the option.
+
+        Returns
+        -------
+        repl
+            The name of the replacing option, or ``None`` when the option
+            is not deprecated.
+
+        Raises
+        ------
+        Error
+            When the name is unknown.
+
+        See Also
+        --------
+        BIYOS_getoptrepl
+        """
+        option = self._option(name)
+        found = c_integer()
+        self._call(lib.BIYOS_getoptrepl, option, byref(found))
+        if found.value == 0:
+            return None
+        return self._option_text(lib.BIYOS_getoptname, found.value)
+
     def getnopt(self) -> int:
         """Count the options.
 
