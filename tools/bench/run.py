@@ -322,6 +322,29 @@ def stamp_of(repository, tool):
     }
 
 
+def names_in(path):
+    names = []
+    for number, line in enumerate(path.read_text().splitlines(), 1):
+        fields = line.split()
+        if not fields or fields[0].startswith("#"):
+            continue
+        if len(fields) != 1:
+            raise ValueError(f"{path}:{number}: expected one name")
+        names.append(fields[0])
+    if not names:
+        raise ValueError(f"{path}: no name")
+    return names
+
+
+def listed_in(path, instances):
+    names = names_in(path)
+    known = {instance.name for instance in instances}
+    unknown = [name for name in names if name not in known]
+    if unknown:
+        raise ValueError(f"{path}: in no list: {' '.join(unknown)}")
+    return names
+
+
 def chosen(instances, names):
     if not names:
         return instances
@@ -338,6 +361,7 @@ def arguments(argv=None):
     parser.add_argument("--repository", type=Path, required=True)
     parser.add_argument("--limit", type=float, default=LIMIT_SECONDS)
     parser.add_argument("--only", nargs="+", default=[])
+    parser.add_argument("--only-file", type=Path)
     given = parser.parse_args(argv)
     if not given.lists and not given.generate:
         parser.error("needs --lists or --generate")
@@ -352,9 +376,12 @@ def main():
     instances = [
         instance for path in given.lists for instance in parse_list(path)
     ] + generated(given.generate)
+    names = given.only
+    if given.only_file:
+        names = names + listed_in(given.only_file, instances)
     given.cache.mkdir(parents=True, exist_ok=True)
     run(
-        chosen(instances, given.only),
+        chosen(instances, names),
         given.cache,
         given.tool,
         given.record,

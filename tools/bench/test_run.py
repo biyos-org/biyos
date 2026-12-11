@@ -17,6 +17,8 @@ from run import (
     arguments,
     last_line,
     generated,
+    listed_in,
+    names_in,
     parse_list,
     run,
     stale,
@@ -199,6 +201,33 @@ class RunTest(unittest.TestCase):
         entries = self.records(alone, fixed, plain)
         details = [entry["detail"] for entry in entries]
         self.assertEqual(details, ["--optimum -1.5", "fixed --optimum 2", ""])
+
+    def test_only_file(self):
+        path = self.root / "minlplib-nlp.txt"
+        path.write_text("# continuous\n\nalan\n  ex1 \n")
+        self.assertEqual(names_in(path), ["alan", "ex1"])
+        instances = [Instance("minlplib", name, "", "") for name in "ab"]
+        path.write_text("b\na\n")
+        self.assertEqual(listed_in(path, instances), ["b", "a"])
+
+    def test_bad_only_file(self):
+        lines = {
+            "fields": ("# continuous\nalan nl\n", "nlp.txt:2:"),
+            "empty": ("# continuous\n", "nlp.txt: no name"),
+        }
+        path = self.root / "nlp.txt"
+        for name, (text, message) in lines.items():
+            with self.subTest(name):
+                path.write_text(text)
+                with self.assertRaisesRegex(ValueError, message):
+                    names_in(path)
+
+    def test_unknown_name(self):
+        path = self.root / "nlp.txt"
+        path.write_text("a\nz\ny\n")
+        instances = [Instance("minlplib", "a", "", "")]
+        with self.assertRaisesRegex(ValueError, "in no list: z y"):
+            listed_in(path, instances)
 
     def test_short_line(self):
         path = self.root / "netlib.txt"

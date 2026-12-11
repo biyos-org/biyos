@@ -14,9 +14,9 @@ acopf_case9241pegase_qcqp https://www.minlplib.org/nl/acopf_case9241pegase_qcqp.
 acopf_caseactivsg25k_qcqp https://www.minlplib.org/nl/acopf_caseactivsg25k_qcqp.nl 5a7f52eceb011a955ba692d6432f589abc31218f75e51795aef3b23e41bb8bad nl
 acopf_caseactivsg70k_qcqp https://www.minlplib.org/nl/acopf_caseactivsg70k_qcqp.nl a4e5e1a8cb315488ed01517b22954ad97724d07d30cf9ded3f80e23ea252816d nl
 alan https://www.minlplib.org/nl/alan.nl d4e25c21b07679fe66f2c768942e120cc1c6e9fb947c50a04dd38f2f81d63422 nl
-alkyl https://www.minlplib.org/nl/alkyl.nl ac7c9c3058460a36fe76a5c4ab3739033e907dc44c272e95460fe241841b19b3 nl
-alkylation https://www.minlplib.org/nl/alkylation.nl 29fdde89716108c6781f51d82a923420a27e556247e2a7242998ac80ef95d9c2 nl
-ann_compressor_exp https://www.minlplib.org/nl/ann_compressor_exp.nl 98c09fa0d285c0de64cfe11c0db45990ac759dc2dede30215748e7cb11198495 nl
+alkyl https://www.minlplib.org/nl/alkyl.nl ac7c9c3058460a36fe76a5c4ab3739033e907dc44c272e95460fe241841b19b3 nl opt=-1.764999646
+alkylation https://www.minlplib.org/nl/alkylation.nl 29fdde89716108c6781f51d82a923420a27e556247e2a7242998ac80ef95d9c2 nl opt=1768.806964
+ann_compressor_exp https://www.minlplib.org/nl/ann_compressor_exp.nl 98c09fa0d285c0de64cfe11c0db45990ac759dc2dede30215748e7cb11198495 nl opt=22331.90064
 ann_compressor_tanh https://www.minlplib.org/nl/ann_compressor_tanh.nl 95db096c6785e088594e16250453e6bbf863f53d8dad46bfc407c996dae0f1f2 nl
 ann_cumene_exp https://www.minlplib.org/nl/ann_cumene_exp.nl 3cd9c938b46b31dc637c8e48b48f60e6b6694289172e4c5ae1701a6c409eb169 nl
 ann_cumene_tanh https://www.minlplib.org/nl/ann_cumene_tanh.nl 108895ea6f46890ca7f8bcaebe424859232e9c3a31e0e34511d1a17a99e82719 nl
@@ -25,9 +25,9 @@ ann_fermentation_tanh https://www.minlplib.org/nl/ann_fermentation_tanh.nl 9baca
 ann_peaks_exp https://www.minlplib.org/nl/ann_peaks_exp.nl b6a66f0245355f17f4295ffc4eaf710ef8914f5849fc221a807efd04de2b2381 nl
 ann_peaks_tanh https://www.minlplib.org/nl/ann_peaks_tanh.nl c01b52e38662c7e0bace5611641d49043f7fdc25daebe60f9c9e366f91963fc5 nl
 arki0002 https://www.minlplib.org/nl/arki0002.nl e93d6f6a16ac08a6313b1cdb7c9c967eff6a3ca8354556b35a72615634aea23e nl
-arki0003 https://www.minlplib.org/nl/arki0003.nl 7dabb85fc35aec005daa796f0e31f322efd45446e4e34f6235fa7973e65ad4e5 nl
+arki0003 https://www.minlplib.org/nl/arki0003.nl 7dabb85fc35aec005daa796f0e31f322efd45446e4e34f6235fa7973e65ad4e5 nl opt=3795.206068
 arki0004 https://www.minlplib.org/nl/arki0004.nl 752a890568856d1958413713a3b1d9d6dfdb26695f0d54a42e8257b9792dd7f6 nl
-arki0005 https://www.minlplib.org/nl/arki0005.nl 5edc33122bd5fd26268e56314aee1eb25fec55752897f63fe7456bf63a658736 nl
+arki0005 https://www.minlplib.org/nl/arki0005.nl 5edc33122bd5fd26268e56314aee1eb25fec55752897f63fe7456bf63a658736 nl opt=372.604724
 arki0006 https://www.minlplib.org/nl/arki0006.nl 365bf5b3da6816383ab36cff1fa7efd1fd4e1d389bf66466574efe22ae28d032 nl
 arki0009 https://www.minlplib.org/nl/arki0009.nl fbfe301c86379d8281038b3106e2b79ce9fc8e95183cc3fecd1dbdbe33690e72 nl
 arki0010 https://www.minlplib.org/nl/arki0010.nl 563eeb7be5bae49095cb988dd5d16e5d0d9cab9a802aaf26cde73b555956e1ec nl
@@ -39,8 +39,8 @@ arki0015 https://www.minlplib.org/nl/arki0015.nl 40b2b898d1c3abcb3a240ccfc618b18
 arki0016 https://www.minlplib.org/nl/arki0016.nl afdcfe7fdb377c0f84b1a94c7fc95cb8bb3cbd73afdea5393ec8aa64f40850e6 nl
 arki0017 https://www.minlplib.org/nl/arki0017.nl 135058ab5cdafe9fa72b489258408dac1f4ac17d4d0fa0ceb04bfa201739f488 nl
 arki0018 https://www.minlplib.org/nl/arki0018.nl 86c4fa2826e2669ff61efe282679be2d8a70a54d6d54ea93a77d3b611e405528 nl
-arki0019 https://www.minlplib.org/nl/arki0019.nl 0a3484b1477147e236fe6f56583a64e2b74fe77fe7ab8212a8ee579b8ada0d66 nl
-arki0020 https://www.minlplib.org/nl/arki0020.nl 37eada01981e586959124c84944096f1dd9edce93bc8ed842963a762324351c8 nl
+arki0019 https://www.minlplib.org/nl/arki0019.nl 0a3484b1477147e236fe6f56583a64e2b74fe77fe7ab8212a8ee579b8ada0d66 nl opt=-17.54532779
+arki0020 https://www.minlplib.org/nl/arki0020.nl 37eada01981e586959124c84944096f1dd9edce93bc8ed842963a762324351c8 nl opt=-41.07495436
 arki0021 https://www.minlplib.org/nl/arki0021.nl 8f42d8851c50dcd2cea01f6983953ce51dbef2703527ab16f7d494916d89afc9 nl
 autocorr_bern20-03 https://www.minlplib.org/nl/autocorr_bern20-03.nl 28ce07b5ed4115506fd55beef0921eed5a004786b413a33770e9fadf15dc69c6 nl
 autocorr_bern20-05 https://www.minlplib.org/nl/autocorr_bern20-05.nl e9527f7b0eed78f52bd187a84c5ea70996301279aed0103f06a3db3ff81bb5f3 nl
@@ -105,7 +105,7 @@ batchs151208m https://www.minlplib.org/nl/batchs151208m.nl 6572ab370e392fda82707
 batchs201210m https://www.minlplib.org/nl/batchs201210m.nl 6d025afa4517bd2501ba03f2db540d21c47056002e5b2640a3523181dc75e063 nl
 bayes2_20 https://www.minlplib.org/nl/bayes2_20.nl ee1b12ce2493bcb65f7914634c24b19abc863240acb30f8e8ed444fcac7725b5 nl
 bayes2_30 https://www.minlplib.org/nl/bayes2_30.nl 7bca6d26528fa021ec4d1830d4ad6f87831e3d2e2d40c6be63988de5db697e40 nl
-bayes2_50 https://www.minlplib.org/nl/bayes2_50.nl 7a285ea66423335a692982057c9b7d38866d58187ef49c0ab599e81f7d5be8bf nl
+bayes2_50 https://www.minlplib.org/nl/bayes2_50.nl 7a285ea66423335a692982057c9b7d38866d58187ef49c0ab599e81f7d5be8bf nl opt=0.5202077404
 beuster https://www.minlplib.org/nl/beuster.nl dc5787d3af3a4adc1b762de3a195780550534edae8f01dea11d0ca7aeebfb743 nl
 blend029 https://www.minlplib.org/nl/blend029.nl c71000dec5f305fc4a20c07d6a4b5ebc97d74f502358e5f78c950c0b2c798b78 nl
 blend146 https://www.minlplib.org/nl/blend146.nl a8a14eb23c0acffc401b94d89dfb986b11fa299527c636e7005bd09f32cb4b9f nl
@@ -115,7 +115,7 @@ blend718 https://www.minlplib.org/nl/blend718.nl 4b53b392404399333ccafab59a867ea
 blend721 https://www.minlplib.org/nl/blend721.nl 7f9079b682c52f7f49abb5034eb6016e3cb4be5a9266d1eb977f92c5644b2ae0 nl
 blend852 https://www.minlplib.org/nl/blend852.nl 2724841fdf296add081b123bda5f55b8c05ce8817b301ff74516ea12de516be0 nl
 btest14 https://www.minlplib.org/nl/btest14.nl b69cb3affd4a8b11c98ae840b9e645490f6b3d9cfc7f70c1d578466a50ae4757 nl
-camcns https://www.minlplib.org/nl/camcns.nl 92264914429e73add054175253a95c4dc56653b0b6b4e40d5f481d012ea15f2e nl
+camcns https://www.minlplib.org/nl/camcns.nl 92264914429e73add054175253a95c4dc56653b0b6b4e40d5f481d012ea15f2e nl opt=0.0
 camshape100 https://www.minlplib.org/nl/camshape100.nl 8d61e8c12a458223ab5d86784c9faf37d4a52b187c43e74f2684cb896e8184af nl
 camshape200 https://www.minlplib.org/nl/camshape200.nl c45812b10bbdb9db7b76c95ce45eae9447a97bfda9096dc23111dce5afe03866 nl
 camshape400 https://www.minlplib.org/nl/camshape400.nl 96c5202cb9aa6ba8058eba817ed05292cb36504cabee19be2c1619e82aac9d85 nl
@@ -137,10 +137,10 @@ chain100 https://www.minlplib.org/nl/chain100.nl 84f61cd9cf45a265e90db1e77e0fc25
 chain200 https://www.minlplib.org/nl/chain200.nl 75f84757e4a9e1f88b23d5a42fef53128804edb4fe194fae681c0815738d85fc nl
 chain400 https://www.minlplib.org/nl/chain400.nl d9020ee3b41b478f57804b046d37ec8d225787043fb75360755fccad00a7dcb8 nl
 chain50 https://www.minlplib.org/nl/chain50.nl 1d126d8901ef6dd542456d100d5007ccd8fa002009a2162fafef2875ba07584c nl
-chakra https://www.minlplib.org/nl/chakra.nl f2a19acc156ce90fc33d5a9d73d80b85d3c71912fe271751a0f410ccf8af2e1f nl
-chance https://www.minlplib.org/nl/chance.nl 56992f85450d1c771fc18589a2023865faf4e7b2058b1cbc610f9ba030f4cb58 nl
-chem https://www.minlplib.org/nl/chem.nl 9c9c80ce5bdbc7d9b37a57a86de08761a8c320f429a644d401a4b61c2dafc344 nl
-chenery https://www.minlplib.org/nl/chenery.nl fbede4875f0927a23a576d88d6aafde079513b9ec68df567f11fcee5edc05867 nl
+chakra https://www.minlplib.org/nl/chakra.nl f2a19acc156ce90fc33d5a9d73d80b85d3c71912fe271751a0f410ccf8af2e1f nl opt=-179.1335579
+chance https://www.minlplib.org/nl/chance.nl 56992f85450d1c771fc18589a2023865faf4e7b2058b1cbc610f9ba030f4cb58 nl opt=29.89437816
+chem https://www.minlplib.org/nl/chem.nl 9c9c80ce5bdbc7d9b37a57a86de08761a8c320f429a644d401a4b61c2dafc344 nl opt=-47.70651483
+chenery https://www.minlplib.org/nl/chenery.nl fbede4875f0927a23a576d88d6aafde079513b9ec68df567f11fcee5edc05867 nl opt=-1058.919856
 chimera_k64ising-01 https://www.minlplib.org/nl/chimera_k64ising-01.nl 320ef0c838538d9f74bb4ecbcd318d10f68b40e211a71432289af708b127d9ba nl
 chimera_k64ising-02 https://www.minlplib.org/nl/chimera_k64ising-02.nl 6dff8f17c0b7c565c9cbf302926aeee1eae306f6f227230f1c3c54ca61993936 nl
 chimera_k64maxcut-01 https://www.minlplib.org/nl/chimera_k64maxcut-01.nl 47bca092ac76596de4c3ad8f56bfe306137ef9cd2a4cc945842878e2a540d04a nl
@@ -260,9 +260,9 @@ deb6 https://www.minlplib.org/nl/deb6.nl bc9ffdad7700b82f9cb906f622c683bf7245ace
 deb7 https://www.minlplib.org/nl/deb7.nl aa9f6978afa5665fb48e2ee14fc0f60392536f916849e854f2c545f77f927320 nl
 deb8 https://www.minlplib.org/nl/deb8.nl 37ef6c27908c3c9e8ee9a9d74043497ac19ed645e01431b5fc8837a807b1f61c nl
 deb9 https://www.minlplib.org/nl/deb9.nl 61bc689e498a58c835d174fe06ab895122e787d1cb988982401059fe4e9f76f4 nl
-demo7 https://www.minlplib.org/nl/demo7.nl f93a5066f7a2ca9923bc285b2434f70d4ed64c43a0a46875c4c12d8f523dd0a6 nl
+demo7 https://www.minlplib.org/nl/demo7.nl f93a5066f7a2ca9923bc285b2434f70d4ed64c43a0a46875c4c12d8f523dd0a6 nl opt=-1589042.386
 densitymod https://www.minlplib.org/nl/densitymod.nl 8e539b1e53475d76510bf6f289e9aad89ba60659c487fc1cf653d56928ec8f2e nl
-dispatch https://www.minlplib.org/nl/dispatch.nl e73d8c312f3e6b68d346a4ec20e1d39ec236216a805e3ae6f76ba786153953df nl
+dispatch https://www.minlplib.org/nl/dispatch.nl e73d8c312f3e6b68d346a4ec20e1d39ec236216a805e3ae6f76ba786153953df nl opt=3155.287927
 dtoc5 https://www.minlplib.org/nl/dtoc5.nl e2505ad8a33388c92e2a9e93f369e1fab6fdd3a5b4b0938c4f3b28bea159fb69 nl
 du-opt https://www.minlplib.org/nl/du-opt.nl 554b2b71a5cb281dd4cb20ef9edc2eed9ce124207ab30303d0203e90913cbacf nl
 du-opt5 https://www.minlplib.org/nl/du-opt5.nl 2296e58c264e436fd0f1d01b5c92835b4ce54b2828b98b5bf2da44c81defb196 nl
@@ -294,16 +294,16 @@ eg_all_s https://www.minlplib.org/nl/eg_all_s.nl 9fee7f293e25d3752d351c130ca5a98
 eg_disc2_s https://www.minlplib.org/nl/eg_disc2_s.nl 063fc626f6732d5670d9c752643726866f15fbaa6565cbb0c2b36461161cf51a nl
 eg_disc_s https://www.minlplib.org/nl/eg_disc_s.nl b64ec7acd3d1781ebb62e7c5349a138a4996ddbd4476b582bb466302ac07dd62 nl
 eg_int_s https://www.minlplib.org/nl/eg_int_s.nl 630620b4c91a1007111bd00b508497903d6261ed21362e5924d8a2d9687dadc0 nl
-eigena2 https://www.minlplib.org/nl/eigena2.nl 9641bafe5723f2887a7894070da643dde8db9dba118ecf68ecb01285377d9a15 nl
+eigena2 https://www.minlplib.org/nl/eigena2.nl 9641bafe5723f2887a7894070da643dde8db9dba118ecf68ecb01285377d9a15 nl opt=10731.25
 elec100 https://www.minlplib.org/nl/elec100.nl 641a1c7d6ddcbc20b57799733c43aaf5cca64305d24c09f51a12733bcf6316b0 nl
 elec200 https://www.minlplib.org/nl/elec200.nl e8031d94e2fa48224757ae5271c36ef2d8704d61f927192b5d525289b79d7f57 nl
 elec25 https://www.minlplib.org/nl/elec25.nl 890c8ef09be9c7f19d0e44848569b25b7d6713cd577d5cc0b6bcbd30b9c91ac1 nl
 elec50 https://www.minlplib.org/nl/elec50.nl b69bf3d256011ce11bbdc0a56a60de836a228f78df95d834f6bf30f0bea4b4de nl
 elf https://www.minlplib.org/nl/elf.nl 7d1e8c754256d49d2a7215934418d4c268d7a347aef5b5510ba6384a59d78ae1 nl
-emfl050_3_3 https://www.minlplib.org/nl/emfl050_3_3.nl 0e1728010c4f3a2b63b6293524c83b68e17c70069e98815f92ccbd97e9ed7635 nl
+emfl050_3_3 https://www.minlplib.org/nl/emfl050_3_3.nl 0e1728010c4f3a2b63b6293524c83b68e17c70069e98815f92ccbd97e9ed7635 nl opt=10.40173793
 emfl050_5_5 https://www.minlplib.org/nl/emfl050_5_5.nl 52bb9ef42c7663bed6c491ca42633b74b05d0c72be62a92385c561601806ca43 nl
 emfl100_3_3 https://www.minlplib.org/nl/emfl100_3_3.nl 8d81b1d918b2e7ce9706f6557a853bb09521f914218d5a092b5e59422ad8ee8d nl
-emfl100_5_5 https://www.minlplib.org/nl/emfl100_5_5.nl 9e478e1a8bc01149707824abebbf93679de3acb341cf561139e277fd82122912 nl
+emfl100_5_5 https://www.minlplib.org/nl/emfl100_5_5.nl 9e478e1a8bc01149707824abebbf93679de3acb341cf561139e277fd82122912 nl opt=32.63818348
 eniplac https://www.minlplib.org/nl/eniplac.nl 51eaff91221ba92eac6a7a9a5ff8612c936458d537bf9637d30497cd23e15db5 nl
 enpro48pb https://www.minlplib.org/nl/enpro48pb.nl e4509e1ce49497e0bbd2ca8b7a99f59b40c61ed56b8a6ad68d6ba2d4d9692f61 nl
 enpro56pb https://www.minlplib.org/nl/enpro56pb.nl d8f272c99627f890fef76c0b0619fe1b8c408fd10cbbebffd156c0bb915e813d nl
@@ -330,92 +330,92 @@ ex1265 https://www.minlplib.org/nl/ex1265.nl f44d72dafd9c86b9bd79c0f967decd63aa7
 ex1265a https://www.minlplib.org/nl/ex1265a.nl 3ae30e4599ced03b88f0b39dc4d59ac622f20f12c26842b22ff684f211a296f1 nl
 ex1266 https://www.minlplib.org/nl/ex1266.nl 89667203e633106bcff0d823228ad1dac8287765e9d77099f320020ccb629ffe nl
 ex1266a https://www.minlplib.org/nl/ex1266a.nl 7e327559fc257ca92f6e36282249e08448294a5f6a73101fe213bead8a8da097 nl
-ex14_1_1 https://www.minlplib.org/nl/ex14_1_1.nl 943db371accff2def4055e0310a59ed2888c8206ec02576486c1aa5b08a80783 nl
-ex14_1_2 https://www.minlplib.org/nl/ex14_1_2.nl 54b1bfa932df983d16070011e70379d03c73cebc058e5524424352ded113ef5c nl
-ex14_1_3 https://www.minlplib.org/nl/ex14_1_3.nl 753939a78eba60c7dfeec4b72078026e6c53334b34db752946f5a6616f038ae8 nl
-ex14_1_4 https://www.minlplib.org/nl/ex14_1_4.nl 8d270d3c0b9a63eb9257980a1c532bebb3c160084d56de065c765f52057fff62 nl
-ex14_1_5 https://www.minlplib.org/nl/ex14_1_5.nl 0b5bd4240534d6cd708438d68b9fd05e194f6ee6cabbf176b718d5a058e54723 nl
-ex14_1_6 https://www.minlplib.org/nl/ex14_1_6.nl 4ba67da27bc0a6f199d38ef22688f8f6d1db438b104defd9c6f55b86f8fda930 nl
-ex14_1_7 https://www.minlplib.org/nl/ex14_1_7.nl df215559c89b27483f7fe1a697facf3cedb3e8d23f581e48c055cab26c282f28 nl
-ex14_1_8 https://www.minlplib.org/nl/ex14_1_8.nl 91f4ebfdc4dab130686fea31d7a639b5c10ab3c752ca1be219490cf094ea855d nl
-ex14_1_9 https://www.minlplib.org/nl/ex14_1_9.nl 9b0548d67a695aa35d2430aff3bd696af1c4e32673162045335c131e8689e043 nl
-ex14_2_1 https://www.minlplib.org/nl/ex14_2_1.nl f0015f255f5ddf5932f3101287c0118de5ee619d9474df0cd3f40ef258fa98b5 nl
-ex14_2_2 https://www.minlplib.org/nl/ex14_2_2.nl 6cdea750ea9bb17c2d174cd5e6ba5b8088ff3779a39f8f07b26db42548e20ce5 nl
-ex14_2_3 https://www.minlplib.org/nl/ex14_2_3.nl fd73e52490e1cef87f0826587f577d280858b89d7616e4567fc739deb1cbe727 nl
-ex14_2_4 https://www.minlplib.org/nl/ex14_2_4.nl fbfdb88e44917d9b6f92d9da1db8dd03644317b4a7a83933a35d1ef629c41e73 nl
-ex14_2_5 https://www.minlplib.org/nl/ex14_2_5.nl 22f1a94b41f2127c059450fda58b91968b929f3019459459a4676c258422d3ea nl
-ex14_2_6 https://www.minlplib.org/nl/ex14_2_6.nl 1551c1d6034b9ec7ad5e010fa85d4f058db1b19598272776cc53edfa4dff59d2 nl
-ex14_2_7 https://www.minlplib.org/nl/ex14_2_7.nl 2fa7573cb882ed1ef3c513be00be4c6e528e4312ce034e63205897752b10ea53 nl
-ex14_2_8 https://www.minlplib.org/nl/ex14_2_8.nl dba20b186b035b9c98fc321d751b99a31eee3404eba65bc27e93f6666bc795be nl
-ex14_2_9 https://www.minlplib.org/nl/ex14_2_9.nl 520e459dcf4e110e31adf9194b48b89a37945fe936eaf50b75e040c7fcda01e2 nl
-ex2_1_1 https://www.minlplib.org/nl/ex2_1_1.nl f9863a2dbce50213c51a38ef65fb2f292d62a752b1e508d1ed50578ced7c4d2c nl
-ex2_1_10 https://www.minlplib.org/nl/ex2_1_10.nl 52f47736a49d7ce2b352e89c4ef5447b30531a49c85a469378d135842d4a3d40 nl
-ex2_1_2 https://www.minlplib.org/nl/ex2_1_2.nl a4805ecd96336120aa5d8278e4622d1e61b9c5058d2673498776aa20c7510ec3 nl
-ex2_1_3 https://www.minlplib.org/nl/ex2_1_3.nl f183b2df9c09d443bf367d73f3ee91b097eb5a06f6f66fcee7700f6842e28c3a nl
-ex2_1_4 https://www.minlplib.org/nl/ex2_1_4.nl 9d504f3580a639bed4cf484caabbe225d4d02184db9ae4fc67d5fa6e2550cdc1 nl
-ex2_1_5 https://www.minlplib.org/nl/ex2_1_5.nl f39edfca5ff0f8852fc77bca6c1de8686b36b6cf7d2adbf1c69a94504a0fd8ba nl
-ex2_1_6 https://www.minlplib.org/nl/ex2_1_6.nl 1bbfb7896cd8adcc24463bee4b468d2d514b30ed6b82647f7fe883c293db388b nl
-ex2_1_7 https://www.minlplib.org/nl/ex2_1_7.nl ebaeda304aa5fa91e2c4dfbcf56cea623183858d7c3f0bc5962af97cba9ecab1 nl
-ex2_1_8 https://www.minlplib.org/nl/ex2_1_8.nl 27df6c5067850d1b65318bbb4f55f1fc9a7e4e462657c02d2da33c38721e333c nl
-ex2_1_9 https://www.minlplib.org/nl/ex2_1_9.nl fcb1f9e6cd501a07fbc815130359d24d96a5e4ed3f0ad5158f29d32a6aaaff58 nl
-ex3_1_1 https://www.minlplib.org/nl/ex3_1_1.nl cd3a5eceb0c970c915662bb6f9997e5300573c37768f1ab7898d24727483754d nl
-ex3_1_2 https://www.minlplib.org/nl/ex3_1_2.nl 58164f05a3b56fd464b1d2785bf0432088fa7270ed2bc23c1cb05a1b66ce9ff9 nl
-ex3_1_3 https://www.minlplib.org/nl/ex3_1_3.nl dc2264eaf4004db7529add7cf30c7f43d3a2c63d97c002638bb64b6d066f9c92 nl
-ex3_1_4 https://www.minlplib.org/nl/ex3_1_4.nl 02615345b7eac0ee2dfd7b3db2dacb3cce83179798f9d351d9bf439d21eae45b nl
+ex14_1_1 https://www.minlplib.org/nl/ex14_1_1.nl 943db371accff2def4055e0310a59ed2888c8206ec02576486c1aa5b08a80783 nl opt=-7.993605671e-15
+ex14_1_2 https://www.minlplib.org/nl/ex14_1_2.nl 54b1bfa932df983d16070011e70379d03c73cebc058e5524424352ded113ef5c nl opt=4.767779058e-16
+ex14_1_3 https://www.minlplib.org/nl/ex14_1_3.nl 753939a78eba60c7dfeec4b72078026e6c53334b34db752946f5a6616f038ae8 nl opt=-1.665334537e-16
+ex14_1_4 https://www.minlplib.org/nl/ex14_1_4.nl 8d270d3c0b9a63eb9257980a1c532bebb3c160084d56de065c765f52057fff62 nl opt=-3.469446683e-17
+ex14_1_5 https://www.minlplib.org/nl/ex14_1_5.nl 0b5bd4240534d6cd708438d68b9fd05e194f6ee6cabbf176b718d5a058e54723 nl opt=-1.476596624e-14
+ex14_1_6 https://www.minlplib.org/nl/ex14_1_6.nl 4ba67da27bc0a6f199d38ef22688f8f6d1db438b104defd9c6f55b86f8fda930 nl opt=0.0
+ex14_1_7 https://www.minlplib.org/nl/ex14_1_7.nl df215559c89b27483f7fe1a697facf3cedb3e8d23f581e48c055cab26c282f28 nl opt=0.0
+ex14_1_8 https://www.minlplib.org/nl/ex14_1_8.nl 91f4ebfdc4dab130686fea31d7a639b5c10ab3c752ca1be219490cf094ea855d nl opt=0.0
+ex14_1_9 https://www.minlplib.org/nl/ex14_1_9.nl 9b0548d67a695aa35d2430aff3bd696af1c4e32673162045335c131e8689e043 nl opt=-8.049116929e-16
+ex14_2_1 https://www.minlplib.org/nl/ex14_2_1.nl f0015f255f5ddf5932f3101287c0118de5ee619d9474df0cd3f40ef258fa98b5 nl opt=3.808775517e-11
+ex14_2_2 https://www.minlplib.org/nl/ex14_2_2.nl 6cdea750ea9bb17c2d174cd5e6ba5b8088ff3779a39f8f07b26db42548e20ce5 nl opt=0.0
+ex14_2_3 https://www.minlplib.org/nl/ex14_2_3.nl fd73e52490e1cef87f0826587f577d280858b89d7616e4567fc739deb1cbe727 nl opt=0.0
+ex14_2_4 https://www.minlplib.org/nl/ex14_2_4.nl fbfdb88e44917d9b6f92d9da1db8dd03644317b4a7a83933a35d1ef629c41e73 nl opt=0.0
+ex14_2_5 https://www.minlplib.org/nl/ex14_2_5.nl 22f1a94b41f2127c059450fda58b91968b929f3019459459a4676c258422d3ea nl opt=0.0
+ex14_2_6 https://www.minlplib.org/nl/ex14_2_6.nl 1551c1d6034b9ec7ad5e010fa85d4f058db1b19598272776cc53edfa4dff59d2 nl opt=0.0
+ex14_2_7 https://www.minlplib.org/nl/ex14_2_7.nl 2fa7573cb882ed1ef3c513be00be4c6e528e4312ce034e63205897752b10ea53 nl opt=0.0
+ex14_2_8 https://www.minlplib.org/nl/ex14_2_8.nl dba20b186b035b9c98fc321d751b99a31eee3404eba65bc27e93f6666bc795be nl opt=0.0
+ex14_2_9 https://www.minlplib.org/nl/ex14_2_9.nl 520e459dcf4e110e31adf9194b48b89a37945fe936eaf50b75e040c7fcda01e2 nl opt=2.22044605e-15
+ex2_1_1 https://www.minlplib.org/nl/ex2_1_1.nl f9863a2dbce50213c51a38ef65fb2f292d62a752b1e508d1ed50578ced7c4d2c nl opt=-17.0
+ex2_1_10 https://www.minlplib.org/nl/ex2_1_10.nl 52f47736a49d7ce2b352e89c4ef5447b30531a49c85a469378d135842d4a3d40 nl opt=49318.01796
+ex2_1_2 https://www.minlplib.org/nl/ex2_1_2.nl a4805ecd96336120aa5d8278e4622d1e61b9c5058d2673498776aa20c7510ec3 nl opt=-213.0
+ex2_1_3 https://www.minlplib.org/nl/ex2_1_3.nl f183b2df9c09d443bf367d73f3ee91b097eb5a06f6f66fcee7700f6842e28c3a nl opt=-15.0
+ex2_1_4 https://www.minlplib.org/nl/ex2_1_4.nl 9d504f3580a639bed4cf484caabbe225d4d02184db9ae4fc67d5fa6e2550cdc1 nl opt=-11.0
+ex2_1_5 https://www.minlplib.org/nl/ex2_1_5.nl f39edfca5ff0f8852fc77bca6c1de8686b36b6cf7d2adbf1c69a94504a0fd8ba nl opt=-268.0146315
+ex2_1_6 https://www.minlplib.org/nl/ex2_1_6.nl 1bbfb7896cd8adcc24463bee4b468d2d514b30ed6b82647f7fe883c293db388b nl opt=-39.0
+ex2_1_7 https://www.minlplib.org/nl/ex2_1_7.nl ebaeda304aa5fa91e2c4dfbcf56cea623183858d7c3f0bc5962af97cba9ecab1 nl opt=-4150.410134
+ex2_1_8 https://www.minlplib.org/nl/ex2_1_8.nl 27df6c5067850d1b65318bbb4f55f1fc9a7e4e462657c02d2da33c38721e333c nl opt=15639.0
+ex2_1_9 https://www.minlplib.org/nl/ex2_1_9.nl fcb1f9e6cd501a07fbc815130359d24d96a5e4ed3f0ad5158f29d32a6aaaff58 nl opt=-0.375
+ex3_1_1 https://www.minlplib.org/nl/ex3_1_1.nl cd3a5eceb0c970c915662bb6f9997e5300573c37768f1ab7898d24727483754d nl opt=7049.248021
+ex3_1_2 https://www.minlplib.org/nl/ex3_1_2.nl 58164f05a3b56fd464b1d2785bf0432088fa7270ed2bc23c1cb05a1b66ce9ff9 nl opt=-30665.53867
+ex3_1_3 https://www.minlplib.org/nl/ex3_1_3.nl dc2264eaf4004db7529add7cf30c7f43d3a2c63d97c002638bb64b6d066f9c92 nl opt=-310.0
+ex3_1_4 https://www.minlplib.org/nl/ex3_1_4.nl 02615345b7eac0ee2dfd7b3db2dacb3cce83179798f9d351d9bf439d21eae45b nl opt=-4.0
 ex3pb https://www.minlplib.org/nl/ex3pb.nl e8e5a8ee2631cd668d5c97765d80bdea213a96bc18d5c86f02eb36efbab344e7 nl
 ex4 https://www.minlplib.org/nl/ex4.nl d1905f9b54fb24798941dbf70da4125b2a44da8a6726391f6457a0836b07cef4 nl
-ex4_1_1 https://www.minlplib.org/nl/ex4_1_1.nl ab9305522170ed453c0bf1afe05517d873be302152b2b1a8f830dbf7fb650d47 nl
-ex4_1_2 https://www.minlplib.org/nl/ex4_1_2.nl 0b0776797cb9bb0f78ee2740866f7d74567c2f0cf9eacfb5383e5277b39b80e3 nl
-ex4_1_3 https://www.minlplib.org/nl/ex4_1_3.nl 3d493bae70682575f755a595423b6009de8c065f3810b06b8bc050b97dcf9c7b nl
-ex4_1_4 https://www.minlplib.org/nl/ex4_1_4.nl ad051aefc60a05be4f4e0ec39ca582c1ee980a099f7a01e2ae228218940363ca nl
-ex4_1_5 https://www.minlplib.org/nl/ex4_1_5.nl e0ac0f5ff28736a0c21733028534c5c6cb4b4a260e8c01898362429c38ba6c69 nl
-ex4_1_6 https://www.minlplib.org/nl/ex4_1_6.nl 62b0e4b4caea29e73fb6a561e1d633223edb5165ae182e9cb865db6e280227f9 nl
-ex4_1_7 https://www.minlplib.org/nl/ex4_1_7.nl 179bf94e91bd1bebd1ac7823e128c176bec0ccb282081f6f397e83abd706247f nl
-ex4_1_8 https://www.minlplib.org/nl/ex4_1_8.nl 35cc4be611b0e0e7e115704ca9408c70f97b3a1bc509d4d612171eb0da9071b3 nl
-ex4_1_9 https://www.minlplib.org/nl/ex4_1_9.nl e72e956583a51b88074f6a6c0fba25fc046fe07aabc41eba47bcde6e5c150956 nl
-ex5_2_2_case1 https://www.minlplib.org/nl/ex5_2_2_case1.nl 601784da8ef0128e510c621b5c7084c0ac2e8693876cd22c905fd6b589385fd9 nl
-ex5_2_2_case2 https://www.minlplib.org/nl/ex5_2_2_case2.nl 0398f085d1936aab000150d2bb9dd7ebb85335ffcdb97eb176f33f7807061223 nl
-ex5_2_2_case3 https://www.minlplib.org/nl/ex5_2_2_case3.nl 554d874b1a6f1f6b987a08739f3e51d48c68217429fa03d704c1749c0bb5a180 nl
-ex5_2_4 https://www.minlplib.org/nl/ex5_2_4.nl 0d1a240aa606671b5b834f8d6759df6d64c645973c5c8bd5de610100bbf826de nl
-ex5_2_5 https://www.minlplib.org/nl/ex5_2_5.nl f13f1cd2a94ffe49ada4a5bf62b34eb94a71677c4a5918d57eeb357e83727c13 nl
-ex5_3_2 https://www.minlplib.org/nl/ex5_3_2.nl 45f3db0eb3fa6a0ee3183b447f076aa4e3cdc8c2a12be8bbd25228e64b55d85f nl
+ex4_1_1 https://www.minlplib.org/nl/ex4_1_1.nl ab9305522170ed453c0bf1afe05517d873be302152b2b1a8f830dbf7fb650d47 nl opt=-7.487312365
+ex4_1_2 https://www.minlplib.org/nl/ex4_1_2.nl 0b0776797cb9bb0f78ee2740866f7d74567c2f0cf9eacfb5383e5277b39b80e3 nl opt=-663.5000966
+ex4_1_3 https://www.minlplib.org/nl/ex4_1_3.nl 3d493bae70682575f755a595423b6009de8c065f3810b06b8bc050b97dcf9c7b nl opt=-443.6717047
+ex4_1_4 https://www.minlplib.org/nl/ex4_1_4.nl ad051aefc60a05be4f4e0ec39ca582c1ee980a099f7a01e2ae228218940363ca nl opt=0.0
+ex4_1_5 https://www.minlplib.org/nl/ex4_1_5.nl e0ac0f5ff28736a0c21733028534c5c6cb4b4a260e8c01898362429c38ba6c69 nl opt=0.0
+ex4_1_6 https://www.minlplib.org/nl/ex4_1_6.nl 62b0e4b4caea29e73fb6a561e1d633223edb5165ae182e9cb865db6e280227f9 nl opt=7.0
+ex4_1_7 https://www.minlplib.org/nl/ex4_1_7.nl 179bf94e91bd1bebd1ac7823e128c176bec0ccb282081f6f397e83abd706247f nl opt=-7.5
+ex4_1_8 https://www.minlplib.org/nl/ex4_1_8.nl 35cc4be611b0e0e7e115704ca9408c70f97b3a1bc509d4d612171eb0da9071b3 nl opt=-16.73889318
+ex4_1_9 https://www.minlplib.org/nl/ex4_1_9.nl e72e956583a51b88074f6a6c0fba25fc046fe07aabc41eba47bcde6e5c150956 nl opt=-5.508013271
+ex5_2_2_case1 https://www.minlplib.org/nl/ex5_2_2_case1.nl 601784da8ef0128e510c621b5c7084c0ac2e8693876cd22c905fd6b589385fd9 nl opt=-400.0
+ex5_2_2_case2 https://www.minlplib.org/nl/ex5_2_2_case2.nl 0398f085d1936aab000150d2bb9dd7ebb85335ffcdb97eb176f33f7807061223 nl opt=-600.0
+ex5_2_2_case3 https://www.minlplib.org/nl/ex5_2_2_case3.nl 554d874b1a6f1f6b987a08739f3e51d48c68217429fa03d704c1749c0bb5a180 nl opt=-750.0
+ex5_2_4 https://www.minlplib.org/nl/ex5_2_4.nl 0d1a240aa606671b5b834f8d6759df6d64c645973c5c8bd5de610100bbf826de nl opt=-450.0
+ex5_2_5 https://www.minlplib.org/nl/ex5_2_5.nl f13f1cd2a94ffe49ada4a5bf62b34eb94a71677c4a5918d57eeb357e83727c13 nl opt=-3500.0
+ex5_3_2 https://www.minlplib.org/nl/ex5_3_2.nl 45f3db0eb3fa6a0ee3183b447f076aa4e3cdc8c2a12be8bbd25228e64b55d85f nl opt=1.864159459
 ex5_3_3 https://www.minlplib.org/nl/ex5_3_3.nl a353a533f1853dedb12534e11494128a1d92b673e475fab533085987018066bc nl
-ex5_4_2 https://www.minlplib.org/nl/ex5_4_2.nl 40fa2cb5224ab66c85541505df2e28052ec1c34edbf421c51ee6aca4543a9880 nl
-ex5_4_3 https://www.minlplib.org/nl/ex5_4_3.nl 30075afebc78d0895f6db4db38924d3a52c8871e62cb3607175c408f7449ce32 nl
-ex5_4_4 https://www.minlplib.org/nl/ex5_4_4.nl cb75a3e107cafd12e9b0123ec3c11256755fe3a4f0008119952e5adbe17fc64c nl
-ex6_1_1 https://www.minlplib.org/nl/ex6_1_1.nl 2cf02945b6a12bc99bcaa28bd994d2b0044842337770b9505312e16323d5c9b2 nl
+ex5_4_2 https://www.minlplib.org/nl/ex5_4_2.nl 40fa2cb5224ab66c85541505df2e28052ec1c34edbf421c51ee6aca4543a9880 nl opt=7512.230145
+ex5_4_3 https://www.minlplib.org/nl/ex5_4_3.nl 30075afebc78d0895f6db4db38924d3a52c8871e62cb3607175c408f7449ce32 nl opt=4845.462005
+ex5_4_4 https://www.minlplib.org/nl/ex5_4_4.nl cb75a3e107cafd12e9b0123ec3c11256755fe3a4f0008119952e5adbe17fc64c nl opt=10077.7754
+ex6_1_1 https://www.minlplib.org/nl/ex6_1_1.nl 2cf02945b6a12bc99bcaa28bd994d2b0044842337770b9505312e16323d5c9b2 nl opt=-0.0201983117
 ex6_1_2 https://www.minlplib.org/nl/ex6_1_2.nl 989a4a0218d70244d13b5e8ba1836ddf59d3c64f81b42fc0027e0048efb17991 nl
-ex6_1_3 https://www.minlplib.org/nl/ex6_1_3.nl 8c85d9322c7fd9274d83b73c54c5d5e6b9527202c680f4925cdfafa1b0edb067 nl
-ex6_1_4 https://www.minlplib.org/nl/ex6_1_4.nl e5be9a55b6699ee312c80ffa20f522b8532950bf5d7d56d37eb0f15724990757 nl
+ex6_1_3 https://www.minlplib.org/nl/ex6_1_3.nl 8c85d9322c7fd9274d83b73c54c5d5e6b9527202c680f4925cdfafa1b0edb067 nl opt=-0.3524978012
+ex6_1_4 https://www.minlplib.org/nl/ex6_1_4.nl e5be9a55b6699ee312c80ffa20f522b8532950bf5d7d56d37eb0f15724990757 nl opt=-0.2945412877
 ex6_2_10 https://www.minlplib.org/nl/ex6_2_10.nl 64ee17bbe96a19a11d5764475d1d8139116f540a128fe30ba46ca846b94de5c6 nl
 ex6_2_11 https://www.minlplib.org/nl/ex6_2_11.nl dcfec4edc90736c6223619b5550bcd0d540713eb3dcf9b9c0913dbf4e027a47d nl
 ex6_2_12 https://www.minlplib.org/nl/ex6_2_12.nl f30d51760b3ee5430c4dcb7bb621f8693c807eb5304774a3df703ca7d5de84ed nl
 ex6_2_13 https://www.minlplib.org/nl/ex6_2_13.nl e12db2b88f38a5103bf7f943fd74cdeed939cf9a924261132a88f3b22cf55340 nl
-ex6_2_14 https://www.minlplib.org/nl/ex6_2_14.nl c4043b6d6e45f42b233089faafae53bf7f99a2aa7c640d06f27f325f9a6156b4 nl
+ex6_2_14 https://www.minlplib.org/nl/ex6_2_14.nl c4043b6d6e45f42b233089faafae53bf7f99a2aa7c640d06f27f325f9a6156b4 nl opt=-0.6953579346
 ex6_2_5 https://www.minlplib.org/nl/ex6_2_5.nl 3affecbd923ded1087ba181427d3d3c814262a9973ef15d850754e156c2af294 nl
 ex6_2_6 https://www.minlplib.org/nl/ex6_2_6.nl f402298d1db165ea2f3a39a0de3db671cce0e1b8099236bcca01a21147c98dfa nl
 ex6_2_7 https://www.minlplib.org/nl/ex6_2_7.nl 101d73c5c3048db118d0b1700736c20d58f4f15fcaa208244c2a6d6418dcc59a nl
 ex6_2_8 https://www.minlplib.org/nl/ex6_2_8.nl 6305fc8b78a55e69c2055f4ccccb1b082362297680becc989ad22ad41a496d4d nl
 ex6_2_9 https://www.minlplib.org/nl/ex6_2_9.nl 0efbd36ed5ba13d89c66fb36397c375d8208af4ed346cb64d9a11592d8994edb nl
-ex7_2_1 https://www.minlplib.org/nl/ex7_2_1.nl 915ab4673c3da2c331c09c03f47bdd46234c752e97135132be41a12c1dc119be nl
-ex7_2_2 https://www.minlplib.org/nl/ex7_2_2.nl ac80cd392249b9dca14f34a9ad33387795cadb34d36e629cd5eb27719d125157 nl
+ex7_2_1 https://www.minlplib.org/nl/ex7_2_1.nl 915ab4673c3da2c331c09c03f47bdd46234c752e97135132be41a12c1dc119be nl opt=1227.226075
+ex7_2_2 https://www.minlplib.org/nl/ex7_2_2.nl ac80cd392249b9dca14f34a9ad33387795cadb34d36e629cd5eb27719d125157 nl opt=-0.3888114343
 ex7_2_3 https://www.minlplib.org/nl/ex7_2_3.nl 70852a332e028ea44e86d7dad01aea70c5b9b3522a977b8159769168d98c8ec6 nl
-ex7_2_4 https://www.minlplib.org/nl/ex7_2_4.nl e82c225781af1a461fb4d1f6c06450a452ee7fad5728aaf9cb754a5fe69fc181 nl
-ex7_3_1 https://www.minlplib.org/nl/ex7_3_1.nl dc220e69ed3e16095fe6d7ef0285722d1170d73d4bcf0e43729b62aa2eeb59fd nl
-ex7_3_2 https://www.minlplib.org/nl/ex7_3_2.nl d5c3c9e9d1d723a0a7c6792cc2e486f9c4816a6b61cebe233aab29c5b9319cf6 nl
-ex7_3_3 https://www.minlplib.org/nl/ex7_3_3.nl a990794a5c2db5e8d99f2d9a300599da1bb00f4b2348a21ff9d1687f23a4a05e nl
-ex7_3_4 https://www.minlplib.org/nl/ex7_3_4.nl 711dd444f436460b6da8d17acd2d74a118d43b6c242790f12f71e9c9301657a6 nl
+ex7_2_4 https://www.minlplib.org/nl/ex7_2_4.nl e82c225781af1a461fb4d1f6c06450a452ee7fad5728aaf9cb754a5fe69fc181 nl opt=3.918010226
+ex7_3_1 https://www.minlplib.org/nl/ex7_3_1.nl dc220e69ed3e16095fe6d7ef0285722d1170d73d4bcf0e43729b62aa2eeb59fd nl opt=0.3417395531
+ex7_3_2 https://www.minlplib.org/nl/ex7_3_2.nl d5c3c9e9d1d723a0a7c6792cc2e486f9c4816a6b61cebe233aab29c5b9319cf6 nl opt=1.089863971
+ex7_3_3 https://www.minlplib.org/nl/ex7_3_3.nl a990794a5c2db5e8d99f2d9a300599da1bb00f4b2348a21ff9d1687f23a4a05e nl opt=0.8175290489
+ex7_3_4 https://www.minlplib.org/nl/ex7_3_4.nl 711dd444f436460b6da8d17acd2d74a118d43b6c242790f12f71e9c9301657a6 nl opt=6.274634337
 ex7_3_5 https://www.minlplib.org/nl/ex7_3_5.nl ddbdd171a7a9588c4aac9cfd6a18d4e2d9f2a2f62d62bfb6b2b42d05cd56da33 nl
 ex7_3_6 https://www.minlplib.org/nl/ex7_3_6.nl 5c959376e3477c480c8a3671471df22d5b26874f7725e59ae74396c3aef5fd69 nl
-ex8_1_1 https://www.minlplib.org/nl/ex8_1_1.nl 6ee39a29769e683da91ebeedd0efff3568aa51a82bcbeacefceffbc573d172d6 nl
+ex8_1_1 https://www.minlplib.org/nl/ex8_1_1.nl 6ee39a29769e683da91ebeedd0efff3568aa51a82bcbeacefceffbc573d172d6 nl opt=-2.021806783
 ex8_1_2 https://www.minlplib.org/nl/ex8_1_2.nl e63624b4c611c713ebe31a66ddc2476456999f03c47545f3036f3d4bd8155d1e nl
 ex8_1_3 https://www.minlplib.org/nl/ex8_1_3.nl 3f23e40abc2f44cc3110e47815bec89fc75d86cca765681db62ad3d3268c67cd nl
 ex8_1_4 https://www.minlplib.org/nl/ex8_1_4.nl ab1a2a458131f48bfd497c0b80d4eb50fd02b3453e858af7b2f26e76da71b69c nl
 ex8_1_5 https://www.minlplib.org/nl/ex8_1_5.nl 687c9d43d822827ce2bca8012dc52431a817fdbbdf4600e1a3a9ec998d526ffa nl
-ex8_1_6 https://www.minlplib.org/nl/ex8_1_6.nl 14ce8874d090b2159b3874d928a57a8ff340fe2d652e7f4c7f985372007597b5 nl
-ex8_1_7 https://www.minlplib.org/nl/ex8_1_7.nl 984c99cc8bef4246b5c6526ef510489877abaebeb297291e3e9b6813d3212e63 nl
-ex8_2_1b https://www.minlplib.org/nl/ex8_2_1b.nl 1b0283612234ee8fe1dddf5da6bd0d4c0e6c29eb669772a0dcc457354e214d7c nl
-ex8_2_4b https://www.minlplib.org/nl/ex8_2_4b.nl e8d6e9aea8803e5cfecab6c2acd23f77b7bb9c37918f82678e84c9fd467c0f78 nl
+ex8_1_6 https://www.minlplib.org/nl/ex8_1_6.nl 14ce8874d090b2159b3874d928a57a8ff340fe2d652e7f4c7f985372007597b5 nl opt=-10.0860015
+ex8_1_7 https://www.minlplib.org/nl/ex8_1_7.nl 984c99cc8bef4246b5c6526ef510489877abaebeb297291e3e9b6813d3212e63 nl opt=0.0293108307
+ex8_2_1b https://www.minlplib.org/nl/ex8_2_1b.nl 1b0283612234ee8fe1dddf5da6bd0d4c0e6c29eb669772a0dcc457354e214d7c nl opt=-979.1782737
+ex8_2_4b https://www.minlplib.org/nl/ex8_2_4b.nl e8d6e9aea8803e5cfecab6c2acd23f77b7bb9c37918f82678e84c9fd467c0f78 nl opt=-1197.131899
 ex8_3_13 https://www.minlplib.org/nl/ex8_3_13.nl ef58999f2e577bca90b1c3f89235673ea93846d395d868e14b74b82cc3fa2a9b nl
 ex8_3_2 https://www.minlplib.org/nl/ex8_3_2.nl 3f19312991ab9667c424791ca3d7afa09aabfad6c17d2ac4c352e61f8a277c4d nl
 ex8_3_3 https://www.minlplib.org/nl/ex8_3_3.nl 65b065ca5ae05162217533e4afa74b209d52e18a3b85f61028517d7333000c03 nl
@@ -424,7 +424,7 @@ ex8_3_5 https://www.minlplib.org/nl/ex8_3_5.nl fc6b6aaa0d77666f42dbf2a48711162f4
 ex8_3_7 https://www.minlplib.org/nl/ex8_3_7.nl a32c2ec61054ca00236d81a5818704c970538e1254627bbfd63eb38287a42151 nl
 ex8_3_8 https://www.minlplib.org/nl/ex8_3_8.nl 97f6e51ea1171a0c9dc92e514259ddff32fde75bf0a55eff45c3db37a2b958aa nl
 ex8_3_9 https://www.minlplib.org/nl/ex8_3_9.nl 3aa80bc09f5f8b74fd60373d424b81e07409a7c5c3e28e7e76adca1ffaea2855 nl
-ex8_4_1 https://www.minlplib.org/nl/ex8_4_1.nl d28517840855b9e9bb8e61ea99ac63faedbcbd5c989297d2e49f299b949092f9 nl
+ex8_4_1 https://www.minlplib.org/nl/ex8_4_1.nl d28517840855b9e9bb8e61ea99ac63faedbcbd5c989297d2e49f299b949092f9 nl opt=0.6185727593
 ex8_4_2 https://www.minlplib.org/nl/ex8_4_2.nl 83a33dc9a526ca1ef81c1fb543148d8a0ce5d2ccc82396120a3d686fd36da6bf nl
 ex8_4_3 https://www.minlplib.org/nl/ex8_4_3.nl c1fbbed7c0031ed66e4e2d4712c8689ffd5ebe219257505af2392e43296662bb nl
 ex8_4_4 https://www.minlplib.org/nl/ex8_4_4.nl 448204d1fd06b7f2cb8725fa43b9c653bbfef36c85737be1e874301ca665ead5 nl
@@ -440,18 +440,18 @@ ex8_5_5 https://www.minlplib.org/nl/ex8_5_5.nl 1287e4643fb837d77855c186f12540f6d
 ex8_5_6 https://www.minlplib.org/nl/ex8_5_6.nl eae1dfd624437dc03732d6d3a2d117db7f610978e27da2cbb1002a2513b2ff6e nl
 ex8_6_1 https://www.minlplib.org/nl/ex8_6_1.nl 5708fe7eb4eb11ec44b8f6d3d0363b7f541717cf2eb861b8a6cedd37464c4b85 nl
 ex8_6_2 https://www.minlplib.org/nl/ex8_6_2.nl 9cd1963c4048113eba0ea813f74d002c02cab689be8a4dbc61fc919150adca70 nl
-ex9_1_1 https://www.minlplib.org/nl/ex9_1_1.nl a7af91452a2490a08da2f0f001b40de3b3900f56ca4f7f474d791d67d6b0abe0 nl
-ex9_1_2 https://www.minlplib.org/nl/ex9_1_2.nl 375840585992683dc2df559352721ba2708810f9fae9a075a881169a5970eb79 nl
-ex9_1_4 https://www.minlplib.org/nl/ex9_1_4.nl ee6184f1208608c0b6fd195ff6a1bb8b6c7fdf0f28ccdd5ed4eec4df1796ef2b nl
-ex9_1_5 https://www.minlplib.org/nl/ex9_1_5.nl 453a71d2cacb03348681639f2ad72ce3b2739d1470ff34b8c3ebcc0bd1c9f542 nl
-ex9_1_8 https://www.minlplib.org/nl/ex9_1_8.nl d1bd8423aedcbeccef63bd1b5171f448866e16ff063c4e306bbeb4ad2d726afb nl
-ex9_2_2 https://www.minlplib.org/nl/ex9_2_2.nl 0672fdb12461e51d75dbc1b6c8605f76c84db27bc2257adb056a59769ab91f3b nl
-ex9_2_3 https://www.minlplib.org/nl/ex9_2_3.nl 87064354f06a9c286723cbf6479b01ef887d23196a2b5fbe05fb9da35eacbc81 nl
-ex9_2_4 https://www.minlplib.org/nl/ex9_2_4.nl be7134debe823748809ab48eec99b3949f1cb547b1891184e407faa48ea7d68f nl
-ex9_2_5 https://www.minlplib.org/nl/ex9_2_5.nl d537c95d2f3edbc245b6ea81cd102048fee2355a153044a99b042d4b202639cd nl
-ex9_2_6 https://www.minlplib.org/nl/ex9_2_6.nl 8e0d180ef4ee4f151c967196863fbab8d7b8f1d39c5b81cd5dec282ad7ca04f1 nl
-ex9_2_7 https://www.minlplib.org/nl/ex9_2_7.nl 03a856a23ecaec2c797d0631a30afa642ba6edeb5f92cf50d867584ee9393413 nl
-ex9_2_8 https://www.minlplib.org/nl/ex9_2_8.nl fcd6cc0402f857b53a6ed32982f0420fb11433415daddc57203088db5b59f98b nl
+ex9_1_1 https://www.minlplib.org/nl/ex9_1_1.nl a7af91452a2490a08da2f0f001b40de3b3900f56ca4f7f474d791d67d6b0abe0 nl opt=-13.0
+ex9_1_2 https://www.minlplib.org/nl/ex9_1_2.nl 375840585992683dc2df559352721ba2708810f9fae9a075a881169a5970eb79 nl opt=-16.0
+ex9_1_4 https://www.minlplib.org/nl/ex9_1_4.nl ee6184f1208608c0b6fd195ff6a1bb8b6c7fdf0f28ccdd5ed4eec4df1796ef2b nl opt=-37.0
+ex9_1_5 https://www.minlplib.org/nl/ex9_1_5.nl 453a71d2cacb03348681639f2ad72ce3b2739d1470ff34b8c3ebcc0bd1c9f542 nl opt=-1.0
+ex9_1_8 https://www.minlplib.org/nl/ex9_1_8.nl d1bd8423aedcbeccef63bd1b5171f448866e16ff063c4e306bbeb4ad2d726afb nl opt=-3.25
+ex9_2_2 https://www.minlplib.org/nl/ex9_2_2.nl 0672fdb12461e51d75dbc1b6c8605f76c84db27bc2257adb056a59769ab91f3b nl opt=99.99996939
+ex9_2_3 https://www.minlplib.org/nl/ex9_2_3.nl 87064354f06a9c286723cbf6479b01ef887d23196a2b5fbe05fb9da35eacbc81 nl opt=-0.0
+ex9_2_4 https://www.minlplib.org/nl/ex9_2_4.nl be7134debe823748809ab48eec99b3949f1cb547b1891184e407faa48ea7d68f nl opt=0.5
+ex9_2_5 https://www.minlplib.org/nl/ex9_2_5.nl d537c95d2f3edbc245b6ea81cd102048fee2355a153044a99b042d4b202639cd nl opt=5.000000146
+ex9_2_6 https://www.minlplib.org/nl/ex9_2_6.nl 8e0d180ef4ee4f151c967196863fbab8d7b8f1d39c5b81cd5dec282ad7ca04f1 nl opt=-1.0
+ex9_2_7 https://www.minlplib.org/nl/ex9_2_7.nl 03a856a23ecaec2c797d0631a30afa642ba6edeb5f92cf50d867584ee9393413 nl opt=17.0
+ex9_2_8 https://www.minlplib.org/nl/ex9_2_8.nl fcd6cc0402f857b53a6ed32982f0420fb11433415daddc57203088db5b59f98b nl opt=1.5
 fac1 https://www.minlplib.org/nl/fac1.nl 42b1d931953a6911131783fb944038f7cf9f7e9948e8883fd511030da7e38b11 nl
 fac2 https://www.minlplib.org/nl/fac2.nl eae65ef5c6deffbdeac970101a983fb1367eaadedc205b189418d8d98d31276b nl
 fac3 https://www.minlplib.org/nl/fac3.nl 2d730ddb5e9fa41ac2983395f04fcd982e472c1d976dd644c36c29fad0139700 nl
@@ -467,7 +467,7 @@ faclay75 https://www.minlplib.org/nl/faclay75.nl 014db2e818a2022760d4afadb94dad8
 faclay80 https://www.minlplib.org/nl/faclay80.nl 8a9ad0c55e78f4f19d219d38290f3fb6b845cbb662eb3b99c86382a44973c137 nl
 feedtray https://www.minlplib.org/nl/feedtray.nl dc646031a8d95010d86e3672737d65dfa20790fbefa65cf90826b555bdacc5e4 nl
 feedtray2 https://www.minlplib.org/nl/feedtray2.nl 9ab1fc84d8d9d01a3a6493524d050a7c5345fb51c12e89c8877a3b55e7554811 nl
-filter https://www.minlplib.org/nl/filter.nl 294f0020ea019f7c9cb3aea54020024c5b1ed9f50f2ed97532c9f00a16327f5e nl
+filter https://www.minlplib.org/nl/filter.nl 294f0020ea019f7c9cb3aea54020024c5b1ed9f50f2ed97532c9f00a16327f5e nl opt=8685.277077
 fin2bb https://www.minlplib.org/nl/fin2bb.nl 91b9f0398d7d5882017d4a9c828257584d87ec4e18bb87026b84273d9b82a85a nl
 flay02h https://www.minlplib.org/nl/flay02h.nl 916f54c117650eecea4355be3988bdf15119f0117f177086b41c641924c5675c nl
 flay02m https://www.minlplib.org/nl/flay02m.nl d4c6462261f07d8354eeae968cdc1050dc4c58a3c5ec573f44b26f3ba8597c1b nl
@@ -515,7 +515,7 @@ gams02 https://www.minlplib.org/nl/gams02.nl e3de5b50291e877f15dabd7c103a01cfefa
 gams03 https://www.minlplib.org/nl/gams03.nl 591847b7e1b6a3f1ff1d7c9b429643d879635065cc3cc6d756ac355f1f6064c0 nl
 gams04 https://www.minlplib.org/nl/gams04.nl 92cc414e73fab1748426c46b2be7d2d5a8901bbca1051ded16aed849bf7deebb nl
 gams05 https://www.minlplib.org/nl/gams05.nl cccb54e3f7254901a66c4699cfcc26b8695a4bec37346b17c529de6a7d2f55cb nl
-gancns https://www.minlplib.org/nl/gancns.nl 14b2b738e622164d9385b92deb6bf45e05f0abba524181859d06b561476f7669 nl
+gancns https://www.minlplib.org/nl/gancns.nl 14b2b738e622164d9385b92deb6bf45e05f0abba524181859d06b561476f7669 nl opt=0.0
 gasnet https://www.minlplib.org/nl/gasnet.nl 072b8ca2f4afea3d3cd7c1f9d57e5f6363aa784dfe365a4857eec4ebe871d8ca nl
 gasoil100 https://www.minlplib.org/nl/gasoil100.nl 1f787ec9f82b21e159ea3af0b6d3f6f7ecb180201a58e8c4b2f06b0ef6df9390 nl
 gasoil200 https://www.minlplib.org/nl/gasoil200.nl f43c3aec5be5a0f59f83581bead619398415f73833892bd3e86453ecd3256f9e nl
@@ -560,7 +560,7 @@ genpooling_meyer15 https://www.minlplib.org/nl/genpooling_meyer15.nl 532f7751758
 ghg_1veh https://www.minlplib.org/nl/ghg_1veh.nl 35db304abeb3fdbf02cce9ee4d948ce777a2c147da0beeea36b769904ad6e688 nl
 ghg_2veh https://www.minlplib.org/nl/ghg_2veh.nl 20affd58b308b95e6bf483eb0b9cfe292836df0c3219ba08a360dc9bf28bb399 nl
 ghg_3veh https://www.minlplib.org/nl/ghg_3veh.nl cbfb2eb87c39309a0d128facebd1006b34d2cb22960448e7edd63bf77795f6bd nl
-gilbert https://www.minlplib.org/nl/gilbert.nl e0feba8b18add72bb3330591b309d2874f18bd449df9280413c4e14c26d46113 nl
+gilbert https://www.minlplib.org/nl/gilbert.nl e0feba8b18add72bb3330591b309d2874f18bd449df9280413c4e14c26d46113 nl opt=482.0272995
 gkocis https://www.minlplib.org/nl/gkocis.nl 7ae824692d002e997db12820ebbd200c998537df8a7a8e9fffeada431534d910 nl
 glider100 https://www.minlplib.org/nl/glider100.nl 90d698f3984d3ca8aab8a5107cdcdc6a095e1f2481cae46df276c40e88d297d7 nl
 glider200 https://www.minlplib.org/nl/glider200.nl 3a6506446f68be73506797809b8538b93dffe82410aa9227e7a9a532c5307fbc nl
@@ -597,14 +597,14 @@ graphpart_clique-40 https://www.minlplib.org/nl/graphpart_clique-40.nl e58faca58
 graphpart_clique-50 https://www.minlplib.org/nl/graphpart_clique-50.nl c4244e7f3c35c7265853ab22d5fe3b97148ba16a185a7e61bc16e36d007e3de4 nl
 graphpart_clique-60 https://www.minlplib.org/nl/graphpart_clique-60.nl 58d1485fc73c3879b2283e6eba745ff03fa90b6d8e7ea7835202d780dbdfb7d3 nl
 graphpart_clique-70 https://www.minlplib.org/nl/graphpart_clique-70.nl e43af44f1e1c61e3008eea3cb7bb38f02ab9aab6bb7e0b6a6c3c12f9c9def23f nl
-gsg_0001 https://www.minlplib.org/nl/gsg_0001.nl 13ced9abe8940be013d7b9439581485b91798ab036bbe3f4ae0e8807da187f95 nl
+gsg_0001 https://www.minlplib.org/nl/gsg_0001.nl 13ced9abe8940be013d7b9439581485b91798ab036bbe3f4ae0e8807da187f95 nl opt=2378.160513
 hadamard_4 https://www.minlplib.org/nl/hadamard_4.nl 3fe899c1846f94a1b87bed840a81c5ba8df37fdbc0ccc634d8a8814ce55177f1 nl
 hadamard_5 https://www.minlplib.org/nl/hadamard_5.nl f199aa4901f8c4d65743b7887b672bb2788112534f151d6fe5d9249cf416a754 nl
 hadamard_6 https://www.minlplib.org/nl/hadamard_6.nl 8879992821b90f2a5443a64bb931e800f86c0a571237f6c4c0d4b27f0fde67d0 nl
 hadamard_7 https://www.minlplib.org/nl/hadamard_7.nl da15ffcf5bb1e9b29f847da255f72e02f06679013c2a32cffe69ba0283c640ea nl
 hadamard_8 https://www.minlplib.org/nl/hadamard_8.nl 3108dbe7444ed68ad3ec0e70dead1aef58fb37128d22fa5be15629bc9d390151 nl
 hadamard_9 https://www.minlplib.org/nl/hadamard_9.nl 7c4c90bf33e61627624b22f6a968d049dd5280ff5d1cd27d1104da3e6c106fad nl
-haverly https://www.minlplib.org/nl/haverly.nl a924cc7f36ebd6227c8cb5faacab2e27b456ee5b1df0331c7d82d0f3c14028fb nl
+haverly https://www.minlplib.org/nl/haverly.nl a924cc7f36ebd6227c8cb5faacab2e27b456ee5b1df0331c7d82d0f3c14028fb nl opt=-400.0
 hda https://www.minlplib.org/nl/hda.nl a8f97b7401bac9b41e0e32f6ad1e436f93a05eba38098ae28cd921b09804ee0c nl
 heatexch_gen1 https://www.minlplib.org/nl/heatexch_gen1.nl 18010e2ff22f0d4832682766a86038d71e62f3f6d23d11d90ba3ba9469d7a61a nl
 heatexch_gen2 https://www.minlplib.org/nl/heatexch_gen2.nl 937e5d3d54bc89b084158c5ab6a0770ba0d0d9b32df5e3d28daefc6bd12a0b9f nl
@@ -614,18 +614,18 @@ heatexch_spec2 https://www.minlplib.org/nl/heatexch_spec2.nl ed2e6306793eef27c53
 heatexch_spec3 https://www.minlplib.org/nl/heatexch_spec3.nl 833b15e68ffb3f559a22cdbc22553338f2756e8db857ba054619c5978ee7a2d4 nl
 heatexch_trigen https://www.minlplib.org/nl/heatexch_trigen.nl 89da415a90640bc657913f340f1ab56ac954cd7370c027a637c42aa8cbcecc66 nl
 hhfair https://www.minlplib.org/nl/hhfair.nl 150da4f8c1a1e197911972a125987c4f1d5fa29477500947ec3f0e1d32571dbc nl
-himmel11 https://www.minlplib.org/nl/himmel11.nl 9b35ccae500fc7ef1514e17342e7b5f81fa8bab8539f81e914d4f0766aa4548a nl
-himmel16 https://www.minlplib.org/nl/himmel16.nl 3609c29c8adae8accc5b2567135fff0cb54df979d5b5e7afa8373b48530062e1 nl
+himmel11 https://www.minlplib.org/nl/himmel11.nl 9b35ccae500fc7ef1514e17342e7b5f81fa8bab8539f81e914d4f0766aa4548a nl opt=-30665.53867
+himmel16 https://www.minlplib.org/nl/himmel16.nl 3609c29c8adae8accc5b2567135fff0cb54df979d5b5e7afa8373b48530062e1 nl opt=-0.8660254038
 hmittelman https://www.minlplib.org/nl/hmittelman.nl 161fea99215f714b52c53745c931542337819cfba6110a9d40d2e6b8d71fcdac nl
-house https://www.minlplib.org/nl/house.nl 38169b93b6f174db60047727b1dfe3a6da08913eda09989d77f8ca34ef5411c2 nl
+house https://www.minlplib.org/nl/house.nl 38169b93b6f174db60047727b1dfe3a6da08913eda09989d77f8ca34ef5411c2 nl opt=-4500.0
 hs62 https://www.minlplib.org/nl/hs62.nl 210e2f2af3c4e4fa1cfbf9e772ed5b530df4d2f9bf2f15ce601bde06e548546b nl
 hvb11 https://www.minlplib.org/nl/hvb11.nl e057e9c3f1edffa63c85ee6c3616545a5b82413751beaa355fd776d41dbbc39c nl
 hvycrash https://www.minlplib.org/nl/hvycrash.nl cb6e86923d95bb9ded6ff14d6e99e839bd1690fa4bbc54f704b0d58bc4099ead nl
 hybriddynamic_fixed https://www.minlplib.org/nl/hybriddynamic_fixed.nl b68f0627e1a47f5474afb3018bb483a05dd57ebd992d4bdc06fbc185c88ae4f7 nl
-hybriddynamic_fixedcc https://www.minlplib.org/nl/hybriddynamic_fixedcc.nl 5a5fcd0eb70c08aaab8ab1cc8f3103064f57eb21b897c0ba0d61d0b659082134 nl
+hybriddynamic_fixedcc https://www.minlplib.org/nl/hybriddynamic_fixedcc.nl 5a5fcd0eb70c08aaab8ab1cc8f3103064f57eb21b897c0ba0d61d0b659082134 nl opt=1.473777778
 hybriddynamic_var https://www.minlplib.org/nl/hybriddynamic_var.nl acb741350662c0c88cf2339837958f7789798cabdf46c462e10da2ede060fb4c nl
-hybriddynamic_varcc https://www.minlplib.org/nl/hybriddynamic_varcc.nl 2e3366341f92e237c19f902f3d2fd2bc683fb51b407eda5e2416236a4ee4c05d nl
-hydro https://www.minlplib.org/nl/hydro.nl 0d3d8378548b55a0f8a9550961dd0b411f49ff7befe438e6316488e1090d055b nl
+hybriddynamic_varcc https://www.minlplib.org/nl/hybriddynamic_varcc.nl 2e3366341f92e237c19f902f3d2fd2bc683fb51b407eda5e2416236a4ee4c05d nl opt=1.536415161
+hydro https://www.minlplib.org/nl/hydro.nl 0d3d8378548b55a0f8a9550961dd0b411f49ff7befe438e6316488e1090d055b nl opt=4366944.16
 hydroenergy1 https://www.minlplib.org/nl/hydroenergy1.nl 01db15dc4e099a0495f869238f696e7be4ddab1b22fa048c07d5438253efc17f nl
 hydroenergy2 https://www.minlplib.org/nl/hydroenergy2.nl dc703339c2f9b734f86876df34a6ba314e6cd5c2101255c8b892fba4ea8c68de nl
 hydroenergy3 https://www.minlplib.org/nl/hydroenergy3.nl b8af3d2d572c64a6d8cc0dd31bfa8337b41424b2e746c03ad41bc72d921e30b9 nl
@@ -638,41 +638,41 @@ ising2_5-300_5555 https://www.minlplib.org/nl/ising2_5-300_5555.nl 2975dee5a11d5
 jit1 https://www.minlplib.org/nl/jit1.nl 5040869b1682d41fa5bf8329e866d59d66217b42f86f8aa8f46c76c37f0f3022 nl
 johnall https://www.minlplib.org/nl/johnall.nl b7cb701462447000834296841466fa152fcaf16d5af7bad796a045faea405eda nl
 junkturn https://www.minlplib.org/nl/junkturn.nl 7e0e07fdeefc1021a2941d2180b10d39cea2528111ab16165cef078b81ee705d nl
-kall_circles_c6a https://www.minlplib.org/nl/kall_circles_c6a.nl d24ffeaf6565a6fad77416f362dcd349ed9cf7dfebc3378470bce0bbf8a63dd5 nl
+kall_circles_c6a https://www.minlplib.org/nl/kall_circles_c6a.nl d24ffeaf6565a6fad77416f362dcd349ed9cf7dfebc3378470bce0bbf8a63dd5 nl opt=2.111715465
 kall_circles_c6b https://www.minlplib.org/nl/kall_circles_c6b.nl 2c6029f4fb617cb2fb00c172006ef2ac3655c69b66421d128b659b9c9d8bafa6 nl
 kall_circles_c6c https://www.minlplib.org/nl/kall_circles_c6c.nl 7f1b61778e6d4df82c082124e761a8b4d196a8e0a06dd691bfab4a76fb79b873 nl
-kall_circles_c7a https://www.minlplib.org/nl/kall_circles_c7a.nl d8afb9b186eb39311c68e9ecf6e034e30f468e484a765bd31eac8dc7fc6a94d1 nl
+kall_circles_c7a https://www.minlplib.org/nl/kall_circles_c7a.nl d8afb9b186eb39311c68e9ecf6e034e30f468e484a765bd31eac8dc7fc6a94d1 nl opt=2.662812179
 kall_circles_c8a https://www.minlplib.org/nl/kall_circles_c8a.nl 2ac22ae73d0ffc7029e82362d3cac65d236d0d20d6993ca75c66983df5ee246e nl
-kall_circlespolygons_c1p11 https://www.minlplib.org/nl/kall_circlespolygons_c1p11.nl bb37b9616189739b7411da92f041d60280f880828bad935530c3ea646ffb1cc5 nl
+kall_circlespolygons_c1p11 https://www.minlplib.org/nl/kall_circlespolygons_c1p11.nl bb37b9616189739b7411da92f041d60280f880828bad935530c3ea646ffb1cc5 nl opt=0.1996018366
 kall_circlespolygons_c1p12 https://www.minlplib.org/nl/kall_circlespolygons_c1p12.nl 68401d44c1496e108cad8a8c0ef4764cdc7cbca7bc093ab5365942b5298ae81f nl
 kall_circlespolygons_c1p13 https://www.minlplib.org/nl/kall_circlespolygons_c1p13.nl f4f02ab1ac6c4b616cf8cb754d18f668cfaa8c7c16c84585d7bc414b1088b56e nl
 kall_circlespolygons_c1p5a https://www.minlplib.org/nl/kall_circlespolygons_c1p5a.nl f19ea08e3bbb5ef0eb1510606e9a0d78bfbc924dbdfb0a9ffe5e0f4ba4dd855c nl
 kall_circlespolygons_c1p5b https://www.minlplib.org/nl/kall_circlespolygons_c1p5b.nl 363f6a4dab47f42b71eb29a5d415fb3fd959244ee2ae749df8c5d75bf92a4e93 nl
 kall_circlespolygons_c1p6a https://www.minlplib.org/nl/kall_circlespolygons_c1p6a.nl 9fcd2744e1eb1b481e26e5e53a4b7e6dfc8437181bf8fb494baa43a71e35fe7d nl
-kall_circlesrectangles_c1r11 https://www.minlplib.org/nl/kall_circlesrectangles_c1r11.nl 6aa35de803cf74a688f30da6ede7a0234b2776ea151e36b75c53994964a603e7 nl
+kall_circlesrectangles_c1r11 https://www.minlplib.org/nl/kall_circlesrectangles_c1r11.nl 6aa35de803cf74a688f30da6ede7a0234b2776ea151e36b75c53994964a603e7 nl opt=0.1996018362
 kall_circlesrectangles_c1r12 https://www.minlplib.org/nl/kall_circlesrectangles_c1r12.nl deb6c5b254b4c0abbfa0c71fcd78a33b1b085383de7c842ad81e61378d9e629c nl
 kall_circlesrectangles_c1r13 https://www.minlplib.org/nl/kall_circlesrectangles_c1r13.nl 019590c53342953414c87c0406e9f7a7c47af3939ac03ee68d04e2b97962aafb nl
 kall_circlesrectangles_c6r1 https://www.minlplib.org/nl/kall_circlesrectangles_c6r1.nl b23bdf824c1e18ccae4645b9cd9c3072a82f7a61708da04f5fd08ee87dfbd6f7 nl
 kall_circlesrectangles_c6r29 https://www.minlplib.org/nl/kall_circlesrectangles_c6r29.nl 5b11d35ce78672a3d309f0d5543b00f2e03fd0b8da29631556aeb1b0b1079a50 nl
 kall_circlesrectangles_c6r39 https://www.minlplib.org/nl/kall_circlesrectangles_c6r39.nl 4014f171410dc080edbb43a34275000e6d2bb0e4e60b0b62b4ddd744538d916d nl
-kall_congruentcircles_c31 https://www.minlplib.org/nl/kall_congruentcircles_c31.nl 7c1861de0a3cd3fba24b9ae19a3c76ddf9e5dd8873823b22c3837250f8fb5648 nl
-kall_congruentcircles_c32 https://www.minlplib.org/nl/kall_congruentcircles_c32.nl e5d787ab3f85456ea2291e31c1ce643c7ba8eb10f6bef255692e23d05dad16eb nl
-kall_congruentcircles_c41 https://www.minlplib.org/nl/kall_congruentcircles_c41.nl 185d5cad8b74594a4a7c13632738b84db17e5e3321df7d72448139281f550652 nl
-kall_congruentcircles_c42 https://www.minlplib.org/nl/kall_congruentcircles_c42.nl bf754e80dcc959605d183974911d9c7abbd1a770005ed72684aebf5324fe8add nl
-kall_congruentcircles_c51 https://www.minlplib.org/nl/kall_congruentcircles_c51.nl 690b55b98bfa239654ada38f109d1c19b1e2e734c9e83bf351246f9fb3a2f50b nl
-kall_congruentcircles_c52 https://www.minlplib.org/nl/kall_congruentcircles_c52.nl be59bf8ac84aaeb95cf9ef0c1d501791b8bb7c2ea32b09d3617591678881dc56 nl
+kall_congruentcircles_c31 https://www.minlplib.org/nl/kall_congruentcircles_c31.nl 7c1861de0a3cd3fba24b9ae19a3c76ddf9e5dd8873823b22c3837250f8fb5648 nl opt=0.6438055098
+kall_congruentcircles_c32 https://www.minlplib.org/nl/kall_congruentcircles_c32.nl e5d787ab3f85456ea2291e31c1ce643c7ba8eb10f6bef255692e23d05dad16eb nl opt=1.375856317
+kall_congruentcircles_c41 https://www.minlplib.org/nl/kall_congruentcircles_c41.nl 185d5cad8b74594a4a7c13632738b84db17e5e3321df7d72448139281f550652 nl opt=0.8584073463
+kall_congruentcircles_c42 https://www.minlplib.org/nl/kall_congruentcircles_c42.nl bf754e80dcc959605d183974911d9c7abbd1a770005ed72684aebf5324fe8add nl opt=0.858407346
+kall_congruentcircles_c51 https://www.minlplib.org/nl/kall_congruentcircles_c51.nl 690b55b98bfa239654ada38f109d1c19b1e2e734c9e83bf351246f9fb3a2f50b nl opt=1.073009183
+kall_congruentcircles_c52 https://www.minlplib.org/nl/kall_congruentcircles_c52.nl be59bf8ac84aaeb95cf9ef0c1d501791b8bb7c2ea32b09d3617591678881dc56 nl opt=1.537110798
 kall_congruentcircles_c61 https://www.minlplib.org/nl/kall_congruentcircles_c61.nl 690b26f076b3db8c66a54e81cdbfb4e93c6b5a52807b8139eba1404fcad4ac13 nl
-kall_congruentcircles_c62 https://www.minlplib.org/nl/kall_congruentcircles_c62.nl 92272a51f6b74985088f2da0959a30c06b55225b8e425988a059f265321c2fea nl
-kall_congruentcircles_c63 https://www.minlplib.org/nl/kall_congruentcircles_c63.nl 5dd5a8e6bc26833f42efde1286556f6fc495cbf2d22c25853aa397c08503dac9 nl
-kall_congruentcircles_c71 https://www.minlplib.org/nl/kall_congruentcircles_c71.nl f9ca2f0213c625eabfdd7620525130b9cfb9b9dad50f30a7902de23115e05583 nl
-kall_congruentcircles_c72 https://www.minlplib.org/nl/kall_congruentcircles_c72.nl b8073e246a9d6986651691fcf1a3d964e6fe42c1f382e0490184b8f057a783f9 nl
-kall_diffcircles_10 https://www.minlplib.org/nl/kall_diffcircles_10.nl 4d822fff0ad01bda2dbb29ebbe053b3071f84fe3f08c75574a4ce520048cb2ac nl
-kall_diffcircles_5a https://www.minlplib.org/nl/kall_diffcircles_5a.nl f1abe3432bebe162a80e3e8278e5ac55183606f8bf7a442be734f027ccc77dc2 nl
-kall_diffcircles_5b https://www.minlplib.org/nl/kall_diffcircles_5b.nl ebe332d973b6e7ce6184e7f2a598ff1e7a7125bde719e5685613c865613b0506 nl
-kall_diffcircles_6 https://www.minlplib.org/nl/kall_diffcircles_6.nl b6dc6f08bfdd019b638622e4edf438cd9070e93eb18adaf9447742938f0a7ae9 nl
-kall_diffcircles_7 https://www.minlplib.org/nl/kall_diffcircles_7.nl e58c3e2fdb90d6e9c6db628024e7c57bf153da266c138ca8ea776817da8fc3fb nl
-kall_diffcircles_8 https://www.minlplib.org/nl/kall_diffcircles_8.nl b7d2b2287f8c9c35389934ff194f0e8c126ef2206546e61a441cf6e13c37eb8c nl
-kall_diffcircles_9 https://www.minlplib.org/nl/kall_diffcircles_9.nl b0edcd959460b5b998814d3b7f4f69b3e2d112a7bf0c055305e26dfc66c105a2 nl
+kall_congruentcircles_c62 https://www.minlplib.org/nl/kall_congruentcircles_c62.nl 92272a51f6b74985088f2da0959a30c06b55225b8e425988a059f265321c2fea nl opt=1.28761102
+kall_congruentcircles_c63 https://www.minlplib.org/nl/kall_congruentcircles_c63.nl 5dd5a8e6bc26833f42efde1286556f6fc495cbf2d22c25853aa397c08503dac9 nl opt=1.287611018
+kall_congruentcircles_c71 https://www.minlplib.org/nl/kall_congruentcircles_c71.nl f9ca2f0213c625eabfdd7620525130b9cfb9b9dad50f30a7902de23115e05583 nl opt=1.502212856
+kall_congruentcircles_c72 https://www.minlplib.org/nl/kall_congruentcircles_c72.nl b8073e246a9d6986651691fcf1a3d964e6fe42c1f382e0490184b8f057a783f9 nl opt=1.966314471
+kall_diffcircles_10 https://www.minlplib.org/nl/kall_diffcircles_10.nl 4d822fff0ad01bda2dbb29ebbe053b3071f84fe3f08c75574a4ce520048cb2ac nl opt=11.93549511
+kall_diffcircles_5a https://www.minlplib.org/nl/kall_diffcircles_5a.nl f1abe3432bebe162a80e3e8278e5ac55183606f8bf7a442be734f027ccc77dc2 nl opt=5.116178901
+kall_diffcircles_5b https://www.minlplib.org/nl/kall_diffcircles_5b.nl ebe332d973b6e7ce6184e7f2a598ff1e7a7125bde719e5685613c865613b0506 nl opt=5.116178901
+kall_diffcircles_6 https://www.minlplib.org/nl/kall_diffcircles_6.nl b6dc6f08bfdd019b638622e4edf438cd9070e93eb18adaf9447742938f0a7ae9 nl opt=7.787894596
+kall_diffcircles_7 https://www.minlplib.org/nl/kall_diffcircles_7.nl e58c3e2fdb90d6e9c6db628024e7c57bf153da266c138ca8ea776817da8fc3fb nl opt=7.153131533
+kall_diffcircles_8 https://www.minlplib.org/nl/kall_diffcircles_8.nl b7d2b2287f8c9c35389934ff194f0e8c126ef2206546e61a441cf6e13c37eb8c nl opt=14.48125882
+kall_diffcircles_9 https://www.minlplib.org/nl/kall_diffcircles_9.nl b0edcd959460b5b998814d3b7f4f69b3e2d112a7bf0c055305e26dfc66c105a2 nl opt=13.35028546
 kall_ellipsoids_tc02b https://www.minlplib.org/nl/kall_ellipsoids_tc02b.nl ea7f8ae783940067c82bc6d5df82317a712186b9fd1cbedf29e3a1b7cf5e6230 nl
 kall_ellipsoids_tc03c https://www.minlplib.org/nl/kall_ellipsoids_tc03c.nl 2369099be6ab0e60687ab4f817f9191e42d0009460cb808790f291e5edbc40c6 nl
 kall_ellipsoids_tc05a https://www.minlplib.org/nl/kall_ellipsoids_tc05a.nl 2dba9d176e69b91ae05ba385f3744f2f6b202a897720415398555535ff5b273f nl
@@ -686,7 +686,7 @@ kan_r3_h1_n9 https://www.minlplib.org/nl/kan_r3_h1_n9.nl 398eeee3ffbd9eece592383
 kan_r5_h1_n3 https://www.minlplib.org/nl/kan_r5_h1_n3.nl 2c12391e1985ac67d66585b81b6ad34793a7016f00adb2cd5bb4091f2f296058 nl
 kan_r5_h1_n5 https://www.minlplib.org/nl/kan_r5_h1_n5.nl e25b73b2f3249225f9b82f96b941235af2a0fd431a2cde9509518d9d9416dabe nl
 kan_r5_h1_n8 https://www.minlplib.org/nl/kan_r5_h1_n8.nl 4aa23df8bc4d586fe2ca06ea405ccc43c4fee82cffae1542f470b73a8b03f700 nl
-kissing2 https://www.minlplib.org/nl/kissing2.nl d37f4357299762eb8582857085f1845762cfb66eee71bd6e9cb754b9f593173e nl
+kissing2 https://www.minlplib.org/nl/kissing2.nl d37f4357299762eb8582857085f1845762cfb66eee71bd6e9cb754b9f593173e nl opt=100.0
 knp3-12 https://www.minlplib.org/nl/knp3-12.nl 243e2a8d48d73d4ad543c31b6541d42625d6c1e68ead90fd5f5fbbc46e91c46e nl
 knp4-24 https://www.minlplib.org/nl/knp4-24.nl 7623bc9db2820da8018e5f334d6f3f18a5a28cb85d48c61e9d5bfec9f7e86f13 nl
 knp5-40 https://www.minlplib.org/nl/knp5-40.nl 98a11822ef9e308c16b3e2e5673956ceab7508874ec036db9e1f86e3c6bca9ac nl
@@ -694,7 +694,7 @@ knp5-41 https://www.minlplib.org/nl/knp5-41.nl e69e032d4b2e6cde11601466838d4025f
 knp5-42 https://www.minlplib.org/nl/knp5-42.nl 95a744848bfc28b154d9db82b9e7b5da0b714e95ec7c70ee979bc0e36516c971 nl
 knp5-43 https://www.minlplib.org/nl/knp5-43.nl ebc7af116cc6a4321d171fae9834c7fd4fb1a77989d29009c42e066225153879 nl
 knp5-44 https://www.minlplib.org/nl/knp5-44.nl a92113ca37d4aa2751edc79e41c7c82ce89ede6963ea81121bc0d18a9d78ecbb nl
-korcns https://www.minlplib.org/nl/korcns.nl 01e50586b18fa4db7728da62bbfe778241a44ebd712497dbfbdab07067b79535 nl
+korcns https://www.minlplib.org/nl/korcns.nl 01e50586b18fa4db7728da62bbfe778241a44ebd712497dbfbdab07067b79535 nl opt=0.0
 kport20 https://www.minlplib.org/nl/kport20.nl 0fbd1cd97a96f3cdbe868c1e279cfc87952eb8cec1c429ecc319ed2fa547dda7 nl
 kport40 https://www.minlplib.org/nl/kport40.nl 72255a41fdc64f8bc6ab86656c1bc98215e66948b8eccf22952777a923a06e93 nl
 kriging_peaks-full010 https://www.minlplib.org/nl/kriging_peaks-full010.nl 63b1d4ece2f111e3e6b4fc726aa7106c93bdfb00b002e36eab08225b3d0561e4 nl
@@ -712,8 +712,8 @@ kriging_peaks-red100 https://www.minlplib.org/nl/kriging_peaks-red100.nl aa52397
 kriging_peaks-red200 https://www.minlplib.org/nl/kriging_peaks-red200.nl 7d5ae17bc58e619e190bcac4cbf29c63cda8281a4ef299d1435fb2c375495089 nl
 kriging_peaks-red500 https://www.minlplib.org/nl/kriging_peaks-red500.nl 984937249337568762f9863f5420c0b59508daa3cb5080859daa1f7027082412 nl
 lakes https://www.minlplib.org/nl/lakes.nl e4413ae97fd807d32829a84d8c56777ee6e638d6f6b138545a9f929b32ab0c64 nl
-launch https://www.minlplib.org/nl/launch.nl de675d9a7a8420c9db75bd7bddbf352641276dbfbb7d3957910b8d55784d7f2b nl
-least https://www.minlplib.org/nl/least.nl 2e2bd4acf4832e41120ea20f141e87f3408987ced48bb9e06f61ee5c20d85103 nl
+launch https://www.minlplib.org/nl/launch.nl de675d9a7a8420c9db75bd7bddbf352641276dbfbb7d3957910b8d55784d7f2b nl opt=2257.797558
+least https://www.minlplib.org/nl/least.nl 2e2bd4acf4832e41120ea20f141e87f3408987ced48bb9e06f61ee5c20d85103 nl opt=0.0
 like https://www.minlplib.org/nl/like.nl 5af010d704d2b07be4c5f780618bc9df7e27e98391357f7a2641894ac4b0d4d7 nl
 lip https://www.minlplib.org/nl/lip.nl 8eb1578360558c85dd6156dfee90a3715c563715cbd501d003674fadc232fd78 nl
 lnts100 https://www.minlplib.org/nl/lnts100.nl ccb9ec5d44d30268e1ff6a653219080898abf5a18c148e5d491284e7a23cf832 nl
@@ -731,19 +731,19 @@ m7_ar2_1 https://www.minlplib.org/nl/m7_ar2_1.nl e1e7e0102bb371e2f87998b4f9d300e
 m7_ar3_1 https://www.minlplib.org/nl/m7_ar3_1.nl eef46ac368737366416abfb98d24f06f176fab11a7979b151f3750aefe3d3611 nl
 m7_ar4_1 https://www.minlplib.org/nl/m7_ar4_1.nl ae9343b3c6154cc70b191a3889d3d6c44f8ce79e1bb9a028c205ff8feba83966 nl
 m7_ar5_1 https://www.minlplib.org/nl/m7_ar5_1.nl 3cd6916bcd7c404086465a355bfc48ba3fb018343d786ae07c00f2b630c6bde5 nl
-mathopt1 https://www.minlplib.org/nl/mathopt1.nl 4d1a2f55038663b6d900a1d93e18a84a0985e08c3ce8a7f203eac0bd02ef1821 nl
-mathopt2 https://www.minlplib.org/nl/mathopt2.nl dcbdaba95de6b4be4804236c486eb6ae1286198e41d6757be27f410be4e52f4c nl
-mathopt3 https://www.minlplib.org/nl/mathopt3.nl 64f0b2552e2590b331dd883c447da35e164253c40f3781dc1a90abaa47771c35 nl
-mathopt4 https://www.minlplib.org/nl/mathopt4.nl 8b4e3dceed3c499c3ce3d9a6736338a50842a38ffc2ef98b980fb1d904a7b8cf nl
-mathopt5_1 https://www.minlplib.org/nl/mathopt5_1.nl 331c2f4fde41dabd95326e71fb94700b657d930d809a7ce0a09d9e5794172b37 nl
-mathopt5_2 https://www.minlplib.org/nl/mathopt5_2.nl c3475d7d21f77d665291f05c7e4fb5e65038bb38ba8dc60c8ee781ed9e89f93a nl
-mathopt5_3 https://www.minlplib.org/nl/mathopt5_3.nl 0a78de7a0aec1d093fa78e13e13d91cc048e3dcb36b8cd9e9f8441c92203b6a0 nl
-mathopt5_4 https://www.minlplib.org/nl/mathopt5_4.nl dd0948038c6dfc6974ac780c761af01a5d4978759d768e8b316ff6494ba2f6dc nl
-mathopt5_5 https://www.minlplib.org/nl/mathopt5_5.nl 56ce425e586620b1901e8d58525e9d947ef7fd97adda859a717ded5e9eb87e58 nl
-mathopt5_6 https://www.minlplib.org/nl/mathopt5_6.nl 1a18c70bdf588c72841daa602cc0c6de307ade958d5fa3a8ccb4b84bd50fe6bf nl
-mathopt5_7 https://www.minlplib.org/nl/mathopt5_7.nl 5f07b75c1e79bd3708ea5f6ce1f84d831a50cf860d16874fe110e11683409adf nl
-mathopt5_8 https://www.minlplib.org/nl/mathopt5_8.nl f369d05d5f8cf1ac6575658ee396e88eb3c50bc8af526abd37f4991135591b15 nl
-mathopt6 https://www.minlplib.org/nl/mathopt6.nl 0a3910a0387be62e02eb59984b79455a1ef50c996a094c68c75eb3f208b0d418 nl
+mathopt1 https://www.minlplib.org/nl/mathopt1.nl 4d1a2f55038663b6d900a1d93e18a84a0985e08c3ce8a7f203eac0bd02ef1821 nl opt=3.289428863e-18
+mathopt2 https://www.minlplib.org/nl/mathopt2.nl dcbdaba95de6b4be4804236c486eb6ae1286198e41d6757be27f410be4e52f4c nl opt=5.314966867e-35
+mathopt3 https://www.minlplib.org/nl/mathopt3.nl 64f0b2552e2590b331dd883c447da35e164253c40f3781dc1a90abaa47771c35 nl opt=4.999598787e-12
+mathopt4 https://www.minlplib.org/nl/mathopt4.nl 8b4e3dceed3c499c3ce3d9a6736338a50842a38ffc2ef98b980fb1d904a7b8cf nl opt=0.0
+mathopt5_1 https://www.minlplib.org/nl/mathopt5_1.nl 331c2f4fde41dabd95326e71fb94700b657d930d809a7ce0a09d9e5794172b37 nl opt=-0.9996118219
+mathopt5_2 https://www.minlplib.org/nl/mathopt5_2.nl c3475d7d21f77d665291f05c7e4fb5e65038bb38ba8dc60c8ee781ed9e89f93a nl opt=-1.0
+mathopt5_3 https://www.minlplib.org/nl/mathopt5_3.nl 0a78de7a0aec1d093fa78e13e13d91cc048e3dcb36b8cd9e9f8441c92203b6a0 nl opt=-1.616424928
+mathopt5_4 https://www.minlplib.org/nl/mathopt5_4.nl dd0948038c6dfc6974ac780c761af01a5d4978759d768e8b316ff6494ba2f6dc nl opt=3.155443621e-30
+mathopt5_5 https://www.minlplib.org/nl/mathopt5_5.nl 56ce425e586620b1901e8d58525e9d947ef7fd97adda859a717ded5e9eb87e58 nl opt=-14.83795003
+mathopt5_6 https://www.minlplib.org/nl/mathopt5_6.nl 1a18c70bdf588c72841daa602cc0c6de307ade958d5fa3a8ccb4b84bd50fe6bf nl opt=-0.9432915034
+mathopt5_7 https://www.minlplib.org/nl/mathopt5_7.nl 5f07b75c1e79bd3708ea5f6ce1f84d831a50cf860d16874fe110e11683409adf nl opt=-4.436728338
+mathopt5_8 https://www.minlplib.org/nl/mathopt5_8.nl f369d05d5f8cf1ac6575658ee396e88eb3c50bc8af526abd37f4991135591b15 nl opt=-0.6860722798
+mathopt6 https://www.minlplib.org/nl/mathopt6.nl 0a3910a0387be62e02eb59984b79455a1ef50c996a094c68c75eb3f208b0d418 nl opt=-3.306867818
 maxcsp-ehi-85-297-12 https://www.minlplib.org/nl/maxcsp-ehi-85-297-12.nl 50f445593cc3aa9aaec4c1e049919016043e4594641049d6c8b130c0e05b87e3 nl
 maxcsp-ehi-85-297-36 https://www.minlplib.org/nl/maxcsp-ehi-85-297-36.nl 3a8398be73371f6937da41a8404db3deab041e85f35c00e33c1faa25680df1d9 nl
 maxcsp-ehi-85-297-71 https://www.minlplib.org/nl/maxcsp-ehi-85-297-71.nl 315b1ffeee1622a5762d563b6f7ab5023db18c773f70c09e3cd1a4e1e3b6b15e nl
@@ -751,7 +751,7 @@ maxcsp-ehi-90-315-70 https://www.minlplib.org/nl/maxcsp-ehi-90-315-70.nl f30803d
 maxcsp-geo50-20-d4-75-36 https://www.minlplib.org/nl/maxcsp-geo50-20-d4-75-36.nl 4b348986aebc1f7faeb56bfa9047c7612549723533ed1cc2b691603c7c65395c nl
 maxcsp-langford-3-11 https://www.minlplib.org/nl/maxcsp-langford-3-11.nl 513bd12d6a631e015c405d2ac06e491c07ed5178a9048afd07c99273d31e69c2 nl
 maxmin https://www.minlplib.org/nl/maxmin.nl 0a0e2828ba1a743928c052698726ae58de0c80fc7c077327c33755243cb942d7 nl
-maxmineig2 https://www.minlplib.org/nl/maxmineig2.nl a996272e10a755d9c7ff242efe49269f07e6ad486f42b5c0a4c3ef1e6553a572 nl
+maxmineig2 https://www.minlplib.org/nl/maxmineig2.nl a996272e10a755d9c7ff242efe49269f07e6ad486f42b5c0a4c3ef1e6553a572 nl opt=0.3955068972
 mbtd https://www.minlplib.org/nl/mbtd.nl 2866f08772bd93d85f168e23b986f2a8ae63900127151050d2256e1268279989 nl
 meanvar-orl400_05_e_7 https://www.minlplib.org/nl/meanvar-orl400_05_e_7.nl bf5ec8c7b2eeda2b650edf3cbde590dd7e0e91da055b1a40a20e21bfe974fd36 nl
 meanvar-orl400_05_e_8 https://www.minlplib.org/nl/meanvar-orl400_05_e_8.nl ed9ce80359c09800adbc337a5221640edfa39d5fe81d10da90c29e0a2c3f0fec nl
@@ -762,7 +762,7 @@ methanol400 https://www.minlplib.org/nl/methanol400.nl 7cb044bc9beb8985d5632f60e
 methanol50 https://www.minlplib.org/nl/methanol50.nl 0bffa11689df0944e43997a5a0e2c3c73986c78b8faea3a15a9ae9d233e6c054 nl
 mhw4d https://www.minlplib.org/nl/mhw4d.nl 86209641c6a992e2d37e8bc387a6c6541d61647a436f879215f149473d30d24a nl
 milinfract https://www.minlplib.org/nl/milinfract.nl 0ef39d39d779da028e996bfe76d795379151bcddd661e1e9b63189b3884d7330 nl
-minlphi https://www.minlplib.org/nl/minlphi.nl a666fb11c90f4893b588da3c5580914077b183de9485e8a7976b29d8e6bc2d65 nl
+minlphi https://www.minlplib.org/nl/minlphi.nl a666fb11c90f4893b588da3c5580914077b183de9485e8a7976b29d8e6bc2d65 nl opt=582.236142
 mpbp_03 https://www.minlplib.org/nl/mpbp_03.nl 89673632297593f07f493cc147a2e78b9c0c5a0a5275597c9a99f22c817ce1cb nl
 mpbp_04 https://www.minlplib.org/nl/mpbp_04.nl 294edb62e355da2ece946065e4bc8d42f5159610efedabd71dd685fceedda303 nl
 mpbp_05 https://www.minlplib.org/nl/mpbp_05.nl 4d9ed9382ffbf68106c42eef0f61e96d9fe5463895c32cf9a2324b8f3d45f474 nl
@@ -808,7 +808,7 @@ ndcc15 https://www.minlplib.org/nl/ndcc15.nl 6945e79776fe385b06fabb0b3899c5bd91f
 ndcc15persp https://www.minlplib.org/nl/ndcc15persp.nl cc9fccf1604ae7216d5a63e04a57b28d4b9301e220dc3fce9bf54466d98fce54 nl
 ndcc16 https://www.minlplib.org/nl/ndcc16.nl 059b6e80d3c1c357ea4d210db58de654ee0f3bb716d3a0e7b3c84a76ed42b6b1 nl
 ndcc16persp https://www.minlplib.org/nl/ndcc16persp.nl ab4cb2ed17708403c773fd3665da69d81b57427049c265164e36b5aa428da0e1 nl
-nemhaus https://www.minlplib.org/nl/nemhaus.nl 845e1468c2d8ea270eaec43643df87d653f9a6e432553d9f7eaf5118d00034d5 nl
+nemhaus https://www.minlplib.org/nl/nemhaus.nl 845e1468c2d8ea270eaec43643df87d653f9a6e432553d9f7eaf5118d00034d5 nl opt=31.0
 netmod_dol1 https://www.minlplib.org/nl/netmod_dol1.nl 9656b41f499a3ef1dcc8b476fd016ef17ef80a258de76aee3d78cbe67be94c68 nl
 netmod_dol2 https://www.minlplib.org/nl/netmod_dol2.nl b585629146d90805b572ec456e98805bcc71eba52ed5f86eabdfffe69e860edd nl
 netmod_kar1 https://www.minlplib.org/nl/netmod_kar1.nl 9baa4967c8584cc06f44f8d4a2c76dc672fe6292390fd3469e4b86a205b31345 nl
@@ -880,7 +880,7 @@ ortez https://www.minlplib.org/nl/ortez.nl 553a7e601fb49da2333ab52ea48e74a47c2ee
 orth_d3m6 https://www.minlplib.org/nl/orth_d3m6.nl daa302b31b72c07738918ce5c8219d07a67de048d344bae7b408f0a6a5b37e09 nl
 orth_d3m6_pl https://www.minlplib.org/nl/orth_d3m6_pl.nl f6a47f3088db1fb0ab88802729bf4d629865f070b0a20922d60dadf9a82a78e4 nl
 orth_d4m6_pl https://www.minlplib.org/nl/orth_d4m6_pl.nl 9bb0223abf5cfb32ba26b39e89e8389143b35c51167f945f2acc2b2b2e6ef512 nl
-otpop https://www.minlplib.org/nl/otpop.nl c04d38bc98f3522fce6a544fc94e3843cd6777ccf8a9883fd5f1ef4fddc9527a nl
+otpop https://www.minlplib.org/nl/otpop.nl c04d38bc98f3522fce6a544fc94e3843cd6777ccf8a9883fd5f1ef4fddc9527a nl opt=7.403902673e-16
 p_ball_10b_5p_2d_h https://www.minlplib.org/nl/p_ball_10b_5p_2d_h.nl 06a72e19855775af2ea157bbf77f9752d23b99451956804f711992389d4c530b nl
 p_ball_10b_5p_2d_m https://www.minlplib.org/nl/p_ball_10b_5p_2d_m.nl 694de4f6e6991339ce86e97d5399d096571f771da033c1dfe16d05dd08087426 nl
 p_ball_10b_5p_3d_h https://www.minlplib.org/nl/p_ball_10b_5p_3d_h.nl c22906a80809b9c326fe3ea1b569822ae8e2f64b328075d11fe22f0dad698b04 nl
@@ -934,10 +934,10 @@ pindyck https://www.minlplib.org/nl/pindyck.nl 0fcfea243a5051629d6b257c1fd5f1689
 pinene100 https://www.minlplib.org/nl/pinene100.nl 20a6cd8e650355cc1ca86611db9a06b485081489992726ac938e6c6a6c12087d nl
 pinene200 https://www.minlplib.org/nl/pinene200.nl 4dd746415aeb72fca5c6a98ffa4671e17ab3c4b26edac50c4b1987c3c7764ec6 nl
 pinene50 https://www.minlplib.org/nl/pinene50.nl a61c06df17c3dc2683af92d8c8a6043d1e64b11c7138c30643ca758ee6625fa2 nl
-pointpack02 https://www.minlplib.org/nl/pointpack02.nl 6be97cc4a9646a7a401bd88c6e83a0f798fe5284b4c1dd953160641c29c99cd4 nl
-pointpack04 https://www.minlplib.org/nl/pointpack04.nl 7e32b203a742775dc41b004ea24548dc648d360d6ecbe240f2ffc6e4e11e51d8 nl
-pointpack06 https://www.minlplib.org/nl/pointpack06.nl f52a289d3d559c7be3edb03841dea055a7fc8418214fc0848e77e16e925f52da nl
-pointpack08 https://www.minlplib.org/nl/pointpack08.nl fbf1acc4a0783f332258eb57c39531058f36de6fbbc5a27535d5c4dc1b6b29e5 nl
+pointpack02 https://www.minlplib.org/nl/pointpack02.nl 6be97cc4a9646a7a401bd88c6e83a0f798fe5284b4c1dd953160641c29c99cd4 nl opt=1.999999994
+pointpack04 https://www.minlplib.org/nl/pointpack04.nl 7e32b203a742775dc41b004ea24548dc648d360d6ecbe240f2ffc6e4e11e51d8 nl opt=0.9999999995
+pointpack06 https://www.minlplib.org/nl/pointpack06.nl f52a289d3d559c7be3edb03841dea055a7fc8418214fc0848e77e16e925f52da nl opt=0.3611111113
+pointpack08 https://www.minlplib.org/nl/pointpack08.nl fbf1acc4a0783f332258eb57c39531058f36de6fbbc5a27535d5c4dc1b6b29e5 nl opt=0.2679491924
 pointpack10 https://www.minlplib.org/nl/pointpack10.nl 48893df797b1ac0f4cc745a11c3145bccdda3247152b1bf50102cb88a43eaaba nl
 pointpack12 https://www.minlplib.org/nl/pointpack12.nl aa358e7b2f531392789ff3f08714ae9f5bca126709301fe5f4ab94649e10e5a9 nl
 pointpack14 https://www.minlplib.org/nl/pointpack14.nl dca4fdcfed20bfc2be136f87caa2cd0cf5bcd1f0b9b023b2d1dfe4ebb1fef1b2 nl
@@ -945,63 +945,63 @@ polygon100 https://www.minlplib.org/nl/polygon100.nl 5508925b84a0ff2dce6a713f8e0
 polygon25 https://www.minlplib.org/nl/polygon25.nl 24a2a43f22f1d342cc3456056a9b693a4ae93069e4843706353851bf4c9c1c4e nl
 polygon50 https://www.minlplib.org/nl/polygon50.nl 5bc98a4ac441028d119a7f6c9d6d0ef4794711012585eaffab1a3466e3bc6ffb nl
 polygon75 https://www.minlplib.org/nl/polygon75.nl dbe7d1314c622d4fb1db77c92eb83feb43a05bc09e0ddd5627ea672f21504efe nl
-pooling_adhya1pq https://www.minlplib.org/nl/pooling_adhya1pq.nl f9202a03c24da4f78463039c12e5fe9de997470819c3ced8d4940dc677a51a50 nl
-pooling_adhya1stp https://www.minlplib.org/nl/pooling_adhya1stp.nl 22c891d0eaffe9049977705e033693c8c5ce7e35e4f8c7bdd5ca31f31764ed4a nl
-pooling_adhya1tp https://www.minlplib.org/nl/pooling_adhya1tp.nl 33ac47eb0161738a9a39be303a2ef479d1809da2a44d8c85121c9834e9badbc8 nl
-pooling_adhya2pq https://www.minlplib.org/nl/pooling_adhya2pq.nl 0f43d3799331b4e6c1a85026d2bd96d5ea0388a781d68b7d6ef070e2920ea8c1 nl
-pooling_adhya2stp https://www.minlplib.org/nl/pooling_adhya2stp.nl 17548f7f44c9a58ea75f99d79144f10874310e2b0e86dbc2bd2808b163a01280 nl
-pooling_adhya2tp https://www.minlplib.org/nl/pooling_adhya2tp.nl 2de4351e07ea4c0964c00020a15cc23bd28b0c12b2aebd5eb0c5507430f02790 nl
-pooling_adhya3pq https://www.minlplib.org/nl/pooling_adhya3pq.nl 868945e5883154c9662412d549b38d9279801998ebaab00cc8dced71f4fac5dd nl
-pooling_adhya3stp https://www.minlplib.org/nl/pooling_adhya3stp.nl a9338d947c72dec6400cf04cbaad0f06de6f25b93402fc6dbfe0061aa1a9e1cf nl
-pooling_adhya3tp https://www.minlplib.org/nl/pooling_adhya3tp.nl 4c718644babcb3286795edaf048cb1b71bdc2a97bcf2e2da400bbaf963b44e43 nl
-pooling_adhya4pq https://www.minlplib.org/nl/pooling_adhya4pq.nl ef3c4874e4dc85f102519a4baf054367399bc2e3e6d5879691f3a7e9e6f342d6 nl
-pooling_adhya4stp https://www.minlplib.org/nl/pooling_adhya4stp.nl ab18be3dabd2e38505d18508e2e0699b952cd09e65ac80c612643aad5f0bfdbd nl
-pooling_adhya4tp https://www.minlplib.org/nl/pooling_adhya4tp.nl aecfce80608f873a4e6a16faaaeb84eb11628d39e450ad8b9bb04fa77fc7f0f0 nl
-pooling_bental4pq https://www.minlplib.org/nl/pooling_bental4pq.nl 9ac68651aa2e24855af7b8b33969f816984cc8dd1f0246eed3f74fd573192735 nl
-pooling_bental4stp https://www.minlplib.org/nl/pooling_bental4stp.nl 96d177beda8bfeb65cd9ae774b8f57dfd45227c544f6275f0b5af8e3f51ce73b nl
-pooling_bental4tp https://www.minlplib.org/nl/pooling_bental4tp.nl 556ea75de9472e727bb192e76385515bc7bda21b06fda9d6966155031cff09d1 nl
-pooling_bental5pq https://www.minlplib.org/nl/pooling_bental5pq.nl 519728417cead5a3ba59e1b577cf23977b88d3f821326f4936af6968dc7fa463 nl
-pooling_bental5stp https://www.minlplib.org/nl/pooling_bental5stp.nl 1e9a752a90666195b0aff5fa52d90306817c9075f90a5c84e6be42607866c307 nl
-pooling_bental5tp https://www.minlplib.org/nl/pooling_bental5tp.nl d3ba012fd1f5e7e78b9d53af142e1f7e32b7cff3e7c2f2e699d57450ae0af5f9 nl
+pooling_adhya1pq https://www.minlplib.org/nl/pooling_adhya1pq.nl f9202a03c24da4f78463039c12e5fe9de997470819c3ced8d4940dc677a51a50 nl opt=-549.8030502
+pooling_adhya1stp https://www.minlplib.org/nl/pooling_adhya1stp.nl 22c891d0eaffe9049977705e033693c8c5ce7e35e4f8c7bdd5ca31f31764ed4a nl opt=-549.8030502
+pooling_adhya1tp https://www.minlplib.org/nl/pooling_adhya1tp.nl 33ac47eb0161738a9a39be303a2ef479d1809da2a44d8c85121c9834e9badbc8 nl opt=-549.8030502
+pooling_adhya2pq https://www.minlplib.org/nl/pooling_adhya2pq.nl 0f43d3799331b4e6c1a85026d2bd96d5ea0388a781d68b7d6ef070e2920ea8c1 nl opt=-549.8030502
+pooling_adhya2stp https://www.minlplib.org/nl/pooling_adhya2stp.nl 17548f7f44c9a58ea75f99d79144f10874310e2b0e86dbc2bd2808b163a01280 nl opt=-549.8030502
+pooling_adhya2tp https://www.minlplib.org/nl/pooling_adhya2tp.nl 2de4351e07ea4c0964c00020a15cc23bd28b0c12b2aebd5eb0c5507430f02790 nl opt=-549.8030502
+pooling_adhya3pq https://www.minlplib.org/nl/pooling_adhya3pq.nl 868945e5883154c9662412d549b38d9279801998ebaab00cc8dced71f4fac5dd nl opt=-561.0446875
+pooling_adhya3stp https://www.minlplib.org/nl/pooling_adhya3stp.nl a9338d947c72dec6400cf04cbaad0f06de6f25b93402fc6dbfe0061aa1a9e1cf nl opt=-561.0446875
+pooling_adhya3tp https://www.minlplib.org/nl/pooling_adhya3tp.nl 4c718644babcb3286795edaf048cb1b71bdc2a97bcf2e2da400bbaf963b44e43 nl opt=-561.0446875
+pooling_adhya4pq https://www.minlplib.org/nl/pooling_adhya4pq.nl ef3c4874e4dc85f102519a4baf054367399bc2e3e6d5879691f3a7e9e6f342d6 nl opt=-877.6457399
+pooling_adhya4stp https://www.minlplib.org/nl/pooling_adhya4stp.nl ab18be3dabd2e38505d18508e2e0699b952cd09e65ac80c612643aad5f0bfdbd nl opt=-877.6457399
+pooling_adhya4tp https://www.minlplib.org/nl/pooling_adhya4tp.nl aecfce80608f873a4e6a16faaaeb84eb11628d39e450ad8b9bb04fa77fc7f0f0 nl opt=-877.6457399
+pooling_bental4pq https://www.minlplib.org/nl/pooling_bental4pq.nl 9ac68651aa2e24855af7b8b33969f816984cc8dd1f0246eed3f74fd573192735 nl opt=-450.0
+pooling_bental4stp https://www.minlplib.org/nl/pooling_bental4stp.nl 96d177beda8bfeb65cd9ae774b8f57dfd45227c544f6275f0b5af8e3f51ce73b nl opt=-450.0
+pooling_bental4tp https://www.minlplib.org/nl/pooling_bental4tp.nl 556ea75de9472e727bb192e76385515bc7bda21b06fda9d6966155031cff09d1 nl opt=-450.0
+pooling_bental5pq https://www.minlplib.org/nl/pooling_bental5pq.nl 519728417cead5a3ba59e1b577cf23977b88d3f821326f4936af6968dc7fa463 nl opt=-3500.0
+pooling_bental5stp https://www.minlplib.org/nl/pooling_bental5stp.nl 1e9a752a90666195b0aff5fa52d90306817c9075f90a5c84e6be42607866c307 nl opt=-3500.0
+pooling_bental5tp https://www.minlplib.org/nl/pooling_bental5tp.nl d3ba012fd1f5e7e78b9d53af142e1f7e32b7cff3e7c2f2e699d57450ae0af5f9 nl opt=-3500.0
 pooling_digabel16 https://www.minlplib.org/nl/pooling_digabel16.nl 7b4c172a103bfc72e283927e08bf74b7220315054f752d7cb54be538c1c9e44a nl
 pooling_digabel18 https://www.minlplib.org/nl/pooling_digabel18.nl 6b9fa715efbd71dfd68f48871eccb115f13d67e2e2b67acfb7e25eed35bbeed8 nl
 pooling_digabel19 https://www.minlplib.org/nl/pooling_digabel19.nl 7bb125afaa4e343902866101fdd0d5d03b64f441d5fd3d010dbcfaeb525a2df9 nl
 pooling_epa1 https://www.minlplib.org/nl/pooling_epa1.nl 3b11f443446948fe87fd5402c69e86b5ec2386f8b8e4230d05949667b926d117 nl
 pooling_epa2 https://www.minlplib.org/nl/pooling_epa2.nl 9e7e2451124db87222a05bf03d3379a0410d93cb6587d866a4d920e0ffe4a232 nl
 pooling_epa3 https://www.minlplib.org/nl/pooling_epa3.nl 3a1c18831887f42facf6fb88d4366df96f2dd9ef341076b5676c3c1ab7f75c27 nl
-pooling_foulds2pq https://www.minlplib.org/nl/pooling_foulds2pq.nl 2647f44fdfd10737c7f66ed23a9bae52222d1f2bc6625787b0c5180854f483c4 nl
-pooling_foulds2stp https://www.minlplib.org/nl/pooling_foulds2stp.nl 1a0aa4596ff5c28f1848c69be7f98a1001b16054b64720ba55f7fa5fd5baa216 nl
-pooling_foulds2tp https://www.minlplib.org/nl/pooling_foulds2tp.nl 4940815b40e51a22af5ac50b604b07e1bb2ad98b751c4adbb6f9458e2658de8e nl
-pooling_foulds3pq https://www.minlplib.org/nl/pooling_foulds3pq.nl d2b30f395f1c992630aab8960841210feec8a4bdd635e48f0edcd5b31d688e5a nl
-pooling_foulds3stp https://www.minlplib.org/nl/pooling_foulds3stp.nl c11a62552b5cb9e98c0089d6039da577c6afd6684720ef9d2a695dfd1a71f375 nl
-pooling_foulds3tp https://www.minlplib.org/nl/pooling_foulds3tp.nl 83860a491b51d8d54d4805ea2e0a2b34aeed5a30b62b3cd5c30c5ce082b685b6 nl
-pooling_foulds4pq https://www.minlplib.org/nl/pooling_foulds4pq.nl d123f26387efc7855080afa6f5a22178d68becabc62f23683ca489fab9b673fe nl
-pooling_foulds4stp https://www.minlplib.org/nl/pooling_foulds4stp.nl bd27e044f4c59a6576310f2dbff48e6c18309106dfe9ba332b8885adb110331d nl
-pooling_foulds4tp https://www.minlplib.org/nl/pooling_foulds4tp.nl aedec0a11c3738c26005b4673a03e8a920dbf08acb7ae639126658114083be13 nl
-pooling_foulds5pq https://www.minlplib.org/nl/pooling_foulds5pq.nl ab6b73d8a82eb39737668b7ddf36f49f07c6b06a58c40f17ba750900de848d41 nl
-pooling_foulds5stp https://www.minlplib.org/nl/pooling_foulds5stp.nl 3f35f046c5fd93f31bdd71ded3f2e1e2be94df97cfde17fec2fcb6f71499a128 nl
-pooling_foulds5tp https://www.minlplib.org/nl/pooling_foulds5tp.nl 1e709441fd80ca3cdd8a4b02114e713c3a4910153140dc2134f47e1ada894ca5 nl
-pooling_haverly1pq https://www.minlplib.org/nl/pooling_haverly1pq.nl 41e2f5e83d2b1493871325b6d70d5985626b29122d05ab88a0cb00085ca6cb6f nl
-pooling_haverly1stp https://www.minlplib.org/nl/pooling_haverly1stp.nl e8e65710712ff2ea15e36334a221d068e275fd5331d6c5af6f715ebe73491d84 nl
-pooling_haverly1tp https://www.minlplib.org/nl/pooling_haverly1tp.nl f1f5cf009ae4b3767e4d060c83b508240b0e6b188d57cf2150187f0d8f53ae9e nl
-pooling_haverly2pq https://www.minlplib.org/nl/pooling_haverly2pq.nl 2fc74533487a82a8434199e23ae0e4e08ea15518ac87c4bb81304d44e72b36d9 nl
-pooling_haverly2stp https://www.minlplib.org/nl/pooling_haverly2stp.nl 6a15f1652dae5f3366b759cdb7db3fa8042b8cc819433c46f88da2de4d35400a nl
-pooling_haverly2tp https://www.minlplib.org/nl/pooling_haverly2tp.nl be6f7ba4ed7132abb02ec088b31f6ad418f9977c8ba4cfee68156152ebb04730 nl
-pooling_haverly3pq https://www.minlplib.org/nl/pooling_haverly3pq.nl f8863199f2e8188489242e90250ef298b6245c34906a855702823063c0aef97f nl
-pooling_haverly3stp https://www.minlplib.org/nl/pooling_haverly3stp.nl ac6de53f300c2bd917787a675d7ae8d23c4da0152fe00923f3a71bd51175ed10 nl
-pooling_haverly3tp https://www.minlplib.org/nl/pooling_haverly3tp.nl ddaf9ab44c16ff37f67f2ceb32ff4c29fd25bac86a9fd64ab876bca46ba900fa nl
-pooling_rt2pq https://www.minlplib.org/nl/pooling_rt2pq.nl 181c7d354932012a26f9a8b08813721bfb5a63f6dd75a914119107ee9820befc nl
-pooling_rt2stp https://www.minlplib.org/nl/pooling_rt2stp.nl 52629dc8f7fe8efb3d09770067db2c903b7f998a99b160beb32a65d7a361f599 nl
-pooling_rt2tp https://www.minlplib.org/nl/pooling_rt2tp.nl 2e16eeb1dfdfd7f2fe9450170163a436fe42a5d241e18cbf5ff4fb9fe2f49b00 nl
+pooling_foulds2pq https://www.minlplib.org/nl/pooling_foulds2pq.nl 2647f44fdfd10737c7f66ed23a9bae52222d1f2bc6625787b0c5180854f483c4 nl opt=-1100.0
+pooling_foulds2stp https://www.minlplib.org/nl/pooling_foulds2stp.nl 1a0aa4596ff5c28f1848c69be7f98a1001b16054b64720ba55f7fa5fd5baa216 nl opt=-1100.0
+pooling_foulds2tp https://www.minlplib.org/nl/pooling_foulds2tp.nl 4940815b40e51a22af5ac50b604b07e1bb2ad98b751c4adbb6f9458e2658de8e nl opt=-1100.0
+pooling_foulds3pq https://www.minlplib.org/nl/pooling_foulds3pq.nl d2b30f395f1c992630aab8960841210feec8a4bdd635e48f0edcd5b31d688e5a nl opt=-8.0
+pooling_foulds3stp https://www.minlplib.org/nl/pooling_foulds3stp.nl c11a62552b5cb9e98c0089d6039da577c6afd6684720ef9d2a695dfd1a71f375 nl opt=-8.0
+pooling_foulds3tp https://www.minlplib.org/nl/pooling_foulds3tp.nl 83860a491b51d8d54d4805ea2e0a2b34aeed5a30b62b3cd5c30c5ce082b685b6 nl opt=-8.0
+pooling_foulds4pq https://www.minlplib.org/nl/pooling_foulds4pq.nl d123f26387efc7855080afa6f5a22178d68becabc62f23683ca489fab9b673fe nl opt=-8.0
+pooling_foulds4stp https://www.minlplib.org/nl/pooling_foulds4stp.nl bd27e044f4c59a6576310f2dbff48e6c18309106dfe9ba332b8885adb110331d nl opt=-8.0
+pooling_foulds4tp https://www.minlplib.org/nl/pooling_foulds4tp.nl aedec0a11c3738c26005b4673a03e8a920dbf08acb7ae639126658114083be13 nl opt=-8.0
+pooling_foulds5pq https://www.minlplib.org/nl/pooling_foulds5pq.nl ab6b73d8a82eb39737668b7ddf36f49f07c6b06a58c40f17ba750900de848d41 nl opt=-8.0
+pooling_foulds5stp https://www.minlplib.org/nl/pooling_foulds5stp.nl 3f35f046c5fd93f31bdd71ded3f2e1e2be94df97cfde17fec2fcb6f71499a128 nl opt=-8.0
+pooling_foulds5tp https://www.minlplib.org/nl/pooling_foulds5tp.nl 1e709441fd80ca3cdd8a4b02114e713c3a4910153140dc2134f47e1ada894ca5 nl opt=-8.0
+pooling_haverly1pq https://www.minlplib.org/nl/pooling_haverly1pq.nl 41e2f5e83d2b1493871325b6d70d5985626b29122d05ab88a0cb00085ca6cb6f nl opt=-400.0
+pooling_haverly1stp https://www.minlplib.org/nl/pooling_haverly1stp.nl e8e65710712ff2ea15e36334a221d068e275fd5331d6c5af6f715ebe73491d84 nl opt=-400.0
+pooling_haverly1tp https://www.minlplib.org/nl/pooling_haverly1tp.nl f1f5cf009ae4b3767e4d060c83b508240b0e6b188d57cf2150187f0d8f53ae9e nl opt=-400.0
+pooling_haverly2pq https://www.minlplib.org/nl/pooling_haverly2pq.nl 2fc74533487a82a8434199e23ae0e4e08ea15518ac87c4bb81304d44e72b36d9 nl opt=-600.0
+pooling_haverly2stp https://www.minlplib.org/nl/pooling_haverly2stp.nl 6a15f1652dae5f3366b759cdb7db3fa8042b8cc819433c46f88da2de4d35400a nl opt=-600.0
+pooling_haverly2tp https://www.minlplib.org/nl/pooling_haverly2tp.nl be6f7ba4ed7132abb02ec088b31f6ad418f9977c8ba4cfee68156152ebb04730 nl opt=-600.0
+pooling_haverly3pq https://www.minlplib.org/nl/pooling_haverly3pq.nl f8863199f2e8188489242e90250ef298b6245c34906a855702823063c0aef97f nl opt=-750.0
+pooling_haverly3stp https://www.minlplib.org/nl/pooling_haverly3stp.nl ac6de53f300c2bd917787a675d7ae8d23c4da0152fe00923f3a71bd51175ed10 nl opt=-750.0
+pooling_haverly3tp https://www.minlplib.org/nl/pooling_haverly3tp.nl ddaf9ab44c16ff37f67f2ceb32ff4c29fd25bac86a9fd64ab876bca46ba900fa nl opt=-750.0
+pooling_rt2pq https://www.minlplib.org/nl/pooling_rt2pq.nl 181c7d354932012a26f9a8b08813721bfb5a63f6dd75a914119107ee9820befc nl opt=-4391.825893
+pooling_rt2stp https://www.minlplib.org/nl/pooling_rt2stp.nl 52629dc8f7fe8efb3d09770067db2c903b7f998a99b160beb32a65d7a361f599 nl opt=-4391.825893
+pooling_rt2tp https://www.minlplib.org/nl/pooling_rt2tp.nl 2e16eeb1dfdfd7f2fe9450170163a436fe42a5d241e18cbf5ff4fb9fe2f49b00 nl opt=-4391.825893
 pooling_sppa0pq https://www.minlplib.org/nl/pooling_sppa0pq.nl 6e72ebd37a55883fd92d935c9f3c6064549c525d79dd341b202fe0c4870064b8 nl
 pooling_sppa0stp https://www.minlplib.org/nl/pooling_sppa0stp.nl c4b74e29c220ca77101bac21d6b47ae66f3387dd8da5384b9f0d0bbd1c5f6ee9 nl
 pooling_sppa0tp https://www.minlplib.org/nl/pooling_sppa0tp.nl 5d43cc125aeaabfa682e0cd73faaacab493e83872066d1be925cc72a3f42c6b3 nl
 pooling_sppa5pq https://www.minlplib.org/nl/pooling_sppa5pq.nl 5bc09df0df96db8b4aad326ba073c86beaab8892ebefadcd9f792bc3b55c16a2 nl
 pooling_sppa5stp https://www.minlplib.org/nl/pooling_sppa5stp.nl 9f299eb2017e36844e17dabb6f0325f44871fcde381b194e3dc1d055ddbf4d7d nl
 pooling_sppa5tp https://www.minlplib.org/nl/pooling_sppa5tp.nl 0ac9c49a31de90b5468036b8b542d2b60bfe9406cb8e6f71928030502038f84d nl
-pooling_sppa9pq https://www.minlplib.org/nl/pooling_sppa9pq.nl 36804de936dedcbe457bc3b18036225c244ad8eb832aed8a40ce8498a679fcdc nl
+pooling_sppa9pq https://www.minlplib.org/nl/pooling_sppa9pq.nl 36804de936dedcbe457bc3b18036225c244ad8eb832aed8a40ce8498a679fcdc nl opt=-21933.994
 pooling_sppa9stp https://www.minlplib.org/nl/pooling_sppa9stp.nl 4b213bb31df8befc8b1f92cb59135c9e5b6b4eaa57fda7262613714b86894d7e nl
-pooling_sppa9tp https://www.minlplib.org/nl/pooling_sppa9tp.nl 70fc61e959a0778089b866f8665d440006764b443f7ab517c922177af8ab5ee3 nl
+pooling_sppa9tp https://www.minlplib.org/nl/pooling_sppa9tp.nl 70fc61e959a0778089b866f8665d440006764b443f7ab517c922177af8ab5ee3 nl opt=-21933.994
 pooling_sppb0pq https://www.minlplib.org/nl/pooling_sppb0pq.nl dbf6425c9e9ff9b9ba006ce95354eee7cf968efcf5c2f53c19ff6d011a6f9779 nl
 pooling_sppb0stp https://www.minlplib.org/nl/pooling_sppb0stp.nl 8d88545f24b59b9efef451b7a361e026688240327e39374762cfdc0606489710 nl
 pooling_sppb0tp https://www.minlplib.org/nl/pooling_sppb0tp.nl 5d6aa021e17d7c1c4652b5b71118cbaa83699df1f8130a917858fa6855812068 nl
@@ -1036,7 +1036,7 @@ portfol_shortfall050_68 https://www.minlplib.org/nl/portfol_shortfall050_68.nl f
 portfol_shortfall100_04 https://www.minlplib.org/nl/portfol_shortfall100_04.nl 506ef1c2771c845899fc93bfffa48859115d2e3333c856aa9d78c652ce626867 nl
 portfol_shortfall200_05 https://www.minlplib.org/nl/portfol_shortfall200_05.nl 859e21d2c6f8bdbf9577cfb6188f9563fcf4acb7ea336ea5fe455c027b6dcf65 nl
 powerflow0009p https://www.minlplib.org/nl/powerflow0009p.nl 7b54bb0bdf7186620d9afa6eb1feb6b3f8ddfac998c3ae20d1ee682a78ee38dd nl
-powerflow0009r https://www.minlplib.org/nl/powerflow0009r.nl 9fdc881dc577af66d2edb3de8ddb63d8ee40843c4370db7ea5de37773a1437bd nl
+powerflow0009r https://www.minlplib.org/nl/powerflow0009r.nl 9fdc881dc577af66d2edb3de8ddb63d8ee40843c4370db7ea5de37773a1437bd nl opt=5296.686204
 powerflow0014p https://www.minlplib.org/nl/powerflow0014p.nl c9dd8b69101738207ff10e5bdfb72776ea19868eeb586e93d9ee273578a424f0 nl
 powerflow0014r https://www.minlplib.org/nl/powerflow0014r.nl 963e2d06df814ba88b036a41e0cdccc6c68b4e0727cff62c2bbdd2263b555f50 nl
 powerflow0030p https://www.minlplib.org/nl/powerflow0030p.nl a34d07ace208a0487ed20064e7757121dd22cf70c9cc8eaf84fa75f5e845fa4f nl
@@ -1057,21 +1057,21 @@ pricing050 https://www.minlplib.org/nl/pricing050.nl 29935c9ebfea20b7110a3f54a61
 primary https://www.minlplib.org/nl/primary.nl a0259523b2409b775e6f1e979417f6a5c2aafc27b2d2c98e523106e9fa29b241 nl
 prob02 https://www.minlplib.org/nl/prob02.nl afe0a323e5d23e016888995b5fb18fec27a95fd1260cdcd4d57d23b4fc455d74 nl
 prob03 https://www.minlplib.org/nl/prob03.nl 17d4e311662e3fdd09ec3a6d2ef80f0a50f28d8570dabe5bfe61a6cd34eab202 nl
-prob06 https://www.minlplib.org/nl/prob06.nl f5c24046a79776eef22b05473175670aeb91224b18e7235b0f02726cce7f4d84 nl
-prob07 https://www.minlplib.org/nl/prob07.nl d95ecd747a111a17d1b94220c205f39e282c9960a043adb1f994a42d9ce388f3 nl
-prob09 https://www.minlplib.org/nl/prob09.nl 09d5695acd2c955b709568012674126462d9a4e4dd593e3dae1f3ab1d1a5c07c nl
+prob06 https://www.minlplib.org/nl/prob06.nl f5c24046a79776eef22b05473175670aeb91224b18e7235b0f02726cce7f4d84 nl opt=1.177124344
+prob07 https://www.minlplib.org/nl/prob07.nl d95ecd747a111a17d1b94220c205f39e282c9960a043adb1f994a42d9ce388f3 nl opt=154990.2294
+prob09 https://www.minlplib.org/nl/prob09.nl 09d5695acd2c955b709568012674126462d9a4e4dd593e3dae1f3ab1d1a5c07c nl opt=-1.002562255e-13
 prob10 https://www.minlplib.org/nl/prob10.nl cae5ea7eb5e73fe963d1abb93b387104a133aad456e6257066281ac4bf980ec3 nl
-process https://www.minlplib.org/nl/process.nl 26155bb6e5c4176bfbc24532f24030e883df9cac168be0f720e6897957ccf006 nl
+process https://www.minlplib.org/nl/process.nl 26155bb6e5c4176bfbc24532f24030e883df9cac168be0f720e6897957ccf006 nl opt=-1161.336602
 procsel https://www.minlplib.org/nl/procsel.nl ea324db97f86c2c8e214fcbf24741bad58fa8bba6e8dc8339b8fddfdd0a85c22 nl
 procurement1large https://www.minlplib.org/nl/procurement1large.nl 7e04c64f10edc26c210f739fa584a5b575b6a111af76f8eb4ffe4b36268f2a9b nl
 procurement1mot https://www.minlplib.org/nl/procurement1mot.nl 2c10761cdcdf4ad89458f1713d3dab2ac2d03adc93ca96ac704f8d732726a270 nl
 procurement2mot https://www.minlplib.org/nl/procurement2mot.nl a8d8f5ca13797fbc278a25984b588303c1d3e966669c8eb5734e936439c52437 nl
 product https://www.minlplib.org/nl/product.nl 735b0c725cee11dbeb63f207b58ddd65c8c1088217349084b84dc1f700887ed3 nl
 product2 https://www.minlplib.org/nl/product2.nl e225c8488749e4ad373d14e6d1e2f6ce09cf43580e53d027a263d7b237b92872 nl
-prolog https://www.minlplib.org/nl/prolog.nl c3a720c2d2e4dd19bc15a6404746bb5f220ed49775ae0ba8350a60251e0d376b nl
+prolog https://www.minlplib.org/nl/prolog.nl c3a720c2d2e4dd19bc15a6404746bb5f220ed49775ae0ba8350a60251e0d376b nl opt=-0.0
 qap https://www.minlplib.org/nl/qap.nl 196dafe42474ac07aa5bb3586866567e5b61932e2f8675bc6dfee88f1c0a8839 nl
 qapw https://www.minlplib.org/nl/qapw.nl 8cfeb3a7107bb6367892690b6b268840af6db021d1068906b8eb3d66e56536a8 nl
-qp3 https://www.minlplib.org/nl/qp3.nl 0a3354e65e77e1b4a8a83dabbac4d2f88945f87f7766e46b159820ead75cb4a4 nl
+qp3 https://www.minlplib.org/nl/qp3.nl 0a3354e65e77e1b4a8a83dabbac4d2f88945f87f7766e46b159820ead75cb4a4 nl opt=0.0008093150504
 qspp_0_10_0_1_10_1 https://www.minlplib.org/nl/qspp_0_10_0_1_10_1.nl 49e433084c5e1d242435a62a014f33661a45ca40736b9ae3d5afb70158cb0d8d nl
 qspp_0_11_0_1_10_1 https://www.minlplib.org/nl/qspp_0_11_0_1_10_1.nl b7b3e32afd6d0a3c21df4d0a6a134e58108548f7627f1b7d4ca09fc76e93d472 nl
 qspp_0_12_0_1_10_1 https://www.minlplib.org/nl/qspp_0_12_0_1_10_1.nl 67e7f0f93d6e7b3fdbcbb229f47403030255781bf9e2e1fa5286ce94c9aa574e nl
@@ -1080,9 +1080,9 @@ qspp_0_14_0_1_10_1 https://www.minlplib.org/nl/qspp_0_14_0_1_10_1.nl 4a28883513a
 qspp_0_15_0_1_10_1 https://www.minlplib.org/nl/qspp_0_15_0_1_10_1.nl 520d453b07df8e25c1db43c6436f00648e0d2b8fb99237661666cc088912bae7 nl
 radar-2000-10-a-6_lat_7 https://www.minlplib.org/nl/radar-2000-10-a-6_lat_7.nl baf7342628b132ec468b3f5a1e404b41f434d104980d8ee27f2fcc3ab7bf6650 nl
 radar-3000-10-a-8_lat_7 https://www.minlplib.org/nl/radar-3000-10-a-8_lat_7.nl 12b9c11abb3bb8cb60471017cd9e97e2240be6bf4ad405c66a835433bd8230e3 nl
-ramsey https://www.minlplib.org/nl/ramsey.nl b97895263991076fdeecfa32cc909da41ed501128ad76abf9432ae13c0ae21e8 nl
+ramsey https://www.minlplib.org/nl/ramsey.nl b97895263991076fdeecfa32cc909da41ed501128ad76abf9432ae13c0ae21e8 nl opt=-2.487468639
 ravempb https://www.minlplib.org/nl/ravempb.nl ff014bd2aa4b95b398a8bd468dc2a7080c9bd441c1d13688b4d0550232c53103 nl
-rbrock https://www.minlplib.org/nl/rbrock.nl 72c91ae4441d7e685fb077a5104fe658e35fd0980599886b2884560ad6c9ad23 nl
+rbrock https://www.minlplib.org/nl/rbrock.nl 72c91ae4441d7e685fb077a5104fe658e35fd0980599886b2884560ad6c9ad23 nl opt=2.045321084e-23
 ringpack_10_1 https://www.minlplib.org/nl/ringpack_10_1.nl b2bb1585c7f678f3512ca761fd653bf5dc2aa6de54da64275540af61968ce8ad nl
 ringpack_10_2 https://www.minlplib.org/nl/ringpack_10_2.nl f5590d8f4bbee35b2f466ec52e675171e6ef5be11f6dd8f822af52508b756ba4 nl
 ringpack_20_1 https://www.minlplib.org/nl/ringpack_20_1.nl 50ccb515c42823739dc8de70f3b506d535a383037094ff6f8d607142d6658817 nl
@@ -1309,105 +1309,105 @@ sssd25-04 https://www.minlplib.org/nl/sssd25-04.nl 485faa1a09c1f202dc7bcb6569e03
 sssd25-04persp https://www.minlplib.org/nl/sssd25-04persp.nl 525dc7510b0da9e7ed62fb53bd96ba79a5efba6a19dbf1db64beee68f8b37abe nl
 sssd25-08 https://www.minlplib.org/nl/sssd25-08.nl 8294014b3c73ea72b6852e4960bf3e45f3f9b480e3a7f04056d7f26b401ab41b nl
 sssd25-08persp https://www.minlplib.org/nl/sssd25-08persp.nl c8b328bdac6711f3efbe649a4dbd85a273ed04e9c95e786bf382975dd2502bbc nl
-st_bpaf1a https://www.minlplib.org/nl/st_bpaf1a.nl cfd916361bdec317c3203587b1a43a21a0333a3ba4da8f2243f8bc2c62f21987 nl
-st_bpaf1b https://www.minlplib.org/nl/st_bpaf1b.nl 06adaae5dd08d3050101933294c1b19e6408df1c3f87017c914b3e5f8300a5a5 nl
-st_bpk1 https://www.minlplib.org/nl/st_bpk1.nl 412990c403d160fec8a0e637643a16563af93cd4b69520d5cf2c0fb77954be53 nl
-st_bpv1 https://www.minlplib.org/nl/st_bpv1.nl 5b8f92ba84468befc02ab58165c08cd48bc40324d252434aa9bccc5b4324a7f2 nl
-st_bpv2 https://www.minlplib.org/nl/st_bpv2.nl df485a6b544debc37aac947b22b0089152fd0b38acec632013c99c690f254aed nl
-st_bsj2 https://www.minlplib.org/nl/st_bsj2.nl 6c02f08b043a77beb454508f6a578a362b05f322399852d75c287ba1e771c6b0 nl
-st_bsj3 https://www.minlplib.org/nl/st_bsj3.nl ba48c108cc3cc6587064fc66515f46d663d35dae88c003ae7dbbd2d2a734b3aa nl
-st_bsj4 https://www.minlplib.org/nl/st_bsj4.nl 6e78d69612ac6023864481659e7ec0c25216af51aae2d4d45d98c6cafc6855f1 nl
-st_e01 https://www.minlplib.org/nl/st_e01.nl 94d58c047bcf376a0710375fcdea852c5e06aa0d45fafffdb4eb235bac4c72e9 nl
-st_e02 https://www.minlplib.org/nl/st_e02.nl ce40d7efd80bc4420fe5e311fdb0a7aeaa87e1b0e50b675aef2c2123d3ffc32d nl
-st_e03 https://www.minlplib.org/nl/st_e03.nl b50e0b0e363c701d5ca2d32a638180dea98bd444f7c7bab719eb8476c26e60ac nl
-st_e04 https://www.minlplib.org/nl/st_e04.nl 03576c29a6ee14c7a02e5a74da946451e2469170b6486b90789dcb97d2b40583 nl
-st_e05 https://www.minlplib.org/nl/st_e05.nl f874dd1e40df6dc964f9f34ec50d73bbe7cfff05f14eb1db640e44c595ff5057 nl
-st_e06 https://www.minlplib.org/nl/st_e06.nl 3779906fd4a717526d3245e063d203f9a69fbef15baa9a3fee366d1ab66cef78 nl
-st_e07 https://www.minlplib.org/nl/st_e07.nl fde7f61ffc76ce6674efb14b2b7ac69cf8e3ba6c47402e7d2193dce1730b49f4 nl
-st_e08 https://www.minlplib.org/nl/st_e08.nl c52012af3f20d70a65ad9aa8df0304dbef4eaea9d02282f70553e637b88fc6bf nl
-st_e09 https://www.minlplib.org/nl/st_e09.nl 9c2ba8cfd7eee8272153a6c99773e5cbd32da47b54494e5596688c7ae6ff2907 nl
-st_e11 https://www.minlplib.org/nl/st_e11.nl dc9af58c04641b3edadcf5c806ea6a775346f74e6a4d8ce2430e715ba36ea7ab nl
-st_e12 https://www.minlplib.org/nl/st_e12.nl f9b990618fd630a4c068660cee3720fc050142d2028114c61030a736b06d7d9f nl
+st_bpaf1a https://www.minlplib.org/nl/st_bpaf1a.nl cfd916361bdec317c3203587b1a43a21a0333a3ba4da8f2243f8bc2c62f21987 nl opt=-45.37971014
+st_bpaf1b https://www.minlplib.org/nl/st_bpaf1b.nl 06adaae5dd08d3050101933294c1b19e6408df1c3f87017c914b3e5f8300a5a5 nl opt=-42.9625576
+st_bpk1 https://www.minlplib.org/nl/st_bpk1.nl 412990c403d160fec8a0e637643a16563af93cd4b69520d5cf2c0fb77954be53 nl opt=-13.0
+st_bpv1 https://www.minlplib.org/nl/st_bpv1.nl 5b8f92ba84468befc02ab58165c08cd48bc40324d252434aa9bccc5b4324a7f2 nl opt=10.0
+st_bpv2 https://www.minlplib.org/nl/st_bpv2.nl df485a6b544debc37aac947b22b0089152fd0b38acec632013c99c690f254aed nl opt=-8.0
+st_bsj2 https://www.minlplib.org/nl/st_bsj2.nl 6c02f08b043a77beb454508f6a578a362b05f322399852d75c287ba1e771c6b0 nl opt=1.0
+st_bsj3 https://www.minlplib.org/nl/st_bsj3.nl ba48c108cc3cc6587064fc66515f46d663d35dae88c003ae7dbbd2d2a734b3aa nl opt=-86768.55
+st_bsj4 https://www.minlplib.org/nl/st_bsj4.nl 6e78d69612ac6023864481659e7ec0c25216af51aae2d4d45d98c6cafc6855f1 nl opt=-70262.05
+st_e01 https://www.minlplib.org/nl/st_e01.nl 94d58c047bcf376a0710375fcdea852c5e06aa0d45fafffdb4eb235bac4c72e9 nl opt=-6.666666667
+st_e02 https://www.minlplib.org/nl/st_e02.nl ce40d7efd80bc4420fe5e311fdb0a7aeaa87e1b0e50b675aef2c2123d3ffc32d nl opt=201.1593341
+st_e03 https://www.minlplib.org/nl/st_e03.nl b50e0b0e363c701d5ca2d32a638180dea98bd444f7c7bab719eb8476c26e60ac nl opt=-1161.336602
+st_e04 https://www.minlplib.org/nl/st_e04.nl 03576c29a6ee14c7a02e5a74da946451e2469170b6486b90789dcb97d2b40583 nl opt=5194.866244
+st_e05 https://www.minlplib.org/nl/st_e05.nl f874dd1e40df6dc964f9f34ec50d73bbe7cfff05f14eb1db640e44c595ff5057 nl opt=7049.249272
+st_e06 https://www.minlplib.org/nl/st_e06.nl 3779906fd4a717526d3245e063d203f9a69fbef15baa9a3fee366d1ab66cef78 nl opt=0.0
+st_e07 https://www.minlplib.org/nl/st_e07.nl fde7f61ffc76ce6674efb14b2b7ac69cf8e3ba6c47402e7d2193dce1730b49f4 nl opt=-400.0
+st_e08 https://www.minlplib.org/nl/st_e08.nl c52012af3f20d70a65ad9aa8df0304dbef4eaea9d02282f70553e637b88fc6bf nl opt=0.7417819582
+st_e09 https://www.minlplib.org/nl/st_e09.nl 9c2ba8cfd7eee8272153a6c99773e5cbd32da47b54494e5596688c7ae6ff2907 nl opt=-0.5000000001
+st_e11 https://www.minlplib.org/nl/st_e11.nl dc9af58c04641b3edadcf5c806ea6a775346f74e6a4d8ce2430e715ba36ea7ab nl opt=189.3116297
+st_e12 https://www.minlplib.org/nl/st_e12.nl f9b990618fd630a4c068660cee3720fc050142d2028114c61030a736b06d7d9f nl opt=-4.514201651
 st_e13 https://www.minlplib.org/nl/st_e13.nl f568f2bec83e905a8741c518e3f350c65bbd4ae2b96643514b50458ce3eb7559 nl
 st_e14 https://www.minlplib.org/nl/st_e14.nl 929605ed916a0d3f53c74c5f0eb515a0f4fdd91eebeccfc5a7e8921a6bfe197f nl
 st_e15 https://www.minlplib.org/nl/st_e15.nl b20e6b51b67625e5027685c870c125fd325441358308b604226afe876cf094b2 nl
-st_e16 https://www.minlplib.org/nl/st_e16.nl 835ed547273fa549b3e0e86e84b0ceca637f80c2484780903f59c36aeb5fe1c6 nl
-st_e18 https://www.minlplib.org/nl/st_e18.nl f2309e6d50de3f2a1107174dc2fc33fdd123beb76187cf7dbc9c8ac1d9d49b74 nl
-st_e19 https://www.minlplib.org/nl/st_e19.nl 9a7e57ff8d47d54345cafe840406c910c239614904b1c9e74c9012b148c09ba2 nl
-st_e21 https://www.minlplib.org/nl/st_e21.nl 08be933f243e95d41b036c470b7362a2ec172497a608d192666552d24da2e41b nl
-st_e22 https://www.minlplib.org/nl/st_e22.nl b18f34b7b05f0b8ac9ec17597462b8b510a72996fe1640ed3b5c306ea0716fa4 nl
-st_e23 https://www.minlplib.org/nl/st_e23.nl d2549d878ae9d0aaba790ff6e4d2b92cabcbedea8e254fd3c6e6615d45fadc40 nl
-st_e24 https://www.minlplib.org/nl/st_e24.nl 85ef8d96854696850bf3b3f40c28732ba010f420522134e409a6fb60c6625543 nl
-st_e25 https://www.minlplib.org/nl/st_e25.nl fc4651a3a0f21e25f219c2d732e5b0fce15583cdb7fd9747a879d19c9ae93beb nl
-st_e26 https://www.minlplib.org/nl/st_e26.nl e7d18becb98897eab56cb81fe1633f281f20a23ad32d958d17caad3f96b6fa63 nl
+st_e16 https://www.minlplib.org/nl/st_e16.nl 835ed547273fa549b3e0e86e84b0ceca637f80c2484780903f59c36aeb5fe1c6 nl opt=12292.46728
+st_e18 https://www.minlplib.org/nl/st_e18.nl f2309e6d50de3f2a1107174dc2fc33fdd123beb76187cf7dbc9c8ac1d9d49b74 nl opt=-2.828427125
+st_e19 https://www.minlplib.org/nl/st_e19.nl 9a7e57ff8d47d54345cafe840406c910c239614904b1c9e74c9012b148c09ba2 nl opt=-118.7048598
+st_e21 https://www.minlplib.org/nl/st_e21.nl 08be933f243e95d41b036c470b7362a2ec172497a608d192666552d24da2e41b nl opt=-13.40190356
+st_e22 https://www.minlplib.org/nl/st_e22.nl b18f34b7b05f0b8ac9ec17597462b8b510a72996fe1640ed3b5c306ea0716fa4 nl opt=-85.0
+st_e23 https://www.minlplib.org/nl/st_e23.nl d2549d878ae9d0aaba790ff6e4d2b92cabcbedea8e254fd3c6e6615d45fadc40 nl opt=-1.083333333
+st_e24 https://www.minlplib.org/nl/st_e24.nl 85ef8d96854696850bf3b3f40c28732ba010f420522134e409a6fb60c6625543 nl opt=2.999999999
+st_e25 https://www.minlplib.org/nl/st_e25.nl fc4651a3a0f21e25f219c2d732e5b0fce15583cdb7fd9747a879d19c9ae93beb nl opt=0.8901935907
+st_e26 https://www.minlplib.org/nl/st_e26.nl e7d18becb98897eab56cb81fe1633f281f20a23ad32d958d17caad3f96b6fa63 nl opt=-185.7792
 st_e27 https://www.minlplib.org/nl/st_e27.nl 972bb48c3c38c498fe8bc62d813d0333e3330fa9cda94588ea49ef15a1ed78ed nl
-st_e28 https://www.minlplib.org/nl/st_e28.nl b32481880807469f5f5d27ba9693c15e747e0c78f57b9796b1c7e9a57f2f9ba5 nl
+st_e28 https://www.minlplib.org/nl/st_e28.nl b32481880807469f5f5d27ba9693c15e747e0c78f57b9796b1c7e9a57f2f9ba5 nl opt=-30665.53867
 st_e29 https://www.minlplib.org/nl/st_e29.nl 9c37174d1acb467ba48ee59bca8ef36bbdf74cf87e168a0f042c4957d650dbf6 nl
-st_e30 https://www.minlplib.org/nl/st_e30.nl 3942036c3c6fa2fbc0e166dee889b580997e209f0de5bc5ac0b42ec4e979c60e nl
+st_e30 https://www.minlplib.org/nl/st_e30.nl 3942036c3c6fa2fbc0e166dee889b580997e209f0de5bc5ac0b42ec4e979c60e nl opt=-1.58113883
 st_e31 https://www.minlplib.org/nl/st_e31.nl 19f79098cde972d8c4d486f783e56fa2479edbc1db6c30cd471fe7a5fdb1b542 nl
 st_e32 https://www.minlplib.org/nl/st_e32.nl 137942f569992b6f6f90ccff867a85ea844f78c2137dd391d68cd07d3304e57e nl
-st_e33 https://www.minlplib.org/nl/st_e33.nl d49a03bc24d718770204ce2365e143d25c28f35122224d6100b1a4f250649ef8 nl
-st_e34 https://www.minlplib.org/nl/st_e34.nl 412f6a73cc77367d04a6633ed22866940117219c9e0c70938531fd7546c219db nl
+st_e33 https://www.minlplib.org/nl/st_e33.nl d49a03bc24d718770204ce2365e143d25c28f35122224d6100b1a4f250649ef8 nl opt=-400.0
+st_e34 https://www.minlplib.org/nl/st_e34.nl 412f6a73cc77367d04a6633ed22866940117219c9e0c70938531fd7546c219db nl opt=0.01561952524
 st_e35 https://www.minlplib.org/nl/st_e35.nl 559a32837d6b261da36c89be91ebf2a8ce96b7621d6d0e4aa33a3468effa6da1 nl
 st_e36 https://www.minlplib.org/nl/st_e36.nl 60a0e51accfa31649677805c4e457a34e75215525e80db1e17579bae5463fd2f nl
 st_e37 https://www.minlplib.org/nl/st_e37.nl 45782e866de17cabf59cbc34c673c64b8ca8801dfb5d21c765ce76bdb584f4ef nl
 st_e38 https://www.minlplib.org/nl/st_e38.nl 00f7afa610b4fa91d715b5d56a93dbb955fe142fc24e75e04450877587f3c136 nl
 st_e40 https://www.minlplib.org/nl/st_e40.nl 15ae7171f84c5e5b6e1a20db7c3b51e7e8c501f3e21857f2a6eba23b96318f01 nl
-st_e41 https://www.minlplib.org/nl/st_e41.nl 3fc77183a41f71bb3de6bf8d28b8d8347fded46cb99f89544390f51f236accf2 nl
-st_e42 https://www.minlplib.org/nl/st_e42.nl 4150beefe80185d3fe4af7c2b2f1ee9ed31cf6130c9b213721dc578a6971617a nl
-st_fp7a https://www.minlplib.org/nl/st_fp7a.nl 696da4e89e398a10ebb9fb37336fedfa45265e77b83dbe8b136a1b931bedb74d nl
-st_fp7b https://www.minlplib.org/nl/st_fp7b.nl b20773a7919d38e2853e14eef99b84e44b314deddecf5acae8d9f3d160726fac nl
-st_fp7c https://www.minlplib.org/nl/st_fp7c.nl dc2e67e184fe56771167aa704335baddbc36cd49998d4cb9ebc47b04bf029ab2 nl
-st_fp7d https://www.minlplib.org/nl/st_fp7d.nl 2c84bdc74aad8b2f1795c9e92efb482c120e91fa99db745f70167ec02f321b8e nl
-st_fp7e https://www.minlplib.org/nl/st_fp7e.nl 2ba3857d521ccf48be4023f2a7510c14351c47cc097b5ddac8909cbc1668b2f0 nl
-st_fp8 https://www.minlplib.org/nl/st_fp8.nl 0596935939be8e55dbc96cbe6aae77cbc288ff8581e930342af70adec57fae38 nl
-st_glmp_fp1 https://www.minlplib.org/nl/st_glmp_fp1.nl 26ed085226fc902d2965dac285031c0e2646b9e6601f79b74a4b2922ffd1334a nl
-st_glmp_fp2 https://www.minlplib.org/nl/st_glmp_fp2.nl 5bafd2ad466d86a158336464055004518f67f0981d0ba48c17dd577ba40f79e2 nl
-st_glmp_fp3 https://www.minlplib.org/nl/st_glmp_fp3.nl 446fee2020d57757b41ae9da36fc729b3dfee769b6d5462d379b65a4ebcb2dbc nl
-st_glmp_kk90 https://www.minlplib.org/nl/st_glmp_kk90.nl a9d38ab4efc3986db0b3a161fee9dd2efc8b9436578170f9408bfeba74c1d36c nl
-st_glmp_kk92 https://www.minlplib.org/nl/st_glmp_kk92.nl 9c09e1a550e0767915381812a80620a16cb4d79a52fae262b62dfc98a3530c14 nl
-st_glmp_kky https://www.minlplib.org/nl/st_glmp_kky.nl 426398ad60af0334fec2ab0404dee490c1a1f5f9453c130671ed1307b7f49278 nl
-st_glmp_ss1 https://www.minlplib.org/nl/st_glmp_ss1.nl aaaf34d928feb0ab2d304daa7adbac09093f63429ee990ee07ce6e5b44d2cb9c nl
-st_glmp_ss2 https://www.minlplib.org/nl/st_glmp_ss2.nl 2fab825b00b5df50cef6122b244ad8b3be6ad62e9a3e6f067750a157db53a686 nl
-st_ht https://www.minlplib.org/nl/st_ht.nl 5a24c4324b86194934d1fe60553edcde3653b273279aa53ae8ee2bb6281b7948 nl
-st_iqpbk1 https://www.minlplib.org/nl/st_iqpbk1.nl 54c6a9ec22ebe15e80bc69f8bd422bb244d0b2a75e1cd562d38671655de98fd3 nl
-st_iqpbk2 https://www.minlplib.org/nl/st_iqpbk2.nl d2f23d36f8f7ffc1c42a077a5808911cf52ccb8a6c1b272ef9824db7f4d25968 nl
-st_jcbpaf2 https://www.minlplib.org/nl/st_jcbpaf2.nl 5ea55058bf6a18e21e9b112dba4c0cc7b875860cadeece32ab7d0fade307ec02 nl
-st_m1 https://www.minlplib.org/nl/st_m1.nl ac518080c36f969a1eb704ddff19e7b134102e5a7c00f424a9466148afa14f3d nl
-st_m2 https://www.minlplib.org/nl/st_m2.nl 2213852b72f8e834db5ca58784e26f7bf9bbf2b78c803389940e4f36942a2c80 nl
+st_e41 https://www.minlplib.org/nl/st_e41.nl 3fc77183a41f71bb3de6bf8d28b8d8347fded46cb99f89544390f51f236accf2 nl opt=641.8235623
+st_e42 https://www.minlplib.org/nl/st_e42.nl 4150beefe80185d3fe4af7c2b2f1ee9ed31cf6130c9b213721dc578a6971617a nl opt=18.7842
+st_fp7a https://www.minlplib.org/nl/st_fp7a.nl 696da4e89e398a10ebb9fb37336fedfa45265e77b83dbe8b136a1b931bedb74d nl opt=-354.7506124
+st_fp7b https://www.minlplib.org/nl/st_fp7b.nl b20773a7919d38e2853e14eef99b84e44b314deddecf5acae8d9f3d160726fac nl opt=-634.7506124
+st_fp7c https://www.minlplib.org/nl/st_fp7c.nl dc2e67e184fe56771167aa704335baddbc36cd49998d4cb9ebc47b04bf029ab2 nl opt=-8695.012248
+st_fp7d https://www.minlplib.org/nl/st_fp7d.nl 2c84bdc74aad8b2f1795c9e92efb482c120e91fa99db745f70167ec02f321b8e nl opt=-114.7506124
+st_fp7e https://www.minlplib.org/nl/st_fp7e.nl 2ba3857d521ccf48be4023f2a7510c14351c47cc097b5ddac8909cbc1668b2f0 nl opt=-3730.410134
+st_fp8 https://www.minlplib.org/nl/st_fp8.nl 0596935939be8e55dbc96cbe6aae77cbc288ff8581e930342af70adec57fae38 nl opt=15639.0
+st_glmp_fp1 https://www.minlplib.org/nl/st_glmp_fp1.nl 26ed085226fc902d2965dac285031c0e2646b9e6601f79b74a4b2922ffd1334a nl opt=10.0
+st_glmp_fp2 https://www.minlplib.org/nl/st_glmp_fp2.nl 5bafd2ad466d86a158336464055004518f67f0981d0ba48c17dd577ba40f79e2 nl opt=7.344545418
+st_glmp_fp3 https://www.minlplib.org/nl/st_glmp_fp3.nl 446fee2020d57757b41ae9da36fc729b3dfee769b6d5462d379b65a4ebcb2dbc nl opt=-12.0
+st_glmp_kk90 https://www.minlplib.org/nl/st_glmp_kk90.nl a9d38ab4efc3986db0b3a161fee9dd2efc8b9436578170f9408bfeba74c1d36c nl opt=3.0
+st_glmp_kk92 https://www.minlplib.org/nl/st_glmp_kk92.nl 9c09e1a550e0767915381812a80620a16cb4d79a52fae262b62dfc98a3530c14 nl opt=-12.0
+st_glmp_kky https://www.minlplib.org/nl/st_glmp_kky.nl 426398ad60af0334fec2ab0404dee490c1a1f5f9453c130671ed1307b7f49278 nl opt=-2.5
+st_glmp_ss1 https://www.minlplib.org/nl/st_glmp_ss1.nl aaaf34d928feb0ab2d304daa7adbac09093f63429ee990ee07ce6e5b44d2cb9c nl opt=-24.57142857
+st_glmp_ss2 https://www.minlplib.org/nl/st_glmp_ss2.nl 2fab825b00b5df50cef6122b244ad8b3be6ad62e9a3e6f067750a157db53a686 nl opt=2.999999997
+st_ht https://www.minlplib.org/nl/st_ht.nl 5a24c4324b86194934d1fe60553edcde3653b273279aa53ae8ee2bb6281b7948 nl opt=-1.6
+st_iqpbk1 https://www.minlplib.org/nl/st_iqpbk1.nl 54c6a9ec22ebe15e80bc69f8bd422bb244d0b2a75e1cd562d38671655de98fd3 nl opt=-621.487825
+st_iqpbk2 https://www.minlplib.org/nl/st_iqpbk2.nl d2f23d36f8f7ffc1c42a077a5808911cf52ccb8a6c1b272ef9824db7f4d25968 nl opt=-1195.22565
+st_jcbpaf2 https://www.minlplib.org/nl/st_jcbpaf2.nl 5ea55058bf6a18e21e9b112dba4c0cc7b875860cadeece32ab7d0fade307ec02 nl opt=-794.855914
+st_m1 https://www.minlplib.org/nl/st_m1.nl ac518080c36f969a1eb704ddff19e7b134102e5a7c00f424a9466148afa14f3d nl opt=-461356.9389
+st_m2 https://www.minlplib.org/nl/st_m2.nl 2213852b72f8e834db5ca58784e26f7bf9bbf2b78c803389940e4f36942a2c80 nl opt=-856648.8187
 st_miqp1 https://www.minlplib.org/nl/st_miqp1.nl 5036497d5ddf1515408c21a2d04b7b6a7e4dbe2c96f13e48d01875487428218e nl
 st_miqp2 https://www.minlplib.org/nl/st_miqp2.nl f6466f7684e2b667e35bf00d30ace01b2f275f56bac908d8e6107a24ca076d6b nl
 st_miqp3 https://www.minlplib.org/nl/st_miqp3.nl bb2f3752861e1bdf7e3d521f93c23c8a3fd522eca2183794d151542cd5ef914b nl
 st_miqp4 https://www.minlplib.org/nl/st_miqp4.nl 502937b1adfddce85bd696df818d3e6c3f72b428492e62bd15d2f7b1fbbb1225 nl
 st_miqp5 https://www.minlplib.org/nl/st_miqp5.nl 089080d2a6577d7b02c7bfd5762e666e6a4cc20edc650661dddb5876bf111ec4 nl
-st_pan1 https://www.minlplib.org/nl/st_pan1.nl 0c903a30ff46fd2466a78139bc1f261b6b1b9ff0bc6a175a728410174e254026 nl
-st_ph1 https://www.minlplib.org/nl/st_ph1.nl ac21ec69e202c5a2ecea8557ac5c9f97f0d8119fea2ad762fd8dda5884f0c858 nl
-st_ph10 https://www.minlplib.org/nl/st_ph10.nl 9ed83543d24adc036e561b4d670b10f9ff88591d07c0c00dc7f1f2369ed45aaa nl
-st_ph11 https://www.minlplib.org/nl/st_ph11.nl 3059c77917dd5b20a637307d1730e9238b70aee23d1a5623ee65daba4a82601d nl
-st_ph12 https://www.minlplib.org/nl/st_ph12.nl ed92e4b85b62c4778a7856b9b1903bc97033d0a94c5405eb38b40f95f7abed2a nl
-st_ph13 https://www.minlplib.org/nl/st_ph13.nl fde07f34cd8cd3ea84c4f2c66182ec463fd826c4fc8151eadabd4e7142a322e2 nl
-st_ph14 https://www.minlplib.org/nl/st_ph14.nl 954b332ee6fd2f880d5462bb350e7215750f41160208a189c7c684418f13ecaf nl
-st_ph15 https://www.minlplib.org/nl/st_ph15.nl 3e481b19c4d1d3d266c1a8a4b512ffa70543f3f0512b8c250aa9b9f33e2ad001 nl
-st_ph2 https://www.minlplib.org/nl/st_ph2.nl cd7bfb3be50344c29ea15597e134acda00555d1ebbcee554a2135574c5eaf565 nl
-st_ph20 https://www.minlplib.org/nl/st_ph20.nl 4a3f575a888dcf598d6a93898d139c9286192183bc6d57beabbbe98ba1f93a5a nl
-st_ph3 https://www.minlplib.org/nl/st_ph3.nl e2e1b8352ecc391dac35b5f0eb502b833c6fdcfa6639a6a58a4084de9c3dc932 nl
-st_phex https://www.minlplib.org/nl/st_phex.nl 9f871e46602c891a9cf995763baad438624e6f9fa9621622dcc8b47c2f194969 nl
-st_qpc-m0 https://www.minlplib.org/nl/st_qpc-m0.nl 8fcb55b1a969faa224ff4ae9db5eeb6f1394066a0894d2b3d736c6b741d8b1ab nl
-st_qpc-m1 https://www.minlplib.org/nl/st_qpc-m1.nl a9e70de957099dc413099d5ebd7d1aaeed1f15b1d446e8f3ba88eff743be494a nl
-st_qpc-m3a https://www.minlplib.org/nl/st_qpc-m3a.nl 5d2c63c2e8bc09d5fa13205bab58d16af58ff5a44d93c277a0d68f88b62d2d15 nl
-st_qpc-m3b https://www.minlplib.org/nl/st_qpc-m3b.nl f90d87be5aa27cb3b73d39313ac8afdbb97f94e3e9c3d9cf4a08b6ba5e2b80cf nl
-st_qpc-m3c https://www.minlplib.org/nl/st_qpc-m3c.nl 79d4863234ad8fb17f1f2a358af88d7c50318b1babd7fb825a3e2917fdb433d0 nl
-st_qpc-m4 https://www.minlplib.org/nl/st_qpc-m4.nl 96ebbceb474e5f520da5cabfe1a40b3c18f0a1b6b30bb943ae797e20a48efd4c nl
-st_qpk1 https://www.minlplib.org/nl/st_qpk1.nl 4d7cce29076d88e33ef5a78438d7a6cb1d56c42f1539d7f63b8e4c336584c874 nl
-st_qpk2 https://www.minlplib.org/nl/st_qpk2.nl dc1cd91a3f30a68c8ae5678fb04e013b5bdf1466047ec4fbefc097a8249a6f42 nl
-st_qpk3 https://www.minlplib.org/nl/st_qpk3.nl ac8d2304a6687e401cc51a9c4602e410105609b85fae0f41976cea573ad9256b nl
-st_robot https://www.minlplib.org/nl/st_robot.nl 1b6134320dfa6255cfd2269c96d87139e45004f65f5b744d9318fe41aa5c21ba nl
-st_rv1 https://www.minlplib.org/nl/st_rv1.nl 45febc48730118f8e4c591c4ff56652be22688664de56bc71443dec7719af5ea nl
-st_rv2 https://www.minlplib.org/nl/st_rv2.nl 479382ed5930ca325155c33570fcddc32600479a2cb8f608575e8a6dad010df6 nl
-st_rv3 https://www.minlplib.org/nl/st_rv3.nl 43cc606e31179a7a1f44bf4715703a993e9830591c1b8d75ec1500fada9efce8 nl
-st_rv7 https://www.minlplib.org/nl/st_rv7.nl eee2f50e222d8bdf9de936600cf960c85a5da2884bad49894235246e8a716331 nl
-st_rv8 https://www.minlplib.org/nl/st_rv8.nl d9b14914368aa975bf0889b152a095e2f3ab41df888a6a92a6ec6115b4aa22a0 nl
-st_rv9 https://www.minlplib.org/nl/st_rv9.nl 95a921cef6fc9ac4ceefe10e94c1070caf85d30822e087d66e8eceb7c22db949 nl
+st_pan1 https://www.minlplib.org/nl/st_pan1.nl 0c903a30ff46fd2466a78139bc1f261b6b1b9ff0bc6a175a728410174e254026 nl opt=-5.283709184
+st_ph1 https://www.minlplib.org/nl/st_ph1.nl ac21ec69e202c5a2ecea8557ac5c9f97f0d8119fea2ad762fd8dda5884f0c858 nl opt=-230.117284
+st_ph10 https://www.minlplib.org/nl/st_ph10.nl 9ed83543d24adc036e561b4d670b10f9ff88591d07c0c00dc7f1f2369ed45aaa nl opt=-10.5
+st_ph11 https://www.minlplib.org/nl/st_ph11.nl 3059c77917dd5b20a637307d1730e9238b70aee23d1a5623ee65daba4a82601d nl opt=-11.28125
+st_ph12 https://www.minlplib.org/nl/st_ph12.nl ed92e4b85b62c4778a7856b9b1903bc97033d0a94c5405eb38b40f95f7abed2a nl opt=-22.625
+st_ph13 https://www.minlplib.org/nl/st_ph13.nl fde07f34cd8cd3ea84c4f2c66182ec463fd826c4fc8151eadabd4e7142a322e2 nl opt=-11.28125
+st_ph14 https://www.minlplib.org/nl/st_ph14.nl 954b332ee6fd2f880d5462bb350e7215750f41160208a189c7c684418f13ecaf nl opt=-229.7222222
+st_ph15 https://www.minlplib.org/nl/st_ph15.nl 3e481b19c4d1d3d266c1a8a4b512ffa70543f3f0512b8c250aa9b9f33e2ad001 nl opt=-392.7037037
+st_ph2 https://www.minlplib.org/nl/st_ph2.nl cd7bfb3be50344c29ea15597e134acda00555d1ebbcee554a2135574c5eaf565 nl opt=-1028.117284
+st_ph20 https://www.minlplib.org/nl/st_ph20.nl 4a3f575a888dcf598d6a93898d139c9286192183bc6d57beabbbe98ba1f93a5a nl opt=-158.0
+st_ph3 https://www.minlplib.org/nl/st_ph3.nl e2e1b8352ecc391dac35b5f0eb502b833c6fdcfa6639a6a58a4084de9c3dc932 nl opt=-420.2348199
+st_phex https://www.minlplib.org/nl/st_phex.nl 9f871e46602c891a9cf995763baad438624e6f9fa9621622dcc8b47c2f194969 nl opt=-85.0
+st_qpc-m0 https://www.minlplib.org/nl/st_qpc-m0.nl 8fcb55b1a969faa224ff4ae9db5eeb6f1394066a0894d2b3d736c6b741d8b1ab nl opt=-5.000000003
+st_qpc-m1 https://www.minlplib.org/nl/st_qpc-m1.nl a9e70de957099dc413099d5ebd7d1aaeed1f15b1d446e8f3ba88eff743be494a nl opt=-473.7777778
+st_qpc-m3a https://www.minlplib.org/nl/st_qpc-m3a.nl 5d2c63c2e8bc09d5fa13205bab58d16af58ff5a44d93c277a0d68f88b62d2d15 nl opt=-382.695
+st_qpc-m3b https://www.minlplib.org/nl/st_qpc-m3b.nl f90d87be5aa27cb3b73d39313ac8afdbb97f94e3e9c3d9cf4a08b6ba5e2b80cf nl opt=0.0
+st_qpc-m3c https://www.minlplib.org/nl/st_qpc-m3c.nl 79d4863234ad8fb17f1f2a358af88d7c50318b1babd7fb825a3e2917fdb433d0 nl opt=0.0
+st_qpc-m4 https://www.minlplib.org/nl/st_qpc-m4.nl 96ebbceb474e5f520da5cabfe1a40b3c18f0a1b6b30bb943ae797e20a48efd4c nl opt=0.0
+st_qpk1 https://www.minlplib.org/nl/st_qpk1.nl 4d7cce29076d88e33ef5a78438d7a6cb1d56c42f1539d7f63b8e4c336584c874 nl opt=-3.0
+st_qpk2 https://www.minlplib.org/nl/st_qpk2.nl dc1cd91a3f30a68c8ae5678fb04e013b5bdf1466047ec4fbefc097a8249a6f42 nl opt=-12.25
+st_qpk3 https://www.minlplib.org/nl/st_qpk3.nl ac8d2304a6687e401cc51a9c4602e410105609b85fae0f41976cea573ad9256b nl opt=-36.0
+st_robot https://www.minlplib.org/nl/st_robot.nl 1b6134320dfa6255cfd2269c96d87139e45004f65f5b744d9318fe41aa5c21ba nl opt=0.0
+st_rv1 https://www.minlplib.org/nl/st_rv1.nl 45febc48730118f8e4c591c4ff56652be22688664de56bc71443dec7719af5ea nl opt=-59.9439166
+st_rv2 https://www.minlplib.org/nl/st_rv2.nl 479382ed5930ca325155c33570fcddc32600479a2cb8f608575e8a6dad010df6 nl opt=-64.4806951
+st_rv3 https://www.minlplib.org/nl/st_rv3.nl 43cc606e31179a7a1f44bf4715703a993e9830591c1b8d75ec1500fada9efce8 nl opt=-35.76067064
+st_rv7 https://www.minlplib.org/nl/st_rv7.nl eee2f50e222d8bdf9de936600cf960c85a5da2884bad49894235246e8a716331 nl opt=-138.1874971
+st_rv8 https://www.minlplib.org/nl/st_rv8.nl d9b14914368aa975bf0889b152a095e2f3ab41df888a6a92a6ec6115b4aa22a0 nl opt=-132.661629
+st_rv9 https://www.minlplib.org/nl/st_rv9.nl 95a921cef6fc9ac4ceefe10e94c1070caf85d30822e087d66e8eceb7c22db949 nl opt=-120.1531085
 st_test1 https://www.minlplib.org/nl/st_test1.nl 388b7f689fe0bb4f9f733b8dc9b0775460acc7e9e310c5debe8aafbff068c044 nl
 st_test2 https://www.minlplib.org/nl/st_test2.nl f12ad5cdccf9201196cfd46652bac01b0a4f4e06bbc0ea416811907e4018e593 nl
 st_test3 https://www.minlplib.org/nl/st_test3.nl c12d5e155fc230ec79f4a90d1242391456c1f07285a9a4f22ee4c24f6083abfe nl
@@ -1418,8 +1418,8 @@ st_test8 https://www.minlplib.org/nl/st_test8.nl 64eb1a8d63c6dfd35f198dea5cb2af9
 st_testgr1 https://www.minlplib.org/nl/st_testgr1.nl 6a2e93b14c3b0b6240f2e99ce3989090c8151cbfdb9ca1ac343e3dc6ead81150 nl
 st_testgr3 https://www.minlplib.org/nl/st_testgr3.nl 1fcf47a605824893f35990eb71660a392df57074b0f7df83d8140a2d73432ab5 nl
 st_testph4 https://www.minlplib.org/nl/st_testph4.nl 6d251e7d9cd5678876d632d13ff9b59b5b3f66bfd46121a18cf505226f02c717 nl
-st_z https://www.minlplib.org/nl/st_z.nl 2358815280b50c84396fa9f51f60007f9f4e04722a2ce3ce83cf1c113162d3e4 nl
-steenbrf https://www.minlplib.org/nl/steenbrf.nl b0e1a53e6c00e1f9f852ee28ded6873cae301a37cd9adb3b80891271d4556d80 nl
+st_z https://www.minlplib.org/nl/st_z.nl 2358815280b50c84396fa9f51f60007f9f4e04722a2ce3ce83cf1c113162d3e4 nl opt=0.0
+steenbrf https://www.minlplib.org/nl/steenbrf.nl b0e1a53e6c00e1f9f852ee28ded6873cae301a37cd9adb3b80891271d4556d80 nl opt=282.6795568
 stockcycle https://www.minlplib.org/nl/stockcycle.nl eef9b17a44178a1465376c08238acfb9c3354654ba155786bddc9ca1dcfa8a97 nl
 super3t https://www.minlplib.org/nl/super3t.nl 1ab2bcecea53f5eed3d175a4dffa3b98e22d7a53e19b932c8992752c056881f8 nl
 supplychain https://www.minlplib.org/nl/supplychain.nl 70c6dd090a1a8ad25b2b310d0b639453603a564ccb5b1c148b5e16a4aa2afff0 nl
@@ -1483,7 +1483,7 @@ synheat https://www.minlplib.org/nl/synheat.nl fb6d2b5e8a5c888f7e4e6eb263ba81b89
 synthes1 https://www.minlplib.org/nl/synthes1.nl b90374b214ce3352c458fcb6fa3234eaefe0105123b929c2fcca15a14e182caa nl
 synthes2 https://www.minlplib.org/nl/synthes2.nl 2c76b6fc5e3ef27c2f082722446ee85afb060e77a4b17011bf22580411ed36dc nl
 synthes3 https://www.minlplib.org/nl/synthes3.nl fca21fc8111f0ba8e97207af1e8f4ab8e770a906c27e0a98f4f9d9b0179ebd5b nl
-t1000 https://www.minlplib.org/nl/t1000.nl a75ac93bbc5f926441697c5a56247bf5447c7dd157d2c8c73895ef76669a53eb nl
+t1000 https://www.minlplib.org/nl/t1000.nl a75ac93bbc5f926441697c5a56247bf5447c7dd157d2c8c73895ef76669a53eb nl opt=1.253129191e-20
 tanksize https://www.minlplib.org/nl/tanksize.nl 50d6a081ca1d9ad1c41e79c8fbb7eec767933cc76784507d35d2609b68c699e1 nl
 telecomsp_metro https://www.minlplib.org/nl/telecomsp_metro.nl 28f364354c2c9d7ce6aee33548b8530b01b4168d67e1a8b723969ed379e8952e nl
 telecomsp_njlata https://www.minlplib.org/nl/telecomsp_njlata.nl 737a414d0f067a76aa6d8e544ac60d446c5c6921588b79339f2da0f6934eea77 nl
@@ -1508,10 +1508,10 @@ topopt-mbb_60x40_50 https://www.minlplib.org/nl/topopt-mbb_60x40_50.nl e6b35c484
 topopt-zhou-rozvany_75 https://www.minlplib.org/nl/topopt-zhou-rozvany_75.nl 48f5011d50f0c478988038226f3a2aba67419bc8cdbfd616fe66e2252993fd62 nl
 toroidal2g20_5555 https://www.minlplib.org/nl/toroidal2g20_5555.nl 518700ee9aef99a6da2ab168684febf9347a3a6f0f998410ab2a740f58c3bd15 nl
 toroidal3g7_6666 https://www.minlplib.org/nl/toroidal3g7_6666.nl 2ed088e4b18f3f002833ffc20ff50c34f12773ed6c2f5bea213fc35b23ca5dac nl
-torsion100 https://www.minlplib.org/nl/torsion100.nl 09319f4eef116a4a9150336be34a4d4c0a39e14e410fb84a04aaaaf6bf79eded nl
-torsion25 https://www.minlplib.org/nl/torsion25.nl 2a2729c72014aadd49c2af0f524d8f2979f528fa7136a9db2e5facbbd2f47dec nl
-torsion50 https://www.minlplib.org/nl/torsion50.nl c991dcefdf02e1a09818e1286846ae6377c7e1ea4b612d88eef9ab88af23da7c nl
-torsion75 https://www.minlplib.org/nl/torsion75.nl 3553980749402dceefbd7eecb49d3b6ad8c5cbd79a097eeb5c8e26b694aa7757 nl
+torsion100 https://www.minlplib.org/nl/torsion100.nl 09319f4eef116a4a9150336be34a4d4c0a39e14e410fb84a04aaaaf6bf79eded nl opt=-0.4182392133
+torsion25 https://www.minlplib.org/nl/torsion25.nl 2a2729c72014aadd49c2af0f524d8f2979f528fa7136a9db2e5facbbd2f47dec nl opt=-0.4175107296
+torsion50 https://www.minlplib.org/nl/torsion50.nl c991dcefdf02e1a09818e1286846ae6377c7e1ea4b612d88eef9ab88af23da7c nl opt=-0.418087632
+torsion75 https://www.minlplib.org/nl/torsion75.nl 3553980749402dceefbd7eecb49d3b6ad8c5cbd79a097eeb5c8e26b694aa7757 nl opt=-0.4181994007
 trainf https://www.minlplib.org/nl/trainf.nl 10ddb7782cb185a6264ce84163c92753c8d685bb38e9debb127463aba011a271 nl
 transswitch0009p https://www.minlplib.org/nl/transswitch0009p.nl fff9391e57ee82a62d6bc4ed974887d75baadfa1158fab02dabedb199505f497 nl
 transswitch0009r https://www.minlplib.org/nl/transswitch0009r.nl 54745ed26565a23548da978a6ed66b2b9109ea68ebf1b091b25956cb766182ed nl
@@ -1531,8 +1531,8 @@ transswitch2383wpp https://www.minlplib.org/nl/transswitch2383wpp.nl a4139f8c36a
 transswitch2383wpr https://www.minlplib.org/nl/transswitch2383wpr.nl 0a8735ab7b41497fb1e89a778f4848d77a075bb0d6afd3e7e3f4777e7251eb5d nl
 transswitch2736spp https://www.minlplib.org/nl/transswitch2736spp.nl afda6784661b6bd396f6937266977bf0214618113688ed87d2aa57d10303688d nl
 transswitch2736spr https://www.minlplib.org/nl/transswitch2736spr.nl d09d814796f25a3974ab8b60d4e410411aec9fd60787878d2b610580723298ab nl
-tricp https://www.minlplib.org/nl/tricp.nl 5f6d6fa9d9ff4e452decb0e9810905c294a77e6d6e00e6d5e242494ab39382ac nl
-trig https://www.minlplib.org/nl/trig.nl 9d0146528a3829f170326421242f17206e801f42b855e3bc870a6505456a1287 nl
+tricp https://www.minlplib.org/nl/tricp.nl 5f6d6fa9d9ff4e452decb0e9810905c294a77e6d6e00e6d5e242494ab39382ac nl opt=0.0
+trig https://www.minlplib.org/nl/trig.nl 9d0146528a3829f170326421242f17206e801f42b855e3bc870a6505456a1287 nl opt=-3.762500358
 trigx https://www.minlplib.org/nl/trigx.nl d393254e3aaacb640b55b0ed238b21a47cdd17f70b37a6ae253fbfbb5e6f90fa nl
 truck https://www.minlplib.org/nl/truck.nl d4c557fe0c39f02cd8f76e35be61b9aa42320c76117c6ac651c1d361c0d5091a nl
 tspn05 https://www.minlplib.org/nl/tspn05.nl 37e3ef7dee3cfbaf70a079991c6baa96cb925b0c9b2ae2714b1c947ede87a154 nl
@@ -1552,28 +1552,28 @@ util https://www.minlplib.org/nl/util.nl 9c4c6acbcad3aaf40fdd773f17e80f603143d11
 var_con10 https://www.minlplib.org/nl/var_con10.nl 887c4c9f33d7e528df9bd5289d03483d4edc21d28fe9062636e93aea580562fa nl
 var_con5 https://www.minlplib.org/nl/var_con5.nl 458c643f441c6bd21d72553e442704ec49762136cc1014743da3e85dc682a17a nl
 wager https://www.minlplib.org/nl/wager.nl f62ed8406a55fc1cc8745099cdd2f54d7d1e5b80ed9c724fa4cdaa68dcc8332f nl
-wallfix https://www.minlplib.org/nl/wallfix.nl ae974a3e2cbfc0ce09a102af866cc115e0318d5a3244ee676162e753b31769c9 nl
+wallfix https://www.minlplib.org/nl/wallfix.nl ae974a3e2cbfc0ce09a102af866cc115e0318d5a3244ee676162e753b31769c9 nl opt=1.000004658
 waste https://www.minlplib.org/nl/waste.nl 3e93477a95eac445ceb0d68e0f96a60a32fc781068b7e685bfdea7af3d9625d9 nl
 wastepaper3 https://www.minlplib.org/nl/wastepaper3.nl 50d8049a84a884fbc0ff254bf91c282fab12a9ee6eb08f9ed2c8efef4d77d328 nl
 wastepaper4 https://www.minlplib.org/nl/wastepaper4.nl 6a8373a87140150d28f4c88ed1ec03d02e0a05bca2328e95d536ad5d1b5075dc nl
 wastepaper5 https://www.minlplib.org/nl/wastepaper5.nl 78a5a37f03f5be26ff2117c2049f6e116a480955cbdb656201be590351c36308 nl
 wastepaper6 https://www.minlplib.org/nl/wastepaper6.nl 8f7425547de4ebad8283672c9882e08d72a2cc3f6801d7e78416265123e8fe60 nl
-wastewater02m1 https://www.minlplib.org/nl/wastewater02m1.nl c4221444c7cd2bf79b17081934ec2463dc9493d011fcf7115936b7fae2703f51 nl
-wastewater02m2 https://www.minlplib.org/nl/wastewater02m2.nl fcc088a2ead290936956151c1b207580f1017c6962cb80012cca49dc562edd94 nl
-wastewater04m1 https://www.minlplib.org/nl/wastewater04m1.nl 63c04267b50ec440ff70f0366ea104a169a3d04df00a2b7717e939b3afb2270b nl
-wastewater04m2 https://www.minlplib.org/nl/wastewater04m2.nl a09b5dc9bf70a4bf71fee0d2522a3c17deff8eb64abdfdcba42489c5c37cccf6 nl
-wastewater05m1 https://www.minlplib.org/nl/wastewater05m1.nl e93c9c7feed9da28fb925ba6eaf971302cc531b799d651e7a3a69dd0f02ca25a nl
-wastewater05m2 https://www.minlplib.org/nl/wastewater05m2.nl 02b2a86e637757171a5d9f0fb1ac6940a0c46deab564470129401b79bbb7e730 nl
-wastewater11m1 https://www.minlplib.org/nl/wastewater11m1.nl b0e54948e8cb6b7d8625800e82c053c05037a7c587ae6efc37eac3af93688896 nl
+wastewater02m1 https://www.minlplib.org/nl/wastewater02m1.nl c4221444c7cd2bf79b17081934ec2463dc9493d011fcf7115936b7fae2703f51 nl opt=130.7025443
+wastewater02m2 https://www.minlplib.org/nl/wastewater02m2.nl fcc088a2ead290936956151c1b207580f1017c6962cb80012cca49dc562edd94 nl opt=130.7025443
+wastewater04m1 https://www.minlplib.org/nl/wastewater04m1.nl 63c04267b50ec440ff70f0366ea104a169a3d04df00a2b7717e939b3afb2270b nl opt=89.83606557
+wastewater04m2 https://www.minlplib.org/nl/wastewater04m2.nl a09b5dc9bf70a4bf71fee0d2522a3c17deff8eb64abdfdcba42489c5c37cccf6 nl opt=89.83606557
+wastewater05m1 https://www.minlplib.org/nl/wastewater05m1.nl e93c9c7feed9da28fb925ba6eaf971302cc531b799d651e7a3a69dd0f02ca25a nl opt=229.7008394
+wastewater05m2 https://www.minlplib.org/nl/wastewater05m2.nl 02b2a86e637757171a5d9f0fb1ac6940a0c46deab564470129401b79bbb7e730 nl opt=229.7008394
+wastewater11m1 https://www.minlplib.org/nl/wastewater11m1.nl b0e54948e8cb6b7d8625800e82c053c05037a7c587ae6efc37eac3af93688896 nl opt=2127.115385
 wastewater11m2 https://www.minlplib.org/nl/wastewater11m2.nl 1f40b64f9986f23f37924ed7da596b61a77fcba4024b23a16db58b7d8acc4c56 nl
-wastewater12m1 https://www.minlplib.org/nl/wastewater12m1.nl 1cdc701a3f8ec1c1a53d67f4c5c530c9b2458977d0afc942926ae9dfdb0bc243 nl
+wastewater12m1 https://www.minlplib.org/nl/wastewater12m1.nl 1cdc701a3f8ec1c1a53d67f4c5c530c9b2458977d0afc942926ae9dfdb0bc243 nl opt=1201.038462
 wastewater12m2 https://www.minlplib.org/nl/wastewater12m2.nl 2e0b27449c692a2a1df4a776bffb2c3a2a25e7a67241eb78c5fddcf52d643392 nl
-wastewater13m1 https://www.minlplib.org/nl/wastewater13m1.nl c6be92959e386ebd72a7389a6c99d2f035fa6ec828b49ec4a7bf4808869bf03a nl
+wastewater13m1 https://www.minlplib.org/nl/wastewater13m1.nl c6be92959e386ebd72a7389a6c99d2f035fa6ec828b49ec4a7bf4808869bf03a nl opt=1564.957983
 wastewater13m2 https://www.minlplib.org/nl/wastewater13m2.nl df92fcee6351a7cb84f9c5fff641cae1e1a221c63ff9386115b1bc8545821846 nl
 wastewater14m1 https://www.minlplib.org/nl/wastewater14m1.nl 4a2954a4b991b4438229ebee969a99bcf54ed417205efa48f2251055efe1e5d6 nl
 wastewater14m2 https://www.minlplib.org/nl/wastewater14m2.nl f7128766772da4040902c42556b2d91232ea7854cda9c3d58159dd3b039b4ab7 nl
-wastewater15m1 https://www.minlplib.org/nl/wastewater15m1.nl 205b0d06fca5695e9f5c5be9f011fbee1681ddc5cb9fa32ca82121f52bf36a73 nl
-wastewater15m2 https://www.minlplib.org/nl/wastewater15m2.nl 3dd4038e0e97daabd3f7585827504746d275eb02e5fc8b6f91f4498cb7322fb8 nl
+wastewater15m1 https://www.minlplib.org/nl/wastewater15m1.nl 205b0d06fca5695e9f5c5be9f011fbee1681ddc5cb9fa32ca82121f52bf36a73 nl opt=2446.428571
+wastewater15m2 https://www.minlplib.org/nl/wastewater15m2.nl 3dd4038e0e97daabd3f7585827504746d275eb02e5fc8b6f91f4498cb7322fb8 nl opt=2446.428571
 water https://www.minlplib.org/nl/water.nl 22254aa565e5b7c0936807417c7ed05f94d8d21279d7895771441b0062ce9296 nl
 water3 https://www.minlplib.org/nl/water3.nl ee19c8dbb9d0c7f3bc1cfc116b772e333d325c5b65375ecad17686cb68f046f3 nl
 water4 https://www.minlplib.org/nl/water4.nl def7eb603aa39933b577c45281a3545ddd6ed3532a82619f91dd8b7cf8d6724e nl
@@ -1600,8 +1600,8 @@ watersym2 https://www.minlplib.org/nl/watersym2.nl db4d04095e581195779e8ef8036ab
 watertreatnd_conc https://www.minlplib.org/nl/watertreatnd_conc.nl d9aba27eb21daf65dd5bff5777f08758a7066410005ad896523004161bf6c9c7 nl
 watertreatnd_flow https://www.minlplib.org/nl/watertreatnd_flow.nl 5b568c222ba9ef161ea0bce88ced0a9420a511e9bbdeb38719db249478fdc478 nl
 waterund01 https://www.minlplib.org/nl/waterund01.nl 6f4b3faf5d26f4c4398138f50408491d253784f4baf4b8d1fb6fc94008cf3fe7 nl
-waterund08 https://www.minlplib.org/nl/waterund08.nl 70bf4174b931a57cb7a977f3ba44119651e5e65155b8d670b2ef71ff00e83c09 nl
-waterund11 https://www.minlplib.org/nl/waterund11.nl b41e1a4a9506686536de3a45a98d9b984284dd6da094ceebdb0b9bc0b7a31a7a nl
+waterund08 https://www.minlplib.org/nl/waterund08.nl 70bf4174b931a57cb7a977f3ba44119651e5e65155b8d670b2ef71ff00e83c09 nl opt=164.4897747
+waterund11 https://www.minlplib.org/nl/waterund11.nl b41e1a4a9506686536de3a45a98d9b984284dd6da094ceebdb0b9bc0b7a31a7a nl opt=104.8861471
 waterund14 https://www.minlplib.org/nl/waterund14.nl 9872f6376bdcf61bd0f530c8b35ed12ce62e8c6361b6a8b5215fb333e38bc1e0 nl
 waterund17 https://www.minlplib.org/nl/waterund17.nl e0764062a258005390bb9d11c24c03914ce3c3ec02bf69a187453c264fafe9f6 nl
 waterund18 https://www.minlplib.org/nl/waterund18.nl 4ca1fb3f493ace5e2bdedd62ed6401b6d0d8c6b2882ca0149fe03f1147973a84 nl
