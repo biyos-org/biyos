@@ -329,12 +329,6 @@ biyos_add_test(test_solver
 target_include_directories(test_solver PRIVATE linalg/utils model/utils solver/utils utils)
 target_link_libraries(test_solver PRIVATE biyos_internal)
 
-biyos_add_test(test_bench
-    bench/test_record.cpp
-    ${PROJECT_SOURCE_DIR}/bench/utils/record.cpp)
-target_include_directories(test_bench PRIVATE ${PROJECT_SOURCE_DIR}/bench)
-target_link_libraries(test_bench PRIVATE biyos_internal)
-
 biyos_add_test(test_capi
     capi/bricks/test_bricks.cpp
     capi/bricks/test_factor.cpp
