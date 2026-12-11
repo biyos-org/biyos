@@ -78,6 +78,18 @@ b
 3
 )";
 
+constexpr std::string_view kRepeatedPrimalTail = R"(x1
+0 2
+x1
+0 3
+)";
+
+constexpr std::string_view kRepeatedDualTail = R"(d1
+0 2
+d1
+0 3
+)";
+
 constexpr std::string_view kMissingTail = R"(O0 0
 n0
 r
@@ -241,6 +253,12 @@ TEST(NlTest, Segment)
 TEST(NlTest, Repeated)
 {
     EXPECT_EQ(tiny_fault(kRepeatedTail), bad(13, "segment 'b' is repeated"));
+}
+
+TEST(NlTest, RepeatedGuesses)
+{
+    EXPECT_EQ(tiny_fault(kRepeatedPrimalTail), bad(13, "segment 'x' is repeated"));
+    EXPECT_EQ(tiny_fault(kRepeatedDualTail), bad(13, "segment 'd' is repeated"));
 }
 
 TEST(NlTest, Missing)

@@ -15,6 +15,7 @@
 #include <gtest/gtest.h>
 
 #include <array>
+#include <cmath>
 #include <cstddef>
 #include <random>
 #include <span>
@@ -26,6 +27,7 @@ using biyos::Constraint;
 using biyos::default_objective;
 using biyos::difference;
 using biyos::Env;
+using biyos::Family;
 using biyos::FileFormat;
 using biyos::Index;
 using biyos::LinearTerm;
@@ -371,6 +373,44 @@ Model generated(unsigned seed)
     return model;
 }
 
+Model started(std::string_view text, ObjectiveSense sense)
+{
+    Model model = read_sample(text);
+    Objective objective = model.objective(0);
+    objective.sense = sense;
+    const Index first = 0;
+    model.set_objectives(std::span(&first, 1), std::span(&objective, 1));
+    for (Index j = 1; j < model.n_variables(); ++j)
+    {
+        const Real start = 0.25 * static_cast<Real>(j) - 1.0;
+        model.set_starts(Family::Variable, std::span(&j, 1), std::span(&start, 1));
+    }
+    for (Index i = 1; i < model.n_constraints(); ++i)
+    {
+        const Real start = 1.5 - static_cast<Real>(i);
+        model.set_multiplier_starts(Family::Constraint, std::span(&i, 1), std::span(&start, 1));
+    }
+    return model;
+}
+
+Model placed(std::string_view text)
+{
+    Model model = read_sample(text);
+    for (Index j = 0; j < model.n_variables(); ++j)
+    {
+        Variable variable = model.variable(j);
+        if (variable.kind != VariableKind::Binary)
+        {
+            variable.lower = 10.0 * static_cast<Real>(j + 1);
+            variable.upper = variable.lower + 1.0;
+            model.set_variables(std::span(&j, 1), std::span(&variable, 1));
+        }
+        const Real start = variable.lower + 0.5;
+        model.set_starts(Family::Variable, std::span(&j, 1), std::span(&start, 1));
+    }
+    return model;
+}
+
 std::vector<Real> point(const Model &model, Real x)
 {
     std::vector<Real> values;
@@ -407,6 +447,32 @@ TEST(NlTest, Permuted)
     {
         const Model back = reread(read_sample(text));
         EXPECT_EQ(difference(back, reread(back)), "") << printed(back);
+    }
+}
+
+TEST(NlTest, Starts)
+{
+    for (const ObjectiveSense sense : {ObjectiveSense::Minimize, ObjectiveSense::Maximize})
+    {
+        const Model model = started(kLinearNlFile, sense);
+        EXPECT_EQ(difference(model, reread(model)), "") << printed(model);
+        const Model back = reread(started(kOrderNlFile, sense));
+        EXPECT_EQ(difference(back, reread(back)), "") << printed(back);
+        Index held = 0;
+        for (Index j = 0; j < back.n_variables(); ++j)
+        {
+            held += std::isnan(back.start_of(Family::Variable, j)) ? 0 : 1;
+        }
+        EXPECT_EQ(held, back.n_variables() - 1);
+    }
+}
+
+TEST(NlTest, PlacedStarts)
+{
+    const Model back = reread(placed(kOrderNlFile));
+    for (Index j = 0; j < back.n_variables(); ++j)
+    {
+        EXPECT_EQ(back.start_of(Family::Variable, j), back.variable(j).lower + 0.5) << j;
     }
 }
 
