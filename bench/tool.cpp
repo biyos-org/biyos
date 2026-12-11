@@ -7,6 +7,7 @@
 #include <cstdio>
 #include <iostream>
 #include <stdexcept>
+#include <system_error>
 
 namespace bench
 {
@@ -15,6 +16,7 @@ namespace
 {
 
 constexpr std::string_view kScratch = "--scratch";
+constexpr std::string_view kOptimum = "--optimum";
 constexpr unsigned kPrintable = 0x20;
 constexpr std::size_t kEscape = sizeof "\\u0000";
 constexpr std::size_t kDigits = 32;
@@ -68,6 +70,18 @@ std::string json_figure(const Figure &figure)
         return json_number(*value);
     }
     return json_string(std::get<std::string>(figure));
+}
+
+std::optional<double> number_of(std::string_view text)
+{
+    double value = 0;
+    const char *const end = text.data() + text.size();
+    const std::from_chars_result read = std::from_chars(text.data(), end, value);
+    if (read.ec != std::errc{} || read.ptr != end || !std::isfinite(value))
+    {
+        return std::nullopt;
+    }
+    return value;
 }
 
 }
@@ -145,6 +159,15 @@ std::optional<Arguments> arguments_of(std::span<char *const> given)
     {
         arguments.scratch = given[1];
         given = given.subspan(2);
+    }
+    if (given.size() >= 2 && given[given.size() - 2] == kOptimum)
+    {
+        arguments.optimum = number_of(given.back());
+        if (!arguments.optimum)
+        {
+            return std::nullopt;
+        }
+        given = given.first(given.size() - 2);
     }
     if (given.empty() || given.size() > 2)
     {

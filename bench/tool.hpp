@@ -56,6 +56,7 @@ struct Arguments
     std::string scratch;
     std::string source;
     BIYOS_int format = BIYOS_FILEFMT_MPS;
+    std::optional<double> optimum;
 };
 
 std::string message_of(BIYOS_env *env, BIYOS_status status);
