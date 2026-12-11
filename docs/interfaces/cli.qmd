@@ -11,6 +11,7 @@ The `biyos` program reads, checks and solves a model file from a terminal. It ca
 | `biyos check FILE` | Reads `FILE` with `checking` at `full` and reports only the read's warnings and how many records of each family it holds. |
 | `biyos solve FILE [name=value ...]` | Solves the model in `FILE` and prints the outcome. |
 | `biyos replay REPRO [name=value ...]` | Solves the model of a [reproducer](#sec-repro) with its options and prints the outcome. |
+| `biyos STUB -AMPL [name=value ...]` | Solves `STUB.nl` and writes `STUB.sol`, as an [AMPL solver](#sec-cli-ampl). |
 
 The extension of a file gives its format: `.mps`, `.nl`, `.bys` or `.cbf` ([File formats](#sec-formats)). `--format NAME` overrides it for the file read by `check`, `convert` or `solve`, with `mps`, `fixmps`, `nl`, `bys` or `cbf`, and is the only way to read fixed MPS.
 
@@ -63,3 +64,15 @@ conmul 0 -0.83333333403109011 limit
 | 2 | A usage error: an unknown command, flag or option, or a value that does not fit the option's type. |
 
 Ctrl-C during a solve stops it: the solve ends with the termination `stop`, the outcome prints as any other and the program exits 0 ([Interrupting a call](#sec-threads-interrupt)). Outside a solve, Ctrl-C ends the program. The program catches Ctrl-C during a solve even when it was started with Ctrl-C ignored.
+
+## AMPL {#sec-cli-ampl}
+
+The program is an AMPL solver. In AMPL, choose it and give its options:
+
+```ampl
+option solver biyos;
+option biyos_options 'maxiter=500 feastol_abs=1e-8';
+solve;
+```
+
+AMPL then runs `biyos STUB -AMPL`, which reads `STUB.nl`, solves it and writes `STUB.sol` ([Solution](#sec-nl-sol)). The options are the `name=value` words of `biyos_options`, separated by spaces, then those after `-AMPL`, where JuMP and Pyomo put them, so the command line wins. They read as those of `solve` ([Options](#sec-cli-options)), and a value in double quotes may hold spaces and loses the quotes. Each word after the stub is `name=value`, so a bare name is a usage error. The events go to standard error and the message of the solution file to standard output. A refused flag, such as `-o`, `-s` or `--level bogus`, exits 2 before the program touches anything. Once the flags are accepted, the program removes an older `STUB.sol`, so no stale answer survives a refused option, a bad file or a failed solve. It exits 0 once it has written the new one, whatever the outcome.
