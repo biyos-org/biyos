@@ -1,6 +1,8 @@
 #include "tool.hpp"
 
 #include <array>
+#include <charconv>
+#include <cmath>
 #include <cstddef>
 #include <cstdio>
 #include <iostream>
@@ -15,6 +17,7 @@ namespace
 constexpr std::string_view kScratch = "--scratch";
 constexpr unsigned kPrintable = 0x20;
 constexpr std::size_t kEscape = sizeof "\\u0000";
+constexpr std::size_t kDigits = 32;
 
 std::string escaped(char c)
 {
@@ -40,6 +43,31 @@ std::string json_string(std::string_view text)
         line += escaped(c);
     }
     return line + '"';
+}
+
+std::string json_number(double value)
+{
+    if (std::isnan(value))
+    {
+        return "NaN";
+    }
+    if (std::isinf(value))
+    {
+        return value > 0 ? "Infinity" : "-Infinity";
+    }
+    std::array<char, kDigits> text{};
+    char *const end = text.data() + text.size();
+    const std::to_chars_result written = std::to_chars(text.data(), end, value);
+    return {text.data(), written.ptr};
+}
+
+std::string json_figure(const Figure &figure)
+{
+    if (const double *value = std::get_if<double>(&figure))
+    {
+        return json_number(*value);
+    }
+    return json_string(std::get<std::string>(figure));
 }
 
 }
@@ -132,7 +160,10 @@ std::optional<Arguments> arguments_of(std::span<char *const> given)
     return arguments;
 }
 
-int finish(const Outcome &outcome, const Times &times, std::string_view detail)
+int finish(const Outcome &outcome,
+           const Times &times,
+           std::string_view detail,
+           const Figures &figures)
 {
     if (!detail.empty())
     {
@@ -145,7 +176,14 @@ int finish(const Outcome &outcome, const Times &times, std::string_view detail)
         std::cout << separator << json_string(phase) << ": " << seconds;
         separator = ", ";
     }
-    std::cout << "}, \"figures\": {}, \"detail\": " << json_string(detail) << "}\n";
+    std::cout << "}, \"figures\": {";
+    separator = {};
+    for (const auto &[name, figure] : figures)
+    {
+        std::cout << separator << json_string(name) << ": " << json_figure(figure);
+        separator = ", ";
+    }
+    std::cout << "}, \"detail\": " << json_string(detail) << "}\n";
     return outcome.code;
 }
 

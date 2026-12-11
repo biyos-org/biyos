@@ -9,6 +9,7 @@
 #include <string>
 #include <string_view>
 #include <utility>
+#include <variant>
 #include <vector>
 
 namespace bench
@@ -23,6 +24,8 @@ struct Outcome
 constexpr Outcome kError{.name = "error", .code = 2};
 
 using Times = std::vector<std::pair<std::string_view, double>>;
+using Figure = std::variant<double, std::string>;
+using Figures = std::vector<std::pair<std::string, Figure>>;
 
 struct EnvFree
 {
@@ -61,6 +64,9 @@ EnvPtr new_env();
 ModelPtr read_model(BIYOS_env *env, const char *path, BIYOS_int format);
 std::optional<BIYOS_int> format_named(std::string_view name);
 std::optional<Arguments> arguments_of(std::span<char *const> given);
-int finish(const Outcome &outcome, const Times &times, std::string_view detail = {});
+int finish(const Outcome &outcome,
+           const Times &times,
+           std::string_view detail = {},
+           const Figures &figures = {});
 
 }
