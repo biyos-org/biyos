@@ -16,11 +16,11 @@
 #include "linalg/symbolic/forest.hpp"
 #include "linalg/symbolic/statistics.hpp"
 #include "utils/draws.hpp"
+#include "utils/record.hpp"
 #include "utils/timing.hpp"
 
 #include <cstdint>
 #include <memory>
-#include <ostream>
 #include <random>
 
 namespace biyos::bench
@@ -60,23 +60,24 @@ Offset flops_of(Index size, Index summed)
         {.start = 0, .stop = summed, .front = size, .parent = linalg::symbolic::kRoot});
 }
 
-void print(const Timed &timed, Index size, Index summed, std::ostream &out)
+Figures figures_of(const Timed &timed, Index size, Index summed)
 {
     const linalg::Counts &counts = timed.elimination.counts;
-    out << "factor " << timed.seconds / static_cast<double>(timed.repeats) << '\n';
-    out << "size " << size << '\n';
-    out << "summed " << summed << '\n';
-    out << "flops " << flops_of(size, summed) << '\n';
-    out << "positive " << counts.positive << '\n';
-    out << "negative " << counts.negative << '\n';
-    out << "zero " << counts.zero << '\n';
-    out << "delayed " << summed - timed.elimination.count << '\n';
-    out << "repeats " << timed.repeats << '\n';
+    return {
+        {"size", Offset{size}},
+        {"summed", Offset{summed}},
+        {"flops", flops_of(size, summed)},
+        {"positive", Offset{counts.positive}},
+        {"negative", Offset{counts.negative}},
+        {"zero", Offset{counts.zero}},
+        {"delayed", Offset{summed - timed.elimination.count}},
+        {"repeats", timed.repeats},
+    };
 }
 
 }
 
-void time_front(Env &env, Index size, Index summed, std::ostream &out)
+Record time_front(Env &env, Index size, Index summed)
 {
     if (summed > size)
     {
@@ -100,7 +101,10 @@ void time_front(Env &env, Index size, Index summed, std::ostream &out)
         ++timed.repeats;
     }
     timed.seconds = seconds_of(tree);
-    print(timed, size, summed, out);
+    return {.outcome = kSolved,
+            .times = {{"factor", timed.seconds / static_cast<double>(timed.repeats)}},
+            .figures = figures_of(timed, size, summed),
+            .detail = {}};
 }
 
 }

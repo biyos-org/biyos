@@ -14,14 +14,17 @@
 #include "linalg/sparse/block.hpp"
 #include "linalg/sparse/matrix.hpp"
 #include "systems.hpp"
+#include "utils/record.hpp"
 #include "utils/timing.hpp"
 
 #include <algorithm>
 #include <memory>
 #include <optional>
-#include <ostream>
 #include <span>
+#include <sstream>
+#include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 namespace biyos::bench
@@ -130,56 +133,86 @@ Run run_solver(Env &env, const linalg::Matrix &matrix)
     return run;
 }
 
-void print(const Run &run, std::ostream &out)
+Figures times_of(const Run &run)
 {
-    const linalg::Report &report = run.report;
-    out << "analyse " << run.times.analyse << '\n';
-    out << "factor " << run.times.factor << '\n';
-    out << "refactor " << run.times.refactor << '\n';
-    out << "entries " << report.statistics.entries << '\n';
-    out << "stored " << report.statistics.stored << '\n';
-    out << "flops " << report.statistics.flops << '\n';
-    out << "front " << report.statistics.front << '\n';
-    out << "supernodes " << report.statistics.supernodes << '\n';
-    out << "positive " << report.inertia.positive << '\n';
-    out << "negative " << report.inertia.negative << '\n';
-    out << "zero " << report.inertia.zero << '\n';
-    out << "delayed " << report.delayed << '\n';
-    out << "perturbed " << report.perturbed << '\n';
-    out << "claim " << claim_name(report.claim) << '\n';
+    Figures times{
+        {"analyse", run.times.analyse},
+        {"factor", run.times.factor},
+        {"refactor", run.times.refactor},
+    };
     if (run.solved)
     {
-        out << "solve " << run.solved->seconds << '\n';
-        out << "backward " << run.solved->backward << '\n';
+        times.emplace_back("solve", run.solved->seconds);
     }
+    return times;
 }
 
-}
-
-int time_phases(Env &env, const System &system, std::ostream &out)
+Figures figures_of(const linalg::Matrix &matrix, const Run &run)
 {
-    out << "size " << system.matrix.pattern().size() << '\n';
-    out << "nonzeros " << system.matrix.pattern().entries() << '\n';
-    const Run run = run_solver(env, system.matrix);
-    print(run, out);
-    if (system.inertia && *system.inertia != run.report.inertia)
+    const linalg::Report &report = run.report;
+    Figures figures{
+        {"size", Offset{matrix.pattern().size()}},
+        {"nonzeros", matrix.pattern().entries()},
+        {"entries", report.statistics.entries},
+        {"stored", report.statistics.stored},
+        {"flops", report.statistics.flops},
+        {"front", Offset{report.statistics.front}},
+        {"supernodes", Offset{report.statistics.supernodes}},
+        {"positive", Offset{report.inertia.positive}},
+        {"negative", Offset{report.inertia.negative}},
+        {"zero", Offset{report.inertia.zero}},
+        {"delayed", Offset{report.delayed}},
+        {"perturbed", Offset{report.perturbed}},
+        {"claim", claim_name(report.claim)},
+    };
+    if (run.solved)
     {
-        out << "inertia " << run.report.inertia.positive << ' ' << run.report.inertia.negative
-            << ' ' << run.report.inertia.zero << " against " << system.inertia->positive << ' '
-            << system.inertia->negative << ' ' << system.inertia->zero << '\n';
-        return kMismatch;
+        figures.emplace_back("backward", run.solved->backward);
+    }
+    return figures;
+}
+
+struct Verdict
+{
+    Outcome outcome;
+    std::string detail;
+};
+
+Verdict verdict_of(const System &system, const Run &run)
+{
+    const linalg::Inertia &found = run.report.inertia;
+    std::ostringstream detail;
+    if (system.inertia && *system.inertia != found)
+    {
+        const linalg::Inertia &expected = *system.inertia;
+        detail << "inertia " << found.positive << ' ' << found.negative << ' ' << found.zero
+               << " against " << expected.positive << ' ' << expected.negative << ' '
+               << expected.zero;
+        return {.outcome = kMismatch, .detail = detail.str()};
     }
     if (!run.solved)
     {
-        out << "singular with " << run.report.inertia.zero << " zero pivots\n";
-        return kSingular;
+        detail << "singular with " << found.zero << " zero pivots";
+        return {.outcome = kSingular, .detail = detail.str()};
     }
     if (!(run.solved->backward <= kAccurate))
     {
-        out << "backward " << run.solved->backward << " above " << kAccurate << '\n';
-        return kInaccurate;
+        detail << "backward " << run.solved->backward << " above " << kAccurate;
+        return {.outcome = kInaccurate, .detail = detail.str()};
     }
-    return kSolved;
+    return {.outcome = kSolved, .detail = {}};
+}
+
+}
+
+Record time_phases(Env &env, const System &system)
+{
+    const Run run = run_solver(env, system.matrix);
+    Verdict verdict = verdict_of(system, run);
+    return {.outcome = verdict.outcome,
+            .times = times_of(run),
+            .figures = figures_of(system.matrix, run),
+            .detail = std::move(verdict.detail)};
 }
 
 }
