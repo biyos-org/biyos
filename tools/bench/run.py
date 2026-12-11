@@ -3,6 +3,7 @@ import bz2
 import gzip
 import hashlib
 import json
+import math
 import os
 import platform
 import shutil
@@ -32,58 +33,8 @@ ARCHIVE = ".tar.gz"
 OPENERS = {".gz": gzip.open, ".bz2": bz2.open}
 FORMS = ("", "fixed", "nl", "cbf")
 GENERATED = "generated"
-FIGURES = (
-    "size",
-    "nonzeros",
-    "summed",
-    "entries",
-    "stored",
-    "flops",
-    "front",
-    "supernodes",
-    "positive",
-    "negative",
-    "zero",
-    "delayed",
-    "perturbed",
-    "claim",
-    "backward",
-    "repeats",
-)
-
-
-@dataclass(frozen=True)
-class Check:
-    outcomes: dict
-    phases: tuple
-    scratch: bool
-    figures: tuple = ()
-
-
-CHECKS = {
-    "roundtrip": Check(
-        {0: "same", 1: "differs", 2: "error", 3: "unwritable"},
-        ("read", "write", "reread"),
-        True,
-    ),
-    "derivs": Check(
-        {0: "agree", 1: "disagree", 2: "error"},
-        ("read", "eval"),
-        False,
-    ),
-    "linalg": Check(
-        {
-            0: "solved",
-            1: "inaccurate",
-            2: "error",
-            3: "mismatch",
-            4: "singular",
-        },
-        ("analyse", "factor", "refactor", "solve"),
-        False,
-        FIGURES,
-    ),
-}
+FIELDS = {"outcome": str, "times": dict, "figures": dict, "detail": str}
+WALL = "wall"
 
 
 @dataclass(frozen=True)
@@ -182,53 +133,66 @@ def expanded(fetched, folder):
 
 
 def last_line(text):
-    lines = text.strip().splitlines()
-    return lines[-1] if lines else ""
+    return text.rstrip().rpartition("\n")[2]
 
 
-def timings(output, phases):
-    times = {}
-    for line in output.splitlines():
-        fields = line.split()
-        if len(fields) == 2 and fields[0] in phases:
-            times[fields[0]] = float(fields[1])
-    return times
+def number(value):
+    return isinstance(value, (int, float)) and not isinstance(value, bool)
 
 
-def value_of(text):
+def seconds(value):
+    return number(value) and math.isfinite(value) and value >= 0
+
+
+def figure(value):
+    return number(value) or isinstance(value, str)
+
+
+def well_formed(found):
+    if not isinstance(found, dict) or found.keys() != FIELDS.keys():
+        return False
+    if not all(isinstance(found[name], kind) for name, kind in FIELDS.items()):
+        return False
+    times = found["times"]
+    if WALL in times or not all(seconds(value) for value in times.values()):
+        return False
+    return all(figure(value) for value in found["figures"].values())
+
+
+def record_in(output):
     try:
-        return float(text)
+        found = json.loads(last_line(output))
     except ValueError:
-        return text
+        return None
+    return found if well_formed(found) else None
 
 
-def figures_of(output, names):
-    figures = {}
-    for line in output.splitlines():
-        fields = line.split()
-        if len(fields) == 2 and fields[0] in names:
-            figures[fields[0]] = value_of(fields[1])
-    return figures
+def verdict(outcome, detail, times=None):
+    return {
+        "outcome": outcome,
+        "times": times or {},
+        "detail": detail,
+        "figures": {},
+    }
 
 
-def failure_of(done):
-    code = f"exit {done.returncode}"
-    reason = last_line(done.stderr)
-    return f"{code}: {reason}" if reason else code
+def failure_of(done, missing):
+    reason = last_line(done.stderr) or missing
+    return f"exit {done.returncode}: {reason}"
 
 
-def judged(done, check):
-    outcome = check.outcomes.get(done.returncode, "crash")
-    if outcome in ("error", "crash"):
-        return outcome, {}, failure_of(done), {}
-    times = timings(done.stdout, check.phases)
-    detail = last_line(done.stdout) if done.returncode else ""
-    return outcome, times, detail, figures_of(done.stdout, check.figures)
+def judged(done):
+    found = record_in(done.stdout)
+    if found is None:
+        return verdict("error", failure_of(done, "no record"))
+    if done.returncode < 0:
+        return verdict("error", failure_of(done, "killed after its record"))
+    return found
 
 
-def measured(tool, check, source, scratch, limit, form):
-    written = [str(scratch)] if check.scratch else []
-    command = [*tool, str(source), *written, *([form] if form else [])]
+def measured(tool, source, scratch, limit, form):
+    command = [*tool, "--scratch", str(scratch), str(source)]
+    command += [form] if form else []
     start = time.monotonic()
     try:
         done = subprocess.run(
@@ -239,10 +203,10 @@ def measured(tool, check, source, scratch, limit, form):
             timeout=limit,
         )
     except subprocess.TimeoutExpired:
-        return "timeout", {"wall": limit}, f"over {limit} s", {}
-    outcome, times, detail, figures = judged(done, check)
-    times["wall"] = time.monotonic() - start
-    return outcome, times, detail, figures
+        return verdict("timeout", f"over {limit} s", {WALL: limit})
+    found = judged(done)
+    found["times"][WALL] = time.monotonic() - start
+    return found
 
 
 def source_of(instance, cache, folder):
@@ -251,39 +215,44 @@ def source_of(instance, cache, folder):
     return expanded(fetch(instance, cache), folder)
 
 
-def attempt(instance, cache, tool, check, limit):
+def attempt(instance, cache, tool, limit):
     with tempfile.TemporaryDirectory(dir=cache) as name:
         folder = Path(name)
         try:
             source = source_of(instance, cache, folder)
         except FAILURES as error:
-            return "refused", {}, str(error), {}
-        scratch = folder / "written"
-        return measured(tool, check, source, scratch, limit, instance.form)
+            return verdict("refused", str(error))
+        scratch = folder / "scratch"
+        scratch.mkdir()
+        return measured(tool, source, scratch, limit, instance.form)
 
 
-def record_of(instance, outcome, times, detail, figures, stamp):
+def record_of(instance, found, stamp):
     return {
         "library": instance.library,
         "instance": instance.name,
-        "outcome": outcome,
-        "times": times,
-        "detail": detail,
-        "figures": figures,
+        "outcome": found["outcome"],
+        "times": found["times"],
+        "detail": found["detail"],
+        "figures": found["figures"],
         **stamp,
     }
 
 
-def run(instances, cache, tool, check, record, limit, stamp):
+def run(instances, cache, tool, record, limit, stamp):
     with record.open("a") as file:
         for instance in instances:
-            outcome, times, detail, figures = attempt(
-                instance, cache, tool, check, limit
-            )
-            entry = record_of(instance, outcome, times, detail, figures, stamp)
+            found = attempt(instance, cache, tool, limit)
+            entry = record_of(instance, found, stamp)
             file.write(json.dumps(entry) + "\n")
             file.flush()
-            print(instance.library, instance.name, outcome, detail, flush=True)
+            print(
+                instance.library,
+                instance.name,
+                found["outcome"],
+                found["detail"],
+                flush=True,
+            )
 
 
 def commit_of(folder):
@@ -343,7 +312,6 @@ def arguments(argv=None):
     parser.add_argument("--generate", nargs="+", default=[])
     parser.add_argument("--cache", type=Path, required=True)
     parser.add_argument("--tool", nargs="+", required=True)
-    parser.add_argument("--check", choices=CHECKS, default="roundtrip")
     parser.add_argument("--record", type=Path, required=True)
     parser.add_argument("--repository", type=Path, required=True)
     parser.add_argument("--limit", type=float, default=LIMIT_SECONDS)
@@ -367,7 +335,6 @@ def main():
         chosen(instances, given.only),
         given.cache,
         given.tool,
-        CHECKS[given.check],
         given.record,
         given.limit,
         stamp_of(given.repository, given.tool),

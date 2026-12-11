@@ -28,8 +28,16 @@ class ChangeTest(unittest.TestCase):
         )
 
     def test_bench(self):
-        self.assertEqual(on(["bench/run.py"]), {"cpp"})
+        self.assertEqual(on(["bench/CMakeLists.txt"]), {"cpp"})
         self.assertEqual(on(["bench/roundtrip.cpp"]), {"cpp", "format"})
+
+    def test_library_bench(self):
+        self.assertEqual(
+            on(["library/bench/lists/kkt.txt"]), {"cpp", "python"}
+        )
+        self.assertEqual(
+            on(["library/bench/main.cpp"]), {"cpp", "format", "python"}
+        )
 
     def test_cli(self):
         self.assertEqual(on(["cli/test/flag.cmake"]), {"cpp"})

@@ -94,6 +94,8 @@ jobs:
         run: cmake -S bench -B build/bench -DCMAKE_BUILD_TYPE=Release -DBIYOS_WARNINGS_AS_ERRORS=ON "-DCMAKE_PREFIX_PATH=${{ env.PREFIX }}"
       - if: env.RUN == 'true'
         run: cmake --build build/bench --config Release
+      - if: env.RUN == 'true'
+        run: ctest --test-dir build/bench -C Release --output-on-failure
 
   format:
     needs: changes
@@ -137,7 +139,7 @@ jobs:
       - run: python3 -m unittest discover -s tools/docs/book -p 'test_*.py'
       - run: python3 -m unittest discover -s tools/ci -p 'test_*.py'
       - run: python3 -m unittest discover -s library/tools -p 'test_*.py'
-      - run: python3 -m unittest discover -s bench -p 'test_*.py'
+      - run: python3 -m unittest discover -s tools/bench -p 'test_*.py'
 
   sanitizers:
     needs: changes

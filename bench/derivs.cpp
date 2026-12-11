@@ -11,6 +11,7 @@
 #include <iostream>
 #include <optional>
 #include <random>
+#include <span>
 #include <sstream>
 #include <string>
 #include <vector>
@@ -20,10 +21,12 @@ namespace
 
 using bench::check;
 using bench::EnvPtr;
+using bench::finish;
 using bench::ModelPtr;
+using bench::Outcome;
 
-constexpr int kAgree = 0;
-constexpr int kDisagree = 1;
+constexpr Outcome kAgree{.name = "agree", .code = 0};
+constexpr Outcome kDisagree{.name = "disagree", .code = 1};
 constexpr std::uint64_t kSeed = 1;
 constexpr std::array kSteps{1e-5, 1e-6};
 constexpr double kTolerance = 1e-4;
@@ -397,52 +400,39 @@ std::string report_of(const std::vector<Fault> &faults)
     return text.str();
 }
 
-int derivs(const char *source, BIYOS_int format)
+int derivs(const bench::Arguments &arguments)
 {
     const EnvPtr env = bench::new_env();
     bench::Stopwatch watch;
-    const ModelPtr model = bench::read_model(env.get(), source, format);
+    const ModelPtr model = bench::read_model(env.get(), arguments.source.c_str(), arguments.format);
     watch.lap("read");
     const std::vector<Fault> faults = faults_of(problem_of(env.get(), model.get()));
     watch.lap("eval");
     if (faults.empty())
     {
-        return kAgree;
+        return finish(kAgree, watch.times());
     }
-    std::cout << report_of(faults) << '\n';
-    return kDisagree;
-}
-
-std::optional<BIYOS_int> format_of(int argc, char **argv)
-{
-    if (argc == 2)
-    {
-        return bench::format_named("");
-    }
-    if (argc == 3)
-    {
-        return bench::format_named(argv[2]);
-    }
-    return std::nullopt;
+    return finish(kDisagree, watch.times(), report_of(faults));
 }
 
 }
 
 int main(int argc, char **argv)
 {
-    const std::optional<BIYOS_int> format = format_of(argc, argv);
-    if (!format)
+    const std::span<char *const> given(argv, static_cast<std::size_t>(argc));
+    const std::optional<bench::Arguments> arguments = bench::arguments_of(given.subspan(1));
+    if (!arguments)
     {
-        std::cerr << "usage: derivs <file> [fixed|nl|cbf]\n";
-        return bench::kError;
+        std::cerr << "usage: derivs [--scratch <folder>] <file> [fixed|nl|cbf]\n";
+        return bench::kError.code;
     }
     try
     {
-        return derivs(argv[1], *format);
+        return derivs(*arguments);
     }
     catch (const std::exception &error)
     {
         std::cerr << error.what() << '\n';
-        return bench::kError;
+        return bench::kError.code;
     }
 }

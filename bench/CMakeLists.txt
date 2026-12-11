@@ -2,6 +2,8 @@ cmake_minimum_required(VERSION 3.25)
 
 project(biyos_bench LANGUAGES CXX)
 
+enable_testing()
+
 option(BIYOS_WARNINGS_AS_ERRORS "Treat compiler warnings as errors" OFF)
 
 find_package(biyos 0.1.0 EXACT CONFIG REQUIRED)
@@ -37,3 +39,56 @@ add_executable(derivs derivs.cpp)
 target_link_libraries(derivs PRIVATE tool)
 set_target_properties(derivs PROPERTIES CXX_STANDARD 20 CXX_STANDARD_REQUIRED ON CXX_EXTENSIONS OFF)
 target_compile_options(derivs PRIVATE ${warnings})
+
+set(scratch ${CMAKE_CURRENT_BINARY_DIR}/scratch)
+file(MAKE_DIRECTORY ${scratch})
+set(tiny ${CMAKE_CURRENT_BINARY_DIR}/tiny.mps)
+set(spaced ${CMAKE_CURRENT_BINARY_DIR}/spaced.mps)
+file(WRITE ${tiny} [=[
+NAME TINY
+ROWS
+ N COST
+ L LIM
+COLUMNS
+ X COST 1 LIM 1
+ Y COST 2 LIM 1
+RHS
+ RHS LIM 4
+BOUNDS
+ UP BND X 3
+ENDATA
+]=])
+file(WRITE ${spaced} [=[
+NAME          SPACED
+ROWS
+ N  COST
+COLUMNS
+    Y" \2     COST                 1
+ENDATA
+]=])
+
+function(biyos_add_tool_test name)
+    add_test(NAME ${name} COMMAND ${ARGN})
+    set_tests_properties(${name} PROPERTIES
+        ENVIRONMENT_MODIFICATION PATH=path_list_prepend:$<TARGET_FILE_DIR:biyos::biyos>)
+endfunction()
+
+biyos_add_tool_test(roundtrip.same roundtrip --scratch ${scratch} ${tiny})
+biyos_add_tool_test(roundtrip.unwritable roundtrip --scratch ${scratch} ${spaced} fixed)
+biyos_add_tool_test(roundtrip.usage roundtrip ${tiny})
+biyos_add_tool_test(derivs.agree derivs ${tiny})
+biyos_add_tool_test(derivs.scratch derivs --scratch ${scratch} ${tiny})
+set_tests_properties(roundtrip.same PROPERTIES
+    PASS_REGULAR_EXPRESSION [=[
+{"outcome": "same", "times": {"read": [^}]*, "reread": [^}]*}, "figures": {}, "detail": ""}
+$]=])
+set_tests_properties(roundtrip.unwritable PROPERTIES
+    PASS_REGULAR_EXPRESSION [=[
+{"outcome": "unwritable", .*"detail": "[^"]*name 'Y\\" \\\\2' cannot be written[^"]*"}
+$]=])
+set_tests_properties(roundtrip.usage PROPERTIES
+    PASS_REGULAR_EXPRESSION "usage: roundtrip --scratch <folder> <file>")
+set_tests_properties(derivs.agree derivs.scratch PROPERTIES
+    PASS_REGULAR_EXPRESSION [=[
+{"outcome": "agree", "times": {"read": [^}]*, "eval": [^}]*}, "figures": {}, "detail": ""}
+$]=])

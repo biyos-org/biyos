@@ -4,6 +4,7 @@ import gzip
 import hashlib
 import io
 import json
+import math
 import os
 import sys
 import tarfile
@@ -12,9 +13,9 @@ import unittest
 from pathlib import Path
 
 from run import (
-    CHECKS,
     Instance,
     arguments,
+    last_line,
     generated,
     parse_list,
     run,
@@ -22,76 +23,52 @@ from run import (
     stamp_of,
 )
 
-TOOL = """
+SAME = {
+    "outcome": "same",
+    "times": {"read": 0.5},
+    "figures": {},
+    "detail": "",
+}
+TOOL = f"""
 import os
 import signal
 import sys
 import time
 
-text = open(sys.argv[1]).read()
+SAME = {json.dumps(SAME)!r}
+FORMS = ("fixed", "nl", "cbf")
+flag, scratch, source, *form = sys.argv[1:]
+generated = source.startswith("grid:")
+text = SAME if generated else open(source, encoding="utf-8").read()
+if flag != "--scratch" or not os.path.isdir(scratch):
+    sys.exit(4)
 if text == "sleep":
     time.sleep(60)
 if text == "crash":
     os.kill(os.getpid(), signal.SIGKILL)
-if text in ("fixed", "nl", "cbf") and sys.argv[3:] != [text]:
+if text == "killed":
+    print(SAME, flush=True)
+    os.kill(os.getpid(), signal.SIGKILL)
+if text in FORMS and form != [text]:
     sys.stderr.write("bad file 'source': line 1\\n")
     sys.exit(2)
 if text == "broken":
     sys.stderr.write("bad file 'source': line 3\\n")
     sys.exit(2)
+if text == "scratch":
+    text = "late" if os.listdir(scratch) else SAME
+    open(os.path.join(scratch, "written"), "w").close()
 print("read 0.5")
-if text == "unwritable":
-    print("name 'DEDO3 1R' cannot be written")
-    sys.exit(3)
-print("write 0.25")
-print("reread 0.125")
-if text == "differs":
-    print("function 0: term count 3 against 5")
-    sys.exit(1)
+if text in ("same", *FORMS):
+    print(SAME)
+elif text == "late":
+    print(SAME)
+    print("done")
+elif text == "crlf":
+    print(SAME, end="\\r\\n")
+elif text != "silent":
+    print(text)
 """
-DERIVS = """
-import sys
-
-text = open(sys.argv[1]).read()
-if sys.argv[2:] not in ([], ["nl"]):
-    sys.exit(4)
-if text == "broken":
-    sys.stderr.write("bad file 'source': line 3\\n")
-    sys.exit(2)
-print("read 0.5")
-print("eval 0.25")
-if text == "disagree":
-    print("1 faults: hess 47 -1908 against -1910")
-    sys.exit(1)
-"""
-LINALG = """
-import sys
-
-spec = sys.argv[1].startswith("grid:")
-text = "solved" if spec else open(sys.argv[1]).read()
-if text == "broken":
-    sys.stderr.write("bad file 'source': line 3: has '9' outside 1 to 2\\n")
-    sys.exit(2)
-print("size 3")
-print("analyse 0.5")
-print("factor 0.25")
-print("refactor 0.125")
-if text == "singular":
-    print("zero 1")
-    print("singular with 1 zero pivots")
-    sys.exit(4)
-print("solve 0.0625")
-print("positive 2")
-print("claim exact")
-print("backward 1e-16")
-if text == "mismatch":
-    print("inertia 2 1 0 against 1 2 0")
-    sys.exit(3)
-if text == "inaccurate":
-    print("backward 0.001 above 1e-08")
-    sys.exit(1)
-"""
-TOOLS = {"roundtrip": TOOL, "derivs": DERIVS, "linalg": LINALG}
 STAMP = {"commit": "0123abcd", "machine": {"host": "test"}}
 LIMIT = 30.0
 AFIRO = "https://example.org/afiro.mps.gz"
@@ -141,17 +118,19 @@ class RunTest(unittest.TestCase):
         path.write_bytes(bz2.compress(text.encode()))
         return Instance("netlib", name, path.as_uri(), sha256_of(path))
 
-    def records(self, *instances, limit=LIMIT, check="roundtrip"):
-        tool = [sys.executable, "-I", "-c", TOOLS[check]]
-        chosen = CHECKS[check]
+    def records(self, *instances, limit=LIMIT):
+        tool = [sys.executable, "-I", "-c", TOOL]
         with contextlib.redirect_stdout(io.StringIO()):
-            run(instances, self.cache, tool, chosen, self.record, limit, STAMP)
+            run(instances, self.cache, tool, self.record, limit, STAMP)
         lines = self.record.read_text().splitlines()
         return [json.loads(line) for line in lines]
 
-    def outcome(self, text, limit=LIMIT, check="roundtrip"):
+    def outcome(self, text, limit=LIMIT):
         served = self.served("afiro", text)
-        return self.records(served, limit=limit, check=check)[-1]
+        return self.records(served, limit=limit)[-1]
+
+    def recorded(self, **fields):
+        return self.outcome(json.dumps({**SAME, **fields}))
 
     def cached(self):
         return list((self.cache / "netlib").iterdir())
@@ -197,30 +176,97 @@ class RunTest(unittest.TestCase):
         self.assertEqual(self.records(cbf)[-1]["outcome"], "same")
         self.assertEqual(self.outcome("cbf")["outcome"], "error")
 
-    def test_same(self):
-        entry = self.outcome("same")
+    def test_record(self):
+        entry = self.recorded(
+            outcome="solved",
+            times={"factor": 0.25, "solve": 0.125},
+            figures={"size": 3, "backward": 1e-16, "claim": "exact"},
+        )
         self.assertEqual(entry["library"], "netlib")
         self.assertEqual(entry["instance"], "afiro")
-        self.assertEqual(entry["outcome"], "same")
+        self.assertEqual(entry["outcome"], "solved")
         self.assertEqual(entry["detail"], "")
         self.assertEqual(entry["commit"], STAMP["commit"])
         self.assertEqual(entry["machine"], STAMP["machine"])
         times = entry["times"]
-        phases = (times["read"], times["write"], times["reread"])
-        self.assertEqual(phases, (0.5, 0.25, 0.125))
+        self.assertEqual((times["factor"], times["solve"]), (0.25, 0.125))
         self.assertIn("wall", times)
+        figures = {"size": 3, "backward": 1e-16, "claim": "exact"}
+        self.assertEqual(entry["figures"], figures)
 
-    def test_differs(self):
-        entry = self.outcome("differs")
+    def test_detail(self):
+        detail = "function 0: term count 3 against 5"
+        entry = self.recorded(outcome="differs", detail=detail)
         self.assertEqual(entry["outcome"], "differs")
-        self.assertEqual(entry["detail"], "function 0: term count 3 against 5")
+        self.assertEqual(entry["detail"], detail)
 
-    def test_unwritable(self):
-        entry = self.outcome("unwritable")
-        self.assertEqual(entry["outcome"], "unwritable")
-        self.assertEqual(entry["detail"], "name 'DEDO3 1R' cannot be written")
-        self.assertEqual(entry["times"]["read"], 0.5)
-        self.assertNotIn("write", entry["times"])
+    def test_no_record(self):
+        entry = self.outcome("silent")
+        self.assertEqual(entry["outcome"], "error")
+        self.assertEqual(entry["detail"], "exit 0: no record")
+        self.assertEqual(list(entry["times"]), ["wall"])
+
+    def test_garbled(self):
+        self.assertEqual(self.outcome('{"outcome": ')["outcome"], "error")
+
+    def test_late(self):
+        self.assertEqual(self.outcome("late")["outcome"], "error")
+
+    def test_bad_record(self):
+        cases = {
+            "missing": {"outcome": "same", "times": {}, "figures": {}},
+            "extra": {**SAME, "wall": 1.0},
+            "outcome": {**SAME, "outcome": 0},
+            "times": {**SAME, "times": []},
+            "seconds": {**SAME, "times": {"read": "0.5"}},
+            "flag": {**SAME, "times": {"read": True}},
+            "negative": {**SAME, "times": {"read": -0.5}},
+            "infinite": {**SAME, "times": {"read": math.inf}},
+            "nan": {**SAME, "times": {"read": math.nan}},
+            "wall": {**SAME, "times": {"wall": 0.5}},
+            "figures": {**SAME, "figures": None},
+            "true": {**SAME, "figures": {"size": True}},
+            "null": {**SAME, "figures": {"size": None}},
+            "array": {**SAME, "figures": {"size": [3]}},
+            "object": {**SAME, "figures": {"size": {"rows": 3}}},
+            "detail": {**SAME, "detail": 1},
+            "list": [SAME],
+        }
+        for name, found in cases.items():
+            with self.subTest(name):
+                entry = self.outcome(json.dumps(found))
+                self.assertEqual(entry["outcome"], "error")
+                self.assertEqual(entry["detail"], "exit 0: no record")
+
+    def test_non_finite_figure(self):
+        figures = {"backward": math.nan, "growth": math.inf}
+        entry = self.recorded(figures=figures)
+        self.assertEqual(entry["outcome"], "same")
+        self.assertTrue(math.isnan(entry["figures"]["backward"]))
+        self.assertEqual(entry["figures"]["growth"], math.inf)
+
+    def test_killed(self):
+        entry = self.outcome("killed")
+        self.assertEqual(entry["outcome"], "error")
+        detail = "exit -9: killed after its record"
+        self.assertEqual(entry["detail"], detail)
+
+    def test_last_line(self):
+        record = json.dumps(SAME)
+        self.assertEqual(last_line(f"read 0.5\r\n{record}\r\n"), record)
+        separated = json.dumps({**SAME, "detail": "a\u2028b\x85c"})
+        self.assertEqual(last_line(f"read 0.5\n{separated}\n"), separated)
+        self.assertEqual(last_line(""), "")
+
+    def test_separators(self):
+        detail = "a\u2028b\u2029c\x85d"
+        record = json.dumps({**SAME, "detail": detail}, ensure_ascii=False)
+        entry = self.outcome(record)
+        self.assertEqual(entry["outcome"], "same")
+        self.assertEqual(entry["detail"], detail)
+
+    def test_crlf(self):
+        self.assertEqual(self.outcome("crlf")["outcome"], "same")
 
     def test_error(self):
         entry = self.outcome("broken")
@@ -229,84 +275,30 @@ class RunTest(unittest.TestCase):
 
     def test_crash(self):
         entry = self.outcome("crash")
-        self.assertEqual(entry["outcome"], "crash")
-        self.assertEqual(entry["detail"], "exit -9")
+        self.assertEqual(entry["outcome"], "error")
+        self.assertEqual(entry["detail"], "exit -9: no record")
         self.assertEqual(list(entry["times"]), ["wall"])
 
     def test_timeout(self):
         entry = self.outcome("sleep", limit=0.5)
         self.assertEqual(entry["outcome"], "timeout")
+        self.assertEqual(entry["times"], {"wall": 0.5})
 
-    def test_agree(self):
-        entry = self.outcome("agree", check="derivs")
-        self.assertEqual(entry["outcome"], "agree")
-        self.assertEqual(entry["detail"], "")
-        times = entry["times"]
-        self.assertEqual((times["read"], times["eval"]), (0.5, 0.25))
-
-    def test_disagree(self):
-        entry = self.outcome("disagree", check="derivs")
-        self.assertEqual(entry["outcome"], "disagree")
-        detail = "1 faults: hess 47 -1908 against -1910"
-        self.assertEqual(entry["detail"], detail)
-
-    def test_derivs_error(self):
-        entry = self.outcome("broken", check="derivs")
-        self.assertEqual(entry["outcome"], "error")
-        self.assertEqual(entry["detail"], "exit 2: bad file 'source': line 3")
-
-    def test_derivs_form(self):
-        nl = self.served("afiro", "nl", form="nl")
-        entry = self.records(nl, check="derivs")[-1]
-        self.assertEqual(entry["outcome"], "agree")
-
-    def test_solved(self):
-        entry = self.outcome("solved", check="linalg")
-        self.assertEqual(entry["outcome"], "solved")
-        self.assertEqual(entry["detail"], "")
-        times = entry["times"]
-        phases = ("analyse", "factor", "refactor", "solve")
-        self.assertEqual(
-            tuple(times[phase] for phase in phases), (0.5, 0.25, 0.125, 0.0625)
-        )
-        figures = entry["figures"]
-        self.assertEqual(figures["size"], 3.0)
-        self.assertEqual(figures["positive"], 2.0)
-        self.assertEqual(figures["claim"], "exact")
-        self.assertEqual(figures["backward"], 1e-16)
-
-    def test_inertia(self):
-        entry = self.outcome("mismatch", check="linalg")
-        self.assertEqual(entry["outcome"], "mismatch")
-        self.assertEqual(entry["detail"], "inertia 2 1 0 against 1 2 0")
-        self.assertEqual(entry["figures"]["positive"], 2.0)
-
-    def test_inaccurate(self):
-        entry = self.outcome("inaccurate", check="linalg")
-        self.assertEqual(entry["outcome"], "inaccurate")
-        self.assertEqual(entry["detail"], "backward 0.001 above 1e-08")
-        self.assertEqual(entry["figures"]["backward"], 1e-16)
-
-    def test_singular(self):
-        entry = self.outcome("singular", check="linalg")
-        self.assertEqual(entry["outcome"], "singular")
-        self.assertEqual(entry["detail"], "singular with 1 zero pivots")
-        self.assertNotIn("solve", entry["times"])
-        self.assertEqual(entry["figures"]["zero"], 1.0)
-
-    def test_linalg_error(self):
-        entry = self.outcome("broken", check="linalg")
-        self.assertEqual(entry["outcome"], "error")
-        self.assertIn("line 3", entry["detail"])
-        self.assertEqual(entry["figures"], {})
+    def test_scratch(self):
+        first = self.served("first", "scratch")
+        second = self.served("second", "scratch")
+        entries = self.records(first, second)
+        outcomes = [entry["outcome"] for entry in entries]
+        self.assertEqual(outcomes, ["same", "same"])
+        self.assertEqual(list(self.cache.iterdir()), [self.cache / "netlib"])
 
     def test_generated(self):
         spec = generated(["grid:3:2"])
         self.assertEqual(spec, [Instance("generated", "grid:3:2", "", "")])
-        entry = self.records(*spec, check="linalg")[-1]
+        entry = self.records(*spec)[-1]
         self.assertEqual(entry["library"], "generated")
         self.assertEqual(entry["instance"], "grid:3:2")
-        self.assertEqual(entry["outcome"], "solved")
+        self.assertEqual(entry["outcome"], "same")
         self.assertEqual(list(self.cache.iterdir()), [])
 
     def test_nothing(self):
@@ -319,14 +311,13 @@ class RunTest(unittest.TestCase):
         self.assertIn("needs --lists or --generate", error.getvalue())
 
     def test_archive(self):
-        members = {"qp/qp_b.mtx": "broken", "qp/qp.mtx": "solved"}
+        members = {"qp/qp_b.mtx": "broken", "qp/qp.mtx": json.dumps(SAME)}
         archive = self.archived("qp", members)
-        entry = self.records(archive, check="linalg")[-1]
-        self.assertEqual(entry["outcome"], "solved")
+        self.assertEqual(self.records(archive)[-1]["outcome"], "same")
 
     def test_archive_without_matrix(self):
-        archive = self.archived("qp", {"../qp.mtx": "solved"})
-        entry = self.records(archive, check="linalg")[-1]
+        archive = self.archived("qp", {"../qp.mtx": "same"})
+        entry = self.records(archive)[-1]
         self.assertEqual(entry["outcome"], "refused")
         self.assertIn("qp/qp.mtx", entry["detail"])
 
@@ -339,19 +330,16 @@ class RunTest(unittest.TestCase):
             link.linkname = "/etc/passwd"
             archive.addfile(link)
         served = Instance("kkt", "qp", path.as_uri(), sha256_of(path))
-        entry = self.records(served, check="linalg")[-1]
+        entry = self.records(served)[-1]
         self.assertEqual(entry["outcome"], "refused")
 
     def test_broken_archive(self):
-        archive = self.archived("qp", {"qp/qp.mtx": "solved"})
+        archive = self.archived("qp", {"qp/qp.mtx": "same"})
         path = self.file_of("qp.tar.gz")
         path.write_bytes(path.read_bytes()[:-30])
         broken = Instance("kkt", "qp", archive.url, sha256_of(path))
-        entry = self.records(broken, check="linalg")[-1]
+        entry = self.records(broken)[-1]
         self.assertEqual(entry["outcome"], "refused")
-
-    def test_no_figures(self):
-        self.assertEqual(self.outcome("same")["figures"], {})
 
     def test_mismatch(self):
         served = self.served("afiro", "same")
@@ -398,7 +386,7 @@ class RunTest(unittest.TestCase):
         self.assertEqual(outcomes, ["same", "same"])
 
     def test_stamp(self):
-        tool = ["linalg", "la_ldl=multifrontal"]
+        tool = ["roundtrip"]
         stamp = stamp_of(self.root, tool)
         self.assertEqual(stamp["tool"], tool)
 
@@ -428,7 +416,7 @@ class RunTest(unittest.TestCase):
         same = self.served("same", "same")
         entries = self.records(crash, same)
         outcomes = [(entry["instance"], entry["outcome"]) for entry in entries]
-        self.assertEqual(outcomes, [("crash", "crash"), ("same", "same")])
+        self.assertEqual(outcomes, [("crash", "error"), ("same", "same")])
 
 
 if __name__ == "__main__":

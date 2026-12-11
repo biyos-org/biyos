@@ -5,6 +5,7 @@ CPP = (
     "library/src/*",
     "library/include/*",
     "library/tests/*",
+    "library/bench/*",
     "examples/code/c/*",
     "examples/test/c/*",
     "examples/CMakeLists.txt",

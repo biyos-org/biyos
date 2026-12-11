@@ -29,8 +29,9 @@ using biyos::OptionKind;
 using biyos::bench::integer_of;
 using biyos::bench::kError;
 using biyos::bench::kkt;
-using biyos::bench::kSolved;
+using biyos::bench::print;
 using biyos::bench::read_market;
+using biyos::bench::Record;
 using biyos::bench::Shape;
 using biyos::bench::Spec;
 using biyos::bench::spec_of;
@@ -40,6 +41,7 @@ using biyos::bench::time_phases;
 
 constexpr biyos::Index kPlane = 2;
 constexpr biyos::Index kSpace = 3;
+constexpr std::string_view kScratch = "--scratch";
 
 [[noreturn]] void refuse_value(std::string_view name, std::string_view text)
 {
@@ -110,34 +112,48 @@ System read_file(const std::string &path)
     return {.matrix = read_market(input, path), .inertia = std::nullopt};
 }
 
-int time_spec(Env &env, const Spec &spec)
+Record time_spec(Env &env, const Spec &spec)
 {
     switch (spec.shape)
     {
     case Shape::Grid:
-        return time_phases(env, kkt(kPlane, spec.first, spec.second), std::cout);
+        return time_phases(env, kkt(kPlane, spec.first, spec.second));
     case Shape::Cube:
-        return time_phases(env, kkt(kSpace, spec.first, spec.second), std::cout);
+        return time_phases(env, kkt(kSpace, spec.first, spec.second));
     case Shape::Front:
-        time_front(env, spec.first, spec.second, std::cout);
-        return kSolved;
+        return time_front(env, spec.first, spec.second);
     }
-    return kError;
+    throw Error(ErrorKind::Internal, "spec", "has an unknown shape");
 }
 
-int run(std::span<char *const> arguments)
+std::span<char *const> set_next(Env &env, std::span<char *const> options)
+{
+    if (options.front() != kScratch)
+    {
+        set_option(env, options.front());
+        return options.subspan(1);
+    }
+    if (options.size() < 2)
+    {
+        throw Error(ErrorKind::InvalidArgument, std::string(kScratch), "needs a folder");
+    }
+    return options.subspan(2);
+}
+
+Record run(std::span<char *const> arguments)
 {
     if (arguments.empty())
     {
         throw Error(ErrorKind::InvalidArgument,
                     "linalg",
-                    "takes name=value options, then a source");
+                    "takes name=value options, maybe --scratch <folder>, then a source");
     }
     Env env;
     biyos::linalg::add_bricks(env.registry(), env.pool());
-    for (const char *argument : arguments.first(arguments.size() - 1))
+    std::span<char *const> options = arguments.first(arguments.size() - 1);
+    while (!options.empty())
     {
-        set_option(env, argument);
+        options = set_next(env, options);
     }
     const std::string source = arguments.back();
     const std::optional<Spec> spec = spec_of(source);
@@ -145,7 +161,7 @@ int run(std::span<char *const> arguments)
     {
         return time_spec(env, *spec);
     }
-    return time_phases(env, read_file(source), std::cout);
+    return time_phases(env, read_file(source));
 }
 
 }
@@ -154,11 +170,14 @@ int main(int argc, char **argv)
 {
     try
     {
-        return run(std::span<char *const>(argv, static_cast<std::size_t>(argc)).subspan(1));
+        const Record record =
+            run(std::span<char *const>(argv, static_cast<std::size_t>(argc)).subspan(1));
+        print(record, std::cout);
+        return record.outcome.code;
     }
     catch (const std::exception &error)
     {
         std::cerr << error.what() << '\n';
-        return kError;
+        return kError.code;
     }
 }
