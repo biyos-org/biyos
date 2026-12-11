@@ -1,14 +1,21 @@
+from decimal import Decimal
+from math import inf
+
 PAGE = "options.qmd"
-INFINITE = {"infinity": "∞", "-infinity": "−∞"}
+INFINITE = {inf: "∞", -inf: "−∞"}
+PLAIN_FROM = 0.1
 HEADER = ("Macro", "Id", "Kind", "Default", "Accepts")
 RULE = ("-" * 37, "-" * 3 + ":", "-" * 11, "-" * 37, "-" * 37)
 
 
-def number(raw):
-    if raw in INFINITE:
-        return INFINITE[raw]
-    value = float(raw)
-    return str(int(value)) if value.is_integer() else raw
+def number(value):
+    if value in INFINITE:
+        return INFINITE[value]
+    if float(value).is_integer():
+        return str(int(value))
+    if abs(value) < PLAIN_FROM:
+        return format(Decimal(repr(value)), "e")
+    return repr(value)
 
 
 def shown(option):
@@ -16,8 +23,9 @@ def shown(option):
         return f"`{number(option.default)}`"
     if option.kind == "flags":
         return "`(0, 0)`"
-    text = option.default.strip('"')
-    return f"`{text}`" if text else "empty"
+    if option.kind == "bool":
+        return f"`{str(option.default).lower()}`"
+    return f"`{option.default}`" if option.default else "empty"
 
 
 def whole(macro):

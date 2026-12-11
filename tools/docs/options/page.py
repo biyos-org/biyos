@@ -2,20 +2,23 @@ import argparse
 import json
 from pathlib import Path
 
+import biyos
+
+import catalog
 import entries
-import table
 
 
 def arguments():
     parser = argparse.ArgumentParser()
-    parser.add_argument("--library", type=Path, required=True)
+    parser.add_argument("--header", type=Path, required=True)
     parser.add_argument("--out", type=Path, required=True)
     return parser.parse_args()
 
 
 def main():
     given = arguments()
-    options = table.read(given.library)
+    with biyos.Env() as env:
+        options = catalog.read(env, given.header.read_text())
     given.out.mkdir(exist_ok=True)
     text = "\n\n".join(entries.entry(option) for option in options) + "\n"
     (given.out / "options.md").write_text(text)

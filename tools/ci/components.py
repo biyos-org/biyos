@@ -39,8 +39,6 @@ TEXT = {
 INSIDE = {"names the library folder": r"\blibrary/"}
 ROUTES = {ROUTE: r"[\"']library/(src|bench)/(?!\*[\"'])"}
 ALLOWED = {
-    ("tools/docs/options/table.py", SOURCES): "the options page parses them",
-    ("tools/docs/options/test_table.py", SOURCES): "its tests mimic them",
     (CHANGES, ROUTE): "docs run on the options sources they parse",
 }
 
