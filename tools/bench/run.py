@@ -6,6 +6,7 @@ import json
 import math
 import os
 import platform
+import re
 import shutil
 import subprocess
 import sys
@@ -33,6 +34,8 @@ ARCHIVE = ".tar.gz"
 OPENERS = {".gz": gzip.open, ".bz2": bz2.open}
 FORMS = ("", "fixed", "nl", "cbf")
 GENERATED = "generated"
+OPTIMUM = "opt="
+DECIMAL = re.compile(r"-?(\d+\.?\d*|\.\d+)([eE][-+]?\d+)?")
 FIELDS = {"outcome": str, "times": dict, "figures": dict, "detail": str}
 WALL = "wall"
 
@@ -44,6 +47,23 @@ class Instance:
     url: str
     sha256: str
     form: str = ""
+    optimum: str = ""
+
+
+def finite(text):
+    return DECIMAL.fullmatch(text) is not None and math.isfinite(float(text))
+
+
+def instance_of(library, fields):
+    optimum = ""
+    if fields[-1].startswith(OPTIMUM):
+        optimum = fields.pop().removeprefix(OPTIMUM)
+        if not finite(optimum):
+            return None
+    form = fields[3] if len(fields) == 4 else ""
+    if len(fields) not in (3, 4) or form not in FORMS:
+        return None
+    return Instance(library, *fields[:3], form, optimum)
 
 
 def parse_list(path):
@@ -53,12 +73,13 @@ def parse_list(path):
         fields = line.split()
         if not fields or fields[0].startswith("#"):
             continue
-        form = fields[3] if len(fields) == 4 else ""
-        if len(fields) not in (3, 4) or form not in FORMS:
+        instance = instance_of(library, fields)
+        if instance is None:
             raise ValueError(
-                f"{path}:{number}: expected name, URL, SHA-256, maybe a form"
+                f"{path}:{number}: expected name, URL, SHA-256, "
+                "maybe a form, maybe opt=<value>"
             )
-        instances.append(Instance(library, *fields[:3], form))
+        instances.append(instance)
     return instances
 
 
@@ -190,9 +211,10 @@ def judged(done):
     return found
 
 
-def measured(tool, source, scratch, limit, form):
+def measured(tool, source, scratch, limit, instance):
     command = [*tool, "--scratch", str(scratch), str(source)]
-    command += [form] if form else []
+    command += [instance.form] if instance.form else []
+    command += ["--optimum", instance.optimum] if instance.optimum else []
     start = time.monotonic()
     try:
         done = subprocess.run(
@@ -224,7 +246,7 @@ def attempt(instance, cache, tool, limit):
             return verdict("refused", str(error))
         scratch = folder / "scratch"
         scratch.mkdir()
-        return measured(tool, source, scratch, limit, instance.form)
+        return measured(tool, source, scratch, limit, instance)
 
 
 def record_of(instance, found, stamp):
