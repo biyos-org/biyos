@@ -34,7 +34,6 @@ AREAS = {
         "library/include/*",
         "examples/*",
         "interfaces/python/*",
-        "library/src/core/options/*",
     ),
 }
 EVERYTHING = (".github/*",)

@@ -49,7 +49,7 @@ class ChangeTest(unittest.TestCase):
         )
 
     def test_options(self):
-        self.assertIn("docs", on(["library/src/core/options/table.cpp"]))
+        self.assertNotIn("docs", on(["library/src/core/options/table.cpp"]))
 
     def test_header(self):
         self.assertEqual(
