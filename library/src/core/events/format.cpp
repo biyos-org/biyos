@@ -106,17 +106,6 @@ std::size_t append_char(std::string &line, std::string_view rest)
     return sequence.size;
 }
 
-void append_quoted(std::string &line, std::string_view text)
-{
-    line += '"';
-    std::size_t at = 0;
-    while (at < text.size())
-    {
-        at += append_char(line, text.substr(at));
-    }
-    line += '"';
-}
-
 void append_key(std::string &line, std::string_view name)
 {
     if (line.back() != '{')
@@ -144,6 +133,17 @@ void append_fields(std::string &line, const std::vector<Field> &fields)
     line += '}';
 }
 
+}
+
+void append_quoted(std::string &line, std::string_view text)
+{
+    line += '"';
+    std::size_t at = 0;
+    while (at < text.size())
+    {
+        at += append_char(line, text.substr(at));
+    }
+    line += '"';
 }
 
 std::string format_text(const Event &event)

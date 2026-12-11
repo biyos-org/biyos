@@ -11,6 +11,7 @@
 namespace
 {
 
+using biyos::append_quoted;
 using biyos::Event;
 using biyos::EventKind;
 using biyos::EventLevel;
@@ -191,6 +192,13 @@ TEST(FormatTest, JsonEscapes)
     EXPECT_EQ(json_of("\x7f /"), json_line("\"\x7f /\""));
     const std::string utf8 = "caf\xc3\xa9 \xe2\x82\xac \xf0\x9d\x84\x9e";
     EXPECT_EQ(json_of(utf8), json_line("\"" + utf8 + "\""));
+}
+
+TEST(FormatTest, Quoted)
+{
+    std::string line = "{";
+    append_quoted(line, "a\"b\\c\n");
+    EXPECT_EQ(line, R"({"a\"b\\c\n")");
 }
 
 TEST(FormatTest, Malformed)
