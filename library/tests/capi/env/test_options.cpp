@@ -186,6 +186,22 @@ BIYOS_int source_of(const Model &model, BIYOS_int option)
     return source;
 }
 
+BIYOS_int deprecation_of(const Env &env, BIYOS_int option)
+{
+    BIYOS_int since = 0;
+    BIYOS_int deprecated = -1;
+    BIYOS_int retired = 0;
+    EXPECT_EQ(BIYOS_getoptver(env.get(), option, &since, &deprecated, &retired), BIYOS_OK);
+    return deprecated;
+}
+
+BIYOS_int replacement_of(const Env &env, BIYOS_int option)
+{
+    BIYOS_int replacement = -1;
+    EXPECT_EQ(BIYOS_getoptrepl(env.get(), option, &replacement), BIYOS_OK);
+    return replacement;
+}
+
 }
 
 TEST(CApiTest, OptionIds)
@@ -369,6 +385,34 @@ TEST(CApiTest, VersionArguments)
     EXPECT_EQ(since, -1);
     EXPECT_EQ(deprecated, -1);
     EXPECT_EQ(retired, -1);
+}
+
+TEST(CApiTest, OptionReplacements)
+{
+    const Env env;
+    BIYOS_int n = 0;
+    ASSERT_EQ(BIYOS_getnopt(env.get(), &n), BIYOS_OK);
+    for (BIYOS_int id = 1; id <= n; ++id)
+    {
+        const BIYOS_int replacement = replacement_of(env, id);
+        EXPECT_EQ(replacement != 0, deprecation_of(env, id) != 0) << id;
+        if (replacement != 0)
+        {
+            EXPECT_EQ(deprecation_of(env, replacement), 0) << id;
+        }
+    }
+}
+
+TEST(CApiTest, ReplacementArguments)
+{
+    const Env env;
+    BIYOS_int replacement = -1;
+    EXPECT_EQ(BIYOS_getoptrepl(env.get(), 53, &replacement), BIYOS_ERR_BADARG);
+    EXPECT_EQ(env.message(), "invalid argument: option 53: unknown");
+    EXPECT_EQ(BIYOS_getoptrepl(env.get(), BIYOS_OPT_SEED, nullptr), BIYOS_ERR_BADARG);
+    EXPECT_EQ(env.message(), "invalid argument: argument 'repl': is null");
+    EXPECT_EQ(BIYOS_getoptrepl(nullptr, BIYOS_OPT_SEED, &replacement), BIYOS_ERR_BADARG);
+    EXPECT_EQ(replacement, -1);
 }
 
 TEST(CApiTest, UnknownName)

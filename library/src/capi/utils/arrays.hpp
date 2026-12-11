@@ -95,6 +95,21 @@ void write_field(std::span<const std::type_identity_t<Record>> records, Field Re
     }
 }
 
+template <typename Record>
+void write_text(std::span<const std::type_identity_t<Record>> records,
+                std::string_view Record::*field,
+                const char **to)
+{
+    if (to == nullptr)
+    {
+        return;
+    }
+    for (std::size_t k = 0; k < records.size(); ++k)
+    {
+        to[k] = (records[k].*field).data();
+    }
+}
+
 template <typename Record, typename Field, typename T>
     requires field_of<Field, T>
 void read_field(std::span<std::type_identity_t<Record>> records,

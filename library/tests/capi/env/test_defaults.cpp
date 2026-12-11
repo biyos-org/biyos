@@ -70,6 +70,21 @@ void expect_refused(const Env &env, BIYOS_int opt)
     EXPECT_EQ(BIYOS_getoptstrdflt(env.get(), opt, &text), BIYOS_ERR_BADARG);
 }
 
+void expect_flags(const Env &env, BIYOS_int opt)
+{
+    BIYOS_mask on = ~BIYOS_mask{0};
+    BIYOS_mask off = ~BIYOS_mask{0};
+    EXPECT_EQ(BIYOS_getoptflgdflt(env.get(), opt, &on, &off), BIYOS_OK);
+    EXPECT_EQ(on & off, 0U) << opt;
+}
+
+void expect_no_parts(const Env &env, BIYOS_int opt)
+{
+    BIYOS_mask on = 0;
+    BIYOS_mask off = 0;
+    EXPECT_EQ(BIYOS_getoptflgdflt(env.get(), opt, &on, &off), BIYOS_ERR_BADARG);
+}
+
 void expect_default(const Env &env, BIYOS_int opt)
 {
     BIYOS_int kind = 0;
@@ -78,19 +93,24 @@ void expect_default(const Env &env, BIYOS_int opt)
     {
     case OptionKind::Bool:
         expect_bool(env, opt);
+        expect_no_parts(env, opt);
         break;
     case OptionKind::Int:
     case OptionKind::Enum:
         expect_int(env, opt);
+        expect_no_parts(env, opt);
         break;
     case OptionKind::Double:
         expect_double(env, opt);
+        expect_no_parts(env, opt);
         break;
     case OptionKind::String:
         expect_string(env, opt);
+        expect_no_parts(env, opt);
         break;
     case OptionKind::Flags:
         expect_refused(env, opt);
+        expect_flags(env, opt);
         break;
     }
 }
@@ -166,6 +186,8 @@ TEST(CApiTest, DefaultKinds)
     BIYOS_int number = -1;
     BIYOS_real value = -1.0;
     const char *text = nullptr;
+    BIYOS_mask on = 7;
+    BIYOS_mask off = 7;
     EXPECT_EQ(BIYOS_getoptbooldflt(env.get(), BIYOS_OPT_SEED, &number), BIYOS_ERR_BADARG);
     EXPECT_EQ(env.message(), std::string(kOption) + "'seed': is an int, not a bool");
     EXPECT_EQ(BIYOS_getoptintdflt(env.get(), BIYOS_OPT_REPRO, &number), BIYOS_ERR_BADARG);
@@ -174,7 +196,11 @@ TEST(CApiTest, DefaultKinds)
     EXPECT_EQ(env.message(), std::string(kOption) + "'presolve': is a bool, not a double");
     EXPECT_EQ(BIYOS_getoptstrdflt(env.get(), BIYOS_OPT_CHK, &text), BIYOS_ERR_BADARG);
     EXPECT_EQ(env.message(), std::string(kOption) + "'checking': is an enum, not a string");
+    EXPECT_EQ(BIYOS_getoptflgdflt(env.get(), BIYOS_OPT_SEED, &on, &off), BIYOS_ERR_BADARG);
+    EXPECT_EQ(env.message(), std::string(kOption) + "'seed': is an int, not flags");
     EXPECT_EQ(number, -1);
+    EXPECT_EQ(on, 7U);
+    EXPECT_EQ(off, 7U);
     EXPECT_EQ(bits_of(value), bits_of(-1.0));
     EXPECT_EQ(text, nullptr);
 }
@@ -190,6 +216,7 @@ TEST(CApiTest, DefaultIds)
         BIYOS_int number = 0;
         BIYOS_real value = 0.0;
         const char *text = nullptr;
+        BIYOS_mask mask = 0;
         EXPECT_EQ(BIYOS_getoptbooldflt(env.get(), opt, &number), BIYOS_ERR_BADARG);
         EXPECT_EQ(env.message(), message);
         EXPECT_EQ(BIYOS_getoptintdflt(env.get(), opt, &number), BIYOS_ERR_BADARG);
@@ -202,6 +229,9 @@ TEST(CApiTest, DefaultIds)
         EXPECT_EQ(env.message(), message);
         EXPECT_EQ(BIYOS_getoptdblbnd(env.get(), opt, &value, &value), BIYOS_ERR_BADARG);
         EXPECT_EQ(env.message(), message);
+        EXPECT_EQ(BIYOS_getoptflgdflt(env.get(), opt, &mask, &mask), BIYOS_ERR_BADARG);
+        EXPECT_EQ(env.message(), message);
+        EXPECT_EQ(mask, 0U);
         EXPECT_EQ(number, 0);
         EXPECT_EQ(bits_of(value), bits_of(0.0));
         EXPECT_EQ(text, nullptr);

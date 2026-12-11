@@ -338,6 +338,16 @@ return `BIYOS_OK`, with the three versions written.
 note Each version is `10000 * major + 100 * minor + patch`, such as 100 for 0.1.0. Minor and patch numbers stay below 100, so versions compare as their numbers do.
 since 0.1.0
 
+function BIYOS_getoptrepl
+summary Give the option that replaces a deprecated one.
+param env in The environment.
+param opt in The id of the option.
+param repl out Receives the id of the replacing option, or 0 when the option is not deprecated.
+return `BIYOS_OK`, with the id in `*repl`.
+note Every deprecated option names a replacement, and that replacement is not itself deprecated.
+see BIYOS_getoptver
+since 0.1.0
+
 function BIYOS_getoptbooldflt
 summary Give the default of a bool option.
 param env in The environment.
@@ -382,6 +392,18 @@ note The default is the library's own, the value a fresh environment holds. A va
 see BIYOS_getenvstropt
 since 0.1.0
 
+function BIYOS_getoptflgdflt
+summary Give the parts of a flags option that are on and off by default.
+param env in The environment.
+param opt in The id of a flags option.
+param on out Receives the parts on by default.
+param off out Receives the parts off by default.
+return `BIYOS_OK`, with the masks in `*on` and `*off`.
+error BIYOS_ERR_BADARG The option is not a flags option.
+note A part in neither mask has no fixed default: the solve decides whether it runs. These defaults apply to a part that `BIYOS_setenvflgopt` and `BIYOS_setmdlflgopt` leave in neither of their masks.
+see BIYOS_getoptflg BIYOS_getenvflgopt
+since 0.1.0
+
 function BIYOS_getoptintbnd
 summary Give the range an int option accepts.
 param env in The environment.
@@ -407,14 +429,14 @@ see BIYOS_getoptdbldflt
 since 0.1.0
 
 function BIYOS_getnoptval
-summary Count the values of an enum option.
+summary Count the values of an enum option or the parts of a flags option.
 param env in The environment.
-param opt in The id of an enum option.
-param n out Receives the number of values the option accepts.
+param opt in The id of an enum or flags option.
+param n out Receives the number of values or parts.
 return `BIYOS_OK`, with the count in `*n`.
-error BIYOS_ERR_BADARG The option is not an enum option.
-note The count is the `cap` that `BIYOS_getoptval` needs.
-see BIYOS_getoptval
+error BIYOS_ERR_BADARG The option is neither an enum nor a flags option.
+note The count is the `cap` that `BIYOS_getoptval` or `BIYOS_getoptflg` needs.
+see BIYOS_getoptval BIYOS_getoptflg
 since 0.1.0
 
 function BIYOS_getoptval
@@ -428,6 +450,19 @@ return `BIYOS_OK` once the arrays are written.
 error BIYOS_ERR_BADARG The option is not an enum option, `cap` is negative, or `cap` is less than the count `BIYOS_getnoptval` gives.
 note The strings belong to the library and stay valid as long as it is loaded. `BIYOS_setenvintopt` and `BIYOS_setmdlintopt` accept exactly these numbers for the option.
 see BIYOS_getnoptval BIYOS_getoptintdflt
+since 0.1.0
+
+function BIYOS_getoptflg
+summary List the parts of a flags option, by bit and name.
+param env in The environment.
+param opt in The id of a flags option.
+param cap in The number of parts the output arrays hold.
+param bit out Receives the bit of each part, a mask with one bit set; skipped when null.
+param name out Receives the name of each part; skipped when null.
+return `BIYOS_OK` once the arrays are written.
+error BIYOS_ERR_BADARG The option is not a flags option, `cap` is negative, or `cap` is less than the count `BIYOS_getnoptval` gives.
+note The strings belong to the library and stay valid as long as it is loaded. The masks of `BIYOS_setenvflgopt` and `BIYOS_setmdlflgopt` are made of these bits.
+see BIYOS_getnoptval BIYOS_getenvflgopt
 since 0.1.0
 
 function BIYOS_setenvboolopt

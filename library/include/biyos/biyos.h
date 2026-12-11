@@ -155,10 +155,15 @@ BIYOS_API BIYOS_status BIYOS_getoptver(BIYOS_env *env,
                                        BIYOS_int *since,
                                        BIYOS_int *deprecated,
                                        BIYOS_int *retired);
+BIYOS_API BIYOS_status BIYOS_getoptrepl(BIYOS_env *env, BIYOS_int opt, BIYOS_int *repl);
 BIYOS_API BIYOS_status BIYOS_getoptbooldflt(BIYOS_env *env, BIYOS_int opt, BIYOS_int *val);
 BIYOS_API BIYOS_status BIYOS_getoptintdflt(BIYOS_env *env, BIYOS_int opt, BIYOS_int *val);
 BIYOS_API BIYOS_status BIYOS_getoptdbldflt(BIYOS_env *env, BIYOS_int opt, BIYOS_real *val);
 BIYOS_API BIYOS_status BIYOS_getoptstrdflt(BIYOS_env *env, BIYOS_int opt, const char **val);
+BIYOS_API BIYOS_status BIYOS_getoptflgdflt(BIYOS_env *env,
+                                           BIYOS_int opt,
+                                           BIYOS_mask *on,
+                                           BIYOS_mask *off);
 BIYOS_API BIYOS_status BIYOS_getoptintbnd(BIYOS_env *env,
                                           BIYOS_int opt,
                                           BIYOS_int *lb,
@@ -172,6 +177,11 @@ BIYOS_API BIYOS_status BIYOS_getoptval(BIYOS_env *env,
                                        BIYOS_int opt,
                                        BIYOS_index cap,
                                        BIYOS_int *val,
+                                       const char **name);
+BIYOS_API BIYOS_status BIYOS_getoptflg(BIYOS_env *env,
+                                       BIYOS_int opt,
+                                       BIYOS_index cap,
+                                       BIYOS_mask *bit,
                                        const char **name);
 BIYOS_API BIYOS_status BIYOS_setenvboolopt(BIYOS_env *env, BIYOS_int opt, BIYOS_int val);
 BIYOS_API BIYOS_status BIYOS_setenvintopt(BIYOS_env *env, BIYOS_int opt, BIYOS_int val);

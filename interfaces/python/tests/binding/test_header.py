@@ -290,6 +290,8 @@ def test_masks():
     pointers = [POINTER(c_uint64), POINTER(c_uint64)]
     assert list(lib.BIYOS_getenvflgopt.argtypes[2:]) == pointers
     assert list(lib.BIYOS_getmdlflgopt.argtypes[2:]) == pointers
+    assert list(lib.BIYOS_getoptflgdflt.argtypes[2:]) == pointers
+    assert lib.BIYOS_getoptflg.argtypes[3] == POINTER(c_uint64)
 
 
 def test_sizes():

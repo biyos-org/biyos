@@ -23,11 +23,13 @@ using biyos::enum_rule;
 using biyos::EnumValue;
 using biyos::Env;
 using biyos::find_option;
+using biyos::FlagPart;
 using biyos::int_default;
 using biyos::int_rule;
 using biyos::IntRule;
 using biyos::kind_of;
 using biyos::Masks;
+using biyos::n_choices;
 using biyos::n_options;
 using biyos::name_of;
 using biyos::number_of;
@@ -35,6 +37,9 @@ using biyos::Option;
 using biyos::OptionKind;
 using biyos::Options;
 using biyos::OptionSource;
+using biyos::part_defaults;
+using biyos::parts_of;
+using biyos::replacement_of;
 using biyos::Scope;
 using biyos::scope_of;
 using biyos::Session;
@@ -48,6 +53,7 @@ using biyos::capi::guarded;
 using biyos::capi::require;
 using biyos::capi::writable;
 using biyos::capi::write_field;
+using biyos::capi::write_text;
 
 namespace
 {
@@ -107,6 +113,12 @@ void option_versions(Env &,
     *retired = optional_number(versions.retired);
 }
 
+void option_replacement(Env &, BIYOS_int option, BIYOS_int *replacement)
+{
+    const std::optional<Option> found = replacement_of(find_option(option));
+    *require(replacement, "repl") = found ? static_cast<BIYOS_int>(*found) : 0;
+}
+
 void default_bool(Env &, BIYOS_int option, BIYOS_int *value)
 {
     const bool found = bool_default(find_option(option));
@@ -131,6 +143,15 @@ void default_string(Env &, BIYOS_int option, const char **value)
     *require(value, "val") = found;
 }
 
+void default_flags(Env &, BIYOS_int option, BIYOS_mask *on, BIYOS_mask *off)
+{
+    const Masks found = part_defaults(find_option(option));
+    require(on, "on");
+    require(off, "off");
+    *on = found.on;
+    *off = found.off;
+}
+
 void int_bounds(Env &, BIYOS_int option, BIYOS_int *lower, BIYOS_int *upper)
 {
     const IntRule &rule = int_rule(find_option(option));
@@ -151,7 +172,7 @@ void double_bounds(Env &, BIYOS_int option, BIYOS_real *lower, BIYOS_real *upper
 
 void value_count(Env &, BIYOS_int option, BIYOS_index *n)
 {
-    const std::size_t found = enum_rule(find_option(option)).values.size();
+    const std::size_t found = n_choices(find_option(option));
     *require(n, "n") = static_cast<BIYOS_index>(found);
 }
 
@@ -164,14 +185,15 @@ void enum_values(Env &,
     const std::span<const EnumValue> found = enum_rule(find_option(option)).values;
     check_capacity(capacity, found.size(), "cap", "values");
     write_field(found, &EnumValue::number, numbers);
-    if (names == nullptr)
-    {
-        return;
-    }
-    for (std::size_t k = 0; k < found.size(); ++k)
-    {
-        names[k] = found[k].name.data();
-    }
+    write_text(found, &EnumValue::name, names);
+}
+
+void flag_parts(Env &, BIYOS_int option, BIYOS_index capacity, BIYOS_mask *bits, const char **names)
+{
+    const std::span<const FlagPart> found = parts_of(find_option(option));
+    check_capacity(capacity, found.size(), "cap", "parts");
+    write_field(found, &FlagPart::bit, bits);
+    write_text(found, &FlagPart::name, names);
 }
 
 void set_bool(Env &env, BIYOS_int option, BIYOS_int value)
@@ -366,6 +388,11 @@ BIYOS_status BIYOS_getoptver(BIYOS_env *env,
     return guarded<option_versions>(env, opt, since, deprecated, retired);
 }
 
+BIYOS_status BIYOS_getoptrepl(BIYOS_env *env, BIYOS_int opt, BIYOS_int *repl)
+{
+    return guarded<option_replacement>(env, opt, repl);
+}
+
 BIYOS_status BIYOS_getoptbooldflt(BIYOS_env *env, BIYOS_int opt, BIYOS_int *val)
 {
     return guarded<default_bool>(env, opt, val);
@@ -384,6 +411,11 @@ BIYOS_status BIYOS_getoptdbldflt(BIYOS_env *env, BIYOS_int opt, BIYOS_real *val)
 BIYOS_status BIYOS_getoptstrdflt(BIYOS_env *env, BIYOS_int opt, const char **val)
 {
     return guarded<default_string>(env, opt, val);
+}
+
+BIYOS_status BIYOS_getoptflgdflt(BIYOS_env *env, BIYOS_int opt, BIYOS_mask *on, BIYOS_mask *off)
+{
+    return guarded<default_flags>(env, opt, on, off);
 }
 
 BIYOS_status BIYOS_getoptintbnd(BIYOS_env *env, BIYOS_int opt, BIYOS_int *lb, BIYOS_int *ub)
@@ -408,6 +440,15 @@ BIYOS_status BIYOS_getoptval(BIYOS_env *env,
                              const char **name)
 {
     return guarded<enum_values>(env, opt, cap, val, name);
+}
+
+BIYOS_status BIYOS_getoptflg(BIYOS_env *env,
+                             BIYOS_int opt,
+                             BIYOS_index cap,
+                             BIYOS_mask *bit,
+                             const char **name)
+{
+    return guarded<flag_parts>(env, opt, cap, bit, name);
 }
 
 BIYOS_status BIYOS_setenvboolopt(BIYOS_env *env, BIYOS_int opt, BIYOS_int val)

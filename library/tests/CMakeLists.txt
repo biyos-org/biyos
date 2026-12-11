@@ -44,6 +44,7 @@ biyos_add_test(test_core
     core/numeric/test_identical.cpp
     core/numeric/test_lesser.cpp
     core/numeric/test_numbers.cpp
+    core/options/test_choices.cpp
     core/options/test_flags.cpp
     core/options/test_options.cpp
     core/options/test_settings.cpp

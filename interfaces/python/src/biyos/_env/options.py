@@ -120,7 +120,9 @@ class Masks(NamedTuple):
     """The value of a flags option: the parts forced on and those forced off.
 
     Each part is a bit of its option's group. A part in neither mask keeps
-    its default, and ``Masks(0, 0)`` is the default of every flags option.
+    its default, and ``Masks(0, 0)`` is the default value of every flags
+    option. `Env.getoptflgdflt` also returns a ``Masks``: the parts on and
+    off by default.
     """
 
     on: int

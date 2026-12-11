@@ -6,6 +6,7 @@
 #include "core/numeric/limits.hpp"
 #include "core/text/strings.hpp"
 
+#include <cstddef>
 #include <cstdint>
 #include <limits>
 #include <optional>
@@ -226,6 +227,7 @@ std::string_view doc_of(Option option);
 Scope scope_of(Option option);
 OptionKind kind_of(Option option);
 Versions versions_of(Option option);
+std::optional<Option> replacement_of(Option option);
 bool bool_default(Option option);
 int int_default(Option option);
 Real double_default(Option option);
@@ -233,6 +235,9 @@ std::string_view string_default(Option option);
 const IntRule &int_rule(Option option);
 const DoubleRule &double_rule(Option option);
 const EnumRule &enum_rule(Option option);
+std::size_t n_choices(Option option);
+std::span<const FlagPart> parts_of(Option option);
+Masks part_defaults(Option option);
 
 class Options
 {
