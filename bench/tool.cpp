@@ -75,11 +75,10 @@ std::string json_figure(const Figure &figure)
 
 void Stopwatch::lap(std::string_view phase)
 {
-    const std::chrono::steady_clock::time_point now = std::chrono::steady_clock::now();
-    const std::chrono::duration<double> seconds = now - start_;
+    const std::chrono::duration<double> seconds = std::chrono::steady_clock::now() - start_;
     std::cout << phase << ' ' << seconds.count() << '\n';
     times_.emplace_back(phase, seconds.count());
-    start_ = now;
+    start_ = std::chrono::steady_clock::now();
 }
 
 std::string message_of(BIYOS_env *env, BIYOS_status status)
