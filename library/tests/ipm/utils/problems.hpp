@@ -24,5 +24,6 @@ Quadratic circle();
 Quadratic unit_circle();
 Quadratic below(Real upper);
 Quadratic dependent();
+Quadratic inconsistent();
 
 }

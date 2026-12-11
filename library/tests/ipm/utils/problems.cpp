@@ -145,4 +145,13 @@ Quadratic dependent()
     return {objective, variables, rows};
 }
 
+Quadratic inconsistent()
+{
+    const std::vector<Bound> variables{{.lower = -kInfinity, .upper = kInfinity}};
+    const std::vector<Row> rows{
+        {.function = {.linear = {1.0}, .quadratic = {}}, .bound = {.lower = 1.0, .upper = 1.0}},
+        {.function = {.linear = {0.0}, .quadratic = {2.0}}, .bound = {.lower = 1.0, .upper = 1.0}}};
+    return {{.linear = {0.0}, .quadratic = {1.0}}, variables, rows};
+}
+
 }

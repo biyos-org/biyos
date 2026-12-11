@@ -51,7 +51,8 @@ class Normal final : public Kkt
     std::span<const Real> do_assemble(const Iterate &iterate,
                                       const Values &values,
                                       std::span<const Real> hessian,
-                                      Delta delta) override;
+                                      Delta delta,
+                                      Delta kept) override;
     const linalg::Report &do_factor(linalg::LinearSolver &solver,
                                     std::span<const Real> matrix,
                                     Timing timing) override;
@@ -92,6 +93,7 @@ class Normal final : public Kkt
     std::vector<Real> pivots_;
     std::vector<Real> scratch_;
     std::vector<Real> values_;
+    Delta kept_{};
     bool usable_ = false;
     linalg::Block reduced_{0, 1};
 };

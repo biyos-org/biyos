@@ -149,7 +149,7 @@ std::size_t solve_allocations(Env &env, int limit, std::string_view barrier)
 
 void probe_sweep(Augmented &kkt, NewtonProbe &probe, Pass &pass, Real delta, Timing timing)
 {
-    kkt.assemble(pass.iterate, pass.values, pass.hessian, {.w = delta, .c = delta}, timing);
+    kkt.assemble(pass.iterate, pass.values, pass.hessian, {.w = delta, .c = delta}, {}, timing);
     kkt.factor(timing);
     probe.clear();
     for (const Real mu : {0.1, 0.01, 1.0, 0.5})
@@ -212,11 +212,11 @@ TEST(AllocationTest, Kkt)
         Augmented kkt(env->registry().make<Refining>("classic", lookup),
                       biyos::linalg::settings_of(lookup));
         kkt.prepare(form, pass.blocks, *solver, timing);
-        kkt.assemble(pass.iterate, pass.values, pass.hessian, Fixed().first(0.1), timing);
+        kkt.assemble(pass.iterate, pass.values, pass.hessian, Fixed().first(0.1), {}, timing);
         kkt.factor(timing);
         kkt.solve(pass.residuals, 0.1, direction, timing);
         const std::size_t first = allocations();
-        kkt.assemble(pass.iterate, pass.values, pass.hessian, {.w = 1e-6, .c = 1e-6}, timing);
+        kkt.assemble(pass.iterate, pass.values, pass.hessian, {.w = 1e-6, .c = 1e-6}, {}, timing);
         kkt.factor(timing);
         kkt.solve(pass.residuals, 0.01, direction, timing);
         EXPECT_EQ(allocations(), first);
@@ -327,7 +327,7 @@ TEST(AllocationTest, Filter)
     Augmented kkt(env->registry().make<Refining>("classic", lookup),
                   biyos::linalg::settings_of(lookup));
     kkt.prepare(form, pass.blocks, *solver, timing);
-    kkt.assemble(pass.iterate, pass.values, pass.hessian, Fixed().first(0.1), timing);
+    kkt.assemble(pass.iterate, pass.values, pass.hessian, Fixed().first(0.1), {}, timing);
     kkt.factor(timing);
     Boundary step;
     step.prepare(pass.blocks);

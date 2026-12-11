@@ -7,6 +7,7 @@
 #include "environment.hpp"
 #include "failure.hpp"
 #include "ipm/block/blocks.hpp"
+#include "ipm/correct/correct.hpp"
 #include "ipm/correct/fixed.hpp"
 #include "ipm/correct/inertia.hpp"
 #include "ipm/form/form.hpp"
@@ -35,6 +36,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <functional>
+#include <initializer_list>
 #include <limits>
 #include <memory>
 #include <optional>
@@ -55,6 +57,7 @@ using biyos::TimingTree;
 using biyos::to_size;
 using biyos::ipm::Augmented;
 using biyos::ipm::Blocks;
+using biyos::ipm::Correction;
 using biyos::ipm::Delta;
 using biyos::ipm::Fixed;
 using biyos::ipm::Form;
@@ -295,41 +298,41 @@ class NormalTest : public testing::TestWithParam<std::string>
 
     void prepare(LinearSolver &linear) { kkt.prepare(model->form, model->blocks, linear, timing); }
 
-    bool assemble(Delta delta)
+    bool assemble(Delta delta, Delta kept = {})
     {
-        return kkt.assemble(model->iterate, model->values, model->hessian, delta, timing);
+        return kkt.assemble(model->iterate, model->values, model->hessian, delta, kept, timing);
     }
 
-    Newton solved(Delta delta)
+    Newton solved(Delta delta, Delta kept = {})
     {
         prepare(*solver);
-        assemble(delta);
+        assemble(delta, kept);
         kkt.factor(timing);
         return kkt.solve(model->residuals, kMu, model->direction, timing);
     }
 
-    Iterate run(Kkt &system, Delta delta)
+    Iterate run(Kkt &system, Delta delta, Delta kept)
     {
         Model &m = *model;
         const std::unique_ptr<LinearSolver> own =
             env->registry().make<LinearSolver>(GetParam(), lookup);
         Iterate found(m.form.counts(), m.blocks.size());
         system.prepare(m.form, m.blocks, *own, timing);
-        system.assemble(m.iterate, m.values, m.hessian, delta, timing);
+        system.assemble(m.iterate, m.values, m.hessian, delta, kept, timing);
         system.factor(timing);
         system.solve(m.residuals, kMu, found, timing);
         return found;
     }
 
-    Iterate reference(Delta delta)
+    Iterate reference(Delta delta, Delta kept = {})
     {
         Augmented augmented(env->registry().make<Refining>("classic", lookup), kSettings);
-        return run(augmented, delta);
+        return run(augmented, delta, kept);
     }
 
-    void expect_reference(Delta delta)
+    void expect_reference(Delta delta, Delta kept = {})
     {
-        const Iterate expected = reference(delta);
+        const Iterate expected = reference(delta, kept);
         const Iterate &direction = model->direction;
         expect_agree(expected.x, direction.x);
         expect_agree(expected.s, direction.s);
@@ -337,8 +340,33 @@ class NormalTest : public testing::TestWithParam<std::string>
         expect_agree(expected.w, direction.w);
     }
 
+    std::optional<Delta> corrected(Correction &correction)
+    {
+        correction.prepare(solver->capabilities(), kkt.definite());
+        prepare(*solver);
+        std::optional<Delta> delta = correction.first(kMu);
+        while (delta && assemble(*delta, correction.retained(*delta)))
+        {
+            ++factors;
+            const Report &report = kkt.factor(timing);
+            if (correction.accepts(report, kkt.expected()))
+            {
+                return delta;
+            }
+            delta = correction.retry(report, kkt.expected(), kMu);
+        }
+        return std::nullopt;
+    }
+
+    Refinement refined(Correction &correction)
+    {
+        EXPECT_TRUE(corrected(correction).has_value());
+        return kkt.solve(model->residuals, kMu, model->direction, timing).refinement.value();
+    }
+
     std::unique_ptr<Env> env = linalg_env();
     Lookup lookup{env->options()};
+    int factors = 0;
     TimingTree tree;
     Timing timing{env->stream(), tree};
     std::unique_ptr<Model> model;
@@ -438,6 +466,20 @@ TEST_P(NormalTest, Restart)
     }
 }
 
+TEST_P(NormalTest, Kept)
+{
+    const Delta delta{.w = 1.0, .c = 0.5};
+    solved(delta, delta);
+    const Iterate first = model->direction;
+    Iterate &direction = model->direction;
+    std::ranges::fill(direction.x, 0.0);
+    const Refinement refinement =
+        kkt.refine(model->residuals, kMu, direction, timing).refinement.value();
+    EXPECT_EQ(refinement.outcome, Refinement::Outcome::Converged);
+    expect_agree(first.x, direction.x);
+    expect_agree(first.lambda, direction.lambda);
+}
+
 TEST_P(NormalTest, Operator)
 {
     use(separable(diagonal_of({-6.0, 0.0, 1.0})));
@@ -446,10 +488,36 @@ TEST_P(NormalTest, Operator)
     Products augmented;
     Normal recorded(std::make_unique<Recording>(normal), kSettings);
     Augmented reference(std::make_unique<Recording>(augmented), kSettings);
-    run(recorded, delta);
-    run(reference, delta);
+    run(recorded, delta, {});
+    run(reference, delta, {});
     expect_agree(augmented.applied, normal.applied);
     expect_agree(augmented.magnitude, normal.magnitude);
+}
+
+TEST_P(NormalTest, Stepped)
+{
+    use(separable(diagonal_of({-6.0, 0.0, 1.0})));
+    const Delta delta{.w = 7.0, .c = 1e-3};
+    const Delta kept{.w = 0.5, .c = 0.25};
+    Products normal;
+    Products augmented;
+    Products plain;
+    Normal recorded(std::make_unique<Recording>(normal), kSettings);
+    Augmented reference(std::make_unique<Recording>(augmented), kSettings);
+    Normal unshifted(std::make_unique<Recording>(plain), kSettings);
+    run(recorded, delta, kept);
+    run(reference, delta, kept);
+    run(unshifted, delta, {});
+    expect_agree(augmented.applied, normal.applied);
+    expect_agree(augmented.magnitude, normal.magnitude);
+    const biyos::ipm::Counts counts = model->form.counts();
+    const std::size_t primal = to_size(counts.variables + counts.slacks);
+    ASSERT_EQ(plain.applied.size(), normal.applied.size());
+    Reals shift(plain.applied.size(), -kept.c);
+    Reals change(plain.applied.size());
+    std::fill_n(shift.begin(), primal, kept.w);
+    std::ranges::transform(normal.applied, plain.applied, change.begin(), std::minus<>());
+    expect_agree(shift, change);
 }
 
 TEST_P(NormalTest, Overflow)
@@ -514,26 +582,22 @@ TEST_P(NormalTest, Corrected)
 {
     use(separable(diagonal_of({-6.0, 0.0, 1.0})));
     Inertial inertial;
-    inertial.prepare(solver->capabilities(), kkt.definite());
-    prepare(*solver);
-    std::optional<Delta> delta = inertial.first(kMu);
-    int factors = 0;
-    while (delta && assemble(*delta))
-    {
-        ++factors;
-        const Report &report = kkt.factor(timing);
-        if (inertial.accepts(report, kkt.expected()))
-        {
-            break;
-        }
-        delta = inertial.retry(report, kkt.expected(), kMu);
-    }
+    const std::optional<Delta> delta = corrected(inertial);
     ASSERT_TRUE(delta.has_value());
     EXPECT_GT(factors, 1);
     EXPECT_GT(delta->w, 0.0);
     EXPECT_EQ(delta->c, 0.0);
     kkt.solve(model->residuals, kMu, model->direction, timing);
-    expect_reference(*delta);
+    expect_reference(*delta, inertial.retained(*delta));
+}
+
+TEST_P(NormalTest, Raised)
+{
+    use(separable(diagonal_of({-6.0, 0.0, 1.0})));
+    Fixed fixed;
+    const Refinement refinement = refined(fixed);
+    EXPECT_EQ(refinement.outcome, Refinement::Outcome::Converged);
+    EXPECT_LE(refinement.backward.worst(), kTarget);
 }
 
 TEST_P(NormalTest, Negative)
@@ -584,7 +648,7 @@ TEST_P(NormalTest, Timing)
     kkt.prepare(m.form, m.blocks, *solver, timed);
     for (int k = 0; k < 2; ++k)
     {
-        kkt.assemble(m.iterate, m.values, m.hessian, kDelta, timed);
+        kkt.assemble(m.iterate, m.values, m.hessian, kDelta, {}, timed);
         kkt.factor(timed);
         kkt.solve(m.residuals, kMu, m.direction, timed);
     }

@@ -125,7 +125,7 @@ class ProbeTest : public testing::Test
         kkt->prepare(form, blocks, *solver, timing);
         const Reals weights(iterate.lambda.size(), 0.0);
         form.hessian(iterate.x, 1.0, weights, hessian, timing);
-        kkt->assemble(iterate, values, hessian, Fixed().first(kFirst), timing);
+        kkt->assemble(iterate, values, hessian, Fixed().first(kFirst), {}, timing);
         kkt->factor(timing);
         return kkt;
     }

@@ -12,10 +12,12 @@
 #include "ipm/correct/inertia.hpp"
 #include "ipm/form/form.hpp"
 #include "ipm/form/iterate.hpp"
+#include "ipm/form/residuals.hpp"
 #include "ipm/kkt/augmented.hpp"
 #include "linalg/dense/inertia.hpp"
 #include "linalg/factor/factor.hpp"
 #include "linalg/refine/refine.hpp"
+#include "problems.hpp"
 #include "quadratic.hpp"
 
 #include <gtest/gtest.h>
@@ -45,14 +47,19 @@ using biyos::ipm::Fixed;
 using biyos::ipm::Form;
 using biyos::ipm::Inertial;
 using biyos::ipm::Iterate;
+using biyos::ipm::measure;
+using biyos::ipm::Newton;
+using biyos::ipm::Residuals;
 using biyos::ipm::Values;
 using biyos::linalg::Inertia;
 using biyos::linalg::LinearSolver;
+using biyos::linalg::Refinement;
 using biyos::linalg::Refining;
 using biyos::linalg::Report;
 using biyos::test::Bound;
 using biyos::test::brick_name;
 using biyos::test::failure;
+using biyos::test::inconsistent;
 using biyos::test::linalg_env;
 using biyos::test::Quadratic;
 using biyos::test::registered;
@@ -91,7 +98,8 @@ class System
   public:
     System(Quadratic &problem, Env &env, const Lookup &lookup, const std::string &solver);
 
-    const Report &factor(Delta delta);
+    const Report &factor(Delta delta, Delta kept);
+    Newton solve();
 
     TimingTree tree;
     Timing timing;
@@ -99,6 +107,8 @@ class System
     Blocks blocks;
     Values values;
     Iterate iterate;
+    Iterate direction;
+    Residuals residuals;
     Reals hessian;
     std::unique_ptr<LinearSolver> solver;
     Augmented kkt;
@@ -107,6 +117,7 @@ class System
 System::System(Quadratic &problem, Env &env, const Lookup &lookup, const std::string &name)
     : timing{env.stream(), tree}, form(Form::build(problem, lookup, timing)), blocks(form),
       values(form.values()), iterate(form.counts(), blocks.size()),
+      direction(form.counts(), blocks.size()), residuals(form.counts(), blocks.size()),
       hessian(to_size(form.hessian_pattern().entries())),
       solver(env.registry().make<LinearSolver>(name, lookup)),
       kkt(env.registry().make<Refining>("classic", lookup), biyos::linalg::settings_of(lookup))
@@ -115,13 +126,19 @@ System::System(Quadratic &problem, Env &env, const Lookup &lookup, const std::st
     iterate.w.assign(iterate.w.size(), 1.0);
     form.evaluate(iterate.x, values, timing);
     form.hessian(iterate.x, 1.0, Reals(iterate.lambda.size()), hessian, timing);
+    measure(form, blocks, values, iterate, kMu, residuals, timing);
     kkt.prepare(form, blocks, *solver, timing);
 }
 
-const Report &System::factor(Delta delta)
+const Report &System::factor(Delta delta, Delta kept)
 {
-    kkt.assemble(iterate, values, hessian, delta, timing);
+    kkt.assemble(iterate, values, hessian, delta, kept, timing);
     return kkt.factor(timing);
+}
+
+Newton System::solve()
+{
+    return kkt.solve(residuals, kMu, direction, timing);
 }
 
 class CorrectionTest : public testing::TestWithParam<std::string>
@@ -129,11 +146,11 @@ class CorrectionTest : public testing::TestWithParam<std::string>
   protected:
     Deltas corrected(Correction &correction, Quadratic &&problem)
     {
-        System system(problem, *env, lookup, GetParam());
-        correction.prepare(system.solver->capabilities(), system.kkt.definite());
-        expected = system.kkt.expected();
+        system = std::make_unique<System>(problem, *env, lookup, GetParam());
+        correction.prepare(system->solver->capabilities(), system->kkt.definite());
+        expected = system->kkt.expected();
         Deltas trials{correction.first(kMu)};
-        report = system.factor(trials.back());
+        report = system->factor(trials.back(), correction.retained(trials.back()));
         while (!correction.accepts(report, expected))
         {
             const std::optional<Delta> retried = correction.retry(report, expected, kMu);
@@ -142,9 +159,16 @@ class CorrectionTest : public testing::TestWithParam<std::string>
                 break;
             }
             trials.push_back(*retried);
-            report = system.factor(*retried);
+            report = system->factor(*retried, correction.retained(*retried));
         }
         return trials;
+    }
+
+    Refinement refined(Correction &correction)
+    {
+        corrected(correction, inconsistent());
+        EXPECT_EQ(report.inertia, expected);
+        return system->solve().refinement.value();
     }
 
     Inertia factored(Quadratic &&problem)
@@ -159,6 +183,7 @@ class CorrectionTest : public testing::TestWithParam<std::string>
     Inertial inertial;
     Inertia expected{};
     Report report{};
+    std::unique_ptr<System> system;
 };
 
 }
@@ -199,6 +224,12 @@ TEST_P(CorrectionTest, Retained)
     EXPECT_EQ(fixed.retained(delta).c, 0.0);
     EXPECT_EQ(inertial.retained(delta).w, 0.0);
     EXPECT_EQ(inertial.retained(delta).c, 0.0);
+}
+
+TEST_P(CorrectionTest, Inconsistent)
+{
+    EXPECT_EQ(refined(inertial).outcome, Refinement::Outcome::Stalled);
+    EXPECT_EQ(refined(fixed).outcome, Refinement::Outcome::Stalled);
 }
 
 TEST_P(CorrectionTest, Raised)

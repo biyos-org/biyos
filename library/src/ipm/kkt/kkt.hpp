@@ -46,6 +46,7 @@ class Kkt : public Brick
                   const Values &values,
                   std::span<const Real> hessian,
                   Delta delta,
+                  Delta kept,
                   Timing timing);
     const linalg::Report &factor(Timing timing);
     Newton solve(const Residuals &residuals, Real mu, Iterate &direction, Timing timing);
@@ -70,7 +71,8 @@ class Kkt : public Brick
     virtual std::span<const Real> do_assemble(const Iterate &iterate,
                                               const Values &values,
                                               std::span<const Real> hessian,
-                                              Delta delta) = 0;
+                                              Delta delta,
+                                              Delta kept) = 0;
     virtual const linalg::Report &do_factor(linalg::LinearSolver &solver,
                                             std::span<const Real> matrix,
                                             Timing timing);
