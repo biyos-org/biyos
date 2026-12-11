@@ -9,6 +9,7 @@
 
 #include <algorithm>
 #include <cstddef>
+#include <optional>
 #include <span>
 #include <string_view>
 #include <variant>
@@ -100,6 +101,11 @@ OptionKind kind_of(Option option)
 Versions versions_of(Option option)
 {
     return row_of(option_table(), option).versions;
+}
+
+std::optional<Option> replacement_of(Option option)
+{
+    return row_of(option_table(), option).replacement;
 }
 
 bool bool_default(Option option)

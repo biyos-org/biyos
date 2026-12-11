@@ -227,6 +227,7 @@ std::string_view doc_of(Option option);
 Scope scope_of(Option option);
 OptionKind kind_of(Option option);
 Versions versions_of(Option option);
+std::optional<Option> replacement_of(Option option);
 bool bool_default(Option option);
 int int_default(Option option);
 Real double_default(Option option);

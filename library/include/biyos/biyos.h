@@ -155,6 +155,7 @@ BIYOS_API BIYOS_status BIYOS_getoptver(BIYOS_env *env,
                                        BIYOS_int *since,
                                        BIYOS_int *deprecated,
                                        BIYOS_int *retired);
+BIYOS_API BIYOS_status BIYOS_getoptrepl(BIYOS_env *env, BIYOS_int opt, BIYOS_int *repl);
 BIYOS_API BIYOS_status BIYOS_getoptbooldflt(BIYOS_env *env, BIYOS_int opt, BIYOS_int *val);
 BIYOS_API BIYOS_status BIYOS_getoptintdflt(BIYOS_env *env, BIYOS_int opt, BIYOS_int *val);
 BIYOS_API BIYOS_status BIYOS_getoptdbldflt(BIYOS_env *env, BIYOS_int opt, BIYOS_real *val);

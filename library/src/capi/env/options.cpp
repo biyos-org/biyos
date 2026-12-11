@@ -39,6 +39,7 @@ using biyos::Options;
 using biyos::OptionSource;
 using biyos::part_defaults;
 using biyos::parts_of;
+using biyos::replacement_of;
 using biyos::Scope;
 using biyos::scope_of;
 using biyos::Session;
@@ -110,6 +111,12 @@ void option_versions(Env &,
     *since = number_of(versions.since);
     *deprecated = optional_number(versions.deprecated);
     *retired = optional_number(versions.retired);
+}
+
+void option_replacement(Env &, BIYOS_int option, BIYOS_int *replacement)
+{
+    const std::optional<Option> found = replacement_of(find_option(option));
+    *require(replacement, "repl") = found ? static_cast<BIYOS_int>(*found) : 0;
 }
 
 void default_bool(Env &, BIYOS_int option, BIYOS_int *value)
@@ -379,6 +386,11 @@ BIYOS_status BIYOS_getoptver(BIYOS_env *env,
                              BIYOS_int *retired)
 {
     return guarded<option_versions>(env, opt, since, deprecated, retired);
+}
+
+BIYOS_status BIYOS_getoptrepl(BIYOS_env *env, BIYOS_int opt, BIYOS_int *repl)
+{
+    return guarded<option_replacement>(env, opt, repl);
 }
 
 BIYOS_status BIYOS_getoptbooldflt(BIYOS_env *env, BIYOS_int opt, BIYOS_int *val)
