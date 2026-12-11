@@ -928,6 +928,7 @@ since 0.1.0
 group variables Variables
 text Each variable has a kind and a lower and an upper bound. A bound may be `BIYOS_INF` or `-BIYOS_INF`; no finite bound is taken as infinite, however large. A lower bound of minus infinity or an upper bound of infinity leaves that side unbounded. A lower bound of infinity, an upper bound of minus infinity and NaN are refused, and so is a bound outside the widest bounds of the kind: 0 and 1 for a binary, minus infinity and infinity for any other. Any other pair is kept as given, a lower bound above the upper one included.
 text A variable may hold its own absolute and relative tolerance, each finite and at least 0, in place of the options `feastol_abs` and `feastol_rel` for that variable alone. It holds none until `BIYOS_setvartolsp` sets them; `BIYOS_delvartolsp` returns it to the options.
+text A variable may hold a start, any finite value. It holds none until `BIYOS_setvarstartsp` sets one; `BIYOS_delvarstartsp` removes it.
 
 table Variable kinds
 value BIYOS_VARKND_CONT Continuous: any value between its bounds.
@@ -945,7 +946,7 @@ param knd in The kind of each, a `BIYOS_VARKND_` value; null makes every new var
 param lb in The lower bound of each; null gives each the widest lower bound of its kind.
 param ub in The upper bound of each; null gives each the widest upper bound of its kind.
 param pos out Receives the index of the first new variable; skipped when null.
-return `BIYOS_OK` once the variables are added, each without a tolerance of its own.
+return `BIYOS_OK` once the variables are added, each without a tolerance or a start of its own.
 error BIYOS_ERR_BADARG `n` is negative, a kind is unknown or a bound is refused.
 error BIYOS_ERR_NOMEMORY The model would hold more than 2147483647 variables.
 see BIYOS_setvarbndsp BIYOS_setvarkndsp BIYOS_setvartolsp BIYOS_getvarrg
@@ -1050,6 +1051,45 @@ error BIYOS_ERR_BADARG `n` or `beg` is negative, `end` is less than `beg`, an in
 see BIYOS_setvartolsp
 since 0.1.0
 
+function BIYOS_setvarstartsp BIYOS_setvarstartrg
+summary Set the starts of variables.
+param mdl in The model.
+param beg in In the `rg` form, the first variable of the range.
+param end in In the `rg` form, one past the last variable of the range.
+param n in In the `sp` form, the number of entries.
+param var in In the `sp` form, the variable of each entry; may be null when `n` is 0.
+param start in The new start of each; null changes nothing.
+return `BIYOS_OK` once the starts are set.
+error BIYOS_ERR_BADARG `n` or `beg` is negative, `end` is less than `beg`, an index is not that of a variable, the range ends past the last variable or a start is NaN or infinite.
+note A variable may appear more than once, as in `BIYOS_setvarbndsp`.
+see BIYOS_getvarstartsp BIYOS_delvarstartsp
+since 0.1.0
+
+function BIYOS_getvarstartsp BIYOS_getvarstartrg
+summary Read the starts of variables.
+param mdl in The model.
+param beg in In the `rg` form, the first variable of the range.
+param end in In the `rg` form, one past the last variable of the range.
+param n in In the `sp` form, the number of entries.
+param var in In the `sp` form, the variable of each entry, in any order and any of them more than once; may be null when `n` is 0.
+param start out Entry `j` receives the start of variable `var[j]` or `beg + j`, or NaN when it holds none; skipped when null.
+return `BIYOS_OK` once the array is written.
+error BIYOS_ERR_BADARG `n` or `beg` is negative, `end` is less than `beg`, an index is not that of a variable or the range ends past the last variable.
+see BIYOS_setvarstartsp
+since 0.1.0
+
+function BIYOS_delvarstartsp BIYOS_delvarstartrg
+summary Remove the starts of variables.
+param mdl in The model.
+param beg in In the `rg` form, the first variable of the range.
+param end in In the `rg` form, one past the last variable of the range.
+param n in In the `sp` form, the number of entries.
+param var in In the `sp` form, the variable of each entry; may be null when `n` is 0.
+return `BIYOS_OK` once the variables listed hold no start. One that held none, or listed more than once, is left without one.
+error BIYOS_ERR_BADARG `n` or `beg` is negative, `end` is less than `beg`, an index is not that of a variable or the range ends past the last variable.
+see BIYOS_setvarstartsp
+since 0.1.0
+
 function BIYOS_getnvar
 summary Give the number of variables.
 param mdl in The model.
@@ -1084,7 +1124,7 @@ param map out Receives one entry for each variable the model held before the cal
 return `BIYOS_OK` once the variables are deleted. The others keep their order, data and names and are numbered from 0 again; each term, set, indicator, node and callback that uses one refers to it by its new index.
 error BIYOS_ERR_BADARG `n` or `beg` is negative, `end` is less than `beg`, an index is not that of a variable, a variable is listed more than once, with a message such as `invalid argument: argument 'var': variable 1 is repeated`, or the range ends past the last variable.
 error BIYOS_ERR_INUSE A variable to delete has a node, is a member of a set, is the binary of an indicator or is read by a callback that lists it, or a variable is to be deleted while the model has a callback added with `BIYOS_DENSE`, with a message that names one use, such as `in use: variable 3: used by set 1`.
-note A deleted variable's kind, bounds, tolerances, name and linear and quadratic terms go with it; a function left with no term keeps its constant. A variable keeps its node once `BIYOS_addvarnode` or an expression gives it one, even after the function that used the node is deleted. Once the call succeeds, a pointer read earlier with `BIYOS_getvarnamesp` is no longer valid.
+note A deleted variable's kind, bounds, tolerances, start, name and linear and quadratic terms go with it; a function left with no term keeps its constant. A variable keeps its node once `BIYOS_addvarnode` or an expression gives it one, even after the function that used the node is deleted. Once the call succeeds, a pointer read earlier with `BIYOS_getvarnamesp` is no longer valid.
 note The call sends the span `delete` from module `model` ([Events biyos sends](#sec-capi-sent)).
 see BIYOS_getnvar BIYOS_delvarnamesp BIYOS_delcbsp
 since 0.1.0
@@ -1478,6 +1518,7 @@ since 0.1.0
 group constraints Constraints
 text A constraint `lb <= f(x) <= ub` bounds a function of the model. It holds the index of the function and two bounds; several constraints may share a function. Its bounds follow the rule of a continuous variable's: `BIYOS_INF` or `-BIYOS_INF` leaves that side unbounded; a lower bound of infinity, an upper bound of minus infinity and NaN are refused; any other pair is kept as given, a lower bound above the upper one included. A constraint whose bounds are equal is an equality, and one whose bounds are both infinite is free.
 text A constraint may hold its own absolute and relative tolerance, each finite and at least 0, in place of the options `feastol_abs` and `feastol_rel` for that constraint alone. It holds none until `BIYOS_setcontolsp` sets them; `BIYOS_delcontolsp` returns it to the options.
+text A constraint may hold a multiplier start, any finite value, signed as the row multipliers of [Solving](#sec-capi-result). It holds none until `BIYOS_setconmulstartsp` sets one; `BIYOS_delconmulstartsp` removes it.
 
 function BIYOS_addcon
 summary Add constraints after the last one.
@@ -1487,7 +1528,7 @@ param fun in The function each constraint bounds; may be null only when `n` is 0
 param lb in The lower bound of each; null leaves that side of every new constraint unbounded.
 param ub in The upper bound of each; null leaves that side of every new constraint unbounded.
 param pos out Receives the index of the first new constraint; skipped when null.
-return `BIYOS_OK` once the constraints are added, each without a tolerance of its own.
+return `BIYOS_OK` once the constraints are added, each without a tolerance or a multiplier start of its own.
 error BIYOS_ERR_BADARG `n` is negative, a function is not one of the model or a bound is refused.
 error BIYOS_ERR_NOMEMORY The model would hold more than 2147483647 constraints.
 see BIYOS_setconbndsp BIYOS_setcontolsp BIYOS_getconrg
@@ -1564,6 +1605,45 @@ error BIYOS_ERR_BADARG `n` or `beg` is negative, `end` is less than `beg`, an in
 see BIYOS_setcontolsp
 since 0.1.0
 
+function BIYOS_setconmulstartsp BIYOS_setconmulstartrg
+summary Set the multiplier starts of constraints.
+param mdl in The model.
+param beg in In the `rg` form, the first constraint of the range.
+param end in In the `rg` form, one past the last constraint of the range.
+param n in In the `sp` form, the number of entries.
+param con in In the `sp` form, the constraint of each entry; may be null when `n` is 0.
+param mulstart in The new multiplier start of each; null changes nothing.
+return `BIYOS_OK` once the multiplier starts are set.
+error BIYOS_ERR_BADARG `n` or `beg` is negative, `end` is less than `beg`, an index is not that of a constraint, the range ends past the last constraint or a multiplier start is NaN or infinite.
+note A constraint may appear more than once, as in `BIYOS_setvarbndsp`.
+see BIYOS_getconmulstartsp BIYOS_delconmulstartsp
+since 0.1.0
+
+function BIYOS_getconmulstartsp BIYOS_getconmulstartrg
+summary Read the multiplier starts of constraints.
+param mdl in The model.
+param beg in In the `rg` form, the first constraint of the range.
+param end in In the `rg` form, one past the last constraint of the range.
+param n in In the `sp` form, the number of entries.
+param con in In the `sp` form, the constraint of each entry, in any order and any of them more than once; may be null when `n` is 0.
+param mulstart out Entry `j` receives the multiplier start of constraint `con[j]` or `beg + j`, or NaN when it holds none; skipped when null.
+return `BIYOS_OK` once the array is written.
+error BIYOS_ERR_BADARG `n` or `beg` is negative, `end` is less than `beg`, an index is not that of a constraint or the range ends past the last constraint.
+see BIYOS_setconmulstartsp
+since 0.1.0
+
+function BIYOS_delconmulstartsp BIYOS_delconmulstartrg
+summary Remove the multiplier starts of constraints.
+param mdl in The model.
+param beg in In the `rg` form, the first constraint of the range.
+param end in In the `rg` form, one past the last constraint of the range.
+param n in In the `sp` form, the number of entries.
+param con in In the `sp` form, the constraint of each entry; may be null when `n` is 0.
+return `BIYOS_OK` once the constraints listed hold no multiplier start. One that held none, or listed more than once, is left without one.
+error BIYOS_ERR_BADARG `n` or `beg` is negative, `end` is less than `beg`, an index is not that of a constraint or the range ends past the last constraint.
+see BIYOS_setconmulstartsp
+since 0.1.0
+
 function BIYOS_getncon
 summary Give the number of constraints.
 param mdl in The model.
@@ -1597,7 +1677,7 @@ param con in In the `sp` form, the constraints to delete, in any order; may be n
 param map out Receives one entry for each constraint the model held before the call: entry `i` is the new index of constraint `i`, or -1 when it is deleted; skipped when null.
 return `BIYOS_OK` once the constraints are deleted. The others keep their order, data and names and are numbered from 0 again.
 error BIYOS_ERR_BADARG `n` or `beg` is negative, `end` is less than `beg`, an index is not that of a constraint, a constraint is listed more than once, with a message such as `invalid argument: argument 'con': constraint 1 is repeated`, or the range ends past the last constraint.
-note A deleted constraint's name and tolerances go with it. The functions the deleted constraints bounded stay in the model. Once the call succeeds, a pointer read earlier with `BIYOS_getconnamesp` is no longer valid.
+note A deleted constraint's name, tolerances and multiplier start go with it. The functions the deleted constraints bounded stay in the model. Once the call succeeds, a pointer read earlier with `BIYOS_getconnamesp` is no longer valid.
 note The call sends the span `delete` from module `model` ([Events biyos sends](#sec-capi-sent)).
 see BIYOS_getncon BIYOS_delconnamesp
 since 0.1.0

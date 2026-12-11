@@ -388,6 +388,7 @@ add_library(biyos
     capi/model/model.cpp
     capi/model/names.cpp
     capi/model/selection.cpp
+    capi/model/starts.cpp
     capi/nonlinear/callbacks.cpp
     capi/nonlinear/expressions.cpp
     capi/nonlinear/pairs.cpp

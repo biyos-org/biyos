@@ -367,6 +367,7 @@ biyos_add_test(test_capi
     capi/model/test_model.cpp
     capi/model/test_names.cpp
     capi/model/test_rebuild.cpp
+    capi/model/test_start.cpp
     capi/nonlinear/test_callbacks.cpp
     capi/nonlinear/test_expressions.cpp
     capi/nonlinear/test_lists.cpp
