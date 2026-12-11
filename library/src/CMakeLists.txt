@@ -129,6 +129,7 @@ add_library(biyos_internal STATIC
     io/mps/readers/vectors.cpp
     io/mps/sections.cpp
     io/nl/header.cpp
+    io/nl/logical.cpp
     io/nl/nl.cpp
     io/nl/operators.cpp
     io/nl/reader/bodies.cpp
@@ -137,6 +138,8 @@ add_library(biyos_internal STATIC
     io/nl/reader/pieces.cpp
     io/nl/reader/sets.cpp
     io/nl/reader/suffixes.cpp
+    io/nl/sol/codes.cpp
+    io/nl/sol/sol.cpp
     io/nl/source/binary.cpp
     io/nl/source/bounds.cpp
     io/nl/source/source.cpp
@@ -302,6 +305,7 @@ add_library(biyos_internal STATIC
     model/model.cpp
     model/parts/attributes/names.cpp
     model/parts/attributes/naming.cpp
+    model/parts/attributes/nl_file.cpp
     model/parts/attributes/records.cpp
     model/parts/attributes/tolerances.cpp
     model/parts/functions/attach.cpp
@@ -378,6 +382,7 @@ add_library(biyos
     capi/records/special_ordered_sets.cpp
     capi/solve/readers.cpp
     capi/solve/report.cpp
+    capi/solve/sol.cpp
     capi/solve/solve.cpp)
 add_library(biyos::biyos ALIAS biyos)
 

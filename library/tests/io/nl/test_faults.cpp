@@ -8,7 +8,9 @@
 
 using biyos::test::nl::bad;
 using biyos::test::nl::fault_of;
+using biyos::test::nl::first_line;
 using biyos::test::nl::kDefinedHeader;
+using biyos::test::nl::kTinyHeader;
 using biyos::test::nl::tiny_fault;
 
 namespace
@@ -184,6 +186,11 @@ constexpr std::string_view kGluedRanges = R"(rjunk
 constexpr std::string_view kGluedBounds = R"(bjunk
 )";
 
+std::string first_fault(std::string_view line)
+{
+    return fault_of(first_line(line, kTinyHeader));
+}
+
 }
 
 TEST(NlTest, Empty)
@@ -194,6 +201,16 @@ TEST(NlTest, Empty)
 TEST(NlTest, NotText)
 {
     EXPECT_EQ(fault_of(kNotTextNlFile), bad(1, "the file does not start with 'g' or 'b'"));
+}
+
+TEST(NlTest, Options)
+{
+    EXPECT_EQ(first_fault("g10 1 1 0 0 0 0 0 0 0 0"),
+              bad(1, "the header holds more than 9 options"));
+    EXPECT_EQ(first_fault("g3 1 1"), bad(1, "the first line holds fewer than 3 options"));
+    EXPECT_EQ(first_fault("g3 1 0.5 0"), bad(1, "'0.5' is not an integer"));
+    EXPECT_EQ(first_fault("g3 1 3 0"), bad(1, "the first line has no vbtol"));
+    EXPECT_EQ(first_fault("g3 1 3 0 x"), bad(1, "'x' is not a number"));
 }
 
 TEST(NlTest, ShortHeader)

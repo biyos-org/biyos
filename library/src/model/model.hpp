@@ -8,10 +8,12 @@
 #include "expr/graph/uses.hpp"
 #include "model/expressions/callbacks.hpp"
 #include "model/parts/attributes/names.hpp"
+#include "model/parts/attributes/nl_file.hpp"
 #include "model/parts/attributes/records.hpp"
 
 #include <array>
 #include <cstddef>
+#include <optional>
 #include <span>
 #include <string>
 #include <string_view>
@@ -187,6 +189,9 @@ class Model
                         std::span<const Real> relative);
     void delete_tolerances(Family family, std::span<const Index> indices);
 
+    const NlFile *nl_file() const noexcept;
+    void set_nl_file(NlFile file);
+
     Index n_variables() const noexcept;
     const Variable &variable(Index index) const;
     std::span<const Variable> variables(Index start, Index stop) const;
@@ -308,6 +313,7 @@ class Model
     std::vector<Index> delete_callbacks(std::span<const Index> indices);
 
   private:
+    void forget_file(std::size_t changed) noexcept;
     void renumber_names(Family family, std::span<const Index> map) noexcept;
     void renumber_tolerances(Family family, std::span<const Index> map) noexcept;
     void check_kinds(std::span<const Index> indices, std::span<const Variable> changed) const;
@@ -329,6 +335,7 @@ class Model
     std::string name_;
     std::array<Names, kFamilies.size()> names_;
     std::array<RecordTolerances, kFamilies.size()> tolerances_;
+    std::optional<NlFile> nl_file_;
     std::vector<Variable> variables_;
     std::vector<Real> constants_;
     std::vector<Offset> linear_ends_;

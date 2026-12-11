@@ -4,6 +4,7 @@
 
 #include "core/env/env.hpp"
 #include "core/numbers.hpp"
+#include "core/numeric/identical.hpp"
 #include "core/options/lookup.hpp"
 #include "expr/forms/terms.hpp"
 #include "expr/graph/graph.hpp"
@@ -27,11 +28,13 @@ using biyos::Constraint;
 using biyos::difference;
 using biyos::Env;
 using biyos::Evaluation;
+using biyos::identical;
 using biyos::Index;
 using biyos::kNoRoot;
 using biyos::LinearTerm;
 using biyos::Lookup;
 using biyos::Model;
+using biyos::NlFile;
 using biyos::ObjectiveSense;
 using biyos::Offset;
 using biyos::Operator;
@@ -41,6 +44,7 @@ using biyos::VariableKind;
 using biyos::test::nl::add_goal;
 using biyos::test::nl::continuous;
 using biyos::test::nl::count_of;
+using biyos::test::nl::first_line;
 using biyos::test::nl::kDefinedHeader;
 using biyos::test::nl::kDepth;
 using biyos::test::nl::kInfinity;
@@ -408,6 +412,35 @@ TEST(NlTest, Order)
         VariableKind::Binary,
     };
     EXPECT_EQ(kinds_of(model), wanted);
+}
+
+TEST(NlTest, FileRecord)
+{
+    const Model model = read_sample(kLinearNlFile);
+    const NlFile *file = model.nl_file();
+    ASSERT_NE(file, nullptr);
+    EXPECT_EQ(file->rows, (std::vector<Index>{0, 1}));
+    EXPECT_EQ(file->columns, (std::vector<Index>{0, 1}));
+    EXPECT_EQ(file->options, (std::vector<Offset>{1, 1, 0}));
+    EXPECT_FALSE(file->vbtol.has_value());
+}
+
+TEST(NlTest, Vbtol)
+{
+    const Model model = read_sample(first_line("g3 1 3 0 0.25", kLinearNlFile));
+    const NlFile *file = model.nl_file();
+    ASSERT_NE(file, nullptr);
+    EXPECT_EQ(file->options, (std::vector<Offset>{1, 3, 0}));
+    ASSERT_TRUE(file->vbtol.has_value());
+    EXPECT_TRUE(identical(*file->vbtol, 0.25));
+}
+
+TEST(NlTest, NoOptions)
+{
+    const Model model = read_sample(first_line("g", kLinearNlFile));
+    ASSERT_NE(model.nl_file(), nullptr);
+    EXPECT_TRUE(model.nl_file()->options.empty());
+    EXPECT_EQ(difference(model, read_sample(kLinearNlFile)), "");
 }
 
 TEST(NlTest, Objectives)

@@ -14,6 +14,7 @@ struct Records
     std::vector<Row> rows;
     Index nonlinear_rows;
     Index nonlinear_complements;
+    Index logical_rows;
     Index nonlinear_objectives;
 };
 

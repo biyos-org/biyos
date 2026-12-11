@@ -99,6 +99,7 @@ void Model::add_variables(std::span<const Variable> added)
         check(to_index(variables_.size() + k), added[k]);
     }
     variables_.insert(variables_.end(), added.begin(), added.end());
+    forget_file(added.size());
 }
 
 void Model::set_variables(std::span<const Index> indices, std::span<const Variable> changed)

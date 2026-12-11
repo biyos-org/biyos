@@ -442,6 +442,7 @@ def _declare_results(lib: ctypes.CDLL) -> None:
     _declare(lib, "BIYOS_getrestest", c_void_p, c_index, *codes, *values)
     text = (c_size_t, POINTER(c_char), POINTER(c_size_t))
     _declare(lib, "BIYOS_getrestestname", c_void_p, c_index, *text)
+    _declare(lib, "BIYOS_writesol", c_void_p, c_void_p, c_char_p)
 
 
 lib = _load()

@@ -184,7 +184,7 @@ The first field of a line is a letter, often followed by a number in the same fi
 
 ### Header
 
-The file starts with ten lines. The first starts with `g` for text or `b` for binary. The other forms AMPL writes, `h` and `z` for large files and `B`, `G`, `H` and `Z` for debugging, are refused with `BIYOS_ERR_NOTSUP`. The next nine hold counts in the order Gay gives. The second line starts with the numbers of variables, constraints and objectives, and its sixth value, which a file may leave out, is the number of logical constraints. The counts fix the kind of each variable from its place in the order of variables in Gay's tables [@gay2017]. Every variable they do not mark integer or binary is continuous.
+The file starts with ten lines. The first starts with `g` for text or `b` for binary. The other forms AMPL writes, `h` and `z` for large files and `B`, `G`, `H` and `Z` for debugging, are refused with `BIYOS_ERR_NOTSUP`. The letter may be followed by a count of options, at most 9, the options, and the tolerance `vbtol` when the second option is 3. The model keeps them, with the order of the file's rows and variables, for its [solution file](#sec-nl-sol). The next nine hold counts in the order Gay gives. The second line starts with the numbers of variables, constraints and objectives, and its sixth value, which a file may leave out, is the number of logical constraints. The counts fix the kind of each variable from its place in the order of variables in Gay's tables [@gay2017]. Every variable they do not mark integer or binary is continuous.
 
 ### Binary
 
@@ -275,7 +275,8 @@ Any other model reads back with the changes the table gives, which `BIYOS_cmpmdl
 |---|---|
 | Header | `g3 1 1 0`, then the counts of Gay's header. The counts of network constraints and variables, imported functions and name lengths are 0, and the line of `arith` and `flags` is `0 0 0 1`, as in Gay's example. |
 | Order of variables | Gay's order [@gay2017]: the variables used nonlinearly in constraints and objectives, then in constraints alone, then in objectives alone, the continuous ones before the integer ones in each, then the linear continuous, binary and integer ones, each group in model order. A binary variable used nonlinearly is written as an integer one with its own bounds. |
-| Order of constraints | The constraints whose function has quadratic terms or an expression, then the others, each group in model order, and in each group the constraints before the complements. |
+| Order of constraints | The constraints whose function has quadratic terms or an expression, then the others, each group in model order, and in each group the constraints before the complements. Logical constraints are not among them. |
+| Logical constraints | A constraint with the bounds 1 and 1 whose function is a condition with no constant and no terms is an `L` segment, after the objectives and in model order, with no line in `r` and no `J` segment. The sixth value of the second header line counts them, left out when there is none. |
 | Complements | A row of the second function, with the line `5` of $k$ and the variable in `r`. The third header line then holds the six counts of the AMPL MP library [@amplmp2026]: those of nonlinear constraints and objectives, linear and nonlinear complements, complements with both bounds finite, and complements with a finite lower bound other than 0. |
 | Special ordered sets | An `S0` segment `sosno` at the end of the file gives each member the number of its set, from 1 and negative for type 2. An `S4` segment `ref` follows with every weight, 0 included. |
 | Objectives | In model order, each with its sense. Every objective up to the last nonlinear one counts as nonlinear in the header. |
@@ -297,6 +298,40 @@ The writer refuses with `BIYOS_ERR_NOTSUP`, naming the first record in the way:
 - an expression that holds `BIYOS_OP_ENT`, `BIYOS_OP_SPOW`, `BIYOS_OP_ERF` or `BIYOS_OP_ATAN2`.
 
 Left out with a warning, as for MPS: the tolerances of variables and constraints, the tolerances and the priority of each objective, and the model's options. Also with a warning: the binary variables written as integers, and the names.
+
+### Solution {#sec-nl-sol}
+
+`BIYOS_writesol` writes the AMPL solution file of a result, in text form, by Gay's rules [@gay1997] and, for the layout they leave open, those of the AMPL Solver Library [@amplasl2026]. For a model read from an NL file, the file answers that file, in its order of rows and variables, until a variable, a constraint or a complement is added or deleted. Any other model gets the NL file `BIYOS_writemdl` writes for it. Either way the call refuses what that writer refuses.
+
+| Part | Written as |
+|---|---|
+| Message | One line: `biyos`, the version, then the termination, the claim and the objective when the model has one, such as `biyos 0.1.0: optimal; claim global; objective 1.5`. An empty line follows. |
+| Options | `Options`, the count, then the options one to a line: those of the NL file's first line, or `1`, `1` and `0`, those of biyos's NL writer. The count is the number of options, 2 more when the second option is 3. Left out with the counts when there is no option. |
+| Counts | The number of rows, of duals, of variables and of primal values, one to a line. A logical constraint is not a row. When the second option is 3, the file's `vbtol` follows. |
+| Duals | One to a line, in the order of the rows of the NL file. A dual is the row multiplier times `s` of [Solving](#sec-capi-result), the derivative of the optimal objective with respect to the row's bound. |
+| Primal values | One to a line, in the order of the variables of the NL file. |
+| `objno` | `objno 0` and the code of the termination, AMPL's `solve_result_num`. |
+
+Each number is the shortest that reads back the same; an infinite value is written `Infinity` or `-Infinity`, and a NaN `NaN`. The codes keep AMPL's ranges [@amplguide2026]: 0 to 99 solved, 100 to 199 solved with doubts, 200 to 299 infeasible, 300 to 399 unbounded, 400 to 499 stopped at a limit, 500 to 999 failed.
+
+| Termination | Code |
+|---|---|
+| `BIYOS_TRM_OPTIMAL` | 0 |
+| `BIYOS_TRM_LOCAL` | 1 |
+| `BIYOS_TRM_NEARLOCAL` | 100 |
+| `BIYOS_TRM_INFEAS` | 200 |
+| `BIYOS_TRM_LOCINFEAS` | 201 |
+| `BIYOS_TRM_UNBND` | 300 |
+| `BIYOS_TRM_ITERLIM` | 400 |
+| `BIYOS_TRM_TIMELIM` | 401 |
+| `BIYOS_TRM_CPULIM` | 402 |
+| `BIYOS_TRM_EVALLIM` | 403 |
+| `BIYOS_TRM_STOP` | 404 |
+| `BIYOS_TRM_SLOW` | 500 |
+| `BIYOS_TRM_NUMERIC` | 501 |
+| `BIYOS_TRM_NONE` | 502 |
+
+A model that holds a complementarity constraint is refused with `BIYOS_ERR_NOTSUP`.
 
 ## CBF {#sec-cbf}
 

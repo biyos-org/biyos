@@ -24,6 +24,7 @@ class Plan
 
   private:
     void print_header(std::ostream &output) const;
+    void print_sizes(std::ostream &output) const;
     void print_nonlinear(std::ostream &output) const;
     void print_records(std::ostream &output, Printer &printer) const;
     void print_ranges(std::ostream &output) const;

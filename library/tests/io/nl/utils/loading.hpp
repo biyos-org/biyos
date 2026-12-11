@@ -69,6 +69,11 @@ inline std::string tiny_with(std::string_view tail)
     return std::string(kTinyHeader) + std::string(tail);
 }
 
+inline std::string first_line(std::string_view line, std::string_view text)
+{
+    return std::string(line) + std::string(text.substr(text.find('\n')));
+}
+
 inline std::string tiny_fault(std::string_view tail)
 {
     return fault_of(tiny_with(tail));

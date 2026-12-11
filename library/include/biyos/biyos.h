@@ -1458,6 +1458,9 @@ BIYOS_API BIYOS_status BIYOS_getrestestname(const BIYOS_result *res,
                                             size_t cap,
                                             char *buf,
                                             size_t *len);
+BIYOS_API BIYOS_status BIYOS_writesol(const BIYOS_result *res,
+                                      const BIYOS_model *mdl,
+                                      const char *path);
 
 #define BIYOS_LDLFLG_INRT (UINT64_C(1) << 0)
 #define BIYOS_LDLFLG_REENT (UINT64_C(1) << 1)

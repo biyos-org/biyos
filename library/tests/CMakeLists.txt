@@ -171,6 +171,7 @@ biyos_add_test(test_model
     model/parts/records/test_objectives.cpp
     model/parts/records/test_special_ordered_sets.cpp
     model/parts/records/test_variables.cpp
+    model/parts/test_nl_file.cpp
     model/parts/test_tolerances.cpp
     model/session/test_routes.cpp
     model/session/test_session.cpp
@@ -208,6 +209,7 @@ biyos_add_test(test_io
     io/nl/test_logical.cpp
     io/nl/test_nl.cpp
     io/nl/test_refusals.cpp
+    io/nl/test_sol.cpp
     io/nl/test_structure.cpp
     io/nl/test_write.cpp
     io/test_lines.cpp
@@ -377,6 +379,7 @@ biyos_add_test(test_capi
     capi/records/test_ranges.cpp
     capi/records/test_special_ordered_sets.cpp
     capi/solve/test_report.cpp
+    capi/solve/test_sol.cpp
     capi/solve/test_solve.cpp
     capi/utils/sample.cpp
     capi/utils/tally_table.cpp

@@ -37,7 +37,7 @@ Index lead_of(const Graph &graph, Offset node) noexcept;
 class Defined
 {
   public:
-    Defined(const Model &model, const Usage &usage);
+    Defined(const Model &model, const Usage &usage, Index algebraic);
 
     bool has(Offset node) const noexcept;
     Index index_of(Offset node) const noexcept;

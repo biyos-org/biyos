@@ -1,6 +1,7 @@
 #include "io/nl/writer/layout.hpp"
 
 #include "core/numbers.hpp"
+#include "io/nl/logical.hpp"
 #include "io/nl/writer/refusals.hpp"
 #include "io/nl/writer/usage.hpp"
 #include "model/model.hpp"
@@ -107,12 +108,31 @@ Index function_of(const Model &model, Family family, Index record)
     return model.constraint(record).function;
 }
 
+bool algebraic(const Model &model, Family family, Index record)
+{
+    return family == Family::Complement || !logical(model, model.constraint(record));
+}
+
 void add_row(Records &records, const Model &model, Family family, Index record, bool wanted)
 {
     const Index function = function_of(model, family, record);
-    if (nonlinear(model, function) == wanted)
+    if (nonlinear(model, function) == wanted && algebraic(model, family, record))
     {
         records.rows.push_back({.family = family, .record = record, .function = function});
+    }
+}
+
+void add_logical(Records &records, const Model &model)
+{
+    for (Index k = 0; k < model.n_constraints(); ++k)
+    {
+        const Constraint &constraint = model.constraint(k);
+        if (logical(model, constraint))
+        {
+            records.rows.push_back(
+                {.family = Family::Constraint, .record = k, .function = constraint.function});
+            ++records.logical_rows;
+        }
     }
 }
 
@@ -136,6 +156,7 @@ Records records_of(const Model &model)
     Records records{.rows = {},
                     .nonlinear_rows = 0,
                     .nonlinear_complements = 0,
+                    .logical_rows = 0,
                     .nonlinear_objectives = 0};
     for (const bool wanted : {true, false})
     {
@@ -154,6 +175,7 @@ Records records_of(const Model &model)
             records.nonlinear_complements = records.nonlinear_rows - constraints;
         }
     }
+    add_logical(records, model);
     for (Index q = 0; q < model.n_objectives(); ++q)
     {
         if (nonlinear(model, model.objective(q).function))

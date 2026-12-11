@@ -13,8 +13,11 @@
 #include <array>
 #include <cstddef>
 #include <numeric>
+#include <optional>
+#include <span>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 namespace biyos::nl
@@ -33,6 +36,9 @@ constexpr std::size_t kCommon = 8;
 constexpr std::size_t kColumns = 6;
 constexpr std::size_t kLogical = 5;
 constexpr std::size_t kArith = 2;
+constexpr std::size_t kMostOptions = 9;
+constexpr std::size_t kVbtolSlot = 1;
+constexpr Offset kVbtolFlag = 3;
 constexpr Offset kLineBytes = 2;
 constexpr Offset kRecordByte = 1;
 constexpr Index kLittle = 1;
@@ -78,6 +84,45 @@ char read_first(Lines &lines)
         bad_file(lines, "the file does not start with 'g' or 'b'");
     }
     return format;
+}
+
+std::vector<Offset> options_of(const Lines &lines)
+{
+    const Entry entry(lines);
+    if (entry.size() == 0)
+    {
+        return {};
+    }
+    const auto count = to_size(count_of(lines, entry[0]));
+    if (count > kMostOptions)
+    {
+        bad_file(lines, "the header holds more than " + text_of(kMostOptions) + " options");
+    }
+    if (entry.size() <= count)
+    {
+        bad_file(lines, "the first line holds fewer than " + text_of(count) + " options");
+    }
+    std::vector<Offset> options;
+    for (std::size_t k = 1; k <= count; ++k)
+    {
+        options.push_back(integer_of(lines, entry[k]));
+    }
+    return options;
+}
+
+std::optional<Real> vbtol_of(const Lines &lines, std::span<const Offset> options)
+{
+    if (options.size() <= kVbtolSlot || options[kVbtolSlot] != kVbtolFlag)
+    {
+        return std::nullopt;
+    }
+    const Entry entry(lines);
+    const std::size_t at = options.size() + 1;
+    if (entry.size() <= at)
+    {
+        bad_file(lines, "the first line has no vbtol");
+    }
+    return value_of(lines, entry[at]);
 }
 
 Encoding encoding_of(const Lines &lines, char format, Index arith)
@@ -229,6 +274,8 @@ void check_room(const Lines &lines, const Rows &rows, Index defined, Offset room
 Header read_header(Lines &lines, Offset bytes)
 {
     const char format = read_first(lines);
+    std::vector<Offset> options = options_of(lines);
+    const std::optional<Real> vbtol = vbtol_of(lines, options);
     Rows rows{};
     for (std::size_t k = 0; k < kRows; ++k)
     {
@@ -254,6 +301,8 @@ Header read_header(Lines &lines, Offset bytes)
         .logical = rows[kSizes][kLogical],
         .kinds = kinds_of(layout, variables),
         .encoding = encoding,
+        .options = std::move(options),
+        .vbtol = vbtol,
     };
 }
 

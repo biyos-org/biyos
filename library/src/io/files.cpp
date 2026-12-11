@@ -15,6 +15,7 @@
 #include "io/native/native.hpp"
 #include "io/native/print.hpp"
 #include "io/nl/nl.hpp"
+#include "io/nl/sol/sol.hpp"
 #include "io/nl/writer/writer.hpp"
 #include "io/reproducer/reproducer.hpp"
 #include "io/utils/leftovers.hpp"
@@ -190,6 +191,16 @@ void write_file(Stream stream,
     const Draft draft = draft_of(model);
     print_file(file, path, [&draft](std::ostream &output) { print_mps(draft, output); });
     warn_leftovers(stream, model, settings, file, "free MPS");
+}
+
+void write_sol(Stream stream,
+               const Model &model,
+               const nl::Solution &solution,
+               std::string_view path)
+{
+    const EntryTimer timer(stream, "io", "write");
+    const nl::Sol sol(model, solution);
+    print_file(std::string(path), path, [&sol](std::ostream &output) { sol.print(output); });
 }
 
 Model read_reproducer(Env &env, Settings &settings, std::string_view path)

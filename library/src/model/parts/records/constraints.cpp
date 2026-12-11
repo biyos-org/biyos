@@ -62,6 +62,7 @@ void Model::add_constraints(std::span<const Constraint> added)
         check(to_index(constraints_.size() + k), added[k], n_functions());
     }
     constraints_.insert(constraints_.end(), added.begin(), added.end());
+    forget_file(added.size());
 }
 
 void Model::set_constraints(std::span<const Index> indices, std::span<const Constraint> changed)
@@ -87,6 +88,7 @@ std::vector<Index> Model::delete_constraints(std::span<const Index> indices)
     keep(constraints_, map);
     renumber_tolerances(Family::Constraint, map);
     renumber_names(Family::Constraint, map);
+    forget_file(indices.size());
     return map;
 }
 
