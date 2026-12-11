@@ -1,4 +1,10 @@
-add_library(biyos_internal STATIC
+if(BUILD_SHARED_LIBS)
+    set(internal_kind STATIC)
+else()
+    set(internal_kind OBJECT)
+endif()
+
+add_library(biyos_internal ${internal_kind}
     capi/bricks/report.cpp
     capi/bricks/solver.cpp
     capi/utils/arrays.cpp
@@ -345,6 +351,13 @@ set_target_properties(biyos_internal PROPERTIES
     VISIBILITY_INLINES_HIDDEN ON)
 biyos_set_warnings(biyos_internal)
 
+find_package(Threads REQUIRED)
+set(BLA_SIZEOF_INTEGER 4)
+find_package(BLAS REQUIRED)
+find_package(LAPACK REQUIRED)
+set(dependencies Threads::Threads LAPACK::LAPACK BLAS::BLAS)
+target_link_libraries(biyos_internal PUBLIC ${dependencies})
+
 add_library(biyos
     capi/bricks/factor.cpp
     capi/env/env.cpp
@@ -385,7 +398,7 @@ target_sources(biyos PUBLIC
     FILE_SET HEADERS
     BASE_DIRS ${PROJECT_SOURCE_DIR}/include
     FILES ${PROJECT_SOURCE_DIR}/include/biyos/biyos.h)
-target_link_libraries(biyos PRIVATE biyos_internal)
+target_link_libraries(biyos PRIVATE $<BUILD_INTERFACE:biyos_internal> ${dependencies})
 target_compile_definitions(biyos PRIVATE BIYOS_BUILDING)
 if(NOT BUILD_SHARED_LIBS)
     target_compile_definitions(biyos PUBLIC BIYOS_STATIC)
@@ -397,11 +410,3 @@ set_target_properties(biyos PROPERTIES
     VERSION ${PROJECT_VERSION}
     SOVERSION ${PROJECT_VERSION_MAJOR})
 biyos_set_warnings(biyos)
-
-find_package(Threads REQUIRED)
-target_link_libraries(biyos_internal PUBLIC Threads::Threads)
-
-set(BLA_SIZEOF_INTEGER 4)
-find_package(BLAS REQUIRED)
-find_package(LAPACK REQUIRED)
-target_link_libraries(biyos_internal PUBLIC LAPACK::LAPACK BLAS::BLAS)
