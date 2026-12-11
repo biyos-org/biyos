@@ -28,7 +28,7 @@ class ChangeTest(unittest.TestCase):
         )
 
     def test_bench(self):
-        self.assertEqual(on(["bench/run.py"]), {"cpp"})
+        self.assertEqual(on(["bench/CMakeLists.txt"]), {"cpp"})
         self.assertEqual(on(["bench/roundtrip.cpp"]), {"cpp", "format"})
 
     def test_cli(self):
