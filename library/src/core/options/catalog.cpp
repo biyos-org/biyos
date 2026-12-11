@@ -151,4 +151,9 @@ std::span<const FlagPart> parts_of(Option option)
     return parts_of(row_of(option_table(), option));
 }
 
+Masks part_defaults(Option option)
+{
+    return part_defaults(row_of(option_table(), option));
+}
+
 }

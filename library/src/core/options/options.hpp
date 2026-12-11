@@ -236,6 +236,7 @@ const DoubleRule &double_rule(Option option);
 const EnumRule &enum_rule(Option option);
 std::size_t n_choices(Option option);
 std::span<const FlagPart> parts_of(Option option);
+Masks part_defaults(Option option);
 
 class Options
 {

@@ -382,6 +382,18 @@ note The default is the library's own, the value a fresh environment holds. A va
 see BIYOS_getenvstropt
 since 0.1.0
 
+function BIYOS_getoptflgdflt
+summary Give the parts of a flags option that are on and off by default.
+param env in The environment.
+param opt in The id of a flags option.
+param on out Receives the parts on by default.
+param off out Receives the parts off by default.
+return `BIYOS_OK`, with the masks in `*on` and `*off`.
+error BIYOS_ERR_BADARG The option is not a flags option.
+note A part in neither mask has no fixed default: the solve decides whether it runs. These defaults apply to a part that `BIYOS_setenvflgopt` and `BIYOS_setmdlflgopt` leave in neither of their masks.
+see BIYOS_getoptflg BIYOS_getenvflgopt
+since 0.1.0
+
 function BIYOS_getoptintbnd
 summary Give the range an int option accepts.
 param env in The environment.

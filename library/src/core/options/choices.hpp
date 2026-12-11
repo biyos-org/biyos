@@ -10,5 +10,6 @@ namespace biyos
 
 std::size_t n_choices(const OptionSpec &spec);
 std::span<const FlagPart> parts_of(const OptionSpec &spec);
+Masks part_defaults(const OptionSpec &spec);
 
 }

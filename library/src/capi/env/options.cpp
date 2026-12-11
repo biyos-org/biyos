@@ -37,6 +37,7 @@ using biyos::Option;
 using biyos::OptionKind;
 using biyos::Options;
 using biyos::OptionSource;
+using biyos::part_defaults;
 using biyos::parts_of;
 using biyos::Scope;
 using biyos::scope_of;
@@ -133,6 +134,15 @@ void default_string(Env &, BIYOS_int option, const char **value)
 {
     const char *found = string_default(find_option(option)).data();
     *require(value, "val") = found;
+}
+
+void default_flags(Env &, BIYOS_int option, BIYOS_mask *on, BIYOS_mask *off)
+{
+    const Masks found = part_defaults(find_option(option));
+    require(on, "on");
+    require(off, "off");
+    *on = found.on;
+    *off = found.off;
 }
 
 void int_bounds(Env &, BIYOS_int option, BIYOS_int *lower, BIYOS_int *upper)
@@ -389,6 +399,11 @@ BIYOS_status BIYOS_getoptdbldflt(BIYOS_env *env, BIYOS_int opt, BIYOS_real *val)
 BIYOS_status BIYOS_getoptstrdflt(BIYOS_env *env, BIYOS_int opt, const char **val)
 {
     return guarded<default_string>(env, opt, val);
+}
+
+BIYOS_status BIYOS_getoptflgdflt(BIYOS_env *env, BIYOS_int opt, BIYOS_mask *on, BIYOS_mask *off)
+{
+    return guarded<default_flags>(env, opt, on, off);
 }
 
 BIYOS_status BIYOS_getoptintbnd(BIYOS_env *env, BIYOS_int opt, BIYOS_int *lb, BIYOS_int *ub)

@@ -24,9 +24,11 @@ using biyos::FlagPart;
 using biyos::FlagsRule;
 using biyos::IntRule;
 using biyos::Mask;
+using biyos::Masks;
 using biyos::n_choices;
 using biyos::Option;
 using biyos::OptionSpec;
+using biyos::part_defaults;
 using biyos::PartDefault;
 using biyos::parts_of;
 using biyos::Scope;
@@ -160,5 +162,18 @@ TEST(ChoiceTest, PartsOfOthers)
 {
     const OptionSpec spec = spec_of(EnumRule{.default_value = 1, .values = kLevels});
     EXPECT_EQ(failure([&spec] { parts_of(spec); }),
+              "invalid argument: option 'choice': is an enum, not flags");
+}
+
+TEST(ChoiceTest, PartDefaults)
+{
+    const OptionSpec spec = spec_of(FlagsRule{.parts = kParts});
+    EXPECT_EQ(part_defaults(spec), (Masks{.on = 1, .off = 2}));
+}
+
+TEST(ChoiceTest, DefaultsOfOthers)
+{
+    const OptionSpec spec = spec_of(EnumRule{.default_value = 1, .values = kLevels});
+    EXPECT_EQ(failure([&spec] { part_defaults(spec); }),
               "invalid argument: option 'choice': is an enum, not flags");
 }

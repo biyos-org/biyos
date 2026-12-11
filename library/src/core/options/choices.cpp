@@ -33,6 +33,22 @@ template <typename Rule> std::size_t counted(const OptionSpec &spec, const Rule 
                 "is " + held + ", not an enum or flags");
 }
 
+Masks with_default(Masks masks, const FlagPart &part)
+{
+    switch (part.default_value)
+    {
+    case PartDefault::On:
+        masks.on |= part.bit;
+        break;
+    case PartDefault::Off:
+        masks.off |= part.bit;
+        break;
+    case PartDefault::Automatic:
+        break;
+    }
+    return masks;
+}
+
 }
 
 std::size_t n_choices(const OptionSpec &spec)
@@ -43,6 +59,16 @@ std::size_t n_choices(const OptionSpec &spec)
 std::span<const FlagPart> parts_of(const OptionSpec &spec)
 {
     return rule_of<FlagsRule>(spec).parts;
+}
+
+Masks part_defaults(const OptionSpec &spec)
+{
+    Masks masks;
+    for (const FlagPart &part : rule_of<FlagsRule>(spec).parts)
+    {
+        masks = with_default(masks, part);
+    }
+    return masks;
 }
 
 }
