@@ -317,6 +317,8 @@ add_library(biyos_internal ${internal_kind}
     model/parts/attributes/naming.cpp
     model/parts/attributes/nl_file.cpp
     model/parts/attributes/records.cpp
+    model/parts/attributes/starting.cpp
+    model/parts/attributes/starts.cpp
     model/parts/attributes/tolerances.cpp
     model/parts/functions/attach.cpp
     model/parts/functions/functions.cpp
