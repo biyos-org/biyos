@@ -23,7 +23,7 @@ from biyos._convert.text import encoded, text
 from biyos._env import values
 from biyos._env.event import Event, EventKind, EventLevel
 from biyos._env.hooks import Hooks, checked_hook
-from biyos._env.options import ENUMS, OptionScope
+from biyos._env.options import ENUMS, Masks, OptionScope
 from biyos._env.relay import Relay
 from biyos._env.values import Scalar, Value
 from biyos._env.watch import watched
@@ -409,7 +409,8 @@ class Env:
         Raises
         ------
         TypeError
-            When the option is a flags option, whose default is per part.
+            When the option is a flags option, whose default parts
+            `getoptflgdflt` gives.
         Error
             When the name is unknown.
 
@@ -421,11 +422,46 @@ class Env:
         option, kind = self._lookup(name)
         if kind == _capi.OPTKND_FLG:
             raise TypeError(
-                f"option '{name}' is flags, whose default is per part"
+                f"option '{name}' is flags, whose default parts getoptflgdflt"
+                " gives"
             )
         found = values.slots(kind)
         self._call(_DEFAULTS[kind], option, *map(byref, found))
         return values.scalar(name, kind, found)
+
+    def getoptflgdflt(self, name: str) -> Masks:
+        """Read which parts of a flags option run by default.
+
+        Parameters
+        ----------
+        name
+            The name of the option.
+
+        Returns
+        -------
+        dflt
+            The parts on by default and those off by default, as a
+            ``Masks(on, off)``. A part in neither is decided during the
+            solve.
+
+        Raises
+        ------
+        TypeError
+            When the option is not a flags option.
+        Error
+            When the name is unknown.
+
+        See Also
+        --------
+        BIYOS_getoptflgdflt
+        """
+        option, kind = self._lookup(name)
+        if kind != _capi.OPTKND_FLG:
+            held = _NOUNS[kind]
+            raise TypeError(f"option '{name}' is {held}, which has no parts")
+        masks = c_mask(), c_mask()
+        self._call(lib.BIYOS_getoptflgdflt, option, *map(byref, masks))
+        return Masks(masks[0].value, masks[1].value)
 
     def getoptbnd(self, name: str) -> tuple[int, int] | tuple[Real, Real]:
         """Read the range an int or double option accepts.

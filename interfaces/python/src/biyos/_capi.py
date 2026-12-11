@@ -149,6 +149,8 @@ def _load() -> ctypes.CDLL:
     _declare(lib, "BIYOS_getoptintdflt", c_void_p, c_integer, _INTEGERS)
     _declare(lib, "BIYOS_getoptdbldflt", c_void_p, c_integer, _REALS)
     _declare(lib, "BIYOS_getoptstrdflt", c_void_p, c_integer, _STRINGS)
+    parts = (POINTER(c_mask), POINTER(c_mask))
+    _declare(lib, "BIYOS_getoptflgdflt", c_void_p, c_integer, *parts)
     ints = (_INTEGERS, _INTEGERS)
     _declare(lib, "BIYOS_getoptintbnd", c_void_p, c_integer, *ints)
     _declare(lib, "BIYOS_getoptdblbnd", c_void_p, c_integer, _REALS, _REALS)

@@ -241,14 +241,18 @@ def test_id_overflow(env):
         env.getoptname(2**31)
 
 
-@pytest.mark.parametrize("read", ["getoptdoc", "getoptscope", "getoptflg"])
+@pytest.mark.parametrize(
+    "read", ["getoptdoc", "getoptscope", "getoptflg", "getoptflgdflt"]
+)
 def test_unknown_catalog(env, read):
     with pytest.raises(biyos.Error) as caught:
         getattr(env, read)("seeds")
     assert caught.value.code == INVALID_ARGUMENT
 
 
-@pytest.mark.parametrize("read", ["getoptdoc", "getoptscope", "getoptflg"])
+@pytest.mark.parametrize(
+    "read", ["getoptdoc", "getoptscope", "getoptflg", "getoptflgdflt"]
+)
 def test_catalog_type(env, read):
     with pytest.raises(TypeError):
         getattr(env, read)(1)
@@ -270,9 +274,38 @@ def test_default_kept(env):
 
 def test_flags_default(env, monkeypatch):
     as_flags(env, monkeypatch, "seed")
-    message = "option 'seed' is flags, whose default is per part"
+    message = "option 'seed' is flags, whose default parts getoptflgdflt gives"
     with pytest.raises(TypeError, match=message):
         env.getoptdflt("seed")
+
+
+def default_parts(handle, opt, on, off):
+    on._obj.value = 1
+    off._obj.value = 2
+    return OK
+
+
+def test_part_defaults(env, monkeypatch):
+    as_flags(env, monkeypatch, "seed")
+    monkeypatch.setattr(lib, "BIYOS_getoptflgdflt", default_parts)
+    found = env.getoptflgdflt("seed")
+    assert found == biyos.Masks(1, 2)
+    assert type(found) is biyos.Masks
+
+
+def test_part_defaults_refused(env, monkeypatch):
+    as_flags(env, monkeypatch, "seed")
+    with pytest.raises(biyos.Error) as caught:
+        env.getoptflgdflt("seed")
+    message = "invalid argument: option 'seed': is an int, not flags"
+    assert str(caught.value) == message
+
+
+@pytest.mark.parametrize("name", HELD)
+def test_part_defaults_kind(env, name):
+    message = f"option '{name}' is {HELD[name]}, which has no parts"
+    with pytest.raises(TypeError, match=message):
+        env.getoptflgdflt(name)
 
 
 def test_ranges(env):
