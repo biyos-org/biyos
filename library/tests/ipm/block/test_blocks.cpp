@@ -81,6 +81,17 @@ TEST_F(BlocksTest, Sums)
     EXPECT_EQ(blocks.average(u, w), 1.625);
 }
 
+TEST_F(BlocksTest, Magnitude)
+{
+    Quadratic problem = boxed(0.0, 1.0);
+    const Form form = built(problem);
+    Blocks blocks(form);
+    blocks.add(std::make_unique<Pair>(std::vector<Index>{0, 0}, Reals{1.0, 1.0}));
+    const Reals u{0.5, 2.0, 3.0, 1.0};
+    EXPECT_DOUBLE_EQ(blocks.barrier(u), -std::log(8.0));
+    EXPECT_DOUBLE_EQ(blocks.magnitude(u), std::log(32.0));
+}
+
 TEST_F(BlocksTest, Empty)
 {
     Quadratic problem = boxed(-kInfinity, kInfinity);

@@ -21,6 +21,8 @@ std::string_view name_of(Acceptance acceptance) noexcept
         return "objective";
     case Acceptance::Feasibility:
         return "feasibility";
+    case Acceptance::Equal:
+        return "equal";
     }
     return {};
 }

@@ -37,7 +37,7 @@ using biyos::test::spans;
 class Untouched final : public Trial
 {
   public:
-    Measures current() override
+    Measures current(Real) override
     {
         ADD_FAILURE();
         return {};
@@ -64,7 +64,7 @@ class Listed final : public Trial
   public:
     explicit Listed(std::vector<Measures> answers) : answers_(std::move(answers)) {}
 
-    Measures current() override
+    Measures current(Real) override
     {
         ADD_FAILURE();
         return {};
@@ -201,4 +201,5 @@ TEST(GlobalizationTest, Names)
     EXPECT_EQ(name_of(Acceptance::None), "none");
     EXPECT_EQ(name_of(Acceptance::Objective), "objective");
     EXPECT_EQ(name_of(Acceptance::Feasibility), "feasibility");
+    EXPECT_EQ(name_of(Acceptance::Equal), "equal");
 }

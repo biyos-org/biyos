@@ -1,6 +1,7 @@
 #pragma once
 
 #include "core/numbers.hpp"
+#include "core/numeric/tolerances.hpp"
 #include "core/timing/timer.hpp"
 #include "ipm/block/blocks.hpp"
 #include "ipm/form/form.hpp"
@@ -36,11 +37,12 @@ class Line final : public Trial
     Line(Form &form,
          const Blocks &blocks,
          const Violation &violation,
+         const Tolerances &tolerances,
          Point point,
          Methods methods,
          Timing timing);
 
-    Measures current() override;
+    Measures current(Real mu) override;
     Slope slope() override;
     Measures at(Real alpha) override;
     Corrected correct(Real weight, Real mu) override;
@@ -49,6 +51,7 @@ class Line final : public Trial
     Index nonfinite() const noexcept;
 
   private:
+    void estimate(Real mu);
     Measures along(const Iterate &direction, Real alpha);
     Measures measures_of(std::span<const Real> x,
                          std::span<const Real> s,
@@ -58,6 +61,7 @@ class Line final : public Trial
     Form &form_;
     const Blocks &blocks_;
     const Violation &violation_;
+    Tolerances tolerances_;
     Point point_;
     Methods methods_;
     Timing timing_;
@@ -68,6 +72,8 @@ class Line final : public Trial
     std::vector<Real> du_;
     std::vector<Real> primal_;
     std::vector<Real> chain_;
+    std::vector<Real> magnitudes_;
+    Noise noise_;
     Residuals right_;
     Iterate correction_;
     Index nonfinite_ = 0;

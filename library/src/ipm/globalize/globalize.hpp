@@ -14,11 +14,18 @@ namespace biyos::ipm
 
 inline constexpr Real kBacktrack = 0.5;
 
+struct Noise
+{
+    Real theta = 0.0;
+    Real phi = 0.0;
+};
+
 struct Measures
 {
     Real theta = 0.0;
     Real objective = 0.0;
     Real barrier = 0.0;
+    Noise noise = {};
 };
 
 struct Slope
@@ -41,7 +48,7 @@ class Trial
     Trial &operator=(const Trial &) = delete;
     virtual ~Trial() = default;
 
-    virtual Measures current() = 0;
+    virtual Measures current(Real mu) = 0;
     virtual Slope slope() = 0;
     virtual Measures at(Real alpha) = 0;
     virtual Corrected correct(Real weight, Real mu) = 0;
@@ -52,6 +59,7 @@ enum class Acceptance
     None,
     Objective,
     Feasibility,
+    Equal,
 };
 
 std::string_view name_of(Acceptance acceptance) noexcept;

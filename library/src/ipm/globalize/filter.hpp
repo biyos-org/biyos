@@ -1,6 +1,7 @@
 #pragma once
 
 #include "core/numbers.hpp"
+#include "core/numeric/tolerances.hpp"
 #include "ipm/globalize/globalize.hpp"
 #include "ipm/step/step.hpp"
 
@@ -20,8 +21,9 @@ class Filter final : public Globalization
     struct Reference
     {
         Measures measures;
-        Real phi = 0.0;
+        Noisy phi;
         Real slope = 0.0;
+        Real length = 0.0;
     };
 
     struct Series
@@ -38,15 +40,21 @@ class Filter final : public Globalization
 
     void start(const Measures &first) noexcept;
     Real shortest(const Reference &now) const noexcept;
+    static bool flat(const Reference &now) noexcept;
+    std::optional<Acceptance> judge(const Reference &now,
+                                    const Measures &next,
+                                    Noisy phi,
+                                    Real alpha,
+                                    Real mu);
     bool sufficient(const Reference &now,
                     const Measures &next,
-                    Real phi,
+                    Noisy phi,
                     Real alpha) const noexcept;
     Series second_order(Trial &trial, const Reference &now, Real alpha, Real mu) const;
     Accepted adopt(const Reference &now, const Corrected &point, Index trials, Real mu);
-    Acceptance take(const Reference &now, Real phi, Real alpha);
-    static Acceptance kind_of(const Reference &now, Real phi, Real alpha) noexcept;
-    bool admitted(const Measures &next, Real phi, Real mu) const noexcept;
+    Acceptance take(const Reference &now, const Measures &next, Noisy phi, Real alpha);
+    static Acceptance kind_of(const Reference &now, Noisy phi, Real alpha) noexcept;
+    bool admitted(const Measures &next, Noisy phi, Real mu) const noexcept;
     void insert(const Measures &corner);
 
     std::vector<Measures> corners_;

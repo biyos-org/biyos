@@ -135,6 +135,16 @@ Real Blocks::barrier(std::span<const Real> u) const noexcept
     return sum;
 }
 
+Real Blocks::magnitude(std::span<const Real> u) const noexcept
+{
+    Real sum = 0.0;
+    for (Index k = 0; k < count(); ++k)
+    {
+        sum += block(k).magnitude(slice(u, k));
+    }
+    return sum;
+}
+
 Real Blocks::slope(std::span<const Real> u, std::span<const Real> du) const noexcept
 {
     Real sum = 0.0;

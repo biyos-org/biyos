@@ -183,6 +183,16 @@ Real Orthant::barrier(std::span<const Real> u) const noexcept
     return sum;
 }
 
+Real Orthant::magnitude(std::span<const Real> u) const noexcept
+{
+    Real sum = 0.0;
+    for (const Real value : u)
+    {
+        sum += std::abs(std::log(value));
+    }
+    return sum;
+}
+
 Real Orthant::slope(std::span<const Real> u, std::span<const Real> du) const noexcept
 {
     Real sum = 0.0;

@@ -369,6 +369,43 @@ TEST(ToleranceTest, PivotFloor)
     EXPECT_EQ(Tolerances::pivot_floor(0.5, std::nan("")), 0.0);
 }
 
+TEST(ToleranceTest, Noise)
+{
+    EXPECT_EQ(defaults().noise(4.0), 4.0 * kEpsilon);
+    EXPECT_EQ(defaults().noise(0.0), 0.0);
+    EXPECT_EQ(defaults().noise(kInfinity), 0.0);
+    EXPECT_EQ(defaults().noise(kNan), 0.0);
+    Env env;
+    Options options(env);
+    options.set_double(Option::FdNoise, 0x1p-20);
+    EXPECT_EQ(Tolerances(Lookup(options)).noise(3.0), 3.0 * 0x1p-20);
+}
+
+TEST(ToleranceTest, Exceeds)
+{
+    EXPECT_TRUE(Tolerances::exceeds({.value = 1.0}, {.value = 0.5}));
+    EXPECT_FALSE(Tolerances::exceeds({.value = 0.5}, {.value = 0.5}));
+    EXPECT_FALSE(Tolerances::exceeds({.value = 0.5}, {.value = 1.0}));
+    EXPECT_FALSE(Tolerances::exceeds({.value = 1.0, .noise = 0.25}, {.value = 0.5, .noise = 0.25}));
+    EXPECT_TRUE(Tolerances::exceeds({.value = 1.0, .noise = 0.25}, {.value = 0.5, .noise = 0.125}));
+    EXPECT_TRUE(Tolerances::exceeds({.value = 1.0, .noise = 0.125}, {.value = 0.5, .noise = 0.25}));
+    EXPECT_FALSE(Tolerances::exceeds({.value = 1.0}, {.value = 0.5, .noise = 0.5}));
+    EXPECT_FALSE(Tolerances::exceeds({.value = 1.0, .noise = 0.5}, {.value = 0.5}));
+}
+
+TEST(ToleranceTest, ExceedsNonfinite)
+{
+    EXPECT_TRUE(Tolerances::exceeds({.value = kNan}, {.value = 0.0}));
+    EXPECT_TRUE(Tolerances::exceeds({.value = 0.0}, {.value = kNan}));
+    EXPECT_TRUE(Tolerances::exceeds({.value = 0.0, .noise = kNan}, {.value = 0.0}));
+    EXPECT_TRUE(Tolerances::exceeds({.value = kInfinity}, {.value = kInfinity}));
+    EXPECT_TRUE(Tolerances::exceeds({.value = kInfinity}, {.value = 1.0, .noise = 1e300}));
+    EXPECT_FALSE(Tolerances::exceeds({.value = -kInfinity}, {.value = 1.0}));
+    EXPECT_FALSE(Tolerances::exceeds({.value = 1.0}, {.value = kInfinity}));
+    EXPECT_TRUE(Tolerances::exceeds({.value = kLargest}, {.value = -kLargest}));
+    EXPECT_FALSE(Tolerances::exceeds({.value = -kLargest}, {.value = kLargest}));
+}
+
 TEST(ToleranceTest, Overflow)
 {
     const Tolerances wide = tolerances_of(0.0, 1.5);

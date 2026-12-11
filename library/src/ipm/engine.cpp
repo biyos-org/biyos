@@ -98,6 +98,7 @@ Engine::Engine(Form &form,
       line_(form,
             blocks_,
             violation_,
+            tolerances_,
             {values_, iterate_, direction_, residuals_},
             {*roles_.kkt, *roles_.step},
             timing),
@@ -381,7 +382,7 @@ bool Engine::restored(std::string_view text)
         return false;
     }
     const Timer timer(timing_.stream, timing_.tree, "ipm", "restore");
-    const Measures corner = line_.current();
+    const Measures corner = line_.current(progress_.mu);
     roles_.globalization->augment(corner);
     debug(timing_.stream, "restoration starts");
     const Entry entry{.point = iterate_, .residual = residuals_.primal, .mu = progress_.mu};

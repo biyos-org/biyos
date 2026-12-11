@@ -200,6 +200,14 @@ TEST_F(OrthantTest, Barrier)
     EXPECT_EQ(orthant.barrier(Reals{}), 0.0);
 }
 
+TEST_F(OrthantTest, Magnitude)
+{
+    const Reals u{1.0, 2.0, 4.0, 0.5};
+    EXPECT_DOUBLE_EQ(orthant.magnitude(u), std::log(16.0));
+    EXPECT_DOUBLE_EQ(Blocks(form).magnitude(u), std::log(16.0));
+    EXPECT_EQ(orthant.magnitude(Reals{}), 0.0);
+}
+
 TEST_F(OrthantTest, Slope)
 {
     const Reals u{1.0, 2.0, 4.0, 0.5};

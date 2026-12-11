@@ -43,6 +43,7 @@ class Orthant final : public Block
                     std::span<const Real> w,
                     Real average) const noexcept override;
     Real barrier(std::span<const Real> u) const noexcept override;
+    Real magnitude(std::span<const Real> u) const noexcept override;
     Real slope(std::span<const Real> u, std::span<const Real> du) const noexcept override;
     void gaps(std::span<const Real> u,
               std::span<const Real> w,

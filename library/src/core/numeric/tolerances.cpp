@@ -176,6 +176,16 @@ Real Tolerances::pivot_floor(Real small, Real largest) noexcept
     return std::isfinite(largest) ? small * largest : 0.0;
 }
 
+Real Tolerances::noise(Real magnitude) const noexcept
+{
+    return std::isfinite(magnitude) ? threshold<Option::FdNoise>() * magnitude : 0.0;
+}
+
+bool Tolerances::exceeds(Noisy a, Noisy b) noexcept
+{
+    return !(a.value - b.value <= a.noise + b.noise);
+}
+
 bool Tolerances::is_integral(Real x) const noexcept
 {
     return std::abs(x - std::round(x)) <= inttol_;

@@ -334,6 +334,7 @@ TEST(AllocationTest, Filter)
     Line line(form,
               pass.blocks,
               violation,
+              Tolerances(lookup),
               {pass.values, pass.iterate, direction, pass.residuals},
               {kkt, step},
               timing);

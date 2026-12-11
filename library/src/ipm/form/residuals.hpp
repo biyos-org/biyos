@@ -38,9 +38,14 @@ class Violation
 
     std::span<const Real> weights() const noexcept;
     Real norm(std::span<const Real> primal) const noexcept;
+    Real noise(const Form &form,
+               const Values &values,
+               const Iterate &iterate,
+               std::span<Real> magnitudes) const noexcept;
 
   private:
     std::vector<Real> weights_;
+    Tolerances tolerances_;
 };
 
 void primal(const Form &form,

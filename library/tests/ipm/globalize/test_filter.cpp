@@ -28,6 +28,7 @@ using biyos::ipm::Corrected;
 using biyos::ipm::Filter;
 using biyos::ipm::Lengths;
 using biyos::ipm::Measures;
+using biyos::ipm::Noise;
 using biyos::ipm::Slope;
 using biyos::ipm::Trial;
 
@@ -40,11 +41,19 @@ constexpr Lengths kLengths{.primal = 1.0, .dual = 0.75};
 constexpr Measures kBroken{.theta = kNan, .objective = kNan, .barrier = kNan};
 constexpr Slope kRising{.objective = 1.0, .barrier = 0.0};
 constexpr Slope kFalling{.objective = -1.0, .barrier = 0.0};
+constexpr Slope kLevel{.objective = 0.0, .barrier = 0.0};
 constexpr Corrected kRefused{.measures = kBroken, .lengths = {}};
 constexpr Real kSmall = 0x1p-20;
 constexpr Measures kNear{.theta = kSmall, .objective = 0.0, .barrier = 0.0};
 constexpr Measures kRaised{.theta = 2.0 * kSmall, .objective = 1e-3, .barrier = 0.0};
 constexpr Measures kLowered{.theta = 2.0 * kSmall, .objective = -1.0, .barrier = 0.0};
+constexpr Noise kNoise{.theta = 1e-6, .phi = 1e-3};
+constexpr Measures kNoisy{.theta = 1e-4, .objective = 1.0, .barrier = 0.0, .noise = kNoise};
+constexpr Slope kTilted{.objective = 1e-6, .barrier = 0.0};
+constexpr Noise kWide{.theta = 1.0, .phi = 1e-7};
+constexpr Noise kSharp{.theta = 0.5, .phi = 1e-7};
+constexpr Measures kFlat{.theta = 1.0, .objective = 1.0, .barrier = 0.0, .noise = kWide};
+constexpr Measures kBand{.theta = 3.0, .objective = 1.0, .barrier = 0.0, .noise = kWide};
 
 class Scripted final : public Trial
 {
@@ -55,7 +64,7 @@ class Scripted final : public Trial
     {
     }
 
-    Measures current() override { return now_; }
+    Measures current(Real) override { return now_; }
     Slope slope() override { return slope_; }
     Measures at(Real alpha) override
     {
@@ -634,4 +643,185 @@ TEST_F(FilterTest, Uncorrected)
     EXPECT_FALSE(accepted->along_correction);
     EXPECT_EQ(accepted->trials, 2);
     EXPECT_TRUE(trial.weights.empty());
+}
+
+TEST_F(FilterTest, Equal)
+{
+    Scripted trial(kFlat, kLevel, {kBand});
+    const std::optional<Accepted> accepted = accept(trial);
+    ASSERT_TRUE(accepted.has_value());
+    EXPECT_EQ(accepted->trials, 1);
+    EXPECT_EQ(accepted->kind, Acceptance::Equal);
+    EXPECT_EQ(accepted->lengths.primal, kLengths.primal);
+    EXPECT_FALSE(accepted->along_correction);
+    EXPECT_TRUE(filter.corners().empty());
+    EXPECT_EQ(trial.alphas, (std::vector<Real>{1.0}));
+}
+
+TEST_F(FilterTest, Unequal)
+{
+    EXPECT_FALSE(accept(kFlat, kTilted, {kBand}).has_value());
+    EXPECT_FALSE(
+        accept(kFlat, kLevel, {{.theta = 3.0, .objective = 2.0, .barrier = 0.0, .noise = kWide}})
+            .has_value());
+    EXPECT_FALSE(
+        accept(kFlat, kLevel, {{.theta = 5.0, .objective = 1.0, .barrier = 0.0, .noise = kWide}})
+            .has_value());
+    const Measures steep{.theta = 1.0, .objective = 1.0, .barrier = 0.0, .noise = kSharp};
+    EXPECT_FALSE(
+        accept(steep, kLevel, {{.theta = 2.0, .objective = 1.0, .barrier = 0.0, .noise = kSharp}})
+            .has_value());
+    EXPECT_FALSE(
+        accept(
+            kNoisy,
+            kRising,
+            {{.theta = 1e-4 + 2.5e-6, .objective = 1.0 + 2.5e-3, .barrier = 0.0, .noise = kNoise}})
+            .has_value());
+    EXPECT_TRUE(filter.corners().empty());
+}
+
+TEST_F(FilterTest, Short)
+{
+    const Lengths lengths{.primal = 0.01, .dual = 1.0};
+    const Measures steep{.theta = 1.0, .objective = 1.0, .barrier = 0.0, .noise = kSharp};
+    Scripted trial(steep,
+                   kTilted,
+                   {{.theta = 2.0, .objective = 1.0, .barrier = 0.0, .noise = kSharp}});
+    const std::optional<Accepted> accepted = filter.accept(trial, lengths, kMu, timing);
+    ASSERT_TRUE(accepted.has_value());
+    EXPECT_EQ(accepted->kind, Acceptance::Equal);
+    EXPECT_EQ(accepted->lengths.primal, lengths.primal);
+}
+
+TEST_F(FilterTest, Barred)
+{
+    filter.augment({.theta = 2.0, .objective = 0.5, .barrier = 0.0});
+    EXPECT_FALSE(accept(kFlat, kLevel, {kBand}).has_value());
+}
+
+TEST_F(FilterTest, Preferred)
+{
+    const Noise noise{.theta = 1.0, .phi = 1e-3};
+    const Measures now{.theta = 1.0, .objective = 1.0, .barrier = 0.0, .noise = noise};
+    const std::optional<Accepted> accepted =
+        accept(now,
+               kLevel,
+               {{.theta = 1.0, .objective = 1.0 - 5e-4, .barrier = 0.0, .noise = noise}});
+    ASSERT_TRUE(accepted.has_value());
+    EXPECT_EQ(accepted->kind, Acceptance::Feasibility);
+    expect_corners(filter, {now});
+}
+
+TEST_F(FilterTest, Level)
+{
+    EXPECT_FALSE(
+        accept(kNoisy,
+               kRising,
+               {{.theta = 2e-4, .objective = 1.0 + 1.5e-3, .barrier = 0.0, .noise = kNoise}})
+            .has_value());
+    EXPECT_TRUE(filter.corners().empty());
+}
+
+TEST_F(FilterTest, Lowered)
+{
+    const std::optional<Accepted> accepted =
+        accept(kNoisy,
+               kRising,
+               {{.theta = 1e-4, .objective = 1.0 - 2.5e-3, .barrier = 0.0, .noise = kNoise}});
+    ASSERT_TRUE(accepted.has_value());
+    EXPECT_EQ(accepted->kind, Acceptance::Feasibility);
+    expect_corners(filter, {kNoisy});
+}
+
+TEST_F(FilterTest, Rounded)
+{
+    const Noise noise{.theta = 1e-5, .phi = 1e-3};
+    const Measures now{.theta = 1.0, .objective = 0.0, .barrier = 0.0, .noise = noise};
+    const Measures raised{.theta = 1.0 - 1e-6, .objective = 1.0, .barrier = 0.0, .noise = noise};
+    const std::optional<Accepted> accepted = accept(now, kRising, {raised});
+    ASSERT_TRUE(accepted.has_value());
+    EXPECT_EQ(accepted->kind, Acceptance::Feasibility);
+    const Measures exact{.theta = 1.0, .objective = 0.0, .barrier = 0.0};
+    EXPECT_FALSE(accept(exact, kRising, {{.theta = 1.0 - 1e-6, .objective = 5e-4, .barrier = 0.0}})
+                     .has_value());
+}
+
+TEST_F(FilterTest, Lenient)
+{
+    const Noise noise{.theta = 1e-5, .phi = 1e-3};
+    const Measures now{.theta = 1e-6, .objective = 0.0, .barrier = 0.0, .noise = noise};
+    const Measures raised{.theta = 2e-6, .objective = 1.0, .barrier = 0.0, .noise = noise};
+    const std::optional<Accepted> accepted = accept(now, kRising, {raised});
+    ASSERT_TRUE(accepted.has_value());
+    EXPECT_EQ(accepted->kind, Acceptance::Feasibility);
+    expect_corners(filter, {raised});
+    EXPECT_TRUE(filter.acceptable(raised, kMu));
+    const Measures higher{.theta = 3e-6, .objective = 2.0, .barrier = 0.0, .noise = noise};
+    EXPECT_FALSE(accept(raised, kRising, {higher}).has_value());
+}
+
+TEST_F(FilterTest, Repaired)
+{
+    const Noise noise{.theta = 1e-5, .phi = 1e-3};
+    const Measures now{.theta = 1e-6, .objective = 0.0, .barrier = 0.0, .noise = noise};
+    const Measures raised{.theta = 2e-6, .objective = 1.0, .barrier = 0.0, .noise = noise};
+    Scripted trial(now,
+                   kRising,
+                   {{.theta = 1.0, .objective = 0.0, .barrier = 0.0, .noise = noise}},
+                   {{.measures = raised, .lengths = {.primal = 0.7, .dual = 0.6}}});
+    const std::optional<Accepted> accepted = accept(trial);
+    ASSERT_TRUE(accepted.has_value());
+    EXPECT_TRUE(accepted->along_correction);
+    EXPECT_EQ(accepted->kind, Acceptance::Feasibility);
+    expect_corners(filter, {raised});
+}
+
+TEST_F(FilterTest, Sloped)
+{
+    const Noise noise{.theta = 0.0, .phi = 1e-3};
+    const Measures now{.theta = 0.0, .objective = 1.0, .barrier = 0.0, .noise = noise};
+    const Slope steep{.objective = -100.0, .barrier = 0.0};
+    const Measures next{.theta = 0.0, .objective = 1.0 - 9e-3, .barrier = 0.0, .noise = noise};
+    const std::optional<Accepted> accepted = accept(now, steep, {next});
+    ASSERT_TRUE(accepted.has_value());
+    EXPECT_EQ(accepted->trials, 1);
+    EXPECT_EQ(accepted->kind, Acceptance::Objective);
+    const Measures exact{.theta = 0.0, .objective = 1.0, .barrier = 0.0};
+    Scripted refused(exact, steep, {{.theta = 0.0, .objective = 1.0 - 9e-3, .barrier = 0.0}});
+    const std::optional<Accepted> later = accept(refused);
+    ASSERT_TRUE(later.has_value());
+    EXPECT_GT(later->trials, 1);
+}
+
+TEST_F(FilterTest, Blurred)
+{
+    const Noise noise{.theta = 1e-3, .phi = 0.0};
+    filter.augment({.theta = 1.0, .objective = 2.0, .barrier = 3.0, .noise = noise});
+    EXPECT_TRUE(filter.acceptable({.theta = 1.0, .objective = 2.0, .barrier = 3.0}, kMu));
+    EXPECT_FALSE(filter.acceptable({.theta = 1.0 + 2e-3, .objective = 2.0, .barrier = 3.0}, kMu));
+}
+
+TEST_F(FilterTest, Pruned)
+{
+    const Noise noise{.theta = 0.1, .phi = 1e-3};
+    const Measures first{.theta = 1.0, .objective = 0.0, .barrier = 0.0, .noise = noise};
+    filter.augment(first);
+    const Measures second{.theta = 1.05, .objective = -1e-3, .barrier = 0.0, .noise = noise};
+    filter.augment(second);
+    expect_corners(filter, {first, second});
+    const Measures third{.theta = 0.5, .objective = -1.0, .barrier = 0.0, .noise = noise};
+    filter.augment(third);
+    expect_corners(filter, {third});
+}
+
+TEST_F(FilterTest, Capped)
+{
+    ASSERT_TRUE(accept({.theta = 2.0, .objective = 0.0, .barrier = 0.0},
+                       kRising,
+                       {{.theta = 1.0, .objective = 0.0, .barrier = 0.0}})
+                    .has_value());
+    const Noise noise{.theta = 10.0, .phi = 0.0};
+    const Measures below{.theta = 2e4 - 1.0, .objective = 0.0, .barrier = 0.0, .noise = noise};
+    const Measures ceiling{.theta = 2e4, .objective = 0.0, .barrier = 0.0, .noise = noise};
+    EXPECT_FALSE(accept(below, kRising, {ceiling}).has_value());
 }

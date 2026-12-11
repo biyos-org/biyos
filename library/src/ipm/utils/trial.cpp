@@ -3,6 +3,7 @@
 #include "core/numbers.hpp"
 #include "core/numeric/finite.hpp"
 #include "core/numeric/limits.hpp"
+#include "core/numeric/tolerances.hpp"
 #include "core/timing/timer.hpp"
 #include "ipm/block/blocks.hpp"
 #include "ipm/form/form.hpp"
@@ -41,30 +42,46 @@ void accumulate(Real weight, std::span<const Real> added, std::span<Real> sum) n
     }
 }
 
+Real magnitude_of(const Values &values, std::span<const Real> x) noexcept
+{
+    Real sum = std::abs(values.objective);
+    for (std::size_t j = 0; j < x.size(); ++j)
+    {
+        sum += std::abs(values.gradient[j] * x[j]);
+    }
+    return sum;
+}
+
 }
 
 Line::Line(Form &form,
            const Blocks &blocks,
            const Violation &violation,
+           const Tolerances &tolerances,
            Point point,
            Methods methods,
            Timing timing)
-    : form_(form), blocks_(blocks), violation_(violation), point_(point), methods_(methods),
-      timing_(timing), values_{.objective = 0.0,
-                               .gradient = {},
-                               .rows = std::vector<Real>(to_size(form.counts().rows)),
-                               .jacobian = {}},
+    : form_(form), blocks_(blocks), violation_(violation), tolerances_(tolerances), point_(point),
+      methods_(methods), timing_(timing),
+      values_{.objective = 0.0,
+              .gradient = {},
+              .rows = std::vector<Real>(to_size(form.counts().rows)),
+              .jacobian = {}},
       x_(to_size(form.counts().variables)), s_(to_size(form.counts().slacks)),
       u_(to_size(blocks.size())), du_(u_.size()), primal_(values_.rows.size()),
-      chain_(primal_.size()), right_(form.counts(), blocks.size()),
+      chain_(primal_.size()), magnitudes_(primal_.size()), right_(form.counts(), blocks.size()),
       correction_(form.counts(), blocks.size())
 {
 }
 
-Measures Line::current()
+Measures Line::current(Real mu)
 {
     const Iterate &iterate = point_.iterate;
-    return measures_of(iterate.x, iterate.s, point_.values.objective, point_.residuals.primal);
+    Measures measures =
+        measures_of(iterate.x, iterate.s, point_.values.objective, point_.residuals.primal);
+    estimate(mu);
+    measures.noise = noise_;
+    return measures;
 }
 
 Slope Line::slope()
@@ -104,6 +121,16 @@ const Iterate &Line::correction() const noexcept
     return correction_;
 }
 
+void Line::estimate(Real mu)
+{
+    const Timer timer(timing_.stream, timing_.tree, "ipm", "noise");
+    const Iterate &iterate = point_.iterate;
+    const Values &values = point_.values;
+    const Real phi = magnitude_of(values, iterate.x) + mu * blocks_.magnitude(u_);
+    noise_ = {.theta = violation_.noise(form_, values, iterate, magnitudes_),
+              .phi = tolerances_.noise(phi)};
+}
+
 Measures Line::along(const Iterate &direction, Real alpha)
 {
     advance(point_.iterate.x, direction.x, alpha, x_);
@@ -136,7 +163,8 @@ Measures Line::measures_of(std::span<const Real> x,
     blocks_.select(x, s, u_);
     return {.theta = violation_.norm(residual),
             .objective = objective,
-            .barrier = blocks_.barrier(u_)};
+            .barrier = blocks_.barrier(u_),
+            .noise = noise_};
 }
 
 }
