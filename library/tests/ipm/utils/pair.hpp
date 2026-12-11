@@ -47,6 +47,7 @@ class Pair final : public ipm::Block
         return complementarity(u, w) / (2.0 * average);
     }
     Real barrier(Span u) const noexcept override { return -std::log(u[0] * u[0] - u[1] * u[1]); }
+    Real magnitude(Span u) const noexcept override { return std::abs(barrier(u)); }
     Real slope(Span u, Span du) const noexcept override
     {
         return -2.0 * (u[0] * du[0] - u[1] * du[1]) / (u[0] * u[0] - u[1] * u[1]);
