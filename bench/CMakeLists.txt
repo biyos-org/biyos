@@ -45,6 +45,21 @@ target_link_libraries(solve PRIVATE tool)
 set_target_properties(solve PROPERTIES CXX_STANDARD 20 CXX_STANDARD_REQUIRED ON CXX_EXTENSIONS OFF)
 target_compile_options(solve PRIVATE ${warnings})
 
+add_executable(linalg
+    linalg.cpp
+    linalg/backward.cpp
+    linalg/factor.cpp
+    linalg/market.cpp
+    linalg/matrix.cpp
+    linalg/options.cpp
+    linalg/record.cpp
+    linalg/spec.cpp
+    linalg/systems.cpp)
+target_include_directories(linalg PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+target_link_libraries(linalg PRIVATE tool)
+set_target_properties(linalg PROPERTIES CXX_STANDARD 20 CXX_STANDARD_REQUIRED ON CXX_EXTENSIONS OFF)
+target_compile_options(linalg PRIVATE ${warnings})
+
 set(scratch ${CMAKE_CURRENT_BINARY_DIR}/scratch)
 file(MAKE_DIRECTORY ${scratch})
 set(tiny ${CMAKE_CURRENT_BINARY_DIR}/tiny.mps)
@@ -112,3 +127,146 @@ set_tests_properties(solve.missing PROPERTIES
     PASS_REGULAR_EXPRESSION [=[
 {"outcome": "error", "times": {}, "figures": {}, "detail": "[^"]*missing\.mps[^"]*cannot be opened"}
 $]=])
+
+set(small ${CMAKE_CURRENT_BINARY_DIR}/small.mtx)
+set(upper ${CMAKE_CURRENT_BINARY_DIR}/upper.mtx)
+set(repeat ${CMAKE_CURRENT_BINARY_DIR}/repeat.mtx)
+set(singular ${CMAKE_CURRENT_BINARY_DIR}/singular.mtx)
+set(plus ${CMAKE_CURRENT_BINARY_DIR}/plus.mtx)
+set(signs ${CMAKE_CURRENT_BINARY_DIR}/signs.mtx)
+set(growth ${CMAKE_CURRENT_BINARY_DIR}/growth.mtx)
+file(WRITE ${small} [=[
+%%MatrixMarket matrix coordinate real symmetric
+% comment
+3 3 4
+1 1 1
+2 1 1.5
+2 2 4
+3 3 -1.5e0
+]=])
+file(WRITE ${upper} [=[
+%%MatrixMarket matrix coordinate real symmetric
+2 2 2
+1 1 1
+1 2 1
+]=])
+file(WRITE ${repeat} [=[
+%%MatrixMarket matrix coordinate real symmetric
+2 2 3
+2 1 1
+1 1 1
+2 1 1
+]=])
+file(WRITE ${singular} [=[
+%%MatrixMarket matrix coordinate real symmetric
+2 2 3
+1 1 1
+2 1 1
+2 2 1
+]=])
+file(WRITE ${plus} [=[
+%%MatrixMarket matrix coordinate real symmetric
+2 2 2
+1 1 +1.5
+2 2 -1
+]=])
+file(WRITE ${signs} [=[
+%%MatrixMarket matrix coordinate real symmetric
+2 2 2
+1 1 +-1.5
+2 2 -1
+]=])
+file(WRITE ${growth} [=[
+%%MatrixMarket matrix coordinate real symmetric
+3 3 5
+1 1 1e-20
+2 1 1
+2 2 1
+3 2 1
+3 3 1
+]=])
+set(unguarded la_pivtol=1e-300 la_pivzero=0 la_scale=none la_refine=none la_order=natural)
+
+biyos_add_tool_test(linalg.lapack linalg la_ldl=lapack grid:6:10)
+biyos_add_tool_test(linalg.native linalg la_ldl=multifrontal grid:6:10)
+biyos_add_tool_test(linalg.blas linalg la_ldl=multifrontal la_kernel=blas cube:4:20)
+biyos_add_tool_test(linalg.threads linalg la_ldl=multifrontal threads=2 cube:4:20)
+biyos_add_tool_test(linalg.scratch linalg la_ldl=lapack --scratch ${scratch} grid:6:10)
+biyos_add_tool_test(linalg.backward linalg grid:6:10)
+biyos_add_tool_test(linalg.market linalg ${small})
+biyos_add_tool_test(linalg.singular linalg ${singular})
+biyos_add_tool_test(linalg.plus linalg ${plus})
+biyos_add_tool_test(linalg.inaccurate linalg ${unguarded} ${growth})
+biyos_add_tool_test(linalg.mismatch linalg la_pivzero=1 grid:6:10)
+biyos_add_tool_test(linalg.signs linalg ${signs})
+biyos_add_tool_test(linalg.upper linalg ${upper})
+biyos_add_tool_test(linalg.repeat linalg ${repeat})
+biyos_add_tool_test(linalg.missing linalg ${CMAKE_CURRENT_BINARY_DIR}/missing.mtx)
+biyos_add_tool_test(linalg.spec linalg grid:x:2)
+biyos_add_tool_test(linalg.crowded linalg grid:2:3)
+biyos_add_tool_test(linalg.option linalg la_nothing=1 grid:6:10)
+biyos_add_tool_test(linalg.nofolder linalg la_ldl=lapack --scratch grid:6:10)
+biyos_add_tool_test(linalg.usage linalg)
+set_tests_properties(linalg.lapack linalg.native linalg.blas linalg.threads linalg.scratch PROPERTIES
+    PASS_REGULAR_EXPRESSION [=[
+{"outcome": "solved", "times": {"analyse": [^,]*, "factor": [^,]*, "refactor": [^,]*, "solve": [^}]*}, "figures": {"size": [0-9]+, "nonzeros": [0-9]+, "positive": [0-9]+, "negative": [0-9]+, "zero": 0, "delayed": [0-9]+, "perturbed": 0, "claim": "exact", "backward": [^}]*}, "detail": ""}
+$]=]
+    FAIL_REGULAR_EXPRESSION "factor (0|[0-9.]+e-(0[7-9]|[1-9][0-9]))\n")
+set_tests_properties(linalg.native PROPERTIES
+    PASS_REGULAR_EXPRESSION [=[
+{"outcome": "solved", "times": {"analyse": [^,]*, "factor": [^,]*, "refactor": [^,]*, "solve": [^}]*}, "figures": {"size": 46, "nonzeros": 136, "positive": 36, "negative": 10, "zero": 0, "delayed": [0-9]+, "perturbed": 0, "claim": "exact", "backward": [^}]*}, "detail": ""}
+$]=])
+set_tests_properties(linalg.backward PROPERTIES
+    PASS_REGULAR_EXPRESSION [=["backward": ([1-9](\.[0-9]+)?e-(1[1-9]|[2-9][0-9]|[1-9][0-9][0-9])|1e-10)}, "detail": ""}
+$]=])
+set_tests_properties(linalg.market PROPERTIES
+    PASS_REGULAR_EXPRESSION [=[
+{"outcome": "solved", .*"figures": {"size": 3, "nonzeros": 4, "positive": 2, "negative": 1, "zero": 0, "delayed": 0, "perturbed": 0, "claim": "exact", "backward": [^}]*}, "detail": ""}
+$]=])
+set_tests_properties(linalg.singular PROPERTIES
+    PASS_REGULAR_EXPRESSION [=[
+{"outcome": "singular", "times": {"analyse": [^,]*, "factor": [^,]*, "refactor": [^}]*}, .*"positive": 1, "negative": 0, "zero": 1, .*"detail": "singular with 1 zero pivots"}
+$]=])
+set_tests_properties(linalg.inaccurate PROPERTIES
+    PASS_REGULAR_EXPRESSION [=[
+{"outcome": "inaccurate", .*"zero": 0, .*"detail": "backward [^"]* above 1e-08"}
+$]=])
+set_tests_properties(linalg.mismatch PROPERTIES
+    PASS_REGULAR_EXPRESSION [=[
+{"outcome": "mismatch", .*"detail": "inertia 0 0 46 against 36 10 0"}
+$]=])
+set_tests_properties(linalg.plus PROPERTIES
+    PASS_REGULAR_EXPRESSION [=[
+{"outcome": "solved", .*"positive": 1, "negative": 1, "zero": 0, .*"detail": ""}
+$]=])
+set_tests_properties(linalg.signs PROPERTIES
+    PASS_REGULAR_EXPRESSION [=[
+{"outcome": "error", .*"detail": "[^"]*signs\.mtx' line 3: has value '\+-1\.5', not a finite number"}
+$]=])
+set_tests_properties(linalg.upper PROPERTIES
+    PASS_REGULAR_EXPRESSION [=[
+{"outcome": "error", .*"detail": "[^"]*upper\.mtx' line 4: has an entry above the diagonal[^"]*"}
+$]=])
+set_tests_properties(linalg.repeat PROPERTIES
+    PASS_REGULAR_EXPRESSION [=[
+{"outcome": "error", .*"detail": "[^"]*repeat\.mtx' line 5: repeats the entry of line 3"}
+$]=])
+set_tests_properties(linalg.missing PROPERTIES
+    PASS_REGULAR_EXPRESSION [=[
+{"outcome": "error", .*"detail": "[^"]*missing\.mtx': cannot be opened"}
+$]=])
+set_tests_properties(linalg.spec PROPERTIES
+    PASS_REGULAR_EXPRESSION [=[
+"detail": "spec 'grid:x:2': needs a positive size and a count, as grid:30:100"}
+$]=])
+set_tests_properties(linalg.crowded PROPERTIES
+    PASS_REGULAR_EXPRESSION [=["detail": "spec: needs at most 2 constraints"}
+$]=])
+set_tests_properties(linalg.option PROPERTIES
+    PASS_REGULAR_EXPRESSION [=[{"outcome": "error", .*"detail": "[^"]*la_nothing[^"]*"}
+$]=])
+set_tests_properties(linalg.nofolder PROPERTIES
+    PASS_REGULAR_EXPRESSION [=["detail": "--scratch: needs a folder"}
+$]=])
+set_tests_properties(linalg.usage PROPERTIES
+    PASS_REGULAR_EXPRESSION "usage: linalg ")

@@ -15,7 +15,6 @@ namespace bench
 namespace
 {
 
-constexpr std::string_view kScratch = "--scratch";
 constexpr std::string_view kOptimum = "--optimum";
 constexpr unsigned kPrintable = 0x20;
 constexpr std::size_t kEscape = sizeof "\\u0000";
@@ -72,18 +71,6 @@ std::string json_figure(const Figure &figure)
     return json_string(std::get<std::string>(figure));
 }
 
-std::optional<double> number_of(std::string_view text)
-{
-    double value = 0;
-    const char *const end = text.data() + text.size();
-    const std::from_chars_result read = std::from_chars(text.data(), end, value);
-    if (read.ec != std::errc{} || read.ptr != end || !std::isfinite(value))
-    {
-        return std::nullopt;
-    }
-    return value;
-}
-
 }
 
 void Stopwatch::lap(std::string_view phase)
@@ -129,6 +116,22 @@ ModelPtr read_model(BIYOS_env *env, const char *path, BIYOS_int format)
     BIYOS_model *model = nullptr;
     check(env, BIYOS_readmdl(env, path, format, &model));
     return ModelPtr(model);
+}
+
+std::optional<double> number_of(std::string_view text)
+{
+    if (text.starts_with('+') && !text.starts_with("+-"))
+    {
+        text.remove_prefix(1);
+    }
+    double value = 0;
+    const char *const end = text.data() + text.size();
+    const std::from_chars_result read = std::from_chars(text.data(), end, value);
+    if (read.ec != std::errc{} || read.ptr != end || !std::isfinite(value))
+    {
+        return std::nullopt;
+    }
+    return value;
 }
 
 std::optional<BIYOS_int> format_named(std::string_view name)

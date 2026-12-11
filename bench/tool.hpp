@@ -2,12 +2,14 @@
 
 #include <biyos/biyos.h>
 
+#include <charconv>
 #include <chrono>
 #include <memory>
 #include <optional>
 #include <span>
 #include <string>
 #include <string_view>
+#include <system_error>
 #include <utility>
 #include <variant>
 #include <vector>
@@ -22,6 +24,7 @@ struct Outcome
 };
 
 constexpr Outcome kError{.name = "error", .code = 2};
+constexpr std::string_view kScratch = "--scratch";
 
 using Times = std::vector<std::pair<std::string_view, double>>;
 using Figure = std::variant<double, std::string>;
@@ -63,11 +66,24 @@ std::string message_of(BIYOS_env *env, BIYOS_status status);
 void check(BIYOS_env *env, BIYOS_status status);
 EnvPtr new_env();
 ModelPtr read_model(BIYOS_env *env, const char *path, BIYOS_int format);
+std::optional<double> number_of(std::string_view text);
 std::optional<BIYOS_int> format_named(std::string_view name);
 std::optional<Arguments> arguments_of(std::span<char *const> given);
 int finish(const Outcome &outcome,
            const Times &times,
            std::string_view detail = {},
            const Figures &figures = {});
+
+template <typename T> std::optional<T> integer_of(std::string_view text)
+{
+    T value = 0;
+    const char *const end = text.data() + text.size();
+    const std::from_chars_result read = std::from_chars(text.data(), end, value);
+    if (read.ec != std::errc{} || read.ptr != end)
+    {
+        return std::nullopt;
+    }
+    return value;
+}
 
 }
