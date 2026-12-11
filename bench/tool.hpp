@@ -5,13 +5,24 @@
 #include <chrono>
 #include <memory>
 #include <optional>
+#include <span>
 #include <string>
 #include <string_view>
+#include <utility>
+#include <vector>
 
 namespace bench
 {
 
-constexpr int kError = 2;
+struct Outcome
+{
+    std::string_view name;
+    int code;
+};
+
+constexpr Outcome kError{.name = "error", .code = 2};
+
+using Times = std::vector<std::pair<std::string_view, double>>;
 
 struct EnvFree
 {
@@ -29,10 +40,19 @@ using ModelPtr = std::unique_ptr<BIYOS_model, ModelFree>;
 class Stopwatch
 {
   public:
-    void lap(const char *phase);
+    void lap(std::string_view phase);
+    const Times &times() const { return times_; }
 
   private:
     std::chrono::steady_clock::time_point start_ = std::chrono::steady_clock::now();
+    Times times_;
+};
+
+struct Arguments
+{
+    std::string scratch;
+    std::string source;
+    BIYOS_int format = BIYOS_FILEFMT_MPS;
 };
 
 std::string message_of(BIYOS_env *env, BIYOS_status status);
@@ -40,5 +60,7 @@ void check(BIYOS_env *env, BIYOS_status status);
 EnvPtr new_env();
 ModelPtr read_model(BIYOS_env *env, const char *path, BIYOS_int format);
 std::optional<BIYOS_int> format_named(std::string_view name);
+std::optional<Arguments> arguments_of(std::span<char *const> given);
+int finish(const Outcome &outcome, const Times &times, std::string_view detail = {});
 
 }

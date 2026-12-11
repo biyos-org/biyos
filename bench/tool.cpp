@@ -1,16 +1,55 @@
 #include "tool.hpp"
 
+#include <array>
+#include <cstddef>
+#include <cstdio>
 #include <iostream>
 #include <stdexcept>
 
 namespace bench
 {
 
-void Stopwatch::lap(const char *phase)
+namespace
+{
+
+constexpr std::string_view kScratch = "--scratch";
+constexpr unsigned kPrintable = 0x20;
+constexpr std::size_t kEscape = sizeof "\\u0000";
+
+std::string escaped(char c)
+{
+    const auto code = static_cast<unsigned char>(c);
+    if (c == '"' || c == '\\')
+    {
+        return {'\\', c};
+    }
+    if (code >= kPrintable)
+    {
+        return {c};
+    }
+    std::array<char, kEscape> text{};
+    std::snprintf(text.data(), text.size(), "\\u%04x", static_cast<unsigned>(code));
+    return text.data();
+}
+
+std::string json_string(std::string_view text)
+{
+    std::string line = "\"";
+    for (const char c : text)
+    {
+        line += escaped(c);
+    }
+    return line + '"';
+}
+
+}
+
+void Stopwatch::lap(std::string_view phase)
 {
     const std::chrono::steady_clock::time_point now = std::chrono::steady_clock::now();
     const std::chrono::duration<double> seconds = now - start_;
     std::cout << phase << ' ' << seconds.count() << '\n';
+    times_.emplace_back(phase, seconds.count());
     start_ = now;
 }
 
@@ -69,6 +108,45 @@ std::optional<BIYOS_int> format_named(std::string_view name)
         return BIYOS_FILEFMT_CBF;
     }
     return std::nullopt;
+}
+
+std::optional<Arguments> arguments_of(std::span<char *const> given)
+{
+    Arguments arguments;
+    if (given.size() >= 2 && given.front() == kScratch)
+    {
+        arguments.scratch = given[1];
+        given = given.subspan(2);
+    }
+    if (given.empty() || given.size() > 2)
+    {
+        return std::nullopt;
+    }
+    const std::optional<BIYOS_int> format = format_named(given.size() == 2 ? given[1] : "");
+    if (!format)
+    {
+        return std::nullopt;
+    }
+    arguments.source = given.front();
+    arguments.format = *format;
+    return arguments;
+}
+
+int finish(const Outcome &outcome, const Times &times, std::string_view detail)
+{
+    if (!detail.empty())
+    {
+        std::cout << detail << '\n';
+    }
+    std::cout << "{\"outcome\": " << json_string(outcome.name) << ", \"times\": {";
+    std::string_view separator;
+    for (const auto &[phase, seconds] : times)
+    {
+        std::cout << separator << json_string(phase) << ": " << seconds;
+        separator = ", ";
+    }
+    std::cout << "}, \"figures\": {}, \"detail\": " << json_string(detail) << "}\n";
+    return outcome.code;
 }
 
 }

@@ -2,24 +2,31 @@
 
 #include <biyos/biyos.h>
 
+#include <cstddef>
 #include <cstring>
 #include <exception>
+#include <filesystem>
 #include <iostream>
 #include <optional>
+#include <span>
 #include <string>
+#include <string_view>
 
 namespace
 {
 
 using bench::check;
 using bench::EnvPtr;
+using bench::finish;
 using bench::message_of;
 using bench::ModelPtr;
+using bench::Outcome;
 using bench::read_model;
 
-constexpr int kSame = 0;
-constexpr int kDiffers = 1;
-constexpr int kUnwritable = 3;
+constexpr Outcome kSame{.name = "same", .code = 0};
+constexpr Outcome kDiffers{.name = "differs", .code = 1};
+constexpr Outcome kUnwritable{.name = "unwritable", .code = 3};
+constexpr std::string_view kWritten = "written";
 
 void keep_text(const BIYOS_event *event, void *data)
 {
@@ -52,62 +59,49 @@ BIYOS_int written_as(BIYOS_int format)
     return format == BIYOS_FILEFMT_FIXMPS ? BIYOS_FILEFMT_MPS : format;
 }
 
-int round_trip(const char *source, const char *scratch, BIYOS_int given)
+int round_trip(const bench::Arguments &arguments)
 {
     const EnvPtr env = bench::new_env();
     bench::Stopwatch watch;
-    const ModelPtr model = read_model(env.get(), source, given);
+    const ModelPtr model = read_model(env.get(), arguments.source.c_str(), arguments.format);
     watch.lap("read");
-    const BIYOS_int format = written_as(given);
-    const BIYOS_status written = BIYOS_writemdl(model.get(), scratch, format);
+    const BIYOS_int format = written_as(arguments.format);
+    const std::string scratch = (std::filesystem::path(arguments.scratch) / kWritten).string();
+    const BIYOS_status written = BIYOS_writemdl(model.get(), scratch.c_str(), format);
     if (written == BIYOS_ERR_NOTSUP)
     {
-        std::cout << message_of(env.get(), written) << '\n';
-        return kUnwritable;
+        return finish(kUnwritable, watch.times(), message_of(env.get(), written));
     }
     check(env.get(), written);
     watch.lap("write");
-    const ModelPtr back = read_model(env.get(), scratch, format);
+    const ModelPtr back = read_model(env.get(), scratch.c_str(), format);
     watch.lap("reread");
     const std::optional<std::string> found = difference(env.get(), model.get(), back.get());
     if (!found)
     {
-        return kSame;
+        return finish(kSame, watch.times());
     }
-    std::cout << *found << '\n';
-    return kDiffers;
-}
-
-std::optional<BIYOS_int> format_of(int argc, char **argv)
-{
-    if (argc == 3)
-    {
-        return bench::format_named("");
-    }
-    if (argc == 4)
-    {
-        return bench::format_named(argv[3]);
-    }
-    return std::nullopt;
+    return finish(kDiffers, watch.times(), *found);
 }
 
 }
 
 int main(int argc, char **argv)
 {
-    const std::optional<BIYOS_int> format = format_of(argc, argv);
-    if (!format)
+    const std::span<char *const> given(argv, static_cast<std::size_t>(argc));
+    const std::optional<bench::Arguments> arguments = bench::arguments_of(given.subspan(1));
+    if (!arguments || arguments->scratch.empty())
     {
-        std::cerr << "usage: roundtrip <file> <scratch> [fixed|nl|cbf]\n";
-        return bench::kError;
+        std::cerr << "usage: roundtrip --scratch <folder> <file> [fixed|nl|cbf]\n";
+        return bench::kError.code;
     }
     try
     {
-        return round_trip(argv[1], argv[2], *format);
+        return round_trip(*arguments);
     }
     catch (const std::exception &error)
     {
         std::cerr << error.what() << '\n';
-        return bench::kError;
+        return bench::kError.code;
     }
 }
