@@ -359,7 +359,7 @@ TEST(AllocationTest, Engine)
     EXPECT_EQ(solve_allocations(env, 1, "monotone"), solve_allocations(env, 4, "monotone"));
 }
 
-std::size_t restore_allocations(Env &env, int limit)
+std::size_t restore_allocations(Env &env, TimingTree &tree, int limit)
 {
     Options options(env);
     options.set_int(Option::IterationLimit, limit);
@@ -367,7 +367,6 @@ std::size_t restore_allocations(Env &env, int limit)
     options.set_string(Option::IpmCorrect, "inertia");
     options.set_string(Option::IpmRestore, "feasibility");
     const Lookup lookup(options);
-    TimingTree tree;
     const Timing timing{env.stream(), tree};
     Quadratic quadratic = disc();
     Form form = Form::build(quadratic, lookup, timing);
@@ -392,7 +391,9 @@ TEST(AllocationTest, Restore)
 {
     Env env;
     biyos::solver::add_bricks(env.registry(), env.pool());
-    EXPECT_EQ(restore_allocations(env, 2), restore_allocations(env, 4));
+    TimingTree tree;
+    restore_allocations(env, tree, 4);
+    EXPECT_EQ(restore_allocations(env, tree, 2), restore_allocations(env, tree, 4));
 }
 
 TEST(AllocationTest, Probing)
