@@ -188,6 +188,19 @@ TEST_P(CorrectionTest, Nonconvex)
     EXPECT_FALSE(fixed.retry(report, expected, kMu).has_value());
 }
 
+TEST_P(CorrectionTest, Retained)
+{
+    const Delta delta{.w = 3e-4, .c = 2e-9};
+    const Delta bias{.w = Fixed::kDelta, .c = Fixed::kDelta};
+    EXPECT_EQ(fixed.retained(bias).w, 0.0);
+    EXPECT_EQ(fixed.retained(bias).c, 0.0);
+    EXPECT_EQ(fixed.retained({}).w, 0.0);
+    EXPECT_EQ(fixed.retained(delta).w, delta.w - Fixed::kDelta);
+    EXPECT_EQ(fixed.retained(delta).c, 0.0);
+    EXPECT_EQ(inertial.retained(delta).w, 0.0);
+    EXPECT_EQ(inertial.retained(delta).c, 0.0);
+}
+
 TEST_P(CorrectionTest, Raised)
 {
     fixed.prepare({}, true);

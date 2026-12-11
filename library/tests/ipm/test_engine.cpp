@@ -457,6 +457,7 @@ class Retry final : public Correction
 
     Delta first(Real) noexcept override { return {}; }
     std::optional<Delta> retry(const Report &, const Inertia &, Real) noexcept override;
+    Delta retained(Delta) const noexcept override { return {}; }
 
   private:
     bool retried_ = false;
@@ -480,6 +481,7 @@ class Infinite final : public Correction
     {
         return std::nullopt;
     }
+    Delta retained(Delta) const noexcept override { return {}; }
 };
 
 class Wrapped : public LinearSolver
