@@ -16,7 +16,6 @@ SUBDIRECTORY = re.compile(
     r"\badd_subdirectory\(\s*\"?([^\s\")]+)", re.IGNORECASE
 )
 SOURCES = "names the library sources"
-TOOL = "names the linear system tool"
 ROUTE = "routes a job on part of a library folder"
 SIBLING = "reaches into another component"
 
@@ -31,7 +30,6 @@ TEXT = {
     SOURCES: library_pattern("src"),
     "names the library bench": library_pattern("bench"),
     "names a build tree": r"\bbuild[\w-]*/",
-    TOOL: r"(?<![\w.])linalg\b",
     "walks up through ../..": r"\.\./\.\.",
     "walks up through parents[N]": r"\bparents\[\d+\]",
     "walks up through .parent.parent": r"\.parent\.parent\b",

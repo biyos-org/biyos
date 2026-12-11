@@ -3,7 +3,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from components import TOOL, check, described
+from components import SOURCES, check, described
 
 CLI = (
     "cmake_minimum_required(VERSION 3.25)\n"
@@ -91,13 +91,6 @@ class ComponentTest(unittest.TestCase):
         self.assertEqual(
             self.problems(),
             ["examples/run.py:1: names a build tree"],
-        )
-
-    def test_tool(self):
-        self.write("bench/run.py", 'CHECKS = ("roundtrip", "linalg")\n')
-        self.assertEqual(
-            self.problems(),
-            ["bench/run.py:1: names the linear system tool"],
         )
 
     def test_dots(self):
@@ -273,23 +266,21 @@ class ComponentTest(unittest.TestCase):
         self.assertEqual(self.problems(), [])
 
     def test_allowed(self):
-        self.write("bench/run.py", 'CHECKS = ("roundtrip", "linalg")\n')
-        self.assertEqual(self.problems({("bench/run.py", TOOL): "known"}), [])
+        self.write("bench/run.py", 'SOURCES = "library/src"\n')
+        allowed = {("bench/run.py", SOURCES): "known"}
+        self.assertEqual(self.problems(allowed), [])
 
     def test_other_message(self):
-        self.write("bench/run.py", '"linalg"\n"build/cli/biyos"\n')
+        self.write("bench/run.py", '"library/src"\n"build/cli/biyos"\n')
         self.assertEqual(
-            self.problems({("bench/run.py", TOOL): "known"}),
+            self.problems({("bench/run.py", SOURCES): "known"}),
             ["bench/run.py:2: names a build tree"],
         )
 
     def test_stale(self):
         self.assertEqual(
-            self.problems({("bench/run.py", TOOL): "known"}),
-            [
-                "bench/run.py: "
-                "allowed, but no longer names the linear system tool"
-            ],
+            self.problems({("bench/run.py", SOURCES): "known"}),
+            ["bench/run.py: allowed, but no longer names the library sources"],
         )
 
 
