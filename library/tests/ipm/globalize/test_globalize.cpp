@@ -201,4 +201,5 @@ TEST(GlobalizationTest, Names)
     EXPECT_EQ(name_of(Acceptance::None), "none");
     EXPECT_EQ(name_of(Acceptance::Objective), "objective");
     EXPECT_EQ(name_of(Acceptance::Feasibility), "feasibility");
+    EXPECT_EQ(name_of(Acceptance::Equal), "equal");
 }

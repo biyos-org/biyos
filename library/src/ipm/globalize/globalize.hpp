@@ -59,6 +59,7 @@ enum class Acceptance
     None,
     Objective,
     Feasibility,
+    Equal,
 };
 
 std::string_view name_of(Acceptance acceptance) noexcept;

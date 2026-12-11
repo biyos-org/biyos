@@ -342,6 +342,47 @@ class Steep final : public Problem
     Pattern hessian_{1, {0, 1}, {0}};
 };
 
+class Sextic final : public Problem
+{
+  public:
+    static constexpr Real kQuartic = -1.0 / 2.3;
+    static constexpr Real kSextic = 0.3 * kQuartic;
+
+    Shape shape() const override { return {.variables = 1, .rows = 0}; }
+    Bounds variable_bounds() const override { return {lower_, upper_, own_}; }
+    Bounds row_bounds() const override { return {{}, {}, {}}; }
+    const Columns &jacobian_pattern() const override { return jacobian_; }
+    const Pattern &hessian_pattern() const override { return hessian_; }
+
+    Real objective(std::span<const Real> x) override
+    {
+        const Real t = x[0] + 1.0;
+        return 0.5 * t * t + kQuartic / 4.0 * std::pow(t, 4) - kSextic / 6.0 * std::pow(t, 6);
+    }
+    void gradient(std::span<const Real> x, std::span<Real> g) override
+    {
+        const Real t = x[0] + 1.0;
+        g[0] = t + kQuartic * std::pow(t, 3) - kSextic * std::pow(t, 5);
+    }
+    void rows(std::span<const Real>, std::span<Real>) override {}
+    void jacobian(std::span<const Real>, std::span<Real>) override {}
+    void hessian(std::span<const Real> x,
+                 Real weight,
+                 std::span<const Real>,
+                 std::span<Real> values) override
+    {
+        const Real t = x[0] + 1.0;
+        values[0] = weight * (1.0 + 3.0 * kQuartic * t * t - 5.0 * kSextic * std::pow(t, 4));
+    }
+
+  private:
+    Reals lower_{-kInfinity};
+    Reals upper_{kInfinity};
+    std::vector<Band> own_{{}};
+    Columns jacobian_{0, {0, 0}, {}};
+    Pattern hessian_{1, {0, 1}, {0}};
+};
+
 struct Trace
 {
     Reals u;
@@ -957,6 +998,16 @@ TEST_F(EngineTest, Steep)
         EXPECT_EQ(field(iterations[1], "nonfinite"), "3");
         EXPECT_EQ(field(iterations[2], "nonfinite"), "0");
     }
+}
+
+TEST_F(EngineTest, Cycle)
+{
+    options.set_string(Option::IpmGlobalize, "filter");
+    Sextic problem;
+    const Outcome outcome = solve(problem, {0.0});
+    expect_local(outcome);
+    expect_near(outcome.iterate.x, {-1.0});
+    EXPECT_LE(iterations.size(), 3U);
 }
 
 TEST_F(EngineTest, Corners)
