@@ -1,6 +1,7 @@
 #pragma once
 
 #include "biyos/biyos.h"
+#include "capi/bricks/builtin.hpp"
 #include "capi/utils/busy.hpp"
 #include "capi/utils/firewall.hpp"
 #include "capi/utils/types.hpp"
@@ -14,10 +15,12 @@
 #include <string>
 #include <string_view>
 #include <type_traits>
+#include <vector>
 
 struct BIYOS_env final
 {
     biyos::Env core;
+    std::vector<biyos::capi::Builtin> builtins;
 };
 
 struct BIYOS_model final : biyos::Session

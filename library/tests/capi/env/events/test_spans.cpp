@@ -72,7 +72,7 @@ void hook(BIYOS_env *env, Seen &seen)
 
 BIYOS_env fake_env()
 {
-    return BIYOS_env{.core = Env(std::make_unique<FakeClock>())};
+    return BIYOS_env{.core = Env(std::make_unique<FakeClock>()), .builtins = {}};
 }
 
 Texts span_of(const std::string &name)

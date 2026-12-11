@@ -109,7 +109,7 @@ class Flagged
     std::string message() const { return last_message(&env_); }
 
   private:
-    BIYOS_env env_{.core = biyos::Env(std::make_unique<FakeClock>(), kRows)};
+    BIYOS_env env_{.core = biyos::Env(std::make_unique<FakeClock>(), kRows), .builtins = {}};
 };
 
 class Model

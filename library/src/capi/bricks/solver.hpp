@@ -40,8 +40,6 @@ class UserSolver final : public linalg::LinearSolver
     void do_solve(linalg::Part part, linalg::Tile<Real> panel, Timing timing) override;
     bool do_improve() override;
 
-    bool claims(BIYOS_mask flag) const noexcept;
-
     BIYOS_ldl table_;
     std::string label_;
     BIYOS_mask flags_ = 0;

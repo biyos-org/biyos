@@ -27,6 +27,8 @@ A brick fills a `BIYOS_ldl`. `analyse` receives the pattern of a matrix, the low
 
 `BIYOS_delenvldl` removes it. A table built against an older header, with fewer functions, still registers.
 
+[`BIYOS_getenvldl`](#BIYOS_getenvldl) reads a registered solver back as such a table, so a program can also factor its own matrices with a built-in one.
+
 ## In Python {#sec-solvers-python}
 
 A Python linear solver subclasses `LinearSolver` and returns a `FactorReport` from `factor`. `Env.addfactor` registers it:

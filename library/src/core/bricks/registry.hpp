@@ -57,6 +57,12 @@ class Registry
         return row(R::kRole, name).options;
     }
 
+    template <role R, typename F> const F *factory_of(std::string_view name) const
+    {
+        const Factory<R> *factory = row(R::kRole, name).make.template target<Factory<R>>();
+        return factory == nullptr ? nullptr : factory->template target<F>();
+    }
+
   private:
     using Maker = std::function<std::unique_ptr<Brick>(const Lookup &)>;
 

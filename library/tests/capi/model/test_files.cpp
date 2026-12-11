@@ -175,7 +175,7 @@ TEST(CApiTest, ReadRefused)
 
 TEST(CApiTest, ReadSpan)
 {
-    BIYOS_env env{.core = biyos::Env(std::make_unique<FakeClock>())};
+    BIYOS_env env{.core = biyos::Env(std::make_unique<FakeClock>()), .builtins = {}};
     std::vector<std::string> spans;
     BIYOS_index hook = -1;
     ASSERT_EQ(BIYOS_addenvhook(&env, keep, &spans, BIYOS_EVTKND_SPAN, BIYOS_EVTLVL_DBG, &hook),
@@ -257,7 +257,7 @@ TEST(CApiTest, WriteFixed)
 
 TEST(CApiTest, WriteSpan)
 {
-    BIYOS_env env{.core = biyos::Env(std::make_unique<FakeClock>())};
+    BIYOS_env env{.core = biyos::Env(std::make_unique<FakeClock>()), .builtins = {}};
     BIYOS_model *model = nullptr;
     ASSERT_EQ(BIYOS_newmdl(&env, &model), BIYOS_OK);
     std::vector<std::string> spans;

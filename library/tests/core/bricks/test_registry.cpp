@@ -52,6 +52,16 @@ std::unique_ptr<Tally> scan(const Lookup &)
     return std::make_unique<Scan>(0);
 }
 
+struct Floored
+{
+    int floor;
+
+    std::unique_ptr<Tally> operator()(const Lookup &) const
+    {
+        return std::make_unique<Scan>(floor);
+    }
+};
+
 }
 
 TEST(RegistryTest, Names)
@@ -158,6 +168,18 @@ TEST(RegistryTest, Native)
     EXPECT_EQ(failure([&] { env->registry().remove<Tally>("sorted"); }),
               "invalid argument: tally brick 'sorted': is native, not removable");
     EXPECT_EQ(env->registry().names<Tally>(), (std::vector<std::string>{"scan", "sorted"}));
+}
+
+TEST(RegistryTest, Factory)
+{
+    const auto env = tally_env();
+    env->registry().add_user<Tally>("user", Floored{.floor = 7});
+    const Floored *factory = env->registry().factory_of<Tally, Floored>("user");
+    ASSERT_NE(factory, nullptr);
+    EXPECT_EQ(factory->floor, 7);
+    EXPECT_EQ((env->registry().factory_of<Tally, Floored>("scan")), nullptr);
+    EXPECT_EQ(failure([&] { env->registry().factory_of<Tally, Floored>("heap"); }),
+              "invalid argument: tally brick 'heap': is not registered");
 }
 
 TEST(RegistryTest, UserDuplicate)

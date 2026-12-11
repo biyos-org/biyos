@@ -431,6 +431,9 @@ def _declare_factors(lib: ctypes.CDLL) -> None:
     table = POINTER(FactorTable)
     _declare(lib, "BIYOS_addenvldl", c_void_p, c_char_p, table, c_void_p)
     _declare(lib, "BIYOS_delenvldl", c_void_p, c_char_p)
+    _declare(
+        lib, "BIYOS_getenvldl", c_void_p, c_char_p, table, POINTER(c_void_p)
+    )
 
 
 def _declare_results(lib: ctypes.CDLL) -> None:

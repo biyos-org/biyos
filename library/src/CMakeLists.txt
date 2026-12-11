@@ -5,6 +5,9 @@ else()
 endif()
 
 add_library(biyos_internal ${internal_kind}
+    capi/bricks/builtin.cpp
+    capi/bricks/flags.cpp
+    capi/bricks/reader.cpp
     capi/bricks/report.cpp
     capi/bricks/solver.cpp
     capi/utils/arrays.cpp

@@ -30,22 +30,35 @@ concept sized_table =
     throw Error(ErrorKind::InvalidArgument, "argument 'table'", text);
 }
 
-template <sized_table Table> Table read_table(const Table *table, std::size_t first)
+template <sized_table Table> std::size_t known_size(const Table &table, std::size_t first)
 {
     static_assert(offsetof(Table, size) == 0);
-    const std::size_t size = require(table, "table")->size;
-    if (size < first)
+    if (table.size < first)
     {
-        refuse_size(size, "below " + text_of(first));
+        refuse_size(table.size, "below " + text_of(first));
     }
-    const std::size_t known = (std::min)(size, sizeof(Table));
+    const std::size_t known = (std::min)(table.size, sizeof(Table));
     if (known % kWord != 0)
     {
-        refuse_size(size, "ending inside a member");
+        refuse_size(table.size, "ending inside a member");
     }
+    return known;
+}
+
+template <sized_table Table> Table read_table(const Table *table, std::size_t first)
+{
+    const std::size_t known = known_size(*require(table, "table"), first);
     Table read{};
     std::memcpy(&read, table, known);
     return read;
+}
+
+template <sized_table Table> void write_table(const Table &from, Table *table, std::size_t first)
+{
+    const std::size_t known = known_size(*require(table, "table"), first);
+    Table written = from;
+    written.size = table->size;
+    std::memcpy(table, &written, known);
 }
 
 }
