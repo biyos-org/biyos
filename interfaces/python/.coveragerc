@@ -1,6 +1,7 @@
 [run]
 branch = True
 source = biyos
+patch = subprocess
 
 [report]
 show_missing = True
