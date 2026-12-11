@@ -83,14 +83,24 @@ void check_threshold(Real threshold)
     }
 }
 
-void check_scale(const Ldl &ldl, std::span<const Real> scale)
+void check_size(const Ldl &ldl, std::span<const Real> entries, const std::string &name)
 {
-    if (!scale.empty() && scale.size() != to_size(ldl.factors.rows()))
+    if (entries.size() != to_size(ldl.factors.rows()))
     {
-        const std::string reason = "scale has " + text_of(scale.size()) + " entries for " +
+        const std::string reason = name + " has " + text_of(entries.size()) + " entries for " +
                                    text_of(ldl.factors.rows()) + " pivots";
         throw Error(ErrorKind::InvalidArgument, "inertia", reason);
     }
+}
+
+void check_pivots(const Ldl &ldl, Pivots pivots)
+{
+    check_size(ldl, pivots.floors, "floors");
+    if (!pivots.scale.empty())
+    {
+        check_size(ldl, pivots.scale, "scale");
+    }
+    std::ranges::for_each(pivots.floors, check_threshold);
 }
 
 Real scale_at(std::span<const Real> scale, Index k)
@@ -101,23 +111,24 @@ Real scale_at(std::span<const Real> scale, Index k)
 Index read_pivot(Inertia &inertia,
                  const Ldl &ldl,
                  Index k,
-                 Real threshold,
-                 std::span<const Real> scale,
+                 Pivots pivots,
                  std::vector<Index> &zeros)
 {
     const Block &d = ldl.factors;
-    const Real first = scale_at(scale, k);
+    const Real first = scale_at(pivots.scale, k);
+    const Real floor = pivots.floors[to_size(k)];
     if (ldl.pivots[to_size(k)] > 0)
     {
-        count(inertia, first * d.at(k, k) * first, threshold, {zeros, k});
+        count(inertia, first * d.at(k, k) * first, floor, {zeros, k});
         return 1;
     }
-    const Real second = scale_at(scale, k + 1);
+    const Real second = scale_at(pivots.scale, k + 1);
+    const Real pair_floor = (std::max)(floor, pivots.floors[to_size(k) + 1]);
     const Pair pair = eigenvalues(first * d.at(k, k) * first,
                                   first * ldl.subdiagonal[to_size(k)] * second,
                                   second * d.at(k + 1, k + 1) * second);
-    count(inertia, pair.large, threshold, {zeros, k});
-    count(inertia, pair.small, threshold, {zeros, k + 1});
+    count(inertia, pair.large, pair_floor, {zeros, k});
+    count(inertia, pair.small, pair_floor, {zeros, k + 1});
     return 2;
 }
 
@@ -131,22 +142,20 @@ Inertia inertia_of(const Ldl &ldl, Real threshold)
 
 Inertia inertia_of(const Ldl &ldl, Real threshold, std::vector<Index> &zeros)
 {
-    return inertia_of(ldl, threshold, {}, zeros);
+    check_threshold(threshold);
+    const std::vector<Real> floors(to_size(ldl.factors.rows()), threshold);
+    return inertia_of(ldl, {.floors = floors}, zeros);
 }
 
-Inertia inertia_of(const Ldl &ldl,
-                   Real threshold,
-                   std::span<const Real> scale,
-                   std::vector<Index> &zeros)
+Inertia inertia_of(const Ldl &ldl, Pivots pivots, std::vector<Index> &zeros)
 {
-    check_threshold(threshold);
-    check_scale(ldl, scale);
+    check_pivots(ldl, pivots);
     zeros.clear();
     Inertia inertia{.positive = 0, .negative = 0, .zero = 0};
     Index k = 0;
     while (k < ldl.factors.rows())
     {
-        k += read_pivot(inertia, ldl, k, threshold, scale, zeros);
+        k += read_pivot(inertia, ldl, k, pivots, zeros);
     }
     return inertia;
 }

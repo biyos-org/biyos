@@ -83,6 +83,8 @@ void Lapack::do_analyse(const Pattern &pattern, const Hints &hints, Report &repo
     scale_.reset(n);
     std::ranges::copy(hints.scale, scale_.d.begin());
     pivot_scale_.assign(to_size(n), 1.0);
+    references_.assign(to_size(n), 0.0);
+    floors_.assign(to_size(n), 0.0);
     if (!hinted_)
     {
         scaling_->prepare(n, pattern.entries());
@@ -160,12 +162,15 @@ void Lapack::count(std::span<const Real> values, Report &report)
         report.claim = Report::Claim::None;
         return;
     }
+    column_largest(pattern_, values, scale_.d, references_);
     for (std::size_t k = 0; k < pivot_scale_.size(); ++k)
     {
-        pivot_scale_[k] = scale_.d[to_size(order_[k])];
+        const std::size_t column = to_size(order_[k]);
+        pivot_scale_[k] = scale_.d[column];
+        floors_[k] = Tolerances::pivot_floor(small_, references_[column]);
     }
-    const Real floor = Tolerances::pivot_floor(small_, largest_scaled(pattern_, values, scale_.d));
-    report.inertia = inertia_of(ldl_, floor, pivot_scale_, report.zeros);
+    const Pivots pivots{.floors = floors_, .scale = pivot_scale_};
+    report.inertia = inertia_of(ldl_, pivots, report.zeros);
     for (Index &zero : report.zeros)
     {
         zero = order_[to_size(zero)];

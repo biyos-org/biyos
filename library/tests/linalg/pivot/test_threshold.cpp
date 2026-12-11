@@ -12,6 +12,7 @@
 
 #include <algorithm>
 #include <bit>
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <limits>
@@ -22,11 +23,13 @@ namespace
 
 using biyos::Index;
 using biyos::Real;
+using biyos::to_index;
 using biyos::linalg::Block;
 using biyos::linalg::Elimination;
 using biyos::linalg::Pivoting;
 using biyos::linalg::Report;
 using biyos::linalg::Threshold;
+using biyos::linalg::tile_of;
 using biyos::test::expect_identity;
 using biyos::test::front_of;
 using biyos::test::Harness;
@@ -97,6 +100,15 @@ class ThresholdTest : public Harness<Threshold>
         EXPECT_TRUE(std::ranges::equal(elimination.d.main, want.main));
         EXPECT_TRUE(std::ranges::equal(elimination.d.below, want.below));
         EXPECT_TRUE(std::ranges::equal(elimination.d.sizes, want.sizes));
+    }
+
+    Elimination referenced(Block &front,
+                           const std::vector<Real> &references,
+                           const Settings &settings)
+    {
+        brick_.prepare(front.rows());
+        const Index summed = to_index(references.size());
+        return brick_.eliminate(kernel_, {tile_of(front), summed, references}, {}, settings);
     }
 
     Index count(Block front, Index summed, const Settings &settings)
@@ -318,6 +330,58 @@ TEST_F(ThresholdTest, Zeros)
     EXPECT_EQ(front.at(1, 1), 0.0);
     EXPECT_EQ(front.at(2, 1), 0.0);
     EXPECT_EQ(front.at(2, 2), 4.0);
+}
+
+TEST_F(ThresholdTest, Referenced)
+{
+    const Settings settings = limits(0.1, 1e-2);
+    Block front = front_of(2, {{0, 0, 1e-3}, {1, 1, 1e-3}});
+    const Elimination elimination = referenced(front, {1.0, 0.01}, settings);
+    EXPECT_EQ(elimination.counts.zero, 1);
+    EXPECT_EQ(elimination.counts.positive, 1);
+    EXPECT_EQ(elimination.d.main[0], 0.0);
+    EXPECT_EQ(elimination.d.main[1], 1e-3);
+}
+
+TEST_F(ThresholdTest, Floor)
+{
+    const Settings settings = limits(0.1, 1e-3);
+    Block at = front_of(1, {{0, 0, 1e-3}});
+    EXPECT_EQ(referenced(at, {1.0}, settings).counts.zero, 1);
+    Block above = front_of(1, {{0, 0, std::nextafter(1e-3, 1.0)}});
+    EXPECT_EQ(referenced(above, {1.0}, settings).counts.positive, 1);
+    Block negative = front_of(1, {{0, 0, -std::nextafter(1e-3, 1.0)}});
+    EXPECT_EQ(referenced(negative, {1.0}, settings).counts.negative, 1);
+}
+
+TEST_F(ThresholdTest, PairFloor)
+{
+    const Settings settings = limits(0.1, 0.5);
+    Block accepted = front_of(2, {{1, 0, 1e-3}});
+    EXPECT_EQ(referenced(accepted, {1e-3, 1e-3}, settings).counts.pairs, 1);
+    Block refused = front_of(2, {{1, 0, 1e-3}});
+    const Elimination elimination = referenced(refused, {1e-3, 4e-3}, settings);
+    EXPECT_EQ(elimination.counts.pairs, 0);
+    EXPECT_EQ(elimination.counts.zero, 2);
+}
+
+TEST_F(ThresholdTest, PartnerFloor)
+{
+    Block front = front_of(3, {{1, 0, 0.5}, {2, 0, 1.0}});
+    const Elimination elimination = referenced(front, {1.6, 0.2}, limits(0.1, 0.5));
+    EXPECT_EQ(elimination.counts.pairs, 0);
+    EXPECT_EQ(elimination.count, 0);
+}
+
+TEST_F(ThresholdTest, Interchanged)
+{
+    const Settings settings = limits(0.5, 1e-3);
+    Block front = front_of(2, {{0, 0, 1e-3}, {1, 0, 1.0}, {1, 1, 4.0}});
+    const Elimination elimination = referenced(front, {1.0, 1000.0}, settings);
+    EXPECT_EQ(elimination.permutation[0], 1);
+    EXPECT_EQ(elimination.counts.positive, 1);
+    EXPECT_EQ(elimination.counts.negative, 1);
+    EXPECT_EQ(elimination.counts.zero, 0);
 }
 
 TEST_F(ThresholdTest, Reused)

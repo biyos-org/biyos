@@ -155,13 +155,46 @@ TEST_F(LapackSolverTest, Exact)
 TEST_F(LapackSolverTest, Floored)
 {
     env_->options().set_string(Option::LinalgScale, "none");
-    const Matrix a = assemble(2, {{0, 0, 1e6}, {1, 1, 1e-3}});
+    const Matrix a = assemble(2, {{0, 0, 1.0}, {1, 0, 1.0}, {1, 1, 1.0 + 1e-9}});
     env_->options().set_double(Option::PivotThresholdSmall, 1e-8);
     const auto loose = made();
     EXPECT_EQ(factored(*loose, a).zeros, (std::vector<Index>{1}));
     env_->options().set_double(Option::PivotThresholdSmall, 1e-10);
     const auto tight = made();
     EXPECT_TRUE(factored(*tight, a).zeros.empty());
+}
+
+TEST_F(LapackSolverTest, Small)
+{
+    env_->options().set_string(Option::LinalgScale, "none");
+    env_->options().set_double(Option::PivotThresholdSmall, 1e-8);
+    const auto solver = made();
+    const Report &report = factored(*solver, assemble(2, {{0, 0, 1e6}, {1, 1, 1e-3}}));
+    EXPECT_TRUE(report.zeros.empty());
+    EXPECT_EQ(report.inertia.positive, 2);
+}
+
+TEST_F(LapackSolverTest, Tiny)
+{
+    const Matrix a = assemble(2, {{0, 0, 1e-6}, {1, 1, 1.0}});
+    const Inertia full{.positive = 2, .negative = 0, .zero = 0};
+    env_->options().set_double(Option::PivotThresholdSmall, 1e-4);
+    const auto ruiz = made();
+    EXPECT_EQ(factored(*ruiz, a).inertia, full);
+    env_->options().set_string(Option::LinalgScale, "none");
+    const auto unscaled = made();
+    EXPECT_EQ(factored(*unscaled, a).inertia, full);
+}
+
+TEST_F(LapackSolverTest, Interchanged)
+{
+    env_->options().set_string(Option::LinalgScale, "none");
+    env_->options().set_double(Option::PivotThresholdSmall, 1e-8);
+    const auto solver = made();
+    const Matrix a = assemble(2, {{0, 0, 1.01e-4}, {1, 0, 1.0}, {1, 1, 1e6}});
+    const Report &report = factored(*solver, a);
+    EXPECT_TRUE(report.zeros.empty());
+    EXPECT_EQ(report.inertia.positive, 2);
 }
 
 TEST_F(LapackSolverTest, Stiff)
@@ -171,7 +204,7 @@ TEST_F(LapackSolverTest, Stiff)
     EXPECT_EQ(factored(*ruiz, stiff()).inertia, full);
     env_->options().set_string(Option::LinalgScale, "none");
     const auto unscaled = made();
-    EXPECT_EQ(factored(*unscaled, stiff()).zeros, (std::vector<Index>{2}));
+    EXPECT_EQ(factored(*unscaled, stiff()).inertia, full);
     const std::vector<Real> scale{1e-8, 1e-8, 1e4};
     EXPECT_EQ(factored(*unscaled, stiff(), {.scale = scale}).inertia, full);
 }

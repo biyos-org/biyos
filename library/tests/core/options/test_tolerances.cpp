@@ -449,7 +449,7 @@ TEST(ToleranceTest, Threshold)
     EXPECT_EQ(tolerances.threshold<Option::ScaleRuizTol>(), 0.25);
     EXPECT_EQ(defaults().threshold<Option::ScaleRuizTol>(), 1e-2);
     EXPECT_EQ(defaults().threshold<Option::PivotThresholdU>(), 1e-2);
-    EXPECT_EQ(defaults().threshold<Option::PivotThresholdSmall>(), 1e-20);
+    EXPECT_EQ(defaults().threshold<Option::PivotThresholdSmall>(), 100.0 * kEpsilon);
     EXPECT_EQ(defaults().threshold<Option::PivotQuasidefiniteDelta>(), 1e-8);
     EXPECT_EQ(defaults().threshold<Option::RefineTarget>(), std::numeric_limits<Real>::epsilon());
     static_assert(biyos::slot_of(Option::FeasAbs) == biyos::kThresholds.size());

@@ -3,7 +3,6 @@
 #include "core/events/event.hpp"
 #include "core/events/stream.hpp"
 #include "core/numbers.hpp"
-#include "core/numeric/tolerances.hpp"
 #include "core/options/options.hpp"
 #include "core/options/table.hpp"
 #include "core/text/text.hpp"
@@ -154,6 +153,7 @@ void Multifrontal::do_analyse(const Pattern &pattern,
     hinted_ = !hints.scale.empty();
     scale_.reset(n);
     std::ranges::copy(hints.scale, scale_.d.begin());
+    references_.assign(to_size(n), 0.0);
     tree_.emplace(symbolic::analyse(pattern, order_of(pattern, hints, timing), symbolic_, timing));
     children_.emplace(parents_of(tree_->nodes));
     entries_ = numeric::Entries(pattern, *tree_);
@@ -171,6 +171,7 @@ void Multifrontal::do_analyse(const Pattern &pattern,
 void Multifrontal::do_factor(std::span<const Real> values, Report &report, Timing timing)
 {
     rescale(values, timing);
+    column_largest(pattern_, values, scale_.d, references_);
     const Timer timer(timing.stream, timing.tree, "linalg", "fronts");
     const Job job{.tree = *tree_,
                   .children = *children_,
@@ -178,7 +179,8 @@ void Multifrontal::do_factor(std::span<const Real> values, Report &report, Timin
                   .input = {.values = values,
                             .scale = scale_.d,
                             .signs = signs_,
-                            .settings = floored(values)},
+                            .references = references_,
+                            .settings = settings_},
                   .kernel = *bricks_.kernel};
     while (!shelves_.run(job))
     {
@@ -274,14 +276,6 @@ void Multifrontal::widen(Stream stream)
     {
         announce(stream, extent);
     }
-}
-
-Pivoting::Settings Multifrontal::floored(std::span<const Real> values) const
-{
-    Pivoting::Settings settings = settings_;
-    const Real largest = largest_scaled(pattern_, values, scale_.d);
-    settings.small = Tolerances::pivot_floor(settings_.small, largest);
-    return settings;
 }
 
 void Multifrontal::rescale(std::span<const Real> values, Timing timing)

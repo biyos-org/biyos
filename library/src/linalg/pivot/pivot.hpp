@@ -20,6 +20,7 @@ struct Front
 {
     Tile<Real> values;
     Index summed;
+    std::span<const Real> references = {};
 };
 
 struct Counts

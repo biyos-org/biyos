@@ -23,6 +23,7 @@ struct Scratch
 {
     std::vector<Index> map;
     std::vector<signed char> signs;
+    std::vector<Real> references;
 
     void reserve(Index front);
 };
@@ -40,6 +41,7 @@ struct Input
     std::span<const Real> values;
     std::span<const Real> scale;
     Signs signs;
+    std::span<const Real> references;
     Pivoting::Settings settings;
 };
 
@@ -97,6 +99,7 @@ class Pass
     Tile<const Real> block_of(Index child, Cursor &cursor) const;
     void extend(Index node, const Frame &frame, Offset base, Tile<Real> front);
     Signs signs_of(std::span<const Index> variables, Index summed);
+    std::span<const Real> references_of(std::span<const Index> variables, Index summed);
     bool eliminate(Index node, const Frame &frame, Tally &tally);
 
     Plan plan_;

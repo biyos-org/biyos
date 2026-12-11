@@ -21,6 +21,7 @@
 #include <algorithm>
 #include <limits>
 #include <ranges>
+#include <span>
 #include <string>
 #include <vector>
 
@@ -33,7 +34,7 @@ using biyos::Option;
 using biyos::Real;
 using biyos::TimingTree;
 using biyos::to_size;
-using biyos::linalg::largest_scaled;
+using biyos::linalg::column_largest;
 using biyos::linalg::Matrix;
 using biyos::linalg::Pattern;
 using biyos::linalg::Ruiz;
@@ -112,15 +113,23 @@ TEST(ScaleTest, NotFinite)
     EXPECT_EQ(refused({nan, 2.0, 3.0, 4.0}), "invalid argument: value 0: is not finite");
 }
 
-TEST(ScaleTest, Largest)
+std::vector<Real> columns_of(std::span<const Real> values, std::vector<Real> scale)
 {
     const Matrix matrix = small();
-    EXPECT_EQ(largest_scaled(matrix.pattern(), matrix.values(), std::vector<Real>{1, 1, 1}), 16.0);
-    EXPECT_EQ(largest_scaled(matrix.pattern(), matrix.values(), std::vector<Real>{1, 0.5, 16}),
-              64.0);
+    std::vector<Real> largest(3, 1e300);
+    column_largest(matrix.pattern(), values, scale, largest);
+    return largest;
+}
+
+TEST(ScaleTest, ColumnLargest)
+{
+    const Matrix matrix = small();
+    EXPECT_EQ(columns_of(matrix.values(), {1, 1, 1}), (std::vector<Real>{4, 16, 0.25}));
+    EXPECT_EQ(columns_of(matrix.values(), {1, 0.5, 16}), (std::vector<Real>{4, 4, 64}));
     const std::vector<Real> negative{4.0, -32.0, 16.0, 0.25};
-    EXPECT_EQ(largest_scaled(matrix.pattern(), negative, std::vector<Real>{1, 1, 1}), 32.0);
-    EXPECT_EQ(largest_scaled(Pattern(0, {0}, {}), {}, {}), 0.0);
+    EXPECT_EQ(columns_of(negative, {1, 1, 1}), (std::vector<Real>{32, 32, 0.25}));
+    const std::vector<Real> zero{0.0, 0.0, 0.0, 0.0};
+    EXPECT_EQ(columns_of(zero, {1, 1, 1}), (std::vector<Real>{0, 0, 0}));
 }
 
 TEST(ScaleTest, Timed)

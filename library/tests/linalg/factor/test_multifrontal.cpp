@@ -100,6 +100,7 @@ using biyos::test::assemble;
 using biyos::test::badly_scaled;
 using biyos::test::bits_of;
 using biyos::test::column_of;
+using biyos::test::dependent;
 using biyos::test::dyadic;
 using biyos::test::Engine;
 using biyos::test::Entry;
@@ -125,6 +126,7 @@ constexpr Real kStrict = 0.5;
 constexpr Real kLoose = 0.01;
 constexpr Real kRuizTol = 1e-2;
 constexpr Real kRoundoff = 1e-8;
+constexpr Real kPivotZero = 100.0 * std::numeric_limits<Real>::epsilon();
 constexpr int kSweeps = 20;
 constexpr Index kNemins[] = {1, 4, 16};
 constexpr Index kWidth = 6;
@@ -218,6 +220,17 @@ std::vector<Entry> delaying_at(Index k)
 Matrix delaying()
 {
     return assemble(3, delaying_at(0));
+}
+
+Matrix near_floor(Real gap)
+{
+    return assemble(4,
+                    {{0, 0, 1e4},
+                     {1, 1, 100.0},
+                     {3, 1, 1.0},
+                     {2, 2, 1e-4 + gap},
+                     {3, 2, 1.0},
+                     {3, 3, 1e4 + 0.01}});
 }
 
 Matrix relayed()
@@ -901,13 +914,63 @@ TEST_F(MultifrontalTest, Scales)
 
 TEST_F(MultifrontalTest, Floored)
 {
-    const Matrix a = assemble(2, {{0, 0, 1e6}, {1, 1, 1e-3}});
+    const Matrix a = assemble(2, {{0, 0, 1.0}, {1, 0, 1.0}, {1, 1, 1.0 + 1e-9}});
     const auto loose = made({.small = 1e-8});
     EXPECT_EQ(factored(*loose, a).zeros, (std::vector<Index>{1}));
     const auto tight = made({.small = 1e-10});
     EXPECT_TRUE(factored(*tight, a).zeros.empty());
     const std::vector<Real> scale{1e-3, 1.0};
-    EXPECT_TRUE(factored(*loose, a, {.scale = scale}).zeros.empty());
+    EXPECT_EQ(factored(*loose, a, {.scale = scale}).zeros, (std::vector<Index>{0}));
+}
+
+TEST_F(MultifrontalTest, Small)
+{
+    const Matrix a = assemble(2, {{0, 0, 1e6}, {1, 1, 1e-3}});
+    const auto solver = made({.small = 1e-8});
+    const Report &report = factored(*solver, a);
+    EXPECT_TRUE(report.zeros.empty());
+    EXPECT_EQ(report.inertia.positive, 2);
+}
+
+TEST_F(MultifrontalTest, Large)
+{
+    const Matrix a = assemble(2, {{0, 0, 1e6}, {1, 1, 1.0}});
+    const auto solver = made({.ruiz = true, .small = 1e-4});
+    const Report &report = factored(*solver, a);
+    EXPECT_EQ(report.inertia, (Inertia{.positive = 2, .negative = 0, .zero = 0}));
+}
+
+TEST_F(MultifrontalTest, Tiny)
+{
+    const Matrix a = assemble(2, {{0, 0, 1e-6}, {1, 1, 1.0}});
+    const auto solver = made({.small = 1e-4});
+    const Report &report = factored(*solver, a);
+    EXPECT_EQ(report.inertia, (Inertia{.positive = 2, .negative = 0, .zero = 0}));
+}
+
+TEST_F(MultifrontalTest, Dependent)
+{
+    const System system = dependent();
+    for (const bool amd : {false, true})
+    {
+        const auto solver = made({.ruiz = true, .amd = amd, .nemin = 1, .small = kPivotZero});
+        const Report &report = factored(*solver, system.matrix);
+        EXPECT_EQ(report.inertia, system.inertia);
+        EXPECT_EQ(report.rank, 4);
+        EXPECT_EQ(report.zeros.size(), 1U);
+    }
+}
+
+TEST_F(MultifrontalTest, DelayedFloor)
+{
+    const auto solver = made({.amd = false, .nemin = 1, .slack = 0.25, .small = 1e-8});
+    const Report above = factored(*solver, near_floor(2e-8));
+    EXPECT_EQ(above.delayed, 1);
+    EXPECT_EQ(above.inertia, (Inertia{.positive = 4, .negative = 0, .zero = 0}));
+    const Report below = factored(*solver, near_floor(5e-9));
+    EXPECT_EQ(below.delayed, 1);
+    EXPECT_EQ(below.inertia, (Inertia{.positive = 3, .negative = 0, .zero = 1}));
+    EXPECT_EQ(below.zeros, (std::vector<Index>{2}));
 }
 
 TEST_F(MultifrontalTest, Postponed)

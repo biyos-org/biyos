@@ -2,13 +2,16 @@
 
 #include "core/env/error.hpp"
 #include "core/numbers.hpp"
+#include "core/numeric/tolerances.hpp"
 #include "linalg/dense/interchange.hpp"
 #include "linalg/dense/tile.hpp"
 #include "linalg/front/step.hpp"
 #include "linalg/kernel/kernel.hpp"
 #include "linalg/pivot/pivot.hpp"
 
+#include <algorithm>
 #include <cmath>
+#include <cstddef>
 #include <memory>
 #include <numeric>
 #include <span>
@@ -43,6 +46,18 @@ struct Pair
     Real first;
     Real second;
     Real below;
+};
+
+struct Test
+{
+    Real u;
+    std::span<const Real> floors;
+};
+
+struct Order
+{
+    std::span<Index> permutation;
+    std::span<Real> floors;
 };
 
 Real larger(Real best, Real x) noexcept
@@ -94,16 +109,15 @@ bool limited(Real largest, Real pivot, Real u) noexcept
     return u * largest < pivot && std::isfinite(largest / pivot);
 }
 
-bool bounded(const Pair &pair, Real column, Real row, const Pivoting::Settings &settings) noexcept
+bool bounded(const Pair &pair, Real column, Real row, Real u, Real floor) noexcept
 {
     const Real determinant = std::abs(pair.first * pair.second - 1.0) * std::abs(pair.below);
     const Real first = std::abs(pair.first) * column + row;
     const Real second = column + std::abs(pair.second) * row;
-    return determinant > settings.small && limited(first, determinant, settings.u) &&
-           limited(second, determinant, settings.u);
+    return determinant > floor && limited(first, determinant, u) && limited(second, determinant, u);
 }
 
-bool accepts_pair(Tile<const Real> a, Index k, Index c, Index r, const Pivoting::Settings &settings)
+bool accepts_pair(Tile<const Real> a, Index k, Index c, Index r, const Test &test)
 {
     const Real diagonal = a.at(c, c);
     const Real other = a.at(r, r);
@@ -113,10 +127,11 @@ bool accepts_pair(Tile<const Real> a, Index k, Index c, Index r, const Pivoting:
         return false;
     }
     const Pair pair{.first = other / below, .second = diagonal / below, .below = below};
-    return bounded(pair, largest_off(a, k, c, r), largest_off(a, k, r, c), settings);
+    const Real floor = (std::max)(test.floors[to_size(c)], test.floors[to_size(r)]);
+    return bounded(pair, largest_off(a, k, c, r), largest_off(a, k, r, c), test.u, floor);
 }
 
-Choice tried(Tile<const Real> a, Index k, Index p, Index c, const Pivoting::Settings &settings)
+Choice tried(Tile<const Real> a, Index k, Index p, Index c, const Test &test)
 {
     const Real diagonal = std::abs(a.at(c, c));
     const Real largest = largest_off(a, k, c, c);
@@ -125,27 +140,28 @@ Choice tried(Tile<const Real> a, Index k, Index p, Index c, const Pivoting::Sett
     {
         return {.pivot = Pivot::None, .column = c, .partner = kNone};
     }
-    if (top <= settings.small)
+    const Real floor = test.floors[to_size(c)];
+    if (top <= floor)
     {
         return {.pivot = Pivot::Zero, .column = c, .partner = kNone};
     }
-    if (diagonal > settings.small && limited(largest, diagonal, settings.u))
+    if (diagonal > floor && limited(largest, diagonal, test.u))
     {
         return {.pivot = Pivot::One, .column = c, .partner = kNone};
     }
     const Index r = partner_of(a, k, p, c);
-    if (r != kNone && accepts_pair(a, k, c, r, settings))
+    if (r != kNone && accepts_pair(a, k, c, r, test))
     {
         return {.pivot = Pivot::Two, .column = c, .partner = r};
     }
     return {.pivot = Pivot::None, .column = c, .partner = kNone};
 }
 
-Choice chosen(Tile<const Real> a, Index k, Index p, const Pivoting::Settings &settings)
+Choice chosen(Tile<const Real> a, Index k, Index p, const Test &test)
 {
     for (Index c = k; c < p; ++c)
     {
-        const Choice choice = tried(a, k, p, c, settings);
+        const Choice choice = tried(a, k, p, c, test);
         if (choice.pivot != Pivot::None)
         {
             return choice;
@@ -187,15 +203,35 @@ void clear(Tile<Real> a, Index k)
     }
 }
 
-void place(Tile<Real> a, std::span<Index> permutation, Index k, const Choice &choice)
+void swap_at(const Order &order, Index i, Index j)
+{
+    std::swap(order.permutation[to_size(i)], order.permutation[to_size(j)]);
+    std::swap(order.floors[to_size(i)], order.floors[to_size(j)]);
+}
+
+void place(Tile<Real> a, const Order &order, Index k, const Choice &choice)
 {
     interchange(a, k, choice.column);
-    std::swap(permutation[to_size(k)], permutation[to_size(choice.column)]);
+    swap_at(order, k, choice.column);
     if (choice.pivot == Pivot::Two)
     {
         const Index r = choice.partner == k ? choice.column : choice.partner;
         interchange(a, k + 1, r);
-        std::swap(permutation[to_size(k + 1)], permutation[to_size(r)]);
+        swap_at(order, k + 1, r);
+    }
+}
+
+Real reference_at(std::span<const Real> references, std::size_t q) noexcept
+{
+    return references.empty() ? 1.0 : references[q];
+}
+
+void start(const Order &order, std::span<const Real> references, Real small)
+{
+    std::iota(order.permutation.begin(), order.permutation.end(), Index{0});
+    for (std::size_t q = 0; q < order.floors.size(); ++q)
+    {
+        order.floors[q] = Tolerances::pivot_floor(small, reference_at(references, q));
     }
 }
 
@@ -214,6 +250,7 @@ std::unique_ptr<Pivoting> Threshold::fresh() const
 void Threshold::prepare(Index largest)
 {
     permutation_.assign(to_size(largest), 0);
+    floors_.assign(to_size(largest), 0.0);
     main_.assign(to_size(largest), 0.0);
     below_.assign(to_size(largest), 0.0);
     sizes_.assign(to_size(largest), 0);
@@ -227,19 +264,21 @@ Elimination Threshold::do_eliminate(Kernel &kernel, Front front, Signs, const Se
     {
         throw Error(ErrorKind::Internal, "threshold pivoting", "was not prepared for the front");
     }
-    const std::span<Index> permutation = std::span(permutation_).first(to_size(front.summed));
-    std::iota(permutation.begin(), permutation.end(), Index{0});
+    const Order order{.permutation = std::span(permutation_).first(to_size(front.summed)),
+                      .floors = std::span(floors_).first(to_size(front.summed))};
+    start(order, front.references, settings.small);
+    const Test test{.u = settings.u, .floors = order.floors};
     Counts counts{};
     Index k = 0;
     Index pivots = 0;
     while (k < front.summed)
     {
-        const Choice choice = chosen(a, k, front.summed, settings);
+        const Choice choice = chosen(a, k, front.summed, test);
         if (choice.pivot == Pivot::None)
         {
             break;
         }
-        place(a, permutation, k, choice);
+        place(a, order, k, choice);
         const Index size = size_of(choice.pivot);
         if (choice.pivot == Pivot::Zero)
         {

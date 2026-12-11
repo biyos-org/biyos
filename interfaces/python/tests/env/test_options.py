@@ -32,7 +32,7 @@ DEFAULTS = {
     "la_ruiztol": 1e-2,
     "la_ldl": "multifrontal",
     "la_pivtol": 1e-2,
-    "la_pivzero": 1e-20,
+    "la_pivzero": 2.220446049250313e-14,
     "la_qddelta": 1e-8,
     "la_kernel": "native",
     "la_refine": "classic",

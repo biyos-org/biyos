@@ -20,6 +20,7 @@ namespace
 constexpr Version kProject{BIYOS_VERSION_MAJOR, BIYOS_VERSION_MINOR, BIYOS_VERSION_PATCH};
 
 constexpr Real kBelowOne = 0.9999999999999999;
+constexpr Real kPivotZero = 2.220446049250313e-14;
 
 constexpr std::array kChecking{
     EnumValue{.number = BIYOS_CHK_NONE, .name = "none"},
@@ -205,9 +206,9 @@ constexpr std::array kTable{
         .id = Option::PivotThresholdSmall,
         .name = "la_pivzero",
         .scope = Scope::Model,
-        .rule = DoubleRule{.default_value = 1e-20, .lower = 0.0, .upper = 1.0},
-        .doc = "Size, relative to the largest entry of the scaled matrix, at or below which a "
-               "pivot is zero.",
+        .rule = DoubleRule{.default_value = kPivotZero, .lower = 0.0, .upper = 1.0},
+        .doc = "Size, relative to the largest entry of its column in the scaled matrix, at or "
+               "below which a pivot is zero.",
         .versions = {.since = {0, 1, 0}},
     },
     OptionSpec{

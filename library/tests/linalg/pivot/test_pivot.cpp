@@ -111,6 +111,9 @@ TEST(PivotTest, Front)
     EXPECT_EQ(refused({tile, 4}, {}, kSettings),
               "invalid argument: pivoting: summed columns are 4, outside [0, 3]");
     EXPECT_EQ(refused({tile, 3}, two, kSettings), "invalid argument: pivoting: signs are 2, not 3");
+    const std::vector<Real> references{1.0, 1.0};
+    EXPECT_EQ(refused({tile, 3, references}, {}, kSettings),
+              "invalid argument: pivoting: references are 2, not 3");
 }
 
 TEST(PivotTest, Signs)
@@ -180,7 +183,7 @@ TEST(PivotTest, Tolerances)
     EXPECT_DOUBLE_EQ(settings.delta, 1e-6);
     const Settings defaults = settings_of(Tolerances(Lookup(Options(env))));
     EXPECT_DOUBLE_EQ(defaults.u, 1e-2);
-    EXPECT_DOUBLE_EQ(defaults.small, 1e-20);
+    EXPECT_EQ(defaults.small, 100.0 * std::numeric_limits<Real>::epsilon());
     EXPECT_DOUBLE_EQ(defaults.delta, 1e-8);
 }
 

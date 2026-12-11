@@ -138,6 +138,7 @@ using biyos::test::below;
 using biyos::test::boxed;
 using biyos::test::circle;
 using biyos::test::concave;
+using biyos::test::dependent;
 using biyos::test::duplicated;
 using biyos::test::equality;
 using biyos::test::failure;
@@ -1160,6 +1161,20 @@ TEST_F(EngineTest, Deficient)
     ASSERT_EQ(messages.size(), 1U);
     EXPECT_EQ(messages[0].level, EventLevel::Info);
     EXPECT_EQ(messages[0].module, "ipm");
+    EXPECT_EQ(messages[0].text, kSingular);
+}
+
+TEST_F(EngineTest, Dependent)
+{
+    options.set_string(Option::IpmGlobalize, "filter");
+    options.set_string(Option::IpmCorrect, "inertia");
+    Quadratic problem = dependent();
+    const Outcome outcome = solve(problem, {0.0, 0.0, 0.0});
+    expect_local(outcome);
+    expect_near(outcome.iterate.x, {5.3267701, -2.1189986, 3.2104642});
+    ASSERT_GE(iterations.size(), 2U);
+    EXPECT_NE(field(iterations[1], "deltac"), "0");
+    ASSERT_EQ(messages.size(), 1U);
     EXPECT_EQ(messages[0].text, kSingular);
 }
 
