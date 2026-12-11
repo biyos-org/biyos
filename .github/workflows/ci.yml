@@ -131,6 +131,7 @@ jobs:
           python3 tools/ci/windows.py
           --headers library/include/biyos
           --sources library examples bench interfaces cli
+      - run: python3 tools/ci/components.py --root .
       - run: python3 -m unittest discover -s tools/docs/capi -p 'test_*.py'
       - run: python3 -m unittest discover -s tools/docs/options -p 'test_*.py'
       - run: python3 -m unittest discover -s tools/docs/book -p 'test_*.py'
