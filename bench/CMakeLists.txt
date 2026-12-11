@@ -40,6 +40,11 @@ target_link_libraries(derivs PRIVATE tool)
 set_target_properties(derivs PROPERTIES CXX_STANDARD 20 CXX_STANDARD_REQUIRED ON CXX_EXTENSIONS OFF)
 target_compile_options(derivs PRIVATE ${warnings})
 
+add_executable(solve solve.cpp)
+target_link_libraries(solve PRIVATE tool)
+set_target_properties(solve PROPERTIES CXX_STANDARD 20 CXX_STANDARD_REQUIRED ON CXX_EXTENSIONS OFF)
+target_compile_options(solve PRIVATE ${warnings})
+
 set(scratch ${CMAKE_CURRENT_BINARY_DIR}/scratch)
 file(MAKE_DIRECTORY ${scratch})
 set(tiny ${CMAKE_CURRENT_BINARY_DIR}/tiny.mps)
@@ -91,4 +96,19 @@ set_tests_properties(roundtrip.usage PROPERTIES
 set_tests_properties(derivs.agree derivs.scratch PROPERTIES
     PASS_REGULAR_EXPRESSION [=[
 {"outcome": "agree", "times": {"read": [^}]*, "eval": [^}]*}, "figures": {}, "detail": ""}
+$]=])
+biyos_add_tool_test(solve.solved solve --scratch ${scratch} ${tiny} --optimum 0)
+biyos_add_tool_test(solve.mismatch solve --scratch ${scratch} ${tiny} --optimum 1)
+biyos_add_tool_test(solve.missing solve --scratch ${scratch} ${CMAKE_CURRENT_BINARY_DIR}/missing.mps)
+set_tests_properties(solve.solved PROPERTIES
+    PASS_REGULAR_EXPRESSION [=[
+{"outcome": "local", "times": {"read": [^}]*, "solve": [^}]*}, "figures": {"claim": "local", "objective": [^,]*, "feasibility": [^,]*, "stationarity": [^,]*, "complementarity": [^,]*, .*"iterations": [0-9]+, "distance": [^}]*}, "detail": ""}
+$]=])
+set_tests_properties(solve.mismatch PROPERTIES
+    PASS_REGULAR_EXPRESSION [=[
+{"outcome": "mismatch", .*"distance": 0\.9[0-9]*}, "detail": "objective [^"]* against optimum 1"}
+$]=])
+set_tests_properties(solve.missing PROPERTIES
+    PASS_REGULAR_EXPRESSION [=[
+{"outcome": "error", "times": {}, "figures": {}, "detail": "[^"]*missing\.mps[^"]*cannot be opened"}
 $]=])

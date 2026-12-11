@@ -30,6 +30,7 @@ SAME = {
     "detail": "",
 }
 TOOL = f"""
+import json
 import os
 import signal
 import sys
@@ -64,6 +65,8 @@ if text in ("same", *FORMS):
 elif text == "late":
     print(SAME)
     print("done")
+elif text == "optimum":
+    print(json.dumps({{**json.loads(SAME), "detail": " ".join(form)}}))
 elif text == "crlf":
     print(SAME, end="\\r\\n")
 elif text != "silent":
@@ -93,13 +96,13 @@ class RunTest(unittest.TestCase):
     def file_of(self, name):
         return self.root / "served" / name
 
-    def served(self, name, text, packed=True, form=""):
+    def served(self, name, text, packed=True, form="", optimum=""):
         path = self.file_of(f"{name}.mps.gz" if packed else f"{name}.mps")
         path.parent.mkdir(exist_ok=True)
         data = text.encode()
         path.write_bytes(gzip.compress(data) if packed else data)
         url = path.as_uri()
-        return Instance("netlib", name, url, sha256_of(path), form)
+        return Instance("netlib", name, url, sha256_of(path), form, optimum)
 
     def archived(self, name, members):
         path = self.file_of(f"{name}.tar.gz")
@@ -148,6 +151,54 @@ class RunTest(unittest.TestCase):
                 Instance("netlib", "adlittle", ADLITTLE, "11ee", "fixed"),
             ],
         )
+
+    def test_optimum(self):
+        path = self.root / "netlib.txt"
+        path.write_text(
+            f"afiro {AFIRO} 00ff opt=-464.75314\n"
+            f"adlittle {ADLITTLE} 11ee fixed opt=2.2549496316e+05\n"
+            f"afiro {AFIRO} 00ff\n"
+        )
+        self.assertEqual(
+            parse_list(path),
+            [
+                Instance("netlib", "afiro", AFIRO, "00ff", "", "-464.75314"),
+                Instance(
+                    "netlib",
+                    "adlittle",
+                    ADLITTLE,
+                    "11ee",
+                    "fixed",
+                    "2.2549496316e+05",
+                ),
+                Instance("netlib", "afiro", AFIRO, "00ff"),
+            ],
+        )
+
+    def test_bad_optimum(self):
+        lines = {
+            "word": f"afiro {AFIRO} 00ff opt=low",
+            "empty": f"afiro {AFIRO} 00ff opt=",
+            "infinite": f"afiro {AFIRO} 00ff opt=inf",
+            "plus": f"afiro {AFIRO} 00ff opt=+1",
+            "early": f"afiro {AFIRO} 00ff opt=1 fixed",
+            "twice": f"afiro {AFIRO} 00ff opt=1 opt=2",
+            "short": f"afiro {AFIRO} opt=1",
+        }
+        path = self.root / "netlib.txt"
+        for name, line in lines.items():
+            with self.subTest(name):
+                path.write_text(f"# netlib LP\n{line}\n")
+                with self.assertRaisesRegex(ValueError, "netlib.txt:2:"):
+                    parse_list(path)
+
+    def test_optimum_passed(self):
+        alone = self.served("alone", "optimum", optimum="-1.5")
+        fixed = self.served("fixed", "optimum", form="fixed", optimum="2")
+        plain = self.served("plain", "optimum")
+        entries = self.records(alone, fixed, plain)
+        details = [entry["detail"] for entry in entries]
+        self.assertEqual(details, ["--optimum -1.5", "fixed --optimum 2", ""])
 
     def test_short_line(self):
         path = self.root / "netlib.txt"
