@@ -1,6 +1,12 @@
 [run]
 branch = True
 source = biyos
+patch = subprocess
+
+[paths]
+source =
+    src/biyos
+    */site-packages/biyos
 
 [report]
 show_missing = True

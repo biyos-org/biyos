@@ -301,3 +301,65 @@ jobs:
         run: |
           quarto render docs --to html 2>&1 | tee render.log
           if grep -E "WARN|ERROR" render.log; then exit 1; fi
+
+  coverage:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    env:
+      FLAGS: -fprofile-instr-generate -fcoverage-mapping
+      LLVM_PROFILE_FILE: ${{ github.workspace }}/build/profiles/%4m.profraw
+      COVERAGE_FILE: ${{ github.workspace }}/build/python/coverage
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 2
+      - uses: ./.github/actions/lapack
+      - uses: actions/cache@v6
+        with:
+          path: build/_deps/googletest-subbuild/googletest-populate-prefix/src/*.tar.gz
+          key: googletest-${{ runner.os }}-${{ github.job }}-${{ hashFiles('library/tests/CMakeLists.txt') }}
+          restore-keys: googletest-${{ runner.os }}-${{ github.job }}-
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.14"
+      - name: Find clang and its LLVM tools
+        run: |
+          version="$(clang -dumpversion)"
+          tools="/usr/lib/llvm-${version%%.*}/bin"
+          "$tools/clang++" --version
+          "$tools/llvm-profdata" --version
+          "$tools/llvm-cov" --version
+          echo "$tools" >> "$GITHUB_PATH"
+      - run: cmake -S library -B build -DCMAKE_BUILD_TYPE=Debug -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++ "-DCMAKE_C_FLAGS=$FLAGS" "-DCMAKE_CXX_FLAGS=$FLAGS"
+      - run: cmake --build build
+      - run: ctest --test-dir build --output-on-failure
+      - run: cmake --install build --prefix "${{ env.PREFIX }}"
+      - run: cmake -S cli -B build/cli -DCMAKE_BUILD_TYPE=Debug -DCMAKE_CXX_COMPILER=clang++ "-DCMAKE_CXX_FLAGS=$FLAGS" "-DCMAKE_PREFIX_PATH=${{ env.PREFIX }}"
+      - run: cmake --build build/cli
+      - run: ctest --test-dir build/cli --output-on-failure
+      - env:
+          CMAKE_PREFIX_PATH: ${{ env.PREFIX }}
+        run: python -m pip install ./interfaces/python pytest==9.2.0 coverage==7.18.0
+      - working-directory: interfaces/python
+        run: |
+          coverage run -m pytest tests
+          coverage run -m pytest "$GITHUB_WORKSPACE/examples/test/python"
+          coverage combine
+      - run: coverage lcov --rcfile interfaces/python/.coveragerc -o build/python.lcov
+      - name: Export the C++ coverage
+        run: |
+          llvm-profdata merge -sparse build/profiles/*.profraw -o build/coverage.profdata
+          objects=()
+          for object in build/bin/* build/lib/libbiyos.so build/cli/biyos; do
+            objects+=(-object "$object")
+          done
+          llvm-cov export -format=lcov -instr-profile build/coverage.profdata "${objects[@]}" > build/cpp.lcov
+      - name: List the added lines no test runs
+        shell: bash
+        run: >-
+          git diff --unified=0 HEAD^1 HEAD |
+          python3 tools/ci/coverage.py
+          --root .
+          --exports build/cpp.lcov build/python.lcov
+          --sources library/src cli/src interfaces/python/src |
+          tee -a "$GITHUB_STEP_SUMMARY"
