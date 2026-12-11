@@ -5,12 +5,14 @@ import pytest
 
 import biyos
 from biyos import EventKind, EventLevel, OptionScope, OptionSource
-from biyos._capi import OPTKND_FLG, lib
+from biyos._capi import OK, OPTKND_FLG, lib
 from biyos._versions import version_text
 from number import Number
 from refusal import LOCKED
 
 INVALID_ARGUMENT = -100
+
+PARTS = [(1, "dual"), (2, "probe"), (1 << 63, "scale")]
 
 DEFAULTS = {
     "seed": 0,
@@ -239,14 +241,14 @@ def test_id_overflow(env):
         env.getoptname(2**31)
 
 
-@pytest.mark.parametrize("read", ["getoptdoc", "getoptscope"])
+@pytest.mark.parametrize("read", ["getoptdoc", "getoptscope", "getoptflg"])
 def test_unknown_catalog(env, read):
     with pytest.raises(biyos.Error) as caught:
         getattr(env, read)("seeds")
     assert caught.value.code == INVALID_ARGUMENT
 
 
-@pytest.mark.parametrize("read", ["getoptdoc", "getoptscope"])
+@pytest.mark.parametrize("read", ["getoptdoc", "getoptscope", "getoptflg"])
 def test_catalog_type(env, read):
     with pytest.raises(TypeError):
         getattr(env, read)(1)
@@ -310,11 +312,39 @@ def test_value_kind(env, name):
         env.getoptval(name)
 
 
+def count_parts(handle, opt, n):
+    n._obj.value = len(PARTS)
+    return OK
+
+
+def list_parts(handle, opt, cap, bits, names):
+    for k, (bit, name) in enumerate(PARTS):
+        bits[k] = bit
+        names[k] = name.encode()
+    return OK
+
+
 def test_flags_values(env, monkeypatch):
     as_flags(env, monkeypatch, "seed")
-    message = "option 'seed' is flags, which has no values"
+    message = "option 'seed' is flags, whose parts getoptflg lists"
     with pytest.raises(TypeError, match=message):
         env.getoptval("seed")
+
+
+def test_flag_parts(env, monkeypatch):
+    as_flags(env, monkeypatch, "seed")
+    monkeypatch.setattr(lib, "BIYOS_getnoptval", count_parts)
+    monkeypatch.setattr(lib, "BIYOS_getoptflg", list_parts)
+    found = env.getoptflg("seed")
+    assert found == PARTS
+    assert all(type(bit) is int for bit, _ in found)
+
+
+@pytest.mark.parametrize("name", ["seed", "maxtime", "checking", "presolve"])
+def test_parts_kind(env, name):
+    message = f"option '{name}' is {HELD[name]}, which has no parts"
+    with pytest.raises(TypeError, match=message):
+        env.getoptflg(name)
 
 
 def test_unknown_values(env):

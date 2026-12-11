@@ -11,7 +11,14 @@ from biyos import _capi
 from biyos._capi import lib
 from biyos._convert.handles import Handles
 from biyos._convert.integers import integer
-from biyos._convert.numbers import Index, Real, c_index, c_integer, c_real
+from biyos._convert.numbers import (
+    Index,
+    Real,
+    c_index,
+    c_integer,
+    c_mask,
+    c_real,
+)
 from biyos._convert.text import encoded, text
 from biyos._env import values
 from biyos._env.event import Event, EventKind, EventLevel
@@ -476,7 +483,8 @@ class Env:
         Raises
         ------
         TypeError
-            When the option is not an enum option.
+            When the option is not an enum option. The parts of a flags
+            option are listed by `getoptflg`.
         Error
             When the name is unknown.
 
@@ -485,19 +493,47 @@ class Env:
         BIYOS_getnoptval, BIYOS_getoptval
         """
         option, kind = self._lookup(name)
+        if kind == _capi.OPTKND_FLG:
+            raise TypeError(
+                f"option '{name}' is flags, whose parts getoptflg lists"
+            )
         if kind != _capi.OPTKND_ENUM:
             held = _NOUNS[kind]
             raise TypeError(f"option '{name}' is {held}, which has no values")
-        n = c_index()
-        self._call(lib.BIYOS_getnoptval, option, byref(n))
-        numbers = (c_integer * n.value)()
-        names = (c_char_p * n.value)()
-        self._call(lib.BIYOS_getoptval, option, n.value, numbers, names)
         member = ENUMS[name]
-        return [
-            (member(number), (label or b"").decode())
-            for number, label in zip(numbers, names)
-        ]
+        found = self._choices(lib.BIYOS_getoptval, option, c_integer)
+        return [(member(number), label) for number, label in found]
+
+    def getoptflg(self, name: str) -> list[tuple[int, str]]:
+        """List the parts of a flags option.
+
+        Parameters
+        ----------
+        name
+            The name of the option.
+
+        Returns
+        -------
+        parts
+            Each part as a pair ``(bit, name)``, the bit a mask with one bit
+            set.
+
+        Raises
+        ------
+        TypeError
+            When the option is not a flags option.
+        Error
+            When the name is unknown.
+
+        See Also
+        --------
+        BIYOS_getnoptval, BIYOS_getoptflg
+        """
+        option, kind = self._lookup(name)
+        if kind != _capi.OPTKND_FLG:
+            held = _NOUNS[kind]
+            raise TypeError(f"option '{name}' is {held}, which has no parts")
+        return self._choices(lib.BIYOS_getoptflg, option, c_mask)
 
     def addhook(
         self,
@@ -687,6 +723,22 @@ class Env:
         found = c_char_p()
         self._call(function, option, byref(found))
         return (found.value or b"").decode()
+
+    def _choices(
+        self,
+        function: Callable[..., int],
+        option: int,
+        slot: type[c_integer] | type[c_mask],
+    ) -> list[tuple[int, str]]:
+        n = c_index()
+        self._call(lib.BIYOS_getnoptval, option, byref(n))
+        numbers = (slot * n.value)()
+        names = (c_char_p * n.value)()
+        self._call(function, option, n.value, numbers, names)
+        return [
+            (number, (label or b"").decode())
+            for number, label in zip(numbers, names)
+        ]
 
     def _call(self, function: Callable[..., int], *arguments: object) -> None:
         with self._busy():

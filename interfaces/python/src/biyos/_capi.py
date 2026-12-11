@@ -155,6 +155,8 @@ def _load() -> ctypes.CDLL:
     _declare(lib, "BIYOS_getnoptval", c_void_p, c_integer, _INDICES)
     values = (c_void_p, c_integer, c_index, _INTEGERS, _STRINGS)
     _declare(lib, "BIYOS_getoptval", *values)
+    bits = (c_void_p, c_integer, c_index, POINTER(c_mask), _STRINGS)
+    _declare(lib, "BIYOS_getoptflg", *bits)
     _declare(lib, "BIYOS_setenvboolopt", c_void_p, c_integer, c_integer)
     _declare(lib, "BIYOS_setenvintopt", c_void_p, c_integer, c_integer)
     _declare(lib, "BIYOS_setenvdblopt", c_void_p, c_integer, c_real)
