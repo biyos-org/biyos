@@ -16,8 +16,9 @@ CLI = (
 MAIN = '#include <biyos/biyos.h>\n#include "convert.hpp"\n'
 LIBRARY = (
     "add_library(biyos_internal STATIC src/core/env.cpp)\n"
-    "add_subdirectory(bench)\n"
+    "add_subdirectory(tests)\n"
 )
+PERF = "project(perf LANGUAGES CXX)\nfind_package(biyos)\n"
 ROUTES = 'DOCS = (\n    "docs/*",\n    "library/include/*",\n)\n'
 
 
@@ -28,7 +29,7 @@ class ComponentTest(unittest.TestCase):
         subprocess.run(["git", "init", "-q", str(self.root)], check=True)
         self.write(".gitignore", "/build*/\n")
         self.write("library/CMakeLists.txt", LIBRARY)
-        self.write("library/bench/main.cpp", '#include "linalg/ldl.hpp"\n')
+        self.write("library/tests/main.cpp", '#include "linalg/ldl.hpp"\n')
         self.write("cli/CMakeLists.txt", CLI)
         self.write("cli/test/CMakeLists.txt", "add_test(NAME help)\n")
         self.write("cli/src/main.cpp", MAIN)
@@ -85,6 +86,69 @@ class ComponentTest(unittest.TestCase):
             self.problems(),
             ["tools/bench/run.py:1: names the library bench"],
         )
+
+    def test_nested(self):
+        self.write("library/perf/CMakeLists.txt", PERF)
+        self.write("library/perf/main.cpp", "int main() {}\n")
+        self.assertEqual(
+            self.problems(),
+            ["library/perf: holds a project inside library"],
+        )
+
+    def test_nested_package(self):
+        self.write("cli/extra/tests.cmake", "find_package(biyos)\n")
+        self.assertEqual(
+            self.problems(),
+            ["cli/extra: holds a project inside cli"],
+        )
+
+    def test_nested_python(self):
+        self.write("cli/wheel/pyproject.toml", "[project]\n")
+        self.assertEqual(
+            self.problems(),
+            ["cli/wheel: holds a project inside cli"],
+        )
+
+    def test_nested_link(self):
+        self.write(
+            "cli/test/CMakeLists.txt",
+            "target_link_libraries(check PRIVATE biyos::biyos)\n",
+        )
+        self.assertEqual(self.problems(), [])
+
+    def test_nested_interface(self):
+        self.write("interfaces/r/DESCRIPTION", "Package: biyos\n")
+        self.write("interfaces/r/bench/CMakeLists.txt", PERF)
+        self.assertEqual(
+            self.problems(),
+            ["interfaces/r/bench: holds a project inside interfaces/r"],
+        )
+
+    def test_nested_wheel(self):
+        self.write(
+            "interfaces/python/CMakeLists.txt",
+            "find_package(biyos)\nadd_library(core biyos::biyos)\n",
+        )
+        self.write("interfaces/python/bench/pyproject.toml", "[project]\n")
+        self.assertEqual(
+            self.problems(),
+            [
+                "interfaces/python/bench: "
+                "holds a project inside interfaces/python"
+            ],
+        )
+
+    def test_named_folder(self):
+        self.write("examples/CMakeLists.txt", "add_executable(model m.c)\n")
+        self.write("examples/code/cli/solve.sh", "biyos model.mps\n")
+        self.write("library/bench/main.cpp", "int main() {}\n")
+        self.assertEqual(self.problems(), [])
+
+    def test_tools_folder(self):
+        self.write("tools/bench/run.py", "import json\n")
+        self.write("tools/bench/CMakeLists.txt", PERF)
+        self.write("docs/interfaces/python.qmd", "# Python\n")
+        self.assertEqual(self.problems(), [])
 
     def test_build(self):
         self.write("examples/run.py", 'TOOL = "build/cli/biyos"\n')
