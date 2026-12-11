@@ -35,6 +35,8 @@ constexpr std::array kHeaders{
     Header{"COMPLEMENTS", Part::Complements},
     Header{"NAMES", Part::Names},
     Header{"TOLERANCES", Part::Tolerances},
+    Header{"STARTS", Part::Starts},
+    Header{"MULTIPLIERS", Part::Multipliers},
     Header{"END", Part::End},
 };
 

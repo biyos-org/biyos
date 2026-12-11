@@ -276,6 +276,17 @@ TEST(ReproducerTest, RoundTrip)
     EXPECT_EQ(written(back, lookup), text);
 }
 
+TEST(ReproducerTest, Starts)
+{
+    Model model = built(sample());
+    const std::array<biyos::Index, 2> variables{0, 2};
+    model.set_starts(biyos::Family::Variable, variables, std::array{0.5, -7.0});
+    Listener target;
+    const Model back = replayed(target, written(model, Lookup(target.env.options())));
+    EXPECT_EQ(difference(model, back), "");
+    EXPECT_TRUE(target.warnings.empty());
+}
+
 TEST(ReproducerTest, Kinds)
 {
     Listener source(kRows);
