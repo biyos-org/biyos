@@ -56,9 +56,13 @@ constexpr Measures kFlat{.theta = 1.0, .objective = 1.0, .barrier = 0.0, .noise 
 constexpr Real kScale = 1e-6;
 constexpr Measures kBand{.theta = 3.0, .objective = 1.0, .barrier = 0.0, .noise = kWide};
 constexpr Real kUnit = 1e6;
+constexpr Real kNarrow = 1e4;
 constexpr Slope kGentle{.objective = -1e-3, .barrier = 0.0};
 constexpr Measures kInside{.theta = 1.0, .objective = 0.0, .barrier = 0.0};
 constexpr Measures kDrift{.theta = 9.0, .objective = -8.5e-7, .barrier = 0.0};
+constexpr Measures kFled{.theta = 200.0, .objective = -8.5e-7, .barrier = 0.0};
+constexpr Measures kHalf{.theta = 0.5, .objective = 0.0, .barrier = 0.0};
+constexpr Measures kBrink{.theta = 1.0, .objective = -8.5e-7, .barrier = 0.0};
 constexpr Measures kSlight{.theta = 1.25, .objective = -8.5e-7, .barrier = 0.0};
 constexpr Measures kCreep{.theta = 9.0, .objective = -8.5e-11, .barrier = 0.0};
 constexpr Noise kBlur{.theta = 1e-6, .phi = 0.0};
@@ -908,7 +912,41 @@ TEST_F(FilterTest, Capped)
 TEST_F(FilterTest, Drift)
 {
     filter.prepare({.iterations = 10, .unit = kUnit, .scale = kScale});
-    EXPECT_FALSE(priced(kInside, kDrift, 1.0));
+    EXPECT_FALSE(priced(kInside, kFled, 1.0));
+}
+
+TEST_F(FilterTest, Escape)
+{
+    filter.prepare({.iterations = 10, .unit = kUnit, .scale = kScale});
+    Scripted trial(kInside, kGentle, {kDrift});
+    trial.rate = 1.0;
+    const std::optional<Accepted> accepted = accept(trial);
+    ASSERT_TRUE(accepted);
+    EXPECT_EQ(accepted->lengths.primal, 1.0);
+    EXPECT_EQ(accepted->trials, 2);
+    EXPECT_EQ(trial.weights.size(), 1U);
+}
+
+TEST_F(FilterTest, Slight)
+{
+    filter.prepare({.iterations = 10, .unit = kUnit, .scale = kScale});
+    const std::optional<Accepted> accepted = priced(kInside, kSlight, 1.0);
+    ASSERT_TRUE(accepted);
+    EXPECT_EQ(accepted->lengths.primal, 1.0);
+}
+
+TEST_F(FilterTest, Brink)
+{
+    filter.prepare({.iterations = 10, .unit = kNarrow, .scale = kScale});
+    EXPECT_TRUE(priced(kHalf, kBrink, 1.0));
+}
+
+TEST_F(FilterTest, Charged)
+{
+    filter.prepare({.iterations = 10, .unit = kUnit, .scale = kScale});
+    Scripted trial(kInside, kGentle, {kFled, kInside}, {{.measures = kDrift, .lengths = kLengths}});
+    trial.rate = 1.0;
+    EXPECT_FALSE(accept(trial));
 }
 
 TEST_F(FilterTest, Crawl)
@@ -923,7 +961,7 @@ TEST_F(FilterTest, Crawl)
 TEST_F(FilterTest, Curved)
 {
     filter.prepare({.iterations = 10, .unit = kUnit, .scale = kScale});
-    Scripted trial(kInside, kGentle, {kDrift});
+    Scripted trial(kInside, kGentle, {kFled});
     trial.rate = 1.0;
     const std::optional<Accepted> accepted = accept(trial);
     ASSERT_TRUE(accepted);
@@ -933,7 +971,7 @@ TEST_F(FilterTest, Curved)
 TEST_F(FilterTest, Linear)
 {
     filter.prepare({.iterations = 10, .unit = kUnit, .scale = kScale});
-    Scripted trial(kInside, kGentle, {kDrift, kSlight});
+    Scripted trial(kInside, kGentle, {kFled, kSlight});
     trial.rate = 1.0;
     const std::optional<Accepted> accepted = accept(trial);
     ASSERT_TRUE(accepted);
@@ -948,13 +986,13 @@ TEST_F(FilterTest, Far)
 
 TEST_F(FilterTest, Threshold)
 {
-    filter.prepare({.iterations = 10, .unit = 1e4, .scale = kScale});
+    filter.prepare({.iterations = 10, .unit = kNarrow, .scale = kScale});
     EXPECT_FALSE(priced(kInside, kDrift, 1.0));
 }
 
 TEST_F(FilterTest, Unpriced)
 {
-    filter.prepare({.iterations = 10, .unit = kUnit, .scale = kScale});
+    filter.prepare({.iterations = 10, .unit = kNarrow, .scale = kScale});
     EXPECT_FALSE(priced(kInside, kCreep, 0.0));
     EXPECT_FALSE(priced(kInside, kCreep, kNan));
 }
