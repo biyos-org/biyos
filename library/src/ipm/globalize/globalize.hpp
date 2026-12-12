@@ -69,6 +69,7 @@ struct Setup
 {
     Index iterations = 0;
     Real unit = 1.0;
+    Real scale = 1.0;
     bool corrections = true;
 };
 

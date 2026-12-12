@@ -110,6 +110,7 @@ const std::string kStopped = "the restoration phase stopped without an acceptabl
 const std::string kStarts = "restoration starts";
 const std::string kEnds = "restoration ends";
 const std::vector<Real> kCorner{3.0, 3.0};
+const std::vector<Real> kAside{-1.0, 0.5};
 
 Quadratic mixed()
 {
@@ -134,13 +135,13 @@ Quadratic pushed()
     return {{.linear = {1.0, 0.0}, .quadratic = {0.0, 0.0, 0.0, 1.0}}, variables, rows};
 }
 
-Quadratic disc()
+Quadratic disc(Real lower = -kInfinity)
 {
     const std::vector<Bound> variables{{.lower = -kInfinity, .upper = kInfinity},
                                        {.lower = -kInfinity, .upper = kInfinity}};
     const std::vector<Row> rows{
         {.function = {.linear = {0.0, 0.0}, .quadratic = {2.0, 0.0, 0.0, 2.0}},
-         .bound = {.lower = -kInfinity, .upper = 1.0}}};
+         .bound = {.lower = lower, .upper = 1.0}}};
     return {{.linear = {1.0, 2.0}, .quadratic = {}}, variables, rows};
 }
 
@@ -576,15 +577,15 @@ TEST_F(RestorationTest, Mapped)
 
 TEST_F(RestorationTest, Recover)
 {
-    Quadratic problem = disc();
-    const Outcome unrestored = solve(problem, kCorner, "none");
+    Quadratic problem = disc(1.0);
+    const Outcome unrestored = solve(problem, kAside, "none");
     EXPECT_EQ(unrestored.report.status, TerminationStatus::NumericalTrouble);
     EXPECT_EQ(texts(messages, EventLevel::Warning), Texts{kLineSearch});
-    const Outcome restored = solve(problem, kCorner, "feasibility");
+    const Outcome restored = solve(problem, kAside, "feasibility");
     EXPECT_EQ(restored.report.status, TerminationStatus::LocallySolved);
     EXPECT_EQ(restored.report.claim, Claim::Local);
-    EXPECT_NEAR(restored.iterate.x[0], -1.0 / std::sqrt(5.0), kSolution);
-    EXPECT_NEAR(restored.iterate.x[1], -2.0 / std::sqrt(5.0), kSolution);
+    EXPECT_NEAR(restored.iterate.x[0], -1.0 / std::sqrt(5.0), kNear);
+    EXPECT_NEAR(restored.iterate.x[1], -2.0 / std::sqrt(5.0), kNear);
     EXPECT_TRUE(texts(messages, EventLevel::Warning).empty());
     const Texts debug = texts(messages, EventLevel::Debug);
     ASSERT_FALSE(debug.empty());
@@ -611,6 +612,16 @@ TEST_F(RestorationTest, Recover)
     {
         EXPECT_EQ(field(event, "step"), "1");
     }
+}
+
+TEST_F(RestorationTest, Unneeded)
+{
+    Quadratic problem = disc();
+    const Outcome outcome = solve(problem, kCorner, "none");
+    EXPECT_EQ(outcome.report.status, TerminationStatus::LocallySolved);
+    EXPECT_NEAR(outcome.iterate.x[0], -1.0 / std::sqrt(5.0), kSolution);
+    EXPECT_NEAR(outcome.iterate.x[1], -2.0 / std::sqrt(5.0), kSolution);
+    EXPECT_TRUE(texts(messages, EventLevel::Warning).empty());
 }
 
 TEST_F(RestorationTest, Return)

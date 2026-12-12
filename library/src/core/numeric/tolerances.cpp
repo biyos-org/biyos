@@ -146,6 +146,15 @@ Real Tolerances::violation_unit(std::span<const Real> weights) noexcept
     return sum;
 }
 
+Real Tolerances::violation_scale(std::span<const Real> weights) noexcept
+{
+    if (weights.empty())
+    {
+        return 1.0;
+    }
+    return static_cast<Real>(weights.size()) / violation_unit(weights);
+}
+
 Real Tolerances::scale_of(Real bound) noexcept
 {
     return bounded(bound) ? (std::max)(1.0, std::abs(bound)) : 1.0;
