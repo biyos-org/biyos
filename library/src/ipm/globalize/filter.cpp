@@ -105,6 +105,11 @@ bool improved(const Measures &next,
            decreased(next, phi, now, reference, scale);
 }
 
+bool paid(Noisy phi, Noisy reference, Real charge) noexcept
+{
+    return Tolerances::exceeds(shifted(reference, -charge), phi);
+}
+
 bool unchanged(const Measures &next, Noisy phi, const Measures &now, Noisy reference) noexcept
 {
     return same(theta_of(next), theta_of(now)) && same(phi, reference);
@@ -156,7 +161,8 @@ std::optional<Accepted> Filter::do_accept(Trial &trial, Lengths lengths, Real mu
     const Reference now{.measures = current,
                         .phi = phi_of(current, mu),
                         .slope = slope.objective + mu * slope.barrier,
-                        .length = lengths.primal};
+                        .length = lengths.primal,
+                        .price = (std::max)(kPhiMargin * scale_, trial.price())};
     start(current);
     const Real rounding = trial.unmoved();
     const Real least = (std::max)(Tolerances::step_floor(shortest(now), lengths.primal), rounding);
@@ -265,6 +271,11 @@ bool Filter::sufficient(const Reference &now,
     if (theta <= theta_min_ && switching(theta, now.slope, alpha))
     {
         return armijo(phi, now.phi, now.slope, alpha);
+    }
+    if (theta <= theta_min_ && Tolerances::exceeds(theta_of(next), theta_of(now.measures)))
+    {
+        const Real charge = phi_margin(theta, scale_) + now.price * (next.theta - theta);
+        return paid(phi, now.phi, charge);
     }
     return improved(next, phi, now.measures, now.phi, scale_);
 }

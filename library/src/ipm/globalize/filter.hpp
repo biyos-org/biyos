@@ -24,6 +24,7 @@ class Filter final : public Globalization
         Noisy phi;
         Real slope = 0.0;
         Real length = 0.0;
+        Real price = 0.0;
     };
 
     struct Series
