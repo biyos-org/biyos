@@ -55,6 +55,16 @@ constexpr Noise kSharp{.theta = 0.5, .phi = 1e-7};
 constexpr Measures kFlat{.theta = 1.0, .objective = 1.0, .barrier = 0.0, .noise = kWide};
 constexpr Real kScale = 1e-6;
 constexpr Measures kBand{.theta = 3.0, .objective = 1.0, .barrier = 0.0, .noise = kWide};
+constexpr Real kUnit = 1e6;
+constexpr Slope kGentle{.objective = -1e-3, .barrier = 0.0};
+constexpr Measures kInside{.theta = 1.0, .objective = 0.0, .barrier = 0.0};
+constexpr Measures kDrift{.theta = 9.0, .objective = -8.5e-7, .barrier = 0.0};
+constexpr Measures kCreep{.theta = 9.0, .objective = -8.5e-11, .barrier = 0.0};
+constexpr Noise kBlur{.theta = 1e-6, .phi = 0.0};
+constexpr Measures kHazy{.theta = 1.0, .objective = 0.0, .barrier = 0.0, .noise = kBlur};
+constexpr Measures kNudged{.theta = 1.0 + 5e-7, .objective = -1e-9, .barrier = 0.0, .noise = kBlur};
+constexpr Measures kMurky{.theta = 1.0, .objective = 0.0, .barrier = 0.0, .noise = kNoise};
+constexpr Measures kSunk{.theta = 9.0, .objective = -1e-4, .barrier = 0.0, .noise = kNoise};
 
 class Scripted final : public Trial
 {
@@ -109,6 +119,13 @@ class FilterTest : public testing::Test
     std::optional<Accepted> accept(Measures now, Slope slope, Answers answers)
     {
         Scripted trial(now, slope, std::move(answers));
+        return accept(trial);
+    }
+
+    std::optional<Accepted> priced(Measures now, Measures next, Real rate)
+    {
+        Scripted trial(now, kGentle, {next});
+        trial.rate = rate;
         return accept(trial);
     }
 
@@ -885,4 +902,50 @@ TEST_F(FilterTest, Capped)
     const Measures below{.theta = 2e4 - 1.0, .objective = 0.0, .barrier = 0.0, .noise = noise};
     const Measures ceiling{.theta = 2e4, .objective = 0.0, .barrier = 0.0, .noise = noise};
     EXPECT_FALSE(accept(below, kRising, {ceiling}).has_value());
+}
+
+TEST_F(FilterTest, Drift)
+{
+    filter.prepare({.iterations = 10, .unit = kUnit, .scale = kScale});
+    EXPECT_FALSE(priced(kInside, kDrift, 1.0));
+}
+
+TEST_F(FilterTest, Crawl)
+{
+    filter.prepare({.iterations = 10, .unit = kUnit, .scale = kScale});
+    const std::optional<Accepted> accepted = priced(kInside, kDrift, 1e-7);
+    ASSERT_TRUE(accepted);
+    EXPECT_EQ(accepted->kind, Acceptance::Feasibility);
+    EXPECT_EQ(accepted->lengths.primal, 1.0);
+}
+
+TEST_F(FilterTest, Far)
+{
+    filter.prepare({.iterations = 10, .unit = 1.0, .scale = kScale});
+    EXPECT_TRUE(priced(kInside, kDrift, 1.0));
+}
+
+TEST_F(FilterTest, Threshold)
+{
+    filter.prepare({.iterations = 10, .unit = 1e4, .scale = kScale});
+    EXPECT_FALSE(priced(kInside, kDrift, 1.0));
+}
+
+TEST_F(FilterTest, Unpriced)
+{
+    filter.prepare({.iterations = 10, .unit = kUnit, .scale = kScale});
+    EXPECT_FALSE(priced(kInside, kCreep, 0.0));
+    EXPECT_FALSE(priced(kInside, kCreep, kNan));
+}
+
+TEST_F(FilterTest, Hazy)
+{
+    filter.prepare({.iterations = 10, .unit = kUnit, .scale = kScale});
+    EXPECT_TRUE(priced(kHazy, kNudged, 1.0));
+}
+
+TEST_F(FilterTest, Unproven)
+{
+    filter.prepare({.iterations = 10, .unit = kUnit, .scale = kScale});
+    EXPECT_FALSE(priced(kMurky, kSunk, 0.0));
 }
