@@ -19,7 +19,7 @@ void Amd::prepare(Index size, Offset entries)
     elimination_.prepare(size, entries);
 }
 
-void Amd::fill(const Pattern &graph, std::span<Index> order)
+void Amd::fill(const Pattern &graph, const Hints &, std::span<Index> order)
 {
     elimination_.run(graph, order);
 }

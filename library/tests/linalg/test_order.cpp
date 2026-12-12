@@ -55,18 +55,18 @@ using biyos::test::registered;
 using biyos::test::scattered;
 using biyos::test::Sizes;
 
-Permutation ordered(Ordering &ordering, const Pattern &graph, std::span<const Index> pairs = {})
+Permutation ordered(Ordering &ordering, const Pattern &graph, const Ordering::Hints &hints = {})
 {
     Env env;
     TimingTree tree;
     ordering.prepare(graph.size(), graph.entries());
-    return ordering.order(graph, pairs, {env.stream(), tree});
+    return ordering.order(graph, hints, {env.stream(), tree});
 }
 
 std::string refused(std::vector<Index> pairs)
 {
     Natural natural;
-    return refusal([&] { ordered(natural, arrow(4), pairs); });
+    return refusal([&] { ordered(natural, arrow(4), {.pairs = pairs}); });
 }
 
 std::vector<Index> identity(Index n)
@@ -124,7 +124,7 @@ TEST(OrderTest, Pairs)
 {
     Natural natural;
     const std::vector<Index> pairs{2, -1, 0, -1};
-    EXPECT_EQ(held(ordered(natural, arrow(4), pairs).order()), identity(4));
+    EXPECT_EQ(held(ordered(natural, arrow(4), {.pairs = pairs}).order()), identity(4));
 }
 
 TEST(OrderTest, PairCount)
@@ -149,6 +149,18 @@ TEST(OrderTest, PairElsewhere)
     EXPECT_EQ(refused({1, 2, 1, -1}), "invalid argument: pair of 0: partner 1 is paired elsewhere");
     EXPECT_EQ(refused({3, -1, -1, -1}),
               "invalid argument: pair of 0: partner 3 is paired elsewhere");
+}
+
+TEST(OrderTest, Signs)
+{
+    Natural natural;
+    const std::vector<std::int8_t> zero{1, 0, -1, 1};
+    const std::vector<std::int8_t> short_signs{1, -1};
+    const Pattern graph = arrow(4);
+    EXPECT_EQ(refusal([&] { ordered(natural, graph, {.signs = zero}); }),
+              "invalid argument: sign of 1: is 0, not 1 or -1");
+    EXPECT_EQ(refusal([&] { ordered(natural, graph, {.signs = short_signs}); }),
+              "invalid argument: signs: 2 for size 4");
 }
 
 TEST(OrderTest, Timed)
@@ -256,7 +268,7 @@ TEST_P(OrderingTest, Pairs)
 {
     const auto brick = made();
     const std::vector<Index> pairs{6, 2, 1, -1, -1, -1, 0};
-    EXPECT_EQ(held(ordered(*brick, arrow(7), pairs).order()),
+    EXPECT_EQ(held(ordered(*brick, arrow(7), {.pairs = pairs}).order()),
               held(ordered(*brick, arrow(7)).order()));
 }
 

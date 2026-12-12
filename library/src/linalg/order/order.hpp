@@ -7,6 +7,7 @@
 #include "linalg/sparse/pattern.hpp"
 #include "linalg/sparse/permutation.hpp"
 
+#include <cstdint>
 #include <span>
 #include <string_view>
 
@@ -25,13 +26,19 @@ class Ordering : public Brick
         bool locked;
     };
 
+    struct Hints
+    {
+        std::span<const std::int8_t> signs{};
+        std::span<const Index> pairs{};
+    };
+
     virtual Capabilities capabilities() const noexcept = 0;
     virtual void prepare(Index size, Offset entries) = 0;
 
-    Permutation order(const Pattern &graph, std::span<const Index> pairs, Timing timing);
+    Permutation order(const Pattern &graph, const Hints &hints, Timing timing);
 
   private:
-    virtual void fill(const Pattern &graph, std::span<Index> order) = 0;
+    virtual void fill(const Pattern &graph, const Hints &hints, std::span<Index> order) = 0;
 };
 
 }
