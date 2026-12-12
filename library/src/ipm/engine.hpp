@@ -104,6 +104,7 @@ class Engine
         Failed
     };
 
+    Problem *elastic();
     bool opened();
     bool next();
     bool decided();

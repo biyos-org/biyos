@@ -112,10 +112,10 @@ Engine::Engine(Form &form,
     roles_.barrier->prepare(blocks_);
     roles_.step->prepare(blocks_);
     restart(true);
-    if (Problem *elastic = roles_.restore->prepare(form_, timing_))
+    if (Problem *inner = elastic())
     {
         recovery_ = std::make_unique<Recovery>(
-            Inner{.problem = *elastic, .brick = *roles_.restore, .outer = form_.counts()},
+            Inner{.problem = *inner, .brick = *roles_.restore, .outer = form_.counts()},
             registry,
             lookup,
             preset,
@@ -171,6 +171,11 @@ Resumed Engine::resume(const Iterate &from, Real mu, Index first, Exit &exit)
 const Iterate &Engine::iterate() const noexcept
 {
     return iterate_;
+}
+
+Problem *Engine::elastic()
+{
+    return deadline_.reached() ? nullptr : roles_.restore->prepare(form_, timing_);
 }
 
 bool Engine::opened()
