@@ -59,6 +59,7 @@ constexpr Real kUnit = 1e6;
 constexpr Slope kGentle{.objective = -1e-3, .barrier = 0.0};
 constexpr Measures kInside{.theta = 1.0, .objective = 0.0, .barrier = 0.0};
 constexpr Measures kDrift{.theta = 9.0, .objective = -8.5e-7, .barrier = 0.0};
+constexpr Measures kSlight{.theta = 1.25, .objective = -8.5e-7, .barrier = 0.0};
 constexpr Measures kCreep{.theta = 9.0, .objective = -8.5e-11, .barrier = 0.0};
 constexpr Noise kBlur{.theta = 1e-6, .phi = 0.0};
 constexpr Measures kHazy{.theta = 1.0, .objective = 0.0, .barrier = 0.0, .noise = kBlur};
@@ -124,7 +125,7 @@ class FilterTest : public testing::Test
 
     std::optional<Accepted> priced(Measures now, Measures next, Real rate)
     {
-        Scripted trial(now, kGentle, {next});
+        Scripted trial(now, kGentle, {next, now});
         trial.rate = rate;
         return accept(trial);
     }
@@ -919,6 +920,26 @@ TEST_F(FilterTest, Crawl)
     EXPECT_EQ(accepted->lengths.primal, 1.0);
 }
 
+TEST_F(FilterTest, Curved)
+{
+    filter.prepare({.iterations = 10, .unit = kUnit, .scale = kScale});
+    Scripted trial(kInside, kGentle, {kDrift});
+    trial.rate = 1.0;
+    const std::optional<Accepted> accepted = accept(trial);
+    ASSERT_TRUE(accepted);
+    EXPECT_EQ(accepted->lengths.primal, 0.5);
+}
+
+TEST_F(FilterTest, Linear)
+{
+    filter.prepare({.iterations = 10, .unit = kUnit, .scale = kScale});
+    Scripted trial(kInside, kGentle, {kDrift, kSlight});
+    trial.rate = 1.0;
+    const std::optional<Accepted> accepted = accept(trial);
+    ASSERT_TRUE(accepted);
+    EXPECT_EQ(accepted->lengths.primal, 0.125);
+}
+
 TEST_F(FilterTest, Far)
 {
     filter.prepare({.iterations = 10, .unit = 1.0, .scale = kScale});
@@ -947,5 +968,5 @@ TEST_F(FilterTest, Hazy)
 TEST_F(FilterTest, Unproven)
 {
     filter.prepare({.iterations = 10, .unit = kUnit, .scale = kScale});
-    EXPECT_FALSE(priced(kMurky, kSunk, 0.0));
+    EXPECT_FALSE(accept(kMurky, kGentle, {kSunk}));
 }

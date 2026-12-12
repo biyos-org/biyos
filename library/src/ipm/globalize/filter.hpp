@@ -18,6 +18,12 @@ class Filter final : public Globalization
     std::span<const Measures> corners() const noexcept;
 
   private:
+    enum class Pricing
+    {
+        Full,
+        Cut
+    };
+
     struct Reference
     {
         Measures measures;
@@ -46,12 +52,17 @@ class Filter final : public Globalization
                                     const Measures &next,
                                     Noisy phi,
                                     Real alpha,
-                                    Real mu);
+                                    Real mu,
+                                    Pricing pricing);
     bool sufficient(const Reference &now,
                     const Measures &next,
                     Noisy phi,
-                    Real alpha) const noexcept;
-    bool charged(const Reference &now, const Measures &next, Real alpha) const noexcept;
+                    Real alpha,
+                    Pricing pricing) const noexcept;
+    bool charged(const Reference &now,
+                 const Measures &next,
+                 Real alpha,
+                 Pricing pricing) const noexcept;
     Series second_order(Trial &trial, const Reference &now, Real alpha, Real mu) const;
     Accepted adopt(const Reference &now, const Corrected &point, Index trials, Real mu);
     Acceptance take(const Reference &now, const Measures &next, Noisy phi, Real alpha);
