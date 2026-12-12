@@ -242,6 +242,8 @@ add_library(biyos_internal ${internal_kind}
     linalg/kernel/kernel.cpp
     linalg/kernel/native.cpp
     linalg/kernel/tiled.cpp
+    linalg/matching/compressed.cpp
+    linalg/matching/pairing.cpp
     linalg/numeric/budget.cpp
     linalg/numeric/census.cpp
     linalg/numeric/entries.cpp
@@ -256,6 +258,7 @@ add_library(biyos_internal ${internal_kind}
     linalg/pivot/quasidefinite.cpp
     linalg/pivot/threshold.cpp
     linalg/order/amd.cpp
+    linalg/order/matched.cpp
     linalg/order/natural.cpp
     linalg/order/order.cpp
     linalg/quotient/elimination.cpp

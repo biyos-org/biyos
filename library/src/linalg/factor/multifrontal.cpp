@@ -245,7 +245,7 @@ Permutation Multifrontal::order_of(const Pattern &pattern, const Hints &hints, T
         return Permutation(std::vector<Index>(hints.order.begin(), hints.order.end()));
     }
     bricks_.ordering->prepare(pattern.size(), pattern.entries());
-    return bricks_.ordering->order(pattern, hints.pairs, timing);
+    return bricks_.ordering->order(pattern, {.signs = hints.signs, .pairs = hints.pairs}, timing);
 }
 
 symbolic::Statistics Multifrontal::statistics_of(Report::Claim claim)

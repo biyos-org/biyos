@@ -17,7 +17,7 @@ class Amd final : public Ordering
     void prepare(Index size, Offset entries) override;
 
   private:
-    void fill(const Pattern &graph, std::span<Index> order) override;
+    void fill(const Pattern &graph, const Hints &hints, std::span<Index> order) override;
 
     quotient::Elimination elimination_;
 };

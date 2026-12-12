@@ -13,12 +13,13 @@
 namespace biyos::linalg
 {
 
-Permutation Ordering::order(const Pattern &graph, std::span<const Index> pairs, Timing timing)
+Permutation Ordering::order(const Pattern &graph, const Hints &hints, Timing timing)
 {
     const Timer timer(timing.stream, timing.tree, "linalg", "order");
-    check_pairs(graph.size(), pairs);
+    check_signs(graph.size(), hints.signs);
+    check_pairs(graph.size(), hints.pairs);
     std::vector<Index> order(to_size(graph.size()));
-    fill(graph, order);
+    fill(graph, hints, order);
     return Permutation(std::move(order));
 }
 

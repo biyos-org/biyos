@@ -31,5 +31,6 @@ std::pair<BIYOS_index, BIYOS_index> place_of(const Entry &entry) noexcept;
 Matrix assembled(BIYOS_index size, std::vector<Entry> entries);
 std::vector<double> product(const Matrix &matrix, std::span<const double> x);
 std::vector<double> magnitude(const Matrix &matrix, std::span<const double> x);
+std::vector<BIYOS_int> saddle_signs(const Matrix &matrix);
 
 }

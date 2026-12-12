@@ -278,6 +278,7 @@ biyos_add_test(test_linalg
     linalg/numeric/test_store.cpp
     linalg/numeric/test_tally.cpp
     linalg/numeric/test_work.cpp
+    linalg/order/test_matched.cpp
     linalg/pivot/test_contract.cpp
     linalg/pivot/test_pivot.cpp
     linalg/pivot/test_quasidefinite.cpp

@@ -99,4 +99,23 @@ std::vector<double> magnitude(const Matrix &matrix, std::span<const double> x)
     return applied<absolute>(matrix, x);
 }
 
+std::vector<BIYOS_int> saddle_signs(const Matrix &matrix)
+{
+    std::vector<BIYOS_int> signs(matrix.counts.size(), 1);
+    std::size_t k = 0;
+    for (std::size_t j = 0; j < matrix.counts.size(); ++j)
+    {
+        const std::size_t end = k + static_cast<std::size_t>(matrix.counts[j]);
+        for (; k < end; ++k)
+        {
+            const auto i = static_cast<std::size_t>(matrix.rows[k]);
+            if (i == j && std::fpclassify(matrix.values[k]) == FP_ZERO)
+            {
+                signs[j] = -1;
+            }
+        }
+    }
+    return signs;
+}
+
 }
