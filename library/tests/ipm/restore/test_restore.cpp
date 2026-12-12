@@ -580,6 +580,7 @@ TEST_F(RestorationTest, Recover)
     const Outcome unrestored = solve(problem, kCorner, "none");
     EXPECT_EQ(unrestored.report.status, TerminationStatus::NumericalTrouble);
     EXPECT_EQ(texts(messages, EventLevel::Warning), Texts{kLineSearch});
+    EXPECT_EQ(timed(tree, "recovery"), 0U);
     const Outcome restored = solve(problem, kCorner, "feasibility");
     EXPECT_EQ(restored.report.status, TerminationStatus::LocallySolved);
     EXPECT_EQ(restored.report.claim, Claim::Local);
@@ -594,6 +595,7 @@ TEST_F(RestorationTest, Recover)
         EXPECT_EQ(debug[k], k % 2 == 0 ? kStarts : kEnds);
     }
     EXPECT_EQ(timed(tree, "restore"), debug.size() / 2);
+    EXPECT_EQ(timed(tree, "recovery"), 1U);
     ASSERT_EQ(iterations.size(), to_size(restored.iterations) + 1);
     for (std::size_t k = 0; k < iterations.size(); ++k)
     {
@@ -674,6 +676,7 @@ TEST_F(RestorationTest, Feasible)
     EXPECT_EQ(texts(messages, EventLevel::Warning), Texts{kLineSearch});
     EXPECT_TRUE(texts(messages, EventLevel::Debug).empty());
     EXPECT_EQ(timed(tree, "restore"), 0U);
+    EXPECT_EQ(timed(tree, "recovery"), 0U);
 }
 
 TEST_F(RestorationTest, Correction)
