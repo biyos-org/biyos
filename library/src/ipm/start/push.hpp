@@ -12,10 +12,6 @@ namespace biyos::ipm
 
 class Push final : public Start
 {
-  public:
-    static constexpr Real kMagnitude = 1e-2;
-    static constexpr Real kWidth = 1e-2;
-
   private:
     void do_point(const Form &form, std::span<Real> x) const noexcept override;
     void do_complete(const Form &form,

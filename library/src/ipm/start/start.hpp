@@ -18,9 +18,15 @@ class Start : public Brick
   public:
     static constexpr std::string_view kRole = "start";
     static constexpr Option kOption = Option::IpmStart;
+    static constexpr Real kMagnitude = 1e-2;
+    static constexpr Real kWidth = 1e-2;
 
     void point(const Form &form, std::span<const Real> start, Iterate &iterate, Timing timing);
     void complete(const Form &form, const Values &values, Iterate &iterate, Timing timing);
+
+  protected:
+    static void push(const Form &form, std::span<Real> x) noexcept;
+    static void push(const Form &form, Iterate &iterate) noexcept;
 
   private:
     virtual void do_point(const Form &form, std::span<Real> x) const noexcept = 0;
