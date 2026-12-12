@@ -198,7 +198,8 @@ TEST(FormatTest, Quoted)
 {
     std::string line = "{";
     append_quoted(line, "a\"b\\c\n");
-    EXPECT_EQ(line, R"({"a\"b\\c\n")");
+    const std::string quoted = R"({"a\"b\\c\n")";
+    EXPECT_EQ(line, quoted);
 }
 
 TEST(FormatTest, Malformed)
