@@ -23,6 +23,7 @@
 #include "ipm/restore/restore.hpp"
 #include "ipm/start/start.hpp"
 #include "ipm/step/step.hpp"
+#include "ipm/utils/multipliers.hpp"
 #include "ipm/utils/nonfinite.hpp"
 #include "ipm/utils/probe.hpp"
 #include "ipm/utils/progress.hpp"
@@ -89,6 +90,7 @@ Engine::Engine(Form &form,
     : form_(form), deadline_(deadline), timing_(timing), roles_(std::move(roles)), blocks_(form),
       values_(form.values()), iterate_(form.counts(), blocks_.size()),
       direction_(form.counts(), blocks_.size()), residuals_(form.counts(), blocks_.size()),
+      multipliers_(form, blocks_, *roles_.kkt, *roles_.correction),
       probe_({*roles_.kkt, *roles_.step},
              {iterate_, residuals_},
              form.counts(),
@@ -437,6 +439,7 @@ bool Engine::restored(std::string_view text)
     if (resumed.exited)
     {
         leave();
+        multipliers_.estimate(values_, iterate_, timing_);
         follow(roles_.barrier->restored(progress_.mu));
         return true;
     }

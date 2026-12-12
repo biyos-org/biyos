@@ -89,6 +89,7 @@ using biyos::test::Bound;
 using biyos::test::circle;
 using biyos::test::equality;
 using biyos::test::failure;
+using biyos::test::Function;
 using biyos::test::Quadratic;
 using biyos::test::Row;
 using biyos::test::Shaped;
@@ -105,6 +106,7 @@ constexpr Real kLowered = 1e-3;
 constexpr Real kFar = 1e6;
 constexpr Real kShrink = 0.9;
 constexpr Real kNan = std::numeric_limits<Real>::quiet_NaN();
+constexpr Index kPeaks = 8;
 
 using Events = std::vector<Event>;
 using Texts = std::vector<std::string>;
@@ -137,6 +139,40 @@ Quadratic pushed()
     const std::vector<Row> rows{{.function = {.linear = {1.0, 0.0}, .quadratic = {}},
                                  .bound = {.lower = 5.0, .upper = 5.0}}};
     return {{.linear = {1.0, 0.0}, .quadratic = {0.0, 0.0, 0.0, 1.0}}, variables, rows};
+}
+
+Row peak(Index size, Index i)
+{
+    Function function{.linear = std::vector<Real>(to_size(size), 0.0),
+                      .quadratic = std::vector<Real>(to_size(size * size), 0.0)};
+    function.linear[to_size(size - 1)] = -1.0;
+    function.quadratic[to_size(i * size + i)] = 2.0;
+    return {.function = function, .bound = {.lower = -kInfinity, .upper = 0.0}};
+}
+
+Quadratic minimax()
+{
+    const Index size = kPeaks + 1;
+    const std::vector<Bound> variables(to_size(size), {.lower = -kInfinity, .upper = kInfinity});
+    std::vector<Row> rows;
+    for (Index i = 0; i < kPeaks; ++i)
+    {
+        rows.push_back(peak(size, i));
+    }
+    std::vector<Real> cost(to_size(size), 0.0);
+    cost.back() = 1.0;
+    return {{.linear = cost, .quadratic = {}}, variables, rows};
+}
+
+std::vector<Real> spread()
+{
+    std::vector<Real> start(to_size(kPeaks + 1), 0.0);
+    for (Index i = 0; i < kPeaks; ++i)
+    {
+        const Real sign = 2 * i < kPeaks ? 1.0 : -1.0;
+        start[to_size(i)] = sign * static_cast<Real>(i + 1);
+    }
+    return start;
 }
 
 Quadratic disc()
@@ -690,6 +726,35 @@ TEST_F(RestorationTest, Return)
     EXPECT_EQ(to_size(gate.augments), back.size());
 }
 
+TEST_F(RestorationTest, Cycling)
+{
+    Quadratic problem = minimax();
+    const Outcome outcome = solve(problem, spread(), "feasibility");
+    EXPECT_EQ(outcome.report.status, TerminationStatus::LocallySolved);
+    EXPECT_EQ(outcome.report.claim, Claim::Local);
+    const Events back = returned(log);
+    ASSERT_FALSE(back.empty());
+    EXPECT_EQ(timed(tree, "multipliers"), back.size());
+    for (const Event &event : back)
+    {
+        EXPECT_EQ(field(event, "step"), "1");
+    }
+}
+
+TEST_F(RestorationTest, Estimated)
+{
+    options.set_string(Option::IpmCorrect, "fixed");
+    options.set_int(Option::IterationLimit, 2);
+    Quadratic problem = circle();
+    const Outcome outcome = solve(problem, {0.0, 0.0}, "feasibility");
+    EXPECT_EQ(outcome.report.status, TerminationStatus::IterationLimit);
+    EXPECT_EQ(texts(messages, EventLevel::Debug), (Texts{kStarts, kEnds}));
+    const Real x = outcome.iterate.x[0];
+    const Real y = outcome.iterate.x[1];
+    const Real projected = x * (x - 10.0) + y * y;
+    EXPECT_NEAR(outcome.iterate.lambda[0], projected / (x * x + y * y), kClose);
+}
+
 TEST_F(RestorationTest, Shifted)
 {
     options.set_string(Option::IpmGlobalize, "refused");
@@ -793,8 +858,8 @@ TEST_F(RestorationTest, Correction)
     EXPECT_EQ(texts(messages, EventLevel::Warning), Texts{kInertia});
     EXPECT_TRUE(texts(messages, EventLevel::Debug).empty());
     const Outcome restored = solve(problem, {0.0, 0.0}, "feasibility");
-    EXPECT_EQ(restored.report.status, TerminationStatus::NumericalTrouble);
-    EXPECT_EQ(texts(messages, EventLevel::Warning), Texts{kInertia});
+    EXPECT_EQ(restored.report.status, TerminationStatus::LocallySolved);
+    EXPECT_TRUE(texts(messages, EventLevel::Warning).empty());
     const Texts debug = texts(messages, EventLevel::Debug);
     ASSERT_FALSE(debug.empty());
     EXPECT_EQ(debug.front(), kStarts);

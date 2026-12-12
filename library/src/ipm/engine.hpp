@@ -22,6 +22,7 @@
 #include "ipm/restore/restore.hpp"
 #include "ipm/start/start.hpp"
 #include "ipm/step/step.hpp"
+#include "ipm/utils/multipliers.hpp"
 #include "ipm/utils/probe.hpp"
 #include "ipm/utils/progress.hpp"
 #include "ipm/utils/trial.hpp"
@@ -143,6 +144,7 @@ class Engine
     Iterate iterate_;
     Iterate direction_;
     Residuals residuals_;
+    Multipliers multipliers_;
     NewtonProbe probe_;
     Tolerances tolerances_;
     Violation violation_;
