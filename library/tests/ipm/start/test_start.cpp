@@ -12,6 +12,7 @@
 #include "ipm/kkt/kkt.hpp"
 #include "ipm/start/lsq.hpp"
 #include "ipm/start/push.hpp"
+#include "ipm/utils/multipliers.hpp"
 #include "linalg/factor/factor.hpp"
 #include "quadratic.hpp"
 #include "solver/bricks.hpp"
@@ -42,6 +43,7 @@ using biyos::ipm::Form;
 using biyos::ipm::Iterate;
 using biyos::ipm::Kkt;
 using biyos::ipm::LeastSquares;
+using biyos::ipm::Multipliers;
 using biyos::ipm::Push;
 using biyos::ipm::Values;
 using biyos::linalg::LinearSolver;
@@ -180,7 +182,7 @@ TEST_F(StartTest, Constants)
 {
     EXPECT_EQ(Push::kMagnitude, 1e-2);
     EXPECT_EQ(Push::kWidth, 1e-2);
-    EXPECT_EQ(LeastSquares::kLargest, 1e3);
+    EXPECT_EQ(Multipliers::kLargest, 1e3);
 }
 
 TEST_F(StartTest, Point)
@@ -280,13 +282,13 @@ TEST_F(StartTest, Overflow)
 
 TEST_F(StartTest, Largest)
 {
-    Quadratic model = linear({LeastSquares::kLargest}, {equal({1.0}, 1.0)});
-    EXPECT_EQ(estimate(model, {1.0}), Reals{LeastSquares::kLargest});
+    Quadratic model = linear({Multipliers::kLargest}, {equal({1.0}, 1.0)});
+    EXPECT_EQ(estimate(model, {1.0}), Reals{Multipliers::kLargest});
 }
 
 TEST_F(StartTest, Large)
 {
-    Quadratic model = linear({2.0 * LeastSquares::kLargest}, {equal({1.0}, 1.0)});
+    Quadratic model = linear({2.0 * Multipliers::kLargest}, {equal({1.0}, 1.0)});
     EXPECT_EQ(estimate(model, {1.0}), Reals{0.0});
 }
 

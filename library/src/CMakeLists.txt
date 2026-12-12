@@ -225,6 +225,7 @@ add_library(biyos_internal ${internal_kind}
     ipm/start/start.cpp
     ipm/step/boundary.cpp
     ipm/step/step.cpp
+    ipm/utils/multipliers.cpp
     ipm/utils/nonfinite.cpp
     ipm/utils/probe.cpp
     ipm/utils/progress.cpp

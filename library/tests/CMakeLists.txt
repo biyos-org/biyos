@@ -237,6 +237,7 @@ biyos_add_test(test_ipm
     ipm/step/test_step.cpp
     ipm/test_bricks.cpp
     ipm/test_engine.cpp
+    ipm/test_multipliers.cpp
     ipm/test_nonfinite.cpp
     ipm/test_probe.cpp
     ipm/test_trial.cpp
