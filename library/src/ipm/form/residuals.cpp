@@ -120,6 +120,16 @@ Real Violation::norm(std::span<const Real> primal) const noexcept
     return sum;
 }
 
+Real Violation::price(std::span<const Real> lambda) const noexcept
+{
+    Real largest = 0.0;
+    for (std::size_t i = 0; i < lambda.size(); ++i)
+    {
+        largest = (std::max)(largest, std::abs(lambda[i]) * weights_[i]);
+    }
+    return largest;
+}
+
 Real Violation::noise(const Form &form,
                       const Values &values,
                       const Iterate &iterate,
