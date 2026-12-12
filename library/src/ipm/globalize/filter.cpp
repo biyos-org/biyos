@@ -183,12 +183,13 @@ std::optional<Accepted> Filter::do_accept(Trial &trial, Lengths lengths, Real mu
     {
         const Measures next = trial.at(alpha);
         const Noisy phi = phi_of(next, mu);
-        const Pricing pricing = trials == 1 ? Pricing::Full : Pricing::Cut;
+        const bool full = trials == 1;
+        const Pricing pricing = full ? Pricing::Full : Pricing::Cut;
         if (const std::optional<Acceptance> kind = judge(now, next, phi, alpha, mu, pricing))
         {
             return accepted_at(alpha, lengths, trials, *kind);
         }
-        if (corrections_ && trials == 1 && std::isfinite(next.objective) &&
+        if (corrections_ && full && std::isfinite(next.objective) &&
             next.theta >= now.measures.theta)
         {
             const Series series = second_order(trial, now, alpha, mu);
@@ -196,6 +197,14 @@ std::optional<Accepted> Filter::do_accept(Trial &trial, Lengths lengths, Real mu
             if (series.taken)
             {
                 return adopt(now, *series.taken, trials, mu);
+            }
+        }
+        if (full && next.theta <= theta_min_)
+        {
+            if (const std::optional<Acceptance> kind =
+                    judge(now, next, phi, alpha, mu, Pricing::Off))
+            {
+                return accepted_at(alpha, lengths, trials, *kind);
             }
         }
         alpha *= kBacktrack;
@@ -307,6 +316,8 @@ bool Filter::charged(const Reference &now,
         return rise;
     case Pricing::Cut:
         return rise && first_order(theta, next.theta, alpha);
+    case Pricing::Off:
+        return false;
     }
     return rise;
 }
