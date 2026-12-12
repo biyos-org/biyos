@@ -112,10 +112,10 @@ Engine::Engine(Form &form,
     roles_.barrier->prepare(blocks_);
     roles_.step->prepare(blocks_);
     restart(true);
-    if (Problem *elastic = roles_.restore->prepare(form_, timing_))
+    if (Problem *inner = elastic())
     {
         recovery_ = std::make_unique<Recovery>(
-            Inner{.problem = *elastic, .brick = *roles_.restore, .outer = form_.counts()},
+            Inner{.problem = *inner, .brick = *roles_.restore, .outer = form_.counts()},
             registry,
             lookup,
             preset,
@@ -171,6 +171,11 @@ Resumed Engine::resume(const Iterate &from, Real mu, Index first, Exit &exit)
 const Iterate &Engine::iterate() const noexcept
 {
     return iterate_;
+}
+
+Problem *Engine::elastic()
+{
+    return deadline_.reached() ? nullptr : roles_.restore->prepare(form_, timing_);
 }
 
 bool Engine::opened()
@@ -234,13 +239,19 @@ bool Engine::advanced()
         fail("the Hessian is not finite");
         return false;
     }
-    const Factoring factoring = factored(*hessian);
-    if (factoring == Factoring::Failed)
+    switch (factored(*hessian))
     {
+    case Factoring::Done:
+        return searched();
+    case Factoring::Refused:
+        return restored("the KKT matrix has the wrong inertia");
+    case Factoring::Stopped:
+        check();
+        return false;
+    case Factoring::Failed:
         return false;
     }
-    return factoring == Factoring::Done ? searched()
-                                        : restored("the KKT matrix has the wrong inertia");
+    return false;
 }
 
 bool Engine::searched()
@@ -281,6 +292,10 @@ Engine::Factoring Engine::factored(std::span<const Real> hessian)
         {
             accept(singular, delta);
             return Factoring::Done;
+        }
+        if (deadline_.reached())
+        {
+            return Factoring::Stopped;
         }
         const std::optional<Delta> retried =
             roles_.correction->retry(report, expected, progress_.mu);
