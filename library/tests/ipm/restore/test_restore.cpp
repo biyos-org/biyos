@@ -82,6 +82,9 @@ using biyos::ipm::Setup;
 using biyos::ipm::Subproblem;
 using biyos::ipm::Trial;
 using biyos::ipm::Unrestored;
+using biyos::stopping::check_of;
+using biyos::stopping::kFeasibility;
+using biyos::stopping::Verdict;
 using biyos::test::Bound;
 using biyos::test::circle;
 using biyos::test::equality;
@@ -99,6 +102,8 @@ constexpr Real kPinned = 1.0;
 constexpr Real kSolution = 1e-7;
 constexpr Real kCentred = 0.1;
 constexpr Real kLowered = 1e-3;
+constexpr Real kFar = 1e6;
+constexpr Real kShrink = 0.9;
 constexpr Real kNan = std::numeric_limits<Real>::quiet_NaN();
 
 using Events = std::vector<Event>;
@@ -144,6 +149,22 @@ Quadratic disc()
     return {{.linear = {1.0, 2.0}, .quadratic = {}}, variables, rows};
 }
 
+Quadratic distant()
+{
+    const std::vector<Bound> variables{{.lower = -kInfinity, .upper = kInfinity}};
+    const std::vector<Row> rows{
+        {.function = {.linear = {1.0}, .quadratic = {}}, .bound = {.lower = kFar, .upper = kFar}}};
+    return {{.linear = {0.0}, .quadratic = {}}, variables, rows};
+}
+
+Quadratic unreachable()
+{
+    const std::vector<Bound> variables{{.lower = -kInfinity, .upper = kInfinity}};
+    const std::vector<Row> rows{{.function = {.linear = {0.0}, .quadratic = {2.0}},
+                                 .bound = {.lower = -1.0, .upper = -1.0}}};
+    return {{.linear = {1.0}, .quadratic = {}}, variables, rows};
+}
+
 struct Gate
 {
     bool open = true;
@@ -172,6 +193,9 @@ Factory<Globalization> refused(Gate &gate)
 
 class Lowered final : public Restoration
 {
+  public:
+    explicit Lowered(Real mu) : mu_(mu) {}
+
   private:
     Problem *do_prepare(Form &form, Timing timing) override
     {
@@ -181,7 +205,7 @@ class Lowered final : public Restoration
     Real do_start(const Entry &entry, Iterate &inner) override
     {
         feasibility_.start(entry, inner);
-        return kLowered;
+        return mu_;
     }
 
     void do_recover(const Iterate &inner,
@@ -192,7 +216,13 @@ class Lowered final : public Restoration
     }
 
     Feasibility feasibility_;
+    Real mu_;
 };
+
+Factory<Restoration> lowered(Real mu)
+{
+    return [mu](const Lookup &) { return std::make_unique<Lowered>(mu); };
+}
 
 class Counted final : public Barrier
 {
@@ -342,9 +372,8 @@ class RestorationTest : public testing::Test
         biyos::solver::add_bricks(env.registry(), env.pool());
         env.registry().add<Globalization>("refused", {}, refused(gate));
         env.registry().add<Barrier>("counted", {}, counted(restorations));
-        env.registry().add<Restoration>("lowered",
-                                        {},
-                                        [](const Lookup &) { return std::make_unique<Lowered>(); });
+        env.registry().add<Restoration>("lowered", {}, lowered(kLowered));
+        env.registry().add<Restoration>("broken", {}, lowered(kNan));
         env.events().add_hook(EventKind::Iteration, EventLevel::Info, keep(iterations));
         env.events().add_hook(EventKind::Message, EventLevel::Debug, keep(messages));
         env.events().add_hook(EventKind::Iteration, EventLevel::Info, keep(log));
@@ -489,6 +518,36 @@ TEST_F(RestorationTest, Derivatives)
             EXPECT_NEAR(change, hessian[to_size(k)], kNear);
         }
     }
+}
+
+TEST_F(RestorationTest, Reweighted)
+{
+    Quadratic problem = mixed();
+    Form form = Form::build(problem, lookup, timing);
+    Feasibility feasibility;
+    Problem &elastic = *feasibility.prepare(form, timing);
+    const Form inner_form = Form::build(elastic, lookup, timing);
+    Iterate point(form.counts(), Blocks(form).size());
+    Iterate inner(inner_form.counts(), Blocks(inner_form).size());
+    point.x = {0.5, -2.0};
+    feasibility.start({.point = point, .residual = std::vector<Real>{0.2, -0.4}, .mu = kMu}, inner);
+    const std::vector<Real> y{0.7, -0.2, 0.3, 0.1, 0.4, 0.2};
+    std::vector<Real> gradient(y.size());
+    std::vector<Real> hessian(to_size(elastic.hessian_pattern().entries()));
+    std::vector<Real> bare(hessian.size());
+    const std::vector<Real> lambda{0.0, 0.0};
+    EXPECT_TRUE(elastic.reweight(kLowered));
+    elastic.gradient(y, gradient);
+    elastic.hessian(y, 1.0, lambda, hessian);
+    elastic.hessian(y, 0.0, lambda, bare);
+    const Real zeta = std::sqrt(kLowered);
+    EXPECT_NEAR(gradient[0], zeta * (y[0] - 0.5), kExact);
+    EXPECT_NEAR(gradient[1], zeta * 0.25 * (y[1] + 2.0), kExact);
+    const auto starts = elastic.hessian_pattern().starts();
+    EXPECT_NEAR(hessian[to_size(starts[0])] - bare[to_size(starts[0])], zeta, kExact);
+    EXPECT_NEAR(hessian[to_size(starts[1])] - bare[to_size(starts[1])], zeta * 0.25, kExact);
+    const Real proximity = 0.5 * zeta * (0.04 + 0.25 * 3.24);
+    EXPECT_NEAR(elastic.objective(y), Feasibility::kPenalty + proximity, kClose);
 }
 
 TEST_F(RestorationTest, Trial)
@@ -652,6 +711,16 @@ TEST_F(RestorationTest, Lowered)
     EXPECT_LE(std::stod(field(inner.front(), "mu")), kLowered);
 }
 
+TEST_F(RestorationTest, Distant)
+{
+    options.set_string(Option::IpmGlobalize, "refused");
+    Quadratic problem = distant();
+    solve(problem, {0.0}, "feasibility");
+    const Events back = returned(log);
+    ASSERT_FALSE(back.empty());
+    EXPECT_LT(std::stod(field(back.front(), "primal")), kShrink * kFar);
+}
+
 TEST_F(RestorationTest, Closed)
 {
     options.set_string(Option::IpmGlobalize, "refused");
@@ -662,6 +731,45 @@ TEST_F(RestorationTest, Closed)
     EXPECT_EQ(texts(messages, EventLevel::Warning), Texts{kStopped});
     EXPECT_EQ(texts(messages, EventLevel::Debug), (Texts{kStarts, kEnds}));
     EXPECT_EQ(gate.augments, 1);
+}
+
+TEST_F(RestorationTest, Infeasible)
+{
+    options.set_string(Option::IpmGlobalize, "refused");
+    gate.open = false;
+    Quadratic problem = unreachable();
+    const Outcome outcome = solve(problem, {1.0}, "feasibility");
+    EXPECT_EQ(outcome.report.status, TerminationStatus::LocallyInfeasible);
+    EXPECT_EQ(outcome.report.claim, Claim::Local);
+    EXPECT_EQ(check_of(outcome.report, kFeasibility).verdict, Verdict::Failed);
+    EXPECT_NEAR(outcome.iterate.x[0], 0.0, kNear);
+    EXPECT_TRUE(texts(messages, EventLevel::Warning).empty());
+    EXPECT_EQ(texts(messages, EventLevel::Debug), (Texts{kStarts, kEnds}));
+}
+
+TEST_F(RestorationTest, Limited)
+{
+    options.set_string(Option::IpmGlobalize, "refused");
+    options.set_int(Option::IterationLimit, 2);
+    gate.open = false;
+    Quadratic problem = unreachable();
+    const Outcome outcome = solve(problem, {1.0}, "feasibility");
+    EXPECT_EQ(outcome.report.status, TerminationStatus::IterationLimit);
+    EXPECT_EQ(outcome.report.claim, Claim::None);
+    EXPECT_TRUE(texts(messages, EventLevel::Warning).empty());
+}
+
+TEST_F(RestorationTest, Broken)
+{
+    options.set_string(Option::IpmGlobalize, "refused");
+    gate.open = false;
+    Quadratic problem = unreachable();
+    const Outcome outcome = solve(problem, {1.0}, "broken");
+    EXPECT_EQ(outcome.report.status, TerminationStatus::NumericalTrouble);
+    EXPECT_EQ(outcome.report.claim, Claim::None);
+    const Texts warnings = texts(messages, EventLevel::Warning);
+    ASSERT_FALSE(warnings.empty());
+    EXPECT_EQ(warnings.back(), kStopped);
 }
 
 TEST_F(RestorationTest, Feasible)

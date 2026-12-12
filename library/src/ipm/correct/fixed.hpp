@@ -22,6 +22,7 @@ class Fixed final : public Correction
     std::optional<Delta> retry(const linalg::Report &report,
                                const linalg::Inertia &expected,
                                Real mu) noexcept override;
+    std::optional<Delta> stronger(Real mu) noexcept override;
     Delta retained(Delta delta) const noexcept override;
 
   private:

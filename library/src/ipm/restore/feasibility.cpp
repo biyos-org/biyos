@@ -136,6 +136,7 @@ class Elastic final : public Problem
                  Real weight,
                  std::span<const Real> weights,
                  std::span<Real> values) override;
+    bool reweight(Real mu) override;
 
     const Form &form() const noexcept;
     void center(std::span<const Real> x, Real mu) noexcept;
@@ -252,6 +253,12 @@ void Elastic::hessian(std::span<const Real> x,
         values[to_size(starts[j])] += weight * zeta_ * scale_[j];
     }
     std::ranges::fill(values.subspan(outer), 0.0);
+}
+
+bool Elastic::reweight(Real mu)
+{
+    zeta_ = std::sqrt(mu);
+    return true;
 }
 
 const Form &Elastic::form() const noexcept

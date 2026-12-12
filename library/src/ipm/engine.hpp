@@ -74,6 +74,7 @@ struct Resumed
     Index last = 0;
     bool exited = false;
     TerminationStatus status = TerminationStatus::NotSolved;
+    Claim claim = Claim::None;
 };
 
 class Recovery;
@@ -111,21 +112,26 @@ class Engine
     void check();
     stopping::Measures measured(const stopping::Record &record) const;
     bool advanced();
-    Factoring factored(std::span<const Real> hessian);
-    bool searched();
+    Factoring factored(std::span<const Real> hessian, Delta delta);
+    bool searched(std::span<const Real> hessian);
+    bool directed();
+    bool strengthened(std::span<const Real> hessian);
     void accept(bool singular, Delta delta);
     void note_exact();
     void note_shift(bool singular, Delta delta);
     void target();
     void follow(Shift shift);
+    void reweight();
     bool take_step();
     void moved(const Accepted &accepted, Index nonfinite);
     bool restored(std::string_view text);
     void leave();
+    void stopped(Claim claim);
     void widen();
     void fail(const std::string &text);
     void restart(bool corrections);
     TerminationStatus status() const noexcept;
+    Claim claim() const noexcept;
     Outcome outcome();
 
     Form &form_;
@@ -155,7 +161,9 @@ class Engine
     Index iteration_ = 0;
     Index limit_ = 0;
     bool exited_ = false;
+    bool stale_ = false;
     bool trouble_ = false;
+    bool infeasible_ = false;
     bool exact_noted_ = false;
     bool shift_noted_ = false;
 };

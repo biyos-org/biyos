@@ -212,6 +212,11 @@ void Form::values_at(std::span<const Real> x, Values &values, Timing timing)
     values.objective = trial_at(x, values.rows);
 }
 
+bool Form::reweight(Real mu)
+{
+    return problem_.reweight(mu);
+}
+
 Real Form::trial_at(std::span<const Real> x, std::span<Real> rows)
 {
     expand(x, work_.x);

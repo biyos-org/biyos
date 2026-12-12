@@ -165,7 +165,7 @@ Resumed Engine::resume(const Iterate &from, Real mu, Index first, Exit &exit)
         going = next();
     }
     exit_ = nullptr;
-    return {.last = iteration_, .exited = exited_, .status = status()};
+    return {.last = iteration_, .exited = exited_, .status = status(), .claim = claim()};
 }
 
 const Iterate &Engine::iterate() const noexcept
@@ -188,6 +188,7 @@ bool Engine::next()
 
 bool Engine::decided()
 {
+    reweight();
     check();
     announce(timing_.stream, progress_);
     if (const std::optional<std::string> fault = nonfinite(form_, values_))
@@ -234,38 +235,61 @@ bool Engine::advanced()
         fail("the Hessian is not finite");
         return false;
     }
-    const Factoring factoring = factored(*hessian);
+    progress_.factors = 0;
+    const Factoring factoring = factored(*hessian, roles_.correction->first(progress_.mu));
     if (factoring == Factoring::Failed)
     {
         return false;
     }
-    return factoring == Factoring::Done ? searched()
+    return factoring == Factoring::Done ? searched(*hessian)
                                         : restored("the KKT matrix has the wrong inertia");
 }
 
-bool Engine::searched()
+bool Engine::searched(std::span<const Real> hessian)
 {
     probe_.clear();
     target();
-    direction_ = probe_.direction(progress_.mu);
-    if (!all_finite(direction_))
+    if (!directed())
     {
-        fail("the Newton direction is not finite");
         return false;
     }
-    if (take_step())
+    if (take_step() || (strengthened(hessian) && take_step()))
     {
         follow(roles_.barrier->accepted(progress_.mu));
         return true;
     }
-    return restored("the line search found no acceptable step");
+    return !trouble_ && restored("the line search found no acceptable step");
 }
 
-Engine::Factoring Engine::factored(std::span<const Real> hessian)
+bool Engine::directed()
+{
+    direction_ = probe_.direction(progress_.mu);
+    if (all_finite(direction_))
+    {
+        return true;
+    }
+    fail("the Newton direction is not finite");
+    return false;
+}
+
+bool Engine::strengthened(std::span<const Real> hessian)
+{
+    if (measures_.feasibility.verdict != stopping::Verdict::Passed)
+    {
+        return false;
+    }
+    const std::optional<Delta> delta = roles_.correction->stronger(progress_.mu);
+    if (!delta || factored(hessian, *delta) != Factoring::Done)
+    {
+        return false;
+    }
+    probe_.clear();
+    return directed();
+}
+
+Engine::Factoring Engine::factored(std::span<const Real> hessian, Delta delta)
 {
     const linalg::Inertia expected = roles_.kkt->expected();
-    progress_.factors = 0;
-    Delta delta = roles_.correction->first(progress_.mu);
     bool singular = false;
     while (roles_.kkt->assemble(iterate_,
                                 values_,
@@ -348,7 +372,18 @@ void Engine::follow(Shift shift)
     if (shift.changed)
     {
         roles_.globalization->reset();
+        stale_ = true;
     }
+}
+
+void Engine::reweight()
+{
+    if (!std::exchange(stale_, false) || !form_.reweight(progress_.mu))
+    {
+        return;
+    }
+    form_.evaluate(iterate_.x, values_, timing_);
+    roles_.globalization->reset();
 }
 
 bool Engine::take_step()
@@ -404,12 +439,27 @@ bool Engine::restored(std::string_view text)
         follow(roles_.barrier->restored(progress_.mu));
         return true;
     }
+    stopped(resumed.claim);
+    return false;
+}
+
+void Engine::stopped(Claim claim)
+{
+    const bool converged = claim != Claim::None;
+    if (converged)
+    {
+        leave();
+    }
     check();
-    if (report_->status == TerminationStatus::NotSolved)
+    if (report_->status != TerminationStatus::NotSolved)
+    {
+        return;
+    }
+    infeasible_ = converged && measures_.feasibility.verdict == stopping::Verdict::Failed;
+    if (!infeasible_)
     {
         fail("the restoration phase stopped without an acceptable point");
     }
-    return false;
 }
 
 void Engine::leave()
@@ -448,17 +498,27 @@ void Engine::restart(bool corrections)
 
 TerminationStatus Engine::status() const noexcept
 {
-    return trouble_ ? TerminationStatus::NumericalTrouble : report_->status;
+    if (trouble_)
+    {
+        return TerminationStatus::NumericalTrouble;
+    }
+    return infeasible_ ? TerminationStatus::LocallyInfeasible : report_->status;
+}
+
+Claim Engine::claim() const noexcept
+{
+    if (trouble_)
+    {
+        return Claim::None;
+    }
+    return infeasible_ ? Claim::Local : report_->claim;
 }
 
 Outcome Engine::outcome()
 {
     Outcome outcome{.iterate = std::move(iterate_), .report = *report_, .iterations = iteration_};
-    if (trouble_)
-    {
-        outcome.report.status = TerminationStatus::NumericalTrouble;
-        outcome.report.claim = Claim::None;
-    }
+    outcome.report.status = status();
+    outcome.report.claim = claim();
     return outcome;
 }
 

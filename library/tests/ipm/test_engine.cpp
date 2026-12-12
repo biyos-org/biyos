@@ -387,6 +387,35 @@ class Sextic final : public Problem
     Pattern hessian_{1, {0, 1}, {0}};
 };
 
+class Flat final : public Problem
+{
+  public:
+    Shape shape() const override { return {.variables = 1, .rows = 0}; }
+    Bounds variable_bounds() const override { return {lower_, upper_, own_}; }
+    Bounds row_bounds() const override { return {{}, {}, {}}; }
+    const Columns &jacobian_pattern() const override { return jacobian_; }
+    const Pattern &hessian_pattern() const override { return hessian_; }
+
+    Real objective(std::span<const Real>) override { return kInfinity; }
+    void gradient(std::span<const Real>, std::span<Real> g) override { g[0] = 0.0; }
+    void rows(std::span<const Real>, std::span<Real>) override {}
+    void jacobian(std::span<const Real>, std::span<Real>) override {}
+    void hessian(std::span<const Real>,
+                 Real weight,
+                 std::span<const Real>,
+                 std::span<Real> values) override
+    {
+        values[0] = weight;
+    }
+
+  private:
+    Reals lower_{-kInfinity};
+    Reals upper_{kInfinity};
+    std::vector<Band> own_{{}};
+    Columns jacobian_{0, {0, 0}, {}};
+    Pattern hessian_{1, {0, 1}, {0}};
+};
+
 struct Trace
 {
     Reals u;
@@ -399,6 +428,49 @@ struct Trace
 };
 
 using Traces = std::vector<Trace>;
+
+class Weighted final : public Problem
+{
+  public:
+    Shape shape() const override { return inner_.shape(); }
+    Bounds variable_bounds() const override { return inner_.variable_bounds(); }
+    Bounds row_bounds() const override { return inner_.row_bounds(); }
+    const Columns &jacobian_pattern() const override { return inner_.jacobian_pattern(); }
+    const Pattern &hessian_pattern() const override { return inner_.hessian_pattern(); }
+
+    Real objective(std::span<const Real> x) override { return inner_.objective(x); }
+    void gradient(std::span<const Real> x, std::span<Real> g) override
+    {
+        fresh_ = true;
+        inner_.gradient(x, g);
+    }
+    void rows(std::span<const Real> x, std::span<Real> values) override { inner_.rows(x, values); }
+    void jacobian(std::span<const Real> x, std::span<Real> values) override
+    {
+        inner_.jacobian(x, values);
+    }
+    void hessian(std::span<const Real> x,
+                 Real weight,
+                 std::span<const Real> weights,
+                 std::span<Real> values) override
+    {
+        stale += fresh_ ? 0 : 1;
+        inner_.hessian(x, weight, weights, values);
+    }
+    bool reweight(Real mu) override
+    {
+        fresh_ = false;
+        mus.push_back(mu);
+        return true;
+    }
+
+    Reals mus;
+    Index stale = 0;
+
+  private:
+    Quadratic inner_ = ray(1.0);
+    bool fresh_ = true;
+};
 
 class Recorded final : public Barrier
 {
@@ -434,6 +506,7 @@ struct Watch
     Index probes = 0;
     bool corrections = false;
     Real backward = 0.0;
+    Reals slopes = {};
 };
 
 class Shifting final : public Barrier
@@ -460,11 +533,15 @@ class Retry final : public Correction
   public:
     static constexpr Real kShift = 3.0;
 
+    explicit Retry(std::optional<Delta> stronger) : stronger_(stronger) {}
+
     Delta first(Real) noexcept override { return {}; }
     std::optional<Delta> retry(const Report &, const Inertia &, Real) noexcept override;
+    std::optional<Delta> stronger(Real) noexcept override { return stronger_; }
     Delta retained(Delta) const noexcept override { return {}; }
 
   private:
+    std::optional<Delta> stronger_;
     bool retried_ = false;
 };
 
@@ -486,6 +563,7 @@ class Infinite final : public Correction
     {
         return std::nullopt;
     }
+    std::optional<Delta> stronger(Real) noexcept override { return std::nullopt; }
     Delta retained(Delta) const noexcept override { return {}; }
 };
 
@@ -589,6 +667,28 @@ class Refused final : public Globalization
     void do_reset() noexcept override {}
 };
 
+class Hesitant final : public Globalization
+{
+  public:
+    explicit Hesitant(Watch &watch) : watch_(watch) {}
+
+  private:
+    void do_prepare(const Setup &) override {}
+    std::optional<Accepted> do_accept(Trial &trial, Lengths lengths, Real) override
+    {
+        watch_.slopes.push_back(trial.slope().objective);
+        if (!std::exchange(refused_, true))
+        {
+            return std::nullopt;
+        }
+        return Accepted{.lengths = lengths};
+    }
+    void do_reset() noexcept override {}
+
+    Watch &watch_;
+    bool refused_ = false;
+};
+
 class Watched final : public Globalization
 {
   public:
@@ -690,7 +790,12 @@ Factory<Globalization> watched(Watch &watch)
 
 std::unique_ptr<Correction> make_retry(const Lookup &)
 {
-    return std::make_unique<Retry>();
+    return std::make_unique<Retry>(std::nullopt);
+}
+
+std::unique_ptr<Correction> make_overflow(const Lookup &)
+{
+    return std::make_unique<Retry>(Delta{.w = kInfinity, .c = 0.0});
 }
 
 std::unique_ptr<Correction> make_infinite(const Lookup &)
@@ -708,6 +813,11 @@ std::unique_ptr<Globalization> make_refused(const Lookup &)
     return std::make_unique<Refused>();
 }
 
+Factory<Globalization> hesitant(Watch &watch)
+{
+    return [&watch](const Lookup &) { return std::make_unique<Hesitant>(watch); };
+}
+
 std::unique_ptr<Refining> make_poisoned(const Lookup &)
 {
     return std::make_unique<Poisoned>();
@@ -722,8 +832,10 @@ void add_fakes(Registry &registry, Traces &traces, Watch &watch)
     registry.add<Globalization>("watched", {}, watched(watch));
     registry.add<Correction>("retry", {}, make_retry);
     registry.add<Correction>("infinite", {}, make_infinite);
+    registry.add<Correction>("overflow", {}, make_overflow);
     registry.add<Globalization>("counted", {}, make_counted);
     registry.add<Globalization>("refused", {}, make_refused);
+    registry.add<Globalization>("hesitant", {}, hesitant(watch));
     registry.add<Refining>("poisoned", {}, make_poisoned);
     registry.add<Refining>("measured", {}, measured(watch));
 }
@@ -1106,6 +1218,51 @@ TEST_F(EngineTest, Search)
     EXPECT_EQ(warnings[0].text, "the line search found no acceptable step");
 }
 
+TEST_F(EngineTest, Strengthened)
+{
+    options.set_string(Option::IpmGlobalize, "hesitant");
+    options.set_int(Option::IterationLimit, 1);
+    Quadratic problem = boxed();
+    const Outcome outcome = solve(problem, {0.5, 0.5});
+    EXPECT_EQ(outcome.report.status, TerminationStatus::IterationLimit);
+    EXPECT_TRUE(warnings.empty());
+    ASSERT_EQ(iterations.size(), 2U);
+    EXPECT_EQ(field(iterations[1], "delta"), text_of(Inertial::kStart));
+    EXPECT_EQ(field(iterations[1], "factors"), "2");
+    ASSERT_EQ(watch.slopes.size(), 2U);
+    EXPECT_NE(bits_of(watch.slopes[0]), bits_of(watch.slopes[1]));
+}
+
+TEST_F(EngineTest, Restored)
+{
+    options.set_string(Option::IpmGlobalize, "hesitant");
+    options.set_int(Option::IterationLimit, 1);
+    Quadratic problem = equality();
+    const Outcome outcome = solve(problem, {0.0, 0.0});
+    EXPECT_EQ(outcome.report.status, TerminationStatus::IterationLimit);
+    EXPECT_EQ(watch.slopes.size(), 1U);
+}
+
+TEST_F(EngineTest, Overflowed)
+{
+    options.set_string(Option::IpmGlobalize, "hesitant");
+    options.set_string(Option::IpmCorrect, "overflow");
+    Quadratic problem = boxed();
+    expect_numeric(solve(problem, {0.5, 0.5}));
+    ASSERT_EQ(warnings.size(), 1U);
+    EXPECT_EQ(warnings[0].text, "the KKT matrix is not finite");
+}
+
+TEST_F(EngineTest, Unstrengthened)
+{
+    options.set_string(Option::IpmGlobalize, "hesitant");
+    options.set_string(Option::IpmCorrect, "retry");
+    Quadratic problem = boxed();
+    expect_numeric(solve(problem, {0.5, 0.5}));
+    ASSERT_EQ(warnings.size(), 1U);
+    EXPECT_EQ(warnings[0].text, "the line search found no acceptable step");
+}
+
 TEST_F(EngineTest, Inertia)
 {
     options.set_string(Option::IpmCorrect, "fixed");
@@ -1316,6 +1473,15 @@ TEST_F(EngineTest, Duplicated)
     const Outcome outcome = solve(problem, {0.0, 0.0});
     expect_local(outcome);
     expect_near(outcome.iterate.x, {11.0 / 29.0, -33.0 / 29.0});
+}
+
+TEST_F(EngineTest, Unclaimed)
+{
+    Flat problem;
+    const Outcome outcome = solve(problem, {0.0});
+    expect_numeric(outcome);
+    ASSERT_EQ(warnings.size(), 1U);
+    EXPECT_EQ(warnings[0].text, "the objective is not finite");
 }
 
 TEST_F(EngineTest, Hidden)
@@ -1611,6 +1777,28 @@ TEST_F(EngineTest, Restart)
     EXPECT_EQ(solve(problem, {1.0}).iterations, taken);
     EXPECT_EQ(watch.resets, taken);
     EXPECT_GT(taken, 0);
+}
+
+TEST_F(EngineTest, Reweighted)
+{
+    options.set_string(Option::IpmBarrier, "shifting");
+    options.set_string(Option::IpmGlobalize, "watched");
+    options.set_int(Option::IterationLimit, 3);
+    Weighted problem;
+    const Index taken = solve(problem, {1.0}).iterations;
+    EXPECT_TRUE(problem.mus.empty());
+    EXPECT_EQ(watch.resets, 0);
+    watch.update = true;
+    EXPECT_EQ(solve(problem, {1.0}).iterations, taken);
+    ASSERT_EQ(problem.mus.size(), biyos::to_size(taken));
+    Real mu = Monotone::kStart;
+    for (const Real weighed : problem.mus)
+    {
+        mu *= 0.5;
+        EXPECT_DOUBLE_EQ(weighed, mu);
+    }
+    EXPECT_EQ(problem.stale, 0);
+    EXPECT_EQ(watch.resets, 2 * taken);
 }
 
 TEST_F(EngineTest, Retry)
