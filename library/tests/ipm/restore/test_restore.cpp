@@ -99,6 +99,8 @@ constexpr Real kPinned = 1.0;
 constexpr Real kSolution = 1e-7;
 constexpr Real kCentred = 0.1;
 constexpr Real kLowered = 1e-3;
+constexpr Real kFar = 1e6;
+constexpr Real kShrink = 0.9;
 constexpr Real kNan = std::numeric_limits<Real>::quiet_NaN();
 
 using Events = std::vector<Event>;
@@ -142,6 +144,14 @@ Quadratic disc()
         {.function = {.linear = {0.0, 0.0}, .quadratic = {2.0, 0.0, 0.0, 2.0}},
          .bound = {.lower = -kInfinity, .upper = 1.0}}};
     return {{.linear = {1.0, 2.0}, .quadratic = {}}, variables, rows};
+}
+
+Quadratic distant()
+{
+    const std::vector<Bound> variables{{.lower = -kInfinity, .upper = kInfinity}};
+    const std::vector<Row> rows{
+        {.function = {.linear = {1.0}, .quadratic = {}}, .bound = {.lower = kFar, .upper = kFar}}};
+    return {{.linear = {0.0}, .quadratic = {}}, variables, rows};
 }
 
 struct Gate
@@ -491,6 +501,36 @@ TEST_F(RestorationTest, Derivatives)
     }
 }
 
+TEST_F(RestorationTest, Reweighted)
+{
+    Quadratic problem = mixed();
+    Form form = Form::build(problem, lookup, timing);
+    Feasibility feasibility;
+    Problem &elastic = *feasibility.prepare(form, timing);
+    const Form inner_form = Form::build(elastic, lookup, timing);
+    Iterate point(form.counts(), Blocks(form).size());
+    Iterate inner(inner_form.counts(), Blocks(inner_form).size());
+    point.x = {0.5, -2.0};
+    feasibility.start({.point = point, .residual = std::vector<Real>{0.2, -0.4}, .mu = kMu}, inner);
+    const std::vector<Real> y{0.7, -0.2, 0.3, 0.1, 0.4, 0.2};
+    std::vector<Real> gradient(y.size());
+    std::vector<Real> hessian(to_size(elastic.hessian_pattern().entries()));
+    std::vector<Real> bare(hessian.size());
+    const std::vector<Real> lambda{0.0, 0.0};
+    EXPECT_TRUE(elastic.reweight(kLowered));
+    elastic.gradient(y, gradient);
+    elastic.hessian(y, 1.0, lambda, hessian);
+    elastic.hessian(y, 0.0, lambda, bare);
+    const Real zeta = std::sqrt(kLowered);
+    EXPECT_NEAR(gradient[0], zeta * (y[0] - 0.5), kExact);
+    EXPECT_NEAR(gradient[1], zeta * 0.25 * (y[1] + 2.0), kExact);
+    const auto starts = elastic.hessian_pattern().starts();
+    EXPECT_NEAR(hessian[to_size(starts[0])] - bare[to_size(starts[0])], zeta, kExact);
+    EXPECT_NEAR(hessian[to_size(starts[1])] - bare[to_size(starts[1])], zeta * 0.25, kExact);
+    const Real proximity = 0.5 * zeta * (0.04 + 0.25 * 3.24);
+    EXPECT_NEAR(elastic.objective(y), Feasibility::kPenalty + proximity, kClose);
+}
+
 TEST_F(RestorationTest, Trial)
 {
     Shaped problem;
@@ -650,6 +690,16 @@ TEST_F(RestorationTest, Lowered)
     const Events inner = inside(log);
     ASSERT_FALSE(inner.empty());
     EXPECT_LE(std::stod(field(inner.front(), "mu")), kLowered);
+}
+
+TEST_F(RestorationTest, Distant)
+{
+    options.set_string(Option::IpmGlobalize, "refused");
+    Quadratic problem = distant();
+    solve(problem, {0.0}, "feasibility");
+    const Events back = returned(log);
+    ASSERT_FALSE(back.empty());
+    EXPECT_LT(std::stod(field(back.front(), "primal")), kShrink * kFar);
 }
 
 TEST_F(RestorationTest, Closed)

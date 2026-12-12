@@ -118,6 +118,7 @@ class Engine
     void note_shift(bool singular, Delta delta);
     void target();
     void follow(Shift shift);
+    void reweight();
     bool take_step();
     void moved(const Accepted &accepted, Index nonfinite);
     bool restored(std::string_view text);
@@ -155,6 +156,7 @@ class Engine
     Index iteration_ = 0;
     Index limit_ = 0;
     bool exited_ = false;
+    bool stale_ = false;
     bool trouble_ = false;
     bool exact_noted_ = false;
     bool shift_noted_ = false;

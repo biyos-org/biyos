@@ -188,6 +188,7 @@ bool Engine::next()
 
 bool Engine::decided()
 {
+    reweight();
     check();
     announce(timing_.stream, progress_);
     if (const std::optional<std::string> fault = nonfinite(form_, values_))
@@ -348,7 +349,18 @@ void Engine::follow(Shift shift)
     if (shift.changed)
     {
         roles_.globalization->reset();
+        stale_ = true;
     }
+}
+
+void Engine::reweight()
+{
+    if (!std::exchange(stale_, false) || !form_.reweight(progress_.mu))
+    {
+        return;
+    }
+    form_.evaluate(iterate_.x, values_, timing_);
+    roles_.globalization->reset();
 }
 
 bool Engine::take_step()

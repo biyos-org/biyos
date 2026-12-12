@@ -97,6 +97,7 @@ class Form
                  std::span<const Real> weights,
                  std::span<Real> values,
                  Timing timing);
+    bool reweight(Real mu);
 
   private:
     Form(Problem &problem, const Lookup &lookup);

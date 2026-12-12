@@ -400,6 +400,49 @@ struct Trace
 
 using Traces = std::vector<Trace>;
 
+class Weighted final : public Problem
+{
+  public:
+    Shape shape() const override { return inner_.shape(); }
+    Bounds variable_bounds() const override { return inner_.variable_bounds(); }
+    Bounds row_bounds() const override { return inner_.row_bounds(); }
+    const Columns &jacobian_pattern() const override { return inner_.jacobian_pattern(); }
+    const Pattern &hessian_pattern() const override { return inner_.hessian_pattern(); }
+
+    Real objective(std::span<const Real> x) override { return inner_.objective(x); }
+    void gradient(std::span<const Real> x, std::span<Real> g) override
+    {
+        fresh_ = true;
+        inner_.gradient(x, g);
+    }
+    void rows(std::span<const Real> x, std::span<Real> values) override { inner_.rows(x, values); }
+    void jacobian(std::span<const Real> x, std::span<Real> values) override
+    {
+        inner_.jacobian(x, values);
+    }
+    void hessian(std::span<const Real> x,
+                 Real weight,
+                 std::span<const Real> weights,
+                 std::span<Real> values) override
+    {
+        stale += fresh_ ? 0 : 1;
+        inner_.hessian(x, weight, weights, values);
+    }
+    bool reweight(Real mu) override
+    {
+        fresh_ = false;
+        mus.push_back(mu);
+        return true;
+    }
+
+    Reals mus;
+    Index stale = 0;
+
+  private:
+    Quadratic inner_ = ray(1.0);
+    bool fresh_ = true;
+};
+
 class Recorded final : public Barrier
 {
   public:
@@ -1611,6 +1654,28 @@ TEST_F(EngineTest, Restart)
     EXPECT_EQ(solve(problem, {1.0}).iterations, taken);
     EXPECT_EQ(watch.resets, taken);
     EXPECT_GT(taken, 0);
+}
+
+TEST_F(EngineTest, Reweighted)
+{
+    options.set_string(Option::IpmBarrier, "shifting");
+    options.set_string(Option::IpmGlobalize, "watched");
+    options.set_int(Option::IterationLimit, 3);
+    Weighted problem;
+    const Index taken = solve(problem, {1.0}).iterations;
+    EXPECT_TRUE(problem.mus.empty());
+    EXPECT_EQ(watch.resets, 0);
+    watch.update = true;
+    EXPECT_EQ(solve(problem, {1.0}).iterations, taken);
+    ASSERT_EQ(problem.mus.size(), biyos::to_size(taken));
+    Real mu = Monotone::kStart;
+    for (const Real weighed : problem.mus)
+    {
+        mu *= 0.5;
+        EXPECT_DOUBLE_EQ(weighed, mu);
+    }
+    EXPECT_EQ(problem.stale, 0);
+    EXPECT_EQ(watch.resets, 2 * taken);
 }
 
 TEST_F(EngineTest, Retry)
