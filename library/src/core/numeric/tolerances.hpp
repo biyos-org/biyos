@@ -43,6 +43,7 @@ class Tolerances
     Real allowance(Real bound, Band own) const noexcept;
     Real weight(Real bound, Band own) const noexcept;
     static Real violation_unit(std::span<const Real> weights) noexcept;
+    static Real violation_scale(std::span<const Real> weights) noexcept;
     static Real scale_of(Real bound) noexcept;
     static Real barrier_floor(Real threshold) noexcept;
     static Real step_floor(Real shortest, Real longest) noexcept;

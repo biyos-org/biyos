@@ -602,6 +602,13 @@ TEST(ToleranceTest, ViolationUnit)
     EXPECT_EQ(Tolerances::violation_unit({}), 1.0);
 }
 
+TEST(ToleranceTest, ViolationScale)
+{
+    EXPECT_EQ(Tolerances::violation_scale(std::array{0.5, 0.25}), 2.0 / 6.0);
+    EXPECT_EQ(Tolerances::violation_scale(std::array{4.0}), 4.0);
+    EXPECT_EQ(Tolerances::violation_scale({}), 1.0);
+}
+
 TEST(ToleranceTest, GlobalOwn)
 {
     const std::array grid{-1e9, -1.0, -1e-6, -5e-7, 0.0, 5e-7, 1e-6, 1.0, 1e9 - 500.0, 1e9};

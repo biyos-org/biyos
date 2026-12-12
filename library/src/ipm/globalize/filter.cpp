@@ -62,6 +62,11 @@ bool lowered(Noisy value, Noisy target, Noisy other, Noisy before) noexcept
            (!Tolerances::exceeds(value, target) && !Tolerances::exceeds(other, before));
 }
 
+Real phi_margin(Real theta, Real scale) noexcept
+{
+    return kPhiMargin * scale * theta;
+}
+
 bool switching(Real theta, Real slope, Real alpha) noexcept
 {
     return slope < 0.0 &&
@@ -78,18 +83,26 @@ Noisy target_of(const Measures &now) noexcept
     return {.value = (1.0 - kThetaMargin) * now.theta, .noise = now.noise.theta};
 }
 
-bool decreased(const Measures &next, Noisy phi, const Measures &now, Noisy reference) noexcept
+bool decreased(const Measures &next,
+               Noisy phi,
+               const Measures &now,
+               Noisy reference,
+               Real scale) noexcept
 {
     const Noisy theta = theta_of(next);
     const Noisy before = theta_of(now);
-    const Noisy level = shifted(reference, -kPhiMargin * now.theta);
+    const Noisy level = shifted(reference, -phi_margin(now.theta, scale));
     return lowered(theta, target_of(now), phi, reference) || lowered(phi, level, theta, before);
 }
 
-bool improved(const Measures &next, Noisy phi, const Measures &now, Noisy reference) noexcept
+bool improved(const Measures &next,
+              Noisy phi,
+              const Measures &now,
+              Noisy reference,
+              Real scale) noexcept
 {
     return !Tolerances::exceeds(theta_of(next), target_of(now)) ||
-           decreased(next, phi, now, reference);
+           decreased(next, phi, now, reference, scale);
 }
 
 bool unchanged(const Measures &next, Noisy phi, const Measures &now, Noisy reference) noexcept
@@ -102,16 +115,16 @@ bool contracted(Real theta, Real previous) noexcept
     return theta <= kContraction * previous;
 }
 
-bool outside(const Measures &next, Noisy phi, const Measures &corner, Real mu) noexcept
+bool outside(const Measures &next, Noisy phi, const Measures &corner, Real mu, Real scale) noexcept
 {
-    return decreased(next, phi, corner, phi_of(corner, mu));
+    return decreased(next, phi, corner, phi_of(corner, mu), scale);
 }
 
-bool dominates(const Measures &a, const Measures &b) noexcept
+bool dominates(const Measures &a, const Measures &b, Real scale) noexcept
 {
-    return a.theta <= b.theta &&
-           a.objective - kPhiMargin * a.theta <= b.objective - kPhiMargin * b.theta &&
-           a.barrier <= b.barrier;
+    const Real first = a.objective - phi_margin(a.theta, scale);
+    const Real second = b.objective - phi_margin(b.theta, scale);
+    return a.theta <= b.theta && first <= second && a.barrier <= b.barrier;
 }
 
 }
@@ -124,6 +137,7 @@ std::span<const Measures> Filter::corners() const noexcept
 void Filter::do_prepare(const Setup &setup)
 {
     unit_ = setup.unit;
+    scale_ = setup.scale;
     corrections_ = setup.corrections;
     corners_.clear();
     corners_.reserve((std::min)(to_size(setup.iterations) + 1, kCorners));
@@ -205,7 +219,7 @@ Real Filter::shortest(const Reference &now) const noexcept
     {
         return kSafety * kThetaMargin;
     }
-    const Real margin = (std::min)(kThetaMargin, kPhiMargin * theta / -now.slope);
+    const Real margin = (std::min)(kThetaMargin, phi_margin(theta, scale_) / -now.slope);
     if (theta > theta_min_)
     {
         return kSafety * margin;
@@ -247,11 +261,12 @@ bool Filter::sufficient(const Reference &now,
                         Noisy phi,
                         Real alpha) const noexcept
 {
-    if (now.measures.theta <= theta_min_ && switching(now.measures.theta, now.slope, alpha))
+    const Real theta = now.measures.theta;
+    if (theta <= theta_min_ && switching(theta, now.slope, alpha))
     {
         return armijo(phi, now.phi, now.slope, alpha);
     }
-    return improved(next, phi, now.measures, now.phi);
+    return improved(next, phi, now.measures, now.phi, scale_);
 }
 
 Filter::Series Filter::second_order(Trial &trial, const Reference &now, Real alpha, Real mu) const
@@ -294,12 +309,12 @@ Acceptance Filter::take(const Reference &now, const Measures &next, Noisy phi, R
     const Acceptance kind = kind_of(now, phi, alpha);
     if (kind == Acceptance::Feasibility)
     {
-        insert(decreased(next, phi, now.measures, now.phi) ? now.measures : next);
+        insert(decreased(next, phi, now.measures, now.phi, scale_) ? now.measures : next);
     }
     return kind;
 }
 
-Acceptance Filter::kind_of(const Reference &now, Noisy phi, Real alpha) noexcept
+Acceptance Filter::kind_of(const Reference &now, Noisy phi, Real alpha) const noexcept
 {
     if (switching(now.measures.theta, now.slope, alpha) && armijo(phi, now.phi, now.slope, alpha))
     {
@@ -310,14 +325,15 @@ Acceptance Filter::kind_of(const Reference &now, Noisy phi, Real alpha) noexcept
 
 bool Filter::admitted(const Measures &next, Noisy phi, Real mu) const noexcept
 {
-    const auto clear = [&](const Measures &corner) { return outside(next, phi, corner, mu); };
+    const auto clear = [&](const Measures &corner)
+    { return outside(next, phi, corner, mu, scale_); };
     return std::isfinite(phi.value) && next.theta < theta_max_ &&
            std::ranges::all_of(corners_, clear);
 }
 
 void Filter::insert(const Measures &corner)
 {
-    std::erase_if(corners_, [&](const Measures &held) { return dominates(corner, held); });
+    std::erase_if(corners_, [&](const Measures &held) { return dominates(corner, held, scale_); });
     corners_.push_back(corner);
 }
 

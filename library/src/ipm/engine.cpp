@@ -441,8 +441,10 @@ void Engine::fail(const std::string &text)
 
 void Engine::restart(bool corrections)
 {
+    const std::span<const Real> weights = violation_.weights();
     roles_.globalization->prepare({.iterations = limit_,
-                                   .unit = Tolerances::violation_unit(violation_.weights()),
+                                   .unit = Tolerances::violation_unit(weights),
+                                   .scale = Tolerances::violation_scale(weights),
                                    .corrections = corrections});
 }
 
