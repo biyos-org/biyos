@@ -28,10 +28,12 @@ class Inertial final : public Correction
     std::optional<Delta> retry(const linalg::Report &report,
                                const linalg::Inertia &expected,
                                Real mu) noexcept override;
+    std::optional<Delta> stronger(Real mu) noexcept override;
     Delta retained(Delta delta) const noexcept override;
 
   private:
     void do_prepare(const linalg::LinearSolver::Capabilities &capabilities, bool definite) override;
+    std::optional<Delta> raised(bool has_zeros, Real mu) noexcept;
     Real next() const noexcept;
     Real kept() const noexcept;
     Real start() const noexcept;
