@@ -52,6 +52,11 @@ class Untouched final : public Trial
         ADD_FAILURE();
         return 0.0;
     }
+    Real price() override
+    {
+        ADD_FAILURE();
+        return 0.0;
+    }
     Measures at(Real) override
     {
         ADD_FAILURE();
@@ -80,6 +85,11 @@ class Listed final : public Trial
         return {};
     }
     Real unmoved() override
+    {
+        ADD_FAILURE();
+        return 0.0;
+    }
+    Real price() override
     {
         ADD_FAILURE();
         return 0.0;
