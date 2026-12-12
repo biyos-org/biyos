@@ -51,6 +51,7 @@ class Filter final : public Globalization
                     const Measures &next,
                     Noisy phi,
                     Real alpha) const noexcept;
+    bool charged(const Reference &now, const Measures &next, Real alpha) const noexcept;
     Series second_order(Trial &trial, const Reference &now, Real alpha, Real mu) const;
     Accepted adopt(const Reference &now, const Corrected &point, Index trials, Real mu);
     Acceptance take(const Reference &now, const Measures &next, Noisy phi, Real alpha);
