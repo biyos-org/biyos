@@ -130,6 +130,13 @@ bool first_order(Real theta, Real next, Real alpha) noexcept
     return next - theta <= alpha * theta;
 }
 
+Accepted accepted_at(Real alpha, Lengths lengths, Index trials, Acceptance kind) noexcept
+{
+    return Accepted{.lengths = {.primal = alpha, .dual = lengths.dual},
+                    .trials = trials,
+                    .kind = kind};
+}
+
 bool dominates(const Measures &a, const Measures &b, Real scale) noexcept
 {
     const Real first = a.objective - phi_margin(a.theta, scale);
@@ -179,9 +186,7 @@ std::optional<Accepted> Filter::do_accept(Trial &trial, Lengths lengths, Real mu
         const Pricing pricing = trials == 1 ? Pricing::Full : Pricing::Cut;
         if (const std::optional<Acceptance> kind = judge(now, next, phi, alpha, mu, pricing))
         {
-            return Accepted{.lengths = {.primal = alpha, .dual = lengths.dual},
-                            .trials = trials,
-                            .kind = *kind};
+            return accepted_at(alpha, lengths, trials, *kind);
         }
         if (corrections_ && trials == 1 && std::isfinite(next.objective) &&
             next.theta >= now.measures.theta)
