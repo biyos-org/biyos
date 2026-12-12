@@ -4,6 +4,7 @@
 #include "linalg/dense/inertia.hpp"
 #include "linalg/factor/factor.hpp"
 
+#include <algorithm>
 #include <optional>
 
 namespace biyos::ipm
@@ -23,6 +24,11 @@ std::optional<Delta> Fixed::retry(const linalg::Report &, const linalg::Inertia 
         return std::nullopt;
     }
     return trial_;
+}
+
+Delta Fixed::retained(Delta delta) const noexcept
+{
+    return {.w = (std::max)(delta.w - kDelta, 0.0), .c = 0.0};
 }
 
 void Fixed::do_prepare(const linalg::LinearSolver::Capabilities &, bool definite)

@@ -28,6 +28,7 @@ class Inertial final : public Correction
     std::optional<Delta> retry(const linalg::Report &report,
                                const linalg::Inertia &expected,
                                Real mu) noexcept override;
+    Delta retained(Delta delta) const noexcept override;
 
   private:
     void do_prepare(const linalg::LinearSolver::Capabilities &capabilities, bool definite) override;

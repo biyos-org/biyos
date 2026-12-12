@@ -45,6 +45,11 @@ std::optional<Delta> Inertial::retry(const linalg::Report &report,
     return trial_;
 }
 
+Delta Inertial::retained(Delta) const noexcept
+{
+    return {};
+}
+
 void Inertial::do_prepare(const linalg::LinearSolver::Capabilities &capabilities, bool definite)
 {
     if (!capabilities.inertia && !definite)

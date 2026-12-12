@@ -35,11 +35,12 @@ bool Kkt::assemble(const Iterate &iterate,
                    const Values &values,
                    std::span<const Real> hessian,
                    Delta delta,
+                   Delta kept,
                    Timing timing)
 {
     const Timer timer(timing.stream, timing.tree, "ipm", "assemble");
     check_prepared(solver_ != nullptr, "kkt", "assemble");
-    matrix_ = do_assemble(iterate, values, hessian, delta);
+    matrix_ = do_assemble(iterate, values, hessian, delta, kept);
     newton_ = {.delta = delta, .inertia = {}, .refinement = {}};
     stage_ = all_finite(matrix_) ? Stage::Assembled : Stage::Prepared;
     return stage_ == Stage::Assembled;

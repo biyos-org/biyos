@@ -26,6 +26,7 @@ class Correction : public Brick
     virtual std::optional<Delta> retry(const linalg::Report &report,
                                        const linalg::Inertia &expected,
                                        Real mu) noexcept = 0;
+    virtual Delta retained(Delta delta) const noexcept = 0;
 
   private:
     virtual void do_prepare(const linalg::LinearSolver::Capabilities &, bool) {}

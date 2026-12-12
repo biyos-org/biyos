@@ -149,7 +149,7 @@ std::size_t solve_allocations(Env &env, int limit, std::string_view barrier)
 
 void probe_sweep(Augmented &kkt, NewtonProbe &probe, Pass &pass, Real delta, Timing timing)
 {
-    kkt.assemble(pass.iterate, pass.values, pass.hessian, {.w = delta, .c = delta}, timing);
+    kkt.assemble(pass.iterate, pass.values, pass.hessian, {.w = delta, .c = delta}, {}, timing);
     kkt.factor(timing);
     probe.clear();
     for (const Real mu : {0.1, 0.01, 1.0, 0.5})
@@ -212,11 +212,11 @@ TEST(AllocationTest, Kkt)
         Augmented kkt(env->registry().make<Refining>("classic", lookup),
                       biyos::linalg::settings_of(lookup));
         kkt.prepare(form, pass.blocks, *solver, timing);
-        kkt.assemble(pass.iterate, pass.values, pass.hessian, Fixed().first(0.1), timing);
+        kkt.assemble(pass.iterate, pass.values, pass.hessian, Fixed().first(0.1), {}, timing);
         kkt.factor(timing);
         kkt.solve(pass.residuals, 0.1, direction, timing);
         const std::size_t first = allocations();
-        kkt.assemble(pass.iterate, pass.values, pass.hessian, {.w = 1e-6, .c = 1e-6}, timing);
+        kkt.assemble(pass.iterate, pass.values, pass.hessian, {.w = 1e-6, .c = 1e-6}, {}, timing);
         kkt.factor(timing);
         kkt.solve(pass.residuals, 0.01, direction, timing);
         EXPECT_EQ(allocations(), first);
@@ -327,7 +327,7 @@ TEST(AllocationTest, Filter)
     Augmented kkt(env->registry().make<Refining>("classic", lookup),
                   biyos::linalg::settings_of(lookup));
     kkt.prepare(form, pass.blocks, *solver, timing);
-    kkt.assemble(pass.iterate, pass.values, pass.hessian, Fixed().first(0.1), timing);
+    kkt.assemble(pass.iterate, pass.values, pass.hessian, Fixed().first(0.1), {}, timing);
     kkt.factor(timing);
     Boundary step;
     step.prepare(pass.blocks);
@@ -359,7 +359,7 @@ TEST(AllocationTest, Engine)
     EXPECT_EQ(solve_allocations(env, 1, "monotone"), solve_allocations(env, 4, "monotone"));
 }
 
-std::size_t restore_allocations(Env &env, int limit)
+std::size_t restore_allocations(Env &env, TimingTree &tree, int limit)
 {
     Options options(env);
     options.set_int(Option::IterationLimit, limit);
@@ -367,7 +367,6 @@ std::size_t restore_allocations(Env &env, int limit)
     options.set_string(Option::IpmCorrect, "inertia");
     options.set_string(Option::IpmRestore, "feasibility");
     const Lookup lookup(options);
-    TimingTree tree;
     const Timing timing{env.stream(), tree};
     Quadratic quadratic = disc();
     Form form = Form::build(quadratic, lookup, timing);
@@ -392,7 +391,9 @@ TEST(AllocationTest, Restore)
 {
     Env env;
     biyos::solver::add_bricks(env.registry(), env.pool());
-    EXPECT_EQ(restore_allocations(env, 2), restore_allocations(env, 4));
+    TimingTree tree;
+    restore_allocations(env, tree, 4);
+    EXPECT_EQ(restore_allocations(env, tree, 2), restore_allocations(env, tree, 4));
 }
 
 TEST(AllocationTest, Probing)

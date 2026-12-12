@@ -33,6 +33,7 @@
 #include "linalg/dense/tile.hpp"
 #include "linalg/factor/factor.hpp"
 #include "linalg/refine/refine.hpp"
+#include "linalg/residual/backward.hpp"
 #include "linalg/residual/inverse.hpp"
 #include "linalg/residual/operator.hpp"
 #include "linalg/residual/residual.hpp"
@@ -142,6 +143,7 @@ using biyos::test::dependent;
 using biyos::test::duplicated;
 using biyos::test::equality;
 using biyos::test::failure;
+using biyos::test::inconsistent;
 using biyos::test::inequality;
 using biyos::test::kConcave;
 using biyos::test::kTop;
@@ -151,6 +153,7 @@ using biyos::test::Quadratic;
 using biyos::test::ray;
 using biyos::test::repeated;
 using biyos::test::rowless;
+using biyos::test::saddle;
 using biyos::test::unit_circle;
 using biyos::test::unused;
 
@@ -159,6 +162,7 @@ using Bits = std::vector<std::uint64_t>;
 using Events = std::vector<Event>;
 
 constexpr Real kNear = 1e-6;
+constexpr Real kBackward = 1e-6;
 constexpr Real kNan = std::numeric_limits<Real>::quiet_NaN();
 constexpr Real kHuge = 1.5e308;
 constexpr std::string_view kSingular =
@@ -429,6 +433,7 @@ struct Watch
     Index resets = 0;
     Index probes = 0;
     bool corrections = false;
+    Real backward = 0.0;
 };
 
 class Shifting final : public Barrier
@@ -457,6 +462,7 @@ class Retry final : public Correction
 
     Delta first(Real) noexcept override { return {}; }
     std::optional<Delta> retry(const Report &, const Inertia &, Real) noexcept override;
+    Delta retained(Delta) const noexcept override { return {}; }
 
   private:
     bool retried_ = false;
@@ -480,6 +486,7 @@ class Infinite final : public Correction
     {
         return std::nullopt;
     }
+    Delta retained(Delta) const noexcept override { return {}; }
 };
 
 class Wrapped : public LinearSolver
@@ -615,6 +622,29 @@ class Poisoned final : public Refining
     }
 };
 
+class Measured final : public Refining
+{
+  public:
+    explicit Measured(Watch &watch) : watch_(watch) {}
+
+  private:
+    void reserve(Index) override {}
+    Refinement do_refine(const Operator &a,
+                         const Inverse &,
+                         std::span<const Real> b,
+                         std::span<Real> x,
+                         const Settings &,
+                         Residual &residual,
+                         Timing) override
+    {
+        const biyos::linalg::Backward backward = residual.measure(a, b, x);
+        watch_.backward = (std::max)(watch_.backward, backward.worst());
+        return {.steps = 0, .backward = backward, .outcome = Refinement::Outcome::Converged};
+    }
+
+    Watch &watch_;
+};
+
 class Counting final : public biyos::ipm::Exit
 {
   public:
@@ -646,6 +676,11 @@ std::unique_ptr<LinearSolver> make_hiding(const Registry &registry, const Lookup
 Factory<Barrier> shifting(Watch &watch)
 {
     return [&watch](const Lookup &) { return std::make_unique<Shifting>(watch); };
+}
+
+Factory<Refining> measured(Watch &watch)
+{
+    return [&watch](const Lookup &) { return std::make_unique<Measured>(watch); };
 }
 
 Factory<Globalization> watched(Watch &watch)
@@ -690,6 +725,7 @@ void add_fakes(Registry &registry, Traces &traces, Watch &watch)
     registry.add<Globalization>("counted", {}, make_counted);
     registry.add<Globalization>("refused", {}, make_refused);
     registry.add<Refining>("poisoned", {}, make_poisoned);
+    registry.add<Refining>("measured", {}, measured(watch));
 }
 
 std::string field(const Event &event, std::string_view name)
@@ -1235,6 +1271,41 @@ TEST_F(EngineTest, Dependent)
     EXPECT_NE(field(iterations[1], "deltac"), "0");
     ASSERT_EQ(messages.size(), 1U);
     EXPECT_EQ(messages[0].text, kSingular);
+}
+
+TEST_F(EngineTest, Inconsistent)
+{
+    options.set_string(Option::IpmCorrect, "inertia");
+    options.set_string(Option::LinalgRefine, "measured");
+    options.set_int(Option::IterationLimit, 3);
+    Quadratic problem = inconsistent();
+    solve(problem, {0.5});
+    ASSERT_GE(iterations.size(), 2U);
+    EXPECT_NE(field(iterations[1], "deltac"), "0");
+    EXPECT_GT(watch.backward, kBackward);
+}
+
+TEST_F(EngineTest, Kept)
+{
+    options.set_string(Option::IpmKkt, "normal");
+    options.set_string(Option::IpmCorrect, "fixed");
+    options.set_string(Option::LinalgRefine, "measured");
+    options.set_int(Option::IterationLimit, 3);
+    Quadratic problem = concave();
+    solve(problem, {1.0});
+    ASSERT_GE(iterations.size(), 2U);
+    EXPECT_GT(number(iterations[1], "delta"), Fixed::kDelta);
+    EXPECT_LE(watch.backward, kBackward);
+}
+
+TEST_F(EngineTest, Saddle)
+{
+    options.set_string(Option::IpmGlobalize, "filter");
+    options.set_string(Option::IpmCorrect, "inertia");
+    Quadratic problem = saddle();
+    expect_local(solve(problem, {1.0, 1.0, 1.0, 0.0, 0.0}));
+    ASSERT_GE(iterations.size(), 3U);
+    EXPECT_LT(number(iterations.back(), "delta"), number(iterations[2], "delta"));
 }
 
 TEST_F(EngineTest, Duplicated)

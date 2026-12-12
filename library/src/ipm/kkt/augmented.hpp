@@ -45,7 +45,8 @@ class Augmented final : public Kkt
     std::span<const Real> do_assemble(const Iterate &iterate,
                                       const Values &values,
                                       std::span<const Real> hessian,
-                                      Delta delta) override;
+                                      Delta delta,
+                                      Delta kept) override;
     std::optional<linalg::Refinement> do_solve(const Residuals &residuals,
                                                Real mu,
                                                linalg::LinearSolver &solver,
@@ -56,6 +57,8 @@ class Augmented final : public Kkt
                                                 linalg::LinearSolver &solver,
                                                 Iterate &direction,
                                                 Timing timing) override;
+
+    void shift(std::span<Real> matrix, Delta delta) const;
 
     newton::Scaling scaling_;
     newton::Refiner refiner_;

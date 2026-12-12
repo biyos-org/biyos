@@ -87,7 +87,8 @@ linalg::Inertia Augmented::do_prepare(const Form &form,
 std::span<const Real> Augmented::do_assemble(const Iterate &iterate,
                                              const Values &values,
                                              std::span<const Real> hessian,
-                                             Delta delta)
+                                             Delta delta,
+                                             Delta kept)
 {
     std::ranges::fill(values_, 0.0);
     for (std::size_t k = 0; k < hessian.size(); ++k)
@@ -105,12 +106,18 @@ std::span<const Real> Augmented::do_assemble(const Iterate &iterate,
     scaling_.scale(iterate);
     scaling_.add(slots_.scaling, values_);
     std::ranges::copy(values_, factored_.begin());
+    shift(factored_, delta);
+    shift(values_, kept);
+    return factored_;
+}
+
+void Augmented::shift(std::span<Real> matrix, Delta delta) const
+{
     const std::size_t primal = to_size(counts_.variables + counts_.slacks);
     for (std::size_t k = 0; k < slots_.diagonal.size(); ++k)
     {
-        factored_[to_size(slots_.diagonal[k])] += k < primal ? delta.w : -delta.c;
+        matrix[to_size(slots_.diagonal[k])] += k < primal ? delta.w : -delta.c;
     }
-    return factored_;
 }
 
 std::optional<linalg::Refinement> Augmented::do_solve(const Residuals &residuals,

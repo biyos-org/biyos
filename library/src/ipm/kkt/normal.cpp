@@ -47,8 +47,10 @@ namespace
 class System
 {
   public:
-    System(std::span<const Real> diagonal, const newton::Constraints &constraints) noexcept
-        : diagonal_(diagonal), constraints_(constraints)
+    System(std::span<const Real> diagonal,
+           const newton::Constraints &constraints,
+           Delta kept) noexcept
+        : diagonal_(diagonal), constraints_(constraints), kept_(kept)
     {
     }
 
@@ -59,7 +61,11 @@ class System
         constraints_.transposed(x.subspan(primal), y.first(primal));
         for (std::size_t i = 0; i < primal; ++i)
         {
-            y[i] += diagonal_[i] * x[i];
+            y[i] += (diagonal_[i] + kept_.w) * x[i];
+        }
+        for (std::size_t i = primal; i < x.size(); ++i)
+        {
+            y[i] -= kept_.c * x[i];
         }
     }
 
@@ -70,13 +76,18 @@ class System
         constraints_.transposed_abs(x.subspan(primal), y.first(primal));
         for (std::size_t i = 0; i < primal; ++i)
         {
-            y[i] += std::abs(diagonal_[i]) * x[i];
+            y[i] += std::abs(diagonal_[i] + kept_.w) * x[i];
+        }
+        for (std::size_t i = primal; i < x.size(); ++i)
+        {
+            y[i] += std::abs(kept_.c) * x[i];
         }
     }
 
   private:
     std::span<const Real> diagonal_;
     const newton::Constraints &constraints_;
+    Delta kept_;
 };
 
 [[noreturn]] void refuse_normal(const std::string &reason)
@@ -188,8 +199,10 @@ void Normal::analyse(const Form &form, linalg::LinearSolver &solver, Timing timi
 std::span<const Real> Normal::do_assemble(const Iterate &iterate,
                                           const Values &values,
                                           std::span<const Real> hessian,
-                                          Delta delta)
+                                          Delta delta,
+                                          Delta kept)
 {
+    kept_ = kept;
     load(iterate, values, hessian);
     if (!all_finite(diagonal_))
     {
@@ -289,7 +302,7 @@ std::optional<linalg::Refinement> Normal::do_solve(const Residuals &residuals,
                                                    Iterate &direction,
                                                    Timing timing)
 {
-    const System system(diagonal_, constraints_);
+    const System system(diagonal_, constraints_, kept_);
     const linalg::Inverse inverse(eliminated_);
     return refiner_.solve(residuals, mu, linalg::Operator(system), inverse, direction, timing);
 }
@@ -300,7 +313,7 @@ std::optional<linalg::Refinement> Normal::do_refine(const Residuals &residuals,
                                                     Iterate &direction,
                                                     Timing timing)
 {
-    const System system(diagonal_, constraints_);
+    const System system(diagonal_, constraints_, kept_);
     const linalg::Inverse inverse(eliminated_);
     return refiner_.refine(residuals, mu, linalg::Operator(system), inverse, direction, timing);
 }

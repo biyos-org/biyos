@@ -5,6 +5,7 @@
 #include "ipm/correct/inertia.hpp"
 #include "quadratic.hpp"
 
+#include <cstddef>
 #include <vector>
 
 namespace biyos::test
@@ -16,6 +17,17 @@ namespace
 const std::vector<Bound> kFree{{.lower = -kInfinity, .upper = kInfinity},
                                {.lower = -kInfinity, .upper = kInfinity}};
 const std::vector<Real> kIdentity{1.0, 0.0, 0.0, 1.0};
+
+std::vector<Real> diagonal(const std::vector<Real> &entries)
+{
+    const std::size_t size = entries.size();
+    std::vector<Real> matrix(size * size, 0.0);
+    for (std::size_t i = 0; i < size; ++i)
+    {
+        matrix[i * size + i] = entries[i];
+    }
+    return matrix;
+}
 
 }
 
@@ -142,6 +154,29 @@ Quadratic dependent()
          .bound = {.lower = 11.0, .upper = 11.0}}};
     const Function objective{.linear = {-33.0, 16.0, -24.0},
                              .quadratic = {8.0, 0.0, 0.0, 0.0, 4.0, 0.0, 0.0, 0.0, 4.0}};
+    return {objective, variables, rows};
+}
+
+Quadratic inconsistent()
+{
+    const std::vector<Bound> variables{{.lower = -kInfinity, .upper = kInfinity}};
+    const std::vector<Row> rows{
+        {.function = {.linear = {1.0}, .quadratic = {}}, .bound = {.lower = 1.0, .upper = 1.0}},
+        {.function = {.linear = {0.0}, .quadratic = {2.0}}, .bound = {.lower = 1.0, .upper = 1.0}}};
+    return {{.linear = {0.0}, .quadratic = {1.0}}, variables, rows};
+}
+
+Quadratic saddle()
+{
+    const std::vector<Bound> variables(5, {.lower = -kInfinity, .upper = kInfinity});
+    const std::vector<Real> none(5, 0.0);
+    const std::vector<Row> rows{
+        {.function = {.linear = {1.0, 0.0, 0.0, 0.0, 0.0},
+                      .quadratic = diagonal({0.0, 2.0, 0.0, -2.0, 0.0})},
+         .bound = {.lower = 1.0, .upper = 1.0}},
+        {.function = {.linear = none, .quadratic = diagonal({2.0, 2.0, 0.0, 0.0, -2.0})},
+         .bound = {.lower = 1.0, .upper = 1.0}}};
+    const Function objective{.linear = none, .quadratic = diagonal({2.0, 2.0, 2.0, 0.0, 0.0})};
     return {objective, variables, rows};
 }
 

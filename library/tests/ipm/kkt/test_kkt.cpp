@@ -19,6 +19,7 @@
 #include "linalg/refine/refine.hpp"
 #include "linalg/sparse/pattern.hpp"
 #include "pair.hpp"
+#include "problems.hpp"
 #include "quadratic.hpp"
 #include "spans.hpp"
 #include "spy.hpp"
@@ -71,6 +72,7 @@ using biyos::linalg::Refining;
 using biyos::test::Bound;
 using biyos::test::brick_name;
 using biyos::test::failure;
+using biyos::test::inconsistent;
 using biyos::test::linalg_env;
 using biyos::test::Pair;
 using biyos::test::Quadratic;
@@ -89,6 +91,7 @@ constexpr Real kSlack = 64.0;
 constexpr Real kTarget = 1e-10;
 constexpr Real kNan = std::numeric_limits<Real>::quiet_NaN();
 constexpr Delta kDelta{.w = Fixed::kDelta, .c = Fixed::kDelta};
+constexpr Delta kShift{.w = 1e-4, .c = 1e-9};
 
 Quadratic convex()
 {
@@ -135,6 +138,47 @@ class Equations
     Reals scale_;
 };
 
+struct Scene
+{
+    Scene(const Lookup &lookup, Timing timing);
+
+    Quadratic problem = inconsistent();
+    Form form;
+    Blocks blocks{form};
+    Values values = form.values();
+    Reals hessian = Reals(to_size(form.hessian_pattern().entries()));
+    Iterate iterate{form.counts(), blocks.size()};
+    Iterate direction{form.counts(), blocks.size()};
+    Residuals residuals{form.counts(), blocks.size()};
+};
+
+Scene::Scene(const Lookup &lookup, Timing timing) : form(Form::build(problem, lookup, timing))
+{
+    iterate.x = {0.5};
+    form.evaluate(iterate.x, values, timing);
+    form.hessian(iterate.x, 1.0, Reals(iterate.lambda.size()), hessian, timing);
+    measure(form, blocks, values, iterate, kMu, residuals, timing);
+}
+
+void expect_shifted(const Scene &scene, Delta shift)
+{
+    const Iterate &direction = scene.direction;
+    const std::size_t n = direction.x.size();
+    ASSERT_EQ(n, 1U);
+    Equations equations(n + direction.lambda.size());
+    equations.add(0, (scene.hessian[0] + shift.w) * direction.x[0]);
+    equations.add(0, scene.residuals.dual.x[0]);
+    for (std::size_t i = 0; i < direction.lambda.size(); ++i)
+    {
+        const Real jacobian = scene.values.jacobian[i];
+        equations.add(0, -jacobian * direction.lambda[i]);
+        equations.add(n + i, jacobian * direction.x[0]);
+        equations.add(n + i, shift.c * direction.lambda[i]);
+        equations.add(n + i, scene.residuals.primal[i]);
+    }
+    equations.expect_small();
+}
+
 class KktTest : public testing::TestWithParam<std::string>
 {
   protected:
@@ -169,7 +213,7 @@ class KktTest : public testing::TestWithParam<std::string>
     Newton solved(Kkt &system, Delta delta)
     {
         system.prepare(form, blocks, *solver, timing);
-        system.assemble(iterate, values, hessian, delta, timing);
+        system.assemble(iterate, values, hessian, delta, {}, timing);
         system.factor(timing);
         return system.solve(residuals, kMu, direction, timing);
     }
@@ -177,6 +221,14 @@ class KktTest : public testing::TestWithParam<std::string>
     Augmented refined(Refining::Settings settings)
     {
         return Augmented(env->registry().make<Refining>("classic", lookup), settings);
+    }
+
+    Newton stepped(Kkt &system, Scene &scene, Delta kept)
+    {
+        system.prepare(scene.form, scene.blocks, *solver, timing);
+        system.assemble(scene.iterate, scene.values, scene.hessian, kShift, kept, timing);
+        system.factor(timing);
+        return system.solve(scene.residuals, kMu, scene.direction, timing);
     }
 
     void expect_newton() const;
@@ -326,7 +378,7 @@ TEST_P(KktTest, Newton)
 TEST_P(KktTest, Target)
 {
     kkt.prepare(form, blocks, *solver, timing);
-    kkt.assemble(iterate, values, hessian, kDelta, timing);
+    kkt.assemble(iterate, values, hessian, kDelta, {}, timing);
     kkt.factor(timing);
     kkt.solve(residuals, 1.0, direction, timing);
     kkt.solve(residuals, kMu, direction, timing);
@@ -362,6 +414,39 @@ TEST_P(KktTest, Stalled)
     EXPECT_GT(refinement.backward.worst(), kTarget);
 }
 
+TEST_P(KktTest, Inconsistent)
+{
+    Scene scene(lookup, timing);
+    const Refinement refinement = stepped(kkt, scene, {}).refinement.value();
+    EXPECT_EQ(refinement.outcome, Refinement::Outcome::Stalled);
+    EXPECT_GT(refinement.backward.worst(), kTarget);
+}
+
+TEST_P(KktTest, Kept)
+{
+    Scene scene(lookup, timing);
+    const Newton newton = stepped(kkt, scene, kShift);
+    EXPECT_EQ(newton.delta.w, kShift.w);
+    EXPECT_EQ(newton.delta.c, kShift.c);
+    const Refinement refinement = newton.refinement.value();
+    EXPECT_EQ(refinement.outcome, Refinement::Outcome::Converged);
+    EXPECT_LE(refinement.backward.worst(), kTarget);
+    expect_shifted(scene, kShift);
+}
+
+TEST_P(KktTest, Factored)
+{
+    Scene scene(lookup, timing);
+    Spy spy;
+    kkt.prepare(scene.form, scene.blocks, spy, timing);
+    kkt.assemble(scene.iterate, scene.values, scene.hessian, kShift, {}, timing);
+    kkt.factor(timing);
+    const Reals unshifted = spy.values;
+    kkt.assemble(scene.iterate, scene.values, scene.hessian, kShift, kShift, timing);
+    kkt.factor(timing);
+    EXPECT_EQ(spy.values, unshifted);
+}
+
 TEST_P(KktTest, Overflow)
 {
     residuals.primal[0] = kInfinity;
@@ -380,12 +465,12 @@ TEST_P(KktTest, Infinite)
             SCOPED_TRACE(k);
             const Reals kept = iterate.w;
             iterate.w[k] = bad;
-            EXPECT_FALSE(kkt.assemble(iterate, values, hessian, kDelta, timing));
+            EXPECT_FALSE(kkt.assemble(iterate, values, hessian, kDelta, {}, timing));
             iterate.w = kept;
         }
         const Reals kept = hessian;
         hessian[0] = bad;
-        EXPECT_FALSE(kkt.assemble(iterate, values, hessian, kDelta, timing));
+        EXPECT_FALSE(kkt.assemble(iterate, values, hessian, kDelta, {}, timing));
         hessian = kept;
     }
     EXPECT_EQ(failure([&] { kkt.solve(residuals, kMu, direction, timing); }),
@@ -416,7 +501,7 @@ TEST_P(KktTest, Analysis)
     kkt.prepare(form, blocks, *solver, timing);
     for (const Real mu : {1.0, 0.1, 0.01})
     {
-        kkt.assemble(iterate, values, hessian, kDelta, timing);
+        kkt.assemble(iterate, values, hessian, kDelta, {}, timing);
         kkt.factor(timing);
         kkt.solve(residuals, mu, direction, timing);
     }
@@ -472,7 +557,7 @@ TEST_P(KktTest, Timing)
     kkt.prepare(form, blocks, *solver, timed);
     for (int k = 0; k < 2; ++k)
     {
-        kkt.assemble(iterate, values, hessian, kDelta, timed);
+        kkt.assemble(iterate, values, hessian, kDelta, {}, timed);
         kkt.factor(timed);
         kkt.solve(residuals, kMu, direction, timed);
     }
@@ -488,7 +573,7 @@ TEST_P(KktTest, Timing)
 
 TEST_P(KktTest, Unprepared)
 {
-    EXPECT_EQ(failure([&] { kkt.assemble(iterate, values, hessian, {}, timing); }),
+    EXPECT_EQ(failure([&] { kkt.assemble(iterate, values, hessian, {}, {}, timing); }),
               "internal error: kkt: assemble before prepare");
     EXPECT_EQ(failure([&] { kkt.factor(timing); }), "internal error: kkt: factor before prepare");
     EXPECT_EQ(failure([&] { kkt.solve(residuals, kMu, direction, timing); }),
@@ -500,7 +585,7 @@ TEST_P(KktTest, Unfactored)
     kkt.prepare(form, blocks, *solver, timing);
     EXPECT_EQ(failure([&] { kkt.factor(timing); }),
               "internal error: kkt: factor before a finite assemble");
-    kkt.assemble(iterate, values, hessian, kDelta, timing);
+    kkt.assemble(iterate, values, hessian, kDelta, {}, timing);
     EXPECT_EQ(failure([&] { kkt.solve(residuals, kMu, direction, timing); }),
               "internal error: kkt: solve before factor");
 }

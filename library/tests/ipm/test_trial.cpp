@@ -202,7 +202,7 @@ class LineTest : public testing::Test
     {
         const Reals weights(scene.iterate.lambda.size(), 0.0);
         form.hessian(scene.iterate.x, 1.0, weights, hessian, timing);
-        kkt.assemble(scene.iterate, scene.values, hessian, Fixed().first(kMu), timing);
+        kkt.assemble(scene.iterate, scene.values, hessian, Fixed().first(kMu), {}, timing);
         kkt.factor(timing);
     }
 
