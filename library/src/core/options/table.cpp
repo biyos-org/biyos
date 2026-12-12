@@ -374,7 +374,9 @@ constexpr std::array kTable{
         .name = "ipm_start",
         .scope = Scope::Model,
         .rule = StringRule{.default_value = "push"},
-        .doc = "The starting point of an interior point method: push.",
+        .doc = "The starting point of an interior point method: push or lsq. Both push the point "
+               "inside its bounds. Under lsq, the row multipliers start at their least-squares "
+               "estimate, or at zero when that estimate fails or is too large.",
         .versions = {.since = {0, 1, 0}},
     },
     OptionSpec{

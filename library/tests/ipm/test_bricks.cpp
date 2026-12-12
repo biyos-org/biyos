@@ -101,6 +101,7 @@ TEST_F(BrickTest, Barrier)
 TEST_F(BrickTest, Start)
 {
     EXPECT_NE(env.registry().make<Start>("push", lookup), nullptr);
+    EXPECT_NE(env.registry().make<Start>("lsq", lookup), nullptr);
 }
 
 TEST_F(BrickTest, Step)

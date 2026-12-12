@@ -21,6 +21,7 @@
 #include "ipm/restore/feasibility.hpp"
 #include "ipm/restore/restore.hpp"
 #include "ipm/restore/unrestored.hpp"
+#include "ipm/start/lsq.hpp"
 #include "ipm/start/push.hpp"
 #include "ipm/start/start.hpp"
 #include "ipm/step/boundary.hpp"
@@ -123,6 +124,11 @@ std::unique_ptr<Start> make_push(const Lookup &)
     return std::make_unique<Push>();
 }
 
+std::unique_ptr<Start> make_lsq(const Lookup &)
+{
+    return std::make_unique<LeastSquares>();
+}
+
 std::unique_ptr<Step> make_boundary(const Lookup &)
 {
     return std::make_unique<Boundary>();
@@ -157,6 +163,7 @@ void add_bricks(Registry &registry)
     registry.add<Barrier>("quality", {}, make_quality);
     registry.add<Barrier>("centrality", {}, make_centrality);
     registry.add<Start>("push", {}, make_push);
+    registry.add<Start>("lsq", {}, make_lsq);
     registry.add<Step>("boundary", {}, make_boundary);
 }
 
