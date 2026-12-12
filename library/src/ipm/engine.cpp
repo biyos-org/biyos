@@ -235,38 +235,61 @@ bool Engine::advanced()
         fail("the Hessian is not finite");
         return false;
     }
-    const Factoring factoring = factored(*hessian);
+    progress_.factors = 0;
+    const Factoring factoring = factored(*hessian, roles_.correction->first(progress_.mu));
     if (factoring == Factoring::Failed)
     {
         return false;
     }
-    return factoring == Factoring::Done ? searched()
+    return factoring == Factoring::Done ? searched(*hessian)
                                         : restored("the KKT matrix has the wrong inertia");
 }
 
-bool Engine::searched()
+bool Engine::searched(std::span<const Real> hessian)
 {
     probe_.clear();
     target();
-    direction_ = probe_.direction(progress_.mu);
-    if (!all_finite(direction_))
+    if (!directed())
     {
-        fail("the Newton direction is not finite");
         return false;
     }
-    if (take_step())
+    if (take_step() || (strengthened(hessian) && take_step()))
     {
         follow(roles_.barrier->accepted(progress_.mu));
         return true;
     }
-    return restored("the line search found no acceptable step");
+    return !trouble_ && restored("the line search found no acceptable step");
 }
 
-Engine::Factoring Engine::factored(std::span<const Real> hessian)
+bool Engine::directed()
+{
+    direction_ = probe_.direction(progress_.mu);
+    if (all_finite(direction_))
+    {
+        return true;
+    }
+    fail("the Newton direction is not finite");
+    return false;
+}
+
+bool Engine::strengthened(std::span<const Real> hessian)
+{
+    if (measures_.feasibility.verdict != stopping::Verdict::Passed)
+    {
+        return false;
+    }
+    const std::optional<Delta> delta = roles_.correction->stronger(progress_.mu);
+    if (!delta || factored(hessian, *delta) != Factoring::Done)
+    {
+        return false;
+    }
+    probe_.clear();
+    return directed();
+}
+
+Engine::Factoring Engine::factored(std::span<const Real> hessian, Delta delta)
 {
     const linalg::Inertia expected = roles_.kkt->expected();
-    progress_.factors = 0;
-    Delta delta = roles_.correction->first(progress_.mu);
     bool singular = false;
     while (roles_.kkt->assemble(iterate_,
                                 values_,

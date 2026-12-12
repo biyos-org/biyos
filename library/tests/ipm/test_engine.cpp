@@ -506,6 +506,7 @@ struct Watch
     Index probes = 0;
     bool corrections = false;
     Real backward = 0.0;
+    Reals slopes = {};
 };
 
 class Shifting final : public Barrier
@@ -532,11 +533,15 @@ class Retry final : public Correction
   public:
     static constexpr Real kShift = 3.0;
 
+    explicit Retry(std::optional<Delta> stronger) : stronger_(stronger) {}
+
     Delta first(Real) noexcept override { return {}; }
     std::optional<Delta> retry(const Report &, const Inertia &, Real) noexcept override;
+    std::optional<Delta> stronger(Real) noexcept override { return stronger_; }
     Delta retained(Delta) const noexcept override { return {}; }
 
   private:
+    std::optional<Delta> stronger_;
     bool retried_ = false;
 };
 
@@ -558,6 +563,7 @@ class Infinite final : public Correction
     {
         return std::nullopt;
     }
+    std::optional<Delta> stronger(Real) noexcept override { return std::nullopt; }
     Delta retained(Delta) const noexcept override { return {}; }
 };
 
@@ -661,6 +667,28 @@ class Refused final : public Globalization
     void do_reset() noexcept override {}
 };
 
+class Hesitant final : public Globalization
+{
+  public:
+    explicit Hesitant(Watch &watch) : watch_(watch) {}
+
+  private:
+    void do_prepare(const Setup &) override {}
+    std::optional<Accepted> do_accept(Trial &trial, Lengths lengths, Real) override
+    {
+        watch_.slopes.push_back(trial.slope().objective);
+        if (!std::exchange(refused_, true))
+        {
+            return std::nullopt;
+        }
+        return Accepted{.lengths = lengths};
+    }
+    void do_reset() noexcept override {}
+
+    Watch &watch_;
+    bool refused_ = false;
+};
+
 class Watched final : public Globalization
 {
   public:
@@ -762,7 +790,12 @@ Factory<Globalization> watched(Watch &watch)
 
 std::unique_ptr<Correction> make_retry(const Lookup &)
 {
-    return std::make_unique<Retry>();
+    return std::make_unique<Retry>(std::nullopt);
+}
+
+std::unique_ptr<Correction> make_overflow(const Lookup &)
+{
+    return std::make_unique<Retry>(Delta{.w = kInfinity, .c = 0.0});
 }
 
 std::unique_ptr<Correction> make_infinite(const Lookup &)
@@ -780,6 +813,11 @@ std::unique_ptr<Globalization> make_refused(const Lookup &)
     return std::make_unique<Refused>();
 }
 
+Factory<Globalization> hesitant(Watch &watch)
+{
+    return [&watch](const Lookup &) { return std::make_unique<Hesitant>(watch); };
+}
+
 std::unique_ptr<Refining> make_poisoned(const Lookup &)
 {
     return std::make_unique<Poisoned>();
@@ -794,8 +832,10 @@ void add_fakes(Registry &registry, Traces &traces, Watch &watch)
     registry.add<Globalization>("watched", {}, watched(watch));
     registry.add<Correction>("retry", {}, make_retry);
     registry.add<Correction>("infinite", {}, make_infinite);
+    registry.add<Correction>("overflow", {}, make_overflow);
     registry.add<Globalization>("counted", {}, make_counted);
     registry.add<Globalization>("refused", {}, make_refused);
+    registry.add<Globalization>("hesitant", {}, hesitant(watch));
     registry.add<Refining>("poisoned", {}, make_poisoned);
     registry.add<Refining>("measured", {}, measured(watch));
 }
@@ -1174,6 +1214,51 @@ TEST_F(EngineTest, Search)
     const Outcome outcome = solve(problem, {0.5, 0.5});
     expect_numeric(outcome);
     EXPECT_EQ(outcome.iterations, 0);
+    ASSERT_EQ(warnings.size(), 1U);
+    EXPECT_EQ(warnings[0].text, "the line search found no acceptable step");
+}
+
+TEST_F(EngineTest, Strengthened)
+{
+    options.set_string(Option::IpmGlobalize, "hesitant");
+    options.set_int(Option::IterationLimit, 1);
+    Quadratic problem = boxed();
+    const Outcome outcome = solve(problem, {0.5, 0.5});
+    EXPECT_EQ(outcome.report.status, TerminationStatus::IterationLimit);
+    EXPECT_TRUE(warnings.empty());
+    ASSERT_EQ(iterations.size(), 2U);
+    EXPECT_EQ(field(iterations[1], "delta"), text_of(Inertial::kStart));
+    EXPECT_EQ(field(iterations[1], "factors"), "2");
+    ASSERT_EQ(watch.slopes.size(), 2U);
+    EXPECT_NE(bits_of(watch.slopes[0]), bits_of(watch.slopes[1]));
+}
+
+TEST_F(EngineTest, Restored)
+{
+    options.set_string(Option::IpmGlobalize, "hesitant");
+    options.set_int(Option::IterationLimit, 1);
+    Quadratic problem = equality();
+    const Outcome outcome = solve(problem, {0.0, 0.0});
+    EXPECT_EQ(outcome.report.status, TerminationStatus::IterationLimit);
+    EXPECT_EQ(watch.slopes.size(), 1U);
+}
+
+TEST_F(EngineTest, Overflowed)
+{
+    options.set_string(Option::IpmGlobalize, "hesitant");
+    options.set_string(Option::IpmCorrect, "overflow");
+    Quadratic problem = boxed();
+    expect_numeric(solve(problem, {0.5, 0.5}));
+    ASSERT_EQ(warnings.size(), 1U);
+    EXPECT_EQ(warnings[0].text, "the KKT matrix is not finite");
+}
+
+TEST_F(EngineTest, Unstrengthened)
+{
+    options.set_string(Option::IpmGlobalize, "hesitant");
+    options.set_string(Option::IpmCorrect, "retry");
+    Quadratic problem = boxed();
+    expect_numeric(solve(problem, {0.5, 0.5}));
     ASSERT_EQ(warnings.size(), 1U);
     EXPECT_EQ(warnings[0].text, "the line search found no acceptable step");
 }

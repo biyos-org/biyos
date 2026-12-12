@@ -112,8 +112,10 @@ class Engine
     void check();
     stopping::Measures measured(const stopping::Record &record) const;
     bool advanced();
-    Factoring factored(std::span<const Real> hessian);
-    bool searched();
+    Factoring factored(std::span<const Real> hessian, Delta delta);
+    bool searched(std::span<const Real> hessian);
+    bool directed();
+    bool strengthened(std::span<const Real> hessian);
     void accept(bool singular, Delta delta);
     void note_exact();
     void note_shift(bool singular, Delta delta);

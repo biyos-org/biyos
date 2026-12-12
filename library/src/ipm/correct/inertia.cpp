@@ -34,8 +34,17 @@ std::optional<Delta> Inertial::retry(const linalg::Report &report,
                                      const linalg::Inertia &,
                                      Real mu) noexcept
 {
+    return raised(singular(report), mu);
+}
+
+std::optional<Delta> Inertial::stronger(Real mu) noexcept
+{
+    return raised(false, mu);
+}
+
+std::optional<Delta> Inertial::raised(bool has_zeros, Real mu) noexcept
+{
     const bool shifted = trial_ && trial_->c > 0.0;
-    const bool has_zeros = singular(report);
     const Real c = shifted || has_zeros ? shift(mu) : 0.0;
     trial_ = Delta{.w = has_zeros && !shifted ? kept() : next(), .c = c};
     if (trial_->w > kCeiling)

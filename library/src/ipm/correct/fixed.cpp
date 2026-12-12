@@ -16,7 +16,12 @@ Delta Fixed::first(Real) noexcept
     return trial_;
 }
 
-std::optional<Delta> Fixed::retry(const linalg::Report &, const linalg::Inertia &, Real) noexcept
+std::optional<Delta> Fixed::retry(const linalg::Report &, const linalg::Inertia &, Real mu) noexcept
+{
+    return stronger(mu);
+}
+
+std::optional<Delta> Fixed::stronger(Real) noexcept
 {
     trial_.w *= kGrowth;
     if (!definite_ || trial_.w > kCeiling)
