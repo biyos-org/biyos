@@ -98,6 +98,23 @@ Model exponential()
     return model;
 }
 
+Model double_well()
+{
+    Model model;
+    model.add_variables(std::array{continuous(-kInfinity, kInfinity)});
+    model.add_functions(std::array{0.0},
+                        std::array<Offset, 2>{0, 1},
+                        {{.variable = 0, .coefficient = 0.5}});
+    model.add_quadratic_terms(std::array<Index, 1>{0},
+                              std::array<Offset, 2>{0, 1},
+                              {{.row = 0, .column = 0, .coefficient = -2.0}});
+    const std::array x{model.add_variable_node(0)};
+    const std::array power{model.add_node(BIYOS_OP_CPOW, x, std::array{4.0})};
+    model.attach_expressions(std::array<Index, 1>{0}, power);
+    add_objective(model, 0, ObjectiveSense::Minimize);
+    return model;
+}
+
 Model upper_bound()
 {
     Model model;

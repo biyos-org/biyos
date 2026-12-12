@@ -124,6 +124,7 @@ class Elastic final : public Problem
     Shape shape() const override;
     Bounds variable_bounds() const override;
     Bounds row_bounds() const override;
+    MultiplierStarts multiplier_starts() const override;
     const linalg::Columns &jacobian_pattern() const override;
     const linalg::Pattern &hessian_pattern() const override;
 
@@ -176,6 +177,11 @@ Bounds Elastic::row_bounds() const
 {
     const Records &rows = form_.original().rows;
     return {rows.box.lower, rows.box.upper, rows.own};
+}
+
+MultiplierStarts Elastic::multiplier_starts() const
+{
+    return {};
 }
 
 const linalg::Columns &Elastic::jacobian_pattern() const

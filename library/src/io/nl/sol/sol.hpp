@@ -22,6 +22,8 @@ struct Solution
     std::span<const Real> rows;
 };
 
+Real dual_sign(const Model &model) noexcept;
+
 class Sol
 {
   public:

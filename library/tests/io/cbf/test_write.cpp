@@ -6,6 +6,7 @@
 #include "sample.hpp"
 
 #include "core/env/env.hpp"
+#include "core/events/event.hpp"
 #include "core/numbers.hpp"
 #include "core/options/settings.hpp"
 #include "io/files.hpp"
@@ -23,11 +24,15 @@ using biyos::ConeKind;
 using biyos::Constraint;
 using biyos::difference;
 using biyos::Env;
+using biyos::Event;
+using biyos::EventKind;
+using biyos::EventLevel;
 using biyos::Family;
 using biyos::FileFormat;
 using biyos::Index;
 using biyos::Model;
 using biyos::ObjectiveSense;
+using biyos::Real;
 using biyos::Settings;
 using biyos::Variable;
 using biyos::VariableKind;
@@ -223,6 +228,23 @@ TEST(CbfTest, Reports)
         "file 't.cbf': CBF leaves out function 5, which no record uses",
     };
     EXPECT_EQ(cbf_reports(model), wanted);
+}
+
+TEST(CbfTest, MultiplierStarts)
+{
+    const std::string path = testing::TempDir() + "biyos_started.cbf";
+    Model model = built(bounded());
+    const Index constraint = 0;
+    const Real multiplier = -1.5;
+    model.set_multiplier_starts(Family::Constraint,
+                                std::span(&constraint, 1),
+                                std::span(&multiplier, 1));
+    Env env;
+    std::vector<std::string> heard;
+    const auto record = [&heard](const Event &event) { heard.push_back(event.text); };
+    env.events().add_hook(EventKind::Message, EventLevel::Warning, record);
+    write_file(env.stream(), model, Settings(), path, FileFormat::Cbf);
+    EXPECT_EQ(heard, std::vector{"file '" + path + "': CBF leaves out the multiplier starts"});
 }
 
 TEST(CbfTest, File)

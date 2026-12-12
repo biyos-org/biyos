@@ -49,6 +49,14 @@ void print_native(const Model &model, std::ostream &output)
     {
         native::print_tolerances(model, output, family);
     }
+    for (const Family family : kFamilies)
+    {
+        native::print_starts(model, output, family);
+    }
+    for (const Family family : kFamilies)
+    {
+        native::print_multiplier_starts(model, output, family);
+    }
     output << native::word_of(native::Part::End) << '\n';
 }
 

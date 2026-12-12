@@ -40,6 +40,7 @@ struct Original
 {
     Records variables;
     Records rows;
+    std::vector<Real> multipliers;
 };
 
 struct Relaxed

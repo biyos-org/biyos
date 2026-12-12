@@ -129,6 +129,16 @@ TEST_F(StartTest, Complete)
     EXPECT_EQ(iterate.w, Reals(iterate.w.size(), 1.0));
 }
 
+TEST_F(StartTest, Multipliers)
+{
+    problem.set_multipliers({1.5, -2.5, 4.0});
+    const Form given = Form::build(problem, Lookup(options), timing);
+    values.rows = {1.0, -6.0, 4.0};
+    iterate.lambda.assign(iterate.lambda.size(), 3.0);
+    push.complete(given, values, iterate, timing);
+    EXPECT_EQ(iterate.lambda, (Reals{1.5, -2.5, 4.0}));
+}
+
 TEST_F(StartTest, Timing)
 {
     TimingTree calls;

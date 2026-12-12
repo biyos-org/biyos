@@ -1239,6 +1239,92 @@ class Model(Held):
         rows = picked(self, Variables, "var", var)
         self._call(*self._chosen("BIYOS_delvartol", Variables, rows))
 
+    @overload
+    def setvarstart(self, var: One[Variable], start: Real | None) -> None: ...
+
+    @overload
+    def setvarstart(
+        self,
+        var: Many[Variable, Variables],
+        start: Real | Sequence[Real] | None,
+    ) -> None: ...
+
+    def setvarstart(
+        self,
+        var: Selection[Variable, Variables],
+        start: Real | Sequence[Real] | None,
+    ) -> None:
+        """Set the starts of variables.
+
+        A start is any finite value. A variable may appear more than once;
+        its entries apply in order.
+
+        Parameters
+        ----------
+        var
+            The variables. With one index or view, ``start`` is a scalar.
+            With several, a scalar applies to each.
+        start
+            The new start of each; ``None`` changes nothing.
+
+        See Also
+        --------
+        BIYOS_setvarstartsp
+        BIYOS_setvarstartrg
+        """
+        one, n, chosen = self._selected("BIYOS_setvarstart", Variables, var)
+        self._call(*chosen, doubles("start", start, n, one))
+
+    @overload
+    def getvarstart(self, var: One[Variable]) -> Real | None: ...
+
+    @overload
+    def getvarstart(
+        self, var: Many[Variable, Variables]
+    ) -> list[Real | None]: ...
+
+    def getvarstart(
+        self, var: Selection[Variable, Variables]
+    ) -> Real | None | list[Real | None]:
+        """Read the starts of variables.
+
+        Parameters
+        ----------
+        var
+            The variables, in any order, any of them more than once. With one
+            index or view, the result is a scalar.
+
+        Returns
+        -------
+        start
+            The start of each, None where it holds none.
+
+        See Also
+        --------
+        BIYOS_getvarstartsp
+        BIYOS_getvarstartrg
+        """
+        (start,) = self._getlist("BIYOS_getvarstart", Variables, var, c_real)
+        found: Real | None | list[Real | None] = _each(_or_none, start)
+        return found
+
+    def delvarstart(self, var: Selection[Variable, Variables]) -> None:
+        """Remove the starts of variables.
+
+        Parameters
+        ----------
+        var
+            The variables that lose their starts.
+            An index or a view stands for one variable.
+
+        See Also
+        --------
+        BIYOS_delvarstartsp
+        BIYOS_delvarstartrg
+        """
+        rows = picked(self, Variables, "var", var)
+        self._call(*self._chosen("BIYOS_delvarstart", Variables, rows))
+
     def getnvar(self) -> Index:
         """Return the number of variables.
 
@@ -1438,10 +1524,10 @@ class Model(Held):
 
         The variables left keep their order and are numbered from 0 again, and
         each term, set, indicator, node and callback refers to them by their
-        new indices. A deleted variable's kind, bounds, tolerances, name and
-        terms go with it, and a function left with no term keeps its constant.
-        Once any variable is deleted, the model refuses every block and view
-        it gave before.
+        new indices. A deleted variable's kind, bounds, tolerances, start, name
+        and terms go with it, and a function left with no term keeps its
+        constant. Once any variable is deleted, the model refuses every block
+        and view it gave before.
 
         Parameters
         ----------
@@ -3080,6 +3166,97 @@ class Model(Held):
         rows = picked(self, Constraints, "con", con)
         self._call(*self._chosen("BIYOS_delcontol", Constraints, rows))
 
+    @overload
+    def setconmulstart(
+        self, con: One[Constraint], mulstart: Real | None
+    ) -> None: ...
+
+    @overload
+    def setconmulstart(
+        self,
+        con: Many[Constraint, Constraints],
+        mulstart: Real | Sequence[Real] | None,
+    ) -> None: ...
+
+    def setconmulstart(
+        self,
+        con: Selection[Constraint, Constraints],
+        mulstart: Real | Sequence[Real] | None,
+    ) -> None:
+        """Set the multiplier starts of constraints.
+
+        A multiplier start is signed as the multipliers of a result, any
+        finite value. A constraint may appear more than once; its entries
+        apply in order.
+
+        Parameters
+        ----------
+        con
+            The constraints. With one index or view, ``mulstart`` is a scalar.
+            With several, a scalar applies to each.
+        mulstart
+            The new multiplier start of each; ``None`` changes nothing.
+
+        See Also
+        --------
+        BIYOS_setconmulstartsp
+        BIYOS_setconmulstartrg
+        """
+        setter = "BIYOS_setconmulstart"
+        one, n, chosen = self._selected(setter, Constraints, con)
+        self._call(*chosen, doubles("mulstart", mulstart, n, one))
+
+    @overload
+    def getconmulstart(self, con: One[Constraint]) -> Real | None: ...
+
+    @overload
+    def getconmulstart(
+        self, con: Many[Constraint, Constraints]
+    ) -> list[Real | None]: ...
+
+    def getconmulstart(
+        self, con: Selection[Constraint, Constraints]
+    ) -> Real | None | list[Real | None]:
+        """Read the multiplier starts of constraints.
+
+        Parameters
+        ----------
+        con
+            The constraints, in any order, any of them more than once. With one
+            index or view, the result is a scalar.
+
+        Returns
+        -------
+        mulstart
+            The multiplier start of each, None where it holds none.
+
+        See Also
+        --------
+        BIYOS_getconmulstartsp
+        BIYOS_getconmulstartrg
+        """
+        getter = "BIYOS_getconmulstart"
+        (mulstart,) = self._getlist(getter, Constraints, con, c_real)
+        found: Real | None | list[Real | None] = _each(_or_none, mulstart)
+        return found
+
+    def delconmulstart(self, con: Selection[Constraint, Constraints]) -> None:
+        """Remove the multiplier starts of constraints.
+
+        Parameters
+        ----------
+        con
+            The constraints that lose their multiplier starts.
+            An index or a view stands for one constraint.
+
+        See Also
+        --------
+        BIYOS_delconmulstartsp
+        BIYOS_delconmulstartrg
+        """
+        rows = picked(self, Constraints, "con", con)
+        self._call(*self._chosen("BIYOS_delconmulstart", Constraints, rows))
+
     def getncon(self) -> Index:
         """Return the number of constraints.
 
@@ -3241,9 +3418,9 @@ class Model(Held):
         """Delete constraints.
 
         The constraints left keep their order and are numbered from 0 again. A
-        deleted constraint's tolerances and name go with it, and its function
-        stays. Once any constraint is deleted, the model refuses every block
-        and view it gave before.
+        deleted constraint's tolerances, start and name go with it, and its
+        function stays. Once any constraint is deleted, the model refuses
+        every block and view it gave before.
 
         Parameters
         ----------

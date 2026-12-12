@@ -9,6 +9,7 @@
 #include "io/nl/reader/complements.hpp"
 #include "io/nl/reader/expressions.hpp"
 #include "io/nl/reader/suffixes.hpp"
+#include "io/nl/sol/sol.hpp"
 #include "io/nl/source/bounds.hpp"
 #include "io/nl/source/source.hpp"
 #include "io/utils/records.hpp"
@@ -16,6 +17,7 @@
 #include "model/model.hpp"
 
 #include <algorithm>
+#include <cstddef>
 #include <istream>
 #include <memory>
 #include <numeric>
@@ -32,6 +34,8 @@ namespace biyos::nl
 namespace
 {
 
+constexpr Index kNoConstraint = -1;
+
 bool same_variable(const LinearTerm &a, const LinearTerm &b) noexcept
 {
     return a.variable == b.variable;
@@ -45,6 +49,27 @@ ObjectiveSense sense_of(Source &source)
         source.bad("objective sense " + quote(source.last_field()) + " is unknown");
     }
     return code == 0 ? ObjectiveSense::Minimize : ObjectiveSense::Maximize;
+}
+
+struct Guesses
+{
+    std::vector<Index> indices;
+    std::vector<Real> values;
+};
+
+std::vector<Index> constraints_at(std::span<const std::optional<Bounds>> ranges)
+{
+    std::vector<Index> constraints(ranges.size(), kNoConstraint);
+    Index next = 0;
+    for (std::size_t k = 0; k < ranges.size(); ++k)
+    {
+        if (ranges[k])
+        {
+            constraints[k] = next;
+            ++next;
+        }
+    }
+    return constraints;
 }
 
 class NlReader
@@ -66,10 +91,11 @@ class NlReader
     void read_bounds();
     void read_columns();
     void read_linear(Index size, Index offset, std::string_view noun);
-    void skip_guesses(Index size, std::string_view noun, std::string_view notice);
+    void read_guesses(Index size, std::string_view noun, Guesses &guesses);
     std::vector<LinearTerm> read_terms(Index n);
     Bounds read_bound();
     void finish();
+    void add_starts();
     std::vector<Constraint> constraints_of(Index first) const;
     NlFile file_of() const;
     void check_bodies(Index first, Index n, std::string_view noun);
@@ -86,6 +112,8 @@ class NlReader
     std::vector<std::optional<Bounds>> ranges_;
     std::vector<Pairing> pairings_;
     std::vector<ObjectiveSense> senses_;
+    Guesses primal_;
+    Guesses dual_;
     std::string seen_;
 };
 
@@ -138,10 +166,10 @@ void NlReader::segment()
         read_objective();
         return;
     case 'd':
-        skip_guesses(header_.constraints, "constraint", "dual guesses are skipped");
+        read_guesses(header_.constraints, "constraint", dual_);
         return;
     case 'x':
-        skip_guesses(header_.variables, "variable", "starting point is skipped");
+        read_guesses(header_.variables, "variable", primal_);
         return;
     case 'r':
         once('r');
@@ -306,18 +334,17 @@ void NlReader::read_linear(Index size, Index offset, std::string_view noun)
     bodies_.set_terms(function, std::move(terms));
 }
 
-void NlReader::skip_guesses(Index size, std::string_view noun, std::string_view notice)
+void NlReader::read_guesses(Index size, std::string_view noun, Guesses &guesses)
 {
     once(source_.key());
-    source_.inform(stream_, "the file's " + std::string(notice));
     source_.expect(1);
     const Index n = source_.count();
     for (Index k = 0; k < n; ++k)
     {
         source_.line("a list of values");
         source_.expect(2);
-        source_.index(size, noun);
-        source_.real();
+        guesses.indices.push_back(source_.index(size, noun));
+        guesses.values.push_back(source_.real());
     }
 }
 
@@ -370,6 +397,26 @@ void NlReader::finish()
     checked(source_, [&] { model_.add_objectives(objectives); });
     add_complements(source_, model_, first, pairings_);
     suffixes_.add_to(model_);
+    add_starts();
+}
+
+void NlReader::add_starts()
+{
+    checked(source_, [&] { model_.set_starts(Family::Variable, primal_.indices, primal_.values); });
+    const std::vector<Index> constraints = constraints_at(ranges_);
+    const Real sign = dual_sign(model_);
+    Guesses duals;
+    for (std::size_t k = 0; k < dual_.indices.size(); ++k)
+    {
+        const Index constraint = constraints[to_size(dual_.indices[k])];
+        if (constraint != kNoConstraint)
+        {
+            duals.indices.push_back(constraint);
+            duals.values.push_back(sign * dual_.values[k]);
+        }
+    }
+    checked(source_,
+            [&] { model_.set_multiplier_starts(Family::Constraint, duals.indices, duals.values); });
 }
 
 std::vector<Constraint> NlReader::constraints_of(Index first) const

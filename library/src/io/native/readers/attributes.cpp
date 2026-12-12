@@ -42,6 +42,19 @@ Index index_after(Record &record, const std::vector<Index> &indices)
     return index;
 }
 
+Side starts_in(Body &body)
+{
+    Side starts;
+    while (body.next())
+    {
+        Record record = body.record();
+        const Index index = index_after(record, starts.indices);
+        starts.add(index, record.real());
+        record.end();
+    }
+    return starts;
+}
+
 }
 
 void read_names(Body &body, Model &model, Family family)
@@ -80,6 +93,18 @@ void read_tolerances(Body &body, Model &model, Family family)
     }
     model.set_tolerances(family, absolutes.indices, absolutes.values, {});
     model.set_tolerances(family, relatives.indices, {}, relatives.values);
+}
+
+void read_starts(Body &body, Model &model, Family family)
+{
+    const Side starts = starts_in(body);
+    model.set_starts(family, starts.indices, starts.values);
+}
+
+void read_multiplier_starts(Body &body, Model &model, Family family)
+{
+    const Side starts = starts_in(body);
+    model.set_multiplier_starts(family, starts.indices, starts.values);
 }
 
 }

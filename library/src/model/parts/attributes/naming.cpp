@@ -6,7 +6,6 @@
 #include "model/parts/attributes/names.hpp"
 #include "model/utils/checks.hpp"
 
-#include <cstddef>
 #include <cstdint>
 #include <span>
 #include <string>
@@ -17,11 +16,6 @@ namespace biyos
 
 namespace
 {
-
-std::size_t slot(Family family) noexcept
-{
-    return static_cast<std::size_t>(family);
-}
 
 [[noreturn]] void unresolved(Family family, std::string_view name, std::int64_t n)
 {

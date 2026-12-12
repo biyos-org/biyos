@@ -36,6 +36,9 @@ struct Cache
     bool valid = false;
 };
 
+std::vector<Real> starts_of(const Model &model, Family family);
+std::vector<Real> multiplier_starts_of(const Model &model, Family family);
+
 class Problem final : public ipm::Problem
 {
   public:
@@ -46,6 +49,7 @@ class Problem final : public ipm::Problem
     ipm::Shape shape() const override;
     ipm::Bounds variable_bounds() const override;
     ipm::Bounds row_bounds() const override;
+    ipm::MultiplierStarts multiplier_starts() const override;
     const linalg::Columns &jacobian_pattern() const override;
     const linalg::Pattern &hessian_pattern() const override;
 
@@ -71,6 +75,7 @@ class Problem final : public ipm::Problem
     std::vector<Index> functions_;
     Records variables_;
     Records rows_;
+    std::vector<Real> multipliers_;
     Mapped<linalg::Columns> jacobian_;
     Mapped<linalg::Pattern> hessian_;
     Cache values_;

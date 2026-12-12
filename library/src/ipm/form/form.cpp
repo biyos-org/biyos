@@ -40,6 +40,14 @@ void check_bounds(const Bounds &bounds, Index count, std::string_view family)
     }
 }
 
+void check_multipliers(std::span<const Real> starts, Index count)
+{
+    if (!starts.empty() && starts.size() != to_size(count))
+    {
+        refuse("row multiplier starts do not match the count " + text_of(count));
+    }
+}
+
 void check(const Problem &problem)
 {
     const Shape shape = problem.shape();
@@ -49,6 +57,7 @@ void check(const Problem &problem)
     }
     check_bounds(problem.variable_bounds(), shape.variables, "variable");
     check_bounds(problem.row_bounds(), shape.rows, "row");
+    check_multipliers(problem.multiplier_starts().rows, shape.rows);
     const linalg::Columns &jacobian = problem.jacobian_pattern();
     if (jacobian.height() != shape.rows || jacobian.width() != shape.variables)
     {
@@ -65,6 +74,14 @@ Records records_of(const Bounds &bounds)
     return {.box = {.lower = {bounds.lower.begin(), bounds.lower.end()},
                     .upper = {bounds.upper.begin(), bounds.upper.end()}},
             .own = {bounds.own.begin(), bounds.own.end()}};
+}
+
+std::vector<Real> multipliers_of(const Problem &problem)
+{
+    const std::span<const Real> starts = problem.multiplier_starts().rows;
+    std::vector<Real> multipliers(starts.begin(), starts.end());
+    multipliers.resize(to_size(problem.shape().rows), 0.0);
+    return multipliers;
 }
 
 Real relaxed(Real bound, Real shift) noexcept
@@ -132,7 +149,8 @@ Form Form::build(Problem &problem, const Lookup &lookup, Timing timing)
 
 Form::Form(Problem &problem, const Lookup &lookup)
     : problem_(problem), original_{.variables = records_of(problem.variable_bounds()),
-                                   .rows = records_of(problem.row_bounds())},
+                                   .rows = records_of(problem.row_bounds()),
+                                   .multipliers = multipliers_of(problem)},
       layout_(layout_of(problem)), relaxed_(relaxed_of(original_, layout_, lookup)),
       finite_{.x = indices_of(relaxed_.x), .s = indices_of(relaxed_.s)},
       jacobian_(reduce_jacobian(problem.jacobian_pattern(), layout_.variables)),

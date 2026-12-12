@@ -171,6 +171,7 @@ biyos_add_test(test_model
     model/parts/records/test_indicators.cpp
     model/parts/records/test_objectives.cpp
     model/parts/records/test_special_ordered_sets.cpp
+    model/parts/records/test_start.cpp
     model/parts/records/test_variables.cpp
     model/parts/test_nl_file.cpp
     model/parts/test_tolerances.cpp
@@ -366,6 +367,7 @@ biyos_add_test(test_capi
     capi/model/test_model.cpp
     capi/model/test_names.cpp
     capi/model/test_rebuild.cpp
+    capi/model/test_start.cpp
     capi/nonlinear/test_callbacks.cpp
     capi/nonlinear/test_expressions.cpp
     capi/nonlinear/test_lists.cpp

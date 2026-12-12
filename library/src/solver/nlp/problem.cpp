@@ -16,6 +16,7 @@
 #include "model/parts/attributes/records.hpp"
 
 #include <algorithm>
+#include <cmath>
 #include <cstddef>
 #include <numeric>
 #include <optional>
@@ -173,12 +174,33 @@ Cache cache_of(std::size_t variables, std::size_t outputs)
     return {.x = std::vector<Real>(variables), .out = std::vector<Real>(outputs), .valid = false};
 }
 
+std::vector<Real> resolved(const Model &model, Family family, StartOf start_of)
+{
+    std::vector<Real> starts;
+    for (Index k = 0; k < model.n_of(family); ++k)
+    {
+        const Real start = (model.*start_of)(family, k);
+        starts.push_back(std::isnan(start) ? 0.0 : start);
+    }
+    return starts;
+}
+
+}
+
+std::vector<Real> starts_of(const Model &model, Family family)
+{
+    return resolved(model, family, &Model::start_of);
+}
+
+std::vector<Real> multiplier_starts_of(const Model &model, Family family)
+{
+    return resolved(model, family, &Model::multiplier_start_of);
 }
 
 Problem::Problem(const Model &model, Evaluation &evaluation, const Lookup &lookup)
     : evaluation_(evaluation), lookup_(lookup), objective_(objective_of(model)),
       sense_(sense_of(model)), functions_(functions_of(model)), variables_(variables_of(model)),
-      rows_(rows_of(model)),
+      rows_(rows_of(model)), multipliers_(multiplier_starts_of(model, Family::Constraint)),
       jacobian_(jacobian_of(evaluation.jacobian_pattern(), functions_, model.n_variables())),
       hessian_(hessian_of(evaluation.hessian_pattern(), model.n_variables())),
       values_(cache_of(to_size(model.n_variables()), to_size(model.n_functions()))),
@@ -206,6 +228,11 @@ ipm::Bounds Problem::variable_bounds() const
 ipm::Bounds Problem::row_bounds() const
 {
     return {.lower = rows_.lower, .upper = rows_.upper, .own = rows_.own};
+}
+
+ipm::MultiplierStarts Problem::multiplier_starts() const
+{
+    return {.rows = multipliers_};
 }
 
 const linalg::Columns &Problem::jacobian_pattern() const

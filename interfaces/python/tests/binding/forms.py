@@ -151,6 +151,9 @@ def variables(mdl: Model) -> None:
     mdl.setvarknd(flat, [kind, kind])
     mdl.setvartol(one, real, real)
     mdl.setvartol(flat, reals, None)
+    mdl.setvarstart(one, real)
+    mdl.setvarstart(flat, reals)
+    mdl.setvarstart(flat, real)
     mdl.setvarname(one, name)
     mdl.setvarname(flat, names)
     mdl.setvarname(flat, name)
@@ -160,6 +163,8 @@ def variables(mdl: Model) -> None:
     assert_type(mdl.getvarknd(flat), list[VariableKind])
     assert_type(mdl.getvartol(one), Tolerance)
     assert_type(mdl.getvartol(flat), Tolerances)
+    assert_type(mdl.getvarstart(one), float | None)
+    assert_type(mdl.getvarstart(flat), list[float | None])
     assert_type(mdl.getvar(one), tuple[VariableKind, float, float])
     assert_type(
         mdl.getvar(flat), tuple[list[VariableKind], list[float], list[float]]
@@ -173,6 +178,7 @@ def variables(mdl: Model) -> None:
     mdl.setvarbnd(one, reals)  # type: ignore[call-overload]
     mdl.setvarknd(one, [kind])  # type: ignore[call-overload]
     mdl.setvartol(one, rtol=reals)  # type: ignore[call-overload]
+    mdl.setvarstart(one, reals)  # type: ignore[call-overload]
     mdl.setvarname(one, names)  # type: ignore[call-overload]
     mdl.addvar(lb=reals)  # type: ignore[call-overload]
 
@@ -208,12 +214,16 @@ def constraints(mdl: Model) -> None:
     mdl.setconbnd(flat, reals, reals)
     mdl.setcontol(one, atol=real)
     mdl.setcontol(flat, reals, reals)
+    mdl.setconmulstart(one, real)
+    mdl.setconmulstart(flat, reals)
     mdl.setconname(one, name)
     mdl.setconname(flat, names)
     assert_type(mdl.getconbnd(one), Pair)
     assert_type(mdl.getconbnd(flat), Pairs)
     assert_type(mdl.getcontol(one), Tolerance)
     assert_type(mdl.getcontol(flat), Tolerances)
+    assert_type(mdl.getconmulstart(one), float | None)
+    assert_type(mdl.getconmulstart(flat), list[float | None])
     assert_type(mdl.getcon(one), tuple[Function, float, float])
     assert_type(mdl.getcon(flat), tuple[Functions, list[float], list[float]])
     assert_type(mdl.getconname(one), Label)
@@ -222,6 +232,7 @@ def constraints(mdl: Model) -> None:
     mdl.setcontol(flat, None, real)
     mdl.setconbnd(one, real, reals)  # type: ignore[call-overload]
     mdl.setcontol(one, reals)  # type: ignore[call-overload]
+    mdl.setconmulstart(one, reals)  # type: ignore[call-overload]
     mdl.setconname(one, names)  # type: ignore[call-overload]
 
 

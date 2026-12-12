@@ -28,6 +28,7 @@ using biyos::Constraint;
 using biyos::difference;
 using biyos::Env;
 using biyos::Evaluation;
+using biyos::Family;
 using biyos::identical;
 using biyos::Index;
 using biyos::kNoRoot;
@@ -67,6 +68,14 @@ using biyos::test::nl::window_of;
 
 namespace
 {
+
+std::string guessed(std::string_view sense)
+{
+    std::string text(kLinearNlFile);
+    text.replace(text.find("O0 0"), 4, "O0 " + std::string(sense));
+    text.insert(text.find("r\t"), "d1\n1 -1.5\nx2\n1 2.5\n0 0.75\n");
+    return text;
+}
 
 constexpr Real kNan = std::numeric_limits<Real>::quiet_NaN();
 
@@ -453,4 +462,14 @@ TEST(NlTest, Objectives)
     EXPECT_EQ(model.objective(1).sense, ObjectiveSense::Maximize);
     EXPECT_EQ(model.objective(1).function, 1);
     EXPECT_EQ(model.linear_terms(1, 2).size(), 1);
+}
+
+TEST(NlTest, Guesses)
+{
+    const Model model = read_sample(guessed("0"));
+    EXPECT_EQ(model.start_of(Family::Variable, 0), 0.75);
+    EXPECT_EQ(model.start_of(Family::Variable, 1), 2.5);
+    EXPECT_TRUE(std::isnan(model.multiplier_start_of(Family::Constraint, 0)));
+    EXPECT_EQ(model.multiplier_start_of(Family::Constraint, 1), -1.5);
+    EXPECT_EQ(read_sample(guessed("1")).multiplier_start_of(Family::Constraint, 1), 1.5);
 }

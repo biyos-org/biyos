@@ -16,6 +16,7 @@
 #include <vector>
 
 using biyos::difference;
+using biyos::Family;
 using biyos::Index;
 using biyos::Model;
 using biyos::test::nl::arith_of;
@@ -275,17 +276,11 @@ TEST(NlTest, BinarySuffix)
 
 TEST(NlTest, BinaryGuesses)
 {
-    const Bytes body = guesses_body(std::endian::little);
-    const std::string file = tiny_binary(body);
-    const std::size_t header = file.size() - body.text().size();
-    const std::vector<std::size_t> &starts = body.starts();
-    const std::vector<std::string> wanted{
-        located("byte", header + starts[2], "the file's dual guesses are skipped"),
-        located("byte", header + starts[3], "the file's starting point is skipped"),
-    };
-    EXPECT_EQ(infos_of(file), wanted);
-    Bytes plain = tiny_body(std::endian::little);
-    EXPECT_EQ(difference(read_sample(file), read_sample(tiny_binary(free_ends(plain)))), "");
+    const std::string file = tiny_binary(guesses_body(std::endian::little));
+    EXPECT_TRUE(infos_of(file).empty());
+    const Model model = read_sample(file);
+    EXPECT_EQ(model.start_of(Family::Variable, 0), 2.0);
+    EXPECT_EQ(model.multiplier_start_of(Family::Constraint, 0), 1.0);
 }
 
 TEST(NlTest, BinaryPlaces)

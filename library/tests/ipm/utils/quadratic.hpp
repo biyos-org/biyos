@@ -48,6 +48,8 @@ class Quadratic final : public ipm::Problem
     ipm::Shape shape() const override;
     ipm::Bounds variable_bounds() const override;
     ipm::Bounds row_bounds() const override;
+    ipm::MultiplierStarts multiplier_starts() const override;
+    void set_multipliers(std::vector<Real> rows);
     const linalg::Columns &jacobian_pattern() const override;
     const linalg::Pattern &hessian_pattern() const override;
 
@@ -73,6 +75,7 @@ class Quadratic final : public ipm::Problem
     std::vector<Function> functions_;
     Side variables_;
     Side rows_;
+    std::vector<Real> multipliers_;
     linalg::Columns jacobian_;
     linalg::Pattern hessian_;
     std::vector<Real> work_;

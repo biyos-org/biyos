@@ -29,6 +29,8 @@ enum class Part
     Complements,
     Names,
     Tolerances,
+    Starts,
+    Multipliers,
     End,
 };
 

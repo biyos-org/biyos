@@ -124,6 +124,7 @@ void write_cbf(Stream stream,
     const cbf::Plan plan(model);
     print_file(file, path, [&plan](std::ostream &output) { plan.print(output); });
     warn_leftovers(stream, model, settings, file, "CBF");
+    warn_starts(stream, model, file, "CBF");
     plan.report(stream, file);
 }
 
@@ -191,6 +192,7 @@ void write_file(Stream stream,
     const Draft draft = draft_of(model);
     print_file(file, path, [&draft](std::ostream &output) { print_mps(draft, output); });
     warn_leftovers(stream, model, settings, file, "free MPS");
+    warn_starts(stream, model, file, "free MPS");
 }
 
 void write_sol(Stream stream,

@@ -136,7 +136,8 @@ void NativeReader::apply(Record &header, Part part, const std::string &word)
         model_.set_name(name);
         return;
     }
-    const bool named = part == Part::Names || part == Part::Tolerances;
+    const bool named = part == Part::Names || part == Part::Tolerances || part == Part::Starts ||
+                       part == Part::Multipliers;
     const Family family = named ? family_of(header) : Family::Variable;
     const Offset count = header.count();
     header.end();
@@ -194,6 +195,12 @@ void NativeReader::fill(Body &body, Part part, Family family)
         return;
     case Part::Tolerances:
         native::read_tolerances(body, model_, family);
+        return;
+    case Part::Starts:
+        native::read_starts(body, model_, family);
+        return;
+    case Part::Multipliers:
+        native::read_multiplier_starts(body, model_, family);
         return;
     }
 }

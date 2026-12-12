@@ -17,6 +17,7 @@
 using biyos::Complement;
 using biyos::Constraint;
 using biyos::difference;
+using biyos::Family;
 using biyos::Index;
 using biyos::LinearTerm;
 using biyos::Member;
@@ -434,6 +435,18 @@ TEST(NlTest, Nonnegative)
 TEST(NlTest, Mixed)
 {
     EXPECT_EQ(difference(read_sample(kMixedNlFile), mixed()), "");
+}
+
+TEST(NlTest, PairedGuesses)
+{
+    for (const std::string_view guesses : {"d2\n0 7\n1 3\n", "d2\n1 3\n0 7\n"})
+    {
+        std::string text(kNonnegativeNlFile);
+        text.insert(text.find("r\n"), guesses);
+        const Model model = read_sample(text);
+        ASSERT_EQ(model.n_constraints(), 1);
+        EXPECT_EQ(model.multiplier_start_of(Family::Constraint, 0), 3.0);
+    }
 }
 
 TEST(NlTest, ComplementCode)

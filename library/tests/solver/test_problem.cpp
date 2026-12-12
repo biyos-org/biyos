@@ -26,6 +26,7 @@ namespace
 using biyos::Env;
 using biyos::ErrorKind;
 using biyos::Evaluation;
+using biyos::Family;
 using biyos::Index;
 using biyos::kInfinity;
 using biyos::Lookup;
@@ -33,7 +34,9 @@ using biyos::Model;
 using biyos::ObjectiveSense;
 using biyos::Offset;
 using biyos::Real;
+using biyos::solver::nlp::multiplier_starts_of;
 using biyos::solver::nlp::Problem;
+using biyos::solver::nlp::starts_of;
 using biyos::test::failure;
 using biyos::test::kEdge;
 using biyos::test::overflowing;
@@ -185,7 +188,7 @@ TEST_F(ProblemTest, Shape)
 TEST_F(ProblemTest, OwnTolerance)
 {
     Model model = quadratic(ObjectiveSense::Minimize);
-    model.set_tolerances(biyos::Family::Constraint,
+    model.set_tolerances(Family::Constraint,
                          std::array<Index, 1>{1},
                          std::array{1e-4},
                          std::array{1e-5});
@@ -193,6 +196,18 @@ TEST_F(ProblemTest, OwnTolerance)
     const biyos::Band own = problem.row_bounds().own[1];
     EXPECT_EQ(own.absolute, 1e-4);
     EXPECT_EQ(own.relative, 1e-5);
+}
+
+TEST_F(ProblemTest, Starts)
+{
+    Model model = quadratic(ObjectiveSense::Minimize);
+    model.set_starts(Family::Variable, std::array<Index, 2>{3, 0}, std::array{-2.0, 0.5});
+    model.set_multiplier_starts(Family::Constraint, std::array<Index, 1>{1}, std::array{1.5});
+    EXPECT_EQ(starts_of(model, Family::Variable), (Reals{0.5, 0.0, 0.0, -2.0}));
+    EXPECT_EQ(multiplier_starts_of(model, Family::Constraint), (Reals{0.0, 1.5}));
+    Problem problem = adapt(model);
+    const std::span<const Real> rows = problem.multiplier_starts().rows;
+    EXPECT_EQ(Reals(rows.begin(), rows.end()), (Reals{0.0, 1.5}));
 }
 
 TEST_F(ProblemTest, Patterns)
