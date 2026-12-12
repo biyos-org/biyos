@@ -44,6 +44,7 @@ class Line final : public Trial
 
     Measures current(Real mu) override;
     Slope slope() override;
+    Real unmoved() override;
     Measures at(Real alpha) override;
     Corrected correct(Real weight, Real mu) override;
     const Iterate &correction() const noexcept;

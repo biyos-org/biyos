@@ -1195,6 +1195,18 @@ TEST_F(EngineTest, Twice)
     EXPECT_EQ(warnings[0].text, "the KKT matrix is not finite");
 }
 
+TEST_F(EngineTest, Null)
+{
+    options.set_string(Option::IpmGlobalize, "filter");
+    const Real lower = 1e9;
+    Quadratic problem = ray(10.0, lower);
+    const Outcome outcome = solve(problem, {lower + 1.0});
+    expect_numeric(outcome);
+    EXPECT_LT(outcome.iterations, 10);
+    ASSERT_EQ(warnings.size(), 1U);
+    EXPECT_EQ(warnings[0].text, "the line search found no acceptable step");
+}
+
 TEST_F(EngineTest, Widen)
 {
     Quadratic problem = boxed();

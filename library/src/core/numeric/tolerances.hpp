@@ -46,6 +46,7 @@ class Tolerances
     static Real scale_of(Real bound) noexcept;
     static Real barrier_floor(Real threshold) noexcept;
     static Real step_floor(Real shortest, Real longest) noexcept;
+    static Real unmoved(std::span<const Real> point, std::span<const Real> step) noexcept;
     static Real gap_floor(Real mu) noexcept;
     static Real bound_move(Real bound) noexcept;
     static Real pivot_floor(Real small, Real largest) noexcept;
