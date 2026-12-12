@@ -199,6 +199,7 @@ biyos_add_tool_test(linalg.plus linalg ${plus})
 biyos_add_tool_test(linalg.inaccurate linalg ${unguarded} ${growth})
 biyos_add_tool_test(linalg.mismatch linalg la_pivzero=1 grid:6:10)
 biyos_add_tool_test(linalg.signs linalg ${signs})
+biyos_add_tool_test(linalg.saddle linalg la_order=matched grid:20:100)
 biyos_add_tool_test(linalg.upper linalg ${upper})
 biyos_add_tool_test(linalg.repeat linalg ${repeat})
 biyos_add_tool_test(linalg.missing linalg ${CMAKE_CURRENT_BINARY_DIR}/missing.mtx)
@@ -242,6 +243,10 @@ $]=])
 set_tests_properties(linalg.signs PROPERTIES
     PASS_REGULAR_EXPRESSION [=[
 {"outcome": "error", .*"detail": "[^"]*signs\.mtx' line 3: has value '\+-1\.5', not a finite number"}
+$]=])
+set_tests_properties(linalg.saddle PROPERTIES
+    PASS_REGULAR_EXPRESSION [=[
+{"outcome": "solved", .*"positive": 400, "negative": 100, "zero": 0, "delayed": 0, .*"detail": ""}
 $]=])
 set_tests_properties(linalg.upper PROPERTIES
     PASS_REGULAR_EXPRESSION [=[
