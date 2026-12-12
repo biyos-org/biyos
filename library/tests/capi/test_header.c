@@ -987,6 +987,8 @@ static BIYOS_status use_readers(BIYOS_env *env, const BIYOS_model *model)
         BIYOS_getvartolrg(model, 0, 0, NULL, NULL) != BIYOS_OK ||
         BIYOS_getvarstartsp(model, 0, NULL, NULL) != BIYOS_OK ||
         BIYOS_getvarstartrg(model, 0, 0, NULL) != BIYOS_OK ||
+        BIYOS_getvarmulstartsp(model, 0, NULL, NULL) != BIYOS_OK ||
+        BIYOS_getvarmulstartrg(model, 0, 0, NULL) != BIYOS_OK ||
         BIYOS_getnfun(model, &count) != BIYOS_OK || BIYOS_getcstrg(model, 0, 0, NULL) != BIYOS_OK ||
         BIYOS_getnrlintermrg(model, 0, 0, &needed) != BIYOS_OK ||
         BIYOS_getrlintermsp(model, 0, NULL, 0, NULL, NULL, NULL) != BIYOS_OK ||
@@ -1121,6 +1123,12 @@ int main(void)
         BIYOS_getvarstartrg(model, 0, 2, tolerances) != BIYOS_OK ||
         BIYOS_delvarstartsp(model, 1, indices) != BIYOS_OK ||
         BIYOS_delvarstartrg(model, 0, 2) != BIYOS_OK ||
+        BIYOS_setvarmulstartsp(model, 1, indices, upper) != BIYOS_OK ||
+        BIYOS_setvarmulstartrg(model, 0, 2, upper) != BIYOS_OK ||
+        BIYOS_getvarmulstartsp(model, 1, indices, tolerances) != BIYOS_OK ||
+        BIYOS_getvarmulstartrg(model, 0, 2, tolerances) != BIYOS_OK ||
+        BIYOS_delvarmulstartsp(model, 1, indices) != BIYOS_OK ||
+        BIYOS_delvarmulstartrg(model, 0, 2) != BIYOS_OK ||
         BIYOS_delvarsp(model, 0, NULL, NULL) != BIYOS_OK ||
         BIYOS_delvarrg(model, 2, 2, NULL) != BIYOS_OK)
     {
