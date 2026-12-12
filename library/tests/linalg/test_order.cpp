@@ -1,4 +1,5 @@
 #include "linalg/order/amd.hpp"
+#include "linalg/order/matched.hpp"
 #include "linalg/order/natural.hpp"
 #include "linalg/order/order.hpp"
 
@@ -21,6 +22,7 @@
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
+#include <cstdlib>
 #include <numeric>
 #include <ranges>
 #include <span>
@@ -37,6 +39,7 @@ using biyos::Offset;
 using biyos::Option;
 using biyos::TimingTree;
 using biyos::linalg::Amd;
+using biyos::linalg::Matched;
 using biyos::linalg::Natural;
 using biyos::linalg::Ordering;
 using biyos::linalg::Pattern;
@@ -79,6 +82,20 @@ std::vector<Index> identity(Index n)
 std::vector<Pattern> graphs()
 {
     return {Pattern(0, {0}, {}), arrow(1), arrow(7), grid(5), scattered(3, 40, 90)};
+}
+
+bool together(const Permutation &permutation, std::span<const Index> pairs)
+{
+    const std::span<const Index> places = permutation.inverse();
+    for (std::size_t i = 0; i < pairs.size(); ++i)
+    {
+        const Index partner = pairs[i];
+        if (partner != -1 && std::abs(places[i] - places[static_cast<std::size_t>(partner)]) != 1)
+        {
+            return false;
+        }
+    }
+    return true;
 }
 
 bool permutes(const Permutation &permutation)
@@ -267,9 +284,16 @@ TEST_P(OrderingTest, Repeats)
 TEST_P(OrderingTest, Pairs)
 {
     const auto brick = made();
-    const std::vector<Index> pairs{6, 2, 1, -1, -1, -1, 0};
-    EXPECT_EQ(held(ordered(*brick, arrow(7), {.pairs = pairs}).order()),
-              held(ordered(*brick, arrow(7)).order()));
+    const std::vector<Index> pairs{1, 0, -1, -1, 7, 8, -1, 4, 5};
+    const Permutation paired = ordered(*brick, grid(3), {.pairs = pairs});
+    if (brick->capabilities().adjacent)
+    {
+        EXPECT_TRUE(together(paired, pairs));
+    }
+    else
+    {
+        EXPECT_EQ(held(paired.order()), held(ordered(*brick, grid(3)).order()));
+    }
 }
 
 INSTANTIATE_TEST_SUITE_P(Bricks,
@@ -279,7 +303,8 @@ INSTANTIATE_TEST_SUITE_P(Bricks,
 
 TEST(OrderTest, Listed)
 {
-    EXPECT_EQ((registered<Ordering, linalg_env>()), (std::vector<std::string>{"natural", "amd"}));
+    EXPECT_EQ((registered<Ordering, linalg_env>()),
+              (std::vector<std::string>{"natural", "amd", "matched"}));
 }
 
 TEST(OrderTest, Selected)
@@ -295,4 +320,12 @@ TEST(OrderTest, SelectedNatural)
     env->options().set_string(Option::LinalgOrder, "natural");
     const auto brick = env->registry().select<Ordering>(Lookup(env->options()));
     EXPECT_NE(dynamic_cast<Natural *>(brick.get()), nullptr);
+}
+
+TEST(OrderTest, SelectedMatched)
+{
+    const auto env = linalg_env();
+    env->options().set_string(Option::LinalgOrder, "matched");
+    const auto brick = env->registry().select<Ordering>(Lookup(env->options()));
+    EXPECT_NE(dynamic_cast<Matched *>(brick.get()), nullptr);
 }

@@ -14,6 +14,7 @@
 #include "linalg/kernel/native.hpp"
 #include "linalg/numeric/split.hpp"
 #include "linalg/order/amd.hpp"
+#include "linalg/order/matched.hpp"
 #include "linalg/order/natural.hpp"
 #include "linalg/order/order.hpp"
 #include "linalg/pivot/pivot.hpp"
@@ -46,6 +47,11 @@ std::unique_ptr<Ordering> make_natural(const Lookup &)
 std::unique_ptr<Ordering> make_amd(const Lookup &)
 {
     return std::make_unique<Amd>();
+}
+
+std::unique_ptr<Ordering> make_matched(const Lookup &)
+{
+    return std::make_unique<Matched>();
 }
 
 std::unique_ptr<Scaling> make_unscaled(const Lookup &)
@@ -114,6 +120,7 @@ void add_bricks(Registry &registry, Pool &pool)
 {
     registry.add<Ordering>("natural", {}, make_natural);
     registry.add<Ordering>("amd", {}, make_amd);
+    registry.add<Ordering>("matched", {}, make_matched);
     registry.add<Scaling>("none", {}, make_unscaled);
     registry.add<Scaling>("ruiz", kRuizOptions, make_ruiz);
     registry.add<LinearSolver>("lapack", {}, std::bind_front(make_lapack, std::cref(registry)));
