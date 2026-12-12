@@ -272,12 +272,19 @@ bool Filter::sufficient(const Reference &now,
     {
         return armijo(phi, now.phi, now.slope, alpha);
     }
-    if (theta <= theta_min_ && Tolerances::exceeds(theta_of(next), theta_of(now.measures)))
+    if (charged(now, next, alpha))
     {
         const Real charge = phi_margin(theta, scale_) + now.price * (next.theta - theta);
         return paid(phi, now.phi, charge);
     }
     return improved(next, phi, now.measures, now.phi, scale_);
+}
+
+bool Filter::charged(const Reference &now, const Measures &next, Real alpha) const noexcept
+{
+    const Real theta = now.measures.theta;
+    return theta <= theta_min_ && !switching(theta, now.slope, alpha) &&
+           Tolerances::exceeds(theta_of(next), theta_of(now.measures));
 }
 
 Filter::Series Filter::second_order(Trial &trial, const Reference &now, Real alpha, Real mu) const
