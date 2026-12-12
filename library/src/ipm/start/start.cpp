@@ -2,9 +2,12 @@
 
 #include "core/numbers.hpp"
 #include "core/timing/timer.hpp"
+#include "ipm/block/blocks.hpp"
+#include "ipm/correct/correct.hpp"
 #include "ipm/form/form.hpp"
 #include "ipm/form/iterate.hpp"
 #include "ipm/form/layout.hpp"
+#include "ipm/kkt/kkt.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -40,6 +43,11 @@ void push_into(const Box &box, std::span<Real> values) noexcept
 
 }
 
+void Start::prepare(const Form &form, const Blocks &blocks, Kkt &kkt, const Correction &correction)
+{
+    do_prepare(form, blocks, kkt, correction);
+}
+
 void Start::point(const Form &form, std::span<const Real> start, Iterate &iterate, Timing timing)
 {
     const Timer timer(timing.stream, timing.tree, "ipm", "start");
@@ -51,8 +59,10 @@ void Start::complete(const Form &form, const Values &values, Iterate &iterate, T
 {
     const Timer timer(timing.stream, timing.tree, "ipm", "start");
     reduce(form.layout().rows, values.rows, iterate.s);
-    do_complete(form, values, iterate);
+    do_complete(form, values, iterate, timing);
 }
+
+void Start::do_prepare(const Form &, const Blocks &, Kkt &, const Correction &) {}
 
 void Start::push(const Form &form, std::span<Real> x) noexcept
 {
