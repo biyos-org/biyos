@@ -101,9 +101,11 @@ class Engine
     {
         Done,
         Refused,
+        Stopped,
         Failed
     };
 
+    Problem *elastic();
     bool opened();
     bool next();
     bool decided();
