@@ -6,6 +6,7 @@
 #include "core/text/text.hpp"
 #include "expr/forms/terms.hpp"
 #include "io/nl/header.hpp"
+#include "io/nl/sol/sol.hpp"
 #include "io/nl/source/bounds.hpp"
 #include "io/nl/writer/defined.hpp"
 #include "io/nl/writer/entries.hpp"
@@ -88,6 +89,25 @@ void print_row(std::ostream &output, std::initializer_list<Offset> values)
     output << '\n';
 }
 
+struct Guess
+{
+    Index index;
+    Real value;
+};
+
+void print_guesses(std::ostream &output, char key, std::span<const Guess> guesses)
+{
+    if (guesses.empty())
+    {
+        return;
+    }
+    output << key << guesses.size() << '\n';
+    for (const Guess &guess : guesses)
+    {
+        output << guess.index << ' ' << text_of(guess.value) << '\n';
+    }
+}
+
 void print_terms(std::ostream &output, std::span<const LinearTerm> terms)
 {
     for (const LinearTerm &term : terms)
@@ -114,6 +134,8 @@ void Plan::print(std::ostream &output) const
         printer.print_definition(definition);
     }
     print_records(output, printer);
+    print_duals(output);
+    print_primals(output);
     print_ranges(output);
     print_bounds(output);
     print_columns(output);
@@ -257,6 +279,39 @@ void Plan::print_records(std::ostream &output, Printer &printer) const
         output << 'L' << k << '\n';
         printer.print_top(function_of(n_rows() + k));
     }
+}
+
+void Plan::print_duals(std::ostream &output) const
+{
+    const Real sign = dual_sign(model_);
+    std::vector<Guess> guesses;
+    for (Index m = 0; m < n_rows(); ++m)
+    {
+        const Row &row = records_.rows[to_size(m)];
+        if (row.family == Family::Constraint)
+        {
+            const Real start = model_.multiplier_start_of(Family::Constraint, row.record);
+            if (!std::isnan(start))
+            {
+                guesses.push_back({.index = m, .value = sign * start});
+            }
+        }
+    }
+    print_guesses(output, 'd', guesses);
+}
+
+void Plan::print_primals(std::ostream &output) const
+{
+    std::vector<Guess> guesses;
+    for (std::size_t p = 0; p < columns_.order.size(); ++p)
+    {
+        const Real start = model_.start_of(Family::Variable, columns_.order[p]);
+        if (!std::isnan(start))
+        {
+            guesses.push_back({.index = to_index(p), .value = start});
+        }
+    }
+    print_guesses(output, 'x', guesses);
 }
 
 void Plan::print_ranges(std::ostream &output) const

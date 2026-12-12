@@ -316,6 +316,12 @@ static BIYOS_status use_constraints(BIYOS_model *model)
         BIYOS_getcontolrg(model, 0, 2, NULL, tolerances) != BIYOS_OK ||
         BIYOS_delcontolsp(model, 1, indices) != BIYOS_OK ||
         BIYOS_delcontolrg(model, 0, 2) != BIYOS_OK ||
+        BIYOS_setconmulstartsp(model, 1, indices, lower) != BIYOS_OK ||
+        BIYOS_setconmulstartrg(model, 0, 2, lower) != BIYOS_OK ||
+        BIYOS_getconmulstartsp(model, 1, indices, tolerances) != BIYOS_OK ||
+        BIYOS_getconmulstartrg(model, 0, 2, tolerances) != BIYOS_OK ||
+        BIYOS_delconmulstartsp(model, 1, indices) != BIYOS_OK ||
+        BIYOS_delconmulstartrg(model, 0, 2) != BIYOS_OK ||
         BIYOS_delconsp(model, 0, NULL, map) != BIYOS_OK || map[1] != 1 ||
         BIYOS_delconrg(model, 2, 2, NULL) != BIYOS_OK)
     {
@@ -979,6 +985,8 @@ static BIYOS_status use_readers(BIYOS_env *env, const BIYOS_model *model)
         BIYOS_getvarkndsp(model, 0, NULL, NULL) != BIYOS_OK ||
         BIYOS_getvartolsp(model, 0, NULL, NULL, NULL) != BIYOS_OK ||
         BIYOS_getvartolrg(model, 0, 0, NULL, NULL) != BIYOS_OK ||
+        BIYOS_getvarstartsp(model, 0, NULL, NULL) != BIYOS_OK ||
+        BIYOS_getvarstartrg(model, 0, 0, NULL) != BIYOS_OK ||
         BIYOS_getnfun(model, &count) != BIYOS_OK || BIYOS_getcstrg(model, 0, 0, NULL) != BIYOS_OK ||
         BIYOS_getnrlintermrg(model, 0, 0, &needed) != BIYOS_OK ||
         BIYOS_getrlintermsp(model, 0, NULL, 0, NULL, NULL, NULL) != BIYOS_OK ||
@@ -999,6 +1007,8 @@ static BIYOS_status use_readers(BIYOS_env *env, const BIYOS_model *model)
         BIYOS_getconbndsp(model, 0, NULL, NULL, NULL) != BIYOS_OK ||
         BIYOS_getcontolsp(model, 0, NULL, NULL, NULL) != BIYOS_OK ||
         BIYOS_getcontolrg(model, 0, 0, NULL, NULL) != BIYOS_OK ||
+        BIYOS_getconmulstartsp(model, 0, NULL, NULL) != BIYOS_OK ||
+        BIYOS_getconmulstartrg(model, 0, 0, NULL) != BIYOS_OK ||
         BIYOS_getnobj(model, &count) != BIYOS_OK ||
         BIYOS_getobjrg(model, 0, 0, NULL, NULL, NULL, NULL) != BIYOS_OK ||
         BIYOS_getobjsensesp(model, 0, NULL, NULL) != BIYOS_OK ||
@@ -1105,6 +1115,12 @@ int main(void)
         BIYOS_getvartolrg(model, 0, 2, NULL, tolerances) != BIYOS_OK ||
         BIYOS_delvartolsp(model, 1, indices) != BIYOS_OK ||
         BIYOS_delvartolrg(model, 0, 2) != BIYOS_OK ||
+        BIYOS_setvarstartsp(model, 1, indices, upper) != BIYOS_OK ||
+        BIYOS_setvarstartrg(model, 0, 2, upper) != BIYOS_OK ||
+        BIYOS_getvarstartsp(model, 1, indices, tolerances) != BIYOS_OK ||
+        BIYOS_getvarstartrg(model, 0, 2, tolerances) != BIYOS_OK ||
+        BIYOS_delvarstartsp(model, 1, indices) != BIYOS_OK ||
+        BIYOS_delvarstartrg(model, 0, 2) != BIYOS_OK ||
         BIYOS_delvarsp(model, 0, NULL, NULL) != BIYOS_OK ||
         BIYOS_delvarrg(model, 2, 2, NULL) != BIYOS_OK)
     {

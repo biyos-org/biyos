@@ -121,6 +121,12 @@ TEST(NativeTest, Attributes)
               bad_line(4, "index 0 is out of order"));
     EXPECT_EQ(native_fault(text({"BIYOS 1", "TOLERANCES constraint 1", "0 none none", "END"})),
               bad_line(3, "the line sets no tolerance"));
+    EXPECT_EQ(native_fault(text({"BIYOS 1", "STARTS variable 2", "1 0.5", "1 2", "END"})),
+              bad_line(4, "index 1 is out of order"));
+    EXPECT_EQ(native_fault(text({"BIYOS 1", "STARTS variable 1", "0", "END"})),
+              bad_line(3, "the line ends early"));
+    EXPECT_EQ(native_fault(text({"BIYOS 1", "STARTS variable 1", "0 1 2", "END"})),
+              bad_line(3, "the line holds too many fields"));
 }
 
 TEST(NativeTest, Escapes)
@@ -138,4 +144,14 @@ TEST(NativeTest, ModelFaults)
     EXPECT_EQ(native_fault(
                   text({"BIYOS 1", "VARIABLES 1", "cont 0 1", "NAMES variable 1", "3 x", "END"})),
               bad_line(4, "variable 3: unknown"));
+    EXPECT_EQ(native_fault(text(
+                  {"BIYOS 1", "VARIABLES 1", "cont 0 1", "STARTS variable 1", "0 inf", "END"})),
+              bad_line(4, "variable 0: start is infinity"));
+    EXPECT_EQ(native_fault(
+                  text({"BIYOS 1", "VARIABLES 1", "cont 0 1", "STARTS variable 1", "1 0", "END"})),
+              bad_line(4, "variable 1: unknown"));
+    EXPECT_EQ(native_fault(text({"BIYOS 1", "STARTS constraint 1", "0 1", "END"})),
+              bad_line(2, "family 'constraint': holds no start"));
+    EXPECT_EQ(native_fault(text({"BIYOS 1", "MULTIPLIERS variable 1", "0 1", "END"})),
+              bad_line(2, "family 'variable': holds no multiplier start"));
 }

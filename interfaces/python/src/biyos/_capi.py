@@ -127,6 +127,12 @@ def _declare_tolerances(lib: ctypes.CDLL, family: str) -> None:
     _declare_pair(lib, f"BIYOS_del{family}tol")
 
 
+def _declare_starts(lib: ctypes.CDLL, start: str) -> None:
+    _declare_pair(lib, f"BIYOS_set{start}", _REALS)
+    _declare_pair(lib, f"BIYOS_get{start}", _REALS)
+    _declare_pair(lib, f"BIYOS_del{start}")
+
+
 def _load() -> ctypes.CDLL:
     package = files("biyos")
     name = (package / "library.txt").read_text()
@@ -239,6 +245,7 @@ def _declare_variables(lib: ctypes.CDLL) -> None:
     _declare_pair(lib, "BIYOS_setvarknd", _INTEGERS)
     _declare_pair(lib, "BIYOS_getvarknd", _INTEGERS)
     _declare_tolerances(lib, "var")
+    _declare_starts(lib, "varstart")
     _declare(lib, "BIYOS_getnvar", c_void_p, _INDICES)
     _declare_pair(lib, "BIYOS_getvar", _INTEGERS, _REALS, _REALS)
     _declare_pair(lib, "BIYOS_delvar", _INDICES)
@@ -283,6 +290,7 @@ def _declare_constraints(lib: ctypes.CDLL) -> None:
     _declare_pair(lib, "BIYOS_setconbnd", _REALS, _REALS)
     _declare_pair(lib, "BIYOS_getconbnd", _REALS, _REALS)
     _declare_tolerances(lib, "con")
+    _declare_starts(lib, "conmulstart")
     _declare(lib, "BIYOS_getncon", c_void_p, _INDICES)
     _declare_pair(lib, "BIYOS_getcon", _INDICES, _REALS, _REALS)
     _declare_pair(lib, "BIYOS_delcon", _INDICES)

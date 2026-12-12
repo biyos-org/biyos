@@ -4,21 +4,10 @@
 #include "model/parts/attributes/records.hpp"
 #include "model/utils/checks.hpp"
 
-#include <cstddef>
 #include <span>
 
 namespace biyos
 {
-
-namespace
-{
-
-std::size_t slot(Family family) noexcept
-{
-    return static_cast<std::size_t>(family);
-}
-
-}
 
 Tolerance Model::tolerance_of(Family family, Index index) const
 {

@@ -109,6 +109,24 @@ TEST(MpsTest, ConstraintTolerance)
     EXPECT_EQ(heard(model, Settings()), std::vector{left("the record tolerances")});
 }
 
+TEST(MpsTest, Starts)
+{
+    Model model = plain();
+    const Index variable = 1;
+    const Real start = 0.5;
+    model.set_starts(Family::Variable, std::span(&variable, 1), std::span(&start, 1));
+    EXPECT_EQ(heard(model, Settings()), std::vector{left("the starts")});
+    model.delete_starts(Family::Variable, std::span(&variable, 1));
+    const Index constraint = 2;
+    model.set_multiplier_starts(Family::Constraint,
+                                std::span(&constraint, 1),
+                                std::span(&start, 1));
+    EXPECT_EQ(heard(model, Settings()), std::vector{left("the multiplier starts")});
+    model.set_starts(Family::Variable, std::span(&variable, 1), std::span(&start, 1));
+    const std::vector both{left("the starts"), left("the multiplier starts")};
+    EXPECT_EQ(heard(model, Settings()), both);
+}
+
 TEST(MpsTest, IndicatorNames)
 {
     Parts parts = writable();

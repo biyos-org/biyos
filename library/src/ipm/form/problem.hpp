@@ -17,6 +17,11 @@ struct Bounds
     std::span<const Band> own;
 };
 
+struct MultiplierStarts
+{
+    std::span<const Real> rows;
+};
+
 struct Shape
 {
     Index variables = 0;
@@ -34,6 +39,7 @@ class Problem
     virtual Shape shape() const = 0;
     virtual Bounds variable_bounds() const = 0;
     virtual Bounds row_bounds() const = 0;
+    virtual MultiplierStarts multiplier_starts() const = 0;
     virtual const linalg::Columns &jacobian_pattern() const = 0;
     virtual const linalg::Pattern &hessian_pattern() const = 0;
 

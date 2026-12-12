@@ -148,7 +148,7 @@ The writer refuses with `BIYOS_ERR_NOTSUP`, naming the first record in the way:
 - a binary variable with bounds other than 0 and 1, a semi-continuous or semi-integer variable with no upper bound;
 - constraint bounds no row reads back exactly, or that overflow once the constant moves into them.
 
-Left out with a warning: the tolerances of variables and constraints, the tolerances and the priority of the objective, the names of indicators, and the model's options.
+Left out with a warning: the tolerances of variables and constraints, the starts of variables, the multiplier starts of constraints, the tolerances and the priority of the objective, the names of indicators, and the model's options.
 
 ## Fixed MPS {#sec-mps-fixed}
 
@@ -215,8 +215,8 @@ After the header, each segment starts with a letter. Segments may come in any or
 | `k` | The column lengths of the Jacobian, which are checked for their count alone. |
 | `J` | The linear terms of a constraint. |
 | `G` | The linear terms of an objective. |
-| `x` | A starting point, skipped with an info event. |
-| `d` | Dual guesses, skipped with an info event. |
+| `x` | Starts of variables, each an index and a value. |
+| `d` | Multiplier starts of constraints, each an index and a value. A value is the row multiplier times $s$, 1 when the first objective minimizes or there is none and $-1$ when it maximizes, as for the duals of a [solution](#sec-nl-sol). A row that pairs a complement takes no start, and its entry is skipped. |
 | `S` | A suffix, skipped with an info event naming it, but for the integer suffix `sosno` and the suffix `ref` on variables, which give special ordered sets [@gay2017]. Each nonzero value of `sosno` is a set, of type 1 when it is positive and 2 when negative, and `ref` gives the weight of each member. A real `sosno` is refused with `BIYOS_ERR_NOTSUP`. |
 
 A bound line starts with a code: `0` gives a lower and an upper bound, `1` an upper bound, `2` a lower bound, `3` neither and `4` one value for both. In `r`, code `5` with two integers $k$ and $i$ pairs the constraint with variable $i$, counted from 1, as a complement. Its function becomes the second function of the complement and the variable alone the first. The bounds are those of the variable, which keeps them. $k$ is 1 when the lower bound is finite, 2 when the upper one is, 3 when both are and 0 when neither is. Code `5` in `b` is refused with `BIYOS_ERR_BADFILE`, and the segment `F` (imported functions) with `BIYOS_ERR_NOTSUP`.
@@ -287,6 +287,7 @@ Any other model reads back with the changes the table gives, which `BIYOS_cmpmdl
 | Piecewise linear functions | `plterm` with the slopes and the inner breakpoints of the points, plus the value at 0 when it is not 0. The reader rebuilds the points from the slopes, so points whose slopes are not exact in floating point read back moved by a rounding. |
 | Defined variables | Each written once as a `V` segment and named again: a node used by several parents, the operand of a piecewise linear function, the constant exponent of a power, and a sum that is not `plus`, `sum` or `minus` whose terms are variables, or variables then one term of weight 1 with no constant. Such a sum has its variables as the linear terms of the segment, the form in which the reader reads a defined variable back. Those used by several records come first, the others just before the segment of their record, with the third integer Gay gives. |
 | Functions | A function several records use is written once for each, and reads back as that many functions. A function no record uses is left out, with an info event from module `io`, with the field `file`, naming it. |
+| Starts | An `x` segment with each variable that holds a start, by its written index, and a `d` segment with each constraint that holds a multiplier start, its value times $s$ as the reader takes it. A segment is left out when no record holds one. |
 
 The writer refuses with `BIYOS_ERR_NOTSUP`, naming the first record in the way:
 
@@ -431,7 +432,7 @@ The writer refuses with `BIYOS_ERR_NOTSUP`, naming the first record in the way:
 - a semi-continuous or semi-integer variable;
 - a constraint bound that overflows once it moves into the constant, or whose difference with the constant is not exact.
 
-Left out with a warning, as for MPS: the tolerances of variables and constraints, the tolerances and the priority of the objective, and the model's options. Also with a warning: the binary variables written as integers, and the names.
+Left out with a warning, as for MPS: the tolerances of variables and constraints, the starts of variables, the multiplier starts of constraints, the tolerances and the priority of the objective, and the model's options. Also with a warning: the binary variables written as integers, and the names.
 
 ## Native {#sec-native}
 
@@ -450,7 +451,7 @@ A line is a record of fields separated by white space. Blank lines are skipped, 
 
 ### Sections
 
-A section is a header line, its word and a count, then that many records, each one line but in `EXPRESSIONS`. The sections come in the order of the table, each at most once, and each may be left out. The writer leaves out an empty one. `NAMES` and `TOLERANCES` give a family after the word, one of `variable`, `function`, `constraint`, `objective`, `indicator`, `set`, `cone` and `complement`, and come at most once for each family, in that order.
+A section is a header line, its word and a count, then that many records, each one line but in `EXPRESSIONS`. The sections come in the order of the table, each at most once, and each may be left out. The writer leaves out an empty one. `NAMES`, `TOLERANCES`, `STARTS` and `MULTIPLIERS` give a family after the word, one of `variable`, `function`, `constraint`, `objective`, `indicator`, `set`, `cone` and `complement`, and come at most once for each family, in that order.
 
 | Section | Each line holds |
 |---|---|
@@ -469,6 +470,8 @@ A section is a header line, its word and a count, then that many records, each o
 | `COMPLEMENTS` | A function, the lower bound, the upper bound and the multiplier. |
 | `NAMES` | An index in the family and its name, the indices increasing. |
 | `TOLERANCES` | An index in the family, its absolute tolerance and its relative tolerance, `none` for a part left unset but not for both, the indices increasing. |
+| `STARTS` | An index in the family and its start, the indices increasing. Only variables hold a start. |
+| `MULTIPLIERS` | An index in the family and its multiplier start, the indices increasing. Only constraints hold one. |
 
 The count of `LINEAR` and `QUADRATIC` is the number of terms; the terms of one function may come in any order. The postfix entries are those `BIYOS_addexpr` takes, the positions `ref` names counted over the whole section. A pwl is named by its line in `PIECEWISE`, from 0. The writer writes only the expressions that functions hold, so nodes no function uses are left out, and a node used more than once is written once and named again.
 

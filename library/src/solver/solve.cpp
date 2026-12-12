@@ -142,7 +142,7 @@ Real settle(const ipm::Form &form, nlp::Problem &problem, Point &point, Timing t
 
 Result solve(Session &session)
 {
-    const std::vector<Real> start(to_size(session.model().n_variables()), 0.0);
+    const std::vector<Real> start = nlp::starts_of(session.model(), Family::Variable);
     return solve(session, start);
 }
 

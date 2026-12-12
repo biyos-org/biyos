@@ -63,15 +63,6 @@ std::optional<Real> vbtol_of(const Model &model)
     return file ? file->vbtol : std::nullopt;
 }
 
-Real sense_of(const Model &model) noexcept
-{
-    if (model.n_objectives() == 0)
-    {
-        return 1.0;
-    }
-    return model.objective(0).sense == ObjectiveSense::Maximize ? -1.0 : 1.0;
-}
-
 std::string number_of(Real value)
 {
     if (std::isnan(value))
@@ -113,6 +104,15 @@ void print_counts(std::ostream &output, std::size_t duals, std::size_t primals)
 
 }
 
+Real dual_sign(const Model &model) noexcept
+{
+    if (model.n_objectives() == 0)
+    {
+        return 1.0;
+    }
+    return model.objective(0).sense == ObjectiveSense::Maximize ? -1.0 : 1.0;
+}
+
 Sol::Sol(const Model &model, const Solution &solution)
     : message_(message_of(model, solution)), options_(options_of(model)), vbtol_(vbtol_of(model)),
       code_(code_of(solution.termination))
@@ -126,7 +126,7 @@ Sol::Sol(const Model &model, const Solution &solution)
     const std::vector<Index> algebraic = algebraic_of(records);
     const std::span<const Index> rows = file ? file->rows : algebraic;
     const std::span<const Index> order = file ? file->columns : columns.order;
-    const Real sense = sense_of(model);
+    const Real sense = dual_sign(model);
     for (const Index row : rows)
     {
         duals_.push_back(sense * solution.rows[to_size(row)]);

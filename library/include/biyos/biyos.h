@@ -361,6 +361,24 @@ BIYOS_API BIYOS_status BIYOS_getvartolrg(const BIYOS_model *mdl,
                                          BIYOS_real *rtol);
 BIYOS_API BIYOS_status BIYOS_delvartolsp(BIYOS_model *mdl, BIYOS_index n, const BIYOS_index *var);
 BIYOS_API BIYOS_status BIYOS_delvartolrg(BIYOS_model *mdl, BIYOS_index beg, BIYOS_index end);
+BIYOS_API BIYOS_status BIYOS_setvarstartsp(BIYOS_model *mdl,
+                                           BIYOS_index n,
+                                           const BIYOS_index *var,
+                                           const BIYOS_real *start);
+BIYOS_API BIYOS_status BIYOS_setvarstartrg(BIYOS_model *mdl,
+                                           BIYOS_index beg,
+                                           BIYOS_index end,
+                                           const BIYOS_real *start);
+BIYOS_API BIYOS_status BIYOS_getvarstartsp(const BIYOS_model *mdl,
+                                           BIYOS_index n,
+                                           const BIYOS_index *var,
+                                           BIYOS_real *start);
+BIYOS_API BIYOS_status BIYOS_getvarstartrg(const BIYOS_model *mdl,
+                                           BIYOS_index beg,
+                                           BIYOS_index end,
+                                           BIYOS_real *start);
+BIYOS_API BIYOS_status BIYOS_delvarstartsp(BIYOS_model *mdl, BIYOS_index n, const BIYOS_index *var);
+BIYOS_API BIYOS_status BIYOS_delvarstartrg(BIYOS_model *mdl, BIYOS_index beg, BIYOS_index end);
 BIYOS_API BIYOS_status BIYOS_getnvar(const BIYOS_model *mdl, BIYOS_index *n);
 BIYOS_API BIYOS_status BIYOS_getvarsp(const BIYOS_model *mdl,
                                       BIYOS_index n,
@@ -627,6 +645,26 @@ BIYOS_API BIYOS_status BIYOS_getcontolrg(const BIYOS_model *mdl,
                                          BIYOS_real *rtol);
 BIYOS_API BIYOS_status BIYOS_delcontolsp(BIYOS_model *mdl, BIYOS_index n, const BIYOS_index *con);
 BIYOS_API BIYOS_status BIYOS_delcontolrg(BIYOS_model *mdl, BIYOS_index beg, BIYOS_index end);
+BIYOS_API BIYOS_status BIYOS_setconmulstartsp(BIYOS_model *mdl,
+                                              BIYOS_index n,
+                                              const BIYOS_index *con,
+                                              const BIYOS_real *mulstart);
+BIYOS_API BIYOS_status BIYOS_setconmulstartrg(BIYOS_model *mdl,
+                                              BIYOS_index beg,
+                                              BIYOS_index end,
+                                              const BIYOS_real *mulstart);
+BIYOS_API BIYOS_status BIYOS_getconmulstartsp(const BIYOS_model *mdl,
+                                              BIYOS_index n,
+                                              const BIYOS_index *con,
+                                              BIYOS_real *mulstart);
+BIYOS_API BIYOS_status BIYOS_getconmulstartrg(const BIYOS_model *mdl,
+                                              BIYOS_index beg,
+                                              BIYOS_index end,
+                                              BIYOS_real *mulstart);
+BIYOS_API BIYOS_status BIYOS_delconmulstartsp(BIYOS_model *mdl,
+                                              BIYOS_index n,
+                                              const BIYOS_index *con);
+BIYOS_API BIYOS_status BIYOS_delconmulstartrg(BIYOS_model *mdl, BIYOS_index beg, BIYOS_index end);
 BIYOS_API BIYOS_status BIYOS_getncon(const BIYOS_model *mdl, BIYOS_index *n);
 BIYOS_API BIYOS_status BIYOS_getconsp(const BIYOS_model *mdl,
                                       BIYOS_index n,

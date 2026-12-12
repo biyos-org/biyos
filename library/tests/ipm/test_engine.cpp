@@ -105,6 +105,7 @@ using biyos::ipm::Inertial;
 using biyos::ipm::Iterate;
 using biyos::ipm::Lengths;
 using biyos::ipm::Monotone;
+using biyos::ipm::MultiplierStarts;
 using biyos::ipm::Outcome;
 using biyos::ipm::Probe;
 using biyos::ipm::Problem;
@@ -187,6 +188,7 @@ class Exponential final : public Problem
     Shape shape() const override { return {.variables = 2, .rows = 2}; }
     Bounds variable_bounds() const override { return {lower_, upper_, own_}; }
     Bounds row_bounds() const override { return {row_lower_, row_upper_, own_}; }
+    MultiplierStarts multiplier_starts() const override { return {}; }
     const Columns &jacobian_pattern() const override { return jacobian_; }
     const Pattern &hessian_pattern() const override { return hessian_; }
 
@@ -256,6 +258,7 @@ class Hyperbolic final : public Problem
     Shape shape() const override { return {.variables = 2, .rows = 1}; }
     Bounds variable_bounds() const override { return {lower_, upper_, own_}; }
     Bounds row_bounds() const override { return {zero_, zero_, row_}; }
+    MultiplierStarts multiplier_starts() const override { return {}; }
     const Columns &jacobian_pattern() const override { return jacobian_; }
     const Pattern &hessian_pattern() const override { return hessian_; }
 
@@ -317,6 +320,7 @@ class Steep final : public Problem
     Shape shape() const override { return {.variables = 1, .rows = 0}; }
     Bounds variable_bounds() const override { return {lower_, upper_, own_}; }
     Bounds row_bounds() const override { return {{}, {}, {}}; }
+    MultiplierStarts multiplier_starts() const override { return {}; }
     const Columns &jacobian_pattern() const override { return jacobian_; }
     const Pattern &hessian_pattern() const override { return hessian_; }
 
@@ -355,6 +359,7 @@ class Sextic final : public Problem
     Shape shape() const override { return {.variables = 1, .rows = 0}; }
     Bounds variable_bounds() const override { return {lower_, upper_, own_}; }
     Bounds row_bounds() const override { return {{}, {}, {}}; }
+    MultiplierStarts multiplier_starts() const override { return {}; }
     const Columns &jacobian_pattern() const override { return jacobian_; }
     const Pattern &hessian_pattern() const override { return hessian_; }
 

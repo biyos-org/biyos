@@ -10,6 +10,7 @@
 #include "model/parts/attributes/names.hpp"
 #include "model/parts/attributes/nl_file.hpp"
 #include "model/parts/attributes/records.hpp"
+#include "model/parts/attributes/starts.hpp"
 
 #include <array>
 #include <cstddef>
@@ -189,6 +190,15 @@ class Model
                         std::span<const Real> relative);
     void delete_tolerances(Family family, std::span<const Index> indices);
 
+    Real start_of(Family family, Index index) const;
+    void set_starts(Family family, std::span<const Index> indices, std::span<const Real> values);
+    void delete_starts(Family family, std::span<const Index> indices);
+    Real multiplier_start_of(Family family, Index index) const;
+    void set_multiplier_starts(Family family,
+                               std::span<const Index> indices,
+                               std::span<const Real> values);
+    void delete_multiplier_starts(Family family, std::span<const Index> indices);
+
     const NlFile *nl_file() const noexcept;
     void set_nl_file(NlFile file);
 
@@ -313,9 +323,12 @@ class Model
     std::vector<Index> delete_callbacks(std::span<const Index> indices);
 
   private:
+    static std::size_t slot(Family family) noexcept { return static_cast<std::size_t>(family); }
     void forget_file(std::size_t changed) noexcept;
     void renumber_names(Family family, std::span<const Index> map) noexcept;
     void renumber_tolerances(Family family, std::span<const Index> map) noexcept;
+    void renumber_starts(Family family, std::span<const Index> map) noexcept;
+    void renumber_multiplier_starts(Family family, std::span<const Index> map) noexcept;
     void check_kinds(std::span<const Index> indices, std::span<const Variable> changed) const;
     void check_unused(std::span<const Index> map) const;
     void renumber_functions(std::span<const Index> map) noexcept;
@@ -335,6 +348,8 @@ class Model
     std::string name_;
     std::array<Names, kFamilies.size()> names_;
     std::array<RecordTolerances, kFamilies.size()> tolerances_;
+    std::array<RecordStarts, kFamilies.size()> starts_;
+    std::array<RecordStarts, kFamilies.size()> multiplier_starts_;
     std::optional<NlFile> nl_file_;
     std::vector<Variable> variables_;
     std::vector<Real> constants_;
@@ -359,5 +374,7 @@ class Model
     std::vector<Offset> roots_;
     std::vector<Callback> callbacks_;
 };
+
+using StartOf = Real (Model::*)(Family family, Index index) const;
 
 }

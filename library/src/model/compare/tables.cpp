@@ -87,11 +87,24 @@ std::string tolerated(const Model &a, const Model &b, Family family, Index index
     return differ(a.tolerance_of(family, index), b.tolerance_of(family, index));
 }
 
+std::string started(const Model &a, const Model &b, Family family, Index index)
+{
+    return compared("start", a.start_of(family, index), b.start_of(family, index));
+}
+
+std::string multiplier_started(const Model &a, const Model &b, Family family, Index index)
+{
+    const Real left = a.multiplier_start_of(family, index);
+    const Real right = b.multiplier_start_of(family, index);
+    return compared("multiplier start", left, right);
+}
+
 std::string variable_difference(const Model &a, const Model &b, Index variable)
 {
     return first_of({
         differ(a.variable(variable), b.variable(variable)),
         tolerated(a, b, Family::Variable, variable),
+        started(a, b, Family::Variable, variable),
         named(a, b, Family::Variable, variable),
     });
 }
@@ -112,6 +125,7 @@ std::string constraint_difference(const Model &a, const Model &b, Index constrai
     return first_of({
         differ(a.constraint(constraint), b.constraint(constraint)),
         tolerated(a, b, Family::Constraint, constraint),
+        multiplier_started(a, b, Family::Constraint, constraint),
         named(a, b, Family::Constraint, constraint),
     });
 }

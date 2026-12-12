@@ -30,6 +30,20 @@ bool held(const Model &model, Family family)
     return false;
 }
 
+using StartOf = Real (Model::*)(Family, Index) const;
+
+bool started(const Model &model, Family family, StartOf start_of)
+{
+    for (Index k = 0; k < model.n_of(family); ++k)
+    {
+        if (!std::isnan((model.*start_of)(family, k)))
+        {
+            return true;
+        }
+    }
+    return false;
+}
+
 bool named(const Model &model, Family family)
 {
     for (Index k = 0; k < model.n_of(family); ++k)
@@ -109,6 +123,18 @@ void warn_leftovers(Stream stream,
     leave_out(place, ranked(model), "the objective priority");
     leave_out(place, named(model, Family::Indicator), "the indicator names");
     leave_out(place, !settings.empty(), "the model options");
+}
+
+void warn_starts(Stream stream,
+                 const Model &model,
+                 const std::string &file,
+                 std::string_view format)
+{
+    const Place place{.stream = stream, .file = file, .format = format};
+    const bool points = started(model, Family::Variable, &Model::start_of);
+    const bool multipliers = started(model, Family::Constraint, &Model::multiplier_start_of);
+    leave_out(place, points, "the starts");
+    leave_out(place, multipliers, "the multiplier starts");
 }
 
 }

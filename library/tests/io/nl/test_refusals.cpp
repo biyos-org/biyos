@@ -79,20 +79,6 @@ b
 3
 )";
 
-constexpr std::string_view kSkippedTail = R"(C0
-n0
-O0 0
-n0
-d1
-0 1
-x1
-0 2
-r
-3
-b
-3
-)";
-
 }
 
 TEST(NlTest, Formats)
@@ -135,15 +121,6 @@ TEST(NlTest, Call)
 TEST(NlTest, String)
 {
     EXPECT_EQ(tiny_fault(kStringTail), refused(12, "strings"));
-}
-
-TEST(NlTest, Skipped)
-{
-    const std::vector<std::string> wanted{
-        "file 't.nl' line 15: the file's dual guesses are skipped",
-        "file 't.nl' line 17: the file's starting point is skipped",
-    };
-    EXPECT_EQ(infos_of(tiny_with(kSkippedTail)), wanted);
 }
 
 TEST(NlTest, Suffixes)

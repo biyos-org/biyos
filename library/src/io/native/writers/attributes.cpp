@@ -43,6 +43,25 @@ std::vector<Index> indices_where(const Model &model, Family family, Test test)
     return indices;
 }
 
+void print_values(const Model &model,
+                  std::ostream &output,
+                  Part part,
+                  Family family,
+                  StartOf start_of)
+{
+    const auto given = [&](Index k) { return !std::isnan((model.*start_of)(family, k)); };
+    const std::vector<Index> indices = indices_where(model, family, given);
+    if (indices.empty())
+    {
+        return;
+    }
+    print_header(output, part, noun_of(family), indices.size());
+    for (const Index k : indices)
+    {
+        output << k << ' ' << text_of((model.*start_of)(family, k)) << '\n';
+    }
+}
+
 }
 
 void print_name(const Model &model, std::ostream &output)
@@ -84,6 +103,16 @@ void print_tolerances(const Model &model, std::ostream &output, Family family)
         output << k << ' ' << tolerance_text(tolerance.absolute) << ' '
                << tolerance_text(tolerance.relative) << '\n';
     }
+}
+
+void print_starts(const Model &model, std::ostream &output, Family family)
+{
+    print_values(model, output, Part::Starts, family, &Model::start_of);
+}
+
+void print_multiplier_starts(const Model &model, std::ostream &output, Family family)
+{
+    print_values(model, output, Part::Multipliers, family, &Model::multiplier_start_of);
 }
 
 }
