@@ -435,6 +435,16 @@ TEST_F(ResidualTest, Theta)
     EXPECT_DOUBLE_EQ(violation.norm(primal), 5.0);
 }
 
+TEST_F(ResidualTest, Price)
+{
+    Quadratic problem = known();
+    const Form built = form(problem);
+    const Violation violation(built, Tolerances(Lookup(options)));
+    EXPECT_EQ(violation.price(std::vector<Real>(4, 0.0)), 0.0);
+    EXPECT_DOUBLE_EQ(violation.price(std::vector<Real>{1.0, -4.0, 0.0, 2e-3}), 4e-6);
+    EXPECT_DOUBLE_EQ(violation.price(std::vector<Real>{0.0, 0.0, 0.0, -1.0}), 1e-3);
+}
+
 TEST_F(ResidualTest, Ranged)
 {
     const std::vector<Bound> variables{{.lower = -kInfinity, .upper = kInfinity}};
