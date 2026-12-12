@@ -10,13 +10,18 @@ from listed import indexed
 
 NAMED = ("var", "fun", "con", "obj", "ind", "sos", "cone", "ccon")
 TOLERANCES = ("var", "con", "obj", "cone", "ccon")
-STARTS = (("var", "varstart"), ("con", "conmulstart"))
+STARTS = (
+    ("var", "varstart"),
+    ("var", "varmulstart"),
+    ("con", "conmulstart"),
+)
 SELECTIONS = ("idx", *NAMED, "pwl")
 WRITERS = [
     ("setvarbnd", "var", {"lb": 1.0, "ub": 1.0}),
     ("setvarknd", "var", {"knd": VariableKind.INTEGER}),
     ("setvartol", "var", {"atol": 0.5, "rtol": None}),
     ("setvarstart", "var", {"start": 1.5}),
+    ("setvarmulstart", "var", {"mulstart": -1.5}),
     ("setcst", "fun", {"cst": 1.5}),
     ("addcst", "fun", {"cst": 1.5}),
     ("attachexpr", "fun", {"node": 0}),
@@ -46,6 +51,7 @@ READERS = [
     ("getvar", "var"),
     ("getvartol", "var"),
     ("getvarstart", "var"),
+    ("getvarmulstart", "var"),
     ("getcst", "fun"),
     ("getrlinterm", None),
     ("getcon", "con"),
@@ -65,6 +71,7 @@ SCALAR_READERS = [
     ("getvarknd", "var"),
     ("getvartol", "var"),
     ("getvarstart", "var"),
+    ("getvarmulstart", "var"),
     ("getvar", "var"),
     ("getcst", "fun"),
     ("getconbnd", "con"),

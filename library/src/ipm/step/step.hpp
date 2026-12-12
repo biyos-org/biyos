@@ -42,6 +42,7 @@ class Step : public Brick
     Lengths lengths(const Iterate &iterate, const Iterate &direction, Real mu, Timing timing);
     Lengths reach(const Iterate &iterate, const Iterate &direction, Real fraction, Timing timing);
     void reset(Iterate &iterate, Real mu, Timing timing);
+    void reset(Iterate &iterate, std::span<const Index> entries, Real mu, Timing timing);
 
   private:
     virtual Lengths do_lengths(const Blocks &blocks,
@@ -58,6 +59,7 @@ class Step : public Brick
     const Blocks *blocks_ = nullptr;
     std::vector<Real> u_;
     std::vector<Real> du_;
+    std::vector<Real> w_;
 };
 
 }

@@ -46,7 +46,7 @@ void Push::do_point(const Form &form, std::span<Real> x) const noexcept
 void Push::do_complete(const Form &form, const Values &, Iterate &iterate) const noexcept
 {
     push(form.relaxed().s, iterate.s);
-    std::ranges::copy(form.original().multipliers, iterate.lambda.begin());
+    std::ranges::copy(form.original().multipliers.rows, iterate.lambda.begin());
     std::ranges::fill(iterate.w, 1.0);
 }
 

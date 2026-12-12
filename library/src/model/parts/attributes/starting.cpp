@@ -20,7 +20,7 @@ namespace
 constexpr std::string_view kStart = "start";
 constexpr std::string_view kMultiplierStart = "multiplier start";
 constexpr std::array kStarted{Family::Variable};
-constexpr std::array kMultiplied{Family::Constraint};
+constexpr std::array kMultiplied{Family::Variable, Family::Constraint};
 
 void check_family(std::span<const Family> holders, Family family, std::string_view what)
 {

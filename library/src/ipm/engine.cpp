@@ -131,8 +131,10 @@ Outcome Engine::run(std::span<const Real> start)
     note_exact();
     roles_.start->point(form_, start, iterate_, timing_);
     form_.evaluate(iterate_.x, values_, timing_);
-    roles_.start->complete(form_, values_, iterate_, timing_);
+    const std::vector<Index> given =
+        roles_.start->complete(form_, blocks_, values_, iterate_, timing_);
     progress_.mu = roles_.barrier->start();
+    roles_.step->reset(iterate_, given, progress_.mu, timing_);
     progress_.mode = roles_.barrier->mode();
     iteration_ = 0;
     while (next())

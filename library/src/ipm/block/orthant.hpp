@@ -28,6 +28,7 @@ class Orthant final : public Block
 
     Duals duals(std::span<const Real> w) const noexcept;
     Index widen(std::span<const Real> u, Real floor) noexcept;
+    std::vector<Index> take(std::span<const Real> z, std::span<Real> w) const;
 
     Index degree() const noexcept override;
     bool interior(std::span<const Real> u) const noexcept override;

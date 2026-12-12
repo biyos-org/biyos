@@ -1325,6 +1325,97 @@ class Model(Held):
         rows = picked(self, Variables, "var", var)
         self._call(*self._chosen("BIYOS_delvarstart", Variables, rows))
 
+    @overload
+    def setvarmulstart(
+        self, var: One[Variable], mulstart: Real | None
+    ) -> None: ...
+
+    @overload
+    def setvarmulstart(
+        self,
+        var: Many[Variable, Variables],
+        mulstart: Real | Sequence[Real] | None,
+    ) -> None: ...
+
+    def setvarmulstart(
+        self,
+        var: Selection[Variable, Variables],
+        mulstart: Real | Sequence[Real] | None,
+    ) -> None:
+        """Set the multiplier starts of variables.
+
+        A multiplier start is signed as the bound multipliers of a result,
+        any finite value; one covers both bounds. A variable may appear more
+        than once; its entries apply in order.
+
+        Parameters
+        ----------
+        var
+            The variables. With one index or view, ``mulstart`` is a scalar.
+            With several, a scalar applies to each.
+        mulstart
+            The new multiplier start of each; ``None`` changes nothing.
+
+        See Also
+        --------
+        BIYOS_setvarmulstartsp
+        BIYOS_setvarmulstartrg
+        """
+        setter = "BIYOS_setvarmulstart"
+        one, n, chosen = self._selected(setter, Variables, var)
+        self._call(*chosen, doubles("mulstart", mulstart, n, one))
+
+    @overload
+    def getvarmulstart(self, var: One[Variable]) -> Real | None: ...
+
+    @overload
+    def getvarmulstart(
+        self, var: Many[Variable, Variables]
+    ) -> list[Real | None]: ...
+
+    def getvarmulstart(
+        self, var: Selection[Variable, Variables]
+    ) -> Real | None | list[Real | None]:
+        """Read the multiplier starts of variables.
+
+        Parameters
+        ----------
+        var
+            The variables, in any order, any of them more than once. With one
+            index or view, the result is a scalar.
+
+        Returns
+        -------
+        mulstart
+            The multiplier start of each, None where it holds none.
+
+        See Also
+        --------
+        BIYOS_getvarmulstartsp
+        BIYOS_getvarmulstartrg
+        """
+        getter = "BIYOS_getvarmulstart"
+        (mulstart,) = self._getlist(getter, Variables, var, c_real)
+        found: Real | None | list[Real | None] = _each(_or_none, mulstart)
+        return found
+
+    def delvarmulstart(self, var: Selection[Variable, Variables]) -> None:
+        """Remove the multiplier starts of variables.
+
+        Parameters
+        ----------
+        var
+            The variables that lose their multiplier starts.
+            An index or a view stands for one variable.
+
+        See Also
+        --------
+        BIYOS_delvarmulstartsp
+        BIYOS_delvarmulstartrg
+        """
+        rows = picked(self, Variables, "var", var)
+        self._call(*self._chosen("BIYOS_delvarmulstart", Variables, rows))
+
     def getnvar(self) -> Index:
         """Return the number of variables.
 

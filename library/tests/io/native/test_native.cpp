@@ -350,9 +350,11 @@ TEST(NativeTest, Starts)
     model.set_multiplier_starts(Family::Constraint,
                                 std::span(&constraint, 1),
                                 std::span(&multiplier, 1));
+    model.set_multiplier_starts(Family::Variable, variables, std::array{-2.0, 0.5});
     const std::string written = native_text(model);
-    const std::string_view wanted =
-        "STARTS variable 2\n0 1.5\n2 -0.25\nMULTIPLIERS constraint 1\n0 3\nEND\n";
+    const std::string_view wanted = "STARTS variable 2\n0 1.5\n2 -0.25\n"
+                                    "MULTIPLIERS variable 2\n0 0.5\n2 -2\n"
+                                    "MULTIPLIERS constraint 1\n0 3\nEND\n";
     EXPECT_NE(written.find(wanted), std::string::npos);
     expect_round(model);
 }
