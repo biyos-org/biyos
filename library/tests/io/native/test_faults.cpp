@@ -152,6 +152,6 @@ TEST(NativeTest, ModelFaults)
               bad_line(4, "variable 1: unknown"));
     EXPECT_EQ(native_fault(text({"BIYOS 1", "STARTS constraint 1", "0 1", "END"})),
               bad_line(2, "family 'constraint': holds no start"));
-    EXPECT_EQ(native_fault(text({"BIYOS 1", "MULTIPLIERS variable 1", "0 1", "END"})),
-              bad_line(2, "family 'variable': holds no multiplier start"));
+    EXPECT_EQ(native_fault(text({"BIYOS 1", "MULTIPLIERS objective 1", "0 1", "END"})),
+              bad_line(2, "family 'objective': holds no multiplier start"));
 }

@@ -177,6 +177,7 @@ std::vector<Index> Model::delete_variables(std::span<const Index> indices)
     keep(variables_, map);
     renumber_tolerances(Family::Variable, map);
     renumber_starts(Family::Variable, map);
+    renumber_multiplier_starts(Family::Variable, map);
     renumber_terms(linear_ends_, linear_terms_, map);
     renumber_terms(quadratic_ends_, quadratic_terms_, map);
     renumber_variables(map);

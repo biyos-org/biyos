@@ -105,6 +105,7 @@ std::string variable_difference(const Model &a, const Model &b, Index variable)
         differ(a.variable(variable), b.variable(variable)),
         tolerated(a, b, Family::Variable, variable),
         started(a, b, Family::Variable, variable),
+        multiplier_started(a, b, Family::Variable, variable),
         named(a, b, Family::Variable, variable),
     });
 }
