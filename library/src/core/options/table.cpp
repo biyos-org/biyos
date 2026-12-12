@@ -159,7 +159,7 @@ constexpr std::array kTable{
         .name = "la_order",
         .scope = Scope::Model,
         .rule = StringRule{.default_value = "amd"},
-        .doc = "The fill-reducing ordering of a sparse factor: natural or amd.",
+        .doc = "The fill-reducing ordering of a sparse factor: natural, amd or matched.",
         .versions = {.since = {0, 1, 0}},
     },
     OptionSpec{

@@ -27,26 +27,6 @@ namespace biyos::linalg
 namespace
 {
 
-template <typename T> void check_length(std::string_view what, std::span<const T> items, Index n)
-{
-    if (!items.empty() && items.size() != to_size(n))
-    {
-        refuse(std::string(what), text_of(items.size()) + " for size " + text_of(n));
-    }
-}
-
-void check_signs(Index n, std::span<const std::int8_t> signs)
-{
-    check_length("signs", signs, n);
-    for (std::size_t i = 0; i < signs.size(); ++i)
-    {
-        if (signs[i] != 1 && signs[i] != -1)
-        {
-            refuse("sign of " + text_of(i), "is " + text_of(signs[i]) + ", not 1 or -1");
-        }
-    }
-}
-
 void check_order(Index n, std::span<const Index> order)
 {
     check_length("order", order, n);

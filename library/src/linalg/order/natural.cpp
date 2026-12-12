@@ -17,7 +17,7 @@ Ordering::Capabilities Natural::capabilities() const noexcept
 
 void Natural::prepare(Index, Offset) {}
 
-void Natural::fill(const Pattern &, std::span<Index> order)
+void Natural::fill(const Pattern &, const Hints &, std::span<Index> order)
 {
     std::iota(order.begin(), order.end(), Index{0});
 }

@@ -71,10 +71,11 @@ Factored factored(BIYOS_env *env, const Matrix &matrix)
     const std::vector<double> b = product(matrix, ones);
     std::vector<double> x = b;
     const BIYOS_index n = matrix.size;
+    const std::vector<BIYOS_int> signs = saddle_signs(matrix);
     Stopwatch watch;
     const BIYOS_offset *counts = matrix.counts.data();
     const BIYOS_index *rows = matrix.rows.data();
-    check(env, brick.table.analyse(n, counts, rows, nullptr, nullptr, nullptr, nullptr, inst));
+    check(env, brick.table.analyse(n, counts, rows, signs.data(), nullptr, nullptr, nullptr, inst));
     watch.lap("analyse");
     factor(env, brick, matrix);
     watch.lap("factor");
