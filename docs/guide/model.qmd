@@ -46,6 +46,8 @@ A call on items already added comes in two forms. The `sp` form takes a list of 
 
 `BIYOS_setvarstartsp` gives variables a start, where a solve begins. A variable without one begins at 0, and a solve moves either inside the bounds ([Variables](#sec-capi-variables)).
 
+`BIYOS_setvarmulstartsp` gives the multipliers of a variable's bounds a start, one value signed as the bound multipliers a solve returns ([Variables](#sec-capi-variables)).
+
 ## Functions {#sec-model-functions}
 
 A function is
