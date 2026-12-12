@@ -127,11 +127,15 @@ Quadratic disc()
     return {{.linear = {1.0, 2.0}, .quadratic = {}}, variables, rows};
 }
 
-std::size_t solve_allocations(Env &env, int limit, std::string_view barrier)
+std::size_t solve_allocations(Env &env,
+                              int limit,
+                              std::string_view barrier,
+                              std::string_view restore = "feasibility")
 {
     Options options(env);
     options.set_int(Option::IterationLimit, limit);
     options.set_string(Option::IpmBarrier, barrier);
+    options.set_string(Option::IpmRestore, restore);
     const Lookup lookup(options);
     TimingTree tree;
     const Timing timing{env.stream(), tree};
@@ -394,6 +398,14 @@ TEST(AllocationTest, Restore)
     TimingTree tree;
     restore_allocations(env, tree, 4);
     EXPECT_EQ(restore_allocations(env, tree, 2), restore_allocations(env, tree, 4));
+}
+
+TEST(AllocationTest, Unrestored)
+{
+    Env env;
+    biyos::solver::add_bricks(env.registry(), env.pool());
+    EXPECT_EQ(solve_allocations(env, 4, "monotone", "feasibility"),
+              solve_allocations(env, 4, "monotone", "none"));
 }
 
 TEST(AllocationTest, Probing)
