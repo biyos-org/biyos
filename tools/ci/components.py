@@ -7,16 +7,17 @@ from pathlib import Path
 
 OWNER = "library"
 NESTED = "interfaces"
+PYTHON = "pyproject.toml"
 DRIVERS = (".github/", "tools/ci/")
 CHANGES = "tools/ci/changes.py"
 CMAKE = re.compile(r"(^|/)(CMakeLists\.txt|[^/]+\.cmake)$")
 LINKED = re.compile(r"\bbiyos::")
 PACKAGE = re.compile(r"\bfind_package\(\s*biyos\b", re.IGNORECASE)
+PROJECT = re.compile(r"\bproject\(", re.IGNORECASE)
 SUBDIRECTORY = re.compile(
     r"\badd_subdirectory\(\s*\"?([^\s\")]+)", re.IGNORECASE
 )
 SOURCES = "names the library sources"
-TOOL = "names the linear system tool"
 ROUTE = "routes a job on part of a library folder"
 SIBLING = "reaches into another component"
 
@@ -31,13 +32,12 @@ TEXT = {
     SOURCES: library_pattern("src"),
     "names the library bench": library_pattern("bench"),
     "names a build tree": r"\bbuild[\w-]*/",
-    TOOL: r"(?<![\w.])linalg\b",
     "walks up through ../..": r"\.\./\.\.",
     "walks up through parents[N]": r"\bparents\[\d+\]",
     "walks up through .parent.parent": r"\.parent\.parent\b",
 }
 INSIDE = {"names the library folder": r"\blibrary/"}
-ROUTES = {ROUTE: r"[\"']library/(src|bench)/(?!\*[\"'])"}
+ROUTES = {ROUTE: r"[\"']library/src/(?!\*[\"'])"}
 ALLOWED = {}
 
 
@@ -68,12 +68,28 @@ def top_cmake(component):
     return f"{component}/CMakeLists.txt"
 
 
-def components(paths):
-    found = {
-        component_of(path)
-        for path in paths
-        if path == top_cmake(component_of(path))
-    }
+def project_file(root, path):
+    name = posixpath.basename(path)
+    if name == PYTHON:
+        return True
+    if not CMAKE.search(path):
+        return False
+    text = text_of(root, path)
+    if PACKAGE.search(text):
+        return True
+    return name == "CMakeLists.txt" and bool(PROJECT.search(text))
+
+
+def found_by(root, path):
+    component = component_of(path)
+    if path == top_cmake(component):
+        return True
+    nested = path.startswith(f"{NESTED}/")
+    return nested and project_file(root, path)
+
+
+def components(root, paths):
+    found = {component_of(path) for path in paths if found_by(root, path)}
     return sorted(found - {OWNER})
 
 
@@ -136,11 +152,30 @@ def structure(root, paths, component):
     return problems
 
 
+def nested_project(root, path, owners):
+    component = component_of(path)
+    folder = posixpath.dirname(path)
+    if component not in owners or folder == component:
+        return None
+    if not project_file(root, path):
+        return None
+    return folder, component
+
+
+def nesting(root, paths, found):
+    owners = {*found, OWNER}
+    folders = {nested_project(root, path, owners) for path in paths}
+    return [
+        (folder, f"holds a project inside {component}", 0)
+        for folder, component in sorted(folders - {None})
+    ]
+
+
 def breaches(root):
     paths = tracked(root)
-    found = components(paths)
+    found = components(root, paths)
     inside = {component: inside_rules(component, found) for component in found}
-    problems = []
+    problems = nesting(root, paths, found)
     for component in found:
         problems += structure(root, paths, component)
     for path in paths:
