@@ -42,6 +42,7 @@ using biyos::Timing;
 using biyos::TimingTree;
 using biyos::ipm::Form;
 using biyos::ipm::Outcome;
+using biyos::test::concave;
 using biyos::test::equality;
 using biyos::test::Quadratic;
 using std::chrono::seconds;
@@ -74,7 +75,9 @@ class DeadlineTest : public testing::Test
         biyos::solver::add_bricks(env.registry(), env.pool());
         options.set_double(Option::TimeLimit, 1.0);
         const auto span = [this](const Event &event) { spanned(event); };
+        const auto line = [this](const Event &) { announced(); };
         env.events().add_hook(EventKind::Span, EventLevel::Info, span);
+        env.events().add_hook(EventKind::Iteration, EventLevel::Info, line);
     }
 
     Outcome solve(Quadratic &problem, const Reals &start)
@@ -108,6 +111,14 @@ class DeadlineTest : public testing::Test
         }
     }
 
+    void announced()
+    {
+        if (late_iteration)
+        {
+            expire();
+        }
+    }
+
     FakeClock &clock;
     Env env;
     Options options{env};
@@ -115,6 +126,7 @@ class DeadlineTest : public testing::Test
     TimingTree tree;
     Timing timing{env.stream(), tree};
     bool late_prepare = false;
+    bool late_iteration = false;
     std::size_t prepares = 0;
     std::size_t factors = 0;
 
@@ -136,4 +148,16 @@ TEST_F(DeadlineTest, Setup)
     EXPECT_EQ(outcome.iterations, 0);
     EXPECT_EQ(prepares, 1U);
     EXPECT_EQ(factors, 0U);
+}
+
+TEST_F(DeadlineTest, Retry)
+{
+    late_iteration = true;
+    options.set_string(Option::IpmCorrect, "inertia");
+    Quadratic problem = concave();
+    const Outcome outcome = solve(problem, {1.0});
+    EXPECT_EQ(outcome.report.status, TerminationStatus::TimeLimit);
+    EXPECT_EQ(outcome.report.claim, Claim::None);
+    EXPECT_EQ(outcome.iterations, 0);
+    EXPECT_EQ(factors, 1U);
 }

@@ -101,6 +101,7 @@ class Engine
     {
         Done,
         Refused,
+        Stopped,
         Failed
     };
 

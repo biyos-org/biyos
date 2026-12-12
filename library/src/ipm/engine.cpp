@@ -239,13 +239,19 @@ bool Engine::advanced()
         fail("the Hessian is not finite");
         return false;
     }
-    const Factoring factoring = factored(*hessian);
-    if (factoring == Factoring::Failed)
+    switch (factored(*hessian))
     {
+    case Factoring::Done:
+        return searched();
+    case Factoring::Refused:
+        return restored("the KKT matrix has the wrong inertia");
+    case Factoring::Stopped:
+        check();
+        return false;
+    case Factoring::Failed:
         return false;
     }
-    return factoring == Factoring::Done ? searched()
-                                        : restored("the KKT matrix has the wrong inertia");
+    return false;
 }
 
 bool Engine::searched()
@@ -286,6 +292,10 @@ Engine::Factoring Engine::factored(std::span<const Real> hessian)
         {
             accept(singular, delta);
             return Factoring::Done;
+        }
+        if (deadline_.reached())
+        {
+            return Factoring::Stopped;
         }
         const std::optional<Delta> retried =
             roles_.correction->retry(report, expected, progress_.mu);
