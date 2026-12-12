@@ -82,6 +82,9 @@ using biyos::ipm::Setup;
 using biyos::ipm::Subproblem;
 using biyos::ipm::Trial;
 using biyos::ipm::Unrestored;
+using biyos::stopping::check_of;
+using biyos::stopping::kFeasibility;
+using biyos::stopping::Verdict;
 using biyos::test::Bound;
 using biyos::test::circle;
 using biyos::test::equality;
@@ -154,6 +157,14 @@ Quadratic distant()
     return {{.linear = {0.0}, .quadratic = {}}, variables, rows};
 }
 
+Quadratic unreachable()
+{
+    const std::vector<Bound> variables{{.lower = -kInfinity, .upper = kInfinity}};
+    const std::vector<Row> rows{{.function = {.linear = {0.0}, .quadratic = {2.0}},
+                                 .bound = {.lower = -1.0, .upper = -1.0}}};
+    return {{.linear = {1.0}, .quadratic = {}}, variables, rows};
+}
+
 struct Gate
 {
     bool open = true;
@@ -182,6 +193,9 @@ Factory<Globalization> refused(Gate &gate)
 
 class Lowered final : public Restoration
 {
+  public:
+    explicit Lowered(Real mu) : mu_(mu) {}
+
   private:
     Problem *do_prepare(Form &form, Timing timing) override
     {
@@ -191,7 +205,7 @@ class Lowered final : public Restoration
     Real do_start(const Entry &entry, Iterate &inner) override
     {
         feasibility_.start(entry, inner);
-        return kLowered;
+        return mu_;
     }
 
     void do_recover(const Iterate &inner,
@@ -202,7 +216,13 @@ class Lowered final : public Restoration
     }
 
     Feasibility feasibility_;
+    Real mu_;
 };
+
+Factory<Restoration> lowered(Real mu)
+{
+    return [mu](const Lookup &) { return std::make_unique<Lowered>(mu); };
+}
 
 class Counted final : public Barrier
 {
@@ -352,9 +372,8 @@ class RestorationTest : public testing::Test
         biyos::solver::add_bricks(env.registry(), env.pool());
         env.registry().add<Globalization>("refused", {}, refused(gate));
         env.registry().add<Barrier>("counted", {}, counted(restorations));
-        env.registry().add<Restoration>("lowered",
-                                        {},
-                                        [](const Lookup &) { return std::make_unique<Lowered>(); });
+        env.registry().add<Restoration>("lowered", {}, lowered(kLowered));
+        env.registry().add<Restoration>("broken", {}, lowered(kNan));
         env.events().add_hook(EventKind::Iteration, EventLevel::Info, keep(iterations));
         env.events().add_hook(EventKind::Message, EventLevel::Debug, keep(messages));
         env.events().add_hook(EventKind::Iteration, EventLevel::Info, keep(log));
@@ -712,6 +731,45 @@ TEST_F(RestorationTest, Closed)
     EXPECT_EQ(texts(messages, EventLevel::Warning), Texts{kStopped});
     EXPECT_EQ(texts(messages, EventLevel::Debug), (Texts{kStarts, kEnds}));
     EXPECT_EQ(gate.augments, 1);
+}
+
+TEST_F(RestorationTest, Infeasible)
+{
+    options.set_string(Option::IpmGlobalize, "refused");
+    gate.open = false;
+    Quadratic problem = unreachable();
+    const Outcome outcome = solve(problem, {1.0}, "feasibility");
+    EXPECT_EQ(outcome.report.status, TerminationStatus::LocallyInfeasible);
+    EXPECT_EQ(outcome.report.claim, Claim::Local);
+    EXPECT_EQ(check_of(outcome.report, kFeasibility).verdict, Verdict::Failed);
+    EXPECT_NEAR(outcome.iterate.x[0], 0.0, kNear);
+    EXPECT_TRUE(texts(messages, EventLevel::Warning).empty());
+    EXPECT_EQ(texts(messages, EventLevel::Debug), (Texts{kStarts, kEnds}));
+}
+
+TEST_F(RestorationTest, Limited)
+{
+    options.set_string(Option::IpmGlobalize, "refused");
+    options.set_int(Option::IterationLimit, 2);
+    gate.open = false;
+    Quadratic problem = unreachable();
+    const Outcome outcome = solve(problem, {1.0}, "feasibility");
+    EXPECT_EQ(outcome.report.status, TerminationStatus::IterationLimit);
+    EXPECT_EQ(outcome.report.claim, Claim::None);
+    EXPECT_TRUE(texts(messages, EventLevel::Warning).empty());
+}
+
+TEST_F(RestorationTest, Broken)
+{
+    options.set_string(Option::IpmGlobalize, "refused");
+    gate.open = false;
+    Quadratic problem = unreachable();
+    const Outcome outcome = solve(problem, {1.0}, "broken");
+    EXPECT_EQ(outcome.report.status, TerminationStatus::NumericalTrouble);
+    EXPECT_EQ(outcome.report.claim, Claim::None);
+    const Texts warnings = texts(messages, EventLevel::Warning);
+    ASSERT_FALSE(warnings.empty());
+    EXPECT_EQ(warnings.back(), kStopped);
 }
 
 TEST_F(RestorationTest, Feasible)

@@ -394,9 +394,19 @@ Report merged(Report recheck, const Report &engine)
         }
     }
     conclude(recheck);
-    if (recheck.claim == Claim::None && engine.status == TerminationStatus::NumericalTrouble)
+    if (recheck.claim != Claim::None)
     {
-        recheck.status = TerminationStatus::NumericalTrouble;
+        return recheck;
+    }
+    if (engine.status == TerminationStatus::NumericalTrouble)
+    {
+        recheck.status = engine.status;
+    }
+    if (engine.status == TerminationStatus::LocallyInfeasible &&
+        check_of(recheck, kFeasibility).verdict == Verdict::Failed)
+    {
+        recheck.status = engine.status;
+        recheck.claim = engine.claim;
     }
     return recheck;
 }

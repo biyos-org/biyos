@@ -387,6 +387,35 @@ class Sextic final : public Problem
     Pattern hessian_{1, {0, 1}, {0}};
 };
 
+class Flat final : public Problem
+{
+  public:
+    Shape shape() const override { return {.variables = 1, .rows = 0}; }
+    Bounds variable_bounds() const override { return {lower_, upper_, own_}; }
+    Bounds row_bounds() const override { return {{}, {}, {}}; }
+    const Columns &jacobian_pattern() const override { return jacobian_; }
+    const Pattern &hessian_pattern() const override { return hessian_; }
+
+    Real objective(std::span<const Real>) override { return kInfinity; }
+    void gradient(std::span<const Real>, std::span<Real> g) override { g[0] = 0.0; }
+    void rows(std::span<const Real>, std::span<Real>) override {}
+    void jacobian(std::span<const Real>, std::span<Real>) override {}
+    void hessian(std::span<const Real>,
+                 Real weight,
+                 std::span<const Real>,
+                 std::span<Real> values) override
+    {
+        values[0] = weight;
+    }
+
+  private:
+    Reals lower_{-kInfinity};
+    Reals upper_{kInfinity};
+    std::vector<Band> own_{{}};
+    Columns jacobian_{0, {0, 0}, {}};
+    Pattern hessian_{1, {0, 1}, {0}};
+};
+
 struct Trace
 {
     Reals u;
@@ -1359,6 +1388,15 @@ TEST_F(EngineTest, Duplicated)
     const Outcome outcome = solve(problem, {0.0, 0.0});
     expect_local(outcome);
     expect_near(outcome.iterate.x, {11.0 / 29.0, -33.0 / 29.0});
+}
+
+TEST_F(EngineTest, Unclaimed)
+{
+    Flat problem;
+    const Outcome outcome = solve(problem, {0.0});
+    expect_numeric(outcome);
+    ASSERT_EQ(warnings.size(), 1U);
+    EXPECT_EQ(warnings[0].text, "the objective is not finite");
 }
 
 TEST_F(EngineTest, Hidden)

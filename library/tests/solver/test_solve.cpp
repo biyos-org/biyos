@@ -297,6 +297,15 @@ TEST_P(SolveTest, Infeasible)
     EXPECT_EQ(check_of(result.report, "iterations").verdict, Verdict::Passed);
 }
 
+TEST_P(SolveTest, Unreachable)
+{
+    const Result result = solve(biyos::test::infeasible());
+    EXPECT_EQ(result.termination, TerminationStatus::LocallyInfeasible);
+    EXPECT_EQ(result.claim, Claim::Local);
+    EXPECT_EQ(result.primal, ResultStatus::Infeasible);
+    EXPECT_NEAR(result.point.x[0], 1.0, kNear);
+}
+
 TEST_P(SolveTest, Gap)
 {
     env.options().set_int(Option::Stopping, BIYOS_STOP_GAP);

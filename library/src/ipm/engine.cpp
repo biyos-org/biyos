@@ -165,7 +165,7 @@ Resumed Engine::resume(const Iterate &from, Real mu, Index first, Exit &exit)
         going = next();
     }
     exit_ = nullptr;
-    return {.last = iteration_, .exited = exited_, .status = status()};
+    return {.last = iteration_, .exited = exited_, .status = status(), .claim = claim()};
 }
 
 const Iterate &Engine::iterate() const noexcept
@@ -416,12 +416,27 @@ bool Engine::restored(std::string_view text)
         follow(roles_.barrier->restored(progress_.mu));
         return true;
     }
+    stopped(resumed.claim);
+    return false;
+}
+
+void Engine::stopped(Claim claim)
+{
+    const bool converged = claim != Claim::None;
+    if (converged)
+    {
+        leave();
+    }
     check();
-    if (report_->status == TerminationStatus::NotSolved)
+    if (report_->status != TerminationStatus::NotSolved)
+    {
+        return;
+    }
+    infeasible_ = converged && measures_.feasibility.verdict == stopping::Verdict::Failed;
+    if (!infeasible_)
     {
         fail("the restoration phase stopped without an acceptable point");
     }
-    return false;
 }
 
 void Engine::leave()
@@ -460,17 +475,27 @@ void Engine::restart(bool corrections)
 
 TerminationStatus Engine::status() const noexcept
 {
-    return trouble_ ? TerminationStatus::NumericalTrouble : report_->status;
+    if (trouble_)
+    {
+        return TerminationStatus::NumericalTrouble;
+    }
+    return infeasible_ ? TerminationStatus::LocallyInfeasible : report_->status;
+}
+
+Claim Engine::claim() const noexcept
+{
+    if (trouble_)
+    {
+        return Claim::None;
+    }
+    return infeasible_ ? Claim::Local : report_->claim;
 }
 
 Outcome Engine::outcome()
 {
     Outcome outcome{.iterate = std::move(iterate_), .report = *report_, .iterations = iteration_};
-    if (trouble_)
-    {
-        outcome.report.status = TerminationStatus::NumericalTrouble;
-        outcome.report.claim = Claim::None;
-    }
+    outcome.report.status = status();
+    outcome.report.claim = claim();
     return outcome;
 }
 

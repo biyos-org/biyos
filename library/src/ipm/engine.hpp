@@ -74,6 +74,7 @@ struct Resumed
     Index last = 0;
     bool exited = false;
     TerminationStatus status = TerminationStatus::NotSolved;
+    Claim claim = Claim::None;
 };
 
 class Recovery;
@@ -123,10 +124,12 @@ class Engine
     void moved(const Accepted &accepted, Index nonfinite);
     bool restored(std::string_view text);
     void leave();
+    void stopped(Claim claim);
     void widen();
     void fail(const std::string &text);
     void restart(bool corrections);
     TerminationStatus status() const noexcept;
+    Claim claim() const noexcept;
     Outcome outcome();
 
     Form &form_;
@@ -158,6 +161,7 @@ class Engine
     bool exited_ = false;
     bool stale_ = false;
     bool trouble_ = false;
+    bool infeasible_ = false;
     bool exact_noted_ = false;
     bool shift_noted_ = false;
 };
