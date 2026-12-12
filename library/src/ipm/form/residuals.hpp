@@ -38,6 +38,7 @@ class Violation
 
     std::span<const Real> weights() const noexcept;
     Real norm(std::span<const Real> primal) const noexcept;
+    Real price(std::span<const Real> lambda) const noexcept;
     Real noise(const Form &form,
                const Values &values,
                const Iterate &iterate,
