@@ -173,23 +173,23 @@ TEST(BudgetTest, Grow)
     budget.grow(room, kLast);
     EXPECT_TRUE(same(budget.room(), room));
     budget.grow({.values = 12, .rows = 0, .stack = 0, .front = 0}, kLast);
-    EXPECT_TRUE(same(budget.room(), Room{.values = 15, .rows = 11, .stack = 9, .front = 3}));
+    EXPECT_TRUE(same(budget.room(), Room{.values = 16, .rows = 11, .stack = 9, .front = 3}));
     budget.grow({.values = 0, .rows = 30, .stack = 10, .front = 9}, kLast);
-    EXPECT_TRUE(same(budget.room(), Room{.values = 15, .rows = 30, .stack = 12, .front = 9}));
+    EXPECT_TRUE(same(budget.room(), Room{.values = 16, .rows = 30, .stack = 16, .front = 9}));
 }
 
 TEST(BudgetTest, Zero)
 {
     Budget budget = whole(arrow(0.0));
     budget.grow({.values = 8, .rows = 7, .stack = 6, .front = 2}, kLast);
-    EXPECT_TRUE(same(budget.room(), Room{.values = 8, .rows = 7, .stack = 6, .front = 2}));
+    EXPECT_TRUE(same(budget.room(), Room{.values = 14, .rows = 7, .stack = 6, .front = 2}));
 }
 
 TEST(BudgetTest, Peak)
 {
     Budget budget = whole(arrow(0.0));
     budget.grow({.values = 4, .rows = 4, .stack = 7, .front = 3}, 1);
-    EXPECT_TRUE(same(budget.room(), Room{.values = 7, .rows = 7, .stack = 7, .front = 3}));
+    EXPECT_TRUE(same(budget.room(), Room{.values = 7, .rows = 7, .stack = 12, .front = 4}));
 }
 
 TEST(BudgetTest, Ahead)
@@ -203,7 +203,7 @@ TEST(BudgetTest, Excess)
 {
     Budget budget = whole(arrow(0.0));
     budget.grow({.values = 5, .rows = 5, .stack = 7, .front = 2}, 1);
-    EXPECT_TRUE(same(budget.room(), Room{.values = 9, .rows = 9, .stack = 7, .front = 2}));
+    EXPECT_TRUE(same(budget.room(), Room{.values = 9, .rows = 9, .stack = 12, .front = 2}));
 }
 
 TEST(BudgetTest, Prefix)
@@ -230,9 +230,11 @@ TEST(BudgetTest, Beyond)
     ASSERT_GT(peak, Offset{kOrder} * kOrder);
     Budget budget = whole(tree);
     budget.grow({.values = 0, .rows = 0, .stack = peak + 10, .front = 0}, 0);
-    EXPECT_EQ(budget.room().stack, peak + 10);
+    EXPECT_EQ(budget.room().stack, 2 * peak);
     budget.grow({.values = 0, .rows = 0, .stack = peak + 15, .front = 0}, 0);
-    EXPECT_EQ(budget.room().stack, peak + 20);
+    EXPECT_EQ(budget.room().stack, 2 * peak);
+    budget.grow({.values = 0, .rows = 0, .stack = 2 * peak + 1, .front = 0}, 0);
+    EXPECT_EQ(budget.room().stack, 4 * peak);
 }
 
 TEST(BudgetTest, Columns)
@@ -250,7 +252,20 @@ TEST(BudgetTest, Cap)
     budget.grow({.values = 0, .rows = 0, .stack = 13, .front = 4}, kLast);
     EXPECT_TRUE(same(budget.room(), Room{.values = 14, .rows = 14, .stack = 16, .front = 4}));
     budget.grow({.values = 0, .rows = 0, .stack = 17, .front = 4}, kLast);
-    EXPECT_EQ(budget.room().stack, Offset{26});
+    EXPECT_EQ(budget.room().stack, Offset{32});
+    Budget spare = whole(arrow(0.5));
+    spare.grow({.values = 0, .rows = 0, .stack = 0, .front = 4}, kLast);
+    EXPECT_EQ(spare.room().front, 4);
+}
+
+TEST(BudgetTest, Geometric)
+{
+    Budget budget = whole(arrow(0.0));
+    for (const Offset stack : {12, 16, 32, 64})
+    {
+        budget.grow({.values = 0, .rows = 0, .stack = budget.room().stack + 1, .front = 0}, 0);
+        EXPECT_EQ(budget.room().stack, stack);
+    }
 }
 
 TEST(BudgetTest, Large)
