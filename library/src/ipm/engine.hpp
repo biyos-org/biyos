@@ -123,6 +123,7 @@ class Engine
     bool take_step();
     void moved(const Accepted &accepted, Index nonfinite);
     bool restored(std::string_view text);
+    Recovery *recovery();
     void leave();
     void widen();
     void fail(const std::string &text);
@@ -144,6 +145,8 @@ class Engine
     Violation violation_;
     Line line_;
     Recorder recorder_;
+    const Registry &registry_;
+    const Lookup &lookup_;
     Stopping preset_;
     stopping::Policy policy_;
     stopping::Measures measures_{};

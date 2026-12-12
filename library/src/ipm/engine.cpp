@@ -102,9 +102,9 @@ Engine::Engine(Form &form,
             {values_, iterate_, direction_, residuals_},
             {*roles_.kkt, *roles_.step},
             timing),
-      recorder_(form, blocks_), preset_(preset), policy_(registry, lookup, preset),
-      u_(to_size(blocks_.size())), du_(u_.size()), response_(blocks_),
-      limit_(lookup.get_int(Option::IterationLimit))
+      recorder_(form, blocks_), registry_(registry), lookup_(lookup), preset_(preset),
+      policy_(registry, lookup, preset), u_(to_size(blocks_.size())), du_(u_.size()),
+      response_(blocks_), limit_(lookup.get_int(Option::IterationLimit))
 {
     roles_.correction->prepare(roles_.solver->capabilities(), roles_.kkt->definite());
     roles_.hessian->prepare(form_);
@@ -112,16 +112,6 @@ Engine::Engine(Form &form,
     roles_.barrier->prepare(blocks_);
     roles_.step->prepare(blocks_);
     restart(true);
-    if (Problem *inner = elastic())
-    {
-        recovery_ = std::make_unique<Recovery>(
-            Inner{.problem = *inner, .brick = *roles_.restore, .outer = form_.counts()},
-            registry,
-            lookup,
-            preset,
-            deadline,
-            timing);
-    }
 }
 
 Engine::~Engine() = default;
@@ -396,7 +386,7 @@ void Engine::moved(const Accepted &accepted, Index nonfinite)
 
 bool Engine::restored(std::string_view text)
 {
-    if (!recovery_ || measures_.feasibility.verdict == stopping::Verdict::Passed)
+    if (measures_.feasibility.verdict == stopping::Verdict::Passed || recovery() == nullptr)
     {
         fail(std::string(text));
         return false;
@@ -425,6 +415,28 @@ bool Engine::restored(std::string_view text)
         fail("the restoration phase stopped without an acceptable point");
     }
     return false;
+}
+
+Recovery *Engine::recovery()
+{
+    if (recovery_ != nullptr)
+    {
+        return recovery_.get();
+    }
+    Problem *inner = elastic();
+    if (inner == nullptr)
+    {
+        return nullptr;
+    }
+    const Timer timer(timing_.stream, timing_.tree, "ipm", "recovery");
+    recovery_ = std::make_unique<Recovery>(
+        Inner{.problem = *inner, .brick = *roles_.restore, .outer = form_.counts()},
+        registry_,
+        lookup_,
+        preset_,
+        deadline_,
+        timing_);
+    return recovery_.get();
 }
 
 void Engine::leave()
