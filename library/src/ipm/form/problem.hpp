@@ -57,6 +57,7 @@ class Problem
                          Real weight,
                          std::span<const Real> weights,
                          std::span<Real> values) = 0;
+    virtual bool reweight(Real) { return false; }
 };
 
 }
