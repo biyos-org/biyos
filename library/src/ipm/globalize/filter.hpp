@@ -21,7 +21,8 @@ class Filter final : public Globalization
     enum class Pricing
     {
         Full,
-        Cut
+        Cut,
+        Off
     };
 
     struct Reference
