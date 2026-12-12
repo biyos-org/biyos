@@ -53,6 +53,7 @@ constexpr Slope kTilted{.objective = 1e-6, .barrier = 0.0};
 constexpr Noise kWide{.theta = 1.0, .phi = 1e-7};
 constexpr Noise kSharp{.theta = 0.5, .phi = 1e-7};
 constexpr Measures kFlat{.theta = 1.0, .objective = 1.0, .barrier = 0.0, .noise = kWide};
+constexpr Real kScale = 1e-6;
 constexpr Measures kBand{.theta = 3.0, .objective = 1.0, .barrier = 0.0, .noise = kWide};
 
 class Scripted final : public Trial
@@ -368,6 +369,42 @@ TEST_F(FilterTest, Unit)
     EXPECT_EQ(accepted->kind, Acceptance::Objective);
 }
 
+TEST_F(FilterTest, Scale)
+{
+    const Measures now{.theta = 1e6, .objective = 3.0, .barrier = 0.0};
+    const Answers answers{{.theta = 2e6, .objective = 1.0, .barrier = 0.0}};
+    EXPECT_FALSE(accept(now, kFalling, answers).has_value());
+    Filter scaled;
+    scaled.prepare({.iterations = 10, .unit = 1.0, .scale = kScale});
+    Scripted trial(now, kFalling, answers);
+    const std::optional<Accepted> accepted = scaled.accept(trial, kLengths, kMu, timing);
+    ASSERT_TRUE(accepted.has_value());
+    EXPECT_EQ(accepted->trials, 1);
+    EXPECT_EQ(accepted->kind, Acceptance::Feasibility);
+    expect_corners(scaled, {now});
+}
+
+TEST_F(FilterTest, Domination)
+{
+    const Measures wide{.theta = 2e6, .objective = 1.0, .barrier = 0.0};
+    const Measures narrow{.theta = 1e6, .objective = 0.0, .barrier = 0.0};
+    filter.augment(wide);
+    filter.augment(narrow);
+    expect_corners(filter, {wide, narrow});
+    Filter scaled;
+    scaled.prepare({.iterations = 10, .unit = 1.0, .scale = kScale});
+    scaled.augment(wide);
+    scaled.augment(narrow);
+    expect_corners(scaled, {narrow});
+    const Measures low{.theta = 2e6, .objective = 0.5, .barrier = 0.0};
+    const Measures high{.theta = 1e6, .objective = 1.0, .barrier = 0.0};
+    Filter kept;
+    kept.prepare({.iterations = 10, .unit = 1.0, .scale = kScale});
+    kept.augment(low);
+    kept.augment(high);
+    expect_corners(kept, {low, high});
+}
+
 TEST_F(FilterTest, Edge)
 {
     Scripted armijo({.theta = 0.0, .objective = 1.0, .barrier = 0.0},
@@ -390,9 +427,11 @@ TEST_F(FilterTest, Shortest)
         Real theta;
         Real slope;
         std::size_t trials;
+        Real scale = 1.0;
     };
     const std::vector<Case> cases{{.theta = 1.0, .slope = 1.0, .trials = 21},
                                   {.theta = 1.0, .slope = -10.0, .trials = 25},
+                                  {.theta = 1.0, .slope = -10.0, .trials = 35, .scale = 1e-3},
                                   {.theta = 1e-5, .slope = -1.0, .trials = 38},
                                   {.theta = 1e-5, .slope = -1e-3, .trials = 28},
                                   {.theta = 5e-5, .slope = -1e4, .trials = 51}};
@@ -400,7 +439,7 @@ TEST_F(FilterTest, Shortest)
     {
         SCOPED_TRACE(tried.slope);
         Filter fresh;
-        fresh.prepare({.iterations = 10, .unit = 1.0});
+        fresh.prepare({.iterations = 10, .unit = 1.0, .scale = tried.scale});
         Scripted trial({.theta = tried.theta, .objective = 0.0, .barrier = 0.0},
                        {.objective = tried.slope, .barrier = 0.0},
                        {kBroken});

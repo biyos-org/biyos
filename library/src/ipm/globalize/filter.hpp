@@ -53,12 +53,13 @@ class Filter final : public Globalization
     Series second_order(Trial &trial, const Reference &now, Real alpha, Real mu) const;
     Accepted adopt(const Reference &now, const Corrected &point, Index trials, Real mu);
     Acceptance take(const Reference &now, const Measures &next, Noisy phi, Real alpha);
-    static Acceptance kind_of(const Reference &now, Noisy phi, Real alpha) noexcept;
+    Acceptance kind_of(const Reference &now, Noisy phi, Real alpha) const noexcept;
     bool admitted(const Measures &next, Noisy phi, Real mu) const noexcept;
     void insert(const Measures &corner);
 
     std::vector<Measures> corners_;
     Real unit_ = 1.0;
+    Real scale_ = 1.0;
     Real theta_max_ = 0.0;
     Real theta_min_ = 0.0;
     bool corrections_ = true;
