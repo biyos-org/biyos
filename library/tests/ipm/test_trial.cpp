@@ -25,6 +25,7 @@
 
 #include <gtest/gtest.h>
 
+#include <algorithm>
 #include <cmath>
 #include <cstddef>
 #include <limits>
@@ -269,6 +270,14 @@ TEST_F(LineTest, Current)
     const Measures current = scene.line.current(kMu);
     EXPECT_DOUBLE_EQ(current.theta, 3.0 / violation.weights()[0] + 1.5 / violation.weights()[1]);
     EXPECT_DOUBLE_EQ(current.objective, 9.5);
+}
+
+TEST_F(LineTest, Price)
+{
+    scene.iterate.lambda = {-2.0, 0.5};
+    const Real first = 2.0 * violation.weights()[0];
+    const Real second = 0.5 * violation.weights()[1];
+    EXPECT_DOUBLE_EQ(scene.line.price(), (std::max)(first, second));
 }
 
 TEST_F(LineTest, Noise)

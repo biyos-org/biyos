@@ -96,6 +96,11 @@ Slope Line::slope()
             .barrier = blocks_.slope(u_, du_)};
 }
 
+Real Line::price()
+{
+    return violation_.price(point_.iterate.lambda);
+}
+
 Real Line::unmoved()
 {
     const Iterate &iterate = point_.iterate;

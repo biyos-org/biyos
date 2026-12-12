@@ -68,6 +68,7 @@ class Scripted final : public Trial
     Measures current(Real) override { return now_; }
     Slope slope() override { return slope_; }
     Real unmoved() override { return still; }
+    Real price() override { return rate; }
     Measures at(Real alpha) override
     {
         alphas.push_back(alpha);
@@ -86,6 +87,7 @@ class Scripted final : public Trial
     std::vector<Real> alphas;
     std::vector<Real> weights;
     Real still = 0.0;
+    Real rate = 0.0;
 
   private:
     Measures now_;
