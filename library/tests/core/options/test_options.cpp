@@ -203,10 +203,10 @@ TEST(OptionTest, Defaults)
     EXPECT_DOUBLE_EQ(options.get_double(Option::ComplRel), 1e-6);
     EXPECT_EQ(options.get_int(Option::IterationLimit), 3000);
     EXPECT_EQ(options.get_string(Option::IpmKkt), "augmented");
-    EXPECT_EQ(options.get_string(Option::IpmCorrect), "fixed");
+    EXPECT_EQ(options.get_string(Option::IpmCorrect), "inertia");
     EXPECT_EQ(options.get_string(Option::IpmBarrier), "monotone");
     EXPECT_EQ(options.get_string(Option::IpmStep), "boundary");
-    EXPECT_EQ(options.get_string(Option::IpmGlobalize), "none");
+    EXPECT_EQ(options.get_string(Option::IpmGlobalize), "filter");
     EXPECT_EQ(options.get_string(Option::IpmStart), "push");
     EXPECT_EQ(options.get_string(Option::IpmHessian), "exact");
     EXPECT_EQ(options.get_double(Option::GapAbs), kInfinity);
@@ -219,7 +219,7 @@ TEST(OptionTest, Defaults)
     EXPECT_EQ(options.get_int(Option::BarrierWindow), 5);
     EXPECT_DOUBLE_EQ(options.get_double(Option::BarrierFallback), 0.8);
     EXPECT_FALSE(options.get_bool(Option::BarrierSafeguard));
-    EXPECT_EQ(options.get_string(Option::IpmRestore), "none");
+    EXPECT_EQ(options.get_string(Option::IpmRestore), "feasibility");
 }
 
 TEST(OptionTest, Bool)

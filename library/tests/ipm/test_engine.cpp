@@ -927,6 +927,8 @@ TEST_F(EngineTest, Hessian)
 
 TEST_F(EngineTest, Overflow)
 {
+    options.set_string(Option::IpmCorrect, "fixed");
+    options.set_string(Option::IpmGlobalize, "none");
     for (const std::string &name : env.registry().names<LinearSolver>())
     {
         SCOPED_TRACE(name);
@@ -942,6 +944,7 @@ TEST_F(EngineTest, Overflow)
 
 TEST_F(EngineTest, Residual)
 {
+    options.set_string(Option::IpmCorrect, "fixed");
     for (const std::string &name : env.registry().names<LinearSolver>())
     {
         SCOPED_TRACE(name);
@@ -1069,6 +1072,7 @@ TEST_F(EngineTest, Search)
 
 TEST_F(EngineTest, Inertia)
 {
+    options.set_string(Option::IpmCorrect, "fixed");
     Quadratic problem = concave();
     const Outcome outcome = solve(problem, {1.0});
     expect_numeric(outcome);
@@ -1132,6 +1136,8 @@ TEST_F(EngineTest, Nonfinite)
 
 TEST_F(EngineTest, Underflow)
 {
+    options.set_string(Option::IpmCorrect, "fixed");
+    options.set_string(Option::IpmGlobalize, "none");
     const Real lower = 1e9;
     Quadratic problem = ray(1e-3, lower);
     const Outcome outcome = solve(problem, {lower + 1.0});
@@ -1144,6 +1150,7 @@ TEST_F(EngineTest, Underflow)
 
 TEST_F(EngineTest, Twice)
 {
+    options.set_string(Option::IpmGlobalize, "none");
     const Real lower = 1e9;
     Quadratic problem = ray(10.0, lower);
     const Outcome outcome = solve(problem, {lower + 1.0});
@@ -1165,6 +1172,7 @@ TEST_F(EngineTest, Widen)
 
 TEST_F(EngineTest, Blind)
 {
+    options.set_string(Option::IpmCorrect, "fixed");
     options.set_string(Option::LinalgFactor, "blind");
     Quadratic problem = equality();
     const Outcome outcome = solve(problem, {0.0, 0.0});
@@ -1315,6 +1323,7 @@ TEST_F(EngineTest, Throw)
 
 TEST_F(EngineTest, Events)
 {
+    options.set_string(Option::IpmCorrect, "fixed");
     options.set_string(Option::IpmGlobalize, "filter");
     Exponential problem(Fault::None);
     const Outcome outcome = solve(problem, {0.0, 0.0});
@@ -1364,6 +1373,7 @@ TEST_F(EngineTest, Events)
 
 TEST_F(EngineTest, Threads)
 {
+    options.set_string(Option::IpmCorrect, "fixed");
     for (const std::string &name : env.registry().names<LinearSolver>())
     {
         SCOPED_TRACE(name);

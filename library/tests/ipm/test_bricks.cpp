@@ -2,9 +2,12 @@
 #include "core/options/lookup.hpp"
 #include "ipm/barrier/barrier.hpp"
 #include "ipm/correct/correct.hpp"
+#include "ipm/correct/inertia.hpp"
+#include "ipm/globalize/filter.hpp"
 #include "ipm/globalize/globalize.hpp"
 #include "ipm/hessian/hessian.hpp"
 #include "ipm/kkt/kkt.hpp"
+#include "ipm/restore/feasibility.hpp"
 #include "ipm/restore/restore.hpp"
 #include "ipm/start/start.hpp"
 #include "ipm/step/step.hpp"
@@ -19,8 +22,11 @@ using biyos::Env;
 using biyos::Lookup;
 using biyos::ipm::Barrier;
 using biyos::ipm::Correction;
+using biyos::ipm::Feasibility;
+using biyos::ipm::Filter;
 using biyos::ipm::Globalization;
 using biyos::ipm::Hessian;
+using biyos::ipm::Inertial;
 using biyos::ipm::Kkt;
 using biyos::ipm::Restoration;
 using biyos::ipm::Start;
@@ -49,16 +55,34 @@ TEST_F(BrickTest, Correction)
     EXPECT_NE(env.registry().make<Correction>("inertia", lookup), nullptr);
 }
 
+TEST_F(BrickTest, DefaultCorrection)
+{
+    const auto correction = env.registry().select<Correction>(lookup);
+    EXPECT_NE(dynamic_cast<Inertial *>(correction.get()), nullptr);
+}
+
 TEST_F(BrickTest, Globalization)
 {
     EXPECT_NE(env.registry().make<Globalization>("filter", lookup), nullptr);
     EXPECT_NE(env.registry().make<Globalization>("none", lookup), nullptr);
 }
 
+TEST_F(BrickTest, DefaultGlobalization)
+{
+    const auto globalization = env.registry().select<Globalization>(lookup);
+    EXPECT_NE(dynamic_cast<Filter *>(globalization.get()), nullptr);
+}
+
 TEST_F(BrickTest, Restoration)
 {
     EXPECT_NE(env.registry().make<Restoration>("feasibility", lookup), nullptr);
     EXPECT_NE(env.registry().make<Restoration>("none", lookup), nullptr);
+}
+
+TEST_F(BrickTest, DefaultRestoration)
+{
+    const auto restoration = env.registry().select<Restoration>(lookup);
+    EXPECT_NE(dynamic_cast<Feasibility *>(restoration.get()), nullptr);
 }
 
 TEST_F(BrickTest, Hessian)
