@@ -43,6 +43,7 @@
 #include <gtest/gtest.h>
 
 #include <algorithm>
+#include <cstddef>
 #include <cstdint>
 #include <limits>
 #include <memory>
@@ -145,6 +146,10 @@ constexpr std::uint64_t kGraphSeed = 7;
 constexpr std::uint64_t kDrawSeed = 11;
 constexpr Index kScattered = 3000;
 constexpr Index kHoled = 657;
+constexpr Index kShort = 16;
+constexpr Index kLong = 256;
+constexpr Real kRoomy = 4.0;
+constexpr std::string_view kRegrown = "factor storage regrown";
 
 struct Recipe
 {
@@ -357,6 +362,25 @@ Matrix overflowing(Index leaves, Index stem)
     return assemble(root + stem, entries);
 }
 
+Matrix chained(Index links)
+{
+    const Index root = 2 * links;
+    std::vector<Entry> entries = block_at(root, links, 0);
+    for (Index k = 0; k < links; ++k)
+    {
+        const Index zero = 2 * k;
+        const Index link = zero + 1;
+        const Index next = k + 1 < links ? link + 2 : root;
+        entries.insert(entries.end(),
+                       {{zero, zero, 0.0},
+                        {link, zero, 0.0},
+                        {root + k, zero, 1.0},
+                        {link, link, 4.0},
+                        {next, link, 1.0}});
+    }
+    return assemble(3 * links, entries);
+}
+
 Matrix nested(Index branches, Index stem)
 {
     const Index root = 2 * branches;
@@ -408,7 +432,7 @@ void expect_event(const Event &event,
 
 void expect_regrown(const Event &event, const std::vector<std::string> &values)
 {
-    expect_event(event, "factor storage regrown", {"values", "rows", "stack", "front"}, values);
+    expect_event(event, kRegrown, {"values", "rows", "stack", "front"}, values);
 }
 
 void expect_widened(const Event &event, const std::vector<std::string> &values)
@@ -539,6 +563,13 @@ class MultifrontalTest : public testing::Test
             threaded.threads = threads;
             expect_same(recipe, threaded, a, {});
         }
+    }
+
+    std::ptrdiff_t regrowths(const Recipe &recipe, const Matrix &a)
+    {
+        events_.clear();
+        expect_solved(recipe, a);
+        return std::ranges::count(events_, kRegrown, &Event::text);
     }
 
     int record()
@@ -706,8 +737,19 @@ TEST_F(MultifrontalTest, Regrown)
     EXPECT_EQ(factored(*solver, a).claim, Report::Claim::Exact);
     expect_rebuilt(*solver, biyos::test::dense_of(a));
     ASSERT_EQ(events_.size(), 3U);
-    expect_regrown(events_[0], {"5", "5", "8", "2"});
-    expect_regrown(events_[1], {"6", "6", "9", "2"});
+    expect_regrown(events_[0], {"5", "5", "9", "2"});
+    expect_regrown(events_[1], {"9", "9", "9", "2"});
+}
+
+TEST_F(MultifrontalTest, Geometric)
+{
+    record();
+    const Recipe tight{.amd = false, .nemin = 1, .slack = 0.0};
+    const Recipe roomy{.amd = false, .nemin = 1, .slack = kRoomy};
+    const Matrix a = chained(kLong);
+    EXPECT_EQ(regrowths(tight, a), regrowths(tight, chained(kShort)));
+    EXPECT_EQ(regrowths(roomy, a), 0);
+    expect_same(tight, roomy, a, {});
 }
 
 TEST_F(MultifrontalTest, Widened)

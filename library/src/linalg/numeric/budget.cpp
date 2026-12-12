@@ -25,6 +25,8 @@ using symbolic::Node;
 using symbolic::saturated_sum;
 using symbolic::share_of;
 
+constexpr Real kGrowth = 2.0;
+
 Offset raised(Offset base, Offset by, Offset cap) noexcept
 {
     return base + (std::min)(by, cap - base);
@@ -35,14 +37,14 @@ Offset padded(Offset base, Real ratio, Offset cap) noexcept
     return (std::max)(base, raised(base, share_of(base, ratio), cap));
 }
 
-Offset doubled(Offset base, Offset room, Offset cap) noexcept
+Offset enlarged(Offset room, Offset cap) noexcept
 {
-    return raised(room, room - base, room < cap ? cap : kLargestOffset);
+    return raised(room, share_of(room, kGrowth - 1.0), room < cap ? cap : kLargestOffset);
 }
 
-Offset regrown(Offset base, Offset room, Offset need, Offset cap) noexcept
+Offset regrown(Offset room, Offset need, Offset cap) noexcept
 {
-    return need <= room ? room : (std::max)(need, doubled(base, room, cap));
+    return need <= room ? room : (std::max)(need, enlarged(room, cap));
 }
 
 Offset projected(Offset base, Offset room, Offset need, Offset done, Offset cap) noexcept
@@ -51,7 +53,7 @@ Offset projected(Offset base, Offset room, Offset need, Offset done, Offset cap)
     Offset target = raised(base, share_of(need - done, ratio), cap);
     if (need > room)
     {
-        target = (std::max)(target, doubled(base, room, cap));
+        target = (std::max)(target, enlarged(room, cap));
     }
     return (std::max)({room, need, target});
 }
@@ -163,9 +165,8 @@ void Budget::grow(const Room &need, Index step) noexcept
     const std::size_t at = to_size(step);
     room_ = {.values = projected(base_.values, room_.values, need.values, values_[at], cap_.values),
              .rows = projected(base_.rows, room_.rows, need.rows, rows_[at], cap_.rows),
-             .stack = regrown(base_.stack, room_.stack, need.stack, cap_.stack),
-             .front =
-                 static_cast<Index>(regrown(base_.front, room_.front, need.front, cap_.front))};
+             .stack = regrown(room_.stack, need.stack, cap_.stack),
+             .front = static_cast<Index>(regrown(room_.front, need.front, cap_.front))};
 }
 
 std::vector<Budget> budgets_of(const symbolic::Tree &tree, const Split &split)
