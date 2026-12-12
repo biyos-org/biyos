@@ -10,6 +10,7 @@
 #include <memory>
 #include <span>
 #include <utility>
+#include <vector>
 
 namespace biyos::ipm
 {
@@ -169,6 +170,11 @@ void Blocks::gaps(std::span<const Real> u,
 Index Blocks::widen(std::span<const Real> u, Real floor) noexcept
 {
     return orthant_->widen(slice(u, 0), floor);
+}
+
+std::vector<Index> Blocks::take(std::span<const Real> z, std::span<Real> w) const
+{
+    return orthant_->take(z, slice(w, 0));
 }
 
 }

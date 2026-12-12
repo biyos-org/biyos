@@ -40,11 +40,11 @@ void check_bounds(const Bounds &bounds, Index count, std::string_view family)
     }
 }
 
-void check_multipliers(std::span<const Real> starts, Index count)
+void check_multipliers(std::span<const Real> starts, Index count, std::string_view family)
 {
     if (!starts.empty() && starts.size() != to_size(count))
     {
-        refuse("row multiplier starts do not match the count " + text_of(count));
+        refuse(std::string(family) + " multiplier starts do not match the count " + text_of(count));
     }
 }
 
@@ -57,7 +57,9 @@ void check(const Problem &problem)
     }
     check_bounds(problem.variable_bounds(), shape.variables, "variable");
     check_bounds(problem.row_bounds(), shape.rows, "row");
-    check_multipliers(problem.multiplier_starts().rows, shape.rows);
+    const MultiplierStarts starts = problem.multiplier_starts();
+    check_multipliers(starts.rows, shape.rows, "row");
+    check_multipliers(starts.variables, shape.variables, "variable");
     const linalg::Columns &jacobian = problem.jacobian_pattern();
     if (jacobian.height() != shape.rows || jacobian.width() != shape.variables)
     {
@@ -76,12 +78,19 @@ Records records_of(const Bounds &bounds)
             .own = {bounds.own.begin(), bounds.own.end()}};
 }
 
-std::vector<Real> multipliers_of(const Problem &problem)
+std::vector<Real> resolved(std::span<const Real> starts, Index count)
 {
-    const std::span<const Real> starts = problem.multiplier_starts().rows;
     std::vector<Real> multipliers(starts.begin(), starts.end());
-    multipliers.resize(to_size(problem.shape().rows), 0.0);
+    multipliers.resize(to_size(count), 0.0);
     return multipliers;
+}
+
+Multipliers multipliers_of(const Problem &problem)
+{
+    const MultiplierStarts starts = problem.multiplier_starts();
+    const Shape shape = problem.shape();
+    return {.rows = resolved(starts.rows, shape.rows),
+            .variables = resolved(starts.variables, shape.variables)};
 }
 
 Real relaxed(Real bound, Real shift) noexcept

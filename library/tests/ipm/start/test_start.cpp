@@ -8,6 +8,7 @@
 #include "ipm/form/form.hpp"
 #include "ipm/form/iterate.hpp"
 #include "ipm/start/push.hpp"
+#include "ipm/step/boundary.hpp"
 #include "quadratic.hpp"
 #include "spans.hpp"
 
@@ -21,6 +22,7 @@ namespace
 {
 
 using biyos::Env;
+using biyos::Index;
 using biyos::kInfinity;
 using biyos::Lookup;
 using biyos::Options;
@@ -28,6 +30,7 @@ using biyos::Real;
 using biyos::Timing;
 using biyos::TimingTree;
 using biyos::ipm::Blocks;
+using biyos::ipm::Boundary;
 using biyos::ipm::Form;
 using biyos::ipm::Iterate;
 using biyos::ipm::Push;
@@ -38,6 +41,7 @@ using biyos::test::Spans;
 using biyos::test::spans;
 
 using Reals = std::vector<Real>;
+using Indices = std::vector<Index>;
 
 Quadratic boxed()
 {
@@ -121,7 +125,7 @@ TEST_F(StartTest, Complete)
     values.rows = {0.5, 7.0, 4.0};
     iterate.lambda.assign(iterate.lambda.size(), 3.0);
     iterate.w.assign(iterate.w.size(), 3.0);
-    push.complete(form, values, iterate, timing);
+    EXPECT_EQ(push.complete(form, blocks, values, iterate, timing), Indices{});
     const Real upper = form.relaxed().s.upper[0];
     EXPECT_EQ(iterate.s[0], upper - margin(upper, kInfinity));
     EXPECT_EQ(iterate.s[1], 4.0);
@@ -135,8 +139,40 @@ TEST_F(StartTest, Multipliers)
     const Form given = Form::build(problem, Lookup(options), timing);
     values.rows = {1.0, -6.0, 4.0};
     iterate.lambda.assign(iterate.lambda.size(), 3.0);
-    push.complete(given, values, iterate, timing);
+    push.complete(given, Blocks{given}, values, iterate, timing);
     EXPECT_EQ(iterate.lambda, (Reals{1.5, -2.5, 4.0}));
+}
+
+TEST_F(StartTest, BoundMultipliers)
+{
+    problem.set_multipliers({}, {2.0, 7.0, -3.0, 0.0, 5.0, -0.5});
+    const Form given = Form::build(problem, Lookup(options), timing);
+    push.point(given, Reals(6, 0.0), iterate, timing);
+    values.rows = {1.0, -6.0, 4.0};
+    const Indices taken = push.complete(given, Blocks{given}, values, iterate, timing);
+    EXPECT_EQ(taken, (Indices{0, 4, 5}));
+    EXPECT_EQ(iterate.w, (Reals{2.0, 1.0, 1.0, 1.0, 3.0, 0.5, 1.0, 1.0, 1.0}));
+}
+
+TEST_F(StartTest, Floored)
+{
+    problem.set_multipliers({}, {2.0, 0.0, 0.0, 0.0, 0.0, 1e12});
+    const Form given = Form::build(problem, Lookup(options), timing);
+    const Blocks sides{given};
+    Boundary step;
+    step.prepare(sides);
+    push.point(given, Reals(6, 0.0), iterate, timing);
+    iterate.x[0] = lower(0) + 1e-13;
+    iterate.x[2] = 1e12;
+    const Indices taken = push.complete(given, sides, values, iterate, timing);
+    const Real mu = 0.1;
+    step.reset(iterate, taken, mu, timing);
+    const Real near = iterate.x[0] - lower(0);
+    EXPECT_EQ(iterate.w[0], mu / (Boundary::kDeviation * near));
+    EXPECT_GT(iterate.w[0], 2.0);
+    EXPECT_EQ(iterate.w[1], 1.0);
+    EXPECT_EQ(iterate.w[2], Boundary::kDeviation * mu / (iterate.x[4] - lower(4)));
+    EXPECT_LT(iterate.w[2], 1e12);
 }
 
 TEST_F(StartTest, Timing)
@@ -144,6 +180,9 @@ TEST_F(StartTest, Timing)
     TimingTree calls;
     const Timing timed{env.stream(), calls};
     push.point(form, Reals(6, 0.0), iterate, timed);
-    push.complete(form, values, iterate, timed);
+    push.complete(form, blocks, values, iterate, timed);
+    Boundary step;
+    step.prepare(blocks);
+    step.reset(iterate, Indices{}, 0.1, timed);
     EXPECT_EQ(spans(calls, TimingTree::kNone), (Spans{{"start", 2}}));
 }

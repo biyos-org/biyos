@@ -8,6 +8,7 @@
 #include "ipm/form/iterate.hpp"
 #include "ipm/utils/prepared.hpp"
 
+#include <algorithm>
 #include <cstddef>
 #include <span>
 
@@ -49,6 +50,7 @@ void Step::prepare(const Blocks &blocks)
     blocks_ = &blocks;
     u_.assign(to_size(blocks.size()), 0.0);
     du_.assign(u_.size(), 0.0);
+    w_.assign(u_.size(), 0.0);
 }
 
 Lengths Step::lengths(const Iterate &iterate, const Iterate &direction, Real mu, Timing timing)
@@ -75,6 +77,23 @@ void Step::reset(Iterate &iterate, Real mu, Timing timing)
     check_prepared(blocks_ != nullptr, "step", "reset");
     blocks_->select(iterate.x, iterate.s, u_);
     do_reset(*blocks_, u_, mu, iterate.w);
+}
+
+void Step::reset(Iterate &iterate, std::span<const Index> entries, Real mu, Timing timing)
+{
+    if (entries.empty())
+    {
+        return;
+    }
+    const Timer timer(timing.stream, timing.tree, "ipm", "reset");
+    check_prepared(blocks_ != nullptr, "step", "reset");
+    blocks_->select(iterate.x, iterate.s, u_);
+    std::ranges::copy(iterate.w, w_.begin());
+    do_reset(*blocks_, u_, mu, w_);
+    for (const Index k : entries)
+    {
+        iterate.w[to_size(k)] = w_[to_size(k)];
+    }
 }
 
 }

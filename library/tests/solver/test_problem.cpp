@@ -205,9 +205,12 @@ TEST_F(ProblemTest, Starts)
     model.set_multiplier_starts(Family::Constraint, std::array<Index, 1>{1}, std::array{1.5});
     EXPECT_EQ(starts_of(model, Family::Variable), (Reals{0.5, 0.0, 0.0, -2.0}));
     EXPECT_EQ(multiplier_starts_of(model, Family::Constraint), (Reals{0.0, 1.5}));
+    model.set_multiplier_starts(Family::Variable, std::array<Index, 1>{2}, std::array{-0.5});
     Problem problem = adapt(model);
     const std::span<const Real> rows = problem.multiplier_starts().rows;
     EXPECT_EQ(Reals(rows.begin(), rows.end()), (Reals{0.0, 1.5}));
+    const std::span<const Real> bounds = problem.multiplier_starts().variables;
+    EXPECT_EQ(Reals(bounds.begin(), bounds.end()), (Reals{0.0, 0.0, -0.5, 0.0}));
 }
 
 TEST_F(ProblemTest, Patterns)

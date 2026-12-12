@@ -36,11 +36,17 @@ struct Records
     std::vector<Band> own;
 };
 
+struct Multipliers
+{
+    std::vector<Real> rows;
+    std::vector<Real> variables;
+};
+
 struct Original
 {
     Records variables;
     Records rows;
-    std::vector<Real> multipliers;
+    Multipliers multipliers;
 };
 
 struct Relaxed

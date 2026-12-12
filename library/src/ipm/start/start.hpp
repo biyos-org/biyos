@@ -4,11 +4,13 @@
 #include "core/numbers.hpp"
 #include "core/options/options.hpp"
 #include "core/timing/timer.hpp"
+#include "ipm/block/blocks.hpp"
 #include "ipm/form/form.hpp"
 #include "ipm/form/iterate.hpp"
 
 #include <span>
 #include <string_view>
+#include <vector>
 
 namespace biyos::ipm
 {
@@ -20,7 +22,11 @@ class Start : public Brick
     static constexpr Option kOption = Option::IpmStart;
 
     void point(const Form &form, std::span<const Real> start, Iterate &iterate, Timing timing);
-    void complete(const Form &form, const Values &values, Iterate &iterate, Timing timing);
+    std::vector<Index> complete(const Form &form,
+                                const Blocks &blocks,
+                                const Values &values,
+                                Iterate &iterate,
+                                Timing timing);
 
   private:
     virtual void do_point(const Form &form, std::span<Real> x) const noexcept = 0;
