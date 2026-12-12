@@ -338,6 +338,15 @@ TEST(ToleranceTest, StepFloor)
     EXPECT_EQ(Tolerances::step_floor(1e-3, 1.0), 1e-3);
 }
 
+TEST(ToleranceTest, Unmoved)
+{
+    const std::array point{4.0, -2.0, 0.0, 5.0};
+    EXPECT_EQ(Tolerances::unmoved(point, std::array{1.0, -1.0, 0.0, 0.0}), 2.0 * kEpsilon);
+    EXPECT_EQ(Tolerances::unmoved(point, std::array{0.0, 0.0, 0.0, 0.5}), 10.0 * kEpsilon);
+    EXPECT_EQ(Tolerances::unmoved(point, std::array{0.0, 0.0, 1.0, 1.0}), 0.0);
+    EXPECT_EQ(Tolerances::unmoved(point, std::array{0.0, 0.0, 0.0, 0.0}), kInfinity);
+}
+
 TEST(ToleranceTest, GapFloor)
 {
     EXPECT_EQ(Tolerances::gap_floor(1.0), kEpsilon);

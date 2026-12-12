@@ -38,6 +38,7 @@ namespace
 
 using biyos::Env;
 using biyos::Index;
+using biyos::kEpsilon;
 using biyos::kInfinity;
 using biyos::Lookup;
 using biyos::Options;
@@ -334,6 +335,22 @@ TEST_F(LineTest, Measured)
     EXPECT_DOUBLE_EQ(found.objective, expected.objective);
     EXPECT_DOUBLE_EQ(found.barrier, expected.barrier);
     EXPECT_EQ(spans(timed, TimingTree::kNone), (Spans{{"evaluate", 1}}));
+}
+
+TEST_F(LineTest, Unmoved)
+{
+    Iterate direction = along(form, blocks);
+    direction.s = {1.0};
+    Scene there{form,
+                blocks,
+                violation,
+                tolerances,
+                start(form, blocks),
+                std::move(direction),
+                methods,
+                timing};
+    EXPECT_DOUBLE_EQ(there.line.unmoved(), 0.5 * kEpsilon);
+    EXPECT_DOUBLE_EQ(scene.line.unmoved(), 2.0 * kEpsilon);
 }
 
 TEST_F(LineTest, Slope)

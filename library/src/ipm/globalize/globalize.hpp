@@ -50,6 +50,7 @@ class Trial
 
     virtual Measures current(Real mu) = 0;
     virtual Slope slope() = 0;
+    virtual Real unmoved() = 0;
     virtual Measures at(Real alpha) = 0;
     virtual Corrected correct(Real weight, Real mu) = 0;
 };

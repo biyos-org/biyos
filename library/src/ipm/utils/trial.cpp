@@ -96,6 +96,14 @@ Slope Line::slope()
             .barrier = blocks_.slope(u_, du_)};
 }
 
+Real Line::unmoved()
+{
+    const Iterate &iterate = point_.iterate;
+    const Iterate &direction = point_.direction;
+    return (std::min)(Tolerances::unmoved(iterate.x, direction.x),
+                      Tolerances::unmoved(iterate.s, direction.s));
+}
+
 Measures Line::at(Real alpha)
 {
     std::ranges::copy(point_.residuals.primal, chain_.begin());

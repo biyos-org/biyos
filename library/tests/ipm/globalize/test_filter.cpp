@@ -66,6 +66,7 @@ class Scripted final : public Trial
 
     Measures current(Real) override { return now_; }
     Slope slope() override { return slope_; }
+    Real unmoved() override { return still; }
     Measures at(Real alpha) override
     {
         alphas.push_back(alpha);
@@ -83,6 +84,7 @@ class Scripted final : public Trial
 
     std::vector<Real> alphas;
     std::vector<Real> weights;
+    Real still = 0.0;
 
   private:
     Measures now_;
@@ -141,6 +143,24 @@ TEST_F(FilterTest, Armijo)
     EXPECT_EQ(accepted->kind, Acceptance::Objective);
     EXPECT_EQ(trial.alphas, (std::vector<Real>{1.0, 0.5}));
     EXPECT_TRUE(filter.corners().empty());
+}
+
+TEST_F(FilterTest, Unmoved)
+{
+    const Measures now{.theta = 0.0, .objective = 1.0, .barrier = 0.0};
+    Scripted trial(now, kFalling, {{.theta = 0.0, .objective = 2.0, .barrier = 0.0}});
+    trial.still = 2.0 * kLengths.primal;
+    EXPECT_FALSE(accept(trial).has_value());
+    EXPECT_EQ(trial.alphas, (std::vector<Real>{kLengths.primal}));
+}
+
+TEST_F(FilterTest, Rounding)
+{
+    const Measures now{.theta = 0.0, .objective = 1.0, .barrier = 0.0};
+    Scripted trial(now, kFalling, {{.theta = 0.0, .objective = 2.0, .barrier = 0.0}});
+    trial.still = 0.3;
+    EXPECT_FALSE(accept(trial).has_value());
+    EXPECT_EQ(trial.alphas, (std::vector<Real>{1.0, 0.5}));
 }
 
 TEST_F(FilterTest, Barrier)

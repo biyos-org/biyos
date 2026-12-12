@@ -161,6 +161,20 @@ Real Tolerances::step_floor(Real shortest, Real longest) noexcept
     return (std::max)(shortest, kEpsilon * longest);
 }
 
+Real Tolerances::unmoved(std::span<const Real> point, std::span<const Real> step) noexcept
+{
+    Real longest = kInfinity;
+    for (std::size_t i = 0; i < point.size(); ++i)
+    {
+        const Real change = std::abs(step[i]);
+        if (change > 0.0)
+        {
+            longest = (std::min)(longest, kEpsilon * std::abs(point[i]) / change);
+        }
+    }
+    return longest;
+}
+
 Real Tolerances::gap_floor(Real mu) noexcept
 {
     return kEpsilon * mu;

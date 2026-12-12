@@ -144,7 +144,8 @@ std::optional<Accepted> Filter::do_accept(Trial &trial, Lengths lengths, Real mu
                         .slope = slope.objective + mu * slope.barrier,
                         .length = lengths.primal};
     start(current);
-    const Real least = Tolerances::step_floor(shortest(now), lengths.primal);
+    const Real rounding = trial.unmoved();
+    const Real least = (std::max)(Tolerances::step_floor(shortest(now), lengths.primal), rounding);
     Real alpha = lengths.primal;
     for (Index trials = 1; alpha > 0.0; ++trials)
     {
