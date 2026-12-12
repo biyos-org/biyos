@@ -125,6 +125,11 @@ bool outside(const Measures &next, Noisy phi, const Measures &corner, Real mu, R
     return decreased(next, phi, corner, phi_of(corner, mu), scale);
 }
 
+bool first_order(Real theta, Real next, Real alpha) noexcept
+{
+    return next - theta <= alpha * theta;
+}
+
 bool dominates(const Measures &a, const Measures &b, Real scale) noexcept
 {
     const Real first = a.objective - phi_margin(a.theta, scale);
@@ -171,7 +176,8 @@ std::optional<Accepted> Filter::do_accept(Trial &trial, Lengths lengths, Real mu
     {
         const Measures next = trial.at(alpha);
         const Noisy phi = phi_of(next, mu);
-        if (const std::optional<Acceptance> kind = judge(now, next, phi, alpha, mu))
+        const Pricing pricing = trials == 1 ? Pricing::Full : Pricing::Cut;
+        if (const std::optional<Acceptance> kind = judge(now, next, phi, alpha, mu, pricing))
         {
             return Accepted{.lengths = {.primal = alpha, .dual = lengths.dual},
                             .trials = trials,
@@ -245,13 +251,14 @@ std::optional<Acceptance> Filter::judge(const Reference &now,
                                         const Measures &next,
                                         Noisy phi,
                                         Real alpha,
-                                        Real mu)
+                                        Real mu,
+                                        Pricing pricing)
 {
     if (!admitted(next, phi, mu))
     {
         return std::nullopt;
     }
-    if (sufficient(now, next, phi, alpha))
+    if (sufficient(now, next, phi, alpha, pricing))
     {
         return take(now, next, phi, alpha);
     }
@@ -265,14 +272,15 @@ std::optional<Acceptance> Filter::judge(const Reference &now,
 bool Filter::sufficient(const Reference &now,
                         const Measures &next,
                         Noisy phi,
-                        Real alpha) const noexcept
+                        Real alpha,
+                        Pricing pricing) const noexcept
 {
     const Real theta = now.measures.theta;
     if (theta <= theta_min_ && switching(theta, now.slope, alpha))
     {
         return armijo(phi, now.phi, now.slope, alpha);
     }
-    if (charged(now, next, alpha))
+    if (charged(now, next, alpha, pricing))
     {
         const Real charge = phi_margin(theta, scale_) + now.price * (next.theta - theta);
         return paid(phi, now.phi, charge);
@@ -280,11 +288,22 @@ bool Filter::sufficient(const Reference &now,
     return improved(next, phi, now.measures, now.phi, scale_);
 }
 
-bool Filter::charged(const Reference &now, const Measures &next, Real alpha) const noexcept
+bool Filter::charged(const Reference &now,
+                     const Measures &next,
+                     Real alpha,
+                     Pricing pricing) const noexcept
 {
     const Real theta = now.measures.theta;
-    return theta <= theta_min_ && !switching(theta, now.slope, alpha) &&
-           Tolerances::exceeds(theta_of(next), theta_of(now.measures));
+    const bool rise = theta <= theta_min_ && !switching(theta, now.slope, alpha) &&
+                      Tolerances::exceeds(theta_of(next), theta_of(now.measures));
+    switch (pricing)
+    {
+    case Pricing::Full:
+        return rise;
+    case Pricing::Cut:
+        return rise && first_order(theta, next.theta, alpha);
+    }
+    return rise;
 }
 
 Filter::Series Filter::second_order(Trial &trial, const Reference &now, Real alpha, Real mu) const
@@ -299,7 +318,7 @@ Filter::Series Filter::second_order(Trial &trial, const Reference &now, Real alp
         {
             return {.taken = std::nullopt, .count = count};
         }
-        if (sufficient(now, point.measures, phi, alpha))
+        if (sufficient(now, point.measures, phi, alpha, Pricing::Full))
         {
             return {.taken = point, .count = count};
         }
