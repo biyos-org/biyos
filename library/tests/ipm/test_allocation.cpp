@@ -55,6 +55,7 @@ using biyos::Tolerances;
 using biyos::ipm::Augmented;
 using biyos::ipm::Blocks;
 using biyos::ipm::Boundary;
+using biyos::ipm::Engine;
 using biyos::ipm::Filter;
 using biyos::ipm::Fixed;
 using biyos::ipm::Form;
@@ -66,6 +67,7 @@ using biyos::ipm::NewtonProbe;
 using biyos::ipm::Outcome;
 using biyos::ipm::Recorder;
 using biyos::ipm::Residuals;
+using biyos::ipm::roles_of;
 using biyos::ipm::Subproblem;
 using biyos::ipm::Values;
 using biyos::ipm::Violation;
@@ -376,13 +378,13 @@ std::size_t restore_allocations(Env &env, TimingTree &tree, int limit)
     Form form = Form::build(quadratic, lookup, timing);
     const Deadline deadline(lookup, env.clock(), env.interrupt());
     const std::vector<Real> start{3.0, 3.0};
-    biyos::ipm::Engine engine(form,
-                              biyos::ipm::roles_of(env.registry(), lookup),
-                              env.registry(),
-                              lookup,
-                              Stopping::Kkt,
-                              deadline,
-                              timing);
+    Engine engine(form,
+                  roles_of(env.registry(), lookup),
+                  env.registry(),
+                  lookup,
+                  Stopping::Kkt,
+                  deadline,
+                  timing);
     const std::size_t before = allocations();
     const Outcome outcome = engine.run(start);
     const std::size_t after = allocations();
@@ -413,6 +415,31 @@ TEST(AllocationTest, Probing)
     Env env;
     biyos::solver::add_bricks(env.registry(), env.pool());
     EXPECT_EQ(solve_allocations(env, 1, "probing"), solve_allocations(env, 4, "probing"));
+}
+
+TEST(AllocationTest, Spans)
+{
+    Env env;
+    biyos::solver::add_bricks(env.registry(), env.pool());
+    Options options(env);
+    options.set_int(Option::IterationLimit, 4);
+    options.set_string(Option::IpmBarrier, "probing");
+    const Lookup lookup(options);
+    TimingTree tree;
+    const Timing timing{env.stream(), tree};
+    Quadratic quadratic = problem();
+    Form form = Form::build(quadratic, lookup, timing);
+    const Deadline deadline(lookup, env.clock(), env.interrupt());
+    Engine engine(form,
+                  roles_of(env.registry(), lookup),
+                  env.registry(),
+                  lookup,
+                  Stopping::Kkt,
+                  deadline,
+                  timing);
+    const TimingTree::Node *const nodes = tree.nodes().data();
+    engine.run(std::vector<Real>{0.5, 2.0, 0.5});
+    EXPECT_EQ(tree.nodes().data(), nodes);
 }
 
 TEST(AllocationTest, Quality)
