@@ -60,6 +60,7 @@ class Filter final : public Globalization
                     Noisy phi,
                     Real alpha,
                     Pricing pricing) const noexcept;
+    bool covered(const Reference &now, const Measures &next) const noexcept;
     bool charged(const Reference &now,
                  const Measures &next,
                  Real alpha,

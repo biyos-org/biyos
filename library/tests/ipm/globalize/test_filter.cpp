@@ -70,6 +70,13 @@ constexpr Measures kHazy{.theta = 1.0, .objective = 0.0, .barrier = 0.0, .noise 
 constexpr Measures kNudged{.theta = 1.0 + 5e-7, .objective = -1e-9, .barrier = 0.0, .noise = kBlur};
 constexpr Measures kMurky{.theta = 1.0, .objective = 0.0, .barrier = 0.0, .noise = kNoise};
 constexpr Measures kSunk{.theta = 9.0, .objective = -1e-4, .barrier = 0.0, .noise = kNoise};
+constexpr Measures kFar{.theta = 1e6, .objective = 1.0, .barrier = 0.0};
+constexpr Measures kCentred{.theta = 2e6, .objective = 1.0, .barrier = -10.0};
+constexpr Measures kCloser{.theta = 5e5, .objective = 1.0, .barrier = 0.0};
+constexpr Measures kLifted{.theta = 2.0, .objective = 0.0, .barrier = -10.0};
+constexpr Noise kFuzz{.theta = 0.0, .phi = 1e-3};
+constexpr Measures kFuzzy{.theta = 1e6, .objective = 1.0, .barrier = 0.0, .noise = kFuzz};
+constexpr Measures kShaded{.theta = 2e6, .objective = 1.0 - 1e-4, .barrier = -10.0, .noise = kFuzz};
 
 class Scripted final : public Trial
 {
@@ -1007,4 +1014,28 @@ TEST_F(FilterTest, Unproven)
 {
     filter.prepare({.iterations = 10, .unit = kUnit, .scale = kScale});
     EXPECT_FALSE(accept(kMurky, kGentle, {kSunk}));
+}
+
+TEST_F(FilterTest, Centring)
+{
+    filter.prepare({.iterations = 10, .unit = 1.0, .scale = kScale});
+    const std::optional<Accepted> accepted = accept(kFar, kFalling, {kCentred, kCloser});
+    ASSERT_TRUE(accepted);
+    EXPECT_EQ(accepted->lengths.primal, 0.5);
+}
+
+TEST_F(FilterTest, FloorCentring)
+{
+    filter.prepare({.iterations = 10, .unit = kNarrow, .scale = kScale});
+    const std::optional<Accepted> accepted = accept(kInside, kGentle, {kBroken, kLifted});
+    ASSERT_TRUE(accepted);
+    EXPECT_EQ(accepted->lengths.primal, 0.5);
+}
+
+TEST_F(FilterTest, NoisyCentring)
+{
+    filter.prepare({.iterations = 10, .unit = 1.0, .scale = kScale});
+    const std::optional<Accepted> accepted = accept(kFuzzy, kFalling, {kShaded, kCloser});
+    ASSERT_TRUE(accepted);
+    EXPECT_EQ(accepted->lengths.primal, 0.5);
 }
