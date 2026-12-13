@@ -256,15 +256,11 @@ void Filter::start(const Measures &first) noexcept
 Real Filter::shortest(const Reference &now) const noexcept
 {
     const Real theta = now.measures.theta;
-    if (now.slope >= 0.0)
+    if (now.slope >= 0.0 || theta > theta_min_)
     {
         return kSafety * kThetaMargin;
     }
     const Real margin = (std::min)(kThetaMargin, phi_margin(theta, scale_) / -now.slope);
-    if (theta > theta_min_)
-    {
-        return kSafety * margin;
-    }
     const Real switched = kSwitch * std::pow(theta, kThetaPower) / std::pow(-now.slope, kPhiPower);
     return kSafety * (std::min)(margin, switched);
 }
