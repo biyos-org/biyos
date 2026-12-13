@@ -77,6 +77,7 @@ constexpr Measures kLifted{.theta = 2.0, .objective = 0.0, .barrier = -10.0};
 constexpr Noise kFuzz{.theta = 0.0, .phi = 1e-3};
 constexpr Measures kFuzzy{.theta = 1e6, .objective = 1.0, .barrier = 0.0, .noise = kFuzz};
 constexpr Measures kShaded{.theta = 2e6, .objective = 1.0 - 1e-4, .barrier = -10.0, .noise = kFuzz};
+constexpr Slope kSteep{.objective = -1e6, .barrier = 0.0};
 
 class Scripted final : public Trial
 {
@@ -461,8 +462,10 @@ TEST_F(FilterTest, Shortest)
         Real scale = 1.0;
     };
     const std::vector<Case> cases{{.theta = 1.0, .slope = 1.0, .trials = 21},
-                                  {.theta = 1.0, .slope = -10.0, .trials = 25},
-                                  {.theta = 1.0, .slope = -10.0, .trials = 35, .scale = 1e-3},
+                                  {.theta = 1.0, .slope = -10.0, .trials = 21},
+                                  {.theta = 1.0, .slope = -10.0, .trials = 21, .scale = 1e-3},
+                                  {.theta = 1e-4, .slope = -1.0, .trials = 35},
+                                  {.theta = 1e-5, .slope = 1.0, .trials = 21},
                                   {.theta = 1e-5, .slope = -1.0, .trials = 38},
                                   {.theta = 1e-5, .slope = -1e-3, .trials = 28},
                                   {.theta = 5e-5, .slope = -1e4, .trials = 51}};
@@ -1038,4 +1041,12 @@ TEST_F(FilterTest, NoisyCentring)
     const std::optional<Accepted> accepted = accept(kFuzzy, kFalling, {kShaded, kCloser});
     ASSERT_TRUE(accepted);
     EXPECT_EQ(accepted->lengths.primal, 0.5);
+}
+
+TEST_F(FilterTest, Stalled)
+{
+    filter.prepare({.iterations = 10, .unit = 1.0, .scale = kScale});
+    Answers answers(21, kBroken);
+    answers.push_back(kCloser);
+    EXPECT_FALSE(accept(kFar, kSteep, answers));
 }
