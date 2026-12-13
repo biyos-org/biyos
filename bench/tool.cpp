@@ -1,10 +1,12 @@
 #include "tool.hpp"
 
 #include <array>
+#include <cerrno>
 #include <charconv>
 #include <cmath>
 #include <cstddef>
 #include <cstdio>
+#include <cstdlib>
 #include <iostream>
 #include <stdexcept>
 #include <system_error>
@@ -34,6 +36,33 @@ std::string escaped(char c)
     std::array<char, kEscape> text{};
     std::snprintf(text.data(), text.size(), "\\u%04x", static_cast<unsigned>(code));
     return text.data();
+}
+
+std::optional<double> real_of(std::string_view text)
+{
+    constexpr std::string_view kStarts = "-.0123456789iInN";
+    if (text.empty() || kStarts.find(text.front()) == std::string_view::npos ||
+        text.find_first_of("xX") != std::string_view::npos)
+    {
+        return std::nullopt;
+    }
+    double value = 0;
+#if defined(__cpp_lib_to_chars)
+    const char *const end = text.data() + text.size();
+    const std::from_chars_result read = std::from_chars(text.data(), end, value);
+    const bool whole = read.ec == std::errc{} && read.ptr == end;
+#else
+    const std::string copy(text);
+    char *end = nullptr;
+    errno = 0;
+    value = std::strtod(copy.c_str(), &end);
+    const bool whole = end == copy.c_str() + copy.size() && errno != ERANGE;
+#endif
+    if (!whole)
+    {
+        return std::nullopt;
+    }
+    return value;
 }
 
 std::string json_string(std::string_view text)
@@ -123,10 +152,8 @@ std::optional<double> number_of(std::string_view text)
     {
         text.remove_prefix(1);
     }
-    double value = 0;
-    const char *const end = text.data() + text.size();
-    const std::from_chars_result read = std::from_chars(text.data(), end, value);
-    if (read.ec != std::errc{} || read.ptr != end || !std::isfinite(value))
+    const std::optional<double> value = real_of(text);
+    if (!value || !std::isfinite(*value))
     {
         return std::nullopt;
     }

@@ -31,6 +31,7 @@
 #include "linalg/vector/norm.hpp"
 
 #include <algorithm>
+#include <cstddef>
 #include <functional>
 #include <memory>
 #include <optional>
@@ -48,6 +49,8 @@ namespace
 
 using linalg::LinearSolver;
 using stopping::Check;
+
+constexpr std::size_t kSpans = 256;
 
 std::string zero_options(Band band)
 {
@@ -106,6 +109,7 @@ Engine::Engine(Form &form,
       policy_(registry, lookup, preset), u_(to_size(blocks_.size())), du_(u_.size()),
       response_(blocks_), limit_(lookup.get_int(Option::IterationLimit))
 {
+    timing_.tree.reserve(timing_.tree.nodes().size() + kSpans);
     roles_.correction->prepare(roles_.solver->capabilities(), roles_.kkt->definite());
     roles_.hessian->prepare(form_);
     roles_.kkt->prepare(form_, blocks_, *roles_.solver, timing_);
