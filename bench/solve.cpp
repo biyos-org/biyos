@@ -76,13 +76,13 @@ using ResultPtr = std::unique_ptr<BIYOS_result, ResultFree>;
 
 Outcome outcome_of(BIYOS_int termination)
 {
-    const auto *found = std::ranges::find(kTerminations, termination, &Termination::code);
+    const auto found = std::ranges::find(kTerminations, termination, &Termination::code);
     return found == kTerminations.end() ? kUnknown : found->outcome;
 }
 
 std::string claim_of(BIYOS_int claim)
 {
-    const auto *found = std::ranges::find(kClaims, claim, &Claim::code);
+    const auto found = std::ranges::find(kClaims, claim, &Claim::code);
     return found == kClaims.end() ? std::to_string(claim) : std::string(found->name);
 }
 
