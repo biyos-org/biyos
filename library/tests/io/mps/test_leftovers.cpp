@@ -127,6 +127,17 @@ TEST(MpsTest, Starts)
     EXPECT_EQ(heard(model, Settings()), both);
 }
 
+TEST(MpsTest, VariableMultiplierStarts)
+{
+    Model model = plain();
+    const Index variable = 1;
+    const Real multiplier = -0.5;
+    model.set_multiplier_starts(Family::Variable,
+                                std::span(&variable, 1),
+                                std::span(&multiplier, 1));
+    EXPECT_EQ(heard(model, Settings()), std::vector{left("the multiplier starts")});
+}
+
 TEST(MpsTest, IndicatorNames)
 {
     Parts parts = writable();

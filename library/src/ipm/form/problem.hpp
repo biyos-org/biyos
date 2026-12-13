@@ -20,6 +20,7 @@ struct Bounds
 struct MultiplierStarts
 {
     std::span<const Real> rows;
+    std::span<const Real> variables;
 };
 
 struct Shape

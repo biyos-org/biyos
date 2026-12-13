@@ -889,6 +889,16 @@ TEST_F(EngineTest, Bounds)
     expect_near(found.zu, {1.0, 0.0});
 }
 
+TEST_F(EngineTest, Multipliers)
+{
+    options.set_int(Option::IterationLimit, 0);
+    Quadratic problem = ray(1.0);
+    problem.set_multipliers({}, {1e12});
+    const Outcome outcome = solve(problem, {1.0});
+    const Real slack = selected(problem, outcome)[0];
+    EXPECT_EQ(duals(problem, outcome).zl[0], Boundary::kDeviation * Monotone::kStart / slack);
+}
+
 TEST_F(EngineTest, Inequality)
 {
     Quadratic problem = inequality();

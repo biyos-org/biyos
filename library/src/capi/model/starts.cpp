@@ -126,6 +126,50 @@ BIYOS_status BIYOS_delvarstartrg(BIYOS_model *mdl, BIYOS_index beg, BIYOS_index 
     return guarded<delete_starts<Range>>(mdl, Family::Variable, Range{beg, end});
 }
 
+BIYOS_status BIYOS_setvarmulstartsp(BIYOS_model *mdl,
+                                    BIYOS_index n,
+                                    const BIYOS_index *var,
+                                    const BIYOS_real *mulstart)
+{
+    return guarded<set_multiplier_starts<List>>(mdl, Family::Variable, List{n, var}, mulstart);
+}
+
+BIYOS_status BIYOS_setvarmulstartrg(BIYOS_model *mdl,
+                                    BIYOS_index beg,
+                                    BIYOS_index end,
+                                    const BIYOS_real *mulstart)
+{
+    const Range range{beg, end};
+    return guarded<set_multiplier_starts<Range>>(mdl, Family::Variable, range, mulstart);
+}
+
+BIYOS_status BIYOS_getvarmulstartsp(const BIYOS_model *mdl,
+                                    BIYOS_index n,
+                                    const BIYOS_index *var,
+                                    BIYOS_real *mulstart)
+{
+    return guarded<get_multiplier_starts<List>>(mdl, Family::Variable, List{n, var}, mulstart);
+}
+
+BIYOS_status BIYOS_getvarmulstartrg(const BIYOS_model *mdl,
+                                    BIYOS_index beg,
+                                    BIYOS_index end,
+                                    BIYOS_real *mulstart)
+{
+    const Range range{beg, end};
+    return guarded<get_multiplier_starts<Range>>(mdl, Family::Variable, range, mulstart);
+}
+
+BIYOS_status BIYOS_delvarmulstartsp(BIYOS_model *mdl, BIYOS_index n, const BIYOS_index *var)
+{
+    return guarded<delete_multiplier_starts<List>>(mdl, Family::Variable, List{n, var});
+}
+
+BIYOS_status BIYOS_delvarmulstartrg(BIYOS_model *mdl, BIYOS_index beg, BIYOS_index end)
+{
+    return guarded<delete_multiplier_starts<Range>>(mdl, Family::Variable, Range{beg, end});
+}
+
 BIYOS_status BIYOS_setconmulstartsp(BIYOS_model *mdl,
                                     BIYOS_index n,
                                     const BIYOS_index *con,

@@ -23,4 +23,9 @@ void warn_starts(Stream stream,
                  const std::string &file,
                  std::string_view format);
 
+void warn_multipliers(Stream stream,
+                      const Model &model,
+                      const std::string &file,
+                      std::string_view format);
+
 }

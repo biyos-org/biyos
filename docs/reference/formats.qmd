@@ -148,7 +148,7 @@ The writer refuses with `BIYOS_ERR_NOTSUP`, naming the first record in the way:
 - a binary variable with bounds other than 0 and 1, a semi-continuous or semi-integer variable with no upper bound;
 - constraint bounds no row reads back exactly, or that overflow once the constant moves into them.
 
-Left out with a warning: the tolerances of variables and constraints, the starts of variables, the multiplier starts of constraints, the tolerances and the priority of the objective, the names of indicators, and the model's options.
+Left out with a warning: the tolerances of variables and constraints, the starts of variables, the multiplier starts of variables and constraints, the tolerances and the priority of the objective, the names of indicators, and the model's options.
 
 ## Fixed MPS {#sec-mps-fixed}
 
@@ -298,7 +298,7 @@ The writer refuses with `BIYOS_ERR_NOTSUP`, naming the first record in the way:
 - an objective with a weight other than 1;
 - an expression that holds `BIYOS_OP_ENT`, `BIYOS_OP_SPOW`, `BIYOS_OP_ERF` or `BIYOS_OP_ATAN2`.
 
-Left out with a warning, as for MPS: the tolerances of variables and constraints, the tolerances and the priority of each objective, and the model's options. Also with a warning: the binary variables written as integers, and the names.
+Left out with a warning, as for MPS: the tolerances of variables and constraints, the multiplier starts of variables, the tolerances and the priority of each objective, and the model's options. Also with a warning: the binary variables written as integers, and the names.
 
 ### Solution {#sec-nl-sol}
 
@@ -432,7 +432,7 @@ The writer refuses with `BIYOS_ERR_NOTSUP`, naming the first record in the way:
 - a semi-continuous or semi-integer variable;
 - a constraint bound that overflows once it moves into the constant, or whose difference with the constant is not exact.
 
-Left out with a warning, as for MPS: the tolerances of variables and constraints, the starts of variables, the multiplier starts of constraints, the tolerances and the priority of the objective, and the model's options. Also with a warning: the binary variables written as integers, and the names.
+Left out with a warning, as for MPS: the tolerances of variables and constraints, the starts of variables, the multiplier starts of variables and constraints, the tolerances and the priority of the objective, and the model's options. Also with a warning: the binary variables written as integers, and the names.
 
 ## Native {#sec-native}
 
@@ -471,7 +471,7 @@ A section is a header line, its word and a count, then that many records, each o
 | `NAMES` | An index in the family and its name, the indices increasing. |
 | `TOLERANCES` | An index in the family, its absolute tolerance and its relative tolerance, `none` for a part left unset but not for both, the indices increasing. |
 | `STARTS` | An index in the family and its start, the indices increasing. Only variables hold a start. |
-| `MULTIPLIERS` | An index in the family and its multiplier start, the indices increasing. Only constraints hold one. |
+| `MULTIPLIERS` | An index in the family and its multiplier start, the indices increasing. Only variables and constraints hold one. |
 
 The count of `LINEAR` and `QUADRATIC` is the number of terms; the terms of one function may come in any order. The postfix entries are those `BIYOS_addexpr` takes, the positions `ref` names counted over the whole section. A pwl is named by its line in `PIECEWISE`, from 0. The writer writes only the expressions that functions hold, so nodes no function uses are left out, and a node used more than once is written once and named again.
 

@@ -12,6 +12,7 @@
 
 #include <gtest/gtest.h>
 
+#include <span>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -20,11 +21,13 @@ using biyos::Env;
 using biyos::Event;
 using biyos::EventKind;
 using biyos::EventLevel;
+using biyos::Family;
 using biyos::FileFormat;
 using biyos::Index;
 using biyos::Model;
 using biyos::Offset;
 using biyos::Operator;
+using biyos::Real;
 using biyos::Settings;
 using biyos::Variable;
 using biyos::VariableKind;
@@ -205,4 +208,23 @@ TEST(NlTest, Leftovers)
         left("writes the nonlinear binary variables as integers"),
     };
     EXPECT_EQ(heard(built(parts)), wanted);
+}
+
+TEST(NlTest, MultiplierStarts)
+{
+    Model model = built(unnamed());
+    const Index record = 0;
+    const Real multiplier = -1.5;
+    model.set_multiplier_starts(Family::Constraint,
+                                std::span(&record, 1),
+                                std::span(&multiplier, 1));
+    std::vector<std::string> wanted{
+        left("leaves out the objective tolerances"),
+        left("leaves out the objective priority"),
+        left("writes the nonlinear binary variables as integers"),
+    };
+    EXPECT_EQ(heard(model), wanted);
+    model.set_multiplier_starts(Family::Variable, std::span(&record, 1), std::span(&multiplier, 1));
+    wanted.insert(wanted.begin() + 2, left("leaves out the variable multiplier starts"));
+    EXPECT_EQ(heard(model), wanted);
 }

@@ -112,6 +112,7 @@ void write_nl(Stream stream,
     const nl::Plan plan(model);
     print_file(file, path, [&plan](std::ostream &output) { plan.print(output); });
     warn_leftovers(stream, model, settings, file, "NL");
+    warn_multipliers(stream, model, file, "NL");
     plan.report(stream, file);
 }
 

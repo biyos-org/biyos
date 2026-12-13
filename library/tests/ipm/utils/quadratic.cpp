@@ -125,12 +125,13 @@ ipm::Bounds Quadratic::row_bounds() const
 
 ipm::MultiplierStarts Quadratic::multiplier_starts() const
 {
-    return {.rows = multipliers_};
+    return {.rows = multipliers_, .variables = bound_multipliers_};
 }
 
-void Quadratic::set_multipliers(std::vector<Real> rows)
+void Quadratic::set_multipliers(std::vector<Real> rows, std::vector<Real> variables)
 {
     multipliers_ = std::move(rows);
+    bound_multipliers_ = std::move(variables);
 }
 
 const linalg::Columns &Quadratic::jacobian_pattern() const

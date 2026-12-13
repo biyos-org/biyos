@@ -379,6 +379,26 @@ BIYOS_API BIYOS_status BIYOS_getvarstartrg(const BIYOS_model *mdl,
                                            BIYOS_real *start);
 BIYOS_API BIYOS_status BIYOS_delvarstartsp(BIYOS_model *mdl, BIYOS_index n, const BIYOS_index *var);
 BIYOS_API BIYOS_status BIYOS_delvarstartrg(BIYOS_model *mdl, BIYOS_index beg, BIYOS_index end);
+BIYOS_API BIYOS_status BIYOS_setvarmulstartsp(BIYOS_model *mdl,
+                                              BIYOS_index n,
+                                              const BIYOS_index *var,
+                                              const BIYOS_real *mulstart);
+BIYOS_API BIYOS_status BIYOS_setvarmulstartrg(BIYOS_model *mdl,
+                                              BIYOS_index beg,
+                                              BIYOS_index end,
+                                              const BIYOS_real *mulstart);
+BIYOS_API BIYOS_status BIYOS_getvarmulstartsp(const BIYOS_model *mdl,
+                                              BIYOS_index n,
+                                              const BIYOS_index *var,
+                                              BIYOS_real *mulstart);
+BIYOS_API BIYOS_status BIYOS_getvarmulstartrg(const BIYOS_model *mdl,
+                                              BIYOS_index beg,
+                                              BIYOS_index end,
+                                              BIYOS_real *mulstart);
+BIYOS_API BIYOS_status BIYOS_delvarmulstartsp(BIYOS_model *mdl,
+                                              BIYOS_index n,
+                                              const BIYOS_index *var);
+BIYOS_API BIYOS_status BIYOS_delvarmulstartrg(BIYOS_model *mdl, BIYOS_index beg, BIYOS_index end);
 BIYOS_API BIYOS_status BIYOS_getnvar(const BIYOS_model *mdl, BIYOS_index *n);
 BIYOS_API BIYOS_status BIYOS_getvarsp(const BIYOS_model *mdl,
                                       BIYOS_index n,

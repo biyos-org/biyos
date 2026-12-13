@@ -316,6 +316,8 @@ TEST_F(FormTest, Shapes)
     EXPECT_EQ(refused([](Shaped &p) { p.row_lower.clear(); }), ErrorKind::Internal);
     EXPECT_EQ(refused([](Shaped &p) { p.multipliers = {0.5}; }), std::nullopt);
     EXPECT_EQ(refused([](Shaped &p) { p.multipliers = {0.5, 0.5}; }), ErrorKind::Internal);
+    EXPECT_EQ(refused([](Shaped &p) { p.bound_multipliers = {0.5}; }), std::nullopt);
+    EXPECT_EQ(refused([](Shaped &p) { p.bound_multipliers = {0.5, 0.5}; }), ErrorKind::Internal);
     EXPECT_EQ(refused([](Shaped &p) { p.columns = Columns(2, {0, 1}, {0}); }), ErrorKind::Internal);
     EXPECT_EQ(refused([](Shaped &p) { p.columns = Columns(0, {0, 0}, {}); }), ErrorKind::Internal);
     EXPECT_EQ(refused([](Shaped &p) { p.columns = Columns(1, {0}, {}); }), ErrorKind::Internal);
@@ -327,9 +329,11 @@ TEST_F(FormTest, Shapes)
 TEST_F(FormTest, MultiplierStarts)
 {
     Quadratic problem = sample();
-    EXPECT_EQ(form(problem).original().multipliers, (std::vector<Real>(3, 0.0)));
-    problem.set_multipliers({1.0, -2.0, 0.5});
-    EXPECT_EQ(form(problem).original().multipliers, (std::vector<Real>{1.0, -2.0, 0.5}));
+    EXPECT_EQ(form(problem).original().multipliers.rows, (std::vector<Real>(3, 0.0)));
+    EXPECT_EQ(form(problem).original().multipliers.variables, (std::vector<Real>(3, 0.0)));
+    problem.set_multipliers({1.0, -2.0, 0.5}, {-1.5, 0.25, 2.0});
+    EXPECT_EQ(form(problem).original().multipliers.rows, (std::vector<Real>{1.0, -2.0, 0.5}));
+    EXPECT_EQ(form(problem).original().multipliers.variables, (std::vector<Real>{-1.5, 0.25, 2.0}));
 }
 
 TEST_F(FormTest, MultiplierCounts)

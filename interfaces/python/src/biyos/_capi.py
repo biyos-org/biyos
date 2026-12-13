@@ -246,6 +246,7 @@ def _declare_variables(lib: ctypes.CDLL) -> None:
     _declare_pair(lib, "BIYOS_getvarknd", _INTEGERS)
     _declare_tolerances(lib, "var")
     _declare_starts(lib, "varstart")
+    _declare_starts(lib, "varmulstart")
     _declare(lib, "BIYOS_getnvar", c_void_p, _INDICES)
     _declare_pair(lib, "BIYOS_getvar", _INTEGERS, _REALS, _REALS)
     _declare_pair(lib, "BIYOS_delvar", _INDICES)

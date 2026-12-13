@@ -132,9 +132,20 @@ void warn_starts(Stream stream,
 {
     const Place place{.stream = stream, .file = file, .format = format};
     const bool points = started(model, Family::Variable, &Model::start_of);
-    const bool multipliers = started(model, Family::Constraint, &Model::multiplier_start_of);
+    const bool bounds = started(model, Family::Variable, &Model::multiplier_start_of);
+    const bool rows = started(model, Family::Constraint, &Model::multiplier_start_of);
     leave_out(place, points, "the starts");
-    leave_out(place, multipliers, "the multiplier starts");
+    leave_out(place, bounds || rows, "the multiplier starts");
+}
+
+void warn_multipliers(Stream stream,
+                      const Model &model,
+                      const std::string &file,
+                      std::string_view format)
+{
+    const Place place{.stream = stream, .file = file, .format = format};
+    const bool bounds = started(model, Family::Variable, &Model::multiplier_start_of);
+    leave_out(place, bounds, "the variable multiplier starts");
 }
 
 }

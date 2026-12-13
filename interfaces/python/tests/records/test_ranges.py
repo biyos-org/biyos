@@ -20,6 +20,7 @@ PAIRS = [
     ("var", "varknd", ([VariableKind.INTEGER, VariableKind.SEMIINTEGER],)),
     ("var", "vartol", ([0.1, 0.2], [0.3, 0.4])),
     ("var", "varstart", ([0.5, -0.5],)),
+    ("var", "varmulstart", ([2.5, -2.5],)),
     ("fun", "cst", ([1.5, -2.5],)),
     ("con", "conbnd", ([-3.0, -4.0], [3.0, 4.0])),
     ("con", "contol", ([0.1, 0.2], [0.3, 0.4])),

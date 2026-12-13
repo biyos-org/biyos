@@ -18,6 +18,7 @@ using Indices = std::vector<BIYOS_index>;
 using Values = std::vector<double>;
 
 constexpr double kNan = std::numeric_limits<double>::quiet_NaN();
+constexpr double kInf = std::numeric_limits<double>::infinity();
 
 void add_records(const Model &model, BIYOS_index n)
 {
@@ -56,6 +57,13 @@ Values multiplier_starts(const Model &model, const Indices &indices)
     const auto n = static_cast<BIYOS_index>(indices.size());
     Values found(indices.size(), 9.0);
     EXPECT_EQ(BIYOS_getconmulstartsp(model.get(), n, indices.data(), found.data()), BIYOS_OK);
+    return found;
+}
+
+Values bound_starts(const Model &model, BIYOS_index beg, BIYOS_index end)
+{
+    Values found(static_cast<std::size_t>(end - beg), 9.0);
+    EXPECT_EQ(BIYOS_getvarmulstartrg(model.get(), beg, end, found.data()), BIYOS_OK);
     return found;
 }
 
@@ -104,6 +112,31 @@ TEST(CApiTest, MultiplierStart)
     expect_starts(multiplier_starts(model, {0, 1, 2}), {kNan, kNan, kNan});
 }
 
+TEST(CApiTest, VariableMultiplierStart)
+{
+    const Env env;
+    const Model model(env);
+    add_records(model, 4);
+    expect_starts(bound_starts(model, 0, 4), {kNan, kNan, kNan, kNan});
+    const Indices listed{3, 0, 3};
+    const Values given{1.0, -2.0, -3.0};
+    EXPECT_EQ(BIYOS_setvarmulstartsp(model.get(), 3, listed.data(), given.data()), BIYOS_OK);
+    const Values range{0.5, -0.0};
+    EXPECT_EQ(BIYOS_setvarmulstartrg(model.get(), 1, 3, range.data()), BIYOS_OK);
+    expect_starts(bound_starts(model, 0, 4), {-2.0, 0.5, -0.0, -3.0});
+    expect_starts(variable_starts(model, 0, 4), {kNan, kNan, kNan, kNan});
+    expect_starts(multiplier_starts(model, {0, 1, 2, 3}), {kNan, kNan, kNan, kNan});
+    Values found(2, 9.0);
+    EXPECT_EQ(BIYOS_getvarmulstartsp(model.get(), 2, listed.data(), found.data()), BIYOS_OK);
+    expect_starts(found, {-3.0, -2.0});
+    EXPECT_EQ(BIYOS_delvarmulstartsp(model.get(), 1, listed.data()), BIYOS_OK);
+    EXPECT_EQ(BIYOS_delvarmulstartrg(model.get(), 1, 2), BIYOS_OK);
+    expect_starts(bound_starts(model, 0, 4), {-2.0, kNan, -0.0, kNan});
+    EXPECT_EQ(BIYOS_setvarmulstartrg(model.get(), 0, 4, nullptr), BIYOS_OK);
+    EXPECT_EQ(BIYOS_getvarmulstartrg(model.get(), 0, 4, nullptr), BIYOS_OK);
+    expect_starts(bound_starts(model, 0, 4), {-2.0, kNan, -0.0, kNan});
+}
+
 TEST(CApiTest, StartCopy)
 {
     const Env env;
@@ -112,13 +145,17 @@ TEST(CApiTest, StartCopy)
     const Values values{1.0, 2.0};
     EXPECT_EQ(BIYOS_setvarstartrg(model.get(), 0, 2, values.data()), BIYOS_OK);
     EXPECT_EQ(BIYOS_setconmulstartrg(model.get(), 1, 2, values.data()), BIYOS_OK);
+    EXPECT_EQ(BIYOS_setvarmulstartrg(model.get(), 0, 1, values.data() + 1), BIYOS_OK);
     const Model copy(env, model);
+    expect_starts(bound_starts(copy, 0, 2), {2.0, kNan});
     expect_starts(variable_starts(copy, 0, 2), {1.0, 2.0});
     expect_starts(multiplier_starts(copy, {0, 1}), {kNan, 1.0});
     const Indices deleted{0};
     EXPECT_EQ(BIYOS_delvarsp(model.get(), 1, deleted.data(), nullptr), BIYOS_OK);
     expect_starts(variable_starts(model, 0, 1), {2.0});
+    expect_starts(bound_starts(model, 0, 1), {kNan});
     expect_starts(variable_starts(copy, 0, 2), {1.0, 2.0});
+    expect_starts(bound_starts(copy, 0, 2), {2.0, kNan});
 }
 
 TEST(CApiTest, StartRefused)
@@ -144,6 +181,20 @@ TEST(CApiTest, StartRefused)
     EXPECT_EQ(BIYOS_delvarstartsp(model.get(), 1, unknown.data()), BIYOS_ERR_BADARG);
     EXPECT_EQ(env.message(), "invalid argument: variable 2: unknown");
     EXPECT_EQ(BIYOS_delconmulstartrg(model.get(), -1, 1), BIYOS_ERR_BADARG);
+    EXPECT_EQ(BIYOS_setvarmulstartsp(nullptr, 1, listed.data(), &value), BIYOS_ERR_BADARG);
+    EXPECT_EQ(BIYOS_setvarmulstartsp(model.get(), 2, listed.data(), bad.data()), BIYOS_ERR_BADARG);
+    EXPECT_EQ(env.message(), "invalid argument: variable 1: multiplier start is NaN");
+    const Values minus{-kInf};
+    EXPECT_EQ(BIYOS_setvarmulstartrg(model.get(), 0, 1, minus.data()), BIYOS_ERR_BADARG);
+    EXPECT_EQ(env.message(), "invalid argument: variable 0: multiplier start is minus infinity");
+    EXPECT_EQ(BIYOS_setvarmulstartsp(model.get(), 1, unknown.data(), &value), BIYOS_ERR_BADARG);
+    EXPECT_EQ(env.message(), "invalid argument: variable 2: unknown");
+    EXPECT_EQ(BIYOS_setvarmulstartrg(model.get(), 1, 3, &value), BIYOS_ERR_BADARG);
+    EXPECT_EQ(BIYOS_getvarmulstartrg(model.get(), 2, 1, nullptr), BIYOS_ERR_BADARG);
+    EXPECT_EQ(BIYOS_getvarmulstartsp(model.get(), 1, nullptr, nullptr), BIYOS_ERR_BADARG);
+    EXPECT_EQ(BIYOS_delvarmulstartsp(model.get(), 1, unknown.data()), BIYOS_ERR_BADARG);
+    EXPECT_EQ(BIYOS_delvarmulstartrg(model.get(), 0, 3), BIYOS_ERR_BADARG);
+    expect_starts(bound_starts(model, 0, 2), {kNan, kNan});
     expect_starts(variable_starts(model, 0, 2), {kNan, kNan});
     expect_starts(multiplier_starts(model, {0, 1}), {kNan, kNan});
 }

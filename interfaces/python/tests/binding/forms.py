@@ -154,6 +154,8 @@ def variables(mdl: Model) -> None:
     mdl.setvarstart(one, real)
     mdl.setvarstart(flat, reals)
     mdl.setvarstart(flat, real)
+    mdl.setvarmulstart(one, real)
+    mdl.setvarmulstart(flat, reals)
     mdl.setvarname(one, name)
     mdl.setvarname(flat, names)
     mdl.setvarname(flat, name)
@@ -165,6 +167,8 @@ def variables(mdl: Model) -> None:
     assert_type(mdl.getvartol(flat), Tolerances)
     assert_type(mdl.getvarstart(one), float | None)
     assert_type(mdl.getvarstart(flat), list[float | None])
+    assert_type(mdl.getvarmulstart(one), float | None)
+    assert_type(mdl.getvarmulstart(flat), list[float | None])
     assert_type(mdl.getvar(one), tuple[VariableKind, float, float])
     assert_type(
         mdl.getvar(flat), tuple[list[VariableKind], list[float], list[float]]
@@ -179,6 +183,7 @@ def variables(mdl: Model) -> None:
     mdl.setvarknd(one, [kind])  # type: ignore[call-overload]
     mdl.setvartol(one, rtol=reals)  # type: ignore[call-overload]
     mdl.setvarstart(one, reals)  # type: ignore[call-overload]
+    mdl.setvarmulstart(one, reals)  # type: ignore[call-overload]
     mdl.setvarname(one, names)  # type: ignore[call-overload]
     mdl.addvar(lb=reals)  # type: ignore[call-overload]
 

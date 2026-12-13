@@ -28,6 +28,7 @@
 #include <cmath>
 #include <cstddef>
 #include <memory>
+#include <numeric>
 #include <set>
 #include <string>
 #include <string_view>
@@ -93,6 +94,13 @@ void expect_near(const Reals &found, const Reals &expected, const char *what)
     {
         EXPECT_NEAR(found[i], expected[i], kNear) << what << " " << i;
     }
+}
+
+std::vector<Index> indices_of(const Reals &values)
+{
+    std::vector<Index> indices(values.size());
+    std::iota(indices.begin(), indices.end(), Index{0});
+    return indices;
 }
 
 void expect_solved(const Result &result)
@@ -309,6 +317,26 @@ TEST_P(SolveTest, ModelStart)
         EXPECT_EQ(solve(model).point.x, solve(plain, Reals{start}).point.x);
     }
     EXPECT_EQ(solve(plain).point.x, solve(plain, Reals{0.0}).point.x);
+}
+
+TEST_P(SolveTest, Warm)
+{
+    for (const Model &plain :
+         {biyos::test::quadratic(ObjectiveSense::Minimize), biyos::test::upper_bound()})
+    {
+        const Result first = solve(plain);
+        expect_solved(first);
+        Model model = plain;
+        model.set_starts(Family::Variable, indices_of(first.point.x), first.point.x);
+        const Reals &rows = first.point.rows;
+        model.set_multiplier_starts(Family::Constraint, indices_of(rows), rows);
+        model.set_multiplier_starts(Family::Variable,
+                                    indices_of(first.point.bounds),
+                                    first.point.bounds);
+        const Result second = solve(model);
+        expect_solved(second);
+        expect_near(second.point.x, first.point.x, "x");
+    }
 }
 
 TEST_P(SolveTest, Infeasible)

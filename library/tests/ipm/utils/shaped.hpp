@@ -19,7 +19,10 @@ class Shaped final : public ipm::Problem
     ipm::Shape shape() const override { return size; }
     ipm::Bounds variable_bounds() const override { return {lower, upper, own}; }
     ipm::Bounds row_bounds() const override { return {row_lower, row_upper, row_own}; }
-    ipm::MultiplierStarts multiplier_starts() const override { return {multipliers}; }
+    ipm::MultiplierStarts multiplier_starts() const override
+    {
+        return {.rows = multipliers, .variables = bound_multipliers};
+    }
     const linalg::Columns &jacobian_pattern() const override { return columns; }
     const linalg::Pattern &hessian_pattern() const override { return triangle; }
     Real objective(std::span<const Real>) override { return 0.0; }
@@ -44,6 +47,7 @@ class Shaped final : public ipm::Problem
     std::vector<Real> row_upper{1.0};
     std::vector<Band> row_own{Band{}};
     std::vector<Real> multipliers;
+    std::vector<Real> bound_multipliers;
     linalg::Columns columns{1, {0, 1}, {0}};
     linalg::Pattern triangle{1, {0, 1}, {0}};
     std::vector<Real> seen;

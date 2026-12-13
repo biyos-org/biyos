@@ -185,6 +185,12 @@ std::vector<Real> resolved(const Model &model, Family family, StartOf start_of)
     return starts;
 }
 
+Multipliers multipliers_of(const Model &model)
+{
+    return {.rows = multiplier_starts_of(model, Family::Constraint),
+            .variables = multiplier_starts_of(model, Family::Variable)};
+}
+
 }
 
 std::vector<Real> starts_of(const Model &model, Family family)
@@ -200,7 +206,7 @@ std::vector<Real> multiplier_starts_of(const Model &model, Family family)
 Problem::Problem(const Model &model, Evaluation &evaluation, const Lookup &lookup)
     : evaluation_(evaluation), lookup_(lookup), objective_(objective_of(model)),
       sense_(sense_of(model)), functions_(functions_of(model)), variables_(variables_of(model)),
-      rows_(rows_of(model)), multipliers_(multiplier_starts_of(model, Family::Constraint)),
+      rows_(rows_of(model)), multipliers_(multipliers_of(model)),
       jacobian_(jacobian_of(evaluation.jacobian_pattern(), functions_, model.n_variables())),
       hessian_(hessian_of(evaluation.hessian_pattern(), model.n_variables())),
       values_(cache_of(to_size(model.n_variables()), to_size(model.n_functions()))),
@@ -232,7 +238,7 @@ ipm::Bounds Problem::row_bounds() const
 
 ipm::MultiplierStarts Problem::multiplier_starts() const
 {
-    return {.rows = multipliers_};
+    return {.rows = multipliers_.rows, .variables = multipliers_.variables};
 }
 
 const linalg::Columns &Problem::jacobian_pattern() const

@@ -129,6 +129,23 @@ Index Orthant::widen(std::span<const Real> u, Real floor) noexcept
     return moved;
 }
 
+std::vector<Index> Orthant::take(std::span<const Real> z, std::span<Real> w) const
+{
+    const Selection &chosen = selection();
+    std::vector<Index> taken;
+    for (Index k = starts_[0]; k < starts_[2]; ++k)
+    {
+        const std::size_t at = to_size(k);
+        const Real value = chosen.signs[at] * z[to_size(chosen.columns[at])];
+        if (positive(value))
+        {
+            w[at] = value;
+            taken.push_back(k);
+        }
+    }
+    return taken;
+}
+
 Index Orthant::degree() const noexcept
 {
     return size();

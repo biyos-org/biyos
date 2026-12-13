@@ -29,6 +29,12 @@ template <typename P> struct Mapped
     std::vector<Offset> positions;
 };
 
+struct Multipliers
+{
+    std::vector<Real> rows;
+    std::vector<Real> variables;
+};
+
 struct Cache
 {
     std::vector<Real> x;
@@ -75,7 +81,7 @@ class Problem final : public ipm::Problem
     std::vector<Index> functions_;
     Records variables_;
     Records rows_;
-    std::vector<Real> multipliers_;
+    Multipliers multipliers_;
     Mapped<linalg::Columns> jacobian_;
     Mapped<linalg::Pattern> hessian_;
     Cache values_;
