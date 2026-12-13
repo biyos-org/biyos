@@ -41,6 +41,11 @@ Noisy phi_of(const Measures &measures, Real mu) noexcept
     return {.value = measures.objective + mu * measures.barrier, .noise = measures.noise.phi};
 }
 
+Noisy objective_of(const Measures &measures) noexcept
+{
+    return {.value = measures.objective, .noise = measures.noise.phi};
+}
+
 Noisy shifted(Noisy reference, Real by) noexcept
 {
     return {.value = reference.value + by, .noise = reference.noise};
@@ -113,6 +118,16 @@ bool paid(Noisy phi, Noisy reference, Real charge) noexcept
 bool unchanged(const Measures &next, Noisy phi, const Measures &now, Noisy reference) noexcept
 {
     return same(theta_of(next), theta_of(now)) && same(phi, reference);
+}
+
+bool raised(const Measures &next, const Measures &now) noexcept
+{
+    return Tolerances::exceeds(theta_of(next), theta_of(now));
+}
+
+bool cheaper(const Measures &next, const Measures &now) noexcept
+{
+    return Tolerances::exceeds(objective_of(now), objective_of(next));
 }
 
 bool contracted(Real theta, Real previous) noexcept
@@ -299,7 +314,13 @@ bool Filter::sufficient(const Reference &now,
         const Real charge = phi_margin(theta, scale_) + now.price * (next.theta - theta);
         return paid(phi, now.phi, charge);
     }
-    return improved(next, phi, now.measures, now.phi, scale_);
+    return covered(now, next) && improved(next, phi, now.measures, now.phi, scale_);
+}
+
+bool Filter::covered(const Reference &now, const Measures &next) const noexcept
+{
+    return now.measures.theta <= theta_min_ || !raised(next, now.measures) ||
+           cheaper(next, now.measures);
 }
 
 bool Filter::charged(const Reference &now,
@@ -308,8 +329,8 @@ bool Filter::charged(const Reference &now,
                      Pricing pricing) const noexcept
 {
     const Real theta = now.measures.theta;
-    const bool rise = theta <= theta_min_ && !switching(theta, now.slope, alpha) &&
-                      Tolerances::exceeds(theta_of(next), theta_of(now.measures));
+    const bool rise =
+        theta <= theta_min_ && !switching(theta, now.slope, alpha) && raised(next, now.measures);
     switch (pricing)
     {
     case Pricing::Full:
