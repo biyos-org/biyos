@@ -992,6 +992,16 @@ TEST_F(EngineTest, Equality)
     EXPECT_TRUE(messages.empty());
 }
 
+TEST_F(EngineTest, Estimated)
+{
+    options.set_string(Option::IpmStart, "lsq");
+    Quadratic problem = equality();
+    const Outcome outcome = solve(problem, {1.0, 1.0});
+    expect_local(outcome);
+    EXPECT_EQ(outcome.iterations, 0);
+    expect_near(outcome.iterate.lambda, {1.0});
+}
+
 TEST_F(EngineTest, Bounds)
 {
     Quadratic problem = boxed();

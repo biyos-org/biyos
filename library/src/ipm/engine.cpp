@@ -109,6 +109,7 @@ Engine::Engine(Form &form,
     roles_.correction->prepare(roles_.solver->capabilities(), roles_.kkt->definite());
     roles_.hessian->prepare(form_);
     roles_.kkt->prepare(form_, blocks_, *roles_.solver, timing_);
+    roles_.start->prepare(form_, blocks_, *roles_.kkt, *roles_.correction);
     roles_.barrier->prepare(blocks_);
     roles_.step->prepare(blocks_);
     restart(true);
