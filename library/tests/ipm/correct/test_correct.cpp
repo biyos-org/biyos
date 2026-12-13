@@ -340,6 +340,40 @@ TEST_P(CorrectionTest, Late)
     EXPECT_EQ(inertial.retry(report, expected, kMu)->c, 0.0);
 }
 
+TEST_P(CorrectionTest, Stronger)
+{
+    corrected(inertial, curved(2.0));
+    const Delta start = *inertial.stronger(kMu);
+    EXPECT_EQ(start.w, Inertial::kStart);
+    EXPECT_EQ(start.c, 0.0);
+    const Real last = corrected(inertial, curved(-6.0)).back().w;
+    const Delta grown = *inertial.stronger(kMu);
+    EXPECT_DOUBLE_EQ(grown.w, Inertial::kGrowth * last);
+    EXPECT_EQ(grown.c, 0.0);
+    inertial.first(kMu);
+    EXPECT_DOUBLE_EQ(inertial.stronger(kMu)->w, Inertial::kShrink * grown.w);
+}
+
+TEST_P(CorrectionTest, Strengthened)
+{
+    const Delta last = corrected(inertial, deficient(2.0)).back();
+    const Delta grown = *inertial.stronger(kMu);
+    EXPECT_DOUBLE_EQ(grown.w, Inertial::kFirstGrowth * last.w);
+    EXPECT_DOUBLE_EQ(grown.c, Inertial::shift(kMu));
+}
+
+TEST_P(CorrectionTest, Grown)
+{
+    fixed.prepare({}, false);
+    fixed.first(kMu);
+    EXPECT_FALSE(fixed.stronger(kMu).has_value());
+    fixed.prepare({}, true);
+    fixed.first(kMu);
+    const Delta grown = *fixed.stronger(kMu);
+    EXPECT_DOUBLE_EQ(grown.w, Fixed::kGrowth * Fixed::kDelta);
+    EXPECT_EQ(grown.c, Fixed::kDelta);
+}
+
 TEST_P(CorrectionTest, Memory)
 {
     const Real last = corrected(inertial, curved(-6.0)).back().w;

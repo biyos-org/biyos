@@ -368,6 +368,22 @@ TEST_F(PolicyTest, MergedTrouble)
     EXPECT_EQ(report.claim, Claim::None);
 }
 
+TEST_F(PolicyTest, MergedInfeasible)
+{
+    Report engine = decided();
+    engine.status = TerminationStatus::LocallyInfeasible;
+    engine.claim = Claim::Local;
+    script_[0] = converging(Verdict::Failed);
+    const Report report = merged(decided(), engine);
+    EXPECT_EQ(report.status, TerminationStatus::LocallyInfeasible);
+    EXPECT_EQ(report.claim, Claim::Local);
+    script_[0] = converging(Verdict::Passed);
+    script_[1] = converging(Verdict::Failed);
+    const Report feasible = merged(decided(), engine);
+    EXPECT_EQ(feasible.status, TerminationStatus::NotSolved);
+    EXPECT_EQ(feasible.claim, Claim::None);
+}
+
 TEST(RoleTest, Unselectable)
 {
     EXPECT_FALSE(selectable<Role>);
