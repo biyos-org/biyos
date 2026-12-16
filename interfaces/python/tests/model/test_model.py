@@ -414,7 +414,7 @@ def test_drained(log, monkeypatch):
     assert log == ["call", "free"]
 
 
-def test_interrupted_call(log, monkeypatch):
+def test_interrupted_read(log, monkeypatch):
     env = biyos.Env()
     model = biyos.Model(env)
     count = partial(interrupted, lib.BIYOS_getnvar)

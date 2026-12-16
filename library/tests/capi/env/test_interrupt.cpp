@@ -148,7 +148,7 @@ void stop_model(const BIYOS_event *, void *data)
     stopper->read = BIYOS_getnvar(stopper->model, &n);
 }
 
-void stop_call(const BIYOS_event *, void *data)
+void stop_env(const BIYOS_event *, void *data)
 {
     auto *stopper = static_cast<Stopper *>(data);
     BIYOS_real value = 0.0;
@@ -218,7 +218,7 @@ TEST(InterruptTest, HookStop)
 {
     const Env env;
     Stopper stopper{.env = env.get()};
-    ASSERT_EQ(listen(env, stop_call, &stopper), BIYOS_OK);
+    ASSERT_EQ(listen(env, stop_env, &stopper), BIYOS_OK);
     Loop loop{.start = announce, .limit = kPolls};
     EXPECT_EQ(run(env, loop), BIYOS_OK);
     EXPECT_EQ(stopper.interrupted, BIYOS_OK);

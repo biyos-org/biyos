@@ -93,7 +93,7 @@ class WindowsTest(unittest.TestCase):
             [f"{self.format}:3: raw string in a macro"],
         )
 
-    def test_raw_in_nested_call(self):
+    def test_raw_in_nested_function(self):
         self.assertEqual(len(self.raw('EXPECT_EQ(f(R"(x)"), y);\n')), 1)
 
     def test_raw_constant(self):
