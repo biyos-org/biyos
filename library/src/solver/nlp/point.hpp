@@ -1,9 +1,11 @@
 #pragma once
 
 #include "core/numbers.hpp"
+#include "ipm/block/blocks.hpp"
 #include "ipm/form/form.hpp"
 #include "ipm/form/iterate.hpp"
 #include "ipm/form/problem.hpp"
+#include "solver/nlp/lagrangian.hpp"
 #include "solver/result.hpp"
 
 #include <span>
@@ -12,10 +14,22 @@
 namespace biyos::solver::nlp
 {
 
-std::vector<Real> lagrangian(ipm::Problem &problem,
-                             std::span<const Real> x,
-                             std::span<const Real> rows);
 void clamp_into(const ipm::Box &box, std::span<Real> x) noexcept;
-Point point_of(const ipm::Form &form, ipm::Problem &problem, const ipm::Iterate &iterate);
+
+class Expansion
+{
+  public:
+    Expansion(const ipm::Form &form, ipm::Problem &problem);
+
+    const Point &point_of(const ipm::Iterate &iterate);
+
+  private:
+    const ipm::Form &form_;
+    ipm::Blocks blocks_;
+    Lagrangian lagrangian_;
+    Point point_;
+    std::vector<Real> x_;
+    std::vector<Real> s_;
+};
 
 }

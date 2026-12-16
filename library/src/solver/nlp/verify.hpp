@@ -1,16 +1,35 @@
 #pragma once
 
+#include "core/numbers.hpp"
 #include "core/stopping/stopping.hpp"
 #include "core/timing/timer.hpp"
 #include "ipm/form/problem.hpp"
+#include "solver/nlp/lagrangian.hpp"
 #include "solver/result.hpp"
+
+#include <vector>
 
 namespace biyos::solver::nlp
 {
 
-stopping::Report verify(ipm::Problem &problem,
-                        const Point &point,
-                        stopping::Policy &policy,
-                        Timing timing);
+class Recheck
+{
+  public:
+    explicit Recheck(ipm::Problem &problem);
+
+    const stopping::Report &verify(const Point &point, stopping::Policy &policy, Timing timing);
+
+  private:
+    Real stationarity(const Point &point);
+
+    ipm::Problem &problem_;
+    Lagrangian lagrangian_;
+    std::vector<stopping::Entry> bounds_;
+    std::vector<stopping::Entry> rows_;
+    std::vector<Real> values_;
+    std::vector<Real> multipliers_;
+    std::vector<Real> gaps_;
+    std::vector<Real> residual_;
+};
 
 }

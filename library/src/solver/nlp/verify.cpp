@@ -8,7 +8,6 @@
 #include "ipm/form/problem.hpp"
 #include "ipm/form/residuals.hpp"
 #include "linalg/vector/norm.hpp"
-#include "solver/nlp/point.hpp"
 #include "solver/result.hpp"
 
 #include <cmath>
@@ -25,14 +24,12 @@ namespace
 
 using stopping::Entry;
 
-std::vector<Entry> entries_at(const ipm::Bounds &bounds, std::span<const Real> values)
+void place(std::span<const Real> values, std::span<Entry> entries) noexcept
 {
-    std::vector<Entry> entries = ipm::entries_of(bounds);
     for (std::size_t i = 0; i < entries.size(); ++i)
     {
         entries[i].value = values[i];
     }
-    return entries;
 }
 
 Real inside(Real distance) noexcept
@@ -76,11 +73,12 @@ bool inequality(const Entry &entry) noexcept
     return limited(entry) && !ipm::pinned(entry.lower, entry.upper);
 }
 
-std::vector<Real> bound_multipliers(std::span<const Entry> bounds,
-                                    std::span<const Entry> rows,
-                                    const Point &point)
+void bound_multipliers(std::span<const Entry> bounds,
+                       std::span<const Entry> rows,
+                       const Point &point,
+                       std::vector<Real> &multipliers)
 {
-    std::vector<Real> multipliers;
+    multipliers.clear();
     for (std::size_t j = 0; j < bounds.size(); ++j)
     {
         if (limited(bounds[j]))
@@ -95,64 +93,61 @@ std::vector<Real> bound_multipliers(std::span<const Entry> bounds,
             multipliers.push_back(point.rows[i]);
         }
     }
-    return multipliers;
 }
 
-Real stationarity(ipm::Problem &problem, const Point &point)
+void gaps_of(std::span<const Entry> bounds,
+             std::span<const Entry> rows,
+             const Point &point,
+             std::vector<Real> &gaps)
 {
-    std::vector<Real> residual = lagrangian(problem, point.x, point.rows);
-    for (std::size_t j = 0; j < residual.size(); ++j)
-    {
-        residual[j] -= point.bounds[j];
-    }
-    return linalg::infinity_norm(residual);
-}
-
-std::vector<Real> gaps_of(std::span<const Entry> bounds,
-                          std::span<const Entry> rows,
-                          const Point &point)
-{
-    std::vector<Real> gaps;
-    gaps.reserve(bounds.size() + rows.size());
+    gaps.clear();
     add_gaps(bounds, point.bounds, gaps);
     add_gaps(rows, point.rows, gaps);
-    return gaps;
 }
 
-std::vector<Real> rows_of(ipm::Problem &problem, std::span<const Real> x)
+std::vector<Real> reserved(std::size_t capacity)
 {
-    std::vector<Real> values(to_size(problem.shape().rows));
-    problem.rows(x, values);
+    std::vector<Real> values;
+    values.reserve(capacity);
     return values;
 }
 
-Real gradient_norm(ipm::Problem &problem, std::span<const Real> x)
-{
-    std::vector<Real> gradient(x.size());
-    problem.gradient(x, gradient);
-    return linalg::infinity_norm(gradient);
 }
 
+Recheck::Recheck(ipm::Problem &problem)
+    : problem_(problem), lagrangian_(problem), bounds_(ipm::entries_of(problem.variable_bounds())),
+      rows_(ipm::entries_of(problem.row_bounds())), values_(rows_.size()),
+      multipliers_(reserved(bounds_.size() + rows_.size())),
+      gaps_(reserved(bounds_.size() + rows_.size())), residual_(bounds_.size())
+{
 }
 
-stopping::Report verify(ipm::Problem &problem,
-                        const Point &point,
-                        stopping::Policy &policy,
-                        Timing timing)
+Real Recheck::stationarity(const Point &point)
 {
-    const std::vector<Entry> bounds = entries_at(problem.variable_bounds(), point.x);
-    const std::vector<Entry> rows = entries_at(problem.row_bounds(), rows_of(problem, point.x));
-    const std::vector<Real> multipliers = bound_multipliers(bounds, rows, point);
-    const std::vector<Real> gaps = gaps_of(bounds, rows, point);
+    const std::span<const Real> lagrangian = lagrangian_.residual(point.x, point.rows);
+    for (std::size_t j = 0; j < residual_.size(); ++j)
+    {
+        residual_[j] = lagrangian[j] - point.bounds[j];
+    }
+    return linalg::infinity_norm(residual_);
+}
+
+const stopping::Report &Recheck::verify(const Point &point, stopping::Policy &policy, Timing timing)
+{
+    problem_.rows(point.x, values_);
+    place(point.x, bounds_);
+    place(values_, rows_);
+    bound_multipliers(bounds_, rows_, point, multipliers_);
+    gaps_of(bounds_, rows_, point, gaps_);
     const stopping::Record record{
-        .bounds = bounds,
-        .rows = rows,
-        .stationarity = stationarity(problem, point),
-        .complementarity = linalg::infinity_norm(gaps),
-        .gap = linalg::one_norm(gaps),
-        .scales = {.gradient = gradient_norm(problem, point.x),
-                   .multipliers = stopping::Multipliers{.rows = point.rows, .bounds = multipliers},
-                   .objective = problem.objective(point.x)},
+        .bounds = bounds_,
+        .rows = rows_,
+        .stationarity = stationarity(point),
+        .complementarity = linalg::infinity_norm(gaps_),
+        .gap = linalg::one_norm(gaps_),
+        .scales = {.gradient = linalg::infinity_norm(lagrangian_.gradient(point.x)),
+                   .multipliers = stopping::Multipliers{.rows = point.rows, .bounds = multipliers_},
+                   .objective = problem_.objective(point.x)},
         .iteration = std::nullopt,
         .deadline = nullptr};
     return policy.decide(record, timing);

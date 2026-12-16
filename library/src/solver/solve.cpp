@@ -121,14 +121,14 @@ Point recover(const ipm::Form &form,
               Timing timing)
 {
     const Timer timer(timing.stream, timing.tree, kSolver, "point");
-    return nlp::point_of(form, problem, iterate);
+    return nlp::Expansion(form, problem).point_of(iterate);
 }
 
 Report verify(nlp::Problem &problem, const Point &point, const Context &context)
 {
     const Timer timer(context.timing.stream, context.timing.tree, kSolver, "verify");
     stopping::Policy policy(context.registry, context.lookup, context.preset);
-    return nlp::verify(problem, point, policy, context.timing);
+    return nlp::Recheck(problem).verify(point, policy, context.timing);
 }
 
 Real settle(const ipm::Form &form, nlp::Problem &problem, Point &point, Timing timing)

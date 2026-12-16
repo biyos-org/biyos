@@ -5,34 +5,14 @@
 #include "ipm/form/form.hpp"
 #include "ipm/form/iterate.hpp"
 #include "ipm/form/problem.hpp"
-#include "linalg/sparse/columns.hpp"
 #include "solver/result.hpp"
 
 #include <algorithm>
 #include <cstddef>
 #include <span>
-#include <vector>
 
 namespace biyos::solver::nlp
 {
-
-std::vector<Real> lagrangian(ipm::Problem &problem,
-                             std::span<const Real> x,
-                             std::span<const Real> rows)
-{
-    const linalg::Columns &pattern = problem.jacobian_pattern();
-    std::vector<Real> jacobian(to_size(pattern.entries()));
-    std::vector<Real> gradient(x.size());
-    std::vector<Real> product(x.size());
-    problem.jacobian(x, jacobian);
-    problem.gradient(x, gradient);
-    linalg::multiply_transposed(pattern, jacobian, rows, product);
-    for (std::size_t j = 0; j < x.size(); ++j)
-    {
-        gradient[j] -= product[j];
-    }
-    return gradient;
-}
 
 void clamp_into(const ipm::Box &box, std::span<Real> x) noexcept
 {
@@ -42,22 +22,29 @@ void clamp_into(const ipm::Box &box, std::span<Real> x) noexcept
     }
 }
 
-Point point_of(const ipm::Form &form, ipm::Problem &problem, const ipm::Iterate &iterate)
+Expansion::Expansion(const ipm::Form &form, ipm::Problem &problem)
+    : form_(form), blocks_(form), lagrangian_(problem),
+      point_{.x = std::vector<Real>(form.original().variables.own.size()),
+             .rows = std::vector<Real>(to_size(form.counts().rows)),
+             .bounds = std::vector<Real>(form.original().variables.own.size())},
+      x_(to_size(form.counts().variables)), s_(to_size(form.counts().slacks))
 {
-    Point point{.x = std::vector<Real>(form.original().variables.own.size()),
-                .rows = iterate.lambda,
-                .bounds = {}};
-    form.expand(iterate.x, point.x);
-    point.bounds = lagrangian(problem, point.x, point.rows);
-    std::vector<Real> x(iterate.x.size(), 0.0);
-    std::vector<Real> s(iterate.s.size(), 0.0);
-    ipm::Blocks(form).subtract_transposed(iterate.w, x, s);
-    const std::span<const Index> members = form.layout().variables.members;
+}
+
+const Point &Expansion::point_of(const ipm::Iterate &iterate)
+{
+    std::ranges::copy(iterate.lambda, point_.rows.begin());
+    form_.expand(iterate.x, point_.x);
+    std::ranges::copy(lagrangian_.residual(point_.x, point_.rows), point_.bounds.begin());
+    std::ranges::fill(x_, 0.0);
+    std::ranges::fill(s_, 0.0);
+    blocks_.subtract_transposed(iterate.w, x_, s_);
+    const std::span<const Index> members = form_.layout().variables.members;
     for (std::size_t k = 0; k < members.size(); ++k)
     {
-        point.bounds[to_size(members[k])] = -x[k];
+        point_.bounds[to_size(members[k])] = -x_[k];
     }
-    return point;
+    return point_;
 }
 
 }

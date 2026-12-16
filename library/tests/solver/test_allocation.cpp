@@ -1,0 +1,58 @@
+#include "allocations.hpp"
+#include "core/env/env.hpp"
+#include "core/numbers.hpp"
+#include "core/options/lookup.hpp"
+#include "core/stopping/stopping.hpp"
+#include "core/timing/deadline.hpp"
+#include "core/timing/timer.hpp"
+#include "ipm/engine.hpp"
+#include "ipm/form/form.hpp"
+#include "model/evaluation/evaluation.hpp"
+#include "model/model.hpp"
+#include "models.hpp"
+#include "solver/bricks.hpp"
+#include "solver/nlp/point.hpp"
+#include "solver/nlp/problem.hpp"
+#include "solver/nlp/verify.hpp"
+
+#include <gtest/gtest.h>
+
+#include <cstddef>
+#include <vector>
+
+namespace
+{
+
+using biyos::Env;
+using biyos::Lookup;
+using biyos::Real;
+using biyos::Stopping;
+using biyos::Timing;
+using biyos::TimingTree;
+using biyos::test::allocations;
+
+}
+
+TEST(AllocationTest, Recheck)
+{
+    Env env;
+    biyos::solver::add_bricks(env.registry(), env.pool());
+    const Lookup lookup(env.options());
+    TimingTree tree;
+    const Timing timing{env.stream(), tree};
+    const biyos::Model model = biyos::test::quadratic(biyos::ObjectiveSense::Minimize);
+    biyos::Evaluation evaluation(model, env.stream(), env.pool());
+    biyos::solver::nlp::Problem problem(model, evaluation, lookup);
+    biyos::ipm::Form form = biyos::ipm::Form::build(problem, lookup, timing);
+    const biyos::Deadline deadline(lookup, env.clock(), env.interrupt());
+    const std::vector<Real> start(4, 0.0);
+    const biyos::ipm::Outcome outcome =
+        biyos::ipm::solve(form, start, env.registry(), lookup, Stopping::Kkt, deadline, timing);
+    biyos::solver::nlp::Expansion expansion(form, problem);
+    biyos::solver::nlp::Recheck recheck(problem);
+    biyos::stopping::Policy policy(env.registry(), lookup, Stopping::Kkt);
+    recheck.verify(expansion.point_of(outcome.iterate), policy, timing);
+    const std::size_t first = allocations();
+    recheck.verify(expansion.point_of(outcome.iterate), policy, timing);
+    EXPECT_EQ(allocations(), first);
+}
