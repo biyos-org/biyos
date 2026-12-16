@@ -6,7 +6,10 @@ runs:
   steps:
     - if: runner.os == 'Linux'
       shell: bash
-      run: sudo apt-get update && sudo apt-get install -y liblapack-dev
+      run: |
+        sudo rm -f $(grep -l packages.microsoft.com /etc/apt/sources.list.d/* || true)
+        sudo apt-get update
+        sudo apt-get install -y liblapack-dev
     - if: runner.os == 'macOS'
       shell: bash
       run: |
