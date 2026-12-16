@@ -12,7 +12,7 @@ namespace biyos::ipm
 
 Delta Fixed::first(Real) noexcept
 {
-    trial_ = {.w = kDelta, .c = kDelta};
+    trial_ = {.w = (std::max)(kDelta, kShrink * trial_.w), .c = kDelta};
     return trial_;
 }
 
@@ -23,11 +23,13 @@ std::optional<Delta> Fixed::retry(const linalg::Report &, const linalg::Inertia 
 
 std::optional<Delta> Fixed::stronger(Real) noexcept
 {
-    trial_.w *= kGrowth;
-    if (!definite_ || trial_.w > kCeiling)
+    const Real grown = kGrowth * trial_.w;
+    if (!definite_ || grown > kCeiling)
     {
+        trial_.w = kDelta;
         return std::nullopt;
     }
+    trial_.w = grown;
     return trial_;
 }
 

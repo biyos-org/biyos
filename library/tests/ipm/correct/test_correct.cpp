@@ -22,6 +22,7 @@
 
 #include <gtest/gtest.h>
 
+#include <algorithm>
 #include <cmath>
 #include <cstddef>
 #include <memory>
@@ -468,6 +469,27 @@ TEST_P(CorrectionTest, Overshoot)
         EXPECT_LT(w, kOvershoot * least) << least;
         EXPECT_LE(retries, decades) << least;
     }
+}
+
+TEST_P(CorrectionTest, WarmStart)
+{
+    fixed.prepare({}, true);
+    fixed.first(kMu);
+    fixed.retry(report, expected, kMu);
+    const Delta accepted = *fixed.retry(report, expected, kMu);
+    Real last = accepted.w;
+    for (int k = 0; k < kSearches; ++k)
+    {
+        const Delta warm = fixed.first(kMu);
+        EXPECT_DOUBLE_EQ(warm.w, (std::max)(Fixed::kDelta, last / Fixed::kGrowth)) << k;
+        EXPECT_EQ(warm.c, Fixed::kDelta);
+        last = warm.w;
+    }
+    EXPECT_EQ(last, Fixed::kDelta);
+    fixed.prepare({}, false);
+    fixed.first(kMu);
+    EXPECT_FALSE(fixed.retry(report, expected, kMu).has_value());
+    EXPECT_EQ(fixed.first(kMu).w, Fixed::kDelta);
 }
 
 TEST_P(CorrectionTest, Unsupported)
