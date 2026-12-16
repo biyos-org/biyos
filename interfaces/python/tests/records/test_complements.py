@@ -103,7 +103,7 @@ def test_defaults(model):
     )
 
 
-def test_shared(model):
+def test_reused(model):
     model.addcon([1], [0.0], [2.0])
     model.addccon([1, 1], [1, 2], [-biyos.inf, 0.0])
     assert indexed(model.getcon()) == ([1], [0.0], [2.0])

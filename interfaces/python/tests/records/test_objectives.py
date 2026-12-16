@@ -137,7 +137,7 @@ def test_defaults(model):
     assert model.getobjtol(range(6)) == ([0.0] * 6, [0.0] * 6)
 
 
-def test_shared(model):
+def test_reused(model):
     model.addcon([1], [0.0], [1.0])
     model.addobj([1, 1], [MIN, MAX])
     model.addobj([1], coef=[2.0])

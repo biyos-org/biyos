@@ -122,7 +122,7 @@ def test_defaults(model):
     assert upper == [high, high, high, 0.5]
 
 
-def test_shared(model):
+def test_reused(model):
     model.addcon([1, 1], [0.0, -biyos.inf], [1.0, 3.0])
     found = indexed(model.getcon())
     assert found == ([1, 1], [0.0, -biyos.inf], [1.0, 3.0])
