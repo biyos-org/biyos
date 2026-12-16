@@ -146,12 +146,12 @@ void merge_product(Builder &build)
     build.product(2.0, 2);
 }
 
-bool runs_out(void (*call)(Builder &), Builder &build, std::size_t successes)
+bool runs_out(void (*action)(Builder &), Builder &build, std::size_t successes)
 {
     const PendingFailure failure(successes);
     try
     {
-        call(build);
+        action(build);
     }
     catch (const std::bad_alloc &)
     {
@@ -160,24 +160,24 @@ bool runs_out(void (*call)(Builder &), Builder &build, std::size_t successes)
     return false;
 }
 
-Offset finished(Graph &graph, void (*prepare)(Builder &), void (*call)(Builder &))
+Offset finished(Graph &graph, void (*prepare)(Builder &), void (*action)(Builder &))
 {
     Builder build(graph);
     prepare(build);
-    call(build);
+    action(build);
     return build.finish();
 }
 
-void expect_kept(void (*prepare)(Builder &), void (*call)(Builder &))
+void expect_kept(void (*prepare)(Builder &), void (*action)(Builder &))
 {
     Graph wanted;
-    const Offset reference = finished(wanted, prepare, call);
+    const Offset reference = finished(wanted, prepare, action);
     for (std::size_t successes = 0; successes < kAttempts; ++successes)
     {
         Graph graph;
         Builder build(graph);
         prepare(build);
-        if (!runs_out(call, build, successes))
+        if (!runs_out(action, build, successes))
         {
             EXPECT_GT(successes, 0U);
             expect_same(graph, build.finish(), wanted, reference);
@@ -185,7 +185,7 @@ void expect_kept(void (*prepare)(Builder &), void (*call)(Builder &))
         }
         EXPECT_EQ(refusal([&] { build.finish(); }),
                   "invalid argument: expression: 2 operands left, not 1");
-        call(build);
+        action(build);
         expect_same(graph, build.finish(), wanted, reference);
     }
     ADD_FAILURE() << "the call never completed";

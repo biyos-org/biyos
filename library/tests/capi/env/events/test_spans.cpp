@@ -197,7 +197,7 @@ TEST(CApiTest, ColumnSpan)
     ASSERT_EQ(BIYOS_getclintermrg(model, 0, 2, 0, nullptr, nullptr, nullptr), BIYOS_OK);
     const Texts span = span_of("model/columns");
     Texts expected;
-    for (int call = 0; call < 4; ++call)
+    for (int k = 0; k < 4; ++k)
     {
         expected.insert(expected.end(), span.begin(), span.end());
     }

@@ -9,11 +9,11 @@
 namespace biyos::test
 {
 
-template <typename Call> std::string failure(Call call, biyos::ErrorKind kind)
+template <typename Action> std::string failure(Action action, biyos::ErrorKind kind)
 {
     try
     {
-        call();
+        action();
     }
     catch (const biyos::Error &error)
     {
@@ -24,9 +24,9 @@ template <typename Call> std::string failure(Call call, biyos::ErrorKind kind)
     return "";
 }
 
-template <typename Call> std::string refusal(Call call)
+template <typename Action> std::string refusal(Action action)
 {
-    return failure(call, biyos::ErrorKind::InvalidArgument);
+    return failure(action, biyos::ErrorKind::InvalidArgument);
 }
 
 }

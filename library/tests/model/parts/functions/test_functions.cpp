@@ -121,9 +121,9 @@ void expect_constants(std::span<const Real> found, const std::vector<Real> &want
     }
 }
 
-template <typename Call> void expect_internal(Call call)
+template <typename Action> void expect_internal(Action action)
 {
-    failure(call, ErrorKind::Internal);
+    failure(action, ErrorKind::Internal);
 }
 
 void add_terms(Model &model, const Linear &linear)
@@ -333,8 +333,8 @@ TEST(FunctionTest, Room)
 {
     Model model = with_variables(1);
     const Offset most = (std::numeric_limits<Offset>::max)();
-    const auto call = [&] { model.check_room(1, most); };
-    EXPECT_EQ(failure(call, ErrorKind::NoMemory), "out of memory: model: no term offset left");
+    const auto action = [&] { model.check_room(1, most); };
+    EXPECT_EQ(failure(action, ErrorKind::NoMemory), "out of memory: model: no term offset left");
     const Offset large = Offset{1} << 59;
     const auto beyond = [&] { model.check_room(1, large); };
     EXPECT_EQ(failure(beyond, ErrorKind::NoMemory), "out of memory: model: no term offset left");
