@@ -39,7 +39,7 @@ struct Seen
     const BIYOS_real *point = nullptr;
     const BIYOS_real *weights = nullptr;
     const BIYOS_real *direction = nullptr;
-    int calls = 0;
+    int evaluations = 0;
 };
 
 int record(const BIYOS_cbreq *req, BIYOS_real *out, void *data)
@@ -52,7 +52,7 @@ int record(const BIYOS_cbreq *req, BIYOS_real *out, void *data)
     seen.point = req->x;
     seen.weights = req->w;
     seen.direction = req->v;
-    ++seen.calls;
+    ++seen.evaluations;
     out[0] = 0.5;
     return 0;
 }
@@ -566,7 +566,7 @@ TEST(CallbackTest, Weights)
     };
     const Callback &stored = held(model, 0);
     EXPECT_EQ(stored.hessian(request, out, stored.data), 0);
-    EXPECT_EQ(seen.calls, 1);
+    EXPECT_EQ(seen.evaluations, 1);
     EXPECT_EQ(seen.size, sizeof(BIYOS_cbreq));
     EXPECT_EQ(seen.model, model.get());
     EXPECT_EQ(seen.callback, 0);
@@ -652,7 +652,7 @@ TEST(CallbackTest, CopyShared)
     };
     const Callback &stored = held(copy, 0);
     EXPECT_EQ(stored.function(request, out, stored.data), 0);
-    EXPECT_EQ(seen.calls, 1);
+    EXPECT_EQ(seen.evaluations, 1);
     EXPECT_EQ(seen.model, copy.get());
     EXPECT_EQ(seen.weights, nullptr);
     EXPECT_EQ(seen.direction, nullptr);

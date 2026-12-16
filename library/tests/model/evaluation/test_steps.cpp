@@ -215,13 +215,13 @@ struct Box
 {
     Real lower;
     Real upper;
-    int calls;
+    int evaluations;
 };
 
 int boxed(const Request &request, std::span<Real> out, void *data)
 {
     auto &box = *static_cast<Box *>(data);
-    ++box.calls;
+    ++box.evaluations;
     if (!within(request.x[0], box.lower, box.upper))
     {
         return -1;
@@ -234,7 +234,7 @@ Real slope_at(Real x, Differences differences)
 {
     Env env;
     env.options().set_int(Option::Differences, static_cast<int>(differences));
-    Box box{.lower = 0.0, .upper = 1.0, .calls = 0};
+    Box box{.lower = 0.0, .upper = 1.0, .evaluations = 0};
     Model model;
     model.add_variables(
         std::vector{Variable{.kind = VariableKind::Continuous, .lower = 0.0, .upper = 1.0}});
@@ -245,7 +245,7 @@ Real slope_at(Real x, Differences differences)
     std::vector<Real> g(1);
     const std::array point{x};
     evaluation.jacobian(Lookup(env.options()), point, g);
-    EXPECT_GT(box.calls, 0);
+    EXPECT_GT(box.evaluations, 0);
     return g[0];
 }
 

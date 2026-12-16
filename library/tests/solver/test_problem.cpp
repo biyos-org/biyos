@@ -288,14 +288,14 @@ TEST_F(ProblemTest, Exponential)
 
 TEST_F(ProblemTest, Trial)
 {
-    Index calls = 0;
-    const Model model = overflowing(&calls);
+    Index evaluations = 0;
+    const Model model = overflowing(&evaluations);
     Problem problem = adapt(model);
     const Reals x{0.0};
     EXPECT_EQ(problem.trial(x, {}), 1.0);
-    const Index evaluated = calls;
+    const Index evaluated = evaluations;
     EXPECT_EQ(problem.objective(x), 1.0);
-    EXPECT_EQ(calls, evaluated);
+    EXPECT_EQ(evaluations, evaluated);
 }
 
 TEST_F(ProblemTest, NonfiniteTrial)
