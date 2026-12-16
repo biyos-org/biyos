@@ -757,9 +757,9 @@ class Counting final : public biyos::ipm::Exit
   public:
     explicit Counting(Index after) : after_(after) {}
 
-    bool accepts(const Iterate &) override { return ++calls == after_; }
+    bool accepts(const Iterate &) override { return ++runs == after_; }
 
-    Index calls = 0;
+    Index runs = 0;
 
   private:
     Index after_;
@@ -1969,7 +1969,7 @@ TEST_F(EngineTest, Exit)
     EXPECT_TRUE(resumed.exited);
     EXPECT_EQ(resumed.last, kFirst + 3);
     EXPECT_EQ(resumed.status, TerminationStatus::NotSolved);
-    EXPECT_EQ(exit.calls, 3);
+    EXPECT_EQ(exit.runs, 3);
     ASSERT_EQ(iterations.size(), 3U);
     for (std::size_t k = 0; k < iterations.size(); ++k)
     {

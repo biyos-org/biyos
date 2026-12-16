@@ -14,21 +14,21 @@ class Tally final : public ipm::Probe
   public:
     const ipm::Iterate &direction(Real) override
     {
-        ++calls_;
+        ++requests_;
         return direction_;
     }
 
     ipm::Lengths lengths(const ipm::Iterate &, Real) override
     {
-        ++calls_;
+        ++requests_;
         return {};
     }
 
-    Index calls() const noexcept { return calls_; }
+    Index requests() const noexcept { return requests_; }
 
   private:
     ipm::Iterate direction_{ipm::Counts{}, 0};
-    Index calls_ = 0;
+    Index requests_ = 0;
 };
 
 }

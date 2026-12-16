@@ -60,14 +60,14 @@ class Stub final : public Pivoting
 
     std::unique_ptr<Pivoting> fresh() const override { return std::make_unique<Stub>(); }
 
-    int calls = 0;
+    int runs = 0;
     bool delays = true;
     Elimination result{};
 
   private:
     Elimination do_eliminate(Kernel &, Front, Signs, const Settings &) override
     {
-        ++calls;
+        ++runs;
         return result;
     }
 };
@@ -79,7 +79,7 @@ std::string refused(Front front, Signs signs, const Settings &settings)
     Native kernel;
     Stub stub;
     const std::string message = refusal([&] { stub.eliminate(kernel, front, signs, settings); });
-    EXPECT_EQ(stub.calls, 0);
+    EXPECT_EQ(stub.runs, 0);
     return message;
 }
 
@@ -167,7 +167,7 @@ TEST(PivotTest, Accepted)
     stub.eliminate(kernel, {tile_of(square), 1}, one, kSettings);
     stub.eliminate(kernel, {tile_of(square), 2}, {}, lowest);
     stub.eliminate(kernel, {tile_of(square), 0}, {}, highest);
-    EXPECT_EQ(stub.calls, 3);
+    EXPECT_EQ(stub.runs, 3);
 }
 
 TEST(PivotTest, Tolerances)

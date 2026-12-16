@@ -35,7 +35,7 @@ class Env
 
 struct Inbox
 {
-    int calls = 0;
+    int runs = 0;
     int kind = 0;
     int level = 0;
     std::string module;
@@ -49,7 +49,7 @@ struct Probe
 {
     BIYOS_env *env = nullptr;
     BIYOS_model *model = nullptr;
-    int calls = 0;
+    int runs = 0;
     BIYOS_status status = BIYOS_OK;
     std::string message;
 };
@@ -57,7 +57,7 @@ struct Probe
 void receive(const BIYOS_event *event, void *data)
 {
     Inbox *inbox = static_cast<Inbox *>(data);
-    ++inbox->calls;
+    ++inbox->runs;
     inbox->kind = BIYOS_getevtknd(event);
     inbox->level = BIYOS_getevtlvl(event);
     inbox->module = BIYOS_getevtmod(event);
@@ -75,7 +75,7 @@ void source(const BIYOS_event *event, void *data)
 void delete_unknown(const BIYOS_event *, void *data)
 {
     Probe *probe = static_cast<Probe *>(data);
-    ++probe->calls;
+    ++probe->runs;
     probe->status = BIYOS_delenvhook(probe->env, 999);
     probe->message = last_message(probe->env);
 }
@@ -83,7 +83,7 @@ void delete_unknown(const BIYOS_event *, void *data)
 void refuse(const BIYOS_event *, void *data)
 {
     Probe *probe = static_cast<Probe *>(data);
-    ++probe->calls;
+    ++probe->runs;
     probe->status = BIYOS_setenvintopt(probe->env, BIYOS_OPT_SEED, 42);
     probe->message = last_message(probe->env);
 }
@@ -91,7 +91,7 @@ void refuse(const BIYOS_event *, void *data)
 void delete_own(const BIYOS_event *, void *data)
 {
     Probe *probe = static_cast<Probe *>(data);
-    ++probe->calls;
+    ++probe->runs;
     probe->status = BIYOS_delmdlhook(probe->model, 999);
     probe->message = last_message(probe->env);
 }
@@ -99,14 +99,14 @@ void delete_own(const BIYOS_event *, void *data)
 void read_error(const BIYOS_event *, void *data)
 {
     Probe *probe = static_cast<Probe *>(data);
-    ++probe->calls;
+    ++probe->runs;
     probe->message = last_message(probe->env);
 }
 
 void free_inside(const BIYOS_event *, void *data)
 {
     Probe *probe = static_cast<Probe *>(data);
-    ++probe->calls;
+    ++probe->runs;
     probe->status = BIYOS_freeenv(probe->env);
     probe->message = last_message(probe->env);
 }
@@ -206,7 +206,7 @@ TEST(CApiTest, AddHook)
     ASSERT_EQ(listen(env.get(), receive, &inbox, BIYOS_EVTLVL_ERR, &id), BIYOS_OK);
     EXPECT_EQ(id, 1);
     fail(env);
-    EXPECT_EQ(inbox.calls, 1);
+    EXPECT_EQ(inbox.runs, 1);
     EXPECT_EQ(inbox.kind, BIYOS_EVTKND_MSG);
     EXPECT_EQ(inbox.level, BIYOS_EVTLVL_ERR);
     EXPECT_EQ(inbox.module, "capi");
@@ -225,7 +225,7 @@ TEST(CApiTest, DeleteHook)
     ASSERT_EQ(listen(env.get(), receive, &inbox, BIYOS_EVTLVL_DBG, &id), BIYOS_OK);
     EXPECT_EQ(BIYOS_delenvhook(env.get(), id), BIYOS_OK);
     fail(env);
-    EXPECT_EQ(inbox.calls, 0);
+    EXPECT_EQ(inbox.runs, 0);
     EXPECT_EQ(BIYOS_delenvhook(env.get(), id), BIYOS_ERR_BADARG);
     EXPECT_EQ(env.message(), "invalid argument: hook 1: unknown");
 }
@@ -261,7 +261,7 @@ TEST(CApiTest, NestedFailure)
     BIYOS_index id = 0;
     ASSERT_EQ(listen(env.get(), delete_unknown, &probe, BIYOS_EVTLVL_ERR, &id), BIYOS_OK);
     fail(env);
-    EXPECT_EQ(probe.calls, 1);
+    EXPECT_EQ(probe.runs, 1);
     EXPECT_EQ(probe.status, BIYOS_ERR_BADARG);
     EXPECT_EQ(probe.message,
               "invalid argument: environment: is read-only while delivering an event");
@@ -283,7 +283,7 @@ TEST(CApiTest, TwoHooks)
     EXPECT_EQ(first.status, BIYOS_ERR_BADARG);
     EXPECT_EQ(first.message,
               "invalid argument: environment: is read-only while delivering an event");
-    EXPECT_EQ(second.calls, 1);
+    EXPECT_EQ(second.runs, 1);
     EXPECT_EQ(second.message, failure);
     EXPECT_EQ(env.message(), failure);
 }
@@ -296,7 +296,7 @@ TEST(CApiTest, BusyFree)
     BIYOS_index id = 0;
     ASSERT_EQ(listen(env.get(), free_inside, &probe, BIYOS_EVTLVL_ERR, &id), BIYOS_OK);
     fail(env);
-    EXPECT_EQ(probe.calls, 1);
+    EXPECT_EQ(probe.runs, 1);
     EXPECT_EQ(probe.status, BIYOS_ERR_BADARG);
     EXPECT_EQ(probe.message,
               "invalid argument: environment: is read-only while delivering an event");
@@ -322,7 +322,7 @@ TEST(CApiTest, BadHook)
     EXPECT_EQ(BIYOS_addenvhook(env.get(), receive, &inbox, message, debug, nullptr),
               BIYOS_ERR_BADARG);
     EXPECT_EQ(env.message(), "invalid argument: argument 'idx': is null");
-    EXPECT_EQ(inbox.calls, 0);
+    EXPECT_EQ(inbox.runs, 0);
     EXPECT_EQ(id, 0);
 }
 
@@ -411,7 +411,7 @@ TEST(CApiTest, ModelMessage)
     BIYOS_index id = 0;
     ASSERT_EQ(listen_to(model.get(), receive, &inbox, BIYOS_EVTLVL_ERR, &id), BIYOS_OK);
     fail(model);
-    EXPECT_EQ(inbox.calls, 1);
+    EXPECT_EQ(inbox.runs, 1);
     EXPECT_EQ(inbox.kind, BIYOS_EVTKND_MSG);
     EXPECT_EQ(inbox.level, BIYOS_EVTLVL_ERR);
     EXPECT_EQ(inbox.module, "capi");
@@ -475,7 +475,7 @@ TEST(CApiTest, ModelArguments)
               BIYOS_ERR_BADARG);
     EXPECT_EQ(env.message(), "invalid argument: argument 'idx': is null");
     fail(model);
-    EXPECT_EQ(inbox.calls, 0);
+    EXPECT_EQ(inbox.runs, 0);
     EXPECT_EQ(id, 0);
 }
 
@@ -556,7 +556,7 @@ TEST(CApiTest, ModelError)
     ASSERT_EQ(listen_to(model.get(), delete_own, &probe, BIYOS_EVTLVL_ERR, &id), BIYOS_OK);
     fail(model);
     const BIYOS_error error = last_error(env.get());
-    EXPECT_EQ(probe.calls, 1);
+    EXPECT_EQ(probe.runs, 1);
     EXPECT_EQ(probe.status, BIYOS_ERR_BADARG);
     EXPECT_EQ(probe.message, "invalid argument: model: is read-only while delivering an event");
     EXPECT_EQ(error.status, BIYOS_ERR_BADARG);
@@ -578,7 +578,7 @@ TEST(CApiTest, ModelSilent)
     ASSERT_EQ(listen_to(model.get(), count, &heard, BIYOS_EVTLVL_DBG, &id), BIYOS_OK);
     ASSERT_EQ(listen(env.get(), count, &shared, BIYOS_EVTLVL_DBG, &id), BIYOS_OK);
     fail(model);
-    EXPECT_EQ(probe.calls, 1);
+    EXPECT_EQ(probe.runs, 1);
     EXPECT_EQ(heard, 1);
     EXPECT_EQ(shared, 1);
 }
