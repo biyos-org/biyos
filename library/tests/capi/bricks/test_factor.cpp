@@ -220,7 +220,7 @@ TEST_F(FactorTest, Positive)
     EXPECT_EQ(message(), "brick: factor brick 'user': analyse returned 2");
 }
 
-TEST_F(FactorTest, Calls)
+TEST_F(FactorTest, FailingFunctions)
 {
     const BIYOS_ldl table = scripted_table();
     ASSERT_EQ(added(env, &table, script), BIYOS_OK);

@@ -291,7 +291,7 @@ TEST(GraphTest, SignPower)
     EXPECT_EQ(graph.op(build.finish()), Operator::ConstantPower);
 }
 
-TEST(GraphTest, UnaryCall)
+TEST(GraphTest, UnaryApplied)
 {
     Graph graph;
     Builder build(graph);
@@ -306,7 +306,7 @@ TEST(GraphTest, UnaryCall)
               "invalid argument: expression: 1 operand taken, 0 given");
 }
 
-TEST(GraphTest, PiecewiseCall)
+TEST(GraphTest, PiecewiseApplied)
 {
     Graph graph;
     const std::array points{0.0, 1.0};
@@ -362,7 +362,7 @@ TEST(GraphTest, FewOperands)
     EXPECT_EQ(graph.op(build.finish()), Operator::Max);
 }
 
-TEST(GraphTest, RefusedCall)
+TEST(GraphTest, RefusedArguments)
 {
     Graph graph;
     Builder build(graph);

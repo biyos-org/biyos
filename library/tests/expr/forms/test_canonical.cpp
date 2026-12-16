@@ -605,7 +605,7 @@ TEST(CanonicalTest, SharedRoot)
     EXPECT_EQ(square.remainder, kNoRemainder);
 }
 
-TEST(CanonicalTest, CallOrder)
+TEST(CanonicalTest, LaterParent)
 {
     Graph graph;
     const std::vector<Offset> x = variables(graph, 2);

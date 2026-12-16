@@ -197,7 +197,7 @@ TEST(QuadraticTest, Zeros)
     expect_pairs(held(model), {{0, 1, 0.0}, {1, 1, -0.0}, {2, 2, 0.0}});
 }
 
-TEST(QuadraticTest, TwoCalls)
+TEST(QuadraticTest, Accumulated)
 {
     Model model = with_functions(3, 1);
     add(model, single(0, {{0, 1, 1.0}, {1, 1, 2.0}}));

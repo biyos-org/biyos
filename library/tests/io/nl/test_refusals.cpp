@@ -54,7 +54,7 @@ v0
 n2
 )";
 
-constexpr std::string_view kCallTail = R"(C0
+constexpr std::string_view kImportedTail = R"(C0
 f0 1
 v0
 )";
@@ -113,9 +113,9 @@ TEST(NlTest, Refused)
     EXPECT_EQ(tiny_fault(kAlldiffTail), refused(12, "operator alldiff"));
 }
 
-TEST(NlTest, Call)
+TEST(NlTest, Imported)
 {
-    EXPECT_EQ(tiny_fault(kCallTail), refused(12, "imported functions"));
+    EXPECT_EQ(tiny_fault(kImportedTail), refused(12, "imported functions"));
 }
 
 TEST(NlTest, String)
