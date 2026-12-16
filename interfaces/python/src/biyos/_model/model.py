@@ -6216,9 +6216,9 @@ class Model(Held):
     def _kept(self) -> object:
         return self._hooks.callback
 
-    def _make(self, call: Callable[..., None], *arguments: object) -> None:
+    def _make(self, function: Callable[..., None], *arguments: object) -> None:
         try:
-            super()._make(call, *arguments)
+            super()._make(function, *arguments)
         finally:
             if self._handle.value is not None:
                 self._env._owners[self._handle.value] = self
@@ -6398,7 +6398,7 @@ class Model(Held):
             self._addlists(lists, lead, others, coef)
 
     def _addcoordinates(
-        self, call: str, arguments: Sequence[_Argument], coef: object
+        self, symbol: str, arguments: Sequence[_Argument], coef: object
     ) -> None:
         for _, name, entries in arguments[1:]:
             sequence(name, entries)
@@ -6409,7 +6409,7 @@ class Model(Held):
             for family, name, entries in arguments
         ]
         coefs = doubles("coef", coef, size)
-        self._checked(getattr(lib, call), size, *arrays, coefs)
+        self._checked(getattr(lib, symbol), size, *arrays, coefs)
 
     def _addlists(
         self,

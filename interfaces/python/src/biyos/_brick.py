@@ -42,9 +42,9 @@ class Brick:
 
     def _entry(self, field: str) -> Callable[..., int]:
         convert = getattr(self, f"_{field}")
-        return lambda *arguments: self._called(convert, arguments)
+        return lambda *arguments: self._guarded(convert, arguments)
 
-    def _called(
+    def _guarded(
         self, convert: Callable[..., None], arguments: tuple[Any, ...]
     ) -> int:
         try:
