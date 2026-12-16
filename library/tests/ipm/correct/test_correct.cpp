@@ -22,6 +22,7 @@
 
 #include <gtest/gtest.h>
 
+#include <cmath>
 #include <cstddef>
 #include <memory>
 #include <optional>
@@ -448,6 +449,25 @@ TEST_P(CorrectionTest, Constants)
     EXPECT_EQ(Inertial::kShrink, 1.0 / 3.0);
     EXPECT_EQ(Inertial::kShiftPower, 0.25);
     EXPECT_DOUBLE_EQ(Inertial::shift(1e-4), 1e-9);
+}
+
+TEST_P(CorrectionTest, Overshoot)
+{
+    constexpr Real kOvershoot = 10.0;
+    fixed.prepare({}, true);
+    for (const Real least : {3e-8, 2e-6, 5e-3, 7.0})
+    {
+        const Real decades = std::ceil(std::log10(least / Fixed::kDelta));
+        Real w = fixed.first(kMu).w;
+        int retries = 0;
+        for (; retries < kSearches && w < least; ++retries)
+        {
+            w = fixed.retry(report, expected, kMu).value().w;
+        }
+        EXPECT_GE(w, least) << least;
+        EXPECT_LT(w, kOvershoot * least) << least;
+        EXPECT_LE(retries, decades) << least;
+    }
 }
 
 TEST_P(CorrectionTest, Unsupported)

@@ -15,7 +15,7 @@ class Fixed final : public Correction
 {
   public:
     static constexpr Real kDelta = 1e-8;
-    static constexpr Real kGrowth = 100.0;
+    static constexpr Real kGrowth = 10.0;
     static constexpr Real kCeiling = 1e40;
 
     Delta first(Real mu) noexcept override;
