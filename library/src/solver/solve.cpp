@@ -160,7 +160,7 @@ Result solve(Session &session, std::span<const Real> start)
     nlp::Problem problem = adapt(session, lookup, timing);
     ipm::Form form = ipm::Form::build(problem, lookup, timing);
     const ipm::Outcome outcome =
-        ipm::solve(form, start, env.registry(), lookup, preset, deadline, timing);
+        ipm::solve(form, start, env.registry(), lookup, preset, deadline, timing, nullptr);
     Point point = recover(form, problem, outcome.iterate, timing);
     const Report verified = verify(problem, point, {env.registry(), lookup, preset, timing});
     const Real objective = settle(form, problem, point, timing);

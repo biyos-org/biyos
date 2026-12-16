@@ -46,8 +46,14 @@ TEST(AllocationTest, Recheck)
     biyos::ipm::Form form = biyos::ipm::Form::build(problem, lookup, timing);
     const biyos::Deadline deadline(lookup, env.clock(), env.interrupt());
     const std::vector<Real> start(4, 0.0);
-    const biyos::ipm::Outcome outcome =
-        biyos::ipm::solve(form, start, env.registry(), lookup, Stopping::Kkt, deadline, timing);
+    const biyos::ipm::Outcome outcome = biyos::ipm::solve(form,
+                                                          start,
+                                                          env.registry(),
+                                                          lookup,
+                                                          Stopping::Kkt,
+                                                          deadline,
+                                                          timing,
+                                                          nullptr);
     biyos::solver::nlp::Expansion expansion(form, problem);
     biyos::solver::nlp::Recheck recheck(problem);
     biyos::stopping::Policy policy(env.registry(), lookup, Stopping::Kkt);

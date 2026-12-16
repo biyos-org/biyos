@@ -78,7 +78,8 @@ class VerifyTest : public testing::Test
                                  lookup,
                                  Stopping::Kkt,
                                  deadline,
-                                 timing);
+                                 timing,
+                                 nullptr);
     }
 
     Solved solve()

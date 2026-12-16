@@ -146,8 +146,14 @@ std::size_t solve_allocations(Env &env,
     const Deadline deadline(lookup, env.clock(), env.interrupt());
     const std::vector<Real> start{0.5, 2.0, 0.5};
     const std::size_t before = allocations();
-    const Outcome outcome =
-        biyos::ipm::solve(form, start, env.registry(), lookup, Stopping::Kkt, deadline, timing);
+    const Outcome outcome = biyos::ipm::solve(form,
+                                              start,
+                                              env.registry(),
+                                              lookup,
+                                              Stopping::Kkt,
+                                              deadline,
+                                              timing,
+                                              nullptr);
     const std::size_t after = allocations();
     EXPECT_EQ(outcome.iterations, Index{limit});
     return after - before;
@@ -386,7 +392,7 @@ std::size_t restore_allocations(Env &env, TimingTree &tree, int limit)
                   deadline,
                   timing);
     const std::size_t before = allocations();
-    const Outcome outcome = engine.run(start);
+    const Outcome outcome = engine.run(start, nullptr);
     const std::size_t after = allocations();
     EXPECT_EQ(outcome.iterations, Index{limit});
     EXPECT_EQ(outcome.report.status, biyos::TerminationStatus::IterationLimit);
@@ -438,7 +444,7 @@ TEST(AllocationTest, Spans)
                   deadline,
                   timing);
     const TimingTree::Node *const nodes = tree.nodes().data();
-    engine.run(std::vector<Real>{0.5, 2.0, 0.5});
+    engine.run(std::vector<Real>{0.5, 2.0, 0.5}, nullptr);
     EXPECT_EQ(tree.nodes().data(), nodes);
 }
 

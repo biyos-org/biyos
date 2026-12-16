@@ -90,7 +90,8 @@ class DeadlineTest : public testing::Test
                                  lookup,
                                  Stopping::Kkt,
                                  deadline,
-                                 timing);
+                                 timing,
+                                 nullptr);
     }
 
     void expire() { clock.advance_wall(seconds(2)); }
