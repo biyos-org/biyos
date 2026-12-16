@@ -310,9 +310,9 @@ def test_gone(model, monkeypatch):
         (view, partial(model.getquadterm, [other])),
         (view, partial(model.getnquadterm, [other])),
     ]
-    for message, call in cases:
+    for message, action in cases:
         with pytest.raises(ValueError, match=message):
-            call()
+            action()
     assert seen == []
     assert indexed(model.getquadterm()) == before
 
@@ -388,14 +388,14 @@ def test_locked(env, model):
 def test_closed(env):
     model = biyos.Model(env)
     model.close()
-    calls = (
+    actions = (
         partial(model.addquadterm, [], [], [], []),
         model.getquadterm,
         model.getnquadterm,
     )
-    for call in calls:
+    for action in actions:
         with pytest.raises(ValueError, match="the model is closed"):
-            call()
+            action()
 
 
 def test_copy(env, model):

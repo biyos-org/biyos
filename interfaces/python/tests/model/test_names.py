@@ -46,7 +46,7 @@ def add_items(model, count):
     model.addccon([0] * count, [0] * count)
 
 
-def calls(model, family):
+def accessors(model, family):
     return (
         getattr(model, f"set{family}name"),
         getattr(model, f"get{family}name"),
@@ -57,7 +57,7 @@ def calls(model, family):
 
 def names_of(model, family):
     count = getattr(model, f"getn{family}")()
-    return calls(model, family)[1](range(count))
+    return accessors(model, family)[1](range(count))
 
 
 def test_model(model):
@@ -74,7 +74,7 @@ def test_model(model):
 
 @pytest.mark.parametrize("family", FAMILIES)
 def test_family(model, family):
-    set_names, get_name, get_idx, _ = calls(model, family)
+    set_names, get_name, get_idx, _ = accessors(model, family)
     assert names_of(model, family) == [None, None, None]
     set_names([2, 0], ["z", ETE])
     assert names_of(model, family) == [ETE, None, "z"]
@@ -92,9 +92,9 @@ def test_family(model, family):
 
 def test_shared(model):
     for k, family in enumerate(FAMILIES):
-        calls(model, family)[0]([k % 3], ["x"])
+        accessors(model, family)[0]([k % 3], ["x"])
     for k, family in enumerate(FAMILIES):
-        assert calls(model, family)[2](["x"]).indices() == [k % 3]
+        assert accessors(model, family)[2](["x"]).indices() == [k % 3]
 
 
 def test_scalar(model):
@@ -134,7 +134,7 @@ def test_views(env, model):
 
 @pytest.mark.parametrize("family", FAMILIES)
 def test_repeat(model, family):
-    set_names, _, get_idx, del_names = calls(model, family)
+    set_names, _, get_idx, del_names = accessors(model, family)
     noun = NOUNS[family]
     set_names([0, 1, 2], ["c", "c", "c"])
     assert names_of(model, family) == ["c", "c", "c"]
@@ -149,7 +149,7 @@ def test_repeat(model, family):
 
 @pytest.mark.parametrize("family", FAMILIES)
 def test_delete(model, family):
-    set_names, _, get_idx, del_names = calls(model, family)
+    set_names, _, get_idx, del_names = accessors(model, family)
     noun = NOUNS[family]
     set_names([0, 1, 2], ["a", "b", "c"])
     del_names([1, 0, 1])
@@ -180,7 +180,7 @@ def test_rename(model):
 
 @pytest.mark.parametrize("family", FAMILIES)
 def test_missing(model, family):
-    set_names, _, get_idx, _ = calls(model, family)
+    set_names, _, get_idx, _ = accessors(model, family)
     noun = NOUNS[family]
     set_names([0], ["x"])
     message = refusal(get_idx, ["w"])
@@ -244,16 +244,16 @@ def test_types(model):
 def test_copy(env, model):
     model.setname("plant")
     for family in FAMILIES:
-        calls(model, family)[0]([0, 2], ["x", "z"])
+        accessors(model, family)[0]([0, 2], ["x", "z"])
     copy = model.copy()
     assert copy.getname() == "plant"
     for family in FAMILIES:
         assert names_of(copy, family) == ["x", None, "z"]
-        calls(copy, family)[0]([0, 1], ["y", "x"])
+        accessors(copy, family)[0]([0, 1], ["y", "x"])
         assert names_of(model, family) == ["x", None, "z"]
     model.close()
     for family in FAMILIES:
-        assert calls(copy, family)[2](["x"]).indices() == [1]
+        assert accessors(copy, family)[2](["x"]).indices() == [1]
 
 
 def test_locked(env, model):
@@ -262,23 +262,23 @@ def test_locked(env, model):
     def change(event):
         changes = [partial(model.setname, "w"), model.delname]
         for family in FAMILIES:
-            set_names, _, _, del_names = calls(model, family)
+            set_names, _, _, del_names = accessors(model, family)
             changes.append(partial(set_names, [0], ["w"]))
             changes.append(partial(del_names, [0]))
-        for call in changes:
+        for action in changes:
             try:
-                call()
+                action()
             except biyos.Error as error:
                 seen.append(str(error))
         seen.append(model.getname())
         for family in FAMILIES:
-            _, get_name, get_idx, _ = calls(model, family)
+            _, get_name, get_idx, _ = accessors(model, family)
             seen.append(get_name([0]))
             seen.append(get_idx(["x"]).indices())
 
     model.setname("plant")
     for family in FAMILIES:
-        calls(model, family)[0]([0], ["x"])
+        accessors(model, family)[0]([0], ["x"])
     env.addhook(change, EventKind.MESSAGE, EventLevel.ERROR)
     with pytest.raises(biyos.Error):
         env.setopt("seed", -1)
@@ -296,11 +296,11 @@ def test_closed(env):
         model.delname,
     ]
     for family in FAMILIES:
-        set_names, get_name, get_idx, del_names = calls(model, family)
+        set_names, get_name, get_idx, del_names = accessors(model, family)
         each.append(partial(set_names, [], []))
         each.append(partial(get_name, [0]))
         each.append(partial(get_idx, ["x"]))
         each.append(partial(del_names, []))
-    for call in each:
+    for action in each:
         with pytest.raises(ValueError, match="the model is closed"):
-            call()
+            action()

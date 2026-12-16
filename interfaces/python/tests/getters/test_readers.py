@@ -106,8 +106,8 @@ def looked_up(model, short, names):
     n = len(names)
     texts = (c_char_p * n)(*[name.encode() for name in names])
     found = (c_index * n)()
-    call = getattr(lib, f"BIYOS_find{short}")
-    assert call(model._handle, n, texts, found) == 0
+    finder = getattr(lib, f"BIYOS_find{short}")
+    assert finder(model._handle, n, texts, found) == 0
     return list(found)
 
 
@@ -121,22 +121,22 @@ def test_lookup(model, other, short):
     stale(model, found)
 
 
-def covered(model, call, cb):
+def covered(model, stem, cb):
     count = c_index()
-    counter = getattr(lib, f"BIYOS_getn{call}")
+    counter = getattr(lib, f"BIYOS_getn{stem}")
     assert counter(model._handle, cb, byref(count)) == 0
     found = (c_index * count.value)()
-    reader = getattr(lib, f"BIYOS_get{call}")
+    reader = getattr(lib, f"BIYOS_get{stem}")
     assert reader(model._handle, cb, count.value, found) == 0
     return list(found)
 
 
-@pytest.mark.parametrize(("call", "short"), CALLBACKS)
-def test_callback(model, call, short):
+@pytest.mark.parametrize(("stem", "short"), CALLBACKS)
+def test_callback(model, stem, short):
     model.addcb([2, 0], [3, 1])
-    found = getattr(model, f"get{call}")(0)
+    found = getattr(model, f"get{stem}")(0)
     assert type(found) is FAMILIES[short]
-    assert found.indices() == covered(model, call, 0)
+    assert found.indices() == covered(model, stem, 0)
     with model.copy() as copy:
         renamed(model, copy, short, found)
     stale(model, found)
@@ -152,9 +152,9 @@ def buffer(short, count):
     return None if short is None else (c_index * count)()
 
 
-def ranged(model, call, columns, count):
+def ranged(model, stem, columns, count):
     arrays = [buffer(short, count) for short in columns]
-    reader = getattr(lib, f"BIYOS_get{call}rg")
+    reader = getattr(lib, f"BIYOS_get{stem}rg")
     assert reader(model._handle, 0, count, *arrays) == 0
     return [list(array) for array in arrays if array is not None]
 
@@ -163,23 +163,23 @@ def blocks_of(found, columns):
     return [(block, short) for block, short in zip(found, columns) if short]
 
 
-@pytest.mark.parametrize(("call", "short", "columns"), RECORDS)
-def test_record(model, other, call, short, columns):
+@pytest.mark.parametrize(("stem", "short", "columns"), RECORDS)
+def test_record(model, other, stem, short, columns):
     count = getattr(model, f"getn{short}")()
-    found = blocks_of(getattr(model, f"get{call}")(range(count)), columns)
+    found = blocks_of(getattr(model, f"get{stem}")(range(count)), columns)
     assert all(type(block) is FAMILIES[family] for block, family in found)
     listed = [block.indices() for block, _ in found]
-    assert listed == ranged(model, call, columns, count)
+    assert listed == ranged(model, stem, columns, count)
     for block, family in found:
         renamed(model, other, family, block)
     stale(model, *[block for block, _ in found])
 
 
-@pytest.mark.parametrize(("call", "short", "columns"), RECORDS)
-def test_record_one(model, call, short, columns):
+@pytest.mark.parametrize(("stem", "short", "columns"), RECORDS)
+def test_record_one(model, stem, short, columns):
     count = getattr(model, f"getn{short}")()
-    every = ranged(model, call, columns, count)
-    found = blocks_of(getattr(model, f"get{call}")(0), columns)
+    every = ranged(model, stem, columns, count)
+    found = blocks_of(getattr(model, f"get{stem}")(0), columns)
     assert all(type(view) is VIEWS[family] for view, family in found)
     assert [index(view) for view, _ in found] == [column[0] for column in every]
 
@@ -188,13 +188,13 @@ def spread(counts):
     return [k for k, count in enumerate(counts) for _ in range(count)]
 
 
-def termed(model, call, record, columns):
+def termed(model, stem, record, columns):
     count = getattr(model, f"getn{record}")()
-    size = getattr(model, f"getn{call}")(range(count))
+    size = getattr(model, f"getn{stem}")(range(count))
     cnt = (c_offset * count)()
     others = [(c_index * size)() for _ in columns[1:]]
     coef = (c_real * size)()
-    reader = getattr(lib, f"BIYOS_get{call}rg")
+    reader = getattr(lib, f"BIYOS_get{stem}rg")
     found = reader(model._handle, 0, count, size, cnt, *others, coef)
     assert found == 0
     listed = [list(array) for array in others]
@@ -202,14 +202,14 @@ def termed(model, call, record, columns):
     return listed
 
 
-@pytest.mark.parametrize(("call", "record", "columns"), TERMS)
-def test_terms(model, call, record, columns):
-    *found, _ = getattr(model, f"get{call}")()
+@pytest.mark.parametrize(("stem", "record", "columns"), TERMS)
+def test_terms(model, stem, record, columns):
+    *found, _ = getattr(model, f"get{stem}")()
     assert [type(block) for block in found] == [
         FAMILIES[short] for short in columns
     ]
     listed = [block.indices() for block in found]
-    assert listed == termed(model, call, record, columns)
+    assert listed == termed(model, stem, record, columns)
     stale(model, *found)
 
 
@@ -237,21 +237,21 @@ def member_array(name, count, size):
     return (c_index * size)()
 
 
-def membered(model, call, record, counter, columns):
+def membered(model, stem, record, counter, columns):
     count = getattr(model, f"getn{record}")()
     size = getattr(model, f"getn{counter}")(range(count))
     arrays = [member_array(name, count, size) for name in columns]
-    reader = getattr(lib, f"BIYOS_get{call}rg")
+    reader = getattr(lib, f"BIYOS_get{stem}rg")
     assert reader(model._handle, 0, count, size, *arrays) == 0
     return [list(array) for array in arrays]
 
 
-@pytest.mark.parametrize(("call", "record", "counter", "columns"), MEMBERS)
-def test_members(model, call, record, counter, columns):
+@pytest.mark.parametrize(("stem", "record", "counter", "columns"), MEMBERS)
+def test_members(model, stem, record, counter, columns):
     place = next(k for k, name in enumerate(columns) if name in FAMILIES)
-    block = getattr(model, f"get{call}")()[place]
+    block = getattr(model, f"get{stem}")()[place]
     assert type(block) is FAMILIES[columns[place]]
-    every = membered(model, call, record, counter, columns)
+    every = membered(model, stem, record, counter, columns)
     assert block.indices() == every[place]
     stale(model, block)
 

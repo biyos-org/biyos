@@ -235,15 +235,15 @@ def test_interrupted_make(other, model, monkeypatch):
 
 
 def test_closed(other, model, monkeypatch):
-    calls = []
-    monkeypatch.setattr(lib, "BIYOS_copymdl", calls.append)
+    copies = []
+    monkeypatch.setattr(lib, "BIYOS_copymdl", copies.append)
     other.close()
     with pytest.raises(ValueError, match="the environment is closed"):
         model.copy(other)
     model.close()
     with pytest.raises(ValueError, match=CLOSED):
         model.copy()
-    assert calls == []
+    assert copies == []
 
 
 def test_closed_env(env, model):

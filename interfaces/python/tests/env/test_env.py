@@ -13,7 +13,7 @@ from spies import followed, interrupted, preceded, spied
 REFUSED = -100
 HELD = "has a model, a result or a linear solver instance that is not freed"
 
-CALLS = [
+ENTRIES = [
     "BIYOS_getoptver",
     "BIYOS_addenvhook",
     "BIYOS_delenvhook",
@@ -28,7 +28,7 @@ def log(monkeypatch):
         entry = f"BIYOS_free{name}"
         spy = partial(freed, log, name, getattr(lib, entry))
         monkeypatch.setattr(lib, entry, spy)
-    for entry in CALLS:
+    for entry in ENTRIES:
         spy = partial(reached, log, getattr(lib, entry))
         monkeypatch.setattr(lib, entry, spy)
     return log

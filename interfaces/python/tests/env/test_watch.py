@@ -166,10 +166,10 @@ def ended(registered):
     registered.append(stat.S_ISSOCK(os.fstat(wakeup()).st_mode))
 
 
-def swapped(calls, function, fd, **keywords):
+def swapped(fds, function, fd, **keywords):
     previous = function(fd, **keywords)
-    calls.append(fd)
-    if len(calls) == 2:
+    fds.append(fd)
+    if len(fds) == 2:
         raise KeyboardInterrupt
     return previous
 
@@ -199,8 +199,8 @@ def noted(order, name, function, handle):
     return function(handle)
 
 
-def counted(calls, function, *arguments, **keywords):
-    calls.append(threading.current_thread())
+def counted(threads, function, *arguments, **keywords):
+    threads.append(threading.current_thread())
     return function(*arguments, **keywords)
 
 
@@ -384,12 +384,12 @@ def test_died(env, path, caught, monkeypatch):
 
 
 def test_interrupted(env, path, monkeypatch):
-    calls = []
-    swap = partial(swapped, calls, signal.set_wakeup_fd)
+    fds = []
+    swap = partial(swapped, fds, signal.set_wakeup_fd)
     monkeypatch.setattr(signal, "set_wakeup_fd", swap)
     with pytest.raises(KeyboardInterrupt):
         read(env, path)
-    assert len(calls) == 2
+    assert len(fds) == 2
 
 
 @pytest.mark.skipif(os.name != "posix", reason="forwarded on POSIX only")

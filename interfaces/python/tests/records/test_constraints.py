@@ -298,12 +298,12 @@ def test_locked(env, model):
     seen = []
 
     def change(event):
-        for call in (
+        for action in (
             partial(model.addcon, [0]),
             partial(model.setconbnd, [0], [0.0]),
         ):
             try:
-                call()
+                action()
             except biyos.Error as error:
                 seen.append(str(error))
         seen.append(indexed(model.getcon()))
@@ -320,16 +320,16 @@ def test_locked(env, model):
 def test_closed(env):
     model = biyos.Model(env)
     model.close()
-    calls = (
+    actions = (
         partial(model.addcon, [0]),
         partial(model.setconbnd, []),
         partial(model.getconbnd, []),
         model.getncon,
         model.getcon,
     )
-    for call in calls:
+    for action in actions:
         with pytest.raises(ValueError, match="the model is closed"):
-            call()
+            action()
 
 
 def test_on(env, model):

@@ -93,9 +93,9 @@ def recorded(seen, name, function, *arguments):
     return function(*arguments)
 
 
-def trace(monkeypatch, seen, call):
+def trace(monkeypatch, seen, stem):
     for form in ("sp", "rg"):
-        name = f"BIYOS_{call}{form}"
+        name = f"BIYOS_{stem}{form}"
         spy = partial(recorded, seen, form, getattr(lib, name))
         monkeypatch.setattr(lib, name, spy)
 
@@ -184,8 +184,8 @@ def test_range(model):
 def test_forms(model, monkeypatch):
     c = add_sample(model)
     seen = []
-    for call in ("getnconefun", "getcone", "getnconeprm", "getconeprm"):
-        trace(monkeypatch, seen, call)
+    for stem in ("getnconefun", "getcone", "getnconeprm", "getconeprm"):
+        trace(monkeypatch, seen, stem)
     model.getcone(c)
     model.getconeprm(range(1, 2))
     assert seen == ["rg"] * 4
@@ -368,7 +368,7 @@ def test_locked(env, model):
 def test_closed(env):
     model = biyos.Model(env)
     model.close()
-    calls = (
+    actions = (
         partial(model.addcone, [], [], []),
         model.getncone,
         model.getnconefun,
@@ -376,9 +376,9 @@ def test_closed(env):
         model.getnconeprm,
         model.getconeprm,
     )
-    for call in calls:
+    for action in actions:
         with pytest.raises(ValueError, match="the model is closed"):
-            call()
+            action()
 
 
 def test_on(env, model):

@@ -186,11 +186,11 @@ def last(model, short):
 def read(model):
     found = []
     for reader, short in READERS:
-        call = getattr(model, reader)
+        function = getattr(model, reader)
         if short is None:
-            found.append(call())
+            found.append(function())
         else:
-            found.append(call(range(last(model, short) + 1)))
+            found.append(function(range(last(model, short) + 1)))
     return repr(indexed(found))
 
 
@@ -297,17 +297,17 @@ def test_delcb_scalar(model):
     assert model.getcbfun(0).indices() == [1, 2]
 
 
-def selection(call):
-    names = list(signature(call).parameters)
+def selection(function):
+    names = list(signature(function).parameters)
     return len(names) > 1 and names[1] in SELECTIONS
 
 
 def test_coverage():
-    tested = {call[0] for call in WRITERS + DELETERS} | {"delcb", "delhook"}
+    tested = {row[0] for row in WRITERS + DELETERS} | {"delcb", "delhook"}
     for name in dir(biyos.Model):
         if name.startswith(("set", "del")):
-            call = getattr(biyos.Model, name)
-            assert not selection(call) or name in tested
+            function = getattr(biyos.Model, name)
+            assert not selection(function) or name in tested
 
 
 def unwrapped(found):
@@ -320,36 +320,36 @@ def unwrapped(found):
 def test_reader_scalar(model, method, short):
     build(model)
     k = last(model, short)
-    call = getattr(model, method)
-    assert repr(indexed(call(k))) == repr(indexed(unwrapped(call([k]))))
+    reader = getattr(model, method)
+    assert repr(indexed(reader(k))) == repr(indexed(unwrapped(reader([k]))))
 
 
 @pytest.mark.parametrize("method, short", SCALAR_READERS)
 def test_reader_view(model, method, short):
     view = build(model)[short][-1]
-    call = getattr(model, method)
-    assert repr(indexed(call(view))) == repr(indexed(call(index(view))))
+    reader = getattr(model, method)
+    assert repr(indexed(reader(view))) == repr(indexed(reader(index(view))))
 
 
 @pytest.mark.parametrize("method, short", DEFAULT_READERS)
 def test_reader_every(model, method, short):
     build(model)
-    call = getattr(model, method)
-    every = call(range(last(model, short) + 1))
-    assert indexed(call()) == indexed(every)
+    reader = getattr(model, method)
+    every = reader(range(last(model, short) + 1))
+    assert indexed(reader()) == indexed(every)
 
 
 @pytest.mark.parametrize("method", sorted(LIST_READERS) + list(LIST_COUNTERS))
 def test_reader_list(model, method):
-    call = getattr(model, method)
-    word = next(iter(signature(call).parameters))
+    function = getattr(model, method)
+    word = next(iter(signature(function).parameters))
     with pytest.raises(TypeError, match=f"{word} must be a sequence, not int"):
-        call(0)
+        function(0)
 
 
 def test_reader_coverage():
-    tested = {call[0] for call in SCALAR_READERS} | LIST_READERS
+    tested = {row[0] for row in SCALAR_READERS} | LIST_READERS
     for name in dir(biyos.Model):
         if name.startswith("get") and not name.startswith("getn"):
-            call = getattr(biyos.Model, name)
-            assert not selection(call) or name in tested
+            function = getattr(biyos.Model, name)
+            assert not selection(function) or name in tested

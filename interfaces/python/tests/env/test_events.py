@@ -120,9 +120,9 @@ def change_model(model, other, env, seen, event):
         partial(listen, env, Sink()),
         partial(biyos.Model, env),
     ]
-    for call in changes:
+    for action in changes:
         try:
-            call()
+            action()
         except biyos.Error as error:
             seen.append(str(error))
     seen.append(model.getopt("seed"))
@@ -435,8 +435,8 @@ def test_gap(monkeypatch):
 def test_inner():
     errors = []
     with biyos.Env() as env:
-        call = partial(env._run, relayed, env._relay, refuse)
-        hook = partial(trapped, errors, call)
+        run = partial(env._run, relayed, env._relay, refuse)
+        hook = partial(trapped, errors, run)
         env.addhook(hook, EventKind.MESSAGE, EventLevel.DEBUG)
         with pytest.raises(biyos.Error):
             env.setopt("seed", -1)
