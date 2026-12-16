@@ -73,6 +73,7 @@ constexpr Measures kSunk{.theta = 9.0, .objective = -1e-4, .barrier = 0.0, .nois
 constexpr Measures kFar{.theta = 1e6, .objective = 1.0, .barrier = 0.0};
 constexpr Measures kCentred{.theta = 2e6, .objective = 1.0, .barrier = -10.0};
 constexpr Measures kCloser{.theta = 5e5, .objective = 1.0, .barrier = 0.0};
+constexpr Measures kBought{.theta = 2e6, .objective = 0.5, .barrier = 0.0};
 constexpr Measures kLifted{.theta = 2.0, .objective = 0.0, .barrier = -10.0};
 constexpr Noise kFuzz{.theta = 0.0, .phi = 1e-3};
 constexpr Measures kFuzzy{.theta = 1e6, .objective = 1.0, .barrier = 0.0, .noise = kFuzz};
@@ -991,7 +992,14 @@ TEST_F(FilterTest, Linear)
 TEST_F(FilterTest, Far)
 {
     filter.prepare({.iterations = 10, .unit = 1.0, .scale = kScale});
-    EXPECT_TRUE(priced(kInside, kDrift, 1.0));
+    EXPECT_FALSE(priced(kInside, kDrift, 1.0));
+}
+
+TEST_F(FilterTest, Underpaid)
+{
+    filter.prepare({.iterations = 10, .unit = 1.0, .scale = kScale});
+    EXPECT_FALSE(priced(kFar, kBought, 1e-6));
+    EXPECT_TRUE(priced(kFar, kBought, 1e-7));
 }
 
 TEST_F(FilterTest, Threshold)

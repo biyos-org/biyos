@@ -125,11 +125,6 @@ bool raised(const Measures &next, const Measures &now) noexcept
     return Tolerances::exceeds(theta_of(next), theta_of(now));
 }
 
-bool cheaper(const Measures &next, const Measures &now) noexcept
-{
-    return Tolerances::exceeds(objective_of(now), objective_of(next));
-}
-
 bool contracted(Real theta, Real previous) noexcept
 {
     return theta <= kContraction * previous;
@@ -307,7 +302,7 @@ bool Filter::sufficient(const Reference &now,
     }
     if (charged(now, next, alpha, pricing))
     {
-        const Real charge = phi_margin(theta, scale_) + now.price * (next.theta - theta);
+        const Real charge = phi_margin(theta, scale_) + cost(now, next);
         return paid(phi, now.phi, charge);
     }
     return covered(now, next) && improved(next, phi, now.measures, now.phi, scale_);
@@ -316,7 +311,12 @@ bool Filter::sufficient(const Reference &now,
 bool Filter::covered(const Reference &now, const Measures &next) const noexcept
 {
     return now.measures.theta <= theta_min_ || !raised(next, now.measures) ||
-           cheaper(next, now.measures);
+           paid(objective_of(next), objective_of(now.measures), cost(now, next));
+}
+
+Real Filter::cost(const Reference &now, const Measures &next) noexcept
+{
+    return now.price * (next.theta - now.measures.theta);
 }
 
 bool Filter::charged(const Reference &now,
