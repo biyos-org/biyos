@@ -31,6 +31,7 @@ void save_sol(const Session &session, const BIYOS_result *res, const char *path)
     {
         throw Error(ErrorKind::InvalidArgument, "result", "belongs to another environment");
     }
+    session.check(result->origin);
     idle(session.env(), "environment");
     const Result &core = result->core;
     const Solution solution{.termination = core.termination,

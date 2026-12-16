@@ -33,6 +33,7 @@ class Session
     const Model &model() const noexcept;
     Model &change();
     Revision revision() const noexcept;
+    void check(Revision origin) const;
     Settings &settings() noexcept;
     const Settings &settings() const noexcept;
     Lookup lookup() const;

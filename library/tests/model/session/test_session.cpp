@@ -1,5 +1,6 @@
 #include "biyos/biyos.h"
 #include "core/env/env.hpp"
+#include "core/env/error.hpp"
 #include "core/events/event.hpp"
 #include "core/events/stream.hpp"
 #include "core/options/options.hpp"
@@ -17,11 +18,13 @@ namespace
 {
 
 using biyos::Env;
+using biyos::Error;
 using biyos::Evaluation;
 using biyos::Event;
 using biyos::EventKind;
 using biyos::EventLevel;
 using biyos::Option;
+using biyos::Revision;
 using biyos::Session;
 using biyos::Variable;
 using biyos::VariableKind;
@@ -106,6 +109,18 @@ TEST(SessionTest, Edits)
     const int id = session.add_hook(EventKind::Message, EventLevel::Debug, ignore);
     session.delete_hook(id);
     EXPECT_EQ(session.revision().edits, 5U);
+}
+
+TEST(SessionTest, Check)
+{
+    Env env;
+    Session session(env);
+    const Session other(env);
+    const Revision origin = session.revision();
+    EXPECT_NO_THROW(session.check(origin));
+    EXPECT_THROW(session.check(other.revision()), Error);
+    session.change();
+    EXPECT_THROW(session.check(origin), Error);
 }
 
 TEST(SessionTest, Kept)

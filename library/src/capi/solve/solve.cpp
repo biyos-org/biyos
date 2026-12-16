@@ -7,6 +7,7 @@
 #include "solver/result.hpp"
 #include "solver/solve.hpp"
 
+using biyos::Revision;
 using biyos::Session;
 using biyos::capi::claim;
 using biyos::capi::guarded;
@@ -22,7 +23,8 @@ void solve_model(Session &session, BIYOS_result **res)
     BIYOS_result **made = require(res, "res");
     claim(session);
     const Running running(session);
-    *made = new BIYOS_result(session.env(), biyos::solver::solve(session));
+    const Revision origin = session.revision();
+    *made = new BIYOS_result(session.env(), origin, biyos::solver::solve(session));
 }
 
 void freeable(const Result &) {}

@@ -65,7 +65,7 @@ def test_changed(model, tmp_path):
     qp(model, ObjectiveSense.MINIMIZE)
     with model.solve() as res:
         model.addvar()
-        with pytest.raises(biyos.Error, match="does not fit the model"):
+        with pytest.raises(biyos.Error, match="predates a change"):
             res.writesol(tmp_path / "qp.sol")
 
 

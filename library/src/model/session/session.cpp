@@ -1,10 +1,21 @@
 #include "model/session/session.hpp"
 
+#include "core/env/error.hpp"
+
 #include <memory>
+#include <string>
+#include <string_view>
 #include <utility>
 
 namespace biyos
 {
+
+namespace
+{
+
+constexpr std::string_view kResult = "result";
+
+}
 
 Session::Session(Env &env)
     : handle_(env), revision_{.serial = env.next_serial()}, settings_(env.options().table())
@@ -32,6 +43,20 @@ Model &Session::change()
 Revision Session::revision() const noexcept
 {
     return revision_;
+}
+
+void Session::check(Revision origin) const
+{
+    if (origin.serial != revision_.serial)
+    {
+        throw Error(ErrorKind::InvalidArgument, std::string(kResult), "comes from another model");
+    }
+    if (origin.edits != revision_.edits)
+    {
+        throw Error(ErrorKind::InvalidArgument,
+                    std::string(kResult),
+                    "predates a change to the model");
+    }
 }
 
 Settings &Session::settings() noexcept

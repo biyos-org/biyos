@@ -159,7 +159,7 @@ TEST_F(SolutionTest, OtherModel)
 {
     const Model other(env_);
     EXPECT_EQ(BIYOS_writesol(res_, other.get(), path_.c_str()), BIYOS_ERR_BADARG);
-    EXPECT_EQ(env_.message(), "invalid argument: result: does not fit the model");
+    EXPECT_EQ(env_.message(), kOtherModel);
 }
 
 TEST_F(SolutionTest, SameSize)
@@ -244,17 +244,22 @@ TEST_F(SolutionTest, Directory)
     EXPECT_EQ(BIYOS_writesol(res_, model_.get(), path.c_str()), BIYOS_ERR_FILEIO);
 }
 
-TEST_F(SolutionTest, Complement)
+TEST(RefusalTest, Erf)
 {
+    const Env env;
+    const Model model(env);
+    build(model.get(), kMinimum);
+    BIYOS_offset x = 0;
+    ASSERT_EQ(BIYOS_addvarnode(model.get(), 0, &x), BIYOS_OK);
+    BIYOS_offset erf = 0;
+    ASSERT_EQ(BIYOS_addnode(model.get(), BIYOS_OP_ERF, 1, &x, nullptr, &erf), BIYOS_OK);
     const BIYOS_index fun[] = {1};
-    const BIYOS_index mul[] = {0};
-    const double lower[] = {0.0};
-    const double upper[] = {BIYOS_INF};
-    ASSERT_EQ(BIYOS_addccon(model_.get(), 1, fun, mul, lower, upper, nullptr), BIYOS_OK);
-    EXPECT_EQ(BIYOS_writesol(res_, model_.get(), path_.c_str()), BIYOS_ERR_NOTSUP);
-    EXPECT_EQ(env_.message(),
-              "unsupported: complement 0: an AMPL solution file cannot hold complementarity "
-              "constraints");
+    ASSERT_EQ(BIYOS_attachexprsp(model.get(), 1, fun, &erf), BIYOS_OK);
+    BIYOS_result *res = solved(model.get());
+    const std::string path = temp_path("biyos.sol");
+    EXPECT_EQ(BIYOS_writesol(res, model.get(), path.c_str()), BIYOS_ERR_NOTSUP);
+    EXPECT_EQ(env.message(), "unsupported: function 1: NL cannot hold the operator erf");
+    BIYOS_freeres(res);
 }
 
 TEST(RecordTest, EmptyDeletion)

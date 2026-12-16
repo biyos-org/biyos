@@ -868,7 +868,7 @@ return `BIYOS_OK`, with the copy in `*copy`.
 error BIYOS_ERR_BADARG `env` delivers an event.
 note The copy holds the same variables, functions, constraints, objectives, indicators, special ordered sets, cones and complements as `mdl`, under the same indices and names. A change to either leaves the other as it was. The copy is a model made on `env`: it reports there, and `env` cannot be freed while it lives. Either model may be freed first. The copy has none of the hooks of `mdl`.
 note The copy keeps the options set on `mdl` itself and reads every other option from `env`.
-note The copy keeps what `mdl` holds of the NL file it was read from, so `BIYOS_writesol` answers that file for either model.
+note The copy keeps what `mdl` holds of the NL file it was read from, so `BIYOS_writesol` answers that file for either model, each result written for the model it came from.
 note The call only reads `mdl`, so other threads may read it meanwhile. A change of `mdl`, of its environment or of `env` that would overlap it on another thread refuses one of the two calls with `BIYOS_ERR_BUSY`. The call may run while the environment of `mdl` delivers an event. A failure keeps its message on the environment of `mdl`.
 note The call sends the span `copy` from module `model` on the environment of `mdl` ([Events biyos sends](#sec-capi-sent)).
 see BIYOS_newmdl
@@ -3484,10 +3484,10 @@ param res in The result.
 param mdl in The model `res` was solved from.
 param path in The path of the file, in UTF-8. A file already there is replaced.
 return `BIYOS_OK` once the file is written.
-error BIYOS_ERR_BADARG `res`, `mdl` or `path` is null, `res` does not fit `mdl` or belongs to another environment, or the environment of `mdl` delivers an event.
+error BIYOS_ERR_BADARG `res`, `mdl` or `path` is null, `res` comes from another model or another environment, `mdl` has changed since the solve of `res`, or the environment of `mdl` delivers an event.
 error BIYOS_ERR_FILEIO The file cannot be opened or written.
-error BIYOS_ERR_NOTSUP `mdl` holds a part that `BIYOS_writemdl` cannot write to NL, or a complementarity constraint. The message names the first record that holds it.
-note `res` must come from a solve of `mdl`, and `mdl` must not have changed since. A change in the number of variables or constraints is caught as `BIYOS_ERR_BADARG`; any other change gives a file that does not answer the model.
+error BIYOS_ERR_NOTSUP `mdl` holds a part that `BIYOS_writemdl` cannot write to NL. The message names the first record that holds it.
+note `res` must come from a solve of `mdl`, and `mdl` must not have changed since. Every call that sets, adds, deletes, clears or attaches something on `mdl` changes it, even one that leaves `mdl` as it was: names, starts, options and hooks count, as do `BIYOS_clrfunsp` and `BIYOS_attachexprsp`. A call that fails may count too, unless it is refused as busy or read-only. A call that only reads `mdl` does not. A copy of `mdl` is another model.
 note For a model read from an NL file, the file answers that file: its rows and variables come in that file's order, and it repeats the file's options. Adding or deleting at least one variable, constraint or complement forgets the file, as its order no longer fits the model. Any other model gets the file `BIYOS_writemdl` writes for it. A dual is the row multiplier times `s` of [Solving](#sec-capi-result), the derivative of the optimal objective with respect to the row's bound. A logical constraint gets no dual. The termination becomes AMPL's `solve_result_num` ([Solution](#sec-nl-sol)).
 note The call sends the span `write` from module `io` ([Events biyos sends](#sec-capi-sent)).
 see BIYOS_writemdl BIYOS_solve
