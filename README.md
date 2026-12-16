@@ -5,6 +5,4 @@
   </picture>
 </h1>
 
-## Licence
-
-Copyright 2026 BIYOS Authors. Licensed under the [Apache License 2.0](LICENSE).
+<p align="center">© 2026 BIYOS Authors · <a href="LICENSE">Apache 2.0</a></p>
