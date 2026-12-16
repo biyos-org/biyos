@@ -90,7 +90,7 @@ def test_deleted(model, tmp_path):
     spare = model.addvar(lb=0.0, ub=1.0)
     with model.solve() as res:
         model.delvar(spare)
-        with pytest.raises(ValueError, match="predates a deletion"):
+        with pytest.raises(biyos.Error, match="predates a change"):
             res.writesol(tmp_path / "qp.sol")
 
 
