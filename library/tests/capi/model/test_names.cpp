@@ -20,7 +20,7 @@ const std::string kLocked = "invalid argument: model: is read-only while deliver
 using Indices = std::vector<BIYOS_index>;
 using Texts = std::vector<const char *>;
 
-struct Calls
+struct Family
 {
     std::string noun;
     std::string word;
@@ -30,7 +30,7 @@ struct Calls
     BIYOS_status (*remove)(BIYOS_model *, BIYOS_index, const BIYOS_index *);
 };
 
-const std::array<Calls, 8> kFamilies{{
+const std::array<Family, 8> kFamilies{{
     {
         .noun = "variable",
         .word = "var",
@@ -105,7 +105,7 @@ struct Attempt
     std::vector<std::string> messages;
 };
 
-BIYOS_status get_one(const Calls &family,
+BIYOS_status get_one(const Family &family,
                      const BIYOS_model *model,
                      BIYOS_index index,
                      const char **name)
@@ -113,7 +113,7 @@ BIYOS_status get_one(const Calls &family,
     return family.get(model, 1, &index, name);
 }
 
-BIYOS_status find_one(const Calls &family,
+BIYOS_status find_one(const Family &family,
                       const BIYOS_model *model,
                       const char *name,
                       BIYOS_index *indices)
@@ -166,27 +166,30 @@ void add_items(const Model &model, BIYOS_index n)
     ASSERT_EQ(BIYOS_addccon(held, n, shared, shared, nullptr, nullptr, nullptr), BIYOS_OK);
 }
 
-BIYOS_status name(const Calls &family, const Model &model, const Indices &index, const Texts &names)
+BIYOS_status name(const Family &family,
+                  const Model &model,
+                  const Indices &index,
+                  const Texts &names)
 {
     const auto n = static_cast<BIYOS_index>(index.size());
     return family.set(model.get(), n, index.data(), names.data());
 }
 
-std::string name_of(const Calls &family, const Model &model, BIYOS_index index)
+std::string name_of(const Family &family, const Model &model, BIYOS_index index)
 {
     const char *found = nullptr;
     EXPECT_EQ(get_one(family, model.get(), index, &found), BIYOS_OK);
     return found == nullptr ? "null" : found;
 }
 
-BIYOS_index index_of(const Calls &family, const Model &model, const char *name)
+BIYOS_index index_of(const Family &family, const Model &model, const char *name)
 {
     BIYOS_index index = -1;
     EXPECT_EQ(find_one(family, model.get(), name, &index), BIYOS_OK);
     return index;
 }
 
-std::vector<std::string> names_of(const Calls &family, const Model &model, BIYOS_index n)
+std::vector<std::string> names_of(const Family &family, const Model &model, BIYOS_index n)
 {
     std::vector<std::string> found;
     for (BIYOS_index k = 0; k < n; ++k)
@@ -203,12 +206,12 @@ std::string model_name(const Model &model)
     return name == nullptr ? "null" : name;
 }
 
-std::string refused(const Calls &family, BIYOS_index index, const std::string &reason)
+std::string refused(const Family &family, BIYOS_index index, const std::string &reason)
 {
     return "invalid argument: " + family.noun + " " + std::to_string(index) + ": " + reason;
 }
 
-std::string null_refusal(const Calls &family)
+std::string null_refusal(const Family &family)
 {
     return "invalid argument: argument '" + family.word + "': is null";
 }
@@ -230,7 +233,7 @@ void rename(const BIYOS_event *, void *data)
     note(attempt, BIYOS_setmdlname(model, name));
     note(attempt, BIYOS_delmdlname(model));
     note(attempt, BIYOS_getmdlname(model, &found));
-    for (const Calls &family : kFamilies)
+    for (const Family &family : kFamilies)
     {
         note(attempt, family.set(model, 1, &index, &name));
         note(attempt, get_one(family, model, 0, &found));
@@ -273,7 +276,7 @@ TEST(CApiTest, ModelName)
 
 TEST(CApiTest, FamilyNames)
 {
-    for (const Calls &family : kFamilies)
+    for (const Family &family : kFamilies)
     {
         SCOPED_TRACE(family.noun);
         const Env env;
@@ -288,7 +291,7 @@ TEST(CApiTest, FamilyNames)
         EXPECT_EQ(names_of(family, model, 3), std::vector<std::string>({"z", "y", "x"}));
         EXPECT_EQ(index_of(family, model, "y"), 1);
         EXPECT_EQ(env.message(), "");
-        for (const Calls &other : kFamilies)
+        for (const Family &other : kFamilies)
         {
             if (other.noun != family.noun)
             {
@@ -304,13 +307,13 @@ TEST(CApiTest, SharedName)
     const Model model(env);
     add_items(model, static_cast<BIYOS_index>(kFamilies.size()));
     BIYOS_index index = 0;
-    for (const Calls &family : kFamilies)
+    for (const Family &family : kFamilies)
     {
         ASSERT_EQ(name(family, model, {index}, {"x"}), BIYOS_OK);
         ++index;
     }
     index = 0;
-    for (const Calls &family : kFamilies)
+    for (const Family &family : kFamilies)
     {
         EXPECT_EQ(index_of(family, model, "x"), index);
         ++index;
@@ -324,7 +327,7 @@ TEST(CApiTest, NameLifetime)
     add_items(model, 2);
     ASSERT_EQ(BIYOS_setmdlname(model.get(), "plant"), BIYOS_OK);
     std::vector<const char *> kept;
-    for (const Calls &family : kFamilies)
+    for (const Family &family : kFamilies)
     {
         ASSERT_EQ(name(family, model, {0}, {"x"}), BIYOS_OK);
         const char *found = nullptr;
@@ -346,10 +349,10 @@ TEST(CApiTest, NameLifetime)
     {
         names.push_back(text.c_str());
     }
-    const Calls &variables = kFamilies[0];
+    const Family &variables = kFamilies[0];
     ASSERT_EQ(name(variables, model, index, names), BIYOS_OK);
     ASSERT_EQ(name(variables, model, {2, 1}, {"v1", "v2"}), BIYOS_OK);
-    for (const Calls &family : kFamilies)
+    for (const Family &family : kFamilies)
     {
         EXPECT_EQ(name(family, model, {0}, {""}), BIYOS_ERR_BADARG);
         ASSERT_EQ(name(family, model, {1}, {"y"}), BIYOS_OK);
@@ -401,11 +404,11 @@ TEST(CApiTest, MissingName)
     const Env env;
     const Model model(env);
     add_items(model, 2);
-    for (const Calls &family : kFamilies)
+    for (const Family &family : kFamilies)
     {
         ASSERT_EQ(name(family, model, {0}, {family.noun.c_str()}), BIYOS_OK);
     }
-    for (const Calls &family : kFamilies)
+    for (const Family &family : kFamilies)
     {
         SCOPED_TRACE(family.noun);
         const std::string unknown = "invalid argument: " + family.noun + " '";
@@ -443,7 +446,7 @@ TEST(CApiTest, NullNames)
     BIYOS_model *held = model.get();
     const BIYOS_index indices[] = {0, 1};
     const char *names[] = {"x", nullptr};
-    for (const Calls &family : kFamilies)
+    for (const Family &family : kFamilies)
     {
         SCOPED_TRACE(family.noun);
         EXPECT_EQ(family.set(held, 0, nullptr, nullptr), BIYOS_OK);
@@ -463,7 +466,7 @@ TEST(CApiTest, NullNames)
 
 TEST(CApiTest, RepeatName)
 {
-    for (const Calls &family : kFamilies)
+    for (const Family &family : kFamilies)
     {
         SCOPED_TRACE(family.noun);
         const Env env;
@@ -488,7 +491,7 @@ TEST(CApiTest, RepeatName)
 
 TEST(CApiTest, DeletedName)
 {
-    for (const Calls &family : kFamilies)
+    for (const Family &family : kFamilies)
     {
         SCOPED_TRACE(family.noun);
         const Env env;
@@ -518,7 +521,7 @@ TEST(CApiTest, DeletedName)
 
 TEST(CApiTest, NameList)
 {
-    for (const Calls &family : kFamilies)
+    for (const Family &family : kFamilies)
     {
         SCOPED_TRACE(family.noun);
         const Env env;
@@ -547,7 +550,7 @@ TEST(CApiTest, NameList)
 
 TEST(CApiTest, IndexList)
 {
-    for (const Calls &family : kFamilies)
+    for (const Family &family : kFamilies)
     {
         SCOPED_TRACE(family.noun);
         const Env env;
@@ -579,7 +582,7 @@ TEST(CApiTest, IndexList)
 
 TEST(CApiTest, RefusedNames)
 {
-    for (const Calls &family : kFamilies)
+    for (const Family &family : kFamilies)
     {
         SCOPED_TRACE(family.noun);
         const Env env;
@@ -604,7 +607,7 @@ TEST(CApiTest, LockedNames)
     const Model model(env);
     add_items(model, 1);
     ASSERT_EQ(BIYOS_setmdlname(model.get(), "plant"), BIYOS_OK);
-    for (const Calls &family : kFamilies)
+    for (const Family &family : kFamilies)
     {
         ASSERT_EQ(name(family, model, {0}, {"x"}), BIYOS_OK);
     }
@@ -618,11 +621,11 @@ TEST(CApiTest, LockedNames)
     EXPECT_EQ(BIYOS_setenvintopt(env.get(), BIYOS_OPT_SEED, -1), BIYOS_ERR_BADARG);
     EXPECT_EQ(BIYOS_delenvhook(env.get(), id), BIYOS_OK);
     const BIYOS_status locked = BIYOS_ERR_BADARG;
-    const std::array calls{locked, BIYOS_OK, BIYOS_OK, locked};
+    const std::array expected{locked, BIYOS_OK, BIYOS_OK, locked};
     std::vector<BIYOS_status> statuses{locked, locked, BIYOS_OK};
     for (std::size_t k = 0; k < kFamilies.size(); ++k)
     {
-        for (const BIYOS_status status : calls)
+        for (const BIYOS_status status : expected)
         {
             statuses.push_back(status);
         }
@@ -636,7 +639,7 @@ TEST(CApiTest, LockedNames)
         }
     }
     EXPECT_EQ(model_name(model), "plant");
-    for (const Calls &family : kFamilies)
+    for (const Family &family : kFamilies)
     {
         EXPECT_EQ(name_of(family, model, 0), "x");
     }

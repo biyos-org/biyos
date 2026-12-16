@@ -29,7 +29,7 @@ using biyos::test::kConeTolerances;
 using biyos::test::kConstraintTolerances;
 using biyos::test::kVariableTolerances;
 using biyos::test::Model;
-using biyos::test::ToleranceCalls;
+using biyos::test::ToleranceFamily;
 
 constexpr std::array<std::uint32_t, 8> kSeeds{1, 2, 3, 5, 8, 13, 21, 34};
 
@@ -54,7 +54,7 @@ struct Names
     std::vector<const char *> pointers;
 };
 
-struct NameCalls
+struct NameFamily
 {
     Counter count;
     decltype(&BIYOS_setvarnamesp) set_listed;
@@ -65,7 +65,7 @@ struct NameCalls
     decltype(&BIYOS_delvarnamerg) delete_ranged;
 };
 
-const std::array<NameCalls, 6> kNameCalls{{
+const std::array<NameFamily, 6> kNameFamilies{{
     {BIYOS_getnvar,
      BIYOS_setvarnamesp,
      BIYOS_setvarnamerg,
@@ -110,23 +110,23 @@ const std::array<NameCalls, 6> kNameCalls{{
      BIYOS_delconenamerg},
 }};
 
-const NameCalls kIndicatorNames{BIYOS_getnind,
-                                BIYOS_setindnamesp,
-                                BIYOS_setindnamerg,
-                                BIYOS_getindnamesp,
-                                BIYOS_getindnamerg,
-                                BIYOS_delindnamesp,
-                                BIYOS_delindnamerg};
+const NameFamily kIndicatorNames{BIYOS_getnind,
+                                 BIYOS_setindnamesp,
+                                 BIYOS_setindnamerg,
+                                 BIYOS_getindnamesp,
+                                 BIYOS_getindnamerg,
+                                 BIYOS_delindnamesp,
+                                 BIYOS_delindnamerg};
 
-const NameCalls kComplementNames{BIYOS_getnccon,
-                                 BIYOS_setcconnamesp,
-                                 BIYOS_setcconnamerg,
-                                 BIYOS_getcconnamesp,
-                                 BIYOS_getcconnamerg,
-                                 BIYOS_delcconnamesp,
-                                 BIYOS_delcconnamerg};
+const NameFamily kComplementNames{BIYOS_getnccon,
+                                  BIYOS_setcconnamesp,
+                                  BIYOS_setcconnamerg,
+                                  BIYOS_getcconnamesp,
+                                  BIYOS_getcconnamerg,
+                                  BIYOS_delcconnamesp,
+                                  BIYOS_delcconnamerg};
 
-const std::array<ToleranceCalls, 3> kToleranceCalls{
+const std::array<ToleranceFamily, 3> kToleranceFamilies{
     kVariableTolerances,
     kConstraintTolerances,
     kConeTolerances,
@@ -367,28 +367,28 @@ void write_objectives(const Held &held, Engine &engine)
     expect_writes(held, span, BIYOS_setobjtolsp, BIYOS_setobjtolrg, absolute, relative);
 }
 
-void write_names(const Held &held, Engine &engine, const NameCalls &calls)
+void write_names(const Held &held, Engine &engine, const NameFamily &family)
 {
-    const Span span = random_span(engine, count_of(held.model, calls.count));
+    const Span span = random_span(engine, count_of(held.model, family.count));
     const Names names = drawn_names(engine, size_of(span));
-    expect_writes(held, span, calls.set_listed, calls.set_ranged, names.pointers);
-    expect_writes(held, span, calls.delete_listed, calls.delete_ranged);
+    expect_writes(held, span, family.set_listed, family.set_ranged, names.pointers);
+    expect_writes(held, span, family.delete_listed, family.delete_ranged);
 }
 
-void write_tolerances(const Held &held, Engine &engine, const ToleranceCalls &calls)
+void write_tolerances(const Held &held, Engine &engine, const ToleranceFamily &family)
 {
-    const Span span = random_span(engine, count_of(held.model, calls.count));
+    const Span span = random_span(engine, count_of(held.model, family.count));
     const auto n = size_of(span);
     const std::vector<double> absolute = drawn(engine, n, low);
     const std::vector<double> relative = drawn(engine, n, high);
-    expect_writes(held, span, calls.set_listed, calls.set_ranged, absolute, relative);
+    expect_writes(held, span, family.set_listed, family.set_ranged, absolute, relative);
     const Model tolerated(held.env, held.model);
     const BIYOS_status status =
-        calls.set_ranged(tolerated.get(), span.start, span.stop, absolute.data(), relative.data());
+        family.set_ranged(tolerated.get(), span.start, span.stop, absolute.data(), relative.data());
     EXPECT_EQ(status, BIYOS_OK);
     const Held changed{.env = held.env, .model = tolerated};
-    const Span deleted = random_span(engine, count_of(tolerated, calls.count));
-    expect_writes(changed, deleted, calls.delete_listed, calls.delete_ranged);
+    const Span deleted = random_span(engine, count_of(tolerated, family.count));
+    expect_writes(changed, deleted, family.delete_listed, family.delete_ranged);
 }
 
 struct Switches
@@ -581,17 +581,17 @@ void read_all(const Model &model, Engine &engine)
     read_functions(model, engine);
     read_constraints(model, engine);
     read_objectives(model, engine);
-    for (const NameCalls &calls : kNameCalls)
+    for (const NameFamily &family : kNameFamilies)
     {
-        const Span span = random_span(engine, count_of(model, calls.count));
+        const Span span = random_span(engine, count_of(model, family.count));
         const std::vector<const char *> names = zeros<const char *>(span);
-        expect_reads(model, span, calls.get_listed, calls.get_ranged, names);
+        expect_reads(model, span, family.get_listed, family.get_ranged, names);
     }
-    for (const ToleranceCalls &calls : kToleranceCalls)
+    for (const ToleranceFamily &family : kToleranceFamilies)
     {
-        const Span span = random_span(engine, count_of(model, calls.count));
+        const Span span = random_span(engine, count_of(model, family.count));
         const std::vector<double> reals = zeros<double>(span);
-        expect_reads(model, span, calls.get_listed, calls.get_ranged, reals, reals);
+        expect_reads(model, span, family.get_listed, family.get_ranged, reals, reals);
     }
 }
 
@@ -678,13 +678,13 @@ void keep_special_ordered_sets(const Held &held, Span span, BIYOS_status wanted)
     expect_kept(held, span, wanted, read_special_ordered_sets, kinds, counts, kinds, weights);
 }
 
-void keep_names(const Held &held, Span span, BIYOS_status wanted, const NameCalls &calls)
+void keep_names(const Held &held, Span span, BIYOS_status wanted, const NameFamily &family)
 {
-    const auto n = static_cast<std::size_t>(count_of(held.model, calls.count) + 1);
+    const auto n = static_cast<std::size_t>(count_of(held.model, family.count) + 1);
     const std::vector<const char *> names(n, "kept");
-    expect_kept(held, span, wanted, calls.set_ranged, names);
-    expect_kept(held, span, wanted, calls.get_ranged, names);
-    expect_kept(held, span, wanted, calls.delete_ranged);
+    expect_kept(held, span, wanted, family.set_ranged, names);
+    expect_kept(held, span, wanted, family.get_ranged, names);
+    expect_kept(held, span, wanted, family.delete_ranged);
 }
 
 void keep_indicators(const Held &held, Span span, BIYOS_status wanted, Switches switches)
@@ -715,13 +715,16 @@ void keep_complements(const Held &held, Span span, BIYOS_status wanted)
     keep_names(held, span, wanted, kComplementNames);
 }
 
-void keep_tolerances(const Held &held, Span span, BIYOS_status wanted, const ToleranceCalls &calls)
+void keep_tolerances(const Held &held,
+                     Span span,
+                     BIYOS_status wanted,
+                     const ToleranceFamily &family)
 {
-    const auto n = static_cast<std::size_t>(count_of(held.model, calls.count) + 1);
+    const auto n = static_cast<std::size_t>(count_of(held.model, family.count) + 1);
     const std::vector<double> values(n, 0.5);
-    expect_kept(held, span, wanted, calls.set_ranged, values, values);
-    expect_kept(held, span, wanted, calls.get_ranged, values, values);
-    expect_kept(held, span, wanted, calls.delete_ranged);
+    expect_kept(held, span, wanted, family.set_ranged, values, values);
+    expect_kept(held, span, wanted, family.get_ranged, values, values);
+    expect_kept(held, span, wanted, family.delete_ranged);
 }
 
 void keep_all(const Held &held, Counter count, Span span, BIYOS_status wanted)
@@ -746,18 +749,18 @@ void keep_all(const Held &held, Counter count, Span span, BIYOS_status wanted)
     {
         keep_special_ordered_sets(held, span, wanted);
     }
-    for (const NameCalls &calls : kNameCalls)
+    for (const NameFamily &family : kNameFamilies)
     {
-        if (calls.count == count)
+        if (family.count == count)
         {
-            keep_names(held, span, wanted, calls);
+            keep_names(held, span, wanted, family);
         }
     }
-    for (const ToleranceCalls &calls : kToleranceCalls)
+    for (const ToleranceFamily &family : kToleranceFamilies)
     {
-        if (calls.count == count)
+        if (family.count == count)
         {
-            keep_tolerances(held, span, wanted, calls);
+            keep_tolerances(held, span, wanted, family);
         }
     }
 }
@@ -778,13 +781,13 @@ TEST(RangeTest, Writes)
         write_expressions(held, engine);
         write_constraints(held, engine);
         write_objectives(held, engine);
-        for (const NameCalls &calls : kNameCalls)
+        for (const NameFamily &family : kNameFamilies)
         {
-            write_names(held, engine, calls);
+            write_names(held, engine, family);
         }
-        for (const ToleranceCalls &calls : kToleranceCalls)
+        for (const ToleranceFamily &family : kToleranceFamilies)
         {
-            write_tolerances(held, engine, calls);
+            write_tolerances(held, engine, family);
         }
         write_indicators(held, engine);
         write_complements(held, engine);
@@ -812,14 +815,14 @@ TEST(RangeTest, Refusals)
     const Model model(env);
     build_sample(model.get(), engine);
     const Held held{.env = env, .model = model};
-    for (const NameCalls &calls : kNameCalls)
+    for (const NameFamily &family : kNameFamilies)
     {
-        const int count = count_of(model, calls.count);
+        const int count = count_of(model, family.count);
         for (const Span span : bad_spans(count))
         {
-            keep_all(held, calls.count, span, BIYOS_ERR_BADARG);
+            keep_all(held, family.count, span, BIYOS_ERR_BADARG);
         }
-        keep_all(held, calls.count, {count, count}, BIYOS_OK);
+        keep_all(held, family.count, {count, count}, BIYOS_OK);
     }
 }
 

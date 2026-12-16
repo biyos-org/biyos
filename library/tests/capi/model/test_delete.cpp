@@ -22,7 +22,7 @@ using biyos::test::kConstraintTolerances;
 using biyos::test::kUnknown;
 using biyos::test::Model;
 using biyos::test::read_tolerances;
-using biyos::test::ToleranceCalls;
+using biyos::test::ToleranceFamily;
 using biyos::test::Tolerances;
 using Map = std::vector<BIYOS_index>;
 using Indices = std::vector<BIYOS_index>;
@@ -35,7 +35,7 @@ using Finder = BIYOS_status (*)(const BIYOS_model *,
                                 const char *const *,
                                 BIYOS_index *);
 
-struct Calls
+struct Family
 {
     std::string noun;
     std::string word;
@@ -46,7 +46,7 @@ struct Calls
     Finder find;
 };
 
-const std::array<Calls, 6> kCalls{{
+const std::array<Family, 6> kFamilies{{
     {
         .noun = "constraint",
         .word = "con",
@@ -138,9 +138,9 @@ void add_records(const Model &model)
 
 void add_names(const Model &model)
 {
-    for (const Calls &calls : kCalls)
+    for (const Family &family : kFamilies)
     {
-        ASSERT_EQ(calls.name(model.get(), 0, 3, kNames.data()), BIYOS_OK);
+        ASSERT_EQ(family.name(model.get(), 0, 3, kNames.data()), BIYOS_OK);
     }
 }
 
@@ -151,31 +151,31 @@ void build(const Model &model)
     add_names(model);
 }
 
-int count_of(const Model &model, const Calls &calls)
+int count_of(const Model &model, const Family &family)
 {
     BIYOS_index n = -1;
-    EXPECT_EQ(calls.count(model.get(), &n), BIYOS_OK);
+    EXPECT_EQ(family.count(model.get(), &n), BIYOS_OK);
     return n;
 }
 
-std::string find(const Env &env, const Model &model, const Calls &calls, const char *name)
+std::string find(const Env &env, const Model &model, const Family &family, const char *name)
 {
     BIYOS_index index = -1;
-    if (calls.find(model.get(), 1, &name, &index) != BIYOS_OK)
+    if (family.find(model.get(), 1, &name, &index) != BIYOS_OK)
     {
         return env.message();
     }
     return std::to_string(index);
 }
 
-std::string unknown(const Calls &calls, const std::string &name)
+std::string unknown(const Family &family, const std::string &name)
 {
-    return "invalid argument: " + calls.noun + " '" + name + "': unknown";
+    return "invalid argument: " + family.noun + " '" + name + "': unknown";
 }
 
-std::string refused(const Calls &calls, const std::string &reason)
+std::string refused(const Family &family, const std::string &reason)
 {
-    return "invalid argument: " + calls.noun + " " + reason;
+    return "invalid argument: " + family.noun + " " + reason;
 }
 
 void expect_unchanged(const Model &tried, const Model &model)
@@ -183,55 +183,58 @@ void expect_unchanged(const Model &tried, const Model &model)
     EXPECT_EQ(difference(tried.get()->model(), model.get()->model()), "");
 }
 
-void expect_listed(const Calls &calls)
+void expect_listed(const Family &family)
 {
     const Env env;
     const Model model(env);
     build(model);
     const Indices indices{2, 0};
     Map map(3, 9);
-    EXPECT_EQ(calls.listed(model.get(), 2, indices.data(), map.data()), BIYOS_OK);
+    EXPECT_EQ(family.listed(model.get(), 2, indices.data(), map.data()), BIYOS_OK);
     EXPECT_EQ(map, (Map{-1, 0, -1}));
-    EXPECT_EQ(count_of(model, calls), 1);
-    EXPECT_EQ(find(env, model, calls, "r1"), "0");
-    EXPECT_EQ(find(env, model, calls, "r0"), unknown(calls, "r0"));
-    EXPECT_EQ(find(env, model, calls, "r2"), unknown(calls, "r2"));
+    EXPECT_EQ(count_of(model, family), 1);
+    EXPECT_EQ(find(env, model, family, "r1"), "0");
+    EXPECT_EQ(find(env, model, family, "r0"), unknown(family, "r0"));
+    EXPECT_EQ(find(env, model, family, "r2"), unknown(family, "r2"));
 }
 
-void expect_ranged(const Calls &calls)
+void expect_ranged(const Family &family)
 {
     const Env env;
     const Model model(env);
     build(model);
     Map map(3, 9);
-    EXPECT_EQ(calls.ranged(model.get(), 1, 3, map.data()), BIYOS_OK);
+    EXPECT_EQ(family.ranged(model.get(), 1, 3, map.data()), BIYOS_OK);
     EXPECT_EQ(map, (Map{0, -1, -1}));
-    EXPECT_EQ(count_of(model, calls), 1);
-    EXPECT_EQ(find(env, model, calls, "r0"), "0");
-    EXPECT_EQ(find(env, model, calls, "r1"), unknown(calls, "r1"));
+    EXPECT_EQ(count_of(model, family), 1);
+    EXPECT_EQ(find(env, model, family, "r0"), "0");
+    EXPECT_EQ(find(env, model, family, "r1"), unknown(family, "r1"));
 }
 
-void expect_unmapped(const Calls &calls)
+void expect_unmapped(const Family &family)
 {
     const Env env;
     const Model model(env);
     build(model);
     const BIYOS_index middle = 1;
-    EXPECT_EQ(calls.listed(model.get(), 1, &middle, nullptr), BIYOS_OK);
-    EXPECT_EQ(count_of(model, calls), 2);
-    EXPECT_EQ(find(env, model, calls, "r2"), "1");
-    EXPECT_EQ(calls.ranged(model.get(), 2, 2, nullptr), BIYOS_OK);
-    EXPECT_EQ(calls.ranged(model.get(), 0, 2, nullptr), BIYOS_OK);
-    EXPECT_EQ(count_of(model, calls), 0);
-    EXPECT_EQ(calls.listed(model.get(), 0, nullptr, nullptr), BIYOS_OK);
+    EXPECT_EQ(family.listed(model.get(), 1, &middle, nullptr), BIYOS_OK);
+    EXPECT_EQ(count_of(model, family), 2);
+    EXPECT_EQ(find(env, model, family, "r2"), "1");
+    EXPECT_EQ(family.ranged(model.get(), 2, 2, nullptr), BIYOS_OK);
+    EXPECT_EQ(family.ranged(model.get(), 0, 2, nullptr), BIYOS_OK);
+    EXPECT_EQ(count_of(model, family), 0);
+    EXPECT_EQ(family.listed(model.get(), 0, nullptr, nullptr), BIYOS_OK);
 }
 
-std::string listed_refusal(const Env &env, const Model &model, const Calls &calls, Indices indices)
+std::string listed_refusal(const Env &env,
+                           const Model &model,
+                           const Family &family,
+                           Indices indices)
 {
     const Model tried(env, model);
     Map map(3, 9);
     const auto n = static_cast<BIYOS_index>(indices.size());
-    EXPECT_EQ(calls.listed(tried.get(), n, indices.data(), map.data()), BIYOS_ERR_BADARG);
+    EXPECT_EQ(family.listed(tried.get(), n, indices.data(), map.data()), BIYOS_ERR_BADARG);
     EXPECT_EQ(map, Map(3, 9));
     expect_unchanged(tried, model);
     return env.message();
@@ -239,42 +242,42 @@ std::string listed_refusal(const Env &env, const Model &model, const Calls &call
 
 std::string ranged_refusal(const Env &env,
                            const Model &model,
-                           const Calls &calls,
+                           const Family &family,
                            BIYOS_index beg,
                            BIYOS_index end)
 {
     const Model tried(env, model);
     Map map(3, 9);
-    EXPECT_EQ(calls.ranged(tried.get(), beg, end, map.data()), BIYOS_ERR_BADARG);
+    EXPECT_EQ(family.ranged(tried.get(), beg, end, map.data()), BIYOS_ERR_BADARG);
     EXPECT_EQ(map, Map(3, 9));
     expect_unchanged(tried, model);
     return env.message();
 }
 
-void expect_refused(const Calls &calls)
+void expect_refused(const Family &family)
 {
     const Env env;
     const Model model(env);
     build(model);
-    const std::string argument = "invalid argument: argument '" + calls.word + "': ";
-    const std::string repeated = argument + calls.noun + " 1 is repeated";
-    EXPECT_EQ(listed_refusal(env, model, calls, {1, 0, 1}), repeated);
-    EXPECT_EQ(listed_refusal(env, model, calls, {0, 3}), refused(calls, "3: unknown"));
-    EXPECT_EQ(listed_refusal(env, model, calls, {-1}), refused(calls, "-1: unknown"));
-    EXPECT_EQ(ranged_refusal(env, model, calls, 2, 4), refused(calls, "3: unknown"));
-    EXPECT_EQ(ranged_refusal(env, model, calls, -1, 0), refused(calls, "-1: unknown"));
-    EXPECT_EQ(ranged_refusal(env, model, calls, 1, 0),
+    const std::string argument = "invalid argument: argument '" + family.word + "': ";
+    const std::string repeated = argument + family.noun + " 1 is repeated";
+    EXPECT_EQ(listed_refusal(env, model, family, {1, 0, 1}), repeated);
+    EXPECT_EQ(listed_refusal(env, model, family, {0, 3}), refused(family, "3: unknown"));
+    EXPECT_EQ(listed_refusal(env, model, family, {-1}), refused(family, "-1: unknown"));
+    EXPECT_EQ(ranged_refusal(env, model, family, 2, 4), refused(family, "3: unknown"));
+    EXPECT_EQ(ranged_refusal(env, model, family, -1, 0), refused(family, "-1: unknown"));
+    EXPECT_EQ(ranged_refusal(env, model, family, 1, 0),
               "invalid argument: argument 'end': 0 is below 'beg' 1");
     const Model tried(env, model);
-    EXPECT_EQ(calls.listed(tried.get(), 1, nullptr, nullptr), BIYOS_ERR_BADARG);
+    EXPECT_EQ(family.listed(tried.get(), 1, nullptr, nullptr), BIYOS_ERR_BADARG);
     EXPECT_EQ(env.message(), argument + "is null");
-    EXPECT_EQ(calls.listed(tried.get(), -1, kThree.data(), nullptr), BIYOS_ERR_BADARG);
-    EXPECT_EQ(calls.listed(nullptr, 0, nullptr, nullptr), BIYOS_ERR_BADARG);
-    EXPECT_EQ(calls.ranged(nullptr, 0, 0, nullptr), BIYOS_ERR_BADARG);
+    EXPECT_EQ(family.listed(tried.get(), -1, kThree.data(), nullptr), BIYOS_ERR_BADARG);
+    EXPECT_EQ(family.listed(nullptr, 0, nullptr, nullptr), BIYOS_ERR_BADARG);
+    EXPECT_EQ(family.ranged(nullptr, 0, 0, nullptr), BIYOS_ERR_BADARG);
     expect_unchanged(tried, model);
 }
 
-const Calls kVariables{
+const Family kVariables{
     .noun = "variable",
     .word = "var",
     .count = BIYOS_getnvar,
@@ -284,7 +287,7 @@ const Calls kVariables{
     .find = BIYOS_findvar,
 };
 
-const Calls kFunctions{
+const Family kFunctions{
     .noun = "function",
     .word = "fun",
     .count = BIYOS_getnfun,
@@ -380,7 +383,7 @@ void expect_built(const Env &env, const Model &model, const Spread &spread)
     EXPECT_EQ(difference(model.get()->model(), wanted.get()->model()), "");
 }
 
-void expect_moved(const ToleranceCalls &tolerances, Listed listed)
+void expect_moved(const ToleranceFamily &tolerances, Listed listed)
 {
     SCOPED_TRACE(tolerances.noun);
     const Env env;
@@ -404,46 +407,46 @@ void expect_moved(const ToleranceCalls &tolerances, Listed listed)
 
 TEST(CApiTest, DeleteListed)
 {
-    for (const Calls &calls : kCalls)
+    for (const Family &family : kFamilies)
     {
-        SCOPED_TRACE(calls.noun);
-        expect_listed(calls);
+        SCOPED_TRACE(family.noun);
+        expect_listed(family);
     }
 }
 
 TEST(CApiTest, DeleteRanged)
 {
-    for (const Calls &calls : kCalls)
+    for (const Family &family : kFamilies)
     {
-        SCOPED_TRACE(calls.noun);
-        expect_ranged(calls);
+        SCOPED_TRACE(family.noun);
+        expect_ranged(family);
     }
 }
 
 TEST(CApiTest, NullMap)
 {
-    for (const Calls &calls : kCalls)
+    for (const Family &family : kFamilies)
     {
-        SCOPED_TRACE(calls.noun);
-        expect_unmapped(calls);
+        SCOPED_TRACE(family.noun);
+        expect_unmapped(family);
     }
 }
 
 TEST(CApiTest, DeleteRefused)
 {
-    for (const Calls &calls : kCalls)
+    for (const Family &family : kFamilies)
     {
-        SCOPED_TRACE(calls.noun);
-        expect_refused(calls);
+        SCOPED_TRACE(family.noun);
+        expect_refused(family);
     }
 }
 
 TEST(CApiTest, PartRefused)
 {
-    for (const Calls &calls : {kVariables, kFunctions})
+    for (const Family &family : {kVariables, kFunctions})
     {
-        SCOPED_TRACE(calls.noun);
-        expect_refused(calls);
+        SCOPED_TRACE(family.noun);
+        expect_refused(family);
     }
 }
 
