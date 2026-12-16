@@ -10,10 +10,17 @@
 #include "model/evaluation/evaluation.hpp"
 #include "model/model.hpp"
 
+#include <cstdint>
 #include <memory>
 
 namespace biyos
 {
+
+struct Revision
+{
+    std::uint64_t serial = 0;
+    std::uint64_t edits = 0;
+};
 
 class Session
 {
@@ -25,6 +32,7 @@ class Session
 
     const Model &model() const noexcept;
     Model &change();
+    Revision revision() const noexcept;
     Settings &settings() noexcept;
     const Settings &settings() const noexcept;
     Lookup lookup() const;
@@ -40,6 +48,7 @@ class Session
 
   private:
     Env::Handle handle_;
+    Revision revision_;
     Model model_;
     Settings settings_;
     mutable Usage usage_;

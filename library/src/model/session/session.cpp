@@ -6,10 +6,14 @@
 namespace biyos
 {
 
-Session::Session(Env &env) : handle_(env), settings_(env.options().table()) {}
+Session::Session(Env &env)
+    : handle_(env), revision_{.serial = env.next_serial()}, settings_(env.options().table())
+{
+}
 
 Session::Session(Env &env, const Session &source)
-    : handle_(env), model_(source.model_), settings_(source.settings_)
+    : handle_(env), revision_{.serial = env.next_serial()}, model_(source.model_),
+      settings_(source.settings_)
 {
 }
 
@@ -20,12 +24,19 @@ const Model &Session::model() const noexcept
 
 Model &Session::change()
 {
+    ++revision_.edits;
     evaluation_.reset();
     return model_;
 }
 
+Revision Session::revision() const noexcept
+{
+    return revision_;
+}
+
 Settings &Session::settings() noexcept
 {
+    ++revision_.edits;
     return settings_;
 }
 
@@ -46,11 +57,13 @@ Stream Session::stream() const noexcept
 
 int Session::add_hook(EventKind kind, EventLevel level, Hook hook)
 {
+    ++revision_.edits;
     return hooks_.add_hook(kind, level, std::move(hook));
 }
 
 void Session::delete_hook(int id)
 {
+    ++revision_.edits;
     hooks_.delete_hook(id);
 }
 

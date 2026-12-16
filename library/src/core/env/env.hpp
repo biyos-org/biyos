@@ -13,6 +13,7 @@
 
 #include <atomic>
 #include <cstddef>
+#include <cstdint>
 #include <memory>
 #include <span>
 #include <string_view>
@@ -81,6 +82,8 @@ class Env
 
     std::size_t handles() const noexcept;
 
+    std::uint64_t next_serial() noexcept;
+
     Usage &usage() noexcept;
 
     Pool &pool() noexcept;
@@ -102,6 +105,7 @@ class Env
     Interrupt interrupt_;
     Records records_;
     std::atomic<std::size_t> handles_{0};
+    std::atomic<std::uint64_t> serials_{0};
     Usage usage_;
     Pool pool_;
 };

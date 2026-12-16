@@ -20,6 +20,7 @@ using biyos::find_level;
 using biyos::Session;
 using biyos::to_index;
 using biyos::to_size;
+using biyos::capi::claim;
 using biyos::capi::guarded;
 using biyos::capi::handle_of;
 using biyos::capi::require;
@@ -80,13 +81,13 @@ void add_model_hook(Session &session,
                     BIYOS_int level,
                     BIYOS_index *index)
 {
-    writable(session);
+    claim(session);
     add_to(session, session.env(), hook, data, kind, level, index);
 }
 
 void delete_model_hook(Session &session, BIYOS_index index)
 {
-    writable(session);
+    claim(session);
     session.delete_hook(index);
 }
 
