@@ -1,0 +1,32 @@
+#pragma once
+
+#include "core/stopping/stopping.hpp"
+#include "core/timing/timer.hpp"
+#include "ipm/engine.hpp"
+#include "ipm/form/form.hpp"
+#include "ipm/form/iterate.hpp"
+#include "ipm/form/problem.hpp"
+#include "solver/nlp/point.hpp"
+#include "solver/nlp/verify.hpp"
+#include "solver/result.hpp"
+
+namespace biyos::solver::nlp
+{
+
+class Confirm final : public ipm::Exit
+{
+  public:
+    Confirm(const ipm::Form &form, ipm::Problem &problem, stopping::Policy policy, Timing timing);
+
+    bool accepts(const ipm::Iterate &iterate) override;
+    const Point &recover(const ipm::Iterate &iterate);
+    const stopping::Report &verify(const Point &point);
+
+  private:
+    Expansion expansion_;
+    Recheck recheck_;
+    stopping::Policy policy_;
+    Timing timing_;
+};
+
+}

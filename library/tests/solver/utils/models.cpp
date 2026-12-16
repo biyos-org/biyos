@@ -172,6 +172,20 @@ Model tied(Real upper)
     return model;
 }
 
+Model heavy_row(Index fixed)
+{
+    Model model;
+    std::vector<Variable> variables(to_size(fixed + 1), continuous(0.0, 0.0));
+    variables[0] = continuous(0.0, 10.0);
+    model.add_variables(variables);
+    model.add_functions(std::array{0.0, 0.0},
+                        std::array<Offset, 3>{0, 1, 2},
+                        {{.variable = 0, .coefficient = 1e3}, {.variable = 0, .coefficient = 1.0}});
+    model.add_constraints(std::array{Constraint{.function = 1, .lower = 1.0, .upper = kInfinity}});
+    add_objective(model, 0, ObjectiveSense::Minimize);
+    return model;
+}
+
 Model overflowing(Index *evaluations)
 {
     Model model;
