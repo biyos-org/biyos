@@ -226,33 +226,33 @@ struct Sweep
     std::span<Real> out;
 };
 
-void run_jacobian(const Sweep &call)
+void run_jacobian(const Sweep &sweep)
 {
-    Workspace &workspace = *call.workspace;
-    Adjoints &adjoints = *call.adjoints;
+    Workspace &workspace = *sweep.workspace;
+    Adjoints &adjoints = *sweep.adjoints;
     const Tolerances tolerances = default_tolerances();
-    jacobian(*call.tape, call.point, tolerances, workspace, adjoints, call.values, call.out);
+    jacobian(*sweep.tape, sweep.point, tolerances, workspace, adjoints, sweep.values, sweep.out);
 }
 
-void run_weighted(const Sweep &call)
+void run_weighted(const Sweep &sweep)
 {
-    const Tape &tape = *call.tape;
-    Workspace &workspace = *call.workspace;
-    Adjoints &adjoints = *call.adjoints;
+    const Tape &tape = *sweep.tape;
+    Workspace &workspace = *sweep.workspace;
+    Adjoints &adjoints = *sweep.adjoints;
     const Tolerances tolerances = default_tolerances();
     weighted_gradient(tape,
-                      call.point,
-                      call.weights,
+                      sweep.point,
+                      sweep.weights,
                       tolerances,
                       workspace,
                       adjoints,
-                      call.values,
-                      call.out);
+                      sweep.values,
+                      sweep.out);
 }
 
-std::string refused(void (*sweep)(const Sweep &), const Sweep &call)
+std::string refused(void (*run)(const Sweep &), const Sweep &sweep)
 {
-    return refusal([&] { sweep(call); });
+    return refusal([&] { run(sweep); });
 }
 
 constexpr Real kStep = 0x1p-10;
