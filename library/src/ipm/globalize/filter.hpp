@@ -61,6 +61,7 @@ class Filter final : public Globalization
                     Real alpha,
                     Pricing pricing) const noexcept;
     bool covered(const Reference &now, const Measures &next) const noexcept;
+    static Real cost(const Reference &now, const Measures &next) noexcept;
     bool charged(const Reference &now,
                  const Measures &next,
                  Real alpha,
