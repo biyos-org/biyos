@@ -152,7 +152,7 @@ class Result(Held):
         BIYOS_getresobj
         """
         val = c_real()
-        self._call(lib.BIYOS_getresobj, byref(val))
+        self._checked(lib.BIYOS_getresobj, byref(val))
         return val.value
 
     @overload
@@ -313,7 +313,7 @@ class Result(Held):
         values = [c_real() for _ in range(5)]
         reals = [byref(value) for value in values]
         read = lib.BIYOS_getrestest
-        self._call(read, idx, byref(kind), byref(verdict), *reals)
+        self._checked(read, idx, byref(kind), byref(verdict), *reals)
         return Criterion(
             self._name(idx),
             CriterionKind(kind.value),
@@ -404,14 +404,14 @@ class Result(Held):
     def _name(self, idx: Index) -> str:
         function = lib.BIYOS_getrestestname
         size = c_size_t()
-        self._call(function, idx, 0, None, byref(size))
+        self._checked(function, idx, 0, None, byref(size))
         buffer = create_string_buffer(size.value + 1)
-        self._call(function, idx, len(buffer), buffer, byref(size))
+        self._checked(function, idx, len(buffer), buffer, byref(size))
         return buffer.value.decode()
 
     def _values(
         self,
-        call: str,
+        stem: str,
         family: type[Block[View]],
         name: str,
         idx: SupportsIndex | Sequence[SupportsIndex] | Block[View],
@@ -421,7 +421,7 @@ class Result(Held):
         rows = picked(owner, family, name, idx)
         ranged = partial(self._ranged, family)
         found = (c_real * n)()
-        self._call(*chosen(owner, call, family, name, rows, ranged), found)
+        self._checked(*chosen(owner, stem, family, name, rows, ranged), found)
         return found[0] if one else list(found)
 
     def _ranged(
@@ -432,7 +432,7 @@ class Result(Held):
         stop: Index,
     ) -> None:
         if not 0 <= start <= stop <= self._sizes[family]:
-            self._call(function, start, stop, None)
+            self._checked(function, start, stop, None)
 
 
 def solved(model: "Model", solve: Callable[..., int]) -> Result:
