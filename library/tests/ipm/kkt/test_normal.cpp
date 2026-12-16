@@ -642,8 +642,8 @@ TEST_P(NormalTest, Infinite)
 
 TEST_P(NormalTest, Timing)
 {
-    TimingTree calls;
-    const Timing timed{env->stream(), calls};
+    TimingTree timings;
+    const Timing timed{env->stream(), timings};
     Model &m = *model;
     kkt.prepare(m.form, m.blocks, *solver, timed);
     for (int k = 0; k < 2; ++k)
@@ -652,10 +652,10 @@ TEST_P(NormalTest, Timing)
         kkt.factor(timed);
         kkt.solve(m.residuals, kMu, m.direction, timed);
     }
-    EXPECT_EQ(spans(calls, TimingTree::kNone),
+    EXPECT_EQ(spans(timings, TimingTree::kNone),
               (Spans{{"prepare", 1}, {"assemble", 2}, {"factor", 2}, {"solve", 2}}));
-    EXPECT_EQ(spans(calls, top(calls, "prepare")), (Spans{{"analyse", 1}}));
-    EXPECT_TRUE(spans(calls, top(calls, "assemble")).empty());
+    EXPECT_EQ(spans(timings, top(timings, "prepare")), (Spans{{"analyse", 1}}));
+    EXPECT_TRUE(spans(timings, top(timings, "assemble")).empty());
 }
 
 INSTANTIATE_TEST_SUITE_P(Solvers,

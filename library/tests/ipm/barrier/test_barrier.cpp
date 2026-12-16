@@ -583,14 +583,14 @@ TEST_F(BarrierTest, Block)
 TEST_F(BarrierTest, Timing)
 {
     add_pair();
-    TimingTree calls;
-    const Timing timed{env.stream(), calls};
+    TimingTree timings;
+    const Timing timed{env.stream(), timings};
     barrier.update(0.1, subproblem(0.0), probe, timed);
     barrier.update(0.1, subproblem(1.0), probe, timed);
     barrier.accepted(0.1);
     barrier.restored(0.1);
-    EXPECT_EQ(spans(calls, TimingTree::kNone), (Spans{{"barrier", 2}}));
-    EXPECT_TRUE(spans(calls, top(calls, "barrier")).empty());
+    EXPECT_EQ(spans(timings, TimingTree::kNone), (Spans{{"barrier", 2}}));
+    EXPECT_TRUE(spans(timings, top(timings, "barrier")).empty());
 }
 
 TEST_F(BarrierTest, Unprepared)
@@ -933,18 +933,18 @@ TEST_F(BarrierTest, Centrality)
     for (const Case &item : slice())
     {
         Quadratic model = item.made();
-        TimingTree calls;
+        TimingTree timings;
         const Outcome monotone = solved(model, item.start, "monotone");
-        const Outcome centrality = solved(model, item.start, "centrality", {env.stream(), calls});
+        const Outcome centrality = solved(model, item.start, "centrality", {env.stream(), timings});
         EXPECT_EQ(centrality.report.status, TerminationStatus::LocallySolved);
-        const std::size_t iteration = child(calls, top(calls, "engine"), "iteration");
-        const std::size_t rule = child(calls, iteration, "barrier");
+        const std::size_t iteration = child(timings, top(timings, "engine"), "iteration");
+        const std::size_t rule = child(timings, iteration, "barrier");
         ASSERT_NE(rule, TimingTree::kNone);
-        EXPECT_EQ(calls.nodes()[rule].count, centrality.iterations);
-        EXPECT_TRUE(spans(calls, rule).empty());
-        const std::size_t solve = child(calls, iteration, "solve");
+        EXPECT_EQ(timings.nodes()[rule].count, centrality.iterations);
+        EXPECT_TRUE(spans(timings, rule).empty());
+        const std::size_t solve = child(timings, iteration, "solve");
         ASSERT_NE(solve, TimingTree::kNone);
-        EXPECT_EQ(calls.nodes()[solve].count, centrality.iterations);
+        EXPECT_EQ(timings.nodes()[solve].count, centrality.iterations);
         ASSERT_EQ(centrality.iterate.x.size(), monotone.iterate.x.size());
         for (std::size_t i = 0; i < centrality.iterate.x.size(); ++i)
         {
@@ -1125,15 +1125,15 @@ TEST_F(BarrierTest, Quality)
     for (const Case &item : slice())
     {
         Quadratic model = item.made();
-        TimingTree calls;
+        TimingTree timings;
         const Outcome probing = solved(model, item.start, "probing");
-        const Outcome quality = solved(model, item.start, "quality", {env.stream(), calls});
+        const Outcome quality = solved(model, item.start, "quality", {env.stream(), timings});
         EXPECT_EQ(quality.report.status, TerminationStatus::LocallySolved);
-        const std::size_t iteration = child(calls, top(calls, "engine"), "iteration");
-        const std::size_t rule = child(calls, iteration, "barrier");
+        const std::size_t iteration = child(timings, top(timings, "engine"), "iteration");
+        const std::size_t rule = child(timings, iteration, "barrier");
         ASSERT_NE(rule, TimingTree::kNone);
-        EXPECT_EQ(calls.nodes()[rule].count, quality.iterations);
-        EXPECT_EQ(spans(calls, rule), (Spans{{"solve", 2 * quality.iterations}}));
+        EXPECT_EQ(timings.nodes()[rule].count, quality.iterations);
+        EXPECT_EQ(spans(timings, rule), (Spans{{"solve", 2 * quality.iterations}}));
         ASSERT_EQ(quality.iterate.x.size(), probing.iterate.x.size());
         for (std::size_t i = 0; i < quality.iterate.x.size(); ++i)
         {
