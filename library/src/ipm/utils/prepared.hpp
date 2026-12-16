@@ -8,11 +8,13 @@
 namespace biyos::ipm
 {
 
-inline void check_prepared(bool prepared, std::string_view brick, std::string_view call)
+inline void check_prepared(bool prepared, std::string_view brick, std::string_view operation)
 {
     if (!prepared)
     {
-        throw Error(ErrorKind::Internal, std::string(brick), std::string(call) + " before prepare");
+        throw Error(ErrorKind::Internal,
+                    std::string(brick),
+                    std::string(operation) + " before prepare");
     }
 }
 

@@ -71,14 +71,14 @@ Newton Kkt::refine(const Residuals &residuals, Real mu, Iterate &direction, Timi
     return newton_;
 }
 
-void Kkt::require(Stage stage, std::string_view call, std::string_view after) const
+void Kkt::require(Stage stage, std::string_view operation, std::string_view after) const
 {
-    check_prepared(solver_ != nullptr, "kkt", call);
+    check_prepared(solver_ != nullptr, "kkt", operation);
     if (stage_ != stage)
     {
         throw Error(ErrorKind::Internal,
                     "kkt",
-                    std::string(call) + " before " + std::string(after));
+                    std::string(operation) + " before " + std::string(after));
     }
 }
 

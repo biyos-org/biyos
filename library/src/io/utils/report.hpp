@@ -31,11 +31,11 @@ void inform(Stream stream,
 [[noreturn]] void reject(const std::string &where, const Error &error);
 [[noreturn]] void reject(const Lines &lines, const Error &error);
 
-template <typename Place, typename Call> auto checked(const Place &place, Call call)
+template <typename Place, typename Action> auto checked(const Place &place, Action action)
 {
     try
     {
-        return call();
+        return action();
     }
     catch (const Error &error)
     {

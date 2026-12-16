@@ -62,7 +62,7 @@ class Kkt : public Brick
         Factored,
     };
 
-    void require(Stage stage, std::string_view call, std::string_view after) const;
+    void require(Stage stage, std::string_view operation, std::string_view after) const;
 
     virtual linalg::Inertia do_prepare(const Form &form,
                                        const Blocks &blocks,
