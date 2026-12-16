@@ -181,10 +181,6 @@ TEST_F(ThresholdTest, Multipliers)
     {
         for (const Real u : kUs)
         {
-            if (u == 0.0)
-            {
-                continue;
-            }
             Block front = system.dense;
             const Elimination elimination = eliminated(front, front.rows(), limits(u, kSmall));
             const Real largest = largest_multiplier(front, elimination);
