@@ -268,7 +268,7 @@ TEST(PiecewiseTest, Refusals)
     const Env env;
     const Model model(env);
     add_sample(model);
-    const double big = std::numeric_limits<double>::max();
+    const double big = (std::numeric_limits<double>::max)();
     Pwls two = kSample;
     two.counts = {2, -1};
     expect_refused(env, model, two, "argument 'cnt': -1 is negative at entry 1");

@@ -40,7 +40,7 @@ std::vector<std::size_t> depths_of(std::span<const Block> prepass)
 Levels levels_of(const Tape &tape)
 {
     const std::vector<std::size_t> depths = depths_of(tape.blocks().first(to_size(tape.prepass())));
-    const std::size_t deepest = depths.empty() ? 0 : std::ranges::max(depths) + 1;
+    const std::size_t deepest = depths.empty() ? 0 : (std::ranges::max)(depths) + 1;
     Levels levels{.blocks = std::vector<std::size_t>(depths.size()),
                   .starts = std::vector<Offset>(deepest + 1, 0)};
     for (const std::size_t depth : depths)
