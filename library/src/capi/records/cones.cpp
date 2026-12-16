@@ -17,8 +17,8 @@ using biyos::Family;
 using biyos::Gathered;
 using biyos::gathered;
 using biyos::Index;
-using biyos::item_count;
 using biyos::Model;
+using biyos::n_gathered;
 using biyos::Offset;
 using biyos::PartReader;
 using biyos::Real;
@@ -97,7 +97,7 @@ template <typename Selection, typename T>
 void n_items(const Session &session, Selection selection, PartReader<T> part, BIYOS_offset *nnz)
 {
     const auto chosen = selected(Family::Cone, session.model().n_of(Family::Cone), selection);
-    const std::size_t count = item_count(session.model(), part, chosen);
+    const std::size_t count = n_gathered(session.model(), part, chosen);
     *require(nnz, "nnz") = to_offset(count);
 }
 

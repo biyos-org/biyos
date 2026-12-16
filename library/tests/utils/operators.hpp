@@ -16,7 +16,7 @@ struct Arity
 
 constexpr int kTail = BIYOS_OP_IF - BIYOS_OP_ATAN2 + 1;
 
-constexpr int operator_count(int first)
+constexpr int n_operators(int first)
 {
     return BIYOS_OP_ERF - first + 1 + kTail;
 }

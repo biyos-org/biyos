@@ -15,9 +15,9 @@ using biyos::Family;
 using biyos::Gathered;
 using biyos::gathered;
 using biyos::Index;
-using biyos::item_count;
 using biyos::Member;
 using biyos::Model;
+using biyos::n_gathered;
 using biyos::Offset;
 using biyos::picked;
 using biyos::Real;
@@ -112,7 +112,7 @@ void n_members(const Session &session, Selection selection, BIYOS_offset *nnz)
     const auto chosen = selected(Family::SpecialOrderedSet,
                                  session.model().n_of(Family::SpecialOrderedSet),
                                  selection);
-    const std::size_t count = item_count(session.model(), &Model::members, chosen);
+    const std::size_t count = n_gathered(session.model(), &Model::members, chosen);
     *require(nnz, "nnz") = to_offset(count);
 }
 

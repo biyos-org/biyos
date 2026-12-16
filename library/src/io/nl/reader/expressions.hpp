@@ -43,7 +43,7 @@ class Expressions
     void take();
     void open(const Opcode &opcode);
     void close();
-    std::size_t operand_count(const Opcode &opcode);
+    std::size_t n_operands(const Opcode &opcode);
     Offset apply(const Opcode &opcode, std::span<const Operand> operands);
     void gather(std::span<const Operand> operands);
     std::span<const Real> ones(std::size_t n);

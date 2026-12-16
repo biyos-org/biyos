@@ -23,7 +23,7 @@ void variable_terms(const Model &model,
                     std::span<const Offset> starts,
                     std::span<Index> functions,
                     std::span<Real> values);
-std::size_t column_count(const Model &model, std::span<const Index> variables);
+std::size_t nnz_of(const Model &model, std::span<const Index> variables);
 ColumnTerms columns_of(const Model &model, std::span<const Index> variables);
 ColumnTerms columns_of(const Model &model, Index start, Index stop);
 

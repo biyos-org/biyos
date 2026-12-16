@@ -58,7 +58,7 @@ using biyos::capi::write_text;
 namespace
 {
 
-void option_count(Env &, BIYOS_int *n)
+void count_options(Env &, BIYOS_int *n)
 {
     *require(n, "n") = n_options();
 }
@@ -170,7 +170,7 @@ void double_bounds(Env &, BIYOS_int option, BIYOS_real *lower, BIYOS_real *upper
     *upper = rule.upper;
 }
 
-void value_count(Env &, BIYOS_int option, BIYOS_index *n)
+void count_values(Env &, BIYOS_int option, BIYOS_index *n)
 {
     const std::size_t found = n_choices(find_option(option));
     *require(n, "n") = static_cast<BIYOS_index>(found);
@@ -351,7 +351,7 @@ void get_model_source(const Session &session, BIYOS_int option, BIYOS_int *sourc
 
 BIYOS_status BIYOS_getnopt(BIYOS_env *env, BIYOS_int *n)
 {
-    return guarded<option_count>(env, n);
+    return guarded<count_options>(env, n);
 }
 
 BIYOS_status BIYOS_getoptid(BIYOS_env *env, const char *name, BIYOS_int *opt)
@@ -430,7 +430,7 @@ BIYOS_status BIYOS_getoptdblbnd(BIYOS_env *env, BIYOS_int opt, BIYOS_real *lb, B
 
 BIYOS_status BIYOS_getnoptval(BIYOS_env *env, BIYOS_int opt, BIYOS_index *n)
 {
-    return guarded<value_count>(env, opt, n);
+    return guarded<count_values>(env, opt, n);
 }
 
 BIYOS_status BIYOS_getoptval(BIYOS_env *env,

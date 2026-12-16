@@ -11,12 +11,12 @@
 
 #include <cstddef>
 
-using biyos::column_count;
 using biyos::columns_of;
 using biyos::ColumnTerms;
 using biyos::EntryTimer;
 using biyos::Family;
 using biyos::kModule;
+using biyos::nnz_of;
 using biyos::Session;
 using biyos::to_offset;
 using biyos::capi::check_capacity;
@@ -37,7 +37,7 @@ void n_column_terms(const Session &session, Selection selection, BIYOS_offset *n
     const auto chosen =
         selected(Family::Variable, session.model().n_of(Family::Variable), selection);
     const EntryTimer timer(session.stream(), kModule, "columns");
-    const std::size_t count = column_count(session.model(), chosen);
+    const std::size_t count = nnz_of(session.model(), chosen);
     *require(nnz, "nnz") = to_offset(count);
 }
 

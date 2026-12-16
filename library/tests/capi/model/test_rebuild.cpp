@@ -32,8 +32,8 @@ using biyos::test::kConeTolerances;
 using biyos::test::kConstraintTolerances;
 using biyos::test::kVariableTolerances;
 using biyos::test::Model;
+using biyos::test::n_operators;
 using biyos::test::operator_code;
-using biyos::test::operator_count;
 using biyos::test::takes_condition;
 using biyos::test::ToleranceCalls;
 
@@ -180,7 +180,7 @@ int random_code(Engine &engine)
     {
         return below(engine, 2) == 0 ? BIYOS_OP_SUM : BIYOS_OP_PROD;
     }
-    return operator_code(BIYOS_OP_NEG, below(engine, operator_count(BIYOS_OP_NEG)));
+    return operator_code(BIYOS_OP_NEG, below(engine, n_operators(BIYOS_OP_NEG)));
 }
 
 int arity(Engine &engine, int code)

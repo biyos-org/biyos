@@ -12,9 +12,9 @@
 using biyos::Family;
 using biyos::Gathered;
 using biyos::gathered;
-using biyos::item_count;
 using biyos::LinearTerm;
 using biyos::Model;
+using biyos::n_gathered;
 using biyos::Session;
 using biyos::to_offset;
 using biyos::capi::check_capacity;
@@ -34,7 +34,7 @@ void n_row_terms(const Session &session, Selection selection, BIYOS_offset *nnz)
 {
     const auto chosen =
         selected(Family::Function, session.model().n_of(Family::Function), selection);
-    const std::size_t count = item_count(session.model(), &Model::linear_terms, chosen);
+    const std::size_t count = n_gathered(session.model(), &Model::linear_terms, chosen);
     *require(nnz, "nnz") = to_offset(count);
 }
 

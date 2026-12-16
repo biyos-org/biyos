@@ -12,8 +12,8 @@
 using biyos::Family;
 using biyos::Gathered;
 using biyos::gathered;
-using biyos::item_count;
 using biyos::Model;
+using biyos::n_gathered;
 using biyos::QuadraticTerm;
 using biyos::Session;
 using biyos::to_offset;
@@ -41,7 +41,7 @@ void n_pairs(const Session &session, Selection selection, BIYOS_offset *nnz)
 {
     const auto chosen =
         selected(Family::Function, session.model().n_of(Family::Function), selection);
-    const std::size_t count = item_count(session.model(), &Model::quadratic_terms, chosen);
+    const std::size_t count = n_gathered(session.model(), &Model::quadratic_terms, chosen);
     *require(nnz, "nnz") = to_offset(count);
 }
 
