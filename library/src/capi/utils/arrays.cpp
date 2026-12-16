@@ -18,7 +18,7 @@ namespace biyos::capi
 namespace
 {
 
-[[noreturn]] void refuse_count(std::string_view name, const std::string &reason, std::size_t entry)
+[[noreturn]] void refuse_entry(std::string_view name, const std::string &reason, std::size_t entry)
 {
     const std::string argument = "argument '" + std::string(name) + "'";
     const std::string message = reason + " at entry " + std::to_string(entry);
@@ -63,11 +63,11 @@ std::vector<Offset> starts_of(std::size_t n, const BIYOS_offset *counts, std::st
     {
         if (counts[k] < 0)
         {
-            refuse_count(name, std::to_string(counts[k]) + " is negative", k);
+            refuse_entry(name, std::to_string(counts[k]) + " is negative", k);
         }
         if (counts[k] > kLargestOffset - starts[k])
         {
-            refuse_count(name, "sum overflows", k);
+            refuse_entry(name, "sum overflows", k);
         }
         starts[k + 1] = starts[k] + counts[k];
     }

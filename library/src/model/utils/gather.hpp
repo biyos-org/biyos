@@ -66,7 +66,7 @@ Gathered<T> gathered(const Model &model, PartReader<T> part, std::span<const Ind
 }
 
 template <typename T>
-std::size_t item_count(const Model &model, PartReader<T> part, std::span<const Index> records)
+std::size_t n_gathered(const Model &model, PartReader<T> part, std::span<const Index> records)
 {
     std::size_t count = 0;
     for (const Index record : records)

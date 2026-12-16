@@ -38,8 +38,8 @@ using biyos::Variable;
 using biyos::VariableKind;
 using biyos::test::Arity;
 using biyos::test::arity_of;
+using biyos::test::n_operators;
 using biyos::test::operator_code;
-using biyos::test::operator_count;
 using biyos::test::takes_condition;
 
 using Engine = std::mt19937;
@@ -156,7 +156,7 @@ int random_code(Engine &engine)
     {
         return below(engine, 2) == 0 ? BIYOS_OP_SUM : BIYOS_OP_PROD;
     }
-    return operator_code(BIYOS_OP_CONST, below(engine, operator_count(BIYOS_OP_CONST)));
+    return operator_code(BIYOS_OP_CONST, below(engine, n_operators(BIYOS_OP_CONST)));
 }
 
 Offset random_child(Engine &engine, const Model &model)

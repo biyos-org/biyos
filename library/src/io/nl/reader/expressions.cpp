@@ -163,7 +163,7 @@ void Expressions::open(const Opcode &opcode)
         operands_.push_back({.node = piecewise(), .value = std::nullopt});
         return;
     }
-    const std::size_t needed = operand_count(opcode);
+    const std::size_t needed = n_operands(opcode);
     frames_.push_back({.opcode = &opcode, .first = operands_.size(), .needed = needed});
 }
 
@@ -179,7 +179,7 @@ void Expressions::close()
     }
 }
 
-std::size_t Expressions::operand_count(const Opcode &opcode)
+std::size_t Expressions::n_operands(const Opcode &opcode)
 {
     switch (opcode.arity)
     {

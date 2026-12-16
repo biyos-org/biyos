@@ -82,7 +82,7 @@ void variable_terms(const Model &model,
     }
 }
 
-std::size_t column_count(const Model &model, std::span<const Index> variables)
+std::size_t nnz_of(const Model &model, std::span<const Index> variables)
 {
     const std::vector<Offset> starts = variable_starts(model, 0, model.n_variables());
     std::size_t count = 0;

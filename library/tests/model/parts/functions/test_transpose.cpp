@@ -12,12 +12,12 @@
 namespace
 {
 
-using biyos::column_count;
 using biyos::columns_of;
 using biyos::ColumnTerms;
 using biyos::Index;
 using biyos::LinearTerm;
 using biyos::Model;
+using biyos::nnz_of;
 using biyos::Offset;
 using biyos::Real;
 using biyos::Variable;
@@ -53,7 +53,7 @@ TEST(ColumnTest, Selected)
     EXPECT_EQ(columns.starts, (std::vector<Offset>{0, 1, 3, 3, 5}));
     EXPECT_EQ(columns.functions, (std::vector<Index>{0, 0, 2, 0, 2}));
     expect_values(columns.values, {2.0, 1.0, 3.0, 1.0, 3.0});
-    EXPECT_EQ(column_count(model, variables), 5u);
+    EXPECT_EQ(nnz_of(model, variables), 5u);
 }
 
 TEST(ColumnTest, Range)
@@ -72,7 +72,7 @@ TEST(ColumnTest, Empty)
     EXPECT_EQ(columns.starts, (std::vector<Offset>{0}));
     EXPECT_TRUE(columns.functions.empty());
     EXPECT_TRUE(columns.values.empty());
-    EXPECT_EQ(column_count(model, {}), 0u);
+    EXPECT_EQ(nnz_of(model, {}), 0u);
 }
 
 TEST(ColumnTest, Refused)
@@ -82,8 +82,7 @@ TEST(ColumnTest, Refused)
     const std::vector<Index> negative{-1};
     EXPECT_EQ(refusal([&] { columns_of(model, outside); }),
               "invalid argument: variable 4: unknown");
-    EXPECT_EQ(refusal([&] { column_count(model, negative); }),
-              "invalid argument: variable -1: unknown");
+    EXPECT_EQ(refusal([&] { nnz_of(model, negative); }), "invalid argument: variable -1: unknown");
     EXPECT_EQ(refusal([&] { columns_of(model, 2, 5); }), "invalid argument: variable 4: unknown");
 }
 

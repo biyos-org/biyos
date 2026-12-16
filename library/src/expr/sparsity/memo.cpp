@@ -144,7 +144,7 @@ bool Memos<Item>::small(std::span<const Item> own, std::span<const Offset> links
         {
             return false;
         }
-        size += item_count(link);
+        size += n_items(link);
     }
     return size <= kFlat;
 }
@@ -190,25 +190,25 @@ Offset Memos<Item>::store(std::span<const Item> own, std::span<const Offset> lin
     return to_offset(start);
 }
 
-template <typename Item> std::size_t Memos<Item>::item_count(Offset memo) const noexcept
+template <typename Item> std::size_t Memos<Item>::n_items(Offset memo) const noexcept
 {
     return to_size(cells_[to_size(memo) + kItems]);
 }
 
-template <typename Item> std::size_t Memos<Item>::link_count(Offset memo) const noexcept
+template <typename Item> std::size_t Memos<Item>::n_links(Offset memo) const noexcept
 {
     return to_size(cells_[to_size(memo) + kLinks]);
 }
 
 template <typename Item> std::span<const Offset> Memos<Item>::item_cells(Offset memo) const noexcept
 {
-    return std::span(cells_).subspan(to_size(memo) + kHeader, item_count(memo) * kWidth<Item>);
+    return std::span(cells_).subspan(to_size(memo) + kHeader, n_items(memo) * kWidth<Item>);
 }
 
 template <typename Item> std::span<const Offset> Memos<Item>::links_of(Offset memo) const noexcept
 {
-    const std::size_t start = to_size(memo) + kHeader + item_count(memo) * kWidth<Item>;
-    return std::span(cells_).subspan(start, link_count(memo));
+    const std::size_t start = to_size(memo) + kHeader + n_items(memo) * kWidth<Item>;
+    return std::span(cells_).subspan(start, n_links(memo));
 }
 
 template <typename Item> Offset &Memos<Item>::stamp(Offset memo) noexcept

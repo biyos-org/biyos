@@ -14,10 +14,10 @@ namespace
 using biyos::Gathered;
 using biyos::gathered;
 using biyos::Index;
-using biyos::item_count;
 using biyos::LinearTerm;
 using biyos::Member;
 using biyos::Model;
+using biyos::n_gathered;
 using biyos::Offset;
 using biyos::picked;
 using biyos::Real;
@@ -55,7 +55,7 @@ TEST(GatherTest, Parts)
     const Gathered<LinearTerm> rows = gathered(model, &Model::linear_terms, functions);
     EXPECT_EQ(rows.starts, (std::vector<Offset>{0, 1, 1, 3, 4}));
     EXPECT_EQ(variables_of(rows.items), (std::vector<Index>{1, 0, 2, 1}));
-    EXPECT_EQ(item_count(model, &Model::linear_terms, functions), 4u);
+    EXPECT_EQ(n_gathered(model, &Model::linear_terms, functions), 4u);
 }
 
 TEST(GatherTest, Empty)
@@ -64,7 +64,7 @@ TEST(GatherTest, Empty)
     const Gathered<LinearTerm> rows = gathered(model, &Model::linear_terms, {});
     EXPECT_EQ(rows.starts, (std::vector<Offset>{0}));
     EXPECT_TRUE(rows.items.empty());
-    EXPECT_EQ(item_count(model, &Model::linear_terms, {}), 0u);
+    EXPECT_EQ(n_gathered(model, &Model::linear_terms, {}), 0u);
 }
 
 TEST(GatherTest, Read)
@@ -98,7 +98,7 @@ TEST(GatherTest, Refused)
     const std::vector<Index> outside{0, 3};
     EXPECT_EQ(refusal([&] { gathered(model, &Model::linear_terms, outside); }),
               "invalid argument: function 3: unknown");
-    EXPECT_EQ(refusal([&] { item_count(model, &Model::linear_terms, outside); }),
+    EXPECT_EQ(refusal([&] { n_gathered(model, &Model::linear_terms, outside); }),
               "invalid argument: function 3: unknown");
 }
 
