@@ -29,7 +29,7 @@ Spy::Capabilities Spy::capabilities() const noexcept
 Index Spy::widest() const
 {
     const std::lock_guard lock(mutex_);
-    return widths_.empty() ? 0 : std::ranges::max(widths_);
+    return widths_.empty() ? 0 : (std::ranges::max)(widths_);
 }
 
 Index Spy::above(Index floor) const

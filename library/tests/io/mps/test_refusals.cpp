@@ -199,7 +199,7 @@ TEST(MpsTest, KindBounds)
 
 TEST(MpsTest, RowBounds)
 {
-    const Real big = std::numeric_limits<Real>::max();
+    const Real big = (std::numeric_limits<Real>::max)();
     Parts parts = writable();
     parts.constraints[1] = {.function = 1, .lower = -big, .upper = big};
     EXPECT_EQ(refusal(built(parts)),

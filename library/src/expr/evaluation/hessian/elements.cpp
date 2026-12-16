@@ -111,7 +111,7 @@ std::vector<Key> keys_of(const Pattern &pattern,
 
 Index columns_of(const Pattern &pattern, std::span<const Entry> declared) noexcept
 {
-    Index size = pattern.variables.empty() ? 0 : std::ranges::max(pattern.variables) + 1;
+    Index size = pattern.variables.empty() ? 0 : (std::ranges::max)(pattern.variables) + 1;
     for (const Entry entry : declared)
     {
         size = (std::max)(size, lower_entry(entry).row + 1);

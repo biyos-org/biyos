@@ -311,7 +311,7 @@ Values sizes_of(const Values &values)
 double largest(const Values &values)
 {
     const Values sizes = sizes_of(values);
-    return sizes.empty() ? 0.0 : std::ranges::max(sizes);
+    return sizes.empty() ? 0.0 : (std::ranges::max)(sizes);
 }
 
 bool apart(double exact, double estimate, double floor)
@@ -320,7 +320,7 @@ bool apart(double exact, double estimate, double floor)
     {
         return false;
     }
-    const double scale = std::max({1.0, std::abs(exact), std::abs(estimate), floor});
+    const double scale = (std::max)({1.0, std::abs(exact), std::abs(estimate), floor});
     return std::abs(exact - estimate) > kTolerance * scale;
 }
 
@@ -359,7 +359,7 @@ void add_mismatches(const Values &lower, const Values &product, std::vector<Faul
     for (std::size_t j = 0; j < product.size(); ++j)
     {
         const double gap = std::abs(lower[j] - product[j]);
-        if (std::isfinite(gap) && gap > kExact * std::max(1.0, std::abs(product[j])))
+        if (std::isfinite(gap) && gap > kExact * (std::max)(1.0, std::abs(product[j])))
         {
             faults.push_back({"evalh", j, lower[j], product[j]});
         }
@@ -390,7 +390,7 @@ std::string report_of(const std::vector<Fault> &faults)
     std::ostringstream text;
     text.precision(10);
     text << faults.size() << " faults:";
-    const std::size_t shown = std::min(kShown, faults.size());
+    const std::size_t shown = (std::min)(kShown, faults.size());
     for (std::size_t k = 0; k < shown; ++k)
     {
         const Fault &fault = faults[k];
