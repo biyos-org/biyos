@@ -195,6 +195,7 @@ add_library(biyos_internal ${internal_kind}
     ipm/block/orthant.cpp
     ipm/block/response.cpp
     ipm/bricks.cpp
+    ipm/choice.cpp
     ipm/correct/correct.cpp
     ipm/correct/fixed.cpp
     ipm/correct/inertia.cpp

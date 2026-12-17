@@ -56,7 +56,7 @@ struct Roles
     std::unique_ptr<Restoration> restore;
 };
 
-Roles roles_of(const Registry &registry, const Lookup &lookup);
+Roles roles_of(const Registry &registry, const Lookup &lookup, const Form &form, Timing timing);
 
 class Exit
 {

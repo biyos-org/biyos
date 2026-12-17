@@ -26,9 +26,9 @@ namespace
 
 constexpr Real kShrink = 0.9;
 
-Roles inner_roles(const Registry &registry, const Lookup &lookup)
+Roles inner_roles(const Registry &registry, const Lookup &lookup, const Form &form, Timing timing)
 {
-    Roles roles = roles_of(registry, lookup);
+    Roles roles = roles_of(registry, lookup, form, timing);
     roles.globalization = registry.make<Globalization>("filter", lookup);
     roles.restore = registry.make<Restoration>("none", lookup);
     return roles;
@@ -76,7 +76,13 @@ Recovery::Recovery(Inner inner,
                    const Deadline &deadline,
                    Timing timing)
     : brick_(inner.brick), form_(Form::build(inner.problem, lookup, timing)),
-      engine_(form_, inner_roles(registry, lookup), registry, lookup, preset, deadline, timing),
+      engine_(form_,
+              inner_roles(registry, lookup, form_, timing),
+              registry,
+              lookup,
+              preset,
+              deadline,
+              timing),
       start_(engine_.iterate()), x_(to_size(inner.outer.variables)), s_(to_size(inner.outer.slacks))
 {
 }
