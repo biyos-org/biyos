@@ -202,32 +202,6 @@ Blocks blocks_of(const Pattern &pattern, std::span<const Shape> shapes)
     return blocks;
 }
 
-Offset length_of(std::span<const Run> runs) noexcept
-{
-    Offset length = 0;
-    for (const Run run : runs)
-    {
-        length += run.end - run.begin;
-    }
-    return length;
-}
-
-Offset length_of(const Tape &tape, Offset element)
-{
-    const std::span<const Block> prepass = tape.blocks().first(to_size(tape.prepass()));
-    Offset length = length_of(tape.runs(element));
-    for (const Range range : tape.route(element))
-    {
-        for (Offset position = range.begin; position < range.end; ++position)
-        {
-            const Block &block = block_of(prepass, position);
-            const std::size_t output = to_size(position - block.begin);
-            length += length_of(slice(std::span(block.runs), block.starts, output));
-        }
-    }
-    return length;
-}
-
 Offset sweeps_of(std::size_t directions) noexcept
 {
     return to_offset((directions + kLanes - 1) / kLanes);
@@ -384,7 +358,7 @@ void Hessian::choose(Offset e, Shape shape, Stream stream)
 {
     const std::size_t size = variables_of(tape_.pattern(), e).size();
     const std::span<const Entry> entries = entries_of(blocks_, e);
-    const Offset length = length_of(tape_, e);
+    const Offset length = tape_.length(e);
     std::optional<Coloring> coloring;
     if (cheap(entries, size, length))
     {
