@@ -50,6 +50,11 @@ Queue reserved(std::size_t rows, std::size_t columns)
     return queue;
 }
 
+Queue changes_of(const Matrix &matrix)
+{
+    return reserved(to_size(matrix.n_entries()), 0);
+}
+
 std::vector<Index> every(Index size)
 {
     std::vector<Index> indices(to_size(size));
@@ -200,7 +205,7 @@ void Engine::settle(Reduction &reduction, Timing timing)
         pending.push_back(seeded(matrix));
     }
     Queue batch = reserved(to_size(matrix.n_rows()), to_size(matrix.n_columns()));
-    Queue changes = reserved(to_size(matrix.n_entries()), to_size(matrix.n_entries()));
+    Queue changes = changes_of(matrix);
     bool moved = true;
     while (moved)
     {
@@ -226,7 +231,7 @@ void Engine::settle(Reduction &reduction, Timing timing)
 void Engine::sweep(Reduction &reduction, Timing timing)
 {
     const Matrix &matrix = reduction.matrix;
-    Queue changes = reserved(to_size(matrix.n_entries()), to_size(matrix.n_entries()));
+    Queue changes = changes_of(matrix);
     for (const std::size_t slot : slots_of(Pass::Final))
     {
         const Queue batch{.rows = kept_rows(matrix), .columns = {}};
