@@ -72,6 +72,7 @@ constexpr Real kRounding = 1e-12;
 constexpr Real kNan = (std::numeric_limits<Real>::quiet_NaN)();
 constexpr Real kInfinity = (std::numeric_limits<Real>::infinity)();
 constexpr Offset kWideGraph = 1200;
+constexpr std::array kChainBudgets{Offset{1}, Offset{3}, kBudget};
 
 std::vector<Index> reached(const Graph &graph, Offset root)
 {
@@ -204,21 +205,48 @@ void expect_agree(Real found, Real wanted, Real scale)
     EXPECT_FALSE(std::isfinite(found)) << found;
 }
 
+struct Rule
+{
+    Rows entries;
+    Rows scales;
+};
+
+Rule rule_of(const Graph &graph, std::span<const Offset> roots, std::span<const Real> point)
+{
+    ChainRule chain(graph, point);
+    Rule rule;
+    for (const Offset root : roots)
+    {
+        chain.differentiate(root);
+        std::vector<Real> &entries = rule.entries.emplace_back(point.size());
+        std::vector<Real> &scales = rule.scales.emplace_back(point.size());
+        for (std::size_t j = 0; j < point.size(); ++j)
+        {
+            entries[j] = chain.entry(j);
+            scales[j] = chain.scale(j);
+        }
+    }
+    return rule;
+}
+
+void expect_rule(const Rule &rule, const Rows &rows)
+{
+    for (std::size_t r = 0; r < rule.entries.size(); ++r)
+    {
+        for (std::size_t j = 0; j < rule.entries[r].size(); ++j)
+        {
+            SCOPED_TRACE(testing::Message() << "root " << r << ", variable " << j);
+            expect_agree(rows[r][j], rule.entries[r][j], rule.scales[r][j]);
+        }
+    }
+}
+
 void expect_rule(const Graph &graph,
                  std::span<const Offset> roots,
                  const std::vector<Real> &point,
                  const Rows &rows)
 {
-    ChainRule rule(graph, point);
-    for (std::size_t r = 0; r < roots.size(); ++r)
-    {
-        rule.differentiate(roots[r]);
-        for (std::size_t j = 0; j < point.size(); ++j)
-        {
-            SCOPED_TRACE(testing::Message() << "root " << r << ", variable " << j);
-            expect_agree(rows[r][j], rule.entry(j), rule.scale(j));
-        }
-    }
+    expect_rule(rule_of(graph, roots, point), rows);
 }
 
 void expect_entries(const std::vector<Real> &found, const std::vector<Real> &wanted)
@@ -460,6 +488,32 @@ std::vector<Offset> inherited(Graph &graph, Index size)
     return roots;
 }
 
+void expect_chains(const Graph &graph, std::span<const Offset> roots)
+{
+    std::vector<std::vector<Index>> cones;
+    for (const Offset root : roots)
+    {
+        cones.push_back(reached(graph, root));
+    }
+    std::vector<Tape> tapes;
+    for (const Offset budget : kChainBudgets)
+    {
+        tapes.emplace_back(graph, roots, budget);
+    }
+    const std::vector<Real> point(to_size(tapes.front().variables()), 0.5);
+    const Rule rule = rule_of(graph, roots, point);
+    for (std::size_t b = 0; b < tapes.size(); ++b)
+    {
+        SCOPED_TRACE(kChainBudgets[b]);
+        for (std::size_t r = 0; r < roots.size(); ++r)
+        {
+            SCOPED_TRACE(r);
+            EXPECT_EQ(pattern_of(tapes[b], r), cones[r]);
+        }
+        expect_rule(rule, dense(tapes[b], jacobian_of(tapes[b], point), point.size()));
+    }
+}
+
 std::vector<Offset> shared_roots(Graph &graph)
 {
     const Offset x = graph.add_variable(0);
@@ -586,26 +640,14 @@ TEST(DerivativeTest, Batches)
 TEST(DerivativeTest, Chains)
 {
     constexpr std::array shapes{ladder, recurrence, prefixes, products, inherited, powers, lattice};
-    for (const Offset budget : {Offset{1}, Offset{3}, kBudget})
+    for (const Index size : {6, 100})
     {
-        SCOPED_TRACE(budget);
-        for (const Index size : {6, 100})
+        SCOPED_TRACE(size);
+        for (const auto shape : shapes)
         {
-            SCOPED_TRACE(size);
-            for (const auto shape : shapes)
-            {
-                Graph graph;
-                const std::vector<Offset> roots = shape(graph, size);
-                const Tape tape(graph, roots, budget);
-                for (std::size_t r = 0; r < roots.size(); ++r)
-                {
-                    SCOPED_TRACE(r);
-                    EXPECT_EQ(pattern_of(tape, r), reached(graph, roots[r]));
-                }
-                const std::vector<Real> point(to_size(tape.variables()), 0.5);
-                const Rows rows = dense(tape, jacobian_of(tape, point), point.size());
-                expect_rule(graph, roots, point, rows);
-            }
+            Graph graph;
+            const std::vector<Offset> roots = shape(graph, size);
+            expect_chains(graph, roots);
         }
     }
 }
