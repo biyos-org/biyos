@@ -68,6 +68,8 @@ DEFAULTS = {
     "ipm_bar_guard": False,
     "ipm_restore": "feasibility",
     "ipm_kkt_dense": -1,
+    "pre_fixed": True,
+    "pre_empty": True,
 }
 
 VALUES = {
@@ -124,6 +126,8 @@ VALUES = {
     "ipm_bar_guard": True,
     "ipm_restore": "none",
     "ipm_kkt_dense": 50,
+    "pre_fixed": False,
+    "pre_empty": False,
 }
 
 ENVIRONMENT = {"threads"}

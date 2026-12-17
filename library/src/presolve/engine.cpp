@@ -37,7 +37,10 @@ struct Pending
 
 constexpr StaticName kModule = "presolve";
 
-constexpr std::array<Stage, 0> kStages{};
+constexpr std::array kStages{
+    Stage{.brick = "fixed", .option = Option::PresolveFixed, .pass = Pass::Closure},
+    Stage{.brick = "empty", .option = Option::PresolveEmpty, .pass = Pass::Closure},
+};
 
 Queue reserved(std::size_t rows, std::size_t columns)
 {
