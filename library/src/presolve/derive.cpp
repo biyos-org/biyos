@@ -86,7 +86,9 @@ bool tighter(Side side, Noisy derived, Real bound) noexcept
     return beyond(side, derived, {.value = bound, .noise = 0.0});
 }
 
-Band band_of(std::span<const Source> sources, Real rounding, const Tolerances &tolerances) noexcept
+Band tightest_of(std::span<const Source> sources,
+                 Real rounding,
+                 const Tolerances &tolerances) noexcept
 {
     Real tightest = kInfinity;
     for (const Source &source : sources)

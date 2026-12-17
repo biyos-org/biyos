@@ -145,23 +145,23 @@ TEST(DerivationTest, Tighter)
     EXPECT_TRUE(tighter(Side::Upper, {.value = 1.0, .noise = 0.0}, kInfinity));
 }
 
-TEST(DerivationTest, Band)
+TEST(DerivationTest, Tightest)
 {
     const std::array sources{
         Source{.bound = 10.0, .own = Band{}, .scale = 2.0},
         Source{.bound = 1.0, .own = {.absolute = 1e-7, .relative = 0.0}, .scale = 1.0},
         Source{.bound = kInfinity, .own = {.absolute = 0.0, .relative = 0.0}, .scale = 1.0}};
     const Tolerances tolerances = tolerances_at(kFeastol);
-    const Band band = biyos::presolve::band_of(sources, 1e-12, tolerances);
+    const Band band = biyos::presolve::tightest_of(sources, 1e-12, tolerances);
     EXPECT_TRUE(identical(band.absolute, 1e-7));
     EXPECT_TRUE(identical(band.relative, 0.0));
-    EXPECT_TRUE(identical(biyos::presolve::band_of(sources, 1e-6, tolerances).absolute, 1e-6));
+    EXPECT_TRUE(identical(biyos::presolve::tightest_of(sources, 1e-6, tolerances).absolute, 1e-6));
 }
 
-TEST(DerivationTest, BandScaled)
+TEST(DerivationTest, TightestScaled)
 {
     const std::array sources{Source{.bound = 10.0, .own = Band{}, .scale = 2.0}};
-    const Band band = biyos::presolve::band_of(sources, 0.0, tolerances_at(kFeastol));
+    const Band band = biyos::presolve::tightest_of(sources, 0.0, tolerances_at(kFeastol));
     EXPECT_NEAR(band.absolute, 5e-6, 1e-21);
 }
 

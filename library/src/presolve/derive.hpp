@@ -40,7 +40,9 @@ Real chained_of(const Rows &rows, Index row, const Tolerances &tolerances) noexc
 Reach reach_of(Real allowance, Real chained, Real rounding, Real scale) noexcept;
 Noisy given_of(Real bound, Band own, const Tolerances &tolerances) noexcept;
 bool tighter(Side side, Noisy derived, Real bound) noexcept;
-Band band_of(std::span<const Source> sources, Real rounding, const Tolerances &tolerances) noexcept;
+Band tightest_of(std::span<const Source> sources,
+                 Real rounding,
+                 const Tolerances &tolerances) noexcept;
 std::optional<Real> meet(Derived derived, Noisy opposite) noexcept;
 bool conflicts(Side side, Noisy derived, Noisy opposite) noexcept;
 
