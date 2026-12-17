@@ -22,6 +22,21 @@ void clamp_into(const ipm::Box &box, std::span<Real> x) noexcept
     }
 }
 
+namespace
+{
+
+void negate_into(std::span<const Index> members,
+                 std::span<const Real> values,
+                 std::span<Real> full) noexcept
+{
+    for (std::size_t k = 0; k < members.size(); ++k)
+    {
+        full[to_size(members[k])] = -values[k];
+    }
+}
+
+}
+
 Expansion::Expansion(const ipm::Form &form, ipm::Problem &problem)
     : form_(form), blocks_(form), lagrangian_(problem),
       point_{.x = std::vector<Real>(form.original().variables.own.size()),
@@ -39,11 +54,7 @@ const Point &Expansion::point_of(const ipm::Iterate &iterate)
     std::ranges::fill(x_, 0.0);
     std::ranges::fill(s_, 0.0);
     blocks_.subtract_transposed(iterate.w, x_, s_);
-    const std::span<const Index> members = form_.layout().variables.members;
-    for (std::size_t k = 0; k < members.size(); ++k)
-    {
-        point_.bounds[to_size(members[k])] = -x_[k];
-    }
+    negate_into(form_.layout().variables.members, x_, point_.bounds);
     return point_;
 }
 
