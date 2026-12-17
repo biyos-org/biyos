@@ -14,10 +14,13 @@
 
 #include <algorithm>
 #include <array>
+#include <bit>
 #include <cmath>
 #include <cstddef>
+#include <cstdint>
 #include <limits>
 #include <span>
+#include <utility>
 #include <vector>
 
 namespace
@@ -95,25 +98,30 @@ std::vector<Offset> roots_of(Graph &graph)
 class Oracle
 {
   public:
-    explicit Oracle(const Tolerances &tolerances)
-        : tolerances_(tolerances), roots_(roots_of(graph_)), tape_(graph_, roots_),
-          workspace_(tape_), truths_(roots_.size())
+    Oracle(const Tolerances &tolerances, std::span<const Real> values) : size_(values.size())
     {
+        Graph graph;
+        const std::vector<Offset> roots = roots_of(graph);
+        const Tape tape(graph, roots);
+        Workspace workspace(tape);
+        for (std::size_t i = 0; i < size_; ++i)
+        {
+            for (std::size_t j = 0; j < size_; ++j)
+            {
+                std::vector<Real> &row = truths_.emplace_back(roots.size());
+                forward(tape, std::array{values[i], values[j]}, tolerances, workspace, row);
+            }
+        }
     }
 
-    std::span<const Real> truths(Real x, Real y)
+    std::span<const Real> truths(std::size_t i, std::size_t j) const
     {
-        forward(tape_, std::array{x, y}, tolerances_, workspace_, truths_);
-        return truths_;
+        return truths_[i * size_ + j];
     }
 
   private:
-    const Tolerances &tolerances_;
-    Graph graph_;
-    std::vector<Offset> roots_;
-    Tape tape_;
-    Workspace workspace_;
-    std::vector<Real> truths_;
+    std::size_t size_;
+    std::vector<std::vector<Real>> truths_;
 };
 
 std::vector<Tolerances> narrow_bands()
@@ -209,6 +217,64 @@ std::vector<Real> samples_of(Interval box)
     return samples;
 }
 
+std::uint64_t bits_of(Real value)
+{
+    return std::bit_cast<std::uint64_t>(value);
+}
+
+bool before(Real a, Real b)
+{
+    return bits_of(a) < bits_of(b);
+}
+
+bool same(Real a, Real b)
+{
+    return bits_of(a) == bits_of(b);
+}
+
+struct Grid
+{
+    std::vector<Interval> boxes;
+    std::vector<Real> values;
+    std::vector<std::vector<std::size_t>> samples;
+};
+
+std::vector<Real> values_of(std::span<const Interval> boxes)
+{
+    std::vector<Real> values;
+    for (const Interval box : boxes)
+    {
+        const std::vector<Real> samples = samples_of(box);
+        values.insert(values.end(), samples.begin(), samples.end());
+    }
+    std::sort(values.begin(), values.end(), before);
+    values.erase(std::unique(values.begin(), values.end(), same), values.end());
+    return values;
+}
+
+std::vector<std::size_t> indices_of(std::span<const Real> values, Interval box)
+{
+    std::vector<std::size_t> indices;
+    for (const Real sample : samples_of(box))
+    {
+        const auto place = std::lower_bound(values.begin(), values.end(), sample, before);
+        indices.push_back(static_cast<std::size_t>(place - values.begin()));
+    }
+    return indices;
+}
+
+Grid grid_of(std::span<const Real> marks)
+{
+    std::vector<Interval> boxes = boxes_of(marks);
+    std::vector<Real> values = values_of(boxes);
+    std::vector<std::vector<std::size_t>> samples;
+    for (const Interval box : boxes)
+    {
+        samples.push_back(indices_of(values, box));
+    }
+    return {.boxes = std::move(boxes), .values = std::move(values), .samples = std::move(samples)};
+}
+
 bool encloses(Interval found, Real value)
 {
     return !found.is_empty() && found.lower() <= value && value <= found.upper();
@@ -242,19 +308,24 @@ testing::AssertionResult missed(const std::vector<Interval> &found,
 }
 
 testing::AssertionResult sampled(const Tolerances &tolerances,
-                                 Oracle &oracle,
-                                 Interval a,
-                                 Interval b)
+                                 const Grid &grid,
+                                 const Oracle &oracle,
+                                 std::size_t a,
+                                 std::size_t b)
 {
-    const std::vector<Interval> found = enclosures_of(tolerances, a, b);
-    for (const Real x : samples_of(a))
+    const Interval first = grid.boxes[a];
+    const Interval second = grid.boxes[b];
+    const std::vector<Interval> found = enclosures_of(tolerances, first, second);
+    for (const std::size_t i : grid.samples[a])
     {
-        for (const Real y : samples_of(b))
+        for (const std::size_t j : grid.samples[b])
         {
-            testing::AssertionResult held = missed(found, oracle.truths(x, y), x, y);
+            const Real x = grid.values[i];
+            const Real y = grid.values[j];
+            testing::AssertionResult held = missed(found, oracle.truths(i, j), x, y);
             if (!held)
             {
-                return held << " over " << interval_text(a) << " and " << interval_text(b);
+                return held << " over " << interval_text(first) << " and " << interval_text(second);
             }
         }
     }
@@ -263,13 +334,13 @@ testing::AssertionResult sampled(const Tolerances &tolerances,
 
 testing::AssertionResult sampled(const Tolerances &tolerances, std::span<const Real> marks)
 {
-    Oracle oracle(tolerances);
-    const std::vector<Interval> boxes = boxes_of(marks);
-    for (const Interval a : boxes)
+    const Grid grid = grid_of(marks);
+    const Oracle oracle(tolerances, grid.values);
+    for (std::size_t a = 0; a < grid.boxes.size(); ++a)
     {
-        for (const Interval b : boxes)
+        for (std::size_t b = 0; b < grid.boxes.size(); ++b)
         {
-            testing::AssertionResult held = sampled(tolerances, oracle, a, b);
+            testing::AssertionResult held = sampled(tolerances, grid, oracle, a, b);
             if (!held)
             {
                 return held;
