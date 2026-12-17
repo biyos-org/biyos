@@ -12,6 +12,7 @@
 #include "core/text/text.hpp"
 #include "core/timing/deadline.hpp"
 #include "core/timing/timer.hpp"
+#include "counting.hpp"
 #include "failure.hpp"
 #include "ipm/barrier/barrier.hpp"
 #include "ipm/barrier/monotone.hpp"
@@ -142,6 +143,7 @@ using biyos::test::below;
 using biyos::test::boxed;
 using biyos::test::circle;
 using biyos::test::concave;
+using biyos::test::Counting;
 using biyos::test::covered;
 using biyos::test::dependent;
 using biyos::test::duplicated;
@@ -755,19 +757,6 @@ class Measured final : public Refining
     }
 
     Watch &watch_;
-};
-
-class Counting final : public biyos::ipm::Exit
-{
-  public:
-    explicit Counting(Index after) : after_(after) {}
-
-    bool accepts(const Iterate &) override { return ++runs == after_; }
-
-    Index runs = 0;
-
-  private:
-    Index after_;
 };
 
 Factory<Barrier> recorded(Traces &traces)
