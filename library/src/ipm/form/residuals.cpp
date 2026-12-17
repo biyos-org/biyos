@@ -229,7 +229,8 @@ stopping::Record Recorder::record(const Values &values,
             .scales = {.gradient = linalg::infinity_norm(values.gradient),
                        .multipliers =
                            stopping::Multipliers{.rows = iterate.lambda, .bounds = iterate.w},
-                       .objective = values.objective},
+                       .objective = values.objective,
+                       .restoration = std::nullopt},
             .iteration = std::nullopt,
             .deadline = nullptr};
 }

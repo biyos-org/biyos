@@ -18,6 +18,17 @@ class Stationarity final : public StoppingTest
     Tolerances tolerances_;
 };
 
+class RestorationStationarity final : public StoppingTest
+{
+  public:
+    explicit RestorationStationarity(const Lookup &lookup);
+
+    Check check(const Record &record) const override;
+
+  private:
+    Tolerances tolerances_;
+};
+
 class GapStationarity final : public StoppingTest
 {
   public:

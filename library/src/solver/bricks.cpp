@@ -54,6 +54,11 @@ std::unique_ptr<StoppingTest> make_gap(const Lookup &lookup)
     return std::make_unique<stopping::Gap>(lookup);
 }
 
+std::unique_ptr<StoppingTest> make_restoration_stationarity(const Lookup &lookup)
+{
+    return std::make_unique<stopping::RestorationStationarity>(lookup);
+}
+
 std::unique_ptr<StoppingTest> make_iterations(const Lookup &lookup)
 {
     return std::make_unique<stopping::Iterations>(lookup);
@@ -72,6 +77,7 @@ void add_stopping(Registry &registry)
     registry.add<StoppingTest>("gap_stationarity", {}, make_gap_stationarity);
     registry.add<StoppingTest>("gap_complementarity", {}, make_gap_complementarity);
     registry.add<StoppingTest>("gap", {}, make_gap);
+    registry.add<StoppingTest>("restoration_stationarity", {}, make_restoration_stationarity);
     registry.add<StoppingTest>("iterations", {}, make_iterations);
     registry.add<StoppingTest>("deadline", {}, make_deadline);
 }
