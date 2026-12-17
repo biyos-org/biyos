@@ -117,10 +117,9 @@ Values values_of(Hessian &hessian, std::span<const Real> point)
     return out;
 }
 
-void expect_agree(Hessian &hessian, const Graph &graph, Offset root, std::span<const Real> point)
+void expect_agree(Hessian &hessian, const Rows &columns, std::span<const Real> point)
 {
     const Values out = values_of(hessian, point);
-    const Rows columns = reference(graph, root, point);
     const Tolerances tolerances = default_tolerances();
     const Lower &lower = hessian.pattern();
     for (std::size_t j = 0; j + 1 < lower.starts.size(); ++j)
@@ -205,22 +204,23 @@ TEST(ColoringTest, Routed)
 TEST(ColoringTest, Agree)
 {
     std::array<std::size_t, kShapes> found{};
-    for (const std::size_t lanes : kWidths)
+    for (const Index size : kSizes)
     {
-        for (const Index size : kSizes)
+        for (std::uint64_t seed = 0; seed < kPoints; ++seed)
         {
-            for (std::uint64_t seed = 0; seed < kPoints; ++seed)
+            Random random(seed);
+            Graph graph;
+            const std::array<Offset, kShapes> roots = roots_of(graph, size, random);
+            const Values point = point_of(random, size);
+            for (std::size_t r = 0; r < roots.size(); ++r)
             {
-                Random random(seed);
-                Graph graph;
-                const std::array<Offset, kShapes> roots = roots_of(graph, size, random);
-                const Values point = point_of(random, size);
-                for (std::size_t r = 0; r < roots.size(); ++r)
+                const Rows columns = reference(graph, roots[r], point);
+                for (const std::size_t lanes : kWidths)
                 {
                     SCOPED_TRACE(testing::Message()
                                  << lanes << " " << size << " " << seed << " " << r);
                     Hessian hessian = hessian_of(graph, std::span(&roots[r], 1), lanes);
-                    expect_agree(hessian, graph, roots[r], point);
+                    expect_agree(hessian, columns, point);
                     found[r] += hessian.colored(0) ? 1U : 0U;
                 }
             }
