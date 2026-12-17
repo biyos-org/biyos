@@ -17,6 +17,7 @@ namespace
 {
 
 using biyos::Env;
+using biyos::kEpsilon;
 using biyos::kInfinity;
 using biyos::Lookup;
 using biyos::Option;
@@ -32,6 +33,7 @@ using biyos::stopping::Stationarity;
 using biyos::stopping::Verdict;
 
 constexpr Real kNan = std::numeric_limits<Real>::quiet_NaN();
+constexpr Real kGradient = 1e3;
 
 class MeasureTest : public testing::Test
 {
@@ -55,11 +57,12 @@ class MeasureTest : public testing::Test
         return record;
     }
 
-    static Record restoring(Real value, Real scale)
+    static Record restoring(Real value, Real scale, Real gradient = 1.0)
     {
         Record record;
         record.stationarity = value;
         record.scales.restoration = scale;
+        record.scales.gradient = gradient;
         return record;
     }
 
@@ -190,6 +193,17 @@ TEST_F(MeasureTest, Restoration)
     EXPECT_EQ(restoration(restoring(0.0, kNan)).verdict, Verdict::Failed);
 }
 
+TEST_F(MeasureTest, RestorationFloor)
+{
+    const Real floor = kEpsilon * kGradient;
+    const Check check = restoration(restoring(floor, 0.0, kGradient));
+    EXPECT_EQ(check.verdict, Verdict::Passed);
+    EXPECT_EQ(check.scale, 0.0);
+    EXPECT_EQ(check.threshold, floor);
+    EXPECT_EQ(restoration(restoring(2.0 * floor, 0.0, kGradient)).verdict, Verdict::Failed);
+    EXPECT_EQ(restoration(restoring(0.0, 0.0, kInfinity)).threshold, 0.0);
+}
+
 TEST_F(MeasureTest, UnfilledRestoration)
 {
     Record record = restoring(0.0, 1.0);
@@ -197,6 +211,9 @@ TEST_F(MeasureTest, UnfilledRestoration)
     EXPECT_EQ(restoration(record).verdict, Verdict::Skipped);
     record = restoring(0.0, 1.0);
     record.scales.restoration.reset();
+    EXPECT_EQ(restoration(record).verdict, Verdict::Skipped);
+    record = restoring(0.0, 1.0);
+    record.scales.gradient.reset();
     EXPECT_EQ(restoration(record).verdict, Verdict::Skipped);
     EXPECT_EQ(restoration(record).kind, Kind::Convergence);
 }

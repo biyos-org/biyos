@@ -354,6 +354,14 @@ TEST(ToleranceTest, GapFloor)
     EXPECT_EQ(Tolerances::gap_floor(0.0), 0.0);
 }
 
+TEST(ToleranceTest, StationarityFloor)
+{
+    EXPECT_EQ(Tolerances::stationarity_floor(1.0), kEpsilon);
+    EXPECT_EQ(Tolerances::stationarity_floor(1e3), kEpsilon * 1e3);
+    EXPECT_EQ(Tolerances::stationarity_floor(kInfinity), 0.0);
+    EXPECT_EQ(Tolerances::stationarity_floor(kNan), 0.0);
+}
+
 TEST(ToleranceTest, BoundMove)
 {
     EXPECT_EQ(Tolerances::bound_move(0.0), 10.0 * kEpsilon);
