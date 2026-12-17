@@ -48,6 +48,14 @@ struct Scales
     std::optional<Real> restoration;
 };
 
+struct Ray
+{
+    Real residual;
+    Real support;
+    Real extent;
+    Real magnitude;
+};
+
 struct Record
 {
     std::optional<std::span<const Entry>> bounds;
@@ -56,6 +64,7 @@ struct Record
     std::optional<Real> complementarity;
     std::optional<Real> gap;
     Index pairs = 0;
+    std::optional<Ray> ray;
     Scales scales;
     std::optional<Index> iteration;
     const biyos::Deadline *deadline = nullptr;

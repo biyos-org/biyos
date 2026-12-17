@@ -17,6 +17,7 @@
 #include <array>
 #include <cmath>
 #include <cstddef>
+#include <numeric>
 #include <optional>
 #include <span>
 #include <vector>
@@ -56,6 +57,24 @@ void dual_s(const Form &form, const Iterate &iterate, std::span<Real> out)
 Bounds bounds_of(const Records &records) noexcept
 {
     return {.lower = records.box.lower, .upper = records.box.upper, .own = records.own};
+}
+
+Real extent_of(const Iterate &iterate) noexcept
+{
+    return linalg::one_norm(iterate.x) + linalg::one_norm(iterate.s);
+}
+
+Real coefficient_of(const Values &values, const Iterate &iterate) noexcept
+{
+    const Real unit = iterate.w.empty() ? 0.0 : 1.0;
+    return (std::max)(linalg::infinity_norm(values.jacobian), unit);
+}
+
+Real magnitude_of(Real coefficient, const Iterate &iterate) noexcept
+{
+    const std::array<Real, 2> multipliers{linalg::infinity_norm(iterate.lambda),
+                                          linalg::infinity_norm(iterate.w)};
+    return coefficient * linalg::infinity_norm(multipliers);
 }
 
 Real weight_of(Real lower, Real upper, Band own, const Tolerances &tolerances) noexcept
@@ -194,11 +213,37 @@ void measure(const Form &form,
 }
 
 Recorder::Recorder(const Form &form, const Blocks &blocks)
-    : form_(form), blocks_(blocks), x_(form.original().variables.own.size()),
-      u_(to_size(blocks.size())), gaps_(to_size(blocks.size())),
+    : form_(form), blocks_(blocks), linear_(form.linear()),
+      x_(form.original().variables.own.size()), u_(to_size(blocks.size())),
+      gaps_(to_size(blocks.size())), ray_residual_(to_size(form.counts().variables)),
       bounds_(entries_of(bounds_of(form.original().variables))),
       rows_(entries_of(bounds_of(form.original().rows)))
 {
+}
+
+stopping::Ray Recorder::ray_of(const Values &values,
+                               const Iterate &iterate,
+                               const Residuals &residuals) noexcept
+{
+    if (!coefficient_)
+    {
+        coefficient_ = coefficient_of(values, iterate);
+    }
+    for (std::size_t j = 0; j < ray_residual_.size(); ++j)
+    {
+        ray_residual_[j] = residuals.dual.x[j] - values.gradient[j];
+    }
+    const std::array<Real, 2> residual{linalg::infinity_norm(ray_residual_),
+                                       linalg::infinity_norm(residuals.dual.s)};
+    const Real weighted = std::inner_product(iterate.lambda.begin(),
+                                             iterate.lambda.end(),
+                                             residuals.primal.begin(),
+                                             0.0);
+    const Real products = std::accumulate(gaps_.begin(), gaps_.end(), 0.0);
+    return {.residual = linalg::infinity_norm(residual),
+            .support = -weighted - products,
+            .extent = extent_of(iterate),
+            .magnitude = magnitude_of(*coefficient_, iterate)};
 }
 
 stopping::Record Recorder::record(const Values &values,
@@ -226,6 +271,7 @@ stopping::Record Recorder::record(const Values &values,
             .complementarity = linalg::infinity_norm(gaps_),
             .gap = linalg::one_norm(gaps_),
             .pairs = blocks_.size(),
+            .ray = linear_ ? std::optional(ray_of(values, iterate, residuals)) : std::nullopt,
             .scales = {.gradient = linalg::infinity_norm(values.gradient),
                        .multipliers =
                            stopping::Multipliers{.rows = iterate.lambda, .bounds = iterate.w},
