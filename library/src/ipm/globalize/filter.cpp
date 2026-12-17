@@ -41,6 +41,11 @@ Noisy phi_of(const Measures &measures, Real mu) noexcept
     return {.value = measures.objective + mu * measures.barrier, .noise = measures.noise.phi};
 }
 
+Noisy objective_of(const Measures &measures) noexcept
+{
+    return {.value = measures.objective, .noise = measures.noise.phi};
+}
+
 Noisy shifted(Noisy reference, Real by) noexcept
 {
     return {.value = reference.value + by, .noise = reference.noise};
@@ -62,6 +67,11 @@ bool lowered(Noisy value, Noisy target, Noisy other, Noisy before) noexcept
            (!Tolerances::exceeds(value, target) && !Tolerances::exceeds(other, before));
 }
 
+Real phi_margin(Real theta, Real scale) noexcept
+{
+    return kPhiMargin * scale * theta;
+}
+
 bool switching(Real theta, Real slope, Real alpha) noexcept
 {
     return slope < 0.0 &&
@@ -78,18 +88,31 @@ Noisy target_of(const Measures &now) noexcept
     return {.value = (1.0 - kThetaMargin) * now.theta, .noise = now.noise.theta};
 }
 
-bool decreased(const Measures &next, Noisy phi, const Measures &now, Noisy reference) noexcept
+bool decreased(const Measures &next,
+               Noisy phi,
+               const Measures &now,
+               Noisy reference,
+               Real scale) noexcept
 {
     const Noisy theta = theta_of(next);
     const Noisy before = theta_of(now);
-    const Noisy level = shifted(reference, -kPhiMargin * now.theta);
+    const Noisy level = shifted(reference, -phi_margin(now.theta, scale));
     return lowered(theta, target_of(now), phi, reference) || lowered(phi, level, theta, before);
 }
 
-bool improved(const Measures &next, Noisy phi, const Measures &now, Noisy reference) noexcept
+bool improved(const Measures &next,
+              Noisy phi,
+              const Measures &now,
+              Noisy reference,
+              Real scale) noexcept
 {
     return !Tolerances::exceeds(theta_of(next), target_of(now)) ||
-           decreased(next, phi, now, reference);
+           decreased(next, phi, now, reference, scale);
+}
+
+bool paid(Noisy phi, Noisy reference, Real charge) noexcept
+{
+    return Tolerances::exceeds(shifted(reference, -charge), phi);
 }
 
 bool unchanged(const Measures &next, Noisy phi, const Measures &now, Noisy reference) noexcept
@@ -97,21 +120,38 @@ bool unchanged(const Measures &next, Noisy phi, const Measures &now, Noisy refer
     return same(theta_of(next), theta_of(now)) && same(phi, reference);
 }
 
+bool raised(const Measures &next, const Measures &now) noexcept
+{
+    return Tolerances::exceeds(theta_of(next), theta_of(now));
+}
+
 bool contracted(Real theta, Real previous) noexcept
 {
     return theta <= kContraction * previous;
 }
 
-bool outside(const Measures &next, Noisy phi, const Measures &corner, Real mu) noexcept
+bool outside(const Measures &next, Noisy phi, const Measures &corner, Real mu, Real scale) noexcept
 {
-    return decreased(next, phi, corner, phi_of(corner, mu));
+    return decreased(next, phi, corner, phi_of(corner, mu), scale);
 }
 
-bool dominates(const Measures &a, const Measures &b) noexcept
+bool first_order(Real theta, Real next, Real alpha) noexcept
 {
-    return a.theta <= b.theta &&
-           a.objective - kPhiMargin * a.theta <= b.objective - kPhiMargin * b.theta &&
-           a.barrier <= b.barrier;
+    return next - theta <= alpha * theta;
+}
+
+Accepted accepted_at(Real alpha, Lengths lengths, Index trials, Acceptance kind) noexcept
+{
+    return Accepted{.lengths = {.primal = alpha, .dual = lengths.dual},
+                    .trials = trials,
+                    .kind = kind};
+}
+
+bool dominates(const Measures &a, const Measures &b, Real scale) noexcept
+{
+    const Real first = a.objective - phi_margin(a.theta, scale);
+    const Real second = b.objective - phi_margin(b.theta, scale);
+    return a.theta <= b.theta && first <= second && a.barrier <= b.barrier;
 }
 
 }
@@ -124,6 +164,7 @@ std::span<const Measures> Filter::corners() const noexcept
 void Filter::do_prepare(const Setup &setup)
 {
     unit_ = setup.unit;
+    scale_ = setup.scale;
     corrections_ = setup.corrections;
     corners_.clear();
     corners_.reserve((std::min)(to_size(setup.iterations) + 1, kCorners));
@@ -142,7 +183,8 @@ std::optional<Accepted> Filter::do_accept(Trial &trial, Lengths lengths, Real mu
     const Reference now{.measures = current,
                         .phi = phi_of(current, mu),
                         .slope = slope.objective + mu * slope.barrier,
-                        .length = lengths.primal};
+                        .length = lengths.primal,
+                        .price = (std::max)(kPhiMargin * scale_, trial.price())};
     start(current);
     const Real rounding = trial.unmoved();
     const Real least = (std::max)(Tolerances::step_floor(shortest(now), lengths.primal), rounding);
@@ -151,13 +193,13 @@ std::optional<Accepted> Filter::do_accept(Trial &trial, Lengths lengths, Real mu
     {
         const Measures next = trial.at(alpha);
         const Noisy phi = phi_of(next, mu);
-        if (const std::optional<Acceptance> kind = judge(now, next, phi, alpha, mu))
+        const bool full = trials == 1;
+        const Pricing pricing = full ? Pricing::Full : Pricing::Cut;
+        if (const std::optional<Acceptance> kind = judge(now, next, phi, alpha, mu, pricing))
         {
-            return Accepted{.lengths = {.primal = alpha, .dual = lengths.dual},
-                            .trials = trials,
-                            .kind = *kind};
+            return accepted_at(alpha, lengths, trials, *kind);
         }
-        if (corrections_ && trials == 1 && std::isfinite(next.objective) &&
+        if (corrections_ && full && std::isfinite(next.objective) &&
             next.theta >= now.measures.theta)
         {
             const Series series = second_order(trial, now, alpha, mu);
@@ -165,6 +207,14 @@ std::optional<Accepted> Filter::do_accept(Trial &trial, Lengths lengths, Real mu
             if (series.taken)
             {
                 return adopt(now, *series.taken, trials, mu);
+            }
+        }
+        if (full && next.theta <= theta_min_)
+        {
+            if (const std::optional<Acceptance> kind =
+                    judge(now, next, phi, alpha, mu, Pricing::Off))
+            {
+                return accepted_at(alpha, lengths, trials, *kind);
             }
         }
         alpha *= kBacktrack;
@@ -201,15 +251,11 @@ void Filter::start(const Measures &first) noexcept
 Real Filter::shortest(const Reference &now) const noexcept
 {
     const Real theta = now.measures.theta;
-    if (now.slope >= 0.0)
+    if (now.slope >= 0.0 || theta > theta_min_)
     {
         return kSafety * kThetaMargin;
     }
-    const Real margin = (std::min)(kThetaMargin, kPhiMargin * theta / -now.slope);
-    if (theta > theta_min_)
-    {
-        return kSafety * margin;
-    }
+    const Real margin = (std::min)(kThetaMargin, phi_margin(theta, scale_) / -now.slope);
     const Real switched = kSwitch * std::pow(theta, kThetaPower) / std::pow(-now.slope, kPhiPower);
     return kSafety * (std::min)(margin, switched);
 }
@@ -225,13 +271,14 @@ std::optional<Acceptance> Filter::judge(const Reference &now,
                                         const Measures &next,
                                         Noisy phi,
                                         Real alpha,
-                                        Real mu)
+                                        Real mu,
+                                        Pricing pricing)
 {
     if (!admitted(next, phi, mu))
     {
         return std::nullopt;
     }
-    if (sufficient(now, next, phi, alpha))
+    if (sufficient(now, next, phi, alpha, pricing))
     {
         return take(now, next, phi, alpha);
     }
@@ -245,13 +292,63 @@ std::optional<Acceptance> Filter::judge(const Reference &now,
 bool Filter::sufficient(const Reference &now,
                         const Measures &next,
                         Noisy phi,
-                        Real alpha) const noexcept
+                        Real alpha,
+                        Pricing pricing) const noexcept
 {
-    if (now.measures.theta <= theta_min_ && switching(now.measures.theta, now.slope, alpha))
+    const Real theta = now.measures.theta;
+    if (theta <= theta_min_ && switching(theta, now.slope, alpha))
     {
         return armijo(phi, now.phi, now.slope, alpha);
     }
-    return improved(next, phi, now.measures, now.phi);
+    if (charged(now, next, alpha, pricing))
+    {
+        const Real charge = phi_margin(theta, scale_) + cost(now, next);
+        return paid(phi, now.phi, charge);
+    }
+    return covered(now, next, alpha, pricing) && improved(next, phi, now.measures, now.phi, scale_);
+}
+
+bool Filter::covered(const Reference &now,
+                     const Measures &next,
+                     Real alpha,
+                     Pricing pricing) const noexcept
+{
+    const Real theta = now.measures.theta;
+    if (theta <= theta_min_ || !raised(next, now.measures))
+    {
+        return true;
+    }
+    const Real charge = priced(theta, next.theta, alpha, pricing) ? cost(now, next) : 0.0;
+    return paid(objective_of(next), objective_of(now.measures), charge);
+}
+
+Real Filter::cost(const Reference &now, const Measures &next) noexcept
+{
+    return now.price * (next.theta - now.measures.theta);
+}
+
+bool Filter::charged(const Reference &now,
+                     const Measures &next,
+                     Real alpha,
+                     Pricing pricing) const noexcept
+{
+    const Real theta = now.measures.theta;
+    return theta <= theta_min_ && !switching(theta, now.slope, alpha) &&
+           raised(next, now.measures) && priced(theta, next.theta, alpha, pricing);
+}
+
+bool Filter::priced(Real theta, Real next, Real alpha, Pricing pricing) noexcept
+{
+    switch (pricing)
+    {
+    case Pricing::Full:
+        return true;
+    case Pricing::Cut:
+        return first_order(theta, next, alpha);
+    case Pricing::Off:
+        return false;
+    }
+    return true;
 }
 
 Filter::Series Filter::second_order(Trial &trial, const Reference &now, Real alpha, Real mu) const
@@ -266,7 +363,7 @@ Filter::Series Filter::second_order(Trial &trial, const Reference &now, Real alp
         {
             return {.taken = std::nullopt, .count = count};
         }
-        if (sufficient(now, point.measures, phi, alpha))
+        if (sufficient(now, point.measures, phi, alpha, Pricing::Full))
         {
             return {.taken = point, .count = count};
         }
@@ -294,12 +391,12 @@ Acceptance Filter::take(const Reference &now, const Measures &next, Noisy phi, R
     const Acceptance kind = kind_of(now, phi, alpha);
     if (kind == Acceptance::Feasibility)
     {
-        insert(decreased(next, phi, now.measures, now.phi) ? now.measures : next);
+        insert(decreased(next, phi, now.measures, now.phi, scale_) ? now.measures : next);
     }
     return kind;
 }
 
-Acceptance Filter::kind_of(const Reference &now, Noisy phi, Real alpha) noexcept
+Acceptance Filter::kind_of(const Reference &now, Noisy phi, Real alpha) const noexcept
 {
     if (switching(now.measures.theta, now.slope, alpha) && armijo(phi, now.phi, now.slope, alpha))
     {
@@ -310,14 +407,15 @@ Acceptance Filter::kind_of(const Reference &now, Noisy phi, Real alpha) noexcept
 
 bool Filter::admitted(const Measures &next, Noisy phi, Real mu) const noexcept
 {
-    const auto clear = [&](const Measures &corner) { return outside(next, phi, corner, mu); };
+    const auto clear = [&](const Measures &corner)
+    { return outside(next, phi, corner, mu, scale_); };
     return std::isfinite(phi.value) && next.theta < theta_max_ &&
            std::ranges::all_of(corners_, clear);
 }
 
 void Filter::insert(const Measures &corner)
 {
-    std::erase_if(corners_, [&](const Measures &held) { return dominates(corner, held); });
+    std::erase_if(corners_, [&](const Measures &held) { return dominates(corner, held, scale_); });
     corners_.push_back(corner);
 }
 
