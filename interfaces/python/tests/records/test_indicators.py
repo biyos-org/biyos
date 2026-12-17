@@ -105,7 +105,7 @@ def test_defaults(model):
     assert found[4] == [biyos.inf] * 3
 
 
-def test_shared(model):
+def test_reused(model):
     model.addcon([1], [0.0], [2.0])
     model.addind([0, 2], [1, 1], [1, 1], [3.0, -1.0], [3.0, 1.0])
     assert indexed(model.getcon()) == ([1], [0.0], [2.0])
