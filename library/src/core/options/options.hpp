@@ -77,6 +77,8 @@ enum class Option
     BarrierSafeguard = BIYOS_OPT_IPMBARGUARD,
     IpmRestore = BIYOS_OPT_IPMRESTORE,
     KktDense = BIYOS_OPT_IPMKKTDENSE,
+    PresolveFixed = BIYOS_OPT_PREFIXED,
+    PresolveEmpty = BIYOS_OPT_PREEMPTY,
 };
 
 enum class OptionKind

@@ -1,0 +1,335 @@
+#include "core/bricks/registry.hpp"
+#include "core/env/env.hpp"
+#include "core/numbers.hpp"
+#include "core/numeric/identical.hpp"
+#include "core/options/lookup.hpp"
+#include "core/options/options.hpp"
+#include "core/text/name.hpp"
+#include "core/timing/timer.hpp"
+#include "lines.hpp"
+#include "model/model.hpp"
+#include "presolve/duals.hpp"
+#include "presolve/engine.hpp"
+#include "presolve/reduce/reduce.hpp"
+#include "presolve/reduction.hpp"
+#include "presolve/rows.hpp"
+#include "solver/bricks.hpp"
+
+#include <gtest/gtest.h>
+
+#include <array>
+#include <cstdint>
+#include <memory>
+#include <span>
+#include <string_view>
+#include <vector>
+
+namespace
+{
+
+using biyos::Env;
+using biyos::Family;
+using biyos::identical;
+using biyos::Index;
+using biyos::Lookup;
+using biyos::Model;
+using biyos::Option;
+using biyos::Real;
+using biyos::Timing;
+using biyos::TimingTree;
+using biyos::presolve::Engine;
+using biyos::presolve::Multipliers;
+using biyos::presolve::Pass;
+using biyos::presolve::Presolver;
+using biyos::presolve::Queue;
+using biyos::presolve::Reduction;
+using biyos::presolve::Rows;
+using biyos::presolve::Stage;
+using biyos::presolve::Step;
+using biyos::test::column;
+using biyos::test::Line;
+using biyos::test::model_of;
+
+Model fixed_row(Real right)
+{
+    const std::array columns{column(1.0, 1.0), column(2.0, 2.0)};
+    const std::array lines{
+        Line{.constant = 0.0,
+             .terms = {{.variable = 0, .coefficient = 1.0}, {.variable = 1, .coefficient = 1.0}},
+             .lower = right,
+             .upper = right}};
+    return model_of(columns, lines);
+}
+
+Model crossed_rows()
+{
+    const std::array columns{column(1.0, 1.0), column(2.0, 2.0)};
+    const std::array lines{
+        Line{.constant = 0.0,
+             .terms = {{.variable = 1, .coefficient = 1.0}},
+             .lower = 2.0,
+             .upper = 2.0},
+        Line{.constant = 0.0,
+             .terms = {{.variable = 0, .coefficient = 1.0}},
+             .lower = 1.0,
+             .upper = 1.0},
+    };
+    return model_of(columns, lines);
+}
+
+class Recorder : public Presolver
+{
+  public:
+    explicit Recorder(std::vector<Index> &log) : log_(log) {}
+
+  private:
+    void do_reduce(const Queue &queue, Reduction &reduction, Queue &) override
+    {
+        for (const Index j : queue.columns)
+        {
+            reduction.steps.push_back({.column = j});
+        }
+    }
+
+    void do_undo(const Rows &, const Step &step, const Multipliers &) const noexcept override
+    {
+        log_.push_back(step.column);
+    }
+
+    void do_forward(const Rows &, const Step &step, const Multipliers &) const noexcept override
+    {
+        log_.push_back(step.column);
+    }
+
+    std::vector<Index> &log_;
+};
+
+struct RecorderFactory
+{
+    std::vector<Index> &log;
+
+    std::unique_ptr<Presolver> operator()(const Lookup &) const
+    {
+        return std::make_unique<Recorder>(log);
+    }
+};
+
+const std::array kRecorded{
+    Stage{.brick = "recorder", .option = Option::PresolveFixed, .pass = Pass::Closure},
+};
+
+const std::array kReversed{
+    Stage{.brick = "empty", .option = Option::PresolveEmpty, .pass = Pass::Closure},
+    Stage{.brick = "fixed", .option = Option::PresolveFixed, .pass = Pass::Closure},
+};
+
+const std::array kBothPasses{
+    Stage{.brick = "fixed", .option = Option::PresolveFixed, .pass = Pass::Closure},
+    Stage{.brick = "empty", .option = Option::PresolveEmpty, .pass = Pass::Closure},
+    Stage{.brick = "empty", .option = Option::PresolveEmpty, .pass = Pass::Final},
+};
+
+const std::array kTwoFinals{
+    Stage{.brick = "fixed", .option = Option::PresolveFixed, .pass = Pass::Closure},
+    Stage{.brick = "empty", .option = Option::PresolveEmpty, .pass = Pass::Final},
+    Stage{.brick = "empty", .option = Option::PresolveEmpty, .pass = Pass::Final},
+};
+
+const std::array kFinal{
+    Stage{.brick = "empty", .option = Option::PresolveEmpty, .pass = Pass::Final},
+    Stage{.brick = "fixed", .option = Option::PresolveFixed, .pass = Pass::Closure},
+};
+
+std::int64_t batches(const TimingTree &tree, std::string_view name)
+{
+    std::int64_t total = 0;
+    for (const TimingTree::Node &node : tree.nodes())
+    {
+        if (node.name == name)
+        {
+            total += node.count;
+        }
+    }
+    return total;
+}
+
+class EngineTest : public testing::Test
+{
+  protected:
+    EngineTest() { biyos::solver::add_bricks(env_.registry(), env_.pool()); }
+
+    Engine made() { return Engine(env_.registry(), Lookup(env_.options())); }
+
+    Engine made(std::span<const Stage> stages)
+    {
+        return Engine(env_.registry(), Lookup(env_.options()), stages);
+    }
+
+    void switch_off(Option option) { env_.options().set_bool(option, false); }
+
+    Reduction reduced(Engine &engine, const Model &model)
+    {
+        return engine.reduce(model, Timing{env_.stream(), tree_});
+    }
+
+    Env env_;
+    TimingTree tree_;
+    std::vector<Index> log_;
+};
+
+}
+
+TEST_F(EngineTest, EmptiedByFixing)
+{
+    Engine engine = made();
+    const Reduction reduction = reduced(engine, fixed_row(3.0));
+    EXPECT_FALSE(reduction.conflict.has_value());
+    EXPECT_TRUE(reduction.rows.column(0).booked);
+    EXPECT_TRUE(reduction.rows.column(1).booked);
+    EXPECT_FALSE(reduction.rows.row(0).kept);
+    ASSERT_EQ(reduction.steps.size(), 3U);
+    EXPECT_EQ(reduction.steps[0].slot, 0U);
+    EXPECT_EQ(reduction.steps[1].slot, 0U);
+    EXPECT_EQ(reduction.steps[2].slot, 1U);
+    EXPECT_EQ(reduction.steps[2].row, 0);
+}
+
+TEST_F(EngineTest, Timed)
+{
+    Engine engine = made();
+    reduced(engine, fixed_row(3.0));
+    EXPECT_GT(batches(tree_, "fixed"), 0);
+    EXPECT_GT(batches(tree_, "empty"), 0);
+}
+
+TEST_F(EngineTest, Conflict)
+{
+    Engine engine = made();
+    const Reduction reduction = reduced(engine, fixed_row(4.0));
+    ASSERT_TRUE(reduction.conflict.has_value());
+    EXPECT_EQ(reduction.conflict->family, Family::Constraint);
+    EXPECT_EQ(reduction.conflict->index, 0);
+    EXPECT_TRUE(reduction.rows.row(0).kept);
+}
+
+TEST_F(EngineTest, EmptyOff)
+{
+    switch_off(Option::PresolveEmpty);
+    Engine engine = made();
+    const Reduction reduction = reduced(engine, fixed_row(4.0));
+    EXPECT_FALSE(reduction.conflict.has_value());
+    EXPECT_TRUE(reduction.rows.row(0).kept);
+    EXPECT_EQ(reduction.steps.size(), 2U);
+    EXPECT_EQ(batches(tree_, "empty"), 0);
+}
+
+TEST_F(EngineTest, FixedOff)
+{
+    switch_off(Option::PresolveFixed);
+    Engine engine = made();
+    const Reduction reduction = reduced(engine, fixed_row(3.0));
+    EXPECT_TRUE(reduction.steps.empty());
+    EXPECT_FALSE(reduction.rows.column(0).booked);
+    EXPECT_EQ(batches(tree_, "fixed"), 0);
+}
+
+TEST_F(EngineTest, PresolveOff)
+{
+    switch_off(Option::Presolve);
+    Engine engine = made();
+    const Reduction reduction = reduced(engine, fixed_row(4.0));
+    EXPECT_TRUE(reduction.steps.empty());
+    EXPECT_FALSE(reduction.conflict.has_value());
+    EXPECT_TRUE(tree_.nodes().empty());
+}
+
+TEST_F(EngineTest, FinalPass)
+{
+    Engine engine = made(kFinal);
+    const Reduction reduction = reduced(engine, fixed_row(3.0));
+    EXPECT_FALSE(reduction.rows.row(0).kept);
+    ASSERT_EQ(reduction.steps.size(), 3U);
+    EXPECT_EQ(reduction.steps[0].slot, 1U);
+    EXPECT_EQ(reduction.steps[1].slot, 1U);
+    EXPECT_EQ(reduction.steps[2].slot, 0U);
+}
+
+TEST_F(EngineTest, FinalConflict)
+{
+    Engine engine = made(kFinal);
+    const Reduction reduction = reduced(engine, fixed_row(4.0));
+    ASSERT_TRUE(reduction.conflict.has_value());
+    EXPECT_EQ(reduction.conflict->index, 0);
+}
+
+TEST_F(EngineTest, Requeued)
+{
+    Engine engine = made(kReversed);
+    const Reduction reduction = reduced(engine, crossed_rows());
+    EXPECT_FALSE(reduction.conflict.has_value());
+    ASSERT_EQ(reduction.steps.size(), 4U);
+    EXPECT_EQ(reduction.steps[2].slot, 0U);
+    EXPECT_EQ(reduction.steps[2].row, 0);
+    EXPECT_EQ(reduction.steps[3].slot, 0U);
+    EXPECT_EQ(reduction.steps[3].row, 1);
+}
+
+TEST_F(EngineTest, ClosureStops)
+{
+    Engine engine = made(kBothPasses);
+    const Reduction reduction = reduced(engine, fixed_row(4.0));
+    ASSERT_TRUE(reduction.conflict.has_value());
+    EXPECT_EQ(batches(tree_, "fixed"), 1);
+    EXPECT_EQ(batches(tree_, "empty"), 1);
+}
+
+TEST_F(EngineTest, FinalStops)
+{
+    Engine engine = made(kTwoFinals);
+    const Reduction reduction = reduced(engine, fixed_row(4.0));
+    ASSERT_TRUE(reduction.conflict.has_value());
+    EXPECT_EQ(batches(tree_, "empty"), 1);
+}
+
+TEST_F(EngineTest, StepOrder)
+{
+    env_.registry().add<Presolver>("recorder", {}, RecorderFactory{log_});
+    Engine engine = made(kRecorded);
+    const Reduction reduction = reduced(engine, fixed_row(3.0));
+    std::array<Real, 1> lambda{0.0};
+    std::array<Real, 2> z{0.0, 0.0};
+    engine.undo(reduction, Multipliers{.rows = lambda, .bounds = z});
+    engine.forward(reduction, Multipliers{.rows = lambda, .bounds = z});
+    EXPECT_EQ(log_, (std::vector<Index>{1, 0, 0, 1}));
+}
+
+TEST_F(EngineTest, Postsolve)
+{
+    Engine engine = made();
+    const Reduction reduction = reduced(engine, fixed_row(3.0));
+    std::array<Real, 1> lambda{2.0};
+    std::array<Real, 2> z{0.5, -0.5};
+    engine.undo(reduction, Multipliers{.rows = lambda, .bounds = z});
+    EXPECT_TRUE(identical(lambda[0], 0.0));
+    EXPECT_TRUE(identical(z[0], 2.5));
+    EXPECT_TRUE(identical(z[1], 1.5));
+    lambda[0] = -1.0;
+    engine.forward(reduction, Multipliers{.rows = lambda, .bounds = z});
+    EXPECT_TRUE(identical(lambda[0], 0.0));
+    EXPECT_TRUE(identical(z[0], 1.5));
+    EXPECT_TRUE(identical(z[1], 0.5));
+}
+
+TEST_F(EngineTest, PostsolveOff)
+{
+    switch_off(Option::Presolve);
+    Engine engine = made();
+    const Reduction reduction = reduced(engine, fixed_row(3.0));
+    std::array<Real, 1> lambda{2.0};
+    std::array<Real, 2> z{0.5, -0.5};
+    engine.forward(reduction, Multipliers{.rows = lambda, .bounds = z});
+    engine.undo(reduction, Multipliers{.rows = lambda, .bounds = z});
+    EXPECT_TRUE(identical(lambda[0], 2.0));
+    EXPECT_TRUE(identical(z[0], 0.5));
+    EXPECT_TRUE(identical(z[1], -0.5));
+}

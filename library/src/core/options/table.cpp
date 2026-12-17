@@ -490,10 +490,27 @@ constexpr std::array kTable{
                "the Jacobian.",
         .versions = {.since = {0, 1, 0}},
     },
+    OptionSpec{
+        .id = Option::PresolveFixed,
+        .name = "pre_fixed",
+        .scope = Scope::Model,
+        .rule = BoolRule{.default_value = true},
+        .doc = "Let presolve remove a variable whose bounds are equal.",
+        .versions = {.since = {0, 1, 0}},
+    },
+    OptionSpec{
+        .id = Option::PresolveEmpty,
+        .name = "pre_empty",
+        .scope = Scope::Model,
+        .rule = BoolRule{.default_value = true},
+        .doc = "Let presolve remove a linear constraint with no variable left, after checking its "
+               "constant against its bounds.",
+        .versions = {.since = {0, 1, 0}},
+    },
 };
 
 static_assert(well_formed(kTable, kProject));
-static_assert(kTable.size() == static_cast<std::size_t>(Option::KktDense));
+static_assert(kTable.size() == static_cast<std::size_t>(Option::PresolveEmpty));
 
 }
 

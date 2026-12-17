@@ -1,0 +1,119 @@
+#include "presolve/derive.hpp"
+
+#include "core/numbers.hpp"
+#include "core/numeric/limits.hpp"
+#include "core/numeric/tolerances.hpp"
+#include "presolve/rows.hpp"
+
+#include <algorithm>
+#include <cmath>
+#include <optional>
+#include <span>
+
+namespace biyos::presolve
+{
+
+namespace
+{
+
+Real value_of(const Column &column) noexcept
+{
+    return column.bounds.lower;
+}
+
+bool beyond(Side side, Noisy derived, Noisy bound) noexcept
+{
+    switch (side)
+    {
+    case Side::Lower:
+        return Tolerances::exceeds(derived, bound);
+    case Side::Upper:
+        return Tolerances::exceeds(bound, derived);
+    }
+    return false;
+}
+
+}
+
+Noisy constant_of(const Rows &rows, Index row) noexcept
+{
+    const Real constant = rows.row(row).constant;
+    Real value = constant;
+    Real size = std::abs(constant);
+    Real summands = 1.0;
+    for (const Entry &entry : rows.row_entries(row))
+    {
+        const Column &column = rows.column(entry.index);
+        if (column.booked)
+        {
+            const Real term = entry.coefficient * value_of(column);
+            value += term;
+            size += std::abs(term);
+            summands += 1.0;
+        }
+    }
+    return {.value = value, .noise = summands * kEpsilon * size};
+}
+
+Real chained_of(const Rows &rows, Index row, const Tolerances &tolerances) noexcept
+{
+    Real chained = 0.0;
+    for (const Entry &entry : rows.row_entries(row))
+    {
+        const Column &column = rows.column(entry.index);
+        if (column.booked)
+        {
+            const Real allowance = tolerances.allowance(value_of(column), column.bounds.band);
+            chained += std::abs(entry.coefficient) * allowance;
+        }
+    }
+    return chained;
+}
+
+Reach reach_of(Real allowance, Real chained, Real rounding, Real scale) noexcept
+{
+    const Real own = (allowance + rounding) / scale;
+    return {.full = own + chained / scale, .own = own};
+}
+
+Noisy given_of(Real bound, Band own, const Tolerances &tolerances) noexcept
+{
+    return {.value = bound, .noise = tolerances.allowance(bound, own)};
+}
+
+bool tighter(Side side, Noisy derived, Real bound) noexcept
+{
+    return beyond(side, derived, {.value = bound, .noise = 0.0});
+}
+
+Band band_of(std::span<const Source> sources, Real rounding, const Tolerances &tolerances) noexcept
+{
+    Real tightest = kInfinity;
+    for (const Source &source : sources)
+    {
+        if (std::isfinite(source.bound))
+        {
+            const Real allowance = tolerances.allowance(source.bound, source.own);
+            tightest = (std::min)(tightest, allowance / source.scale);
+        }
+    }
+    return {.absolute = (std::max)(rounding, tightest), .relative = 0.0};
+}
+
+std::optional<Real> meet(Derived derived, Noisy opposite) noexcept
+{
+    const Noisy side{.value = derived.value, .noise = derived.reach.full};
+    if (Tolerances::exceeds(side, opposite) || Tolerances::exceeds(opposite, side))
+    {
+        return std::nullopt;
+    }
+    const Real own = derived.reach.own;
+    return std::clamp(opposite.value, derived.value - own, derived.value + own);
+}
+
+bool conflicts(Side side, Noisy derived, Noisy opposite) noexcept
+{
+    return beyond(side, derived, opposite);
+}
+
+}

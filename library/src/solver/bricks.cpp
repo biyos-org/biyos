@@ -12,6 +12,7 @@
 #include "core/stopping/stopping.hpp"
 #include "ipm/bricks.hpp"
 #include "linalg/bricks.hpp"
+#include "presolve/bricks.hpp"
 
 #include <memory>
 
@@ -81,6 +82,7 @@ void add_bricks(Registry &registry, Pool &pool)
 {
     linalg::add_bricks(registry, pool);
     ipm::add_bricks(registry);
+    presolve::add_bricks(registry);
     add_stopping(registry);
 }
 
