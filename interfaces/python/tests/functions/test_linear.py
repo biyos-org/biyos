@@ -219,9 +219,9 @@ def test_gone(model, monkeypatch):
         (stale, partial(model.getclinterm, [variable])),
         (stale, partial(model.getnclinterm, [variable])),
     ]
-    for message, call in cases:
+    for message, action in cases:
         with pytest.raises(ValueError, match=message):
-            call()
+            action()
     assert seen == []
     assert terms(model) == before
 
@@ -358,15 +358,15 @@ def test_locked(env, model):
 def test_closed(env):
     model = biyos.Model(env)
     model.close()
-    calls = (
+    actions = (
         partial(model.addlinterm, [], [], []),
         model.getclinterm,
         model.getrlinterm,
         model.getnclinterm,
     )
-    for call in calls:
+    for action in actions:
         with pytest.raises(ValueError, match="the model is closed"):
-            call()
+            action()
 
 
 def test_copy(model):

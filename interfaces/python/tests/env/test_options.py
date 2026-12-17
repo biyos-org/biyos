@@ -848,9 +848,9 @@ def test_model_locked(env, model):
     def change(event):
         changes = [partial(model.setopt, "seed", 3)]
         changes.append(partial(model.delopt, "seed"))
-        for call in changes:
+        for action in changes:
             try:
-                call()
+                action()
             except biyos.Error as error:
                 seen.append(str(error))
         seen.append(model.getopt("seed"))
@@ -868,10 +868,10 @@ def test_model_closed(closing):
     env = biyos.Env()
     model = biyos.Model(env)
     {"model": model, "env": env}[closing].close()
-    calls = [partial(model.setopt, "seed", 1), partial(model.getopt, "seed")]
-    calls.append(partial(model.delopt, "seed"))
-    calls.append(partial(model.getoptsrc, "seed"))
-    for call in calls:
+    actions = [partial(model.setopt, "seed", 1), partial(model.getopt, "seed")]
+    actions.append(partial(model.delopt, "seed"))
+    actions.append(partial(model.getoptsrc, "seed"))
+    for action in actions:
         with pytest.raises(ValueError, match="the model is closed"):
-            call()
+            action()
     env.close()

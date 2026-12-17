@@ -17,7 +17,7 @@ class Held:
     def _start(self, env: Env) -> None:
         self._env = env
         self._handle = c_void_p()
-        self._calls = 0
+        self._depth = 0
         self._closing = False
 
     def _handles(self) -> Handles:
@@ -26,12 +26,12 @@ class Held:
     def _kept(self) -> object:
         return None
 
-    def _make(self, call: Callable[..., None], *arguments: object) -> None:
+    def _make(self, function: Callable[..., None], *arguments: object) -> None:
         handles = self._handles()
         handle = self._handle
         handles.add(handle)
         try:
-            call(*arguments, byref(handle))
+            function(*arguments, byref(handle))
         finally:
             if handle.value is None:
                 handles.take(handle)
@@ -48,7 +48,7 @@ class Held:
     def _release(self) -> bool:
         if not self._open():
             return False
-        if self._calls > 0:
+        if self._depth > 0:
             self._closing = True
             return False
         if not self._env._relay.idle():
@@ -78,15 +78,15 @@ class Held:
 
     @contextmanager
     def _entered(self) -> Iterator[None]:
-        self._calls += 1
+        self._depth += 1
         try:
             if not self._open():
                 raise ValueError(f"the {self._noun} is closed")
             yield
         finally:
-            self._calls -= 1
+            self._depth -= 1
             self._settle()
 
     def _settle(self) -> None:
-        if self._calls == 0 and self._closing:
+        if self._depth == 0 and self._closing:
             self._free()

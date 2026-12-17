@@ -322,8 +322,8 @@ def test_refused(model):
         (model.addcb, ([1], [0, 0]), "argument 'var': variable 0 is repeated"),
         (model.addcb, ([1], [3]), "variable 3: unknown"),
     ]
-    for call, arguments, message in cases:
-        assert refusal(call, *arguments) == bad + message
+    for action, arguments, message in cases:
+        assert refusal(action, *arguments) == bad + message
     uncovered = "callback 0: Jacobian function 1 is not covered"
     assert refusal(model.setcbg, cb, [0, 1], [2, 1], answer) == bad + uncovered
     unknown = "callback 0: Jacobian of function 0: variable 3 is unknown"
@@ -375,9 +375,9 @@ def test_locked(env, model):
     found = []
 
     def change(event):
-        for call in changes(model):
+        for action in changes(model):
             try:
-                call()
+                action()
             except biyos.Error as error:
                 found.append(str(error))
         found.append(model.getcbdata(0))
@@ -392,15 +392,15 @@ def test_locked(env, model):
 def test_closed(env):
     model = biyos.Model(env)
     model.close()
-    calls = (
+    actions = (
         *changes(model),
         partial(model.getcbdata, 0),
         partial(model.getncbfun, 0),
         partial(model.getcbfun, 0),
     )
-    for call in calls:
+    for action in actions:
         with pytest.raises(ValueError, match="the model is closed"):
-            call()
+            action()
 
 
 def constant(value, req, out, data):

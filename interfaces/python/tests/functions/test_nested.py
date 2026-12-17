@@ -112,7 +112,7 @@ def test_range(model):
         model.addlinterm(range(start, start + 1), [[0]], [[1.0]])
 
 
-def test_calls(model, monkeypatch):
+def test_forms(model, monkeypatch):
     names = ("BIYOS_addlinterm", "BIYOS_addrlintermsp", "BIYOS_addrlintermrg")
     seen = spy(monkeypatch, *names)
     f = model.addfun(2)
@@ -126,7 +126,7 @@ def test_calls(model, monkeypatch):
     assert seen == [names[k] for k in (1, 2, 2, 1, 0, 0, 0)]
 
 
-def test_column_calls(model, monkeypatch):
+def test_column_forms(model, monkeypatch):
     names = ("BIYOS_addclintermsp", "BIYOS_addclintermrg")
     seen = spy(monkeypatch, *names)
     x = model.addvar(2)
@@ -137,7 +137,7 @@ def test_column_calls(model, monkeypatch):
     assert seen == [names[0], names[1], names[1], names[0]]
 
 
-def test_quadratic_calls(model, monkeypatch):
+def test_quadratic_forms(model, monkeypatch):
     names = ("BIYOS_addquadterm", "BIYOS_addquadtermsp", "BIYOS_addquadtermrg")
     seen = spy(monkeypatch, *names)
     model.addquadterm([0, 2], [[0], [1]], [[0], [1]], [[1.0], [2.0]])

@@ -90,9 +90,9 @@ def test_locked(env, model):
 def test_closed(env):
     model = biyos.Model(env)
     model.close()
-    for call in (partial(model.addfun, 1), model.getnfun):
+    for action in (partial(model.addfun, 1), model.getnfun):
         with pytest.raises(ValueError, match="the model is closed"):
-            call()
+            action()
 
 
 def test_on(env, model):

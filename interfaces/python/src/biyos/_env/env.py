@@ -127,7 +127,7 @@ class Env:
         self._relay = Relay(handle, self._owners)
         self._hooks = Hooks(self._relay, self._owners)
         self._factors: dict[str, LinearSolver] = {}
-        self._calls = 0
+        self._depth = 0
         self._closing = False
         self._pending = False
 
@@ -167,7 +167,7 @@ class Env:
         """
         self._closing = True
         self._pending = True
-        if self._calls == 0:
+        if self._depth == 0:
             self._run(self._dispose)
 
     def setopt(self, name: str, val: Value) -> None:
@@ -825,11 +825,11 @@ class Env:
         and register the slot that will receive any handle the call creates;
         hold every other environment the call uses.
         """
-        self._calls += 1
+        self._depth += 1
         try:
             yield
         finally:
-            self._calls -= 1
+            self._depth -= 1
             self._settle()
 
     def _run(self, function: Callable[..., int], *arguments: object) -> None:
@@ -861,16 +861,16 @@ class Env:
     def _settle(self) -> None:
         if self._relay.idle():
             self._drain()
-        if self._calls == 0 and self._pending:
+        if self._depth == 0 and self._pending:
             self._dispose()
 
     def _drain(self) -> None:
-        self._calls += 1
+        self._depth += 1
         try:
             for handles in self._held:
                 handles.drain()
         finally:
-            self._calls -= 1
+            self._depth -= 1
 
     def _dispose(self) -> int:
         self._pending = False

@@ -10,7 +10,7 @@ NAN = float("nan")
 UNSET = ([None] * 3, [None] * 3)
 
 
-class Calls:
+class Accessors:
     def __init__(self, model, short):
         self.set = getattr(model, f"set{short}tol")
         self.get = getattr(model, f"get{short}tol")
@@ -20,16 +20,16 @@ class Calls:
         return self.get(range(3))
 
 
-def attempt(seen, calls):
-    for call in calls:
+def attempt(seen, actions):
+    for action in actions:
         try:
-            call()
+            action()
         except biyos.Error as error:
             seen.append(str(error))
 
 
 def expect_own(env, model, short, noun):
-    tol = Calls(model, short)
+    tol = Accessors(model, short)
     assert tol.every() == UNSET
     tol.set([1], atol=[0.5])
     tol.set(range(2), rtol=[0.25, 0.0])
@@ -43,7 +43,7 @@ def expect_own(env, model, short, noun):
 
 
 def expect_refused(env, model, short, noun):
-    tol = Calls(model, short)
+    tol = Accessors(model, short)
     tol.set([0], [1.0], [2.0])
     record = f"invalid argument: {noun} 1: "
     message = refusal(tol.set, [0, 1], [3.0, NAN])
@@ -61,12 +61,12 @@ def expect_refused(env, model, short, noun):
 
 
 def expect_locked(env, model, short, noun):
-    tol = Calls(model, short)
+    tol = Accessors(model, short)
     seen = []
-    calls = (partial(tol.set, [0], [0.5]), partial(tol.delete, [0]))
+    actions = (partial(tol.set, [0], [0.5]), partial(tol.delete, [0]))
 
     def change(event):
-        attempt(seen, calls)
+        attempt(seen, actions)
         seen.append(tol.every())
 
     env.addhook(change, EventKind.MESSAGE, EventLevel.ERROR)
@@ -76,21 +76,21 @@ def expect_locked(env, model, short, noun):
 
 
 def expect_copied(env, model, short, noun):
-    Calls(model, short).set([2], [0.5], [0.25])
+    Accessors(model, short).set([2], [0.5], [0.25])
     with model.copy() as copy:
-        tol = Calls(copy, short)
+        tol = Accessors(copy, short)
         assert tol.get([2]) == ([0.5], [0.25])
         tol.delete(range(3))
         assert tol.every() == UNSET
-    assert Calls(model, short).get([2]) == ([0.5], [0.25])
+    assert Accessors(model, short).get([2]) == ([0.5], [0.25])
 
 
 def expect_closed(env, model, short, noun):
-    tol = Calls(model, short)
+    tol = Accessors(model, short)
     model.close()
-    for call in (tol.set, tol.get, tol.delete):
+    for action in (tol.set, tol.get, tol.delete):
         with pytest.raises(ValueError, match="the model is closed"):
-            call([])
+            action([])
 
 
 CHECKS = [

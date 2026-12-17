@@ -427,7 +427,7 @@ def test_locked(env, model):
     seen = []
 
     def change(event):
-        for call in (
+        for action in (
             partial(model.addobj, [0]),
             partial(model.setobjsense, [0], [MAX]),
             partial(model.setobjprio, [0], [0]),
@@ -435,7 +435,7 @@ def test_locked(env, model):
             partial(model.setobjtol, [0], [1.0]),
         ):
             try:
-                call()
+                action()
             except biyos.Error as error:
                 seen.append(str(error))
         seen.append(indexed(model.getobj()))
@@ -456,7 +456,7 @@ def test_locked(env, model):
 def test_closed(env):
     model = biyos.Model(env)
     model.close()
-    calls = (
+    actions = (
         partial(model.addobj, [0]),
         partial(model.setobjsense, [], []),
         partial(model.getobjsense, []),
@@ -469,9 +469,9 @@ def test_closed(env):
         model.getnobj,
         model.getobj,
     )
-    for call in calls:
+    for action in actions:
         with pytest.raises(ValueError, match="the model is closed"):
-            call()
+            action()
 
 
 def test_on(env, model):

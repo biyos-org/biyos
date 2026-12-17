@@ -68,9 +68,9 @@ def traced(seen, form, function, *arguments):
     return function(*arguments)
 
 
-def trace(monkeypatch, seen, call):
+def trace(monkeypatch, seen, stem):
     for form in ("sp", "rg"):
-        name = f"{call}{form}"
+        name = f"{stem}{form}"
         spy = partial(traced, seen, form, getattr(lib, name))
         monkeypatch.setattr(lib, name, spy)
 
@@ -371,13 +371,13 @@ def test_locked(env, model):
 def test_closed(env):
     model = biyos.Model(env)
     model.close()
-    calls = (
+    actions = (
         partial(model.addpwl, [], [], []),
         model.getnpwl,
         model.getnpwlpt,
         model.getpwl,
         partial(model.addpwlnode, 0, 0),
     )
-    for call in calls:
+    for action in actions:
         with pytest.raises(ValueError, match="the model is closed"):
-            call()
+            action()

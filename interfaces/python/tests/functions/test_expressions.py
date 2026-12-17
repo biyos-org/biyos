@@ -54,9 +54,9 @@ def traced(seen, form, function, *arguments):
     return function(*arguments)
 
 
-def trace(monkeypatch, seen, call):
+def trace(monkeypatch, seen, stem):
     for form in ("sp", "rg"):
-        name = f"BIYOS_{call}{form}"
+        name = f"BIYOS_{stem}{form}"
         spy = partial(traced, seen, form, getattr(lib, name))
         monkeypatch.setattr(lib, name, spy)
 
@@ -374,8 +374,8 @@ def test_gone(model, monkeypatch):
     model._gen += 1
     seen = []
     names = ["BIYOS_addvarnode"]
-    for call in ("attachexpr", "clrfun", "getnexpr", "getexpr"):
-        names += [f"BIYOS_{call}sp", f"BIYOS_{call}rg"]
+    for stem in ("attachexpr", "clrfun", "getnexpr", "getexpr"):
+        names += [f"BIYOS_{stem}sp", f"BIYOS_{stem}rg"]
     for name in names:
         spy = partial(recorded, seen, getattr(lib, name))
         monkeypatch.setattr(lib, name, spy)
@@ -386,9 +386,9 @@ def test_gone(model, monkeypatch):
         (stale, partial(model.clrfun, f)),
         (stale, partial(model.getexpr, f)),
     ]
-    for message, call in cases:
+    for message, action in cases:
         with pytest.raises(ValueError, match=message):
-            call()
+            action()
     assert seen == []
 
 
@@ -396,16 +396,16 @@ def test_locked(env, model):
     seen = []
 
     def change(event):
-        calls = (
+        actions = (
             partial(model.addvarnode, 0),
             partial(model.addnode, Operator.CONSTANT, [], [1.0]),
             partial(model.addexpr, [], [], []),
             partial(model.attachexpr, [], []),
             partial(model.clrfun, []),
         )
-        for call in calls:
+        for action in actions:
             try:
-                call()
+                action()
             except biyos.Error as error:
                 seen.append(str(error))
         seen.append(model.getexpr())
@@ -421,7 +421,7 @@ def test_locked(env, model):
 def test_closed(env):
     model = biyos.Model(env)
     model.close()
-    calls = (
+    actions = (
         partial(model.addvarnode, 0),
         partial(model.addnode, Operator.CONSTANT, [], [1.0]),
         partial(model.addexpr, [], [], []),
@@ -430,9 +430,9 @@ def test_closed(env):
         partial(model.getnexpr, []),
         partial(model.getexpr, []),
     )
-    for call in calls:
+    for action in actions:
         with pytest.raises(ValueError, match="the model is closed"):
-            call()
+            action()
 
 
 def test_copy(model):

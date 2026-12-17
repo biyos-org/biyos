@@ -115,9 +115,9 @@ def traced(seen, name, function, *arguments):
     return function(*arguments)
 
 
-def trace(monkeypatch, seen, call):
+def trace(monkeypatch, seen, stem):
     for form in ("sp", "rg"):
-        name = f"BIYOS_{call}{form}"
+        name = f"BIYOS_{stem}{form}"
         spy = partial(traced, seen, form, getattr(lib, name))
         monkeypatch.setattr(lib, name, spy)
 
@@ -141,8 +141,8 @@ def selection(block, kind):
     return range(1, 4, 2)
 
 
-def read(model, call, idx):
-    found = getattr(model, f"get{call}")(idx)
+def read(model, stem, idx):
+    found = getattr(model, f"get{stem}")(idx)
     return indexed(found) if isinstance(found, tuple) else (found,)
 
 
@@ -150,18 +150,18 @@ def records(kind):
     return RECORDS.get(kind, [1, 2])
 
 
-@pytest.mark.parametrize("family, call, values", PAIRS)
+@pytest.mark.parametrize("family, stem, values", PAIRS)
 @pytest.mark.parametrize("kind", FORMS)
-def test_forms(blocks, monkeypatch, family, call, values, kind):
+def test_forms(blocks, monkeypatch, family, stem, values, kind):
     model, found = blocks
     idx = selection(found[family], kind)
     seen = []
-    trace(monkeypatch, seen, f"set{call}")
-    trace(monkeypatch, seen, f"get{call}")
-    getattr(model, f"set{call}")(idx, *values)
-    assert read(model, call, idx) == values
+    trace(monkeypatch, seen, f"set{stem}")
+    trace(monkeypatch, seen, f"get{stem}")
+    getattr(model, f"set{stem}")(idx, *values)
+    assert read(model, stem, idx) == values
     assert seen == [FORMS[kind]] * 2
-    assert read(model, call, records(kind)) == values
+    assert read(model, stem, records(kind)) == values
 
 
 @pytest.mark.parametrize("family", FAMILIES)
@@ -241,16 +241,16 @@ def test_records(blocks, monkeypatch, family, kind):
     copy.close()
 
 
-@pytest.mark.parametrize("call", BUFFERED)
+@pytest.mark.parametrize("stem", BUFFERED)
 @pytest.mark.parametrize("kind", OFFSETS)
-def test_buffer(blocks, monkeypatch, call, kind):
+def test_buffer(blocks, monkeypatch, stem, kind):
     model, found = blocks
     idx = selection(found["var"], kind)
     passed = []
-    name = f"BIYOS_{call}sp"
+    name = f"BIYOS_{stem}sp"
     spy = partial(kept, passed, getattr(lib, name))
     monkeypatch.setattr(lib, name, spy)
-    getattr(model, call)(idx, *BUFFERED[call])
+    getattr(model, stem)(idx, *BUFFERED[stem])
     start, _ = idx._idx.obj.buffer_info()
     assert len(passed) == 1
     assert addressof(passed[0]) == start + OFFSETS[kind] * sizeof(c_index)

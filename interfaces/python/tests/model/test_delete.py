@@ -51,9 +51,9 @@ def build(model):
     return blocks
 
 
-def unmapped(maps, call, *args):
+def unmapped(maps, function, *args):
     maps.append(args[-1])
-    return call(*args)
+    return function(*args)
 
 
 def delete(model, short, idx):
