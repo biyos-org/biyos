@@ -1,4 +1,4 @@
-#include "presolve/rows.hpp"
+#include "presolve/matrix.hpp"
 
 #include "core/memory/slice.hpp"
 #include "core/numbers.hpp"
@@ -107,48 +107,48 @@ std::vector<Row> rows_of(const Model &model, const Lines &across)
 
 }
 
-Rows::Rows(const Model &model)
+Matrix::Matrix(const Model &model)
     : across_(across_of(model)), down_(down_of(across_, model.n_variables())),
       columns_(columns_of(model)), rows_(rows_of(model, across_))
 {
 }
 
-Index Rows::n_rows() const noexcept
+Index Matrix::n_rows() const noexcept
 {
     return to_index(rows_.size());
 }
 
-Index Rows::n_columns() const noexcept
+Index Matrix::n_columns() const noexcept
 {
     return to_index(columns_.size());
 }
 
-Offset Rows::n_entries() const noexcept
+Offset Matrix::n_entries() const noexcept
 {
     return to_offset(across_.entries.size());
 }
 
-const Row &Rows::row(Index i) const noexcept
+const Row &Matrix::row(Index i) const noexcept
 {
     return rows_[to_size(i)];
 }
 
-const Column &Rows::column(Index j) const noexcept
+const Column &Matrix::column(Index j) const noexcept
 {
     return columns_[to_size(j)];
 }
 
-std::span<const Entry> Rows::row_entries(Index i) const noexcept
+std::span<const Entry> Matrix::row_entries(Index i) const noexcept
 {
     return slice(std::span<const Entry>(across_.entries), across_.starts, to_size(i));
 }
 
-std::span<const Entry> Rows::column_entries(Index j) const noexcept
+std::span<const Entry> Matrix::column_entries(Index j) const noexcept
 {
     return slice(std::span<const Entry>(down_.entries), down_.starts, to_size(j));
 }
 
-void Rows::book(Index j) noexcept
+void Matrix::book(Index j) noexcept
 {
     columns_[to_size(j)].booked = true;
     for (const Entry &entry : column_entries(j))
@@ -157,7 +157,7 @@ void Rows::book(Index j) noexcept
     }
 }
 
-void Rows::remove(Index i) noexcept
+void Matrix::remove(Index i) noexcept
 {
     rows_[to_size(i)].kept = false;
 }

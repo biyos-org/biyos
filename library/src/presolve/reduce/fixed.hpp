@@ -9,10 +9,10 @@ class Fixed final : public Presolver
 {
   private:
     void do_reduce(const Queue &queue, Reduction &reduction, Queue &changes) override;
-    void do_undo(const Rows &rows,
+    void do_undo(const Matrix &rows,
                  const Step &step,
                  const Multipliers &multipliers) const noexcept override;
-    void do_forward(const Rows &rows,
+    void do_forward(const Matrix &rows,
                     const Step &step,
                     const Multipliers &multipliers) const noexcept override;
 };

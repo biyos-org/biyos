@@ -10,9 +10,9 @@
 #include "model/model.hpp"
 #include "presolve/duals.hpp"
 #include "presolve/engine.hpp"
+#include "presolve/matrix.hpp"
 #include "presolve/reduce/reduce.hpp"
 #include "presolve/reduction.hpp"
-#include "presolve/rows.hpp"
 #include "solver/bricks.hpp"
 
 #include <gtest/gtest.h>
@@ -38,12 +38,12 @@ using biyos::Real;
 using biyos::Timing;
 using biyos::TimingTree;
 using biyos::presolve::Engine;
+using biyos::presolve::Matrix;
 using biyos::presolve::Multipliers;
 using biyos::presolve::Pass;
 using biyos::presolve::Presolver;
 using biyos::presolve::Queue;
 using biyos::presolve::Reduction;
-using biyos::presolve::Rows;
 using biyos::presolve::Stage;
 using biyos::presolve::Step;
 using biyos::test::column;
@@ -91,12 +91,12 @@ class Recorder : public Presolver
         }
     }
 
-    void do_undo(const Rows &, const Step &step, const Multipliers &) const noexcept override
+    void do_undo(const Matrix &, const Step &step, const Multipliers &) const noexcept override
     {
         log_.push_back(step.column);
     }
 
-    void do_forward(const Rows &, const Step &step, const Multipliers &) const noexcept override
+    void do_forward(const Matrix &, const Step &step, const Multipliers &) const noexcept override
     {
         log_.push_back(step.column);
     }

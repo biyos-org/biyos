@@ -4,9 +4,9 @@
 #include "core/numeric/tolerances.hpp"
 #include "presolve/derive.hpp"
 #include "presolve/duals.hpp"
+#include "presolve/matrix.hpp"
 #include "presolve/reduce/reduce.hpp"
 #include "presolve/reduction.hpp"
-#include "presolve/rows.hpp"
 
 namespace biyos::presolve
 {
@@ -24,7 +24,7 @@ bool outside(Noisy activity, Noisy lower, Noisy upper) noexcept
     return conflicts(Side::Lower, activity, upper) || conflicts(Side::Upper, activity, lower);
 }
 
-void drop(const Rows &rows, const Step &step, const Multipliers &multipliers) noexcept
+void drop(const Matrix &rows, const Step &step, const Multipliers &multipliers) noexcept
 {
     transfer(rows, step.row, -multipliers.rows[to_size(step.row)], multipliers);
 }
@@ -35,7 +35,7 @@ Empty::Empty(const Tolerances &tolerances) : tolerances_(tolerances) {}
 
 void Empty::do_reduce(const Queue &queue, Reduction &reduction, Queue &)
 {
-    Rows &rows = reduction.rows;
+    Matrix &rows = reduction.rows;
     for (const Index i : queue.rows)
     {
         const Row &row = rows.row(i);
@@ -60,14 +60,14 @@ void Empty::do_reduce(const Queue &queue, Reduction &reduction, Queue &)
     }
 }
 
-void Empty::do_undo(const Rows &rows,
+void Empty::do_undo(const Matrix &rows,
                     const Step &step,
                     const Multipliers &multipliers) const noexcept
 {
     drop(rows, step, multipliers);
 }
 
-void Empty::do_forward(const Rows &rows,
+void Empty::do_forward(const Matrix &rows,
                        const Step &step,
                        const Multipliers &multipliers) const noexcept
 {

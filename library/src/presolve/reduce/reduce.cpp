@@ -10,14 +10,14 @@ void Presolver::reduce(const Queue &queue, Reduction &reduction, Queue &changes)
     do_reduce(queue, reduction, changes);
 }
 
-void Presolver::undo(const Rows &rows,
+void Presolver::undo(const Matrix &rows,
                      const Step &step,
                      const Multipliers &multipliers) const noexcept
 {
     do_undo(rows, step, multipliers);
 }
 
-void Presolver::forward(const Rows &rows,
+void Presolver::forward(const Matrix &rows,
                         const Step &step,
                         const Multipliers &multipliers) const noexcept
 {

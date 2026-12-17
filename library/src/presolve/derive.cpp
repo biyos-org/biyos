@@ -3,7 +3,7 @@
 #include "core/numbers.hpp"
 #include "core/numeric/limits.hpp"
 #include "core/numeric/tolerances.hpp"
-#include "presolve/rows.hpp"
+#include "presolve/matrix.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -35,7 +35,7 @@ bool beyond(Side side, Noisy derived, Noisy bound) noexcept
 
 }
 
-Noisy constant_of(const Rows &rows, Index row) noexcept
+Noisy constant_of(const Matrix &rows, Index row) noexcept
 {
     const Real constant = rows.row(row).constant;
     Real value = constant;
@@ -55,7 +55,7 @@ Noisy constant_of(const Rows &rows, Index row) noexcept
     return {.value = value, .noise = summands * kEpsilon * size};
 }
 
-Real chained_of(const Rows &rows, Index row, const Tolerances &tolerances) noexcept
+Real chained_of(const Matrix &rows, Index row, const Tolerances &tolerances) noexcept
 {
     Real chained = 0.0;
     for (const Entry &entry : rows.row_entries(row))

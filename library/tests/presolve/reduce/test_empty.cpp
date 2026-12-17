@@ -6,9 +6,9 @@
 #include "lines.hpp"
 #include "model/model.hpp"
 #include "presolve/duals.hpp"
+#include "presolve/matrix.hpp"
 #include "presolve/reduce/reduce.hpp"
 #include "presolve/reduction.hpp"
-#include "presolve/rows.hpp"
 #include "registered.hpp"
 
 #include <gtest/gtest.h>

@@ -2,16 +2,16 @@
 
 #include "core/numbers.hpp"
 #include "core/numeric/identical.hpp"
+#include "presolve/matrix.hpp"
 #include "presolve/reduce/reduce.hpp"
 #include "presolve/reduction.hpp"
-#include "presolve/rows.hpp"
 
 namespace biyos::presolve
 {
 
 void Fixed::do_reduce(const Queue &queue, Reduction &reduction, Queue &changes)
 {
-    Rows &rows = reduction.rows;
+    Matrix &rows = reduction.rows;
     for (const Index j : queue.columns)
     {
         const Column &column = rows.column(j);
@@ -28,8 +28,8 @@ void Fixed::do_reduce(const Queue &queue, Reduction &reduction, Queue &changes)
     }
 }
 
-void Fixed::do_undo(const Rows &, const Step &, const Multipliers &) const noexcept {}
+void Fixed::do_undo(const Matrix &, const Step &, const Multipliers &) const noexcept {}
 
-void Fixed::do_forward(const Rows &, const Step &, const Multipliers &) const noexcept {}
+void Fixed::do_forward(const Matrix &, const Step &, const Multipliers &) const noexcept {}
 
 }

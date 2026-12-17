@@ -5,7 +5,7 @@
 #include "lines.hpp"
 #include "model/model.hpp"
 #include "presolve/derive.hpp"
-#include "presolve/rows.hpp"
+#include "presolve/matrix.hpp"
 
 #include <gtest/gtest.h>
 
@@ -27,8 +27,8 @@ using biyos::Noisy;
 using biyos::Real;
 using biyos::Tolerances;
 using biyos::presolve::Derived;
+using biyos::presolve::Matrix;
 using biyos::presolve::Reach;
-using biyos::presolve::Rows;
 using biyos::presolve::Side;
 using biyos::presolve::Source;
 using biyos::test::column;
@@ -66,9 +66,9 @@ Model cancelling()
     return model_of(columns, lines);
 }
 
-Rows booked(const Model &model, std::span<const Index> order)
+Matrix booked(const Model &model, std::span<const Index> order)
 {
-    Rows rows(model);
+    Matrix rows(model);
     for (const Index j : order)
     {
         rows.book(j);
@@ -80,7 +80,7 @@ Rows booked(const Model &model, std::span<const Index> order)
 
 TEST(DerivationTest, Unbooked)
 {
-    const Rows rows(pinned_row());
+    const Matrix rows(pinned_row());
     const Noisy constant = biyos::presolve::constant_of(rows, 0);
     EXPECT_TRUE(identical(constant.value, 1.0));
     EXPECT_TRUE(identical(constant.noise, kEpsilon));
@@ -88,7 +88,7 @@ TEST(DerivationTest, Unbooked)
 
 TEST(DerivationTest, Constant)
 {
-    const Rows rows = booked(pinned_row(), std::array<Index, 3>{0, 1, 2});
+    const Matrix rows = booked(pinned_row(), std::array<Index, 3>{0, 1, 2});
     const Noisy constant = biyos::presolve::constant_of(rows, 0);
     EXPECT_TRUE(identical(constant.value, -1.0));
     EXPECT_TRUE(identical(constant.noise, 60.0 * kEpsilon));
@@ -96,8 +96,8 @@ TEST(DerivationTest, Constant)
 
 TEST(DerivationTest, PinOrder)
 {
-    const Rows ordered = booked(cancelling(), std::array<Index, 3>{0, 1, 2});
-    const Rows shuffled = booked(cancelling(), std::array<Index, 3>{2, 0, 1});
+    const Matrix ordered = booked(cancelling(), std::array<Index, 3>{0, 1, 2});
+    const Matrix shuffled = booked(cancelling(), std::array<Index, 3>{2, 0, 1});
     const Noisy first = biyos::presolve::constant_of(ordered, 0);
     const Noisy second = biyos::presolve::constant_of(shuffled, 0);
     EXPECT_TRUE(identical(first.value, 0.0));
@@ -107,14 +107,14 @@ TEST(DerivationTest, PinOrder)
 
 TEST(DerivationTest, Chained)
 {
-    const Rows rows = booked(pinned_row(), std::array<Index, 3>{0, 1, 2});
+    const Matrix rows = booked(pinned_row(), std::array<Index, 3>{0, 1, 2});
     const Tolerances tolerances = tolerances_at(kFeastol);
     EXPECT_NEAR(biyos::presolve::chained_of(rows, 0, tolerances), 16e-6, 1e-20);
 }
 
 TEST(DerivationTest, ChainedUnbooked)
 {
-    const Rows rows(pinned_row());
+    const Matrix rows(pinned_row());
     EXPECT_TRUE(identical(biyos::presolve::chained_of(rows, 0, tolerances_at(kFeastol)), 0.0));
 }
 

@@ -5,9 +5,9 @@
 #include "lines.hpp"
 #include "model/model.hpp"
 #include "presolve/duals.hpp"
+#include "presolve/matrix.hpp"
 #include "presolve/reduce/reduce.hpp"
 #include "presolve/reduction.hpp"
-#include "presolve/rows.hpp"
 #include "registered.hpp"
 
 #include <gtest/gtest.h>
@@ -28,10 +28,10 @@ using biyos::kInfinity;
 using biyos::Real;
 using biyos::to_size;
 using biyos::presolve::Entry;
+using biyos::presolve::Matrix;
 using biyos::presolve::Multipliers;
 using biyos::presolve::Presolver;
 using biyos::presolve::Reduction;
-using biyos::presolve::Rows;
 using biyos::presolve::Step;
 using biyos::test::column;
 using biyos::test::Contract;
@@ -62,7 +62,7 @@ Reduction every_brick_fires()
     return reduction_of(biyos::test::model_of(columns, lines));
 }
 
-std::vector<Real> residual_of(const Rows &rows, const Multipliers &multipliers)
+std::vector<Real> residual_of(const Matrix &rows, const Multipliers &multipliers)
 {
     std::vector<Real> residual(kGradient.begin(), kGradient.end());
     for (Index i = 0; i < rows.n_rows(); ++i)

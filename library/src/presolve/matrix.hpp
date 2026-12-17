@@ -44,10 +44,10 @@ struct Lines
     std::vector<Entry> entries;
 };
 
-class Rows
+class Matrix
 {
   public:
-    explicit Rows(const Model &model);
+    explicit Matrix(const Model &model);
 
     Index n_rows() const noexcept;
     Index n_columns() const noexcept;

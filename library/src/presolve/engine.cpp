@@ -8,9 +8,9 @@
 #include "core/timing/timer.hpp"
 #include "model/model.hpp"
 #include "presolve/duals.hpp"
+#include "presolve/matrix.hpp"
 #include "presolve/reduce/reduce.hpp"
 #include "presolve/reduction.hpp"
-#include "presolve/rows.hpp"
 
 #include <algorithm>
 #include <array>
@@ -57,7 +57,7 @@ std::vector<Index> every(Index size)
     return indices;
 }
 
-Pending seeded(const Rows &rows)
+Pending seeded(const Matrix &rows)
 {
     return {.queue = {.rows = every(rows.n_rows()), .columns = every(rows.n_columns())},
             .rows = std::vector<bool>(to_size(rows.n_rows()), true),
@@ -107,7 +107,7 @@ bool idle(const Pending &pending) noexcept
     return pending.queue.rows.empty() && pending.queue.columns.empty();
 }
 
-std::vector<Index> kept_rows(const Rows &rows)
+std::vector<Index> kept_rows(const Matrix &rows)
 {
     std::vector<Index> kept;
     kept.reserve(to_size(rows.n_rows()));
@@ -146,8 +146,8 @@ Engine::Engine(const Registry &registry, const Lookup &lookup, std::span<const S
 
 Reduction Engine::reduce(const Model &model, Timing timing)
 {
-    Reduction reduction{.rows = Rows(model), .steps = {}, .conflict = std::nullopt};
-    const Rows &rows = reduction.rows;
+    Reduction reduction{.rows = Matrix(model), .steps = {}, .conflict = std::nullopt};
+    const Matrix &rows = reduction.rows;
     reduction.steps.reserve(to_size(rows.n_rows()) + to_size(rows.n_columns()));
     settle(reduction, timing);
     if (!reduction.conflict)
@@ -188,7 +188,7 @@ std::vector<std::size_t> Engine::slots_of(Pass pass) const
 
 void Engine::settle(Reduction &reduction, Timing timing)
 {
-    const Rows &rows = reduction.rows;
+    const Matrix &rows = reduction.rows;
     const std::vector<std::size_t> slots = slots_of(Pass::Closure);
     std::vector<Pending> pending;
     pending.reserve(slots.size());
@@ -222,7 +222,7 @@ void Engine::settle(Reduction &reduction, Timing timing)
 
 void Engine::sweep(Reduction &reduction, Timing timing)
 {
-    const Rows &rows = reduction.rows;
+    const Matrix &rows = reduction.rows;
     Queue changes = reserved(to_size(rows.n_entries()), to_size(rows.n_entries()));
     for (const std::size_t slot : slots_of(Pass::Final))
     {

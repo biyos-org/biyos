@@ -1,12 +1,12 @@
 #include "presolve/duals.hpp"
 
 #include "core/numbers.hpp"
-#include "presolve/rows.hpp"
+#include "presolve/matrix.hpp"
 
 namespace biyos::presolve
 {
 
-void transfer(const Rows &rows, Index row, Real change, Multipliers multipliers) noexcept
+void transfer(const Matrix &rows, Index row, Real change, Multipliers multipliers) noexcept
 {
     multipliers.rows[to_size(row)] += change;
     for (const Entry &entry : rows.row_entries(row))

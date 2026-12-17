@@ -7,8 +7,8 @@
 #include "core/options/options.hpp"
 #include "expr/forms/terms.hpp"
 #include "model/model.hpp"
+#include "presolve/matrix.hpp"
 #include "presolve/reduction.hpp"
-#include "presolve/rows.hpp"
 
 #include <optional>
 #include <span>
@@ -55,7 +55,7 @@ Tolerances tolerances_at(Real feastol)
 
 presolve::Reduction reduction_of(const Model &model)
 {
-    return {.rows = presolve::Rows(model), .steps = {}, .conflict = std::nullopt};
+    return {.rows = presolve::Matrix(model), .steps = {}, .conflict = std::nullopt};
 }
 
 }
