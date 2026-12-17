@@ -111,6 +111,7 @@ class Engine
     bool next();
     bool decided();
     bool exited();
+    bool refuses();
     bool concluded();
     void check();
     stopping::Measures measured(const stopping::Record &record) const;

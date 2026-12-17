@@ -209,9 +209,18 @@ bool Engine::exited()
     return exited_;
 }
 
+bool Engine::refuses()
+{
+    if (referee_ == nullptr || report_->claim == Claim::None)
+    {
+        return false;
+    }
+    return !referee_->accepts(iterate_);
+}
+
 bool Engine::concluded()
 {
-    refused_ = referee_ != nullptr && report_->claim != Claim::None && !referee_->accepts(iterate_);
+    refused_ = refuses();
     if (report_->status == TerminationStatus::NotSolved)
     {
         return false;
