@@ -1,7 +1,9 @@
 #include "presolve/bricks.hpp"
 
 #include "core/bricks/registry.hpp"
+#include "core/numeric/tolerances.hpp"
 #include "core/options/lookup.hpp"
+#include "presolve/reduce/empty.hpp"
 #include "presolve/reduce/fixed.hpp"
 #include "presolve/reduce/reduce.hpp"
 
@@ -18,11 +20,17 @@ std::unique_ptr<Presolver> make_fixed(const Lookup &)
     return std::make_unique<Fixed>();
 }
 
+std::unique_ptr<Presolver> make_empty(const Lookup &lookup)
+{
+    return std::make_unique<Empty>(Tolerances(lookup));
+}
+
 }
 
 void add_bricks(Registry &registry)
 {
     registry.add<Presolver>("fixed", {}, make_fixed);
+    registry.add<Presolver>("empty", {}, make_empty);
 }
 
 }
