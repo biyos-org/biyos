@@ -1,8 +1,11 @@
 #include "allocations.hpp"
 
+#include <algorithm>
+#include <array>
 #include <atomic>
 #include <cstddef>
 #include <cstdlib>
+#include <mutex>
 #include <new>
 
 namespace
@@ -11,12 +14,53 @@ namespace
 std::atomic<std::size_t> n{0};
 std::atomic<std::size_t> bytes{0};
 std::atomic<std::size_t> remaining{0};
+std::atomic<std::size_t> least{0};
+std::mutex guard;
+std::array<void *, 64> watched{};
+
+void keep(void *memory, std::size_t size) noexcept
+{
+    const std::size_t floor = least.load();
+    if (memory == nullptr || floor == 0 || size < floor)
+    {
+        return;
+    }
+    const std::lock_guard lock(guard);
+    const auto slot = std::ranges::find(watched, nullptr);
+    if (slot == watched.end())
+    {
+        std::abort();
+    }
+    *slot = memory;
+}
+
+void release(void *memory) noexcept
+{
+    if (memory == nullptr || least.load() == 0)
+    {
+        return;
+    }
+    const std::lock_guard lock(guard);
+    const auto found = std::ranges::find(watched, memory);
+    if (found != watched.end())
+    {
+        *found = nullptr;
+    }
+}
 
 void *counted(std::size_t size) noexcept
 {
     ++n;
     bytes += size;
-    return std::malloc(size == 0 ? 1 : size);
+    void *memory = std::malloc(size == 0 ? 1 : size);
+    keep(memory, size);
+    return memory;
+}
+
+void discard(void *memory) noexcept
+{
+    release(memory);
+    std::free(memory);
 }
 
 bool due() noexcept
@@ -66,6 +110,19 @@ void biyos::test::stop_failing() noexcept
     remaining.store(0);
 }
 
+void biyos::test::watch(std::size_t floor) noexcept
+{
+    const std::lock_guard lock(guard);
+    watched.fill(nullptr);
+    least.store(floor);
+}
+
+std::size_t biyos::test::held() noexcept
+{
+    const std::lock_guard lock(guard);
+    return watched.size() - static_cast<std::size_t>(std::ranges::count(watched, nullptr));
+}
+
 void *operator new(std::size_t size)
 {
     return allocate(size);
@@ -88,30 +145,30 @@ void *operator new[](std::size_t size, const std::nothrow_t &) noexcept
 
 void operator delete(void *memory) noexcept
 {
-    std::free(memory);
+    discard(memory);
 }
 
 void operator delete[](void *memory) noexcept
 {
-    std::free(memory);
+    discard(memory);
 }
 
 void operator delete(void *memory, std::size_t) noexcept
 {
-    std::free(memory);
+    discard(memory);
 }
 
 void operator delete[](void *memory, std::size_t) noexcept
 {
-    std::free(memory);
+    discard(memory);
 }
 
 void operator delete(void *memory, const std::nothrow_t &) noexcept
 {
-    std::free(memory);
+    discard(memory);
 }
 
 void operator delete[](void *memory, const std::nothrow_t &) noexcept
 {
-    std::free(memory);
+    discard(memory);
 }
