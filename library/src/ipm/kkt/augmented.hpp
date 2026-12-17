@@ -58,6 +58,7 @@ class Augmented final : public Kkt
                                                 Iterate &direction,
                                                 Timing timing) override;
 
+    void build_system(const Form &form, const Blocks &blocks);
     void shift(std::span<Real> matrix, Delta delta) const;
 
     newton::Scaling scaling_;

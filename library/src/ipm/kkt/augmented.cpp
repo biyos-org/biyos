@@ -48,6 +48,16 @@ linalg::Inertia Augmented::do_prepare(const Form &form,
 {
     counts_ = form.counts();
     const Index primal = counts_.variables + counts_.slacks;
+    build_system(form, blocks);
+    values_.assign(to_size(pattern_.entries()), 0.0);
+    factored_.assign(values_.size(), 0.0);
+    refiner_.prepare(pattern_.size(), scaling_);
+    solver.analyse(pattern_, {.signs = signs_}, timing);
+    return {.positive = primal, .negative = counts_.rows, .zero = 0};
+}
+
+void Augmented::build_system(const Form &form, const Blocks &blocks)
+{
     AugmentedSystem system = augmented_system(form, scaling_.prepare(blocks));
     slots_ = {.hessian = slots_of(system.pattern, system.hessian),
               .jacobian = slots_of(system.pattern, system.jacobian),
@@ -56,11 +66,6 @@ linalg::Inertia Augmented::do_prepare(const Form &form,
               .diagonal = slots_of(system.pattern, system.diagonal)};
     pattern_ = std::move(system.pattern);
     signs_ = std::move(system.signs);
-    values_.assign(to_size(pattern_.entries()), 0.0);
-    factored_.assign(values_.size(), 0.0);
-    refiner_.prepare(pattern_.size(), scaling_);
-    solver.analyse(pattern_, {.signs = signs_}, timing);
-    return {.positive = primal, .negative = counts_.rows, .zero = 0};
 }
 
 std::span<const Real> Augmented::do_assemble(const Iterate &iterate,
