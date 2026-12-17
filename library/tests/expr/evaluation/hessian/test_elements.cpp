@@ -11,6 +11,8 @@
 #include <algorithm>
 #include <array>
 #include <cstddef>
+#include <numeric>
+#include <optional>
 #include <span>
 #include <vector>
 
@@ -29,6 +31,7 @@ using biyos::Lower;
 using biyos::lower_of;
 using biyos::Map;
 using biyos::map_of;
+using biyos::merged_of;
 using biyos::Offset;
 using biyos::Operator;
 using biyos::Pattern;
@@ -36,6 +39,10 @@ using biyos::to_size;
 using biyos::test::binary;
 using biyos::test::refusal;
 using biyos::test::unary;
+
+constexpr Offset kLength = 3;
+constexpr Index kWide = 16;
+constexpr Offset kPaying = 57;
 
 Pattern pattern_of(const std::vector<std::vector<Index>> &rows)
 {
@@ -176,4 +183,62 @@ TEST(ElementTest, Sparse)
     const Map map = map_of(lower, pattern, blocks, {});
     EXPECT_EQ(map.starts, (std::vector<Offset>{0, 3, 5}));
     EXPECT_EQ(map.blocks, (std::vector<Offset>{0, 1, 4, 2, 3}));
+}
+
+TEST(ElementTest, Merged)
+{
+    const Elements elements{
+        .nodes = {10, 11, 12, 13, 14, 15, 16},
+        .roots = {0, 0, 1, 1, 2, 2, 3},
+        .weights = {2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0},
+        .merged = {false, false, false, false, false, false, false},
+    };
+    const Pattern pattern = pattern_of({{0, 1}, {0, 1}, {0, 1}, {1, 2}, {0, 1}, {2, 3}, {4}});
+    const std::array roots{Offset{20}, Offset{21}, Offset{22}, Offset{23}};
+    const std::vector<Offset> lengths(elements.nodes.size(), kLength);
+    const std::optional<Elements> merged = merged_of(elements, pattern, lengths, roots);
+    ASSERT_TRUE(merged.has_value());
+    EXPECT_EQ(merged->nodes, (std::vector<Offset>{20, 12, 13, 14, 15, 16}));
+    EXPECT_EQ(merged->roots, (std::vector<Offset>{0, 1, 1, 2, 2, 3}));
+    EXPECT_EQ(merged->weights, (std::vector{1.0, 4.0, 5.0, 6.0, 7.0, 8.0}));
+    EXPECT_EQ(merged->merged, (std::vector{true, false, false, false, false, false}));
+    const std::span<const Offset> kept = std::span(elements.nodes).subspan(2);
+    const Elements rest{
+        .nodes = {kept.begin(), kept.end()},
+        .roots = {0, 0, 1, 1, 2},
+        .weights = {4.0, 5.0, 6.0, 7.0, 8.0},
+        .merged = {false, false, false, false, false},
+    };
+    const Pattern sparse = pattern_of({{0, 1}, {1, 2}, {0, 1}, {2, 3}, {4}});
+    const std::span<const Offset> short_lengths = std::span(lengths).first(rest.nodes.size());
+    EXPECT_FALSE(merged_of(rest, sparse, short_lengths, std::span(roots).first(3)).has_value());
+}
+
+TEST(ElementTest, Work)
+{
+    const Elements pairs{
+        .nodes = {10, 11, 12},
+        .roots = {0, 0, 0},
+        .weights = {1.0, 1.0, 1.0},
+        .merged = {false, false, false},
+    };
+    const std::array root{Offset{20}};
+    const std::vector<Offset> lengths(pairs.nodes.size(), kLength);
+    const Pattern triangle = pattern_of({{0, 1}, {0, 2}, {1, 2}});
+    EXPECT_FALSE(merged_of(pairs, triangle, lengths, root).has_value());
+    const Elements both{
+        .nodes = {10, 11},
+        .roots = {0, 0},
+        .weights = {1.0, 1.0},
+        .merged = {false, false},
+    };
+    std::vector<Index> low(kWide);
+    std::iota(low.begin(), low.end(), 0);
+    std::vector<Index> high(kWide);
+    std::iota(high.begin(), high.end(), 1);
+    const Pattern shifted = pattern_of({low, high});
+    const std::array paying{kPaying, kPaying};
+    EXPECT_TRUE(merged_of(both, shifted, paying, root).has_value());
+    const std::array costly{kPaying + 1, kPaying + 1};
+    EXPECT_FALSE(merged_of(both, shifted, costly, root).has_value());
 }
