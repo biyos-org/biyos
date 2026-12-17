@@ -50,8 +50,8 @@ class Engine
     };
 
     std::vector<std::size_t> slots_of(Pass pass) const;
-    void close(Reduction &reduction, Timing timing);
-    void finish(Reduction &reduction, Timing timing);
+    void settle(Reduction &reduction, Timing timing);
+    void sweep(Reduction &reduction, Timing timing);
     void run(std::size_t slot,
              const Queue &batch,
              Reduction &reduction,

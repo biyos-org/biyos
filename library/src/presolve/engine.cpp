@@ -149,10 +149,10 @@ Reduction Engine::reduce(const Model &model, Timing timing)
     Reduction reduction{.rows = Rows(model), .steps = {}, .conflict = std::nullopt};
     const Rows &rows = reduction.rows;
     reduction.steps.reserve(to_size(rows.n_rows()) + to_size(rows.n_columns()));
-    close(reduction, timing);
+    settle(reduction, timing);
     if (!reduction.conflict)
     {
-        finish(reduction, timing);
+        sweep(reduction, timing);
     }
     return reduction;
 }
@@ -186,7 +186,7 @@ std::vector<std::size_t> Engine::slots_of(Pass pass) const
     return slots;
 }
 
-void Engine::close(Reduction &reduction, Timing timing)
+void Engine::settle(Reduction &reduction, Timing timing)
 {
     const Rows &rows = reduction.rows;
     const std::vector<std::size_t> slots = slots_of(Pass::Closure);
@@ -220,7 +220,7 @@ void Engine::close(Reduction &reduction, Timing timing)
     }
 }
 
-void Engine::finish(Reduction &reduction, Timing timing)
+void Engine::sweep(Reduction &reduction, Timing timing)
 {
     const Rows &rows = reduction.rows;
     Queue changes = reserved(to_size(rows.n_entries()), to_size(rows.n_entries()));
