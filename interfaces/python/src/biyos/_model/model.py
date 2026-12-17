@@ -372,7 +372,7 @@ class Model(Held):
     def __init__(self, env: Env) -> None:
         self._start(_checked_env(env))
         with self._env._busy():
-            self._make(self._env._call, lib.BIYOS_newmdl)
+            self._make(self._env._checked, lib.BIYOS_newmdl)
         self._hold()
 
     def __enter__(self) -> "Model":
@@ -543,7 +543,7 @@ class Model(Held):
         model._start(env)
         with env._busy():
             reader = env._watched(lib.BIYOS_readmdl)
-            model._make(env._call, reader, name, number)
+            model._make(env._checked, reader, name, number)
         model._hold()
         return model
 
@@ -583,7 +583,7 @@ class Model(Held):
         name = text("path", fspath(path))
         number = integer("fmt", fmt)
         writer = self._env._watched(lib.BIYOS_writemdl)
-        self._call(writer, name, number)
+        self._checked(writer, name, number)
 
     @classmethod
     def readrepro(cls, env: Env, path: str | PathLike[str]) -> "Model":
@@ -638,7 +638,7 @@ class Model(Held):
         model._start(env)
         with env._busy():
             reader = env._watched(lib.BIYOS_readrepro)
-            model._make(env._call, reader, name)
+            model._make(env._checked, reader, name)
         model._hold()
         return model
 
@@ -675,7 +675,7 @@ class Model(Held):
         """
         name = text("path", fspath(path))
         writer = self._env._watched(lib.BIYOS_writerepro)
-        self._call(writer, name)
+        self._checked(writer, name)
 
     def setname(self, name: str) -> None:
         """Name the model.
@@ -702,7 +702,7 @@ class Model(Held):
         --------
         BIYOS_setmdlname
         """
-        self._call(lib.BIYOS_setmdlname, text("name", name))
+        self._checked(lib.BIYOS_setmdlname, text("name", name))
 
     def getname(self) -> str | None:
         """Return the name of the model.
@@ -717,7 +717,7 @@ class Model(Held):
         BIYOS_getmdlname
         """
         name = c_char_p()
-        self._call(lib.BIYOS_getmdlname, byref(name))
+        self._checked(lib.BIYOS_getmdlname, byref(name))
         return decoded(name.value)
 
     def delname(self) -> None:
@@ -727,7 +727,7 @@ class Model(Held):
         --------
         BIYOS_delmdlname
         """
-        self._call(lib.BIYOS_delmdlname)
+        self._checked(lib.BIYOS_delmdlname)
 
     def setopt(self, name: str, val: Value) -> None:
         """Set an option on the model alone.
@@ -762,7 +762,7 @@ class Model(Held):
         """
         option, kind = self._lookup(name)
         arguments = values.arguments(name, kind, val)
-        self._call(_SETTERS[kind], option, *arguments)
+        self._checked(_SETTERS[kind], option, *arguments)
 
     def getopt(self, name: str) -> Value:
         """Read the value of an option the model uses.
@@ -795,7 +795,7 @@ class Model(Held):
         """
         option, kind = self._lookup(name)
         found = values.slots(kind)
-        self._call(_GETTERS[kind], option, *map(byref, found))
+        self._checked(_GETTERS[kind], option, *map(byref, found))
         return values.value(name, kind, found)
 
     def delopt(self, name: str) -> None:
@@ -821,7 +821,7 @@ class Model(Held):
         BIYOS_delmdlopt
         """
         option, _ = self._lookup(name)
-        self._call(lib.BIYOS_delmdlopt, option)
+        self._checked(lib.BIYOS_delmdlopt, option)
 
     def getoptsrc(self, name: str) -> OptionSource:
         """Tell where the value the model reads of an option comes from.
@@ -850,7 +850,7 @@ class Model(Held):
         """
         option, _ = self._lookup(name)
         src = c_integer()
-        self._call(lib.BIYOS_getmdloptsrc, option, byref(src))
+        self._checked(lib.BIYOS_getmdloptsrc, option, byref(src))
         return OptionSource(src.value)
 
     def addhook(
@@ -1026,7 +1026,7 @@ class Model(Held):
             doubles("lb", lb, n, one),
             doubles("ub", ub, n, one),
         )
-        self._call(*chosen, *arrays)
+        self._checked(*chosen, *arrays)
 
     @overload
     def getvarbnd(self, var: One[Variable]) -> tuple[Real, Real]: ...
@@ -1097,7 +1097,7 @@ class Model(Held):
         """
         one, n, chosen = self._selected("BIYOS_setvarknd", Variables, var)
         arrays = (ints("knd", knd, n, one),)
-        self._call(*chosen, *arrays)
+        self._checked(*chosen, *arrays)
 
     @overload
     def getvarknd(self, var: One[Variable]) -> VariableKind: ...
@@ -1180,7 +1180,7 @@ class Model(Held):
             doubles("atol", atol, n, one),
             doubles("rtol", rtol, n, one),
         )
-        self._call(*chosen, *arrays)
+        self._checked(*chosen, *arrays)
 
     @overload
     def getvartol(
@@ -1237,7 +1237,7 @@ class Model(Held):
         BIYOS_delvartolrg
         """
         rows = picked(self, Variables, "var", var)
-        self._call(*self._chosen("BIYOS_delvartol", Variables, rows))
+        self._checked(*self._chosen("BIYOS_delvartol", Variables, rows))
 
     @overload
     def setvarstart(self, var: One[Variable], start: Real | None) -> None: ...
@@ -1273,7 +1273,7 @@ class Model(Held):
         BIYOS_setvarstartrg
         """
         one, n, chosen = self._selected("BIYOS_setvarstart", Variables, var)
-        self._call(*chosen, doubles("start", start, n, one))
+        self._checked(*chosen, doubles("start", start, n, one))
 
     @overload
     def getvarstart(self, var: One[Variable]) -> Real | None: ...
@@ -1323,7 +1323,7 @@ class Model(Held):
         BIYOS_delvarstartrg
         """
         rows = picked(self, Variables, "var", var)
-        self._call(*self._chosen("BIYOS_delvarstart", Variables, rows))
+        self._checked(*self._chosen("BIYOS_delvarstart", Variables, rows))
 
     @overload
     def setvarmulstart(
@@ -1363,7 +1363,7 @@ class Model(Held):
         """
         setter = "BIYOS_setvarmulstart"
         one, n, chosen = self._selected(setter, Variables, var)
-        self._call(*chosen, doubles("mulstart", mulstart, n, one))
+        self._checked(*chosen, doubles("mulstart", mulstart, n, one))
 
     @overload
     def getvarmulstart(self, var: One[Variable]) -> Real | None: ...
@@ -1414,7 +1414,7 @@ class Model(Held):
         BIYOS_delvarmulstartrg
         """
         rows = picked(self, Variables, "var", var)
-        self._call(*self._chosen("BIYOS_delvarmulstart", Variables, rows))
+        self._checked(*self._chosen("BIYOS_delvarmulstart", Variables, rows))
 
     def getnvar(self) -> Index:
         """Return the number of variables.
@@ -1429,7 +1429,7 @@ class Model(Held):
         BIYOS_getnvar
         """
         count = c_index()
-        self._call(lib.BIYOS_getnvar, byref(count))
+        self._checked(lib.BIYOS_getnvar, byref(count))
         return count.value
 
     @overload
@@ -1689,7 +1689,7 @@ class Model(Held):
         BIYOS_getnfun
         """
         count = c_index()
-        self._call(lib.BIYOS_getnfun, byref(count))
+        self._checked(lib.BIYOS_getnfun, byref(count))
         return count.value
 
     @overload
@@ -1727,7 +1727,7 @@ class Model(Held):
         BIYOS_addcstrg
         """
         one, n, chosen = self._selected("BIYOS_addcst", Functions, fun)
-        self._call(*chosen, doubles("cst", cst, n, one))
+        self._checked(*chosen, doubles("cst", cst, n, one))
 
     @overload
     def setcst(self, fun: One[Function], cst: Real | None) -> None: ...
@@ -1762,7 +1762,7 @@ class Model(Held):
         BIYOS_setcstrg
         """
         one, n, chosen = self._selected("BIYOS_setcst", Functions, fun)
-        self._call(*chosen, doubles("cst", cst, n, one))
+        self._checked(*chosen, doubles("cst", cst, n, one))
 
     @overload
     def getcst(self, fun: One[Function]) -> Real: ...
@@ -1942,7 +1942,7 @@ class Model(Held):
         BIYOS_clrfunrg
         """
         rows = picked(self, Functions, "fun", fun)
-        self._call(*self._chosen("BIYOS_clrfun", Functions, rows))
+        self._checked(*self._chosen("BIYOS_clrfun", Functions, rows))
 
     @overload
     def addlinterm(
@@ -2400,7 +2400,7 @@ class Model(Held):
         """
         var = index_of(self, Variables, "var", var)
         node = c_offset()
-        self._call(lib.BIYOS_addvarnode, var, byref(node))
+        self._checked(lib.BIYOS_addvarnode, var, byref(node))
         return node.value
 
     def addnode(
@@ -2445,7 +2445,7 @@ class Model(Held):
             doubles("val", val, node_values(code, n)),
         )
         node = c_offset()
-        self._call(lib.BIYOS_addnode, code, n, *arrays, byref(node))
+        self._checked(lib.BIYOS_addnode, code, n, *arrays, byref(node))
         return node.value
 
     def addexpr(
@@ -2497,7 +2497,7 @@ class Model(Held):
         args = int64s("arg", arg, size)
         values = doubles("val", val, postfix_values(codes, args))
         nodes = (c_offset * n)()
-        self._call(lib.BIYOS_addexpr, n, sizes, codes, args, values, nodes)
+        self._checked(lib.BIYOS_addexpr, n, sizes, codes, args, values, nodes)
         return list(nodes)
 
     @overload
@@ -2537,7 +2537,7 @@ class Model(Held):
         BIYOS_attachexprrg
         """
         one, n, chosen = self._selected("BIYOS_attachexpr", Functions, fun)
-        self._call(*chosen, int64s("node", node, n, one))
+        self._checked(*chosen, int64s("node", node, n, one))
 
     def getnexpr(
         self, fun: Sequence[Index | Function] | Functions | None = None
@@ -2566,7 +2566,7 @@ class Model(Held):
         nnz = c_offset()
         nval = c_offset()
         chosen = self._chosen("BIYOS_getnexpr", Functions, every)
-        self._call(*chosen, byref(nnz), byref(nval))
+        self._checked(*chosen, byref(nnz), byref(nval))
         return nnz.value, nval.value
 
     def getexpr(
@@ -2611,7 +2611,7 @@ class Model(Held):
         codes = (c_integer * nnz)()
         args = (c_offset * nnz)()
         values = (c_real * nval)()
-        self._call(*chosen, nnz, nval, counts, codes, args, values)
+        self._checked(*chosen, nnz, nval, counts, codes, args, values)
         operators = [Operator(code) for code in codes]
         return list(counts), operators, list(args), list(values)
 
@@ -2673,7 +2673,7 @@ class Model(Held):
         cell = py_object(data)
         cb = c_index()
         self._callbacks.keep(cell)
-        self._call(
+        self._checked(
             lib.BIYOS_addcb,
             m,
             functions,
@@ -2709,7 +2709,7 @@ class Model(Held):
         cb = integer("cb", cb)
         count = self._callbacks.count(cb)
         caller = self._callbacks.caller(checked("f", f), count, count)
-        self._call(lib.BIYOS_setcbf, cb, caller.pointer)
+        self._checked(lib.BIYOS_setcbf, cb, caller.pointer)
 
     def setcbg(
         self,
@@ -2757,7 +2757,7 @@ class Model(Held):
         count = self._callbacks.count(cb)
         routine = self._callbacks.routine("g", g, count, nnz)
         pattern = (nnz, functions, variables, routine)
-        self._call(lib.BIYOS_setcbg, cb, *pattern)
+        self._checked(lib.BIYOS_setcbg, cb, *pattern)
 
     def setcbh(
         self,
@@ -2804,7 +2804,7 @@ class Model(Held):
         count = self._callbacks.count(cb)
         routine = self._callbacks.routine("h", h, count, nnz)
         pairs = (nnz, first, second, routine)
-        self._call(lib.BIYOS_setcbh, cb, *pairs)
+        self._checked(lib.BIYOS_setcbh, cb, *pairs)
 
     def setcbhv(self, cb: Index, hv: Callable[..., object]) -> None:
         """Give a callback the function that multiplies its Hessian by a
@@ -2833,7 +2833,7 @@ class Model(Held):
         function = checked("hv", hv)
         count = self._callbacks.count(cb)
         caller = self._callbacks.caller(function, count, None)
-        self._call(lib.BIYOS_setcbhv, cb, caller.pointer)
+        self._checked(lib.BIYOS_setcbhv, cb, caller.pointer)
 
     def setcbdata(self, cb: Index, data: object) -> None:
         """Replace the object a callback's functions receive.
@@ -2852,7 +2852,7 @@ class Model(Held):
         """
         cell = py_object(data)
         self._callbacks.keep(cell)
-        self._call(lib.BIYOS_setcbdata, integer("cb", cb), addressof(cell))
+        self._checked(lib.BIYOS_setcbdata, integer("cb", cb), addressof(cell))
 
     def getcbdata(self, cb: Index) -> object:
         """Return the object a callback's functions receive.
@@ -2872,7 +2872,7 @@ class Model(Held):
         BIYOS_getcbdata
         """
         found = c_void_p()
-        self._call(lib.BIYOS_getcbdata, integer("cb", cb), byref(found))
+        self._checked(lib.BIYOS_getcbdata, integer("cb", cb), byref(found))
         return data_at(found.value)
 
     def getncbfun(self, cb: Index) -> Index:
@@ -2893,7 +2893,7 @@ class Model(Held):
         BIYOS_getncbfun
         """
         count = c_index()
-        self._call(lib.BIYOS_getncbfun, integer("cb", cb), byref(count))
+        self._checked(lib.BIYOS_getncbfun, integer("cb", cb), byref(count))
         return count.value
 
     def getcbfun(self, cb: Index) -> Functions:
@@ -2917,7 +2917,9 @@ class Model(Held):
         """
         n = self.getncbfun(cb)
         found = index_view(n)
-        self._call(lib.BIYOS_getcbfun, integer("cb", cb), n, index_array(found))
+        self._checked(
+            lib.BIYOS_getcbfun, integer("cb", cb), n, index_array(found)
+        )
         return Functions(self, found, self._gen)
 
     def getcbvar(self, cb: Index) -> Variables | None:
@@ -2943,12 +2945,14 @@ class Model(Held):
         BIYOS_getcbvar
         """
         count = c_index()
-        self._call(lib.BIYOS_getncbvar, integer("cb", cb), byref(count))
+        self._checked(lib.BIYOS_getncbvar, integer("cb", cb), byref(count))
         if count.value == _capi.DENSE:
             return None
         n = count.value
         found = index_view(n)
-        self._call(lib.BIYOS_getcbvar, integer("cb", cb), n, index_array(found))
+        self._checked(
+            lib.BIYOS_getcbvar, integer("cb", cb), n, index_array(found)
+        )
         return Variables(self, found, self._gen)
 
     def delcb(self, cb: Index | Sequence[Index]) -> list[Index]:
@@ -2979,7 +2983,7 @@ class Model(Held):
         """
         one, n = counted(cb)
         found = (c_index * self._callbacks.total())()
-        self._call(lib.BIYOS_delcbsp, n, ints("cb", cb, n, one), found)
+        self._checked(lib.BIYOS_delcbsp, n, ints("cb", cb, n, one), found)
         renumbered = list(found)
         self._callbacks.deleted(renumbered)
         return renumbered
@@ -3113,7 +3117,7 @@ class Model(Held):
             doubles("lb", lb, n, one),
             doubles("ub", ub, n, one),
         )
-        self._call(*chosen, *arrays)
+        self._checked(*chosen, *arrays)
 
     @overload
     def getconbnd(self, con: One[Constraint]) -> tuple[Real, Real]: ...
@@ -3198,7 +3202,7 @@ class Model(Held):
             doubles("atol", atol, n, one),
             doubles("rtol", rtol, n, one),
         )
-        self._call(*chosen, *arrays)
+        self._checked(*chosen, *arrays)
 
     @overload
     def getcontol(
@@ -3255,7 +3259,7 @@ class Model(Held):
         BIYOS_delcontolrg
         """
         rows = picked(self, Constraints, "con", con)
-        self._call(*self._chosen("BIYOS_delcontol", Constraints, rows))
+        self._checked(*self._chosen("BIYOS_delcontol", Constraints, rows))
 
     @overload
     def setconmulstart(
@@ -3295,7 +3299,7 @@ class Model(Held):
         """
         setter = "BIYOS_setconmulstart"
         one, n, chosen = self._selected(setter, Constraints, con)
-        self._call(*chosen, doubles("mulstart", mulstart, n, one))
+        self._checked(*chosen, doubles("mulstart", mulstart, n, one))
 
     @overload
     def getconmulstart(self, con: One[Constraint]) -> Real | None: ...
@@ -3346,7 +3350,7 @@ class Model(Held):
         BIYOS_delconmulstartrg
         """
         rows = picked(self, Constraints, "con", con)
-        self._call(*self._chosen("BIYOS_delconmulstart", Constraints, rows))
+        self._checked(*self._chosen("BIYOS_delconmulstart", Constraints, rows))
 
     def getncon(self) -> Index:
         """Return the number of constraints.
@@ -3361,7 +3365,7 @@ class Model(Held):
         BIYOS_getncon
         """
         count = c_index()
-        self._call(lib.BIYOS_getncon, byref(count))
+        self._checked(lib.BIYOS_getncon, byref(count))
         return count.value
 
     @overload
@@ -3655,7 +3659,7 @@ class Model(Held):
         """
         one, n, chosen = self._selected("BIYOS_setobjsense", Objectives, obj)
         arrays = (ints("sense", sense, n, one),)
-        self._call(*chosen, *arrays)
+        self._checked(*chosen, *arrays)
 
     @overload
     def getobjsense(self, obj: One[Objective]) -> ObjectiveSense: ...
@@ -3727,7 +3731,7 @@ class Model(Held):
         """
         one, n, chosen = self._selected("BIYOS_setobjprio", Objectives, obj)
         arrays = (ints("prio", prio, n, one),)
-        self._call(*chosen, *arrays)
+        self._checked(*chosen, *arrays)
 
     @overload
     def getobjprio(self, obj: One[Objective]) -> int: ...
@@ -3795,7 +3799,7 @@ class Model(Held):
         """
         one, n, chosen = self._selected("BIYOS_setobjcoef", Objectives, obj)
         arrays = (doubles("coef", coef, n, one),)
-        self._call(*chosen, *arrays)
+        self._checked(*chosen, *arrays)
 
     @overload
     def getobjcoef(self, obj: One[Objective]) -> Real: ...
@@ -3876,7 +3880,7 @@ class Model(Held):
             doubles("atol", atol, n, one),
             doubles("rtol", rtol, n, one),
         )
-        self._call(*chosen, *arrays)
+        self._checked(*chosen, *arrays)
 
     @overload
     def getobjtol(self, obj: One[Objective]) -> tuple[Real, Real]: ...
@@ -3926,7 +3930,7 @@ class Model(Held):
         BIYOS_getnobj
         """
         count = c_index()
-        self._call(lib.BIYOS_getnobj, byref(count))
+        self._checked(lib.BIYOS_getnobj, byref(count))
         return count.value
 
     @overload
@@ -4216,7 +4220,7 @@ class Model(Held):
             doubles("lb", lb, n, one),
             doubles("ub", ub, n, one),
         )
-        self._call(*chosen, *arrays)
+        self._checked(*chosen, *arrays)
 
     @overload
     def getindbnd(self, ind: One[Indicator]) -> tuple[Real, Real]: ...
@@ -4299,7 +4303,7 @@ class Model(Held):
             indices_of(self, Variables, "var", var, n, one),
             ints("val", val, n, one),
         )
-        self._call(*chosen, *arrays)
+        self._checked(*chosen, *arrays)
 
     @overload
     def getindvar(self, ind: One[Indicator]) -> tuple[Variable, int]: ...
@@ -4354,7 +4358,7 @@ class Model(Held):
         BIYOS_getnind
         """
         count = c_index()
-        self._call(lib.BIYOS_getnind, byref(count))
+        self._checked(lib.BIYOS_getnind, byref(count))
         return count.value
 
     @overload
@@ -4620,7 +4624,7 @@ class Model(Held):
         BIYOS_getnsos
         """
         count = c_index()
-        self._call(lib.BIYOS_getnsos, byref(count))
+        self._checked(lib.BIYOS_getnsos, byref(count))
         return count.value
 
     def getnsosvar(
@@ -4695,7 +4699,9 @@ class Model(Held):
         members = index_view(size)
         weights = (c_real * size)()
         chosen = self._chosen("BIYOS_getsos", SpecialOrderedSets, every)
-        self._call(*chosen, size, kinds, counts, index_array(members), weights)
+        self._checked(
+            *chosen, size, kinds, counts, index_array(members), weights
+        )
         found = [SpecialOrderedSetKind(code) for code in kinds]
         var = Variables(self, members, self._gen)
         return found, list(counts), var, list(weights)
@@ -4899,7 +4905,7 @@ class Model(Held):
         BIYOS_getnpwl
         """
         count = c_index()
-        self._call(lib.BIYOS_getnpwl, byref(count))
+        self._checked(lib.BIYOS_getnpwl, byref(count))
         return count.value
 
     def getnpwlpt(
@@ -4960,7 +4966,7 @@ class Model(Held):
         xs = (c_real * size)()
         ys = (c_real * size)()
         chosen = self._chosen("BIYOS_getpwl", PiecewiseLinears, every)
-        self._call(*chosen, size, sizes, xs, ys)
+        self._checked(*chosen, size, sizes, xs, ys)
         return list(sizes), list(xs), list(ys)
 
     def addpwlnode(self, pwl: Index | PiecewiseLinear, arg: Offset) -> Offset:
@@ -4987,7 +4993,9 @@ class Model(Held):
         """
         pwl = index_of(self, PiecewiseLinears, "pwl", pwl)
         node = c_offset()
-        self._call(lib.BIYOS_addpwlnode, pwl, offset("arg", arg), byref(node))
+        self._checked(
+            lib.BIYOS_addpwlnode, pwl, offset("arg", arg), byref(node)
+        )
         return node.value
 
     @overload
@@ -5115,7 +5123,7 @@ class Model(Held):
             doubles("atol", atol, n, one),
             doubles("rtol", rtol, n, one),
         )
-        self._call(*chosen, *arrays)
+        self._checked(*chosen, *arrays)
 
     @overload
     def getconetol(
@@ -5172,7 +5180,7 @@ class Model(Held):
         BIYOS_delconetolrg
         """
         rows = picked(self, Cones, "cone", cone)
-        self._call(*self._chosen("BIYOS_delconetol", Cones, rows))
+        self._checked(*self._chosen("BIYOS_delconetol", Cones, rows))
 
     def getncone(self) -> Index:
         """Return the number of cones.
@@ -5187,7 +5195,7 @@ class Model(Held):
         BIYOS_getncone
         """
         count = c_index()
-        self._call(lib.BIYOS_getncone, byref(count))
+        self._checked(lib.BIYOS_getncone, byref(count))
         return count.value
 
     def getnconefun(
@@ -5250,7 +5258,7 @@ class Model(Held):
         kinds = (c_integer * len(every))()
         counts = (c_offset * len(every))()
         members = index_view(size)
-        self._call(*chosen, size, kinds, counts, index_array(members))
+        self._checked(*chosen, size, kinds, counts, index_array(members))
         found = [ConeKind(kind) for kind in kinds]
         return found, list(counts), Functions(self, members, self._gen)
 
@@ -5308,7 +5316,7 @@ class Model(Held):
         chosen = self._chosen("BIYOS_getconeprm", Cones, every)
         counts = (c_offset * len(every))()
         values = (c_real * size)()
-        self._call(*chosen, size, counts, values)
+        self._checked(*chosen, size, counts, values)
         return list(counts), list(values)
 
     @overload
@@ -5538,7 +5546,7 @@ class Model(Held):
             doubles("lb", lb, n, one),
             doubles("ub", ub, n, one),
         )
-        self._call(*chosen, *arrays)
+        self._checked(*chosen, *arrays)
 
     @overload
     def getcconbnd(self, ccon: One[Complement]) -> tuple[Real, Real]: ...
@@ -5623,7 +5631,7 @@ class Model(Held):
             doubles("atol", atol, n, one),
             doubles("rtol", rtol, n, one),
         )
-        self._call(*chosen, *arrays)
+        self._checked(*chosen, *arrays)
 
     @overload
     def getccontol(
@@ -5680,7 +5688,7 @@ class Model(Held):
         BIYOS_delccontolrg
         """
         rows = picked(self, Complements, "ccon", ccon)
-        self._call(*self._chosen("BIYOS_delccontol", Complements, rows))
+        self._checked(*self._chosen("BIYOS_delccontol", Complements, rows))
 
     def getnccon(self) -> Index:
         """Return the number of complements.
@@ -5695,7 +5703,7 @@ class Model(Held):
         BIYOS_getnccon
         """
         count = c_index()
-        self._call(lib.BIYOS_getnccon, byref(count))
+        self._checked(lib.BIYOS_getnccon, byref(count))
         return count.value
 
     @overload
@@ -6220,7 +6228,7 @@ class Model(Held):
             raise ValueError("the environment is closed")
         target = self._env._handle
         self._callbacks = source._callbacks.copy()
-        self._make(source._call, lib.BIYOS_copymdl, target)
+        self._make(source._checked, lib.BIYOS_copymdl, target)
 
     def _addhook(
         self,
@@ -6233,12 +6241,12 @@ class Model(Held):
         out = byref(idx)
         key = self._hooks.add(hk)
         try:
-            self._call(lib.BIYOS_addmdlhook, callback, key, knd, lvl, out)
+            self._checked(lib.BIYOS_addmdlhook, callback, key, knd, lvl, out)
         finally:
             self._hooks.settle(key, idx.value)
 
     def _delhook(self, idx: Index) -> None:
-        self._call(lib.BIYOS_delmdlhook, idx)
+        self._checked(lib.BIYOS_delmdlhook, idx)
         self._hooks.remove(idx)
 
     def _lookup(self, name: str) -> tuple[int, int]:
@@ -6252,7 +6260,7 @@ class Model(Held):
 
     def _chosen(
         self,
-        call: str,
+        stem: str,
         family: type[Block[View]],
         idx: Sequence[SupportsIndex] | Block[View],
         outputs: int = 0,
@@ -6260,18 +6268,18 @@ class Model(Held):
     ) -> Chosen:
         name = _WORDS[family] if word is None else word
         ranged = partial(self._ranged, family, outputs) if outputs else None
-        return chosen(self, call, family, name, idx, ranged)
+        return chosen(self, stem, family, name, idx, ranged)
 
     def _selected(
         self,
-        call: str,
+        stem: str,
         family: type[Block[View]],
         idx: SupportsIndex | Sequence[SupportsIndex] | Block[View],
         outputs: int = 0,
     ) -> tuple[bool, Index, tuple[Callable[..., int], Index, object]]:
         one, n = counted(idx)
         rows = picked(self, family, _WORDS[family], idx)
-        return one, n, self._chosen(call, family, rows, outputs)
+        return one, n, self._chosen(stem, family, rows, outputs)
 
     def _ranged(
         self,
@@ -6283,38 +6291,38 @@ class Model(Held):
     ) -> None:
         total: Index = getattr(self, f"getn{_WORDS[family]}")()
         if not 0 <= start <= stop <= total:
-            self._call(function, start, stop, *([None] * outputs))
+            self._checked(function, start, stop, *([None] * outputs))
 
     def _setname(
         self,
-        call: str,
+        stem: str,
         family: type[Block[View]],
         idx: SupportsIndex | Sequence[SupportsIndex] | Block[View],
         name: str | Sequence[str],
     ) -> None:
-        one, n, chosen = self._selected(call, family, idx)
-        self._call(*chosen, strings("name", name, n, one))
+        one, n, chosen = self._selected(stem, family, idx)
+        self._checked(*chosen, strings("name", name, n, one))
 
     def _delname(
         self,
-        call: str,
+        stem: str,
         family: type[Block[View]],
         idx: SupportsIndex | Sequence[SupportsIndex] | Block[View],
     ) -> None:
         idx = picked(self, family, _WORDS[family], idx)
-        self._call(*self._chosen(call, family, idx))
+        self._checked(*self._chosen(stem, family, idx))
 
     def _delete(
         self,
-        call: str,
+        stem: str,
         family: type[Block[View]],
         idx: SupportsIndex | Sequence[SupportsIndex] | Block[View],
     ) -> list[Index]:
         idx = picked(self, family, _WORDS[family], idx)
-        chosen = self._chosen(call, family, idx)
+        chosen = self._chosen(stem, family, idx)
         gone = self._gone(family, idx)
         total: Index = getattr(self, f"getn{_WORDS[family]}")()
-        self._call(*chosen, None)
+        self._checked(*chosen, None)
         if len(idx) > 0:
             self._gen += 1
         return _renumbered(total, gone)
@@ -6334,26 +6342,26 @@ class Model(Held):
 
     def _getname(
         self,
-        call: str,
+        stem: str,
         family: type[Block[View]],
         idx: SupportsIndex | Sequence[SupportsIndex] | Block[View],
     ) -> str | None | list[str | None]:
-        one, n, chosen = self._selected(call, family, idx, 1)
+        one, n, chosen = self._selected(stem, family, idx, 1)
         found = (c_char_p * n)()
-        self._call(*chosen, found)
+        self._checked(*chosen, found)
         names = [decoded(value) for value in found]
         return names[0] if one else names
 
     def _getlist(
         self,
-        call: str,
+        stem: str,
         family: type[Block[View]],
         idx: SupportsIndex | Sequence[SupportsIndex] | Block[View],
         *types: _Column,
     ) -> list[Any]:
-        one, n, chosen = self._selected(call, family, idx, len(types))
+        one, n, chosen = self._selected(stem, family, idx, len(types))
         found = [_output(column, n) for column in types]
-        self._call(*chosen, *map(_argument, found))
+        self._checked(*chosen, *map(_argument, found))
         columns = zip(types, found)
         return [self._column(column, values, one) for column, values in columns]
 
@@ -6365,13 +6373,13 @@ class Model(Held):
 
     def _count(
         self,
-        call: str,
+        stem: str,
         family: type[Block[View]],
         idx: Sequence[SupportsIndex] | Block[View],
         word: str | None = None,
     ) -> Offset:
         nnz = c_offset()
-        self._call(*self._chosen(call, family, idx, word=word), byref(nnz))
+        self._checked(*self._chosen(stem, family, idx, word=word), byref(nnz))
         return nnz.value
 
     def _addterms(
@@ -6401,11 +6409,11 @@ class Model(Held):
             for family, name, entries in arguments
         ]
         coefs = doubles("coef", coef, size)
-        self._call(getattr(lib, call), size, *arrays, coefs)
+        self._checked(getattr(lib, call), size, *arrays, coefs)
 
     def _addlists(
         self,
-        call: str,
+        stem: str,
         lead: _Argument,
         others: Sequence[_Argument],
         coef: object,
@@ -6414,9 +6422,9 @@ class Model(Held):
         if not isinstance(entries, Sized):
             entries = [index_of(self, family, name, entries)]
             others, coef = _single(others, coef)
-        chosen = self._chosen(call, family, entries)
+        chosen = self._chosen(stem, family, entries)
         cnt, arrays, coefs = self._lists(others, coef, len(entries))
-        self._call(*chosen, cnt, *arrays, coefs)
+        self._checked(*chosen, cnt, *arrays, coefs)
 
     def _lists(
         self, others: Sequence[_Argument], coef: object, count: int
@@ -6447,7 +6455,7 @@ class Model(Held):
         found = [index_view(size) for _ in types[1:]]
         values = (c_real * size)()
         counts = (c_offset * len(records))()
-        self._call(*chosen, size, counts, *map(index_array, found), values)
+        self._checked(*chosen, size, counts, *map(index_array, found), values)
         found.insert(place, repeated_view(records, counts))
         columns = zip(types, found)
         blocks = [self._column(column, view, False) for column, view in columns]
@@ -6464,7 +6472,7 @@ class Model(Held):
         cnt = (c_offset * len(idx))()
         var = index_view(nnz)
         chosen = self._chosen(f"BIYOS_get{name}", family, idx, word=word)
-        self._call(*chosen, nnz, cnt, index_array(var))
+        self._checked(*chosen, nnz, cnt, index_array(var))
         return list(cnt), Variables(self, var, self._gen)
 
     def _point(self, x: Sequence[Real]) -> Array[c_real] | None:
@@ -6475,7 +6483,7 @@ class Model(Held):
     ) -> None:
         mdl = self._handle.value
         try:
-            self._call(function, *arguments)
+            self._checked(function, *arguments)
         except Error as error:
             reraise(error, self._callbacks.taken(mdl))
 
@@ -6488,7 +6496,7 @@ class Model(Held):
         n = len(listed("name", name))
         names = strings("name", name, n)
         found = index_view(n)
-        self._call(function, n, names, index_array(found))
+        self._checked(function, n, names, index_array(found))
         return family(self, found, self._gen)
 
     def _added(
@@ -6499,6 +6507,6 @@ class Model(Held):
         *arguments: object,
     ) -> _Block:
         pos = c_index()
-        self._call(function, n, *arguments, byref(pos))
+        self._checked(function, n, *arguments, byref(pos))
         return family(self, range(pos.value, pos.value + n), self._gen)
 

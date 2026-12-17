@@ -200,7 +200,9 @@ class Env:
         BIYOS_setenvflgopt
         """
         option, kind = self._lookup(name)
-        self._call(_SETTERS[kind], option, *values.arguments(name, kind, val))
+        self._checked(
+            _SETTERS[kind], option, *values.arguments(name, kind, val)
+        )
 
     def getopt(self, name: str) -> Value:
         """Read an option.
@@ -230,7 +232,7 @@ class Env:
         """
         option, kind = self._lookup(name)
         found = values.slots(kind)
-        self._call(_GETTERS[kind], option, *map(byref, found))
+        self._checked(_GETTERS[kind], option, *map(byref, found))
         return values.value(name, kind, found)
 
     def delopt(self, name: str) -> None:
@@ -255,7 +257,7 @@ class Env:
         BIYOS_delenvopt
         """
         option = self._option(name)
-        self._call(lib.BIYOS_delenvopt, option)
+        self._checked(lib.BIYOS_delenvopt, option)
 
     def getoptver(self, name: str) -> Versions:
         """Read the versions that added, deprecated and retired an option.
@@ -283,7 +285,7 @@ class Env:
         option = self._option(name)
         numbers = (c_integer(), c_integer(), c_integer())
         pointers = (byref(number) for number in numbers)
-        self._call(lib.BIYOS_getoptver, option, *pointers)
+        self._checked(lib.BIYOS_getoptver, option, *pointers)
         return Versions(*(version_text(number.value) for number in numbers))
 
     def getoptrepl(self, name: str) -> str | None:
@@ -311,7 +313,7 @@ class Env:
         """
         option = self._option(name)
         found = c_integer()
-        self._call(lib.BIYOS_getoptrepl, option, byref(found))
+        self._checked(lib.BIYOS_getoptrepl, option, byref(found))
         if found.value == 0:
             return None
         return self._option_text(lib.BIYOS_getoptname, found.value)
@@ -332,7 +334,7 @@ class Env:
         BIYOS_getnopt
         """
         n = c_integer()
-        self._call(lib.BIYOS_getnopt, byref(n))
+        self._checked(lib.BIYOS_getnopt, byref(n))
         return n.value
 
     def getoptname(self, opt: int) -> str:
@@ -415,7 +417,7 @@ class Env:
         """
         option = self._option(name)
         scope = c_integer()
-        self._call(lib.BIYOS_getoptscope, option, byref(scope))
+        self._checked(lib.BIYOS_getoptscope, option, byref(scope))
         return OptionScope(scope.value)
 
     def getoptdflt(self, name: str) -> Scalar:
@@ -456,7 +458,7 @@ class Env:
                 " gives"
             )
         found = values.slots(kind)
-        self._call(_DEFAULTS[kind], option, *map(byref, found))
+        self._checked(_DEFAULTS[kind], option, *map(byref, found))
         return values.scalar(name, kind, found)
 
     def getoptflgdflt(self, name: str) -> Masks:
@@ -490,7 +492,7 @@ class Env:
             held = _NOUNS[kind]
             raise TypeError(f"option '{name}' is {held}, which has no parts")
         masks = c_mask(), c_mask()
-        self._call(lib.BIYOS_getoptflgdflt, option, *map(byref, masks))
+        self._checked(lib.BIYOS_getoptflgdflt, option, *map(byref, masks))
         return Masks(masks[0].value, masks[1].value)
 
     def getoptbnd(self, name: str) -> tuple[int, int] | tuple[Real, Real]:
@@ -526,10 +528,10 @@ class Env:
             raise TypeError(f"option '{name}' is {held}, which has no range")
         if kind == _capi.OPTKND_DBL:
             reals = c_real(), c_real()
-            self._call(lib.BIYOS_getoptdblbnd, option, *map(byref, reals))
+            self._checked(lib.BIYOS_getoptdblbnd, option, *map(byref, reals))
             return reals[0].value, reals[1].value
         ints = c_integer(), c_integer()
-        self._call(lib.BIYOS_getoptintbnd, option, *map(byref, ints))
+        self._checked(lib.BIYOS_getoptintbnd, option, *map(byref, ints))
         return ints[0].value, ints[1].value
 
     def getoptval(self, name: str) -> list[tuple[IntEnum, str]]:
@@ -691,7 +693,7 @@ class Env:
         key = text("name", name)
         table = checked_solver(solver)._filled()
         with self._busy():
-            self._call(lib.BIYOS_addenvldl, key, byref(table), None)
+            self._checked(lib.BIYOS_addenvldl, key, byref(table), None)
             self._factors[name] = solver
 
     def delfactor(self, name: str) -> None:
@@ -716,7 +718,7 @@ class Env:
         """
         key = text("name", name)
         with self._busy():
-            self._call(lib.BIYOS_delenvldl, key)
+            self._checked(lib.BIYOS_delenvldl, key)
             self._factors.pop(name, None)
 
     def interrupt(self) -> None:
@@ -766,28 +768,28 @@ class Env:
         out = byref(idx)
         key = self._hooks.add(hk)
         try:
-            self._call(lib.BIYOS_addenvhook, callback, key, knd, lvl, out)
+            self._checked(lib.BIYOS_addenvhook, callback, key, knd, lvl, out)
         finally:
             self._hooks.settle(key, idx.value)
 
     def _delhook(self, idx: Index) -> None:
-        self._call(lib.BIYOS_delenvhook, idx)
+        self._checked(lib.BIYOS_delenvhook, idx)
         self._hooks.remove(idx)
 
     def _lookup(self, name: str) -> tuple[int, int]:
         option = self._option(name)
         kind = c_integer()
-        self._call(lib.BIYOS_getoptknd, option, byref(kind))
+        self._checked(lib.BIYOS_getoptknd, option, byref(kind))
         return option, kind.value
 
     def _option(self, name: str) -> int:
         option = c_integer()
-        self._call(lib.BIYOS_getoptid, _name(name), byref(option))
+        self._checked(lib.BIYOS_getoptid, _name(name), byref(option))
         return option.value
 
     def _option_text(self, function: Callable[..., int], option: int) -> str:
         found = c_char_p()
-        self._call(function, option, byref(found))
+        self._checked(function, option, byref(found))
         return (found.value or b"").decode()
 
     def _choices(
@@ -797,16 +799,18 @@ class Env:
         slot: type[c_integer] | type[c_mask],
     ) -> list[tuple[int, str]]:
         n = c_index()
-        self._call(lib.BIYOS_getnoptval, option, byref(n))
+        self._checked(lib.BIYOS_getnoptval, option, byref(n))
         numbers = (slot * n.value)()
         names = (c_char_p * n.value)()
-        self._call(function, option, n.value, numbers, names)
+        self._checked(function, option, n.value, numbers, names)
         return [
             (number, (label or b"").decode())
             for number, label in zip(numbers, names)
         ]
 
-    def _call(self, function: Callable[..., int], *arguments: object) -> None:
+    def _checked(
+        self, function: Callable[..., int], *arguments: object
+    ) -> None:
         with self._busy():
             if not self._open():
                 raise ValueError("the environment is closed")

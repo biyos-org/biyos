@@ -66,7 +66,9 @@ class Held:
             raise
         return True
 
-    def _call(self, function: Callable[..., int], *arguments: object) -> None:
+    def _checked(
+        self, function: Callable[..., int], *arguments: object
+    ) -> None:
         with self._env._busy():
             self._run(function, *arguments)
 
