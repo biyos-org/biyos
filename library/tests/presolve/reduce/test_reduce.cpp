@@ -12,11 +12,11 @@
 
 #include <gtest/gtest.h>
 
+#include <algorithm>
 #include <array>
 #include <cstddef>
 #include <memory>
 #include <ranges>
-#include <span>
 #include <vector>
 
 namespace
@@ -89,22 +89,6 @@ std::vector<Real> residual_of(const Matrix &matrix, const Multipliers &multiplie
     return residual;
 }
 
-bool same(std::span<const Real> a, std::span<const Real> b)
-{
-    if (a.size() != b.size())
-    {
-        return false;
-    }
-    for (std::size_t k = 0; k < a.size(); ++k)
-    {
-        if (!identical(a[k], b[k]))
-        {
-            return false;
-        }
-    }
-    return true;
-}
-
 class ReductionTest : public Contract<Presolver, presolve_env>
 {
   protected:
@@ -149,8 +133,8 @@ TEST_P(ReductionTest, KnownPoint)
     const Multipliers multipliers{.rows = lambda, .bounds = z};
     forward(multipliers);
     undo(multipliers);
-    EXPECT_TRUE(same(lambda, kRowsAtSolution));
-    EXPECT_TRUE(same(z, kBoundsAtSolution));
+    EXPECT_TRUE(std::ranges::equal(lambda, kRowsAtSolution, identical));
+    EXPECT_TRUE(std::ranges::equal(z, kBoundsAtSolution, identical));
 }
 
 TEST_P(ReductionTest, Residual)
@@ -167,9 +151,9 @@ TEST_P(ReductionTest, Residual)
             EXPECT_TRUE(identical(lambda[to_size(i)], 0.0)) << i;
         }
     }
-    EXPECT_TRUE(same(residual_of(reduction_.matrix, multipliers), before));
+    EXPECT_TRUE(std::ranges::equal(residual_of(reduction_.matrix, multipliers), before, identical));
     undo(multipliers);
-    EXPECT_TRUE(same(residual_of(reduction_.matrix, multipliers), before));
+    EXPECT_TRUE(std::ranges::equal(residual_of(reduction_.matrix, multipliers), before, identical));
 }
 
 INSTANTIATE_TEST_SUITE_P(Bricks,
