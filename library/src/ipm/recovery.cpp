@@ -81,6 +81,7 @@ Recovery::Recovery(Inner inner,
               registry,
               lookup,
               preset,
+              stopping::restoration_slots_of(preset),
               deadline,
               timing),
       start_(engine_.iterate()), x_(to_size(inner.outer.variables)), s_(to_size(inner.outer.slacks))

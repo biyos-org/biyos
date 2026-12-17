@@ -5,6 +5,7 @@
 #include "core/numeric/tolerances.hpp"
 #include "core/options/lookup.hpp"
 #include "core/options/options.hpp"
+#include "core/stopping/stopping.hpp"
 #include "core/timing/deadline.hpp"
 #include "core/timing/timer.hpp"
 #include "environment.hpp"
@@ -73,6 +74,7 @@ using biyos::ipm::Values;
 using biyos::ipm::Violation;
 using biyos::linalg::LinearSolver;
 using biyos::linalg::Refining;
+using biyos::stopping::slots_of;
 using biyos::test::allocations;
 using biyos::test::Bound;
 using biyos::test::Quadratic;
@@ -389,6 +391,7 @@ std::size_t restore_allocations(Env &env, TimingTree &tree, int limit)
                   env.registry(),
                   lookup,
                   Stopping::Kkt,
+                  slots_of(Stopping::Kkt),
                   deadline,
                   timing);
     const std::size_t before = allocations();
@@ -441,6 +444,7 @@ TEST(AllocationTest, Spans)
                   env.registry(),
                   lookup,
                   Stopping::Kkt,
+                  slots_of(Stopping::Kkt),
                   deadline,
                   timing);
     const TimingTree::Node *const nodes = tree.nodes().data();
