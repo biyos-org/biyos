@@ -24,6 +24,7 @@
 #include <cmath>
 #include <cstddef>
 #include <span>
+#include <utility>
 #include <vector>
 
 namespace
@@ -64,16 +65,20 @@ struct Solved
     Report engine;
 };
 
-class VerifyTest : public testing::Test
+class Harness : public testing::Test
 {
   protected:
+    Harness(Model built, std::vector<Real> first) : start(std::move(first)), model(std::move(built))
+    {
+    }
+
     void SetUp() override { biyos::solver::add_bricks(env.registry(), env.pool()); }
 
     Outcome run()
     {
         const biyos::Deadline deadline(lookup, env.clock(), env.interrupt());
         return biyos::ipm::solve(form,
-                                 kStart,
+                                 start,
                                  env.registry(),
                                  lookup,
                                  Stopping::Kkt,
@@ -99,10 +104,17 @@ class VerifyTest : public testing::Test
     Lookup lookup{env.options()};
     TimingTree tree;
     Timing timing{env.stream(), tree};
-    Model model = biyos::test::quadratic(ObjectiveSense::Minimize);
+    std::vector<Real> start;
+    Model model;
     Evaluation evaluation{model, env.stream(), env.pool()};
     Problem problem{model, evaluation, lookup};
     Form form = Form::build(problem, lookup, timing);
+};
+
+class VerifyTest : public Harness
+{
+  protected:
+    VerifyTest() : Harness(biyos::test::quadratic(ObjectiveSense::Minimize), kStart) {}
 };
 
 TEST_F(VerifyTest, Agrees)
