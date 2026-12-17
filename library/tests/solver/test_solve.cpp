@@ -390,6 +390,14 @@ TEST_P(SolveTest, Flat)
     EXPECT_NE(result.termination, TerminationStatus::LocallyInfeasible);
 }
 
+TEST_P(SolveTest, Underflow)
+{
+    env.options().set_int(Option::IterationLimit, 100);
+    const Result result = solve(biyos::test::underflowing());
+    EXPECT_EQ(result.termination, TerminationStatus::LocallyInfeasible);
+    EXPECT_EQ(result.claim, Claim::Local);
+}
+
 TEST_P(SolveTest, Gap)
 {
     env.options().set_int(Option::Stopping, BIYOS_STOP_GAP);

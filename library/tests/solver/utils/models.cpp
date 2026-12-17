@@ -263,4 +263,20 @@ Model weibull()
     return model;
 }
 
+Model underflowing()
+{
+    Model model;
+    model.add_variables(std::array{continuous(kUnderflow, 2.0 * kUnderflow)});
+    model.add_functions(std::array{0.0, 1.0},
+                        std::array<Offset, 3>{0, 1, 1},
+                        {{.variable = 0, .coefficient = 1.0}});
+    const std::array x{model.add_variable_node(0)};
+    const std::array negated{model.add_node(BIYOS_OP_NEG, x, {})};
+    const std::array decay{model.add_node(BIYOS_OP_EXP, negated, {})};
+    model.attach_expressions(std::array<Index, 1>{1}, decay);
+    model.add_constraints(std::array{Constraint{.function = 1, .lower = 0.0, .upper = 0.0}});
+    add_objective(model, 0, ObjectiveSense::Minimize);
+    return model;
+}
+
 }
