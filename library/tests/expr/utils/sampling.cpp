@@ -321,8 +321,15 @@ Graph biyos::test::operator_graph(Operator op, const Parameters &parameters)
 
 std::vector<Interval> biyos::test::enclosures(const Graph &graph, std::span<const Interval> box)
 {
+    return enclosures(graph, box, default_tolerances());
+}
+
+std::vector<Interval> biyos::test::enclosures(const Graph &graph,
+                                              std::span<const Interval> box,
+                                              const Tolerances &tolerances)
+{
     std::vector<Interval> nodes(static_cast<std::size_t>(graph.size()), Interval::empty());
-    biyos::enclose(graph, box, default_tolerances(), nodes);
+    biyos::enclose(graph, box, tolerances, nodes);
     return nodes;
 }
 

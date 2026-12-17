@@ -1,6 +1,7 @@
 #include "biyos/biyos.h"
 #include "chords.hpp"
 #include "core/numbers.hpp"
+#include "core/numeric/tolerances.hpp"
 #include "draws.hpp"
 #include "expr/analysis/curvature/curvature.hpp"
 #include "expr/analysis/curvature/logic.hpp"
@@ -8,6 +9,7 @@
 #include "expr/analysis/intervals/interval.hpp"
 #include "expr/graph/graph.hpp"
 #include "expr/graph/node.hpp"
+#include "reference.hpp"
 #include "refusal.hpp"
 #include "sampling.hpp"
 
@@ -34,8 +36,10 @@ using biyos::Operator;
 using biyos::Real;
 using biyos::Shapes;
 using biyos::to_size;
+using biyos::Tolerances;
 using biyos::test::Box;
 using biyos::test::box_of;
+using biyos::test::default_tolerances;
 using biyos::test::draw_box;
 using biyos::test::draw_graph;
 using biyos::test::enclosures;
@@ -66,12 +70,17 @@ std::span<const Offset> one(const Offset &node)
     return {&node, 1};
 }
 
-Shapes classified(const Graph &graph, std::span<const Interval> box)
+Shapes classified(const Graph &graph, std::span<const Interval> box, const Tolerances &tolerances)
 {
-    const std::vector<Interval> nodes = enclosures(graph, box);
+    const std::vector<Interval> nodes = enclosures(graph, box, tolerances);
     Shapes shapes(graph);
     shapes.classify(graph, nodes);
     return shapes;
+}
+
+Shapes classified(const Graph &graph, std::span<const Interval> box)
+{
+    return classified(graph, box, default_tolerances());
 }
 
 std::vector<Curvature> curvatures_of(const Graph &graph, const Shapes &shapes)
@@ -86,10 +95,11 @@ std::vector<Curvature> curvatures_of(const Graph &graph, const Shapes &shapes)
 
 Shapes expect_chords(const Graph &graph,
                      std::span<const Interval> box,
+                     const Tolerances &tolerances,
                      Engine &engine,
                      int &reported)
 {
-    Shapes shapes = classified(graph, box);
+    Shapes shapes = classified(graph, box, tolerances);
     const std::vector<Curvature> curvatures = curvatures_of(graph, shapes);
     biyos::test::expect_chords(
         {.graph = graph, .box = box, .curvatures = curvatures, .reported = reported},
@@ -104,10 +114,11 @@ Offset root(const Graph &graph)
 
 void expect_operator(const Graph &graph,
                      std::span<const Interval> box,
+                     const Tolerances &tolerances,
                      Engine &engine,
                      int &reported)
 {
-    const Shapes shapes = expect_chords(graph, box, engine, reported);
+    const Shapes shapes = expect_chords(graph, box, tolerances, engine, reported);
     const Offset node = root(graph);
     std::vector<Monotonicity> monotonicities(graph.children(node).size());
     for (std::size_t k = 0; k < monotonicities.size(); ++k)
@@ -121,9 +132,10 @@ void expect_operator(const Graph &graph,
 
 Curvature root_of(const Graph &graph, std::span<const Interval> box)
 {
+    const Tolerances tolerances = default_tolerances();
     Engine engine(kSeed);
     int reported = 0;
-    return expect_chords(graph, box, engine, reported).curvature(root(graph));
+    return expect_chords(graph, box, tolerances, engine, reported).curvature(root(graph));
 }
 
 Curvature over(const Graph &graph, Interval x)
@@ -511,13 +523,14 @@ TEST(CurvatureTest, Branches)
 TEST(CurvatureTest, DecidedComparisons)
 {
     const Box box{Interval(1.0, 2.0), Interval(3.0, 4.0), kZero};
+    const Tolerances tolerances = default_tolerances();
     for (int code = BIYOS_OP_LE; code <= BIYOS_OP_NE; ++code)
     {
         const auto op = static_cast<Operator>(code);
         const Graph graph = compared(op, squared);
         Engine engine(kSeed);
         int reported = 0;
-        const Shapes shapes = expect_chords(graph, box, engine, reported);
+        const Shapes shapes = expect_chords(graph, box, tolerances, engine, reported);
         expect_held(shapes, graph, root(graph));
         const Box wide{Interval(-3.0, 3.0), Interval(3.0, 4.0), kZero};
         EXPECT_EQ(root_of(compared(op, wave), wide), kNeither) << code;
@@ -538,9 +551,10 @@ TEST(CurvatureTest, DecidedConnectives)
     const Offset all = graph.add(Operator::And, std::array{above, negated});
     const Offset any = graph.add(Operator::Or, std::array{below, above});
     const Box box{Interval(3.0, 4.0), Interval(1.0, 2.0), Interval(1.0, 3.0)};
+    const Tolerances tolerances = default_tolerances();
     Engine engine(kSeed);
     int reported = 0;
-    const Shapes shapes = expect_chords(graph, box, engine, reported);
+    const Shapes shapes = expect_chords(graph, box, tolerances, engine, reported);
     for (const Offset node : {below, above, negated, all, any})
     {
         expect_held(shapes, graph, node);
@@ -569,13 +583,17 @@ TEST(CurvatureTest, Taken)
     const Box below{Interval(1.0, 2.0), Interval(3.0, 4.0), near};
     const Box above{Interval(3.0, 4.0), Interval(1.0, 2.0), near};
     const Graph graph = branched(squared, cap);
+    const Tolerances tolerances = default_tolerances();
     Engine engine(kSeed);
     int reported = 0;
-    expect_shape(expect_chords(graph, below, engine, reported), graph, kConvex, then);
-    expect_shape(expect_chords(graph, above, engine, reported), graph, kConcave, otherwise);
+    expect_shape(expect_chords(graph, below, tolerances, engine, reported), graph, kConvex, then);
+    expect_shape(expect_chords(graph, above, tolerances, engine, reported),
+                 graph,
+                 kConcave,
+                 otherwise);
     const Graph waved = branched(squared, wave);
     const Box wide{below[0], below[1], Interval(-3.0, 3.0)};
-    expect_shape(expect_chords(waved, wide, engine, reported), waved, kNeither, then);
+    expect_shape(expect_chords(waved, wide, tolerances, engine, reported), waved, kNeither, then);
     const Graph missed = branched(squared, logarithm);
     const Box negative{below[0], below[1], Interval(-3.0, -1.0)};
     EXPECT_EQ(root_of(missed, negative), kNeither);
@@ -589,6 +607,7 @@ TEST(CurvatureTest, Undecided)
 
 TEST(CurvatureTest, DecidedSampled)
 {
+    const Tolerances tolerances = default_tolerances();
     Engine engine(kSeed);
     int reported = 0;
     int claimed = 0;
@@ -604,12 +623,12 @@ TEST(CurvatureTest, DecidedSampled)
         const Box box = draw_box(engine);
         for (const Graph &graph : curved)
         {
-            const Shapes shapes = expect_chords(graph, box, engine, reported);
+            const Shapes shapes = expect_chords(graph, box, tolerances, engine, reported);
             claimed += shapes.curvature(root(graph)) == kNeither ? 0 : 1;
         }
         for (const Graph &graph : plain)
         {
-            expect_operator(graph, box, engine, reported);
+            expect_operator(graph, box, tolerances, engine, reported);
         }
     }
     EXPECT_GT(claimed, kBoxes);
@@ -658,6 +677,7 @@ TEST(CurvatureTest, Sizes)
 
 TEST(CurvatureTest, Sampled)
 {
+    const Tolerances tolerances = default_tolerances();
     for (const int number : sampled_codes())
     {
         const auto op = static_cast<Operator>(number);
@@ -669,13 +689,14 @@ TEST(CurvatureTest, Sampled)
             const Graph graph = operator_graph(op, parameters_of(op, engine));
             const bool tame = round % 2 == 0;
             const Box box = tame ? draw_box(engine) : box_of(engine);
-            expect_operator(graph, box, engine, reported);
+            expect_operator(graph, box, tolerances, engine, reported);
         }
     }
 }
 
 TEST(CurvatureTest, Random)
 {
+    const Tolerances tolerances = default_tolerances();
     Engine engine(kSeed);
     int reported = 0;
     for (int round = 0; round < kGraphs; ++round)
@@ -683,6 +704,6 @@ TEST(CurvatureTest, Random)
         const Graph graph = draw_graph(engine, kSize);
         const Box box = draw_box(engine);
         SCOPED_TRACE("graph " + std::to_string(round));
-        expect_chords(graph, box, engine, reported);
+        expect_chords(graph, box, tolerances, engine, reported);
     }
 }

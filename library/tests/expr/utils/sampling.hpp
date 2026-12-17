@@ -1,6 +1,7 @@
 #pragma once
 
 #include "core/numbers.hpp"
+#include "core/numeric/tolerances.hpp"
 #include "expr/analysis/intervals/interval.hpp"
 #include "expr/graph/graph.hpp"
 #include "expr/graph/node.hpp"
@@ -41,6 +42,9 @@ Parameters parameters_of(Operator op, Engine &engine);
 Graph operator_graph(Operator op, const Parameters &parameters);
 Box box_of(Engine &engine);
 std::vector<Interval> enclosures(const Graph &graph, std::span<const Interval> box);
+std::vector<Interval> enclosures(const Graph &graph,
+                                 std::span<const Interval> box,
+                                 const Tolerances &tolerances);
 void expect_sampled(const Check &check, Engine &engine);
 std::string text(Real value);
 
