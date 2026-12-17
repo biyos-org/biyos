@@ -7,6 +7,7 @@
 #include "core/timing/timer.hpp"
 #include "ipm/form/form.hpp"
 #include "ipm/form/iterate.hpp"
+#include "ipm/form/layout.hpp"
 #include "ipm/form/problem.hpp"
 #include "ipm/restore/restore.hpp"
 #include "linalg/sparse/columns.hpp"
@@ -92,18 +93,39 @@ Split split(Real residual, Real mu) noexcept
     return {.p = p, .n = n};
 }
 
-Real inside(Real value, Real lower, Real upper) noexcept
+Real pushed_low(Real lower) noexcept
 {
-    const Real low = bounded(lower) ? lower + Tolerances::bound_move(lower) : lower;
-    const Real high = bounded(upper) ? upper - Tolerances::bound_move(upper) : upper;
-    return (std::max)(low, (std::min)(value, high));
+    return bounded(lower) ? lower + Tolerances::bound_move(lower) : lower;
+}
+
+Real pushed_high(Real upper) noexcept
+{
+    return bounded(upper) ? upper - Tolerances::bound_move(upper) : upper;
 }
 
 void push(std::span<const Real> from, const Box &box, std::span<Real> to) noexcept
 {
     for (std::size_t j = 0; j < from.size(); ++j)
     {
-        to[j] = inside(from[j], box.lower[j], box.upper[j]);
+        const Real low = pushed_low(box.lower[j]);
+        const Real high = pushed_high(box.upper[j]);
+        to[j] = (std::max)(low, (std::min)(from[j], high));
+    }
+}
+
+void follow(std::span<const Real> rows,
+            const Subset &subset,
+            const Box &box,
+            std::span<Real> s) noexcept
+{
+    for (std::size_t k = 0; k < s.size(); ++k)
+    {
+        const Real row = rows[to_size(subset.members[k])];
+        const bool inside = pushed_low(box.lower[k]) < row && row < pushed_high(box.upper[k]);
+        if (inside)
+        {
+            s[k] = row;
+        }
     }
 }
 
@@ -141,7 +163,7 @@ class Elastic final : public Problem
     bool reweight(Real mu) override;
     std::optional<Real> restoration_scale() const override;
 
-    const Form &form() const noexcept;
+    Form &form() noexcept;
     void center(std::span<const Real> x, Real mu) noexcept;
 
   private:
@@ -276,7 +298,7 @@ std::optional<Real> Elastic::restoration_scale() const
     return Feasibility::kPenalty * slope_;
 }
 
-const Form &Elastic::form() const noexcept
+Form &Elastic::form() noexcept
 {
     return form_;
 }
@@ -299,6 +321,7 @@ Feasibility::~Feasibility() = default;
 Problem *Feasibility::do_prepare(Form &form, Timing)
 {
     elastic_ = std::make_unique<Elastic>(form);
+    rows_.assign(to_size(form.counts().rows), 0.0);
     return elastic_.get();
 }
 
@@ -329,10 +352,16 @@ Real Feasibility::do_start(const Entry &entry, Iterate &inner)
     return mu;
 }
 
-void Feasibility::do_recover(const Iterate &inner, std::span<Real> x, std::span<Real> s, Timing)
+void Feasibility::do_recover(const Iterate &inner,
+                             std::span<Real> x,
+                             std::span<Real> s,
+                             Timing timing)
 {
     std::ranges::copy(std::span(inner.x).first(x.size()), x.begin());
     std::ranges::copy(inner.s, s.begin());
+    Form &form = elastic_->form();
+    form.rows(x, rows_, timing);
+    follow(rows_, form.layout().rows, form.relaxed().s, s);
 }
 
 }

@@ -95,6 +95,7 @@ class Form
     void values_at(std::span<const Real> x, Values &values, Timing timing);
     Real trial_at(std::span<const Real> x, std::span<Real> rows);
     void rows_at(std::span<const Real> x, std::span<Real> rows);
+    void rows(std::span<const Real> x, std::span<Real> rows, Timing timing);
     void jacobian_at(std::span<const Real> x, std::span<Real> values);
     void hessian_at(std::span<const Real> x,
                     Real weight,

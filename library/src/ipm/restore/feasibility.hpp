@@ -9,6 +9,7 @@
 
 #include <memory>
 #include <span>
+#include <vector>
 
 namespace biyos::ipm
 {
@@ -32,6 +33,7 @@ class Feasibility final : public Restoration
                     Timing timing) override;
 
     std::unique_ptr<Elastic> elastic_;
+    std::vector<Real> rows_;
 };
 
 }
