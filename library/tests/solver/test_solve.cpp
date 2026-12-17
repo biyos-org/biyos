@@ -6,6 +6,7 @@
 #include "core/env/status.hpp"
 #include "core/events/event.hpp"
 #include "core/numbers.hpp"
+#include "core/numeric/tolerances.hpp"
 #include "core/options/lookup.hpp"
 #include "core/options/options.hpp"
 #include "core/stopping/stopping.hpp"
@@ -55,6 +56,7 @@ using biyos::Real;
 using biyos::ResultStatus;
 using biyos::Session;
 using biyos::TerminationStatus;
+using biyos::Tolerances;
 using biyos::linalg::LinearSolver;
 using biyos::solver::Result;
 using biyos::stopping::Check;
@@ -78,9 +80,10 @@ constexpr std::string_view kRefusedFeasibility =
 constexpr std::string_view kRefusedComplementarity =
     "solver: the recheck refuses the point on complementarity";
 
-constexpr std::array<std::string_view, 5> kNames{biyos::stopping::kFeasibility,
+constexpr std::array<std::string_view, 6> kNames{biyos::stopping::kFeasibility,
                                                  biyos::stopping::kStationarity,
                                                  biyos::stopping::kComplementarity,
+                                                 biyos::stopping::kCertificate,
                                                  "iterations",
                                                  "deadline"};
 
@@ -156,6 +159,20 @@ std::vector<Setting> settings()
 std::string setting_name(const testing::TestParamInfo<Setting> &info)
 {
     return info.param.solver + "_" + info.param.kkt;
+}
+
+void expect_ray(const Model &model, const Result &result, Real tolerance)
+{
+    ASSERT_EQ(result.point.rows.size(), 1U);
+    ASSERT_EQ(result.point.bounds.size(), 1U);
+    const Real row = result.point.rows[0];
+    const Real bound = result.point.bounds[0];
+    const Real size = (std::max)(std::abs(row), std::abs(bound));
+    EXPECT_GT(row, 0.0);
+    EXPECT_LT(bound, 0.0);
+    EXPECT_LE(std::abs(row + bound), tolerance * size);
+    const Real support = row * model.constraint(0).lower + bound * model.variable(0).upper;
+    EXPECT_GT(support, 0.0);
 }
 
 bool gap(const Check &check)
@@ -359,16 +376,24 @@ TEST_P(SolveTest, Warm)
 
 TEST_P(SolveTest, Infeasible)
 {
-    env.options().set_string(Option::IpmCorrect, "fixed");
     env.options().set_string(Option::IpmGlobalize, "none");
     env.options().set_int(Option::IterationLimit, 30);
-    const Result result = solve(biyos::test::infeasible());
-    EXPECT_EQ(result.termination, TerminationStatus::IterationLimit);
-    EXPECT_EQ(result.report.status, TerminationStatus::IterationLimit);
-    EXPECT_EQ(result.primal, ResultStatus::Infeasible);
-    EXPECT_EQ(result.claim, Claim::None);
-    EXPECT_EQ(check_of(result.report, biyos::stopping::kFeasibility).verdict, Verdict::Failed);
-    EXPECT_EQ(check_of(result.report, "iterations").verdict, Verdict::Passed);
+    const Model model = biyos::test::infeasible();
+    for (const std::string correction : {"fixed", "inertia"})
+    {
+        env.options().set_string(Option::IpmCorrect, correction);
+        const Result result = solve(model);
+        EXPECT_EQ(result.termination, TerminationStatus::Infeasible) << correction;
+        EXPECT_EQ(result.report.status, TerminationStatus::Infeasible) << correction;
+        EXPECT_EQ(result.primal, ResultStatus::Infeasible) << correction;
+        EXPECT_EQ(result.dual, ResultStatus::Certificate) << correction;
+        EXPECT_EQ(result.claim, Claim::Global) << correction;
+        const Check &certificate = check_of(result.report, biyos::stopping::kCertificate);
+        EXPECT_EQ(certificate.verdict, Verdict::Passed) << correction;
+        EXPECT_EQ(check_of(result.report, "iterations").verdict, Verdict::Failed) << correction;
+        SCOPED_TRACE(correction);
+        expect_ray(model, result, Tolerances(Lookup(env.options())).stationarity().relative);
+    }
 }
 
 TEST_P(SolveTest, Unreachable)

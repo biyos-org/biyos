@@ -50,6 +50,10 @@ ResultStatus status_of(Verdict verdict) noexcept
 
 ResultStatus dual_of(const Report &report)
 {
+    if (stopping::detection_of(report) != nullptr)
+    {
+        return ResultStatus::Certificate;
+    }
     const Verdict stationarity = check_of(report, stopping::kStationarity).verdict;
     const Verdict complementarity = check_of(report, stopping::kComplementarity).verdict;
     if (stationarity == Verdict::Failed || complementarity == Verdict::Failed)

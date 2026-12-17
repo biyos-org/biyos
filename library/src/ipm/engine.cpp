@@ -214,7 +214,8 @@ bool Engine::exited()
 
 bool Engine::refuses()
 {
-    if (referee_ == nullptr || report_->claim == Claim::None)
+    if (referee_ == nullptr || report_->claim == Claim::None ||
+        stopping::detection_of(*report_) != nullptr)
     {
         return false;
     }
