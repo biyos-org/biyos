@@ -341,6 +341,7 @@ target_link_libraries(test_solver PRIVATE biyos_internal)
 biyos_add_test(test_presolve
     presolve/test_derive.cpp
     presolve/test_duals.cpp
+    presolve/test_engine.cpp
     presolve/test_rows.cpp
     presolve/utils/lines.cpp)
 target_include_directories(test_presolve PRIVATE presolve/utils utils)

@@ -51,6 +51,7 @@ class Rows
 
     Index n_rows() const noexcept;
     Index n_columns() const noexcept;
+    Offset n_entries() const noexcept;
     const Row &row(Index i) const noexcept;
     const Column &column(Index j) const noexcept;
     std::span<const Entry> row_entries(Index i) const noexcept;

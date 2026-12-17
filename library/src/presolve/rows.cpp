@@ -123,6 +123,11 @@ Index Rows::n_columns() const noexcept
     return to_index(columns_.size());
 }
 
+Offset Rows::n_entries() const noexcept
+{
+    return to_offset(across_.entries.size());
+}
+
 const Row &Rows::row(Index i) const noexcept
 {
     return rows_[to_size(i)];
