@@ -325,18 +325,22 @@ bool Filter::charged(const Reference &now,
                      Pricing pricing) const noexcept
 {
     const Real theta = now.measures.theta;
-    const bool rise =
-        theta <= theta_min_ && !switching(theta, now.slope, alpha) && raised(next, now.measures);
+    return theta <= theta_min_ && !switching(theta, now.slope, alpha) &&
+           raised(next, now.measures) && priced(theta, next.theta, alpha, pricing);
+}
+
+bool Filter::priced(Real theta, Real next, Real alpha, Pricing pricing) noexcept
+{
     switch (pricing)
     {
     case Pricing::Full:
-        return rise;
+        return true;
     case Pricing::Cut:
-        return rise && first_order(theta, next.theta, alpha);
+        return first_order(theta, next, alpha);
     case Pricing::Off:
         return false;
     }
-    return rise;
+    return true;
 }
 
 Filter::Series Filter::second_order(Trial &trial, const Reference &now, Real alpha, Real mu) const
