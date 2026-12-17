@@ -44,10 +44,10 @@ void say(biyos::Env &env, const std::string &text)
     env.stream().emit(EventKind::Message, EventLevel::Info, fill);
 }
 
-void fail_inside(biyos::Env &env, int &calls)
+void fail_inside(biyos::Env &env, int &runs)
 {
     const ErrorScope scope(env);
-    ++calls;
+    ++runs;
     status_after(env, [] { throw std::runtime_error("inner"); });
 }
 
@@ -264,11 +264,11 @@ TEST(FirewallTest, CurrentMessage)
 TEST(FirewallTest, NestedFailure)
 {
     biyos::Env env;
-    int calls = 0;
-    const auto nest = [&](const Event &) { fail_inside(env, calls); };
+    int runs = 0;
+    const auto nest = [&](const Event &) { fail_inside(env, runs); };
     env.events().add_hook(EventKind::Message, EventLevel::Error, nest);
     EXPECT_EQ(status_after(env, [] { throw std::runtime_error("outer"); }), BIYOS_ERR_INTERNAL);
-    EXPECT_EQ(calls, 1);
+    EXPECT_EQ(runs, 1);
     EXPECT_STREQ(env.last_error().text, "internal error: outer");
 }
 
@@ -276,11 +276,11 @@ TEST(FirewallTest, QuietSuccess)
 {
     biyos::Env env;
     env.stream().record(ErrorKind::InvalidArgument, "earlier");
-    int calls = 0;
-    const auto nest = [&](const Event &) { fail_inside(env, calls); };
+    int runs = 0;
+    const auto nest = [&](const Event &) { fail_inside(env, runs); };
     env.events().add_hook(EventKind::Message, EventLevel::Info, nest);
     EXPECT_EQ(status_after(env, [&] { say(env, "info"); }), BIYOS_OK);
-    EXPECT_EQ(calls, 1);
+    EXPECT_EQ(runs, 1);
     EXPECT_STREQ(env.last_error().text, "earlier");
 }
 

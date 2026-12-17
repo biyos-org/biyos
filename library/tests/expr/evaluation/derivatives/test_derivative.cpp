@@ -231,7 +231,7 @@ void expect_entries(const std::vector<Real> &found, const std::vector<Real> &wan
     }
 }
 
-struct Call
+struct Sweep
 {
     const Tape *tape;
     std::span<const Real> point;
@@ -242,33 +242,33 @@ struct Call
     std::span<Real> out;
 };
 
-void call_jacobian(const Call &call)
+void run_jacobian(const Sweep &sweep)
 {
-    Workspace &workspace = *call.workspace;
-    Adjoints &adjoints = *call.adjoints;
+    Workspace &workspace = *sweep.workspace;
+    Adjoints &adjoints = *sweep.adjoints;
     const Tolerances tolerances = default_tolerances();
-    jacobian(*call.tape, call.point, tolerances, workspace, adjoints, call.values, call.out);
+    jacobian(*sweep.tape, sweep.point, tolerances, workspace, adjoints, sweep.values, sweep.out);
 }
 
-void call_weighted(const Call &call)
+void run_weighted(const Sweep &sweep)
 {
-    const Tape &tape = *call.tape;
-    Workspace &workspace = *call.workspace;
-    Adjoints &adjoints = *call.adjoints;
+    const Tape &tape = *sweep.tape;
+    Workspace &workspace = *sweep.workspace;
+    Adjoints &adjoints = *sweep.adjoints;
     const Tolerances tolerances = default_tolerances();
     weighted_gradient(tape,
-                      call.point,
-                      call.weights,
+                      sweep.point,
+                      sweep.weights,
                       tolerances,
                       workspace,
                       adjoints,
-                      call.values,
-                      call.out);
+                      sweep.values,
+                      sweep.out);
 }
 
-std::string refused(void (*sweep)(const Call &), const Call &call)
+std::string refused(void (*run)(const Sweep &), const Sweep &sweep)
 {
-    return refusal([&] { sweep(call); });
+    return refusal([&] { run(sweep); });
 }
 
 bool cleared(const Adjoints &adjoints)
@@ -822,7 +822,7 @@ TEST(DerivativeTest, Sizes)
     std::vector<Real> values(2);
     std::vector<Real> gradients(2);
     const std::array point{0.5, 0.25};
-    const Call call{
+    const Sweep sweep{
         .tape = &tape,
         .point = point,
         .weights = {},
@@ -831,23 +831,23 @@ TEST(DerivativeTest, Sizes)
         .values = values,
         .out = gradients,
     };
-    Call bad = call;
+    Sweep bad = sweep;
     bad.point = std::span(point).first(1);
-    EXPECT_EQ(refused(call_jacobian, bad),
+    EXPECT_EQ(refused(run_jacobian, bad),
               "invalid argument: point: size 1 does not cover variable 1");
     std::vector<Real> more(3);
-    bad = call;
+    bad = sweep;
     bad.out = more;
-    EXPECT_EQ(refused(call_jacobian, bad),
+    EXPECT_EQ(refused(run_jacobian, bad),
               "invalid argument: gradients: size 3, not the pattern size 2");
     Workspace unshared(Tape(graph, std::span(&shared, 1)));
     Workspace short_partials(tape);
     short_partials.partials.pop_back();
     for (Workspace *other : {&unshared, &short_partials})
     {
-        bad = call;
+        bad = sweep;
         bad.workspace = other;
-        EXPECT_EQ(refused(call_jacobian, bad),
+        EXPECT_EQ(refused(run_jacobian, bad),
                   "invalid argument: workspace: sized for another tape");
     }
     for (std::size_t k = 0; k < 3; ++k)
@@ -855,10 +855,9 @@ TEST(DerivativeTest, Sizes)
         Adjoints small(tape);
         const std::array parts{&small.slots, &small.shared, &small.gradient};
         parts[k]->pop_back();
-        bad = call;
+        bad = sweep;
         bad.adjoints = &small;
-        EXPECT_EQ(refused(call_jacobian, bad),
-                  "invalid argument: adjoints: sized for another tape");
+        EXPECT_EQ(refused(run_jacobian, bad), "invalid argument: adjoints: sized for another tape");
     }
 }
 
@@ -877,7 +876,7 @@ TEST(DerivativeTest, WeightSizes)
     std::vector<Real> gradient(2);
     const std::array point{0.5, 0.25};
     const std::array weights{1.0, -1.0};
-    const Call call{
+    const Sweep sweep{
         .tape = &tape,
         .point = point,
         .weights = weights,
@@ -886,23 +885,22 @@ TEST(DerivativeTest, WeightSizes)
         .values = values,
         .out = gradient,
     };
-    Call bad = call;
+    Sweep bad = sweep;
     bad.weights = std::span(weights).first(1);
-    EXPECT_EQ(refused(call_weighted, bad),
+    EXPECT_EQ(refused(run_weighted, bad),
               "invalid argument: weights: size 1, not the root count 2");
     std::vector<Real> more(3);
-    bad = call;
+    bad = sweep;
     bad.out = more;
-    EXPECT_EQ(refused(call_weighted, bad),
+    EXPECT_EQ(refused(run_weighted, bad),
               "invalid argument: gradient: size 3, not the point size 2");
     Adjoints small(tape);
     small.shared.pop_back();
-    bad = call;
+    bad = sweep;
     bad.adjoints = &small;
-    EXPECT_EQ(refused(call_weighted, bad), "invalid argument: adjoints: sized for another tape");
+    EXPECT_EQ(refused(run_weighted, bad), "invalid argument: adjoints: sized for another tape");
     std::vector<Real> fewer(1);
-    bad = call;
+    bad = sweep;
     bad.values = fewer;
-    EXPECT_EQ(refused(call_weighted, bad),
-              "invalid argument: values: size 1, not the root count 2");
+    EXPECT_EQ(refused(run_weighted, bad), "invalid argument: values: size 1, not the root count 2");
 }

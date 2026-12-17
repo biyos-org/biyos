@@ -75,7 +75,7 @@ struct Slots
 {
     std::array<std::size_t, 3> at;
     int status;
-    int calls;
+    int evaluations;
 };
 
 struct Inputs
@@ -113,7 +113,7 @@ int user_values(const Request &request, std::span<Real> out, void *data)
         return kStray;
     }
     auto &slots = *static_cast<Slots *>(data);
-    ++slots.calls;
+    ++slots.evaluations;
     const Inputs in = inputs_of(request, data);
     out[0] = in.a * std::sin(in.c) + in.d * in.d;
     out[1] = in.e;
@@ -218,7 +218,7 @@ Model waved()
     return model;
 }
 
-Model called(const Given &given, Slots &slots)
+Model coded(const Given &given, Slots &slots)
 {
     Model model = waved();
     slots.at =
@@ -350,8 +350,8 @@ constexpr std::array kLayouts{false, true};
 
 TEST(DifferenceTest, Exact)
 {
-    Slots slots{.at = {}, .status = 0, .calls = 0};
-    Probe reference(called({.listed = true, .gradient = true, .hessian = true}, slots));
+    Slots slots{.at = {}, .status = 0, .evaluations = 0};
+    Probe reference(coded({.listed = true, .gradient = true, .hessian = true}, slots));
     Probe expression(expressed());
     expect_close(reference.jacobian(kPoint), expression.jacobian(kPoint), kExact);
     expect_close(reference.hessian(), expression.hessian(), kExact);
@@ -365,8 +365,8 @@ TEST(DifferenceTest, Jacobian)
     {
         for (const bool listed : kLayouts)
         {
-            Slots slots{.at = {}, .status = 0, .calls = 0};
-            Probe probe(called({.listed = listed, .gradient = false, .hessian = false}, slots),
+            Slots slots{.at = {}, .status = 0, .evaluations = 0};
+            Probe probe(coded({.listed = listed, .gradient = false, .hessian = false}, slots),
                         scheme);
             for (const std::vector<Real> &x : kPoints)
             {
@@ -383,8 +383,8 @@ TEST(DifferenceTest, Hessian)
     {
         for (const bool listed : kLayouts)
         {
-            Slots slots{.at = {}, .status = 0, .calls = 0};
-            Probe probe(called({.listed = listed, .gradient = true, .hessian = false}, slots),
+            Slots slots{.at = {}, .status = 0, .evaluations = 0};
+            Probe probe(coded({.listed = listed, .gradient = true, .hessian = false}, slots),
                         scheme);
             for (const std::vector<Real> &x : kPoints)
             {
@@ -402,8 +402,8 @@ TEST(DifferenceTest, Product)
     {
         for (const bool listed : kLayouts)
         {
-            Slots slots{.at = {}, .status = 0, .calls = 0};
-            Probe probe(called({.listed = listed, .gradient = true, .hessian = false}, slots),
+            Slots slots{.at = {}, .status = 0, .evaluations = 0};
+            Probe probe(coded({.listed = listed, .gradient = true, .hessian = false}, slots),
                         scheme);
             expect_close(probe.product(kDirection), wanted, tolerance_of(scheme));
         }
@@ -412,8 +412,8 @@ TEST(DifferenceTest, Product)
 
 TEST(DifferenceTest, Zero)
 {
-    Slots slots{.at = {}, .status = 0, .calls = 0};
-    Probe probe(called({.listed = true, .gradient = true, .hessian = false}, slots));
+    Slots slots{.at = {}, .status = 0, .evaluations = 0};
+    Probe probe(coded({.listed = true, .gradient = true, .hessian = false}, slots));
     Probe expression(expressed());
     const std::vector<Real> zero(kVariables, 0.0);
     probe.product(kDirection);
@@ -424,18 +424,18 @@ TEST(DifferenceTest, Zero)
 
 TEST(DifferenceTest, Given)
 {
-    Slots slots{.at = {}, .status = 0, .calls = 0};
-    Probe probe(called({.listed = true, .gradient = true, .hessian = true}, slots));
+    Slots slots{.at = {}, .status = 0, .evaluations = 0};
+    Probe probe(coded({.listed = true, .gradient = true, .hessian = true}, slots));
     Probe expression(expressed());
     expect_close(probe.product(kDirection), expression.product(kDirection), kExact);
 }
 
 TEST(DifferenceTest, Patterns)
 {
-    Slots slots{.at = {}, .status = 0, .calls = 0};
-    Probe listed(called({.listed = true, .gradient = false, .hessian = false}, slots));
+    Slots slots{.at = {}, .status = 0, .evaluations = 0};
+    Probe listed(coded({.listed = true, .gradient = false, .hessian = false}, slots));
     EXPECT_EQ(listed.evaluation().jacobian_pattern().variables.size(), 4U + 2U + 4U);
-    Probe dense(called({.listed = false, .gradient = true, .hessian = false}, slots));
+    Probe dense(coded({.listed = false, .gradient = true, .hessian = false}, slots));
     EXPECT_EQ(dense.evaluation().hessian_pattern().rows.size(), kVariables * (kVariables + 1) / 2);
     const Lower &lower = listed.evaluation().hessian_pattern();
     for (const Index row : lower.rows)
@@ -450,12 +450,12 @@ TEST(DifferenceTest, Sparse)
     const std::vector<Real> wanted = expression.product(kDirection);
     for (const Differences scheme : kSchemes)
     {
-        Slots slots{.at = {}, .status = 0, .calls = 0};
-        Model values = called({.listed = false, .gradient = false, .hessian = false}, slots);
+        Slots slots{.at = {}, .status = 0, .evaluations = 0};
+        Model values = coded({.listed = false, .gradient = false, .hessian = false}, slots);
         values.set_callback_jacobian(0, kJacobianRows, kJacobianColumns, Routine{});
         Probe first(std::move(values), scheme);
         expect_close(first.jacobian(kPoint), expression.jacobian(kPoint), tolerance_of(scheme));
-        Model gradients = called({.listed = false, .gradient = true, .hessian = false}, slots);
+        Model gradients = coded({.listed = false, .gradient = true, .hessian = false}, slots);
         gradients.set_callback_hessian(0, kHessianRows, kHessianColumns, Routine{});
         Probe second(std::move(gradients), scheme);
         expect_close(second.hessian(), expression.hessian(), tolerance_of(scheme));
@@ -473,7 +473,7 @@ void expect_flat(Model model, const Slots &slots)
     EXPECT_EQ(probe.evaluation().jacobian_pattern().variables,
               bare.evaluation().jacobian_pattern().variables);
     EXPECT_EQ(bits_of(probe.jacobian(kPoint)), bits_of(bare.jacobian(kPoint)));
-    EXPECT_EQ(slots.calls, 0);
+    EXPECT_EQ(slots.evaluations, 0);
 }
 
 void expect_zero(Model model, const Slots &slots)
@@ -485,26 +485,26 @@ void expect_zero(Model model, const Slots &slots)
     Probe bare(waved());
     EXPECT_EQ(bits_of(probe.hessian()), bits_of(bare.hessian()));
     EXPECT_EQ(bits_of(Dense{probe.product(kDirection)}), bits_of(Dense{bare.product(kDirection)}));
-    EXPECT_EQ(slots.calls, 0);
+    EXPECT_EQ(slots.evaluations, 0);
 }
 
 TEST(DifferenceTest, Empty)
 {
-    Slots slots{.at = {}, .status = 0, .calls = 0};
-    const Model values = called({.listed = false, .gradient = false, .hessian = false}, slots);
+    Slots slots{.at = {}, .status = 0, .evaluations = 0};
+    const Model values = coded({.listed = false, .gradient = false, .hessian = false}, slots);
     expect_flat(values, slots);
     Model unread = waved();
     unread.add_callback(kCovered, &slots);
     expect_flat(unread, slots);
     unread.set_callback_jacobian(0, kNone, kNone, Routine{});
     expect_zero(unread, slots);
-    expect_zero(called({.listed = false, .gradient = true, .hessian = false}, slots), slots);
+    expect_zero(coded({.listed = false, .gradient = true, .hessian = false}, slots), slots);
 }
 
 TEST(DifferenceTest, Supplied)
 {
-    Slots slots{.at = {}, .status = 0, .calls = 0};
-    Model model = called({.listed = false, .gradient = true, .hessian = false}, slots);
+    Slots slots{.at = {}, .status = 0, .evaluations = 0};
+    Model model = coded({.listed = false, .gradient = true, .hessian = false}, slots);
     model.set_callback_hessian_product(0, user_product);
     Probe probe(std::move(model));
     Probe bare(waved());
@@ -518,29 +518,29 @@ TEST(DifferenceTest, Supplied)
 
 TEST(DifferenceTest, Refused)
 {
-    Slots slots{.at = {}, .status = 0, .calls = 0};
-    Model model = called({.listed = false, .gradient = false, .hessian = false}, slots);
+    Slots slots{.at = {}, .status = 0, .evaluations = 0};
+    Model model = coded({.listed = false, .gradient = false, .hessian = false}, slots);
     model.set_callback_hessian(0, kHessianRows, kHessianColumns, Routine{});
     Probe probe(std::move(model));
     EXPECT_EQ(failure([&] { probe.hessian(); }, ErrorKind::Unsupported),
               "unsupported: callback 0: has no Hessian and no Jacobian");
     EXPECT_EQ(failure([&] { probe.product(kDirection); }, ErrorKind::Unsupported),
               "unsupported: callback 0: has no Hessian product, no Hessian and no Jacobian");
-    EXPECT_EQ(slots.calls, 0);
+    EXPECT_EQ(slots.evaluations, 0);
 }
 
 TEST(DifferenceTest, Negative)
 {
-    Slots slots{.at = {}, .status = -4, .calls = 0};
-    Probe probe(called({.listed = true, .gradient = true, .hessian = false}, slots));
+    Slots slots{.at = {}, .status = -4, .evaluations = 0};
+    Probe probe(coded({.listed = true, .gradient = true, .hessian = false}, slots));
     EXPECT_EQ(failure([&] { probe.hessian(); }, ErrorKind::Callback),
               "callback: callback 0: Jacobian returned -4 for finite differences");
 }
 
 TEST(DifferenceTest, Overflow)
 {
-    Slots slots{.at = {}, .status = 0, .calls = 0};
-    Probe probe(called({.listed = true, .gradient = false, .hessian = false}, slots));
+    Slots slots{.at = {}, .status = 0, .evaluations = 0};
+    Probe probe(coded({.listed = true, .gradient = false, .hessian = false}, slots));
     const std::vector<Real> large(kVariables, 30.0);
     EXPECT_EQ(failure([&] { probe.jacobian(large); }, ErrorKind::Callback),
               "callback: callback 0: check 'finite output' failed: function output 1 is inf");
@@ -548,8 +548,8 @@ TEST(DifferenceTest, Overflow)
 
 TEST(DifferenceTest, Positive)
 {
-    Slots slots{.at = {}, .status = 2, .calls = 0};
-    Probe probe(called({.listed = true, .gradient = true, .hessian = false}, slots));
+    Slots slots{.at = {}, .status = 2, .evaluations = 0};
+    Probe probe(coded({.listed = true, .gradient = true, .hessian = false}, slots));
     const Dense hessian = probe.hessian();
     EXPECT_TRUE(std::isnan(hessian[0][0]));
     EXPECT_TRUE(std::isnan(hessian[0][2]));
@@ -557,7 +557,7 @@ TEST(DifferenceTest, Positive)
     const std::vector<Real> hv = probe.product(kDirection);
     EXPECT_TRUE(std::isnan(hv[0]));
     EXPECT_FALSE(std::isnan(hv[1]));
-    Probe values(called({.listed = true, .gradient = false, .hessian = false}, slots));
+    Probe values(coded({.listed = true, .gradient = false, .hessian = false}, slots));
     const Dense jacobian = values.jacobian(kPoint);
     EXPECT_TRUE(std::isnan(jacobian[0][0]));
     EXPECT_FALSE(std::isnan(jacobian[1][1]));
@@ -565,8 +565,8 @@ TEST(DifferenceTest, Positive)
 
 TEST(DifferenceTest, Tiny)
 {
-    Slots slots{.at = {}, .status = 0, .calls = 0};
-    Probe probe(called({.listed = true, .gradient = true, .hessian = false}, slots));
+    Slots slots{.at = {}, .status = 0, .evaluations = 0};
+    Probe probe(coded({.listed = true, .gradient = true, .hessian = false}, slots));
     const std::vector<Real> hv = probe.product({1e-320, 0.0, 0.0, 0.0});
     EXPECT_TRUE(std::isnan(hv[0]));
     EXPECT_FALSE(std::isnan(hv[1]));
@@ -576,15 +576,13 @@ TEST(DifferenceTest, Threads)
 {
     for (const Differences scheme : kSchemes)
     {
-        Slots slots{.at = {}, .status = 0, .calls = 0};
-        Probe one(called({.listed = true, .gradient = false, .hessian = false}, slots), scheme, 1);
-        Probe four(called({.listed = true, .gradient = false, .hessian = false}, slots), scheme, 4);
+        Slots slots{.at = {}, .status = 0, .evaluations = 0};
+        Probe one(coded({.listed = true, .gradient = false, .hessian = false}, slots), scheme, 1);
+        Probe four(coded({.listed = true, .gradient = false, .hessian = false}, slots), scheme, 4);
         EXPECT_EQ(bits_of(one.jacobian(kPoint)), bits_of(four.jacobian(kPoint)));
-        Slots second{.at = {}, .status = 0, .calls = 0};
-        Probe left(called({.listed = false, .gradient = true, .hessian = false}, second),
-                   scheme,
-                   1);
-        Probe right(called({.listed = false, .gradient = true, .hessian = false}, second),
+        Slots second{.at = {}, .status = 0, .evaluations = 0};
+        Probe left(coded({.listed = false, .gradient = true, .hessian = false}, second), scheme, 1);
+        Probe right(coded({.listed = false, .gradient = true, .hessian = false}, second),
                     scheme,
                     4);
         EXPECT_EQ(bits_of(left.hessian()), bits_of(right.hessian()));
@@ -595,17 +593,17 @@ TEST(DifferenceTest, Threads)
 
 TEST(DifferenceTest, Messages)
 {
-    Slots slots{.at = {}, .status = 0, .calls = 0};
+    Slots slots{.at = {}, .status = 0, .evaluations = 0};
     Env listed;
     const std::vector<Event> quiet =
-        messages(listed, called({.listed = true, .gradient = false, .hessian = false}, slots));
+        messages(listed, coded({.listed = true, .gradient = false, .hessian = false}, slots));
     ASSERT_EQ(quiet.size(), 1U);
     EXPECT_EQ(quiet[0].level, EventLevel::Info);
     EXPECT_EQ(quiet[0].module, "model");
     EXPECT_EQ(quiet[0].text, "callback 0: Jacobian by differences in 3 groups");
     Env dense;
     const std::vector<Event> loud =
-        messages(dense, called({.listed = false, .gradient = true, .hessian = false}, slots));
+        messages(dense, coded({.listed = false, .gradient = true, .hessian = false}, slots));
     ASSERT_EQ(loud.size(), 2U);
     EXPECT_EQ(loud[0].text, "callback 0: Hessian by differences in 4 groups");
     EXPECT_EQ(loud[1].level, EventLevel::Warning);
@@ -631,19 +629,19 @@ std::vector<std::string> texts(const Model &model)
 
 TEST(DifferenceTest, Narrowed)
 {
-    Slots slots{.at = {}, .status = 0, .calls = 0};
-    Model block = called({.listed = false, .gradient = false, .hessian = false}, slots);
+    Slots slots{.at = {}, .status = 0, .evaluations = 0};
+    Model block = coded({.listed = false, .gradient = false, .hessian = false}, slots);
     const std::vector<std::string> warned = texts(block);
     ASSERT_EQ(warned.size(), 2U);
     EXPECT_EQ(warned[0], "callback 0: Jacobian by differences in 4 groups");
     block.set_callback_jacobian(0, kJacobianRows, kJacobianColumns, Routine{});
     const std::vector<std::string> given{"callback 0: Jacobian by differences in 3 groups"};
     EXPECT_EQ(texts(block), given);
-    Model gradients = called({.listed = false, .gradient = true, .hessian = false}, slots);
+    Model gradients = coded({.listed = false, .gradient = true, .hessian = false}, slots);
     gradients.set_callback_hessian(0, kHessianRows, kHessianColumns, Routine{});
     const std::vector<std::string> colored{"callback 0: Hessian by differences in 2 groups"};
     EXPECT_EQ(texts(gradients), colored);
-    const Model listed = called({.listed = true, .gradient = true, .hessian = false}, slots);
+    const Model listed = coded({.listed = true, .gradient = true, .hessian = false}, slots);
     EXPECT_EQ(texts(listed).size(), 1U);
     Model unread = waved();
     unread.add_callback(kCovered, &slots);

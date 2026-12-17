@@ -200,7 +200,7 @@ TEST_F(CheckTest, LastError)
     EXPECT_STREQ(env.last_error().text, error.what());
 }
 
-TEST_F(CheckTest, CallerKind)
+TEST_F(CheckTest, GivenKind)
 {
     const Checker checker = at(Checking::Cheap);
     for (const ErrorKind kind : {ErrorKind::NoMemory, ErrorKind::Internal})

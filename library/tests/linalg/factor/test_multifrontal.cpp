@@ -442,11 +442,11 @@ void expect_widened(const Event &event, const std::vector<std::string> &values)
 
 template <typename R, typename Made> struct Counted
 {
-    int *calls;
+    int *made;
 
     std::unique_ptr<R> operator()(const Lookup &) const
     {
-        ++*calls;
+        ++*made;
         return std::make_unique<Made>();
     }
 };
@@ -1117,15 +1117,15 @@ TEST_F(MultifrontalTest, Default)
 TEST_F(MultifrontalTest, Selected)
 {
     const auto env = linalg_env();
-    int calls = 0;
-    env->registry().add_user<Scaling>("counted", Counted<Scaling, Unscaled>{&calls});
-    env->registry().add_user<Ordering>("counted", Counted<Ordering, Natural>{&calls});
-    env->registry().add_user<Kernel>("counted", Counted<Kernel, Native>{&calls});
+    int built = 0;
+    env->registry().add_user<Scaling>("counted", Counted<Scaling, Unscaled>{&built});
+    env->registry().add_user<Ordering>("counted", Counted<Ordering, Natural>{&built});
+    env->registry().add_user<Kernel>("counted", Counted<Kernel, Native>{&built});
     env->options().set_string(Option::LinalgScale, "counted");
     env->options().set_string(Option::LinalgOrder, "counted");
     env->options().set_string(Option::LinalgKernel, "counted");
     const auto solver = selected(*env);
-    EXPECT_EQ(calls, 3);
+    EXPECT_EQ(built, 3);
     expect_solved(*solver, pair(2.0, 1.0));
 }
 

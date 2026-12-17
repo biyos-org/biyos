@@ -109,8 +109,8 @@ class Held
 {
   public:
     template <typename Target>
-    Held(BIYOS_status (*call)(Target *, Gate *), Target *target)
-        : status_(std::async(std::launch::async, call, target, &gate_))
+    Held(BIYOS_status (*action)(Target *, Gate *), Target *target)
+        : status_(std::async(std::launch::async, action, target, &gate_))
     {
         gate_.inside.wait();
     }

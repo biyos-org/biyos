@@ -65,7 +65,7 @@ constexpr Real kInfinity = std::numeric_limits<Real>::infinity();
 struct Case
 {
     Family family;
-    Map (Model::*call)(std::span<const Index>);
+    Map (Model::*remove)(std::span<const Index>);
     void (*keep)(Parts &, const Map &);
     Naming Parts::*names;
 };
@@ -201,42 +201,42 @@ void keep_complements(Parts &parts, const Map &map)
 
 const Case kConstraints{
     .family = Family::Constraint,
-    .call = &Model::delete_constraints,
+    .remove = &Model::delete_constraints,
     .keep = keep_constraints,
     .names = &Parts::constraint_names,
 };
 
 const Case kObjectives{
     .family = Family::Objective,
-    .call = &Model::delete_objectives,
+    .remove = &Model::delete_objectives,
     .keep = keep_objectives,
     .names = &Parts::objective_names,
 };
 
 const Case kIndicators{
     .family = Family::Indicator,
-    .call = &Model::delete_indicators,
+    .remove = &Model::delete_indicators,
     .keep = keep_indicators,
     .names = &Parts::indicator_names,
 };
 
 const Case kSpecialOrderedSets{
     .family = Family::SpecialOrderedSet,
-    .call = &Model::delete_special_ordered_sets,
+    .remove = &Model::delete_special_ordered_sets,
     .keep = keep_special_ordered_sets,
     .names = &Parts::special_ordered_set_names,
 };
 
 const Case kCones{
     .family = Family::Cone,
-    .call = &Model::delete_cones,
+    .remove = &Model::delete_cones,
     .keep = keep_cones,
     .names = &Parts::cone_names,
 };
 
 const Case kComplements{
     .family = Family::Complement,
-    .call = &Model::delete_complements,
+    .remove = &Model::delete_complements,
     .keep = keep_complements,
     .names = &Parts::complement_names,
 };
@@ -274,7 +274,7 @@ void expect_deleted(const Case &family, const Indices &indices, const Map &map)
 {
     SCOPED_TRACE(testing::PrintToString(indices));
     Model model = built(three());
-    EXPECT_EQ((model.*family.call)(indices), map);
+    EXPECT_EQ((model.*family.remove)(indices), map);
     Parts parts = three();
     family.keep(parts, map);
     const Model wanted = built(parts);
@@ -310,7 +310,7 @@ std::string refused(const Case &family, const Indices &indices)
 {
     Model model = built(three());
     const Model before = model;
-    const std::string message = refusal([&] { (model.*family.call)(indices); });
+    const std::string message = refusal([&] { (model.*family.remove)(indices); });
     EXPECT_EQ(difference(model, before), "");
     expect_lookups(model, before, family);
     return message;
@@ -328,7 +328,7 @@ void expect_empty(const Case &family)
 {
     Model model = built(three());
     const Model before = model;
-    EXPECT_EQ((model.*family.call)(Indices{}), (Map{0, 1, 2}));
+    EXPECT_EQ((model.*family.remove)(Indices{}), (Map{0, 1, 2}));
     EXPECT_EQ(difference(model, before), "");
     expect_lookups(model, before, family);
 }
@@ -510,13 +510,13 @@ void expect_tolerances(const Case &family)
     SCOPED_TRACE(noun_of(family.family));
     Model model = built(three());
     set_tolerances(model, family.family, {2, 0});
-    EXPECT_EQ((model.*family.call)(Indices{1}), (Map{0, kDeleted, 1}));
+    EXPECT_EQ((model.*family.remove)(Indices{1}), (Map{0, kDeleted, 1}));
     Parts parts = three();
     family.keep(parts, {0, kDeleted, 1});
     Model wanted = built(parts);
     set_tolerances(wanted, family.family, {1, 0});
     EXPECT_EQ(difference(model, wanted), "");
-    EXPECT_EQ((model.*family.call)(Indices{0}), (Map{kDeleted, 0}));
+    EXPECT_EQ((model.*family.remove)(Indices{0}), (Map{kDeleted, 0}));
     family.keep(parts, {kDeleted, 0});
     wanted = built(parts);
     set_tolerances(wanted, family.family, {0});

@@ -89,10 +89,10 @@ TEST_F(ExactTest, Overflow)
 TEST_F(ExactTest, Timing)
 {
     exact.prepare(form);
-    TimingTree calls;
-    exact.evaluate(iterate, values, {env.stream(), calls});
-    EXPECT_EQ(spans(calls, TimingTree::kNone), (Spans{{"hessian", 1}}));
-    EXPECT_EQ(spans(calls, top(calls, "hessian")), (Spans{{"lagrangian", 1}}));
+    TimingTree timings;
+    exact.evaluate(iterate, values, {env.stream(), timings});
+    EXPECT_EQ(spans(timings, TimingTree::kNone), (Spans{{"hessian", 1}}));
+    EXPECT_EQ(spans(timings, top(timings, "hessian")), (Spans{{"lagrangian", 1}}));
 }
 
 TEST_F(ExactTest, Unprepared)

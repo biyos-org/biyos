@@ -137,9 +137,9 @@ int counted(const Request &, std::span<Real>, void *data)
     return 0;
 }
 
-int calls_of(const Routine &function)
+int evaluations_of(const Routine &function)
 {
-    int calls = 0;
+    int evaluations = 0;
     const Request request{
         .session = nullptr,
         .callback = 0,
@@ -148,8 +148,8 @@ int calls_of(const Routine &function)
         .w = {},
         .v = {},
     };
-    function(request, {}, &calls);
-    return calls;
+    function(request, {}, &evaluations);
+    return evaluations;
 }
 
 }
@@ -291,8 +291,8 @@ TEST(CallbackTest, Cleared)
 TEST(CallbackTest, Values)
 {
     Model model = with_functions(1);
-    int calls = 0;
-    model.add_callback(std::vector<Index>{0}, &calls);
+    int evaluations = 0;
+    model.add_callback(std::vector<Index>{0}, &evaluations);
     model.set_callback_function(0, counted);
     const Callback &held = model.callback(0);
     std::vector<Real> out(1);
@@ -305,7 +305,7 @@ TEST(CallbackTest, Values)
         .v = {},
     };
     EXPECT_EQ(held.function(request, out, held.data), 0);
-    EXPECT_EQ(calls, 1);
+    EXPECT_EQ(evaluations, 1);
     EXPECT_EQ(refusal([&] { model.set_callback_function(1, succeed); }),
               kBad + "callback 1: unknown");
     EXPECT_EQ(refusal([&] { model.set_callback_hessian_product(-1, succeed); }),
@@ -353,7 +353,7 @@ TEST(CallbackTest, JacobianRefused)
     EXPECT_EQ(refusal([&] { set_jacobian(model, 1, {}, {}); }), kBad + "callback 1: unknown");
     const Callback &held = model.callback(0);
     EXPECT_EQ(held.jacobian_pairs, (std::vector<IndexPair>{{0, 1}}));
-    EXPECT_EQ(calls_of(held.jacobian), 1);
+    EXPECT_EQ(evaluations_of(held.jacobian), 1);
 }
 
 TEST(CallbackTest, Uncovered)
@@ -396,20 +396,20 @@ TEST(CallbackTest, HessianRefused)
               kBad + "callback 1: unknown");
     EXPECT_EQ(firsts(model.callback(0)), (std::vector<Index>{1}));
     EXPECT_EQ(seconds(model.callback(0)), (std::vector<Index>{2}));
-    EXPECT_EQ(calls_of(model.callback(0).hessian), 1);
+    EXPECT_EQ(evaluations_of(model.callback(0).hessian), 1);
 }
 
 TEST(CallbackTest, Copied)
 {
     Model model = with_functions(2);
-    int calls = 0;
-    model.add_callback(std::vector<Index>{1}, &calls);
+    int evaluations = 0;
+    model.add_callback(std::vector<Index>{1}, &evaluations);
     model.set_callback_function(0, counted);
     set_jacobian(model, 0, {1, 1, 1}, {2, 0, 2});
     set_hessian(model, {1, 0, 1}, {2, 1, 2});
     const Model copy = model;
     const Callback &held = copy.callback(0);
-    EXPECT_EQ(held.data, &calls);
+    EXPECT_EQ(held.data, &evaluations);
     EXPECT_EQ(held.jacobian_pairs, (std::vector<IndexPair>{{0, 2}, {0, 0}, {0, 2}}));
     EXPECT_EQ(held.hessian_pairs, (std::vector<IndexPair>{{1, 2}, {0, 1}, {1, 2}}));
     EXPECT_EQ(held.covered, (std::vector<Index>{1}));
@@ -423,9 +423,9 @@ TEST(CallbackTest, Copied)
         .v = {},
     };
     EXPECT_EQ(held.function(request, out, held.data), 0);
-    EXPECT_EQ(calls, 1);
+    EXPECT_EQ(evaluations, 1);
     model.set_callback_data(0, nullptr);
-    EXPECT_EQ(copy.callback(0).data, &calls);
+    EXPECT_EQ(copy.callback(0).data, &evaluations);
 }
 
 TEST(CallbackTest, Difference)
@@ -519,7 +519,7 @@ TEST(CallbackTest, Deleted)
     const Callback &held = model.callback(0);
     EXPECT_EQ(held.covered, (std::vector<Index>{3, 1}));
     EXPECT_EQ(held.data, &data);
-    EXPECT_EQ(calls_of(held.function), 1);
+    EXPECT_EQ(evaluations_of(held.function), 1);
     EXPECT_EQ(model.callback(1).covered, (std::vector<Index>{1}));
 }
 

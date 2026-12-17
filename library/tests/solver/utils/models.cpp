@@ -172,7 +172,7 @@ Model tied(Real upper)
     return model;
 }
 
-Model overflowing(Index *calls)
+Model overflowing(Index *evaluations)
 {
     Model model;
     model.add_variables(std::array{continuous(-kInfinity, kInfinity)});
@@ -181,7 +181,7 @@ Model overflowing(Index *calls)
                         {{.variable = 0, .coefficient = -2.0}});
     const std::array<Index, 1> functions{0};
     const std::array<Index, 1> variables{0};
-    const Index callback = model.add_callback(functions, calls);
+    const Index callback = model.add_callback(functions, evaluations);
     model.set_callback_function(callback, exp_part);
     model.set_callback_jacobian(callback, functions, variables, exp_part);
     add_objective(model, 0, ObjectiveSense::Minimize);

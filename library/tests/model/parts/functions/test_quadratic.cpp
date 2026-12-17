@@ -91,9 +91,9 @@ std::vector<QuadraticTerm> held(const Model &model)
     return {found.begin(), found.end()};
 }
 
-template <typename Call> void expect_internal(Call call)
+template <typename Action> void expect_internal(Action action)
 {
-    failure(call, ErrorKind::Internal);
+    failure(action, ErrorKind::Internal);
 }
 
 }
@@ -197,7 +197,7 @@ TEST(QuadraticTest, Zeros)
     expect_pairs(held(model), {{0, 1, 0.0}, {1, 1, -0.0}, {2, 2, 0.0}});
 }
 
-TEST(QuadraticTest, TwoCalls)
+TEST(QuadraticTest, Accumulated)
 {
     Model model = with_functions(3, 1);
     add(model, single(0, {{0, 1, 1.0}, {1, 1, 2.0}}));
@@ -399,8 +399,8 @@ TEST(QuadraticTest, Room)
 {
     Model model = with_functions(1, 1);
     const Offset most = (std::numeric_limits<Offset>::max)();
-    const auto call = [&] { model.check_quadratic_room(most); };
-    EXPECT_EQ(failure(call, ErrorKind::NoMemory),
+    const auto action = [&] { model.check_quadratic_room(most); };
+    EXPECT_EQ(failure(action, ErrorKind::NoMemory),
               "out of memory: model: no quadratic term offset left");
     const Offset large = Offset{1} << 59;
     const auto beyond = [&] { model.check_quadratic_room(large); };

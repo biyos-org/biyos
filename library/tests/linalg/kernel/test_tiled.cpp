@@ -82,7 +82,7 @@ class Probe final : public Kernel
         return {.invariant = false, .repeatable = false};
     }
 
-    std::size_t calls() const noexcept { return calls_; }
+    std::size_t runs() const noexcept { return runs_; }
 
     std::size_t seen() const noexcept { return seen_.size(); }
 
@@ -100,7 +100,7 @@ class Probe final : public Kernel
 
     void touch()
     {
-        ++calls_;
+        ++runs_;
         {
             const std::lock_guard lock(mutex_);
             seen_.insert(std::this_thread::get_id());
@@ -112,7 +112,7 @@ class Probe final : public Kernel
     }
 
     bool refuse_;
-    std::atomic<std::size_t> calls_{0};
+    std::atomic<std::size_t> runs_{0};
     std::mutex mutex_;
     std::set<std::thread::id> seen_;
 };
@@ -144,7 +144,7 @@ class TiledTest : public testing::Test
         const Block l(target.rows, 1);
         const Block w(target.columns, 1);
         (tiled.*multiply)(tile_of(block), tile_of(l), tile_of(w));
-        return probe.calls();
+        return probe.runs();
     }
 
     Engine engine_{kSeed};
@@ -208,7 +208,7 @@ TEST_F(TiledTest, Bounded)
     const Block l(4, 1);
     const Block w(strips * kTile, 1);
     tiled.update(tile_of(target), tile_of(l), tile_of(w));
-    EXPECT_EQ(probe.calls(), to_size(strips));
+    EXPECT_EQ(probe.runs(), to_size(strips));
     EXPECT_LE(probe.seen(), kStrips);
 }
 

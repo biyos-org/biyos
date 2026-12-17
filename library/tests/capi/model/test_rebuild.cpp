@@ -35,7 +35,7 @@ using biyos::test::Model;
 using biyos::test::n_operators;
 using biyos::test::operator_code;
 using biyos::test::takes_condition;
-using biyos::test::ToleranceCalls;
+using biyos::test::ToleranceFamily;
 
 using Counter = BIYOS_status (*)(const BIYOS_model *, BIYOS_index *);
 using Getter = decltype(&BIYOS_getvarnamerg);
@@ -62,40 +62,40 @@ struct Writer
     Program program;
 };
 
-struct NameCalls
+struct NameFamily
 {
     Counter count;
     Getter get;
     Setter set;
 };
 
-const std::array kNameCalls{
-    NameCalls{
+const std::array kNameFamilies{
+    NameFamily{
         .count = BIYOS_getnvar,
         .get = BIYOS_getvarnamerg,
         .set = BIYOS_setvarnamesp,
     },
-    NameCalls{
+    NameFamily{
         .count = BIYOS_getnfun,
         .get = BIYOS_getfunnamerg,
         .set = BIYOS_setfunnamesp,
     },
-    NameCalls{
+    NameFamily{
         .count = BIYOS_getncon,
         .get = BIYOS_getconnamerg,
         .set = BIYOS_setconnamesp,
     },
-    NameCalls{
+    NameFamily{
         .count = BIYOS_getnobj,
         .get = BIYOS_getobjnamerg,
         .set = BIYOS_setobjnamesp,
     },
-    NameCalls{
+    NameFamily{
         .count = BIYOS_getnsos,
         .get = BIYOS_getsosnamerg,
         .set = BIYOS_setsosnamesp,
     },
-    NameCalls{
+    NameFamily{
         .count = BIYOS_getncone,
         .get = BIYOS_getconenamerg,
         .set = BIYOS_setconenamesp,
@@ -584,41 +584,41 @@ Known known_of(const std::vector<BIYOS_real> &values)
 }
 
 void set_known(const Model &to,
-               const ToleranceCalls &calls,
+               const ToleranceFamily &family,
                const Known &absolute,
                const Known &relative)
 {
     BIYOS_model *model = to.get();
     const auto n_absolute = static_cast<BIYOS_index>(absolute.indices.size());
     const auto n_relative = static_cast<BIYOS_index>(relative.indices.size());
-    const BIYOS_status first = calls.set_listed(model,
-                                                n_absolute,
-                                                absolute.indices.data(),
-                                                absolute.values.data(),
-                                                nullptr);
+    const BIYOS_status first = family.set_listed(model,
+                                                 n_absolute,
+                                                 absolute.indices.data(),
+                                                 absolute.values.data(),
+                                                 nullptr);
     ASSERT_EQ(first, BIYOS_OK);
-    const BIYOS_status second = calls.set_listed(model,
-                                                 n_relative,
-                                                 relative.indices.data(),
-                                                 nullptr,
-                                                 relative.values.data());
+    const BIYOS_status second = family.set_listed(model,
+                                                  n_relative,
+                                                  relative.indices.data(),
+                                                  nullptr,
+                                                  relative.values.data());
     ASSERT_EQ(second, BIYOS_OK);
 }
 
-void copy_family(const Model &from, const Model &to, const ToleranceCalls &calls)
+void copy_family(const Model &from, const Model &to, const ToleranceFamily &family)
 {
-    const BIYOS_index n = count_of(from, calls.count);
+    const BIYOS_index n = count_of(from, family.count);
     std::vector<BIYOS_real> absolute(at(n));
     std::vector<BIYOS_real> relative(at(n));
-    ASSERT_EQ(calls.get_ranged(from.get(), 0, n, absolute.data(), relative.data()), BIYOS_OK);
-    set_known(to, calls, known_of(absolute), known_of(relative));
+    ASSERT_EQ(family.get_ranged(from.get(), 0, n, absolute.data(), relative.data()), BIYOS_OK);
+    set_known(to, family, known_of(absolute), known_of(relative));
 }
 
-void copy_names(const Model &from, const Model &to, const NameCalls &calls)
+void copy_names(const Model &from, const Model &to, const NameFamily &family)
 {
-    const BIYOS_index n = count_of(from, calls.count);
+    const BIYOS_index n = count_of(from, family.count);
     std::vector<const char *> names(at(n));
-    ASSERT_EQ(calls.get(from.get(), 0, n, names.data()), BIYOS_OK);
+    ASSERT_EQ(family.get(from.get(), 0, n, names.data()), BIYOS_OK);
     std::vector<BIYOS_index> named;
     std::vector<const char *> given;
     for (BIYOS_index k = 0; k < n; ++k)
@@ -630,7 +630,7 @@ void copy_names(const Model &from, const Model &to, const NameCalls &calls)
         }
     }
     const auto size = static_cast<BIYOS_index>(named.size());
-    ASSERT_EQ(calls.set(to.get(), size, named.data(), given.data()), BIYOS_OK);
+    ASSERT_EQ(family.set(to.get(), size, named.data(), given.data()), BIYOS_OK);
 }
 
 void copy_title(const Model &from, const Model &to)
@@ -659,9 +659,9 @@ void copy_model(const Model &from, const Model &to)
     copy_family(from, to, kConstraintTolerances);
     copy_family(from, to, kConeTolerances);
     copy_title(from, to);
-    for (const NameCalls &calls : kNameCalls)
+    for (const NameFamily &family : kNameFamilies)
     {
-        copy_names(from, to, calls);
+        copy_names(from, to, family);
     }
 }
 

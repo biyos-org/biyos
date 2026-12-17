@@ -248,7 +248,7 @@ TEST(InterruptTest, ModelStop)
     EXPECT_EQ(loop.polls, 0);
 }
 
-TEST(InterruptTest, NextCall)
+TEST(InterruptTest, NextEntry)
 {
     const Env env;
     const Model model(env);

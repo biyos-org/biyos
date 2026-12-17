@@ -248,16 +248,16 @@ TEST_F(StepTest, Nan)
 TEST_F(StepTest, Timing)
 {
     add_pair();
-    TimingTree calls;
-    const Timing timed{env.stream(), calls};
+    TimingTree timings;
+    const Timing timed{env.stream(), timings};
     for (int k = 0; k < 2; ++k)
     {
         step.lengths(iterate, direction, kMu, timed);
     }
     step.reset(iterate, kMu, timed);
-    EXPECT_EQ(spans(calls, TimingTree::kNone), (Spans{{"step", 2}, {"reset", 1}}));
-    EXPECT_TRUE(spans(calls, top(calls, "step")).empty());
-    EXPECT_TRUE(spans(calls, top(calls, "reset")).empty());
+    EXPECT_EQ(spans(timings, TimingTree::kNone), (Spans{{"step", 2}, {"reset", 1}}));
+    EXPECT_TRUE(spans(timings, top(timings, "step")).empty());
+    EXPECT_TRUE(spans(timings, top(timings, "reset")).empty());
 }
 
 TEST_F(StepTest, Unprepared)

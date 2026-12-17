@@ -552,8 +552,8 @@ TEST_P(KktTest, Timing)
 {
     blocks.add(std::make_unique<Pair>(std::vector<Index>{1, 4}, Reals{1.0, -1.0}));
     resize();
-    TimingTree calls;
-    const Timing timed{env->stream(), calls};
+    TimingTree timings;
+    const Timing timed{env->stream(), timings};
     kkt.prepare(form, blocks, *solver, timed);
     for (int k = 0; k < 2; ++k)
     {
@@ -561,11 +561,11 @@ TEST_P(KktTest, Timing)
         kkt.factor(timed);
         kkt.solve(residuals, kMu, direction, timed);
     }
-    EXPECT_EQ(spans(calls, TimingTree::kNone),
+    EXPECT_EQ(spans(timings, TimingTree::kNone),
               (Spans{{"prepare", 1}, {"assemble", 2}, {"factor", 2}, {"solve", 2}}));
-    EXPECT_EQ(spans(calls, top(calls, "prepare")), (Spans{{"analyse", 1}}));
-    EXPECT_TRUE(spans(calls, top(calls, "assemble")).empty());
-    for (const auto &[name, count] : spans(calls, top(calls, "solve")))
+    EXPECT_EQ(spans(timings, top(timings, "prepare")), (Spans{{"analyse", 1}}));
+    EXPECT_TRUE(spans(timings, top(timings, "assemble")).empty());
+    for (const auto &[name, count] : spans(timings, top(timings, "solve")))
     {
         EXPECT_TRUE(name == "solve" || name == "refine") << name;
     }

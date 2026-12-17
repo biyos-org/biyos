@@ -271,14 +271,14 @@ TEST_F(StartTest, Floored)
 
 TEST_F(StartTest, Timing)
 {
-    TimingTree calls;
-    const Timing timed{env.stream(), calls};
+    TimingTree timings;
+    const Timing timed{env.stream(), timings};
     push.point(form, Reals(6, 0.0), iterate, timed);
     push.complete(form, blocks, values, iterate, timed);
     Boundary step;
     step.prepare(blocks);
     step.reset(iterate, Indices{}, 0.1, timed);
-    EXPECT_EQ(spans(calls, TimingTree::kNone), (Spans{{"start", 2}}));
+    EXPECT_EQ(spans(timings, TimingTree::kNone), (Spans{{"start", 2}}));
 }
 
 TEST_F(StartTest, Optimal)
@@ -355,20 +355,20 @@ TEST_F(StartTest, Dependent)
 
 TEST_F(StartTest, Timed)
 {
-    TimingTree calls;
+    TimingTree timings;
     Quadratic model = optimal();
-    estimate(model, {1.0, 2.0, 3.0}, {env.stream(), calls});
-    const std::size_t start = top(calls, "start");
-    EXPECT_NE(child(calls, start, "multipliers"), TimingTree::kNone);
+    estimate(model, {1.0, 2.0, 3.0}, {env.stream(), timings});
+    const std::size_t start = top(timings, "start");
+    EXPECT_NE(child(timings, start, "multipliers"), TimingTree::kNone);
 }
 
 TEST_F(StartTest, Unconstrained)
 {
-    TimingTree calls;
+    TimingTree timings;
     const std::vector<Row> none;
     Quadratic model = linear({1.0}, none);
-    EXPECT_TRUE(estimate(model, {1.0}, {env.stream(), calls}).empty());
-    EXPECT_EQ(spans(calls, top(calls, "start")), Spans{});
+    EXPECT_TRUE(estimate(model, {1.0}, {env.stream(), timings}).empty());
+    EXPECT_EQ(spans(timings, top(timings, "start")), Spans{});
 }
 
 TEST_F(StartTest, Unprepared)

@@ -191,12 +191,12 @@ class Constant final : public Adaptive
     using Adaptive::range;
 
     Real value = 0.5;
-    Index calls = 0;
+    Index runs = 0;
 
   private:
     Real centering(Real, const Subproblem &, Probe &) noexcept override
     {
-        ++calls;
+        ++runs;
         return value;
     }
 };
@@ -583,14 +583,14 @@ TEST_F(BarrierTest, Block)
 TEST_F(BarrierTest, Timing)
 {
     add_pair();
-    TimingTree calls;
-    const Timing timed{env.stream(), calls};
+    TimingTree timings;
+    const Timing timed{env.stream(), timings};
     barrier.update(0.1, subproblem(0.0), probe, timed);
     barrier.update(0.1, subproblem(1.0), probe, timed);
     barrier.accepted(0.1);
     barrier.restored(0.1);
-    EXPECT_EQ(spans(calls, TimingTree::kNone), (Spans{{"barrier", 2}}));
-    EXPECT_TRUE(spans(calls, top(calls, "barrier")).empty());
+    EXPECT_EQ(spans(timings, TimingTree::kNone), (Spans{{"barrier", 2}}));
+    EXPECT_TRUE(spans(timings, top(timings, "barrier")).empty());
 }
 
 TEST_F(BarrierTest, Unprepared)
@@ -613,7 +613,7 @@ TEST_F(BarrierTest, Events)
     expect_kept(barrier.accepted(0.02), 0.02);
     expect_kept(barrier.restored(0.02), 0.02);
     EXPECT_DOUBLE_EQ(updated(0.02, Barrier::kAccuracy * 0.02), 0.002828427124746191);
-    EXPECT_EQ(probe.calls(), 0);
+    EXPECT_EQ(probe.requests(), 0);
 }
 
 TEST_F(BarrierTest, Restored)
@@ -634,18 +634,18 @@ TEST_F(BarrierTest, Modes)
     w = {0.5};
     EXPECT_EQ(adapted(1.0, 0.02), kSettings.fallback * 0.04);
     EXPECT_EQ(adaptive.mode(), Mode::Monotone);
-    EXPECT_EQ(adaptive.calls, 2);
+    EXPECT_EQ(adaptive.runs, 2);
     w = {0.011};
     phi = 0.99995;
     const Real decreased = adaptive.update(0.03, subproblem(0.0), probe, timing).mu;
     EXPECT_EQ(decreased, updated(0.03, 0.0));
     EXPECT_LT(decreased, 0.03);
     EXPECT_EQ(adapted(0.99995, 0.03), 0.03);
-    EXPECT_EQ(adaptive.calls, 2);
+    EXPECT_EQ(adaptive.runs, 2);
     EXPECT_DOUBLE_EQ(adapted(0.9999, 0.03), 0.5 * 0.011);
     EXPECT_EQ(adaptive.mode(), Mode::Free);
-    EXPECT_EQ(adaptive.calls, 3);
-    EXPECT_EQ(probe.calls(), 0);
+    EXPECT_EQ(adaptive.runs, 3);
+    EXPECT_EQ(probe.requests(), 0);
 }
 
 TEST_F(BarrierTest, Fallback)
@@ -676,10 +676,10 @@ TEST_F(BarrierTest, NotFinite)
     EXPECT_EQ(adapted(1.0, 0.1), updated(kSettings.fallback * 0.04, 1.0));
     EXPECT_EQ(adaptive.mode(), Mode::Monotone);
     adaptive.value = 0.5;
-    const Index calls = adaptive.calls;
+    const Index runs = adaptive.runs;
     EXPECT_LT(adapted(2.0, 0.1), 0.1);
     EXPECT_EQ(adaptive.mode(), Mode::Monotone);
-    EXPECT_EQ(adaptive.calls, calls);
+    EXPECT_EQ(adaptive.runs, runs);
 }
 
 TEST_F(BarrierTest, Reset)
@@ -736,9 +736,9 @@ TEST_F(BarrierTest, Clip)
     EXPECT_EQ(adapted(0.5, 0.1), kSettings.highest);
     EXPECT_TRUE(adaptive.clipped());
     w = {0.0};
-    const Index calls = adaptive.calls;
+    const Index runs = adaptive.runs;
     EXPECT_EQ(adapted(0.25, 0.1), Tolerances::barrier_floor(kThreshold));
-    EXPECT_EQ(adaptive.calls, calls);
+    EXPECT_EQ(adaptive.runs, runs);
     EXPECT_FALSE(adaptive.clipped());
     adaptive.value = 0.5;
     w = {1e-12};
@@ -885,7 +885,7 @@ TEST_F(BarrierTest, CentralityEdge)
         EXPECT_FALSE(rule.clipped());
         EXPECT_EQ(rule.mode(), Mode::Free);
     }
-    EXPECT_EQ(probe.calls(), 0);
+    EXPECT_EQ(probe.requests(), 0);
 }
 
 TEST_F(BarrierTest, CentralityClip)
@@ -894,7 +894,7 @@ TEST_F(BarrierTest, CentralityClip)
     EXPECT_EQ(sigma_at(rule, 1.0), kSettings.lowest);
     EXPECT_TRUE(rule.clipped());
     EXPECT_EQ(rule.mode(), Mode::Free);
-    EXPECT_EQ(probe.calls(), 0);
+    EXPECT_EQ(probe.requests(), 0);
 }
 
 TEST_F(BarrierTest, CentralityRatio)
@@ -905,7 +905,7 @@ TEST_F(BarrierTest, CentralityRatio)
         EXPECT_NEAR(sigma_at(rule, 0.05 / (0.05 + ratio)), 0.1 * ratio * ratio * ratio, kNear);
         EXPECT_FALSE(rule.clipped());
     }
-    EXPECT_EQ(probe.calls(), 0);
+    EXPECT_EQ(probe.requests(), 0);
 }
 
 TEST_F(BarrierTest, CentralityNan)
@@ -914,7 +914,7 @@ TEST_F(BarrierTest, CentralityNan)
     sigma_at(rule, kNan);
     EXPECT_EQ(rule.mode(), Mode::Monotone);
     EXPECT_FALSE(rule.clipped());
-    EXPECT_EQ(probe.calls(), 0);
+    EXPECT_EQ(probe.requests(), 0);
 }
 
 TEST_F(BarrierTest, CentralityOptions)
@@ -933,18 +933,18 @@ TEST_F(BarrierTest, Centrality)
     for (const Case &item : slice())
     {
         Quadratic model = item.made();
-        TimingTree calls;
+        TimingTree timings;
         const Outcome monotone = solved(model, item.start, "monotone");
-        const Outcome centrality = solved(model, item.start, "centrality", {env.stream(), calls});
+        const Outcome centrality = solved(model, item.start, "centrality", {env.stream(), timings});
         EXPECT_EQ(centrality.report.status, TerminationStatus::LocallySolved);
-        const std::size_t iteration = child(calls, top(calls, "engine"), "iteration");
-        const std::size_t rule = child(calls, iteration, "barrier");
+        const std::size_t iteration = child(timings, top(timings, "engine"), "iteration");
+        const std::size_t rule = child(timings, iteration, "barrier");
         ASSERT_NE(rule, TimingTree::kNone);
-        EXPECT_EQ(calls.nodes()[rule].count, centrality.iterations);
-        EXPECT_TRUE(spans(calls, rule).empty());
-        const std::size_t solve = child(calls, iteration, "solve");
+        EXPECT_EQ(timings.nodes()[rule].count, centrality.iterations);
+        EXPECT_TRUE(spans(timings, rule).empty());
+        const std::size_t solve = child(timings, iteration, "solve");
         ASSERT_NE(solve, TimingTree::kNone);
-        EXPECT_EQ(calls.nodes()[solve].count, centrality.iterations);
+        EXPECT_EQ(timings.nodes()[solve].count, centrality.iterations);
         ASSERT_EQ(centrality.iterate.x.size(), monotone.iterate.x.size());
         for (std::size_t i = 0; i < centrality.iterate.x.size(); ++i)
         {
@@ -1125,15 +1125,15 @@ TEST_F(BarrierTest, Quality)
     for (const Case &item : slice())
     {
         Quadratic model = item.made();
-        TimingTree calls;
+        TimingTree timings;
         const Outcome probing = solved(model, item.start, "probing");
-        const Outcome quality = solved(model, item.start, "quality", {env.stream(), calls});
+        const Outcome quality = solved(model, item.start, "quality", {env.stream(), timings});
         EXPECT_EQ(quality.report.status, TerminationStatus::LocallySolved);
-        const std::size_t iteration = child(calls, top(calls, "engine"), "iteration");
-        const std::size_t rule = child(calls, iteration, "barrier");
+        const std::size_t iteration = child(timings, top(timings, "engine"), "iteration");
+        const std::size_t rule = child(timings, iteration, "barrier");
         ASSERT_NE(rule, TimingTree::kNone);
-        EXPECT_EQ(calls.nodes()[rule].count, quality.iterations);
-        EXPECT_EQ(spans(calls, rule), (Spans{{"solve", 2 * quality.iterations}}));
+        EXPECT_EQ(timings.nodes()[rule].count, quality.iterations);
+        EXPECT_EQ(spans(timings, rule), (Spans{{"solve", 2 * quality.iterations}}));
         ASSERT_EQ(quality.iterate.x.size(), probing.iterate.x.size());
         for (std::size_t i = 0; i < quality.iterate.x.size(); ++i)
         {
