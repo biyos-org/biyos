@@ -62,6 +62,8 @@ class Evaluator
     void evaluate(const Values &point, Run &run) const;
 
   private:
+    void settle(std::size_t node, Run &run) const;
+
     const Graph &graph_;
     std::vector<Terms> terms_;
     Values constants_;
@@ -138,28 +140,6 @@ void interpolate(std::span<const Interval> box,
     }
 }
 
-bool unreal_below(const Terms &terms, const Values &values)
-{
-    for (const Term term : terms)
-    {
-        if (!std::isfinite(values[term.child]))
-        {
-            return true;
-        }
-    }
-    return false;
-}
-
-Real size_of(const Terms &terms, Real constant, Real value, const Values &sizes)
-{
-    Real size = std::fabs(value) + std::fabs(constant);
-    for (const Term term : terms)
-    {
-        size += term.weight * sizes[term.child];
-    }
-    return size;
-}
-
 Terms terms_of(const Graph &graph, Offset node)
 {
     const std::span<const Offset> children = graph.children(node);
@@ -192,12 +172,21 @@ void Evaluator::evaluate(const Values &point, Run &run) const
     biyos::test::evaluate(graph_, point, run.values);
     for (std::size_t node = 0; node < terms_.size(); ++node)
     {
-        if (unreal_below(terms_[node], run.values))
-        {
-            run.values[node] = std::nan("");
-        }
-        run.sizes[node] = size_of(terms_[node], constants_[node], run.values[node], run.sizes);
+        settle(node, run);
     }
+}
+
+void Evaluator::settle(std::size_t node, Run &run) const
+{
+    bool real = true;
+    Real size = std::fabs(run.values[node]) + std::fabs(constants_[node]);
+    for (const Term term : terms_[node])
+    {
+        real = real && std::isfinite(run.values[term.child]);
+        size += term.weight * run.sizes[term.child];
+    }
+    run.values[node] = real ? run.values[node] : std::nan("");
+    run.sizes[node] = real ? size : std::nan("");
 }
 
 Real weight_of(const Values &x, const Values &y, const Values &z, Real theta)
