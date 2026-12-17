@@ -10,6 +10,7 @@
 #include "core/text/text.hpp"
 #include "core/timing/deadline.hpp"
 #include "core/timing/timer.hpp"
+#include "counting.hpp"
 #include "failure.hpp"
 #include "ipm/barrier/barrier.hpp"
 #include "ipm/block/blocks.hpp"
@@ -88,6 +89,7 @@ using biyos::stopping::kFeasibility;
 using biyos::stopping::Verdict;
 using biyos::test::Bound;
 using biyos::test::circle;
+using biyos::test::Counting;
 using biyos::test::equality;
 using biyos::test::failure;
 using biyos::test::Quadratic;
@@ -157,18 +159,6 @@ Quadratic single()
         {.function = {.linear = {1.0}, .quadratic = {}}, .bound = {.lower = 0.0, .upper = 0.0}}};
     return {{.linear = {0.0}, .quadratic = {}}, variables, rows};
 }
-
-class Refusing final : public Exit
-{
-  public:
-    bool accepts(const Iterate &) override
-    {
-        ++asked;
-        return false;
-    }
-
-    Index asked = 0;
-};
 
 Quadratic distant()
 {
@@ -792,11 +782,11 @@ TEST_F(RestorationTest, Unconfirmed)
     gate.open = false;
     Quadratic problem = single();
     EXPECT_EQ(solve(problem, {1.0}, "feasibility").report.status, TerminationStatus::LocallySolved);
-    Refusing refusing;
+    Counting refusing(0);
     const Outcome outcome = solve(problem, {1.0}, "feasibility", &refusing);
     EXPECT_EQ(outcome.report.status, TerminationStatus::NumericalTrouble);
     EXPECT_EQ(outcome.report.claim, Claim::None);
-    EXPECT_EQ(refusing.asked, 1);
+    EXPECT_EQ(refusing.runs, 1);
     EXPECT_EQ(texts(messages, EventLevel::Warning), Texts{kStopped});
 }
 
