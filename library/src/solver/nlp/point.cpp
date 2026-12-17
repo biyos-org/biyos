@@ -48,12 +48,13 @@ Expansion::Expansion(const ipm::Form &form, ipm::Problem &problem)
 
 const Point &Expansion::point_of(const ipm::Iterate &iterate)
 {
-    std::ranges::copy(iterate.lambda, point_.rows.begin());
-    form_.expand(iterate.x, point_.x);
-    std::ranges::copy(lagrangian_.residual(point_.x, point_.rows), point_.bounds.begin());
     std::ranges::fill(x_, 0.0);
     std::ranges::fill(s_, 0.0);
     blocks_.subtract_transposed(iterate.w, x_, s_);
+    std::ranges::copy(iterate.lambda, point_.rows.begin());
+    negate_into(form_.layout().rows.members, s_, point_.rows);
+    form_.expand(iterate.x, point_.x);
+    std::ranges::copy(lagrangian_.residual(point_.x, point_.rows), point_.bounds.begin());
     negate_into(form_.layout().variables.members, x_, point_.bounds);
     return point_;
 }

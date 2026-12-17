@@ -16,6 +16,7 @@ Model upper_bound();
 Model infeasible();
 Model spread(Index count);
 Model tied(Real upper);
+Model far_row(Real upper);
 Model double_well();
 Model heavy_row(Index fixed);
 Model overflowing(Index *evaluations = nullptr);

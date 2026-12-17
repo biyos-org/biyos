@@ -172,6 +172,24 @@ Model tied(Real upper)
     return model;
 }
 
+Model far_row(Real upper)
+{
+    Model model;
+    model.add_variables(std::array{continuous(-kInfinity, kInfinity), continuous(1.0, 1.0)});
+    model.add_functions(std::array{1.0, 0.0},
+                        std::array<Offset, 3>{0, 1, 3},
+                        {{.variable = 0, .coefficient = -2.0},
+                         {.variable = 0, .coefficient = 1.0},
+                         {.variable = 1, .coefficient = 1.0}});
+    model.add_quadratic_terms(std::array<Index, 1>{0},
+                              std::array<Offset, 2>{0, 1},
+                              {{.row = 0, .column = 0, .coefficient = 1.0}});
+    model.add_constraints(
+        std::array{Constraint{.function = 1, .lower = -kInfinity, .upper = upper}});
+    add_objective(model, 0, ObjectiveSense::Minimize);
+    return model;
+}
+
 Model heavy_row(Index fixed)
 {
     Model model;

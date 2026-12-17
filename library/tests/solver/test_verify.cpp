@@ -58,6 +58,10 @@ using biyos::stopping::Verdict;
 
 const std::vector<Real> kStart(4, 0.0);
 const std::vector<Real> kOptimum{1.5, 0.0, 1.0, 0.5};
+const std::vector<Real> kFarStart{0.0, 1.0};
+constexpr Real kFar = 1e6;
+constexpr Real kResidual = 1e-9;
+constexpr Real kShift = 1e-3;
 
 struct Solved
 {
@@ -245,6 +249,44 @@ TEST_F(VerifyTest, Gradient)
     {
         EXPECT_DOUBLE_EQ(gradient[j], expected[j]) << j;
     }
+}
+
+class SlackTest : public Harness
+{
+  protected:
+    SlackTest() : Harness(biyos::test::far_row(kFar), kFarStart) {}
+
+    Point point_of(Real lambda, Real w)
+    {
+        Outcome outcome = run();
+        EXPECT_EQ(outcome.report.claim, Claim::Local);
+        outcome.iterate.lambda[0] += lambda;
+        outcome.iterate.w[0] += w;
+        return Expansion(form, problem).point_of(outcome.iterate);
+    }
+
+    Report shifted(Real lambda, Real w) { return verify(point_of(lambda, w)); }
+};
+
+TEST_F(SlackTest, FarBound)
+{
+    const Report report = shifted(-kResidual, 0.0);
+    EXPECT_EQ(check_of(report, kComplementarity).verdict, Verdict::Passed);
+    EXPECT_EQ(report.claim, Claim::Local);
+}
+
+TEST_F(SlackTest, Residual)
+{
+    const Report report = shifted(0.0, kShift);
+    EXPECT_EQ(check_of(report, kStationarity).verdict, Verdict::Failed);
+    EXPECT_EQ(report.claim, Claim::None);
+}
+
+TEST_F(SlackTest, Pinned)
+{
+    const Point point = point_of(0.0, kShift);
+    Lagrangian lagrangian(problem);
+    EXPECT_DOUBLE_EQ(point.bounds[1], lagrangian.residual(point.x, point.rows)[1]);
 }
 
 }
