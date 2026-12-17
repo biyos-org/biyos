@@ -151,8 +151,10 @@ linalg::Report failed()
 
 }
 
-Normal::Normal(std::unique_ptr<linalg::Refining> refining, linalg::Refining::Settings settings)
-    : refiner_(std::move(refining), settings), failed_(failed())
+Normal::Normal(std::unique_ptr<linalg::Refining> refining,
+               linalg::Refining::Settings settings,
+               std::optional<Index> threshold)
+    : refiner_(std::move(refining), settings), failed_(failed()), threshold_(threshold)
 {
 }
 
@@ -185,7 +187,7 @@ void Normal::analyse(const Form &form, linalg::LinearSolver &solver, Timing timi
 {
     const Index rows = form.counts().rows;
     const linalg::Columns &jacobian = constraints_.jacobian();
-    const Entries border = border_.prepare(jacobian);
+    const Entries border = border_.prepare(jacobian, threshold_);
     const Entries products = product_entries(jacobian, border_.sparse());
     const Entries slacks = slack_entries(constraints_.members());
     const Entries shifts = newton::diagonal_entries(rows);

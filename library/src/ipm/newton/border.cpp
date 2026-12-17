@@ -8,19 +8,20 @@
 
 #include <cmath>
 #include <cstddef>
+#include <optional>
 #include <span>
 
 namespace biyos::ipm::newton
 {
 
-Entries Border::prepare(const linalg::Columns &jacobian)
+Entries Border::prepare(const linalg::Columns &jacobian, std::optional<Index> threshold)
 {
-    const Index threshold = linalg::quotient::dense_of(jacobian.height());
+    const Index limit = threshold.value_or(linalg::quotient::dense_of(jacobian.height()));
     sparse_.clear();
     dense_.clear();
     for (Index j = 0; j < jacobian.width(); ++j)
     {
-        const bool dense = to_index(jacobian.column(j).size()) > threshold;
+        const bool dense = to_index(jacobian.column(j).size()) > limit;
         (dense ? dense_ : sparse_).push_back(j);
     }
     Entries entries;

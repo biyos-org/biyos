@@ -5,6 +5,7 @@
 #include "ipm/newton/entries.hpp"
 #include "linalg/sparse/columns.hpp"
 
+#include <optional>
 #include <span>
 #include <vector>
 
@@ -14,7 +15,7 @@ namespace biyos::ipm::newton
 class Border
 {
   public:
-    Entries prepare(const linalg::Columns &jacobian);
+    Entries prepare(const linalg::Columns &jacobian, std::optional<Index> threshold);
     void add(std::span<const Offset> slots,
              const Constraints &constraints,
              std::span<const Real> pivots,

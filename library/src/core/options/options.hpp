@@ -76,6 +76,7 @@ enum class Option
     BarrierFallback = BIYOS_OPT_IPMBARFALL,
     BarrierSafeguard = BIYOS_OPT_IPMBARGUARD,
     IpmRestore = BIYOS_OPT_IPMRESTORE,
+    KktDense = BIYOS_OPT_IPMKKTDENSE,
 };
 
 enum class OptionKind

@@ -29,7 +29,9 @@ namespace biyos::ipm
 class Normal final : public Kkt
 {
   public:
-    Normal(std::unique_ptr<linalg::Refining> refining, linalg::Refining::Settings settings);
+    Normal(std::unique_ptr<linalg::Refining> refining,
+           linalg::Refining::Settings settings,
+           std::optional<Index> threshold);
 
     bool definite() const noexcept override;
 
@@ -96,6 +98,7 @@ class Normal final : public Kkt
     std::vector<Real> pivots_;
     std::vector<Real> scratch_;
     std::vector<Real> values_;
+    std::optional<Index> threshold_;
     Delta kept_{};
     Index negatives_ = 0;
     bool usable_ = false;

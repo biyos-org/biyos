@@ -3,10 +3,12 @@
 #include "core/numbers.hpp"
 #include "core/numeric/limits.hpp"
 #include "core/options/lookup.hpp"
+#include "core/options/options.hpp"
 #include "core/timing/timer.hpp"
 #include "environment.hpp"
 #include "failure.hpp"
 #include "ipm/block/blocks.hpp"
+#include "ipm/bricks.hpp"
 #include "ipm/correct/correct.hpp"
 #include "ipm/correct/fixed.hpp"
 #include "ipm/correct/inertia.hpp"
@@ -54,6 +56,7 @@ using biyos::Index;
 using biyos::kInfinity;
 using biyos::Lookup;
 using biyos::Offset;
+using biyos::Option;
 using biyos::Real;
 using biyos::Timing;
 using biyos::TimingTree;
@@ -378,6 +381,14 @@ class NormalTest : public testing::TestWithParam<std::string>
         return std::nullopt;
     }
 
+    Inertia bordered(int dense)
+    {
+        env->options().set_int(Option::KktDense, dense);
+        const std::unique_ptr<Kkt> normal = env->registry().make<Kkt>("normal", lookup);
+        normal->prepare(model->form, model->blocks, *solver, timing);
+        return normal->expected();
+    }
+
     Refinement refined(Correction &correction)
     {
         EXPECT_TRUE(corrected(correction).has_value());
@@ -391,7 +402,7 @@ class NormalTest : public testing::TestWithParam<std::string>
     Timing timing{env->stream(), tree};
     std::unique_ptr<Model> model;
     std::unique_ptr<LinearSolver> solver = env->registry().make<LinearSolver>(GetParam(), lookup);
-    Normal kkt{env->registry().make<Refining>("classic", lookup), kSettings};
+    Normal kkt{env->registry().make<Refining>("classic", lookup), kSettings, std::nullopt};
 };
 
 }
@@ -506,7 +517,7 @@ TEST_P(NormalTest, Operator)
     const Delta delta{.w = 7.0, .c = 1e-3};
     Products normal;
     Products augmented;
-    Normal recorded(std::make_unique<Recording>(normal), kSettings);
+    Normal recorded(std::make_unique<Recording>(normal), kSettings, std::nullopt);
     Augmented reference(std::make_unique<Recording>(augmented), kSettings);
     run(recorded, delta, {});
     run(reference, delta, {});
@@ -522,9 +533,9 @@ TEST_P(NormalTest, Stepped)
     Products normal;
     Products augmented;
     Products plain;
-    Normal recorded(std::make_unique<Recording>(normal), kSettings);
+    Normal recorded(std::make_unique<Recording>(normal), kSettings, std::nullopt);
     Augmented reference(std::make_unique<Recording>(augmented), kSettings);
-    Normal unshifted(std::make_unique<Recording>(plain), kSettings);
+    Normal unshifted(std::make_unique<Recording>(plain), kSettings, std::nullopt);
     run(recorded, delta, kept);
     run(reference, delta, kept);
     run(unshifted, delta, {});
@@ -651,6 +662,16 @@ TEST_P(NormalTest, Bordered)
     signs.push_back(-1);
     EXPECT_EQ(spy.signs, signs);
     EXPECT_EQ(kkt.expected(), (Inertia{.positive = kTall, .negative = 1, .zero = 0}));
+}
+
+TEST_P(NormalTest, Threshold)
+{
+    biyos::ipm::add_bricks(env->registry());
+    use(covered(kTall, kTall));
+    EXPECT_EQ(bordered(-1), (Inertia{.positive = kTall, .negative = 1, .zero = 0}));
+    EXPECT_EQ(bordered(kTall - 1), (Inertia{.positive = kTall, .negative = 1, .zero = 0}));
+    EXPECT_EQ(bordered(kTall), (Inertia{.positive = kTall, .negative = 0, .zero = 0}));
+    EXPECT_EQ(bordered(0), (Inertia{.positive = kTall, .negative = kTall + 1, .zero = 0}));
 }
 
 TEST_P(NormalTest, Counted)
