@@ -9,6 +9,7 @@
 #include "linalg/sparse/columns.hpp"
 #include "linalg/sparse/pattern.hpp"
 
+#include <optional>
 #include <span>
 #include <vector>
 
@@ -105,6 +106,7 @@ class Form
                  std::span<Real> values,
                  Timing timing);
     bool reweight(Real mu);
+    std::optional<Real> restoration_scale() const;
 
   private:
     Form(Problem &problem, const Lookup &lookup);

@@ -5,6 +5,7 @@
 #include "linalg/sparse/columns.hpp"
 #include "linalg/sparse/pattern.hpp"
 
+#include <optional>
 #include <span>
 
 namespace biyos::ipm
@@ -59,6 +60,7 @@ class Problem
                          std::span<const Real> weights,
                          std::span<Real> values) = 0;
     virtual bool reweight(Real) { return false; }
+    virtual std::optional<Real> restoration_scale() const { return std::nullopt; }
 };
 
 }

@@ -230,7 +230,7 @@ stopping::Record Recorder::record(const Values &values,
                        .multipliers =
                            stopping::Multipliers{.rows = iterate.lambda, .bounds = iterate.w},
                        .objective = values.objective,
-                       .restoration = std::nullopt},
+                       .restoration = form_.restoration_scale()},
             .iteration = std::nullopt,
             .deadline = nullptr};
 }
