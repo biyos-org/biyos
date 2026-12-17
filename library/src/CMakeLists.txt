@@ -218,6 +218,7 @@ add_library(biyos_internal ${internal_kind}
     ipm/newton/refiner.cpp
     ipm/newton/scaling.cpp
     ipm/newton/stacked.cpp
+    ipm/newton/systems.cpp
     ipm/restore/feasibility.cpp
     ipm/restore/restore.cpp
     ipm/restore/unrestored.cpp

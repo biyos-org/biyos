@@ -10,6 +10,7 @@
 #include "ipm/newton/entries.hpp"
 #include "ipm/newton/refiner.hpp"
 #include "ipm/newton/scaling.hpp"
+#include "ipm/newton/systems.hpp"
 #include "linalg/dense/inertia.hpp"
 #include "linalg/factor/factor.hpp"
 #include "linalg/refine/refine.hpp"
@@ -20,7 +21,6 @@
 
 #include <algorithm>
 #include <cstddef>
-#include <cstdint>
 #include <memory>
 #include <optional>
 #include <span>
@@ -31,25 +31,9 @@ namespace biyos::ipm
 {
 
 using linalg::Symmetric;
-using newton::diagonal_entries;
-using newton::Entries;
-using newton::hessian_entries;
-using newton::jacobian_entries;
-using newton::member_entries;
-using newton::pattern_of;
+using newton::augmented_system;
+using newton::AugmentedSystem;
 using newton::slots_of;
-
-namespace
-{
-
-std::vector<std::int8_t> signs_of(Counts counts)
-{
-    std::vector<std::int8_t> signs(to_size(counts.variables + counts.slacks), 1);
-    signs.resize(signs.size() + to_size(counts.rows), -1);
-    return signs;
-}
-
-}
 
 Augmented::Augmented(std::unique_ptr<linalg::Refining> refining,
                      linalg::Refining::Settings settings)
@@ -64,22 +48,17 @@ linalg::Inertia Augmented::do_prepare(const Form &form,
 {
     counts_ = form.counts();
     const Index primal = counts_.variables + counts_.slacks;
-    const Index size = primal + counts_.rows;
-    const Entries scaling = scaling_.prepare(blocks);
-    const Entries hessian = hessian_entries(form.hessian_pattern());
-    const Entries jacobian = jacobian_entries(form.jacobian_pattern(), primal);
-    const Entries members = member_entries(form.layout().rows.members, counts_.variables, primal);
-    const Entries diagonal = diagonal_entries(size);
-    pattern_ = pattern_of(size, {hessian, jacobian, members, scaling, diagonal});
-    slots_ = {.hessian = slots_of(pattern_, hessian),
-              .jacobian = slots_of(pattern_, jacobian),
-              .members = slots_of(pattern_, members),
-              .scaling = slots_of(pattern_, scaling),
-              .diagonal = slots_of(pattern_, diagonal)};
-    signs_ = signs_of(counts_);
+    AugmentedSystem system = augmented_system(form, scaling_.prepare(blocks));
+    slots_ = {.hessian = slots_of(system.pattern, system.hessian),
+              .jacobian = slots_of(system.pattern, system.jacobian),
+              .members = slots_of(system.pattern, system.members),
+              .scaling = slots_of(system.pattern, system.scaling),
+              .diagonal = slots_of(system.pattern, system.diagonal)};
+    pattern_ = std::move(system.pattern);
+    signs_ = std::move(system.signs);
     values_.assign(to_size(pattern_.entries()), 0.0);
     factored_.assign(values_.size(), 0.0);
-    refiner_.prepare(size, scaling_);
+    refiner_.prepare(pattern_.size(), scaling_);
     solver.analyse(pattern_, {.signs = signs_}, timing);
     return {.positive = primal, .negative = counts_.rows, .zero = 0};
 }
