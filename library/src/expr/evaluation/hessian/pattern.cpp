@@ -29,6 +29,15 @@ void merge(std::vector<std::uint32_t> &row)
     row.erase(std::ranges::unique(row).begin(), row.end());
 }
 
+void compact(std::vector<std::uint32_t> &row)
+{
+    merge(row);
+    if (2 * row.size() > row.capacity())
+    {
+        row.reserve(2 * row.capacity());
+    }
+}
+
 bool before(Entry a, Entry b) noexcept
 {
     return a.column != b.column ? a.column < b.column : a.row < b.row;
@@ -285,7 +294,12 @@ void Pusher::pairs(std::span<const std::uint32_t> operands)
 
 void Pusher::link(std::uint32_t a, std::uint32_t b)
 {
-    rows_[(std::max)(a, b)].push_back((std::min)(a, b));
+    std::vector<std::uint32_t> &row = rows_[(std::max)(a, b)];
+    if (!row.empty() && row.size() == row.capacity())
+    {
+        compact(row);
+    }
+    row.push_back((std::min)(a, b));
     ++links_[(std::max)(a, b)];
     ++pushes_;
 }
