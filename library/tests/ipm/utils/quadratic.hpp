@@ -25,6 +25,16 @@ struct Bound
     Band own = {};
 };
 
+struct Side
+{
+    std::vector<Real> lower;
+    std::vector<Real> upper;
+    std::vector<Band> own;
+
+    void add(const Bound &bound);
+    ipm::Bounds bounds() const;
+};
+
 struct Row
 {
     Function function;
@@ -63,13 +73,6 @@ class Quadratic final : public ipm::Problem
                  std::span<Real> values) override;
 
   private:
-    struct Side
-    {
-        std::vector<Real> lower;
-        std::vector<Real> upper;
-        std::vector<Band> own;
-    };
-
     Index size_;
     Function objective_;
     std::vector<Function> functions_;
