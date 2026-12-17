@@ -104,10 +104,10 @@ nlp::Problem adapt(Session &session, const Lookup &lookup, Timing timing)
     return nlp::Problem(session.model(), session.evaluation(), lookup);
 }
 
-Real settle(const ipm::Form &form, nlp::Problem &problem, Point &point, Timing timing)
+Real settle(nlp::Problem &problem, Point &point, Timing timing)
 {
     const Timer timer(timing.stream, timing.tree, kSolver, "settle");
-    nlp::clamp_into(form.original().variables.box, point.x);
+    nlp::clamp_into(problem.variable_bounds(), point.x);
     return problem.sense() * problem.objective(point.x);
 }
 
@@ -137,7 +137,7 @@ Result solve(Session &session, std::span<const Real> start)
         ipm::solve(form, start, env.registry(), lookup, preset, deadline, timing, &referee);
     Point point = referee.recover(outcome.iterate);
     const Report verified = referee.verify(point);
-    const Real objective = settle(form, problem, point, timing);
+    const Real objective = settle(problem, point, timing);
     return result_of(std::move(point), objective, verified, outcome.report);
 }
 

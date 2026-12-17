@@ -14,7 +14,7 @@
 namespace biyos::solver::nlp
 {
 
-void clamp_into(const ipm::Box &box, std::span<Real> x) noexcept;
+void clamp_into(const ipm::Bounds &bounds, std::span<Real> x) noexcept;
 
 class Expansion
 {

@@ -14,11 +14,11 @@
 namespace biyos::solver::nlp
 {
 
-void clamp_into(const ipm::Box &box, std::span<Real> x) noexcept
+void clamp_into(const ipm::Bounds &bounds, std::span<Real> x) noexcept
 {
     for (std::size_t j = 0; j < x.size(); ++j)
     {
-        x[j] = (std::max)((std::min)(x[j], box.upper[j]), box.lower[j]);
+        x[j] = (std::max)((std::min)(x[j], bounds.upper[j]), bounds.lower[j]);
     }
 }
 

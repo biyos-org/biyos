@@ -1,6 +1,6 @@
 #include "core/numbers.hpp"
 #include "core/numeric/limits.hpp"
-#include "ipm/form/form.hpp"
+#include "ipm/form/problem.hpp"
 #include "solver/nlp/point.hpp"
 
 #include <gtest/gtest.h>
@@ -14,10 +14,12 @@ namespace
 
 using biyos::kInfinity;
 using biyos::Real;
-using biyos::ipm::Box;
+using biyos::ipm::Bounds;
 using biyos::solver::nlp::clamp_into;
 
-const Box kBox{.lower = {0.0, -1.0, -kInfinity}, .upper = {2.0, 1.0, kInfinity}};
+const std::vector<Real> kLower{0.0, -1.0, -kInfinity};
+const std::vector<Real> kUpper{2.0, 1.0, kInfinity};
+const Bounds kBox{.lower = kLower, .upper = kUpper, .own = {}};
 
 std::vector<std::uint64_t> bits(const std::vector<Real> &values)
 {
@@ -53,7 +55,9 @@ TEST(PointTest, Inside)
 
 TEST(PointTest, Crossed)
 {
-    const Box crossed{.lower = {1.0, 1.0, 1.0}, .upper = {0.0, 0.0, 0.0}};
+    const std::vector<Real> lower(3, 1.0);
+    const std::vector<Real> upper(3, 0.0);
+    const Bounds crossed{.lower = lower, .upper = upper, .own = {}};
     std::vector<Real> x{-1.0, 0.5, 2.0};
     clamp_into(crossed, x);
     EXPECT_EQ(bits(x), bits({1.0, 1.0, 1.0}));
