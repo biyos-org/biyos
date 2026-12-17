@@ -3,15 +3,18 @@
 #include "core/numbers.hpp"
 #include "core/numeric/limits.hpp"
 #include "core/options/lookup.hpp"
+#include "core/options/options.hpp"
 #include "core/timing/timer.hpp"
 #include "environment.hpp"
 #include "failure.hpp"
 #include "ipm/block/blocks.hpp"
+#include "ipm/bricks.hpp"
 #include "ipm/correct/correct.hpp"
 #include "ipm/correct/fixed.hpp"
 #include "ipm/correct/inertia.hpp"
 #include "ipm/form/form.hpp"
 #include "ipm/form/iterate.hpp"
+#include "ipm/form/problem.hpp"
 #include "ipm/form/residuals.hpp"
 #include "ipm/kkt/augmented.hpp"
 #include "ipm/kkt/kkt.hpp"
@@ -27,6 +30,7 @@
 #include "pair.hpp"
 #include "quadratic.hpp"
 #include "spans.hpp"
+#include "sparse.hpp"
 #include "spy.hpp"
 
 #include <gtest/gtest.h>
@@ -51,6 +55,8 @@ using biyos::Env;
 using biyos::Index;
 using biyos::kInfinity;
 using biyos::Lookup;
+using biyos::Offset;
+using biyos::Option;
 using biyos::Real;
 using biyos::Timing;
 using biyos::TimingTree;
@@ -67,6 +73,7 @@ using biyos::ipm::Kkt;
 using biyos::ipm::measure;
 using biyos::ipm::Newton;
 using biyos::ipm::Normal;
+using biyos::ipm::Problem;
 using biyos::ipm::Residuals;
 using biyos::ipm::Values;
 using biyos::linalg::Hints;
@@ -83,8 +90,11 @@ using biyos::linalg::Residual;
 using biyos::linalg::Tile;
 using biyos::test::Bound;
 using biyos::test::brick_name;
+using biyos::test::covered;
 using biyos::test::failure;
 using biyos::test::Function;
+using biyos::test::identity;
+using biyos::test::kTall;
 using biyos::test::linalg_env;
 using biyos::test::Pair;
 using biyos::test::Quadratic;
@@ -242,11 +252,11 @@ void expect_failed(const Report &report)
 
 struct Model
 {
-    Model(const Spec &spec, const Lookup &lookup, Timing timing)
-        : problem(spec.objective, spec.variables, spec.rows, spec.structure),
-          form(Form::build(problem, lookup, timing)), blocks(form), values(form.values()),
-          hessian(to_size(form.hessian_pattern().entries())), iterate(form.counts(), blocks.size()),
-          direction(form.counts(), blocks.size()), residuals(form.counts(), blocks.size())
+    Model(std::unique_ptr<Problem> owned, const Lookup &lookup, Timing timing)
+        : problem(std::move(owned)), form(Form::build(*problem, lookup, timing)), blocks(form),
+          values(form.values()), hessian(to_size(form.hessian_pattern().entries())),
+          iterate(form.counts(), blocks.size()), direction(form.counts(), blocks.size()),
+          residuals(form.counts(), blocks.size())
     {
         iterate.x.assign(iterate.x.size(), 0.7);
         iterate.x[0] = 1.5;
@@ -255,7 +265,7 @@ struct Model
         iterate.w.assign(iterate.w.size(), 0.6);
     }
 
-    Quadratic problem;
+    std::unique_ptr<Problem> problem;
     Form form;
     Blocks blocks;
     Values values;
@@ -272,8 +282,21 @@ class NormalTest : public testing::TestWithParam<std::string>
 
     void use(const Spec &spec)
     {
-        model = std::make_unique<Model>(spec, lookup, timing);
+        use(std::make_unique<Quadratic>(spec.objective, spec.variables, spec.rows, spec.structure));
+    }
+
+    void use(std::unique_ptr<Problem> problem)
+    {
+        model = std::make_unique<Model>(std::move(problem), lookup, timing);
         evaluate();
+    }
+
+    Offset factored(std::unique_ptr<Problem> problem)
+    {
+        use(std::move(problem));
+        prepare(*solver);
+        assemble(kDelta);
+        return kkt.factor(timing).statistics.entries;
     }
 
     void add(std::vector<Index> columns)
@@ -358,6 +381,14 @@ class NormalTest : public testing::TestWithParam<std::string>
         return std::nullopt;
     }
 
+    Inertia bordered(int dense)
+    {
+        env->options().set_int(Option::KktDense, dense);
+        const std::unique_ptr<Kkt> normal = env->registry().make<Kkt>("normal", lookup);
+        normal->prepare(model->form, model->blocks, *solver, timing);
+        return normal->expected();
+    }
+
     Refinement refined(Correction &correction)
     {
         EXPECT_TRUE(corrected(correction).has_value());
@@ -371,7 +402,7 @@ class NormalTest : public testing::TestWithParam<std::string>
     Timing timing{env->stream(), tree};
     std::unique_ptr<Model> model;
     std::unique_ptr<LinearSolver> solver = env->registry().make<LinearSolver>(GetParam(), lookup);
-    Normal kkt{env->registry().make<Refining>("classic", lookup), kSettings};
+    Normal kkt{env->registry().make<Refining>("classic", lookup), kSettings, std::nullopt};
 };
 
 }
@@ -486,7 +517,7 @@ TEST_P(NormalTest, Operator)
     const Delta delta{.w = 7.0, .c = 1e-3};
     Products normal;
     Products augmented;
-    Normal recorded(std::make_unique<Recording>(normal), kSettings);
+    Normal recorded(std::make_unique<Recording>(normal), kSettings, std::nullopt);
     Augmented reference(std::make_unique<Recording>(augmented), kSettings);
     run(recorded, delta, {});
     run(reference, delta, {});
@@ -502,9 +533,9 @@ TEST_P(NormalTest, Stepped)
     Products normal;
     Products augmented;
     Products plain;
-    Normal recorded(std::make_unique<Recording>(normal), kSettings);
+    Normal recorded(std::make_unique<Recording>(normal), kSettings, std::nullopt);
     Augmented reference(std::make_unique<Recording>(augmented), kSettings);
-    Normal unshifted(std::make_unique<Recording>(plain), kSettings);
+    Normal unshifted(std::make_unique<Recording>(plain), kSettings, std::nullopt);
     run(recorded, delta, kept);
     run(reference, delta, kept);
     run(unshifted, delta, {});
@@ -598,6 +629,62 @@ TEST_P(NormalTest, Raised)
     const Refinement refinement = refined(fixed);
     EXPECT_EQ(refinement.outcome, Refinement::Outcome::Converged);
     EXPECT_LE(refinement.backward.worst(), kTarget);
+}
+
+TEST_P(NormalTest, Dense)
+{
+    const Offset plain = factored(identity(kTall));
+    const Offset bordered = factored(covered(kTall, kTall));
+    EXPECT_LE(bordered - plain, 2 * (kTall + 1));
+    solved(kDelta);
+    expect_reference(kDelta);
+}
+
+TEST_P(NormalTest, Rankless)
+{
+    use(covered(kTall, kTall - 1));
+    Fixed fixed;
+    const std::optional<Delta> delta = corrected(fixed);
+    ASSERT_TRUE(delta.has_value());
+    const Refinement refinement =
+        kkt.solve(model->residuals, kMu, model->direction, timing).refinement.value();
+    EXPECT_EQ(refinement.outcome, Refinement::Outcome::Converged);
+    EXPECT_LE(refinement.backward.worst(), kTarget);
+    expect_reference(*delta, fixed.retained(*delta));
+}
+
+TEST_P(NormalTest, Bordered)
+{
+    use(covered(kTall, kTall));
+    Spy spy;
+    prepare(spy);
+    std::vector<std::int8_t> signs(to_size(kTall), 1);
+    signs.push_back(-1);
+    EXPECT_EQ(spy.signs, signs);
+    EXPECT_EQ(kkt.expected(), (Inertia{.positive = kTall, .negative = 1, .zero = 0}));
+}
+
+TEST_P(NormalTest, Threshold)
+{
+    biyos::ipm::add_bricks(env->registry());
+    use(covered(kTall, kTall));
+    EXPECT_EQ(bordered(-1), (Inertia{.positive = kTall, .negative = 1, .zero = 0}));
+    EXPECT_EQ(bordered(kTall - 1), (Inertia{.positive = kTall, .negative = 1, .zero = 0}));
+    EXPECT_EQ(bordered(kTall), (Inertia{.positive = kTall, .negative = 0, .zero = 0}));
+    EXPECT_EQ(bordered(0), (Inertia{.positive = kTall, .negative = kTall + 1, .zero = 0}));
+}
+
+TEST_P(NormalTest, Counted)
+{
+    use(covered(kTall, kTall));
+    Counting bordered(Inertia{.positive = kTall, .negative = 1, .zero = 0});
+    prepare(bordered);
+    assemble(kDelta);
+    EXPECT_EQ(kkt.factor(timing).inertia, kkt.expected());
+    Counting definite(Inertia{.positive = kTall + 1, .negative = 0, .zero = 0});
+    prepare(definite);
+    assemble(kDelta);
+    expect_failed(kkt.factor(timing));
 }
 
 TEST_P(NormalTest, Negative)

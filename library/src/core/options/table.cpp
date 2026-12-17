@@ -480,10 +480,20 @@ constexpr std::array kTable{
         .doc = "The feasibility restoration of an interior point method: feasibility or none.",
         .versions = {.since = {0, 1, 0}},
     },
+    OptionSpec{
+        .id = Option::KktDense,
+        .name = "ipm_kkt_dense",
+        .scope = Scope::Model,
+        .rule = IntRule{.default_value = -1, .lower = -1},
+        .doc = "Under normal, the number of nonzeros past which a column of the Jacobian is dense "
+               "and kept out of the product. -1 takes floor(10 sqrt(m)), m the number of rows of "
+               "the Jacobian.",
+        .versions = {.since = {0, 1, 0}},
+    },
 };
 
 static_assert(well_formed(kTable, kProject));
-static_assert(kTable.size() == static_cast<std::size_t>(Option::IpmRestore));
+static_assert(kTable.size() == static_cast<std::size_t>(Option::KktDense));
 
 }
 

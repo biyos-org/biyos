@@ -31,6 +31,7 @@
 #include <array>
 #include <functional>
 #include <memory>
+#include <optional>
 
 namespace biyos::ipm
 {
@@ -44,10 +45,21 @@ std::unique_ptr<Kkt> make_augmented(const Registry &registry, const Lookup &look
                                        linalg::settings_of(lookup));
 }
 
+std::optional<Index> threshold_of(const Lookup &lookup)
+{
+    const int dense = lookup.get_int(Option::KktDense);
+    if (dense < 0)
+    {
+        return std::nullopt;
+    }
+    return dense;
+}
+
 std::unique_ptr<Kkt> make_normal(const Registry &registry, const Lookup &lookup)
 {
     return std::make_unique<Normal>(registry.select<linalg::Refining>(lookup),
-                                    linalg::settings_of(lookup));
+                                    linalg::settings_of(lookup),
+                                    threshold_of(lookup));
 }
 
 std::unique_ptr<Correction> make_fixed(const Lookup &)
@@ -134,6 +146,10 @@ std::unique_ptr<Step> make_boundary(const Lookup &)
     return std::make_unique<Boundary>();
 }
 
+constexpr std::array kNormalOptions{
+    Option::KktDense,
+};
+
 constexpr std::array kProbingOptions{
     Option::BarrierPower,
     Option::BarrierLowest,
@@ -150,7 +166,7 @@ constexpr std::array kProbingOptions{
 void add_bricks(Registry &registry)
 {
     registry.add<Kkt>("augmented", {}, std::bind_front(make_augmented, std::cref(registry)));
-    registry.add<Kkt>("normal", {}, std::bind_front(make_normal, std::cref(registry)));
+    registry.add<Kkt>("normal", kNormalOptions, std::bind_front(make_normal, std::cref(registry)));
     registry.add<Correction>("fixed", {}, make_fixed);
     registry.add<Correction>("inertia", {}, make_inertia);
     registry.add<Globalization>("filter", {}, make_filter);

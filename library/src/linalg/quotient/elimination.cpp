@@ -20,11 +20,11 @@ namespace
 constexpr Index kNone = -1;
 constexpr double kDenseScale = 100.0;
 
+}
+
 Index dense_of(Index size)
 {
     return static_cast<Index>(std::sqrt(kDenseScale * size));
-}
-
 }
 
 void Elimination::prepare(Index size, Offset entries)

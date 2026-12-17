@@ -43,6 +43,7 @@
 #include "problems.hpp"
 #include "quadratic.hpp"
 #include "solver/bricks.hpp"
+#include "sparse.hpp"
 
 #include <gtest/gtest.h>
 
@@ -87,6 +88,7 @@ using biyos::TerminationStatus;
 using biyos::text_of;
 using biyos::Timing;
 using biyos::TimingTree;
+using biyos::to_size;
 using biyos::Tolerances;
 using biyos::ipm::Accepted;
 using biyos::ipm::all_finite;
@@ -140,6 +142,7 @@ using biyos::test::below;
 using biyos::test::boxed;
 using biyos::test::circle;
 using biyos::test::concave;
+using biyos::test::covered;
 using biyos::test::dependent;
 using biyos::test::duplicated;
 using biyos::test::equality;
@@ -147,6 +150,7 @@ using biyos::test::failure;
 using biyos::test::inconsistent;
 using biyos::test::inequality;
 using biyos::test::kConcave;
+using biyos::test::kTall;
 using biyos::test::kTop;
 using biyos::test::linear;
 using biyos::test::loose;
@@ -155,6 +159,7 @@ using biyos::test::ray;
 using biyos::test::repeated;
 using biyos::test::rowless;
 using biyos::test::saddle;
+using biyos::test::Sparse;
 using biyos::test::unit_circle;
 using biyos::test::unused;
 
@@ -1349,6 +1354,20 @@ TEST_F(EngineTest, Normal)
     EXPECT_EQ(outcome.iterations, expected.iterations);
     expect_near(outcome.iterate.x, expected.iterate.x);
     expect_near(outcome.iterate.lambda, expected.iterate.lambda);
+}
+
+TEST_F(EngineTest, Bordered)
+{
+    options.set_string(Option::IpmKkt, "normal");
+    for (const std::string factor : {"multifrontal", "blind"})
+    {
+        options.set_string(Option::LinalgFactor, factor);
+        const std::unique_ptr<Sparse> problem = covered(kTall, kTall - 1);
+        const Outcome outcome = solve(*problem, Reals(to_size(kTall), 0.5));
+        expect_local(outcome);
+        EXPECT_NEAR(outcome.iterate.x.front(), 0.5, kNear) << factor;
+        EXPECT_NEAR(outcome.iterate.x.back(), 1.0, kNear) << factor;
+    }
 }
 
 TEST_F(EngineTest, Definite)

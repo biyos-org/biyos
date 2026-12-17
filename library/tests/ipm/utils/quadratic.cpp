@@ -85,6 +85,18 @@ linalg::Pattern lower_of(Index size, Structure structure)
 
 }
 
+void Side::add(const Bound &bound)
+{
+    lower.push_back(bound.lower);
+    upper.push_back(bound.upper);
+    own.push_back(bound.own);
+}
+
+ipm::Bounds Side::bounds() const
+{
+    return {.lower = lower, .upper = upper, .own = own};
+}
+
 Quadratic::Quadratic(Function objective,
                      std::span<const Bound> variables,
                      std::span<const Row> rows,
@@ -95,16 +107,12 @@ Quadratic::Quadratic(Function objective,
 {
     for (const Bound &bound : variables)
     {
-        variables_.lower.push_back(bound.lower);
-        variables_.upper.push_back(bound.upper);
-        variables_.own.push_back(bound.own);
+        variables_.add(bound);
     }
     for (const Row &row : rows)
     {
         functions_.push_back(row.function);
-        rows_.lower.push_back(row.bound.lower);
-        rows_.upper.push_back(row.bound.upper);
-        rows_.own.push_back(row.bound.own);
+        rows_.add(row.bound);
     }
 }
 
@@ -115,12 +123,12 @@ ipm::Shape Quadratic::shape() const
 
 ipm::Bounds Quadratic::variable_bounds() const
 {
-    return {.lower = variables_.lower, .upper = variables_.upper, .own = variables_.own};
+    return variables_.bounds();
 }
 
 ipm::Bounds Quadratic::row_bounds() const
 {
-    return {.lower = rows_.lower, .upper = rows_.upper, .own = rows_.own};
+    return rows_.bounds();
 }
 
 ipm::MultiplierStarts Quadratic::multiplier_starts() const

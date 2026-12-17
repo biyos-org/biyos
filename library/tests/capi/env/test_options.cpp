@@ -218,7 +218,7 @@ TEST(CApiTest, OptionIds)
         "ipm_correct",   "ipm_barrier",  "ipm_step",      "ipm_globalize", "ipm_start",
         "ipm_hessian",   "gaptol_abs",   "gaptol_rel",    "ipm_bar_power", "ipm_bar_low",
         "ipm_bar_high",  "ipm_bar_mode", "ipm_bar_ratio", "ipm_bar_win",   "ipm_bar_fall",
-        "ipm_bar_guard", "ipm_restore"};
+        "ipm_bar_guard", "ipm_restore",  "ipm_kkt_dense"};
     const int ids[] = {BIYOS_OPT_SEED,          BIYOS_OPT_MAXTIME,     BIYOS_OPT_CHK,
                        BIYOS_OPT_PRESOLVE,      BIYOS_OPT_REPRO,       BIYOS_OPT_FEASTOLABS,
                        BIYOS_OPT_FEASTOLREL,    BIYOS_OPT_INTTOL,      BIYOS_OPT_ZEROTOL,
@@ -236,7 +236,7 @@ TEST(CApiTest, OptionIds)
                        BIYOS_OPT_GAPTOLREL,     BIYOS_OPT_IPMBARPOWER, BIYOS_OPT_IPMBARLOW,
                        BIYOS_OPT_IPMBARHIGH,    BIYOS_OPT_IPMBARMODE,  BIYOS_OPT_IPMBARRATIO,
                        BIYOS_OPT_IPMBARWIN,     BIYOS_OPT_IPMBARFALL,  BIYOS_OPT_IPMBARGUARD,
-                       BIYOS_OPT_IPMRESTORE};
+                       BIYOS_OPT_IPMRESTORE,    BIYOS_OPT_IPMKKTDENSE};
     for (std::size_t i = 0; i < std::size(ids); ++i)
     {
         BIYOS_int id = 0;
@@ -265,7 +265,7 @@ TEST(CApiTest, OptionKinds)
                        BIYOS_OPT_GAPTOLREL,     BIYOS_OPT_IPMBARPOWER, BIYOS_OPT_IPMBARLOW,
                        BIYOS_OPT_IPMBARHIGH,    BIYOS_OPT_IPMBARMODE,  BIYOS_OPT_IPMBARRATIO,
                        BIYOS_OPT_IPMBARWIN,     BIYOS_OPT_IPMBARFALL,  BIYOS_OPT_IPMBARGUARD,
-                       BIYOS_OPT_IPMRESTORE};
+                       BIYOS_OPT_IPMRESTORE,    BIYOS_OPT_IPMKKTDENSE};
     const int kinds[] = {BIYOS_OPTKND_INT,  BIYOS_OPTKND_DBL, BIYOS_OPTKND_ENUM, BIYOS_OPTKND_BOOL,
                          BIYOS_OPTKND_STR,  BIYOS_OPTKND_DBL, BIYOS_OPTKND_DBL,  BIYOS_OPTKND_DBL,
                          BIYOS_OPTKND_DBL,  BIYOS_OPTKND_DBL, BIYOS_OPTKND_INT,  BIYOS_OPTKND_DBL,
@@ -278,7 +278,8 @@ TEST(CApiTest, OptionKinds)
                          BIYOS_OPTKND_STR,  BIYOS_OPTKND_STR, BIYOS_OPTKND_STR,  BIYOS_OPTKND_STR,
                          BIYOS_OPTKND_STR,  BIYOS_OPTKND_DBL, BIYOS_OPTKND_DBL,  BIYOS_OPTKND_DBL,
                          BIYOS_OPTKND_DBL,  BIYOS_OPTKND_DBL, BIYOS_OPTKND_ENUM, BIYOS_OPTKND_DBL,
-                         BIYOS_OPTKND_INT,  BIYOS_OPTKND_DBL, BIYOS_OPTKND_BOOL, BIYOS_OPTKND_STR};
+                         BIYOS_OPTKND_INT,  BIYOS_OPTKND_DBL, BIYOS_OPTKND_BOOL, BIYOS_OPTKND_STR,
+                         BIYOS_OPTKND_INT};
     for (std::size_t i = 0; i < std::size(ids); ++i)
     {
         BIYOS_int kind = 0;
@@ -351,7 +352,7 @@ TEST(CApiTest, CatalogNulls)
 TEST(CApiTest, OptionVersions)
 {
     const Env env;
-    for (int id = BIYOS_OPT_SEED; id <= BIYOS_OPT_IPMRESTORE; ++id)
+    for (int id = BIYOS_OPT_SEED; id <= BIYOS_OPT_IPMKKTDENSE; ++id)
     {
         BIYOS_int since = -1;
         BIYOS_int deprecated = -1;
@@ -369,8 +370,8 @@ TEST(CApiTest, VersionArguments)
     BIYOS_int since = -1;
     BIYOS_int deprecated = -1;
     BIYOS_int retired = -1;
-    EXPECT_EQ(BIYOS_getoptver(env.get(), 53, &since, &deprecated, &retired), BIYOS_ERR_BADARG);
-    EXPECT_EQ(env.message(), "invalid argument: option 53: unknown");
+    EXPECT_EQ(BIYOS_getoptver(env.get(), 54, &since, &deprecated, &retired), BIYOS_ERR_BADARG);
+    EXPECT_EQ(env.message(), "invalid argument: option 54: unknown");
     EXPECT_EQ(BIYOS_getoptver(env.get(), BIYOS_OPT_SEED, nullptr, &deprecated, &retired),
               BIYOS_ERR_BADARG);
     EXPECT_EQ(env.message(), "invalid argument: argument 'since': is null");
@@ -407,8 +408,8 @@ TEST(CApiTest, ReplacementArguments)
 {
     const Env env;
     BIYOS_int replacement = -1;
-    EXPECT_EQ(BIYOS_getoptrepl(env.get(), 53, &replacement), BIYOS_ERR_BADARG);
-    EXPECT_EQ(env.message(), "invalid argument: option 53: unknown");
+    EXPECT_EQ(BIYOS_getoptrepl(env.get(), 54, &replacement), BIYOS_ERR_BADARG);
+    EXPECT_EQ(env.message(), "invalid argument: option 54: unknown");
     EXPECT_EQ(BIYOS_getoptrepl(env.get(), BIYOS_OPT_SEED, nullptr), BIYOS_ERR_BADARG);
     EXPECT_EQ(env.message(), "invalid argument: argument 'repl': is null");
     EXPECT_EQ(BIYOS_getoptrepl(nullptr, BIYOS_OPT_SEED, &replacement), BIYOS_ERR_BADARG);

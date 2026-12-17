@@ -21,6 +21,7 @@ struct Link
 linalg::Pattern linked(Index size, std::span<const Link> links);
 linalg::Pattern grid(Index side);
 linalg::Pattern arrow(Index size);
+linalg::Pattern diagonal(Index size);
 linalg::Pattern scattered(std::uint64_t seed, Index size, Index links);
 std::vector<std::vector<Index>> factored(const linalg::Pattern &pattern,
                                          const linalg::Permutation &permutation);
