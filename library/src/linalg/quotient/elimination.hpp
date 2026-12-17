@@ -13,6 +13,8 @@
 namespace biyos::linalg::quotient
 {
 
+Index dense_of(Index size);
+
 class Elimination
 {
   public:
