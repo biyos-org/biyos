@@ -195,14 +195,14 @@ void expect_same(Real found, Real wanted, Real scale)
     }
 }
 
-void expect_agree(Real found, Real wanted, Real scale)
+testing::AssertionResult agrees(Real found, Real wanted, Real scale)
 {
-    if (std::isfinite(wanted))
+    const bool near = std::fabs(found - wanted) <= kRounding * scale;
+    if (std::isfinite(wanted) ? near : !std::isfinite(found))
     {
-        EXPECT_NEAR(found, wanted, kRounding * scale);
-        return;
+        return testing::AssertionSuccess();
     }
-    EXPECT_FALSE(std::isfinite(found)) << found;
+    return testing::AssertionFailure() << found << " against " << wanted << ", scale " << scale;
 }
 
 struct Rule
@@ -235,8 +235,8 @@ void expect_rule(const Rule &rule, const Rows &rows)
     {
         for (std::size_t j = 0; j < rule.entries[r].size(); ++j)
         {
-            SCOPED_TRACE(testing::Message() << "root " << r << ", variable " << j);
-            expect_agree(rows[r][j], rule.entries[r][j], rule.scales[r][j]);
+            EXPECT_TRUE(agrees(rows[r][j], rule.entries[r][j], rule.scales[r][j]))
+                << "root " << r << ", variable " << j;
         }
     }
 }
