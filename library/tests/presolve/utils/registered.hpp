@@ -21,4 +21,6 @@ class Registered : public testing::Test
     Env env_;
 };
 
+std::unique_ptr<Env> presolve_env();
+
 }
