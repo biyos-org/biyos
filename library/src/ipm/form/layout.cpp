@@ -34,11 +34,6 @@ Subset subset_of(const Bounds &bounds)
 
 }
 
-bool pinned(Real lower, Real upper) noexcept
-{
-    return identical(lower, upper);
-}
-
 Layout layout_of(const Problem &problem)
 {
     return {.variables = subset_of(problem.variable_bounds()),

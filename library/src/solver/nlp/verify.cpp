@@ -2,9 +2,9 @@
 
 #include "core/numbers.hpp"
 #include "core/numeric/finite.hpp"
+#include "core/numeric/identical.hpp"
 #include "core/stopping/stopping.hpp"
 #include "core/timing/timer.hpp"
-#include "ipm/form/layout.hpp"
 #include "ipm/form/problem.hpp"
 #include "ipm/form/residuals.hpp"
 #include "linalg/vector/norm.hpp"
@@ -56,7 +56,7 @@ void add_gaps(std::span<const Entry> entries,
 {
     for (std::size_t i = 0; i < entries.size(); ++i)
     {
-        if (!ipm::pinned(entries[i].lower, entries[i].upper))
+        if (!pinned(entries[i].lower, entries[i].upper))
         {
             gaps.push_back(gap(entries[i], multipliers[i]));
         }
@@ -70,7 +70,7 @@ bool limited(const Entry &entry) noexcept
 
 bool inequality(const Entry &entry) noexcept
 {
-    return limited(entry) && !ipm::pinned(entry.lower, entry.upper);
+    return limited(entry) && !pinned(entry.lower, entry.upper);
 }
 
 void bound_multipliers(std::span<const Entry> bounds,
