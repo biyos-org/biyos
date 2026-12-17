@@ -8,6 +8,7 @@ from pathlib import Path
 OWNER = "library"
 NESTED = "interfaces"
 PYTHON = "pyproject.toml"
+JULIA = "Project.toml"
 DRIVERS = (".github/", "tools/ci/")
 CHANGES = "tools/ci/changes.py"
 CMAKE = re.compile(r"(^|/)(CMakeLists\.txt|[^/]+\.cmake)$")
@@ -70,7 +71,7 @@ def top_cmake(component):
 
 def project_file(root, path):
     name = posixpath.basename(path)
-    if name == PYTHON:
+    if name in (PYTHON, JULIA):
         return True
     if not CMAKE.search(path):
         return False

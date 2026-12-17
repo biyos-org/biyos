@@ -109,6 +109,13 @@ class ComponentTest(unittest.TestCase):
             ["cli/wheel: holds a project inside cli"],
         )
 
+    def test_nested_julia(self):
+        self.write("cli/env/Project.toml", 'name = "Env"\n')
+        self.assertEqual(
+            self.problems(),
+            ["cli/env: holds a project inside cli"],
+        )
+
     def test_nested_link(self):
         self.write(
             "cli/test/CMakeLists.txt",
@@ -183,6 +190,17 @@ class ComponentTest(unittest.TestCase):
         self.assertEqual(
             self.problems(),
             ["cli/src/paths.cpp:1: names the library folder"],
+        )
+
+    def test_julia_library(self):
+        self.write("interfaces/julia/Project.toml", 'name = "Biyos"\n')
+        self.write(
+            "interfaces/julia/src/Biyos.jl",
+            'const root = "library/include"\n',
+        )
+        self.assertEqual(
+            self.problems(),
+            ["interfaces/julia/src/Biyos.jl:1: names the library folder"],
         )
 
     def test_library_from_docs(self):
