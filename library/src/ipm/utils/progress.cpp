@@ -5,6 +5,7 @@
 #include "core/text/text.hpp"
 #include "ipm/barrier/barrier.hpp"
 #include "ipm/globalize/globalize.hpp"
+#include "ipm/kkt/kkt.hpp"
 
 #include <string>
 #include <string_view>
@@ -32,6 +33,8 @@ void describe(Event &event, const Progress &progress)
                     {"delta", text_of(progress.delta)},
                     {"deltac", text_of(progress.deltac)},
                     {"factors", text_of(progress.factors)},
+                    {"berr", text_of(progress.accuracy.backward)},
+                    {"inexact", progress.accuracy.inexact ? "1" : "0"},
                     {"trials", text_of(progress.trials)},
                     {"nonfinite", text_of(progress.nonfinite)},
                     {"moved", text_of(progress.moved)},

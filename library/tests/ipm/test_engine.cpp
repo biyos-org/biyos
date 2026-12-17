@@ -171,6 +171,7 @@ using Events = std::vector<Event>;
 
 constexpr Real kNear = 1e-6;
 constexpr Real kBackward = 1e-6;
+constexpr Real kStalled = 0.25;
 constexpr Real kNan = std::numeric_limits<Real>::quiet_NaN();
 constexpr Real kHuge = 1.5e308;
 constexpr std::string_view kSingular =
@@ -736,6 +737,30 @@ class Poisoned final : public Refining
     }
 };
 
+class Settling final : public Refining
+{
+  private:
+    void reserve(Index) override {}
+    Refinement do_refine(const Operator &,
+                         const Inverse &,
+                         std::span<const Real>,
+                         std::span<Real>,
+                         const Settings &,
+                         Residual &,
+                         Timing) override
+    {
+        if (std::exchange(settled_, true))
+        {
+            return {.steps = 0, .backward = {}, .outcome = Refinement::Outcome::Converged};
+        }
+        return {.steps = 0,
+                .backward = {.omega1 = 0.0, .omega2 = kStalled},
+                .outcome = Refinement::Outcome::Stalled};
+    }
+
+    bool settled_ = false;
+};
+
 class Measured final : public Refining
 {
   public:
@@ -824,6 +849,11 @@ std::unique_ptr<Refining> make_poisoned(const Lookup &)
     return std::make_unique<Poisoned>();
 }
 
+std::unique_ptr<Refining> make_settling(const Lookup &)
+{
+    return std::make_unique<Settling>();
+}
+
 void add_fakes(Registry &registry, Traces &traces, Watch &watch)
 {
     registry.add<LinearSolver>("blind", {}, std::bind_front(make_blind, std::cref(registry)));
@@ -838,6 +868,7 @@ void add_fakes(Registry &registry, Traces &traces, Watch &watch)
     registry.add<Globalization>("refused", {}, make_refused);
     registry.add<Globalization>("hesitant", {}, hesitant(watch));
     registry.add<Refining>("poisoned", {}, make_poisoned);
+    registry.add<Refining>("settling", {}, make_settling);
     registry.add<Refining>("measured", {}, measured(watch));
 }
 
@@ -1648,25 +1679,10 @@ TEST_F(EngineTest, Events)
     Exponential problem(Fault::None);
     const Outcome outcome = solve(problem, {0.0, 0.0});
     ASSERT_EQ(iterations.size(), biyos::to_size(outcome.iterations) + 1);
-    const std::vector<std::string> names{"iter",
-                                         "obj",
-                                         "primal",
-                                         "dual",
-                                         "compl",
-                                         "mu",
-                                         "sigma",
-                                         "clipped",
-                                         "mode",
-                                         "step",
-                                         "zstep",
-                                         "delta",
-                                         "deltac",
-                                         "factors",
-                                         "trials",
-                                         "nonfinite",
-                                         "moved",
-                                         "theta",
-                                         "accept"};
+    const std::vector<std::string> names{
+        "iter",    "obj",     "primal", "dual",      "compl", "mu",     "sigma",
+        "clipped", "mode",    "step",   "zstep",     "delta", "deltac", "factors",
+        "berr",    "inexact", "trials", "nonfinite", "moved", "theta",  "accept"};
     for (std::size_t k = 0; k < iterations.size(); ++k)
     {
         const Event &event = iterations[k];
@@ -1689,6 +1705,49 @@ TEST_F(EngineTest, Events)
     EXPECT_EQ(field(iterations[0], "deltac"), "0");
     EXPECT_EQ(field(iterations[1], "delta"), text_of(Fixed::kDelta));
     EXPECT_EQ(field(iterations[1], "deltac"), text_of(Fixed::kDelta));
+}
+
+TEST_F(EngineTest, Refined)
+{
+    Exponential problem(Fault::None);
+    expect_local(solve(problem, {0.0, 0.0}));
+    ASSERT_GT(iterations.size(), 1U);
+    for (const Event &event : iterations)
+    {
+        EXPECT_LE(number(event, "berr"), kEpsilon);
+        EXPECT_EQ(field(event, "inexact"), "0");
+    }
+}
+
+TEST_F(EngineTest, Capped)
+{
+    options.set_double(Option::RefineTarget, 0.0);
+    options.set_int(Option::RefineCap, 0);
+    Exponential problem(Fault::None);
+    solve(problem, {0.0, 0.0});
+    bool inexact = false;
+    for (const Event &event : iterations)
+    {
+        const bool missed = number(event, "berr") > 0.0;
+        EXPECT_EQ(field(event, "inexact"), missed ? "1" : "0");
+        inexact = inexact || missed;
+    }
+    EXPECT_TRUE(inexact);
+}
+
+TEST_F(EngineTest, Stalled)
+{
+    options.set_string(Option::LinalgRefine, "settling");
+    options.set_string(Option::IpmBarrier, "probing");
+    Exponential problem(Fault::None);
+    expect_local(solve(problem, {0.0, 0.0}));
+    ASSERT_GT(iterations.size(), 2U);
+    for (std::size_t k = 0; k < iterations.size(); ++k)
+    {
+        const bool first = k == 1;
+        EXPECT_EQ(field(iterations[k], "berr"), first ? text_of(kStalled) : "0") << k;
+        EXPECT_EQ(field(iterations[k], "inexact"), first ? "1" : "0") << k;
+    }
 }
 
 TEST_F(EngineTest, Threads)

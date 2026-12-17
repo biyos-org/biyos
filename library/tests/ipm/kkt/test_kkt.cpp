@@ -50,6 +50,7 @@ using biyos::Real;
 using biyos::Timing;
 using biyos::TimingTree;
 using biyos::to_size;
+using biyos::ipm::Accuracy;
 using biyos::ipm::apply;
 using biyos::ipm::Augmented;
 using biyos::ipm::Block;
@@ -198,6 +199,14 @@ class KktTest : public testing::TestWithParam<std::string>
         std::ranges::transform(iterate.lambda, weights.begin(), std::negate<>());
         form.hessian(iterate.x, 1.0, weights, hessian, timing);
         measure(form, blocks, values, iterate, kMu, residuals, timing);
+    }
+
+    void stall()
+    {
+        iterate.x = {1e-6, 0.0, 1.5};
+        iterate.s = {1.1, 4.0 - 1e-6};
+        iterate.w = {1e6, 0.6, 0.6, 0.6, 0.6, 1e6};
+        evaluate();
     }
 
     void resize()
@@ -405,13 +414,36 @@ TEST_P(KktTest, Unrefined)
 
 TEST_P(KktTest, Stalled)
 {
-    iterate.x = {1e-6, 0.0, 1.5};
-    iterate.s = {1.1, 4.0 - 1e-6};
-    iterate.w = {1e6, 0.6, 0.6, 0.6, 0.6, 1e6};
-    evaluate();
+    stall();
     const Refinement refinement = solved().refinement.value();
     EXPECT_EQ(refinement.outcome, Refinement::Outcome::Stalled);
     EXPECT_GT(refinement.backward.worst(), kTarget);
+}
+
+TEST_P(KktTest, Exact)
+{
+    const Refinement refinement = solved().refinement.value();
+    EXPECT_EQ(refinement.outcome, Refinement::Outcome::Converged);
+    const Accuracy accuracy = kkt.take_accuracy();
+    EXPECT_EQ(accuracy.backward, refinement.backward.worst());
+    EXPECT_FALSE(accuracy.inexact);
+}
+
+TEST_P(KktTest, Inexact)
+{
+    stall();
+    const Refinement first = solved().refinement.value();
+    const Refinement second = kkt.refine(residuals, kMu, direction, timing).refinement.value();
+    EXPECT_EQ(second.outcome, Refinement::Outcome::Stalled);
+    const Real worst = (std::max)(first.backward.worst(), second.backward.worst());
+    const Accuracy accuracy = kkt.take_accuracy();
+    EXPECT_EQ(accuracy.backward, worst);
+    EXPECT_TRUE(accuracy.inexact);
+    const Accuracy taken = kkt.take_accuracy();
+    EXPECT_EQ(taken.backward, 0.0);
+    EXPECT_FALSE(taken.inexact);
+    kkt.refine(residuals, kMu, direction, timing);
+    EXPECT_TRUE(kkt.take_accuracy().inexact);
 }
 
 TEST_P(KktTest, Inconsistent)

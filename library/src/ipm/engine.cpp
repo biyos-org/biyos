@@ -193,6 +193,7 @@ bool Engine::decided()
 {
     reweight();
     check();
+    progress_.accuracy = roles_.kkt->take_accuracy();
     announce(timing_.stream, progress_);
     if (const std::optional<std::string> fault = nonfinite(form_, values_))
     {

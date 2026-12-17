@@ -4,6 +4,7 @@
 #include "core/numbers.hpp"
 #include "ipm/barrier/barrier.hpp"
 #include "ipm/globalize/globalize.hpp"
+#include "ipm/kkt/kkt.hpp"
 
 #include <string>
 #include <string_view>
@@ -27,6 +28,7 @@ struct Progress
     Real delta = 0.0;
     Real deltac = 0.0;
     Index factors = 0;
+    Accuracy accuracy;
     Index trials = 0;
     Index nonfinite = 0;
     Index moved = 0;

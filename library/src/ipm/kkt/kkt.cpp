@@ -13,9 +13,12 @@
 #include "linalg/factor/factor.hpp"
 #include "linalg/refine/refine.hpp"
 
+#include <algorithm>
+#include <optional>
 #include <span>
 #include <string>
 #include <string_view>
+#include <utility>
 
 namespace biyos::ipm
 {
@@ -60,6 +63,7 @@ Newton Kkt::solve(const Residuals &residuals, Real mu, Iterate &direction, Timin
     const Timer timer(timing.stream, timing.tree, "ipm", "solve");
     require(Stage::Factored, "solve", "factor");
     newton_.refinement = do_solve(residuals, mu, *solver_, direction, timing);
+    record(newton_.refinement);
     return newton_;
 }
 
@@ -68,6 +72,7 @@ Newton Kkt::refine(const Residuals &residuals, Real mu, Iterate &direction, Timi
     const Timer timer(timing.stream, timing.tree, "ipm", "refine");
     require(Stage::Factored, "refine", "factor");
     newton_.refinement = do_refine(residuals, mu, *solver_, direction, timing);
+    record(newton_.refinement);
     return newton_;
 }
 
@@ -80,6 +85,22 @@ void Kkt::require(Stage stage, std::string_view operation, std::string_view afte
                     "kkt",
                     std::string(operation) + " before " + std::string(after));
     }
+}
+
+void Kkt::record(const std::optional<linalg::Refinement> &refinement) noexcept
+{
+    if (!refinement)
+    {
+        return;
+    }
+    const bool converged = refinement->outcome == linalg::Refinement::Outcome::Converged;
+    accuracy_.backward = (std::max)(accuracy_.backward, refinement->backward.worst());
+    accuracy_.inexact = accuracy_.inexact || !converged;
+}
+
+Accuracy Kkt::take_accuracy() noexcept
+{
+    return std::exchange(accuracy_, {});
 }
 
 linalg::Inertia Kkt::expected() const noexcept
