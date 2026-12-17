@@ -2,9 +2,12 @@
 
 #include "model/model.hpp"
 
+#include <vector>
+
 namespace biyos
 {
 
+std::vector<bool> affine_functions(const Model &model);
 bool linear(const Model &model);
 
 }

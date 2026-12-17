@@ -11,6 +11,7 @@
 namespace
 {
 
+using biyos::affine_functions;
 using biyos::Complement;
 using biyos::ConeKind;
 using biyos::Constraint;
@@ -35,6 +36,36 @@ Model program()
     model.add_functions(std::vector<Real>(2, 0.0), starts, terms);
     model.add_constraints(std::array{Constraint{.function = 1, .lower = 0.0, .upper = 1.0}});
     return model;
+}
+
+TEST(AffineTest, Program)
+{
+    EXPECT_EQ(affine_functions(program()), (std::vector<bool>{true, true}));
+}
+
+TEST(AffineTest, Quadratic)
+{
+    Model model = program();
+    model.add_quadratic_terms(std::array<Index, 1>{1},
+                              std::array<Offset, 2>{0, 1},
+                              {{.row = 0, .column = 1, .coefficient = 1.0}});
+    EXPECT_EQ(affine_functions(model), (std::vector<bool>{true, false}));
+}
+
+TEST(AffineTest, Expression)
+{
+    Model model = program();
+    const std::array child{model.add_variable_node(0)};
+    const std::array root{model.add_node(BIYOS_OP_EXP, child, {})};
+    model.attach_expressions(std::array<Index, 1>{0}, root);
+    EXPECT_EQ(affine_functions(model), (std::vector<bool>{false, true}));
+}
+
+TEST(AffineTest, Callback)
+{
+    Model model = program();
+    model.add_callback(std::array<Index, 1>{1}, nullptr);
+    EXPECT_EQ(affine_functions(model), (std::vector<bool>{true, false}));
 }
 
 TEST(LinearTest, Program)
