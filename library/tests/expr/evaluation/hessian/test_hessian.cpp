@@ -1,8 +1,11 @@
 #include "core/env/env.hpp"
 #include "core/env/pool.hpp"
+#include "core/events/event.hpp"
+#include "core/events/events.hpp"
 #include "core/numbers.hpp"
 #include "core/numeric/tolerances.hpp"
 #include "core/timing/timer.hpp"
+#include "core/triangle/triangle.hpp"
 #include "expr/evaluation/hessian/elements.hpp"
 #include "expr/evaluation/hessian/hessian.hpp"
 #include "expr/graph/graph.hpp"
@@ -32,6 +35,10 @@ using biyos::Bits;
 using biyos::elements_of;
 using biyos::Entry;
 using biyos::Env;
+using biyos::Event;
+using biyos::EventKind;
+using biyos::EventLevel;
+using biyos::Field;
 using biyos::Graph;
 using biyos::Hessian;
 using biyos::Index;
@@ -62,8 +69,10 @@ using biyos::test::power;
 using biyos::test::Random;
 using biyos::test::random_graph;
 using biyos::test::refusal;
+using biyos::test::tail_squares;
 using biyos::test::unary;
 using biyos::test::variables;
+using biyos::triangle::n_cells;
 
 using Values = std::vector<Real>;
 using Rows = std::vector<Values>;
@@ -73,6 +82,8 @@ constexpr Real kBound = 1e-6;
 constexpr Real kRounding = 1e-12;
 constexpr std::array kLaneCounts{std::size_t{1}, std::size_t{2}, std::size_t{3}, std::size_t{16}};
 constexpr std::size_t kPicked = 4;
+constexpr Index kTall = 48;
+constexpr Real kWeight = 1.5;
 
 Values values_of(Hessian &hessian, std::span<const Real> point, std::span<const Real> weights)
 {
@@ -302,6 +313,31 @@ Values ramp(Index size, Real first, Real step)
         values.push_back(first + step * static_cast<Real>(k));
     }
     return values;
+}
+
+Offset pushes_of(const Event &event)
+{
+    for (const Field &field : event.fields)
+    {
+        if (field.name == "pushes")
+        {
+            return std::stoll(field.value);
+        }
+    }
+    return 0;
+}
+
+Rows tail_rows(Index size, Real weight)
+{
+    Rows rows(to_size(size), Values(to_size(size), 0.0));
+    for (std::size_t i = 0; i < rows.size(); ++i)
+    {
+        for (std::size_t j = 0; j < rows.size(); ++j)
+        {
+            rows[i][j] = 2.0 * weight * static_cast<Real>((std::min)(i, j) + 1);
+        }
+    }
+    return rows;
 }
 
 }
@@ -903,4 +939,22 @@ TEST(LaneTest, Widest)
     const std::array point{1.5, -2.0};
     expect_same(values_of(widest, point, std::array{1.0}),
                 values_of(usual, point, std::array{1.0}));
+}
+
+TEST(HessianTest, Overlap)
+{
+    Graph graph;
+    const std::vector<Offset> squares = tail_squares(graph, variables(graph, kTall));
+    const Offset root = graph.add_sum(0.0, squares, Values(squares.size(), 1.0));
+    Env env;
+    Offset pushes = 0;
+    const auto count = [&pushes](const Event &event) { pushes += pushes_of(event); };
+    env.events().add_hook(EventKind::Message, EventLevel::Debug, count);
+    TimingTree tree;
+    Hessian hessian(graph, std::span(&root, 1), {}, {env.stream(), tree});
+    EXPECT_LE(pushes, n_cells(kTall) + kTall);
+    EXPECT_EQ(hessian.pattern().rows.size(), to_size(n_cells(kTall)));
+    const Values point = ramp(kTall, -1.0, 0.05);
+    const Values out = values_of(hessian, point, std::array{kWeight});
+    expect_rows(dense(hessian.pattern(), out, point.size()), tail_rows(kTall, kWeight));
 }
