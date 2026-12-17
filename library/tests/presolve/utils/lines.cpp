@@ -7,7 +7,10 @@
 #include "core/options/options.hpp"
 #include "expr/forms/terms.hpp"
 #include "model/model.hpp"
+#include "presolve/reduction.hpp"
+#include "presolve/rows.hpp"
 
+#include <optional>
 #include <span>
 #include <utility>
 #include <vector>
@@ -48,6 +51,11 @@ Tolerances tolerances_at(Real feastol)
     options.set_double(Option::FeasAbs, feastol);
     options.set_double(Option::FeasRel, feastol);
     return Tolerances(Lookup(options));
+}
+
+presolve::Reduction reduction_of(const Model &model)
+{
+    return {.rows = presolve::Rows(model), .steps = {}, .conflict = std::nullopt};
 }
 
 }

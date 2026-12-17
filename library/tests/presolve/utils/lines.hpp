@@ -4,6 +4,7 @@
 #include "core/numeric/tolerances.hpp"
 #include "expr/forms/terms.hpp"
 #include "model/model.hpp"
+#include "presolve/reduction.hpp"
 
 #include <span>
 #include <vector>
@@ -22,5 +23,6 @@ struct Line
 Variable column(Real lower, Real upper) noexcept;
 Model model_of(std::span<const Variable> columns, std::span<const Line> lines);
 Tolerances tolerances_at(Real feastol);
+presolve::Reduction reduction_of(const Model &model);
 
 }
