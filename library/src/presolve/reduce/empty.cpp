@@ -50,9 +50,10 @@ void Empty::do_reduce(const Queue &queue, Reduction &reduction, Queue &)
         {
             continue;
         }
+        const Real chained = chained_of(matrix, i, tolerances_);
         const Noisy activity{
             .value = constant->value,
-            .noise = chained_of(matrix, i, tolerances_) + constant->noise,
+            .noise = reach_of(0.0, chained, constant->noise, 1.0).full,
         };
         const Noisy lower = given_of(row.bounds.lower, row.bounds.band, tolerances_);
         const Noisy upper = given_of(row.bounds.upper, row.bounds.band, tolerances_);

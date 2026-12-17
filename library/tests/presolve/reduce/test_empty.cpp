@@ -162,6 +162,13 @@ TEST_F(EmptyTest, ChainedMargin)
     EXPECT_FALSE(reduction.matrix.row(0).kept);
 }
 
+TEST_F(EmptyTest, WholeChainedMargin)
+{
+    const Reduction reduction = fixed_then_empty(pinned_sum(0.3 + 2.5e-6, kInfinity), 1e-6);
+    EXPECT_FALSE(reduction.conflict.has_value());
+    EXPECT_FALSE(reduction.matrix.row(0).kept);
+}
+
 TEST_F(EmptyTest, BeyondChainedMargin)
 {
     const Reduction reduction = fixed_then_empty(pinned_sum(0.3 + 4e-6, kInfinity), 1e-6);
