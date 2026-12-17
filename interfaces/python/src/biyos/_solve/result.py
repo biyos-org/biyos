@@ -334,9 +334,11 @@ class Result(Held):
         the derivative of the optimal objective with respect to the
         constraint's bound.
 
-        The model must not have changed since the solve. An added variable
-        or constraint raises ``Error`` and a deletion ``ValueError``; any
-        other change gives a file that does not answer the model.
+        The model must not have changed since the solve. Every call that
+        sets, adds, deletes, clears or attaches something on it changes it,
+        even one that leaves it as it was: names, starts, options and hooks
+        count. A call that raises may count too, unless it is refused as busy
+        or read-only. A call that only reads the model does not.
 
         Parameters
         ----------
@@ -349,10 +351,9 @@ class Result(Held):
             When ``path`` is not a str or a path.
         ValueError
             When ``path`` holds a null character or cannot be encoded as
-            UTF-8, the result or its model is closed, or the result predates
-            a deletion from its model.
+            UTF-8, or the result or its model is closed.
         Error
-            When the model no longer fits the result, the file cannot be
+            When the model has changed since the solve, the file cannot be
             written, or the model holds a part NL cannot carry or a
             complementarity constraint.
 
@@ -365,7 +366,7 @@ class Result(Held):
         BIYOS_writesol
         """
         name = text("path", fspath(path))
-        model = self._solved()
+        model = self._living()
         writer = self._env._watched(lib.BIYOS_writesol)
         with self._env._busy(), model._entered():
             self._run(writer, model._handle, name)
@@ -388,10 +389,14 @@ class Result(Held):
             return model
         return self._solved()
 
-    def _solved(self) -> "Model":
+    def _living(self) -> "Model":
         model = self._model()
         if model is None:
             raise ValueError("the model is closed")
+        return model
+
+    def _solved(self) -> "Model":
+        model = self._living()
         if model._gen != self._gen:
             raise ValueError("the result predates a deletion from its model")
         return model

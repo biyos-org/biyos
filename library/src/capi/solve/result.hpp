@@ -5,18 +5,20 @@
 #include "capi/utils/entry.hpp"
 #include "capi/utils/firewall.hpp"
 #include "core/env/env.hpp"
+#include "model/session/session.hpp"
 #include "solver/result.hpp"
 
 #include <utility>
 
 struct BIYOS_result final
 {
-    BIYOS_result(biyos::Env &env, biyos::solver::Result result)
-        : handle(env), core(std::move(result))
+    BIYOS_result(biyos::Env &env, biyos::Revision revision, biyos::solver::Result result)
+        : handle(env), origin(revision), core(std::move(result))
     {
     }
 
     biyos::Env::Handle handle;
+    biyos::Revision origin;
     biyos::solver::Result core;
 };
 

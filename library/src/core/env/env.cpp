@@ -4,6 +4,7 @@
 #include "core/events/stream.hpp"
 
 #include <cstddef>
+#include <cstdint>
 #include <memory>
 #include <utility>
 
@@ -131,6 +132,11 @@ void Env::record(ErrorKind kind, std::string_view text, const Session *session) 
 std::size_t Env::handles() const noexcept
 {
     return handles_.load();
+}
+
+std::uint64_t Env::next_serial() noexcept
+{
+    return ++serials_;
 }
 
 Usage &Env::usage() noexcept

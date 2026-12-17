@@ -49,6 +49,7 @@ using biyos::Version;
 using biyos::Versions;
 using biyos::versions_of;
 using biyos::capi::check_capacity;
+using biyos::capi::claim;
 using biyos::capi::guarded;
 using biyos::capi::require;
 using biyos::capi::writable;
@@ -264,7 +265,7 @@ void delete_option(Env &env, BIYOS_int option)
 
 Settings &settings_of(Session &session)
 {
-    writable(session);
+    claim(session);
     return session.settings();
 }
 

@@ -1,5 +1,6 @@
 #include "biyos/biyos.h"
 #include "core/env/env.hpp"
+#include "core/env/error.hpp"
 #include "core/events/event.hpp"
 #include "core/events/stream.hpp"
 #include "core/options/options.hpp"
@@ -9,6 +10,7 @@
 
 #include <gtest/gtest.h>
 
+#include <cstdint>
 #include <span>
 #include <vector>
 
@@ -16,11 +18,13 @@ namespace
 {
 
 using biyos::Env;
+using biyos::Error;
 using biyos::Evaluation;
 using biyos::Event;
 using biyos::EventKind;
 using biyos::EventLevel;
 using biyos::Option;
+using biyos::Revision;
 using biyos::Session;
 using biyos::Variable;
 using biyos::VariableKind;
@@ -66,6 +70,57 @@ TEST(SessionTest, CopyHooks)
     const Session copy(env, source);
     EXPECT_TRUE(source.stream().wanted(EventKind::Message, EventLevel::Debug));
     EXPECT_FALSE(copy.stream().wanted(EventKind::Message, EventLevel::Debug));
+}
+
+TEST(SessionTest, CopyRevision)
+{
+    Env env;
+    Session source(env);
+    source.change();
+    const Session copy(env, source);
+    EXPECT_NE(copy.revision().serial, source.revision().serial);
+    EXPECT_EQ(copy.revision().edits, 0U);
+}
+
+TEST(SessionTest, Serial)
+{
+    Env env;
+    std::uint64_t freed = 0;
+    {
+        const Session session(env);
+        freed = session.revision().serial;
+    }
+    const Session session(env);
+    EXPECT_NE(session.revision().serial, freed);
+}
+
+TEST(SessionTest, Edits)
+{
+    Env env;
+    Session session(env);
+    EXPECT_EQ(session.revision().edits, 0U);
+    session.change();
+    session.change();
+    EXPECT_EQ(session.revision().edits, 2U);
+    session.evaluation();
+    EXPECT_EQ(session.revision().edits, 2U);
+    session.settings().set_int(Option::Seed, kSeed, env.stream());
+    EXPECT_EQ(session.revision().edits, 3U);
+    const int id = session.add_hook(EventKind::Message, EventLevel::Debug, ignore);
+    session.delete_hook(id);
+    EXPECT_EQ(session.revision().edits, 5U);
+}
+
+TEST(SessionTest, Check)
+{
+    Env env;
+    Session session(env);
+    const Session other(env);
+    const Revision origin = session.revision();
+    EXPECT_NO_THROW(session.check(origin));
+    EXPECT_THROW(session.check(other.revision()), Error);
+    session.change();
+    EXPECT_THROW(session.check(origin), Error);
 }
 
 TEST(SessionTest, Kept)

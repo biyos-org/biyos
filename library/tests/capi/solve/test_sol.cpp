@@ -21,6 +21,7 @@ using biyos::test::temp_path;
 constexpr double kNear = 1e-6;
 constexpr std::size_t kDual = 11;
 constexpr std::size_t kPrimal = 12;
+constexpr BIYOS_int kSeed = 7;
 
 constexpr std::string_view kNlFile = R"(g3 0 1 0
  1 1 1 0 0
@@ -54,6 +55,15 @@ struct Lp
     double lower;
     double upper;
 };
+
+constexpr Lp kMinimum{.sense = BIYOS_OBJSENSE_MIN,
+                      .coefficient = 2.0,
+                      .lower = 1.0,
+                      .upper = BIYOS_INF};
+constexpr std::string_view kOtherModel = "invalid argument: result: comes from another model";
+constexpr std::string_view kChanged = "invalid argument: result: predates a change to the model";
+
+void ignore(const BIYOS_event *, void *) {}
 
 void build(BIYOS_model *mdl, const Lp &lp)
 {
@@ -111,8 +121,7 @@ class SolutionTest : public testing::Test
   protected:
     SolutionTest() : model_(env_)
     {
-        build(model_.get(),
-              {.sense = BIYOS_OBJSENSE_MIN, .coefficient = 2.0, .lower = 1.0, .upper = BIYOS_INF});
+        build(model_.get(), kMinimum);
         res_ = solved(model_.get());
     }
 
@@ -128,9 +137,7 @@ class SolutionTest : public testing::Test
 
 TEST(DualTest, Minimize)
 {
-    expect_dual({.sense = BIYOS_OBJSENSE_MIN, .coefficient = 2.0, .lower = 1.0, .upper = BIYOS_INF},
-                1.0,
-                2.0);
+    expect_dual(kMinimum, 1.0, 2.0);
 }
 
 TEST(DualTest, Maximize)
@@ -152,7 +159,75 @@ TEST_F(SolutionTest, OtherModel)
 {
     const Model other(env_);
     EXPECT_EQ(BIYOS_writesol(res_, other.get(), path_.c_str()), BIYOS_ERR_BADARG);
-    EXPECT_EQ(env_.message(), "invalid argument: result: does not fit the model");
+    EXPECT_EQ(env_.message(), kOtherModel);
+}
+
+TEST_F(SolutionTest, SameSize)
+{
+    const Model other(env_);
+    build(other.get(), kMinimum);
+    EXPECT_EQ(BIYOS_writesol(res_, other.get(), path_.c_str()), BIYOS_ERR_BADARG);
+    EXPECT_EQ(env_.message(), kOtherModel);
+}
+
+TEST_F(SolutionTest, Copy)
+{
+    const Model copy(env_, model_);
+    EXPECT_EQ(BIYOS_writesol(res_, copy.get(), path_.c_str()), BIYOS_ERR_BADARG);
+    EXPECT_EQ(env_.message(), kOtherModel);
+}
+
+TEST_F(SolutionTest, Term)
+{
+    const BIYOS_index fun[] = {1};
+    const BIYOS_index var[] = {0};
+    const double coef[] = {1.0};
+    ASSERT_EQ(BIYOS_addlinterm(model_.get(), 1, fun, var, coef), BIYOS_OK);
+    EXPECT_EQ(BIYOS_writesol(res_, model_.get(), path_.c_str()), BIYOS_ERR_BADARG);
+    EXPECT_EQ(env_.message(), kChanged);
+}
+
+TEST_F(SolutionTest, Bound)
+{
+    const double lower = 2.0;
+    const double upper = BIYOS_INF;
+    ASSERT_EQ(BIYOS_setvarbndrg(model_.get(), 0, 1, &lower, &upper), BIYOS_OK);
+    EXPECT_EQ(BIYOS_writesol(res_, model_.get(), path_.c_str()), BIYOS_ERR_BADARG);
+    EXPECT_EQ(env_.message(), kChanged);
+}
+
+TEST_F(SolutionTest, Name)
+{
+    ASSERT_EQ(BIYOS_setmdlname(model_.get(), "lp"), BIYOS_OK);
+    EXPECT_EQ(BIYOS_writesol(res_, model_.get(), path_.c_str()), BIYOS_ERR_BADARG);
+    EXPECT_EQ(env_.message(), kChanged);
+}
+
+TEST_F(SolutionTest, Option)
+{
+    ASSERT_EQ(BIYOS_setmdlintopt(model_.get(), BIYOS_OPT_SEED, kSeed), BIYOS_OK);
+    EXPECT_EQ(BIYOS_writesol(res_, model_.get(), path_.c_str()), BIYOS_ERR_BADARG);
+    EXPECT_EQ(env_.message(), kChanged);
+}
+
+TEST_F(SolutionTest, Hook)
+{
+    BIYOS_index index = 0;
+    const BIYOS_status added =
+        BIYOS_addmdlhook(model_.get(), ignore, nullptr, BIYOS_EVTKND_MSG, BIYOS_EVTLVL_DBG, &index);
+    ASSERT_EQ(added, BIYOS_OK);
+    EXPECT_EQ(BIYOS_writesol(res_, model_.get(), path_.c_str()), BIYOS_ERR_BADARG);
+    EXPECT_EQ(env_.message(), kChanged);
+}
+
+TEST_F(SolutionTest, Read)
+{
+    BIYOS_index n = 0;
+    ASSERT_EQ(BIYOS_getnvar(model_.get(), &n), BIYOS_OK);
+    const Model copy(env_, model_);
+    BIYOS_int same = 0;
+    ASSERT_EQ(BIYOS_cmpmdl(model_.get(), copy.get(), &same), BIYOS_OK);
+    EXPECT_EQ(BIYOS_writesol(res_, model_.get(), path_.c_str()), BIYOS_OK);
 }
 
 TEST_F(SolutionTest, OtherEnvironment)
@@ -169,17 +244,22 @@ TEST_F(SolutionTest, Directory)
     EXPECT_EQ(BIYOS_writesol(res_, model_.get(), path.c_str()), BIYOS_ERR_FILEIO);
 }
 
-TEST_F(SolutionTest, Complement)
+TEST(RefusalTest, Erf)
 {
+    const Env env;
+    const Model model(env);
+    build(model.get(), kMinimum);
+    BIYOS_offset x = 0;
+    ASSERT_EQ(BIYOS_addvarnode(model.get(), 0, &x), BIYOS_OK);
+    BIYOS_offset erf = 0;
+    ASSERT_EQ(BIYOS_addnode(model.get(), BIYOS_OP_ERF, 1, &x, nullptr, &erf), BIYOS_OK);
     const BIYOS_index fun[] = {1};
-    const BIYOS_index mul[] = {0};
-    const double lower[] = {0.0};
-    const double upper[] = {BIYOS_INF};
-    ASSERT_EQ(BIYOS_addccon(model_.get(), 1, fun, mul, lower, upper, nullptr), BIYOS_OK);
-    EXPECT_EQ(BIYOS_writesol(res_, model_.get(), path_.c_str()), BIYOS_ERR_NOTSUP);
-    EXPECT_EQ(env_.message(),
-              "unsupported: complement 0: an AMPL solution file cannot hold complementarity "
-              "constraints");
+    ASSERT_EQ(BIYOS_attachexprsp(model.get(), 1, fun, &erf), BIYOS_OK);
+    BIYOS_result *res = solved(model.get());
+    const std::string path = temp_path("biyos.sol");
+    EXPECT_EQ(BIYOS_writesol(res, model.get(), path.c_str()), BIYOS_ERR_NOTSUP);
+    EXPECT_EQ(env.message(), "unsupported: function 1: NL cannot hold the operator erf");
+    BIYOS_freeres(res);
 }
 
 TEST(RecordTest, EmptyDeletion)
