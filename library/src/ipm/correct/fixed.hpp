@@ -29,7 +29,7 @@ class Fixed final : public Correction
     void do_prepare(const linalg::LinearSolver::Capabilities &capabilities, bool definite) override;
 
     bool definite_ = false;
-    Delta trial_{.w = kDelta, .c = kDelta};
+    Delta trial_{.w = kDelta};
 };
 
 }

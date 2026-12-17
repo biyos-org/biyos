@@ -70,6 +70,8 @@ using Reals = std::vector<Real>;
 using Deltas = std::vector<Delta>;
 
 constexpr Real kMu = 0.1;
+constexpr Real kPinned = 1e9;
+constexpr Real kAgreement = 1e-10;
 constexpr int kSearches = 60;
 const Inertia kExpected{.positive = 2, .negative = 1, .zero = 0};
 
@@ -94,10 +96,22 @@ Quadratic deficient(Real curvature)
     return {{.linear = {1.0, 0.0, 0.0}, .quadratic = quadratic}, variables, rows};
 }
 
+Quadratic pinned()
+{
+    const std::vector<Bound> variables{{.lower = 0.0, .upper = kInfinity}};
+    const std::vector<Row> rows{
+        {.function = {.linear = {1.0}, .quadratic = {}}, .bound = {.lower = 1.0, .upper = 1.0}}};
+    return {{.linear = {1.0}, .quadratic = {0.0}}, variables, rows};
+}
+
 class System
 {
   public:
-    System(Quadratic &problem, Env &env, const Lookup &lookup, const std::string &solver);
+    System(Quadratic &problem,
+           Env &env,
+           const Lookup &lookup,
+           const std::string &solver,
+           Real multiplier);
 
     const Report &factor(Delta delta, Delta kept);
     Newton solve();
@@ -115,7 +129,11 @@ class System
     Augmented kkt;
 };
 
-System::System(Quadratic &problem, Env &env, const Lookup &lookup, const std::string &name)
+System::System(Quadratic &problem,
+               Env &env,
+               const Lookup &lookup,
+               const std::string &name,
+               Real multiplier)
     : timing{env.stream(), tree}, form(Form::build(problem, lookup, timing)), blocks(form),
       values(form.values()), iterate(form.counts(), blocks.size()),
       direction(form.counts(), blocks.size()), residuals(form.counts(), blocks.size()),
@@ -124,7 +142,7 @@ System::System(Quadratic &problem, Env &env, const Lookup &lookup, const std::st
       kkt(env.registry().make<Refining>("classic", lookup), biyos::linalg::settings_of(lookup))
 {
     iterate.x.assign(iterate.x.size(), 0.5);
-    iterate.w.assign(iterate.w.size(), 1.0);
+    iterate.w.assign(iterate.w.size(), multiplier);
     form.evaluate(iterate.x, values, timing);
     form.hessian(iterate.x, 1.0, Reals(iterate.lambda.size()), hessian, timing);
     measure(form, blocks, values, iterate, kMu, residuals, timing);
@@ -145,9 +163,9 @@ Newton System::solve()
 class CorrectionTest : public testing::TestWithParam<std::string>
 {
   protected:
-    Deltas corrected(Correction &correction, Quadratic &&problem)
+    Deltas corrected(Correction &correction, Quadratic &&problem, Real multiplier = 1.0)
     {
-        system = std::make_unique<System>(problem, *env, lookup, GetParam());
+        system = std::make_unique<System>(problem, *env, lookup, GetParam(), multiplier);
         correction.prepare(system->solver->capabilities(), system->kkt.definite());
         expected = system->kkt.expected();
         Deltas trials{correction.first(kMu)};
@@ -172,6 +190,14 @@ class CorrectionTest : public testing::TestWithParam<std::string>
         return system->solve().refinement.value();
     }
 
+    Real stepped(Correction &correction)
+    {
+        corrected(correction, pinned(), kPinned);
+        EXPECT_EQ(report.inertia, expected);
+        system->solve();
+        return system->direction.lambda.front();
+    }
+
     Inertia factored(Quadratic &&problem)
     {
         corrected(fixed, std::move(problem));
@@ -192,7 +218,7 @@ class CorrectionTest : public testing::TestWithParam<std::string>
 TEST_P(CorrectionTest, First)
 {
     EXPECT_EQ(fixed.first(kMu).w, Fixed::kDelta);
-    EXPECT_EQ(fixed.first(kMu).c, Fixed::kDelta);
+    EXPECT_EQ(fixed.first(kMu).c, 0.0);
 }
 
 TEST_P(CorrectionTest, Convex)
@@ -227,6 +253,12 @@ TEST_P(CorrectionTest, Retained)
     EXPECT_EQ(inertial.retained(delta).c, 0.0);
 }
 
+TEST_P(CorrectionTest, Undamped)
+{
+    const Real exact = stepped(inertial);
+    EXPECT_NEAR(stepped(fixed), exact, kAgreement * std::abs(exact));
+}
+
 TEST_P(CorrectionTest, Inconsistent)
 {
     EXPECT_EQ(refined(inertial).outcome, Refinement::Outcome::Stalled);
@@ -237,7 +269,10 @@ TEST_P(CorrectionTest, Raised)
 {
     fixed.prepare({}, true);
     fixed.first(kMu);
-    Real last = Fixed::kDelta;
+    const Delta shifted = fixed.retry(report, expected, kMu).value();
+    EXPECT_EQ(shifted.w, Fixed::kDelta);
+    ASSERT_EQ(shifted.c, Fixed::kDelta);
+    Real last = shifted.w;
     std::optional<Delta> trial = fixed.retry(report, expected, kMu);
     ASSERT_TRUE(trial.has_value());
     while (trial)
@@ -250,7 +285,16 @@ TEST_P(CorrectionTest, Raised)
     }
     EXPECT_GT(Fixed::kGrowth * last, Fixed::kCeiling);
     fixed.first(kMu);
-    EXPECT_DOUBLE_EQ(fixed.retry(report, expected, kMu)->w, Fixed::kGrowth * Fixed::kDelta);
+    EXPECT_EQ(fixed.retry(report, expected, kMu).value().w, Fixed::kDelta);
+    EXPECT_DOUBLE_EQ(fixed.retry(report, expected, kMu).value().w, Fixed::kGrowth * Fixed::kDelta);
+}
+
+TEST_P(CorrectionTest, Once)
+{
+    fixed.prepare({}, false);
+    fixed.first(kMu);
+    EXPECT_EQ(fixed.retry(report, expected, kMu).value().c, Fixed::kDelta);
+    EXPECT_FALSE(fixed.retry(report, expected, kMu).has_value());
 }
 
 TEST_P(CorrectionTest, Blind)
@@ -372,7 +416,7 @@ TEST_P(CorrectionTest, Grown)
     fixed.first(kMu);
     const Delta grown = *fixed.stronger(kMu);
     EXPECT_DOUBLE_EQ(grown.w, Fixed::kGrowth * Fixed::kDelta);
-    EXPECT_EQ(grown.c, Fixed::kDelta);
+    EXPECT_EQ(grown.c, 0.0);
 }
 
 TEST_P(CorrectionTest, Memory)
@@ -458,7 +502,8 @@ TEST_P(CorrectionTest, Overshoot)
     for (const Real least : {3e-8, 2e-6, 5e-3, 7.0})
     {
         const Real decades = std::ceil(std::log10(least / Fixed::kDelta));
-        Real w = fixed.first(kMu).w;
+        fixed.first(kMu);
+        Real w = fixed.retry(report, expected, kMu).value().w;
         int retries = 0;
         for (; retries < kSearches && w < least; ++retries)
         {

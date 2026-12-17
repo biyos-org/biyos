@@ -12,13 +12,18 @@ namespace biyos::ipm
 
 Delta Fixed::first(Real) noexcept
 {
-    trial_ = {.w = kDelta, .c = kDelta};
+    trial_ = {.w = kDelta, .c = 0.0};
     return trial_;
 }
 
 std::optional<Delta> Fixed::retry(const linalg::Report &, const linalg::Inertia &, Real mu) noexcept
 {
-    return stronger(mu);
+    if (trial_.c > 0.0)
+    {
+        return stronger(mu);
+    }
+    trial_.c = kDelta;
+    return trial_;
 }
 
 std::optional<Delta> Fixed::stronger(Real) noexcept

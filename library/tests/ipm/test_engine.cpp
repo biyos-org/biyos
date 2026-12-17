@@ -1712,7 +1712,7 @@ TEST_F(EngineTest, Events)
     EXPECT_EQ(field(iterations[0], "step"), "0");
     EXPECT_EQ(field(iterations[0], "deltac"), "0");
     EXPECT_EQ(field(iterations[1], "delta"), text_of(Fixed::kDelta));
-    EXPECT_EQ(field(iterations[1], "deltac"), text_of(Fixed::kDelta));
+    EXPECT_EQ(field(iterations[1], "deltac"), "0");
 }
 
 TEST_F(EngineTest, Refined)
