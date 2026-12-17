@@ -4,6 +4,12 @@
 #include "core/numeric/tolerances.hpp"
 #include "core/options/lookup.hpp"
 #include "core/options/options.hpp"
+#include "core/stopping/stopping.hpp"
+#include "core/timing/deadline.hpp"
+#include "core/timing/timer.hpp"
+#include "ipm/block/blocks.hpp"
+#include "ipm/engine.hpp"
+#include "ipm/form/form.hpp"
 #include "ipm/form/problem.hpp"
 #include "linalg/sparse/columns.hpp"
 #include "linalg/sparse/pattern.hpp"
@@ -15,8 +21,11 @@
 #include "presolve/engine.hpp"
 #include "presolve/reduction.hpp"
 #include "solver/bricks.hpp"
+#include "solver/nlp/lagrangian.hpp"
+#include "solver/nlp/point.hpp"
 #include "solver/nlp/presolved.hpp"
 #include "solver/nlp/problem.hpp"
+#include "solver/result.hpp"
 
 #include <gtest/gtest.h>
 
@@ -46,11 +55,20 @@ using biyos::Offset;
 using biyos::Option;
 using biyos::Real;
 using biyos::Request;
+using biyos::Stopping;
+using biyos::Timing;
+using biyos::TimingTree;
+using biyos::to_size;
 using biyos::Variable;
+using biyos::ipm::Blocks;
+using biyos::ipm::Form;
 using biyos::presolve::Engine;
 using biyos::presolve::Pass;
 using biyos::presolve::Reduction;
 using biyos::presolve::Stage;
+using biyos::solver::Point;
+using biyos::solver::nlp::Expansion;
+using biyos::solver::nlp::Lagrangian;
 using biyos::solver::nlp::Presolved;
 using biyos::solver::nlp::Problem;
 using biyos::test::add_objective;
@@ -65,6 +83,7 @@ using Words = std::vector<std::uint64_t>;
 
 const Reals kPoint{0.7, 1.3, -0.4};
 const std::array<Index, 1> kRemoved{1};
+constexpr Index kIterations = 3;
 constexpr std::array<Index, 1> kFirst{0};
 constexpr std::array<Index, 1> kLast{2};
 constexpr Real kNaN = std::numeric_limits<Real>::quiet_NaN();
@@ -117,6 +136,13 @@ Model lines()
                                      Constraint{.function = 2, .lower = -1.0, .upper = 1.0},
                                      Constraint{.function = 3, .lower = 0.0, .upper = kInfinity}});
     add_objective(model, 0, ObjectiveSense::Minimize);
+    return model;
+}
+
+Model pinned()
+{
+    Model model = lines();
+    model.set_variables(std::array<Index, 1>{2}, std::array{continuous(0.5, 0.5)});
     return model;
 }
 
@@ -220,9 +246,27 @@ class PresolvedTest : public testing::Test
 
     Engine engine() const { return Engine(env_.registry(), lookup_, kEmpty); }
 
+    biyos::ipm::Iterate iterate(Form &form)
+    {
+        env_.options().set_int(Option::IterationLimit, kIterations);
+        const biyos::Deadline deadline(lookup_, env_.clock(), env_.interrupt());
+        const std::vector<Real> start(3, 0.0);
+        return biyos::ipm::solve(form,
+                                 start,
+                                 env_.registry(),
+                                 lookup_,
+                                 Stopping::Kkt,
+                                 deadline,
+                                 timing_,
+                                 nullptr)
+            .iterate;
+    }
+
     Env env_;
     Lookup lookup_{env_.options()};
     std::optional<Evaluation> evaluation_;
+    TimingTree tree_;
+    Timing timing_{env_.stream(), tree_};
 };
 
 TEST_F(PresolvedTest, KeptRows)
@@ -344,6 +388,25 @@ TEST_F(PresolvedTest, Scatter)
     presolved.scatter(std::array{4.0, -2.0}, rows);
     EXPECT_EQ(bits(rows), bits(std::array{4.0, 0.0, -2.0}));
     EXPECT_EQ(presolved.original().rows, 3);
+}
+
+TEST_F(PresolvedTest, Expansion)
+{
+    const Model model = pinned();
+    Problem problem = adapt(model);
+    Presolved presolved(problem, removed(model), engine());
+    Form form = Form::build(presolved, lookup_, timing_);
+    const biyos::ipm::Iterate solved = iterate(form);
+    Reals x(to_size(form.counts().variables));
+    Reals s(to_size(form.counts().slacks));
+    Blocks(form).subtract_transposed(solved.w, x, s);
+    Expansion expansion(form, presolved);
+    const Point &point = expansion.point_of(solved);
+    ASSERT_EQ(form.layout().rows.members, (std::vector<Index>{0, 1}));
+    EXPECT_EQ(bits(point.rows), bits(std::array{-s[0], 0.0, -s[1]}));
+    Lagrangian lagrangian(problem);
+    EXPECT_EQ(bits(std::array{point.bounds[2]}),
+              bits(std::array{lagrangian.residual(point.x, point.rows)[2]}));
 }
 
 }

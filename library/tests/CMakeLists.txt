@@ -82,9 +82,10 @@ biyos_add_test(test_allocation
     linalg/utils/systems/systems.cpp
     model/evaluation/test_allocation.cpp
     model/test_allocation.cpp
+    presolve/utils/lines.cpp
     solver/test_allocation.cpp
     solver/utils/models.cpp)
-target_include_directories(test_allocation PRIVATE core/utils ipm/utils linalg/utils linalg/utils/systems solver/utils utils)
+target_include_directories(test_allocation PRIVATE core/utils ipm/utils linalg/utils linalg/utils/systems presolve/utils solver/utils utils)
 target_link_libraries(test_allocation PRIVATE biyos_internal)
 
 add_library(local_name OBJECT EXCLUDE_FROM_ALL core/text/local_name.cpp)

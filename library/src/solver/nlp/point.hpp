@@ -6,6 +6,7 @@
 #include "ipm/form/iterate.hpp"
 #include "ipm/form/problem.hpp"
 #include "solver/nlp/lagrangian.hpp"
+#include "solver/nlp/presolved.hpp"
 #include "solver/result.hpp"
 
 #include <span>
@@ -19,15 +20,17 @@ void clamp_into(const ipm::Bounds &bounds, std::span<Real> x) noexcept;
 class Expansion
 {
   public:
-    Expansion(const ipm::Form &form, ipm::Problem &problem);
+    Expansion(const ipm::Form &form, Presolved &presolved);
 
     const Point &point_of(const ipm::Iterate &iterate);
 
   private:
     const ipm::Form &form_;
+    const Presolved &presolved_;
     ipm::Blocks blocks_;
     Lagrangian lagrangian_;
     Point point_;
+    std::vector<Real> lambda_;
     std::vector<Real> x_;
     std::vector<Real> s_;
 };

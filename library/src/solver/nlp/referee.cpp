@@ -8,6 +8,7 @@
 #include "ipm/form/form.hpp"
 #include "ipm/form/iterate.hpp"
 #include "ipm/form/problem.hpp"
+#include "solver/nlp/presolved.hpp"
 #include "solver/result.hpp"
 
 #include <string>
@@ -37,10 +38,11 @@ void note_refusal(Stream stream, const stopping::Report &report) noexcept
 }
 
 Referee::Referee(const ipm::Form &form,
+                 Presolved &presolved,
                  ipm::Problem &problem,
                  stopping::Policy policy,
                  Timing timing)
-    : expansion_(form, problem), recheck_(problem), policy_(std::move(policy)), timing_(timing)
+    : expansion_(form, presolved), recheck_(problem), policy_(std::move(policy)), timing_(timing)
 {
 }
 

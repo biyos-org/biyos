@@ -8,12 +8,15 @@
 #include "core/timing/timer.hpp"
 #include "ipm/engine.hpp"
 #include "ipm/form/form.hpp"
+#include "lines.hpp"
 #include "model/evaluation/evaluation.hpp"
 #include "model/model.hpp"
 #include "models.hpp"
+#include "presolve/engine.hpp"
 #include "solver/bricks.hpp"
 #include "solver/nlp/lagrangian.hpp"
 #include "solver/nlp/point.hpp"
+#include "solver/nlp/presolved.hpp"
 #include "solver/nlp/problem.hpp"
 #include "solver/nlp/verify.hpp"
 #include "solver/result.hpp"
@@ -42,9 +45,11 @@ using biyos::Timing;
 using biyos::TimingTree;
 using biyos::ipm::Form;
 using biyos::ipm::Outcome;
+using biyos::presolve::Engine;
 using biyos::solver::Point;
 using biyos::solver::nlp::Expansion;
 using biyos::solver::nlp::Lagrangian;
+using biyos::solver::nlp::Presolved;
 using biyos::solver::nlp::Problem;
 using biyos::stopping::Check;
 using biyos::stopping::check_of;
@@ -94,7 +99,7 @@ class Harness : public testing::Test
     Solved solve()
     {
         const Outcome outcome = run();
-        return {.point = Expansion(form, problem).point_of(outcome.iterate),
+        return {.point = Expansion(form, presolved).point_of(outcome.iterate),
                 .engine = outcome.report};
     }
 
@@ -112,7 +117,9 @@ class Harness : public testing::Test
     Model model;
     Evaluation evaluation{model, env.stream(), env.pool()};
     Problem problem{model, evaluation, lookup};
-    Form form = Form::build(problem, lookup, timing);
+    Engine engine{env.registry(), lookup, {}};
+    Presolved presolved{problem, biyos::test::reduction_of(model), engine};
+    Form form = Form::build(presolved, lookup, timing);
 };
 
 class VerifyTest : public Harness
@@ -227,7 +234,7 @@ TEST_F(VerifyTest, Sum)
 TEST_F(VerifyTest, Bounds)
 {
     Outcome outcome = run();
-    Expansion expansion(form, problem);
+    Expansion expansion(form, presolved);
     const Real bound = expansion.point_of(outcome.iterate).bounds[1];
     for (Real &w : outcome.iterate.w)
     {
@@ -262,7 +269,7 @@ class SlackTest : public Harness
         EXPECT_EQ(outcome.report.claim, Claim::Local);
         outcome.iterate.lambda[0] += lambda;
         outcome.iterate.w[0] += w;
-        return Expansion(form, problem).point_of(outcome.iterate);
+        return Expansion(form, presolved).point_of(outcome.iterate);
     }
 
     Report shifted(Real lambda, Real w) { return verify(point_of(lambda, w)); }

@@ -14,12 +14,17 @@
 #include "model/model.hpp"
 #include "model/session/session.hpp"
 #include "model/utils/linear.hpp"
+#include "presolve/engine.hpp"
+#include "presolve/matrix.hpp"
+#include "presolve/reduction.hpp"
 #include "solver/nlp/point.hpp"
+#include "solver/nlp/presolved.hpp"
 #include "solver/nlp/problem.hpp"
 #include "solver/nlp/referee.hpp"
 #include "solver/nlp/refuse.hpp"
 #include "solver/result.hpp"
 
+#include <optional>
 #include <span>
 #include <utility>
 #include <vector>
@@ -104,6 +109,18 @@ nlp::Problem adapt(Session &session, const Lookup &lookup, Timing timing)
     return nlp::Problem(session.model(), session.evaluation(), lookup);
 }
 
+nlp::Presolved reduce(nlp::Problem &problem,
+                      const Model &model,
+                      const presolve::Engine &engine,
+                      Timing timing)
+{
+    const Timer timer(timing.stream, timing.tree, kSolver, "presolve");
+    const presolve::Reduction reduction{.matrix = presolve::Matrix(model),
+                                        .steps = {},
+                                        .conflict = std::nullopt};
+    return nlp::Presolved(problem, reduction, engine);
+}
+
 Real settle(nlp::Problem &problem, Point &point, Timing timing)
 {
     const Timer timer(timing.stream, timing.tree, kSolver, "settle");
@@ -131,8 +148,14 @@ Result solve(Session &session, std::span<const Real> start)
     const Env &env = session.env();
     const Deadline deadline(lookup, env.clock(), env.interrupt());
     nlp::Problem problem = adapt(session, lookup, timing);
-    ipm::Form form = ipm::Form::build(problem, lookup, timing);
-    nlp::Referee referee(form, problem, stopping::Policy(env.registry(), lookup, preset), timing);
+    const presolve::Engine engine(env.registry(), lookup);
+    nlp::Presolved presolved = reduce(problem, session.model(), engine, timing);
+    ipm::Form form = ipm::Form::build(presolved, lookup, timing);
+    nlp::Referee referee(form,
+                         presolved,
+                         problem,
+                         stopping::Policy(env.registry(), lookup, preset),
+                         timing);
     const ipm::Outcome outcome =
         ipm::solve(form, start, env.registry(), lookup, preset, deadline, timing, &referee);
     Point point = referee.recover(outcome.iterate);

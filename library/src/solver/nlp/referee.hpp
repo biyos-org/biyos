@@ -7,6 +7,7 @@
 #include "ipm/form/iterate.hpp"
 #include "ipm/form/problem.hpp"
 #include "solver/nlp/point.hpp"
+#include "solver/nlp/presolved.hpp"
 #include "solver/nlp/verify.hpp"
 #include "solver/result.hpp"
 
@@ -16,7 +17,11 @@ namespace biyos::solver::nlp
 class Referee final : public ipm::Exit
 {
   public:
-    Referee(const ipm::Form &form, ipm::Problem &problem, stopping::Policy policy, Timing timing);
+    Referee(const ipm::Form &form,
+            Presolved &presolved,
+            ipm::Problem &problem,
+            stopping::Policy policy,
+            Timing timing);
 
     bool accepts(const ipm::Iterate &iterate) override;
     const Point &recover(const ipm::Iterate &iterate);
