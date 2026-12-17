@@ -41,7 +41,7 @@ using biyos::linalg::symbolic::kRoot;
 using biyos::linalg::symbolic::Node;
 using biyos::test::failure;
 
-constexpr Room kRoom{.values = 40, .rows = 20, .stack = 0, .front = 5};
+constexpr Room kRoom{.values = 40, .rows = 20, .stack = 0, .held = 0, .front = 5};
 const std::vector<Shelf> kShelves{{.room = kRoom, .base = 0}};
 constexpr Extent kExtent{.front = 4, .held = 6};
 constexpr Index kWidth = 2;

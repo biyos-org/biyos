@@ -37,6 +37,11 @@ Offset Stack::peak() const noexcept
     return peak_;
 }
 
+Offset Stack::capacity() const noexcept
+{
+    return to_offset(values_.size());
+}
+
 Tile<Real> Stack::open(Index order)
 {
     const Offset stop = top_ + size_of(order);
@@ -72,6 +77,17 @@ void Stack::settle(Offset base, Tile<const Real> contribution)
         }
     }
     top_ = base + size_of(order);
+}
+
+void Stack::copy(const Stack &source)
+{
+    if (to_size(source.top_) > values_.size())
+    {
+        throw Error(ErrorKind::Internal, "contribution stack", "held part is past the capacity");
+    }
+    std::copy_n(source.values_.begin(), source.top_, values_.begin());
+    top_ = source.top_;
+    peak_ = top_;
 }
 
 }

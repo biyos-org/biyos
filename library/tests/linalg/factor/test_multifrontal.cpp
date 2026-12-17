@@ -432,7 +432,7 @@ void expect_event(const Event &event,
 
 void expect_regrown(const Event &event, const std::vector<std::string> &values)
 {
-    expect_event(event, kRegrown, {"values", "rows", "stack", "front"}, values);
+    expect_event(event, kRegrown, {"values", "rows", "stack", "held", "front"}, values);
 }
 
 void expect_widened(const Event &event, const std::vector<std::string> &values)
@@ -703,7 +703,7 @@ TEST_F(MultifrontalTest, Delayed)
     EXPECT_EQ(report.statistics.depth, 2);
     expect_rebuilt(*solver, biyos::test::dense_of(a));
     ASSERT_EQ(events_.size(), 1U);
-    expect_regrown(events_[0], {"7", "7", "9", "3"});
+    expect_regrown(events_[0], {"7", "7", "9", "0", "3"});
     EXPECT_EQ(solver->factor(a.values(), timing_).delayed, 1);
     EXPECT_EQ(events_.size(), 1U);
 }
@@ -737,8 +737,8 @@ TEST_F(MultifrontalTest, Regrown)
     EXPECT_EQ(factored(*solver, a).claim, Report::Claim::Exact);
     expect_rebuilt(*solver, biyos::test::dense_of(a));
     ASSERT_EQ(events_.size(), 3U);
-    expect_regrown(events_[0], {"5", "5", "9", "2"});
-    expect_regrown(events_[1], {"9", "9", "9", "2"});
+    expect_regrown(events_[0], {"5", "5", "9", "0", "2"});
+    expect_regrown(events_[1], {"9", "9", "9", "0", "2"});
 }
 
 TEST_F(MultifrontalTest, Geometric)
@@ -773,7 +773,7 @@ TEST_F(MultifrontalTest, Early)
     EXPECT_EQ(report.claim, Report::Claim::Exact);
     EXPECT_EQ(report.delayed, kLeaves);
     ASSERT_EQ(events_.size(), 2U);
-    ASSERT_EQ(events_[0].fields.size(), 4U);
+    ASSERT_EQ(events_[0].fields.size(), 5U);
     EXPECT_EQ(events_[0].fields[kStackField].value, std::to_string(report.statistics.stack));
 }
 

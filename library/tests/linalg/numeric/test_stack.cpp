@@ -7,6 +7,9 @@
 
 #include <gtest/gtest.h>
 
+#include <bit>
+#include <cstdint>
+
 namespace
 {
 
@@ -17,6 +20,11 @@ using biyos::Real;
 using biyos::linalg::Tile;
 using biyos::linalg::numeric::Stack;
 using biyos::test::failure;
+
+std::uint64_t bits(Real value)
+{
+    return std::bit_cast<std::uint64_t>(value);
+}
 
 void fill(Tile<Real> tile)
 {
@@ -102,8 +110,28 @@ TEST(StackTest, Capacity)
 {
     Stack stack;
     stack.reserve(8);
+    EXPECT_EQ(stack.capacity(), Offset{8});
     EXPECT_EQ(failure([&] { stack.open(3); }, ErrorKind::Internal),
               "internal error: contribution stack: front is past the capacity");
     stack.reserve(9);
     EXPECT_EQ(stack.open(3).rows(), 3);
+}
+
+TEST(StackTest, Copy)
+{
+    Stack source;
+    source.reserve(16);
+    const Tile<Real> front = source.open(3);
+    fill(front);
+    source.settle(0, front.part(1, 1, {2, 2}));
+    Stack held;
+    held.reserve(4);
+    held.copy(source);
+    EXPECT_EQ(held.top(), Offset{4});
+    EXPECT_EQ(held.peak(), Offset{4});
+    EXPECT_EQ(bits(held.block(0, 2).at(1, 1)), bits(source.block(0, 2).at(1, 1)));
+    EXPECT_EQ(bits(held.block(0, 2).at(1, 0)), bits(source.block(0, 2).at(1, 0)));
+    held.reserve(3);
+    EXPECT_EQ(failure([&] { held.copy(source); }, ErrorKind::Internal),
+              "internal error: contribution stack: held part is past the capacity");
 }

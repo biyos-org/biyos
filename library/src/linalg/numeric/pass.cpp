@@ -37,7 +37,7 @@ void Scratch::reserve(Index front)
 }
 
 Pass::Pass(const Plan &plan, const Input &input, const Tools &tools, Index shelf)
-    : plan_(plan), input_(input), tools_(tools), shelf_(shelf), stack_(tools.stacks[to_size(shelf)])
+    : plan_(plan), input_(input), tools_(tools), shelf_(shelf), stack_(tools.stack)
 {
 }
 
@@ -48,6 +48,7 @@ Outcome Pass::run(const Room &room)
     Tally tally;
     const std::span<const Index> nodes = plan_.split.shelf(shelf_);
     const Index last = to_index(plan_.tree.nodes.size());
+    const Index end = to_index(nodes.size());
     Index task = 0;
     for (std::size_t k = 0; k < nodes.size(); ++k)
     {
@@ -57,15 +58,27 @@ Outcome Pass::run(const Room &room)
         const Room need = need_of(frame);
         if (!fits(need, room))
         {
-            return {.fits = false, .need = need, .node = to_index(k), .tally = tally};
+            return {.fits = false,
+                    .need = need,
+                    .node = to_index(k),
+                    .peak = stack_.peak(),
+                    .tally = tally};
         }
         if (!eliminate(node, frame, tally))
         {
-            return {.fits = true, .need = {}, .node = to_index(nodes.size()), .tally = tally};
+            return {.fits = true, .need = {}, .node = end, .peak = stack_.peak(), .tally = tally};
         }
     }
     join(task, last);
-    return {.fits = true, .need = {}, .node = to_index(nodes.size()), .tally = tally};
+    if (!hold(room))
+    {
+        return {.fits = false,
+                .need = held_need(),
+                .node = end - 1,
+                .peak = stack_.peak(),
+                .tally = tally};
+    }
+    return {.fits = true, .need = {}, .node = end, .peak = stack_.peak(), .tally = tally};
 }
 
 Index Pass::join(Index task, Index node)
@@ -114,7 +127,28 @@ Room Pass::need_of(const Frame &frame) const noexcept
     return {.values = usage.values + Offset{frame.front} * frame.summed,
             .rows = usage.rows + frame.front,
             .stack = stack_.top() + Stack::size_of(frame.front),
+            .held = 0,
             .front = frame.front};
+}
+
+Room Pass::held_need() const noexcept
+{
+    const Usage usage = tools_.store.usage(shelf_);
+    return {.values = usage.values,
+            .rows = usage.rows,
+            .stack = stack_.top(),
+            .held = stack_.top(),
+            .front = 0};
+}
+
+bool Pass::hold(const Room &room)
+{
+    if (stack_.top() > room.held)
+    {
+        return false;
+    }
+    tools_.held[to_size(shelf_)].copy(stack_);
+    return true;
 }
 
 Offset Pass::incoming(Index node) const noexcept
@@ -204,7 +238,7 @@ Tile<const Real> Pass::block_of(Index child, Cursor &cursor) const
     const Offset away = owner == cursor.owner ? cursor.away : 0;
     cursor.away = away + length;
     cursor.owner = owner;
-    return tools_.stacks[to_size(owner)].block(away, size);
+    return tools_.held[to_size(owner)].block(away, size);
 }
 
 void Pass::extend(Index node, const Frame &frame, Offset base, Tile<Real> front)

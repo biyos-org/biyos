@@ -109,9 +109,9 @@ std::vector<Offset> incoming_of(std::span<const Node> nodes, const Split &split)
     return incoming;
 }
 
-Offset peak_of(std::span<const Node> nodes,
-               std::span<const Offset> incoming,
-               std::span<const Index> list) noexcept
+Footprint footprint_of(std::span<const Node> nodes,
+                       std::span<const Offset> incoming,
+                       std::span<const Index> list) noexcept
 {
     Offset top = 0;
     Offset peak = 0;
@@ -121,7 +121,7 @@ Offset peak_of(std::span<const Node> nodes,
         peak = (std::max)(peak, saturated_sum(top, Stack::size_of(at.front)));
         top = saturated_sum(top - incoming[to_size(node)], Stack::size_of(at.contribution()));
     }
-    return peak;
+    return {.peak = peak, .held = top};
 }
 
 Offset last_of(const std::vector<Offset> &prefix) noexcept
@@ -134,24 +134,27 @@ Offset last_of(const std::vector<Offset> &prefix) noexcept
 bool fits(const Room &need, const Room &room) noexcept
 {
     return need.values <= room.values && need.rows <= room.rows && need.stack <= room.stack &&
-           need.front <= room.front;
+           need.held <= room.held && need.front <= room.front;
 }
 
-Budget::Budget(const symbolic::Tree &tree, std::span<const Index> nodes, Offset stack)
+Budget::Budget(const symbolic::Tree &tree, std::span<const Index> nodes, const Footprint &stack)
     : values_(prefix_of(tree.nodes, nodes, values_in)), rows_(prefix_of(tree.nodes, nodes, rows_in))
 {
     const Index order = tree.permutation.size();
     base_ = {.values = last_of(values_),
              .rows = last_of(rows_),
-             .stack = stack,
+             .stack = stack.peak,
+             .held = stack.held,
              .front = front_of(tree.nodes, nodes)};
     cap_ = {.values = Stack::size_of(order),
             .rows = Offset{order} * to_index(tree.nodes.size()),
             .stack = Stack::size_of(order),
+            .held = Stack::size_of(order),
             .front = order};
     room_ = {.values = padded(base_.values, tree.slack, cap_.values),
              .rows = padded(base_.rows, tree.slack, cap_.rows),
              .stack = padded(base_.stack, tree.slack, cap_.stack),
+             .held = padded(base_.held, tree.slack, cap_.held),
              .front = static_cast<Index>(padded(base_.front, tree.slack, cap_.front))};
 }
 
@@ -166,6 +169,7 @@ void Budget::grow(const Room &need, Index step) noexcept
     room_ = {.values = projected(base_.values, room_.values, need.values, values_[at], cap_.values),
              .rows = projected(base_.rows, room_.rows, need.rows, rows_[at], cap_.rows),
              .stack = regrown(room_.stack, need.stack, cap_.stack),
+             .held = regrown(room_.held, need.held, cap_.held),
              .front = static_cast<Index>(regrown(room_.front, need.front, cap_.front))};
 }
 
@@ -177,7 +181,7 @@ std::vector<Budget> budgets_of(const symbolic::Tree &tree, const Split &split)
     for (Index shelf = 0; shelf <= split.top(); ++shelf)
     {
         const std::span<const Index> nodes = split.shelf(shelf);
-        budgets.emplace_back(tree, nodes, peak_of(tree.nodes, incoming, nodes));
+        budgets.emplace_back(tree, nodes, footprint_of(tree.nodes, incoming, nodes));
     }
     return budgets;
 }
