@@ -128,6 +128,11 @@ Pattern arrow(Index size)
     return linked(size, links);
 }
 
+Pattern diagonal(Index size)
+{
+    return linked(size, {});
+}
+
 Pattern scattered(std::uint64_t seed, Index size, Index links)
 {
     Engine engine(seed);

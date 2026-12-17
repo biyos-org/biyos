@@ -11,6 +11,7 @@
 #include "ipm/form/iterate.hpp"
 #include "ipm/form/residuals.hpp"
 #include "ipm/kkt/kkt.hpp"
+#include "ipm/newton/border.hpp"
 #include "ipm/newton/constraints.hpp"
 #include "ipm/newton/entries.hpp"
 #include "ipm/newton/refiner.hpp"
@@ -110,10 +111,10 @@ std::vector<Offset> diagonal_slots(const Entries &entries, const std::string &re
     return slots;
 }
 
-Entries product_entries(const linalg::Columns &jacobian)
+Entries product_entries(const linalg::Columns &jacobian, std::span<const Index> columns)
 {
     Entries entries;
-    for (Index j = 0; j < jacobian.width(); ++j)
+    for (const Index j : columns)
     {
         const std::span<const Index> rows = jacobian.column(j);
         for (std::size_t a = 0; a < rows.size(); ++a)
@@ -174,23 +175,29 @@ linalg::Inertia Normal::do_prepare(const Form &form,
     diagonal_.assign(to_size(primal), 0.0);
     pivots_.assign(diagonal_.size(), 0.0);
     scratch_.assign(diagonal_.size(), 0.0);
-    reduced_ = linalg::Block(counts.rows, 1);
     refiner_.prepare(primal + counts.rows, scaling_);
     analyse(form, solver, timing);
-    return {.positive = counts.rows, .negative = 0, .zero = 0};
+    reduced_ = linalg::Block(pattern_.size(), 1);
+    return {.positive = counts.rows, .negative = border_.width(), .zero = 0};
 }
 
 void Normal::analyse(const Form &form, linalg::LinearSolver &solver, Timing timing)
 {
     const Index rows = form.counts().rows;
-    const Entries products = product_entries(constraints_.jacobian());
+    const linalg::Columns &jacobian = constraints_.jacobian();
+    const Entries border = border_.prepare(jacobian);
+    const Entries products = product_entries(jacobian, border_.sparse());
     const Entries slacks = slack_entries(constraints_.members());
     const Entries shifts = newton::diagonal_entries(rows);
-    pattern_ = newton::pattern_of(rows, {products, slacks, shifts});
+    const Index size = rows + border_.width();
+    pattern_ = newton::pattern_of(size, {products, slacks, shifts, border});
     products_ = newton::slots_of(pattern_, products);
     slacks_ = newton::slots_of(pattern_, slacks);
     shifts_ = newton::slots_of(pattern_, shifts);
+    bordered_ = newton::slots_of(pattern_, border);
     signs_.assign(to_size(rows), 1);
+    signs_.resize(to_size(size), -1);
+    negatives_ = solver.capabilities().inertia ? border_.width() : 0;
     values_.assign(to_size(pattern_.entries()), 0.0);
     inner_ = &solver;
     solver.analyse(pattern_, {.signs = signs_}, timing);
@@ -245,6 +252,7 @@ void Normal::reduce(Delta delta)
     add_products();
     add_slacks();
     add_shifts(delta.c);
+    border_.add(bordered_, constraints_, pivots_, values_);
 }
 
 void Normal::add_products()
@@ -252,7 +260,7 @@ void Normal::add_products()
     const linalg::Columns &jacobian = constraints_.jacobian();
     const std::span<const Real> values = constraints_.values();
     std::size_t at = 0;
-    for (Index j = 0; j < jacobian.width(); ++j)
+    for (const Index j : border_.sparse())
     {
         const std::span<const Real> column =
             values.subspan(to_size(jacobian.starts()[to_size(j)]), jacobian.column(j).size());
@@ -293,7 +301,7 @@ const linalg::Report &Normal::do_factor(linalg::LinearSolver &solver,
         return failed_;
     }
     const linalg::Report &report = solver.factor(matrix, timing);
-    return report.inertia.negative == 0 ? report : failed_;
+    return report.inertia.negative == negatives_ ? report : failed_;
 }
 
 std::optional<linalg::Refinement> Normal::do_solve(const Residuals &residuals,
@@ -322,10 +330,12 @@ void Normal::eliminate(std::span<Real> y, Timing timing)
 {
     const std::span<Real> xs = y.first(pivots_.size());
     const std::span<Real> lambda = y.subspan(pivots_.size());
-    const std::span<Real> r = reduced_.column(0);
+    const std::span<Real> reduced = reduced_.column(0);
+    const std::span<Real> r = reduced.first(lambda.size());
     std::ranges::transform(xs, pivots_, scratch_.begin(), std::divides<>());
     constraints_.product(scratch_, r);
     std::ranges::transform(r, lambda, r.begin(), std::minus<>());
+    std::ranges::fill(reduced.subspan(lambda.size()), 0.0);
     inner_->solve(linalg::Part::All, reduced_, timing);
     std::ranges::copy(r, lambda.begin());
     constraints_.transposed(lambda, scratch_);

@@ -4,6 +4,7 @@
 #include "core/env/error.hpp"
 #include "core/numbers.hpp"
 #include "core/timing/timer.hpp"
+#include "graphs.hpp"
 #include "linalg/dense/tile.hpp"
 #include "linalg/sparse/block.hpp"
 #include "linalg/sparse/pattern.hpp"
@@ -13,7 +14,6 @@
 
 #include <cstdint>
 #include <limits>
-#include <numeric>
 #include <span>
 #include <string_view>
 #include <vector>
@@ -40,6 +40,7 @@ using biyos::linalg::Pattern;
 using biyos::linalg::Report;
 using biyos::linalg::Side;
 using biyos::linalg::Tile;
+using biyos::test::diagonal;
 using biyos::test::failure;
 using biyos::test::refusal;
 
@@ -155,15 +156,6 @@ class Sparse : public Recorder
         }
     }
 };
-
-Pattern diagonal(Index n)
-{
-    std::vector<Offset> starts(to_size(n) + 1);
-    std::iota(starts.begin(), starts.end(), Offset{0});
-    std::vector<Index> rows(to_size(n));
-    std::iota(rows.begin(), rows.end(), 0);
-    return Pattern(n, std::move(starts), std::move(rows));
-}
 
 std::vector<Real> ones(Index n)
 {

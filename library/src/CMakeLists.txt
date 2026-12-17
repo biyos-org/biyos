@@ -212,6 +212,7 @@ add_library(biyos_internal ${internal_kind}
     ipm/kkt/augmented.cpp
     ipm/kkt/kkt.cpp
     ipm/kkt/normal.cpp
+    ipm/newton/border.cpp
     ipm/newton/constraints.cpp
     ipm/newton/entries.cpp
     ipm/newton/refiner.cpp

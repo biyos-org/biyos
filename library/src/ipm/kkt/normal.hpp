@@ -7,6 +7,7 @@
 #include "ipm/form/iterate.hpp"
 #include "ipm/form/residuals.hpp"
 #include "ipm/kkt/kkt.hpp"
+#include "ipm/newton/border.hpp"
 #include "ipm/newton/constraints.hpp"
 #include "ipm/newton/refiner.hpp"
 #include "ipm/newton/scaling.hpp"
@@ -79,6 +80,7 @@ class Normal final : public Kkt
     newton::Scaling scaling_;
     newton::Refiner refiner_;
     newton::Constraints constraints_;
+    newton::Border border_;
     Eliminated eliminated_{*this};
     linalg::LinearSolver *inner_ = nullptr;
     linalg::Pattern pattern_{0, {0}, {}};
@@ -88,12 +90,14 @@ class Normal final : public Kkt
     std::vector<Offset> products_;
     std::vector<Offset> slacks_;
     std::vector<Offset> shifts_;
+    std::vector<Offset> bordered_;
     std::vector<std::int8_t> signs_;
     std::vector<Real> diagonal_;
     std::vector<Real> pivots_;
     std::vector<Real> scratch_;
     std::vector<Real> values_;
     Delta kept_{};
+    Index negatives_ = 0;
     bool usable_ = false;
     linalg::Block reduced_{0, 1};
 };

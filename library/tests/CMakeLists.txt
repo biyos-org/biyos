@@ -243,7 +243,11 @@ biyos_add_test(test_ipm
     ipm/test_probe.cpp
     ipm/test_trial.cpp
     ipm/utils/problems.cpp
-    ipm/utils/quadratic.cpp)
+    ipm/utils/quadratic.cpp
+    ipm/utils/sparse.cpp
+    linalg/utils/draws.cpp
+    linalg/utils/entries.cpp
+    linalg/utils/graphs.cpp)
 target_include_directories(test_ipm PRIVATE core/utils ipm/utils linalg/utils utils)
 target_link_libraries(test_ipm PRIVATE biyos_internal)
 
