@@ -64,6 +64,7 @@ void describe(Event &event, const numeric::Room &room)
     event.fields = {Field{.name = "values", .value = text_of(room.values)},
                     Field{.name = "rows", .value = text_of(room.rows)},
                     Field{.name = "stack", .value = text_of(room.stack)},
+                    Field{.name = "held", .value = text_of(room.held)},
                     Field{.name = "front", .value = text_of(room.front)}};
 }
 

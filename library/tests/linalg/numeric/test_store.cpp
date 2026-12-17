@@ -32,9 +32,9 @@ using biyos::linalg::numeric::Shelf;
 using biyos::linalg::numeric::Store;
 using biyos::test::failure;
 
-constexpr Room kRoom{.values = 12, .rows = 6, .stack = 0, .front = 4};
+constexpr Room kRoom{.values = 12, .rows = 6, .stack = 0, .held = 0, .front = 4};
 const std::vector<Shelf> kShelves{{.room = kRoom, .base = 0}};
-constexpr Room kTop{.values = 10, .rows = 8, .stack = 0, .front = 4};
+constexpr Room kTop{.values = 10, .rows = 8, .stack = 0, .held = 0, .front = 4};
 const std::vector<Shelf> kSplit{{.room = kRoom, .base = 2}, {.room = kTop, .base = 0}};
 
 const std::vector<Index> kPermutation{2, 0, 1};
@@ -155,7 +155,8 @@ TEST(StoreTest, Capacity)
 {
     Store store;
     store.reserve(
-        std::vector<Shelf>{{.room = {.values = 7, .rows = 4, .stack = 0, .front = 4}, .base = 0}},
+        std::vector<Shelf>{
+            {.room = {.values = 7, .rows = 4, .stack = 0, .held = 0, .front = 4}, .base = 0}},
         5,
         2);
     EXPECT_EQ(failure([&] { store.open(0, 0, 5, 3); }, ErrorKind::Internal),

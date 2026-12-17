@@ -47,6 +47,7 @@ class Shelves
 
     bool run(const Job &job);
     numeric::Room grow();
+    numeric::Room reserved() const noexcept;
     numeric::Tally tally() const noexcept;
 
     const numeric::Store &store() const noexcept;
@@ -58,6 +59,7 @@ class Shelves
     {
         std::unique_ptr<Pivoting> pivoting;
         numeric::Scratch scratch;
+        numeric::Stack stack;
     };
 
     struct Runner
@@ -71,6 +73,7 @@ class Shelves
 
     numeric::Outcome pass(const Job &job, Index shelf, Lane &lane, Kernel &kernel);
     bool stopped() const noexcept;
+    Offset working(std::size_t lane) const noexcept;
     void reserve();
 
     Threads threads_;
@@ -78,7 +81,7 @@ class Shelves
     std::vector<numeric::Budget> budgets_;
     std::vector<Index> bases_;
     numeric::Store store_;
-    std::vector<numeric::Stack> stacks_;
+    std::vector<numeric::Stack> held_;
     std::vector<Lane> lanes_;
     std::vector<numeric::Outcome> outcomes_;
     Index size_ = 0;

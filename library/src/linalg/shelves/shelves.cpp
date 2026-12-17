@@ -28,7 +28,7 @@ namespace
 using numeric::Outcome;
 using numeric::Room;
 
-const Outcome kSkipped{.fits = true, .need = {}, .node = 0, .tally = {}};
+const Outcome kSkipped{.fits = true, .need = {}, .node = 0, .peak = 0, .tally = {}};
 
 std::vector<Index> bases_of(const symbolic::Tree &tree, const numeric::Split &split)
 {
@@ -55,13 +55,13 @@ void Shelves::analyse(const symbolic::Tree &tree, const Pivoting &pivoting)
     split_ = numeric::Split(tree.nodes, threads_.grain);
     budgets_ = numeric::budgets_of(tree, split_);
     bases_ = bases_of(tree, split_);
-    stacks_.assign(budgets_.size(), numeric::Stack{});
+    held_.assign(budgets_.size(), numeric::Stack{});
     outcomes_.assign(budgets_.size(), kSkipped);
     lanes_.clear();
     const std::size_t lanes = (std::max)(threads_.count, std::size_t{1});
     for (std::size_t lane = 0; lane < lanes; ++lane)
     {
-        lanes_.push_back({.pivoting = pivoting.fresh(), .scratch = {}});
+        lanes_.push_back({.pivoting = pivoting.fresh(), .scratch = {}, .stack = {}});
     }
     size_ = tree.permutation.size();
     nodes_ = to_index(tree.nodes.size());
@@ -91,13 +91,25 @@ Room Shelves::grow()
         }
     }
     reserve();
+    return reserved();
+}
+
+Room Shelves::reserved() const noexcept
+{
     Room room{};
     for (const numeric::Budget &budget : budgets_)
     {
         room.values += budget.room().values;
         room.rows += budget.room().rows;
-        room.stack += budget.room().stack;
         room.front = (std::max)(room.front, budget.room().front);
+    }
+    for (const numeric::Stack &held : held_)
+    {
+        room.held += held.capacity();
+    }
+    for (const Lane &lane : lanes_)
+    {
+        room.stack += lane.stack.capacity();
     }
     return room;
 }
@@ -120,9 +132,9 @@ const numeric::Store &Shelves::store() const noexcept
 Offset Shelves::peak() const noexcept
 {
     Offset peak = 0;
-    for (const numeric::Stack &stack : stacks_)
+    for (const Outcome &outcome : outcomes_)
     {
-        peak += stack.peak();
+        peak += outcome.peak;
     }
     return peak;
 }
@@ -159,7 +171,8 @@ Outcome Shelves::pass(const Job &job, Index shelf, Lane &lane, Kernel &kernel)
     const numeric::Tools tools{.kernel = kernel,
                                .pivoting = *lane.pivoting,
                                .store = store_,
-                               .stacks = stacks_,
+                               .stack = lane.stack,
+                               .held = held_,
                                .scratch = lane.scratch};
     return numeric::Pass(plan, job.input, tools, shelf).run(budgets_[to_size(shelf)].room());
 }
@@ -170,19 +183,31 @@ bool Shelves::stopped() const noexcept
     return !std::ranges::all_of(tasks, &Outcome::fits) || std::ranges::any_of(tasks, refused);
 }
 
+Offset Shelves::working(std::size_t lane) const noexcept
+{
+    const std::size_t shelves = lane == 0 ? budgets_.size() : to_size(split_.tasks());
+    Offset most = 0;
+    for (std::size_t shelf = 0; shelf < shelves; ++shelf)
+    {
+        most = (std::max)(most, budgets_[shelf].room().stack);
+    }
+    return most;
+}
+
 void Shelves::reserve()
 {
     std::vector<numeric::Shelf> shelves;
     for (std::size_t shelf = 0; shelf < budgets_.size(); ++shelf)
     {
         shelves.push_back({.room = budgets_[shelf].room(), .base = bases_[shelf]});
-        stacks_[shelf].reserve(budgets_[shelf].room().stack);
+        held_[shelf].reserve(budgets_[shelf].room().held);
     }
     store_.reserve(shelves, size_, nodes_);
-    for (Lane &lane : lanes_)
+    for (std::size_t lane = 0; lane < lanes_.size(); ++lane)
     {
-        lane.scratch.reserve(front());
-        lane.pivoting->prepare(front());
+        lanes_[lane].stack.reserve(working(lane));
+        lanes_[lane].scratch.reserve(front());
+        lanes_[lane].pivoting->prepare(front());
     }
 }
 

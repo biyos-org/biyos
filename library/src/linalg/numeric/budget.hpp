@@ -15,7 +15,14 @@ struct Room
     Offset values;
     Offset rows;
     Offset stack;
+    Offset held;
     Index front;
+};
+
+struct Footprint
+{
+    Offset peak;
+    Offset held;
 };
 
 bool fits(const Room &need, const Room &room) noexcept;
@@ -24,7 +31,7 @@ class Budget
 {
   public:
     Budget() = default;
-    Budget(const symbolic::Tree &tree, std::span<const Index> nodes, Offset stack);
+    Budget(const symbolic::Tree &tree, std::span<const Index> nodes, const Footprint &stack);
 
     Room room() const noexcept;
     void grow(const Room &need, Index step) noexcept;

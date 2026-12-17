@@ -50,7 +50,8 @@ struct Tools
     Kernel &kernel;
     Pivoting &pivoting;
     Store &store;
-    std::span<Stack> stacks;
+    Stack &stack;
+    std::span<Stack> held;
     Scratch &scratch;
 };
 
@@ -59,6 +60,7 @@ struct Outcome
     bool fits;
     Room need;
     Index node;
+    Offset peak;
     Tally tally;
 };
 
@@ -89,6 +91,8 @@ class Pass
     const symbolic::Node &node_at(Index node) const noexcept;
     Frame frame_of(Index node) const noexcept;
     Room need_of(const Frame &frame) const noexcept;
+    Room held_need() const noexcept;
+    bool hold(const Room &room);
     Offset incoming(Index node) const noexcept;
     void gather(Index node, std::span<Index> variables) const;
     void assemble(Index node,
