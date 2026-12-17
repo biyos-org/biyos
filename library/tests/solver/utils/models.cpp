@@ -33,6 +33,12 @@ int exp_part(const Request &request, std::span<Real> out, void *data)
     return 0;
 }
 
+Offset moved(Model &model, Index variable, Real origin)
+{
+    const std::array node{model.add_variable_node(variable)};
+    return model.add_node(BIYOS_OP_SUM, node, std::array{origin, 1.0});
+}
+
 }
 
 Variable continuous(Real lower, Real upper) noexcept
@@ -216,6 +222,43 @@ Model overflowing(Index *evaluations)
     const Index callback = model.add_callback(functions, evaluations);
     model.set_callback_function(callback, exp_part);
     model.set_callback_jacobian(callback, functions, variables, exp_part);
+    add_objective(model, 0, ObjectiveSense::Minimize);
+    return model;
+}
+
+Model weibull()
+{
+    const std::array<Real, 3> origin{100.0, 12.5, 3.0};
+    Model model;
+    model.add_variables(std::array{continuous(0.1 - origin[0], 100.0 - origin[0]),
+                                   continuous(-origin[1], 25.6 - origin[1]),
+                                   continuous(-origin[2], 5.0 - origin[2])});
+    std::vector<Real> constants{0.0};
+    std::vector<Index> functions;
+    std::vector<Offset> roots;
+    const std::array scale{moved(model, 0, origin[0])};
+    const std::array shift{moved(model, 1, origin[1])};
+    const std::array shape{moved(model, 2, origin[2])};
+    for (Index i = 1; i <= kWeibullRows; ++i)
+    {
+        const Real level = 0.01 * static_cast<Real>(i);
+        const Real point = 25.0 + std::pow(-50.0 * std::log(level), 2.0 / 3.0);
+        constants.push_back(-level);
+        functions.push_back(i);
+        const std::array gap{model.add_node(BIYOS_OP_SUM, shift, std::array{point, -1.0})};
+        const std::array power{model.add_node(BIYOS_OP_POW, std::array{gap[0], shape[0]}, {})};
+        const std::array ratio{model.add_node(BIYOS_OP_DIV, std::array{power[0], scale[0]}, {})};
+        const std::array negated{model.add_node(BIYOS_OP_NEG, ratio, {})};
+        roots.push_back(model.add_node(BIYOS_OP_EXP, negated, {}));
+    }
+    model.add_functions(constants, std::vector<Offset>(constants.size() + 1, 0), {});
+    model.attach_expressions(functions, roots);
+    std::vector<Constraint> rows;
+    for (const Index function : functions)
+    {
+        rows.push_back({.function = function, .lower = 0.0, .upper = 0.0});
+    }
+    model.add_constraints(rows);
     add_objective(model, 0, ObjectiveSense::Minimize);
     return model;
 }

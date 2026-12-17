@@ -7,6 +7,7 @@ namespace biyos::test
 {
 
 constexpr Real kEdge = 5.0;
+constexpr Index kWeibullRows = 99;
 
 Variable continuous(Real lower, Real upper) noexcept;
 void add_objective(Model &model, Index function, ObjectiveSense sense);
@@ -20,5 +21,6 @@ Model far_row(Real upper);
 Model double_well();
 Model heavy_row(Index fixed);
 Model overflowing(Index *evaluations = nullptr);
+Model weibull();
 
 }
