@@ -1,0 +1,204 @@
+#include "core/numbers.hpp"
+#include "core/numeric/identical.hpp"
+#include "core/numeric/limits.hpp"
+#include "core/numeric/tolerances.hpp"
+#include "lines.hpp"
+#include "model/model.hpp"
+#include "presolve/derive.hpp"
+#include "presolve/rows.hpp"
+
+#include <gtest/gtest.h>
+
+#include <array>
+#include <cmath>
+#include <limits>
+#include <optional>
+
+namespace
+{
+
+using biyos::Band;
+using biyos::identical;
+using biyos::Index;
+using biyos::kEpsilon;
+using biyos::kInfinity;
+using biyos::Model;
+using biyos::Noisy;
+using biyos::Real;
+using biyos::Tolerances;
+using biyos::presolve::Derived;
+using biyos::presolve::Reach;
+using biyos::presolve::Rows;
+using biyos::presolve::Side;
+using biyos::presolve::Source;
+using biyos::test::column;
+using biyos::test::Line;
+using biyos::test::model_of;
+using biyos::test::tolerances_at;
+
+constexpr Real kFeastol = 1e-6;
+
+Model pinned_row()
+{
+    const std::array columns{column(2.0, 2.0),
+                             column(-3.0, -3.0),
+                             column(0.5, 0.5),
+                             column(0.0, 10.0)};
+    const std::array lines{Line{.constant = 1.0,
+                                .terms = {{.variable = 0, .coefficient = 3.0},
+                                          {.variable = 1, .coefficient = 2.0},
+                                          {.variable = 2, .coefficient = -4.0},
+                                          {.variable = 3, .coefficient = 1.0}},
+                                .lower = 0.0,
+                                .upper = 1.0}};
+    return model_of(columns, lines);
+}
+
+Model cancelling()
+{
+    const std::array columns{column(1.0, 1.0), column(1e16, 1e16), column(-1e16, -1e16)};
+    const std::array lines{Line{.constant = 0.0,
+                                .terms = {{.variable = 0, .coefficient = 1.0},
+                                          {.variable = 1, .coefficient = 1.0},
+                                          {.variable = 2, .coefficient = 1.0}},
+                                .lower = 0.0,
+                                .upper = 0.0}};
+    return model_of(columns, lines);
+}
+
+Rows booked(const Model &model, std::span<const Index> order)
+{
+    Rows rows(model);
+    for (const Index j : order)
+    {
+        rows.book(j);
+    }
+    return rows;
+}
+
+}
+
+TEST(DerivationTest, Unbooked)
+{
+    const Rows rows(pinned_row());
+    const Noisy constant = biyos::presolve::constant_of(rows, 0);
+    EXPECT_TRUE(identical(constant.value, 1.0));
+    EXPECT_TRUE(identical(constant.noise, kEpsilon));
+}
+
+TEST(DerivationTest, Constant)
+{
+    const Rows rows = booked(pinned_row(), std::array<Index, 3>{0, 1, 2});
+    const Noisy constant = biyos::presolve::constant_of(rows, 0);
+    EXPECT_TRUE(identical(constant.value, -1.0));
+    EXPECT_TRUE(identical(constant.noise, 60.0 * kEpsilon));
+}
+
+TEST(DerivationTest, PinOrder)
+{
+    const Rows ordered = booked(cancelling(), std::array<Index, 3>{0, 1, 2});
+    const Rows shuffled = booked(cancelling(), std::array<Index, 3>{2, 0, 1});
+    const Noisy first = biyos::presolve::constant_of(ordered, 0);
+    const Noisy second = biyos::presolve::constant_of(shuffled, 0);
+    EXPECT_TRUE(identical(first.value, 0.0));
+    EXPECT_TRUE(identical(first.value, second.value));
+    EXPECT_TRUE(identical(first.noise, second.noise));
+}
+
+TEST(DerivationTest, Chained)
+{
+    const Rows rows = booked(pinned_row(), std::array<Index, 3>{0, 1, 2});
+    const Tolerances tolerances = tolerances_at(kFeastol);
+    EXPECT_NEAR(biyos::presolve::chained_of(rows, 0, tolerances), 16e-6, 1e-20);
+}
+
+TEST(DerivationTest, ChainedUnbooked)
+{
+    const Rows rows(pinned_row());
+    EXPECT_TRUE(identical(biyos::presolve::chained_of(rows, 0, tolerances_at(kFeastol)), 0.0));
+}
+
+TEST(DerivationTest, Reach)
+{
+    const Reach reach = biyos::presolve::reach_of(1e-6, 2e-6, 1e-16, 2.0);
+    EXPECT_NEAR(reach.own, (1e-6 + 1e-16) / 2.0, 1e-22);
+    EXPECT_NEAR(reach.full, (3e-6 + 1e-16) / 2.0, 1e-22);
+}
+
+TEST(DerivationTest, Given)
+{
+    const Noisy given = biyos::presolve::given_of(5.0, Band{}, tolerances_at(kFeastol));
+    EXPECT_TRUE(identical(given.value, 5.0));
+    EXPECT_NEAR(given.noise, 5e-6, 1e-21);
+}
+
+TEST(DerivationTest, Tighter)
+{
+    using biyos::presolve::tighter;
+    EXPECT_FALSE(tighter(Side::Lower, {.value = 1.0 + 1e-12, .noise = 1e-10}, 1.0));
+    EXPECT_TRUE(tighter(Side::Lower, {.value = 1.1, .noise = 1e-10}, 1.0));
+    EXPECT_FALSE(tighter(Side::Lower, {.value = 0.9, .noise = 1e-10}, 1.0));
+    EXPECT_TRUE(tighter(Side::Lower, {.value = 1.0, .noise = 0.0}, -kInfinity));
+    EXPECT_TRUE(tighter(Side::Upper, {.value = 0.9, .noise = 1e-10}, 1.0));
+    EXPECT_FALSE(tighter(Side::Upper, {.value = 1.0 - 1e-12, .noise = 1e-10}, 1.0));
+    EXPECT_FALSE(tighter(Side::Upper, {.value = 1.1, .noise = 1e-10}, 1.0));
+    EXPECT_TRUE(tighter(Side::Upper, {.value = 1.0, .noise = 0.0}, kInfinity));
+}
+
+TEST(DerivationTest, Band)
+{
+    const std::array sources{
+        Source{.bound = 10.0, .own = Band{}, .scale = 2.0},
+        Source{.bound = 1.0, .own = {.absolute = 1e-7, .relative = 0.0}, .scale = 1.0},
+        Source{.bound = kInfinity, .own = {.absolute = 0.0, .relative = 0.0}, .scale = 1.0}};
+    const Tolerances tolerances = tolerances_at(kFeastol);
+    const Band band = biyos::presolve::band_of(sources, 1e-12, tolerances);
+    EXPECT_TRUE(identical(band.absolute, 1e-7));
+    EXPECT_TRUE(identical(band.relative, 0.0));
+    EXPECT_TRUE(identical(biyos::presolve::band_of(sources, 1e-6, tolerances).absolute, 1e-6));
+}
+
+TEST(DerivationTest, BandScaled)
+{
+    const std::array sources{Source{.bound = 10.0, .own = Band{}, .scale = 2.0}};
+    const Band band = biyos::presolve::band_of(sources, 0.0, tolerances_at(kFeastol));
+    EXPECT_NEAR(band.absolute, 5e-6, 1e-21);
+}
+
+TEST(DerivationTest, Meet)
+{
+    using biyos::presolve::meet;
+    const Derived derived{.value = 1.0, .reach = {.full = 1e-6, .own = 4e-7}};
+    const std::optional<Real> inside = meet(derived, {.value = 1.0 + 1e-7, .noise = 1e-6});
+    ASSERT_TRUE(inside.has_value());
+    EXPECT_TRUE(identical(*inside, 1.0 + 1e-7));
+    const std::optional<Real> clamped = meet(derived, {.value = 1.0 + 5e-7, .noise = 1e-6});
+    ASSERT_TRUE(clamped.has_value());
+    EXPECT_TRUE(identical(*clamped, 1.0 + 4e-7));
+    const std::optional<Real> crossed = meet(derived, {.value = 1.0 - 5e-7, .noise = 1e-6});
+    ASSERT_TRUE(crossed.has_value());
+    EXPECT_TRUE(identical(*crossed, 1.0 - 4e-7));
+    const std::optional<Real> chained = meet(derived, {.value = 1.0 + 8e-7, .noise = 0.0});
+    ASSERT_TRUE(chained.has_value());
+    EXPECT_TRUE(identical(*chained, 1.0 + 4e-7));
+    EXPECT_FALSE(meet(derived, {.value = 1.0 + 3e-6, .noise = 1e-6}).has_value());
+    EXPECT_FALSE(meet(derived, {.value = kInfinity, .noise = 1e-6}).has_value());
+}
+
+TEST(DerivationTest, Conflict)
+{
+    using biyos::presolve::conflicts;
+    EXPECT_TRUE(
+        conflicts(Side::Lower, {.value = 2.0, .noise = 1e-6}, {.value = 1.0, .noise = 1e-6}));
+    EXPECT_FALSE(conflicts(Side::Lower,
+                           {.value = 1.0 + 1e-6, .noise = 1e-6},
+                           {.value = 1.0, .noise = 1e-6}));
+    EXPECT_FALSE(
+        conflicts(Side::Lower, {.value = 0.0, .noise = 0.0}, {.value = 1.0, .noise = 0.0}));
+    EXPECT_TRUE(
+        conflicts(Side::Upper, {.value = 1.0, .noise = 1e-6}, {.value = 2.0, .noise = 1e-6}));
+    EXPECT_FALSE(
+        conflicts(Side::Upper, {.value = 2.0, .noise = 0.0}, {.value = 1.0, .noise = 0.0}));
+    EXPECT_FALSE(
+        conflicts(Side::Lower, {.value = 1.0, .noise = 0.0}, {.value = kInfinity, .noise = 1e-6}));
+}

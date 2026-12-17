@@ -338,6 +338,13 @@ biyos_add_test(test_solver
 target_include_directories(test_solver PRIVATE linalg/utils model/utils solver/utils utils)
 target_link_libraries(test_solver PRIVATE biyos_internal)
 
+biyos_add_test(test_presolve
+    presolve/test_derive.cpp
+    presolve/test_rows.cpp
+    presolve/utils/lines.cpp)
+target_include_directories(test_presolve PRIVATE presolve/utils utils)
+target_link_libraries(test_presolve PRIVATE biyos_internal)
+
 biyos_add_test(test_capi
     capi/bricks/test_bricks.cpp
     capi/bricks/test_factor.cpp

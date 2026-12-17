@@ -1,0 +1,26 @@
+#pragma once
+
+#include "core/numbers.hpp"
+#include "core/numeric/tolerances.hpp"
+#include "expr/forms/terms.hpp"
+#include "model/model.hpp"
+
+#include <span>
+#include <vector>
+
+namespace biyos::test
+{
+
+struct Line
+{
+    Real constant;
+    std::vector<LinearTerm> terms;
+    Real lower;
+    Real upper;
+};
+
+Variable column(Real lower, Real upper) noexcept;
+Model model_of(std::span<const Variable> columns, std::span<const Line> lines);
+Tolerances tolerances_at(Real feastol);
+
+}

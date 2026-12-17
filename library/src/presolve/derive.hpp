@@ -1,0 +1,47 @@
+#pragma once
+
+#include "core/numbers.hpp"
+#include "core/numeric/tolerances.hpp"
+#include "presolve/rows.hpp"
+
+#include <optional>
+#include <span>
+
+namespace biyos::presolve
+{
+
+enum class Side
+{
+    Lower,
+    Upper,
+};
+
+struct Reach
+{
+    Real full;
+    Real own;
+};
+
+struct Derived
+{
+    Real value;
+    Reach reach;
+};
+
+struct Source
+{
+    Real bound;
+    Band own;
+    Real scale;
+};
+
+Noisy constant_of(const Rows &rows, Index row) noexcept;
+Real chained_of(const Rows &rows, Index row, const Tolerances &tolerances) noexcept;
+Reach reach_of(Real allowance, Real chained, Real rounding, Real scale) noexcept;
+Noisy given_of(Real bound, Band own, const Tolerances &tolerances) noexcept;
+bool tighter(Side side, Noisy derived, Real bound) noexcept;
+Band band_of(std::span<const Source> sources, Real rounding, const Tolerances &tolerances) noexcept;
+std::optional<Real> meet(Derived derived, Noisy opposite) noexcept;
+bool conflicts(Side side, Noisy derived, Noisy opposite) noexcept;
+
+}
