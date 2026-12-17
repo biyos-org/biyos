@@ -64,6 +64,7 @@ constexpr Measures kFled{.theta = 200.0, .objective = -8.5e-7, .barrier = 0.0};
 constexpr Measures kHalf{.theta = 0.5, .objective = 0.0, .barrier = 0.0};
 constexpr Measures kBrink{.theta = 1.0, .objective = -8.5e-7, .barrier = 0.0};
 constexpr Measures kSlight{.theta = 1.25, .objective = -8.5e-7, .barrier = 0.0};
+constexpr Measures kLevied{.theta = 9.0, .objective = -8.5e-7, .barrier = 1e-6};
 constexpr Measures kCreep{.theta = 9.0, .objective = -8.5e-11, .barrier = 0.0};
 constexpr Noise kBlur{.theta = 1e-6, .phi = 0.0};
 constexpr Measures kHazy{.theta = 1.0, .objective = 0.0, .barrier = 0.0, .noise = kBlur};
@@ -469,7 +470,8 @@ TEST_F(FilterTest, Shortest)
                                   {.theta = 1e-5, .slope = 1.0, .trials = 21},
                                   {.theta = 1e-5, .slope = -1.0, .trials = 38},
                                   {.theta = 1e-5, .slope = -1e-3, .trials = 28},
-                                  {.theta = 5e-5, .slope = -1e4, .trials = 51}};
+                                  {.theta = 5e-5, .slope = -1e4, .trials = 51},
+                                  {.theta = 1e-5, .slope = -1.0, .trials = 28, .scale = 1e3}};
     for (const Case &tried : cases)
     {
         SCOPED_TRACE(tried.slope);
@@ -989,6 +991,12 @@ TEST_F(FilterTest, Linear)
     EXPECT_EQ(accepted->lengths.primal, 0.125);
 }
 
+TEST_F(FilterTest, Levied)
+{
+    filter.prepare({.iterations = 10, .unit = kNarrow, .scale = kScale});
+    EXPECT_FALSE(priced(kInside, kLevied, 1e-7));
+}
+
 TEST_F(FilterTest, Far)
 {
     filter.prepare({.iterations = 10, .unit = 1.0, .scale = kScale});
@@ -1000,6 +1008,7 @@ TEST_F(FilterTest, Underpaid)
     filter.prepare({.iterations = 10, .unit = 1.0, .scale = kScale});
     EXPECT_FALSE(priced(kFar, kBought, 1e-6));
     EXPECT_TRUE(priced(kFar, kBought, 1e-7));
+    EXPECT_TRUE(priced(kFar, kBought, 3e-7));
 }
 
 TEST_F(FilterTest, FarCurved)
