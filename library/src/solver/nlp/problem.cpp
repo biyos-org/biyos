@@ -60,7 +60,7 @@ void add(Records &records, Real lower, Real upper, Tolerance tolerance)
 {
     records.lower.push_back(lower);
     records.upper.push_back(upper);
-    records.own.push_back({.absolute = tolerance.absolute, .relative = tolerance.relative});
+    records.own.push_back(band_of(tolerance));
 }
 
 Records variables_of(const Model &model)

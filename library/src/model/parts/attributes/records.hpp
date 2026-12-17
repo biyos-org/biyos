@@ -1,6 +1,7 @@
 #pragma once
 
 #include "core/numbers.hpp"
+#include "core/numeric/tolerances.hpp"
 
 #include <span>
 #include <string_view>
@@ -14,6 +15,8 @@ struct Tolerance
     Real absolute;
     Real relative;
 };
+
+Band band_of(Tolerance tolerance) noexcept;
 
 class RecordTolerances
 {

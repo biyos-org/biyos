@@ -5,6 +5,7 @@
 #include "core/numeric/tolerances.hpp"
 #include "core/numeric/zero.hpp"
 #include "model/model.hpp"
+#include "model/parts/attributes/records.hpp"
 #include "model/utils/linear.hpp"
 
 #include <span>
@@ -15,11 +16,6 @@ namespace biyos::presolve
 
 namespace
 {
-
-Band band_of(Tolerance tolerance) noexcept
-{
-    return {.absolute = tolerance.absolute, .relative = tolerance.relative};
-}
 
 Bounds bounds_of(Real lower, Real upper, Tolerance tolerance) noexcept
 {
