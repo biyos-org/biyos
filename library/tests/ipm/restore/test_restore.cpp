@@ -223,9 +223,10 @@ class Lowered final : public Restoration
 
     void do_recover(const Iterate &inner,
                     std::span<Real> x,
-                    std::span<Real> s) const noexcept override
+                    std::span<Real> s,
+                    Timing timing) override
     {
-        feasibility_.recover(inner, x, s);
+        feasibility_.recover(inner, x, s, timing);
     }
 
     Feasibility feasibility_;
@@ -446,7 +447,7 @@ TEST_F(RestorationTest, Unprepared)
     Unrestored none;
     EXPECT_EQ(failure([&] { none.start({.point = point, .residual = {}, .mu = 1.0}, point); }),
               "internal error: restore: start before prepare");
-    EXPECT_EQ(failure([&] { none.recover(point, x, s); }),
+    EXPECT_EQ(failure([&] { none.recover(point, x, s, timing); }),
               "internal error: restore: recover before prepare");
 }
 
@@ -659,7 +660,7 @@ TEST_F(RestorationTest, Mapped)
     inner.s = {7.0};
     std::vector<Real> x(2);
     std::vector<Real> s(1);
-    feasibility.recover(inner, x, s);
+    feasibility.recover(inner, x, s, timing);
     EXPECT_EQ(x, (std::vector<Real>{1.0, 2.0}));
     EXPECT_EQ(s, (std::vector<Real>{7.0}));
 }

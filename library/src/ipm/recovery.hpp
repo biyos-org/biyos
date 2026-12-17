@@ -53,7 +53,7 @@ class Recovery
              Timing timing);
 
     Resumed run(const Entry &entry, Index first, const Target &target);
-    void recover(std::span<Real> x, std::span<Real> s) const;
+    void recover(std::span<Real> x, std::span<Real> s);
 
   private:
     Restoration &brick_;
@@ -62,6 +62,7 @@ class Recovery
     Iterate start_;
     std::vector<Real> x_;
     std::vector<Real> s_;
+    Timing timing_;
 };
 
 }

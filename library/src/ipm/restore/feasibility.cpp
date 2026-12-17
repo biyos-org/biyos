@@ -329,9 +329,7 @@ Real Feasibility::do_start(const Entry &entry, Iterate &inner)
     return mu;
 }
 
-void Feasibility::do_recover(const Iterate &inner,
-                             std::span<Real> x,
-                             std::span<Real> s) const noexcept
+void Feasibility::do_recover(const Iterate &inner, std::span<Real> x, std::span<Real> s, Timing)
 {
     std::ranges::copy(std::span(inner.x).first(x.size()), x.begin());
     std::ranges::copy(inner.s, s.begin());
