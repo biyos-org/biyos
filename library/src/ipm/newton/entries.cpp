@@ -35,6 +35,7 @@ Entry lower(Index i, Index j) noexcept
 Entries hessian_entries(const Pattern &hessian)
 {
     Entries entries;
+    entries.reserve(to_size(hessian.entries()));
     for (Index j = 0; j < hessian.size(); ++j)
     {
         for (const Index i : hessian.column(j))
