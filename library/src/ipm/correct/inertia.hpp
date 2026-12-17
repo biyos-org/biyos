@@ -30,6 +30,7 @@ class Inertial final : public Correction
                                Real mu) noexcept override;
     std::optional<Delta> stronger(Real mu) noexcept override;
     Delta retained(Delta delta) const noexcept override;
+    bool projects() const noexcept override;
 
   private:
     void do_prepare(const linalg::LinearSolver::Capabilities &capabilities, bool definite) override;

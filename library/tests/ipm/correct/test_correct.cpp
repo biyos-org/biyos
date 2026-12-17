@@ -226,6 +226,12 @@ TEST_P(CorrectionTest, Retained)
     EXPECT_EQ(inertial.retained(delta).c, 0.0);
 }
 
+TEST_P(CorrectionTest, Projected)
+{
+    EXPECT_TRUE(inertial.projects());
+    EXPECT_FALSE(fixed.projects());
+}
+
 TEST_P(CorrectionTest, Inconsistent)
 {
     EXPECT_EQ(refined(inertial).outcome, Refinement::Outcome::Stalled);

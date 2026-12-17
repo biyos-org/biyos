@@ -1481,6 +1481,18 @@ TEST_F(EngineTest, Inconsistent)
     EXPECT_GT(watch.backward, kBackward);
 }
 
+TEST_F(EngineTest, Projected)
+{
+    options.set_string(Option::IpmCorrect, "inertia");
+    options.set_int(Option::IterationLimit, 3);
+    Quadratic problem = inconsistent();
+    solve(problem, {0.5});
+    ASSERT_GE(iterations.size(), 2U);
+    const Real shift = number(iterations[1], "deltac");
+    EXPECT_GT(shift, 0.0);
+    EXPECT_LE(shift * number(iterations[1], "dual"), kNear);
+}
+
 TEST_F(EngineTest, Kept)
 {
     options.set_string(Option::IpmKkt, "normal");

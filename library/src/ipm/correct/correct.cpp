@@ -22,6 +22,11 @@ bool Correction::accepts(const linalg::Report &report,
     return report.inertia == expected;
 }
 
+bool Correction::projects() const noexcept
+{
+    return false;
+}
+
 bool Correction::singular(const linalg::Report &report) noexcept
 {
     return !report.zeros.empty();

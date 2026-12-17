@@ -59,6 +59,11 @@ Delta Inertial::retained(Delta) const noexcept
     return {};
 }
 
+bool Inertial::projects() const noexcept
+{
+    return true;
+}
+
 void Inertial::do_prepare(const linalg::LinearSolver::Capabilities &capabilities, bool definite)
 {
     if (!capabilities.inertia && !definite)

@@ -28,6 +28,7 @@ class Correction : public Brick
                                        Real mu) noexcept = 0;
     virtual std::optional<Delta> stronger(Real mu) noexcept = 0;
     virtual Delta retained(Delta delta) const noexcept = 0;
+    virtual bool projects() const noexcept;
 
   private:
     virtual void do_prepare(const linalg::LinearSolver::Capabilities &, bool) {}
