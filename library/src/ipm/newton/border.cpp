@@ -1,6 +1,8 @@
 #include "ipm/newton/border.hpp"
 
 #include "core/numbers.hpp"
+#include "core/options/lookup.hpp"
+#include "core/options/options.hpp"
 #include "ipm/newton/constraints.hpp"
 #include "ipm/newton/entries.hpp"
 #include "linalg/quotient/elimination.hpp"
@@ -13,6 +15,16 @@
 
 namespace biyos::ipm::newton
 {
+
+std::optional<Index> threshold_of(const Lookup &lookup)
+{
+    const int dense = lookup.get_int(Option::KktDense);
+    if (dense < 0)
+    {
+        return std::nullopt;
+    }
+    return dense;
+}
 
 Entries Border::prepare(const linalg::Columns &jacobian, std::optional<Index> threshold)
 {
