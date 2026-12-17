@@ -149,6 +149,22 @@ TEST_F(FormTest, Fixed)
               (std::vector<Index>{0, 1, 1}));
 }
 
+TEST_F(FormTest, Kept)
+{
+    const Function objective{.linear = {1.0, 2.0}, .quadratic = {2.0, 1.0, 1.0, 4.0}};
+    const std::vector<Bound> variables{{.lower = 0.0, .upper = 1.0},
+                                       {.lower = -kInfinity, .upper = kInfinity}};
+    Quadratic problem(objective, variables, {});
+    Form built = form(problem);
+    EXPECT_EQ(&built.hessian_pattern(), &problem.hessian_pattern());
+    const std::vector<Real> x{0.5, 1.5};
+    std::vector<Real> reduced(3);
+    std::vector<Real> full(3);
+    built.hessian_at(x, 0.5, {}, reduced);
+    problem.hessian(x, 0.5, {}, full);
+    EXPECT_EQ(reduced, full);
+}
+
 TEST_F(FormTest, Finite)
 {
     Quadratic problem = sample();
