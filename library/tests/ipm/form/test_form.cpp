@@ -305,6 +305,15 @@ TEST_F(FormTest, Zeros)
     EXPECT_EQ(built.layout().variables.members, (std::vector<Index>{0}));
 }
 
+TEST_F(FormTest, Linear)
+{
+    Quadratic curved = sample();
+    EXPECT_FALSE(form(curved).linear());
+    const std::vector<Bound> bounds{{.lower = 0.0, .upper = 1.0}};
+    Quadratic flat = bounded(bounds);
+    EXPECT_TRUE(form(flat).linear());
+}
+
 TEST_F(FormTest, Shapes)
 {
     EXPECT_EQ(refused([](Shaped &) {}), std::nullopt);

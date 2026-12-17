@@ -38,6 +38,7 @@ using biyos::solver::nlp::multiplier_starts_of;
 using biyos::solver::nlp::Problem;
 using biyos::solver::nlp::starts_of;
 using biyos::test::failure;
+using biyos::test::infeasible;
 using biyos::test::kEdge;
 using biyos::test::overflowing;
 using biyos::test::quadratic;
@@ -228,6 +229,14 @@ TEST_F(ProblemTest, Patterns)
               (std::vector<Offset>{0, 2, 3, 4, 5}));
     EXPECT_EQ(std::vector<Index>(hessian.rows().begin(), hessian.rows().end()),
               (std::vector<Index>{0, 2, 1, 2, 3}));
+}
+
+TEST_F(ProblemTest, Linear)
+{
+    const Model curved = quadratic(ObjectiveSense::Minimize);
+    EXPECT_FALSE(adapt(curved).linear());
+    const Model flat = infeasible();
+    EXPECT_TRUE(adapt(flat).linear());
 }
 
 TEST_F(ProblemTest, Values)

@@ -61,6 +61,7 @@ class Problem
                          std::span<Real> values) = 0;
     virtual bool reweight(Real) { return false; }
     virtual std::optional<Real> restoration_scale() const { return std::nullopt; }
+    virtual bool linear() const { return false; }
 };
 
 }

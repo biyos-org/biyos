@@ -240,6 +240,11 @@ void Form::values_at(std::span<const Real> x, Values &values, Timing timing)
     values.objective = trial_at(x, values.rows);
 }
 
+bool Form::linear() const
+{
+    return problem_.linear();
+}
+
 bool Form::reweight(Real mu)
 {
     return problem_.reweight(mu);

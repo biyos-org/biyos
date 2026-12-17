@@ -107,6 +107,7 @@ class Form
                  Timing timing);
     bool reweight(Real mu);
     std::optional<Real> restoration_scale() const;
+    bool linear() const;
 
   private:
     Form(Problem &problem, const Lookup &lookup);
