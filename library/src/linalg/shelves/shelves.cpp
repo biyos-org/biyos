@@ -91,6 +91,11 @@ Room Shelves::grow()
         }
     }
     reserve();
+    return reserved();
+}
+
+Room Shelves::reserved() const noexcept
+{
     Room room{};
     for (const numeric::Budget &budget : budgets_)
     {

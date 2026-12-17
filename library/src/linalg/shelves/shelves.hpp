@@ -47,6 +47,7 @@ class Shelves
 
     bool run(const Job &job);
     numeric::Room grow();
+    numeric::Room reserved() const noexcept;
     numeric::Tally tally() const noexcept;
 
     const numeric::Store &store() const noexcept;
