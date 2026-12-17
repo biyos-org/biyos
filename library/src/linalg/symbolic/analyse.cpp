@@ -17,6 +17,7 @@
 
 #include <cmath>
 #include <cstddef>
+#include <numeric>
 #include <span>
 #include <string>
 #include <utility>
@@ -104,6 +105,14 @@ Tree analyse(const Pattern &pattern,
             .fronts = std::move(fronts),
             .statistics = statistics,
             .slack = settings.slack};
+}
+
+Offset fill_of(const Pattern &pattern, const Permutation &permutation)
+{
+    const Ordered ordered = postordered(pattern, permutation);
+    const Adjacency graph(pattern, ordered.permutation.inverse());
+    const Counts counts = counts_of(graph, ordered.parent);
+    return std::accumulate(counts.columns.begin(), counts.columns.end(), Offset{0});
 }
 
 }
