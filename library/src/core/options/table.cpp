@@ -495,7 +495,9 @@ constexpr std::array kTable{
         .name = "pre_fixed",
         .scope = Scope::Model,
         .rule = BoolRule{.default_value = true},
-        .doc = "Let presolve remove a variable whose bounds are equal.",
+        .doc = "Let presolve substitute a variable whose bounds match bit for bit, so 0.0 and "
+               "-0.0 differ, into its constraints, so that pre_empty can remove one left with no "
+               "variable. Such a variable is held at its value whatever this option.",
         .versions = {.since = {0, 1, 0}},
     },
     OptionSpec{
