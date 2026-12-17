@@ -68,28 +68,28 @@ Model cancelling()
 
 Matrix booked(const Model &model, std::span<const Index> order)
 {
-    Matrix rows(model);
+    Matrix matrix(model);
     for (const Index j : order)
     {
-        rows.book(j);
+        matrix.book(j);
     }
-    return rows;
+    return matrix;
 }
 
 }
 
 TEST(DerivationTest, Unbooked)
 {
-    const Matrix rows(pinned_row());
-    const Noisy constant = biyos::presolve::constant_of(rows, 0);
+    const Matrix matrix(pinned_row());
+    const Noisy constant = biyos::presolve::constant_of(matrix, 0);
     EXPECT_TRUE(identical(constant.value, 1.0));
     EXPECT_TRUE(identical(constant.noise, kEpsilon));
 }
 
 TEST(DerivationTest, Constant)
 {
-    const Matrix rows = booked(pinned_row(), std::array<Index, 3>{0, 1, 2});
-    const Noisy constant = biyos::presolve::constant_of(rows, 0);
+    const Matrix matrix = booked(pinned_row(), std::array<Index, 3>{0, 1, 2});
+    const Noisy constant = biyos::presolve::constant_of(matrix, 0);
     EXPECT_TRUE(identical(constant.value, -1.0));
     EXPECT_TRUE(identical(constant.noise, 60.0 * kEpsilon));
 }
@@ -107,15 +107,15 @@ TEST(DerivationTest, PinOrder)
 
 TEST(DerivationTest, Chained)
 {
-    const Matrix rows = booked(pinned_row(), std::array<Index, 3>{0, 1, 2});
+    const Matrix matrix = booked(pinned_row(), std::array<Index, 3>{0, 1, 2});
     const Tolerances tolerances = tolerances_at(kFeastol);
-    EXPECT_NEAR(biyos::presolve::chained_of(rows, 0, tolerances), 16e-6, 1e-20);
+    EXPECT_NEAR(biyos::presolve::chained_of(matrix, 0, tolerances), 16e-6, 1e-20);
 }
 
 TEST(DerivationTest, ChainedUnbooked)
 {
-    const Matrix rows(pinned_row());
-    EXPECT_TRUE(identical(biyos::presolve::chained_of(rows, 0, tolerances_at(kFeastol)), 0.0));
+    const Matrix matrix(pinned_row());
+    EXPECT_TRUE(identical(biyos::presolve::chained_of(matrix, 0, tolerances_at(kFeastol)), 0.0));
 }
 
 TEST(DerivationTest, Reach)

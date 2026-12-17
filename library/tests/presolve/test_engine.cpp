@@ -184,9 +184,9 @@ TEST_F(EngineTest, EmptiedByFixing)
     Engine engine = made();
     const Reduction reduction = reduced(engine, fixed_row(3.0));
     EXPECT_FALSE(reduction.conflict.has_value());
-    EXPECT_TRUE(reduction.rows.column(0).booked);
-    EXPECT_TRUE(reduction.rows.column(1).booked);
-    EXPECT_FALSE(reduction.rows.row(0).kept);
+    EXPECT_TRUE(reduction.matrix.column(0).booked);
+    EXPECT_TRUE(reduction.matrix.column(1).booked);
+    EXPECT_FALSE(reduction.matrix.row(0).kept);
     ASSERT_EQ(reduction.steps.size(), 3U);
     EXPECT_EQ(reduction.steps[0].slot, 0U);
     EXPECT_EQ(reduction.steps[1].slot, 0U);
@@ -209,7 +209,7 @@ TEST_F(EngineTest, Conflict)
     ASSERT_TRUE(reduction.conflict.has_value());
     EXPECT_EQ(reduction.conflict->family, Family::Constraint);
     EXPECT_EQ(reduction.conflict->index, 0);
-    EXPECT_TRUE(reduction.rows.row(0).kept);
+    EXPECT_TRUE(reduction.matrix.row(0).kept);
 }
 
 TEST_F(EngineTest, EmptyOff)
@@ -218,7 +218,7 @@ TEST_F(EngineTest, EmptyOff)
     Engine engine = made();
     const Reduction reduction = reduced(engine, fixed_row(4.0));
     EXPECT_FALSE(reduction.conflict.has_value());
-    EXPECT_TRUE(reduction.rows.row(0).kept);
+    EXPECT_TRUE(reduction.matrix.row(0).kept);
     EXPECT_EQ(reduction.steps.size(), 2U);
     EXPECT_EQ(batches(tree_, "empty"), 0);
 }
@@ -229,7 +229,7 @@ TEST_F(EngineTest, FixedOff)
     Engine engine = made();
     const Reduction reduction = reduced(engine, fixed_row(3.0));
     EXPECT_TRUE(reduction.steps.empty());
-    EXPECT_FALSE(reduction.rows.column(0).booked);
+    EXPECT_FALSE(reduction.matrix.column(0).booked);
     EXPECT_EQ(batches(tree_, "fixed"), 0);
 }
 
@@ -247,7 +247,7 @@ TEST_F(EngineTest, FinalPass)
 {
     Engine engine = made(kFinal);
     const Reduction reduction = reduced(engine, fixed_row(3.0));
-    EXPECT_FALSE(reduction.rows.row(0).kept);
+    EXPECT_FALSE(reduction.matrix.row(0).kept);
     ASSERT_EQ(reduction.steps.size(), 3U);
     EXPECT_EQ(reduction.steps[0].slot, 1U);
     EXPECT_EQ(reduction.steps[1].slot, 1U);

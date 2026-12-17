@@ -62,12 +62,12 @@ Reduction every_brick_fires()
     return reduction_of(biyos::test::model_of(columns, lines));
 }
 
-std::vector<Real> residual_of(const Matrix &rows, const Multipliers &multipliers)
+std::vector<Real> residual_of(const Matrix &matrix, const Multipliers &multipliers)
 {
     std::vector<Real> residual(kGradient.begin(), kGradient.end());
-    for (Index i = 0; i < rows.n_rows(); ++i)
+    for (Index i = 0; i < matrix.n_rows(); ++i)
     {
-        for (const Entry &entry : rows.row_entries(i))
+        for (const Entry &entry : matrix.row_entries(i))
         {
             residual[to_size(entry.index)] -= entry.coefficient * multipliers.rows[to_size(i)];
         }
@@ -108,7 +108,7 @@ class ReductionTest : public Contract<Presolver, presolve_env>
     {
         for (const Step &step : reduction_.steps)
         {
-            brick_->forward(reduction_.rows, step, multipliers);
+            brick_->forward(reduction_.matrix, step, multipliers);
         }
     }
 
@@ -116,7 +116,7 @@ class ReductionTest : public Contract<Presolver, presolve_env>
     {
         for (const Step &step : std::views::reverse(reduction_.steps))
         {
-            brick_->undo(reduction_.rows, step, multipliers);
+            brick_->undo(reduction_.matrix, step, multipliers);
         }
     }
 
@@ -148,18 +148,18 @@ TEST_P(ReductionTest, Residual)
     std::array<Real, 2> lambda{0.5, 0.25};
     std::array<Real, 3> z{0.75, -0.5, 0.125};
     const Multipliers multipliers{.rows = lambda, .bounds = z};
-    const std::vector<Real> before = residual_of(reduction_.rows, multipliers);
+    const std::vector<Real> before = residual_of(reduction_.matrix, multipliers);
     forward(multipliers);
-    for (Index i = 0; i < reduction_.rows.n_rows(); ++i)
+    for (Index i = 0; i < reduction_.matrix.n_rows(); ++i)
     {
-        if (!reduction_.rows.row(i).kept)
+        if (!reduction_.matrix.row(i).kept)
         {
             EXPECT_TRUE(identical(lambda[to_size(i)], 0.0)) << i;
         }
     }
-    EXPECT_TRUE(same(residual_of(reduction_.rows, multipliers), before));
+    EXPECT_TRUE(same(residual_of(reduction_.matrix, multipliers), before));
     undo(multipliers);
-    EXPECT_TRUE(same(residual_of(reduction_.rows, multipliers), before));
+    EXPECT_TRUE(same(residual_of(reduction_.matrix, multipliers), before));
 }
 
 INSTANTIATE_TEST_SUITE_P(Bricks,

@@ -105,7 +105,7 @@ TEST_F(EmptyTest, SignedZeros)
     Reduction reduction = reduction_of(zero_row(1.5));
     Queue changes;
     made("empty")->reduce(kRow, reduction, changes);
-    EXPECT_FALSE(reduction.rows.row(0).kept);
+    EXPECT_FALSE(reduction.matrix.row(0).kept);
     ASSERT_EQ(reduction.steps.size(), 1U);
     EXPECT_EQ(reduction.steps[0].row, 0);
     EXPECT_FALSE(reduction.conflict.has_value());
@@ -114,8 +114,8 @@ TEST_F(EmptyTest, SignedZeros)
 TEST_F(EmptyTest, EmptiedByFixing)
 {
     const Reduction reduction = fixed_then_empty(pinned_sum(0.0, 1.0), 1e-6);
-    EXPECT_FALSE(reduction.rows.row(0).kept);
-    EXPECT_TRUE(reduction.rows.row(1).kept);
+    EXPECT_FALSE(reduction.matrix.row(0).kept);
+    EXPECT_TRUE(reduction.matrix.row(1).kept);
     ASSERT_EQ(reduction.steps.size(), 3U);
     EXPECT_EQ(reduction.steps[2].row, 0);
 }
@@ -126,7 +126,7 @@ TEST_F(EmptyTest, ConflictBelow)
     ASSERT_TRUE(reduction.conflict.has_value());
     EXPECT_EQ(reduction.conflict->family, Family::Constraint);
     EXPECT_EQ(reduction.conflict->index, 0);
-    EXPECT_TRUE(reduction.rows.row(0).kept);
+    EXPECT_TRUE(reduction.matrix.row(0).kept);
 }
 
 TEST_F(EmptyTest, ConflictAbove)
@@ -140,14 +140,14 @@ TEST_F(EmptyTest, WithinMargin)
 {
     const Reduction reduction = fixed_then_empty(pinned_sum(0.3 + 5e-7, kInfinity), 1e-6);
     EXPECT_FALSE(reduction.conflict.has_value());
-    EXPECT_FALSE(reduction.rows.row(0).kept);
+    EXPECT_FALSE(reduction.matrix.row(0).kept);
 }
 
 TEST_F(EmptyTest, ChainedMargin)
 {
     const Reduction reduction = fixed_then_empty(pinned_sum(0.3 + 2e-6, kInfinity), 1e-6);
     EXPECT_FALSE(reduction.conflict.has_value());
-    EXPECT_FALSE(reduction.rows.row(0).kept);
+    EXPECT_FALSE(reduction.matrix.row(0).kept);
 }
 
 TEST_F(EmptyTest, BeyondChainedMargin)
@@ -160,7 +160,7 @@ TEST_F(EmptyTest, RoundingAtZeroTolerance)
 {
     const Reduction reduction = fixed_then_empty(pinned_sum(0.3, 0.3), 0.0);
     EXPECT_FALSE(reduction.conflict.has_value());
-    EXPECT_FALSE(reduction.rows.row(0).kept);
+    EXPECT_FALSE(reduction.matrix.row(0).kept);
 }
 
 TEST_F(EmptyTest, ConflictAtZeroTolerance)
@@ -184,7 +184,7 @@ TEST_F(EmptyTest, StopsAtConflict)
     made("empty")->reduce(kRows, reduction, changes);
     ASSERT_TRUE(reduction.conflict.has_value());
     EXPECT_EQ(reduction.conflict->index, 0);
-    EXPECT_TRUE(reduction.rows.row(1).kept);
+    EXPECT_TRUE(reduction.matrix.row(1).kept);
     EXPECT_TRUE(reduction.steps.empty());
 }
 
@@ -193,7 +193,7 @@ TEST_F(EmptyTest, LiveRowKept)
     Reduction reduction = reduction_of(pinned_sum(0.0, 1.0));
     Queue changes;
     made("empty")->reduce(kRows, reduction, changes);
-    EXPECT_TRUE(reduction.rows.row(0).kept);
+    EXPECT_TRUE(reduction.matrix.row(0).kept);
     EXPECT_TRUE(reduction.steps.empty());
 }
 
@@ -204,7 +204,7 @@ TEST_F(EmptyTest, QuadraticKept)
                               std::array<Offset, 2>{0, 1},
                               {{.row = 2, .column = 2, .coefficient = 1.0}});
     const Reduction reduction = fixed_then_empty(model, 1e-6);
-    EXPECT_TRUE(reduction.rows.row(0).kept);
+    EXPECT_TRUE(reduction.matrix.row(0).kept);
     EXPECT_EQ(reduction.steps.size(), 2U);
 }
 
@@ -224,7 +224,7 @@ TEST_F(EmptyTest, Undo)
     ASSERT_EQ(reduction.steps.size(), 3U);
     std::array<Real, 2> lambda{2.0, 5.0};
     std::array<Real, 3> z{0.5, -0.5, 0.25};
-    made("empty")->undo(reduction.rows,
+    made("empty")->undo(reduction.matrix,
                         reduction.steps[2],
                         Multipliers{.rows = lambda, .bounds = z});
     EXPECT_TRUE(identical(lambda[0], 0.0));
@@ -240,7 +240,7 @@ TEST_F(EmptyTest, Forward)
     ASSERT_EQ(reduction.steps.size(), 3U);
     std::array<Real, 2> lambda{-1.0, 5.0};
     std::array<Real, 3> z{0.5, -0.5, 0.25};
-    made("empty")->forward(reduction.rows,
+    made("empty")->forward(reduction.matrix,
                            reduction.steps[2],
                            Multipliers{.rows = lambda, .bounds = z});
     EXPECT_TRUE(identical(lambda[0], 0.0));

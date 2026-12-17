@@ -26,17 +26,19 @@ class Presolver : public Brick
     static constexpr std::string_view kRole = "reduce";
 
     void reduce(const Queue &queue, Reduction &reduction, Queue &changes);
-    void undo(const Matrix &rows, const Step &step, const Multipliers &multipliers) const noexcept;
-    void forward(const Matrix &rows,
+    void undo(const Matrix &matrix,
+              const Step &step,
+              const Multipliers &multipliers) const noexcept;
+    void forward(const Matrix &matrix,
                  const Step &step,
                  const Multipliers &multipliers) const noexcept;
 
   private:
     virtual void do_reduce(const Queue &queue, Reduction &reduction, Queue &changes) = 0;
-    virtual void do_undo(const Matrix &rows,
+    virtual void do_undo(const Matrix &matrix,
                          const Step &step,
                          const Multipliers &multipliers) const noexcept = 0;
-    virtual void do_forward(const Matrix &rows,
+    virtual void do_forward(const Matrix &matrix,
                             const Step &step,
                             const Multipliers &multipliers) const noexcept = 0;
 };

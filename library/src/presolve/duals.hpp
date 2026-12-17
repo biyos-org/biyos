@@ -14,6 +14,6 @@ struct Multipliers
     std::span<Real> bounds;
 };
 
-void transfer(const Matrix &rows, Index row, Real change, Multipliers multipliers) noexcept;
+void transfer(const Matrix &matrix, Index row, Real change, Multipliers multipliers) noexcept;
 
 }

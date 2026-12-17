@@ -28,7 +28,7 @@ struct Conflict
 
 struct Reduction
 {
-    Matrix rows;
+    Matrix matrix;
     std::vector<Step> steps;
     std::optional<Conflict> conflict;
 };

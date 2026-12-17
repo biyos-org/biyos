@@ -61,52 +61,52 @@ std::vector<Index> indices_of(std::span<const Entry> entries)
 
 TEST(MatrixTest, Shape)
 {
-    const Matrix rows(sample());
-    EXPECT_EQ(rows.n_rows(), 3);
-    EXPECT_EQ(rows.n_columns(), 3);
-    EXPECT_EQ(rows.row(0).constant, 1.0);
-    EXPECT_EQ(rows.row(1).bounds.lower, -kInfinity);
-    EXPECT_EQ(rows.row(1).bounds.upper, 7.0);
-    EXPECT_EQ(rows.column(2).bounds.lower, -1.0);
-    EXPECT_TRUE(rows.row(2).kept);
-    EXPECT_FALSE(rows.column(1).booked);
+    const Matrix matrix(sample());
+    EXPECT_EQ(matrix.n_rows(), 3);
+    EXPECT_EQ(matrix.n_columns(), 3);
+    EXPECT_EQ(matrix.row(0).constant, 1.0);
+    EXPECT_EQ(matrix.row(1).bounds.lower, -kInfinity);
+    EXPECT_EQ(matrix.row(1).bounds.upper, 7.0);
+    EXPECT_EQ(matrix.column(2).bounds.lower, -1.0);
+    EXPECT_TRUE(matrix.row(2).kept);
+    EXPECT_FALSE(matrix.column(1).booked);
 }
 
 TEST(MatrixTest, LiveEntries)
 {
-    const Matrix rows(sample());
-    EXPECT_EQ(indices_of(rows.row_entries(0)), (std::vector<Index>{0}));
-    EXPECT_EQ(indices_of(rows.row_entries(1)), (std::vector<Index>{0, 2}));
-    EXPECT_EQ(rows.row(0).live, 1);
-    EXPECT_EQ(rows.row(1).live, 2);
-    EXPECT_EQ(rows.row(2).live, 1);
+    const Matrix matrix(sample());
+    EXPECT_EQ(indices_of(matrix.row_entries(0)), (std::vector<Index>{0}));
+    EXPECT_EQ(indices_of(matrix.row_entries(1)), (std::vector<Index>{0, 2}));
+    EXPECT_EQ(matrix.row(0).live, 1);
+    EXPECT_EQ(matrix.row(1).live, 2);
+    EXPECT_EQ(matrix.row(2).live, 1);
 }
 
 TEST(MatrixTest, Transposed)
 {
-    const Matrix rows(sample());
-    EXPECT_EQ(indices_of(rows.column_entries(0)), (std::vector<Index>{0, 1}));
-    EXPECT_EQ(indices_of(rows.column_entries(1)), (std::vector<Index>{2}));
-    EXPECT_EQ(indices_of(rows.column_entries(2)), (std::vector<Index>{1}));
-    EXPECT_EQ(rows.column_entries(2)[0].coefficient, 5.0);
+    const Matrix matrix(sample());
+    EXPECT_EQ(indices_of(matrix.column_entries(0)), (std::vector<Index>{0, 1}));
+    EXPECT_EQ(indices_of(matrix.column_entries(1)), (std::vector<Index>{2}));
+    EXPECT_EQ(indices_of(matrix.column_entries(2)), (std::vector<Index>{1}));
+    EXPECT_EQ(matrix.column_entries(2)[0].coefficient, 5.0);
 }
 
 TEST(MatrixTest, Book)
 {
-    Matrix rows(sample());
-    rows.book(0);
-    EXPECT_TRUE(rows.column(0).booked);
-    EXPECT_EQ(rows.row(0).live, 0);
-    EXPECT_EQ(rows.row(1).live, 1);
-    EXPECT_EQ(rows.row(2).live, 1);
+    Matrix matrix(sample());
+    matrix.book(0);
+    EXPECT_TRUE(matrix.column(0).booked);
+    EXPECT_EQ(matrix.row(0).live, 0);
+    EXPECT_EQ(matrix.row(1).live, 1);
+    EXPECT_EQ(matrix.row(2).live, 1);
 }
 
 TEST(MatrixTest, Remove)
 {
-    Matrix rows(sample());
-    rows.remove(1);
-    EXPECT_FALSE(rows.row(1).kept);
-    EXPECT_TRUE(rows.row(0).kept);
+    Matrix matrix(sample());
+    matrix.remove(1);
+    EXPECT_FALSE(matrix.row(1).kept);
+    EXPECT_TRUE(matrix.row(0).kept);
 }
 
 TEST(MatrixTest, Bands)
@@ -120,12 +120,12 @@ TEST(MatrixTest, Bands)
                          std::array<Index, 1>{1},
                          std::array<Real, 1>{1e-5},
                          std::array<Real, 1>{1e-6});
-    const Matrix rows(model);
-    EXPECT_EQ(rows.row(2).bounds.band.absolute, 1e-3);
-    EXPECT_EQ(rows.row(2).bounds.band.relative, 1e-4);
-    EXPECT_EQ(rows.column(1).bounds.band.absolute, 1e-5);
-    EXPECT_EQ(rows.column(1).bounds.band.relative, 1e-6);
-    EXPECT_TRUE(std::isnan(rows.row(0).bounds.band.absolute));
+    const Matrix matrix(model);
+    EXPECT_EQ(matrix.row(2).bounds.band.absolute, 1e-3);
+    EXPECT_EQ(matrix.row(2).bounds.band.relative, 1e-4);
+    EXPECT_EQ(matrix.column(1).bounds.band.absolute, 1e-5);
+    EXPECT_EQ(matrix.column(1).bounds.band.relative, 1e-6);
+    EXPECT_TRUE(std::isnan(matrix.row(0).bounds.band.absolute));
 }
 
 TEST(MatrixTest, Affine)
@@ -134,7 +134,7 @@ TEST(MatrixTest, Affine)
     model.add_quadratic_terms(std::array<Index, 1>{1},
                               std::array<biyos::Offset, 2>{0, 1},
                               {{.row = 0, .column = 0, .coefficient = 1.0}});
-    const Matrix rows(model);
-    EXPECT_TRUE(rows.row(0).affine);
-    EXPECT_FALSE(rows.row(1).affine);
+    const Matrix matrix(model);
+    EXPECT_TRUE(matrix.row(0).affine);
+    EXPECT_FALSE(matrix.row(1).affine);
 }

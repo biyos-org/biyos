@@ -55,7 +55,7 @@ Tolerances tolerances_at(Real feastol)
 
 presolve::Reduction reduction_of(const Model &model)
 {
-    return {.rows = presolve::Matrix(model), .steps = {}, .conflict = std::nullopt};
+    return {.matrix = presolve::Matrix(model), .steps = {}, .conflict = std::nullopt};
 }
 
 }

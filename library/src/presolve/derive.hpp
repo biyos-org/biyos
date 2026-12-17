@@ -35,8 +35,8 @@ struct Source
     Real scale;
 };
 
-Noisy constant_of(const Matrix &rows, Index row) noexcept;
-Real chained_of(const Matrix &rows, Index row, const Tolerances &tolerances) noexcept;
+Noisy constant_of(const Matrix &matrix, Index row) noexcept;
+Real chained_of(const Matrix &matrix, Index row, const Tolerances &tolerances) noexcept;
 Reach reach_of(Real allowance, Real chained, Real rounding, Real scale) noexcept;
 Noisy given_of(Real bound, Band own, const Tolerances &tolerances) noexcept;
 bool tighter(Side side, Noisy derived, Real bound) noexcept;

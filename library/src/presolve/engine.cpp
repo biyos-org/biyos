@@ -57,11 +57,11 @@ std::vector<Index> every(Index size)
     return indices;
 }
 
-Pending seeded(const Matrix &rows)
+Pending seeded(const Matrix &matrix)
 {
-    return {.queue = {.rows = every(rows.n_rows()), .columns = every(rows.n_columns())},
-            .rows = std::vector<bool>(to_size(rows.n_rows()), true),
-            .columns = std::vector<bool>(to_size(rows.n_columns()), true)};
+    return {.queue = {.rows = every(matrix.n_rows()), .columns = every(matrix.n_columns())},
+            .rows = std::vector<bool>(to_size(matrix.n_rows()), true),
+            .columns = std::vector<bool>(to_size(matrix.n_columns()), true)};
 }
 
 void enqueue(std::vector<Index> &queue, std::vector<bool> &queued, std::span<const Index> added)
@@ -107,13 +107,13 @@ bool idle(const Pending &pending) noexcept
     return pending.queue.rows.empty() && pending.queue.columns.empty();
 }
 
-std::vector<Index> kept_rows(const Matrix &rows)
+std::vector<Index> kept_rows(const Matrix &matrix)
 {
     std::vector<Index> kept;
-    kept.reserve(to_size(rows.n_rows()));
-    for (Index i = 0; i < rows.n_rows(); ++i)
+    kept.reserve(to_size(matrix.n_rows()));
+    for (Index i = 0; i < matrix.n_rows(); ++i)
     {
-        if (rows.row(i).kept)
+        if (matrix.row(i).kept)
         {
             kept.push_back(i);
         }
@@ -146,9 +146,9 @@ Engine::Engine(const Registry &registry, const Lookup &lookup, std::span<const S
 
 Reduction Engine::reduce(const Model &model, Timing timing)
 {
-    Reduction reduction{.rows = Matrix(model), .steps = {}, .conflict = std::nullopt};
-    const Matrix &rows = reduction.rows;
-    reduction.steps.reserve(to_size(rows.n_rows()) + to_size(rows.n_columns()));
+    Reduction reduction{.matrix = Matrix(model), .steps = {}, .conflict = std::nullopt};
+    const Matrix &matrix = reduction.matrix;
+    reduction.steps.reserve(to_size(matrix.n_rows()) + to_size(matrix.n_columns()));
     settle(reduction, timing);
     if (!reduction.conflict)
     {
@@ -161,7 +161,7 @@ void Engine::undo(const Reduction &reduction, Multipliers multipliers) const noe
 {
     for (const Step &step : std::views::reverse(reduction.steps))
     {
-        list_[step.slot].brick->undo(reduction.rows, step, multipliers);
+        list_[step.slot].brick->undo(reduction.matrix, step, multipliers);
     }
 }
 
@@ -169,7 +169,7 @@ void Engine::forward(const Reduction &reduction, Multipliers multipliers) const 
 {
     for (const Step &step : reduction.steps)
     {
-        list_[step.slot].brick->forward(reduction.rows, step, multipliers);
+        list_[step.slot].brick->forward(reduction.matrix, step, multipliers);
     }
 }
 
@@ -188,16 +188,16 @@ std::vector<std::size_t> Engine::slots_of(Pass pass) const
 
 void Engine::settle(Reduction &reduction, Timing timing)
 {
-    const Matrix &rows = reduction.rows;
+    const Matrix &matrix = reduction.matrix;
     const std::vector<std::size_t> slots = slots_of(Pass::Closure);
     std::vector<Pending> pending;
     pending.reserve(slots.size());
     for (std::size_t k = 0; k < slots.size(); ++k)
     {
-        pending.push_back(seeded(rows));
+        pending.push_back(seeded(matrix));
     }
-    Queue batch = reserved(to_size(rows.n_rows()), to_size(rows.n_columns()));
-    Queue changes = reserved(to_size(rows.n_entries()), to_size(rows.n_entries()));
+    Queue batch = reserved(to_size(matrix.n_rows()), to_size(matrix.n_columns()));
+    Queue changes = reserved(to_size(matrix.n_entries()), to_size(matrix.n_entries()));
     bool moved = true;
     while (moved)
     {
@@ -222,11 +222,11 @@ void Engine::settle(Reduction &reduction, Timing timing)
 
 void Engine::sweep(Reduction &reduction, Timing timing)
 {
-    const Matrix &rows = reduction.rows;
-    Queue changes = reserved(to_size(rows.n_entries()), to_size(rows.n_entries()));
+    const Matrix &matrix = reduction.matrix;
+    Queue changes = reserved(to_size(matrix.n_entries()), to_size(matrix.n_entries()));
     for (const std::size_t slot : slots_of(Pass::Final))
     {
-        const Queue batch{.rows = kept_rows(rows), .columns = {}};
+        const Queue batch{.rows = kept_rows(matrix), .columns = {}};
         run(slot, batch, reduction, changes, timing);
         if (reduction.conflict)
         {

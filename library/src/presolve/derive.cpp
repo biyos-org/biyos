@@ -35,15 +35,15 @@ bool beyond(Side side, Noisy derived, Noisy bound) noexcept
 
 }
 
-Noisy constant_of(const Matrix &rows, Index row) noexcept
+Noisy constant_of(const Matrix &matrix, Index row) noexcept
 {
-    const Real constant = rows.row(row).constant;
+    const Real constant = matrix.row(row).constant;
     Real value = constant;
     Real size = std::abs(constant);
     Real summands = 1.0;
-    for (const Entry &entry : rows.row_entries(row))
+    for (const Entry &entry : matrix.row_entries(row))
     {
-        const Column &column = rows.column(entry.index);
+        const Column &column = matrix.column(entry.index);
         if (column.booked)
         {
             const Real term = entry.coefficient * value_of(column);
@@ -55,12 +55,12 @@ Noisy constant_of(const Matrix &rows, Index row) noexcept
     return {.value = value, .noise = summands * kEpsilon * size};
 }
 
-Real chained_of(const Matrix &rows, Index row, const Tolerances &tolerances) noexcept
+Real chained_of(const Matrix &matrix, Index row, const Tolerances &tolerances) noexcept
 {
     Real chained = 0.0;
-    for (const Entry &entry : rows.row_entries(row))
+    for (const Entry &entry : matrix.row_entries(row))
     {
-        const Column &column = rows.column(entry.index);
+        const Column &column = matrix.column(entry.index);
         if (column.booked)
         {
             const Real allowance = tolerances.allowance(value_of(column), column.bounds.band);

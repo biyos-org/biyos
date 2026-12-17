@@ -11,17 +11,17 @@ namespace biyos::presolve
 
 void Fixed::do_reduce(const Queue &queue, Reduction &reduction, Queue &changes)
 {
-    Matrix &rows = reduction.rows;
+    Matrix &matrix = reduction.matrix;
     for (const Index j : queue.columns)
     {
-        const Column &column = rows.column(j);
+        const Column &column = matrix.column(j);
         if (column.booked || !pinned(column.bounds.lower, column.bounds.upper))
         {
             continue;
         }
-        rows.book(j);
+        matrix.book(j);
         reduction.steps.push_back({.column = j});
-        for (const Entry &entry : rows.column_entries(j))
+        for (const Entry &entry : matrix.column_entries(j))
         {
             changes.rows.push_back(entry.index);
         }
