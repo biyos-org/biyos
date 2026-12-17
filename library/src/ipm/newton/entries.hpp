@@ -25,6 +25,7 @@ Entries hessian_entries(const linalg::Pattern &hessian);
 Entries jacobian_entries(const linalg::Columns &jacobian, Index shift);
 Entries member_entries(std::span<const Index> members, Index columns, Index shift);
 Entries diagonal_entries(Index size);
+bool all_diagonal(const Entries &entries) noexcept;
 linalg::Pattern pattern_of(Index size,
                            std::initializer_list<std::reference_wrapper<const Entries>> groups);
 std::vector<Offset> slots_of(const linalg::Pattern &pattern, const Entries &entries);

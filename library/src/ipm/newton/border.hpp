@@ -1,6 +1,7 @@
 #pragma once
 
 #include "core/numbers.hpp"
+#include "core/options/lookup.hpp"
 #include "ipm/newton/constraints.hpp"
 #include "ipm/newton/entries.hpp"
 #include "linalg/sparse/columns.hpp"
@@ -11,6 +12,8 @@
 
 namespace biyos::ipm::newton
 {
+
+std::optional<Index> threshold_of(const Lookup &lookup);
 
 class Border
 {

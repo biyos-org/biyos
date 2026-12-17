@@ -38,5 +38,6 @@ Tree analyse(const Pattern &pattern,
              const Permutation &permutation,
              const Settings &settings,
              Timing timing);
+Offset fill_of(const Pattern &pattern, const Permutation &permutation);
 
 }

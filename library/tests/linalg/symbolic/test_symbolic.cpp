@@ -38,6 +38,7 @@ using biyos::linalg::Pattern;
 using biyos::linalg::Permutation;
 using biyos::linalg::symbolic::analyse;
 using biyos::linalg::symbolic::Children;
+using biyos::linalg::symbolic::fill_of;
 using biyos::linalg::symbolic::kRoot;
 using biyos::linalg::symbolic::Node;
 using biyos::linalg::symbolic::Settings;
@@ -196,6 +197,16 @@ TEST(SymbolicTest, Empty)
     EXPECT_EQ(tree.statistics.entries, Offset{0});
     EXPECT_EQ(tree.statistics.stack, Offset{0});
     EXPECT_EQ(tree.statistics.depth, 0);
+}
+
+TEST(SymbolicTest, Fill)
+{
+    for (const Case &item : cases())
+    {
+        EXPECT_EQ(fill_of(item.pattern, item.permutation), filled(item.pattern, item.permutation))
+            << item.name;
+    }
+    EXPECT_EQ(fill_of(Pattern(0, {0}, {}), natural_of(0)), Offset{0});
 }
 
 TEST(SymbolicTest, Refusals)

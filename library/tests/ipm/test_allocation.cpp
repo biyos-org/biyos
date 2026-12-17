@@ -385,7 +385,7 @@ std::size_t restore_allocations(Env &env, TimingTree &tree, int limit)
     const Deadline deadline(lookup, env.clock(), env.interrupt());
     const std::vector<Real> start{3.0, 3.0};
     Engine engine(form,
-                  roles_of(env.registry(), lookup),
+                  roles_of(env.registry(), lookup, form, timing),
                   env.registry(),
                   lookup,
                   Stopping::Kkt,
@@ -437,7 +437,7 @@ TEST(AllocationTest, Spans)
     Form form = Form::build(quadratic, lookup, timing);
     const Deadline deadline(lookup, env.clock(), env.interrupt());
     Engine engine(form,
-                  roles_of(env.registry(), lookup),
+                  roles_of(env.registry(), lookup, form, timing),
                   env.registry(),
                   lookup,
                   Stopping::Kkt,

@@ -18,6 +18,7 @@
 #include "ipm/kkt/augmented.hpp"
 #include "ipm/kkt/kkt.hpp"
 #include "ipm/kkt/normal.hpp"
+#include "ipm/newton/border.hpp"
 #include "ipm/restore/feasibility.hpp"
 #include "ipm/restore/restore.hpp"
 #include "ipm/restore/unrestored.hpp"
@@ -31,7 +32,6 @@
 #include <array>
 #include <functional>
 #include <memory>
-#include <optional>
 
 namespace biyos::ipm
 {
@@ -45,21 +45,11 @@ std::unique_ptr<Kkt> make_augmented(const Registry &registry, const Lookup &look
                                        linalg::settings_of(lookup));
 }
 
-std::optional<Index> threshold_of(const Lookup &lookup)
-{
-    const int dense = lookup.get_int(Option::KktDense);
-    if (dense < 0)
-    {
-        return std::nullopt;
-    }
-    return dense;
-}
-
 std::unique_ptr<Kkt> make_normal(const Registry &registry, const Lookup &lookup)
 {
     return std::make_unique<Normal>(registry.select<linalg::Refining>(lookup),
                                     linalg::settings_of(lookup),
-                                    threshold_of(lookup));
+                                    newton::threshold_of(lookup));
 }
 
 std::unique_ptr<Correction> make_fixed(const Lookup &)

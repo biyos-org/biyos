@@ -70,7 +70,7 @@ class Normal final : public Kkt
                                                 Iterate &direction,
                                                 Timing timing) override;
 
-    void analyse(const Form &form, linalg::LinearSolver &solver, Timing timing);
+    void analyse(linalg::LinearSolver &solver, Timing timing);
     void load(const Iterate &iterate, const Values &values, std::span<const Real> hessian);
     bool pivot(Real w);
     void reduce(Delta delta);

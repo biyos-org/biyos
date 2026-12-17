@@ -12,6 +12,7 @@
 #include "ipm/barrier/barrier.hpp"
 #include "ipm/block/blocks.hpp"
 #include "ipm/block/response.hpp"
+#include "ipm/choice.hpp"
 #include "ipm/correct/correct.hpp"
 #include "ipm/form/form.hpp"
 #include "ipm/form/iterate.hpp"
@@ -69,12 +70,12 @@ std::string zero_options(Band band)
 
 }
 
-Roles roles_of(const Registry &registry, const Lookup &lookup)
+Roles roles_of(const Registry &registry, const Lookup &lookup, const Form &form, Timing timing)
 {
     return {.solver = registry.select<LinearSolver>(lookup),
             .start = registry.select<Start>(lookup),
             .hessian = registry.select<Hessian>(lookup),
-            .kkt = registry.select<Kkt>(lookup),
+            .kkt = registry.make<Kkt>(kkt_of(registry, lookup, form, timing), lookup),
             .correction = registry.select<Correction>(lookup),
             .barrier = registry.select<Barrier>(lookup),
             .step = registry.select<Step>(lookup),
@@ -591,7 +592,13 @@ Outcome solve(Form &form,
               Exit *referee)
 {
     const Timer timer(timing.stream, timing.tree, "ipm", "engine");
-    Engine engine(form, roles_of(registry, lookup), registry, lookup, preset, deadline, timing);
+    Engine engine(form,
+                  roles_of(registry, lookup, form, timing),
+                  registry,
+                  lookup,
+                  preset,
+                  deadline,
+                  timing);
     return engine.run(start, referee);
 }
 

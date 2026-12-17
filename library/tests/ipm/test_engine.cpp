@@ -2022,7 +2022,7 @@ TEST_F(EngineTest, ZeroResumed)
     Form form = Form::build(problem, lookup, timing);
     const Deadline deadline(lookup, env.clock(), env.interrupt());
     Engine engine(form,
-                  roles_of(env.registry(), lookup),
+                  roles_of(env.registry(), lookup, form, timing),
                   env.registry(),
                   lookup,
                   Stopping::Kkt,
@@ -2058,7 +2058,7 @@ TEST_F(EngineTest, Exit)
     Form form = Form::build(problem, lookup, timing);
     const Deadline deadline(lookup, env.clock(), env.interrupt());
     Engine engine(form,
-                  roles_of(env.registry(), lookup),
+                  roles_of(env.registry(), lookup, form, timing),
                   env.registry(),
                   lookup,
                   Stopping::Kkt,
@@ -2088,7 +2088,7 @@ TEST_F(EngineTest, Cleared)
     Form form = Form::build(problem, lookup, timing);
     const Deadline deadline(lookup, env.clock(), env.interrupt());
     Engine engine(form,
-                  roles_of(env.registry(), lookup),
+                  roles_of(env.registry(), lookup, form, timing),
                   env.registry(),
                   lookup,
                   Stopping::Kkt,
@@ -2113,7 +2113,7 @@ TEST_F(EngineTest, Uncorrected)
     Form form = Form::build(problem, lookup, timing);
     const Deadline deadline(lookup, env.clock(), env.interrupt());
     Engine engine(form,
-                  roles_of(env.registry(), lookup),
+                  roles_of(env.registry(), lookup, form, timing),
                   env.registry(),
                   lookup,
                   Stopping::Kkt,
