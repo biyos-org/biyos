@@ -103,6 +103,7 @@ class Engine
     {
         Done,
         Refused,
+        Unsolved,
         Stopped,
         Failed
     };
@@ -118,6 +119,7 @@ class Engine
     stopping::Measures measured(const stopping::Record &record) const;
     bool advanced();
     Factoring factored(std::span<const Real> hessian, Delta delta);
+    Factoring judged(const linalg::Report &report, const linalg::Inertia &expected);
     bool searched(std::span<const Real> hessian);
     bool directed();
     bool strengthened(std::span<const Real> hessian);

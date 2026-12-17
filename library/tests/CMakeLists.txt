@@ -246,6 +246,7 @@ biyos_add_test(test_ipm
     ipm/test_nonfinite.cpp
     ipm/test_probe.cpp
     ipm/test_trial.cpp
+    ipm/utils/chain.cpp
     ipm/utils/problems.cpp
     ipm/utils/quadratic.cpp
     ipm/utils/sparse.cpp

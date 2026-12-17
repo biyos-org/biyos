@@ -1,3 +1,4 @@
+#include "chain.hpp"
 #include "core/bricks/registry.hpp"
 #include "core/env/env.hpp"
 #include "core/env/error.hpp"
@@ -142,6 +143,7 @@ using biyos::stopping::Measures;
 using biyos::stopping::slots_of;
 using biyos::test::below;
 using biyos::test::boxed;
+using biyos::test::Chain;
 using biyos::test::circle;
 using biyos::test::concave;
 using biyos::test::Counting;
@@ -175,6 +177,8 @@ constexpr Real kBackward = 1e-6;
 constexpr Real kStalled = 0.25;
 constexpr Real kNan = std::numeric_limits<Real>::quiet_NaN();
 constexpr Real kHuge = 1.5e308;
+constexpr Index kLinks = 400;
+constexpr Real kLinkStart = 3.0;
 constexpr std::string_view kSingular =
     "the KKT matrix is singular, so its constraint block is shifted";
 
@@ -1210,6 +1214,25 @@ TEST_F(EngineTest, Direction)
     expect_numeric(outcome);
     ASSERT_EQ(warnings.size(), 1U);
     EXPECT_EQ(warnings[0].text, "the Newton direction is not finite");
+}
+
+TEST_F(EngineTest, Chain)
+{
+    options.set_string(Option::IpmCorrect, "fixed");
+    options.set_int(Option::IterationLimit, 1);
+    for (const char *kkt : {"augmented", "normal"})
+    {
+        SCOPED_TRACE(kkt);
+        options.set_string(Option::IpmKkt, kkt);
+        iterations.clear();
+        Chain problem(kLinks);
+        const Outcome outcome = solve(problem, Reals(to_size(kLinks), kLinkStart));
+        EXPECT_EQ(outcome.report.status, TerminationStatus::IterationLimit);
+        EXPECT_TRUE(warnings.empty());
+        ASSERT_EQ(iterations.size(), 2U);
+        EXPECT_EQ(field(iterations[1], "deltac"), text_of(Fixed::kDelta));
+        EXPECT_NE(field(iterations[1], "factors"), "1");
+    }
 }
 
 TEST_F(EngineTest, Filter)

@@ -52,6 +52,7 @@ using linalg::LinearSolver;
 using stopping::Check;
 
 constexpr std::size_t kSpans = 256;
+constexpr std::string_view kUnsolved = "the Newton direction is not finite";
 
 std::string zero_options(Band band)
 {
@@ -269,6 +270,9 @@ bool Engine::advanced()
         return searched(*hessian);
     case Factoring::Refused:
         return restored("the KKT matrix has the wrong inertia");
+    case Factoring::Unsolved:
+        fail(std::string(kUnsolved));
+        return false;
     case Factoring::Stopped:
         check();
         return false;
@@ -280,7 +284,6 @@ bool Engine::advanced()
 
 bool Engine::searched(std::span<const Real> hessian)
 {
-    probe_.clear();
     target();
     if (!directed())
     {
@@ -301,7 +304,7 @@ bool Engine::directed()
     {
         return true;
     }
-    fail("the Newton direction is not finite");
+    fail(std::string(kUnsolved));
     return false;
 }
 
@@ -316,7 +319,6 @@ bool Engine::strengthened(std::span<const Real> hessian)
     {
         return false;
     }
-    probe_.clear();
     return directed();
 }
 
@@ -334,7 +336,8 @@ Engine::Factoring Engine::factored(std::span<const Real> hessian, Delta delta)
         ++progress_.factors;
         const linalg::Report &report = roles_.kkt->factor(timing_);
         singular = singular || Correction::singular(report);
-        if (roles_.correction->accepts(report, expected))
+        const Factoring verdict = judged(report, expected);
+        if (verdict == Factoring::Done)
         {
             accept(singular, delta);
             return Factoring::Done;
@@ -347,12 +350,22 @@ Engine::Factoring Engine::factored(std::span<const Real> hessian, Delta delta)
             roles_.correction->retry(report, expected, progress_.mu);
         if (!retried)
         {
-            return Factoring::Refused;
+            return verdict;
         }
         delta = *retried;
     }
     fail("the KKT matrix is not finite");
     return Factoring::Failed;
+}
+
+Engine::Factoring Engine::judged(const linalg::Report &report, const linalg::Inertia &expected)
+{
+    if (!roles_.correction->accepts(report, expected))
+    {
+        return Factoring::Refused;
+    }
+    probe_.clear();
+    return probe_.solves(progress_.mu) ? Factoring::Done : Factoring::Unsolved;
 }
 
 void Engine::accept(bool singular, Delta delta)
