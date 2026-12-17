@@ -14,6 +14,7 @@
 
 #include <gtest/gtest.h>
 
+#include <algorithm>
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -62,6 +63,7 @@ constexpr Index kSmall = 3;
 constexpr std::uint64_t kPoints = 4;
 constexpr std::size_t kShapes = 3;
 constexpr std::array kWidths{std::size_t{3}, kLanes};
+constexpr std::size_t kColumns = 8;
 
 std::array<Offset, kShapes> roots_of(Graph &graph, Index size, Random &random)
 {
@@ -79,20 +81,27 @@ Hessian hessian_of(const Graph &graph,
     return Hessian(graph, roots, {}, {env.stream(), tree}, lanes, budget);
 }
 
-Values column_of(const Tape &tape,
+void add_columns(const Tape &tape,
                  std::span<const Real> point,
                  const Tolerances &tolerances,
-                 Index variable)
+                 Rows &columns)
 {
-    Pass pass(tape, 1);
-    pass.seeds[to_size(variable) * pass.lanes] = 1.0;
-    sweep(tape, 0, point, tolerances, pass);
-    Values column;
-    for (std::size_t i = 0; i < to_size(tape.variables()); ++i)
+    const std::size_t first = columns.size();
+    const std::size_t count = (std::min)(kColumns, to_size(tape.variables()) - first);
+    Pass pass(tape, kColumns);
+    for (std::size_t lane = 0; lane < count; ++lane)
     {
-        column.push_back(pass.second.gradient[i * pass.lanes]);
+        pass.seeds[(first + lane) * pass.lanes + lane] = 1.0;
     }
-    return column;
+    sweep(tape, 0, point, tolerances, pass);
+    for (std::size_t lane = 0; lane < count; ++lane)
+    {
+        Values &column = columns.emplace_back();
+        for (std::size_t i = 0; i < to_size(tape.variables()); ++i)
+        {
+            column.push_back(pass.second.gradient[i * pass.lanes + lane]);
+        }
+    }
 }
 
 Rows reference(const Graph &graph, Offset root, std::span<const Real> point)
@@ -100,9 +109,9 @@ Rows reference(const Graph &graph, Offset root, std::span<const Real> point)
     const Tape tape(graph, std::span(&root, 1));
     const Tolerances tolerances = default_tolerances();
     Rows columns;
-    for (Index variable = 0; variable < tape.variables(); ++variable)
+    while (columns.size() < to_size(tape.variables()))
     {
-        columns.push_back(column_of(tape, point, tolerances, variable));
+        add_columns(tape, point, tolerances, columns);
     }
     return columns;
 }
@@ -117,10 +126,9 @@ Values values_of(Hessian &hessian, std::span<const Real> point)
     return out;
 }
 
-void expect_agree(Hessian &hessian, const Graph &graph, Offset root, std::span<const Real> point)
+void expect_agree(Hessian &hessian, const Rows &columns, std::span<const Real> point)
 {
     const Values out = values_of(hessian, point);
-    const Rows columns = reference(graph, root, point);
     const Tolerances tolerances = default_tolerances();
     const Lower &lower = hessian.pattern();
     for (std::size_t j = 0; j + 1 < lower.starts.size(); ++j)
@@ -205,22 +213,23 @@ TEST(ColoringTest, Routed)
 TEST(ColoringTest, Agree)
 {
     std::array<std::size_t, kShapes> found{};
-    for (const std::size_t lanes : kWidths)
+    for (const Index size : kSizes)
     {
-        for (const Index size : kSizes)
+        for (std::uint64_t seed = 0; seed < kPoints; ++seed)
         {
-            for (std::uint64_t seed = 0; seed < kPoints; ++seed)
+            Random random(seed);
+            Graph graph;
+            const std::array<Offset, kShapes> roots = roots_of(graph, size, random);
+            const Values point = point_of(random, size);
+            for (std::size_t r = 0; r < roots.size(); ++r)
             {
-                Random random(seed);
-                Graph graph;
-                const std::array<Offset, kShapes> roots = roots_of(graph, size, random);
-                const Values point = point_of(random, size);
-                for (std::size_t r = 0; r < roots.size(); ++r)
+                const Rows columns = reference(graph, roots[r], point);
+                for (const std::size_t lanes : kWidths)
                 {
                     SCOPED_TRACE(testing::Message()
                                  << lanes << " " << size << " " << seed << " " << r);
                     Hessian hessian = hessian_of(graph, std::span(&roots[r], 1), lanes);
-                    expect_agree(hessian, graph, roots[r], point);
+                    expect_agree(hessian, columns, point);
                     found[r] += hessian.colored(0) ? 1U : 0U;
                 }
             }
