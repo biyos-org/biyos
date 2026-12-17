@@ -293,15 +293,15 @@ void LinearSolver::do_sparse(const Side &, std::span<const Index>, std::span<Rea
     throw Error(ErrorKind::Internal, "solve", "sparse_side is claimed but not provided");
 }
 
-void LinearSolver::check_factored(std::string_view call) const
+void LinearSolver::check_factored(std::string_view operation) const
 {
     if (!factored_)
     {
-        refuse(std::string(call), "has no factor");
+        refuse(std::string(operation), "has no factor");
     }
     if (report_.claim == Report::Claim::None)
     {
-        refuse(std::string(call), "factor claims nothing");
+        refuse(std::string(operation), "factor claims nothing");
     }
 }
 

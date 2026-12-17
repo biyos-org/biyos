@@ -113,7 +113,7 @@ class LinearSolver : public Brick
                            Timing timing);
     virtual bool do_improve() = 0;
 
-    void check_factored(std::string_view call) const;
+    void check_factored(std::string_view operation) const;
 
     Index size_ = 0;
     Offset entries_ = 0;

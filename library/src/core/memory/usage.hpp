@@ -16,7 +16,7 @@ class Usage
     bool held() const noexcept;
 
   private:
-    std::atomic<int> calls_{0};
+    std::atomic<int> inside_{0};
     std::atomic<ThreadId> owner_{};
     int held_ = 0;
 };

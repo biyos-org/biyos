@@ -7,7 +7,7 @@ namespace biyos
 
 bool Usage::enter() noexcept
 {
-    ++calls_;
+    ++inside_;
     const ThreadId owner = owner_.load();
     if (owner == ThreadId{})
     {
@@ -18,7 +18,7 @@ bool Usage::enter() noexcept
         ++held_;
         return true;
     }
-    --calls_;
+    --inside_;
     return false;
 }
 
@@ -34,7 +34,7 @@ bool Usage::claim() noexcept
     {
         return false;
     }
-    if (calls_.load() != 1)
+    if (inside_.load() != 1)
     {
         owner_.store(ThreadId{});
         return false;
@@ -49,7 +49,7 @@ void Usage::leave() noexcept
     {
         owner_.store(ThreadId{});
     }
-    --calls_;
+    --inside_;
 }
 
 bool Usage::held() const noexcept

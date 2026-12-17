@@ -99,13 +99,15 @@ def documented(path):
     return names, params
 
 
-def mismatched(params, calls):
+def mismatched(params, signatures):
     found = []
-    for name, (header, number, words) in calls.items():
+    for name, (header, number, words) in signatures.items():
         if name not in params:
             continue
         line, named, pair = params[name]
-        partners = [calls[other][2] for other in pair if other in calls]
+        partners = [
+            signatures[other][2] for other in pair if other in signatures
+        ]
         if spec.differs(named, words, partners):
             text = f"{name} parameters differ from {header}:{number}"
             found.append((line, text))
@@ -128,7 +130,7 @@ def check(headers, doc):
     problems = []
     doc_problems = []
     declared = set()
-    calls = {}
+    signatures = {}
     for path in sorted(headers.rglob("*.h")):
         header = path.as_posix()
         found_names, functions, unnamed = scan(path)
@@ -138,9 +140,9 @@ def check(headers, doc):
                 found.append((number, f"{name} has no entry in {where}"))
             declared.add(name)
         for name, (number, words) in functions.items():
-            calls[name] = (header, number, arguments(words))
+            signatures[name] = (header, number, arguments(words))
         problems += [f"{header}:{n}: {text}" for n, text in sorted(found)]
-    doc_problems += mismatched(params, calls)
+    doc_problems += mismatched(params, signatures)
     for name, number in names.items():
         if name not in declared:
             text = f"{name} has an entry but no header declares it"
