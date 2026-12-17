@@ -35,7 +35,7 @@ bool beyond(Side side, Noisy derived, Noisy bound) noexcept
 
 }
 
-Noisy constant_of(const Matrix &matrix, Index row) noexcept
+std::optional<Noisy> constant_of(const Matrix &matrix, Index row) noexcept
 {
     const Real constant = matrix.row(row).constant;
     Real value = constant;
@@ -52,7 +52,12 @@ Noisy constant_of(const Matrix &matrix, Index row) noexcept
             summands += 1.0;
         }
     }
-    return {.value = value, .noise = summands * kEpsilon * size};
+    const Real noise = summands * kEpsilon * size;
+    if (!std::isfinite(noise))
+    {
+        return std::nullopt;
+    }
+    return Noisy{.value = value, .noise = noise};
 }
 
 Real chained_of(const Matrix &matrix, Index row, const Tolerances &tolerances) noexcept

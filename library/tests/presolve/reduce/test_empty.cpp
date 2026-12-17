@@ -73,6 +73,18 @@ Model zero_row(Real constant)
     return zero_rows(std::array{zero_line(constant)});
 }
 
+Model pinned_huge(Real first, Real second, Real upper)
+{
+    const std::array columns{column(first, first), column(second, second), column(0.0, 1.0)};
+    const std::array lines{
+        Line{.constant = 0.0,
+             .terms = {{.variable = 0, .coefficient = 1e10}, {.variable = 1, .coefficient = 1e10}},
+             .lower = -1.0,
+             .upper = upper},
+    };
+    return model_of(columns, lines);
+}
+
 const Queue kRows{.rows = {0, 1}, .columns = {}};
 const Queue kRow{.rows = {0}, .columns = {}};
 const Queue kColumns{.rows = {}, .columns = {0, 1, 2}};
@@ -186,6 +198,20 @@ TEST_F(EmptyTest, StopsAtConflict)
     EXPECT_EQ(reduction.conflict->index, 0);
     EXPECT_TRUE(reduction.matrix.row(1).kept);
     EXPECT_TRUE(reduction.steps.empty());
+}
+
+TEST_F(EmptyTest, NanConstantKept)
+{
+    const Reduction reduction = fixed_then_empty(pinned_huge(1e300, -1e300, 1.0), 1e-6);
+    EXPECT_FALSE(reduction.conflict.has_value());
+    EXPECT_TRUE(reduction.matrix.row(0).kept);
+}
+
+TEST_F(EmptyTest, InfiniteConstantKept)
+{
+    const Reduction reduction = fixed_then_empty(pinned_huge(1e300, 0.0, 6.0), 1e-6);
+    EXPECT_FALSE(reduction.conflict.has_value());
+    EXPECT_TRUE(reduction.matrix.row(0).kept);
 }
 
 TEST_F(EmptyTest, LiveRowKept)

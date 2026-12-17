@@ -81,28 +81,54 @@ Matrix booked(const Model &model, std::span<const Index> order)
 TEST(DerivationTest, Unbooked)
 {
     const Matrix matrix(pinned_row());
-    const Noisy constant = biyos::presolve::constant_of(matrix, 0);
-    EXPECT_TRUE(identical(constant.value, 1.0));
-    EXPECT_TRUE(identical(constant.noise, kEpsilon));
+    const std::optional<Noisy> constant = biyos::presolve::constant_of(matrix, 0);
+    ASSERT_TRUE(constant.has_value());
+    EXPECT_TRUE(identical(constant->value, 1.0));
+    EXPECT_TRUE(identical(constant->noise, kEpsilon));
 }
 
 TEST(DerivationTest, Constant)
 {
     const Matrix matrix = booked(pinned_row(), std::array<Index, 3>{0, 1, 2});
-    const Noisy constant = biyos::presolve::constant_of(matrix, 0);
-    EXPECT_TRUE(identical(constant.value, -1.0));
-    EXPECT_TRUE(identical(constant.noise, 60.0 * kEpsilon));
+    const std::optional<Noisy> constant = biyos::presolve::constant_of(matrix, 0);
+    ASSERT_TRUE(constant.has_value());
+    EXPECT_TRUE(identical(constant->value, -1.0));
+    EXPECT_TRUE(identical(constant->noise, 60.0 * kEpsilon));
 }
 
 TEST(DerivationTest, PinOrder)
 {
     const Matrix ordered = booked(cancelling(), std::array<Index, 3>{0, 1, 2});
     const Matrix shuffled = booked(cancelling(), std::array<Index, 3>{2, 0, 1});
-    const Noisy first = biyos::presolve::constant_of(ordered, 0);
-    const Noisy second = biyos::presolve::constant_of(shuffled, 0);
-    EXPECT_TRUE(identical(first.value, 0.0));
-    EXPECT_TRUE(identical(first.value, second.value));
-    EXPECT_TRUE(identical(first.noise, second.noise));
+    const std::optional<Noisy> first = biyos::presolve::constant_of(ordered, 0);
+    const std::optional<Noisy> second = biyos::presolve::constant_of(shuffled, 0);
+    ASSERT_TRUE(first.has_value() && second.has_value());
+    EXPECT_TRUE(identical(first->value, 0.0));
+    EXPECT_TRUE(identical(first->value, second->value));
+    EXPECT_TRUE(identical(first->noise, second->noise));
+}
+
+TEST(DerivationTest, Overflow)
+{
+    const std::array columns{column(1e300, 1e300)};
+    const std::array lines{Line{.constant = 0.0,
+                                .terms = {{.variable = 0, .coefficient = 1e10}},
+                                .lower = 0.0,
+                                .upper = 0.0}};
+    const Matrix matrix = booked(model_of(columns, lines), std::array<Index, 1>{0});
+    EXPECT_FALSE(biyos::presolve::constant_of(matrix, 0).has_value());
+}
+
+TEST(DerivationTest, SizeOverflow)
+{
+    const std::array columns{column(1e300, 1e300), column(1e300, 1e300)};
+    const std::array lines{
+        Line{.constant = 0.0,
+             .terms = {{.variable = 0, .coefficient = 1e8}, {.variable = 1, .coefficient = -1e8}},
+             .lower = 0.0,
+             .upper = 0.0}};
+    const Matrix matrix = booked(model_of(columns, lines), std::array<Index, 2>{0, 1});
+    EXPECT_FALSE(biyos::presolve::constant_of(matrix, 0).has_value());
 }
 
 TEST(DerivationTest, Chained)

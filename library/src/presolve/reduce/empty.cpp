@@ -8,6 +8,8 @@
 #include "presolve/reduce/reduce.hpp"
 #include "presolve/reduction.hpp"
 
+#include <optional>
+
 namespace biyos::presolve
 {
 
@@ -43,10 +45,14 @@ void Empty::do_reduce(const Queue &queue, Reduction &reduction, Queue &)
         {
             continue;
         }
-        const Noisy constant = constant_of(matrix, i);
+        const std::optional<Noisy> constant = constant_of(matrix, i);
+        if (!constant)
+        {
+            continue;
+        }
         const Noisy activity{
-            .value = constant.value,
-            .noise = chained_of(matrix, i, tolerances_) + constant.noise,
+            .value = constant->value,
+            .noise = chained_of(matrix, i, tolerances_) + constant->noise,
         };
         const Noisy lower = given_of(row.bounds.lower, row.bounds.band, tolerances_);
         const Noisy upper = given_of(row.bounds.upper, row.bounds.band, tolerances_);
