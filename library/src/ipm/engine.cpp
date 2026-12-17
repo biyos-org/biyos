@@ -109,7 +109,8 @@ Engine::Engine(Form &form,
             timing),
       recorder_(form, blocks_), registry_(registry), lookup_(lookup), preset_(preset),
       policy_(registry, lookup, slots), u_(to_size(blocks_.size())), du_(u_.size()),
-      response_(blocks_), limit_(lookup.get_int(Option::IterationLimit))
+      response_(blocks_), limit_(lookup.get_int(Option::IterationLimit)),
+      row_length_(row_length(form.linear()))
 {
     timing_.tree.reserve(timing_.tree.nodes().size() + kSpans);
     roles_.correction->prepare(roles_.solver->capabilities(), roles_.kkt->definite());
@@ -432,8 +433,7 @@ bool Engine::take_step()
         return false;
     }
     const Iterate &along = accepted->along_correction ? line_.correction() : direction_;
-    const Lengths taken = accepted->lengths;
-    move(iterate_, along, {.primal = taken.primal, .rows = taken.primal, .bounds = taken.dual});
+    move(iterate_, along, stride_of(accepted->lengths, row_length_));
     moved(*accepted, line_.nonfinite() - before);
     return true;
 }

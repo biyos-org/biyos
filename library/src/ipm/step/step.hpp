@@ -20,6 +20,11 @@ struct Lengths
     Real dual = 0.0;
 };
 
+using Length = Real Lengths::*;
+
+Length row_length(bool linear) noexcept;
+Stride stride_of(Lengths lengths, Length rows) noexcept;
+
 Lengths longest(const Blocks &blocks,
                 std::span<const Real> u,
                 std::span<const Real> du,

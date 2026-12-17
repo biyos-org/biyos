@@ -890,6 +890,13 @@ Real number(const Event &event, std::string_view name)
     return std::stod(field(event, name));
 }
 
+Real departure(const Events &iterations)
+{
+    const Real before = number(iterations.at(0), "dual");
+    const Real after = number(iterations.at(1), "dual");
+    return after - (1.0 - number(iterations.at(1), "zstep")) * before;
+}
+
 std::uint64_t bits_of(Real value)
 {
     return std::bit_cast<std::uint64_t>(value);
@@ -2131,4 +2138,16 @@ TEST_F(EngineTest, Uncorrected)
     Counting exit(1);
     engine.resume(from, 0.25, 0, exit);
     EXPECT_FALSE(watch.corrections);
+}
+
+TEST_F(EngineTest, Rows)
+{
+    options.set_string(Option::IpmCorrect, "fixed");
+    Quadratic flat = linear();
+    expect_local(solve(flat, {1.0, 0.5, 0.5}));
+    EXPECT_NEAR(departure(iterations), 0.0, kNear);
+    iterations.clear();
+    Quadratic curved = linear(Reals(9, 0.0));
+    expect_local(solve(curved, {1.0, 0.5, 0.5}));
+    EXPECT_GT(std::abs(departure(iterations)), kNear);
 }

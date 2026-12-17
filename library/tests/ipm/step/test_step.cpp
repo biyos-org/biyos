@@ -41,6 +41,9 @@ using biyos::ipm::Boundary;
 using biyos::ipm::Form;
 using biyos::ipm::Iterate;
 using biyos::ipm::Lengths;
+using biyos::ipm::row_length;
+using biyos::ipm::Stride;
+using biyos::ipm::stride_of;
 using biyos::test::Bound;
 using biyos::test::failure;
 using biyos::test::Pair;
@@ -278,4 +281,17 @@ TEST(AdvanceTest, Point)
     EXPECT_EQ(to, (Reals{0.5, 3.0}));
     advance(from, direction, 0.0, to);
     EXPECT_EQ(to, from);
+}
+
+TEST(StrideTest, Rows)
+{
+    const Lengths lengths{.primal = 0.5, .dual = 0.25};
+    const Stride linear = stride_of(lengths, row_length(true));
+    EXPECT_EQ(linear.primal, lengths.primal);
+    EXPECT_EQ(linear.rows, lengths.dual);
+    EXPECT_EQ(linear.bounds, lengths.dual);
+    const Stride curved = stride_of(lengths, row_length(false));
+    EXPECT_EQ(curved.primal, lengths.primal);
+    EXPECT_EQ(curved.rows, lengths.primal);
+    EXPECT_EQ(curved.bounds, lengths.dual);
 }

@@ -169,6 +169,7 @@ class Engine
     Exit *referee_ = nullptr;
     Index iteration_ = 0;
     Index limit_ = 0;
+    Length row_length_;
     bool exited_ = false;
     bool refused_ = false;
     bool stale_ = false;
