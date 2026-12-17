@@ -16,6 +16,7 @@
 #include "ipm/newton/entries.hpp"
 #include "ipm/newton/refiner.hpp"
 #include "ipm/newton/scaling.hpp"
+#include "ipm/newton/systems.hpp"
 #include "linalg/dense/inertia.hpp"
 #include "linalg/factor/factor.hpp"
 #include "linalg/refine/refine.hpp"
@@ -41,6 +42,7 @@ namespace biyos::ipm
 
 using newton::Entries;
 using newton::Entry;
+using newton::slots_of;
 
 namespace
 {
@@ -111,33 +113,6 @@ std::vector<Offset> diagonal_slots(const Entries &entries, const std::string &re
     return slots;
 }
 
-Entries product_entries(const linalg::Columns &jacobian, std::span<const Index> columns)
-{
-    Entries entries;
-    for (const Index j : columns)
-    {
-        const std::span<const Index> rows = jacobian.column(j);
-        for (std::size_t a = 0; a < rows.size(); ++a)
-        {
-            for (std::size_t b = 0; b <= a; ++b)
-            {
-                entries.push_back(newton::lower(rows[a], rows[b]));
-            }
-        }
-    }
-    return entries;
-}
-
-Entries slack_entries(std::span<const Index> members)
-{
-    Entries entries;
-    for (const Index row : members)
-    {
-        entries.push_back({.row = row, .column = row});
-    }
-    return entries;
-}
-
 linalg::Report failed()
 {
     return {.inertia = {.positive = 0, .negative = 1, .zero = 0},
@@ -178,27 +153,21 @@ linalg::Inertia Normal::do_prepare(const Form &form,
     pivots_.assign(diagonal_.size(), 0.0);
     scratch_.assign(diagonal_.size(), 0.0);
     refiner_.prepare(primal + counts.rows, scaling_);
-    analyse(form, solver, timing);
+    analyse(solver, timing);
     reduced_ = linalg::Block(pattern_.size(), 1);
     return {.positive = counts.rows, .negative = border_.width(), .zero = 0};
 }
 
-void Normal::analyse(const Form &form, linalg::LinearSolver &solver, Timing timing)
+void Normal::analyse(linalg::LinearSolver &solver, Timing timing)
 {
-    const Index rows = form.counts().rows;
-    const linalg::Columns &jacobian = constraints_.jacobian();
-    const Entries border = border_.prepare(jacobian, threshold_);
-    const Entries products = product_entries(jacobian, border_.sparse());
-    const Entries slacks = slack_entries(constraints_.members());
-    const Entries shifts = newton::diagonal_entries(rows);
-    const Index size = rows + border_.width();
-    pattern_ = newton::pattern_of(size, {products, slacks, shifts, border});
-    products_ = newton::slots_of(pattern_, products);
-    slacks_ = newton::slots_of(pattern_, slacks);
-    shifts_ = newton::slots_of(pattern_, shifts);
-    bordered_ = newton::slots_of(pattern_, border);
-    signs_.assign(to_size(rows), 1);
-    signs_.resize(to_size(size), -1);
+    newton::NormalSystem system =
+        newton::normal_system(constraints_.jacobian(), constraints_.members(), border_, threshold_);
+    products_ = slots_of(system.pattern, system.products);
+    slacks_ = slots_of(system.pattern, system.slacks);
+    shifts_ = slots_of(system.pattern, system.shifts);
+    bordered_ = slots_of(system.pattern, system.border);
+    pattern_ = std::move(system.pattern);
+    signs_ = std::move(system.signs);
     negatives_ = solver.capabilities().inertia ? border_.width() : 0;
     values_.assign(to_size(pattern_.entries()), 0.0);
     inner_ = &solver;
