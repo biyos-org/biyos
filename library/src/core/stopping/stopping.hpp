@@ -65,6 +65,7 @@ enum class Kind
 {
     Convergence = BIYOS_TESTKND_CONV,
     Limit = BIYOS_TESTKND_LIM,
+    Detection = BIYOS_TESTKND_DET,
 };
 
 enum class Verdict

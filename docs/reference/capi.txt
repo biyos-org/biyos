@@ -3331,6 +3331,7 @@ text The report lists the stopping tests of the preset the solve ran (option `st
 table Test kinds
 value BIYOS_TESTKND_CONV A convergence test. A solution is claimed only when every one holds.
 value BIYOS_TESTKND_LIM A limit test, such as the iteration limit. One that holds stops the solve, which then claims nothing unless every convergence test held as well.
+value BIYOS_TESTKND_DET A detection test, such as the infeasibility certificate. One that holds stops the solve with the termination status it proves.
 since 0.1.0
 
 table Verdicts
