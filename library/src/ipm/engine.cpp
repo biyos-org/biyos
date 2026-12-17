@@ -121,9 +121,9 @@ Engine::Engine(Form &form,
 
 Engine::~Engine() = default;
 
-Outcome Engine::run(std::span<const Real> start, Exit *confirm)
+Outcome Engine::run(std::span<const Real> start, Exit *referee)
 {
-    confirm_ = confirm;
+    referee_ = referee;
     note_exact();
     roles_.start->point(form_, start, iterate_, timing_);
     form_.evaluate(iterate_.x, values_, timing_);
@@ -209,9 +209,18 @@ bool Engine::exited()
     return exited_;
 }
 
+bool Engine::refuses()
+{
+    if (referee_ == nullptr || report_->claim == Claim::None)
+    {
+        return false;
+    }
+    return !referee_->accepts(iterate_);
+}
+
 bool Engine::concluded()
 {
-    refused_ = confirm_ != nullptr && report_->claim != Claim::None && !confirm_->accepts(iterate_);
+    refused_ = refuses();
     if (report_->status == TerminationStatus::NotSolved)
     {
         return false;
@@ -579,11 +588,11 @@ Outcome solve(Form &form,
               Stopping preset,
               const Deadline &deadline,
               Timing timing,
-              Exit *confirm)
+              Exit *referee)
 {
     const Timer timer(timing.stream, timing.tree, "ipm", "engine");
     Engine engine(form, roles_of(registry, lookup), registry, lookup, preset, deadline, timing);
-    return engine.run(start, confirm);
+    return engine.run(start, referee);
 }
 
 }

@@ -401,7 +401,7 @@ class RestorationTest : public testing::Test
     Outcome solve(Problem &problem,
                   const std::vector<Real> &start,
                   const char *restore,
-                  Exit *confirm = nullptr)
+                  Exit *referee = nullptr)
     {
         options.set_string(Option::IpmRestore, restore);
         iterations.clear();
@@ -417,7 +417,7 @@ class RestorationTest : public testing::Test
                                  Stopping::Kkt,
                                  deadline,
                                  timing,
-                                 confirm);
+                                 referee);
     }
 
     Env env;

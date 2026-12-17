@@ -14,9 +14,9 @@
 #include "model/model.hpp"
 #include "model/session/session.hpp"
 #include "model/utils/linear.hpp"
-#include "solver/nlp/confirm.hpp"
 #include "solver/nlp/point.hpp"
 #include "solver/nlp/problem.hpp"
+#include "solver/nlp/referee.hpp"
 #include "solver/nlp/refuse.hpp"
 #include "solver/result.hpp"
 
@@ -132,11 +132,11 @@ Result solve(Session &session, std::span<const Real> start)
     const Deadline deadline(lookup, env.clock(), env.interrupt());
     nlp::Problem problem = adapt(session, lookup, timing);
     ipm::Form form = ipm::Form::build(problem, lookup, timing);
-    nlp::Confirm confirm(form, problem, stopping::Policy(env.registry(), lookup, preset), timing);
+    nlp::Referee referee(form, problem, stopping::Policy(env.registry(), lookup, preset), timing);
     const ipm::Outcome outcome =
-        ipm::solve(form, start, env.registry(), lookup, preset, deadline, timing, &confirm);
-    Point point = confirm.recover(outcome.iterate);
-    const Report verified = confirm.verify(point);
+        ipm::solve(form, start, env.registry(), lookup, preset, deadline, timing, &referee);
+    Point point = referee.recover(outcome.iterate);
+    const Report verified = referee.verify(point);
     const Real objective = settle(form, problem, point, timing);
     return result_of(std::move(point), objective, verified, outcome.report);
 }

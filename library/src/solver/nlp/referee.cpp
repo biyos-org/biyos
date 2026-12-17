@@ -1,4 +1,4 @@
-#include "solver/nlp/confirm.hpp"
+#include "solver/nlp/referee.hpp"
 
 #include "core/env/status.hpp"
 #include "core/events/event.hpp"
@@ -26,7 +26,7 @@ void describe(Event &event, std::string_view test)
     event.text = "the recheck refuses the point on " + std::string(test);
 }
 
-void refused(Stream stream, const stopping::Report &report) noexcept
+void note_refusal(Stream stream, const stopping::Report &report) noexcept
 {
     const stopping::Check *failed = stopping::failure_of(report);
     const std::string_view test = failed == nullptr ? "" : failed->name;
@@ -36,7 +36,7 @@ void refused(Stream stream, const stopping::Report &report) noexcept
 
 }
 
-Confirm::Confirm(const ipm::Form &form,
+Referee::Referee(const ipm::Form &form,
                  ipm::Problem &problem,
                  stopping::Policy policy,
                  Timing timing)
@@ -44,24 +44,24 @@ Confirm::Confirm(const ipm::Form &form,
 {
 }
 
-bool Confirm::accepts(const ipm::Iterate &iterate)
+bool Referee::accepts(const ipm::Iterate &iterate)
 {
     const stopping::Report &report = verify(recover(iterate));
     if (report.claim != Claim::None)
     {
         return true;
     }
-    refused(timing_.stream, report);
+    note_refusal(timing_.stream, report);
     return false;
 }
 
-const Point &Confirm::recover(const ipm::Iterate &iterate)
+const Point &Referee::recover(const ipm::Iterate &iterate)
 {
     const Timer timer(timing_.stream, timing_.tree, kSolver, "point");
     return expansion_.point_of(iterate);
 }
 
-const stopping::Report &Confirm::verify(const Point &point)
+const stopping::Report &Referee::verify(const Point &point)
 {
     const Timer timer(timing_.stream, timing_.tree, kSolver, "verify");
     return recheck_.verify(point, policy_, timing_);
