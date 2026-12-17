@@ -305,13 +305,21 @@ bool Filter::sufficient(const Reference &now,
         const Real charge = phi_margin(theta, scale_) + cost(now, next);
         return paid(phi, now.phi, charge);
     }
-    return covered(now, next) && improved(next, phi, now.measures, now.phi, scale_);
+    return covered(now, next, alpha, pricing) && improved(next, phi, now.measures, now.phi, scale_);
 }
 
-bool Filter::covered(const Reference &now, const Measures &next) const noexcept
+bool Filter::covered(const Reference &now,
+                     const Measures &next,
+                     Real alpha,
+                     Pricing pricing) const noexcept
 {
-    return now.measures.theta <= theta_min_ || !raised(next, now.measures) ||
-           paid(objective_of(next), objective_of(now.measures), cost(now, next));
+    const Real theta = now.measures.theta;
+    if (theta <= theta_min_ || !raised(next, now.measures))
+    {
+        return true;
+    }
+    const Real charge = priced(theta, next.theta, alpha, pricing) ? cost(now, next) : 0.0;
+    return paid(objective_of(next), objective_of(now.measures), charge);
 }
 
 Real Filter::cost(const Reference &now, const Measures &next) noexcept

@@ -1002,6 +1002,16 @@ TEST_F(FilterTest, Underpaid)
     EXPECT_TRUE(priced(kFar, kBought, 1e-7));
 }
 
+TEST_F(FilterTest, FarCurved)
+{
+    filter.prepare({.iterations = 10, .unit = 1.0, .scale = kScale});
+    Scripted trial(kFar, kGentle, {kBought});
+    trial.rate = 1e-6;
+    const std::optional<Accepted> accepted = accept(trial);
+    ASSERT_TRUE(accepted);
+    EXPECT_EQ(accepted->lengths.primal, 0.5);
+}
+
 TEST_F(FilterTest, Threshold)
 {
     filter.prepare({.iterations = 10, .unit = kNarrow, .scale = kScale});
