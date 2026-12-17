@@ -49,6 +49,7 @@ Entries hessian_entries(const Pattern &hessian)
 Entries jacobian_entries(const linalg::Columns &jacobian, Index shift)
 {
     Entries entries;
+    entries.reserve(to_size(jacobian.entries()));
     for (Index j = 0; j < jacobian.width(); ++j)
     {
         for (const Index i : jacobian.column(j))
@@ -62,6 +63,7 @@ Entries jacobian_entries(const linalg::Columns &jacobian, Index shift)
 Entries member_entries(std::span<const Index> members, Index columns, Index shift)
 {
     Entries entries;
+    entries.reserve(members.size());
     for (std::size_t k = 0; k < members.size(); ++k)
     {
         entries.push_back({.row = shift + members[k], .column = columns + to_index(k)});
@@ -72,6 +74,7 @@ Entries member_entries(std::span<const Index> members, Index columns, Index shif
 Entries diagonal_entries(Index size)
 {
     Entries entries;
+    entries.reserve(to_size(size));
     for (Index k = 0; k < size; ++k)
     {
         entries.push_back({.row = k, .column = k});
