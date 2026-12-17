@@ -346,6 +346,7 @@ add_library(biyos_internal ${internal_kind}
     model/utils/renumber.cpp
     presolve/bricks.cpp
     presolve/derive.cpp
+    presolve/duals.cpp
     presolve/reduce/reduce.cpp
     presolve/rows.cpp
     solver/bricks.cpp
