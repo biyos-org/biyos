@@ -4,6 +4,7 @@
 #include "model/model.hpp"
 
 #include <algorithm>
+#include <functional>
 #include <span>
 #include <vector>
 
@@ -26,7 +27,7 @@ bool unrooted(Offset root) noexcept
 bool rows_only(const Model &model) noexcept
 {
     return model.n_cones() == 0 && model.n_complements() == 0 && model.n_indicators() == 0 &&
-           model.n_special_ordered_sets() == 0 && model.n_callbacks() == 0;
+           model.n_special_ordered_sets() == 0;
 }
 
 void clear_covered(const Model &model, std::vector<bool> &affine)
@@ -38,13 +39,6 @@ void clear_covered(const Model &model, std::vector<bool> &affine)
             affine[to_size(function)] = false;
         }
     }
-}
-
-bool affine(const Model &model)
-{
-    const Index functions = model.n_functions();
-    return model.quadratic_terms(0, functions).empty() &&
-           std::ranges::all_of(model.roots(0, functions), unrooted);
 }
 
 }
@@ -64,7 +58,7 @@ std::vector<bool> affine_functions(const Model &model)
 
 bool linear(const Model &model)
 {
-    return rows_only(model) && affine(model) &&
+    return rows_only(model) && std::ranges::all_of(affine_functions(model), std::identity{}) &&
            std::ranges::all_of(model.variables(0, model.n_variables()), continuous);
 }
 
