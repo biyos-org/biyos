@@ -223,7 +223,7 @@ class LineTest : public testing::Test
     Iterate moved(const Iterate &direction, Real alpha)
     {
         Iterate iterate = start(form, blocks);
-        move(iterate, direction, alpha, 0.0);
+        move(iterate, direction, {.primal = alpha, .rows = alpha, .bounds = 0.0});
         return iterate;
     }
 

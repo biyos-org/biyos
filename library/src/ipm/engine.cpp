@@ -432,7 +432,8 @@ bool Engine::take_step()
         return false;
     }
     const Iterate &along = accepted->along_correction ? line_.correction() : direction_;
-    move(iterate_, along, accepted->lengths.primal, accepted->lengths.dual);
+    const Lengths taken = accepted->lengths;
+    move(iterate_, along, {.primal = taken.primal, .rows = taken.primal, .bounds = taken.dual});
     moved(*accepted, line_.nonfinite() - before);
     return true;
 }
@@ -528,7 +529,7 @@ void Engine::leave()
     blocks_.apply(direction_.x, direction_.s, du_);
     response_.dual(u_, iterate_.w, du_, progress_.mu, direction_.w);
     const Lengths lengths = roles_.step->lengths(iterate_, direction_, progress_.mu, timing_);
-    move(iterate_, direction_, 0.0, lengths.dual);
+    move(iterate_, direction_, {.primal = 0.0, .rows = 0.0, .bounds = lengths.dual});
     recovery_->recover(iterate_.x, iterate_.s);
     moved({.lengths = {.primal = 1.0, .dual = lengths.dual}, .trials = 0}, 0);
 }

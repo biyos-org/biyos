@@ -733,6 +733,23 @@ TEST_F(RestorationTest, Return)
     EXPECT_EQ(to_size(gate.augments), back.size());
 }
 
+TEST_F(RestorationTest, Kept)
+{
+    options.set_string(Option::IpmGlobalize, "refused");
+    Quadratic problem = pushed();
+    solve(problem, {0.0, -5.0}, "feasibility");
+    const Events back = returned(log);
+    ASSERT_FALSE(back.empty());
+    options.set_int(Option::IterationLimit, std::stoi(field(back.front(), "iter")));
+    const Outcome left = solve(problem, {0.0, -5.0}, "feasibility");
+    ASSERT_EQ(returned(log).size(), 1U);
+    options.set_int(Option::IterationLimit, 0);
+    const Outcome entered = solve(problem, {0.0, -5.0}, "feasibility");
+    ASSERT_EQ(left.iterate.lambda.size(), 1U);
+    ASSERT_EQ(entered.iterate.lambda.size(), 1U);
+    EXPECT_DOUBLE_EQ(left.iterate.lambda[0], entered.iterate.lambda[0]);
+}
+
 TEST_F(RestorationTest, Shifted)
 {
     options.set_string(Option::IpmGlobalize, "refused");

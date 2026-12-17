@@ -18,6 +18,13 @@ struct Iterate
     std::vector<Real> w;
 };
 
-void move(Iterate &iterate, const Iterate &direction, Real primal, Real dual) noexcept;
+struct Stride
+{
+    Real primal = 0.0;
+    Real rows = 0.0;
+    Real bounds = 0.0;
+};
+
+void move(Iterate &iterate, const Iterate &direction, Stride stride) noexcept;
 
 }

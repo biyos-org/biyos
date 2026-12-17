@@ -35,9 +35,9 @@ TEST(IterateTest, Move)
     direction.s = {8.0};
     direction.lambda = {4.0};
     direction.w = {-8.0, 16.0};
-    move(iterate, direction, 0.5, 0.25);
+    move(iterate, direction, {.primal = 0.5, .rows = 0.125, .bounds = 0.25});
     EXPECT_EQ(iterate.x, (Reals{2.0, 0.0}));
     EXPECT_EQ(iterate.s, (Reals{7.0}));
-    EXPECT_EQ(iterate.lambda, (Reals{1.0}));
+    EXPECT_EQ(iterate.lambda, (Reals{-0.5}));
     EXPECT_EQ(iterate.w, (Reals{2.0, 9.0}));
 }

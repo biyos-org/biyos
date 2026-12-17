@@ -28,12 +28,12 @@ void axpy(Real length, const std::vector<Real> &step, std::vector<Real> &out) no
 
 }
 
-void move(Iterate &iterate, const Iterate &direction, Real primal, Real dual) noexcept
+void move(Iterate &iterate, const Iterate &direction, Stride stride) noexcept
 {
-    axpy(primal, direction.x, iterate.x);
-    axpy(primal, direction.s, iterate.s);
-    axpy(primal, direction.lambda, iterate.lambda);
-    axpy(dual, direction.w, iterate.w);
+    axpy(stride.primal, direction.x, iterate.x);
+    axpy(stride.primal, direction.s, iterate.s);
+    axpy(stride.rows, direction.lambda, iterate.lambda);
+    axpy(stride.bounds, direction.w, iterate.w);
 }
 
 }
