@@ -1,0 +1,349 @@
+#include "core/env/env.hpp"
+#include "core/numbers.hpp"
+#include "core/numeric/limits.hpp"
+#include "core/numeric/tolerances.hpp"
+#include "core/options/lookup.hpp"
+#include "core/options/options.hpp"
+#include "ipm/form/problem.hpp"
+#include "linalg/sparse/columns.hpp"
+#include "linalg/sparse/pattern.hpp"
+#include "lines.hpp"
+#include "model/evaluation/evaluation.hpp"
+#include "model/expressions/callbacks.hpp"
+#include "model/model.hpp"
+#include "models.hpp"
+#include "presolve/engine.hpp"
+#include "presolve/reduction.hpp"
+#include "solver/bricks.hpp"
+#include "solver/nlp/presolved.hpp"
+#include "solver/nlp/problem.hpp"
+
+#include <gtest/gtest.h>
+
+#include <array>
+#include <bit>
+#include <cstddef>
+#include <cstdint>
+#include <limits>
+#include <optional>
+#include <span>
+#include <vector>
+
+namespace
+{
+
+using biyos::Band;
+using biyos::Constraint;
+using biyos::Env;
+using biyos::Evaluation;
+using biyos::Family;
+using biyos::Index;
+using biyos::kInfinity;
+using biyos::Lookup;
+using biyos::Model;
+using biyos::ObjectiveSense;
+using biyos::Offset;
+using biyos::Option;
+using biyos::Real;
+using biyos::Request;
+using biyos::Variable;
+using biyos::presolve::Engine;
+using biyos::presolve::Pass;
+using biyos::presolve::Reduction;
+using biyos::presolve::Stage;
+using biyos::solver::nlp::Presolved;
+using biyos::solver::nlp::Problem;
+using biyos::test::add_objective;
+using biyos::test::continuous;
+using biyos::test::infeasible;
+using biyos::test::kEdge;
+using biyos::test::overflowing;
+using biyos::test::reduction_of;
+
+using Reals = std::vector<Real>;
+using Words = std::vector<std::uint64_t>;
+
+const Reals kPoint{0.7, 1.3, -0.4};
+const std::array<Index, 1> kRemoved{1};
+constexpr std::array<Index, 1> kFirst{0};
+constexpr std::array<Index, 1> kLast{2};
+constexpr Real kNaN = std::numeric_limits<Real>::quiet_NaN();
+constexpr std::array kEmpty{
+    Stage{.brick = "empty", .option = Option::PresolveEmpty, .pass = Pass::Closure}};
+
+Words bits(std::span<const Real> values)
+{
+    Words words;
+    for (const Real value : values)
+    {
+        words.push_back(std::bit_cast<std::uint64_t>(value));
+    }
+    return words;
+}
+
+Words bits(std::span<const Band> bands)
+{
+    Words words;
+    for (const Band band : bands)
+    {
+        words.push_back(std::bit_cast<std::uint64_t>(band.absolute));
+        words.push_back(std::bit_cast<std::uint64_t>(band.relative));
+    }
+    return words;
+}
+
+Model lines()
+{
+    Model model;
+    model.add_variables(
+        std::array{continuous(-5.0, 5.0), continuous(0.0, 4.0), continuous(-kInfinity, kInfinity)});
+    model.add_functions(std::array{0.0, 0.0, 0.0, 0.0},
+                        std::array<Offset, 5>{0, 2, 5, 7, 9},
+                        {{.variable = 0, .coefficient = 1.0},
+                         {.variable = 1, .coefficient = 2.0},
+                         {.variable = 0, .coefficient = 1.0},
+                         {.variable = 1, .coefficient = 1.0},
+                         {.variable = 2, .coefficient = 1.0},
+                         {.variable = 0, .coefficient = 1.0},
+                         {.variable = 2, .coefficient = -1.0},
+                         {.variable = 1, .coefficient = 2.0},
+                         {.variable = 2, .coefficient = 1.0}});
+    model.add_quadratic_terms(std::array<Index, 3>{0, 1, 2},
+                              std::array<Offset, 4>{0, 1, 2, 3},
+                              {{.row = 0, .column = 0, .coefficient = 1.0},
+                               {.row = 1, .column = 1, .coefficient = 3.0},
+                               {.row = 2, .column = 2, .coefficient = 5.0}});
+    model.add_constraints(std::array{Constraint{.function = 1, .lower = 1.0, .upper = 3.0},
+                                     Constraint{.function = 2, .lower = -1.0, .upper = 1.0},
+                                     Constraint{.function = 3, .lower = 0.0, .upper = kInfinity}});
+    add_objective(model, 0, ObjectiveSense::Minimize);
+    return model;
+}
+
+Model tightened()
+{
+    Model model = lines();
+    model.set_variables(std::array<Index, 2>{0, 2},
+                        std::array{continuous(-1.0, 2.0), continuous(-3.0, kInfinity)});
+    model.set_constraints(std::array<Index, 1>{2},
+                          std::array{Constraint{.function = 3, .lower = 0.5, .upper = 6.0}});
+    model.set_tolerances(Family::Variable, kFirst, std::array{2e-3}, std::array{3e-4});
+    model.set_tolerances(Family::Constraint, kLast, std::array{1e-3}, std::array{1e-4});
+    return model;
+}
+
+Reduction removed(const Model &model)
+{
+    Reduction reduction = reduction_of(model);
+    reduction.matrix.remove(kRemoved[0]);
+    return reduction;
+}
+
+int watch(const Request &request, std::span<Real> out, void *data)
+{
+    static_cast<Reals *>(data)->assign(request.x.begin(), request.x.end());
+    out[0] = request.x[0] * request.x[1];
+    return 0;
+}
+
+Model watched(Reals &seen)
+{
+    Model model;
+    model.add_variables(std::array{continuous(-1.0, 1.0), continuous(-1.0, 1.0)});
+    model.add_functions(std::array{0.0, 0.0},
+                        std::array<Offset, 3>{0, 0, 2},
+                        {{.variable = 0, .coefficient = 1.0}, {.variable = 1, .coefficient = 1.0}});
+    const std::array<Index, 1> covered{0};
+    const Index callback = model.add_callback(covered, &seen);
+    model.set_callback_function(callback, watch);
+    model.add_constraints(std::array{Constraint{.function = 0, .lower = -1.0, .upper = 1.0},
+                                     Constraint{.function = 1, .lower = -1.0, .upper = 1.0}});
+    return model;
+}
+
+class Recorded final : public biyos::ipm::Problem
+{
+  public:
+    explicit Recorded(biyos::ipm::Problem &inner) : inner_(inner) {}
+
+    biyos::ipm::Shape shape() const override { return inner_.shape(); }
+    biyos::ipm::Bounds variable_bounds() const override { return inner_.variable_bounds(); }
+    biyos::ipm::Bounds row_bounds() const override { return inner_.row_bounds(); }
+    biyos::ipm::MultiplierStarts multiplier_starts() const override
+    {
+        return inner_.multiplier_starts();
+    }
+    const biyos::linalg::Columns &jacobian_pattern() const override
+    {
+        return inner_.jacobian_pattern();
+    }
+    const biyos::linalg::Pattern &hessian_pattern() const override
+    {
+        return inner_.hessian_pattern();
+    }
+    Real objective(std::span<const Real> x) override { return inner_.objective(x); }
+    void gradient(std::span<const Real> x, std::span<Real> g) override { inner_.gradient(x, g); }
+    void rows(std::span<const Real> x, std::span<Real> values) override { inner_.rows(x, values); }
+    void jacobian(std::span<const Real> x, std::span<Real> values) override
+    {
+        inner_.jacobian(x, values);
+    }
+    void hessian(std::span<const Real> x,
+                 Real weight,
+                 std::span<const Real> weights,
+                 std::span<Real> values) override
+    {
+        inner_.hessian(x, weight, weights, values);
+    }
+    bool reweight(Real mu) override
+    {
+        rates.push_back(mu);
+        return true;
+    }
+
+    Reals rates;
+
+  private:
+    biyos::ipm::Problem &inner_;
+};
+
+class PresolvedTest : public testing::Test
+{
+  protected:
+    void SetUp() override { biyos::solver::add_bricks(env_.registry(), env_.pool()); }
+
+    Problem adapt(const Model &model)
+    {
+        evaluation_.emplace(model, env_.stream(), env_.pool());
+        return Problem(model, *evaluation_, lookup_);
+    }
+
+    Engine engine() const { return Engine(env_.registry(), lookup_, kEmpty); }
+
+    Env env_;
+    Lookup lookup_{env_.options()};
+    std::optional<Evaluation> evaluation_;
+};
+
+TEST_F(PresolvedTest, KeptRows)
+{
+    const Model model = lines();
+    Problem problem = adapt(model);
+    Presolved presolved(problem, removed(model), engine());
+    EXPECT_EQ(presolved.shape().rows, 2);
+    EXPECT_EQ(presolved.shape().variables, 3);
+    Reals full(3);
+    problem.rows(kPoint, full);
+    Reals kept(2);
+    presolved.rows(kPoint, kept);
+    EXPECT_EQ(bits(kept), bits(std::array{full[0], full[2]}));
+    const biyos::linalg::Columns &pattern = presolved.jacobian_pattern();
+    EXPECT_EQ(pattern.height(), 2);
+    EXPECT_EQ(std::vector(pattern.rows().begin(), pattern.rows().end()),
+              (std::vector<Index>{0, 0, 1, 0, 1}));
+    Reals entries(static_cast<std::size_t>(pattern.entries()));
+    presolved.jacobian(kPoint, entries);
+    Reals all(7);
+    problem.jacobian(kPoint, all);
+    EXPECT_EQ(bits(entries), bits(std::array{all[0], all[2], all[3], all[4], all[6]}));
+}
+
+TEST_F(PresolvedTest, DerivedBounds)
+{
+    const Model model = lines();
+    Problem problem = adapt(model);
+    Presolved presolved(problem, removed(tightened()), engine());
+    const biyos::ipm::Bounds variables = presolved.variable_bounds();
+    EXPECT_EQ(bits(variables.lower), bits(std::array{-1.0, 0.0, -3.0}));
+    EXPECT_EQ(bits(variables.upper), bits(std::array{2.0, 4.0, kInfinity}));
+    const biyos::ipm::Bounds rows = presolved.row_bounds();
+    EXPECT_EQ(bits(rows.lower), bits(std::array{1.0, 0.5}));
+    EXPECT_EQ(bits(rows.upper), bits(std::array{3.0, 6.0}));
+    EXPECT_EQ(bits(variables.own), bits(std::array{2e-3, 3e-4, kNaN, kNaN, kNaN, kNaN}));
+    EXPECT_EQ(bits(rows.own), bits(std::array{kNaN, kNaN, 1e-3, 1e-4}));
+}
+
+TEST_F(PresolvedTest, HessianWeights)
+{
+    const Model model = lines();
+    Problem problem = adapt(model);
+    Presolved presolved(problem, removed(model), engine());
+    const biyos::linalg::Pattern &pattern = presolved.hessian_pattern();
+    Reals expected(static_cast<std::size_t>(pattern.entries()));
+    problem.hessian(kPoint, 0.5, std::array{2.0, 0.0, -3.0}, expected);
+    Reals values(expected.size(), 7.0);
+    presolved.hessian(kPoint, 0.5, std::array{2.0, -3.0}, values);
+    EXPECT_EQ(bits(values), bits(expected));
+}
+
+TEST_F(PresolvedTest, ForwardedStarts)
+{
+    Model model = lines();
+    model.set_multiplier_starts(Family::Constraint,
+                                std::array<Index, 3>{0, 1, 2},
+                                std::array{0.25, 2.0, -1.5});
+    model.set_multiplier_starts(Family::Variable,
+                                std::array<Index, 3>{0, 1, 2},
+                                std::array{0.5, -0.5, 1.0});
+    Problem problem = adapt(model);
+    Reduction reduction = removed(model);
+    reduction.steps.push_back({.slot = 0, .row = kRemoved[0]});
+    Presolved presolved(problem, reduction, engine());
+    const biyos::ipm::MultiplierStarts starts = presolved.multiplier_starts();
+    EXPECT_EQ(bits(starts.rows), bits(std::array{0.25, -1.5}));
+    EXPECT_EQ(bits(starts.variables), bits(std::array{0.5 + 2.0, -0.5, 1.0 - 2.0}));
+}
+
+TEST_F(PresolvedTest, Trial)
+{
+    const Model model = overflowing();
+    Problem problem = adapt(model);
+    Presolved presolved(problem, reduction_of(model), engine());
+    EXPECT_EQ(presolved.trial(std::array{2.0 * kEdge}, {}), kInfinity);
+}
+
+TEST_F(PresolvedTest, Reweight)
+{
+    const Model model = lines();
+    Problem problem = adapt(model);
+    Recorded recorded(problem);
+    Presolved presolved(recorded, removed(model), engine());
+    EXPECT_TRUE(presolved.reweight(0.125));
+    EXPECT_EQ(recorded.rates, Reals{0.125});
+}
+
+TEST_F(PresolvedTest, Linear)
+{
+    const Model curved = lines();
+    Problem nonlinear = adapt(curved);
+    EXPECT_FALSE(Presolved(nonlinear, removed(curved), engine()).linear());
+    const Model flat = infeasible();
+    Problem linear = adapt(flat);
+    EXPECT_TRUE(Presolved(linear, reduction_of(flat), engine()).linear());
+}
+
+TEST_F(PresolvedTest, FullPoints)
+{
+    Reals seen;
+    const Model model = watched(seen);
+    Problem problem = adapt(model);
+    Presolved presolved(problem, removed(model), engine());
+    const Reals x{0.25, -0.75};
+    Reals values(1);
+    presolved.rows(x, values);
+    EXPECT_EQ(bits(seen), bits(x));
+    EXPECT_EQ(bits(values), bits(std::array{0.25 * -0.75}));
+}
+
+TEST_F(PresolvedTest, Scatter)
+{
+    const Model model = lines();
+    Problem problem = adapt(model);
+    Presolved presolved(problem, removed(model), engine());
+    Reals rows(3, 9.0);
+    presolved.scatter(std::array{4.0, -2.0}, rows);
+    EXPECT_EQ(bits(rows), bits(std::array{4.0, 0.0, -2.0}));
+    EXPECT_EQ(presolved.original().rows, 3);
+}
+
+}

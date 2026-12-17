@@ -358,6 +358,7 @@ add_library(biyos_internal ${internal_kind}
     solver/bricks.cpp
     solver/nlp/lagrangian.cpp
     solver/nlp/point.cpp
+    solver/nlp/presolved.cpp
     solver/nlp/problem.cpp
     solver/nlp/referee.cpp
     solver/nlp/refuse.cpp
