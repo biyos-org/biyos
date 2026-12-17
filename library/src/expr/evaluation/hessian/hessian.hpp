@@ -10,6 +10,7 @@
 #include "expr/evaluation/hessian/pattern.hpp"
 #include "expr/evaluation/hessian/pushing/lists.hpp"
 #include "expr/evaluation/hessian/sweep.hpp"
+#include "expr/evaluation/hessian/work.hpp"
 #include "expr/graph/graph.hpp"
 #include "expr/tape/tape.hpp"
 
@@ -19,8 +20,6 @@
 
 namespace biyos
 {
-
-constexpr std::size_t kLanes = 16;
 
 class Hessian
 {

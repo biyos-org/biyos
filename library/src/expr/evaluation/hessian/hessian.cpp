@@ -18,6 +18,7 @@
 #include "expr/evaluation/hessian/pushing/lists.hpp"
 #include "expr/evaluation/hessian/pushing/push.hpp"
 #include "expr/evaluation/hessian/sweep.hpp"
+#include "expr/evaluation/hessian/work.hpp"
 #include "expr/graph/graph.hpp"
 #include "expr/sparsity/reach.hpp"
 #include "expr/tape/frame.hpp"
@@ -200,11 +201,6 @@ Blocks blocks_of(const Pattern &pattern, std::span<const Shape> shapes)
         }
     }
     return blocks;
-}
-
-Offset sweeps_of(std::size_t directions) noexcept
-{
-    return to_offset((directions + kLanes - 1) / kLanes);
 }
 
 bool cheap(std::span<const Entry> entries, std::size_t size, Offset length)
