@@ -100,14 +100,14 @@ class System
 
 std::vector<Offset> diagonal_slots(const Entries &entries, const std::string &reason)
 {
+    if (!newton::all_diagonal(entries))
+    {
+        refuse_normal(reason);
+    }
     std::vector<Offset> slots;
     slots.reserve(entries.size());
     for (const Entry &entry : entries)
     {
-        if (entry.row != entry.column)
-        {
-            refuse_normal(reason);
-        }
         slots.push_back(entry.column);
     }
     return slots;

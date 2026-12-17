@@ -17,6 +17,16 @@ namespace biyos::ipm::newton
 
 using linalg::Pattern;
 
+namespace
+{
+
+bool on_diagonal(const Entry &entry) noexcept
+{
+    return entry.row == entry.column;
+}
+
+}
+
 Entry lower(Index i, Index j) noexcept
 {
     return {.row = (std::max)(i, j), .column = (std::min)(i, j)};
@@ -66,6 +76,11 @@ Entries diagonal_entries(Index size)
         entries.push_back({.row = k, .column = k});
     }
     return entries;
+}
+
+bool all_diagonal(const Entries &entries) noexcept
+{
+    return std::ranges::all_of(entries, on_diagonal);
 }
 
 Pattern pattern_of(Index size, std::initializer_list<std::reference_wrapper<const Entries>> groups)
