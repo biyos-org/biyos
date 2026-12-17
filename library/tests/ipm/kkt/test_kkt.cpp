@@ -18,6 +18,7 @@
 #include "linalg/factor/factor.hpp"
 #include "linalg/refine/refine.hpp"
 #include "linalg/sparse/pattern.hpp"
+#include "linalg/vector/norm.hpp"
 #include "pair.hpp"
 #include "problems.hpp"
 #include "quadratic.hpp"
@@ -65,6 +66,7 @@ using biyos::ipm::Residuals;
 using biyos::ipm::select;
 using biyos::ipm::Selection;
 using biyos::ipm::Values;
+using biyos::linalg::infinity_norm;
 using biyos::linalg::LinearSolver;
 using biyos::linalg::Pattern;
 using biyos::linalg::Refinement;
@@ -92,6 +94,7 @@ constexpr Real kTarget = 1e-10;
 constexpr Real kNan = std::numeric_limits<Real>::quiet_NaN();
 constexpr Delta kDelta{.w = Fixed::kDelta, .c = Fixed::kDelta};
 constexpr Delta kShift{.w = 1e-4, .c = 1e-9};
+constexpr std::array<Real, 3> kShrinking{1e-4, 1e-7, 1e-10};
 
 Quadratic convex()
 {
@@ -179,6 +182,19 @@ void expect_shifted(const Scene &scene, Delta shift)
     equations.expect_small();
 }
 
+void expect_filtered(const Scene &scene, Real shift)
+{
+    const Iterate &step = scene.direction;
+    const Real dual = scene.residuals.dual.x[0] + scene.hessian[0] * step.x[0];
+    Real kept = 0.0;
+    for (std::size_t i = 0; i < step.lambda.size(); ++i)
+    {
+        kept += scene.values.jacobian[i] * step.lambda[i];
+    }
+    EXPECT_NEAR(kept, dual, shift * std::abs(dual)) << "shift " << shift;
+    EXPECT_LE(infinity_norm(step.lambda), std::abs(dual)) << "shift " << shift;
+}
+
 class KktTest : public testing::TestWithParam<std::string>
 {
   protected:
@@ -229,6 +245,13 @@ class KktTest : public testing::TestWithParam<std::string>
         system.assemble(scene.iterate, scene.values, scene.hessian, kShift, kept, timing);
         system.factor(timing);
         return system.solve(scene.residuals, kMu, scene.direction, timing);
+    }
+
+    void factored(Scene &scene, Delta shift, Delta kept)
+    {
+        kkt.prepare(scene.form, scene.blocks, *solver, timing);
+        kkt.assemble(scene.iterate, scene.values, scene.hessian, shift, kept, timing);
+        kkt.factor(timing);
     }
 
     void expect_newton() const;
@@ -432,6 +455,44 @@ TEST_P(KktTest, Kept)
     EXPECT_EQ(refinement.outcome, Refinement::Outcome::Converged);
     EXPECT_LE(refinement.backward.worst(), kTarget);
     expect_shifted(scene, kShift);
+}
+
+TEST_P(KktTest, Dependent)
+{
+    Scene scene(lookup, timing);
+    kkt.project(true);
+    for (const Real shift : kShrinking)
+    {
+        factored(scene, {.c = shift}, {});
+        kkt.solve(scene.residuals, kMu, scene.direction, timing);
+        expect_filtered(scene, shift);
+    }
+}
+
+TEST_P(KktTest, Unfiltered)
+{
+    Scene scene(lookup, timing);
+    for (const Real shift : kShrinking)
+    {
+        factored(scene, {.c = shift}, {});
+        kkt.project(false);
+        kkt.solve(scene.residuals, kMu, scene.direction, timing);
+        kkt.project(true);
+        kkt.refine(scene.residuals, kMu, scene.direction, timing);
+        expect_filtered(scene, shift);
+    }
+}
+
+TEST_P(KktTest, Retained)
+{
+    Scene scene(lookup, timing);
+    kkt.project(true);
+    for (const Real shift : kShrinking)
+    {
+        factored(scene, {.c = shift}, {.c = shift});
+        kkt.solve(scene.residuals, kMu, scene.direction, timing);
+        expect_filtered(scene, shift);
+    }
 }
 
 TEST_P(KktTest, Factored)

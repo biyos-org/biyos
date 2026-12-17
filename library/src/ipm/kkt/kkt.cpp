@@ -60,6 +60,7 @@ Newton Kkt::solve(const Residuals &residuals, Real mu, Iterate &direction, Timin
     const Timer timer(timing.stream, timing.tree, "ipm", "solve");
     require(Stage::Factored, "solve", "factor");
     newton_.refinement = do_solve(residuals, mu, *solver_, direction, timing);
+    projected(direction, timing);
     return newton_;
 }
 
@@ -68,6 +69,7 @@ Newton Kkt::refine(const Residuals &residuals, Real mu, Iterate &direction, Timi
     const Timer timer(timing.stream, timing.tree, "ipm", "refine");
     require(Stage::Factored, "refine", "factor");
     newton_.refinement = do_refine(residuals, mu, *solver_, direction, timing);
+    projected(direction, timing);
     return newton_;
 }
 
@@ -80,6 +82,19 @@ void Kkt::require(Stage stage, std::string_view call, std::string_view after) co
                     "kkt",
                     std::string(call) + " before " + std::string(after));
     }
+}
+
+void Kkt::projected(Iterate &direction, Timing timing)
+{
+    if (projects_ && newton_.delta.c > 0.0 && newton_.refinement)
+    {
+        do_project(*solver_, direction, timing);
+    }
+}
+
+void Kkt::project(bool multipliers) noexcept
+{
+    projects_ = multipliers;
 }
 
 linalg::Inertia Kkt::expected() const noexcept
@@ -98,5 +113,7 @@ const linalg::Report &Kkt::do_factor(linalg::LinearSolver &solver,
 {
     return solver.factor(matrix, timing);
 }
+
+void Kkt::do_project(linalg::LinearSolver &, Iterate &, Timing) {}
 
 }

@@ -12,6 +12,7 @@
 #include "linalg/dense/inertia.hpp"
 #include "linalg/factor/factor.hpp"
 #include "linalg/refine/refine.hpp"
+#include "linalg/sparse/block.hpp"
 #include "linalg/sparse/pattern.hpp"
 
 #include <cstdint>
@@ -57,6 +58,7 @@ class Augmented final : public Kkt
                                                 linalg::LinearSolver &solver,
                                                 Iterate &direction,
                                                 Timing timing) override;
+    void do_project(linalg::LinearSolver &solver, Iterate &direction, Timing timing) override;
 
     void shift(std::span<Real> matrix, Delta delta) const;
 
@@ -68,6 +70,8 @@ class Augmented final : public Kkt
     std::vector<std::int8_t> signs_;
     std::vector<Real> values_;
     std::vector<Real> factored_;
+    std::vector<Real> lifted_;
+    linalg::Block projection_{0, 1};
 };
 
 }

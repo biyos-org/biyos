@@ -51,6 +51,7 @@ class Kkt : public Brick
     const linalg::Report &factor(Timing timing);
     Newton solve(const Residuals &residuals, Real mu, Iterate &direction, Timing timing);
     Newton refine(const Residuals &residuals, Real mu, Iterate &direction, Timing timing);
+    void project(bool multipliers) noexcept;
     linalg::Inertia expected() const noexcept;
     virtual bool definite() const noexcept;
 
@@ -63,6 +64,7 @@ class Kkt : public Brick
     };
 
     void require(Stage stage, std::string_view call, std::string_view after) const;
+    void projected(Iterate &direction, Timing timing);
 
     virtual linalg::Inertia do_prepare(const Form &form,
                                        const Blocks &blocks,
@@ -86,12 +88,14 @@ class Kkt : public Brick
                                                         linalg::LinearSolver &solver,
                                                         Iterate &direction,
                                                         Timing timing) = 0;
+    virtual void do_project(linalg::LinearSolver &solver, Iterate &direction, Timing timing);
 
     linalg::LinearSolver *solver_ = nullptr;
     std::span<const Real> matrix_{};
     Stage stage_ = Stage::Prepared;
     linalg::Inertia expected_{};
     Newton newton_{};
+    bool projects_ = false;
 };
 
 }

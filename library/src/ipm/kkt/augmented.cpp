@@ -16,6 +16,7 @@
 #include "linalg/residual/inverse.hpp"
 #include "linalg/residual/operator.hpp"
 #include "linalg/residual/symmetric.hpp"
+#include "linalg/sparse/block.hpp"
 #include "linalg/sparse/pattern.hpp"
 
 #include <algorithm>
@@ -79,6 +80,8 @@ linalg::Inertia Augmented::do_prepare(const Form &form,
     signs_ = signs_of(counts_);
     values_.assign(to_size(pattern_.entries()), 0.0);
     factored_.assign(values_.size(), 0.0);
+    projection_ = linalg::Block(size, 1);
+    lifted_.assign(to_size(size), 0.0);
     refiner_.prepare(size, scaling_);
     solver.analyse(pattern_, {.signs = signs_}, timing);
     return {.positive = primal, .negative = counts_.rows, .zero = 0};
@@ -140,6 +143,17 @@ std::optional<linalg::Refinement> Augmented::do_refine(const Residuals &residual
     const Symmetric matrix(pattern_, values_);
     const linalg::Inverse inverse(solver);
     return refiner_.refine(residuals, mu, linalg::Operator(matrix), inverse, direction, timing);
+}
+
+void Augmented::do_project(linalg::LinearSolver &solver, Iterate &direction, Timing timing)
+{
+    const std::size_t primal = to_size(counts_.variables + counts_.slacks);
+    const std::span<Real> solution = projection_.column(0);
+    std::ranges::copy(direction.lambda, std::span(lifted_).subspan(primal).begin());
+    Symmetric(pattern_, values_).apply(lifted_, solution);
+    std::ranges::fill(solution.subspan(primal), 0.0);
+    linalg::Inverse(solver).solve(projection_, timing);
+    std::ranges::copy(solution.subspan(primal), direction.lambda.begin());
 }
 
 }
