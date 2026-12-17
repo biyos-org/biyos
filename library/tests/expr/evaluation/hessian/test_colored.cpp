@@ -57,7 +57,7 @@ constexpr Index kLong = 100000;
 constexpr std::array kSizes{15, 16, 17, 18, 24, 33, 64, 200};
 constexpr Index kGuarded = 1000;
 constexpr Index kNarrow = 24;
-constexpr Index kClique = 6;
+constexpr Index kClique = 7;
 constexpr Offset kSplit = 10;
 constexpr Index kSmall = 3;
 constexpr std::uint64_t kPoints = 4;

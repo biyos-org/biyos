@@ -301,12 +301,24 @@ std::uint64_t Compiler::points(Offset node, Block &block)
     return places_[pwl];
 }
 
+Offset reads_of(const Instruction &instruction) noexcept
+{
+    if (form_of(instruction.op) != Form::Listed)
+    {
+        return 1;
+    }
+    return Offset{instruction.second} - Offset{instruction.first};
+}
+
 Offset length_of(const Block &block, std::size_t output) noexcept
 {
     Offset length = 0;
     for (const Run run : slice(std::span(block.runs), block.starts, output))
     {
-        length += run.end - run.begin;
+        for (std::uint32_t k = run.begin; k < run.end; ++k)
+        {
+            length += reads_of(block.instructions[k]);
+        }
     }
     return length;
 }

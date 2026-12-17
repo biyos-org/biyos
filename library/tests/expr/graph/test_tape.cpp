@@ -639,6 +639,31 @@ TEST(TapeTest, Runs)
     EXPECT_EQ(spans(deep, 0), (Spans{{0, 65}}));
 }
 
+TEST(TapeTest, Length)
+{
+    Graph graph;
+    std::vector<Offset> leaves;
+    for (Index k = 0; k < 5; ++k)
+    {
+        leaves.push_back(graph.add_variable(k));
+    }
+    const Offset total = graph.add_sum(0.0, leaves, std::vector(leaves.size(), 1.0));
+    const Offset rise = unary(graph, Operator::Exp, total);
+    EXPECT_EQ(Tape(graph, std::span(&rise, 1)).length(0), 11);
+
+    const std::array pair{leaves[0], leaves[1]};
+    const Offset shared =
+        unary(graph, Operator::Exp, graph.add_sum(0.0, pair, std::array{1.0, 1.0}));
+    const std::array roots{
+        unary(graph, Operator::Sin, shared),
+        unary(graph, Operator::Cos, shared),
+    };
+    const Tape joined(graph, roots, 5);
+    ASSERT_EQ(joined.prepass(), 1);
+    EXPECT_EQ(joined.length(0), 6);
+    EXPECT_EQ(joined.length(1), 6);
+}
+
 TEST(TapeTest, Cones)
 {
     constexpr std::array shapes{running, exponentials, fan, pinched, stepped, shared, alternate};

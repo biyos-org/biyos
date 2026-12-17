@@ -82,8 +82,8 @@ constexpr std::array kSizes{3, 17, 33, 64, 200};
 constexpr std::uint64_t kSeeds = 4;
 constexpr Index kSubset = 64;
 constexpr Index kMany = 200;
-constexpr Index kTie = 17;
-constexpr Index kHead = 6;
+constexpr Index kTie = 29;
+constexpr Index kHead = 19;
 constexpr Real kBound = 1e-6;
 constexpr std::array kOperators{0.7, 1.3, 0.4, 0.3};
 constexpr std::array kWeights{1.0, -2.5, 0.0};
@@ -359,10 +359,10 @@ TEST(PushingTest, Event)
     TimingTree tree;
     const Hessian hessian(graph, roots, {}, {env.stream(), tree});
     const std::vector<std::string> wanted{
-        "element=0 method=coloring pushes=802 sweeps=1 length=403 ",
-        "element=1 method=pushing pushes=2281 sweeps=13 length=405 ",
-        "element=2 method=coloring pushes=39 sweeps=1 length=39 ",
-        "element=3 method=dense pushes=20101 sweeps=13 length=202 ",
+        "element=0 method=coloring pushes=802 sweeps=1 length=603 ",
+        "element=1 method=pushing pushes=2281 sweeps=13 length=668 ",
+        "element=2 method=dense pushes=220 sweeps=2 length=110 ",
+        "element=3 method=dense pushes=20101 sweeps=13 length=401 ",
     };
     EXPECT_EQ(lines, wanted);
 }
