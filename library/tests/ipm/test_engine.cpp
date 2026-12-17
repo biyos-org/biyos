@@ -950,7 +950,7 @@ class EngineTest : public testing::Test
         return [&events](const Event &event) { events.push_back(event); };
     }
 
-    Outcome solve(Problem &problem, const Reals &start, biyos::ipm::Exit *confirm = nullptr)
+    Outcome solve(Problem &problem, const Reals &start, biyos::ipm::Exit *referee = nullptr)
     {
         Form form = Form::build(problem, lookup, timing);
         const Deadline deadline(lookup, env.clock(), env.interrupt());
@@ -961,7 +961,7 @@ class EngineTest : public testing::Test
                                  Stopping::Kkt,
                                  deadline,
                                  timing,
-                                 confirm);
+                                 referee);
     }
 
     Reals selected(Problem &problem, const Outcome &outcome)
@@ -1032,10 +1032,10 @@ TEST_F(EngineTest, Confirmed)
 {
     options.set_string(Option::IpmStart, "lsq");
     Quadratic problem = equality();
-    Counting confirm(2);
-    const Outcome outcome = solve(problem, {1.0, 1.0}, &confirm);
+    Counting referee(2);
+    const Outcome outcome = solve(problem, {1.0, 1.0}, &referee);
     expect_local(outcome);
-    EXPECT_EQ(confirm.runs, 2);
+    EXPECT_EQ(referee.runs, 2);
     EXPECT_EQ(outcome.iterations, 1);
 }
 
@@ -1106,10 +1106,10 @@ TEST_F(EngineTest, Unconverged)
 {
     options.set_int(Option::IterationLimit, 2);
     Quadratic problem = boxed();
-    Counting confirm(1);
-    const Outcome outcome = solve(problem, {0.5, 0.5}, &confirm);
+    Counting referee(1);
+    const Outcome outcome = solve(problem, {0.5, 0.5}, &referee);
     EXPECT_EQ(outcome.report.status, TerminationStatus::IterationLimit);
-    EXPECT_EQ(confirm.runs, 0);
+    EXPECT_EQ(referee.runs, 0);
 }
 
 TEST_F(EngineTest, Interrupt)

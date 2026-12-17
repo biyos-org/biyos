@@ -12,9 +12,9 @@
 #include "model/model.hpp"
 #include "models.hpp"
 #include "solver/bricks.hpp"
-#include "solver/nlp/confirm.hpp"
 #include "solver/nlp/point.hpp"
 #include "solver/nlp/problem.hpp"
+#include "solver/nlp/referee.hpp"
 #include "solver/nlp/verify.hpp"
 
 #include <gtest/gtest.h>
@@ -37,7 +37,7 @@ using biyos::Timing;
 using biyos::TimingTree;
 using biyos::test::allocations;
 
-std::size_t confirmed_allocations(int limit)
+std::size_t refereed_allocations(int limit)
 {
     Env env;
     biyos::solver::add_bricks(env.registry(), env.pool());
@@ -56,7 +56,7 @@ std::size_t confirmed_allocations(int limit)
     biyos::ipm::Form form = biyos::ipm::Form::build(problem, lookup, timing);
     const biyos::Deadline deadline(lookup, env.clock(), env.interrupt());
     biyos::stopping::Policy policy(env.registry(), strict, Stopping::Kkt);
-    biyos::solver::nlp::Confirm confirm(form, problem, std::move(policy), timing);
+    biyos::solver::nlp::Referee referee(form, problem, std::move(policy), timing);
     const std::vector<Real> start(4, 0.0);
     const std::size_t before = allocations();
     const biyos::ipm::Outcome outcome = biyos::ipm::solve(form,
@@ -66,7 +66,7 @@ std::size_t confirmed_allocations(int limit)
                                                           Stopping::Kkt,
                                                           deadline,
                                                           timing,
-                                                          &confirm);
+                                                          &referee);
     const std::size_t after = allocations();
     EXPECT_EQ(outcome.iterations, Index{limit});
     return after - before;
@@ -104,7 +104,7 @@ TEST(AllocationTest, Recheck)
     EXPECT_EQ(allocations(), first);
 }
 
-TEST(AllocationTest, Confirm)
+TEST(AllocationTest, Referee)
 {
-    EXPECT_EQ(confirmed_allocations(20), confirmed_allocations(30));
+    EXPECT_EQ(refereed_allocations(20), refereed_allocations(30));
 }

@@ -13,10 +13,10 @@
 namespace biyos::solver::nlp
 {
 
-class Confirm final : public ipm::Exit
+class Referee final : public ipm::Exit
 {
   public:
-    Confirm(const ipm::Form &form, ipm::Problem &problem, stopping::Policy policy, Timing timing);
+    Referee(const ipm::Form &form, ipm::Problem &problem, stopping::Policy policy, Timing timing);
 
     bool accepts(const ipm::Iterate &iterate) override;
     const Point &recover(const ipm::Iterate &iterate);

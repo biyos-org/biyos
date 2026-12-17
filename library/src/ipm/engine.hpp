@@ -93,7 +93,7 @@ class Engine
     Engine &operator=(const Engine &) = delete;
     ~Engine();
 
-    Outcome run(std::span<const Real> start, Exit *confirm);
+    Outcome run(std::span<const Real> start, Exit *referee);
     Resumed resume(const Iterate &from, Real mu, Index first, Exit &exit);
     const Iterate &iterate() const noexcept;
 
@@ -164,7 +164,7 @@ class Engine
     const stopping::Report *report_ = nullptr;
     Progress progress_;
     Exit *exit_ = nullptr;
-    Exit *confirm_ = nullptr;
+    Exit *referee_ = nullptr;
     Index iteration_ = 0;
     Index limit_ = 0;
     bool exited_ = false;
@@ -183,6 +183,6 @@ Outcome solve(Form &form,
               Stopping preset,
               const Deadline &deadline,
               Timing timing,
-              Exit *confirm);
+              Exit *referee);
 
 }
