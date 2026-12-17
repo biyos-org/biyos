@@ -117,25 +117,25 @@ bool is_empty(std::span<const Interval> box)
     return std::ranges::any_of(box, [](Interval interval) { return interval.is_empty(); });
 }
 
-Values point_of(std::span<const Interval> box, Engine &engine)
+void draw(std::span<const Interval> box, Engine &engine, Values &point)
 {
-    Values point(box.size());
     for (std::size_t k = 0; k < box.size(); ++k)
     {
         point[k] = coordinate(box[k], engine);
     }
-    return point;
 }
 
-Values between(std::span<const Interval> box, const Values &x, const Values &y, Real theta)
+void interpolate(std::span<const Interval> box,
+                 const Values &x,
+                 const Values &y,
+                 Real theta,
+                 Values &z)
 {
-    Values point(box.size());
     for (std::size_t k = 0; k < box.size(); ++k)
     {
         const Real inside = std::lerp(y[k], x[k], theta);
-        point[k] = std::clamp(inside, finite_lower(box[k]), finite_upper(box[k]));
+        z[k] = std::clamp(inside, finite_lower(box[k]), finite_upper(box[k]));
     }
-    return point;
 }
 
 bool unreal_below(const Terms &terms, const Values &values)
@@ -350,12 +350,15 @@ void biyos::test::expect_chords(const Claims &claims, Engine &engine)
     }
     const Evaluator evaluator(claims.graph);
     std::array runs{evaluator.run(), evaluator.run(), evaluator.run()};
+    Values x(claims.box.size());
+    Values y(claims.box.size());
+    Values z(claims.box.size());
     for (int round = 0; round < kChords; ++round)
     {
-        const Values x = point_of(claims.box, engine);
-        const Values y = point_of(claims.box, engine);
+        draw(claims.box, engine, x);
+        draw(claims.box, engine, y);
         const Real theta = pick(engine, 2) == 0 ? 0.5 : unit(engine);
-        const Values z = between(claims.box, x, y, theta);
+        interpolate(claims.box, x, y, theta, z);
         const Real weight = weight_of(x, y, z, theta);
         evaluator.evaluate(x, runs[0]);
         evaluator.evaluate(y, runs[1]);
@@ -378,9 +381,12 @@ void biyos::test::expect_monotonicities(const Monotonicities &claims, Engine &en
     const std::span<const Offset> children = graph.children(root);
     const Evaluator evaluator(graph);
     std::array runs{evaluator.run(), evaluator.run()};
+    Values base(claims.box.size());
+    Values low(claims.box.size());
+    Values high(claims.box.size());
     for (int round = 0; round < kPairs; ++round)
     {
-        const Values base = point_of(claims.box, engine);
+        draw(claims.box, engine, base);
         for (std::size_t k = 0; k < claims.monotonicities.size(); ++k)
         {
             if (graph.op(children[k]) != Operator::Variable)
@@ -391,8 +397,8 @@ void biyos::test::expect_monotonicities(const Monotonicities &claims, Engine &en
             const auto variable = static_cast<std::size_t>(graph.variable(children[k]));
             const Real first = coordinate(claims.box[variable], engine);
             const Real second = coordinate(claims.box[variable], engine);
-            Values low = base;
-            Values high = base;
+            low = base;
+            high = base;
             low[variable] = (std::min)(first, second);
             high[variable] = (std::max)(first, second);
             evaluator.evaluate(low, runs[0]);
