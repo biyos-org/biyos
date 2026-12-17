@@ -37,6 +37,8 @@ using biyos::Real;
 using biyos::solver::nlp::multiplier_starts_of;
 using biyos::solver::nlp::Problem;
 using biyos::solver::nlp::starts_of;
+using biyos::test::add_objective;
+using biyos::test::continuous;
 using biyos::test::failure;
 using biyos::test::infeasible;
 using biyos::test::kEdge;
@@ -152,6 +154,21 @@ Model shared()
     return model;
 }
 
+Model bilinear()
+{
+    Model model;
+    model.add_variables(std::array{continuous(-kInfinity, kInfinity),
+                                   continuous(-kInfinity, kInfinity),
+                                   continuous(-kInfinity, kInfinity)});
+    model.add_functions(std::array{0.0}, std::array<Offset, 2>{0, 0}, {});
+    model.add_quadratic_terms(
+        std::array<Index, 1>{0},
+        std::array<Offset, 2>{0, 2},
+        {{.row = 0, .column = 1, .coefficient = 1.0}, {.row = 1, .column = 2, .coefficient = 2.0}});
+    add_objective(model, 0, ObjectiveSense::Minimize);
+    return model;
+}
+
 class ProblemTest : public ::testing::Test
 {
   protected:
@@ -237,6 +254,18 @@ TEST_F(ProblemTest, Linear)
     EXPECT_FALSE(adapt(curved).linear());
     const Model flat = infeasible();
     EXPECT_TRUE(adapt(flat).linear());
+}
+
+TEST_F(ProblemTest, Bilinear)
+{
+    const Model model = bilinear();
+    Problem problem = adapt(model);
+    const biyos::linalg::Pattern &hessian = problem.hessian_pattern();
+    EXPECT_EQ(std::vector<Offset>(hessian.starts().begin(), hessian.starts().end()),
+              (std::vector<Offset>{0, 2, 4, 5}));
+    EXPECT_EQ(std::vector<Index>(hessian.rows().begin(), hessian.rows().end()),
+              (std::vector<Index>{0, 1, 1, 2, 2}));
+    expect_hessian(problem, {0.7, 1.3, -0.4}, 0.5, {});
 }
 
 TEST_F(ProblemTest, Values)

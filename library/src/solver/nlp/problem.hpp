@@ -29,6 +29,12 @@ template <typename P> struct Mapped
     std::vector<Offset> positions;
 };
 
+struct Padded
+{
+    linalg::Pattern pattern;
+    std::vector<Offset> added;
+};
+
 struct Multipliers
 {
     std::vector<Real> rows;
@@ -84,11 +90,10 @@ class Problem final : public ipm::Problem
     Records rows_;
     Multipliers multipliers_;
     Mapped<linalg::Columns> jacobian_;
-    Mapped<linalg::Pattern> hessian_;
+    Padded hessian_;
     Cache values_;
     Cache derivatives_;
     std::vector<Real> weights_;
-    std::vector<Real> second_;
 };
 
 }
