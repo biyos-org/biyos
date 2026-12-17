@@ -202,6 +202,14 @@ TEST_F(EngineTest, Timed)
     EXPECT_GT(batches(tree_, "empty"), 0);
 }
 
+TEST_F(EngineTest, OneBatchEach)
+{
+    Engine engine = made();
+    reduced(engine, fixed_row(3.0));
+    EXPECT_EQ(batches(tree_, "fixed"), 1);
+    EXPECT_EQ(batches(tree_, "empty"), 1);
+}
+
 TEST_F(EngineTest, Conflict)
 {
     Engine engine = made();

@@ -93,12 +93,15 @@ void take(Pending &pending, Queue &batch) noexcept
     std::ranges::sort(batch.columns);
 }
 
-void spread(const Queue &changes, std::span<Pending> pending)
+void spread(const Queue &changes, std::span<Pending> pending, std::size_t fired)
 {
-    for (Pending &waiting : pending)
+    for (std::size_t k = 0; k < pending.size(); ++k)
     {
-        enqueue(waiting.queue.rows, waiting.rows, changes.rows);
-        enqueue(waiting.queue.columns, waiting.columns, changes.columns);
+        if (k != fired)
+        {
+            enqueue(pending[k].queue.rows, pending[k].rows, changes.rows);
+            enqueue(pending[k].queue.columns, pending[k].columns, changes.columns);
+        }
     }
 }
 
@@ -214,7 +217,7 @@ void Engine::settle(Reduction &reduction, Timing timing)
             {
                 return;
             }
-            spread(changes, pending);
+            spread(changes, pending, k);
             moved = true;
         }
     }
