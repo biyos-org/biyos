@@ -25,6 +25,12 @@ struct Delta
     Real c = 0.0;
 };
 
+struct Accuracy
+{
+    Real backward = 0.0;
+    bool inexact = false;
+};
+
 struct Newton
 {
     Delta delta;
@@ -52,6 +58,7 @@ class Kkt : public Brick
     Newton solve(const Residuals &residuals, Real mu, Iterate &direction, Timing timing);
     Newton refine(const Residuals &residuals, Real mu, Iterate &direction, Timing timing);
     linalg::Inertia expected() const noexcept;
+    Accuracy take_accuracy() noexcept;
     virtual bool definite() const noexcept;
 
   private:
@@ -63,6 +70,7 @@ class Kkt : public Brick
     };
 
     void require(Stage stage, std::string_view operation, std::string_view after) const;
+    void record(const std::optional<linalg::Refinement> &refinement) noexcept;
 
     virtual linalg::Inertia do_prepare(const Form &form,
                                        const Blocks &blocks,
@@ -92,6 +100,7 @@ class Kkt : public Brick
     Stage stage_ = Stage::Prepared;
     linalg::Inertia expected_{};
     Newton newton_{};
+    Accuracy accuracy_{};
 };
 
 }
