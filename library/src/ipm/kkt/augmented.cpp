@@ -50,7 +50,7 @@ linalg::Inertia Augmented::do_prepare(const Form &form,
     const Index primal = counts_.variables + counts_.slacks;
     build_system(form, blocks);
     values_.assign(to_size(pattern_.entries()), 0.0);
-    factored_.assign(values_.size(), 0.0);
+    unshifted_.assign(slots_.diagonal.size(), 0.0);
     refiner_.prepare(pattern_.size(), scaling_);
     solver.analyse(pattern_, {.signs = signs_}, timing);
     return {.positive = primal, .negative = counts_.rows, .zero = 0};
@@ -89,10 +89,26 @@ std::span<const Real> Augmented::do_assemble(const Iterate &iterate,
     }
     scaling_.scale(iterate);
     scaling_.add(slots_.scaling, values_);
-    std::ranges::copy(values_, factored_.begin());
-    shift(factored_, delta);
-    shift(values_, kept);
-    return factored_;
+    for (std::size_t k = 0; k < slots_.diagonal.size(); ++k)
+    {
+        unshifted_[k] = values_[to_size(slots_.diagonal[k])];
+    }
+    kept_ = kept;
+    shift(values_, delta);
+    return values_;
+}
+
+const linalg::Report &Augmented::do_factor(linalg::LinearSolver &solver,
+                                           std::span<const Real> matrix,
+                                           Timing timing)
+{
+    const linalg::Report &report = solver.factor(matrix, timing);
+    for (std::size_t k = 0; k < slots_.diagonal.size(); ++k)
+    {
+        values_[to_size(slots_.diagonal[k])] = unshifted_[k];
+    }
+    shift(values_, kept_);
+    return report;
 }
 
 void Augmented::shift(std::span<Real> matrix, Delta delta) const

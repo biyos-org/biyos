@@ -47,6 +47,9 @@ class Augmented final : public Kkt
                                       std::span<const Real> hessian,
                                       Delta delta,
                                       Delta kept) override;
+    const linalg::Report &do_factor(linalg::LinearSolver &solver,
+                                    std::span<const Real> matrix,
+                                    Timing timing) override;
     std::optional<linalg::Refinement> do_solve(const Residuals &residuals,
                                                Real mu,
                                                linalg::LinearSolver &solver,
@@ -68,7 +71,8 @@ class Augmented final : public Kkt
     Slots slots_;
     std::vector<std::int8_t> signs_;
     std::vector<Real> values_;
-    std::vector<Real> factored_;
+    std::vector<Real> unshifted_;
+    Delta kept_{};
 };
 
 }
