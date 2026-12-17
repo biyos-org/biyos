@@ -3,6 +3,7 @@
 /.cache/
 compile_commands.json
 __pycache__/
+Manifest*.toml
 *.egg-info/
 .venv/
 .mypy_cache/
