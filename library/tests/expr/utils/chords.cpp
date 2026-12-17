@@ -46,6 +46,27 @@ struct Run
     Values sizes;
 };
 
+struct Term
+{
+    std::size_t child;
+    Real weight;
+};
+
+using Terms = std::vector<Term>;
+
+class Evaluator
+{
+  public:
+    explicit Evaluator(const Graph &graph);
+    Run run() const;
+    void evaluate(const Values &point, Run &run) const;
+
+  private:
+    const Graph &graph_;
+    std::vector<Terms> terms_;
+    Values constants_;
+};
+
 using Runs = std::span<const Run>;
 
 constexpr Real kReach = 1000.0;
@@ -117,28 +138,66 @@ Values between(std::span<const Interval> box, const Values &x, const Values &y, 
     return point;
 }
 
-bool unreal_below(const Graph &graph, const Values &values, Offset node)
+bool unreal_below(const Terms &terms, const Values &values)
 {
-    const auto unreal = [&](Offset child) { return !std::isfinite(values[to_size(child)]); };
-    return std::ranges::any_of(graph.children(node), unreal);
-}
-
-Real weight(const Graph &graph, Offset node, std::size_t k)
-{
-    const std::span<const Real> weights = graph.coefficients(node);
-    return weights.empty() ? 1.0 : std::fabs(weights[k]);
-}
-
-Real size_of(const Graph &graph, const Run &run, Offset node)
-{
-    const std::span<const Offset> children = graph.children(node);
-    const Real constant = graph.op(node) == Operator::Sum ? graph.constant(node) : 0.0;
-    Real size = std::fabs(run.values[to_size(node)]) + std::fabs(constant);
-    for (std::size_t k = 0; k < children.size(); ++k)
+    for (const Term term : terms)
     {
-        size += weight(graph, node, k) * run.sizes[to_size(children[k])];
+        if (!std::isfinite(values[term.child]))
+        {
+            return true;
+        }
+    }
+    return false;
+}
+
+Real size_of(const Terms &terms, Real constant, Real value, const Values &sizes)
+{
+    Real size = std::fabs(value) + std::fabs(constant);
+    for (const Term term : terms)
+    {
+        size += term.weight * sizes[term.child];
     }
     return size;
+}
+
+Terms terms_of(const Graph &graph, Offset node)
+{
+    const std::span<const Offset> children = graph.children(node);
+    const std::span<const Real> weights = graph.coefficients(node);
+    Terms terms(children.size());
+    for (std::size_t k = 0; k < children.size(); ++k)
+    {
+        terms[k] = {.child = to_size(children[k]),
+                    .weight = weights.empty() ? 1.0 : std::fabs(weights[k])};
+    }
+    return terms;
+}
+
+Evaluator::Evaluator(const Graph &graph) : graph_(graph)
+{
+    for (Offset node = 0; node < graph.size(); ++node)
+    {
+        terms_.push_back(terms_of(graph, node));
+        constants_.push_back(graph.op(node) == Operator::Sum ? graph.constant(node) : 0.0);
+    }
+}
+
+Run Evaluator::run() const
+{
+    return {.values = Values(terms_.size()), .sizes = Values(terms_.size())};
+}
+
+void Evaluator::evaluate(const Values &point, Run &run) const
+{
+    biyos::test::evaluate(graph_, point, run.values);
+    for (std::size_t node = 0; node < terms_.size(); ++node)
+    {
+        if (unreal_below(terms_[node], run.values))
+        {
+            run.values[node] = std::nan("");
+        }
+        run.sizes[node] = size_of(terms_[node], constants_[node], run.values[node], run.sizes);
+    }
 }
 
 Real weight_of(const Values &x, const Values &y, const Values &z, Real theta)
@@ -153,21 +212,6 @@ Real weight_of(const Values &x, const Values &y, const Values &z, Real theta)
     }
     const Real span = x[widest] - y[widest];
     return std::fpclassify(span) == FP_ZERO ? theta : (z[widest] - y[widest]) / span;
-}
-
-Run evaluated(const Graph &graph, const Values &point)
-{
-    Run run{.values = Values(to_size(graph.size())), .sizes = Values(to_size(graph.size()))};
-    biyos::test::evaluate(graph, point, run.values);
-    for (Offset node = 0; node < graph.size(); ++node)
-    {
-        if (unreal_below(graph, run.values, node))
-        {
-            run.values[to_size(node)] = std::nan("");
-        }
-        run.sizes[to_size(node)] = size_of(graph, run, node);
-    }
-    return run;
 }
 
 Real scale_of(Offset node, Runs runs)
@@ -269,12 +313,11 @@ void expect_chord(const Claims &claims, Offset node, Runs runs, Real theta, cons
 
 void expect_pair(const Monotonicities &claims,
                  std::size_t position,
+                 Runs runs,
                  const Values &low,
                  const Values &high)
 {
-    const Graph &graph = claims.graph;
-    const Offset root = graph.size() - 1;
-    const std::array runs{evaluated(graph, low), evaluated(graph, high)};
+    const Offset root = claims.graph.size() - 1;
     const Real first = runs[0].values[to_size(root)];
     const Real last = runs[1].values[to_size(root)];
     if (!std::isfinite(first) || !std::isfinite(last))
@@ -305,6 +348,8 @@ void biyos::test::expect_chords(const Claims &claims, Engine &engine)
     {
         return;
     }
+    const Evaluator evaluator(claims.graph);
+    std::array runs{evaluator.run(), evaluator.run(), evaluator.run()};
     for (int round = 0; round < kChords; ++round)
     {
         const Values x = point_of(claims.box, engine);
@@ -312,9 +357,9 @@ void biyos::test::expect_chords(const Claims &claims, Engine &engine)
         const Real theta = pick(engine, 2) == 0 ? 0.5 : unit(engine);
         const Values z = between(claims.box, x, y, theta);
         const Real weight = weight_of(x, y, z, theta);
-        const std::array runs{evaluated(claims.graph, x),
-                              evaluated(claims.graph, y),
-                              evaluated(claims.graph, z)};
+        evaluator.evaluate(x, runs[0]);
+        evaluator.evaluate(y, runs[1]);
+        evaluator.evaluate(z, runs[2]);
         for (Offset node = 0; node < claims.graph.size(); ++node)
         {
             expect_chord(claims, node, runs, weight, z);
@@ -331,6 +376,8 @@ void biyos::test::expect_monotonicities(const Monotonicities &claims, Engine &en
     const Graph &graph = claims.graph;
     const Offset root = graph.size() - 1;
     const std::span<const Offset> children = graph.children(root);
+    const Evaluator evaluator(graph);
+    std::array runs{evaluator.run(), evaluator.run()};
     for (int round = 0; round < kPairs; ++round)
     {
         const Values base = point_of(claims.box, engine);
@@ -348,7 +395,9 @@ void biyos::test::expect_monotonicities(const Monotonicities &claims, Engine &en
             Values high = base;
             low[variable] = (std::min)(first, second);
             high[variable] = (std::max)(first, second);
-            expect_pair(claims, k, low, high);
+            evaluator.evaluate(low, runs[0]);
+            evaluator.evaluate(high, runs[1]);
+            expect_pair(claims, k, runs, low, high);
         }
     }
 }
