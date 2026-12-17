@@ -242,6 +242,31 @@ TEST_F(ProbeTest, Spoiled)
     EXPECT_EQ(spans(timed, TimingTree::kNone), (Spans{{"solve", 2}}));
 }
 
+TEST_F(ProbeTest, Trial)
+{
+    const std::unique_ptr<Augmented> kkt = factored(settings);
+    TimingTree timed;
+    NewtonProbe probe = probe_of(*kkt, timed);
+    EXPECT_TRUE(probe.solves(kFirst));
+    expect_near(probe.direction(kSecond), solved(*kkt, kSecond), 0.0);
+    expect_near(probe.direction(kFirst), solved(*kkt, kFirst), 0.0);
+    expect_near(probe.direction(kFar), solved(*kkt, kFar), kNear);
+    EXPECT_EQ(spans(timed, TimingTree::kNone), (Spans{{"solve", 2}, {"refine", 1}}));
+}
+
+TEST_F(ProbeTest, Untried)
+{
+    const std::unique_ptr<Augmented> kkt = factored(settings);
+    TimingTree timed;
+    NewtonProbe probe = probe_of(*kkt, timed);
+    probe.solves(kFirst);
+    probe.clear();
+    probe.direction(kFirst);
+    EXPECT_EQ(spans(timed, TimingTree::kNone), (Spans{{"solve", 2}}));
+    residuals.primal[0] = std::numeric_limits<Real>::quiet_NaN();
+    EXPECT_FALSE(probe.solves(kSecond));
+}
+
 TEST_F(ProbeTest, Lengths)
 {
     const std::unique_ptr<Augmented> kkt = factored(settings);

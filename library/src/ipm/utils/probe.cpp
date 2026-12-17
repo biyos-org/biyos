@@ -13,6 +13,7 @@
 #include <algorithm>
 #include <initializer_list>
 #include <limits>
+#include <utility>
 
 namespace biyos::ipm
 {
@@ -53,7 +54,7 @@ bool NewtonProbe::Sample::holds(Real at) const noexcept
 NewtonProbe::NewtonProbe(Methods methods, Origin origin, Counts counts, Index duals, Timing timing)
     : methods_(methods), origin_(origin), timing_(timing),
       first_{.direction = Iterate(counts, duals)}, second_{.direction = Iterate(counts, duals)},
-      combined_{.direction = Iterate(counts, duals)}
+      combined_{.direction = Iterate(counts, duals)}, trial_{.direction = Iterate(counts, duals)}
 {
 }
 
@@ -62,6 +63,13 @@ void NewtonProbe::clear() noexcept
     first_.ready = false;
     second_.ready = false;
     combined_.ready = false;
+    trial_.ready = false;
+}
+
+bool NewtonProbe::solves(Real requested)
+{
+    solve(trial_, unsigned_zero(requested));
+    return all_finite(trial_.direction);
 }
 
 const Iterate &NewtonProbe::direction(Real requested)
@@ -76,12 +84,12 @@ const Iterate &NewtonProbe::direction(Real requested)
     }
     if (!first_.ready)
     {
-        solve(first_, mu);
+        take(first_, mu);
         return first_.direction;
     }
     if (!second_.ready)
     {
-        solve(second_, mu);
+        take(second_, mu);
         return second_.direction;
     }
     combine(mu);
@@ -91,6 +99,16 @@ const Iterate &NewtonProbe::direction(Real requested)
 Lengths NewtonProbe::lengths(const Iterate &direction, Real fraction)
 {
     return methods_.step.reach(origin_.iterate, direction, fraction, timing_);
+}
+
+void NewtonProbe::take(Sample &sample, Real mu)
+{
+    if (!trial_.holds(mu))
+    {
+        solve(sample, mu);
+        return;
+    }
+    std::swap(sample, trial_);
 }
 
 void NewtonProbe::solve(Sample &sample, Real mu)
