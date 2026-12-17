@@ -1,11 +1,16 @@
+import argparse
+import json
 import re
+import sys
 from pathlib import Path
 
 DEFINE = re.compile(r"^#define (BIYOS_\w+) \(?(-?\d+)\)?$", re.M)
+MACRO = re.compile(r"^#define (BIYOS_\w+) (.+)$", re.M)
 STATEMENT = re.compile(r"^(?:BIYOS_API|typedef) [^;]*;", re.M)
 STRUCT = re.compile(r"^typedef struct (BIYOS_\w+)\n\{[^}]*\} \1;", re.M)
 NAME = re.compile(r"\(?\*?(BIYOS_\w+)\)?\s*(?:\(|;)")
-PREFIX = "BIYOS_API "
+API = "BIYOS_API"
+PREFIX = API + " "
 WIDTH = 76
 
 
@@ -52,3 +57,30 @@ def read(include):
         for match in STRUCT.finditer(text):
             declarations[match.group(1)] = match.group()
     return values, declarations
+
+
+def macros(include):
+    found = {}
+    for path in sorted(Path(include).glob("*.h")):
+        found.update(MACRO.findall(path.read_text()))
+    found.pop(API, None)
+    return found
+
+
+def arguments():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--headers", type=Path, required=True)
+    parser.add_argument("--json", action="store_true", required=True)
+    return parser.parse_args()
+
+
+def main():
+    include = arguments().headers
+    declarations = read(include)[1]
+    shown = {"macros": macros(include), "declarations": declarations}
+    print(json.dumps(shown, indent=2))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

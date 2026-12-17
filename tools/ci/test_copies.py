@@ -8,6 +8,7 @@ LICENCE = "Apache License\nVersion 2.0\n"
 LIBRARY = "project(biyos VERSION 0.1.0 LANGUAGES C CXX)\n"
 EXAMPLES = "find_package(biyos 0.1.0 EXACT CONFIG REQUIRED)\n"
 PYTHON = '[project]\nname = "biyos"\nversion = "0.1.0"\n'
+JULIA = 'name = "Biyos"\nversion = "0.1.0"\n'
 FORMAT = (
     "BasedOnStyle: LLVM\n"
     "IndentWidth: 4\n"
@@ -28,6 +29,7 @@ class CopyTest(unittest.TestCase):
         self.examples = root / "examples" / "CMakeLists.txt"
         self.python = root / "python" / "pyproject.toml"
         self.cli = root / "cli" / "CMakeLists.txt"
+        self.julia = root / "julia" / "Project.toml"
         self.write(self.licence, LICENCE)
         self.write(self.copy, LICENCE)
         self.write(self.format, FORMAT)
@@ -36,6 +38,7 @@ class CopyTest(unittest.TestCase):
         self.write(self.examples, EXAMPLES)
         self.write(self.python, PYTHON)
         self.write(self.cli, EXAMPLES)
+        self.write(self.julia, JULIA)
 
     def tearDown(self):
         self.tmp.cleanup()
@@ -54,6 +57,7 @@ class CopyTest(unittest.TestCase):
             self.examples,
             self.python,
             self.cli,
+            self.julia,
         )
 
     def test_agreeing(self):
@@ -119,6 +123,13 @@ class CopyTest(unittest.TestCase):
             [f"{self.python}: version 0.1.1, {self.library} has 0.1.0"],
         )
 
+    def test_julia_version(self):
+        self.write(self.julia, JULIA.replace("0.1.0", "0.2.0"))
+        self.assertEqual(
+            self.problems(),
+            [f"{self.julia}: version 0.2.0, {self.library} has 0.1.0"],
+        )
+
     def test_missing_version(self):
         self.write(self.python, '[project]\nname = "biyos"\n')
         self.assertEqual(self.problems(), [f"{self.python}: names no version"])
@@ -131,6 +142,7 @@ class CopyTest(unittest.TestCase):
                 f"{self.examples}: version 0.1.0, {self.library} has 0.3.0",
                 f"{self.python}: version 0.1.0, {self.library} has 0.3.0",
                 f"{self.cli}: version 0.1.0, {self.library} has 0.3.0",
+                f"{self.julia}: version 0.1.0, {self.library} has 0.3.0",
             ],
         )
 

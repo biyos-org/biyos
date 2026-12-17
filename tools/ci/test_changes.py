@@ -46,7 +46,7 @@ class ChangeTest(unittest.TestCase):
     def test_header(self):
         self.assertEqual(
             on(["library/include/biyos/biyos.h"]),
-            {"cpp", "format", "python", "docs"},
+            {"cpp", "format", "python", "julia", "docs"},
         )
 
     def test_package(self):
@@ -66,6 +66,10 @@ class ChangeTest(unittest.TestCase):
             on(["interfaces/python/tests/binding/forms.py"]),
             {"python", "types", "docs"},
         )
+
+    def test_julia(self):
+        self.assertEqual(on(["interfaces/julia/src/Biyos.jl"]), {"julia"})
+        self.assertEqual(on(["tools/julia/bindings.py"]), {"julia", "docs"})
 
     def test_workflow(self):
         self.assertEqual(on([".github/workflows/ci.yml"]), set(AREAS))

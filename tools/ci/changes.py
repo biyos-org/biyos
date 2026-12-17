@@ -26,6 +26,7 @@ AREAS = {
         "interfaces/python/src/*",
         "interfaces/python/tests/binding/forms.py",
     ),
+    "julia": ("interfaces/julia/*", "tools/julia/*", "library/include/*"),
     "docs": (
         "docs/*",
         "tools/*",

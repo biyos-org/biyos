@@ -73,6 +73,11 @@ def package_version(path):
         return tomllib.load(file).get("project", {}).get("version")
 
 
+def julia_version(path):
+    with path.open("rb") as file:
+        return tomllib.load(file).get("version")
+
+
 def disagreeing(library, expected, others):
     if expected is None:
         return [f"{library}: names no version"]
@@ -87,13 +92,22 @@ def disagreeing(library, expected, others):
 
 
 def check(
-    licence, copies, format, format_copies, library, examples, python, cli
+    licence,
+    copies,
+    format,
+    format_copies,
+    library,
+    examples,
+    python,
+    cli,
+    julia,
 ):
     expected = cmake_version(LIBRARY, library)
     others = {
         examples: cmake_version(PINNED, examples),
         python: package_version(python),
         cli: cmake_version(PINNED, cli),
+        julia: julia_version(julia),
     }
     return (
         differing(licence, copies)
@@ -114,6 +128,7 @@ def arguments():
     parser.add_argument("--examples", type=Path, required=True)
     parser.add_argument("--python", type=Path, required=True)
     parser.add_argument("--cli", type=Path, required=True)
+    parser.add_argument("--julia", type=Path, required=True)
     return parser.parse_args()
 
 

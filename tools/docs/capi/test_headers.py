@@ -1,6 +1,10 @@
+import io
+import json
 import tempfile
 import unittest
+from contextlib import redirect_stdout
 from pathlib import Path
+from unittest import mock
 
 import headers
 
@@ -17,6 +21,14 @@ def declaration(size):
 
 HEADER = """#pragma once
 
+#if defined(_WIN32)
+#define BIYOS_API __declspec(dllimport)
+#else
+#define BIYOS_API
+#endif
+
+#define BIYOS_INF INFINITY
+#define BIYOS_FLG_ONE (UINT64_C(1) << 0)
 #define BIYOS_OK 0
 #define BIYOS_ERR_NOMEMORY (-400)
 
@@ -101,3 +113,23 @@ class HeaderTest(unittest.TestCase):
             path.write_text(declaration(size))
             shown = headers.read(self.tmp.name)[1]["BIYOS_edge"]
             self.assertEqual(len(shown.split("\n")), count)
+
+    def test_macros(self):
+        self.assertEqual(
+            headers.macros(self.tmp.name),
+            {
+                "BIYOS_INF": "INFINITY",
+                "BIYOS_FLG_ONE": "(UINT64_C(1) << 0)",
+                "BIYOS_OK": "0",
+                "BIYOS_ERR_NOMEMORY": "(-400)",
+            },
+        )
+
+    def test_json(self):
+        command = ["headers.py", "--headers", self.tmp.name, "--json"]
+        output = io.StringIO()
+        with mock.patch("sys.argv", command), redirect_stdout(output):
+            self.assertEqual(headers.main(), 0)
+        shown = json.loads(output.getvalue())
+        self.assertEqual(shown["macros"], headers.macros(self.tmp.name))
+        self.assertEqual(shown["declarations"], self.declared)

@@ -26,6 +26,7 @@ jobs:
       format: ${{ steps.areas.outputs.format }}
       python: ${{ steps.areas.outputs.python }}
       types: ${{ steps.areas.outputs.types }}
+      julia: ${{ steps.areas.outputs.julia }}
       docs: ${{ steps.areas.outputs.docs }}
     steps:
       - uses: actions/checkout@v7
@@ -154,15 +155,21 @@ jobs:
           --examples examples/CMakeLists.txt
           --python interfaces/python/pyproject.toml
           --cli cli/CMakeLists.txt
+          --julia interfaces/julia/Project.toml
       - run: >-
           python3 tools/ci/windows.py
           --headers library/include/biyos
           --sources library examples bench interfaces cli
       - run: python3 tools/ci/components.py --root .
+      - shell: bash
+        run: >-
+          python3 tools/docs/capi/headers.py --headers library/include/biyos --json |
+          python3 tools/julia/bindings.py --check interfaces/julia/src/LibBiyos.jl
       - run: python3 -m unittest discover -s tools/docs/capi -p 'test_*.py'
       - run: python3 -m unittest discover -s tools/docs/options -p 'test_*.py'
       - run: python3 -m unittest discover -s tools/docs/book -p 'test_*.py'
       - run: python3 -m unittest discover -s tools/ci -p 'test_*.py'
+      - run: python3 -m unittest discover -s tools/julia -p 'test_*.py'
       - run: python3 -m unittest discover -s library/tools -p 'test_*.py'
       - run: python3 -m unittest discover -s tools/bench -p 'test_*.py'
 
@@ -270,6 +277,44 @@ jobs:
         run: pytest interfaces/python/tests
       - if: env.RUN == 'true'
         run: pytest examples/test/python
+
+  julia:
+    needs: changes
+    strategy:
+      fail-fast: false
+      matrix:
+        os: ${{ fromJSON(needs.changes.outputs.os) }}
+        julia: ["lts", "1"]
+    runs-on: ${{ matrix.os }}
+    env:
+      RUN: ${{ needs.changes.outputs.julia }}
+    steps:
+      - if: env.RUN == 'true'
+        uses: actions/checkout@v7
+      - if: env.RUN == 'true'
+        uses: ./.github/actions/lapack
+      - if: env.RUN == 'true'
+        uses: julia-actions/setup-julia@v3.0.3
+        with:
+          version: ${{ matrix.julia }}
+      - if: env.RUN == 'true'
+        run: cmake -S library -B build -DCMAKE_BUILD_TYPE=Release -DBIYOS_BUILD_TESTS=OFF
+      - if: env.RUN == 'true'
+        run: cmake --build build --config Release
+      - if: env.RUN == 'true'
+        run: cmake --install build --config Release --prefix "${{ env.PREFIX }}"
+      - if: env.RUN == 'true' && runner.os == 'Windows'
+        shell: pwsh
+        run: Copy-Item $env:LAPACK_DLL "${{ env.PREFIX }}/bin"
+      - if: env.RUN == 'true'
+        env:
+          BIYOS_LIBRARY: ${{ env.PREFIX }}/${{ runner.os == 'Windows' && 'bin/biyos.dll' || runner.os == 'macOS' && 'lib/libbiyos.dylib' || 'lib/libbiyos.so' }}
+        run: julia --project=interfaces/julia -e 'using Pkg; Pkg.test()'
+      - if: env.RUN == 'true' && runner.os == 'Linux' && matrix.julia == '1'
+        run: >-
+          julia --project=build/format -e
+          'using Pkg; Pkg.add(name="JuliaFormatter", version="2.14.12");
+          using JuliaFormatter; format("interfaces/julia"; overwrite=false) || exit(1)'
 
   types:
     needs: changes
