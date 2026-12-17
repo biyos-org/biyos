@@ -27,6 +27,7 @@
 #include <array>
 #include <cmath>
 #include <cstddef>
+#include <functional>
 #include <memory>
 #include <numeric>
 #include <set>
@@ -72,6 +73,10 @@ using Reals = std::vector<Real>;
 
 constexpr Real kNear = 1e-5;
 constexpr Real kFar = -3.0;
+constexpr std::string_view kRefusedFeasibility =
+    "solver: the recheck refuses the point on feasibility";
+constexpr std::string_view kRefusedComplementarity =
+    "solver: the recheck refuses the point on complementarity";
 
 constexpr std::array<std::string_view, 5> kNames{biyos::stopping::kFeasibility,
                                                  biyos::stopping::kStationarity,
@@ -226,7 +231,17 @@ class SolveTest : public testing::TestWithParam<Setting>
 class RecheckTest : public testing::Test
 {
   protected:
-    void SetUp() override { biyos::solver::add_bricks(native.registry(), native.pool()); }
+    void SetUp() override
+    {
+        biyos::solver::add_bricks(native.registry(), native.pool());
+        env.options().set_int(Option::IterationLimit, kLimit);
+        env.events().add_hook(EventKind::Message, EventLevel::Debug, keep());
+    }
+
+    biyos::Hook keep()
+    {
+        return [this](const Event &event) { messages.insert(event.module + ": " + event.text); };
+    }
 
     Result solve(std::string_view rejected)
     {
@@ -250,8 +265,11 @@ class RecheckTest : public testing::Test
         };
     }
 
+    static constexpr Index kLimit = 20;
+
     Env native;
     Env env;
+    std::set<std::string, std::less<>> messages;
 };
 
 TEST_P(SolveTest, Quadratic)
@@ -448,20 +466,34 @@ INSTANTIATE_TEST_SUITE_P(Settings, SolveTest, testing::ValuesIn(settings()), set
 TEST_F(RecheckTest, Feasibility)
 {
     const Result result = solve(biyos::stopping::kFeasibility);
-    EXPECT_EQ(result.termination, TerminationStatus::NotSolved);
-    EXPECT_EQ(result.report.status, TerminationStatus::NotSolved);
+    EXPECT_EQ(result.termination, TerminationStatus::IterationLimit);
+    EXPECT_EQ(result.report.status, TerminationStatus::IterationLimit);
     EXPECT_EQ(result.claim, Claim::None);
     EXPECT_EQ(result.primal, ResultStatus::Infeasible);
     EXPECT_EQ(result.dual, ResultStatus::Feasible);
+    EXPECT_TRUE(messages.contains(kRefusedFeasibility));
 }
 
 TEST_F(RecheckTest, Complementarity)
 {
     const Result result = solve(biyos::stopping::kComplementarity);
-    EXPECT_EQ(result.termination, TerminationStatus::NotSolved);
+    EXPECT_EQ(result.termination, TerminationStatus::IterationLimit);
     EXPECT_EQ(result.claim, Claim::None);
     EXPECT_EQ(result.primal, ResultStatus::Feasible);
     EXPECT_EQ(result.dual, ResultStatus::Infeasible);
+    EXPECT_TRUE(messages.contains(kRefusedComplementarity));
+}
+
+TEST_F(RecheckTest, Multiplier)
+{
+    native.options().set_int(Option::Stopping, BIYOS_STOP_KKT);
+    native.events().add_hook(EventKind::Message, EventLevel::Debug, keep());
+    Session session(native);
+    session.change() = biyos::test::heavy_row(10);
+    const Result result = biyos::solver::solve(session);
+    EXPECT_EQ(result.termination, TerminationStatus::LocallySolved);
+    EXPECT_EQ(result.claim, Claim::Local);
+    EXPECT_TRUE(messages.contains(kRefusedComplementarity));
 }
 
 }

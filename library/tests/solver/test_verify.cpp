@@ -12,6 +12,7 @@
 #include "model/model.hpp"
 #include "models.hpp"
 #include "solver/bricks.hpp"
+#include "solver/nlp/lagrangian.hpp"
 #include "solver/nlp/point.hpp"
 #include "solver/nlp/problem.hpp"
 #include "solver/nlp/verify.hpp"
@@ -21,6 +22,8 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstddef>
+#include <span>
 #include <vector>
 
 namespace
@@ -36,7 +39,11 @@ using biyos::Real;
 using biyos::Stopping;
 using biyos::Timing;
 using biyos::TimingTree;
+using biyos::ipm::Form;
+using biyos::ipm::Outcome;
 using biyos::solver::Point;
+using biyos::solver::nlp::Expansion;
+using biyos::solver::nlp::Lagrangian;
 using biyos::solver::nlp::Problem;
 using biyos::stopping::Check;
 using biyos::stopping::check_of;
@@ -62,25 +69,30 @@ class VerifyTest : public testing::Test
   protected:
     void SetUp() override { biyos::solver::add_bricks(env.registry(), env.pool()); }
 
+    Outcome run()
+    {
+        const biyos::Deadline deadline(lookup, env.clock(), env.interrupt());
+        return biyos::ipm::solve(form,
+                                 kStart,
+                                 env.registry(),
+                                 lookup,
+                                 Stopping::Kkt,
+                                 deadline,
+                                 timing,
+                                 nullptr);
+    }
+
     Solved solve()
     {
-        biyos::ipm::Form form = biyos::ipm::Form::build(problem, lookup, timing);
-        const biyos::Deadline deadline(lookup, env.clock(), env.interrupt());
-        const biyos::ipm::Outcome outcome = biyos::ipm::solve(form,
-                                                              kStart,
-                                                              env.registry(),
-                                                              lookup,
-                                                              Stopping::Kkt,
-                                                              deadline,
-                                                              timing);
-        return {.point = biyos::solver::nlp::point_of(form, problem, outcome.iterate),
+        const Outcome outcome = run();
+        return {.point = Expansion(form, problem).point_of(outcome.iterate),
                 .engine = outcome.report};
     }
 
     Report verify(const Point &point, Stopping preset = Stopping::Kkt)
     {
         biyos::stopping::Policy policy(env.registry(), lookup, preset);
-        return biyos::solver::nlp::verify(problem, point, policy, timing);
+        return biyos::solver::nlp::Recheck(problem).verify(point, policy, timing);
     }
 
     Env env;
@@ -90,6 +102,7 @@ class VerifyTest : public testing::Test
     Model model = biyos::test::quadratic(ObjectiveSense::Minimize);
     Evaluation evaluation{model, env.stream(), env.pool()};
     Problem problem{model, evaluation, lookup};
+    Form form = Form::build(problem, lookup, timing);
 };
 
 TEST_F(VerifyTest, Agrees)
@@ -146,9 +159,9 @@ TEST_F(VerifyTest, WrongSide)
 TEST_F(VerifyTest, Scale)
 {
     const std::vector<Real> rows{-3e3, 6e3};
-    const Point point{.x = kOptimum,
-                      .rows = rows,
-                      .bounds = biyos::solver::nlp::lagrangian(problem, kOptimum, rows)};
+    Lagrangian lagrangian(problem);
+    const std::span<const Real> bounds = lagrangian.residual(kOptimum, rows);
+    const Point point{.x = kOptimum, .rows = rows, .bounds = {bounds.begin(), bounds.end()}};
     const Real total = std::abs(rows[0]) + 2.0 * std::abs(rows[1]) + std::abs(point.bounds[1]) +
                        std::abs(point.bounds[2]) + std::abs(point.bounds[3]);
     const Report report = verify(point);
@@ -193,6 +206,33 @@ TEST_F(VerifyTest, Sum)
     EXPECT_GT((std::min)(one, other), 1e-3);
     EXPECT_NEAR(check_of(report, kGap).value, one + other, 1e-6);
     EXPECT_NEAR(check_of(report, kComplementarity).value, (std::max)(one, other), 1e-6);
+}
+
+TEST_F(VerifyTest, Bounds)
+{
+    Outcome outcome = run();
+    Expansion expansion(form, problem);
+    const Real bound = expansion.point_of(outcome.iterate).bounds[1];
+    for (Real &w : outcome.iterate.w)
+    {
+        w *= 2.0;
+    }
+    EXPECT_GT(bound, 1.0);
+    EXPECT_DOUBLE_EQ(expansion.point_of(outcome.iterate).bounds[1], 2.0 * bound);
+}
+
+TEST_F(VerifyTest, Gradient)
+{
+    Lagrangian lagrangian(problem);
+    lagrangian.residual(kStart, std::vector<Real>{1.0, 1.0});
+    const std::span<const Real> gradient = lagrangian.gradient(kOptimum);
+    std::vector<Real> expected(kOptimum.size());
+    problem.gradient(kOptimum, expected);
+    ASSERT_EQ(gradient.size(), expected.size());
+    for (std::size_t j = 0; j < expected.size(); ++j)
+    {
+        EXPECT_DOUBLE_EQ(gradient[j], expected[j]) << j;
+    }
 }
 
 }

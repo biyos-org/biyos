@@ -344,6 +344,8 @@ add_library(biyos_internal ${internal_kind}
     model/utils/linear.cpp
     model/utils/renumber.cpp
     solver/bricks.cpp
+    solver/nlp/confirm.cpp
+    solver/nlp/lagrangian.cpp
     solver/nlp/point.cpp
     solver/nlp/problem.cpp
     solver/nlp/refuse.cpp

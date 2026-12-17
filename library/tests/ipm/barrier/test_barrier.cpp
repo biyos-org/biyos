@@ -433,7 +433,8 @@ class BarrierTest : public testing::Test
                                  lookup,
                                  Stopping::Kkt,
                                  deadline,
-                                 timed);
+                                 timed,
+                                 nullptr);
     }
 
     Real sigma_at(Barrier &rule, Real xi)

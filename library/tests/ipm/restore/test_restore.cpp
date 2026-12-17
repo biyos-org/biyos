@@ -66,6 +66,7 @@ using biyos::ipm::Accepted;
 using biyos::ipm::Barrier;
 using biyos::ipm::Blocks;
 using biyos::ipm::Entry;
+using biyos::ipm::Exit;
 using biyos::ipm::Feasibility;
 using biyos::ipm::Form;
 using biyos::ipm::Globalization;
@@ -148,6 +149,26 @@ Quadratic disc()
          .bound = {.lower = -kInfinity, .upper = 1.0}}};
     return {{.linear = {1.0, 2.0}, .quadratic = {}}, variables, rows};
 }
+
+Quadratic single()
+{
+    const std::vector<Bound> variables{{.lower = -kInfinity, .upper = kInfinity}};
+    const std::vector<Row> rows{
+        {.function = {.linear = {1.0}, .quadratic = {}}, .bound = {.lower = 0.0, .upper = 0.0}}};
+    return {{.linear = {0.0}, .quadratic = {}}, variables, rows};
+}
+
+class Refusing final : public Exit
+{
+  public:
+    bool accepts(const Iterate &) override
+    {
+        ++asked;
+        return false;
+    }
+
+    Index asked = 0;
+};
 
 Quadratic distant()
 {
@@ -387,7 +408,10 @@ class RestorationTest : public testing::Test
         return [&events](const Event &event) { events.push_back(event); };
     }
 
-    Outcome solve(Problem &problem, const std::vector<Real> &start, const char *restore)
+    Outcome solve(Problem &problem,
+                  const std::vector<Real> &start,
+                  const char *restore,
+                  Exit *confirm = nullptr)
     {
         options.set_string(Option::IpmRestore, restore);
         iterations.clear();
@@ -402,7 +426,8 @@ class RestorationTest : public testing::Test
                                  lookup,
                                  Stopping::Kkt,
                                  deadline,
-                                 timing);
+                                 timing,
+                                 confirm);
     }
 
     Env env;
@@ -759,6 +784,20 @@ TEST_F(RestorationTest, Limited)
     EXPECT_EQ(outcome.report.status, TerminationStatus::IterationLimit);
     EXPECT_EQ(outcome.report.claim, Claim::None);
     EXPECT_TRUE(texts(messages, EventLevel::Warning).empty());
+}
+
+TEST_F(RestorationTest, Unconfirmed)
+{
+    options.set_string(Option::IpmGlobalize, "refused");
+    gate.open = false;
+    Quadratic problem = single();
+    EXPECT_EQ(solve(problem, {1.0}, "feasibility").report.status, TerminationStatus::LocallySolved);
+    Refusing refusing;
+    const Outcome outcome = solve(problem, {1.0}, "feasibility", &refusing);
+    EXPECT_EQ(outcome.report.status, TerminationStatus::NumericalTrouble);
+    EXPECT_EQ(outcome.report.claim, Claim::None);
+    EXPECT_EQ(refusing.asked, 1);
+    EXPECT_EQ(texts(messages, EventLevel::Warning), Texts{kStopped});
 }
 
 TEST_F(RestorationTest, Broken)

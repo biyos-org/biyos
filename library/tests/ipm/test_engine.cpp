@@ -925,7 +925,7 @@ class EngineTest : public testing::Test
         return [&events](const Event &event) { events.push_back(event); };
     }
 
-    Outcome solve(Problem &problem, const Reals &start)
+    Outcome solve(Problem &problem, const Reals &start, biyos::ipm::Exit *confirm = nullptr)
     {
         Form form = Form::build(problem, lookup, timing);
         const Deadline deadline(lookup, env.clock(), env.interrupt());
@@ -935,7 +935,8 @@ class EngineTest : public testing::Test
                                  lookup,
                                  Stopping::Kkt,
                                  deadline,
-                                 timing);
+                                 timing,
+                                 confirm);
     }
 
     Reals selected(Problem &problem, const Outcome &outcome)
@@ -1002,6 +1003,30 @@ TEST_F(EngineTest, Estimated)
     expect_near(outcome.iterate.lambda, {1.0});
 }
 
+TEST_F(EngineTest, Confirmed)
+{
+    options.set_string(Option::IpmStart, "lsq");
+    Quadratic problem = equality();
+    Counting confirm(2);
+    const Outcome outcome = solve(problem, {1.0, 1.0}, &confirm);
+    expect_local(outcome);
+    EXPECT_EQ(confirm.runs, 2);
+    EXPECT_EQ(outcome.iterations, 1);
+}
+
+TEST_F(EngineTest, Unconfirmed)
+{
+    options.set_int(Option::IterationLimit, 3);
+    options.set_string(Option::IpmStart, "lsq");
+    Quadratic problem = equality();
+    Counting never(0);
+    const Outcome outcome = solve(problem, {1.0, 1.0}, &never);
+    EXPECT_EQ(outcome.report.status, TerminationStatus::IterationLimit);
+    EXPECT_EQ(outcome.report.claim, Claim::None);
+    EXPECT_EQ(outcome.iterations, 3);
+    EXPECT_EQ(never.runs, 4);
+}
+
 TEST_F(EngineTest, Bounds)
 {
     Quadratic problem = boxed();
@@ -1052,6 +1077,16 @@ TEST_F(EngineTest, Limit)
     EXPECT_EQ(outcome.iterations, 2);
 }
 
+TEST_F(EngineTest, Unconverged)
+{
+    options.set_int(Option::IterationLimit, 2);
+    Quadratic problem = boxed();
+    Counting confirm(1);
+    const Outcome outcome = solve(problem, {0.5, 0.5}, &confirm);
+    EXPECT_EQ(outcome.report.status, TerminationStatus::IterationLimit);
+    EXPECT_EQ(confirm.runs, 0);
+}
+
 TEST_F(EngineTest, Interrupt)
 {
     Quadratic problem = boxed();
@@ -1064,7 +1099,8 @@ TEST_F(EngineTest, Interrupt)
                                               lookup,
                                               Stopping::Kkt,
                                               deadline,
-                                              timing);
+                                              timing,
+                                              nullptr);
     EXPECT_EQ(outcome.report.status, TerminationStatus::UserStop);
     EXPECT_EQ(outcome.report.claim, Claim::None);
     EXPECT_EQ(outcome.iterations, 0);

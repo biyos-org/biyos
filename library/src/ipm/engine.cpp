@@ -121,8 +121,9 @@ Engine::Engine(Form &form,
 
 Engine::~Engine() = default;
 
-Outcome Engine::run(std::span<const Real> start)
+Outcome Engine::run(std::span<const Real> start, Exit *confirm)
 {
+    confirm_ = confirm;
     note_exact();
     roles_.start->point(form_, start, iterate_, timing_);
     form_.evaluate(iterate_.x, values_, timing_);
@@ -198,13 +199,23 @@ bool Engine::decided()
         fail(*fault);
         return true;
     }
-    return exited() || report_->status != TerminationStatus::NotSolved;
+    return exited() || concluded();
 }
 
 bool Engine::exited()
 {
     exited_ = exit_ != nullptr && exit_->accepts(iterate_);
     return exited_;
+}
+
+bool Engine::concluded()
+{
+    refused_ = confirm_ != nullptr && report_->claim != Claim::None && !confirm_->accepts(iterate_);
+    if (report_->status == TerminationStatus::NotSolved)
+    {
+        return false;
+    }
+    return !refused_ || stopping::limit_of(*report_) != nullptr;
 }
 
 void Engine::check()
@@ -463,7 +474,7 @@ void Engine::stopped(Claim claim)
         leave();
     }
     check();
-    if (report_->status != TerminationStatus::NotSolved)
+    if (concluded())
     {
         return;
     }
@@ -536,12 +547,16 @@ TerminationStatus Engine::status() const noexcept
     {
         return TerminationStatus::NumericalTrouble;
     }
+    if (refused_)
+    {
+        return stopping::limit_of(*report_)->status;
+    }
     return infeasible_ ? TerminationStatus::LocallyInfeasible : report_->status;
 }
 
 Claim Engine::claim() const noexcept
 {
-    if (trouble_)
+    if (trouble_ || refused_)
     {
         return Claim::None;
     }
@@ -562,11 +577,12 @@ Outcome solve(Form &form,
               const Lookup &lookup,
               Stopping preset,
               const Deadline &deadline,
-              Timing timing)
+              Timing timing,
+              Exit *confirm)
 {
     const Timer timer(timing.stream, timing.tree, "ipm", "engine");
     Engine engine(form, roles_of(registry, lookup), registry, lookup, preset, deadline, timing);
-    return engine.run(start);
+    return engine.run(start, confirm);
 }
 
 }

@@ -92,12 +92,6 @@ bool reached(const Check &check) noexcept
     return check.kind == Kind::Limit && check.verdict == Verdict::Passed;
 }
 
-const Check *limit_of(std::span<const Check> checks) noexcept
-{
-    const auto held = std::ranges::find_if(checks, reached);
-    return held == checks.end() ? nullptr : &*held;
-}
-
 void conclude(Report &report) noexcept
 {
     if (converged(report.checks))
@@ -106,7 +100,7 @@ void conclude(Report &report) noexcept
         report.claim = Claim::Local;
         return;
     }
-    const Check *limit = limit_of(report.checks);
+    const Check *limit = limit_of(report);
     report.status = limit == nullptr ? TerminationStatus::NotSolved : limit->status;
     report.claim = Claim::None;
 }
@@ -382,6 +376,12 @@ const Check &check_of(const Report &report, std::string_view name)
         throw Error(ErrorKind::Internal, "stopping", "no " + std::string(name) + " test");
     }
     return *found;
+}
+
+const Check *limit_of(const Report &report) noexcept
+{
+    const auto held = std::ranges::find_if(report.checks, reached);
+    return held == report.checks.end() ? nullptr : &*held;
 }
 
 Report merged(Report recheck, const Report &engine)

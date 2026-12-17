@@ -3,11 +3,14 @@
 #include "core/env/status.hpp"
 #include "core/numbers.hpp"
 #include "core/stopping/stopping.hpp"
+#include "core/text/name.hpp"
 
 #include <vector>
 
 namespace biyos::solver
 {
+
+inline constexpr StaticName kSolver = "solver";
 
 struct Point
 {
