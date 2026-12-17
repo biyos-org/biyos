@@ -70,21 +70,19 @@ std::span<const Slot> slots_of(Stopping preset) noexcept
     return kKktSlots;
 }
 
-bool converged(std::span<const Check> checks) noexcept
+bool converging(const Check &check) noexcept
 {
-    bool any = false;
-    for (const Check &check : checks)
-    {
-        if (check.kind == Kind::Convergence)
-        {
-            if (check.verdict != Verdict::Passed)
-            {
-                return false;
-            }
-            any = true;
-        }
-    }
-    return any;
+    return check.kind == Kind::Convergence;
+}
+
+bool unmet(const Check &check) noexcept
+{
+    return converging(check) && check.verdict != Verdict::Passed;
+}
+
+bool converged(const Report &report) noexcept
+{
+    return failure_of(report) == nullptr && std::ranges::any_of(report.checks, converging);
 }
 
 bool reached(const Check &check) noexcept
@@ -94,7 +92,7 @@ bool reached(const Check &check) noexcept
 
 void conclude(Report &report) noexcept
 {
-    if (converged(report.checks))
+    if (converged(report))
     {
         report.status = TerminationStatus::LocallySolved;
         report.claim = Claim::Local;
@@ -382,6 +380,12 @@ const Check *limit_of(const Report &report) noexcept
 {
     const auto held = std::ranges::find_if(report.checks, reached);
     return held == report.checks.end() ? nullptr : &*held;
+}
+
+const Check *failure_of(const Report &report) noexcept
+{
+    const auto failed = std::ranges::find_if(report.checks, unmet);
+    return failed == report.checks.end() ? nullptr : &*failed;
 }
 
 Report merged(Report recheck, const Report &engine)

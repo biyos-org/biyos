@@ -56,6 +56,7 @@ using biyos::stopping::check_of;
 using biyos::stopping::Entry;
 using biyos::stopping::error_of;
 using biyos::stopping::exact;
+using biyos::stopping::failure_of;
 using biyos::stopping::kComplementarity;
 using biyos::stopping::Kind;
 using biyos::stopping::kStationarity;
@@ -318,6 +319,18 @@ TEST_F(PolicyTest, Lookup)
     EXPECT_EQ(&check_of(report, kStationarity), &report.checks[1]);
     EXPECT_EQ(&check_of(report, kComplementarity), &report.checks[2]);
     EXPECT_EQ(failure([&] { check_of(report, "gap"); }), "internal error: stopping: no gap test");
+}
+
+TEST_F(PolicyTest, Failure)
+{
+    script_[3] = limit(Verdict::Passed, TerminationStatus::IterationLimit);
+    EXPECT_EQ(failure_of(decided()), nullptr);
+    script_[2] = unchecked(Kind::Convergence);
+    Report report = decided();
+    EXPECT_EQ(failure_of(report), &report.checks[2]);
+    script_[1] = converging(Verdict::Failed);
+    report = decided();
+    EXPECT_EQ(failure_of(report), &report.checks[1]);
 }
 
 TEST_F(PolicyTest, MergedLimit)

@@ -10,7 +10,6 @@
 #include "ipm/form/problem.hpp"
 #include "solver/result.hpp"
 
-#include <algorithm>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -21,13 +20,6 @@ namespace biyos::solver::nlp
 namespace
 {
 
-using stopping::Check;
-
-bool refusing(const Check &check) noexcept
-{
-    return check.kind == stopping::Kind::Convergence && check.verdict != stopping::Verdict::Passed;
-}
-
 void describe(Event &event, std::string_view test)
 {
     event.module = kSolver.text();
@@ -36,8 +28,8 @@ void describe(Event &event, std::string_view test)
 
 void refused(Stream stream, const stopping::Report &report) noexcept
 {
-    const auto failed = std::ranges::find_if(report.checks, refusing);
-    const std::string_view test = failed == report.checks.end() ? "" : failed->name;
+    const stopping::Check *failed = stopping::failure_of(report);
+    const std::string_view test = failed == nullptr ? "" : failed->name;
     const auto fill = [&](Event &event) { describe(event, test); };
     stream.emit(EventKind::Message, EventLevel::Debug, fill);
 }
