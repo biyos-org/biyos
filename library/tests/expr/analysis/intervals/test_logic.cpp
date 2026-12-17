@@ -142,7 +142,7 @@ Real upper_edge(const Tolerances &tolerances, Real base)
         {
             break;
         }
-        if (tolerances.at_most(middle, base))
+        if (tolerances.compares_at_most(middle, base))
         {
             inside = middle;
         }
