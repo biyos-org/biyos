@@ -115,6 +115,11 @@ bool Tolerances::satisfies_upper(Real x, Real upper, Band own) const noexcept
     return within(x - upper, x / scale - upper / scale, feasibility(own));
 }
 
+bool Tolerances::satisfies(Real x, Real lower, Real upper, Band own) const noexcept
+{
+    return satisfies_lower(x, lower, own) && satisfies_upper(x, upper, own);
+}
+
 Band Tolerances::feasibility(Band own) const noexcept
 {
     return {.absolute = std::isnan(own.absolute) ? feasabs_ : own.absolute,

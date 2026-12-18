@@ -16,6 +16,7 @@
 #include "model/utils/linear.hpp"
 #include "presolve/engine.hpp"
 #include "presolve/matrix.hpp"
+#include "presolve/notices.hpp"
 #include "presolve/reduction.hpp"
 #include "solver/nlp/point.hpp"
 #include "solver/nlp/presolved.hpp"
@@ -113,16 +114,17 @@ nlp::Problem adapt(Session &session, const Lookup &lookup, Timing timing)
     return nlp::Problem(session.model(), session.evaluation(), lookup);
 }
 
-nlp::Presolved reduce(nlp::Problem &problem,
-                      const Model &model,
-                      const presolve::Engine &engine,
-                      Timing timing)
+presolve::Reduction reduce(const Model &model, presolve::Engine &engine, Timing timing)
 {
-    const Timer timer(timing.stream, timing.tree, kSolver, "presolve");
-    const presolve::Reduction reduction{.matrix = presolve::Matrix(model),
-                                        .steps = {},
-                                        .conflict = std::nullopt};
-    return nlp::Presolved(problem, reduction, engine);
+    const Timer timer(timing.stream, timing.tree, presolve::kModule, "reduce");
+    presolve::Reduction reduction = engine.reduce(model, timing);
+    if (reduction.conflict)
+    {
+        presolve::warn(timing.stream, model, *reduction.conflict);
+        reduction.matrix.restore(model);
+        reduction.steps.clear();
+    }
+    return reduction;
 }
 
 Real settle(nlp::Problem &problem, Point &point, Timing timing)
@@ -152,12 +154,14 @@ Result solve(Session &session, std::span<const Real> start)
     const Env &env = session.env();
     const Deadline deadline(lookup, env.clock(), env.interrupt());
     nlp::Problem problem = adapt(session, lookup, timing);
-    const presolve::Engine engine(env.registry(), lookup);
-    nlp::Presolved presolved = reduce(problem, session.model(), engine, timing);
+    presolve::Engine engine(env.registry(), lookup);
+    const presolve::Reduction reduction = reduce(session.model(), engine, timing);
+    nlp::Presolved presolved(problem, reduction, engine);
     ipm::Form form = ipm::Form::build(presolved, lookup, timing);
     nlp::Referee referee(form,
-                         presolved,
+                         {.presolved = presolved, .reduction = reduction, .engine = engine},
                          problem,
+                         lookup,
                          stopping::Policy(env.registry(), lookup, preset),
                          timing);
     const ipm::Outcome outcome =

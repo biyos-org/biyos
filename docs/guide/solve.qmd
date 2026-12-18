@@ -58,6 +58,10 @@ deadline failed
 
 The first three are convergence tests, decided again at the solve's last point on the model as given. The solve claims a local solution because all three held. The certificate proves a linear model infeasible, so it goes unchecked on this quadratic one. The last two are limits, and a limit holds when it was reached. `BIYOS_getrestest` also gives the value each test measured and the threshold it was held to ([Solving](#sec-capi-result)).
 
+## Presolve {#sec-solve-presolve}
+
+Before the method runs, presolve simplifies a copy of the model: it holds a variable with equal bounds at its value and drops a linear constraint left with no variable. The result is mapped back, so its point, multipliers and report are those of the model as given, and a dropped constraint has multiplier 0. Each solve simplifies again and the model itself never changes. Turning the option `presolve` off solves the model as given ([Solving](#sec-capi-result)).
+
 ## Solving in Python {#sec-solve-python}
 
 `model.solve()` returns a `Result`, whose readers drop the `res` of the C names: `res.gettrm()`, `res.getx(x)`, `res.getconmul(row)`. Termination, statuses and claim read as members of `Termination`, `ResultStatus` and `Claim`, and `res.gettest(idx)` as a `Criterion`. The same problem in Python:

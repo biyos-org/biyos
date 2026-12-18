@@ -124,6 +124,16 @@ Offset Matrix::n_entries() const noexcept
     return to_offset(across_.entries.size());
 }
 
+Index Matrix::n_removed() const noexcept
+{
+    return removed_;
+}
+
+Index Matrix::n_booked() const noexcept
+{
+    return booked_;
+}
+
 const Row &Matrix::row(Index i) const noexcept
 {
     return rows_[to_size(i)];
@@ -147,6 +157,7 @@ std::span<const Entry> Matrix::column_entries(Index j) const noexcept
 void Matrix::book(Index j) noexcept
 {
     columns_[to_size(j)].booked = true;
+    ++booked_;
     for (const Entry &entry : column_entries(j))
     {
         --rows_[to_size(entry.index)].live;
@@ -156,6 +167,15 @@ void Matrix::book(Index j) noexcept
 void Matrix::remove(Index i) noexcept
 {
     rows_[to_size(i)].kept = false;
+    ++removed_;
+}
+
+void Matrix::restore(const Model &model)
+{
+    columns_ = columns_of(model);
+    rows_ = rows_of(model, across_);
+    removed_ = 0;
+    booked_ = 0;
 }
 
 }

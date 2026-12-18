@@ -3,11 +3,15 @@
 #include "core/env/status.hpp"
 #include "core/events/event.hpp"
 #include "core/events/stream.hpp"
+#include "core/options/lookup.hpp"
 #include "core/stopping/stopping.hpp"
 #include "core/timing/timer.hpp"
 #include "ipm/form/form.hpp"
 #include "ipm/form/iterate.hpp"
 #include "ipm/form/problem.hpp"
+#include "presolve/engine.hpp"
+#include "presolve/notices.hpp"
+#include "presolve/reduction.hpp"
 #include "solver/nlp/presolved.hpp"
 #include "solver/result.hpp"
 
@@ -38,11 +42,15 @@ void note_refusal(Stream stream, const stopping::Report &report) noexcept
 }
 
 Referee::Referee(const ipm::Form &form,
-                 Presolved &presolved,
+                 Postsolve postsolve,
                  ipm::Problem &problem,
+                 const Lookup &lookup,
                  stopping::Policy policy,
                  Timing timing)
-    : expansion_(form, presolved), recheck_(problem), policy_(std::move(policy)), timing_(timing)
+    : reduction_(postsolve.reduction), engine_(postsolve.engine),
+      expansion_(form, postsolve.presolved),
+      audit_(problem, postsolve.reduction.matrix, lookup, timing.stream), recheck_(problem),
+      policy_(std::move(policy)), timing_(timing)
 {
 }
 
@@ -59,6 +67,14 @@ bool Referee::accepts(const ipm::Iterate &iterate)
 
 const Point &Referee::recover(const ipm::Iterate &iterate)
 {
+    Point &point = expand(iterate);
+    const Timer timer(timing_.stream, timing_.tree, presolve::kModule, "postsolve");
+    engine_.undo(reduction_, {.rows = point.rows, .bounds = point.bounds});
+    return point;
+}
+
+Point &Referee::expand(const ipm::Iterate &iterate)
+{
     const Timer timer(timing_.stream, timing_.tree, kSolver, "point");
     return expansion_.point_of(iterate);
 }
@@ -66,6 +82,7 @@ const Point &Referee::recover(const ipm::Iterate &iterate)
 const stopping::Report &Referee::verify(const Point &point)
 {
     const Timer timer(timing_.stream, timing_.tree, kSolver, "verify");
+    audit_.check(point.x);
     return recheck_.verify(point, policy_, timing_);
 }
 

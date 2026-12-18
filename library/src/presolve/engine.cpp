@@ -9,6 +9,7 @@
 #include "model/model.hpp"
 #include "presolve/duals.hpp"
 #include "presolve/matrix.hpp"
+#include "presolve/notices.hpp"
 #include "presolve/reduce/reduce.hpp"
 #include "presolve/reduction.hpp"
 
@@ -34,8 +35,6 @@ struct Pending
     std::vector<bool> rows;
     std::vector<bool> columns;
 };
-
-constexpr StaticName kModule = "presolve";
 
 constexpr std::array kStages{
     Stage{.brick = "fixed", .option = Option::PresolveFixed, .pass = Pass::Closure},
@@ -157,10 +156,15 @@ Reduction Engine::reduce(const Model &model, Timing timing)
     Reduction reduction{.matrix = Matrix(model), .steps = {}, .conflict = std::nullopt};
     const Matrix &matrix = reduction.matrix;
     reduction.steps.reserve(to_size(matrix.n_rows()) + to_size(matrix.n_columns()));
-    settle(reduction, timing);
+    std::vector<Tally> tallies = blank_tallies();
+    settle(reduction, tallies, timing);
     if (!reduction.conflict)
     {
-        sweep(reduction, timing);
+        sweep(reduction, tallies, timing);
+    }
+    if (!reduction.conflict)
+    {
+        summarize(timing.stream, tallies);
     }
     return reduction;
 }
@@ -194,7 +198,18 @@ std::vector<std::size_t> Engine::slots_of(Pass pass) const
     return slots;
 }
 
-void Engine::settle(Reduction &reduction, Timing timing)
+std::vector<Tally> Engine::blank_tallies() const
+{
+    std::vector<Tally> tallies;
+    tallies.reserve(list_.size());
+    for (const Member &member : list_)
+    {
+        tallies.push_back({.brick = member.name, .removed = 0, .booked = 0, .batches = 0});
+    }
+    return tallies;
+}
+
+void Engine::settle(Reduction &reduction, std::span<Tally> tallies, Timing timing)
 {
     const Matrix &matrix = reduction.matrix;
     const std::vector<std::size_t> slots = slots_of(Pass::Closure);
@@ -217,7 +232,7 @@ void Engine::settle(Reduction &reduction, Timing timing)
                 continue;
             }
             take(pending[k], batch);
-            run(slots[k], batch, reduction, changes, timing);
+            run(slots[k], batch, reduction, changes, tallies, timing);
             if (reduction.conflict)
             {
                 return;
@@ -228,14 +243,14 @@ void Engine::settle(Reduction &reduction, Timing timing)
     }
 }
 
-void Engine::sweep(Reduction &reduction, Timing timing)
+void Engine::sweep(Reduction &reduction, std::span<Tally> tallies, Timing timing)
 {
     const Matrix &matrix = reduction.matrix;
     Queue changes = changes_of(matrix);
     for (const std::size_t slot : slots_of(Pass::Final))
     {
         const Queue batch{.rows = kept_rows(matrix), .columns = {}};
-        run(slot, batch, reduction, changes, timing);
+        run(slot, batch, reduction, changes, tallies, timing);
         if (reduction.conflict)
         {
             return;
@@ -247,13 +262,21 @@ void Engine::run(std::size_t slot,
                  const Queue &batch,
                  Reduction &reduction,
                  Queue &changes,
+                 std::span<Tally> tallies,
                  Timing timing)
 {
     const std::size_t first = reduction.steps.size();
+    const Matrix &matrix = reduction.matrix;
+    const Index removed = matrix.n_removed();
+    const Index booked = matrix.n_booked();
     {
         const Timer timer(timing.stream, timing.tree, kModule, list_[slot].name);
         list_[slot].brick->reduce(batch, reduction, changes);
     }
+    Tally &tally = tallies[slot];
+    tally.removed += matrix.n_removed() - removed;
+    tally.booked += matrix.n_booked() - booked;
+    ++tally.batches;
     for (std::size_t k = first; k < reduction.steps.size(); ++k)
     {
         reduction.steps[k].slot = slot;

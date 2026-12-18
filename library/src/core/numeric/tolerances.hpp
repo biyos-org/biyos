@@ -39,6 +39,7 @@ class Tolerances
     bool satisfies_upper(Real x, Real upper) const noexcept;
     bool satisfies_lower(Real x, Real lower, Band own) const noexcept;
     bool satisfies_upper(Real x, Real upper, Band own) const noexcept;
+    bool satisfies(Real x, Real lower, Real upper, Band own) const noexcept;
     Band feasibility(Band own) const noexcept;
     Real allowance(Real bound, Band own) const noexcept;
     Real weight(Real bound, Band own) const noexcept;

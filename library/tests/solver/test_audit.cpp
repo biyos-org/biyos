@@ -1,0 +1,209 @@
+#include "core/env/env.hpp"
+#include "core/env/error.hpp"
+#include "core/events/events.hpp"
+#include "core/numbers.hpp"
+#include "core/options/lookup.hpp"
+#include "core/options/options.hpp"
+#include "core/stopping/stopping.hpp"
+#include "core/timing/timer.hpp"
+#include "ipm/form/form.hpp"
+#include "lines.hpp"
+#include "model/evaluation/evaluation.hpp"
+#include "model/model.hpp"
+#include "presolve/engine.hpp"
+#include "presolve/reduction.hpp"
+#include "solver/bricks.hpp"
+#include "solver/nlp/audit.hpp"
+#include "solver/nlp/presolved.hpp"
+#include "solver/nlp/problem.hpp"
+#include "solver/nlp/referee.hpp"
+#include "solver/result.hpp"
+
+#include <gtest/gtest.h>
+
+#include <array>
+#include <functional>
+#include <optional>
+#include <string>
+#include <vector>
+
+namespace
+{
+
+using biyos::Checking;
+using biyos::Env;
+using biyos::Error;
+using biyos::ErrorKind;
+using biyos::Evaluation;
+using biyos::Event;
+using biyos::EventKind;
+using biyos::EventLevel;
+using biyos::Index;
+using biyos::Lookup;
+using biyos::Model;
+using biyos::Option;
+using biyos::Real;
+using biyos::Stopping;
+using biyos::Timing;
+using biyos::TimingTree;
+using biyos::ipm::Form;
+using biyos::presolve::Engine;
+using biyos::presolve::Reduction;
+using biyos::solver::Point;
+using biyos::solver::nlp::Audit;
+using biyos::solver::nlp::Presolved;
+using biyos::solver::nlp::Problem;
+using biyos::test::column;
+using biyos::test::Line;
+using biyos::test::model_of;
+using biyos::test::reduction_of;
+using Reals = std::vector<Real>;
+
+const Reals kInside{0.5, 1.0};
+const Reals kWideColumn{3.0, 0.5};
+const Reals kWideRow{1.5, 1.5};
+const Reals kBelow{-0.5, 0.5};
+constexpr std::string_view kInvariant = "postsolve against presolve";
+
+Model user()
+{
+    const std::array columns{column(0.0, 2.0), column(0.0, 2.0)};
+    const std::array lines{
+        Line{.constant = 0.0,
+             .terms = {{.variable = 0, .coefficient = 1.0}, {.variable = 1, .coefficient = 1.0}},
+             .lower = 0.0,
+             .upper = 2.0}};
+    return model_of(columns, lines);
+}
+
+Model loose()
+{
+    const std::array columns{column(-1.0, 4.0), column(0.0, 2.0)};
+    const std::array lines{
+        Line{.constant = 0.0,
+             .terms = {{.variable = 0, .coefficient = 1.0}, {.variable = 1, .coefficient = 1.0}},
+             .lower = 0.0,
+             .upper = 4.0}};
+    return model_of(columns, lines);
+}
+
+Error caught(const std::function<void()> &body)
+{
+    try
+    {
+        body();
+    }
+    catch (const Error &error)
+    {
+        return error;
+    }
+    ADD_FAILURE() << "no error thrown";
+    return {ErrorKind::InvalidArgument, "", "no error"};
+}
+
+class AuditTest : public testing::Test
+{
+  protected:
+    void SetUp() override
+    {
+        biyos::solver::add_bricks(env.registry(), env.pool());
+        env.options().set_int(Option::Checking, static_cast<int>(Checking::Full));
+        env.events().add_hook(EventKind::Invariant, EventLevel::Error, keep_invariant());
+    }
+
+    Problem adapt()
+    {
+        evaluation.emplace(model, env.stream(), env.pool());
+        return Problem(model, *evaluation, lookup);
+    }
+
+    void check(const Reduction &reduction, const Reals &x)
+    {
+        Problem problem = adapt();
+        Audit audit(problem, reduction.matrix, lookup, env.stream());
+        audit.check(x);
+    }
+
+    biyos::Hook keep_invariant()
+    {
+        return [this](const Event &event) { invariants.push_back(event.text); };
+    }
+
+    Env env;
+    Lookup lookup{env.options()};
+    Model model = user();
+    std::optional<Evaluation> evaluation;
+    std::vector<std::string> invariants;
+    TimingTree tree;
+    Timing timing{env.stream(), tree};
+};
+
+}
+
+TEST_F(AuditTest, Same)
+{
+    EXPECT_NO_THROW(check(reduction_of(model), kWideColumn));
+    EXPECT_NO_THROW(check(reduction_of(model), kWideRow));
+    EXPECT_TRUE(invariants.empty());
+}
+
+TEST_F(AuditTest, Inside)
+{
+    EXPECT_NO_THROW(check(reduction_of(loose()), kInside));
+}
+
+TEST_F(AuditTest, Column)
+{
+    const Error error = caught([&] { check(reduction_of(loose()), kWideColumn); });
+    EXPECT_EQ(error.kind(), ErrorKind::Internal);
+    EXPECT_NE(error.message().find(kInvariant), std::string::npos);
+    EXPECT_NE(error.message().find("variable 0"), std::string::npos);
+    EXPECT_EQ(invariants.size(), 1U);
+}
+
+TEST_F(AuditTest, Lower)
+{
+    const Error error = caught([&] { check(reduction_of(loose()), kBelow); });
+    EXPECT_EQ(error.kind(), ErrorKind::Internal);
+    EXPECT_NE(error.message().find("variable 0"), std::string::npos);
+}
+
+TEST_F(AuditTest, Row)
+{
+    const Error error = caught([&] { check(reduction_of(loose()), kWideRow); });
+    EXPECT_EQ(error.kind(), ErrorKind::Internal);
+    EXPECT_NE(error.message().find("constraint 0"), std::string::npos);
+}
+
+TEST_F(AuditTest, Removed)
+{
+    Reduction reduction = reduction_of(loose());
+    reduction.matrix.remove(0);
+    EXPECT_NO_THROW(check(reduction, kWideRow));
+}
+
+TEST_F(AuditTest, Cheap)
+{
+    env.options().set_int(Option::Checking, static_cast<int>(Checking::Cheap));
+    EXPECT_NO_THROW(check(reduction_of(loose()), kWideColumn));
+    EXPECT_TRUE(invariants.empty());
+}
+
+TEST_F(AuditTest, Referee)
+{
+    Problem problem = adapt();
+    const Engine engine(env.registry(), lookup, {});
+    const Reduction reduction = reduction_of(loose());
+    Presolved presolved(problem, reduction, engine);
+    const Form form = Form::build(presolved, lookup, timing);
+    biyos::solver::nlp::Referee referee(
+        form,
+        {.presolved = presolved, .reduction = reduction, .engine = engine},
+        problem,
+        lookup,
+        biyos::stopping::Policy(env.registry(), lookup, Stopping::Kkt),
+        timing);
+    const Point point{.x = kWideColumn, .rows = {0.0}, .bounds = {0.0, 0.0}};
+    const Error error = caught([&] { referee.verify(point); });
+    EXPECT_EQ(error.kind(), ErrorKind::Internal);
+}
