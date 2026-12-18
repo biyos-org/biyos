@@ -30,6 +30,8 @@ struct Term
 
 using Key = std::uint64_t;
 
+constexpr Offset kRead = 1;
+
 void flatten(const Graph &graph, Offset root, Offset index, Elements &elements)
 {
     std::vector<Term> stack{{.node = root, .weight = 1.0}};
@@ -163,7 +165,7 @@ bool merge_pays(const Pattern &pattern,
     for (std::size_t e = first; e < last; ++e)
     {
         apart += dense_work(variables_of(pattern, to_offset(e)).size(), lengths[e]);
-        length += lengths[e] + 1;
+        length += lengths[e] + kRead;
     }
     return dense_work(to_size(size), length) < apart;
 }
