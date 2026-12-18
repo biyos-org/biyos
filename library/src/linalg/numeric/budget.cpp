@@ -137,14 +137,14 @@ bool fits(const Room &need, const Room &room) noexcept
            need.held <= room.held && need.front <= room.front;
 }
 
-Budget::Budget(const symbolic::Tree &tree, std::span<const Index> nodes, const Footprint &stack)
+Budget::Budget(const symbolic::Tree &tree, std::span<const Index> nodes, const Footprint &footprint)
     : values_(prefix_of(tree.nodes, nodes, values_in)), rows_(prefix_of(tree.nodes, nodes, rows_in))
 {
     const Index order = tree.permutation.size();
     base_ = {.values = last_of(values_),
              .rows = last_of(rows_),
-             .stack = stack.peak,
-             .held = stack.held,
+             .stack = footprint.peak,
+             .held = footprint.held,
              .front = front_of(tree.nodes, nodes)};
     cap_ = {.values = Stack::size_of(order),
             .rows = Offset{order} * to_index(tree.nodes.size()),
@@ -166,10 +166,11 @@ Room Budget::room() const noexcept
 void Budget::grow(const Room &need, Index step) noexcept
 {
     const std::size_t at = to_size(step);
+    const Offset stack = regrown(room_.stack, need.stack, cap_.stack);
     room_ = {.values = projected(base_.values, room_.values, need.values, values_[at], cap_.values),
              .rows = projected(base_.rows, room_.rows, need.rows, rows_[at], cap_.rows),
-             .stack = regrown(room_.stack, need.stack, cap_.stack),
-             .held = regrown(room_.held, need.held, cap_.held),
+             .stack = stack,
+             .held = (std::min)(regrown(room_.held, need.held, cap_.held), stack),
              .front = static_cast<Index>(regrown(room_.front, need.front, cap_.front))};
 }
 

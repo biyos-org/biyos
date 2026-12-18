@@ -79,15 +79,19 @@ void Stack::settle(Offset base, Tile<const Real> contribution)
     top_ = base + size_of(order);
 }
 
-void Stack::copy(const Stack &source)
+bool Stack::take(const Stack &source)
 {
+    if (&source == this)
+    {
+        return true;
+    }
     if (to_size(source.top_) > values_.size())
     {
-        throw Error(ErrorKind::Internal, "contribution stack", "held part is past the capacity");
+        return false;
     }
     std::copy_n(source.values_.begin(), source.top_, values_.begin());
     top_ = source.top_;
-    peak_ = top_;
+    return true;
 }
 
 }

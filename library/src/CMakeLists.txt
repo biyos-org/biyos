@@ -280,6 +280,7 @@ add_library(biyos_internal ${internal_kind}
     linalg/scale/none.cpp
     linalg/scale/ruiz.cpp
     linalg/scale/scale.cpp
+    linalg/shelves/layout.cpp
     linalg/shelves/shelves.cpp
     linalg/sparse/block.cpp
     linalg/sparse/checks.cpp

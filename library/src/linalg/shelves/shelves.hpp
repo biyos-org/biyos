@@ -12,6 +12,7 @@
 #include "linalg/numeric/store.hpp"
 #include "linalg/numeric/tally.hpp"
 #include "linalg/pivot/pivot.hpp"
+#include "linalg/shelves/layout.hpp"
 #include "linalg/symbolic/analyse.hpp"
 #include "linalg/symbolic/forest.hpp"
 
@@ -68,17 +69,20 @@ class Shelves
         const Job &job;
         Fault &fault;
 
-        void operator()(std::size_t task, std::size_t lane) const noexcept;
+        void operator()(std::size_t task, std::size_t worker) const noexcept;
     };
 
     numeric::Outcome pass(const Job &job, Index shelf, Lane &lane, Kernel &kernel);
+    Lane &lane_of(std::size_t task, std::size_t worker) noexcept;
     bool stopped() const noexcept;
-    Offset working(std::size_t lane) const noexcept;
+    bool task(Index shelf) const noexcept;
+    bool in_place(Index shelf) const noexcept;
     void reserve();
 
     Threads threads_;
     numeric::Split split_;
     std::vector<numeric::Budget> budgets_;
+    Layout layout_{};
     std::vector<Index> bases_;
     numeric::Store store_;
     std::vector<numeric::Stack> held_;
@@ -86,6 +90,7 @@ class Shelves
     std::vector<numeric::Outcome> outcomes_;
     Index size_ = 0;
     Index nodes_ = 0;
+    bool task_lanes_ = false;
 };
 
 }

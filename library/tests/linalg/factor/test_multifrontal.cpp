@@ -133,6 +133,7 @@ constexpr Index kNemins[] = {1, 4, 16};
 constexpr Index kWidth = 6;
 constexpr Index kTail = 60;
 constexpr std::size_t kStackField = 2;
+constexpr std::size_t kHeldField = 3;
 constexpr std::size_t kPool = 8;
 constexpr std::size_t kThreads[] = {2, 8};
 constexpr Index kBranches = 64;
@@ -141,6 +142,9 @@ constexpr Index kBroad = 300;
 constexpr Offset kWhole = (std::numeric_limits<Offset>::max)();
 constexpr Index kTwigs = 8;
 constexpr Index kStem = 2;
+constexpr Index kSpokes = 8;
+constexpr Index kHub = 8;
+constexpr Offset kFine = 15;
 constexpr Offset kSlices = 5;
 constexpr std::uint64_t kGraphSeed = 7;
 constexpr std::uint64_t kDrawSeed = 11;
@@ -394,6 +398,20 @@ Matrix nested(Index branches, Index stem)
                         {root + leaf % stem, leaf + 1, 1.0}});
     }
     return assemble(root + stem, entries);
+}
+
+Matrix star(Index spokes, Index hub)
+{
+    std::vector<Entry> entries = block_at(spokes, hub, 0);
+    for (Index spoke = 0; spoke < spokes; ++spoke)
+    {
+        entries.push_back({spoke, spoke, Real(spoke)});
+        for (Index i = spokes; i < spokes + hub; ++i)
+        {
+            entries.push_back({i, spoke, 1.0});
+        }
+    }
+    return assemble(spokes + hub, entries);
 }
 
 SignList signs_of(const Block &dense)
@@ -739,6 +757,36 @@ TEST_F(MultifrontalTest, Regrown)
     ASSERT_EQ(events_.size(), 3U);
     expect_regrown(events_[0], {"5", "5", "9", "0", "2"});
     expect_regrown(events_[1], {"9", "9", "9", "0", "2"});
+}
+
+TEST_F(MultifrontalTest, Held)
+{
+    record();
+    const Matrix a = nested(kTwigs, kStem);
+    const auto solver = made({.amd = false, .nemin = 1, .slack = 0.0, .grain = 1});
+    EXPECT_EQ(factored(*solver, a).claim, Report::Claim::Exact);
+    expect_rebuilt(*solver, biyos::test::dense_of(a));
+    ASSERT_EQ(events_.size(), 2U);
+    expect_regrown(events_[0], {"68", "66", "13", "8", "4"});
+}
+
+TEST_F(MultifrontalTest, Capped)
+{
+    record();
+    const std::vector<std::vector<std::string>> reserves{{"81", "529"}, {"162", "529"}};
+    for (std::size_t lanes = 1; lanes <= reserves.size(); ++lanes)
+    {
+        events_.clear();
+        const Recipe recipe{.amd = false,
+                            .nemin = 1,
+                            .slack = 0.0,
+                            .grain = kFine,
+                            .threads = lanes};
+        EXPECT_EQ(factored(*made(recipe), star(kSpokes, kHub)).claim, Report::Claim::Exact);
+        ASSERT_FALSE(events_.empty());
+        EXPECT_EQ(events_[0].fields[kStackField].value, reserves[lanes - 1][0]) << lanes;
+        EXPECT_EQ(events_[0].fields[kHeldField].value, reserves[lanes - 1][1]) << lanes;
+    }
 }
 
 TEST_F(MultifrontalTest, Geometric)

@@ -58,27 +58,24 @@ Outcome Pass::run(const Room &room)
         const Room need = need_of(frame);
         if (!fits(need, room))
         {
-            return {.fits = false,
-                    .need = need,
-                    .node = to_index(k),
-                    .peak = stack_.peak(),
-                    .tally = tally};
+            return outcome(false, need, to_index(k), tally);
         }
         if (!eliminate(node, frame, tally))
         {
-            return {.fits = true, .need = {}, .node = end, .peak = stack_.peak(), .tally = tally};
+            return outcome(true, {}, end, tally);
         }
     }
     join(task, last);
-    if (!hold(room))
+    if (!hold())
     {
-        return {.fits = false,
-                .need = held_need(),
-                .node = end - 1,
-                .peak = stack_.peak(),
-                .tally = tally};
+        return outcome(false, held_need(), end - 1, tally);
     }
-    return {.fits = true, .need = {}, .node = end, .peak = stack_.peak(), .tally = tally};
+    return outcome(true, {}, end, tally);
+}
+
+Outcome Pass::outcome(bool fits, const Room &need, Index node, const Tally &tally) const noexcept
+{
+    return {.fits = fits, .need = need, .node = node, .peak = stack_.peak(), .tally = tally};
 }
 
 Index Pass::join(Index task, Index node)
@@ -141,14 +138,9 @@ Room Pass::held_need() const noexcept
             .front = 0};
 }
 
-bool Pass::hold(const Room &room)
+bool Pass::hold()
 {
-    if (stack_.top() > room.held)
-    {
-        return false;
-    }
-    tools_.held[to_size(shelf_)].copy(stack_);
-    return true;
+    return tools_.held[to_size(shelf_)].take(stack_);
 }
 
 Offset Pass::incoming(Index node) const noexcept

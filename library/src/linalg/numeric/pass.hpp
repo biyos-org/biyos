@@ -86,13 +86,14 @@ class Pass
         Index owner;
     };
 
+    Outcome outcome(bool fits, const Room &need, Index node, const Tally &tally) const noexcept;
     Index join(Index task, Index node);
     bool owns(Index node) const noexcept;
     const symbolic::Node &node_at(Index node) const noexcept;
     Frame frame_of(Index node) const noexcept;
     Room need_of(const Frame &frame) const noexcept;
     Room held_need() const noexcept;
-    bool hold(const Room &room);
+    bool hold();
     Offset incoming(Index node) const noexcept;
     void gather(Index node, std::span<Index> variables) const;
     void assemble(Index node,

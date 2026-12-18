@@ -313,9 +313,10 @@ TEST(BudgetTest, Held)
     std::vector<Budget> budgets = budgets_of(tree, Split(tree.nodes, 30));
     Budget &task = budgets.front();
     const Room room = task.room();
-    task.grow({.values = 0, .rows = 0, .stack = 0, .held = room.held + 1, .front = 0}, 0);
+    const Offset held = room.held + 1;
+    task.grow({.values = 0, .rows = 0, .stack = held, .held = held, .front = 0}, 0);
     EXPECT_TRUE(
-        same(task.room(), Room{.values = 22, .rows = 22, .stack = 221, .held = 400, .front = 11}));
+        same(task.room(), Room{.values = 22, .rows = 22, .stack = 221, .held = 221, .front = 11}));
 }
 
 TEST(BudgetTest, Spare)
