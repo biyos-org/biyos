@@ -22,7 +22,7 @@ class Expansion
   public:
     Expansion(const ipm::Form &form, Presolved &presolved);
 
-    const Point &point_of(const ipm::Iterate &iterate);
+    Point &point_of(const ipm::Iterate &iterate);
 
   private:
     const ipm::Form &form_;

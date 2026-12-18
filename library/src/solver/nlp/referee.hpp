@@ -6,6 +6,8 @@
 #include "ipm/form/form.hpp"
 #include "ipm/form/iterate.hpp"
 #include "ipm/form/problem.hpp"
+#include "presolve/engine.hpp"
+#include "presolve/reduction.hpp"
 #include "solver/nlp/point.hpp"
 #include "solver/nlp/presolved.hpp"
 #include "solver/nlp/verify.hpp"
@@ -14,11 +16,18 @@
 namespace biyos::solver::nlp
 {
 
+struct Reduced
+{
+    Presolved &problem;
+    const presolve::Reduction &reduction;
+    const presolve::Engine &engine;
+};
+
 class Referee final : public ipm::Exit
 {
   public:
     Referee(const ipm::Form &form,
-            Presolved &presolved,
+            Reduced reduced,
             ipm::Problem &problem,
             stopping::Policy policy,
             Timing timing);
@@ -28,6 +37,10 @@ class Referee final : public ipm::Exit
     const stopping::Report &verify(const Point &point);
 
   private:
+    Point &expand(const ipm::Iterate &iterate);
+
+    const presolve::Reduction &reduction_;
+    const presolve::Engine &engine_;
     Expansion expansion_;
     Recheck recheck_;
     stopping::Policy policy_;

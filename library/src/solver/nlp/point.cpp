@@ -48,7 +48,7 @@ Expansion::Expansion(const ipm::Form &form, Presolved &presolved)
 {
 }
 
-const Point &Expansion::point_of(const ipm::Iterate &iterate)
+Point &Expansion::point_of(const ipm::Iterate &iterate)
 {
     std::ranges::fill(x_, 0.0);
     std::ranges::fill(s_, 0.0);

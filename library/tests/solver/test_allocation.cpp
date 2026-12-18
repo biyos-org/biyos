@@ -84,11 +84,15 @@ std::size_t refereed_allocations(int limit)
     biyos::Evaluation evaluation(model, env.stream(), env.pool());
     biyos::solver::nlp::Problem problem(model, evaluation, lookup);
     const biyos::presolve::Engine engine(env.registry(), lookup, {});
-    biyos::solver::nlp::Presolved presolved(problem, biyos::test::reduction_of(model), engine);
+    const biyos::presolve::Reduction reduction = biyos::test::reduction_of(model);
+    biyos::solver::nlp::Presolved presolved(problem, reduction, engine);
     biyos::ipm::Form form = biyos::ipm::Form::build(presolved, lookup, timing);
     const biyos::Deadline deadline(lookup, env.clock(), env.interrupt());
     biyos::stopping::Policy policy(env.registry(), strict, Stopping::Kkt);
-    biyos::solver::nlp::Referee referee(form, presolved, problem, std::move(policy), timing);
+    const biyos::solver::nlp::Reduced reduced{.problem = presolved,
+                                              .reduction = reduction,
+                                              .engine = engine};
+    biyos::solver::nlp::Referee referee(form, reduced, problem, std::move(policy), timing);
     const std::vector<Real> start(4, 0.0);
     const std::size_t before = allocations();
     const biyos::ipm::Outcome outcome = biyos::ipm::solve(form,

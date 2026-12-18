@@ -8,6 +8,8 @@
 #include "ipm/form/form.hpp"
 #include "ipm/form/iterate.hpp"
 #include "ipm/form/problem.hpp"
+#include "presolve/engine.hpp"
+#include "presolve/reduction.hpp"
 #include "solver/nlp/presolved.hpp"
 #include "solver/result.hpp"
 
@@ -38,11 +40,12 @@ void note_refusal(Stream stream, const stopping::Report &report) noexcept
 }
 
 Referee::Referee(const ipm::Form &form,
-                 Presolved &presolved,
+                 Reduced reduced,
                  ipm::Problem &problem,
                  stopping::Policy policy,
                  Timing timing)
-    : expansion_(form, presolved), recheck_(problem), policy_(std::move(policy)), timing_(timing)
+    : reduction_(reduced.reduction), engine_(reduced.engine), expansion_(form, reduced.problem),
+      recheck_(problem), policy_(std::move(policy)), timing_(timing)
 {
 }
 
@@ -58,6 +61,14 @@ bool Referee::accepts(const ipm::Iterate &iterate)
 }
 
 const Point &Referee::recover(const ipm::Iterate &iterate)
+{
+    Point &point = expand(iterate);
+    const Timer timer(timing_.stream, timing_.tree, kSolver, "postsolve");
+    engine_.undo(reduction_, {.rows = point.rows, .bounds = point.bounds});
+    return point;
+}
+
+Point &Referee::expand(const ipm::Iterate &iterate)
 {
     const Timer timer(timing_.stream, timing_.tree, kSolver, "point");
     return expansion_.point_of(iterate);
