@@ -35,6 +35,7 @@ class Hessian
     std::span<const Offset> declared() const noexcept;
     bool colored(Offset element) const noexcept;
     bool pushed(Offset element) const noexcept;
+    bool merged(Offset element) const noexcept;
     void widen(Index columns);
     void fit(std::size_t threads);
     void values(std::span<const Real> point,

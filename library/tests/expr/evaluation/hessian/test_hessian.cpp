@@ -32,7 +32,6 @@ namespace
 {
 
 using biyos::Bits;
-using biyos::Elements;
 using biyos::elements_of;
 using biyos::Entry;
 using biyos::Env;
@@ -45,7 +44,6 @@ using biyos::Hessian;
 using biyos::Index;
 using biyos::kLanes;
 using biyos::Lower;
-using biyos::merged_of;
 using biyos::Offset;
 using biyos::Operator;
 using biyos::Pool;
@@ -381,14 +379,9 @@ Offset pairs_of(Graph &graph, const std::vector<Offset> &x)
 
 bool merges(const Graph &graph, Offset root)
 {
-    const Elements elements = elements_of(graph, std::span(&root, 1));
-    const Tape tape(graph, elements.nodes);
-    std::vector<Offset> lengths;
-    for (Offset e = 0; e < tape.roots(); ++e)
-    {
-        lengths.push_back(tape.length(e));
-    }
-    return merged_of(elements, tape.pattern(), lengths, std::span(&root, 1)).has_value();
+    Env env;
+    TimingTree tree;
+    return Hessian(graph, std::span(&root, 1), {}, {env.stream(), tree}).merged(0);
 }
 
 Rows tail_rows(Index size, Real weight)

@@ -400,6 +400,11 @@ bool Hessian::pushed(Offset element) const noexcept
     return pushed_[to_size(element)] != kDense;
 }
 
+bool Hessian::merged(Offset element) const noexcept
+{
+    return elements_.merged[to_size(element)];
+}
+
 const Lower &Hessian::pattern() const noexcept
 {
     return lower_;
