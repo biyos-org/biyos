@@ -1,0 +1,68 @@
+#include "linalg/shelves/layout.hpp"
+
+#include "core/numbers.hpp"
+#include "linalg/numeric/budget.hpp"
+
+#include <gtest/gtest.h>
+
+#include <vector>
+
+namespace
+{
+
+using biyos::Offset;
+using biyos::linalg::kTopLane;
+using biyos::linalg::Layout;
+using biyos::linalg::layout_of;
+using biyos::linalg::numeric::Room;
+
+constexpr Offset kSmall = 26;
+constexpr Offset kHeld = 2;
+constexpr Offset kLarge = 400;
+constexpr Offset kRoot = 1;
+
+Room room_of(Offset stack, Offset held)
+{
+    return {.values = 0, .rows = 0, .stack = stack, .held = held, .front = 0};
+}
+
+std::vector<Room> mixed()
+{
+    std::vector<Room> tasks(4, room_of(kSmall, kHeld));
+    tasks.push_back(room_of(kLarge, kRoot));
+    return tasks;
+}
+
+}
+
+TEST(LayoutTest, Lanes)
+{
+    const Layout layout{.shared = kSmall, .top = kLarge};
+    EXPECT_EQ(layout.lane(kTopLane), kLarge);
+    EXPECT_EQ(layout.lane(kTopLane + 1), kSmall);
+    EXPECT_FALSE(layout.own(room_of(kSmall, kHeld)));
+    EXPECT_TRUE(layout.own(room_of(kSmall + 1, kHeld)));
+    EXPECT_EQ(layout.held(room_of(kSmall, kHeld)), kHeld);
+    EXPECT_EQ(layout.held(room_of(kLarge, kRoot)), kLarge);
+}
+
+TEST(LayoutTest, Mixed)
+{
+    const std::vector<Room> tasks = mixed();
+    EXPECT_EQ(layout_of(tasks, kRoot, 1).shared, kLarge);
+    EXPECT_EQ(layout_of(tasks, kRoot, 2).shared, kSmall);
+    EXPECT_EQ(layout_of(tasks, kRoot, 8).shared, 0);
+}
+
+TEST(LayoutTest, Tie)
+{
+    const std::vector<Room> tasks{room_of(kSmall, 0)};
+    EXPECT_EQ(layout_of(tasks, kSmall, 2).shared, 0);
+}
+
+TEST(LayoutTest, Empty)
+{
+    const Layout layout = layout_of({}, kLarge, 1);
+    EXPECT_EQ(layout.shared, 0);
+    EXPECT_EQ(layout.lane(kTopLane), kLarge);
+}
