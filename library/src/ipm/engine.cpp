@@ -109,7 +109,8 @@ Engine::Engine(Form &form,
             timing),
       recorder_(form, blocks_), registry_(registry), lookup_(lookup), preset_(preset),
       policy_(registry, lookup, slots), u_(to_size(blocks_.size())), du_(u_.size()),
-      response_(blocks_), limit_(lookup.get_int(Option::IterationLimit))
+      response_(blocks_), limit_(lookup.get_int(Option::IterationLimit)),
+      row_length_(row_length(form.linear()))
 {
     timing_.tree.reserve(timing_.tree.nodes().size() + kSpans);
     roles_.correction->prepare(roles_.solver->capabilities(), roles_.kkt->definite());
@@ -432,7 +433,7 @@ bool Engine::take_step()
         return false;
     }
     const Iterate &along = accepted->along_correction ? line_.correction() : direction_;
-    move(iterate_, along, accepted->lengths.primal, accepted->lengths.dual);
+    move(iterate_, along, stride_of(accepted->lengths, row_length_));
     moved(*accepted, line_.nonfinite() - before);
     return true;
 }
@@ -528,7 +529,7 @@ void Engine::leave()
     blocks_.apply(direction_.x, direction_.s, du_);
     response_.dual(u_, iterate_.w, du_, progress_.mu, direction_.w);
     const Lengths lengths = roles_.step->lengths(iterate_, direction_, progress_.mu, timing_);
-    move(iterate_, direction_, 0.0, lengths.dual);
+    move(iterate_, direction_, {.primal = 0.0, .rows = 0.0, .bounds = lengths.dual});
     recovery_->recover(iterate_.x, iterate_.s);
     moved({.lengths = {.primal = 1.0, .dual = lengths.dual}, .trials = 0}, 0);
 }

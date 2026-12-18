@@ -3,6 +3,8 @@
 #include "core/numbers.hpp"
 #include "quadratic.hpp"
 
+#include <vector>
+
 namespace biyos::test
 {
 
@@ -16,7 +18,7 @@ Quadratic unused();
 Quadratic loose();
 Quadratic boxed();
 Quadratic inequality();
-Quadratic linear();
+Quadratic linear(const std::vector<Real> &quadratic = {});
 Quadratic concave();
 Quadratic rowless();
 Quadratic ray(Real cost, Real lower = 0.0);

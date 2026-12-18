@@ -5,6 +5,7 @@
 #include "linalg/sparse/columns.hpp"
 #include "linalg/sparse/pattern.hpp"
 
+#include <algorithm>
 #include <cstddef>
 #include <span>
 #include <utility>
@@ -65,6 +66,11 @@ linalg::Columns dense_columns(Index height, Index width)
         starts.push_back(to_offset(rows.size()));
     }
     return {height, std::move(starts), std::move(rows)};
+}
+
+bool flat(const Function &function)
+{
+    return function.quadratic.empty();
 }
 
 linalg::Pattern lower_of(Index size, Structure structure)
@@ -201,6 +207,11 @@ void Quadratic::hessian(std::span<const Real>,
             values[to_size(p)] = sum;
         }
     }
+}
+
+bool Quadratic::linear() const
+{
+    return flat(objective_) && std::ranges::all_of(functions_, flat);
 }
 
 }

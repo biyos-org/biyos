@@ -325,6 +325,11 @@ void Problem::hessian(std::span<const Real> x,
     }
 }
 
+bool Problem::linear() const
+{
+    return hessian_.positions.empty();
+}
+
 void Problem::refresh(std::span<const Real> x, evaluation::Outputs outputs)
 {
     if (!fresh(values_, x))

@@ -15,6 +15,16 @@
 namespace biyos::ipm
 {
 
+Length row_length(bool linear) noexcept
+{
+    return linear ? &Lengths::dual : &Lengths::primal;
+}
+
+Stride stride_of(Lengths lengths, Length rows) noexcept
+{
+    return {.primal = lengths.primal, .rows = lengths.*rows, .bounds = lengths.dual};
+}
+
 Lengths longest(const Blocks &blocks,
                 std::span<const Real> u,
                 std::span<const Real> du,
