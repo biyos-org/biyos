@@ -28,7 +28,10 @@ class Lapack final : public LinearSolver
                     const Hints &hints,
                     Report &report,
                     Timing timing) override;
-    void do_factor(std::span<const Real> values, Report &report, Timing timing) override;
+    void do_factor(std::span<const Real> values,
+                   Report &report,
+                   Timing timing,
+                   const Deadline *deadline) override;
     void do_solve(Part part, Tile<Real> panel, Timing timing) override;
     bool do_improve() override;
 

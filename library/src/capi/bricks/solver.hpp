@@ -36,7 +36,10 @@ class UserSolver final : public linalg::LinearSolver
                     const linalg::Hints &hints,
                     linalg::Report &report,
                     Timing timing) override;
-    void do_factor(std::span<const Real> values, linalg::Report &report, Timing timing) override;
+    void do_factor(std::span<const Real> values,
+                   linalg::Report &report,
+                   Timing timing,
+                   const Deadline *deadline) override;
     void do_solve(linalg::Part part, linalg::Tile<Real> panel, Timing timing) override;
     bool do_improve() override;
 

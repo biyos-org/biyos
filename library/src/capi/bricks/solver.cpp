@@ -83,7 +83,10 @@ void UserSolver::do_analyse(const linalg::Pattern &pattern,
     size_ = n;
 }
 
-void UserSolver::do_factor(std::span<const Real> values, linalg::Report &report, Timing)
+void UserSolver::do_factor(std::span<const Real> values,
+                           linalg::Report &report,
+                           Timing,
+                           const Deadline *)
 {
     BIYOS_ldlrep given{};
     given.size = sizeof(given);

@@ -217,7 +217,9 @@ void LinearSolver::analyse(const Pattern &pattern, const Hints &hints, Timing ti
     analysed_ = true;
 }
 
-const Report &LinearSolver::factor(std::span<const Real> values, Timing timing)
+const Report &LinearSolver::factor(std::span<const Real> values,
+                                   Timing timing,
+                                   const Deadline *deadline)
 {
     const Timer timer(timing.stream, timing.tree, "linalg", "factor");
     if (!analysed_)
@@ -227,7 +229,7 @@ const Report &LinearSolver::factor(std::span<const Real> values, Timing timing)
     check_values(entries_, values);
     factored_ = false;
     reset(report_);
-    do_factor(values, report_, timing);
+    do_factor(values, report_, timing, deadline);
     settle(report_, size_, capabilities().inertia);
     factored_ = true;
     return report_;

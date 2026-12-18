@@ -597,9 +597,12 @@ class Wrapped : public LinearSolver
     Capabilities capabilities() const noexcept override { return inner_->capabilities(); }
 
   protected:
-    void do_factor(std::span<const Real> values, Report &report, Timing timing) override
+    void do_factor(std::span<const Real> values,
+                   Report &report,
+                   Timing timing,
+                   const Deadline *deadline) override
     {
-        report = inner_->factor(values, timing);
+        report = inner_->factor(values, timing, deadline);
     }
 
   private:
@@ -647,9 +650,12 @@ class Hiding final : public Wrapped
     using Wrapped::Wrapped;
 
   private:
-    void do_factor(std::span<const Real> values, Report &report, Timing timing) override
+    void do_factor(std::span<const Real> values,
+                   Report &report,
+                   Timing timing,
+                   const Deadline *deadline) override
     {
-        Wrapped::do_factor(values, report, timing);
+        Wrapped::do_factor(values, report, timing, deadline);
         if (report.zeros.empty())
         {
             return;
@@ -678,9 +684,12 @@ class Halting final : public Wrapped
     }
 
   private:
-    void do_factor(std::span<const Real> values, Report &report, Timing timing) override
+    void do_factor(std::span<const Real> values,
+                   Report &report,
+                   Timing timing,
+                   const Deadline *deadline) override
     {
-        Wrapped::do_factor(values, report, timing);
+        Wrapped::do_factor(values, report, timing, deadline);
         if (++factors_ == kHalt)
         {
             interrupt_.request();

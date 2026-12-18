@@ -169,7 +169,10 @@ void Multifrontal::do_analyse(const Pattern &pattern,
     report.statistics = tree_->statistics;
 }
 
-void Multifrontal::do_factor(std::span<const Real> values, Report &report, Timing timing)
+void Multifrontal::do_factor(std::span<const Real> values,
+                             Report &report,
+                             Timing timing,
+                             const Deadline *)
 {
     rescale(values, timing);
     column_largest(pattern_, values, scale_.d, references_);

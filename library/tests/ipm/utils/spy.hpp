@@ -29,7 +29,10 @@ class Spy final : public linalg::LinearSolver
     {
         signs.assign(hints.signs.begin(), hints.signs.end());
     }
-    void do_factor(std::span<const Real> matrix, linalg::Report &, Timing) override
+    void do_factor(std::span<const Real> matrix,
+                   linalg::Report &,
+                   Timing,
+                   const Deadline *) override
     {
         values.assign(matrix.begin(), matrix.end());
     }

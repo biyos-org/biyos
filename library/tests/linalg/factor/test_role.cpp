@@ -93,7 +93,7 @@ class Recorder : public LinearSolver
         report.statistics.entries = measures ? pattern.entries() : report.statistics.entries;
     }
 
-    void do_factor(std::span<const Real>, Report &report, Timing) override
+    void do_factor(std::span<const Real>, Report &report, Timing, const biyos::Deadline *) override
     {
         ++factored;
         if (fails)
