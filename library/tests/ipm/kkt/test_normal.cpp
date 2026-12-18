@@ -658,8 +658,8 @@ TEST_P(NormalTest, Bordered)
     use(covered(kTall, kTall));
     Spy spy;
     prepare(spy);
-    std::vector<std::int8_t> signs(to_size(kTall), 1);
-    signs.push_back(-1);
+    std::vector<std::int8_t> signs(to_size(kTall + 1), 1);
+    signs.back() = -1;
     EXPECT_EQ(spy.signs, signs);
     EXPECT_EQ(kkt.expected(), (Inertia{.positive = kTall, .negative = 1, .zero = 0}));
 }
