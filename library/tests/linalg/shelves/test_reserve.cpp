@@ -107,6 +107,15 @@ TEST(ReserveTest, Lanes)
     EXPECT_EQ(reserved(tree, 1).held, kTasks * kHeld);
 }
 
+TEST(ReserveTest, Idle)
+{
+    const Tree tree = analysed(kOrder, bordered());
+    const Room busy = reserved(tree, kTasks);
+    const Room idle = reserved(tree, 2 * kTasks);
+    EXPECT_EQ(idle.stack, busy.stack);
+    EXPECT_EQ(idle.held, busy.held);
+}
+
 TEST(ReserveTest, Top)
 {
     const Tree tree = analysed(kOrder + kDense, beside(kDense));

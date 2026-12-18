@@ -60,7 +60,9 @@ void Shelves::analyse(const symbolic::Tree &tree, const Pivoting &pivoting)
     held_.assign(budgets_.size(), numeric::Stack{});
     outcomes_.assign(budgets_.size(), kSkipped);
     lanes_.clear();
-    const std::size_t lanes = (std::max)(threads_.count, std::size_t{1});
+    const std::size_t tasks = to_size(split_.tasks());
+    const std::size_t lanes = (std::max)((std::min)(threads_.count, tasks), std::size_t{1});
+    task_lanes_ = lanes == tasks;
     for (std::size_t lane = 0; lane < lanes; ++lane)
     {
         lanes_.push_back({.pivoting = pivoting.fresh(), .scratch = {}, .stack = {}});
@@ -151,12 +153,13 @@ Index Shelves::front() const noexcept
     return front;
 }
 
-void Shelves::Runner::operator()(std::size_t task, std::size_t lane) const noexcept
+void Shelves::Runner::operator()(std::size_t task, std::size_t worker) const noexcept
 {
     try
     {
         const Index shelf = to_index(task);
-        shelves.outcomes_[task] = shelves.pass(job, shelf, shelves.lanes_[lane], job.kernel);
+        Lane &lane = shelves.lane_of(task, worker);
+        shelves.outcomes_[task] = shelves.pass(job, shelf, lane, job.kernel);
     }
     catch (...)
     {
@@ -177,6 +180,11 @@ Outcome Shelves::pass(const Job &job, Index shelf, Lane &lane, Kernel &kernel)
                                .held = held_,
                                .scratch = lane.scratch};
     return numeric::Pass(plan, job.input, tools, shelf).run(budgets_[to_size(shelf)].room());
+}
+
+Shelves::Lane &Shelves::lane_of(std::size_t task, std::size_t worker) noexcept
+{
+    return lanes_[task_lanes_ ? task : worker];
 }
 
 bool Shelves::stopped() const noexcept
