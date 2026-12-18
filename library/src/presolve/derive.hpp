@@ -51,5 +51,9 @@ Band tightest_of(std::span<const Source> sources,
                  const Tolerances &tolerances) noexcept;
 std::optional<Real> meet(Derived derived, Noisy opposite) noexcept;
 bool conflicts(Side side, Noisy derived, Noisy opposite) noexcept;
+bool admits(const Origins &origins,
+            Real value,
+            const Bounds &user,
+            const Tolerances &tolerances) noexcept;
 
 }

@@ -246,3 +246,20 @@ TEST(DerivationTest, Conflict)
     EXPECT_FALSE(
         conflicts(Side::Lower, {.value = 1.0, .noise = 0.0}, {.value = kInfinity, .noise = 1e-6}));
 }
+
+TEST(DerivationTest, Admits)
+{
+    using biyos::presolve::admits;
+    const Tolerances tolerances = tolerances_at(kFeastol);
+    const biyos::presolve::Bounds user{.lower = 0.0,
+                                       .upper = 1.0,
+                                       .band = {.absolute = 0.0, .relative = 0.0}};
+    const biyos::presolve::Origins origins{.lower = {.row = 0, .reach = 3e-6},
+                                           .upper = {.row = 1, .reach = 5e-6}};
+    const Real above = tolerances.allowance(user.upper, user.band);
+    const Real below = tolerances.allowance(user.lower, user.band);
+    EXPECT_TRUE(admits(origins, user.upper + above + 2e-6, user, tolerances));
+    EXPECT_FALSE(admits(origins, user.upper + above + 4e-6, user, tolerances));
+    EXPECT_TRUE(admits(origins, user.lower - below - 4e-6, user, tolerances));
+    EXPECT_FALSE(admits(origins, user.lower - below - 6e-6, user, tolerances));
+}

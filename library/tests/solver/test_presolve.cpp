@@ -49,6 +49,7 @@ using Reals = std::vector<Real>;
 
 constexpr Real kNear = 1e-6;
 constexpr Index kPinned = 1;
+constexpr Real kFeastol = 1e-6;
 constexpr std::string_view kConflict =
     "presolve: constraint 2 conflicts with its bounds, so the solve runs without presolve";
 constexpr std::string_view kNamedConflict =
@@ -133,6 +134,20 @@ Model capped(Real upper)
     model.set_constraints(
         row,
         std::array{Constraint{.function = 1, .lower = -kInfinity, .upper = upper}});
+    return model;
+}
+
+Model meeting()
+{
+    Model model;
+    model.add_variables(std::array{continuous(0.0, 1.0 - 3.5e-6), continuous(1.0, 1.0)});
+    model.add_functions(std::array{0.0, 0.0},
+                        std::array<Offset, 3>{0, 1, 3},
+                        {{.variable = 0, .coefficient = 1.0},
+                         {.variable = 0, .coefficient = 1.0},
+                         {.variable = 1, .coefficient = 1.0}});
+    model.add_constraints(std::array{Constraint{.function = 1, .lower = 2.0, .upper = kInfinity}});
+    biyos::test::add_objective(model, 0, ObjectiveSense::Minimize);
     return model;
 }
 
@@ -344,4 +359,12 @@ TEST_F(PresolveTest, CheckedCapped)
     const Result reduced = solve(capped(1.5));
     EXPECT_EQ(reduced.termination, TerminationStatus::LocallySolved);
     expect_same(reduced, solve_plain(capped(1.5)));
+}
+
+TEST_F(PresolveTest, CheckedMeet)
+{
+    env.options().set_double(Option::FeasAbs, kFeastol);
+    env.options().set_double(Option::FeasRel, kFeastol);
+    env.options().set_int(Option::Checking, static_cast<int>(Checking::Full));
+    EXPECT_NO_THROW(static_cast<void>(solve(meeting())));
 }

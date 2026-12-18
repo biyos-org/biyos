@@ -166,4 +166,15 @@ bool conflicts(Side side, Noisy derived, Noisy opposite) noexcept
     return beyond(side, derived, opposite);
 }
 
+bool admits(const Origins &origins,
+            Real value,
+            const Bounds &user,
+            const Tolerances &tolerances) noexcept
+{
+    const Real raised = value + origins.upper.reach;
+    const Real lowered = value - origins.lower.reach;
+    return tolerances.satisfies_lower(raised, user.lower, user.band) &&
+           tolerances.satisfies_upper(lowered, user.upper, user.band);
+}
+
 }

@@ -30,6 +30,7 @@ class Audit
     void compare(Family family,
                  Index index,
                  Real value,
+                 bool admitted,
                  const presolve::Bounds &user,
                  const presolve::Bounds &derived) const;
 
