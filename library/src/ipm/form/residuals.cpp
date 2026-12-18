@@ -276,7 +276,7 @@ stopping::Record Recorder::record(const Values &values,
                        .multipliers =
                            stopping::Multipliers{.rows = iterate.lambda, .bounds = iterate.w},
                        .objective = values.objective,
-                       .restoration = form_.restoration_scale()},
+                       .restoration = values.restoration},
             .iteration = std::nullopt,
             .deadline = nullptr};
 }

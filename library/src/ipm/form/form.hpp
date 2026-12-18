@@ -74,6 +74,7 @@ struct Values
     std::vector<Real> gradient;
     std::vector<Real> rows;
     std::vector<Real> jacobian;
+    std::optional<Real> restoration;
 };
 
 class Form
@@ -107,7 +108,6 @@ class Form
                  std::span<Real> values,
                  Timing timing);
     bool reweight(Real mu);
-    std::optional<Real> restoration_scale() const;
     bool linear() const;
 
   private:

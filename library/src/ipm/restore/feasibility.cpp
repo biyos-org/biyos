@@ -161,7 +161,7 @@ class Elastic final : public Problem
                  std::span<const Real> weights,
                  std::span<Real> values) override;
     bool reweight(Real mu) override;
-    std::optional<Real> restoration_scale() const override;
+    std::optional<Real> restoration_scale(std::span<const Real> jacobian) const override;
 
     Form &form() noexcept;
     void center(std::span<const Real> x, Real mu) noexcept;
@@ -172,18 +172,19 @@ class Elastic final : public Problem
     Form &form_;
     std::size_t count_;
     std::size_t height_;
+    std::size_t entries_;
     Records variables_;
     linalg::Columns jacobian_;
     linalg::Pattern hessian_;
     std::vector<Real> reference_;
     std::vector<Real> scale_;
     Real zeta_ = 0.0;
-    Real slope_ = 0.0;
 };
 
 Elastic::Elastic(Form &form)
     : form_(form), count_(to_size(form.counts().variables)), height_(to_size(form.counts().rows)),
-      variables_(records_of(form)), jacobian_(widened(form.jacobian_pattern())),
+      entries_(to_size(form.jacobian_pattern().entries())), variables_(records_of(form)),
+      jacobian_(widened(form.jacobian_pattern())),
       hessian_(extended(form.hessian_pattern(), to_index(2 * height_))), reference_(count_),
       scale_(count_)
 {
@@ -265,11 +266,9 @@ void Elastic::relax(std::span<const Real> x, std::span<Real> values) const noexc
 
 void Elastic::jacobian(std::span<const Real> x, std::span<Real> values)
 {
-    const std::size_t outer = to_size(form_.jacobian_pattern().entries());
-    form_.jacobian_at(x.first(count_), values.first(outer));
-    slope_ = linalg::infinity_norm(values.first(outer));
-    std::ranges::fill(values.subspan(outer, height_), -1.0);
-    std::ranges::fill(values.subspan(outer + height_), 1.0);
+    form_.jacobian_at(x.first(count_), values.first(entries_));
+    std::ranges::fill(values.subspan(entries_, height_), -1.0);
+    std::ranges::fill(values.subspan(entries_ + height_), 1.0);
 }
 
 void Elastic::hessian(std::span<const Real> x,
@@ -293,9 +292,9 @@ bool Elastic::reweight(Real mu)
     return true;
 }
 
-std::optional<Real> Elastic::restoration_scale() const
+std::optional<Real> Elastic::restoration_scale(std::span<const Real> jacobian) const
 {
-    return Feasibility::kPenalty * slope_;
+    return Feasibility::kPenalty * linalg::infinity_norm(jacobian.first(entries_));
 }
 
 Form &Elastic::form() noexcept
