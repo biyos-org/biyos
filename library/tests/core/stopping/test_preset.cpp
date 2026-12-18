@@ -254,6 +254,15 @@ TEST_F(PresetTest, Barrier)
     EXPECT_EQ(measures(record_, gap, Stopping::Gap).barrier, 1e-8);
 }
 
+TEST_F(PresetTest, BarrierScale)
+{
+    const Tolerances gap(lookup(Stopping::Gap));
+    record_.scales.multipliers = Multipliers{.rows = {}, .bounds = kLarge};
+    record_.pairs = 10;
+    EXPECT_EQ(measures(record_, gap, Stopping::Gap).barrier, 1e-8);
+    EXPECT_EQ(measures(record_, gap, Stopping::Kkt).barrier, 200 * 1e-8);
+}
+
 TEST_F(PresetTest, Unpaired)
 {
     options_.set_double(Option::ComplRel, 1e-6);
