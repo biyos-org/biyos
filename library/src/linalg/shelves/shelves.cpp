@@ -12,6 +12,7 @@
 #include "linalg/numeric/store.hpp"
 #include "linalg/numeric/tally.hpp"
 #include "linalg/pivot/pivot.hpp"
+#include "linalg/shelves/layout.hpp"
 #include "linalg/symbolic/analyse.hpp"
 
 #include <algorithm>
@@ -27,8 +28,6 @@ namespace
 
 using numeric::Outcome;
 using numeric::Room;
-
-constexpr std::size_t kTopLane = 0;
 
 const Outcome kSkipped{.fits = true, .need = {}, .node = 0, .peak = 0, .tally = {}};
 
@@ -101,15 +100,14 @@ Room Shelves::grow()
 Room Shelves::reserved() const noexcept
 {
     Room room{};
-    for (const numeric::Budget &budget : budgets_)
+    for (std::size_t shelf = 0; shelf < budgets_.size(); ++shelf)
     {
-        room.values += budget.room().values;
-        room.rows += budget.room().rows;
-        room.front = (std::max)(room.front, budget.room().front);
-    }
-    for (const numeric::Stack &held : held_)
-    {
-        room.held += held.capacity();
+        const Room &budget = budgets_[shelf].room();
+        room.values += budget.values;
+        room.rows += budget.rows;
+        room.front = (std::max)(room.front, budget.front);
+        Offset &kept = own(to_index(shelf)) ? room.stack : room.held;
+        kept += held_[shelf].capacity();
     }
     for (const Lane &lane : lanes_)
     {
@@ -173,13 +171,14 @@ Outcome Shelves::pass(const Job &job, Index shelf, Lane &lane, Kernel &kernel)
                              .children = job.children,
                              .entries = job.entries,
                              .split = split_};
+    const std::size_t at = to_size(shelf);
     const numeric::Tools tools{.kernel = kernel,
                                .pivoting = *lane.pivoting,
                                .store = store_,
-                               .stack = lane.stack,
+                               .stack = own(shelf) ? held_[at] : lane.stack,
                                .held = held_,
                                .scratch = lane.scratch};
-    return numeric::Pass(plan, job.input, tools, shelf).run(budgets_[to_size(shelf)].room());
+    return numeric::Pass(plan, job.input, tools, shelf).run(budgets_[at].room());
 }
 
 Shelves::Lane &Shelves::lane_of(std::size_t task, std::size_t worker) noexcept
@@ -193,29 +192,37 @@ bool Shelves::stopped() const noexcept
     return !std::ranges::all_of(tasks, &Outcome::fits) || std::ranges::any_of(tasks, refused);
 }
 
-Offset Shelves::stack_of(std::size_t lane) const noexcept
+bool Shelves::task(Index shelf) const noexcept
 {
-    const std::size_t shelves = lane == kTopLane ? budgets_.size() : to_size(split_.tasks());
-    Offset most = 0;
-    for (std::size_t shelf = 0; shelf < shelves; ++shelf)
-    {
-        most = (std::max)(most, budgets_[shelf].room().stack);
-    }
-    return most;
+    return shelf < split_.tasks();
+}
+
+bool Shelves::own(Index shelf) const noexcept
+{
+    return task(shelf) && layout_.own(budgets_[to_size(shelf)].room());
 }
 
 void Shelves::reserve()
 {
-    std::vector<numeric::Shelf> shelves;
-    for (std::size_t shelf = 0; shelf < budgets_.size(); ++shelf)
+    std::vector<Room> rooms;
+    for (const numeric::Budget &budget : budgets_)
     {
-        shelves.push_back({.room = budgets_[shelf].room(), .base = bases_[shelf]});
-        held_[shelf].reserve(budgets_[shelf].room().held);
+        rooms.push_back(budget.room());
+    }
+    const std::size_t tasks = to_size(split_.tasks());
+    const Offset top = rooms[to_size(split_.top())].stack;
+    layout_ = layout_of(std::span(rooms).first(tasks), top, lanes_.size());
+    std::vector<numeric::Shelf> shelves;
+    for (std::size_t shelf = 0; shelf < rooms.size(); ++shelf)
+    {
+        const Room &room = rooms[shelf];
+        shelves.push_back({.room = room, .base = bases_[shelf]});
+        held_[shelf].reserve(task(to_index(shelf)) ? layout_.held(room) : room.held);
     }
     store_.reserve(shelves, size_, nodes_);
     for (std::size_t lane = 0; lane < lanes_.size(); ++lane)
     {
-        lanes_[lane].stack.reserve(stack_of(lane));
+        lanes_[lane].stack.reserve(layout_.lane(lane));
         lanes_[lane].scratch.reserve(front());
         lanes_[lane].pivoting->prepare(front());
     }

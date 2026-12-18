@@ -5,15 +5,19 @@
 #include "core/numbers.hpp"
 #include "core/timing/timer.hpp"
 #include "entries.hpp"
+#include "graphs.hpp"
 #include "linalg/numeric/budget.hpp"
 #include "linalg/numeric/split.hpp"
 #include "linalg/pivot/threshold.hpp"
 #include "linalg/sparse/matrix.hpp"
+#include "linalg/sparse/pattern.hpp"
+#include "linalg/sparse/permutation.hpp"
 #include "linalg/symbolic/analyse.hpp"
 #include "symbolic/cases.hpp"
 
 #include <gtest/gtest.h>
 
+#include <array>
 #include <cstddef>
 #include <vector>
 
@@ -26,9 +30,12 @@ using biyos::Offset;
 using biyos::Pool;
 using biyos::Timing;
 using biyos::TimingTree;
+using biyos::linalg::Pattern;
+using biyos::linalg::Permutation;
 using biyos::linalg::Shelves;
 using biyos::linalg::Threads;
 using biyos::linalg::Threshold;
+using biyos::linalg::numeric::Budget;
 using biyos::linalg::numeric::Room;
 using biyos::linalg::numeric::Split;
 using biyos::linalg::symbolic::Settings;
@@ -45,6 +52,13 @@ constexpr Offset kPeak = kFront + 1;
 constexpr Offset kHeld = 2;
 constexpr Index kDense = 10;
 constexpr Offset kTop = Offset{kDense} * kDense;
+constexpr Index kLeaves = 8;
+constexpr Index kCenter = 8;
+constexpr Offset kLeaf = Offset{kCenter + 1} * (kCenter + 1);
+constexpr Offset kRoot = Offset{kCenter} * kCenter;
+constexpr Index kSide = 40;
+constexpr Offset kCoarse = 10000;
+constexpr std::array<std::size_t, 4> kLanes{1, 2, 4, 8};
 
 std::vector<Entry> bordered()
 {
@@ -77,22 +91,69 @@ std::vector<Entry> beside(Index dense)
     return entries;
 }
 
-Tree analysed(Index order, const std::vector<Entry> &entries)
+std::vector<Entry> star()
+{
+    std::vector<Entry> entries;
+    for (Index leaf = 0; leaf < kLeaves; ++leaf)
+    {
+        entries.push_back({leaf, leaf, 1.0});
+        for (Index i = kLeaves; i < kLeaves + kCenter; ++i)
+        {
+            entries.push_back({i, leaf, 1.0});
+        }
+    }
+    for (Index j = kLeaves; j < kLeaves + kCenter; ++j)
+    {
+        for (Index i = j; i < kLeaves + kCenter; ++i)
+        {
+            entries.push_back({i, j, 1.0});
+        }
+    }
+    return entries;
+}
+
+Tree analysed(const Pattern &pattern, const Permutation &order)
 {
     Env env;
     TimingTree tree;
-    return biyos::linalg::symbolic::analyse(biyos::test::assemble(order, entries).pattern(),
-                                            biyos::test::natural_of(order),
+    return biyos::linalg::symbolic::analyse(pattern,
+                                            order,
                                             Settings{.nemin = 1, .slack = 0.0},
                                             Timing{env.stream(), tree});
 }
 
-Room reserved(const Tree &tree, std::size_t lanes)
+Tree analysed(Index order, const std::vector<Entry> &entries)
+{
+    return analysed(biyos::test::assemble(order, entries).pattern(),
+                    biyos::test::natural_of(order));
+}
+
+Room reserved(const Tree &tree, std::size_t lanes, Offset grain = kGrain)
 {
     Pool pool(lanes);
-    Shelves shelves(Threads{.pool = pool, .count = lanes, .grain = kGrain});
+    Shelves shelves(Threads{.pool = pool, .count = lanes, .grain = grain});
     shelves.analyse(tree, Threshold());
     return shelves.reserved();
+}
+
+Offset summed(const Tree &tree, Offset grain)
+{
+    Offset sum = 0;
+    for (const Budget &budget : biyos::linalg::numeric::budgets_of(tree, Split(tree.nodes, grain)))
+    {
+        sum += budget.room().stack;
+    }
+    return sum;
+}
+
+void expect_bounded(const Tree &tree, Offset grain)
+{
+    const Offset bound = summed(tree, grain);
+    for (const std::size_t lanes : kLanes)
+    {
+        const Room room = reserved(tree, lanes, grain);
+        EXPECT_LE(room.stack + room.held, bound) << lanes << " lanes";
+    }
 }
 
 }
@@ -122,4 +183,25 @@ TEST(ReserveTest, Top)
     ASSERT_EQ(Split(tree.nodes, kGrain).tasks(), kTasks);
     EXPECT_EQ(reserved(tree, 1).stack, kTop);
     EXPECT_EQ(reserved(tree, 2).stack, kTop + kPeak);
+}
+
+TEST(ReserveTest, Grid)
+{
+    const Pattern pattern = biyos::test::grid(kSide);
+    const Tree tree = analysed(pattern, biyos::test::amd_of(pattern));
+    ASSERT_GT(Split(tree.nodes, kCoarse).tasks(), 1);
+    expect_bounded(tree, kCoarse);
+}
+
+TEST(ReserveTest, Star)
+{
+    const Tree tree = analysed(kLeaves + kCenter, star());
+    ASSERT_EQ(Split(tree.nodes, kGrain).tasks(), kLeaves);
+    ASSERT_EQ(summed(tree, kGrain), kLeaves * kLeaf + kRoot);
+    expect_bounded(tree, kGrain);
+    EXPECT_EQ(reserved(tree, 1).stack, kLeaf);
+    EXPECT_EQ(reserved(tree, 1).held, kLeaves * kRoot);
+    EXPECT_EQ(reserved(tree, 2).stack, 2 * kLeaf);
+    EXPECT_EQ(reserved(tree, 4).stack, kLeaves * kLeaf + kRoot);
+    EXPECT_EQ(reserved(tree, 4).held, 0);
 }

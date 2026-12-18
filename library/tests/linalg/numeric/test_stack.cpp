@@ -134,3 +134,16 @@ TEST(StackTest, Take)
     EXPECT_FALSE(held.take(source));
     EXPECT_EQ(held.top(), Offset{0});
 }
+
+TEST(StackTest, Keep)
+{
+    Stack stack;
+    stack.reserve(16);
+    const Tile<Real> front = stack.open(3);
+    fill(front);
+    stack.settle(0, front.part(1, 1, {2, 2}));
+    const Real kept = stack.block(0, 2).at(1, 1);
+    EXPECT_TRUE(stack.take(stack));
+    EXPECT_EQ(stack.top(), Offset{4});
+    EXPECT_EQ(bits(stack.block(0, 2).at(1, 1)), bits(kept));
+}

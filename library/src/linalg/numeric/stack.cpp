@@ -81,6 +81,10 @@ void Stack::settle(Offset base, Tile<const Real> contribution)
 
 bool Stack::take(const Stack &source)
 {
+    if (&source == this)
+    {
+        return true;
+    }
     if (to_size(source.top_) > values_.size())
     {
         return false;
