@@ -29,7 +29,7 @@ namespace
 using numeric::Outcome;
 using numeric::Room;
 
-const Outcome kSkipped{.fits = true, .need = {}, .node = 0, .peak = 0, .tally = {}};
+const Outcome kSkipped{.fits = true, .need = {}, .peak = 0, .tally = {}};
 
 std::vector<Index> bases_of(const symbolic::Tree &tree, const numeric::Split &split)
 {
@@ -90,7 +90,7 @@ Room Shelves::grow()
         const Outcome &outcome = outcomes_[shelf];
         if (!outcome.fits)
         {
-            budgets_[shelf].grow(outcome.need, outcome.node);
+            budgets_[shelf].grow(outcome.need);
         }
     }
     reserve();

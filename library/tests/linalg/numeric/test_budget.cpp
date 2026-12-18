@@ -37,10 +37,10 @@ using biyos::test::assemble;
 using biyos::test::Entry;
 using biyos::test::natural_of;
 
-constexpr Index kLast = 3;
 constexpr Index kLeaves = 10;
 constexpr Index kRows = 10;
 constexpr Index kOrder = kLeaves + kRows;
+constexpr Index kDiagonal = 100;
 constexpr Offset kLargest = (std::numeric_limits<Offset>::max)();
 constexpr Room kRoom{.values = 10, .rows = 6, .stack = 8, .held = 0, .front = 3};
 
@@ -66,20 +66,6 @@ Tree arrow(double slack)
                               {3, 1, 1.0},
                               {3, 2, 1.0}}),
                     slack);
-}
-
-Tree split()
-{
-    return analysed(assemble(4,
-                             {{0, 0, 1.0},
-                              {1, 0, 1.0},
-                              {1, 1, 1.0},
-                              {3, 0, 1.0},
-                              {3, 1, 1.0},
-                              {2, 2, 1.0},
-                              {3, 2, 1.0},
-                              {3, 3, 1.0}}),
-                    0.0);
 }
 
 Tree consumed()
@@ -121,6 +107,16 @@ Tree star(double slack)
         }
     }
     return analysed(assemble(kOrder, entries), slack);
+}
+
+Tree diagonal()
+{
+    std::vector<Entry> entries;
+    for (Index i = 0; i < kDiagonal; ++i)
+    {
+        entries.push_back({i, i, 1.0});
+    }
+    return analysed(assemble(kDiagonal, entries), 0.0);
 }
 
 Tree dense()
@@ -174,12 +170,12 @@ TEST(BudgetTest, Grow)
 {
     Budget budget = whole(arrow(0.5));
     const Room room = budget.room();
-    budget.grow(room, kLast);
+    budget.grow(room);
     EXPECT_TRUE(same(budget.room(), room));
-    budget.grow({.values = 12, .rows = 0, .stack = 0, .held = 0, .front = 0}, kLast);
+    budget.grow({.values = 12, .rows = 0, .stack = 0, .held = 0, .front = 0});
     EXPECT_TRUE(
         same(budget.room(), Room{.values = 16, .rows = 11, .stack = 9, .held = 0, .front = 3}));
-    budget.grow({.values = 0, .rows = 30, .stack = 10, .held = 0, .front = 9}, kLast);
+    budget.grow({.values = 0, .rows = 30, .stack = 10, .held = 0, .front = 9});
     EXPECT_TRUE(
         same(budget.room(), Room{.values = 16, .rows = 30, .stack = 16, .held = 0, .front = 9}));
 }
@@ -187,7 +183,7 @@ TEST(BudgetTest, Grow)
 TEST(BudgetTest, Zero)
 {
     Budget budget = whole(arrow(0.0));
-    budget.grow({.values = 8, .rows = 7, .stack = 6, .held = 0, .front = 2}, kLast);
+    budget.grow({.values = 8, .rows = 7, .stack = 6, .held = 0, .front = 2});
     EXPECT_TRUE(
         same(budget.room(), Room{.values = 14, .rows = 7, .stack = 6, .held = 0, .front = 2}));
 }
@@ -195,7 +191,7 @@ TEST(BudgetTest, Zero)
 TEST(BudgetTest, Peak)
 {
     Budget budget = whole(arrow(0.0));
-    budget.grow({.values = 4, .rows = 4, .stack = 7, .held = 0, .front = 3}, 1);
+    budget.grow({.values = 4, .rows = 4, .stack = 7, .held = 0, .front = 3});
     EXPECT_TRUE(
         same(budget.room(), Room{.values = 7, .rows = 7, .stack = 12, .held = 0, .front = 4}));
 }
@@ -203,27 +199,30 @@ TEST(BudgetTest, Peak)
 TEST(BudgetTest, Ahead)
 {
     Budget budget = whole(arrow(0.0));
-    budget.grow({.values = 9, .rows = 8, .stack = 6, .held = 0, .front = 2}, 1);
+    budget.grow({.values = 9, .rows = 8, .stack = 6, .held = 0, .front = 2});
     EXPECT_TRUE(
-        same(budget.room(), Room{.values = 16, .rows = 14, .stack = 6, .held = 0, .front = 2}));
+        same(budget.room(), Room{.values = 14, .rows = 14, .stack = 6, .held = 0, .front = 2}));
 }
 
 TEST(BudgetTest, Excess)
 {
     Budget budget = whole(arrow(0.0));
-    budget.grow({.values = 5, .rows = 5, .stack = 7, .held = 0, .front = 2}, 1);
+    budget.grow({.values = 5, .rows = 5, .stack = 7, .held = 0, .front = 2});
     EXPECT_TRUE(
-        same(budget.room(), Room{.values = 9, .rows = 9, .stack = 12, .held = 0, .front = 2}));
+        same(budget.room(), Room{.values = 7, .rows = 7, .stack = 12, .held = 0, .front = 2}));
 }
 
-TEST(BudgetTest, Prefix)
+TEST(BudgetTest, First)
 {
-    const Tree tree = split();
-    ASSERT_EQ(tree.nodes.size(), 3U);
-    Budget budget = whole(tree);
-    budget.grow({.values = 8, .rows = 4, .stack = 0, .held = 0, .front = 0}, 0);
-    EXPECT_EQ(budget.room().values, Offset{12});
-    EXPECT_EQ(budget.room().rows, Offset{8});
+    Budget budget = whole(diagonal());
+    const Room room{.values = kDiagonal, .rows = kDiagonal, .stack = 1, .held = 0, .front = 1};
+    ASSERT_TRUE(same(budget.room(), room));
+    budget.grow({.values = 2, .rows = 2, .stack = 3, .held = 0, .front = 2});
+    EXPECT_TRUE(
+        same(budget.room(),
+             Room{.values = kDiagonal, .rows = kDiagonal, .stack = 3, .held = 0, .front = 2}));
+    budget.grow({.values = kDiagonal + 1, .rows = 0, .stack = 0, .held = 0, .front = 0});
+    EXPECT_EQ(budget.room().values, 2 * kDiagonal);
 }
 
 TEST(BudgetTest, Siblings)
@@ -239,11 +238,11 @@ TEST(BudgetTest, Beyond)
     const Offset peak = tree.statistics.stack;
     ASSERT_GT(peak, Offset{kOrder} * kOrder);
     Budget budget = whole(tree);
-    budget.grow({.values = 0, .rows = 0, .stack = peak + 10, .held = 0, .front = 0}, 0);
+    budget.grow({.values = 0, .rows = 0, .stack = peak + 10, .held = 0, .front = 0});
     EXPECT_EQ(budget.room().stack, 2 * peak);
-    budget.grow({.values = 0, .rows = 0, .stack = peak + 15, .held = 0, .front = 0}, 0);
+    budget.grow({.values = 0, .rows = 0, .stack = peak + 15, .held = 0, .front = 0});
     EXPECT_EQ(budget.room().stack, 2 * peak);
-    budget.grow({.values = 0, .rows = 0, .stack = 2 * peak + 1, .held = 0, .front = 0}, 0);
+    budget.grow({.values = 0, .rows = 0, .stack = 2 * peak + 1, .held = 0, .front = 0});
     EXPECT_EQ(budget.room().stack, 4 * peak);
 }
 
@@ -260,14 +259,26 @@ TEST(BudgetTest, Cap)
     EXPECT_TRUE(same(whole(arrow(1e300)).room(),
                      Room{.values = 16, .rows = 16, .stack = 16, .held = 0, .front = 4}));
     Budget budget = whole(arrow(1.0));
-    budget.grow({.values = 0, .rows = 0, .stack = 13, .held = 0, .front = 4}, kLast);
+    budget.grow({.values = 0, .rows = 0, .stack = 13, .held = 0, .front = 4});
     EXPECT_TRUE(
         same(budget.room(), Room{.values = 14, .rows = 14, .stack = 16, .held = 0, .front = 4}));
-    budget.grow({.values = 0, .rows = 0, .stack = 17, .held = 0, .front = 4}, kLast);
+    budget.grow({.values = 0, .rows = 0, .stack = 17, .held = 0, .front = 4});
     EXPECT_EQ(budget.room().stack, Offset{32});
     Budget spare = whole(arrow(0.5));
-    spare.grow({.values = 0, .rows = 0, .stack = 0, .held = 0, .front = 4}, kLast);
+    spare.grow({.values = 0, .rows = 0, .stack = 0, .held = 0, .front = 4});
     EXPECT_EQ(spare.room().front, 4);
+}
+
+TEST(BudgetTest, Ceiling)
+{
+    const Tree tree = star(0.0);
+    ASSERT_EQ(tree.nodes.size(), 11U);
+    Budget budget = whole(tree);
+    ASSERT_EQ(budget.room().values, Offset{210});
+    ASSERT_EQ(budget.room().rows, Offset{120});
+    budget.grow({.values = 211, .rows = 121, .stack = 0, .held = 0, .front = 0});
+    EXPECT_EQ(budget.room().values, Offset{kOrder} * kOrder);
+    EXPECT_EQ(budget.room().rows, Offset{kOrder} * 11);
 }
 
 TEST(BudgetTest, Geometric)
@@ -276,8 +287,7 @@ TEST(BudgetTest, Geometric)
     for (const Offset stack : {12, 16, 32, 64})
     {
         budget.grow(
-            {.values = 0, .rows = 0, .stack = budget.room().stack + 1, .held = 0, .front = 0},
-            0);
+            {.values = 0, .rows = 0, .stack = budget.room().stack + 1, .held = 0, .front = 0});
         EXPECT_EQ(budget.room().stack, stack);
     }
 }
@@ -286,7 +296,7 @@ TEST(BudgetTest, Large)
 {
     constexpr Index kMost = (std::numeric_limits<Index>::max)();
     Budget budget = whole(arrow(0.0));
-    budget.grow({.values = kLargest, .rows = 0, .stack = 0, .held = 0, .front = kMost}, 0);
+    budget.grow({.values = kLargest, .rows = 0, .stack = 0, .held = 0, .front = kMost});
     EXPECT_TRUE(same(budget.room(),
                      Room{.values = kLargest, .rows = 7, .stack = 6, .held = 0, .front = kMost}));
 }
@@ -314,7 +324,7 @@ TEST(BudgetTest, Held)
     Budget &task = budgets.front();
     const Room room = task.room();
     const Offset held = room.held + 1;
-    task.grow({.values = 0, .rows = 0, .stack = held, .held = held, .front = 0}, 0);
+    task.grow({.values = 0, .rows = 0, .stack = held, .held = held, .front = 0});
     EXPECT_TRUE(
         same(task.room(), Room{.values = 22, .rows = 22, .stack = 221, .held = 221, .front = 11}));
 }

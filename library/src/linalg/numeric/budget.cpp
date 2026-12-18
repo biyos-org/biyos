@@ -47,17 +47,6 @@ Offset regrown(Offset room, Offset need, Offset cap) noexcept
     return need <= room ? room : (std::max)(need, enlarged(room, cap));
 }
 
-Offset projected(Offset base, Offset room, Offset need, Offset done, Offset cap) noexcept
-{
-    const Real ratio = static_cast<Real>(base) / static_cast<Real>(done);
-    Offset target = raised(base, share_of(need - done, ratio), cap);
-    if (need > room)
-    {
-        target = (std::max)(target, enlarged(room, cap));
-    }
-    return (std::max)({room, need, target});
-}
-
 Offset values_in(const symbolic::Node &node) noexcept
 {
     return Offset{node.front} * node.columns();
@@ -69,19 +58,14 @@ Offset rows_in(const symbolic::Node &node) noexcept
 }
 
 template <typename Measure>
-std::vector<Offset> prefix_of(std::span<const Node> nodes,
-                              std::span<const Index> list,
-                              Measure measure)
+Offset total_of(std::span<const Node> nodes, std::span<const Index> list, Measure measure) noexcept
 {
-    std::vector<Offset> prefix;
-    prefix.reserve(list.size());
-    Offset sum = 0;
+    Offset total = 0;
     for (const Index node : list)
     {
-        sum += measure(nodes[to_size(node)]);
-        prefix.push_back(sum);
+        total += measure(nodes[to_size(node)]);
     }
-    return prefix;
+    return total;
 }
 
 Index front_of(std::span<const Node> nodes, std::span<const Index> list) noexcept
@@ -124,11 +108,6 @@ Footprint footprint_of(std::span<const Node> nodes,
     return {.peak = peak, .held = top};
 }
 
-Offset last_of(const std::vector<Offset> &prefix) noexcept
-{
-    return prefix.empty() ? 0 : prefix.back();
-}
-
 }
 
 bool fits(const Room &need, const Room &room) noexcept
@@ -138,24 +117,23 @@ bool fits(const Room &need, const Room &room) noexcept
 }
 
 Budget::Budget(const symbolic::Tree &tree, std::span<const Index> nodes, const Footprint &footprint)
-    : values_(prefix_of(tree.nodes, nodes, values_in)), rows_(prefix_of(tree.nodes, nodes, rows_in))
 {
     const Index order = tree.permutation.size();
-    base_ = {.values = last_of(values_),
-             .rows = last_of(rows_),
-             .stack = footprint.peak,
-             .held = footprint.held,
-             .front = front_of(tree.nodes, nodes)};
+    const Room base{.values = total_of(tree.nodes, nodes, values_in),
+                    .rows = total_of(tree.nodes, nodes, rows_in),
+                    .stack = footprint.peak,
+                    .held = footprint.held,
+                    .front = front_of(tree.nodes, nodes)};
     cap_ = {.values = Stack::size_of(order),
             .rows = Offset{order} * to_index(tree.nodes.size()),
             .stack = Stack::size_of(order),
             .held = Stack::size_of(order),
             .front = order};
-    room_ = {.values = padded(base_.values, tree.slack, cap_.values),
-             .rows = padded(base_.rows, tree.slack, cap_.rows),
-             .stack = padded(base_.stack, tree.slack, cap_.stack),
-             .held = padded(base_.held, tree.slack, cap_.held),
-             .front = static_cast<Index>(padded(base_.front, tree.slack, cap_.front))};
+    room_ = {.values = padded(base.values, tree.slack, cap_.values),
+             .rows = padded(base.rows, tree.slack, cap_.rows),
+             .stack = padded(base.stack, tree.slack, cap_.stack),
+             .held = padded(base.held, tree.slack, cap_.held),
+             .front = static_cast<Index>(padded(base.front, tree.slack, cap_.front))};
 }
 
 Room Budget::room() const noexcept
@@ -163,12 +141,11 @@ Room Budget::room() const noexcept
     return room_;
 }
 
-void Budget::grow(const Room &need, Index step) noexcept
+void Budget::grow(const Room &need) noexcept
 {
-    const std::size_t at = to_size(step);
     const Offset stack = regrown(room_.stack, need.stack, cap_.stack);
-    room_ = {.values = projected(base_.values, room_.values, need.values, values_[at], cap_.values),
-             .rows = projected(base_.rows, room_.rows, need.rows, rows_[at], cap_.rows),
+    room_ = {.values = regrown(room_.values, need.values, cap_.values),
+             .rows = regrown(room_.rows, need.rows, cap_.rows),
              .stack = stack,
              .held = (std::min)(regrown(room_.held, need.held, cap_.held), stack),
              .front = static_cast<Index>(regrown(room_.front, need.front, cap_.front))};

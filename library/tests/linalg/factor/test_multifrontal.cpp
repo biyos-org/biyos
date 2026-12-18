@@ -820,7 +820,7 @@ TEST_F(MultifrontalTest, Early)
     const Report &report = factored(*solver, early(kLeaves, kWidth, kTail));
     EXPECT_EQ(report.claim, Report::Claim::Exact);
     EXPECT_EQ(report.delayed, kLeaves);
-    ASSERT_EQ(events_.size(), 2U);
+    ASSERT_EQ(events_.size(), 3U);
     ASSERT_EQ(events_[0].fields.size(), 5U);
     EXPECT_EQ(events_[0].fields[kStackField].value, std::to_string(report.statistics.stack));
 }
@@ -830,7 +830,10 @@ TEST_F(MultifrontalTest, Excess)
     record();
     const auto solver = made({.amd = false, .nemin = 1, .slack = 0.0});
     EXPECT_EQ(factored(*solver, early(1, kWidth, kTail)).claim, Report::Claim::Exact);
-    EXPECT_EQ(events_.size(), 2U);
+    ASSERT_EQ(events_.size(), 4U);
+    expect_regrown(events_[0], {"98", "68", "74", "0", "12"});
+    expect_regrown(events_[1], {"196", "68", "74", "0", "12"});
+    expect_regrown(events_[2], {"196", "136", "74", "0", "12"});
 }
 
 TEST_F(MultifrontalTest, Spread)
