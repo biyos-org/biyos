@@ -1,12 +1,49 @@
 #include "expr/evaluation/hessian/work.hpp"
 
+#include "core/env/error.hpp"
 #include "core/numbers.hpp"
+#include "core/text/text.hpp"
 #include "core/triangle/triangle.hpp"
 
+#include <algorithm>
 #include <cstddef>
+#include <limits>
+#include <span>
+#include <vector>
 
 namespace biyos
 {
+
+namespace
+{
+
+constexpr std::size_t kWidest = std::size_t{1} << (std::numeric_limits<std::size_t>::digits - 1);
+
+}
+
+std::vector<std::size_t> widths_of(std::size_t lanes)
+{
+    if (lanes > kWidest)
+    {
+        throw Error(ErrorKind::InvalidArgument,
+                    "lanes",
+                    text_of(lanes) + " above " + text_of(kWidest));
+    }
+    std::vector<std::size_t> widths;
+    for (std::size_t width = 1; width < lanes; width *= 2)
+    {
+        widths.push_back(width);
+    }
+    widths.push_back(lanes);
+    return widths;
+}
+
+std::size_t class_of(std::span<const std::size_t> widths, std::size_t size) noexcept
+{
+    const auto fits = std::ranges::lower_bound(widths, size);
+    return fits == widths.end() ? widths.size() - 1
+                                : static_cast<std::size_t>(fits - widths.begin());
+}
 
 Offset sweeps_of(std::size_t directions) noexcept
 {

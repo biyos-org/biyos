@@ -28,7 +28,6 @@
 #include <algorithm>
 #include <cstddef>
 #include <iterator>
-#include <limits>
 #include <optional>
 #include <span>
 #include <string>
@@ -42,7 +41,6 @@ namespace biyos
 namespace
 {
 
-constexpr std::size_t kWidest = std::size_t{1} << (std::numeric_limits<std::size_t>::digits - 1);
 constexpr Offset kGrain = 64;
 constexpr Offset kDense = -1;
 constexpr Offset kPush = 1;
@@ -82,28 +80,6 @@ void check_size(std::string_view object,
         refuse(std::string(object),
                "size " + text_of(given) + ", not " + std::string(name) + " " + text_of(wanted));
     }
-}
-
-std::vector<std::size_t> widths_of(std::size_t lanes)
-{
-    if (lanes > kWidest)
-    {
-        refuse("lanes", text_of(lanes) + " above " + text_of(kWidest));
-    }
-    std::vector<std::size_t> widths;
-    for (std::size_t width = 1; width < lanes; width *= 2)
-    {
-        widths.push_back(width);
-    }
-    widths.push_back(lanes);
-    return widths;
-}
-
-std::size_t class_of(std::span<const std::size_t> widths, std::size_t size) noexcept
-{
-    const auto fits = std::ranges::lower_bound(widths, size);
-    return fits == widths.end() ? widths.size() - 1
-                                : static_cast<std::size_t>(fits - widths.begin());
 }
 
 void seed(std::span<const Index> variables, Chunk chunk, Pass &pass, Real value) noexcept
