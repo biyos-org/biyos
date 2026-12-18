@@ -3,6 +3,7 @@
 #include "core/bricks/brick.hpp"
 #include "core/numbers.hpp"
 #include "core/options/options.hpp"
+#include "core/timing/deadline.hpp"
 #include "core/timing/timer.hpp"
 #include "ipm/block/blocks.hpp"
 #include "ipm/form/form.hpp"
@@ -47,7 +48,8 @@ class Kkt : public Brick
     void prepare(const Form &form,
                  const Blocks &blocks,
                  linalg::LinearSolver &solver,
-                 Timing timing);
+                 Timing timing,
+                 const Deadline *deadline = nullptr);
     bool assemble(const Iterate &iterate,
                   const Values &values,
                   std::span<const Real> hessian,
@@ -83,7 +85,8 @@ class Kkt : public Brick
                                               Delta kept) = 0;
     virtual const linalg::Report &do_factor(linalg::LinearSolver &solver,
                                             std::span<const Real> matrix,
-                                            Timing timing);
+                                            Timing timing,
+                                            const Deadline *deadline);
     virtual std::optional<linalg::Refinement> do_solve(const Residuals &residuals,
                                                        Real mu,
                                                        linalg::LinearSolver &solver,
@@ -96,6 +99,7 @@ class Kkt : public Brick
                                                         Timing timing) = 0;
 
     linalg::LinearSolver *solver_ = nullptr;
+    const Deadline *deadline_ = nullptr;
     std::span<const Real> matrix_{};
     Stage stage_ = Stage::Prepared;
     linalg::Inertia expected_{};

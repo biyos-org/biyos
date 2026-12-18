@@ -58,7 +58,8 @@ class Normal final : public Kkt
                                       Delta kept) override;
     const linalg::Report &do_factor(linalg::LinearSolver &solver,
                                     std::span<const Real> matrix,
-                                    Timing timing) override;
+                                    Timing timing,
+                                    const Deadline *deadline) override;
     std::optional<linalg::Refinement> do_solve(const Residuals &residuals,
                                                Real mu,
                                                linalg::LinearSolver &solver,
