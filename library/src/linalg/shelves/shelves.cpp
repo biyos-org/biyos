@@ -28,6 +28,8 @@ namespace
 using numeric::Outcome;
 using numeric::Room;
 
+constexpr std::size_t kTopLane = 0;
+
 const Outcome kSkipped{.fits = true, .need = {}, .node = 0, .peak = 0, .tally = {}};
 
 std::vector<Index> bases_of(const symbolic::Tree &tree, const numeric::Split &split)
@@ -76,7 +78,7 @@ bool Shelves::run(const Job &job)
     fault.raise();
     Tiled tiled(job.kernel, threads_.pool, threads_.count);
     const Index top = split_.top();
-    outcomes_[to_size(top)] = stopped() ? kSkipped : pass(job, top, lanes_.front(), tiled);
+    outcomes_[to_size(top)] = stopped() ? kSkipped : pass(job, top, lanes_[kTopLane], tiled);
     return std::ranges::all_of(outcomes_, &Outcome::fits);
 }
 
@@ -185,7 +187,7 @@ bool Shelves::stopped() const noexcept
 
 Offset Shelves::stack_of(std::size_t lane) const noexcept
 {
-    const std::size_t shelves = lane == 0 ? budgets_.size() : to_size(split_.tasks());
+    const std::size_t shelves = lane == kTopLane ? budgets_.size() : to_size(split_.tasks());
     Offset most = 0;
     for (std::size_t shelf = 0; shelf < shelves; ++shelf)
     {
