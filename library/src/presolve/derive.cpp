@@ -35,6 +35,49 @@ bool beyond(Side side, Noisy derived, Noisy bound) noexcept
 
 }
 
+Side opposite(Side side) noexcept
+{
+    switch (side)
+    {
+    case Side::Lower:
+        return Side::Upper;
+    case Side::Upper:
+        return Side::Lower;
+    }
+    return side;
+}
+
+Real &bound_at(Bounds &bounds, Side side) noexcept
+{
+    return side == Side::Lower ? bounds.lower : bounds.upper;
+}
+
+Real bound_at(const Bounds &bounds, Side side) noexcept
+{
+    return side == Side::Lower ? bounds.lower : bounds.upper;
+}
+
+Origin &origin_at(Origins &origins, Side side) noexcept
+{
+    return side == Side::Lower ? origins.lower : origins.upper;
+}
+
+const Origin &origin_at(const Origins &origins, Side side) noexcept
+{
+    return side == Side::Lower ? origins.lower : origins.upper;
+}
+
+Noisy bound_of(const Column &column, Side side, const Tolerances &tolerances) noexcept
+{
+    const Real bound = bound_at(column.bounds, side);
+    const Origin &origin = origin_at(column.origins, side);
+    if (origin.row == kNone)
+    {
+        return given_of(bound, column.own, tolerances);
+    }
+    return {.value = bound, .noise = origin.reach};
+}
+
 std::optional<Noisy> constant_of(const Matrix &matrix, Index row) noexcept
 {
     const Real constant = matrix.row(row).constant;

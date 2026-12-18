@@ -158,6 +158,24 @@ TEST(DerivationTest, Given)
     EXPECT_NEAR(given.noise, 5e-6, 1e-21);
 }
 
+TEST(DerivationTest, BoundOf)
+{
+    Matrix matrix(pinned_row());
+    const biyos::presolve::Bounds bounds{.lower = 1.0,
+                                         .upper = 10.0,
+                                         .band = {.absolute = 0.0, .relative = 0.0}};
+    const biyos::presolve::Origins origins{.lower = {.row = 0, .reach = 3e-7},
+                                           .upper = matrix.column(3).origins.upper};
+    matrix.tighten(3, bounds, origins);
+    const Tolerances tolerances = tolerances_at(kFeastol);
+    const Noisy lower = biyos::presolve::bound_of(matrix.column(3), Side::Lower, tolerances);
+    const Noisy upper = biyos::presolve::bound_of(matrix.column(3), Side::Upper, tolerances);
+    EXPECT_TRUE(identical(lower.value, 1.0));
+    EXPECT_TRUE(identical(lower.noise, 3e-7));
+    EXPECT_TRUE(identical(upper.value, 10.0));
+    EXPECT_NEAR(upper.noise, 1e-5, 1e-20);
+}
+
 TEST(DerivationTest, Tighter)
 {
     using biyos::presolve::tighter;
