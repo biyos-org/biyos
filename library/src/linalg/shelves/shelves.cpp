@@ -90,7 +90,7 @@ Room Shelves::grow()
         const Outcome &outcome = outcomes_[shelf];
         if (!outcome.fits)
         {
-            budgets_[shelf].grow(outcome.need, outcome.node);
+            budgets_[shelf].grow(outcome.need);
         }
     }
     reserve();

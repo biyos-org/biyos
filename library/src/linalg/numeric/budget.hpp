@@ -34,14 +34,11 @@ class Budget
     Budget(const symbolic::Tree &tree, std::span<const Index> nodes, const Footprint &footprint);
 
     Room room() const noexcept;
-    void grow(const Room &need, Index step) noexcept;
+    void grow(const Room &need) noexcept;
 
   private:
-    Room base_{};
     Room room_{};
     Room cap_{};
-    std::vector<Offset> values_;
-    std::vector<Offset> rows_;
 };
 
 std::vector<Budget> budgets_of(const symbolic::Tree &tree, const Split &split);
