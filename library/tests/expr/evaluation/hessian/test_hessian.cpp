@@ -820,6 +820,12 @@ TEST(HessianTest, Timed)
     TimingTree small;
     const Hessian hessian(graph, std::span(&narrow, 1), {}, {env.stream(), small});
     EXPECT_TRUE(small.nodes().empty());
+    const std::array terms{narrow, arrow(graph, std::vector(x.begin() + 2, x.begin() + 4))};
+    const Offset row = graph.add_sum(0.0, terms, std::array{1.0, 1.0});
+    TimingTree summed;
+    const Hessian merged(graph, std::span(&row, 1), {}, {env.stream(), summed});
+    ASSERT_EQ(summed.nodes().size(), 1U);
+    EXPECT_EQ(summed.nodes()[0].name, "merge");
 }
 
 TEST(HessianTest, Wide)

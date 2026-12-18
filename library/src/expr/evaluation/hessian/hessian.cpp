@@ -126,9 +126,18 @@ std::vector<Offset> lengths_of(const Tape &tape)
     return lengths;
 }
 
-Tape tape_of(const Graph &graph, std::span<const Offset> roots, Elements &elements, Offset budget)
+Tape tape_of(const Graph &graph,
+             std::span<const Offset> roots,
+             Elements &elements,
+             Offset budget,
+             Timing timing)
 {
     Tape tape(graph, elements.nodes, budget);
+    if (std::ranges::adjacent_find(elements.roots) == elements.roots.end())
+    {
+        return tape;
+    }
+    const Timer timer(timing.stream, timing.tree, "expr", "merge");
     std::optional<Elements> merged = merged_of(elements, tape.pattern(), lengths_of(tape), roots);
     if (!merged)
     {
@@ -277,8 +286,8 @@ Hessian::Hessian(const Graph &graph,
                  std::size_t lanes,
                  Offset budget)
     : roots_(roots.size()), elements_(elements_of(graph, roots)),
-      tape_(tape_of(graph, roots, elements_, budget)), shapes_(shapes_of(tape_, elements_, timing)),
-      blocks_(blocks_of(tape_.pattern(), shapes_)),
+      tape_(tape_of(graph, roots, elements_, budget, timing)),
+      shapes_(shapes_of(tape_, elements_, timing)), blocks_(blocks_of(tape_.pattern(), shapes_)),
       lower_(lower_of(tape_.pattern(), blocks_, declared)),
       map_(map_of(lower_, tape_.pattern(), blocks_, declared))
 {
