@@ -170,4 +170,12 @@ void Matrix::remove(Index i) noexcept
     ++removed_;
 }
 
+void Matrix::restore(const Model &model)
+{
+    columns_ = columns_of(model);
+    rows_ = rows_of(model, across_);
+    removed_ = 0;
+    booked_ = 0;
+}
+
 }

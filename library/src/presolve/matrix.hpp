@@ -61,6 +61,7 @@ class Matrix
 
     void book(Index j) noexcept;
     void remove(Index i) noexcept;
+    void restore(const Model &model);
 
   private:
     Lines across_;

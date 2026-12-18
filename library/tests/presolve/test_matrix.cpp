@@ -121,6 +121,25 @@ TEST(MatrixTest, Counts)
     EXPECT_EQ(matrix.n_booked(), 2);
 }
 
+TEST(MatrixTest, Restore)
+{
+    const Model model = sample();
+    Matrix matrix(model);
+    matrix.book(0);
+    matrix.book(1);
+    matrix.remove(1);
+    matrix.restore(model);
+    EXPECT_FALSE(matrix.column(0).booked);
+    EXPECT_FALSE(matrix.column(1).booked);
+    EXPECT_TRUE(matrix.row(1).kept);
+    EXPECT_EQ(matrix.row(0).live, 1);
+    EXPECT_EQ(matrix.row(1).live, 2);
+    EXPECT_EQ(matrix.row(2).live, 1);
+    EXPECT_EQ(matrix.n_removed(), 0);
+    EXPECT_EQ(matrix.n_booked(), 0);
+    EXPECT_EQ(matrix.row(1).bounds.upper, 7.0);
+}
+
 TEST(MatrixTest, Bands)
 {
     Model model = sample();
