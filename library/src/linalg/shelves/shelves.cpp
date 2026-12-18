@@ -183,7 +183,7 @@ bool Shelves::stopped() const noexcept
     return !std::ranges::all_of(tasks, &Outcome::fits) || std::ranges::any_of(tasks, refused);
 }
 
-Offset Shelves::working(std::size_t lane) const noexcept
+Offset Shelves::stack_of(std::size_t lane) const noexcept
 {
     const std::size_t shelves = lane == 0 ? budgets_.size() : to_size(split_.tasks());
     Offset most = 0;
@@ -205,7 +205,7 @@ void Shelves::reserve()
     store_.reserve(shelves, size_, nodes_);
     for (std::size_t lane = 0; lane < lanes_.size(); ++lane)
     {
-        lanes_[lane].stack.reserve(working(lane));
+        lanes_[lane].stack.reserve(stack_of(lane));
         lanes_[lane].scratch.reserve(front());
         lanes_[lane].pivoting->prepare(front());
     }

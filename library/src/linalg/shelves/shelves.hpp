@@ -73,7 +73,7 @@ class Shelves
 
     numeric::Outcome pass(const Job &job, Index shelf, Lane &lane, Kernel &kernel);
     bool stopped() const noexcept;
-    Offset working(std::size_t lane) const noexcept;
+    Offset stack_of(std::size_t lane) const noexcept;
     void reserve();
 
     Threads threads_;
