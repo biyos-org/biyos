@@ -37,7 +37,7 @@ std::vector<Room> mixed()
 
 TEST(LayoutTest, Lanes)
 {
-    const Layout layout{.shared = kSmall, .top = kLarge};
+    const Layout layout{.threshold = kSmall, .top = kLarge};
     EXPECT_EQ(layout.lane(kTopLane), kLarge);
     EXPECT_EQ(layout.lane(kTopLane + 1), kSmall);
     EXPECT_FALSE(layout.in_place(room_of(kSmall, kHeld)));
@@ -49,26 +49,26 @@ TEST(LayoutTest, Lanes)
 TEST(LayoutTest, Mixed)
 {
     const std::vector<Room> tasks = mixed();
-    EXPECT_EQ(layout_of(tasks, kRoot, 1).shared, kLarge);
-    EXPECT_EQ(layout_of(tasks, kRoot, 2).shared, kSmall);
-    EXPECT_EQ(layout_of(tasks, kRoot, 8).shared, 0);
+    EXPECT_EQ(layout_of(tasks, kRoot, 1).threshold, kLarge);
+    EXPECT_EQ(layout_of(tasks, kRoot, 2).threshold, kSmall);
+    EXPECT_EQ(layout_of(tasks, kRoot, 8).threshold, 0);
 }
 
 TEST(LayoutTest, Tie)
 {
     const std::vector<Room> tasks{room_of(kSmall, 0)};
-    EXPECT_EQ(layout_of(tasks, kSmall, 2).shared, 0);
+    EXPECT_EQ(layout_of(tasks, kSmall, 2).threshold, 0);
 }
 
 TEST(LayoutTest, Order)
 {
     const std::vector<Room> tasks{room_of(8, 4), room_of(4, 1), room_of(4, 1)};
-    EXPECT_EQ(layout_of(tasks, 0, 1).shared, 4);
+    EXPECT_EQ(layout_of(tasks, 0, 1).threshold, 4);
 }
 
 TEST(LayoutTest, Empty)
 {
     const Layout layout = layout_of({}, kLarge, 1);
-    EXPECT_EQ(layout.shared, 0);
+    EXPECT_EQ(layout.threshold, 0);
     EXPECT_EQ(layout.lane(kTopLane), kLarge);
 }

@@ -13,7 +13,7 @@ inline constexpr std::size_t kTopLane = 0;
 
 struct Layout
 {
-    Offset shared;
+    Offset threshold;
     Offset top;
 
     bool in_place(const numeric::Room &task) const noexcept;

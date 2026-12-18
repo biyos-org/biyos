@@ -36,12 +36,12 @@ Offset reserve_of(const Layout &layout,
 
 bool Layout::in_place(const numeric::Room &task) const noexcept
 {
-    return task.stack > shared;
+    return task.stack > threshold;
 }
 
 Offset Layout::lane(std::size_t lane) const noexcept
 {
-    return lane == kTopLane ? (std::max)(top, shared) : shared;
+    return lane == kTopLane ? (std::max)(top, threshold) : threshold;
 }
 
 Offset Layout::held(const numeric::Room &task) const noexcept
@@ -51,13 +51,13 @@ Offset Layout::held(const numeric::Room &task) const noexcept
 
 Layout layout_of(std::span<const numeric::Room> tasks, Offset top, std::size_t lanes) noexcept
 {
-    Layout best{.shared = 0, .top = top};
+    Layout best{.threshold = 0, .top = top};
     Offset least = reserve_of(best, tasks, lanes);
     for (const numeric::Room &task : tasks)
     {
-        const Layout layout{.shared = task.stack, .top = top};
+        const Layout layout{.threshold = task.stack, .top = top};
         const Offset reserve = reserve_of(layout, tasks, lanes);
-        if (reserve < least || (reserve == least && layout.shared < best.shared))
+        if (reserve < least || (reserve == least && layout.threshold < best.threshold))
         {
             best = layout;
             least = reserve;
