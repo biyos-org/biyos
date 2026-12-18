@@ -16,9 +16,9 @@
 namespace biyos::solver::nlp
 {
 
-struct Reduced
+struct Postsolve
 {
-    Presolved &problem;
+    Presolved &presolved;
     const presolve::Reduction &reduction;
     const presolve::Engine &engine;
 };
@@ -27,7 +27,7 @@ class Referee final : public ipm::Exit
 {
   public:
     Referee(const ipm::Form &form,
-            Reduced reduced,
+            Postsolve postsolve,
             ipm::Problem &problem,
             stopping::Policy policy,
             Timing timing);

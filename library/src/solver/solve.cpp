@@ -157,7 +157,7 @@ Result solve(Session &session, std::span<const Real> start)
     nlp::Presolved presolved(problem, reduction, engine);
     ipm::Form form = ipm::Form::build(presolved, lookup, timing);
     nlp::Referee referee(form,
-                         {.problem = presolved, .reduction = reduction, .engine = engine},
+                         {.presolved = presolved, .reduction = reduction, .engine = engine},
                          problem,
                          stopping::Policy(env.registry(), lookup, preset),
                          timing);

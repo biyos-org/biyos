@@ -40,12 +40,13 @@ void note_refusal(Stream stream, const stopping::Report &report) noexcept
 }
 
 Referee::Referee(const ipm::Form &form,
-                 Reduced reduced,
+                 Postsolve postsolve,
                  ipm::Problem &problem,
                  stopping::Policy policy,
                  Timing timing)
-    : reduction_(reduced.reduction), engine_(reduced.engine), expansion_(form, reduced.problem),
-      recheck_(problem), policy_(std::move(policy)), timing_(timing)
+    : reduction_(postsolve.reduction), engine_(postsolve.engine),
+      expansion_(form, postsolve.presolved), recheck_(problem), policy_(std::move(policy)),
+      timing_(timing)
 {
 }
 
