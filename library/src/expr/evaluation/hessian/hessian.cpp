@@ -11,7 +11,6 @@
 #include "core/numeric/zero.hpp"
 #include "core/text/text.hpp"
 #include "core/timing/timer.hpp"
-#include "core/triangle/triangle.hpp"
 #include "expr/evaluation/derivatives/value.hpp"
 #include "expr/evaluation/hessian/coloring.hpp"
 #include "expr/evaluation/hessian/elements.hpp"
@@ -28,7 +27,6 @@
 #include <algorithm>
 #include <cstddef>
 #include <iterator>
-#include <limits>
 #include <optional>
 #include <span>
 #include <string>
@@ -42,29 +40,13 @@ namespace biyos
 namespace
 {
 
-constexpr std::size_t kWidest = std::size_t{1} << (std::numeric_limits<std::size_t>::digits - 1);
 constexpr Offset kGrain = 64;
 constexpr Offset kDense = -1;
-constexpr Offset kPush = 1;
 
 struct Chunk
 {
     std::size_t first;
     std::size_t count;
-};
-
-enum class Method
-{
-    Dense,
-    Coloring,
-    Pushing,
-};
-
-struct Choice
-{
-    Offset pushes;
-    Offset sweeps;
-    Offset length;
 };
 
 [[noreturn]] void refuse(std::string object, std::string reason)
@@ -82,28 +64,6 @@ void check_size(std::string_view object,
         refuse(std::string(object),
                "size " + text_of(given) + ", not " + std::string(name) + " " + text_of(wanted));
     }
-}
-
-std::vector<std::size_t> widths_of(std::size_t lanes)
-{
-    if (lanes > kWidest)
-    {
-        refuse("lanes", text_of(lanes) + " above " + text_of(kWidest));
-    }
-    std::vector<std::size_t> widths;
-    for (std::size_t width = 1; width < lanes; width *= 2)
-    {
-        widths.push_back(width);
-    }
-    widths.push_back(lanes);
-    return widths;
-}
-
-std::size_t class_of(std::span<const std::size_t> widths, std::size_t size) noexcept
-{
-    const auto fits = std::ranges::lower_bound(widths, size);
-    return fits == widths.end() ? widths.size() - 1
-                                : static_cast<std::size_t>(fits - widths.begin());
 }
 
 void seed(std::span<const Index> variables, Chunk chunk, Pass &pass, Real value) noexcept
@@ -166,9 +126,18 @@ std::vector<Offset> lengths_of(const Tape &tape)
     return lengths;
 }
 
-Tape tape_of(const Graph &graph, std::span<const Offset> roots, Elements &elements, Offset budget)
+Tape tape_of(const Graph &graph,
+             std::span<const Offset> roots,
+             Elements &elements,
+             Offset budget,
+             Timing timing)
 {
     Tape tape(graph, elements.nodes, budget);
+    if (std::ranges::adjacent_find(elements.roots) == elements.roots.end())
+    {
+        return tape;
+    }
+    const Timer timer(timing.stream, timing.tree, "expr", "merge");
     std::optional<Elements> merged = merged_of(elements, tape.pattern(), lengths_of(tape), roots);
     if (!merged)
     {
@@ -180,7 +149,7 @@ Tape tape_of(const Graph &graph, std::span<const Offset> roots, Elements &elemen
 
 Offset limit_of(const Elements &elements, Offset e, std::size_t size) noexcept
 {
-    return elements.merged[to_size(e)] ? triangle::n_cells(to_index(size)) : kUnlimited;
+    return elements.merged[to_size(e)] ? block_of(size) : kUnlimited;
 }
 
 std::vector<Shape> shapes_of(const Tape &tape, const Elements &elements, Timing timing)
@@ -237,19 +206,6 @@ bool cheap(std::span<const Entry> entries, std::size_t size, Offset length)
     return star_work(entries, size) <= sweeps_of(size) * length;
 }
 
-Method method_of(const Choice &choice, bool colorable, bool cut) noexcept
-{
-    if (cut)
-    {
-        return Method::Dense;
-    }
-    if (choice.pushes * kPush < choice.sweeps * choice.length)
-    {
-        return Method::Pushing;
-    }
-    return colorable ? Method::Coloring : Method::Dense;
-}
-
 std::string name_of(Method method)
 {
     switch (method)
@@ -272,7 +228,7 @@ void describe(Event &event, Offset e, Method method, const Choice &choice)
     event.fields.push_back(Field{.name = "element", .value = text_of(e)});
     event.fields.push_back(Field{.name = "method", .value = name});
     event.fields.push_back(Field{.name = "pushes", .value = text_of(choice.pushes)});
-    event.fields.push_back(Field{.name = "sweeps", .value = text_of(choice.sweeps)});
+    event.fields.push_back(Field{.name = "sweeps", .value = text_of(sweeps_of(choice.directions))});
     event.fields.push_back(Field{.name = "length", .value = text_of(choice.length)});
 }
 
@@ -330,8 +286,8 @@ Hessian::Hessian(const Graph &graph,
                  std::size_t lanes,
                  Offset budget)
     : roots_(roots.size()), elements_(elements_of(graph, roots)),
-      tape_(tape_of(graph, roots, elements_, budget)), shapes_(shapes_of(tape_, elements_, timing)),
-      blocks_(blocks_of(tape_.pattern(), shapes_)),
+      tape_(tape_of(graph, roots, elements_, budget, timing)),
+      shapes_(shapes_of(tape_, elements_, timing)), blocks_(blocks_of(tape_.pattern(), shapes_)),
       lower_(lower_of(tape_.pattern(), blocks_, declared)),
       map_(map_of(lower_, tape_.pattern(), blocks_, declared))
 {
@@ -388,15 +344,25 @@ void Hessian::choose(Offset e, Shape shape, Stream stream)
     const std::size_t size = variables_of(tape_.pattern(), e).size();
     const std::span<const Entry> entries = entries_of(blocks_, e);
     const Offset length = tape_.length(e);
+    Choice choice{
+        .pushes = shape.pushes,
+        .directions = size,
+        .length = length,
+        .sweep = Method::Dense,
+    };
+    if (shape.cut)
+    {
+        announce(stream, e, Method::Dense, choice);
+        return;
+    }
     std::optional<Coloring> coloring;
-    if (!shape.cut && cheap(entries, size, length))
+    if (cheap(entries, size, length))
     {
         coloring = star_coloring(entries, size);
+        choice.directions = to_size(coloring->directions);
+        choice.sweep = Method::Coloring;
     }
-    const Choice choice{.pushes = shape.pushes,
-                        .sweeps = sweeps_of(coloring ? to_size(coloring->directions) : size),
-                        .length = length};
-    const Method method = method_of(choice, coloring.has_value(), shape.cut);
+    const Method method = method_of(choice);
     announce(stream, e, method, choice);
     switch (method)
     {

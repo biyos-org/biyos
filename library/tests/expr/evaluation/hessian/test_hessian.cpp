@@ -32,6 +32,7 @@ namespace
 {
 
 using biyos::Bits;
+using biyos::Elements;
 using biyos::elements_of;
 using biyos::Entry;
 using biyos::Env;
@@ -44,6 +45,7 @@ using biyos::Hessian;
 using biyos::Index;
 using biyos::kLanes;
 using biyos::Lower;
+using biyos::merged_of;
 using biyos::Offset;
 using biyos::Operator;
 using biyos::Pool;
@@ -86,6 +88,7 @@ constexpr std::array kLaneCounts{std::size_t{1}, std::size_t{2}, std::size_t{3},
 constexpr std::size_t kPicked = 4;
 constexpr Index kTall = 48;
 constexpr Real kWeight = 1.5;
+constexpr std::array<Index, 2> kCliques{9, 16};
 
 Values values_of(Hessian &hessian, std::span<const Real> point, std::span<const Real> weights)
 {
@@ -349,6 +352,43 @@ Offset events_of(const Graph &graph, Offset root)
     TimingTree tree;
     const Hessian hessian(graph, std::span(&root, 1), {}, {env.stream(), tree});
     return events;
+}
+
+Offset pushes_in(const Graph &graph, Offset root)
+{
+    Env env;
+    Offset pushes = 0;
+    const auto count = [&pushes](const Event &event) { pushes += pushes_of(event); };
+    env.events().add_hook(EventKind::Message, EventLevel::Debug, count);
+    TimingTree tree;
+    const Hessian hessian(graph, std::span(&root, 1), {}, {env.stream(), tree});
+    return pushes;
+}
+
+Offset pairs_of(Graph &graph, const std::vector<Offset> &x)
+{
+    std::vector<Offset> terms;
+    for (std::size_t i = 0; i < x.size(); ++i)
+    {
+        for (std::size_t j = i + 1; j < x.size(); ++j)
+        {
+            const Offset product = graph.add(Operator::Product, 1.0, std::array{x[i], x[j]});
+            terms.push_back(unary(graph, Operator::Sin, product));
+        }
+    }
+    return graph.add_sum(0.0, terms, Values(terms.size(), 1.0));
+}
+
+bool merges(const Graph &graph, Offset root)
+{
+    const Elements elements = elements_of(graph, std::span(&root, 1));
+    const Tape tape(graph, elements.nodes);
+    std::vector<Offset> lengths;
+    for (Offset e = 0; e < tape.roots(); ++e)
+    {
+        lengths.push_back(tape.length(e));
+    }
+    return merged_of(elements, tape.pattern(), lengths, std::span(&root, 1)).has_value();
 }
 
 Rows tail_rows(Index size, Real weight)
@@ -791,6 +831,12 @@ TEST(HessianTest, Timed)
     TimingTree small;
     const Hessian hessian(graph, std::span(&narrow, 1), {}, {env.stream(), small});
     EXPECT_TRUE(small.nodes().empty());
+    const std::array terms{narrow, arrow(graph, std::vector(x.begin() + 2, x.begin() + 4))};
+    const Offset row = graph.add_sum(0.0, terms, std::array{1.0, 1.0});
+    TimingTree summed;
+    const Hessian merged(graph, std::span(&row, 1), {}, {env.stream(), summed});
+    ASSERT_EQ(summed.nodes().size(), 1U);
+    EXPECT_EQ(summed.nodes()[0].name, "merge");
 }
 
 TEST(HessianTest, Wide)
@@ -970,13 +1016,10 @@ TEST(HessianTest, Overlap)
     Graph graph;
     const std::vector<Offset> squares = tail_squares(graph, variables(graph, kTall));
     const Offset root = graph.add_sum(0.0, squares, Values(squares.size(), 1.0));
+    EXPECT_LE(pushes_in(graph, root), n_cells(kTall) + kTall);
     Env env;
-    Offset pushes = 0;
-    const auto count = [&pushes](const Event &event) { pushes += pushes_of(event); };
-    env.events().add_hook(EventKind::Message, EventLevel::Debug, count);
     TimingTree tree;
     Hessian hessian(graph, std::span(&root, 1), {}, {env.stream(), tree});
-    EXPECT_LE(pushes, n_cells(kTall) + kTall);
     EXPECT_EQ(hessian.pattern().rows.size(), to_size(n_cells(kTall)));
     const Values point = ramp(kTall, -1.0, 0.05);
     const Values out = values_of(hessian, point, std::array{kWeight});
@@ -1025,13 +1068,10 @@ TEST(HessianTest, Single)
     const std::array bands{band(graph, x), band(graph, x)};
     const Offset root =
         unary(graph, Operator::Abs, graph.add_sum(0.0, bands, std::array{1.0, -0.5}));
+    EXPECT_GT(pushes_in(graph, root), n_cells(kWide));
     Env env;
-    Offset pushes = 0;
-    const auto count = [&pushes](const Event &event) { pushes += pushes_of(event); };
-    env.events().add_hook(EventKind::Message, EventLevel::Debug, count);
     TimingTree tree;
     Hessian hessian(graph, std::span(&root, 1), {}, {env.stream(), tree});
-    EXPECT_GT(pushes, n_cells(kWide));
     EXPECT_EQ(hessian.pattern().rows.size(), to_size(3 * kWide - 3));
     const Values point = ramp(kWide, -1.0, 0.1);
     const Values out = values_of(hessian, point, std::array{kWeight});
@@ -1083,5 +1123,15 @@ TEST(HessianTest, Merged)
         SCOPED_TRACE(lanes);
         Hessian split(graph, roots, {}, {env.stream(), tree}, lanes);
         expect_same(values_of(split, point, weights), out);
+    }
+}
+
+TEST(HessianTest, Pairs)
+{
+    for (const Index size : kCliques)
+    {
+        SCOPED_TRACE(size);
+        Graph graph;
+        EXPECT_FALSE(merges(graph, pairs_of(graph, variables(graph, size))));
     }
 }

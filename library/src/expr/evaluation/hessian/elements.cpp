@@ -30,6 +30,8 @@ struct Term
 
 using Key = std::uint64_t;
 
+constexpr Offset kRead = 1;
+
 void flatten(const Graph &graph, Offset root, Offset index, Elements &elements)
 {
     std::vector<Term> stack{{.node = root, .weight = 1.0}};
@@ -152,18 +154,18 @@ Index distinct_of(const Pattern &pattern,
     return count;
 }
 
-bool cheaper_whole(const Pattern &pattern,
-                   std::span<const Offset> lengths,
-                   std::size_t first,
-                   std::size_t last,
-                   Index size) noexcept
+bool merge_pays(const Pattern &pattern,
+                std::span<const Offset> lengths,
+                std::size_t first,
+                std::size_t last,
+                Index size) noexcept
 {
     Offset apart = 0;
     Offset length = 0;
     for (std::size_t e = first; e < last; ++e)
     {
         apart += dense_work(variables_of(pattern, to_offset(e)).size(), lengths[e]);
-        length += lengths[e] + 1;
+        length += lengths[e] + kRead;
     }
     return dense_work(to_size(size), length) < apart;
 }
@@ -219,7 +221,7 @@ std::optional<Elements> merged_of(const Elements &elements,
     {
         const std::size_t last = end_of(elements, first);
         const Index size = distinct_of(pattern, first, last, stamps);
-        if (cheaper_whole(pattern, lengths, first, last, size))
+        if (merge_pays(pattern, lengths, first, last, size))
         {
             append_root(roots, elements.roots[first], merged);
             any = true;
