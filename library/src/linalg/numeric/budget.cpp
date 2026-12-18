@@ -166,10 +166,11 @@ Room Budget::room() const noexcept
 void Budget::grow(const Room &need, Index step) noexcept
 {
     const std::size_t at = to_size(step);
+    const Offset stack = regrown(room_.stack, need.stack, cap_.stack);
     room_ = {.values = projected(base_.values, room_.values, need.values, values_[at], cap_.values),
              .rows = projected(base_.rows, room_.rows, need.rows, rows_[at], cap_.rows),
-             .stack = regrown(room_.stack, need.stack, cap_.stack),
-             .held = regrown(room_.held, need.held, cap_.held),
+             .stack = stack,
+             .held = (std::min)(regrown(room_.held, need.held, cap_.held), stack),
              .front = static_cast<Index>(regrown(room_.front, need.front, cap_.front))};
 }
 
