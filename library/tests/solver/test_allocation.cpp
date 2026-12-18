@@ -8,11 +8,14 @@
 #include "core/timing/timer.hpp"
 #include "ipm/engine.hpp"
 #include "ipm/form/form.hpp"
+#include "lines.hpp"
 #include "model/evaluation/evaluation.hpp"
 #include "model/model.hpp"
 #include "models.hpp"
+#include "presolve/engine.hpp"
 #include "solver/bricks.hpp"
 #include "solver/nlp/point.hpp"
+#include "solver/nlp/presolved.hpp"
 #include "solver/nlp/problem.hpp"
 #include "solver/nlp/referee.hpp"
 #include "solver/nlp/verify.hpp"
@@ -53,10 +56,12 @@ std::size_t refereed_allocations(int limit)
     const biyos::Model model = biyos::test::quadratic(biyos::ObjectiveSense::Minimize);
     biyos::Evaluation evaluation(model, env.stream(), env.pool());
     biyos::solver::nlp::Problem problem(model, evaluation, lookup);
-    biyos::ipm::Form form = biyos::ipm::Form::build(problem, lookup, timing);
+    const biyos::presolve::Engine engine(env.registry(), lookup, {});
+    biyos::solver::nlp::Presolved presolved(problem, biyos::test::reduction_of(model), engine);
+    biyos::ipm::Form form = biyos::ipm::Form::build(presolved, lookup, timing);
     const biyos::Deadline deadline(lookup, env.clock(), env.interrupt());
     biyos::stopping::Policy policy(env.registry(), strict, Stopping::Kkt);
-    biyos::solver::nlp::Referee referee(form, problem, std::move(policy), timing);
+    biyos::solver::nlp::Referee referee(form, presolved, problem, std::move(policy), timing);
     const std::vector<Real> start(4, 0.0);
     const std::size_t before = allocations();
     const biyos::ipm::Outcome outcome = biyos::ipm::solve(form,
@@ -84,7 +89,9 @@ TEST(AllocationTest, Recheck)
     const biyos::Model model = biyos::test::quadratic(biyos::ObjectiveSense::Minimize);
     biyos::Evaluation evaluation(model, env.stream(), env.pool());
     biyos::solver::nlp::Problem problem(model, evaluation, lookup);
-    biyos::ipm::Form form = biyos::ipm::Form::build(problem, lookup, timing);
+    const biyos::presolve::Engine engine(env.registry(), lookup, {});
+    biyos::solver::nlp::Presolved presolved(problem, biyos::test::reduction_of(model), engine);
+    biyos::ipm::Form form = biyos::ipm::Form::build(presolved, lookup, timing);
     const biyos::Deadline deadline(lookup, env.clock(), env.interrupt());
     const std::vector<Real> start(4, 0.0);
     const biyos::ipm::Outcome outcome = biyos::ipm::solve(form,
@@ -95,7 +102,7 @@ TEST(AllocationTest, Recheck)
                                                           deadline,
                                                           timing,
                                                           nullptr);
-    biyos::solver::nlp::Expansion expansion(form, problem);
+    biyos::solver::nlp::Expansion expansion(form, presolved);
     biyos::solver::nlp::Recheck recheck(problem);
     biyos::stopping::Policy policy(env.registry(), lookup, Stopping::Kkt);
     recheck.verify(expansion.point_of(outcome.iterate), policy, timing);

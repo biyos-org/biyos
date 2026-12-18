@@ -16,6 +16,7 @@
 #include "model/model.hpp"
 #include "model/session/session.hpp"
 #include "models.hpp"
+#include "presolve/bricks.hpp"
 #include "refusal.hpp"
 #include "solver/bricks.hpp"
 #include "solver/result.hpp"
@@ -247,6 +248,7 @@ class RecheckTest : public testing::Test
     {
         biyos::linalg::add_bricks(env.registry(), env.pool());
         biyos::ipm::add_bricks(env.registry());
+        biyos::presolve::add_bricks(env.registry());
         for (const std::string_view name : kNames)
         {
             env.registry().add<StoppingTest>(name, {}, rejecting(name, name == rejected));
@@ -451,6 +453,7 @@ TEST_P(SolveTest, Spans)
     EXPECT_TRUE(spans.contains("solver/solve"));
     EXPECT_TRUE(spans.contains("solver/check"));
     EXPECT_TRUE(spans.contains("solver/problem"));
+    EXPECT_TRUE(spans.contains("solver/presolve"));
     EXPECT_TRUE(spans.contains("solver/point"));
     EXPECT_TRUE(spans.contains("solver/verify"));
     EXPECT_TRUE(spans.contains("solver/settle"));
