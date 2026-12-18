@@ -21,7 +21,8 @@ namespace
 constexpr std::size_t kWidest = std::size_t{1} << (std::numeric_limits<std::size_t>::digits - 1);
 constexpr Offset kScalar = 1;
 constexpr Offset kPush = 1;
-constexpr Offset kEntry = kScalar + static_cast<Offset>(kLanes);
+constexpr Offset kEntry = 1;
+constexpr Offset kVisit = kScalar + to_offset(kLanes);
 
 std::size_t width_of(std::size_t directions, std::size_t lanes) noexcept
 {
@@ -43,18 +44,17 @@ std::vector<std::size_t> widths_of(std::size_t lanes)
                     "lanes",
                     text_of(lanes) + " above " + text_of(kWidest));
     }
-    std::vector<std::size_t> widths;
-    for (std::size_t width = 1; width < lanes; width *= 2)
+    std::vector<std::size_t> widths{1};
+    while (widths.back() < lanes)
     {
-        widths.push_back(width);
+        widths.push_back(width_of(2 * widths.back(), lanes));
     }
-    widths.push_back(lanes);
     return widths;
 }
 
 std::size_t class_of(std::span<const std::size_t> widths, std::size_t directions) noexcept
 {
-    const auto fits = std::ranges::lower_bound(widths, width_of(directions, widths.back()));
+    const auto fits = std::ranges::lower_bound(widths, (std::min)(directions, widths.back()));
     return static_cast<std::size_t>(fits - widths.begin());
 }
 
@@ -63,7 +63,7 @@ Offset sweeps_of(std::size_t directions) noexcept
     return to_offset((directions + kLanes - 1) / kLanes);
 }
 
-Offset block_of(std::size_t size) noexcept
+Offset cells_of(std::size_t size) noexcept
 {
     return triangle::n_cells(to_index(size));
 }
@@ -90,7 +90,12 @@ Offset dense_work(std::size_t size, Offset length) noexcept
         .length = length,
         .sweep = Method::Dense,
     };
-    return block_of(size) * kEntry + work_of(Method::Dense, dense);
+    return cells_of(size) * kEntry + work_of(Method::Dense, dense);
+}
+
+bool coloring_pays(Offset visits, const Choice &choice) noexcept
+{
+    return visits * kVisit <= work_of(Method::Dense, choice);
 }
 
 Method method_of(const Choice &choice) noexcept

@@ -126,6 +126,40 @@ std::vector<Offset> lengths_of(const Tape &tape)
     return lengths;
 }
 
+std::vector<Offset> split_rows(const Elements &elements)
+{
+    std::vector<Offset> rows;
+    for (std::size_t e = 1; e < elements.roots.size(); ++e)
+    {
+        const Offset row = elements.roots[e];
+        if (row == elements.roots[e - 1] && (rows.empty() || rows.back() != row))
+        {
+            rows.push_back(row);
+        }
+    }
+    return rows;
+}
+
+std::vector<Offset> row_lengths(const Graph &graph,
+                                std::span<const Offset> roots,
+                                const Elements &elements,
+                                Offset budget)
+{
+    const std::vector<Offset> rows = split_rows(elements);
+    std::vector<Offset> nodes;
+    for (const Offset row : rows)
+    {
+        nodes.push_back(roots[to_size(row)]);
+    }
+    const Tape tape(graph, nodes, budget);
+    std::vector<Offset> lengths(roots.size(), 0);
+    for (std::size_t k = 0; k < rows.size(); ++k)
+    {
+        lengths[to_size(rows[k])] = tape.length(to_offset(k));
+    }
+    return lengths;
+}
+
 Tape tape_of(const Graph &graph,
              std::span<const Offset> roots,
              Elements &elements,
@@ -138,7 +172,10 @@ Tape tape_of(const Graph &graph,
         return tape;
     }
     const Timer timer(timing.stream, timing.tree, "expr", "merge");
-    std::optional<Elements> merged = merged_of(elements, tape.pattern(), lengths_of(tape), roots);
+    const std::vector<Offset> members = lengths_of(tape);
+    const std::vector<Offset> rows = row_lengths(graph, roots, elements, budget);
+    const Lengths lengths{.elements = members, .rows = rows};
+    std::optional<Elements> merged = merged_of(elements, tape.pattern(), lengths, roots);
     if (!merged)
     {
         return tape;
@@ -149,7 +186,7 @@ Tape tape_of(const Graph &graph,
 
 Offset limit_of(const Elements &elements, Offset e, std::size_t size) noexcept
 {
-    return elements.merged[to_size(e)] ? block_of(size) : kUnlimited;
+    return elements.merged[to_size(e)] ? cells_of(size) : kUnlimited;
 }
 
 std::vector<Shape> shapes_of(const Tape &tape, const Elements &elements, Timing timing)
@@ -199,11 +236,6 @@ Blocks blocks_of(const Pattern &pattern, std::span<const Shape> shapes)
         }
     }
     return blocks;
-}
-
-bool cheap(std::span<const Entry> entries, std::size_t size, Offset length)
-{
-    return star_work(entries, size) <= sweeps_of(size) * length;
 }
 
 std::string name_of(Method method)
@@ -356,7 +388,7 @@ void Hessian::choose(Offset e, Shape shape, Stream stream)
         return;
     }
     std::optional<Coloring> coloring;
-    if (cheap(entries, size, length))
+    if (coloring_pays(star_work(entries, size), choice))
     {
         coloring = star_coloring(entries, size);
         choice.directions = to_size(coloring->directions);
@@ -398,6 +430,11 @@ bool Hessian::colored(Offset element) const noexcept
 bool Hessian::pushed(Offset element) const noexcept
 {
     return pushed_[to_size(element)] != kDense;
+}
+
+bool Hessian::merged(Offset element) const noexcept
+{
+    return elements_.merged[to_size(element)];
 }
 
 const Lower &Hessian::pattern() const noexcept

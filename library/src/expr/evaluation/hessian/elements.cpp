@@ -30,8 +30,6 @@ struct Term
 
 using Key = std::uint64_t;
 
-constexpr Offset kRead = 1;
-
 void flatten(const Graph &graph, Offset root, Offset index, Elements &elements)
 {
     std::vector<Term> stack{{.node = root, .weight = 1.0}};
@@ -158,14 +156,13 @@ bool merge_pays(const Pattern &pattern,
                 std::span<const Offset> lengths,
                 std::size_t first,
                 std::size_t last,
-                Index size) noexcept
+                Index size,
+                Offset length) noexcept
 {
     Offset apart = 0;
-    Offset length = 0;
     for (std::size_t e = first; e < last; ++e)
     {
         apart += dense_work(variables_of(pattern, to_offset(e)).size(), lengths[e]);
-        length += lengths[e] + kRead;
     }
     return dense_work(to_size(size), length) < apart;
 }
@@ -211,7 +208,7 @@ Elements elements_of(const Graph &graph, std::span<const Offset> roots)
 
 std::optional<Elements> merged_of(const Elements &elements,
                                   const Pattern &pattern,
-                                  std::span<const Offset> lengths,
+                                  Lengths lengths,
                                   std::span<const Offset> roots)
 {
     Elements merged;
@@ -221,7 +218,8 @@ std::optional<Elements> merged_of(const Elements &elements,
     {
         const std::size_t last = end_of(elements, first);
         const Index size = distinct_of(pattern, first, last, stamps);
-        if (merge_pays(pattern, lengths, first, last, size))
+        const Offset row = lengths.rows[to_size(elements.roots[first])];
+        if (last - first > 1 && merge_pays(pattern, lengths.elements, first, last, size, row))
         {
             append_root(roots, elements.roots[first], merged);
             any = true;

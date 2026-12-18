@@ -38,6 +38,12 @@ struct Lower
     std::vector<Index> rows;
 };
 
+struct Lengths
+{
+    std::span<const Offset> elements;
+    std::span<const Offset> rows;
+};
+
 struct Map
 {
     std::vector<Offset> blocks;
@@ -50,7 +56,7 @@ std::span<const Entry> entries_of(const Blocks &blocks, Offset element) noexcept
 Elements elements_of(const Graph &graph, std::span<const Offset> roots);
 std::optional<Elements> merged_of(const Elements &elements,
                                   const Pattern &pattern,
-                                  std::span<const Offset> lengths,
+                                  Lengths lengths,
                                   std::span<const Offset> roots);
 void add_dense(std::size_t size, Blocks &blocks);
 Blocks dense_of(const Pattern &pattern);
