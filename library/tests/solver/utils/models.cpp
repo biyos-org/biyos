@@ -18,6 +18,9 @@ namespace biyos::test
 namespace
 {
 
+constexpr Index kWeibullRows = 99;
+constexpr Real kUnderflow = 800.0;
+
 Real exp_below(Real x, Real limit) noexcept
 {
     return x > limit ? kInfinity : std::exp(x);
