@@ -29,14 +29,15 @@ class Restoration : public Brick
 
     Problem *prepare(Form &form, Timing timing);
     Real start(const Entry &entry, Iterate &inner);
-    void recover(const Iterate &inner, std::span<Real> x, std::span<Real> s) const;
+    void recover(const Iterate &inner, std::span<Real> x, std::span<Real> s, Timing timing);
 
   private:
     virtual Problem *do_prepare(Form &form, Timing timing) = 0;
     virtual Real do_start(const Entry &entry, Iterate &inner) = 0;
     virtual void do_recover(const Iterate &inner,
                             std::span<Real> x,
-                            std::span<Real> s) const noexcept = 0;
+                            std::span<Real> s,
+                            Timing timing) = 0;
 
     bool prepared_ = false;
 };

@@ -63,6 +63,7 @@ using biyos::text_of;
 using biyos::Timing;
 using biyos::TimingTree;
 using biyos::to_size;
+using biyos::Tolerances;
 using biyos::ipm::Accepted;
 using biyos::ipm::Barrier;
 using biyos::ipm::Blocks;
@@ -144,6 +145,17 @@ Quadratic pushed()
     return {{.linear = {1.0, 0.0}, .quadratic = {0.0, 0.0, 0.0, 1.0}}, variables, rows};
 }
 
+Quadratic trailing()
+{
+    const std::vector<Bound> variables{{.lower = -kInfinity, .upper = kInfinity},
+                                       {.lower = -kInfinity, .upper = kInfinity}};
+    const std::vector<Row> rows{{.function = {.linear = {1.0, 0.0}, .quadratic = {}},
+                                 .bound = {.lower = 3.0, .upper = 3.0}},
+                                {.function = {.linear = {1.0, 1.0}, .quadratic = {}},
+                                 .bound = {.lower = 0.0, .upper = 10.0}}};
+    return {{.linear = {1.0, 1.0}, .quadratic = {}}, variables, rows};
+}
+
 Quadratic disc(Real lower = -kInfinity)
 {
     const std::vector<Bound> variables{{.lower = -kInfinity, .upper = kInfinity},
@@ -223,9 +235,10 @@ class Lowered final : public Restoration
 
     void do_recover(const Iterate &inner,
                     std::span<Real> x,
-                    std::span<Real> s) const noexcept override
+                    std::span<Real> s,
+                    Timing timing) override
     {
-        feasibility_.recover(inner, x, s);
+        feasibility_.recover(inner, x, s, timing);
     }
 
     Feasibility feasibility_;
@@ -422,6 +435,20 @@ class RestorationTest : public testing::Test
                                  referee);
     }
 
+    std::vector<Real> recovered(Problem &problem, std::vector<Real> x, std::vector<Real> s)
+    {
+        Form form = Form::build(problem, lookup, timing);
+        Feasibility feasibility;
+        const Form inner_form = Form::build(*feasibility.prepare(form, timing), lookup, timing);
+        Iterate inner(inner_form.counts(), Blocks(inner_form).size());
+        inner.x = std::move(x);
+        inner.s = std::move(s);
+        std::vector<Real> outer_x(to_size(form.counts().variables));
+        std::vector<Real> outer_s(to_size(form.counts().slacks));
+        feasibility.recover(inner, outer_x, outer_s, timing);
+        return outer_s;
+    }
+
     Env env;
     Options options{env};
     Lookup lookup{options};
@@ -446,7 +473,7 @@ TEST_F(RestorationTest, Unprepared)
     Unrestored none;
     EXPECT_EQ(failure([&] { none.start({.point = point, .residual = {}, .mu = 1.0}, point); }),
               "internal error: restore: start before prepare");
-    EXPECT_EQ(failure([&] { none.recover(point, x, s); }),
+    EXPECT_EQ(failure([&] { none.recover(point, x, s, timing); }),
               "internal error: restore: recover before prepare");
 }
 
@@ -659,9 +686,44 @@ TEST_F(RestorationTest, Mapped)
     inner.s = {7.0};
     std::vector<Real> x(2);
     std::vector<Real> s(1);
-    feasibility.recover(inner, x, s);
+    TimingTree evaluated;
+    feasibility.recover(inner, x, s, {env.stream(), evaluated});
     EXPECT_EQ(x, (std::vector<Real>{1.0, 2.0}));
-    EXPECT_EQ(s, (std::vector<Real>{7.0}));
+    EXPECT_EQ(s, (std::vector<Real>{-1.0}));
+    EXPECT_EQ(timed(evaluated, "evaluate"), 1U);
+}
+
+TEST_F(RestorationTest, Members)
+{
+    Quadratic problem = trailing();
+    EXPECT_EQ(recovered(problem, {1.0, 2.0, 3.0, 4.0, 5.0, 6.0}, {7.0}), (std::vector<Real>{3.0}));
+}
+
+TEST_F(RestorationTest, Violated)
+{
+    Quadratic problem = mixed();
+    EXPECT_EQ(recovered(problem, {2.0, -4.0, 3.0, 4.0, 5.0, 6.0}, {0.5}), (std::vector<Real>{0.5}));
+}
+
+TEST_F(RestorationTest, Below)
+{
+    Quadratic problem = trailing();
+    EXPECT_EQ(recovered(problem, {-5.0, 1.0, 3.0, 4.0, 5.0, 6.0}, {0.5}), (std::vector<Real>{0.5}));
+}
+
+TEST_F(RestorationTest, Boundary)
+{
+    Quadratic problem = trailing();
+    const Form form = Form::build(problem, lookup, timing);
+    const Real lower = form.relaxed().s.lower[0];
+    const Real upper = form.relaxed().s.upper[0];
+    const Real low = lower + Tolerances::bound_move(lower);
+    const Real high = upper - Tolerances::bound_move(upper);
+    const std::vector<Real> kept{0.5};
+    for (const Real row : {low, high})
+    {
+        EXPECT_EQ(recovered(problem, {row, 0.0, 3.0, 4.0, 5.0, 6.0}, kept), kept);
+    }
 }
 
 TEST_F(RestorationTest, Recover)

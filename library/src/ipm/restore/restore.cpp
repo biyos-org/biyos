@@ -25,10 +25,10 @@ Real Restoration::start(const Entry &entry, Iterate &inner)
     return do_start(entry, inner);
 }
 
-void Restoration::recover(const Iterate &inner, std::span<Real> x, std::span<Real> s) const
+void Restoration::recover(const Iterate &inner, std::span<Real> x, std::span<Real> s, Timing timing)
 {
     check_prepared(prepared_, "restore", "recover");
-    do_recover(inner, x, s);
+    do_recover(inner, x, s, timing);
 }
 
 }

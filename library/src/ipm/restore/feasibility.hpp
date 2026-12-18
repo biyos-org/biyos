@@ -9,6 +9,7 @@
 
 #include <memory>
 #include <span>
+#include <vector>
 
 namespace biyos::ipm
 {
@@ -28,9 +29,11 @@ class Feasibility final : public Restoration
     Real do_start(const Entry &entry, Iterate &inner) override;
     void do_recover(const Iterate &inner,
                     std::span<Real> x,
-                    std::span<Real> s) const noexcept override;
+                    std::span<Real> s,
+                    Timing timing) override;
 
     std::unique_ptr<Elastic> elastic_;
+    std::vector<Real> rows_;
 };
 
 }

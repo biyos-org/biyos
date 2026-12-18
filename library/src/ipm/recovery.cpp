@@ -43,22 +43,27 @@ bool defined(const Measures &measures) noexcept
 class Return final : public Exit
 {
   public:
-    Return(const Restoration &brick, const Target &target, std::span<Real> x, std::span<Real> s)
-        : brick_(brick), target_(target), x_(x), s_(s)
+    Return(Restoration &brick,
+           const Target &target,
+           std::span<Real> x,
+           std::span<Real> s,
+           Timing timing)
+        : brick_(brick), target_(target), x_(x), s_(s), timing_(timing)
     {
     }
 
     bool accepts(const Iterate &iterate) override
     {
-        brick_.recover(iterate, x_, s_);
+        brick_.recover(iterate, x_, s_, timing_);
         return reached(target_.line.measure(x_, s_), target_.goal);
     }
 
   private:
-    const Restoration &brick_;
+    Restoration &brick_;
     const Target &target_;
     std::span<Real> x_;
     std::span<Real> s_;
+    Timing timing_;
 };
 
 }
@@ -84,20 +89,21 @@ Recovery::Recovery(Inner inner,
               stopping::restoration_slots_of(preset),
               deadline,
               timing),
-      start_(engine_.iterate()), x_(to_size(inner.outer.variables)), s_(to_size(inner.outer.slacks))
+      start_(engine_.iterate()), x_(to_size(inner.outer.variables)),
+      s_(to_size(inner.outer.slacks)), timing_(timing)
 {
 }
 
 Resumed Recovery::run(const Entry &entry, Index first, const Target &target)
 {
     const Real mu = brick_.start(entry, start_);
-    Return exit(brick_, target, x_, s_);
+    Return exit(brick_, target, x_, s_, timing_);
     return engine_.resume(start_, mu, first, exit);
 }
 
-void Recovery::recover(std::span<Real> x, std::span<Real> s) const
+void Recovery::recover(std::span<Real> x, std::span<Real> s)
 {
-    brick_.recover(engine_.iterate(), x, s);
+    brick_.recover(engine_.iterate(), x, s, timing_);
 }
 
 }

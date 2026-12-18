@@ -267,6 +267,12 @@ void Form::rows_at(std::span<const Real> x, std::span<Real> rows)
     problem_.rows(work_.x, rows);
 }
 
+void Form::rows(std::span<const Real> x, std::span<Real> rows, Timing timing)
+{
+    const Timer timer(timing.stream, timing.tree, "ipm", "evaluate");
+    rows_at(x, rows);
+}
+
 void Form::jacobian_at(std::span<const Real> x, std::span<Real> values)
 {
     expand(x, work_.x);

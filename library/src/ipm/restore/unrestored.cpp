@@ -22,6 +22,6 @@ Real Unrestored::do_start(const Entry &entry, Iterate &)
     return entry.mu;
 }
 
-void Unrestored::do_recover(const Iterate &, std::span<Real>, std::span<Real>) const noexcept {}
+void Unrestored::do_recover(const Iterate &, std::span<Real>, std::span<Real>, Timing) {}
 
 }
