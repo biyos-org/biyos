@@ -117,7 +117,7 @@ TEST(StackTest, Capacity)
     EXPECT_EQ(stack.open(3).rows(), 3);
 }
 
-TEST(StackTest, Copy)
+TEST(StackTest, Take)
 {
     Stack source;
     source.reserve(16);
@@ -126,12 +126,12 @@ TEST(StackTest, Copy)
     source.settle(0, front.part(1, 1, {2, 2}));
     Stack held;
     held.reserve(4);
-    held.copy(source);
+    held.take(source);
     EXPECT_EQ(held.top(), Offset{4});
     EXPECT_EQ(held.peak(), Offset{4});
     EXPECT_EQ(bits(held.block(0, 2).at(1, 1)), bits(source.block(0, 2).at(1, 1)));
     EXPECT_EQ(bits(held.block(0, 2).at(1, 0)), bits(source.block(0, 2).at(1, 0)));
     held.reserve(3);
-    EXPECT_EQ(failure([&] { held.copy(source); }, ErrorKind::Internal),
+    EXPECT_EQ(failure([&] { held.take(source); }, ErrorKind::Internal),
               "internal error: contribution stack: held part is past the capacity");
 }

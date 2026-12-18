@@ -79,7 +79,7 @@ void Stack::settle(Offset base, Tile<const Real> contribution)
     top_ = base + size_of(order);
 }
 
-void Stack::copy(const Stack &source)
+void Stack::take(const Stack &source)
 {
     if (to_size(source.top_) > values_.size())
     {

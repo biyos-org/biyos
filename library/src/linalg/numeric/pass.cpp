@@ -147,7 +147,7 @@ bool Pass::hold(const Room &room)
     {
         return false;
     }
-    tools_.held[to_size(shelf_)].copy(stack_);
+    tools_.held[to_size(shelf_)].take(stack_);
     return true;
 }
 
