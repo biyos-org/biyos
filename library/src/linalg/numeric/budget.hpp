@@ -31,7 +31,7 @@ class Budget
 {
   public:
     Budget() = default;
-    Budget(const symbolic::Tree &tree, std::span<const Index> nodes, const Footprint &stack);
+    Budget(const symbolic::Tree &tree, std::span<const Index> nodes, const Footprint &footprint);
 
     Room room() const noexcept;
     void grow(const Room &need, Index step) noexcept;

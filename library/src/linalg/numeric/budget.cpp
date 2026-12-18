@@ -137,14 +137,14 @@ bool fits(const Room &need, const Room &room) noexcept
            need.held <= room.held && need.front <= room.front;
 }
 
-Budget::Budget(const symbolic::Tree &tree, std::span<const Index> nodes, const Footprint &stack)
+Budget::Budget(const symbolic::Tree &tree, std::span<const Index> nodes, const Footprint &footprint)
     : values_(prefix_of(tree.nodes, nodes, values_in)), rows_(prefix_of(tree.nodes, nodes, rows_in))
 {
     const Index order = tree.permutation.size();
     base_ = {.values = last_of(values_),
              .rows = last_of(rows_),
-             .stack = stack.peak,
-             .held = stack.held,
+             .stack = footprint.peak,
+             .held = footprint.held,
              .front = front_of(tree.nodes, nodes)};
     cap_ = {.values = Stack::size_of(order),
             .rows = Offset{order} * to_index(tree.nodes.size()),
