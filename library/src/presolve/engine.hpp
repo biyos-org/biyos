@@ -7,6 +7,7 @@
 #include "core/timing/timer.hpp"
 #include "model/model.hpp"
 #include "presolve/duals.hpp"
+#include "presolve/notices.hpp"
 #include "presolve/reduce/reduce.hpp"
 #include "presolve/reduction.hpp"
 
@@ -50,12 +51,14 @@ class Engine
     };
 
     std::vector<std::size_t> slots_of(Pass pass) const;
-    void settle(Reduction &reduction, Timing timing);
-    void sweep(Reduction &reduction, Timing timing);
+    std::vector<Tally> blank_tallies() const;
+    void settle(Reduction &reduction, std::span<Tally> tallies, Timing timing);
+    void sweep(Reduction &reduction, std::span<Tally> tallies, Timing timing);
     void run(std::size_t slot,
              const Queue &batch,
              Reduction &reduction,
              Queue &changes,
+             std::span<Tally> tallies,
              Timing timing);
 
     std::vector<Member> list_;

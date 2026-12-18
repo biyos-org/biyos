@@ -1,5 +1,6 @@
 #include "core/bricks/registry.hpp"
 #include "core/env/env.hpp"
+#include "core/events/event.hpp"
 #include "core/numbers.hpp"
 #include "core/numeric/identical.hpp"
 #include "core/options/lookup.hpp"
@@ -21,6 +22,7 @@
 #include <cstdint>
 #include <memory>
 #include <span>
+#include <string>
 #include <string_view>
 #include <vector>
 
@@ -28,6 +30,9 @@ namespace
 {
 
 using biyos::Env;
+using biyos::Event;
+using biyos::EventKind;
+using biyos::EventLevel;
 using biyos::Family;
 using biyos::identical;
 using biyos::Index;
@@ -153,10 +158,38 @@ std::int64_t batches(const TimingTree &tree, std::string_view name)
     return total;
 }
 
+struct Message
+{
+    EventLevel level;
+    std::string text;
+    std::vector<std::string> fields;
+};
+
 class EngineTest : public testing::Test
 {
   protected:
-    EngineTest() { biyos::solver::add_bricks(env_.registry(), env_.pool()); }
+    EngineTest()
+    {
+        biyos::solver::add_bricks(env_.registry(), env_.pool());
+        env_.events().add_hook(EventKind::Message, EventLevel::Debug, keep());
+    }
+
+    biyos::Hook keep()
+    {
+        return [this](const Event &event) { messages.push_back(message_of(event)); };
+    }
+
+    static Message message_of(const Event &event)
+    {
+        Message message{.level = event.level,
+                        .text = event.module + ": " + event.text,
+                        .fields = {}};
+        for (const biyos::Field &field : event.fields)
+        {
+            message.fields.push_back(field.name + "=" + field.value);
+        }
+        return message;
+    }
 
     Engine made() { return Engine(env_.registry(), Lookup(env_.options())); }
 
@@ -175,6 +208,7 @@ class EngineTest : public testing::Test
     Env env_;
     TimingTree tree_;
     std::vector<Index> log_;
+    std::vector<Message> messages;
 };
 
 }
@@ -340,4 +374,50 @@ TEST_F(EngineTest, PostsolveOff)
     EXPECT_TRUE(identical(lambda[0], 2.0));
     EXPECT_TRUE(identical(z[0], 0.5));
     EXPECT_TRUE(identical(z[1], -0.5));
+}
+
+TEST_F(EngineTest, Summary)
+{
+    Engine engine = made();
+    reduced(engine, fixed_row(3.0));
+    ASSERT_EQ(messages.size(), 1U);
+    EXPECT_EQ(messages[0].level, EventLevel::Info);
+    EXPECT_EQ(messages[0].text,
+              "presolve: fixed: removed 0, booked 2, batches 1; "
+              "empty: removed 1, booked 0, batches 1");
+    EXPECT_EQ(messages[0].fields,
+              (std::vector<std::string>{"fixed.removed=0",
+                                        "fixed.booked=2",
+                                        "fixed.batches=1",
+                                        "empty.removed=1",
+                                        "empty.booked=0",
+                                        "empty.batches=1"}));
+}
+
+TEST_F(EngineTest, SummaryPasses)
+{
+    Engine engine = made(kBothPasses);
+    reduced(engine, fixed_row(3.0));
+    ASSERT_EQ(messages.size(), 1U);
+    EXPECT_EQ(messages[0].text,
+              "presolve: fixed: removed 0, booked 2, batches 1; "
+              "empty: removed 1, booked 0, batches 1; "
+              "empty: removed 0, booked 0, batches 1");
+}
+
+TEST_F(EngineTest, SummaryRepeated)
+{
+    Engine engine = made();
+    reduced(engine, fixed_row(3.0));
+    reduced(engine, fixed_row(3.0));
+    ASSERT_EQ(messages.size(), 2U);
+    EXPECT_EQ(messages[1].fields, messages[0].fields);
+}
+
+TEST_F(EngineTest, SilentOff)
+{
+    switch_off(Option::Presolve);
+    Engine engine = made();
+    reduced(engine, fixed_row(3.0));
+    EXPECT_TRUE(messages.empty());
 }
