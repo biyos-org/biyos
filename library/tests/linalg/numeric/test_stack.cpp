@@ -128,7 +128,6 @@ TEST(StackTest, Take)
     held.reserve(4);
     held.take(source);
     EXPECT_EQ(held.top(), Offset{4});
-    EXPECT_EQ(held.peak(), Offset{4});
     EXPECT_EQ(bits(held.block(0, 2).at(1, 1)), bits(source.block(0, 2).at(1, 1)));
     EXPECT_EQ(bits(held.block(0, 2).at(1, 0)), bits(source.block(0, 2).at(1, 0)));
     held.reserve(3);

@@ -87,7 +87,6 @@ void Stack::take(const Stack &source)
     }
     std::copy_n(source.values_.begin(), source.top_, values_.begin());
     top_ = source.top_;
-    peak_ = top_;
 }
 
 }
