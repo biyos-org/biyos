@@ -4,6 +4,7 @@
 #include "core/memory/slice.hpp"
 #include "core/numbers.hpp"
 #include "core/text/text.hpp"
+#include "expr/evaluation/hessian/work.hpp"
 #include "expr/graph/graph.hpp"
 #include "expr/graph/node.hpp"
 #include "expr/sparsity/reach.hpp"
@@ -11,6 +12,7 @@
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
+#include <optional>
 #include <span>
 #include <vector>
 
@@ -40,6 +42,7 @@ void flatten(const Graph &graph, Offset root, Offset index, Elements &elements)
             elements.nodes.push_back(term.node);
             elements.roots.push_back(index);
             elements.weights.push_back(term.weight);
+            elements.merged.push_back(false);
             continue;
         }
         const std::span<const Offset> children = graph.children(term.node);
@@ -119,6 +122,68 @@ Index columns_of(const Pattern &pattern, std::span<const Entry> declared) noexce
     return size;
 }
 
+std::size_t end_of(const Elements &elements, std::size_t first) noexcept
+{
+    std::size_t last = first;
+    while (last < elements.roots.size() && elements.roots[last] == elements.roots[first])
+    {
+        ++last;
+    }
+    return last;
+}
+
+Index distinct_of(const Pattern &pattern,
+                  std::size_t first,
+                  std::size_t last,
+                  std::vector<std::size_t> &stamps)
+{
+    Index count = 0;
+    for (std::size_t e = first; e < last; ++e)
+    {
+        for (const Index variable : variables_of(pattern, to_offset(e)))
+        {
+            if (stamps[to_size(variable)] != last)
+            {
+                stamps[to_size(variable)] = last;
+                ++count;
+            }
+        }
+    }
+    return count;
+}
+
+bool cheaper_whole(const Pattern &pattern,
+                   std::span<const Offset> lengths,
+                   std::size_t first,
+                   std::size_t last,
+                   Index size) noexcept
+{
+    Offset apart = 0;
+    Offset length = 0;
+    for (std::size_t e = first; e < last; ++e)
+    {
+        apart += dense_work(variables_of(pattern, to_offset(e)).size(), lengths[e]);
+        length += lengths[e] + 1;
+    }
+    return dense_work(to_size(size), length) < apart;
+}
+
+void append(const Elements &from, std::size_t e, Elements &to)
+{
+    to.nodes.push_back(from.nodes[e]);
+    to.roots.push_back(from.roots[e]);
+    to.weights.push_back(from.weights[e]);
+    to.merged.push_back(from.merged[e]);
+}
+
+void append_root(std::span<const Offset> roots, Offset row, Elements &to)
+{
+    to.nodes.push_back(roots[to_size(row)]);
+    to.roots.push_back(row);
+    to.weights.push_back(1.0);
+    to.merged.push_back(true);
+}
+
 }
 
 std::span<const Index> variables_of(const Pattern &pattern, Offset element) noexcept
@@ -140,6 +205,39 @@ Elements elements_of(const Graph &graph, std::span<const Offset> roots)
         flatten(graph, roots[r], to_offset(r), elements);
     }
     return elements;
+}
+
+std::optional<Elements> merged_of(const Elements &elements,
+                                  const Pattern &pattern,
+                                  std::span<const Offset> lengths,
+                                  std::span<const Offset> roots)
+{
+    Elements merged;
+    std::vector<std::size_t> stamps(to_size(columns_of(pattern, {})), 0);
+    bool any = false;
+    for (std::size_t first = 0; first < elements.nodes.size();)
+    {
+        const std::size_t last = end_of(elements, first);
+        const Index size = distinct_of(pattern, first, last, stamps);
+        if (cheaper_whole(pattern, lengths, first, last, size))
+        {
+            append_root(roots, elements.roots[first], merged);
+            any = true;
+        }
+        else
+        {
+            for (std::size_t e = first; e < last; ++e)
+            {
+                append(elements, e, merged);
+            }
+        }
+        first = last;
+    }
+    if (!any)
+    {
+        return std::nullopt;
+    }
+    return merged;
 }
 
 void add_dense(std::size_t size, Blocks &blocks)

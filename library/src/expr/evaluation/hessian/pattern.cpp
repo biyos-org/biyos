@@ -29,6 +29,15 @@ void merge(std::vector<std::uint32_t> &row)
     row.erase(std::ranges::unique(row).begin(), row.end());
 }
 
+void compact(std::vector<std::uint32_t> &row)
+{
+    merge(row);
+    if (2 * row.size() > row.capacity())
+    {
+        row.reserve(2 * row.capacity());
+    }
+}
+
 bool before(Entry a, Entry b) noexcept
 {
     return a.column != b.column ? a.column < b.column : a.row < b.row;
@@ -42,8 +51,9 @@ Pusher::Pusher(const Tape &tape)
 {
 }
 
-Shape Pusher::shape(Offset element)
+Shape Pusher::shape(Offset element, Offset limit)
 {
+    limit_ = limit;
     start(element);
     rise(element);
     const Block &block = block_of(tape_.blocks().subspan(to_size(tape_.prepass())), element);
@@ -51,8 +61,19 @@ Shape Pusher::shape(Offset element)
     walk(block, output);
     const std::uint32_t root = occupants_[block.outputs[output]];
     eliminate();
+    if (over())
+    {
+        return {.entries = {},
+                .pushes = pushes_,
+                .cut = true,
+                .nodes = {},
+                .operands = {},
+                .links = {},
+                .root = root};
+    }
     return {.entries = entries(),
             .pushes = pushes_,
+            .cut = false,
             .nodes = std::move(nodes_),
             .operands = std::move(operands_),
             .links = std::move(links_),
@@ -210,6 +231,11 @@ void Pusher::gather(const Instruction &instruction,
     }
 }
 
+bool Pusher::over() const noexcept
+{
+    return pushes_ > limit_;
+}
+
 void Pusher::eliminate()
 {
     const std::size_t ids = variables_ + nodes_.size();
@@ -219,7 +245,7 @@ void Pusher::eliminate()
     {
         row.clear();
     }
-    for (std::size_t n = nodes_.size(); n > 0; --n)
+    for (std::size_t n = nodes_.size(); n > 0 && !over(); --n)
     {
         const Node &node = nodes_[n - 1];
         const std::span<const std::uint32_t> operands =
@@ -235,6 +261,10 @@ void Pusher::push(std::uint32_t id, std::span<const std::uint32_t> operands)
     merge(row);
     for (const std::uint32_t neighbour : row)
     {
+        if (over())
+        {
+            return;
+        }
         if (neighbour == id)
         {
             pairs(operands);
@@ -261,7 +291,7 @@ void Pusher::create(const Node &node, std::span<const std::uint32_t> operands)
         link(operands.back(), operands.back());
         return;
     case Bending::Cross:
-        for (std::size_t k = 0; k < operands.size(); ++k)
+        for (std::size_t k = 0; k < operands.size() && !over(); ++k)
         {
             for (std::size_t m = k + 1; m < operands.size(); ++m)
             {
@@ -274,7 +304,7 @@ void Pusher::create(const Node &node, std::span<const std::uint32_t> operands)
 
 void Pusher::pairs(std::span<const std::uint32_t> operands)
 {
-    for (std::size_t k = 0; k < operands.size(); ++k)
+    for (std::size_t k = 0; k < operands.size() && !over(); ++k)
     {
         for (std::size_t m = k; m < operands.size(); ++m)
         {
@@ -285,7 +315,12 @@ void Pusher::pairs(std::span<const std::uint32_t> operands)
 
 void Pusher::link(std::uint32_t a, std::uint32_t b)
 {
-    rows_[(std::max)(a, b)].push_back((std::min)(a, b));
+    std::vector<std::uint32_t> &row = rows_[(std::max)(a, b)];
+    if (!row.empty() && row.size() == row.capacity())
+    {
+        compact(row);
+    }
+    row.push_back((std::min)(a, b));
     ++links_[(std::max)(a, b)];
     ++pushes_;
 }

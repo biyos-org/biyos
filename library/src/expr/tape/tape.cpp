@@ -301,6 +301,28 @@ std::uint64_t Compiler::points(Offset node, Block &block)
     return places_[pwl];
 }
 
+Offset reads_of(const Instruction &instruction) noexcept
+{
+    if (form_of(instruction.op) != Form::Listed)
+    {
+        return 1;
+    }
+    return Offset{instruction.second} - Offset{instruction.first};
+}
+
+Offset length_of(const Block &block, std::size_t output) noexcept
+{
+    Offset length = 0;
+    for (const Run run : slice(std::span(block.runs), block.starts, output))
+    {
+        for (std::uint32_t k = run.begin; k < run.end; ++k)
+        {
+            length += reads_of(block.instructions[k]);
+        }
+    }
+    return length;
+}
+
 }
 
 Tape::Tape(const Graph &graph, std::span<const Offset> roots, Offset budget)
@@ -355,15 +377,17 @@ std::span<const Block> Tape::blocks() const noexcept
 
 std::span<const Run> Tape::runs(Offset root) const
 {
+    const Block &block = partition(root);
+    return slice(std::span(block.runs), block.starts, to_size(root - block.begin));
+}
+
+const Block &Tape::partition(Offset root) const
+{
     if (root < 0 || root >= roots_)
     {
         throw Error(ErrorKind::InvalidArgument, "tape", "root " + text_of(root) + " is unknown");
     }
-    const std::span<const Block> partitions = std::span(blocks_).subspan(to_size(prepass_));
-    const auto after = std::ranges::upper_bound(partitions, root, {}, &Block::begin);
-    const Block &block = *(after - 1);
-    const std::size_t output = to_size(root - block.begin);
-    return slice(std::span(block.runs), block.starts, output);
+    return block_of(std::span(blocks_).subspan(to_size(prepass_)), root);
 }
 
 const Pattern &Tape::pattern() const noexcept
@@ -376,6 +400,22 @@ std::span<const Range> Tape::route(Offset root) const noexcept
     const Offset begin = reach_.route.starts[to_size(root)];
     const Offset end = reach_.route.starts[to_size(root) + 1];
     return std::span(reach_.route.runs).subspan(to_size(begin), to_size(end - begin));
+}
+
+Offset Tape::length(Offset root) const
+{
+    const Block &block = partition(root);
+    Offset length = length_of(block, to_size(root - block.begin));
+    const std::span<const Block> prepass = std::span(blocks_).first(to_size(prepass_));
+    for (const Range range : route(root))
+    {
+        for (Offset position = range.begin; position < range.end; ++position)
+        {
+            const Block &shared = block_of(prepass, position);
+            length += length_of(shared, to_size(position - shared.begin));
+        }
+    }
+    return length;
 }
 
 Offset Tape::partials() const noexcept

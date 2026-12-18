@@ -6,11 +6,14 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <limits>
 #include <span>
 #include <vector>
 
 namespace biyos
 {
+
+constexpr Offset kUnlimited = (std::numeric_limits<Offset>::max)();
 
 enum class Bending
 {
@@ -31,6 +34,7 @@ struct Shape
 {
     std::vector<Entry> entries;
     Offset pushes;
+    bool cut;
     std::vector<Node> nodes;
     std::vector<std::uint32_t> operands;
     std::vector<Offset> links;
@@ -42,7 +46,7 @@ class Pusher
   public:
     explicit Pusher(const Tape &tape);
 
-    Shape shape(Offset element);
+    Shape shape(Offset element, Offset limit = kUnlimited);
 
   private:
     enum class Form
@@ -67,6 +71,7 @@ class Pusher
     void rise(Offset element);
     void enter(const Instruction &instruction, std::span<const std::uint32_t> operands);
     void gather(const Instruction &instruction, Form form, std::span<const std::uint32_t> operands);
+    bool over() const noexcept;
     void eliminate();
     void push(std::uint32_t id, std::span<const std::uint32_t> operands);
     void create(const Node &node, std::span<const std::uint32_t> operands);
@@ -84,6 +89,7 @@ class Pusher
     std::vector<Offset> links_;
     std::uint32_t variables_ = 0;
     Offset pushes_ = 0;
+    Offset limit_ = kUnlimited;
 };
 
 }

@@ -64,9 +64,12 @@ class Tape
     std::span<const Run> runs(Offset root) const;
     const Pattern &pattern() const noexcept;
     std::span<const Range> route(Offset root) const noexcept;
+    Offset length(Offset root) const;
     Offset partials() const noexcept;
 
   private:
+    const Block &partition(Offset root) const;
+
     std::vector<Block> blocks_;
     Reach reach_;
     Offset roots_ = 0;

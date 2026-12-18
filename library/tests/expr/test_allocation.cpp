@@ -12,6 +12,7 @@
 #include "expr/evaluation/derivatives/reverse.hpp"
 #include "expr/evaluation/derivatives/value.hpp"
 #include "expr/evaluation/hessian/hessian.hpp"
+#include "expr/evaluation/hessian/pattern.hpp"
 #include "expr/evaluation/threads/sweeps.hpp"
 #include "expr/evaluation/threads/team.hpp"
 #include "expr/graph/builder.hpp"
@@ -51,6 +52,7 @@ using biyos::Lookup;
 using biyos::Offset;
 using biyos::Operator;
 using biyos::Pool;
+using biyos::Pusher;
 using biyos::Real;
 using biyos::Shapes;
 using biyos::share;
@@ -70,6 +72,7 @@ using biyos::test::fail_after;
 using biyos::test::kWide;
 using biyos::test::refusal;
 using biyos::test::stop_failing;
+using biyos::test::tail_squares;
 using biyos::test::variables;
 using biyos::test::waves_of;
 
@@ -77,6 +80,8 @@ constexpr std::size_t kAttempts = 100;
 constexpr Index kSteps = 1000;
 constexpr std::size_t kGrowth = 8;
 constexpr Index kTerms = 1000;
+constexpr Index kTails = 24;
+constexpr std::size_t kSubcubic = 32;
 constexpr Offset kWhole = Offset{1} << 40;
 constexpr Index kRing = 200;
 constexpr Index kClique = 64;
@@ -316,6 +321,19 @@ std::size_t compile_bytes(Index steps)
     const Offset root = graph.add_sum(0.0, terms, ones);
     const std::size_t start = allocated_bytes();
     const Tape tape(graph, std::span(&root, 1));
+    return allocated_bytes() - start;
+}
+
+std::size_t shape_bytes(Index size)
+{
+    Graph graph;
+    const std::vector<Offset> squares = tail_squares(graph, variables(graph, size));
+    const Offset total = graph.add_sum(0.0, squares, std::vector<Real>(squares.size(), 1.0));
+    const Offset root = graph.add(Operator::Exp, std::span(&total, 1));
+    const Tape tape(graph, std::span(&root, 1));
+    Pusher pusher(tape);
+    const std::size_t start = allocated_bytes();
+    pusher.shape(0);
     return allocated_bytes() - start;
 }
 
@@ -587,4 +605,9 @@ TEST(AllocationTest, RunningProduct)
 TEST(AllocationTest, SharedSum)
 {
     EXPECT_LT(shared_bytes(4 * kTerms), kGrowth * shared_bytes(kTerms));
+}
+
+TEST(AllocationTest, Overlap)
+{
+    EXPECT_LT(shape_bytes(4 * kTails), kSubcubic * shape_bytes(kTails));
 }

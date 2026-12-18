@@ -1,8 +1,11 @@
 #include "core/env/env.hpp"
 #include "core/env/pool.hpp"
+#include "core/events/event.hpp"
+#include "core/events/events.hpp"
 #include "core/numbers.hpp"
 #include "core/numeric/tolerances.hpp"
 #include "core/timing/timer.hpp"
+#include "core/triangle/triangle.hpp"
 #include "expr/evaluation/hessian/elements.hpp"
 #include "expr/evaluation/hessian/hessian.hpp"
 #include "expr/graph/graph.hpp"
@@ -32,6 +35,10 @@ using biyos::Bits;
 using biyos::elements_of;
 using biyos::Entry;
 using biyos::Env;
+using biyos::Event;
+using biyos::EventKind;
+using biyos::EventLevel;
+using biyos::Field;
 using biyos::Graph;
 using biyos::Hessian;
 using biyos::Index;
@@ -48,6 +55,7 @@ using biyos::TimingTree;
 using biyos::to_size;
 using biyos::Tolerances;
 using biyos::test::arrow;
+using biyos::test::band;
 using biyos::test::binary;
 using biyos::test::branch;
 using biyos::test::constant;
@@ -62,8 +70,11 @@ using biyos::test::power;
 using biyos::test::Random;
 using biyos::test::random_graph;
 using biyos::test::refusal;
+using biyos::test::tail_squares;
 using biyos::test::unary;
 using biyos::test::variables;
+using biyos::test::waves_of;
+using biyos::triangle::n_cells;
 
 using Values = std::vector<Real>;
 using Rows = std::vector<Values>;
@@ -73,6 +84,8 @@ constexpr Real kBound = 1e-6;
 constexpr Real kRounding = 1e-12;
 constexpr std::array kLaneCounts{std::size_t{1}, std::size_t{2}, std::size_t{3}, std::size_t{16}};
 constexpr std::size_t kPicked = 4;
+constexpr Index kTall = 48;
+constexpr Real kWeight = 1.5;
 
 Values values_of(Hessian &hessian, std::span<const Real> point, std::span<const Real> weights)
 {
@@ -302,6 +315,53 @@ Values ramp(Index size, Real first, Real step)
         values.push_back(first + step * static_cast<Real>(k));
     }
     return values;
+}
+
+Offset pushes_of(const Event &event)
+{
+    for (const Field &field : event.fields)
+    {
+        if (field.name == "pushes")
+        {
+            return std::stoll(field.value);
+        }
+    }
+    return 0;
+}
+
+Offset ripples(Graph &graph, const std::vector<Offset> &x)
+{
+    std::vector<Offset> terms;
+    for (const Offset variable : x)
+    {
+        terms.push_back(unary(graph, Operator::Sin, variable));
+        terms.push_back(unary(graph, Operator::Cos, variable));
+    }
+    return graph.add_sum(0.0, terms, Values(terms.size(), 1.0));
+}
+
+Offset events_of(const Graph &graph, Offset root)
+{
+    Env env;
+    Offset events = 0;
+    const auto count = [&events](const Event &) { ++events; };
+    env.events().add_hook(EventKind::Message, EventLevel::Debug, count);
+    TimingTree tree;
+    const Hessian hessian(graph, std::span(&root, 1), {}, {env.stream(), tree});
+    return events;
+}
+
+Rows tail_rows(Index size, Real weight)
+{
+    Rows rows(to_size(size), Values(to_size(size), 0.0));
+    for (std::size_t i = 0; i < rows.size(); ++i)
+    {
+        for (std::size_t j = 0; j < rows.size(); ++j)
+        {
+            rows[i][j] = 2.0 * weight * static_cast<Real>((std::min)(i, j) + 1);
+        }
+    }
+    return rows;
 }
 
 }
@@ -903,4 +963,125 @@ TEST(LaneTest, Widest)
     const std::array point{1.5, -2.0};
     expect_same(values_of(widest, point, std::array{1.0}),
                 values_of(usual, point, std::array{1.0}));
+}
+
+TEST(HessianTest, Overlap)
+{
+    Graph graph;
+    const std::vector<Offset> squares = tail_squares(graph, variables(graph, kTall));
+    const Offset root = graph.add_sum(0.0, squares, Values(squares.size(), 1.0));
+    Env env;
+    Offset pushes = 0;
+    const auto count = [&pushes](const Event &event) { pushes += pushes_of(event); };
+    env.events().add_hook(EventKind::Message, EventLevel::Debug, count);
+    TimingTree tree;
+    Hessian hessian(graph, std::span(&root, 1), {}, {env.stream(), tree});
+    EXPECT_LE(pushes, n_cells(kTall) + kTall);
+    EXPECT_EQ(hessian.pattern().rows.size(), to_size(n_cells(kTall)));
+    const Values point = ramp(kTall, -1.0, 0.05);
+    const Values out = values_of(hessian, point, std::array{kWeight});
+    expect_rows(dense(hessian.pattern(), out, point.size()), tail_rows(kTall, kWeight));
+}
+
+TEST(HessianTest, Bands)
+{
+    Graph graph;
+    const std::vector<Offset> x = variables(graph, kTall);
+    const std::array bands{band(graph, x), band(graph, x)};
+    const Offset root = graph.add_sum(0.0, bands, std::array{1.0, -0.5});
+    EXPECT_EQ(events_of(graph, root), 1);
+    Env env;
+    TimingTree tree;
+    Hessian hessian(graph, std::span(&root, 1), {}, {env.stream(), tree});
+    EXPECT_EQ(hessian.pattern().rows.size(), to_size(3 * kTall - 3));
+    const Values point = ramp(kTall, -1.0, 0.1);
+    const Values out = values_of(hessian, point, std::array{kWeight});
+    const Rows rows = dense(hessian.pattern(), out, point.size());
+    EXPECT_EQ(check_differences(graph, std::span(&root, 1), point, std::array{kWeight}, rows),
+              to_size(kTall * kTall));
+}
+
+TEST(HessianTest, Cut)
+{
+    Graph graph;
+    const std::vector<Offset> x = variables(graph, kWide);
+    const std::array bands{band(graph, x), band(graph, x), band(graph, x), band(graph, x)};
+    const Offset root = graph.add_sum(0.0, bands, std::array{1.0, -0.5, 2.0, 0.25});
+    Env env;
+    TimingTree tree;
+    Hessian hessian(graph, std::span(&root, 1), {}, {env.stream(), tree});
+    EXPECT_EQ(hessian.pattern().rows.size(), to_size(n_cells(kWide)));
+    const Values point = ramp(kWide, -1.0, 0.1);
+    const Values out = values_of(hessian, point, std::array{kWeight});
+    const Rows rows = dense(hessian.pattern(), out, point.size());
+    EXPECT_EQ(check_differences(graph, std::span(&root, 1), point, std::array{kWeight}, rows),
+              to_size(kWide * kWide));
+}
+
+TEST(HessianTest, Single)
+{
+    Graph graph;
+    const std::vector<Offset> x = variables(graph, kWide);
+    const std::array bands{band(graph, x), band(graph, x)};
+    const Offset root =
+        unary(graph, Operator::Abs, graph.add_sum(0.0, bands, std::array{1.0, -0.5}));
+    Env env;
+    Offset pushes = 0;
+    const auto count = [&pushes](const Event &event) { pushes += pushes_of(event); };
+    env.events().add_hook(EventKind::Message, EventLevel::Debug, count);
+    TimingTree tree;
+    Hessian hessian(graph, std::span(&root, 1), {}, {env.stream(), tree});
+    EXPECT_GT(pushes, n_cells(kWide));
+    EXPECT_EQ(hessian.pattern().rows.size(), to_size(3 * kWide - 3));
+    const Values point = ramp(kWide, -1.0, 0.1);
+    const Values out = values_of(hessian, point, std::array{kWeight});
+    const Rows rows = dense(hessian.pattern(), out, point.size());
+    EXPECT_EQ(check_differences(graph, std::span(&root, 1), point, std::array{kWeight}, rows),
+              to_size(kWide * kWide));
+}
+
+TEST(HessianTest, Length)
+{
+    Graph graph;
+    const std::vector<Offset> x = variables(graph, static_cast<Index>(kLanes) + 1);
+    const std::vector<Offset> low(x.begin(), x.end() - 1);
+    const std::vector<Offset> high(x.begin() + 1, x.end());
+    const std::array waves{unary(graph, Operator::Exp, waves_of(graph, low)),
+                           unary(graph, Operator::Exp, waves_of(graph, high))};
+    const std::array swells{unary(graph, Operator::Exp, ripples(graph, low)),
+                            unary(graph, Operator::Exp, ripples(graph, high))};
+    EXPECT_EQ(events_of(graph, graph.add_sum(0.0, waves, std::array{1.0, 1.0})), 1);
+    EXPECT_EQ(events_of(graph, graph.add_sum(0.0, swells, std::array{1.0, 1.0})), 0);
+}
+
+TEST(HessianTest, Merged)
+{
+    Graph graph;
+    const std::vector<Offset> x = variables(graph, kTall);
+    const std::vector<Offset> squares = tail_squares(graph, x);
+    const std::vector<Offset> head = tail_squares(graph, {x[2], x[1], x[0]});
+    const std::array waves{unary(graph, Operator::Sin, x[3]), unary(graph, Operator::Cos, x[4])};
+    const std::vector<Offset> roots{
+        graph.add_sum(0.0, squares, Values(squares.size(), 1.0)),
+        graph.add_sum(1.0, head, std::array{2.0, -1.0, 0.5}),
+        arrow(graph, std::vector(x.begin(), x.begin() + kWide)),
+        graph.add_sum(0.0, waves, std::array{1.0, 2.0}),
+    };
+    const Values weights{kWeight, -2.0, 0.5, 3.0};
+    const Values point = ramp(kTall, -1.0, 0.05);
+    Env env;
+    TimingTree tree;
+    Hessian hessian(graph, roots, {}, {env.stream(), tree});
+    const Values out = values_of(hessian, point, weights);
+    const Rows rows = dense(hessian.pattern(), out, point.size());
+    EXPECT_EQ(check_differences(graph, roots, point, weights, rows), to_size(kTall * kTall));
+    const Values direction = ramp(kTall, 0.5, -0.02);
+    const Values found = product_of(hessian, point, weights, direction);
+    EXPECT_EQ(check_product(rows, direction, found), to_size(kTall));
+    for (const std::size_t lanes : kLaneCounts)
+    {
+        SCOPED_TRACE(lanes);
+        Hessian split(graph, roots, {}, {env.stream(), tree}, lanes);
+        expect_same(values_of(split, point, weights), out);
+    }
 }

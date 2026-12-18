@@ -45,6 +45,7 @@ using biyos::Real;
 using biyos::Shape;
 using biyos::Tape;
 using biyos::TimingTree;
+using biyos::to_offset;
 using biyos::to_size;
 using biyos::test::arrow;
 using biyos::test::band;
@@ -74,6 +75,7 @@ using Pairs = std::vector<std::pair<Index, Index>>;
 
 constexpr std::size_t kPoints = 3;
 constexpr std::size_t kPicked = 4;
+constexpr Offset kLimit = 10;
 
 Pairs pairs_of(const Tape &tape, Offset element, const Shape &shape)
 {
@@ -287,6 +289,53 @@ TEST(PatternTest, Pushes)
     EXPECT_EQ(shape.root + 1, shape.links.size());
     EXPECT_EQ(shape.nodes.back().bending, Bending::Full);
     EXPECT_EQ(pusher.shape(0).pushes, 5);
+}
+
+TEST(PatternTest, Limit)
+{
+    Graph graph;
+    const std::vector<Offset> x = variables(graph, kWide);
+    const Offset total = graph.add_sum(0.0, x, Values(x.size(), 1.0));
+    const Offset root = unary(graph, Operator::Exp, total);
+    const Tape tape(graph, std::span(&root, 1));
+    Pusher pusher(tape);
+    const Shape whole = pusher.shape(0);
+    EXPECT_FALSE(whole.cut);
+    const Shape kept = pusher.shape(0, whole.pushes);
+    EXPECT_FALSE(kept.cut);
+    EXPECT_EQ(pairs_of(tape, 0, kept), pairs_of(tape, 0, whole));
+    const Shape cut = pusher.shape(0, kLimit);
+    EXPECT_TRUE(cut.cut);
+    EXPECT_TRUE(cut.entries.empty());
+    EXPECT_GT(cut.pushes, kLimit);
+    EXPECT_LE(cut.pushes, kLimit + kWide);
+    const Shape again = pusher.shape(0);
+    EXPECT_FALSE(again.cut);
+    EXPECT_EQ(again.pushes, whole.pushes);
+    EXPECT_EQ(pairs_of(tape, 0, again), pairs_of(tape, 0, whole));
+}
+
+TEST(PatternTest, Stopped)
+{
+    Graph graph;
+    const std::vector<Offset> x = variables(graph, kWide);
+    std::vector<Offset> terms{graph.add(Operator::Product, 1.0, x)};
+    for (std::size_t k = 0; k < x.size(); ++k)
+    {
+        terms.push_back(binary(graph, Operator::Division, x[k], x[(k + 1) % x.size()]));
+    }
+    const Offset total = graph.add_sum(0.0, terms, Values(terms.size(), 1.0));
+    const Offset root = unary(graph, Operator::Exp, total);
+    const Tape tape(graph, std::span(&root, 1));
+    Pusher pusher(tape);
+    const Offset whole = pusher.shape(0).pushes;
+    for (Offset limit = 0; limit < whole; ++limit)
+    {
+        SCOPED_TRACE(limit);
+        const Shape cut = pusher.shape(0, limit);
+        EXPECT_TRUE(cut.cut);
+        EXPECT_LE(cut.pushes, limit + to_offset(terms.size()));
+    }
 }
 
 TEST(PatternTest, Repeated)

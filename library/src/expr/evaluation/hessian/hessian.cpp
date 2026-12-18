@@ -11,6 +11,7 @@
 #include "core/numeric/zero.hpp"
 #include "core/text/text.hpp"
 #include "core/timing/timer.hpp"
+#include "core/triangle/triangle.hpp"
 #include "expr/evaluation/derivatives/value.hpp"
 #include "expr/evaluation/hessian/coloring.hpp"
 #include "expr/evaluation/hessian/elements.hpp"
@@ -18,6 +19,7 @@
 #include "expr/evaluation/hessian/pushing/lists.hpp"
 #include "expr/evaluation/hessian/pushing/push.hpp"
 #include "expr/evaluation/hessian/sweep.hpp"
+#include "expr/evaluation/hessian/work.hpp"
 #include "expr/graph/graph.hpp"
 #include "expr/sparsity/reach.hpp"
 #include "expr/tape/frame.hpp"
@@ -154,7 +156,34 @@ bool any_large(const Pattern &pattern) noexcept
     return false;
 }
 
-std::vector<Shape> shapes_of(const Tape &tape, Timing timing)
+std::vector<Offset> lengths_of(const Tape &tape)
+{
+    std::vector<Offset> lengths(to_size(tape.roots()));
+    for (Offset e = 0; e < tape.roots(); ++e)
+    {
+        lengths[to_size(e)] = tape.length(e);
+    }
+    return lengths;
+}
+
+Tape tape_of(const Graph &graph, std::span<const Offset> roots, Elements &elements, Offset budget)
+{
+    Tape tape(graph, elements.nodes, budget);
+    std::optional<Elements> merged = merged_of(elements, tape.pattern(), lengths_of(tape), roots);
+    if (!merged)
+    {
+        return tape;
+    }
+    elements = *std::move(merged);
+    return {graph, elements.nodes, budget};
+}
+
+Offset limit_of(const Elements &elements, Offset e, std::size_t size) noexcept
+{
+    return elements.merged[to_size(e)] ? triangle::n_cells(to_index(size)) : kUnlimited;
+}
+
+std::vector<Shape> shapes_of(const Tape &tape, const Elements &elements, Timing timing)
 {
     const Pattern &pattern = tape.pattern();
     if (!any_large(pattern))
@@ -166,9 +195,10 @@ std::vector<Shape> shapes_of(const Tape &tape, Timing timing)
     std::vector<Shape> shapes(to_size(tape.roots()));
     for (Offset e = 0; e < tape.roots(); ++e)
     {
-        if (large(variables_of(pattern, e).size()))
+        const std::size_t size = variables_of(pattern, e).size();
+        if (large(size))
         {
-            shapes[to_size(e)] = pusher.shape(e);
+            shapes[to_size(e)] = pusher.shape(e, limit_of(elements, e, size));
         }
     }
     return shapes;
@@ -190,7 +220,7 @@ Blocks blocks_of(const Pattern &pattern, std::span<const Shape> shapes)
     for (std::size_t e = 0; e < shapes.size(); ++e)
     {
         const std::size_t size = variables_of(pattern, to_offset(e)).size();
-        if (large(size))
+        if (large(size) && !shapes[e].cut)
         {
             add_exact(shapes[e].entries, blocks);
         }
@@ -202,44 +232,17 @@ Blocks blocks_of(const Pattern &pattern, std::span<const Shape> shapes)
     return blocks;
 }
 
-Offset length_of(std::span<const Run> runs) noexcept
-{
-    Offset length = 0;
-    for (const Run run : runs)
-    {
-        length += run.end - run.begin;
-    }
-    return length;
-}
-
-Offset length_of(const Tape &tape, Offset element)
-{
-    const std::span<const Block> prepass = tape.blocks().first(to_size(tape.prepass()));
-    Offset length = length_of(tape.runs(element));
-    for (const Range range : tape.route(element))
-    {
-        for (Offset position = range.begin; position < range.end; ++position)
-        {
-            const Block &block = block_of(prepass, position);
-            const std::size_t output = to_size(position - block.begin);
-            length += length_of(slice(std::span(block.runs), block.starts, output));
-        }
-    }
-    return length;
-}
-
-Offset sweeps_of(std::size_t directions) noexcept
-{
-    return to_offset((directions + kLanes - 1) / kLanes);
-}
-
 bool cheap(std::span<const Entry> entries, std::size_t size, Offset length)
 {
     return star_work(entries, size) <= sweeps_of(size) * length;
 }
 
-Method method_of(const Choice &choice, bool colorable) noexcept
+Method method_of(const Choice &choice, bool colorable, bool cut) noexcept
 {
+    if (cut)
+    {
+        return Method::Dense;
+    }
     if (choice.pushes * kPush < choice.sweeps * choice.length)
     {
         return Method::Pushing;
@@ -327,7 +330,7 @@ Hessian::Hessian(const Graph &graph,
                  std::size_t lanes,
                  Offset budget)
     : roots_(roots.size()), elements_(elements_of(graph, roots)),
-      tape_(graph, elements_.nodes, budget), shapes_(shapes_of(tape_, timing)),
+      tape_(tape_of(graph, roots, elements_, budget)), shapes_(shapes_of(tape_, elements_, timing)),
       blocks_(blocks_of(tape_.pattern(), shapes_)),
       lower_(lower_of(tape_.pattern(), blocks_, declared)),
       map_(map_of(lower_, tape_.pattern(), blocks_, declared))
@@ -384,16 +387,16 @@ void Hessian::choose(Offset e, Shape shape, Stream stream)
 {
     const std::size_t size = variables_of(tape_.pattern(), e).size();
     const std::span<const Entry> entries = entries_of(blocks_, e);
-    const Offset length = length_of(tape_, e);
+    const Offset length = tape_.length(e);
     std::optional<Coloring> coloring;
-    if (cheap(entries, size, length))
+    if (!shape.cut && cheap(entries, size, length))
     {
         coloring = star_coloring(entries, size);
     }
     const Choice choice{.pushes = shape.pushes,
                         .sweeps = sweeps_of(coloring ? to_size(coloring->directions) : size),
                         .length = length};
-    const Method method = method_of(choice, coloring.has_value());
+    const Method method = method_of(choice, coloring.has_value(), shape.cut);
     announce(stream, e, method, choice);
     switch (method)
     {
