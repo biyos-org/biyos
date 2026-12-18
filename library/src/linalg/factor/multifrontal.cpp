@@ -172,7 +172,7 @@ void Multifrontal::do_analyse(const Pattern &pattern,
 void Multifrontal::do_factor(std::span<const Real> values,
                              Report &report,
                              Timing timing,
-                             const Deadline *)
+                             const Deadline *deadline)
 {
     rescale(values, timing);
     column_largest(pattern_, values, scale_.d, references_);
@@ -185,7 +185,8 @@ void Multifrontal::do_factor(std::span<const Real> values,
                             .signs = signs_,
                             .references = references_,
                             .settings = settings_},
-                  .kernel = *bricks_.kernel};
+                  .kernel = *bricks_.kernel,
+                  .deadline = deadline};
     while (!shelves_.run(job))
     {
         announce(timing.stream, shelves_.grow());

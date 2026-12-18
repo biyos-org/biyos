@@ -51,29 +51,39 @@ Outcome Pass::run(const Room &room)
     Index task = 0;
     for (const Index node : nodes)
     {
+        if (halted())
+        {
+            tally.refuse();
+            return outcome(State::Halted, {}, tally);
+        }
         task = join(task, node);
         const Frame frame = frame_of(node);
         const Room need = need_of(frame);
         if (!fits(need, room))
         {
-            return outcome(false, need, tally);
+            return outcome(State::Short, need, tally);
         }
         if (!eliminate(node, frame, tally))
         {
-            return outcome(true, {}, tally);
+            return outcome(State::Fitted, {}, tally);
         }
     }
     join(task, last);
     if (!hold())
     {
-        return outcome(false, held_need(), tally);
+        return outcome(State::Short, held_need(), tally);
     }
-    return outcome(true, {}, tally);
+    return outcome(State::Fitted, {}, tally);
 }
 
-Outcome Pass::outcome(bool fits, const Room &need, const Tally &tally) const noexcept
+bool Pass::halted() const
 {
-    return {.fits = fits, .need = need, .peak = stack_.peak(), .tally = tally};
+    return plan_.deadline != nullptr && plan_.deadline->reached();
+}
+
+Outcome Pass::outcome(State state, const Room &need, const Tally &tally) const noexcept
+{
+    return {.state = state, .need = need, .peak = stack_.peak(), .tally = tally};
 }
 
 Index Pass::join(Index task, Index node)

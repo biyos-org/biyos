@@ -1,6 +1,7 @@
 #pragma once
 
 #include "core/numbers.hpp"
+#include "core/timing/interrupt.hpp"
 #include "linalg/dense/tile.hpp"
 #include "linalg/kernel/kernel.hpp"
 #include "linalg/kernel/native.hpp"
@@ -16,8 +17,10 @@ class Spy final : public linalg::Kernel
 {
   public:
     explicit Spy(bool faulty) noexcept;
+    explicit Spy(Interrupt &interrupt) noexcept;
 
     Capabilities capabilities() const noexcept override;
+    Index products() const;
     Index widest() const;
     Index above(Index floor) const;
 
@@ -27,6 +30,7 @@ class Spy final : public linalg::Kernel
     template <typename T> using Tile = linalg::Tile<T>;
 
     void note(Index width);
+    void spring();
     void do_update(Tile<Real> target, Tile<const Real> l, Tile<const Real> w) override;
     void do_schur(Tile<Real> target, Tile<const Real> l, Tile<const Real> w) override;
     void do_forward(Tile<const Real> l, Tile<Real> b) override;
@@ -40,6 +44,7 @@ class Spy final : public linalg::Kernel
 
     linalg::Native native_;
     std::atomic<bool> armed_;
+    Interrupt *interrupt_ = nullptr;
     mutable std::mutex mutex_;
     std::vector<Index> widths_;
 };

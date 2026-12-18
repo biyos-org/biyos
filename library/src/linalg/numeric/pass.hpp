@@ -1,6 +1,7 @@
 #pragma once
 
 #include "core/numbers.hpp"
+#include "core/timing/deadline.hpp"
 #include "linalg/dense/tile.hpp"
 #include "linalg/kernel/kernel.hpp"
 #include "linalg/numeric/budget.hpp"
@@ -34,6 +35,7 @@ struct Plan
     const symbolic::Children &children;
     const Entries &entries;
     const Split &split;
+    const Deadline *deadline;
 };
 
 struct Input
@@ -55,9 +57,16 @@ struct Tools
     Scratch &scratch;
 };
 
+enum class State
+{
+    Fitted,
+    Short,
+    Halted
+};
+
 struct Outcome
 {
-    bool fits;
+    State state;
     Room need;
     Offset peak;
     Tally tally;
@@ -85,7 +94,8 @@ class Pass
         Index owner;
     };
 
-    Outcome outcome(bool fits, const Room &need, const Tally &tally) const noexcept;
+    bool halted() const;
+    Outcome outcome(State state, const Room &need, const Tally &tally) const noexcept;
     Index join(Index task, Index node);
     bool owns(Index node) const noexcept;
     const symbolic::Node &node_at(Index node) const noexcept;

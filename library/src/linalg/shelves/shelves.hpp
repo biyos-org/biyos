@@ -30,6 +30,7 @@ struct Job
     const numeric::Entries &entries;
     numeric::Input input;
     Kernel &kernel;
+    const Deadline *deadline;
 };
 
 struct Threads

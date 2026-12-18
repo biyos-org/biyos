@@ -28,8 +28,9 @@ namespace
 
 using numeric::Outcome;
 using numeric::Room;
+using numeric::State;
 
-const Outcome kSkipped{.fits = true, .need = {}, .peak = 0, .tally = {}};
+const Outcome kSkipped{.state = State::Fitted, .need = {}, .peak = 0, .tally = {}};
 
 std::vector<Index> bases_of(const symbolic::Tree &tree, const numeric::Split &split)
 {
@@ -40,6 +41,16 @@ std::vector<Index> bases_of(const symbolic::Tree &tree, const numeric::Split &sp
     }
     bases.push_back(0);
     return bases;
+}
+
+bool halted(const Outcome &outcome) noexcept
+{
+    return outcome.state == State::Halted;
+}
+
+bool fell_short(const Outcome &outcome) noexcept
+{
+    return outcome.state == State::Short;
 }
 
 bool refused(const Outcome &outcome) noexcept
@@ -80,7 +91,7 @@ bool Shelves::run(const Job &job)
     Tiled tiled(job.kernel, threads_.pool, threads_.count);
     const Index top = split_.top();
     outcomes_[to_size(top)] = stopped() ? kSkipped : pass(job, top, lanes_[kTopLane], tiled);
-    return std::ranges::all_of(outcomes_, &Outcome::fits);
+    return std::ranges::any_of(outcomes_, halted) || std::ranges::none_of(outcomes_, fell_short);
 }
 
 Room Shelves::grow()
@@ -88,7 +99,7 @@ Room Shelves::grow()
     for (std::size_t shelf = 0; shelf < outcomes_.size(); ++shelf)
     {
         const Outcome &outcome = outcomes_[shelf];
-        if (!outcome.fits)
+        if (fell_short(outcome))
         {
             budgets_[shelf].grow(outcome.need);
         }
@@ -170,7 +181,8 @@ Outcome Shelves::pass(const Job &job, Index shelf, Lane &lane, Kernel &kernel)
     const numeric::Plan plan{.tree = job.tree,
                              .children = job.children,
                              .entries = job.entries,
-                             .split = split_};
+                             .split = split_,
+                             .deadline = job.deadline};
     const std::size_t at = to_size(shelf);
     const numeric::Tools tools{.kernel = kernel,
                                .pivoting = *lane.pivoting,
@@ -189,7 +201,7 @@ Shelves::Lane &Shelves::lane_of(std::size_t task, std::size_t worker) noexcept
 bool Shelves::stopped() const noexcept
 {
     const auto tasks = std::span(outcomes_).first(to_size(split_.tasks()));
-    return !std::ranges::all_of(tasks, &Outcome::fits) || std::ranges::any_of(tasks, refused);
+    return std::ranges::any_of(tasks, fell_short) || std::ranges::any_of(tasks, refused);
 }
 
 bool Shelves::task(Index shelf) const noexcept
