@@ -36,17 +36,8 @@ constexpr std::array kKktSlots{
     Slot{.name = kStationarity, .brick = kStationarity},
     Slot{.name = kComplementarity, .brick = kComplementarity},
     Slot{.name = kCertificate, .brick = kCertificate},
-    Slot{.name = "iterations", .brick = "iterations"},
-    Slot{.name = "deadline", .brick = "deadline"},
-};
-
-constexpr std::array kRestorationSlots{
-    Slot{.name = kFeasibility, .brick = kFeasibility},
-    Slot{.name = kStationarity, .brick = "restoration_stationarity"},
-    Slot{.name = kComplementarity, .brick = kComplementarity},
-    Slot{.name = kCertificate, .brick = kCertificate},
-    Slot{.name = "iterations", .brick = "iterations"},
-    Slot{.name = "deadline", .brick = "deadline"},
+    Slot{.name = kIterations, .brick = kIterations},
+    Slot{.name = kDeadline, .brick = kDeadline},
 };
 
 constexpr std::array kGapSlots{
@@ -55,9 +46,42 @@ constexpr std::array kGapSlots{
     Slot{.name = kComplementarity, .brick = "gap_complementarity"},
     Slot{.name = kGap, .brick = kGap},
     Slot{.name = kCertificate, .brick = kCertificate},
-    Slot{.name = "iterations", .brick = "iterations"},
-    Slot{.name = "deadline", .brick = "deadline"},
+    Slot{.name = kIterations, .brick = kIterations},
+    Slot{.name = kDeadline, .brick = kDeadline},
 };
+
+constexpr auto with_restoration(std::array<Slot, kKktSlots.size()> slots) noexcept
+{
+    for (Slot &slot : slots)
+    {
+        if (slot.name == kStationarity)
+        {
+            slot.brick = "restoration_stationarity";
+        }
+    }
+    return slots;
+}
+
+constexpr std::array kRestorationSlots = with_restoration(kKktSlots);
+
+struct Tables
+{
+    std::span<const Slot> outer;
+    std::span<const Slot> restoration;
+};
+
+Tables tables_of(Stopping preset) noexcept
+{
+    switch (preset)
+    {
+    case Stopping::Auto:
+    case Stopping::Kkt:
+        return {.outer = kKktSlots, .restoration = kRestorationSlots};
+    case Stopping::Gap:
+        return {.outer = kGapSlots, .restoration = kGapSlots};
+    }
+    return {.outer = kKktSlots, .restoration = kRestorationSlots};
+}
 
 const std::array kGapFills{
     Fill{.option = Option::FeasAbs, .value = 0.0},
@@ -493,28 +517,12 @@ std::span<const Fill> fills_of(Stopping preset) noexcept
 
 std::span<const Slot> slots_of(Stopping preset) noexcept
 {
-    switch (preset)
-    {
-    case Stopping::Auto:
-    case Stopping::Kkt:
-        return kKktSlots;
-    case Stopping::Gap:
-        return kGapSlots;
-    }
-    return kKktSlots;
+    return tables_of(preset).outer;
 }
 
 std::span<const Slot> restoration_slots_of(Stopping preset) noexcept
 {
-    switch (preset)
-    {
-    case Stopping::Auto:
-    case Stopping::Kkt:
-        return kRestorationSlots;
-    case Stopping::Gap:
-        return kGapSlots;
-    }
-    return kRestorationSlots;
+    return tables_of(preset).restoration;
 }
 
 Policy::Policy(const Registry &registry, const Lookup &lookup, Stopping preset)
