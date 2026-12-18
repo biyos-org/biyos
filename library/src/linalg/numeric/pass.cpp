@@ -48,34 +48,32 @@ Outcome Pass::run(const Room &room)
     Tally tally;
     const std::span<const Index> nodes = plan_.split.shelf(shelf_);
     const Index last = to_index(plan_.tree.nodes.size());
-    const Index end = to_index(nodes.size());
     Index task = 0;
-    for (std::size_t k = 0; k < nodes.size(); ++k)
+    for (const Index node : nodes)
     {
-        const Index node = nodes[k];
         task = join(task, node);
         const Frame frame = frame_of(node);
         const Room need = need_of(frame);
         if (!fits(need, room))
         {
-            return outcome(false, need, to_index(k), tally);
+            return outcome(false, need, tally);
         }
         if (!eliminate(node, frame, tally))
         {
-            return outcome(true, {}, end, tally);
+            return outcome(true, {}, tally);
         }
     }
     join(task, last);
     if (!hold())
     {
-        return outcome(false, held_need(), end - 1, tally);
+        return outcome(false, held_need(), tally);
     }
-    return outcome(true, {}, end, tally);
+    return outcome(true, {}, tally);
 }
 
-Outcome Pass::outcome(bool fits, const Room &need, Index node, const Tally &tally) const noexcept
+Outcome Pass::outcome(bool fits, const Room &need, const Tally &tally) const noexcept
 {
-    return {.fits = fits, .need = need, .node = node, .peak = stack_.peak(), .tally = tally};
+    return {.fits = fits, .need = need, .peak = stack_.peak(), .tally = tally};
 }
 
 Index Pass::join(Index task, Index node)

@@ -59,7 +59,6 @@ struct Outcome
 {
     bool fits;
     Room need;
-    Index node;
     Offset peak;
     Tally tally;
 };
@@ -86,7 +85,7 @@ class Pass
         Index owner;
     };
 
-    Outcome outcome(bool fits, const Room &need, Index node, const Tally &tally) const noexcept;
+    Outcome outcome(bool fits, const Room &need, const Tally &tally) const noexcept;
     Index join(Index task, Index node);
     bool owns(Index node) const noexcept;
     const symbolic::Node &node_at(Index node) const noexcept;
