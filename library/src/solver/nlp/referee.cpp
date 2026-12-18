@@ -3,6 +3,7 @@
 #include "core/env/status.hpp"
 #include "core/events/event.hpp"
 #include "core/events/stream.hpp"
+#include "core/options/lookup.hpp"
 #include "core/stopping/stopping.hpp"
 #include "core/timing/timer.hpp"
 #include "ipm/form/form.hpp"
@@ -42,11 +43,13 @@ void note_refusal(Stream stream, const stopping::Report &report) noexcept
 Referee::Referee(const ipm::Form &form,
                  Postsolve postsolve,
                  ipm::Problem &problem,
+                 const Lookup &lookup,
                  stopping::Policy policy,
                  Timing timing)
     : reduction_(postsolve.reduction), engine_(postsolve.engine),
-      expansion_(form, postsolve.presolved), recheck_(problem), policy_(std::move(policy)),
-      timing_(timing)
+      expansion_(form, postsolve.presolved),
+      audit_(problem, postsolve.reduction.matrix, lookup, timing.stream), recheck_(problem),
+      policy_(std::move(policy)), timing_(timing)
 {
 }
 
@@ -78,6 +81,7 @@ Point &Referee::expand(const ipm::Iterate &iterate)
 const stopping::Report &Referee::verify(const Point &point)
 {
     const Timer timer(timing_.stream, timing_.tree, kSolver, "verify");
+    audit_.check(point.x);
     return recheck_.verify(point, policy_, timing_);
 }
 

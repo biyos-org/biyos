@@ -92,7 +92,12 @@ std::size_t refereed_allocations(int limit)
     const biyos::solver::nlp::Postsolve postsolve{.presolved = presolved,
                                                   .reduction = reduction,
                                                   .engine = engine};
-    biyos::solver::nlp::Referee referee(form, postsolve, problem, std::move(policy), timing);
+    biyos::solver::nlp::Referee referee(form,
+                                        postsolve,
+                                        problem,
+                                        lookup,
+                                        std::move(policy),
+                                        timing);
     const std::vector<Real> start(4, 0.0);
     const std::size_t before = allocations();
     const biyos::ipm::Outcome outcome = biyos::ipm::solve(form,

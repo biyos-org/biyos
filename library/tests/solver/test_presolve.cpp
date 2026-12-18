@@ -24,6 +24,7 @@
 namespace
 {
 
+using biyos::Checking;
 using biyos::Constraint;
 using biyos::Env;
 using biyos::Event;
@@ -259,4 +260,12 @@ TEST_F(PresolveTest, NamedConflict)
     model.set_names(Family::Constraint, rows, names);
     solve(model);
     EXPECT_TRUE(messages.contains(std::string(kNamedConflict)));
+}
+
+TEST_F(PresolveTest, Checked)
+{
+    env.options().set_int(Option::Checking, static_cast<int>(Checking::Full));
+    const Result reduced = solve(reducible());
+    EXPECT_EQ(reduced.termination, TerminationStatus::LocallySolved);
+    expect_same(reduced, solve_plain(reducible()));
 }

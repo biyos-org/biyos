@@ -337,6 +337,7 @@ target_link_libraries(test_linalg PRIVATE biyos_internal)
 
 biyos_add_test(test_solver
     presolve/utils/lines.cpp
+    solver/test_audit.cpp
     solver/test_point.cpp
     solver/test_presolve.cpp
     solver/test_presolved.cpp

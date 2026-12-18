@@ -194,6 +194,7 @@ Result solve(Session &session, std::span<const Real> start)
     nlp::Referee referee(form,
                          {.presolved = presolved, .reduction = reduction, .engine = engine},
                          problem,
+                         lookup,
                          stopping::Policy(env.registry(), lookup, preset),
                          timing);
     const ipm::Outcome outcome =
