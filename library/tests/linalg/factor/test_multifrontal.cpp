@@ -741,6 +741,17 @@ TEST_F(MultifrontalTest, Regrown)
     expect_regrown(events_[1], {"9", "9", "9", "0", "2"});
 }
 
+TEST_F(MultifrontalTest, Held)
+{
+    record();
+    const Matrix a = nested(kTwigs, kStem);
+    const auto solver = made({.amd = false, .nemin = 1, .slack = 0.0, .grain = 1});
+    EXPECT_EQ(factored(*solver, a).claim, Report::Claim::Exact);
+    expect_rebuilt(*solver, biyos::test::dense_of(a));
+    ASSERT_EQ(events_.size(), 2U);
+    expect_regrown(events_[0], {"68", "66", "13", "8", "4"});
+}
+
 TEST_F(MultifrontalTest, Geometric)
 {
     record();
