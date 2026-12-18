@@ -26,10 +26,12 @@ namespace biyos::ipm
 void Kkt::prepare(const Form &form,
                   const Blocks &blocks,
                   linalg::LinearSolver &solver,
-                  Timing timing)
+                  Timing timing,
+                  const Deadline *deadline)
 {
     const Timer timer(timing.stream, timing.tree, "ipm", "prepare");
     solver_ = &solver;
+    deadline_ = deadline;
     expected_ = do_prepare(form, blocks, solver, timing);
     stage_ = Stage::Prepared;
 }
@@ -52,7 +54,7 @@ bool Kkt::assemble(const Iterate &iterate,
 const linalg::Report &Kkt::factor(Timing timing)
 {
     require(Stage::Assembled, "factor", "a finite assemble");
-    const linalg::Report &report = do_factor(*solver_, matrix_, timing);
+    const linalg::Report &report = do_factor(*solver_, matrix_, timing, deadline_);
     newton_.inertia = report.inertia;
     stage_ = Stage::Factored;
     return report;
@@ -115,9 +117,10 @@ bool Kkt::definite() const noexcept
 
 const linalg::Report &Kkt::do_factor(linalg::LinearSolver &solver,
                                      std::span<const Real> matrix,
-                                     Timing timing)
+                                     Timing timing,
+                                     const Deadline *deadline)
 {
-    return solver.factor(matrix, timing);
+    return solver.factor(matrix, timing, deadline);
 }
 
 }

@@ -10,6 +10,7 @@
 #include "core/options/lookup.hpp"
 #include "core/options/options.hpp"
 #include "core/options/table.hpp"
+#include "core/timing/deadline.hpp"
 #include "core/timing/timer.hpp"
 #include "draws.hpp"
 #include "entries.hpp"
@@ -55,6 +56,7 @@
 namespace
 {
 
+using biyos::Deadline;
 using biyos::Env;
 using biyos::ErrorKind;
 using biyos::Event;
@@ -112,6 +114,7 @@ using biyos::test::kSettings;
 using biyos::test::kSides;
 using biyos::test::linalg_env;
 using biyos::test::mixed_systems;
+using biyos::test::refusal;
 using biyos::test::restored;
 using biyos::test::scaled;
 using biyos::test::scattered;
@@ -497,6 +500,20 @@ class MultifrontalTest : public testing::Test
     {
         solver.analyse(a.pattern(), hints, timing_);
         return solver.factor(a.values(), timing_);
+    }
+
+    const Report &limited(LinearSolver &solver, const Matrix &a)
+    {
+        const Deadline deadline(Lookup(env_.options()), env_.clock(), env_.interrupt());
+        solver.analyse(a.pattern(), {}, timing_);
+        return solver.factor(a.values(), timing_, &deadline);
+    }
+
+    void expect_refused(LinearSolver &solver, Index size)
+    {
+        Block b(size, 1);
+        EXPECT_EQ(refusal([&] { solved(solver, Part::All, b); }),
+                  "invalid argument: solve: factor claims nothing");
     }
 
     void expect_rebuilt(const Multifrontal &solver, const Block &dense) const
@@ -1130,6 +1147,53 @@ TEST_F(MultifrontalTest, Faulted)
         ASSERT_NE(factored(*solver, a).claim, Report::Claim::None);
         EXPECT_EQ(stored_bits(solver->factors()), stored_bits(clean->factors()));
     }
+}
+
+TEST_F(MultifrontalTest, Interrupted)
+{
+    const Matrix a = staggered(kBranches, kBlock, kTail);
+    auto owned = std::make_unique<Spy>(false);
+    const Spy &spy = *owned;
+    const auto solver = made({.grain = 1, .threads = kPool}, std::move(owned));
+    solver->analyse(a.pattern(), {}, timing_);
+    const Deadline deadline(Lookup(env_.options()), env_.clock(), env_.interrupt());
+    env_.interrupt().request();
+    EXPECT_EQ(solver->factor(a.values(), timing_, &deadline).claim, Report::Claim::None);
+    EXPECT_EQ(spy.products(), 0);
+    expect_refused(*solver, a.pattern().size());
+}
+
+TEST_F(MultifrontalTest, Halted)
+{
+    const Matrix a = staggered(kBranches, kBlock, kTail);
+    auto counted = std::make_unique<Spy>(false);
+    const Spy &whole = *counted;
+    const auto clean = made({.grain = 1}, std::move(counted));
+    ASSERT_NE(factored(*clean, a).claim, Report::Claim::None);
+    for (const std::size_t threads : {std::size_t{1}, kPool})
+    {
+        auto owned = std::make_unique<Spy>(env_.interrupt());
+        const Spy &spy = *owned;
+        const auto solver = made({.grain = 1, .threads = threads}, std::move(owned));
+        EXPECT_EQ(limited(*solver, a).claim, Report::Claim::None);
+        EXPECT_GT(spy.products(), 0);
+        EXPECT_LT(spy.products(), whole.products());
+        expect_refused(*solver, a.pattern().size());
+        ASSERT_NE(limited(*solver, a).claim, Report::Claim::None);
+        EXPECT_EQ(stored_bits(solver->factors()), stored_bits(clean->factors()));
+    }
+}
+
+TEST_F(MultifrontalTest, NoRegrowth)
+{
+    record();
+    const Recipe tight{.amd = false, .nemin = 1, .slack = 0.0, .grain = 1, .threads = 1};
+    const Matrix a = paired(kBranches, kBlock, kTail);
+    EXPECT_GT(regrowths(tight, a), 0);
+    events_.clear();
+    const auto solver = made(tight, std::make_unique<Spy>(env_.interrupt()));
+    EXPECT_EQ(limited(*solver, a).claim, Report::Claim::None);
+    EXPECT_EQ(std::ranges::count(events_, kRegrown, &Event::text), 0);
 }
 
 TEST_F(MultifrontalTest, Striped)

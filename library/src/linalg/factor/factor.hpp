@@ -3,6 +3,7 @@
 #include "core/bricks/brick.hpp"
 #include "core/numbers.hpp"
 #include "core/options/options.hpp"
+#include "core/timing/deadline.hpp"
 #include "core/timing/timer.hpp"
 #include "linalg/dense/inertia.hpp"
 #include "linalg/dense/tile.hpp"
@@ -92,7 +93,9 @@ class LinearSolver : public Brick
     virtual Capabilities capabilities() const noexcept = 0;
 
     void analyse(const Pattern &pattern, const Hints &hints, Timing timing);
-    const Report &factor(std::span<const Real> values, Timing timing);
+    const Report &factor(std::span<const Real> values,
+                         Timing timing,
+                         const Deadline *deadline = nullptr);
     void solve(Part part, Block &block, Timing timing);
     void solve_sparse(const Side &side,
                       std::span<const Index> wanted,
@@ -105,7 +108,10 @@ class LinearSolver : public Brick
                             const Hints &hints,
                             Report &report,
                             Timing timing) = 0;
-    virtual void do_factor(std::span<const Real> values, Report &report, Timing timing) = 0;
+    virtual void do_factor(std::span<const Real> values,
+                           Report &report,
+                           Timing timing,
+                           const Deadline *deadline) = 0;
     virtual void do_solve(Part part, Tile<Real> panel, Timing timing) = 0;
     virtual void do_sparse(const Side &side,
                            std::span<const Index> wanted,

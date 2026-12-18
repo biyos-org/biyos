@@ -12,6 +12,7 @@
 #include "core/stopping/stopping.hpp"
 #include "core/text/text.hpp"
 #include "core/timing/deadline.hpp"
+#include "core/timing/interrupt.hpp"
 #include "core/timing/timer.hpp"
 #include "counting.hpp"
 #include "failure.hpp"
@@ -78,6 +79,7 @@ using biyos::EventKind;
 using biyos::EventLevel;
 using biyos::Factory;
 using biyos::Index;
+using biyos::Interrupt;
 using biyos::kEpsilon;
 using biyos::kInfinity;
 using biyos::Lookup;
@@ -179,6 +181,7 @@ constexpr Real kNan = std::numeric_limits<Real>::quiet_NaN();
 constexpr Real kHuge = 1.5e308;
 constexpr Index kLinks = 400;
 constexpr Real kLinkStart = 3.0;
+constexpr Index kStrengthened = 2;
 constexpr std::string_view kSingular =
     "the KKT matrix is singular, so its constraint block is shifted";
 
@@ -595,17 +598,20 @@ class Wrapped : public LinearSolver
     Capabilities capabilities() const noexcept override { return inner_->capabilities(); }
 
   protected:
-    void do_factor(std::span<const Real> values, Report &report, Timing timing) override
+    void do_factor(std::span<const Real> values,
+                   Report &report,
+                   Timing timing,
+                   const Deadline *deadline) override
     {
-        report = inner_->factor(values, timing);
+        report = inner_->factor(values, timing, deadline);
     }
+    void do_solve(Part part, Tile<Real> panel, Timing timing) override;
 
   private:
     void do_analyse(const Pattern &pattern, const Hints &hints, Report &, Timing timing) override
     {
         inner_->analyse(pattern, hints, timing);
     }
-    void do_solve(Part part, Tile<Real> panel, Timing timing) override;
     bool do_improve() override { return false; }
 
     std::unique_ptr<LinearSolver> inner_;
@@ -645,9 +651,12 @@ class Hiding final : public Wrapped
     using Wrapped::Wrapped;
 
   private:
-    void do_factor(std::span<const Real> values, Report &report, Timing timing) override
+    void do_factor(std::span<const Real> values,
+                   Report &report,
+                   Timing timing,
+                   const Deadline *deadline) override
     {
-        Wrapped::do_factor(values, report, timing);
+        Wrapped::do_factor(values, report, timing, deadline);
         if (report.zeros.empty())
         {
             return;
@@ -663,6 +672,59 @@ class Hiding final : public Wrapped
     }
 
     bool hide_ = false;
+};
+
+class Halting final : public Wrapped
+{
+  public:
+    Halting(std::unique_ptr<LinearSolver> inner, Interrupt &interrupt)
+        : Wrapped(std::move(inner)), interrupt_(interrupt)
+    {
+    }
+
+  private:
+    void do_factor(std::span<const Real> values,
+                   Report &report,
+                   Timing timing,
+                   const Deadline *deadline) override
+    {
+        Wrapped::do_factor(values, report, timing, deadline);
+        if (++factors_ == kStrengthened)
+        {
+            interrupt_.request();
+            report.claim = Report::Claim::None;
+        }
+    }
+
+    Interrupt &interrupt_;
+    Index factors_ = 0;
+};
+
+class Spoiling final : public Wrapped
+{
+  public:
+    using Wrapped::Wrapped;
+
+  private:
+    void do_factor(std::span<const Real> values,
+                   Report &report,
+                   Timing timing,
+                   const Deadline *deadline) override
+    {
+        Wrapped::do_factor(values, report, timing, deadline);
+        spoiled_ = ++factors_ >= kStrengthened;
+    }
+    void do_solve(Part part, Tile<Real> panel, Timing timing) override
+    {
+        Wrapped::do_solve(part, panel, timing);
+        if (spoiled_)
+        {
+            panel.at(0, 0) = kNan;
+        }
+    }
+
+    Index factors_ = 0;
+    bool spoiled_ = false;
 };
 
 class Counted final : public Globalization
@@ -802,6 +864,18 @@ std::unique_ptr<LinearSolver> make_blind(const Registry &registry, const Lookup 
 std::unique_ptr<LinearSolver> make_hiding(const Registry &registry, const Lookup &lookup)
 {
     return std::make_unique<Hiding>(registry.make<LinearSolver>("lapack", lookup));
+}
+
+std::unique_ptr<LinearSolver> make_halting(const Registry &registry,
+                                           Interrupt &interrupt,
+                                           const Lookup &lookup)
+{
+    return std::make_unique<Halting>(registry.make<LinearSolver>("lapack", lookup), interrupt);
+}
+
+std::unique_ptr<LinearSolver> make_spoiling(const Registry &registry, const Lookup &lookup)
+{
+    return std::make_unique<Spoiling>(registry.make<LinearSolver>("lapack", lookup));
 }
 
 Factory<Barrier> shifting(Watch &watch)
@@ -1350,6 +1424,36 @@ TEST_F(EngineTest, Strengthened)
     EXPECT_EQ(field(iterations[1], "factors"), "2");
     ASSERT_EQ(watch.slopes.size(), 2U);
     EXPECT_NE(bits_of(watch.slopes[0]), bits_of(watch.slopes[1]));
+}
+
+TEST_F(EngineTest, StoppedStrengthening)
+{
+    Registry &registry = env.registry();
+    const auto halting =
+        std::bind_front(make_halting, std::cref(registry), std::ref(env.interrupt()));
+    registry.add<LinearSolver>("halting", {}, halting);
+    options.set_string(Option::IpmGlobalize, "hesitant");
+    options.set_string(Option::LinalgFactor, "halting");
+    Quadratic problem = boxed();
+    const Outcome outcome = solve(problem, {0.5, 0.5});
+    EXPECT_EQ(outcome.report.status, TerminationStatus::UserStop);
+    EXPECT_EQ(outcome.report.claim, Claim::None);
+    EXPECT_EQ(outcome.iterations, 0);
+    EXPECT_TRUE(warnings.empty());
+}
+
+TEST_F(EngineTest, SpoiledStrengthening)
+{
+    Registry &registry = env.registry();
+    registry.add<LinearSolver>("spoiling", {}, std::bind_front(make_spoiling, std::cref(registry)));
+    options.set_string(Option::IpmGlobalize, "hesitant");
+    options.set_string(Option::LinalgFactor, "spoiling");
+    Quadratic problem = boxed();
+    const Outcome outcome = solve(problem, {0.5, 0.5});
+    expect_numeric(outcome);
+    EXPECT_EQ(outcome.iterations, 0);
+    ASSERT_EQ(warnings.size(), 1U);
+    EXPECT_EQ(warnings[0].text, "the Newton direction is not finite");
 }
 
 TEST_F(EngineTest, Restored)

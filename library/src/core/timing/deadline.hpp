@@ -1,6 +1,7 @@
 #pragma once
 
 #include "core/env/status.hpp"
+#include "core/env/thread.hpp"
 #include "core/options/lookup.hpp"
 #include "core/timing/clock.hpp"
 #include "core/timing/interrupt.hpp"
@@ -25,6 +26,7 @@ class Deadline
 
     const Clock &clock_;
     const Interrupt &interrupt_;
+    ThreadId owner_;
     unsigned seen_;
     std::optional<std::chrono::nanoseconds> wall_limit_;
     std::optional<std::chrono::nanoseconds> cpu_limit_;

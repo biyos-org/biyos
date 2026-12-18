@@ -21,9 +21,17 @@ using linalg::Tile;
 
 Spy::Spy(bool faulty) noexcept : armed_(faulty) {}
 
+Spy::Spy(Interrupt &interrupt) noexcept : armed_(true), interrupt_(&interrupt) {}
+
 Spy::Capabilities Spy::capabilities() const noexcept
 {
     return native_.capabilities();
+}
+
+Index Spy::products() const
+{
+    const std::lock_guard lock(mutex_);
+    return to_index(widths_.size());
 }
 
 Index Spy::widest() const
@@ -49,6 +57,15 @@ void Spy::note(Index width)
     widths_.push_back(width);
 }
 
+void Spy::spring()
+{
+    if (interrupt_ == nullptr)
+    {
+        throw Error(ErrorKind::Internal, "spy", "refused a product");
+    }
+    interrupt_->request();
+}
+
 void Spy::do_update(Tile<Real> target, Tile<const Real> l, Tile<const Real> w)
 {
     native_.update(target, l, w);
@@ -59,7 +76,7 @@ void Spy::do_schur(Tile<Real> target, Tile<const Real> l, Tile<const Real> w)
     note(target.columns());
     if (armed_.exchange(false))
     {
-        throw Error(ErrorKind::Internal, "spy", "refused a product");
+        spring();
     }
     native_.schur(target, l, w);
 }

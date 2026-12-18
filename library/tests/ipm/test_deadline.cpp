@@ -45,6 +45,7 @@ using biyos::ipm::Outcome;
 using biyos::test::at_edge;
 using biyos::test::concave;
 using biyos::test::equality;
+using biyos::test::linear;
 using biyos::test::Quadratic;
 using std::chrono::seconds;
 
@@ -95,6 +96,10 @@ class DeadlineTest : public testing::Test
         {
             ++factors;
         }
+        if (interrupting && at_edge(event, "linalg", "fronts", "begin"))
+        {
+            env.interrupt().request();
+        }
     }
 
     void announced()
@@ -113,6 +118,7 @@ class DeadlineTest : public testing::Test
     Timing timing{env.stream(), tree};
     bool late_prepare = false;
     bool late_iteration = false;
+    bool interrupting = false;
     std::size_t prepares = 0;
     std::size_t factors = 0;
 
@@ -143,6 +149,35 @@ TEST_F(DeadlineTest, Retry)
     Quadratic problem = concave();
     const Outcome outcome = solve(problem, {1.0});
     EXPECT_EQ(outcome.report.status, TerminationStatus::TimeLimit);
+    EXPECT_EQ(outcome.report.claim, Claim::None);
+    EXPECT_EQ(outcome.iterations, 0);
+    EXPECT_EQ(factors, 1U);
+}
+
+TEST_F(DeadlineTest, Factor)
+{
+    interrupting = true;
+    for (const std::string_view kkt : {"augmented", "normal"})
+    {
+        SCOPED_TRACE(kkt);
+        factors = 0;
+        options.set_string(Option::IpmKkt, kkt);
+        Quadratic problem = linear();
+        const Outcome outcome = solve(problem, {1.0, 0.5, 0.5});
+        EXPECT_EQ(outcome.report.status, TerminationStatus::UserStop);
+        EXPECT_EQ(outcome.report.claim, Claim::None);
+        EXPECT_EQ(outcome.iterations, 0);
+        EXPECT_EQ(factors, 1U);
+    }
+}
+
+TEST_F(DeadlineTest, Start)
+{
+    interrupting = true;
+    options.set_string(Option::IpmStart, "lsq");
+    Quadratic problem = equality();
+    const Outcome outcome = solve(problem, {1.0, 1.0});
+    EXPECT_EQ(outcome.report.status, TerminationStatus::UserStop);
     EXPECT_EQ(outcome.report.claim, Claim::None);
     EXPECT_EQ(outcome.iterations, 0);
     EXPECT_EQ(factors, 1U);

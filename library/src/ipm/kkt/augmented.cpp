@@ -100,9 +100,10 @@ std::span<const Real> Augmented::do_assemble(const Iterate &iterate,
 
 const linalg::Report &Augmented::do_factor(linalg::LinearSolver &solver,
                                            std::span<const Real> matrix,
-                                           Timing timing)
+                                           Timing timing,
+                                           const Deadline *deadline)
 {
-    const linalg::Report &report = solver.factor(matrix, timing);
+    const linalg::Report &report = solver.factor(matrix, timing, deadline);
     for (std::size_t k = 0; k < slots_.diagonal.size(); ++k)
     {
         values_[to_size(slots_.diagonal[k])] = unshifted_[k];

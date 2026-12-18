@@ -265,13 +265,14 @@ void Normal::add_shifts(Real c)
 
 const linalg::Report &Normal::do_factor(linalg::LinearSolver &solver,
                                         std::span<const Real> matrix,
-                                        Timing timing)
+                                        Timing timing,
+                                        const Deadline *deadline)
 {
     if (!usable_)
     {
         return failed_;
     }
-    const linalg::Report &report = solver.factor(matrix, timing);
+    const linalg::Report &report = solver.factor(matrix, timing, deadline);
     return report.inertia.negative == negatives_ ? report : failed_;
 }
 

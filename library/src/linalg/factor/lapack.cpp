@@ -96,7 +96,10 @@ void Lapack::do_analyse(const Pattern &pattern, const Hints &hints, Report &repo
     report.statistics = dense_statistics(n);
 }
 
-void Lapack::do_factor(std::span<const Real> values, Report &report, Timing timing)
+void Lapack::do_factor(std::span<const Real> values,
+                       Report &report,
+                       Timing timing,
+                       const Deadline *)
 {
     rescale(values, timing);
     scatter(values);

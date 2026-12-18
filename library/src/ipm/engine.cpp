@@ -116,7 +116,7 @@ Engine::Engine(Form &form,
     timing_.tree.reserve(timing_.tree.nodes().size() + kSpans);
     roles_.correction->prepare(roles_.solver->capabilities(), roles_.kkt->definite());
     roles_.hessian->prepare(form_);
-    roles_.kkt->prepare(form_, blocks_, *roles_.solver, timing_);
+    roles_.kkt->prepare(form_, blocks_, *roles_.solver, timing_, &deadline_);
     roles_.start->prepare(form_, blocks_, *roles_.kkt, *roles_.correction);
     roles_.barrier->prepare(blocks_);
     roles_.step->prepare(blocks_);
@@ -264,22 +264,35 @@ bool Engine::advanced()
         return false;
     }
     progress_.factors = 0;
-    switch (factored(*hessian, roles_.correction->first(progress_.mu)))
+    const Factoring factoring = factored(*hessian, roles_.correction->first(progress_.mu));
+    if (ended(factoring))
     {
-    case Factoring::Done:
-        return searched(*hessian);
-    case Factoring::Refused:
-        return restored("the KKT matrix has the wrong inertia");
-    case Factoring::Unsolved:
-        fail(std::string(kUnsolved));
-        return false;
-    case Factoring::Stopped:
-        check();
-        return false;
-    case Factoring::Failed:
         return false;
     }
-    return false;
+    if (factoring == Factoring::Refused)
+    {
+        return restored("the KKT matrix has the wrong inertia");
+    }
+    return searched(*hessian);
+}
+
+bool Engine::ended(Factoring factoring)
+{
+    switch (factoring)
+    {
+    case Factoring::Done:
+    case Factoring::Refused:
+        return false;
+    case Factoring::Unsolved:
+        fail(std::string(kUnsolved));
+        return true;
+    case Factoring::Stopped:
+        check();
+        return true;
+    case Factoring::Failed:
+        return true;
+    }
+    return true;
 }
 
 bool Engine::searched(std::span<const Real> hessian)
@@ -289,12 +302,26 @@ bool Engine::searched(std::span<const Real> hessian)
     {
         return false;
     }
-    if (take_step() || (strengthened(hessian) && take_step()))
+    if (take_step())
     {
-        follow(roles_.barrier->accepted(progress_.mu));
-        return true;
+        return stepped();
     }
-    return !trouble_ && restored("the line search found no acceptable step");
+    const Factoring factoring = strengthened(hessian);
+    if (ended(factoring))
+    {
+        return false;
+    }
+    if (factoring == Factoring::Done && take_step())
+    {
+        return stepped();
+    }
+    return restored("the line search found no acceptable step");
+}
+
+bool Engine::stepped()
+{
+    follow(roles_.barrier->accepted(progress_.mu));
+    return true;
 }
 
 bool Engine::directed()
@@ -308,18 +335,23 @@ bool Engine::directed()
     return false;
 }
 
-bool Engine::strengthened(std::span<const Real> hessian)
+Engine::Factoring Engine::strengthened(std::span<const Real> hessian)
 {
     if (measures_.feasibility.verdict != stopping::Verdict::Passed)
     {
-        return false;
+        return Factoring::Refused;
     }
     const std::optional<Delta> delta = roles_.correction->stronger(progress_.mu);
-    if (!delta || factored(hessian, *delta) != Factoring::Done)
+    if (!delta)
     {
-        return false;
+        return Factoring::Refused;
     }
-    return directed();
+    const Factoring factoring = factored(hessian, *delta);
+    if (factoring != Factoring::Done)
+    {
+        return factoring;
+    }
+    return directed() ? Factoring::Done : Factoring::Failed;
 }
 
 Engine::Factoring Engine::factored(std::span<const Real> hessian, Delta delta)
