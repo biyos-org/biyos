@@ -21,7 +21,7 @@ namespace
 constexpr std::size_t kWidest = std::size_t{1} << (std::numeric_limits<std::size_t>::digits - 1);
 constexpr Offset kScalar = 1;
 constexpr Offset kPush = 1;
-constexpr Offset kEntry = kScalar + static_cast<Offset>(kLanes);
+constexpr Offset kEntry = 1;
 
 std::size_t width_of(std::size_t directions, std::size_t lanes) noexcept
 {

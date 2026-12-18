@@ -126,6 +126,40 @@ std::vector<Offset> lengths_of(const Tape &tape)
     return lengths;
 }
 
+std::vector<Offset> split_rows(const Elements &elements)
+{
+    std::vector<Offset> rows;
+    for (std::size_t e = 1; e < elements.roots.size(); ++e)
+    {
+        const Offset row = elements.roots[e];
+        if (row == elements.roots[e - 1] && (rows.empty() || rows.back() != row))
+        {
+            rows.push_back(row);
+        }
+    }
+    return rows;
+}
+
+std::vector<Offset> row_lengths(const Graph &graph,
+                                std::span<const Offset> roots,
+                                const Elements &elements,
+                                Offset budget)
+{
+    const std::vector<Offset> rows = split_rows(elements);
+    std::vector<Offset> nodes;
+    for (const Offset row : rows)
+    {
+        nodes.push_back(roots[to_size(row)]);
+    }
+    const Tape tape(graph, nodes, budget);
+    std::vector<Offset> lengths(roots.size(), 0);
+    for (std::size_t k = 0; k < rows.size(); ++k)
+    {
+        lengths[to_size(rows[k])] = tape.length(to_offset(k));
+    }
+    return lengths;
+}
+
 Tape tape_of(const Graph &graph,
              std::span<const Offset> roots,
              Elements &elements,
@@ -138,7 +172,10 @@ Tape tape_of(const Graph &graph,
         return tape;
     }
     const Timer timer(timing.stream, timing.tree, "expr", "merge");
-    std::optional<Elements> merged = merged_of(elements, tape.pattern(), lengths_of(tape), roots);
+    const std::vector<Offset> members = lengths_of(tape);
+    const std::vector<Offset> rows = row_lengths(graph, roots, elements, budget);
+    const Lengths lengths{.elements = members, .rows = rows};
+    std::optional<Elements> merged = merged_of(elements, tape.pattern(), lengths, roots);
     if (!merged)
     {
         return tape;

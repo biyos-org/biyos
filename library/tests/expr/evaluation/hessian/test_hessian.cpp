@@ -86,7 +86,9 @@ constexpr std::array kLaneCounts{std::size_t{1}, std::size_t{2}, std::size_t{3},
 constexpr std::size_t kPicked = 4;
 constexpr Index kTall = 48;
 constexpr Real kWeight = 1.5;
-constexpr std::array<Index, 2> kCliques{9, 16};
+constexpr std::array<Index, 8> kCliques{3, 4, 5, 6, 7, 8, 9, 16};
+constexpr Index kEnds = 9;
+constexpr Index kStem = 64;
 
 Values values_of(Hessian &hessian, std::span<const Real> point, std::span<const Real> weights)
 {
@@ -339,6 +341,23 @@ Offset ripples(Graph &graph, const std::vector<Offset> &x)
         terms.push_back(unary(graph, Operator::Cos, variable));
     }
     return graph.add_sum(0.0, terms, Values(terms.size(), 1.0));
+}
+
+Offset stem(Graph &graph, const std::vector<Offset> &x)
+{
+    Offset node = ripples(graph, x);
+    for (Index k = 0; k < kStem; ++k)
+    {
+        node = unary(graph, Operator::Sin, node);
+    }
+    return node;
+}
+
+Offset ends(Graph &graph, const std::vector<Offset> &x, Offset left, Offset right)
+{
+    const std::array terms{graph.add(Operator::Product, 1.0, std::array{left, x.front()}),
+                           graph.add(Operator::Product, 1.0, std::array{right, x.back()})};
+    return graph.add_sum(0.0, terms, std::array{1.0, 1.0});
 }
 
 Offset events_of(const Graph &graph, Offset root)
@@ -1013,6 +1032,7 @@ TEST(HessianTest, Overlap)
     Env env;
     TimingTree tree;
     Hessian hessian(graph, std::span(&root, 1), {}, {env.stream(), tree});
+    EXPECT_TRUE(hessian.merged(0));
     EXPECT_EQ(hessian.pattern().rows.size(), to_size(n_cells(kTall)));
     const Values point = ramp(kTall, -1.0, 0.05);
     const Values out = values_of(hessian, point, std::array{kWeight});
@@ -1076,15 +1096,27 @@ TEST(HessianTest, Single)
 TEST(HessianTest, Length)
 {
     Graph graph;
-    const std::vector<Offset> x = variables(graph, static_cast<Index>(kLanes) + 1);
-    const std::vector<Offset> low(x.begin(), x.end() - 1);
-    const std::vector<Offset> high(x.begin() + 1, x.end());
-    const std::array waves{unary(graph, Operator::Exp, waves_of(graph, low)),
-                           unary(graph, Operator::Exp, waves_of(graph, high))};
-    const std::array swells{unary(graph, Operator::Exp, ripples(graph, low)),
-                            unary(graph, Operator::Exp, ripples(graph, high))};
-    EXPECT_EQ(events_of(graph, graph.add_sum(0.0, waves, std::array{1.0, 1.0})), 1);
-    EXPECT_EQ(events_of(graph, graph.add_sum(0.0, swells, std::array{1.0, 1.0})), 0);
+    const std::vector<Offset> x = variables(graph, kEnds);
+    const std::vector<Offset> middle(x.begin() + 1, x.end() - 1);
+    const Offset shared = stem(graph, middle);
+    EXPECT_TRUE(merges(graph, ends(graph, x, shared, shared)));
+    EXPECT_FALSE(merges(graph, ends(graph, x, stem(graph, middle), stem(graph, middle))));
+}
+
+TEST(HessianTest, Rows)
+{
+    Graph graph;
+    const std::vector<Offset> x = variables(graph, kEnds);
+    const std::vector<Offset> middle(x.begin() + 1, x.end() - 1);
+    const Offset shared = stem(graph, middle);
+    const std::array roots{ends(graph, x, shared, shared),
+                           ends(graph, x, stem(graph, middle), stem(graph, middle))};
+    Env env;
+    TimingTree tree;
+    const Hessian hessian(graph, roots, {}, {env.stream(), tree});
+    EXPECT_TRUE(hessian.merged(0));
+    EXPECT_FALSE(hessian.merged(1));
+    EXPECT_FALSE(hessian.merged(2));
 }
 
 TEST(HessianTest, Merged)
