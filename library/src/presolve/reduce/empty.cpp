@@ -26,11 +26,6 @@ bool outside(Noisy activity, Noisy lower, Noisy upper) noexcept
     return conflicts(Side::Lower, activity, upper) || conflicts(Side::Upper, activity, lower);
 }
 
-void drop(const Matrix &matrix, const Step &step, const Multipliers &multipliers) noexcept
-{
-    transfer(matrix, step.row, -multipliers.rows[to_size(step.row)], multipliers);
-}
-
 }
 
 Empty::Empty(const Tolerances &tolerances) : tolerances_(tolerances) {}
@@ -71,14 +66,14 @@ void Empty::do_undo(const Matrix &matrix,
                     const Step &step,
                     const Multipliers &multipliers) const noexcept
 {
-    drop(matrix, step, multipliers);
+    drop(matrix, step.row, multipliers);
 }
 
 void Empty::do_forward(const Matrix &matrix,
                        const Step &step,
                        const Multipliers &multipliers) const noexcept
 {
-    drop(matrix, step, multipliers);
+    drop(matrix, step.row, multipliers);
 }
 
 }

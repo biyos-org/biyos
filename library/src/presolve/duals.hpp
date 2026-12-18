@@ -15,5 +15,6 @@ struct Multipliers
 };
 
 void transfer(const Matrix &matrix, Index row, Real change, Multipliers multipliers) noexcept;
+void drop(const Matrix &matrix, Index row, Multipliers multipliers) noexcept;
 
 }
