@@ -384,13 +384,17 @@ TEST_F(EngineTest, Summary)
     ASSERT_EQ(messages.size(), 1U);
     EXPECT_EQ(messages[0].level, EventLevel::Info);
     EXPECT_EQ(messages[0].text,
-              "presolve: fixed: removed 0, booked 2, batches 1; "
-              "empty: removed 1, booked 0, batches 1");
+              "presolve: fixed: removed 0, tightened 0, pinned 0, booked 2, batches 1; "
+              "empty: removed 1, tightened 0, pinned 0, booked 0, batches 1");
     EXPECT_EQ(messages[0].fields,
               (std::vector<std::string>{"fixed.removed=0",
+                                        "fixed.tightened=0",
+                                        "fixed.pinned=0",
                                         "fixed.booked=2",
                                         "fixed.batches=1",
                                         "empty.removed=1",
+                                        "empty.tightened=0",
+                                        "empty.pinned=0",
                                         "empty.booked=0",
                                         "empty.batches=1"}));
 }
@@ -401,9 +405,9 @@ TEST_F(EngineTest, SummaryPasses)
     reduced(engine, fixed_row(3.0));
     ASSERT_EQ(messages.size(), 1U);
     EXPECT_EQ(messages[0].text,
-              "presolve: fixed: removed 0, booked 2, batches 1; "
-              "empty: removed 1, booked 0, batches 1; "
-              "empty: removed 0, booked 0, batches 1");
+              "presolve: fixed: removed 0, tightened 0, pinned 0, booked 2, batches 1; "
+              "empty: removed 1, tightened 0, pinned 0, booked 0, batches 1; "
+              "empty: removed 0, tightened 0, pinned 0, booked 0, batches 1");
 }
 
 TEST_F(EngineTest, SummaryRepeated)

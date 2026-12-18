@@ -17,6 +17,8 @@ struct Tally
 {
     StaticName brick;
     Index removed;
+    Index tightened;
+    Index pinned;
     Index booked;
     Index batches;
 };

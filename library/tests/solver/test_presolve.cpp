@@ -53,7 +53,8 @@ constexpr std::string_view kConflict =
 constexpr std::string_view kNamedConflict =
     "presolve: constraint 'cap' conflicts with its bounds, so the solve runs without presolve";
 constexpr std::string_view kSummary =
-    "presolve: fixed: removed 0, booked 1, batches 1; empty: removed 1, booked 0, batches 1";
+    "presolve: fixed: removed 0, tightened 0, pinned 0, booked 1, batches 1; "
+    "empty: removed 1, tightened 0, pinned 0, booked 0, batches 1";
 
 Model reducible()
 {
