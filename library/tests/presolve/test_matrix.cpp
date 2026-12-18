@@ -109,6 +109,18 @@ TEST(MatrixTest, Remove)
     EXPECT_TRUE(matrix.row(0).kept);
 }
 
+TEST(MatrixTest, Counts)
+{
+    Matrix matrix(sample());
+    EXPECT_EQ(matrix.n_removed(), 0);
+    EXPECT_EQ(matrix.n_booked(), 0);
+    matrix.book(0);
+    matrix.book(2);
+    matrix.remove(1);
+    EXPECT_EQ(matrix.n_removed(), 1);
+    EXPECT_EQ(matrix.n_booked(), 2);
+}
+
 TEST(MatrixTest, Bands)
 {
     Model model = sample();
