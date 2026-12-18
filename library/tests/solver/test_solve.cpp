@@ -411,7 +411,7 @@ TEST_P(SolveTest, Flat)
 {
     if (GetParam().kkt == "normal")
     {
-        GTEST_SKIP();
+        GTEST_SKIP() << "normal needs a diagonal Hessian";
     }
     const Result result = solve(biyos::test::weibull());
     EXPECT_NE(result.termination, TerminationStatus::LocallyInfeasible);
