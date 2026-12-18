@@ -27,7 +27,7 @@ Offset reserve_of(const Layout &layout,
     }
     for (const numeric::Room &task : tasks)
     {
-        total = saturated_sum(total, layout.held(task));
+        total = saturated_sum(total, layout.kept(task));
     }
     return total;
 }
@@ -44,7 +44,7 @@ Offset Layout::lane(std::size_t lane) const noexcept
     return lane == kTopLane ? (std::max)(top, threshold) : threshold;
 }
 
-Offset Layout::held(const numeric::Room &task) const noexcept
+Offset Layout::kept(const numeric::Room &task) const noexcept
 {
     return in_place(task) ? task.stack : task.held;
 }

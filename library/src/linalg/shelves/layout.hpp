@@ -18,7 +18,7 @@ struct Layout
 
     bool in_place(const numeric::Room &task) const noexcept;
     Offset lane(std::size_t lane) const noexcept;
-    Offset held(const numeric::Room &task) const noexcept;
+    Offset kept(const numeric::Room &task) const noexcept;
 };
 
 Layout layout_of(std::span<const numeric::Room> tasks, Offset top, std::size_t lanes) noexcept;

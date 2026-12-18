@@ -42,8 +42,8 @@ TEST(LayoutTest, Lanes)
     EXPECT_EQ(layout.lane(kTopLane + 1), kSmall);
     EXPECT_FALSE(layout.in_place(room_of(kSmall, kHeld)));
     EXPECT_TRUE(layout.in_place(room_of(kSmall + 1, kHeld)));
-    EXPECT_EQ(layout.held(room_of(kSmall, kHeld)), kHeld);
-    EXPECT_EQ(layout.held(room_of(kLarge, kRoot)), kLarge);
+    EXPECT_EQ(layout.kept(room_of(kSmall, kHeld)), kHeld);
+    EXPECT_EQ(layout.kept(room_of(kLarge, kRoot)), kLarge);
 }
 
 TEST(LayoutTest, Mixed)

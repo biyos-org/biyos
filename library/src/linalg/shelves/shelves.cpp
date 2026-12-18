@@ -217,7 +217,7 @@ void Shelves::reserve()
     {
         const Room &room = rooms[shelf];
         shelves.push_back({.room = room, .base = bases_[shelf]});
-        held_[shelf].reserve(task(to_index(shelf)) ? layout_.held(room) : room.held);
+        held_[shelf].reserve(task(to_index(shelf)) ? layout_.kept(room) : room.held);
     }
     store_.reserve(shelves, size_, nodes_);
     for (std::size_t lane = 0; lane < lanes_.size(); ++lane)
