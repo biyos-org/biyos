@@ -106,7 +106,7 @@ Room Shelves::reserved() const noexcept
         room.values += budget.values;
         room.rows += budget.rows;
         room.front = (std::max)(room.front, budget.front);
-        Offset &kept = own(to_index(shelf)) ? room.stack : room.held;
+        Offset &kept = in_place(to_index(shelf)) ? room.stack : room.held;
         kept += held_[shelf].capacity();
     }
     for (const Lane &lane : lanes_)
@@ -175,7 +175,7 @@ Outcome Shelves::pass(const Job &job, Index shelf, Lane &lane, Kernel &kernel)
     const numeric::Tools tools{.kernel = kernel,
                                .pivoting = *lane.pivoting,
                                .store = store_,
-                               .stack = own(shelf) ? held_[at] : lane.stack,
+                               .stack = in_place(shelf) ? held_[at] : lane.stack,
                                .held = held_,
                                .scratch = lane.scratch};
     return numeric::Pass(plan, job.input, tools, shelf).run(budgets_[at].room());
@@ -197,9 +197,9 @@ bool Shelves::task(Index shelf) const noexcept
     return shelf < split_.tasks();
 }
 
-bool Shelves::own(Index shelf) const noexcept
+bool Shelves::in_place(Index shelf) const noexcept
 {
-    return task(shelf) && layout_.own(budgets_[to_size(shelf)].room());
+    return task(shelf) && layout_.in_place(budgets_[to_size(shelf)].room());
 }
 
 void Shelves::reserve()

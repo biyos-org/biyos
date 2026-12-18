@@ -16,7 +16,7 @@ struct Layout
     Offset shared;
     Offset top;
 
-    bool own(const numeric::Room &task) const noexcept;
+    bool in_place(const numeric::Room &task) const noexcept;
     Offset lane(std::size_t lane) const noexcept;
     Offset held(const numeric::Room &task) const noexcept;
 };

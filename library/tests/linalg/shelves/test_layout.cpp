@@ -40,8 +40,8 @@ TEST(LayoutTest, Lanes)
     const Layout layout{.shared = kSmall, .top = kLarge};
     EXPECT_EQ(layout.lane(kTopLane), kLarge);
     EXPECT_EQ(layout.lane(kTopLane + 1), kSmall);
-    EXPECT_FALSE(layout.own(room_of(kSmall, kHeld)));
-    EXPECT_TRUE(layout.own(room_of(kSmall + 1, kHeld)));
+    EXPECT_FALSE(layout.in_place(room_of(kSmall, kHeld)));
+    EXPECT_TRUE(layout.in_place(room_of(kSmall + 1, kHeld)));
     EXPECT_EQ(layout.held(room_of(kSmall, kHeld)), kHeld);
     EXPECT_EQ(layout.held(room_of(kLarge, kRoot)), kLarge);
 }

@@ -76,7 +76,7 @@ class Shelves
     Lane &lane_of(std::size_t task, std::size_t worker) noexcept;
     bool stopped() const noexcept;
     bool task(Index shelf) const noexcept;
-    bool own(Index shelf) const noexcept;
+    bool in_place(Index shelf) const noexcept;
     void reserve();
 
     Threads threads_;

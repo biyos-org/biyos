@@ -34,7 +34,7 @@ Offset reserve_of(const Layout &layout,
 
 }
 
-bool Layout::own(const numeric::Room &task) const noexcept
+bool Layout::in_place(const numeric::Room &task) const noexcept
 {
     return task.stack > shared;
 }
@@ -46,7 +46,7 @@ Offset Layout::lane(std::size_t lane) const noexcept
 
 Offset Layout::held(const numeric::Room &task) const noexcept
 {
-    return own(task) ? task.stack : task.held;
+    return in_place(task) ? task.stack : task.held;
 }
 
 Layout layout_of(std::span<const numeric::Room> tasks, Offset top, std::size_t lanes) noexcept
