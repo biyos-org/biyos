@@ -238,11 +238,6 @@ Blocks blocks_of(const Pattern &pattern, std::span<const Shape> shapes)
     return blocks;
 }
 
-bool cheap(std::span<const Entry> entries, std::size_t size, Offset length)
-{
-    return star_work(entries, size) <= sweeps_of(size) * length;
-}
-
 std::string name_of(Method method)
 {
     switch (method)
@@ -393,7 +388,7 @@ void Hessian::choose(Offset e, Shape shape, Stream stream)
         return;
     }
     std::optional<Coloring> coloring;
-    if (cheap(entries, size, length))
+    if (coloring_pays(star_work(entries, size), choice))
     {
         coloring = star_coloring(entries, size);
         choice.directions = to_size(coloring->directions);

@@ -22,6 +22,7 @@ constexpr std::size_t kWidest = std::size_t{1} << (std::numeric_limits<std::size
 constexpr Offset kScalar = 1;
 constexpr Offset kPush = 1;
 constexpr Offset kEntry = 1;
+constexpr Offset kVisit = kScalar + to_offset(kLanes);
 
 std::size_t width_of(std::size_t directions, std::size_t lanes) noexcept
 {
@@ -90,6 +91,11 @@ Offset dense_work(std::size_t size, Offset length) noexcept
         .sweep = Method::Dense,
     };
     return cells_of(size) * kEntry + work_of(Method::Dense, dense);
+}
+
+bool coloring_pays(Offset visits, const Choice &choice) noexcept
+{
+    return visits * kVisit <= work_of(Method::Dense, choice);
 }
 
 Method method_of(const Choice &choice) noexcept

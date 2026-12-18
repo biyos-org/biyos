@@ -32,6 +32,7 @@ Offset sweeps_of(std::size_t directions) noexcept;
 Offset cells_of(std::size_t size) noexcept;
 Offset work_of(Method method, const Choice &choice) noexcept;
 Offset dense_work(std::size_t size, Offset length) noexcept;
+bool coloring_pays(Offset visits, const Choice &choice) noexcept;
 Method method_of(const Choice &choice) noexcept;
 
 }
