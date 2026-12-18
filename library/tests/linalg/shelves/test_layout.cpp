@@ -60,6 +60,12 @@ TEST(LayoutTest, Tie)
     EXPECT_EQ(layout_of(tasks, kSmall, 2).shared, 0);
 }
 
+TEST(LayoutTest, Order)
+{
+    const std::vector<Room> tasks{room_of(8, 4), room_of(4, 1), room_of(4, 1)};
+    EXPECT_EQ(layout_of(tasks, 0, 1).shared, 4);
+}
+
 TEST(LayoutTest, Empty)
 {
     const Layout layout = layout_of({}, kLarge, 1);
