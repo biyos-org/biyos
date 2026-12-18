@@ -19,8 +19,11 @@ using biyos::Index;
 using biyos::kInfinity;
 using biyos::Model;
 using biyos::Real;
+using biyos::presolve::Bounds;
 using biyos::presolve::Entry;
+using biyos::presolve::kNone;
 using biyos::presolve::Matrix;
+using biyos::presolve::Origins;
 using biyos::test::column;
 using biyos::test::Line;
 using biyos::test::model_of;
@@ -70,6 +73,8 @@ TEST(MatrixTest, Shape)
     EXPECT_EQ(matrix.column(2).bounds.lower, -1.0);
     EXPECT_TRUE(matrix.row(2).kept);
     EXPECT_FALSE(matrix.column(1).booked);
+    EXPECT_EQ(matrix.column(2).origins.lower.row, kNone);
+    EXPECT_EQ(matrix.column(2).origins.upper.row, kNone);
 }
 
 TEST(MatrixTest, LiveEntries)
@@ -168,4 +173,31 @@ TEST(MatrixTest, Affine)
     const Matrix matrix(model);
     EXPECT_TRUE(matrix.row(0).affine);
     EXPECT_FALSE(matrix.row(1).affine);
+}
+
+TEST(MatrixTest, Tighten)
+{
+    Matrix matrix(sample());
+    const Bounds bounds{.lower = 0.0, .upper = 3.0, .band = {.absolute = 1e-7, .relative = 0.0}};
+    const Origins origins{.lower = {.row = 1, .reach = 2e-7}, .upper = {.row = 0, .reach = 4e-7}};
+    matrix.tighten(2, bounds, origins);
+    const biyos::presolve::Column &tightened = matrix.column(2);
+    EXPECT_EQ(tightened.bounds.lower, 0.0);
+    EXPECT_EQ(tightened.bounds.upper, 3.0);
+    EXPECT_EQ(tightened.bounds.band.absolute, 1e-7);
+    EXPECT_EQ(tightened.origins.lower.row, 1);
+    EXPECT_EQ(tightened.origins.upper.reach, 4e-7);
+    EXPECT_TRUE(std::isnan(tightened.own.absolute));
+    EXPECT_EQ(matrix.n_tightened(), 1);
+    EXPECT_EQ(matrix.n_pinned(), 0);
+}
+
+TEST(MatrixTest, Pin)
+{
+    Matrix matrix(sample());
+    const Bounds bounds{.lower = 2.0, .upper = 2.0, .band = {.absolute = 1e-7, .relative = 0.0}};
+    matrix.tighten(2, bounds, matrix.column(2).origins);
+    EXPECT_EQ(matrix.n_tightened(), 0);
+    EXPECT_EQ(matrix.n_pinned(), 1);
+    EXPECT_FALSE(matrix.column(2).booked);
 }

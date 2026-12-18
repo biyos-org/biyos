@@ -10,6 +10,8 @@
 namespace biyos::presolve
 {
 
+inline constexpr Index kNone = -1;
+
 struct Entry
 {
     Index index;
@@ -32,9 +34,23 @@ struct Row
     bool kept;
 };
 
+struct Origin
+{
+    Index row;
+    Real reach;
+};
+
+struct Origins
+{
+    Origin lower;
+    Origin upper;
+};
+
 struct Column
 {
     Bounds bounds;
+    Band own;
+    Origins origins;
     bool booked;
 };
 
@@ -54,6 +70,8 @@ class Matrix
     Offset n_entries() const noexcept;
     Index n_removed() const noexcept;
     Index n_booked() const noexcept;
+    Index n_tightened() const noexcept;
+    Index n_pinned() const noexcept;
     const Row &row(Index i) const noexcept;
     const Column &column(Index j) const noexcept;
     std::span<const Entry> row_entries(Index i) const noexcept;
@@ -62,6 +80,7 @@ class Matrix
     void book(Index j) noexcept;
     void remove(Index i) noexcept;
     void restore(const Model &model);
+    void tighten(Index j, const Bounds &bounds, const Origins &origins) noexcept;
 
   private:
     Lines across_;
@@ -70,6 +89,8 @@ class Matrix
     std::vector<Row> rows_;
     Index removed_ = 0;
     Index booked_ = 0;
+    Index tightened_ = 0;
+    Index pinned_ = 0;
 };
 
 }

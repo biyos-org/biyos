@@ -47,6 +47,7 @@ using biyos::Stopping;
 using biyos::Timing;
 using biyos::TimingTree;
 using biyos::ipm::Form;
+using biyos::presolve::Bounds;
 using biyos::presolve::Engine;
 using biyos::presolve::Reduction;
 using biyos::solver::Point;
@@ -180,6 +181,24 @@ TEST_F(AuditTest, Removed)
     Reduction reduction = reduction_of(loose());
     reduction.matrix.remove(0);
     EXPECT_NO_THROW(check(reduction, kWideRow));
+}
+
+TEST_F(AuditTest, Tightened)
+{
+    Reduction reduction = reduction_of(model);
+    const Bounds inner{.lower = 0.5, .upper = 1.5, .band = {.absolute = 0.0, .relative = 0.0}};
+    reduction.matrix.tighten(0, inner, reduction.matrix.column(0).origins);
+    EXPECT_NO_THROW(check(reduction, kInside));
+}
+
+TEST_F(AuditTest, Widened)
+{
+    Reduction reduction = reduction_of(model);
+    const Bounds wide{.lower = 0.0, .upper = 4.0, .band = {.absolute = 0.0, .relative = 0.0}};
+    reduction.matrix.tighten(0, wide, reduction.matrix.column(0).origins);
+    const Error error = caught([&] { check(reduction, kWideColumn); });
+    EXPECT_EQ(error.kind(), ErrorKind::Internal);
+    EXPECT_NE(error.message().find("variable 0"), std::string::npos);
 }
 
 TEST_F(AuditTest, Cheap)
