@@ -1,7 +1,7 @@
 #pragma once
 
 #include "core/numbers.hpp"
-#include "presolve/rows.hpp"
+#include "presolve/matrix.hpp"
 
 #include <span>
 
@@ -14,6 +14,6 @@ struct Multipliers
     std::span<Real> bounds;
 };
 
-void transfer(const Rows &rows, Index row, Real change, Multipliers multipliers) noexcept;
+void transfer(const Matrix &matrix, Index row, Real change, Multipliers multipliers) noexcept;
 
 }

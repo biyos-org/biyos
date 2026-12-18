@@ -3,7 +3,7 @@
 #include "lines.hpp"
 #include "model/model.hpp"
 #include "presolve/duals.hpp"
-#include "presolve/rows.hpp"
+#include "presolve/matrix.hpp"
 
 #include <gtest/gtest.h>
 
@@ -15,8 +15,8 @@ namespace
 using biyos::identical;
 using biyos::Model;
 using biyos::Real;
+using biyos::presolve::Matrix;
 using biyos::presolve::Multipliers;
-using biyos::presolve::Rows;
 using biyos::test::column;
 using biyos::test::Line;
 using biyos::test::model_of;
@@ -41,10 +41,10 @@ Model two_rows()
 
 TEST(TransferTest, MovesRowIntoBounds)
 {
-    const Rows rows(two_rows());
+    const Matrix matrix(two_rows());
     std::array<Real, 2> lambda{1.0, 7.0};
     std::array<Real, 3> z{0.5, 0.25, -1.0};
-    biyos::presolve::transfer(rows, 0, 0.5, Multipliers{.rows = lambda, .bounds = z});
+    biyos::presolve::transfer(matrix, 0, 0.5, Multipliers{.rows = lambda, .bounds = z});
     EXPECT_TRUE(identical(lambda[0], 1.5));
     EXPECT_TRUE(identical(lambda[1], 7.0));
     EXPECT_TRUE(identical(z[0], -0.5));
@@ -54,10 +54,10 @@ TEST(TransferTest, MovesRowIntoBounds)
 
 TEST(TransferTest, KeepsStationarity)
 {
-    const Rows rows(two_rows());
+    const Matrix matrix(two_rows());
     std::array<Real, 2> lambda{1.0, 7.0};
     std::array<Real, 3> z{0.5, 0.25, -1.0};
-    biyos::presolve::transfer(rows, 0, -1.0, Multipliers{.rows = lambda, .bounds = z});
+    biyos::presolve::transfer(matrix, 0, -1.0, Multipliers{.rows = lambda, .bounds = z});
     EXPECT_TRUE(identical(lambda[0], 0.0));
     EXPECT_TRUE(identical(2.0 * lambda[0] + z[0], 2.5));
     EXPECT_TRUE(identical(4.0 * lambda[1] + z[1], 28.25));

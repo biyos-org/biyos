@@ -10,9 +10,9 @@
 #include "model/model.hpp"
 #include "presolve/duals.hpp"
 #include "presolve/engine.hpp"
+#include "presolve/matrix.hpp"
 #include "presolve/reduce/reduce.hpp"
 #include "presolve/reduction.hpp"
-#include "presolve/rows.hpp"
 #include "solver/bricks.hpp"
 
 #include <gtest/gtest.h>
@@ -38,12 +38,12 @@ using biyos::Real;
 using biyos::Timing;
 using biyos::TimingTree;
 using biyos::presolve::Engine;
+using biyos::presolve::Matrix;
 using biyos::presolve::Multipliers;
 using biyos::presolve::Pass;
 using biyos::presolve::Presolver;
 using biyos::presolve::Queue;
 using biyos::presolve::Reduction;
-using biyos::presolve::Rows;
 using biyos::presolve::Stage;
 using biyos::presolve::Step;
 using biyos::test::column;
@@ -91,12 +91,12 @@ class Recorder : public Presolver
         }
     }
 
-    void do_undo(const Rows &, const Step &step, const Multipliers &) const noexcept override
+    void do_undo(const Matrix &, const Step &step, const Multipliers &) const noexcept override
     {
         log_.push_back(step.column);
     }
 
-    void do_forward(const Rows &, const Step &step, const Multipliers &) const noexcept override
+    void do_forward(const Matrix &, const Step &step, const Multipliers &) const noexcept override
     {
         log_.push_back(step.column);
     }
@@ -184,9 +184,9 @@ TEST_F(EngineTest, EmptiedByFixing)
     Engine engine = made();
     const Reduction reduction = reduced(engine, fixed_row(3.0));
     EXPECT_FALSE(reduction.conflict.has_value());
-    EXPECT_TRUE(reduction.rows.column(0).booked);
-    EXPECT_TRUE(reduction.rows.column(1).booked);
-    EXPECT_FALSE(reduction.rows.row(0).kept);
+    EXPECT_TRUE(reduction.matrix.column(0).booked);
+    EXPECT_TRUE(reduction.matrix.column(1).booked);
+    EXPECT_FALSE(reduction.matrix.row(0).kept);
     ASSERT_EQ(reduction.steps.size(), 3U);
     EXPECT_EQ(reduction.steps[0].slot, 0U);
     EXPECT_EQ(reduction.steps[1].slot, 0U);
@@ -202,6 +202,14 @@ TEST_F(EngineTest, Timed)
     EXPECT_GT(batches(tree_, "empty"), 0);
 }
 
+TEST_F(EngineTest, OneBatchEach)
+{
+    Engine engine = made();
+    reduced(engine, fixed_row(3.0));
+    EXPECT_EQ(batches(tree_, "fixed"), 1);
+    EXPECT_EQ(batches(tree_, "empty"), 1);
+}
+
 TEST_F(EngineTest, Conflict)
 {
     Engine engine = made();
@@ -209,7 +217,7 @@ TEST_F(EngineTest, Conflict)
     ASSERT_TRUE(reduction.conflict.has_value());
     EXPECT_EQ(reduction.conflict->family, Family::Constraint);
     EXPECT_EQ(reduction.conflict->index, 0);
-    EXPECT_TRUE(reduction.rows.row(0).kept);
+    EXPECT_TRUE(reduction.matrix.row(0).kept);
 }
 
 TEST_F(EngineTest, EmptyOff)
@@ -218,7 +226,7 @@ TEST_F(EngineTest, EmptyOff)
     Engine engine = made();
     const Reduction reduction = reduced(engine, fixed_row(4.0));
     EXPECT_FALSE(reduction.conflict.has_value());
-    EXPECT_TRUE(reduction.rows.row(0).kept);
+    EXPECT_TRUE(reduction.matrix.row(0).kept);
     EXPECT_EQ(reduction.steps.size(), 2U);
     EXPECT_EQ(batches(tree_, "empty"), 0);
 }
@@ -229,7 +237,7 @@ TEST_F(EngineTest, FixedOff)
     Engine engine = made();
     const Reduction reduction = reduced(engine, fixed_row(3.0));
     EXPECT_TRUE(reduction.steps.empty());
-    EXPECT_FALSE(reduction.rows.column(0).booked);
+    EXPECT_FALSE(reduction.matrix.column(0).booked);
     EXPECT_EQ(batches(tree_, "fixed"), 0);
 }
 
@@ -247,7 +255,7 @@ TEST_F(EngineTest, FinalPass)
 {
     Engine engine = made(kFinal);
     const Reduction reduction = reduced(engine, fixed_row(3.0));
-    EXPECT_FALSE(reduction.rows.row(0).kept);
+    EXPECT_FALSE(reduction.matrix.row(0).kept);
     ASSERT_EQ(reduction.steps.size(), 3U);
     EXPECT_EQ(reduction.steps[0].slot, 1U);
     EXPECT_EQ(reduction.steps[1].slot, 1U);

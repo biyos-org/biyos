@@ -2,6 +2,7 @@
 
 #include "core/env/error.hpp"
 #include "core/numbers.hpp"
+#include "core/numeric/tolerances.hpp"
 #include "core/text/text.hpp"
 #include "model/utils/checks.hpp"
 #include "model/utils/renumber.hpp"
@@ -278,6 +279,11 @@ void compact(std::vector<Index> &indices, std::vector<Tolerance> &values, Rule r
     values.resize(kept);
 }
 
+}
+
+Band band_of(Tolerance tolerance) noexcept
+{
+    return {.absolute = tolerance.absolute, .relative = tolerance.relative};
 }
 
 Tolerance RecordTolerances::at(Index index) const noexcept

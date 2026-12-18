@@ -3,7 +3,7 @@
 #include "core/numbers.hpp"
 #include "core/numeric/limits.hpp"
 #include "core/numeric/tolerances.hpp"
-#include "presolve/rows.hpp"
+#include "presolve/matrix.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -35,15 +35,15 @@ bool beyond(Side side, Noisy derived, Noisy bound) noexcept
 
 }
 
-Noisy constant_of(const Rows &rows, Index row) noexcept
+std::optional<Noisy> constant_of(const Matrix &matrix, Index row) noexcept
 {
-    const Real constant = rows.row(row).constant;
+    const Real constant = matrix.row(row).constant;
     Real value = constant;
     Real size = std::abs(constant);
     Real summands = 1.0;
-    for (const Entry &entry : rows.row_entries(row))
+    for (const Entry &entry : matrix.row_entries(row))
     {
-        const Column &column = rows.column(entry.index);
+        const Column &column = matrix.column(entry.index);
         if (column.booked)
         {
             const Real term = entry.coefficient * value_of(column);
@@ -52,15 +52,20 @@ Noisy constant_of(const Rows &rows, Index row) noexcept
             summands += 1.0;
         }
     }
-    return {.value = value, .noise = summands * kEpsilon * size};
+    const Real noise = summands * kEpsilon * size;
+    if (!std::isfinite(noise))
+    {
+        return std::nullopt;
+    }
+    return Noisy{.value = value, .noise = noise};
 }
 
-Real chained_of(const Rows &rows, Index row, const Tolerances &tolerances) noexcept
+Real chained_of(const Matrix &matrix, Index row, const Tolerances &tolerances) noexcept
 {
     Real chained = 0.0;
-    for (const Entry &entry : rows.row_entries(row))
+    for (const Entry &entry : matrix.row_entries(row))
     {
-        const Column &column = rows.column(entry.index);
+        const Column &column = matrix.column(entry.index);
         if (column.booked)
         {
             const Real allowance = tolerances.allowance(value_of(column), column.bounds.band);
@@ -86,7 +91,9 @@ bool tighter(Side side, Noisy derived, Real bound) noexcept
     return beyond(side, derived, {.value = bound, .noise = 0.0});
 }
 
-Band band_of(std::span<const Source> sources, Real rounding, const Tolerances &tolerances) noexcept
+Band tightest_of(std::span<const Source> sources,
+                 Real rounding,
+                 const Tolerances &tolerances) noexcept
 {
     Real tightest = kInfinity;
     for (const Source &source : sources)

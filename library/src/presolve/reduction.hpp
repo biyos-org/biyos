@@ -2,7 +2,7 @@
 
 #include "core/numbers.hpp"
 #include "model/model.hpp"
-#include "presolve/rows.hpp"
+#include "presolve/matrix.hpp"
 
 #include <cstddef>
 #include <optional>
@@ -28,7 +28,7 @@ struct Conflict
 
 struct Reduction
 {
-    Rows rows;
+    Matrix matrix;
     std::vector<Step> steps;
     std::optional<Conflict> conflict;
 };

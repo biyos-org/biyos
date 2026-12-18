@@ -6,9 +6,9 @@
 #include "lines.hpp"
 #include "model/model.hpp"
 #include "presolve/duals.hpp"
+#include "presolve/matrix.hpp"
 #include "presolve/reduce/reduce.hpp"
 #include "presolve/reduction.hpp"
-#include "presolve/rows.hpp"
 #include "registered.hpp"
 
 #include <gtest/gtest.h>
@@ -73,6 +73,18 @@ Model zero_row(Real constant)
     return zero_rows(std::array{zero_line(constant)});
 }
 
+Model pinned_huge(Real first, Real second, Real upper)
+{
+    const std::array columns{column(first, first), column(second, second), column(0.0, 1.0)};
+    const std::array lines{
+        Line{.constant = 0.0,
+             .terms = {{.variable = 0, .coefficient = 1e10}, {.variable = 1, .coefficient = 1e10}},
+             .lower = -1.0,
+             .upper = upper},
+    };
+    return model_of(columns, lines);
+}
+
 const Queue kRows{.rows = {0, 1}, .columns = {}};
 const Queue kRow{.rows = {0}, .columns = {}};
 const Queue kColumns{.rows = {}, .columns = {0, 1, 2}};
@@ -105,7 +117,7 @@ TEST_F(EmptyTest, SignedZeros)
     Reduction reduction = reduction_of(zero_row(1.5));
     Queue changes;
     made("empty")->reduce(kRow, reduction, changes);
-    EXPECT_FALSE(reduction.rows.row(0).kept);
+    EXPECT_FALSE(reduction.matrix.row(0).kept);
     ASSERT_EQ(reduction.steps.size(), 1U);
     EXPECT_EQ(reduction.steps[0].row, 0);
     EXPECT_FALSE(reduction.conflict.has_value());
@@ -114,8 +126,8 @@ TEST_F(EmptyTest, SignedZeros)
 TEST_F(EmptyTest, EmptiedByFixing)
 {
     const Reduction reduction = fixed_then_empty(pinned_sum(0.0, 1.0), 1e-6);
-    EXPECT_FALSE(reduction.rows.row(0).kept);
-    EXPECT_TRUE(reduction.rows.row(1).kept);
+    EXPECT_FALSE(reduction.matrix.row(0).kept);
+    EXPECT_TRUE(reduction.matrix.row(1).kept);
     ASSERT_EQ(reduction.steps.size(), 3U);
     EXPECT_EQ(reduction.steps[2].row, 0);
 }
@@ -126,7 +138,7 @@ TEST_F(EmptyTest, ConflictBelow)
     ASSERT_TRUE(reduction.conflict.has_value());
     EXPECT_EQ(reduction.conflict->family, Family::Constraint);
     EXPECT_EQ(reduction.conflict->index, 0);
-    EXPECT_TRUE(reduction.rows.row(0).kept);
+    EXPECT_TRUE(reduction.matrix.row(0).kept);
 }
 
 TEST_F(EmptyTest, ConflictAbove)
@@ -140,14 +152,21 @@ TEST_F(EmptyTest, WithinMargin)
 {
     const Reduction reduction = fixed_then_empty(pinned_sum(0.3 + 5e-7, kInfinity), 1e-6);
     EXPECT_FALSE(reduction.conflict.has_value());
-    EXPECT_FALSE(reduction.rows.row(0).kept);
+    EXPECT_FALSE(reduction.matrix.row(0).kept);
 }
 
 TEST_F(EmptyTest, ChainedMargin)
 {
     const Reduction reduction = fixed_then_empty(pinned_sum(0.3 + 2e-6, kInfinity), 1e-6);
     EXPECT_FALSE(reduction.conflict.has_value());
-    EXPECT_FALSE(reduction.rows.row(0).kept);
+    EXPECT_FALSE(reduction.matrix.row(0).kept);
+}
+
+TEST_F(EmptyTest, WholeChainedMargin)
+{
+    const Reduction reduction = fixed_then_empty(pinned_sum(0.3 + 2.5e-6, kInfinity), 1e-6);
+    EXPECT_FALSE(reduction.conflict.has_value());
+    EXPECT_FALSE(reduction.matrix.row(0).kept);
 }
 
 TEST_F(EmptyTest, BeyondChainedMargin)
@@ -160,7 +179,7 @@ TEST_F(EmptyTest, RoundingAtZeroTolerance)
 {
     const Reduction reduction = fixed_then_empty(pinned_sum(0.3, 0.3), 0.0);
     EXPECT_FALSE(reduction.conflict.has_value());
-    EXPECT_FALSE(reduction.rows.row(0).kept);
+    EXPECT_FALSE(reduction.matrix.row(0).kept);
 }
 
 TEST_F(EmptyTest, ConflictAtZeroTolerance)
@@ -184,8 +203,22 @@ TEST_F(EmptyTest, StopsAtConflict)
     made("empty")->reduce(kRows, reduction, changes);
     ASSERT_TRUE(reduction.conflict.has_value());
     EXPECT_EQ(reduction.conflict->index, 0);
-    EXPECT_TRUE(reduction.rows.row(1).kept);
+    EXPECT_TRUE(reduction.matrix.row(1).kept);
     EXPECT_TRUE(reduction.steps.empty());
+}
+
+TEST_F(EmptyTest, NanConstantKept)
+{
+    const Reduction reduction = fixed_then_empty(pinned_huge(1e300, -1e300, 1.0), 1e-6);
+    EXPECT_FALSE(reduction.conflict.has_value());
+    EXPECT_TRUE(reduction.matrix.row(0).kept);
+}
+
+TEST_F(EmptyTest, InfiniteConstantKept)
+{
+    const Reduction reduction = fixed_then_empty(pinned_huge(1e300, 0.0, 6.0), 1e-6);
+    EXPECT_FALSE(reduction.conflict.has_value());
+    EXPECT_TRUE(reduction.matrix.row(0).kept);
 }
 
 TEST_F(EmptyTest, LiveRowKept)
@@ -193,7 +226,7 @@ TEST_F(EmptyTest, LiveRowKept)
     Reduction reduction = reduction_of(pinned_sum(0.0, 1.0));
     Queue changes;
     made("empty")->reduce(kRows, reduction, changes);
-    EXPECT_TRUE(reduction.rows.row(0).kept);
+    EXPECT_TRUE(reduction.matrix.row(0).kept);
     EXPECT_TRUE(reduction.steps.empty());
 }
 
@@ -204,7 +237,7 @@ TEST_F(EmptyTest, QuadraticKept)
                               std::array<Offset, 2>{0, 1},
                               {{.row = 2, .column = 2, .coefficient = 1.0}});
     const Reduction reduction = fixed_then_empty(model, 1e-6);
-    EXPECT_TRUE(reduction.rows.row(0).kept);
+    EXPECT_TRUE(reduction.matrix.row(0).kept);
     EXPECT_EQ(reduction.steps.size(), 2U);
 }
 
@@ -224,7 +257,7 @@ TEST_F(EmptyTest, Undo)
     ASSERT_EQ(reduction.steps.size(), 3U);
     std::array<Real, 2> lambda{2.0, 5.0};
     std::array<Real, 3> z{0.5, -0.5, 0.25};
-    made("empty")->undo(reduction.rows,
+    made("empty")->undo(reduction.matrix,
                         reduction.steps[2],
                         Multipliers{.rows = lambda, .bounds = z});
     EXPECT_TRUE(identical(lambda[0], 0.0));
@@ -240,7 +273,7 @@ TEST_F(EmptyTest, Forward)
     ASSERT_EQ(reduction.steps.size(), 3U);
     std::array<Real, 2> lambda{-1.0, 5.0};
     std::array<Real, 3> z{0.5, -0.5, 0.25};
-    made("empty")->forward(reduction.rows,
+    made("empty")->forward(reduction.matrix,
                            reduction.steps[2],
                            Multipliers{.rows = lambda, .bounds = z});
     EXPECT_TRUE(identical(lambda[0], 0.0));

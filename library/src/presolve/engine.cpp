@@ -8,9 +8,9 @@
 #include "core/timing/timer.hpp"
 #include "model/model.hpp"
 #include "presolve/duals.hpp"
+#include "presolve/matrix.hpp"
 #include "presolve/reduce/reduce.hpp"
 #include "presolve/reduction.hpp"
-#include "presolve/rows.hpp"
 
 #include <algorithm>
 #include <array>
@@ -50,6 +50,11 @@ Queue reserved(std::size_t rows, std::size_t columns)
     return queue;
 }
 
+Queue changes_of(const Matrix &matrix)
+{
+    return reserved(to_size(matrix.n_entries()), 0);
+}
+
 std::vector<Index> every(Index size)
 {
     std::vector<Index> indices(to_size(size));
@@ -57,11 +62,11 @@ std::vector<Index> every(Index size)
     return indices;
 }
 
-Pending seeded(const Rows &rows)
+Pending seeded(const Matrix &matrix)
 {
-    return {.queue = {.rows = every(rows.n_rows()), .columns = every(rows.n_columns())},
-            .rows = std::vector<bool>(to_size(rows.n_rows()), true),
-            .columns = std::vector<bool>(to_size(rows.n_columns()), true)};
+    return {.queue = {.rows = every(matrix.n_rows()), .columns = every(matrix.n_columns())},
+            .rows = std::vector<bool>(to_size(matrix.n_rows()), true),
+            .columns = std::vector<bool>(to_size(matrix.n_columns()), true)};
 }
 
 void enqueue(std::vector<Index> &queue, std::vector<bool> &queued, std::span<const Index> added)
@@ -93,12 +98,15 @@ void take(Pending &pending, Queue &batch) noexcept
     std::ranges::sort(batch.columns);
 }
 
-void spread(const Queue &changes, std::span<Pending> pending)
+void spread(const Queue &changes, std::span<Pending> pending, std::size_t fired)
 {
-    for (Pending &waiting : pending)
+    for (std::size_t k = 0; k < pending.size(); ++k)
     {
-        enqueue(waiting.queue.rows, waiting.rows, changes.rows);
-        enqueue(waiting.queue.columns, waiting.columns, changes.columns);
+        if (k != fired)
+        {
+            enqueue(pending[k].queue.rows, pending[k].rows, changes.rows);
+            enqueue(pending[k].queue.columns, pending[k].columns, changes.columns);
+        }
     }
 }
 
@@ -107,13 +115,13 @@ bool idle(const Pending &pending) noexcept
     return pending.queue.rows.empty() && pending.queue.columns.empty();
 }
 
-std::vector<Index> kept_rows(const Rows &rows)
+std::vector<Index> kept_rows(const Matrix &matrix)
 {
     std::vector<Index> kept;
-    kept.reserve(to_size(rows.n_rows()));
-    for (Index i = 0; i < rows.n_rows(); ++i)
+    kept.reserve(to_size(matrix.n_rows()));
+    for (Index i = 0; i < matrix.n_rows(); ++i)
     {
-        if (rows.row(i).kept)
+        if (matrix.row(i).kept)
         {
             kept.push_back(i);
         }
@@ -146,13 +154,13 @@ Engine::Engine(const Registry &registry, const Lookup &lookup, std::span<const S
 
 Reduction Engine::reduce(const Model &model, Timing timing)
 {
-    Reduction reduction{.rows = Rows(model), .steps = {}, .conflict = std::nullopt};
-    const Rows &rows = reduction.rows;
-    reduction.steps.reserve(to_size(rows.n_rows()) + to_size(rows.n_columns()));
-    close(reduction, timing);
+    Reduction reduction{.matrix = Matrix(model), .steps = {}, .conflict = std::nullopt};
+    const Matrix &matrix = reduction.matrix;
+    reduction.steps.reserve(to_size(matrix.n_rows()) + to_size(matrix.n_columns()));
+    settle(reduction, timing);
     if (!reduction.conflict)
     {
-        finish(reduction, timing);
+        sweep(reduction, timing);
     }
     return reduction;
 }
@@ -161,7 +169,7 @@ void Engine::undo(const Reduction &reduction, Multipliers multipliers) const noe
 {
     for (const Step &step : std::views::reverse(reduction.steps))
     {
-        list_[step.slot].brick->undo(reduction.rows, step, multipliers);
+        list_[step.slot].brick->undo(reduction.matrix, step, multipliers);
     }
 }
 
@@ -169,7 +177,7 @@ void Engine::forward(const Reduction &reduction, Multipliers multipliers) const 
 {
     for (const Step &step : reduction.steps)
     {
-        list_[step.slot].brick->forward(reduction.rows, step, multipliers);
+        list_[step.slot].brick->forward(reduction.matrix, step, multipliers);
     }
 }
 
@@ -186,18 +194,18 @@ std::vector<std::size_t> Engine::slots_of(Pass pass) const
     return slots;
 }
 
-void Engine::close(Reduction &reduction, Timing timing)
+void Engine::settle(Reduction &reduction, Timing timing)
 {
-    const Rows &rows = reduction.rows;
+    const Matrix &matrix = reduction.matrix;
     const std::vector<std::size_t> slots = slots_of(Pass::Closure);
     std::vector<Pending> pending;
     pending.reserve(slots.size());
     for (std::size_t k = 0; k < slots.size(); ++k)
     {
-        pending.push_back(seeded(rows));
+        pending.push_back(seeded(matrix));
     }
-    Queue batch = reserved(to_size(rows.n_rows()), to_size(rows.n_columns()));
-    Queue changes = reserved(to_size(rows.n_entries()), to_size(rows.n_entries()));
+    Queue batch = reserved(to_size(matrix.n_rows()), to_size(matrix.n_columns()));
+    Queue changes = changes_of(matrix);
     bool moved = true;
     while (moved)
     {
@@ -214,19 +222,19 @@ void Engine::close(Reduction &reduction, Timing timing)
             {
                 return;
             }
-            spread(changes, pending);
+            spread(changes, pending, k);
             moved = true;
         }
     }
 }
 
-void Engine::finish(Reduction &reduction, Timing timing)
+void Engine::sweep(Reduction &reduction, Timing timing)
 {
-    const Rows &rows = reduction.rows;
-    Queue changes = reserved(to_size(rows.n_entries()), to_size(rows.n_entries()));
+    const Matrix &matrix = reduction.matrix;
+    Queue changes = changes_of(matrix);
     for (const std::size_t slot : slots_of(Pass::Final))
     {
-        const Queue batch{.rows = kept_rows(rows), .columns = {}};
+        const Queue batch{.rows = kept_rows(matrix), .columns = {}};
         run(slot, batch, reduction, changes, timing);
         if (reduction.conflict)
         {

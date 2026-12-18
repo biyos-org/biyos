@@ -5,7 +5,7 @@
 #include "lines.hpp"
 #include "model/model.hpp"
 #include "presolve/derive.hpp"
-#include "presolve/rows.hpp"
+#include "presolve/matrix.hpp"
 
 #include <gtest/gtest.h>
 
@@ -27,8 +27,8 @@ using biyos::Noisy;
 using biyos::Real;
 using biyos::Tolerances;
 using biyos::presolve::Derived;
+using biyos::presolve::Matrix;
 using biyos::presolve::Reach;
-using biyos::presolve::Rows;
 using biyos::presolve::Side;
 using biyos::presolve::Source;
 using biyos::test::column;
@@ -66,56 +66,82 @@ Model cancelling()
     return model_of(columns, lines);
 }
 
-Rows booked(const Model &model, std::span<const Index> order)
+Matrix booked(const Model &model, std::span<const Index> order)
 {
-    Rows rows(model);
+    Matrix matrix(model);
     for (const Index j : order)
     {
-        rows.book(j);
+        matrix.book(j);
     }
-    return rows;
+    return matrix;
 }
 
 }
 
 TEST(DerivationTest, Unbooked)
 {
-    const Rows rows(pinned_row());
-    const Noisy constant = biyos::presolve::constant_of(rows, 0);
-    EXPECT_TRUE(identical(constant.value, 1.0));
-    EXPECT_TRUE(identical(constant.noise, kEpsilon));
+    const Matrix matrix(pinned_row());
+    const std::optional<Noisy> constant = biyos::presolve::constant_of(matrix, 0);
+    ASSERT_TRUE(constant.has_value());
+    EXPECT_TRUE(identical(constant->value, 1.0));
+    EXPECT_TRUE(identical(constant->noise, kEpsilon));
 }
 
 TEST(DerivationTest, Constant)
 {
-    const Rows rows = booked(pinned_row(), std::array<Index, 3>{0, 1, 2});
-    const Noisy constant = biyos::presolve::constant_of(rows, 0);
-    EXPECT_TRUE(identical(constant.value, -1.0));
-    EXPECT_TRUE(identical(constant.noise, 60.0 * kEpsilon));
+    const Matrix matrix = booked(pinned_row(), std::array<Index, 3>{0, 1, 2});
+    const std::optional<Noisy> constant = biyos::presolve::constant_of(matrix, 0);
+    ASSERT_TRUE(constant.has_value());
+    EXPECT_TRUE(identical(constant->value, -1.0));
+    EXPECT_TRUE(identical(constant->noise, 60.0 * kEpsilon));
 }
 
 TEST(DerivationTest, PinOrder)
 {
-    const Rows ordered = booked(cancelling(), std::array<Index, 3>{0, 1, 2});
-    const Rows shuffled = booked(cancelling(), std::array<Index, 3>{2, 0, 1});
-    const Noisy first = biyos::presolve::constant_of(ordered, 0);
-    const Noisy second = biyos::presolve::constant_of(shuffled, 0);
-    EXPECT_TRUE(identical(first.value, 0.0));
-    EXPECT_TRUE(identical(first.value, second.value));
-    EXPECT_TRUE(identical(first.noise, second.noise));
+    const Matrix ordered = booked(cancelling(), std::array<Index, 3>{0, 1, 2});
+    const Matrix shuffled = booked(cancelling(), std::array<Index, 3>{2, 0, 1});
+    const std::optional<Noisy> first = biyos::presolve::constant_of(ordered, 0);
+    const std::optional<Noisy> second = biyos::presolve::constant_of(shuffled, 0);
+    ASSERT_TRUE(first.has_value() && second.has_value());
+    EXPECT_TRUE(identical(first->value, 0.0));
+    EXPECT_TRUE(identical(first->value, second->value));
+    EXPECT_TRUE(identical(first->noise, second->noise));
+}
+
+TEST(DerivationTest, Overflow)
+{
+    const std::array columns{column(1e300, 1e300)};
+    const std::array lines{Line{.constant = 0.0,
+                                .terms = {{.variable = 0, .coefficient = 1e10}},
+                                .lower = 0.0,
+                                .upper = 0.0}};
+    const Matrix matrix = booked(model_of(columns, lines), std::array<Index, 1>{0});
+    EXPECT_FALSE(biyos::presolve::constant_of(matrix, 0).has_value());
+}
+
+TEST(DerivationTest, SizeOverflow)
+{
+    const std::array columns{column(1e300, 1e300), column(1e300, 1e300)};
+    const std::array lines{
+        Line{.constant = 0.0,
+             .terms = {{.variable = 0, .coefficient = 1e8}, {.variable = 1, .coefficient = -1e8}},
+             .lower = 0.0,
+             .upper = 0.0}};
+    const Matrix matrix = booked(model_of(columns, lines), std::array<Index, 2>{0, 1});
+    EXPECT_FALSE(biyos::presolve::constant_of(matrix, 0).has_value());
 }
 
 TEST(DerivationTest, Chained)
 {
-    const Rows rows = booked(pinned_row(), std::array<Index, 3>{0, 1, 2});
+    const Matrix matrix = booked(pinned_row(), std::array<Index, 3>{0, 1, 2});
     const Tolerances tolerances = tolerances_at(kFeastol);
-    EXPECT_NEAR(biyos::presolve::chained_of(rows, 0, tolerances), 16e-6, 1e-20);
+    EXPECT_NEAR(biyos::presolve::chained_of(matrix, 0, tolerances), 16e-6, 1e-20);
 }
 
 TEST(DerivationTest, ChainedUnbooked)
 {
-    const Rows rows(pinned_row());
-    EXPECT_TRUE(identical(biyos::presolve::chained_of(rows, 0, tolerances_at(kFeastol)), 0.0));
+    const Matrix matrix(pinned_row());
+    EXPECT_TRUE(identical(biyos::presolve::chained_of(matrix, 0, tolerances_at(kFeastol)), 0.0));
 }
 
 TEST(DerivationTest, Reach)
@@ -145,23 +171,23 @@ TEST(DerivationTest, Tighter)
     EXPECT_TRUE(tighter(Side::Upper, {.value = 1.0, .noise = 0.0}, kInfinity));
 }
 
-TEST(DerivationTest, Band)
+TEST(DerivationTest, Tightest)
 {
     const std::array sources{
         Source{.bound = 10.0, .own = Band{}, .scale = 2.0},
         Source{.bound = 1.0, .own = {.absolute = 1e-7, .relative = 0.0}, .scale = 1.0},
         Source{.bound = kInfinity, .own = {.absolute = 0.0, .relative = 0.0}, .scale = 1.0}};
     const Tolerances tolerances = tolerances_at(kFeastol);
-    const Band band = biyos::presolve::band_of(sources, 1e-12, tolerances);
+    const Band band = biyos::presolve::tightest_of(sources, 1e-12, tolerances);
     EXPECT_TRUE(identical(band.absolute, 1e-7));
     EXPECT_TRUE(identical(band.relative, 0.0));
-    EXPECT_TRUE(identical(biyos::presolve::band_of(sources, 1e-6, tolerances).absolute, 1e-6));
+    EXPECT_TRUE(identical(biyos::presolve::tightest_of(sources, 1e-6, tolerances).absolute, 1e-6));
 }
 
-TEST(DerivationTest, BandScaled)
+TEST(DerivationTest, TightestScaled)
 {
     const std::array sources{Source{.bound = 10.0, .own = Band{}, .scale = 2.0}};
-    const Band band = biyos::presolve::band_of(sources, 0.0, tolerances_at(kFeastol));
+    const Band band = biyos::presolve::tightest_of(sources, 0.0, tolerances_at(kFeastol));
     EXPECT_NEAR(band.absolute, 5e-6, 1e-21);
 }
 
