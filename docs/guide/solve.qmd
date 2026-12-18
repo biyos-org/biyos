@@ -60,7 +60,7 @@ The first three are convergence tests, decided again at the solve's last point o
 
 ## Presolve {#sec-solve-presolve}
 
-Before the method runs, presolve simplifies a copy of the model: it holds a variable with equal bounds at its value and drops a linear constraint left with no variable. The result is mapped back, so its point, multipliers and report are those of the model as given, and a dropped constraint has multiplier 0. Each solve simplifies again and the model itself never changes. Turning the option `presolve` off solves the model as given ([Solving](#sec-capi-result)).
+Before the method runs, presolve simplifies a copy of the model: it holds a variable with equal bounds at its value, drops a linear constraint left with no variable and turns a linear constraint left with one variable into bounds on it. The result is mapped back, so its point, multipliers and report are those of the model as given. Each solve simplifies again and the model itself never changes. Turning the option `presolve` off solves the model as given ([Solving](#sec-capi-result)).
 
 ## Solving in Python {#sec-solve-python}
 

@@ -509,10 +509,19 @@ constexpr std::array kTable{
                "constant against its bounds.",
         .versions = {.since = {0, 1, 0}},
     },
+    OptionSpec{
+        .id = Option::PresolveSingle,
+        .name = "pre_single",
+        .scope = Scope::Model,
+        .rule = BoolRule{.default_value = true},
+        .doc = "Let presolve turn a linear constraint with one variable left into bounds on that "
+               "variable.",
+        .versions = {.since = {0, 1, 0}},
+    },
 };
 
 static_assert(well_formed(kTable, kProject));
-static_assert(kTable.size() == static_cast<std::size_t>(Option::PresolveEmpty));
+static_assert(kTable.size() == static_cast<std::size_t>(Option::PresolveSingle));
 
 }
 

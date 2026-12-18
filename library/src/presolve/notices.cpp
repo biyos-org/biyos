@@ -8,6 +8,7 @@
 #include "model/utils/checks.hpp"
 #include "presolve/reduction.hpp"
 
+#include <array>
 #include <span>
 #include <string>
 #include <string_view>
@@ -18,16 +19,22 @@ namespace biyos::presolve
 namespace
 {
 
-constexpr std::string_view kRemoved = "removed";
-constexpr std::string_view kBooked = "booked";
-constexpr std::string_view kBatches = "batches";
 constexpr std::string_view kConflict =
     " conflicts with its bounds, so the solve runs without presolve";
 
-void add_field(Event &event, const Tally &tally, std::string_view count, Index value)
+struct Count
 {
-    const std::string name = std::string(tally.brick.text()) + "." + std::string(count);
-    event.fields.push_back(Field{.name = name, .value = text_of(value)});
+    std::string_view name;
+    Index value;
+};
+
+std::array<Count, 5> counts_of(const Tally &tally) noexcept
+{
+    return {Count{.name = "removed", .value = tally.removed},
+            Count{.name = "tightened", .value = tally.tightened},
+            Count{.name = "pinned", .value = tally.pinned},
+            Count{.name = "booked", .value = tally.booked},
+            Count{.name = "batches", .value = tally.batches}};
 }
 
 std::string count_of(std::string_view count, Index value)
@@ -37,11 +44,23 @@ std::string count_of(std::string_view count, Index value)
 
 std::string line_of(const Tally &tally)
 {
-    const std::string brick(tally.brick.text());
-    const std::string removed = count_of(kRemoved, tally.removed);
-    const std::string booked = count_of(kBooked, tally.booked);
-    const std::string batches = count_of(kBatches, tally.batches);
-    return brick + ": " + removed + ", " + booked + ", " + batches;
+    std::string line = std::string(tally.brick.text()) + ":";
+    std::string_view separator = " ";
+    for (const Count &count : counts_of(tally))
+    {
+        line += std::string(separator) + count_of(count.name, count.value);
+        separator = ", ";
+    }
+    return line;
+}
+
+void add_fields(Event &event, const Tally &tally)
+{
+    for (const Count &count : counts_of(tally))
+    {
+        const std::string name = std::string(tally.brick.text()) + "." + std::string(count.name);
+        event.fields.push_back(Field{.name = name, .value = text_of(count.value)});
+    }
 }
 
 void describe(Event &event, std::span<const Tally> tallies)
@@ -50,9 +69,7 @@ void describe(Event &event, std::span<const Tally> tallies)
     for (const Tally &tally : tallies)
     {
         event.text += event.text.empty() ? line_of(tally) : "; " + line_of(tally);
-        add_field(event, tally, kRemoved, tally.removed);
-        add_field(event, tally, kBooked, tally.booked);
-        add_field(event, tally, kBatches, tally.batches);
+        add_fields(event, tally);
     }
 }
 

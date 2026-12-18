@@ -11,8 +11,6 @@
 namespace biyos::presolve
 {
 
-inline constexpr Index kNone = -1;
-
 struct Step
 {
     std::size_t slot = 0;

@@ -11,6 +11,7 @@
 #include "ipm/form/problem.hpp"
 #include "model/model.hpp"
 #include "model/utils/checks.hpp"
+#include "presolve/derive.hpp"
 #include "presolve/matrix.hpp"
 #include "solver/result.hpp"
 
@@ -77,7 +78,10 @@ void Audit::check(std::span<const Real> x)
     for (Index j = 0; j < matrix_.n_columns(); ++j)
     {
         const std::size_t k = to_size(j);
-        compare(Family::Variable, j, x[k], record_of(columns, k), matrix_.column(j).bounds);
+        const presolve::Column &column = matrix_.column(j);
+        const Bounds user = record_of(columns, k);
+        const bool admitted = presolve::admits(column.origins, x[k], user, tolerances_);
+        compare(Family::Variable, j, x[k], admitted, user, column.bounds);
     }
     problem_.rows(x, values_);
     const ipm::Bounds rows = problem_.row_bounds();
@@ -87,7 +91,9 @@ void Audit::check(std::span<const Real> x)
         const std::size_t k = to_size(i);
         if (row.kept)
         {
-            compare(Family::Constraint, i, values_[k], record_of(rows, k), row.bounds);
+            const Bounds user = record_of(rows, k);
+            const bool admitted = holds(values_[k], user);
+            compare(Family::Constraint, i, values_[k], admitted, user, row.bounds);
         }
     }
 }
@@ -100,10 +106,11 @@ bool Audit::holds(Real value, const Bounds &bounds) const noexcept
 void Audit::compare(Family family,
                     Index index,
                     Real value,
+                    bool admitted,
                     const Bounds &user,
                     const Bounds &derived) const
 {
-    const auto held = [&] { return holds(value, user) || !holds(value, derived); };
+    const auto held = [&] { return admitted || !holds(value, derived); };
     const auto described = [&] { return failure_of(family, index, value, user, derived); };
     const std::string_view noun = noun_of(family);
     checker_.require(Checking::Full, ErrorKind::Internal, kInvariant, noun, held, described);

@@ -2,6 +2,7 @@
 
 #include "core/memory/slice.hpp"
 #include "core/numbers.hpp"
+#include "core/numeric/identical.hpp"
 #include "core/numeric/tolerances.hpp"
 #include "core/numeric/zero.hpp"
 #include "model/model.hpp"
@@ -17,6 +18,9 @@ namespace biyos::presolve
 namespace
 {
 
+constexpr Origins kGiven{.lower = {.row = kNone, .reach = 0.0},
+                         .upper = {.row = kNone, .reach = 0.0}};
+
 Bounds bounds_of(Real lower, Real upper, Tolerance tolerance) noexcept
 {
     return {.lower = lower, .upper = upper, .band = band_of(tolerance)};
@@ -30,8 +34,9 @@ std::vector<Column> columns_of(const Model &model)
     {
         const Variable &variable = model.variable(j);
         const Tolerance tolerance = model.tolerance_of(Family::Variable, j);
+        const Bounds bounds = bounds_of(variable.lower, variable.upper, tolerance);
         columns.push_back(
-            {.bounds = bounds_of(variable.lower, variable.upper, tolerance), .booked = false});
+            {.bounds = bounds, .own = bounds.band, .origins = kGiven, .booked = false});
     }
     return columns;
 }
@@ -134,6 +139,16 @@ Index Matrix::n_booked() const noexcept
     return booked_;
 }
 
+Index Matrix::n_tightened() const noexcept
+{
+    return tightened_;
+}
+
+Index Matrix::n_pinned() const noexcept
+{
+    return pinned_;
+}
+
 const Row &Matrix::row(Index i) const noexcept
 {
     return rows_[to_size(i)];
@@ -176,6 +191,23 @@ void Matrix::restore(const Model &model)
     rows_ = rows_of(model, across_);
     removed_ = 0;
     booked_ = 0;
+    tightened_ = 0;
+    pinned_ = 0;
+}
+
+void Matrix::tighten(Index j, const Bounds &bounds, const Origins &origins) noexcept
+{
+    Column &column = columns_[to_size(j)];
+    column.bounds = bounds;
+    column.origins = origins;
+    if (pinned(bounds.lower, bounds.upper))
+    {
+        ++pinned_;
+    }
+    else
+    {
+        ++tightened_;
+    }
 }
 
 }

@@ -63,3 +63,15 @@ TEST(TransferTest, KeepsStationarity)
     EXPECT_TRUE(identical(4.0 * lambda[1] + z[1], 28.25));
     EXPECT_TRUE(identical(3.0 * lambda[0] + z[2], 2.0));
 }
+
+TEST(TransferTest, Drop)
+{
+    const Matrix matrix(two_rows());
+    std::array<Real, 2> lambda{1.0, 7.0};
+    std::array<Real, 3> z{0.5, 0.25, -1.0};
+    biyos::presolve::drop(matrix, 1, Multipliers{.rows = lambda, .bounds = z});
+    EXPECT_TRUE(identical(lambda[1], 0.0));
+    EXPECT_TRUE(identical(z[1], 28.25));
+    EXPECT_TRUE(identical(lambda[0], 1.0));
+    EXPECT_TRUE(identical(z[0], 0.5));
+}

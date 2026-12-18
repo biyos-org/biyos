@@ -15,4 +15,9 @@ void transfer(const Matrix &matrix, Index row, Real change, Multipliers multipli
     }
 }
 
+void drop(const Matrix &matrix, Index row, Multipliers multipliers) noexcept
+{
+    transfer(matrix, row, -multipliers.rows[to_size(row)], multipliers);
+}
+
 }

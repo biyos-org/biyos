@@ -39,6 +39,7 @@ struct Pending
 constexpr std::array kStages{
     Stage{.brick = "fixed", .option = Option::PresolveFixed, .pass = Pass::Closure},
     Stage{.brick = "empty", .option = Option::PresolveEmpty, .pass = Pass::Closure},
+    Stage{.brick = "singleton", .option = Option::PresolveSingle, .pass = Pass::Closure},
 };
 
 Queue reserved(std::size_t rows, std::size_t columns)
@@ -204,7 +205,12 @@ std::vector<Tally> Engine::blank_tallies() const
     tallies.reserve(list_.size());
     for (const Member &member : list_)
     {
-        tallies.push_back({.brick = member.name, .removed = 0, .booked = 0, .batches = 0});
+        tallies.push_back({.brick = member.name,
+                           .removed = 0,
+                           .tightened = 0,
+                           .pinned = 0,
+                           .booked = 0,
+                           .batches = 0});
     }
     return tallies;
 }
@@ -268,6 +274,8 @@ void Engine::run(std::size_t slot,
     const std::size_t first = reduction.steps.size();
     const Matrix &matrix = reduction.matrix;
     const Index removed = matrix.n_removed();
+    const Index tightened = matrix.n_tightened();
+    const Index pinned = matrix.n_pinned();
     const Index booked = matrix.n_booked();
     {
         const Timer timer(timing.stream, timing.tree, kModule, list_[slot].name);
@@ -275,6 +283,8 @@ void Engine::run(std::size_t slot,
     }
     Tally &tally = tallies[slot];
     tally.removed += matrix.n_removed() - removed;
+    tally.tightened += matrix.n_tightened() - tightened;
+    tally.pinned += matrix.n_pinned() - pinned;
     tally.booked += matrix.n_booked() - booked;
     ++tally.batches;
     for (std::size_t k = first; k < reduction.steps.size(); ++k)

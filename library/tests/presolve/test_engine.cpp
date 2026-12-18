@@ -3,6 +3,7 @@
 #include "core/events/event.hpp"
 #include "core/numbers.hpp"
 #include "core/numeric/identical.hpp"
+#include "core/numeric/limits.hpp"
 #include "core/options/lookup.hpp"
 #include "core/options/options.hpp"
 #include "core/text/name.hpp"
@@ -36,6 +37,7 @@ using biyos::EventLevel;
 using biyos::Family;
 using biyos::identical;
 using biyos::Index;
+using biyos::kInfinity;
 using biyos::Lookup;
 using biyos::Model;
 using biyos::Option;
@@ -78,6 +80,22 @@ Model crossed_rows()
              .terms = {{.variable = 0, .coefficient = 1.0}},
              .lower = 1.0,
              .upper = 1.0},
+    };
+    return model_of(columns, lines);
+}
+
+Model chained_rows()
+{
+    const std::array columns{column(-10.0, 10.0), column(0.0, 20.0)};
+    const std::array lines{
+        Line{.constant = 0.0,
+             .terms = {{.variable = 0, .coefficient = 2.0}},
+             .lower = 6.0,
+             .upper = 6.0},
+        Line{.constant = 0.0,
+             .terms = {{.variable = 0, .coefficient = 1.0}, {.variable = 1, .coefficient = 1.0}},
+             .lower = -kInfinity,
+             .upper = 10.0},
     };
     return model_of(columns, lines);
 }
@@ -384,15 +402,25 @@ TEST_F(EngineTest, Summary)
     ASSERT_EQ(messages.size(), 1U);
     EXPECT_EQ(messages[0].level, EventLevel::Info);
     EXPECT_EQ(messages[0].text,
-              "presolve: fixed: removed 0, booked 2, batches 1; "
-              "empty: removed 1, booked 0, batches 1");
+              "presolve: fixed: removed 0, tightened 0, pinned 0, booked 2, batches 1; "
+              "empty: removed 1, tightened 0, pinned 0, booked 0, batches 1; "
+              "singleton: removed 0, tightened 0, pinned 0, booked 0, batches 1");
     EXPECT_EQ(messages[0].fields,
               (std::vector<std::string>{"fixed.removed=0",
+                                        "fixed.tightened=0",
+                                        "fixed.pinned=0",
                                         "fixed.booked=2",
                                         "fixed.batches=1",
                                         "empty.removed=1",
+                                        "empty.tightened=0",
+                                        "empty.pinned=0",
                                         "empty.booked=0",
-                                        "empty.batches=1"}));
+                                        "empty.batches=1",
+                                        "singleton.removed=0",
+                                        "singleton.tightened=0",
+                                        "singleton.pinned=0",
+                                        "singleton.booked=0",
+                                        "singleton.batches=1"}));
 }
 
 TEST_F(EngineTest, SummaryPasses)
@@ -401,9 +429,9 @@ TEST_F(EngineTest, SummaryPasses)
     reduced(engine, fixed_row(3.0));
     ASSERT_EQ(messages.size(), 1U);
     EXPECT_EQ(messages[0].text,
-              "presolve: fixed: removed 0, booked 2, batches 1; "
-              "empty: removed 1, booked 0, batches 1; "
-              "empty: removed 0, booked 0, batches 1");
+              "presolve: fixed: removed 0, tightened 0, pinned 0, booked 2, batches 1; "
+              "empty: removed 1, tightened 0, pinned 0, booked 0, batches 1; "
+              "empty: removed 0, tightened 0, pinned 0, booked 0, batches 1");
 }
 
 TEST_F(EngineTest, SummaryRepeated)
@@ -421,4 +449,32 @@ TEST_F(EngineTest, SilentOff)
     Engine engine = made();
     reduced(engine, fixed_row(3.0));
     EXPECT_TRUE(messages.empty());
+}
+
+TEST_F(EngineTest, Singletons)
+{
+    Engine engine = made();
+    const Reduction reduction = reduced(engine, chained_rows());
+    EXPECT_FALSE(reduction.conflict.has_value());
+    EXPECT_FALSE(reduction.matrix.row(0).kept);
+    EXPECT_FALSE(reduction.matrix.row(1).kept);
+    EXPECT_TRUE(reduction.matrix.column(0).booked);
+    EXPECT_TRUE(identical(reduction.matrix.column(0).bounds.lower, 3.0));
+    EXPECT_TRUE(identical(reduction.matrix.column(1).bounds.upper, 7.0));
+    EXPECT_EQ(reduction.matrix.column(1).origins.upper.row, 1);
+    ASSERT_EQ(reduction.steps.size(), 3U);
+    EXPECT_EQ(reduction.steps[0].slot, 2U);
+    EXPECT_EQ(reduction.steps[1].slot, 0U);
+    EXPECT_EQ(reduction.steps[2].slot, 2U);
+    EXPECT_EQ(reduction.steps[2].row, 1);
+}
+
+TEST_F(EngineTest, SingletonOff)
+{
+    switch_off(Option::PresolveSingle);
+    Engine engine = made();
+    const Reduction reduction = reduced(engine, chained_rows());
+    EXPECT_TRUE(reduction.steps.empty());
+    EXPECT_TRUE(reduction.matrix.row(0).kept);
+    EXPECT_EQ(batches(tree_, "singleton"), 0);
 }

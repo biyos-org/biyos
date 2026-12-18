@@ -353,6 +353,7 @@ biyos_add_test(test_presolve
     presolve/reduce/test_empty.cpp
     presolve/reduce/test_fixed.cpp
     presolve/reduce/test_reduce.cpp
+    presolve/reduce/test_singleton.cpp
     presolve/test_derive.cpp
     presolve/test_duals.cpp
     presolve/test_engine.cpp
