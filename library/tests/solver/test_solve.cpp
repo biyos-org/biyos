@@ -502,7 +502,8 @@ TEST_P(SolveTest, Spans)
     EXPECT_TRUE(spans.contains("solver/solve"));
     EXPECT_TRUE(spans.contains("solver/check"));
     EXPECT_TRUE(spans.contains("solver/problem"));
-    EXPECT_TRUE(spans.contains("solver/presolve"));
+    EXPECT_TRUE(spans.contains("presolve/reduce"));
+    EXPECT_TRUE(spans.contains("presolve/postsolve"));
     EXPECT_TRUE(spans.contains("solver/point"));
     EXPECT_TRUE(spans.contains("solver/verify"));
     EXPECT_TRUE(spans.contains("solver/settle"));

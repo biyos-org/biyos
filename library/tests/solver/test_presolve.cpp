@@ -49,9 +49,9 @@ using Reals = std::vector<Real>;
 constexpr Real kNear = 1e-6;
 constexpr Index kPinned = 1;
 constexpr std::string_view kConflict =
-    "solver: constraint 2 conflicts with its bounds, so the solve runs without presolve";
+    "presolve: constraint 2 conflicts with its bounds, so the solve runs without presolve";
 constexpr std::string_view kNamedConflict =
-    "solver: constraint 'cap' conflicts with its bounds, so the solve runs without presolve";
+    "presolve: constraint 'cap' conflicts with its bounds, so the solve runs without presolve";
 constexpr std::string_view kSummary =
     "presolve: fixed: removed 0, booked 1, batches 1; empty: removed 1, booked 0, batches 1";
 
@@ -201,8 +201,8 @@ class PresolveTest : public testing::Test
 TEST_F(PresolveTest, Spans)
 {
     solve(reducible());
-    EXPECT_TRUE(spans.contains("solver/presolve"));
-    EXPECT_TRUE(spans.contains("solver/postsolve"));
+    EXPECT_TRUE(spans.contains("presolve/reduce"));
+    EXPECT_TRUE(spans.contains("presolve/postsolve"));
     EXPECT_TRUE(spans.contains("presolve/fixed"));
     EXPECT_TRUE(spans.contains("presolve/empty"));
 }

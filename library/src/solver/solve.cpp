@@ -2,13 +2,10 @@
 
 #include "core/env/env.hpp"
 #include "core/env/status.hpp"
-#include "core/events/event.hpp"
-#include "core/events/stream.hpp"
 #include "core/numbers.hpp"
 #include "core/options/lookup.hpp"
 #include "core/options/options.hpp"
 #include "core/stopping/stopping.hpp"
-#include "core/text/text.hpp"
 #include "core/timing/deadline.hpp"
 #include "core/timing/timer.hpp"
 #include "ipm/engine.hpp"
@@ -16,10 +13,10 @@
 #include "ipm/form/iterate.hpp"
 #include "model/model.hpp"
 #include "model/session/session.hpp"
-#include "model/utils/checks.hpp"
 #include "model/utils/linear.hpp"
 #include "presolve/engine.hpp"
 #include "presolve/matrix.hpp"
+#include "presolve/notices.hpp"
 #include "presolve/reduction.hpp"
 #include "solver/nlp/point.hpp"
 #include "solver/nlp/presolved.hpp"
@@ -30,8 +27,6 @@
 
 #include <optional>
 #include <span>
-#include <string>
-#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -44,9 +39,6 @@ namespace
 using stopping::check_of;
 using stopping::Report;
 using stopping::Verdict;
-
-constexpr std::string_view kConflict =
-    " conflicts with its bounds, so the solve runs without presolve";
 
 ResultStatus status_of(Verdict verdict) noexcept
 {
@@ -122,38 +114,13 @@ nlp::Problem adapt(Session &session, const Lookup &lookup, Timing timing)
     return nlp::Problem(session.model(), session.evaluation(), lookup);
 }
 
-std::string record_of(const Model &model, const presolve::Conflict &conflict)
-{
-    const std::string_view noun = noun_of(conflict.family);
-    const std::string *name = model.name_of(conflict.family, conflict.index);
-    if (name == nullptr)
-    {
-        return item(noun, conflict.index);
-    }
-    return std::string(noun) + " '" + *name + "'";
-}
-
-void describe(Event &event, const Model &model, const presolve::Conflict &conflict)
-{
-    event.module = kSolver.text();
-    event.text = record_of(model, conflict) + std::string(kConflict);
-    event.fields.push_back(Field{.name = "family", .value = std::string(noun_of(conflict.family))});
-    event.fields.push_back(Field{.name = "index", .value = text_of(conflict.index)});
-}
-
-void warn(Stream stream, const Model &model, const presolve::Conflict &conflict) noexcept
-{
-    const auto fill = [&](Event &event) { describe(event, model, conflict); };
-    stream.emit(EventKind::Message, EventLevel::Warning, fill);
-}
-
 presolve::Reduction reduce(const Model &model, presolve::Engine &engine, Timing timing)
 {
-    const Timer timer(timing.stream, timing.tree, kSolver, "presolve");
+    const Timer timer(timing.stream, timing.tree, presolve::kModule, "reduce");
     presolve::Reduction reduction = engine.reduce(model, timing);
     if (reduction.conflict)
     {
-        warn(timing.stream, model, *reduction.conflict);
+        presolve::warn(timing.stream, model, *reduction.conflict);
         reduction.matrix.restore(model);
         reduction.steps.clear();
     }
