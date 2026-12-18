@@ -152,11 +152,11 @@ Index distinct_of(const Pattern &pattern,
     return count;
 }
 
-bool cheaper_whole(const Pattern &pattern,
-                   std::span<const Offset> lengths,
-                   std::size_t first,
-                   std::size_t last,
-                   Index size) noexcept
+bool merge_pays(const Pattern &pattern,
+                std::span<const Offset> lengths,
+                std::size_t first,
+                std::size_t last,
+                Index size) noexcept
 {
     Offset apart = 0;
     Offset length = 0;
@@ -219,7 +219,7 @@ std::optional<Elements> merged_of(const Elements &elements,
     {
         const std::size_t last = end_of(elements, first);
         const Index size = distinct_of(pattern, first, last, stamps);
-        if (cheaper_whole(pattern, lengths, first, last, size))
+        if (merge_pays(pattern, lengths, first, last, size))
         {
             append_root(roots, elements.roots[first], merged);
             any = true;
