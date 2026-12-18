@@ -75,7 +75,7 @@ class Shelves
 
     numeric::Outcome pass(const Job &job, Index shelf, Lane &lane, Kernel &kernel);
     Lane &lane_of(std::size_t task, std::size_t worker) noexcept;
-    bool stopped() const noexcept;
+    bool unfinished() const noexcept;
     bool task(Index shelf) const noexcept;
     bool in_place(Index shelf) const noexcept;
     void reserve();

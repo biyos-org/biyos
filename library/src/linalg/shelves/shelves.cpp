@@ -90,7 +90,7 @@ bool Shelves::run(const Job &job)
     fault.raise();
     Tiled tiled(job.kernel, threads_.pool, threads_.count);
     const Index top = split_.top();
-    outcomes_[to_size(top)] = stopped() ? kSkipped : pass(job, top, lanes_[kTopLane], tiled);
+    outcomes_[to_size(top)] = unfinished() ? kSkipped : pass(job, top, lanes_[kTopLane], tiled);
     return std::ranges::any_of(outcomes_, halted) || std::ranges::none_of(outcomes_, fell_short);
 }
 
@@ -198,7 +198,7 @@ Shelves::Lane &Shelves::lane_of(std::size_t task, std::size_t worker) noexcept
     return lanes_[task_lanes_ ? task : worker];
 }
 
-bool Shelves::stopped() const noexcept
+bool Shelves::unfinished() const noexcept
 {
     const auto tasks = std::span(outcomes_).first(to_size(split_.tasks()));
     return std::ranges::any_of(tasks, fell_short) || std::ranges::any_of(tasks, refused);
