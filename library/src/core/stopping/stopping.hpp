@@ -26,6 +26,8 @@ inline constexpr std::string_view kStationarity = "stationarity";
 inline constexpr std::string_view kComplementarity = "complementarity";
 inline constexpr std::string_view kGap = "gap";
 inline constexpr std::string_view kCertificate = "certificate";
+inline constexpr std::string_view kIterations = "iterations";
+inline constexpr std::string_view kDeadline = "deadline";
 
 struct Entry
 {

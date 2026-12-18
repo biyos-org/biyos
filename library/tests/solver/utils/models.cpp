@@ -18,6 +18,9 @@ namespace biyos::test
 namespace
 {
 
+constexpr Index kWeibullRows = 99;
+constexpr Real kUnderflow = 800.0;
+
 Real exp_below(Real x, Real limit) noexcept
 {
     return x > limit ? kInfinity : std::exp(x);
@@ -33,7 +36,7 @@ int exp_part(const Request &request, std::span<Real> out, void *data)
     return 0;
 }
 
-Offset moved(Model &model, Index variable, Real origin)
+Offset shifted(Model &model, Index variable, Real origin)
 {
     const std::array node{model.add_variable_node(variable)};
     return model.add_node(BIYOS_OP_SUM, node, std::array{origin, 1.0});
@@ -285,9 +288,9 @@ Model weibull()
     std::vector<Real> constants{0.0};
     std::vector<Index> functions;
     std::vector<Offset> roots;
-    const std::array scale{moved(model, 0, origin[0])};
-    const std::array shift{moved(model, 1, origin[1])};
-    const std::array shape{moved(model, 2, origin[2])};
+    const std::array scale{shifted(model, 0, origin[0])};
+    const std::array shift{shifted(model, 1, origin[1])};
+    const std::array shape{shifted(model, 2, origin[2])};
     for (Index i = 1; i <= kWeibullRows; ++i)
     {
         const Real level = 0.01 * static_cast<Real>(i);

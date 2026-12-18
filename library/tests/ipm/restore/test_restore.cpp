@@ -18,6 +18,7 @@
 #include "ipm/form/form.hpp"
 #include "ipm/form/iterate.hpp"
 #include "ipm/form/problem.hpp"
+#include "ipm/form/residuals.hpp"
 #include "ipm/globalize/globalize.hpp"
 #include "ipm/recovery.hpp"
 #include "ipm/restore/feasibility.hpp"
@@ -80,6 +81,8 @@ using biyos::ipm::Outcome;
 using biyos::ipm::Probe;
 using biyos::ipm::Problem;
 using biyos::ipm::reached;
+using biyos::ipm::Recorder;
+using biyos::ipm::Residuals;
 using biyos::ipm::Restoration;
 using biyos::ipm::Setup;
 using biyos::ipm::Subproblem;
@@ -121,6 +124,8 @@ const std::string kStarts = "restoration starts";
 const std::string kEnds = "restoration ends";
 const std::vector<Real> kCorner{3.0, 3.0};
 const std::vector<Real> kAside{-1.0, 0.5};
+const std::vector<Real> kSteep{1.5, -0.2, 0.3, 0.1, 0.4, 0.2};
+const std::vector<Real> kGentle{0.25, -0.2, 0.3, 0.1, 0.4, 0.2};
 
 Quadratic mixed()
 {
@@ -571,11 +576,32 @@ TEST_F(RestorationTest, Scale)
     Feasibility feasibility;
     Form inner_form = Form::build(*feasibility.prepare(form, timing), lookup, timing);
     Values values = inner_form.values();
-    inner_form.evaluate(std::vector<Real>{1.5, -0.2, 0.3, 0.1, 0.4, 0.2}, values, timing);
-    EXPECT_EQ(inner_form.restoration_scale(), 3.0 * Feasibility::kPenalty);
-    inner_form.evaluate(std::vector<Real>{0.25, -0.2, 0.3, 0.1, 0.4, 0.2}, values, timing);
-    EXPECT_EQ(inner_form.restoration_scale(), 2.0 * Feasibility::kPenalty);
-    EXPECT_FALSE(form.restoration_scale());
+    inner_form.evaluate(kSteep, values, timing);
+    EXPECT_EQ(values.restoration, 3.0 * Feasibility::kPenalty);
+    inner_form.evaluate(kGentle, values, timing);
+    EXPECT_EQ(values.restoration, 2.0 * Feasibility::kPenalty);
+    Values outer = form.values();
+    form.evaluate(kAside, outer, timing);
+    EXPECT_FALSE(outer.restoration);
+}
+
+TEST_F(RestorationTest, Recorded)
+{
+    Quadratic problem = mixed();
+    Form form = Form::build(problem, lookup, timing);
+    Feasibility feasibility;
+    Form inner_form = Form::build(*feasibility.prepare(form, timing), lookup, timing);
+    const Blocks blocks(inner_form);
+    Iterate inner(inner_form.counts(), blocks.size());
+    inner.x = kSteep;
+    Values values = inner_form.values();
+    inner_form.evaluate(inner.x, values, timing);
+    std::vector<Real> trial(values.jacobian.size());
+    inner_form.jacobian_at(kGentle, trial);
+    const Residuals residuals(inner_form.counts(), blocks.size());
+    Recorder recorder(inner_form, blocks);
+    const auto record = recorder.record(values, inner, residuals, timing);
+    EXPECT_EQ(record.scales.restoration, 3.0 * Feasibility::kPenalty);
 }
 
 TEST_F(RestorationTest, Reweighted)

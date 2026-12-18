@@ -215,7 +215,8 @@ Values Form::values() const
     return {.objective = 0.0,
             .gradient = std::vector<Real>(to_size(counts().variables)),
             .rows = std::vector<Real>(to_size(counts().rows)),
-            .jacobian = std::vector<Real>(jacobian_.positions.size())};
+            .jacobian = std::vector<Real>(jacobian_.positions.size()),
+            .restoration = std::nullopt};
 }
 
 void Form::expand(std::span<const Real> x, std::span<Real> full) const noexcept
@@ -233,6 +234,7 @@ void Form::evaluate(std::span<const Real> x, Values &values, Timing timing)
     problem_.rows(work_.x, values.rows);
     problem_.jacobian(work_.x, work_.jacobian);
     gather<Offset>(jacobian_.positions, work_.jacobian, values.jacobian);
+    values.restoration = problem_.restoration_scale(work_.jacobian);
 }
 
 void Form::values_at(std::span<const Real> x, Values &values, Timing timing)
@@ -249,11 +251,6 @@ bool Form::linear() const
 bool Form::reweight(Real mu)
 {
     return problem_.reweight(mu);
-}
-
-std::optional<Real> Form::restoration_scale() const
-{
-    return problem_.restoration_scale();
 }
 
 Real Form::trial_at(std::span<const Real> x, std::span<Real> rows)
