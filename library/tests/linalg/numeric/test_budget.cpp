@@ -269,6 +269,18 @@ TEST(BudgetTest, Cap)
     EXPECT_EQ(spare.room().front, 4);
 }
 
+TEST(BudgetTest, Ceiling)
+{
+    const Tree tree = star(0.0);
+    ASSERT_EQ(tree.nodes.size(), 11U);
+    Budget budget = whole(tree);
+    ASSERT_EQ(budget.room().values, Offset{210});
+    ASSERT_EQ(budget.room().rows, Offset{120});
+    budget.grow({.values = 211, .rows = 121, .stack = 0, .held = 0, .front = 0});
+    EXPECT_EQ(budget.room().values, Offset{kOrder} * kOrder);
+    EXPECT_EQ(budget.room().rows, Offset{kOrder} * 11);
+}
+
 TEST(BudgetTest, Geometric)
 {
     Budget budget = whole(arrow(0.0));
