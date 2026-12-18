@@ -43,18 +43,17 @@ std::vector<std::size_t> widths_of(std::size_t lanes)
                     "lanes",
                     text_of(lanes) + " above " + text_of(kWidest));
     }
-    std::vector<std::size_t> widths;
-    for (std::size_t width = 1; width < lanes; width *= 2)
+    std::vector<std::size_t> widths{1};
+    while (widths.back() < lanes)
     {
-        widths.push_back(width);
+        widths.push_back(width_of(2 * widths.back(), lanes));
     }
-    widths.push_back(lanes);
     return widths;
 }
 
 std::size_t class_of(std::span<const std::size_t> widths, std::size_t directions) noexcept
 {
-    const auto fits = std::ranges::lower_bound(widths, width_of(directions, widths.back()));
+    const auto fits = std::ranges::lower_bound(widths, (std::min)(directions, widths.back()));
     return static_cast<std::size_t>(fits - widths.begin());
 }
 
