@@ -1478,6 +1478,7 @@ BIYOS_API BIYOS_status BIYOS_gethpatrg(BIYOS_model *mdl,
 
 #define BIYOS_TESTKND_CONV 1
 #define BIYOS_TESTKND_LIM 2
+#define BIYOS_TESTKND_DET 3
 
 #define BIYOS_VRD_PASS 1
 #define BIYOS_VRD_FAIL 2

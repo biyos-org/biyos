@@ -25,6 +25,7 @@ inline constexpr std::string_view kFeasibility = "feasibility";
 inline constexpr std::string_view kStationarity = "stationarity";
 inline constexpr std::string_view kComplementarity = "complementarity";
 inline constexpr std::string_view kGap = "gap";
+inline constexpr std::string_view kCertificate = "certificate";
 
 struct Entry
 {
@@ -48,6 +49,14 @@ struct Scales
     std::optional<Real> restoration;
 };
 
+struct Ray
+{
+    Real residual;
+    Real support;
+    Real extent;
+    Real magnitude;
+};
+
 struct Record
 {
     std::optional<std::span<const Entry>> bounds;
@@ -56,6 +65,7 @@ struct Record
     std::optional<Real> complementarity;
     std::optional<Real> gap;
     Index pairs = 0;
+    std::optional<Ray> ray;
     Scales scales;
     std::optional<Index> iteration;
     const biyos::Deadline *deadline = nullptr;
@@ -65,6 +75,7 @@ enum class Kind
 {
     Convergence = BIYOS_TESTKND_CONV,
     Limit = BIYOS_TESTKND_LIM,
+    Detection = BIYOS_TESTKND_DET,
 };
 
 enum class Verdict
@@ -128,10 +139,12 @@ Check gap_of(const Record &record, const Tolerances &tolerances) noexcept;
 Check gap_stationarity_of(const Record &record, const Tolerances &tolerances) noexcept;
 Check restoration_stationarity_of(const Record &record, const Tolerances &tolerances) noexcept;
 Check gap_complementarity_of(const Record &record, const Tolerances &tolerances) noexcept;
+Check certificate_of(const Record &record, const Tolerances &tolerances) noexcept;
 Measures measures(const Record &record, const Tolerances &tolerances, Stopping preset) noexcept;
 Real error_of(const Measures &measures) noexcept;
 const Check &check_of(const Report &report, std::string_view name);
 const Check *limit_of(const Report &report) noexcept;
+const Check *detection_of(const Report &report) noexcept;
 const Check *failure_of(const Report &report) noexcept;
 Report merged(Report recheck, const Report &engine);
 std::span<const Fill> fills_of(Stopping preset) noexcept;

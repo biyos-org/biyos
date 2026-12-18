@@ -37,6 +37,7 @@ add_library(biyos_internal ${internal_kind}
     core/options/table.cpp
     core/options/text.cpp
     core/options/value.cpp
+    core/stopping/certificate.cpp
     core/stopping/complementarity.cpp
     core/stopping/deadline.cpp
     core/stopping/feasibility.cpp

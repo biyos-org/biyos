@@ -110,6 +110,22 @@ Quadratic known()
     return kkt({0.8, 1.4, 0.0, 0.8});
 }
 
+Quadratic separated(Real coefficient = 1.0)
+{
+    const std::vector<Bound> variables{{.lower = 0.0, .upper = 1.0}};
+    const std::vector<Row> rows{{.function = {.linear = {coefficient}, .quadratic = {}},
+                                 .bound = {.lower = 2.0, .upper = kInfinity}}};
+    return {{.linear = {1.0}, .quadratic = {}}, variables, rows};
+}
+
+Quadratic unbounded(Real coefficient)
+{
+    const std::vector<Bound> variables{{.lower = -kInfinity, .upper = kInfinity}};
+    const std::vector<Row> rows{{.function = {.linear = {coefficient}, .quadratic = {}},
+                                 .bound = {.lower = 2.0, .upper = 2.0}}};
+    return {{.linear = {1.0}, .quadratic = {}}, variables, rows};
+}
+
 Iterate blank(const Form &form)
 {
     return Iterate(form.counts(), Blocks(form).size());
@@ -312,6 +328,66 @@ TEST_F(ResidualTest, Scales)
     const Multipliers &multipliers = *result.record.scales.multipliers;
     EXPECT_EQ(held(multipliers.rows), (std::vector<Real>{-1.5, 0.7, 0.0, 0.0}));
     EXPECT_EQ(held(multipliers.bounds), (std::vector<Real>{2.0, -0.5, 0.0, 0.7, 0.0, 0.0, 0.0}));
+}
+
+TEST_F(ResidualTest, Ray)
+{
+    constexpr Real kWeight = 1e5;
+    Quadratic problem = separated();
+    Form built = form(problem);
+    const Relaxed &relaxed = built.relaxed();
+    Iterate iterate = blank(built);
+    iterate.x = {0.75};
+    iterate.s = {2.5};
+    iterate.lambda = {kWeight};
+    iterate.w = {1.0, kWeight, kWeight};
+    const Run result = run(built, iterate, 0.0);
+    ASSERT_TRUE(result.record.ray);
+    const Real lower = relaxed.x.lower[0];
+    const Real between = relaxed.s.lower[0] - relaxed.x.upper[0];
+    EXPECT_NEAR(result.record.ray->residual, 1.0, kRounding);
+    EXPECT_NEAR(result.record.ray->support, kWeight * between - (0.75 - lower), 1e-9);
+    EXPECT_EQ(result.record.ray->extent, 3.25);
+    EXPECT_EQ(result.record.ray->magnitude, kWeight);
+    iterate.w[0] = 0.0;
+    EXPECT_NEAR(run(built, iterate, 0.0).record.ray->residual, 0.0, kRounding);
+}
+
+TEST_F(ResidualTest, Magnitude)
+{
+    for (const Real coefficient : {4.0, 0.25})
+    {
+        for (const Real rows : {2e5, 5e4})
+        {
+            Quadratic problem = separated(coefficient);
+            Form built = form(problem);
+            Iterate iterate = blank(built);
+            iterate.x = {0.75};
+            iterate.s = {2.5};
+            iterate.lambda = {rows};
+            iterate.w = {1.0, 1e5, 1e5};
+            const Real expected = (std::max)(coefficient, 1.0) * (std::max)(rows, 1e5);
+            const Run result = run(built, iterate, 0.0);
+            ASSERT_TRUE(result.record.ray) << coefficient << ' ' << rows;
+            EXPECT_EQ(result.record.ray->magnitude, expected) << coefficient << ' ' << rows;
+        }
+    }
+    Quadratic problem = unbounded(0.25);
+    Form built = form(problem);
+    Iterate iterate = blank(built);
+    ASSERT_TRUE(iterate.w.empty());
+    iterate.x = {8.0};
+    iterate.lambda = {4.0};
+    const Run result = run(built, iterate, 0.0);
+    ASSERT_TRUE(result.record.ray);
+    EXPECT_EQ(result.record.ray->magnitude, 1.0);
+}
+
+TEST_F(ResidualTest, Curved)
+{
+    Quadratic problem = known();
+    Form built = form(problem);
+    EXPECT_FALSE(run(built, solution(built), 0.0).record.ray);
 }
 
 TEST_F(ResidualTest, Empty)

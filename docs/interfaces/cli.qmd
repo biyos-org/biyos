@@ -41,6 +41,7 @@ test feasibility pass 0 1e-08
 test stationarity pass 2.1371435352614048e-16 3.5000000000000002e-08
 test complementarity pass 2.5048848444969477e-09 1e-08
 test gap pass 4.8939456745631017e-09 1.2333333331659627e-07
+test certificate fail inf 1e-08
 test iterations fail 8 3000
 test deadline fail - -
 ```

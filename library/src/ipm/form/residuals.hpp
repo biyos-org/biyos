@@ -9,6 +9,7 @@
 #include "ipm/form/iterate.hpp"
 #include "ipm/form/problem.hpp"
 
+#include <optional>
 #include <span>
 #include <vector>
 
@@ -73,11 +74,18 @@ class Recorder
                             Timing timing);
 
   private:
+    stopping::Ray ray_of(const Values &values,
+                         const Iterate &iterate,
+                         const Residuals &residuals) noexcept;
+
     const Form &form_;
     const Blocks &blocks_;
+    bool linear_;
+    std::optional<Real> coefficient_;
     std::vector<Real> x_;
     std::vector<Real> u_;
     std::vector<Real> gaps_;
+    std::vector<Real> ray_residual_;
     std::vector<stopping::Entry> bounds_;
     std::vector<stopping::Entry> rows_;
 };

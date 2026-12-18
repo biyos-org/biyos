@@ -53,6 +53,7 @@ using biyos::TimingTree;
 using biyos::Tolerances;
 using biyos::stopping::Check;
 using biyos::stopping::check_of;
+using biyos::stopping::detection_of;
 using biyos::stopping::Entry;
 using biyos::stopping::error_of;
 using biyos::stopping::exact;
@@ -65,6 +66,7 @@ using biyos::stopping::measures;
 using biyos::stopping::merged;
 using biyos::stopping::Multipliers;
 using biyos::stopping::Policy;
+using biyos::stopping::Ray;
 using biyos::stopping::Record;
 using biyos::stopping::Report;
 using biyos::stopping::scaled;
@@ -81,20 +83,22 @@ constexpr std::array<Real, 1> kFifty{50.0};
 constexpr std::array<Real, 2> kHundred{100.0, -100.0};
 constexpr std::array<Real, 2> kLarge{-1e4, 3e4};
 
-constexpr std::array<std::string_view, 5> kNames{"feasibility",
+constexpr std::array<std::string_view, 6> kNames{"feasibility",
                                                  "stationarity",
                                                  "complementarity",
+                                                 "certificate",
                                                  "iterations",
                                                  "deadline"};
-constexpr std::array<std::string_view, 9> kBricks{"feasibility",
-                                                  "stationarity",
-                                                  "complementarity",
-                                                  "gap_stationarity",
-                                                  "gap_complementarity",
-                                                  "gap",
-                                                  "restoration_stationarity",
-                                                  "iterations",
-                                                  "deadline"};
+constexpr std::array<std::string_view, 10> kBricks{"feasibility",
+                                                   "stationarity",
+                                                   "complementarity",
+                                                   "gap_stationarity",
+                                                   "gap_complementarity",
+                                                   "gap",
+                                                   "restoration_stationarity",
+                                                   "certificate",
+                                                   "iterations",
+                                                   "deadline"};
 
 class Scripted final : public Role
 {
@@ -130,6 +134,11 @@ Check limit(Verdict outcome, TerminationStatus status)
     return verdict(Kind::Limit, outcome, status);
 }
 
+Check detection(Verdict outcome)
+{
+    return verdict(Kind::Detection, outcome, TerminationStatus::Infeasible);
+}
+
 std::unique_ptr<Env> solver_env()
 {
     auto env = std::make_unique<Env>();
@@ -145,6 +154,7 @@ Record filled(const Deadline &deadline)
     record.stationarity = 0.0;
     record.complementarity = 0.0;
     record.gap = 0.0;
+    record.ray = Ray{.residual = 1.0, .support = 0.0, .extent = 1.0, .magnitude = 1.0};
     record.scales = {.gradient = 1.0,
                      .multipliers = Multipliers{},
                      .objective = 1.0,
@@ -196,8 +206,9 @@ class PolicyTest : public testing::Test
         script_[0] = converging(Verdict::Passed);
         script_[1] = converging(Verdict::Passed);
         script_[2] = converging(Verdict::Passed);
-        script_[3] = limit(Verdict::Failed, TerminationStatus::NotSolved);
+        script_[3] = unchecked(Kind::Detection);
         script_[4] = limit(Verdict::Failed, TerminationStatus::NotSolved);
+        script_[5] = limit(Verdict::Failed, TerminationStatus::NotSolved);
     }
 
     Report decided(Stopping preset = Stopping::Kkt)
@@ -248,8 +259,8 @@ TEST_F(PolicyTest, Unchecked)
 
 TEST_F(PolicyTest, LimitHeld)
 {
-    script_[3] = limit(Verdict::Passed, TerminationStatus::IterationLimit);
-    script_[4] = limit(Verdict::Passed, TerminationStatus::TimeLimit);
+    script_[4] = limit(Verdict::Passed, TerminationStatus::IterationLimit);
+    script_[5] = limit(Verdict::Passed, TerminationStatus::TimeLimit);
     const Report report = decided();
     EXPECT_EQ(report.status, TerminationStatus::LocallySolved);
     EXPECT_EQ(report.claim, Claim::Local);
@@ -258,11 +269,11 @@ TEST_F(PolicyTest, LimitHeld)
 TEST_F(PolicyTest, LimitAlone)
 {
     script_[1] = converging(Verdict::Failed);
-    script_[4] = limit(Verdict::Passed, TerminationStatus::UserStop);
+    script_[5] = limit(Verdict::Passed, TerminationStatus::UserStop);
     Report report = decided();
     EXPECT_EQ(report.status, TerminationStatus::UserStop);
     EXPECT_EQ(report.claim, Claim::None);
-    script_[3] = limit(Verdict::Passed, TerminationStatus::IterationLimit);
+    script_[4] = limit(Verdict::Passed, TerminationStatus::IterationLimit);
     report = decided();
     EXPECT_EQ(report.status, TerminationStatus::IterationLimit);
     EXPECT_EQ(report.claim, Claim::None);
@@ -271,9 +282,9 @@ TEST_F(PolicyTest, LimitAlone)
 TEST_F(PolicyTest, UncheckedLimit)
 {
     script_[1] = converging(Verdict::Failed);
-    script_[3] = unchecked(Kind::Limit);
-    script_[3].status = TerminationStatus::IterationLimit;
-    script_[4] = limit(Verdict::Failed, TerminationStatus::TimeLimit);
+    script_[4] = unchecked(Kind::Limit);
+    script_[4].status = TerminationStatus::IterationLimit;
+    script_[5] = limit(Verdict::Failed, TerminationStatus::TimeLimit);
     const Report report = decided();
     EXPECT_EQ(report.status, TerminationStatus::NotSolved);
     EXPECT_EQ(report.claim, Claim::None);
@@ -327,7 +338,7 @@ TEST_F(PolicyTest, Lookup)
 
 TEST_F(PolicyTest, Failure)
 {
-    script_[3] = limit(Verdict::Passed, TerminationStatus::IterationLimit);
+    script_[4] = limit(Verdict::Passed, TerminationStatus::IterationLimit);
     EXPECT_EQ(failure_of(decided()), nullptr);
     script_[2] = unchecked(Kind::Convergence);
     Report report = decided();
@@ -340,27 +351,27 @@ TEST_F(PolicyTest, Failure)
 TEST_F(PolicyTest, MergedLimit)
 {
     script_[1] = converging(Verdict::Failed);
-    script_[3] = limit(Verdict::Passed, TerminationStatus::IterationLimit);
+    script_[4] = limit(Verdict::Passed, TerminationStatus::IterationLimit);
     const Report engine = decided();
-    script_[3] = unchecked(Kind::Limit);
     script_[4] = unchecked(Kind::Limit);
+    script_[5] = unchecked(Kind::Limit);
     const Report report = merged(decided(), engine);
     EXPECT_EQ(report.status, TerminationStatus::IterationLimit);
     EXPECT_EQ(report.claim, Claim::None);
-    EXPECT_EQ(report.checks[3].verdict, Verdict::Passed);
-    EXPECT_EQ(report.checks[3].name, kNames[3]);
+    EXPECT_EQ(report.checks[4].verdict, Verdict::Passed);
+    EXPECT_EQ(report.checks[4].name, kNames[4]);
 }
 
 TEST_F(PolicyTest, MergedVerdict)
 {
     script_[1] = converging(Verdict::Failed);
-    script_[4] = limit(Verdict::Passed, TerminationStatus::TimeLimit);
+    script_[5] = limit(Verdict::Passed, TerminationStatus::TimeLimit);
     const Report engine = decided();
     held();
     const Report report = merged(decided(), engine);
     EXPECT_EQ(report.status, TerminationStatus::LocallySolved);
     EXPECT_EQ(report.claim, Claim::Local);
-    EXPECT_EQ(report.checks[4].verdict, Verdict::Passed);
+    EXPECT_EQ(report.checks[5].verdict, Verdict::Passed);
 }
 
 TEST_F(PolicyTest, MergedRejected)
@@ -399,6 +410,51 @@ TEST_F(PolicyTest, MergedInfeasible)
     const Report feasible = merged(decided(), engine);
     EXPECT_EQ(feasible.status, TerminationStatus::NotSolved);
     EXPECT_EQ(feasible.claim, Claim::None);
+}
+
+TEST_F(PolicyTest, Detected)
+{
+    script_[1] = converging(Verdict::Failed);
+    script_[3] = detection(Verdict::Passed);
+    const Report report = decided();
+    EXPECT_EQ(report.status, TerminationStatus::Infeasible);
+    EXPECT_EQ(report.claim, Claim::Global);
+    EXPECT_EQ(detection_of(report), &report.checks[3]);
+    script_[3] = detection(Verdict::Failed);
+    const Report failed = decided();
+    EXPECT_EQ(failed.status, TerminationStatus::NotSolved);
+    EXPECT_EQ(detection_of(failed), nullptr);
+}
+
+TEST_F(PolicyTest, DetectedLimit)
+{
+    script_[1] = converging(Verdict::Failed);
+    script_[3] = detection(Verdict::Passed);
+    script_[4] = limit(Verdict::Passed, TerminationStatus::IterationLimit);
+    const Report report = decided();
+    EXPECT_EQ(report.status, TerminationStatus::Infeasible);
+    EXPECT_EQ(report.claim, Claim::Global);
+}
+
+TEST_F(PolicyTest, DetectedSolved)
+{
+    script_[3] = detection(Verdict::Passed);
+    const Report report = decided();
+    EXPECT_EQ(report.status, TerminationStatus::LocallySolved);
+    EXPECT_EQ(report.claim, Claim::Local);
+}
+
+TEST_F(PolicyTest, MergedDetection)
+{
+    script_[1] = converging(Verdict::Failed);
+    script_[3] = detection(Verdict::Passed);
+    const Report engine = decided();
+    script_[3] = unchecked(Kind::Detection);
+    const Report report = merged(decided(), engine);
+    EXPECT_EQ(report.status, TerminationStatus::Infeasible);
+    EXPECT_EQ(report.claim, Claim::Global);
+    EXPECT_EQ(report.checks[3].verdict, Verdict::Passed);
+    EXPECT_EQ(report.checks[3].name, kNames[3]);
 }
 
 TEST(RoleTest, Unselectable)

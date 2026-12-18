@@ -13,6 +13,7 @@ test feasibility pass [^ ]+ [^ ]+
 test stationarity pass [^ ]+ [^ ]+
 test complementarity pass [^ ]+ [^ ]+
 test gap pass [^ ]+ [^ ]+
+test certificate fail [^ ]+ [^ ]+
 test iterations fail [0-9]+ 3000
 test deadline fail - -
 $")

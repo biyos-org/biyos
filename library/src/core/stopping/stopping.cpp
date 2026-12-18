@@ -35,6 +35,7 @@ constexpr std::array kKktSlots{
     Slot{.name = kFeasibility, .brick = kFeasibility},
     Slot{.name = kStationarity, .brick = kStationarity},
     Slot{.name = kComplementarity, .brick = kComplementarity},
+    Slot{.name = kCertificate, .brick = kCertificate},
     Slot{.name = "iterations", .brick = "iterations"},
     Slot{.name = "deadline", .brick = "deadline"},
 };
@@ -43,6 +44,7 @@ constexpr std::array kRestorationSlots{
     Slot{.name = kFeasibility, .brick = kFeasibility},
     Slot{.name = kStationarity, .brick = "restoration_stationarity"},
     Slot{.name = kComplementarity, .brick = kComplementarity},
+    Slot{.name = kCertificate, .brick = kCertificate},
     Slot{.name = "iterations", .brick = "iterations"},
     Slot{.name = "deadline", .brick = "deadline"},
 };
@@ -52,6 +54,7 @@ constexpr std::array kGapSlots{
     Slot{.name = kStationarity, .brick = "gap_stationarity"},
     Slot{.name = kComplementarity, .brick = "gap_complementarity"},
     Slot{.name = kGap, .brick = kGap},
+    Slot{.name = kCertificate, .brick = kCertificate},
     Slot{.name = "iterations", .brick = "iterations"},
     Slot{.name = "deadline", .brick = "deadline"},
 };
@@ -85,12 +88,28 @@ bool reached(const Check &check) noexcept
     return check.kind == Kind::Limit && check.verdict == Verdict::Passed;
 }
 
+bool detected(const Check &check) noexcept
+{
+    return check.kind == Kind::Detection && check.verdict == Verdict::Passed;
+}
+
+bool stops(const Check &check) noexcept
+{
+    return check.kind == Kind::Limit || check.kind == Kind::Detection;
+}
+
 void conclude(Report &report) noexcept
 {
     if (converged(report))
     {
         report.status = TerminationStatus::LocallySolved;
         report.claim = Claim::Local;
+        return;
+    }
+    if (const Check *detection = detection_of(report))
+    {
+        report.status = detection->status;
+        report.claim = Claim::Global;
         return;
     }
     const Check *limit = limit_of(report);
@@ -226,6 +245,15 @@ Check judged(Real value, Real scale, Real threshold, Band band) noexcept
             .threshold = threshold};
 }
 
+Real ray_ratio_of(const Ray &ray) noexcept
+{
+    if (ray.magnitude > 0.0)
+    {
+        return ray.residual / ray.magnitude;
+    }
+    return ray.residual <= 0.0 ? 0.0 : kInfinity;
+}
+
 }
 
 Check unchecked(Kind kind) noexcept
@@ -354,6 +382,23 @@ Check gap_complementarity_of(const Record &record, const Tolerances &tolerances)
     return scaled(*record.complementarity, 1.0, tolerances.complementarity());
 }
 
+Check certificate_of(const Record &record, const Tolerances &tolerances) noexcept
+{
+    if (!record.ray)
+    {
+        return unchecked(Kind::Detection);
+    }
+    const Ray &ray = *record.ray;
+    const Real distance = ray.residual * (std::max)(1.0, ray.extent) / ray.support;
+    const Real ray_ratio = ray_ratio_of(ray);
+    const bool positive = ray.support > 0.0 && std::isfinite(ray.support);
+    const Real ratio = positive ? (std::max)(distance, ray_ratio) : kInfinity;
+    Check check = scaled(ratio, 1.0, tolerances.stationarity());
+    check.kind = Kind::Detection;
+    check.status = TerminationStatus::Infeasible;
+    return check;
+}
+
 Measures measures(const Record &record, const Tolerances &tolerances, Stopping preset) noexcept
 {
     const Check complementarity = complementarity_of(record, tolerances);
@@ -394,6 +439,12 @@ const Check *limit_of(const Report &report) noexcept
     return held == report.checks.end() ? nullptr : &*held;
 }
 
+const Check *detection_of(const Report &report) noexcept
+{
+    const auto held = std::ranges::find_if(report.checks, detected);
+    return held == report.checks.end() ? nullptr : &*held;
+}
+
 const Check *failure_of(const Report &report) noexcept
 {
     const auto failed = std::ranges::find_if(report.checks, unmet);
@@ -404,7 +455,7 @@ Report merged(Report recheck, const Report &engine)
 {
     for (Check &check : recheck.checks)
     {
-        if (check.kind == Kind::Limit)
+        if (stops(check))
         {
             check = check_of(engine, check.name);
         }

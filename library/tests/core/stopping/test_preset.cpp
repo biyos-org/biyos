@@ -55,10 +55,11 @@ using biyos::stopping::Report;
 using biyos::stopping::restoration_slots_of;
 using biyos::stopping::Verdict;
 
-constexpr std::array<std::string_view, 6> kNames{"feasibility",
+constexpr std::array<std::string_view, 7> kNames{"feasibility",
                                                  "stationarity",
                                                  "complementarity",
                                                  "gap",
+                                                 "certificate",
                                                  "iterations",
                                                  "deadline"};
 constexpr std::array<Real, 2> kLarge{-1e4, 3e4};

@@ -27,6 +27,7 @@ TESTS = {
     "feasibility": (CriterionKind.CONVERGENCE, Verdict.PASSED),
     "stationarity": (CriterionKind.CONVERGENCE, Verdict.PASSED),
     "complementarity": (CriterionKind.CONVERGENCE, Verdict.PASSED),
+    "certificate": (CriterionKind.DETECTION, Verdict.SKIPPED),
     "iterations": (CriterionKind.LIMIT, Verdict.FAILED),
     "deadline": (CriterionKind.LIMIT, Verdict.FAILED),
 }
@@ -109,10 +110,11 @@ def test_tests(model):
     found = {test.name: (test.kind, test.verdict) for test in tests}
     assert found == TESTS
     assert all(isinstance(test, Criterion) for test in tests)
-    feasibility = tests[0]
+    named = {test.name: test for test in tests}
+    feasibility = named["feasibility"]
     assert feasibility.value <= feasibility.threshold
     assert feasibility.absolute > 0.0 and feasibility.relative > 0.0
-    iterations = tests[3]
+    iterations = named["iterations"]
     assert 0 < iterations.value < iterations.threshold
     assert math.isnan(iterations.scale)
 

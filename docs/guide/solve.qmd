@@ -51,11 +51,12 @@ The program goes on to print:
 feasibility held
 stationarity held
 complementarity held
+certificate unchecked
 iterations failed
 deadline failed
 ```
 
-The first three are convergence tests, decided again at the solve's last point on the model as given. The solve claims a local solution because all three held. The last two are limits, and a limit holds when it was reached. `BIYOS_getrestest` also gives the value each test measured and the threshold it was held to ([Solving](#sec-capi-result)).
+The first three are convergence tests, decided again at the solve's last point on the model as given. The solve claims a local solution because all three held. The certificate proves a linear model infeasible, so it goes unchecked on this quadratic one. The last two are limits, and a limit holds when it was reached. `BIYOS_getrestest` also gives the value each test measured and the threshold it was held to ([Solving](#sec-capi-result)).
 
 ## Solving in Python {#sec-solve-python}
 

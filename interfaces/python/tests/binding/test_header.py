@@ -69,6 +69,7 @@ STATUSES = {
 CRITERIA = {
     "BIYOS_TESTKND_CONV": biyos.CriterionKind.CONVERGENCE,
     "BIYOS_TESTKND_LIM": biyos.CriterionKind.LIMIT,
+    "BIYOS_TESTKND_DET": biyos.CriterionKind.DETECTION,
 }
 
 VERDICTS = {
