@@ -14,6 +14,7 @@
 #include <gtest/gtest.h>
 
 #include <array>
+#include <cmath>
 #include <cstddef>
 #include <numeric>
 #include <set>
@@ -54,7 +55,12 @@ constexpr std::string_view kNamedConflict =
     "presolve: constraint 'cap' conflicts with its bounds, so the solve runs without presolve";
 constexpr std::string_view kSummary =
     "presolve: fixed: removed 0, tightened 0, pinned 0, booked 1, batches 1; "
-    "empty: removed 1, tightened 0, pinned 0, booked 0, batches 1";
+    "empty: removed 1, tightened 0, pinned 0, booked 0, batches 1; "
+    "singleton: removed 0, tightened 0, pinned 0, booked 0, batches 1";
+constexpr std::string_view kCapped =
+    "presolve: fixed: removed 0, tightened 0, pinned 0, booked 0, batches 2; "
+    "empty: removed 0, tightened 0, pinned 0, booked 0, batches 2; "
+    "singleton: removed 1, tightened 1, pinned 0, booked 0, batches 1";
 
 Model reducible()
 {
@@ -105,6 +111,29 @@ std::vector<std::string> fields_of(const Event &event)
         fields.push_back(field.name + "=" + field.value);
     }
     return fields;
+}
+
+Model singled(Real lower, Real upper)
+{
+    Model model = reducible();
+    const std::array<Index, 1> pinned{kPinned};
+    model.set_variables(pinned, std::array{continuous(0.0, 1.0)});
+    const std::array<Index, 1> row{0};
+    model.set_constraints(row,
+                          std::array{Constraint{.function = 1, .lower = lower, .upper = upper}});
+    return model;
+}
+
+Model capped(Real upper)
+{
+    Model model = reducible();
+    const std::array<Index, 1> pinned{kPinned};
+    model.set_variables(pinned, std::array{continuous(0.0, 10.0)});
+    const std::array<Index, 1> row{0};
+    model.set_constraints(
+        row,
+        std::array{Constraint{.function = 1, .lower = -kInfinity, .upper = upper}});
+    return model;
 }
 
 std::vector<Index> indices_of(const Reals &values)
@@ -206,6 +235,7 @@ TEST_F(PresolveTest, Spans)
     EXPECT_TRUE(spans.contains("presolve/postsolve"));
     EXPECT_TRUE(spans.contains("presolve/fixed"));
     EXPECT_TRUE(spans.contains("presolve/empty"));
+    EXPECT_TRUE(spans.contains("presolve/singleton"));
 }
 
 TEST_F(PresolveTest, Summary)
@@ -269,4 +299,49 @@ TEST_F(PresolveTest, Checked)
     const Result reduced = solve(reducible());
     EXPECT_EQ(reduced.termination, TerminationStatus::LocallySolved);
     expect_same(reduced, solve_plain(reducible()));
+}
+
+TEST_F(PresolveTest, Capped)
+{
+    const Result reduced = solve(capped(1.5));
+    EXPECT_TRUE(messages.contains(std::string(kCapped)));
+    EXPECT_EQ(reduced.termination, TerminationStatus::LocallySolved);
+    expect_near(reduced.point.x, {1.5, 1.5, 2.5}, "x");
+    expect_near(reduced.point.rows, {-2.0, 1.0}, "row");
+    expect_near(reduced.point.bounds, {0.0, 0.0, 0.0}, "bound");
+    expect_same(reduced, solve_plain(capped(1.5)));
+}
+
+TEST_F(PresolveTest, Moved)
+{
+    const Result first = solve(capped(1.5));
+    const Result warm = solve(started(capped(3.0), first));
+    const Result cold = solve(capped(3.0));
+    EXPECT_EQ(cold.termination, TerminationStatus::LocallySolved);
+    expect_near(cold.point.x, {7.0 / 6.0, 13.0 / 6.0, 13.0 / 6.0}, "x");
+    expect_same(warm, cold);
+}
+
+TEST_F(PresolveTest, UlpPast)
+{
+    const Real above = std::nextafter(1.0, 2.0);
+    const Result reduced = solve(singled(above, above));
+    EXPECT_EQ(reduced.termination, TerminationStatus::LocallySolved);
+    EXPECT_TRUE(identical(reduced.point.x[1], 1.0));
+}
+
+TEST_F(PresolveTest, UlpBox)
+{
+    const Real below = std::nextafter(1.0, 0.0);
+    const Result reduced = solve(singled(below, kInfinity));
+    EXPECT_EQ(reduced.termination, TerminationStatus::LocallySolved);
+    EXPECT_TRUE(identical(reduced.point.x[1], 1.0));
+}
+
+TEST_F(PresolveTest, CheckedCapped)
+{
+    env.options().set_int(Option::Checking, static_cast<int>(Checking::Full));
+    const Result reduced = solve(capped(1.5));
+    EXPECT_EQ(reduced.termination, TerminationStatus::LocallySolved);
+    expect_same(reduced, solve_plain(capped(1.5)));
 }

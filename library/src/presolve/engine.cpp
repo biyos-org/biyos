@@ -39,6 +39,7 @@ struct Pending
 constexpr std::array kStages{
     Stage{.brick = "fixed", .option = Option::PresolveFixed, .pass = Pass::Closure},
     Stage{.brick = "empty", .option = Option::PresolveEmpty, .pass = Pass::Closure},
+    Stage{.brick = "singleton", .option = Option::PresolveSingle, .pass = Pass::Closure},
 };
 
 Queue reserved(std::size_t rows, std::size_t columns)

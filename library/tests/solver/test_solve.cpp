@@ -558,6 +558,7 @@ TEST_F(RecheckTest, Complementarity)
 TEST_F(RecheckTest, Multiplier)
 {
     native.options().set_int(Option::Stopping, BIYOS_STOP_KKT);
+    native.options().set_bool(Option::PresolveSingle, false);
     native.events().add_hook(EventKind::Message, EventLevel::Debug, keep());
     Session session(native);
     session.change() = biyos::test::heavy_row(10);

@@ -79,6 +79,7 @@ enum class Option
     KktDense = BIYOS_OPT_IPMKKTDENSE,
     PresolveFixed = BIYOS_OPT_PREFIXED,
     PresolveEmpty = BIYOS_OPT_PREEMPTY,
+    PresolveSingle = BIYOS_OPT_PRESINGLE,
 };
 
 enum class OptionKind

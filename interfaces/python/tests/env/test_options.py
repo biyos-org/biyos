@@ -70,6 +70,7 @@ DEFAULTS = {
     "ipm_kkt_dense": -1,
     "pre_fixed": True,
     "pre_empty": True,
+    "pre_single": True,
 }
 
 VALUES = {
@@ -128,6 +129,7 @@ VALUES = {
     "ipm_kkt_dense": 50,
     "pre_fixed": False,
     "pre_empty": False,
+    "pre_single": False,
 }
 
 ENVIRONMENT = {"threads"}
