@@ -83,6 +83,13 @@ class CountingClock final : public Clock
 
 void blank(Event &) {}
 
+TerminationStatus elsewhere(const Deadline &deadline)
+{
+    TerminationStatus status = TerminationStatus::NotSolved;
+    std::thread([&] { status = deadline.termination(); }).join();
+    return status;
+}
+
 void spin(const Clock &clock)
 {
     const std::chrono::nanoseconds start = clock.cpu_time();
@@ -144,6 +151,19 @@ TEST_F(ClockTest, CpuLimit)
     EXPECT_FALSE(deadline.reached());
     clock.advance_cpu(1ns);
     EXPECT_TRUE(deadline.reached());
+}
+
+TEST_F(ClockTest, OwnerCpu)
+{
+    options.set_double(Option::CpuTimeLimit, 0.0);
+    options.set_double(Option::TimeLimit, 1.0);
+    const Deadline deadline(lookup, clock, interrupt);
+    EXPECT_EQ(elsewhere(deadline), TerminationStatus::NotSolved);
+    EXPECT_EQ(deadline.termination(), TerminationStatus::CpuTimeLimit);
+    clock.advance_wall(1s);
+    EXPECT_EQ(elsewhere(deadline), TerminationStatus::TimeLimit);
+    interrupt.request();
+    EXPECT_EQ(elsewhere(deadline), TerminationStatus::UserStop);
 }
 
 TEST_F(ClockTest, ZeroLimit)

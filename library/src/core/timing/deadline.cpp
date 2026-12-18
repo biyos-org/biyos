@@ -27,7 +27,7 @@ std::optional<nanoseconds> limit_of(const Lookup &lookup, Option option)
 }
 
 Deadline::Deadline(const Lookup &lookup, const Clock &clock, const Interrupt &interrupt)
-    : clock_(clock), interrupt_(interrupt), seen_(interrupt.count()),
+    : clock_(clock), interrupt_(interrupt), owner_(this_thread()), seen_(interrupt.count()),
       wall_limit_(limit_of(lookup, Option::TimeLimit)),
       cpu_limit_(limit_of(lookup, Option::CpuTimeLimit)),
       wall_start_(wall_limit_ ? clock.wall_time() : nanoseconds::zero()),
@@ -64,7 +64,7 @@ bool Deadline::wall_reached() const
 
 bool Deadline::cpu_reached() const
 {
-    return cpu_limit_ && clock_.cpu_time() - cpu_start_ >= *cpu_limit_;
+    return cpu_limit_ && this_thread() == owner_ && clock_.cpu_time() - cpu_start_ >= *cpu_limit_;
 }
 
 }
