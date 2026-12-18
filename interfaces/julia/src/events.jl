@@ -1,0 +1,98 @@
+using Base.CoreLogging: Debug, Error, Info, Warn, @logmsg
+
+const KINDS = (
+    LibBiyos.BIYOS_EVTKND_MSG,
+    LibBiyos.BIYOS_EVTKND_INV,
+    LibBiyos.BIYOS_EVTKND_SPAN,
+    LibBiyos.BIYOS_EVTKND_ITER,
+)
+
+const LEVELS = Dict(
+    LibBiyos.BIYOS_EVTLVL_DBG => Debug,
+    LibBiyos.BIYOS_EVTLVL_INFO => Info,
+    LibBiyos.BIYOS_EVTLVL_WARN => Warn,
+    LibBiyos.BIYOS_EVTLVL_ERR => Error,
+)
+
+"""
+    Relay(env)
+
+Send the events of the biyos environment `env` to Julia logging, each at its
+level, with its text as the message, its time and fields as key-value pairs and
+its module as the group. The library holds the relay's address, so its owner
+roots it until `env` is freed, and makes the calls on `env` and its models
+through [`guard`](@ref).
+"""
+mutable struct Relay
+    env::Ptr{LibBiyos.BIYOS_env}
+    depth::Int
+    raised::Any
+
+    function Relay(env::Ptr{LibBiyos.BIYOS_env})
+        relay = new(env, 0, nothing)
+        hook = trampoline()
+        for kind in KINDS
+            add_hook(relay, hook, kind)
+        end
+        return relay
+    end
+end
+
+function add_hook(relay::Relay, hook::Ptr{Cvoid}, kind)
+    data = pointer_from_objref(relay)
+    lowest = LibBiyos.BIYOS_EVTLVL_DBG
+    idx = Ref{LibBiyos.BIYOS_index}()
+    status = LibBiyos.BIYOS_addenvhook(relay.env, hook, data, kind, lowest, idx)
+    if status != LibBiyos.BIYOS_OK
+        error("biyos refused the hook on events of kind $kind: status $status")
+    end
+    return nothing
+end
+
+function deliver(evt::Ptr{LibBiyos.BIYOS_event}, data::Ptr{Cvoid})
+    relay = nothing
+    try
+        relay = unsafe_pointer_to_objref(data)::Relay
+        interruptible(() -> log_event(evt), relay)
+    catch caught
+        if relay isa Relay
+            keep(relay, caught)
+        end
+    end
+    return nothing
+end
+
+trampoline() =
+    @cfunction(deliver, Cvoid, (Ptr{LibBiyos.BIYOS_event}, Ptr{Cvoid}))
+
+function log_event(evt::Ptr{LibBiyos.BIYOS_event})
+    level = LEVELS[LibBiyos.BIYOS_getevtlvl(evt)]
+    text = unsafe_string(LibBiyos.BIYOS_getevttext(evt))
+    group = Symbol(unsafe_string(LibBiyos.BIYOS_getevtmod(evt)))
+    fields = fields_of(evt)
+    @logmsg level text _group = group _file = nothing _line = nothing fields...
+    return nothing
+end
+
+function fields_of(evt::Ptr{LibBiyos.BIYOS_event})
+    count = LibBiyos.BIYOS_getnevtfld(evt)
+    return [:time => time_of(evt); [field(evt, fld) for fld = 0:(count-1)]]
+end
+
+function time_of(evt::Ptr{LibBiyos.BIYOS_event})
+    return String(first(split(line_of(evt), ' '; limit = 2)))
+end
+
+function line_of(evt::Ptr{LibBiyos.BIYOS_event})
+    len = Ref{Csize_t}()
+    LibBiyos.BIYOS_fmttext(evt, 0, C_NULL, len)
+    buf = Vector{UInt8}(undef, len[] + 1)
+    LibBiyos.BIYOS_fmttext(evt, length(buf), buf, len)
+    return String(resize!(buf, len[]))
+end
+
+function field(evt::Ptr{LibBiyos.BIYOS_event}, fld)
+    name = unsafe_string(LibBiyos.BIYOS_getevtfldname(evt, fld))
+    value = unsafe_string(LibBiyos.BIYOS_getevtfldval(evt, fld))
+    return Symbol(name) => value
+end

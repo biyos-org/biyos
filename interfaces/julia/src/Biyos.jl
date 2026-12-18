@@ -12,6 +12,8 @@ const VARIABLE = "BIYOS_LIBRARY"
 libbiyos::String = ""
 
 include("LibBiyos.jl")
+include("events.jl")
+include("interrupt.jl")
 
 """
     set_library(path)

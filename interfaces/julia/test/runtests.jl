@@ -1,9 +1,58 @@
 using Biyos
 using Biyos: LibBiyos
+using Base.CoreLogging: AbstractLogger, Debug, Error, Info, with_logger
 using Test
 
 const OK = LibBiyos.BIYOS_OK
 const SEED = LibBiyos.BIYOS_OPT_SEED
+const SIGINT = 2
+
+struct Failure <: Exception end
+
+struct Thrower <: AbstractLogger end
+
+mutable struct Interrupter <: AbstractLogger
+    key::Symbol
+    waits::Bool
+    sent::Bool
+end
+
+Interrupter(key, waits) = Interrupter(key, waits, false)
+
+const Uncaught = Union{Thrower,Interrupter}
+
+Base.CoreLogging.min_enabled_level(::Uncaught) = Debug
+Base.CoreLogging.shouldlog(::Uncaught, arguments...) = true
+Base.CoreLogging.catch_exceptions(::Uncaught) = false
+
+function Base.CoreLogging.handle_message(::Thrower, arguments...; fields...)
+    throw(Failure())
+end
+
+function Base.CoreLogging.handle_message(
+    logger::Interrupter,
+    arguments...;
+    fields...,
+)
+    if !logger.sent && haskey(fields, logger.key)
+        logger.sent = true
+        ccall(:kill, Cint, (Cint, Cint), getpid(), SIGINT)
+        Libc.systemsleep(0.05)
+        if logger.waits
+            GC.safepoint()
+        end
+    end
+    return nothing
+end
+
+function thrown(f)
+    try
+        f()
+    catch error
+        return error
+    end
+    return nothing
+end
 
 function message_of(f, arguments...)
     try
@@ -12,6 +61,60 @@ function message_of(f, arguments...)
         return sprint(showerror, error)
     end
     return ""
+end
+
+function quadratic(env)
+    mdl = Ref{Ptr{LibBiyos.BIYOS_model}}(C_NULL)
+    @test LibBiyos.BIYOS_newmdl(env, mdl) == OK
+    none = C_NULL
+    funs = LibBiyos.BIYOS_index[0, 0]
+    vars = LibBiyos.BIYOS_index[0, 1]
+    @test LibBiyos.BIYOS_addvar(mdl[], 2, none, zeros(2), none, none) == OK
+    @test LibBiyos.BIYOS_addfun(mdl[], 1, none) == OK
+    @test LibBiyos.BIYOS_addlinterm(mdl[], 2, funs, vars, [-1.0, -2.0]) == OK
+    @test LibBiyos.BIYOS_addquadterm(mdl[], 2, funs, vars, vars, ones(2)) == OK
+    @test LibBiyos.BIYOS_addobj(mdl[], 1, funs, none, none, none, none) == OK
+    return mdl[]
+end
+
+logged(f, relay, logger) =
+    thrown(() -> with_logger(() -> Biyos.guard(f, relay), logger))
+
+function environment()
+    env = Ref{Ptr{LibBiyos.BIYOS_env}}(C_NULL)
+    @test LibBiyos.BIYOS_newenv(env) == OK
+    return env[]
+end
+
+function solved(logger)
+    env = environment()
+    relay = Biyos.Relay(env)
+    mdl = quadratic(env)
+    res = Ref{Ptr{LibBiyos.BIYOS_result}}(C_NULL)
+    status = Ref{Union{Nothing,Cint}}(nothing)
+    solve() = status[] = LibBiyos.BIYOS_solve(mdl, res)
+    raised = logged(solve, relay, logger)
+    if status[] === nothing
+        return (; trm = nothing, raised)
+    end
+    @test status[] == OK
+    trm = LibBiyos.BIYOS_getrestrm(res[])
+    LibBiyos.BIYOS_freeres(res[])
+    Biyos.guard(() -> LibBiyos.BIYOS_freemdl(mdl), relay)
+    Biyos.guard(() -> LibBiyos.BIYOS_freeenv(env), relay)
+    return (; trm, raised)
+end
+
+bad_option(env) = LibBiyos.BIYOS_setenvintopt(env, -1, 0)
+
+function refused(logger)
+    env = environment()
+    relay = Biyos.Relay(env)
+    status = Ref{Union{Nothing,Cint}}(nothing)
+    fail() = status[] = bad_option(env)
+    raised = logged(fail, relay, logger)
+    Biyos.guard(() -> LibBiyos.BIYOS_freeenv(env), relay)
+    return (; status = status[], raised)
 end
 
 @testset "Biyos" begin
@@ -47,5 +150,61 @@ end
               OK
         @test option[] == SEED
         @test LibBiyos.BIYOS_freeenv(env[]) == OK
+    end
+
+    @testset "events" begin
+        logger = TestLogger(; min_level = Debug)
+        @test solved(logger).raised === nothing
+        iterations = filter(r -> haskey(r.kwargs, :iter), logger.logs)
+        @test !isempty(iterations)
+        @test all(r -> r.level == Info, iterations)
+        @test all(r -> r._module == Biyos, iterations)
+        @test all(r -> r.kwargs[:iter] isa String, iterations)
+        @test all(
+            r -> tryparse(Float64, r.kwargs[:time]) !== nothing,
+            iterations,
+        )
+        @test !occursin("iter=", first(iterations).message)
+    end
+
+    @testset "error event" begin
+        logger = TestLogger(; min_level = Debug)
+        outcome = refused(logger)
+        @test outcome.status != OK
+        @test outcome.raised === nothing
+        @test any(r -> r.level == Error, logger.logs)
+    end
+
+    @testset "logger exception" begin
+        @test solved(Thrower()).raised isa Failure
+        @test refused(Thrower()).raised isa Failure
+    end
+
+    @testset "foreign data" begin
+        env = environment()
+        hook = Biyos.trampoline()
+        data = Ref(0)
+        idx = Ref{LibBiyos.BIYOS_index}()
+        kind = LibBiyos.BIYOS_EVTKND_MSG
+        lowest = LibBiyos.BIYOS_EVTLVL_DBG
+        GC.@preserve data begin
+            address = pointer_from_objref(data)
+            added =
+                LibBiyos.BIYOS_addenvhook(env, hook, address, kind, lowest, idx)
+            @test added == OK
+            @test bad_option(env) != OK
+        end
+        @test LibBiyos.BIYOS_freeenv(env) == OK
+    end
+
+    if Sys.isunix()
+        @testset "interrupt" begin
+            Base.exit_on_sigint(false)
+            outcome = solved(Interrupter(:iter, false))
+            @test outcome.trm == LibBiyos.BIYOS_TRM_STOP
+            @test outcome.raised isa InterruptException
+            refusal = refused(Interrupter(:code, true))
+            @test refusal.raised isa InterruptException
+        end
     end
 end
