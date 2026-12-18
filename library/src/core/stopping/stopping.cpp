@@ -163,8 +163,7 @@ Real severity(Real violation) noexcept
 
 Pick judged(const Entry &entry, const Tolerances &tolerances) noexcept
 {
-    const bool held = tolerances.satisfies_lower(entry.value, entry.lower, entry.own) &&
-                      tolerances.satisfies_upper(entry.value, entry.upper, entry.own);
+    const bool held = tolerances.satisfies(entry.value, entry.lower, entry.upper, entry.own);
     return {.entry = &entry, .failed = !held, .violation = violation_of(entry)};
 }
 

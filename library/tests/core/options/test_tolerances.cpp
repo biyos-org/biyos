@@ -321,6 +321,21 @@ TEST(ToleranceTest, Scale)
     EXPECT_FALSE(coarse.satisfies_upper(1.8, 1.0));
 }
 
+TEST(ToleranceTest, Interval)
+{
+    const Tolerances tolerances = defaults();
+    const Band own;
+    EXPECT_TRUE(tolerances.satisfies(-5e-7, 0.0, 1.0, own));
+    EXPECT_FALSE(tolerances.satisfies(-2e-6, 0.0, 1.0, own));
+    EXPECT_TRUE(tolerances.satisfies(5e-7, -1.0, 0.0, own));
+    EXPECT_FALSE(tolerances.satisfies(2e-6, -1.0, 0.0, own));
+    EXPECT_FALSE(tolerances.satisfies(0.5, 1.0, 0.0, own));
+    EXPECT_FALSE(tolerances.satisfies(kNan, -kInfinity, kInfinity, own));
+    const Band wide{.absolute = 1e-5, .relative = 0.0};
+    EXPECT_TRUE(tolerances.satisfies(-2e-6, 0.0, 1.0, wide));
+    EXPECT_TRUE(tolerances.satisfies(2e-6, -1.0, 0.0, wide));
+}
+
 TEST(ToleranceTest, BarrierFloor)
 {
     EXPECT_EQ(Tolerances::barrier_floor(0.0), std::numeric_limits<Real>::epsilon());
