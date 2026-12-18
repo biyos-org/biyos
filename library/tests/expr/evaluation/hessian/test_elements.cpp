@@ -43,6 +43,9 @@ using biyos::test::unary;
 constexpr Offset kLength = 3;
 constexpr Index kWide = 16;
 constexpr Offset kPaying = 57;
+constexpr Index kNarrow = 8;
+constexpr Offset kNarrowPaying = 26;
+constexpr Offset kApart = 6;
 
 Pattern pattern_of(const std::vector<std::vector<Index>> &rows)
 {
@@ -53,6 +56,23 @@ Pattern pattern_of(const std::vector<std::vector<Index>> &rows)
         pattern.starts.push_back(static_cast<Offset>(pattern.variables.size()));
     }
     return pattern;
+}
+
+bool shifted_pays(Index width, Offset length)
+{
+    const Elements both{
+        .nodes = {10, 11},
+        .roots = {0, 0},
+        .weights = {1.0, 1.0},
+        .merged = {false, false},
+    };
+    std::vector<Index> low(to_size(width));
+    std::iota(low.begin(), low.end(), 0);
+    std::vector<Index> high(to_size(width));
+    std::iota(high.begin(), high.end(), 1);
+    const std::array lengths{length, length};
+    const std::array root{Offset{20}};
+    return merged_of(both, pattern_of({low, high}), lengths, root).has_value();
 }
 
 std::vector<Entry> entries_of(const Lower &lower)
@@ -223,22 +243,13 @@ TEST(ElementTest, Work)
         .merged = {false, false, false},
     };
     const std::array root{Offset{20}};
-    const std::vector<Offset> lengths(pairs.nodes.size(), kLength);
     const Pattern triangle = pattern_of({{0, 1}, {0, 2}, {1, 2}});
-    EXPECT_FALSE(merged_of(pairs, triangle, lengths, root).has_value());
-    const Elements both{
-        .nodes = {10, 11},
-        .roots = {0, 0},
-        .weights = {1.0, 1.0},
-        .merged = {false, false},
-    };
-    std::vector<Index> low(kWide);
-    std::iota(low.begin(), low.end(), 0);
-    std::vector<Index> high(kWide);
-    std::iota(high.begin(), high.end(), 1);
-    const Pattern shifted = pattern_of({low, high});
-    const std::array paying{kPaying, kPaying};
-    EXPECT_TRUE(merged_of(both, shifted, paying, root).has_value());
-    const std::array costly{kPaying + 1, kPaying + 1};
-    EXPECT_FALSE(merged_of(both, shifted, costly, root).has_value());
+    const std::vector<Offset> apart(pairs.nodes.size(), kApart);
+    EXPECT_FALSE(merged_of(pairs, triangle, apart, root).has_value());
+    const std::vector<Offset> cheap(pairs.nodes.size(), kApart - 1);
+    EXPECT_TRUE(merged_of(pairs, triangle, cheap, root).has_value());
+    EXPECT_TRUE(shifted_pays(kWide, kPaying));
+    EXPECT_FALSE(shifted_pays(kWide, kPaying + 1));
+    EXPECT_TRUE(shifted_pays(kNarrow, kNarrowPaying));
+    EXPECT_FALSE(shifted_pays(kNarrow, kNarrowPaying + 1));
 }

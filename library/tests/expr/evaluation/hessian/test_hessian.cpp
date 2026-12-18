@@ -32,6 +32,7 @@ namespace
 {
 
 using biyos::Bits;
+using biyos::Elements;
 using biyos::elements_of;
 using biyos::Entry;
 using biyos::Env;
@@ -44,6 +45,7 @@ using biyos::Hessian;
 using biyos::Index;
 using biyos::kLanes;
 using biyos::Lower;
+using biyos::merged_of;
 using biyos::Offset;
 using biyos::Operator;
 using biyos::Pool;
@@ -86,6 +88,7 @@ constexpr std::array kLaneCounts{std::size_t{1}, std::size_t{2}, std::size_t{3},
 constexpr std::size_t kPicked = 4;
 constexpr Index kTall = 48;
 constexpr Real kWeight = 1.5;
+constexpr std::array<Index, 2> kCliques{9, 16};
 
 Values values_of(Hessian &hessian, std::span<const Real> point, std::span<const Real> weights)
 {
@@ -349,6 +352,32 @@ Offset events_of(const Graph &graph, Offset root)
     TimingTree tree;
     const Hessian hessian(graph, std::span(&root, 1), {}, {env.stream(), tree});
     return events;
+}
+
+Offset pairs_of(Graph &graph, const std::vector<Offset> &x)
+{
+    std::vector<Offset> terms;
+    for (std::size_t i = 0; i < x.size(); ++i)
+    {
+        for (std::size_t j = i + 1; j < x.size(); ++j)
+        {
+            const Offset product = graph.add(Operator::Product, 1.0, std::array{x[i], x[j]});
+            terms.push_back(unary(graph, Operator::Sin, product));
+        }
+    }
+    return graph.add_sum(0.0, terms, Values(terms.size(), 1.0));
+}
+
+bool merges(const Graph &graph, Offset root)
+{
+    const Elements elements = elements_of(graph, std::span(&root, 1));
+    const Tape tape(graph, elements.nodes);
+    std::vector<Offset> lengths;
+    for (Offset e = 0; e < tape.roots(); ++e)
+    {
+        lengths.push_back(tape.length(e));
+    }
+    return merged_of(elements, tape.pattern(), lengths, std::span(&root, 1)).has_value();
 }
 
 Rows tail_rows(Index size, Real weight)
@@ -1083,5 +1112,15 @@ TEST(HessianTest, Merged)
         SCOPED_TRACE(lanes);
         Hessian split(graph, roots, {}, {env.stream(), tree}, lanes);
         expect_same(values_of(split, point, weights), out);
+    }
+}
+
+TEST(HessianTest, Pairs)
+{
+    for (const Index size : kCliques)
+    {
+        SCOPED_TRACE(size);
+        Graph graph;
+        EXPECT_FALSE(merges(graph, pairs_of(graph, variables(graph, size))));
     }
 }

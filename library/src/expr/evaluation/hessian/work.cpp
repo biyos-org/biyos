@@ -6,6 +6,7 @@
 #include "core/triangle/triangle.hpp"
 
 #include <algorithm>
+#include <bit>
 #include <cstddef>
 #include <limits>
 #include <span>
@@ -18,7 +19,19 @@ namespace
 {
 
 constexpr std::size_t kWidest = std::size_t{1} << (std::numeric_limits<std::size_t>::digits - 1);
+constexpr Offset kScalar = 1;
 constexpr Offset kPush = 1;
+constexpr Offset kEntry = kScalar + static_cast<Offset>(kLanes);
+
+std::size_t width_of(std::size_t directions, std::size_t lanes) noexcept
+{
+    return (std::min)(std::bit_ceil(directions), lanes);
+}
+
+Offset step_of(std::size_t directions) noexcept
+{
+    return kScalar + to_offset(width_of(directions, kLanes));
+}
 
 }
 
@@ -39,11 +52,10 @@ std::vector<std::size_t> widths_of(std::size_t lanes)
     return widths;
 }
 
-std::size_t class_of(std::span<const std::size_t> widths, std::size_t size) noexcept
+std::size_t class_of(std::span<const std::size_t> widths, std::size_t directions) noexcept
 {
-    const auto fits = std::ranges::lower_bound(widths, size);
-    return fits == widths.end() ? widths.size() - 1
-                                : static_cast<std::size_t>(fits - widths.begin());
+    const auto fits = std::ranges::lower_bound(widths, width_of(directions, widths.back()));
+    return static_cast<std::size_t>(fits - widths.begin());
 }
 
 Offset sweeps_of(std::size_t directions) noexcept
@@ -58,13 +70,14 @@ Offset block_of(std::size_t size) noexcept
 
 Offset work_of(Method method, const Choice &choice) noexcept
 {
+    const Offset step = step_of(choice.directions);
     switch (method)
     {
     case Method::Dense:
     case Method::Coloring:
-        return sweeps_of(choice.directions) * choice.length;
+        return sweeps_of(choice.directions) * choice.length * step;
     case Method::Pushing:
-        return choice.pushes * kPush;
+        return choice.pushes * kPush * step;
     }
     return 0;
 }
@@ -77,7 +90,7 @@ Offset dense_work(std::size_t size, Offset length) noexcept
         .length = length,
         .sweep = Method::Dense,
     };
-    return block_of(size) + work_of(Method::Dense, dense);
+    return block_of(size) * kEntry + work_of(Method::Dense, dense);
 }
 
 Method method_of(const Choice &choice) noexcept
