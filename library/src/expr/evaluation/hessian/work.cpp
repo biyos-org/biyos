@@ -18,6 +18,7 @@ namespace
 {
 
 constexpr std::size_t kWidest = std::size_t{1} << (std::numeric_limits<std::size_t>::digits - 1);
+constexpr Offset kPush = 1;
 
 }
 
@@ -50,9 +51,42 @@ Offset sweeps_of(std::size_t directions) noexcept
     return to_offset((directions + kLanes - 1) / kLanes);
 }
 
+Offset block_of(std::size_t size) noexcept
+{
+    return triangle::n_cells(to_index(size));
+}
+
+Offset work_of(Method method, const Choice &choice) noexcept
+{
+    switch (method)
+    {
+    case Method::Dense:
+    case Method::Coloring:
+        return sweeps_of(choice.directions) * choice.length;
+    case Method::Pushing:
+        return choice.pushes * kPush;
+    }
+    return 0;
+}
+
 Offset dense_work(std::size_t size, Offset length) noexcept
 {
-    return triangle::n_cells(to_index(size)) + sweeps_of(size) * length;
+    const Choice dense{
+        .pushes = 0,
+        .directions = size,
+        .length = length,
+        .sweep = Method::Dense,
+    };
+    return block_of(size) + work_of(Method::Dense, dense);
+}
+
+Method method_of(const Choice &choice) noexcept
+{
+    if (work_of(Method::Pushing, choice) < work_of(choice.sweep, choice))
+    {
+        return Method::Pushing;
+    }
+    return choice.sweep;
 }
 
 }
