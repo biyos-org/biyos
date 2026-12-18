@@ -47,6 +47,10 @@ using Reals = std::vector<Real>;
 
 constexpr Real kNear = 1e-6;
 constexpr Index kPinned = 1;
+constexpr std::string_view kConflict =
+    "solver: constraint 2 conflicts with its bounds, so the solve runs without presolve";
+constexpr std::string_view kNamedConflict =
+    "solver: constraint 'cap' conflicts with its bounds, so the solve runs without presolve";
 constexpr std::string_view kSummary =
     "presolve: fixed: removed 0, booked 1, batches 1; empty: removed 1, booked 0, batches 1";
 
@@ -89,6 +93,16 @@ Model unpinned()
     const std::array<Index, 1> pinned{kPinned};
     model.set_variables(pinned, std::array{continuous(0.0, 3.0)});
     return model;
+}
+
+std::vector<std::string> fields_of(const Event &event)
+{
+    std::vector<std::string> fields;
+    for (const biyos::Field &field : event.fields)
+    {
+        fields.push_back(field.name + "=" + field.value);
+    }
+    return fields;
 }
 
 std::vector<Index> indices_of(const Reals &values)
@@ -142,6 +156,7 @@ class PresolveTest : public testing::Test
         biyos::solver::add_bricks(env.registry(), env.pool());
         env.events().add_hook(EventKind::Span, EventLevel::Info, keep_span());
         env.events().add_hook(EventKind::Message, EventLevel::Info, keep_message());
+        env.events().add_hook(EventKind::Message, EventLevel::Warning, keep_fields());
     }
 
     biyos::Hook keep_span()
@@ -152,6 +167,11 @@ class PresolveTest : public testing::Test
     biyos::Hook keep_message()
     {
         return [this](const Event &event) { messages.insert(event.module + ": " + event.text); };
+    }
+
+    biyos::Hook keep_fields()
+    {
+        return [this](const Event &event) { warned = fields_of(event); };
     }
 
     Result solve(const Model &model)
@@ -172,6 +192,7 @@ class PresolveTest : public testing::Test
     Env env;
     std::set<std::string> spans;
     std::set<std::string> messages;
+    std::vector<std::string> warned;
 };
 
 }
@@ -221,9 +242,21 @@ TEST_F(PresolveTest, State)
 TEST_F(PresolveTest, Conflict)
 {
     const Result reduced = solve(conflicting());
+    EXPECT_TRUE(messages.contains(std::string(kConflict)));
+    EXPECT_EQ(warned, (std::vector<std::string>{"family=constraint", "index=2"}));
     const Result plain = solve_plain(conflicting());
     EXPECT_EQ(reduced.termination, plain.termination);
     expect_identical(reduced.point.x, plain.point.x, "x");
     expect_identical(reduced.point.rows, plain.point.rows, "row");
     expect_identical(reduced.point.bounds, plain.point.bounds, "bound");
+}
+
+TEST_F(PresolveTest, NamedConflict)
+{
+    Model model = conflicting();
+    const std::array<Index, 1> rows{2};
+    const std::array<std::string_view, 1> names{"cap"};
+    model.set_names(Family::Constraint, rows, names);
+    solve(model);
+    EXPECT_TRUE(messages.contains(std::string(kNamedConflict)));
 }

@@ -252,6 +252,7 @@ TEST_F(EngineTest, Conflict)
     EXPECT_EQ(reduction.conflict->family, Family::Constraint);
     EXPECT_EQ(reduction.conflict->index, 0);
     EXPECT_TRUE(reduction.matrix.row(0).kept);
+    EXPECT_TRUE(messages.empty());
 }
 
 TEST_F(EngineTest, EmptyOff)
