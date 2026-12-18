@@ -63,7 +63,7 @@ Offset sweeps_of(std::size_t directions) noexcept
     return to_offset((directions + kLanes - 1) / kLanes);
 }
 
-Offset block_of(std::size_t size) noexcept
+Offset cells_of(std::size_t size) noexcept
 {
     return triangle::n_cells(to_index(size));
 }
@@ -90,7 +90,7 @@ Offset dense_work(std::size_t size, Offset length) noexcept
         .length = length,
         .sweep = Method::Dense,
     };
-    return block_of(size) * kEntry + work_of(Method::Dense, dense);
+    return cells_of(size) * kEntry + work_of(Method::Dense, dense);
 }
 
 Method method_of(const Choice &choice) noexcept

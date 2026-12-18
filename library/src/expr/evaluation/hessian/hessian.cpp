@@ -149,7 +149,7 @@ Tape tape_of(const Graph &graph,
 
 Offset limit_of(const Elements &elements, Offset e, std::size_t size) noexcept
 {
-    return elements.merged[to_size(e)] ? block_of(size) : kUnlimited;
+    return elements.merged[to_size(e)] ? cells_of(size) : kUnlimited;
 }
 
 std::vector<Shape> shapes_of(const Tape &tape, const Elements &elements, Timing timing)
