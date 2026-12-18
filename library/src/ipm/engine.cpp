@@ -289,12 +289,27 @@ bool Engine::searched(std::span<const Real> hessian)
     {
         return false;
     }
-    if (take_step() || (strengthened(hessian) && take_step()))
+    if (take_step())
     {
-        follow(roles_.barrier->accepted(progress_.mu));
-        return true;
+        return stepped();
+    }
+    const Factoring factoring = strengthened(hessian);
+    if (factoring == Factoring::Done && take_step())
+    {
+        return stepped();
+    }
+    if (factoring == Factoring::Stopped)
+    {
+        check();
+        return false;
     }
     return !trouble_ && restored("the line search found no acceptable step");
+}
+
+bool Engine::stepped()
+{
+    follow(roles_.barrier->accepted(progress_.mu));
+    return true;
 }
 
 bool Engine::directed()
@@ -308,18 +323,23 @@ bool Engine::directed()
     return false;
 }
 
-bool Engine::strengthened(std::span<const Real> hessian)
+Engine::Factoring Engine::strengthened(std::span<const Real> hessian)
 {
     if (measures_.feasibility.verdict != stopping::Verdict::Passed)
     {
-        return false;
+        return Factoring::Refused;
     }
     const std::optional<Delta> delta = roles_.correction->stronger(progress_.mu);
-    if (!delta || factored(hessian, *delta) != Factoring::Done)
+    if (!delta)
     {
-        return false;
+        return Factoring::Refused;
     }
-    return directed();
+    const Factoring factoring = factored(hessian, *delta);
+    if (factoring != Factoring::Done)
+    {
+        return factoring;
+    }
+    return directed() ? Factoring::Done : Factoring::Failed;
 }
 
 Engine::Factoring Engine::factored(std::span<const Real> hessian, Delta delta)

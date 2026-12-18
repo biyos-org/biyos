@@ -12,6 +12,7 @@
 #include "core/stopping/stopping.hpp"
 #include "core/text/text.hpp"
 #include "core/timing/deadline.hpp"
+#include "core/timing/interrupt.hpp"
 #include "core/timing/timer.hpp"
 #include "counting.hpp"
 #include "failure.hpp"
@@ -78,6 +79,7 @@ using biyos::EventKind;
 using biyos::EventLevel;
 using biyos::Factory;
 using biyos::Index;
+using biyos::Interrupt;
 using biyos::kEpsilon;
 using biyos::kInfinity;
 using biyos::Lookup;
@@ -665,6 +667,31 @@ class Hiding final : public Wrapped
     bool hide_ = false;
 };
 
+class Halting final : public Wrapped
+{
+  public:
+    static constexpr Index kHalt = 2;
+
+    Halting(std::unique_ptr<LinearSolver> inner, Interrupt &interrupt)
+        : Wrapped(std::move(inner)), interrupt_(interrupt)
+    {
+    }
+
+  private:
+    void do_factor(std::span<const Real> values, Report &report, Timing timing) override
+    {
+        Wrapped::do_factor(values, report, timing);
+        if (++factors_ == kHalt)
+        {
+            interrupt_.request();
+            report.claim = Report::Claim::None;
+        }
+    }
+
+    Interrupt &interrupt_;
+    Index factors_ = 0;
+};
+
 class Counted final : public Globalization
 {
   public:
@@ -802,6 +829,13 @@ std::unique_ptr<LinearSolver> make_blind(const Registry &registry, const Lookup 
 std::unique_ptr<LinearSolver> make_hiding(const Registry &registry, const Lookup &lookup)
 {
     return std::make_unique<Hiding>(registry.make<LinearSolver>("lapack", lookup));
+}
+
+std::unique_ptr<LinearSolver> make_halting(const Registry &registry,
+                                           Interrupt &interrupt,
+                                           const Lookup &lookup)
+{
+    return std::make_unique<Halting>(registry.make<LinearSolver>("lapack", lookup), interrupt);
 }
 
 Factory<Barrier> shifting(Watch &watch)
@@ -1350,6 +1384,22 @@ TEST_F(EngineTest, Strengthened)
     EXPECT_EQ(field(iterations[1], "factors"), "2");
     ASSERT_EQ(watch.slopes.size(), 2U);
     EXPECT_NE(bits_of(watch.slopes[0]), bits_of(watch.slopes[1]));
+}
+
+TEST_F(EngineTest, StoppedStrengthening)
+{
+    Registry &registry = env.registry();
+    const auto halting =
+        std::bind_front(make_halting, std::cref(registry), std::ref(env.interrupt()));
+    registry.add<LinearSolver>("halting", {}, halting);
+    options.set_string(Option::IpmGlobalize, "hesitant");
+    options.set_string(Option::LinalgFactor, "halting");
+    Quadratic problem = boxed();
+    const Outcome outcome = solve(problem, {0.5, 0.5});
+    EXPECT_EQ(outcome.report.status, TerminationStatus::UserStop);
+    EXPECT_EQ(outcome.report.claim, Claim::None);
+    EXPECT_EQ(outcome.iterations, 0);
+    EXPECT_TRUE(warnings.empty());
 }
 
 TEST_F(EngineTest, Restored)

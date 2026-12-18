@@ -121,8 +121,9 @@ class Engine
     Factoring factored(std::span<const Real> hessian, Delta delta);
     Factoring judged(const linalg::Report &report, const linalg::Inertia &expected);
     bool searched(std::span<const Real> hessian);
+    bool stepped();
     bool directed();
-    bool strengthened(std::span<const Real> hessian);
+    Factoring strengthened(std::span<const Real> hessian);
     void accept(bool singular, Delta delta);
     void note_exact();
     void note_shift(bool singular, Delta delta);
