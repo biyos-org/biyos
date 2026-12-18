@@ -118,6 +118,7 @@ class Engine
     void check();
     stopping::Measures measured(const stopping::Record &record) const;
     bool advanced();
+    bool ended(Factoring factoring);
     Factoring factored(std::span<const Real> hessian, Delta delta);
     Factoring judged(const linalg::Report &report, const linalg::Inertia &expected);
     bool searched(std::span<const Real> hessian);

@@ -264,22 +264,35 @@ bool Engine::advanced()
         return false;
     }
     progress_.factors = 0;
-    switch (factored(*hessian, roles_.correction->first(progress_.mu)))
+    const Factoring factoring = factored(*hessian, roles_.correction->first(progress_.mu));
+    if (ended(factoring))
     {
-    case Factoring::Done:
-        return searched(*hessian);
-    case Factoring::Refused:
-        return restored("the KKT matrix has the wrong inertia");
-    case Factoring::Unsolved:
-        fail(std::string(kUnsolved));
-        return false;
-    case Factoring::Stopped:
-        check();
-        return false;
-    case Factoring::Failed:
         return false;
     }
-    return false;
+    if (factoring == Factoring::Refused)
+    {
+        return restored("the KKT matrix has the wrong inertia");
+    }
+    return searched(*hessian);
+}
+
+bool Engine::ended(Factoring factoring)
+{
+    switch (factoring)
+    {
+    case Factoring::Done:
+    case Factoring::Refused:
+        return false;
+    case Factoring::Unsolved:
+        fail(std::string(kUnsolved));
+        return true;
+    case Factoring::Stopped:
+        check();
+        return true;
+    case Factoring::Failed:
+        return true;
+    }
+    return true;
 }
 
 bool Engine::searched(std::span<const Real> hessian)
@@ -294,16 +307,15 @@ bool Engine::searched(std::span<const Real> hessian)
         return stepped();
     }
     const Factoring factoring = strengthened(hessian);
+    if (ended(factoring))
+    {
+        return false;
+    }
     if (factoring == Factoring::Done && take_step())
     {
         return stepped();
     }
-    if (factoring == Factoring::Stopped)
-    {
-        check();
-        return false;
-    }
-    return !trouble_ && restored("the line search found no acceptable step");
+    return restored("the line search found no acceptable step");
 }
 
 bool Engine::stepped()
