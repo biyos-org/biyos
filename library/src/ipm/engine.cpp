@@ -88,6 +88,7 @@ Engine::Engine(Form &form,
                const Registry &registry,
                const Lookup &lookup,
                Stopping preset,
+               std::span<const stopping::Slot> slots,
                const Deadline &deadline,
                Timing timing)
     : form_(form), deadline_(deadline), timing_(timing), roles_(std::move(roles)), blocks_(form),
@@ -107,7 +108,7 @@ Engine::Engine(Form &form,
             {*roles_.kkt, *roles_.step},
             timing),
       recorder_(form, blocks_), registry_(registry), lookup_(lookup), preset_(preset),
-      policy_(registry, lookup, preset), u_(to_size(blocks_.size())), du_(u_.size()),
+      policy_(registry, lookup, slots), u_(to_size(blocks_.size())), du_(u_.size()),
       response_(blocks_), limit_(lookup.get_int(Option::IterationLimit))
 {
     timing_.tree.reserve(timing_.tree.nodes().size() + kSpans);
@@ -599,6 +600,7 @@ Outcome solve(Form &form,
                   registry,
                   lookup,
                   preset,
+                  stopping::slots_of(preset),
                   deadline,
                   timing);
     return engine.run(start, referee);

@@ -147,7 +147,8 @@ const stopping::Report &Recheck::verify(const Point &point, stopping::Policy &po
         .gap = linalg::one_norm(gaps_),
         .scales = {.gradient = linalg::infinity_norm(lagrangian_.gradient(point.x)),
                    .multipliers = stopping::Multipliers{.rows = point.rows, .bounds = multipliers_},
-                   .objective = problem_.objective(point.x)},
+                   .objective = problem_.objective(point.x),
+                   .restoration = std::nullopt},
         .iteration = std::nullopt,
         .deadline = nullptr};
     return policy.decide(record, timing);

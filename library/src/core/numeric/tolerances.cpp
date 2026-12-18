@@ -189,6 +189,11 @@ Real Tolerances::gap_floor(Real mu) noexcept
     return kEpsilon * mu;
 }
 
+Real Tolerances::stationarity_floor(Real gradient) noexcept
+{
+    return std::isfinite(gradient) ? kEpsilon * gradient : 0.0;
+}
+
 Real Tolerances::bound_move(Real bound) noexcept
 {
     return kMove * kEpsilon * scale_of(bound);

@@ -52,7 +52,10 @@ TEST(AllocationTest, Stopping)
     record.rows = entries;
     record.stationarity = 1.0;
     record.complementarity = 1.0;
-    record.scales = {.gradient = 1.0, .multipliers = Multipliers{}, .objective = 1.0};
+    record.scales = {.gradient = 1.0,
+                     .multipliers = Multipliers{},
+                     .objective = 1.0,
+                     .restoration = std::nullopt};
     record.iteration = 1;
     record.deadline = &deadline;
     Policy policy(env.registry(), lookup, Stopping::Kkt);

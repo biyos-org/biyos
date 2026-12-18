@@ -45,6 +45,7 @@ struct Scales
     std::optional<Real> gradient;
     std::optional<Multipliers> multipliers;
     std::optional<Real> objective;
+    std::optional<Real> restoration;
 };
 
 struct Record
@@ -125,6 +126,7 @@ Check stationarity_of(const Record &record, const Tolerances &tolerances) noexce
 Check complementarity_of(const Record &record, const Tolerances &tolerances) noexcept;
 Check gap_of(const Record &record, const Tolerances &tolerances) noexcept;
 Check gap_stationarity_of(const Record &record, const Tolerances &tolerances) noexcept;
+Check restoration_stationarity_of(const Record &record, const Tolerances &tolerances) noexcept;
 Check gap_complementarity_of(const Record &record, const Tolerances &tolerances) noexcept;
 Measures measures(const Record &record, const Tolerances &tolerances, Stopping preset) noexcept;
 Real error_of(const Measures &measures) noexcept;
@@ -133,11 +135,14 @@ const Check *limit_of(const Report &report) noexcept;
 const Check *failure_of(const Report &report) noexcept;
 Report merged(Report recheck, const Report &engine);
 std::span<const Fill> fills_of(Stopping preset) noexcept;
+std::span<const Slot> slots_of(Stopping preset) noexcept;
+std::span<const Slot> restoration_slots_of(Stopping preset) noexcept;
 
 class Policy
 {
   public:
     Policy(const Registry &registry, const Lookup &lookup, Stopping preset);
+    Policy(const Registry &registry, const Lookup &lookup, std::span<const Slot> slots);
 
     const Report &decide(const Record &record, Timing timing);
 

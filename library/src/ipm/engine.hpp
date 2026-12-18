@@ -87,6 +87,7 @@ class Engine
            const Registry &registry,
            const Lookup &lookup,
            Stopping preset,
+           std::span<const stopping::Slot> slots,
            const Deadline &deadline,
            Timing timing);
     Engine(const Engine &) = delete;

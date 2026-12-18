@@ -17,6 +17,7 @@ namespace
 {
 
 using biyos::Env;
+using biyos::kEpsilon;
 using biyos::kInfinity;
 using biyos::Lookup;
 using biyos::Option;
@@ -27,10 +28,12 @@ using biyos::stopping::Complementarity;
 using biyos::stopping::Kind;
 using biyos::stopping::Multipliers;
 using biyos::stopping::Record;
+using biyos::stopping::RestorationStationarity;
 using biyos::stopping::Stationarity;
 using biyos::stopping::Verdict;
 
 constexpr Real kNan = std::numeric_limits<Real>::quiet_NaN();
+constexpr Real kGradient = 1e3;
 
 class MeasureTest : public testing::Test
 {
@@ -52,6 +55,20 @@ class MeasureTest : public testing::Test
         record.complementarity = value;
         record.scales.multipliers = Multipliers{.rows = {}, .bounds = multipliers_};
         return record;
+    }
+
+    static Record restoring(Real value, Real scale, Real gradient = 1.0)
+    {
+        Record record;
+        record.stationarity = value;
+        record.scales.restoration = scale;
+        record.scales.gradient = gradient;
+        return record;
+    }
+
+    Check restoration(const Record &record) const
+    {
+        return RestorationStationarity(Lookup(options_)).check(record);
     }
 
     Check stationarity(const Record &record) const
@@ -161,6 +178,44 @@ TEST_F(MeasureTest, StationarityOptions)
     EXPECT_EQ(check.verdict, Verdict::Passed);
     options_.set_double(Option::ComplAbs, 0.0);
     EXPECT_EQ(stationarity(stationary(5e-9, 1.0, 1.0)).verdict, Verdict::Passed);
+}
+
+TEST_F(MeasureTest, Restoration)
+{
+    const Check check = restoration(restoring(4e-11, 4.5e-5));
+    EXPECT_EQ(check.kind, Kind::Convergence);
+    EXPECT_EQ(check.verdict, Verdict::Passed);
+    EXPECT_EQ(check.scale, 4.5e-5);
+    EXPECT_EQ(check.threshold, 1e-6 * 4.5e-5);
+    EXPECT_EQ(restoration(restoring(5e-11, 4.5e-5)).verdict, Verdict::Failed);
+    EXPECT_EQ(restoration(restoring(2e-3, 1e6)).threshold, 1e-3);
+    EXPECT_EQ(restoration(restoring(5e-4, 1e6)).verdict, Verdict::Passed);
+    EXPECT_EQ(restoration(restoring(0.0, kNan)).verdict, Verdict::Failed);
+}
+
+TEST_F(MeasureTest, RestorationFloor)
+{
+    const Real floor = kEpsilon * kGradient;
+    const Check check = restoration(restoring(floor, 0.0, kGradient));
+    EXPECT_EQ(check.verdict, Verdict::Passed);
+    EXPECT_EQ(check.scale, 0.0);
+    EXPECT_EQ(check.threshold, floor);
+    EXPECT_EQ(restoration(restoring(2.0 * floor, 0.0, kGradient)).verdict, Verdict::Failed);
+    EXPECT_EQ(restoration(restoring(0.0, 0.0, kInfinity)).threshold, 0.0);
+}
+
+TEST_F(MeasureTest, UnfilledRestoration)
+{
+    Record record = restoring(0.0, 1.0);
+    record.stationarity.reset();
+    EXPECT_EQ(restoration(record).verdict, Verdict::Skipped);
+    record = restoring(0.0, 1.0);
+    record.scales.restoration.reset();
+    EXPECT_EQ(restoration(record).verdict, Verdict::Skipped);
+    record = restoring(0.0, 1.0);
+    record.scales.gradient.reset();
+    EXPECT_EQ(restoration(record).verdict, Verdict::Skipped);
+    EXPECT_EQ(restoration(record).kind, Kind::Convergence);
 }
 
 TEST_F(MeasureTest, Complementary)

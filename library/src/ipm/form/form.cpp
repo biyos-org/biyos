@@ -15,6 +15,7 @@
 
 #include <algorithm>
 #include <cstddef>
+#include <optional>
 #include <span>
 #include <string>
 #include <string_view>
@@ -242,6 +243,11 @@ void Form::values_at(std::span<const Real> x, Values &values, Timing timing)
 bool Form::reweight(Real mu)
 {
     return problem_.reweight(mu);
+}
+
+std::optional<Real> Form::restoration_scale() const
+{
+    return problem_.restoration_scale();
 }
 
 Real Form::trial_at(std::span<const Real> x, std::span<Real> rows)

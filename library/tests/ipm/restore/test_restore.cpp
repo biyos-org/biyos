@@ -84,6 +84,7 @@ using biyos::ipm::Setup;
 using biyos::ipm::Subproblem;
 using biyos::ipm::Trial;
 using biyos::ipm::Unrestored;
+using biyos::ipm::Values;
 using biyos::stopping::check_of;
 using biyos::stopping::kFeasibility;
 using biyos::stopping::Verdict;
@@ -534,6 +535,20 @@ TEST_F(RestorationTest, Derivatives)
             EXPECT_NEAR(change, hessian[to_size(k)], kNear);
         }
     }
+}
+
+TEST_F(RestorationTest, Scale)
+{
+    Quadratic problem = mixed();
+    Form form = Form::build(problem, lookup, timing);
+    Feasibility feasibility;
+    Form inner_form = Form::build(*feasibility.prepare(form, timing), lookup, timing);
+    Values values = inner_form.values();
+    inner_form.evaluate(std::vector<Real>{1.5, -0.2, 0.3, 0.1, 0.4, 0.2}, values, timing);
+    EXPECT_EQ(inner_form.restoration_scale(), 3.0 * Feasibility::kPenalty);
+    inner_form.evaluate(std::vector<Real>{0.25, -0.2, 0.3, 0.1, 0.4, 0.2}, values, timing);
+    EXPECT_EQ(inner_form.restoration_scale(), 2.0 * Feasibility::kPenalty);
+    EXPECT_FALSE(form.restoration_scale());
 }
 
 TEST_F(RestorationTest, Reweighted)

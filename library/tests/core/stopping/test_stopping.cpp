@@ -86,12 +86,13 @@ constexpr std::array<std::string_view, 5> kNames{"feasibility",
                                                  "complementarity",
                                                  "iterations",
                                                  "deadline"};
-constexpr std::array<std::string_view, 8> kBricks{"feasibility",
+constexpr std::array<std::string_view, 9> kBricks{"feasibility",
                                                   "stationarity",
                                                   "complementarity",
                                                   "gap_stationarity",
                                                   "gap_complementarity",
                                                   "gap",
+                                                  "restoration_stationarity",
                                                   "iterations",
                                                   "deadline"};
 
@@ -144,7 +145,10 @@ Record filled(const Deadline &deadline)
     record.stationarity = 0.0;
     record.complementarity = 0.0;
     record.gap = 0.0;
-    record.scales = {.gradient = 1.0, .multipliers = Multipliers{}, .objective = 1.0};
+    record.scales = {.gradient = 1.0,
+                     .multipliers = Multipliers{},
+                     .objective = 1.0,
+                     .restoration = 1.0};
     record.iteration = 0;
     record.deadline = &deadline;
     return record;
@@ -521,7 +525,8 @@ TEST(VerdictTest, Measures)
     record.complementarity = 3e-3;
     record.scales = {.gradient = 40.0,
                      .multipliers = Multipliers{.rows = kLarge, .bounds = kHundred},
-                     .objective = 1.0};
+                     .objective = 1.0,
+                     .restoration = std::nullopt};
     const Measures measured = measures(record, Tolerances(lookup), Stopping::Kkt);
     const Measures unfilled = measures(Record{}, Tolerances(lookup), Stopping::Kkt);
     const std::array<std::pair<std::string_view, const Check *>, 3> pairs{

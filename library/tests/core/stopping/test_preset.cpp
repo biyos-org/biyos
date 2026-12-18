@@ -52,6 +52,7 @@ using biyos::stopping::Multipliers;
 using biyos::stopping::Policy;
 using biyos::stopping::Record;
 using biyos::stopping::Report;
+using biyos::stopping::restoration_slots_of;
 using biyos::stopping::Verdict;
 
 constexpr std::array<std::string_view, 6> kNames{"feasibility",
@@ -79,7 +80,10 @@ class PresetTest : public testing::Test
         record_.stationarity = 1e-7;
         record_.complementarity = 5e-9;
         record_.gap = 5e-9;
-        record_.scales = {.gradient = 50.0, .multipliers = Multipliers{}, .objective = -1e4};
+        record_.scales = {.gradient = 50.0,
+                          .multipliers = Multipliers{},
+                          .objective = -1e4,
+                          .restoration = std::nullopt};
         record_.iteration = 0;
         record_.deadline = &deadline_;
     }
@@ -90,6 +94,14 @@ class PresetTest : public testing::Test
     {
         const Lookup filled = lookup(preset);
         Policy policy(env_.registry(), filled, preset);
+        TimingTree tree;
+        return policy.decide(record_, Timing{env_.stream(), tree});
+    }
+
+    Report restored(Stopping preset)
+    {
+        const Lookup filled = lookup(preset);
+        Policy policy(env_.registry(), filled, restoration_slots_of(preset));
         TimingTree tree;
         return policy.decide(record_, Timing{env_.stream(), tree});
     }
@@ -248,4 +260,26 @@ TEST_F(PresetTest, Unpaired)
     const Measures measured = measures(record_, Tolerances(lookup(Stopping::Gap)), Stopping::Gap);
     EXPECT_EQ(measured.complementarity.threshold, 1e-6);
     EXPECT_EQ(measured.barrier, 1e-8);
+}
+
+TEST_F(PresetTest, Restoration)
+{
+    record_.scales.restoration = 1e-2;
+    const Report report = restored(Stopping::Kkt);
+    ASSERT_EQ(report.checks.size(), decided(Stopping::Kkt).checks.size());
+    const Check &stationarity = check_of(report, kStationarity);
+    EXPECT_EQ(stationarity.scale, 1e-2);
+    EXPECT_EQ(stationarity.threshold, 1e-2 * 1e-6);
+    EXPECT_EQ(stationarity.verdict, Verdict::Failed);
+    EXPECT_EQ(check_of(decided(Stopping::Kkt), kStationarity).verdict, Verdict::Passed);
+    EXPECT_EQ(check_of(restored(Stopping::Auto), kStationarity).scale, 1e-2);
+}
+
+TEST_F(PresetTest, GapRestoration)
+{
+    record_.scales.restoration = 1e-2;
+    const Report report = restored(Stopping::Gap);
+    ASSERT_EQ(report.checks.size(), kNames.size());
+    EXPECT_EQ(check_of(report, kStationarity).scale, 50.0);
+    EXPECT_EQ(check_of(report, kGap).verdict, Verdict::Passed);
 }

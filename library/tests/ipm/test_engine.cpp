@@ -139,6 +139,7 @@ using biyos::stopping::kComplementarity;
 using biyos::stopping::kFeasibility;
 using biyos::stopping::kStationarity;
 using biyos::stopping::Measures;
+using biyos::stopping::slots_of;
 using biyos::test::below;
 using biyos::test::boxed;
 using biyos::test::circle;
@@ -2026,6 +2027,7 @@ TEST_F(EngineTest, ZeroResumed)
                   env.registry(),
                   lookup,
                   Stopping::Kkt,
+                  slots_of(Stopping::Kkt),
                   deadline,
                   timing);
     EXPECT_TRUE(warnings.empty());
@@ -2062,6 +2064,7 @@ TEST_F(EngineTest, Exit)
                   env.registry(),
                   lookup,
                   Stopping::Kkt,
+                  slots_of(Stopping::Kkt),
                   deadline,
                   timing);
     Iterate from(form.counts(), Blocks(form).size());
@@ -2092,6 +2095,7 @@ TEST_F(EngineTest, Cleared)
                   env.registry(),
                   lookup,
                   Stopping::Kkt,
+                  slots_of(Stopping::Kkt),
                   deadline,
                   timing);
     EXPECT_EQ(watch.clears, 0);
@@ -2117,6 +2121,7 @@ TEST_F(EngineTest, Uncorrected)
                   env.registry(),
                   lookup,
                   Stopping::Kkt,
+                  slots_of(Stopping::Kkt),
                   deadline,
                   timing);
     EXPECT_TRUE(watch.corrections);

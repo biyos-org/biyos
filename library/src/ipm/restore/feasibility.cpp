@@ -18,6 +18,7 @@
 #include <cstddef>
 #include <memory>
 #include <numeric>
+#include <optional>
 #include <span>
 #include <utility>
 #include <vector>
@@ -138,6 +139,7 @@ class Elastic final : public Problem
                  std::span<const Real> weights,
                  std::span<Real> values) override;
     bool reweight(Real mu) override;
+    std::optional<Real> restoration_scale() const override;
 
     const Form &form() const noexcept;
     void center(std::span<const Real> x, Real mu) noexcept;
@@ -154,6 +156,7 @@ class Elastic final : public Problem
     std::vector<Real> reference_;
     std::vector<Real> scale_;
     Real zeta_ = 0.0;
+    Real slope_ = 0.0;
 };
 
 Elastic::Elastic(Form &form)
@@ -242,6 +245,7 @@ void Elastic::jacobian(std::span<const Real> x, std::span<Real> values)
 {
     const std::size_t outer = to_size(form_.jacobian_pattern().entries());
     form_.jacobian_at(x.first(count_), values.first(outer));
+    slope_ = linalg::infinity_norm(values.first(outer));
     std::ranges::fill(values.subspan(outer, height_), -1.0);
     std::ranges::fill(values.subspan(outer + height_), 1.0);
 }
@@ -265,6 +269,11 @@ bool Elastic::reweight(Real mu)
 {
     zeta_ = std::sqrt(mu);
     return true;
+}
+
+std::optional<Real> Elastic::restoration_scale() const
+{
+    return Feasibility::kPenalty * slope_;
 }
 
 const Form &Elastic::form() const noexcept

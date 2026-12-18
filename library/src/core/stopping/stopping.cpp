@@ -39,6 +39,14 @@ constexpr std::array kKktSlots{
     Slot{.name = "deadline", .brick = "deadline"},
 };
 
+constexpr std::array kRestorationSlots{
+    Slot{.name = kFeasibility, .brick = kFeasibility},
+    Slot{.name = kStationarity, .brick = "restoration_stationarity"},
+    Slot{.name = kComplementarity, .brick = kComplementarity},
+    Slot{.name = "iterations", .brick = "iterations"},
+    Slot{.name = "deadline", .brick = "deadline"},
+};
+
 constexpr std::array kGapSlots{
     Slot{.name = kFeasibility, .brick = kFeasibility},
     Slot{.name = kStationarity, .brick = "gap_stationarity"},
@@ -56,19 +64,6 @@ const std::array kGapFills{
     Fill{.option = Option::ComplAbs, .value = kInfinity},
     Fill{.option = Option::ComplRel, .value = kGapTolerance},
 };
-
-std::span<const Slot> slots_of(Stopping preset) noexcept
-{
-    switch (preset)
-    {
-    case Stopping::Auto:
-    case Stopping::Kkt:
-        return kKktSlots;
-    case Stopping::Gap:
-        return kGapSlots;
-    }
-    return kKktSlots;
-}
 
 bool converging(const Check &check) noexcept
 {
@@ -217,6 +212,20 @@ Real barrier_of(Real threshold,
     return threshold;
 }
 
+Check judged(Real value, Real scale, Real threshold, Band band) noexcept
+{
+    const bool held = value >= 0.0 && value <= threshold;
+    return {.name = {},
+            .kind = Kind::Convergence,
+            .verdict = held ? Verdict::Passed : Verdict::Failed,
+            .status = TerminationStatus::NotSolved,
+            .value = value,
+            .scale = scale,
+            .absolute = band.absolute,
+            .relative = band.relative,
+            .threshold = threshold};
+}
+
 }
 
 Check unchecked(Kind kind) noexcept
@@ -245,17 +254,7 @@ bool exact(Band band) noexcept
 
 Check scaled(Real value, Real scale, Band band) noexcept
 {
-    const Real threshold = threshold_of(scale, band);
-    const bool held = value >= 0.0 && value <= threshold;
-    return {.name = {},
-            .kind = Kind::Convergence,
-            .verdict = held ? Verdict::Passed : Verdict::Failed,
-            .status = TerminationStatus::NotSolved,
-            .value = value,
-            .scale = scale,
-            .absolute = band.absolute,
-            .relative = band.relative,
-            .threshold = threshold};
+    return judged(value, scale, threshold_of(scale, band), band);
 }
 
 Check scaled_by(Real value, Real floor, Multipliers multipliers, Band band) noexcept
@@ -331,6 +330,19 @@ Check gap_stationarity_of(const Record &record, const Tolerances &tolerances) no
     }
     const Real gradient = (std::max)(1.0, *record.scales.gradient);
     return scaled(*record.stationarity, gradient, tolerances.stationarity());
+}
+
+Check restoration_stationarity_of(const Record &record, const Tolerances &tolerances) noexcept
+{
+    const Scales &scales = record.scales;
+    if (!record.stationarity || !scales.restoration || !scales.gradient)
+    {
+        return unchecked(Kind::Convergence);
+    }
+    const Band band = tolerances.stationarity();
+    const Real floor = Tolerances::stationarity_floor(*scales.gradient);
+    const Real threshold = (std::max)(threshold_of(*scales.restoration, band), floor);
+    return judged(*record.stationarity, *scales.restoration, threshold, band);
 }
 
 Check gap_complementarity_of(const Record &record, const Tolerances &tolerances) noexcept
@@ -428,8 +440,39 @@ std::span<const Fill> fills_of(Stopping preset) noexcept
     return {};
 }
 
+std::span<const Slot> slots_of(Stopping preset) noexcept
+{
+    switch (preset)
+    {
+    case Stopping::Auto:
+    case Stopping::Kkt:
+        return kKktSlots;
+    case Stopping::Gap:
+        return kGapSlots;
+    }
+    return kKktSlots;
+}
+
+std::span<const Slot> restoration_slots_of(Stopping preset) noexcept
+{
+    switch (preset)
+    {
+    case Stopping::Auto:
+    case Stopping::Kkt:
+        return kRestorationSlots;
+    case Stopping::Gap:
+        return kGapSlots;
+    }
+    return kRestorationSlots;
+}
+
 Policy::Policy(const Registry &registry, const Lookup &lookup, Stopping preset)
-    : slots_(slots_of(preset))
+    : Policy(registry, lookup, slots_of(preset))
+{
+}
+
+Policy::Policy(const Registry &registry, const Lookup &lookup, std::span<const Slot> slots)
+    : slots_(slots)
 {
     tests_.reserve(slots_.size());
     for (const Slot &slot : slots_)
