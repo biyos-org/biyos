@@ -23,7 +23,7 @@ class Stack
     Tile<Real> open(Index order);
     Tile<const Real> block(Offset at, Index order) const;
     void settle(Offset base, Tile<const Real> contribution);
-    void take(const Stack &source);
+    bool take(const Stack &source);
 
   private:
     std::vector<Real> values_;

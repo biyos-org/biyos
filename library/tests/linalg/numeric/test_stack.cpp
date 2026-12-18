@@ -126,11 +126,11 @@ TEST(StackTest, Take)
     source.settle(0, front.part(1, 1, {2, 2}));
     Stack held;
     held.reserve(4);
-    held.take(source);
+    EXPECT_TRUE(held.take(source));
     EXPECT_EQ(held.top(), Offset{4});
     EXPECT_EQ(bits(held.block(0, 2).at(1, 1)), bits(source.block(0, 2).at(1, 1)));
     EXPECT_EQ(bits(held.block(0, 2).at(1, 0)), bits(source.block(0, 2).at(1, 0)));
     held.reserve(3);
-    EXPECT_EQ(failure([&] { held.take(source); }, ErrorKind::Internal),
-              "internal error: contribution stack: held part is past the capacity");
+    EXPECT_FALSE(held.take(source));
+    EXPECT_EQ(held.top(), Offset{0});
 }

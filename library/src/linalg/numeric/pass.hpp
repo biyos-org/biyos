@@ -93,7 +93,7 @@ class Pass
     Frame frame_of(Index node) const noexcept;
     Room need_of(const Frame &frame) const noexcept;
     Room held_need() const noexcept;
-    bool hold(const Room &room);
+    bool hold();
     Offset incoming(Index node) const noexcept;
     void gather(Index node, std::span<Index> variables) const;
     void assemble(Index node,

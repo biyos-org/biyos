@@ -66,7 +66,7 @@ Outcome Pass::run(const Room &room)
         }
     }
     join(task, last);
-    if (!hold(room))
+    if (!hold())
     {
         return outcome(false, held_need(), end - 1, tally);
     }
@@ -138,14 +138,9 @@ Room Pass::held_need() const noexcept
             .front = 0};
 }
 
-bool Pass::hold(const Room &room)
+bool Pass::hold()
 {
-    if (stack_.top() > room.held)
-    {
-        return false;
-    }
-    tools_.held[to_size(shelf_)].take(stack_);
-    return true;
+    return tools_.held[to_size(shelf_)].take(stack_);
 }
 
 Offset Pass::incoming(Index node) const noexcept
