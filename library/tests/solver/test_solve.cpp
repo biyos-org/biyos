@@ -380,6 +380,30 @@ TEST_P(SolveTest, Unreachable)
     EXPECT_NEAR(result.point.x[0], 1.0, kNear);
 }
 
+TEST_P(SolveTest, HalfPlane)
+{
+    const Result infeasible = solve(biyos::test::half_plane(-1.0));
+    EXPECT_EQ(infeasible.termination, TerminationStatus::LocallyInfeasible);
+    EXPECT_EQ(infeasible.claim, Claim::Local);
+    EXPECT_EQ(infeasible.primal, ResultStatus::Infeasible);
+    expect_near(infeasible.point.x, {0.0, 0.0}, "x");
+    const Result feasible = solve(biyos::test::half_plane(1.0));
+    EXPECT_EQ(feasible.termination, TerminationStatus::LocallySolved);
+    EXPECT_NEAR(feasible.point.x[0], 0.0, kNear);
+}
+
+TEST_P(SolveTest, Costly)
+{
+    for (const int preset : {BIYOS_STOP_AUTO, BIYOS_STOP_GAP})
+    {
+        SCOPED_TRACE(preset);
+        env.options().set_int(Option::Stopping, preset);
+        const Result result = solve(biyos::test::costly());
+        expect_solved(result);
+        expect_near(result.point.x, {1.0, 0.0}, "x");
+    }
+}
+
 TEST_P(SolveTest, Flat)
 {
     if (GetParam().kkt == "normal")

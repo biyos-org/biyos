@@ -147,6 +147,36 @@ Model infeasible()
     return model;
 }
 
+Model half_plane(Real upper)
+{
+    Model model;
+    model.add_variables(std::array{continuous(0.0, kInfinity), continuous(0.0, kInfinity)});
+    model.add_functions(std::array{0.0, 0.0},
+                        std::array<Offset, 3>{0, 1, 3},
+                        {{.variable = 0, .coefficient = 1.0},
+                         {.variable = 0, .coefficient = 2.0},
+                         {.variable = 1, .coefficient = 1.0}});
+    model.add_constraints(
+        std::array{Constraint{.function = 1, .lower = -kInfinity, .upper = upper}});
+    add_objective(model, 0, ObjectiveSense::Minimize);
+    return model;
+}
+
+Model costly()
+{
+    Model model;
+    model.add_variables(std::array{continuous(0.0, kInfinity), continuous(0.0, kInfinity)});
+    model.add_functions(std::array{0.0, 0.0},
+                        std::array<Offset, 3>{0, 2, 4},
+                        {{.variable = 0, .coefficient = 1e4},
+                         {.variable = 1, .coefficient = 2e4},
+                         {.variable = 0, .coefficient = 1.0},
+                         {.variable = 1, .coefficient = 1.0}});
+    model.add_constraints(std::array{Constraint{.function = 1, .lower = 1.0, .upper = kInfinity}});
+    add_objective(model, 0, ObjectiveSense::Minimize);
+    return model;
+}
+
 Model spread(Index count)
 {
     Model model;

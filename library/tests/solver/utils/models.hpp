@@ -16,6 +16,8 @@ Model quadratic(ObjectiveSense sense);
 Model exponential();
 Model upper_bound();
 Model infeasible();
+Model half_plane(Real upper);
+Model costly();
 Model spread(Index count);
 Model tied(Real upper);
 Model far_row(Real upper);

@@ -196,7 +196,7 @@ Real per_pair(const Record &record, const Tolerances &tolerances) noexcept
     return gap.threshold / static_cast<Real>((std::max)(Index{1}, record.pairs));
 }
 
-Real barrier_of(Real threshold,
+Real barrier_of(Real kkt_threshold,
                 const Record &record,
                 const Tolerances &tolerances,
                 Stopping preset) noexcept
@@ -205,11 +205,12 @@ Real barrier_of(Real threshold,
     {
     case Stopping::Auto:
     case Stopping::Kkt:
-        return threshold;
+        return kkt_threshold;
     case Stopping::Gap:
-        return (std::min)(threshold, per_pair(record, tolerances));
+        return (std::min)(gap_complementarity_of(record, tolerances).threshold,
+                          per_pair(record, tolerances));
     }
-    return threshold;
+    return kkt_threshold;
 }
 
 Check judged(Real value, Real scale, Real threshold, Band band) noexcept
