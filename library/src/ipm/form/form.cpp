@@ -168,7 +168,8 @@ Form::Form(Problem &problem, const Lookup &lookup)
       work_{.x = std::vector<Real>(original_.variables.own.size()),
             .gradient = std::vector<Real>(original_.variables.own.size()),
             .jacobian = std::vector<Real>(to_size(problem.jacobian_pattern().entries())),
-            .hessian = std::vector<Real>(to_size(problem.hessian_pattern().entries()))}
+            .hessian =
+                std::vector<Real>(hessian_ ? to_size(problem.hessian_pattern().entries()) : 0)}
 {
 }
 
@@ -206,7 +207,7 @@ const linalg::Columns &Form::jacobian_pattern() const noexcept
 
 const linalg::Pattern &Form::hessian_pattern() const noexcept
 {
-    return hessian_.pattern;
+    return hessian_ ? hessian_->pattern : problem_.hessian_pattern();
 }
 
 Values Form::values() const
@@ -296,8 +297,13 @@ void Form::hessian_at(std::span<const Real> x,
                       std::span<Real> values)
 {
     expand(x, work_.x);
+    if (!hessian_)
+    {
+        problem_.hessian(work_.x, weight, weights, values);
+        return;
+    }
     problem_.hessian(work_.x, weight, weights, work_.hessian);
-    gather<Offset>(hessian_.positions, work_.hessian, values);
+    gather<Offset>(hessian_->positions, work_.hessian, values);
 }
 
 }

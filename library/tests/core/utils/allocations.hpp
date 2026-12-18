@@ -9,5 +9,7 @@ std::size_t allocations() noexcept;
 std::size_t allocated_bytes() noexcept;
 void fail_after(std::size_t successes) noexcept;
 void stop_failing() noexcept;
+void watch(std::size_t floor) noexcept;
+std::size_t held() noexcept;
 
 }

@@ -134,28 +134,38 @@ Mapped<linalg::Columns> jacobian_of(const biyos::Pattern &pattern,
             .positions = std::move(positions)};
 }
 
-Mapped<linalg::Pattern> hessian_of(const Lower &lower, Index variables)
+Padded hessian_of(const Lower &lower, Index variables)
 {
     std::vector<Offset> starts{0};
     std::vector<Index> rows;
-    std::vector<Offset> positions(lower.rows.size());
+    std::vector<Offset> added;
     for (Index j = 0; j < variables; ++j)
     {
-        const Offset begin = lower.starts[to_size(j)];
-        const Offset end = lower.starts[to_size(j) + 1];
-        if (begin == end || lower.rows[to_size(begin)] != j)
+        const std::span<const Index> column =
+            slice(std::span(lower.rows), lower.starts, to_size(j));
+        if (column.empty() || column.front() != j)
         {
+            added.push_back(to_offset(rows.size()));
             rows.push_back(j);
         }
-        for (Offset p = begin; p < end; ++p)
-        {
-            positions[to_size(p)] = to_offset(rows.size());
-            rows.push_back(lower.rows[to_size(p)]);
-        }
+        rows.insert(rows.end(), column.begin(), column.end());
         starts.push_back(to_offset(rows.size()));
     }
     return {.pattern = linalg::Pattern(variables, std::move(starts), std::move(rows)),
-            .positions = std::move(positions)};
+            .added = std::move(added)};
+}
+
+void spread(std::span<Real> values, std::span<const Offset> added) noexcept
+{
+    std::size_t end = values.size();
+    for (std::size_t k = added.size(); k-- > 0;)
+    {
+        const auto slot = to_size(added[k]);
+        std::ranges::copy_backward(values.subspan(slot - k, end - slot - 1),
+                                   values.first(end).end());
+        values[slot] = 0.0;
+        end = slot;
+    }
 }
 
 bool fresh(const Cache &cache, std::span<const Real> x) noexcept
@@ -212,7 +222,7 @@ Problem::Problem(const Model &model, Evaluation &evaluation, const Lookup &looku
       values_(cache_of(to_size(model.n_variables()), to_size(model.n_functions()))),
       derivatives_(
           cache_of(to_size(model.n_variables()), evaluation.jacobian_pattern().variables.size())),
-      weights_(to_size(model.n_functions())), second_(evaluation.hessian_pattern().rows.size())
+      weights_(to_size(model.n_functions()))
 {
 }
 
@@ -317,17 +327,14 @@ void Problem::hessian(std::span<const Real> x,
     {
         weights_[to_size(functions_[i])] += weights[i];
     }
-    evaluation_.hessian(lookup_, {.x = x, .w = weights_, .v = {}}, second_);
-    std::ranges::fill(values, 0.0);
-    for (std::size_t e = 0; e < second_.size(); ++e)
-    {
-        values[to_size(hessian_.positions[e])] += second_[e];
-    }
+    const std::span<Real> evaluated = values.first(values.size() - hessian_.added.size());
+    evaluation_.hessian(lookup_, {.x = x, .w = weights_, .v = {}}, evaluated);
+    spread(values, hessian_.added);
 }
 
 bool Problem::linear() const
 {
-    return hessian_.positions.empty();
+    return evaluation_.hessian_pattern().rows.empty();
 }
 
 void Problem::refresh(std::span<const Real> x, evaluation::Outputs outputs)

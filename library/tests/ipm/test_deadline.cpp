@@ -8,6 +8,7 @@
 #include "core/timing/clock.hpp"
 #include "core/timing/deadline.hpp"
 #include "core/timing/timer.hpp"
+#include "edges.hpp"
 #include "ipm/engine.hpp"
 #include "ipm/form/form.hpp"
 #include "problems.hpp"
@@ -19,7 +20,6 @@
 #include <chrono>
 #include <cstddef>
 #include <memory>
-#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -42,28 +42,13 @@ using biyos::Timing;
 using biyos::TimingTree;
 using biyos::ipm::Form;
 using biyos::ipm::Outcome;
+using biyos::test::at_edge;
 using biyos::test::concave;
 using biyos::test::equality;
 using biyos::test::Quadratic;
 using std::chrono::seconds;
 
 using Reals = std::vector<biyos::Real>;
-
-bool ends(const Event &event, std::string_view module, std::string_view name)
-{
-    if (event.module != module || event.text != name)
-    {
-        return false;
-    }
-    for (const biyos::Field &entry : event.fields)
-    {
-        if (entry.name == "edge")
-        {
-            return entry.value == "end";
-        }
-    }
-    return false;
-}
 
 class DeadlineTest : public testing::Test
 {
@@ -98,7 +83,7 @@ class DeadlineTest : public testing::Test
 
     void spanned(const Event &event)
     {
-        if (ends(event, "ipm", "prepare"))
+        if (at_edge(event, "ipm", "prepare", "end"))
         {
             ++prepares;
             if (late_prepare)
@@ -106,7 +91,7 @@ class DeadlineTest : public testing::Test
                 expire();
             }
         }
-        if (ends(event, "linalg", "factor"))
+        if (at_edge(event, "linalg", "factor", "end"))
         {
             ++factors;
         }

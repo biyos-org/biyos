@@ -19,11 +19,14 @@
 #include "ipm/form/residuals.hpp"
 #include "ipm/globalize/filter.hpp"
 #include "ipm/kkt/augmented.hpp"
+#include "ipm/newton/entries.hpp"
 #include "ipm/step/boundary.hpp"
 #include "ipm/utils/probe.hpp"
 #include "ipm/utils/trial.hpp"
 #include "linalg/factor/factor.hpp"
 #include "linalg/refine/refine.hpp"
+#include "linalg/sparse/columns.hpp"
+#include "linalg/sparse/pattern.hpp"
 #include "quadratic.hpp"
 #include "solver/bricks.hpp"
 #include "tally.hpp"
@@ -45,6 +48,7 @@ using biyos::Env;
 using biyos::Index;
 using biyos::kInfinity;
 using biyos::Lookup;
+using biyos::Offset;
 using biyos::Option;
 using biyos::Options;
 using biyos::Real;
@@ -72,7 +76,14 @@ using biyos::ipm::roles_of;
 using biyos::ipm::Subproblem;
 using biyos::ipm::Values;
 using biyos::ipm::Violation;
+using biyos::ipm::newton::diagonal_entries;
+using biyos::ipm::newton::Entries;
+using biyos::ipm::newton::hessian_entries;
+using biyos::ipm::newton::jacobian_entries;
+using biyos::ipm::newton::member_entries;
+using biyos::linalg::Columns;
 using biyos::linalg::LinearSolver;
+using biyos::linalg::Pattern;
 using biyos::linalg::Refining;
 using biyos::stopping::slots_of;
 using biyos::test::allocations;
@@ -187,6 +198,27 @@ TEST(AllocationTest, Ipm)
     pass.run(timing);
     pass.run(timing);
     EXPECT_EQ(allocations(), first);
+}
+
+TEST(AllocationTest, Entries)
+{
+    const Pattern hessian(3, std::vector<Offset>{0, 3, 5, 6}, std::vector<Index>{0, 1, 2, 1, 2, 2});
+    const std::size_t before = allocations();
+    const Entries entries = hessian_entries(hessian);
+    EXPECT_EQ(allocations() - before, 1);
+    EXPECT_EQ(entries.size(), 6);
+}
+
+TEST(AllocationTest, Blocks)
+{
+    const Columns jacobian(3, std::vector<Offset>{0, 3, 5}, std::vector<Index>{0, 1, 2, 0, 2});
+    const std::vector<Index> members{0, 1, 2, 3, 4};
+    const std::size_t before = allocations();
+    const Entries jacobian_part = jacobian_entries(jacobian, 2);
+    const Entries member_part = member_entries(members, 2, 2);
+    const Entries diagonal_part = diagonal_entries(5);
+    EXPECT_EQ(allocations() - before, 3);
+    EXPECT_EQ(jacobian_part.size() + member_part.size() + diagonal_part.size(), 15);
 }
 
 TEST(AllocationTest, Record)

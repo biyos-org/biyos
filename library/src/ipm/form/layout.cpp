@@ -7,6 +7,7 @@
 #include "linalg/sparse/pattern.hpp"
 
 #include <cstddef>
+#include <optional>
 #include <span>
 #include <utility>
 #include <vector>
@@ -59,8 +60,13 @@ Reduced<linalg::Columns> reduce_jacobian(const linalg::Columns &jacobian, const 
             .positions = std::move(positions)};
 }
 
-Reduced<linalg::Pattern> reduce_hessian(const linalg::Pattern &hessian, const Subset &variables)
+std::optional<Reduced<linalg::Pattern>> reduce_hessian(const linalg::Pattern &hessian,
+                                                       const Subset &variables)
 {
+    if (variables.members.size() == variables.slots.size())
+    {
+        return std::nullopt;
+    }
     std::vector<Offset> starts{0};
     std::vector<Index> rows;
     std::vector<Offset> positions;
@@ -78,9 +84,9 @@ Reduced<linalg::Pattern> reduce_hessian(const linalg::Pattern &hessian, const Su
         }
         starts.push_back(to_offset(rows.size()));
     }
-    const Index size = to_index(variables.members.size());
-    return {.pattern = linalg::Pattern(size, std::move(starts), std::move(rows)),
-            .positions = std::move(positions)};
+    linalg::Pattern pattern(to_index(variables.members.size()), std::move(starts), std::move(rows));
+    return Reduced<linalg::Pattern>{.pattern = std::move(pattern),
+                                    .positions = std::move(positions)};
 }
 
 void expand(const Subset &subset,

@@ -193,6 +193,25 @@ Model spread(Index count)
     return model;
 }
 
+Model dense(Index count)
+{
+    Model model;
+    model.add_variables(std::vector<Variable>(to_size(count), continuous(-1.0, 1.0)));
+    model.add_functions(std::array{0.0}, std::array<Offset, 2>{0, 0}, {});
+    std::vector<Offset> variables;
+    for (Index variable = 0; variable < count; ++variable)
+    {
+        variables.push_back(model.add_variable_node(variable));
+    }
+    std::vector<Real> values(variables.size() + 1, 1.0);
+    values[0] = -1.0;
+    const std::array sum{model.add_node(BIYOS_OP_SUM, variables, values)};
+    const std::array square{model.add_node(BIYOS_OP_CPOW, sum, std::array{2.0})};
+    model.attach_expressions(std::array<Index, 1>{0}, square);
+    add_objective(model, 0, ObjectiveSense::Minimize);
+    return model;
+}
+
 Model tied(Real upper)
 {
     Model model;

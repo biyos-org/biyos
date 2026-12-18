@@ -127,7 +127,7 @@ class Form
     Relaxed relaxed_;
     Finite finite_;
     Reduced<linalg::Columns> jacobian_;
-    Reduced<linalg::Pattern> hessian_;
+    std::optional<Reduced<linalg::Pattern>> hessian_;
     Workspace work_;
 };
 
