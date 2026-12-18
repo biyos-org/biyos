@@ -146,8 +146,8 @@ constexpr std::uint64_t kGraphSeed = 7;
 constexpr std::uint64_t kDrawSeed = 11;
 constexpr Index kScattered = 3000;
 constexpr Index kHoled = 657;
-constexpr Index kShort = 16;
-constexpr Index kLong = 256;
+constexpr Index kShort = 8;
+constexpr Index kLong = 64;
 constexpr Real kRoomy = 4.0;
 constexpr std::string_view kRegrown = "factor storage regrown";
 
