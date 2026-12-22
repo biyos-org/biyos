@@ -32,6 +32,7 @@ using biyos::ipm::Form;
 using biyos::test::Bound;
 using biyos::test::Pair;
 using biyos::test::Quadratic;
+using biyos::test::Row;
 
 using Reals = std::vector<Real>;
 
@@ -41,6 +42,14 @@ Quadratic boxed(Real lower, Real upper)
 {
     const std::vector<Bound> variables{{.lower = lower, .upper = upper}};
     return {{.linear = {0.0}, .quadratic = {}}, variables, {}};
+}
+
+Quadratic capped()
+{
+    const std::vector<Bound> variables{{.lower = 0.0, .upper = 1.0}};
+    const std::vector<Row> rows{{.function = {.linear = {1.0}, .quadratic = {}},
+                                 .bound = {.lower = -kInfinity, .upper = 1.0}}};
+    return {{.linear = {0.0}, .quadratic = {}}, variables, rows};
 }
 
 class BlocksTest : public testing::Test
@@ -66,6 +75,18 @@ TEST_F(BlocksTest, Orthant)
     EXPECT_EQ(blocks.degree(), 2);
     EXPECT_EQ(blocks.complementarity(u, w), 1.5);
     EXPECT_EQ(blocks.average(u, w), 0.75);
+}
+
+TEST_F(BlocksTest, Transposed)
+{
+    Quadratic problem = capped();
+    const Form form = built(problem);
+    const Blocks blocks(form);
+    Reals x{9.0};
+    Reals s{9.0};
+    blocks.multiply_transposed(Reals{2.0, 0.25, 0.5}, x, s);
+    EXPECT_EQ(x, Reals{1.75});
+    EXPECT_EQ(s, Reals{-0.5});
 }
 
 TEST_F(BlocksTest, Sums)
