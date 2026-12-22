@@ -16,12 +16,33 @@ function check_variables(opt::Optimizer, f::Quadratic)
     return nothing
 end
 
-function load(opt::Optimizer, fun::LibBiyos.BIYOS_index, f::Scalar)
+"""
+    merged(opt, f)
+
+`f` with the terms of a same variable or product summed, refused if biyos would
+refuse it. Called before the first write, so a refused function changes nothing.
+"""
+function merged(opt::Optimizer, f::Scalar)
+    check_variables(opt, f)
     g = MOI.Utilities.canonical(f)
-    checked(opt, LibBiyos.BIYOS_setcstsp, opt.mdl, 1, Ref(fun), Ref(g.constant))
-    load_linear(opt, fun, linear_terms_of(g))
-    if g isa Quadratic
-        load_quadratic(opt, fun, g.quadratic_terms)
+    check_finite(g.constant)
+    foreach(term -> check_finite(term.coefficient), linear_terms_of(g))
+    foreach(term -> check_finite(term.coefficient), quadratic_terms_of(g))
+    return g
+end
+
+function check_finite(value)
+    if !isfinite(value)
+        throw(ArgumentError("biyos takes finite coefficients, not $value"))
+    end
+    return nothing
+end
+
+function load(opt::Optimizer, fun::LibBiyos.BIYOS_index, f::Scalar)
+    checked(opt, LibBiyos.BIYOS_setcstsp, opt.mdl, 1, Ref(fun), Ref(f.constant))
+    load_linear(opt, fun, linear_terms_of(f))
+    if f isa Quadratic
+        load_quadratic(opt, fun, f.quadratic_terms)
     end
     return nothing
 end
@@ -30,10 +51,14 @@ linear_terms_of(f::Affine) = f.terms
 
 linear_terms_of(f::Quadratic) = f.affine_terms
 
+quadratic_terms_of(::Affine) = ()
+
+quadratic_terms_of(f::Quadratic) = f.quadratic_terms
+
 function load_linear(opt::Optimizer, fun, terms)
     nnz = length(terms)
     funs = fill(fun, nnz)
-    vars = [column(term.variable) for term in terms]
+    vars = [column(opt, term.variable) for term in terms]
     coefs = [term.coefficient for term in terms]
     checked(opt, LibBiyos.BIYOS_addlinterm, opt.mdl, nnz, funs, vars, coefs)
     return nothing
@@ -49,8 +74,8 @@ product as written.
 function load_quadratic(opt::Optimizer, fun, terms)
     nnz = length(terms)
     funs = fill(fun, nnz)
-    first = [column(term.variable_1) for term in terms]
-    second = [column(term.variable_2) for term in terms]
+    first = [column(opt, term.variable_1) for term in terms]
+    second = [column(opt, term.variable_2) for term in terms]
     coefs = [product_coefficient(term) for term in terms]
     checked(
         opt,
@@ -96,6 +121,11 @@ function read_constant(opt::Optimizer, fun)
 end
 
 function read_linear(opt::Optimizer, fun)
+    vars, coefs = linear_entries(opt, fun)
+    return MOI.ScalarAffineTerm.(coefs, variable.(Ref(opt), vars))
+end
+
+function linear_entries(opt::Optimizer, fun)
     nnz = Ref{LibBiyos.BIYOS_offset}()
     funs = Ref(fun)
     checked(opt, LibBiyos.BIYOS_getnrlintermsp, opt.mdl, 1, funs, nnz)
@@ -104,10 +134,15 @@ function read_linear(opt::Optimizer, fun)
     none = C_NULL
     reader = LibBiyos.BIYOS_getrlintermsp
     checked(opt, reader, opt.mdl, 1, funs, nnz[], none, vars, coefs)
-    return MOI.ScalarAffineTerm.(coefs, variable.(vars))
+    return vars, coefs
 end
 
 function read_quadratic(opt::Optimizer, fun)
+    first, second, coefs = quadratic_entries(opt, fun)
+    return quadratic_term.(Ref(opt), first, second, coefs)
+end
+
+function quadratic_entries(opt::Optimizer, fun)
     nnz = Ref{LibBiyos.BIYOS_offset}()
     funs = Ref(fun)
     checked(opt, LibBiyos.BIYOS_getnquadtermsp, opt.mdl, 1, funs, nnz)
@@ -117,12 +152,72 @@ function read_quadratic(opt::Optimizer, fun)
     none = C_NULL
     reader = LibBiyos.BIYOS_getquadtermsp
     checked(opt, reader, opt.mdl, 1, funs, nnz[], none, first, second, coefs)
-    return quadratic_term.(first, second, coefs)
+    return first, second, coefs
 end
 
-function quadratic_term(var1, var2, coef)
+function quadratic_term(opt::Optimizer, var1, var2, coef)
     coefficient = term_coefficient(var1, var2, coef)
-    return MOI.ScalarQuadraticTerm(coefficient, variable(var1), variable(var2))
+    first = variable(opt, var1)
+    second = variable(opt, var2)
+    return MOI.ScalarQuadraticTerm(coefficient, first, second)
 end
 
-variable(column::LibBiyos.BIYOS_index) = MOI.VariableIndex(column + 1)
+"""
+    set_linear(opt, fun, change)
+
+Make the coefficient of `change.variable` in `fun` the one asked. biyos only
+adds to a held coefficient, so the held one goes first: `h + -h` is exactly 0
+and `0 + c` exactly `c`.
+"""
+function set_linear(opt::Optimizer, fun, change::MOI.ScalarCoefficientChange)
+    MOI.throw_if_not_valid(opt, change.variable)
+    check_finite(change.new_coefficient)
+    var = column(opt, change.variable)
+    vars, coefs = linear_entries(opt, fun)
+    held = findfirst(==(var), vars)
+    adder = LibBiyos.BIYOS_addlinterm
+    if held !== nothing
+        checked(opt, adder, opt.mdl, 1, Ref(fun), Ref(var), Ref(-coefs[held]))
+    end
+    asked = Ref(Float64(change.new_coefficient))
+    checked(opt, adder, opt.mdl, 1, Ref(fun), Ref(var), asked)
+    return nothing
+end
+
+"""
+    set_quadratic(opt, fun, change)
+
+Make the coefficient of a product in `fun` the one asked, as `set_linear` does,
+on the pair biyos holds with the lower variable first.
+"""
+function set_quadratic(
+    opt::Optimizer,
+    fun,
+    change::MOI.ScalarQuadraticCoefficientChange,
+)
+    MOI.throw_if_not_valid(opt, change.variable_1)
+    MOI.throw_if_not_valid(opt, change.variable_2)
+    check_finite(change.new_coefficient)
+    var1 = column(opt, change.variable_1)
+    var2 = column(opt, change.variable_2)
+    pair = minmax(var1, var2)
+    first, second, coefs = quadratic_entries(opt, fun)
+    held = findfirst(k -> (first[k], second[k]) == pair, eachindex(coefs))
+    if held !== nothing
+        add_product(opt, fun, pair, -coefs[held])
+    end
+    term = MOI.ScalarQuadraticTerm(
+        change.new_coefficient,
+        change.variable_1,
+        change.variable_2,
+    )
+    add_product(opt, fun, pair, product_coefficient(term))
+    return nothing
+end
+
+function add_product(opt::Optimizer, fun, pair, coef)
+    var1, var2 = pair
+    adder = LibBiyos.BIYOS_addquadterm
+    checked(opt, adder, opt.mdl, 1, Ref(fun), Ref(var1), Ref(var2), Ref(coef))
+    return nothing
+end

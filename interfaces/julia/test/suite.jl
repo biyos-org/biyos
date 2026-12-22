@@ -1,12 +1,7 @@
 import MathOptInterface as MOI
 
-const UNSUPPORTED = Any[
-    MOI.delete,
-    MOI.modify,
-    MOI.ConstraintBasisStatus,
-    MOI.VariableBasisStatus,
-    MOI.ObjectiveBound,
-]
+const UNSUPPORTED =
+    Any[MOI.ConstraintBasisStatus, MOI.VariableBasisStatus, MOI.ObjectiveBound]
 
 const WAITING = (
     divergence_test = [

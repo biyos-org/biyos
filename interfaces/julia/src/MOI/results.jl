@@ -9,7 +9,7 @@ function MOI.get(opt::Optimizer, attr::MOI.VariablePrimal, x::MOI.VariableIndex)
     MOI.check_result_index_bounds(opt, attr)
     MOI.throw_if_not_valid(opt, x)
     val = Ref{Float64}()
-    checked(opt, LibBiyos.BIYOS_getresxsp, opt.res, 1, Ref(column(x)), val)
+    checked(opt, LibBiyos.BIYOS_getresxsp, opt.res, 1, Ref(column(opt, x)), val)
     return val[]
 end
 
@@ -28,7 +28,7 @@ function MOI.get(opt::Optimizer, attr::MOI.ConstraintDual, c::Row)
     MOI.throw_if_not_valid(opt, c)
     val = Ref{Float64}()
     reader = LibBiyos.BIYOS_getresconmulsp
-    checked(opt, reader, opt.res, 1, Ref(row(c)), val)
+    checked(opt, reader, opt.res, 1, Ref(row(opt, c)), val)
     return row_dual(val[])
 end
 
@@ -41,7 +41,7 @@ function MOI.get(
     MOI.throw_if_not_valid(opt, c)
     val = Ref{Float64}()
     reader = LibBiyos.BIYOS_getresvarmulsp
-    checked(opt, reader, opt.res, 1, Ref(column(c)), val)
+    checked(opt, reader, opt.res, 1, Ref(column(opt, c)), val)
     return bound_dual(S, val[])
 end
 
@@ -53,6 +53,14 @@ The MOI dual of a constraint from its biyos multiplier. biyos makes
 `∇f = Jᵀy`, of a maximization `∇f = -Jᵀy`, so `y = λ` under either sense.
 """
 row_dual(multiplier) = multiplier
+
+"""
+    row_multiplier(dual)
+
+The biyos multiplier of a constraint from its MOI dual, the inverse of
+[`row_dual`](@ref).
+"""
+row_multiplier(dual) = dual
 
 """
     bound_dual(S, multiplier)

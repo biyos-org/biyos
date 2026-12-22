@@ -39,9 +39,9 @@ function MOI.set(
     ::MOI.ObjectiveFunction{F},
     f::F,
 ) where {F<:Scalar}
-    check_variables(opt, f)
+    g = merged(opt, f)
     clear_objective(opt)
-    load(opt, objective_function(opt), f)
+    load(opt, objective_function(opt), g)
     opt.objective = F
     return nothing
 end
@@ -52,6 +52,40 @@ function MOI.get(
 ) where {F<:MOI.AbstractScalarFunction}
     form = MOI.get(opt, MOI.ObjectiveFunctionType())
     return convert(F, function_of(opt, objective_function(opt), form))
+end
+
+function MOI.modify(
+    opt::Optimizer,
+    ::MOI.ObjectiveFunction{<:Scalar},
+    change::MOI.ScalarCoefficientChange,
+)
+    set_linear(opt, objective_function(opt), change)
+    opt.objective = something(opt.objective, Affine)
+    return nothing
+end
+
+function MOI.modify(
+    opt::Optimizer,
+    ::MOI.ObjectiveFunction{<:Scalar},
+    change::MOI.ScalarConstantChange,
+)
+    fun = Ref(objective_function(opt))
+    cst = Ref(Float64(change.new_constant))
+    checked(opt, LibBiyos.BIYOS_setcstsp, opt.mdl, 1, fun, cst)
+    opt.objective = something(opt.objective, Affine)
+    return nothing
+end
+
+function MOI.modify(
+    opt::Optimizer,
+    ::MOI.ObjectiveFunction{<:Scalar},
+    change::MOI.ScalarQuadraticCoefficientChange,
+)
+    if opt.objective !== Quadratic
+        throw(MOI.ModifyObjectiveNotAllowed(change))
+    end
+    set_quadratic(opt, objective_function(opt), change)
+    return nothing
 end
 
 function clear_objective(opt::Optimizer)

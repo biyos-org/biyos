@@ -219,5 +219,6 @@ end
     end
 
     include("optimizer.jl")
+    include("modification.jl")
     include("suite.jl")
 end
