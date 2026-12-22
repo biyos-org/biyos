@@ -32,7 +32,7 @@ end
 
 const VARIABLES = Family(
     column,
-    opt -> length(opt.lower),
+    opt -> length(opt.variables.indices),
     LibBiyos.BIYOS_setvarnamesp,
     LibBiyos.BIYOS_getvarnamesp,
     LibBiyos.BIYOS_delvarnamesp,
@@ -41,7 +41,7 @@ const VARIABLES = Family(
 
 const ROWS = Family(
     row,
-    opt -> length(opt.rows),
+    opt -> length(opt.constraints.indices),
     LibBiyos.BIYOS_setconnamesp,
     LibBiyos.BIYOS_getconnamesp,
     LibBiyos.BIYOS_delconnamesp,
@@ -92,12 +92,16 @@ end
 
 function MOI.get(opt::Optimizer, ::Type{MOI.VariableIndex}, name::String)
     found = find(opt, VARIABLES, name)
-    return found === nothing ? nothing : variable(found)
+    return found === nothing ? nothing : variable(opt, found)
 end
 
 function MOI.get(opt::Optimizer, ::Type{MOI.ConstraintIndex}, name::String)
     found = find(opt, ROWS, name)
-    return found === nothing ? nothing : Row{opt.rows[found+1]...}(found + 1)
+    if found === nothing
+        return nothing
+    end
+    i = index_at(opt.constraints, found)
+    return Row{opt.rows[i]...}(i)
 end
 
 function MOI.get(
@@ -106,22 +110,23 @@ function MOI.get(
     name::String,
 ) where {F<:Scalar,S<:Bound}
     found = find(opt, ROWS, name)
-    if found === nothing || opt.rows[found+1] != (F, S)
+    if found === nothing
         return nothing
     end
-    return Row{F,S}(found + 1)
+    i = index_at(opt.constraints, found)
+    return opt.rows[i] == (F, S) ? Row{F,S}(i) : nothing
 end
 
 function name_of(opt::Optimizer, family::Family, index)
     MOI.throw_if_not_valid(opt, index)
     name = Ref{Cstring}()
-    checked(opt, family.getter, opt.mdl, 1, Ref(family.index(index)), name)
+    checked(opt, family.getter, opt.mdl, 1, Ref(family.index(opt, index)), name)
     return unsafe_string(name[])
 end
 
 function set_name(opt::Optimizer, family::Family, index, name::String)
     MOI.throw_if_not_valid(opt, index)
-    item = Ref(family.index(index))
+    item = Ref(family.index(opt, index))
     if isempty(name)
         checked(opt, family.remover, opt.mdl, 1, item)
         return nothing
@@ -185,7 +190,7 @@ function MOI.get(
 ) where {F<:Scalar,S<:Bound}
     held = MOI.AbstractConstraintAttribute[]
     rows = MOI.get(opt, MOI.ListOfConstraintIndices{F,S}())
-    if has_names(opt, ROWS, row.(rows))
+    if has_names(opt, ROWS, row.(Ref(opt), rows))
         push!(held, MOI.ConstraintName())
     end
     return held

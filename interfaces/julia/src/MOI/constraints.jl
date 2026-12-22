@@ -21,29 +21,33 @@ function MOI.add_constraint(
     adder = LibBiyos.BIYOS_addcon
     checked(opt, adder, opt.mdl, 1, fun, Ref(lb), Ref(ub), C_NULL)
     push!(opt.rows, (F, S))
-    return Row{F,S}(length(opt.rows))
+    return Row{F,S}(only(add!(opt.constraints, 1)))
 end
 
 function MOI.is_valid(opt::Optimizer, c::Row{F,S}) where {F<:Scalar,S<:Bound}
-    return 1 <= c.value <= length(opt.rows) && opt.rows[c.value] == (F, S)
+    return holds(opt.constraints, c.value) && opt.rows[c.value] == (F, S)
 end
 
 function MOI.get(
     opt::Optimizer,
     ::MOI.NumberOfConstraints{F,S},
 ) where {F<:Scalar,S<:Bound}
-    return count(==((F, S)), opt.rows)
+    return length(rows_of(opt, F, S))
 end
 
 function MOI.get(
     opt::Optimizer,
     ::MOI.ListOfConstraintIndices{F,S},
 ) where {F<:Scalar,S<:Bound}
-    return Row{F,S}.(findall(==((F, S)), opt.rows))
+    return Row{F,S}.(rows_of(opt, F, S))
+end
+
+function rows_of(opt::Optimizer, F, S)
+    return filter(i -> opt.rows[i] == (F, S), opt.constraints.indices)
 end
 
 function MOI.get(opt::Optimizer, ::MOI.ListOfConstraintTypesPresent)
-    present = Set{Tuple{Type,Type}}(opt.rows)
+    present = Set{Tuple{Type,Type}}(opt.rows[opt.constraints.indices])
     for S in unique(opt.lower)
         if S !== nothing
             push!(present, (MOI.VariableIndex, S))
@@ -82,6 +86,6 @@ function read_row(opt::Optimizer, c::Row)
     lb = Ref{Float64}()
     ub = Ref{Float64}()
     getter = LibBiyos.BIYOS_getconsp
-    checked(opt, getter, opt.mdl, 1, Ref(row(c)), fun, lb, ub)
+    checked(opt, getter, opt.mdl, 1, Ref(row(opt, c)), fun, lb, ub)
     return fun[], lb[], ub[]
 end

@@ -33,7 +33,7 @@ linear_terms_of(f::Quadratic) = f.affine_terms
 function load_linear(opt::Optimizer, fun, terms)
     nnz = length(terms)
     funs = fill(fun, nnz)
-    vars = [column(term.variable) for term in terms]
+    vars = [column(opt, term.variable) for term in terms]
     coefs = [term.coefficient for term in terms]
     checked(opt, LibBiyos.BIYOS_addlinterm, opt.mdl, nnz, funs, vars, coefs)
     return nothing
@@ -49,8 +49,8 @@ product as written.
 function load_quadratic(opt::Optimizer, fun, terms)
     nnz = length(terms)
     funs = fill(fun, nnz)
-    first = [column(term.variable_1) for term in terms]
-    second = [column(term.variable_2) for term in terms]
+    first = [column(opt, term.variable_1) for term in terms]
+    second = [column(opt, term.variable_2) for term in terms]
     coefs = [product_coefficient(term) for term in terms]
     checked(
         opt,
@@ -104,7 +104,7 @@ function read_linear(opt::Optimizer, fun)
     none = C_NULL
     reader = LibBiyos.BIYOS_getrlintermsp
     checked(opt, reader, opt.mdl, 1, funs, nnz[], none, vars, coefs)
-    return MOI.ScalarAffineTerm.(coefs, variable.(vars))
+    return MOI.ScalarAffineTerm.(coefs, variable.(Ref(opt), vars))
 end
 
 function read_quadratic(opt::Optimizer, fun)
@@ -117,12 +117,12 @@ function read_quadratic(opt::Optimizer, fun)
     none = C_NULL
     reader = LibBiyos.BIYOS_getquadtermsp
     checked(opt, reader, opt.mdl, 1, funs, nnz[], none, first, second, coefs)
-    return quadratic_term.(first, second, coefs)
+    return quadratic_term.(Ref(opt), first, second, coefs)
 end
 
-function quadratic_term(var1, var2, coef)
+function quadratic_term(opt::Optimizer, var1, var2, coef)
     coefficient = term_coefficient(var1, var2, coef)
-    return MOI.ScalarQuadraticTerm(coefficient, variable(var1), variable(var2))
+    first = variable(opt, var1)
+    second = variable(opt, var2)
+    return MOI.ScalarQuadraticTerm(coefficient, first, second)
 end
-
-variable(column::LibBiyos.BIYOS_index) = MOI.VariableIndex(column + 1)

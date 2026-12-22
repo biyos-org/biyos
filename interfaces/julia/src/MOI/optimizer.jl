@@ -10,6 +10,35 @@ const Quadratic = MOI.ScalarQuadraticFunction{Float64}
 const Scalar = Union{Affine,Quadratic}
 
 """
+    Numbering()
+
+The biyos position of each MOI index of one family. MOI indices never change
+and biyos renumbers on deletion: `positions[i]` is the position of index `i`,
+-1 once deleted, and `indices[p + 1]` the index at position `p`.
+"""
+struct Numbering
+    positions::Vector{Int}
+    indices::Vector{Int}
+end
+
+Numbering() = Numbering(Int[], Int[])
+
+function add!(numbering::Numbering, n)
+    first = length(numbering.positions) + 1
+    added = first:(first+n-1)
+    held = length(numbering.indices)
+    append!(numbering.positions, held:(held+n-1))
+    append!(numbering.indices, added)
+    return added
+end
+
+function holds(numbering::Numbering, i)
+    return 1 <= i <= length(numbering.positions) && numbering.positions[i] >= 0
+end
+
+index_at(numbering::Numbering, position) = numbering.indices[position+1]
+
+"""
     Optimizer()
 
 A MathOptInterface optimizer that solves with biyos, as in
@@ -25,6 +54,8 @@ mutable struct Optimizer <: MOI.AbstractOptimizer
     lower::Vector{Union{Nothing,Type{<:Bound}}}
     upper::Vector{Union{Nothing,Type{<:Bound}}}
     rows::Vector{Tuple{Type,Type}}
+    variables::Numbering
+    constraints::Numbering
 
     function Optimizer()
         env = Ref{Ptr{LibBiyos.BIYOS_env}}(C_NULL)
@@ -72,12 +103,14 @@ function MOI.empty!(opt::Optimizer)
     opt.lower = []
     opt.upper = []
     opt.rows = []
+    opt.variables = Numbering()
+    opt.constraints = Numbering()
     return nothing
 end
 
 function MOI.is_empty(opt::Optimizer)
-    return isempty(opt.lower) &&
-           isempty(opt.rows) &&
+    return isempty(opt.variables.indices) &&
+           isempty(opt.constraints.indices) &&
            opt.sense === nothing &&
            opt.objective === nothing &&
            isempty(MOI.get(opt, MOI.Name()))
@@ -124,9 +157,18 @@ function last_error(env::Ptr{LibBiyos.BIYOS_env})
     return unsafe_string(err[].msg)
 end
 
-column(x::MOI.VariableIndex) = LibBiyos.BIYOS_index(x.value - 1)
+function column(opt::Optimizer, x::MOI.VariableIndex)
+    return LibBiyos.BIYOS_index(opt.variables.positions[x.value])
+end
 
-column(c::MOI.ConstraintIndex{MOI.VariableIndex}) =
-    LibBiyos.BIYOS_index(c.value - 1)
+function column(opt::Optimizer, c::MOI.ConstraintIndex{MOI.VariableIndex})
+    return LibBiyos.BIYOS_index(opt.variables.positions[c.value])
+end
 
-row(c::MOI.ConstraintIndex) = LibBiyos.BIYOS_index(c.value - 1)
+function row(opt::Optimizer, c::MOI.ConstraintIndex)
+    return LibBiyos.BIYOS_index(opt.constraints.positions[c.value])
+end
+
+function variable(opt::Optimizer, column::LibBiyos.BIYOS_index)
+    return MOI.VariableIndex(index_at(opt.variables, column))
+end

@@ -3,22 +3,23 @@ const VariableBound{S} = MOI.ConstraintIndex{MOI.VariableIndex,S}
 function MOI.add_variables(opt::Optimizer, n::Int)
     none = C_NULL
     checked(opt, LibBiyos.BIYOS_addvar, opt.mdl, n, none, none, none, none)
-    first = length(opt.lower) + 1
     append!(opt.lower, fill(nothing, n))
     append!(opt.upper, fill(nothing, n))
-    return MOI.VariableIndex.(first:length(opt.lower))
+    return MOI.VariableIndex.(add!(opt.variables, n))
 end
 
 MOI.add_variable(opt::Optimizer) = only(MOI.add_variables(opt, 1))
 
-MOI.get(opt::Optimizer, ::MOI.NumberOfVariables) = length(opt.lower)
+function MOI.get(opt::Optimizer, ::MOI.NumberOfVariables)
+    return length(opt.variables.indices)
+end
 
 function MOI.get(opt::Optimizer, ::MOI.ListOfVariableIndices)
-    return MOI.VariableIndex.(1:length(opt.lower))
+    return MOI.VariableIndex.(opt.variables.indices)
 end
 
 function MOI.is_valid(opt::Optimizer, x::MOI.VariableIndex)
-    return 1 <= x.value <= length(opt.lower)
+    return holds(opt.variables, x.value)
 end
 
 function MOI.supports_constraint(
@@ -40,7 +41,7 @@ function MOI.add_constraint(
     lower = has_lower(S) ? Ref(lb) : C_NULL
     upper = has_upper(S) ? Ref(ub) : C_NULL
     setter = LibBiyos.BIYOS_setvarbndsp
-    checked(opt, setter, opt.mdl, 1, Ref(column(x)), lower, upper)
+    checked(opt, setter, opt.mdl, 1, Ref(column(opt, x)), lower, upper)
     if has_lower(S)
         opt.lower[x.value] = S
     end
@@ -63,7 +64,7 @@ function check_free(opt::Optimizer, x::MOI.VariableIndex, S)
 end
 
 function MOI.is_valid(opt::Optimizer, c::VariableBound{S}) where {S<:Bound}
-    if !(1 <= c.value <= length(opt.lower))
+    if !holds(opt.variables, c.value)
         return false
     end
     if has_lower(S)
@@ -109,7 +110,7 @@ function MOI.get(
     lb = Ref{Float64}()
     ub = Ref{Float64}()
     getter = LibBiyos.BIYOS_getvarbndsp
-    checked(opt, getter, opt.mdl, 1, Ref(column(c)), lb, ub)
+    checked(opt, getter, opt.mdl, 1, Ref(column(opt, c)), lb, ub)
     return set_of(S, lb[], ub[])
 end
 
