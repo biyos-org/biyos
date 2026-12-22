@@ -2,7 +2,7 @@ core:
 linalg: core
 expr: core
 cones: core linalg
-model: core expr
+model: core expr cones
 io: core expr model
 presolve: core linalg model
 simplex: core linalg
