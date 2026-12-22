@@ -330,40 +330,6 @@ S1 1 sosno
 0 1
 )";
 
-constexpr std::string_view kWrittenNlFile = R"(g3 1 1 0
- 2 2 1 0 0
- 0 0 1 0 0 0
- 0 0
- 0 0 0
- 0 0 0 1
- 0 0 0 0 0
- 4 1
- 0 0
- 0 0 0 0 0
-C0
-n0
-C1
-n-1
-O0 0
-n0
-r
-1 4
-5 1 1
-b
-2 0
-3
-k1
-2
-J0 2
-0 1
-1 1
-J1 2
-0 1
-1 1
-G0 1
-1 1
-)";
-
 constexpr std::string_view kWrittenSets = R"(S0 4 sosno
 0 1
 1 1
@@ -599,7 +565,7 @@ TEST(NlTest, LoneWeights)
 
 TEST(NlTest, WrittenPairs)
 {
-    EXPECT_EQ(printed(nonnegative()), kWrittenNlFile);
+    EXPECT_EQ(printed(nonnegative()), kNonnegativeNlFile);
 }
 
 TEST(NlTest, KeptPairs)
