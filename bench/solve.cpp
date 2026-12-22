@@ -48,6 +48,7 @@ constexpr std::array kTerminations{
     Termination{.code = BIYOS_TRM_CPULIM, .outcome = {.name = "cpulim", .code = kStopped}},
     Termination{.code = BIYOS_TRM_EVALLIM, .outcome = {.name = "evallim", .code = kStopped}},
     Termination{.code = BIYOS_TRM_STOP, .outcome = {.name = "stop", .code = kStopped}},
+    Termination{.code = BIYOS_TRM_NODELIM, .outcome = {.name = "nodelim", .code = kStopped}},
     Termination{.code = BIYOS_TRM_INFEAS, .outcome = {.name = "infeas", .code = kStopped}},
     Termination{.code = BIYOS_TRM_LOCINFEAS, .outcome = {.name = "locinfeas", .code = kStopped}},
     Termination{.code = BIYOS_TRM_UNBND, .outcome = {.name = "unbnd", .code = kStopped}},

@@ -3518,6 +3518,7 @@ value BIYOS_TRM_TIMELIM The wall time limit was reached.
 value BIYOS_TRM_CPULIM The CPU time limit was reached.
 value BIYOS_TRM_EVALLIM The limit on function evaluations was reached.
 value BIYOS_TRM_STOP The user asked the solve to stop.
+value BIYOS_TRM_NODELIM The node limit of a tree search was reached.
 value BIYOS_TRM_INFEAS The model was proved infeasible. The dual result status says whether a certificate comes with it.
 value BIYOS_TRM_LOCINFEAS The solve reached a local minimum of the infeasibility that is not zero. Nothing proves the model infeasible.
 value BIYOS_TRM_UNBND The objective is unbounded below on the feasible set.

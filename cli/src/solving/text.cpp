@@ -28,6 +28,7 @@ constexpr std::array kTerminations = {
     Code{.value = BIYOS_TRM_CPULIM, .name = "cpulim"},
     Code{.value = BIYOS_TRM_EVALLIM, .name = "evallim"},
     Code{.value = BIYOS_TRM_STOP, .name = "stop"},
+    Code{.value = BIYOS_TRM_NODELIM, .name = "nodelim"},
     Code{.value = BIYOS_TRM_INFEAS, .name = "infeas"},
     Code{.value = BIYOS_TRM_LOCINFEAS, .name = "locinfeas"},
     Code{.value = BIYOS_TRM_UNBND, .name = "unbnd"},

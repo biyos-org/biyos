@@ -81,6 +81,7 @@ constexpr std::array kCodes{
     Coded{.termination = TerminationStatus::CpuTimeLimit, .code = 402},
     Coded{.termination = TerminationStatus::EvaluationLimit, .code = 403},
     Coded{.termination = TerminationStatus::UserStop, .code = 404},
+    Coded{.termination = TerminationStatus::NodeLimit, .code = 405},
     Coded{.termination = TerminationStatus::SlowProgress, .code = 500},
     Coded{.termination = TerminationStatus::NumericalTrouble, .code = 501},
     Coded{.termination = TerminationStatus::NotSolved, .code = 502},

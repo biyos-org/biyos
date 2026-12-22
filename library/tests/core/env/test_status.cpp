@@ -29,6 +29,7 @@ constexpr std::array kTerminations{
     TerminationStatus::CpuTimeLimit,
     TerminationStatus::EvaluationLimit,
     TerminationStatus::UserStop,
+    TerminationStatus::NodeLimit,
     TerminationStatus::Infeasible,
     TerminationStatus::LocallyInfeasible,
     TerminationStatus::Unbounded,
@@ -76,6 +77,7 @@ Group group_of(TerminationStatus status)
     case TerminationStatus::CpuTimeLimit:
     case TerminationStatus::EvaluationLimit:
     case TerminationStatus::UserStop:
+    case TerminationStatus::NodeLimit:
         return Group::Stopped;
     case TerminationStatus::Infeasible:
     case TerminationStatus::LocallyInfeasible:
@@ -168,6 +170,7 @@ TEST(StatusTest, TerminationNames)
     EXPECT_EQ(termination_name(BIYOS_TRM_CPULIM), "CPU time limit");
     EXPECT_EQ(termination_name(BIYOS_TRM_EVALLIM), "evaluation limit");
     EXPECT_EQ(termination_name(BIYOS_TRM_STOP), "user stop");
+    EXPECT_EQ(termination_name(BIYOS_TRM_NODELIM), "node limit");
     EXPECT_EQ(termination_name(BIYOS_TRM_INFEAS), "infeasible");
     EXPECT_EQ(termination_name(BIYOS_TRM_LOCINFEAS), "locally infeasible");
     EXPECT_EQ(termination_name(BIYOS_TRM_UNBND), "unbounded");

@@ -146,8 +146,9 @@ extern char flag_quasidefinite[BIYOS_LDLFLG_QDEF == 16 ? 1 : -1];
 #if !defined(BIYOS_TRM_NONE) || BIYOS_TRM_NONE != 0 || BIYOS_TRM_OPTIMAL != 101 ||                 \
     BIYOS_TRM_LOCAL != 102 || BIYOS_TRM_NEARLOCAL != 103 || BIYOS_TRM_ITERLIM != 201 ||            \
     BIYOS_TRM_TIMELIM != 202 || BIYOS_TRM_CPULIM != 203 || BIYOS_TRM_EVALLIM != 204 ||             \
-    BIYOS_TRM_STOP != 205 || BIYOS_TRM_INFEAS != 301 || BIYOS_TRM_LOCINFEAS != 302 ||              \
-    BIYOS_TRM_UNBND != 303 || BIYOS_TRM_SLOW != 401 || BIYOS_TRM_NUMERIC != 402
+    BIYOS_TRM_STOP != 205 || BIYOS_TRM_NODELIM != 206 || BIYOS_TRM_INFEAS != 301 ||                \
+    BIYOS_TRM_LOCINFEAS != 302 || BIYOS_TRM_UNBND != 303 || BIYOS_TRM_SLOW != 401 ||               \
+    BIYOS_TRM_NUMERIC != 402
 #error "a public termination changed"
 #endif
 #if !defined(BIYOS_RES_NONE) || BIYOS_RES_NONE != 0 || BIYOS_RES_FEAS != 1 ||                      \
