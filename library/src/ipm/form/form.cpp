@@ -248,9 +248,10 @@ bool Form::linear() const
     return problem_.linear();
 }
 
-bool Form::reweight(Real mu)
+bool Form::reweight(Real mu, std::span<const Real> x)
 {
-    return problem_.reweight(mu);
+    expand(x, work_.x);
+    return problem_.reweight(mu, work_.x);
 }
 
 Real Form::trial_at(std::span<const Real> x, std::span<Real> rows)

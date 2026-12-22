@@ -122,6 +122,13 @@ Quadratic ray(Real cost, Real lower)
     return {{.linear = {cost}, .quadratic = {0.0}}, variables, {}};
 }
 
+Quadratic pinned(Real value)
+{
+    const std::vector<Bound> variables{{.lower = 0.0, .upper = kInfinity},
+                                       {.lower = value, .upper = value}};
+    return {{.linear = {1.0, 0.0}, .quadratic = {}}, variables, {}};
+}
+
 Quadratic circle()
 {
     const std::vector<Row> rows{{.function = {.linear = {0.0, 0.0}, .quadratic = kIdentity},

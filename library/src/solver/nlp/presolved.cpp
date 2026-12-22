@@ -208,9 +208,9 @@ void Presolved::hessian(std::span<const Real> x,
     problem_.hessian(x, weight, weights_, values);
 }
 
-bool Presolved::reweight(Real mu)
+bool Presolved::reweight(Real mu, std::span<const Real> x)
 {
-    return problem_.reweight(mu);
+    return problem_.reweight(mu, x);
 }
 
 bool Presolved::linear() const

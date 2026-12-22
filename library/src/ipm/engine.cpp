@@ -226,6 +226,7 @@ bool Engine::refuses()
 bool Engine::concluded()
 {
     refused_ = refuses();
+    stale_ = stale_ || refused_;
     if (report_->status == TerminationStatus::NotSolved)
     {
         return false;
@@ -460,7 +461,7 @@ void Engine::follow(Shift shift)
 
 void Engine::reweight()
 {
-    if (!std::exchange(stale_, false) || !form_.reweight(progress_.mu))
+    if (!std::exchange(stale_, false) || !form_.reweight(progress_.mu, iterate_.x))
     {
         return;
     }

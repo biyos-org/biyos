@@ -22,6 +22,7 @@ Quadratic linear(const std::vector<Real> &quadratic = {});
 Quadratic concave();
 Quadratic rowless();
 Quadratic ray(Real cost, Real lower = 0.0);
+Quadratic pinned(Real value);
 Quadratic circle();
 Quadratic unit_circle();
 Quadratic below(Real upper);

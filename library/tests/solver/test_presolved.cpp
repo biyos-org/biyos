@@ -221,13 +221,15 @@ class Recorded final : public biyos::ipm::Problem
     {
         inner_.hessian(x, weight, weights, values);
     }
-    bool reweight(Real mu) override
+    bool reweight(Real mu, std::span<const Real> x) override
     {
         rates.push_back(mu);
+        point.assign(x.begin(), x.end());
         return true;
     }
 
     Reals rates;
+    Reals point;
 
   private:
     biyos::ipm::Problem &inner_;
@@ -352,8 +354,10 @@ TEST_F(PresolvedTest, Reweight)
     Problem problem = adapt(model);
     Recorded recorded(problem);
     Presolved presolved(recorded, removed(model), engine());
-    EXPECT_TRUE(presolved.reweight(0.125));
+    const Reals x{1.0, 2.0, 3.0};
+    EXPECT_TRUE(presolved.reweight(0.125, x));
     EXPECT_EQ(recorded.rates, Reals{0.125});
+    EXPECT_EQ(recorded.point, x);
 }
 
 TEST_F(PresolvedTest, Linear)
