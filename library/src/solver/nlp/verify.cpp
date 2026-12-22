@@ -125,6 +125,7 @@ const stopping::Report &Recheck::verify(const Point &point, stopping::Policy &po
         .rows = rows_,
         .stationarity = stationarity(point),
         .complementarity = linalg::infinity_norm(gaps_),
+        .charge = std::nullopt,
         .gap = linalg::one_norm(gaps_),
         .ray = std::nullopt,
         .scales = {.gradient = linalg::infinity_norm(lagrangian_.gradient(point.x)),

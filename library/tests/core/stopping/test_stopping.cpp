@@ -606,6 +606,31 @@ TEST(VerdictTest, Measures)
     EXPECT_EQ(unfilled.complementarity.verdict, Verdict::Skipped);
 }
 
+TEST(VerdictTest, Charge)
+{
+    const std::unique_ptr<Env> env = solver_env();
+    const Lookup lookup(env->options());
+    const FakeClock clock;
+    const Interrupt interrupt;
+    const Deadline deadline(lookup, clock, interrupt);
+    const std::unique_ptr<Role> kkt = env->registry().make<Role>(kBricks[2], lookup);
+    const std::unique_ptr<Role> gap = env->registry().make<Role>(kBricks[4], lookup);
+    Record record = filled(deadline);
+    record.complementarity = 1e-12;
+    record.charge = 1.0;
+    EXPECT_EQ(kkt->check(record).verdict, Verdict::Failed);
+    EXPECT_EQ(kkt->check(record).value, 1.0);
+    EXPECT_EQ(gap->check(record).verdict, Verdict::Failed);
+    const Measures measured = measures(record, Tolerances(lookup), Stopping::Kkt);
+    EXPECT_EQ(measured.complementarity.verdict, Verdict::Passed);
+    EXPECT_EQ(measured.complementarity.value, 1e-12);
+    record.charge = std::numeric_limits<Real>::quiet_NaN();
+    EXPECT_EQ(kkt->check(record).verdict, Verdict::Failed);
+    record.charge = std::nullopt;
+    EXPECT_EQ(kkt->check(record).verdict, Verdict::Passed);
+    EXPECT_EQ(gap->check(record).verdict, Verdict::Passed);
+}
+
 TEST(VerdictTest, Error)
 {
     const Real nan = std::numeric_limits<Real>::quiet_NaN();

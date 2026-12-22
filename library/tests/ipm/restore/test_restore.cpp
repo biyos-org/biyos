@@ -89,8 +89,12 @@ using biyos::ipm::Subproblem;
 using biyos::ipm::Trial;
 using biyos::ipm::Unrestored;
 using biyos::ipm::Values;
+using biyos::stopping::Check;
 using biyos::stopping::check_of;
+using biyos::stopping::kComplementarity;
 using biyos::stopping::kFeasibility;
+using biyos::stopping::Policy;
+using biyos::stopping::restoration_slots_of;
 using biyos::stopping::Verdict;
 using biyos::test::Bound;
 using biyos::test::circle;
@@ -602,6 +606,35 @@ TEST_F(RestorationTest, Recorded)
     Recorder recorder(inner_form, blocks);
     const auto record = recorder.record(values, inner, residuals, timing);
     EXPECT_EQ(record.scales.restoration, 3.0 * Feasibility::kPenalty);
+}
+
+TEST_F(RestorationTest, Charged)
+{
+    constexpr Real kProduct = 1e-10;
+    constexpr Real kGap = 1e-12;
+    Quadratic problem = disc();
+    Form form = Form::build(problem, lookup, timing);
+    Feasibility feasibility;
+    Form inner_form = Form::build(*feasibility.prepare(form, timing), lookup, timing);
+    const Blocks blocks(inner_form);
+    Iterate inner(inner_form.counts(), blocks.size());
+    inner.x = {0.5, 0.0, 1.0, 1.0};
+    inner.s = {1.0 - kGap};
+    std::vector<Real> u(to_size(blocks.size()));
+    blocks.select(inner.x, inner.s, u);
+    for (std::size_t i = 0; i < u.size(); ++i)
+    {
+        inner.w[i] = kProduct / u[i];
+    }
+    Values values = inner_form.values();
+    inner_form.evaluate(inner.x, values, timing);
+    const Residuals residuals(inner_form.counts(), blocks.size());
+    Recorder recorder(inner_form, blocks);
+    const auto record = recorder.record(values, inner, residuals, timing);
+    Policy policy(env.registry(), lookup, restoration_slots_of(Stopping::Kkt));
+    const Check &complementarity = check_of(policy.decide(record, timing), kComplementarity);
+    EXPECT_EQ(complementarity.verdict, Verdict::Failed);
+    EXPECT_GT(complementarity.value, *record.complementarity);
 }
 
 TEST_F(RestorationTest, Reweighted)

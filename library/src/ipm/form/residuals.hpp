@@ -74,6 +74,7 @@ class Recorder
                             Timing timing);
 
   private:
+    Real charge(const Iterate &iterate) noexcept;
     stopping::Ray ray_of(const Values &values,
                          const Iterate &iterate,
                          const Residuals &residuals) noexcept;
@@ -85,6 +86,8 @@ class Recorder
     std::vector<Real> x_;
     std::vector<Real> u_;
     std::vector<Real> gaps_;
+    Parts net_;
+    std::vector<Real> charges_;
     std::vector<Real> ray_residual_;
     std::vector<stopping::Entry> bounds_;
     std::vector<stopping::Entry> rows_;

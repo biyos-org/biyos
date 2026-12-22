@@ -65,6 +65,7 @@ struct Record
     std::optional<std::span<const Entry>> rows;
     std::optional<Real> stationarity;
     std::optional<Real> complementarity;
+    std::optional<Real> charge;
     std::optional<Real> gap;
     Index pairs = 0;
     std::optional<Ray> ray;
