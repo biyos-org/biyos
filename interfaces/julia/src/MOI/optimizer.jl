@@ -8,6 +8,8 @@ const Bound = Union{
 const Affine = MOI.ScalarAffineFunction{Float64}
 const Quadratic = MOI.ScalarQuadraticFunction{Float64}
 const Scalar = Union{Affine,Quadratic}
+const Nonlinear = MOI.ScalarNonlinearFunction
+const Form = Union{Scalar,Nonlinear}
 
 """
     Numbering()
@@ -70,7 +72,7 @@ mutable struct Optimizer <: MOI.AbstractOptimizer
     mdl::Ptr{LibBiyos.BIYOS_model}
     res::Ptr{LibBiyos.BIYOS_result}
     sense::Union{Nothing,MOI.OptimizationSense}
-    objective::Union{Nothing,Type{<:Scalar}}
+    objective::Union{Nothing,Type{<:Form}}
     lower::Vector{Union{Nothing,Type{<:Bound}}}
     upper::Vector{Union{Nothing,Type{<:Bound}}}
     rows::Vector{Tuple{Type,Type}}

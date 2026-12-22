@@ -1,6 +1,6 @@
 const Row{F,S} = MOI.ConstraintIndex{F,S}
 
-function MOI.supports_constraint(::Optimizer, ::Type{<:Scalar}, ::Type{<:Bound})
+function MOI.supports_constraint(::Optimizer, ::Type{<:Form}, ::Type{<:Bound})
     return true
 end
 
@@ -8,14 +8,11 @@ function MOI.add_constraint(
     opt::Optimizer,
     f::F,
     set::S,
-) where {F<:Scalar,S<:Bound}
-    g = merged_row(opt, f, S)
-    fun = Ref{LibBiyos.BIYOS_index}()
-    checked(opt, LibBiyos.BIYOS_addfun, opt.mdl, 1, fun)
-    load(opt, fun[], g)
+) where {F<:Form,S<:Bound}
+    fun = new_function(opt, merged_row(opt, f, S))
     lb, ub = limits(set)
     adder = LibBiyos.BIYOS_addcon
-    checked(opt, adder, opt.mdl, 1, fun, Ref(lb), Ref(ub), C_NULL)
+    checked(opt, adder, opt.mdl, 1, Ref(fun), Ref(lb), Ref(ub), C_NULL)
     push!(opt.rows, (F, S))
     return Row{F,S}(only(add!(opt.constraints, 1)))
 end
@@ -28,9 +25,11 @@ function merged_row(opt::Optimizer, f::F, S) where {F<:Scalar}
     return merged(opt, f)
 end
 
-MOI.delete(opt::Optimizer, c::Row{<:Scalar,<:Bound}) = MOI.delete(opt, [c])
+merged_row(::Optimizer, f::Nonlinear, S) = f
 
-function MOI.delete(opt::Optimizer, cs::Vector{<:Row{<:Scalar,<:Bound}})
+MOI.delete(opt::Optimizer, c::Row{<:Form,<:Bound}) = MOI.delete(opt, [c])
+
+function MOI.delete(opt::Optimizer, cs::Vector{<:Row{<:Form,<:Bound}})
     if isempty(cs)
         return nothing
     end
@@ -49,21 +48,21 @@ function MOI.delete(opt::Optimizer, cs::Vector{<:Row{<:Scalar,<:Bound}})
     return nothing
 end
 
-function MOI.is_valid(opt::Optimizer, c::Row{F,S}) where {F<:Scalar,S<:Bound}
+function MOI.is_valid(opt::Optimizer, c::Row{F,S}) where {F<:Form,S<:Bound}
     return holds(opt.constraints, c.value) && opt.rows[c.value] == (F, S)
 end
 
 function MOI.get(
     opt::Optimizer,
     ::MOI.NumberOfConstraints{F,S},
-) where {F<:Scalar,S<:Bound}
+) where {F<:Form,S<:Bound}
     return length(rows_of(opt, F, S))
 end
 
 function MOI.get(
     opt::Optimizer,
     ::MOI.ListOfConstraintIndices{F,S},
-) where {F<:Scalar,S<:Bound}
+) where {F<:Form,S<:Bound}
     return Row{F,S}.(rows_of(opt, F, S))
 end
 
@@ -90,7 +89,7 @@ function MOI.get(
     opt::Optimizer,
     ::MOI.ConstraintFunction,
     c::Row{F,S},
-) where {F<:Scalar,S<:Bound}
+) where {F<:Form,S<:Bound}
     MOI.throw_if_not_valid(opt, c)
     fun, _, _ = read_row(opt, c)
     return function_of(opt, fun, F)
@@ -100,7 +99,7 @@ function MOI.get(
     opt::Optimizer,
     ::MOI.ConstraintSet,
     c::Row{F,S},
-) where {F<:Scalar,S<:Bound}
+) where {F<:Form,S<:Bound}
     MOI.throw_if_not_valid(opt, c)
     _, lb, ub = read_row(opt, c)
     return set_of(S, lb, ub)
@@ -111,12 +110,11 @@ function MOI.set(
     ::MOI.ConstraintFunction,
     c::Row{F,S},
     f::F,
-) where {F<:Scalar,S<:Bound}
+) where {F<:Form,S<:Bound}
     MOI.throw_if_not_valid(opt, c)
     g = merged_row(opt, f, S)
     fun, _, _ = read_row(opt, c)
-    checked(opt, LibBiyos.BIYOS_clrfunsp, opt.mdl, 1, Ref(fun))
-    load(opt, fun, g)
+    replace_function(opt, fun, g)
     return nothing
 end
 
@@ -125,7 +123,7 @@ function MOI.set(
     ::MOI.ConstraintSet,
     c::Row{F,S},
     set::S,
-) where {F<:Scalar,S<:Bound}
+) where {F<:Form,S<:Bound}
     MOI.throw_if_not_valid(opt, c)
     lb, ub = limits(set)
     setter = LibBiyos.BIYOS_setconbndsp

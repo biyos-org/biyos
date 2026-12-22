@@ -220,5 +220,6 @@ end
 
     include("optimizer.jl")
     include("modification.jl")
+    include("nonlinear.jl")
     include("suite.jl")
 end

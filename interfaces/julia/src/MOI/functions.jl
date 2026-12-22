@@ -31,10 +31,40 @@ function merged(opt::Optimizer, f::Scalar)
     return g
 end
 
+merged(::Optimizer, f::Nonlinear) = f
+
 function check_finite(value)
     if !isfinite(value)
         throw(ArgumentError("biyos takes finite coefficients, not $value"))
     end
+    return nothing
+end
+
+function new_function(opt::Optimizer)
+    fun = Ref{LibBiyos.BIYOS_index}()
+    checked(opt, LibBiyos.BIYOS_addfun, opt.mdl, 1, fun)
+    return fun[]
+end
+
+function clear_function(opt::Optimizer, fun)
+    checked(opt, LibBiyos.BIYOS_clrfunsp, opt.mdl, 1, Ref(fun))
+    return nothing
+end
+
+function delete_function(opt::Optimizer, fun)
+    checked(opt, LibBiyos.BIYOS_delfunsp, opt.mdl, 1, Ref(fun), C_NULL)
+    return nothing
+end
+
+function new_function(opt::Optimizer, f::Scalar)
+    fun = new_function(opt)
+    load(opt, fun, f)
+    return fun
+end
+
+function replace_function(opt::Optimizer, fun, f::Scalar)
+    clear_function(opt, fun)
+    load(opt, fun, f)
     return nothing
 end
 

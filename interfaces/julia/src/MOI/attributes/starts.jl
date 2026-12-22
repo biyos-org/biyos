@@ -42,7 +42,7 @@ end
 function MOI.supports(
     ::Optimizer,
     ::MOI.ConstraintDualStart,
-    ::Type{<:Row{<:Scalar,<:Bound}},
+    ::Type{<:Row{<:Form,<:Bound}},
 )
     return true
 end
@@ -58,7 +58,7 @@ end
 function MOI.get(
     opt::Optimizer,
     ::MOI.ConstraintDualStart,
-    c::Row{<:Scalar,<:Bound},
+    c::Row{<:Form,<:Bound},
 )
     return start_of(opt, DUAL_STARTS, c)
 end
@@ -76,7 +76,7 @@ end
 function MOI.set(
     opt::Optimizer,
     ::MOI.ConstraintDualStart,
-    c::Row{<:Scalar,<:Bound},
+    c::Row{<:Form,<:Bound},
     start::Union{Nothing,Real},
 )
     set_start(opt, DUAL_STARTS, c, start)

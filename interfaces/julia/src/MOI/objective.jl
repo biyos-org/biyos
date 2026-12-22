@@ -8,7 +8,7 @@ const OBJECTIVE = LibBiyos.BIYOS_index(0)
 
 MOI.supports(::Optimizer, ::MOI.ObjectiveSense) = true
 
-MOI.supports(::Optimizer, ::MOI.ObjectiveFunction{<:Scalar}) = true
+MOI.supports(::Optimizer, ::MOI.ObjectiveFunction{<:Form}) = true
 
 function MOI.get(opt::Optimizer, ::MOI.ObjectiveSense)
     return something(opt.sense, MOI.FEASIBILITY_SENSE)
@@ -20,7 +20,7 @@ function MOI.set(
     sense::MOI.OptimizationSense,
 )
     if sense == MOI.FEASIBILITY_SENSE
-        clear_objective(opt)
+        clear_function(opt, objective_function(opt))
         opt.objective = nothing
     end
     biyos = Ref(LibBiyos.BIYOS_int(SENSES[sense]))
@@ -38,10 +38,8 @@ function MOI.set(
     opt::Optimizer,
     ::MOI.ObjectiveFunction{F},
     f::F,
-) where {F<:Scalar}
-    g = merged(opt, f)
-    clear_objective(opt)
-    load(opt, objective_function(opt), g)
+) where {F<:Form}
+    replace_function(opt, objective_function(opt), merged(opt, f))
     opt.objective = F
     return nothing
 end
@@ -50,8 +48,8 @@ function MOI.get(
     opt::Optimizer,
     ::MOI.ObjectiveFunction{F},
 ) where {F<:MOI.AbstractScalarFunction}
-    form = MOI.get(opt, MOI.ObjectiveFunctionType())
-    return convert(F, function_of(opt, objective_function(opt), form))
+    held = MOI.get(opt, MOI.ObjectiveFunctionType())
+    return convert(F, function_of(opt, objective_function(opt), held))
 end
 
 function MOI.modify(
@@ -85,12 +83,6 @@ function MOI.modify(
         throw(MOI.ModifyObjectiveNotAllowed(change))
     end
     set_quadratic(opt, objective_function(opt), change)
-    return nothing
-end
-
-function clear_objective(opt::Optimizer)
-    fun = Ref(objective_function(opt))
-    checked(opt, LibBiyos.BIYOS_clrfunsp, opt.mdl, 1, fun)
     return nothing
 end
 
