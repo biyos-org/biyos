@@ -346,17 +346,21 @@ TEST_P(CorrectionTest, Singular)
 {
     const Deltas trials = corrected(inertial, deficient(2.0));
     EXPECT_EQ(report.inertia, expected);
-    ASSERT_EQ(trials.size(), 2U);
+    ASSERT_EQ(trials.size(), 3U);
     EXPECT_EQ(trials[1].w, Inertial::kStart);
-    EXPECT_DOUBLE_EQ(trials[1].c, Inertial::shift(kMu));
+    EXPECT_EQ(trials[1].c, 0.0);
+    EXPECT_EQ(trials[2].w, Inertial::kStart);
+    EXPECT_DOUBLE_EQ(trials[2].c, Inertial::shift(kMu));
 }
 
 TEST_P(CorrectionTest, Shifted)
 {
     const Deltas trials = corrected(inertial, deficient(-6.0));
     EXPECT_EQ(report.inertia, expected);
-    ASSERT_GE(trials.size(), 3U);
-    for (std::size_t k = 1; k < trials.size(); ++k)
+    ASSERT_GE(trials.size(), 4U);
+    EXPECT_EQ(trials[1].c, 0.0);
+    EXPECT_EQ(trials[2].w, trials[1].w);
+    for (std::size_t k = 2; k < trials.size(); ++k)
     {
         EXPECT_DOUBLE_EQ(trials[k].c, Inertial::shift(kMu)) << k;
     }

@@ -27,6 +27,7 @@ Delta Inertial::first(Real) noexcept
         accepted_ = trial_->w;
     }
     trial_.reset();
+    clearing_ = false;
     return {};
 }
 
@@ -34,7 +35,7 @@ std::optional<Delta> Inertial::retry(const linalg::Report &report,
                                      const linalg::Inertia &,
                                      Real mu) noexcept
 {
-    return raised(singular(report), mu);
+    return raised(singular(report) || clearing_, mu);
 }
 
 std::optional<Delta> Inertial::stronger(Real mu) noexcept
@@ -42,11 +43,12 @@ std::optional<Delta> Inertial::stronger(Real mu) noexcept
     return raised(false, mu);
 }
 
-std::optional<Delta> Inertial::raised(bool has_zeros, Real mu) noexcept
+std::optional<Delta> Inertial::raised(bool suspect, Real mu) noexcept
 {
     const bool shifted = trial_ && trial_->c > 0.0;
-    const Real c = shifted || has_zeros ? shift(mu) : 0.0;
-    trial_ = Delta{.w = has_zeros && !shifted ? kept() : next(), .c = c};
+    clearing_ = suspect && !trial_ && !definite_;
+    const Real c = (shifted || suspect) && !clearing_ ? shift(mu) : 0.0;
+    trial_ = Delta{.w = suspect && !shifted ? kept() : next(), .c = c};
     if (trial_->w > kCeiling)
     {
         trial_.reset();
@@ -67,6 +69,7 @@ void Inertial::do_prepare(const linalg::LinearSolver::Capabilities &capabilities
                     subject(name_of(Option::IpmCorrect)),
                     "inertia needs a linear solver that counts its pivots exactly");
     }
+    definite_ = definite;
 }
 
 Real Inertial::next() const noexcept
