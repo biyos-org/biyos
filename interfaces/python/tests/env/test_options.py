@@ -72,6 +72,9 @@ DEFAULTS = {
     "pre_empty": True,
     "pre_single": True,
     "nodesel": "best",
+    "optgap_abs": 1e-6,
+    "optgap_rel": 1e-4,
+    "maxnodes": 2147483647,
 }
 
 VALUES = {
@@ -132,6 +135,9 @@ VALUES = {
     "pre_empty": False,
     "pre_single": False,
     "nodesel": "best",
+    "optgap_abs": 1e-3,
+    "optgap_rel": 1e-2,
+    "maxnodes": 100,
 }
 
 ENVIRONMENT = {"threads"}
@@ -531,6 +537,8 @@ def test_barrier_mode(model, mode):
         "compltol_rel",
         "gaptol_abs",
         "gaptol_rel",
+        "optgap_abs",
+        "optgap_rel",
     ],
 )
 def test_bad_tolerance(model, name):
@@ -545,6 +553,19 @@ def test_bad_maxiter(model):
         model.setopt("maxiter", -1)
     assert caught.value.code == INVALID_ARGUMENT
     assert model.getopt("maxiter") == DEFAULTS["maxiter"]
+
+
+def test_bad_maxnodes(model):
+    with pytest.raises(biyos.Error) as caught:
+        model.setopt("maxnodes", -1)
+    assert caught.value.code == INVALID_ARGUMENT
+    assert model.getopt("maxnodes") == DEFAULTS["maxnodes"]
+
+
+@pytest.mark.parametrize("limit", [0, 2147483647])
+def test_maxnodes(model, limit):
+    model.setopt("maxnodes", limit)
+    assert model.getopt("maxnodes") == limit
 
 
 @pytest.mark.parametrize("noise", [1.0, 1e-16])
