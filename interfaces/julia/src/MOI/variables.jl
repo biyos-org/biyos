@@ -160,6 +160,17 @@ function MOI.get(
 end
 
 function MOI.set(
+    opt::Optimizer,
+    ::MOI.ConstraintSet,
+    c::VariableBound{S},
+    set::S,
+) where {S<:Bound}
+    MOI.throw_if_not_valid(opt, c)
+    write_bounds(opt, MOI.VariableIndex(c.value), S, set)
+    return nothing
+end
+
+function MOI.set(
     ::Optimizer,
     ::MOI.ConstraintFunction,
     ::VariableBound{<:Bound},

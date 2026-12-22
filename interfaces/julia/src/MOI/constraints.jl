@@ -9,11 +9,7 @@ function MOI.add_constraint(
     f::F,
     set::S,
 ) where {F<:Scalar,S<:Bound}
-    constant = MOI.constant(f)
-    if !iszero(constant)
-        throw(MOI.ScalarFunctionConstantNotZero{Float64,F,S}(constant))
-    end
-    check_variables(opt, f)
+    check_row(opt, f, S)
     fun = Ref{LibBiyos.BIYOS_index}()
     checked(opt, LibBiyos.BIYOS_addfun, opt.mdl, 1, fun)
     load(opt, fun[], f)
@@ -22,6 +18,15 @@ function MOI.add_constraint(
     checked(opt, adder, opt.mdl, 1, fun, Ref(lb), Ref(ub), C_NULL)
     push!(opt.rows, (F, S))
     return Row{F,S}(only(add!(opt.constraints, 1)))
+end
+
+function check_row(opt::Optimizer, f::F, S) where {F<:Scalar}
+    constant = MOI.constant(f)
+    if !iszero(constant)
+        throw(MOI.ScalarFunctionConstantNotZero{Float64,F,S}(constant))
+    end
+    check_variables(opt, f)
+    return nothing
 end
 
 MOI.delete(opt::Optimizer, c::Row{<:Scalar,<:Bound}) = MOI.delete(opt, [c])
@@ -100,6 +105,33 @@ function MOI.get(
     MOI.throw_if_not_valid(opt, c)
     _, lb, ub = read_row(opt, c)
     return set_of(S, lb, ub)
+end
+
+function MOI.set(
+    opt::Optimizer,
+    ::MOI.ConstraintFunction,
+    c::Row{F,S},
+    f::F,
+) where {F<:Scalar,S<:Bound}
+    MOI.throw_if_not_valid(opt, c)
+    check_row(opt, f, S)
+    fun, _, _ = read_row(opt, c)
+    checked(opt, LibBiyos.BIYOS_clrfunsp, opt.mdl, 1, Ref(fun))
+    load(opt, fun, f)
+    return nothing
+end
+
+function MOI.set(
+    opt::Optimizer,
+    ::MOI.ConstraintSet,
+    c::Row{F,S},
+    set::S,
+) where {F<:Scalar,S<:Bound}
+    MOI.throw_if_not_valid(opt, c)
+    lb, ub = limits(set)
+    setter = LibBiyos.BIYOS_setconbndsp
+    checked(opt, setter, opt.mdl, 1, Ref(row(opt, c)), Ref(lb), Ref(ub))
+    return nothing
 end
 
 function read_row(opt::Optimizer, c::Row)
