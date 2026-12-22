@@ -17,7 +17,7 @@ import urllib.request
 import zlib
 from dataclasses import dataclass
 from http.client import HTTPException
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 
 CHUNK = 1 << 20
 FETCH_SECONDS = 300
@@ -35,6 +35,7 @@ OPENERS = {".gz": gzip.open, ".bz2": bz2.open}
 FORMS = ("", "fixed", "nl", "cbf")
 GENERATED = "generated"
 OPTIMUM = "opt="
+MEMBER = "#"
 DECIMAL = re.compile(r"-?(\d+\.?\d*|\.\d+)([eE][-+]?\d+)?")
 FIELDS = {"outcome": str, "times": dict, "figures": dict, "detail": str}
 WALL = "wall"
@@ -48,6 +49,7 @@ class Instance:
     sha256: str
     form: str = ""
     optimum: str = ""
+    member: str = ""
 
 
 def finite(text):
@@ -63,7 +65,9 @@ def instance_of(library, fields):
     form = fields[3] if len(fields) == 4 else ""
     if len(fields) not in (3, 4) or form not in FORMS:
         return None
-    return Instance(library, *fields[:3], form, optimum)
+    name, link, sha256 = fields[:3]
+    url, _, member = link.partition(MEMBER)
+    return Instance(library, name, url, sha256, form, optimum, member)
 
 
 def parse_list(path):
@@ -130,20 +134,23 @@ def member_of(archive, wanted):
     return member
 
 
-def unpacked(fetched, folder):
+def unpacked(fetched, folder, member):
     stem = fetched.name.removesuffix(ARCHIVE)
-    wanted = f"{stem}/{stem}.mtx"
+    wanted = member or f"{stem}/{stem}.mtx"
+    path = PurePosixPath(wanted)
+    if path.is_absolute() or ".." in path.parts:
+        raise ValueError(f"{wanted} names a file outside the archive")
     source = folder / "source"
     with tarfile.open(fetched, "r:gz") as archive:
-        member = member_of(archive, wanted)
-        with archive.extractfile(member) as packed, source.open("wb") as file:
+        entry = member_of(archive, wanted)
+        with archive.extractfile(entry) as packed, source.open("wb") as file:
             shutil.copyfileobj(packed, file, CHUNK)
     return source
 
 
-def expanded(fetched, folder):
+def expanded(fetched, folder, member):
     if fetched.name.endswith(ARCHIVE):
-        return unpacked(fetched, folder)
+        return unpacked(fetched, folder, member)
     opener = OPENERS.get(fetched.suffix)
     if opener is None:
         return fetched
@@ -234,7 +241,7 @@ def measured(tool, source, scratch, limit, instance):
 def source_of(instance, cache, folder):
     if instance.library == GENERATED:
         return instance.name
-    return expanded(fetch(instance, cache), folder)
+    return expanded(fetch(instance, cache), folder, instance.member)
 
 
 def attempt(instance, cache, tool, limit):
