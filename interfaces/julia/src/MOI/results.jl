@@ -1,0 +1,84 @@
+function MOI.get(opt::Optimizer, attr::MOI.ObjectiveValue)
+    MOI.check_result_index_bounds(opt, attr)
+    val = Ref{Float64}()
+    checked(opt, LibBiyos.BIYOS_getresobj, opt.res, val)
+    return val[]
+end
+
+function MOI.get(opt::Optimizer, attr::MOI.VariablePrimal, x::MOI.VariableIndex)
+    MOI.check_result_index_bounds(opt, attr)
+    MOI.throw_if_not_valid(opt, x)
+    val = Ref{Float64}()
+    checked(opt, LibBiyos.BIYOS_getresxsp, opt.res, 1, Ref(column(x)), val)
+    return val[]
+end
+
+function MOI.get(
+    opt::Optimizer,
+    attr::MOI.ConstraintPrimal,
+    c::MOI.ConstraintIndex,
+)
+    MOI.check_result_index_bounds(opt, attr)
+    MOI.throw_if_not_valid(opt, c)
+    return MOI.Utilities.get_fallback(opt, attr, c)
+end
+
+function MOI.get(opt::Optimizer, attr::MOI.ConstraintDual, c::Row)
+    MOI.check_result_index_bounds(opt, attr)
+    MOI.throw_if_not_valid(opt, c)
+    val = Ref{Float64}()
+    reader = LibBiyos.BIYOS_getresconmulsp
+    checked(opt, reader, opt.res, 1, Ref(row(c)), val)
+    return row_dual(val[])
+end
+
+function MOI.get(
+    opt::Optimizer,
+    attr::MOI.ConstraintDual,
+    c::VariableBound{S},
+) where {S<:Bound}
+    MOI.check_result_index_bounds(opt, attr)
+    MOI.throw_if_not_valid(opt, c)
+    val = Ref{Float64}()
+    reader = LibBiyos.BIYOS_getresvarmulsp
+    checked(opt, reader, opt.res, 1, Ref(column(c)), val)
+    return bound_dual(S, val[])
+end
+
+"""
+    row_dual(multiplier)
+
+The MOI dual of a constraint from its biyos multiplier. biyos makes
+`∇(s f) = Jᵀλ + z` with `s` the sense, and MOI's dual of a minimization makes
+`∇f = Jᵀy`, of a maximization `∇f = -Jᵀy`, so `y = λ` under either sense.
+"""
+row_dual(multiplier) = multiplier
+
+"""
+    bound_dual(S, multiplier)
+
+The MOI dual of the bound `S` of a variable. biyos keeps one multiplier for both
+bounds, positive when the lower one binds, so each one-sided set takes its sign
+of it.
+"""
+bound_dual(::Type{MOI.GreaterThan{Float64}}, multiplier) = max(multiplier, 0.0)
+
+bound_dual(::Type{MOI.LessThan{Float64}}, multiplier) = min(multiplier, 0.0)
+
+bound_dual(::Type{<:Bound}, multiplier) = multiplier
+
+function MOI.get(opt::Optimizer, attr::MOI.DualObjectiveValue)
+    MOI.check_result_index_bounds(opt, attr)
+    return MOI.Utilities.get_fallback(opt, attr, Float64)
+end
+
+function MOI.get(opt::Optimizer, ::MOI.BarrierIterations)
+    tests = tests_of(opt)
+    found = findfirst(==("iterations"), test_name.(Ref(opt), tests))
+    if found === nothing
+        return Int64(0)
+    end
+    return Int64(test_value(opt, tests[found]))
+end
+
+MOI.get(opt::Optimizer, ::MOI.SolveTimeSec) = opt.relay.elapsed

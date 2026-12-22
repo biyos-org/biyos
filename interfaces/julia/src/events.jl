@@ -14,22 +14,29 @@ const LEVELS = Dict(
     LibBiyos.BIYOS_EVTLVL_ERR => Error,
 )
 
+const TRACES = (LibBiyos.BIYOS_EVTKND_SPAN, LibBiyos.BIYOS_EVTKND_ITER)
+
 """
     Relay(env)
 
-Send the events of the biyos environment `env` to Julia logging, each at its
-level, with its text as the message, its time and fields as key-value pairs and
-its module as the group. The library holds the relay's address, so its owner
-roots it until `env` is freed, and makes the calls on `env` and its models
-through [`guard`](@ref).
+Send the events of the biyos environment `env` to Julia logging, with the text
+as the message, the time and fields as key-value pairs and the module as the
+group. A message keeps its level. Iterations and spans go to `Debug`, which
+Julia's default logger hides. The library holds the relay's address, so its
+owner roots it until `env` is freed, and makes the calls on `env` and its models
+through [`guard`](@ref). A silent relay logs nothing. Either way it keeps the
+wall time of the last `solve` span, in seconds.
 """
 mutable struct Relay
     env::Ptr{LibBiyos.BIYOS_env}
     depth::Int
     raised::Any
+    silent::Bool
+    begun::Int64
+    elapsed::Float64
 
     function Relay(env::Ptr{LibBiyos.BIYOS_env})
-        relay = new(env, 0, nothing)
+        relay = new(env, 0, nothing, false, 0, NaN)
         hook = trampoline()
         for kind in KINDS
             add_hook(relay, hook, kind)
@@ -53,7 +60,7 @@ function deliver(evt::Ptr{LibBiyos.BIYOS_event}, data::Ptr{Cvoid})
     relay = nothing
     try
         relay = unsafe_pointer_to_objref(data)::Relay
-        interruptible(() -> log_event(evt), relay)
+        interruptible(() -> receive(relay, evt), relay)
     catch caught
         if relay isa Relay
             keep(relay, caught)
@@ -62,17 +69,62 @@ function deliver(evt::Ptr{LibBiyos.BIYOS_event}, data::Ptr{Cvoid})
     return nothing
 end
 
+function receive(relay::Relay, evt::Ptr{LibBiyos.BIYOS_event})
+    if is_solve(evt)
+        time_solve(relay, evt)
+    end
+    if !relay.silent
+        log_event(evt)
+    end
+    return nothing
+end
+
+function is_solve(evt::Ptr{LibBiyos.BIYOS_event})
+    return LibBiyos.BIYOS_getevtknd(evt) == LibBiyos.BIYOS_EVTKND_SPAN &&
+           group_of(evt) == :solver &&
+           text_of(evt) == "solve"
+end
+
+function time_solve(relay::Relay, evt::Ptr{LibBiyos.BIYOS_event})
+    span = Dict(fields_of(evt))
+    wall = parse(Int64, span[:wall])
+    if span[:edge] == "begin"
+        relay.begun = wall
+        relay.elapsed = NaN
+    else
+        relay.elapsed = (wall - relay.begun) / 1e9
+    end
+    return nothing
+end
+
 trampoline() =
     @cfunction(deliver, Cvoid, (Ptr{LibBiyos.BIYOS_event}, Ptr{Cvoid}))
 
 function log_event(evt::Ptr{LibBiyos.BIYOS_event})
-    level = LEVELS[LibBiyos.BIYOS_getevtlvl(evt)]
-    text = unsafe_string(LibBiyos.BIYOS_getevttext(evt))
-    group = Symbol(unsafe_string(LibBiyos.BIYOS_getevtmod(evt)))
-    fields = fields_of(evt)
-    @logmsg level text _group = group _file = nothing _line = nothing fields...
+    level = level_of(evt)
+    @logmsg(
+        level,
+        text_of(evt),
+        _group = group_of(evt),
+        _file = nothing,
+        _line = nothing,
+        fields_of(evt)...,
+    )
     return nothing
 end
+
+function level_of(evt::Ptr{LibBiyos.BIYOS_event})
+    if LibBiyos.BIYOS_getevtknd(evt) in TRACES
+        return Debug
+    end
+    return LEVELS[LibBiyos.BIYOS_getevtlvl(evt)]
+end
+
+text_of(evt::Ptr{LibBiyos.BIYOS_event}) =
+    unsafe_string(LibBiyos.BIYOS_getevttext(evt))
+
+group_of(evt::Ptr{LibBiyos.BIYOS_event}) =
+    Symbol(unsafe_string(LibBiyos.BIYOS_getevtmod(evt)))
 
 function fields_of(evt::Ptr{LibBiyos.BIYOS_event})
     count = LibBiyos.BIYOS_getnevtfld(evt)

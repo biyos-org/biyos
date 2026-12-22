@@ -70,6 +70,9 @@ class ChangeTest(unittest.TestCase):
     def test_julia(self):
         self.assertEqual(on(["interfaces/julia/src/Biyos.jl"]), {"julia"})
         self.assertEqual(on(["tools/julia/bindings.py"]), {"julia", "docs"})
+        self.assertEqual(
+            on(["examples/code/julia/jump.jl"]), {"julia", "docs"}
+        )
 
     def test_workflow(self):
         self.assertEqual(on([".github/workflows/ci.yml"]), set(AREAS))

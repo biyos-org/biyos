@@ -307,14 +307,24 @@ jobs:
         shell: pwsh
         run: Copy-Item $env:LAPACK_DLL "${{ env.PREFIX }}/bin"
       - if: env.RUN == 'true'
-        env:
-          BIYOS_LIBRARY: ${{ env.PREFIX }}/${{ runner.os == 'Windows' && 'bin/biyos.dll' || runner.os == 'macOS' && 'lib/libbiyos.dylib' || 'lib/libbiyos.so' }}
+        shell: bash
+        run: echo "BIYOS_LIBRARY=${{ env.PREFIX }}/${{ runner.os == 'Windows' && 'bin/biyos.dll' || runner.os == 'macOS' && 'lib/libbiyos.dylib' || 'lib/libbiyos.so' }}" >> "$GITHUB_ENV"
+      - if: env.RUN == 'true'
         run: julia --project=interfaces/julia -e 'using Pkg; Pkg.test()'
+      - if: env.RUN == 'true'
+        shell: bash
+        run: >-
+          julia --project=build/examples -e
+          'using Pkg; Pkg.develop(path="interfaces/julia");
+          Pkg.add(name="JuMP", version="1.33.0")'
+      - if: env.RUN == 'true'
+        run: julia --project=build/examples examples/test/julia/runtests.jl examples/code/julia
       - if: env.RUN == 'true' && runner.os == 'Linux' && matrix.julia == '1'
         run: >-
           julia --project=build/format -e
           'using Pkg; Pkg.add(name="JuliaFormatter", version="2.14.12");
-          using JuliaFormatter; format("interfaces/julia"; overwrite=false) || exit(1)'
+          using JuliaFormatter;
+          format(["interfaces/julia", "examples"]; overwrite=false) || exit(1)'
 
   types:
     needs: changes
@@ -397,6 +407,22 @@ jobs:
           coverage run -m pytest "$GITHUB_WORKSPACE/examples/test/python"
           coverage combine
       - run: coverage lcov --rcfile interfaces/python/.coveragerc -o build/python.lcov
+      - uses: julia-actions/setup-julia@v3.0.3
+        with:
+          version: "1"
+      - env:
+          BIYOS_LIBRARY: ${{ env.PREFIX }}/lib/libbiyos.so
+        run: >-
+          julia --project=interfaces/julia -e
+          'using Pkg; Pkg.test(; coverage="@$(pwd())/interfaces/julia/src")'
+      - name: Export the Julia coverage
+        run: >-
+          julia --project=build/coverage -e
+          'using Pkg; Pkg.add(name="CoverageTools", version="1.4.2");
+          using CoverageTools;
+          files = process_folder("interfaces/julia/src");
+          filter!(file -> basename(file.filename) != "LibBiyos.jl", files);
+          CoverageTools.LCOV.writefile("build/julia.lcov", files)'
       - name: Export the C++ coverage
         run: |
           llvm-profdata merge -sparse build/profiles/*.profraw -o build/coverage.profdata
@@ -411,6 +437,6 @@ jobs:
           git diff --unified=0 HEAD^1 HEAD |
           python3 tools/ci/coverage.py
           --root .
-          --exports build/cpp.lcov build/python.lcov
-          --sources library/src cli/src interfaces/python/src |
+          --exports build/cpp.lcov build/python.lcov build/julia.lcov
+          --sources library/src cli/src interfaces/python/src interfaces/julia/src |
           tee -a "$GITHUB_STEP_SUMMARY"

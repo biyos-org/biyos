@@ -1,0 +1,71 @@
+# The Julia package {#sec-julia}
+
+`Biyos.jl` lets [JuMP](https://jump.dev) solve models with biyos. It needs Julia 1.10 or later and the C library ([Installing](#sec-start-install)).
+
+## Installing {#sec-julia-install}
+
+Add the package and JuMP to a project:
+
+```julia
+using Pkg
+Pkg.add(url="https://github.com/biyos-org/biyos", subdir="interfaces/julia")
+Pkg.add("JuMP")
+```
+
+The package finds the library through the environment variable `BIYOS_LIBRARY`. `Biyos.set_library` records the path in the project, so later sessions do not need the variable:
+
+```julia
+ENV["BIYOS_LIBRARY"] = "<prefix>/lib/libbiyos.so"
+using Biyos
+Biyos.set_library(ENV["BIYOS_LIBRARY"])
+```
+
+A recorded path goes before the variable. Loading `Biyos` fails when it finds no library, or one whose major or minor version differs from its own.
+
+## Solving a model {#sec-julia-solve}
+
+Give `Biyos.Optimizer` to JuMP as the solver. This program solves the problem of [Solving](#sec-solve):
+
+```{.julia file="examples/code/julia/jump.jl"}
+```
+
+It prints:
+
+```text
+termination LOCALLY_SOLVED
+claim local
+objective 0.5
+budget dual -1.0
+```
+
+`Biyos.Optimizer` takes continuous variables with bounds, and linear and quadratic objectives and constraints. JuMP refuses anything else, such as an integer variable, with an error that names what is not supported.
+
+A model can change between solves. In JuMP's direct mode it can only grow: deleting a variable or a constraint, or changing a coefficient, a bound or a right-hand side, is refused.
+
+## What a solve proved {#sec-julia-claim}
+
+JuMP's termination status follows the claim of the result ([Checking the outcome](#sec-solve-outcome)). A global claim gives `OPTIMAL` or `INFEASIBLE`, a local one `LOCALLY_SOLVED` or `LOCALLY_INFEASIBLE`. `Biyos.Claim()` reads the claim itself: `:global`, `:local` or `:none`. `raw_status(model)` names the stopping tests that held.
+
+## Options {#sec-julia-options}
+
+JuMP sets an option by its name ([Options](#sec-option-table)), and an enum option by the name of its value:
+
+```julia
+set_attribute(model, "feastol_abs", 1e-8)
+set_attribute(model, "checking", "full")
+set_time_limit_sec(model, 60)
+```
+
+## Messages {#sec-julia-events}
+
+Events go to Julia's logging ([Events and timing](#sec-events)). A message keeps its level. Iterations and spans go to the debug level, which Julia hides by default. This line shows them:
+
+```julia
+ENV["JULIA_DEBUG"] = "Biyos"
+```
+
+`set_silent(model)` hides every event. Ctrl-C stops the solve and raises an `InterruptException`. The termination status is then `INTERRUPTED`.
+
+## The C API {#sec-julia-capi}
+
+`Biyos.LibBiyos` holds every function, type and constant of the C API under its C name. Its calls return the codes of [Errors](#sec-errors) and raise nothing.

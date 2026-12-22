@@ -4,7 +4,10 @@ under its C names.
 """
 module Biyos
 
+using MathOptInterface
 using Preferences: @load_preference, @set_preferences!
+
+const MOI = MathOptInterface
 
 const PREFERENCE = "libbiyos"
 const VARIABLE = "BIYOS_LIBRARY"
@@ -14,6 +17,16 @@ libbiyos::String = ""
 include("LibBiyos.jl")
 include("events.jl")
 include("interrupt.jl")
+include("MOI/optimizer.jl")
+include("MOI/sets.jl")
+include("MOI/functions.jl")
+include("MOI/variables.jl")
+include("MOI/constraints.jl")
+include("MOI/objective.jl")
+include("MOI/solve.jl")
+include("MOI/results.jl")
+include("MOI/options.jl")
+include("MOI/names.jl")
 
 """
     set_library(path)
