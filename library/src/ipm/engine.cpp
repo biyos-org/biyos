@@ -226,6 +226,7 @@ bool Engine::refuses()
 bool Engine::concluded()
 {
     refused_ = refuses();
+    stale_ = stale_ || refused_;
     if (report_->status == TerminationStatus::NotSolved)
     {
         return false;

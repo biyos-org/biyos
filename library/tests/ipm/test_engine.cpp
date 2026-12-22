@@ -2084,6 +2084,20 @@ TEST_F(EngineTest, Reweighted)
     EXPECT_EQ(watch.resets, 2 * taken);
 }
 
+TEST_F(EngineTest, Refusal)
+{
+    options.set_string(Option::IpmStart, "lsq");
+    options.set_string(Option::IpmBarrier, "shifting");
+    Quadratic inner = equality();
+    Weighted problem(inner);
+    Counting referee(2);
+    const Outcome outcome = solve(problem, {1.0, 1.0}, &referee);
+    expect_local(outcome);
+    EXPECT_EQ(referee.runs, 2);
+    ASSERT_EQ(problem.mus.size(), 1U);
+    EXPECT_DOUBLE_EQ(problem.mus[0], Monotone::kStart);
+}
+
 TEST_F(EngineTest, Point)
 {
     options.set_string(Option::IpmBarrier, "shifting");
