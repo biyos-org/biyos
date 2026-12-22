@@ -84,6 +84,28 @@ end
     @test square_of(held, x[1]) === ASKED
 end
 
+@testset "refused change" begin
+    opt = silent_optimizer()
+    x = MOI.add_variables(opt, 2)
+    f = 1.0x[1] * x[1] + 2.0x[1] + 3.0x[2]
+    c = MOI.add_constraint(opt, f, MOI.LessThan(1.0))
+    objective = MOI.ObjectiveFunction{typeof(f)}()
+    MOI.set(opt, objective, f)
+    for bad in (NaN, Inf)
+        linear = MOI.ScalarCoefficientChange(x[1], bad)
+        square = MOI.ScalarQuadraticCoefficientChange(x[1], x[1], bad)
+        g = 1.0x[1] * x[1] + bad * x[2]
+        for change in (linear, square)
+            @test_throws ArgumentError MOI.modify(opt, c, change)
+            @test_throws ArgumentError MOI.modify(opt, objective, change)
+        end
+        @test_throws ArgumentError MOI.set(opt, MOI.ConstraintFunction(), c, g)
+        @test_throws ArgumentError MOI.set(opt, objective, g)
+    end
+    @test MOI.get(opt, MOI.ConstraintFunction(), c) ≈ f
+    @test MOI.get(opt, objective) ≈ f
+end
+
 @testset "deleted variable" begin
     opt = silent_optimizer()
     x = MOI.add_variables(opt, 3)

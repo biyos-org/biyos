@@ -16,12 +16,33 @@ function check_variables(opt::Optimizer, f::Quadratic)
     return nothing
 end
 
-function load(opt::Optimizer, fun::LibBiyos.BIYOS_index, f::Scalar)
+"""
+    merged(opt, f)
+
+`f` with the terms of a same variable or product summed, refused if biyos would
+refuse it. Called before the first write, so a refused function changes nothing.
+"""
+function merged(opt::Optimizer, f::Scalar)
+    check_variables(opt, f)
     g = MOI.Utilities.canonical(f)
-    checked(opt, LibBiyos.BIYOS_setcstsp, opt.mdl, 1, Ref(fun), Ref(g.constant))
-    load_linear(opt, fun, linear_terms_of(g))
-    if g isa Quadratic
-        load_quadratic(opt, fun, g.quadratic_terms)
+    check_finite(g.constant)
+    foreach(term -> check_finite(term.coefficient), linear_terms_of(g))
+    foreach(term -> check_finite(term.coefficient), quadratic_terms_of(g))
+    return g
+end
+
+function check_finite(value)
+    if !isfinite(value)
+        throw(ArgumentError("biyos takes finite coefficients, not $value"))
+    end
+    return nothing
+end
+
+function load(opt::Optimizer, fun::LibBiyos.BIYOS_index, f::Scalar)
+    checked(opt, LibBiyos.BIYOS_setcstsp, opt.mdl, 1, Ref(fun), Ref(f.constant))
+    load_linear(opt, fun, linear_terms_of(f))
+    if f isa Quadratic
+        load_quadratic(opt, fun, f.quadratic_terms)
     end
     return nothing
 end
@@ -29,6 +50,10 @@ end
 linear_terms_of(f::Affine) = f.terms
 
 linear_terms_of(f::Quadratic) = f.affine_terms
+
+quadratic_terms_of(::Affine) = ()
+
+quadratic_terms_of(f::Quadratic) = f.quadratic_terms
 
 function load_linear(opt::Optimizer, fun, terms)
     nnz = length(terms)
@@ -146,6 +171,7 @@ and `0 + c` exactly `c`.
 """
 function set_linear(opt::Optimizer, fun, change::MOI.ScalarCoefficientChange)
     MOI.throw_if_not_valid(opt, change.variable)
+    check_finite(change.new_coefficient)
     var = column(opt, change.variable)
     vars, coefs = linear_entries(opt, fun)
     held = findfirst(==(var), vars)
@@ -171,6 +197,7 @@ function set_quadratic(
 )
     MOI.throw_if_not_valid(opt, change.variable_1)
     MOI.throw_if_not_valid(opt, change.variable_2)
+    check_finite(change.new_coefficient)
     var1 = column(opt, change.variable_1)
     var2 = column(opt, change.variable_2)
     pair = minmax(var1, var2)

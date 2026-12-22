@@ -39,9 +39,9 @@ function MOI.set(
     ::MOI.ObjectiveFunction{F},
     f::F,
 ) where {F<:Scalar}
-    check_variables(opt, f)
+    g = merged(opt, f)
     clear_objective(opt)
-    load(opt, objective_function(opt), f)
+    load(opt, objective_function(opt), g)
     opt.objective = F
     return nothing
 end
