@@ -250,6 +250,7 @@ value BIYOS_OPT_IPMKKTDENSE The id of `ipm_kkt_dense`.
 value BIYOS_OPT_PREFIXED The id of `pre_fixed`.
 value BIYOS_OPT_PREEMPTY The id of `pre_empty`.
 value BIYOS_OPT_PRESINGLE The id of `pre_single`.
+value BIYOS_OPT_NODESEL The id of `nodesel`.
 since 0.1.0
 
 table Checking

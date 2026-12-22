@@ -518,10 +518,19 @@ constexpr std::array kTable{
                "variable.",
         .versions = {.since = {0, 1, 0}},
     },
+    OptionSpec{
+        .id = Option::NodeSelect,
+        .name = "nodesel",
+        .scope = Scope::Model,
+        .rule = StringRule{.default_value = "best"},
+        .doc = "The rule a tree search uses to pick the next open node: best. No solve reads it "
+               "yet.",
+        .versions = {.since = {0, 1, 0}},
+    },
 };
 
 static_assert(well_formed(kTable, kProject));
-static_assert(kTable.size() == static_cast<std::size_t>(Option::PresolveSingle));
+static_assert(kTable.size() == static_cast<std::size_t>(Option::NodeSelect));
 
 }
 

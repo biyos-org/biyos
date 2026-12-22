@@ -80,6 +80,7 @@ enum class Option
     PresolveFixed = BIYOS_OPT_PREFIXED,
     PresolveEmpty = BIYOS_OPT_PREEMPTY,
     PresolveSingle = BIYOS_OPT_PRESINGLE,
+    NodeSelect = BIYOS_OPT_NODESEL,
 };
 
 enum class OptionKind
