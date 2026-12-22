@@ -55,6 +55,14 @@ The MOI dual of a constraint from its biyos multiplier. biyos makes
 row_dual(multiplier) = multiplier
 
 """
+    row_multiplier(dual)
+
+The biyos multiplier of a constraint from its MOI dual, the inverse of
+[`row_dual`](@ref).
+"""
+row_multiplier(dual) = dual
+
+"""
     bound_dual(S, multiplier)
 
 The MOI dual of the bound `S` of a variable. biyos keeps one multiplier for both

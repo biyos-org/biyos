@@ -178,8 +178,12 @@ end
 
 function MOI.get(opt::Optimizer, ::MOI.ListOfVariableAttributesSet)
     held = MOI.AbstractVariableAttribute[]
-    if has_names(opt, VARIABLES, items_of(opt, VARIABLES))
+    items = items_of(opt, VARIABLES)
+    if has_names(opt, VARIABLES, items)
         push!(held, MOI.VariableName())
+    end
+    if has_starts(opt, PRIMAL_STARTS, items)
+        push!(held, MOI.VariablePrimalStart())
     end
     return held
 end
@@ -190,8 +194,12 @@ function MOI.get(
 ) where {F<:Scalar,S<:Bound}
     held = MOI.AbstractConstraintAttribute[]
     rows = MOI.get(opt, MOI.ListOfConstraintIndices{F,S}())
-    if has_names(opt, ROWS, row.(Ref(opt), rows))
+    cons = row.(Ref(opt), rows)
+    if has_names(opt, ROWS, cons)
         push!(held, MOI.ConstraintName())
+    end
+    if has_starts(opt, DUAL_STARTS, cons)
+        push!(held, MOI.ConstraintDualStart())
     end
     return held
 end

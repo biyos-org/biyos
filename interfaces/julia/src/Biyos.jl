@@ -27,6 +27,7 @@ include("MOI/solve.jl")
 include("MOI/results.jl")
 include("MOI/options.jl")
 include("MOI/attributes/names.jl")
+include("MOI/attributes/starts.jl")
 
 """
     set_library(path)
