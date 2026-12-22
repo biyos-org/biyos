@@ -460,7 +460,7 @@ void Engine::follow(Shift shift)
 
 void Engine::reweight()
 {
-    if (!std::exchange(stale_, false) || !form_.reweight(progress_.mu))
+    if (!std::exchange(stale_, false) || !form_.reweight(progress_.mu, iterate_.x))
     {
         return;
     }

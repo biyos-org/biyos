@@ -161,6 +161,7 @@ using biyos::test::kTall;
 using biyos::test::kTop;
 using biyos::test::linear;
 using biyos::test::loose;
+using biyos::test::pinned;
 using biyos::test::Quadratic;
 using biyos::test::ray;
 using biyos::test::repeated;
@@ -454,6 +455,8 @@ using Traces = std::vector<Trace>;
 class Weighted final : public Problem
 {
   public:
+    explicit Weighted(Problem &inner) : inner_(inner) {}
+
     Shape shape() const override { return inner_.shape(); }
     Bounds variable_bounds() const override { return inner_.variable_bounds(); }
     Bounds row_bounds() const override { return inner_.row_bounds(); }
@@ -480,18 +483,20 @@ class Weighted final : public Problem
         stale += fresh_ ? 0 : 1;
         inner_.hessian(x, weight, weights, values);
     }
-    bool reweight(Real mu) override
+    bool reweight(Real mu, std::span<const Real> x) override
     {
         fresh_ = false;
         mus.push_back(mu);
+        point.assign(x.begin(), x.end());
         return true;
     }
 
     Reals mus;
+    Reals point;
     Index stale = 0;
 
   private:
-    Quadratic inner_ = ray(1.0);
+    Problem &inner_;
     bool fresh_ = true;
 };
 
@@ -2061,7 +2066,8 @@ TEST_F(EngineTest, Reweighted)
     options.set_string(Option::IpmBarrier, "shifting");
     options.set_string(Option::IpmGlobalize, "watched");
     options.set_int(Option::IterationLimit, 3);
-    Weighted problem;
+    Quadratic inner = ray(1.0);
+    Weighted problem(inner);
     const Index taken = solve(problem, {1.0}).iterations;
     EXPECT_TRUE(problem.mus.empty());
     EXPECT_EQ(watch.resets, 0);
@@ -2076,6 +2082,21 @@ TEST_F(EngineTest, Reweighted)
     }
     EXPECT_EQ(problem.stale, 0);
     EXPECT_EQ(watch.resets, 2 * taken);
+}
+
+TEST_F(EngineTest, Point)
+{
+    options.set_string(Option::IpmBarrier, "shifting");
+    options.set_int(Option::IterationLimit, 3);
+    watch.update = true;
+    constexpr Real kPinned = 1.5;
+    Quadratic inner = pinned(kPinned);
+    Weighted problem(inner);
+    const Outcome outcome = solve(problem, {1.0, kPinned});
+    ASSERT_EQ(problem.point.size(), 2U);
+    ASSERT_EQ(outcome.iterate.x.size(), 1U);
+    EXPECT_DOUBLE_EQ(problem.point[0], outcome.iterate.x[0]);
+    EXPECT_DOUBLE_EQ(problem.point[1], kPinned);
 }
 
 TEST_F(EngineTest, Retry)

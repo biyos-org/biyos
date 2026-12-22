@@ -38,6 +38,11 @@ class Shaped final : public ipm::Problem
     {
         seen.assign(x.begin(), x.end());
     }
+    bool reweight(Real, std::span<const Real> x) override
+    {
+        seen.assign(x.begin(), x.end());
+        return false;
+    }
 
     ipm::Shape size{.variables = 1, .rows = 1};
     std::vector<Real> lower{0.0};

@@ -382,3 +382,13 @@ TEST_F(FormTest, Point)
     built.hessian(std::vector<Real>{0.5}, 1.0, std::vector<Real>{1.0}, hessian, timing);
     EXPECT_EQ(shaped.seen, (std::vector<Real>{0.5}));
 }
+
+TEST_F(FormTest, Reweight)
+{
+    Shaped shaped;
+    Form built = form(shaped);
+    std::vector<Real> hessian(1);
+    built.hessian(std::vector<Real>{0.5}, 1.0, std::vector<Real>{1.0}, hessian, timing);
+    EXPECT_FALSE(built.reweight(0.1, std::vector<Real>{0.25}));
+    EXPECT_EQ(shaped.seen, (std::vector<Real>{0.25}));
+}
