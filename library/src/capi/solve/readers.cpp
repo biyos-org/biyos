@@ -49,6 +49,11 @@ void get_objective(const Result &result, BIYOS_real *val)
     *require(val, "val") = result.objective;
 }
 
+void get_bound(const Result &result, BIYOS_real *val)
+{
+    *require(val, "val") = result.bound;
+}
+
 void get_listed(const Result &result, Values values, List list, BIYOS_real *val)
 {
     const std::vector<Real> &from = result.point.*values.array;
@@ -94,6 +99,16 @@ BIYOS_int BIYOS_getresclm(const BIYOS_result *res)
 BIYOS_status BIYOS_getresobj(const BIYOS_result *res, BIYOS_real *val)
 {
     return guarded<get_objective>(res, val);
+}
+
+BIYOS_status BIYOS_getresbnd(const BIYOS_result *res, BIYOS_real *val)
+{
+    return guarded<get_bound>(res, val);
+}
+
+BIYOS_offset BIYOS_getnresnode(const BIYOS_result *res)
+{
+    return res == nullptr ? 0 : res->core.nodes;
 }
 
 BIYOS_status BIYOS_getresxsp(const BIYOS_result *res,

@@ -4363,6 +4363,25 @@ function BIYOS_getresobj(res, val)
     )
 end
 
+function BIYOS_getresbnd(res, val)
+    return ccall(
+        (:BIYOS_getresbnd, libbiyos),
+        BIYOS_status,
+        (Ptr{BIYOS_result}, Ptr{BIYOS_real}),
+        res,
+        val,
+    )
+end
+
+function BIYOS_getnresnode(res)
+    return ccall(
+        (:BIYOS_getnresnode, libbiyos),
+        BIYOS_offset,
+        (Ptr{BIYOS_result},),
+        res,
+    )
+end
+
 function BIYOS_getresxsp(res, n, var, val)
     return ccall(
         (:BIYOS_getresxsp, libbiyos),

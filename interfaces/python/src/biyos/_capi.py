@@ -451,6 +451,8 @@ def _declare_results(lib: ctypes.CDLL) -> None:
     for name in ("trm", "prim", "dual", "clm"):
         _reader(lib, f"BIYOS_getres{name}", c_integer, c_void_p)
     _declare(lib, "BIYOS_getresobj", c_void_p, _REALS)
+    _declare(lib, "BIYOS_getresbnd", c_void_p, _REALS)
+    _reader(lib, "BIYOS_getnresnode", c_offset, c_void_p)
     for name in ("x", "conmul", "varmul"):
         _declare_pair(lib, f"BIYOS_getres{name}", _REALS)
     _reader(lib, "BIYOS_getnrestest", c_index, c_void_p)

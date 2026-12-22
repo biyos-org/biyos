@@ -9,7 +9,7 @@ from biyos._capi import lib
 from biyos._convert.arrays import counted, picked
 from biyos._convert.handles import Handles
 from biyos._convert.integers import integer
-from biyos._convert.numbers import Index, Real, c_integer, c_real
+from biyos._convert.numbers import Index, Offset, Real, c_integer, c_real
 from biyos._convert.text import text
 from biyos._env.held import Held
 from biyos._model.blocks import (
@@ -154,6 +154,38 @@ class Result(Held):
         val = c_real()
         self._checked(lib.BIYOS_getresobj, byref(val))
         return val.value
+
+    def getbnd(self) -> Real:
+        """Return the bound the solve proved on the objective.
+
+        Returns
+        -------
+        val
+            The bound: no objective value on the feasible set is better.
+            ``-inf`` when minimising and ``inf`` when maximising if the
+            solve proved none.
+
+        See Also
+        --------
+        BIYOS_getresbnd
+        """
+        val = c_real()
+        self._checked(lib.BIYOS_getresbnd, byref(val))
+        return val.value
+
+    def getnnode(self) -> Offset:
+        """Return the number of nodes a tree search solved.
+
+        Returns
+        -------
+        n
+            The number of nodes, 0 when no tree search ran.
+
+        See Also
+        --------
+        BIYOS_getnresnode
+        """
+        return self._read(lib.BIYOS_getnresnode)
 
     @overload
     def getx(self, var: One[Variable]) -> Real: ...

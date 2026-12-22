@@ -14,8 +14,8 @@ see BIYOS_index
 since 0.1.0
 
 type BIYOS_offset
-summary An offset into an array of terms, a count of entries, or a total of terms.
-note A 64-bit signed integer, `int64_t` of `<stdint.h>`, since a model may hold more than $2^{31}$ terms.
+summary An offset into an array of terms, a count of entries, a total of terms, or the number of nodes of a tree search.
+note A 64-bit signed integer, `int64_t` of `<stdint.h>`, since a model may hold more than $2^{31}$ terms and a tree search may solve more than $2^{31}$ nodes.
 see BIYOS_index
 since 0.1.0
 
@@ -3404,7 +3404,24 @@ param res in The result.
 param val out Receives the value of the objective at the primal point.
 return `BIYOS_OK` once `*val` is written.
 error BIYOS_ERR_BADARG `val` is null.
-see BIYOS_getresxsp
+see BIYOS_getresxsp BIYOS_getresbnd
+since 0.1.0
+
+function BIYOS_getresbnd
+summary Read the bound a solve proved on the objective.
+param res in The result.
+param val out Receives the bound: no objective value on the feasible set is better.
+return `BIYOS_OK` once `*val` is written.
+error BIYOS_ERR_BADARG `val` is null.
+note A solve that proved no bound gives `-BIYOS_INF` when it minimises and `BIYOS_INF` when it maximises.
+see BIYOS_getresobj BIYOS_getnresnode
+since 0.1.0
+
+function BIYOS_getnresnode
+summary Give the number of nodes a tree search solved.
+param res in The result.
+return The number of nodes; 0 when no tree search ran and for a null result.
+see BIYOS_getresbnd
 since 0.1.0
 
 function BIYOS_getresxsp BIYOS_getresxrg

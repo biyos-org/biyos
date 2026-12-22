@@ -12,6 +12,7 @@ from biyos import (
     CriterionKind,
     EventKind,
     EventLevel,
+    ObjectiveSense,
     ResultStatus,
     Termination,
     VariableKind,
@@ -101,6 +102,22 @@ def test_nlp(model):
         assert near(res.getobj(), objective)
         assert near(res.getx(x), point)
         assert near(res.getconmul(row), y)
+
+
+def test_unproved(model):
+    qp(model)
+    with model.solve() as res:
+        assert res.getbnd() == -math.inf
+        assert res.getnnode() == 0
+
+
+def test_maximised(model):
+    x = model.addvar(1, lb=0.0, ub=1.0)
+    model.addobj(x[0], sense=ObjectiveSense.MAXIMIZE)
+    with model.solve() as res:
+        assert near(res.getobj(), 1.0)
+        assert res.getbnd() == math.inf
+        assert res.getnnode() == 0
 
 
 def test_tests(model):
@@ -210,6 +227,10 @@ def test_close(model):
         res.getobj()
     with pytest.raises(ValueError, match="the result is closed"):
         res.gettrm()
+    with pytest.raises(ValueError, match="the result is closed"):
+        res.getbnd()
+    with pytest.raises(ValueError, match="the result is closed"):
+        res.getnnode()
     with pytest.raises(ValueError, match="the result is closed"):
         res.getx(0)
 

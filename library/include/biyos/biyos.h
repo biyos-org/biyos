@@ -1499,6 +1499,8 @@ BIYOS_API BIYOS_int BIYOS_getresprim(const BIYOS_result *res);
 BIYOS_API BIYOS_int BIYOS_getresdual(const BIYOS_result *res);
 BIYOS_API BIYOS_int BIYOS_getresclm(const BIYOS_result *res);
 BIYOS_API BIYOS_status BIYOS_getresobj(const BIYOS_result *res, BIYOS_real *val);
+BIYOS_API BIYOS_status BIYOS_getresbnd(const BIYOS_result *res, BIYOS_real *val);
+BIYOS_API BIYOS_offset BIYOS_getnresnode(const BIYOS_result *res);
 BIYOS_API BIYOS_status BIYOS_getresxsp(const BIYOS_result *res,
                                        BIYOS_index n,
                                        const BIYOS_index *var,

@@ -8,6 +8,7 @@ extern char int_size[sizeof(BIYOS_int) == 4 ? 1 : -1];
 extern char offset_size[sizeof(BIYOS_offset) == 8 ? 1 : -1];
 extern char real_size[sizeof(BIYOS_real) == 8 ? 1 : -1];
 extern char mask_size[sizeof(BIYOS_mask) == 8 ? 1 : -1];
+extern char node_size[sizeof(BIYOS_getnresnode(NULL)) == 8 ? 1 : -1];
 extern char mask_sign[(BIYOS_mask)-1 > 0 ? 1 : -1];
 extern char error_size[offsetof(BIYOS_error, size) == 0 ? 1 : -1];
 extern char error_status[offsetof(BIYOS_error, status) == sizeof(size_t) ? 1 : -1];
@@ -662,13 +663,15 @@ static BIYOS_status read_result(const BIYOS_result *res)
 {
     const BIYOS_index var = 0;
     BIYOS_real obj = 1.0;
+    BIYOS_real bnd = 0.0;
     BIYOS_real x = 0.0;
     BIYOS_real z = 1.0;
     if (BIYOS_getrestrm(res) != BIYOS_TRM_LOCAL || BIYOS_getresprim(res) != BIYOS_RES_FEAS ||
         BIYOS_getresdual(res) != BIYOS_RES_FEAS || BIYOS_getresclm(res) != BIYOS_CLM_LOCAL ||
         BIYOS_getresobj(res, &obj) != BIYOS_OK || fabs(obj) > 1e-6 ||
-        BIYOS_getresxsp(res, 1, &var, &x) != BIYOS_OK || fabs(x - 1.0) > 1e-6 ||
-        BIYOS_getresxrg(res, 0, 1, &x) != BIYOS_OK ||
+        BIYOS_getresbnd(res, &bnd) != BIYOS_OK || !isinf(bnd) || bnd > 0.0 ||
+        BIYOS_getnresnode(res) != 0 || BIYOS_getresxsp(res, 1, &var, &x) != BIYOS_OK ||
+        fabs(x - 1.0) > 1e-6 || BIYOS_getresxrg(res, 0, 1, &x) != BIYOS_OK ||
         BIYOS_getresconmulsp(res, 0, NULL, NULL) != BIYOS_OK ||
         BIYOS_getresconmulrg(res, 0, 0, NULL) != BIYOS_OK ||
         BIYOS_getresvarmulsp(res, 1, &var, &z) != BIYOS_OK ||
