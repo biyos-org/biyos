@@ -68,10 +68,9 @@ using biyos::test::allocations;
 using biyos::test::arrow;
 using biyos::test::clique;
 using biyos::test::default_tolerances;
-using biyos::test::fail_after;
 using biyos::test::kWide;
+using biyos::test::PendingFailure;
 using biyos::test::refusal;
-using biyos::test::stop_failing;
 using biyos::test::tail_squares;
 using biyos::test::variables;
 using biyos::test::waves_of;
@@ -94,14 +93,6 @@ constexpr std::array kUnary{
     Operator::Cos,      Operator::Tan,   Operator::Abs,     Operator::Asin, Operator::Acos,
     Operator::Atan,     Operator::Sinh,  Operator::Cosh,    Operator::Tanh, Operator::Asinh,
     Operator::Acosh,    Operator::Atanh, Operator::Entropy, Operator::Erf,
-};
-
-struct PendingFailure
-{
-    explicit PendingFailure(std::size_t successes) noexcept { fail_after(successes); }
-    PendingFailure(const PendingFailure &) = delete;
-    PendingFailure &operator=(const PendingFailure &) = delete;
-    ~PendingFailure() { stop_failing(); }
 };
 
 std::vector<Offset> ids(std::span<const Offset> nodes)

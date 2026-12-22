@@ -28,20 +28,11 @@ using biyos::option_table;
 using biyos::OptionSource;
 using biyos::Settings;
 using biyos::SystemClock;
-using biyos::test::fail_after;
-using biyos::test::stop_failing;
+using biyos::test::PendingFailure;
 
 constexpr std::size_t kAttempts = 1000;
 constexpr std::string_view kBefore = "a file name too long to sit inside the string";
 constexpr std::string_view kAfter = "another file name too long to sit inside the string";
-
-struct PendingFailure
-{
-    explicit PendingFailure(std::size_t successes) noexcept { fail_after(successes); }
-    PendingFailure(const PendingFailure &) = delete;
-    PendingFailure &operator=(const PendingFailure &) = delete;
-    ~PendingFailure() { stop_failing(); }
-};
 
 std::string reproducer()
 {
