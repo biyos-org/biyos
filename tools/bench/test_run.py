@@ -401,6 +401,33 @@ class RunTest(unittest.TestCase):
         self.assertEqual(entry["outcome"], "refused")
         self.assertIn("qp/qp.mtx", entry["detail"])
 
+    def test_shared_archive(self):
+        members = {"bard1.nl": "nl", "bard2.nl": "broken"}
+        archive = self.archived("macmpec", members)
+        path = self.root / "macmpec.txt"
+        path.write_text(
+            f"bard1 {archive.url}#bard1.nl {archive.sha256} nl\n"
+            f"bard2 {archive.url}#bard2.nl {archive.sha256} nl\n"
+        )
+        entries = self.records(*parse_list(path))
+        outcomes = [(entry["instance"], entry["outcome"]) for entry in entries]
+        self.assertEqual(outcomes, [("bard1", "same"), ("bard2", "error")])
+        folder = self.cache / "macmpec"
+        self.assertEqual(list(folder.iterdir()), [folder / "macmpec.tar.gz"])
+
+    def test_member_outside(self):
+        members = ("/bard1.nl", "../bard1.nl", "stubs/../bard1.nl")
+        archive = self.archived("macmpec", dict.fromkeys(members, "nl"))
+        path = self.root / "macmpec.txt"
+        for member in members:
+            with self.subTest(member):
+                path.write_text(
+                    f"bard1 {archive.url}#{member} {archive.sha256} nl\n"
+                )
+                entry = self.records(*parse_list(path))[-1]
+                self.assertEqual(entry["outcome"], "refused")
+                self.assertIn(member, entry["detail"])
+
     def test_archive_link(self):
         path = self.file_of("qp.tar.gz")
         path.parent.mkdir(exist_ok=True)
