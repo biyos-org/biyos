@@ -7,9 +7,20 @@
 #include <string>
 #include <string_view>
 #include <variant>
+#include <vector>
 
 namespace biyos
 {
+
+namespace
+{
+
+std::string numbered(int number, std::string_view name)
+{
+    return text_of(number) + " (" + std::string(name) + ")";
+}
+
+}
 
 std::string subject(std::string_view name)
 {
@@ -18,44 +29,46 @@ std::string subject(std::string_view name)
 
 std::string joined(std::span<const EnumValue> values)
 {
-    std::string text;
+    std::vector<std::string> names;
     for (const EnumValue &value : values)
     {
-        if (!text.empty())
-        {
-            text += ", ";
-        }
-        text += text_of(value.number) + " (" + std::string(value.name) + ")";
+        names.push_back(numbered(value.number, value.name));
     }
-    return text;
+    return joined(names);
 }
 
 std::string joined(std::span<const FlagPart> parts)
 {
-    std::string text;
+    std::vector<std::string> names;
     for (const FlagPart &part : parts)
+    {
+        names.push_back(numbered(std::countr_zero(part.bit), part.name));
+    }
+    return joined(names);
+}
+
+std::string joined(std::span<const std::string> names)
+{
+    std::string text;
+    for (const std::string &name : names)
     {
         if (!text.empty())
         {
             text += ", ";
         }
-        text += text_of(std::countr_zero(part.bit)) + " (" + std::string(part.name) + ")";
+        text += name;
     }
     return text;
 }
 
 std::string bits(Mask mask)
 {
-    std::string text = std::has_single_bit(mask) ? "bit " : "bits ";
+    std::vector<std::string> numbers;
     for (Mask rest = mask; rest != 0; rest &= rest - 1)
     {
-        if (rest != mask)
-        {
-            text += ", ";
-        }
-        text += text_of(std::countr_zero(rest));
+        numbers.push_back(text_of(std::countr_zero(rest)));
     }
-    return text;
+    return (std::has_single_bit(mask) ? "bit " : "bits ") + joined(numbers);
 }
 
 std::string_view noun(const BoolRule &)

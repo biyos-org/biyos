@@ -13,6 +13,7 @@ namespace biyos
 std::string subject(std::string_view name);
 std::string joined(std::span<const EnumValue> values);
 std::string joined(std::span<const FlagPart> parts);
+std::string joined(std::span<const std::string> names);
 std::string bits(Mask mask);
 std::string_view noun(const BoolRule &);
 std::string_view noun(const IntRule &);
