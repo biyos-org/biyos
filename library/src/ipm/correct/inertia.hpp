@@ -33,7 +33,7 @@ class Inertial final : public Correction
 
   private:
     void do_prepare(const linalg::LinearSolver::Capabilities &capabilities, bool definite) override;
-    std::optional<Delta> raised(bool has_zeros, Real mu) noexcept;
+    std::optional<Delta> raised(bool suspect, Real mu) noexcept;
     Real next() const noexcept;
     Real kept() const noexcept;
     Real start() const noexcept;
@@ -41,6 +41,8 @@ class Inertial final : public Correction
 
     Real accepted_ = 0.0;
     std::optional<Delta> trial_;
+    bool definite_ = false;
+    bool clearing_ = false;
 };
 
 }

@@ -1759,7 +1759,7 @@ TEST_F(EngineTest, Unused)
     Quadratic problem = unused();
     solve(problem, {0.5, 0.0});
     ASSERT_GE(iterations.size(), 2U);
-    EXPECT_NE(field(iterations[1], "deltac"), "0");
+    EXPECT_EQ(field(iterations[1], "deltac"), "0");
     EXPECT_TRUE(messages.empty());
 }
 
@@ -1770,9 +1770,8 @@ TEST_F(EngineTest, Loose)
     const Outcome outcome = solve(problem, {0.5, 0.0});
     expect_local(outcome);
     ASSERT_GE(iterations.size(), 2U);
-    EXPECT_NE(field(iterations[1], "deltac"), "0");
-    ASSERT_EQ(messages.size(), 1U);
-    EXPECT_EQ(messages[0].text, kSingular);
+    EXPECT_EQ(field(iterations[1], "deltac"), "0");
+    EXPECT_TRUE(messages.empty());
 }
 
 TEST_F(EngineTest, Unshifted)
