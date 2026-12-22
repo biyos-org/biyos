@@ -1,6 +1,6 @@
 using Biyos
 using Biyos: LibBiyos
-using Base.CoreLogging: AbstractLogger, Debug, Error, Info, with_logger
+using Base.CoreLogging: AbstractLogger, Debug, Error, with_logger
 using Test
 
 const OK = LibBiyos.BIYOS_OK
@@ -155,9 +155,12 @@ end
     @testset "events" begin
         logger = TestLogger(; min_level = Debug)
         @test solved(logger).raised === nothing
+        spans = filter(r -> haskey(r.kwargs, :edge), logger.logs)
+        @test !isempty(spans)
+        @test all(r -> r.level == Debug, spans)
         iterations = filter(r -> haskey(r.kwargs, :iter), logger.logs)
         @test !isempty(iterations)
-        @test all(r -> r.level == Info, iterations)
+        @test all(r -> r.level == Debug, iterations)
         @test all(r -> r._module == Biyos, iterations)
         @test all(r -> r.kwargs[:iter] isa String, iterations)
         @test all(
@@ -165,6 +168,13 @@ end
             iterations,
         )
         @test !occursin("iter=", first(iterations).message)
+    end
+
+    @testset "default logger" begin
+        logger = TestLogger()
+        @test solved(logger).raised === nothing
+        @test !any(r -> haskey(r.kwargs, :edge), logger.logs)
+        @test !any(r -> haskey(r.kwargs, :iter), logger.logs)
     end
 
     @testset "error event" begin

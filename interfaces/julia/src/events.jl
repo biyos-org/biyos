@@ -14,13 +14,16 @@ const LEVELS = Dict(
     LibBiyos.BIYOS_EVTLVL_ERR => Error,
 )
 
+const TRACES = (LibBiyos.BIYOS_EVTKND_SPAN, LibBiyos.BIYOS_EVTKND_ITER)
+
 """
     Relay(env)
 
-Send the events of the biyos environment `env` to Julia logging, each at its
-level, with its text as the message, its time and fields as key-value pairs and
-its module as the group. The library holds the relay's address, so its owner
-roots it until `env` is freed, and makes the calls on `env` and its models
+Send the events of the biyos environment `env` to Julia logging, with the text
+as the message, the time and fields as key-value pairs and the module as the
+group. A message keeps its level. Iterations and spans go to `Debug`, which
+Julia's default logger hides. The library holds the relay's address, so its
+owner roots it until `env` is freed, and makes the calls on `env` and its models
 through [`guard`](@ref).
 """
 mutable struct Relay
@@ -66,13 +69,30 @@ trampoline() =
     @cfunction(deliver, Cvoid, (Ptr{LibBiyos.BIYOS_event}, Ptr{Cvoid}))
 
 function log_event(evt::Ptr{LibBiyos.BIYOS_event})
-    level = LEVELS[LibBiyos.BIYOS_getevtlvl(evt)]
-    text = unsafe_string(LibBiyos.BIYOS_getevttext(evt))
-    group = Symbol(unsafe_string(LibBiyos.BIYOS_getevtmod(evt)))
-    fields = fields_of(evt)
-    @logmsg level text _group = group _file = nothing _line = nothing fields...
+    level = level_of(evt)
+    @logmsg(
+        level,
+        text_of(evt),
+        _group = group_of(evt),
+        _file = nothing,
+        _line = nothing,
+        fields_of(evt)...,
+    )
     return nothing
 end
+
+function level_of(evt::Ptr{LibBiyos.BIYOS_event})
+    if LibBiyos.BIYOS_getevtknd(evt) in TRACES
+        return Debug
+    end
+    return LEVELS[LibBiyos.BIYOS_getevtlvl(evt)]
+end
+
+text_of(evt::Ptr{LibBiyos.BIYOS_event}) =
+    unsafe_string(LibBiyos.BIYOS_getevttext(evt))
+
+group_of(evt::Ptr{LibBiyos.BIYOS_event}) =
+    Symbol(unsafe_string(LibBiyos.BIYOS_getevtmod(evt)))
 
 function fields_of(evt::Ptr{LibBiyos.BIYOS_event})
     count = LibBiyos.BIYOS_getnevtfld(evt)
