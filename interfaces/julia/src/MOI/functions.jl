@@ -96,6 +96,11 @@ function read_constant(opt::Optimizer, fun)
 end
 
 function read_linear(opt::Optimizer, fun)
+    vars, coefs = linear_entries(opt, fun)
+    return MOI.ScalarAffineTerm.(coefs, variable.(Ref(opt), vars))
+end
+
+function linear_entries(opt::Optimizer, fun)
     nnz = Ref{LibBiyos.BIYOS_offset}()
     funs = Ref(fun)
     checked(opt, LibBiyos.BIYOS_getnrlintermsp, opt.mdl, 1, funs, nnz)
@@ -104,10 +109,15 @@ function read_linear(opt::Optimizer, fun)
     none = C_NULL
     reader = LibBiyos.BIYOS_getrlintermsp
     checked(opt, reader, opt.mdl, 1, funs, nnz[], none, vars, coefs)
-    return MOI.ScalarAffineTerm.(coefs, variable.(Ref(opt), vars))
+    return vars, coefs
 end
 
 function read_quadratic(opt::Optimizer, fun)
+    first, second, coefs = quadratic_entries(opt, fun)
+    return quadratic_term.(Ref(opt), first, second, coefs)
+end
+
+function quadratic_entries(opt::Optimizer, fun)
     nnz = Ref{LibBiyos.BIYOS_offset}()
     funs = Ref(fun)
     checked(opt, LibBiyos.BIYOS_getnquadtermsp, opt.mdl, 1, funs, nnz)
@@ -117,7 +127,7 @@ function read_quadratic(opt::Optimizer, fun)
     none = C_NULL
     reader = LibBiyos.BIYOS_getquadtermsp
     checked(opt, reader, opt.mdl, 1, funs, nnz[], none, first, second, coefs)
-    return quadratic_term.(Ref(opt), first, second, coefs)
+    return first, second, coefs
 end
 
 function quadratic_term(opt::Optimizer, var1, var2, coef)
@@ -125,4 +135,62 @@ function quadratic_term(opt::Optimizer, var1, var2, coef)
     first = variable(opt, var1)
     second = variable(opt, var2)
     return MOI.ScalarQuadraticTerm(coefficient, first, second)
+end
+
+"""
+    set_linear(opt, fun, change)
+
+Make the coefficient of `change.variable` in `fun` the one asked. biyos only
+adds to a held coefficient, so the held one goes first: `h + -h` is exactly 0
+and `0 + c` exactly `c`.
+"""
+function set_linear(opt::Optimizer, fun, change::MOI.ScalarCoefficientChange)
+    MOI.throw_if_not_valid(opt, change.variable)
+    var = column(opt, change.variable)
+    vars, coefs = linear_entries(opt, fun)
+    held = findfirst(==(var), vars)
+    adder = LibBiyos.BIYOS_addlinterm
+    if held !== nothing
+        checked(opt, adder, opt.mdl, 1, Ref(fun), Ref(var), Ref(-coefs[held]))
+    end
+    asked = Ref(Float64(change.new_coefficient))
+    checked(opt, adder, opt.mdl, 1, Ref(fun), Ref(var), asked)
+    return nothing
+end
+
+"""
+    set_quadratic(opt, fun, change)
+
+Make the coefficient of a product in `fun` the one asked, as `set_linear` does,
+on the pair biyos holds with the lower variable first.
+"""
+function set_quadratic(
+    opt::Optimizer,
+    fun,
+    change::MOI.ScalarQuadraticCoefficientChange,
+)
+    MOI.throw_if_not_valid(opt, change.variable_1)
+    MOI.throw_if_not_valid(opt, change.variable_2)
+    var1 = column(opt, change.variable_1)
+    var2 = column(opt, change.variable_2)
+    pair = minmax(var1, var2)
+    first, second, coefs = quadratic_entries(opt, fun)
+    held = findfirst(k -> (first[k], second[k]) == pair, eachindex(coefs))
+    if held !== nothing
+        add_product(opt, fun, pair, -coefs[held])
+    end
+    term = MOI.ScalarQuadraticTerm(
+        change.new_coefficient,
+        change.variable_1,
+        change.variable_2,
+    )
+    add_product(opt, fun, pair, product_coefficient(term))
+    return nothing
+end
+
+function add_product(opt::Optimizer, fun, pair, coef)
+    var1, var2 = pair
+    adder = LibBiyos.BIYOS_addquadterm
+    checked(opt, adder, opt.mdl, 1, Ref(fun), Ref(var1), Ref(var2), Ref(coef))
+    return nothing
 end

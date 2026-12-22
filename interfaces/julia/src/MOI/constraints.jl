@@ -134,6 +134,28 @@ function MOI.set(
     return nothing
 end
 
+function MOI.modify(
+    opt::Optimizer,
+    c::Row{<:Scalar,<:Bound},
+    change::MOI.ScalarCoefficientChange,
+)
+    MOI.throw_if_not_valid(opt, c)
+    fun, _, _ = read_row(opt, c)
+    set_linear(opt, fun, change)
+    return nothing
+end
+
+function MOI.modify(
+    opt::Optimizer,
+    c::Row{Quadratic,<:Bound},
+    change::MOI.ScalarQuadraticCoefficientChange,
+)
+    MOI.throw_if_not_valid(opt, c)
+    fun, _, _ = read_row(opt, c)
+    set_quadratic(opt, fun, change)
+    return nothing
+end
+
 function read_row(opt::Optimizer, c::Row)
     fun = Ref{LibBiyos.BIYOS_index}()
     lb = Ref{Float64}()
