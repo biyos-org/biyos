@@ -37,6 +37,7 @@ using biyos::test::nl::printed;
 using biyos::test::nl::read_sample;
 using biyos::test::nl::refusal;
 using biyos::test::nl::refused;
+using biyos::test::nl::reread;
 using biyos::test::nl::square_of;
 using biyos::test::nl::tiny_fault;
 using biyos::test::nl::tiny_with;
@@ -117,6 +118,60 @@ J2 2
 1 1
 G0 1
 0 1
+)";
+
+constexpr std::string_view kBetweenNlFile = R"(g3 1 1 0
+ 2 5 1 0 0
+ 2 0 1 1 0 0
+ 0 0
+ 1 0 0
+ 0 0 0 1
+ 0 0 0 0 0
+ 8 1
+ 0 0
+ 0 0 0 0 0
+C0
+o5
+v0
+n2
+C1
+o5
+v0
+n2
+C2
+n0
+C3
+n0
+C4
+n0
+O0 0
+n0
+r
+5 1 1
+1 4
+2 -4
+5 1 2
+1 3
+b
+2 0
+2 0
+k1
+4
+J0 2
+0 0
+1 1
+J1 2
+0 0
+1 2
+J2 1
+0 1
+J3 2
+0 1
+1 1
+J4 1
+1 1
+G0 1
+1 1
 )";
 
 constexpr std::string_view kTwiceNlFile = R"(g3 1 1 0
@@ -552,6 +607,34 @@ TEST(NlTest, KeptPairs)
     const std::vector<Real> x{0.5, -0.25};
     expect_kept(nonnegative(), x);
     expect_kept(mixed(), x);
+}
+
+TEST(NlTest, KeptRows)
+{
+    for (const std::string_view text : {kNonnegativeNlFile, kBetweenNlFile})
+    {
+        const Model model = read_sample(text);
+        EXPECT_EQ(difference(model, reread(model)), "") << printed(model);
+    }
+}
+
+TEST(NlTest, SharedPair)
+{
+    Model model = nonnegative();
+    model.add_constraints(std::vector{
+        Constraint{.function = 2, .lower = -kInfinity, .upper = 5.0},
+        Constraint{.function = 0, .lower = -kInfinity, .upper = 6.0},
+    });
+    const Index first = 0;
+    const Complement shared{.function = 3, .lower = 0.0, .upper = kInfinity, .multiplier = 1};
+    model.set_complements(std::span(&first, 1), std::span(&shared, 1));
+    const Model back = reread(model);
+    EXPECT_EQ(back.complement(0).multiplier, 1);
+    ASSERT_EQ(back.n_constraints(), 3);
+    for (Index k = 0; k < 3; ++k)
+    {
+        EXPECT_EQ(back.constraint(k).upper, model.constraint(k).upper) << k;
+    }
 }
 
 TEST(NlTest, PairFunction)
