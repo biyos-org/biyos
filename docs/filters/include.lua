@@ -1,4 +1,9 @@
 local kWidth = 76
+local kHeaders = {
+    c = {open = "/*", close = "*/"},
+    python = {open = '"""', close = '"""'},
+    julia = {open = "#=", close = "=#"},
+}
 
 local function root()
     return pandoc.path.directory(quarto.project.directory)
@@ -17,22 +22,30 @@ local function read(path)
     return lines
 end
 
-local function header_end(lines, python)
-    local open = python and '"""' or "/*"
-    local close = python and '"""' or "*/"
+local function language(block, path)
+    for name in pairs(kHeaders) do
+        if block.classes:includes(name) then
+            return name
+        end
+    end
+    error("no known language for " .. path)
+end
+
+local function header_end(lines, header)
+    local open = header.open
     if not lines[1] or lines[1]:sub(1, #open) ~= open then
         return 0
     end
     for k, line in ipairs(lines) do
-        if line:find(close, k == 1 and #open + 1 or 1, true) then
+        if line:find(header.close, k == 1 and #open + 1 or 1, true) then
             return k
         end
     end
     return #lines
 end
 
-local function body(lines, python)
-    local first = header_end(lines, python) + 1
+local function body(lines, header)
+    local first = header_end(lines, header) + 1
     while lines[first] == "" do
         first = first + 1
     end
@@ -103,8 +116,9 @@ function CodeBlock(block)
     if not path then
         return nil
     end
-    local python = block.classes:includes("python")
-    local lines = body(read(path), python)
+    local name = language(block, path)
+    local python = name == "python"
+    local lines = body(read(path), kHeaders[name])
     local names = block.attributes.item
     local text = names and select(lines, names, python, path) or table.concat(lines, "\n")
     check(text, path)
