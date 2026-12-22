@@ -350,6 +350,7 @@ biyos_add_test(test_solver
     solver/test_refuse.cpp
     solver/test_solve.cpp
     solver/test_verify.cpp
+    solver/utils/derivatives.cpp
     solver/utils/models.cpp)
 target_include_directories(test_solver PRIVATE linalg/utils model/utils presolve/utils solver/utils utils)
 target_link_libraries(test_solver PRIVATE biyos_internal)
