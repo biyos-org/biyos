@@ -112,6 +112,20 @@ end
     @test isempty(MOI.get(opt, held))
 end
 
+@testset "name lookup" begin
+    opt = Biyos.Optimizer()
+    x, _ = projection(opt)
+    for T in (MOI.VariableIndex, MOI.ConstraintIndex)
+        @test (@test_logs MOI.get(opt, T, "absent")) === nothing
+    end
+    MOI.set.(opt, MOI.VariableName(), x, "twin")
+    twins() = MOI.get(opt, MOI.VariableIndex, "twin")
+    refusal = @test_logs thrown(twins)
+    @test refusal isa ErrorException
+    @test occursin("twin", refusal.msg)
+    @test !MOI.get(opt, MOI.Silent())
+end
+
 @testset "result kept" begin
     opt = Biyos.Optimizer()
     projection(opt)

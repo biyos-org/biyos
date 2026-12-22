@@ -45,6 +45,21 @@ mutable struct Relay
     end
 end
 
+"""
+    quietly(f, relay)
+
+Call `f()` while `relay` is silent, for a refusal the caller answers itself.
+"""
+function quietly(f, relay::Relay)
+    silent = relay.silent
+    relay.silent = true
+    try
+        return f()
+    finally
+        relay.silent = silent
+    end
+end
+
 function add_hook(relay::Relay, hook::Ptr{Cvoid}, kind)
     data = pointer_from_objref(relay)
     lowest = LibBiyos.BIYOS_EVTLVL_DBG
