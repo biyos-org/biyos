@@ -34,4 +34,18 @@ Real one_norm(std::span<const Real> values) noexcept
     return norm;
 }
 
+Real two_norm(std::span<const Real> values) noexcept
+{
+    Real norm = 0.0;
+    for (const Real value : values)
+    {
+        if (std::isnan(value))
+        {
+            return value;
+        }
+        norm = std::hypot(norm, value);
+    }
+    return norm;
+}
+
 }
