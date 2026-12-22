@@ -84,16 +84,26 @@ Quadratic curved(Real curvature)
     return {{.linear = {1.0, 0.0}, .quadratic = {curvature, 0.0, 0.0, curvature}}, variables, rows};
 }
 
-Quadratic deficient(Real curvature)
+Quadratic repeated(Real curvature, std::size_t copies)
 {
     const std::vector<Bound> variables{{.lower = 0.0, .upper = 2.0},
                                        {.lower = -kInfinity, .upper = kInfinity},
                                        {.lower = -kInfinity, .upper = kInfinity}};
-    const Row row{.function = {.linear = {1.0, 1.0, 0.0}, .quadratic = {}},
-                  .bound = {.lower = 1.0, .upper = 1.0}};
-    const std::vector<Row> rows{row, row};
+    const std::vector<Row> rows(copies,
+                                {.function = {.linear = {1.0, 1.0, 0.0}, .quadratic = {}},
+                                 .bound = {.lower = 1.0, .upper = 1.0}});
     const Reals quadratic{curvature, 0.0, 0.0, 0.0, curvature, 0.0, 0.0, 0.0, 0.0};
     return {{.linear = {1.0, 0.0, 0.0}, .quadratic = quadratic}, variables, rows};
+}
+
+Quadratic deficient(Real curvature)
+{
+    return repeated(curvature, 2);
+}
+
+Quadratic detached(Real curvature)
+{
+    return repeated(curvature, 1);
 }
 
 Quadratic pinned()
@@ -351,6 +361,54 @@ TEST_P(CorrectionTest, Singular)
     EXPECT_EQ(trials[1].c, 0.0);
     EXPECT_EQ(trials[2].w, Inertial::kStart);
     EXPECT_DOUBLE_EQ(trials[2].c, Inertial::shift(kMu));
+}
+
+TEST_P(CorrectionTest, Cleared)
+{
+    const Deltas trials = corrected(inertial, detached(2.0));
+    EXPECT_EQ(report.inertia, expected);
+    ASSERT_EQ(trials.size(), 2U);
+    EXPECT_EQ(trials[1].w, Inertial::kStart);
+    EXPECT_EQ(trials[1].c, 0.0);
+    const Delta grown = *inertial.stronger(kMu);
+    EXPECT_DOUBLE_EQ(grown.w, Inertial::kFirstGrowth * Inertial::kStart);
+    EXPECT_EQ(grown.c, 0.0);
+}
+
+TEST_P(CorrectionTest, Uncleared)
+{
+    inertial.first(kMu);
+    report.zeros = {0};
+    const Delta cleared = *inertial.retry(report, expected, kMu);
+    EXPECT_EQ(cleared.w, Inertial::kStart);
+    EXPECT_EQ(cleared.c, 0.0);
+    report.zeros.clear();
+    const Delta shifted = *inertial.retry(report, expected, kMu);
+    EXPECT_EQ(shifted.w, cleared.w);
+    EXPECT_DOUBLE_EQ(shifted.c, Inertial::shift(kMu));
+}
+
+TEST_P(CorrectionTest, Fresh)
+{
+    const Real last = corrected(inertial, detached(2.0)).back().w;
+    inertial.first(kMu);
+    inertial.retry(report, expected, kMu);
+    const Delta plain = *inertial.retry(report, expected, kMu);
+    EXPECT_DOUBLE_EQ(plain.w, Inertial::kGrowth * Inertial::kShrink * last);
+    EXPECT_EQ(plain.c, 0.0);
+    inertial.first(kMu);
+    report.zeros = {0};
+    EXPECT_EQ(inertial.retry(report, expected, kMu)->c, 0.0);
+}
+
+TEST_P(CorrectionTest, Dependent)
+{
+    inertial.prepare({}, true);
+    inertial.first(kMu);
+    report.zeros = {0};
+    const Delta shifted = *inertial.retry(report, expected, kMu);
+    EXPECT_EQ(shifted.w, Inertial::kStart);
+    EXPECT_DOUBLE_EQ(shifted.c, Inertial::shift(kMu));
 }
 
 TEST_P(CorrectionTest, Shifted)
