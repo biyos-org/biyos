@@ -462,6 +462,13 @@ class RunTest(unittest.TestCase):
         self.assertEqual(self.records(served)[-1]["outcome"], "refused")
         self.assertEqual(self.cached(), [])
 
+    def test_refused_download(self):
+        served = self.served("afiro", "same")
+        self.file_of("afiro.mps.gz").unlink()
+        detail = self.records(served)[-1]["detail"]
+        self.assertIn(served.url, detail)
+        self.assertIn(str(self.cache / "netlib" / "afiro.mps.gz"), detail)
+
     def test_broken_gzip(self):
         served = self.served("afiro", "same")
         path = self.file_of("afiro.mps.gz")
