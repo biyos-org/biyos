@@ -68,6 +68,7 @@ class Evaluation
     const Pattern &jacobian_pattern() const noexcept;
     const Lower &hessian_pattern() const noexcept;
 
+    void refresh();
     void values(const Lookup &lookup,
                 std::span<const Real> x,
                 std::span<Real> f,

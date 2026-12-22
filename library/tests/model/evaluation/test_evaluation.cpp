@@ -17,6 +17,7 @@
 
 #include <algorithm>
 #include <array>
+#include <bit>
 #include <cmath>
 #include <cstddef>
 #include <limits>
@@ -26,6 +27,7 @@
 namespace
 {
 
+using biyos::Bits;
 using biyos::Checking;
 using biyos::Env;
 using biyos::ErrorKind;
@@ -190,6 +192,15 @@ std::vector<Real> values_at(Evaluation &evaluation,
     return f;
 }
 
+std::vector<Real> jacobian_at(Evaluation &evaluation,
+                              const Lookup &lookup,
+                              const std::vector<Real> &x)
+{
+    std::vector<Real> g(evaluation.jacobian_pattern().variables.size(), kStale);
+    evaluation.jacobian(lookup, x, g);
+    return g;
+}
+
 std::vector<Real> central_jacobian(Evaluation &evaluation,
                                    const Model &model,
                                    const Lookup &lookup,
@@ -221,6 +232,15 @@ void expect_near(std::span<const Real> found, std::span<const Real> wanted, Real
     for (std::size_t k = 0; k < found.size(); ++k)
     {
         EXPECT_NEAR(found[k], wanted[k], bound) << "entry " << k;
+    }
+}
+
+void expect_exact(std::span<const Real> found, std::span<const Real> wanted)
+{
+    ASSERT_EQ(found.size(), wanted.size());
+    for (std::size_t k = 0; k < found.size(); ++k)
+    {
+        EXPECT_EQ(std::bit_cast<Bits>(found[k]), std::bit_cast<Bits>(wanted[k])) << "entry " << k;
     }
 }
 
@@ -319,6 +339,43 @@ TEST(EvaluationTest, Jacobian)
     expect_near(g, central_jacobian(evaluation, model, lookup, kPoint), kCentral);
     const std::vector<Real> exact{0.5 * -0.7, 0.5 * 0.3, 5.0, 0.6, std::cos(1.1)};
     expect_near(g, exact, kExact);
+}
+
+TEST(EvaluationTest, Refresh)
+{
+    Env env;
+    Model model = merged();
+    add_linear(model, 0, 0, -1.5);
+    add_linear(model, 1, 1, 3.0);
+    Evaluation evaluation(model, env.stream(), env.pool());
+    const std::array<Offset, 3> terms{0, 1, 2};
+    const std::array changed{0.1, -0.7, 1.0 / 3.0};
+    model.set_linear_coefficients(terms, changed);
+    evaluation.refresh();
+    Evaluation fresh(model, env.stream(), env.pool());
+    EXPECT_EQ(entries_of(evaluation.jacobian_pattern()), entries_of(fresh.jacobian_pattern()));
+    const Lookup lookup(env.options());
+    expect_exact(values_at(evaluation, model, lookup, kPoint),
+                 values_at(fresh, model, lookup, kPoint));
+    const std::vector<Real> g = jacobian_at(evaluation, lookup, kPoint);
+    expect_exact(g, jacobian_at(fresh, lookup, kPoint));
+    expect_near(g, central_jacobian(evaluation, model, lookup, kPoint), kCentral);
+}
+
+TEST(EvaluationTest, RefreshZero)
+{
+    Env env;
+    Model model = with_functions(2, 1);
+    add_linear(model, 0, 0, 1.0);
+    add_linear(model, 0, 1, 0.0);
+    Evaluation evaluation(model, env.stream(), env.pool());
+    const Lookup lookup(env.options());
+    const std::vector<Real> x{0.3, -0.7};
+    expect_exact(jacobian_at(evaluation, lookup, x), std::vector{1.0, 0.0});
+    const std::array<Offset, 2> terms{0, 1};
+    model.set_linear_coefficients(terms, std::array{0.0, -2.5});
+    evaluation.refresh();
+    expect_exact(jacobian_at(evaluation, lookup, x), std::vector{0.0, -2.5});
 }
 
 TEST(EvaluationTest, Positive)

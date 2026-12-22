@@ -130,6 +130,11 @@ const Lower &Evaluation::hessian_pattern() const noexcept
     return program_.hessian.pattern();
 }
 
+void Evaluation::refresh()
+{
+    fill_linear(model_, program_.layout, program_.linear);
+}
+
 void Evaluation::values(const Lookup &lookup,
                         std::span<const Real> x,
                         std::span<Real> f,
