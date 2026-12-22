@@ -168,20 +168,20 @@ Layout layout_of(const Model &model,
     return layout;
 }
 
-std::vector<Real> linear_of(const Model &model, const Layout &layout)
+void fill_linear(const Model &model, const Layout &layout, std::span<Real> coefficients)
 {
     const std::span<const LinearTerm> linear = model.linear_terms(0, model.n_functions());
-    std::vector<Real> sums(layout.pattern.variables.size(), 0.0);
+    std::ranges::fill(coefficients, 0.0);
     for (Index k = 0; k < model.n_functions(); ++k)
     {
         const auto row = to_size(k);
         for (Offset t = layout.starts.linear[row]; t < layout.starts.linear[row + 1]; ++t)
         {
             const LinearTerm &term = linear[to_size(t)];
-            sums[to_size(slot_of(layout.pattern, k, term.variable))] += term.coefficient;
+            const auto slot = to_size(slot_of(layout.pattern, k, term.variable));
+            coefficients[slot] += term.coefficient;
         }
     }
-    return sums;
 }
 
 Entries entries_of(const Model &model, std::span<const Pairs> pairs)

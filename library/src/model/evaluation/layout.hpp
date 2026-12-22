@@ -43,7 +43,7 @@ Layout layout_of(const Model &model,
                  std::span<const Index> rooted,
                  const Pattern &tape,
                  std::span<const differences::Pairs> pairs);
-std::vector<Real> linear_of(const Model &model, const Layout &layout);
+void fill_linear(const Model &model, const Layout &layout, std::span<Real> coefficients);
 Entries entries_of(const Model &model, std::span<const differences::Pairs> pairs);
 
 }
