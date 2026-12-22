@@ -103,11 +103,6 @@ bool unmet(const Check &check) noexcept
     return converging(check) && check.verdict != Verdict::Passed;
 }
 
-bool converged(const Report &report) noexcept
-{
-    return failure_of(report) == nullptr && std::ranges::any_of(report.checks, converging);
-}
-
 bool reached(const Check &check) noexcept
 {
     return check.kind == Kind::Limit && check.verdict == Verdict::Passed;
@@ -140,6 +135,11 @@ void conclude(Report &report) noexcept
     const Check *limit = limit_of(report);
     report.status = limit == nullptr ? TerminationStatus::NotSolved : limit->status;
     report.claim = Claim::None;
+}
+
+void concluded(Report &report, const Record &) noexcept
+{
+    conclude(report);
 }
 
 Real magnitude(std::span<const Real> values) noexcept
@@ -522,6 +522,11 @@ const Check *failure_of(const Report &report) noexcept
     return failed == report.checks.end() ? nullptr : &*failed;
 }
 
+bool converged(const Report &report) noexcept
+{
+    return failure_of(report) == nullptr && std::ranges::any_of(report.checks, converging);
+}
+
 Report merged(Report recheck, const Report &engine)
 {
     for (Check &check : recheck.checks)
@@ -578,7 +583,12 @@ Policy::Policy(const Registry &registry, const Lookup &lookup, Stopping preset)
 }
 
 Policy::Policy(const Registry &registry, const Lookup &lookup, std::span<const Slot> slots)
-    : slots_(slots)
+    : Policy(registry, lookup, Preset{.slots = slots, .conclusion = concluded})
+{
+}
+
+Policy::Policy(const Registry &registry, const Lookup &lookup, Preset preset)
+    : slots_(preset.slots), conclusion_(preset.conclusion)
 {
     tests_.reserve(slots_.size());
     for (const Slot &slot : slots_)
@@ -596,7 +606,7 @@ const Report &Policy::decide(const Record &record, Timing timing)
         report_.checks[i] = tests_[i]->check(record);
         report_.checks[i].name = slots_[i].name;
     }
-    conclude(report_);
+    conclusion_(report_, record);
     return report_;
 }
 

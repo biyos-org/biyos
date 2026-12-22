@@ -141,6 +141,14 @@ struct Report
     std::vector<Check> checks;
 };
 
+using Conclusion = void (*)(Report &report, const Record &record) noexcept;
+
+struct Preset
+{
+    std::span<const Slot> slots;
+    Conclusion conclusion;
+};
+
 class StoppingTest : public Brick
 {
   public:
@@ -170,6 +178,7 @@ const Check &check_of(const Report &report, std::string_view name);
 const Check *limit_of(const Report &report) noexcept;
 const Check *detection_of(const Report &report) noexcept;
 const Check *failure_of(const Report &report) noexcept;
+bool converged(const Report &report) noexcept;
 Report merged(Report recheck, const Report &engine);
 std::span<const Fill> fills_of(Stopping preset) noexcept;
 std::span<const Slot> slots_of(Stopping preset) noexcept;
@@ -180,11 +189,13 @@ class Policy
   public:
     Policy(const Registry &registry, const Lookup &lookup, Stopping preset);
     Policy(const Registry &registry, const Lookup &lookup, std::span<const Slot> slots);
+    Policy(const Registry &registry, const Lookup &lookup, Preset preset);
 
     const Report &decide(const Record &record, Timing timing);
 
   private:
     std::span<const Slot> slots_;
+    Conclusion conclusion_;
     std::vector<std::unique_ptr<StoppingTest>> tests_;
     Report report_;
 };
