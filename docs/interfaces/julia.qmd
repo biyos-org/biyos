@@ -40,7 +40,7 @@ budget dual -1.0
 
 `Biyos.Optimizer` takes continuous variables with bounds, and linear and quadratic objectives and constraints. JuMP refuses anything else, such as an integer variable, with an error that names what is not supported.
 
-A model can change between solves. In JuMP's direct mode it can only grow: deleting a variable or a constraint, or changing a coefficient, a bound or a right-hand side, is refused.
+A model can change between solves, in JuMP's direct mode as well: a variable or a constraint can be deleted, and a coefficient, a bound, a right-hand side or the objective changed. `set_start_value` gives a variable a start ([Variables](#sec-model-variables)), and `set_dual_start_value` gives a constraint a multiplier start ([Constraints](#sec-model-constraints)). A variable's bounds take no dual start.
 
 ## What a solve proved {#sec-julia-claim}
 
