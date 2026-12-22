@@ -370,7 +370,8 @@ add_library(biyos_internal ${internal_kind}
     solver/nlp/refuse.cpp
     solver/nlp/verify.cpp
     solver/solve.cpp
-    tree/domain.cpp)
+    tree/domain.cpp
+    tree/store.cpp)
 
 target_include_directories(biyos_internal PUBLIC
     $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}>

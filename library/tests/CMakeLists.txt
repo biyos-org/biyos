@@ -369,8 +369,9 @@ target_include_directories(test_presolve PRIVATE presolve/utils utils)
 target_link_libraries(test_presolve PRIVATE biyos_internal)
 
 biyos_add_test(test_tree
-    tree/test_domain.cpp)
-target_include_directories(test_tree PRIVATE core/utils)
+    tree/test_domain.cpp
+    tree/test_store.cpp)
+target_include_directories(test_tree PRIVATE core/utils tree/utils)
 target_link_libraries(test_tree PRIVATE biyos_internal)
 
 biyos_add_test(test_capi
