@@ -134,6 +134,7 @@ bool exact(Band band) noexcept;
 Check unchecked(Kind kind) noexcept;
 Check scaled(Real value, Real scale, Band band) noexcept;
 Check scaled_by(Real value, Real floor, Multipliers multipliers, Band band) noexcept;
+Real product_of(const Entry &entry, Real multiplier) noexcept;
 Check feasibility_of(const Record &record, const Tolerances &tolerances) noexcept;
 Check stationarity_of(const Record &record, const Tolerances &tolerances) noexcept;
 Check complementarity_of(const Record &record, const Tolerances &tolerances) noexcept;

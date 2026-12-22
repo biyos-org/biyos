@@ -10,7 +10,6 @@
 #include "linalg/vector/norm.hpp"
 #include "solver/result.hpp"
 
-#include <cmath>
 #include <cstddef>
 #include <optional>
 #include <span>
@@ -32,24 +31,6 @@ void place(std::span<const Real> values, std::span<Entry> entries) noexcept
     }
 }
 
-Real inside(Real distance) noexcept
-{
-    return distance < 0.0 ? 0.0 : distance;
-}
-
-Real gap(const Entry &entry, Real multiplier) noexcept
-{
-    if (multiplier > 0.0 && bounded(entry.lower))
-    {
-        return multiplier * inside(entry.value - entry.lower);
-    }
-    if (multiplier < 0.0 && bounded(entry.upper))
-    {
-        return -multiplier * inside(entry.upper - entry.value);
-    }
-    return std::abs(multiplier);
-}
-
 void add_gaps(std::span<const Entry> entries,
               std::span<const Real> multipliers,
               std::vector<Real> &gaps)
@@ -58,7 +39,7 @@ void add_gaps(std::span<const Entry> entries,
     {
         if (!pinned(entries[i].lower, entries[i].upper))
         {
-            gaps.push_back(gap(entries[i], multipliers[i]));
+            gaps.push_back(stopping::product_of(entries[i], multipliers[i]));
         }
     }
 }

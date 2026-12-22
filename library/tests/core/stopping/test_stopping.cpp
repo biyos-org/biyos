@@ -66,6 +66,7 @@ using biyos::stopping::measures;
 using biyos::stopping::merged;
 using biyos::stopping::Multipliers;
 using biyos::stopping::Policy;
+using biyos::stopping::product_of;
 using biyos::stopping::Ray;
 using biyos::stopping::Record;
 using biyos::stopping::Report;
@@ -626,6 +627,50 @@ TEST(VerdictTest, Error)
     measured.feasibility = scaled(nan, 1.0, {});
     measured.stationarity = scaled(9.0, 1.0, {});
     EXPECT_TRUE(std::isnan(error_of(measured)));
+}
+
+TEST(SlacknessTest, Lower)
+{
+    const Entry entry{.value = 1.5, .lower = 1.0, .upper = kInfinity, .own = {}};
+    EXPECT_EQ(product_of(entry, 2.0), 1.0);
+}
+
+TEST(SlacknessTest, Upper)
+{
+    const Entry entry{.value = 0.5, .lower = -kInfinity, .upper = 1.0, .own = {}};
+    EXPECT_EQ(product_of(entry, -2.0), 1.0);
+}
+
+TEST(SlacknessTest, Outside)
+{
+    const Entry entry{.value = 3.0, .lower = 0.0, .upper = 2.0, .own = {}};
+    EXPECT_EQ(product_of(entry, -2.0), 0.0);
+    EXPECT_EQ(product_of({.value = -1.0, .lower = 0.0, .upper = 2.0, .own = {}}, 2.0), 0.0);
+}
+
+TEST(SlacknessTest, WrongSign)
+{
+    const Entry entry{.value = 1.0, .lower = 0.0, .upper = kInfinity, .own = {}};
+    EXPECT_EQ(product_of(entry, -2.0), 2.0);
+    EXPECT_EQ(product_of(entry, 0.0), 0.0);
+}
+
+TEST(SlacknessTest, Nan)
+{
+    const Real nan = std::numeric_limits<Real>::quiet_NaN();
+    const Entry entry{.value = nan, .lower = 0.0, .upper = 1.0, .own = {}};
+    EXPECT_TRUE(std::isnan(product_of(entry, 2.0)));
+    EXPECT_TRUE(std::isnan(product_of(entry, -2.0)));
+    EXPECT_TRUE(std::isnan(product_of({.value = 0.5, .lower = 0.0, .upper = 1.0, .own = {}}, nan)));
+}
+
+TEST(SlacknessTest, Infinite)
+{
+    const Entry entry{.value = kInfinity, .lower = 0.0, .upper = kInfinity, .own = {}};
+    EXPECT_EQ(product_of(entry, 2.0), kInfinity);
+    EXPECT_EQ(product_of(entry, 0.0), 0.0);
+    EXPECT_EQ(product_of({.value = 1.0, .lower = 0.0, .upper = 1.0, .own = {}}, kInfinity),
+              kInfinity);
 }
 
 TEST_P(StoppingTest, Unfilled)

@@ -255,6 +255,11 @@ Real barrier_of(Real kkt_threshold,
     return kkt_threshold;
 }
 
+Real inside(Real distance) noexcept
+{
+    return distance < 0.0 ? 0.0 : distance;
+}
+
 Check judged(Real value, Real scale, Real threshold, Band band) noexcept
 {
     const bool held = value >= 0.0 && value <= threshold;
@@ -323,6 +328,19 @@ Check scaled_by(Real value, Real floor, Multipliers multipliers, Band band) noex
     return scaled(value,
                   (std::max)(floor, (std::max)(kMultiplierCap, mean) / kMultiplierCap),
                   band);
+}
+
+Real product_of(const Entry &entry, Real multiplier) noexcept
+{
+    if (multiplier > 0.0 && bounded(entry.lower))
+    {
+        return multiplier * inside(entry.value - entry.lower);
+    }
+    if (multiplier < 0.0 && bounded(entry.upper))
+    {
+        return -multiplier * inside(entry.upper - entry.value);
+    }
+    return std::abs(multiplier);
 }
 
 Check feasibility_of(const Record &record, const Tolerances &tolerances) noexcept
