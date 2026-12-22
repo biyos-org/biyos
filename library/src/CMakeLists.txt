@@ -361,6 +361,7 @@ add_library(biyos_internal ${internal_kind}
     presolve/reduce/reduce.cpp
     presolve/reduce/singleton.cpp
     solver/bricks.cpp
+    solver/mpcc/lift.cpp
     solver/nlp/audit.cpp
     solver/nlp/lagrangian.cpp
     solver/nlp/point.cpp

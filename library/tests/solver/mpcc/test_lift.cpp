@@ -1,0 +1,247 @@
+#include "biyos/biyos.h"
+#include "core/env/env.hpp"
+#include "core/numbers.hpp"
+#include "core/numeric/limits.hpp"
+#include "core/options/lookup.hpp"
+#include "ipm/form/pair.hpp"
+#include "model/evaluation/evaluation.hpp"
+#include "model/model.hpp"
+#include "models.hpp"
+#include "solver/mpcc/lift.hpp"
+
+#include <gtest/gtest.h>
+
+#include <array>
+#include <memory>
+#include <vector>
+
+namespace
+{
+
+using biyos::Complement;
+using biyos::Env;
+using biyos::Evaluation;
+using biyos::Family;
+using biyos::Index;
+using biyos::kInfinity;
+using biyos::Lookup;
+using biyos::Model;
+using biyos::Offset;
+using biyos::Real;
+using biyos::ipm::Side;
+using biyos::ipm::value_of;
+using biyos::solver::mpcc::Column;
+using biyos::solver::mpcc::Lift;
+using biyos::solver::mpcc::Row;
+using biyos::solver::mpcc::Unit;
+using biyos::test::continuous;
+
+using Reals = std::vector<Real>;
+
+constexpr Index kBounded = 0;
+constexpr Index kMultiplier = 1;
+constexpr Index kRow = 2;
+constexpr Real kLower = -1.0;
+constexpr Real kUpper = 2.0;
+constexpr Real kAbsolute = 1e-4;
+constexpr Real kRelative = 1e-5;
+const Reals kStart{0.0, -3.0};
+
+Model base()
+{
+    Model model;
+    model.add_variables(
+        std::array{continuous(-kInfinity, kInfinity), continuous(-kInfinity, kInfinity)});
+    model.add_functions(std::array{1.0, 2.0, 0.0},
+                        std::array<Offset, 4>{0, 1, 2, 3},
+                        {{.variable = 0, .coefficient = 1.0},
+                         {.variable = 1, .coefficient = 1.0},
+                         {.variable = 1, .coefficient = -1.0}});
+    model.add_quadratic_terms(std::array<Index, 1>{kMultiplier},
+                              std::array<Offset, 2>{0, 1},
+                              {{.row = 0, .column = 1, .coefficient = 1.0}});
+    model.add_constraints(
+        std::array{biyos::Constraint{.function = kRow, .lower = -5.0, .upper = 5.0}});
+    return model;
+}
+
+Model complemented(Real lower, Real upper)
+{
+    Model model = base();
+    model.add_complements(std::array{Complement{.function = kBounded,
+                                                .lower = lower,
+                                                .upper = upper,
+                                                .multiplier = kMultiplier}});
+    model.set_tolerances(Family::Complement,
+                         std::array<Index, 1>{0},
+                         std::array{kAbsolute},
+                         std::array{kRelative});
+    return model;
+}
+
+Model reciprocal(Real lower, Real upper)
+{
+    Model model;
+    model.add_variables(std::array{continuous(lower, upper)});
+    model.add_functions(std::array{0.0, 0.0},
+                        std::array<Offset, 3>{0, 1, 1},
+                        {{.variable = 0, .coefficient = 1.0}});
+    const std::array x{model.add_variable_node(0)};
+    const std::array inverse{model.add_node(BIYOS_OP_CPOW, x, std::array{-1.0})};
+    model.attach_expressions(std::array<Index, 1>{1}, inverse);
+    model.add_complements(
+        std::array{Complement{.function = 0, .lower = 0.0, .upper = kInfinity, .multiplier = 1}});
+    return model;
+}
+
+void expect_column(const Column &column, Real lower, Real upper, Unit unit)
+{
+    EXPECT_EQ(column.lower, lower);
+    EXPECT_EQ(column.upper, upper);
+    EXPECT_EQ(column.unit.row, unit.row);
+    EXPECT_EQ(column.unit.coefficient, unit.coefficient);
+    EXPECT_EQ(column.own.absolute, kAbsolute);
+    EXPECT_EQ(column.own.relative, kRelative);
+}
+
+void expect_row(const Row &row, Index function, Real value)
+{
+    EXPECT_EQ(row.function, function);
+    EXPECT_EQ(row.lower, value);
+    EXPECT_EQ(row.upper, value);
+    EXPECT_EQ(row.own.absolute, kAbsolute);
+    EXPECT_EQ(row.own.relative, kRelative);
+}
+
+void expect_side(const Side &side, Index variable, Real sign, Real bound)
+{
+    EXPECT_EQ(side.variable, variable);
+    EXPECT_EQ(side.sign, sign);
+    EXPECT_EQ(side.bound, bound);
+}
+
+class LiftTest : public ::testing::Test
+{
+  protected:
+    Lift lift(const Model &model, const Reals &start)
+    {
+        evaluation_ = std::make_unique<Evaluation>(model, env.stream(), env.pool());
+        return biyos::solver::mpcc::lift(model, *evaluation_, lookup, start);
+    }
+
+    Env env;
+    Lookup lookup{env.options()};
+
+  private:
+    std::unique_ptr<Evaluation> evaluation_;
+};
+
+TEST_F(LiftTest, Empty)
+{
+    const Model model = base();
+    const Lift lifted = lift(model, kStart);
+    EXPECT_EQ(lifted.prefix.variables, 2);
+    EXPECT_EQ(lifted.prefix.rows, 1);
+    EXPECT_TRUE(lifted.columns.empty());
+    EXPECT_TRUE(lifted.rows.empty());
+    EXPECT_TRUE(lifted.pairs.empty());
+    EXPECT_EQ(lifted.start, kStart);
+}
+
+TEST_F(LiftTest, Lower)
+{
+    const Model model = complemented(kLower, kInfinity);
+    const Lift lifted = lift(model, kStart);
+    ASSERT_EQ(lifted.rows.size(), 2U);
+    expect_row(lifted.rows[0], kBounded, 0.0);
+    expect_row(lifted.rows[1], kMultiplier, 0.0);
+    ASSERT_EQ(lifted.columns.size(), 2U);
+    expect_column(lifted.columns[0], kLower, kInfinity, {.row = 1, .coefficient = -1.0});
+    expect_column(lifted.columns[1], 0.0, kInfinity, {.row = 2, .coefficient = -1.0});
+    ASSERT_EQ(lifted.pairs.size(), 1U);
+    expect_side(lifted.pairs[0].p, 2, 1.0, kLower);
+    expect_side(lifted.pairs[0].q, 3, 1.0, 0.0);
+    EXPECT_EQ(lifted.start, (Reals{0.0, -3.0, 1.0, -1.0}));
+}
+
+TEST_F(LiftTest, Upper)
+{
+    const Model model = complemented(-kInfinity, kUpper);
+    const Lift lifted = lift(model, kStart);
+    ASSERT_EQ(lifted.rows.size(), 2U);
+    expect_row(lifted.rows[0], kBounded, 0.0);
+    expect_row(lifted.rows[1], kMultiplier, 0.0);
+    ASSERT_EQ(lifted.columns.size(), 2U);
+    expect_column(lifted.columns[0], -kInfinity, kUpper, {.row = 1, .coefficient = -1.0});
+    expect_column(lifted.columns[1], -kInfinity, 0.0, {.row = 2, .coefficient = -1.0});
+    ASSERT_EQ(lifted.pairs.size(), 1U);
+    expect_side(lifted.pairs[0].p, 2, -1.0, kUpper);
+    expect_side(lifted.pairs[0].q, 3, -1.0, 0.0);
+    EXPECT_EQ(lifted.start, (Reals{0.0, -3.0, 1.0, -1.0}));
+}
+
+TEST_F(LiftTest, Box)
+{
+    const Model model = complemented(kLower, kUpper);
+    const Lift lifted = lift(model, kStart);
+    ASSERT_EQ(lifted.rows.size(), 2U);
+    expect_row(lifted.rows[0], kBounded, 0.0);
+    expect_row(lifted.rows[1], kMultiplier, 0.0);
+    ASSERT_EQ(lifted.columns.size(), 3U);
+    expect_column(lifted.columns[0], kLower, kUpper, {.row = 1, .coefficient = -1.0});
+    expect_column(lifted.columns[1], 0.0, kInfinity, {.row = 2, .coefficient = -1.0});
+    expect_column(lifted.columns[2], 0.0, kInfinity, {.row = 2, .coefficient = 1.0});
+    ASSERT_EQ(lifted.pairs.size(), 2U);
+    expect_side(lifted.pairs[0].p, 2, 1.0, kLower);
+    expect_side(lifted.pairs[0].q, 3, 1.0, 0.0);
+    expect_side(lifted.pairs[1].p, 2, -1.0, kUpper);
+    expect_side(lifted.pairs[1].q, 4, 1.0, 0.0);
+    EXPECT_EQ(lifted.start, (Reals{0.0, -3.0, 1.0, 0.0, 1.0}));
+}
+
+TEST_F(LiftTest, Pinned)
+{
+    const Model model = complemented(kUpper, kUpper);
+    const Lift lifted = lift(model, kStart);
+    ASSERT_EQ(lifted.rows.size(), 1U);
+    expect_row(lifted.rows[0], kBounded, kUpper);
+    EXPECT_TRUE(lifted.columns.empty());
+    EXPECT_TRUE(lifted.pairs.empty());
+    EXPECT_EQ(lifted.start, kStart);
+}
+
+TEST_F(LiftTest, Free)
+{
+    const Model model = complemented(-kInfinity, kInfinity);
+    const Lift lifted = lift(model, kStart);
+    ASSERT_EQ(lifted.rows.size(), 1U);
+    expect_row(lifted.rows[0], kMultiplier, 0.0);
+    EXPECT_TRUE(lifted.columns.empty());
+    EXPECT_TRUE(lifted.pairs.empty());
+    EXPECT_EQ(lifted.start, kStart);
+}
+
+TEST_F(LiftTest, Split)
+{
+    const Model model = complemented(kLower, kUpper);
+    const Lift lifted = lift(model, kStart);
+    const Reals x{0.0, 0.0, kLower, 1.0, 0.5};
+    EXPECT_EQ(value_of(lifted.pairs[0].p, x), 0.0);
+    EXPECT_EQ(value_of(lifted.pairs[1].p, x), kUpper - kLower);
+    EXPECT_GT(value_of(lifted.pairs[1].p, x) * value_of(lifted.pairs[1].q, x), 0.0);
+}
+
+TEST_F(LiftTest, Outside)
+{
+    const Model model = reciprocal(1.0, 2.0);
+    EXPECT_EQ(lift(model, {0.0}).start, (Reals{0.0, 1.0, 1.0}));
+    EXPECT_EQ(lift(model, {4.0}).start, (Reals{4.0, 2.0, 0.5}));
+}
+
+TEST_F(LiftTest, Undefined)
+{
+    const Model model = reciprocal(0.0, kInfinity);
+    EXPECT_EQ(lift(model, {0.0}).start, (Reals{0.0, 0.0, 0.0}));
+}
+
+}
