@@ -151,6 +151,10 @@ biyos_add_test(test_expr
 target_include_directories(test_expr PRIVATE expr/utils utils)
 target_link_libraries(test_expr PRIVATE biyos_internal)
 
+biyos_add_test(test_cones
+    cones/test_kinds.cpp)
+target_link_libraries(test_cones PRIVATE biyos_internal)
+
 biyos_add_test(test_model
     model/edits/test_compare.cpp
     model/edits/test_copy.cpp
