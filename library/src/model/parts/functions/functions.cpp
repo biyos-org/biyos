@@ -3,6 +3,7 @@
 #include "core/env/error.hpp"
 #include "core/memory/slice.hpp"
 #include "core/numbers.hpp"
+#include "core/text/text.hpp"
 #include "model/parts/functions/merge.hpp"
 #include "model/parts/functions/terms.hpp"
 #include "model/utils/checks.hpp"
@@ -52,6 +53,31 @@ void check_sum(Index function, Real sum)
     if (!fault.empty())
     {
         refuse(kNoun, function, "constant sum " + std::string(fault));
+    }
+}
+
+[[noreturn]] void refuse_term(Offset term, const std::string &reason)
+{
+    throw Error(ErrorKind::Internal, "model", "linear term " + text_of(term) + " " + reason);
+}
+
+void check_coefficients(std::span<const Offset> terms, std::span<const Real> values, Offset held)
+{
+    if (terms.size() != values.size())
+    {
+        throw Error(ErrorKind::Internal, "model", "terms and coefficients differ in number");
+    }
+    for (std::size_t k = 0; k < terms.size(); ++k)
+    {
+        if (terms[k] < 0 || terms[k] >= held)
+        {
+            refuse_term(terms[k], "is unknown");
+        }
+        const std::string_view fault = value_fault(values[k]);
+        if (!fault.empty())
+        {
+            refuse_term(terms[k], "coefficient " + std::string(fault));
+        }
     }
 }
 
@@ -151,6 +177,15 @@ void Model::add_linear_terms(std::span<const Index> functions,
         additions.push_back(AddedTerms{.function = functions[k], .terms = part});
     }
     merge_terms(linear_ends_, linear_terms_, additions);
+}
+
+void Model::set_linear_coefficients(std::span<const Offset> terms, std::span<const Real> values)
+{
+    check_coefficients(terms, values, to_offset(linear_terms_.size()));
+    for (std::size_t k = 0; k < terms.size(); ++k)
+    {
+        linear_terms_[to_size(terms[k])].coefficient = values[k];
+    }
 }
 
 std::vector<Index> Model::delete_functions(std::span<const Index> indices)

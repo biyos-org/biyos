@@ -202,6 +202,7 @@ class Model
     void add_linear_terms(std::span<const Index> functions,
                           std::span<const Offset> starts,
                           std::vector<LinearTerm> terms);
+    void set_linear_coefficients(std::span<const Offset> terms, std::span<const Real> values);
     std::vector<Index> delete_functions(std::span<const Index> indices);
 
     std::span<const QuadraticTerm> quadratic_terms(Index start, Index stop) const;
