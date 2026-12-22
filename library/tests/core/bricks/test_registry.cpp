@@ -120,7 +120,7 @@ TEST(RegistryTest, Unknown)
     env->options().set_string(kTallyChoice, "heap");
     const Lookup lookup(env->options());
     EXPECT_EQ(failure([&] { env->registry().select<Tally>(lookup); }),
-              "invalid argument: tally brick 'heap': is not registered");
+              "invalid argument: option 'tally': 'heap' is not one of scan, sorted");
 }
 
 TEST(RegistryTest, Duplicate)
