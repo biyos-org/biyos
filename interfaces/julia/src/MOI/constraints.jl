@@ -1,0 +1,87 @@
+const Row{F,S} = MOI.ConstraintIndex{F,S}
+
+function MOI.supports_constraint(::Optimizer, ::Type{<:Scalar}, ::Type{<:Bound})
+    return true
+end
+
+function MOI.add_constraint(
+    opt::Optimizer,
+    f::F,
+    set::S,
+) where {F<:Scalar,S<:Bound}
+    constant = MOI.constant(f)
+    if !iszero(constant)
+        throw(MOI.ScalarFunctionConstantNotZero{Float64,F,S}(constant))
+    end
+    check_variables(opt, f)
+    fun = Ref{LibBiyos.BIYOS_index}()
+    checked(opt, LibBiyos.BIYOS_addfun, opt.mdl, 1, fun)
+    load(opt, fun[], f)
+    lb, ub = limits(set)
+    adder = LibBiyos.BIYOS_addcon
+    checked(opt, adder, opt.mdl, 1, fun, Ref(lb), Ref(ub), C_NULL)
+    push!(opt.rows, (F, S))
+    return Row{F,S}(length(opt.rows))
+end
+
+function MOI.is_valid(opt::Optimizer, c::Row{F,S}) where {F<:Scalar,S<:Bound}
+    return 1 <= c.value <= length(opt.rows) && opt.rows[c.value] == (F, S)
+end
+
+function MOI.get(
+    opt::Optimizer,
+    ::MOI.NumberOfConstraints{F,S},
+) where {F<:Scalar,S<:Bound}
+    return count(==((F, S)), opt.rows)
+end
+
+function MOI.get(
+    opt::Optimizer,
+    ::MOI.ListOfConstraintIndices{F,S},
+) where {F<:Scalar,S<:Bound}
+    return Row{F,S}.(findall(==((F, S)), opt.rows))
+end
+
+function MOI.get(opt::Optimizer, ::MOI.ListOfConstraintTypesPresent)
+    present = Set{Tuple{Type,Type}}(opt.rows)
+    for S in unique(opt.lower)
+        if S !== nothing
+            push!(present, (MOI.VariableIndex, S))
+        end
+    end
+    for S in unique(opt.upper)
+        if S !== nothing
+            push!(present, (MOI.VariableIndex, S))
+        end
+    end
+    return collect(present)
+end
+
+function MOI.get(
+    opt::Optimizer,
+    ::MOI.ConstraintFunction,
+    c::Row{F,S},
+) where {F<:Scalar,S<:Bound}
+    MOI.throw_if_not_valid(opt, c)
+    fun, _, _ = read_row(opt, c)
+    return function_of(opt, fun, F)
+end
+
+function MOI.get(
+    opt::Optimizer,
+    ::MOI.ConstraintSet,
+    c::Row{F,S},
+) where {F<:Scalar,S<:Bound}
+    MOI.throw_if_not_valid(opt, c)
+    _, lb, ub = read_row(opt, c)
+    return set_of(S, lb, ub)
+end
+
+function read_row(opt::Optimizer, c::Row)
+    fun = Ref{LibBiyos.BIYOS_index}()
+    lb = Ref{Float64}()
+    ub = Ref{Float64}()
+    getter = LibBiyos.BIYOS_getconsp
+    checked(opt, getter, opt.mdl, 1, Ref(row(c)), fun, lb, ub)
+    return fun[], lb[], ub[]
+end

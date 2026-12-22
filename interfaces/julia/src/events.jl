@@ -24,15 +24,19 @@ as the message, the time and fields as key-value pairs and the module as the
 group. A message keeps its level. Iterations and spans go to `Debug`, which
 Julia's default logger hides. The library holds the relay's address, so its
 owner roots it until `env` is freed, and makes the calls on `env` and its models
-through [`guard`](@ref).
+through [`guard`](@ref). A silent relay logs nothing. Either way it keeps the
+wall time of the last `solve` span, in seconds.
 """
 mutable struct Relay
     env::Ptr{LibBiyos.BIYOS_env}
     depth::Int
     raised::Any
+    silent::Bool
+    begun::Int64
+    elapsed::Float64
 
     function Relay(env::Ptr{LibBiyos.BIYOS_env})
-        relay = new(env, 0, nothing)
+        relay = new(env, 0, nothing, false, 0, NaN)
         hook = trampoline()
         for kind in KINDS
             add_hook(relay, hook, kind)
@@ -56,11 +60,39 @@ function deliver(evt::Ptr{LibBiyos.BIYOS_event}, data::Ptr{Cvoid})
     relay = nothing
     try
         relay = unsafe_pointer_to_objref(data)::Relay
-        interruptible(() -> log_event(evt), relay)
+        interruptible(() -> receive(relay, evt), relay)
     catch caught
         if relay isa Relay
             keep(relay, caught)
         end
+    end
+    return nothing
+end
+
+function receive(relay::Relay, evt::Ptr{LibBiyos.BIYOS_event})
+    if is_solve(evt)
+        time_solve(relay, evt)
+    end
+    if !relay.silent
+        log_event(evt)
+    end
+    return nothing
+end
+
+function is_solve(evt::Ptr{LibBiyos.BIYOS_event})
+    return LibBiyos.BIYOS_getevtknd(evt) == LibBiyos.BIYOS_EVTKND_SPAN &&
+           group_of(evt) == :solver &&
+           text_of(evt) == "solve"
+end
+
+function time_solve(relay::Relay, evt::Ptr{LibBiyos.BIYOS_event})
+    span = Dict(fields_of(evt))
+    wall = parse(Int64, span[:wall])
+    if span[:edge] == "begin"
+        relay.begun = wall
+        relay.elapsed = NaN
+    else
+        relay.elapsed = (wall - relay.begun) / 1e9
     end
     return nothing
 end

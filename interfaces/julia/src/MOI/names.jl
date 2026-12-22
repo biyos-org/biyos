@@ -1,0 +1,199 @@
+MOI.supports(::Optimizer, ::MOI.Name) = true
+
+function MOI.get(opt::Optimizer, ::MOI.Name)
+    name = Ref{Cstring}()
+    checked(opt, LibBiyos.BIYOS_getmdlname, opt.mdl, name)
+    return unsafe_string(name[])
+end
+
+function MOI.set(opt::Optimizer, ::MOI.Name, name::String)
+    if isempty(name)
+        checked(opt, LibBiyos.BIYOS_delmdlname, opt.mdl)
+    else
+        checked(opt, LibBiyos.BIYOS_setmdlname, opt.mdl, name)
+    end
+    return nothing
+end
+
+"""
+    Family(index, size, setter, getter, remover, finder)
+
+The entry points that name the items of one family, variables or constraints,
+the item of an MOI index and the number of items.
+"""
+struct Family
+    index::Function
+    size::Function
+    setter::Function
+    getter::Function
+    remover::Function
+    finder::Function
+end
+
+const VARIABLES = Family(
+    column,
+    opt -> length(opt.lower),
+    LibBiyos.BIYOS_setvarnamesp,
+    LibBiyos.BIYOS_getvarnamesp,
+    LibBiyos.BIYOS_delvarnamesp,
+    LibBiyos.BIYOS_findvar,
+)
+
+const ROWS = Family(
+    row,
+    opt -> length(opt.rows),
+    LibBiyos.BIYOS_setconnamesp,
+    LibBiyos.BIYOS_getconnamesp,
+    LibBiyos.BIYOS_delconnamesp,
+    LibBiyos.BIYOS_findcon,
+)
+
+MOI.supports(::Optimizer, ::MOI.VariableName, ::Type{MOI.VariableIndex}) = true
+
+function MOI.supports(
+    ::Optimizer,
+    ::MOI.ConstraintName,
+    ::Type{<:Row{<:Scalar,<:Bound}},
+)
+    return true
+end
+
+function MOI.get(opt::Optimizer, ::MOI.VariableName, x::MOI.VariableIndex)
+    return name_of(opt, VARIABLES, x)
+end
+
+function MOI.set(
+    opt::Optimizer,
+    ::MOI.VariableName,
+    x::MOI.VariableIndex,
+    name::String,
+)
+    set_name(opt, VARIABLES, x, name)
+    return nothing
+end
+
+function MOI.get(opt::Optimizer, ::MOI.ConstraintName, c::Row{<:Scalar})
+    return name_of(opt, ROWS, c)
+end
+
+function MOI.set(
+    opt::Optimizer,
+    ::MOI.ConstraintName,
+    c::Row{<:Scalar},
+    name::String,
+)
+    set_name(opt, ROWS, c, name)
+    return nothing
+end
+
+function MOI.set(::Optimizer, ::MOI.ConstraintName, ::VariableBound, ::String)
+    throw(MOI.VariableIndexConstraintNameError())
+end
+
+function MOI.get(opt::Optimizer, ::Type{MOI.VariableIndex}, name::String)
+    found = find(opt, VARIABLES, name)
+    return found === nothing ? nothing : variable(found)
+end
+
+function MOI.get(opt::Optimizer, ::Type{MOI.ConstraintIndex}, name::String)
+    found = find(opt, ROWS, name)
+    return found === nothing ? nothing : Row{opt.rows[found+1]...}(found + 1)
+end
+
+function MOI.get(
+    opt::Optimizer,
+    ::Type{Row{F,S}},
+    name::String,
+) where {F<:Scalar,S<:Bound}
+    found = find(opt, ROWS, name)
+    if found === nothing || opt.rows[found+1] != (F, S)
+        return nothing
+    end
+    return Row{F,S}(found + 1)
+end
+
+function name_of(opt::Optimizer, family::Family, index)
+    MOI.throw_if_not_valid(opt, index)
+    name = Ref{Cstring}()
+    checked(opt, family.getter, opt.mdl, 1, Ref(family.index(index)), name)
+    return unsafe_string(name[])
+end
+
+function set_name(opt::Optimizer, family::Family, index, name::String)
+    MOI.throw_if_not_valid(opt, index)
+    item = Ref(family.index(index))
+    if isempty(name)
+        checked(opt, family.remover, opt.mdl, 1, item)
+        return nothing
+    end
+    GC.@preserve name begin
+        text = Ref(Base.unsafe_convert(Cstring, name))
+        checked(opt, family.setter, opt.mdl, 1, item, text)
+    end
+    return nothing
+end
+
+"""
+    find(opt, family, name)
+
+The item of `family` that alone holds `name`, or `nothing` when none holds it.
+`BIYOS_find*` refuses a name that no item or several hold, and only the second
+is an error for MOI, so a refusal looks for a holder.
+"""
+function find(opt::Optimizer, family::Family, name::String)
+    item = Ref{LibBiyos.BIYOS_index}()
+    status = GC.@preserve name begin
+        text = Ref(Base.unsafe_convert(Cstring, name))
+        guard(() -> family.finder(opt.mdl, 1, text, item), opt.relay)
+    end
+    if status == LibBiyos.BIYOS_OK
+        return item[]
+    end
+    message = last_error(opt.relay.env)
+    if !(name in names_of(opt, family, items_of(opt, family)))
+        return nothing
+    end
+    throw(ErrorException("biyos: " * message))
+end
+
+function items_of(opt::Optimizer, family::Family)
+    return LibBiyos.BIYOS_index.(0:(family.size(opt)-1))
+end
+
+function names_of(opt::Optimizer, family::Family, items)
+    n = length(items)
+    names = Vector{Cstring}(undef, n)
+    checked(opt, family.getter, opt.mdl, n, items, names)
+    return unsafe_string.(names)
+end
+
+function has_names(opt::Optimizer, family::Family, items)
+    return any(!isempty, names_of(opt, family, items))
+end
+
+function MOI.get(opt::Optimizer, ::MOI.ListOfVariableAttributesSet)
+    held = MOI.AbstractVariableAttribute[]
+    if has_names(opt, VARIABLES, items_of(opt, VARIABLES))
+        push!(held, MOI.VariableName())
+    end
+    return held
+end
+
+function MOI.get(
+    opt::Optimizer,
+    ::MOI.ListOfConstraintAttributesSet{F,S},
+) where {F<:Scalar,S<:Bound}
+    held = MOI.AbstractConstraintAttribute[]
+    rows = MOI.get(opt, MOI.ListOfConstraintIndices{F,S}())
+    if has_names(opt, ROWS, row.(rows))
+        push!(held, MOI.ConstraintName())
+    end
+    return held
+end
+
+function MOI.get(
+    ::Optimizer,
+    ::MOI.ListOfConstraintAttributesSet{MOI.VariableIndex,<:Bound},
+)
+    return MOI.AbstractConstraintAttribute[]
+end

@@ -217,4 +217,7 @@ end
             @test refusal.raised isa InterruptException
         end
     end
+
+    include("optimizer.jl")
+    include("suite.jl")
 end
