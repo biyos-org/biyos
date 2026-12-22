@@ -6,6 +6,7 @@ linalg/pivot: linalg core
 linalg/kernel: linalg core
 linalg/refine: linalg core
 presolve/reduce: presolve core linalg model
+tree/select: tree core
 simplex/pricing: simplex core linalg
 simplex/ratio: simplex core linalg
 simplex/basis: simplex core linalg
