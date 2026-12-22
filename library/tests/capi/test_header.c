@@ -135,7 +135,7 @@ extern char flag_quasidefinite[BIYOS_LDLFLG_QDEF == 16 ? 1 : -1];
 #error "a public barrier mode changed"
 #endif
 #if BIYOS_EVTKND_MSG != 1 || BIYOS_EVTKND_INV != 2 || BIYOS_EVTKND_SPAN != 3 ||                    \
-    BIYOS_EVTKND_ITER != 4
+    BIYOS_EVTKND_ITER != 4 || BIYOS_EVTKND_NODE != 5 || BIYOS_EVTKND_SOL != 6
 #error "a public event kind changed"
 #endif
 #if BIYOS_EVTLVL_DBG != 1 || BIYOS_EVTLVL_INFO != 2 || BIYOS_EVTLVL_WARN != 3 ||                   \

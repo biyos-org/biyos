@@ -34,6 +34,10 @@ end
     @test keys(Biyos.CLAIMS) == constants("BIYOS_CLM_")
 end
 
+@testset "event kinds" begin
+    @test Set(Biyos.KINDS) == constants("BIYOS_EVTKND_")
+end
+
 @testset "termination" begin
     solved = LibBiyos.BIYOS_TRM_LOCAL
     infeasible = LibBiyos.BIYOS_TRM_INFEAS

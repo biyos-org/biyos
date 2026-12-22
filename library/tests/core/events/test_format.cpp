@@ -171,6 +171,8 @@ TEST(FormatTest, JsonKinds)
     EXPECT_EQ(format_json(event_of(EventKind::Invariant)), head + "invariant" + tail);
     EXPECT_EQ(format_json(event_of(EventKind::Span)), head + "span" + tail);
     EXPECT_EQ(format_json(event_of(EventKind::Iteration)), head + "iteration" + tail);
+    EXPECT_EQ(format_json(event_of(EventKind::Node)), head + "node" + tail);
+    EXPECT_EQ(format_json(event_of(EventKind::Solution)), head + "solution" + tail);
 }
 
 TEST(FormatTest, JsonEscapes)

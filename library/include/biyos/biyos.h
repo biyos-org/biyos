@@ -231,6 +231,8 @@ BIYOS_API BIYOS_status BIYOS_getmdloptsrc(const BIYOS_model *mdl, BIYOS_int opt,
 #define BIYOS_EVTKND_INV 2
 #define BIYOS_EVTKND_SPAN 3
 #define BIYOS_EVTKND_ITER 4
+#define BIYOS_EVTKND_NODE 5
+#define BIYOS_EVTKND_SOL 6
 
 #define BIYOS_EVTLVL_DBG 1
 #define BIYOS_EVTLVL_INFO 2
