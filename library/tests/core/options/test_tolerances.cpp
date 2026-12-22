@@ -701,6 +701,9 @@ TEST(ToleranceTest, Allowance)
     EXPECT_EQ(tolerances.allowance(-kInfinity, {}), 1e-2);
     EXPECT_EQ(tolerances.allowance(1e3, {.absolute = 0.5}), 0.5);
     EXPECT_EQ(tolerances.allowance(1e3, {.relative = 0.0}), 1e-2);
+    EXPECT_EQ(Tolerances::allowance_of(-1e3, {.absolute = 1e-6, .relative = 1e-4}), 1e-1);
+    EXPECT_EQ(Tolerances::allowance_of(0.5, {.absolute = 1e-6, .relative = 1e-4}), 1e-4);
+    EXPECT_EQ(Tolerances::allowance_of(kInfinity, {.absolute = 0.5, .relative = 1e-4}), 0.5);
 }
 
 TEST(ToleranceTest, Weight)

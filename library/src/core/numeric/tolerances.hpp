@@ -48,6 +48,7 @@ class Tolerances
     bool satisfies(Real x, Real lower, Real upper, Band own) const noexcept;
     Band feasibility(Band own) const noexcept;
     Real allowance(Real bound, Band own) const noexcept;
+    static Real allowance_of(Real bound, Band band) noexcept;
     Range accepted(Real lower, Real upper, Band own) const noexcept;
     Real weight(Real bound, Band own) const noexcept;
     static Real violation_unit(std::span<const Real> weights) noexcept;
