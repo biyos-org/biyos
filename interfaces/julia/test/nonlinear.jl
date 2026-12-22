@@ -529,3 +529,20 @@ end
     broken.place = :nowhere
     @test solution_of((opt, [x])) ≈ [1.0] atol = 1e-5
 end
+
+@testset "used variable" begin
+    opt = silent_optimizer()
+    x = MOI.add_variables(opt, 2)
+    c = MOI.add_constraint(opt, nl(:exp, x[1]), MOI.LessThan(2.0))
+    MOI.set(opt, MOI.Silent(), false)
+    refusal = @test_logs @test_throws MOI.DeleteNotAllowed MOI.delete(opt, x[1])
+    @test refusal.value.index == x[1]
+    @test_throws MOI.DeleteNotAllowed MOI.delete(opt, x)
+    @test all(MOI.is_valid.(opt, x))
+    MOI.delete(opt, x[2])
+    @test value_of(MOI.get(opt, MOI.ConstraintFunction(), c), x, [0.3, 0.0]) ≈
+          exp(0.3)
+    opt, x = block_model(ROSENBROCK)
+    @test_throws MOI.DeleteNotAllowed MOI.delete(opt, x[1])
+    @test solution_of((opt, x)) ≈ ROSENBROCK.solution atol = 1e-5
+end

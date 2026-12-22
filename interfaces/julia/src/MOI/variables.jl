@@ -23,13 +23,22 @@ function MOI.delete(opt::Optimizer, xs::Vector{MOI.VariableIndex})
     end
     columns = column.(Ref(opt), xs)
     map = Vector{LibBiyos.BIYOS_index}(undef, length(opt.variables.indices))
-    deleter = LibBiyos.BIYOS_delvarsp
-    checked(opt, deleter, opt.mdl, length(xs), columns, map)
+    remove = () -> LibBiyos.BIYOS_delvarsp(opt.mdl, length(xs), columns, map)
+    status = quietly(() -> guard(remove, opt.relay), opt.relay)
+    if status == LibBiyos.BIYOS_ERR_INUSE
+        throw(MOI.DeleteNotAllowed(first(xs), use_of(xs)))
+    end
+    check_status(opt, status)
     renumber!(opt, opt.variables, map)
     for x in xs
         mark!(opt, x, MOI.Interval{Float64}, nothing)
     end
     return nothing
+end
+
+function use_of(xs)
+    used = length(xs) == 1 ? "it" : "it or another variable of the list"
+    return "a nonlinear expression or the NLP block uses $used"
 end
 
 function MOI.get(opt::Optimizer, ::MOI.NumberOfVariables)

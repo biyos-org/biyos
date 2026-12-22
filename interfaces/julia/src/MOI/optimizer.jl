@@ -183,7 +183,10 @@ Call the biyos entry point `f` on `arguments` under [`guard`](@ref), and throw
 the message of the environment's last error unless it returns `BIYOS_OK`.
 """
 function checked(opt::Optimizer, f, arguments...)
-    status = guard(() -> f(arguments...), opt.relay)
+    return check_status(opt, guard(() -> f(arguments...), opt.relay))
+end
+
+function check_status(opt::Optimizer, status)
     if status != LibBiyos.BIYOS_OK
         throw(ErrorException("biyos: " * last_error(opt.relay.env)))
     end
