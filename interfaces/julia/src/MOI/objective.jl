@@ -6,6 +6,8 @@ const SENSES = Dict(
 
 const OBJECTIVE = LibBiyos.BIYOS_index(0)
 
+const OBJECTIVE_FUNCTION = LibBiyos.BIYOS_index(0)
+
 MOI.supports(::Optimizer, ::MOI.ObjectiveSense) = true
 
 MOI.supports(::Optimizer, ::MOI.ObjectiveFunction{<:Form}) = true
@@ -27,6 +29,9 @@ function MOI.set(
     setter = LibBiyos.BIYOS_setobjsensesp
     checked(opt, setter, opt.mdl, 1, Ref(OBJECTIVE), biyos)
     opt.sense = sense
+    if opt.block !== nothing
+        choose_objective(opt)
+    end
     return nothing
 end
 
@@ -86,10 +91,4 @@ function MOI.modify(
     return nothing
 end
 
-function objective_function(opt::Optimizer)
-    fun = Ref{LibBiyos.BIYOS_index}()
-    none = C_NULL
-    getter = LibBiyos.BIYOS_getobjsp
-    checked(opt, getter, opt.mdl, 1, Ref(OBJECTIVE), fun, none, none, none)
-    return fun[]
-end
+objective_function(::Optimizer) = OBJECTIVE_FUNCTION

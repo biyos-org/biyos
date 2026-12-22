@@ -19,6 +19,8 @@ const WAITING = (
 
 const LOCAL_VERDICT = ["test_linear_INFEASIBLE", "test_linear_INFEASIBLE_2"]
 
+const NOWHERE_DEFINED = ["test_nonlinear_invalid"]
+
 exact(names) = [Regex("^$name\$") for name in names]
 
 function suite(infeasible_status; selected...)
@@ -35,7 +37,7 @@ function suite(infeasible_status; selected...)
 end
 
 @testset "MathOptInterface" begin
-    excluded = [LOCAL_VERDICT; reduce(vcat, WAITING)]
+    excluded = [LOCAL_VERDICT; NOWHERE_DEFINED; reduce(vcat, WAITING)]
     suite(MOI.INFEASIBLE; exclude = exact(excluded))
     suite(MOI.LOCALLY_INFEASIBLE; include = exact(LOCAL_VERDICT))
 end

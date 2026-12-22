@@ -78,6 +78,7 @@ mutable struct Optimizer <: MOI.AbstractOptimizer
     rows::Vector{Tuple{Type,Type}}
     variables::Numbering
     constraints::Numbering
+    block::Union{Nothing,Block}
 
     function Optimizer()
         env = Ref{Ptr{LibBiyos.BIYOS_env}}(C_NULL)
@@ -139,6 +140,7 @@ function MOI.empty!(opt::Optimizer)
     opt.rows = []
     opt.variables = Numbering()
     opt.constraints = Numbering()
+    opt.block = nothing
     return nothing
 end
 
@@ -147,6 +149,7 @@ function MOI.is_empty(opt::Optimizer)
            isempty(opt.constraints.indices) &&
            opt.sense === nothing &&
            opt.objective === nothing &&
+           opt.block === nothing &&
            isempty(MOI.get(opt, MOI.Name()))
 end
 
@@ -157,6 +160,9 @@ function MOI.get(opt::Optimizer, ::MOI.ListOfModelAttributesSet)
     end
     if opt.objective !== nothing
         push!(held, MOI.ObjectiveFunction{opt.objective}())
+    end
+    if opt.block !== nothing
+        push!(held, MOI.NLPBlock())
     end
     if !isempty(MOI.get(opt, MOI.Name()))
         push!(held, MOI.Name())
