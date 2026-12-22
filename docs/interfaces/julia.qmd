@@ -42,6 +42,20 @@ budget dual -1.0
 
 A nonlinear expression in `@objective` or `@constraint` may use the operators that `get_attribute(model, MOI.ListOfSupportedNonlinearOperators())` lists, such as `exp`, `sin` or `ifelse`. Any other operator, a built-in one such as `log10` or one added with `@operator`, is refused with an error that names it. The legacy `@NLobjective` and `@NLconstraint` macros take every JuMP operator and those added with `register`, since JuMP evaluates them itself and passes biyos their values and derivatives.
 
+This program minimizes the Rosenbrock function on the unit disk:
+
+```{.julia file="examples/code/julia/nonlinear.jl"}
+```
+
+It prints:
+
+```text
+termination LOCALLY_SOLVED
+x 0.7864
+y 0.6177
+objective 0.0457
+```
+
 A model can change between solves, in JuMP's direct mode as well: a variable or a constraint can be deleted, and a coefficient, a bound, a right-hand side or the objective changed. Delete the nonlinear constraints that use a variable before the variable itself: JuMP may accept the delete without them, and the next solve then fails. In direct mode, a variable that a nonlinear expression has used cannot be deleted. `set_start_value` gives a variable a start ([Variables](#sec-model-variables)), and `set_dual_start_value` gives a constraint a multiplier start ([Constraints](#sec-model-constraints)). A variable's bounds take no dual start.
 
 ## What a solve proved {#sec-julia-claim}
