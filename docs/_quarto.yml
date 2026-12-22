@@ -38,6 +38,7 @@ book:
         - guide/solvers.qmd
         - interfaces/cli.qmd
         - interfaces/python.qmd
+        - interfaces/julia.qmd
     - part: Reference
       chapters:
         - reference/capi.qmd

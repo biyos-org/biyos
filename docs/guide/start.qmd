@@ -1,6 +1,6 @@
 # Getting started {#sec-start}
 
-biyos is a C library. A program includes one header, `biyos/biyos.h`, which needs only `<stddef.h>` and `<stdint.h>`. A Python package calls the same library.
+biyos is a C library. A program includes one header, `biyos/biyos.h`, which needs only `<stddef.h>` and `<stdint.h>`. A Python package calls the same library, and a [Julia package](#sec-julia) lets JuMP solve with it.
 
 ## Installing {#sec-start-install}
 
