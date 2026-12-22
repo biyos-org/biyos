@@ -116,7 +116,11 @@ def fetch(instance, cache):
     if target.is_file() and sha256_of(target) == instance.sha256:
         return target
     target.parent.mkdir(parents=True, exist_ok=True)
-    part = download(instance.url, target)
+    try:
+        part = download(instance.url, target)
+    except (OSError, HTTPException) as error:
+        where = f"download {instance.url} to {target} by hand"
+        raise ValueError(f"{error}; {where}") from error
     found = sha256_of(part)
     if found != instance.sha256:
         part.unlink()
