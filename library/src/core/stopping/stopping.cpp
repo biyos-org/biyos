@@ -321,6 +321,17 @@ Check unchecked(Kind kind) noexcept
             .threshold = kMissing};
 }
 
+Check counted(Index count, Index limit, TerminationStatus status) noexcept
+{
+    Check check = unchecked(Kind::Limit);
+    const bool reached = count >= limit;
+    check.verdict = reached ? Verdict::Passed : Verdict::Failed;
+    check.status = reached ? status : TerminationStatus::NotSolved;
+    check.value = static_cast<Real>(count);
+    check.threshold = static_cast<Real>(limit);
+    return check;
+}
+
 Real threshold_of(Real scale, Band band) noexcept
 {
     const Real relative = band.relative > 0.0 ? band.relative * scale : 0.0;

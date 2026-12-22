@@ -133,6 +133,7 @@ class StoppingTest : public Brick
 Real threshold_of(Real scale, Band band) noexcept;
 bool exact(Band band) noexcept;
 Check unchecked(Kind kind) noexcept;
+Check counted(Index count, Index limit, TerminationStatus status) noexcept;
 Check scaled(Real value, Real scale, Band band) noexcept;
 Check scaled_by(Real value, Real floor, Multipliers multipliers, Band band) noexcept;
 Real product_of(const Entry &entry, Real multiplier) noexcept;
