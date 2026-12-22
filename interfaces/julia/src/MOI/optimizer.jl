@@ -39,6 +39,26 @@ end
 index_at(numbering::Numbering, position) = numbering.indices[position+1]
 
 """
+    renumber!(numbering, map)
+
+Apply the `map` of a biyos deletion, whose entry `p + 1` is the new position
+of position `p` or -1, in one pass over the indices.
+"""
+function renumber!(numbering::Numbering, map)
+    resize!(numbering.indices, count(>=(0), map))
+    for (i, position) in enumerate(numbering.positions)
+        if position >= 0
+            moved = map[position+1]
+            numbering.positions[i] = moved
+            if moved >= 0
+                numbering.indices[moved+1] = i
+            end
+        end
+    end
+    return nothing
+end
+
+"""
     Optimizer()
 
 A MathOptInterface optimizer that solves with biyos, as in
@@ -82,6 +102,18 @@ end
 function free_result(opt::Optimizer)
     LibBiyos.BIYOS_freeres(opt.res)
     opt.res = C_NULL
+    return nothing
+end
+
+"""
+    renumber!(opt, numbering, map)
+
+Apply the `map` of a deletion to `numbering`. The result goes with it, since it
+reads the positions of the model it solved.
+"""
+function renumber!(opt::Optimizer, numbering::Numbering, map)
+    free_result(opt)
+    renumber!(numbering, map)
     return nothing
 end
 

@@ -24,6 +24,27 @@ function MOI.add_constraint(
     return Row{F,S}(only(add!(opt.constraints, 1)))
 end
 
+MOI.delete(opt::Optimizer, c::Row{<:Scalar,<:Bound}) = MOI.delete(opt, [c])
+
+function MOI.delete(opt::Optimizer, cs::Vector{<:Row{<:Scalar,<:Bound}})
+    if isempty(cs)
+        return nothing
+    end
+    for c in cs
+        MOI.throw_if_not_valid(opt, c)
+    end
+    n = length(cs)
+    cons = row.(Ref(opt), cs)
+    funs = Vector{LibBiyos.BIYOS_index}(undef, n)
+    none = C_NULL
+    checked(opt, LibBiyos.BIYOS_getconsp, opt.mdl, n, cons, funs, none, none)
+    map = Vector{LibBiyos.BIYOS_index}(undef, length(opt.constraints.indices))
+    checked(opt, LibBiyos.BIYOS_delconsp, opt.mdl, n, cons, map)
+    renumber!(opt, opt.constraints, map)
+    checked(opt, LibBiyos.BIYOS_delfunsp, opt.mdl, n, funs, none)
+    return nothing
+end
+
 function MOI.is_valid(opt::Optimizer, c::Row{F,S}) where {F<:Scalar,S<:Bound}
     return holds(opt.constraints, c.value) && opt.rows[c.value] == (F, S)
 end
