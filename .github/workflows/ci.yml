@@ -307,14 +307,24 @@ jobs:
         shell: pwsh
         run: Copy-Item $env:LAPACK_DLL "${{ env.PREFIX }}/bin"
       - if: env.RUN == 'true'
-        env:
-          BIYOS_LIBRARY: ${{ env.PREFIX }}/${{ runner.os == 'Windows' && 'bin/biyos.dll' || runner.os == 'macOS' && 'lib/libbiyos.dylib' || 'lib/libbiyos.so' }}
+        shell: bash
+        run: echo "BIYOS_LIBRARY=${{ env.PREFIX }}/${{ runner.os == 'Windows' && 'bin/biyos.dll' || runner.os == 'macOS' && 'lib/libbiyos.dylib' || 'lib/libbiyos.so' }}" >> "$GITHUB_ENV"
+      - if: env.RUN == 'true'
         run: julia --project=interfaces/julia -e 'using Pkg; Pkg.test()'
+      - if: env.RUN == 'true'
+        shell: bash
+        run: >-
+          julia --project=build/examples -e
+          'using Pkg; Pkg.develop(path="interfaces/julia");
+          Pkg.add(name="JuMP", version="1.33.0")'
+      - if: env.RUN == 'true'
+        run: julia --project=build/examples examples/test/julia/runtests.jl examples/code/julia
       - if: env.RUN == 'true' && runner.os == 'Linux' && matrix.julia == '1'
         run: >-
           julia --project=build/format -e
           'using Pkg; Pkg.add(name="JuliaFormatter", version="2.14.12");
-          using JuliaFormatter; format("interfaces/julia"; overwrite=false) || exit(1)'
+          using JuliaFormatter;
+          format(["interfaces/julia", "examples"]; overwrite=false) || exit(1)'
 
   types:
     needs: changes
