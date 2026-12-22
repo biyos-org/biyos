@@ -149,7 +149,8 @@ function find(opt::Optimizer, family::Family, name::String)
     item = Ref{LibBiyos.BIYOS_index}()
     status = GC.@preserve name begin
         text = Ref(Base.unsafe_convert(Cstring, name))
-        guard(() -> family.finder(opt.mdl, 1, text, item), opt.relay)
+        search() = family.finder(opt.mdl, 1, text, item)
+        quietly(() -> guard(search, opt.relay), opt.relay)
     end
     if status == LibBiyos.BIYOS_OK
         return item[]
