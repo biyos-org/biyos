@@ -1,4 +1,4 @@
-#include "core/stopping/iterations.hpp"
+#include "core/stopping/limit/iterations.hpp"
 
 #include "core/env/status.hpp"
 #include "core/numbers.hpp"

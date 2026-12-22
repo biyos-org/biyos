@@ -1,4 +1,4 @@
-#include "core/stopping/certificate.hpp"
+#include "core/stopping/detection/certificate.hpp"
 
 #include "core/numeric/tolerances.hpp"
 #include "core/options/lookup.hpp"
