@@ -3,8 +3,8 @@
 #include "core/numeric/limits.hpp"
 #include "core/options/lookup.hpp"
 #include "core/options/options.hpp"
-#include "core/stopping/complementarity.hpp"
-#include "core/stopping/stationarity.hpp"
+#include "core/stopping/convergence/complementarity.hpp"
+#include "core/stopping/convergence/stationarity.hpp"
 #include "core/stopping/stopping.hpp"
 
 #include <gtest/gtest.h>

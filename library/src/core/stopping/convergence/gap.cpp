@@ -1,4 +1,4 @@
-#include "core/stopping/gap.hpp"
+#include "core/stopping/convergence/gap.hpp"
 
 #include "core/numeric/tolerances.hpp"
 #include "core/options/lookup.hpp"

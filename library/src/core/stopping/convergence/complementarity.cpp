@@ -1,4 +1,4 @@
-#include "core/stopping/complementarity.hpp"
+#include "core/stopping/convergence/complementarity.hpp"
 
 #include "core/numeric/tolerances.hpp"
 #include "core/options/lookup.hpp"

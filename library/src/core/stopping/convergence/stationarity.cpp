@@ -1,4 +1,4 @@
-#include "core/stopping/stationarity.hpp"
+#include "core/stopping/convergence/stationarity.hpp"
 
 #include "core/numeric/tolerances.hpp"
 #include "core/options/lookup.hpp"

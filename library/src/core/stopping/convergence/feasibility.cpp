@@ -1,4 +1,4 @@
-#include "core/stopping/feasibility.hpp"
+#include "core/stopping/convergence/feasibility.hpp"
 
 #include "core/numeric/tolerances.hpp"
 #include "core/options/lookup.hpp"

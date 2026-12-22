@@ -37,14 +37,14 @@ add_library(biyos_internal ${internal_kind}
     core/options/table.cpp
     core/options/text.cpp
     core/options/value.cpp
-    core/stopping/certificate.cpp
-    core/stopping/complementarity.cpp
-    core/stopping/deadline.cpp
-    core/stopping/feasibility.cpp
-    core/stopping/gap.cpp
-    core/stopping/iterations.cpp
+    core/stopping/convergence/complementarity.cpp
+    core/stopping/convergence/feasibility.cpp
+    core/stopping/convergence/gap.cpp
+    core/stopping/convergence/stationarity.cpp
+    core/stopping/detection/certificate.cpp
+    core/stopping/limit/deadline.cpp
+    core/stopping/limit/iterations.cpp
     core/stopping/stopping.cpp
-    core/stopping/stationarity.cpp
     core/text/bignum.cpp
     core/text/chars.cpp
     core/text/strings.cpp

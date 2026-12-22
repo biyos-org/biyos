@@ -3,7 +3,7 @@
 #include "core/numeric/tolerances.hpp"
 #include "core/options/lookup.hpp"
 #include "core/options/options.hpp"
-#include "core/stopping/feasibility.hpp"
+#include "core/stopping/convergence/feasibility.hpp"
 #include "core/stopping/stopping.hpp"
 
 #include <gtest/gtest.h>
