@@ -13,6 +13,7 @@
 #include "tree/search.hpp"
 #include "tree/store.hpp"
 
+#include <optional>
 #include <span>
 #include <string>
 
@@ -34,14 +35,18 @@ tree::Evaluation Explorer::evaluate(const tree::Node &node, const tree::Box &box
     const NodeResult solved = solve_.solve(box, deadline_, timing_);
     evaluated_ = node.id;
     point_ = solved.point;
-    settled_ = solved.settled;
-    return solved.evaluation;
+    tree::Evaluation evaluation = solved.evaluation;
+    if (evaluation.outcome == tree::Outcome::Bounded)
+    {
+        evaluation.candidate = attempt();
+    }
+    return evaluation;
 }
 
 void Explorer::accept(const tree::Node &node)
 {
     check(node);
-    incumbent_.assign(settled_.begin(), settled_.end());
+    incumbent_.assign(found_.begin(), found_.end());
 }
 
 std::span<const tree::Branch> Explorer::split(const tree::Node &node,
@@ -58,6 +63,18 @@ std::span<const tree::Branch> Explorer::split(const tree::Node &node,
                                   .model = solve_.model(),
                                   .tolerances = tolerances_};
     return rule_->split(subject, timing_);
+}
+
+std::optional<tree::Candidate> Explorer::attempt()
+{
+    const Timer timer(timing_.stream, timing_.tree, kSolver, "round");
+    const std::optional<tree::Candidate> found = solve_.round();
+    if (found)
+    {
+        const std::span<const Real> x = solve_.settled();
+        found_.assign(x.begin(), x.end());
+    }
+    return found;
 }
 
 std::span<const Real> Explorer::incumbent() const noexcept

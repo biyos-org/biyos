@@ -22,6 +22,7 @@
 #include "solver/nlp/referee.hpp"
 #include "solver/result.hpp"
 #include "solver/search/boxed.hpp"
+#include "solver/search/candidate.hpp"
 #include "solver/search/hull.hpp"
 #include "tree/domain.hpp"
 #include "tree/search.hpp"
@@ -156,44 +157,66 @@ std::optional<tree::Box> NodeSolve::box() const
                    tolerances_);
 }
 
+NodeSolve::Run::Run(NodeSolve &solve, Timing timing)
+    : forward(solve.root_.postsolve.presolved, solve.forward_.view()),
+      back(solve.root_.problem, solve.back_.view()),
+      form(ipm::Form::build(forward, solve.method_.lookup, timing)), referee(form,
+                                                                             solve.root_.postsolve,
+                                                                             back,
+                                                                             solve.root_.measure,
+                                                                             solve.method_.lookup,
+                                                                             solve.policies_,
+                                                                             timing)
+{
+}
+
 NodeResult NodeSolve::solve(const tree::Box &box, const Deadline &deadline, Timing timing)
 {
     const Timer timer(timing.stream, timing.tree, kSolver, "node");
+    run_.reset();
     map(box);
-    Boxed forward(root_.postsolve.presolved, forward_.view());
-    Boxed back(root_.problem, back_.view());
-    ipm::Form form = ipm::Form::build(forward, method_.lookup, timing);
-    nlp::Referee
-        referee(form, root_.postsolve, back, root_.measure, method_.lookup, policies_, timing);
-    const ipm::Outcome outcome = ipm::solve(form,
+    Run &run = run_.emplace(*this, timing);
+    const ipm::Outcome outcome = ipm::solve(run.form,
                                             root_.lifted.start,
                                             method_.registry,
                                             method_.lookup,
                                             method_.preset,
                                             deadline,
                                             timing,
-                                            &referee);
-    const Point &point = referee.recover(outcome.iterate);
+                                            &run.referee);
+    const Point &point = run.referee.recover(outcome.iterate);
     if (!finite(point))
     {
         return {.evaluation = unresolved(),
                 .point = std::nullopt,
-                .settled = {},
                 .iterations = outcome.iterations};
     }
+    run.point = &point;
     std::ranges::copy(point.x, x_.begin());
     nlp::clamp_into(back_.view(), x_);
-    Evaluation evaluation = judged(point, outcome.report.status, timing);
-    if (evaluation.outcome == Outcome::Bounded)
-    {
-        evaluation.candidate = candidate(referee, point);
-    }
     const std::size_t columns = whole_.lower.size();
-    const std::size_t accepted = evaluation.candidate ? columns : 0;
-    return {.evaluation = evaluation,
+    return {.evaluation = judged(point, outcome.report.status, timing),
             .point = std::span<const Real>(x_).first(columns),
-            .settled = std::span<const Real>(settled_.x).first(accepted),
             .iterations = outcome.iterations};
+}
+
+std::optional<tree::Candidate> NodeSolve::round()
+{
+    if (!run_ || run_->point == nullptr)
+    {
+        fail("rounding without a node point");
+    }
+    settled_ = *run_->point;
+    if (!rounded(root_.model, tolerances_, back_.view(), settled_.x))
+    {
+        return std::nullopt;
+    }
+    return verified(run_->referee, settled_);
+}
+
+std::span<const Real> NodeSolve::settled() const noexcept
+{
+    return std::span<const Real>(settled_.x).first(whole_.lower.size());
 }
 
 void NodeSolve::map(const tree::Box &box)
@@ -240,40 +263,6 @@ Evaluation NodeSolve::judged(const Point &point, TerminationStatus status, Timin
         return bounded(root_.problem.sense() * estimate.value, true);
     }
     return bounded(root_.problem.objective(x_), false);
-}
-
-std::optional<tree::Candidate> NodeSolve::candidate(nlp::Referee &referee, const Point &point)
-{
-    if (!integral(x_))
-    {
-        return std::nullopt;
-    }
-    const stopping::Report &report = referee.verify(point);
-    if (stopping::check_of(report, stopping::kFeasibility).verdict != stopping::Verdict::Passed)
-    {
-        return std::nullopt;
-    }
-    const bool converged = report.claim != Claim::None;
-    settled_ = point;
-    const Real objective = referee.settle(settled_, report);
-    if (!integral(settled_.x))
-    {
-        return std::nullopt;
-    }
-    return tree::Candidate{.objective = objective, .converged = converged};
-}
-
-bool NodeSolve::integral(std::span<const Real> x) const
-{
-    const Model &model = root_.model;
-    for (Index j = 0; j < model.n_variables(); ++j)
-    {
-        if (!holds(model.variable(j).kind, x[to_size(j)], tolerances_))
-        {
-            return false;
-        }
-    }
-    return true;
 }
 
 }

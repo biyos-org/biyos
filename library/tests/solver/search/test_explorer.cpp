@@ -19,7 +19,6 @@
 
 #include <gtest/gtest.h>
 
-#include <cmath>
 #include <memory>
 #include <optional>
 #include <span>
@@ -132,12 +131,6 @@ Explorer explorer_of(Rig &rig)
     return {rig.node, rig.env.registry(), rig.lookup, rig.deadline, rig.timing};
 }
 
-void expect_integer(const Rig &rig, biyos::Real value, biyos::Real integer)
-{
-    EXPECT_TRUE(biyos::holds(biyos::VariableKind::Integer, value, rig.tolerances));
-    EXPECT_TRUE(biyos::identical(std::round(value), integer));
-}
-
 }
 
 TEST(ExplorerTest, Incumbent)
@@ -216,7 +209,7 @@ TEST(ExplorerTest, Near)
         const biyos::tree::Result result = searched(rig, explorer);
         EXPECT_EQ(result.report.status, TerminationStatus::Optimal);
         ASSERT_EQ(explorer.incumbent().size(), 1U);
-        expect_integer(rig, explorer.incumbent()[0], 2.0);
+        EXPECT_TRUE(biyos::identical(explorer.incumbent()[0], 2.0));
     }
 }
 
@@ -235,7 +228,7 @@ TEST(ExplorerTest, Derived)
         const biyos::tree::Result result = searched(rig, explorer);
         ASSERT_TRUE(result.tree.incumbent);
         ASSERT_EQ(explorer.incumbent().size(), 1U);
-        expect_integer(rig, explorer.incumbent()[0], 3.0);
+        EXPECT_TRUE(biyos::identical(explorer.incumbent()[0], 3.0));
     }
 }
 

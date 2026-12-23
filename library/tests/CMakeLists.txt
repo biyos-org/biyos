@@ -426,6 +426,7 @@ target_link_libraries(test_solver PRIVATE biyos_internal)
 
 biyos_add_test(test_search
     solver/search/test_boxed.cpp
+    solver/search/test_candidate.cpp
     solver/search/test_explorer.cpp
     solver/search/test_node.cpp
     solver/search/test_oracle.cpp

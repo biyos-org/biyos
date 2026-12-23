@@ -197,6 +197,11 @@ class KindTest : public testing::Test
         return biyos::holds(kind, value, tolerances_);
     }
 
+    std::optional<Real> integer_of(VariableKind kind, Real value) const
+    {
+        return biyos::integer_of(kind, value, tolerances_);
+    }
+
     std::optional<Fork> fork_of(VariableKind kind, Real value) const
     {
         return biyos::fork_of(kind, value, tolerances_);
@@ -381,6 +386,28 @@ TEST_F(KindTest, Holds)
     EXPECT_FALSE(holds(VariableKind::Binary, 0.5));
     EXPECT_FALSE(holds(VariableKind::SemiContinuous, 0.0));
     EXPECT_FALSE(holds(VariableKind::SemiInteger, 0.0));
+}
+
+TEST_F(KindTest, Integer)
+{
+    const std::optional<Real> close = integer_of(VariableKind::Integer, 2.0 + 0.9 * kIntTol);
+    ASSERT_TRUE(close.has_value());
+    EXPECT_TRUE(identical(*close, 2.0));
+    const std::optional<Real> zero = integer_of(VariableKind::Integer, -1e-12);
+    ASSERT_TRUE(zero.has_value());
+    EXPECT_TRUE(identical(*zero, 0.0));
+    const std::optional<Real> one = integer_of(VariableKind::Binary, 1.0 - kIntTol / 2.0);
+    ASSERT_TRUE(one.has_value());
+    EXPECT_TRUE(identical(*one, 1.0));
+    const std::optional<Real> kept = integer_of(VariableKind::Integer, kDense + 2.0);
+    ASSERT_TRUE(kept.has_value());
+    EXPECT_TRUE(identical(*kept, kDense + 2.0));
+    EXPECT_FALSE(integer_of(VariableKind::Integer, 2.5));
+    EXPECT_FALSE(integer_of(VariableKind::Integer, kInfinity));
+    EXPECT_FALSE(integer_of(VariableKind::Integer, std::nan("")));
+    EXPECT_FALSE(integer_of(VariableKind::Binary, 2.0));
+    EXPECT_FALSE(integer_of(VariableKind::Continuous, 1.0));
+    EXPECT_FALSE(integer_of(VariableKind::SemiInteger, 1.0));
 }
 
 TEST_F(KindTest, Fork)

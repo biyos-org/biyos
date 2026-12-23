@@ -106,6 +106,25 @@ bool holds(VariableKind kind, Real value, const Tolerances &tolerances) noexcept
     return false;
 }
 
+std::optional<Real> integer_of(VariableKind kind, Real value, const Tolerances &tolerances) noexcept
+{
+    switch (kind)
+    {
+    case VariableKind::Binary:
+    case VariableKind::Integer:
+        if (!holds(kind, value, tolerances))
+        {
+            return std::nullopt;
+        }
+        return signless(std::round(value));
+    case VariableKind::Continuous:
+    case VariableKind::SemiContinuous:
+    case VariableKind::SemiInteger:
+        break;
+    }
+    return std::nullopt;
+}
+
 std::optional<Fork> fork_of(VariableKind kind, Real value, const Tolerances &tolerances) noexcept
 {
     switch (kind)

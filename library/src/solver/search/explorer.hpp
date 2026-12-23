@@ -41,6 +41,7 @@ class Explorer final : public tree::Explorer
     std::span<const Real> incumbent() const noexcept;
 
   private:
+    std::optional<tree::Candidate> attempt();
     void check(const tree::Node &node) const;
 
     NodeSolve &solve_;
@@ -50,7 +51,7 @@ class Explorer final : public tree::Explorer
     Timing timing_;
     std::optional<std::uint64_t> evaluated_;
     std::optional<std::span<const Real>> point_;
-    std::span<const Real> settled_;
+    std::vector<Real> found_;
     std::vector<Real> incumbent_;
 };
 

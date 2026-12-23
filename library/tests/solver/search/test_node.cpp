@@ -24,6 +24,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <numeric>
+#include <optional>
 #include <span>
 #include <string>
 #include <utility>
@@ -49,6 +50,7 @@ using biyos::test::Mixed;
 using biyos::test::Rig;
 using biyos::test::Setup;
 using biyos::test::under;
+using biyos::tree::Candidate;
 using biyos::tree::Outcome;
 
 using Side = std::array<Real, 2>;
@@ -237,10 +239,11 @@ class NodeTest : public testing::Test
         SCOPED_TRACE(centre);
         Rig rig(repeated(centre));
         ASSERT_EQ(rig.lift.columns.size(), 1U);
-        const NodeResult solved = solved_at(rig, lower, upper);
-        ASSERT_TRUE(solved.evaluation.candidate);
-        EXPECT_TRUE(solved.evaluation.candidate->converged);
-        EXPECT_NEAR(solved.evaluation.candidate->objective, objective, 1e-5);
+        solved_at(rig, lower, upper);
+        const std::optional<Candidate> candidate = rig.node.round();
+        ASSERT_TRUE(candidate);
+        EXPECT_TRUE(candidate->converged);
+        EXPECT_NEAR(candidate->objective, objective, 1e-5);
     }
 
     static void expect_used(Mixed (*made)(Real cap), Real lower, Real upper)
@@ -257,9 +260,10 @@ class NodeTest : public testing::Test
             SCOPED_TRACE(cap);
             Rig rig(built(made(cap)));
             const NodeResult solved = solved_at(rig, lower, upper);
+            const std::optional<Candidate> candidate = rig.node.round();
             EXPECT_LE(solved.iterations, limit);
-            ASSERT_TRUE(solved.evaluation.candidate);
-            EXPECT_TRUE(solved.evaluation.candidate->converged);
+            ASSERT_TRUE(candidate);
+            EXPECT_TRUE(candidate->converged);
         }
     }
 };
@@ -291,8 +295,8 @@ TEST_F(NodeTest, CeilingAdjacent)
     Rig rig(built(ceiling(1.0)));
     const NodeResult solved = solved_at(rig, 0.0, below);
     EXPECT_LE(solved.iterations, limit);
-    ASSERT_TRUE(solved.evaluation.candidate);
-    EXPECT_TRUE(solved.evaluation.candidate->converged);
+    EXPECT_EQ(solved.evaluation.outcome, Outcome::Bounded);
+    EXPECT_FALSE(rig.node.round());
 }
 
 TEST_F(NodeTest, Band)
@@ -448,10 +452,12 @@ TEST_F(NodeTest, Candidate)
 {
     Rig rig(built(bowl()));
     const NodeResult solved = rig.solve(kFixed, kFixedTop);
-    ASSERT_TRUE(solved.evaluation.candidate);
-    EXPECT_TRUE(solved.evaluation.candidate->converged);
-    const Real objective = rig.problem.objective(solved.settled);
-    EXPECT_TRUE(identical(solved.evaluation.candidate->objective, objective));
+    ASSERT_EQ(solved.evaluation.outcome, Outcome::Bounded);
+    const std::optional<Candidate> candidate = rig.node.round();
+    ASSERT_TRUE(candidate);
+    EXPECT_TRUE(candidate->converged);
+    const Real objective = rig.problem.objective(rig.node.settled());
+    EXPECT_TRUE(identical(candidate->objective, objective));
 }
 
 TEST_F(NodeTest, Settled)
@@ -459,13 +465,14 @@ TEST_F(NodeTest, Settled)
     Rig rig(built(tied()));
     const biyos::tree::Box whole = rig.node.box().value();
     const NodeResult solved = rig.solve(whole.lower(), whole.upper());
-    ASSERT_TRUE(solved.evaluation.candidate);
+    const std::optional<Candidate> candidate = rig.node.round();
+    ASSERT_TRUE(candidate);
     ASSERT_TRUE(solved.point);
-    ASSERT_EQ(solved.settled.size(), 2U);
+    ASSERT_EQ(rig.node.settled().size(), 2U);
     EXPECT_FALSE(rig.tolerances.satisfies_lower(sum(*solved.point), 1.0));
-    EXPECT_TRUE(rig.tolerances.satisfies_lower(sum(solved.settled), 1.0));
-    const Real objective = rig.problem.objective(solved.settled);
-    EXPECT_TRUE(identical(solved.evaluation.candidate->objective, objective));
+    EXPECT_TRUE(rig.tolerances.satisfies_lower(sum(rig.node.settled()), 1.0));
+    const Real objective = rig.problem.objective(rig.node.settled());
+    EXPECT_TRUE(identical(candidate->objective, objective));
     EXPECT_FALSE(identical(rig.problem.objective(*solved.point), objective));
 }
 
@@ -477,17 +484,20 @@ TEST_F(NodeTest, Beyond)
     Rig rig(std::move(model));
     const biyos::tree::Box whole = rig.node.box().value();
     const NodeResult solved = rig.solve(whole.lower(), whole.upper());
+    const std::optional<Candidate> candidate = rig.node.round();
     ASSERT_TRUE(solved.point);
     EXPECT_TRUE(identical((*solved.point)[0], kWide));
-    EXPECT_FALSE(solved.evaluation.candidate);
+    EXPECT_FALSE(candidate);
 }
 
 TEST_F(NodeTest, Unconverged)
 {
     Rig rig(built(bowl()), {.limit = 1});
     const NodeResult solved = rig.solve(kFixed, kFixedTop);
-    ASSERT_TRUE(solved.evaluation.candidate);
-    EXPECT_FALSE(solved.evaluation.candidate->converged);
+    ASSERT_EQ(solved.evaluation.outcome, Outcome::Bounded);
+    const std::optional<Candidate> candidate = rig.node.round();
+    ASSERT_TRUE(candidate);
+    EXPECT_FALSE(candidate->converged);
 }
 
 TEST_F(NodeTest, Violated)
@@ -495,19 +505,21 @@ TEST_F(NodeTest, Violated)
     const Mixed mixed = floored();
     Rig rig(built(mixed), {.limit = 1});
     const NodeResult solved = rig.solve(kFixed, kFixedTop);
+    const std::optional<Candidate> candidate = rig.node.round();
     ASSERT_EQ(solved.evaluation.outcome, Outcome::Bounded);
     ASSERT_TRUE(solved.point);
     const Mixed::Row &sides = mixed.rows[0];
     const Real row = (*solved.point)[0] + (*solved.point)[1];
     ASSERT_FALSE(rig.tolerances.satisfies(row, sides.lower, sides.upper, {}));
-    EXPECT_FALSE(solved.evaluation.candidate);
+    EXPECT_FALSE(candidate);
 }
 
 TEST_F(NodeTest, Fractional)
 {
     Rig rig(built(bowl()));
     const NodeResult solved = rig.solve(kLower, kUpper);
-    EXPECT_FALSE(solved.evaluation.candidate);
+    ASSERT_EQ(solved.evaluation.outcome, Outcome::Bounded);
+    EXPECT_FALSE(rig.node.round());
     EXPECT_TRUE(std::ranges::none_of(rig.tree.nodes(), settling));
 }
 
@@ -517,6 +529,14 @@ TEST_F(NodeTest, Crossed)
     const auto solved = [&] { static_cast<void>(rig.solve(kCorner, kFixedTop)); };
     EXPECT_EQ(failure(solved, ErrorKind::Internal),
               "internal error: solver: node box with a lower side above its upper side");
+}
+
+TEST_F(NodeTest, Unsolved)
+{
+    Rig rig(built(bowl()));
+    const auto rounded = [&] { static_cast<void>(rig.node.round()); };
+    EXPECT_EQ(failure(rounded, ErrorKind::Internal),
+              "internal error: solver: rounding without a node point");
 }
 
 TEST_F(NodeTest, Length)
@@ -535,16 +555,17 @@ TEST_F(NodeTest, Clamped)
         SCOPED_TRACE(presolve);
         Rig rig(built(pushed()), {.presolve = presolve});
         const NodeResult solved = rig.solve(kLower, kUpper);
+        const std::optional<Candidate> candidate = rig.node.round();
         ASSERT_TRUE(solved.point);
         for (std::size_t j = 0; j < kLower.size(); ++j)
         {
             EXPECT_FALSE(biyos::precedes((*solved.point)[j], kLower[j]));
             EXPECT_FALSE(biyos::precedes(kUpper[j], (*solved.point)[j]));
         }
-        ASSERT_TRUE(solved.evaluation.candidate);
-        EXPECT_TRUE(std::ranges::equal(solved.settled, *solved.point, identical));
-        const Real objective = rig.problem.objective(solved.settled);
-        EXPECT_TRUE(identical(solved.evaluation.candidate->objective, objective));
+        ASSERT_TRUE(candidate);
+        EXPECT_TRUE(std::ranges::equal(rig.node.settled(), *solved.point, identical));
+        const Real objective = rig.problem.objective(rig.node.settled());
+        EXPECT_TRUE(identical(candidate->objective, objective));
     }
 }
 
