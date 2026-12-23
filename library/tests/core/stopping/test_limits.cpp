@@ -4,6 +4,7 @@
 #include "core/options/options.hpp"
 #include "core/stopping/limit/deadline.hpp"
 #include "core/stopping/limit/iterations.hpp"
+#include "core/stopping/limit/nodes.hpp"
 #include "core/stopping/stopping.hpp"
 #include "core/timing/clock.hpp"
 #include "core/timing/deadline.hpp"
@@ -13,6 +14,7 @@
 
 #include <chrono>
 #include <cmath>
+#include <optional>
 
 namespace
 {
@@ -29,7 +31,9 @@ using biyos::TerminationStatus;
 using biyos::stopping::Check;
 using biyos::stopping::Iterations;
 using biyos::stopping::Kind;
+using biyos::stopping::NodeLimit;
 using biyos::stopping::Record;
+using biyos::stopping::Tree;
 using biyos::stopping::Verdict;
 
 class LimitTest : public testing::Test
@@ -40,6 +44,18 @@ class LimitTest : public testing::Test
         Record record;
         record.iteration = iteration;
         return Iterations(Lookup(options_)).check(record);
+    }
+
+    Check nodes(int count) const
+    {
+        Record record;
+        record.tree = Tree{.incumbent = std::nullopt,
+                           .bound = 0.0,
+                           .proven = 0.0,
+                           .nodes = count,
+                           .open = 1,
+                           .undecided = false};
+        return NodeLimit(Lookup(options_)).check(record);
     }
 
     Check timed(const Deadline &deadline) const
@@ -85,6 +101,31 @@ TEST_F(LimitTest, NoIteration)
 {
     const Check check = Iterations(Lookup(options_)).check(Record{});
     EXPECT_EQ(check.kind, Kind::Limit);
+    EXPECT_EQ(check.verdict, Verdict::Skipped);
+    EXPECT_EQ(check.status, TerminationStatus::NotSolved);
+}
+
+TEST_F(LimitTest, Nodes)
+{
+    const Check unlimited = nodes(1000000);
+    EXPECT_EQ(unlimited.kind, Kind::Limit);
+    EXPECT_EQ(unlimited.verdict, Verdict::Failed);
+    EXPECT_EQ(unlimited.status, TerminationStatus::NotSolved);
+    EXPECT_EQ(unlimited.threshold, 2147483647.0);
+    options_.set_int(Option::NodeLimit, 0);
+    EXPECT_EQ(nodes(0).status, TerminationStatus::NodeLimit);
+    options_.set_int(Option::NodeLimit, 5);
+    EXPECT_EQ(nodes(4).verdict, Verdict::Failed);
+    const Check reached = nodes(5);
+    EXPECT_EQ(reached.verdict, Verdict::Passed);
+    EXPECT_EQ(reached.status, TerminationStatus::NodeLimit);
+    EXPECT_EQ(reached.value, 5.0);
+    EXPECT_EQ(reached.threshold, 5.0);
+}
+
+TEST_F(LimitTest, NoTree)
+{
+    const Check check = NodeLimit(Lookup(options_)).check(Record{});
     EXPECT_EQ(check.verdict, Verdict::Skipped);
     EXPECT_EQ(check.status, TerminationStatus::NotSolved);
 }

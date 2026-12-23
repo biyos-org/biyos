@@ -28,6 +28,8 @@ inline constexpr std::string_view kGap = "gap";
 inline constexpr std::string_view kCertificate = "certificate";
 inline constexpr std::string_view kIterations = "iterations";
 inline constexpr std::string_view kDeadline = "deadline";
+inline constexpr std::string_view kOptimalityGap = "optgap";
+inline constexpr std::string_view kNodes = "nodes";
 
 struct Entry
 {
@@ -59,6 +61,22 @@ struct Ray
     Real magnitude;
 };
 
+struct Incumbent
+{
+    Real objective;
+    Claim claim;
+};
+
+struct Tree
+{
+    std::optional<Incumbent> incumbent;
+    Real bound;
+    Real proven;
+    Index nodes;
+    Index open;
+    bool undecided;
+};
+
 struct Record
 {
     std::optional<std::span<const Entry>> bounds;
@@ -71,6 +89,7 @@ struct Record
     std::optional<Ray> ray;
     Scales scales;
     std::optional<Index> iteration;
+    std::optional<Tree> tree = std::nullopt;
     const biyos::Deadline *deadline = nullptr;
 };
 

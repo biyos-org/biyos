@@ -58,6 +58,7 @@ using biyos::stopping::Entry;
 using biyos::stopping::error_of;
 using biyos::stopping::exact;
 using biyos::stopping::failure_of;
+using biyos::stopping::Incumbent;
 using biyos::stopping::kComplementarity;
 using biyos::stopping::Kind;
 using biyos::stopping::kStationarity;
@@ -72,6 +73,7 @@ using biyos::stopping::Record;
 using biyos::stopping::Report;
 using biyos::stopping::scaled;
 using biyos::stopping::scaled_by;
+using biyos::stopping::Tree;
 using biyos::stopping::unchecked;
 using biyos::stopping::Verdict;
 using biyos::test::brick_name;
@@ -90,7 +92,9 @@ constexpr std::array<std::string_view, 6> kNames{"feasibility",
                                                  "certificate",
                                                  "iterations",
                                                  "deadline"};
-constexpr std::array<std::string_view, 10> kBricks{"feasibility",
+constexpr std::array<std::string_view, 12> kBricks{"optgap",
+                                                   "nodes",
+                                                   "feasibility",
                                                    "stationarity",
                                                    "complementarity",
                                                    "gap_stationarity",
@@ -162,6 +166,12 @@ Record filled(const Deadline &deadline)
                      .restoration = 1.0};
     record.iteration = 0;
     record.deadline = &deadline;
+    record.tree = Tree{.incumbent = Incumbent{.objective = 0.0, .claim = Claim::Local},
+                       .bound = 0.0,
+                       .proven = 0.0,
+                       .nodes = 0,
+                       .open = 0,
+                       .undecided = false};
     return record;
 }
 

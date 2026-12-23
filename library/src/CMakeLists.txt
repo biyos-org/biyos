@@ -49,10 +49,12 @@ add_library(biyos_internal ${internal_kind}
     core/stopping/convergence/complementarity.cpp
     core/stopping/convergence/feasibility.cpp
     core/stopping/convergence/gap.cpp
+    core/stopping/convergence/optgap.cpp
     core/stopping/convergence/stationarity.cpp
     core/stopping/detection/certificate.cpp
     core/stopping/limit/deadline.cpp
     core/stopping/limit/iterations.cpp
+    core/stopping/limit/nodes.cpp
     core/stopping/stopping.cpp
     core/text/bignum.cpp
     core/text/chars.cpp
