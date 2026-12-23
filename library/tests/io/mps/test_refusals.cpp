@@ -2,6 +2,7 @@
 #include "writing.hpp"
 
 #include "core/numbers.hpp"
+#include "core/numeric/limits.hpp"
 #include "model/model.hpp"
 
 #include <gtest/gtest.h>
@@ -15,6 +16,7 @@
 using biyos::default_objective;
 using biyos::Family;
 using biyos::Index;
+using biyos::kLargest;
 using biyos::Model;
 using biyos::Real;
 using biyos::VariableKind;
@@ -34,6 +36,17 @@ std::string fault(VariableKind kind, Real lower, Real upper)
     Parts parts = writable();
     parts.variables[1] = {.kind = kind, .lower = lower, .upper = upper};
     return refusal(built(parts));
+}
+
+Parts with_pair(Index function, Real coefficient)
+{
+    Parts parts = writable();
+    parts.quadratic = {
+        .functions = {function},
+        .starts = {0, 1},
+        .terms = {{.row = 1, .column = 1, .coefficient = coefficient}},
+    };
+    return parts;
 }
 
 void rename(Model &model, Family family, Index index, std::string_view name)
@@ -66,14 +79,19 @@ TEST(MpsTest, Weight)
 
 TEST(MpsTest, Quadratic)
 {
-    Parts parts = writable();
-    parts.quadratic = {
-        .functions = {2},
-        .starts = {0, 1},
-        .terms = {{.row = 1, .column = 1, .coefficient = 0.5}},
-    };
-    EXPECT_EQ(refusal(built(parts)),
+    EXPECT_EQ(refusal(built(with_pair(0, 0.5))),
+              "unsupported: function 0: free MPS cannot hold quadratic terms");
+    Parts shared = with_pair(2, 0.5);
+    shared.constraints[1].function = 2;
+    EXPECT_EQ(refusal(built(shared)),
               "unsupported: function 2: free MPS cannot hold quadratic terms");
+}
+
+TEST(MpsTest, LargePair)
+{
+    EXPECT_EQ(refusal(built(with_pair(2, kLargest / 2.0))), "");
+    EXPECT_EQ(refusal(built(with_pair(2, -kLargest))),
+              "unsupported: function 2: twice the coefficient of pair (1, 1) overflows");
 }
 
 TEST(MpsTest, Expression)
@@ -116,15 +134,10 @@ TEST(MpsTest, IndicatorRows)
 
 TEST(MpsTest, IndicatorFunction)
 {
-    Parts parts = writable();
+    Parts parts = with_pair(2, 0.5);
     parts.objectives = {};
     parts.objective_names = {};
     parts.indicators = sample().indicators;
-    parts.quadratic = {
-        .functions = {2},
-        .starts = {0, 1},
-        .terms = {{.row = 1, .column = 1, .coefficient = 0.5}},
-    };
     EXPECT_EQ(refusal(built(parts)),
               "unsupported: function 2: free MPS cannot hold quadratic terms");
 }

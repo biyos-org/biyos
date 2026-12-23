@@ -155,10 +155,16 @@ TEST(MpsTest, AfterEnd)
 
 TEST(MpsTest, Unsupported)
 {
-    EXPECT_EQ(
-        fault_of(text(
-            {"NAME t", "ROWS", " N f", "COLUMNS", " x f 1", "RHS", "QUADOBJ", " x x 1", "ENDATA"})),
-        "unsupported: file 't.mps' line 7: section QUADOBJ");
+    EXPECT_EQ(fault_of(text({"NAME t",
+                             "ROWS",
+                             " N f",
+                             "COLUMNS",
+                             " x f 1",
+                             "RHS",
+                             "QCMATRIX f",
+                             " x x 1",
+                             "ENDATA"})),
+              "unsupported: file 't.mps' line 7: section QCMATRIX");
 }
 
 TEST(MpsTest, SetMarkers)

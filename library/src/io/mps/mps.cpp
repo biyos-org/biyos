@@ -5,6 +5,7 @@
 #include "io/mps/readers/bounds.hpp"
 #include "io/mps/readers/columns.hpp"
 #include "io/mps/readers/indicators.hpp"
+#include "io/mps/readers/pairs.hpp"
 #include "io/mps/readers/rows.hpp"
 #include "io/mps/readers/sets.hpp"
 #include "io/mps/readers/values.hpp"
@@ -48,6 +49,7 @@ class MpsReader
     bool skipped() const noexcept;
     void header();
     void enter(Section section);
+    void check_quadratic(const std::string &word) const;
     void leave();
     void read_name();
     void read_sense(std::string_view word);
@@ -65,6 +67,7 @@ class MpsReader
     Vectors rhs_{"RHS"};
     Vectors ranges_{"RANGES"};
     Vectors bounds_{"BOUNDS"};
+    Pairs pairs_;
     Sets sets_;
 };
 
@@ -152,8 +155,24 @@ void MpsReader::enter(Section section)
     {
         warn(stream_, lines_, "the file has no RHS section, so every right-hand side is 0");
     }
+    if (section == Section::Triangle || section == Section::Matrix)
+    {
+        check_quadratic(word);
+    }
     leave();
     section_ = section;
+}
+
+void MpsReader::check_quadratic(const std::string &word) const
+{
+    if (section_ == Section::Triangle)
+    {
+        bad_file(lines_, "section " + word + " repeats the quadratic objective");
+    }
+    if (!objective_row(draft_))
+    {
+        bad_file(lines_, "section " + word + " needs an objective row");
+    }
 }
 
 void MpsReader::leave()
@@ -165,6 +184,14 @@ void MpsReader::leave()
     if (section_ == Section::Bounds)
     {
         warn_negative(stream_, lines_, draft_);
+    }
+    if (section_ == Section::Triangle)
+    {
+        pairs_.close_triangle(lines_, draft_);
+    }
+    if (section_ == Section::Matrix)
+    {
+        pairs_.close_matrix(lines_, draft_);
     }
 }
 
@@ -227,6 +254,10 @@ void MpsReader::data()
         return;
     case Section::Bounds:
         read_bound(stream_, lines_, bounds_, draft_);
+        return;
+    case Section::Triangle:
+    case Section::Matrix:
+        pairs_.read(lines_, draft_);
         return;
     case Section::Sets:
         sets_.read(lines_, draft_);

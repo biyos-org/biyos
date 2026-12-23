@@ -41,6 +41,7 @@ biyos_add_test(test_core
     core/memory/test_slice.cpp
     core/memory/test_usage.cpp
     core/numeric/test_finite.cpp
+    core/numeric/test_half.cpp
     core/numeric/test_identical.cpp
     core/numeric/test_lesser.cpp
     core/numeric/test_numbers.cpp
@@ -208,6 +209,7 @@ biyos_add_test(test_io
     io/mps/test_fixed.cpp
     io/mps/test_leftovers.cpp
     io/mps/test_mps.cpp
+    io/mps/test_quadratic.cpp
     io/mps/test_refusals.cpp
     io/mps/test_structure.cpp
     io/mps/test_write.cpp

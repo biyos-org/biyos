@@ -6,6 +6,7 @@
 #include "io/draft/column_shape.hpp"
 #include "io/draft/draft.hpp"
 #include "io/draft/labels.hpp"
+#include "io/draft/pair_shape.hpp"
 #include "io/draft/row_shape.hpp"
 #include "io/draft/structure.hpp"
 #include "io/draft/support.hpp"
@@ -168,6 +169,19 @@ void add_entries(Draft &draft, const Model &model, const std::vector<Index> &fun
     }
 }
 
+void add_pairs(Draft &draft, const Model &model)
+{
+    if (model.n_objectives() == 0)
+    {
+        return;
+    }
+    const Index function = model.objective(0).function;
+    for (const QuadraticTerm &term : model.quadratic_terms(function, function + 1))
+    {
+        draft.pairs.push_back(pair_shape(function, term));
+    }
+}
+
 }
 
 Draft draft_of(const Model &model)
@@ -179,6 +193,7 @@ Draft draft_of(const Model &model)
     add_indicators(draft, model, functions);
     add_columns(draft, model);
     add_entries(draft, model, functions);
+    add_pairs(draft, model);
     add_sets(draft, model);
     return draft;
 }

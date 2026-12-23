@@ -91,6 +91,7 @@ TEST(LineTest, Where)
     lines.next();
     lines.next();
     EXPECT_EQ(lines.where(), "file 'dir/a.mps' line 2");
+    EXPECT_EQ(lines.where(1), "file 'dir/a.mps' line 1");
     EXPECT_EQ(lines.file(), "dir/a.mps");
 }
 

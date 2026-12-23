@@ -184,16 +184,63 @@ INDICATORS
 ENDATA
 )";
 
+inline constexpr std::string_view kTriangleMpsFile = R"(NAME          blend
+ROWS
+ L  stock
+ N  loss
+ G  sales
+COLUMNS
+    oil       stock     3.0            loss      0.25
+    oil       sales     1.0
+    wax       stock     5.0            loss      -0.75
+    wax       sales     4.0
+RHS
+    plan      stock     45.0           loss      -6.5
+    plan      sales     7.0
+BOUNDS
+ UP most      wax       12.5
+QUADOBJ
+    oil       oil       0.5
+    oil       wax       -0.125
+    wax       wax       3.0
+ENDATA
+)";
+
+inline constexpr std::string_view kMatrixMpsFile = R"(NAME          blend
+ROWS
+ L  stock
+ N  loss
+ G  sales
+COLUMNS
+    oil       stock     3.0            loss      0.25
+    oil       sales     1.0
+    wax       stock     5.0            loss      -0.75
+    wax       sales     4.0
+RHS
+    plan      stock     45.0           loss      -6.5
+    plan      sales     7.0
+BOUNDS
+ UP most      wax       12.5
+QMATRIX
+    oil       oil       0.5
+    oil       wax       -0.125
+    wax       oil       -0.125
+    wax       wax       3.0
+ENDATA
+)";
+
 inline constexpr std::string_view kMpsFiles[] = {
     kBoundsMpsFile,
     kConstraintsMpsFile,
     kIndicatorsMpsFile,
     kLpMpsFile,
     kMarkersMpsFile,
+    kMatrixMpsFile,
     kMaximizeMpsFile,
     kRangesMpsFile,
     kRowsMpsFile,
     kSetsMpsFile,
+    kTriangleMpsFile,
 };
 
 }

@@ -193,6 +193,21 @@ void print_bounds(const Draft &draft, std::ostream &output)
     }
 }
 
+void print_pairs(const Draft &draft, std::ostream &output)
+{
+    if (draft.pairs.empty())
+    {
+        return;
+    }
+    header(output, Section::Triangle);
+    const std::span<const std::string_view> names = draft.column_names.names();
+    for (const DraftEntry &pair : draft.pairs)
+    {
+        output << "    " << names[to_size(pair.column)] << "  " << names[to_size(pair.row)] << "  "
+               << text_of(pair.value) << '\n';
+    }
+}
+
 void print_set(const Draft &draft, std::ostream &output, const DraftSet &set)
 {
     output << ' ' << code_of(set.kind);
@@ -253,6 +268,7 @@ void print_mps(const Draft &draft, std::ostream &output)
         print_values(draft, output, "RNG", &DraftRow::range);
     }
     print_bounds(draft, output);
+    print_pairs(draft, output);
     print_sets(draft, output);
     print_indicators(draft, output);
     header(output, Section::End);

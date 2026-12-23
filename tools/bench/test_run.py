@@ -10,6 +10,7 @@ import sys
 import tarfile
 import tempfile
 import unittest
+import zipfile
 from pathlib import Path
 
 from run import (
@@ -78,6 +79,9 @@ STAMP = {"commit": "0123abcd", "machine": {"host": "test"}}
 LIMIT = 30.0
 AFIRO = "https://example.org/afiro.mps.gz"
 ADLITTLE = "https://example.org/adlittle.mps.gz"
+ZIP_RECORD = b"PK\x01\x02"
+ZIP_FLAGS = 8
+ZIP_METHOD = 10
 
 
 def sha256_of(path):
@@ -116,6 +120,18 @@ class RunTest(unittest.TestCase):
                 info.size = len(data)
                 archive.addfile(info, io.BytesIO(data))
         return Instance("kkt", name, path.as_uri(), sha256_of(path))
+
+    def zipped(self, members):
+        path = self.file_of("QPDATA.ZIP")
+        path.parent.mkdir(exist_ok=True)
+        with zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED) as archive:
+            for member, text in members.items():
+                archive.writestr(member, text)
+        return path
+
+    def zip_member(self, path, member):
+        sha256 = sha256_of(path)
+        return Instance("qp", "qp", path.as_uri(), sha256, member=member)
 
     def bzipped(self, name, text):
         path = self.file_of(f"{name}.mps.bz2")
@@ -446,6 +462,38 @@ class RunTest(unittest.TestCase):
         path.write_bytes(path.read_bytes()[:-30])
         broken = Instance("kkt", "qp", archive.url, sha256_of(path))
         entry = self.records(broken)[-1]
+        self.assertEqual(entry["outcome"], "refused")
+
+    def test_zip(self):
+        path = self.zipped({"HS21.QPS": "fixed", "HS35.QPS": "same"})
+        self.assertEqual(
+            self.records(self.zip_member(path, "HS35.QPS"))[-1]["outcome"],
+            "same",
+        )
+
+    def test_zip_member_refused(self):
+        path = self.zipped({"HS21.QPS": "", "../HS21.QPS": "", "QP/": ""})
+        for member in ("", "HS35.QPS", "../HS21.QPS", "QP/"):
+            with self.subTest(member):
+                entry = self.records(self.zip_member(path, member))[-1]
+                self.assertEqual(entry["outcome"], "refused")
+                self.assertIn(member or "QPDATA.ZIP", entry["detail"])
+
+    def test_unreadable_zip(self):
+        for field, value in ((ZIP_FLAGS, 1), (ZIP_METHOD, 99)):
+            with self.subTest(field):
+                path = self.zipped({"HS21.QPS": "same"})
+                data = bytearray(path.read_bytes())
+                data[data.index(ZIP_RECORD) + field] = value
+                path.write_bytes(data)
+                entry = self.records(self.zip_member(path, "HS21.QPS"))[-1]
+                self.assertEqual(entry["outcome"], "refused")
+                self.assertIn("cannot be read", entry["detail"])
+
+    def test_broken_zip(self):
+        path = self.zipped({"HS21.QPS": "same"})
+        path.write_bytes(path.read_bytes()[:-30])
+        entry = self.records(self.zip_member(path, "HS21.QPS"))[-1]
         self.assertEqual(entry["outcome"], "refused")
 
     def test_mismatch(self):

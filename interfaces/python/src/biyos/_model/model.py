@@ -203,9 +203,10 @@ class FileFormat(IntEnum):
     Attributes
     ----------
     MPS
-        Free MPS, for linear and mixed-integer models.
+        Free MPS, for linear and mixed-integer models, whose objective may
+        be quadratic.
     FIXED_MPS
-        Fixed MPS, for linear and mixed-integer models. Read only.
+        Fixed MPS, for the same models as free MPS. Read only.
     NL
         NL, text or binary, for nonlinear models. Written as text.
     BYS
