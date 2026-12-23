@@ -23,6 +23,7 @@
 #include <optional>
 #include <span>
 #include <string_view>
+#include <vector>
 
 namespace
 {
@@ -124,6 +125,43 @@ Mixed uneven()
         .squares = {1.0, 1.0},
         .rows = {{.linear = {1.0, 1.0}, .squares = {}, .lower = -biyos::kInfinity, .upper = 20.0}},
         .sense = biyos::ObjectiveSense::Minimize};
+}
+
+Mixed shallow()
+{
+    return {
+        .columns = {biyos::test::integer(0.0, 4.0), biyos::test::continuous(0.0, 3.0)},
+        .linear = {-3e-5, 1.0},
+        .squares = {1e-5, 0.0},
+        .rows = {{.linear = {}, .squares = {0.0, 1.0}, .lower = 1.0, .upper = biyos::kInfinity}},
+        .sense = biyos::ObjectiveSense::Minimize};
+}
+
+Mixed bent(Mixed mixed)
+{
+    Mixed::Row row{.linear = {},
+                   .squares = std::vector<biyos::Real>(mixed.columns.size(), 0.0),
+                   .lower = -biyos::kInfinity,
+                   .upper = 0.0};
+    row.squares.back() = -1.0;
+    mixed.rows.push_back(row);
+    return mixed;
+}
+
+Mixed cancelled(Mixed mixed)
+{
+    const std::size_t columns = mixed.columns.size();
+    Mixed::Row equal{.linear = std::vector<biyos::Real>(columns, 0.0),
+                     .squares = {},
+                     .lower = 0.0,
+                     .upper = 0.0};
+    equal.linear.insert(equal.linear.end(), {1.0, -1.0});
+    mixed.columns.insert(mixed.columns.end(),
+                         {biyos::test::continuous(0.0, 1.0), biyos::test::continuous(0.0, 1.0)});
+    mixed.linear.resize(columns, 0.0);
+    mixed.linear.insert(mixed.linear.end(), {kWide, -kWide});
+    mixed.rows.push_back(equal);
+    return mixed;
 }
 
 Explorer explorer_of(Rig &rig)
@@ -229,6 +267,191 @@ TEST(ExplorerTest, Derived)
         ASSERT_TRUE(result.tree.incumbent);
         ASSERT_EQ(explorer.incumbent().size(), 1U);
         EXPECT_TRUE(biyos::identical(explorer.incumbent()[0], 3.0));
+    }
+}
+
+TEST(ExplorerTest, BigM)
+{
+    const Mixed big{
+        .columns = {biyos::test::binary(), biyos::test::continuous(0.0, 5.0)},
+        .linear = {2.0, -1.0},
+        .squares = {},
+        .rows = {{.linear = {-1e6, 1.0}, .squares = {}, .lower = -biyos::kInfinity, .upper = 0.0}},
+        .sense = biyos::ObjectiveSense::Minimize};
+    for (const Mixed &model : {big, bent(big), cancelled(big)})
+    {
+        for (const bool presolve : {true, false})
+        {
+            Rig rig(built(model), {.presolve = presolve});
+            Explorer explorer = explorer_of(rig);
+            const biyos::tree::Result result = searched(rig, explorer);
+            ASSERT_TRUE(result.tree.incumbent);
+            ASSERT_EQ(explorer.incumbent().size(), model.columns.size());
+            EXPECT_TRUE(biyos::identical(explorer.incumbent()[0], 1.0));
+        }
+    }
+}
+
+TEST(ExplorerTest, Steep)
+{
+    const Mixed steep{
+        .columns = {biyos::test::integer(0.0, 5.0)},
+        .linear = {1.0},
+        .squares = {},
+        .rows = {{.linear = {1e6}, .squares = {}, .lower = 1e6 + 5.0, .upper = biyos::kInfinity}},
+        .sense = biyos::ObjectiveSense::Minimize};
+    for (const bool presolve : {true, false})
+    {
+        Rig rig(built(steep), {.presolve = presolve});
+        Explorer explorer = explorer_of(rig);
+        const biyos::tree::Result result = searched(rig, explorer);
+        ASSERT_TRUE(result.tree.incumbent);
+        ASSERT_EQ(explorer.incumbent().size(), 1U);
+        EXPECT_TRUE(biyos::identical(explorer.incumbent()[0], 2.0));
+    }
+}
+
+TEST(ExplorerTest, Nonconvex)
+{
+    const Mixed nonconvex{
+        .columns = {biyos::test::integer(0.0, 4.0), biyos::test::continuous(0.0, 3.0)},
+        .linear = {-4.0, 1.0},
+        .squares = {1.0, 0.0},
+        .rows = {{.linear = {}, .squares = {0.0, 1.0}, .lower = 1.0, .upper = biyos::kInfinity}},
+        .sense = biyos::ObjectiveSense::Minimize};
+    for (const bool presolve : {true, false})
+    {
+        Rig rig(built(nonconvex), {.presolve = presolve});
+        Explorer explorer = explorer_of(rig);
+        const biyos::tree::Result result = searched(rig, explorer);
+        EXPECT_EQ(result.tree.nodes, 1);
+        EXPECT_EQ(result.report.claim, biyos::Claim::Local);
+        ASSERT_EQ(explorer.incumbent().size(), 2U);
+        EXPECT_TRUE(biyos::identical(explorer.incumbent()[0], 2.0));
+    }
+}
+
+TEST(ExplorerTest, Fractional)
+{
+    for (const bool presolve : {true, false})
+    {
+        Rig rig(built(shallow()), {.presolve = presolve});
+        const biyos::tree::Box box = rig.node.box().value();
+        Explorer explorer = explorer_of(rig);
+        const biyos::tree::Evaluation evaluation = explorer.evaluate(kNode, box, biyos::kInfinity);
+        ASSERT_TRUE(evaluation.candidate);
+        EXPECT_LT(evaluation.bound, 0.5);
+        const std::span<const biyos::tree::Branch> branches = explorer.split(kNode, box, kBounds);
+        ASSERT_EQ(branches.size(), 2U);
+        EXPECT_NEAR(branches[0].estimate, 1.0, 1e-3);
+        EXPECT_NEAR(branches[1].estimate, 1.0, 1e-3);
+    }
+}
+
+TEST(ExplorerTest, Still)
+{
+    Rig rig(built(shallow()));
+    const biyos::tree::Box box = rig.node.box().value();
+    Explorer explorer = explorer_of(rig);
+    static_cast<void>(explorer.evaluate(kNode, box, biyos::kInfinity));
+    const biyos::Real value = explorer.split(kNode, box, kBounds)[0].estimate;
+    const auto forks = [&](biyos::Real estimate)
+    {
+        Node node = kNode;
+        node.estimate = estimate;
+        static_cast<void>(explorer.evaluate(node, box, biyos::kInfinity));
+        return explorer.split(node, box, kBounds).size();
+    };
+    EXPECT_EQ(forks(value), 0U);
+    EXPECT_EQ(forks(value - 0.5), 2U);
+    EXPECT_EQ(forks(value + 0.5), 2U);
+}
+
+TEST(ExplorerTest, Flat)
+{
+    const Mixed flat{
+        .columns = {biyos::test::integer(0.0, 1e6), biyos::test::continuous(0.0, 3.0)},
+        .linear = {0.0, 1.0},
+        .squares = {},
+        .rows = {{.linear = {}, .squares = {0.0, 1.0}, .lower = 1.0, .upper = biyos::kInfinity}},
+        .sense = biyos::ObjectiveSense::Minimize};
+    for (const bool presolve : {true, false})
+    {
+        Rig rig(built(flat), {.presolve = presolve});
+        Explorer explorer = explorer_of(rig);
+        const biyos::tree::Result result = searched(rig, explorer);
+        EXPECT_EQ(result.tree.nodes, 3);
+        EXPECT_EQ(result.report.claim, biyos::Claim::Local);
+        EXPECT_TRUE(result.tree.incumbent);
+    }
+}
+
+TEST(ExplorerTest, OpenGap)
+{
+    const Mixed sparse{
+        .columns = {biyos::test::integer(0.0, 6.0), biyos::test::integer(0.0, 3.0)},
+        .linear = {1.0, 0.0},
+        .squares = {},
+        .rows = {{.linear = {3.0, 5.0}, .squares = {}, .lower = 19.0, .upper = 19.0}},
+        .sense = biyos::ObjectiveSense::Minimize};
+    for (const bool presolve : {true, false})
+    {
+        Rig rig(built(sparse), {.presolve = presolve});
+        rig.env.options().set_double(biyos::Option::TreeGapAbs, biyos::kInfinity);
+        Explorer explorer = explorer_of(rig);
+        const biyos::tree::Result result = searched(rig, explorer);
+        ASSERT_TRUE(result.tree.incumbent);
+        ASSERT_EQ(explorer.incumbent().size(), 2U);
+        EXPECT_TRUE(biyos::identical(explorer.incumbent()[0], 3.0));
+        EXPECT_TRUE(biyos::identical(explorer.incumbent()[1], 2.0));
+    }
+}
+
+TEST(ExplorerTest, Convex)
+{
+    const Mixed pinned{
+        .columns = {biyos::test::integer(-2.0, 2.0), biyos::test::integer(-1.0, 2.0)},
+        .linear = {1.7056174563212125, 1.3022005678276634},
+        .squares = {-0.40876295536112595, -0.57480955649840659},
+        .rows = {{.linear = {-0.74131988285167516, 0.42607642376677024},
+                  .squares = {},
+                  .lower = 0.85215284753354048,
+                  .upper = 0.85215284753354048}},
+        .sense = biyos::ObjectiveSense::Maximize};
+    for (const bool presolve : {true, false})
+    {
+        Rig rig(built(pinned), {.presolve = presolve});
+        Explorer explorer = explorer_of(rig);
+        const biyos::tree::Result result = searched(rig, explorer);
+        EXPECT_EQ(result.report.claim, biyos::Claim::Global) << "presolve " << presolve;
+        ASSERT_EQ(explorer.incumbent().size(), 2U);
+        EXPECT_TRUE(biyos::identical(explorer.incumbent()[1], 2.0));
+    }
+}
+
+TEST(ExplorerTest, Stopped)
+{
+    const Mixed centred{
+        .columns = {biyos::test::integer(-2.0, 2.0), biyos::test::continuous(0.0, 3.0)},
+        .linear = {0.0, -0.6},
+        .squares = {1.0, 1.0},
+        .rows = {},
+        .sense = biyos::ObjectiveSense::Minimize};
+    for (const Mixed &model : {centred, bent(centred)})
+    {
+        Rig rig(built(model), {.presolve = false, .limit = 1});
+        const biyos::tree::Box box = rig.node.box().value();
+        const biyos::solver::search::NodeResult solved =
+            rig.node.solve(box, rig.deadline, rig.timing);
+        ASSERT_TRUE(solved.point);
+        ASSERT_FALSE(solved.converged);
+        ASSERT_TRUE(biyos::holds(biyos::VariableKind::Integer, (*solved.point)[0], rig.tolerances));
+        Explorer explorer = explorer_of(rig);
+        const biyos::tree::Evaluation evaluation = explorer.evaluate(kNode, box, biyos::kInfinity);
+        ASSERT_TRUE(evaluation.candidate);
+        const std::span<const biyos::tree::Branch> branches = explorer.split(kNode, box, kBounds);
+        ASSERT_EQ(branches.size(), 2U);
+        EXPECT_EQ(branches[0].changes[0].column, 0);
     }
 }
 

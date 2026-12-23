@@ -55,6 +55,8 @@ struct NodeResult
 {
     tree::Evaluation evaluation;
     std::optional<std::span<const Real>> point;
+    Real objective;
+    bool converged;
     Index iterations;
 };
 
@@ -107,7 +109,10 @@ class NodeSolve
                         const Deadline &deadline,
                         Timing timing);
     void map(std::span<const Real> lower, std::span<const Real> upper);
-    tree::Evaluation judged(const Point &point, TerminationStatus status, Timing timing);
+    tree::Evaluation judged(const Point &point,
+                            Real objective,
+                            TerminationStatus status,
+                            Timing timing);
 
     Root root_;
     Method method_;

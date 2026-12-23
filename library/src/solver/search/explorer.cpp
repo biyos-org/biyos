@@ -17,6 +17,7 @@
 #include "tree/search.hpp"
 #include "tree/store.hpp"
 
+#include <algorithm>
 #include <cstddef>
 #include <optional>
 #include <span>
@@ -48,7 +49,7 @@ Explorer::Explorer(NodeSolve &solve,
                    const Deadline &deadline,
                    Timing timing)
     : solve_(solve), rule_(registry.select<branch::BranchingRule>(lookup)), tolerances_(lookup),
-      deadline_(deadline), timing_(timing)
+      gap_(lookup), deadline_(deadline), timing_(timing)
 {
     const std::size_t columns = to_size(solve.model().n_variables());
     point_.reserve(columns);
@@ -57,11 +58,12 @@ Explorer::Explorer(NodeSolve &solve,
     found_.x.reserve(columns);
 }
 
-tree::Evaluation Explorer::evaluate(const tree::Node &node, const tree::Box &box, Real)
+tree::Evaluation Explorer::evaluate(const tree::Node &node, const tree::Box &box, Real incumbent)
 {
     const NodeResult solved = solve_.solve(box, deadline_, timing_);
     evaluated_ = node.id;
     pointed_ = solved.point.has_value();
+    value_ = pointed_ ? solved.objective : node.estimate;
     tree::Evaluation evaluation = solved.evaluation;
     if (pointed_)
     {
@@ -71,6 +73,8 @@ tree::Evaluation Explorer::evaluate(const tree::Node &node, const tree::Box &box
     {
         evaluation.candidate = attempt(node, box);
     }
+    const Real candidate = evaluation.candidate ? evaluation.candidate->objective : kInfinity;
+    leaf_ = closed(node, solved, candidate, incumbent);
     return evaluation;
 }
 
@@ -88,15 +92,38 @@ std::span<const tree::Branch> Explorer::split(const tree::Node &node,
                                               const tree::Bounds &bounds)
 {
     check(node);
+    if (leaf_)
+    {
+        return {};
+    }
     tree::Node merged = node;
     merged.bound = bounds.pruning;
     merged.proven = bounds.proven;
+    merged.estimate = value_;
     const branch::Subject subject{.node = merged,
                                   .box = box,
                                   .point = point(),
                                   .model = solve_.model(),
                                   .tolerances = tolerances_};
     return rule_->split(subject, timing_);
+}
+
+bool Explorer::closed(const tree::Node &node,
+                      const NodeResult &solved,
+                      Real candidate,
+                      Real incumbent) const
+{
+    if (!solved.converged)
+    {
+        return false;
+    }
+    const Real value = solved.objective;
+    if (gap_.closes(candidate, value) && integral(solve_.model(), tolerances_, point_))
+    {
+        return true;
+    }
+    const bool still = gap_.closes(value, node.estimate) && gap_.closes(node.estimate, value);
+    return still && gap_.closes((std::min)(candidate, incumbent), value);
 }
 
 std::optional<tree::Candidate> Explorer::attempt(const tree::Node &node, const tree::Box &box)

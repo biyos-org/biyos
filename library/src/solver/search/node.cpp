@@ -173,11 +173,16 @@ NodeResult NodeSolve::solve(const tree::Box &box, const Deadline &deadline, Timi
     {
         return {.evaluation = unresolved(),
                 .point = std::nullopt,
+                .objective = kInfinity,
+                .converged = false,
                 .iterations = outcome.iterations};
     }
     const std::size_t columns = whole_.lower.size();
-    return {.evaluation = judged(*point, outcome.report.status, timing),
+    const Real objective = root_.problem.objective(x_);
+    return {.evaluation = judged(*point, objective, outcome.report.status, timing),
             .point = std::span<const Real>(x_).first(columns),
+            .objective = objective,
+            .converged = outcome.report.claim != Claim::None,
             .iterations = outcome.iterations};
 }
 
@@ -276,7 +281,10 @@ void NodeSolve::map(std::span<const Real> lower, std::span<const Real> upper)
     }
 }
 
-Evaluation NodeSolve::judged(const Point &point, TerminationStatus status, Timing timing)
+Evaluation NodeSolve::judged(const Point &point,
+                             Real objective,
+                             TerminationStatus status,
+                             Timing timing)
 {
     const nlp::Bound::Node node{.box = back_.view(), .x = point.x, .rows = point.rows};
     if (bound_.infeasible(node, timing))
@@ -292,6 +300,6 @@ Evaluation NodeSolve::judged(const Point &point, TerminationStatus status, Timin
     {
         return bounded(root_.problem.sense() * estimate.value, true);
     }
-    return bounded(root_.problem.objective(x_), false);
+    return bounded(objective, false);
 }
 }

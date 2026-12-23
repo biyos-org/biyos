@@ -295,7 +295,7 @@ TEST_F(NodeTest, CeilingAdjacent)
     Rig rig(built(ceiling(1.0)));
     const NodeResult solved = solved_at(rig, 0.0, below);
     EXPECT_LE(solved.iterations, limit);
-    EXPECT_EQ(solved.evaluation.outcome, Outcome::Bounded);
+    EXPECT_TRUE(solved.converged);
     EXPECT_FALSE(rig.node.round());
 }
 
