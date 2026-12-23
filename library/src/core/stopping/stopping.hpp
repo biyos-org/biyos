@@ -167,6 +167,7 @@ Check scaled_by(Real value, Real floor, Multipliers multipliers, Band band) noex
 Real product_of(const Entry &entry, Real multiplier) noexcept;
 Check feasibility_of(const Record &record, const Tolerances &tolerances) noexcept;
 Check stationarity_of(const Record &record, const Tolerances &tolerances) noexcept;
+Record stationarity_record(Real residual, Real gradient, std::span<const Real> rows) noexcept;
 Check complementarity_of(const Record &record, const Tolerances &tolerances) noexcept;
 Check gap_of(const Record &record, const Tolerances &tolerances) noexcept;
 Check gap_stationarity_of(const Record &record, const Tolerances &tolerances) noexcept;

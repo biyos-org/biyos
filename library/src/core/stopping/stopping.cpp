@@ -400,6 +400,15 @@ Check stationarity_of(const Record &record, const Tolerances &tolerances) noexce
                      tolerances.stationarity());
 }
 
+Record stationarity_record(Real residual, Real gradient, std::span<const Real> rows) noexcept
+{
+    Record record;
+    record.stationarity = residual;
+    record.scales.gradient = gradient;
+    record.scales.multipliers = Multipliers{.rows = rows, .bounds = {}};
+    return record;
+}
+
 Check complementarity_of(const Record &record, const Tolerances &tolerances) noexcept
 {
     return complementarity_at(charged(record), record, tolerances);
