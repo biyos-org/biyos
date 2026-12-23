@@ -19,6 +19,7 @@
 
 #include <algorithm>
 #include <array>
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <numeric>
@@ -33,6 +34,7 @@ namespace
 
 using biyos::ErrorKind;
 using biyos::identical;
+using biyos::Index;
 using biyos::Real;
 using biyos::TimingTree;
 using biyos::ipm::Bounds;
@@ -65,6 +67,8 @@ constexpr Real kPush = 30.0;
 constexpr Real kFloor = 4.5;
 constexpr Real kCap = 3.0;
 constexpr Real kWide = 1e12;
+constexpr Real kDemand = 2.000008;
+constexpr std::array kCeilings{1.0, 1.000008, 1.1, 2.0};
 
 Mixed concave()
 {
@@ -130,6 +134,45 @@ Mixed tied()
         .sense = biyos::ObjectiveSense::Minimize};
 }
 
+Mixed ceiling(Real cap)
+{
+    return {
+        .columns = {biyos::test::integer(0.0, 4.0), biyos::test::continuous(0.0, 4.0)},
+        .linear = {-1.0, 1.0},
+        .squares = {},
+        .rows =
+            {{.linear = {1.0, 0.0}, .squares = {}, .lower = -biyos::kInfinity, .upper = cap},
+             {.linear = {1.0, 1.0}, .squares = {}, .lower = kDemand, .upper = biyos::kInfinity}},
+        .sense = biyos::ObjectiveSense::Minimize};
+}
+
+Mixed band(Real cap)
+{
+    Mixed mixed = ceiling(cap);
+    mixed.rows[0].lower = 1.0;
+    return mixed;
+}
+
+Mixed fixed_ceiling(Real cap)
+{
+    Mixed mixed = ceiling(cap + 1.0);
+    mixed.columns.push_back(biyos::test::continuous(1.0, 1.0));
+    mixed.linear.push_back(0.0);
+    mixed.rows[0].linear.push_back(1.0);
+    mixed.rows[1].linear.push_back(0.0);
+    return mixed;
+}
+
+NodeResult solved_at(Rig &rig, Real lower, Real upper)
+{
+    const biyos::tree::Box whole = rig.node.box();
+    std::vector<Real> low(whole.lower().begin(), whole.lower().end());
+    std::vector<Real> high(whole.upper().begin(), whole.upper().end());
+    low[0] = lower;
+    high[0] = upper;
+    return rig.solve(low, high);
+}
+
 Real sum(std::span<const Real> x)
 {
     return std::accumulate(x.begin(), x.end(), 0.0);
@@ -181,6 +224,26 @@ class NodeTest : public testing::Test
         EXPECT_LE(solved.evaluation.bound, optimum + rig.noise(optimum));
         EXPECT_NEAR(solved.evaluation.bound, dual, rig.noise(dual));
     }
+
+    static void expect_used(Mixed (*made)(Real cap), Real lower, Real upper)
+    {
+        expect_used(made, made(1.0), lower, upper);
+    }
+
+    static void expect_used(Mixed (*made)(Real cap), const Mixed &reference, Real lower, Real upper)
+    {
+        Rig baseline(built(reference));
+        const Index limit = solved_at(baseline, lower, upper).iterations;
+        for (const Real cap : kCeilings)
+        {
+            SCOPED_TRACE(cap);
+            Rig rig(built(made(cap)));
+            const NodeResult solved = solved_at(rig, lower, upper);
+            EXPECT_LE(solved.iterations, limit);
+            ASSERT_TRUE(solved.evaluation.candidate);
+            EXPECT_TRUE(solved.evaluation.candidate->converged);
+        }
+    }
 };
 
 }
@@ -190,6 +253,38 @@ TEST_F(NodeTest, Dual)
     Rig rig(built(bowl()));
     expect_dual(rig, kLower, kUpper);
     expect_dual(rig, kRaised, kUpper);
+}
+
+TEST_F(NodeTest, Ceiling)
+{
+    expect_used(ceiling, 1.0, 1.0);
+}
+
+TEST_F(NodeTest, CeilingSide)
+{
+    expect_used(ceiling, 0.0, 1.0);
+}
+
+TEST_F(NodeTest, CeilingAdjacent)
+{
+    const Real below = std::nextafter(1.0, 0.0);
+    Rig baseline(built(ceiling(2.0)));
+    const Index limit = solved_at(baseline, 0.0, below).iterations;
+    Rig rig(built(ceiling(1.0)));
+    const NodeResult solved = solved_at(rig, 0.0, below);
+    EXPECT_LE(solved.iterations, limit);
+    ASSERT_TRUE(solved.evaluation.candidate);
+    EXPECT_TRUE(solved.evaluation.candidate->converged);
+}
+
+TEST_F(NodeTest, Band)
+{
+    expect_used(band, ceiling(1.0), 1.0, 1.0);
+}
+
+TEST_F(NodeTest, FixedCeiling)
+{
+    expect_used(fixed_ceiling, 1.0, 1.0);
 }
 
 TEST_F(NodeTest, Floor)
