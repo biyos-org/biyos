@@ -67,6 +67,7 @@ constexpr Real kUpper = 5.0;
 constexpr Real kWeight = 2.5;
 constexpr Real kStep = 1e-3;
 constexpr Real kNear = 1e-9;
+constexpr Real kStale = 99.0;
 constexpr Standing kSmall{.mu = 1e-3, .product = 1e-3};
 constexpr Standing kUnit{.mu = 1.0, .product = 1.0};
 constexpr Standing kRefused{.mu = 1.0, .product = 1.0, .refused = true};
@@ -140,7 +141,7 @@ Point gradient_of(Problem &problem, const Point &x)
 
 Point hessian_of(Problem &problem, const Point &x, Real weight, std::span<const Real> weights)
 {
-    Point values(to_size(problem.hessian_pattern().entries()));
+    Point values(to_size(problem.hessian_pattern().entries()), kStale);
     problem.hessian(x, weight, weights, values);
     return values;
 }
@@ -220,6 +221,7 @@ class PenaltyTest : public testing::Test
         std::vector<std::string> values;
         for (const Event &event : events)
         {
+            EXPECT_EQ(event.level, EventLevel::Debug);
             EXPECT_EQ(event.module, "ipm");
             EXPECT_EQ(event.text, "pair penalty raised");
             EXPECT_EQ(event.fields.at(0).name, "penalty");
@@ -349,6 +351,19 @@ TEST_F(PenaltyTest, Forwarded)
     EXPECT_EQ(penalty.restoration_scale({}), 3.0);
 }
 
+TEST_F(PenaltyTest, Both)
+{
+    Shaped inner;
+    widen(inner);
+    inner.reweighted = true;
+    Problem &penalty = penalized(inner, {kQuadrant});
+    for (int k = 0; k < 3; ++k)
+    {
+        EXPECT_TRUE(penalty.reweight(kSmall, kInside));
+    }
+    EXPECT_EQ(penalties(), std::vector<std::string>{text_of(10.0)});
+}
+
 TEST_F(PenaltyTest, Raised)
 {
     Quadratic inner = quadrant();
@@ -389,6 +404,21 @@ TEST_F(PenaltyTest, Apart)
     }
     EXPECT_FALSE(raised(penalized(inner, {kQuadrant}), {0.6, 0.6}, Standings(4, kUnit)));
     EXPECT_TRUE(raised(penalized(inner, {kQuadrant}), {0.6, 0.6}, kHeld));
+}
+
+TEST_F(PenaltyTest, Allowed)
+{
+    constexpr Band kQuarter{.absolute = 0.0, .relative = 0.25};
+    const std::vector<Bound> variables{{.lower = 0.0, .upper = kInfinity, .own = kTight},
+                                       {.lower = 0.0, .upper = kInfinity, .own = kTight},
+                                       {.lower = 4.0, .upper = kInfinity, .own = kQuarter},
+                                       {.lower = 8.0, .upper = kInfinity, .own = kQuarter}};
+    Quadratic inner{{.linear = Point(4, 1.0), .quadratic = {}}, variables, {}};
+    const Pairs pairs{kQuadrant,
+                      {.p = {.variable = 2, .bound = 4.0}, .q = {.variable = 3, .bound = 8.0}}};
+    EXPECT_FALSE(raised(penalized(inner, pairs), {0.0, 0.0, 4.9, 11.0}, kHeld));
+    EXPECT_FALSE(raised(penalized(inner, pairs), {0.0, 0.0, 5.5, 9.9}, kHeld));
+    EXPECT_TRUE(raised(penalized(inner, pairs), {0.0, 0.0, 5.5, 11.0}, kHeld));
 }
 
 TEST_F(PenaltyTest, Announced)
