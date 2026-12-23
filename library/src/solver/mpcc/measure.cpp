@@ -63,7 +63,8 @@ void Measure::take(std::span<const Real> x, std::span<const Real> rows)
     {
         return;
     }
-    evaluation_.values(lookup_, x.first(to_size(prefix_.variables)), values_);
+    const std::span<const Real> inputs = x.first(to_size(prefix_.variables));
+    evaluation_.values(lookup_, inputs, values_, evaluation::Outputs::Unchecked);
     for (std::size_t k = 0; k < records_.size(); ++k)
     {
         const stopping::Couple couple = couple_of(records_[k], values_);

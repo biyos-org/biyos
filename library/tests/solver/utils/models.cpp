@@ -2,6 +2,7 @@
 
 #include "biyos/biyos.h"
 #include "core/numbers.hpp"
+#include "core/numeric/identical.hpp"
 #include "core/numeric/limits.hpp"
 #include "expr/forms/terms.hpp"
 #include "model/expressions/callbacks.hpp"
@@ -9,6 +10,7 @@
 
 #include <array>
 #include <cmath>
+#include <limits>
 #include <span>
 #include <vector>
 
@@ -34,6 +36,44 @@ int exp_part(const Request &request, std::span<Real> out, void *data)
     }
     out[0] = exp_below(request.x[0], kEdge);
     return 0;
+}
+
+int punctured_part(const Request &request, std::span<Real> out, void *data)
+{
+    const bool defined = !identical(request.x[0], 0.0);
+    out[0] = defined ? request.x[0] : std::numeric_limits<Real>::quiet_NaN();
+    return defined ? 0 : *static_cast<const int *>(data);
+}
+
+int unit_part(const Request &, std::span<Real> out, void *)
+{
+    out[0] = 1.0;
+    return 0;
+}
+
+struct Planar
+{
+    Real upper;
+    std::array<Real, 2> objective;
+    std::array<Real, 2> row;
+    Real lower;
+};
+
+Model planar(const Planar &shape)
+{
+    Model model;
+    model.add_variables(
+        std::array{continuous(0.0, shape.upper), continuous(-kInfinity, kInfinity)});
+    model.add_functions(std::array{0.0, 0.0},
+                        std::array<Offset, 3>{0, 2, 4},
+                        {{.variable = 0, .coefficient = shape.objective[0]},
+                         {.variable = 1, .coefficient = shape.objective[1]},
+                         {.variable = 0, .coefficient = shape.row[0]},
+                         {.variable = 1, .coefficient = shape.row[1]}});
+    model.add_constraints(
+        std::array{Constraint{.function = 1, .lower = shape.lower, .upper = kInfinity}});
+    add_objective(model, 0, ObjectiveSense::Minimize);
+    return model;
 }
 
 Offset shifted(Model &model, Index variable, Real origin)
@@ -217,15 +257,30 @@ Model dense(Index count)
 
 Model tied(Real upper)
 {
+    return planar({.upper = upper, .objective = {-2.0, 1.0}, .row = {-1.0, 1.0}, .lower = 0.0});
+}
+
+Model joined(Real upper)
+{
+    return planar({.upper = upper, .objective = {-1e-9, 1.0}, .row = {1.0, 1.0}, .lower = 1.0});
+}
+
+Model simplex(std::span<const Real> costs)
+{
+    const Index count = to_index(costs.size());
     Model model;
-    model.add_variables(std::array{continuous(0.0, upper), continuous(-kInfinity, kInfinity)});
-    model.add_functions(std::array{0.0, 0.0},
-                        std::array<Offset, 3>{0, 2, 4},
-                        {{.variable = 0, .coefficient = -2.0},
-                         {.variable = 1, .coefficient = 1.0},
-                         {.variable = 0, .coefficient = -1.0},
-                         {.variable = 1, .coefficient = 1.0}});
-    model.add_constraints(std::array{Constraint{.function = 1, .lower = 0.0, .upper = kInfinity}});
+    model.add_variables(std::vector<Variable>(costs.size(), continuous(0.0, kInfinity)));
+    std::vector<LinearTerm> terms;
+    for (Index variable = 0; variable < count; ++variable)
+    {
+        terms.push_back({.variable = variable, .coefficient = costs[to_size(variable)]});
+    }
+    for (Index variable = 0; variable < count; ++variable)
+    {
+        terms.push_back({.variable = variable, .coefficient = 1.0});
+    }
+    model.add_functions(std::array{0.0, 0.0}, std::array<Offset, 3>{0, count, 2 * count}, terms);
+    model.add_constraints(std::array{Constraint{.function = 1, .lower = 1.0, .upper = 1.0}});
     add_objective(model, 0, ObjectiveSense::Minimize);
     return model;
 }
@@ -275,6 +330,21 @@ Model overflowing(Index *evaluations)
     model.set_callback_function(callback, exp_part);
     model.set_callback_jacobian(callback, functions, variables, exp_part);
     add_objective(model, 0, ObjectiveSense::Minimize);
+    return model;
+}
+
+Model punctured(int *status)
+{
+    Model model;
+    model.add_variables(std::array{continuous(0.0, kInfinity)});
+    model.add_functions(std::array{0.0},
+                        std::array<Offset, 2>{0, 1},
+                        {{.variable = 0, .coefficient = kSteep}});
+    const std::array<Index, 1> functions{0};
+    const std::array<Index, 1> variables{0};
+    const Index callback = model.add_callback(functions, status);
+    model.set_callback_function(callback, punctured_part);
+    model.set_callback_jacobian(callback, functions, variables, unit_part);
     return model;
 }
 

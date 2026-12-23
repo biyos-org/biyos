@@ -24,6 +24,7 @@
 #include "solver/nlp/problem.hpp"
 #include "solver/nlp/referee.hpp"
 #include "solver/nlp/refuse.hpp"
+#include "solver/nlp/verify.hpp"
 #include "solver/result.hpp"
 
 #include <optional>
@@ -144,11 +145,29 @@ std::span<const stopping::Slot> final_slots(Stopping preset, const mpcc::Lift &l
     return lifted.links.empty() ? stopping::slots_of(preset) : stopping::final_slots_of(preset);
 }
 
-Real settle(nlp::Problem &problem, Point &point, Timing timing)
+bool movable(const nlp::Trial &trial, const Report &verified)
+{
+    return trial.feasibility == Verdict::Passed ||
+           check_of(verified, stopping::kFeasibility).verdict != Verdict::Passed;
+}
+
+Real settle(nlp::Problem &problem,
+            const Report &verified,
+            nlp::Referee &referee,
+            Point &point,
+            Timing timing)
 {
     const Timer timer(timing.stream, timing.tree, kSolver, "settle");
-    nlp::clamp_into(problem.variable_bounds(), point.x);
-    return problem.sense() * problem.objective(point.x);
+    Real objective = problem.objective(point.x);
+    Point moved = point;
+    nlp::clamp_into(problem.variable_bounds(), moved.x);
+    const std::optional<nlp::Trial> trial = referee.trial(moved);
+    if (trial && movable(*trial, verified))
+    {
+        point = std::move(moved);
+        objective = trial->objective;
+    }
+    return problem.sense() * objective;
 }
 
 }
@@ -189,7 +208,7 @@ Result solve(Session &session, std::span<const Real> start)
         ipm::solve(form, lifted.start, env.registry(), lookup, preset, deadline, timing, &referee);
     Point point = referee.recover(outcome.iterate);
     const Report verified = referee.verify(point);
-    const Real objective = settle(problem, point, timing);
+    const Real objective = settle(problem, verified, referee, point, timing);
     nlp::cut(point, lifted.prefix);
     return result_of(std::move(point), problem, objective, verified, outcome.report);
 }

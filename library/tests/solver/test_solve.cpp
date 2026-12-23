@@ -42,6 +42,7 @@ namespace
 {
 
 using biyos::Claim;
+using biyos::Constraint;
 using biyos::Env;
 using biyos::ErrorKind;
 using biyos::Event;
@@ -49,6 +50,7 @@ using biyos::EventKind;
 using biyos::EventLevel;
 using biyos::Family;
 using biyos::Index;
+using biyos::kInfinity;
 using biyos::Lookup;
 using biyos::Model;
 using biyos::ObjectiveSense;
@@ -66,16 +68,21 @@ using biyos::stopping::Kind;
 using biyos::stopping::Record;
 using biyos::stopping::StoppingTest;
 using biyos::stopping::Verdict;
+using biyos::test::add_objective;
 using biyos::test::failure;
 using biyos::test::kEdge;
+using biyos::test::kSteep;
 using biyos::test::linalg_env;
 using biyos::test::overflowing;
+using biyos::test::punctured;
 using biyos::test::registered;
 
 using Reals = std::vector<Real>;
 
 constexpr Real kNear = 1e-5;
 constexpr Real kFar = -3.0;
+constexpr Real kCrossing = 1e-8;
+constexpr std::array kUndefined{0, 1};
 constexpr std::string_view kRefusedFeasibility =
     "solver: the recheck refuses the point on feasibility";
 constexpr std::string_view kRefusedComplementarity =
@@ -179,6 +186,38 @@ void expect_ray(const Model &model, const Result &result, Real tolerance)
 bool gap(const Check &check)
 {
     return check.name == biyos::stopping::kGap;
+}
+
+Reals rising(Index count)
+{
+    Reals costs;
+    for (Index j = 0; j < count; ++j)
+    {
+        costs.push_back(0.1 + static_cast<Real>(j) / static_cast<Real>(count));
+    }
+    return costs;
+}
+
+Reals positive(Reals x)
+{
+    for (Real &value : x)
+    {
+        value = (std::max)(value, 0.0);
+    }
+    return x;
+}
+
+Real cost_of(const Reals &costs, const Reals &x)
+{
+    return std::inner_product(costs.begin(), costs.end(), x.begin(), 0.0);
+}
+
+Model capped(int *status, Real upper)
+{
+    Model model = punctured(status);
+    model.add_constraints(
+        std::array{Constraint{.function = 0, .lower = -kInfinity, .upper = upper}});
+    return model;
 }
 
 Expected quadratic_optimum(Real objective)
@@ -475,6 +514,89 @@ TEST_P(SolveTest, Tied)
     EXPECT_LE(result.point.x[0], 1e4);
 }
 
+TEST_P(SolveTest, Joined)
+{
+    constexpr Real kUpper = 1e12;
+    env.options().set_int(Option::Stopping, BIYOS_STOP_KKT);
+    const Result result = solve(biyos::test::joined(kUpper));
+    const Reals &x = result.point.x;
+    const Tolerances tolerances{Lookup(env.options())};
+    expect_solved(result);
+    EXPECT_GT(x[0], kUpper);
+    EXPECT_TRUE(tolerances.satisfies_upper(x[0], kUpper)) << x[0];
+    EXPECT_TRUE(tolerances.satisfies_lower(x[0] + x[1], 1.0)) << x[0] + x[1];
+}
+
+TEST_P(SolveTest, Cost)
+{
+    const Reals costs = rising(200);
+    const Result result = solve(biyos::test::simplex(costs));
+    const Reals &x = result.point.x;
+    const Real kept = cost_of(costs, x);
+    const Real moved = cost_of(costs, positive(x));
+    expect_solved(result);
+    EXPECT_LT((std::ranges::min)(x), 0.0);
+    EXPECT_GT(moved - kept, 1e-8);
+    EXPECT_NEAR(result.objective, kept, 1e-12);
+}
+
+TEST_P(SolveTest, Crossed)
+{
+    constexpr Real kUpper = 1e4;
+    Model model = biyos::test::joined(kUpper);
+    model.set_variables(std::array<Index, 1>{1}, std::array{biyos::test::continuous(0.0, 1.0)});
+    model.set_constraints(
+        std::array<Index, 1>{0},
+        std::array{Constraint{.function = 1, .lower = kUpper + 2.0, .upper = kInfinity}});
+    const Result result = solve(model);
+    EXPECT_EQ(result.primal, ResultStatus::Infeasible);
+    EXPECT_LE(result.point.x[0], kUpper);
+}
+
+TEST_P(SolveTest, UndefinedRow)
+{
+    for (int status : kUndefined)
+    {
+        SCOPED_TRACE(status);
+        const Result result = solve(capped(&status, -0.5 * kSteep * kCrossing));
+        expect_solved(result);
+        EXPECT_LT(result.point.x[0], 0.0);
+    }
+}
+
+TEST_P(SolveTest, UndefinedMiss)
+{
+    for (int status : kUndefined)
+    {
+        SCOPED_TRACE(status);
+        const Result result = solve(capped(&status, -1.0));
+        EXPECT_EQ(result.primal, ResultStatus::Infeasible);
+        EXPECT_LT(result.point.x[0], 0.0);
+    }
+}
+
+TEST_P(SolveTest, UndefinedCost)
+{
+    for (int status : kUndefined)
+    {
+        SCOPED_TRACE(status);
+        Model model = punctured(&status);
+        add_objective(model, 0, ObjectiveSense::Minimize);
+        const Result result = solve(model);
+        expect_solved(result);
+        EXPECT_LT(result.point.x[0], 0.0);
+        EXPECT_EQ(result.objective, kSteep * result.point.x[0] + result.point.x[0]);
+    }
+}
+
+TEST_P(SolveTest, Stopped)
+{
+    int status = -1;
+    const Model model = capped(&status, -0.5 * kSteep * kCrossing);
+    EXPECT_EQ(failure([&] { solve(model); }, ErrorKind::Callback),
+              "callback: callback 0: function returned -1");
+}
+
 TEST_P(SolveTest, Auto)
 {
     const Result result = solve(biyos::test::spread(10));
@@ -507,6 +629,7 @@ TEST_P(SolveTest, Spans)
     EXPECT_TRUE(spans.contains("solver/point"));
     EXPECT_TRUE(spans.contains("solver/verify"));
     EXPECT_TRUE(spans.contains("solver/settle"));
+    EXPECT_TRUE(spans.contains("solver/feasibility"));
 }
 
 TEST_P(SolveTest, Overflow)

@@ -9,10 +9,17 @@
 #include "solver/nlp/lagrangian.hpp"
 #include "solver/result.hpp"
 
+#include <optional>
 #include <vector>
 
 namespace biyos::solver::nlp
 {
+
+struct Trial
+{
+    Real objective;
+    stopping::Verdict feasibility;
+};
 
 class Recheck
 {
@@ -20,8 +27,10 @@ class Recheck
     Recheck(ipm::Problem &problem, mpcc::Measure measure);
 
     const stopping::Report &verify(const Point &point, stopping::Policy &policy, Timing timing);
+    std::optional<Trial> trial(const Point &point, stopping::Policy &policy, Timing timing);
 
   private:
+    void take(const Point &point);
     Real stationarity(const Point &point);
 
     ipm::Problem &problem_;

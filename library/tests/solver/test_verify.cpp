@@ -15,6 +15,7 @@
 #include "ipm/form/residuals.hpp"
 #include "lines.hpp"
 #include "model/evaluation/evaluation.hpp"
+#include "model/expressions/callbacks.hpp"
 #include "model/model.hpp"
 #include "models.hpp"
 #include "presolve/engine.hpp"
@@ -32,6 +33,8 @@
 #include <array>
 #include <cmath>
 #include <cstddef>
+#include <limits>
+#include <optional>
 #include <span>
 #include <utility>
 #include <vector>
@@ -49,7 +52,9 @@ using biyos::kInfinity;
 using biyos::Lookup;
 using biyos::Model;
 using biyos::ObjectiveSense;
+using biyos::Offset;
 using biyos::Real;
+using biyos::Request;
 using biyos::Stopping;
 using biyos::TerminationStatus;
 using biyos::Timing;
@@ -68,6 +73,7 @@ using biyos::solver::nlp::Lagrangian;
 using biyos::solver::nlp::Presolved;
 using biyos::solver::nlp::Problem;
 using biyos::solver::nlp::Recheck;
+using biyos::solver::nlp::Trial;
 using biyos::stopping::Check;
 using biyos::stopping::check_of;
 using biyos::stopping::Complementarity;
@@ -79,6 +85,7 @@ using biyos::stopping::Kind;
 using biyos::stopping::kMultiplierCap;
 using biyos::stopping::kStationarity;
 using biyos::stopping::kStrong;
+using biyos::stopping::Policy;
 using biyos::stopping::Report;
 using biyos::stopping::Slot;
 using biyos::stopping::slots_of;
@@ -144,10 +151,32 @@ void expect_verdicts(const Report &report, Verdict feasibility, Verdict compleme
     EXPECT_EQ(check_of(report, kComplementarity).verdict, complementarity);
 }
 
+int undefined(const Request &, std::span<Real> out, void *)
+{
+    std::ranges::fill(out, std::numeric_limits<Real>::quiet_NaN());
+    return 0;
+}
+
 struct Solved
 {
     Point point;
     Report engine;
+};
+
+struct Judge
+{
+    Judge(const Model &model, Env &env, const Lookup &lookup, std::span<const Slot> slots)
+        : evaluation(model, env.stream(), env.pool()),
+          problem(biyos::test::adapted(model, evaluation, lookup)),
+          recheck(problem, biyos::test::measured(model, evaluation, lookup)),
+          policy(env.registry(), lookup, slots)
+    {
+    }
+
+    Evaluation evaluation;
+    Problem problem;
+    Recheck recheck;
+    Policy policy;
 };
 
 class Harness : public testing::Test
@@ -181,20 +210,25 @@ class Harness : public testing::Test
 
     Report verify(const Point &point, Stopping preset = Stopping::Kkt)
     {
-        biyos::stopping::Policy policy(env.registry(), lookup, preset);
+        Policy policy(env.registry(), lookup, preset);
         Recheck recheck(problem, biyos::test::measured(model, evaluation, lookup));
         return recheck.verify(point, policy, timing);
     }
 
-    Report rechecked(const Model &complemented,
+    Report rechecked(const Model &other,
                      const Point &point,
                      std::span<const Slot> slots = slots_of(Stopping::Kkt))
     {
-        Evaluation local(complemented, env.stream(), env.pool());
-        Problem lifted = biyos::test::adapted(complemented, local, lookup);
-        biyos::stopping::Policy policy(env.registry(), lookup, slots);
-        Recheck recheck(lifted, biyos::test::measured(complemented, local, lookup));
-        return recheck.verify(point, policy, timing);
+        Judge judge(other, env, lookup, slots);
+        return judge.recheck.verify(point, judge.policy, timing);
+    }
+
+    std::optional<Trial> trial(const Model &other,
+                               const Point &point,
+                               Stopping preset = Stopping::Kkt)
+    {
+        Judge judge(other, env, lookup, slots_of(preset));
+        return judge.recheck.trial(point, judge.policy, timing);
     }
 
     Env env;
@@ -557,6 +591,42 @@ TEST_F(VerifyTest, Twice)
         const Report report = rechecked(twice, corner, final_slots_of(Stopping::Kkt));
         EXPECT_EQ(check_of(report, kStrong).value, 4.0);
     }
+}
+
+TEST_F(VerifyTest, Feasibility)
+{
+    constexpr Real kUpper = 1e12;
+    constexpr Real kCrossing = 100.0;
+    constexpr Real kFree = -kUpper - kCrossing + 1.0;
+    const Model joined = biyos::test::joined(kUpper);
+    const auto judged = [&](Real x, Stopping preset)
+    {
+        const Point point{.x = {x, kFree}, .rows = {0.0}, .bounds = {9.0, 9.0}};
+        return trial(joined, point, preset).value().feasibility;
+    };
+    for (const Stopping preset : {Stopping::Kkt, Stopping::Gap})
+    {
+        EXPECT_EQ(judged(kUpper + kCrossing, preset), Verdict::Passed);
+        EXPECT_EQ(judged(kUpper, preset), Verdict::Failed);
+        EXPECT_EQ(judged(2.0 * kUpper, preset), Verdict::Failed);
+    }
+}
+
+TEST_F(VerifyTest, Complements)
+{
+    const Model linked = paired({});
+    EXPECT_EQ(trial(linked, at(2.0, 0.0, {0.0, 0.0})).value().feasibility, Verdict::Passed);
+    EXPECT_EQ(trial(linked, at(1.0, 1.0, {0.0, 0.0})).value().feasibility, Verdict::Failed);
+}
+
+TEST_F(VerifyTest, Unused)
+{
+    Model loose = paired({});
+    const Index unused = loose.n_functions();
+    loose.add_functions(std::array{0.0}, std::array<Offset, 2>{0, 0}, {});
+    const Index callback = loose.add_callback(std::array{unused}, nullptr);
+    loose.set_callback_function(callback, undefined);
+    EXPECT_EQ(trial(loose, at(2.0, 0.0, {0.0, 0.0})).value().feasibility, Verdict::Passed);
 }
 
 TEST_F(VerifyTest, Cut)
