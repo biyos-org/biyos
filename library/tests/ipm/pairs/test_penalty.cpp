@@ -60,6 +60,7 @@ using biyos::test::Structure;
 
 using Pairs = std::vector<Pair>;
 using Point = std::vector<Real>;
+using Standings = std::vector<Standing>;
 
 constexpr Real kLower = -3.0;
 constexpr Real kUpper = 5.0;
@@ -67,6 +68,8 @@ constexpr Real kWeight = 2.5;
 constexpr Real kStep = 1e-3;
 constexpr Real kNear = 1e-9;
 constexpr Standing kSmall{.mu = 1e-3, .product = 1e-3};
+constexpr Standing kUnit{.mu = 1.0, .product = 1.0};
+constexpr Standing kRefused{.mu = 1.0, .product = 1.0, .refused = true};
 constexpr Band kTight{.absolute = 0.0, .relative = 0.0};
 constexpr Band kWide{.absolute = 0.5, .relative = 0.0};
 constexpr Pair kFirst{.p = {.variable = 0, .sign = 1.0, .bound = kLower},
@@ -74,6 +77,7 @@ constexpr Pair kFirst{.p = {.variable = 0, .sign = 1.0, .bound = kLower},
 constexpr Pair kQuadrant{.p = {.variable = 0}, .q = {.variable = 1}};
 
 const Point kInside{1.0, 1.0};
+const Standings kHeld(4, kRefused);
 const std::vector<Real> kCurved{2.0, 1.0, 0.5, 1.0, 4.0, 0.0, 0.5, 0.0, 6.0};
 const std::vector<Real> kRow{1.0, 0.0, 0.0, 0.0, 0.0, 3.0, 0.0, 3.0, 0.0};
 const std::vector<Real> kMultiplier{0.75};
@@ -89,9 +93,9 @@ Quadratic problem(Structure structure = Structure::Dense)
     return {{.linear = {1.0, -2.0, 0.5}, .quadratic = kCurved}, variables, rows, structure};
 }
 
-Quadratic quadrant()
+Quadratic quadrant(Band own = kTight)
 {
-    const std::vector<Bound> variables(2, {.lower = 0.0, .upper = kInfinity, .own = kTight});
+    const std::vector<Bound> variables(2, {.lower = 0.0, .upper = kInfinity, .own = own});
     return {{.linear = {1.0, 1.0}, .quadratic = {}}, variables, {}};
 }
 
@@ -139,6 +143,26 @@ Point hessian_of(Problem &problem, const Point &x, Real weight, std::span<const 
     Point values(to_size(problem.hessian_pattern().entries()));
     problem.hessian(x, weight, weights, values);
     return values;
+}
+
+Standings falling()
+{
+    Standings standings;
+    for (const Real mu : {8e-3, 4e-3, 2e-3, 1e-3})
+    {
+        standings.push_back({.mu = mu, .product = mu});
+    }
+    return standings;
+}
+
+bool raised(Problem &penalty, const Point &x, const Standings &standings = falling())
+{
+    bool any = false;
+    for (const Standing &standing : standings)
+    {
+        any = penalty.reweight(standing, x) || any;
+    }
+    return any;
 }
 
 void expect_gradient(Problem &problem, const Point &x)
@@ -342,12 +366,7 @@ TEST_F(PenaltyTest, Raised)
 TEST_F(PenaltyTest, Closed)
 {
     Quadratic inner = quadrant();
-    Problem &penalty = penalized(inner, {kQuadrant});
-    const Point closed{1.0, 1e-3};
-    for (int k = 0; k < 5; ++k)
-    {
-        EXPECT_FALSE(penalty.reweight(kSmall, closed));
-    }
+    EXPECT_FALSE(raised(penalized(inner, {kQuadrant}), {1.0, 1e-3}));
     EXPECT_TRUE(penalties().empty());
 }
 
@@ -355,14 +374,21 @@ TEST_F(PenaltyTest, Largest)
 {
     const std::vector<Bound> variables(4, {.lower = 0.0, .upper = kInfinity, .own = kTight});
     Quadratic inner{{.linear = Point(4, 1.0), .quadratic = {}}, variables, {}};
-    Problem &penalty = penalized(inner, {kQuadrant, {.p = {.variable = 2}, .q = {.variable = 3}}});
-    const Point spread{1.0, 8e-3, 1.0, 8e-3};
-    const Point open{1.0, 2e-3, 1.0, 14e-3};
-    for (int k = 0; k < 3; ++k)
+    const Pairs pairs{kQuadrant, {.p = {.variable = 2}, .q = {.variable = 3}}};
+    EXPECT_FALSE(raised(penalized(inner, pairs), {1.0, 8e-3, 1.0, 8e-3}));
+    EXPECT_TRUE(raised(penalized(inner, pairs), {1.0, 2e-3, 1.0, 14e-3}));
+    EXPECT_TRUE(raised(penalized(inner, pairs), {1.0, 14e-3, 1.0, 2e-3}));
+}
+
+TEST_F(PenaltyTest, Apart)
+{
+    Quadratic inner = quadrant(kWide);
+    for (const Point &x : {Point{0.4, 0.4}, Point{0.49, 2.0}, Point{2.0, 0.49}})
     {
-        EXPECT_FALSE(penalty.reweight(kSmall, spread));
+        EXPECT_FALSE(raised(penalized(inner, {kQuadrant}), x, kHeld));
     }
-    EXPECT_TRUE(penalty.reweight(kSmall, open));
+    EXPECT_FALSE(raised(penalized(inner, {kQuadrant}), {0.6, 0.6}, Standings(4, kUnit)));
+    EXPECT_TRUE(raised(penalized(inner, {kQuadrant}), {0.6, 0.6}, kHeld));
 }
 
 TEST_F(PenaltyTest, Announced)

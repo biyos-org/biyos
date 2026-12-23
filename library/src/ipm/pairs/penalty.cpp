@@ -37,6 +37,12 @@ struct Overlay
     std::vector<Offset> cross;
 };
 
+struct Allowance
+{
+    Real p;
+    Real q;
+};
+
 Side relaxed_side(const Side &side,
                   std::span<const Band> own,
                   const Tolerances &tolerances) noexcept
@@ -59,6 +65,20 @@ std::vector<Pair> relaxed_pairs(std::span<const Pair> pairs,
                          .q = relaxed_side(pair.q, own, tolerances)});
     }
     return moved;
+}
+
+std::vector<Allowance> allowances(std::span<const Pair> pairs,
+                                  std::span<const Band> own,
+                                  const Tolerances &tolerances)
+{
+    std::vector<Allowance> allowed;
+    allowed.reserve(pairs.size());
+    for (const auto &[p, q] : pairs)
+    {
+        allowed.push_back({.p = tolerances.allowance(p.bound, own[to_size(p.variable)]),
+                           .q = tolerances.allowance(q.bound, own[to_size(q.variable)])});
+    }
+    return allowed;
 }
 
 Entries cross_entries(std::span<const Pair> pairs)
@@ -96,6 +116,20 @@ Gap gap_of(std::span<const Pair> pairs, std::span<const Real> x) noexcept
     return gap;
 }
 
+bool open_at(std::span<const Pair> pairs,
+             std::span<const Allowance> allowed,
+             std::span<const Real> x) noexcept
+{
+    for (std::size_t k = 0; k < pairs.size(); ++k)
+    {
+        if (value_of(pairs[k].p, x) > allowed[k].p && value_of(pairs[k].q, x) > allowed[k].q)
+        {
+            return true;
+        }
+    }
+    return false;
+}
+
 void describe(Event &event, Real penalty)
 {
     event.module = "ipm";
@@ -117,9 +151,10 @@ bool Dynamic::raise(const Gap &gap, const Standing &standing) noexcept
         recent_ = kUnseen;
     }
     const bool stalled = gap.total > kDecrease * (std::max)(recent_[0], recent_[1]);
-    const bool open = penalty_ * gap.largest > kExcess * standing.product;
+    const bool excessive = penalty_ * gap.largest > kExcess * standing.product;
+    const bool weak = excessive || (standing.refused && gap.open);
     recent_ = {recent_[1], gap.total};
-    if (!stalled || !open || penalty_ >= kCap)
+    if (!stalled || !weak || penalty_ >= kCap)
     {
         return false;
     }
@@ -163,6 +198,7 @@ class Penalized final : public Problem
     Problem &inner_;
     Timing timing_;
     std::vector<Pair> pairs_;
+    std::vector<Allowance> allowed_;
     Overlay overlay_;
     std::vector<Real> bare_;
     Dynamic rule_;
@@ -174,6 +210,7 @@ Penalized::Penalized(Problem &inner,
                      Timing timing)
     : inner_(inner), timing_(timing),
       pairs_(relaxed_pairs(pairs, inner.variable_bounds().own, tolerances)),
+      allowed_(allowances(pairs, inner.variable_bounds().own, tolerances)),
       overlay_(overlay_of(inner.hessian_pattern(), pairs)), bare_(overlay_.kept.size())
 {
 }
@@ -287,7 +324,9 @@ Real Penalized::charge(std::span<const Real> x) const noexcept
 Gap Penalized::measured(std::span<const Real> x) const
 {
     const Timer timer(timing_.stream, timing_.tree, "ipm", "pairs");
-    return gap_of(pairs_, x);
+    Gap gap = gap_of(pairs_, x);
+    gap.open = open_at(pairs_, allowed_, x);
+    return gap;
 }
 
 Penalty::Penalty() = default;

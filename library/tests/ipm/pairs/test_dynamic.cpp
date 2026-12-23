@@ -20,6 +20,7 @@ using biyos::ipm::Standing;
 constexpr Real kLimit = Dynamic::kExcess;
 constexpr Real kStuck = 100.0;
 constexpr Standing kUnit{.mu = 1.0, .product = 1.0};
+constexpr Standing kRefused{.mu = 1.0, .product = 1.0, .refused = true};
 constexpr Standing kRestored{.mu = 1.0, .product = 1.0, .restored = true};
 
 using Decisions = std::vector<bool>;
@@ -98,8 +99,18 @@ TEST(DynamicTest, Excessive)
 TEST(DynamicTest, Product)
 {
     constexpr Standing kUncentred{.mu = 1e-6, .product = kStuck};
-    const Gap apart{.total = kStuck, .largest = kStuck};
+    const Gap apart{.total = kStuck, .largest = kStuck, .open = true};
     EXPECT_EQ(decisions(apart, Standings(4, kUncentred)), Decisions(4, false));
+}
+
+TEST(DynamicTest, Refused)
+{
+    const Gap apart{.total = 1.0, .largest = 1.0, .open = true};
+    const Gap closed{.total = 1.0, .largest = 1.0, .open = false};
+    EXPECT_EQ(decisions(closed, Standings(4, kRefused)), Decisions(4, false));
+    EXPECT_EQ(decisions(apart, Standings(4, kUnit)), Decisions(4, false));
+    EXPECT_EQ(decisions(apart, {kRefused, kRefused, kUnit}), (Decisions{false, false, false}));
+    EXPECT_EQ(decisions(apart, {kUnit, kUnit, kRefused}), (Decisions{false, false, true}));
 }
 
 TEST(DynamicTest, Raised)
@@ -121,7 +132,7 @@ TEST(DynamicTest, Cleared)
 
 TEST(DynamicTest, Restored)
 {
-    const Gap stuck{.total = kStuck, .largest = kStuck};
+    const Gap stuck{.total = kStuck, .largest = kStuck, .open = true};
     EXPECT_EQ(decisions(stuck, {kUnit, kUnit, kRestored, kUnit, kUnit}),
               (Decisions{false, false, false, false, true}));
     EXPECT_EQ(decisions(stuck, {kUnit, kRestored, kUnit, kUnit}),

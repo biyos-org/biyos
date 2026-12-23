@@ -19,6 +19,7 @@ struct Gap
 {
     Real total = 0.0;
     Real largest = 0.0;
+    bool open = false;
 };
 
 class Dynamic
