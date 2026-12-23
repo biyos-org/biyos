@@ -653,7 +653,7 @@ TEST_F(RestorationTest, Reweighted)
     std::vector<Real> hessian(to_size(elastic.hessian_pattern().entries()));
     std::vector<Real> bare(hessian.size());
     const std::vector<Real> lambda{0.0, 0.0};
-    EXPECT_TRUE(elastic.reweight(kLowered, y));
+    EXPECT_TRUE(elastic.reweight({.mu = kLowered}, y));
     elastic.gradient(y, gradient);
     elastic.hessian(y, 1.0, lambda, hessian);
     elastic.hessian(y, 0.0, lambda, bare);

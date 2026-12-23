@@ -131,6 +131,7 @@ class Engine
     void target();
     void follow(Shift shift);
     void reweight();
+    Standing standing();
     bool take_step();
     void moved(const Accepted &accepted, Index nonfinite);
     bool restored(std::string_view text);
@@ -177,6 +178,7 @@ class Engine
     bool exited_ = false;
     bool refused_ = false;
     bool stale_ = false;
+    bool restored_ = false;
     bool trouble_ = false;
     bool infeasible_ = false;
     bool exact_noted_ = false;

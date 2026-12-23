@@ -255,6 +255,7 @@ value BIYOS_OPT_OPTGAPABS The id of `optgap_abs`.
 value BIYOS_OPT_OPTGAPREL The id of `optgap_rel`.
 value BIYOS_OPT_MAXNODES The id of `maxnodes`.
 value BIYOS_OPT_BRANCHRULE The id of `branchrule`.
+value BIYOS_OPT_IPMPAIRS The id of `ipm_pairs`.
 since 0.1.0
 
 table Checking

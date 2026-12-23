@@ -76,6 +76,7 @@ DEFAULTS = {
     "optgap_rel": 1e-4,
     "maxnodes": 2147483647,
     "branchrule": "fractional",
+    "ipm_pairs": "penalty",
 }
 
 VALUES = {
@@ -140,6 +141,7 @@ VALUES = {
     "optgap_rel": 1e-2,
     "maxnodes": 100,
     "branchrule": "fractional",
+    "ipm_pairs": "penalty",
 }
 
 ENVIRONMENT = {"threads"}

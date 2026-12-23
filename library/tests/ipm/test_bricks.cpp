@@ -7,6 +7,8 @@
 #include "ipm/globalize/globalize.hpp"
 #include "ipm/hessian/hessian.hpp"
 #include "ipm/kkt/kkt.hpp"
+#include "ipm/pairs/pairs.hpp"
+#include "ipm/pairs/penalty.hpp"
 #include "ipm/restore/feasibility.hpp"
 #include "ipm/restore/restore.hpp"
 #include "ipm/start/start.hpp"
@@ -28,6 +30,8 @@ using biyos::ipm::Globalization;
 using biyos::ipm::Hessian;
 using biyos::ipm::Inertial;
 using biyos::ipm::Kkt;
+using biyos::ipm::Pairing;
+using biyos::ipm::Penalty;
 using biyos::ipm::Restoration;
 using biyos::ipm::Start;
 using biyos::ipm::Step;
@@ -109,6 +113,17 @@ TEST_F(BrickTest, Step)
     EXPECT_NE(env.registry().make<Step>("boundary", lookup), nullptr);
 }
 
+TEST_F(BrickTest, Pairing)
+{
+    EXPECT_NE(env.registry().make<Pairing>("penalty", lookup), nullptr);
+}
+
+TEST_F(BrickTest, DefaultPairing)
+{
+    const auto pairing = env.registry().select<Pairing>(lookup);
+    EXPECT_NE(dynamic_cast<Penalty *>(pairing.get()), nullptr);
+}
+
 TEST_F(BrickTest, Selected)
 {
     EXPECT_NE(env.registry().select<Kkt>(lookup), nullptr);
@@ -119,4 +134,5 @@ TEST_F(BrickTest, Selected)
     EXPECT_NE(env.registry().select<Start>(lookup), nullptr);
     EXPECT_NE(env.registry().select<Step>(lookup), nullptr);
     EXPECT_NE(env.registry().select<Restoration>(lookup), nullptr);
+    EXPECT_NE(env.registry().select<Pairing>(lookup), nullptr);
 }

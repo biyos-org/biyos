@@ -160,7 +160,7 @@ class Elastic final : public Problem
                  Real weight,
                  std::span<const Real> weights,
                  std::span<Real> values) override;
-    bool reweight(Real mu, std::span<const Real>) override;
+    bool reweight(const Standing &standing, std::span<const Real>) override;
     std::optional<Real> restoration_scale(std::span<const Real> jacobian) const override;
 
     Form &form() noexcept;
@@ -286,9 +286,9 @@ void Elastic::hessian(std::span<const Real> x,
     std::ranges::fill(values.subspan(outer), 0.0);
 }
 
-bool Elastic::reweight(Real mu, std::span<const Real>)
+bool Elastic::reweight(const Standing &standing, std::span<const Real>)
 {
-    zeta_ = std::sqrt(mu);
+    zeta_ = std::sqrt(standing.mu);
     return true;
 }
 

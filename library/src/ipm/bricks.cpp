@@ -19,6 +19,8 @@
 #include "ipm/kkt/kkt.hpp"
 #include "ipm/kkt/normal.hpp"
 #include "ipm/newton/border.hpp"
+#include "ipm/pairs/pairs.hpp"
+#include "ipm/pairs/penalty.hpp"
 #include "ipm/restore/feasibility.hpp"
 #include "ipm/restore/restore.hpp"
 #include "ipm/restore/unrestored.hpp"
@@ -136,6 +138,11 @@ std::unique_ptr<Step> make_boundary(const Lookup &)
     return std::make_unique<Boundary>();
 }
 
+std::unique_ptr<Pairing> make_penalty(const Lookup &)
+{
+    return std::make_unique<Penalty>();
+}
+
 constexpr std::array kNormalOptions{
     Option::KktDense,
 };
@@ -171,6 +178,7 @@ void add_bricks(Registry &registry)
     registry.add<Start>("push", {}, make_push);
     registry.add<Start>("lsq", {}, make_lsq);
     registry.add<Step>("boundary", {}, make_boundary);
+    registry.add<Pairing>("penalty", {}, make_penalty);
 }
 
 }

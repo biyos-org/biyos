@@ -30,6 +30,14 @@ struct Shape
     Index rows = 0;
 };
 
+struct Standing
+{
+    Real mu = 0.0;
+    Real product = 0.0;
+    bool refused = false;
+    bool restored = false;
+};
+
 class Problem
 {
   public:
@@ -59,7 +67,7 @@ class Problem
                          Real weight,
                          std::span<const Real> weights,
                          std::span<Real> values) = 0;
-    virtual bool reweight(Real, std::span<const Real>) { return false; }
+    virtual bool reweight(const Standing &, std::span<const Real>) { return false; }
     virtual std::optional<Real> restoration_scale(std::span<const Real>) const
     {
         return std::nullopt;

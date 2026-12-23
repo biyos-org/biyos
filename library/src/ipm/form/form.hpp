@@ -16,8 +16,6 @@
 namespace biyos::ipm
 {
 
-inline constexpr Real kRelaxation = 1e-2;
-
 struct Counts
 {
     Index variables = 0;
@@ -107,7 +105,7 @@ class Form
                  std::span<const Real> weights,
                  std::span<Real> values,
                  Timing timing);
-    bool reweight(Real mu, std::span<const Real> x);
+    bool reweight(const Standing &standing, std::span<const Real> x);
     bool linear() const;
 
   private:

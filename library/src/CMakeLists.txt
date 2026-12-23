@@ -230,6 +230,7 @@ add_library(biyos_internal ${internal_kind}
     ipm/form/form.cpp
     ipm/form/iterate.cpp
     ipm/form/layout.cpp
+    ipm/form/relaxation.cpp
     ipm/form/residuals.cpp
     ipm/globalize/filter.cpp
     ipm/globalize/globalize.cpp
@@ -246,6 +247,8 @@ add_library(biyos_internal ${internal_kind}
     ipm/newton/scaling.cpp
     ipm/newton/stacked.cpp
     ipm/newton/systems.cpp
+    ipm/pairs/pairs.cpp
+    ipm/pairs/penalty.cpp
     ipm/restore/feasibility.cpp
     ipm/restore/restore.cpp
     ipm/restore/unrestored.cpp

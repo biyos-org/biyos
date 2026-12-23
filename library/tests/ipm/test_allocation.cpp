@@ -16,10 +16,13 @@
 #include "ipm/engine.hpp"
 #include "ipm/form/form.hpp"
 #include "ipm/form/iterate.hpp"
+#include "ipm/form/pair.hpp"
+#include "ipm/form/problem.hpp"
 #include "ipm/form/residuals.hpp"
 #include "ipm/globalize/filter.hpp"
 #include "ipm/kkt/augmented.hpp"
 #include "ipm/newton/entries.hpp"
+#include "ipm/pairs/penalty.hpp"
 #include "ipm/step/boundary.hpp"
 #include "ipm/utils/probe.hpp"
 #include "ipm/utils/trial.hpp"
@@ -70,6 +73,9 @@ using biyos::ipm::measure;
 using biyos::ipm::Monotone;
 using biyos::ipm::NewtonProbe;
 using biyos::ipm::Outcome;
+using biyos::ipm::Pair;
+using biyos::ipm::Penalty;
+using biyos::ipm::Problem;
 using biyos::ipm::Recorder;
 using biyos::ipm::Residuals;
 using biyos::ipm::roles_of;
@@ -233,6 +239,30 @@ TEST(AllocationTest, Record)
     Recorder recorder(form, pass.blocks);
     const std::size_t first = allocations();
     recorder.record(pass.values, pass.iterate, pass.residuals, timing);
+    EXPECT_EQ(allocations(), first);
+}
+
+TEST(AllocationTest, Pairs)
+{
+    Env env;
+    const Lookup lookup(env.options());
+    TimingTree tree;
+    const Timing timing{env.stream(), tree};
+    Quadratic quadratic = problem();
+    const std::vector<Pair> pairs{{.p = {.variable = 0}, .q = {.variable = 2, .sign = -1.0}}};
+    Penalty brick;
+    Problem &penalty = brick.prepare(quadratic, pairs, Tolerances(lookup), timing);
+    const std::vector<Real> x{0.5, 2.0, -4.0};
+    const std::vector<Real> weights{1.0, 1.0};
+    std::vector<Real> gradient(x.size());
+    std::vector<Real> rows(weights.size());
+    std::vector<Real> hessian(to_size(penalty.hessian_pattern().entries()));
+    penalty.reweight({.mu = 1.0, .product = 1.0}, x);
+    const std::size_t first = allocations();
+    penalty.reweight({.mu = 1.0, .product = 1.0}, x);
+    penalty.trial(x, rows);
+    penalty.gradient(x, gradient);
+    penalty.hessian(x, 1.0, weights, hessian);
     EXPECT_EQ(allocations(), first);
 }
 

@@ -321,6 +321,7 @@ bool Engine::searched(std::span<const Real> hessian)
 
 bool Engine::stepped()
 {
+    restored_ = false;
     follow(roles_.barrier->accepted(progress_.mu));
     return true;
 }
@@ -461,12 +462,23 @@ void Engine::follow(Shift shift)
 
 void Engine::reweight()
 {
-    if (!std::exchange(stale_, false) || !form_.reweight(progress_.mu, iterate_.x))
+    if (!std::exchange(stale_, false) || !form_.reweight(standing(), iterate_.x))
     {
         return;
     }
     form_.evaluate(iterate_.x, values_, timing_);
     roles_.globalization->reset();
+}
+
+Standing Engine::standing()
+{
+    const Timer timer(timing_.stream, timing_.tree, "ipm", "standing");
+    blocks_.select(iterate_.x, iterate_.s, u_);
+    blocks_.gaps(u_, iterate_.w, 0.0, residuals_.gaps);
+    return {.mu = progress_.mu,
+            .product = linalg::infinity_norm(residuals_.gaps),
+            .refused = refused_,
+            .restored = restored_};
 }
 
 bool Engine::take_step()
@@ -520,6 +532,8 @@ bool Engine::restored(std::string_view text)
     {
         leave();
         follow(roles_.barrier->restored(progress_.mu));
+        restored_ = true;
+        stale_ = true;
         return true;
     }
     stopped(resumed.claim);

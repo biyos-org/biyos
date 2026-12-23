@@ -564,10 +564,19 @@ constexpr std::array kTable{
                "reads it yet.",
         .versions = {.since = {0, 1, 0}},
     },
+    OptionSpec{
+        .id = Option::IpmPairs,
+        .name = "ipm_pairs",
+        .scope = Scope::Model,
+        .rule = StringRule{.default_value = "penalty"},
+        .doc = "The treatment of complementarity pairs in an interior point method: penalty. No "
+               "solve reads it yet.",
+        .versions = {.since = {0, 1, 0}},
+    },
 };
 
 static_assert(well_formed(kTable, kProject));
-static_assert(kTable.size() == static_cast<std::size_t>(Option::BranchRule));
+static_assert(kTable.size() == static_cast<std::size_t>(Option::IpmPairs));
 
 }
 
