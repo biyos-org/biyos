@@ -3,6 +3,7 @@
 #include "core/env/error.hpp"
 #include "core/events/events.hpp"
 #include "core/numbers.hpp"
+#include "core/numeric/limits.hpp"
 #include "core/options/lookup.hpp"
 #include "core/options/options.hpp"
 #include "core/stopping/stopping.hpp"
@@ -32,6 +33,7 @@ namespace
 {
 
 using biyos::Checking;
+using biyos::Complement;
 using biyos::Env;
 using biyos::Error;
 using biyos::ErrorKind;
@@ -40,6 +42,7 @@ using biyos::Event;
 using biyos::EventKind;
 using biyos::EventLevel;
 using biyos::Index;
+using biyos::kInfinity;
 using biyos::Lookup;
 using biyos::Model;
 using biyos::Option;
@@ -207,6 +210,14 @@ TEST_F(AuditTest, Cheap)
 {
     env.options().set_int(Option::Checking, static_cast<int>(Checking::Cheap));
     EXPECT_NO_THROW(check(reduction_of(loose()), kWideColumn));
+    EXPECT_TRUE(invariants.empty());
+}
+
+TEST_F(AuditTest, Lifted)
+{
+    model.add_complements(
+        std::array{Complement{.function = 0, .lower = 0.0, .upper = kInfinity, .multiplier = 0}});
+    EXPECT_NO_THROW(check(reduction_of(model), {0.5, 1.0, 1.5, 1.5}));
     EXPECT_TRUE(invariants.empty());
 }
 
