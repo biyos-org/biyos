@@ -7,6 +7,7 @@
 #include "core/options/lookup.hpp"
 #include "core/timing/deadline.hpp"
 #include "core/timing/timer.hpp"
+#include "solver/search/candidate.hpp"
 #include "solver/search/node.hpp"
 #include "tree/domain.hpp"
 #include "tree/search.hpp"
@@ -41,7 +42,16 @@ class Explorer final : public tree::Explorer
     std::span<const Real> incumbent() const noexcept;
 
   private:
-    std::optional<tree::Candidate> attempt();
+    struct Found
+    {
+        Real objective = kInfinity;
+        std::vector<Real> x;
+    };
+
+    std::optional<tree::Candidate> attempt(const tree::Node &node, const tree::Box &box);
+    std::optional<tree::Candidate> repair(const tree::Box &box);
+    std::optional<std::span<const Real>> point() const noexcept;
+    void keep(const tree::Candidate &candidate);
     void check(const tree::Node &node) const;
 
     NodeSolve &solve_;
@@ -50,8 +60,10 @@ class Explorer final : public tree::Explorer
     const Deadline &deadline_;
     Timing timing_;
     std::optional<std::uint64_t> evaluated_;
-    std::optional<std::span<const Real>> point_;
-    std::vector<Real> found_;
+    std::vector<Real> point_;
+    bool pointed_ = false;
+    Pins pins_;
+    Found found_;
     std::vector<Real> incumbent_;
 };
 

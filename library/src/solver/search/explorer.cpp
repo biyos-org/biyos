@@ -8,11 +8,13 @@
 #include "core/timing/deadline.hpp"
 #include "core/timing/timer.hpp"
 #include "solver/result.hpp"
+#include "solver/search/candidate.hpp"
 #include "solver/search/node.hpp"
 #include "tree/domain.hpp"
 #include "tree/search.hpp"
 #include "tree/store.hpp"
 
+#include <cstddef>
 #include <optional>
 #include <span>
 #include <string>
@@ -28,17 +30,26 @@ Explorer::Explorer(NodeSolve &solve,
     : solve_(solve), rule_(registry.select<branch::BranchingRule>(lookup)), tolerances_(lookup),
       deadline_(deadline), timing_(timing)
 {
+    const std::size_t columns = to_size(solve.model().n_variables());
+    point_.reserve(columns);
+    pins_.lower.reserve(columns);
+    pins_.upper.reserve(columns);
+    found_.x.reserve(columns);
 }
 
 tree::Evaluation Explorer::evaluate(const tree::Node &node, const tree::Box &box, Real)
 {
     const NodeResult solved = solve_.solve(box, deadline_, timing_);
     evaluated_ = node.id;
-    point_ = solved.point;
+    pointed_ = solved.point.has_value();
     tree::Evaluation evaluation = solved.evaluation;
+    if (pointed_)
+    {
+        point_.assign(solved.point->begin(), solved.point->end());
+    }
     if (evaluation.outcome == tree::Outcome::Bounded)
     {
-        evaluation.candidate = attempt();
+        evaluation.candidate = attempt(node, box);
     }
     return evaluation;
 }
@@ -46,7 +57,7 @@ tree::Evaluation Explorer::evaluate(const tree::Node &node, const tree::Box &box
 void Explorer::accept(const tree::Node &node)
 {
     check(node);
-    incumbent_.assign(found_.begin(), found_.end());
+    incumbent_.assign(found_.x.begin(), found_.x.end());
 }
 
 std::span<const tree::Branch> Explorer::split(const tree::Node &node,
@@ -59,22 +70,62 @@ std::span<const tree::Branch> Explorer::split(const tree::Node &node,
     merged.proven = bounds.proven;
     const branch::Subject subject{.node = merged,
                                   .box = box,
-                                  .point = point_,
+                                  .point = point(),
                                   .model = solve_.model(),
                                   .tolerances = tolerances_};
     return rule_->split(subject, timing_);
 }
 
-std::optional<tree::Candidate> Explorer::attempt()
+std::optional<tree::Candidate> Explorer::attempt(const tree::Node &node, const tree::Box &box)
 {
     const Timer timer(timing_.stream, timing_.tree, kSolver, "round");
-    const std::optional<tree::Candidate> found = solve_.round();
+    std::optional<tree::Candidate> found = solve_.round();
     if (found)
     {
-        const std::span<const Real> x = solve_.settled();
-        found_.assign(x.begin(), x.end());
+        keep(*found);
+    }
+    const bool settled = found && found->converged;
+    if (node.depth > 0 && (settled || !integral(solve_.model(), tolerances_, point_)))
+    {
+        return found;
+    }
+    const std::optional<tree::Candidate> repaired = repair(box);
+    if (repaired && (!found || better(*repaired, *found)))
+    {
+        keep(*repaired);
+        found = repaired;
     }
     return found;
+}
+
+std::optional<tree::Candidate> Explorer::repair(const tree::Box &box)
+{
+    if (!pin(solve_.model(), tolerances_, box, point_, pins_))
+    {
+        return std::nullopt;
+    }
+    const Timer timer(timing_.stream, timing_.tree, kSolver, "fix");
+    if (!solve_.fix(pins_.lower, pins_.upper, deadline_, timing_))
+    {
+        return std::nullopt;
+    }
+    return solve_.round();
+}
+
+std::optional<std::span<const Real>> Explorer::point() const noexcept
+{
+    if (!pointed_)
+    {
+        return std::nullopt;
+    }
+    return std::span<const Real>(point_);
+}
+
+void Explorer::keep(const tree::Candidate &candidate)
+{
+    const std::span<const Real> x = solve_.settled();
+    found_.objective = candidate.objective;
+    found_.x.assign(x.begin(), x.end());
 }
 
 std::span<const Real> Explorer::incumbent() const noexcept

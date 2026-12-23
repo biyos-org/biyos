@@ -1,31 +1,47 @@
+#include "core/events/event.hpp"
 #include "core/numbers.hpp"
 #include "core/numeric/identical.hpp"
 #include "core/timing/timer.hpp"
+#include "edges.hpp"
 #include "mixed.hpp"
 #include "model/model.hpp"
 #include "models.hpp"
+#include "oracle.hpp"
 #include "rig.hpp"
+#include "solver/search/candidate.hpp"
 #include "solver/search/explorer.hpp"
 #include "solver/search/node.hpp"
 #include "timed.hpp"
 #include "tree/domain.hpp"
+#include "tree/search.hpp"
 #include "tree/store.hpp"
 
 #include <gtest/gtest.h>
 
+#include <algorithm>
 #include <array>
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <optional>
 #include <span>
 #include <string_view>
+#include <vector>
 
 namespace
 {
 
+using biyos::Box;
+using biyos::Event;
+using biyos::EventKind;
+using biyos::EventLevel;
 using biyos::identical;
 using biyos::Real;
 using biyos::TimingTree;
+using biyos::VariableKind;
+using biyos::solver::search::better;
 using biyos::solver::search::Explorer;
+using biyos::solver::search::pin_of;
 using biyos::test::bowl;
 using biyos::test::built;
 using biyos::test::continuous;
@@ -33,11 +49,39 @@ using biyos::test::integer;
 using biyos::test::Mixed;
 using biyos::test::Rig;
 using biyos::test::under;
+using biyos::tree::Candidate;
 using biyos::tree::Evaluation;
 using biyos::tree::Node;
+using biyos::tree::Outcome;
 
 constexpr Real kDrift = 8e-6;
 constexpr Real kCrossed = 2.000005;
+constexpr std::array kCentres{1.4, 2.6, 0.3, 0.7};
+constexpr Real kCap = 1.9999995;
+
+struct Ceiling
+{
+    Real upper;
+    Real integer;
+};
+
+constexpr std::array kCeilings{Ceiling{.upper = 1.999995, .integer = 1.0},
+                               Ceiling{.upper = kCap, .integer = 2.0}};
+constexpr std::array kEmptyLower{0.0, 0.0};
+constexpr std::array kEmptyUpper{0.0, 1.0};
+
+struct Pin
+{
+    Real value;
+    Box node;
+    Real pin;
+};
+
+constexpr std::array kPins{Pin{.value = 0.5, .node = {.lower = 0.0, .upper = 4.0}, .pin = 0.0},
+                           Pin{.value = 0.4, .node = {.lower = 1.0, .upper = 4.0}, .pin = 1.0},
+                           Pin{.value = 3.6, .node = {.lower = 0.0, .upper = 3.0}, .pin = 3.0},
+                           Pin{.value = 2.000004, .node = {.lower = 0.0, .upper = 4.0}, .pin = 2.0},
+                           Pin{.value = -0.3, .node = {.lower = -2.0, .upper = 2.0}, .pin = 0.0}};
 
 constexpr Node kRoot{.id = 0,
                      .bound = -biyos::kInfinity,
@@ -95,6 +139,28 @@ Mixed stuck()
     return mixed;
 }
 
+Mixed discrete()
+{
+    Mixed mixed = bowl();
+    mixed.columns[1] = integer(0.0, 4.0);
+    return mixed;
+}
+
+Mixed fractional()
+{
+    Mixed mixed{
+        .columns = {integer(0.0, 4.0), integer(0.0, 4.0), integer(0.0, 4.0), continuous(0.0, 4.0)},
+        .linear = {},
+        .squares = {1.0, 1.0, 1.0, 1.0},
+        .rows = {},
+        .sense = biyos::ObjectiveSense::Minimize};
+    for (const Real centre : kCentres)
+    {
+        mixed.linear.push_back(-2.0 * centre);
+    }
+    return mixed;
+}
+
 Mixed crossing()
 {
     Mixed mixed = near();
@@ -103,15 +169,102 @@ Mixed crossing()
     return mixed;
 }
 
+Mixed ceiling(Real upper)
+{
+    Mixed mixed = near();
+    mixed.columns[0] = integer(0.0, upper);
+    mixed.linear[0] = -6.0;
+    return mixed;
+}
+
+Mixed capped()
+{
+    Mixed mixed = near();
+    mixed.linear[0] = -6.0;
+    mixed.rows = {{.linear = {1.0, 0.0}, .squares = {}, .lower = -biyos::kInfinity, .upper = kCap}};
+    return mixed;
+}
+
+Mixed tied()
+{
+    Mixed mixed = discrete();
+    mixed.linear = {-2.0 * (1.0 + kDrift), -2.0 * (2.0 - kDrift)};
+    mixed.squares = {1.0, 1.0};
+    return mixed;
+}
+
+Mixed sloped()
+{
+    return {
+        .columns = {integer(0.0, 4.0), continuous(0.0, 4.0)},
+        .linear = {-3.0 - 2.0 * kDrift, -1.0},
+        .squares = {1.0, 0.0},
+        .rows = {{.linear = {1.0, 1.0}, .squares = {}, .lower = -biyos::kInfinity, .upper = 3.0}},
+        .sense = biyos::ObjectiveSense::Minimize};
+}
+
+Mixed flipped()
+{
+    Mixed mixed = bowl();
+    mixed.linear = {2.8, 4.6};
+    mixed.squares = {-1.0, -1.0};
+    mixed.sense = biyos::ObjectiveSense::Maximize;
+    return mixed;
+}
+
+struct Stopper
+{
+    Rig *rig;
+
+    void operator()(const Event &event) const
+    {
+        if (biyos::test::at_edge(event, "solver", "round", "begin"))
+        {
+            rig->env.interrupt().request();
+        }
+    }
+};
+
 Explorer explorer_of(Rig &rig)
 {
     return {rig.node, rig.env.registry(), rig.lookup, rig.deadline, rig.timing};
+}
+
+biyos::tree::Result searched(Rig &rig, Explorer &explorer)
+{
+    biyos::tree::Search search(rig.env.registry(), rig.lookup, rig.node.box());
+    return search.run(explorer, rig.deadline, rig.timing);
 }
 
 Evaluation evaluated(Rig &rig, Explorer &explorer, const Node &node)
 {
     const biyos::tree::Box box = rig.node.box().value();
     return explorer.evaluate(node, box, biyos::kInfinity);
+}
+
+bool integral(std::span<const Real> x)
+{
+    for (const Real value : x)
+    {
+        if (!identical(value, std::round(value)))
+        {
+            return false;
+        }
+    }
+    return true;
+}
+
+std::vector<Real> discrete_values(const Mixed &mixed, std::span<const Real> x)
+{
+    std::vector<Real> values;
+    for (std::size_t j = 0; j < x.size(); ++j)
+    {
+        if (mixed.columns[j].kind != biyos::VariableKind::Continuous)
+        {
+            values.push_back(x[j]);
+        }
+    }
+    return values;
 }
 
 std::int64_t count_of(const TimingTree &tree, std::string_view name, std::string_view parent)
@@ -128,6 +281,23 @@ std::int64_t count_of(const TimingTree &tree, std::string_view name, std::string
     return count;
 }
 
+void expect_found(const Mixed &mixed, std::span<const Real> rounded)
+{
+    SCOPED_TRACE(rounded.size());
+    Rig rig(built(mixed));
+    Explorer explorer = explorer_of(rig);
+    const biyos::tree::Result result = searched(rig, explorer);
+    ASSERT_TRUE(result.tree.incumbent);
+    const std::span<const Real> x = explorer.incumbent();
+    biyos::test::expect_accepted(rig, mixed, x, result.tree.incumbent->objective);
+    const std::vector<Real> values = discrete_values(mixed, x);
+    EXPECT_TRUE(integral(values));
+    if (!rounded.empty())
+    {
+        EXPECT_TRUE(std::ranges::equal(values, rounded, identical));
+    }
+}
+
 }
 
 TEST(CandidateTest, Rounded)
@@ -141,7 +311,96 @@ TEST(CandidateTest, Rounded)
     ASSERT_EQ(x.size(), 2U);
     EXPECT_TRUE(identical(x[0], 1.0));
     EXPECT_TRUE(identical(evaluation.candidate->objective, rig.problem.objective(x)));
-    EXPECT_EQ(count_of(rig.tree, "node", "round"), 0);
+    EXPECT_TRUE(evaluation.candidate->converged);
+    EXPECT_EQ(count_of(rig.tree, "fix", "round"), 1);
+}
+
+TEST(CandidateTest, Settled)
+{
+    Mixed mixed = discrete();
+    mixed.linear = {-2.0, -4.0};
+    mixed.squares = {1.0, 1.0};
+    Rig rig(built(mixed));
+    Explorer explorer = explorer_of(rig);
+    const Evaluation evaluation = evaluated(rig, explorer, kChild);
+    ASSERT_TRUE(evaluation.candidate);
+    EXPECT_TRUE(evaluation.candidate->converged);
+    EXPECT_EQ(count_of(rig.tree, "fix", "round"), 0);
+}
+
+TEST(CandidateTest, Order)
+{
+    const Candidate converged{.objective = 1.0, .converged = true};
+    const Candidate loose{.objective = 1.0, .converged = false};
+    const Candidate lower{.objective = 0.5, .converged = false};
+    EXPECT_TRUE(better(converged, loose));
+    EXPECT_FALSE(better(loose, converged));
+    EXPECT_FALSE(better(converged, converged));
+    EXPECT_TRUE(better(lower, converged));
+    EXPECT_FALSE(better(converged, lower));
+}
+
+TEST(CandidateTest, Tied)
+{
+    Rig rig(built(tied()));
+    Explorer explorer = explorer_of(rig);
+    const Evaluation evaluation = evaluated(rig, explorer, kRoot);
+    ASSERT_TRUE(evaluation.candidate);
+    EXPECT_TRUE(evaluation.candidate->converged);
+    EXPECT_EQ(count_of(rig.tree, "fix", "round"), 1);
+}
+
+TEST(CandidateTest, Repaired)
+{
+    const Mixed mixed = edge();
+    Rig rig(built(mixed));
+    Explorer explorer = explorer_of(rig);
+    const Evaluation evaluation = evaluated(rig, explorer, kChild);
+    ASSERT_TRUE(evaluation.candidate);
+    explorer.accept(kChild);
+    const std::span<const Real> x = explorer.incumbent();
+    ASSERT_EQ(x.size(), 2U);
+    EXPECT_TRUE(identical(x[0], 1.0));
+    EXPECT_TRUE(rig.tolerances.satisfies_lower(x[0] + x[1], mixed.rows[1].lower));
+    EXPECT_TRUE(identical(evaluation.candidate->objective, rig.problem.objective(x)));
+    EXPECT_EQ(count_of(rig.tree, "fix", "round"), 1);
+}
+
+TEST(CandidateTest, Unrepaired)
+{
+    for (const Node &node : kNodes)
+    {
+        SCOPED_TRACE(node.depth);
+        Rig rig(built(stuck()));
+        Explorer explorer = explorer_of(rig);
+        const Evaluation evaluation = evaluated(rig, explorer, node);
+        EXPECT_EQ(evaluation.outcome, Outcome::Bounded);
+        EXPECT_FALSE(evaluation.candidate);
+        EXPECT_EQ(count_of(rig.tree, "fix", "round"), 1);
+    }
+}
+
+TEST(CandidateTest, Referee)
+{
+    for (const Mixed &mixed : {bowl(), near(), edge(), discrete(), fractional(), flipped()})
+    {
+        expect_found(mixed, {});
+    }
+}
+
+TEST(CandidateTest, Discrete)
+{
+    Rig rig(built(discrete()));
+    Explorer explorer = explorer_of(rig);
+    const Evaluation evaluation = evaluated(rig, explorer, kRoot);
+    ASSERT_TRUE(evaluation.candidate);
+    explorer.accept(kRoot);
+    const std::span<const Real> x = explorer.incumbent();
+    ASSERT_EQ(x.size(), 2U);
+    EXPECT_TRUE(identical(x[0], 1.0));
+    EXPECT_TRUE(identical(x[1], 2.0));
+    EXPECT_TRUE(identical(evaluation.candidate->objective, rig.problem.objective(x)));
+    EXPECT_TRUE(evaluation.candidate->converged);
 }
 
 TEST(CandidateTest, Crossing)
@@ -158,6 +417,169 @@ TEST(CandidateTest, Crossing)
         ASSERT_EQ(x.size(), 2U);
         EXPECT_TRUE(identical(x[0], 3.0));
     }
+}
+
+TEST(CandidateTest, Ceiling)
+{
+    for (const Ceiling &side : kCeilings)
+    {
+        for (const Node &node : kNodes)
+        {
+            SCOPED_TRACE(node.depth);
+            SCOPED_TRACE(side.upper);
+            Rig rig(built(ceiling(side.upper)));
+            Explorer explorer = explorer_of(rig);
+            const Evaluation evaluation = evaluated(rig, explorer, node);
+            ASSERT_TRUE(evaluation.candidate);
+            EXPECT_TRUE(evaluation.candidate->converged);
+            explorer.accept(node);
+            EXPECT_TRUE(identical(explorer.incumbent()[0], side.integer));
+        }
+    }
+}
+
+TEST(CandidateTest, Semi)
+{
+    for (const VariableKind kind : {VariableKind::SemiContinuous, VariableKind::SemiInteger})
+    {
+        SCOPED_TRACE(static_cast<int>(kind));
+        Mixed mixed = bowl();
+        mixed.columns[0] = {.kind = kind, .lower = 1.0, .upper = 4.0};
+        Rig rig(built(mixed));
+        Explorer explorer = explorer_of(rig);
+        const Evaluation evaluation = evaluated(rig, explorer, kRoot);
+        EXPECT_FALSE(evaluation.candidate);
+        EXPECT_EQ(count_of(rig.tree, "fix", "round"), 0);
+    }
+}
+
+TEST(CandidateTest, Presolved)
+{
+    for (const Node &node : kNodes)
+    {
+        SCOPED_TRACE(node.depth);
+        Rig rig(built(capped()));
+        Explorer explorer = explorer_of(rig);
+        const Evaluation evaluation = evaluated(rig, explorer, node);
+        ASSERT_TRUE(evaluation.candidate);
+        explorer.accept(node);
+        const std::span<const Real> x = explorer.incumbent();
+        ASSERT_EQ(x.size(), 2U);
+        EXPECT_TRUE(identical(x[0], 2.0));
+        EXPECT_TRUE(evaluation.candidate->converged);
+    }
+}
+
+TEST(CandidateTest, Pinned)
+{
+    Rig rig(built(bowl()));
+    for (const Pin &pin : kPins)
+    {
+        SCOPED_TRACE(pin.value);
+        const std::optional<Real> found =
+            pin_of(VariableKind::Integer, pin.value, pin.node, rig.tolerances);
+        ASSERT_TRUE(found);
+        EXPECT_TRUE(identical(*found, pin.pin));
+    }
+}
+
+TEST(CandidateTest, Branched)
+{
+    Rig rig(built(fractional()));
+    Explorer explorer = explorer_of(rig);
+    const Evaluation evaluation = evaluated(rig, explorer, kChild);
+    EXPECT_EQ(evaluation.outcome, Outcome::Bounded);
+    EXPECT_FALSE(evaluation.candidate);
+    EXPECT_EQ(count_of(rig.tree, "fix", "round"), 0);
+}
+
+TEST(CandidateTest, Skipped)
+{
+    Rig rig(built(edge()));
+    Explorer explorer = explorer_of(rig);
+    const biyos::tree::Box box(kEmptyLower, kEmptyUpper);
+    const Evaluation evaluation = explorer.evaluate(kRoot, box, biyos::kInfinity);
+    EXPECT_EQ(evaluation.outcome, Outcome::Infeasible);
+    EXPECT_FALSE(evaluation.candidate);
+    EXPECT_EQ(count_of(rig.tree, "round", ""), 0);
+}
+
+TEST(CandidateTest, Better)
+{
+    Rig plain(built(sloped()));
+    const biyos::tree::Box box = plain.node.box().value();
+    static_cast<void>(plain.solve(box.lower(), box.upper()));
+    const std::optional<biyos::tree::Candidate> rounded = plain.node.round();
+    ASSERT_TRUE(rounded);
+    Rig rig(built(sloped()));
+    Explorer explorer = explorer_of(rig);
+    const Evaluation evaluation = evaluated(rig, explorer, kRoot);
+    ASSERT_TRUE(evaluation.candidate);
+    EXPECT_LT(evaluation.candidate->objective, rounded->objective);
+}
+
+TEST(CandidateTest, Maximum)
+{
+    const std::array rounded{1.0};
+    expect_found(flipped(), rounded);
+}
+
+TEST(CandidateTest, Fractional)
+{
+    Rig rig(built(fractional()));
+    Explorer explorer = explorer_of(rig);
+    const Evaluation evaluation = evaluated(rig, explorer, kRoot);
+    ASSERT_TRUE(evaluation.candidate);
+    EXPECT_TRUE(evaluation.candidate->converged);
+    explorer.accept(kRoot);
+    const std::span<const Real> x = explorer.incumbent();
+    ASSERT_EQ(x.size(), kCentres.size());
+    const std::array pins{1.0, 3.0, 0.0};
+    EXPECT_TRUE(std::ranges::equal(x.first(pins.size()), pins, identical));
+    EXPECT_TRUE(identical(evaluation.candidate->objective, rig.problem.objective(x)));
+}
+
+TEST(CandidateTest, Interrupted)
+{
+    Rig rig(built(bowl()));
+    rig.env.events().add_hook(EventKind::Span, EventLevel::Info, Stopper{&rig});
+    Explorer explorer = explorer_of(rig);
+    static_cast<void>(evaluated(rig, explorer, kRoot));
+    Rig stopped(built(bowl()));
+    stopped.env.interrupt().request();
+    const biyos::tree::Box box = stopped.node.box().value();
+    static_cast<void>(stopped.solve(box.lower(), box.upper()));
+    Rig plain(built(bowl()));
+    Explorer running = explorer_of(plain);
+    static_cast<void>(evaluated(plain, running, kRoot));
+    const std::int64_t least = count_of(stopped.tree, "iteration", "");
+    EXPECT_EQ(count_of(rig.tree, "fix", "round"), 1);
+    EXPECT_EQ(count_of(rig.tree, "iteration", "round"), least);
+    EXPECT_GT(count_of(plain.tree, "iteration", "round"), least);
+}
+
+TEST(CandidateTest, Stopped)
+{
+    Rig rig(built(edge()));
+    rig.env.events().add_hook(EventKind::Span, EventLevel::Info, Stopper{&rig});
+    Explorer explorer = explorer_of(rig);
+    const Evaluation evaluation = evaluated(rig, explorer, kChild);
+    EXPECT_EQ(evaluation.outcome, Outcome::Bounded);
+    EXPECT_FALSE(evaluation.candidate);
+    EXPECT_EQ(count_of(rig.tree, "fix", "round"), 1);
+}
+
+TEST(CandidateTest, Timed)
+{
+    Rig rig(built(bowl()));
+    Explorer explorer = explorer_of(rig);
+    static_cast<void>(evaluated(rig, explorer, kRoot));
+    EXPECT_EQ(count_of(rig.tree, "round", ""), 1);
+    EXPECT_EQ(count_of(rig.tree, "round", "node"), 0);
+    EXPECT_EQ(count_of(rig.tree, "fix", "round"), 1);
+    EXPECT_EQ(count_of(rig.tree, "node", ""), 1);
+    EXPECT_GT(count_of(rig.tree, "bound", "node"), 0);
+    EXPECT_EQ(count_of(rig.tree, "bound", "fix"), 0);
 }
 
 TEST(CandidateTest, Kept)
@@ -177,5 +599,23 @@ TEST(CandidateTest, Kept)
             EXPECT_EQ(evaluation.proved, solved.proved);
             EXPECT_TRUE(identical(evaluation.bound, solved.bound));
         }
+    }
+}
+
+TEST(CandidateTest, Repeated)
+{
+    for (const Mixed &mixed : {edge(), fractional()})
+    {
+        Rig first(built(mixed));
+        Explorer one = explorer_of(first);
+        const biyos::tree::Result once = searched(first, one);
+        Rig second(built(mixed));
+        Explorer other = explorer_of(second);
+        const biyos::tree::Result twice = searched(second, other);
+        ASSERT_TRUE(once.tree.incumbent);
+        ASSERT_TRUE(twice.tree.incumbent);
+        EXPECT_EQ(once.tree.nodes, twice.tree.nodes);
+        EXPECT_TRUE(identical(once.tree.incumbent->objective, twice.tree.incumbent->objective));
+        EXPECT_TRUE(std::ranges::equal(one.incumbent(), other.incumbent(), identical));
     }
 }

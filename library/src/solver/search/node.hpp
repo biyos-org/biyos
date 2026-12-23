@@ -7,6 +7,7 @@
 #include "core/options/options.hpp"
 #include "core/timing/deadline.hpp"
 #include "core/timing/timer.hpp"
+#include "ipm/engine.hpp"
 #include "ipm/form/form.hpp"
 #include "ipm/form/problem.hpp"
 #include "model/model.hpp"
@@ -65,10 +66,16 @@ class NodeSolve
     NodeSolve(Root root, Method method, Proofs proofs);
     NodeSolve(const NodeSolve &) = delete;
     NodeSolve &operator=(const NodeSolve &) = delete;
+    NodeSolve(NodeSolve &&) = delete;
+    NodeSolve &operator=(NodeSolve &&) = delete;
 
     const Model &model() const noexcept;
     std::optional<tree::Box> box() const;
     NodeResult solve(const tree::Box &box, const Deadline &deadline, Timing timing);
+    bool fix(std::span<const Real> lower,
+             std::span<const Real> upper,
+             const Deadline &deadline,
+             Timing timing);
     std::optional<tree::Candidate> round();
     std::span<const Real> settled() const noexcept;
 
@@ -93,7 +100,12 @@ class NodeSolve
         ipm::Bounds view() const noexcept;
     };
 
-    void map(const tree::Box &box);
+    nlp::Referee referee_of(const ipm::Form &form, Boxed &back, Timing timing);
+    ipm::Outcome solved(std::span<const Real> lower,
+                        std::span<const Real> upper,
+                        const Deadline &deadline,
+                        Timing timing);
+    void map(std::span<const Real> lower, std::span<const Real> upper);
     tree::Evaluation judged(const Point &point, TerminationStatus status, Timing timing);
 
     Root root_;
