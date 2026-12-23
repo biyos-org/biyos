@@ -1,9 +1,11 @@
 #include "solver/nlp/referee.hpp"
 
+#include "core/bricks/registry.hpp"
 #include "core/env/status.hpp"
 #include "core/events/event.hpp"
 #include "core/events/stream.hpp"
 #include "core/options/lookup.hpp"
+#include "core/options/options.hpp"
 #include "core/stopping/stopping.hpp"
 #include "core/timing/timer.hpp"
 #include "ipm/form/form.hpp"
@@ -12,10 +14,12 @@
 #include "presolve/engine.hpp"
 #include "presolve/notices.hpp"
 #include "presolve/reduction.hpp"
+#include "solver/mpcc/lift.hpp"
 #include "solver/nlp/presolved.hpp"
 #include "solver/result.hpp"
 
 #include <optional>
+#include <span>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -40,6 +44,20 @@ void note_refusal(Stream stream, const stopping::Report &report) noexcept
     stream.emit(EventKind::Message, EventLevel::Debug, fill);
 }
 
+std::span<const stopping::Slot> final_slots(Stopping preset, const mpcc::Lift &lifted)
+{
+    return lifted.links.empty() ? stopping::slots_of(preset) : stopping::final_slots_of(preset);
+}
+
+}
+
+Policies policies_of(const Registry &registry,
+                     const Lookup &lookup,
+                     Stopping preset,
+                     const mpcc::Lift &lifted)
+{
+    return {.accept = stopping::Policy(registry, lookup, preset),
+            .final = stopping::Policy(registry, lookup, final_slots(preset, lifted))};
 }
 
 Referee::Referee(const ipm::Form &form,

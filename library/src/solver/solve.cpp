@@ -136,11 +136,6 @@ presolve::Reduction reduce(const Model &model, presolve::Engine &engine, Timing 
     return reduction;
 }
 
-std::span<const stopping::Slot> final_slots(Stopping preset, const mpcc::Lift &lifted)
-{
-    return lifted.links.empty() ? stopping::slots_of(preset) : stopping::final_slots_of(preset);
-}
-
 bool movable(const nlp::Trial &trial, const Report &verified)
 {
     return trial.feasibility == Verdict::Passed ||
@@ -191,15 +186,13 @@ Result solve(Session &session, std::span<const Real> start)
     const presolve::Reduction reduction = reduce(session.model(), engine, timing);
     nlp::Presolved presolved(problem, reduction, engine);
     ipm::Form form = ipm::Form::build(presolved, lookup, timing);
-    nlp::Referee referee(
-        form,
-        {.presolved = presolved, .reduction = reduction, .engine = engine},
-        problem,
-        mpcc::Measure(session.model(), session.evaluation(), lookup, lifted),
-        lookup,
-        {.accept = stopping::Policy(env.registry(), lookup, preset),
-         .final = stopping::Policy(env.registry(), lookup, final_slots(preset, lifted))},
-        timing);
+    nlp::Referee referee(form,
+                         {.presolved = presolved, .reduction = reduction, .engine = engine},
+                         problem,
+                         mpcc::Measure(session.model(), session.evaluation(), lookup, lifted),
+                         lookup,
+                         nlp::policies_of(env.registry(), lookup, preset, lifted),
+                         timing);
     const ipm::Outcome outcome =
         ipm::solve(form, lifted.start, env.registry(), lookup, preset, deadline, timing, &referee);
     Point point = referee.recover(outcome.iterate);

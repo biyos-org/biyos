@@ -1,6 +1,8 @@
 #pragma once
 
+#include "core/bricks/registry.hpp"
 #include "core/options/lookup.hpp"
+#include "core/options/options.hpp"
 #include "core/stopping/stopping.hpp"
 #include "core/timing/timer.hpp"
 #include "ipm/engine.hpp"
@@ -9,6 +11,7 @@
 #include "ipm/form/problem.hpp"
 #include "presolve/engine.hpp"
 #include "presolve/reduction.hpp"
+#include "solver/mpcc/lift.hpp"
 #include "solver/mpcc/measure.hpp"
 #include "solver/nlp/audit.hpp"
 #include "solver/nlp/point.hpp"
@@ -33,6 +36,11 @@ struct Policies
     stopping::Policy accept;
     stopping::Policy final;
 };
+
+Policies policies_of(const Registry &registry,
+                     const Lookup &lookup,
+                     Stopping preset,
+                     const mpcc::Lift &lifted);
 
 class Referee final : public ipm::Exit
 {
