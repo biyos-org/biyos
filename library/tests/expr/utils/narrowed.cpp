@@ -8,8 +8,8 @@
 #include "expr/analysis/narrowing/narrowing.hpp"
 #include "expr/graph/graph.hpp"
 #include "expr/graph/node.hpp"
-#include "reference.hpp"
 #include "sampling.hpp"
+#include "tolerances.hpp"
 
 #include <gtest/gtest.h>
 
