@@ -405,6 +405,10 @@ add_library(biyos_internal ${internal_kind}
     relax/expressions.cpp
     relax/prover.cpp
     relax/quadratic.cpp
+    simplex/form/balance.cpp
+    simplex/form/exponents.cpp
+    simplex/form/form.cpp
+    simplex/form/scale.cpp
     solver/bricks.cpp
     solver/claim.cpp
     solver/mpcc/claim.cpp

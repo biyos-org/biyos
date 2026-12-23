@@ -429,6 +429,11 @@ biyos_add_test(test_search
 target_include_directories(test_search PRIVATE model/utils solver/search/utils solver/utils utils)
 target_link_libraries(test_search PRIVATE biyos_internal)
 
+biyos_add_test(test_simplex
+    simplex/form/test_form.cpp
+    simplex/form/test_scale.cpp)
+target_link_libraries(test_simplex PRIVATE biyos_internal)
+
 biyos_add_test(test_presolve
     presolve/reduce/test_empty.cpp
     presolve/reduce/test_fixed.cpp
