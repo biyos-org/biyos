@@ -1,6 +1,7 @@
 #include "core/numbers.hpp"
 #include "core/numeric/identical.hpp"
 #include "core/numeric/limits.hpp"
+#include "core/numeric/tolerances.hpp"
 #include "core/options/options.hpp"
 #include "expr/forms/terms.hpp"
 #include "lines.hpp"
@@ -32,6 +33,7 @@ using biyos::Model;
 using biyos::Offset;
 using biyos::Option;
 using biyos::Real;
+using biyos::Tolerances;
 using biyos::Variable;
 using biyos::presolve::Box;
 using biyos::presolve::Column;
@@ -45,6 +47,7 @@ using biyos::test::model_of;
 using biyos::test::reduction_of;
 using biyos::test::Sides;
 using biyos::test::sides_of;
+using biyos::test::tolerances_at;
 
 constexpr Real kFeastol = 1e-6;
 const Real kAbove = std::nextafter(1.0, 2.0);
@@ -245,6 +248,21 @@ TEST_F(SingletonTest, Loose)
     EXPECT_FALSE(reduction.matrix.row(0).kept);
     EXPECT_TRUE(changes.columns.empty());
     EXPECT_EQ(reduction.matrix.n_tightened(), 0);
+}
+
+TEST_F(SingletonTest, PinMeetsRow)
+{
+    const Tolerances tolerances = tolerances_at(kFeastol);
+    for (const Real k : {1.5, 1.9})
+    {
+        const Real lower = 2.0 + 2.0 * k * kFeastol;
+        const Reduction reduction =
+            reduced(one_row(column(0.0, 1.0), single(2.0, 0.0, lower, kInfinity)), kRow);
+        const Column &pinned = reduction.matrix.column(0);
+        ASSERT_TRUE(identical(pinned.bounds.lower, pinned.bounds.upper)) << k;
+        const Real allowance = tolerances.allowance(lower, reduction.matrix.row(0).bounds.band);
+        EXPECT_LE(lower - 2.0 * pinned.bounds.lower, allowance) << k;
+    }
 }
 
 TEST_F(SingletonTest, WithinRounding)

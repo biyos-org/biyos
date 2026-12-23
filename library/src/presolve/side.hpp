@@ -20,7 +20,7 @@ inline constexpr std::array kSides{Side::Lower, Side::Upper};
 struct Reach
 {
     Real full;
-    Real own;
+    Real radius;
 };
 
 struct Derived

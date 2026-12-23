@@ -158,6 +158,29 @@ std::vector<Index> indices_of(const Reals &values)
     return indices;
 }
 
+struct Lone
+{
+    biyos::Variable column;
+    Real coefficient;
+    Real lower;
+    Real upper;
+    Real cost;
+};
+
+Model lone_model(const Lone &lone)
+{
+    Model model;
+    model.add_variables(std::array{lone.column});
+    model.add_functions(std::array{0.0, 0.0},
+                        std::array<Offset, 3>{0, 1, 2},
+                        {{.variable = 0, .coefficient = lone.cost},
+                         {.variable = 0, .coefficient = lone.coefficient}});
+    const Constraint row{.function = 1, .lower = lone.lower, .upper = lone.upper};
+    model.add_constraints(std::array{row});
+    biyos::test::add_objective(model, 0, ObjectiveSense::Minimize);
+    return model;
+}
+
 Model started(Model model, const Result &result)
 {
     const biyos::solver::Point &point = result.point;
@@ -367,4 +390,19 @@ TEST_F(PresolveTest, CheckedMeet)
     env.options().set_double(Option::FeasRel, kFeastol);
     env.options().set_int(Option::Checking, static_cast<int>(Checking::Full));
     EXPECT_NO_THROW(static_cast<void>(solve(meeting())));
+}
+
+TEST_F(PresolveTest, PinMeets)
+{
+    env.options().set_double(Option::FeasAbs, kFeastol);
+    env.options().set_double(Option::FeasRel, kFeastol);
+    for (const Real k : {1.5, 1.9})
+    {
+        const Lone lone{.column = continuous(0.0, 1.0),
+                        .coefficient = 2.0,
+                        .lower = 2.0 + 2.0 * k * kFeastol,
+                        .upper = kInfinity,
+                        .cost = -1.0};
+        EXPECT_EQ(solve(lone_model(lone)).termination, TerminationStatus::LocallySolved) << k;
+    }
 }

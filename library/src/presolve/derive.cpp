@@ -51,8 +51,10 @@ std::optional<Candidate> candidate_of(const Relation &relation,
     const Real coefficient = relation.coefficient;
     const Real difference = bound - relation.constant.value;
     const Real scale = std::abs(coefficient);
-    const Real rounding = relation.constant.noise + kRoundings * kEpsilon * std::abs(difference);
     const Real allowance = tolerances.allowance(bound, relation.bounds.band);
+    const Real unit = kRoundings * kEpsilon;
+    const Real rounding =
+        relation.constant.noise + (unit * std::abs(difference) + unit * allowance);
     const Reach reach = reach_of(allowance, relation.chained, rounding, scale);
     const Real value = difference / coefficient;
     if (!std::isfinite(value) || !std::isfinite(reach.full))
@@ -121,7 +123,8 @@ Real chained_of(const Matrix &matrix, Index row, const Tolerances &tolerances) n
 Reach reach_of(Real allowance, Real chained, Real rounding, Real scale) noexcept
 {
     const Real own = (allowance + rounding) / scale;
-    return {.full = own + chained / scale, .own = own};
+    const Real radius = (std::max)(0.0, allowance - rounding) / scale;
+    return {.full = own + chained / scale, .radius = radius};
 }
 
 Noisy given_of(Real bound, Band own, const Tolerances &tolerances) noexcept
@@ -157,8 +160,8 @@ std::optional<Real> meet(Derived derived, Noisy opposite) noexcept
     {
         return std::nullopt;
     }
-    const Real own = derived.reach.own;
-    return std::clamp(opposite.value, derived.value - own, derived.value + own);
+    const Real radius = derived.reach.radius;
+    return std::clamp(opposite.value, derived.value - radius, derived.value + radius);
 }
 
 bool conflicts(Side side, Noisy derived, Noisy opposite) noexcept

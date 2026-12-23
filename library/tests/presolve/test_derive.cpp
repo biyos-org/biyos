@@ -23,13 +23,17 @@ using biyos::identical;
 using biyos::Index;
 using biyos::kEpsilon;
 using biyos::kInfinity;
+using biyos::kLargest;
 using biyos::Model;
 using biyos::Noisy;
 using biyos::Real;
 using biyos::Tolerances;
+using biyos::presolve::Candidates;
+using biyos::presolve::candidates_of;
 using biyos::presolve::Derived;
 using biyos::presolve::Matrix;
 using biyos::presolve::Reach;
+using biyos::presolve::Relation;
 using biyos::presolve::Side;
 using biyos::presolve::Source;
 using biyos::test::column;
@@ -148,8 +152,34 @@ TEST(DerivationTest, ChainedUnbooked)
 TEST(DerivationTest, Reach)
 {
     const Reach reach = biyos::presolve::reach_of(1e-6, 2e-6, 1e-16, 2.0);
-    EXPECT_NEAR(reach.own, (1e-6 + 1e-16) / 2.0, 1e-22);
+    EXPECT_NEAR(reach.radius, (1e-6 - 1e-16) / 2.0, 1e-22);
+    EXPECT_TRUE(identical(biyos::presolve::reach_of(1e-16, 0.0, 1e-15, 1.0).radius, 0.0));
     EXPECT_NEAR(reach.full, (3e-6 + 1e-16) / 2.0, 1e-22);
+}
+
+TEST(DerivationTest, Radius)
+{
+    constexpr Real kScale = 2.089953750819294;
+    const Relation relation{.constant = {.value = 0.0, .noise = 0.0},
+                            .coefficient = kScale,
+                            .chained = 0.0,
+                            .bounds = {.lower = 0.0, .upper = kInfinity, .band = Band{}}};
+    const Tolerances tolerances = tolerances_at(kFeastol);
+    const std::optional<Candidates> candidates = candidates_of(relation, tolerances);
+    ASSERT_TRUE(candidates.has_value() && candidates->front().has_value());
+    const Real radius = candidates->front()->derived.reach.radius;
+    EXPECT_LE(kScale * radius, tolerances.allowance(0.0, Band{}));
+}
+
+TEST(DerivationTest, Largest)
+{
+    const Relation relation{.constant = {.value = 0.0, .noise = 0.0},
+                            .coefficient = 3.0,
+                            .chained = 0.0,
+                            .bounds = {.lower = -kInfinity, .upper = kLargest, .band = Band{}}};
+    const std::optional<Candidates> candidates = candidates_of(relation, tolerances_at(kFeastol));
+    ASSERT_TRUE(candidates.has_value() && candidates->back().has_value());
+    EXPECT_TRUE(identical(candidates->back()->derived.value, kLargest / 3.0));
 }
 
 TEST(DerivationTest, Given)
@@ -213,7 +243,7 @@ TEST(DerivationTest, TightestScaled)
 TEST(DerivationTest, Meet)
 {
     using biyos::presolve::meet;
-    const Derived derived{.value = 1.0, .reach = {.full = 1e-6, .own = 4e-7}};
+    const Derived derived{.value = 1.0, .reach = {.full = 1e-6, .radius = 4e-7}};
     const std::optional<Real> inside = meet(derived, {.value = 1.0 + 1e-7, .noise = 1e-6});
     ASSERT_TRUE(inside.has_value());
     EXPECT_TRUE(identical(*inside, 1.0 + 1e-7));
@@ -228,6 +258,15 @@ TEST(DerivationTest, Meet)
     EXPECT_TRUE(identical(*chained, 1.0 + 4e-7));
     EXPECT_FALSE(meet(derived, {.value = 1.0 + 3e-6, .noise = 1e-6}).has_value());
     EXPECT_FALSE(meet(derived, {.value = kInfinity, .noise = 1e-6}).has_value());
+}
+
+TEST(DerivationTest, MeetNoRadius)
+{
+    const Derived derived{.value = 1.0, .reach = {.full = 1e-6, .radius = 0.0}};
+    const std::optional<Real> pinned =
+        biyos::presolve::meet(derived, {.value = 1.0 - 5e-7, .noise = 1e-6});
+    ASSERT_TRUE(pinned.has_value());
+    EXPECT_TRUE(identical(*pinned, 1.0));
 }
 
 TEST(DerivationTest, Conflict)
