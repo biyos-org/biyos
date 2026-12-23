@@ -18,6 +18,7 @@
 #include "presolve/matrix.hpp"
 #include "presolve/notices.hpp"
 #include "presolve/reduction.hpp"
+#include "solver/claim.hpp"
 #include "solver/mpcc/lift.hpp"
 #include "solver/nlp/point.hpp"
 #include "solver/nlp/presolved.hpp"
@@ -75,13 +76,8 @@ ResultStatus dual_of(const Report &report)
     return ResultStatus::Unknown;
 }
 
-Result result_of(Point point,
-                 const nlp::Problem &problem,
-                 Real objective,
-                 const Report &verified,
-                 const Report &engine)
+Result result_of(Point point, const nlp::Problem &problem, Real objective, Report report)
 {
-    Report report = stopping::merged(verified, engine);
     const ResultStatus primal = status_of(check_of(report, stopping::kFeasibility).verdict);
     const ResultStatus dual = dual_of(report);
     return {.termination = report.status,
@@ -210,7 +206,13 @@ Result solve(Session &session, std::span<const Real> start)
     const Report verified = referee.verify(point);
     const Real objective = settle(problem, verified, referee, point, timing);
     nlp::cut(point, lifted.prefix);
-    return result_of(std::move(point), problem, objective, verified, outcome.report);
+    Report report = stopping::merged(verified, outcome.report);
+    const Solved solved{.model = session.model(),
+                        .problem = problem,
+                        .point = point,
+                        .objective = objective};
+    claim(report, solved, env.registry(), lookup, deadline, timing);
+    return result_of(std::move(point), problem, objective, std::move(report));
 }
 
 }

@@ -41,5 +41,14 @@ Model weibull();
 Model underflowing();
 Model paired(const Pairing &pairing);
 Model steep(Index objective);
+Model bowl(ObjectiveSense sense, Real diagonal);
+Model bowl(ObjectiveSense sense, Real diagonal, Real cross);
+Model ring(Real centre, Real lower, Real upper);
+Model wave();
+Model ramp(Real lower);
+Model logarithm(Real upper);
+Model shallow();
+Model incline();
+Model curved();
 
 }

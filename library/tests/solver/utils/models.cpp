@@ -76,6 +76,21 @@ Model planar(const Planar &shape)
     return model;
 }
 
+Model box()
+{
+    Model model;
+    model.add_variables(std::array{continuous(-2.0, 2.0), continuous(-2.0, 2.0)});
+    return model;
+}
+
+void add_squares(Model &model, Index function, Real coefficient)
+{
+    model.add_quadratic_terms(std::array{function},
+                              std::array<Offset, 2>{0, 2},
+                              {{.row = 0, .column = 0, .coefficient = coefficient},
+                               {.row = 1, .column = 1, .coefficient = coefficient}});
+}
+
 Offset shifted(Model &model, Index variable, Real origin)
 {
     const std::array node{model.add_variable_node(variable)};
@@ -434,6 +449,128 @@ Model steep(Index objective)
     model.add_constraints(std::array{Constraint{.function = 0, .lower = -kInfinity, .upper = 1.0},
                                      Constraint{.function = 1, .lower = -kInfinity, .upper = 1.0}});
     add_objective(model, objective, ObjectiveSense::Minimize);
+    return model;
+}
+
+Model bowl(ObjectiveSense sense, Real diagonal)
+{
+    Model model = box();
+    model.add_functions(std::array{0.0, 0.0},
+                        std::array<Offset, 3>{0, 2, 4},
+                        {{.variable = 0, .coefficient = 1.0},
+                         {.variable = 1, .coefficient = -0.5},
+                         {.variable = 0, .coefficient = 1.0},
+                         {.variable = 1, .coefficient = 1.0}});
+    add_squares(model, 0, diagonal);
+    model.add_constraints(std::array{Constraint{.function = 1, .lower = -kInfinity, .upper = 1.0}});
+    add_objective(model, 0, sense);
+    return model;
+}
+
+Model bowl(ObjectiveSense sense, Real diagonal, Real cross)
+{
+    Model model = bowl(sense, diagonal);
+    model.add_quadratic_terms(std::array<Index, 1>{0},
+                              std::array<Offset, 2>{0, 1},
+                              {{.row = 0, .column = 1, .coefficient = cross}});
+    return model;
+}
+
+Model ring(Real centre, Real lower, Real upper)
+{
+    Model model = box();
+    model.add_functions(std::array{centre * centre, 0.0},
+                        std::array<Offset, 3>{0, 1, 1},
+                        {{.variable = 0, .coefficient = -2.0 * centre}});
+    add_squares(model, 0, 1.0);
+    add_squares(model, 1, 1.0);
+    model.add_constraints(std::array{Constraint{.function = 1, .lower = lower, .upper = upper}});
+    add_objective(model, 0, ObjectiveSense::Minimize);
+    return model;
+}
+
+Model wave()
+{
+    Model model = box();
+    model.add_functions(std::array{2.0, 0.0},
+                        std::array<Offset, 3>{0, 2, 3},
+                        {{.variable = 0, .coefficient = -2.0},
+                         {.variable = 1, .coefficient = -2.0},
+                         {.variable = 1, .coefficient = 1.0}});
+    add_squares(model, 0, 1.0);
+    const std::array x{model.add_variable_node(0)};
+    const std::array sine{model.add_node(BIYOS_OP_SIN, x, {})};
+    model.attach_expressions(std::array<Index, 1>{1}, sine);
+    model.add_constraints(std::array{Constraint{.function = 1, .lower = -kInfinity, .upper = 0.5}});
+    add_objective(model, 0, ObjectiveSense::Minimize);
+    return model;
+}
+
+Model ramp(Real lower)
+{
+    Model model;
+    model.add_variables(std::array{continuous(0.0, 1e12), continuous(lower, kInfinity)});
+    model.add_functions(std::array{0.0, 0.0},
+                        std::array<Offset, 3>{0, 2, 4},
+                        {{.variable = 0, .coefficient = -1e-9},
+                         {.variable = 1, .coefficient = 1.0},
+                         {.variable = 0, .coefficient = 1.0},
+                         {.variable = 1, .coefficient = 1.0}});
+    model.add_constraints(std::array{Constraint{.function = 1, .lower = 1.0, .upper = kInfinity}});
+    add_objective(model, 0, ObjectiveSense::Minimize);
+    return model;
+}
+
+Model logarithm(Real upper)
+{
+    Model model;
+    model.add_variables(std::array{continuous(1.0, upper)});
+    model.add_functions(std::array{0.0}, std::array<Offset, 2>{0, 0}, {});
+    const std::array x{model.add_variable_node(0)};
+    const std::array log{model.add_node(BIYOS_OP_LOG, x, {})};
+    model.attach_expressions(std::array<Index, 1>{0}, log);
+    add_objective(model, 0, ObjectiveSense::Maximize);
+    return model;
+}
+
+Model shallow()
+{
+    Model model;
+    model.add_variables(std::array{continuous(-kInfinity, kInfinity)});
+    model.add_functions(std::array{0.0},
+                        std::array<Offset, 2>{0, 1},
+                        {{.variable = 0, .coefficient = -1e-6}});
+    model.add_quadratic_terms(std::array<Index, 1>{0},
+                              std::array<Offset, 2>{0, 1},
+                              {{.row = 0, .column = 0, .coefficient = 1e-12}});
+    add_objective(model, 0, ObjectiveSense::Minimize);
+    return model;
+}
+
+Model incline()
+{
+    Model model;
+    model.add_variables(std::array{continuous(0.0, kInfinity)});
+    model.add_functions(std::array{0.0},
+                        std::array<Offset, 2>{0, 1},
+                        {{.variable = 0, .coefficient = -1e-9}});
+    add_objective(model, 0, ObjectiveSense::Minimize);
+    return model;
+}
+
+Model curved()
+{
+    Model model;
+    model.add_variables(std::array{continuous(-1e-5, 1e-5), continuous(-1.0, 1.0)});
+    model.add_functions(std::array{0.0, 0.0},
+                        std::array<Offset, 3>{0, 1, 2},
+                        {{.variable = 1, .coefficient = 1.0}, {.variable = 1, .coefficient = 1.0}});
+    model.add_quadratic_terms(std::array<Index, 1>{1},
+                              std::array<Offset, 2>{0, 1},
+                              {{.row = 0, .column = 0, .coefficient = 1.7e308}});
+    model.add_constraints(
+        std::array{Constraint{.function = 1, .lower = -kInfinity, .upper = 1e300}});
+    add_objective(model, 0, ObjectiveSense::Minimize);
     return model;
 }
 
