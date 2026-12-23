@@ -18,8 +18,10 @@
 #include <cmath>
 #include <cstddef>
 #include <random>
+#include <span>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 using biyos::Bits;
@@ -34,6 +36,7 @@ using biyos::Model;
 using biyos::Objective;
 using biyos::ObjectiveSense;
 using biyos::Offset;
+using biyos::QuadraticTerm;
 using biyos::read_file;
 using biyos::Real;
 using biyos::Settings;
@@ -181,6 +184,23 @@ void add_functions(Model &model, Generator &random, Index n_functions)
     model.add_functions(constants, starts, std::move(terms));
 }
 
+void add_pairs(Model &model, Generator &random, Index function)
+{
+    std::vector<QuadraticTerm> terms;
+    for (Index column = 0; column < model.n_variables(); ++column)
+    {
+        for (Index row = 0; row <= column; ++row)
+        {
+            if (random.below(3) == 0)
+            {
+                terms.push_back({.row = row, .column = column, .coefficient = random.number()});
+            }
+        }
+    }
+    const std::vector<Offset> starts{0, static_cast<Offset>(terms.size())};
+    model.add_quadratic_terms(std::span(&function, 1), starts, std::move(terms));
+}
+
 void free_constants(Model &model, Generator &random)
 {
     for (Index k = 0; k < model.n_constraints(); ++k)
@@ -226,6 +246,7 @@ Model generated(unsigned seed)
     }
     model.add_constraints(constraints);
     free_constants(model, random);
+    add_pairs(model, random, 0);
     const ObjectiveSense sense =
         random.below(2) == 0 ? ObjectiveSense::Minimize : ObjectiveSense::Maximize;
     add_goal(model, 0, sense, "goal");
