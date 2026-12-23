@@ -10,6 +10,7 @@
 #include "model/evaluation/evaluation.hpp"
 #include "model/model.hpp"
 #include "presolve/engine.hpp"
+#include "presolve/reduction.hpp"
 #include "relax/convexity.hpp"
 #include "solver/nlp/bound.hpp"
 #include "solver/nlp/presolved.hpp"
@@ -71,6 +72,7 @@ class Harness
     Evaluation evaluation{model, env.stream(), env.pool()};
     solver::nlp::Problem problem = adapted(model, evaluation, lookup);
     presolve::Engine engine{env.registry(), lookup, {}};
+    presolve::Reduction reduction;
     solver::nlp::Presolved presolved;
     ipm::Form form;
     std::vector<relax::Sides> sides;

@@ -19,6 +19,7 @@
 #include "model/model.hpp"
 #include "models.hpp"
 #include "presolve/engine.hpp"
+#include "presolve/reduction.hpp"
 #include "solver/bricks.hpp"
 #include "solver/nlp/lagrangian.hpp"
 #include "solver/nlp/point.hpp"
@@ -67,6 +68,7 @@ using biyos::ipm::Recorder;
 using biyos::ipm::Residuals;
 using biyos::ipm::Values;
 using biyos::presolve::Engine;
+using biyos::presolve::Reduction;
 using biyos::solver::Point;
 using biyos::solver::nlp::Expansion;
 using biyos::solver::nlp::Lagrangian;
@@ -240,7 +242,8 @@ class Harness : public testing::Test
     Evaluation evaluation{model, env.stream(), env.pool()};
     Problem problem = biyos::test::adapted(model, evaluation, lookup);
     Engine engine{env.registry(), lookup, {}};
-    Presolved presolved{problem, biyos::test::reduction_of(model), engine};
+    const Reduction reduction = biyos::test::reduction_of(model);
+    Presolved presolved{problem, reduction, engine};
     Form form = Form::build(presolved, lookup, timing);
 };
 

@@ -46,6 +46,8 @@ class Presolved final : public ipm::Problem
 
   private:
     ipm::Problem &problem_;
+    const presolve::Reduction &reduction_;
+    const presolve::Engine &engine_;
     std::vector<Index> kept_;
     Records variables_;
     Records rows_;
@@ -54,6 +56,8 @@ class Presolved final : public ipm::Problem
     std::vector<Real> values_;
     std::vector<Real> entries_;
     std::vector<Real> weights_;
+    std::vector<Real> slopes_;
+    std::vector<Real> removed_;
 };
 
 }

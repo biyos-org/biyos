@@ -4,6 +4,7 @@
 #include "ipm/form/problem.hpp"
 #include "linalg/sparse/columns.hpp"
 #include "linalg/sparse/pattern.hpp"
+#include "presolve/duals.hpp"
 #include "presolve/engine.hpp"
 #include "presolve/matrix.hpp"
 #include "presolve/reduction.hpp"
@@ -144,14 +145,16 @@ Mapped<linalg::Columns> jacobian_of(const linalg::Columns &full, std::span<const
 Presolved::Presolved(ipm::Problem &problem,
                      const presolve::Reduction &reduction,
                      const presolve::Engine &engine)
-    : problem_(problem), kept_(kept_of(reduction.matrix, problem.shape().rows)),
+    : problem_(problem), reduction_(reduction), engine_(engine),
+      kept_(kept_of(reduction.matrix, problem.shape().rows)),
       variables_(variables_of(reduction.matrix, problem.variable_bounds())),
       rows_(rows_of(reduction.matrix, kept_, problem.row_bounds())),
       multipliers_(forwarded(problem.multiplier_starts(), reduction, engine, kept_)),
       jacobian_(jacobian_of(problem.jacobian_pattern(), kept_)),
       values_(to_size(problem.shape().rows)),
       entries_(to_size(problem.jacobian_pattern().entries())),
-      weights_(to_size(problem.shape().rows))
+      weights_(to_size(problem.shape().rows)), slopes_(to_size(problem.shape().variables)),
+      removed_(to_size(problem.shape().rows))
 {
 }
 
@@ -233,7 +236,13 @@ bool Presolved::weighted() const
 
 bool Presolved::reweight(const ipm::Standing &standing, std::span<const Real> x)
 {
-    return problem_.reweight(standing, x);
+    std::ranges::copy(standing.slopes, slopes_.begin());
+    std::ranges::fill(removed_, 0.0);
+    const presolve::Box box{.lower = variables_.lower, .upper = variables_.upper};
+    engine_.undo(reduction_, box, {.rows = removed_, .bounds = slopes_});
+    ipm::Standing original = standing;
+    original.slopes = slopes_;
+    return problem_.reweight(original, x);
 }
 
 bool Presolved::linear() const

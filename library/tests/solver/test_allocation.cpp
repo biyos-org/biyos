@@ -133,7 +133,8 @@ TEST(AllocationTest, Recheck)
     biyos::Evaluation evaluation(model, env.stream(), env.pool());
     biyos::solver::nlp::Problem problem = adapted(model, evaluation, lookup);
     const biyos::presolve::Engine engine(env.registry(), lookup, {});
-    biyos::solver::nlp::Presolved presolved(problem, biyos::test::reduction_of(model), engine);
+    const biyos::presolve::Reduction reduction = biyos::test::reduction_of(model);
+    biyos::solver::nlp::Presolved presolved(problem, reduction, engine);
     biyos::ipm::Form form = biyos::ipm::Form::build(presolved, lookup, timing);
     const biyos::Deadline deadline(lookup, env.clock(), env.interrupt());
     const std::vector<Real> start(4, 0.0);

@@ -248,7 +248,11 @@ class Recorded final : public biyos::ipm::Problem
 class PresolvedTest : public testing::Test
 {
   protected:
-    void SetUp() override { biyos::solver::add_bricks(env_.registry(), env_.pool()); }
+    void SetUp() override
+    {
+        biyos::solver::add_bricks(env_.registry(), env_.pool());
+        engine_.emplace(env_.registry(), lookup_, kEmpty);
+    }
 
     Problem adapt(const Model &model)
     {
@@ -256,7 +260,7 @@ class PresolvedTest : public testing::Test
         return adapted(model, *evaluation_, lookup_);
     }
 
-    Engine engine() const { return Engine(env_.registry(), lookup_, kEmpty); }
+    const Engine &engine() const { return *engine_; }
 
     biyos::ipm::Iterate iterate(Form &form)
     {
@@ -277,6 +281,7 @@ class PresolvedTest : public testing::Test
     Env env_;
     Lookup lookup_{env_.options()};
     std::optional<Evaluation> evaluation_;
+    std::optional<Engine> engine_;
     TimingTree tree_;
     Timing timing_{env_.stream(), tree_};
 };
@@ -285,7 +290,8 @@ TEST_F(PresolvedTest, KeptRows)
 {
     const Model model = lines();
     Problem problem = adapt(model);
-    Presolved presolved(problem, removed(model), engine());
+    const Reduction reduction = removed(model);
+    Presolved presolved(problem, reduction, engine());
     EXPECT_EQ(presolved.shape().rows, 2);
     EXPECT_EQ(presolved.shape().variables, 3);
     Reals full(3);
@@ -308,7 +314,8 @@ TEST_F(PresolvedTest, DerivedBounds)
 {
     const Model model = lines();
     Problem problem = adapt(model);
-    Presolved presolved(problem, removed(tightened()), engine());
+    const Reduction reduction = removed(tightened());
+    Presolved presolved(problem, reduction, engine());
     const biyos::ipm::Bounds variables = presolved.variable_bounds();
     EXPECT_EQ(bits(variables.lower), bits(std::array{-1.0, 0.0, -3.0}));
     EXPECT_EQ(bits(variables.upper), bits(std::array{2.0, 4.0, kInfinity}));
@@ -323,7 +330,8 @@ TEST_F(PresolvedTest, HessianWeights)
 {
     const Model model = lines();
     Problem problem = adapt(model);
-    Presolved presolved(problem, removed(model), engine());
+    const Reduction reduction = removed(model);
+    Presolved presolved(problem, reduction, engine());
     const biyos::linalg::Pattern &pattern = presolved.hessian_pattern();
     Reals expected(static_cast<std::size_t>(pattern.entries()));
     problem.hessian(kPoint, 0.5, std::array{2.0, 0.0, -3.0}, expected);
@@ -356,7 +364,8 @@ TEST_F(PresolvedTest, Appended)
     model.add_complements(
         std::array{Complement{.function = 2, .lower = 0.0, .upper = kInfinity, .multiplier = 3}});
     Problem problem = adapt(model);
-    Presolved presolved(problem, removed(model), engine());
+    const Reduction reduction = removed(model);
+    Presolved presolved(problem, reduction, engine());
     EXPECT_EQ(presolved.shape().rows, 4);
     EXPECT_EQ(presolved.shape().variables, 5);
     EXPECT_EQ(presolved.jacobian_pattern().height(), 4);
@@ -378,7 +387,8 @@ TEST_F(PresolvedTest, Trial)
 {
     const Model model = overflowing();
     Problem problem = adapt(model);
-    Presolved presolved(problem, reduction_of(model), engine());
+    const Reduction reduction = reduction_of(model);
+    Presolved presolved(problem, reduction, engine());
     EXPECT_EQ(presolved.trial(std::array{2.0 * kEdge}, {}), kInfinity);
 }
 
@@ -396,7 +406,8 @@ TEST_F(PresolvedTest, Reweight)
     const Model model = lines();
     Problem problem = adapt(model);
     Recorded recorded(problem);
-    Presolved presolved(recorded, removed(model), engine());
+    const Reduction reduction = removed(model);
+    Presolved presolved(recorded, reduction, engine());
     const Reals x{1.0, 2.0, 3.0};
     EXPECT_TRUE(presolved.reweight(kStanding, x));
     expect_same(recorded.standing, kStanding);
@@ -408,13 +419,46 @@ TEST_F(PresolvedTest, Slopes)
     const Model model = lines();
     Problem problem = adapt(model);
     Recorded recorded(problem);
-    Presolved presolved(recorded, removed(pinned()), engine());
+    const Reduction reduction = removed(pinned());
+    Presolved presolved(recorded, reduction, engine());
     Form form = Form::build(presolved, lookup_, timing_);
     const std::array slopes{-3.0, 0.5};
     const std::array x{1.0, 2.0};
     EXPECT_TRUE(form.reweight({.slopes = slopes}, x));
     EXPECT_EQ(recorded.point, (Reals{1.0, 2.0, 0.5}));
     EXPECT_EQ(recorded.slopes, (Reals{-3.0, 0.5, 0.0}));
+}
+
+Model narrowed()
+{
+    Model model;
+    model.add_variables(std::array{continuous(0.0, kInfinity), continuous(-1.0, 1.0)});
+    model.add_functions(std::array{0.0, 0.0, 0.0},
+                        std::array<Offset, 4>{0, 1, 3, 4},
+                        {{.variable = 0, .coefficient = 2.0},
+                         {.variable = 0, .coefficient = 1.0},
+                         {.variable = 1, .coefficient = 1.0},
+                         {.variable = 1, .coefficient = 2.0}});
+    model.add_constraints(std::array{Constraint{.function = 0, .lower = 1.0, .upper = kInfinity},
+                                     Constraint{.function = 1, .lower = -3.0, .upper = 3.0},
+                                     Constraint{.function = 2, .lower = -kInfinity, .upper = 1.0}});
+    return model;
+}
+
+TEST_F(PresolvedTest, Undone)
+{
+    const Model model = narrowed();
+    Problem problem = adapt(model);
+    Recorded recorded(problem);
+    Engine full(env_.registry(), lookup_);
+    const Reduction reduction = full.reduce(model, timing_);
+    ASSERT_EQ(reduction.steps.size(), 2U);
+    Presolved presolved(recorded, reduction, full);
+    const Reals x{1.0, 0.0};
+    EXPECT_TRUE(presolved.reweight({.slopes = std::array{4.0, 0.5}}, x));
+    EXPECT_EQ(recorded.slopes, (Reals{0.0, 0.5}));
+    EXPECT_TRUE(presolved.reweight({.slopes = std::array{-4.0, -0.5}}, x));
+    EXPECT_EQ(recorded.slopes, (Reals{-4.0, 0.0}));
 }
 
 TEST_F(PresolvedTest, Linear)
@@ -432,7 +476,8 @@ TEST_F(PresolvedTest, FullPoints)
     Reals seen;
     const Model model = watched(seen);
     Problem problem = adapt(model);
-    Presolved presolved(problem, removed(model), engine());
+    const Reduction reduction = removed(model);
+    Presolved presolved(problem, reduction, engine());
     const Reals x{0.25, -0.75};
     Reals values(1);
     presolved.rows(x, values);
@@ -444,7 +489,8 @@ TEST_F(PresolvedTest, Scatter)
 {
     const Model model = lines();
     Problem problem = adapt(model);
-    Presolved presolved(problem, removed(model), engine());
+    const Reduction reduction = removed(model);
+    Presolved presolved(problem, reduction, engine());
     Reals rows(3, 9.0);
     presolved.scatter(std::array{4.0, -2.0}, rows);
     EXPECT_EQ(bits(rows), bits(std::array{4.0, 0.0, -2.0}));
@@ -455,7 +501,8 @@ TEST_F(PresolvedTest, Expansion)
 {
     const Model model = pinned();
     Problem problem = adapt(model);
-    Presolved presolved(problem, removed(model), engine());
+    const Reduction reduction = removed(model);
+    Presolved presolved(problem, reduction, engine());
     Form form = Form::build(presolved, lookup_, timing_);
     const biyos::ipm::Iterate solved = iterate(form);
     Reals x(to_size(form.counts().variables));
