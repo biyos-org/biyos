@@ -1,6 +1,7 @@
 #include "presolve/derive.hpp"
 
 #include "core/numbers.hpp"
+#include "core/numeric/finite.hpp"
 #include "core/numeric/limits.hpp"
 #include "core/numeric/tolerances.hpp"
 #include "presolve/matrix.hpp"
@@ -8,6 +9,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstddef>
 #include <optional>
 #include <span>
 
@@ -16,6 +18,8 @@ namespace biyos::presolve
 
 namespace
 {
+
+constexpr Real kRoundings = 2.0;
 
 Real value_of(const Column &column) noexcept
 {
@@ -32,6 +36,33 @@ bool beyond(Side side, Noisy derived, Noisy bound) noexcept
         return Tolerances::exceeds(bound, derived);
     }
     return false;
+}
+
+Side side_of(Side row_side, Real coefficient) noexcept
+{
+    return coefficient > 0.0 ? row_side : opposite(row_side);
+}
+
+std::optional<Candidate> candidate_of(const Relation &relation,
+                                      Side row_side,
+                                      const Tolerances &tolerances) noexcept
+{
+    const Real bound = bound_at(relation.bounds, row_side);
+    const Real coefficient = relation.coefficient;
+    const Real difference = bound - relation.constant.value;
+    const Real scale = std::abs(coefficient);
+    const Real rounding = relation.constant.noise + kRoundings * kEpsilon * std::abs(difference);
+    const Real allowance = tolerances.allowance(bound, relation.bounds.band);
+    const Reach reach = reach_of(allowance, relation.chained, rounding, scale);
+    const Real value = difference / coefficient;
+    if (!std::isfinite(value) || !std::isfinite(reach.full))
+    {
+        return std::nullopt;
+    }
+    return Candidate{.side = side_of(row_side, coefficient),
+                     .bound = bound,
+                     .rounding = rounding / scale,
+                     .derived = {.value = value, .reach = reach}};
 }
 
 }
@@ -144,6 +175,53 @@ bool admits(const Origins &origins,
     const Real lowered = value - origins.lower.reach;
     return tolerances.satisfies_lower(raised, user.lower, user.band) &&
            tolerances.satisfies_upper(lowered, user.upper, user.band);
+}
+
+std::optional<Candidates> candidates_of(const Relation &relation,
+                                        const Tolerances &tolerances) noexcept
+{
+    Candidates candidates;
+    for (std::size_t k = 0; k < kSides.size(); ++k)
+    {
+        if (!bounded(bound_at(relation.bounds, kSides[k])))
+        {
+            continue;
+        }
+        candidates[k] = candidate_of(relation, kSides[k], tolerances);
+        if (!candidates[k])
+        {
+            return std::nullopt;
+        }
+    }
+    return candidates;
+}
+
+Outcome tighten(Column &column,
+                const Candidate &candidate,
+                Index from,
+                const Tolerances &tolerances) noexcept
+{
+    const Side side = candidate.side;
+    const Derived &derived = candidate.derived;
+    const Noisy rounded{.value = derived.value, .noise = candidate.rounding};
+    if (!tighter(side, rounded, bound_at(column.bounds, side)))
+    {
+        return Outcome::Same;
+    }
+    const Noisy other = bound_of(column, opposite(side), tolerances);
+    origin_at(column.origins, side) = {.row = from, .reach = derived.reach.full};
+    if (const std::optional<Real> value = meet(derived, other))
+    {
+        column.bounds.lower = *value;
+        column.bounds.upper = *value;
+        return Outcome::Tightened;
+    }
+    if (conflicts(side, {.value = derived.value, .noise = derived.reach.full}, other))
+    {
+        return Outcome::Crossed;
+    }
+    bound_at(column.bounds, side) = derived.value;
+    return Outcome::Tightened;
 }
 
 }

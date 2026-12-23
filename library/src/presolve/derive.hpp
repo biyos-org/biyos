@@ -11,16 +11,19 @@
 namespace biyos::presolve
 {
 
-struct Reach
+struct Relation
 {
-    Real full;
-    Real own;
+    Noisy constant;
+    Real coefficient;
+    Real chained;
+    Bounds bounds;
 };
 
-struct Derived
+enum class Outcome
 {
-    Real value;
-    Reach reach;
+    Same,
+    Tightened,
+    Crossed,
 };
 
 struct Source
@@ -41,6 +44,12 @@ Band tightest_of(std::span<const Source> sources,
                  const Tolerances &tolerances) noexcept;
 std::optional<Real> meet(Derived derived, Noisy opposite) noexcept;
 bool conflicts(Side side, Noisy derived, Noisy opposite) noexcept;
+std::optional<Candidates> candidates_of(const Relation &relation,
+                                        const Tolerances &tolerances) noexcept;
+Outcome tighten(Column &column,
+                const Candidate &candidate,
+                Index from,
+                const Tolerances &tolerances) noexcept;
 bool admits(const Origins &origins,
             Real value,
             const Bounds &user,

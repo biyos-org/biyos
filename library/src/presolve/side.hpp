@@ -4,6 +4,7 @@
 #include "presolve/matrix.hpp"
 
 #include <array>
+#include <optional>
 
 namespace biyos::presolve
 {
@@ -15,6 +16,28 @@ enum class Side
 };
 
 inline constexpr std::array kSides{Side::Lower, Side::Upper};
+
+struct Reach
+{
+    Real full;
+    Real own;
+};
+
+struct Derived
+{
+    Real value;
+    Reach reach;
+};
+
+struct Candidate
+{
+    Side side;
+    Real bound;
+    Real rounding;
+    Derived derived;
+};
+
+using Candidates = std::array<std::optional<Candidate>, kSides.size()>;
 
 Side opposite(Side side) noexcept;
 Real &bound_at(Bounds &bounds, Side side) noexcept;
