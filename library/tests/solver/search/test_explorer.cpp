@@ -44,6 +44,7 @@ constexpr Node kNode{.id = 0,
                      .live = 0,
                      .state = biyos::tree::State::Open};
 constexpr biyos::tree::Bounds kBounds{.pruning = 2.5, .proven = 1.5};
+constexpr biyos::Real kWide = 1e12;
 
 struct Seen
 {
@@ -136,6 +137,17 @@ TEST(ExplorerTest, Incumbent)
     EXPECT_TRUE(biyos::holds(biyos::VariableKind::Integer, whole, rig.tolerances));
     const biyos::Real objective = rig.problem.objective(explorer.incumbent());
     EXPECT_TRUE(biyos::identical(objective, result.tree.incumbent->objective));
+}
+
+TEST(ExplorerTest, Settled)
+{
+    Rig rig(biyos::test::joined(kWide));
+    Explorer explorer = explorer_of(rig);
+    const biyos::tree::Result result = searched(rig, explorer);
+    ASSERT_TRUE(result.tree.incumbent);
+    const std::span<const biyos::Real> x = explorer.incumbent();
+    ASSERT_EQ(x.size(), 2U);
+    EXPECT_TRUE(rig.tolerances.satisfies_lower(x[0] + x[1], 1.0));
 }
 
 TEST(ExplorerTest, Interrupted)

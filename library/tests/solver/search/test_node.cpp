@@ -17,11 +17,15 @@
 
 #include <gtest/gtest.h>
 
+#include <algorithm>
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <numeric>
+#include <span>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 namespace
@@ -59,6 +63,7 @@ constexpr std::array kPresolve{true, false};
 constexpr Real kPush = 30.0;
 constexpr Real kFloor = 4.5;
 constexpr Real kCap = 3.0;
+constexpr Real kWide = 1e12;
 
 Mixed concave()
 {
@@ -111,6 +116,27 @@ Mixed flipped()
     mixed.squares = {-1.0, -1.0};
     mixed.sense = biyos::ObjectiveSense::Maximize;
     return mixed;
+}
+
+Mixed tied()
+{
+    return {
+        .columns = {biyos::test::continuous(0.0, kWide),
+                    biyos::test::continuous(-biyos::kInfinity, biyos::kInfinity)},
+        .linear = {-0.5, 1.0},
+        .squares = {},
+        .rows = {{.linear = {1.0, 1.0}, .squares = {}, .lower = 1.0, .upper = biyos::kInfinity}},
+        .sense = biyos::ObjectiveSense::Minimize};
+}
+
+Real sum(std::span<const Real> x)
+{
+    return std::accumulate(x.begin(), x.end(), 0.0);
+}
+
+bool settling(const TimingTree::Node &timed)
+{
+    return timed.name == "settle";
 }
 
 bool under(const TimingTree &tree, std::size_t at, std::string_view name)
@@ -294,9 +320,36 @@ TEST_F(NodeTest, Candidate)
     Rig rig(built(bowl()));
     const NodeResult solved = rig.solve(kFixed, kFixedTop);
     ASSERT_TRUE(solved.evaluation.candidate);
-    ASSERT_TRUE(solved.point);
     EXPECT_TRUE(solved.evaluation.candidate->converged);
-    EXPECT_EQ(solved.evaluation.candidate->objective, rig.problem.objective(*solved.point));
+    EXPECT_EQ(solved.evaluation.candidate->objective, rig.problem.objective(solved.settled));
+}
+
+TEST_F(NodeTest, Settled)
+{
+    Rig rig(built(tied()));
+    const biyos::tree::Box whole = rig.node.box();
+    const NodeResult solved = rig.solve(whole.lower(), whole.upper());
+    ASSERT_TRUE(solved.evaluation.candidate);
+    ASSERT_TRUE(solved.point);
+    ASSERT_EQ(solved.settled.size(), 2U);
+    EXPECT_FALSE(rig.tolerances.satisfies_lower(sum(*solved.point), 1.0));
+    EXPECT_TRUE(rig.tolerances.satisfies_lower(sum(solved.settled), 1.0));
+    const Real objective = rig.problem.objective(solved.settled);
+    EXPECT_EQ(solved.evaluation.candidate->objective, objective);
+    EXPECT_NE(rig.problem.objective(*solved.point), objective);
+}
+
+TEST_F(NodeTest, Beyond)
+{
+    biyos::Model model = biyos::test::joined(kWide);
+    model.set_variables(std::array<biyos::Index, 1>{0},
+                        std::array{biyos::test::integer(0.0, kWide)});
+    Rig rig(std::move(model));
+    const biyos::tree::Box whole = rig.node.box();
+    const NodeResult solved = rig.solve(whole.lower(), whole.upper());
+    ASSERT_TRUE(solved.point);
+    EXPECT_EQ((*solved.point)[0], kWide);
+    EXPECT_FALSE(solved.evaluation.candidate);
 }
 
 TEST_F(NodeTest, Unconverged)
@@ -325,6 +378,7 @@ TEST_F(NodeTest, Fractional)
     Rig rig(built(bowl()));
     const NodeResult solved = rig.solve(kLower, kUpper);
     EXPECT_FALSE(solved.evaluation.candidate);
+    EXPECT_TRUE(std::ranges::none_of(rig.tree.nodes(), settling));
 }
 
 TEST_F(NodeTest, Crossed)
@@ -357,6 +411,10 @@ TEST_F(NodeTest, Clamped)
             EXPECT_FALSE(biyos::precedes((*solved.point)[j], kLower[j]));
             EXPECT_FALSE(biyos::precedes(kUpper[j], (*solved.point)[j]));
         }
+        ASSERT_TRUE(solved.evaluation.candidate);
+        EXPECT_TRUE(std::ranges::equal(solved.settled, *solved.point));
+        const Real objective = rig.problem.objective(solved.settled);
+        EXPECT_EQ(solved.evaluation.candidate->objective, objective);
     }
 }
 
