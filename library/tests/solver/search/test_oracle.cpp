@@ -18,6 +18,7 @@
 #include <cstdint>
 #include <span>
 #include <utility>
+#include <vector>
 
 namespace
 {
@@ -30,7 +31,13 @@ using biyos::test::Recorder;
 using biyos::test::Rig;
 using biyos::test::Visit;
 
-constexpr std::uint64_t kModels = 12;
+struct Region
+{
+    std::vector<Real> lower;
+    std::vector<Real> upper;
+};
+
+constexpr std::uint64_t kModels = 24;
 constexpr std::uint64_t kNearInteger = 243;
 
 Mixed flipped(Mixed mixed)
@@ -51,10 +58,46 @@ Mixed varied(std::uint64_t seed)
 {
     biyos::test::Engine engine(seed);
     Mixed mixed = biyos::test::drawn(engine);
+    if (seed % 3 == 1)
+    {
+        biyos::test::add_equality(engine, mixed);
+    }
+    if (seed % 3 == 2)
+    {
+        biyos::test::add_free(engine, mixed);
+    }
     return seed % 2 == 0 ? mixed : flipped(std::move(mixed));
 }
 
-void expect_bounds(Rig &rig, Oracle &oracle, const Recorder &recorder)
+Region whole_of(const Mixed &mixed)
+{
+    Region whole;
+    for (const biyos::Variable &column : mixed.columns)
+    {
+        whole.lower.push_back(column.lower);
+        whole.upper.push_back(column.upper);
+    }
+    return whole;
+}
+
+Region region_of(const Visit &visit, const biyos::tree::Box &root, const Mixed &mixed)
+{
+    Region region = whole_of(mixed);
+    for (std::size_t j = 0; j < mixed.columns.size(); ++j)
+    {
+        if (!biyos::identical(visit.lower[j], root.lower()[j]))
+        {
+            region.lower[j] = visit.lower[j];
+        }
+        if (!biyos::identical(visit.upper[j], root.upper()[j]))
+        {
+            region.upper[j] = visit.upper[j];
+        }
+    }
+    return region;
+}
+
+void expect_bounds(Rig &rig, Oracle &oracle, const Mixed &mixed, const Recorder &recorder)
 {
     for (const Visit &visit : recorder.visits)
     {
@@ -63,7 +106,8 @@ void expect_bounds(Rig &rig, Oracle &oracle, const Recorder &recorder)
         {
             continue;
         }
-        const Real best = oracle.best(visit.lower, visit.upper);
+        const Region region = region_of(visit, rig.node.box(), mixed);
+        const Real best = oracle.best(region.lower, region.upper);
         if (evaluation.outcome == biyos::tree::Outcome::Infeasible)
         {
             EXPECT_FALSE(std::isfinite(best));
@@ -109,8 +153,8 @@ void expect_optimum(Rig &rig,
                     std::span<const Real> incumbent,
                     const biyos::tree::Result &result)
 {
-    const biyos::tree::Box root = rig.node.box();
-    const Real best = oracle.best(root.lower(), root.upper());
+    const Region whole = whole_of(mixed);
+    const Real best = oracle.best(whole.lower, whole.upper);
     if (!std::isfinite(best))
     {
         EXPECT_FALSE(result.tree.incumbent);
@@ -138,7 +182,7 @@ void explore(std::uint64_t seed)
     const biyos::tree::Result result = search.run(recorder, rig.deadline, rig.timing);
     Oracle oracle(mixed);
     expect_optimum(rig, oracle, mixed, explorer.incumbent(), result);
-    expect_bounds(rig, oracle, recorder);
+    expect_bounds(rig, oracle, mixed, recorder);
 }
 
 TEST(OracleTest, Enumerated)

@@ -53,6 +53,12 @@ std::vector<Real> drawn_values(Engine &engine, std::size_t size, Real low, Real 
     return values;
 }
 
+Real inside(Engine &engine, const Variable &column)
+{
+    const Real value = between(engine, column.lower, column.upper);
+    return column.kind == VariableKind::Continuous ? value : std::round(value);
+}
+
 bool optimal(TerminationStatus status) noexcept
 {
     return status == TerminationStatus::Optimal || status == TerminationStatus::LocallySolved;
@@ -173,6 +179,28 @@ Mixed drawn(Engine &engine)
                               .upper = between(engine, 0.0, kSpan)});
     }
     return mixed;
+}
+
+void add_equality(Engine &engine, Mixed &mixed)
+{
+    const std::vector<Real> linear = drawn_values(engine, mixed.columns.size(), -1.0, 1.0);
+    Real side = 0.0;
+    for (std::size_t j = 0; j < mixed.columns.size(); ++j)
+    {
+        side += linear[j] * inside(engine, mixed.columns[j]);
+    }
+    mixed.rows.push_back({.linear = linear, .squares = {}, .lower = side, .upper = side});
+}
+
+void add_free(Engine &engine, Mixed &mixed)
+{
+    mixed.columns.push_back(continuous(-kInfinity, kInfinity));
+    mixed.linear.push_back(between(engine, -kSpan, kSpan));
+    mixed.squares.push_back(between(engine, 0.1, kReach));
+    for (Mixed::Row &row : mixed.rows)
+    {
+        row.linear.push_back(between(engine, -1.0, 1.0));
+    }
 }
 
 }

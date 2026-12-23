@@ -57,5 +57,7 @@ class Oracle
 };
 
 Mixed drawn(Engine &engine);
+void add_equality(Engine &engine, Mixed &mixed);
+void add_free(Engine &engine, Mixed &mixed);
 
 }
