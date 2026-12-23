@@ -2,7 +2,9 @@
 #include "core/numbers.hpp"
 #include "mixed.hpp"
 #include "models.hpp"
+#include "relax/convexity.hpp"
 #include "rig.hpp"
+#include "solver/search/node.hpp"
 
 #include <gtest/gtest.h>
 
@@ -15,9 +17,14 @@ namespace
 
 using biyos::Index;
 using biyos::Real;
+using biyos::solver::search::Proofs;
+using biyos::solver::search::proofs_of;
 using biyos::test::allocated_bytes;
+using biyos::test::allocations;
+using biyos::test::bowl;
 using biyos::test::built;
 using biyos::test::Mixed;
+using biyos::test::PendingFailure;
 using biyos::test::Rig;
 
 constexpr Real kTop = 4.0;
@@ -52,6 +59,43 @@ std::size_t node_bytes(Index columns)
     return allocated_bytes() - before;
 }
 
+Proofs proofs(Rig &rig)
+{
+    return proofs_of(rig.model, rig.env.registry(), rig.lookup, rig.timing);
+}
+
+Proofs interrupted(Rig &rig, std::size_t successes)
+{
+    const PendingFailure failure(successes);
+    return proofs(rig);
+}
+
+void expect_unproved(const Proofs &found, std::size_t rows)
+{
+    EXPECT_FALSE(found.objective);
+    ASSERT_EQ(found.rows.size(), rows);
+    for (const biyos::relax::Sides &sides : found.rows)
+    {
+        EXPECT_FALSE(sides.lower);
+        EXPECT_FALSE(sides.upper);
+    }
+}
+
+}
+
+TEST(AllocationTest, Proofs)
+{
+    Rig rig(built(bowl()));
+    const std::size_t before = allocations();
+    const Proofs whole = proofs(rig);
+    const std::size_t count = allocations() - before;
+    ASSERT_TRUE(whole.objective);
+    ASSERT_GT(count, 0U);
+    for (std::size_t successes = 0; successes < count; ++successes)
+    {
+        SCOPED_TRACE(successes);
+        expect_unproved(interrupted(rig, successes), whole.rows.size());
+    }
 }
 
 TEST(AllocationTest, NodeBytes)
