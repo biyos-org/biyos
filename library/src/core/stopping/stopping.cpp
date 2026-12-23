@@ -446,7 +446,7 @@ Check gap_of(const Record &record, const Tolerances &tolerances) noexcept
     }
     const Real objective = *record.scales.objective;
     Check check = scaled(*record.gap, (std::max)(1.0, std::abs(objective)), tolerances.gap());
-    if (!std::isfinite(objective))
+    if (!std::isfinite(objective) || !std::isfinite(*record.gap))
     {
         check.verdict = Verdict::Failed;
     }
