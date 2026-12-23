@@ -20,6 +20,7 @@
 
 #include <gtest/gtest.h>
 
+#include <array>
 #include <cstddef>
 #include <functional>
 #include <optional>
@@ -51,6 +52,7 @@ using biyos::ipm::Problem;
 using biyos::ipm::reduce;
 using biyos::ipm::relaxed_lower;
 using biyos::ipm::relaxed_upper;
+using biyos::ipm::Standing;
 using biyos::ipm::Values;
 using biyos::linalg::Columns;
 using biyos::linalg::Pattern;
@@ -422,7 +424,29 @@ TEST_F(FormTest, Reweight)
     Form built = form(shaped);
     std::vector<Real> hessian(1);
     built.hessian(std::vector<Real>{0.5}, 1.0, std::vector<Real>{1.0}, hessian, timing);
-    EXPECT_FALSE(built.reweight(kStanding, std::vector<Real>{0.25}));
-    expect_same(shaped.standing, kStanding);
+    Standing standing = kStanding;
+    standing.slopes = standing.slopes.first(1);
+    EXPECT_FALSE(built.reweight(standing, std::vector<Real>{0.25}));
+    expect_same(shaped.standing, standing);
     EXPECT_EQ(shaped.seen, (std::vector<Real>{0.25}));
+}
+
+TEST_F(FormTest, Slopes)
+{
+    Shaped shaped;
+    shaped.size = {.variables = 3, .rows = 1};
+    shaped.lower = {0.0, 2.0, 0.0};
+    shaped.upper = {1.0, 2.0, 1.0};
+    shaped.own = std::vector<Band>(3);
+    shaped.columns = Columns(1, {0, 0, 0, 0}, {});
+    shaped.triangle = Pattern(3, {0, 1, 2, 3}, {0, 1, 2});
+    shaped.steepness = 7.0;
+    Form built = form(shaped);
+    const std::vector<Real> x{0.25, 0.75};
+    Values values = built.values();
+    built.evaluate(x, values, timing);
+    const std::array slopes{-3.0, 0.5};
+    built.reweight({.slopes = slopes}, x);
+    EXPECT_EQ(shaped.seen, (std::vector<Real>{0.25, 2.0, 0.75}));
+    EXPECT_EQ(shaped.slopes, (std::vector<Real>{-3.0, 0.0, 0.5}));
 }

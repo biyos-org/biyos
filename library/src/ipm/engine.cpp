@@ -475,8 +475,10 @@ Standing Engine::standing()
     const Timer timer(timing_.stream, timing_.tree, "ipm", "standing");
     blocks_.select(iterate_.x, iterate_.s, u_);
     blocks_.gaps(u_, iterate_.w, 0.0, residuals_.gaps);
+    slopes(form_, values_, iterate_, residuals_.dual.x);
     return {.mu = progress_.mu,
             .product = linalg::infinity_norm(residuals_.gaps),
+            .slopes = residuals_.dual.x,
             .refused = refused_,
             .restored = restored_};
 }

@@ -27,7 +27,10 @@ class Shaped final : public ipm::Problem
     const linalg::Columns &jacobian_pattern() const override { return columns; }
     const linalg::Pattern &hessian_pattern() const override { return triangle; }
     Real objective(std::span<const Real>) override { return 0.0; }
-    void gradient(std::span<const Real>, std::span<Real>) override {}
+    void gradient(std::span<const Real>, std::span<Real> g) override
+    {
+        std::ranges::fill(g, steepness);
+    }
     void rows(std::span<const Real>, std::span<Real>) override {}
     Real trial(std::span<const Real>, std::span<Real> values) override
     {
@@ -41,7 +44,9 @@ class Shaped final : public ipm::Problem
     }
     bool reweight(const ipm::Standing &facts, std::span<const Real> x) override
     {
+        slopes.assign(facts.slopes.begin(), facts.slopes.end());
         standing = facts;
+        standing.slopes = slopes;
         seen.assign(x.begin(), x.end());
         return reweighted;
     }
@@ -59,7 +64,9 @@ class Shaped final : public ipm::Problem
     linalg::Columns columns{1, {0, 1}, {0}};
     linalg::Pattern triangle{1, {0, 1}, {0}};
     std::vector<Real> seen;
+    std::vector<Real> slopes;
     ipm::Standing standing;
+    Real steepness = 0.0;
     Real trial_row = 0.0;
     Real trial_value = 0.0;
     bool reweighted = false;
