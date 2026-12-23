@@ -160,4 +160,11 @@ const stopping::Report &Recheck::verify(const Point &point, stopping::Policy &po
     return policy.decide(record, timing);
 }
 
+void cut(Point &point, mpcc::Prefix prefix)
+{
+    point.x.resize(to_size(prefix.variables));
+    point.bounds.resize(to_size(prefix.variables));
+    point.rows.resize(to_size(prefix.rows));
+}
+
 }

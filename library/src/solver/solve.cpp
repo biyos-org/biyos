@@ -183,6 +183,7 @@ Result solve(Session &session, std::span<const Real> start)
     Point point = referee.recover(outcome.iterate);
     const Report verified = referee.verify(point);
     const Real objective = settle(problem, point, timing);
+    nlp::cut(point, lifted.prefix);
     return result_of(std::move(point), problem, objective, verified, outcome.report);
 }
 

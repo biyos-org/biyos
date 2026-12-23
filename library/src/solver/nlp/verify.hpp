@@ -4,6 +4,7 @@
 #include "core/stopping/stopping.hpp"
 #include "core/timing/timer.hpp"
 #include "ipm/form/problem.hpp"
+#include "solver/mpcc/lift.hpp"
 #include "solver/mpcc/measure.hpp"
 #include "solver/nlp/lagrangian.hpp"
 #include "solver/result.hpp"
@@ -33,5 +34,7 @@ class Recheck
     std::vector<Real> gaps_;
     std::vector<Real> residual_;
 };
+
+void cut(Point &point, mpcc::Prefix prefix);
 
 }

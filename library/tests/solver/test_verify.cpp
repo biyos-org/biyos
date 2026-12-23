@@ -487,6 +487,16 @@ TEST_F(VerifyTest, Apart)
     EXPECT_EQ(report.claim, Claim::None);
 }
 
+TEST_F(VerifyTest, Cut)
+{
+    Point point = penalised();
+    const Point lifted = point;
+    biyos::solver::nlp::cut(point, {.variables = 2, .rows = 0});
+    EXPECT_EQ(point.x, (std::vector<Real>{lifted.x[0], lifted.x[1]}));
+    EXPECT_EQ(point.bounds, (std::vector<Real>{0.0, 0.0}));
+    EXPECT_TRUE(point.rows.empty());
+}
+
 class SlackTest : public Harness
 {
   protected:
