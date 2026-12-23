@@ -232,6 +232,7 @@ TEST_F(AuditTest, Referee)
         form,
         {.presolved = presolved, .reduction = reduction, .engine = engine},
         problem,
+        biyos::test::measured(model, *evaluation, lookup),
         lookup,
         biyos::stopping::Policy(env.registry(), lookup, Stopping::Kkt),
         timing);

@@ -331,4 +331,24 @@ Model underflowing()
     return model;
 }
 
+Model paired(const Pairing &pairing)
+{
+    Model model;
+    model.add_variables(
+        std::array{continuous(-kInfinity, kInfinity), continuous(-kInfinity, kInfinity)});
+    model.add_functions(std::array{0.0, 0.0, pairing.centre * pairing.centre},
+                        std::array<Offset, 4>{0, 1, 2, 4},
+                        {{.variable = 0, .coefficient = 1.0},
+                         {.variable = 1, .coefficient = 1.0},
+                         {.variable = 0, .coefficient = -2.0 * pairing.centre},
+                         {.variable = 1, .coefficient = pairing.slope}});
+    model.add_quadratic_terms(std::array<Index, 1>{2},
+                              std::array<Offset, 2>{0, 1},
+                              {{.row = 0, .column = 0, .coefficient = 1.0}});
+    model.add_complements(std::array{
+        Complement{.function = 0, .lower = pairing.lower, .upper = kInfinity, .multiplier = 1}});
+    add_objective(model, 2, ObjectiveSense::Minimize);
+    return model;
+}
+
 }

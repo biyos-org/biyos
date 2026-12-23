@@ -174,6 +174,7 @@ Result solve(Session &session, std::span<const Real> start)
     nlp::Referee referee(form,
                          {.presolved = presolved, .reduction = reduction, .engine = engine},
                          problem,
+                         mpcc::Measure(session.model(), session.evaluation(), lookup, lifted),
                          lookup,
                          stopping::Policy(env.registry(), lookup, preset),
                          timing);

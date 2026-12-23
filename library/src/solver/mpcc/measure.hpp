@@ -1,0 +1,48 @@
+#pragma once
+
+#include "core/numbers.hpp"
+#include "core/numeric/tolerances.hpp"
+#include "core/options/lookup.hpp"
+#include "core/stopping/stopping.hpp"
+#include "model/evaluation/evaluation.hpp"
+#include "model/model.hpp"
+#include "solver/mpcc/lift.hpp"
+
+#include <span>
+#include <vector>
+
+namespace biyos::solver::mpcc
+{
+
+struct Banded
+{
+    Complement record;
+    Band own;
+};
+
+class Measure
+{
+  public:
+    Measure(const Model &model, Evaluation &evaluation, const Lookup &lookup, const Lift &lift);
+
+    void take(std::span<const Real> x, std::span<const Real> rows);
+
+    Prefix prefix() const noexcept;
+    std::span<const stopping::Entry> entries() const noexcept;
+    std::span<const stopping::Entry> sides() const noexcept;
+    std::span<const Real> multipliers() const noexcept;
+
+  private:
+    Evaluation &evaluation_;
+    Lookup lookup_;
+    Tolerances tolerances_;
+    Prefix prefix_;
+    std::vector<Banded> records_;
+    std::vector<Link> links_;
+    std::vector<Real> values_;
+    std::vector<stopping::Entry> entries_;
+    std::vector<stopping::Entry> sides_;
+    std::vector<Real> multipliers_;
+};
+
+}

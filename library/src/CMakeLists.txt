@@ -380,6 +380,7 @@ add_library(biyos_internal ${internal_kind}
     relax/envelopes/square.cpp
     solver/bricks.cpp
     solver/mpcc/lift.cpp
+    solver/mpcc/measure.cpp
     solver/nlp/audit.cpp
     solver/nlp/lagrangian.cpp
     solver/nlp/point.cpp

@@ -18,6 +18,8 @@
 #include "models.hpp"
 #include "presolve/engine.hpp"
 #include "solver/bricks.hpp"
+#include "solver/mpcc/lift.hpp"
+#include "solver/mpcc/measure.hpp"
 #include "solver/nlp/point.hpp"
 #include "solver/nlp/presolved.hpp"
 #include "solver/nlp/problem.hpp"
@@ -27,6 +29,7 @@
 
 #include <gtest/gtest.h>
 
+#include <array>
 #include <cstddef>
 #include <optional>
 #include <utility>
@@ -97,6 +100,7 @@ std::size_t refereed_allocations(int limit)
     biyos::solver::nlp::Referee referee(form,
                                         postsolve,
                                         problem,
+                                        biyos::test::measured(model, evaluation, lookup),
                                         lookup,
                                         std::move(policy),
                                         timing);
@@ -141,11 +145,47 @@ TEST(AllocationTest, Recheck)
                                                           timing,
                                                           nullptr);
     biyos::solver::nlp::Expansion expansion(form, presolved);
-    biyos::solver::nlp::Recheck recheck(problem);
+    biyos::solver::nlp::Recheck recheck(problem, biyos::test::measured(model, evaluation, lookup));
     biyos::stopping::Policy policy(env.registry(), lookup, Stopping::Kkt);
     recheck.verify(expansion.point_of(outcome.iterate), policy, timing);
     const std::size_t first = allocations();
     recheck.verify(expansion.point_of(outcome.iterate), policy, timing);
+    EXPECT_EQ(allocations(), first);
+}
+
+TEST(AllocationTest, Measure)
+{
+    Env env;
+    biyos::solver::add_bricks(env.registry(), env.pool());
+    const Lookup lookup(env.options());
+    TimingTree tree;
+    const Timing timing{env.stream(), tree};
+    const biyos::Model model = biyos::test::paired({});
+    biyos::Evaluation evaluation(model, env.stream(), env.pool());
+    biyos::solver::nlp::Problem problem = adapted(model, evaluation, lookup);
+    biyos::solver::nlp::Recheck recheck(problem, biyos::test::measured(model, evaluation, lookup));
+    biyos::stopping::Policy policy(env.registry(), lookup, Stopping::Kkt);
+    const biyos::solver::Point point{.x = {2.0, 0.0, 2.0, 0.0},
+                                     .rows = {0.0, 1.0},
+                                     .bounds = {0.0, 0.0, 0.0, 0.0}};
+    recheck.verify(point, policy, timing);
+    const std::size_t first = allocations();
+    recheck.verify(point, policy, timing);
+    EXPECT_EQ(allocations(), first);
+}
+
+TEST(AllocationTest, Plain)
+{
+    Env env;
+    const Lookup lookup(env.options());
+    biyos::Model model = biyos::test::paired({});
+    model.delete_complements(std::array<Index, 1>{0});
+    biyos::Evaluation evaluation(model, env.stream(), env.pool());
+    const std::vector<Real> start = biyos::solver::nlp::starts_of(model, biyos::Family::Variable);
+    const biyos::solver::mpcc::Lift lift =
+        biyos::solver::mpcc::lift(model, evaluation, lookup, start);
+    const std::size_t first = allocations();
+    const biyos::solver::mpcc::Measure measure(model, evaluation, lookup, lift);
     EXPECT_EQ(allocations(), first);
 }
 
