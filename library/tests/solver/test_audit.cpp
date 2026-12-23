@@ -318,7 +318,7 @@ TEST_F(AuditTest, Policies)
     Court court = convene(problem, reduction_of(model), relaxed);
     Iterate iterate(court.form.counts(), Blocks(court.form).size());
     iterate.x = kWideColumn;
-    EXPECT_FALSE(court.referee.accepts(iterate));
+    EXPECT_FALSE(court.referee.judge(iterate).accepted);
     EXPECT_NE(court.referee.verify(court.referee.recover(iterate)).claim, biyos::Claim::None);
 }
 

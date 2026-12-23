@@ -89,15 +89,15 @@ Referee::Referee(const ipm::Form &form,
 {
 }
 
-bool Referee::accepts(const ipm::Iterate &iterate)
+ipm::Ruling Referee::judge(const ipm::Iterate &iterate)
 {
     const stopping::Report &report = verify(recover(iterate), policies_.accept);
     if (report.claim != Claim::None)
     {
-        return true;
+        return {.accepted = true};
     }
     note_refusal(timing_.stream, report);
-    return false;
+    return {.accepted = false};
 }
 
 const Point &Referee::recover(const ipm::Iterate &iterate)

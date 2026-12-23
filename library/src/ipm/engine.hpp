@@ -58,6 +58,11 @@ struct Roles
 
 Roles roles_of(const Registry &registry, const Lookup &lookup, const Form &form, Timing timing);
 
+struct Ruling
+{
+    bool accepted = false;
+};
+
 class Exit
 {
   public:
@@ -66,7 +71,7 @@ class Exit
     Exit &operator=(const Exit &) = delete;
     virtual ~Exit() = default;
 
-    virtual bool accepts(const Iterate &iterate) = 0;
+    virtual Ruling judge(const Iterate &iterate) = 0;
 };
 
 struct Resumed

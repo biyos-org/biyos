@@ -55,7 +55,7 @@ class Referee final : public ipm::Exit
             Policies &policies,
             Timing timing);
 
-    bool accepts(const ipm::Iterate &iterate) override;
+    ipm::Ruling judge(const ipm::Iterate &iterate) override;
     const Point &recover(const ipm::Iterate &iterate);
     const stopping::Report &verify(const Point &point);
     Real settle(Point &point, const stopping::Report &verified);

@@ -209,7 +209,7 @@ bool Engine::decided()
 
 bool Engine::exited()
 {
-    exited_ = exit_ != nullptr && exit_->accepts(iterate_);
+    exited_ = exit_ != nullptr && exit_->judge(iterate_).accepted;
     return exited_;
 }
 
@@ -220,7 +220,7 @@ bool Engine::refuses()
     {
         return false;
     }
-    return !referee_->accepts(iterate_);
+    return !referee_->judge(iterate_).accepted;
 }
 
 bool Engine::concluded()

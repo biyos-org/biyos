@@ -57,6 +57,7 @@ using biyos::ipm::Outcome;
 using biyos::ipm::Pair;
 using biyos::ipm::Pairing;
 using biyos::ipm::Problem;
+using biyos::ipm::Ruling;
 using biyos::test::Bound;
 using biyos::test::Function;
 using biyos::test::Quadratic;
@@ -86,7 +87,10 @@ Real gap_at(const Iterate &iterate)
 class Closed final : public Exit
 {
   public:
-    bool accepts(const Iterate &iterate) override { return gap_at(iterate) <= kClosed; }
+    Ruling judge(const Iterate &iterate) override
+    {
+        return {.accepted = gap_at(iterate) <= kClosed};
+    }
 };
 
 Function pulled(Real weight)

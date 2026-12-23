@@ -12,7 +12,7 @@ class Counting final : public ipm::Exit
   public:
     explicit Counting(Index after) : after_(after) {}
 
-    bool accepts(const ipm::Iterate &) override { return ++runs == after_; }
+    ipm::Ruling judge(const ipm::Iterate &) override { return {.accepted = ++runs == after_}; }
 
     Index runs = 0;
 
