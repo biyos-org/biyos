@@ -145,6 +145,18 @@ std::size_t allocated(const Model &model)
     return allocations() - start;
 }
 
+std::size_t refreshed(Model model)
+{
+    Env env;
+    Evaluation evaluation(model, env.stream(), env.pool());
+    const std::array<Offset, 2> terms{0, 1};
+    const std::array changed{0.0, 2.5};
+    const std::size_t start = allocations();
+    model.set_linear_coefficients(terms, changed);
+    evaluation.refresh();
+    return allocations() - start;
+}
+
 }
 
 TEST(AllocationTest, Evaluation)
@@ -155,6 +167,11 @@ TEST(AllocationTest, Evaluation)
 TEST(AllocationTest, Listed)
 {
     EXPECT_EQ(allocated(listed()), 0U);
+}
+
+TEST(AllocationTest, Refresh)
+{
+    EXPECT_EQ(refreshed(evaluated()), 0U);
 }
 
 TEST(AllocationTest, Jacobian)

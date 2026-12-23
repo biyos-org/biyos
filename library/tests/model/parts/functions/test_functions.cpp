@@ -142,6 +142,20 @@ std::string term_refusal(Model &model, const Linear &linear)
     return refusal([&] { add_terms(model, linear); });
 }
 
+void set_coefficients(Model &model,
+                      const std::vector<Offset> &terms,
+                      const std::vector<Real> &values)
+{
+    model.set_linear_coefficients(terms, values);
+}
+
+std::string coefficient_failure(Model &model,
+                                const std::vector<Offset> &terms,
+                                const std::vector<Real> &values)
+{
+    return failure([&] { set_coefficients(model, terms, values); }, ErrorKind::Internal);
+}
+
 Columns read_variables(const Model &model, Index start, Index stop)
 {
     Columns read{.starts = variable_starts(model, start, stop), .functions = {}, .values = {}};
@@ -527,6 +541,39 @@ TEST(FunctionTest, LinearCopy)
     add_terms(copy, terms_of(1, {{2, 1.0}}));
     EXPECT_EQ(difference(model, copy), "function 1: term 1: coefficient 1.5 against 2.5");
     expect_exact(model.linear_terms(1, 2), {{0, -0.0}, {2, 1.5}});
+}
+
+TEST(FunctionTest, LinearSet)
+{
+    Model model = with_terms();
+    set_coefficients(model, {2, 0}, {0.1, -0.5});
+    expect_exact(model.linear_terms(0, 3), {{1, -0.5}, {3, 2.0}, {2, 0.1}});
+    set_coefficients(model, {0, 2}, {1.0, 3.0});
+    set_coefficients(model, {}, {});
+    EXPECT_EQ(difference(model, with_terms()), "");
+}
+
+TEST(FunctionTest, LinearNull)
+{
+    Model model = with_terms();
+    set_coefficients(model, {0, 2}, {0.0, -0.0});
+    expect_exact(model.linear_terms(0, 1), {{1, 0.0}, {3, 2.0}});
+    expect_exact(model.linear_terms(1, 2), {});
+    expect_exact(model.linear_terms(2, 3), {{2, -0.0}});
+}
+
+TEST(FunctionTest, LinearUnknown)
+{
+    Model model = with_terms();
+    const std::string bad = "internal error: model: ";
+    EXPECT_EQ(coefficient_failure(model, {0, 3}, {5.0, 6.0}), bad + "linear term 3 is unknown");
+    EXPECT_EQ(coefficient_failure(model, {0, -1}, {5.0, 6.0}), bad + "linear term -1 is unknown");
+    EXPECT_EQ(coefficient_failure(model, {0, 1}, {5.0}),
+              bad + "terms and coefficients differ in number");
+    const std::string coefficient = bad + "linear term 1 coefficient ";
+    EXPECT_EQ(coefficient_failure(model, {0, 1}, {5.0, kNan}), coefficient + "is NaN");
+    EXPECT_EQ(coefficient_failure(model, {0, 1}, {5.0, kInfinity}), coefficient + "is infinity");
+    EXPECT_EQ(difference(model, with_terms()), "");
 }
 
 TEST(FunctionTest, VariableTerms)

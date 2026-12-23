@@ -38,10 +38,10 @@ namespace biyos
 using evaluation::Entries;
 using evaluation::entries_of;
 using evaluation::evaluate;
+using evaluation::fill_linear;
 using evaluation::has;
 using evaluation::inputs_of;
 using evaluation::layout_of;
-using evaluation::linear_of;
 using evaluation::Part;
 using evaluation::Program;
 using evaluation::require;
@@ -90,7 +90,8 @@ Program program_of(const Model &model, Stream stream)
     Derived derived = derived_of(model, stream);
     Tape tape(model.graph(), roots);
     evaluation::Layout layout = layout_of(model, rooted, tape.pattern(), derived.pairs);
-    std::vector<Real> linear = linear_of(model, layout);
+    std::vector<Real> linear(layout.pattern.variables.size());
+    fill_linear(model, layout, linear);
     Entries entries = entries_of(model, derived.pairs);
     Hessian hessian(model.graph(), roots, entries.items, {.stream = stream, .tree = tree});
     hessian.widen(model.n_variables());
@@ -127,6 +128,11 @@ const Pattern &Evaluation::jacobian_pattern() const noexcept
 const Lower &Evaluation::hessian_pattern() const noexcept
 {
     return program_.hessian.pattern();
+}
+
+void Evaluation::refresh()
+{
+    fill_linear(model_, program_.layout, program_.linear);
 }
 
 void Evaluation::values(const Lookup &lookup,
