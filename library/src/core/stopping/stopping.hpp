@@ -206,6 +206,7 @@ Report merged(Report recheck, const Report &engine);
 std::span<const Fill> fills_of(Stopping preset) noexcept;
 std::span<const Slot> slots_of(Stopping preset) noexcept;
 std::span<const Slot> restoration_slots_of(Stopping preset) noexcept;
+std::span<const Slot> final_slots_of(Stopping preset) noexcept;
 
 class Policy
 {

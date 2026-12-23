@@ -65,10 +65,31 @@ constexpr auto with_restoration(std::array<Slot, kKktSlots.size()> slots) noexce
 
 constexpr std::array kRestorationSlots = with_restoration(kKktSlots);
 
+template <std::size_t N>
+constexpr std::array<Slot, N + 1> with_strong(const std::array<Slot, N> &slots,
+                                              std::string_view brick) noexcept
+{
+    std::array<Slot, N + 1> joined{};
+    std::size_t at = 0;
+    for (const Slot &slot : slots)
+    {
+        joined[at++] = slot;
+        if (slot.name == kComplementarity)
+        {
+            joined[at++] = Slot{.name = kStrong, .brick = brick};
+        }
+    }
+    return joined;
+}
+
+constexpr std::array kKktFinal = with_strong(kKktSlots, kStrong);
+constexpr std::array kGapFinal = with_strong(kGapSlots, "gap_strong");
+
 struct Tables
 {
     std::span<const Slot> outer;
     std::span<const Slot> restoration;
+    std::span<const Slot> final;
 };
 
 Tables tables_of(Stopping preset) noexcept
@@ -77,11 +98,11 @@ Tables tables_of(Stopping preset) noexcept
     {
     case Stopping::Auto:
     case Stopping::Kkt:
-        return {.outer = kKktSlots, .restoration = kRestorationSlots};
+        return {.outer = kKktSlots, .restoration = kRestorationSlots, .final = kKktFinal};
     case Stopping::Gap:
-        return {.outer = kGapSlots, .restoration = kGapSlots};
+        return {.outer = kGapSlots, .restoration = kGapSlots, .final = kGapFinal};
     }
-    return {.outer = kKktSlots, .restoration = kRestorationSlots};
+    return {.outer = kKktSlots, .restoration = kRestorationSlots, .final = kKktFinal};
 }
 
 const std::array kGapFills{
@@ -594,6 +615,11 @@ std::span<const Slot> slots_of(Stopping preset) noexcept
 std::span<const Slot> restoration_slots_of(Stopping preset) noexcept
 {
     return tables_of(preset).restoration;
+}
+
+std::span<const Slot> final_slots_of(Stopping preset) noexcept
+{
+    return tables_of(preset).final;
 }
 
 Policy::Policy(const Registry &registry, const Lookup &lookup, Stopping preset)
