@@ -80,6 +80,17 @@ Quadratic boxed()
     return {{.linear = {-2.0, 1.0}, .quadratic = kIdentity}, variables, {}};
 }
 
+Quadratic thin()
+{
+    const std::vector<Bound> variables{{.lower = -1e-9, .upper = 0.0},
+                                       {.lower = -5.0, .upper = 5.0}};
+    const std::vector<Row> rows{{.function = {.linear = {-1.0, 1.0}, .quadratic = {}},
+                                 .bound = {.lower = -kInfinity, .upper = 0.0}},
+                                {.function = {.linear = {1.0, 1.0}, .quadratic = {}},
+                                 .bound = {.lower = -1.0, .upper = 1.0}}};
+    return {{.linear = {1.0, 1.0}, .quadratic = {}}, variables, rows};
+}
+
 Quadratic inequality()
 {
     const std::vector<Row> rows{{.function = {.linear = {1.0, 1.0}, .quadratic = {}},

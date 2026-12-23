@@ -26,6 +26,7 @@ struct Side
 {
     std::span<const Index> finite;
     std::span<const Real> bound;
+    std::span<const Real> opposite;
     Index shift;
     Real sign;
 };
@@ -35,10 +36,10 @@ std::array<Side, 4> sides_of(const Form &form) noexcept
     const Relaxed &relaxed = form.relaxed();
     const Finite &finite = form.finite();
     const Index n = form.counts().variables;
-    return {{{finite.x.lower, relaxed.x.lower, 0, 1.0},
-             {finite.x.upper, relaxed.x.upper, 0, -1.0},
-             {finite.s.lower, relaxed.s.lower, n, 1.0},
-             {finite.s.upper, relaxed.s.upper, n, -1.0}}};
+    return {{{finite.x.lower, relaxed.x.lower, relaxed.x.upper, 0, 1.0},
+             {finite.x.upper, relaxed.x.upper, relaxed.x.lower, 0, -1.0},
+             {finite.s.lower, relaxed.s.lower, relaxed.s.upper, n, 1.0},
+             {finite.s.upper, relaxed.s.upper, relaxed.s.lower, n, -1.0}}};
 }
 
 Selection selection_of(const Form &form)
@@ -129,7 +130,24 @@ Index Orthant::widen(std::span<const Real> u, Real floor) noexcept
     return moved;
 }
 
-std::vector<Index> Orthant::take(std::span<const Real> z, std::span<Real> w) const
+std::vector<Real> Orthant::least(const Form &form, Real mu) const
+{
+    std::vector<Real> least;
+    least.reserve(to_size(size()));
+    for (const Side &side : sides_of(form))
+    {
+        for (const Index k : side.finite)
+        {
+            const Real width = side.sign * (side.opposite[to_size(k)] - side.bound[to_size(k)]);
+            least.push_back(mu / width);
+        }
+    }
+    return least;
+}
+
+std::vector<Index> Orthant::take(std::span<const Real> z,
+                                 std::span<const Real> least,
+                                 std::span<Real> w) const
 {
     const Selection &chosen = selection();
     std::vector<Index> taken;
@@ -139,7 +157,7 @@ std::vector<Index> Orthant::take(std::span<const Real> z, std::span<Real> w) con
         const Real value = chosen.signs[at] * z[to_size(chosen.columns[at])];
         if (positive(value))
         {
-            w[at] = value;
+            w[at] = value + least[at];
             taken.push_back(k);
         }
     }

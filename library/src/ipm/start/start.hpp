@@ -30,6 +30,7 @@ class Start : public Brick
     std::vector<Index> complete(const Form &form,
                                 const Blocks &blocks,
                                 const Values &values,
+                                Real mu,
                                 Iterate &iterate,
                                 Timing timing);
 

@@ -17,6 +17,7 @@ Quadratic duplicated();
 Quadratic unused();
 Quadratic loose();
 Quadratic boxed();
+Quadratic thin();
 Quadratic inequality();
 Quadratic linear(const std::vector<Real> &quadratic = {});
 Quadratic concave();

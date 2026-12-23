@@ -34,6 +34,11 @@ Real pushed(Real value, Real lower, Real upper) noexcept
     return (std::max)(low, (std::min)(value, high));
 }
 
+Real raised(Real least) noexcept
+{
+    return (std::max)(1.0, least);
+}
+
 void push_into(const Box &box, std::span<Real> values) noexcept
 {
     for (std::size_t i = 0; i < values.size(); ++i)
@@ -59,6 +64,7 @@ void Start::point(const Form &form, std::span<const Real> start, Iterate &iterat
 std::vector<Index> Start::complete(const Form &form,
                                    const Blocks &blocks,
                                    const Values &values,
+                                   Real mu,
                                    Iterate &iterate,
                                    Timing timing)
 {
@@ -66,11 +72,12 @@ std::vector<Index> Start::complete(const Form &form,
     reduce(form.layout().rows, values.rows, iterate.s);
     push_into(form.relaxed().s, iterate.s);
     std::ranges::copy(form.original().multipliers.rows, iterate.lambda.begin());
-    std::ranges::fill(iterate.w, 1.0);
+    const std::vector<Real> least = blocks.least(form, mu);
+    std::ranges::transform(least, iterate.w.begin(), raised);
     do_complete(form, values, iterate, timing);
     std::vector<Real> bounds(iterate.x.size());
     reduce(form.layout().variables, form.original().multipliers.variables, bounds);
-    return blocks.take(bounds, iterate.w);
+    return blocks.take(bounds, least, iterate.w);
 }
 
 void Start::do_prepare(const Form &, const Blocks &, Kkt &, const Correction &) {}

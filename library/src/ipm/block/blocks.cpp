@@ -185,9 +185,18 @@ Index Blocks::widen(std::span<const Real> u, Real floor) noexcept
     return orthant_->widen(slice(u, 0), floor);
 }
 
-std::vector<Index> Blocks::take(std::span<const Real> z, std::span<Real> w) const
+std::vector<Real> Blocks::least(const Form &form, Real mu) const
 {
-    return orthant_->take(z, slice(w, 0));
+    std::vector<Real> least = orthant_->least(form, mu);
+    least.resize(to_size(size()), 0.0);
+    return least;
+}
+
+std::vector<Index> Blocks::take(std::span<const Real> z,
+                                std::span<const Real> least,
+                                std::span<Real> w) const
+{
+    return orthant_->take(z, slice(least, 0), slice(w, 0));
 }
 
 }

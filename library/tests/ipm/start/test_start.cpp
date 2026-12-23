@@ -61,6 +61,7 @@ using Reals = std::vector<Real>;
 using Indices = std::vector<Index>;
 
 constexpr Real kAccuracy = 1e-12;
+constexpr Real kMu = 0.1;
 
 constexpr Bound kFree{.lower = -kInfinity, .upper = kInfinity};
 
@@ -145,7 +146,7 @@ class StartTest : public testing::Test
         {
             lsq.point(built, start, point, timed);
             built.evaluate(point.x, evaluated, timed);
-            lsq.complete(built, parts, evaluated, point, timed);
+            lsq.complete(built, parts, evaluated, kMu, point, timed);
         }
         return point.lambda;
     }
@@ -219,7 +220,7 @@ TEST_F(StartTest, Complete)
     values.rows = {0.5, 7.0, 4.0};
     iterate.lambda.assign(iterate.lambda.size(), 3.0);
     iterate.w.assign(iterate.w.size(), 3.0);
-    EXPECT_EQ(push.complete(form, blocks, values, iterate, timing), Indices{});
+    EXPECT_EQ(push.complete(form, blocks, values, kMu, iterate, timing), Indices{});
     const Real upper = form.relaxed().s.upper[0];
     EXPECT_EQ(iterate.s[0], upper - margin(upper, kInfinity));
     EXPECT_EQ(iterate.s[1], 4.0);
@@ -233,7 +234,7 @@ TEST_F(StartTest, Multipliers)
     const Form given = Form::build(problem, Lookup(options), timing);
     values.rows = {1.0, -6.0, 4.0};
     iterate.lambda.assign(iterate.lambda.size(), 3.0);
-    push.complete(given, Blocks{given}, values, iterate, timing);
+    push.complete(given, Blocks{given}, values, kMu, iterate, timing);
     EXPECT_EQ(iterate.lambda, (Reals{1.5, -2.5, 4.0}));
 }
 
@@ -243,9 +244,30 @@ TEST_F(StartTest, BoundMultipliers)
     const Form given = Form::build(problem, Lookup(options), timing);
     push.point(given, Reals(6, 0.0), iterate, timing);
     values.rows = {1.0, -6.0, 4.0};
-    const Indices taken = push.complete(given, Blocks{given}, values, iterate, timing);
+    const Indices taken = push.complete(given, Blocks{given}, values, kMu, iterate, timing);
     EXPECT_EQ(taken, (Indices{0, 4, 5}));
-    EXPECT_EQ(iterate.w, (Reals{2.0, 1.0, 1.0, 1.0, 3.0, 0.5, 1.0, 1.0, 1.0}));
+    const Real wide = kMu / (upper(0) - lower(0));
+    const Real narrow = kMu / (upper(4) - lower(4));
+    EXPECT_EQ(iterate.w, (Reals{2.0 + wide, 1.0, 1.0, 1.0, 3.0, 0.5 + narrow, 1.0, 1.0, 1.0}));
+}
+
+TEST_F(StartTest, Thin)
+{
+    const std::vector<Bound> variables{{.lower = 0.0, .upper = 1e-6}, {.lower = 0.0, .upper = 4.0}};
+    const std::vector<Row> rows{{.function = {.linear = {0.0, 1.0}, .quadratic = {}},
+                                 .bound = {.lower = 0.0, .upper = 1e-4}},
+                                {.function = {.linear = {0.0, 1.0}, .quadratic = {}},
+                                 .bound = {.lower = 0.0, .upper = 4.0}}};
+    Quadratic narrow{{.linear = {0.0, 0.0}, .quadratic = {}}, variables, rows};
+    narrow.set_multipliers({}, {3.0, 0.0});
+    const Form thin = Form::build(narrow, Lookup(options), timing);
+    const Blocks sides{thin};
+    Iterate first{thin.counts(), sides.size()};
+    push.point(thin, Reals(2, 0.0), first, timing);
+    push.complete(thin, sides, thin.values(), kMu, first, timing);
+    const Real side = kMu / (thin.relaxed().x.upper[0] - thin.relaxed().x.lower[0]);
+    const Real row = kMu / (thin.relaxed().s.upper[0] - thin.relaxed().s.lower[0]);
+    EXPECT_EQ(first.w, (Reals{3.0 + side, 1.0, side, 1.0, row, 1.0, row, 1.0}));
 }
 
 TEST_F(StartTest, Floored)
@@ -258,14 +280,13 @@ TEST_F(StartTest, Floored)
     push.point(given, Reals(6, 0.0), iterate, timing);
     iterate.x[0] = lower(0) + 1e-13;
     iterate.x[2] = 1e12;
-    const Indices taken = push.complete(given, sides, values, iterate, timing);
-    const Real mu = 0.1;
-    step.reset(iterate, taken, mu, timing);
+    const Indices taken = push.complete(given, sides, values, kMu, iterate, timing);
+    step.reset(iterate, taken, kMu, timing);
     const Real near = iterate.x[0] - lower(0);
-    EXPECT_EQ(iterate.w[0], mu / (Boundary::kDeviation * near));
+    EXPECT_EQ(iterate.w[0], kMu / (Boundary::kDeviation * near));
     EXPECT_GT(iterate.w[0], 2.0);
     EXPECT_EQ(iterate.w[1], 1.0);
-    EXPECT_EQ(iterate.w[2], Boundary::kDeviation * mu / (iterate.x[4] - lower(4)));
+    EXPECT_EQ(iterate.w[2], Boundary::kDeviation * kMu / (iterate.x[4] - lower(4)));
     EXPECT_LT(iterate.w[2], 1e12);
 }
 
@@ -274,10 +295,10 @@ TEST_F(StartTest, Timing)
     TimingTree timings;
     const Timing timed{env.stream(), timings};
     push.point(form, Reals(6, 0.0), iterate, timed);
-    push.complete(form, blocks, values, iterate, timed);
+    push.complete(form, blocks, values, kMu, iterate, timed);
     Boundary step;
     step.prepare(blocks);
-    step.reset(iterate, Indices{}, 0.1, timed);
+    step.reset(iterate, Indices{}, kMu, timed);
     EXPECT_EQ(spans(timings, TimingTree::kNone), (Spans{{"start", 2}}));
 }
 
@@ -375,6 +396,6 @@ TEST_F(StartTest, Unprepared)
 {
     LeastSquares lsq;
     lsq.point(form, Reals(6, 0.0), iterate, timing);
-    EXPECT_EQ(failure([&] { lsq.complete(form, blocks, values, iterate, timing); }),
+    EXPECT_EQ(failure([&] { lsq.complete(form, blocks, values, kMu, iterate, timing); }),
               "internal error: start: complete before prepare");
 }

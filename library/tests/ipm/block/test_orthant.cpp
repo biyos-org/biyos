@@ -61,6 +61,18 @@ Quadratic mixed()
     return {{.linear = {0.0, 0.0, 0.0}, .quadratic = {}}, variables, rows};
 }
 
+Quadratic thin()
+{
+    const std::vector<Bound> variables{{.lower = 0.0, .upper = 1e-6},
+                                       {.lower = 0.0, .upper = 1.0},
+                                       {.lower = -kInfinity, .upper = 2.0}};
+    const std::vector<Row> rows{{.function = {.linear = {1.0, 1.0, 0.0}, .quadratic = {}},
+                                 .bound = {.lower = 1.0, .upper = 1.0 + 1e-6}},
+                                {.function = {.linear = {0.0, 1.0, 1.0}, .quadratic = {}},
+                                 .bound = {.lower = 0.0, .upper = kInfinity}}};
+    return {{.linear = {0.0, 0.0, 0.0}, .quadratic = {}}, variables, rows};
+}
+
 class OrthantTest : public testing::Test
 {
   protected:
@@ -289,6 +301,18 @@ TEST_F(OrthantTest, Reset)
         EXPECT_LE(w[k], deviation * mu / u[k]);
         EXPECT_GE(w[k], mu / (deviation * u[k]));
     }
+}
+
+TEST_F(OrthantTest, Least)
+{
+    Quadratic model = thin();
+    const Form narrow = Form::build(model, Lookup(options), timing);
+    const Real mu = 0.1;
+    const Real column = mu / (narrow.relaxed().x.upper[0] - narrow.relaxed().x.lower[0]);
+    const Real row = mu / (narrow.relaxed().s.upper[0] - narrow.relaxed().s.lower[0]);
+    const Real wide = mu / (narrow.relaxed().x.upper[1] - narrow.relaxed().x.lower[1]);
+    EXPECT_EQ(Blocks(narrow).least(narrow, mu),
+              (Reals{column, wide, column, wide, 0.0, row, 0.0, row}));
 }
 
 TEST_F(OrthantTest, Set)
