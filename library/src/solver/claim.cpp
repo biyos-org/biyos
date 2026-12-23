@@ -23,6 +23,11 @@ namespace biyos::solver
 namespace
 {
 
+bool provable(const Model &model) noexcept
+{
+    return model.n_callbacks() == 0 && model.n_complements() == 0;
+}
+
 Real no_bound(const Solved &solved) noexcept
 {
     return solved.problem.sense() * kNoBound;
@@ -66,7 +71,7 @@ Real claim(stopping::Report &report,
            const Deadline &deadline,
            Timing timing)
 {
-    if (!stopping::converged(report) || solved.model.n_callbacks() > 0)
+    if (!stopping::converged(report) || !provable(solved.model))
     {
         return no_bound(solved);
     }

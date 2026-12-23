@@ -11,7 +11,8 @@ class Termination(IntEnum):
     Attributes
     ----------
     NONE
-        No solve has ended.
+        No solve has ended, or one stopped at a point where a convergence
+        test fails.
     OPTIMAL
         A global optimum was found and proved, with ``Claim.GLOBAL``.
     LOCAL

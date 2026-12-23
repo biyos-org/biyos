@@ -1,8 +1,10 @@
 #include "solver/solve.hpp"
 
+#include "core/bricks/registry.hpp"
 #include "core/env/env.hpp"
 #include "core/env/status.hpp"
 #include "core/numbers.hpp"
+#include "core/numeric/tolerances.hpp"
 #include "core/options/lookup.hpp"
 #include "core/options/options.hpp"
 #include "core/stopping/stopping.hpp"
@@ -11,6 +13,8 @@
 #include "ipm/engine.hpp"
 #include "ipm/form/form.hpp"
 #include "ipm/form/iterate.hpp"
+#include "ipm/form/problem.hpp"
+#include "ipm/pairs/pairs.hpp"
 #include "model/model.hpp"
 #include "model/session/session.hpp"
 #include "model/utils/linear.hpp"
@@ -28,6 +32,7 @@
 #include "solver/nlp/verify.hpp"
 #include "solver/result.hpp"
 
+#include <memory>
 #include <span>
 #include <utility>
 #include <vector>
@@ -135,6 +140,27 @@ presolve::Reduction reduce(const Model &model, presolve::Engine &engine, Timing 
     return reduction;
 }
 
+std::unique_ptr<ipm::Pairing> pairing_of(const Registry &registry,
+                                         const Lookup &lookup,
+                                         const mpcc::Lift &lifted)
+{
+    return lifted.pairs.empty() ? nullptr : registry.select<ipm::Pairing>(lookup);
+}
+
+ipm::Problem &treat(ipm::Pairing *pairing,
+                    nlp::Problem &problem,
+                    const mpcc::Lift &lifted,
+                    const Lookup &lookup,
+                    Timing timing)
+{
+    if (pairing == nullptr)
+    {
+        return problem;
+    }
+    const Timer timer(timing.stream, timing.tree, kSolver, "pairs");
+    return pairing->prepare(problem, lifted.pairs, Tolerances(lookup), timing);
+}
+
 }
 
 Result solve(Session &session)
@@ -156,9 +182,11 @@ Result solve(Session &session, std::span<const Real> start)
     const Deadline deadline(lookup, env.clock(), env.interrupt());
     const mpcc::Lift lifted = lift(session, lookup, start, timing);
     nlp::Problem problem = adapt(session, lookup, lifted, timing);
+    const std::unique_ptr<ipm::Pairing> pairing = pairing_of(env.registry(), lookup, lifted);
+    ipm::Problem &treated = treat(pairing.get(), problem, lifted, lookup, timing);
     presolve::Engine engine(env.registry(), lookup);
     const presolve::Reduction reduction = reduce(session.model(), engine, timing);
-    nlp::Presolved presolved(problem, reduction, engine);
+    nlp::Presolved presolved(treated, reduction, engine);
     ipm::Form form = ipm::Form::build(presolved, lookup, timing);
     nlp::Policies policies = nlp::policies_of(env.registry(), lookup, preset, lifted);
     nlp::Referee referee(form,

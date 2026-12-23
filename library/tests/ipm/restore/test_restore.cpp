@@ -647,13 +647,16 @@ TEST_F(RestorationTest, Reweighted)
     Iterate point(form.counts(), Blocks(form).size());
     Iterate inner(inner_form.counts(), Blocks(inner_form).size());
     point.x = {0.5, -2.0};
-    feasibility.start({.point = point, .residual = std::vector<Real>{0.2, -0.4}, .mu = kMu}, inner);
+    const std::vector<Real> residual{0.2, -0.4};
+    const Real mu = feasibility.start({.point = point, .residual = residual, .mu = kMu}, inner);
     const std::vector<Real> y{0.7, -0.2, 0.3, 0.1, 0.4, 0.2};
     std::vector<Real> gradient(y.size());
     std::vector<Real> hessian(to_size(elastic.hessian_pattern().entries()));
     std::vector<Real> bare(hessian.size());
     const std::vector<Real> lambda{0.0, 0.0};
+    EXPECT_FALSE(elastic.reweight({.mu = mu}, y));
     EXPECT_TRUE(elastic.reweight({.mu = kLowered}, y));
+    EXPECT_FALSE(elastic.reweight({.mu = kLowered}, y));
     elastic.gradient(y, gradient);
     elastic.hessian(y, 1.0, lambda, hessian);
     elastic.hessian(y, 0.0, lambda, bare);

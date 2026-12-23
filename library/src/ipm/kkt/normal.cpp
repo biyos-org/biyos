@@ -145,8 +145,8 @@ linalg::Inertia Normal::do_prepare(const Form &form,
 {
     const Counts counts = form.counts();
     const Index primal = counts.variables + counts.slacks;
-    hessian_ =
-        diagonal_slots(newton::hessian_entries(form.hessian_pattern()), "a diagonal Hessian");
+    hessian_ = diagonal_slots(newton::hessian_entries(form.hessian_pattern()),
+                              "a diagonal Hessian, the penalty of complements included");
     scaled_ = diagonal_slots(scaling_.prepare(blocks), "a diagonal cone scaling");
     constraints_.prepare(form);
     diagonal_.assign(to_size(primal), 0.0);

@@ -4,6 +4,7 @@
 #include "core/events/event.hpp"
 #include "core/numbers.hpp"
 #include "core/numeric/limits.hpp"
+#include "core/text/text.hpp"
 #include "model/expressions/callbacks.hpp"
 #include "model/model.hpp"
 #include "model/session/session.hpp"
@@ -25,6 +26,7 @@
 namespace
 {
 
+using biyos::Complement;
 using biyos::Env;
 using biyos::ErrorKind;
 using biyos::Event;
@@ -80,6 +82,18 @@ Model with_kind(VariableKind kind)
     Model model = base();
     model.set_variables(std::array<Index, 1>{1},
                         std::array{biyos::Variable{.kind = kind, .lower = 0.0, .upper = 1.0}});
+    return model;
+}
+
+Model with_complement()
+{
+    Model model = base();
+    const Index function = add_function(model);
+    const Index multiplier = add_function(model);
+    model.add_complements(std::array{Complement{.function = function,
+                                                .lower = 0.0,
+                                                .upper = kInfinity,
+                                                .multiplier = multiplier}});
     return model;
 }
 
@@ -190,14 +204,20 @@ TEST(RefuseTest, Cone)
 
 TEST(RefuseTest, Complement)
 {
-    Model model = base();
-    const Index function = add_function(model);
-    const Index multiplier = add_function(model);
-    model.add_complements(std::array{biyos::Complement{.function = function,
-                                                       .lower = 0.0,
-                                                       .upper = kInfinity,
-                                                       .multiplier = multiplier}});
-    expect_part(unsupported(model), "complement 0", "complementarity constraints");
+    EXPECT_NO_THROW(check_model(with_complement()));
+}
+
+TEST(RefuseTest, ComplementPiecewise)
+{
+    const Complement record = with_complement().complement(0);
+    for (const Index function : {record.function, record.multiplier})
+    {
+        Model model = with_complement();
+        add_piecewise(model, function);
+        expect_part(unsupported(model),
+                    "function " + biyos::text_of(function),
+                    "a piecewise linear function");
+    }
 }
 
 TEST(RefuseTest, SpecialOrderedSet)

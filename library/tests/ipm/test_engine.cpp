@@ -476,6 +476,7 @@ class Weighted final : public Problem
     void gradient(std::span<const Real> x, std::span<Real> g) override
     {
         fresh_ = true;
+        ++gradients;
         inner_.gradient(x, g);
     }
     void rows(std::span<const Real> x, std::span<Real> values) override { inner_.rows(x, values); }
@@ -498,13 +499,15 @@ class Weighted final : public Problem
         standings.push_back(standing);
         standings.back().slopes = {};
         point.assign(x.begin(), x.end());
-        return true;
+        return changes;
     }
 
     std::vector<Standing> standings;
+    bool changes = true;
     Reals slopes;
     Reals point;
     Index stale = 0;
+    Index gradients = 0;
 
   private:
     Problem &inner_;
@@ -1599,7 +1602,8 @@ TEST_F(EngineTest, Nondiagonal)
     options.set_string(Option::IpmKkt, "normal");
     Quadratic problem = equality();
     EXPECT_EQ(failure([&] { solve(problem, {0.0, 0.0}); }),
-              "unsupported: option 'ipm_kkt': normal needs a diagonal Hessian");
+              "unsupported: option 'ipm_kkt': normal needs a diagonal Hessian, the penalty of "
+              "complements included");
 }
 
 TEST_F(EngineTest, Nonfinite)
@@ -2158,23 +2162,40 @@ TEST_F(EngineTest, Reweighted)
     options.set_string(Option::IpmGlobalize, "watched");
     options.set_int(Option::IterationLimit, 3);
     Quadratic inner = ray(1.0);
+    Weighted held(inner);
+    const Index taken = solve(held, {1.0}).iterations;
+    ASSERT_EQ(held.standings.size(), to_size(taken) + 1);
+    expect_same(held.standings.back(), {.mu = Monotone::kStart});
+    EXPECT_EQ(held.stale, 0);
+    EXPECT_EQ(watch.resets, taken + 1);
+    watch = {.update = true};
     Weighted problem(inner);
-    const Index taken = solve(problem, {1.0}).iterations;
-    EXPECT_TRUE(problem.standings.empty());
-    EXPECT_EQ(watch.resets, 0);
-    watch.update = true;
     EXPECT_EQ(solve(problem, {1.0}).iterations, taken);
-    ASSERT_EQ(problem.standings.size(), biyos::to_size(taken));
+    ASSERT_EQ(problem.standings.size(), to_size(taken) + 1);
     Real mu = Monotone::kStart;
     for (const Standing &standing : problem.standings)
     {
-        mu *= 0.5;
         EXPECT_DOUBLE_EQ(standing.mu, mu);
         EXPECT_FALSE(standing.refused);
         EXPECT_FALSE(standing.restored);
+        mu *= 0.5;
     }
     EXPECT_EQ(problem.stale, 0);
-    EXPECT_EQ(watch.resets, 2 * taken);
+    EXPECT_EQ(watch.resets, 2 * taken + 1);
+}
+
+TEST_F(EngineTest, Unchanged)
+{
+    options.set_string(Option::IpmBarrier, "shifting");
+    options.set_string(Option::IpmGlobalize, "watched");
+    Quadratic inner = boxed();
+    Weighted problem(inner);
+    problem.changes = false;
+    options.set_int(Option::IterationLimit, 3);
+    const Outcome outcome = solve(problem, {0.5, 0.5});
+    EXPECT_EQ(problem.standings.size(), to_size(outcome.iterations) + 1);
+    EXPECT_EQ(watch.resets, 0);
+    EXPECT_EQ(problem.gradients, outcome.iterations + 1);
 }
 
 TEST_F(EngineTest, Refusal)
@@ -2187,8 +2208,9 @@ TEST_F(EngineTest, Refusal)
     const Outcome outcome = solve(problem, {1.0, 1.0}, &referee);
     expect_local(outcome);
     EXPECT_EQ(referee.runs, 2);
-    ASSERT_EQ(problem.standings.size(), 1U);
-    expect_same(problem.standings[0], {.mu = Monotone::kStart, .refused = true});
+    ASSERT_EQ(problem.standings.size(), 2U);
+    expect_same(problem.standings[0], {.mu = Monotone::kStart});
+    expect_same(problem.standings[1], {.mu = Monotone::kStart, .refused = true});
 }
 
 TEST_F(EngineTest, Solved)
@@ -2200,11 +2222,12 @@ TEST_F(EngineTest, Solved)
     Real solved = Monotone::kStart;
     for (const Standing &standing : problem.standings)
     {
-        EXPECT_LT(standing.mu, solved);
+        EXPECT_LE(standing.mu, solved);
         EXPECT_FALSE(standing.refused);
         EXPECT_FALSE(standing.restored);
         solved = standing.mu;
     }
+    EXPECT_LT(solved, Monotone::kStart);
 }
 
 TEST_F(EngineTest, Slopes)
@@ -2218,7 +2241,7 @@ TEST_F(EngineTest, Slopes)
         options.set_int(Option::IterationLimit, limit);
         Weighted problem(inner);
         const Outcome outcome = solve(problem, {0.5, 0.25, 1.0});
-        ASSERT_EQ(problem.standings.size(), to_size(limit));
+        ASSERT_EQ(problem.standings.size(), to_size(limit) + 1);
         const Reals &lambda = outcome.iterate.lambda;
         ASSERT_GT(infinity_norm(lambda), kNear);
         expect_near(problem.slopes, differenced(inner, problem.point, lambda));
@@ -2246,9 +2269,12 @@ TEST_F(EngineTest, Returned)
     Quadratic inner = equality();
     Weighted problem(inner);
     solve(problem, {0.0, 0.0});
-    ASSERT_GE(problem.standings.size(), 2U);
-    expect_same(problem.standings[0], {.mu = Monotone::kStart, .restored = true});
-    EXPECT_FALSE(problem.standings.back().restored);
+    const std::vector<Standing> &standings = problem.standings;
+    const auto returned = std::ranges::find(standings, true, &Standing::restored);
+    ASSERT_NE(returned, standings.end());
+    expect_same(*returned, {.mu = Monotone::kStart, .restored = true});
+    EXPECT_FALSE(standings.front().restored);
+    EXPECT_FALSE(standings.back().restored);
 }
 
 TEST_F(EngineTest, Point)

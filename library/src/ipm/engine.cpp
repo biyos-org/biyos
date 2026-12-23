@@ -226,7 +226,6 @@ bool Engine::refuses()
 bool Engine::concluded()
 {
     refused_ = refuses();
-    stale_ = stale_ || refused_;
     if (report_->status == TerminationStatus::NotSolved)
     {
         return false;
@@ -456,13 +455,12 @@ void Engine::follow(Shift shift)
     if (shift.changed)
     {
         roles_.globalization->reset();
-        stale_ = true;
     }
 }
 
 void Engine::reweight()
 {
-    if (!std::exchange(stale_, false) || !form_.reweight(standing(), iterate_.x))
+    if (!form_.reweight(standing(), iterate_.x))
     {
         return;
     }
@@ -532,7 +530,6 @@ bool Engine::restored(std::string_view text)
         leave();
         follow(roles_.barrier->restored(progress_.mu));
         restored_ = true;
-        stale_ = true;
         return true;
     }
     stopped(resumed.claim);
