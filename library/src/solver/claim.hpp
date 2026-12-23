@@ -21,7 +21,7 @@ struct Solved
     Real objective;
 };
 
-void claim(stopping::Report &report,
+Real claim(stopping::Report &report,
            const Solved &solved,
            const Registry &registry,
            const Lookup &lookup,

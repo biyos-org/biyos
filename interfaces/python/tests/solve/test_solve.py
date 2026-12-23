@@ -104,11 +104,20 @@ def test_nlp(model):
         assert near(res.getconmul(row), y)
 
 
-def test_unproved(model):
+def test_bound(model):
     qp(model)
     with model.solve() as res:
-        assert res.getbnd() == -math.inf
+        assert res.getclm() == Claim.LOCAL
+        assert near(res.getbnd(), 0.5)
         assert res.getnnode() == 0
+
+
+def test_unproved(model):
+    x = model.addvar(1, lb=-1.0, ub=1.0)
+    model.addobj(-x[0] * x[0])
+    with model.solve() as res:
+        assert res.getclm() == Claim.LOCAL
+        assert res.getbnd() == -math.inf
 
 
 def test_maximised(model):
@@ -116,7 +125,7 @@ def test_maximised(model):
     model.addobj(x[0], sense=ObjectiveSense.MAXIMIZE)
     with model.solve() as res:
         assert near(res.getobj(), 1.0)
-        assert res.getbnd() == math.inf
+        assert near(res.getbnd(), 1.0)
         assert res.getnnode() == 0
 
 

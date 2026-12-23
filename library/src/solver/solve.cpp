@@ -76,7 +76,7 @@ ResultStatus dual_of(const Report &report)
     return ResultStatus::Unknown;
 }
 
-Result result_of(Point point, const nlp::Problem &problem, Real objective, Report report)
+Result result_of(Point point, Real objective, Real bound, Report report)
 {
     const ResultStatus primal = status_of(check_of(report, stopping::kFeasibility).verdict);
     const ResultStatus dual = dual_of(report);
@@ -85,7 +85,7 @@ Result result_of(Point point, const nlp::Problem &problem, Real objective, Repor
             .dual = dual,
             .claim = report.claim,
             .objective = objective,
-            .bound = problem.sense() * kNoBound,
+            .bound = bound,
             .point = std::move(point),
             .report = std::move(report)};
 }
@@ -211,8 +211,8 @@ Result solve(Session &session, std::span<const Real> start)
                         .problem = problem,
                         .point = point,
                         .objective = objective};
-    claim(report, solved, env.registry(), lookup, deadline, timing);
-    return result_of(std::move(point), problem, objective, std::move(report));
+    const Real bound = claim(report, solved, env.registry(), lookup, deadline, timing);
+    return result_of(std::move(point), objective, bound, std::move(report));
 }
 
 }

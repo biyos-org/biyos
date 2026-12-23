@@ -59,7 +59,7 @@ Real bound_of(const Solved &solved, relax::Prover &prover, const Lookup &lookup,
 
 }
 
-void claim(stopping::Report &report,
+Real claim(stopping::Report &report,
            const Solved &solved,
            const Registry &registry,
            const Lookup &lookup,
@@ -68,12 +68,13 @@ void claim(stopping::Report &report,
 {
     if (!stopping::converged(report) || solved.model.n_callbacks() > 0)
     {
-        return;
+        return no_bound(solved);
     }
     const Timer timer(timing.stream, timing.tree, kSolver, "claim");
     relax::Prover prover(solved.model, registry, lookup, timing, &deadline);
     const Real bound = bound_of(solved, prover, lookup, timing);
     stopping::prove(report, solved.objective, bound, Tolerances(lookup));
+    return bound;
 }
 
 }

@@ -709,7 +709,9 @@ TEST_P(SolveTest, Convex)
     for (std::size_t k = 0; k < models.size(); ++k)
     {
         SCOPED_TRACE(k);
-        expect_solved(solve(models[k]), ending);
+        const Result result = solve(models[k]);
+        expect_solved(result, ending);
+        EXPECT_EQ(std::isfinite(result.bound), certifies());
     }
 }
 
@@ -719,6 +721,7 @@ TEST_P(SolveTest, Interrupted)
     env.events().add_hook(EventKind::Span, EventLevel::Info, interrupting());
     const Result result = solve(biyos::test::bowl(ObjectiveSense::Minimize, 1.0));
     expect_solved(result, kLocal);
+    EXPECT_EQ(result.bound, -kInfinity);
     EXPECT_EQ(spans.count(kClaim), 1U);
     EXPECT_EQ(spans.count(kBound), 0U);
 }
@@ -730,7 +733,10 @@ TEST_P(SolveTest, Tight)
     for (std::size_t k = 0; k < models.size(); ++k)
     {
         SCOPED_TRACE(k);
-        expect_solved(solve(models[k]), kLocal);
+        const Result result = solve(models[k]);
+        expect_solved(result, kLocal);
+        EXPECT_EQ(std::isfinite(result.bound), certifies());
+        EXPECT_LE(result.bound, result.objective + kNear);
     }
 }
 
@@ -747,7 +753,9 @@ TEST_P(SolveTest, Nonconvex)
     for (std::size_t k = 0; k < models.size(); ++k)
     {
         SCOPED_TRACE(k);
-        expect_solved(solve(models[k]), kLocal);
+        const Result result = solve(models[k]);
+        expect_solved(result, kLocal);
+        EXPECT_LT(result.bound, result.objective - kNear);
     }
 }
 
