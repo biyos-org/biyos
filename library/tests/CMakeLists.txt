@@ -111,6 +111,7 @@ biyos_add_test(test_expr
     expr/analysis/intervals/test_interval.cpp
     expr/analysis/intervals/test_logic.cpp
     expr/analysis/intervals/test_piecewise.cpp
+    expr/analysis/narrowing/test_arithmetic.cpp
     expr/evaluation/derivatives/test_angle.cpp
     expr/evaluation/derivatives/test_branches.cpp
     expr/evaluation/derivatives/test_derivative.cpp
@@ -148,6 +149,7 @@ biyos_add_test(test_expr
     expr/graph/test_tape.cpp
     expr/graph/test_uses.cpp
     expr/utils/chords.cpp
+    expr/utils/narrowed.cpp
     expr/utils/reference.cpp
     expr/utils/sampling.cpp)
 target_include_directories(test_expr PRIVATE expr/utils utils)
