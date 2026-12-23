@@ -20,19 +20,22 @@ Real signless(Real value) noexcept
     return value + 0.0;
 }
 
-Real rounded_up(Real bound, const Tolerances &tolerances) noexcept
+Real rounded_up(Real lower, Band own, const Tolerances &tolerances) noexcept
 {
-    return signless(tolerances.is_integral(bound) ? std::round(bound) : std::ceil(bound));
+    const Real nearest = std::round(lower);
+    return signless(tolerances.satisfies_lower(nearest, lower, own) ? nearest : std::ceil(lower));
 }
 
-Real rounded_down(Real bound, const Tolerances &tolerances) noexcept
+Real rounded_down(Real upper, Band own, const Tolerances &tolerances) noexcept
 {
-    return signless(tolerances.is_integral(bound) ? std::round(bound) : std::floor(bound));
+    const Real nearest = std::round(upper);
+    return signless(tolerances.satisfies_upper(nearest, upper, own) ? nearest : std::floor(upper));
 }
 
-std::optional<Box> integers(Real lower, Real upper, const Tolerances &tolerances) noexcept
+std::optional<Box> integers(Real lower, Real upper, Band own, const Tolerances &tolerances) noexcept
 {
-    const Box box{.lower = rounded_up(lower, tolerances), .upper = rounded_down(upper, tolerances)};
+    const Box box{.lower = rounded_up(lower, own, tolerances),
+                  .upper = rounded_down(upper, own, tolerances)};
     if (box.lower > box.upper)
     {
         return std::nullopt;
@@ -67,6 +70,7 @@ std::optional<Fork> halves(Real lower, Real upper) noexcept
 std::optional<Box> hull(VariableKind kind,
                         Real lower,
                         Real upper,
+                        Band own,
                         const Tolerances &tolerances) noexcept
 {
     const Variable range = widest(kind);
@@ -74,7 +78,10 @@ std::optional<Box> hull(VariableKind kind,
     {
     case VariableKind::Binary:
     case VariableKind::Integer:
-        return integers((std::max)(lower, range.lower), (std::min)(upper, range.upper), tolerances);
+        return integers((std::max)(lower, range.lower),
+                        (std::min)(upper, range.upper),
+                        own,
+                        tolerances);
     case VariableKind::Continuous:
     case VariableKind::SemiContinuous:
     case VariableKind::SemiInteger:
@@ -109,8 +116,7 @@ std::optional<Fork> fork_of(VariableKind kind, Real value, const Tolerances &tol
         {
             return std::nullopt;
         }
-        return Fork{.below = rounded_down(value, tolerances),
-                    .above = rounded_up(value, tolerances)};
+        return Fork{.below = signless(std::floor(value)), .above = signless(std::ceil(value))};
     case VariableKind::Continuous:
     case VariableKind::SemiContinuous:
     case VariableKind::SemiInteger:

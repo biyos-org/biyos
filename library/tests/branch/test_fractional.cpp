@@ -27,6 +27,7 @@
 namespace
 {
 
+using biyos::Band;
 using biyos::Env;
 using biyos::hull;
 using biyos::identical;
@@ -146,7 +147,8 @@ class BranchTest : public testing::Test
             const std::size_t at = static_cast<std::size_t>(column);
             const Real lower = box.lower()[at];
             const Real upper = box.upper()[at];
-            const auto rounded = hull(model_.variable(column).kind, lower, upper, tolerances_);
+            const auto rounded =
+                hull(model_.variable(column).kind, lower, upper, Band{}, tolerances_);
             if (!rounded || !identical(rounded->lower, lower) || !identical(rounded->upper, upper))
             {
                 return false;
