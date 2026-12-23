@@ -1,5 +1,6 @@
 #include "core/env/error.hpp"
 #include "core/numbers.hpp"
+#include "core/timing/timer.hpp"
 #include "ipm/form/form.hpp"
 #include "ipm/form/problem.hpp"
 #include "mixed.hpp"
@@ -15,7 +16,10 @@
 #include <gtest/gtest.h>
 
 #include <array>
+#include <cstddef>
+#include <cstdint>
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace
@@ -23,6 +27,7 @@ namespace
 
 using biyos::ErrorKind;
 using biyos::Real;
+using biyos::TimingTree;
 using biyos::ipm::Bounds;
 using biyos::ipm::Form;
 using biyos::solver::Result;
@@ -78,6 +83,19 @@ Mixed flipped()
     mixed.squares = {-1.0, -1.0};
     mixed.sense = biyos::ObjectiveSense::Maximize;
     return mixed;
+}
+
+bool under(const TimingTree &tree, std::size_t at, std::string_view name)
+{
+    for (std::size_t up = tree.nodes()[at].parent; up != TimingTree::kNone;
+         up = tree.nodes()[up].parent)
+    {
+        if (tree.nodes()[up].name == name)
+        {
+            return true;
+        }
+    }
+    return false;
 }
 
 class NodeTest : public testing::Test
@@ -268,4 +286,25 @@ TEST_F(NodeTest, Late)
     const NodeResult solved = rig.solve(kLower, kUpper);
     EXPECT_EQ(solved.iterations, 0);
     EXPECT_NE(solved.evaluation.outcome, Outcome::Infeasible);
+}
+
+TEST_F(NodeTest, Timed)
+{
+    Rig rig(built(bowl()));
+    rig.solve(kLower, kUpper);
+    rig.solve(kRaised, kUpper);
+    std::int64_t nodes = 0;
+    std::int64_t iterations = 0;
+    for (std::size_t at = 0; at < rig.tree.nodes().size(); ++at)
+    {
+        const TimingTree::Node &timed = rig.tree.nodes()[at];
+        nodes += timed.name == "node" ? timed.count : 0;
+        if (timed.name == "iteration")
+        {
+            EXPECT_TRUE(under(rig.tree, at, "node"));
+            iterations += timed.count;
+        }
+    }
+    EXPECT_EQ(nodes, 2);
+    EXPECT_GT(iterations, 0);
 }
