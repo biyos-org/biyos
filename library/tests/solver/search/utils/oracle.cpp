@@ -232,25 +232,30 @@ void add_free(Engine &engine, Mixed &mixed)
     }
 }
 
-void expect_accepted(Rig &rig, const Mixed &mixed, std::span<const Real> x, Real found)
+void expect_feasible(const Tolerances &tolerances, const Mixed &mixed, std::span<const Real> x)
 {
     ASSERT_EQ(x.size(), mixed.columns.size());
-    EXPECT_TRUE(identical(found, rig.problem.objective(x)));
     for (std::size_t j = 0; j < x.size(); ++j)
     {
         const Variable &column = mixed.columns[j];
-        EXPECT_TRUE(holds(column.kind, x[j], rig.tolerances));
+        EXPECT_TRUE(holds(column.kind, x[j], tolerances));
         if (column.kind != VariableKind::Continuous)
         {
             EXPECT_TRUE(identical(x[j], std::round(x[j])));
         }
-        EXPECT_TRUE(rig.tolerances.satisfies(x[j], column.lower, column.upper, Band{}));
+        EXPECT_TRUE(tolerances.satisfies(x[j], column.lower, column.upper, Band{}));
     }
     for (const Mixed::Row &row : mixed.rows)
     {
         const Real value = row_value(row, x);
-        EXPECT_TRUE(rig.tolerances.satisfies(value, row.lower, row.upper, Band{}));
+        EXPECT_TRUE(tolerances.satisfies(value, row.lower, row.upper, Band{}));
     }
+}
+
+void expect_accepted(Rig &rig, const Mixed &mixed, std::span<const Real> x, Real found)
+{
+    expect_feasible(rig.tolerances, mixed, x);
+    EXPECT_TRUE(identical(found, rig.problem.objective(x)));
 }
 
 }

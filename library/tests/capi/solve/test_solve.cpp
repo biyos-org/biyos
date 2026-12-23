@@ -27,6 +27,8 @@ using Lines = std::vector<std::string>;
 constexpr double kNear = 1e-5;
 constexpr double kUnset = 9.0;
 constexpr const char *kPinned = "singleton: removed 1, tightened 0, pinned 1";
+constexpr const char *kRefused =
+    "unsupported: variable 1: the interior point cannot solve a semi-continuous variable";
 
 const Reals kPrimal{1.5, 0.0, 1.0, 0.5};
 const Reals kRows{-1.5, 1.5};
@@ -392,13 +394,12 @@ TEST_F(ResultTest, Null)
 TEST_F(ResultTest, Refused)
 {
     Model mixed{env};
-    build(mixed.get(), BIYOS_VARKND_INT);
+    build(mixed.get(), BIYOS_VARKND_SEMICONT);
     BIYOS_result *kept = solved(model.get());
     BIYOS_result *res = kept;
     EXPECT_EQ(BIYOS_solve(mixed.get(), &res), BIYOS_ERR_NOTSUP);
     EXPECT_EQ(res, nullptr);
-    EXPECT_EQ(env.message(),
-              "unsupported: variable 1: the interior point cannot solve an integer variable");
+    EXPECT_EQ(env.message(), kRefused);
     EXPECT_EQ(BIYOS_freeres(kept), BIYOS_OK);
 }
 

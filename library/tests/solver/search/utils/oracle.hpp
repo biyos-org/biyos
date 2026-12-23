@@ -1,6 +1,7 @@
 #pragma once
 
 #include "core/numbers.hpp"
+#include "core/numeric/tolerances.hpp"
 #include "mixed.hpp"
 #include "random.hpp"
 #include "rig.hpp"
@@ -67,6 +68,7 @@ class Oracle
 Mixed drawn(Engine &engine);
 void add_equality(Engine &engine, Mixed &mixed);
 void add_free(Engine &engine, Mixed &mixed);
+void expect_feasible(const Tolerances &tolerances, const Mixed &mixed, std::span<const Real> x);
 void expect_accepted(Rig &rig, const Mixed &mixed, std::span<const Real> x, Real found);
 
 }
