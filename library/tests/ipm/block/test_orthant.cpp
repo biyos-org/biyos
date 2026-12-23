@@ -26,6 +26,7 @@ namespace
 
 using biyos::Env;
 using biyos::Index;
+using biyos::kEpsilon;
 using biyos::kInfinity;
 using biyos::Lookup;
 using biyos::Offset;
@@ -235,9 +236,33 @@ TEST_F(OrthantTest, Barrier)
 TEST_F(OrthantTest, Magnitude)
 {
     const Reals u{1.0, 2.0, 4.0, 0.5};
-    EXPECT_DOUBLE_EQ(orthant.magnitude(u), std::log(16.0));
-    EXPECT_DOUBLE_EQ(Blocks(form).magnitude(u), std::log(16.0));
+    const Reals &offsets = orthant.selection().offsets;
+    Real expected = std::log(16.0);
+    for (std::size_t k = 0; k < u.size(); ++k)
+    {
+        expected += (std::abs(offsets[k]) + u[k]) / u[k];
+    }
+    EXPECT_DOUBLE_EQ(orthant.magnitude(u), expected);
+    EXPECT_DOUBLE_EQ(Blocks(form).magnitude(u), expected);
     EXPECT_EQ(orthant.magnitude(Reals{}), 0.0);
+}
+
+TEST_F(OrthantTest, Rounding)
+{
+    const std::vector<Bound> variables{{.lower = 4.5, .upper = kInfinity},
+                                       {.lower = -kInfinity, .upper = -300.0}};
+    Quadratic model{{.linear = {0.0, 0.0}, .quadratic = {}}, variables, std::vector<Row>{}};
+    const Form near = Form::build(model, Lookup(options), timing);
+    const Orthant sides{near};
+    const Reals x{near.relaxed().x.lower[0] + 1e-11, near.relaxed().x.upper[1] - 1e-9};
+    const Reals rounded{std::nextafter(x[0], 0.0), std::nextafter(x[1], 0.0)};
+    Reals u(2);
+    Reals moved(2);
+    select(sides.selection(), x, Reals{}, u);
+    select(sides.selection(), rounded, Reals{}, moved);
+    const Real change = sides.barrier(moved) - sides.barrier(u);
+    EXPECT_GT(change, 1e3 * kEpsilon * std::abs(sides.barrier(u)));
+    EXPECT_LE(change, kEpsilon * sides.magnitude(u));
 }
 
 TEST_F(OrthantTest, Slope)

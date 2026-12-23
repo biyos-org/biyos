@@ -65,6 +65,7 @@ class Tolerances
     static Real bound_move(Real bound) noexcept;
     static Real pivot_floor(Real small, Real largest) noexcept;
     Real noise(Real magnitude) const noexcept;
+    static Real roundoff(Real magnitude) noexcept;
     static Real compounded(Offset roundings) noexcept;
     static Real rounding(Real magnitude, Real factors, Offset terms) noexcept;
     static bool exceeds(Noisy a, Noisy b) noexcept;

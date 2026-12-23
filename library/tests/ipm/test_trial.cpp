@@ -42,6 +42,7 @@ using biyos::Index;
 using biyos::kEpsilon;
 using biyos::kInfinity;
 using biyos::Lookup;
+using biyos::Option;
 using biyos::Options;
 using biyos::Real;
 using biyos::Timing;
@@ -111,6 +112,13 @@ Iterate along(const Form &form, const Blocks &blocks)
     direction.x = {0.5, -0.5};
     direction.s = {0.25};
     return direction;
+}
+
+Real barrier_noise(const Blocks &blocks, const Iterate &iterate)
+{
+    Reals u(to_size(blocks.size()));
+    blocks.select(iterate.x, iterate.s, u);
+    return Tolerances::roundoff(kMu * blocks.magnitude(u));
 }
 
 struct Scene
@@ -294,13 +302,11 @@ TEST_F(LineTest, Noise)
     Line line = timed_line(timed);
     const Measures current = line.current(kMu);
     Reals magnitudes(scene.residuals.primal.size());
-    Reals u(to_size(blocks.size()));
-    blocks.select(scene.iterate.x, scene.iterate.s, u);
     const Real theta = violation.noise(form, scene.values, scene.iterate, magnitudes);
-    const Real phi = tolerances.noise(21.5 + kMu * blocks.magnitude(u));
-    EXPECT_GT(blocks.magnitude(u), 0.0);
+    const Real barrier = barrier_noise(blocks, scene.iterate);
+    EXPECT_GT(barrier, 0.0);
     EXPECT_EQ(current.noise.theta, theta);
-    EXPECT_DOUBLE_EQ(current.noise.phi, phi);
+    EXPECT_DOUBLE_EQ(current.noise.phi, tolerances.noise(21.5) + barrier);
     const Measures trial = line.at(kAlpha);
     EXPECT_EQ(trial.noise.theta, theta);
     EXPECT_EQ(trial.noise.phi, current.noise.phi);
@@ -322,10 +328,25 @@ TEST_F(LineTest, Signs)
                 methods,
                 timing};
     const Measures current = there.line.current(kMu);
-    Reals u(to_size(own.size()));
-    own.select(there.iterate.x, there.iterate.s, u);
+    const Real barrier = barrier_noise(own, there.iterate);
     EXPECT_DOUBLE_EQ(current.objective, -4.5);
-    EXPECT_DOUBLE_EQ(current.noise.phi, tolerances.noise(6.5 + kMu * own.magnitude(u)));
+    EXPECT_DOUBLE_EQ(current.noise.phi, tolerances.noise(6.5) + barrier);
+}
+
+TEST_F(LineTest, Machine)
+{
+    options.set_double(Option::FdNoise, 1e-6);
+    const Tolerances coarse{Lookup(options)};
+    Scene there{form,
+                blocks,
+                violation,
+                coarse,
+                start(form, blocks),
+                along(form, blocks),
+                methods,
+                timing};
+    const Real barrier = barrier_noise(blocks, there.iterate);
+    EXPECT_DOUBLE_EQ(there.line.current(kMu).noise.phi, coarse.noise(21.5) + barrier);
 }
 
 TEST_F(LineTest, Moved)
