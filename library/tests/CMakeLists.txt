@@ -398,6 +398,7 @@ biyos_add_test(test_solver
     solver/bound/test_open.cpp
     solver/bound/test_rounding.cpp
     solver/bound/test_underflow.cpp
+    solver/lp/test_form.cpp
     solver/mpcc/test_claim.cpp
     solver/mpcc/test_lift.cpp
     solver/mpcc/test_measure.cpp
@@ -430,6 +431,11 @@ biyos_add_test(test_search
     solver/utils/models.cpp)
 target_include_directories(test_search PRIVATE model/utils solver/search/utils solver/utils utils)
 target_link_libraries(test_search PRIVATE biyos_internal)
+
+biyos_add_test(test_simplex
+    simplex/form/test_form.cpp
+    simplex/form/test_scale.cpp)
+target_link_libraries(test_simplex PRIVATE biyos_internal)
 
 biyos_add_test(test_presolve
     presolve/reduce/test_empty.cpp
