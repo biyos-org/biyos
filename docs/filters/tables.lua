@@ -11,6 +11,8 @@ local kMarks = {
     also = "\\biyosalso",
     unbroken = "\\biyosunbroken",
 }
+local kHeld = "\1"
+local kPieces = "([^\1]*)\1([^\1]*)\1"
 
 local function wrapped(span, macro)
     local out = pandoc.Inlines({})
@@ -84,8 +86,24 @@ local function spaced(inlines)
     return inlines
 end
 
+local function held(cite)
+    local json = pandoc.write(pandoc.Pandoc({pandoc.Plain({cite})}), "json")
+    return pandoc.RawInline("latex", kHeld .. json .. kHeld)
+end
+
+local function released(text)
+    local out = pandoc.Inlines({})
+    for raw, json in (text .. kHeld .. kHeld):gmatch(kPieces) do
+        out:insert(pandoc.RawInline("latex", raw))
+        if json ~= "" then
+            out:extend(pandoc.read(json, "json").blocks[1].content)
+        end
+    end
+    return out
+end
+
 local function latex(blocks)
-    local marked = pandoc.Blocks(blocks):walk({Inlines = spaced}):walk({Span = mark})
+    local marked = pandoc.Blocks(blocks):walk({Inlines = spaced}):walk({Span = mark, Cite = held})
     local text = pandoc.write(pandoc.Pandoc(marked), "latex")
     return (text:gsub("^%s+", ""):gsub("%s+$", ""):gsub("\n\n+", "\\par "):gsub("\n", " "))
 end
@@ -267,7 +285,7 @@ local function render(tbl)
     append(lines, opening)
     append(lines, body(rows))
     lines[#lines + 1] = closing .. "\n\\end{" .. environment .. "}"
-    return pandoc.RawBlock("latex", table.concat(lines, "\n"))
+    return pandoc.Plain(released(table.concat(lines, "\n")))
 end
 
 if quarto.doc.is_format("latex") then
