@@ -23,7 +23,6 @@
 #include <bit>
 #include <cstddef>
 #include <limits>
-#include <new>
 #include <optional>
 #include <span>
 #include <string>
@@ -49,8 +48,8 @@ using biyos::to_index;
 using biyos::to_size;
 using biyos::test::allocated_bytes;
 using biyos::test::allocations;
+using biyos::test::exhausted;
 using biyos::test::Halving;
-using biyos::test::PendingFailure;
 using biyos::test::picture;
 using biyos::tree::Best;
 using biyos::tree::Box;
@@ -87,20 +86,6 @@ std::vector<Change> rising(Real value, std::size_t length)
         });
     }
     return changes;
-}
-
-template <typename Action> bool exhausted(std::size_t successes, Action action)
-{
-    const PendingFailure failure(successes);
-    try
-    {
-        action();
-    }
-    catch (const std::bad_alloc &)
-    {
-        return true;
-    }
-    return false;
 }
 
 template <typename Subject> std::size_t failures(Subject (*prepare)(), void (*action)(Subject &))

@@ -17,7 +17,6 @@
 #include <array>
 #include <bit>
 #include <cstddef>
-#include <new>
 #include <optional>
 #include <span>
 #include <string>
@@ -50,6 +49,7 @@ using biyos::Variable;
 using biyos::VariableKind;
 using biyos::widest;
 using biyos::test::allocations;
+using biyos::test::exhausted;
 using biyos::test::in_delivery;
 using biyos::test::PendingFailure;
 
@@ -97,20 +97,6 @@ void rename(Model &model, Index n)
     model.set_names(Family::Variable, indices, names);
 }
 
-bool runs_out(Model &model, Index n, std::size_t successes)
-{
-    const PendingFailure failure(successes);
-    try
-    {
-        rename(model, n);
-    }
-    catch (const std::bad_alloc &)
-    {
-        return true;
-    }
-    return false;
-}
-
 std::vector<std::string> names_of(const Model &model)
 {
     std::vector<std::string> found;
@@ -155,7 +141,7 @@ void expect_kept(Index n)
         Model model = named(n);
         const Model before = model;
         const std::string *kept = model.name_of(Family::Variable, n - 1);
-        if (!runs_out(model, n, successes))
+        if (!exhausted(successes, [&] { rename(model, n); }))
         {
             EXPECT_GT(successes, 0U);
             EXPECT_EQ(names_of(model), names_of(wanted));
@@ -186,16 +172,8 @@ bool runs_out_adding(Model &model, std::size_t successes)
     const std::vector<Index> functions{2, 0};
     const std::vector<Offset> starts{0, 2, 4};
     std::vector<LinearTerm> terms{{0, 1.0}, {2, 1.0}, {0, 1.0}, {2, 1.0}};
-    const PendingFailure failure(successes);
-    try
-    {
-        model.add_linear_terms(functions, starts, std::move(terms));
-    }
-    catch (const std::bad_alloc &)
-    {
-        return true;
-    }
-    return false;
+    return exhausted(successes,
+                     [&] { model.add_linear_terms(functions, starts, std::move(terms)); });
 }
 
 Model with_nodes()
@@ -333,27 +311,13 @@ std::vector<Offset> roots_of(const Model &model)
     return {roots.begin(), roots.end()};
 }
 
-bool runs_out_with(Model &model, void (*change)(Model &), std::size_t successes)
-{
-    const PendingFailure failure(successes);
-    try
-    {
-        change(model);
-    }
-    catch (const std::bad_alloc &)
-    {
-        return true;
-    }
-    return false;
-}
-
 void expect_graph(void (*change)(Model &), Offset added, Offset pwls = 0)
 {
     for (std::size_t successes = 0; successes < kAttempts; ++successes)
     {
         Model model = with_nodes();
         const Graph::Mark before = model.graph().mark();
-        if (!runs_out_with(model, change, successes))
+        if (!exhausted(successes, [&] { change(model); }))
         {
             EXPECT_GT(successes, 0U);
             EXPECT_EQ(model.graph().size(), before.nodes + added);
@@ -469,7 +433,7 @@ TEST(AllocationTest, Functions)
     {
         const Model before = with_nodes();
         Model model = before;
-        if (!runs_out_with(model, add_two, successes))
+        if (!exhausted(successes, [&] { add_two(model); }))
         {
             EXPECT_GT(successes, 0U);
             EXPECT_EQ(model.roots(0, 2).size(), 2U);
@@ -487,7 +451,7 @@ TEST(AllocationTest, Cones)
     {
         const Model before = with_cone();
         Model model = before;
-        if (!runs_out_with(model, add_cones, successes))
+        if (!exhausted(successes, [&] { add_cones(model); }))
         {
             EXPECT_GT(successes, 0U);
             EXPECT_EQ(model.n_cones(), 3);
@@ -531,7 +495,7 @@ TEST(AllocationTest, Attach)
     {
         const Model before = with_roots();
         Model model = before;
-        if (!runs_out_with(model, attach_all, successes))
+        if (!exhausted(successes, [&] { attach_all(model); }))
         {
             EXPECT_GT(successes, 0U);
             EXPECT_EQ(model.linear_terms(0, 3).size(), 3U);
@@ -552,7 +516,7 @@ TEST(AllocationTest, Clear)
     {
         Model model = with_roots();
         const Model before = model;
-        if (!runs_out_with(model, clear_two, successes))
+        if (!exhausted(successes, [&] { clear_two(model); }))
         {
             EXPECT_GT(successes, 0U);
             EXPECT_EQ(model.linear_terms(0, 3).size(), 0U);
@@ -577,7 +541,7 @@ TEST(AllocationTest, Tolerances)
     {
         const Model before = with_complements();
         Model model = before;
-        if (!runs_out_with(model, set_tolerances, successes))
+        if (!exhausted(successes, [&] { set_tolerances(model); }))
         {
             EXPECT_GT(successes, 0U);
             EXPECT_EQ(copy_cost(model), copy_cost(before) + 2);
@@ -596,7 +560,7 @@ TEST(AllocationTest, Deletion)
         Model before = with_complements();
         set_tolerances(before);
         Model model = before;
-        if (!runs_out_with(model, delete_two, successes))
+        if (!exhausted(successes, [&] { delete_two(model); }))
         {
             EXPECT_GT(successes, 0U);
             EXPECT_EQ(model.n_complements(), 2);
