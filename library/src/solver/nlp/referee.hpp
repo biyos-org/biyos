@@ -16,6 +16,8 @@
 #include "solver/nlp/verify.hpp"
 #include "solver/result.hpp"
 
+#include <optional>
+
 namespace biyos::solver::nlp
 {
 
@@ -46,6 +48,7 @@ class Referee final : public ipm::Exit
     bool accepts(const ipm::Iterate &iterate) override;
     const Point &recover(const ipm::Iterate &iterate);
     const stopping::Report &verify(const Point &point);
+    std::optional<Trial> trial(const Point &point);
 
   private:
     Point &expand(const ipm::Iterate &iterate);

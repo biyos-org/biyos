@@ -12,6 +12,7 @@
 #include "solver/mpcc/measure.hpp"
 #include "solver/result.hpp"
 
+#include <cmath>
 #include <cstddef>
 #include <optional>
 #include <span>
@@ -132,12 +133,34 @@ Real Recheck::stationarity(const Point &point)
     return linalg::infinity_norm(residual_);
 }
 
-const stopping::Report &Recheck::verify(const Point &point, stopping::Policy &policy, Timing timing)
+void Recheck::take(const Point &point)
 {
-    problem_.rows(point.x, values_);
     measure_.take(point.x, point.rows);
     place(point.x, bounds_);
     place(values_, rows_);
+}
+
+std::optional<Trial> Recheck::trial(const Point &point, stopping::Policy &policy, Timing timing)
+{
+    const Real objective = problem_.trial(point.x, values_);
+    if (!std::isfinite(objective) || !all_finite(values_))
+    {
+        return std::nullopt;
+    }
+    take(point);
+    stopping::Record record;
+    record.bounds = bounds_;
+    record.rows = rows_;
+    record.complements = measure_.entries();
+    const stopping::Report &report = policy.decide(record, timing);
+    return Trial{.objective = objective,
+                 .feasibility = check_of(report, stopping::kFeasibility).verdict};
+}
+
+const stopping::Report &Recheck::verify(const Point &point, stopping::Policy &policy, Timing timing)
+{
+    problem_.rows(point.x, values_);
+    take(point);
     bound_multipliers(bounds_, rows_, point, multipliers_);
     add_inequalities(measure_.sides(), measure_.multipliers(), multipliers_);
     gaps_of(bounds_, rows_, point, gaps_);

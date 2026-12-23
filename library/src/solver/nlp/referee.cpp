@@ -15,6 +15,7 @@
 #include "solver/nlp/presolved.hpp"
 #include "solver/result.hpp"
 
+#include <optional>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -90,6 +91,12 @@ const stopping::Report &Referee::verify(const Point &point, stopping::Policy &po
     const Timer timer(timing_.stream, timing_.tree, kSolver, "verify");
     audit_.check(point.x);
     return recheck_.verify(point, policy, timing_);
+}
+
+std::optional<Trial> Referee::trial(const Point &point)
+{
+    const Timer timer(timing_.stream, timing_.tree, kSolver, "feasibility");
+    return recheck_.trial(point, policies_.final, timing_);
 }
 
 }

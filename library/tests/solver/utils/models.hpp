@@ -3,11 +3,14 @@
 #include "core/numbers.hpp"
 #include "model/model.hpp"
 
+#include <span>
+
 namespace biyos::test
 {
 
 constexpr Real kEdge = 5.0;
 constexpr Real kDistant = 1e10;
+constexpr Real kSteep = 1e4;
 
 struct Pairing
 {
@@ -27,10 +30,13 @@ Model costly();
 Model spread(Index count);
 Model dense(Index count);
 Model tied(Real upper);
+Model joined(Real upper);
+Model simplex(std::span<const Real> costs);
 Model far_row(Real upper);
 Model double_well();
 Model heavy_row(Index fixed);
 Model overflowing(Index *evaluations = nullptr);
+Model punctured(int *status);
 Model weibull();
 Model underflowing();
 Model paired(const Pairing &pairing);
