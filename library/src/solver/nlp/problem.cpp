@@ -14,6 +14,7 @@
 #include "model/evaluation/evaluation.hpp"
 #include "model/model.hpp"
 #include "model/parts/attributes/records.hpp"
+#include "solver/mpcc/lift.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -56,43 +57,67 @@ Real sense_of(const Model &model) noexcept
     return model.n_objectives() == 0 ? 1.0 : sense_of(model.objective(0).sense);
 }
 
-void add(Records &records, Real lower, Real upper, Tolerance tolerance)
+void add(Records &records, Real lower, Real upper, Band own)
 {
     records.lower.push_back(lower);
     records.upper.push_back(upper);
-    records.own.push_back(band_of(tolerance));
+    records.own.push_back(own);
 }
 
-Records variables_of(const Model &model)
+Records variables_of(const Model &model, const mpcc::Lift &lift)
 {
     Records records;
     for (Index j = 0; j < model.n_variables(); ++j)
     {
         const Variable &variable = model.variable(j);
-        add(records, variable.lower, variable.upper, model.tolerance_of(Family::Variable, j));
+        const Band own = band_of(model.tolerance_of(Family::Variable, j));
+        add(records, variable.lower, variable.upper, own);
+    }
+    for (const mpcc::Column &column : lift.columns)
+    {
+        add(records, column.lower, column.upper, column.own);
     }
     return records;
 }
 
-Records rows_of(const Model &model)
+Records rows_of(const Model &model, const mpcc::Lift &lift)
 {
     Records records;
     for (Index i = 0; i < model.n_constraints(); ++i)
     {
         const Constraint &constraint = model.constraint(i);
-        add(records, constraint.lower, constraint.upper, model.tolerance_of(Family::Constraint, i));
+        const Band own = band_of(model.tolerance_of(Family::Constraint, i));
+        add(records, constraint.lower, constraint.upper, own);
+    }
+    for (const mpcc::Row &row : lift.rows)
+    {
+        add(records, row.lower, row.upper, row.own);
     }
     return records;
 }
 
-std::vector<Index> functions_of(const Model &model)
+std::vector<Index> functions_of(const Model &model, const mpcc::Lift &lift)
 {
     std::vector<Index> functions;
     for (Index i = 0; i < model.n_constraints(); ++i)
     {
         functions.push_back(model.constraint(i).function);
     }
+    for (const mpcc::Row &row : lift.rows)
+    {
+        functions.push_back(row.function);
+    }
     return functions;
+}
+
+std::vector<mpcc::Unit> units_of(const mpcc::Lift &lift)
+{
+    std::vector<mpcc::Unit> units;
+    for (const mpcc::Column &column : lift.columns)
+    {
+        units.push_back(column.unit);
+    }
+    return units;
 }
 
 std::vector<Offset> column_starts(const biyos::Pattern &pattern,
@@ -113,7 +138,8 @@ std::vector<Offset> column_starts(const biyos::Pattern &pattern,
 
 Mapped<linalg::Columns> jacobian_of(const biyos::Pattern &pattern,
                                     std::span<const Index> functions,
-                                    Index variables)
+                                    Index variables,
+                                    std::span<const mpcc::Unit> units)
 {
     std::vector<Offset> starts = column_starts(pattern, functions, variables);
     std::vector<Offset> next(starts.begin(), starts.end() - 1);
@@ -129,20 +155,34 @@ Mapped<linalg::Columns> jacobian_of(const biyos::Pattern &pattern,
             positions[at] = p;
         }
     }
+    for (const mpcc::Unit &unit : units)
+    {
+        rows.push_back(unit.row);
+        starts.push_back(to_offset(rows.size()));
+    }
     return {.pattern =
                 linalg::Columns(to_index(functions.size()), std::move(starts), std::move(rows)),
             .positions = std::move(positions)};
 }
 
-Padded hessian_of(const Lower &lower, Index variables)
+std::span<const Index> column_of(const Lower &lower, const mpcc::Prefix &prefix, Index j)
 {
+    if (j >= prefix.variables)
+    {
+        return {};
+    }
+    return slice(std::span(lower.rows), lower.starts, to_size(j));
+}
+
+Padded hessian_of(const Lower &lower, const mpcc::Lift &lift)
+{
+    const Index variables = lift.prefix.variables + to_index(lift.columns.size());
     std::vector<Offset> starts{0};
     std::vector<Index> rows;
     std::vector<Offset> added;
     for (Index j = 0; j < variables; ++j)
     {
-        const std::span<const Index> column =
-            slice(std::span(lower.rows), lower.starts, to_size(j));
+        const std::span<const Index> column = column_of(lower, lift.prefix, j);
         if (column.empty() || column.front() != j)
         {
             added.push_back(to_offset(rows.size()));
@@ -195,10 +235,13 @@ std::vector<Real> resolved(const Model &model, Family family, StartOf start_of)
     return starts;
 }
 
-Multipliers multipliers_of(const Model &model)
+Multipliers multipliers_of(const Model &model, const mpcc::Lift &lift)
 {
-    return {.rows = multiplier_starts_of(model, Family::Constraint),
-            .variables = multiplier_starts_of(model, Family::Variable)};
+    std::vector<Real> rows = multiplier_starts_of(model, Family::Constraint);
+    std::vector<Real> variables = multiplier_starts_of(model, Family::Variable);
+    rows.resize(rows.size() + lift.rows.size(), 0.0);
+    variables.resize(variables.size() + lift.columns.size(), 0.0);
+    return {.rows = std::move(rows), .variables = std::move(variables)};
 }
 
 }
@@ -213,15 +256,20 @@ std::vector<Real> multiplier_starts_of(const Model &model, Family family)
     return resolved(model, family, &Model::multiplier_start_of);
 }
 
-Problem::Problem(const Model &model, Evaluation &evaluation, const Lookup &lookup)
-    : evaluation_(evaluation), lookup_(lookup), objective_(objective_of(model)),
-      sense_(sense_of(model)), functions_(functions_of(model)), variables_(variables_of(model)),
-      rows_(rows_of(model)), multipliers_(multipliers_of(model)),
-      jacobian_(jacobian_of(evaluation.jacobian_pattern(), functions_, model.n_variables())),
-      hessian_(hessian_of(evaluation.hessian_pattern(), model.n_variables())),
-      values_(cache_of(to_size(model.n_variables()), to_size(model.n_functions()))),
-      derivatives_(
-          cache_of(to_size(model.n_variables()), evaluation.jacobian_pattern().variables.size())),
+Problem::Problem(const Model &model,
+                 Evaluation &evaluation,
+                 const Lookup &lookup,
+                 const mpcc::Lift &lift)
+    : evaluation_(evaluation), lookup_(lookup), inputs_(to_size(lift.prefix.variables)),
+      objective_(objective_of(model)), sense_(sense_of(model)),
+      functions_(functions_of(model, lift)), variables_(variables_of(model, lift)),
+      rows_(rows_of(model, lift)), multipliers_(multipliers_of(model, lift)),
+      units_(units_of(lift)),
+      jacobian_(
+          jacobian_of(evaluation.jacobian_pattern(), functions_, lift.prefix.variables, units_)),
+      hessian_(hessian_of(evaluation.hessian_pattern(), lift)),
+      values_(cache_of(inputs_, to_size(model.n_functions()))),
+      derivatives_(cache_of(inputs_, evaluation.jacobian_pattern().variables.size())),
       weights_(to_size(model.n_functions()))
 {
 }
@@ -293,6 +341,10 @@ void Problem::rows(std::span<const Real> x, std::span<Real> values)
     {
         values[i] = f[to_size(functions_[i])];
     }
+    for (std::size_t k = 0; k < units_.size(); ++k)
+    {
+        values[to_size(units_[k].row)] += units_[k].coefficient * x[inputs_ + k];
+    }
 }
 
 Real Problem::trial(std::span<const Real> x, std::span<Real> values)
@@ -307,9 +359,14 @@ Real Problem::trial(std::span<const Real> x, std::span<Real> values)
 void Problem::jacobian(std::span<const Real> x, std::span<Real> values)
 {
     const std::span<const Real> derivatives = jacobian_at(x);
-    for (std::size_t p = 0; p < values.size(); ++p)
+    const std::size_t evaluated = jacobian_.positions.size();
+    for (std::size_t p = 0; p < evaluated; ++p)
     {
         values[p] = derivatives[to_size(jacobian_.positions[p])];
+    }
+    for (std::size_t k = 0; k < units_.size(); ++k)
+    {
+        values[evaluated + k] = units_[k].coefficient;
     }
 }
 
@@ -328,7 +385,7 @@ void Problem::hessian(std::span<const Real> x,
         weights_[to_size(functions_[i])] += weights[i];
     }
     const std::span<Real> evaluated = values.first(values.size() - hessian_.added.size());
-    evaluation_.hessian(lookup_, {.x = x, .w = weights_, .v = {}}, evaluated);
+    evaluation_.hessian(lookup_, {.x = x.first(inputs_), .w = weights_, .v = {}}, evaluated);
     spread(values, hessian_.added);
 }
 
@@ -339,11 +396,12 @@ bool Problem::linear() const
 
 void Problem::refresh(std::span<const Real> x, evaluation::Outputs outputs)
 {
-    if (!fresh(values_, x))
+    const std::span<const Real> inputs = x.first(inputs_);
+    if (!fresh(values_, inputs))
     {
         values_.valid = false;
-        evaluation_.values(lookup_, x, values_.out, outputs);
-        remember(values_, x);
+        evaluation_.values(lookup_, inputs, values_.out, outputs);
+        remember(values_, inputs);
     }
 }
 
@@ -355,11 +413,12 @@ std::span<const Real> Problem::values_at(std::span<const Real> x)
 
 std::span<const Real> Problem::jacobian_at(std::span<const Real> x)
 {
-    if (!fresh(derivatives_, x))
+    const std::span<const Real> inputs = x.first(inputs_);
+    if (!fresh(derivatives_, inputs))
     {
         derivatives_.valid = false;
-        evaluation_.jacobian(lookup_, x, derivatives_.out);
-        remember(derivatives_, x);
+        evaluation_.jacobian(lookup_, inputs, derivatives_.out);
+        remember(derivatives_, inputs);
     }
     return derivatives_.out;
 }

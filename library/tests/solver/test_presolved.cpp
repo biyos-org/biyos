@@ -1,3 +1,4 @@
+#include "adapted.hpp"
 #include "core/env/env.hpp"
 #include "core/numbers.hpp"
 #include "core/numeric/limits.hpp"
@@ -71,6 +72,7 @@ using biyos::solver::nlp::Expansion;
 using biyos::solver::nlp::Lagrangian;
 using biyos::solver::nlp::Presolved;
 using biyos::solver::nlp::Problem;
+using biyos::test::adapted;
 using biyos::test::add_objective;
 using biyos::test::continuous;
 using biyos::test::infeasible;
@@ -243,7 +245,7 @@ class PresolvedTest : public testing::Test
     Problem adapt(const Model &model)
     {
         evaluation_.emplace(model, env_.stream(), env_.pool());
-        return Problem(model, *evaluation_, lookup_);
+        return adapted(model, *evaluation_, lookup_);
     }
 
     Engine engine() const { return Engine(env_.registry(), lookup_, kEmpty); }

@@ -3,16 +3,19 @@
 #include "core/numbers.hpp"
 #include "core/numeric/limits.hpp"
 #include "core/options/lookup.hpp"
+#include "derivatives.hpp"
 #include "ipm/form/pair.hpp"
 #include "model/evaluation/evaluation.hpp"
 #include "model/model.hpp"
 #include "models.hpp"
 #include "solver/mpcc/lift.hpp"
+#include "solver/nlp/problem.hpp"
 
 #include <gtest/gtest.h>
 
 #include <array>
 #include <memory>
+#include <span>
 #include <vector>
 
 namespace
@@ -28,13 +31,18 @@ using biyos::Lookup;
 using biyos::Model;
 using biyos::Offset;
 using biyos::Real;
+using biyos::to_size;
 using biyos::ipm::Side;
 using biyos::ipm::value_of;
 using biyos::solver::mpcc::Column;
 using biyos::solver::mpcc::Lift;
 using biyos::solver::mpcc::Row;
 using biyos::solver::mpcc::Unit;
+using biyos::solver::nlp::Problem;
 using biyos::test::continuous;
+using biyos::test::expect_hessian;
+using biyos::test::expect_jacobian;
+using biyos::test::rows_of;
 
 using Reals = std::vector<Real>;
 
@@ -46,6 +54,7 @@ constexpr Real kUpper = 2.0;
 constexpr Real kAbsolute = 1e-4;
 constexpr Real kRelative = 1e-5;
 const Reals kStart{0.0, -3.0};
+const Reals kPoint{0.7, -0.4};
 
 Model base()
 {
@@ -120,6 +129,12 @@ void expect_side(const Side &side, Index variable, Real sign, Real bound)
     EXPECT_EQ(side.bound, bound);
 }
 
+Reals lifted_rows(Problem &problem, const Lift &lift)
+{
+    const Reals rows = rows_of(problem, lift.start);
+    return {rows.begin() + lift.prefix.rows, rows.end()};
+}
+
 class LiftTest : public ::testing::Test
 {
   protected:
@@ -127,6 +142,11 @@ class LiftTest : public ::testing::Test
     {
         evaluation_ = std::make_unique<Evaluation>(model, env.stream(), env.pool());
         return biyos::solver::mpcc::lift(model, *evaluation_, lookup, start);
+    }
+
+    Problem adapt(const Model &model, const Lift &lifted)
+    {
+        return Problem(model, *evaluation_, lookup, lifted);
     }
 
     Env env;
@@ -242,6 +262,62 @@ TEST_F(LiftTest, Undefined)
 {
     const Model model = reciprocal(0.0, kInfinity);
     EXPECT_EQ(lift(model, {0.0}).start, (Reals{0.0, 0.0, 0.0}));
+}
+
+TEST_F(LiftTest, Start)
+{
+    const std::array records{
+        std::array{kLower, kInfinity},
+        std::array{-kInfinity, kUpper},
+        std::array{kLower, kUpper},
+    };
+    for (const std::array<Real, 2> &bounds : records)
+    {
+        const Model model = complemented(bounds[0], bounds[1]);
+        for (const Reals &start : {kStart, kPoint})
+        {
+            const Lift lifted = lift(model, start);
+            Problem problem = adapt(model, lifted);
+            EXPECT_EQ(lifted_rows(problem, lifted), Reals(lifted.rows.size(), 0.0));
+            const std::span<const Real> rows = problem.multiplier_starts().rows;
+            EXPECT_EQ(Reals(rows.begin() + 1, rows.end()), Reals(lifted.rows.size(), 0.0));
+        }
+    }
+}
+
+TEST_F(LiftTest, Shared)
+{
+    Model model = base();
+    model.add_complements(std::array{
+        Complement{.function = kBounded,
+                   .lower = kLower,
+                   .upper = kInfinity,
+                   .multiplier = kMultiplier},
+        Complement{.function = kBounded, .lower = -kInfinity, .upper = kUpper, .multiplier = kRow},
+    });
+    const Lift lifted = lift(model, kPoint);
+    ASSERT_EQ(lifted.columns.size(), 4U);
+    ASSERT_EQ(lifted.pairs.size(), 2U);
+    EXPECT_EQ(lifted.pairs[0].p.variable, 2);
+    EXPECT_EQ(lifted.pairs[1].p.variable, 4);
+    Problem problem = adapt(model, lifted);
+    EXPECT_EQ(problem.shape().variables, 6);
+    EXPECT_EQ(problem.shape().rows, 5);
+    const biyos::linalg::Columns &jacobian = problem.jacobian_pattern();
+    const std::span<const Index> first = jacobian.rows().first(to_size(jacobian.starts()[1]));
+    EXPECT_EQ(std::vector<Index>(first.begin(), first.end()), (std::vector<Index>{1, 2, 3}));
+    expect_jacobian(problem, {0.7, -0.4, 1.2, 0.3, -0.5, 0.9});
+}
+
+TEST_F(LiftTest, Derivatives)
+{
+    const Model model = complemented(kLower, kUpper);
+    const Lift lifted = lift(model, kPoint);
+    Problem problem = adapt(model, lifted);
+    const Reals x{0.7, -0.4, 1.2, 0.3, 0.6};
+    expect_jacobian(problem, x);
+    expect_hessian(problem, x, 0.5, {0.3, -0.8, 1.7});
+    EXPECT_EQ(problem.hessian_pattern().size(), 5);
 }
 
 }

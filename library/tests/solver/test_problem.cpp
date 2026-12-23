@@ -1,3 +1,4 @@
+#include "adapted.hpp"
 #include "core/env/env.hpp"
 #include "core/env/error.hpp"
 #include "core/numbers.hpp"
@@ -38,6 +39,7 @@ using biyos::Real;
 using biyos::solver::nlp::multiplier_starts_of;
 using biyos::solver::nlp::Problem;
 using biyos::solver::nlp::starts_of;
+using biyos::test::adapted;
 using biyos::test::add_objective;
 using biyos::test::continuous;
 using biyos::test::expect_derivatives;
@@ -85,7 +87,7 @@ class ProblemTest : public ::testing::Test
     Problem adapt(const Model &model)
     {
         evaluation_ = std::make_unique<Evaluation>(model, env.stream(), env.pool());
-        return Problem(model, *evaluation_, lookup);
+        return adapted(model, *evaluation_, lookup);
     }
 
     Env env;

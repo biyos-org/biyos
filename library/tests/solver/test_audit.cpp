@@ -1,3 +1,4 @@
+#include "adapted.hpp"
 #include "core/env/env.hpp"
 #include "core/env/error.hpp"
 #include "core/events/events.hpp"
@@ -54,6 +55,7 @@ using biyos::solver::Point;
 using biyos::solver::nlp::Audit;
 using biyos::solver::nlp::Presolved;
 using biyos::solver::nlp::Problem;
+using biyos::test::adapted;
 using biyos::test::column;
 using biyos::test::Line;
 using biyos::test::model_of;
@@ -115,7 +117,7 @@ class AuditTest : public testing::Test
     Problem adapt()
     {
         evaluation.emplace(model, env.stream(), env.pool());
-        return Problem(model, *evaluation, lookup);
+        return adapted(model, *evaluation, lookup);
     }
 
     void check(const Reduction &reduction, const Reals &x)

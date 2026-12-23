@@ -1,3 +1,4 @@
+#include "adapted.hpp"
 #include "core/env/env.hpp"
 #include "core/env/status.hpp"
 #include "core/numbers.hpp"
@@ -116,7 +117,7 @@ class Harness : public testing::Test
     std::vector<Real> start;
     Model model;
     Evaluation evaluation{model, env.stream(), env.pool()};
-    Problem problem{model, evaluation, lookup};
+    Problem problem = biyos::test::adapted(model, evaluation, lookup);
     Engine engine{env.registry(), lookup, {}};
     Presolved presolved{problem, biyos::test::reduction_of(model), engine};
     Form form = Form::build(presolved, lookup, timing);
