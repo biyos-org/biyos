@@ -1,9 +1,14 @@
+#include "branch/rule.hpp"
+#include "core/bricks/registry.hpp"
 #include "core/env/status.hpp"
 #include "core/numbers.hpp"
 #include "core/numeric/identical.hpp"
+#include "core/options/lookup.hpp"
+#include "core/options/options.hpp"
 #include "mixed.hpp"
 #include "model/kinds.hpp"
 #include "model/model.hpp"
+#include "models.hpp"
 #include "rig.hpp"
 #include "solver/search/explorer.hpp"
 #include "tree/domain.hpp"
@@ -12,16 +17,63 @@
 
 #include <gtest/gtest.h>
 
+#include <memory>
+#include <optional>
 #include <span>
 
 namespace
 {
 
 using biyos::TerminationStatus;
+using biyos::branch::BranchingRule;
 using biyos::solver::search::Explorer;
 using biyos::test::bowl;
 using biyos::test::built;
+using biyos::test::Mixed;
 using biyos::test::Rig;
+using biyos::tree::Node;
+
+constexpr Node kNode{.id = 0,
+                     .bound = 0.5,
+                     .proven = 0.25,
+                     .estimate = 0.5,
+                     .parent = 0,
+                     .depth = 0,
+                     .start = 0,
+                     .count = 0,
+                     .live = 0,
+                     .state = biyos::tree::State::Open};
+constexpr biyos::tree::Bounds kBounds{.pruning = 2.5, .proven = 1.5};
+
+struct Seen
+{
+    std::optional<Node> node;
+};
+
+class Watcher final : public BranchingRule
+{
+  public:
+    explicit Watcher(Seen &seen) : seen_(seen) {}
+
+  private:
+    biyos::branch::Split do_split(const biyos::branch::Subject &subject) override
+    {
+        seen_.node = subject.node;
+        return {};
+    }
+
+    Seen &seen_;
+};
+
+struct Watching
+{
+    Seen *seen;
+
+    std::unique_ptr<BranchingRule> operator()(const biyos::Lookup &) const
+    {
+        return std::make_unique<Watcher>(*seen);
+    }
+};
 
 class Interrupting final : public biyos::tree::Explorer
 {
@@ -54,6 +106,16 @@ biyos::tree::Result searched(Rig &rig, biyos::tree::Explorer &explorer)
 {
     biyos::tree::Search search(rig.env.registry(), rig.lookup, rig.node.box());
     return search.run(explorer, rig.deadline, rig.timing);
+}
+
+Mixed uneven()
+{
+    return {
+        .columns = {biyos::test::integer(0.0, 10.0), biyos::test::integer(0.0, 1.0)},
+        .linear = {-6.0, -1.0},
+        .squares = {1.0, 1.0},
+        .rows = {{.linear = {1.0, 1.0}, .squares = {}, .lower = -biyos::kInfinity, .upper = 20.0}},
+        .sense = biyos::ObjectiveSense::Minimize};
 }
 
 Explorer explorer_of(Rig &rig)
@@ -93,4 +155,28 @@ TEST(ExplorerTest, Late)
     const biyos::tree::Result result = searched(rig, explorer);
     EXPECT_EQ(result.report.status, TerminationStatus::TimeLimit);
     EXPECT_EQ(result.tree.nodes, 0);
+}
+
+TEST(ExplorerTest, Point)
+{
+    Rig rig(built(uneven()));
+    Explorer explorer = explorer_of(rig);
+    const biyos::tree::Box box = rig.node.box();
+    static_cast<void>(explorer.evaluate(kNode, box, biyos::kInfinity));
+    const std::span<const biyos::tree::Branch> branches = explorer.split(kNode, box, kBounds);
+    ASSERT_EQ(branches.size(), 2U);
+    EXPECT_EQ(branches[0].changes[0].column, 1);
+}
+
+TEST(ExplorerTest, Merged)
+{
+    Rig rig(built(bowl()));
+    Seen seen;
+    rig.env.registry().add_user<BranchingRule>("watch", Watching{.seen = &seen});
+    rig.env.options().set_string(biyos::Option::BranchRule, "watch");
+    Explorer explorer = explorer_of(rig);
+    static_cast<void>(explorer.split(kNode, rig.node.box(), kBounds));
+    ASSERT_TRUE(seen.node);
+    EXPECT_TRUE(biyos::identical(seen.node->bound, kBounds.pruning));
+    EXPECT_TRUE(biyos::identical(seen.node->proven, kBounds.proven));
 }
