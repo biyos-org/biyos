@@ -36,7 +36,7 @@ objective 0.500 at (0.500, 1.500)
 row multiplier -1.000
 ```
 
-Termination 102 is `BIYOS_TRM_LOCAL` and claim 1 is `BIYOS_CLM_LOCAL`: the point is a local optimum. The row multiplier is negative because the upper bound of the row binds. A multiplier is positive when its lower bound binds, for a minimisation and a maximisation alike. [Solving](#sec-capi-result) gives the rule and every reader.
+Termination 102 is `BIYOS_TRM_LOCAL` and claim 1 is `BIYOS_CLM_LOCAL`: the point is a local optimum. The model is convex, yet the claim is local. A solve claims a global optimum only when it proves that no feasible point is better than the returned one by more than the gap tolerances, and this one stops just short of the default `gaptol_rel`. With `gaptol_rel` at 1e-6 it ends `BIYOS_TRM_OPTIMAL` with the claim `BIYOS_CLM_GLOBAL`. The row multiplier is negative because the upper bound of the row binds. A multiplier is positive when its lower bound binds, for a minimisation and a maximisation alike. [Solving](#sec-capi-result) gives the rule and every reader.
 
 ## Reading the report {#sec-solve-tests}
 
