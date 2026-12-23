@@ -25,11 +25,6 @@ struct Piece
     Real to;
 };
 
-Interval point(Real value) noexcept
-{
-    return {value, value};
-}
-
 bool is_flat(const PiecewiseLinear &pwl, std::size_t segment) noexcept
 {
     return is_zero(pwl.y[segment + 1] - pwl.y[segment]);
@@ -61,9 +56,9 @@ Interval rise_over(Interval slope, Real from, Real t) noexcept
 {
     if (std::isinf(t - from))
     {
-        return slope * point(t) + -(slope * point(from));
+        return slope * Interval::point(t) + -(slope * Interval::point(from));
     }
-    return slope * (point(t) + point(-from));
+    return slope * (Interval::point(t) + Interval::point(-from));
 }
 
 Interval value_at(const PiecewiseLinear &pwl, const Piece &piece, Real t) noexcept
@@ -72,9 +67,9 @@ Interval value_at(const PiecewiseLinear &pwl, const Piece &piece, Real t) noexce
     const Real y = pwl.y[piece.anchor];
     if (is_zero(t - x))
     {
-        return point(y);
+        return Interval::point(y);
     }
-    return point(y) + rise_over(slope(pwl, piece.segment), x, t);
+    return Interval::point(y) + rise_over(slope(pwl, piece.segment), x, t);
 }
 
 Real lowest(const PiecewiseLinear &pwl, const Piece &piece, Real t) noexcept
@@ -91,7 +86,7 @@ Interval range_of(const PiecewiseLinear &pwl, const Piece &piece) noexcept
 {
     if (is_flat(pwl, piece.segment))
     {
-        return point(pwl.y[piece.anchor]);
+        return Interval::point(pwl.y[piece.anchor]);
     }
     const bool rising = pwl.y[piece.segment + 1] > pwl.y[piece.segment];
     const Real low = rising ? piece.from : piece.to;
@@ -107,8 +102,8 @@ Interval slope(const PiecewiseLinear &pwl, std::size_t segment) noexcept
     {
         return {0.0, 0.0};
     }
-    const Interval rise = point(pwl.y[segment + 1]) + point(-pwl.y[segment]);
-    return rise / (point(pwl.x[segment + 1]) + point(-pwl.x[segment]));
+    const Interval rise = Interval::point(pwl.y[segment + 1]) + Interval::point(-pwl.y[segment]);
+    return rise / (Interval::point(pwl.x[segment + 1]) + Interval::point(-pwl.x[segment]));
 }
 
 Interval piecewise(const PiecewiseLinear &pwl, Interval child) noexcept

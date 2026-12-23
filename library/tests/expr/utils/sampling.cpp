@@ -6,6 +6,7 @@
 #include "expr/analysis/intervals/interval.hpp"
 #include "expr/graph/graph.hpp"
 #include "expr/graph/node.hpp"
+#include "random.hpp"
 #include "reference.hpp"
 #include "sweep.hpp"
 
@@ -37,8 +38,10 @@ using biyos::test::Engine;
 using biyos::test::interval_text;
 using biyos::test::kVariables;
 using biyos::test::Parameters;
+using biyos::test::pick;
 using biyos::test::Point;
 using biyos::test::text;
+using biyos::test::unit;
 
 constexpr Real kInfinity = std::numeric_limits<Real>::infinity();
 constexpr Real kHalfPi = std::numbers::pi / 2;
@@ -87,16 +90,6 @@ constexpr std::array kExponents{
 };
 
 constexpr std::array kPositive{0.1, 1.0 / 3, 0.5, 1.0, 1.5, 2.0, 3.0};
-
-Real unit(Engine &engine)
-{
-    return static_cast<Real>(engine() >> 11) * 0x1p-53;
-}
-
-std::size_t pick(Engine &engine, std::size_t n)
-{
-    return static_cast<std::size_t>(engine() % n);
-}
 
 Real endpoint(Engine &engine)
 {

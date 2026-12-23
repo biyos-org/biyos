@@ -360,6 +360,8 @@ add_library(biyos_internal ${internal_kind}
     presolve/reduce/fixed.cpp
     presolve/reduce/reduce.cpp
     presolve/reduce/singleton.cpp
+    relax/envelopes/product.cpp
+    relax/envelopes/square.cpp
     solver/bricks.cpp
     solver/mpcc/lift.cpp
     solver/nlp/audit.cpp

@@ -83,11 +83,6 @@ std::vector<Real> exact_values()
     return values;
 }
 
-Interval point(Real value)
-{
-    return {value, value};
-}
-
 }
 
 TEST(IntervalTest, Bounds)
@@ -103,6 +98,9 @@ TEST(IntervalTest, Bounds)
     EXPECT_EQ(bits(Interval(2.0, 1.0).lower()), bits(kInfinity));
     EXPECT_EQ(bits(Interval(2.0, 1.0).upper()), bits(-kInfinity));
     EXPECT_TRUE(exact(kAll, -kInfinity, kInfinity));
+    EXPECT_TRUE(exact(Interval::point(-2.5), -2.5, -2.5));
+    EXPECT_TRUE(Interval::point(kInfinity).is_empty());
+    EXPECT_TRUE(Interval::point(kNan).is_empty());
     EXPECT_TRUE(exact(hull(Interval::empty(), {1.0, 2.0}), 1.0, 2.0));
     EXPECT_TRUE(exact(hull({-1.0, 0.0}, {1.0, 2.0}), -1.0, 2.0));
     EXPECT_TRUE(exact(meet({0.0, 2.0}, {1.0, 3.0}), 1.0, 2.0));
@@ -149,37 +147,38 @@ TEST(IntervalTest, Sums)
     const Interval sum = Interval(1.0, 2.0) + Interval(0.1, 0.2);
     EXPECT_TRUE(holds(sum, 1.1, 2.2));
     EXPECT_TRUE(within(sum, shifted(1.1, -1), shifted(2.2, 1)));
-    EXPECT_TRUE(exact(point(0.0) + Interval(1.0, 2.0), 1.0, 2.0));
+    EXPECT_TRUE(exact(Interval::point(0.0) + Interval(1.0, 2.0), 1.0, 2.0));
     EXPECT_TRUE(exact(Interval(-kInfinity, 0.0) + Interval(1.0, 2.0), -kInfinity, 2.0));
-    EXPECT_TRUE(exact(point(kLargest) + point(kLargest), kLargest, kInfinity));
+    EXPECT_TRUE(exact(Interval::point(kLargest) + Interval::point(kLargest), kLargest, kInfinity));
     EXPECT_TRUE((Interval::empty() + kAll).is_empty());
 }
 
 TEST(IntervalTest, Products)
 {
-    EXPECT_TRUE(exact(point(0.0) * kAll, 0.0, 0.0));
-    EXPECT_TRUE(holds(point(2.0) * Interval(-kInfinity, 1.0), -kInfinity, 2.0));
-    EXPECT_TRUE(within(point(2.0) * Interval(-kInfinity, 1.0), -kInfinity, shifted(2.0, 1)));
+    EXPECT_TRUE(exact(Interval::point(0.0) * kAll, 0.0, 0.0));
+    EXPECT_TRUE(holds(Interval::point(2.0) * Interval(-kInfinity, 1.0), -kInfinity, 2.0));
+    EXPECT_TRUE(
+        within(Interval::point(2.0) * Interval(-kInfinity, 1.0), -kInfinity, shifted(2.0, 1)));
     EXPECT_TRUE(holds(Interval(-2.0, 3.0) * Interval(-1.0, 4.0), -8.0, 12.0));
     EXPECT_TRUE(
         within(Interval(-2.0, 3.0) * Interval(-1.0, 4.0), shifted(-8.0, -1), shifted(12.0, 1)));
     const Interval negative(-kInfinity, -1.0);
     EXPECT_TRUE(holds(negative * negative, 1.0, kInfinity));
     EXPECT_TRUE(within(negative * negative, shifted(1.0, -1), kInfinity));
-    EXPECT_TRUE(exact(point(kTiny) * point(kTiny), 0.0, kSmallest));
-    EXPECT_TRUE(exact(point(-kTiny) * point(kTiny), -kSmallest, 0.0));
+    EXPECT_TRUE(exact(Interval::point(kTiny) * Interval::point(kTiny), 0.0, kSmallest));
+    EXPECT_TRUE(exact(Interval::point(-kTiny) * Interval::point(kTiny), -kSmallest, 0.0));
     EXPECT_TRUE((Interval::empty() * kAll).is_empty());
 }
 
 TEST(IntervalTest, Division)
 {
-    const Interval one = point(1.0);
+    const Interval one = Interval::point(1.0);
     EXPECT_TRUE(holds(one / Interval(0.0, 1.0), 1.0, kInfinity));
     EXPECT_TRUE(within(one / Interval(0.0, 1.0), shifted(1.0, -1), kInfinity));
     EXPECT_TRUE(holds(one / Interval(-1.0, 0.0), -kInfinity, -1.0));
     EXPECT_TRUE(within(one / Interval(-1.0, 0.0), -kInfinity, shifted(-1.0, 1)));
     EXPECT_TRUE(exact(one / Interval(-1.0, 1.0), -kInfinity, kInfinity));
-    EXPECT_TRUE(exact(point(0.0) / Interval(-1.0, 1.0), 0.0, 0.0));
+    EXPECT_TRUE(exact(Interval::point(0.0) / Interval(-1.0, 1.0), 0.0, 0.0));
     EXPECT_TRUE(exact(Interval(0.0, 2.0) / Interval(0.0, 1.0), 0.0, kInfinity));
     EXPECT_TRUE(exact(Interval(-1.0, 2.0) / Interval(0.0, 1.0), -kInfinity, kInfinity));
     EXPECT_TRUE(holds(Interval(-2.0, -1.0) / Interval(-1.0, 0.0), 1.0, kInfinity));
@@ -190,8 +189,8 @@ TEST(IntervalTest, Division)
     EXPECT_TRUE(exact(kAll / Interval(1.0, kInfinity), -kInfinity, kInfinity));
     EXPECT_TRUE(holds(Interval(1.0, 2.0) / Interval(1.0, kInfinity), 0.0, 2.0));
     EXPECT_TRUE(within(Interval(1.0, 2.0) / Interval(1.0, kInfinity), 0.0, shifted(2.0, 1)));
-    EXPECT_TRUE((Interval(1.0, 2.0) / point(0.0)).is_empty());
-    EXPECT_TRUE((point(0.0) / point(0.0)).is_empty());
+    EXPECT_TRUE((Interval(1.0, 2.0) / Interval::point(0.0)).is_empty());
+    EXPECT_TRUE((Interval::point(0.0) / Interval::point(0.0)).is_empty());
     EXPECT_TRUE((Interval(0.0, 1.0) / Interval::empty()).is_empty());
 }
 

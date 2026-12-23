@@ -372,6 +372,14 @@ biyos_add_test(test_presolve
 target_include_directories(test_presolve PRIVATE presolve/utils utils)
 target_link_libraries(test_presolve PRIVATE biyos_internal)
 
+biyos_add_test(test_relax
+    relax/envelopes/test_product.cpp
+    relax/envelopes/test_square.cpp
+    relax/utils/boxes.cpp
+    relax/utils/exact.cpp)
+target_include_directories(test_relax PRIVATE relax/utils utils)
+target_link_libraries(test_relax PRIVATE biyos_internal)
+
 biyos_add_test(test_tree
     tree/test_domain.cpp
     tree/test_select.cpp

@@ -7,7 +7,7 @@ io: core expr model
 presolve: core linalg model
 simplex: core linalg
 ipm: core linalg cones
-relax: core model expr cones
+relax: core linalg model expr cones
 propagate: core model expr relax simplex ipm
 tree: core
 branch: core tree model relax

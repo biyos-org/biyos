@@ -249,15 +249,12 @@ constexpr std::array<Composite, 7> kComposites{
     shared,
 };
 
-Interval point_box(Real value)
-{
-    return {value, value};
-}
-
 void expect_margin(Operator op, const Point &point, int steps)
 {
     const Graph graph = operator_graph(op, kFixed);
-    const std::array box{point_box(point[0]), point_box(point[1]), point_box(point[2])};
+    const std::array box{Interval::point(point[0]),
+                         Interval::point(point[1]),
+                         Interval::point(point[2])};
     const std::vector<Interval> nodes = enclosures(graph, box);
     std::vector<Real> values(nodes.size());
     evaluate(graph, point, values);

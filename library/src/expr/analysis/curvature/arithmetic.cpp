@@ -168,7 +168,7 @@ Curvature sum_curvature(std::span<const Real> weights, std::span<Argument> argum
 {
     for (std::size_t k = 0; k < weights.size(); ++k)
     {
-        arguments[k] = {.monotonicity = monotonicity_of({weights[k], weights[k]})};
+        arguments[k] = {.monotonicity = monotonicity_of(Interval::point(weights[k]))};
     }
     return Curvature::Affine;
 }
