@@ -12,6 +12,7 @@ namespace biyos::presolve
 class Matrix;
 struct Reduction;
 struct Step;
+struct Box;
 struct Multipliers;
 
 struct Queue
@@ -28,6 +29,7 @@ class Presolver : public Brick
     void reduce(const Queue &queue, Reduction &reduction, Queue &changes);
     void undo(const Matrix &matrix,
               const Step &step,
+              const Box &box,
               const Multipliers &multipliers) const noexcept;
     void forward(const Matrix &matrix,
                  const Step &step,
@@ -37,6 +39,7 @@ class Presolver : public Brick
     virtual void do_reduce(const Queue &queue, Reduction &reduction, Queue &changes) = 0;
     virtual void do_undo(const Matrix &matrix,
                          const Step &step,
+                         const Box &box,
                          const Multipliers &multipliers) const noexcept = 0;
     virtual void do_forward(const Matrix &matrix,
                             const Step &step,

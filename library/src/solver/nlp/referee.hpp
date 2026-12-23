@@ -10,6 +10,7 @@
 #include "ipm/form/form.hpp"
 #include "ipm/form/iterate.hpp"
 #include "ipm/form/problem.hpp"
+#include "presolve/duals.hpp"
 #include "presolve/engine.hpp"
 #include "presolve/reduction.hpp"
 #include "solver/mpcc/lift.hpp"
@@ -67,6 +68,7 @@ class Referee final : public ipm::Exit
     ipm::Problem &problem_;
     const presolve::Reduction &reduction_;
     const presolve::Engine &engine_;
+    presolve::Box box_;
     Expansion expansion_;
     Audit audit_;
     Recheck recheck_;

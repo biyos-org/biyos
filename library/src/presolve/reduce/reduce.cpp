@@ -12,9 +12,10 @@ void Presolver::reduce(const Queue &queue, Reduction &reduction, Queue &changes)
 
 void Presolver::undo(const Matrix &matrix,
                      const Step &step,
+                     const Box &box,
                      const Multipliers &multipliers) const noexcept
 {
-    do_undo(matrix, step, multipliers);
+    do_undo(matrix, step, box, multipliers);
 }
 
 void Presolver::forward(const Matrix &matrix,

@@ -10,6 +10,7 @@
 #include "presolve/reduce/reduce.hpp"
 #include "presolve/reduction.hpp"
 #include "registered.hpp"
+#include "sides.hpp"
 
 #include <gtest/gtest.h>
 
@@ -32,6 +33,7 @@ using biyos::Offset;
 using biyos::Option;
 using biyos::Real;
 using biyos::Variable;
+using biyos::presolve::Box;
 using biyos::presolve::Column;
 using biyos::presolve::kNone;
 using biyos::presolve::Multipliers;
@@ -41,6 +43,7 @@ using biyos::test::column;
 using biyos::test::Line;
 using biyos::test::model_of;
 using biyos::test::reduction_of;
+using biyos::test::sides_of;
 
 constexpr Real kFeastol = 1e-6;
 const Real kAbove = std::nextafter(1.0, 2.0);
@@ -122,10 +125,15 @@ class SingletonTest : public biyos::test::Registered
 
     void undo(const Reduction &reduction, const Multipliers &multipliers) const
     {
+        undo(reduction, sides_of(reduction.matrix).box(), multipliers);
+    }
+
+    void undo(const Reduction &reduction, const Box &box, const Multipliers &multipliers) const
+    {
         const std::unique_ptr<biyos::presolve::Presolver> brick = made("singleton");
         for (auto step = reduction.steps.rbegin(); step != reduction.steps.rend(); ++step)
         {
-            brick->undo(reduction.matrix, *step, multipliers);
+            brick->undo(reduction.matrix, *step, box, multipliers);
         }
     }
 

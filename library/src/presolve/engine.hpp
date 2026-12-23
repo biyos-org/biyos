@@ -39,7 +39,7 @@ class Engine
     Engine(const Registry &registry, const Lookup &lookup, std::span<const Stage> stages);
 
     Reduction reduce(const Model &model, Timing timing);
-    void undo(const Reduction &reduction, Multipliers multipliers) const noexcept;
+    void undo(const Reduction &reduction, Box box, Multipliers multipliers) const noexcept;
     void forward(const Reduction &reduction, Multipliers multipliers) const noexcept;
 
   private:

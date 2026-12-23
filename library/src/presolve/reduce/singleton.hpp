@@ -15,6 +15,7 @@ class Singleton final : public Presolver
     void do_reduce(const Queue &queue, Reduction &reduction, Queue &changes) override;
     void do_undo(const Matrix &matrix,
                  const Step &step,
+                 const Box &box,
                  const Multipliers &multipliers) const noexcept override;
     void do_forward(const Matrix &matrix,
                     const Step &step,

@@ -242,6 +242,7 @@ void Singleton::do_reduce(const Queue &queue, Reduction &reduction, Queue &chang
 
 void Singleton::do_undo(const Matrix &matrix,
                         const Step &step,
+                        const Box &,
                         const Multipliers &multipliers) const noexcept
 {
     const Real z = multipliers.bounds[to_size(step.column)];

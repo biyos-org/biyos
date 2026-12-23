@@ -8,6 +8,12 @@
 namespace biyos::presolve
 {
 
+struct Box
+{
+    std::span<const Real> lower;
+    std::span<const Real> upper;
+};
+
 struct Multipliers
 {
     std::span<Real> rows;

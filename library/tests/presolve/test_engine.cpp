@@ -15,6 +15,7 @@
 #include "presolve/matrix.hpp"
 #include "presolve/reduce/reduce.hpp"
 #include "presolve/reduction.hpp"
+#include "sides.hpp"
 #include "solver/bricks.hpp"
 
 #include <gtest/gtest.h>
@@ -44,6 +45,7 @@ using biyos::Option;
 using biyos::Real;
 using biyos::Timing;
 using biyos::TimingTree;
+using biyos::presolve::Box;
 using biyos::presolve::Engine;
 using biyos::presolve::Matrix;
 using biyos::presolve::Multipliers;
@@ -56,6 +58,7 @@ using biyos::presolve::Step;
 using biyos::test::column;
 using biyos::test::Line;
 using biyos::test::model_of;
+using biyos::test::sides_of;
 
 Model fixed_row(Real right)
 {
@@ -114,7 +117,10 @@ class Recorder : public Presolver
         }
     }
 
-    void do_undo(const Matrix &, const Step &step, const Multipliers &) const noexcept override
+    void do_undo(const Matrix &,
+                 const Step &step,
+                 const Box &,
+                 const Multipliers &) const noexcept override
     {
         log_.push_back(step.column);
     }
@@ -359,7 +365,9 @@ TEST_F(EngineTest, StepOrder)
     const Reduction reduction = reduced(engine, fixed_row(3.0));
     std::array<Real, 1> lambda{0.0};
     std::array<Real, 2> z{0.0, 0.0};
-    engine.undo(reduction, Multipliers{.rows = lambda, .bounds = z});
+    engine.undo(reduction,
+                sides_of(reduction.matrix).box(),
+                Multipliers{.rows = lambda, .bounds = z});
     engine.forward(reduction, Multipliers{.rows = lambda, .bounds = z});
     EXPECT_EQ(log_, (std::vector<Index>{1, 0, 0, 1}));
 }
@@ -370,7 +378,9 @@ TEST_F(EngineTest, Postsolve)
     const Reduction reduction = reduced(engine, fixed_row(3.0));
     std::array<Real, 1> lambda{2.0};
     std::array<Real, 2> z{0.5, -0.5};
-    engine.undo(reduction, Multipliers{.rows = lambda, .bounds = z});
+    engine.undo(reduction,
+                sides_of(reduction.matrix).box(),
+                Multipliers{.rows = lambda, .bounds = z});
     EXPECT_TRUE(identical(lambda[0], 0.0));
     EXPECT_TRUE(identical(z[0], 2.5));
     EXPECT_TRUE(identical(z[1], 1.5));
@@ -389,7 +399,9 @@ TEST_F(EngineTest, PostsolveOff)
     std::array<Real, 1> lambda{2.0};
     std::array<Real, 2> z{0.5, -0.5};
     engine.forward(reduction, Multipliers{.rows = lambda, .bounds = z});
-    engine.undo(reduction, Multipliers{.rows = lambda, .bounds = z});
+    engine.undo(reduction,
+                sides_of(reduction.matrix).box(),
+                Multipliers{.rows = lambda, .bounds = z});
     EXPECT_TRUE(identical(lambda[0], 2.0));
     EXPECT_TRUE(identical(z[0], 0.5));
     EXPECT_TRUE(identical(z[1], -0.5));

@@ -9,6 +9,7 @@
 #include "presolve/reduce/reduce.hpp"
 #include "presolve/reduction.hpp"
 #include "registered.hpp"
+#include "sides.hpp"
 
 #include <gtest/gtest.h>
 
@@ -39,6 +40,8 @@ using biyos::test::Line;
 using biyos::test::presolve_env;
 using biyos::test::reduction_of;
 using biyos::test::registered;
+using biyos::test::Sides;
+using biyos::test::sides_of;
 
 constexpr std::array<Real, 4> kGradient{2.0, -2.0, -2.0, 1.0};
 constexpr std::array<Real, 4> kRowsAtSolution{-1.0, 0.0, 0.0, -0.5};
@@ -112,9 +115,10 @@ class ReductionTest : public Contract<Presolver, presolve_env>
 
     void undo(const Multipliers &multipliers) const
     {
+        const Sides sides = sides_of(reduction_.matrix);
         for (const Step &step : std::views::reverse(reduction_.steps))
         {
-            brick_->undo(reduction_.matrix, step, multipliers);
+            brick_->undo(reduction_.matrix, step, sides.box(), multipliers);
         }
     }
 

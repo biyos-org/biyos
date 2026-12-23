@@ -64,6 +64,7 @@ void Empty::do_reduce(const Queue &queue, Reduction &reduction, Queue &)
 
 void Empty::do_undo(const Matrix &matrix,
                     const Step &step,
+                    const Box &,
                     const Multipliers &multipliers) const noexcept
 {
     drop(matrix, step.row, multipliers);

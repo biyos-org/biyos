@@ -28,7 +28,9 @@ void Fixed::do_reduce(const Queue &queue, Reduction &reduction, Queue &changes)
     }
 }
 
-void Fixed::do_undo(const Matrix &, const Step &, const Multipliers &) const noexcept {}
+void Fixed::do_undo(const Matrix &, const Step &, const Box &, const Multipliers &) const noexcept
+{
+}
 
 void Fixed::do_forward(const Matrix &, const Step &, const Multipliers &) const noexcept {}
 

@@ -12,6 +12,7 @@
 #include "ipm/form/form.hpp"
 #include "ipm/form/iterate.hpp"
 #include "ipm/form/problem.hpp"
+#include "presolve/duals.hpp"
 #include "presolve/engine.hpp"
 #include "presolve/notices.hpp"
 #include "presolve/reduction.hpp"
@@ -52,6 +53,12 @@ std::span<const stopping::Slot> final_slots(Stopping preset, const mpcc::Lift &l
     return lifted.links.empty() ? stopping::slots_of(preset) : stopping::final_slots_of(preset);
 }
 
+presolve::Box box_of(const ipm::Form &form) noexcept
+{
+    const ipm::Box &box = form.original().variables.box;
+    return {.lower = box.lower, .upper = box.upper};
+}
+
 bool feasible(const stopping::Report &report)
 {
     return check_of(report, stopping::kFeasibility).verdict == stopping::Verdict::Passed;
@@ -76,7 +83,7 @@ Referee::Referee(const ipm::Form &form,
                  Policies &policies,
                  Timing timing)
     : problem_(problem), reduction_(postsolve.reduction), engine_(postsolve.engine),
-      expansion_(form, postsolve.presolved),
+      box_(box_of(form)), expansion_(form, postsolve.presolved),
       audit_(problem, postsolve.reduction.matrix, lookup, timing.stream),
       recheck_(problem, std::move(measure)), policies_(policies), timing_(timing)
 {
@@ -97,7 +104,7 @@ const Point &Referee::recover(const ipm::Iterate &iterate)
 {
     Point &point = expand(iterate);
     const Timer timer(timing_.stream, timing_.tree, presolve::kModule, "postsolve");
-    engine_.undo(reduction_, {.rows = point.rows, .bounds = point.bounds});
+    engine_.undo(reduction_, box_, {.rows = point.rows, .bounds = point.bounds});
     return point;
 }
 
