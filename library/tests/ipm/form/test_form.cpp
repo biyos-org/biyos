@@ -16,6 +16,7 @@
 #include "quadratic.hpp"
 #include "shaped.hpp"
 #include "spans.hpp"
+#include "standing.hpp"
 
 #include <gtest/gtest.h>
 
@@ -54,7 +55,9 @@ using biyos::ipm::Values;
 using biyos::linalg::Columns;
 using biyos::linalg::Pattern;
 using biyos::test::Bound;
+using biyos::test::expect_same;
 using biyos::test::Function;
+using biyos::test::kStanding;
 using biyos::test::Quadratic;
 using biyos::test::Row;
 using biyos::test::Shaped;
@@ -419,6 +422,7 @@ TEST_F(FormTest, Reweight)
     Form built = form(shaped);
     std::vector<Real> hessian(1);
     built.hessian(std::vector<Real>{0.5}, 1.0, std::vector<Real>{1.0}, hessian, timing);
-    EXPECT_FALSE(built.reweight(0.1, std::vector<Real>{0.25}));
+    EXPECT_FALSE(built.reweight(kStanding, std::vector<Real>{0.25}));
+    expect_same(shaped.standing, kStanding);
     EXPECT_EQ(shaped.seen, (std::vector<Real>{0.25}));
 }

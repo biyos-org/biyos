@@ -47,6 +47,7 @@
 #include "quadratic.hpp"
 #include "solver/bricks.hpp"
 #include "sparse.hpp"
+#include "standing.hpp"
 
 #include <gtest/gtest.h>
 
@@ -119,6 +120,7 @@ using biyos::ipm::Resumed;
 using biyos::ipm::roles_of;
 using biyos::ipm::Setup;
 using biyos::ipm::Shape;
+using biyos::ipm::Standing;
 using biyos::ipm::Subproblem;
 using biyos::ipm::Trial;
 using biyos::linalg::Block;
@@ -153,6 +155,7 @@ using biyos::test::covered;
 using biyos::test::dependent;
 using biyos::test::duplicated;
 using biyos::test::equality;
+using biyos::test::expect_same;
 using biyos::test::failure;
 using biyos::test::inconsistent;
 using biyos::test::inequality;
@@ -484,15 +487,15 @@ class Weighted final : public Problem
         stale += fresh_ ? 0 : 1;
         inner_.hessian(x, weight, weights, values);
     }
-    bool reweight(Real mu, std::span<const Real> x) override
+    bool reweight(const Standing &standing, std::span<const Real> x) override
     {
         fresh_ = false;
-        mus.push_back(mu);
+        standings.push_back(standing);
         point.assign(x.begin(), x.end());
         return true;
     }
 
-    Reals mus;
+    std::vector<Standing> standings;
     Reals point;
     Index stale = 0;
 
@@ -2127,16 +2130,18 @@ TEST_F(EngineTest, Reweighted)
     Quadratic inner = ray(1.0);
     Weighted problem(inner);
     const Index taken = solve(problem, {1.0}).iterations;
-    EXPECT_TRUE(problem.mus.empty());
+    EXPECT_TRUE(problem.standings.empty());
     EXPECT_EQ(watch.resets, 0);
     watch.update = true;
     EXPECT_EQ(solve(problem, {1.0}).iterations, taken);
-    ASSERT_EQ(problem.mus.size(), biyos::to_size(taken));
+    ASSERT_EQ(problem.standings.size(), biyos::to_size(taken));
     Real mu = Monotone::kStart;
-    for (const Real weighed : problem.mus)
+    for (const Standing &standing : problem.standings)
     {
         mu *= 0.5;
-        EXPECT_DOUBLE_EQ(weighed, mu);
+        EXPECT_DOUBLE_EQ(standing.mu, mu);
+        EXPECT_FALSE(standing.refused);
+        EXPECT_FALSE(standing.restored);
     }
     EXPECT_EQ(problem.stale, 0);
     EXPECT_EQ(watch.resets, 2 * taken);
@@ -2152,8 +2157,91 @@ TEST_F(EngineTest, Refusal)
     const Outcome outcome = solve(problem, {1.0, 1.0}, &referee);
     expect_local(outcome);
     EXPECT_EQ(referee.runs, 2);
-    ASSERT_EQ(problem.mus.size(), 1U);
-    EXPECT_DOUBLE_EQ(problem.mus[0], Monotone::kStart);
+    ASSERT_EQ(problem.standings.size(), 1U);
+    expect_same(problem.standings[0], {.mu = Monotone::kStart, .product = 0.0, .refused = true});
+}
+
+TEST_F(EngineTest, Solved)
+{
+    Quadratic inner = boxed();
+    Weighted problem(inner);
+    expect_local(solve(problem, {0.5, 0.5}));
+    ASSERT_GE(problem.standings.size(), 2U);
+    Real solved = Monotone::kStart;
+    for (const Standing &standing : problem.standings)
+    {
+        EXPECT_LT(standing.mu, solved);
+        EXPECT_GT(standing.product, 0.0);
+        EXPECT_LE(standing.product, (1.0 + Barrier::kAccuracy) * solved);
+        EXPECT_FALSE(standing.refused);
+        EXPECT_FALSE(standing.restored);
+        solved = standing.mu;
+    }
+}
+
+TEST_F(EngineTest, Product)
+{
+    options.set_string(Option::IpmBarrier, "shifting");
+    watch.update = true;
+    Quadratic inner = boxed();
+    for (const Index limit : {1, 2, 3})
+    {
+        SCOPED_TRACE(limit);
+        options.set_int(Option::IterationLimit, limit);
+        Weighted problem(inner);
+        const Outcome outcome = solve(problem, {0.5, 0.25});
+        ASSERT_EQ(problem.standings.size(), to_size(limit));
+        const Reals u = selected(inner, outcome);
+        EXPECT_DOUBLE_EQ(problem.standings.back().product, bound_products_of(u, outcome.iterate.w));
+    }
+}
+
+TEST_F(EngineTest, Timed)
+{
+    Quadratic inner = boxed();
+    Weighted problem(inner);
+    solve(problem, {0.5, 0.5});
+    const std::span<const TimingTree::Node> nodes = tree.nodes();
+    const auto timed = std::ranges::find(nodes, "standing", &TimingTree::Node::name);
+    ASSERT_NE(timed, nodes.end());
+    EXPECT_EQ(nodes[timed->parent].name, "iteration");
+    EXPECT_EQ(to_size(timed->count), problem.standings.size());
+}
+
+TEST_F(EngineTest, Widened)
+{
+    options.set_string(Option::IpmBarrier, "shifting");
+    options.set_string(Option::IpmCorrect, "fixed");
+    options.set_string(Option::IpmGlobalize, "none");
+    watch.update = true;
+    const Real lower = 1e9;
+    Quadratic inner = ray(1e3, lower);
+    solve(inner, {lower + 1.0});
+    const auto moved = [](const Event &event) { return field(event, "moved") == "1"; };
+    const auto found = std::ranges::find_if(iterations, moved);
+    ASSERT_NE(found, iterations.end());
+    options.set_int(Option::IterationLimit, static_cast<Index>(found - iterations.begin()));
+    Weighted problem(inner);
+    const Iterate end = solve(problem, {lower + 1.0}).iterate;
+    const Form form = Form::build(inner, lookup, timing);
+    const Real bound = form.relaxed().x.lower[0];
+    const Real gap = end.x[0] - (bound - Tolerances::bound_move(bound));
+    ASSERT_FALSE(problem.standings.empty());
+    EXPECT_DOUBLE_EQ(problem.standings.back().product, gap * end.w[0]);
+}
+
+TEST_F(EngineTest, Returned)
+{
+    options.set_string(Option::IpmGlobalize, "hesitant");
+    options.set_string(Option::IpmBarrier, "shifting");
+    options.set_int(Option::IterationLimit, 12);
+    watch.accepted = true;
+    Quadratic inner = equality();
+    Weighted problem(inner);
+    solve(problem, {0.0, 0.0});
+    ASSERT_GE(problem.standings.size(), 2U);
+    expect_same(problem.standings[0], {.mu = Monotone::kStart, .product = 0.0, .restored = true});
+    EXPECT_FALSE(problem.standings.back().restored);
 }
 
 TEST_F(EngineTest, Point)

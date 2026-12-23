@@ -38,8 +38,9 @@ class Shaped final : public ipm::Problem
     {
         seen.assign(x.begin(), x.end());
     }
-    bool reweight(Real, std::span<const Real> x) override
+    bool reweight(const ipm::Standing &facts, std::span<const Real> x) override
     {
+        standing = facts;
         seen.assign(x.begin(), x.end());
         return false;
     }
@@ -56,6 +57,7 @@ class Shaped final : public ipm::Problem
     linalg::Columns columns{1, {0, 1}, {0}};
     linalg::Pattern triangle{1, {0, 1}, {0}};
     std::vector<Real> seen;
+    ipm::Standing standing;
     Real trial_row = 0.0;
     Real trial_value = 0.0;
 };

@@ -27,6 +27,7 @@
 #include "solver/nlp/presolved.hpp"
 #include "solver/nlp/problem.hpp"
 #include "solver/result.hpp"
+#include "standing.hpp"
 
 #include <gtest/gtest.h>
 
@@ -76,8 +77,10 @@ using biyos::solver::nlp::Problem;
 using biyos::test::adapted;
 using biyos::test::add_objective;
 using biyos::test::continuous;
+using biyos::test::expect_same;
 using biyos::test::infeasible;
 using biyos::test::kEdge;
+using biyos::test::kStanding;
 using biyos::test::overflowing;
 using biyos::test::reduction_of;
 
@@ -224,14 +227,14 @@ class Recorded final : public biyos::ipm::Problem
     {
         inner_.hessian(x, weight, weights, values);
     }
-    bool reweight(Real mu, std::span<const Real> x) override
+    bool reweight(const biyos::ipm::Standing &facts, std::span<const Real> x) override
     {
-        rates.push_back(mu);
+        standing = facts;
         point.assign(x.begin(), x.end());
         return true;
     }
 
-    Reals rates;
+    biyos::ipm::Standing standing;
     Reals point;
 
   private:
@@ -382,8 +385,8 @@ TEST_F(PresolvedTest, Reweight)
     Recorded recorded(problem);
     Presolved presolved(recorded, removed(model), engine());
     const Reals x{1.0, 2.0, 3.0};
-    EXPECT_TRUE(presolved.reweight(0.125, x));
-    EXPECT_EQ(recorded.rates, Reals{0.125});
+    EXPECT_TRUE(presolved.reweight(kStanding, x));
+    expect_same(recorded.standing, kStanding);
     EXPECT_EQ(recorded.point, x);
 }
 

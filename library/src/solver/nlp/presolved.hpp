@@ -37,7 +37,7 @@ class Presolved final : public ipm::Problem
                  Real weight,
                  std::span<const Real> weights,
                  std::span<Real> values) override;
-    bool reweight(Real mu, std::span<const Real> x) override;
+    bool reweight(const ipm::Standing &standing, std::span<const Real> x) override;
     bool linear() const override;
 
     ipm::Shape original() const;
