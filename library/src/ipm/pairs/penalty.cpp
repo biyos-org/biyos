@@ -104,30 +104,19 @@ Overlay overlay_of(const linalg::Pattern &inner, std::span<const Pair> pairs)
             .cross = std::move(cross_slots)};
 }
 
-Gap gap_of(std::span<const Pair> pairs, std::span<const Real> x) noexcept
+Real gap_of(std::span<const Pair> pairs, std::span<const Real> x) noexcept
 {
-    Gap gap;
+    Real gap = 0.0;
     for (const auto &[p, q] : pairs)
     {
-        const Real product = value_of(p, x) * value_of(q, x);
-        gap.total += product;
-        gap.largest = (std::max)(gap.largest, product);
+        gap += value_of(p, x) * value_of(q, x);
     }
     return gap;
 }
 
-bool open_at(std::span<const Pair> pairs,
-             std::span<const Allowance> allowed,
-             std::span<const Real> x) noexcept
+bool open_at(const Pair &pair, const Allowance &allowed, std::span<const Real> x) noexcept
 {
-    for (std::size_t k = 0; k < pairs.size(); ++k)
-    {
-        if (value_of(pairs[k].p, x) > allowed[k].p && value_of(pairs[k].q, x) > allowed[k].q)
-        {
-            return true;
-        }
-    }
-    return false;
+    return value_of(pair.p, x) > allowed.p && value_of(pair.q, x) > allowed.q;
 }
 
 void describe(Event &event, Real penalty)
@@ -144,6 +133,17 @@ Real Dynamic::penalty() const noexcept
     return penalty_;
 }
 
+bool Dynamic::weak(const Pair &pair,
+                   const Standing &standing,
+                   std::span<const Real> x) const noexcept
+{
+    const Real p = value_of(pair.p, x);
+    const Real q = value_of(pair.q, x);
+    const Real bar = penalty_ * p * q / kExcess;
+    return standing.mu < bar && slope_of(pair.p, standing.slopes) * p < bar &&
+           slope_of(pair.q, standing.slopes) * q < bar;
+}
+
 bool Dynamic::raise(const Gap &gap, const Standing &standing) noexcept
 {
     if (standing.restored)
@@ -151,10 +151,9 @@ bool Dynamic::raise(const Gap &gap, const Standing &standing) noexcept
         recent_ = kUnseen;
     }
     const bool stalled = gap.total > kDecrease * (std::max)(recent_[0], recent_[1]);
-    const bool excessive = penalty_ * gap.largest > kExcess * standing.product;
-    const bool weak = excessive || (standing.refused && gap.open);
+    const bool wanted = gap.weak || (standing.refused && gap.open);
     recent_ = {recent_[1], gap.total};
-    if (!stalled || !weak || penalty_ >= kCap)
+    if (!stalled || !wanted || penalty_ >= kCap)
     {
         return false;
     }
@@ -193,7 +192,7 @@ class Penalized final : public Problem
 
   private:
     Real charge(std::span<const Real> x) const noexcept;
-    Gap measured(std::span<const Real> x) const;
+    Gap measured(const Standing &standing, std::span<const Real> x) const;
 
     Problem &inner_;
     Timing timing_;
@@ -297,7 +296,7 @@ void Penalized::hessian(std::span<const Real> x,
 bool Penalized::reweight(const Standing &standing, std::span<const Real> x)
 {
     const bool changed = inner_.reweight(standing, x);
-    if (!rule_.raise(measured(x), standing))
+    if (!rule_.raise(measured(standing, x), standing))
     {
         return changed;
     }
@@ -318,14 +317,21 @@ bool Penalized::linear() const
 
 Real Penalized::charge(std::span<const Real> x) const noexcept
 {
-    return rule_.penalty() * gap_of(pairs_, x).total;
+    return rule_.penalty() * gap_of(pairs_, x);
 }
 
-Gap Penalized::measured(std::span<const Real> x) const
+Gap Penalized::measured(const Standing &standing, std::span<const Real> x) const
 {
     const Timer timer(timing_.stream, timing_.tree, "ipm", "pairs");
-    Gap gap = gap_of(pairs_, x);
-    gap.open = open_at(pairs_, allowed_, x);
+    Gap gap{.total = gap_of(pairs_, x)};
+    for (std::size_t k = 0; k < pairs_.size(); ++k)
+    {
+        if (open_at(pairs_[k], allowed_[k], x))
+        {
+            gap.open = true;
+            gap.weak = gap.weak || rule_.weak(pairs_[k], standing, x);
+        }
+    }
     return gap;
 }
 

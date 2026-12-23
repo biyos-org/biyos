@@ -229,11 +229,14 @@ class Recorded final : public biyos::ipm::Problem
     }
     bool reweight(const biyos::ipm::Standing &facts, std::span<const Real> x) override
     {
+        slopes.assign(facts.slopes.begin(), facts.slopes.end());
         standing = facts;
+        standing.slopes = slopes;
         point.assign(x.begin(), x.end());
         return true;
     }
 
+    Reals slopes;
     biyos::ipm::Standing standing;
     Reals point;
 
@@ -388,6 +391,20 @@ TEST_F(PresolvedTest, Reweight)
     EXPECT_TRUE(presolved.reweight(kStanding, x));
     expect_same(recorded.standing, kStanding);
     EXPECT_EQ(recorded.point, x);
+}
+
+TEST_F(PresolvedTest, Slopes)
+{
+    const Model model = lines();
+    Problem problem = adapt(model);
+    Recorded recorded(problem);
+    Presolved presolved(recorded, removed(pinned()), engine());
+    Form form = Form::build(presolved, lookup_, timing_);
+    const std::array slopes{-3.0, 0.5};
+    const std::array x{1.0, 2.0};
+    EXPECT_TRUE(form.reweight({.slopes = slopes}, x));
+    EXPECT_EQ(recorded.point, (Reals{1.0, 2.0, 0.5}));
+    EXPECT_EQ(recorded.slopes, (Reals{-3.0, 0.5, 0.0}));
 }
 
 TEST_F(PresolvedTest, Linear)

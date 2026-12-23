@@ -140,6 +140,15 @@ void gather(std::span<const I> at, std::span<const Real> from, std::span<Real> t
     }
 }
 
+void scatter(std::span<const Index> at, std::span<const Real> from, std::span<Real> to) noexcept
+{
+    std::ranges::fill(to, 0.0);
+    for (std::size_t k = 0; k < at.size(); ++k)
+    {
+        to[to_size(at[k])] = from[k];
+    }
+}
+
 }
 
 Form Form::build(Problem &problem, const Lookup &lookup, Timing timing)
@@ -243,7 +252,10 @@ bool Form::linear() const
 bool Form::reweight(const Standing &standing, std::span<const Real> x)
 {
     expand(x, work_.x);
-    return problem_.reweight(standing, work_.x);
+    scatter(layout_.variables.members, standing.slopes, work_.gradient);
+    Standing original = standing;
+    original.slopes = work_.gradient;
+    return problem_.reweight(original, work_.x);
 }
 
 Real Form::trial_at(std::span<const Real> x, std::span<Real> rows)

@@ -43,6 +43,7 @@
 #include "linalg/sparse/block.hpp"
 #include "linalg/sparse/columns.hpp"
 #include "linalg/sparse/pattern.hpp"
+#include "linalg/vector/norm.hpp"
 #include "problems.hpp"
 #include "quadratic.hpp"
 #include "solver/bricks.hpp"
@@ -59,6 +60,7 @@
 #include <functional>
 #include <limits>
 #include <memory>
+#include <numeric>
 #include <optional>
 #include <span>
 #include <string>
@@ -127,6 +129,7 @@ using biyos::linalg::Block;
 using biyos::linalg::Columns;
 using biyos::linalg::Hints;
 using biyos::linalg::Inertia;
+using biyos::linalg::infinity_norm;
 using biyos::linalg::Inverse;
 using biyos::linalg::LinearSolver;
 using biyos::linalg::Operator;
@@ -182,6 +185,7 @@ using Events = std::vector<Event>;
 constexpr Real kNear = 1e-6;
 constexpr Real kBackward = 1e-6;
 constexpr Real kStalled = 0.25;
+constexpr Real kSpacing = 0x1p-10;
 constexpr Real kNan = std::numeric_limits<Real>::quiet_NaN();
 constexpr Real kHuge = 1.5e308;
 constexpr Index kLinks = 400;
@@ -490,12 +494,15 @@ class Weighted final : public Problem
     bool reweight(const Standing &standing, std::span<const Real> x) override
     {
         fresh_ = false;
+        slopes.assign(standing.slopes.begin(), standing.slopes.end());
         standings.push_back(standing);
+        standings.back().slopes = {};
         point.assign(x.begin(), x.end());
         return true;
     }
 
     std::vector<Standing> standings;
+    Reals slopes;
     Reals point;
     Index stale = 0;
 
@@ -1007,6 +1014,29 @@ Real bound_products_of(std::span<const Real> u, std::span<const Real> w)
         largest = (std::max)(largest, std::abs(u[i] * w[i]));
     }
     return largest;
+}
+
+Real lagrangian(Problem &problem, const Reals &x, std::span<const Real> lambda)
+{
+    Reals rows(lambda.size());
+    problem.rows(x, rows);
+    return problem.objective(x) - std::inner_product(rows.begin(), rows.end(), lambda.begin(), 0.0);
+}
+
+Reals differenced(Problem &problem, const Reals &x, std::span<const Real> lambda)
+{
+    Reals slopes;
+    for (std::size_t j = 0; j < x.size(); ++j)
+    {
+        Reals ahead = x;
+        Reals behind = x;
+        ahead[j] += kSpacing;
+        behind[j] -= kSpacing;
+        const Real change =
+            lagrangian(problem, ahead, lambda) - lagrangian(problem, behind, lambda);
+        slopes.push_back(change / (2.0 * kSpacing));
+    }
+    return slopes;
 }
 
 std::vector<Bits> bits_of(const Outcome &outcome)
@@ -2158,7 +2188,7 @@ TEST_F(EngineTest, Refusal)
     expect_local(outcome);
     EXPECT_EQ(referee.runs, 2);
     ASSERT_EQ(problem.standings.size(), 1U);
-    expect_same(problem.standings[0], {.mu = Monotone::kStart, .product = 0.0, .refused = true});
+    expect_same(problem.standings[0], {.mu = Monotone::kStart, .refused = true});
 }
 
 TEST_F(EngineTest, Solved)
@@ -2171,28 +2201,27 @@ TEST_F(EngineTest, Solved)
     for (const Standing &standing : problem.standings)
     {
         EXPECT_LT(standing.mu, solved);
-        EXPECT_GT(standing.product, 0.0);
-        EXPECT_LE(standing.product, (1.0 + Barrier::kAccuracy) * solved);
         EXPECT_FALSE(standing.refused);
         EXPECT_FALSE(standing.restored);
         solved = standing.mu;
     }
 }
 
-TEST_F(EngineTest, Product)
+TEST_F(EngineTest, Slopes)
 {
     options.set_string(Option::IpmBarrier, "shifting");
     watch.update = true;
-    Quadratic inner = boxed();
+    Quadratic inner = linear({2.0, 0.0, 0.0, 0.0, 3.0, 0.0, 0.0, 0.0, 1.0});
     for (const Index limit : {1, 2, 3})
     {
         SCOPED_TRACE(limit);
         options.set_int(Option::IterationLimit, limit);
         Weighted problem(inner);
-        const Outcome outcome = solve(problem, {0.5, 0.25});
+        const Outcome outcome = solve(problem, {0.5, 0.25, 1.0});
         ASSERT_EQ(problem.standings.size(), to_size(limit));
-        const Reals u = selected(inner, outcome);
-        EXPECT_DOUBLE_EQ(problem.standings.back().product, bound_products_of(u, outcome.iterate.w));
+        const Reals &lambda = outcome.iterate.lambda;
+        ASSERT_GT(infinity_norm(lambda), kNear);
+        expect_near(problem.slopes, differenced(inner, problem.point, lambda));
     }
 }
 
@@ -2208,28 +2237,6 @@ TEST_F(EngineTest, Timed)
     EXPECT_EQ(to_size(timed->count), problem.standings.size());
 }
 
-TEST_F(EngineTest, Widened)
-{
-    options.set_string(Option::IpmBarrier, "shifting");
-    options.set_string(Option::IpmCorrect, "fixed");
-    options.set_string(Option::IpmGlobalize, "none");
-    watch.update = true;
-    const Real lower = 1e9;
-    Quadratic inner = ray(1e3, lower);
-    solve(inner, {lower + 1.0});
-    const auto moved = [](const Event &event) { return field(event, "moved") == "1"; };
-    const auto found = std::ranges::find_if(iterations, moved);
-    ASSERT_NE(found, iterations.end());
-    options.set_int(Option::IterationLimit, static_cast<Index>(found - iterations.begin()));
-    Weighted problem(inner);
-    const Iterate end = solve(problem, {lower + 1.0}).iterate;
-    const Form form = Form::build(inner, lookup, timing);
-    const Real bound = form.relaxed().x.lower[0];
-    const Real gap = end.x[0] - (bound - Tolerances::bound_move(bound));
-    ASSERT_FALSE(problem.standings.empty());
-    EXPECT_DOUBLE_EQ(problem.standings.back().product, gap * end.w[0]);
-}
-
 TEST_F(EngineTest, Returned)
 {
     options.set_string(Option::IpmGlobalize, "hesitant");
@@ -2240,7 +2247,7 @@ TEST_F(EngineTest, Returned)
     Weighted problem(inner);
     solve(problem, {0.0, 0.0});
     ASSERT_GE(problem.standings.size(), 2U);
-    expect_same(problem.standings[0], {.mu = Monotone::kStart, .product = 0.0, .restored = true});
+    expect_same(problem.standings[0], {.mu = Monotone::kStart, .restored = true});
     EXPECT_FALSE(problem.standings.back().restored);
 }
 
