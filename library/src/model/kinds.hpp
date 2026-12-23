@@ -30,7 +30,6 @@ bool holds(VariableKind kind, Real value, const Tolerances &tolerances) noexcept
 std::optional<Real> integer_of(VariableKind kind,
                                Real value,
                                const Tolerances &tolerances) noexcept;
-std::optional<Fork> fork_of(VariableKind kind, Real value, const Tolerances &tolerances) noexcept;
-std::optional<Fork> halves_of(VariableKind kind, Real lower, Real upper) noexcept;
+std::optional<Fork> fork_of(VariableKind kind, Box box, std::optional<Real> value) noexcept;
 
 }

@@ -7,6 +7,7 @@
 #include "tree/domain.hpp"
 
 #include <algorithm>
+#include <cmath>
 #include <cstddef>
 #include <optional>
 #include <span>
@@ -27,51 +28,43 @@ struct Choice
     Fork fork;
 };
 
-std::optional<Choice> farthest(const Subject &subject, std::span<const Real> point)
+std::optional<Real> value_at(const Subject &subject, std::size_t at) noexcept
+{
+    if (!subject.point)
+    {
+        return std::nullopt;
+    }
+    return (*subject.point)[at];
+}
+
+Real fraction_of(Real value, Box box) noexcept
+{
+    const Real clamped = std::clamp(value, box.lower, box.upper);
+    return std::abs(clamped - std::round(clamped));
+}
+
+std::optional<Choice> chosen(const Subject &subject)
 {
     const std::span<const Real> lower = subject.box.lower();
     const std::span<const Real> upper = subject.box.upper();
     std::optional<Choice> best;
-    Real distance = 0.0;
+    Real score = 0.0;
     for (Index column = 0; column < subject.model.n_variables(); ++column)
     {
         const std::size_t at = to_size(column);
-        const Real value = (std::max)(lower[at], (std::min)(point[at], upper[at]));
+        const Box box{.lower = lower[at], .upper = upper[at]};
+        const std::optional<Real> value = value_at(subject, at);
         const VariableKind kind = subject.model.variable(column).kind;
-        const std::optional<Fork> fork = fork_of(kind, value, subject.tolerances);
+        const std::optional<Fork> fork = fork_of(kind, box, value);
         if (!fork)
         {
             continue;
         }
-        const Real gap = (std::min)(value - fork->below, fork->above - value);
-        if (!best || gap > distance)
+        const Real gain = value ? fraction_of(*value, box) : box.upper - box.lower;
+        if (!best || gain > score)
         {
             best = Choice{.column = column, .fork = *fork};
-            distance = gap;
-        }
-    }
-    return best;
-}
-
-std::optional<Choice> longest(const Subject &subject)
-{
-    const std::span<const Real> lower = subject.box.lower();
-    const std::span<const Real> upper = subject.box.upper();
-    std::optional<Choice> best;
-    Real length = 0.0;
-    for (Index column = 0; column < subject.model.n_variables(); ++column)
-    {
-        const std::size_t at = to_size(column);
-        const VariableKind kind = subject.model.variable(column).kind;
-        const std::optional<Fork> halves = halves_of(kind, lower[at], upper[at]);
-        if (!halves)
-        {
-            continue;
-        }
-        if (!best || upper[at] - lower[at] > length)
-        {
-            best = Choice{.column = column, .fork = *halves};
-            length = upper[at] - lower[at];
+            score = gain;
         }
     }
     return best;
@@ -81,8 +74,7 @@ std::optional<Choice> longest(const Subject &subject)
 
 Split Fractional::do_split(const Subject &subject)
 {
-    const std::optional<Choice> choice =
-        subject.point ? farthest(subject, *subject.point) : longest(subject);
+    const std::optional<Choice> choice = chosen(subject);
     if (!choice)
     {
         return {};

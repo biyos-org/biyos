@@ -243,6 +243,31 @@ TEST(ExplorerTest, Point)
     EXPECT_EQ(branches[0].changes[0].column, 1);
 }
 
+TEST(ExplorerTest, Floor)
+{
+    const Mixed off{.columns = {biyos::test::integer(0.0, 4.0)},
+                    .linear = {-4.8},
+                    .squares = {1.0},
+                    .rows = {},
+                    .sense = biyos::ObjectiveSense::Minimize};
+    Rig rig(built(off));
+    Explorer explorer = explorer_of(rig);
+    const biyos::tree::Box box = rig.node.box().value();
+    static_cast<void>(explorer.evaluate(kNode, box, biyos::kInfinity));
+    const std::span<const biyos::tree::Branch> branches = explorer.split(kNode, box, kBounds);
+    ASSERT_EQ(branches.size(), 2U);
+    for (const biyos::tree::Branch &branch : branches)
+    {
+        ASSERT_EQ(branch.changes.size(), 1U);
+    }
+    const biyos::tree::Change below = branches[0].changes[0];
+    const biyos::tree::Change above = branches[1].changes[0];
+    EXPECT_EQ(below.side, biyos::tree::Side::Upper);
+    EXPECT_TRUE(biyos::identical(below.value, 2.0));
+    EXPECT_EQ(above.side, biyos::tree::Side::Lower);
+    EXPECT_TRUE(biyos::identical(above.value, 3.0));
+}
+
 TEST(ExplorerTest, Merged)
 {
     Rig rig(built(bowl()));

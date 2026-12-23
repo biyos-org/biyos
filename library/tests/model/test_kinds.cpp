@@ -26,7 +26,7 @@ using biyos::Band;
 using biyos::Box;
 using biyos::Env;
 using biyos::Fork;
-using biyos::halves_of;
+using biyos::fork_of;
 using biyos::hull;
 using biyos::identical;
 using biyos::kInfinity;
@@ -202,17 +202,22 @@ class KindTest : public testing::Test
         return biyos::integer_of(kind, value, tolerances_);
     }
 
-    std::optional<Fork> fork_of(VariableKind kind, Real value) const
+    static void expect_fork(Box box, std::optional<Real> value, const Fork &expected)
     {
-        return biyos::fork_of(kind, value, tolerances_);
+        const std::optional<Fork> fork = fork_of(VariableKind::Integer, box, value);
+        ASSERT_TRUE(fork.has_value());
+        EXPECT_TRUE(identical(fork->below, expected.below));
+        EXPECT_TRUE(identical(fork->above, expected.above));
     }
 
-    void expect_halves(Real lower, Real upper, const Fork &expected) const
+    static bool splits(VariableKind kind, Box box, std::optional<Real> value)
     {
-        const std::optional<Fork> halves = halves_of(VariableKind::Integer, lower, upper);
-        ASSERT_TRUE(halves.has_value());
-        EXPECT_TRUE(identical(halves->below, expected.below));
-        EXPECT_TRUE(identical(halves->above, expected.above));
+        return fork_of(kind, box, value).has_value();
+    }
+
+    static void expect_halves(Real lower, Real upper, const Fork &expected)
+    {
+        expect_fork({.lower = lower, .upper = upper}, std::nullopt, expected);
     }
 
     Env env_;
@@ -412,27 +417,28 @@ TEST_F(KindTest, Integer)
 
 TEST_F(KindTest, Fork)
 {
-    const std::optional<Fork> integer = fork_of(VariableKind::Integer, 2.4);
-    ASSERT_TRUE(integer.has_value());
-    EXPECT_TRUE(identical(integer->below, 2.0));
-    EXPECT_TRUE(identical(integer->above, 3.0));
-    const std::optional<Fork> negative = fork_of(VariableKind::Integer, -0.4);
-    ASSERT_TRUE(negative.has_value());
-    EXPECT_TRUE(identical(negative->below, -1.0));
-    EXPECT_TRUE(identical(negative->above, 0.0));
-    const std::optional<Fork> binary = fork_of(VariableKind::Binary, 0.3);
+    expect_fork({.lower = 0.0, .upper = 4.0}, 2.4, {.below = 2.0, .above = 3.0});
+    expect_fork({.lower = -2.0, .upper = 2.0}, -0.4, {.below = -1.0, .above = 0.0});
+    expect_fork({.lower = 0.0, .upper = 4.0}, 2.0, {.below = 2.0, .above = 3.0});
+    expect_fork({.lower = 0.0, .upper = 4.0}, 2.0 + kIntTol / 2.0, {.below = 2.0, .above = 3.0});
+    expect_fork({.lower = 0.0, .upper = 4.0}, 2.0 - kIntTol / 2.0, {.below = 1.0, .above = 2.0});
+    expect_fork({.lower = -kInfinity, .upper = 5.0}, -7.5, {.below = -8.0, .above = -7.0});
+    expect_fork({.lower = 0.0, .upper = kInfinity}, 7.5, {.below = 7.0, .above = 8.0});
+    const std::optional<Fork> binary =
+        fork_of(VariableKind::Binary, {.lower = 0.0, .upper = 1.0}, 1.0);
     ASSERT_TRUE(binary.has_value());
     EXPECT_TRUE(identical(binary->below, 0.0));
     EXPECT_TRUE(identical(binary->above, 1.0));
-    EXPECT_FALSE(fork_of(VariableKind::Integer, 3.0 + kIntTol / 2.0).has_value());
-    EXPECT_FALSE(fork_of(VariableKind::Binary, 1.0).has_value());
-    EXPECT_FALSE(fork_of(VariableKind::Binary, 1.3).has_value());
-    EXPECT_FALSE(fork_of(VariableKind::Binary, -0.3).has_value());
-    EXPECT_FALSE(fork_of(VariableKind::Integer, kInfinity).has_value());
-    EXPECT_FALSE(fork_of(VariableKind::Integer, -kInfinity).has_value());
-    EXPECT_FALSE(fork_of(VariableKind::Continuous, 0.5).has_value());
-    EXPECT_FALSE(fork_of(VariableKind::SemiContinuous, 0.5).has_value());
-    EXPECT_FALSE(fork_of(VariableKind::SemiInteger, 0.5).has_value());
+}
+
+TEST_F(KindTest, Sides)
+{
+    expect_fork({.lower = 0.0, .upper = 4.0}, 4.0, {.below = 3.0, .above = 4.0});
+    expect_fork({.lower = 0.0, .upper = 4.0}, 0.0, {.below = 0.0, .above = 1.0});
+    expect_fork({.lower = 0.0, .upper = 4.0}, 7.5, {.below = 3.0, .above = 4.0});
+    expect_fork({.lower = 1.0, .upper = 4.0}, -3.0, {.below = 1.0, .above = 2.0});
+    expect_fork({.lower = 0.0, .upper = 4.0}, -0.0, {.below = 0.0, .above = 1.0});
+    expect_fork({.lower = -1.0, .upper = 0.0}, -0.0, {.below = -1.0, .above = 0.0});
 }
 
 TEST_F(KindTest, Halves)
@@ -441,7 +447,8 @@ TEST_F(KindTest, Halves)
     expect_halves(0.0, 4.0, {.below = 2.0, .above = 3.0});
     expect_halves(-3.0, 10.0, {.below = 3.0, .above = 4.0});
     expect_halves(-2.0, -1.0, {.below = -2.0, .above = -1.0});
-    const std::optional<Fork> binary = halves_of(VariableKind::Binary, 0.0, 1.0);
+    const std::optional<Fork> binary =
+        fork_of(VariableKind::Binary, {.lower = 0.0, .upper = 1.0}, std::nullopt);
     ASSERT_TRUE(binary.has_value());
     EXPECT_TRUE(identical(binary->below, 0.0));
     EXPECT_TRUE(identical(binary->above, 1.0));
@@ -460,12 +467,38 @@ TEST_F(KindTest, DenseHalves)
                   {.below = -2.0 * kDense, .above = -2.0 * kDense + 2.0});
 }
 
+TEST_F(KindTest, LargestHalves)
+{
+    const Real unit = std::ldexp(1.0, 1021);
+    const Real middle = 5.0 * unit;
+    const Real next = std::nextafter(middle, kInfinity);
+    expect_halves(4.0 * unit, 6.0 * unit, {.below = middle, .above = next});
+}
+
+TEST_F(KindTest, DenseSides)
+{
+    const Real wide = 4.0 * kDense;
+    expect_fork({.lower = wide, .upper = wide + 8.0},
+                wide + 8.0,
+                {.below = wide, .above = wide + 8.0});
+    expect_fork({.lower = wide, .upper = wide + 16.0}, wide, {.below = wide, .above = wide + 8.0});
+    expect_fork({.lower = -wide - 8.0, .upper = -wide},
+                -wide,
+                {.below = -wide - 8.0, .above = -wide});
+}
+
 TEST_F(KindTest, Whole)
 {
-    EXPECT_FALSE(halves_of(VariableKind::Integer, 2.0, 2.0).has_value());
-    EXPECT_FALSE(halves_of(VariableKind::Integer, 0.0, kInfinity).has_value());
-    EXPECT_FALSE(halves_of(VariableKind::Integer, -kInfinity, 0.0).has_value());
-    EXPECT_FALSE(halves_of(VariableKind::Continuous, 0.0, 4.0).has_value());
-    EXPECT_FALSE(halves_of(VariableKind::SemiContinuous, 0.0, 4.0).has_value());
-    EXPECT_FALSE(halves_of(VariableKind::SemiInteger, 0.0, 4.0).has_value());
+    const Real largest = (std::numeric_limits<Real>::max)();
+    EXPECT_FALSE(splits(VariableKind::Integer, {.lower = 2.0, .upper = 2.0}, 2.0));
+    EXPECT_FALSE(splits(VariableKind::Integer, {.lower = 2.0, .upper = 2.0}, std::nullopt));
+    EXPECT_FALSE(splits(VariableKind::Integer, {.lower = 0.0, .upper = kInfinity}, std::nullopt));
+    EXPECT_FALSE(splits(VariableKind::Integer, {.lower = -kInfinity, .upper = 0.0}, std::nullopt));
+    EXPECT_FALSE(splits(VariableKind::Integer, {.lower = largest, .upper = kInfinity}, largest));
+    for (const VariableKind kind :
+         {VariableKind::Continuous, VariableKind::SemiContinuous, VariableKind::SemiInteger})
+    {
+        EXPECT_FALSE(splits(kind, {.lower = 0.0, .upper = 4.0}, 0.5));
+        EXPECT_FALSE(splits(kind, {.lower = 0.0, .upper = 4.0}, std::nullopt));
+    }
 }
