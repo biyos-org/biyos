@@ -453,6 +453,18 @@ Check gap_of(const Record &record, const Tolerances &tolerances) noexcept
     return check;
 }
 
+void prove(Report &report, Real objective, Real bound, const Tolerances &tolerances) noexcept
+{
+    Record record;
+    record.gap = std::abs(objective - bound);
+    record.scales.objective = objective;
+    if (converged(report) && gap_of(record, tolerances).verdict == Verdict::Passed)
+    {
+        report.status = TerminationStatus::Optimal;
+        report.claim = Claim::Global;
+    }
+}
+
 Check gap_stationarity_at(std::optional<Real> value,
                           const Scales &scales,
                           const Tolerances &tolerances) noexcept

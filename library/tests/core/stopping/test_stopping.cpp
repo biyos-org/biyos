@@ -69,6 +69,7 @@ using biyos::stopping::merged;
 using biyos::stopping::Multipliers;
 using biyos::stopping::Policy;
 using biyos::stopping::product_of;
+using biyos::stopping::prove;
 using biyos::stopping::Ray;
 using biyos::stopping::Record;
 using biyos::stopping::Report;
@@ -247,6 +248,46 @@ TEST_F(PolicyTest, AllHeld)
     const Report report = decided();
     EXPECT_EQ(report.status, TerminationStatus::LocallySolved);
     EXPECT_EQ(report.claim, Claim::Local);
+}
+
+TEST_F(PolicyTest, Proved)
+{
+    const Tolerances tolerances{Lookup(options_)};
+    Report report = decided();
+    prove(report, 100.0, 100.0 - 5e-7, tolerances);
+    EXPECT_EQ(report.status, TerminationStatus::Optimal);
+    EXPECT_EQ(report.claim, Claim::Global);
+    for (const Real bound : {100.0 - 2e-6, 100.0 + 2e-6, -kInfinity, std::nan("")})
+    {
+        SCOPED_TRACE(bound);
+        Report open = decided();
+        prove(open, 100.0, bound, tolerances);
+        EXPECT_EQ(open.status, TerminationStatus::LocallySolved);
+        EXPECT_EQ(open.claim, Claim::Local);
+    }
+}
+
+TEST_F(PolicyTest, ProvedTolerance)
+{
+    options_.set_double(Option::GapRel, 1e-4);
+    const Tolerances tolerances{Lookup(options_)};
+    Report report = decided();
+    prove(report, 100.0, 100.0 - 5e-3, tolerances);
+    EXPECT_EQ(report.claim, Claim::Global);
+    options_.set_double(Option::GapRel, kInfinity);
+    Report open = decided();
+    prove(open, 100.0, -kInfinity, Tolerances(Lookup(options_)));
+    EXPECT_EQ(open.claim, Claim::Local);
+}
+
+TEST_F(PolicyTest, ProvedUnconverged)
+{
+    const Tolerances tolerances{Lookup(options_)};
+    script_[0] = converging(Verdict::Failed);
+    Report report = decided();
+    prove(report, 100.0, 100.0, tolerances);
+    EXPECT_EQ(report.status, TerminationStatus::NotSolved);
+    EXPECT_EQ(report.claim, Claim::None);
 }
 
 TEST_F(PolicyTest, OneFailed)
