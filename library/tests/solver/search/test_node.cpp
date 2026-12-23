@@ -138,6 +138,8 @@ class NodeTest : public testing::Test
     }
 };
 
+}
+
 TEST_F(NodeTest, Dual)
 {
     Rig rig(built(bowl()));
@@ -306,8 +308,6 @@ TEST_F(NodeTest, Lifted)
     ASSERT_GT(rig.problem.shape().variables, rig.model.n_variables());
     ASSERT_TRUE(solved.point);
     EXPECT_EQ(solved.point->size(), static_cast<std::size_t>(rig.model.n_variables()));
-}
-
 }
 
 TEST_F(NodeTest, Interrupted)
