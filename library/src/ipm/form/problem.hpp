@@ -33,7 +33,6 @@ struct Shape
 struct Standing
 {
     Real mu = 0.0;
-    Real product = 0.0;
     std::span<const Real> slopes = {};
     bool refused = false;
     bool restored = false;

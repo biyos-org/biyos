@@ -70,9 +70,9 @@ constexpr Real kStep = 1e-3;
 constexpr Real kNear = 1e-9;
 constexpr Real kStale = 99.0;
 constexpr std::array<Real, 4> kLevel{};
-constexpr Standing kSmall{.mu = 1e-3, .product = 1e-3, .slopes = kLevel};
-constexpr Standing kUnit{.mu = 1.0, .product = 1.0, .slopes = kLevel};
-constexpr Standing kRefused{.mu = 1.0, .product = 1.0, .slopes = kLevel, .refused = true};
+constexpr Standing kSmall{.mu = 1e-3, .slopes = kLevel};
+constexpr Standing kUnit{.mu = 1.0, .slopes = kLevel};
+constexpr Standing kRefused{.mu = 1.0, .slopes = kLevel, .refused = true};
 constexpr Band kTight{.absolute = 0.0, .relative = 0.0};
 constexpr Band kWide{.absolute = 0.5, .relative = 0.0};
 constexpr Pair kFirst{.p = {.variable = 0, .sign = 1.0, .bound = kLower},
@@ -153,7 +153,7 @@ Standings falling(std::span<const Real> slopes = kLevel)
     Standings standings;
     for (const Real mu : {8e-3, 4e-3, 2e-3, 1e-3})
     {
-        standings.push_back({.mu = mu, .product = mu, .slopes = slopes});
+        standings.push_back({.mu = mu, .slopes = slopes});
     }
     return standings;
 }
@@ -413,8 +413,7 @@ TEST_F(PenaltyTest, Pulled)
 {
     Quadratic inner = quadrant();
     const Point pulling{-3.0, -2.0};
-    const Standings standings(4, {.mu = 1e-3, .product = 1e3, .slopes = pulling});
-    EXPECT_TRUE(raised(penalized(inner, {kQuadrant}), kInside, standings));
+    EXPECT_TRUE(raised(penalized(inner, {kQuadrant}), kInside, falling(pulling)));
 }
 
 TEST_F(PenaltyTest, Travelling)

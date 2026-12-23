@@ -2188,7 +2188,7 @@ TEST_F(EngineTest, Refusal)
     expect_local(outcome);
     EXPECT_EQ(referee.runs, 2);
     ASSERT_EQ(problem.standings.size(), 1U);
-    expect_same(problem.standings[0], {.mu = Monotone::kStart, .product = 0.0, .refused = true});
+    expect_same(problem.standings[0], {.mu = Monotone::kStart, .refused = true});
 }
 
 TEST_F(EngineTest, Solved)
@@ -2201,28 +2201,9 @@ TEST_F(EngineTest, Solved)
     for (const Standing &standing : problem.standings)
     {
         EXPECT_LT(standing.mu, solved);
-        EXPECT_GT(standing.product, 0.0);
-        EXPECT_LE(standing.product, (1.0 + Barrier::kAccuracy) * solved);
         EXPECT_FALSE(standing.refused);
         EXPECT_FALSE(standing.restored);
         solved = standing.mu;
-    }
-}
-
-TEST_F(EngineTest, Product)
-{
-    options.set_string(Option::IpmBarrier, "shifting");
-    watch.update = true;
-    Quadratic inner = boxed();
-    for (const Index limit : {1, 2, 3})
-    {
-        SCOPED_TRACE(limit);
-        options.set_int(Option::IterationLimit, limit);
-        Weighted problem(inner);
-        const Outcome outcome = solve(problem, {0.5, 0.25});
-        ASSERT_EQ(problem.standings.size(), to_size(limit));
-        const Reals u = selected(inner, outcome);
-        EXPECT_DOUBLE_EQ(problem.standings.back().product, bound_products_of(u, outcome.iterate.w));
     }
 }
 
@@ -2256,28 +2237,6 @@ TEST_F(EngineTest, Timed)
     EXPECT_EQ(to_size(timed->count), problem.standings.size());
 }
 
-TEST_F(EngineTest, Widened)
-{
-    options.set_string(Option::IpmBarrier, "shifting");
-    options.set_string(Option::IpmCorrect, "fixed");
-    options.set_string(Option::IpmGlobalize, "none");
-    watch.update = true;
-    const Real lower = 1e9;
-    Quadratic inner = ray(1e3, lower);
-    solve(inner, {lower + 1.0});
-    const auto moved = [](const Event &event) { return field(event, "moved") == "1"; };
-    const auto found = std::ranges::find_if(iterations, moved);
-    ASSERT_NE(found, iterations.end());
-    options.set_int(Option::IterationLimit, static_cast<Index>(found - iterations.begin()));
-    Weighted problem(inner);
-    const Iterate end = solve(problem, {lower + 1.0}).iterate;
-    const Form form = Form::build(inner, lookup, timing);
-    const Real bound = form.relaxed().x.lower[0];
-    const Real gap = end.x[0] - (bound - Tolerances::bound_move(bound));
-    ASSERT_FALSE(problem.standings.empty());
-    EXPECT_DOUBLE_EQ(problem.standings.back().product, gap * end.w[0]);
-}
-
 TEST_F(EngineTest, Returned)
 {
     options.set_string(Option::IpmGlobalize, "hesitant");
@@ -2288,7 +2247,7 @@ TEST_F(EngineTest, Returned)
     Weighted problem(inner);
     solve(problem, {0.0, 0.0});
     ASSERT_GE(problem.standings.size(), 2U);
-    expect_same(problem.standings[0], {.mu = Monotone::kStart, .product = 0.0, .restored = true});
+    expect_same(problem.standings[0], {.mu = Monotone::kStart, .restored = true});
     EXPECT_FALSE(problem.standings.back().restored);
 }
 

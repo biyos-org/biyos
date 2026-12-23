@@ -259,7 +259,7 @@ TEST(AllocationTest, Pairs)
     std::vector<Real> rows(weights.size());
     std::vector<Real> hessian(to_size(penalty.hessian_pattern().entries()));
     const std::vector<Real> slopes{-1.0, 0.0, 1.0};
-    const Standing standing{.mu = 0.5, .product = 1.0, .slopes = slopes};
+    const Standing standing{.mu = 0.5, .slopes = slopes};
     penalty.reweight(standing, x);
     const std::size_t first = allocations();
     penalty.reweight(standing, x);

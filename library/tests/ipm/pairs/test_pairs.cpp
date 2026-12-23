@@ -107,7 +107,7 @@ TEST_P(PairingTest, Unpaired)
     EXPECT_EQ(problem.objective(x), inner.objective(x));
     EXPECT_EQ(problem.shape().rows, inner.shape().rows);
     EXPECT_EQ(problem.linear(), inner.linear());
-    EXPECT_FALSE(problem.reweight({.mu = 1.0, .product = 1.0}, x));
+    EXPECT_FALSE(problem.reweight({.mu = 1.0}, x));
     std::vector<Real> hessian(to_size(problem.hessian_pattern().entries()));
     std::vector<Real> bare(to_size(inner.hessian_pattern().entries()));
     problem.hessian(x, 1.0, weights, hessian);
