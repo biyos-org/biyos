@@ -15,6 +15,7 @@
 #include "ipm/form/iterate.hpp"
 #include "ipm/form/problem.hpp"
 #include "ipm/pairs/pairs.hpp"
+#include "model/kinds.hpp"
 #include "model/model.hpp"
 #include "model/session/session.hpp"
 #include "model/utils/linear.hpp"
@@ -35,6 +36,7 @@
 #include "solver/nlp/verify.hpp"
 #include "solver/result.hpp"
 #include "solver/root.hpp"
+#include "solver/search/solve.hpp"
 
 #include <memory>
 #include <span>
@@ -223,7 +225,8 @@ Result solve(Session &session, std::span<const Real> start)
                     .measure = measure,
                     .lifted = lifted};
     const Method method{.registry = env.registry(), .lookup = lookup, .preset = preset};
-    return continuous(root, method, deadline, timing);
+    return discrete(session.model()) ? search::solve(root, method, deadline, timing)
+                                     : continuous(root, method, deadline, timing);
 }
 
 }

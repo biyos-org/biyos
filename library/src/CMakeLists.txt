@@ -435,6 +435,7 @@ add_library(biyos_internal ${internal_kind}
     solver/search/explorer.cpp
     solver/search/hull.cpp
     solver/search/node.cpp
+    solver/search/solve.cpp
     solver/solve.cpp
     tree/bricks.cpp
     tree/domain.cpp
