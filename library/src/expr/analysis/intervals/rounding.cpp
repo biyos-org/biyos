@@ -23,6 +23,7 @@ constexpr int kBoundUlps = kLibmUlps + 1;
 constexpr int kHundredths = 100;
 constexpr int kHundredthStepsPerUlp = 1608;
 
+static_assert(std::numeric_limits<Real>::digits == 53);
 static_assert(kLibmSteps * kHundredths >= kHundredthStepsPerUlp * kBoundUlps);
 
 std::int64_t order_of(Real value) noexcept
