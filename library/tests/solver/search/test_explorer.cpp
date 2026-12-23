@@ -1,5 +1,6 @@
 #include "branch/rule.hpp"
 #include "core/bricks/registry.hpp"
+#include "core/env/error.hpp"
 #include "core/env/status.hpp"
 #include "core/numbers.hpp"
 #include "core/numeric/identical.hpp"
@@ -9,6 +10,7 @@
 #include "model/kinds.hpp"
 #include "model/model.hpp"
 #include "models.hpp"
+#include "refusal.hpp"
 #include "rig.hpp"
 #include "solver/search/explorer.hpp"
 #include "tree/domain.hpp"
@@ -20,15 +22,18 @@
 #include <memory>
 #include <optional>
 #include <span>
+#include <string_view>
 
 namespace
 {
 
+using biyos::ErrorKind;
 using biyos::TerminationStatus;
 using biyos::branch::BranchingRule;
 using biyos::solver::search::Explorer;
 using biyos::test::bowl;
 using biyos::test::built;
+using biyos::test::failure;
 using biyos::test::Mixed;
 using biyos::test::Rig;
 using biyos::tree::Node;
@@ -45,6 +50,8 @@ constexpr Node kNode{.id = 0,
                      .state = biyos::tree::State::Open};
 constexpr biyos::tree::Bounds kBounds{.pruning = 2.5, .proven = 1.5};
 constexpr biyos::Real kWide = 1e12;
+constexpr std::string_view kStale =
+    "internal error: solver: tree node other than the one last evaluated";
 
 struct Seen
 {
@@ -187,8 +194,24 @@ TEST(ExplorerTest, Merged)
     rig.env.registry().add_user<BranchingRule>("watch", Watching{.seen = &seen});
     rig.env.options().set_string(biyos::Option::BranchRule, "watch");
     Explorer explorer = explorer_of(rig);
-    static_cast<void>(explorer.split(kNode, rig.node.box(), kBounds));
+    const biyos::tree::Box box = rig.node.box();
+    static_cast<void>(explorer.evaluate(kNode, box, biyos::kInfinity));
+    static_cast<void>(explorer.split(kNode, box, kBounds));
     ASSERT_TRUE(seen.node);
     EXPECT_TRUE(biyos::identical(seen.node->bound, kBounds.pruning));
     EXPECT_TRUE(biyos::identical(seen.node->proven, kBounds.proven));
+}
+
+TEST(ExplorerTest, Stale)
+{
+    Rig rig(built(bowl()));
+    Explorer explorer = explorer_of(rig);
+    const biyos::tree::Box box = rig.node.box();
+    Node other = kNode;
+    other.id = kNode.id + 1;
+    static_cast<void>(explorer.evaluate(kNode, box, biyos::kInfinity));
+    const auto accepted = [&] { explorer.accept(other); };
+    const auto split = [&] { static_cast<void>(explorer.split(other, box, kBounds)); };
+    EXPECT_EQ(failure(accepted, ErrorKind::Internal), kStale);
+    EXPECT_EQ(failure(split, ErrorKind::Internal), kStale);
 }

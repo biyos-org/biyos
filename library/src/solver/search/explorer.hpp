@@ -12,6 +12,7 @@
 #include "tree/search.hpp"
 #include "tree/store.hpp"
 
+#include <cstdint>
 #include <memory>
 #include <optional>
 #include <span>
@@ -40,11 +41,14 @@ class Explorer final : public tree::Explorer
     std::span<const Real> incumbent() const noexcept;
 
   private:
+    void check(const tree::Node &node) const;
+
     NodeSolve &solve_;
     std::unique_ptr<branch::BranchingRule> rule_;
     Tolerances tolerances_;
     const Deadline &deadline_;
     Timing timing_;
+    std::optional<std::uint64_t> evaluated_;
     std::optional<std::span<const Real>> point_;
     std::span<const Real> settled_;
     std::vector<Real> incumbent_;
