@@ -10,6 +10,7 @@
 #include <gtest/gtest.h>
 
 #include <array>
+#include <cmath>
 #include <cstddef>
 #include <functional>
 #include <limits>
@@ -394,6 +395,22 @@ TEST(OptionTest, BarrierRange)
     EXPECT_EQ(options.get_int(Option::BarrierWindow), 1000);
 }
 
+TEST(OptionTest, IntegralRange)
+{
+    const std::string range = "[0, 0.49999999999999994]";
+    Listener listener;
+    Options options(listener.env);
+    options.set_double(Option::IntTol, 0.0);
+    options.set_double(Option::IntTol, std::nextafter(0.5, 0.0));
+    EXPECT_EQ(failure([&] { options.set_double(Option::IntTol, 0.5); }),
+              "invalid argument: option 'inttol': 0.5 is outside " + range);
+    EXPECT_EQ(failure([&] { options.set_double(Option::IntTol, kInfinity); }),
+              "invalid argument: option 'inttol': inf is outside " + range);
+    EXPECT_EQ(failure([&] { options.set_double(Option::IntTol, -1e-9); }),
+              "invalid argument: option 'inttol': -1e-09 is outside " + range);
+    EXPECT_DOUBLE_EQ(options.get_double(Option::IntTol), std::nextafter(0.5, 0.0));
+}
+
 TEST(OptionTest, PivotRange)
 {
     Listener listener;
@@ -469,12 +486,8 @@ TEST(OptionTest, ToleranceRange)
 {
     Listener listener;
     Options options(listener.env);
-    for (const Option option : {Option::FeasAbs,
-                                Option::FeasRel,
-                                Option::CmpAbs,
-                                Option::CmpRel,
-                                Option::IntTol,
-                                Option::ZeroTol})
+    for (const Option option :
+         {Option::FeasAbs, Option::FeasRel, Option::CmpAbs, Option::CmpRel, Option::ZeroTol})
     {
         const std::string name(name_of(option));
         options.set_double(option, 0.0);
