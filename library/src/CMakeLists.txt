@@ -11,7 +11,12 @@ add_library(biyos_internal ${internal_kind}
     capi/bricks/report.cpp
     capi/bricks/solver.cpp
     capi/utils/arrays.cpp
+    cones/cone.cpp
     cones/kinds.cpp
+    cones/nonnegative.cpp
+    cones/quadratic.cpp
+    cones/rotated.cpp
+    cones/second.cpp
     core/bricks/registry.cpp
     core/env/check.cpp
     core/env/env.cpp
