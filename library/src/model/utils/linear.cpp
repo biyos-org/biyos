@@ -45,16 +45,25 @@ std::vector<bool> covered_functions(const Model &model)
     return covered;
 }
 
-std::vector<bool> affine_functions(const Model &model)
+std::vector<bool> quadratic_functions(const Model &model)
 {
     const Index functions = model.n_functions();
     const std::span<const Offset> roots = model.roots(0, functions);
     const std::vector<bool> covered = covered_functions(model);
-    std::vector<bool> affine(to_size(functions));
+    std::vector<bool> quadratic(to_size(functions));
     for (Index i = 0; i < functions; ++i)
     {
-        const bool form = model.quadratic_terms(i, i + 1).empty() && unrooted(roots[to_size(i)]);
-        affine[to_size(i)] = form && !covered[to_size(i)];
+        quadratic[to_size(i)] = unrooted(roots[to_size(i)]) && !covered[to_size(i)];
+    }
+    return quadratic;
+}
+
+std::vector<bool> affine_functions(const Model &model)
+{
+    std::vector<bool> affine = quadratic_functions(model);
+    for (Index i = 0; i < model.n_functions(); ++i)
+    {
+        affine[to_size(i)] = affine[to_size(i)] && model.quadratic_terms(i, i + 1).empty();
     }
     return affine;
 }

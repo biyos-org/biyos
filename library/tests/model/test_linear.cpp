@@ -22,6 +22,7 @@ using biyos::LinearTerm;
 using biyos::Member;
 using biyos::Model;
 using biyos::Offset;
+using biyos::quadratic_functions;
 using biyos::Real;
 using biyos::SpecialOrderedSetKind;
 using biyos::Variable;
@@ -51,6 +52,7 @@ TEST(AffineTest, Quadratic)
                               std::array<Offset, 2>{0, 1},
                               {{.row = 0, .column = 1, .coefficient = 1.0}});
     EXPECT_EQ(affine_functions(model), (std::vector<bool>{true, false}));
+    EXPECT_EQ(quadratic_functions(model), (std::vector<bool>{true, true}));
 }
 
 TEST(AffineTest, Expression)
@@ -60,6 +62,7 @@ TEST(AffineTest, Expression)
     const std::array root{model.add_node(BIYOS_OP_EXP, child, {})};
     model.attach_expressions(std::array<Index, 1>{0}, root);
     EXPECT_EQ(affine_functions(model), (std::vector<bool>{false, true}));
+    EXPECT_EQ(quadratic_functions(model), (std::vector<bool>{false, true}));
 }
 
 TEST(AffineTest, Callback)
@@ -68,6 +71,7 @@ TEST(AffineTest, Callback)
     model.add_callback(std::array<Index, 1>{1}, nullptr);
     EXPECT_EQ(affine_functions(model), (std::vector<bool>{true, false}));
     EXPECT_EQ(covered_functions(model), (std::vector<bool>{false, true}));
+    EXPECT_EQ(quadratic_functions(model), (std::vector<bool>{true, false}));
     EXPECT_EQ(covered_functions(program()), (std::vector<bool>{false, false}));
 }
 
