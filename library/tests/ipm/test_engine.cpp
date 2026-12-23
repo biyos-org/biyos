@@ -1602,7 +1602,8 @@ TEST_F(EngineTest, Nondiagonal)
     options.set_string(Option::IpmKkt, "normal");
     Quadratic problem = equality();
     EXPECT_EQ(failure([&] { solve(problem, {0.0, 0.0}); }),
-              "unsupported: option 'ipm_kkt': normal needs a diagonal Hessian");
+              "unsupported: option 'ipm_kkt': normal needs a diagonal Hessian, the penalty of "
+              "complements included");
 }
 
 TEST_F(EngineTest, Nonfinite)

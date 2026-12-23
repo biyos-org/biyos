@@ -569,8 +569,7 @@ constexpr std::array kTable{
         .name = "ipm_pairs",
         .scope = Scope::Model,
         .rule = StringRule{.default_value = "penalty"},
-        .doc = "The treatment of complementarity pairs in an interior point method: penalty. No "
-               "solve reads it yet.",
+        .doc = "The treatment of complementarity pairs in an interior point method: penalty.",
         .versions = {.since = {0, 1, 0}},
     },
 };

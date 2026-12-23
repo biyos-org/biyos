@@ -33,7 +33,6 @@ struct Absent
 
 constexpr std::array kAbsent{
     Absent{.family = Family::Cone, .part = "cones"},
-    Absent{.family = Family::Complement, .part = "complementarity constraints"},
     Absent{.family = Family::SpecialOrderedSet, .part = "special ordered sets"},
     Absent{.family = Family::Indicator, .part = "indicators"},
 };
@@ -113,6 +112,12 @@ std::vector<Index> owners_of(const Model &model)
     for (Index i = 0; i < model.n_constraints(); ++i)
     {
         own(model, model.constraint(i).function, owners);
+    }
+    for (Index k = 0; k < model.n_complements(); ++k)
+    {
+        const Complement &record = model.complement(k);
+        own(model, record.function, owners);
+        own(model, record.multiplier, owners);
     }
     return owners;
 }

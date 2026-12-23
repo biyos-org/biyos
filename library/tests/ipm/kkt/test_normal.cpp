@@ -584,7 +584,8 @@ TEST_P(NormalTest, Nondiagonal)
     spec.structure = Structure::Dense;
     use(spec);
     EXPECT_EQ(failure([&] { prepare(*solver); }),
-              "unsupported: option 'ipm_kkt': normal needs a diagonal Hessian");
+              "unsupported: option 'ipm_kkt': normal needs a diagonal Hessian, the penalty of "
+              "complements included");
 }
 
 TEST_P(NormalTest, Coupled)
