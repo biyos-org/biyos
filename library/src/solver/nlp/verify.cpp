@@ -146,6 +146,7 @@ const stopping::Report &Recheck::verify(const Point &point, stopping::Policy &po
         .bounds = bounds_,
         .rows = rows_,
         .complements = measure_.entries(),
+        .corners = measure_.corners(),
         .stationarity = stationarity(point),
         .complementarity = linalg::infinity_norm(gaps_),
         .charge = std::nullopt,

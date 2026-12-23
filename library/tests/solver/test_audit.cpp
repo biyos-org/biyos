@@ -8,7 +8,9 @@
 #include "core/options/options.hpp"
 #include "core/stopping/stopping.hpp"
 #include "core/timing/timer.hpp"
+#include "ipm/block/blocks.hpp"
 #include "ipm/form/form.hpp"
+#include "ipm/form/iterate.hpp"
 #include "lines.hpp"
 #include "model/evaluation/evaluation.hpp"
 #include "model/model.hpp"
@@ -46,11 +48,14 @@ using biyos::kInfinity;
 using biyos::Lookup;
 using biyos::Model;
 using biyos::Option;
+using biyos::Options;
 using biyos::Real;
 using biyos::Stopping;
 using biyos::Timing;
 using biyos::TimingTree;
+using biyos::ipm::Blocks;
 using biyos::ipm::Form;
+using biyos::ipm::Iterate;
 using biyos::presolve::Bounds;
 using biyos::presolve::Engine;
 using biyos::presolve::Reduction;
@@ -234,9 +239,36 @@ TEST_F(AuditTest, Referee)
         problem,
         biyos::test::measured(model, *evaluation, lookup),
         lookup,
-        biyos::stopping::Policy(env.registry(), lookup, Stopping::Kkt),
+        {.accept = biyos::stopping::Policy(env.registry(), lookup, Stopping::Kkt),
+         .final = biyos::stopping::Policy(env.registry(), lookup, Stopping::Kkt)},
         timing);
     const Point point{.x = kWideColumn, .rows = {0.0}, .bounds = {0.0, 0.0}};
     const Error error = caught([&] { referee.verify(point); });
     EXPECT_EQ(error.kind(), ErrorKind::Internal);
+}
+
+TEST_F(AuditTest, Policies)
+{
+    Problem problem = adapt();
+    const Engine engine(env.registry(), lookup, {});
+    const Reduction reduction = reduction_of(model);
+    Presolved presolved(problem, reduction, engine);
+    const Form form = Form::build(presolved, lookup, timing);
+    Options lenient(env);
+    lenient.set_double(Option::FeasAbs, 10.0);
+    lenient.set_double(Option::FeasRel, 10.0);
+    const Lookup relaxed(lenient);
+    biyos::solver::nlp::Referee referee(
+        form,
+        {.presolved = presolved, .reduction = reduction, .engine = engine},
+        problem,
+        biyos::test::measured(model, *evaluation, lookup),
+        lookup,
+        {.accept = biyos::stopping::Policy(env.registry(), lookup, Stopping::Kkt),
+         .final = biyos::stopping::Policy(env.registry(), relaxed, Stopping::Kkt)},
+        timing);
+    Iterate iterate(form.counts(), Blocks(form).size());
+    iterate.x = kWideColumn;
+    EXPECT_FALSE(referee.accepts(iterate));
+    EXPECT_NE(referee.verify(referee.recover(iterate)).claim, biyos::Claim::None);
 }

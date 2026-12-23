@@ -26,6 +26,12 @@ struct Postsolve
     const presolve::Engine &engine;
 };
 
+struct Policies
+{
+    stopping::Policy accept;
+    stopping::Policy final;
+};
+
 class Referee final : public ipm::Exit
 {
   public:
@@ -34,7 +40,7 @@ class Referee final : public ipm::Exit
             ipm::Problem &problem,
             mpcc::Measure measure,
             const Lookup &lookup,
-            stopping::Policy policy,
+            Policies policies,
             Timing timing);
 
     bool accepts(const ipm::Iterate &iterate) override;
@@ -43,13 +49,14 @@ class Referee final : public ipm::Exit
 
   private:
     Point &expand(const ipm::Iterate &iterate);
+    const stopping::Report &verify(const Point &point, stopping::Policy &policy);
 
     const presolve::Reduction &reduction_;
     const presolve::Engine &engine_;
     Expansion expansion_;
     Audit audit_;
     Recheck recheck_;
-    stopping::Policy policy_;
+    Policies policies_;
     Timing timing_;
 };
 

@@ -52,6 +52,7 @@ add_library(biyos_internal ${internal_kind}
     core/stopping/convergence/gap.cpp
     core/stopping/convergence/optgap.cpp
     core/stopping/convergence/stationarity.cpp
+    core/stopping/convergence/strong.cpp
     core/stopping/detection/certificate.cpp
     core/stopping/global.cpp
     core/stopping/limit/deadline.cpp
@@ -389,6 +390,7 @@ add_library(biyos_internal ${internal_kind}
     relax/expressions.cpp
     relax/quadratic.cpp
     solver/bricks.cpp
+    solver/mpcc/claim.cpp
     solver/mpcc/lift.cpp
     solver/mpcc/measure.cpp
     solver/nlp/audit.cpp

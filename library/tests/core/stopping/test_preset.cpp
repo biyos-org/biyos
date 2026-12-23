@@ -16,8 +16,10 @@
 
 #include <array>
 #include <cstddef>
+#include <optional>
 #include <span>
 #include <string_view>
+#include <vector>
 
 namespace
 {
@@ -40,12 +42,16 @@ using biyos::TimingTree;
 using biyos::Tolerances;
 using biyos::stopping::Check;
 using biyos::stopping::check_of;
+using biyos::stopping::Corners;
+using biyos::stopping::Duals;
 using biyos::stopping::Entry;
 using biyos::stopping::fills_of;
+using biyos::stopping::final_slots_of;
 using biyos::stopping::kComplementarity;
 using biyos::stopping::kFeasibility;
 using biyos::stopping::kGap;
 using biyos::stopping::kStationarity;
+using biyos::stopping::kStrong;
 using biyos::stopping::Measures;
 using biyos::stopping::measures;
 using biyos::stopping::Multipliers;
@@ -53,6 +59,7 @@ using biyos::stopping::Policy;
 using biyos::stopping::Record;
 using biyos::stopping::Report;
 using biyos::stopping::restoration_slots_of;
+using biyos::stopping::Slot;
 using biyos::stopping::Verdict;
 
 constexpr std::array<std::string_view, 7> kNames{"feasibility",
@@ -68,6 +75,21 @@ void expect_band(Band band, Real absolute, Real relative)
 {
     EXPECT_EQ(band.absolute, absolute);
     EXPECT_EQ(band.relative, relative);
+}
+
+std::vector<std::string_view> bricks_of(std::span<const Slot> slots)
+{
+    std::vector<std::string_view> bricks;
+    for (const Slot &slot : slots)
+    {
+        bricks.push_back(slot.brick);
+    }
+    return bricks;
+}
+
+Corners cornered(Real a, Real b)
+{
+    return {.lower = Duals{.a = a, .b = b}, .upper = std::nullopt};
 }
 
 class PresetTest : public testing::Test
@@ -103,6 +125,14 @@ class PresetTest : public testing::Test
     {
         const Lookup filled = lookup(preset);
         Policy policy(env_.registry(), filled, restoration_slots_of(preset));
+        TimingTree tree;
+        return policy.decide(record_, Timing{env_.stream(), tree});
+    }
+
+    Report concluded(Stopping preset)
+    {
+        const Lookup filled = lookup(preset);
+        Policy policy(env_.registry(), filled, final_slots_of(preset));
         TimingTree tree;
         return policy.decide(record_, Timing{env_.stream(), tree});
     }
@@ -184,6 +214,71 @@ TEST_F(PresetTest, Multipliers)
     EXPECT_EQ(check_of(report, kStationarity).verdict, Verdict::Failed);
     EXPECT_EQ(check_of(report, kComplementarity).scale, 1.0);
     EXPECT_EQ(check_of(report, kComplementarity).verdict, Verdict::Failed);
+}
+
+TEST_F(PresetTest, Final)
+{
+    const std::vector<std::string_view> kkt{"feasibility",
+                                            "stationarity",
+                                            "complementarity",
+                                            "strong",
+                                            "certificate",
+                                            "iterations",
+                                            "deadline"};
+    const std::vector<std::string_view> gap{"feasibility",
+                                            "gap_stationarity",
+                                            "gap_complementarity",
+                                            "gap_strong",
+                                            "gap",
+                                            "certificate",
+                                            "iterations",
+                                            "deadline"};
+    EXPECT_EQ(bricks_of(final_slots_of(Stopping::Auto)), kkt);
+    EXPECT_EQ(bricks_of(final_slots_of(Stopping::Kkt)), kkt);
+    EXPECT_EQ(bricks_of(final_slots_of(Stopping::Gap)), gap);
+}
+
+TEST_F(PresetTest, Refused)
+{
+    const std::array corners{cornered(-1.0, 1.0)};
+    record_.corners = corners;
+    for (const Stopping preset : {Stopping::Kkt, Stopping::Gap})
+    {
+        EXPECT_EQ(decided(preset).claim, Claim::Local);
+        const Report report = concluded(preset);
+        EXPECT_EQ(report.status, TerminationStatus::NotSolved);
+        EXPECT_EQ(report.claim, Claim::None);
+        EXPECT_EQ(check_of(report, kStrong).verdict, Verdict::Failed);
+    }
+}
+
+TEST_F(PresetTest, Strong)
+{
+    constexpr std::array<Real, 4> kRows{-0.5, 0.0, 1e12, 0.0};
+    const std::array corners{cornered(kRows[0], kRows[1]), cornered(kRows[2], kRows[3])};
+    record_.corners = corners;
+    record_.scales.multipliers = Multipliers{.rows = kRows, .bounds = {}};
+    const Report report = concluded(Stopping::Gap);
+    const Check &strong = check_of(report, kStrong);
+    EXPECT_EQ(strong.verdict, Verdict::Failed);
+    EXPECT_EQ(strong.value, 0.5);
+    EXPECT_EQ(strong.scale, 50.0);
+    EXPECT_EQ(strong.threshold, 50.0 * 1e-8);
+    EXPECT_EQ(report.claim, Claim::None);
+}
+
+TEST_F(PresetTest, Scale)
+{
+    record_.corners = std::span<const Corners>{};
+    record_.scales.multipliers = Multipliers{.rows = kLarge, .bounds = kLarge};
+    for (const Stopping preset : {Stopping::Kkt, Stopping::Gap})
+    {
+        const Report report = concluded(preset);
+        const Check &strong = check_of(report, kStrong);
+        const Check &stationarity = check_of(report, kStationarity);
+        EXPECT_EQ(strong.scale, stationarity.scale);
+        EXPECT_EQ(strong.threshold, stationarity.threshold);
+    }
 }
 
 TEST_F(PresetTest, Unfilled)

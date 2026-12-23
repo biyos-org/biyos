@@ -46,18 +46,18 @@ Referee::Referee(const ipm::Form &form,
                  ipm::Problem &problem,
                  mpcc::Measure measure,
                  const Lookup &lookup,
-                 stopping::Policy policy,
+                 Policies policies,
                  Timing timing)
     : reduction_(postsolve.reduction), engine_(postsolve.engine),
       expansion_(form, postsolve.presolved),
       audit_(problem, postsolve.reduction.matrix, lookup, timing.stream),
-      recheck_(problem, std::move(measure)), policy_(std::move(policy)), timing_(timing)
+      recheck_(problem, std::move(measure)), policies_(std::move(policies)), timing_(timing)
 {
 }
 
 bool Referee::accepts(const ipm::Iterate &iterate)
 {
-    const stopping::Report &report = verify(recover(iterate));
+    const stopping::Report &report = verify(recover(iterate), policies_.accept);
     if (report.claim != Claim::None)
     {
         return true;
@@ -82,9 +82,14 @@ Point &Referee::expand(const ipm::Iterate &iterate)
 
 const stopping::Report &Referee::verify(const Point &point)
 {
+    return verify(point, policies_.final);
+}
+
+const stopping::Report &Referee::verify(const Point &point, stopping::Policy &policy)
+{
     const Timer timer(timing_.stream, timing_.tree, kSolver, "verify");
     audit_.check(point.x);
-    return recheck_.verify(point, policy_, timing_);
+    return recheck_.verify(point, policy, timing_);
 }
 
 }

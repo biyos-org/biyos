@@ -61,6 +61,7 @@ biyos_add_test(test_core
     core/stopping/test_optgap.cpp
     core/stopping/test_preset.cpp
     core/stopping/test_stopping.cpp
+    core/stopping/test_strong.cpp
     core/text/test_bignum.cpp
     core/text/test_chars.cpp
     core/text/test_name.cpp
@@ -381,6 +382,7 @@ biyos_add_test(test_solver
     solver/bound/test_open.cpp
     solver/bound/test_rounding.cpp
     solver/bound/test_underflow.cpp
+    solver/mpcc/test_claim.cpp
     solver/mpcc/test_lift.cpp
     solver/test_audit.cpp
     solver/test_lagrangian.cpp

@@ -51,6 +51,7 @@ using biyos::Model;
 using biyos::ObjectiveSense;
 using biyos::Real;
 using biyos::Stopping;
+using biyos::TerminationStatus;
 using biyos::Timing;
 using biyos::TimingTree;
 using biyos::ipm::Blocks;
@@ -70,13 +71,17 @@ using biyos::solver::nlp::Recheck;
 using biyos::stopping::Check;
 using biyos::stopping::check_of;
 using biyos::stopping::Complementarity;
+using biyos::stopping::final_slots_of;
 using biyos::stopping::kComplementarity;
 using biyos::stopping::kFeasibility;
 using biyos::stopping::kGap;
 using biyos::stopping::Kind;
 using biyos::stopping::kMultiplierCap;
 using biyos::stopping::kStationarity;
+using biyos::stopping::kStrong;
 using biyos::stopping::Report;
+using biyos::stopping::Slot;
+using biyos::stopping::slots_of;
 using biyos::stopping::Verdict;
 using biyos::test::continuous;
 using biyos::test::paired;
@@ -181,11 +186,13 @@ class Harness : public testing::Test
         return recheck.verify(point, policy, timing);
     }
 
-    Report rechecked(const Model &complemented, const Point &point)
+    Report rechecked(const Model &complemented,
+                     const Point &point,
+                     std::span<const Slot> slots = slots_of(Stopping::Kkt))
     {
         Evaluation local(complemented, env.stream(), env.pool());
         Problem lifted = biyos::test::adapted(complemented, local, lookup);
-        biyos::stopping::Policy policy(env.registry(), lookup, Stopping::Kkt);
+        biyos::stopping::Policy policy(env.registry(), lookup, slots);
         Recheck recheck(lifted, biyos::test::measured(complemented, local, lookup));
         return recheck.verify(point, policy, timing);
     }
@@ -485,6 +492,71 @@ TEST_F(VerifyTest, Apart)
     const Report report = rechecked(paired({}), at(1.0, 1.0, {-2.0, 1.0}));
     EXPECT_EQ(check_of(report, kFeasibility).verdict, Verdict::Failed);
     EXPECT_EQ(report.claim, Claim::None);
+}
+
+TEST_F(VerifyTest, Strong)
+{
+    const Model complemented = paired({});
+    const Point corner = at(0.0, 0.0, {-4.0, 1.0});
+    const Report accepted = rechecked(complemented, corner);
+    expect_verdicts(accepted, Verdict::Passed, Verdict::Passed);
+    EXPECT_EQ(accepted.claim, Claim::Local);
+    const Report report = rechecked(complemented, corner, final_slots_of(Stopping::Kkt));
+    expect_verdicts(report, Verdict::Passed, Verdict::Passed);
+    EXPECT_EQ(report.status, TerminationStatus::NotSolved);
+    EXPECT_EQ(report.claim, Claim::None);
+    EXPECT_EQ(check_of(report, kStrong).verdict, Verdict::Failed);
+    EXPECT_EQ(check_of(report, kStrong).value, 4.0);
+    const Point solution = at(2.0, 0.0, {0.0, 1.0});
+    EXPECT_EQ(rechecked(complemented, solution, final_slots_of(Stopping::Kkt)).claim, Claim::Local);
+}
+
+TEST_F(VerifyTest, Beside)
+{
+    const std::span<const Slot> slots = final_slots_of(Stopping::Kkt);
+    const Report left = rechecked(paired({.slope = 0.4}), at(0.0, kPast, {-4.0, 0.4}), slots);
+    expect_verdicts(left, Verdict::Passed, Verdict::Passed);
+    EXPECT_EQ(check_of(left, kStrong).value, 0.4);
+    EXPECT_EQ(left.claim, Claim::None);
+    const Real lambda = 2.0 * (kPast + 0.2);
+    const Model rewarded = paired({.slope = -1.0, .centre = -0.2});
+    const Report middle = rechecked(rewarded, at(kPast, 0.0, {lambda, -1.0}), slots);
+    expect_verdicts(middle, Verdict::Passed, Verdict::Passed);
+    EXPECT_EQ(check_of(middle, kStrong).value, lambda);
+    EXPECT_EQ(middle.claim, Claim::None);
+}
+
+TEST_F(VerifyTest, Branch)
+{
+    const std::span<const Slot> slots = final_slots_of(Stopping::Kkt);
+    const Report apart = rechecked(paired({.slope = 0.0}), at(0.0, 1.0, {-4.0, 0.0}), slots);
+    EXPECT_EQ(apart.claim, Claim::Local);
+    const Model pressed = paired({.slope = 0.4, .centre = -1.0});
+    const Report near = rechecked(pressed, at(0.0, kPast, {2.0, 0.4}), slots);
+    EXPECT_EQ(check_of(near, kStrong).value, 0.0);
+    EXPECT_EQ(near.claim, Claim::Local);
+}
+
+TEST_F(VerifyTest, Linked)
+{
+    const Point corner = at(2.0, 0.0, {0.0, -4.0, 1.0});
+    const Report report = rechecked(preceded(4.0), corner, final_slots_of(Stopping::Kkt));
+    EXPECT_EQ(check_of(report, kStrong).value, 4.0);
+}
+
+TEST_F(VerifyTest, Twice)
+{
+    Model twice = paired({});
+    twice.add_complements(std::array{twice.complement(0)});
+    const std::vector<Real> zeros(6, 0.0);
+    const std::array rows{std::vector<Real>{-4.0, 0.0, 0.5, 0.5},
+                          std::vector<Real>{0.5, 0.5, -4.0, 0.0}};
+    for (const std::vector<Real> &multipliers : rows)
+    {
+        const Point corner{.x = zeros, .rows = multipliers, .bounds = zeros};
+        const Report report = rechecked(twice, corner, final_slots_of(Stopping::Kkt));
+        EXPECT_EQ(check_of(report, kStrong).value, 4.0);
+    }
 }
 
 TEST_F(VerifyTest, Cut)
