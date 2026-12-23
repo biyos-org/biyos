@@ -26,7 +26,7 @@ A line that starts with `*` is a comment. A section line starts in the first col
 
 ### Sections
 
-The sections come in this order: `NAME`, `OBJSENSE`, `ROWS`, `COLUMNS`, `RHS`, `RANGES`, `BOUNDS`, `SOS`, `INDICATORS`, `ENDATA`. `OBJSENSE`, `RANGES`, `BOUNDS`, `SOS` and `INDICATORS` may be left out. A file without `RHS` gives a warning and sets every right-hand side to 0. `ENDATA` is the last line.
+The sections come in this order: `NAME`, `OBJSENSE`, `ROWS`, `COLUMNS`, `RHS`, `RANGES`, `BOUNDS`, `QUADOBJ` or `QMATRIX`, `SOS`, `INDICATORS`, `ENDATA`. `OBJSENSE`, `RANGES`, `BOUNDS`, `QUADOBJ`, `QMATRIX`, `SOS` and `INDICATORS` may be left out. A file without `RHS` gives a warning and sets every right-hand side to 0. `ENDATA` is the last line.
 
 | Section | Holds |
 |---|---|
@@ -37,6 +37,8 @@ The sections come in this order: `NAME`, `OBJSENSE`, `ROWS`, `COLUMNS`, `RHS`, `
 | `RHS` | A vector name, then one or two pairs of a row name and a value. |
 | `RANGES` | A vector name, then one or two pairs of a row name and a range. |
 | `BOUNDS` | A bound type, a vector name, a column name and a value. |
+| `QUADOBJ` | Two column names and a value, for each entry in the lower triangle of the objective's matrix. |
+| `QMATRIX` | Two column names and a value, for each entry in both triangles of the objective's matrix. |
 | `SOS` | A set line with a type and a name, then a line for each member with a column name and a weight. |
 | `INDICATORS` | `IF`, a row name, a column name and the value 0 or 1. |
 
@@ -81,6 +83,13 @@ Both documents list the types. The rules on the values of `BV`, `LI`, `UI` and `
 
 An upper bound below 0 on a column with no other bound sets its lower bound to minus infinity, with a warning.
 
+### Quadratic objective
+
+`QUADOBJ` and `QMATRIX` each give the symmetric matrix $Q$ of a term $\frac{1}{2} x^\top Q x$ added to the objective. An entry $Q_{jj}$ gives $x_j^2$ the coefficient $Q_{jj} / 2$, and an entry $Q_{ij}$ off the diagonal gives $x_i x_j$ the coefficient $Q_{ij}$. Both are exact.
+
+- `QUADOBJ` holds the lower triangle. The first name on a line is the column of the entry and the second its row, so the first comes no later in `COLUMNS` than the second. This is the section Maros and Mészáros define [@maros1997].
+- `QMATRIX` holds both triangles, so an entry off the diagonal comes twice, once each way, with one value. This is the section of the CPLEX [quadratic extension](https://www.ibm.com/docs/en/icos/22.1.1?topic=extensions-quadratic-objective-information-in-mps-files).
+
 ### Sets
 
 A set line starts with `S1` for a special ordered set of type 1 or `S2` for type 2, then the name of the set. Each line after it names a column of the set and its weight. A column appears in a set once, and no two members of a set share a weight.
@@ -110,6 +119,16 @@ Each rule below is biyos's rule, with the document it follows where there is one
 | `OBJSENSE` | `MAX` and `MIN`, on the same line as Gurobi writes it or on the next as CPLEX does. Neither document states `MIN`. |
 | Numbers | Decimal or exponential, the sign of the exponent optional. A missing exponent, which CPLEX reads as 0, is refused, as is a value outside the range of a double. The 25-character limit of CPLEX is not checked. |
 | Infinity | Neither document gives an MPS spelling of infinity, so a word such as `inf` is refused. `1e30` and larger finite values are read as written. `MI`, `PL` or `FR` sets an infinite bound. |
+| Place of `QUADOBJ` and `QMATRIX` | After `BOUNDS`, as Maros and Mészáros state, and before `SOS`, as in Gurobi's description. |
+| Both `QUADOBJ` and `QMATRIX` | Refused: one section gives the whole matrix. |
+| A quadratic section in a file with no `N` row | Refused, even when it holds no line. |
+| Order of quadratic entries | Any. Maros and Mészáros ask for the order of `COLUMNS`. |
+| A second value on a quadratic line | Refused: a line holds one entry, as Gurobi states. Maros and Mészáros build `QUADOBJ` like `COLUMNS`, whose lines may hold two. |
+| A repeated quadratic entry | Refused, as for a row given twice in a column. |
+| A `QUADOBJ` entry above the diagonal | Refused, whether or not its mirror is there. |
+| `QMATRIX` triangles that differ | Refused. An entry off the diagonal without its mirror is refused too, even when its value is 0. |
+| A diagonal entry with no exact half | Refused. Only an odd multiple of the smallest positive double has none. |
+| `QCMATRIX` and `QSECTION` | Refused as unsupported. |
 | A set line | In free MPS a set line differs from a member line by its first field alone, so a line whose first field is `S1` or `S2` starts a set. |
 | A set without a name | Read without one, as CPLEX allows. Gurobi gives every set a name. |
 | A member without a weight | Its weight is its position in the set, counted from 1, as CPLEX states for a set with no reference row. |
@@ -125,7 +144,7 @@ Each rule below is biyos's rule, with the document it follows where there is one
 
 | Part | Written as |
 |---|---|
-| Sections | `NAME`, then `OBJSENSE MAX` on one line when the objective maximizes, `ROWS`, `COLUMNS`, `RHS`, `ENDATA`. `RANGES` only when a row has a range, `BOUNDS` only when a column needs a bound line, `SOS` only when the model has a set, `INDICATORS` only when it has an indicator. |
+| Sections | `NAME`, then `OBJSENSE MAX` on one line when the objective maximizes, `ROWS`, `COLUMNS`, `RHS`, `ENDATA`. `RANGES` only when a row has a range, `BOUNDS` only when a column needs a bound line, `QUADOBJ` only when the objective has a quadratic term, `SOS` only when the model has a set, `INDICATORS` only when it has an indicator. |
 | Name | The model's name after `NAME`, or `NAME` alone when it has none. |
 | Numbers | An infinite bound is a bound type, never a number. |
 | Objective | The first `N` row, with the negative of its constant as right-hand side. It comes before the first constraint whose function is its own or a later one, so the objective of a model read from MPS reads back on the same function. When a free constraint would come before it, it comes first, since the reader takes the first `N` row as the objective. |
@@ -133,6 +152,7 @@ Each rule below is biyos's rule, with the document it follows where there is one
 | Constraints | One row each, in order. A constant moves into the bounds, $l - c$ and $u - c$, so the row reads back with no constant. The sense comes from the bounds: `E`, `L` or `G`, `G` or `L` with a range for an interval, `N` for a free constraint. |
 | Columns | One column per variable, in order. A variable in no row is a column line holding its name alone. Variables of kind integer lie between marker lines. |
 | Bounds | `BV` for a binary variable, `SC` or `SI` for the upper bound of a semi-continuous or semi-integer one, `FX` for equal bounds, else `LO` or `MI` and `UP` or `PL`. |
+| Quadratic objective | A `QUADOBJ` line for each quadratic term, in the model's order, the value twice the coefficient of a square and the coefficient itself of a product. |
 | Names | Each record keeps its name. An unnamed objective is `OBJ`, an unnamed constraint `R` and an unnamed variable `C`, each followed by its index. While a user name holds the label, `_1`, `_2` and so on is added. |
 | Sets | A set line with the type and the name, or the type alone for an unnamed set, then one line for each member with its weight, in order. |
 | Indicators | After the constraints, one row for each function and bounds, its sense from the bounds as for a constraint. Indicators on one function with the same bounds share its row, as several lines naming one row read back. The row is named `I` and the index of its first indicator, with the suffix rule of names. Each indicator is a line in `INDICATORS`, without its name. |
@@ -141,7 +161,8 @@ Each rule below is biyos's rule, with the document it follows where there is one
 The writer refuses with `BIYOS_ERR_NOTSUP`, naming the first record in the way:
 
 - a second objective, or a weight other than 1 on the only one;
-- quadratic terms, an expression, a callback, a cone or a complement;
+- quadratic terms outside the objective, an expression, a callback, a cone or a complement;
+- a square in the objective whose coefficient overflows once doubled;
 - an indicator whose bounds are two distinct finite values or both infinite, which no indicator row holds, or one on a function a constraint uses;
 - a name two variables share, or two rows among the objective and the constraints;
 - a name that holds white space or starts with `$`, a row named `'MARKER'`, a set member named `S1` or `S2`, a model name that starts or ends with white space or holds a line break;
@@ -163,7 +184,7 @@ Left out with a warning: the tolerances of variables and constraints, the starts
 | 5 | 40 to 49 |
 | 6 | 50 to the end of the line |
 
-A section line is read as in free MPS, with the model name the rest of the `NAME` line. In a data line, the blanks at either end of a field are dropped and those inside it are part of the name. A data line whose field 1 is blank holds the fields from field 2 on, as a free MPS line in `COLUMNS`, `RHS` or `RANGES` does. Empty fields at the end of a line are left out. An empty field before one that is not empty stays empty: a vector name of `RHS`, `RANGES` or `BOUNDS` may be blank, while an empty row, column or set member name and an empty value are refused. An `OBJSENSE` data line is one word and is split at white space, as in free MPS.
+A section line is read as in free MPS, with the model name the rest of the `NAME` line. In a data line, the blanks at either end of a field are dropped and those inside it are part of the name. A data line whose field 1 is blank holds the fields from field 2 on, as a free MPS line in `COLUMNS`, `RHS`, `RANGES`, `QUADOBJ` or `QMATRIX` does. Empty fields at the end of a line are left out. An empty field before one that is not empty stays empty: a vector name of `RHS`, `RANGES` or `BOUNDS` may be blank, while an empty row, column or set member name and an empty value are refused. An `OBJSENSE` data line is one word and is split at white space, as in free MPS.
 
 | Case | biyos's rule |
 |---|---|
