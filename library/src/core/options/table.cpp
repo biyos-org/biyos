@@ -283,8 +283,9 @@ constexpr std::array kTable{
         .name = "stopping",
         .scope = Scope::Model,
         .rule = EnumRule{.default_value = BIYOS_STOP_AUTO, .values = kStopping},
-        .doc = "The tests that decide when a solve stops; auto picks gap for an LP and "
-               "kkt otherwise. A preset sets the defaults of the tolerances it reads.",
+        .doc = "The tests that decide when a solve, or a node of a tree search, stops; auto picks "
+               "gap for an LP whose variables are all continuous and kkt otherwise. A preset sets "
+               "the defaults of the tolerances it reads.",
         .versions = {.since = {0, 1, 0}},
     },
     OptionSpec{
@@ -324,7 +325,7 @@ constexpr std::array kTable{
         .name = "maxiter",
         .scope = Scope::Model,
         .rule = IntRule{.default_value = 3000, .lower = 0},
-        .doc = "Iteration limit of a solve.",
+        .doc = "Iteration limit of a solve, or of each node of a tree search.",
         .versions = {.since = {0, 1, 0}},
     },
     OptionSpec{
@@ -525,8 +526,7 @@ constexpr std::array kTable{
         .name = "nodesel",
         .scope = Scope::Model,
         .rule = StringRule{.default_value = "best"},
-        .doc = "The rule a tree search uses to pick the next open node: best. No solve reads it "
-               "yet.",
+        .doc = "The rule a tree search uses to pick the next open node: best.",
         .versions = {.since = {0, 1, 0}},
     },
     OptionSpec{
@@ -535,7 +535,7 @@ constexpr std::array kTable{
         .scope = Scope::Model,
         .rule = DoubleRule{.default_value = 1e-6, .lower = 0.0},
         .doc = "Absolute tolerance of a tree search's gap between its incumbent and its bound, "
-               "apart from the gap test of gaptol_abs. No solve reads it yet.",
+               "apart from the gap test of gaptol_abs.",
         .versions = {.since = {0, 1, 0}},
     },
     OptionSpec{
@@ -544,7 +544,7 @@ constexpr std::array kTable{
         .scope = Scope::Model,
         .rule = DoubleRule{.default_value = 1e-4, .lower = 0.0},
         .doc = "Relative tolerance of a tree search's gap between its incumbent and its bound, "
-               "apart from the gap test of gaptol_rel. No solve reads it yet.",
+               "apart from the gap test of gaptol_rel.",
         .versions = {.since = {0, 1, 0}},
     },
     OptionSpec{
@@ -552,8 +552,7 @@ constexpr std::array kTable{
         .name = "maxnodes",
         .scope = Scope::Model,
         .rule = IntRule{.default_value = (std::numeric_limits<int>::max)(), .lower = 0},
-        .doc = "Limit on the nodes a tree search solves. The largest value sets no limit. No solve "
-               "reads it yet.",
+        .doc = "Limit on the nodes a tree search solves. The largest value sets no limit.",
         .versions = {.since = {0, 1, 0}},
     },
     OptionSpec{
@@ -561,8 +560,7 @@ constexpr std::array kTable{
         .name = "branchrule",
         .scope = Scope::Model,
         .rule = StringRule{.default_value = "fractional"},
-        .doc = "The rule a tree search uses to split a node into children: fractional. No solve "
-               "reads it yet.",
+        .doc = "The rule a tree search uses to split a node into children: fractional.",
         .versions = {.since = {0, 1, 0}},
     },
     OptionSpec{

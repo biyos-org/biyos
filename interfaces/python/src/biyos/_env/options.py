@@ -45,7 +45,8 @@ class Stopping(IntEnum):
     Attributes
     ----------
     AUTO
-        ``GAP`` for an LP, ``KKT`` otherwise. The default.
+        ``GAP`` for an LP whose variables are all continuous, ``KKT``
+        otherwise. The default.
     KKT
         Feasibility, stationarity and complementarity at their
         tolerances, with the iteration and time limits.
