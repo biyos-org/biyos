@@ -7,6 +7,7 @@
 #include "linalg/sparse/pattern.hpp"
 
 #include <algorithm>
+#include <optional>
 #include <span>
 #include <vector>
 
@@ -42,8 +43,9 @@ class Shaped final : public ipm::Problem
     {
         standing = facts;
         seen.assign(x.begin(), x.end());
-        return false;
+        return reweighted;
     }
+    std::optional<Real> restoration_scale(std::span<const Real>) const override { return scale; }
 
     ipm::Shape size{.variables = 1, .rows = 1};
     std::vector<Real> lower{0.0};
@@ -60,6 +62,8 @@ class Shaped final : public ipm::Problem
     ipm::Standing standing;
     Real trial_row = 0.0;
     Real trial_value = 0.0;
+    bool reweighted = false;
+    std::optional<Real> scale;
 };
 
 }

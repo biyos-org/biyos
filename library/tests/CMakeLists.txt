@@ -275,6 +275,8 @@ biyos_add_test(test_ipm
     ipm/hessian/test_hessian.cpp
     ipm/kkt/test_kkt.cpp
     ipm/kkt/test_normal.cpp
+    ipm/pairs/test_pairs.cpp
+    ipm/pairs/test_penalty.cpp
     ipm/restore/test_restore.cpp
     ipm/start/test_start.cpp
     ipm/step/test_step.cpp

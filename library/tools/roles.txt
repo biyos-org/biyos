@@ -18,4 +18,5 @@ ipm/barrier: ipm core linalg cones
 ipm/step: ipm core linalg cones
 ipm/globalize: ipm core linalg cones
 ipm/restore: ipm core linalg cones
+ipm/pairs: ipm core linalg cones
 ipm/start: ipm core linalg cones
