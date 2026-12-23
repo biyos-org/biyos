@@ -1,6 +1,7 @@
 #include "core/env/env.hpp"
 #include "core/events/stream.hpp"
 #include "core/numbers.hpp"
+#include "core/numeric/limits.hpp"
 #include "core/numeric/tolerances.hpp"
 #include "core/options/lookup.hpp"
 #include "core/options/options.hpp"
@@ -22,7 +23,9 @@ namespace
 
 using biyos::Band;
 using biyos::Env;
+using biyos::kRoundoff;
 using biyos::Lookup;
+using biyos::Offset;
 using biyos::Option;
 using biyos::Options;
 using biyos::Real;
@@ -506,6 +509,55 @@ TEST(ToleranceTest, Noise)
     Options options(env);
     options.set_double(Option::FdNoise, 0x1p-20);
     EXPECT_EQ(Tolerances(Lookup(options)).noise(3.0), 3.0 * 0x1p-20);
+}
+
+TEST(ToleranceTest, Compounded)
+{
+    for (Offset count = 1; count < Offset{1} << 51; count += count / 8 + 1)
+    {
+        const Real share = static_cast<Real>(count) * kRoundoff;
+        const Real left = 1.0 - 2.0 * share;
+        const Real factor = Tolerances::compounded(count);
+        const Real below = std::nextafter(std::nextafter(factor, 0.0), 0.0);
+        EXPECT_GT(std::fma(factor, left, -share), 0.0) << count;
+        EXPECT_LT(std::fma(below, left, -share), 0.0) << count;
+    }
+}
+
+TEST(ToleranceTest, CompoundedRange)
+{
+    EXPECT_GE(Tolerances::compounded(0), 0.0);
+    EXPECT_LT(Tolerances::compounded((Offset{1} << 51) - 1), 0.5);
+    EXPECT_EQ(Tolerances::compounded(Offset{1} << 51), kInfinity);
+    EXPECT_EQ(Tolerances::compounded(biyos::kLargestOffset), kInfinity);
+}
+
+TEST(ToleranceTest, Rounding)
+{
+    EXPECT_GE(Tolerances::rounding(3.0, 0.0, 1000), 3.0 * Tolerances::compounded(1005));
+    EXPECT_GE(Tolerances::rounding(1.0, 0.0, 1), 6.0 * kRoundoff);
+    EXPECT_LT(Tolerances::rounding(1.0, 0.0, 1), 7.0 * kRoundoff);
+}
+
+TEST(ToleranceTest, RoundingUnderflow)
+{
+    EXPECT_GE(Tolerances::rounding(0.0, 0.0, 1), 6.0 * kTiniest);
+    EXPECT_GE(Tolerances::rounding(0.0, 0.0, 1000), 1005.0 * kTiniest);
+    EXPECT_GE(Tolerances::rounding(0.0, 0x1p900, 1), 0x1p900 * kTiniest);
+    EXPECT_LE(Tolerances::rounding(0.0, 0x1p900, 1), 0x1p901 * kTiniest);
+}
+
+TEST(ToleranceTest, RoundingInfinite)
+{
+    for (const Real infinite : {kInfinity, kNan})
+    {
+        EXPECT_EQ(Tolerances::rounding(infinite, 0.0, 1), kInfinity);
+        EXPECT_EQ(Tolerances::rounding(1.0, infinite, 1), kInfinity);
+    }
+    for (const Real magnitude : {0.0, 1.0})
+    {
+        EXPECT_EQ(Tolerances::rounding(magnitude, 0.0, Offset{1} << 51), kInfinity);
+    }
 }
 
 TEST(ToleranceTest, Exceeds)

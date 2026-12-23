@@ -43,6 +43,12 @@ struct Multipliers
     std::vector<Real> variables;
 };
 
+struct Functions
+{
+    std::optional<Index> objective;
+    std::span<const Index> rows;
+};
+
 struct Cache
 {
     std::vector<Real> x;
@@ -62,6 +68,7 @@ class Problem final : public ipm::Problem
             const mpcc::Lift &lift);
 
     Real sense() const noexcept;
+    Functions functions() const noexcept;
 
     ipm::Shape shape() const override;
     ipm::Bounds variable_bounds() const override;

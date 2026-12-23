@@ -113,6 +113,11 @@ TEST_F(ProblemTest, Shape)
     EXPECT_EQ(Reals(rows.upper.begin(), rows.upper.end()), (Reals{2.0, kInfinity}));
     EXPECT_EQ(variables.own.size(), 4U);
     EXPECT_EQ(rows.own.size(), 2U);
+    const biyos::solver::nlp::Functions functions = problem.functions();
+    EXPECT_EQ(functions.objective, model.objective(0).function);
+    ASSERT_EQ(functions.rows.size(), 2U);
+    EXPECT_EQ(functions.rows[0], model.constraint(0).function);
+    EXPECT_EQ(functions.rows[1], model.constraint(1).function);
 }
 
 TEST_F(ProblemTest, OwnTolerance)
@@ -218,6 +223,7 @@ TEST_F(ProblemTest, NoObjective)
     model.delete_objectives(std::array<Index, 1>{0});
     Problem problem = adapt(model);
     EXPECT_EQ(problem.objective(kPoint), 0.0);
+    EXPECT_FALSE(problem.functions().objective);
     EXPECT_EQ(gradient_of(problem, kPoint), Reals(4, 0.0));
     expect_hessian(problem, kPoint, 1.0, {0.3, -0.8});
 }

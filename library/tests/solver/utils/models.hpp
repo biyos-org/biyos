@@ -7,6 +7,7 @@ namespace biyos::test
 {
 
 constexpr Real kEdge = 5.0;
+constexpr Real kDistant = 1e10;
 
 struct Pairing
 {
@@ -33,5 +34,6 @@ Model overflowing(Index *evaluations = nullptr);
 Model weibull();
 Model underflowing();
 Model paired(const Pairing &pairing);
+Model steep(Index objective);
 
 }

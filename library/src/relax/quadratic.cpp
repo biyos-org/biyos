@@ -3,6 +3,7 @@
 #include "core/numbers.hpp"
 #include "core/numeric/finite.hpp"
 #include "core/numeric/limits.hpp"
+#include "core/numeric/tolerances.hpp"
 #include "core/timing/timer.hpp"
 #include "expr/analysis/curvature/shape.hpp"
 #include "expr/analysis/intervals/rounding.hpp"
@@ -25,7 +26,6 @@ namespace biyos::relax
 namespace
 {
 
-constexpr Real kRoundoff = kEpsilon / 2.0;
 constexpr Real kUnderflow = 19.0;
 
 struct Entry
@@ -171,12 +171,11 @@ bool scale(Hessian &hessian, int sign)
 
 std::optional<Real> shift_of(Index size, Offset stored)
 {
-    const Real share = static_cast<Real>(stored + size) * kRoundoff;
-    if (!(4.0 * share < 1.0))
+    const Real rounding = Tolerances::compounded(stored + size);
+    if (!std::isfinite(rounding))
     {
         return std::nullopt;
     }
-    const Real rounding = round_up(share / round_down(1.0 - 2.0 * share));
     const Real n = static_cast<Real>(size);
     const Real underflow = round_up(round_up(kUnderflow * round_up(n * n)) * kTiniest);
     return round_up(rounding + underflow);

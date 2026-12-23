@@ -373,8 +373,17 @@ target_link_libraries(test_linalg PRIVATE biyos_internal)
 
 biyos_add_test(test_solver
     presolve/utils/lines.cpp
+    solver/bound/test_dual.cpp
+    solver/bound/test_infeasible.cpp
+    solver/bound/test_lifted.cpp
+    solver/bound/test_node.cpp
+    solver/bound/test_nonlinear.cpp
+    solver/bound/test_open.cpp
+    solver/bound/test_rounding.cpp
+    solver/bound/test_underflow.cpp
     solver/mpcc/test_lift.cpp
     solver/test_audit.cpp
+    solver/test_lagrangian.cpp
     solver/test_point.cpp
     solver/test_presolve.cpp
     solver/test_presolved.cpp
@@ -383,6 +392,7 @@ biyos_add_test(test_solver
     solver/test_solve.cpp
     solver/test_verify.cpp
     solver/utils/adapted.cpp
+    solver/utils/bound.cpp
     solver/utils/derivatives.cpp
     solver/utils/models.cpp)
 target_include_directories(test_solver PRIVATE linalg/utils model/utils presolve/utils solver/utils utils)

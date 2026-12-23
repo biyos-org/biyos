@@ -73,6 +73,8 @@ using biyos::stopping::Record;
 using biyos::stopping::Report;
 using biyos::stopping::scaled;
 using biyos::stopping::scaled_by;
+using biyos::stopping::stationarity_of;
+using biyos::stopping::stationarity_record;
 using biyos::stopping::Tree;
 using biyos::stopping::unchecked;
 using biyos::stopping::Verdict;
@@ -533,6 +535,20 @@ TEST(VerdictTest, Multipliers)
     EXPECT_EQ(scale_of(1.0, {.rows = kLarge, .bounds = {}}), 200.0);
     EXPECT_EQ(scale_of(1.0, {.rows = kLarge, .bounds = kHundred}), 100.5);
     EXPECT_EQ(scale_of(1.0, {.rows = kHundred, .bounds = kLarge}), 100.5);
+}
+
+TEST(VerdictTest, Stationarity)
+{
+    Env env;
+    const Tolerances tolerances{Lookup(Options(env))};
+    const Record record = stationarity_record(2e-3, 4.0, kLarge);
+    EXPECT_EQ(record.stationarity, 2e-3);
+    EXPECT_EQ(record.scales.gradient, 4.0);
+    ASSERT_TRUE(record.scales.multipliers);
+    EXPECT_EQ(record.scales.multipliers->rows.data(), kLarge.data());
+    EXPECT_TRUE(record.scales.multipliers->bounds.empty());
+    EXPECT_EQ(stationarity_of(record, tolerances).scale, 200.0);
+    EXPECT_EQ(stationarity_of(stationarity_record(2e-3, 4.0, {}), tolerances).scale, 4.0);
 }
 
 TEST(VerdictTest, Floor)

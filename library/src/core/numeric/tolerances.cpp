@@ -21,6 +21,7 @@ namespace
 
 constexpr Real kFloor = 0.1;
 constexpr Real kMove = 10.0;
+constexpr Offset kRoundings = 5;
 
 bool same_infinity(Real a, Real b)
 {
@@ -238,6 +239,24 @@ Real Tolerances::pivot_floor(Real small, Real largest) noexcept
 Real Tolerances::noise(Real magnitude) const noexcept
 {
     return std::isfinite(magnitude) ? threshold<Option::FdNoise>() * magnitude : 0.0;
+}
+
+Real Tolerances::compounded(Offset roundings) noexcept
+{
+    const Real share = static_cast<Real>(roundings) * kRoundoff;
+    if (!(4.0 * share < 1.0))
+    {
+        return kInfinity;
+    }
+    return above(share / (1.0 - 2.0 * share));
+}
+
+Real Tolerances::rounding(Real magnitude, Real factors, Offset terms) noexcept
+{
+    const Offset count = terms + kRoundings;
+    const Real underflows = static_cast<Real>(count) + factors;
+    const Real charge = compounded(count) * magnitude + underflows * kTiniest;
+    return std::isfinite(charge) ? charge : kInfinity;
 }
 
 bool Tolerances::exceeds(Noisy a, Noisy b) noexcept
