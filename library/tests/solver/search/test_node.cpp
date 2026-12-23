@@ -32,6 +32,7 @@ namespace
 {
 
 using biyos::ErrorKind;
+using biyos::identical;
 using biyos::Real;
 using biyos::TimingTree;
 using biyos::ipm::Bounds;
@@ -224,7 +225,7 @@ TEST_F(NodeTest, Empty)
     const NodeResult solved = rig.solve(kCorner, kUpper);
     EXPECT_EQ(solved.evaluation.outcome, Outcome::Infeasible);
     EXPECT_TRUE(solved.evaluation.proved);
-    EXPECT_EQ(solved.evaluation.bound, biyos::kInfinity);
+    EXPECT_TRUE(identical(solved.evaluation.bound, biyos::kInfinity));
     EXPECT_FALSE(solved.evaluation.candidate);
 }
 
@@ -247,7 +248,7 @@ TEST_F(NodeTest, Concave)
     EXPECT_EQ(solved.evaluation.outcome, Outcome::Bounded);
     EXPECT_FALSE(solved.evaluation.proved);
     ASSERT_TRUE(solved.point);
-    EXPECT_EQ(solved.evaluation.bound, rig.problem.objective(*solved.point));
+    EXPECT_TRUE(identical(solved.evaluation.bound, rig.problem.objective(*solved.point)));
 }
 
 TEST_F(NodeTest, Open)
@@ -257,15 +258,15 @@ TEST_F(NodeTest, Open)
     EXPECT_EQ(solved.evaluation.outcome, Outcome::Bounded);
     EXPECT_FALSE(solved.evaluation.proved);
     ASSERT_TRUE(solved.point);
-    EXPECT_EQ(solved.evaluation.bound, rig.problem.objective(*solved.point));
+    EXPECT_TRUE(identical(solved.evaluation.bound, rig.problem.objective(*solved.point)));
 }
 
 TEST_F(NodeTest, Derived)
 {
     Rig rig(built(capped()));
     const biyos::tree::Box whole = rig.node.box();
-    ASSERT_TRUE(biyos::identical(whole.lower()[1], -kCap));
-    ASSERT_TRUE(biyos::identical(whole.upper()[1], kCap));
+    ASSERT_TRUE(identical(whole.lower()[1], -kCap));
+    ASSERT_TRUE(identical(whole.upper()[1], kCap));
     const NodeResult solved = rig.solve(whole.lower(), whole.upper());
     EXPECT_EQ(solved.evaluation.outcome, Outcome::Bounded);
     EXPECT_FALSE(solved.evaluation.proved);
@@ -277,7 +278,7 @@ TEST_F(NodeTest, Drifted)
     const NodeResult solved = rig.solve(kOpenLower, kOpenUpper);
     EXPECT_EQ(solved.evaluation.outcome, Outcome::Bounded);
     EXPECT_TRUE(solved.evaluation.proved);
-    EXPECT_EQ(solved.evaluation.bound, -biyos::kInfinity);
+    EXPECT_TRUE(identical(solved.evaluation.bound, -biyos::kInfinity));
 }
 
 TEST_F(NodeTest, Row)
@@ -294,7 +295,7 @@ TEST_F(NodeTest, Local)
     const NodeResult solved = rig.solve(kLower, kUpper);
     EXPECT_EQ(solved.evaluation.outcome, Outcome::Infeasible);
     EXPECT_FALSE(solved.evaluation.proved);
-    EXPECT_EQ(solved.evaluation.bound, biyos::kInfinity);
+    EXPECT_TRUE(identical(solved.evaluation.bound, biyos::kInfinity));
     EXPECT_FALSE(solved.evaluation.candidate);
 }
 
@@ -321,7 +322,8 @@ TEST_F(NodeTest, Candidate)
     const NodeResult solved = rig.solve(kFixed, kFixedTop);
     ASSERT_TRUE(solved.evaluation.candidate);
     EXPECT_TRUE(solved.evaluation.candidate->converged);
-    EXPECT_EQ(solved.evaluation.candidate->objective, rig.problem.objective(solved.settled));
+    const Real objective = rig.problem.objective(solved.settled);
+    EXPECT_TRUE(identical(solved.evaluation.candidate->objective, objective));
 }
 
 TEST_F(NodeTest, Settled)
@@ -335,8 +337,8 @@ TEST_F(NodeTest, Settled)
     EXPECT_FALSE(rig.tolerances.satisfies_lower(sum(*solved.point), 1.0));
     EXPECT_TRUE(rig.tolerances.satisfies_lower(sum(solved.settled), 1.0));
     const Real objective = rig.problem.objective(solved.settled);
-    EXPECT_EQ(solved.evaluation.candidate->objective, objective);
-    EXPECT_NE(rig.problem.objective(*solved.point), objective);
+    EXPECT_TRUE(identical(solved.evaluation.candidate->objective, objective));
+    EXPECT_FALSE(identical(rig.problem.objective(*solved.point), objective));
 }
 
 TEST_F(NodeTest, Beyond)
@@ -348,7 +350,7 @@ TEST_F(NodeTest, Beyond)
     const biyos::tree::Box whole = rig.node.box();
     const NodeResult solved = rig.solve(whole.lower(), whole.upper());
     ASSERT_TRUE(solved.point);
-    EXPECT_EQ((*solved.point)[0], kWide);
+    EXPECT_TRUE(identical((*solved.point)[0], kWide));
     EXPECT_FALSE(solved.evaluation.candidate);
 }
 
@@ -412,9 +414,9 @@ TEST_F(NodeTest, Clamped)
             EXPECT_FALSE(biyos::precedes(kUpper[j], (*solved.point)[j]));
         }
         ASSERT_TRUE(solved.evaluation.candidate);
-        EXPECT_TRUE(std::ranges::equal(solved.settled, *solved.point));
+        EXPECT_TRUE(std::ranges::equal(solved.settled, *solved.point, identical));
         const Real objective = rig.problem.objective(solved.settled);
-        EXPECT_EQ(solved.evaluation.candidate->objective, objective);
+        EXPECT_TRUE(identical(solved.evaluation.candidate->objective, objective));
     }
 }
 
