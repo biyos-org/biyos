@@ -257,7 +257,9 @@ TEST(AllocationTest, Pairs)
     std::vector<Real> gradient(x.size());
     std::vector<Real> rows(weights.size());
     std::vector<Real> hessian(to_size(penalty.hessian_pattern().entries()));
+    penalty.reweight({.mu = 1.0, .product = 1.0}, x);
     const std::size_t first = allocations();
+    penalty.reweight({.mu = 1.0, .product = 1.0}, x);
     penalty.trial(x, rows);
     penalty.gradient(x, gradient);
     penalty.hessian(x, 1.0, weights, hessian);

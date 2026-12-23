@@ -1,7 +1,10 @@
 #include "ipm/pairs/penalty.hpp"
 
+#include "core/events/event.hpp"
+#include "core/events/stream.hpp"
 #include "core/numbers.hpp"
 #include "core/numeric/tolerances.hpp"
+#include "core/text/text.hpp"
 #include "core/timing/timer.hpp"
 #include "ipm/form/pair.hpp"
 #include "ipm/form/problem.hpp"
@@ -26,8 +29,6 @@ using newton::Entries;
 
 namespace
 {
-
-constexpr Real kStart = 1.0;
 
 struct Overlay
 {
@@ -83,12 +84,57 @@ Overlay overlay_of(const linalg::Pattern &inner, std::span<const Pair> pairs)
             .cross = std::move(cross_slots)};
 }
 
+Gap gap_of(std::span<const Pair> pairs, std::span<const Real> x) noexcept
+{
+    Gap gap;
+    for (const auto &[p, q] : pairs)
+    {
+        const Real product = value_of(p, x) * value_of(q, x);
+        gap.total += product;
+        gap.largest = (std::max)(gap.largest, product);
+    }
+    return gap;
+}
+
+void describe(Event &event, Real penalty)
+{
+    event.module = "ipm";
+    event.text = "pair penalty raised";
+    event.fields = {{"penalty", text_of(penalty)}};
+}
+
+}
+
+Real Dynamic::penalty() const noexcept
+{
+    return penalty_;
+}
+
+bool Dynamic::raise(const Gap &gap, const Standing &standing) noexcept
+{
+    if (standing.restored)
+    {
+        recent_ = kUnseen;
+    }
+    const bool stalled = gap.total > kDecrease * (std::max)(recent_[0], recent_[1]);
+    const bool open = penalty_ * gap.largest > kExcess * standing.product;
+    recent_ = {recent_[1], gap.total};
+    if (!stalled || !open || penalty_ >= kCap)
+    {
+        return false;
+    }
+    recent_ = kUnseen;
+    penalty_ = (std::min)(kFactor * penalty_, kCap);
+    return true;
 }
 
 class Penalized final : public Problem
 {
   public:
-    Penalized(Problem &inner, std::span<const Pair> pairs, const Tolerances &tolerances);
+    Penalized(Problem &inner,
+              std::span<const Pair> pairs,
+              const Tolerances &tolerances,
+              Timing timing);
 
     Shape shape() const override;
     Bounds variable_bounds() const override;
@@ -112,16 +158,22 @@ class Penalized final : public Problem
 
   private:
     Real charge(std::span<const Real> x) const noexcept;
+    Gap measured(std::span<const Real> x) const;
 
     Problem &inner_;
+    Timing timing_;
     std::vector<Pair> pairs_;
     Overlay overlay_;
     std::vector<Real> bare_;
-    Real penalty_ = kStart;
+    Dynamic rule_;
 };
 
-Penalized::Penalized(Problem &inner, std::span<const Pair> pairs, const Tolerances &tolerances)
-    : inner_(inner), pairs_(relaxed_pairs(pairs, inner.variable_bounds().own, tolerances)),
+Penalized::Penalized(Problem &inner,
+                     std::span<const Pair> pairs,
+                     const Tolerances &tolerances,
+                     Timing timing)
+    : inner_(inner), timing_(timing),
+      pairs_(relaxed_pairs(pairs, inner.variable_bounds().own, tolerances)),
       overlay_(overlay_of(inner.hessian_pattern(), pairs)), bare_(overlay_.kept.size())
 {
 }
@@ -164,10 +216,11 @@ Real Penalized::objective(std::span<const Real> x)
 void Penalized::gradient(std::span<const Real> x, std::span<Real> g)
 {
     inner_.gradient(x, g);
+    const Real penalty = rule_.penalty();
     for (const auto &[p, q] : pairs_)
     {
-        g[to_size(p.variable)] += penalty_ * p.sign * value_of(q, x);
-        g[to_size(q.variable)] += penalty_ * q.sign * value_of(p, x);
+        g[to_size(p.variable)] += penalty * p.sign * value_of(q, x);
+        g[to_size(q.variable)] += penalty * q.sign * value_of(p, x);
     }
 }
 
@@ -200,13 +253,20 @@ void Penalized::hessian(std::span<const Real> x,
     for (std::size_t k = 0; k < pairs_.size(); ++k)
     {
         const Real curvature = pairs_[k].p.sign * pairs_[k].q.sign;
-        values[to_size(overlay_.cross[k])] += weight * penalty_ * curvature;
+        values[to_size(overlay_.cross[k])] += weight * rule_.penalty() * curvature;
     }
 }
 
 bool Penalized::reweight(const Standing &standing, std::span<const Real> x)
 {
-    return inner_.reweight(standing, x);
+    const bool changed = inner_.reweight(standing, x);
+    if (!rule_.raise(measured(x), standing))
+    {
+        return changed;
+    }
+    const auto fill = [&](Event &event) { describe(event, rule_.penalty()); };
+    timing_.stream.emit(EventKind::Message, EventLevel::Debug, fill);
+    return true;
 }
 
 std::optional<Real> Penalized::restoration_scale(std::span<const Real> jacobian) const
@@ -221,12 +281,13 @@ bool Penalized::linear() const
 
 Real Penalized::charge(std::span<const Real> x) const noexcept
 {
-    Real total = 0.0;
-    for (const auto &[p, q] : pairs_)
-    {
-        total += value_of(p, x) * value_of(q, x);
-    }
-    return penalty_ * total;
+    return rule_.penalty() * gap_of(pairs_, x).total;
+}
+
+Gap Penalized::measured(std::span<const Real> x) const
+{
+    const Timer timer(timing_.stream, timing_.tree, "ipm", "pairs");
+    return gap_of(pairs_, x);
 }
 
 Penalty::Penalty() = default;
@@ -236,9 +297,9 @@ Penalty::~Penalty() = default;
 Problem &Penalty::do_prepare(Problem &inner,
                              std::span<const Pair> pairs,
                              const Tolerances &tolerances,
-                             Timing)
+                             Timing timing)
 {
-    problem_ = std::make_unique<Penalized>(inner, pairs, tolerances);
+    problem_ = std::make_unique<Penalized>(inner, pairs, tolerances, timing);
     return *problem_;
 }
 

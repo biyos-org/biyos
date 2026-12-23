@@ -1,8 +1,11 @@
 #include "core/env/env.hpp"
+#include "core/events/event.hpp"
+#include "core/events/stream.hpp"
 #include "core/numbers.hpp"
 #include "core/numeric/limits.hpp"
 #include "core/numeric/tolerances.hpp"
 #include "core/options/lookup.hpp"
+#include "core/text/text.hpp"
 #include "core/timing/timer.hpp"
 #include "ipm/form/pair.hpp"
 #include "ipm/form/problem.hpp"
@@ -11,12 +14,14 @@
 #include "linalg/sparse/pattern.hpp"
 #include "quadratic.hpp"
 #include "shaped.hpp"
+#include "spans.hpp"
 #include "standing.hpp"
 
 #include <gtest/gtest.h>
 
 #include <cstddef>
 #include <span>
+#include <string>
 #include <vector>
 
 namespace
@@ -24,25 +29,33 @@ namespace
 
 using biyos::Band;
 using biyos::Env;
+using biyos::Event;
+using biyos::EventKind;
+using biyos::EventLevel;
 using biyos::Index;
 using biyos::kInfinity;
 using biyos::Lookup;
 using biyos::Offset;
 using biyos::Real;
+using biyos::text_of;
 using biyos::TimingTree;
 using biyos::to_size;
 using biyos::Tolerances;
+using biyos::ipm::Dynamic;
 using biyos::ipm::Pair;
 using biyos::ipm::Penalty;
 using biyos::ipm::Problem;
 using biyos::ipm::relaxed_lower;
 using biyos::ipm::relaxed_upper;
+using biyos::ipm::Standing;
 using biyos::test::Bound;
 using biyos::test::expect_same;
 using biyos::test::kStanding;
 using biyos::test::Quadratic;
 using biyos::test::Row;
 using biyos::test::Shaped;
+using biyos::test::spans;
+using biyos::test::Spans;
 using biyos::test::Structure;
 
 using Pairs = std::vector<Pair>;
@@ -53,11 +66,14 @@ constexpr Real kUpper = 5.0;
 constexpr Real kWeight = 2.5;
 constexpr Real kStep = 1e-3;
 constexpr Real kNear = 1e-9;
+constexpr Standing kSmall{.mu = 1e-3, .product = 1e-3};
+constexpr Band kTight{.absolute = 0.0, .relative = 0.0};
 constexpr Band kWide{.absolute = 0.5, .relative = 0.0};
 constexpr Pair kFirst{.p = {.variable = 0, .sign = 1.0, .bound = kLower},
                       .q = {.variable = 2, .sign = 1.0, .bound = 0.0}};
 constexpr Pair kQuadrant{.p = {.variable = 0}, .q = {.variable = 1}};
 
+const Point kInside{1.0, 1.0};
 const std::vector<Real> kCurved{2.0, 1.0, 0.5, 1.0, 4.0, 0.0, 0.5, 0.0, 6.0};
 const std::vector<Real> kRow{1.0, 0.0, 0.0, 0.0, 0.0, 3.0, 0.0, 3.0, 0.0};
 const std::vector<Real> kMultiplier{0.75};
@@ -71,6 +87,12 @@ Quadratic problem(Structure structure = Structure::Dense)
     const std::vector<Row> rows{{.function = {.linear = {1.0, 1.0, 1.0}, .quadratic = kRow},
                                  .bound = {.lower = 0.0, .upper = 9.0}}};
     return {{.linear = {1.0, -2.0, 0.5}, .quadratic = kCurved}, variables, rows, structure};
+}
+
+Quadratic quadrant()
+{
+    const std::vector<Bound> variables(2, {.lower = 0.0, .upper = kInfinity, .own = kTight});
+    return {{.linear = {1.0, 1.0}, .quadratic = {}}, variables, {}};
 }
 
 void widen(Shaped &inner)
@@ -151,6 +173,12 @@ void expect_hessian(Problem &problem, const Point &x)
 class PenaltyTest : public testing::Test
 {
   protected:
+    void SetUp() override
+    {
+        const auto keep = [this](const Event &event) { events.push_back(event); };
+        env.events().add_hook(EventKind::Message, EventLevel::Debug, keep);
+    }
+
     Problem &penalized(Problem &inner, const Pairs &pairs)
     {
         return brick.prepare(inner, pairs, tolerances, {env.stream(), tree});
@@ -163,7 +191,21 @@ class PenaltyTest : public testing::Test
         return {rows.begin(), rows.end()};
     }
 
+    std::vector<std::string> penalties() const
+    {
+        std::vector<std::string> values;
+        for (const Event &event : events)
+        {
+            EXPECT_EQ(event.module, "ipm");
+            EXPECT_EQ(event.text, "pair penalty raised");
+            EXPECT_EQ(event.fields.at(0).name, "penalty");
+            values.push_back(event.fields.at(0).value);
+        }
+        return values;
+    }
+
     Env env;
+    std::vector<Event> events;
     Tolerances tolerances{Lookup(env.options())};
     TimingTree tree;
     Penalty brick;
@@ -281,6 +323,79 @@ TEST_F(PenaltyTest, Forwarded)
     inner.reweighted = true;
     EXPECT_TRUE(penalty.reweight(kStanding, x));
     EXPECT_EQ(penalty.restoration_scale({}), 3.0);
+}
+
+TEST_F(PenaltyTest, Raised)
+{
+    Quadratic inner = quadrant();
+    Problem &penalty = penalized(inner, {kQuadrant});
+    const std::vector<Real> bare = hessian_of(inner, kInside, kWeight, {});
+    EXPECT_FALSE(penalty.reweight(kSmall, kInside));
+    EXPECT_FALSE(penalty.reweight(kSmall, kInside));
+    EXPECT_NEAR(hessian_of(penalty, kInside, kWeight, {})[1], bare[1] + kWeight, kNear);
+    EXPECT_TRUE(penalty.reweight(kSmall, kInside));
+    EXPECT_NEAR(hessian_of(penalty, kInside, kWeight, {})[1], bare[1] + 10.0 * kWeight, kNear);
+    expect_gradient(penalty, kInside);
+    expect_hessian(penalty, kInside);
+}
+
+TEST_F(PenaltyTest, Closed)
+{
+    Quadratic inner = quadrant();
+    Problem &penalty = penalized(inner, {kQuadrant});
+    const Point closed{1.0, 1e-3};
+    for (int k = 0; k < 5; ++k)
+    {
+        EXPECT_FALSE(penalty.reweight(kSmall, closed));
+    }
+    EXPECT_TRUE(penalties().empty());
+}
+
+TEST_F(PenaltyTest, Largest)
+{
+    const std::vector<Bound> variables(4, {.lower = 0.0, .upper = kInfinity, .own = kTight});
+    Quadratic inner{{.linear = Point(4, 1.0), .quadratic = {}}, variables, {}};
+    Problem &penalty = penalized(inner, {kQuadrant, {.p = {.variable = 2}, .q = {.variable = 3}}});
+    const Point spread{1.0, 8e-3, 1.0, 8e-3};
+    const Point open{1.0, 2e-3, 1.0, 14e-3};
+    for (int k = 0; k < 3; ++k)
+    {
+        EXPECT_FALSE(penalty.reweight(kSmall, spread));
+    }
+    EXPECT_TRUE(penalty.reweight(kSmall, open));
+}
+
+TEST_F(PenaltyTest, Announced)
+{
+    Quadratic inner = quadrant();
+    Problem &penalty = penalized(inner, {kQuadrant});
+    int raises = 0;
+    for (int k = 0; k < 40; ++k)
+    {
+        raises += penalty.reweight(kSmall, kInside) ? 1 : 0;
+    }
+    EXPECT_EQ(raises, 8);
+    ASSERT_EQ(penalties().size(), 8U);
+    EXPECT_EQ(penalties().front(), text_of(10.0));
+    EXPECT_EQ(penalties()[1], text_of(100.0));
+    EXPECT_EQ(penalties().back(), text_of(Dynamic::kCap));
+    EXPECT_FALSE(penalty.reweight(kSmall, Point{0.0, 0.0}));
+    EXPECT_NEAR(hessian_of(penalty, kInside, 1.0, {})[1], Dynamic::kCap, kNear);
+}
+
+TEST_F(PenaltyTest, Timed)
+{
+    Quadratic inner = quadrant();
+    Problem &penalty = penalized(inner, {kQuadrant});
+    Point gradient(2);
+    penalty.objective(kInside);
+    penalty.trial(kInside, {});
+    penalty.gradient(kInside, gradient);
+    hessian_of(penalty, kInside, 1.0, {});
+    EXPECT_TRUE(tree.nodes().empty());
+    penalty.reweight(kSmall, kInside);
+    penalty.reweight(kSmall, kInside);
+    EXPECT_EQ(spans(tree, TimingTree::kNone), (Spans{{"pairs", 2}}));
 }
 
 TEST_F(PenaltyTest, Starts)
