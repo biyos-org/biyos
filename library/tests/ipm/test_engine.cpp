@@ -175,6 +175,7 @@ using biyos::test::repeated;
 using biyos::test::rowless;
 using biyos::test::saddle;
 using biyos::test::Sparse;
+using biyos::test::thin;
 using biyos::test::unit_circle;
 using biyos::test::unused;
 
@@ -1199,6 +1200,23 @@ TEST_F(EngineTest, Bounds)
     const Duals found = duals(problem, outcome);
     expect_near(found.zl, {0.0, 1.0});
     expect_near(found.zu, {1.0, 0.0});
+}
+
+TEST_F(EngineTest, Thin)
+{
+    for (const char *barrier : {"monotone", "quality", "probing", "centrality"})
+    {
+        for (const char *start : {"push", "lsq"})
+        {
+            SCOPED_TRACE(testing::Message() << barrier << " " << start);
+            options.set_string(Option::IpmBarrier, barrier);
+            options.set_string(Option::IpmStart, start);
+            Quadratic problem = thin();
+            const Outcome outcome = solve(problem, {0.0, 0.0});
+            expect_local(outcome);
+            EXPECT_NEAR(outcome.iterate.x[0] + outcome.iterate.x[1], -1.0, kNear);
+        }
+    }
 }
 
 TEST_F(EngineTest, Multipliers)
