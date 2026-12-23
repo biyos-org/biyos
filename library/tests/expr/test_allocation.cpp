@@ -8,6 +8,7 @@
 #include "expr/analysis/curvature/curvature.hpp"
 #include "expr/analysis/intervals/enclosure.hpp"
 #include "expr/analysis/intervals/interval.hpp"
+#include "expr/analysis/narrowing/narrowing.hpp"
 #include "expr/evaluation/derivatives/derivative.hpp"
 #include "expr/evaluation/derivatives/reverse.hpp"
 #include "expr/evaluation/derivatives/value.hpp"
@@ -27,6 +28,7 @@
 
 #include <gtest/gtest.h>
 
+#include <algorithm>
 #include <array>
 #include <cstddef>
 #include <new>
@@ -49,6 +51,8 @@ using biyos::Interval;
 using biyos::jacobian;
 using biyos::kLanes;
 using biyos::Lookup;
+using biyos::narrow_children;
+using biyos::narrowing_space;
 using biyos::Offset;
 using biyos::Operator;
 using biyos::Pool;
@@ -507,6 +511,21 @@ TEST(AllocationTest, Intervals)
     enclose(graph, box, tolerances, nodes);
     EXPECT_EQ(allocations(), before);
     EXPECT_FALSE(nodes.back().is_empty());
+}
+
+TEST(AllocationTest, Narrowing)
+{
+    const Graph graph = every_operator();
+    const Tolerances tolerances = default_tolerances();
+    std::vector<Interval> nodes(to_size(graph.size()), Interval::empty());
+    std::vector<Interval> workspace(narrowing_space(graph), Interval::empty());
+    const std::size_t start = allocations();
+    for (Offset node = 0; node < graph.size(); ++node)
+    {
+        std::ranges::fill(nodes, Interval(0.25, 0.75));
+        narrow_children(graph, node, tolerances, nodes, workspace);
+    }
+    EXPECT_EQ(allocations() - start, 0U);
 }
 
 TEST(AllocationTest, JacobianSweep)
