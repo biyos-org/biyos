@@ -1,3 +1,4 @@
+#include "adapted.hpp"
 #include "allocations.hpp"
 #include "core/env/env.hpp"
 #include "core/events/event.hpp"
@@ -48,6 +49,7 @@ using biyos::Stopping;
 using biyos::Timing;
 using biyos::TimingTree;
 using biyos::to_size;
+using biyos::test::adapted;
 using biyos::test::allocations;
 using biyos::test::at_edge;
 using biyos::test::held;
@@ -82,7 +84,7 @@ std::size_t refereed_allocations(int limit)
     const Timing timing{env.stream(), tree};
     const biyos::Model model = biyos::test::quadratic(biyos::ObjectiveSense::Minimize);
     biyos::Evaluation evaluation(model, env.stream(), env.pool());
-    biyos::solver::nlp::Problem problem(model, evaluation, lookup);
+    biyos::solver::nlp::Problem problem = adapted(model, evaluation, lookup);
     const biyos::presolve::Engine engine(env.registry(), lookup, {});
     const biyos::presolve::Reduction reduction = biyos::test::reduction_of(model);
     biyos::solver::nlp::Presolved presolved(problem, reduction, engine);
@@ -124,7 +126,7 @@ TEST(AllocationTest, Recheck)
     const Timing timing{env.stream(), tree};
     const biyos::Model model = biyos::test::quadratic(biyos::ObjectiveSense::Minimize);
     biyos::Evaluation evaluation(model, env.stream(), env.pool());
-    biyos::solver::nlp::Problem problem(model, evaluation, lookup);
+    biyos::solver::nlp::Problem problem = adapted(model, evaluation, lookup);
     const biyos::presolve::Engine engine(env.registry(), lookup, {});
     biyos::solver::nlp::Presolved presolved(problem, biyos::test::reduction_of(model), engine);
     biyos::ipm::Form form = biyos::ipm::Form::build(presolved, lookup, timing);

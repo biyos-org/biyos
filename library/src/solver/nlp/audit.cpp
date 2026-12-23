@@ -52,9 +52,9 @@ std::string failure_of(Family family,
     return record + user_side + derived_side;
 }
 
-std::size_t size_of(const Checker &checker, const presolve::Matrix &matrix) noexcept
+std::size_t size_of(const Checker &checker, const ipm::Problem &problem)
 {
-    return checker.active(Checking::Full) ? to_size(matrix.n_rows()) : 0;
+    return checker.active(Checking::Full) ? to_size(problem.shape().rows) : 0;
 }
 
 }
@@ -64,7 +64,7 @@ Audit::Audit(ipm::Problem &problem,
              const Lookup &lookup,
              Stream stream)
     : problem_(problem), matrix_(matrix), tolerances_(lookup), checker_(stream, lookup, kSolver),
-      values_(size_of(checker_, matrix))
+      values_(size_of(checker_, problem))
 {
 }
 

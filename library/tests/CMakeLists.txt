@@ -85,6 +85,7 @@ biyos_add_test(test_allocation
     model/test_allocation.cpp
     presolve/utils/lines.cpp
     solver/test_allocation.cpp
+    solver/utils/adapted.cpp
     solver/utils/models.cpp
     tree/test_allocation.cpp)
 target_include_directories(test_allocation PRIVATE core/utils ipm/utils linalg/utils linalg/utils/systems presolve/utils solver/utils tree/utils utils)
@@ -342,6 +343,7 @@ target_link_libraries(test_linalg PRIVATE biyos_internal)
 
 biyos_add_test(test_solver
     presolve/utils/lines.cpp
+    solver/mpcc/test_lift.cpp
     solver/test_audit.cpp
     solver/test_point.cpp
     solver/test_presolve.cpp
@@ -350,6 +352,8 @@ biyos_add_test(test_solver
     solver/test_refuse.cpp
     solver/test_solve.cpp
     solver/test_verify.cpp
+    solver/utils/adapted.cpp
+    solver/utils/derivatives.cpp
     solver/utils/models.cpp)
 target_include_directories(test_solver PRIVATE linalg/utils model/utils presolve/utils solver/utils utils)
 target_link_libraries(test_solver PRIVATE biyos_internal)

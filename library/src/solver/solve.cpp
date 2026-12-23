@@ -18,6 +18,7 @@
 #include "presolve/matrix.hpp"
 #include "presolve/notices.hpp"
 #include "presolve/reduction.hpp"
+#include "solver/mpcc/lift.hpp"
 #include "solver/nlp/point.hpp"
 #include "solver/nlp/presolved.hpp"
 #include "solver/nlp/problem.hpp"
@@ -113,10 +114,16 @@ void check(const Model &model, std::span<const Real> start, Timing timing)
     nlp::check_start(model, start);
 }
 
-nlp::Problem adapt(Session &session, const Lookup &lookup, Timing timing)
+mpcc::Lift lift(Session &session, const Lookup &lookup, std::span<const Real> start, Timing timing)
+{
+    const Timer timer(timing.stream, timing.tree, kSolver, "lift");
+    return mpcc::lift(session.model(), session.evaluation(), lookup, start);
+}
+
+nlp::Problem adapt(Session &session, const Lookup &lookup, const mpcc::Lift &lifted, Timing timing)
 {
     const Timer timer(timing.stream, timing.tree, kSolver, "problem");
-    return nlp::Problem(session.model(), session.evaluation(), lookup);
+    return nlp::Problem(session.model(), session.evaluation(), lookup, lifted);
 }
 
 presolve::Reduction reduce(const Model &model, presolve::Engine &engine, Timing timing)
@@ -158,7 +165,8 @@ Result solve(Session &session, std::span<const Real> start)
     const Lookup lookup = options.filled(stopping::fills_of(preset));
     const Env &env = session.env();
     const Deadline deadline(lookup, env.clock(), env.interrupt());
-    nlp::Problem problem = adapt(session, lookup, timing);
+    const mpcc::Lift lifted = lift(session, lookup, start, timing);
+    nlp::Problem problem = adapt(session, lookup, lifted, timing);
     presolve::Engine engine(env.registry(), lookup);
     const presolve::Reduction reduction = reduce(session.model(), engine, timing);
     nlp::Presolved presolved(problem, reduction, engine);
@@ -170,7 +178,7 @@ Result solve(Session &session, std::span<const Real> start)
                          stopping::Policy(env.registry(), lookup, preset),
                          timing);
     const ipm::Outcome outcome =
-        ipm::solve(form, start, env.registry(), lookup, preset, deadline, timing, &referee);
+        ipm::solve(form, lifted.start, env.registry(), lookup, preset, deadline, timing, &referee);
     Point point = referee.recover(outcome.iterate);
     const Report verified = referee.verify(point);
     const Real objective = settle(problem, point, timing);

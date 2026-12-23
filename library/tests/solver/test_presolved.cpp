@@ -1,3 +1,4 @@
+#include "adapted.hpp"
 #include "core/env/env.hpp"
 #include "core/numbers.hpp"
 #include "core/numeric/limits.hpp"
@@ -42,6 +43,7 @@ namespace
 {
 
 using biyos::Band;
+using biyos::Complement;
 using biyos::Constraint;
 using biyos::Env;
 using biyos::Evaluation;
@@ -71,6 +73,7 @@ using biyos::solver::nlp::Expansion;
 using biyos::solver::nlp::Lagrangian;
 using biyos::solver::nlp::Presolved;
 using biyos::solver::nlp::Problem;
+using biyos::test::adapted;
 using biyos::test::add_objective;
 using biyos::test::continuous;
 using biyos::test::infeasible;
@@ -243,7 +246,7 @@ class PresolvedTest : public testing::Test
     Problem adapt(const Model &model)
     {
         evaluation_.emplace(model, env_.stream(), env_.pool());
-        return Problem(model, *evaluation_, lookup_);
+        return adapted(model, *evaluation_, lookup_);
     }
 
     Engine engine() const { return Engine(env_.registry(), lookup_, kEmpty); }
@@ -338,6 +341,30 @@ TEST_F(PresolvedTest, ForwardedStarts)
     const biyos::ipm::MultiplierStarts starts = presolved.multiplier_starts();
     EXPECT_EQ(bits(starts.rows), bits(std::array{0.25, -1.5}));
     EXPECT_EQ(bits(starts.variables), bits(std::array{0.5 + 2.0, -0.5, 1.0 - 2.0}));
+}
+
+TEST_F(PresolvedTest, Appended)
+{
+    Model model = lines();
+    model.add_complements(
+        std::array{Complement{.function = 2, .lower = 0.0, .upper = kInfinity, .multiplier = 3}});
+    Problem problem = adapt(model);
+    Presolved presolved(problem, removed(model), engine());
+    EXPECT_EQ(presolved.shape().rows, 4);
+    EXPECT_EQ(presolved.shape().variables, 5);
+    EXPECT_EQ(presolved.jacobian_pattern().height(), 4);
+    const Reals x{0.7, 1.3, -0.4, 0.2, 0.9};
+    Reals full(5);
+    problem.rows(x, full);
+    Reals kept(4);
+    presolved.rows(x, kept);
+    EXPECT_EQ(bits(kept), bits(std::array{full[0], full[2], full[3], full[4]}));
+    const biyos::ipm::Bounds variables = presolved.variable_bounds();
+    EXPECT_EQ(bits(variables.lower), bits(std::array{-5.0, 0.0, -kInfinity, 0.0, 0.0}));
+    EXPECT_EQ(bits(variables.upper), bits(std::array{5.0, 4.0, kInfinity, kInfinity, kInfinity}));
+    const biyos::ipm::Bounds rows = presolved.row_bounds();
+    EXPECT_EQ(bits(rows.lower), bits(std::array{1.0, 0.0, 0.0, 0.0}));
+    EXPECT_EQ(bits(rows.upper), bits(std::array{3.0, kInfinity, 0.0, 0.0}));
 }
 
 TEST_F(PresolvedTest, Trial)

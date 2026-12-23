@@ -8,7 +8,9 @@
 #include "linalg/sparse/pattern.hpp"
 #include "model/evaluation/evaluation.hpp"
 #include "model/model.hpp"
+#include "solver/mpcc/lift.hpp"
 
+#include <cstddef>
 #include <optional>
 #include <span>
 #include <vector>
@@ -54,7 +56,10 @@ std::vector<Real> multiplier_starts_of(const Model &model, Family family);
 class Problem final : public ipm::Problem
 {
   public:
-    Problem(const Model &model, Evaluation &evaluation, const Lookup &lookup);
+    Problem(const Model &model,
+            Evaluation &evaluation,
+            const Lookup &lookup,
+            const mpcc::Lift &lift);
 
     Real sense() const noexcept;
 
@@ -83,12 +88,14 @@ class Problem final : public ipm::Problem
 
     Evaluation &evaluation_;
     Lookup lookup_;
+    std::size_t inputs_;
     std::optional<Index> objective_;
     Real sense_;
     std::vector<Index> functions_;
     Records variables_;
     Records rows_;
     Multipliers multipliers_;
+    std::vector<mpcc::Unit> units_;
     Mapped<linalg::Columns> jacobian_;
     Padded hessian_;
     Cache values_;

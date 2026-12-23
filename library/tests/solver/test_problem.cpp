@@ -1,8 +1,10 @@
+#include "adapted.hpp"
 #include "core/env/env.hpp"
 #include "core/env/error.hpp"
 #include "core/numbers.hpp"
 #include "core/numeric/limits.hpp"
 #include "core/options/lookup.hpp"
+#include "derivatives.hpp"
 #include "ipm/form/problem.hpp"
 #include "linalg/sparse/columns.hpp"
 #include "linalg/sparse/pattern.hpp"
@@ -37,112 +39,22 @@ using biyos::Real;
 using biyos::solver::nlp::multiplier_starts_of;
 using biyos::solver::nlp::Problem;
 using biyos::solver::nlp::starts_of;
+using biyos::test::adapted;
 using biyos::test::add_objective;
 using biyos::test::continuous;
+using biyos::test::expect_derivatives;
+using biyos::test::expect_hessian;
 using biyos::test::failure;
+using biyos::test::gradient_of;
 using biyos::test::infeasible;
 using biyos::test::kEdge;
 using biyos::test::overflowing;
 using biyos::test::quadratic;
+using biyos::test::rows_of;
 
 using Reals = std::vector<Real>;
 
-constexpr Real kStep = 1e-6;
-constexpr Real kDifference = 1e-6;
 const Reals kPoint{0.7, 1.3, 1.0, -0.4};
-
-Reals moved(const Reals &x, std::size_t j, Real step)
-{
-    Reals y = x;
-    y[j] += step;
-    return y;
-}
-
-Reals gradient_of(Problem &problem, const Reals &x)
-{
-    Reals g(x.size());
-    problem.gradient(x, g);
-    return g;
-}
-
-Reals rows_of(Problem &problem, const Reals &x)
-{
-    Reals values(static_cast<std::size_t>(problem.shape().rows));
-    problem.rows(x, values);
-    return values;
-}
-
-Reals lagrangian_of(Problem &problem, const Reals &x, Real weight, const Reals &weights)
-{
-    Reals jacobian(static_cast<std::size_t>(problem.jacobian_pattern().entries()));
-    problem.jacobian(x, jacobian);
-    Reals product(x.size());
-    biyos::linalg::multiply_transposed(problem.jacobian_pattern(), jacobian, weights, product);
-    const Reals g = gradient_of(problem, x);
-    for (std::size_t j = 0; j < x.size(); ++j)
-    {
-        product[j] += weight * g[j];
-    }
-    return product;
-}
-
-void expect_gradient(Problem &problem, const Reals &x)
-{
-    const Reals g = gradient_of(problem, x);
-    for (std::size_t j = 0; j < x.size(); ++j)
-    {
-        const Real ahead = problem.objective(moved(x, j, kStep));
-        const Real behind = problem.objective(moved(x, j, -kStep));
-        EXPECT_NEAR(g[j], (ahead - behind) / (2.0 * kStep), kDifference) << "variable " << j;
-    }
-}
-
-void expect_jacobian(Problem &problem, const Reals &x)
-{
-    const biyos::linalg::Columns &pattern = problem.jacobian_pattern();
-    Reals values(static_cast<std::size_t>(pattern.entries()));
-    problem.jacobian(x, values);
-    for (Index j = 0; j < pattern.width(); ++j)
-    {
-        const auto at = static_cast<std::size_t>(j);
-        const Reals ahead = rows_of(problem, moved(x, at, kStep));
-        const Reals behind = rows_of(problem, moved(x, at, -kStep));
-        for (Offset p = pattern.starts()[at]; p < pattern.starts()[at + 1]; ++p)
-        {
-            const auto row = static_cast<std::size_t>(pattern.rows()[static_cast<std::size_t>(p)]);
-            const Real difference = (ahead[row] - behind[row]) / (2.0 * kStep);
-            EXPECT_NEAR(values[static_cast<std::size_t>(p)], difference, kDifference)
-                << "row " << row << " column " << j;
-        }
-    }
-}
-
-void expect_hessian(Problem &problem, const Reals &x, Real weight, const Reals &weights)
-{
-    const biyos::linalg::Pattern &pattern = problem.hessian_pattern();
-    Reals values(static_cast<std::size_t>(pattern.entries()));
-    problem.hessian(x, weight, weights, values);
-    for (Index j = 0; j < pattern.size(); ++j)
-    {
-        const auto at = static_cast<std::size_t>(j);
-        const Reals ahead = lagrangian_of(problem, moved(x, at, kStep), weight, weights);
-        const Reals behind = lagrangian_of(problem, moved(x, at, -kStep), weight, weights);
-        for (Offset p = pattern.starts()[at]; p < pattern.starts()[at + 1]; ++p)
-        {
-            const auto row = static_cast<std::size_t>(pattern.rows()[static_cast<std::size_t>(p)]);
-            const Real difference = (ahead[row] - behind[row]) / (2.0 * kStep);
-            EXPECT_NEAR(values[static_cast<std::size_t>(p)], difference, kDifference)
-                << "row " << row << " column " << j;
-        }
-    }
-}
-
-void expect_derivatives(Problem &problem, const Reals &x, const Reals &weights)
-{
-    expect_gradient(problem, x);
-    expect_jacobian(problem, x);
-    expect_hessian(problem, x, 0.5, weights);
-}
 
 Model shared()
 {
@@ -175,7 +87,7 @@ class ProblemTest : public ::testing::Test
     Problem adapt(const Model &model)
     {
         evaluation_ = std::make_unique<Evaluation>(model, env.stream(), env.pool());
-        return Problem(model, *evaluation_, lookup);
+        return adapted(model, *evaluation_, lookup);
     }
 
     Env env;
