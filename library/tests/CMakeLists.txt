@@ -405,6 +405,11 @@ biyos_add_test(test_solver
 target_include_directories(test_solver PRIVATE linalg/utils model/utils presolve/utils solver/utils utils)
 target_link_libraries(test_solver PRIVATE biyos_internal)
 
+biyos_add_test(test_search
+    solver/search/test_boxed.cpp)
+target_include_directories(test_search PRIVATE model/utils utils)
+target_link_libraries(test_search PRIVATE biyos_internal)
+
 biyos_add_test(test_presolve
     presolve/reduce/test_empty.cpp
     presolve/reduce/test_fixed.cpp
