@@ -389,6 +389,7 @@ biyos_add_test(test_solver
     solver/bound/test_underflow.cpp
     solver/mpcc/test_claim.cpp
     solver/mpcc/test_lift.cpp
+    solver/mpcc/test_measure.cpp
     solver/test_audit.cpp
     solver/test_lagrangian.cpp
     solver/test_point.cpp
