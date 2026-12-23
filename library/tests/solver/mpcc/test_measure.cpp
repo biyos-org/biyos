@@ -2,6 +2,7 @@
 #include "core/env/env.hpp"
 #include "core/numbers.hpp"
 #include "core/options/lookup.hpp"
+#include "core/options/options.hpp"
 #include "core/stopping/stopping.hpp"
 #include "core/timing/timer.hpp"
 #include "expr/forms/terms.hpp"
@@ -19,6 +20,7 @@
 
 #include <array>
 #include <cstddef>
+#include <limits>
 #include <span>
 #include <utility>
 #include <vector>
@@ -26,6 +28,7 @@
 namespace
 {
 
+using biyos::Checking;
 using biyos::Claim;
 using biyos::Complement;
 using biyos::Env;
@@ -37,8 +40,10 @@ using biyos::Lookup;
 using biyos::Model;
 using biyos::ObjectiveSense;
 using biyos::Offset;
+using biyos::Option;
 using biyos::Real;
 using biyos::Request;
+using biyos::Routine;
 using biyos::Stopping;
 using biyos::Timing;
 using biyos::TimingTree;
@@ -48,6 +53,7 @@ using biyos::solver::nlp::Recheck;
 using biyos::stopping::check_of;
 using biyos::stopping::fills_of;
 using biyos::stopping::final_slots_of;
+using biyos::stopping::kComplementarity;
 using biyos::stopping::kStrong;
 using biyos::stopping::Policy;
 using biyos::stopping::Report;
@@ -63,6 +69,7 @@ constexpr std::array kPresets{Stopping::Kkt, Stopping::Gap};
 constexpr Real kNoise = 1e-7;
 constexpr Real kFall = -0.5;
 constexpr Real kSlope = 1e6;
+constexpr Real kNear = 7e-7;
 constexpr std::size_t kLifted = 5;
 
 struct Linear
@@ -127,14 +134,45 @@ int counted_slope(const Request &, std::span<Real> out, void *data)
     return 0;
 }
 
-Model counted(Calls *calls)
+int undefined_slope(const Request &, std::span<Real> out, void *)
+{
+    out[0] = std::numeric_limits<Real>::quiet_NaN();
+    return 0;
+}
+
+int product_value(const Request &request, std::span<Real> out, void *)
+{
+    out[0] = request.x[0] * request.x[1];
+    return 0;
+}
+
+int product_slope(const Request &request, std::span<Real> out, void *)
+{
+    out[0] = request.x[1];
+    out[1] = request.x[0];
+    return 0;
+}
+
+Model multiplied()
+{
+    Model model = complemented({.a = {}, .b = {0.0, 0.0, 1.0}, .objective = {-kNoise, 0.0, 0.0}});
+    const std::array<Index, 1> functions{0};
+    const std::array<Index, 2> rows{0, 0};
+    const std::array<Index, 2> columns{0, 1};
+    const Index callback = model.add_callback(functions, nullptr);
+    model.set_callback_function(callback, product_value);
+    model.set_callback_jacobian(callback, rows, columns, product_slope);
+    return model;
+}
+
+Model counted(Calls *calls, Routine slope = counted_slope)
 {
     Model model = complemented({.a = {}, .b = {0.0, 1.0, 0.0}, .objective = {kFall, 0.0, 0.0}});
     const std::array<Index, 1> functions{0};
     const std::array<Index, 1> variables{0};
     const Index callback = model.add_callback(functions, calls);
     model.set_callback_function(callback, counted_value);
-    model.set_callback_jacobian(callback, functions, variables, counted_slope);
+    model.set_callback_jacobian(callback, functions, variables, std::move(slope));
     return model;
 }
 
@@ -285,6 +323,52 @@ TEST_F(MeasureTest, Pinned)
     expect_local(model, point);
 }
 
+TEST_F(MeasureTest, Decreasing)
+{
+    for (const Stopping preset : kPresets)
+    {
+        for (const Real k : kScales)
+        {
+            SCOPED_TRACE(k);
+            const Model model = complemented(
+                {.a = {-k, 0.0, 0.0}, .b = {0.0, 1.0, 0.0}, .objective = {-kFall, 0.0, 0.0}});
+            expect_refused(model, origin(kFall / k, 0.0), preset);
+        }
+    }
+}
+
+TEST_F(MeasureTest, Spread)
+{
+    const Model model = complemented(
+        {.a = {1.0, 1.0, 0.0}, .b = {0.0, 0.0, 1.0}, .objective = {-kNear, -kNear, 0.0}});
+    expect_local(model, origin(-kNear, 0.0));
+}
+
+TEST_F(MeasureTest, Repeated)
+{
+    const Model model = multiplied();
+    Checker checker(env, model, Stopping::Kkt);
+    for (const Real slope : {kSlope, 1.0})
+    {
+        SCOPED_TRACE(slope);
+        Point point = origin(-kNoise / slope, 0.0);
+        point.x[1] = slope;
+        const Report &report = checker.verify(point, timing);
+        EXPECT_EQ(check_of(report, kStrong).verdict, Verdict::Passed);
+        EXPECT_EQ(report.claim, Claim::Local);
+    }
+}
+
+TEST_F(MeasureTest, Complementarity)
+{
+    const Model model = complemented(
+        {.a = {kSlope, 0.0, 0.0}, .b = {0.0, 1.0, 0.0}, .objective = {kNoise * kSlope, 0.0, 0.0}});
+    Point point = origin(kNoise, 0.0);
+    point.x[0] = 1.0 / kSlope;
+    const Report report = verify(model, point, Stopping::Kkt);
+    EXPECT_EQ(check_of(report, kComplementarity).verdict, Verdict::Passed);
+}
+
 TEST_F(MeasureTest, Evaluations)
 {
     Calls calls{.values = 0, .jacobians = 0};
@@ -295,4 +379,15 @@ TEST_F(MeasureTest, Evaluations)
     EXPECT_EQ(check_of(report, kStrong).verdict, Verdict::Failed);
     EXPECT_EQ(calls.values - before.values, 2);
     EXPECT_EQ(calls.jacobians - before.jacobians, 1);
+}
+
+TEST_F(MeasureTest, Undefined)
+{
+    env.options().set_int(Option::Checking, static_cast<int>(Checking::None));
+    Calls calls{.values = 0, .jacobians = 0};
+    const Model model = counted(&calls, undefined_slope);
+    for (const Stopping preset : kPresets)
+    {
+        expect_refused(model, origin(0.0, 0.0), preset);
+    }
 }
