@@ -411,9 +411,15 @@ target_include_directories(test_relax PRIVATE linalg/utils relax/utils utils)
 target_link_libraries(test_relax PRIVATE biyos_internal)
 
 biyos_add_test(test_tree
+    tree/test_bounds.cpp
     tree/test_domain.cpp
+    tree/test_search.cpp
     tree/test_select.cpp
-    tree/test_store.cpp)
+    tree/test_store.cpp
+    tree/test_verdicts.cpp
+    tree/utils/explorers.cpp
+    tree/utils/fixture.cpp
+    tree/utils/knapsack.cpp)
 target_include_directories(test_tree PRIVATE core/utils tree/utils)
 target_link_libraries(test_tree PRIVATE biyos_internal)
 
