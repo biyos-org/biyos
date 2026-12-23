@@ -103,10 +103,13 @@ void Search::visit(Explorer &explorer, Index slot, Stream stream)
         return;
     }
     store_.move(slot);
-    const Evaluation evaluation = explorer.evaluate(node, store_.box());
+    const Evaluation evaluation = explorer.evaluate(node, store_.box(), incumbent());
     const Bounds bounds = merged(node, evaluation);
     ++tree_.nodes;
-    offer(evaluation.candidate, node.id);
+    if (offer(evaluation.candidate, node.id))
+    {
+        explorer.accept(node);
+    }
     const std::optional<std::uint64_t> parent =
         node.parent < 0 ? std::nullopt : std::optional(store_.node(node.parent).id);
     const Index split = settle(explorer, slot, evaluation.outcome, bounds);
@@ -133,7 +136,8 @@ Index Search::settle(Explorer &explorer, Index slot, Outcome outcome, const Boun
 
 Index Search::branch(Explorer &explorer, Index slot, const Bounds &bounds)
 {
-    const std::span<const Branch> branches = explorer.split(store_.node(slot), store_.box());
+    const std::span<const Branch> branches =
+        explorer.split(store_.node(slot), store_.box(), bounds);
     if (branches.empty())
     {
         tree_.undecided = true;
@@ -156,19 +160,20 @@ Index Search::branch(Explorer &explorer, Index slot, const Bounds &bounds)
     return static_cast<Index>(branches.size());
 }
 
-void Search::offer(const std::optional<Candidate> &candidate, std::uint64_t id)
+bool Search::offer(const std::optional<Candidate> &candidate, std::uint64_t id)
 {
     if (!candidate || !std::isfinite(candidate->objective))
     {
-        return;
+        return false;
     }
     if (tree_.incumbent && !(candidate->objective < tree_.incumbent->objective))
     {
-        return;
+        return false;
     }
     const Claim claim = candidate->converged ? Claim::Local : Claim::None;
     tree_.incumbent = stopping::Incumbent{.objective = candidate->objective, .claim = claim};
     source_ = id;
+    return true;
 }
 
 bool Search::prunes(Real bound) const noexcept
@@ -204,7 +209,7 @@ void Search::close(Index slot, const Bounds &bounds)
 
 void Search::refresh()
 {
-    const Real found = tree_.incumbent ? tree_.incumbent->objective : kInfinity;
+    const Real found = incumbent();
     tree_.bound = (std::min)(closed_.pruning, found);
     tree_.proven = (std::min)(closed_.proven, found);
     if (const std::optional<Index> slot = open_.next())
@@ -215,6 +220,11 @@ void Search::refresh()
     {
         tree_.proven = (std::min)(tree_.proven, store_.node(*slot).proven);
     }
+}
+
+Real Search::incumbent() const noexcept
+{
+    return tree_.incumbent ? tree_.incumbent->objective : kInfinity;
 }
 
 }

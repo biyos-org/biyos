@@ -14,6 +14,7 @@
 
 #include <algorithm>
 #include <cstddef>
+#include <cstdint>
 #include <limits>
 #include <memory>
 #include <optional>
@@ -33,15 +34,19 @@ using biyos::TimingTree;
 using biyos::to_size;
 using biyos::test::bounded;
 using biyos::test::enumerated;
+using biyos::test::estimated;
 using biyos::test::expect;
 using biyos::test::Greedy;
 using biyos::test::Halving;
 using biyos::test::infeasible;
+using biyos::test::kColumns;
 using biyos::test::kFound;
 using biyos::test::kHalfGap;
 using biyos::test::kItems;
 using biyos::test::Knapsack;
 using biyos::test::knapsack_of;
+using biyos::test::Scripted;
+using biyos::test::Seen;
 using biyos::test::unresolved;
 using biyos::tree::Best;
 using biyos::tree::Candidate;
@@ -215,4 +220,20 @@ TEST_F(SearchTest, Timed)
     ASSERT_NE(select, nodes.end());
     EXPECT_EQ(select->parent, 0U);
     EXPECT_EQ(select->count, 3);
+}
+
+TEST_F(SearchTest, Seen)
+{
+    Scripted explorer({{estimated(2.0), 1}, {bounded(3.0, kFound), 1}, {bounded(4.0, kFound), 0}});
+    searched(explorer, kColumns);
+    const Seen &seen = explorer.seen();
+    EXPECT_EQ(seen.incumbents, (std::vector<Real>{kInfinity, kInfinity, kFound.objective}));
+    EXPECT_EQ(seen.accepted, (std::vector<std::uint64_t>{1}));
+    ASSERT_EQ(seen.bounds.size(), 3U);
+    EXPECT_EQ(seen.bounds[0].pruning, 2.0);
+    EXPECT_EQ(seen.bounds[0].proven, -kInfinity);
+    EXPECT_EQ(seen.bounds[1].pruning, 3.0);
+    EXPECT_EQ(seen.bounds[1].proven, 3.0);
+    EXPECT_EQ(seen.bounds[2].pruning, 4.0);
+    EXPECT_EQ(seen.bounds[2].proven, 4.0);
 }

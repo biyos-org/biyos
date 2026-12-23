@@ -43,6 +43,7 @@ using biyos::test::knapsack_of;
 using biyos::test::Scripted;
 using biyos::test::Step;
 using biyos::test::unresolved;
+using biyos::tree::Bounds;
 using biyos::tree::Box;
 using biyos::tree::Branch;
 using biyos::tree::Candidate;
@@ -64,18 +65,20 @@ class Stopped final : public Explorer
     {
     }
 
-    Evaluation evaluate(const Node &node, const Box &box) override
+    Evaluation evaluate(const Node &node, const Box &box, Real incumbent) override
     {
         if (node.id == last_)
         {
             stop_();
         }
-        return script_.evaluate(node, box);
+        return script_.evaluate(node, box, incumbent);
     }
 
-    std::span<const Branch> split(const Node &node, const Box &box) override
+    void accept(const Node &node) override { script_.accept(node); }
+
+    std::span<const Branch> split(const Node &node, const Box &box, const Bounds &bounds) override
     {
-        return script_.split(node, box);
+        return script_.split(node, box, bounds);
     }
 
   private:

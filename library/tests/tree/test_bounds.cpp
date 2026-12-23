@@ -39,6 +39,7 @@ using biyos::test::Fork;
 using biyos::test::infeasible;
 using biyos::test::kFound;
 using biyos::test::unresolved;
+using biyos::tree::Bounds;
 using biyos::tree::Box;
 using biyos::tree::Branch;
 using biyos::tree::Candidate;
@@ -66,7 +67,7 @@ class Sampled final : public biyos::tree::Explorer
 
     Real optimum() const { return (std::ranges::min)(values_); }
 
-    Evaluation evaluate(const Node &node, const Box &box) override
+    Evaluation evaluate(const Node &node, const Box &box, Real) override
     {
         const Real least = (std::ranges::min)(leaves(node, box));
         const std::optional<Candidate> found = candidate(least);
@@ -86,7 +87,9 @@ class Sampled final : public biyos::tree::Explorer
         return bounded(least - drawn(kMostSlack), found);
     }
 
-    std::span<const Branch> split(const Node &node, const Box &) override
+    void accept(const Node &) override {}
+
+    std::span<const Branch> split(const Node &node, const Box &, const Bounds &) override
     {
         if (node.depth == kLevels || engine_() % 8 == 0)
         {

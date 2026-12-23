@@ -9,6 +9,7 @@
 namespace biyos::test
 {
 
+using tree::Bounds;
 using tree::Box;
 using tree::Branch;
 using tree::Candidate;
@@ -72,7 +73,7 @@ Greedy::Greedy(const Knapsack &knapsack, bool proved) : knapsack_(knapsack), pro
     std::ranges::stable_sort(order_, [this](Index a, Index b) { return denser(a, b); });
 }
 
-Evaluation Greedy::evaluate(const Node &, const Box &box)
+Evaluation Greedy::evaluate(const Node &, const Box &box, Real)
 {
     Real room = knapsack_.capacity;
     Real value = 0.0;
@@ -91,7 +92,9 @@ Evaluation Greedy::evaluate(const Node &, const Box &box)
     return relaxed(box, room, value);
 }
 
-std::span<const Branch> Greedy::split(const Node &, const Box &)
+void Greedy::accept(const Node &) {}
+
+std::span<const Branch> Greedy::split(const Node &, const Box &, const Bounds &)
 {
     if (!fractional_)
     {

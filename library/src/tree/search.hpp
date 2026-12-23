@@ -42,19 +42,22 @@ struct Evaluation
     std::optional<Candidate> candidate;
 };
 
+struct Bounds
+{
+    Real pruning;
+    Real proven;
+};
+
 class Explorer
 {
   public:
     virtual ~Explorer() = default;
 
-    virtual Evaluation evaluate(const Node &node, const Box &box) = 0;
-    virtual std::span<const Branch> split(const Node &node, const Box &box) = 0;
-};
-
-struct Bounds
-{
-    Real pruning;
-    Real proven;
+    virtual Evaluation evaluate(const Node &node, const Box &box, Real incumbent) = 0;
+    virtual void accept(const Node &node) = 0;
+    virtual std::span<const Branch> split(const Node &node,
+                                          const Box &box,
+                                          const Bounds &bounds) = 0;
 };
 
 struct Result
@@ -77,12 +80,13 @@ class Search
     void visit(Explorer &explorer, Index slot, Stream stream);
     Index settle(Explorer &explorer, Index slot, Outcome outcome, const Bounds &bounds);
     Index branch(Explorer &explorer, Index slot, const Bounds &bounds);
-    void offer(const std::optional<Candidate> &candidate, std::uint64_t id);
+    bool offer(const std::optional<Candidate> &candidate, std::uint64_t id);
     bool prunes(Real bound) const noexcept;
     void open(Index slot);
     void retire(Index slot, const Node &node);
     void close(Index slot, const Bounds &bounds);
     void refresh();
+    Real incumbent() const noexcept;
 
     stopping::Policy policy_;
     stopping::OptimalityGap gap_;
