@@ -4,6 +4,7 @@
 #include "core/numbers.hpp"
 #include "core/numeric/tolerances.hpp"
 #include "core/options/lookup.hpp"
+#include "core/timing/deadline.hpp"
 #include "core/timing/timer.hpp"
 #include "expr/analysis/curvature/curvature.hpp"
 #include "expr/analysis/curvature/shape.hpp"
@@ -41,10 +42,14 @@ bool proved(const Objective &objective, Curvature curvature) noexcept
 
 }
 
-Prover::Prover(const Model &model, const Registry &registry, const Lookup &lookup, Timing timing)
+Prover::Prover(const Model &model,
+               const Registry &registry,
+               const Lookup &lookup,
+               Timing timing,
+               const Deadline *deadline)
     : model_(model), shapes_(shapes_of(model, Tolerances(lookup))),
       solver_(registry.select<linalg::LinearSolver>(lookup)), covered_(covered_functions(model)),
-      found_(to_size(model.n_functions())), timing_(timing)
+      found_(to_size(model.n_functions())), timing_(timing), deadline_(deadline)
 {
 }
 
@@ -82,7 +87,7 @@ Curvature Prover::prove(Index function)
         return Curvature::Unknown;
     }
     const auto terms = model_.quadratic_terms(function, function + 1);
-    return common(expression, quadratic_curvature(terms, *solver_, timing_));
+    return common(expression, quadratic_curvature(terms, *solver_, timing_, deadline_));
 }
 
 }

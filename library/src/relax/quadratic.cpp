@@ -4,6 +4,7 @@
 #include "core/numeric/finite.hpp"
 #include "core/numeric/limits.hpp"
 #include "core/numeric/tolerances.hpp"
+#include "core/timing/deadline.hpp"
 #include "core/timing/timer.hpp"
 #include "expr/analysis/curvature/shape.hpp"
 #include "expr/analysis/intervals/rounding.hpp"
@@ -200,14 +201,16 @@ bool definite(const linalg::Report &report, Index size) noexcept
 
 Curvature quadratic_curvature(std::span<const QuadraticTerm> terms,
                               linalg::LinearSolver &solver,
-                              Timing timing)
+                              Timing timing,
+                              const Deadline *deadline)
 {
     if (terms.empty())
     {
         return Curvature::Affine;
     }
     const linalg::LinearSolver::Capabilities offered = solver.capabilities();
-    if (!offered.inertia || !offered.certified || offered.quasidefinite)
+    const bool certifies = offered.inertia && offered.certified && !offered.quasidefinite;
+    if (!certifies || (deadline != nullptr && deadline->reached()))
     {
         return Curvature::Unknown;
     }
@@ -232,7 +235,7 @@ Curvature quadratic_curvature(std::span<const QuadraticTerm> terms,
         return Curvature::Unknown;
     }
     shift(hessian, *amount);
-    if (!definite(solver.factor(hessian.values, timing), size))
+    if (!definite(solver.factor(hessian.values, timing, deadline), size))
     {
         return Curvature::Unknown;
     }

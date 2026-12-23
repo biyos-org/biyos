@@ -5,6 +5,7 @@
 #include "core/numbers.hpp"
 #include "core/numeric/limits.hpp"
 #include "core/options/lookup.hpp"
+#include "core/timing/deadline.hpp"
 #include "core/timing/timer.hpp"
 #include "environment.hpp"
 #include "expr/analysis/curvature/shape.hpp"
@@ -20,6 +21,7 @@ namespace
 
 using biyos::Constraint;
 using biyos::Curvature;
+using biyos::Deadline;
 using biyos::Env;
 using biyos::Event;
 using biyos::EventKind;
@@ -92,15 +94,20 @@ class ProverTest : public testing::Test
 
     void count(const Event &event)
     {
-        if (event.text == "factor")
+        if (event.text != "factor")
         {
-            ++spans_;
+            return;
+        }
+        ++spans_;
+        if (halting_)
+        {
+            env_->interrupt().request();
         }
     }
 
-    Prover prover(const Model &model)
+    Prover prover(const Model &model, const Deadline *deadline = nullptr)
     {
-        return Prover(model, env_->registry(), lookup_, {env_->stream(), tree_});
+        return Prover(model, env_->registry(), lookup_, {env_->stream(), tree_}, deadline);
     }
 
     int factors() const { return spans_ / 2; }
@@ -109,6 +116,7 @@ class ProverTest : public testing::Test
     Lookup lookup_{env_->options()};
     biyos::TimingTree tree_;
     int spans_ = 0;
+    bool halting_ = false;
 };
 
 TEST_F(ProverTest, Curvature)
@@ -163,6 +171,29 @@ TEST_F(ProverTest, Objective)
         add_objective(model, kLine, sense);
         EXPECT_FALSE(prover(model).objective());
     }
+}
+
+TEST_F(ProverTest, Late)
+{
+    const Model model = shapes();
+    const Deadline deadline(lookup_, env_->clock(), env_->interrupt());
+    Prover prover = this->prover(model, &deadline);
+    EXPECT_EQ(prover.curvature(kBowl), Curvature::Convex);
+    env_->interrupt().request();
+    EXPECT_EQ(prover.curvature(kBowl), Curvature::Convex);
+    EXPECT_EQ(prover.curvature(kDome), Curvature::Unknown);
+    EXPECT_EQ(prover.curvature(kLine), Curvature::Affine);
+    EXPECT_EQ(factors(), 1);
+}
+
+TEST_F(ProverTest, Interrupted)
+{
+    halting_ = true;
+    const Model model = shapes();
+    const Deadline deadline(lookup_, env_->clock(), env_->interrupt());
+    Prover prover = this->prover(model, &deadline);
+    EXPECT_EQ(prover.curvature(kBowl), Curvature::Unknown);
+    EXPECT_EQ(factors(), 1);
 }
 
 }

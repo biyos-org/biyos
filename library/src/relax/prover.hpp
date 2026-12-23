@@ -3,6 +3,7 @@
 #include "core/bricks/registry.hpp"
 #include "core/numbers.hpp"
 #include "core/options/lookup.hpp"
+#include "core/timing/deadline.hpp"
 #include "core/timing/timer.hpp"
 #include "expr/analysis/curvature/curvature.hpp"
 #include "expr/analysis/curvature/shape.hpp"
@@ -25,7 +26,11 @@ struct Sides
 class Prover
 {
   public:
-    Prover(const Model &model, const Registry &registry, const Lookup &lookup, Timing timing);
+    Prover(const Model &model,
+           const Registry &registry,
+           const Lookup &lookup,
+           Timing timing,
+           const Deadline *deadline = nullptr);
 
     Curvature curvature(Index function);
     Sides sides(Index constraint);
@@ -40,6 +45,7 @@ class Prover
     std::vector<bool> covered_;
     std::vector<std::optional<Curvature>> found_;
     Timing timing_;
+    const Deadline *deadline_;
 };
 
 }
