@@ -279,6 +279,11 @@ Real Problem::sense() const noexcept
     return sense_;
 }
 
+Functions Problem::functions() const noexcept
+{
+    return {.objective = objective_, .rows = functions_};
+}
+
 ipm::Shape Problem::shape() const
 {
     return {.variables = to_index(variables_.lower.size()), .rows = to_index(functions_.size())};
