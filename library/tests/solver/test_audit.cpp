@@ -255,14 +255,15 @@ TEST_F(AuditTest, Referee)
     const Reduction reduction = reduction_of(loose());
     Presolved presolved(problem, reduction, engine);
     const Form form = Form::build(presolved, lookup, timing);
+    Policies policies{.accept = biyos::stopping::Policy(env.registry(), lookup, Stopping::Kkt),
+                      .final = biyos::stopping::Policy(env.registry(), lookup, Stopping::Kkt)};
     biyos::solver::nlp::Referee referee(
         form,
         {.presolved = presolved, .reduction = reduction, .engine = engine},
         problem,
         biyos::test::measured(model, *evaluation, lookup),
         lookup,
-        {.accept = biyos::stopping::Policy(env.registry(), lookup, Stopping::Kkt),
-         .final = biyos::stopping::Policy(env.registry(), lookup, Stopping::Kkt)},
+        policies,
         timing);
     const Point point{.x = kWideColumn, .rows = {0.0}, .bounds = {0.0, 0.0}};
     const Error error = caught([&] { referee.verify(point); });
@@ -280,14 +281,15 @@ TEST_F(AuditTest, Policies)
     lenient.set_double(Option::FeasAbs, 10.0);
     lenient.set_double(Option::FeasRel, 10.0);
     const Lookup relaxed(lenient);
+    Policies policies{.accept = biyos::stopping::Policy(env.registry(), lookup, Stopping::Kkt),
+                      .final = biyos::stopping::Policy(env.registry(), relaxed, Stopping::Kkt)};
     biyos::solver::nlp::Referee referee(
         form,
         {.presolved = presolved, .reduction = reduction, .engine = engine},
         problem,
         biyos::test::measured(model, *evaluation, lookup),
         lookup,
-        {.accept = biyos::stopping::Policy(env.registry(), lookup, Stopping::Kkt),
-         .final = biyos::stopping::Policy(env.registry(), relaxed, Stopping::Kkt)},
+        policies,
         timing);
     Iterate iterate(form.counts(), Blocks(form).size());
     iterate.x = kWideColumn;

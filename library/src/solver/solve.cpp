@@ -160,12 +160,13 @@ Result solve(Session &session, std::span<const Real> start)
     const presolve::Reduction reduction = reduce(session.model(), engine, timing);
     nlp::Presolved presolved(problem, reduction, engine);
     ipm::Form form = ipm::Form::build(presolved, lookup, timing);
+    nlp::Policies policies = nlp::policies_of(env.registry(), lookup, preset, lifted);
     nlp::Referee referee(form,
                          {.presolved = presolved, .reduction = reduction, .engine = engine},
                          problem,
                          mpcc::Measure(session.model(), session.evaluation(), lookup, lifted),
                          lookup,
-                         nlp::policies_of(env.registry(), lookup, preset, lifted),
+                         policies,
                          timing);
     const ipm::Outcome outcome =
         ipm::solve(form, lifted.start, env.registry(), lookup, preset, deadline, timing, &referee);

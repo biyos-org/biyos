@@ -73,12 +73,12 @@ Referee::Referee(const ipm::Form &form,
                  ipm::Problem &problem,
                  mpcc::Measure measure,
                  const Lookup &lookup,
-                 Policies policies,
+                 Policies &policies,
                  Timing timing)
     : problem_(problem), reduction_(postsolve.reduction), engine_(postsolve.engine),
       expansion_(form, postsolve.presolved),
       audit_(problem, postsolve.reduction.matrix, lookup, timing.stream),
-      recheck_(problem, std::move(measure)), policies_(std::move(policies)), timing_(timing)
+      recheck_(problem, std::move(measure)), policies_(policies), timing_(timing)
 {
 }
 

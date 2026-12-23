@@ -51,7 +51,7 @@ class Referee final : public ipm::Exit
             ipm::Problem &problem,
             mpcc::Measure measure,
             const Lookup &lookup,
-            Policies policies,
+            Policies &policies,
             Timing timing);
 
     bool accepts(const ipm::Iterate &iterate) override;
@@ -70,7 +70,7 @@ class Referee final : public ipm::Exit
     Expansion expansion_;
     Audit audit_;
     Recheck recheck_;
-    Policies policies_;
+    Policies &policies_;
     Timing timing_;
 };
 

@@ -32,7 +32,6 @@
 #include <array>
 #include <cstddef>
 #include <optional>
-#include <utility>
 #include <vector>
 
 namespace
@@ -104,7 +103,7 @@ std::size_t refereed_allocations(int limit)
                                         problem,
                                         biyos::test::measured(model, evaluation, lookup),
                                         lookup,
-                                        std::move(policies),
+                                        policies,
                                         timing);
     const std::vector<Real> start(4, 0.0);
     const std::size_t before = allocations();

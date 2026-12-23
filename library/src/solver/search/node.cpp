@@ -115,6 +115,7 @@ Proofs proofs_of(const Model &model, const Registry &registry, const Lookup &loo
 
 NodeSolve::NodeSolve(Root root, Method method, Proofs proofs)
     : root_(root), method_(method), proofs_(std::move(proofs)), tolerances_(method.lookup),
+      policies_(nlp::policies_of(method.registry, method.lookup, method.preset, root.lifted)),
       bound_(root.problem,
              root.model,
              method.lookup,
@@ -151,14 +152,8 @@ NodeResult NodeSolve::solve(const tree::Box &box, const Deadline &deadline, Timi
     Boxed forward(root_.postsolve.presolved, forward_.view());
     Boxed back(root_.problem, back_.view());
     ipm::Form form = ipm::Form::build(forward, method_.lookup, timing);
-    nlp::Referee referee(
-        form,
-        root_.postsolve,
-        back,
-        root_.measure,
-        method_.lookup,
-        nlp::policies_of(method_.registry, method_.lookup, method_.preset, root_.lifted),
-        timing);
+    nlp::Referee
+        referee(form, root_.postsolve, back, root_.measure, method_.lookup, policies_, timing);
     const ipm::Outcome outcome = ipm::solve(form,
                                             root_.lifted.start,
                                             method_.registry,

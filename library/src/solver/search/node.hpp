@@ -88,6 +88,7 @@ class NodeSolve
     Method method_;
     Proofs proofs_;
     Tolerances tolerances_;
+    nlp::Policies policies_;
     nlp::Bound bound_;
     Held whole_;
     Held forward_;
