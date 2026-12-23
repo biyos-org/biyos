@@ -7,6 +7,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <optional>
 #include <utility>
 
 namespace biyos::tree
@@ -50,15 +51,15 @@ Bounds merged(const Node &node, const Evaluation &evaluation) noexcept
 
 }
 
-Search::Search(const Registry &registry, const Lookup &lookup, Box box)
+Search::Search(const Registry &registry, const Lookup &lookup, std::optional<Box> box)
     : policy_(registry, lookup, stopping::global_preset()), gap_(lookup),
-      selector_(registry.select<NodeSelector>(lookup)), store_(std::move(box)),
-      tree_{.incumbent = std::nullopt,
-            .bound = -kInfinity,
-            .proven = -kInfinity,
-            .nodes = 0,
-            .open = 0,
-            .undecided = false},
+      selector_(registry.select<NodeSelector>(lookup)), store_(box ? std::move(*box) : Box({}, {})),
+      rooted_(box.has_value()), tree_{.incumbent = std::nullopt,
+                                      .bound = -kInfinity,
+                                      .proven = -kInfinity,
+                                      .nodes = 0,
+                                      .open = 0,
+                                      .undecided = false},
       closed_{.pruning = kInfinity, .proven = kInfinity}
 {
 }
@@ -66,7 +67,10 @@ Search::Search(const Registry &registry, const Lookup &lookup, Box box)
 Result Search::run(Explorer &explorer, const Deadline &deadline, Timing timing)
 {
     const Timer timer(timing.stream, timing.tree, "tree", "search");
-    open(store_.root(-kInfinity, -kInfinity, -kInfinity));
+    if (rooted_)
+    {
+        open(store_.root(-kInfinity, -kInfinity, -kInfinity));
+    }
     for (;;)
     {
         refresh();

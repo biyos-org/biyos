@@ -429,6 +429,7 @@ biyos_add_test(test_search
     solver/search/test_explorer.cpp
     solver/search/test_node.cpp
     solver/search/test_oracle.cpp
+    solver/search/test_root.cpp
     solver/search/utils/mixed.cpp
     solver/search/utils/oracle.cpp
     solver/search/utils/rig.cpp

@@ -176,11 +176,30 @@ TEST(ExplorerTest, Late)
     EXPECT_EQ(result.tree.nodes, 0);
 }
 
+TEST(ExplorerTest, Empty)
+{
+    const Mixed empty{.columns = {biyos::test::integer(2.3, 2.7)},
+                      .linear = {1.0},
+                      .squares = {1.0},
+                      .rows = {},
+                      .sense = biyos::ObjectiveSense::Minimize};
+    for (const bool presolve : {true, false})
+    {
+        Rig rig(built(empty), {.presolve = presolve});
+        EXPECT_FALSE(rig.node.box());
+        Explorer explorer = explorer_of(rig);
+        const biyos::tree::Result result = searched(rig, explorer);
+        EXPECT_EQ(result.report.status, TerminationStatus::Infeasible);
+        EXPECT_EQ(result.report.claim, biyos::Claim::Global);
+        EXPECT_EQ(result.tree.nodes, 0);
+    }
+}
+
 TEST(ExplorerTest, Point)
 {
     Rig rig(built(uneven()));
     Explorer explorer = explorer_of(rig);
-    const biyos::tree::Box box = rig.node.box();
+    const biyos::tree::Box box = rig.node.box().value();
     static_cast<void>(explorer.evaluate(kNode, box, biyos::kInfinity));
     const std::span<const biyos::tree::Branch> branches = explorer.split(kNode, box, kBounds);
     ASSERT_EQ(branches.size(), 2U);
@@ -194,7 +213,7 @@ TEST(ExplorerTest, Merged)
     rig.env.registry().add_user<BranchingRule>("watch", Watching{.seen = &seen});
     rig.env.options().set_string(biyos::Option::BranchRule, "watch");
     Explorer explorer = explorer_of(rig);
-    const biyos::tree::Box box = rig.node.box();
+    const biyos::tree::Box box = rig.node.box().value();
     static_cast<void>(explorer.evaluate(kNode, box, biyos::kInfinity));
     static_cast<void>(explorer.split(kNode, box, kBounds));
     ASSERT_TRUE(seen.node);
@@ -206,7 +225,7 @@ TEST(ExplorerTest, Stale)
 {
     Rig rig(built(bowl()));
     Explorer explorer = explorer_of(rig);
-    const biyos::tree::Box box = rig.node.box();
+    const biyos::tree::Box box = rig.node.box().value();
     Node other = kNode;
     other.id = kNode.id + 1;
     static_cast<void>(explorer.evaluate(kNode, box, biyos::kInfinity));

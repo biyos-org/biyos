@@ -66,7 +66,7 @@ class NodeSolve
     NodeSolve &operator=(const NodeSolve &) = delete;
 
     const Model &model() const noexcept;
-    tree::Box box() const;
+    std::optional<tree::Box> box() const;
     NodeResult solve(const tree::Box &box, const Deadline &deadline, Timing timing);
 
   private:

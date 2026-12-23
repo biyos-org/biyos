@@ -5,6 +5,7 @@
 #include "solver/bricks.hpp"
 #include "tree/domain.hpp"
 
+#include <optional>
 #include <utility>
 
 namespace biyos::test
@@ -30,9 +31,14 @@ Result SearchFixture::searched(tree::Explorer &explorer, Index columns)
 {
     const std::vector<Real> lower(to_size(columns), 0.0);
     const std::vector<Real> upper(to_size(columns), 10.0);
+    return explored(explorer, tree::Box(lower, upper));
+}
+
+Result SearchFixture::explored(tree::Explorer &explorer, std::optional<tree::Box> box)
+{
     const Lookup lookup(options_);
     const Deadline deadline(lookup, clock_, interrupt_);
-    tree::Search search(env_.registry(), lookup, tree::Box(lower, upper));
+    tree::Search search(env_.registry(), lookup, std::move(box));
     return search.run(explorer, deadline, Timing{env_.stream(), timings_});
 }
 

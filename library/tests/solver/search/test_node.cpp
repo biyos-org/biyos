@@ -173,7 +173,7 @@ biyos::Model repeated(Real centre)
 
 NodeResult solved_at(Rig &rig, Real lower, Real upper)
 {
-    const biyos::tree::Box whole = rig.node.box();
+    const biyos::tree::Box whole = rig.node.box().value();
     std::vector<Real> low(whole.lower().begin(), whole.lower().end());
     std::vector<Real> high(whole.upper().begin(), whole.upper().end());
     low[0] = lower;
@@ -378,7 +378,7 @@ TEST_F(NodeTest, Open)
 TEST_F(NodeTest, Derived)
 {
     Rig rig(built(capped()));
-    const biyos::tree::Box whole = rig.node.box();
+    const biyos::tree::Box whole = rig.node.box().value();
     ASSERT_TRUE(identical(whole.lower()[1], -kCap));
     ASSERT_TRUE(identical(whole.upper()[1], kCap));
     const NodeResult solved = rig.solve(whole.lower(), whole.upper());
@@ -443,7 +443,7 @@ TEST_F(NodeTest, Candidate)
 TEST_F(NodeTest, Settled)
 {
     Rig rig(built(tied()));
-    const biyos::tree::Box whole = rig.node.box();
+    const biyos::tree::Box whole = rig.node.box().value();
     const NodeResult solved = rig.solve(whole.lower(), whole.upper());
     ASSERT_TRUE(solved.evaluation.candidate);
     ASSERT_TRUE(solved.point);
@@ -461,7 +461,7 @@ TEST_F(NodeTest, Beyond)
     model.set_variables(std::array<biyos::Index, 1>{0},
                         std::array{biyos::test::integer(0.0, kWide)});
     Rig rig(std::move(model));
-    const biyos::tree::Box whole = rig.node.box();
+    const biyos::tree::Box whole = rig.node.box().value();
     const NodeResult solved = rig.solve(whole.lower(), whole.upper());
     ASSERT_TRUE(solved.point);
     EXPECT_TRUE(identical((*solved.point)[0], kWide));
@@ -537,7 +537,7 @@ TEST_F(NodeTest, Clamped)
 TEST_F(NodeTest, Lifted)
 {
     Rig rig(biyos::test::paired({}));
-    const biyos::tree::Box whole = rig.node.box();
+    const biyos::tree::Box whole = rig.node.box().value();
     const NodeResult solved = rig.solve(whole.lower(), whole.upper());
     ASSERT_GT(rig.problem.shape().variables, rig.model.n_variables());
     ASSERT_TRUE(solved.point);

@@ -27,6 +27,7 @@ struct Mixed
 };
 
 Variable integer(Real lower, Real upper) noexcept;
+Variable binary() noexcept;
 Mixed bowl();
 Model built(const Mixed &mixed);
 Model relaxed(Model model, std::span<const Real> lower, std::span<const Real> upper);

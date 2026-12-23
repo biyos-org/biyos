@@ -22,6 +22,7 @@
 #include "solver/nlp/referee.hpp"
 #include "solver/result.hpp"
 #include "solver/search/boxed.hpp"
+#include "solver/search/hull.hpp"
 #include "tree/domain.hpp"
 #include "tree/search.hpp"
 
@@ -141,9 +142,19 @@ const Model &NodeSolve::model() const noexcept
     return root_.model;
 }
 
-tree::Box NodeSolve::box() const
+std::optional<tree::Box> NodeSolve::box() const
 {
-    return {whole_.lower, whole_.upper};
+    const std::optional<tree::Box> user =
+        hull_of(root_.model, root_.problem.variable_bounds(), tolerances_);
+    if (!user)
+    {
+        return std::nullopt;
+    }
+    return root_of(root_.model,
+                   *user,
+                   whole_.view(),
+                   root_.postsolve.reduction.matrix,
+                   tolerances_);
 }
 
 NodeResult NodeSolve::solve(const tree::Box &box, const Deadline &deadline, Timing timing)

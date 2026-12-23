@@ -237,3 +237,12 @@ TEST_F(SearchTest, Seen)
     EXPECT_EQ(seen.bounds[2].pruning, 4.0);
     EXPECT_EQ(seen.bounds[2].proven, 4.0);
 }
+
+TEST_F(SearchTest, Unrooted)
+{
+    Scripted explorer({});
+    const Result result = explored(explorer, std::nullopt);
+    expect(result, TerminationStatus::Infeasible, Claim::Global);
+    EXPECT_EQ(result.tree.nodes, 0);
+    EXPECT_TRUE(explorer.seen().incumbents.empty());
+}

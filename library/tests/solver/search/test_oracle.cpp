@@ -106,7 +106,7 @@ void expect_bounds(Rig &rig, Oracle &oracle, const Mixed &mixed, const Recorder 
         {
             continue;
         }
-        const Region region = region_of(visit, rig.node.box(), mixed);
+        const Region region = region_of(visit, rig.node.box().value(), mixed);
         const Real best = oracle.best(region.lower, region.upper);
         if (evaluation.outcome == biyos::tree::Outcome::Infeasible)
         {
