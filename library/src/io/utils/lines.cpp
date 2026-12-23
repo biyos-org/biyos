@@ -95,8 +95,13 @@ const std::string &Lines::file() const noexcept
 
 std::string Lines::where() const
 {
+    return where(number_);
+}
+
+std::string Lines::where(std::size_t line) const
+{
     const std::string file = "file '" + file_ + "'";
-    return number_ == 0 ? file : file + " line " + text_of(number_);
+    return line == 0 ? file : file + " line " + text_of(line);
 }
 
 std::string_view trimmed(std::string_view text) noexcept

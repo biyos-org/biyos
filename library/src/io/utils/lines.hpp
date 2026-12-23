@@ -25,6 +25,7 @@ class Lines
     std::span<const std::string_view> fields() const noexcept;
     const std::string &file() const noexcept;
     std::string where() const;
+    std::string where(std::size_t line) const;
 
   private:
     std::istream &input_;
