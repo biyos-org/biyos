@@ -291,6 +291,18 @@ TEST_F(PenaltyTest, Overlay)
     EXPECT_EQ(rows_of(Structure::Diagonal, {kFirst, second}), (std::vector<Index>{0, 2, 1, 2, 2}));
 }
 
+TEST_F(PenaltyTest, Placed)
+{
+    Quadratic inner = problem(Structure::Diagonal);
+    Problem &penalty = penalized(inner, {kFirst});
+    for (const Point &x : kPoints)
+    {
+        const Point bare = hessian_of(inner, x, kWeight, kMultiplier);
+        EXPECT_EQ(hessian_of(penalty, x, kWeight, kMultiplier),
+                  (Point{bare[0], kWeight, bare[1], bare[2]}));
+    }
+}
+
 TEST_F(PenaltyTest, Stays)
 {
     Quadratic inner = problem(Structure::Diagonal);
