@@ -37,6 +37,22 @@ bool close(Real a, Real b, Real absolute, Real relative)
     return std::abs(a - b) <= absolute || std::abs(a / scale - b / scale) <= relative;
 }
 
+Real above(Real value) noexcept
+{
+    return std::nextafter(value, kInfinity);
+}
+
+Real highest(Real upper, Band band) noexcept
+{
+    if (!bounded(upper))
+    {
+        return upper;
+    }
+    const Real scale = Tolerances::scale_of(upper);
+    const Real scaled = upper / scale + above(band.relative);
+    return (std::max)(upper + above(band.absolute), scale * above(scaled));
+}
+
 std::array<Real, kThresholds.size()> thresholds_of(const Lookup &lookup)
 {
     std::array<Real, kThresholds.size()> values{};
@@ -130,6 +146,12 @@ Real Tolerances::allowance(Real bound, Band own) const noexcept
 {
     const Band band = feasibility(own);
     return (std::max)(band.absolute, band.relative * scale_of(bound));
+}
+
+Tolerances::Range Tolerances::accepted(Real lower, Real upper, Band own) const noexcept
+{
+    const Band band = feasibility(own);
+    return {.lower = -highest(-lower, band), .upper = highest(upper, band)};
 }
 
 Real Tolerances::weight(Real bound, Band own) const noexcept

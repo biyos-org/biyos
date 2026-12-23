@@ -1,0 +1,399 @@
+#include "relax/quadratic.hpp"
+
+#include "core/env/env.hpp"
+#include "core/env/error.hpp"
+#include "core/numbers.hpp"
+#include "core/options/lookup.hpp"
+#include "core/timing/deadline.hpp"
+#include "core/timing/timer.hpp"
+#include "environment.hpp"
+#include "expr/analysis/curvature/shape.hpp"
+#include "expr/forms/terms.hpp"
+#include "linalg/dense/tile.hpp"
+#include "linalg/factor/factor.hpp"
+#include "linalg/sparse/pattern.hpp"
+
+#include <gtest/gtest.h>
+
+#include <array>
+#include <cmath>
+#include <cstdint>
+#include <memory>
+#include <random>
+#include <span>
+#include <utility>
+#include <vector>
+
+namespace
+{
+
+using biyos::Curvature;
+using biyos::Env;
+using biyos::Error;
+using biyos::ErrorKind;
+using biyos::Index;
+using biyos::Offset;
+using biyos::QuadraticTerm;
+using biyos::Real;
+using biyos::Timing;
+using biyos::TimingTree;
+using biyos::linalg::Hints;
+using biyos::linalg::LinearSolver;
+using biyos::linalg::Part;
+using biyos::linalg::Pattern;
+using biyos::linalg::Report;
+using biyos::linalg::Tile;
+
+using Capabilities = LinearSolver::Capabilities;
+using Terms = std::vector<QuadraticTerm>;
+
+constexpr std::array kSizes{3000, 10000};
+constexpr std::array kSlopes{0.1, 1.3, 7.1};
+constexpr int kDraws = 500;
+constexpr int kLargestGram = 31;
+constexpr int kFactorLimit = 9;
+constexpr int kBelow = 4;
+constexpr int kGap = 40;
+
+const Terms kBowl{{.row = 0, .column = 0, .coefficient = 1.0},
+                  {.row = 1, .column = 1, .coefficient = 1.0}};
+
+Capabilities inertia()
+{
+    Capabilities capabilities{};
+    capabilities.inertia = true;
+    capabilities.certified = true;
+    return capabilities;
+}
+
+struct Outcome
+{
+    Report::Claim claim = Report::Claim::Exact;
+    Index perturbed = 0;
+    Index delayed = 0;
+    Offset stored = 0;
+};
+
+class Positive : public LinearSolver
+{
+  public:
+    Positive(Capabilities offered, Outcome outcome) : offered_(offered), outcome_(outcome) {}
+
+    Capabilities capabilities() const noexcept override { return offered_; }
+
+    std::span<const Real> scale() const noexcept { return scale_; }
+
+    std::span<const Real> values() const noexcept { return values_; }
+
+  private:
+    void do_analyse(const Pattern &pattern, const Hints &hints, Report &report, Timing) override
+    {
+        if (offered_.quasidefinite && hints.signs.empty())
+        {
+            throw Error(ErrorKind::InvalidArgument, "positive", "needs the expected signs");
+        }
+        size_ = pattern.size();
+        scale_.assign(hints.scale.begin(), hints.scale.end());
+        report.statistics.stored = outcome_.stored;
+    }
+
+    void do_factor(std::span<const Real> values,
+                   Report &report,
+                   Timing,
+                   const biyos::Deadline *) override
+    {
+        values_.assign(values.begin(), values.end());
+        report.inertia = {.positive = size_, .negative = 0, .zero = 0};
+        report.rank = size_;
+        report.perturbed = outcome_.perturbed;
+        report.delayed = outcome_.delayed;
+        report.claim = outcome_.claim;
+    }
+
+    void do_solve(Part, Tile<Real>, Timing) override {}
+
+    bool do_improve() override { return false; }
+
+    Capabilities offered_;
+    Outcome outcome_;
+    Index size_ = 0;
+    std::vector<Real> scale_;
+    std::vector<Real> values_;
+};
+
+Curvature curvature(const Terms &terms, Positive &solver)
+{
+    Env env;
+    TimingTree tree;
+    return biyos::relax::quadratic_curvature(terms, solver, {env.stream(), tree});
+}
+
+Curvature curvature(Capabilities offered, Outcome outcome = {})
+{
+    Positive solver(offered, outcome);
+    return curvature(kBowl, solver);
+}
+
+Real stepped_down(Real value, int steps)
+{
+    for (int k = 0; k < steps; ++k)
+    {
+        value = std::nextafter(value, 0.0);
+    }
+    return value;
+}
+
+Terms arrow(Index n, Real slope, Real corner)
+{
+    Terms terms;
+    for (Index j = 0; j < n; ++j)
+    {
+        terms.push_back({.row = j, .column = j, .coefficient = 0.5});
+        terms.push_back({.row = j, .column = n, .coefficient = slope});
+    }
+    terms.push_back({.row = n, .column = n, .coefficient = corner / 2.0});
+    return terms;
+}
+
+Terms times(Terms terms, Real factor)
+{
+    for (QuadraticTerm &term : terms)
+    {
+        term.coefficient *= factor;
+    }
+    return terms;
+}
+
+using Integers = std::vector<std::int64_t>;
+
+Integers gram_of(const Integers &factor, int rank, int size)
+{
+    Integers gram(static_cast<std::size_t>(size * size), 0);
+    for (int i = 0; i < size; ++i)
+    {
+        for (int j = 0; j < size; ++j)
+        {
+            for (int k = 0; k < rank; ++k)
+            {
+                const auto left = factor[static_cast<std::size_t>(k * size + i)];
+                const auto right = factor[static_cast<std::size_t>(k * size + j)];
+                gram[static_cast<std::size_t>(i * size + j)] += left * right;
+            }
+        }
+    }
+    return gram;
+}
+
+Terms terms_of(const Integers &gram, int size, Real shift)
+{
+    Terms terms;
+    for (int i = 0; i < size; ++i)
+    {
+        const auto diagonal = static_cast<Real>(gram[static_cast<std::size_t>(i * size + i)]);
+        terms.push_back({.row = i, .column = i, .coefficient = (diagonal + shift) / 2.0});
+        for (int j = i + 1; j < size; ++j)
+        {
+            const std::int64_t value = gram[static_cast<std::size_t>(i * size + j)];
+            if (value != 0)
+            {
+                terms.push_back({.row = i, .column = j, .coefficient = static_cast<Real>(value)});
+            }
+        }
+    }
+    return terms;
+}
+
+class ShiftTest : public testing::Test
+{
+  protected:
+    Curvature verdict(const Terms &terms)
+    {
+        const auto solver = env_->registry().select<LinearSolver>(biyos::Lookup(env_->options()));
+        return biyos::relax::quadratic_curvature(terms, *solver, timing_);
+    }
+
+    std::unique_ptr<Env> env_ = biyos::test::linalg_env();
+    TimingTree tree_;
+    Timing timing_{env_->stream(), tree_};
+    std::mt19937_64 random_{20261222};
+};
+
+TEST(QuadraticTest, Exact)
+{
+    EXPECT_EQ(curvature(inertia()), Curvature::Convex);
+}
+
+TEST(QuadraticTest, Perturbed)
+{
+    const Outcome perturbed{.claim = Report::Claim::Perturbed, .perturbed = 1};
+    EXPECT_EQ(curvature(inertia(), perturbed), Curvature::Unknown);
+}
+
+TEST(QuadraticTest, Delayed)
+{
+    EXPECT_EQ(curvature(inertia(), {.delayed = 1}), Curvature::Unknown);
+}
+
+TEST(QuadraticTest, Signs)
+{
+    Capabilities offered = inertia();
+    offered.quasidefinite = true;
+    EXPECT_EQ(curvature(offered), Curvature::Unknown);
+}
+
+TEST(QuadraticTest, Blind)
+{
+    Capabilities offered = inertia();
+    offered.inertia = false;
+    EXPECT_EQ(curvature(offered), Curvature::Unknown);
+}
+
+TEST(QuadraticTest, Uncertified)
+{
+    Capabilities offered = inertia();
+    offered.certified = false;
+    EXPECT_EQ(curvature(offered), Curvature::Unknown);
+}
+
+TEST(QuadraticTest, Unscaled)
+{
+    Positive solver(inertia(), {});
+    EXPECT_EQ(curvature(kBowl, solver), Curvature::Convex);
+    ASSERT_EQ(solver.scale().size(), kBowl.size());
+    for (const Real scale : solver.scale())
+    {
+        EXPECT_DOUBLE_EQ(scale, 1.0);
+    }
+}
+
+TEST(QuadraticTest, Diagonal)
+{
+    for (const Real coefficient : {0x1p-41, 0.3, 0.5, 0.75, 1.0, 1.5, 0x1p40})
+    {
+        Positive solver(inertia(), {});
+        const Terms bowl{{.row = 0, .column = 0, .coefficient = coefficient}};
+        EXPECT_EQ(curvature(bowl, solver), Curvature::Convex);
+        EXPECT_LT(solver.values().front(), 1.0) << coefficient;
+    }
+}
+
+TEST(QuadraticTest, Shift)
+{
+    const auto size = static_cast<Offset>(kBowl.size());
+    for (const Offset stored : {Offset{0}, Offset{1000}})
+    {
+        Positive solver(inertia(), {.stored = stored});
+        EXPECT_EQ(curvature(kBowl, solver), Curvature::Convex);
+        const Real least = std::ldexp(static_cast<Real>(stored + size), -53);
+        EXPECT_LE(solver.values().front(), 0.5 - least) << stored;
+    }
+}
+
+TEST_F(ShiftTest, Arrow)
+{
+    for (const Index n : kSizes)
+    {
+        for (const Real slope : kSlopes)
+        {
+            const Real reach = static_cast<Real>(n) * (slope * slope);
+            const Terms below = arrow(n, slope, stepped_down(reach, kBelow));
+            for (const Terms &terms : {below, times(below, 0x1p40)})
+            {
+                EXPECT_EQ(verdict(terms), Curvature::Unknown) << n << " " << slope;
+                EXPECT_EQ(verdict(times(terms, -1.0)), Curvature::Unknown) << n << " " << slope;
+            }
+        }
+    }
+}
+
+TEST_F(ShiftTest, Uneven)
+{
+    const Terms bowl{{.row = 0, .column = 0, .coefficient = 0x1p-70},
+                     {.row = 1, .column = 1, .coefficient = 1.0}};
+    EXPECT_EQ(verdict(bowl), Curvature::Convex);
+    EXPECT_EQ(verdict(times(bowl, -1.0)), Curvature::Concave);
+}
+
+TEST_F(ShiftTest, Repeated)
+{
+    const Terms saddle{{.row = 0, .column = 0, .coefficient = 1.0},
+                       {.row = 0, .column = 1, .coefficient = 5.0},
+                       {.row = 1, .column = 1, .coefficient = 1.0}};
+    EXPECT_EQ(verdict(saddle), Curvature::Unknown);
+    Terms repeated = saddle;
+    repeated.push_back({.row = 0, .column = 1, .coefficient = 1e20});
+    repeated.push_back({.row = 0, .column = 1, .coefficient = -1e20});
+    EXPECT_EQ(verdict(repeated), Curvature::Unknown);
+    Terms cancelled = repeated;
+    std::swap(cancelled[1], cancelled[3]);
+    EXPECT_EQ(verdict(cancelled), Curvature::Unknown);
+}
+
+TEST_F(ShiftTest, Swapped)
+{
+    const Terms bowl{{.row = 0, .column = 0, .coefficient = 1.0},
+                     {.row = 1, .column = 0, .coefficient = 0.5},
+                     {.row = 1, .column = 1, .coefficient = 1.0}};
+    EXPECT_EQ(verdict(bowl), Curvature::Unknown);
+}
+
+TEST_F(ShiftTest, Unsorted)
+{
+    const Terms bowl{{.row = 1, .column = 1, .coefficient = 1.0},
+                     {.row = 0, .column = 1, .coefficient = 0.5},
+                     {.row = 0, .column = 0, .coefficient = 1.0}};
+    EXPECT_EQ(verdict(bowl), Curvature::Convex);
+}
+
+TEST_F(ShiftTest, Definite)
+{
+    for (const Index n : kSizes)
+    {
+        const Terms bowl = arrow(n, 0.3, 2.0 * static_cast<Real>(n) * 0.09);
+        EXPECT_EQ(verdict(bowl), Curvature::Convex) << n;
+        EXPECT_EQ(verdict(times(bowl, -1.0)), Curvature::Concave) << n;
+    }
+}
+
+TEST_F(ShiftTest, Gram)
+{
+    std::uniform_int_distribution<int> sizes(2, kLargestGram);
+    std::uniform_int_distribution<std::int64_t> entries(-kFactorLimit, kFactorLimit);
+    for (int draw = 0; draw < kDraws; ++draw)
+    {
+        const int size = sizes(random_);
+        const int rank = size - 1;
+        Integers factor(static_cast<std::size_t>(rank * size));
+        for (std::int64_t &entry : factor)
+        {
+            entry = entries(random_);
+        }
+        const Integers gram = gram_of(factor, rank, size);
+        const Real gap = std::ldexp(1.0, -kGap);
+        const Terms indefinite = terms_of(gram, size, -gap);
+        EXPECT_NE(verdict(indefinite), Curvature::Convex) << draw;
+        EXPECT_NE(verdict(times(indefinite, -1.0)), Curvature::Concave) << draw;
+        EXPECT_NE(verdict(terms_of(gram, size, gap)), Curvature::Concave) << draw;
+    }
+}
+
+TEST_F(ShiftTest, Overflow)
+{
+    const Terms steep{{.row = 0, .column = 0, .coefficient = 1.7e308}};
+    EXPECT_EQ(verdict(steep), Curvature::Unknown);
+    EXPECT_EQ(verdict(times(steep, -1.0)), Curvature::Unknown);
+}
+
+TEST_F(ShiftTest, Indefinite)
+{
+    const Terms saddle{{.row = 0, .column = 0, .coefficient = 1.0},
+                       {.row = 1, .column = 1, .coefficient = -1.0}};
+    EXPECT_EQ(verdict(saddle), Curvature::Unknown);
+    const Terms hollow{{.row = 0, .column = 1, .coefficient = 1.0}};
+    EXPECT_EQ(verdict(hollow), Curvature::Unknown);
+    const Terms half{{.row = 0, .column = 0, .coefficient = 1.0},
+                     {.row = 0, .column = 1, .coefficient = 1.0}};
+    EXPECT_EQ(verdict(half), Curvature::Unknown);
+}
+
+}

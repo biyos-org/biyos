@@ -116,7 +116,7 @@ Blas::Blas(std::unique_ptr<Kernel> native) : native_(std::move(native))
 
 Kernel::Capabilities Blas::capabilities() const noexcept
 {
-    return {.invariant = false, .repeatable = true};
+    return {.invariant = false, .repeatable = true, .certified = native_->capabilities().certified};
 }
 
 void Blas::do_update(Tile<Real> target, Tile<const Real> l, Tile<const Real> w)

@@ -157,10 +157,12 @@ TEST_F(TiledTest, Capabilities)
     const Tiled native(native_, pool_, kPool);
     EXPECT_TRUE(native.capabilities().invariant);
     EXPECT_TRUE(native.capabilities().repeatable);
+    EXPECT_TRUE(native.capabilities().certified);
     Probe probe(false);
     const Tiled probed(probe, pool_, kPool);
     EXPECT_FALSE(probed.capabilities().invariant);
     EXPECT_FALSE(probed.capabilities().repeatable);
+    EXPECT_FALSE(probed.capabilities().certified);
 }
 
 TEST_F(TiledTest, Schur)

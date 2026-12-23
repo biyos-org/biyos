@@ -112,12 +112,15 @@ Multifrontal::Multifrontal(Bricks bricks,
 
 LinearSolver::Capabilities Multifrontal::capabilities() const noexcept
 {
+    const Pivoting::Capabilities pivoting = bricks_.pivoting->capabilities();
+    const Kernel::Capabilities kernel = bricks_.kernel->capabilities();
     return {.inertia = true,
+            .certified = pivoting.certified && kernel.certified,
             .threads = true,
             .reentrant = true,
             .repeatable = true,
-            .invariant = bricks_.kernel->capabilities().invariant,
-            .quasidefinite = bricks_.pivoting->capabilities().perturbs,
+            .invariant = kernel.invariant,
+            .quasidefinite = pivoting.perturbs,
             .inexact = false,
             .parallel_solve = false,
             .sparse_side = false,

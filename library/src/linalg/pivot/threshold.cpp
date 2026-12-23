@@ -235,7 +235,7 @@ void start(const Order &order, std::span<const Real> references, Real small)
 
 Pivoting::Capabilities Threshold::capabilities() const noexcept
 {
-    return {.delays = true, .perturbs = false};
+    return {.delays = true, .perturbs = false, .certified = true};
 }
 
 std::unique_ptr<Pivoting> Threshold::fresh() const

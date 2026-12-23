@@ -55,6 +55,7 @@ Lapack::Lapack(std::unique_ptr<Scaling> scaling, Real small)
 LinearSolver::Capabilities Lapack::capabilities() const noexcept
 {
     return {.inertia = true,
+            .certified = false,
             .threads = false,
             .reentrant = true,
             .repeatable = true,

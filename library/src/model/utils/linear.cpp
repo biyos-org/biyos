@@ -30,29 +30,32 @@ bool rows_only(const Model &model) noexcept
            model.n_special_ordered_sets() == 0;
 }
 
-void clear_covered(const Model &model, std::vector<bool> &affine)
+}
+
+std::vector<bool> covered_functions(const Model &model)
 {
+    std::vector<bool> covered(to_size(model.n_functions()), false);
     for (Index k = 0; k < model.n_callbacks(); ++k)
     {
         for (const Index function : model.callback(k).covered)
         {
-            affine[to_size(function)] = false;
+            covered[to_size(function)] = true;
         }
     }
-}
-
+    return covered;
 }
 
 std::vector<bool> affine_functions(const Model &model)
 {
     const Index functions = model.n_functions();
     const std::span<const Offset> roots = model.roots(0, functions);
+    const std::vector<bool> covered = covered_functions(model);
     std::vector<bool> affine(to_size(functions));
     for (Index i = 0; i < functions; ++i)
     {
-        affine[to_size(i)] = model.quadratic_terms(i, i + 1).empty() && unrooted(roots[to_size(i)]);
+        const bool form = model.quadratic_terms(i, i + 1).empty() && unrooted(roots[to_size(i)]);
+        affine[to_size(i)] = form && !covered[to_size(i)];
     }
-    clear_covered(model, affine);
     return affine;
 }
 

@@ -30,6 +30,7 @@ class Kernel : public Brick
     {
         bool invariant;
         bool repeatable;
+        bool certified = false;
     };
 
     virtual Capabilities capabilities() const noexcept = 0;

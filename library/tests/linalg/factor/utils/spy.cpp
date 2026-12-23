@@ -25,7 +25,7 @@ Spy::Spy(Interrupt &interrupt) noexcept : armed_(true), interrupt_(&interrupt) {
 
 Spy::Capabilities Spy::capabilities() const noexcept
 {
-    return native_.capabilities();
+    return {.invariant = true, .repeatable = true};
 }
 
 Index Spy::products() const

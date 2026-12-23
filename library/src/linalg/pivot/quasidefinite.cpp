@@ -38,7 +38,7 @@ bool lifted(Real d, Real sign, Real delta) noexcept
 
 Pivoting::Capabilities Quasidefinite::capabilities() const noexcept
 {
-    return {.delays = false, .perturbs = true};
+    return {.delays = false, .perturbs = true, .certified = false};
 }
 
 std::unique_ptr<Pivoting> Quasidefinite::fresh() const

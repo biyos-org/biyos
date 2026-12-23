@@ -134,6 +134,7 @@ TEST_F(ThresholdTest, Capabilities)
     const Pivoting::Capabilities capabilities = brick_.capabilities();
     EXPECT_TRUE(capabilities.delays);
     EXPECT_FALSE(capabilities.perturbs);
+    EXPECT_TRUE(capabilities.certified);
 }
 
 TEST_F(ThresholdTest, Inertia)

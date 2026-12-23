@@ -202,7 +202,7 @@ void settle(Report &report, Index size, bool inertia)
     check_report(report, size, inertia);
 }
 
-void LinearSolver::analyse(const Pattern &pattern, const Hints &hints, Timing timing)
+const Report &LinearSolver::analyse(const Pattern &pattern, const Hints &hints, Timing timing)
 {
     const Timer timer(timing.stream, timing.tree, "linalg", "analyse");
     check_hints(pattern.size(), hints);
@@ -215,6 +215,7 @@ void LinearSolver::analyse(const Pattern &pattern, const Hints &hints, Timing ti
     size_ = pattern.size();
     entries_ = pattern.entries();
     analysed_ = true;
+    return report_;
 }
 
 const Report &LinearSolver::factor(std::span<const Real> values,

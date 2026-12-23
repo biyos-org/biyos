@@ -51,6 +51,7 @@ class Pivoting : public Brick
     {
         bool delays;
         bool perturbs;
+        bool certified = false;
     };
 
     struct Settings

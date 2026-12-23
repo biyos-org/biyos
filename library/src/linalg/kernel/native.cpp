@@ -54,7 +54,7 @@ void divide_pair(const Inverse &inverse, Real &x, Real &y)
 
 Kernel::Capabilities Native::capabilities() const noexcept
 {
-    return {.invariant = true, .repeatable = true};
+    return {.invariant = true, .repeatable = true, .certified = true};
 }
 
 void Native::do_update(Tile<Real> target, Tile<const Real> l, Tile<const Real> w)

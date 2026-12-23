@@ -15,6 +15,7 @@ using biyos::affine_functions;
 using biyos::Complement;
 using biyos::ConeKind;
 using biyos::Constraint;
+using biyos::covered_functions;
 using biyos::Index;
 using biyos::linear;
 using biyos::LinearTerm;
@@ -66,6 +67,8 @@ TEST(AffineTest, Callback)
     Model model = program();
     model.add_callback(std::array<Index, 1>{1}, nullptr);
     EXPECT_EQ(affine_functions(model), (std::vector<bool>{true, false}));
+    EXPECT_EQ(covered_functions(model), (std::vector<bool>{false, true}));
+    EXPECT_EQ(covered_functions(program()), (std::vector<bool>{false, false}));
 }
 
 TEST(LinearTest, Program)
