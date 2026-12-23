@@ -53,6 +53,22 @@ TEST(LagrangianTest, Weighted)
     EXPECT_EQ(weighted(model, x, {.objective = 0.0, .rows = rows}), (Reals{-2.5, 0.0, 0.0, 1.5}));
 }
 
+TEST(LagrangianTest, Jacobian)
+{
+    Env env;
+    const Lookup lookup{env.options()};
+    const Model model = biyos::test::quadratic(ObjectiveSense::Minimize);
+    Evaluation evaluation(model, env.stream(), env.pool());
+    biyos::solver::nlp::Problem problem = biyos::test::adapted(model, evaluation, lookup);
+    Lagrangian lagrangian(problem);
+    const std::array x{1.0, 2.0, 1.0, 3.0};
+    const std::array rows{0.5, 2.0};
+    lagrangian.residual(x, rows);
+    Reals expected(lagrangian.jacobian().size());
+    problem.jacobian(x, expected);
+    EXPECT_EQ(Reals(lagrangian.jacobian().begin(), lagrangian.jacobian().end()), expected);
+}
+
 TEST(LagrangianTest, Silent)
 {
     const std::array x{biyos::test::kDistant};

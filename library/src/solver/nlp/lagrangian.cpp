@@ -43,6 +43,11 @@ std::span<const Real> Lagrangian::weighted(std::span<const Real> x, const Weight
     return subtract(weights);
 }
 
+std::span<const Real> Lagrangian::jacobian() const noexcept
+{
+    return jacobian_;
+}
+
 void Lagrangian::drop(std::span<const Real> rows) noexcept
 {
     const std::span<const Index> positions = problem_.jacobian_pattern().rows();
