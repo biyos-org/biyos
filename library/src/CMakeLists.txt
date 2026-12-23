@@ -5,6 +5,9 @@ else()
 endif()
 
 add_library(biyos_internal ${internal_kind}
+    branch/bricks.cpp
+    branch/fractional.cpp
+    branch/rule.cpp
     capi/bricks/builtin.cpp
     capi/bricks/flags.cpp
     capi/bricks/reader.cpp
