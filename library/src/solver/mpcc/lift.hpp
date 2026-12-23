@@ -35,6 +35,13 @@ struct Row
     Band own;
 };
 
+struct Link
+{
+    Index record = 0;
+    Index a = 0;
+    Index b = 0;
+};
+
 struct Prefix
 {
     Index variables = 0;
@@ -47,6 +54,7 @@ struct Lift
     std::vector<Column> columns;
     std::vector<Row> rows;
     std::vector<ipm::Pair> pairs;
+    std::vector<Link> links;
     std::vector<Real> start;
 };
 

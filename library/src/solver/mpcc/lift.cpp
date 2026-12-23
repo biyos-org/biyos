@@ -53,7 +53,7 @@ Range range_of(const Complement &record) noexcept
 class Builder
 {
   public:
-    Builder(Lift &lift, Band own) : lift_(lift), own_(own) {}
+    Builder(Lift &lift, Index record, Band own) : lift_(lift), record_(record), own_(own) {}
 
     Index row(Index function, Real value)
     {
@@ -70,8 +70,11 @@ class Builder
 
     void pair(Side p, Side q) { lift_.pairs.push_back({.p = p, .q = q}); }
 
+    void link(Index a, Index b) { lift_.links.push_back({.record = record_, .a = a, .b = b}); }
+
   private:
     Lift &lift_;
+    Index record_;
     Band own_;
 };
 
@@ -93,52 +96,62 @@ Real value_at(std::span<const Real> values, Index function)
     return std::isfinite(value) ? value : 0.0;
 }
 
-Index bounded_side(Builder &builder, const Complement &record, std::span<const Real> values)
+struct Lifted
+{
+    Index row = 0;
+    Index column = 0;
+};
+
+Lifted bounded_side(Builder &builder, const Complement &record, std::span<const Real> values)
 {
     const Index row = builder.row(record.function, 0.0);
-    return builder.column({.row = row, .coefficient = -1.0},
-                          record.lower,
-                          record.upper,
-                          value_at(values, record.function));
+    const Index column = builder.column({.row = row, .coefficient = -1.0},
+                                        record.lower,
+                                        record.upper,
+                                        value_at(values, record.function));
+    return {.row = row, .column = column};
 }
 
 void lift_lower(Builder &builder, const Complement &record, std::span<const Real> values)
 {
-    const Index y = bounded_side(builder, record, values);
+    const Lifted y = bounded_side(builder, record, values);
     const Index row = builder.row(record.multiplier, 0.0);
     const Index z = builder.column({.row = row, .coefficient = -1.0},
                                    0.0,
                                    kInfinity,
                                    value_at(values, record.multiplier));
-    builder.pair({.variable = y, .sign = 1.0, .bound = record.lower},
+    builder.pair({.variable = y.column, .sign = 1.0, .bound = record.lower},
                  {.variable = z, .sign = 1.0, .bound = 0.0});
+    builder.link(y.row, row);
 }
 
 void lift_upper(Builder &builder, const Complement &record, std::span<const Real> values)
 {
-    const Index y = bounded_side(builder, record, values);
+    const Lifted y = bounded_side(builder, record, values);
     const Index row = builder.row(record.multiplier, 0.0);
     const Index z = builder.column({.row = row, .coefficient = -1.0},
                                    -kInfinity,
                                    0.0,
                                    value_at(values, record.multiplier));
-    builder.pair({.variable = y, .sign = -1.0, .bound = record.upper},
+    builder.pair({.variable = y.column, .sign = -1.0, .bound = record.upper},
                  {.variable = z, .sign = -1.0, .bound = 0.0});
+    builder.link(y.row, row);
 }
 
 void lift_box(Builder &builder, const Complement &record, std::span<const Real> values)
 {
-    const Index y = bounded_side(builder, record, values);
+    const Lifted y = bounded_side(builder, record, values);
     const Index row = builder.row(record.multiplier, 0.0);
     const Real b = value_at(values, record.multiplier);
     const Index up =
         builder.column({.row = row, .coefficient = -1.0}, 0.0, kInfinity, (std::max)(b, 0.0));
     const Index down =
         builder.column({.row = row, .coefficient = 1.0}, 0.0, kInfinity, (std::max)(-b, 0.0));
-    builder.pair({.variable = y, .sign = 1.0, .bound = record.lower},
+    builder.pair({.variable = y.column, .sign = 1.0, .bound = record.lower},
                  {.variable = up, .sign = 1.0, .bound = 0.0});
-    builder.pair({.variable = y, .sign = -1.0, .bound = record.upper},
+    builder.pair({.variable = y.column, .sign = -1.0, .bound = record.upper},
                  {.variable = down, .sign = 1.0, .bound = 0.0});
+    builder.link(y.row, row);
 }
 
 void lift_record(Builder &builder, const Complement &record, std::span<const Real> values)
@@ -174,6 +187,7 @@ Lift lift(const Model &model,
                 .columns = {},
                 .rows = {},
                 .pairs = {},
+                .links = {},
                 .start = std::vector<Real>(start.begin(), start.end())};
     if (model.n_complements() == 0)
     {
@@ -184,7 +198,7 @@ Lift lift(const Model &model,
     evaluation.values(lookup, point, values, evaluation::Outputs::Unchecked);
     for (Index k = 0; k < model.n_complements(); ++k)
     {
-        Builder builder(lifted, band_of(model.tolerance_of(Family::Complement, k)));
+        Builder builder(lifted, k, band_of(model.tolerance_of(Family::Complement, k)));
         lift_record(builder, model.complement(k), values);
     }
     return lifted;

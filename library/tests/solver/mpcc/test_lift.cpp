@@ -36,6 +36,7 @@ using biyos::ipm::Side;
 using biyos::ipm::value_of;
 using biyos::solver::mpcc::Column;
 using biyos::solver::mpcc::Lift;
+using biyos::solver::mpcc::Link;
 using biyos::solver::mpcc::Row;
 using biyos::solver::mpcc::Unit;
 using biyos::solver::nlp::Problem;
@@ -120,6 +121,13 @@ void expect_row(const Row &row, Index function, Real value)
     EXPECT_EQ(row.upper, value);
     EXPECT_EQ(row.own.absolute, kAbsolute);
     EXPECT_EQ(row.own.relative, kRelative);
+}
+
+void expect_link(const Link &link, Index record, Index a, Index b)
+{
+    EXPECT_EQ(link.record, record);
+    EXPECT_EQ(link.a, a);
+    EXPECT_EQ(link.b, b);
 }
 
 void expect_side(const Side &side, Index variable, Real sign, Real bound)
@@ -307,6 +315,31 @@ TEST_F(LiftTest, Shared)
     const std::span<const Index> first = jacobian.rows().first(to_size(jacobian.starts()[1]));
     EXPECT_EQ(std::vector<Index>(first.begin(), first.end()), (std::vector<Index>{1, 2, 3}));
     expect_jacobian(problem, {0.7, -0.4, 1.2, 0.3, -0.5, 0.9});
+}
+
+TEST_F(LiftTest, Links)
+{
+    Model model = base();
+    EXPECT_TRUE(lift(model, kStart).links.empty());
+    const std::array records{
+        Complement{.function = kBounded,
+                   .lower = kLower,
+                   .upper = kInfinity,
+                   .multiplier = kMultiplier},
+        Complement{.function = kBounded, .lower = kUpper, .upper = kUpper, .multiplier = kRow},
+        Complement{.function = kRow, .lower = kLower, .upper = kUpper, .multiplier = kBounded},
+        Complement{.function = kRow,
+                   .lower = -kInfinity,
+                   .upper = kInfinity,
+                   .multiplier = kMultiplier},
+        Complement{.function = kRow, .lower = -kInfinity, .upper = kUpper, .multiplier = kRow},
+    };
+    model.add_complements(records);
+    const Lift lifted = lift(model, kStart);
+    ASSERT_EQ(lifted.links.size(), 3U);
+    expect_link(lifted.links[0], 0, 1, 2);
+    expect_link(lifted.links[1], 2, 4, 5);
+    expect_link(lifted.links[2], 4, 7, 8);
 }
 
 TEST_F(LiftTest, Derivatives)
