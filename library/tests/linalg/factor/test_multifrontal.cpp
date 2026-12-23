@@ -19,12 +19,14 @@
 #include "graphs.hpp"
 #include "harness.hpp"
 #include "linalg/factor/factor.hpp"
+#include "linalg/kernel/blas.hpp"
 #include "linalg/kernel/kernel.hpp"
 #include "linalg/kernel/native.hpp"
 #include "linalg/kernel/tiled.hpp"
 #include "linalg/numeric/split.hpp"
 #include "linalg/order/amd.hpp"
 #include "linalg/order/natural.hpp"
+#include "linalg/pivot/pivot.hpp"
 #include "linalg/pivot/quasidefinite.hpp"
 #include "linalg/pivot/threshold.hpp"
 #include "linalg/scale/none.hpp"
@@ -74,7 +76,10 @@ using biyos::TimingTree;
 using biyos::to_size;
 using biyos::Tolerances;
 using biyos::linalg::Amd;
+using biyos::linalg::Blas;
 using biyos::linalg::Block;
+using biyos::linalg::Elimination;
+using biyos::linalg::Front;
 using biyos::linalg::Hints;
 using biyos::linalg::Inertia;
 using biyos::linalg::Kernel;
@@ -92,6 +97,7 @@ using biyos::linalg::Quasidefinite;
 using biyos::linalg::Report;
 using biyos::linalg::Ruiz;
 using biyos::linalg::Scaling;
+using biyos::linalg::Signs;
 using biyos::linalg::Threads;
 using biyos::linalg::Threshold;
 using biyos::linalg::Unscaled;
@@ -158,9 +164,29 @@ constexpr Index kLong = 64;
 constexpr Real kRoomy = 4.0;
 constexpr std::string_view kRegrown = "factor storage regrown";
 
+class Silent final : public Pivoting
+{
+  public:
+    Capabilities capabilities() const noexcept override
+    {
+        return {.delays = true, .perturbs = false};
+    }
+
+    void prepare(Index) override {}
+
+    std::unique_ptr<Pivoting> fresh() const override { return std::make_unique<Silent>(); }
+
+  private:
+    Elimination do_eliminate(Kernel &, Front, Signs, const Pivoting::Settings &) override
+    {
+        return {};
+    }
+};
+
 struct Recipe
 {
     bool quasidefinite = false;
+    bool silent = false;
     bool ruiz = false;
     bool amd = true;
     Index nemin = 16;
@@ -194,6 +220,10 @@ std::unique_ptr<Pivoting> pivoting_of(const Recipe &recipe)
     if (recipe.quasidefinite)
     {
         return std::make_unique<Quasidefinite>();
+    }
+    if (recipe.silent)
+    {
+        return std::make_unique<Silent>();
     }
     return std::make_unique<Threshold>();
 }
@@ -627,6 +657,7 @@ TEST_F(MultifrontalTest, Capabilities)
 {
     const LinearSolver::Capabilities claimed = made({})->capabilities();
     EXPECT_TRUE(claimed.inertia);
+    EXPECT_TRUE(claimed.certified);
     EXPECT_TRUE(claimed.reentrant);
     EXPECT_TRUE(claimed.repeatable);
     EXPECT_TRUE(claimed.invariant);
@@ -646,6 +677,15 @@ TEST_F(MultifrontalTest, Capabilities)
     EXPECT_FALSE(claimed.low_rank);
     EXPECT_TRUE(claimed.partial);
     EXPECT_TRUE(made({.quasidefinite = true})->capabilities().quasidefinite);
+}
+
+TEST_F(MultifrontalTest, Uncertified)
+{
+    EXPECT_FALSE(made({.quasidefinite = true})->capabilities().certified);
+    EXPECT_FALSE(made({.silent = true})->capabilities().certified);
+    EXPECT_FALSE(made({}, std::make_unique<Spy>(false))->capabilities().certified);
+    auto blas = std::make_unique<Blas>(std::make_unique<Spy>(false));
+    EXPECT_FALSE(made({}, std::move(blas))->capabilities().certified);
 }
 
 TEST_F(MultifrontalTest, Rebuilt)
@@ -879,7 +919,7 @@ TEST_F(MultifrontalTest, Statistics)
 {
     const auto solver = made({.amd = false, .nemin = 1});
     const Matrix a = arrow(4);
-    solver->analyse(a.pattern(), {}, timing_);
+    EXPECT_EQ(solver->analyse(a.pattern(), {}, timing_).statistics.entries, Offset{10});
     const auto statistics = solver->factor(a.values(), timing_).statistics;
     EXPECT_EQ(statistics.entries, Offset{10});
     EXPECT_EQ(statistics.front, 4);

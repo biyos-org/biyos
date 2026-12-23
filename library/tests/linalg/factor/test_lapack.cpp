@@ -103,6 +103,7 @@ TEST_F(LapackSolverTest, Capabilities)
 {
     const LinearSolver::Capabilities claimed = made()->capabilities();
     EXPECT_TRUE(claimed.inertia);
+    EXPECT_FALSE(claimed.certified);
     EXPECT_TRUE(claimed.reentrant);
     EXPECT_TRUE(claimed.repeatable);
     EXPECT_FALSE(claimed.threads);

@@ -70,6 +70,7 @@ class LinearSolver : public Brick
     struct Capabilities
     {
         bool inertia;
+        bool certified = false;
         bool threads;
         bool reentrant;
         bool repeatable;

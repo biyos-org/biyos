@@ -71,6 +71,7 @@ TEST_F(QuasidefiniteTest, Capabilities)
     const Pivoting::Capabilities capabilities = brick_.capabilities();
     EXPECT_FALSE(capabilities.delays);
     EXPECT_TRUE(capabilities.perturbs);
+    EXPECT_FALSE(capabilities.certified);
 }
 
 TEST_F(QuasidefiniteTest, Counts)

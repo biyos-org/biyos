@@ -167,11 +167,11 @@ std::unique_ptr<Kernel> make_blas()
 const Subject kSubjects[] = {
     {.name = "native",
      .make = make_native,
-     .capabilities = {.invariant = true, .repeatable = true},
+     .capabilities = {.invariant = true, .repeatable = true, .certified = true},
      .exact = true},
     {.name = "blas",
      .make = make_blas,
-     .capabilities = {.invariant = false, .repeatable = true},
+     .capabilities = {.invariant = false, .repeatable = true, .certified = true},
      .exact = false},
 };
 
@@ -298,6 +298,7 @@ TEST_P(KernelTest, Capabilities)
     const Kernel::Capabilities want = GetParam().capabilities;
     EXPECT_EQ(have.invariant, want.invariant);
     EXPECT_EQ(have.repeatable, want.repeatable);
+    EXPECT_EQ(have.certified, want.certified);
 }
 
 TEST_P(KernelTest, Update)
