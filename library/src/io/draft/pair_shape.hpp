@@ -1,0 +1,12 @@
+#pragma once
+
+#include "core/numbers.hpp"
+#include "expr/forms/terms.hpp"
+#include "io/draft/draft.hpp"
+
+namespace biyos
+{
+
+QuadraticTerm pair_term(const DraftEntry &pair) noexcept;
+
+}

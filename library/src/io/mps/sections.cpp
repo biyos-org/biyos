@@ -26,6 +26,8 @@ constexpr std::array kHeaders{
     Header{"RHS", Section::Rhs},
     Header{"RANGES", Section::Ranges},
     Header{"BOUNDS", Section::Bounds},
+    Header{"QUADOBJ", Section::Triangle},
+    Header{"QMATRIX", Section::Matrix},
     Header{"SOS", Section::Sets},
     Header{"INDICATORS", Section::Indicators},
     Header{"ENDATA", Section::End},

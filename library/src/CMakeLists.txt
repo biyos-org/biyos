@@ -126,6 +126,7 @@ add_library(biyos_internal ${internal_kind}
     io/draft/column_shape.cpp
     io/draft/draft.cpp
     io/draft/labels.cpp
+    io/draft/pair_shape.cpp
     io/draft/row_shape.cpp
     io/draft/sketch.cpp
     io/draft/structure.cpp
@@ -136,6 +137,7 @@ add_library(biyos_internal ${internal_kind}
     io/mps/readers/bounds.cpp
     io/mps/readers/columns.cpp
     io/mps/readers/indicators.cpp
+    io/mps/readers/pairs.cpp
     io/mps/readers/rows.cpp
     io/mps/readers/sets.cpp
     io/mps/readers/values.cpp

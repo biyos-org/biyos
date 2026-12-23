@@ -16,6 +16,8 @@ enum class Section
     Rhs,
     Ranges,
     Bounds,
+    Triangle,
+    Matrix,
     Sets,
     Indicators,
     End,

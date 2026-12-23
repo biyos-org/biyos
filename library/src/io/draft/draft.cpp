@@ -4,10 +4,13 @@
 #include "core/numbers.hpp"
 #include "core/numeric/limits.hpp"
 #include "expr/forms/terms.hpp"
+#include "io/draft/pair_shape.hpp"
 #include "model/model.hpp"
 
+#include <algorithm>
 #include <cmath>
 #include <cstddef>
+#include <iterator>
 #include <numeric>
 #include <optional>
 #include <span>
@@ -51,6 +54,18 @@ Real upper_of(const DraftColumn &column) noexcept
     return column.marked && !column.lower ? 1.0 : kInfinity;
 }
 
+std::optional<Index> objective_row(const Draft &draft) noexcept
+{
+    for (std::size_t k = 0; k < draft.rows.size(); ++k)
+    {
+        if (draft.rows[k].sense == RowSense::Free)
+        {
+            return to_index(k);
+        }
+    }
+    return std::nullopt;
+}
+
 Constraint constraint_of(Index function, const DraftRow &row) noexcept
 {
     const Real rhs = row.rhs.value_or(0.0);
@@ -83,18 +98,6 @@ Constraint constraint_of(Index function, const DraftRow &row) noexcept
 
 namespace
 {
-
-std::optional<Index> objective_row(const Draft &draft) noexcept
-{
-    for (std::size_t k = 0; k < draft.rows.size(); ++k)
-    {
-        if (draft.rows[k].sense == RowSense::Free)
-        {
-            return to_index(k);
-        }
-    }
-    return std::nullopt;
-}
 
 void add_variables(Model &model, const Draft &draft)
 {
@@ -181,6 +184,15 @@ void add_objective(Model &model, const Draft &draft, Index row)
     model.set_names(Family::Objective, std::span(&index, 1), std::span(&name, 1));
 }
 
+void add_pairs(Model &model, const Draft &draft, Index row)
+{
+    std::vector<QuadraticTerm> terms;
+    terms.reserve(draft.pairs.size());
+    std::ranges::transform(draft.pairs, std::back_inserter(terms), pair_term);
+    const std::vector<Offset> starts{0, to_offset(terms.size())};
+    model.add_quadratic_terms(std::span(&row, 1), starts, std::move(terms));
+}
+
 void add_indicators(Model &model, const Draft &draft)
 {
     std::vector<Indicator> indicators;
@@ -249,6 +261,7 @@ Model build(const Draft &draft)
     if (objective)
     {
         add_objective(model, draft, *objective);
+        add_pairs(model, draft, *objective);
     }
     add_indicators(model, draft);
     add_sets(model, draft);

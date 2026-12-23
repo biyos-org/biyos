@@ -68,6 +68,7 @@ struct Draft
     std::vector<DraftColumn> columns;
     Directory column_names;
     std::vector<DraftEntry> entries;
+    std::vector<DraftEntry> pairs;
     std::vector<DraftSet> sets;
     std::vector<DraftIndicator> indicators;
 };
@@ -76,6 +77,7 @@ bool negative_upper(const DraftColumn &column) noexcept;
 VariableKind kind_of(const DraftColumn &column) noexcept;
 Real lower_of(const DraftColumn &column) noexcept;
 Real upper_of(const DraftColumn &column) noexcept;
+std::optional<Index> objective_row(const Draft &draft) noexcept;
 Constraint constraint_of(Index function, const DraftRow &row) noexcept;
 Model build(const Draft &draft);
 [[noreturn]] void unwritable(const std::string &object, const std::string &part);
