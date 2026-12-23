@@ -57,7 +57,7 @@ Measure::Measure(const Model &model, Evaluation &evaluation, const Lookup &looku
 {
 }
 
-void Measure::take(std::span<const Real> x, std::span<const Real> rows)
+void Measure::place(std::span<const Real> x)
 {
     if (records_.empty())
     {
@@ -73,6 +73,10 @@ void Measure::take(std::span<const Real> x, std::span<const Real> rows)
         entries_[2 * k] = sides.a;
         entries_[2 * k + 1] = sides.b;
     }
+}
+
+void Measure::take(std::span<const Real> rows) noexcept
+{
     for (std::size_t i = 0; i < links_.size(); ++i)
     {
         const Link &link = links_[i];

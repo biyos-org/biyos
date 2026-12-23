@@ -26,7 +26,8 @@ class Measure
   public:
     Measure(const Model &model, Evaluation &evaluation, const Lookup &lookup, const Lift &lift);
 
-    void take(std::span<const Real> x, std::span<const Real> rows);
+    void place(std::span<const Real> x);
+    void take(std::span<const Real> rows) noexcept;
 
     Prefix prefix() const noexcept;
     std::span<const stopping::Entry> entries() const noexcept;

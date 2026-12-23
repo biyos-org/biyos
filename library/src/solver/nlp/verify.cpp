@@ -135,7 +135,7 @@ Real Recheck::stationarity(const Point &point)
 
 void Recheck::take(const Point &point)
 {
-    measure_.take(point.x, point.rows);
+    measure_.place(point.x);
     place(point.x, bounds_);
     place(values_, rows_);
 }
@@ -161,6 +161,7 @@ const stopping::Report &Recheck::verify(const Point &point, stopping::Policy &po
 {
     problem_.rows(point.x, values_);
     take(point);
+    measure_.take(point.rows);
     bound_multipliers(bounds_, rows_, point, multipliers_);
     add_inequalities(measure_.sides(), measure_.multipliers(), multipliers_);
     gaps_of(bounds_, rows_, point, gaps_);
