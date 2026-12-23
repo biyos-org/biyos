@@ -71,6 +71,8 @@ target_include_directories(test_core PRIVATE core/utils expr/utils utils)
 target_link_libraries(test_core PRIVATE biyos_internal)
 
 biyos_add_test(test_allocation
+    cones/test_allocation.cpp
+    cones/utils/points.cpp
     core/memory/test_allocation.cpp
     core/stopping/test_allocation.cpp
     core/utils/allocations.cpp
@@ -89,7 +91,7 @@ biyos_add_test(test_allocation
     solver/utils/adapted.cpp
     solver/utils/models.cpp
     tree/test_allocation.cpp)
-target_include_directories(test_allocation PRIVATE core/utils ipm/utils linalg/utils linalg/utils/systems presolve/utils solver/utils tree/utils utils)
+target_include_directories(test_allocation PRIVATE cones/utils core/utils ipm/utils linalg/utils linalg/utils/systems presolve/utils solver/utils tree/utils utils)
 target_link_libraries(test_allocation PRIVATE biyos_internal)
 
 add_library(local_name OBJECT EXCLUDE_FROM_ALL core/text/local_name.cpp)
@@ -155,7 +157,16 @@ target_include_directories(test_expr PRIVATE expr/utils utils)
 target_link_libraries(test_expr PRIVATE biyos_internal)
 
 biyos_add_test(test_cones
-    cones/test_kinds.cpp)
+    cones/test_cone.cpp
+    cones/test_kinds.cpp
+    cones/test_make.cpp
+    cones/test_margin.cpp
+    cones/test_scale.cpp
+    cones/test_step.cpp
+    cones/utils/harness.cpp
+    cones/utils/noise.cpp
+    cones/utils/points.cpp)
+target_include_directories(test_cones PRIVATE cones/utils)
 target_link_libraries(test_cones PRIVATE biyos_internal)
 
 biyos_add_test(test_model
