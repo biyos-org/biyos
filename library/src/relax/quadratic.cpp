@@ -25,7 +25,6 @@ namespace biyos::relax
 namespace
 {
 
-constexpr Real kRoundoff = kEpsilon / 2.0;
 constexpr Real kUnderflow = 19.0;
 
 struct Entry
