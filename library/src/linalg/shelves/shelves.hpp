@@ -43,7 +43,7 @@ struct Threads
 class Shelves
 {
   public:
-    explicit Shelves(const Threads &threads) noexcept;
+    explicit Shelves(const Threads &threads);
 
     void analyse(const symbolic::Tree &tree, const Pivoting &pivoting);
 

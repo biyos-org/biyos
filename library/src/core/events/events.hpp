@@ -12,7 +12,7 @@ namespace biyos
 class Events
 {
   public:
-    explicit Events(std::chrono::nanoseconds origin) noexcept : origin_(origin) {}
+    explicit Events(std::chrono::nanoseconds origin) : origin_(origin) {}
 
     int add_hook(EventKind kind, EventLevel level, Hook hook);
     void delete_hook(int id);

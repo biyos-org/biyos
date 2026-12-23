@@ -23,11 +23,14 @@ using biyos::Timer;
 using biyos::TimingTree;
 using biyos::test::allocations;
 using biyos::test::fail_after;
+using biyos::test::failures;
 using biyos::test::in_delivery;
 using biyos::test::stop_failing;
 
 namespace
 {
+
+constexpr std::size_t kAttempts = 5000;
 
 void ignore(const Event &) {}
 
@@ -71,6 +74,13 @@ TEST(AllocationTest, FirstError)
     stop_failing();
     EXPECT_EQ(env.last_error().kind, std::nullopt);
     EXPECT_STREQ(env.last_error().text, "");
+}
+
+TEST(AllocationTest, Environment)
+{
+    const std::size_t found = failures(kAttempts, [] { const Env env; });
+    EXPECT_GT(found, 0U);
+    EXPECT_LT(found, kAttempts);
 }
 
 TEST(AllocationTest, EmptyScope)

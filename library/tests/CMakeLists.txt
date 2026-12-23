@@ -92,6 +92,7 @@ biyos_add_test(test_allocation
     model/evaluation/test_allocation.cpp
     model/test_allocation.cpp
     presolve/utils/lines.cpp
+    relax/test_allocation.cpp
     solver/test_allocation.cpp
     solver/utils/adapted.cpp
     solver/utils/models.cpp

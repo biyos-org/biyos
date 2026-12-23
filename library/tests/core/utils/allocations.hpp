@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstddef>
+#include <new>
 
 namespace biyos::test
 {
@@ -19,5 +20,29 @@ struct PendingFailure
     PendingFailure &operator=(const PendingFailure &) = delete;
     ~PendingFailure() { stop_failing(); }
 };
+
+template <typename Action> bool exhausted(std::size_t successes, Action action)
+{
+    const PendingFailure failure(successes);
+    try
+    {
+        action();
+    }
+    catch (const std::bad_alloc &)
+    {
+        return true;
+    }
+    return false;
+}
+
+template <typename Action> std::size_t failures(std::size_t attempts, Action action)
+{
+    std::size_t successes = 0;
+    while (successes < attempts && exhausted(successes, action))
+    {
+        ++successes;
+    }
+    return successes;
+}
 
 }

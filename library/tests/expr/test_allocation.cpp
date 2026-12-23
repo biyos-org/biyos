@@ -31,7 +31,6 @@
 #include <algorithm>
 #include <array>
 #include <cstddef>
-#include <new>
 #include <span>
 #include <vector>
 
@@ -72,8 +71,8 @@ using biyos::test::allocations;
 using biyos::test::arrow;
 using biyos::test::clique;
 using biyos::test::default_tolerances;
+using biyos::test::exhausted;
 using biyos::test::kWide;
-using biyos::test::PendingFailure;
 using biyos::test::refusal;
 using biyos::test::tail_squares;
 using biyos::test::variables;
@@ -146,20 +145,6 @@ void merge_product(Builder &build)
     build.product(2.0, 2);
 }
 
-bool runs_out(void (*action)(Builder &), Builder &build, std::size_t successes)
-{
-    const PendingFailure failure(successes);
-    try
-    {
-        action(build);
-    }
-    catch (const std::bad_alloc &)
-    {
-        return true;
-    }
-    return false;
-}
-
 Offset finished(Graph &graph, void (*prepare)(Builder &), void (*action)(Builder &))
 {
     Builder build(graph);
@@ -177,7 +162,7 @@ void expect_kept(void (*prepare)(Builder &), void (*action)(Builder &))
         Graph graph;
         Builder build(graph);
         prepare(build);
-        if (!runs_out(action, build, successes))
+        if (!exhausted(successes, [&] { action(build); }))
         {
             EXPECT_GT(successes, 0U);
             expect_same(graph, build.finish(), wanted, reference);
