@@ -6,9 +6,11 @@
 #include "core/text/text.hpp"
 #include "expr/analysis/intervals/elementary.hpp"
 #include "expr/analysis/intervals/interval.hpp"
+#include "expr/analysis/intervals/logic.hpp"
 #include "expr/analysis/intervals/periodic.hpp"
 #include "expr/analysis/narrowing/arithmetic.hpp"
 #include "expr/analysis/narrowing/elementary.hpp"
+#include "expr/analysis/narrowing/logic.hpp"
 #include "expr/analysis/narrowing/periodic.hpp"
 #include "expr/analysis/narrowing/powers.hpp"
 #include "expr/graph/graph.hpp"
@@ -67,6 +69,11 @@ void check_sizes(const Graph &graph,
     }
 }
 
+void compared(const Pass &pass, Comparison compare) noexcept
+{
+    narrowing::comparison(pass.image, pass.tolerances, compare, pass.operands);
+}
+
 void narrow_operands(const Pass &pass) noexcept
 {
     const Interval image = pass.image;
@@ -78,16 +85,6 @@ void narrow_operands(const Pass &pass) noexcept
     case Operator::Constant:
     case Operator::Variable:
     case Operator::PiecewiseLinear:
-    case Operator::LessEqual:
-    case Operator::GreaterEqual:
-    case Operator::Equal:
-    case Operator::Less:
-    case Operator::Greater:
-    case Operator::NotEqual:
-    case Operator::And:
-    case Operator::Or:
-    case Operator::Not:
-    case Operator::If:
         break;
     case Operator::Sum:
         narrowing::sum(image, constant, pass.graph.coefficients(pass.node), terms);
@@ -172,6 +169,36 @@ void narrow_operands(const Pass &pass) noexcept
         break;
     case Operator::Atan2:
         narrowing::angle(image, pass.operands);
+        break;
+    case Operator::LessEqual:
+        compared(pass, less_equal);
+        break;
+    case Operator::GreaterEqual:
+        compared(pass, greater_equal);
+        break;
+    case Operator::Equal:
+        compared(pass, equal);
+        break;
+    case Operator::Less:
+        compared(pass, less);
+        break;
+    case Operator::Greater:
+        compared(pass, greater);
+        break;
+    case Operator::NotEqual:
+        compared(pass, not_equal);
+        break;
+    case Operator::And:
+        narrowing::minimum(narrowing::decision(image), pass.operands);
+        break;
+    case Operator::Or:
+        narrowing::maximum(narrowing::decision(image), pass.operands);
+        break;
+    case Operator::Not:
+        child = meet(child, complement(narrowing::decision(image)));
+        break;
+    case Operator::If:
+        narrowing::branches(image, pass.operands);
         break;
     }
 }
