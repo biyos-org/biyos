@@ -1,0 +1,213 @@
+#include "core/env/env.hpp"
+#include "core/env/status.hpp"
+#include "core/events/event.hpp"
+#include "core/events/stream.hpp"
+#include "core/numbers.hpp"
+#include "core/numeric/limits.hpp"
+#include "core/numeric/tolerances.hpp"
+#include "core/options/lookup.hpp"
+#include "core/options/options.hpp"
+#include "core/stopping/stopping.hpp"
+#include "core/text/text.hpp"
+#include "core/timing/deadline.hpp"
+#include "core/timing/timer.hpp"
+#include "ipm/engine.hpp"
+#include "ipm/form/form.hpp"
+#include "ipm/form/iterate.hpp"
+#include "ipm/form/pair.hpp"
+#include "ipm/pairs/pairs.hpp"
+#include "ipm/pairs/penalty.hpp"
+#include "quadratic.hpp"
+#include "solver/bricks.hpp"
+
+#include <gtest/gtest.h>
+
+#include <algorithm>
+#include <memory>
+#include <string>
+#include <vector>
+
+namespace
+{
+
+using biyos::Claim;
+using biyos::Deadline;
+using biyos::Env;
+using biyos::Event;
+using biyos::EventKind;
+using biyos::EventLevel;
+using biyos::Index;
+using biyos::kInfinity;
+using biyos::Lookup;
+using biyos::Option;
+using biyos::Options;
+using biyos::Real;
+using biyos::Stopping;
+using biyos::TerminationStatus;
+using biyos::text_of;
+using biyos::Timing;
+using biyos::TimingTree;
+using biyos::Tolerances;
+using biyos::ipm::Dynamic;
+using biyos::ipm::Exit;
+using biyos::ipm::Form;
+using biyos::ipm::Iterate;
+using biyos::ipm::Outcome;
+using biyos::ipm::Pair;
+using biyos::ipm::Pairing;
+using biyos::test::Bound;
+using biyos::test::Function;
+using biyos::test::Quadratic;
+
+constexpr Real kClosed = 1e-6;
+constexpr Real kNear = 1e-6;
+constexpr Real kSteep = 1e7;
+constexpr Index kLimit = 60;
+constexpr Pair kPair{.p = {.variable = 0}, .q = {.variable = 1}};
+
+const std::vector<Real> kStart{1.0, 1.0};
+const std::vector<const char *> kBarriers{"monotone", "probing", "quality", "centrality"};
+
+Real gap_at(const Iterate &iterate)
+{
+    return (std::min)(iterate.x[0], iterate.x[1]);
+}
+
+class Closed final : public Exit
+{
+  public:
+    bool accepts(const Iterate &iterate) override { return gap_at(iterate) <= kClosed; }
+};
+
+Function pulled(Real weight)
+{
+    return {.linear = {-20.0 * weight, -20.0 * weight},
+            .quadratic = {10.0 * weight, 0.0, 0.0, 20.0 * weight}};
+}
+
+class EquilibriumTest : public testing::Test
+{
+  protected:
+    void SetUp() override
+    {
+        biyos::solver::add_bricks(env.registry(), env.pool());
+        const auto keep = [this](const Event &event) { note(event); };
+        env.events().add_hook(EventKind::Message, EventLevel::Debug, keep);
+    }
+
+    void note(const Event &event)
+    {
+        if (event.text == "pair penalty raised")
+        {
+            penalties.push_back(event.fields.at(0).value);
+        }
+    }
+
+    Outcome solve(const Function &objective, const std::vector<Real> &start = kStart)
+    {
+        penalties.clear();
+        const std::vector<Bound> variables(start.size(), {.lower = 0.0, .upper = kInfinity});
+        Quadratic inner{objective, variables, {}};
+        const std::unique_ptr<Pairing> brick = env.registry().select<Pairing>(lookup);
+        const std::vector<Pair> pairs{kPair};
+        Form form =
+            Form::build(brick->prepare(inner, pairs, Tolerances(lookup), timing), lookup, timing);
+        const Deadline deadline(lookup, env.clock(), env.interrupt());
+        Closed referee;
+        return biyos::ipm::solve(form,
+                                 start,
+                                 env.registry(),
+                                 lookup,
+                                 Stopping::Kkt,
+                                 deadline,
+                                 timing,
+                                 &referee);
+    }
+
+    Env env;
+    Options options{env};
+    Lookup lookup{options};
+    TimingTree tree;
+    Timing timing{env.stream(), tree};
+    std::vector<std::string> penalties;
+};
+
+}
+
+TEST_F(EquilibriumTest, Strong)
+{
+    for (const char *barrier : kBarriers)
+    {
+        SCOPED_TRACE(barrier);
+        options.set_string(Option::IpmBarrier, barrier);
+        const Outcome outcome = solve(pulled(1.0));
+        EXPECT_EQ(outcome.report.status, TerminationStatus::LocallySolved);
+        EXPECT_EQ(outcome.report.claim, Claim::Local);
+        EXPECT_NEAR(outcome.iterate.x[0], 2.0, kNear);
+        EXPECT_NEAR(outcome.iterate.x[1], 0.0, kNear);
+        EXPECT_FALSE(penalties.empty());
+    }
+}
+
+TEST_F(EquilibriumTest, Multipliers)
+{
+    const Outcome outcome = solve(pulled(1.0));
+    ASSERT_FALSE(penalties.empty());
+    const Real penalty = std::stod(penalties.back());
+    EXPECT_NEAR(outcome.iterate.w[0], 0.0, 1e-4);
+    EXPECT_NEAR(outcome.iterate.w[1], -20.0 + 2.0 * penalty, 1e-4);
+}
+
+TEST_F(EquilibriumTest, Biactive)
+{
+    for (const char *barrier : kBarriers)
+    {
+        SCOPED_TRACE(barrier);
+        options.set_string(Option::IpmBarrier, barrier);
+        const Outcome outcome = solve({.linear = {0.0, 0.0}, .quadratic = {2.0, 0.0, 0.0, 2.0}});
+        EXPECT_EQ(outcome.report.claim, Claim::Local);
+        EXPECT_LE(gap_at(outcome.iterate), kClosed);
+    }
+}
+
+TEST_F(EquilibriumTest, Needless)
+{
+    for (const char *barrier : kBarriers)
+    {
+        SCOPED_TRACE(barrier);
+        options.set_string(Option::IpmBarrier, barrier);
+        const Function pushed{.linear = {1.0, 3.0}, .quadratic = {1.0, 0.0, 0.0, 2.0}};
+        const Outcome outcome = solve(pushed, {10.0, 10.0});
+        EXPECT_EQ(outcome.report.claim, Claim::Local);
+        EXPECT_NEAR(outcome.iterate.x[0], 0.0, kNear);
+        EXPECT_NEAR(outcome.iterate.x[1], 0.0, kNear);
+        EXPECT_TRUE(penalties.empty());
+    }
+}
+
+TEST_F(EquilibriumTest, Beside)
+{
+    const Function costly{.linear = {-0.2, -0.2, 1e3},
+                          .quadratic = {0.1, 0.0, 0.0, 0.0, 0.1, 0.0, 0.0, 0.0, 0.0}};
+    for (const char *barrier : kBarriers)
+    {
+        SCOPED_TRACE(barrier);
+        options.set_string(Option::IpmBarrier, barrier);
+        const Outcome outcome = solve(costly, {3.0, 0.3, 1.0});
+        EXPECT_EQ(outcome.report.claim, Claim::Local);
+        EXPECT_NEAR(outcome.iterate.x[0] + outcome.iterate.x[1], 2.0, kNear);
+        EXPECT_LE(gap_at(outcome.iterate), kClosed);
+        EXPECT_TRUE(penalties.empty());
+    }
+}
+
+TEST_F(EquilibriumTest, Capped)
+{
+    options.set_int(Option::IterationLimit, kLimit);
+    const Outcome outcome = solve(pulled(kSteep));
+    EXPECT_EQ(outcome.report.status, TerminationStatus::IterationLimit);
+    EXPECT_EQ(outcome.report.claim, Claim::None);
+    EXPECT_EQ(outcome.iterations, kLimit);
+    EXPECT_GT(gap_at(outcome.iterate), kClosed);
+    EXPECT_EQ(penalties.back(), text_of(Dynamic::kCap));
+}
