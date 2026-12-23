@@ -6,17 +6,12 @@
 #include "core/timing/timer.hpp"
 #include "expr/analysis/curvature/shape.hpp"
 #include "model/model.hpp"
+#include "relax/prover.hpp"
 
 #include <vector>
 
 namespace biyos::relax
 {
-
-struct Sides
-{
-    bool lower;
-    bool upper;
-};
 
 class Convexity
 {

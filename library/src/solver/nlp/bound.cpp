@@ -14,7 +14,7 @@
 #include "ipm/form/problem.hpp"
 #include "linalg/vector/norm.hpp"
 #include "model/model.hpp"
-#include "relax/convexity.hpp"
+#include "relax/prover.hpp"
 #include "solver/nlp/lagrangian.hpp"
 #include "solver/nlp/magnitude.hpp"
 #include "solver/nlp/point.hpp"
