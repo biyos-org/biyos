@@ -390,6 +390,7 @@ add_library(biyos_internal ${internal_kind}
     relax/expressions.cpp
     relax/quadratic.cpp
     solver/bricks.cpp
+    solver/mpcc/claim.cpp
     solver/mpcc/lift.cpp
     solver/mpcc/measure.cpp
     solver/nlp/audit.cpp
