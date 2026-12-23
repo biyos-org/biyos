@@ -44,6 +44,9 @@ class Measure
 
   private:
     void weigh(const Jacobian &jacobian) noexcept;
+    Real dual_of(const Holder &holder, std::span<const Real> rows) const noexcept;
+    Real weight_of(const Holder &holder) const noexcept;
+    Real row_weight(Index row) const noexcept;
     stopping::Duals weighed(const Link &link, stopping::Duals duals) const noexcept;
 
     Evaluation &evaluation_;

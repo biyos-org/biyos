@@ -34,6 +34,7 @@ using biyos::Real;
 using biyos::to_size;
 using biyos::ipm::Side;
 using biyos::ipm::value_of;
+using biyos::solver::mpcc::Carrier;
 using biyos::solver::mpcc::Column;
 using biyos::solver::mpcc::Lift;
 using biyos::solver::mpcc::Link;
@@ -126,7 +127,8 @@ void expect_row(const Row &row, Index function, Real value)
 void expect_link(const Link &link, Index record, Index a, Index b)
 {
     EXPECT_EQ(link.record, record);
-    EXPECT_EQ(link.a, a);
+    EXPECT_EQ(link.a.carrier, Carrier::Row);
+    EXPECT_EQ(link.a.index, a);
     EXPECT_EQ(link.b, b);
 }
 

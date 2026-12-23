@@ -106,7 +106,7 @@ void Measure::take(std::span<const Real> rows, const Jacobian &jacobian) noexcep
     {
         const Link &link = links_[i];
         const std::size_t record = to_size(link.record);
-        const stopping::Duals duals{.a = rows[to_size(link.a)], .b = rows[to_size(link.b)]};
+        const stopping::Duals duals{.a = dual_of(link.a, rows), .b = rows[to_size(link.b)]};
         sides_[2 * i] = entries_[2 * record];
         sides_[2 * i + 1] = entries_[2 * record + 1];
         multipliers_[2 * i] = duals.a;
@@ -134,10 +134,34 @@ void Measure::weigh(const Jacobian &jacobian) noexcept
     }
 }
 
+Real Measure::dual_of(const Holder &holder, std::span<const Real> rows) const noexcept
+{
+    switch (holder.carrier)
+    {
+    case Carrier::Row:
+        return rows[to_size(holder.index)];
+    }
+    return 0.0;
+}
+
+Real Measure::weight_of(const Holder &holder) const noexcept
+{
+    switch (holder.carrier)
+    {
+    case Carrier::Row:
+        return row_weight(holder.index);
+    }
+    return 0.0;
+}
+
+Real Measure::row_weight(Index row) const noexcept
+{
+    return weights_[to_size(row - prefix_.rows)];
+}
+
 stopping::Duals Measure::weighed(const Link &link, stopping::Duals duals) const noexcept
 {
-    return {.a = duals.a * weights_[to_size(link.a - prefix_.rows)],
-            .b = duals.b * weights_[to_size(link.b - prefix_.rows)]};
+    return {.a = duals.a * weight_of(link.a), .b = duals.b * row_weight(link.b)};
 }
 
 Prefix Measure::prefix() const noexcept

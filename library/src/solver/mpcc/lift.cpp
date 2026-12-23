@@ -70,7 +70,7 @@ class Builder
 
     void pair(Side p, Side q) { lift_.pairs.push_back({.p = p, .q = q}); }
 
-    void link(Index a, Index b) { lift_.links.push_back({.record = record_, .a = a, .b = b}); }
+    void link(Holder a, Index b) { lift_.links.push_back({.record = record_, .a = a, .b = b}); }
 
   private:
     Lift &lift_;
@@ -98,7 +98,7 @@ Real value_at(std::span<const Real> values, Index function)
 
 struct Lifted
 {
-    Index row = 0;
+    Holder holder;
     Index column = 0;
 };
 
@@ -109,7 +109,7 @@ Lifted bounded_side(Builder &builder, const Complement &record, std::span<const 
                                         record.lower,
                                         record.upper,
                                         value_at(values, record.function));
-    return {.row = row, .column = column};
+    return {.holder = {.carrier = Carrier::Row, .index = row}, .column = column};
 }
 
 void lift_lower(Builder &builder, const Complement &record, std::span<const Real> values)
@@ -122,7 +122,7 @@ void lift_lower(Builder &builder, const Complement &record, std::span<const Real
                                    value_at(values, record.multiplier));
     builder.pair({.variable = y.column, .sign = 1.0, .bound = record.lower},
                  {.variable = z, .sign = 1.0, .bound = 0.0});
-    builder.link(y.row, row);
+    builder.link(y.holder, row);
 }
 
 void lift_upper(Builder &builder, const Complement &record, std::span<const Real> values)
@@ -135,7 +135,7 @@ void lift_upper(Builder &builder, const Complement &record, std::span<const Real
                                    value_at(values, record.multiplier));
     builder.pair({.variable = y.column, .sign = -1.0, .bound = record.upper},
                  {.variable = z, .sign = -1.0, .bound = 0.0});
-    builder.link(y.row, row);
+    builder.link(y.holder, row);
 }
 
 void lift_box(Builder &builder, const Complement &record, std::span<const Real> values)
@@ -151,7 +151,7 @@ void lift_box(Builder &builder, const Complement &record, std::span<const Real> 
                  {.variable = up, .sign = 1.0, .bound = 0.0});
     builder.pair({.variable = y.column, .sign = -1.0, .bound = record.upper},
                  {.variable = down, .sign = 1.0, .bound = 0.0});
-    builder.link(y.row, row);
+    builder.link(y.holder, row);
 }
 
 void lift_record(Builder &builder, const Complement &record, std::span<const Real> values)
