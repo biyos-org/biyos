@@ -1,5 +1,6 @@
 #include "solver/bricks.hpp"
 
+#include "branch/bricks.hpp"
 #include "core/bricks/registry.hpp"
 #include "core/env/pool.hpp"
 #include "core/options/lookup.hpp"
@@ -98,6 +99,7 @@ void add_bricks(Registry &registry, Pool &pool)
     ipm::add_bricks(registry);
     presolve::add_bricks(registry);
     tree::add_bricks(registry);
+    branch::add_bricks(registry);
     add_stopping(registry);
 }
 

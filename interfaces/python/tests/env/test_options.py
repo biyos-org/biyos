@@ -75,6 +75,7 @@ DEFAULTS = {
     "optgap_abs": 1e-6,
     "optgap_rel": 1e-4,
     "maxnodes": 2147483647,
+    "branchrule": "fractional",
 }
 
 VALUES = {
@@ -138,6 +139,7 @@ VALUES = {
     "optgap_abs": 1e-3,
     "optgap_rel": 1e-2,
     "maxnodes": 100,
+    "branchrule": "fractional",
 }
 
 ENVIRONMENT = {"threads"}

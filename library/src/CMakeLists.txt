@@ -5,6 +5,9 @@ else()
 endif()
 
 add_library(biyos_internal ${internal_kind}
+    branch/bricks.cpp
+    branch/fractional.cpp
+    branch/rule.cpp
     capi/bricks/builtin.cpp
     capi/bricks/flags.cpp
     capi/bricks/reader.cpp
@@ -338,6 +341,7 @@ add_library(biyos_internal ${internal_kind}
     model/expressions/patterns.cpp
     model/expressions/postfix.cpp
     model/expressions/users.cpp
+    model/kinds.cpp
     model/model.cpp
     model/parts/attributes/names.cpp
     model/parts/attributes/naming.cpp

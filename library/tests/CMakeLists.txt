@@ -216,6 +216,7 @@ biyos_add_test(test_model
     model/session/test_timer.cpp
     model/session/test_warnings.cpp
     model/test_gather.cpp
+    model/test_kinds.cpp
     model/test_linear.cpp)
 target_include_directories(test_model PRIVATE core/utils model/utils utils)
 target_link_libraries(test_model PRIVATE biyos_internal)
@@ -411,6 +412,11 @@ biyos_add_test(test_tree
     tree/test_store.cpp)
 target_include_directories(test_tree PRIVATE core/utils tree/utils)
 target_link_libraries(test_tree PRIVATE biyos_internal)
+
+biyos_add_test(test_branch
+    branch/test_fractional.cpp)
+target_include_directories(test_branch PRIVATE core/utils)
+target_link_libraries(test_branch PRIVATE biyos_internal)
 
 biyos_add_test(test_capi
     capi/bricks/test_bricks.cpp

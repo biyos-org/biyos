@@ -84,6 +84,7 @@ enum class Option
     TreeGapAbs = BIYOS_OPT_OPTGAPABS,
     TreeGapRel = BIYOS_OPT_OPTGAPREL,
     NodeLimit = BIYOS_OPT_MAXNODES,
+    BranchRule = BIYOS_OPT_BRANCHRULE,
 };
 
 enum class OptionKind
