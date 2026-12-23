@@ -24,7 +24,7 @@ namespace
 
 using ipm::Side;
 
-enum class Case
+enum class Range
 {
     Lower,
     Upper,
@@ -33,21 +33,21 @@ enum class Case
     Free,
 };
 
-Case case_of(const Complement &record) noexcept
+Range range_of(const Complement &record) noexcept
 {
     if (pinned(record.lower, record.upper))
     {
-        return Case::Pinned;
+        return Range::Pinned;
     }
     if (bounded(record.lower) && bounded(record.upper))
     {
-        return Case::Box;
+        return Range::Box;
     }
     if (bounded(record.lower))
     {
-        return Case::Lower;
+        return Range::Lower;
     }
-    return bounded(record.upper) ? Case::Upper : Case::Free;
+    return bounded(record.upper) ? Range::Upper : Range::Free;
 }
 
 class Builder
@@ -143,21 +143,21 @@ void lift_box(Builder &builder, const Complement &record, std::span<const Real> 
 
 void lift_record(Builder &builder, const Complement &record, std::span<const Real> values)
 {
-    switch (case_of(record))
+    switch (range_of(record))
     {
-    case Case::Lower:
+    case Range::Lower:
         lift_lower(builder, record, values);
         return;
-    case Case::Upper:
+    case Range::Upper:
         lift_upper(builder, record, values);
         return;
-    case Case::Box:
+    case Range::Box:
         lift_box(builder, record, values);
         return;
-    case Case::Pinned:
+    case Range::Pinned:
         builder.row(record.function, record.lower);
         return;
-    case Case::Free:
+    case Range::Free:
         builder.row(record.multiplier, 0.0);
         return;
     }
