@@ -59,6 +59,12 @@ presolve::Box box_of(const ipm::Form &form) noexcept
     return {.lower = box.lower, .upper = box.upper};
 }
 
+Real complementarity_threshold(const stopping::Report &report)
+{
+    const stopping::Check &check = check_of(report, stopping::kComplementarity);
+    return check.verdict == stopping::Verdict::Skipped ? kInfinity : check.threshold;
+}
+
 bool feasible(const stopping::Report &report)
 {
     return check_of(report, stopping::kFeasibility).verdict == stopping::Verdict::Passed;
@@ -92,12 +98,13 @@ Referee::Referee(const ipm::Form &form,
 ipm::Ruling Referee::judge(const ipm::Iterate &iterate)
 {
     const stopping::Report &report = verify(recover(iterate), policies_.accept);
-    if (report.claim != Claim::None)
+    const ipm::Ruling ruling{.accepted = report.claim != Claim::None,
+                             .threshold = complementarity_threshold(report)};
+    if (!ruling.accepted)
     {
-        return {.accepted = true};
+        note_refusal(timing_.stream, report);
     }
-    note_refusal(timing_.stream, report);
-    return {.accepted = false};
+    return ruling;
 }
 
 const Point &Referee::recover(const ipm::Iterate &iterate)

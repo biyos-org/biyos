@@ -85,6 +85,7 @@ using Reals = std::vector<Real>;
 constexpr Real kNear = 1e-4;
 constexpr Index kLimit = 60;
 constexpr Real kSteep = 1e7;
+constexpr Real kDistance = 1e5;
 
 constexpr std::string_view kBiactiveNlFile = R"(g3 1 1 0
  2 1 1 0 0
@@ -331,6 +332,13 @@ TEST_F(ComplementTest, Spans)
 TEST_F(ComplementTest, Lower)
 {
     expect_solved(solve(nearest({1.0, 3.0}, between(0.0, kInfinity))), {0.0, 3.0}, 1.0);
+}
+
+TEST_F(ComplementTest, Distant)
+{
+    Equilibrium problem = nearest({kDistance, 0.0}, between(0.0, kInfinity));
+    problem.variables[0] = continuous(-1.0, kInfinity);
+    expect_solved(solve(problem), {kDistance, 0.0}, 0.0);
 }
 
 TEST_F(ComplementTest, Biactive)

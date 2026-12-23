@@ -61,6 +61,7 @@ Roles roles_of(const Registry &registry, const Lookup &lookup, const Form &form,
 struct Ruling
 {
     bool accepted = false;
+    Real threshold = kInfinity;
 };
 
 class Exit
@@ -177,6 +178,7 @@ class Engine
     Progress progress_;
     Exit *exit_ = nullptr;
     Exit *referee_ = nullptr;
+    Ruling ruling_;
     Index iteration_ = 0;
     Index limit_ = 0;
     Length row_length_;

@@ -11,6 +11,7 @@
 #include "core/timing/deadline.hpp"
 #include "core/timing/timer.hpp"
 #include "ipm/block/blocks.hpp"
+#include "ipm/engine.hpp"
 #include "ipm/form/form.hpp"
 #include "ipm/form/iterate.hpp"
 #include "lines.hpp"
@@ -64,6 +65,7 @@ using biyos::TimingTree;
 using biyos::ipm::Blocks;
 using biyos::ipm::Form;
 using biyos::ipm::Iterate;
+using biyos::ipm::Ruling;
 using biyos::presolve::Bounds;
 using biyos::presolve::Engine;
 using biyos::presolve::Reduction;
@@ -90,6 +92,7 @@ const Reals kInside{0.5, 1.0};
 const Reals kWideColumn{3.0, 0.5};
 const Reals kWideRow{1.5, 1.5};
 const Reals kBelow{-0.5, 0.5};
+constexpr Real kComplRel = 1e-4;
 constexpr std::string_view kInvariant = "postsolve against presolve";
 
 Model user()
@@ -320,6 +323,18 @@ TEST_F(AuditTest, Policies)
     iterate.x = kWideColumn;
     EXPECT_FALSE(court.referee.judge(iterate).accepted);
     EXPECT_NE(court.referee.verify(court.referee.recover(iterate)).claim, biyos::Claim::None);
+}
+
+TEST_F(AuditTest, Ruling)
+{
+    env.options().set_double(Option::ComplRel, kComplRel);
+    Problem problem = adapt();
+    Court court = convene(problem, reduction_of(model), lookup);
+    Iterate iterate(court.form.counts(), Blocks(court.form).size());
+    iterate.x = kWideColumn;
+    const Ruling ruling = court.referee.judge(iterate);
+    EXPECT_FALSE(ruling.accepted);
+    EXPECT_DOUBLE_EQ(ruling.threshold, kComplRel);
 }
 
 TEST_F(AuditTest, Strong)
