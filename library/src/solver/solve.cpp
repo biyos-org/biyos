@@ -28,7 +28,6 @@
 #include "solver/nlp/verify.hpp"
 #include "solver/result.hpp"
 
-#include <optional>
 #include <span>
 #include <utility>
 #include <vector>
@@ -136,31 +135,6 @@ presolve::Reduction reduce(const Model &model, presolve::Engine &engine, Timing 
     return reduction;
 }
 
-bool movable(const nlp::Trial &trial, const Report &verified)
-{
-    return trial.feasibility == Verdict::Passed ||
-           check_of(verified, stopping::kFeasibility).verdict != Verdict::Passed;
-}
-
-Real settle(nlp::Problem &problem,
-            const Report &verified,
-            nlp::Referee &referee,
-            Point &point,
-            Timing timing)
-{
-    const Timer timer(timing.stream, timing.tree, kSolver, "settle");
-    Real objective = problem.objective(point.x);
-    Point moved = point;
-    nlp::clamp_into(problem.variable_bounds(), moved.x);
-    const std::optional<nlp::Trial> trial = referee.trial(moved);
-    if (trial && movable(*trial, verified))
-    {
-        point = std::move(moved);
-        objective = trial->objective;
-    }
-    return problem.sense() * objective;
-}
-
 }
 
 Result solve(Session &session)
@@ -197,7 +171,7 @@ Result solve(Session &session, std::span<const Real> start)
         ipm::solve(form, lifted.start, env.registry(), lookup, preset, deadline, timing, &referee);
     Point point = referee.recover(outcome.iterate);
     const Report verified = referee.verify(point);
-    const Real objective = settle(problem, verified, referee, point, timing);
+    const Real objective = problem.sense() * referee.settle(point, verified);
     nlp::cut(point, lifted.prefix);
     Report report = stopping::merged(verified, outcome.report);
     const Solved solved{.model = session.model(),

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "core/bricks/registry.hpp"
+#include "core/numbers.hpp"
 #include "core/options/lookup.hpp"
 #include "core/options/options.hpp"
 #include "core/stopping/stopping.hpp"
@@ -56,12 +57,14 @@ class Referee final : public ipm::Exit
     bool accepts(const ipm::Iterate &iterate) override;
     const Point &recover(const ipm::Iterate &iterate);
     const stopping::Report &verify(const Point &point);
-    std::optional<Trial> trial(const Point &point);
+    Real settle(Point &point, const stopping::Report &verified);
 
   private:
     Point &expand(const ipm::Iterate &iterate);
     const stopping::Report &verify(const Point &point, stopping::Policy &policy);
+    std::optional<Trial> trial(const Point &point);
 
+    ipm::Problem &problem_;
     const presolve::Reduction &reduction_;
     const presolve::Engine &engine_;
     Expansion expansion_;
