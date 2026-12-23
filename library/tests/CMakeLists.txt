@@ -375,6 +375,7 @@ biyos_add_test(test_solver
     presolve/utils/lines.cpp
     solver/mpcc/test_lift.cpp
     solver/test_audit.cpp
+    solver/test_lagrangian.cpp
     solver/test_point.cpp
     solver/test_presolve.cpp
     solver/test_presolved.cpp

@@ -351,4 +351,20 @@ Model paired(const Pairing &pairing)
     return model;
 }
 
+Model steep(Index objective)
+{
+    Model model;
+    model.add_variables(std::array{continuous(kDistant, 2.0 * kDistant)});
+    model.add_functions(std::array{0.0, 0.0},
+                        std::array<Offset, 3>{0, 0, 1},
+                        {{.variable = 0, .coefficient = 1.0}});
+    model.add_quadratic_terms(std::array<Index, 1>{0},
+                              std::array<Offset, 2>{0, 1},
+                              {{.row = 0, .column = 0, .coefficient = 1e300}});
+    model.add_constraints(std::array{Constraint{.function = 0, .lower = -kInfinity, .upper = 1.0},
+                                     Constraint{.function = 1, .lower = -kInfinity, .upper = 1.0}});
+    add_objective(model, objective, ObjectiveSense::Minimize);
+    return model;
+}
+
 }
