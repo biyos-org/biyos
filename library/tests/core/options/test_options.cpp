@@ -229,6 +229,7 @@ TEST(OptionTest, Defaults)
     EXPECT_DOUBLE_EQ(options.get_double(Option::TreeGapRel), 1e-4);
     EXPECT_EQ(options.get_int(Option::NodeLimit), (std::numeric_limits<int>::max)());
     EXPECT_EQ(options.get_string(Option::BranchRule), "fractional");
+    EXPECT_EQ(options.get_string(Option::IpmPairs), "penalty");
 }
 
 TEST(OptionTest, Bool)
@@ -677,7 +678,8 @@ TEST(OptionTest, Names)
                                 Option::TreeGapAbs,
                                 Option::TreeGapRel,
                                 Option::NodeLimit,
-                                Option::BranchRule})
+                                Option::BranchRule,
+                                Option::IpmPairs})
     {
         EXPECT_EQ(find_option(name_of(option)), option);
         EXPECT_EQ(find_option(static_cast<int>(option)), option);
@@ -745,6 +747,7 @@ TEST(OptionTest, Kinds)
     EXPECT_EQ(kind_of(Option::TreeGapRel), OptionKind::Double);
     EXPECT_EQ(kind_of(Option::NodeLimit), OptionKind::Int);
     EXPECT_EQ(kind_of(Option::BranchRule), OptionKind::String);
+    EXPECT_EQ(kind_of(Option::IpmPairs), OptionKind::String);
 }
 
 TEST(OptionTest, Versions)
@@ -764,7 +767,7 @@ TEST(OptionTest, UnknownName)
 TEST(OptionTest, UnknownId)
 {
     EXPECT_EQ(failure([] { find_option(0); }), "invalid argument: option 0: unknown");
-    EXPECT_EQ(failure([] { find_option(62); }), "invalid argument: option 62: unknown");
+    EXPECT_EQ(failure([] { find_option(63); }), "invalid argument: option 63: unknown");
     EXPECT_EQ(failure([] { find_option(-3); }), "invalid argument: option -3: unknown");
 }
 
@@ -772,18 +775,18 @@ TEST(OptionTest, MissingRow)
 {
     Listener listener;
     Options options(listener.env);
-    const Option past = static_cast<Option>(62);
+    const Option past = static_cast<Option>(63);
     const Option zero = static_cast<Option>(0);
     EXPECT_EQ(failure([&] { options.set_int(past, 1); }),
-              "internal error: option 62: has no table row");
+              "internal error: option 63: has no table row");
     EXPECT_EQ(failure([&] { static_cast<void>(options.get_string(zero)); }),
               "internal error: option 0: has no table row");
     EXPECT_EQ(failure([&] { static_cast<void>(name_of(past)); }),
-              "internal error: option 62: has no table row");
+              "internal error: option 63: has no table row");
     EXPECT_EQ(failure([&] { static_cast<void>(kind_of(past)); }),
-              "internal error: option 62: has no table row");
+              "internal error: option 63: has no table row");
     EXPECT_EQ(failure([&] { static_cast<void>(versions_of(past)); }),
-              "internal error: option 62: has no table row");
+              "internal error: option 63: has no table row");
 }
 
 TEST(OptionTest, Sources)
@@ -797,8 +800,8 @@ TEST(OptionTest, Sources)
     static_cast<void>(failure([&] { options.set_double(Option::TimeLimit, -1.0); }));
     EXPECT_EQ(options.source_of(Option::TimeLimit), OptionSource::Default);
     EXPECT_EQ(std::get<int>(options.value_of(Option::Seed)), 3);
-    EXPECT_EQ(failure([&] { static_cast<void>(options.source_of(Option{62})); }),
-              "internal error: option 62: has no table row");
+    EXPECT_EQ(failure([&] { static_cast<void>(options.source_of(Option{63})); }),
+              "internal error: option 63: has no table row");
     EXPECT_EQ(failure([&] { static_cast<void>(options.value_of(Option{0})); }),
               "internal error: option 0: has no table row");
 }
@@ -814,8 +817,8 @@ TEST(OptionTest, Drop)
     EXPECT_EQ(options.source_of(Option::Seed), OptionSource::Default);
     options.drop(Option::TimeLimit);
     EXPECT_EQ(options.source_of(Option::TimeLimit), OptionSource::Default);
-    EXPECT_EQ(failure([&] { options.drop(Option{62}); }),
-              "internal error: option 62: has no table row");
+    EXPECT_EQ(failure([&] { options.drop(Option{63}); }),
+              "internal error: option 63: has no table row");
 }
 
 TEST(OptionTest, DropKept)
