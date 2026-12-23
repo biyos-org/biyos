@@ -19,6 +19,7 @@
 
 #include <gtest/gtest.h>
 
+#include <array>
 #include <cstddef>
 #include <span>
 #include <string>
@@ -68,9 +69,10 @@ constexpr Real kWeight = 2.5;
 constexpr Real kStep = 1e-3;
 constexpr Real kNear = 1e-9;
 constexpr Real kStale = 99.0;
-constexpr Standing kSmall{.mu = 1e-3, .product = 1e-3};
-constexpr Standing kUnit{.mu = 1.0, .product = 1.0};
-constexpr Standing kRefused{.mu = 1.0, .product = 1.0, .refused = true};
+constexpr std::array<Real, 4> kLevel{};
+constexpr Standing kSmall{.mu = 1e-3, .product = 1e-3, .slopes = kLevel};
+constexpr Standing kUnit{.mu = 1.0, .product = 1.0, .slopes = kLevel};
+constexpr Standing kRefused{.mu = 1.0, .product = 1.0, .slopes = kLevel, .refused = true};
 constexpr Band kTight{.absolute = 0.0, .relative = 0.0};
 constexpr Band kWide{.absolute = 0.5, .relative = 0.0};
 constexpr Pair kFirst{.p = {.variable = 0, .sign = 1.0, .bound = kLower},
@@ -146,12 +148,12 @@ Point hessian_of(Problem &problem, const Point &x, Real weight, std::span<const 
     return values;
 }
 
-Standings falling()
+Standings falling(std::span<const Real> slopes = kLevel)
 {
     Standings standings;
     for (const Real mu : {8e-3, 4e-3, 2e-3, 1e-3})
     {
-        standings.push_back({.mu = mu, .product = mu});
+        standings.push_back({.mu = mu, .product = mu, .slopes = slopes});
     }
     return standings;
 }
@@ -397,7 +399,7 @@ TEST_F(PenaltyTest, Closed)
     EXPECT_TRUE(penalties().empty());
 }
 
-TEST_F(PenaltyTest, Largest)
+TEST_F(PenaltyTest, Each)
 {
     const std::vector<Bound> variables(4, {.lower = 0.0, .upper = kInfinity, .own = kTight});
     Quadratic inner{{.linear = Point(4, 1.0), .quadratic = {}}, variables, {}};
@@ -405,6 +407,43 @@ TEST_F(PenaltyTest, Largest)
     EXPECT_FALSE(raised(penalized(inner, pairs), {1.0, 8e-3, 1.0, 8e-3}));
     EXPECT_TRUE(raised(penalized(inner, pairs), {1.0, 2e-3, 1.0, 14e-3}));
     EXPECT_TRUE(raised(penalized(inner, pairs), {1.0, 14e-3, 1.0, 2e-3}));
+}
+
+TEST_F(PenaltyTest, Pulled)
+{
+    Quadratic inner = quadrant();
+    const Point pulling{-3.0, -2.0};
+    const Standings standings(4, {.mu = 1e-3, .product = 1e3, .slopes = pulling});
+    EXPECT_TRUE(raised(penalized(inner, {kQuadrant}), kInside, standings));
+}
+
+TEST_F(PenaltyTest, Travelling)
+{
+    Quadratic inner = quadrant();
+    const Point rising{40.0, 0.0};
+    EXPECT_FALSE(raised(penalized(inner, {kQuadrant}), {20.0, 20.0}, falling(rising)));
+    EXPECT_TRUE(raised(penalized(inner, {kQuadrant}), {20.0, 20.0}, falling()));
+}
+
+TEST_F(PenaltyTest, Within)
+{
+    Quadratic inner = quadrant(kWide);
+    const Real edge = kWide.absolute + relaxed_lower(0.0, kWide, tolerances);
+    EXPECT_FALSE(raised(penalized(inner, {kQuadrant}), {edge, 1e3}));
+    EXPECT_FALSE(raised(penalized(inner, {kQuadrant}), {1e3, edge}));
+    EXPECT_TRUE(raised(penalized(inner, {kQuadrant}), {0.51, 1e3}));
+    EXPECT_TRUE(raised(penalized(inner, {kQuadrant}), {1e3, 0.51}));
+}
+
+TEST_F(PenaltyTest, Neither)
+{
+    const std::vector<Bound> variables(4, {.lower = 0.0, .upper = kInfinity, .own = kWide});
+    Quadratic inner{{.linear = Point(4, 1.0), .quadratic = {}}, variables, {}};
+    const Pairs pairs{kQuadrant, {.p = {.variable = 2}, .q = {.variable = 3}}};
+    const Point x{0.49, 1e3, 1.0, 1.0};
+    const Point rising{0.0, 0.0, 5.0, 0.0};
+    EXPECT_FALSE(raised(penalized(inner, pairs), x, falling(rising)));
+    EXPECT_TRUE(raised(penalized(inner, pairs), x));
 }
 
 TEST_F(PenaltyTest, Apart)

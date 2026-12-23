@@ -15,6 +15,7 @@
 #include "ipm/form/form.hpp"
 #include "ipm/form/iterate.hpp"
 #include "ipm/form/pair.hpp"
+#include "ipm/form/problem.hpp"
 #include "ipm/pairs/pairs.hpp"
 #include "ipm/pairs/penalty.hpp"
 #include "quadratic.hpp"
@@ -55,6 +56,7 @@ using biyos::ipm::Iterate;
 using biyos::ipm::Outcome;
 using biyos::ipm::Pair;
 using biyos::ipm::Pairing;
+using biyos::ipm::Problem;
 using biyos::test::Bound;
 using biyos::test::Function;
 using biyos::test::Quadratic;
@@ -62,8 +64,16 @@ using biyos::test::Quadratic;
 constexpr Real kClosed = 1e-6;
 constexpr Real kNear = 1e-6;
 constexpr Real kSteep = 1e7;
+constexpr Real kWeight = 1e3;
+constexpr Real kUnit = 1e3;
 constexpr Index kLimit = 60;
 constexpr Pair kPair{.p = {.variable = 0}, .q = {.variable = 1}};
+
+struct Scaled
+{
+    Function objective;
+    std::vector<Real> solution;
+};
 
 const std::vector<Real> kStart{1.0, 1.0};
 const std::vector<const char *> kBarriers{"monotone", "probing", "quality", "centrality"};
@@ -85,6 +95,25 @@ Function pulled(Real weight)
             .quadratic = {10.0 * weight, 0.0, 0.0, 20.0 * weight}};
 }
 
+Function rescaled(Function objective)
+{
+    for (Real &entry : objective.linear)
+    {
+        entry *= kWeight / kUnit;
+    }
+    for (Real &entry : objective.quadratic)
+    {
+        entry *= kWeight / (kUnit * kUnit);
+    }
+    return objective;
+}
+
+Quadratic above(const Function &objective)
+{
+    const std::vector<Bound> variables(objective.linear.size(), {.lower = 0.0, .upper = kInfinity});
+    return {objective, variables, {}};
+}
+
 class EquilibriumTest : public testing::Test
 {
   protected:
@@ -103,15 +132,19 @@ class EquilibriumTest : public testing::Test
         }
     }
 
-    Outcome solve(const Function &objective, const std::vector<Real> &start = kStart)
+    Outcome solve(const Function &objective,
+                  const std::vector<Real> &start = kStart,
+                  const std::vector<Pair> &pairs = {kPair})
+    {
+        Quadratic inner = above(objective);
+        const std::unique_ptr<Pairing> brick = env.registry().select<Pairing>(lookup);
+        return run(brick->prepare(inner, pairs, Tolerances(lookup), timing), start);
+    }
+
+    Outcome run(Problem &problem, const std::vector<Real> &start)
     {
         penalties.clear();
-        const std::vector<Bound> variables(start.size(), {.lower = 0.0, .upper = kInfinity});
-        Quadratic inner{objective, variables, {}};
-        const std::unique_ptr<Pairing> brick = env.registry().select<Pairing>(lookup);
-        const std::vector<Pair> pairs{kPair};
-        Form form =
-            Form::build(brick->prepare(inner, pairs, Tolerances(lookup), timing), lookup, timing);
+        Form form = Form::build(problem, lookup, timing);
         const Deadline deadline(lookup, env.clock(), env.interrupt());
         Closed referee;
         return biyos::ipm::solve(form,
@@ -197,6 +230,47 @@ TEST_F(EquilibriumTest, Beside)
         EXPECT_EQ(outcome.report.claim, Claim::Local);
         EXPECT_NEAR(outcome.iterate.x[0] + outcome.iterate.x[1], 2.0, kNear);
         EXPECT_LE(gap_at(outcome.iterate), kClosed);
+        EXPECT_TRUE(penalties.empty());
+    }
+}
+
+TEST_F(EquilibriumTest, Rescaled)
+{
+    const std::vector<Scaled> cases{
+        {.objective = {.linear = {-1.0, -1.0, 4.0},
+                       .quadratic = {13.0, 4.0, -6.0, 4.0, 7.0, -1.0, -6.0, -1.0, 10.0}},
+         .solution = {kUnit / 13.0, 0.0}},
+        {.objective = {.linear = {1.0, -4.0, 3.0},
+                       .quadratic = {9.0, 2.0, 2.0, 2.0, 10.0, 7.0, 2.0, 7.0, 7.0}},
+         .solution = {0.0, 0.4 * kUnit}},
+    };
+    for (const char *barrier : kBarriers)
+    {
+        options.set_string(Option::IpmBarrier, barrier);
+        for (const auto &[objective, solution] : cases)
+        {
+            SCOPED_TRACE(barrier + text_of(solution[0]));
+            const Outcome outcome = solve(rescaled(objective), std::vector<Real>(3, kUnit));
+            EXPECT_EQ(outcome.report.claim, Claim::Local);
+            EXPECT_NEAR(outcome.iterate.x[0], solution[0], kNear * kUnit);
+            EXPECT_NEAR(outcome.iterate.x[1], solution[1], kNear * kUnit);
+            EXPECT_TRUE(penalties.empty());
+        }
+    }
+}
+
+TEST_F(EquilibriumTest, Unpaired)
+{
+    for (const char *barrier : kBarriers)
+    {
+        SCOPED_TRACE(barrier);
+        options.set_string(Option::IpmBarrier, barrier);
+        Quadratic bare = above(pulled(1.0));
+        const Outcome expected = run(bare, kStart);
+        const Outcome outcome = solve(pulled(1.0), kStart, {});
+        EXPECT_EQ(outcome.iterations, expected.iterations);
+        EXPECT_EQ(outcome.iterate.x, expected.iterate.x);
+        EXPECT_EQ(outcome.iterate.w, expected.iterate.w);
         EXPECT_TRUE(penalties.empty());
     }
 }

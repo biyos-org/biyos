@@ -1,39 +1,46 @@
 #include "core/numbers.hpp"
 #include "core/numeric/limits.hpp"
+#include "ipm/form/pair.hpp"
 #include "ipm/form/problem.hpp"
 #include "ipm/pairs/penalty.hpp"
 
 #include <gtest/gtest.h>
 
 #include <cmath>
+#include <limits>
 #include <vector>
 
 namespace
 {
 
 using biyos::kEpsilon;
+using biyos::kInfinity;
 using biyos::Real;
 using biyos::ipm::Dynamic;
 using biyos::ipm::Gap;
+using biyos::ipm::Pair;
 using biyos::ipm::Standing;
 
-constexpr Real kLimit = Dynamic::kExcess;
 constexpr Real kStuck = 100.0;
-constexpr Standing kUnit{.mu = 1.0, .product = 1.0};
-constexpr Standing kRefused{.mu = 1.0, .product = 1.0, .refused = true};
-constexpr Standing kRestored{.mu = 1.0, .product = 1.0, .restored = true};
+constexpr Real kBar = 1.0 / Dynamic::kExcess;
+constexpr Real kNan = std::numeric_limits<Real>::quiet_NaN();
+constexpr Standing kHeld{};
+constexpr Standing kRefused{.refused = true};
+constexpr Standing kRestored{.restored = true};
+constexpr Gap kWeak{.total = kStuck, .weak = true};
+constexpr Pair kPair{.p = {.variable = 0}, .q = {.variable = 1}};
 
 using Decisions = std::vector<bool>;
+using Point = std::vector<Real>;
 using Standings = std::vector<Standing>;
 
 Decisions decisions(const std::vector<Real> &gaps, Real scale = 1.0)
 {
-    const Standing standing{.mu = scale, .product = scale};
     Dynamic rule;
     Decisions raised;
     for (const Real gap : gaps)
     {
-        raised.push_back(rule.raise({.total = scale * gap, .largest = scale * gap}, standing));
+        raised.push_back(rule.raise({.total = scale * gap, .weak = true}, kHeld));
     }
     return raised;
 }
@@ -49,10 +56,15 @@ Decisions decisions(const Gap &gap, const Standings &standings)
     return raised;
 }
 
-void settle(Dynamic &rule, Real total)
+void settle(Dynamic &rule)
 {
-    rule.raise({.total = total, .largest = 0.0}, kUnit);
-    rule.raise({.total = total, .largest = 0.0}, kUnit);
+    rule.raise({.total = kStuck}, kHeld);
+    rule.raise({.total = kStuck}, kHeld);
+}
+
+bool weak(const Point &slopes, Real mu = 0.0, const Point &x = {1.0, 1.0})
+{
+    return Dynamic().weak(kPair, {.mu = mu, .slopes = slopes}, x);
 }
 
 }
@@ -78,49 +90,88 @@ TEST(DynamicTest, Decreasing)
 TEST(DynamicTest, Stalled)
 {
     Dynamic exact;
-    settle(exact, kStuck);
-    EXPECT_FALSE(exact.raise({.total = 0.9 * kStuck, .largest = kStuck}, kUnit));
+    settle(exact);
+    EXPECT_FALSE(exact.raise({.total = 0.9 * kStuck, .weak = true}, kHeld));
     Dynamic above;
-    settle(above, kStuck);
-    EXPECT_TRUE(above.raise({.total = 0.91 * kStuck, .largest = kStuck}, kUnit));
+    settle(above);
+    EXPECT_TRUE(above.raise({.total = 0.91 * kStuck, .weak = true}, kHeld));
 }
 
-TEST(DynamicTest, Excessive)
+TEST(DynamicTest, Weak)
+{
+    EXPECT_TRUE(weak({0.0, 0.0}));
+    EXPECT_TRUE(weak({-50.0, -50.0}));
+    EXPECT_TRUE(weak({0.9 * kBar, 0.9 * kBar}));
+    EXPECT_FALSE(weak({kBar, 0.0}));
+    EXPECT_FALSE(weak({0.0, kBar}));
+    EXPECT_FALSE(weak({50.0, -50.0}));
+    EXPECT_FALSE(weak({-50.0, 50.0}));
+}
+
+TEST(DynamicTest, Barrier)
+{
+    EXPECT_TRUE(weak({-50.0, -50.0}, 0.9 * kBar));
+    EXPECT_FALSE(weak({-50.0, -50.0}, kBar));
+}
+
+TEST(DynamicTest, Values)
+{
+    EXPECT_TRUE(weak({0.3, 0.1}, 0.0, {2.0, 4.0}));
+    EXPECT_FALSE(weak({0.5, 0.1}, 0.0, {2.0, 4.0}));
+    EXPECT_FALSE(weak({0.3, 0.3}, 0.0, {2.0, 4.0}));
+    EXPECT_FALSE(weak({-1.0, -1.0}, 0.0, {0.0, 0.0}));
+    EXPECT_FALSE(weak({-1.0, -1.0}, 0.0, {0.0, 1.0}));
+}
+
+TEST(DynamicTest, Signed)
+{
+    const Pair pair{.p = {.variable = 1, .sign = -1.0, .bound = 5.0},
+                    .q = {.variable = 0, .sign = 1.0, .bound = 2.0}};
+    const Point x{3.0, 4.0};
+    const Point pulling{-1.0, 1.0};
+    const Point held{-1.0, -1.0};
+    EXPECT_TRUE(Dynamic().weak(pair, {.slopes = pulling}, x));
+    EXPECT_FALSE(Dynamic().weak(pair, {.slopes = held}, x));
+}
+
+TEST(DynamicTest, Nonfinite)
+{
+    EXPECT_FALSE(weak({kNan, -1.0}));
+    EXPECT_FALSE(weak({-1.0, kNan}));
+    EXPECT_FALSE(weak({kInfinity, -1.0}));
+    EXPECT_FALSE(weak({-1.0, kInfinity}));
+}
+
+TEST(DynamicTest, Needed)
 {
     Dynamic rule;
-    settle(rule, kLimit);
-    EXPECT_FALSE(rule.raise({.total = kLimit, .largest = kLimit}, kUnit));
-    EXPECT_TRUE(rule.raise({.total = kLimit, .largest = kLimit + 0.5}, kUnit));
-    settle(rule, kLimit);
-    EXPECT_FALSE(rule.raise({.total = kLimit, .largest = 0.1 * kLimit}, kUnit));
-    EXPECT_TRUE(rule.raise({.total = kLimit, .largest = 0.2 * kLimit}, kUnit));
-}
-
-TEST(DynamicTest, Product)
-{
-    constexpr Standing kUncentred{.mu = 1e-6, .product = kStuck};
-    const Gap apart{.total = kStuck, .largest = kStuck, .open = true};
-    EXPECT_EQ(decisions(apart, Standings(4, kUncentred)), Decisions(4, false));
+    const Point slopes{5.0 * kBar, 5.0 * kBar};
+    const Point x{1.0, 1.0};
+    EXPECT_FALSE(rule.weak(kPair, {.slopes = slopes}, x));
+    settle(rule);
+    EXPECT_FALSE(rule.raise({.total = kStuck}, kHeld));
+    EXPECT_TRUE(rule.raise(kWeak, kHeld));
+    EXPECT_TRUE(rule.weak(kPair, {.slopes = slopes}, x));
 }
 
 TEST(DynamicTest, Refused)
 {
-    const Gap apart{.total = 1.0, .largest = 1.0, .open = true};
-    const Gap closed{.total = 1.0, .largest = 1.0, .open = false};
+    const Gap apart{.total = 1.0, .open = true};
+    const Gap closed{.total = 1.0};
     EXPECT_EQ(decisions(closed, Standings(4, kRefused)), Decisions(4, false));
-    EXPECT_EQ(decisions(apart, Standings(4, kUnit)), Decisions(4, false));
-    EXPECT_EQ(decisions(apart, {kRefused, kRefused, kUnit}), (Decisions{false, false, false}));
-    EXPECT_EQ(decisions(apart, {kUnit, kUnit, kRefused}), (Decisions{false, false, true}));
+    EXPECT_EQ(decisions(apart, Standings(4, kHeld)), Decisions(4, false));
+    EXPECT_EQ(decisions(apart, {kRefused, kRefused, kHeld}), (Decisions{false, false, false}));
+    EXPECT_EQ(decisions(apart, {kHeld, kHeld, kRefused}), (Decisions{false, false, true}));
 }
 
 TEST(DynamicTest, Raised)
 {
     Dynamic rule;
-    settle(rule, kStuck);
-    EXPECT_TRUE(rule.raise({.total = kStuck, .largest = kStuck}, kUnit));
+    settle(rule);
+    EXPECT_TRUE(rule.raise(kWeak, kHeld));
     EXPECT_EQ(rule.penalty(), 10.0);
-    settle(rule, kStuck);
-    EXPECT_FALSE(rule.raise({.total = kStuck, .largest = 0.0}, kUnit));
+    settle(rule);
+    EXPECT_FALSE(rule.raise({.total = kStuck}, kHeld));
     EXPECT_EQ(rule.penalty(), 10.0);
 }
 
@@ -132,10 +183,9 @@ TEST(DynamicTest, Cleared)
 
 TEST(DynamicTest, Restored)
 {
-    const Gap stuck{.total = kStuck, .largest = kStuck, .open = true};
-    EXPECT_EQ(decisions(stuck, {kUnit, kUnit, kRestored, kUnit, kUnit}),
+    EXPECT_EQ(decisions(kWeak, {kHeld, kHeld, kRestored, kHeld, kHeld}),
               (Decisions{false, false, false, false, true}));
-    EXPECT_EQ(decisions(stuck, {kUnit, kRestored, kUnit, kUnit}),
+    EXPECT_EQ(decisions(kWeak, {kHeld, kRestored, kHeld, kHeld}),
               (Decisions{false, false, false, true}));
 }
 
@@ -145,7 +195,7 @@ TEST(DynamicTest, Capped)
     int raises = 0;
     for (int k = 0; k < 40; ++k)
     {
-        raises += rule.raise({.total = kStuck, .largest = kStuck}, kUnit) ? 1 : 0;
+        raises += rule.raise(kWeak, kHeld) ? 1 : 0;
     }
     EXPECT_EQ(raises, 8);
     EXPECT_EQ(rule.penalty(), 1.0 / std::sqrt(kEpsilon));

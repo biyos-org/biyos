@@ -25,4 +25,9 @@ inline Real value_of(const Side &side, std::span<const Real> x) noexcept
     return side.sign * (x[to_size(side.variable)] - side.bound);
 }
 
+inline Real slope_of(const Side &side, std::span<const Real> slopes) noexcept
+{
+    return side.sign * slopes[to_size(side.variable)];
+}
+
 }

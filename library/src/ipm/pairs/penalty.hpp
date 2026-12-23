@@ -18,7 +18,7 @@ namespace biyos::ipm
 struct Gap
 {
     Real total = 0.0;
-    Real largest = 0.0;
+    bool weak = false;
     bool open = false;
 };
 
@@ -32,6 +32,7 @@ class Dynamic
     static constexpr Real kCap = 0x1p26;
 
     Real penalty() const noexcept;
+    bool weak(const Pair &pair, const Standing &standing, std::span<const Real> x) const noexcept;
     bool raise(const Gap &gap, const Standing &standing) noexcept;
 
   private:
