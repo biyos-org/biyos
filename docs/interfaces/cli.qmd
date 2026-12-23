@@ -48,7 +48,9 @@ test deadline fail - -
 
 Each code is its macro without the prefix, in lower case: `local` is `BIYOS_TRM_LOCAL` ([Solve status](#sec-capi-status)). A value that does not apply prints as `-`.
 
-`-o PATH`, on `solve` and `replay` only, also writes the point to `PATH`, one record per line: the kind, the index from 0, the value and the name, empty when the record has none. The kinds come in order: `x` for the variables, `conmul` for the constraint multipliers, then `varmul` for the bound multipliers. The name comes last, since a fixed MPS name may hold spaces. Values print with 17 significant digits, so they read back exactly.
+A model with binary or integer variables is solved by a tree search, and its tests are then `optgap`, `nodes` and `deadline`. A search that ends with no point prints `-` for the objective.
+
+`-o PATH`, on `solve` and `replay` only, also writes the point to `PATH`, one record per line: the kind, the index from 0, the value and the name, empty when the record has none. The kinds come in order: `x` for the variables, `conmul` for the constraint multipliers, then `varmul` for the bound multipliers. The name comes last, since a fixed MPS name may hold spaces. Values print with 17 significant digits, so they read back exactly. A search that ends with no point writes `-` for each value.
 
 ```text
 x 0 3.3333333326638512 x
@@ -61,7 +63,7 @@ conmul 0 -0.83333333403109011 limit
 | Code | Means |
 |---|---|
 | 0 | Every call succeeded, whatever the outcome of the solve. |
-| 1 | The library refused a call, such as a model with an integer variable, or the point cannot be written; the message goes to standard error. |
+| 1 | The library refused a call, such as a model with a semi-continuous variable, or the point cannot be written; the message goes to standard error. |
 | 2 | A usage error: an unknown command, flag or option, or a value that does not fit the option's type. |
 
 Ctrl-C during a solve stops it: the solve ends with the termination `stop`, the outcome prints as any other and the program exits 0 ([Interrupting a call](#sec-threads-interrupt)). Outside a solve, Ctrl-C ends the program. The program catches Ctrl-C during a solve even when it was started with Ctrl-C ignored.
