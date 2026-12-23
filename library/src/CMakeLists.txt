@@ -275,6 +275,9 @@ add_library(biyos_internal ${internal_kind}
     linalg/kernel/kernel.cpp
     linalg/kernel/native.cpp
     linalg/kernel/tiled.cpp
+    linalg/lu/elimination/active.cpp
+    linalg/lu/elimination/buckets.cpp
+    linalg/lu/factors.cpp
     linalg/matching/compressed.cpp
     linalg/matching/pairing.cpp
     linalg/numeric/budget.cpp
