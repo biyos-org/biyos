@@ -82,4 +82,24 @@ bool holds(VariableKind kind, Real value, const Tolerances &tolerances) noexcept
     return false;
 }
 
+std::optional<Fork> fork_of(VariableKind kind, Real value, const Tolerances &tolerances) noexcept
+{
+    switch (kind)
+    {
+    case VariableKind::Binary:
+    case VariableKind::Integer:
+        if (!std::isfinite(value) || !within(kind, value) || tolerances.is_integral(value))
+        {
+            return std::nullopt;
+        }
+        return Fork{.below = rounded_down(value, tolerances),
+                    .above = rounded_up(value, tolerances)};
+    case VariableKind::Continuous:
+    case VariableKind::SemiContinuous:
+    case VariableKind::SemiInteger:
+        break;
+    }
+    return std::nullopt;
+}
+
 }

@@ -16,6 +16,7 @@ namespace
 
 using biyos::Box;
 using biyos::Env;
+using biyos::Fork;
 using biyos::hull;
 using biyos::identical;
 using biyos::kInfinity;
@@ -41,6 +42,11 @@ class KindTest : public testing::Test
     bool holds(VariableKind kind, Real value) const
     {
         return biyos::holds(kind, value, tolerances_);
+    }
+
+    std::optional<Fork> fork_of(VariableKind kind, Real value) const
+    {
+        return biyos::fork_of(kind, value, tolerances_);
     }
 
     Env env_;
@@ -145,4 +151,29 @@ TEST_F(KindTest, Holds)
     EXPECT_FALSE(holds(VariableKind::Binary, 0.5));
     EXPECT_FALSE(holds(VariableKind::SemiContinuous, 0.0));
     EXPECT_FALSE(holds(VariableKind::SemiInteger, 0.0));
+}
+
+TEST_F(KindTest, Fork)
+{
+    const std::optional<Fork> integer = fork_of(VariableKind::Integer, 2.4);
+    ASSERT_TRUE(integer.has_value());
+    EXPECT_TRUE(identical(integer->below, 2.0));
+    EXPECT_TRUE(identical(integer->above, 3.0));
+    const std::optional<Fork> negative = fork_of(VariableKind::Integer, -0.4);
+    ASSERT_TRUE(negative.has_value());
+    EXPECT_TRUE(identical(negative->below, -1.0));
+    EXPECT_TRUE(identical(negative->above, 0.0));
+    const std::optional<Fork> binary = fork_of(VariableKind::Binary, 0.3);
+    ASSERT_TRUE(binary.has_value());
+    EXPECT_TRUE(identical(binary->below, 0.0));
+    EXPECT_TRUE(identical(binary->above, 1.0));
+    EXPECT_FALSE(fork_of(VariableKind::Integer, 3.0 + kIntTol / 2.0).has_value());
+    EXPECT_FALSE(fork_of(VariableKind::Binary, 1.0).has_value());
+    EXPECT_FALSE(fork_of(VariableKind::Binary, 1.3).has_value());
+    EXPECT_FALSE(fork_of(VariableKind::Binary, -0.3).has_value());
+    EXPECT_FALSE(fork_of(VariableKind::Integer, kInfinity).has_value());
+    EXPECT_FALSE(fork_of(VariableKind::Integer, -kInfinity).has_value());
+    EXPECT_FALSE(fork_of(VariableKind::Continuous, 0.5).has_value());
+    EXPECT_FALSE(fork_of(VariableKind::SemiContinuous, 0.5).has_value());
+    EXPECT_FALSE(fork_of(VariableKind::SemiInteger, 0.5).has_value());
 }
