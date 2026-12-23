@@ -40,6 +40,7 @@ std::vector<int> sampled_codes();
 Parameters parameters_of(Operator op, Engine &engine);
 Graph operator_graph(Operator op, const Parameters &parameters);
 Box box_of(Engine &engine);
+std::vector<Point> samples_of(std::span<const Interval> box, Engine &engine);
 std::vector<Interval> enclosures(const Graph &graph, std::span<const Interval> box);
 std::vector<Interval> enclosures(const Graph &graph,
                                  std::span<const Interval> box,
