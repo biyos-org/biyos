@@ -56,11 +56,6 @@ void check_pass(const Graph &graph, std::span<const Interval> box, std::span<con
     }
 }
 
-Interval point(Real value) noexcept
-{
-    return {value, value};
-}
-
 Interval first(const Pass &pass, Offset node) noexcept
 {
     return pass.nodes[to_size(pass.graph.children(node)[0])];
@@ -80,17 +75,17 @@ Interval sum_of(const Pass &pass, Offset node) noexcept
 {
     const std::span<const Offset> terms = pass.graph.children(node);
     const std::span<const Real> weights = pass.graph.coefficients(node);
-    Interval total = point(pass.graph.constant(node));
+    Interval total = Interval::point(pass.graph.constant(node));
     for (std::size_t k = 0; k < terms.size(); ++k)
     {
-        total = total + point(weights[k]) * pass.nodes[to_size(terms[k])];
+        total = total + Interval::point(weights[k]) * pass.nodes[to_size(terms[k])];
     }
     return total;
 }
 
 Interval product_of(const Pass &pass, Offset node) noexcept
 {
-    Interval total = point(pass.graph.constant(node));
+    Interval total = Interval::point(pass.graph.constant(node));
     for (const Offset factor : pass.graph.children(node))
     {
         total = total * pass.nodes[to_size(factor)];
@@ -142,7 +137,7 @@ Interval enclosure(const Pass &pass, Offset node) noexcept
     switch (pass.graph.op(node))
     {
     case Operator::Constant:
-        return point(pass.graph.constant(node));
+        return Interval::point(pass.graph.constant(node));
     case Operator::Variable:
         return variable_of(pass, node);
     case Operator::Sum:
@@ -154,7 +149,7 @@ Interval enclosure(const Pass &pass, Offset node) noexcept
     case Operator::Division:
         return first(pass, node) / second(pass, node);
     case Operator::ConstantPower:
-        return power(first(pass, node), point(pass.graph.constant(node)));
+        return power(first(pass, node), Interval::point(pass.graph.constant(node)));
     case Operator::Power:
         return power(first(pass, node), second(pass, node));
     case Operator::Exp:

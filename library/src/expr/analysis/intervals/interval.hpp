@@ -19,6 +19,8 @@ class Interval
 
     static constexpr Interval entire() noexcept { return {-kInfinity, kInfinity}; }
 
+    static constexpr Interval point(Real value) noexcept { return {value, value}; }
+
     constexpr bool is_empty() const noexcept { return lower_ > upper_; }
 
     constexpr Real lower() const noexcept { return lower_; }
