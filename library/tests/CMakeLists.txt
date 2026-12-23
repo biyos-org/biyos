@@ -85,8 +85,9 @@ biyos_add_test(test_allocation
     model/test_allocation.cpp
     presolve/utils/lines.cpp
     solver/test_allocation.cpp
-    solver/utils/models.cpp)
-target_include_directories(test_allocation PRIVATE core/utils ipm/utils linalg/utils linalg/utils/systems presolve/utils solver/utils utils)
+    solver/utils/models.cpp
+    tree/test_allocation.cpp)
+target_include_directories(test_allocation PRIVATE core/utils ipm/utils linalg/utils linalg/utils/systems presolve/utils solver/utils tree/utils utils)
 target_link_libraries(test_allocation PRIVATE biyos_internal)
 
 add_library(local_name OBJECT EXCLUDE_FROM_ALL core/text/local_name.cpp)
@@ -366,6 +367,12 @@ biyos_add_test(test_presolve
     presolve/utils/registered.cpp)
 target_include_directories(test_presolve PRIVATE presolve/utils utils)
 target_link_libraries(test_presolve PRIVATE biyos_internal)
+
+biyos_add_test(test_tree
+    tree/test_domain.cpp
+    tree/test_store.cpp)
+target_include_directories(test_tree PRIVATE core/utils tree/utils)
+target_link_libraries(test_tree PRIVATE biyos_internal)
 
 biyos_add_test(test_capi
     capi/bricks/test_bricks.cpp

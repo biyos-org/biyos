@@ -50,20 +50,11 @@ using biyos::Variable;
 using biyos::VariableKind;
 using biyos::widest;
 using biyos::test::allocations;
-using biyos::test::fail_after;
 using biyos::test::in_delivery;
-using biyos::test::stop_failing;
+using biyos::test::PendingFailure;
 
 constexpr std::size_t kAttempts = 100;
 constexpr std::string_view kLong = "a name too long to sit inside the string itself";
-
-struct PendingFailure
-{
-    explicit PendingFailure(std::size_t successes) noexcept { fail_after(successes); }
-    PendingFailure(const PendingFailure &) = delete;
-    PendingFailure &operator=(const PendingFailure &) = delete;
-    ~PendingFailure() { stop_failing(); }
-};
 
 void failed_scope(Env &env)
 {
