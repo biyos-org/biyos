@@ -1,0 +1,85 @@
+#include "model/kinds.hpp"
+
+#include "core/numbers.hpp"
+#include "core/numeric/tolerances.hpp"
+#include "model/model.hpp"
+
+#include <algorithm>
+#include <cmath>
+#include <optional>
+
+namespace biyos
+{
+
+namespace
+{
+
+Real signless(Real value) noexcept
+{
+    return value + 0.0;
+}
+
+Real rounded_up(Real bound, const Tolerances &tolerances) noexcept
+{
+    return signless(tolerances.is_integral(bound) ? std::round(bound) : std::ceil(bound));
+}
+
+Real rounded_down(Real bound, const Tolerances &tolerances) noexcept
+{
+    return signless(tolerances.is_integral(bound) ? std::round(bound) : std::floor(bound));
+}
+
+std::optional<Box> integers(Real lower, Real upper, const Tolerances &tolerances) noexcept
+{
+    const Box box{.lower = rounded_up(lower, tolerances), .upper = rounded_down(upper, tolerances)};
+    if (box.lower > box.upper)
+    {
+        return std::nullopt;
+    }
+    return box;
+}
+
+bool within(VariableKind kind, Real value) noexcept
+{
+    const Variable range = widest(kind);
+    return value >= range.lower && value <= range.upper;
+}
+
+}
+
+std::optional<Box> hull(VariableKind kind,
+                        Real lower,
+                        Real upper,
+                        const Tolerances &tolerances) noexcept
+{
+    const Variable range = widest(kind);
+    switch (kind)
+    {
+    case VariableKind::Binary:
+    case VariableKind::Integer:
+        return integers((std::max)(lower, range.lower), (std::min)(upper, range.upper), tolerances);
+    case VariableKind::Continuous:
+    case VariableKind::SemiContinuous:
+    case VariableKind::SemiInteger:
+        break;
+    }
+    return Box{.lower = lower, .upper = upper};
+}
+
+bool holds(VariableKind kind, Real value, const Tolerances &tolerances) noexcept
+{
+    switch (kind)
+    {
+    case VariableKind::Continuous:
+        return true;
+    case VariableKind::Binary:
+    case VariableKind::Integer:
+        return tolerances.is_integral(value) && within(kind, std::round(value));
+    case VariableKind::SemiContinuous:
+    case VariableKind::SemiInteger:
+        return false;
+    }
+    return false;
+}
+
+}
