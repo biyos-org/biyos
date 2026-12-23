@@ -15,6 +15,7 @@ namespace
 {
 
 using biyos::Bits;
+using biyos::halfway;
 using biyos::has_even;
 using biyos::has_odd;
 using biyos::hull;
@@ -132,6 +133,17 @@ TEST(IntervalTest, Steps)
     EXPECT_EQ(bits(round_down(2.0)), bits(std::nextafter(2.0, 0.0)));
     EXPECT_EQ(bits(widen_down(1.0)), bits(shifted(1.0, -kLibmSteps)));
     EXPECT_EQ(bits(widen_up(1.0)), bits(shifted(1.0, kLibmSteps)));
+}
+
+TEST(IntervalTest, Halfway)
+{
+    EXPECT_EQ(bits(halfway(1.0, 2.0)), bits(1.5));
+    EXPECT_EQ(bits(halfway(1.0, 4.0)), bits(2.0));
+    EXPECT_EQ(bits(halfway(-1.0, 1.0)), bits(0.0));
+    EXPECT_EQ(bits(halfway(-kInfinity, kInfinity)), bits(0.0));
+    EXPECT_EQ(bits(halfway(1.0, shifted(1.0, 1))), bits(1.0));
+    EXPECT_EQ(bits(halfway(kLargest, kInfinity)), bits(kLargest));
+    EXPECT_EQ(bits(halfway(-4.0, -1.0)), bits(-2.0));
 }
 
 TEST(IntervalTest, Accuracy)

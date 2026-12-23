@@ -14,5 +14,6 @@ Real round_down(Real value) noexcept;
 Real round_up(Real value) noexcept;
 Real widen_down(Real value) noexcept;
 Real widen_up(Real value) noexcept;
+Real halfway(Real lower, Real upper) noexcept;
 
 }

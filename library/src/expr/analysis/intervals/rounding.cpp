@@ -9,6 +9,7 @@
 #include <cmath>
 #include <cstdint>
 #include <limits>
+#include <numeric>
 
 namespace biyos
 {
@@ -73,6 +74,11 @@ Real widen_down(Real value) noexcept
 Real widen_up(Real value) noexcept
 {
     return shifted(value, kLibmSteps);
+}
+
+Real halfway(Real lower, Real upper) noexcept
+{
+    return value_of(std::midpoint(order_of(lower), order_of(upper)));
 }
 
 }
