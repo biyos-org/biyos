@@ -12,6 +12,7 @@
 #include "solver/result.hpp"
 #include "solver/search/boxed.hpp"
 #include "solver/search/node.hpp"
+#include "timed.hpp"
 #include "tree/domain.hpp"
 #include "tree/search.hpp"
 
@@ -25,7 +26,6 @@
 #include <numeric>
 #include <span>
 #include <string>
-#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -48,6 +48,7 @@ using biyos::test::failure;
 using biyos::test::Mixed;
 using biyos::test::Rig;
 using biyos::test::Setup;
+using biyos::test::under;
 using biyos::tree::Outcome;
 
 using Side = std::array<Real, 2>;
@@ -200,19 +201,6 @@ Real sum(std::span<const Real> x)
 bool settling(const TimingTree::Node &timed)
 {
     return timed.name == "settle";
-}
-
-bool under(const TimingTree &tree, std::size_t at, std::string_view name)
-{
-    for (std::size_t up = tree.nodes()[at].parent; up != TimingTree::kNone;
-         up = tree.nodes()[up].parent)
-    {
-        if (tree.nodes()[up].name == name)
-        {
-            return true;
-        }
-    }
-    return false;
 }
 
 class NodeTest : public testing::Test

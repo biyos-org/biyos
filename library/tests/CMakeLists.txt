@@ -433,6 +433,7 @@ biyos_add_test(test_search
     solver/search/utils/mixed.cpp
     solver/search/utils/oracle.cpp
     solver/search/utils/rig.cpp
+    solver/search/utils/timed.cpp
     solver/utils/models.cpp)
 target_include_directories(test_search PRIVATE model/utils solver/search/utils solver/utils utils)
 target_link_libraries(test_search PRIVATE biyos_internal)
