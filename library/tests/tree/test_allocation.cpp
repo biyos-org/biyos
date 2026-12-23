@@ -3,6 +3,8 @@
 #include "core/numbers.hpp"
 #include "picture.hpp"
 #include "tree/domain.hpp"
+#include "tree/select/best.hpp"
+#include "tree/select/select.hpp"
 #include "tree/store.hpp"
 
 #include <gtest/gtest.h>
@@ -12,6 +14,7 @@
 #include <cstddef>
 #include <limits>
 #include <new>
+#include <optional>
 #include <span>
 #include <string>
 #include <vector>
@@ -23,13 +26,16 @@ using biyos::Error;
 using biyos::Index;
 using biyos::Real;
 using biyos::to_index;
+using biyos::to_size;
 using biyos::test::allocated_bytes;
 using biyos::test::allocations;
 using biyos::test::PendingFailure;
 using biyos::test::picture;
+using biyos::tree::Best;
 using biyos::tree::Box;
 using biyos::tree::Change;
 using biyos::tree::Child;
+using biyos::tree::Entry;
 using biyos::tree::Side;
 using biyos::tree::Store;
 
@@ -43,6 +49,7 @@ constexpr Index kHeldSlot = 2;
 constexpr std::size_t kTwins = 8;
 constexpr Index kDepth = 6;
 constexpr int kRounds = 6;
+constexpr Index kSlots = 64;
 
 std::vector<Change> rising(Real value, std::size_t length)
 {
@@ -237,6 +244,31 @@ std::size_t spent(Store &store, Index root)
     return allocations() - start;
 }
 
+Entry entry_at(Index slot)
+{
+    return {
+        .id = to_size(slot),
+        .depth = slot % kDepth,
+        .bound = 1.0,
+        .estimate = 0.0,
+        .slot = slot,
+    };
+}
+
+std::size_t spent(Best &best)
+{
+    const std::size_t start = allocations();
+    for (Index slot = 0; slot < kSlots; ++slot)
+    {
+        best.open(entry_at(slot));
+    }
+    while (const std::optional<Index> slot = best.next())
+    {
+        best.close(entry_at(*slot));
+    }
+    return allocations() - start;
+}
+
 }
 
 TEST(AllocationTest, BoxApply)
@@ -286,6 +318,16 @@ TEST(AllocationTest, SteadyStore)
     for (int round = 0; round < kRounds; ++round)
     {
         EXPECT_EQ(spent(store, root), 0U);
+    }
+}
+
+TEST(AllocationTest, SteadySelector)
+{
+    Best best;
+    EXPECT_GT(spent(best), 0U);
+    for (int round = 0; round < kRounds; ++round)
+    {
+        EXPECT_EQ(spent(best), 0U);
     }
 }
 

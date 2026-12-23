@@ -47,7 +47,7 @@ class Registry
 
     template <selectable R> std::unique_ptr<R> select(const Lookup &lookup) const
     {
-        return make<R>(chosen(R::kOption, lookup), lookup);
+        return make<R>(chosen(R::kRole, R::kOption, lookup), lookup);
     }
 
     template <role R> std::vector<std::string> names() const { return names_of(R::kRole); }
@@ -93,13 +93,14 @@ class Registry
                 std::span<const Option> options,
                 Maker make);
     void erase(std::string_view role, std::string_view name);
+    Rows::const_iterator find(std::string_view role, std::string_view name) const;
     Rows::const_iterator position(std::string_view role, std::string_view name) const;
     const Row &row(std::string_view role, std::string_view name) const;
     std::unique_ptr<Brick> built(std::string_view role,
                                  std::string_view name,
                                  const Lookup &lookup) const;
     std::vector<std::string> names_of(std::string_view role) const;
-    static std::string_view chosen(Option option, const Lookup &lookup);
+    std::string_view chosen(std::string_view role, Option option, const Lookup &lookup) const;
     void check_options(std::span<const Option> options) const;
 
     std::span<const OptionSpec> specs_;

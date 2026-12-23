@@ -71,6 +71,7 @@ DEFAULTS = {
     "pre_fixed": True,
     "pre_empty": True,
     "pre_single": True,
+    "nodesel": "best",
 }
 
 VALUES = {
@@ -130,6 +131,7 @@ VALUES = {
     "pre_fixed": False,
     "pre_empty": False,
     "pre_single": False,
+    "nodesel": "best",
 }
 
 ENVIRONMENT = {"threads"}

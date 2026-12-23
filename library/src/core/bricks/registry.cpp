@@ -3,6 +3,7 @@
 #include "core/env/error.hpp"
 #include "core/options/lookup.hpp"
 #include "core/options/table.hpp"
+#include "core/options/text.hpp"
 #include "core/text/text.hpp"
 
 #include <algorithm>
@@ -33,7 +34,7 @@ void Registry::insert(std::string_view role,
     {
         throw Error(ErrorKind::InvalidArgument, "brick name", "is empty");
     }
-    if (std::ranges::find(rows_, Key(role, name), key) != rows_.end())
+    if (find(role, name) != rows_.end())
     {
         throw Error(ErrorKind::InvalidArgument, label_of(role, name), "is already registered");
     }
@@ -74,10 +75,15 @@ void Registry::erase(std::string_view role, std::string_view name)
     rows_.erase(found);
 }
 
+Registry::Rows::const_iterator Registry::find(std::string_view role, std::string_view name) const
+{
+    return std::ranges::find(rows_, Key(role, name), key);
+}
+
 Registry::Rows::const_iterator Registry::position(std::string_view role,
                                                   std::string_view name) const
 {
-    const auto found = std::ranges::find(rows_, Key(role, name), key);
+    const auto found = find(role, name);
     if (found == rows_.end())
     {
         throw Error(ErrorKind::InvalidArgument, label_of(role, name), "is not registered");
@@ -125,9 +131,17 @@ bool Registry::owns(const Row &row, Option option)
     return std::ranges::find(row.options, option) != row.options.end();
 }
 
-std::string_view Registry::chosen(Option option, const Lookup &lookup)
+std::string_view Registry::chosen(std::string_view role, Option option, const Lookup &lookup) const
 {
-    return lookup.get_string(option);
+    const std::string_view name = lookup.get_string(option);
+    if (find(role, name) == rows_.end())
+    {
+        const std::string reason = "'" + std::string(name) + "' is not one of ";
+        throw Error(ErrorKind::InvalidArgument,
+                    subject(row_of(specs_, option).name),
+                    reason + joined(names_of(role)));
+    }
+    return name;
 }
 
 }

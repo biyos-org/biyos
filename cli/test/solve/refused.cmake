@@ -46,7 +46,7 @@ run(1 solve curve.bys threads=0)
 expect_match("${err}" "option 'threads': 0 is outside")
 
 run(1 solve curve.bys la_ldl=nosuch)
-expect_match("${err}" "factor brick 'nosuch': is not registered")
+expect_match("${err}" "option 'la_ldl': 'nosuch' is not one of ")
 
 file(WRITE "${WORK}/whole.mps" [=[NAME          whole
 ROWS
