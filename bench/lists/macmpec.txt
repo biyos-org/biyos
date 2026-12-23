@@ -1,0 +1,182 @@
+# MacMPEC, AMPL test problems with complementarity constraints,
+# https://wiki.mcs.anl.gov/leyffer/index.php/MacMPEC
+# Terms: none found on the page.
+# Every stub of the archive of NL stubs, whose SHA-256 was taken on
+# 2026-12-22. The part of a URL after # names the stub in the archive.
+# A last field nl marks a file read as NL.
+# opt= is the page's best known value, read on 2026-12-22 from the
+# Wayback Machine copy of 2026-11-07, last edited on 14 August 2015,
+# https://web.archive.org/web/20261107145224/https://wiki.mcs.anl.gov/leyffer/index.php/MacMPEC
+# There is none where the page gives (I) for infeasible or tba, nor for
+# gnash10m and nash1, which have no row of their name.
+# The server refuses Python's downloads. Place the archive in the cache
+# by hand once, <cache> being the runner's --cache:
+#   curl -L --create-dirs -o <cache>/macmpec/MacMPEC-nl.tar.gz \
+#     https://www.mcs.anl.gov/~leyffer/macmpec/MacMPEC-nl.tar.gz
+bar-truss-3 https://www.mcs.anl.gov/~leyffer/macmpec/MacMPEC-nl.tar.gz#bar-truss-3.nl 7fe143915bd146c9aa357df92b894c46a004037a10308969ac5f5859a343f7e8 nl opt=10166.6
+bard1 https://www.mcs.anl.gov/~leyffer/macmpec/MacMPEC-nl.tar.gz#bard1.nl 7fe143915bd146c9aa357df92b894c46a004037a10308969ac5f5859a343f7e8 nl opt=17.0000
+bard1m https://www.mcs.anl.gov/~leyffer/macmpec/MacMPEC-nl.tar.gz#bard1m.nl 7fe143915bd146c9aa357df92b894c46a004037a10308969ac5f5859a343f7e8 nl opt=17.0000
+bard2 https://www.mcs.anl.gov/~leyffer/macmpec/MacMPEC-nl.tar.gz#bard2.nl 7fe143915bd146c9aa357df92b894c46a004037a10308969ac5f5859a343f7e8 nl opt=6598.00
+bard2m https://www.mcs.anl.gov/~leyffer/macmpec/MacMPEC-nl.tar.gz#bard2m.nl 7fe143915bd146c9aa357df92b894c46a004037a10308969ac5f5859a343f7e8 nl opt=-6598.00
+bard3 https://www.mcs.anl.gov/~leyffer/macmpec/MacMPEC-nl.tar.gz#bard3.nl 7fe143915bd146c9aa357df92b894c46a004037a10308969ac5f5859a343f7e8 nl opt=-12.6787
+bard3m https://www.mcs.anl.gov/~leyffer/macmpec/MacMPEC-nl.tar.gz#bard3m.nl 7fe143915bd146c9aa357df92b894c46a004037a10308969ac5f5859a343f7e8 nl opt=-12.6787
+bem-milanc30-s https://www.mcs.anl.gov/~leyffer/macmpec/MacMPEC-nl.tar.gz#bem-milanc30-s.nl 7fe143915bd146c9aa357df92b894c46a004037a10308969ac5f5859a343f7e8 nl opt=83.2825
+bilevel1 https://www.mcs.anl.gov/~leyffer/macmpec/MacMPEC-nl.tar.gz#bilevel1.nl 7fe143915bd146c9aa357df92b894c46a004037a10308969ac5f5859a343f7e8 nl opt=0.0
+bilevel1m https://www.mcs.anl.gov/~leyffer/macmpec/MacMPEC-nl.tar.gz#bilevel1m.nl 7fe143915bd146c9aa357df92b894c46a004037a10308969ac5f5859a343f7e8 nl opt=-55.0
+bilevel2 https://www.mcs.anl.gov/~leyffer/macmpec/MacMPEC-nl.tar.gz#bilevel2.nl 7fe143915bd146c9aa357df92b894c46a004037a10308969ac5f5859a343f7e8 nl opt=-6600.00
+bilevel2m https://www.mcs.anl.gov/~leyffer/macmpec/MacMPEC-nl.tar.gz#bilevel2m.nl 7fe143915bd146c9aa357df92b894c46a004037a10308969ac5f5859a343f7e8 nl opt=-6600.00
+bilevel3 https://www.mcs.anl.gov/~leyffer/macmpec/MacMPEC-nl.tar.gz#bilevel3.nl 7fe143915bd146c9aa357df92b894c46a004037a10308969ac5f5859a343f7e8 nl opt=-12.6787
+bilin https://www.mcs.anl.gov/~leyffer/macmpec/MacMPEC-nl.tar.gz#bilin.nl 7fe143915bd146c9aa357df92b894c46a004037a10308969ac5f5859a343f7e8 nl opt=18.4
+dempe https://www.mcs.anl.gov/~leyffer/macmpec/MacMPEC-nl.tar.gz#dempe.nl 7fe143915bd146c9aa357df92b894c46a004037a10308969ac5f5859a343f7e8 nl opt=28.25
+design-cent-1 https://www.mcs.anl.gov/~leyffer/macmpec/MacMPEC-nl.tar.gz#design-cent-1.nl 7fe143915bd146c9aa357df92b894c46a004037a10308969ac5f5859a343f7e8 nl opt=1.86065
+design-cent-2 https://www.mcs.anl.gov/~leyffer/macmpec/MacMPEC-nl.tar.gz#design-cent-2.nl 7fe143915bd146c9aa357df92b894c46a004037a10308969ac5f5859a343f7e8 nl opt=3.48382
+design-cent-21 https://www.mcs.anl.gov/~leyffer/macmpec/MacMPEC-nl.tar.gz#design-cent-21.nl 7fe143915bd146c9aa357df92b894c46a004037a10308969ac5f5859a343f7e8 nl opt=3.48382
+design-cent-3 https://www.mcs.anl.gov/~leyffer/macmpec/MacMPEC-nl.tar.gz#design-cent-3.nl 7fe143915bd146c9aa357df92b894c46a004037a10308969ac5f5859a343f7e8 nl opt=3.7237
+design-cent-31 https://www.mcs.anl.gov/~leyffer/macmpec/MacMPEC-nl.tar.gz#design-cent-31.nl 7fe143915bd146c9aa357df92b894c46a004037a10308969ac5f5859a343f7e8 nl opt=3.72337
+design-cent-4 https://www.mcs.anl.gov/~leyffer/macmpec/MacMPEC-nl.tar.gz#design-cent-4.nl 7fe143915bd146c9aa357df92b894c46a004037a10308969ac5f5859a343f7e8 nl opt=3.0792
+desilva https://www.mcs.anl.gov/~leyffer/macmpec/MacMPEC-nl.tar.gz#desilva.nl 7fe143915bd146c9aa357df92b894c46a004037a10308969ac5f5859a343f7e8 nl opt=-1.0
+df1 https://www.mcs.anl.gov/~leyffer/macmpec/MacMPEC-nl.tar.gz#df1.nl 7fe143915bd146c9aa357df92b894c46a004037a10308969ac5f5859a343f7e8 nl opt=0.0
+ex9.1.1 https://www.mcs.anl.gov/~leyffer/macmpec/MacMPEC-nl.tar.gz#ex9.1.1.nl 7fe143915bd146c9aa357df92b894c46a004037a10308969ac5f5859a343f7e8 nl opt=-13.0
+ex9.1.10 https://www.mcs.anl.gov/~leyffer/macmpec/MacMPEC-nl.tar.gz#ex9.1.10.nl 7fe143915bd146c9aa357df92b894c46a004037a10308969ac5f5859a343f7e8 nl opt=-3.25
+ex9.1.2 https://www.mcs.anl.gov/~leyffer/macmpec/MacMPEC-nl.tar.gz#ex9.1.2.nl 7fe143915bd146c9aa357df92b894c46a004037a10308969ac5f5859a343f7e8 nl opt=-6.25
+ex9.1.3 https://www.mcs.anl.gov/~leyffer/macmpec/MacMPEC-nl.tar.gz#ex9.1.3.nl 7fe143915bd146c9aa357df92b894c46a004037a10308969ac5f5859a343f7e8 nl opt=-29.2
+ex9.1.4 https://www.mcs.anl.gov/~leyffer/macmpec/MacMPEC-nl.tar.gz#ex9.1.4.nl 7fe143915bd146c9aa357df92b894c46a004037a10308969ac5f5859a343f7e8 nl opt=-37.0
+ex9.1.5 https://www.mcs.anl.gov/~leyffer/macmpec/MacMPEC-nl.tar.gz#ex9.1.5.nl 7fe143915bd146c9aa357df92b894c46a004037a10308969ac5f5859a343f7e8 nl opt=-1.0
+ex9.1.6 https://www.mcs.anl.gov/~leyffer/macmpec/MacMPEC-nl.tar.gz#ex9.1.6.nl 7fe143915bd146c9aa357df92b894c46a004037a10308969ac5f5859a343f7e8 nl opt=-49.0
+ex9.1.7 https://www.mcs.anl.gov/~leyffer/macmpec/MacMPEC-nl.tar.gz#ex9.1.7.nl 7fe143915bd146c9aa357df92b894c46a004037a10308969ac5f5859a343f7e8 nl opt=-26.0
+ex9.1.8 https://www.mcs.anl.gov/~leyffer/macmpec/MacMPEC-nl.tar.gz#ex9.1.8.nl 7fe143915bd146c9aa357df92b894c46a004037a10308969ac5f5859a343f7e8 nl opt=-3.25
+ex9.1.9 https://www.mcs.anl.gov/~leyffer/macmpec/MacMPEC-nl.tar.gz#ex9.1.9.nl 7fe143915bd146c9aa357df92b894c46a004037a10308969ac5f5859a343f7e8 nl opt=3.11111
+ex9.2.1 https://www.mcs.anl.gov/~leyffer/macmpec/MacMPEC-nl.tar.gz#ex9.2.1.nl 7fe143915bd146c9aa357df92b894c46a004037a10308969ac5f5859a343f7e8 nl opt=17.0
+ex9.2.2 https://www.mcs.anl.gov/~leyffer/macmpec/MacMPEC-nl.tar.gz#ex9.2.2.nl 7fe143915bd146c9aa357df92b894c46a004037a10308969ac5f5859a343f7e8 nl opt=100.0
+ex9.2.3 https://www.mcs.anl.gov/~leyffer/macmpec/MacMPEC-nl.tar.gz#ex9.2.3.nl 7fe143915bd146c9aa357df92b894c46a004037a10308969ac5f5859a343f7e8 nl opt=-55.0
+ex9.2.4 https://www.mcs.anl.gov/~leyffer/macmpec/MacMPEC-nl.tar.gz#ex9.2.4.nl 7fe143915bd146c9aa357df92b894c46a004037a10308969ac5f5859a343f7e8 nl opt=0.5
+ex9.2.5 https://www.mcs.anl.gov/~leyffer/macmpec/MacMPEC-nl.tar.gz#ex9.2.5.nl 7fe143915bd146c9aa357df92b894c46a004037a10308969ac5f5859a343f7e8 nl opt=6.0
+ex9.2.6 https://www.mcs.anl.gov/~leyffer/macmpec/MacMPEC-nl.tar.gz#ex9.2.6.nl 7fe143915bd146c9aa357df92b894c46a004037a10308969ac5f5859a343f7e8 nl opt=-1.0
+ex9.2.7 https://www.mcs.anl.gov/~leyffer/macmpec/MacMPEC-nl.tar.gz#ex9.2.7.nl 7fe143915bd146c9aa357df92b894c46a004037a10308969ac5f5859a343f7e8 nl opt=17.0
+ex9.2.8 https://www.mcs.anl.gov/~leyffer/macmpec/MacMPEC-nl.tar.gz#ex9.2.8.nl 7fe143915bd146c9aa357df92b894c46a004037a10308969ac5f5859a343f7e8 nl opt=1.5
+ex9.2.9 https://www.mcs.anl.gov/~leyffer/macmpec/MacMPEC-nl.tar.gz#ex9.2.9.nl 7fe143915bd146c9aa357df92b894c46a004037a10308969ac5f5859a343f7e8 nl opt=2.0
+flp2 https://www.mcs.anl.gov/~leyffer/macmpec/MacMPEC-nl.tar.gz#flp2.nl 7fe143915bd146c9aa357df92b894c46a004037a10308969ac5f5859a343f7e8 nl opt=0.0
+flp4-1 https://www.mcs.anl.gov/~leyffer/macmpec/MacMPEC-nl.tar.gz#flp4-1.nl 7fe143915bd146c9aa357df92b894c46a004037a10308969ac5f5859a343f7e8 nl opt=0.0
+flp4-2 https://www.mcs.anl.gov/~leyffer/macmpec/MacMPEC-nl.tar.gz#flp4-2.nl 7fe143915bd146c9aa357df92b894c46a004037a10308969ac5f5859a343f7e8 nl opt=0.0
+flp4-3 https://www.mcs.anl.gov/~leyffer/macmpec/MacMPEC-nl.tar.gz#flp4-3.nl 7fe143915bd146c9aa357df92b894c46a004037a10308969ac5f5859a343f7e8 nl opt=0.0
+flp4-4 https://www.mcs.anl.gov/~leyffer/macmpec/MacMPEC-nl.tar.gz#flp4-4.nl 7fe143915bd146c9aa357df92b894c46a004037a10308969ac5f5859a343f7e8 nl opt=0.0
+gauvin https://www.mcs.anl.gov/~leyffer/macmpec/MacMPEC-nl.tar.gz#gauvin.nl 7fe143915bd146c9aa357df92b894c46a004037a10308969ac5f5859a343f7e8 nl opt=20.0
+gnash10 https://www.mcs.anl.gov/~leyffer/macmpec/MacMPEC-nl.tar.gz#gnash10.nl 7fe143915bd146c9aa357df92b894c46a004037a10308969ac5f5859a343f7e8 nl opt=-230.823
+gnash10m https://www.mcs.anl.gov/~leyffer/macmpec/MacMPEC-nl.tar.gz#gnash10m.nl 7fe143915bd146c9aa357df92b894c46a004037a10308969ac5f5859a343f7e8 nl
+gnash11 https://www.mcs.anl.gov/~leyffer/macmpec/MacMPEC-nl.tar.gz#gnash11.nl 7fe143915bd146c9aa357df92b894c46a004037a10308969ac5f5859a343f7e8 nl opt=-129.912
+gnash11m https://www.mcs.anl.gov/~leyffer/macmpec/MacMPEC-nl.tar.gz#gnash11m.nl 7fe143915bd146c9aa357df92b894c46a004037a10308969ac5f5859a343f7e8 nl opt=-129.912
+gnash12 https://www.mcs.anl.gov/~leyffer/macmpec/MacMPEC-nl.tar.gz#gnash12.nl 7fe143915bd146c9aa357df92b894c46a004037a10308969ac5f5859a343f7e8 nl opt=-36.9331
+gnash12m https://www.mcs.anl.gov/~leyffer/macmpec/MacMPEC-nl.tar.gz#gnash12m.nl 7fe143915bd146c9aa357df92b894c46a004037a10308969ac5f5859a343f7e8 nl opt=-36.9331
+gnash13 https://www.mcs.anl.gov/~leyffer/macmpec/MacMPEC-nl.tar.gz#gnash13.nl 7fe143915bd146c9aa357df92b894c46a004037a10308969ac5f5859a343f7e8 nl opt=-7.06178
+gnash13m https://www.mcs.anl.gov/~leyffer/macmpec/MacMPEC-nl.tar.gz#gnash13m.nl 7fe143915bd146c9aa357df92b894c46a004037a10308969ac5f5859a343f7e8 nl opt=-7.06178
+gnash14 https://www.mcs.anl.gov/~leyffer/macmpec/MacMPEC-nl.tar.gz#gnash14.nl 7fe143915bd146c9aa357df92b894c46a004037a10308969ac5f5859a343f7e8 nl opt=-0.179046
+gnash14m https://www.mcs.anl.gov/~leyffer/macmpec/MacMPEC-nl.tar.gz#gnash14m.nl 7fe143915bd146c9aa357df92b894c46a004037a10308969ac5f5859a343f7e8 nl opt=-0.179046
+gnash15 https://www.mcs.anl.gov/~leyffer/macmpec/MacMPEC-nl.tar.gz#gnash15.nl 7fe143915bd146c9aa357df92b894c46a004037a10308969ac5f5859a343f7e8 nl opt=-354.699
+gnash15m https://www.mcs.anl.gov/~leyffer/macmpec/MacMPEC-nl.tar.gz#gnash15m.nl 7fe143915bd146c9aa357df92b894c46a004037a10308969ac5f5859a343f7e8 nl opt=-354.699
+gnash16 https://www.mcs.anl.gov/~leyffer/macmpec/MacMPEC-nl.tar.gz#gnash16.nl 7fe143915bd146c9aa357df92b894c46a004037a10308969ac5f5859a343f7e8 nl opt=-241.442
+gnash16m https://www.mcs.anl.gov/~leyffer/macmpec/MacMPEC-nl.tar.gz#gnash16m.nl 7fe143915bd146c9aa357df92b894c46a004037a10308969ac5f5859a343f7e8 nl opt=-241.442
+gnash17 https://www.mcs.anl.gov/~leyffer/macmpec/MacMPEC-nl.tar.gz#gnash17.nl 7fe143915bd146c9aa357df92b894c46a004037a10308969ac5f5859a343f7e8 nl opt=-90.7491
+gnash17m https://www.mcs.anl.gov/~leyffer/macmpec/MacMPEC-nl.tar.gz#gnash17m.nl 7fe143915bd146c9aa357df92b894c46a004037a10308969ac5f5859a343f7e8 nl opt=-90.7491
+gnash18 https://www.mcs.anl.gov/~leyffer/macmpec/MacMPEC-nl.tar.gz#gnash18.nl 7fe143915bd146c9aa357df92b894c46a004037a10308969ac5f5859a343f7e8 nl opt=-25.6982
+gnash18m https://www.mcs.anl.gov/~leyffer/macmpec/MacMPEC-nl.tar.gz#gnash18m.nl 7fe143915bd146c9aa357df92b894c46a004037a10308969ac5f5859a343f7e8 nl opt=-25.6982
+gnash19 https://www.mcs.anl.gov/~leyffer/macmpec/MacMPEC-nl.tar.gz#gnash19.nl 7fe143915bd146c9aa357df92b894c46a004037a10308969ac5f5859a343f7e8 nl opt=-6.11671
+gnash19m https://www.mcs.anl.gov/~leyffer/macmpec/MacMPEC-nl.tar.gz#gnash19m.nl 7fe143915bd146c9aa357df92b894c46a004037a10308969ac5f5859a343f7e8 nl opt=-6.11671
+hakonsen https://www.mcs.anl.gov/~leyffer/macmpec/MacMPEC-nl.tar.gz#hakonsen.nl 7fe143915bd146c9aa357df92b894c46a004037a10308969ac5f5859a343f7e8 nl opt=24.3668
+hs044-i https://www.mcs.anl.gov/~leyffer/macmpec/MacMPEC-nl.tar.gz#hs044-i.nl 7fe143915bd146c9aa357df92b894c46a004037a10308969ac5f5859a343f7e8 nl opt=15.6178
+incid-set1-16 https://www.mcs.anl.gov/~leyffer/macmpec/MacMPEC-nl.tar.gz#incid-set1-16.nl 7fe143915bd146c9aa357df92b894c46a004037a10308969ac5f5859a343f7e8 nl opt=1.206E-16
+incid-set1-32 https://www.mcs.anl.gov/~leyffer/macmpec/MacMPEC-nl.tar.gz#incid-set1-32.nl 7fe143915bd146c9aa357df92b894c46a004037a10308969ac5f5859a343f7e8 nl opt=2.799E-07
+incid-set1-8 https://www.mcs.anl.gov/~leyffer/macmpec/MacMPEC-nl.tar.gz#incid-set1-8.nl 7fe143915bd146c9aa357df92b894c46a004037a10308969ac5f5859a343f7e8 nl opt=3.816E-17
+incid-set1c-16 https://www.mcs.anl.gov/~leyffer/macmpec/MacMPEC-nl.tar.gz#incid-set1c-16.nl 7fe143915bd146c9aa357df92b894c46a004037a10308969ac5f5859a343f7e8 nl opt=1.206E-16
+incid-set1c-32 https://www.mcs.anl.gov/~leyffer/macmpec/MacMPEC-nl.tar.gz#incid-set1c-32.nl 7fe143915bd146c9aa357df92b894c46a004037a10308969ac5f5859a343f7e8 nl opt=9.817E-06
+incid-set1c-8 https://www.mcs.anl.gov/~leyffer/macmpec/MacMPEC-nl.tar.gz#incid-set1c-8.nl 7fe143915bd146c9aa357df92b894c46a004037a10308969ac5f5859a343f7e8 nl opt=3.816E-17
+incid-set2-16 https://www.mcs.anl.gov/~leyffer/macmpec/MacMPEC-nl.tar.gz#incid-set2-16.nl 7fe143915bd146c9aa357df92b894c46a004037a10308969ac5f5859a343f7e8 nl opt=3.036E-03
+incid-set2-32 https://www.mcs.anl.gov/~leyffer/macmpec/MacMPEC-nl.tar.gz#incid-set2-32.nl 7fe143915bd146c9aa357df92b894c46a004037a10308969ac5f5859a343f7e8 nl opt=1.738E-03
+incid-set2-8 https://www.mcs.anl.gov/~leyffer/macmpec/MacMPEC-nl.tar.gz#incid-set2-8.nl 7fe143915bd146c9aa357df92b894c46a004037a10308969ac5f5859a343f7e8 nl opt=4.518E-03
+incid-set2c-16 https://www.mcs.anl.gov/~leyffer/macmpec/MacMPEC-nl.tar.gz#incid-set2c-16.nl 7fe143915bd146c9aa357df92b894c46a004037a10308969ac5f5859a343f7e8 nl opt=3.602E-03
+incid-set2c-32 https://www.mcs.anl.gov/~leyffer/macmpec/MacMPEC-nl.tar.gz#incid-set2c-32.nl 7fe143915bd146c9aa357df92b894c46a004037a10308969ac5f5859a343f7e8 nl opt=2.433E-03
+incid-set2c-8 https://www.mcs.anl.gov/~leyffer/macmpec/MacMPEC-nl.tar.gz#incid-set2c-8.nl 7fe143915bd146c9aa357df92b894c46a004037a10308969ac5f5859a343f7e8 nl opt=5.471E-03
+jr1 https://www.mcs.anl.gov/~leyffer/macmpec/MacMPEC-nl.tar.gz#jr1.nl 7fe143915bd146c9aa357df92b894c46a004037a10308969ac5f5859a343f7e8 nl opt=0.5
+jr2 https://www.mcs.anl.gov/~leyffer/macmpec/MacMPEC-nl.tar.gz#jr2.nl 7fe143915bd146c9aa357df92b894c46a004037a10308969ac5f5859a343f7e8 nl opt=0.5
+kth1 https://www.mcs.anl.gov/~leyffer/macmpec/MacMPEC-nl.tar.gz#kth1.nl 7fe143915bd146c9aa357df92b894c46a004037a10308969ac5f5859a343f7e8 nl opt=0
+kth2 https://www.mcs.anl.gov/~leyffer/macmpec/MacMPEC-nl.tar.gz#kth2.nl 7fe143915bd146c9aa357df92b894c46a004037a10308969ac5f5859a343f7e8 nl opt=0
+kth3 https://www.mcs.anl.gov/~leyffer/macmpec/MacMPEC-nl.tar.gz#kth3.nl 7fe143915bd146c9aa357df92b894c46a004037a10308969ac5f5859a343f7e8 nl opt=0.5
+monteiro https://www.mcs.anl.gov/~leyffer/macmpec/MacMPEC-nl.tar.gz#monteiro.nl 7fe143915bd146c9aa357df92b894c46a004037a10308969ac5f5859a343f7e8 nl opt=37.53
+monteiroB https://www.mcs.anl.gov/~leyffer/macmpec/MacMPEC-nl.tar.gz#monteiroB.nl 7fe143915bd146c9aa357df92b894c46a004037a10308969ac5f5859a343f7e8 nl opt=827.859
+nash1 https://www.mcs.anl.gov/~leyffer/macmpec/MacMPEC-nl.tar.gz#nash1.nl 7fe143915bd146c9aa357df92b894c46a004037a10308969ac5f5859a343f7e8 nl
+nash1a https://www.mcs.anl.gov/~leyffer/macmpec/MacMPEC-nl.tar.gz#nash1a.nl 7fe143915bd146c9aa357df92b894c46a004037a10308969ac5f5859a343f7e8 nl opt=7.88861E-30
+nash1b https://www.mcs.anl.gov/~leyffer/macmpec/MacMPEC-nl.tar.gz#nash1b.nl 7fe143915bd146c9aa357df92b894c46a004037a10308969ac5f5859a343f7e8 nl opt=7.88861E-30
+nash1c https://www.mcs.anl.gov/~leyffer/macmpec/MacMPEC-nl.tar.gz#nash1c.nl 7fe143915bd146c9aa357df92b894c46a004037a10308969ac5f5859a343f7e8 nl opt=7.88861E-30
+nash1d https://www.mcs.anl.gov/~leyffer/macmpec/MacMPEC-nl.tar.gz#nash1d.nl 7fe143915bd146c9aa357df92b894c46a004037a10308969ac5f5859a343f7e8 nl opt=7.88861E-30
+nash1e https://www.mcs.anl.gov/~leyffer/macmpec/MacMPEC-nl.tar.gz#nash1e.nl 7fe143915bd146c9aa357df92b894c46a004037a10308969ac5f5859a343f7e8 nl opt=7.88861E-30
+outrata31 https://www.mcs.anl.gov/~leyffer/macmpec/MacMPEC-nl.tar.gz#outrata31.nl 7fe143915bd146c9aa357df92b894c46a004037a10308969ac5f5859a343f7e8 nl opt=3.2077
+outrata32 https://www.mcs.anl.gov/~leyffer/macmpec/MacMPEC-nl.tar.gz#outrata32.nl 7fe143915bd146c9aa357df92b894c46a004037a10308969ac5f5859a343f7e8 nl opt=3.4494
+outrata33 https://www.mcs.anl.gov/~leyffer/macmpec/MacMPEC-nl.tar.gz#outrata33.nl 7fe143915bd146c9aa357df92b894c46a004037a10308969ac5f5859a343f7e8 nl opt=4.60425
+outrata34 https://www.mcs.anl.gov/~leyffer/macmpec/MacMPEC-nl.tar.gz#outrata34.nl 7fe143915bd146c9aa357df92b894c46a004037a10308969ac5f5859a343f7e8 nl opt=6.59268
+pack-comp1-16 https://www.mcs.anl.gov/~leyffer/macmpec/MacMPEC-nl.tar.gz#pack-comp1-16.nl 7fe143915bd146c9aa357df92b894c46a004037a10308969ac5f5859a343f7e8 nl opt=0.616951
+pack-comp1-32 https://www.mcs.anl.gov/~leyffer/macmpec/MacMPEC-nl.tar.gz#pack-comp1-32.nl 7fe143915bd146c9aa357df92b894c46a004037a10308969ac5f5859a343f7e8 nl opt=0.652979
+pack-comp1-8 https://www.mcs.anl.gov/~leyffer/macmpec/MacMPEC-nl.tar.gz#pack-comp1-8.nl 7fe143915bd146c9aa357df92b894c46a004037a10308969ac5f5859a343f7e8 nl opt=0.6
+pack-comp1c-16 https://www.mcs.anl.gov/~leyffer/macmpec/MacMPEC-nl.tar.gz#pack-comp1c-16.nl 7fe143915bd146c9aa357df92b894c46a004037a10308969ac5f5859a343f7e8 nl opt=0.623043
+pack-comp1c-32 https://www.mcs.anl.gov/~leyffer/macmpec/MacMPEC-nl.tar.gz#pack-comp1c-32.nl 7fe143915bd146c9aa357df92b894c46a004037a10308969ac5f5859a343f7e8 nl opt=0.661443
+pack-comp1c-8 https://www.mcs.anl.gov/~leyffer/macmpec/MacMPEC-nl.tar.gz#pack-comp1c-8.nl 7fe143915bd146c9aa357df92b894c46a004037a10308969ac5f5859a343f7e8 nl opt=0.6
+pack-comp1p-16 https://www.mcs.anl.gov/~leyffer/macmpec/MacMPEC-nl.tar.gz#pack-comp1p-16.nl 7fe143915bd146c9aa357df92b894c46a004037a10308969ac5f5859a343f7e8 nl opt=0.616951
+pack-comp1p-32 https://www.mcs.anl.gov/~leyffer/macmpec/MacMPEC-nl.tar.gz#pack-comp1p-32.nl 7fe143915bd146c9aa357df92b894c46a004037a10308969ac5f5859a343f7e8 nl opt=0.652979
+pack-comp1p-8 https://www.mcs.anl.gov/~leyffer/macmpec/MacMPEC-nl.tar.gz#pack-comp1p-8.nl 7fe143915bd146c9aa357df92b894c46a004037a10308969ac5f5859a343f7e8 nl opt=0.6
+pack-comp2c-16 https://www.mcs.anl.gov/~leyffer/macmpec/MacMPEC-nl.tar.gz#pack-comp2c-16.nl 7fe143915bd146c9aa357df92b894c46a004037a10308969ac5f5859a343f7e8 nl opt=0.727468
+pack-comp2c-32 https://www.mcs.anl.gov/~leyffer/macmpec/MacMPEC-nl.tar.gz#pack-comp2c-32.nl 7fe143915bd146c9aa357df92b894c46a004037a10308969ac5f5859a343f7e8 nl opt=0.782944
+pack-comp2c-8 https://www.mcs.anl.gov/~leyffer/macmpec/MacMPEC-nl.tar.gz#pack-comp2c-8.nl 7fe143915bd146c9aa357df92b894c46a004037a10308969ac5f5859a343f7e8 nl opt=0.673458
+pack-comp2p-16 https://www.mcs.anl.gov/~leyffer/macmpec/MacMPEC-nl.tar.gz#pack-comp2p-16.nl 7fe143915bd146c9aa357df92b894c46a004037a10308969ac5f5859a343f7e8 nl opt=0.727134
+pack-comp2p-32 https://www.mcs.anl.gov/~leyffer/macmpec/MacMPEC-nl.tar.gz#pack-comp2p-32.nl 7fe143915bd146c9aa357df92b894c46a004037a10308969ac5f5859a343f7e8 nl opt=0.782604
+pack-comp2p-8 https://www.mcs.anl.gov/~leyffer/macmpec/MacMPEC-nl.tar.gz#pack-comp2p-8.nl 7fe143915bd146c9aa357df92b894c46a004037a10308969ac5f5859a343f7e8 nl opt=0.673117
+pack-rig1-16 https://www.mcs.anl.gov/~leyffer/macmpec/MacMPEC-nl.tar.gz#pack-rig1-16.nl 7fe143915bd146c9aa357df92b894c46a004037a10308969ac5f5859a343f7e8 nl opt=0.826013
+pack-rig1-32 https://www.mcs.anl.gov/~leyffer/macmpec/MacMPEC-nl.tar.gz#pack-rig1-32.nl 7fe143915bd146c9aa357df92b894c46a004037a10308969ac5f5859a343f7e8 nl opt=0.850895
+pack-rig1-8 https://www.mcs.anl.gov/~leyffer/macmpec/MacMPEC-nl.tar.gz#pack-rig1-8.nl 7fe143915bd146c9aa357df92b894c46a004037a10308969ac5f5859a343f7e8 nl opt=0.787932
+pack-rig1c-16 https://www.mcs.anl.gov/~leyffer/macmpec/MacMPEC-nl.tar.gz#pack-rig1c-16.nl 7fe143915bd146c9aa357df92b894c46a004037a10308969ac5f5859a343f7e8 nl opt=0.826498
+pack-rig1c-32 https://www.mcs.anl.gov/~leyffer/macmpec/MacMPEC-nl.tar.gz#pack-rig1c-32.nl 7fe143915bd146c9aa357df92b894c46a004037a10308969ac5f5859a343f7e8 nl opt=0.851641
+pack-rig1c-8 https://www.mcs.anl.gov/~leyffer/macmpec/MacMPEC-nl.tar.gz#pack-rig1c-8.nl 7fe143915bd146c9aa357df92b894c46a004037a10308969ac5f5859a343f7e8 nl opt=0.7883
+pack-rig1p-16 https://www.mcs.anl.gov/~leyffer/macmpec/MacMPEC-nl.tar.gz#pack-rig1p-16.nl 7fe143915bd146c9aa357df92b894c46a004037a10308969ac5f5859a343f7e8 nl opt=0.826013
+pack-rig1p-32 https://www.mcs.anl.gov/~leyffer/macmpec/MacMPEC-nl.tar.gz#pack-rig1p-32.nl 7fe143915bd146c9aa357df92b894c46a004037a10308969ac5f5859a343f7e8 nl opt=0.850895
+pack-rig1p-8 https://www.mcs.anl.gov/~leyffer/macmpec/MacMPEC-nl.tar.gz#pack-rig1p-8.nl 7fe143915bd146c9aa357df92b894c46a004037a10308969ac5f5859a343f7e8 nl opt=0.787932
+pack-rig2-16 https://www.mcs.anl.gov/~leyffer/macmpec/MacMPEC-nl.tar.gz#pack-rig2-16.nl 7fe143915bd146c9aa357df92b894c46a004037a10308969ac5f5859a343f7e8 nl
+pack-rig2-32 https://www.mcs.anl.gov/~leyffer/macmpec/MacMPEC-nl.tar.gz#pack-rig2-32.nl 7fe143915bd146c9aa357df92b894c46a004037a10308969ac5f5859a343f7e8 nl
+pack-rig2-8 https://www.mcs.anl.gov/~leyffer/macmpec/MacMPEC-nl.tar.gz#pack-rig2-8.nl 7fe143915bd146c9aa357df92b894c46a004037a10308969ac5f5859a343f7e8 nl opt=0.780404
+pack-rig2c-16 https://www.mcs.anl.gov/~leyffer/macmpec/MacMPEC-nl.tar.gz#pack-rig2c-16.nl 7fe143915bd146c9aa357df92b894c46a004037a10308969ac5f5859a343f7e8 nl
+pack-rig2c-32 https://www.mcs.anl.gov/~leyffer/macmpec/MacMPEC-nl.tar.gz#pack-rig2c-32.nl 7fe143915bd146c9aa357df92b894c46a004037a10308969ac5f5859a343f7e8 nl
+pack-rig2c-8 https://www.mcs.anl.gov/~leyffer/macmpec/MacMPEC-nl.tar.gz#pack-rig2c-8.nl 7fe143915bd146c9aa357df92b894c46a004037a10308969ac5f5859a343f7e8 nl opt=0.799306
+pack-rig2p-16 https://www.mcs.anl.gov/~leyffer/macmpec/MacMPEC-nl.tar.gz#pack-rig2p-16.nl 7fe143915bd146c9aa357df92b894c46a004037a10308969ac5f5859a343f7e8 nl opt=1.08514
+pack-rig2p-32 https://www.mcs.anl.gov/~leyffer/macmpec/MacMPEC-nl.tar.gz#pack-rig2p-32.nl 7fe143915bd146c9aa357df92b894c46a004037a10308969ac5f5859a343f7e8 nl opt=1.13589
+pack-rig2p-8 https://www.mcs.anl.gov/~leyffer/macmpec/MacMPEC-nl.tar.gz#pack-rig2p-8.nl 7fe143915bd146c9aa357df92b894c46a004037a10308969ac5f5859a343f7e8 nl opt=0.780404
+pack-rig3-16 https://www.mcs.anl.gov/~leyffer/macmpec/MacMPEC-nl.tar.gz#pack-rig3-16.nl 7fe143915bd146c9aa357df92b894c46a004037a10308969ac5f5859a343f7e8 nl opt=0.800431
+pack-rig3-32 https://www.mcs.anl.gov/~leyffer/macmpec/MacMPEC-nl.tar.gz#pack-rig3-32.nl 7fe143915bd146c9aa357df92b894c46a004037a10308969ac5f5859a343f7e8 nl
+pack-rig3-8 https://www.mcs.anl.gov/~leyffer/macmpec/MacMPEC-nl.tar.gz#pack-rig3-8.nl 7fe143915bd146c9aa357df92b894c46a004037a10308969ac5f5859a343f7e8 nl opt=0.735202
+pack-rig3c-16 https://www.mcs.anl.gov/~leyffer/macmpec/MacMPEC-nl.tar.gz#pack-rig3c-16.nl 7fe143915bd146c9aa357df92b894c46a004037a10308969ac5f5859a343f7e8 nl opt=0.8186
+pack-rig3c-32 https://www.mcs.anl.gov/~leyffer/macmpec/MacMPEC-nl.tar.gz#pack-rig3c-32.nl 7fe143915bd146c9aa357df92b894c46a004037a10308969ac5f5859a343f7e8 nl
+pack-rig3c-8 https://www.mcs.anl.gov/~leyffer/macmpec/MacMPEC-nl.tar.gz#pack-rig3c-8.nl 7fe143915bd146c9aa357df92b894c46a004037a10308969ac5f5859a343f7e8 nl opt=0.753473
+portfl-i-1 https://www.mcs.anl.gov/~leyffer/macmpec/MacMPEC-nl.tar.gz#portfl-i-1.nl 7fe143915bd146c9aa357df92b894c46a004037a10308969ac5f5859a343f7e8 nl opt=1.502E-5
+portfl-i-2 https://www.mcs.anl.gov/~leyffer/macmpec/MacMPEC-nl.tar.gz#portfl-i-2.nl 7fe143915bd146c9aa357df92b894c46a004037a10308969ac5f5859a343f7e8 nl opt=1.457E-5
+portfl-i-3 https://www.mcs.anl.gov/~leyffer/macmpec/MacMPEC-nl.tar.gz#portfl-i-3.nl 7fe143915bd146c9aa357df92b894c46a004037a10308969ac5f5859a343f7e8 nl opt=6.265E-6
+portfl-i-4 https://www.mcs.anl.gov/~leyffer/macmpec/MacMPEC-nl.tar.gz#portfl-i-4.nl 7fe143915bd146c9aa357df92b894c46a004037a10308969ac5f5859a343f7e8 nl opt=2.177E-6
+portfl-i-6 https://www.mcs.anl.gov/~leyffer/macmpec/MacMPEC-nl.tar.gz#portfl-i-6.nl 7fe143915bd146c9aa357df92b894c46a004037a10308969ac5f5859a343f7e8 nl opt=2.361E-6
+qpec1 https://www.mcs.anl.gov/~leyffer/macmpec/MacMPEC-nl.tar.gz#qpec1.nl 7fe143915bd146c9aa357df92b894c46a004037a10308969ac5f5859a343f7e8 nl opt=80.0
+qpec2 https://www.mcs.anl.gov/~leyffer/macmpec/MacMPEC-nl.tar.gz#qpec2.nl 7fe143915bd146c9aa357df92b894c46a004037a10308969ac5f5859a343f7e8 nl opt=45.0
+ralph1 https://www.mcs.anl.gov/~leyffer/macmpec/MacMPEC-nl.tar.gz#ralph1.nl 7fe143915bd146c9aa357df92b894c46a004037a10308969ac5f5859a343f7e8 nl opt=0.0
+ralph2 https://www.mcs.anl.gov/~leyffer/macmpec/MacMPEC-nl.tar.gz#ralph2.nl 7fe143915bd146c9aa357df92b894c46a004037a10308969ac5f5859a343f7e8 nl opt=0.0
+ralphmod https://www.mcs.anl.gov/~leyffer/macmpec/MacMPEC-nl.tar.gz#ralphmod.nl 7fe143915bd146c9aa357df92b894c46a004037a10308969ac5f5859a343f7e8 nl opt=-683.033
+scale1 https://www.mcs.anl.gov/~leyffer/macmpec/MacMPEC-nl.tar.gz#scale1.nl 7fe143915bd146c9aa357df92b894c46a004037a10308969ac5f5859a343f7e8 nl opt=1.0
+scale2 https://www.mcs.anl.gov/~leyffer/macmpec/MacMPEC-nl.tar.gz#scale2.nl 7fe143915bd146c9aa357df92b894c46a004037a10308969ac5f5859a343f7e8 nl opt=1.0
+scale3 https://www.mcs.anl.gov/~leyffer/macmpec/MacMPEC-nl.tar.gz#scale3.nl 7fe143915bd146c9aa357df92b894c46a004037a10308969ac5f5859a343f7e8 nl opt=1.0
+scale4 https://www.mcs.anl.gov/~leyffer/macmpec/MacMPEC-nl.tar.gz#scale4.nl 7fe143915bd146c9aa357df92b894c46a004037a10308969ac5f5859a343f7e8 nl opt=1.0
+scale5 https://www.mcs.anl.gov/~leyffer/macmpec/MacMPEC-nl.tar.gz#scale5.nl 7fe143915bd146c9aa357df92b894c46a004037a10308969ac5f5859a343f7e8 nl opt=100.0
+scholtes1 https://www.mcs.anl.gov/~leyffer/macmpec/MacMPEC-nl.tar.gz#scholtes1.nl 7fe143915bd146c9aa357df92b894c46a004037a10308969ac5f5859a343f7e8 nl opt=2.0
+scholtes2 https://www.mcs.anl.gov/~leyffer/macmpec/MacMPEC-nl.tar.gz#scholtes2.nl 7fe143915bd146c9aa357df92b894c46a004037a10308969ac5f5859a343f7e8 nl opt=15.0
+scholtes3 https://www.mcs.anl.gov/~leyffer/macmpec/MacMPEC-nl.tar.gz#scholtes3.nl 7fe143915bd146c9aa357df92b894c46a004037a10308969ac5f5859a343f7e8 nl opt=0.5
+scholtes4 https://www.mcs.anl.gov/~leyffer/macmpec/MacMPEC-nl.tar.gz#scholtes4.nl 7fe143915bd146c9aa357df92b894c46a004037a10308969ac5f5859a343f7e8 nl opt=-3.07336E-7
+scholtes5 https://www.mcs.anl.gov/~leyffer/macmpec/MacMPEC-nl.tar.gz#scholtes5.nl 7fe143915bd146c9aa357df92b894c46a004037a10308969ac5f5859a343f7e8 nl opt=1.0
+siouxfls https://www.mcs.anl.gov/~leyffer/macmpec/MacMPEC-nl.tar.gz#siouxfls.nl 7fe143915bd146c9aa357df92b894c46a004037a10308969ac5f5859a343f7e8 nl opt=208.258
+siouxfls1 https://www.mcs.anl.gov/~leyffer/macmpec/MacMPEC-nl.tar.gz#siouxfls1.nl 7fe143915bd146c9aa357df92b894c46a004037a10308969ac5f5859a343f7e8 nl opt=979.386
+sl1 https://www.mcs.anl.gov/~leyffer/macmpec/MacMPEC-nl.tar.gz#sl1.nl 7fe143915bd146c9aa357df92b894c46a004037a10308969ac5f5859a343f7e8 nl opt=0.0001
+stackelberg1 https://www.mcs.anl.gov/~leyffer/macmpec/MacMPEC-nl.tar.gz#stackelberg1.nl 7fe143915bd146c9aa357df92b894c46a004037a10308969ac5f5859a343f7e8 nl opt=-3266.67
+tap-09 https://www.mcs.anl.gov/~leyffer/macmpec/MacMPEC-nl.tar.gz#tap-09.nl 7fe143915bd146c9aa357df92b894c46a004037a10308969ac5f5859a343f7e8 nl opt=109.143
+tap-15 https://www.mcs.anl.gov/~leyffer/macmpec/MacMPEC-nl.tar.gz#tap-15.nl 7fe143915bd146c9aa357df92b894c46a004037a10308969ac5f5859a343f7e8 nl opt=184.295
+taxmcp https://www.mcs.anl.gov/~leyffer/macmpec/MacMPEC-nl.tar.gz#taxmcp.nl 7fe143915bd146c9aa357df92b894c46a004037a10308969ac5f5859a343f7e8 nl opt=0.818705
+water-FL https://www.mcs.anl.gov/~leyffer/macmpec/MacMPEC-nl.tar.gz#water-FL.nl 7fe143915bd146c9aa357df92b894c46a004037a10308969ac5f5859a343f7e8 nl opt=3411.92
+water-net https://www.mcs.anl.gov/~leyffer/macmpec/MacMPEC-nl.tar.gz#water-net.nl 7fe143915bd146c9aa357df92b894c46a004037a10308969ac5f5859a343f7e8 nl opt=929.169
