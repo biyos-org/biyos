@@ -78,6 +78,7 @@ class NodeSolve
              Timing timing);
     std::optional<tree::Candidate> round();
     std::span<const Real> settled() const noexcept;
+    Real sense() const;
 
   private:
     struct Run

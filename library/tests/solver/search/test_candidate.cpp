@@ -1,6 +1,8 @@
+#include "core/env/status.hpp"
 #include "core/events/event.hpp"
 #include "core/numbers.hpp"
 #include "core/numeric/identical.hpp"
+#include "core/text/text.hpp"
 #include "core/timing/timer.hpp"
 #include "edges.hpp"
 #include "mixed.hpp"
@@ -25,6 +27,7 @@
 #include <cstdint>
 #include <optional>
 #include <span>
+#include <string>
 #include <string_view>
 #include <vector>
 
@@ -105,6 +108,14 @@ constexpr Node kChild{.id = 1,
                       .state = biyos::tree::State::Open};
 constexpr std::array kNodes{kRoot, kChild};
 
+struct Found
+{
+    std::string objective;
+    std::string brick;
+    std::string rank;
+    std::string module;
+};
+
 Mixed near()
 {
     return {
@@ -143,6 +154,14 @@ Mixed discrete()
 {
     Mixed mixed = bowl();
     mixed.columns[1] = integer(0.0, 4.0);
+    return mixed;
+}
+
+Mixed whole()
+{
+    Mixed mixed = discrete();
+    mixed.linear = {-2.0, -4.0};
+    mixed.squares = {1.0, 1.0};
     return mixed;
 }
 
@@ -212,6 +231,31 @@ Mixed flipped()
     return mixed;
 }
 
+std::string value_of(const Event &event, std::string_view name)
+{
+    for (const biyos::Field &field : event.fields)
+    {
+        if (field.name == name)
+        {
+            return field.value;
+        }
+    }
+    return {};
+}
+
+struct Keeper
+{
+    std::vector<Found> *found;
+
+    void operator()(const Event &event) const
+    {
+        found->push_back({.objective = value_of(event, "objective"),
+                          .brick = value_of(event, "brick"),
+                          .rank = value_of(event, "rank"),
+                          .module = event.module});
+    }
+};
+
 struct Stopper
 {
     Rig *rig;
@@ -223,6 +267,13 @@ struct Stopper
             rig->env.interrupt().request();
         }
     }
+};
+
+struct Halter
+{
+    Rig *rig;
+
+    void operator()(const Event &) const { rig->env.interrupt().request(); }
 };
 
 Explorer explorer_of(Rig &rig)
@@ -285,6 +336,8 @@ void expect_found(const Mixed &mixed, std::span<const Real> rounded)
 {
     SCOPED_TRACE(rounded.size());
     Rig rig(built(mixed));
+    std::vector<Found> found;
+    rig.env.events().add_hook(EventKind::Solution, EventLevel::Info, Keeper{&found});
     Explorer explorer = explorer_of(rig);
     const biyos::tree::Result result = searched(rig, explorer);
     ASSERT_TRUE(result.tree.incumbent);
@@ -296,6 +349,9 @@ void expect_found(const Mixed &mixed, std::span<const Real> rounded)
     {
         EXPECT_TRUE(std::ranges::equal(values, rounded, identical));
     }
+    ASSERT_FALSE(found.empty());
+    const Real objective = rig.problem.sense() * result.tree.incumbent->objective;
+    EXPECT_EQ(found.back().objective, biyos::text_of(objective));
 }
 
 }
@@ -317,15 +373,31 @@ TEST(CandidateTest, Rounded)
 
 TEST(CandidateTest, Settled)
 {
-    Mixed mixed = discrete();
-    mixed.linear = {-2.0, -4.0};
-    mixed.squares = {1.0, 1.0};
-    Rig rig(built(mixed));
+    Rig rig(built(whole()));
+    std::vector<Found> found;
+    rig.env.events().add_hook(EventKind::Solution, EventLevel::Info, Keeper{&found});
     Explorer explorer = explorer_of(rig);
     const Evaluation evaluation = evaluated(rig, explorer, kChild);
     ASSERT_TRUE(evaluation.candidate);
     EXPECT_TRUE(evaluation.candidate->converged);
     EXPECT_EQ(count_of(rig.tree, "fix", "round"), 0);
+    explorer.accept(kChild);
+    ASSERT_EQ(found.size(), 1U);
+    EXPECT_EQ(found[0].brick, "round");
+}
+
+TEST(CandidateTest, Unimproved)
+{
+    Rig rig(built(whole()));
+    std::vector<Found> found;
+    rig.env.events().add_hook(EventKind::Solution, EventLevel::Info, Keeper{&found});
+    Explorer explorer = explorer_of(rig);
+    const Evaluation evaluation = evaluated(rig, explorer, kRoot);
+    ASSERT_TRUE(evaluation.candidate);
+    EXPECT_EQ(count_of(rig.tree, "fix", "round"), 1);
+    explorer.accept(kRoot);
+    ASSERT_EQ(found.size(), 1U);
+    EXPECT_EQ(found[0].brick, "round");
 }
 
 TEST(CandidateTest, Order)
@@ -343,17 +415,24 @@ TEST(CandidateTest, Order)
 TEST(CandidateTest, Tied)
 {
     Rig rig(built(tied()));
+    std::vector<Found> found;
+    rig.env.events().add_hook(EventKind::Solution, EventLevel::Info, Keeper{&found});
     Explorer explorer = explorer_of(rig);
     const Evaluation evaluation = evaluated(rig, explorer, kRoot);
     ASSERT_TRUE(evaluation.candidate);
     EXPECT_TRUE(evaluation.candidate->converged);
     EXPECT_EQ(count_of(rig.tree, "fix", "round"), 1);
+    explorer.accept(kRoot);
+    ASSERT_EQ(found.size(), 1U);
+    EXPECT_EQ(found[0].brick, "fix");
 }
 
 TEST(CandidateTest, Repaired)
 {
     const Mixed mixed = edge();
     Rig rig(built(mixed));
+    std::vector<Found> found;
+    rig.env.events().add_hook(EventKind::Solution, EventLevel::Info, Keeper{&found});
     Explorer explorer = explorer_of(rig);
     const Evaluation evaluation = evaluated(rig, explorer, kChild);
     ASSERT_TRUE(evaluation.candidate);
@@ -364,6 +443,8 @@ TEST(CandidateTest, Repaired)
     EXPECT_TRUE(rig.tolerances.satisfies_lower(x[0] + x[1], mixed.rows[1].lower));
     EXPECT_TRUE(identical(evaluation.candidate->objective, rig.problem.objective(x)));
     EXPECT_EQ(count_of(rig.tree, "fix", "round"), 1);
+    ASSERT_EQ(found.size(), 1U);
+    EXPECT_EQ(found[0].brick, "fix");
 }
 
 TEST(CandidateTest, Unrepaired)
@@ -391,6 +472,8 @@ TEST(CandidateTest, Referee)
 TEST(CandidateTest, Discrete)
 {
     Rig rig(built(discrete()));
+    std::vector<Found> found;
+    rig.env.events().add_hook(EventKind::Solution, EventLevel::Info, Keeper{&found});
     Explorer explorer = explorer_of(rig);
     const Evaluation evaluation = evaluated(rig, explorer, kRoot);
     ASSERT_TRUE(evaluation.candidate);
@@ -401,6 +484,8 @@ TEST(CandidateTest, Discrete)
     EXPECT_TRUE(identical(x[1], 2.0));
     EXPECT_TRUE(identical(evaluation.candidate->objective, rig.problem.objective(x)));
     EXPECT_TRUE(evaluation.candidate->converged);
+    ASSERT_EQ(found.size(), 1U);
+    EXPECT_EQ(found[0].brick, "fix");
 }
 
 TEST(CandidateTest, Crossing)
@@ -512,10 +597,15 @@ TEST(CandidateTest, Better)
     const std::optional<biyos::tree::Candidate> rounded = plain.node.round();
     ASSERT_TRUE(rounded);
     Rig rig(built(sloped()));
+    std::vector<Found> found;
+    rig.env.events().add_hook(EventKind::Solution, EventLevel::Info, Keeper{&found});
     Explorer explorer = explorer_of(rig);
     const Evaluation evaluation = evaluated(rig, explorer, kRoot);
     ASSERT_TRUE(evaluation.candidate);
     EXPECT_LT(evaluation.candidate->objective, rounded->objective);
+    explorer.accept(kRoot);
+    ASSERT_EQ(found.size(), 1U);
+    EXPECT_EQ(found[0].brick, "fix");
 }
 
 TEST(CandidateTest, Maximum)
@@ -527,6 +617,8 @@ TEST(CandidateTest, Maximum)
 TEST(CandidateTest, Fractional)
 {
     Rig rig(built(fractional()));
+    std::vector<Found> found;
+    rig.env.events().add_hook(EventKind::Solution, EventLevel::Info, Keeper{&found});
     Explorer explorer = explorer_of(rig);
     const Evaluation evaluation = evaluated(rig, explorer, kRoot);
     ASSERT_TRUE(evaluation.candidate);
@@ -537,6 +629,28 @@ TEST(CandidateTest, Fractional)
     const std::array pins{1.0, 3.0, 0.0};
     EXPECT_TRUE(std::ranges::equal(x.first(pins.size()), pins, identical));
     EXPECT_TRUE(identical(evaluation.candidate->objective, rig.problem.objective(x)));
+    ASSERT_EQ(found.size(), 1U);
+    EXPECT_EQ(found[0].brick, "fix");
+}
+
+TEST(CandidateTest, Event)
+{
+    Rig rig(built(bowl()));
+    std::vector<Found> found;
+    rig.env.events().add_hook(EventKind::Solution, EventLevel::Info, Keeper{&found});
+    Explorer explorer = explorer_of(rig);
+    const biyos::tree::Result result = searched(rig, explorer);
+    ASSERT_TRUE(result.tree.incumbent);
+    ASSERT_FALSE(found.empty());
+    for (const Found &each : found)
+    {
+        EXPECT_EQ(each.module, "solver");
+        EXPECT_EQ(each.rank, "1");
+        EXPECT_TRUE(each.brick == "round" || each.brick == "fix");
+    }
+    EXPECT_EQ(found[0].brick, "fix");
+    const Real objective = rig.problem.sense() * result.tree.incumbent->objective;
+    EXPECT_EQ(found.back().objective, biyos::text_of(objective));
 }
 
 TEST(CandidateTest, Interrupted)
@@ -567,6 +681,46 @@ TEST(CandidateTest, Stopped)
     EXPECT_EQ(evaluation.outcome, Outcome::Bounded);
     EXPECT_FALSE(evaluation.candidate);
     EXPECT_EQ(count_of(rig.tree, "fix", "round"), 1);
+}
+
+TEST(CandidateTest, Halted)
+{
+    Rig rig(built(discrete()));
+    std::vector<Found> found;
+    rig.env.events().add_hook(EventKind::Solution, EventLevel::Info, Keeper{&found});
+    rig.env.events().add_hook(EventKind::Span, EventLevel::Info, Stopper{&rig});
+    Explorer explorer = explorer_of(rig);
+    const Evaluation evaluation = evaluated(rig, explorer, kRoot);
+    ASSERT_TRUE(evaluation.candidate);
+    EXPECT_FALSE(evaluation.candidate->converged);
+    explorer.accept(kRoot);
+    const std::span<const Real> x = explorer.incumbent();
+    ASSERT_EQ(x.size(), 2U);
+    EXPECT_TRUE(identical(x[0], 1.0));
+    EXPECT_TRUE(identical(x[1], 2.0));
+    ASSERT_EQ(found.size(), 1U);
+    EXPECT_EQ(found[0].brick, "fix");
+}
+
+TEST(CandidateTest, Answered)
+{
+    Rig plain(built(fractional()));
+    Explorer whole = explorer_of(plain);
+    const biyos::tree::Result full = searched(plain, whole);
+    Rig rig(built(fractional()));
+    std::vector<Found> found;
+    rig.env.events().add_hook(EventKind::Solution, EventLevel::Info, Keeper{&found});
+    rig.env.events().add_hook(EventKind::Solution, EventLevel::Info, Halter{&rig});
+    Explorer explorer = explorer_of(rig);
+    const biyos::tree::Result result = searched(rig, explorer);
+    EXPECT_EQ(result.report.status, biyos::TerminationStatus::UserStop);
+    EXPECT_LT(result.tree.nodes, full.tree.nodes);
+    ASSERT_EQ(found.size(), 1U);
+    ASSERT_TRUE(result.tree.incumbent);
+    const Real objective = rig.problem.sense() * result.tree.incumbent->objective;
+    EXPECT_EQ(found[0].objective, biyos::text_of(objective));
+    const Real value = rig.problem.objective(explorer.incumbent());
+    EXPECT_TRUE(identical(value, result.tree.incumbent->objective));
 }
 
 TEST(CandidateTest, Timed)

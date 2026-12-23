@@ -246,6 +246,11 @@ ipm::Outcome NodeSolve::solved(std::span<const Real> lower,
     return outcome;
 }
 
+Real NodeSolve::sense() const
+{
+    return root_.problem.sense();
+}
+
 void NodeSolve::map(std::span<const Real> lower, std::span<const Real> upper)
 {
     const std::size_t columns = whole_.lower.size();

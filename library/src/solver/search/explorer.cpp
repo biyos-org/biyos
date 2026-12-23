@@ -3,8 +3,11 @@
 #include "branch/rule.hpp"
 #include "core/bricks/registry.hpp"
 #include "core/env/error.hpp"
+#include "core/events/event.hpp"
 #include "core/numbers.hpp"
 #include "core/options/lookup.hpp"
+#include "core/text/name.hpp"
+#include "core/text/text.hpp"
 #include "core/timing/deadline.hpp"
 #include "core/timing/timer.hpp"
 #include "solver/result.hpp"
@@ -18,9 +21,26 @@
 #include <optional>
 #include <span>
 #include <string>
+#include <string_view>
 
 namespace biyos::solver::search
 {
+
+namespace
+{
+
+constexpr StaticName kRound = "round";
+constexpr StaticName kFix = "fix";
+
+void describe(Event &event, std::string_view brick, Real objective)
+{
+    event.module = kSolver.text();
+    event.fields = {{"objective", text_of(objective)},
+                    {"brick", std::string(brick)},
+                    {"rank", "1"}};
+}
+
+}
 
 Explorer::Explorer(NodeSolve &solve,
                    const Registry &registry,
@@ -58,6 +78,9 @@ void Explorer::accept(const tree::Node &node)
 {
     check(node);
     incumbent_.assign(found_.x.begin(), found_.x.end());
+    const Real objective = solve_.sense() * found_.objective;
+    const auto fill = [&](Event &event) { describe(event, found_.brick, objective); };
+    timing_.stream.emit(EventKind::Solution, EventLevel::Info, fill);
 }
 
 std::span<const tree::Branch> Explorer::split(const tree::Node &node,
@@ -78,11 +101,11 @@ std::span<const tree::Branch> Explorer::split(const tree::Node &node,
 
 std::optional<tree::Candidate> Explorer::attempt(const tree::Node &node, const tree::Box &box)
 {
-    const Timer timer(timing_.stream, timing_.tree, kSolver, "round");
+    const Timer timer(timing_.stream, timing_.tree, kSolver, kRound);
     std::optional<tree::Candidate> found = solve_.round();
     if (found)
     {
-        keep(*found);
+        keep(kRound.text(), *found);
     }
     const bool settled = found && found->converged;
     if (node.depth > 0 && (settled || !integral(solve_.model(), tolerances_, point_)))
@@ -92,7 +115,7 @@ std::optional<tree::Candidate> Explorer::attempt(const tree::Node &node, const t
     const std::optional<tree::Candidate> repaired = repair(box);
     if (repaired && (!found || better(*repaired, *found)))
     {
-        keep(*repaired);
+        keep(kFix.text(), *repaired);
         found = repaired;
     }
     return found;
@@ -104,7 +127,7 @@ std::optional<tree::Candidate> Explorer::repair(const tree::Box &box)
     {
         return std::nullopt;
     }
-    const Timer timer(timing_.stream, timing_.tree, kSolver, "fix");
+    const Timer timer(timing_.stream, timing_.tree, kSolver, kFix);
     if (!solve_.fix(pins_.lower, pins_.upper, deadline_, timing_))
     {
         return std::nullopt;
@@ -121,9 +144,10 @@ std::optional<std::span<const Real>> Explorer::point() const noexcept
     return std::span<const Real>(point_);
 }
 
-void Explorer::keep(const tree::Candidate &candidate)
+void Explorer::keep(std::string_view brick, const tree::Candidate &candidate)
 {
     const std::span<const Real> x = solve_.settled();
+    found_.brick = brick;
     found_.objective = candidate.objective;
     found_.x.assign(x.begin(), x.end());
 }

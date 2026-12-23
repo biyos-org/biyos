@@ -17,6 +17,7 @@
 #include <memory>
 #include <optional>
 #include <span>
+#include <string_view>
 #include <vector>
 
 namespace biyos::solver::search
@@ -44,6 +45,7 @@ class Explorer final : public tree::Explorer
   private:
     struct Found
     {
+        std::string_view brick;
         Real objective = kInfinity;
         std::vector<Real> x;
     };
@@ -51,7 +53,7 @@ class Explorer final : public tree::Explorer
     std::optional<tree::Candidate> attempt(const tree::Node &node, const tree::Box &box);
     std::optional<tree::Candidate> repair(const tree::Box &box);
     std::optional<std::span<const Real>> point() const noexcept;
-    void keep(const tree::Candidate &candidate);
+    void keep(std::string_view brick, const tree::Candidate &candidate);
     void check(const tree::Node &node) const;
 
     NodeSolve &solve_;
