@@ -8,6 +8,7 @@ extern char int_size[sizeof(BIYOS_int) == 4 ? 1 : -1];
 extern char offset_size[sizeof(BIYOS_offset) == 8 ? 1 : -1];
 extern char real_size[sizeof(BIYOS_real) == 8 ? 1 : -1];
 extern char mask_size[sizeof(BIYOS_mask) == 8 ? 1 : -1];
+extern char node_size[sizeof(BIYOS_getnresnode(NULL)) == 8 ? 1 : -1];
 extern char mask_sign[(BIYOS_mask)-1 > 0 ? 1 : -1];
 extern char error_size[offsetof(BIYOS_error, size) == 0 ? 1 : -1];
 extern char error_status[offsetof(BIYOS_error, status) == sizeof(size_t) ? 1 : -1];
@@ -107,7 +108,8 @@ extern char flag_quasidefinite[BIYOS_LDLFLG_QDEF == 16 ? 1 : -1];
     BIYOS_OPT_IPMBARHIGH != 46 || BIYOS_OPT_IPMBARMODE != 47 || BIYOS_OPT_IPMBARRATIO != 48 ||     \
     BIYOS_OPT_IPMBARWIN != 49 || BIYOS_OPT_IPMBARFALL != 50 || BIYOS_OPT_IPMBARGUARD != 51 ||      \
     BIYOS_OPT_IPMRESTORE != 52 || BIYOS_OPT_IPMKKTDENSE != 53 || BIYOS_OPT_PREFIXED != 54 ||       \
-    BIYOS_OPT_PREEMPTY != 55 || BIYOS_OPT_PRESINGLE != 56 || BIYOS_OPT_NODESEL != 57
+    BIYOS_OPT_PREEMPTY != 55 || BIYOS_OPT_PRESINGLE != 56 || BIYOS_OPT_NODESEL != 57 ||            \
+    BIYOS_OPT_OPTGAPABS != 58 || BIYOS_OPT_OPTGAPREL != 59 || BIYOS_OPT_MAXNODES != 60
 #error "a public option id changed"
 #endif
 #if BIYOS_OPTKND_BOOL != 1 || BIYOS_OPTKND_INT != 2 || BIYOS_OPTKND_DBL != 3 ||                    \
@@ -134,7 +136,7 @@ extern char flag_quasidefinite[BIYOS_LDLFLG_QDEF == 16 ? 1 : -1];
 #error "a public barrier mode changed"
 #endif
 #if BIYOS_EVTKND_MSG != 1 || BIYOS_EVTKND_INV != 2 || BIYOS_EVTKND_SPAN != 3 ||                    \
-    BIYOS_EVTKND_ITER != 4
+    BIYOS_EVTKND_ITER != 4 || BIYOS_EVTKND_NODE != 5 || BIYOS_EVTKND_SOL != 6
 #error "a public event kind changed"
 #endif
 #if BIYOS_EVTLVL_DBG != 1 || BIYOS_EVTLVL_INFO != 2 || BIYOS_EVTLVL_WARN != 3 ||                   \
@@ -145,8 +147,9 @@ extern char flag_quasidefinite[BIYOS_LDLFLG_QDEF == 16 ? 1 : -1];
 #if !defined(BIYOS_TRM_NONE) || BIYOS_TRM_NONE != 0 || BIYOS_TRM_OPTIMAL != 101 ||                 \
     BIYOS_TRM_LOCAL != 102 || BIYOS_TRM_NEARLOCAL != 103 || BIYOS_TRM_ITERLIM != 201 ||            \
     BIYOS_TRM_TIMELIM != 202 || BIYOS_TRM_CPULIM != 203 || BIYOS_TRM_EVALLIM != 204 ||             \
-    BIYOS_TRM_STOP != 205 || BIYOS_TRM_INFEAS != 301 || BIYOS_TRM_LOCINFEAS != 302 ||              \
-    BIYOS_TRM_UNBND != 303 || BIYOS_TRM_SLOW != 401 || BIYOS_TRM_NUMERIC != 402
+    BIYOS_TRM_STOP != 205 || BIYOS_TRM_NODELIM != 206 || BIYOS_TRM_INFEAS != 301 ||                \
+    BIYOS_TRM_LOCINFEAS != 302 || BIYOS_TRM_UNBND != 303 || BIYOS_TRM_SLOW != 401 ||               \
+    BIYOS_TRM_NUMERIC != 402
 #error "a public termination changed"
 #endif
 #if !defined(BIYOS_RES_NONE) || BIYOS_RES_NONE != 0 || BIYOS_RES_FEAS != 1 ||                      \
@@ -660,13 +663,15 @@ static BIYOS_status read_result(const BIYOS_result *res)
 {
     const BIYOS_index var = 0;
     BIYOS_real obj = 1.0;
+    BIYOS_real bnd = 0.0;
     BIYOS_real x = 0.0;
     BIYOS_real z = 1.0;
     if (BIYOS_getrestrm(res) != BIYOS_TRM_LOCAL || BIYOS_getresprim(res) != BIYOS_RES_FEAS ||
         BIYOS_getresdual(res) != BIYOS_RES_FEAS || BIYOS_getresclm(res) != BIYOS_CLM_LOCAL ||
         BIYOS_getresobj(res, &obj) != BIYOS_OK || fabs(obj) > 1e-6 ||
-        BIYOS_getresxsp(res, 1, &var, &x) != BIYOS_OK || fabs(x - 1.0) > 1e-6 ||
-        BIYOS_getresxrg(res, 0, 1, &x) != BIYOS_OK ||
+        BIYOS_getresbnd(res, &bnd) != BIYOS_OK || !isinf(bnd) || bnd > 0.0 ||
+        BIYOS_getnresnode(res) != 0 || BIYOS_getresxsp(res, 1, &var, &x) != BIYOS_OK ||
+        fabs(x - 1.0) > 1e-6 || BIYOS_getresxrg(res, 0, 1, &x) != BIYOS_OK ||
         BIYOS_getresconmulsp(res, 0, NULL, NULL) != BIYOS_OK ||
         BIYOS_getresconmulrg(res, 0, 0, NULL) != BIYOS_OK ||
         BIYOS_getresvarmulsp(res, 1, &var, &z) != BIYOS_OK ||

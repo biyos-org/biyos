@@ -2,6 +2,7 @@
 
 #include "core/env/status.hpp"
 #include "core/numbers.hpp"
+#include "core/numeric/limits.hpp"
 #include "core/stopping/stopping.hpp"
 #include "core/text/name.hpp"
 
@@ -11,6 +12,7 @@ namespace biyos::solver
 {
 
 inline constexpr StaticName kSolver = "solver";
+inline constexpr Real kNoBound = -kInfinity;
 
 struct Point
 {
@@ -26,6 +28,8 @@ struct Result
     ResultStatus dual = ResultStatus::None;
     Claim claim = Claim::None;
     Real objective = 0.0;
+    Real bound = kNoBound;
+    Offset nodes = 0;
     Point point;
     stopping::Report report;
 };

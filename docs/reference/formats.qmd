@@ -328,6 +328,7 @@ Each number is the shortest that reads back the same; an infinite value is writt
 | `BIYOS_TRM_CPULIM` | 402 |
 | `BIYOS_TRM_EVALLIM` | 403 |
 | `BIYOS_TRM_STOP` | 404 |
+| `BIYOS_TRM_NODELIM` | 405 |
 | `BIYOS_TRM_SLOW` | 500 |
 | `BIYOS_TRM_NUMERIC` | 501 |
 | `BIYOS_TRM_NONE` | 502 |

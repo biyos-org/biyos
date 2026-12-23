@@ -13,6 +13,7 @@
 #include <array>
 #include <cstddef>
 #include <initializer_list>
+#include <limits>
 #include <memory>
 #include <string>
 #include <string_view>
@@ -219,7 +220,7 @@ TEST(CApiTest, OptionIds)
         "ipm_hessian",   "gaptol_abs",   "gaptol_rel",    "ipm_bar_power", "ipm_bar_low",
         "ipm_bar_high",  "ipm_bar_mode", "ipm_bar_ratio", "ipm_bar_win",   "ipm_bar_fall",
         "ipm_bar_guard", "ipm_restore",  "ipm_kkt_dense", "pre_fixed",     "pre_empty",
-        "pre_single",    "nodesel"};
+        "pre_single",    "nodesel",      "optgap_abs",    "optgap_rel",    "maxnodes"};
     const int ids[] = {BIYOS_OPT_SEED,          BIYOS_OPT_MAXTIME,     BIYOS_OPT_CHK,
                        BIYOS_OPT_PRESOLVE,      BIYOS_OPT_REPRO,       BIYOS_OPT_FEASTOLABS,
                        BIYOS_OPT_FEASTOLREL,    BIYOS_OPT_INTTOL,      BIYOS_OPT_ZEROTOL,
@@ -238,7 +239,8 @@ TEST(CApiTest, OptionIds)
                        BIYOS_OPT_IPMBARHIGH,    BIYOS_OPT_IPMBARMODE,  BIYOS_OPT_IPMBARRATIO,
                        BIYOS_OPT_IPMBARWIN,     BIYOS_OPT_IPMBARFALL,  BIYOS_OPT_IPMBARGUARD,
                        BIYOS_OPT_IPMRESTORE,    BIYOS_OPT_IPMKKTDENSE, BIYOS_OPT_PREFIXED,
-                       BIYOS_OPT_PREEMPTY,      BIYOS_OPT_PRESINGLE,   BIYOS_OPT_NODESEL};
+                       BIYOS_OPT_PREEMPTY,      BIYOS_OPT_PRESINGLE,   BIYOS_OPT_NODESEL,
+                       BIYOS_OPT_OPTGAPABS,     BIYOS_OPT_OPTGAPREL,   BIYOS_OPT_MAXNODES};
     for (std::size_t i = 0; i < std::size(ids); ++i)
     {
         BIYOS_int id = 0;
@@ -268,7 +270,8 @@ TEST(CApiTest, OptionKinds)
                        BIYOS_OPT_IPMBARHIGH,    BIYOS_OPT_IPMBARMODE,  BIYOS_OPT_IPMBARRATIO,
                        BIYOS_OPT_IPMBARWIN,     BIYOS_OPT_IPMBARFALL,  BIYOS_OPT_IPMBARGUARD,
                        BIYOS_OPT_IPMRESTORE,    BIYOS_OPT_IPMKKTDENSE, BIYOS_OPT_PREFIXED,
-                       BIYOS_OPT_PREEMPTY,      BIYOS_OPT_PRESINGLE,   BIYOS_OPT_NODESEL};
+                       BIYOS_OPT_PREEMPTY,      BIYOS_OPT_PRESINGLE,   BIYOS_OPT_NODESEL,
+                       BIYOS_OPT_OPTGAPABS,     BIYOS_OPT_OPTGAPREL,   BIYOS_OPT_MAXNODES};
     const int kinds[] = {BIYOS_OPTKND_INT,  BIYOS_OPTKND_DBL,  BIYOS_OPTKND_ENUM, BIYOS_OPTKND_BOOL,
                          BIYOS_OPTKND_STR,  BIYOS_OPTKND_DBL,  BIYOS_OPTKND_DBL,  BIYOS_OPTKND_DBL,
                          BIYOS_OPTKND_DBL,  BIYOS_OPTKND_DBL,  BIYOS_OPTKND_INT,  BIYOS_OPTKND_DBL,
@@ -283,7 +286,7 @@ TEST(CApiTest, OptionKinds)
                          BIYOS_OPTKND_DBL,  BIYOS_OPTKND_DBL,  BIYOS_OPTKND_ENUM, BIYOS_OPTKND_DBL,
                          BIYOS_OPTKND_INT,  BIYOS_OPTKND_DBL,  BIYOS_OPTKND_BOOL, BIYOS_OPTKND_STR,
                          BIYOS_OPTKND_INT,  BIYOS_OPTKND_BOOL, BIYOS_OPTKND_BOOL, BIYOS_OPTKND_BOOL,
-                         BIYOS_OPTKND_STR};
+                         BIYOS_OPTKND_STR,  BIYOS_OPTKND_DBL,  BIYOS_OPTKND_DBL,  BIYOS_OPTKND_INT};
     for (std::size_t i = 0; i < std::size(ids); ++i)
     {
         BIYOS_int kind = 0;
@@ -356,7 +359,7 @@ TEST(CApiTest, CatalogNulls)
 TEST(CApiTest, OptionVersions)
 {
     const Env env;
-    for (int id = BIYOS_OPT_SEED; id <= BIYOS_OPT_NODESEL; ++id)
+    for (int id = BIYOS_OPT_SEED; id <= BIYOS_OPT_MAXNODES; ++id)
     {
         BIYOS_int since = -1;
         BIYOS_int deprecated = -1;
@@ -374,8 +377,8 @@ TEST(CApiTest, VersionArguments)
     BIYOS_int since = -1;
     BIYOS_int deprecated = -1;
     BIYOS_int retired = -1;
-    EXPECT_EQ(BIYOS_getoptver(env.get(), 58, &since, &deprecated, &retired), BIYOS_ERR_BADARG);
-    EXPECT_EQ(env.message(), "invalid argument: option 58: unknown");
+    EXPECT_EQ(BIYOS_getoptver(env.get(), 61, &since, &deprecated, &retired), BIYOS_ERR_BADARG);
+    EXPECT_EQ(env.message(), "invalid argument: option 61: unknown");
     EXPECT_EQ(BIYOS_getoptver(env.get(), BIYOS_OPT_SEED, nullptr, &deprecated, &retired),
               BIYOS_ERR_BADARG);
     EXPECT_EQ(env.message(), "invalid argument: argument 'since': is null");
@@ -412,8 +415,8 @@ TEST(CApiTest, ReplacementArguments)
 {
     const Env env;
     BIYOS_int replacement = -1;
-    EXPECT_EQ(BIYOS_getoptrepl(env.get(), 58, &replacement), BIYOS_ERR_BADARG);
-    EXPECT_EQ(env.message(), "invalid argument: option 58: unknown");
+    EXPECT_EQ(BIYOS_getoptrepl(env.get(), 61, &replacement), BIYOS_ERR_BADARG);
+    EXPECT_EQ(env.message(), "invalid argument: option 61: unknown");
     EXPECT_EQ(BIYOS_getoptrepl(env.get(), BIYOS_OPT_SEED, nullptr), BIYOS_ERR_BADARG);
     EXPECT_EQ(env.message(), "invalid argument: argument 'repl': is null");
     EXPECT_EQ(BIYOS_getoptrepl(nullptr, BIYOS_OPT_SEED, &replacement), BIYOS_ERR_BADARG);
@@ -477,6 +480,20 @@ TEST(CApiTest, Double)
     EXPECT_EQ(BIYOS_setenvdblopt(env.get(), BIYOS_OPT_MAXTIME, 3.5), BIYOS_OK);
     EXPECT_EQ(BIYOS_getenvdblopt(env.get(), BIYOS_OPT_MAXTIME, &value), BIYOS_OK);
     EXPECT_DOUBLE_EQ(value, 3.5);
+}
+
+TEST(CApiTest, TreeDefaults)
+{
+    const Env env;
+    BIYOS_real absolute = -1.0;
+    BIYOS_real relative = -1.0;
+    BIYOS_int nodes = -1;
+    EXPECT_EQ(BIYOS_getenvdblopt(env.get(), BIYOS_OPT_OPTGAPABS, &absolute), BIYOS_OK);
+    EXPECT_EQ(BIYOS_getenvdblopt(env.get(), BIYOS_OPT_OPTGAPREL, &relative), BIYOS_OK);
+    EXPECT_EQ(BIYOS_getenvintopt(env.get(), BIYOS_OPT_MAXNODES, &nodes), BIYOS_OK);
+    EXPECT_DOUBLE_EQ(absolute, 1e-6);
+    EXPECT_DOUBLE_EQ(relative, 1e-4);
+    EXPECT_EQ(nodes, (std::numeric_limits<BIYOS_int>::max)());
 }
 
 TEST(CApiTest, String)

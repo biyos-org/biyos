@@ -28,6 +28,8 @@ class Termination(IntEnum):
         The limit on function evaluations was reached.
     STOP
         The user asked the solve to stop, as ``Env.interrupt`` does.
+    NODE_LIMIT
+        The node limit of a tree search was reached.
     INFEASIBLE
         The model was proved infeasible. The dual status says whether a
         certificate comes with it.
@@ -51,6 +53,7 @@ class Termination(IntEnum):
     CPU_LIMIT = 203
     EVALUATION_LIMIT = 204
     STOP = 205
+    NODE_LIMIT = 206
     INFEASIBLE = 301
     LOCALLY_INFEASIBLE = 302
     UNBOUNDED = 303

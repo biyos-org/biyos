@@ -25,6 +25,8 @@ std::string_view name_of(TerminationStatus status) noexcept
         return "evaluation limit";
     case TerminationStatus::UserStop:
         return "user stop";
+    case TerminationStatus::NodeLimit:
+        return "node limit";
     case TerminationStatus::Infeasible:
         return "infeasible";
     case TerminationStatus::LocallyInfeasible:

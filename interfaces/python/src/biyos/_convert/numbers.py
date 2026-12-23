@@ -8,8 +8,8 @@ Index: TypeAlias = int
 """A count or an index of items, ``BIYOS_index`` of the C header."""
 
 Offset: TypeAlias = int
-"""An offset into the terms, members or nodes of a model, or a count of
-them, ``BIYOS_offset`` of the C header."""
+"""An offset into the terms, members or nodes of a model, a count of them, or
+a count of the nodes of a tree search, ``BIYOS_offset`` of the C header."""
 
 c_status = c_int
 c_real = c_double

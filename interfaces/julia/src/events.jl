@@ -5,6 +5,8 @@ const KINDS = (
     LibBiyos.BIYOS_EVTKND_INV,
     LibBiyos.BIYOS_EVTKND_SPAN,
     LibBiyos.BIYOS_EVTKND_ITER,
+    LibBiyos.BIYOS_EVTKND_NODE,
+    LibBiyos.BIYOS_EVTKND_SOL,
 )
 
 const LEVELS = Dict(
@@ -14,18 +16,22 @@ const LEVELS = Dict(
     LibBiyos.BIYOS_EVTLVL_ERR => Error,
 )
 
-const TRACES = (LibBiyos.BIYOS_EVTKND_SPAN, LibBiyos.BIYOS_EVTKND_ITER)
+const TRACES = (
+    LibBiyos.BIYOS_EVTKND_SPAN,
+    LibBiyos.BIYOS_EVTKND_ITER,
+    LibBiyos.BIYOS_EVTKND_NODE,
+)
 
 """
     Relay(env)
 
 Send the events of the biyos environment `env` to Julia logging, with the text
 as the message, the time and fields as key-value pairs and the module as the
-group. A message keeps its level. Iterations and spans go to `Debug`, which
-Julia's default logger hides. The library holds the relay's address, so its
-owner roots it until `env` is freed, and makes the calls on `env` and its models
-through [`guard`](@ref). A silent relay logs nothing. Either way it keeps the
-wall time of the last `solve` span, in seconds.
+group. An event keeps its level, except that iterations, nodes and spans go to
+`Debug`, which Julia's default logger hides. The library holds the relay's
+address, so its owner roots it until `env` is freed, and makes the calls on
+`env` and its models through [`guard`](@ref). A silent relay logs nothing.
+Either way it keeps the wall time of the last `solve` span, in seconds.
 """
 mutable struct Relay
     env::Ptr{LibBiyos.BIYOS_env}

@@ -81,6 +81,9 @@ enum class Option
     PresolveEmpty = BIYOS_OPT_PREEMPTY,
     PresolveSingle = BIYOS_OPT_PRESINGLE,
     NodeSelect = BIYOS_OPT_NODESEL,
+    TreeGapAbs = BIYOS_OPT_OPTGAPABS,
+    TreeGapRel = BIYOS_OPT_OPTGAPREL,
+    NodeLimit = BIYOS_OPT_MAXNODES,
 };
 
 enum class OptionKind

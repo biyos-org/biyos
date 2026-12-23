@@ -49,6 +49,7 @@ TERMINATIONS = {
     "BIYOS_TRM_CPULIM": biyos.Termination.CPU_LIMIT,
     "BIYOS_TRM_EVALLIM": biyos.Termination.EVALUATION_LIMIT,
     "BIYOS_TRM_STOP": biyos.Termination.STOP,
+    "BIYOS_TRM_NODELIM": biyos.Termination.NODE_LIMIT,
     "BIYOS_TRM_INFEAS": biyos.Termination.INFEASIBLE,
     "BIYOS_TRM_LOCINFEAS": biyos.Termination.LOCALLY_INFEASIBLE,
     "BIYOS_TRM_UNBND": biyos.Termination.UNBOUNDED,

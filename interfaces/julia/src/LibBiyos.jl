@@ -132,6 +132,9 @@ const BIYOS_OPT_PREFIXED = 54
 const BIYOS_OPT_PREEMPTY = 55
 const BIYOS_OPT_PRESINGLE = 56
 const BIYOS_OPT_NODESEL = 57
+const BIYOS_OPT_OPTGAPABS = 58
+const BIYOS_OPT_OPTGAPREL = 59
+const BIYOS_OPT_MAXNODES = 60
 const BIYOS_CHK_NONE = 1
 const BIYOS_CHK_CHEAP = 2
 const BIYOS_CHK_FULL = 3
@@ -157,6 +160,8 @@ const BIYOS_EVTKND_MSG = 1
 const BIYOS_EVTKND_INV = 2
 const BIYOS_EVTKND_SPAN = 3
 const BIYOS_EVTKND_ITER = 4
+const BIYOS_EVTKND_NODE = 5
+const BIYOS_EVTKND_SOL = 6
 const BIYOS_EVTLVL_DBG = 1
 const BIYOS_EVTLVL_INFO = 2
 const BIYOS_EVTLVL_WARN = 3
@@ -236,6 +241,7 @@ const BIYOS_TRM_TIMELIM = 202
 const BIYOS_TRM_CPULIM = 203
 const BIYOS_TRM_EVALLIM = 204
 const BIYOS_TRM_STOP = 205
+const BIYOS_TRM_NODELIM = 206
 const BIYOS_TRM_INFEAS = 301
 const BIYOS_TRM_LOCINFEAS = 302
 const BIYOS_TRM_UNBND = 303
@@ -4354,6 +4360,25 @@ function BIYOS_getresobj(res, val)
         (Ptr{BIYOS_result}, Ptr{BIYOS_real}),
         res,
         val,
+    )
+end
+
+function BIYOS_getresbnd(res, val)
+    return ccall(
+        (:BIYOS_getresbnd, libbiyos),
+        BIYOS_status,
+        (Ptr{BIYOS_result}, Ptr{BIYOS_real}),
+        res,
+        val,
+    )
+end
+
+function BIYOS_getnresnode(res)
+    return ccall(
+        (:BIYOS_getnresnode, libbiyos),
+        BIYOS_offset,
+        (Ptr{BIYOS_result},),
+        res,
     )
 end
 

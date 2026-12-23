@@ -74,7 +74,7 @@ set_time_limit_sec(model, 60)
 
 ## Messages {#sec-julia-events}
 
-Events go to Julia's logging ([Events and timing](#sec-events)). A message keeps its level. Iterations and spans go to the debug level, which Julia hides by default. This line shows them:
+Events go to Julia's logging ([Events and timing](#sec-events)). An event keeps its level, except that iterations, nodes and spans go to the debug level, which Julia hides by default. This line shows them:
 
 ```julia
 ENV["JULIA_DEBUG"] = "Biyos"

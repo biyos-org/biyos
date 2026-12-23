@@ -8,6 +8,7 @@
 
 #include <array>
 #include <cstddef>
+#include <limits>
 #include <span>
 #include <string>
 #include <string_view>
@@ -527,10 +528,37 @@ constexpr std::array kTable{
                "yet.",
         .versions = {.since = {0, 1, 0}},
     },
+    OptionSpec{
+        .id = Option::TreeGapAbs,
+        .name = "optgap_abs",
+        .scope = Scope::Model,
+        .rule = DoubleRule{.default_value = 1e-6, .lower = 0.0},
+        .doc = "Absolute tolerance of a tree search's gap between its incumbent and its bound, "
+               "apart from the gap test of gaptol_abs. No solve reads it yet.",
+        .versions = {.since = {0, 1, 0}},
+    },
+    OptionSpec{
+        .id = Option::TreeGapRel,
+        .name = "optgap_rel",
+        .scope = Scope::Model,
+        .rule = DoubleRule{.default_value = 1e-4, .lower = 0.0},
+        .doc = "Relative tolerance of a tree search's gap between its incumbent and its bound, "
+               "apart from the gap test of gaptol_rel. No solve reads it yet.",
+        .versions = {.since = {0, 1, 0}},
+    },
+    OptionSpec{
+        .id = Option::NodeLimit,
+        .name = "maxnodes",
+        .scope = Scope::Model,
+        .rule = IntRule{.default_value = (std::numeric_limits<int>::max)(), .lower = 0},
+        .doc = "Limit on the nodes a tree search solves. The largest value sets no limit. No solve "
+               "reads it yet.",
+        .versions = {.since = {0, 1, 0}},
+    },
 };
 
 static_assert(well_formed(kTable, kProject));
-static_assert(kTable.size() == static_cast<std::size_t>(Option::NodeSelect));
+static_assert(kTable.size() == static_cast<std::size_t>(Option::NodeLimit));
 
 }
 

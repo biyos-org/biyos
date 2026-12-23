@@ -31,6 +31,8 @@ int code_of(TerminationStatus termination) noexcept
         return 403;
     case TerminationStatus::UserStop:
         return 404;
+    case TerminationStatus::NodeLimit:
+        return 405;
     case TerminationStatus::SlowProgress:
         return 500;
     case TerminationStatus::NumericalTrouble:

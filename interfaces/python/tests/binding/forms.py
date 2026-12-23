@@ -431,6 +431,8 @@ def results(mdl: Model, x: Variable, c: Constraints) -> None:
     assert_type(res.getdual(), ResultStatus)
     assert_type(res.getclm(), Claim)
     assert_type(res.getobj(), float)
+    assert_type(res.getbnd(), float)
+    assert_type(res.getnnode(), int)
     assert_type(res.getx(one), float)
     assert_type(res.getx(x), float)
     assert_type(res.getx(flat), list[float])

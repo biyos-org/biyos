@@ -18,6 +18,7 @@ enum class TerminationStatus
     CpuTimeLimit = BIYOS_TRM_CPULIM,
     EvaluationLimit = BIYOS_TRM_EVALLIM,
     UserStop = BIYOS_TRM_STOP,
+    NodeLimit = BIYOS_TRM_NODELIM,
     Infeasible = BIYOS_TRM_INFEAS,
     LocallyInfeasible = BIYOS_TRM_LOCINFEAS,
     Unbounded = BIYOS_TRM_UNBND,

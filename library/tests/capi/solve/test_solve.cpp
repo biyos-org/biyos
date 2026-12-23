@@ -22,9 +22,11 @@ using biyos::test::scripted_table;
 using biyos::test::solved;
 using Reals = std::vector<double>;
 using Indices = std::vector<BIYOS_index>;
+using Lines = std::vector<std::string>;
 
 constexpr double kNear = 1e-5;
 constexpr double kUnset = 9.0;
+constexpr const char *kPinned = "singleton: removed 1, tightened 0, pinned 1";
 
 const Reals kPrimal{1.5, 0.0, 1.0, 0.5};
 const Reals kRows{-1.5, 1.5};
@@ -177,10 +179,42 @@ void add_callback(BIYOS_model *mdl, Inside &inside)
     ASSERT_EQ(BIYOS_addcon(mdl, 1, &fun, nullptr, &upper, nullptr), BIYOS_OK);
 }
 
-void keep_span(const BIYOS_event *evt, void *data)
+void build_maximised(BIYOS_model *mdl)
+{
+    const BIYOS_int kind = BIYOS_VARKND_CONT;
+    const double lower = 0.0;
+    const double upper = 1.0;
+    ASSERT_EQ(BIYOS_addvar(mdl, 1, &kind, &lower, &upper, nullptr), BIYOS_OK);
+    ASSERT_EQ(BIYOS_addfun(mdl, 1, nullptr), BIYOS_OK);
+    const BIYOS_index fun = 0;
+    const BIYOS_index var = 0;
+    const double coef = 1.0;
+    ASSERT_EQ(BIYOS_addlinterm(mdl, 1, &fun, &var, &coef), BIYOS_OK);
+    const BIYOS_int sense = BIYOS_OBJSENSE_MAX;
+    const BIYOS_int prio = 0;
+    const double weight = 1.0;
+    const BIYOS_status status = BIYOS_addobj(mdl, 1, &fun, &sense, &prio, &weight, nullptr);
+    ASSERT_EQ(status, BIYOS_OK);
+}
+
+void add_row(BIYOS_model *mdl, double lower, double upper)
+{
+    const BIYOS_index fun = 0;
+    ASSERT_EQ(BIYOS_addcon(mdl, 1, &fun, &lower, &upper, nullptr), BIYOS_OK);
+}
+
+void expect_unproved(const BIYOS_result *res, double bound)
+{
+    double value = 0.0;
+    EXPECT_EQ(BIYOS_getresbnd(res, &value), BIYOS_OK);
+    EXPECT_DOUBLE_EQ(value, bound);
+    EXPECT_EQ(BIYOS_getnresnode(res), 0);
+}
+
+void keep_line(const BIYOS_event *evt, void *data)
 {
     const std::string line = std::string(BIYOS_getevtmod(evt)) + "/" + BIYOS_getevttext(evt);
-    static_cast<std::vector<std::string> *>(data)->push_back(line);
+    static_cast<Lines *>(data)->push_back(line);
 }
 
 class ResultTest : public testing::Test
@@ -202,6 +236,61 @@ TEST_F(ResultTest, Optimum)
 {
     BIYOS_result *res = solved(model.get());
     expect_optimum(res);
+    EXPECT_EQ(BIYOS_freeres(res), BIYOS_OK);
+}
+
+TEST_F(ResultTest, Unproved)
+{
+    BIYOS_result *res = solved(model.get());
+    expect_unproved(res, -BIYOS_INF);
+    EXPECT_EQ(BIYOS_freeres(res), BIYOS_OK);
+}
+
+TEST_F(ResultTest, Maximised)
+{
+    const Model maximised{env};
+    build_maximised(maximised.get());
+    BIYOS_result *res = solved(maximised.get());
+    EXPECT_NEAR(objective_of(res), 1.0, kNear);
+    expect_unproved(res, BIYOS_INF);
+    EXPECT_EQ(BIYOS_freeres(res), BIYOS_OK);
+}
+
+TEST_F(ResultTest, Limited)
+{
+    ASSERT_EQ(BIYOS_setmdlintopt(model.get(), BIYOS_OPT_MAXITER, 1), BIYOS_OK);
+    BIYOS_result *res = solved(model.get());
+    EXPECT_EQ(BIYOS_getrestrm(res), BIYOS_TRM_ITERLIM);
+    expect_unproved(res, -BIYOS_INF);
+    EXPECT_EQ(BIYOS_freeres(res), BIYOS_OK);
+}
+
+TEST_F(ResultTest, Infeasible)
+{
+    const Model infeasible{env};
+    build_maximised(infeasible.get());
+    add_row(infeasible.get(), 2.0, 3.0);
+    BIYOS_result *res = solved(infeasible.get());
+    EXPECT_EQ(BIYOS_getrestrm(res), BIYOS_TRM_LOCINFEAS);
+    expect_unproved(res, BIYOS_INF);
+    EXPECT_EQ(BIYOS_freeres(res), BIYOS_OK);
+}
+
+TEST_F(ResultTest, Presolved)
+{
+    const Model pinned{env};
+    build_maximised(pinned.get());
+    add_row(pinned.get(), 0.5, 0.5);
+    Lines lines;
+    BIYOS_index id = -1;
+    const BIYOS_status added =
+        BIYOS_addmdlhook(pinned.get(), keep_line, &lines, BIYOS_EVTKND_MSG, BIYOS_EVTLVL_INFO, &id);
+    ASSERT_EQ(added, BIYOS_OK);
+    BIYOS_result *res = solved(pinned.get());
+    ASSERT_EQ(lines.size(), 1U);
+    EXPECT_NE(lines[0].find(kPinned), std::string::npos) << lines[0];
+    EXPECT_NEAR(objective_of(res), 0.5, kNear);
+    expect_unproved(res, BIYOS_INF);
     EXPECT_EQ(BIYOS_freeres(res), BIYOS_OK);
 }
 
@@ -276,6 +365,7 @@ TEST_F(ResultTest, Arguments)
                    "argument 'n': -1 is negative");
     expect_invalid(BIYOS_getresxrg(res, 0, 4, nullptr), "argument 'val': is null");
     expect_invalid(BIYOS_getresobj(res, nullptr), "argument 'val': is null");
+    expect_invalid(BIYOS_getresbnd(res, nullptr), "argument 'val': is null");
     expect_invalid(BIYOS_solve(model.get(), nullptr), "argument 'res': is null");
     EXPECT_EQ(BIYOS_freeres(res), BIYOS_OK);
 }
@@ -288,6 +378,8 @@ TEST_F(ResultTest, Null)
     EXPECT_EQ(BIYOS_getresdual(nullptr), BIYOS_RES_NONE);
     EXPECT_EQ(BIYOS_getresclm(nullptr), BIYOS_CLM_NONE);
     EXPECT_EQ(BIYOS_getresobj(nullptr, &value), BIYOS_ERR_BADARG);
+    EXPECT_EQ(BIYOS_getresbnd(nullptr, &value), BIYOS_ERR_BADARG);
+    EXPECT_EQ(BIYOS_getnresnode(nullptr), 0);
     EXPECT_EQ(BIYOS_getresxrg(nullptr, 0, 0, &value), BIYOS_ERR_BADARG);
     EXPECT_EQ(BIYOS_freeres(nullptr), BIYOS_OK);
     BIYOS_result *kept = solved(model.get());
@@ -350,10 +442,10 @@ TEST_F(ResultTest, Inside)
 
 TEST_F(ResultTest, Span)
 {
-    std::vector<std::string> spans;
+    Lines spans;
     BIYOS_index id = -1;
     const BIYOS_status added =
-        BIYOS_addmdlhook(model.get(), keep_span, &spans, BIYOS_EVTKND_SPAN, BIYOS_EVTLVL_DBG, &id);
+        BIYOS_addmdlhook(model.get(), keep_line, &spans, BIYOS_EVTKND_SPAN, BIYOS_EVTLVL_DBG, &id);
     ASSERT_EQ(added, BIYOS_OK);
     BIYOS_result *res = solved(model.get());
     EXPECT_EQ(std::count(spans.begin(), spans.end(), "solver/solve"), 2);

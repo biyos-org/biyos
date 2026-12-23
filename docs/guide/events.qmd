@@ -12,8 +12,12 @@ Every event has a kind:
 | `BIYOS_EVTKND_INV` | a failed check |
 | `BIYOS_EVTKND_SPAN` | a phase beginning or ending, with its time |
 | `BIYOS_EVTKND_ITER` | one iteration of a method, with its measures |
+| `BIYOS_EVTKND_NODE` | one node of a tree search |
+| `BIYOS_EVTKND_SOL` | a better solution found by a tree search |
 
-It also has a level, from `BIYOS_EVTLVL_DBG` up to `BIYOS_EVTLVL_ERR`, the module that sent it, such as `capi`, a text and a list of named fields.
+No solve sends the last two kinds yet.
+
+An event also has a level, from `BIYOS_EVTLVL_DBG` up to `BIYOS_EVTLVL_ERR`, the module that sent it, such as `capi`, a text and a list of named fields.
 
 ## Hooks {#sec-events-hooks}
 

@@ -120,6 +120,9 @@ BIYOS_API BIYOS_status BIYOS_interrupt(BIYOS_env *env);
 #define BIYOS_OPT_PREEMPTY 55
 #define BIYOS_OPT_PRESINGLE 56
 #define BIYOS_OPT_NODESEL 57
+#define BIYOS_OPT_OPTGAPABS 58
+#define BIYOS_OPT_OPTGAPREL 59
+#define BIYOS_OPT_MAXNODES 60
 
 #define BIYOS_CHK_NONE 1
 #define BIYOS_CHK_CHEAP 2
@@ -228,6 +231,8 @@ BIYOS_API BIYOS_status BIYOS_getmdloptsrc(const BIYOS_model *mdl, BIYOS_int opt,
 #define BIYOS_EVTKND_INV 2
 #define BIYOS_EVTKND_SPAN 3
 #define BIYOS_EVTKND_ITER 4
+#define BIYOS_EVTKND_NODE 5
+#define BIYOS_EVTKND_SOL 6
 
 #define BIYOS_EVTLVL_DBG 1
 #define BIYOS_EVTLVL_INFO 2
@@ -1460,6 +1465,7 @@ BIYOS_API BIYOS_status BIYOS_gethpatrg(BIYOS_model *mdl,
 #define BIYOS_TRM_CPULIM 203
 #define BIYOS_TRM_EVALLIM 204
 #define BIYOS_TRM_STOP 205
+#define BIYOS_TRM_NODELIM 206
 #define BIYOS_TRM_INFEAS 301
 #define BIYOS_TRM_LOCINFEAS 302
 #define BIYOS_TRM_UNBND 303
@@ -1493,6 +1499,8 @@ BIYOS_API BIYOS_int BIYOS_getresprim(const BIYOS_result *res);
 BIYOS_API BIYOS_int BIYOS_getresdual(const BIYOS_result *res);
 BIYOS_API BIYOS_int BIYOS_getresclm(const BIYOS_result *res);
 BIYOS_API BIYOS_status BIYOS_getresobj(const BIYOS_result *res, BIYOS_real *val);
+BIYOS_API BIYOS_status BIYOS_getresbnd(const BIYOS_result *res, BIYOS_real *val);
+BIYOS_API BIYOS_offset BIYOS_getnresnode(const BIYOS_result *res);
 BIYOS_API BIYOS_status BIYOS_getresxsp(const BIYOS_result *res,
                                        BIYOS_index n,
                                        const BIYOS_index *var,

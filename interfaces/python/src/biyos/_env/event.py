@@ -24,12 +24,18 @@ class EventKind(IntEnum):
         A phase beginning or ending, with the wall and CPU time.
     ITERATION
         One iteration of a method, with its measures.
+    NODE
+        One node of a tree search.
+    SOLUTION
+        A better solution found by a tree search.
     """
 
     MESSAGE = 1
     INVARIANT = 2
     SPAN = 3
     ITERATION = 4
+    NODE = 5
+    SOLUTION = 6
 
 
 class EventLevel(IntEnum):
