@@ -1,6 +1,7 @@
 #pragma once
 
 #include "core/numbers.hpp"
+#include "presolve/derive.hpp"
 #include "presolve/matrix.hpp"
 
 #include <span>
@@ -20,6 +21,8 @@ struct Multipliers
     std::span<Real> bounds;
 };
 
+Real bound_at(const Box &box, Index column, Side side) noexcept;
+bool kept(Real used, Real presolved) noexcept;
 void transfer(const Matrix &matrix, Index row, Real change, Multipliers multipliers) noexcept;
 void drop(const Matrix &matrix, Index row, Multipliers multipliers) noexcept;
 

@@ -58,6 +58,7 @@ using biyos::presolve::Step;
 using biyos::test::column;
 using biyos::test::Line;
 using biyos::test::model_of;
+using biyos::test::Sides;
 using biyos::test::sides_of;
 
 Model fixed_row(Real right)
@@ -479,6 +480,24 @@ TEST_F(EngineTest, Singletons)
     EXPECT_EQ(reduction.steps[1].slot, 0U);
     EXPECT_EQ(reduction.steps[2].slot, 2U);
     EXPECT_EQ(reduction.steps[2].row, 1);
+}
+
+TEST_F(EngineTest, Chain)
+{
+    Engine engine = made();
+    const Reduction reduction = reduced(engine, chained_rows());
+    Sides node = sides_of(reduction.matrix);
+    std::array<Real, 2> lambda{0.0, 0.0};
+    std::array<Real, 2> z{0.0, -2.0};
+    engine.undo(reduction, node.box(), Multipliers{.rows = lambda, .bounds = z});
+    EXPECT_TRUE(identical(lambda[1], -2.0));
+    EXPECT_TRUE(identical(z[1], 0.0));
+    node.upper[1] = 5.0;
+    lambda = {0.0, 0.0};
+    z = {0.0, -2.0};
+    engine.undo(reduction, node.box(), Multipliers{.rows = lambda, .bounds = z});
+    EXPECT_TRUE(identical(lambda[1], 0.0));
+    EXPECT_TRUE(identical(z[1], -2.0));
 }
 
 TEST_F(EngineTest, SingletonOff)
