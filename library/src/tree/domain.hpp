@@ -23,6 +23,12 @@ struct Change
     Real value;
 };
 
+struct Branch
+{
+    std::span<const Change> changes;
+    Real estimate;
+};
+
 class Box
 {
   public:
