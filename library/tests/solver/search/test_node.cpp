@@ -57,6 +57,7 @@ constexpr Side kOpenUpper{4.0, biyos::kInfinity};
 constexpr std::array kLimits{0, 1, 2, 3, 5, 8};
 constexpr std::array kPresolve{true, false};
 constexpr Real kPush = 30.0;
+constexpr Real kFloor = 4.5;
 constexpr Real kCap = 3.0;
 
 Mixed concave()
@@ -70,6 +71,13 @@ Mixed pushed()
 {
     Mixed mixed = bowl();
     mixed.linear = {-kPush, kPush};
+    return mixed;
+}
+
+Mixed floored()
+{
+    Mixed mixed = bowl();
+    mixed.rows[0].lower = kFloor;
     return mixed;
 }
 
@@ -289,6 +297,27 @@ TEST_F(NodeTest, Candidate)
     ASSERT_TRUE(solved.point);
     EXPECT_TRUE(solved.evaluation.candidate->converged);
     EXPECT_EQ(solved.evaluation.candidate->objective, rig.problem.objective(*solved.point));
+}
+
+TEST_F(NodeTest, Unconverged)
+{
+    Rig rig(built(bowl()), {.limit = 1});
+    const NodeResult solved = rig.solve(kFixed, kFixedTop);
+    ASSERT_TRUE(solved.evaluation.candidate);
+    EXPECT_FALSE(solved.evaluation.candidate->converged);
+}
+
+TEST_F(NodeTest, Violated)
+{
+    const Mixed mixed = floored();
+    Rig rig(built(mixed), {.limit = 1});
+    const NodeResult solved = rig.solve(kFixed, kFixedTop);
+    ASSERT_EQ(solved.evaluation.outcome, Outcome::Bounded);
+    ASSERT_TRUE(solved.point);
+    const Mixed::Row &sides = mixed.rows[0];
+    const Real row = (*solved.point)[0] + (*solved.point)[1];
+    ASSERT_FALSE(rig.tolerances.satisfies(row, sides.lower, sides.upper, {}));
+    EXPECT_FALSE(solved.evaluation.candidate);
 }
 
 TEST_F(NodeTest, Fractional)
