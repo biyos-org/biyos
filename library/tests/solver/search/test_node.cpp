@@ -499,7 +499,7 @@ TEST_F(NodeTest, Candidate)
     const std::optional<Candidate> candidate = rig.node.round();
     ASSERT_TRUE(candidate);
     EXPECT_TRUE(candidate->converged);
-    const Real objective = rig.problem.objective(rig.node.settled());
+    const Real objective = rig.problem.objective(rig.node.settled().x);
     EXPECT_TRUE(identical(candidate->objective, objective));
 }
 
@@ -511,10 +511,10 @@ TEST_F(NodeTest, Settled)
     const std::optional<Candidate> candidate = rig.node.round();
     ASSERT_TRUE(candidate);
     ASSERT_TRUE(solved.point);
-    ASSERT_EQ(rig.node.settled().size(), 2U);
+    ASSERT_EQ(rig.node.settled().x.size(), 2U);
     EXPECT_FALSE(rig.tolerances.satisfies_lower(sum(*solved.point), 1.0));
-    EXPECT_TRUE(rig.tolerances.satisfies_lower(sum(rig.node.settled()), 1.0));
-    const Real objective = rig.problem.objective(rig.node.settled());
+    EXPECT_TRUE(rig.tolerances.satisfies_lower(sum(rig.node.settled().x), 1.0));
+    const Real objective = rig.problem.objective(rig.node.settled().x);
     EXPECT_TRUE(identical(candidate->objective, objective));
     EXPECT_FALSE(identical(rig.problem.objective(*solved.point), objective));
 }
@@ -623,8 +623,8 @@ TEST_F(NodeTest, Clamped)
             EXPECT_FALSE(biyos::precedes(kUpper[j], (*solved.point)[j]));
         }
         ASSERT_TRUE(candidate);
-        EXPECT_TRUE(std::ranges::equal(rig.node.settled(), *solved.point, identical));
-        const Real objective = rig.problem.objective(rig.node.settled());
+        EXPECT_TRUE(std::ranges::equal(rig.node.settled().x, *solved.point, identical));
+        const Real objective = rig.problem.objective(rig.node.settled().x);
         EXPECT_TRUE(identical(candidate->objective, objective));
     }
 }

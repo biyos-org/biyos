@@ -8,6 +8,7 @@
 #include "core/stopping/convergence/optgap.hpp"
 #include "core/timing/deadline.hpp"
 #include "core/timing/timer.hpp"
+#include "solver/result.hpp"
 #include "solver/search/candidate.hpp"
 #include "solver/search/node.hpp"
 #include "tree/domain.hpp"
@@ -42,13 +43,14 @@ class Explorer final : public tree::Explorer
                                         const tree::Bounds &bounds) override;
 
     std::span<const Real> incumbent() const noexcept;
+    const Point &best() const noexcept;
 
   private:
     struct Found
     {
         std::string_view brick;
         Real objective = kInfinity;
-        std::vector<Real> x;
+        Point point;
     };
 
     bool closed(const tree::Node &node,
@@ -74,7 +76,7 @@ class Explorer final : public tree::Explorer
     Pins pins_;
     bool leaf_ = false;
     Found found_;
-    std::vector<Real> incumbent_;
+    Point best_;
 };
 
 }

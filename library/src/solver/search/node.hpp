@@ -61,7 +61,7 @@ class NodeSolve
              const Deadline &deadline,
              Timing timing);
     std::optional<tree::Candidate> round();
-    std::span<const Real> settled() const noexcept;
+    const Point &settled() const noexcept;
     Real sense() const;
 
   private:

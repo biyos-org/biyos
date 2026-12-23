@@ -218,9 +218,9 @@ std::optional<tree::Candidate> NodeSolve::round()
     return verified(run_->referee, settled_);
 }
 
-std::span<const Real> NodeSolve::settled() const noexcept
+const Point &NodeSolve::settled() const noexcept
 {
-    return std::span<const Real>(settled_.x).first(whole_.lower.size());
+    return settled_;
 }
 
 nlp::Referee NodeSolve::referee_of(const ipm::Form &form, Boxed &back, Timing timing)

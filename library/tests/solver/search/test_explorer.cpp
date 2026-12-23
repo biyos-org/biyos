@@ -12,6 +12,7 @@
 #include "models.hpp"
 #include "refusal.hpp"
 #include "rig.hpp"
+#include "solver/result.hpp"
 #include "solver/search/explorer.hpp"
 #include "tree/domain.hpp"
 #include "tree/search.hpp"
@@ -19,6 +20,7 @@
 
 #include <gtest/gtest.h>
 
+#include <algorithm>
 #include <memory>
 #include <optional>
 #include <span>
@@ -51,6 +53,8 @@ constexpr Node kNode{.id = 0,
                      .state = biyos::tree::State::Open};
 constexpr biyos::tree::Bounds kBounds{.pruning = 2.5, .proven = 1.5};
 constexpr biyos::Real kWide = 1e12;
+constexpr biyos::Real kNear = 1e-5;
+constexpr biyos::Real kSlope = -0.8;
 constexpr std::string_view kStale =
     "internal error: solver: tree node other than the one last evaluated";
 
@@ -182,6 +186,20 @@ TEST(ExplorerTest, Incumbent)
     EXPECT_TRUE(biyos::holds(biyos::VariableKind::Integer, whole, rig.tolerances));
     const biyos::Real objective = rig.problem.objective(explorer.incumbent());
     EXPECT_TRUE(biyos::identical(objective, result.tree.incumbent->objective));
+}
+
+TEST(ExplorerTest, Best)
+{
+    Rig rig(built(bowl()));
+    Explorer explorer = explorer_of(rig);
+    ASSERT_TRUE(searched(rig, explorer).tree.incumbent);
+    const biyos::solver::Point &best = explorer.best();
+    EXPECT_TRUE(std::ranges::equal(best.x, explorer.incumbent(), biyos::identical));
+    ASSERT_EQ(best.bounds.size(), 2U);
+    EXPECT_NEAR(best.bounds[0], kSlope, kNear);
+    EXPECT_NEAR(best.bounds[1], 0.0, kNear);
+    ASSERT_EQ(best.rows.size(), 1U);
+    EXPECT_NEAR(best.rows[0], 0.0, kNear);
 }
 
 TEST(ExplorerTest, Settled)
