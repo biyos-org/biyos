@@ -319,7 +319,9 @@ class Result(Held):
     def gettest(self, idx: Index) -> Criterion:
         """Read a stopping test of the report.
 
-        The report lists the tests of the preset the solve ran, in its order.
+        The report lists the tests of the preset the solve ran, in its order. A model
+        with a complement whose two bounds differ and are not both infinite adds the
+        test ``strong`` after ``complementarity``.
 
         Parameters
         ----------
