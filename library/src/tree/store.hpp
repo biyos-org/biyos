@@ -24,6 +24,7 @@ struct Node
 {
     std::uint64_t id;
     Real bound;
+    Real proven;
     Real estimate;
     Index parent;
     Index depth;
@@ -37,6 +38,7 @@ struct Child
 {
     std::span<const Change> changes;
     Real bound;
+    Real proven;
     Real estimate;
 };
 
@@ -45,7 +47,7 @@ class Store
   public:
     explicit Store(Box box);
 
-    Index root(Real bound, Real estimate);
+    Index root(Real bound, Real proven, Real estimate);
     std::span<const Index> add(Index parent, std::span<const Child> children);
     void close(Index slot);
     void move(Index slot);

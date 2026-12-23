@@ -36,9 +36,9 @@ Error full(std::string_view what)
     return Error(ErrorKind::NoMemory, std::string(kObject), "too many " + std::string(what));
 }
 
-void check_bound(Real bound)
+void check_bounds(const Child &child)
 {
-    if (std::isnan(bound))
+    if (std::isnan(child.bound) || std::isnan(child.proven))
     {
         throw internal("a node's bound is NaN");
     }
@@ -68,14 +68,14 @@ void claim_room(std::vector<T> &items, std::size_t extra, std::string_view what)
 
 Store::Store(Box box) : box_(std::move(box)) {}
 
-Index Store::root(Real bound, Real estimate)
+Index Store::root(Real bound, Real proven, Real estimate)
 {
     if (next_id_ != 0)
     {
         throw internal("root added twice");
     }
-    check_bound(bound);
-    const Child child{.changes = {}, .bound = bound, .estimate = estimate};
+    const Child child{.changes = {}, .bound = bound, .proven = proven, .estimate = estimate};
+    check_bounds(child);
     reserve(std::span(&child, 1));
     make_room(path_, 1);
     current_ = insert(-1, child);
@@ -92,7 +92,7 @@ std::span<const Index> Store::add(Index parent, std::span<const Child> children)
     }
     for (const Child &child : children)
     {
-        check_bound(child.bound);
+        check_bounds(child);
         box_.check(child.changes);
     }
     stage(children);
@@ -235,6 +235,7 @@ Index Store::insert(Index parent, const Child &child)
     nodes_[to_size(slot)] = {
         .id = next_id_++,
         .bound = child.bound,
+        .proven = child.proven,
         .estimate = child.estimate,
         .parent = parent,
         .depth = depth,

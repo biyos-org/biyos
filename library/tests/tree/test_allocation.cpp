@@ -134,7 +134,7 @@ Store empty_store()
 
 void add_root(Store &store)
 {
-    store.root(-1.0, 0.0);
+    store.root(-1.0, -2.0, 0.0);
 }
 
 Store rooted()
@@ -149,9 +149,9 @@ void add_children(Store &store)
     static const std::vector<Change> changes = rising(1.0, 9);
     const std::span<const Change> all(changes);
     const std::array<Child, 3> children{{
-        {.changes = all.first(1), .bound = 1.0, .estimate = 1.0},
-        {.changes = all.first(9), .bound = 2.0, .estimate = 2.0},
-        {.changes = all.first(4), .bound = 3.0, .estimate = 3.0},
+        {.changes = all.first(1), .bound = 1.0, .proven = 0.5, .estimate = 1.0},
+        {.changes = all.first(9), .bound = 2.0, .proven = 0.5, .estimate = 2.0},
+        {.changes = all.first(4), .bound = 3.0, .proven = 0.5, .estimate = 3.0},
     }};
     store.add(store.current(), children);
 }
@@ -195,7 +195,7 @@ Store thinned()
 void add_twins(Store &store)
 {
     static const std::vector<Change> changes = rising(1.0, 9);
-    const Child child{.changes = changes, .bound = 1.0, .estimate = 1.0};
+    const Child child{.changes = changes, .bound = 1.0, .proven = 0.5, .estimate = 1.0};
     const std::array<Child, 2> children{child, child};
     store.add(store.current(), children);
 }
@@ -204,7 +204,7 @@ bool failed_alias(std::size_t successes)
 {
     Store store = split();
     const std::span<const Change> held = store.changes(kHeldSlot);
-    const Child child{.changes = held, .bound = 1.0, .estimate = 1.0};
+    const Child child{.changes = held, .bound = 1.0, .proven = 0.5, .estimate = 1.0};
     const std::vector<Child> children(kTwins, child);
     if (!exhausted(successes, [&] { store.add(store.current(), children); }))
     {
@@ -228,8 +228,8 @@ std::size_t spent(Store &store, Index root)
     for (std::size_t depth = 1; depth < path.size(); ++depth)
     {
         const std::array<Child, 2> children{{
-            {.changes = all.last(depth % 3), .bound = 0.0, .estimate = 0.0},
-            {.changes = all.last(1), .bound = 0.0, .estimate = 0.0},
+            {.changes = all.last(depth % 3), .bound = 0.0, .proven = 0.5, .estimate = 0.0},
+            {.changes = all.last(1), .bound = 0.0, .proven = 0.5, .estimate = 0.0},
         }};
         const std::span<const Index> added = store.add(path[depth - 1], children);
         path[depth] = added[1];
@@ -313,7 +313,7 @@ TEST(AllocationTest, StoreClose)
 TEST(AllocationTest, SteadyStore)
 {
     Store store(fresh_box());
-    const Index root = store.root(0.0, 0.0);
+    const Index root = store.root(0.0, 0.0, 0.0);
     EXPECT_GT(spent(store, root), 0U);
     for (int round = 0; round < kRounds; ++round)
     {
@@ -334,7 +334,7 @@ TEST(AllocationTest, SteadySelector)
 TEST(AllocationTest, DriftingLengths)
 {
     Store store(fresh_box());
-    const Index root = store.root(0.0, 0.0);
+    const Index root = store.root(0.0, 0.0, 0.0);
     const std::vector<Change> changes = rising(1.0, kLongest);
     std::array<Index, kHeld> held{};
     const std::size_t start = allocated_bytes();
@@ -343,6 +343,7 @@ TEST(AllocationTest, DriftingLengths)
         const Child child{
             .changes = std::span(changes).first(length),
             .bound = 0.0,
+            .proven = 0.0,
             .estimate = 0.0,
         };
         Index &slot = held[length % kHeld];
