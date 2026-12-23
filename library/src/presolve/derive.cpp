@@ -63,8 +63,7 @@ std::optional<Candidate> candidate_of(const Relation &relation,
     }
     return Candidate{.side = side_of(row_side, coefficient),
                      .bound = bound,
-                     .rounding = rounding / scale,
-                     .derived = {.value = value, .reach = reach}};
+                     .derived = {.value = value, .rounding = rounding / scale, .reach = reach}};
 }
 
 }
@@ -153,10 +152,12 @@ Band tightest_of(std::span<const Source> sources,
     return {.absolute = (std::max)(rounding, tightest), .relative = 0.0};
 }
 
-std::optional<Real> meet(Derived derived, Noisy opposite) noexcept
+std::optional<Real> meet(Side side, Derived derived, Noisy opposite) noexcept
 {
-    const Noisy side{.value = derived.value, .noise = derived.reach.full};
-    if (Tolerances::exceeds(side, opposite) || Tolerances::exceeds(opposite, side))
+    const Noisy reached{.value = derived.value, .noise = derived.reach.full};
+    const Noisy rounded{.value = derived.value, .noise = derived.rounding};
+    const Noisy gap{.value = opposite.value, .noise = 0.0};
+    if (beyond(side, reached, opposite) || beyond(side, gap, rounded))
     {
         return std::nullopt;
     }
@@ -206,14 +207,14 @@ Outcome tighten(Column &column,
 {
     const Side side = candidate.side;
     const Derived &derived = candidate.derived;
-    const Noisy rounded{.value = derived.value, .noise = candidate.rounding};
+    const Noisy rounded{.value = derived.value, .noise = derived.rounding};
     if (!tighter(side, rounded, bound_at(column.bounds, side)))
     {
         return Outcome::Same;
     }
     const Noisy other = bound_of(column, opposite(side), tolerances);
     origin_at(column.origins, side) = {.row = from, .reach = derived.reach.full};
-    if (const std::optional<Real> value = meet(derived, other))
+    if (const std::optional<Real> value = meet(side, derived, other))
     {
         column.bounds.lower = *value;
         column.bounds.upper = *value;

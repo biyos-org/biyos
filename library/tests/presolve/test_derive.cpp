@@ -32,6 +32,7 @@ using biyos::presolve::Candidates;
 using biyos::presolve::candidates_of;
 using biyos::presolve::Derived;
 using biyos::presolve::Matrix;
+using biyos::presolve::meet;
 using biyos::presolve::Reach;
 using biyos::presolve::Relation;
 using biyos::presolve::Side;
@@ -242,29 +243,40 @@ TEST(DerivationTest, TightestScaled)
 
 TEST(DerivationTest, Meet)
 {
-    using biyos::presolve::meet;
-    const Derived derived{.value = 1.0, .reach = {.full = 1e-6, .radius = 4e-7}};
-    const std::optional<Real> inside = meet(derived, {.value = 1.0 + 1e-7, .noise = 1e-6});
+    const Derived derived{.value = 1.0, .rounding = 1e-12, .reach = {.full = 1e-6, .radius = 4e-7}};
+    const std::optional<Real> inside =
+        meet(Side::Lower, derived, {.value = 1.0 - 1e-7, .noise = 1e-6});
     ASSERT_TRUE(inside.has_value());
-    EXPECT_TRUE(identical(*inside, 1.0 + 1e-7));
-    const std::optional<Real> clamped = meet(derived, {.value = 1.0 + 5e-7, .noise = 1e-6});
+    EXPECT_TRUE(identical(*inside, 1.0 - 1e-7));
+    const std::optional<Real> clamped =
+        meet(Side::Lower, derived, {.value = 1.0 - 5e-7, .noise = 1e-6});
     ASSERT_TRUE(clamped.has_value());
-    EXPECT_TRUE(identical(*clamped, 1.0 + 4e-7));
-    const std::optional<Real> crossed = meet(derived, {.value = 1.0 - 5e-7, .noise = 1e-6});
-    ASSERT_TRUE(crossed.has_value());
-    EXPECT_TRUE(identical(*crossed, 1.0 - 4e-7));
-    const std::optional<Real> chained = meet(derived, {.value = 1.0 + 8e-7, .noise = 0.0});
-    ASSERT_TRUE(chained.has_value());
-    EXPECT_TRUE(identical(*chained, 1.0 + 4e-7));
-    EXPECT_FALSE(meet(derived, {.value = 1.0 + 3e-6, .noise = 1e-6}).has_value());
-    EXPECT_FALSE(meet(derived, {.value = kInfinity, .noise = 1e-6}).has_value());
+    EXPECT_TRUE(identical(*clamped, 1.0 - 4e-7));
+    const std::optional<Real> upper =
+        meet(Side::Upper, derived, {.value = 1.0 + 5e-7, .noise = 1e-6});
+    ASSERT_TRUE(upper.has_value());
+    EXPECT_TRUE(identical(*upper, 1.0 + 4e-7));
+    EXPECT_FALSE(meet(Side::Lower, derived, {.value = 1.0 - 3e-6, .noise = 1e-6}).has_value());
+    EXPECT_FALSE(meet(Side::Lower, derived, {.value = kInfinity, .noise = 1e-6}).has_value());
+}
+
+TEST(DerivationTest, MeetGap)
+{
+    const Derived derived{.value = 1.0, .rounding = 1e-12, .reach = {.full = 1e-6, .radius = 4e-7}};
+    const std::optional<Real> inside =
+        meet(Side::Lower, derived, {.value = 1.0 + 5e-13, .noise = 1e-6});
+    ASSERT_TRUE(inside.has_value());
+    EXPECT_TRUE(identical(*inside, 1.0 + 5e-13));
+    EXPECT_FALSE(meet(Side::Lower, derived, {.value = 1.0 + 2e-12, .noise = 1e-6}).has_value());
+    EXPECT_FALSE(meet(Side::Upper, derived, {.value = 1.0 - 2e-12, .noise = 1e-6}).has_value());
+    EXPECT_TRUE(meet(Side::Upper, derived, {.value = 1.0 - 5e-13, .noise = 1e-6}).has_value());
 }
 
 TEST(DerivationTest, MeetNoRadius)
 {
-    const Derived derived{.value = 1.0, .reach = {.full = 1e-6, .radius = 0.0}};
+    const Derived derived{.value = 1.0, .rounding = 1e-12, .reach = {.full = 1e-6, .radius = 0.0}};
     const std::optional<Real> pinned =
-        biyos::presolve::meet(derived, {.value = 1.0 - 5e-7, .noise = 1e-6});
+        meet(Side::Lower, derived, {.value = 1.0 - 5e-7, .noise = 1e-6});
     ASSERT_TRUE(pinned.has_value());
     EXPECT_TRUE(identical(*pinned, 1.0));
 }

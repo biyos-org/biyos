@@ -42,7 +42,7 @@ bool tighter(Side side, Noisy derived, Real bound) noexcept;
 Band tightest_of(std::span<const Source> sources,
                  Real rounding,
                  const Tolerances &tolerances) noexcept;
-std::optional<Real> meet(Derived derived, Noisy opposite) noexcept;
+std::optional<Real> meet(Side side, Derived derived, Noisy opposite) noexcept;
 bool conflicts(Side side, Noisy derived, Noisy opposite) noexcept;
 std::optional<Candidates> candidates_of(const Relation &relation,
                                         const Tolerances &tolerances) noexcept;

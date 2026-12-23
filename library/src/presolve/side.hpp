@@ -26,6 +26,7 @@ struct Reach
 struct Derived
 {
     Real value;
+    Real rounding;
     Reach reach;
 };
 
@@ -33,7 +34,6 @@ struct Candidate
 {
     Side side;
     Real bound;
-    Real rounding;
     Derived derived;
 };
 

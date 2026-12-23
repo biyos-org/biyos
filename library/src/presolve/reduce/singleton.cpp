@@ -91,7 +91,7 @@ Outcome bound(Matrix &matrix,
             sources[used++] = {.bound = candidate->bound,
                                .own = single.relation.bounds.band,
                                .scale = scale};
-            floor = (std::max)(floor, candidate->rounding);
+            floor = (std::max)(floor, candidate->derived.rounding);
         }
     }
     if (used == 2)

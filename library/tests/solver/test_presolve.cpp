@@ -50,6 +50,7 @@ using Reals = std::vector<Real>;
 constexpr Real kNear = 1e-6;
 constexpr Index kPinned = 1;
 constexpr Real kFeastol = 1e-6;
+constexpr Real kCoarse = 1e-3;
 constexpr std::string_view kConflict =
     "presolve: constraint 2 conflicts with its bounds, so the solve runs without presolve";
 constexpr std::string_view kNamedConflict =
@@ -151,13 +152,6 @@ Model meeting()
     return model;
 }
 
-std::vector<Index> indices_of(const Reals &values)
-{
-    std::vector<Index> indices(values.size());
-    std::iota(indices.begin(), indices.end(), Index{0});
-    return indices;
-}
-
 struct Lone
 {
     biyos::Variable column;
@@ -179,6 +173,13 @@ Model lone_model(const Lone &lone)
     model.add_constraints(std::array{row});
     biyos::test::add_objective(model, 0, ObjectiveSense::Minimize);
     return model;
+}
+
+std::vector<Index> indices_of(const Reals &values)
+{
+    std::vector<Index> indices(values.size());
+    std::iota(indices.begin(), indices.end(), Index{0});
+    return indices;
 }
 
 Model started(Model model, const Result &result)
@@ -405,4 +406,18 @@ TEST_F(PresolveTest, PinMeets)
                         .cost = -1.0};
         EXPECT_EQ(solve(lone_model(lone)).termination, TerminationStatus::LocallySolved) << k;
     }
+}
+
+TEST_F(PresolveTest, SmallScaleGap)
+{
+    env.options().set_double(Option::FeasAbs, kCoarse);
+    env.options().set_double(Option::FeasRel, kCoarse);
+    const Lone lone{.column = continuous(0.0, 1.5),
+                    .coefficient = kCoarse,
+                    .lower = kCoarse,
+                    .upper = kInfinity,
+                    .cost = 1.0};
+    const Result reduced = solve(lone_model(lone));
+    EXPECT_EQ(reduced.termination, TerminationStatus::LocallySolved);
+    EXPECT_NEAR(reduced.point.x[0], 1.0, kCoarse);
 }

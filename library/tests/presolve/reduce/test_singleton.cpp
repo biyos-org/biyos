@@ -50,6 +50,7 @@ using biyos::test::sides_of;
 using biyos::test::tolerances_at;
 
 constexpr Real kFeastol = 1e-6;
+constexpr Real kCoarse = 1e-3;
 const Real kAbove = std::nextafter(1.0, 2.0);
 
 Line single(Real coefficient, Real constant, Real lower, Real upper)
@@ -248,6 +249,18 @@ TEST_F(SingletonTest, Loose)
     EXPECT_FALSE(reduction.matrix.row(0).kept);
     EXPECT_TRUE(changes.columns.empty());
     EXPECT_EQ(reduction.matrix.n_tightened(), 0);
+}
+
+TEST_F(SingletonTest, SmallScaleGap)
+{
+    env_.options().set_double(Option::FeasAbs, kCoarse);
+    env_.options().set_double(Option::FeasRel, kCoarse);
+    const Reduction reduction =
+        reduced(one_row(column(0.0, 1.5), single(kCoarse, 0.0, kCoarse, kInfinity)), kRow);
+    const Column &bounded = reduction.matrix.column(0);
+    EXPECT_TRUE(identical(bounded.bounds.lower, 1.0));
+    EXPECT_TRUE(identical(bounded.bounds.upper, 1.5));
+    EXPECT_EQ(reduction.matrix.n_pinned(), 0);
 }
 
 TEST_F(SingletonTest, PinMeetsRow)
