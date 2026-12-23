@@ -47,6 +47,7 @@ add_library(biyos_internal ${internal_kind}
     core/options/text.cpp
     core/options/value.cpp
     core/stopping/convergence/complementarity.cpp
+    core/stopping/convergence/complements.cpp
     core/stopping/convergence/feasibility.cpp
     core/stopping/convergence/gap.cpp
     core/stopping/convergence/stationarity.cpp
@@ -386,6 +387,7 @@ add_library(biyos_internal ${internal_kind}
     relax/quadratic.cpp
     solver/bricks.cpp
     solver/mpcc/lift.cpp
+    solver/mpcc/measure.cpp
     solver/nlp/audit.cpp
     solver/nlp/lagrangian.cpp
     solver/nlp/point.cpp

@@ -8,11 +8,14 @@
 #include "ipm/form/problem.hpp"
 #include "ipm/form/residuals.hpp"
 #include "linalg/vector/norm.hpp"
+#include "solver/mpcc/lift.hpp"
+#include "solver/mpcc/measure.hpp"
 #include "solver/result.hpp"
 
 #include <cstddef>
 #include <optional>
 #include <span>
+#include <utility>
 #include <vector>
 
 namespace biyos::solver::nlp
@@ -54,6 +57,19 @@ bool inequality(const Entry &entry) noexcept
     return limited(entry) && !pinned(entry.lower, entry.upper);
 }
 
+void add_inequalities(std::span<const Entry> entries,
+                      std::span<const Real> values,
+                      std::vector<Real> &multipliers)
+{
+    for (std::size_t i = 0; i < entries.size(); ++i)
+    {
+        if (inequality(entries[i]))
+        {
+            multipliers.push_back(values[i]);
+        }
+    }
+}
+
 void bound_multipliers(std::span<const Entry> bounds,
                        std::span<const Entry> rows,
                        const Point &point,
@@ -67,13 +83,7 @@ void bound_multipliers(std::span<const Entry> bounds,
             multipliers.push_back(point.bounds[j]);
         }
     }
-    for (std::size_t i = 0; i < rows.size(); ++i)
-    {
-        if (inequality(rows[i]))
-        {
-            multipliers.push_back(point.rows[i]);
-        }
-    }
+    add_inequalities(rows, point.rows, multipliers);
 }
 
 void gaps_of(std::span<const Entry> bounds,
@@ -93,13 +103,22 @@ std::vector<Real> reserved(std::size_t capacity)
     return values;
 }
 
+std::vector<Entry> first(std::vector<Entry> entries, Index count)
+{
+    entries.resize(to_size(count));
+    return entries;
 }
 
-Recheck::Recheck(ipm::Problem &problem)
-    : problem_(problem), lagrangian_(problem), bounds_(ipm::entries_of(problem.variable_bounds())),
-      rows_(ipm::entries_of(problem.row_bounds())), values_(rows_.size()),
-      multipliers_(reserved(bounds_.size() + rows_.size())),
-      gaps_(reserved(bounds_.size() + rows_.size())), residual_(bounds_.size())
+}
+
+Recheck::Recheck(ipm::Problem &problem, mpcc::Measure measure)
+    : problem_(problem), lagrangian_(problem), measure_(std::move(measure)),
+      bounds_(first(ipm::entries_of(problem.variable_bounds()), measure_.prefix().variables)),
+      rows_(first(ipm::entries_of(problem.row_bounds()), measure_.prefix().rows)),
+      values_(to_size(problem.shape().rows)),
+      multipliers_(reserved(bounds_.size() + rows_.size() + measure_.sides().size())),
+      gaps_(reserved(bounds_.size() + rows_.size() + measure_.sides().size())),
+      residual_(bounds_.size())
 {
 }
 
@@ -116,13 +135,17 @@ Real Recheck::stationarity(const Point &point)
 const stopping::Report &Recheck::verify(const Point &point, stopping::Policy &policy, Timing timing)
 {
     problem_.rows(point.x, values_);
+    measure_.take(point.x, point.rows);
     place(point.x, bounds_);
     place(values_, rows_);
     bound_multipliers(bounds_, rows_, point, multipliers_);
+    add_inequalities(measure_.sides(), measure_.multipliers(), multipliers_);
     gaps_of(bounds_, rows_, point, gaps_);
+    add_gaps(measure_.sides(), measure_.multipliers(), gaps_);
     const stopping::Record record{
         .bounds = bounds_,
         .rows = rows_,
+        .complements = measure_.entries(),
         .stationarity = stationarity(point),
         .complementarity = linalg::infinity_norm(gaps_),
         .charge = std::nullopt,
@@ -135,6 +158,13 @@ const stopping::Report &Recheck::verify(const Point &point, stopping::Policy &po
         .iteration = std::nullopt,
         .deadline = nullptr};
     return policy.decide(record, timing);
+}
+
+void cut(Point &point, mpcc::Prefix prefix)
+{
+    point.x.resize(to_size(prefix.variables));
+    point.bounds.resize(to_size(prefix.variables));
+    point.rows.resize(to_size(prefix.rows));
 }
 
 }

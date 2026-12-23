@@ -29,6 +29,7 @@
 #include <gtest/gtest.h>
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstddef>
 #include <span>
@@ -39,8 +40,12 @@ namespace
 {
 
 using biyos::Claim;
+using biyos::Complement;
 using biyos::Env;
 using biyos::Evaluation;
+using biyos::Family;
+using biyos::Index;
+using biyos::kInfinity;
 using biyos::Lookup;
 using biyos::Model;
 using biyos::ObjectiveSense;
@@ -61,16 +66,20 @@ using biyos::solver::nlp::Expansion;
 using biyos::solver::nlp::Lagrangian;
 using biyos::solver::nlp::Presolved;
 using biyos::solver::nlp::Problem;
+using biyos::solver::nlp::Recheck;
 using biyos::stopping::Check;
 using biyos::stopping::check_of;
 using biyos::stopping::Complementarity;
 using biyos::stopping::kComplementarity;
+using biyos::stopping::kFeasibility;
 using biyos::stopping::kGap;
 using biyos::stopping::Kind;
 using biyos::stopping::kMultiplierCap;
 using biyos::stopping::kStationarity;
 using biyos::stopping::Report;
 using biyos::stopping::Verdict;
+using biyos::test::continuous;
+using biyos::test::paired;
 
 const std::vector<Real> kStart(4, 0.0);
 const std::vector<Real> kOptimum{1.5, 0.0, 1.0, 0.5};
@@ -80,6 +89,55 @@ constexpr Real kResidual = 1e-9;
 constexpr Real kShift = 1e-3;
 constexpr Real kActive = 1.5;
 constexpr Real kInside = 1e-3;
+constexpr Real kMu = 1e-8;
+constexpr Real kPenalty = 10.0;
+constexpr Real kSlack = 2.0;
+constexpr Real kPast = 2e-6;
+constexpr std::array kBounds{0.0, 100.0};
+
+struct Nearby
+{
+    Real lower;
+    Real x;
+    Real y;
+};
+
+constexpr std::array kNearby{Nearby{.lower = 100.0, .x = 100.0 + 5e-5, .y = 4e-5},
+                             Nearby{.lower = kFar, .x = kFar + 0.5, .y = 0.4}};
+
+Point at(Real x, Real y, std::vector<Real> rows)
+{
+    return {.x = {x, y, x, y}, .rows = std::move(rows), .bounds = {0.0, 0.0, 0.0, 0.0}};
+}
+
+Point penalised()
+{
+    const Real q = kMu / (kPenalty * kSlack + 1.0);
+    const Real lambda = kMu / kSlack - kPenalty * q;
+    Point point = at(2.0 + lambda / 2.0, q, {lambda, 1.0});
+    point.bounds[2] = kMu / kSlack;
+    point.bounds[3] = kPenalty * kSlack + 1.0;
+    return point;
+}
+
+Model preceded(Real centre)
+{
+    Model model = paired({.centre = centre});
+    const Complement linked = model.complement(0);
+    Complement pinned = linked;
+    pinned.lower = 2.0;
+    pinned.upper = 2.0;
+    model.set_complements(std::array<Index, 1>{0}, std::array{pinned});
+    model.add_complements(std::array{linked});
+    return model;
+}
+
+void expect_verdicts(const Report &report, Verdict feasibility, Verdict complementarity)
+{
+    EXPECT_EQ(check_of(report, kFeasibility).verdict, feasibility);
+    EXPECT_EQ(check_of(report, kStationarity).verdict, Verdict::Passed);
+    EXPECT_EQ(check_of(report, kComplementarity).verdict, complementarity);
+}
 
 struct Solved
 {
@@ -119,7 +177,17 @@ class Harness : public testing::Test
     Report verify(const Point &point, Stopping preset = Stopping::Kkt)
     {
         biyos::stopping::Policy policy(env.registry(), lookup, preset);
-        return biyos::solver::nlp::Recheck(problem).verify(point, policy, timing);
+        Recheck recheck(problem, biyos::test::measured(model, evaluation, lookup));
+        return recheck.verify(point, policy, timing);
+    }
+
+    Report rechecked(const Model &complemented, const Point &point)
+    {
+        Evaluation local(complemented, env.stream(), env.pool());
+        Problem lifted = biyos::test::adapted(complemented, local, lookup);
+        biyos::stopping::Policy policy(env.registry(), lookup, Stopping::Kkt);
+        Recheck recheck(lifted, biyos::test::measured(complemented, local, lookup));
+        return recheck.verify(point, policy, timing);
     }
 
     Env env;
@@ -269,6 +337,164 @@ TEST_F(VerifyTest, Gradient)
     {
         EXPECT_DOUBLE_EQ(gradient[j], expected[j]) << j;
     }
+}
+
+TEST_F(VerifyTest, Stationary)
+{
+    const Report report = rechecked(paired({}), at(1.0, 0.0, {-2.0, 1.0}));
+    expect_verdicts(report, Verdict::Passed, Verdict::Failed);
+    EXPECT_EQ(report.claim, Claim::None);
+}
+
+TEST_F(VerifyTest, Solution)
+{
+    for (const Real bound : kBounds)
+    {
+        const Model moved = paired({.lower = bound, .centre = bound + 2.0});
+        const Report report = rechecked(moved, at(bound + 2.0, 0.0, {0.0, 1.0}));
+        expect_verdicts(report, Verdict::Passed, Verdict::Passed);
+        EXPECT_EQ(report.claim, Claim::Local);
+    }
+}
+
+TEST_F(VerifyTest, Sign)
+{
+    for (const Real bound : kBounds)
+    {
+        const Model moved = paired({.slope = -1.0, .lower = bound, .centre = bound + 2.0});
+        const Report report = rechecked(moved, at(bound, kPast, {-4.0, -1.0}));
+        expect_verdicts(report, Verdict::Passed, Verdict::Failed);
+        EXPECT_GE(check_of(report, kComplementarity).value, 1.0);
+    }
+}
+
+TEST_F(VerifyTest, Unbounded)
+{
+    for (const Nearby &nearby : kNearby)
+    {
+        const Model moved = paired({.slope = -1.0, .lower = nearby.lower, .centre = nearby.x});
+        const Report report = rechecked(moved, at(nearby.x, nearby.y, {0.0, -1.0}));
+        expect_verdicts(report, Verdict::Passed, Verdict::Failed);
+        EXPECT_EQ(check_of(report, kComplementarity).value, 1.0);
+        EXPECT_EQ(report.claim, Claim::None);
+    }
+}
+
+TEST_F(VerifyTest, Allowance)
+{
+    for (const Nearby &nearby : kNearby)
+    {
+        const Real centre = nearby.lower + 2.0;
+        const Model moved = paired({.slope = 0.0, .lower = nearby.lower, .centre = centre});
+        const Real lambda = 2.0 * (nearby.x - centre);
+        const Report report = rechecked(moved, at(nearby.x, nearby.y, {lambda, 0.0}));
+        expect_verdicts(report, Verdict::Passed, Verdict::Passed);
+        EXPECT_EQ(report.claim, Claim::Local);
+    }
+}
+
+TEST_F(VerifyTest, Remote)
+{
+    constexpr Real kRemote = 1e8;
+    const Report report = rechecked(paired({.centre = kRemote}), at(kRemote, 50.0, {0.0, 1.0}));
+    EXPECT_EQ(check_of(report, kFeasibility).verdict, Verdict::Failed);
+    EXPECT_EQ(check_of(report, kFeasibility).value, 50.0);
+    EXPECT_EQ(report.claim, Claim::None);
+}
+
+TEST_F(VerifyTest, Unlinked)
+{
+    const Model mixed = preceded(4.0);
+    const Report wrong = rechecked(mixed, at(2.0, 0.0, {-5.0, 1.0, 1.0}));
+    expect_verdicts(wrong, Verdict::Passed, Verdict::Failed);
+    EXPECT_EQ(check_of(wrong, kComplementarity).value, 2.0);
+    const Report right = rechecked(mixed, at(2.0, 0.0, {-4.0, 0.0, 1.0}));
+    expect_verdicts(right, Verdict::Passed, Verdict::Passed);
+}
+
+TEST_F(VerifyTest, Pinned)
+{
+    const Report report = rechecked(preceded(4.0), at(3.0, 0.0, {-2.0, 0.0, 1.0}));
+    EXPECT_EQ(check_of(report, kFeasibility).verdict, Verdict::Failed);
+    EXPECT_EQ(check_of(report, kFeasibility).value, 1.0);
+    EXPECT_EQ(report.claim, Claim::None);
+}
+
+TEST_F(VerifyTest, Penalty)
+{
+    const Report report = rechecked(paired({}), penalised());
+    expect_verdicts(report, Verdict::Passed, Verdict::Passed);
+    EXPECT_EQ(report.claim, Claim::Local);
+}
+
+TEST_F(VerifyTest, Left)
+{
+    const Report report = rechecked(paired({.slope = 0.0}), at(0.0, 1.0, {-4.0, 0.0}));
+    expect_verdicts(report, Verdict::Passed, Verdict::Passed);
+    EXPECT_EQ(report.claim, Claim::Local);
+}
+
+TEST_F(VerifyTest, Own)
+{
+    Model banded = paired({});
+    const Point point = at(2.0, 1e-3, {0.0, 1.0});
+    EXPECT_EQ(rechecked(banded, point).claim, Claim::None);
+    banded.set_tolerances(Family::Complement,
+                          std::array<Index, 1>{0},
+                          std::array{1e-2},
+                          std::array{0.0});
+    expect_verdicts(rechecked(banded, point), Verdict::Passed, Verdict::Passed);
+}
+
+TEST_F(VerifyTest, Second)
+{
+    Model banded = preceded(2.0);
+    const Point point = at(2.0, 1e-3, {0.0, 0.0, 1.0});
+    EXPECT_EQ(rechecked(banded, point).claim, Claim::None);
+    banded.set_tolerances(Family::Complement,
+                          std::array<Index, 1>{1},
+                          std::array{1e-2},
+                          std::array{0.0});
+    expect_verdicts(rechecked(banded, point), Verdict::Passed, Verdict::Passed);
+}
+
+TEST_F(VerifyTest, Mean)
+{
+    constexpr Real kBound = 1e4;
+    Model bounded = paired({.slope = 2.0 * kBound});
+    bounded.set_variables(std::array<Index, 1>{1}, std::array{continuous(0.0, kInfinity)});
+    const Real x = 2.0 + 1.875e-5;
+    Point point = at(x, 0.0, {2.0 * (x - 2.0), kBound});
+    point.bounds[1] = kBound;
+    const Report report = rechecked(bounded, point);
+    EXPECT_EQ(check_of(report, kStationarity).verdict, Verdict::Passed);
+    EXPECT_EQ(check_of(report, kComplementarity).verdict, Verdict::Failed);
+    EXPECT_LT(check_of(report, kComplementarity).scale, kMultiplierCap);
+}
+
+TEST_F(VerifyTest, Lifted)
+{
+    Point point = at(2.0, 0.0, {0.0, 1.0});
+    point.x[2] = 5.0;
+    point.x[3] = 7.0;
+    EXPECT_EQ(rechecked(paired({}), point).claim, Claim::Local);
+}
+
+TEST_F(VerifyTest, Apart)
+{
+    const Report report = rechecked(paired({}), at(1.0, 1.0, {-2.0, 1.0}));
+    EXPECT_EQ(check_of(report, kFeasibility).verdict, Verdict::Failed);
+    EXPECT_EQ(report.claim, Claim::None);
+}
+
+TEST_F(VerifyTest, Cut)
+{
+    Point point = penalised();
+    const Point lifted = point;
+    biyos::solver::nlp::cut(point, {.variables = 2, .rows = 0});
+    EXPECT_EQ(point.x, (std::vector<Real>{lifted.x[0], lifted.x[1]}));
+    EXPECT_EQ(point.bounds, (std::vector<Real>{0.0, 0.0}));
+    EXPECT_TRUE(point.rows.empty());
 }
 
 class SlackTest : public Harness

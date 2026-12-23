@@ -195,7 +195,7 @@ Pick judged(const Entry &entry, const Tolerances &tolerances) noexcept
 Pick worst_of(const Record &record, const Tolerances &tolerances) noexcept
 {
     Pick worst;
-    for (const std::span<const Entry> entries : {*record.bounds, *record.rows})
+    for (const std::span<const Entry> entries : {*record.bounds, *record.rows, record.complements})
     {
         for (const Entry &entry : entries)
         {

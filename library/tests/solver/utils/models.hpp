@@ -8,6 +8,13 @@ namespace biyos::test
 
 constexpr Real kEdge = 5.0;
 
+struct Pairing
+{
+    Real slope = 1.0;
+    Real lower = 0.0;
+    Real centre = 2.0;
+};
+
 Variable continuous(Real lower, Real upper) noexcept;
 void add_objective(Model &model, Index function, ObjectiveSense sense);
 Model quadratic(ObjectiveSense sense);
@@ -25,5 +32,6 @@ Model heavy_row(Index fixed);
 Model overflowing(Index *evaluations = nullptr);
 Model weibull();
 Model underflowing();
+Model paired(const Pairing &pairing);
 
 }

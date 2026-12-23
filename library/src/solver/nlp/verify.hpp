@@ -4,6 +4,8 @@
 #include "core/stopping/stopping.hpp"
 #include "core/timing/timer.hpp"
 #include "ipm/form/problem.hpp"
+#include "solver/mpcc/lift.hpp"
+#include "solver/mpcc/measure.hpp"
 #include "solver/nlp/lagrangian.hpp"
 #include "solver/result.hpp"
 
@@ -15,7 +17,7 @@ namespace biyos::solver::nlp
 class Recheck
 {
   public:
-    explicit Recheck(ipm::Problem &problem);
+    Recheck(ipm::Problem &problem, mpcc::Measure measure);
 
     const stopping::Report &verify(const Point &point, stopping::Policy &policy, Timing timing);
 
@@ -24,6 +26,7 @@ class Recheck
 
     ipm::Problem &problem_;
     Lagrangian lagrangian_;
+    mpcc::Measure measure_;
     std::vector<stopping::Entry> bounds_;
     std::vector<stopping::Entry> rows_;
     std::vector<Real> values_;
@@ -31,5 +34,7 @@ class Recheck
     std::vector<Real> gaps_;
     std::vector<Real> residual_;
 };
+
+void cut(Point &point, mpcc::Prefix prefix);
 
 }

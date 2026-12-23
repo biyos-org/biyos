@@ -174,6 +174,7 @@ Result solve(Session &session, std::span<const Real> start)
     nlp::Referee referee(form,
                          {.presolved = presolved, .reduction = reduction, .engine = engine},
                          problem,
+                         mpcc::Measure(session.model(), session.evaluation(), lookup, lifted),
                          lookup,
                          stopping::Policy(env.registry(), lookup, preset),
                          timing);
@@ -182,6 +183,7 @@ Result solve(Session &session, std::span<const Real> start)
     Point point = referee.recover(outcome.iterate);
     const Report verified = referee.verify(point);
     const Real objective = settle(problem, point, timing);
+    nlp::cut(point, lifted.prefix);
     return result_of(std::move(point), problem, objective, verified, outcome.report);
 }
 

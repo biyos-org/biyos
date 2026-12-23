@@ -9,6 +9,7 @@
 #include "ipm/form/problem.hpp"
 #include "presolve/engine.hpp"
 #include "presolve/reduction.hpp"
+#include "solver/mpcc/measure.hpp"
 #include "solver/nlp/audit.hpp"
 #include "solver/nlp/point.hpp"
 #include "solver/nlp/presolved.hpp"
@@ -31,6 +32,7 @@ class Referee final : public ipm::Exit
     Referee(const ipm::Form &form,
             Postsolve postsolve,
             ipm::Problem &problem,
+            mpcc::Measure measure,
             const Lookup &lookup,
             stopping::Policy policy,
             Timing timing);

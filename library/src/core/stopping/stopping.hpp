@@ -63,6 +63,7 @@ struct Record
 {
     std::optional<std::span<const Entry>> bounds;
     std::optional<std::span<const Entry>> rows;
+    std::span<const Entry> complements = {};
     std::optional<Real> stationarity;
     std::optional<Real> complementarity;
     std::optional<Real> charge;

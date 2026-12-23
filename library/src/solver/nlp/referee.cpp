@@ -44,13 +44,14 @@ void note_refusal(Stream stream, const stopping::Report &report) noexcept
 Referee::Referee(const ipm::Form &form,
                  Postsolve postsolve,
                  ipm::Problem &problem,
+                 mpcc::Measure measure,
                  const Lookup &lookup,
                  stopping::Policy policy,
                  Timing timing)
     : reduction_(postsolve.reduction), engine_(postsolve.engine),
       expansion_(form, postsolve.presolved),
-      audit_(problem, postsolve.reduction.matrix, lookup, timing.stream), recheck_(problem),
-      policy_(std::move(policy)), timing_(timing)
+      audit_(problem, postsolve.reduction.matrix, lookup, timing.stream),
+      recheck_(problem, std::move(measure)), policy_(std::move(policy)), timing_(timing)
 {
 }
 
