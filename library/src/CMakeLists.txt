@@ -44,6 +44,7 @@ add_library(biyos_internal ${internal_kind}
     core/options/text.cpp
     core/options/value.cpp
     core/stopping/convergence/complementarity.cpp
+    core/stopping/convergence/complements.cpp
     core/stopping/convergence/feasibility.cpp
     core/stopping/convergence/gap.cpp
     core/stopping/convergence/stationarity.cpp
