@@ -209,6 +209,21 @@ TEST(IntervalTest, Division)
     EXPECT_TRUE((Interval(0.0, 1.0) / Interval::empty()).is_empty());
 }
 
+TEST(IntervalTest, Units)
+{
+    const Interval one = Interval::point(1.0);
+    const Interval third(-1.0 / 3, 0.1);
+    EXPECT_TRUE(exact(one * third, -1.0 / 3, 0.1));
+    EXPECT_TRUE(exact(third * one, -1.0 / 3, 0.1));
+    EXPECT_TRUE(exact(-one * third, -0.1, 1.0 / 3));
+    EXPECT_TRUE(exact(third / one, -1.0 / 3, 0.1));
+    EXPECT_TRUE(exact(third / -one, -0.1, 1.0 / 3));
+    EXPECT_TRUE(exact(one * kAll, -kInfinity, kInfinity));
+    EXPECT_TRUE(exact(Interval(-1.0, 1.0) * third, -1.0 / 3, 1.0 / 3));
+    EXPECT_TRUE(within(one / Interval::point(3.0), shifted(1.0 / 3, -1), shifted(1.0 / 3, 1)));
+    EXPECT_TRUE(holds(one / Interval::point(3.0), shifted(1.0 / 3, -1), shifted(1.0 / 3, 1)));
+}
+
 TEST(IntervalTest, Exact)
 {
     EXPECT_TRUE(exact(abs(Interval(-3.0, 2.0)), 0.0, 3.0));

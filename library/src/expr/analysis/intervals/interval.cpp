@@ -1,6 +1,7 @@
 #include "expr/analysis/intervals/interval.hpp"
 
 #include "core/numbers.hpp"
+#include "core/numeric/identical.hpp"
 #include "core/numeric/limits.hpp"
 #include "core/numeric/zero.hpp"
 #include "expr/analysis/intervals/rounding.hpp"
@@ -33,11 +34,20 @@ Real sum_up(Real left, Real right) noexcept
     return round_up(left + right);
 }
 
+bool is_unit(Real value) noexcept
+{
+    return identical(std::fabs(value), 1.0);
+}
+
 Real product_down(Real left, Real right) noexcept
 {
     if (is_zero(left) || is_zero(right))
     {
         return 0.0;
+    }
+    if (is_unit(left) || is_unit(right))
+    {
+        return left * right;
     }
     return round_down(left * right);
 }
@@ -48,6 +58,10 @@ Real product_up(Real left, Real right) noexcept
     {
         return 0.0;
     }
+    if (is_unit(left) || is_unit(right))
+    {
+        return left * right;
+    }
     return round_up(left * right);
 }
 
@@ -57,6 +71,10 @@ Real quotient_down(Real left, Real right) noexcept
     {
         return 0.0;
     }
+    if (is_unit(right))
+    {
+        return left / right;
+    }
     return round_down(left / right);
 }
 
@@ -65,6 +83,10 @@ Real quotient_up(Real left, Real right) noexcept
     if (is_zero(left))
     {
         return 0.0;
+    }
+    if (is_unit(right))
+    {
+        return left / right;
     }
     return round_up(left / right);
 }
