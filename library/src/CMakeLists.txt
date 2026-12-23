@@ -71,6 +71,7 @@ add_library(biyos_internal ${internal_kind}
     expr/analysis/intervals/powers.cpp
     expr/analysis/intervals/rounding.cpp
     expr/analysis/narrowing/arithmetic.cpp
+    expr/analysis/narrowing/elementary.cpp
     expr/analysis/narrowing/narrowing.cpp
     expr/analysis/narrowing/parts.cpp
     expr/evaluation/derivatives/derivative.cpp

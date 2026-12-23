@@ -4,8 +4,11 @@
 #include "core/numbers.hpp"
 #include "core/numeric/tolerances.hpp"
 #include "core/text/text.hpp"
+#include "expr/analysis/intervals/elementary.hpp"
 #include "expr/analysis/intervals/interval.hpp"
+#include "expr/analysis/intervals/periodic.hpp"
 #include "expr/analysis/narrowing/arithmetic.hpp"
+#include "expr/analysis/narrowing/elementary.hpp"
 #include "expr/graph/graph.hpp"
 #include "expr/graph/node.hpp"
 
@@ -74,27 +77,11 @@ void narrow_operands(const Pass &pass) noexcept
     case Operator::Variable:
     case Operator::ConstantPower:
     case Operator::Power:
-    case Operator::Exp:
-    case Operator::Log:
-    case Operator::Sqrt:
     case Operator::Sin:
     case Operator::Cos:
     case Operator::Tan:
-    case Operator::Abs:
-    case Operator::Asin:
-    case Operator::Acos:
-    case Operator::Atan:
-    case Operator::Sinh:
-    case Operator::Cosh:
-    case Operator::Tanh:
-    case Operator::Asinh:
-    case Operator::Acosh:
-    case Operator::Atanh:
-    case Operator::Entropy:
     case Operator::SignPower:
-    case Operator::Erf:
     case Operator::PiecewiseLinear:
-    case Operator::Atan2:
     case Operator::LessEqual:
     case Operator::GreaterEqual:
     case Operator::Equal:
@@ -118,11 +105,59 @@ void narrow_operands(const Pass &pass) noexcept
     case Operator::Division:
         narrowing::quotient(image, pass.operands);
         break;
+    case Operator::Exp:
+        child = narrowing::inverted(image, child, exp, log);
+        break;
+    case Operator::Log:
+        child = narrowing::inverted(image, child, log, exp);
+        break;
+    case Operator::Sqrt:
+        child = narrowing::inverted(image, child, sqrt, narrowing::square);
+        break;
+    case Operator::Abs:
+        child = narrowing::mirrored(image, child, abs, abs);
+        break;
     case Operator::Max:
         narrowing::maximum(image, pass.operands);
         break;
     case Operator::Min:
         narrowing::minimum(image, pass.operands);
+        break;
+    case Operator::Asin:
+        child = narrowing::inverted(image, child, asin, sin);
+        break;
+    case Operator::Acos:
+        child = narrowing::inverted(image, child, acos, cos);
+        break;
+    case Operator::Atan:
+        child = narrowing::inverted(image, child, atan, narrowing::principal_tangent);
+        break;
+    case Operator::Sinh:
+        child = narrowing::inverted(image, child, sinh, asinh);
+        break;
+    case Operator::Cosh:
+        child = narrowing::mirrored(image, child, cosh, acosh);
+        break;
+    case Operator::Tanh:
+        child = narrowing::inverted(image, child, tanh, atanh);
+        break;
+    case Operator::Asinh:
+        child = narrowing::inverted(image, child, asinh, sinh);
+        break;
+    case Operator::Acosh:
+        child = narrowing::inverted(image, child, acosh, cosh);
+        break;
+    case Operator::Atanh:
+        child = narrowing::inverted(image, child, atanh, tanh);
+        break;
+    case Operator::Entropy:
+        child = narrowing::bisected(image, child, entropy);
+        break;
+    case Operator::Erf:
+        child = narrowing::bisected(image, child, erf);
+        break;
+    case Operator::Atan2:
+        narrowing::angle(image, pass.operands);
         break;
     }
 }
