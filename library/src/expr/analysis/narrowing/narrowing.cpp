@@ -9,6 +9,7 @@
 #include "expr/analysis/intervals/periodic.hpp"
 #include "expr/analysis/narrowing/arithmetic.hpp"
 #include "expr/analysis/narrowing/elementary.hpp"
+#include "expr/analysis/narrowing/periodic.hpp"
 #include "expr/graph/graph.hpp"
 #include "expr/graph/node.hpp"
 
@@ -77,9 +78,6 @@ void narrow_operands(const Pass &pass) noexcept
     case Operator::Variable:
     case Operator::ConstantPower:
     case Operator::Power:
-    case Operator::Sin:
-    case Operator::Cos:
-    case Operator::Tan:
     case Operator::SignPower:
     case Operator::PiecewiseLinear:
     case Operator::LessEqual:
@@ -113,6 +111,15 @@ void narrow_operands(const Pass &pass) noexcept
         break;
     case Operator::Sqrt:
         child = narrowing::inverted(image, child, sqrt, narrowing::square);
+        break;
+    case Operator::Sin:
+        child = narrowing::sine(image, child);
+        break;
+    case Operator::Cos:
+        child = narrowing::cosine(image, child);
+        break;
+    case Operator::Tan:
+        child = narrowing::tangent(image, child);
         break;
     case Operator::Abs:
         child = narrowing::mirrored(image, child, abs, abs);

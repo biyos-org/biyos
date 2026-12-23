@@ -74,6 +74,7 @@ add_library(biyos_internal ${internal_kind}
     expr/analysis/narrowing/elementary.cpp
     expr/analysis/narrowing/narrowing.cpp
     expr/analysis/narrowing/parts.cpp
+    expr/analysis/narrowing/periodic.cpp
     expr/evaluation/derivatives/derivative.cpp
     expr/evaluation/derivatives/partials.cpp
     expr/evaluation/derivatives/reverse.cpp
