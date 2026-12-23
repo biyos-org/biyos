@@ -1,0 +1,271 @@
+#include "core/env/error.hpp"
+#include "core/numbers.hpp"
+#include "ipm/form/form.hpp"
+#include "ipm/form/problem.hpp"
+#include "mixed.hpp"
+#include "model/model.hpp"
+#include "models.hpp"
+#include "refusal.hpp"
+#include "rig.hpp"
+#include "solver/result.hpp"
+#include "solver/search/boxed.hpp"
+#include "solver/search/node.hpp"
+#include "tree/search.hpp"
+
+#include <gtest/gtest.h>
+
+#include <array>
+#include <string>
+#include <vector>
+
+namespace
+{
+
+using biyos::ErrorKind;
+using biyos::Real;
+using biyos::ipm::Bounds;
+using biyos::ipm::Form;
+using biyos::solver::Result;
+using biyos::solver::search::Boxed;
+using biyos::solver::search::NodeResult;
+using biyos::test::bowl;
+using biyos::test::built;
+using biyos::test::failure;
+using biyos::test::Mixed;
+using biyos::test::Rig;
+using biyos::test::Setup;
+using biyos::tree::Outcome;
+
+using Side = std::array<Real, 2>;
+
+constexpr Side kLower{0.0, 0.0};
+constexpr Side kUpper{4.0, 4.0};
+constexpr Side kRaised{2.0, 0.0};
+constexpr Side kFixed{1.0, 0.0};
+constexpr Side kFixedTop{1.0, 4.0};
+constexpr Side kCorner{4.0, 2.0};
+constexpr Side kOpenLower{0.0, -biyos::kInfinity};
+constexpr Side kOpenUpper{4.0, biyos::kInfinity};
+constexpr std::array kLimits{0, 1, 2, 3, 5, 8};
+constexpr std::array kPresolve{true, false};
+
+Mixed concave()
+{
+    Mixed mixed = bowl();
+    mixed.squares = {-1.0, 1.0};
+    return mixed;
+}
+
+Mixed ring(Real radius)
+{
+    Mixed mixed = bowl();
+    mixed.rows.push_back(
+        {.linear = {0.0, 0.0}, .squares = {1.0, 1.0}, .lower = radius, .upper = biyos::kInfinity});
+    return mixed;
+}
+
+Mixed free()
+{
+    Mixed mixed = bowl();
+    mixed.columns[1] = biyos::test::continuous(-biyos::kInfinity, biyos::kInfinity);
+    return mixed;
+}
+
+Mixed flipped()
+{
+    Mixed mixed = bowl();
+    mixed.linear = {2.8, 4.6};
+    mixed.squares = {-1.0, -1.0};
+    mixed.sense = biyos::ObjectiveSense::Maximize;
+    return mixed;
+}
+
+class NodeTest : public testing::Test
+{
+  protected:
+    static void expect_valid(Rig &rig,
+                             const NodeResult &solved,
+                             const Side &lower,
+                             const Side &upper)
+    {
+        const Result relaxed = rig.relaxation(lower, upper);
+        const Real optimum = rig.problem.sense() * relaxed.objective;
+        EXPECT_EQ(solved.evaluation.outcome, Outcome::Bounded);
+        if (solved.evaluation.proved)
+        {
+            EXPECT_LE(solved.evaluation.bound, optimum + rig.noise(optimum));
+        }
+    }
+
+    static void expect_dual(Rig &rig, const Side &lower, const Side &upper)
+    {
+        const NodeResult solved = rig.solve(lower, upper);
+        const Result relaxed = rig.relaxation(lower, upper);
+        const Real optimum = rig.problem.sense() * relaxed.objective;
+        const Real dual = rig.dual(relaxed, lower, upper);
+        ASSERT_EQ(solved.evaluation.outcome, Outcome::Bounded);
+        EXPECT_TRUE(solved.evaluation.proved);
+        EXPECT_LE(solved.evaluation.bound, optimum + rig.noise(optimum));
+        EXPECT_NEAR(solved.evaluation.bound, dual, rig.noise(dual));
+    }
+};
+
+TEST_F(NodeTest, Dual)
+{
+    Rig rig(built(bowl()));
+    expect_dual(rig, kLower, kUpper);
+    expect_dual(rig, kRaised, kUpper);
+}
+
+TEST_F(NodeTest, Pinned)
+{
+    Mixed mixed = bowl();
+    mixed.columns[0] = {.kind = biyos::VariableKind::Binary, .lower = 0.0, .upper = 1.0};
+    Rig rig(built(mixed));
+    const Bounds whole = rig.presolved.variable_bounds();
+    std::vector<Real> lower(whole.lower.begin(), whole.lower.end());
+    std::vector<Real> upper(whole.upper.begin(), whole.upper.end());
+    lower[0] = kFixed[0];
+    upper[0] = kFixed[0];
+    Boxed boxed(rig.presolved, {.lower = lower, .upper = upper, .own = whole.own});
+    const Form form = Form::build(boxed, rig.lookup, rig.timing);
+    EXPECT_EQ(form.counts().variables, rig.presolved.shape().variables - 1);
+    const NodeResult solved = rig.solve(kFixed, kFixedTop);
+    expect_valid(rig, solved, kFixed, kFixedTop);
+}
+
+TEST_F(NodeTest, Empty)
+{
+    Rig rig(built(bowl()));
+    const NodeResult solved = rig.solve(kCorner, kUpper);
+    EXPECT_EQ(solved.evaluation.outcome, Outcome::Infeasible);
+    EXPECT_TRUE(solved.evaluation.proved);
+    EXPECT_FALSE(solved.evaluation.candidate);
+}
+
+TEST_F(NodeTest, Limited)
+{
+    for (const int limit : kLimits)
+    {
+        SCOPED_TRACE(limit);
+        Rig rig(built(bowl()), {.limit = limit});
+        const NodeResult solved = rig.solve(kRaised, kUpper);
+        EXPECT_LE(solved.iterations, limit);
+        expect_valid(rig, solved, kRaised, kUpper);
+    }
+}
+
+TEST_F(NodeTest, Concave)
+{
+    Rig rig(built(concave()));
+    const NodeResult solved = rig.solve(kLower, kUpper);
+    EXPECT_EQ(solved.evaluation.outcome, Outcome::Bounded);
+    EXPECT_FALSE(solved.evaluation.proved);
+    ASSERT_TRUE(solved.point);
+    EXPECT_EQ(solved.evaluation.bound, rig.problem.objective(*solved.point));
+}
+
+TEST_F(NodeTest, Open)
+{
+    Rig rig(built(free()));
+    const NodeResult solved = rig.solve(kOpenLower, kOpenUpper);
+    EXPECT_EQ(solved.evaluation.outcome, Outcome::Bounded);
+    EXPECT_FALSE(solved.evaluation.proved);
+    ASSERT_TRUE(solved.point);
+    EXPECT_EQ(solved.evaluation.bound, rig.problem.objective(*solved.point));
+}
+
+TEST_F(NodeTest, Drifted)
+{
+    Rig rig(built(free()), {.limit = 1});
+    const NodeResult solved = rig.solve(kOpenLower, kOpenUpper);
+    EXPECT_EQ(solved.evaluation.outcome, Outcome::Bounded);
+    EXPECT_TRUE(solved.evaluation.proved);
+    EXPECT_EQ(solved.evaluation.bound, -biyos::kInfinity);
+}
+
+TEST_F(NodeTest, Row)
+{
+    Rig rig(built(ring(1.0)));
+    const NodeResult solved = rig.solve(kLower, kUpper);
+    EXPECT_TRUE(solved.evaluation.proved);
+    expect_valid(rig, solved, kLower, kUpper);
+}
+
+TEST_F(NodeTest, Local)
+{
+    Rig rig(built(ring(50.0)));
+    const NodeResult solved = rig.solve(kLower, kUpper);
+    EXPECT_EQ(solved.evaluation.outcome, Outcome::Infeasible);
+    EXPECT_FALSE(solved.evaluation.proved);
+}
+
+TEST_F(NodeTest, Maximum)
+{
+    Rig rig(built(flipped()));
+    expect_dual(rig, kLower, kUpper);
+    expect_dual(rig, kRaised, kUpper);
+}
+
+TEST_F(NodeTest, Presolve)
+{
+    for (const bool presolve : kPresolve)
+    {
+        SCOPED_TRACE(presolve);
+        Rig rig(built(bowl()), {.presolve = presolve});
+        expect_dual(rig, kRaised, kUpper);
+    }
+}
+
+TEST_F(NodeTest, Candidate)
+{
+    Rig rig(built(bowl()));
+    const NodeResult solved = rig.solve(kFixed, kFixedTop);
+    ASSERT_TRUE(solved.evaluation.candidate);
+    ASSERT_TRUE(solved.point);
+    EXPECT_TRUE(solved.evaluation.candidate->converged);
+    EXPECT_EQ(solved.evaluation.candidate->objective, rig.problem.objective(*solved.point));
+}
+
+TEST_F(NodeTest, Fractional)
+{
+    Rig rig(built(bowl()));
+    const NodeResult solved = rig.solve(kLower, kUpper);
+    EXPECT_FALSE(solved.evaluation.candidate);
+}
+
+TEST_F(NodeTest, Crossed)
+{
+    Rig rig(built(bowl()));
+    const auto solved = [&] { static_cast<void>(rig.solve(kCorner, kFixedTop)); };
+    EXPECT_EQ(failure(solved, ErrorKind::Internal),
+              "internal error: solver: node box with a lower side above its upper side");
+}
+
+TEST_F(NodeTest, Length)
+{
+    Rig rig(built(bowl()));
+    const std::vector<Real> short_side{0.0};
+    const auto solved = [&] { static_cast<void>(rig.solve(short_side, short_side)); };
+    EXPECT_EQ(failure(solved, ErrorKind::Internal),
+              "internal error: solver: node box of the wrong length");
+}
+
+}
+
+TEST_F(NodeTest, Interrupted)
+{
+    Rig rig(built(bowl()));
+    rig.env.interrupt().request();
+    const NodeResult solved = rig.solve(kLower, kUpper);
+    EXPECT_EQ(solved.iterations, 0);
+    EXPECT_NE(solved.evaluation.outcome, Outcome::Infeasible);
+}
+
+TEST_F(NodeTest, Late)
+{
+    Rig rig(built(bowl()), {.time = 0.0});
+    const NodeResult solved = rig.solve(kLower, kUpper);
+    EXPECT_EQ(solved.iterations, 0);
+    EXPECT_NE(solved.evaluation.outcome, Outcome::Infeasible);
+}
