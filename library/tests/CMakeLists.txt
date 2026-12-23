@@ -61,6 +61,7 @@ biyos_add_test(test_core
     core/stopping/test_optgap.cpp
     core/stopping/test_preset.cpp
     core/stopping/test_stopping.cpp
+    core/stopping/test_strong.cpp
     core/text/test_bignum.cpp
     core/text/test_chars.cpp
     core/text/test_name.cpp

@@ -386,18 +386,21 @@ Check feasibility_of(const Record &record, const Tolerances &tolerances) noexcep
     return reported(worst_of(record, tolerances), tolerances);
 }
 
-Check stationarity_of(const Record &record, const Tolerances &tolerances) noexcept
+Check stationarity_at(std::optional<Real> value,
+                      const Scales &scales,
+                      const Tolerances &tolerances) noexcept
 {
-    const Scales &scales = record.scales;
-    if (!record.stationarity || !scales.gradient || !scales.multipliers)
+    if (!value || !scales.gradient || !scales.multipliers)
     {
         return unchecked(Kind::Convergence);
     }
     const Real gradient = (std::max)(1.0, *scales.gradient);
-    return scaled_by(*record.stationarity,
-                     gradient,
-                     *scales.multipliers,
-                     tolerances.stationarity());
+    return scaled_by(*value, gradient, *scales.multipliers, tolerances.stationarity());
+}
+
+Check stationarity_of(const Record &record, const Tolerances &tolerances) noexcept
+{
+    return stationarity_at(record.stationarity, record.scales, tolerances);
 }
 
 Record stationarity_record(Real residual, Real gradient, std::span<const Real> rows) noexcept
@@ -429,14 +432,21 @@ Check gap_of(const Record &record, const Tolerances &tolerances) noexcept
     return check;
 }
 
-Check gap_stationarity_of(const Record &record, const Tolerances &tolerances) noexcept
+Check gap_stationarity_at(std::optional<Real> value,
+                          const Scales &scales,
+                          const Tolerances &tolerances) noexcept
 {
-    if (!record.stationarity || !record.scales.gradient)
+    if (!value || !scales.gradient)
     {
         return unchecked(Kind::Convergence);
     }
-    const Real gradient = (std::max)(1.0, *record.scales.gradient);
-    return scaled(*record.stationarity, gradient, tolerances.stationarity());
+    const Real gradient = (std::max)(1.0, *scales.gradient);
+    return scaled(*value, gradient, tolerances.stationarity());
+}
+
+Check gap_stationarity_of(const Record &record, const Tolerances &tolerances) noexcept
+{
+    return gap_stationarity_at(record.stationarity, record.scales, tolerances);
 }
 
 Check restoration_stationarity_of(const Record &record, const Tolerances &tolerances) noexcept

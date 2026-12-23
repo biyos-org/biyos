@@ -25,6 +25,7 @@ inline constexpr std::string_view kFeasibility = "feasibility";
 inline constexpr std::string_view kStationarity = "stationarity";
 inline constexpr std::string_view kComplementarity = "complementarity";
 inline constexpr std::string_view kGap = "gap";
+inline constexpr std::string_view kStrong = "strong";
 inline constexpr std::string_view kCertificate = "certificate";
 inline constexpr std::string_view kIterations = "iterations";
 inline constexpr std::string_view kDeadline = "deadline";
@@ -37,6 +38,19 @@ struct Entry
     Real lower;
     Real upper;
     Band own;
+};
+
+struct Duals
+{
+    Real a = 0.0;
+    Real b = 0.0;
+};
+
+struct Corners
+{
+    std::optional<Duals> lower;
+    std::optional<Duals> upper;
+    std::optional<Real> vanishing = {};
 };
 
 struct Multipliers
@@ -82,6 +96,7 @@ struct Record
     std::optional<std::span<const Entry>> bounds;
     std::optional<std::span<const Entry>> rows;
     std::span<const Entry> complements = {};
+    std::optional<std::span<const Corners>> corners = std::nullopt;
     std::optional<Real> stationarity;
     std::optional<Real> complementarity;
     std::optional<Real> charge;
@@ -166,10 +181,16 @@ Check scaled(Real value, Real scale, Band band) noexcept;
 Check scaled_by(Real value, Real floor, Multipliers multipliers, Band band) noexcept;
 Real product_of(const Entry &entry, Real multiplier) noexcept;
 Check feasibility_of(const Record &record, const Tolerances &tolerances) noexcept;
+Check stationarity_at(std::optional<Real> value,
+                      const Scales &scales,
+                      const Tolerances &tolerances) noexcept;
 Check stationarity_of(const Record &record, const Tolerances &tolerances) noexcept;
 Record stationarity_record(Real residual, Real gradient, std::span<const Real> rows) noexcept;
 Check complementarity_of(const Record &record, const Tolerances &tolerances) noexcept;
 Check gap_of(const Record &record, const Tolerances &tolerances) noexcept;
+Check gap_stationarity_at(std::optional<Real> value,
+                          const Scales &scales,
+                          const Tolerances &tolerances) noexcept;
 Check gap_stationarity_of(const Record &record, const Tolerances &tolerances) noexcept;
 Check restoration_stationarity_of(const Record &record, const Tolerances &tolerances) noexcept;
 Check gap_complementarity_of(const Record &record, const Tolerances &tolerances) noexcept;

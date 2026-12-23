@@ -53,6 +53,7 @@ using biyos::TimingTree;
 using biyos::Tolerances;
 using biyos::stopping::Check;
 using biyos::stopping::check_of;
+using biyos::stopping::Corners;
 using biyos::stopping::detection_of;
 using biyos::stopping::Entry;
 using biyos::stopping::error_of;
@@ -94,7 +95,7 @@ constexpr std::array<std::string_view, 6> kNames{"feasibility",
                                                  "certificate",
                                                  "iterations",
                                                  "deadline"};
-constexpr std::array<std::string_view, 12> kBricks{"optgap",
+constexpr std::array<std::string_view, 14> kBricks{"optgap",
                                                    "nodes",
                                                    "feasibility",
                                                    "stationarity",
@@ -103,6 +104,8 @@ constexpr std::array<std::string_view, 12> kBricks{"optgap",
                                                    "gap_complementarity",
                                                    "gap",
                                                    "restoration_stationarity",
+                                                   "strong",
+                                                   "gap_strong",
                                                    "certificate",
                                                    "iterations",
                                                    "deadline"};
@@ -158,6 +161,7 @@ Record filled(const Deadline &deadline)
     Record record;
     record.bounds = std::span<const Entry>{};
     record.rows = std::span<const Entry>{};
+    record.corners = std::span<const Corners>{};
     record.stationarity = 0.0;
     record.complementarity = 0.0;
     record.gap = 0.0;

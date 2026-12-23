@@ -8,6 +8,7 @@
 #include "core/stopping/convergence/feasibility.hpp"
 #include "core/stopping/convergence/gap.hpp"
 #include "core/stopping/convergence/stationarity.hpp"
+#include "core/stopping/convergence/strong.hpp"
 #include "core/stopping/detection/certificate.hpp"
 #include "core/stopping/limit/deadline.hpp"
 #include "core/stopping/limit/iterations.hpp"
@@ -62,6 +63,16 @@ std::unique_ptr<StoppingTest> make_restoration_stationarity(const Lookup &lookup
     return std::make_unique<stopping::RestorationStationarity>(lookup);
 }
 
+std::unique_ptr<StoppingTest> make_strong(const Lookup &lookup)
+{
+    return std::make_unique<stopping::Strong>(lookup);
+}
+
+std::unique_ptr<StoppingTest> make_gap_strong(const Lookup &lookup)
+{
+    return std::make_unique<stopping::GapStrong>(lookup);
+}
+
 std::unique_ptr<StoppingTest> make_certificate(const Lookup &lookup)
 {
     return std::make_unique<stopping::Certificate>(lookup);
@@ -86,6 +97,8 @@ void add_stopping(Registry &registry)
     registry.add<StoppingTest>("gap_complementarity", {}, make_gap_complementarity);
     registry.add<StoppingTest>("gap", {}, make_gap);
     registry.add<StoppingTest>("restoration_stationarity", {}, make_restoration_stationarity);
+    registry.add<StoppingTest>(stopping::kStrong, {}, make_strong);
+    registry.add<StoppingTest>("gap_strong", {}, make_gap_strong);
     registry.add<StoppingTest>("certificate", {}, make_certificate);
     registry.add<StoppingTest>("iterations", {}, make_iterations);
     registry.add<StoppingTest>("deadline", {}, make_deadline);
