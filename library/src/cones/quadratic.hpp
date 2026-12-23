@@ -1,0 +1,67 @@
+#pragma once
+
+#include "cones/cone.hpp"
+#include "core/numbers.hpp"
+
+#include <cstddef>
+#include <span>
+
+namespace biyos::cones
+{
+
+struct Split
+{
+    Real lower;
+    Real upper;
+};
+
+struct Slope
+{
+    Real first;
+    Real last;
+    Real along;
+    Real across;
+    Real size;
+};
+
+class Quadratic : public Cone
+{
+  public:
+    Quadratic(Index dimension, std::size_t heads) noexcept;
+
+    Index degree() const noexcept override;
+    bool interior(std::span<const Real> u, std::span<Real> scratch) const noexcept override;
+    Real barrier(std::span<const Real> u, std::span<Real> scratch) const noexcept override;
+    void gradient(std::span<const Real> u,
+                  std::span<Real> g,
+                  std::span<Real> scratch) const noexcept override;
+    void hessian(std::span<const Real> u,
+                 std::span<Real> h,
+                 std::span<Real> scratch) const noexcept override;
+    void inverse_hessian(std::span<const Real> u,
+                         std::span<Real> h,
+                         std::span<Real> scratch) const noexcept override;
+    void conjugate(std::span<const Real> w,
+                   std::span<Real> u,
+                   std::span<Real> scratch) const noexcept override;
+
+  protected:
+    Real radius(std::span<const Real> u) const noexcept;
+
+  private:
+    virtual Real head(std::span<const Real> u) const noexcept = 0;
+    Real distance(std::span<const Real> u,
+                  std::span<const Real> du,
+                  std::span<Real> scratch) const noexcept override;
+
+    Split split_of(std::span<const Real> u) const noexcept;
+    Slope slope_of(std::span<const Real> u, std::span<const Real> du, int shift) const noexcept;
+    std::size_t partner(std::size_t k) const noexcept;
+    Real sign(std::size_t k) const noexcept;
+
+    std::size_t heads_;
+};
+
+Real eigenvalue(Real first, Real second, Real cross) noexcept;
+
+}

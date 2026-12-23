@@ -2,6 +2,8 @@
 
 #include "cones/kinds.hpp"
 #include "cones/nonnegative.hpp"
+#include "cones/rotated.hpp"
+#include "cones/second.hpp"
 #include "core/env/error.hpp"
 #include "core/numbers.hpp"
 
@@ -74,7 +76,9 @@ std::unique_ptr<Cone> make(ConeKind kind, Index dimension)
     case ConeKind::Nonnegative:
         return std::make_unique<Nonnegative>(dimension);
     case ConeKind::SecondOrder:
+        return std::make_unique<SecondOrder>(dimension);
     case ConeKind::Rotated:
+        return std::make_unique<Rotated>(dimension);
     case ConeKind::Exponential:
     case ConeKind::DualExponential:
     case ConeKind::Power:

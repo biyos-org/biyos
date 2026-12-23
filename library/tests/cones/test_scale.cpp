@@ -1,4 +1,6 @@
+#include "cones/kinds.hpp"
 #include "core/numbers.hpp"
+#include "core/numeric/limits.hpp"
 #include "core/numeric/tolerances.hpp"
 #include "harness.hpp"
 #include "points.hpp"
@@ -13,6 +15,7 @@
 namespace
 {
 
+using biyos::ConeKind;
 using biyos::Real;
 using biyos::Tolerances;
 using biyos::test::drawn;
@@ -181,5 +184,16 @@ TEST(ScaleTest, Step)
             expect_step(harness, tolerances, u, drawn(shape.dimension, engine));
             expect_step(harness, tolerances, u, negated(u));
         }
+    }
+}
+
+TEST(ScaleTest, Infinite)
+{
+    Harness harness({.kind = ConeKind::SecondOrder, .dimension = 3});
+    const Reals du{biyos::kInfinity, 1.0, 0.0};
+    for (const int exponent : kFar)
+    {
+        SCOPED_TRACE(exponent);
+        EXPECT_TRUE(std::isnan(harness.step(scaled(harness.axis(), exponent), du, 1.0)));
     }
 }

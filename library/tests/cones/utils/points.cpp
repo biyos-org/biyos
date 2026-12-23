@@ -32,6 +32,26 @@ Reals nonnegative_point(Index dimension, Engine &engine)
     return u;
 }
 
+Reals second_point(Index dimension, Engine &engine)
+{
+    Uniform lift(0.2, 2.0);
+    Reals u = drawn(dimension, engine);
+    const std::span<const Real> z = std::span<const Real>(u).subspan(1);
+    u[0] = norm(z) + lift(engine);
+    return u;
+}
+
+Reals rotated_point(Index dimension, Engine &engine)
+{
+    Uniform first(0.5, 2.0);
+    Uniform lift(0.2, 1.0);
+    Reals u = drawn(dimension, engine);
+    const std::span<const Real> z = std::span<const Real>(u).subspan(2);
+    u[0] = first(engine);
+    u[1] = dot(z, z) / (2.0 * u[0]) + lift(engine);
+    return u;
+}
+
 }
 
 Tolerances tolerances()
@@ -47,7 +67,9 @@ Reals interior_of(const Shape &shape, Engine &engine)
     case ConeKind::Nonnegative:
         return nonnegative_point(shape.dimension, engine);
     case ConeKind::SecondOrder:
+        return second_point(shape.dimension, engine);
     case ConeKind::Rotated:
+        return rotated_point(shape.dimension, engine);
     case ConeKind::Exponential:
     case ConeKind::DualExponential:
     case ConeKind::Power:
@@ -82,6 +104,11 @@ Real magnitude(std::span<const Real> a, std::span<const Real> b)
         sum += std::abs(a[k] * b[k]);
     }
     return sum;
+}
+
+Real norm(std::span<const Real> v)
+{
+    return std::sqrt(dot(v, v));
 }
 
 Reals moved(std::span<const Real> u, std::span<const Real> du, Real alpha)

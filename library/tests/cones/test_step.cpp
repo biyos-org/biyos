@@ -3,10 +3,13 @@
 #include "core/numeric/limits.hpp"
 #include "core/numeric/tolerances.hpp"
 #include "harness.hpp"
+#include "near.hpp"
+#include "noise.hpp"
 #include "points.hpp"
 
 #include <gtest/gtest.h>
 
+#include <array>
 #include <cmath>
 #include <span>
 
@@ -17,22 +20,102 @@ using biyos::ConeKind;
 using biyos::kEpsilon;
 using biyos::Real;
 using biyos::Tolerances;
+using biyos::test::agrees;
+using biyos::test::dot;
 using biyos::test::drawn;
+using biyos::test::Edge;
 using biyos::test::Engine;
 using biyos::test::Harness;
 using biyos::test::interior_of;
 using biyos::test::kDraws;
+using biyos::test::kGaps;
+using biyos::test::kRatios;
 using biyos::test::kShapes;
 using biyos::test::label;
+using biyos::test::magnitude;
 using biyos::test::moved;
+using biyos::test::near_point;
 using biyos::test::negated;
 using biyos::test::Reals;
+using biyos::test::rounding;
 using biyos::test::Shape;
 
 constexpr Real kInside = 0.99;
 constexpr Real kOutside = 1.01;
 constexpr Real kThird = 1.0 / 3.0;
 constexpr Real kNear = 1e-12;
+constexpr Real kSlight = 3e-9;
+
+constexpr std::array kBarriers{1e-6, 1e-7, 1e-8, 1e-9, 1e-10};
+
+constexpr std::array kRound{
+    Shape{.kind = ConeKind::SecondOrder, .dimension = 2},
+    Shape{.kind = ConeKind::SecondOrder, .dimension = 5},
+    Shape{.kind = ConeKind::Rotated, .dimension = 3},
+    Shape{.kind = ConeKind::Rotated, .dimension = 6},
+};
+
+constexpr std::array kPromised{
+    Shape{.kind = ConeKind::Nonnegative, .dimension = 2},
+    Shape{.kind = ConeKind::Nonnegative, .dimension = 3},
+    Shape{.kind = ConeKind::Nonnegative, .dimension = 10},
+    Shape{.kind = ConeKind::SecondOrder, .dimension = 2},
+    Shape{.kind = ConeKind::SecondOrder, .dimension = 3},
+    Shape{.kind = ConeKind::SecondOrder, .dimension = 10},
+    Shape{.kind = ConeKind::Rotated, .dimension = 2},
+    Shape{.kind = ConeKind::Rotated, .dimension = 3},
+    Shape{.kind = ConeKind::Rotated, .dimension = 10},
+};
+
+Reals normal_of(ConeKind kind, std::span<const Real> p)
+{
+    Reals normal = negated(p);
+    normal[0] = p[0];
+    if (kind == ConeKind::Rotated)
+    {
+        normal[0] = p[1];
+        normal[1] = p[0];
+    }
+    return normal;
+}
+
+Real noise_at(ConeKind kind, std::span<const Real> u, std::span<const Real> p)
+{
+    const Reals normal = normal_of(kind, p);
+    const Real moment = magnitude(normal, u) + magnitude(normal, moved(p, u, -1.0));
+    return rounding(u.size(), moment / dot(normal, u));
+}
+
+void expect_chord(Harness &harness, const Shape &shape, const Edge &edge, Engine &engine)
+{
+    const Reals u = near_point(shape, edge, engine);
+    const Reals p = near_point(shape, {.gap = 0.0, .ratio = 1.0}, engine);
+    const Real alpha = harness.step(u, moved(p, u, -1.0), 1.0);
+    EXPECT_TRUE(agrees(alpha, 1.0, noise_at(shape.kind, u, p))) << edge.gap << " " << edge.ratio;
+}
+
+void expect_promise(Harness &harness, const Shape &shape, Real mu, Engine &engine)
+{
+    const Reals u = near_point(shape, {.gap = mu, .ratio = 1.0}, engine);
+    const Reals du = drawn(shape.dimension, engine);
+    const Real alpha = harness.step(u, du, 1.0 - mu);
+    if (std::isfinite(alpha))
+    {
+        EXPECT_TRUE(harness.interior(moved(u, du, alpha))) << mu;
+    }
+}
+
+void expect_kept(Harness &harness, const Shape &shape, Real mu, Engine &engine)
+{
+    const Reals u = near_point(shape, {.gap = mu, .ratio = 1.0}, engine);
+    const Reals du = drawn(shape.dimension, engine);
+    const Real far = harness.step(u, du, 1.0);
+    if (std::isfinite(far))
+    {
+        const Real noise = noise_at(shape.kind, u, moved(u, du, far));
+        EXPECT_GE(harness.step(u, du, 1.0 - mu), (1.0 - 2.0 * (mu + noise)) * far) << mu;
+    }
+}
 
 void expect_boundary(Harness &harness,
                      const Tolerances &tolerances,
@@ -123,6 +206,85 @@ TEST(StepTest, Apex)
     }
 }
 
+TEST(StepTest, Lateral)
+{
+    const Tolerances tolerances = biyos::test::tolerances();
+    Harness harness({.kind = ConeKind::SecondOrder, .dimension = 3});
+    const Reals e = harness.axis();
+    for (const Real head : {0.5, -0.5, -kSlight})
+    {
+        SCOPED_TRACE(head);
+        const Real expected = 1.0 / (1.0 - head);
+        EXPECT_TRUE(tolerances.is_zero(harness.step(e, Reals{head, 1.0, 0.0}, 1.0) - expected));
+    }
+}
+
+TEST(StepTest, Opposite)
+{
+    Harness harness({.kind = ConeKind::SecondOrder, .dimension = 3});
+    for (const Real gap : kGaps)
+    {
+        SCOPED_TRACE(gap);
+        const Real expected = 5.0 + gap / 2.0;
+        const Real alpha = harness.step(Reals{5.0 + gap, 3.0, 4.0}, Reals{-1.0, -0.6, -0.8}, 1.0);
+        EXPECT_TRUE(agrees(alpha, expected, rounding(3, expected)));
+    }
+}
+
+TEST(StepTest, Chord)
+{
+    for (const Shape &shape : kRound)
+    {
+        SCOPED_TRACE(label(shape));
+        Harness harness(shape);
+        Engine engine(19);
+        for (const Real gap : kGaps)
+        {
+            for (const Real ratio : kRatios)
+            {
+                for (int draw = 0; draw < kDraws; ++draw)
+                {
+                    expect_chord(harness, shape, {.gap = gap, .ratio = ratio}, engine);
+                }
+            }
+        }
+    }
+}
+
+TEST(StepTest, Promise)
+{
+    for (const Shape &shape : kPromised)
+    {
+        SCOPED_TRACE(label(shape));
+        Harness harness(shape);
+        Engine engine(20);
+        for (const Real mu : kBarriers)
+        {
+            for (int draw = 0; draw < kDraws; ++draw)
+            {
+                expect_promise(harness, shape, mu, engine);
+            }
+        }
+    }
+}
+
+TEST(StepTest, Kept)
+{
+    for (const Shape &shape : kRound)
+    {
+        SCOPED_TRACE(label(shape));
+        Harness harness(shape);
+        Engine engine(21);
+        for (const Real mu : kBarriers)
+        {
+            for (int draw = 0; draw < kDraws; ++draw)
+            {
+                expect_kept(harness, shape, mu, engine);
+            }
+        }
+    }
+}
+
 TEST(StepTest, Largest)
 {
     const Shape shape{.kind = ConeKind::Nonnegative, .dimension = 1};
@@ -137,6 +299,28 @@ TEST(StepTest, Largest)
         EXPECT_TRUE(harness.interior(moved(u, du, alpha)));
         EXPECT_GE(alpha, (1.0 - 4.0 * kEpsilon) * far);
     }
+}
+
+TEST(StepTest, Doubled)
+{
+    Harness harness({.kind = ConeKind::SecondOrder, .dimension = 2});
+    const Reals u{1.0, 1.0 - kEpsilon / 2.0};
+    const Reals du{0.0, 1.0};
+    const Real far = harness.step(u, du, 1.0);
+    const Real alpha = harness.step(u, du, 0.9);
+    EXPECT_TRUE(agrees(far, kEpsilon / 2.0, rounding(2, far)));
+    EXPECT_TRUE(agrees(alpha, 0.2 * far, rounding(2, far)));
+    EXPECT_TRUE(harness.interior(moved(u, du, alpha)));
+}
+
+TEST(StepTest, Huge)
+{
+    Harness harness({.kind = ConeKind::SecondOrder, .dimension = 2});
+    const Reals u{1.2e308, 0.5e308};
+    const Reals du{1.0e308, 1.5e308};
+    EXPECT_TRUE(harness.interior(u));
+    EXPECT_TRUE(agrees(harness.step(u, du, 1.0), 1.4, rounding(2, 1.4)));
+    EXPECT_EQ(harness.step(u, du, 0.3), 0.0);
 }
 
 TEST(StepTest, Rest)

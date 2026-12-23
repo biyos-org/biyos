@@ -24,6 +24,12 @@ struct Shape
 inline constexpr std::array kShapes{
     Shape{.kind = ConeKind::Nonnegative, .dimension = 1},
     Shape{.kind = ConeKind::Nonnegative, .dimension = 4},
+    Shape{.kind = ConeKind::SecondOrder, .dimension = 1},
+    Shape{.kind = ConeKind::SecondOrder, .dimension = 2},
+    Shape{.kind = ConeKind::SecondOrder, .dimension = 5},
+    Shape{.kind = ConeKind::Rotated, .dimension = 2},
+    Shape{.kind = ConeKind::Rotated, .dimension = 3},
+    Shape{.kind = ConeKind::Rotated, .dimension = 6},
 };
 
 inline constexpr int kDraws = 20;
@@ -33,6 +39,7 @@ Reals interior_of(const Shape &shape, Engine &engine);
 Reals drawn(Index dimension, Engine &engine);
 Real dot(std::span<const Real> a, std::span<const Real> b);
 Real magnitude(std::span<const Real> a, std::span<const Real> b);
+Real norm(std::span<const Real> v);
 Reals moved(std::span<const Real> u, std::span<const Real> du, Real alpha);
 Reals product(std::span<const Real> h, std::span<const Real> v);
 

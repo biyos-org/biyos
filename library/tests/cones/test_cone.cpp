@@ -10,6 +10,7 @@
 #include <cmath>
 #include <cstddef>
 #include <limits>
+#include <numbers>
 #include <span>
 
 namespace
@@ -272,14 +273,38 @@ TEST(ConeTest, Axis)
 
 TEST(ConeTest, AxisValues)
 {
+    const Tolerances tolerances = biyos::test::tolerances();
+    const Real half = 1.0 / std::numbers::sqrt2;
     const Reals ones{1.0, 1.0, 1.0};
+    const Reals second{1.0, 0.0, 0.0};
+    const Reals rotated{half, half, 0.0};
     EXPECT_EQ(Harness({.kind = ConeKind::Nonnegative, .dimension = 3}).axis(), ones);
+    EXPECT_EQ(Harness({.kind = ConeKind::SecondOrder, .dimension = 3}).axis(), second);
+    const Reals e = Harness({.kind = ConeKind::Rotated, .dimension = 3}).axis();
+    for (std::size_t k = 0; k < e.size(); ++k)
+    {
+        EXPECT_TRUE(tolerances.compares_equal(e[k], rotated[k])) << k;
+    }
 }
 
 TEST(ConeTest, Degree)
 {
     EXPECT_EQ(Harness({.kind = ConeKind::Nonnegative, .dimension = 4}).cone().degree(), 4);
+    EXPECT_EQ(Harness({.kind = ConeKind::SecondOrder, .dimension = 5}).cone().degree(), 2);
+    EXPECT_EQ(Harness({.kind = ConeKind::Rotated, .dimension = 6}).cone().degree(), 2);
     EXPECT_EQ(Harness({.kind = ConeKind::Nonnegative, .dimension = 4}).cone().dimension(), 4);
+    EXPECT_EQ(Harness({.kind = ConeKind::Rotated, .dimension = 6}).cone().dimension(), 6);
+}
+
+TEST(ConeTest, Precision)
+{
+    const Tolerances tolerances = biyos::test::tolerances();
+    const Real r = 1e12;
+    const Real gap = 2.0 * r + 1.0;
+    Harness second({.kind = ConeKind::SecondOrder, .dimension = 2});
+    const Reals g = second.gradient(Reals{r + 1.0, r});
+    EXPECT_TRUE(tolerances.compares_equal(g[0], -2.0 * (r + 1.0) / gap));
+    EXPECT_TRUE(tolerances.compares_equal(g[1], 2.0 * r / gap));
 }
 
 TEST(ConeTest, Interior)
@@ -291,4 +316,17 @@ TEST(ConeTest, Interior)
     EXPECT_FALSE(nonnegative.interior(Reals{1.0, 0.0, 3.0}));
     EXPECT_FALSE(nonnegative.interior(Reals{1.0, nan, 3.0}));
     EXPECT_FALSE(nonnegative.interior(Reals{inf, 2.0, 3.0}));
+    Harness second({.kind = ConeKind::SecondOrder, .dimension = 3});
+    EXPECT_TRUE(second.interior(Reals{5.0, 3.0, 3.9}));
+    EXPECT_FALSE(second.interior(Reals{5.0, 3.0, 4.0}));
+    EXPECT_FALSE(second.interior(Reals{-1.0, 0.0, 0.0}));
+    EXPECT_FALSE(second.interior(Reals{nan, 0.0, 0.0}));
+    EXPECT_FALSE(second.interior(Reals{inf, 0.0, 0.0}));
+    Harness rotated({.kind = ConeKind::Rotated, .dimension = 3});
+    EXPECT_TRUE(rotated.interior(Reals{1.0, 0.5, 0.99}));
+    EXPECT_FALSE(rotated.interior(Reals{1.0, 0.5, 1.01}));
+    EXPECT_FALSE(rotated.interior(Reals{-1.0, -1.0, 0.0}));
+    EXPECT_FALSE(rotated.interior(Reals{1.0, nan, 0.0}));
+    EXPECT_FALSE(rotated.interior(Reals{inf, 1.0, 0.0}));
+    EXPECT_FALSE(rotated.interior(Reals{inf, inf, 0.0}));
 }

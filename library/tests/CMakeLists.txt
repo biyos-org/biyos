@@ -161,9 +161,11 @@ biyos_add_test(test_cones
     cones/test_kinds.cpp
     cones/test_make.cpp
     cones/test_margin.cpp
+    cones/test_near.cpp
     cones/test_scale.cpp
     cones/test_step.cpp
     cones/utils/harness.cpp
+    cones/utils/near.cpp
     cones/utils/noise.cpp
     cones/utils/points.cpp)
 target_include_directories(test_cones PRIVATE cones/utils)
