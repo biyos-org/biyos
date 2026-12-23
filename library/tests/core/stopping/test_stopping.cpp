@@ -613,8 +613,8 @@ TEST(VerdictTest, Charge)
     const FakeClock clock;
     const Interrupt interrupt;
     const Deadline deadline(lookup, clock, interrupt);
-    const std::unique_ptr<Role> kkt = env->registry().make<Role>(kBricks[2], lookup);
-    const std::unique_ptr<Role> gap = env->registry().make<Role>(kBricks[4], lookup);
+    const std::unique_ptr<Role> kkt = env->registry().make<Role>(kComplementarity, lookup);
+    const std::unique_ptr<Role> gap = env->registry().make<Role>("gap_complementarity", lookup);
     Record record = filled(deadline);
     record.complementarity = 1e-12;
     record.charge = 1.0;
