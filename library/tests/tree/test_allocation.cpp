@@ -1,8 +1,18 @@
 #include "allocations.hpp"
+#include "core/env/env.hpp"
 #include "core/env/error.hpp"
+#include "core/events/event.hpp"
 #include "core/numbers.hpp"
+#include "core/options/lookup.hpp"
+#include "core/timing/clock.hpp"
+#include "core/timing/deadline.hpp"
+#include "core/timing/interrupt.hpp"
+#include "core/timing/timer.hpp"
+#include "explorers.hpp"
 #include "picture.hpp"
+#include "solver/bricks.hpp"
 #include "tree/domain.hpp"
+#include "tree/search.hpp"
 #include "tree/select/best.hpp"
 #include "tree/select/select.hpp"
 #include "tree/store.hpp"
@@ -22,13 +32,24 @@
 namespace
 {
 
+using biyos::Deadline;
+using biyos::Env;
 using biyos::Error;
+using biyos::Event;
+using biyos::EventKind;
+using biyos::EventLevel;
+using biyos::FakeClock;
 using biyos::Index;
+using biyos::Interrupt;
+using biyos::Lookup;
 using biyos::Real;
+using biyos::Timing;
+using biyos::TimingTree;
 using biyos::to_index;
 using biyos::to_size;
 using biyos::test::allocated_bytes;
 using biyos::test::allocations;
+using biyos::test::Halving;
 using biyos::test::PendingFailure;
 using biyos::test::picture;
 using biyos::tree::Best;
@@ -36,6 +57,7 @@ using biyos::tree::Box;
 using biyos::tree::Change;
 using biyos::tree::Child;
 using biyos::tree::Entry;
+using biyos::tree::Search;
 using biyos::tree::Side;
 using biyos::tree::Store;
 
@@ -50,6 +72,8 @@ constexpr std::size_t kTwins = 8;
 constexpr Index kDepth = 6;
 constexpr int kRounds = 6;
 constexpr Index kSlots = 64;
+constexpr Index kShallow = 4;
+constexpr Index kDeep = 8;
 
 std::vector<Change> rising(Real value, std::size_t length)
 {
@@ -269,6 +293,29 @@ std::size_t spent(Best &best)
     return allocations() - start;
 }
 
+void ignore(const Event &) {}
+
+std::size_t nodes_of(Index depth)
+{
+    return (std::size_t{2} << depth) - 1;
+}
+
+std::size_t searched(Env &env, Index depth)
+{
+    FakeClock clock;
+    Interrupt interrupt;
+    const Lookup lookup(env.options());
+    const Deadline deadline(lookup, clock, interrupt);
+    const std::vector<Real> lower(to_size(depth), 0.0);
+    const std::vector<Real> upper(to_size(depth), 4.0);
+    Search search(env.registry(), lookup, Box(lower, upper));
+    Halving explorer(depth, 1.0);
+    TimingTree tree;
+    const std::size_t start = allocations();
+    search.run(explorer, deadline, Timing{env.stream(), tree});
+    return allocations() - start;
+}
+
 }
 
 TEST(AllocationTest, BoxApply)
@@ -356,4 +403,17 @@ TEST(AllocationTest, DriftingLengths)
     constexpr std::size_t kClasses = std::bit_width(kLongest);
     constexpr std::size_t kLive = kHeld * kLongest;
     EXPECT_LT(allocated_bytes() - start, 8 * kClasses * kLive * sizeof(Change));
+}
+
+TEST(AllocationTest, NodeEvents)
+{
+    Env env;
+    biyos::solver::add_bricks(env.registry(), env.pool());
+    const std::size_t quiet = searched(env, kShallow);
+    const std::size_t growth = searched(env, kDeep) - quiet;
+    EXPECT_LT(growth, nodes_of(kDeep) - nodes_of(kShallow));
+    env.events().add_hook(EventKind::Message, EventLevel::Debug, ignore);
+    EXPECT_EQ(searched(env, kShallow), quiet);
+    env.events().add_hook(EventKind::Node, EventLevel::Info, ignore);
+    EXPECT_GT(searched(env, kShallow), quiet);
 }

@@ -3,6 +3,7 @@
 #include "core/env/status.hpp"
 #include "core/numeric/limits.hpp"
 #include "core/stopping/global.hpp"
+#include "tree/events.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -77,7 +78,7 @@ Result Search::run(Explorer &explorer, const Deadline &deadline, Timing timing)
         {
             return {.report = report, .tree = tree_, .source = source_};
         }
-        visit(explorer, selected(timing));
+        visit(explorer, selected(timing), timing.stream);
     }
 }
 
@@ -92,7 +93,7 @@ Index Search::selected(Timing timing) const
     return *selector_->next();
 }
 
-void Search::visit(Explorer &explorer, Index slot)
+void Search::visit(Explorer &explorer, Index slot, Stream stream)
 {
     const Node node = store_.node(slot);
     retire(slot, node);
@@ -106,7 +107,17 @@ void Search::visit(Explorer &explorer, Index slot)
     const Bounds bounds = merged(node, evaluation);
     ++tree_.nodes;
     offer(evaluation.candidate, node.id);
-    settle(explorer, slot, evaluation.outcome, bounds);
+    const std::optional<std::uint64_t> parent =
+        node.parent < 0 ? std::nullopt : std::optional(store_.node(node.parent).id);
+    const Index split = settle(explorer, slot, evaluation.outcome, bounds);
+    refresh();
+    announce(stream,
+             Visit{.node = node,
+                   .parent = parent,
+                   .bounds = bounds,
+                   .evaluation = evaluation,
+                   .split = split,
+                   .tree = tree_});
 }
 
 Index Search::settle(Explorer &explorer, Index slot, Outcome outcome, const Bounds &bounds)

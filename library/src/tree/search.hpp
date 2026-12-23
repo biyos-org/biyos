@@ -74,7 +74,7 @@ class Search
   private:
     bool finished(const stopping::Report &report) const noexcept;
     Index selected(Timing timing) const;
-    void visit(Explorer &explorer, Index slot);
+    void visit(Explorer &explorer, Index slot, Stream stream);
     Index settle(Explorer &explorer, Index slot, Outcome outcome, const Bounds &bounds);
     Index branch(Explorer &explorer, Index slot, const Bounds &bounds);
     void offer(const std::optional<Candidate> &candidate, std::uint64_t id);

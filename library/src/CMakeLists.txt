@@ -400,6 +400,7 @@ add_library(biyos_internal ${internal_kind}
     solver/solve.cpp
     tree/bricks.cpp
     tree/domain.cpp
+    tree/events.cpp
     tree/search.cpp
     tree/select/best.cpp
     tree/store.cpp)

@@ -93,7 +93,8 @@ biyos_add_test(test_allocation
     solver/test_allocation.cpp
     solver/utils/adapted.cpp
     solver/utils/models.cpp
-    tree/test_allocation.cpp)
+    tree/test_allocation.cpp
+    tree/utils/explorers.cpp)
 target_include_directories(test_allocation PRIVATE cones/utils core/utils ipm/utils linalg/utils linalg/utils/systems presolve/utils solver/utils tree/utils utils)
 target_link_libraries(test_allocation PRIVATE biyos_internal)
 
@@ -413,6 +414,7 @@ target_link_libraries(test_relax PRIVATE biyos_internal)
 biyos_add_test(test_tree
     tree/test_bounds.cpp
     tree/test_domain.cpp
+    tree/test_events.cpp
     tree/test_search.cpp
     tree/test_select.cpp
     tree/test_store.cpp
