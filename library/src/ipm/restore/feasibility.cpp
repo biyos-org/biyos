@@ -2,6 +2,7 @@
 
 #include "core/numbers.hpp"
 #include "core/numeric/finite.hpp"
+#include "core/numeric/identical.hpp"
 #include "core/numeric/limits.hpp"
 #include "core/numeric/tolerances.hpp"
 #include "core/timing/timer.hpp"
@@ -288,8 +289,8 @@ void Elastic::hessian(std::span<const Real> x,
 
 bool Elastic::reweight(const Standing &standing, std::span<const Real>)
 {
-    zeta_ = std::sqrt(standing.mu);
-    return true;
+    const Real zeta = std::sqrt(standing.mu);
+    return !identical(std::exchange(zeta_, zeta), zeta);
 }
 
 std::optional<Real> Elastic::restoration_scale(std::span<const Real> jacobian) const
