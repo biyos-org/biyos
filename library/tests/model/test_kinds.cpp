@@ -32,6 +32,7 @@ using biyos::hull;
 using biyos::identical;
 using biyos::kInfinity;
 using biyos::Lookup;
+using biyos::Model;
 using biyos::Option;
 using biyos::Options;
 using biyos::Real;
@@ -422,6 +423,26 @@ TEST_F(KindTest, Integer)
     EXPECT_FALSE(integer_of(VariableKind::Binary, 2.0));
     EXPECT_FALSE(integer_of(VariableKind::Continuous, 1.0));
     EXPECT_FALSE(integer_of(VariableKind::SemiInteger, 1.0));
+}
+
+TEST_F(KindTest, Discrete)
+{
+    EXPECT_FALSE(biyos::discrete(VariableKind::Continuous));
+    Model model;
+    EXPECT_FALSE(biyos::discrete(model));
+    const biyos::Variable plain{.kind = VariableKind::Continuous, .lower = 0.0, .upper = 1.0};
+    model.add_variables(std::array{plain, plain});
+    EXPECT_FALSE(biyos::discrete(model));
+    for (const VariableKind kind : {VariableKind::Binary,
+                                    VariableKind::Integer,
+                                    VariableKind::SemiContinuous,
+                                    VariableKind::SemiInteger})
+    {
+        EXPECT_TRUE(biyos::discrete(kind));
+        const biyos::Variable last{.kind = kind, .lower = 0.0, .upper = 1.0};
+        model.set_variables(std::array<biyos::Index, 1>{1}, std::array{last});
+        EXPECT_TRUE(biyos::discrete(model));
+    }
 }
 
 TEST_F(KindTest, Fork)

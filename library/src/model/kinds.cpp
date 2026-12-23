@@ -145,6 +145,33 @@ std::optional<Real> integer_of(VariableKind kind, Real value, const Tolerances &
     return std::nullopt;
 }
 
+bool discrete(VariableKind kind) noexcept
+{
+    switch (kind)
+    {
+    case VariableKind::Continuous:
+        return false;
+    case VariableKind::Binary:
+    case VariableKind::Integer:
+    case VariableKind::SemiContinuous:
+    case VariableKind::SemiInteger:
+        return true;
+    }
+    return true;
+}
+
+bool discrete(const Model &model) noexcept
+{
+    for (Index j = 0; j < model.n_variables(); ++j)
+    {
+        if (discrete(model.variable(j).kind))
+        {
+            return true;
+        }
+    }
+    return false;
+}
+
 std::optional<Fork> fork_of(VariableKind kind, Box box, std::optional<Real> value) noexcept
 {
     switch (kind)

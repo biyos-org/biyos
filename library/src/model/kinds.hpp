@@ -31,6 +31,8 @@ bool holds(VariableKind kind, Real value, const Tolerances &tolerances) noexcept
 std::optional<Real> integer_of(VariableKind kind,
                                Real value,
                                const Tolerances &tolerances) noexcept;
+bool discrete(VariableKind kind) noexcept;
+bool discrete(const Model &model) noexcept;
 std::optional<Fork> fork_of(VariableKind kind, Box box, std::optional<Real> value) noexcept;
 
 }
