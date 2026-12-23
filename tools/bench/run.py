@@ -14,6 +14,7 @@ import tarfile
 import tempfile
 import time
 import urllib.request
+import zipfile
 import zlib
 from dataclasses import dataclass
 from http.client import HTTPException
@@ -29,8 +30,10 @@ FAILURES = (
     zlib.error,
     HTTPException,
     tarfile.TarError,
+    zipfile.BadZipFile,
 )
 ARCHIVE = ".tar.gz"
+ZIP = ".zip"
 OPENERS = {".gz": gzip.open, ".bz2": bz2.open}
 FORMS = ("", "fixed", "nl", "cbf")
 GENERATED = "generated"
@@ -128,22 +131,34 @@ def fetch(instance, cache):
     return part.replace(target)
 
 
+def check_inside(wanted):
+    path = PurePosixPath(wanted)
+    if path.is_absolute() or ".." in path.parts:
+        raise ValueError(f"{wanted} names a file outside the archive")
+
+
+def absent(wanted):
+    return ValueError(f"the archive holds no {wanted}")
+
+
+def unreadable(wanted, reason):
+    return ValueError(f"{wanted} in the archive {reason}")
+
+
 def member_of(archive, wanted):
     try:
         member = archive.getmember(wanted)
     except KeyError:
-        raise ValueError(f"the archive holds no {wanted}") from None
+        raise absent(wanted) from None
     if not member.isfile():
-        raise ValueError(f"{wanted} in the archive is not a file")
+        raise unreadable(wanted, "is not a file")
     return member
 
 
 def unpacked(fetched, folder, member):
     stem = fetched.name.removesuffix(ARCHIVE)
     wanted = member or f"{stem}/{stem}.mtx"
-    path = PurePosixPath(wanted)
-    if path.is_absolute() or ".." in path.parts:
-        raise ValueError(f"{wanted} names a file outside the archive")
+    check_inside(wanted)
     source = folder / "source"
     with tarfile.open(fetched, "r:gz") as archive:
         entry = member_of(archive, wanted)
@@ -152,9 +167,36 @@ def unpacked(fetched, folder, member):
     return source
 
 
+def zip_entry(archive, wanted):
+    try:
+        entry = archive.getinfo(wanted)
+    except KeyError:
+        raise absent(wanted) from None
+    if entry.is_dir():
+        raise unreadable(wanted, "is not a file")
+    return entry
+
+
+def unzipped(fetched, folder, member):
+    if not member:
+        raise ValueError(f"the list names no file of {fetched.name}")
+    check_inside(member)
+    source = folder / "source"
+    with zipfile.ZipFile(fetched) as archive:
+        entry = zip_entry(archive, member)
+        try:
+            with archive.open(entry) as packed, source.open("wb") as file:
+                shutil.copyfileobj(packed, file, CHUNK)
+        except RuntimeError as error:
+            raise unreadable(member, f"cannot be read: {error}") from None
+    return source
+
+
 def expanded(fetched, folder, member):
     if fetched.name.endswith(ARCHIVE):
         return unpacked(fetched, folder, member)
+    if fetched.suffix.lower() == ZIP:
+        return unzipped(fetched, folder, member)
     opener = OPENERS.get(fetched.suffix)
     if opener is None:
         return fetched
