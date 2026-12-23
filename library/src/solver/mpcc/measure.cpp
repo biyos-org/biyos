@@ -1,16 +1,21 @@
 #include "solver/mpcc/measure.hpp"
 
 #include "core/numbers.hpp"
+#include "core/numeric/identical.hpp"
+#include "core/numeric/larger.hpp"
 #include "core/numeric/tolerances.hpp"
 #include "core/options/lookup.hpp"
 #include "core/stopping/convergence/complements.hpp"
 #include "core/stopping/stopping.hpp"
+#include "linalg/sparse/columns.hpp"
 #include "model/evaluation/evaluation.hpp"
 #include "model/model.hpp"
 #include "model/parts/attributes/records.hpp"
 #include "solver/mpcc/claim.hpp"
 #include "solver/mpcc/lift.hpp"
 
+#include <algorithm>
+#include <cmath>
 #include <cstddef>
 #include <span>
 #include <vector>
@@ -37,6 +42,24 @@ std::size_t functions_of(const Model &model)
     return model.n_complements() == 0 ? 0 : to_size(model.n_functions());
 }
 
+std::vector<Index> unfixed_of(const Model &model)
+{
+    std::vector<Index> columns;
+    if (model.n_complements() == 0)
+    {
+        return columns;
+    }
+    for (Index j = 0; j < model.n_variables(); ++j)
+    {
+        const Variable &variable = model.variable(j);
+        if (!pinned(variable.lower, variable.upper))
+        {
+            columns.push_back(j);
+        }
+    }
+    return columns;
+}
+
 stopping::Couple couple_of(const Banded &banded, std::span<const Real> values)
 {
     const Complement &record = banded.record;
@@ -51,13 +74,14 @@ stopping::Couple couple_of(const Banded &banded, std::span<const Real> values)
 
 Measure::Measure(const Model &model, Evaluation &evaluation, const Lookup &lookup, const Lift &lift)
     : evaluation_(evaluation), lookup_(lookup), tolerances_(lookup), prefix_(lift.prefix),
-      records_(banded_of(model)), links_(lift.links), values_(functions_of(model)),
-      cases_(records_.size()), entries_(2 * records_.size()), sides_(2 * links_.size()),
-      multipliers_(2 * links_.size()), corners_(links_.size())
+      records_(banded_of(model)), links_(lift.links), unfixed_(unfixed_of(model)),
+      weights_(lift.rows.size()), values_(functions_of(model)), cases_(records_.size()),
+      entries_(2 * records_.size()), sides_(2 * links_.size()), multipliers_(2 * links_.size()),
+      corners_(links_.size())
 {
 }
 
-void Measure::take(std::span<const Real> x, std::span<const Real> rows)
+void Measure::place(std::span<const Real> x)
 {
     if (records_.empty())
     {
@@ -73,6 +97,11 @@ void Measure::take(std::span<const Real> x, std::span<const Real> rows)
         entries_[2 * k] = sides.a;
         entries_[2 * k + 1] = sides.b;
     }
+}
+
+void Measure::take(std::span<const Real> rows, const Jacobian &jacobian) noexcept
+{
+    weigh(jacobian);
     for (std::size_t i = 0; i < links_.size(); ++i)
     {
         const Link &link = links_[i];
@@ -82,8 +111,33 @@ void Measure::take(std::span<const Real> x, std::span<const Real> rows)
         sides_[2 * i + 1] = entries_[2 * record + 1];
         multipliers_[2 * i] = duals.a;
         multipliers_[2 * i + 1] = duals.b;
-        corners_[i] = corners_of(records_[record].record, cases_[record], duals);
+        corners_[i] = corners_of(records_[record].record, cases_[record], weighed(link, duals));
     }
+}
+
+void Measure::weigh(const Jacobian &jacobian) noexcept
+{
+    std::ranges::fill(weights_, 0.0);
+    const std::span<const Offset> starts = jacobian.pattern.starts();
+    const std::span<const Index> rows = jacobian.pattern.rows();
+    for (const Index j : unfixed_)
+    {
+        for (Offset p = starts[to_size(j)]; p < starts[to_size(j) + 1]; ++p)
+        {
+            const Index lifted = rows[to_size(p)] - prefix_.rows;
+            if (lifted >= 0)
+            {
+                Real &weight = weights_[to_size(lifted)];
+                weight = larger(weight, std::abs(jacobian.values[to_size(p)]));
+            }
+        }
+    }
+}
+
+stopping::Duals Measure::weighed(const Link &link, stopping::Duals duals) const noexcept
+{
+    return {.a = duals.a * weights_[to_size(link.a - prefix_.rows)],
+            .b = duals.b * weights_[to_size(link.b - prefix_.rows)]};
 }
 
 Prefix Measure::prefix() const noexcept

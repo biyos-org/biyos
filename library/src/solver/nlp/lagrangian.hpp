@@ -23,6 +23,7 @@ class Lagrangian
     std::span<const Real> gradient(std::span<const Real> x);
     std::span<const Real> residual(std::span<const Real> x, std::span<const Real> rows);
     std::span<const Real> weighted(std::span<const Real> x, const Weights &weights);
+    std::span<const Real> jacobian() const noexcept;
 
   private:
     void drop(std::span<const Real> rows) noexcept;

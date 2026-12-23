@@ -5,6 +5,7 @@
 #include "core/options/lookup.hpp"
 #include "core/stopping/convergence/complements.hpp"
 #include "core/stopping/stopping.hpp"
+#include "linalg/sparse/columns.hpp"
 #include "model/evaluation/evaluation.hpp"
 #include "model/model.hpp"
 #include "solver/mpcc/lift.hpp"
@@ -21,12 +22,19 @@ struct Banded
     Band own;
 };
 
+struct Jacobian
+{
+    const linalg::Columns &pattern;
+    std::span<const Real> values;
+};
+
 class Measure
 {
   public:
     Measure(const Model &model, Evaluation &evaluation, const Lookup &lookup, const Lift &lift);
 
-    void take(std::span<const Real> x, std::span<const Real> rows);
+    void place(std::span<const Real> x);
+    void take(std::span<const Real> rows, const Jacobian &jacobian) noexcept;
 
     Prefix prefix() const noexcept;
     std::span<const stopping::Entry> entries() const noexcept;
@@ -35,12 +43,17 @@ class Measure
     std::span<const stopping::Corners> corners() const noexcept;
 
   private:
+    void weigh(const Jacobian &jacobian) noexcept;
+    stopping::Duals weighed(const Link &link, stopping::Duals duals) const noexcept;
+
     Evaluation &evaluation_;
     Lookup lookup_;
     Tolerances tolerances_;
     Prefix prefix_;
     std::vector<Banded> records_;
     std::vector<Link> links_;
+    std::vector<Index> unfixed_;
+    std::vector<Real> weights_;
     std::vector<Real> values_;
     std::vector<stopping::Case> cases_;
     std::vector<stopping::Entry> entries_;
