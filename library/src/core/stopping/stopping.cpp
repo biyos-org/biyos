@@ -470,6 +470,21 @@ void prove(Report &report, Real objective, Real bound, const Tolerances &toleran
     }
 }
 
+void refute(Report &report, Real support, const Tolerances &tolerances) noexcept
+{
+    Record record;
+    record.ray = Ray{.residual = 0.0, .support = support, .extent = 0.0, .magnitude = 1.0};
+    Check certificate = certificate_of(record, tolerances);
+    const auto slot = std::ranges::find(report.checks, kCertificate, &Check::name);
+    if (slot == report.checks.end() || certificate.verdict != Verdict::Passed)
+    {
+        return;
+    }
+    certificate.name = slot->name;
+    *slot = certificate;
+    conclude(report);
+}
+
 Check gap_stationarity_at(std::optional<Real> value,
                           const Scales &scales,
                           const Tolerances &tolerances) noexcept

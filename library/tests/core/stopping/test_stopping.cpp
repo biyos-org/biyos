@@ -72,6 +72,7 @@ using biyos::stopping::product_of;
 using biyos::stopping::prove;
 using biyos::stopping::Ray;
 using biyos::stopping::Record;
+using biyos::stopping::refute;
 using biyos::stopping::Report;
 using biyos::stopping::scaled;
 using biyos::stopping::scaled_by;
@@ -288,6 +289,34 @@ TEST_F(PolicyTest, ProvedUnconverged)
     prove(report, 100.0, 100.0, tolerances);
     EXPECT_EQ(report.status, TerminationStatus::NotSolved);
     EXPECT_EQ(report.claim, Claim::None);
+}
+
+TEST_F(PolicyTest, Refuted)
+{
+    const Tolerances tolerances{Lookup(options_)};
+    script_[0] = converging(Verdict::Failed);
+    script_[4] = limit(Verdict::Passed, TerminationStatus::IterationLimit);
+    Report report = decided();
+    refute(report, 2.0, tolerances);
+    EXPECT_EQ(report.status, TerminationStatus::Infeasible);
+    EXPECT_EQ(report.claim, Claim::Global);
+    const Check &certificate = check_of(report, "certificate");
+    EXPECT_EQ(certificate.verdict, Verdict::Passed);
+    EXPECT_EQ(certificate.kind, Kind::Detection);
+    EXPECT_EQ(certificate.value, 0.0);
+    for (const Real support : {0.0, -1.0, kInfinity, std::nan("")})
+    {
+        SCOPED_TRACE(support);
+        Report open = decided();
+        refute(open, support, tolerances);
+        EXPECT_EQ(open.status, TerminationStatus::IterationLimit);
+        EXPECT_EQ(open.claim, Claim::None);
+        EXPECT_EQ(check_of(open, "certificate").verdict, Verdict::Skipped);
+    }
+    Report bare;
+    refute(bare, 2.0, tolerances);
+    EXPECT_EQ(bare.status, TerminationStatus::NotSolved);
+    EXPECT_EQ(bare.claim, Claim::None);
 }
 
 TEST_F(PolicyTest, OneFailed)
