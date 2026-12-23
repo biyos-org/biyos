@@ -1,6 +1,7 @@
 #include "expr/analysis/intervals/interval.hpp"
 
 #include "core/numbers.hpp"
+#include "core/numeric/identical.hpp"
 #include "core/numeric/limits.hpp"
 #include "core/numeric/zero.hpp"
 #include "expr/analysis/intervals/rounding.hpp"
@@ -33,11 +34,20 @@ Real sum_up(Real left, Real right) noexcept
     return round_up(left + right);
 }
 
+bool is_unit(Real value) noexcept
+{
+    return identical(std::fabs(value), 1.0);
+}
+
 Real product_down(Real left, Real right) noexcept
 {
     if (is_zero(left) || is_zero(right))
     {
         return 0.0;
+    }
+    if (is_unit(left) || is_unit(right))
+    {
+        return left * right;
     }
     return round_down(left * right);
 }
@@ -48,6 +58,10 @@ Real product_up(Real left, Real right) noexcept
     {
         return 0.0;
     }
+    if (is_unit(left) || is_unit(right))
+    {
+        return left * right;
+    }
     return round_up(left * right);
 }
 
@@ -57,6 +71,10 @@ Real quotient_down(Real left, Real right) noexcept
     {
         return 0.0;
     }
+    if (is_unit(right))
+    {
+        return left / right;
+    }
     return round_down(left / right);
 }
 
@@ -65,6 +83,10 @@ Real quotient_up(Real left, Real right) noexcept
     if (is_zero(left))
     {
         return 0.0;
+    }
+    if (is_unit(right))
+    {
+        return left / right;
     }
     return round_up(left / right);
 }
@@ -107,6 +129,11 @@ Interval ray(Interval left, Interval right) noexcept
     }
     return positive ? Interval(-kInfinity, quotient_up(left.lower(), right.lower()))
                     : Interval(quotient_down(left.upper(), right.lower()), kInfinity);
+}
+
+bool is_even(Real whole) noexcept
+{
+    return is_zero(std::fmod(whole, 2.0));
 }
 
 }
@@ -213,6 +240,21 @@ Interval signs(Interval value, Real root) noexcept
     const Real lower = value.lower() >= root ? 0.0 : -kInfinity;
     const Real upper = value.upper() <= root ? 0.0 : kInfinity;
     return {lower, upper};
+}
+
+Interval wholes(Interval value) noexcept
+{
+    return {std::ceil(value.lower()), std::floor(value.upper())};
+}
+
+bool has_even(Interval whole) noexcept
+{
+    return whole.lower() < whole.upper() || is_even(whole.lower());
+}
+
+bool has_odd(Interval whole) noexcept
+{
+    return whole.lower() < whole.upper() || !is_even(whole.lower());
 }
 
 }

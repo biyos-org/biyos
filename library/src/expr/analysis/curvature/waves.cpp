@@ -3,6 +3,7 @@
 #include "core/numbers.hpp"
 #include "expr/analysis/curvature/shape.hpp"
 #include "expr/analysis/intervals/interval.hpp"
+#include "expr/analysis/intervals/rounding.hpp"
 
 #include <cmath>
 #include <cstddef>
@@ -17,8 +18,6 @@ namespace biyos
 namespace
 {
 
-constexpr Real kHalfPiDown = 0x1.921fb54442d18p+0;
-constexpr Real kHalfPiUp = 0x1.921fb54442d19p+0;
 constexpr Real kFar = 0x1p52;
 static_assert(std::numeric_limits<Real>::digits == 53);
 constexpr std::int64_t kWidest = 2;

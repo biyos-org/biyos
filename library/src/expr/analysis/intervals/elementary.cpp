@@ -17,8 +17,7 @@ namespace biyos
 
 namespace
 {
-constexpr Real kHalfPiUp = 0x1.921fb54442d19p+0;
-constexpr Real kPiUp = 0x1.921fb54442d19p+1;
+constexpr Real kPiUp = 2.0 * kHalfPiUp;
 constexpr Real kInverseE = 0x1.78b56362cef38p-2;
 static_assert(std::numeric_limits<Real>::digits == 53);
 

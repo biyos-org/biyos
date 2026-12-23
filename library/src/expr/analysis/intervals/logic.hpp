@@ -6,6 +6,8 @@
 namespace biyos
 {
 
+constexpr Interval kUndecided{0.0, 1.0};
+
 using Comparison = Interval (*)(const Tolerances &, Interval, Interval) noexcept;
 
 Interval less_equal(const Tolerances &tolerances, Interval a, Interval b) noexcept;

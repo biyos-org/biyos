@@ -333,28 +333,36 @@ std::string biyos::test::text(Real value)
     return out.str();
 }
 
-void biyos::test::expect_sampled(const Check &check, Engine &engine)
+std::vector<Point> biyos::test::samples_of(std::span<const Interval> box, Engine &engine)
 {
     std::array<std::vector<Real>, kVariables> candidates;
     std::size_t largest = 0;
     for (std::size_t k = 0; k < kVariables; ++k)
     {
-        candidates[k] = points_of(check.box[k], engine);
+        candidates[k] = points_of(box[k], engine);
         if (candidates[k].empty())
         {
-            return;
+            return {};
         }
         largest = (std::max)(largest, candidates[k].size());
     }
-    for (std::size_t round = 0; round < kRounds * largest; ++round)
+    std::vector<Point> samples(kRounds * largest);
+    for (std::size_t round = 0; round < samples.size(); ++round)
     {
-        Point point{};
         for (std::size_t k = 0; k < kVariables; ++k)
         {
             const std::vector<Real> &mine = candidates[k];
             const std::size_t index = round < largest ? round : pick(engine, largest);
-            point[k] = mine[index % mine.size()];
+            samples[round][k] = mine[index % mine.size()];
         }
+    }
+    return samples;
+}
+
+void biyos::test::expect_sampled(const Check &check, Engine &engine)
+{
+    for (const Point &point : samples_of(check.box, engine))
+    {
         expect_point(check, point);
     }
 }

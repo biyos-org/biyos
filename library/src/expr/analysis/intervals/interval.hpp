@@ -49,5 +49,8 @@ Interval maximum(Interval left, Interval right) noexcept;
 Interval minimum(Interval left, Interval right) noexcept;
 Interval abs(Interval value) noexcept;
 Interval signs(Interval value, Real root) noexcept;
+Interval wholes(Interval value) noexcept;
+bool has_even(Interval whole) noexcept;
+bool has_odd(Interval whole) noexcept;
 
 }

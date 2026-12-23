@@ -15,6 +15,9 @@ namespace
 {
 
 using biyos::Bits;
+using biyos::halfway;
+using biyos::has_even;
+using biyos::has_odd;
 using biyos::hull;
 using biyos::Interval;
 using biyos::kLibmSteps;
@@ -27,6 +30,7 @@ using biyos::round_down;
 using biyos::round_up;
 using biyos::shifted;
 using biyos::signs;
+using biyos::wholes;
 using biyos::widen_down;
 using biyos::widen_up;
 using biyos::test::exact;
@@ -131,6 +135,17 @@ TEST(IntervalTest, Steps)
     EXPECT_EQ(bits(widen_up(1.0)), bits(shifted(1.0, kLibmSteps)));
 }
 
+TEST(IntervalTest, Halfway)
+{
+    EXPECT_EQ(bits(halfway(1.0, 2.0)), bits(1.5));
+    EXPECT_EQ(bits(halfway(1.0, 4.0)), bits(2.0));
+    EXPECT_EQ(bits(halfway(-1.0, 1.0)), bits(0.0));
+    EXPECT_EQ(bits(halfway(-kInfinity, kInfinity)), bits(0.0));
+    EXPECT_EQ(bits(halfway(1.0, shifted(1.0, 1))), bits(1.0));
+    EXPECT_EQ(bits(halfway(kLargest, kInfinity)), bits(kLargest));
+    EXPECT_EQ(bits(halfway(-4.0, -1.0)), bits(-2.0));
+}
+
 TEST(IntervalTest, Accuracy)
 {
     for (const Real value : exact_values())
@@ -194,6 +209,21 @@ TEST(IntervalTest, Division)
     EXPECT_TRUE((Interval(0.0, 1.0) / Interval::empty()).is_empty());
 }
 
+TEST(IntervalTest, Units)
+{
+    const Interval one = Interval::point(1.0);
+    const Interval third(-1.0 / 3, 0.1);
+    EXPECT_TRUE(exact(one * third, -1.0 / 3, 0.1));
+    EXPECT_TRUE(exact(third * one, -1.0 / 3, 0.1));
+    EXPECT_TRUE(exact(-one * third, -0.1, 1.0 / 3));
+    EXPECT_TRUE(exact(third / one, -1.0 / 3, 0.1));
+    EXPECT_TRUE(exact(third / -one, -0.1, 1.0 / 3));
+    EXPECT_TRUE(exact(one * kAll, -kInfinity, kInfinity));
+    EXPECT_TRUE(exact(Interval(-1.0, 1.0) * third, -1.0 / 3, 1.0 / 3));
+    EXPECT_TRUE(within(one / Interval::point(3.0), shifted(1.0 / 3, -1), shifted(1.0 / 3, 1)));
+    EXPECT_TRUE(holds(one / Interval::point(3.0), shifted(1.0 / 3, -1), shifted(1.0 / 3, 1)));
+}
+
 TEST(IntervalTest, Exact)
 {
     EXPECT_TRUE(exact(abs(Interval(-3.0, 2.0)), 0.0, 3.0));
@@ -205,4 +235,23 @@ TEST(IntervalTest, Exact)
     EXPECT_TRUE(maximum(Interval::empty(), {0.0, 1.0}).is_empty());
     EXPECT_TRUE(minimum({0.0, 1.0}, Interval::empty()).is_empty());
     EXPECT_TRUE(abs(Interval::empty()).is_empty());
+}
+
+TEST(IntervalTest, Wholes)
+{
+    EXPECT_TRUE(exact(wholes({-1.5, 2.5}), -1.0, 2.0));
+    EXPECT_TRUE(exact(wholes({-2.0, 3.0}), -2.0, 3.0));
+    EXPECT_TRUE(exact(wholes({0.5, kInfinity}), 1.0, kInfinity));
+    EXPECT_TRUE(wholes({0.25, 0.75}).is_empty());
+    EXPECT_TRUE(wholes(Interval::empty()).is_empty());
+}
+
+TEST(IntervalTest, Parity)
+{
+    EXPECT_TRUE(has_even(Interval::point(-2.0)));
+    EXPECT_FALSE(has_odd(Interval::point(-2.0)));
+    EXPECT_FALSE(has_even(Interval::point(-3.0)));
+    EXPECT_TRUE(has_odd(Interval::point(-3.0)));
+    EXPECT_TRUE(has_even({1.0, 2.0}));
+    EXPECT_TRUE(has_odd({1.0, 2.0}));
 }
