@@ -113,12 +113,24 @@ Oracle::Oracle(const Mixed &mixed, const Setup &setup) : reference_(built(mixed)
 
 Real Oracle::best(std::span<const Real> lower, std::span<const Real> upper)
 {
+    return whole(lower, upper).best;
+}
+
+Real Oracle::floor(std::span<const Real> lower, std::span<const Real> upper)
+{
+    return whole(lower, upper).floor;
+}
+
+Oracle::Leaf Oracle::whole(std::span<const Real> lower, std::span<const Real> upper)
+{
     std::vector<Real> low(lower.begin(), lower.end());
     std::vector<Real> high(upper.begin(), upper.end());
     return enumerated(low, high, 0);
 }
 
-Real Oracle::enumerated(std::vector<Real> &lower, std::vector<Real> &upper, std::size_t column)
+Oracle::Leaf Oracle::enumerated(std::vector<Real> &lower,
+                                std::vector<Real> &upper,
+                                std::size_t column)
 {
     if (column == lower.size())
     {
@@ -132,19 +144,21 @@ Real Oracle::enumerated(std::vector<Real> &lower, std::vector<Real> &upper, std:
     const Real last = std::floor(upper[column]);
     const Real low = lower[column];
     const Real high = upper[column];
-    Real least = kInfinity;
+    Leaf least{.best = kInfinity, .floor = kInfinity};
     for (Real value = first; value <= last; value += 1.0)
     {
         lower[column] = value;
         upper[column] = value;
-        least = (std::min)(least, enumerated(lower, upper, column + 1));
+        const Leaf leaf = enumerated(lower, upper, column + 1);
+        least.best = (std::min)(least.best, leaf.best);
+        least.floor = (std::min)(least.floor, leaf.floor);
     }
     lower[column] = low;
     upper[column] = high;
     return least;
 }
 
-Real Oracle::solved(std::span<const Real> lower, std::span<const Real> upper)
+Oracle::Leaf Oracle::solved(std::span<const Real> lower, std::span<const Real> upper)
 {
     std::vector<Real> key(lower.begin(), lower.end());
     key.insert(key.end(), upper.begin(), upper.end());
@@ -153,17 +167,18 @@ Real Oracle::solved(std::span<const Real> lower, std::span<const Real> upper)
         return found->second;
     }
     const solver::Result result = reference_.relaxation(lower, upper);
-    Real value = kInfinity;
+    Leaf leaf{.best = kInfinity, .floor = kInfinity};
     if (optimal(result.termination))
     {
-        value = reference_.problem.sense() * result.objective;
+        leaf.best = reference_.problem.sense() * result.objective;
+        leaf.floor = reference_.dual(result, lower, upper);
     }
     else if (!empty(result.termination))
     {
         ADD_FAILURE() << "relaxation ended " << name_of(result.termination);
     }
-    known_.emplace(std::move(key), value);
-    return value;
+    known_.emplace(std::move(key), leaf);
+    return leaf;
 }
 
 Mixed drawn(Engine &engine)
@@ -225,6 +240,10 @@ void expect_accepted(Rig &rig, const Mixed &mixed, std::span<const Real> x, Real
     {
         const Variable &column = mixed.columns[j];
         EXPECT_TRUE(holds(column.kind, x[j], rig.tolerances));
+        if (column.kind != VariableKind::Continuous)
+        {
+            EXPECT_TRUE(identical(x[j], std::round(x[j])));
+        }
         EXPECT_TRUE(rig.tolerances.satisfies(x[j], column.lower, column.upper, Band{}));
     }
     for (const Mixed::Row &row : mixed.rows)

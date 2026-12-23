@@ -134,6 +134,7 @@ void expect_optimum(Rig &rig,
     const Real found = result.tree.incumbent->objective;
     const biyos::stopping::OptimalityGap gap(rig.lookup);
     EXPECT_LE(found, best + gap.allowance(found) + rig.noise(best));
+    EXPECT_GE(found, oracle.floor(whole.lower, whole.upper));
     expect_accepted(rig, mixed, incumbent, found);
 }
 
