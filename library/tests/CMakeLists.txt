@@ -86,6 +86,9 @@ biyos_add_test(test_allocation
     ipm/test_allocation.cpp
     ipm/utils/quadratic.cpp
     linalg/factor/test_allocation.cpp
+    linalg/lu/test_allocation.cpp
+    linalg/lu/utils/basis.cpp
+    linalg/lu/utils/dense.cpp
     linalg/utils/draws.cpp
     linalg/utils/entries.cpp
     linalg/utils/systems/systems.cpp
@@ -101,7 +104,7 @@ biyos_add_test(test_allocation
     solver/utils/models.cpp
     tree/test_allocation.cpp
     tree/utils/explorers.cpp)
-target_include_directories(test_allocation PRIVATE cones/utils core/utils ipm/utils linalg/utils linalg/utils/systems presolve/utils solver/search/utils solver/utils tree/utils utils)
+target_include_directories(test_allocation PRIVATE cones/utils core/utils ipm/utils linalg/lu/utils linalg/utils linalg/utils/systems presolve/utils solver/search/utils solver/utils tree/utils utils)
 target_link_libraries(test_allocation PRIVATE biyos_internal)
 
 add_library(local_name OBJECT EXCLUDE_FROM_ALL core/text/local_name.cpp)
@@ -329,6 +332,11 @@ biyos_add_test(test_linalg
     linalg/front/test_step.cpp
     linalg/kernel/test_kernel.cpp
     linalg/kernel/test_tiled.cpp
+    linalg/lu/test_lu.cpp
+    linalg/lu/test_segments.cpp
+    linalg/lu/utils/basis.cpp
+    linalg/lu/utils/bounds.cpp
+    linalg/lu/utils/dense.cpp
     linalg/numeric/test_budget.cpp
     linalg/numeric/test_entries.cpp
     linalg/numeric/test_split.cpp
@@ -377,7 +385,7 @@ biyos_add_test(test_linalg
     linalg/utils/tiles/front.cpp
     linalg/utils/tiles/naive.cpp
     linalg/utils/tiles/tiles.cpp)
-target_include_directories(test_linalg PRIVATE linalg/factor/utils linalg/pivot/utils linalg/utils linalg/utils/systems model/utils utils)
+target_include_directories(test_linalg PRIVATE linalg/factor/utils linalg/lu/utils linalg/pivot/utils linalg/utils linalg/utils/systems model/utils utils)
 target_link_libraries(test_linalg PRIVATE biyos_internal)
 
 biyos_add_test(test_solver
