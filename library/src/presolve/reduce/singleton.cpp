@@ -76,10 +76,10 @@ Outcome bound(Matrix &matrix,
     case Outcome::Crossed:
         break;
     case Outcome::Narrowed:
-        matrix.narrow(k, column.bounds.band, column.edges);
+        matrix.narrow_column(k, column.bounds.band, column.edges);
         break;
     case Outcome::Tightened:
-        matrix.tighten(k, column.bounds, column.origins, column.edges);
+        matrix.tighten_column(k, column.bounds, column.origins, column.edges);
         changes.columns.push_back(k);
         break;
     }

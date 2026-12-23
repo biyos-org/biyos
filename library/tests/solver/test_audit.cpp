@@ -272,7 +272,7 @@ TEST_F(AuditTest, Tightened)
     Reduction reduction = reduction_of(model);
     const Bounds inner{.lower = 0.5, .upper = 1.5, .band = {.absolute = 0.0, .relative = 0.0}};
     const biyos::presolve::Column given = reduction.matrix.column(0);
-    reduction.matrix.tighten(0, inner, given.origins, given.edges);
+    reduction.matrix.tighten_column(0, inner, given.origins, given.edges);
     EXPECT_NO_THROW(check(reduction, kInside));
 }
 
@@ -281,7 +281,7 @@ TEST_F(AuditTest, Widened)
     Reduction reduction = reduction_of(model);
     const Bounds wide{.lower = 0.0, .upper = 4.0, .band = {.absolute = 0.0, .relative = 0.0}};
     const biyos::presolve::Column given = reduction.matrix.column(0);
-    reduction.matrix.tighten(0, wide, given.origins, given.edges);
+    reduction.matrix.tighten_column(0, wide, given.origins, given.edges);
     const Error error = caught([&] { check(reduction, kWideColumn); });
     EXPECT_EQ(error.kind(), ErrorKind::Internal);
     EXPECT_NE(error.message().find("variable 0"), std::string::npos);

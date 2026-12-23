@@ -202,7 +202,10 @@ void Matrix::restore(const Model &model)
     pinned_ = 0;
 }
 
-void Matrix::tighten(Index j, const Bounds &bounds, const Origins &origins, Range edges) noexcept
+void Matrix::tighten_column(Index j,
+                            const Bounds &bounds,
+                            const Origins &origins,
+                            Range edges) noexcept
 {
     Column &column = columns_[to_size(j)];
     column.bounds = bounds;
@@ -218,7 +221,7 @@ void Matrix::tighten(Index j, const Bounds &bounds, const Origins &origins, Rang
     }
 }
 
-void Matrix::narrow(Index j, Band band, Range edges) noexcept
+void Matrix::narrow_column(Index j, Band band, Range edges) noexcept
 {
     Column &column = columns_[to_size(j)];
     column.bounds.band = band;

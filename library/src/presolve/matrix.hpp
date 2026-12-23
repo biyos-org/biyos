@@ -89,8 +89,11 @@ class Matrix
     void book(Index j) noexcept;
     void remove(Index i) noexcept;
     void restore(const Model &model);
-    void tighten(Index j, const Bounds &bounds, const Origins &origins, Range edges) noexcept;
-    void narrow(Index j, Band band, Range edges) noexcept;
+    void tighten_column(Index j,
+                        const Bounds &bounds,
+                        const Origins &origins,
+                        Range edges) noexcept;
+    void narrow_column(Index j, Band band, Range edges) noexcept;
     void confine(Index j, Range extent) noexcept;
 
   private:

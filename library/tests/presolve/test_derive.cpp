@@ -292,7 +292,7 @@ TEST(DerivationTest, BoundOf)
                                          .band = {.absolute = 0.0, .relative = 0.0}};
     const biyos::presolve::Origins origins{.lower = {.row = 0, .reach = 3e-7},
                                            .upper = matrix.column(3).origins.upper};
-    matrix.tighten(3, bounds, origins, matrix.column(3).edges);
+    matrix.tighten_column(3, bounds, origins, matrix.column(3).edges);
     const Tolerances tolerances = tolerances_at(kFeastol);
     const Noisy lower = biyos::presolve::bound_of(matrix.column(3), Side::Lower, tolerances);
     const Noisy upper = biyos::presolve::bound_of(matrix.column(3), Side::Upper, tolerances);

@@ -188,7 +188,7 @@ TEST(MatrixTest, Tighten)
     const Bounds bounds{.lower = 0.0, .upper = 3.0, .band = {.absolute = 1e-7, .relative = 0.0}};
     const Origins origins{.lower = {.row = 1, .reach = 2e-7}, .upper = {.row = 0, .reach = 4e-7}};
     const Range edges{.lower = -1.0, .upper = 4.0};
-    matrix.tighten(2, bounds, origins, edges);
+    matrix.tighten_column(2, bounds, origins, edges);
     const biyos::presolve::Column &tightened = matrix.column(2);
     EXPECT_EQ(tightened.bounds.lower, 0.0);
     EXPECT_EQ(tightened.bounds.upper, 3.0);
@@ -207,7 +207,7 @@ TEST(MatrixTest, Narrow)
     Matrix matrix(sample());
     const biyos::presolve::Column before = matrix.column(2);
     const Range edges{.lower = -kInfinity, .upper = 3.5};
-    matrix.narrow(2, {.absolute = 1e-9, .relative = 0.0}, edges);
+    matrix.narrow_column(2, {.absolute = 1e-9, .relative = 0.0}, edges);
     const biyos::presolve::Column &narrowed = matrix.column(2);
     EXPECT_EQ(narrowed.bounds.band.absolute, 1e-9);
     EXPECT_EQ(narrowed.bounds.band.relative, 0.0);
@@ -238,7 +238,7 @@ TEST(MatrixTest, Pin)
     Matrix matrix(sample());
     const Bounds bounds{.lower = 2.0, .upper = 2.0, .band = {.absolute = 1e-7, .relative = 0.0}};
     const biyos::presolve::Column &given = matrix.column(2);
-    matrix.tighten(2, bounds, given.origins, given.edges);
+    matrix.tighten_column(2, bounds, given.origins, given.edges);
     EXPECT_EQ(matrix.n_tightened(), 0);
     EXPECT_EQ(matrix.n_pinned(), 1);
     EXPECT_FALSE(matrix.column(2).booked);
