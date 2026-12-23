@@ -240,6 +240,16 @@ Real Tolerances::noise(Real magnitude) const noexcept
     return std::isfinite(magnitude) ? threshold<Option::FdNoise>() * magnitude : 0.0;
 }
 
+Real Tolerances::compounded(Offset roundings) noexcept
+{
+    const Real share = static_cast<Real>(roundings) * kRoundoff;
+    if (!(4.0 * share < 1.0))
+    {
+        return kInfinity;
+    }
+    return above(share / (1.0 - 2.0 * share));
+}
+
 bool Tolerances::exceeds(Noisy a, Noisy b) noexcept
 {
     return !(a.value - b.value <= a.noise + b.noise);

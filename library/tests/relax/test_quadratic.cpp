@@ -289,6 +289,11 @@ TEST(QuadraticTest, Shift)
     }
 }
 
+TEST(QuadraticTest, Unbounded)
+{
+    EXPECT_EQ(curvature(inertia(), {.stored = Offset{1} << 52}), Curvature::Unknown);
+}
+
 TEST_F(ShiftTest, Arrow)
 {
     for (const Index n : kSizes)
