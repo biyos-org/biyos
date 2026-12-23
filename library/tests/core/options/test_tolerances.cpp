@@ -532,6 +532,34 @@ TEST(ToleranceTest, CompoundedRange)
     EXPECT_EQ(Tolerances::compounded(biyos::kLargestOffset), kInfinity);
 }
 
+TEST(ToleranceTest, Rounding)
+{
+    EXPECT_GE(Tolerances::rounding(3.0, 0.0, 1000), 3.0 * Tolerances::compounded(1005));
+    EXPECT_GE(Tolerances::rounding(1.0, 0.0, 1), 6.0 * kRoundoff);
+    EXPECT_LT(Tolerances::rounding(1.0, 0.0, 1), 7.0 * kRoundoff);
+}
+
+TEST(ToleranceTest, RoundingUnderflow)
+{
+    EXPECT_GE(Tolerances::rounding(0.0, 0.0, 1), 6.0 * kTiniest);
+    EXPECT_GE(Tolerances::rounding(0.0, 0.0, 1000), 1005.0 * kTiniest);
+    EXPECT_GE(Tolerances::rounding(0.0, 0x1p900, 1), 0x1p900 * kTiniest);
+    EXPECT_LE(Tolerances::rounding(0.0, 0x1p900, 1), 0x1p901 * kTiniest);
+}
+
+TEST(ToleranceTest, RoundingInfinite)
+{
+    for (const Real infinite : {kInfinity, kNan})
+    {
+        EXPECT_EQ(Tolerances::rounding(infinite, 0.0, 1), kInfinity);
+        EXPECT_EQ(Tolerances::rounding(1.0, infinite, 1), kInfinity);
+    }
+    for (const Real magnitude : {0.0, 1.0})
+    {
+        EXPECT_EQ(Tolerances::rounding(magnitude, 0.0, Offset{1} << 51), kInfinity);
+    }
+}
+
 TEST(ToleranceTest, Exceeds)
 {
     EXPECT_TRUE(Tolerances::exceeds({.value = 1.0}, {.value = 0.5}));

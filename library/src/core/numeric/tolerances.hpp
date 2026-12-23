@@ -63,6 +63,7 @@ class Tolerances
     static Real pivot_floor(Real small, Real largest) noexcept;
     Real noise(Real magnitude) const noexcept;
     static Real compounded(Offset roundings) noexcept;
+    static Real rounding(Real magnitude, Real factors, Offset terms) noexcept;
     static bool exceeds(Noisy a, Noisy b) noexcept;
     bool is_integral(Real x) const noexcept;
     Band stationarity() const noexcept;
