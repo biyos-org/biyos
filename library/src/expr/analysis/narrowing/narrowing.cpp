@@ -10,6 +10,7 @@
 #include "expr/analysis/narrowing/arithmetic.hpp"
 #include "expr/analysis/narrowing/elementary.hpp"
 #include "expr/analysis/narrowing/periodic.hpp"
+#include "expr/analysis/narrowing/powers.hpp"
 #include "expr/graph/graph.hpp"
 #include "expr/graph/node.hpp"
 
@@ -76,9 +77,6 @@ void narrow_operands(const Pass &pass) noexcept
     {
     case Operator::Constant:
     case Operator::Variable:
-    case Operator::ConstantPower:
-    case Operator::Power:
-    case Operator::SignPower:
     case Operator::PiecewiseLinear:
     case Operator::LessEqual:
     case Operator::GreaterEqual:
@@ -102,6 +100,12 @@ void narrow_operands(const Pass &pass) noexcept
         break;
     case Operator::Division:
         narrowing::quotient(image, pass.operands);
+        break;
+    case Operator::ConstantPower:
+        child = narrowing::constant_power(image, constant, child);
+        break;
+    case Operator::Power:
+        narrowing::power(image, pass.operands);
         break;
     case Operator::Exp:
         child = narrowing::inverted(image, child, exp, log);
@@ -159,6 +163,9 @@ void narrow_operands(const Pass &pass) noexcept
         break;
     case Operator::Entropy:
         child = narrowing::bisected(image, child, entropy);
+        break;
+    case Operator::SignPower:
+        child = narrowing::sign_power(image, constant, child);
         break;
     case Operator::Erf:
         child = narrowing::bisected(image, child, erf);
