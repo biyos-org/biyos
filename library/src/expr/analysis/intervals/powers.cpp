@@ -49,24 +49,9 @@ Interval positive_base(Interval base, Interval exponent) noexcept
     return meet(corners(inside, exponent), kNonnegative);
 }
 
-bool is_even(Real whole) noexcept
-{
-    return std::fpclassify(std::fmod(whole, 2.0)) == FP_ZERO;
-}
-
-bool has_even(Interval whole) noexcept
-{
-    return whole.lower() < whole.upper() || is_even(whole.lower());
-}
-
-bool has_odd(Interval whole) noexcept
-{
-    return whole.lower() < whole.upper() || !is_even(whole.lower());
-}
-
 Interval negative_base(Interval base, Interval exponent) noexcept
 {
-    const Interval whole(std::ceil(exponent.lower()), std::floor(exponent.upper()));
+    const Interval whole = wholes(exponent);
     if (!(base.lower() < 0.0) || whole.is_empty())
     {
         return Interval::empty();

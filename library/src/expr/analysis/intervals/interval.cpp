@@ -109,6 +109,11 @@ Interval ray(Interval left, Interval right) noexcept
                     : Interval(quotient_down(left.upper(), right.lower()), kInfinity);
 }
 
+bool is_even(Real whole) noexcept
+{
+    return is_zero(std::fmod(whole, 2.0));
+}
+
 }
 
 Interval operator+(Interval left, Interval right) noexcept
@@ -213,6 +218,21 @@ Interval signs(Interval value, Real root) noexcept
     const Real lower = value.lower() >= root ? 0.0 : -kInfinity;
     const Real upper = value.upper() <= root ? 0.0 : kInfinity;
     return {lower, upper};
+}
+
+Interval wholes(Interval value) noexcept
+{
+    return {std::ceil(value.lower()), std::floor(value.upper())};
+}
+
+bool has_even(Interval whole) noexcept
+{
+    return whole.lower() < whole.upper() || is_even(whole.lower());
+}
+
+bool has_odd(Interval whole) noexcept
+{
+    return whole.lower() < whole.upper() || !is_even(whole.lower());
 }
 
 }
