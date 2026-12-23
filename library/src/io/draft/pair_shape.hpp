@@ -7,6 +7,7 @@
 namespace biyos
 {
 
+DraftEntry pair_shape(Index function, const QuadraticTerm &term);
 QuadraticTerm pair_term(const DraftEntry &pair) noexcept;
 
 }

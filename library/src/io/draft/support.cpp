@@ -27,31 +27,36 @@ void check_objectives(const Model &model)
     }
 }
 
-void check_function(const Model &model, Index function)
+void check_expression(const Model &model, Index function)
 {
-    if (!model.quadratic_terms(function, function + 1).empty())
-    {
-        refuse_part(kFormat, "function", function, "quadratic terms");
-    }
     if (model.roots(function, function + 1).front() != kNoRoot)
     {
         refuse_part(kFormat, "function", function, "an expression");
     }
 }
 
+void check_linear(const Model &model, Index function)
+{
+    if (!model.quadratic_terms(function, function + 1).empty())
+    {
+        refuse_part(kFormat, "function", function, "quadratic terms");
+    }
+    check_expression(model, function);
+}
+
 void check_functions(const Model &model)
 {
     for (const Objective &objective : model.objectives(0, model.n_objectives()))
     {
-        check_function(model, objective.function);
+        check_expression(model, objective.function);
     }
     for (const Constraint &constraint : model.constraints(0, model.n_constraints()))
     {
-        check_function(model, constraint.function);
+        check_linear(model, constraint.function);
     }
     for (const Indicator &indicator : model.indicators(0, model.n_indicators()))
     {
-        check_function(model, indicator.function);
+        check_linear(model, indicator.function);
     }
 }
 
