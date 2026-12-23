@@ -177,7 +177,6 @@ class Engine
     Length row_length_;
     bool exited_ = false;
     bool refused_ = false;
-    bool stale_ = false;
     bool restored_ = false;
     bool trouble_ = false;
     bool infeasible_ = false;

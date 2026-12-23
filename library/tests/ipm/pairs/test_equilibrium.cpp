@@ -218,6 +218,21 @@ TEST_F(EquilibriumTest, Needless)
     }
 }
 
+TEST_F(EquilibriumTest, Unbounded)
+{
+    const Function saddle{.linear = {1.0, 1.0}, .quadratic = {2.0, -4.0, -4.0, 2.0}};
+    for (const char *barrier : kBarriers)
+    {
+        SCOPED_TRACE(barrier);
+        options.set_string(Option::IpmBarrier, barrier);
+        const Outcome outcome = solve(saddle, {3.0, 3.0});
+        EXPECT_EQ(outcome.report.claim, Claim::Local);
+        EXPECT_NEAR(outcome.iterate.x[0], 0.0, kNear);
+        EXPECT_NEAR(outcome.iterate.x[1], 0.0, kNear);
+        EXPECT_FALSE(penalties.empty());
+    }
+}
+
 TEST_F(EquilibriumTest, Beside)
 {
     const Function costly{.linear = {-0.2, -0.2, 1e3},
