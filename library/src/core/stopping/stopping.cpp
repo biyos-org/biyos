@@ -5,6 +5,7 @@
 #include "core/env/status.hpp"
 #include "core/numbers.hpp"
 #include "core/numeric/finite.hpp"
+#include "core/numeric/larger.hpp"
 #include "core/numeric/limits.hpp"
 #include "core/numeric/tolerances.hpp"
 #include "core/options/lookup.hpp"
@@ -255,6 +256,33 @@ Real barrier_of(Real kkt_threshold,
     return kkt_threshold;
 }
 
+Real inside(Real distance) noexcept
+{
+    return distance < 0.0 ? 0.0 : distance;
+}
+
+std::optional<Real> charged(const Record &record) noexcept
+{
+    if (!record.complementarity || !record.charge)
+    {
+        return record.complementarity;
+    }
+    return larger(*record.complementarity, *record.charge);
+}
+
+Check complementarity_at(std::optional<Real> value,
+                         const Record &record,
+                         const Tolerances &tolerances) noexcept
+{
+    const std::optional<Multipliers> &multipliers = record.scales.multipliers;
+    if (!value || !multipliers)
+    {
+        return unchecked(Kind::Convergence);
+    }
+    const Multipliers bounds{.rows = {}, .bounds = multipliers->bounds};
+    return scaled_by(*value, 1.0, bounds, tolerances.complementarity());
+}
+
 Check judged(Real value, Real scale, Real threshold, Band band) noexcept
 {
     const bool held = value >= 0.0 && value <= threshold;
@@ -325,6 +353,19 @@ Check scaled_by(Real value, Real floor, Multipliers multipliers, Band band) noex
                   band);
 }
 
+Real product_of(const Entry &entry, Real multiplier) noexcept
+{
+    if (multiplier > 0.0 && bounded(entry.lower))
+    {
+        return multiplier * inside(entry.value - entry.lower);
+    }
+    if (multiplier < 0.0 && bounded(entry.upper))
+    {
+        return -multiplier * inside(entry.upper - entry.value);
+    }
+    return std::abs(multiplier);
+}
+
 Check feasibility_of(const Record &record, const Tolerances &tolerances) noexcept
 {
     if (!record.bounds || !record.rows)
@@ -350,13 +391,7 @@ Check stationarity_of(const Record &record, const Tolerances &tolerances) noexce
 
 Check complementarity_of(const Record &record, const Tolerances &tolerances) noexcept
 {
-    const std::optional<Multipliers> &multipliers = record.scales.multipliers;
-    if (!record.complementarity || !multipliers)
-    {
-        return unchecked(Kind::Convergence);
-    }
-    const Multipliers bounds{.rows = {}, .bounds = multipliers->bounds};
-    return scaled_by(*record.complementarity, 1.0, bounds, tolerances.complementarity());
+    return complementarity_at(charged(record), record, tolerances);
 }
 
 Check gap_of(const Record &record, const Tolerances &tolerances) noexcept
@@ -399,11 +434,12 @@ Check restoration_stationarity_of(const Record &record, const Tolerances &tolera
 
 Check gap_complementarity_of(const Record &record, const Tolerances &tolerances) noexcept
 {
-    if (!record.complementarity)
+    const std::optional<Real> value = charged(record);
+    if (!value)
     {
         return unchecked(Kind::Convergence);
     }
-    return scaled(*record.complementarity, 1.0, tolerances.complementarity());
+    return scaled(*value, 1.0, tolerances.complementarity());
 }
 
 Check certificate_of(const Record &record, const Tolerances &tolerances) noexcept
@@ -425,7 +461,7 @@ Check certificate_of(const Record &record, const Tolerances &tolerances) noexcep
 
 Measures measures(const Record &record, const Tolerances &tolerances, Stopping preset) noexcept
 {
-    const Check complementarity = complementarity_of(record, tolerances);
+    const Check complementarity = complementarity_at(record.complementarity, record, tolerances);
     return {.feasibility = feasibility_of(record, tolerances),
             .stationarity = stationarity_of(record, tolerances),
             .complementarity = complementarity,

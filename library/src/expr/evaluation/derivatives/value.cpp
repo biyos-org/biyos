@@ -3,6 +3,8 @@
 #include "core/env/error.hpp"
 #include "core/numbers.hpp"
 #include "core/numeric/angle.hpp"
+#include "core/numeric/larger.hpp"
+#include "core/numeric/lesser.hpp"
 #include "core/numeric/tolerances.hpp"
 #include "core/numeric/zero.hpp"
 #include "core/text/text.hpp"
@@ -143,16 +145,6 @@ void product_of(const Instruction &instruction, const Frame &frame) noexcept
             frame.result[l] *= x[l];
         }
     }
-}
-
-Real larger(Real best, Real value) noexcept
-{
-    return value > best || std::isnan(value) ? value : best;
-}
-
-Real smaller(Real best, Real value) noexcept
-{
-    return value < best || std::isnan(value) ? value : best;
 }
 
 template <typename F>
@@ -328,7 +320,7 @@ void evaluate(const Instruction &instruction, const Frame &frame) noexcept
         extreme(instruction, frame, larger);
         return;
     case Operator::Min:
-        extreme(instruction, frame, smaller);
+        extreme(instruction, frame, lesser);
         return;
     case Operator::Asin:
         map(instruction, frame, [](Real x) { return std::asin(x); });
@@ -391,7 +383,7 @@ void evaluate(const Instruction &instruction, const Frame &frame) noexcept
         compare(instruction, frame, not_equal);
         return;
     case Operator::And:
-        extreme(instruction, frame, smaller);
+        extreme(instruction, frame, lesser);
         return;
     case Operator::Or:
         extreme(instruction, frame, larger);

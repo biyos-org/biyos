@@ -246,8 +246,8 @@ void Engine::check()
     progress_.objective = values_.objective;
     progress_.primal = linalg::infinity_norm(residuals_.primal);
     progress_.theta = violation_.norm(residuals_.primal);
-    progress_.dual = *record.stationarity;
-    progress_.complementarity = *record.complementarity;
+    progress_.dual = stopping::check_of(*report_, stopping::kStationarity).value;
+    progress_.complementarity = stopping::check_of(*report_, stopping::kComplementarity).value;
 }
 
 stopping::Measures Engine::measured(const stopping::Record &record) const

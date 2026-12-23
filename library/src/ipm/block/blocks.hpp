@@ -34,6 +34,9 @@ class Blocks
     void subtract_transposed(std::span<const Real> w,
                              std::span<Real> x,
                              std::span<Real> s) const noexcept;
+    void multiply_transposed(std::span<const Real> w,
+                             std::span<Real> x,
+                             std::span<Real> s) const noexcept;
     Real complementarity(std::span<const Real> u, std::span<const Real> w) const noexcept;
     Real average(std::span<const Real> u, std::span<const Real> w) const noexcept;
     Real centrality(std::span<const Real> u, std::span<const Real> w, Real average) const noexcept;

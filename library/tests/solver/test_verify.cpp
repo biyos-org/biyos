@@ -4,11 +4,15 @@
 #include "core/numbers.hpp"
 #include "core/options/lookup.hpp"
 #include "core/options/options.hpp"
+#include "core/stopping/convergence/complementarity.hpp"
 #include "core/stopping/stopping.hpp"
 #include "core/timing/deadline.hpp"
 #include "core/timing/timer.hpp"
+#include "ipm/block/blocks.hpp"
 #include "ipm/engine.hpp"
 #include "ipm/form/form.hpp"
+#include "ipm/form/iterate.hpp"
+#include "ipm/form/residuals.hpp"
 #include "lines.hpp"
 #include "model/evaluation/evaluation.hpp"
 #include "model/model.hpp"
@@ -44,8 +48,13 @@ using biyos::Real;
 using biyos::Stopping;
 using biyos::Timing;
 using biyos::TimingTree;
+using biyos::ipm::Blocks;
 using biyos::ipm::Form;
+using biyos::ipm::Iterate;
 using biyos::ipm::Outcome;
+using biyos::ipm::Recorder;
+using biyos::ipm::Residuals;
+using biyos::ipm::Values;
 using biyos::presolve::Engine;
 using biyos::solver::Point;
 using biyos::solver::nlp::Expansion;
@@ -54,6 +63,7 @@ using biyos::solver::nlp::Presolved;
 using biyos::solver::nlp::Problem;
 using biyos::stopping::Check;
 using biyos::stopping::check_of;
+using biyos::stopping::Complementarity;
 using biyos::stopping::kComplementarity;
 using biyos::stopping::kGap;
 using biyos::stopping::Kind;
@@ -68,6 +78,8 @@ const std::vector<Real> kFarStart{0.0, 1.0};
 constexpr Real kFar = 1e6;
 constexpr Real kResidual = 1e-9;
 constexpr Real kShift = 1e-3;
+constexpr Real kActive = 1.5;
+constexpr Real kInside = 1e-3;
 
 struct Solved
 {
@@ -295,6 +307,39 @@ TEST_F(SlackTest, Pinned)
     const Point point = point_of(0.0, kShift);
     Lagrangian lagrangian(problem);
     EXPECT_DOUBLE_EQ(point.bounds[1], lagrangian.residual(point.x, point.rows)[1]);
+}
+
+class ChargeTest : public Harness
+{
+  protected:
+    ChargeTest() : Harness(biyos::test::far_row(kActive), kFarStart) {}
+
+    Check measured(const Iterate &iterate)
+    {
+        const Blocks blocks(form);
+        Values values = form.values();
+        form.evaluate(iterate.x, values, timing);
+        Residuals residuals(form.counts(), blocks.size());
+        biyos::ipm::measure(form, blocks, values, iterate, 0.0, residuals, timing);
+        Recorder recorder(form, blocks);
+        return Complementarity(lookup).check(recorder.record(values, iterate, residuals, timing));
+    }
+};
+
+TEST_F(ChargeTest, Drift)
+{
+    Outcome outcome = run();
+    Iterate &iterate = outcome.iterate;
+    iterate.x[0] -= kInside;
+    iterate.s[0] = (kActive + form.relaxed().s.upper[0]) / 2.0;
+    const Point point = Expansion(form, presolved).point_of(iterate);
+    EXPECT_EQ(outcome.report.claim, Claim::Local);
+    EXPECT_GT(iterate.s[0], kActive);
+    std::vector<Real> rows(1);
+    problem.rows(point.x, rows);
+    EXPECT_LT(rows[0], kActive);
+    EXPECT_EQ(measured(iterate).verdict, Verdict::Failed);
+    EXPECT_EQ(check_of(verify(point), kComplementarity).verdict, Verdict::Failed);
 }
 
 }

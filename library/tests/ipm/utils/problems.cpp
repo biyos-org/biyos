@@ -152,6 +152,15 @@ Quadratic below(Real upper)
     return {{.linear = {0.0}, .quadratic = {0.0}}, variables, rows};
 }
 
+Quadratic outside()
+{
+    const std::vector<Row> rows{{.function = {.linear = {0.0, 1.0}, .quadratic = {}},
+                                 .bound = {.lower = 0.0, .upper = 0.0}},
+                                {.function = {.linear = {0.0, 0.0}, .quadratic = kIdentity},
+                                 .bound = {.lower = 4.0, .upper = kInfinity}}};
+    return {{.linear = {-1.0, 0.0}, .quadratic = kIdentity}, kFree, rows};
+}
+
 Quadratic dependent()
 {
     const std::vector<Bound> variables(3, {.lower = -kInfinity, .upper = kInfinity});

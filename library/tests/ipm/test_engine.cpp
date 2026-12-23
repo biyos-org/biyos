@@ -161,6 +161,7 @@ using biyos::test::kTall;
 using biyos::test::kTop;
 using biyos::test::linear;
 using biyos::test::loose;
+using biyos::test::outside;
 using biyos::test::pinned;
 using biyos::test::Quadratic;
 using biyos::test::ray;
@@ -993,6 +994,16 @@ Bits bits_of(const Reals &values)
         bits.push_back(bits_of(value));
     }
     return bits;
+}
+
+Real bound_products_of(std::span<const Real> u, std::span<const Real> w)
+{
+    Real largest = 0.0;
+    for (std::size_t i = 0; i < u.size(); ++i)
+    {
+        largest = (std::max)(largest, std::abs(u[i] * w[i]));
+    }
+    return largest;
 }
 
 std::vector<Bits> bits_of(const Outcome &outcome)
@@ -1937,6 +1948,54 @@ TEST_F(EngineTest, Target)
         EXPECT_EQ(bits_of(trace.w), bits_of(outcome.iterate.w));
     }
     EXPECT_GT(traced[1].scale, 1.0);
+}
+
+TEST_F(EngineTest, Products)
+{
+    constexpr Index kTraced = 4;
+    const Reals start{3.0, 1.0};
+    options.set_string(Option::IpmBarrier, "recorded");
+    options.set_int(Option::IterationLimit, kTraced);
+    Quadratic problem = outside();
+    solve(problem, start);
+    ASSERT_EQ(traces.size(), to_size(kTraced));
+    const Traces traced = traces;
+    bool charged = false;
+    for (Index k = 0; k < kTraced; ++k)
+    {
+        SCOPED_TRACE(k);
+        options.set_int(Option::IterationLimit, k);
+        const Outcome outcome = solve(problem, start);
+        const Trace &trace = traced[to_size(k)];
+        Measures measured{.feasibility = check_of(outcome.report, kFeasibility),
+                          .stationarity = check_of(outcome.report, kStationarity),
+                          .complementarity = check_of(outcome.report, kComplementarity),
+                          .barrier = 0.0};
+        charged = charged || bits_of(trace.error) != bits_of(error_of(measured));
+        measured.complementarity.value = bound_products_of(trace.u, trace.w);
+        EXPECT_EQ(bits_of(trace.error), bits_of(error_of(measured)));
+    }
+    EXPECT_TRUE(charged);
+}
+
+TEST_F(EngineTest, Charge)
+{
+    constexpr Index kLimit = 4;
+    Quadratic problem = outside();
+    bool charged = false;
+    for (Index k = 0; k < kLimit; ++k)
+    {
+        SCOPED_TRACE(k);
+        iterations.clear();
+        options.set_int(Option::IterationLimit, k);
+        const Outcome outcome = solve(problem, {3.0, 1.0});
+        const Real measured = check_of(outcome.report, kComplementarity).value;
+        const Real bound = bound_products_of(selected(problem, outcome), outcome.iterate.w);
+        charged = charged || measured > bound;
+        ASSERT_FALSE(iterations.empty());
+        EXPECT_EQ(field(iterations.back(), "compl"), text_of(measured));
+    }
+    EXPECT_TRUE(charged);
 }
 
 TEST_F(EngineTest, Primal)

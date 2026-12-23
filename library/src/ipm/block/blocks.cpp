@@ -7,6 +7,8 @@
 #include "ipm/block/orthant.hpp"
 #include "ipm/form/form.hpp"
 
+#include <algorithm>
+#include <functional>
 #include <memory>
 #include <span>
 #include <utility>
@@ -96,6 +98,17 @@ void Blocks::subtract_transposed(std::span<const Real> w,
     {
         ipm::subtract_transposed(block(k).selection(), slice(w, k), x, s);
     }
+}
+
+void Blocks::multiply_transposed(std::span<const Real> w,
+                                 std::span<Real> x,
+                                 std::span<Real> s) const noexcept
+{
+    std::ranges::fill(x, 0.0);
+    std::ranges::fill(s, 0.0);
+    subtract_transposed(w, x, s);
+    std::ranges::transform(x, x.begin(), std::negate());
+    std::ranges::transform(s, s.begin(), std::negate());
 }
 
 Real Blocks::complementarity(std::span<const Real> u, std::span<const Real> w) const noexcept

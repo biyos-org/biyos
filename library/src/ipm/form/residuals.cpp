@@ -215,10 +215,22 @@ void measure(const Form &form,
 Recorder::Recorder(const Form &form, const Blocks &blocks)
     : form_(form), blocks_(blocks), linear_(form.linear()),
       x_(form.original().variables.own.size()), u_(to_size(blocks.size())),
-      gaps_(to_size(blocks.size())), ray_residual_(to_size(form.counts().variables)),
+      gaps_(to_size(blocks.size())), net_(parts_of(form.counts())),
+      charges_(to_size(form.counts().slacks)), ray_residual_(to_size(form.counts().variables)),
       bounds_(entries_of(bounds_of(form.original().variables))),
       rows_(entries_of(bounds_of(form.original().rows)))
 {
+}
+
+Real Recorder::charge(const Iterate &iterate) noexcept
+{
+    blocks_.multiply_transposed(iterate.w, net_.x, net_.s);
+    const std::span<const Index> members = form_.layout().rows.members;
+    for (std::size_t k = 0; k < members.size(); ++k)
+    {
+        charges_[k] = stopping::product_of(rows_[to_size(members[k])], net_.s[k]);
+    }
+    return linalg::infinity_norm(charges_);
 }
 
 stopping::Ray Recorder::ray_of(const Values &values,
@@ -269,6 +281,7 @@ stopping::Record Recorder::record(const Values &values,
             .rows = rows_,
             .stationarity = linalg::infinity_norm(duals),
             .complementarity = linalg::infinity_norm(gaps_),
+            .charge = charge(iterate),
             .gap = linalg::one_norm(gaps_),
             .pairs = blocks_.size(),
             .ray = linear_ ? std::optional(ray_of(values, iterate, residuals)) : std::nullopt,
