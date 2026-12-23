@@ -50,12 +50,14 @@ constexpr Side kUpper{4.0, 4.0};
 constexpr Side kRaised{2.0, 0.0};
 constexpr Side kFixed{1.0, 0.0};
 constexpr Side kFixedTop{1.0, 4.0};
+constexpr Side kFloored{0.0, 4.0};
 constexpr Side kCorner{4.0, 2.0};
 constexpr Side kOpenLower{0.0, -biyos::kInfinity};
 constexpr Side kOpenUpper{4.0, biyos::kInfinity};
 constexpr std::array kLimits{0, 1, 2, 3, 5, 8};
 constexpr std::array kPresolve{true, false};
 constexpr Real kPush = 30.0;
+constexpr Real kCap = 3.0;
 
 Mixed concave()
 {
@@ -83,6 +85,14 @@ Mixed free()
 {
     Mixed mixed = bowl();
     mixed.columns[1] = biyos::test::continuous(-biyos::kInfinity, biyos::kInfinity);
+    return mixed;
+}
+
+Mixed capped()
+{
+    Mixed mixed = free();
+    mixed.linear[1] = -2.0 * kCap - 2.0;
+    mixed.rows.push_back({.linear = {0.0, 1.0}, .squares = {}, .lower = -kCap, .upper = kCap});
     return mixed;
 }
 
@@ -147,6 +157,16 @@ TEST_F(NodeTest, Dual)
     expect_dual(rig, kRaised, kUpper);
 }
 
+TEST_F(NodeTest, Floor)
+{
+    Rig rig(built(bowl()));
+    const NodeResult solved = rig.solve(kLower, kFloored);
+    expect_valid(rig, solved, kLower, kFloored);
+    EXPECT_TRUE(solved.evaluation.proved);
+    const Result root = rig.relaxation(kLower, kUpper);
+    EXPECT_GT(solved.evaluation.bound, rig.problem.sense() * root.objective);
+}
+
 TEST_F(NodeTest, Pinned)
 {
     Mixed mixed = bowl();
@@ -204,6 +224,17 @@ TEST_F(NodeTest, Open)
     EXPECT_FALSE(solved.evaluation.proved);
     ASSERT_TRUE(solved.point);
     EXPECT_EQ(solved.evaluation.bound, rig.problem.objective(*solved.point));
+}
+
+TEST_F(NodeTest, Derived)
+{
+    Rig rig(built(capped()));
+    const biyos::tree::Box whole = rig.node.box();
+    ASSERT_TRUE(biyos::identical(whole.lower()[1], -kCap));
+    ASSERT_TRUE(biyos::identical(whole.upper()[1], kCap));
+    const NodeResult solved = rig.solve(whole.lower(), whole.upper());
+    EXPECT_EQ(solved.evaluation.outcome, Outcome::Bounded);
+    EXPECT_FALSE(solved.evaluation.proved);
 }
 
 TEST_F(NodeTest, Drifted)
