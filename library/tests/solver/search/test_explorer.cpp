@@ -19,6 +19,7 @@
 
 #include <gtest/gtest.h>
 
+#include <cmath>
 #include <memory>
 #include <optional>
 #include <span>
@@ -131,6 +132,12 @@ Explorer explorer_of(Rig &rig)
     return {rig.node, rig.env.registry(), rig.lookup, rig.deadline, rig.timing};
 }
 
+void expect_integer(const Rig &rig, biyos::Real value, biyos::Real integer)
+{
+    EXPECT_TRUE(biyos::holds(biyos::VariableKind::Integer, value, rig.tolerances));
+    EXPECT_TRUE(biyos::identical(std::round(value), integer));
+}
+
 }
 
 TEST(ExplorerTest, Incumbent)
@@ -192,6 +199,43 @@ TEST(ExplorerTest, Empty)
         EXPECT_EQ(result.report.status, TerminationStatus::Infeasible);
         EXPECT_EQ(result.report.claim, biyos::Claim::Global);
         EXPECT_EQ(result.tree.nodes, 0);
+    }
+}
+
+TEST(ExplorerTest, Near)
+{
+    const Mixed near{.columns = {biyos::test::integer(2.0000005, 5.0)},
+                     .linear = {-4.8},
+                     .squares = {1.0},
+                     .rows = {},
+                     .sense = biyos::ObjectiveSense::Minimize};
+    for (const bool presolve : {true, false})
+    {
+        Rig rig(built(near), {.presolve = presolve});
+        Explorer explorer = explorer_of(rig);
+        const biyos::tree::Result result = searched(rig, explorer);
+        EXPECT_EQ(result.report.status, TerminationStatus::Optimal);
+        ASSERT_EQ(explorer.incumbent().size(), 1U);
+        expect_integer(rig, explorer.incumbent()[0], 2.0);
+    }
+}
+
+TEST(ExplorerTest, Derived)
+{
+    const Mixed derived{
+        .columns = {biyos::test::integer(0.0, 10.0)},
+        .linear = {1.0},
+        .squares = {},
+        .rows = {{.linear = {10.0}, .squares = {}, .lower = 23.0, .upper = biyos::kInfinity}},
+        .sense = biyos::ObjectiveSense::Minimize};
+    for (const bool presolve : {true, false})
+    {
+        Rig rig(built(derived), {.presolve = presolve});
+        Explorer explorer = explorer_of(rig);
+        const biyos::tree::Result result = searched(rig, explorer);
+        ASSERT_TRUE(result.tree.incumbent);
+        ASSERT_EQ(explorer.incumbent().size(), 1U);
+        expect_integer(rig, explorer.incumbent()[0], 3.0);
     }
 }
 

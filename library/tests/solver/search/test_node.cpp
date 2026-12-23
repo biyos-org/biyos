@@ -153,6 +153,17 @@ Mixed band(Real cap)
     return mixed;
 }
 
+Mixed raised(Real floor)
+{
+    return {
+        .columns = {biyos::test::integer(floor, 4.0), biyos::test::continuous(0.0, 4.0)},
+        .linear = {2.0, 1.0},
+        .squares = {},
+        .rows = {{.linear = {1.0, 0.0}, .squares = {}, .lower = 1.0, .upper = biyos::kInfinity},
+                 {.linear = {1.0, 1.0}, .squares = {}, .lower = 2.0, .upper = biyos::kInfinity}},
+        .sense = biyos::ObjectiveSense::Minimize};
+}
+
 Mixed fixed_ceiling(Real cap)
 {
     Mixed mixed = ceiling(cap + 1.0);
@@ -384,6 +395,21 @@ TEST_F(NodeTest, Derived)
     const NodeResult solved = rig.solve(whole.lower(), whole.upper());
     EXPECT_EQ(solved.evaluation.outcome, Outcome::Bounded);
     EXPECT_FALSE(solved.evaluation.proved);
+}
+
+TEST_F(NodeTest, Hull)
+{
+    for (const int limit : kLimits)
+    {
+        SCOPED_TRACE(limit);
+        Rig near(built(raised(0.75)), {.limit = limit});
+        Rig far(built(raised(0.25)), {.limit = limit});
+        const NodeResult one = solved_at(near, 1.0, 4.0);
+        const NodeResult other = solved_at(far, 1.0, 4.0);
+        ASSERT_TRUE(one.evaluation.proved);
+        EXPECT_TRUE(other.evaluation.proved);
+        EXPECT_TRUE(identical(one.evaluation.bound, other.evaluation.bound));
+    }
 }
 
 TEST_F(NodeTest, Drifted)

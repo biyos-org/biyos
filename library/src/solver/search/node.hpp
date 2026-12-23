@@ -91,6 +91,7 @@ class NodeSolve
     nlp::Policies policies_;
     nlp::Bound bound_;
     Held whole_;
+    std::optional<tree::Box> user_;
     Held forward_;
     Held back_;
     std::vector<Real> x_;

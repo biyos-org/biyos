@@ -135,6 +135,7 @@ NodeSolve::NodeSolve(Root root, Method method, Proofs proofs)
                 .upper = copied(presolved.upper),
                 .own = presolved.own};
     back_ = {.lower = copied(user.lower), .upper = copied(user.upper), .own = user.own};
+    user_ = hull_of(root_.model, back_.view(), tolerances_);
 }
 
 const Model &NodeSolve::model() const noexcept
@@ -144,14 +145,12 @@ const Model &NodeSolve::model() const noexcept
 
 std::optional<tree::Box> NodeSolve::box() const
 {
-    const std::optional<tree::Box> user =
-        hull_of(root_.model, root_.problem.variable_bounds(), tolerances_);
-    if (!user)
+    if (!user_)
     {
         return std::nullopt;
     }
     return root_of(root_.model,
-                   *user,
+                   *user_,
                    whole_.view(),
                    root_.postsolve.reduction.matrix,
                    tolerances_);
@@ -206,7 +205,11 @@ void NodeSolve::map(const tree::Box &box)
     {
         fail("node box of the wrong length");
     }
-    const ipm::Bounds user = root_.problem.variable_bounds();
+    if (!user_)
+    {
+        fail("node box of a model with an empty hull");
+    }
+    const tree::Box &user = *user_;
     for (std::size_t j = 0; j < columns; ++j)
     {
         if (precedes(upper[j], lower[j]))
@@ -215,8 +218,8 @@ void NodeSolve::map(const tree::Box &box)
         }
         forward_.lower[j] = lower[j];
         forward_.upper[j] = upper[j];
-        back_.lower[j] = side_of(lower[j], whole_.lower[j], user.lower[j]);
-        back_.upper[j] = side_of(upper[j], whole_.upper[j], user.upper[j]);
+        back_.lower[j] = side_of(lower[j], whole_.lower[j], user.lower()[j]);
+        back_.upper[j] = side_of(upper[j], whole_.upper[j], user.upper()[j]);
     }
 }
 
