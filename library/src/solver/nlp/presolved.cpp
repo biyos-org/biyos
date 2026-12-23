@@ -30,7 +30,17 @@ void add(Records &records, const presolve::Bounds &bounds)
     records.own.push_back(bounds.band);
 }
 
-std::vector<Index> kept_of(const presolve::Matrix &matrix)
+void append(Records &records, ipm::Bounds bounds, Index from)
+{
+    for (auto k = to_size(from); k < bounds.lower.size(); ++k)
+    {
+        records.lower.push_back(bounds.lower[k]);
+        records.upper.push_back(bounds.upper[k]);
+        records.own.push_back(bounds.own[k]);
+    }
+}
+
+std::vector<Index> kept_of(const presolve::Matrix &matrix, Index height)
 {
     std::vector<Index> kept;
     for (Index i = 0; i < matrix.n_rows(); ++i)
@@ -40,26 +50,33 @@ std::vector<Index> kept_of(const presolve::Matrix &matrix)
             kept.push_back(i);
         }
     }
+    for (Index i = matrix.n_rows(); i < height; ++i)
+    {
+        kept.push_back(i);
+    }
     return kept;
 }
 
-Records variables_of(const presolve::Matrix &matrix)
+Records variables_of(const presolve::Matrix &matrix, ipm::Bounds bounds)
 {
     Records records;
     for (Index j = 0; j < matrix.n_columns(); ++j)
     {
         add(records, matrix.column(j).bounds);
     }
+    append(records, bounds, matrix.n_columns());
     return records;
 }
 
-Records rows_of(const presolve::Matrix &matrix, std::span<const Index> kept)
+Records rows_of(const presolve::Matrix &matrix, std::span<const Index> kept, ipm::Bounds bounds)
 {
+    const std::size_t appended = bounds.lower.size() - to_size(matrix.n_rows());
     Records records;
-    for (const Index i : kept)
+    for (const Index i : kept.first(kept.size() - appended))
     {
         add(records, matrix.row(i).bounds);
     }
+    append(records, bounds, matrix.n_rows());
     return records;
 }
 
@@ -127,8 +144,9 @@ Mapped<linalg::Columns> jacobian_of(const linalg::Columns &full, std::span<const
 Presolved::Presolved(ipm::Problem &problem,
                      const presolve::Reduction &reduction,
                      const presolve::Engine &engine)
-    : problem_(problem), kept_(kept_of(reduction.matrix)),
-      variables_(variables_of(reduction.matrix)), rows_(rows_of(reduction.matrix, kept_)),
+    : problem_(problem), kept_(kept_of(reduction.matrix, problem.shape().rows)),
+      variables_(variables_of(reduction.matrix, problem.variable_bounds())),
+      rows_(rows_of(reduction.matrix, kept_, problem.row_bounds())),
       multipliers_(forwarded(problem.multiplier_starts(), reduction, engine, kept_)),
       jacobian_(jacobian_of(problem.jacobian_pattern(), kept_)),
       values_(to_size(problem.shape().rows)),
