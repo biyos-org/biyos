@@ -596,6 +596,22 @@ TEST(VerdictTest, Stationarity)
     EXPECT_EQ(stationarity_of(stationarity_record(2e-3, 4.0, {}), tolerances).scale, 4.0);
 }
 
+TEST(VerdictTest, Undefined)
+{
+    const std::unique_ptr<Env> env = solver_env();
+    const Options options(*env);
+    const Tolerances tolerances{Lookup(options)};
+    Record record = stationarity_record(0.0, 1.0, {});
+    record.scales.objective = -5.0;
+    EXPECT_EQ(stationarity_of(record, tolerances).verdict, Verdict::Passed);
+    for (const Real objective : {kInfinity, -kInfinity, std::nan("")})
+    {
+        SCOPED_TRACE(objective);
+        record.scales.objective = objective;
+        EXPECT_EQ(stationarity_of(record, tolerances).verdict, Verdict::Failed);
+    }
+}
+
 TEST(VerdictTest, Floor)
 {
     EXPECT_EQ(scale_of(7.0, {}), 7.0);
