@@ -19,8 +19,6 @@ namespace biyos::presolve
 namespace
 {
 
-constexpr Origins kGiven{.lower = {.row = kNone, .reach = 0.0},
-                         .upper = {.row = kNone, .reach = 0.0}};
 constexpr Range kOpen{.lower = -kInfinity, .upper = kInfinity};
 
 Limits limits_of(Real lower, Real upper, Tolerance tolerance) noexcept
