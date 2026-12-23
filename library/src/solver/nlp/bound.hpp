@@ -6,7 +6,7 @@
 #include "core/timing/timer.hpp"
 #include "ipm/form/problem.hpp"
 #include "model/model.hpp"
-#include "relax/convexity.hpp"
+#include "relax/prover.hpp"
 #include "solver/nlp/lagrangian.hpp"
 #include "solver/nlp/magnitude.hpp"
 #include "solver/nlp/problem.hpp"

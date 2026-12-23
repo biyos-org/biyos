@@ -102,3 +102,11 @@ TEST_F(GapTest, Nonfinite)
     EXPECT_EQ(check(gapped(0.0, kNan)).verdict, Verdict::Failed);
     EXPECT_EQ(check(gapped(-1e-20, 1.0)).verdict, Verdict::Failed);
 }
+
+TEST_F(GapTest, Unbounded)
+{
+    options_.set_double(Option::GapRel, kInfinity);
+    EXPECT_EQ(check(gapped(1e300, 1.0)).verdict, Verdict::Passed);
+    EXPECT_EQ(check(gapped(kInfinity, 1.0)).verdict, Verdict::Failed);
+    EXPECT_EQ(check(gapped(kNan, 1.0)).verdict, Verdict::Failed);
+}

@@ -28,6 +28,7 @@ namespace
 {
 
 using biyos::Curvature;
+using biyos::Deadline;
 using biyos::Env;
 using biyos::Error;
 using biyos::ErrorKind;
@@ -97,10 +98,7 @@ class Positive : public LinearSolver
         report.statistics.stored = outcome_.stored;
     }
 
-    void do_factor(std::span<const Real> values,
-                   Report &report,
-                   Timing,
-                   const biyos::Deadline *) override
+    void do_factor(std::span<const Real> values, Report &report, Timing, const Deadline *) override
     {
         values_.assign(values.begin(), values.end());
         report.inertia = {.positive = size_, .negative = 0, .zero = 0};
@@ -387,6 +385,20 @@ TEST_F(ShiftTest, Overflow)
     const Terms steep{{.row = 0, .column = 0, .coefficient = 1.7e308}};
     EXPECT_EQ(verdict(steep), Curvature::Unknown);
     EXPECT_EQ(verdict(times(steep, -1.0)), Curvature::Unknown);
+}
+
+TEST_F(ShiftTest, Late)
+{
+    const biyos::Lookup lookup(env_->options());
+    const auto solver = env_->registry().select<LinearSolver>(lookup);
+    const Deadline deadline(lookup, env_->clock(), env_->interrupt());
+    EXPECT_EQ(biyos::relax::quadratic_curvature(kBowl, *solver, timing_, &deadline),
+              Curvature::Convex);
+    env_->interrupt().request();
+    EXPECT_EQ(biyos::relax::quadratic_curvature(kBowl, *solver, timing_, &deadline),
+              Curvature::Unknown);
+    EXPECT_EQ(biyos::relax::quadratic_curvature({}, *solver, timing_, &deadline),
+              Curvature::Affine);
 }
 
 TEST_F(ShiftTest, Indefinite)

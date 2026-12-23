@@ -441,7 +441,7 @@ end
     @test rows_held(opt) == 0
     @test functions_of(opt) == 1
     MOI.optimize!(opt)
-    @test MOI.get(opt, MOI.TerminationStatus()) == MOI.LOCALLY_SOLVED
+    @test MOI.get(opt, MOI.TerminationStatus()) == MOI.OPTIMAL
 end
 
 @testset "refused first block, $name" for (name, stray) in STRAYS

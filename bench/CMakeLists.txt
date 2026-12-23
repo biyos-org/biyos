@@ -117,7 +117,7 @@ biyos_add_tool_test(solve.mismatch solve --scratch ${scratch} ${tiny} --optimum 
 biyos_add_tool_test(solve.missing solve --scratch ${scratch} ${CMAKE_CURRENT_BINARY_DIR}/missing.mps)
 set_tests_properties(solve.solved PROPERTIES
     PASS_REGULAR_EXPRESSION [=[
-{"outcome": "local", "times": {"read": [^}]*, "solve": [^}]*}, "figures": {"claim": "local", "objective": [^,]*, "feasibility": [^,]*, "stationarity": [^,]*, "complementarity": [^,]*, .*"iterations": [0-9]+, "distance": [^}]*}, "detail": ""}
+{"outcome": "optimal", "times": {"read": [^}]*, "solve": [^}]*}, "figures": {"claim": "global", "objective": [^,]*, "feasibility": [^,]*, "stationarity": [^,]*, "complementarity": [^,]*, .*"iterations": [0-9]+, "distance": [^}]*}, "detail": ""}
 $]=])
 set_tests_properties(solve.mismatch PROPERTIES
     PASS_REGULAR_EXPRESSION [=[

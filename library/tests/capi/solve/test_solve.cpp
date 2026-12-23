@@ -203,12 +203,12 @@ void add_row(BIYOS_model *mdl, double lower, double upper)
     ASSERT_EQ(BIYOS_addcon(mdl, 1, &fun, &lower, &upper, nullptr), BIYOS_OK);
 }
 
-void expect_unproved(const BIYOS_result *res, double bound)
+double bound_of(const BIYOS_result *res)
 {
     double value = 0.0;
     EXPECT_EQ(BIYOS_getresbnd(res, &value), BIYOS_OK);
-    EXPECT_DOUBLE_EQ(value, bound);
     EXPECT_EQ(BIYOS_getnresnode(res), 0);
+    return value;
 }
 
 void keep_line(const BIYOS_event *evt, void *data)
@@ -242,7 +242,7 @@ TEST_F(ResultTest, Optimum)
 TEST_F(ResultTest, Unproved)
 {
     BIYOS_result *res = solved(model.get());
-    expect_unproved(res, -BIYOS_INF);
+    EXPECT_EQ(bound_of(res), -BIYOS_INF);
     EXPECT_EQ(BIYOS_freeres(res), BIYOS_OK);
 }
 
@@ -252,7 +252,7 @@ TEST_F(ResultTest, Maximised)
     build_maximised(maximised.get());
     BIYOS_result *res = solved(maximised.get());
     EXPECT_NEAR(objective_of(res), 1.0, kNear);
-    expect_unproved(res, BIYOS_INF);
+    EXPECT_NEAR(bound_of(res), 1.0, kNear);
     EXPECT_EQ(BIYOS_freeres(res), BIYOS_OK);
 }
 
@@ -261,7 +261,7 @@ TEST_F(ResultTest, Limited)
     ASSERT_EQ(BIYOS_setmdlintopt(model.get(), BIYOS_OPT_MAXITER, 1), BIYOS_OK);
     BIYOS_result *res = solved(model.get());
     EXPECT_EQ(BIYOS_getrestrm(res), BIYOS_TRM_ITERLIM);
-    expect_unproved(res, -BIYOS_INF);
+    EXPECT_EQ(bound_of(res), -BIYOS_INF);
     EXPECT_EQ(BIYOS_freeres(res), BIYOS_OK);
 }
 
@@ -272,7 +272,7 @@ TEST_F(ResultTest, Infeasible)
     add_row(infeasible.get(), 2.0, 3.0);
     BIYOS_result *res = solved(infeasible.get());
     EXPECT_EQ(BIYOS_getrestrm(res), BIYOS_TRM_LOCINFEAS);
-    expect_unproved(res, BIYOS_INF);
+    EXPECT_EQ(bound_of(res), BIYOS_INF);
     EXPECT_EQ(BIYOS_freeres(res), BIYOS_OK);
 }
 
@@ -290,7 +290,7 @@ TEST_F(ResultTest, Presolved)
     ASSERT_EQ(lines.size(), 1U);
     EXPECT_NE(lines[0].find(kPinned), std::string::npos) << lines[0];
     EXPECT_NEAR(objective_of(res), 0.5, kNear);
-    expect_unproved(res, BIYOS_INF);
+    EXPECT_NEAR(bound_of(res), 0.5, kNear);
     EXPECT_EQ(BIYOS_freeres(res), BIYOS_OK);
 }
 

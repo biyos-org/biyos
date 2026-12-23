@@ -188,6 +188,7 @@ Check stationarity_of(const Record &record, const Tolerances &tolerances) noexce
 Record stationarity_record(Real residual, Real gradient, std::span<const Real> rows) noexcept;
 Check complementarity_of(const Record &record, const Tolerances &tolerances) noexcept;
 Check gap_of(const Record &record, const Tolerances &tolerances) noexcept;
+void prove(Report &report, Real objective, Real bound, const Tolerances &tolerances) noexcept;
 Check gap_stationarity_at(std::optional<Real> value,
                           const Scales &scales,
                           const Tolerances &tolerances) noexcept;

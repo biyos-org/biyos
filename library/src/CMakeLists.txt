@@ -391,8 +391,10 @@ add_library(biyos_internal ${internal_kind}
     relax/envelopes/product.cpp
     relax/envelopes/square.cpp
     relax/expressions.cpp
+    relax/prover.cpp
     relax/quadratic.cpp
     solver/bricks.cpp
+    solver/claim.cpp
     solver/mpcc/claim.cpp
     solver/mpcc/lift.cpp
     solver/mpcc/measure.cpp

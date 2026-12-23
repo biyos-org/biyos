@@ -6,6 +6,7 @@
 #include "core/env/status.hpp"
 #include "core/events/event.hpp"
 #include "core/numbers.hpp"
+#include "core/numeric/limits.hpp"
 #include "core/numeric/tolerances.hpp"
 #include "core/options/lookup.hpp"
 #include "core/options/options.hpp"
@@ -49,6 +50,7 @@ using biyos::Event;
 using biyos::EventKind;
 using biyos::EventLevel;
 using biyos::Family;
+using biyos::Field;
 using biyos::Index;
 using biyos::kInfinity;
 using biyos::Lookup;
@@ -83,6 +85,10 @@ constexpr Real kNear = 1e-5;
 constexpr Real kFar = -3.0;
 constexpr Real kCrossing = 1e-8;
 constexpr std::array kUndefined{0, 1};
+constexpr std::string_view kClaim = "solver/claim";
+constexpr std::string_view kBound = "solver/bound";
+constexpr Real kLoose = 1e-6;
+constexpr std::array kPresets{BIYOS_STOP_AUTO, BIYOS_STOP_KKT, BIYOS_STOP_GAP};
 constexpr std::string_view kRefusedFeasibility =
     "solver: the recheck refuses the point on feasibility";
 constexpr std::string_view kRefusedComplementarity =
@@ -94,6 +100,21 @@ constexpr std::array<std::string_view, 6> kNames{biyos::stopping::kFeasibility,
                                                  biyos::stopping::kCertificate,
                                                  "iterations",
                                                  "deadline"};
+
+struct Ending
+{
+    TerminationStatus status;
+    Claim claim;
+};
+
+constexpr Ending kLocal{.status = TerminationStatus::LocallySolved, .claim = Claim::Local};
+constexpr Ending kGlobal{.status = TerminationStatus::Optimal, .claim = Claim::Global};
+
+struct Known
+{
+    Model model;
+    Real optimum;
+};
 
 struct Expected
 {
@@ -119,12 +140,8 @@ std::vector<Index> indices_of(const Reals &values)
     return indices;
 }
 
-void expect_solved(const Result &result)
+void expect_converged(const Result &result)
 {
-    EXPECT_EQ(result.termination, TerminationStatus::LocallySolved);
-    EXPECT_EQ(result.report.status, TerminationStatus::LocallySolved);
-    EXPECT_EQ(result.claim, Claim::Local);
-    EXPECT_EQ(result.report.claim, Claim::Local);
     EXPECT_EQ(result.primal, ResultStatus::Feasible);
     EXPECT_EQ(result.dual, ResultStatus::Feasible);
     for (const Check &check : result.report.checks)
@@ -136,9 +153,30 @@ void expect_solved(const Result &result)
     }
 }
 
-void expect_result(const Result &result, const Expected &expected)
+void expect_reached(const Result &result, Real optimum, const Tolerances &tolerances)
 {
-    expect_solved(result);
+    EXPECT_EQ(result.termination == TerminationStatus::Optimal, result.claim == Claim::Global);
+    if (result.claim == Claim::Global)
+    {
+        ASSERT_TRUE(std::isfinite(optimum));
+        const Real scale = (std::max)(1.0, std::abs(optimum));
+        const Real distance = std::abs(result.objective - optimum);
+        EXPECT_LE(distance, biyos::stopping::threshold_of(scale, tolerances.gap()));
+    }
+}
+
+void expect_solved(const Result &result, const Ending &ending)
+{
+    EXPECT_EQ(result.termination, ending.status);
+    EXPECT_EQ(result.report.status, ending.status);
+    EXPECT_EQ(result.claim, ending.claim);
+    EXPECT_EQ(result.report.claim, ending.claim);
+    expect_converged(result);
+}
+
+void expect_result(const Result &result, const Expected &expected, const Ending &ending)
+{
+    expect_solved(result, ending);
     expect_near(result.point.x, expected.x, "x");
     expect_near(result.point.rows, expected.rows, "row");
     expect_near(result.point.bounds, expected.bounds, "bound");
@@ -169,6 +207,11 @@ std::string setting_name(const testing::TestParamInfo<Setting> &info)
     return info.param.solver + "_" + info.param.kkt;
 }
 
+bool diagonal_only(const Setting &setting)
+{
+    return setting.kkt == "normal";
+}
+
 void expect_ray(const Model &model, const Result &result, Real tolerance)
 {
     ASSERT_EQ(result.point.rows.size(), 1U);
@@ -181,6 +224,16 @@ void expect_ray(const Model &model, const Result &result, Real tolerance)
     EXPECT_LE(std::abs(row + bound), tolerance * size);
     const Real support = row * model.constraint(0).lower + bound * model.variable(0).upper;
     EXPECT_GT(support, 0.0);
+}
+
+bool opening(const Field &field)
+{
+    return field.name == "edge" && field.value == "begin";
+}
+
+bool begins(const Event &event)
+{
+    return std::ranges::any_of(event.fields, opening);
 }
 
 bool gap(const Check &check)
@@ -264,7 +317,34 @@ class SolveTest : public testing::TestWithParam<Setting>
 
     biyos::Hook keep()
     {
-        return [this](const Event &event) { spans.insert(event.module + "/" + event.text); };
+        return [this](const Event &event) { record(event); };
+    }
+
+    void record(const Event &event)
+    {
+        if (begins(event))
+        {
+            spans.insert(event.module + "/" + event.text);
+        }
+    }
+
+    biyos::Hook interrupting()
+    {
+        return [this](const Event &event) { interrupt(event); };
+    }
+
+    void interrupt(const Event &event)
+    {
+        if (begins(event) && event.module + "/" + event.text == kClaim)
+        {
+            env.interrupt().request();
+        }
+    }
+
+    bool certifies()
+    {
+        const Lookup lookup(env.options());
+        return env.registry().select<LinearSolver>(lookup)->capabilities().certified;
     }
 
     Result solve(const Model &model)
@@ -282,7 +362,7 @@ class SolveTest : public testing::TestWithParam<Setting>
     }
 
     Env env;
-    std::set<std::string> spans;
+    std::multiset<std::string, std::less<>> spans;
 };
 
 class RecheckTest : public testing::Test
@@ -333,13 +413,13 @@ class RecheckTest : public testing::Test
 TEST_P(SolveTest, Quadratic)
 {
     const Result result = solve(biyos::test::quadratic(ObjectiveSense::Minimize));
-    expect_result(result, quadratic_optimum(5.0));
+    expect_result(result, quadratic_optimum(5.0), kLocal);
 }
 
 TEST_P(SolveTest, Maximize)
 {
     const Result result = solve(biyos::test::quadratic(ObjectiveSense::Maximize));
-    expect_result(result, quadratic_optimum(-5.0));
+    expect_result(result, quadratic_optimum(-5.0), kLocal);
 }
 
 TEST_P(SolveTest, Exponential)
@@ -351,7 +431,8 @@ TEST_P(SolveTest, Exponential)
                   {.x = {0.5, -0.5},
                    .rows = {low, 0.0},
                    .bounds = {high - low, 0.0},
-                   .objective = high + low});
+                   .objective = high + low},
+                  kLocal);
 }
 
 TEST_P(SolveTest, Signs)
@@ -365,7 +446,7 @@ TEST_P(SolveTest, Signs)
 TEST_P(SolveTest, Upper)
 {
     const Result result = solve(biyos::test::upper_bound());
-    expect_result(result, {.x = {1.0}, .rows = {}, .bounds = {-1.0}, .objective = -1.5});
+    expect_result(result, {.x = {1.0}, .rows = {}, .bounds = {-1.0}, .objective = -1.5}, kLocal);
     EXPECT_LT(result.point.bounds[0], 0.0);
 }
 
@@ -376,7 +457,7 @@ TEST_P(SolveTest, Start)
         Model model = biyos::test::double_well();
         model.set_starts(Family::Variable, std::array<Index, 1>{0}, std::array{start});
         const Result result = solve(model);
-        expect_solved(result);
+        expect_solved(result, kLocal);
         const Real x = result.point.x[0];
         EXPECT_NEAR(4.0 * x * x * x - 4.0 * x + 0.5, 0.0, kNear);
         EXPECT_GT(x * start, 0.0);
@@ -401,7 +482,7 @@ TEST_P(SolveTest, Warm)
          {biyos::test::quadratic(ObjectiveSense::Minimize), biyos::test::upper_bound()})
     {
         const Result first = solve(plain);
-        expect_solved(first);
+        expect_solved(first, kLocal);
         Model model = plain;
         model.set_starts(Family::Variable, indices_of(first.point.x), first.point.x);
         const Reals &rows = first.point.rows;
@@ -410,7 +491,7 @@ TEST_P(SolveTest, Warm)
                                     indices_of(first.point.bounds),
                                     first.point.bounds);
         const Result second = solve(model);
-        expect_solved(second);
+        expect_solved(second, kLocal);
         expect_near(second.point.x, first.point.x, "x");
     }
 }
@@ -454,7 +535,7 @@ TEST_P(SolveTest, HalfPlane)
     EXPECT_EQ(infeasible.primal, ResultStatus::Infeasible);
     expect_near(infeasible.point.x, {0.0, 0.0}, "x");
     const Result feasible = solve(biyos::test::half_plane(1.0));
-    EXPECT_EQ(feasible.termination, TerminationStatus::LocallySolved);
+    EXPECT_EQ(feasible.termination, TerminationStatus::Optimal);
     EXPECT_NEAR(feasible.point.x[0], 0.0, kNear);
 }
 
@@ -465,14 +546,14 @@ TEST_P(SolveTest, Costly)
         SCOPED_TRACE(preset);
         env.options().set_int(Option::Stopping, preset);
         const Result result = solve(biyos::test::costly());
-        expect_solved(result);
+        expect_solved(result, kGlobal);
         expect_near(result.point.x, {1.0, 0.0}, "x");
     }
 }
 
 TEST_P(SolveTest, Flat)
 {
-    if (GetParam().kkt == "normal")
+    if (diagonal_only(GetParam()))
     {
         GTEST_SKIP() << "normal needs a diagonal Hessian";
     }
@@ -492,7 +573,7 @@ TEST_P(SolveTest, Gap)
 {
     env.options().set_int(Option::Stopping, BIYOS_STOP_GAP);
     const Result result = solve(biyos::test::spread(2000));
-    expect_solved(result);
+    expect_converged(result);
     EXPECT_EQ(check_of(result.report, biyos::stopping::kGap).verdict, Verdict::Passed);
     EXPECT_NEAR(result.objective, 1.0, 1e-6);
 }
@@ -501,7 +582,7 @@ TEST_P(SolveTest, Inside)
 {
     env.options().set_int(Option::Stopping, BIYOS_STOP_GAP);
     const Result result = solve(biyos::test::spread(200));
-    expect_solved(result);
+    expect_converged(result);
     EXPECT_GE((std::ranges::min)(result.point.x), 0.0);
     EXPECT_NEAR(result.objective, 1.0, env.options().get_double(Option::GapRel));
 }
@@ -510,7 +591,8 @@ TEST_P(SolveTest, Tied)
 {
     env.options().set_int(Option::Stopping, BIYOS_STOP_KKT);
     const Result result = solve(biyos::test::tied(1e4));
-    expect_solved(result);
+    expect_converged(result);
+    expect_reached(result, -1e4, Tolerances(Lookup(env.options())));
     EXPECT_LE(result.point.x[0], 1e4);
 }
 
@@ -521,7 +603,7 @@ TEST_P(SolveTest, Joined)
     const Result result = solve(biyos::test::joined(kUpper));
     const Reals &x = result.point.x;
     const Tolerances tolerances{Lookup(env.options())};
-    expect_solved(result);
+    expect_solved(result, kLocal);
     EXPECT_GT(x[0], kUpper);
     EXPECT_TRUE(tolerances.satisfies_upper(x[0], kUpper)) << x[0];
     EXPECT_TRUE(tolerances.satisfies_lower(x[0] + x[1], 1.0)) << x[0] + x[1];
@@ -534,7 +616,7 @@ TEST_P(SolveTest, Cost)
     const Reals &x = result.point.x;
     const Real kept = cost_of(costs, x);
     const Real moved = cost_of(costs, positive(x));
-    expect_solved(result);
+    expect_solved(result, kGlobal);
     EXPECT_LT((std::ranges::min)(x), 0.0);
     EXPECT_GT(moved - kept, 1e-8);
     EXPECT_NEAR(result.objective, kept, 1e-12);
@@ -559,7 +641,7 @@ TEST_P(SolveTest, UndefinedRow)
     {
         SCOPED_TRACE(status);
         const Result result = solve(capped(&status, -0.5 * kSteep * kCrossing));
-        expect_solved(result);
+        expect_solved(result, kLocal);
         EXPECT_LT(result.point.x[0], 0.0);
     }
 }
@@ -583,7 +665,7 @@ TEST_P(SolveTest, UndefinedCost)
         Model model = punctured(&status);
         add_objective(model, 0, ObjectiveSense::Minimize);
         const Result result = solve(model);
-        expect_solved(result);
+        expect_solved(result, kLocal);
         EXPECT_LT(result.point.x[0], 0.0);
         EXPECT_EQ(result.objective, kSteep * result.point.x[0] + result.point.x[0]);
     }
@@ -600,7 +682,7 @@ TEST_P(SolveTest, Stopped)
 TEST_P(SolveTest, Auto)
 {
     const Result result = solve(biyos::test::spread(10));
-    expect_solved(result);
+    expect_converged(result);
     EXPECT_TRUE(std::ranges::any_of(result.report.checks, gap));
 }
 
@@ -608,8 +690,127 @@ TEST_P(SolveTest, Chosen)
 {
     env.options().set_int(Option::Stopping, BIYOS_STOP_KKT);
     const Result result = solve(biyos::test::spread(10));
-    expect_solved(result);
+    expect_solved(result, kLocal);
     EXPECT_FALSE(std::ranges::any_of(result.report.checks, gap));
+}
+
+TEST_P(SolveTest, Convex)
+{
+    std::vector models{biyos::test::bowl(ObjectiveSense::Minimize, 1.0),
+                       biyos::test::bowl(ObjectiveSense::Maximize, -1.0),
+                       biyos::test::ring(2.0, -kInfinity, 1.0)};
+    if (!diagonal_only(GetParam()))
+    {
+        models.push_back(biyos::test::bowl(ObjectiveSense::Minimize, 1.0, 0.5));
+        models.push_back(biyos::test::bowl(ObjectiveSense::Maximize, -1.0, 0.5));
+    }
+    env.options().set_double(Option::GapRel, kLoose);
+    const Ending ending = certifies() ? kGlobal : kLocal;
+    for (std::size_t k = 0; k < models.size(); ++k)
+    {
+        SCOPED_TRACE(k);
+        const Result result = solve(models[k]);
+        expect_solved(result, ending);
+        EXPECT_EQ(std::isfinite(result.bound), certifies());
+    }
+}
+
+TEST_P(SolveTest, Interrupted)
+{
+    env.options().set_double(Option::GapRel, kLoose);
+    env.events().add_hook(EventKind::Span, EventLevel::Info, interrupting());
+    const Result result = solve(biyos::test::bowl(ObjectiveSense::Minimize, 1.0));
+    expect_solved(result, kLocal);
+    EXPECT_EQ(result.bound, -kInfinity);
+    EXPECT_EQ(spans.count(kClaim), 1U);
+    EXPECT_EQ(spans.count(kBound), 0U);
+}
+
+TEST_P(SolveTest, Tight)
+{
+    const std::array models{biyos::test::bowl(ObjectiveSense::Minimize, 1.0),
+                            biyos::test::ring(2.0, -kInfinity, 1.0)};
+    for (std::size_t k = 0; k < models.size(); ++k)
+    {
+        SCOPED_TRACE(k);
+        const Result result = solve(models[k]);
+        expect_solved(result, kLocal);
+        EXPECT_EQ(std::isfinite(result.bound), certifies());
+        EXPECT_LE(result.bound, result.objective + kNear);
+    }
+}
+
+TEST_P(SolveTest, Nonconvex)
+{
+    std::vector models{biyos::test::bowl(ObjectiveSense::Minimize, -1.0),
+                       biyos::test::ring(0.2, 1.0, kInfinity),
+                       biyos::test::wave()};
+    if (!diagonal_only(GetParam()))
+    {
+        models.push_back(biyos::test::bowl(ObjectiveSense::Minimize, 1.0, 3.0));
+    }
+    env.options().set_double(Option::GapRel, kLoose);
+    for (std::size_t k = 0; k < models.size(); ++k)
+    {
+        SCOPED_TRACE(k);
+        const Result result = solve(models[k]);
+        expect_solved(result, kLocal);
+        EXPECT_LT(result.bound, result.objective - kNear);
+    }
+}
+
+TEST_P(SolveTest, Reach)
+{
+    const std::array models{Known{.model = biyos::test::ramp(0.0), .optimum = -1000.0},
+                            Known{.model = biyos::test::logarithm(1e12), .optimum = std::log(1e12)},
+                            Known{.model = biyos::test::logarithm(kInfinity), .optimum = kInfinity},
+                            Known{.model = biyos::test::shallow(), .optimum = -0.25},
+                            Known{.model = biyos::test::incline(), .optimum = -kInfinity}};
+    for (const int preset : kPresets)
+    {
+        env.options().set_int(Option::Stopping, preset);
+        for (std::size_t k = 0; k < models.size(); ++k)
+        {
+            SCOPED_TRACE(testing::Message() << preset << " " << k);
+            expect_reached(solve(models[k].model),
+                           models[k].optimum,
+                           Tolerances(Lookup(env.options())));
+        }
+    }
+}
+
+TEST_P(SolveTest, Clamped)
+{
+    for (const int preset : kPresets)
+    {
+        SCOPED_TRACE(preset);
+        env.options().set_int(Option::Stopping, preset);
+        const Result result = solve(biyos::test::ramp(-kInfinity));
+        EXPECT_NE(result.termination, TerminationStatus::Optimal);
+        EXPECT_NE(result.claim, Claim::Global);
+    }
+}
+
+TEST_P(SolveTest, Curved)
+{
+    env.options().set_string(Option::IpmKkt, "augmented");
+    const Result result = solve(biyos::test::curved());
+    expect_converged(result);
+    EXPECT_NE(result.claim, Claim::None);
+    EXPECT_NEAR(result.objective, -1.0, kNear);
+}
+
+TEST_P(SolveTest, Once)
+{
+    solve(biyos::test::exponential());
+    EXPECT_EQ(spans.count(kClaim), 1U);
+    EXPECT_EQ(spans.count(kBound), 1U);
+    spans.clear();
+    env.options().set_int(Option::IterationLimit, 1);
+    const Result stopped = solve(biyos::test::exponential());
+    EXPECT_EQ(stopped.claim, Claim::None);
+    EXPECT_EQ(spans.count(kClaim), 0U);
+    EXPECT_EQ(spans.count(kBound), 0U);
 }
 
 TEST_P(SolveTest, Nonlinear)
@@ -624,6 +825,7 @@ TEST_P(SolveTest, Spans)
     EXPECT_TRUE(spans.contains("solver/solve"));
     EXPECT_TRUE(spans.contains("solver/check"));
     EXPECT_TRUE(spans.contains("solver/problem"));
+    EXPECT_TRUE(spans.contains(kClaim));
     EXPECT_TRUE(spans.contains("presolve/reduce"));
     EXPECT_TRUE(spans.contains("presolve/postsolve"));
     EXPECT_TRUE(spans.contains("solver/point"));
@@ -639,7 +841,7 @@ TEST_P(SolveTest, Overflow)
         SCOPED_TRACE(globalize);
         env.options().set_string(Option::IpmGlobalize, globalize);
         const Result result = solve(overflowing(), {kFar});
-        expect_solved(result);
+        expect_solved(result, kLocal);
         EXPECT_NEAR(result.point.x[0], std::log(2.0), kNear);
     }
 }
@@ -686,8 +888,8 @@ TEST_F(RecheckTest, Multiplier)
     Session session(native);
     session.change() = biyos::test::heavy_row(10);
     const Result result = biyos::solver::solve(session);
-    EXPECT_EQ(result.termination, TerminationStatus::LocallySolved);
-    EXPECT_EQ(result.claim, Claim::Local);
+    EXPECT_EQ(result.termination, TerminationStatus::Optimal);
+    EXPECT_EQ(result.claim, Claim::Global);
     EXPECT_TRUE(messages.contains(kRefusedComplementarity));
 }
 

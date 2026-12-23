@@ -15,7 +15,8 @@ class Termination(IntEnum):
     OPTIMAL
         A global optimum was found and proved, with ``Claim.GLOBAL``.
     LOCAL
-        A local solution: every convergence test held at its tolerance.
+        A local solution: every convergence test held at its tolerance,
+        and the solve did not prove the point global.
     NEAR_LOCAL
         Every convergence test held at its relaxed tolerance only.
     ITERATION_LIMIT
