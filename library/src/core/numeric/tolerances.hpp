@@ -66,6 +66,7 @@ class Tolerances
     static Real compounded(Offset roundings) noexcept;
     static Real rounding(Real magnitude, Real factors, Offset terms) noexcept;
     static bool exceeds(Noisy a, Noisy b) noexcept;
+    static bool same_ratio(Real ratio, Real reference) noexcept;
     bool is_integral(Real x) const noexcept;
     Band stationarity() const noexcept;
     Band complementarity() const noexcept;
