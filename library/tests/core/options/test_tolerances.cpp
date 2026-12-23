@@ -11,7 +11,11 @@
 
 #include <array>
 #include <cmath>
+#include <cstdint>
 #include <limits>
+#include <numeric>
+#include <random>
+#include <vector>
 
 namespace
 {
@@ -31,6 +35,11 @@ constexpr Real kInfinity = std::numeric_limits<Real>::infinity();
 constexpr Real kNan = std::numeric_limits<Real>::quiet_NaN();
 constexpr Real kLargest = (std::numeric_limits<Real>::max)();
 constexpr Real kEpsilon = std::numeric_limits<Real>::epsilon();
+constexpr Real kTiniest = std::numeric_limits<Real>::denorm_min();
+constexpr Real kSlack = 5.0;
+constexpr int kExponents = 1000;
+constexpr int kDraws = 2000;
+constexpr std::uint64_t kSeed = 20261223;
 
 Tolerances defaults()
 {
@@ -52,6 +61,53 @@ Tolerances uniform(Real value)
         options.set_double(option, value);
     }
     return Tolerances(Lookup(options));
+}
+
+Real drawn_bound(std::mt19937_64 &random)
+{
+    std::uniform_int_distribution<int> exponent(-kExponents, kExponents);
+    std::uniform_real_distribution<Real> fraction(-1.0, 1.0);
+    return std::ldexp(fraction(random), exponent(random));
+}
+
+Band drawn_band(std::mt19937_64 &random)
+{
+    return {.absolute = std::abs(drawn_bound(random)), .relative = std::abs(drawn_bound(random))};
+}
+
+bool reaches(const Tolerances &tolerances, Real side, Real x, Real bound, Band own)
+{
+    return side > 0.0 ? tolerances.satisfies_upper(x, bound, own)
+                      : tolerances.satisfies_lower(-x, -bound, own);
+}
+
+Real last_accepted(const Tolerances &tolerances, Real side, Real bound, Band own)
+{
+    if (reaches(tolerances, side, kLargest, bound, own))
+    {
+        return kLargest;
+    }
+    Real inside = bound;
+    Real outside = kLargest;
+    while (std::nextafter(inside, outside) < outside)
+    {
+        const Real middle = std::midpoint(inside, outside);
+        (reaches(tolerances, side, middle, bound, own) ? inside : outside) = middle;
+    }
+    return inside;
+}
+
+void expect_edges(const Tolerances &tolerances, Real bound, Band own)
+{
+    const Tolerances::Range accepted = tolerances.accepted(-bound, bound, own);
+    const Real reach = Tolerances::scale_of(bound) + tolerances.allowance(bound, own);
+    for (const Real side : {-1.0, 1.0})
+    {
+        const Real edge = side > 0.0 ? accepted.upper : -accepted.lower;
+        const Real last = last_accepted(tolerances, side, bound, own);
+        EXPECT_LE(last, edge) << side << " " << bound;
+        EXPECT_LE(edge - last, kSlack * kEpsilon * reach) << side << " " << bound;
+    }
 }
 
 }
@@ -334,6 +390,45 @@ TEST(ToleranceTest, Interval)
     const Band wide{.absolute = 1e-5, .relative = 0.0};
     EXPECT_TRUE(tolerances.satisfies(-2e-6, 0.0, 1.0, wide));
     EXPECT_TRUE(tolerances.satisfies(2e-6, -1.0, 0.0, wide));
+}
+
+TEST(ToleranceTest, Accepted)
+{
+    const Tolerances tolerances = defaults();
+    std::mt19937_64 random(kSeed);
+    std::vector<Real> bounds{0.0, kTiniest, 1e-6, -1e-6, 1.0, -1.0, std::nextafter(1.0, 2.0)};
+    for (int draw = 0; draw < kDraws; ++draw)
+    {
+        bounds.push_back(drawn_bound(random));
+    }
+    for (const Real bound : bounds)
+    {
+        const Band cancelling{.absolute = std::abs(bound), .relative = 0.0};
+        for (const Band own :
+             {Band{}, drawn_band(random), cancelling, Band{0.0, 0.0}, Band{0.0, 1e-6}})
+        {
+            expect_edges(tolerances, bound, own);
+        }
+    }
+}
+
+TEST(ToleranceTest, AcceptedInfinity)
+{
+    const Tolerances tolerances = defaults();
+    const Tolerances::Range free = tolerances.accepted(-kInfinity, kInfinity, Band{});
+    EXPECT_EQ(free.lower, -kInfinity);
+    EXPECT_EQ(free.upper, kInfinity);
+    const Tolerances::Range empty = tolerances.accepted(kInfinity, -kInfinity, Band{});
+    EXPECT_EQ(empty.lower, kInfinity);
+    EXPECT_EQ(empty.upper, -kInfinity);
+    for (const Band loose : {Band{kInfinity, 0.0}, Band{0.0, kInfinity}})
+    {
+        const Tolerances::Range entire = tolerances.accepted(0.0, 1.0, loose);
+        EXPECT_EQ(entire.lower, -kInfinity);
+        EXPECT_EQ(entire.upper, kInfinity);
+    }
+    EXPECT_EQ(tolerances.accepted(-kLargest, kLargest, Band{}).lower, -kInfinity);
+    EXPECT_EQ(tolerances.accepted(-kLargest, kLargest, Band{}).upper, kInfinity);
 }
 
 TEST(ToleranceTest, BarrierFloor)

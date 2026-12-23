@@ -28,6 +28,12 @@ struct Noisy
 class Tolerances
 {
   public:
+    struct Range
+    {
+        Real lower;
+        Real upper;
+    };
+
     explicit Tolerances(const Lookup &lookup);
 
     bool is_zero(Real x) const noexcept;
@@ -42,6 +48,7 @@ class Tolerances
     bool satisfies(Real x, Real lower, Real upper, Band own) const noexcept;
     Band feasibility(Band own) const noexcept;
     Real allowance(Real bound, Band own) const noexcept;
+    Range accepted(Real lower, Real upper, Band own) const noexcept;
     Real weight(Real bound, Band own) const noexcept;
     static Real violation_unit(std::span<const Real> weights) noexcept;
     static Real violation_scale(std::span<const Real> weights) noexcept;
