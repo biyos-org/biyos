@@ -1,9 +1,7 @@
 #include "core/numbers.hpp"
 #include "core/numeric/identical.hpp"
-#include "core/numeric/tolerances.hpp"
 #include "core/stopping/convergence/optgap.hpp"
 #include "mixed.hpp"
-#include "model/kinds.hpp"
 #include "model/model.hpp"
 #include "oracle.hpp"
 #include "random.hpp"
@@ -23,8 +21,8 @@
 namespace
 {
 
-using biyos::Band;
 using biyos::Real;
+using biyos::test::expect_accepted;
 using biyos::test::Mixed;
 using biyos::test::Oracle;
 using biyos::test::Recorder;
@@ -116,34 +114,6 @@ void expect_bounds(Rig &rig, Oracle &oracle, const Mixed &mixed, const Recorder 
         {
             EXPECT_LE(evaluation.bound, best + rig.noise(best));
         }
-    }
-}
-
-Real row_value(const Mixed::Row &row, std::span<const Real> x)
-{
-    Real value = 0.0;
-    for (std::size_t j = 0; j < x.size(); ++j)
-    {
-        value += row.linear[j] * x[j];
-        value += row.squares.empty() ? 0.0 : row.squares[j] * x[j] * x[j];
-    }
-    return value;
-}
-
-void expect_accepted(Rig &rig, const Mixed &mixed, std::span<const Real> x, Real found)
-{
-    ASSERT_EQ(x.size(), mixed.columns.size());
-    EXPECT_TRUE(biyos::identical(found, rig.problem.objective(x)));
-    for (std::size_t j = 0; j < x.size(); ++j)
-    {
-        const biyos::Variable &column = mixed.columns[j];
-        EXPECT_TRUE(biyos::holds(column.kind, x[j], rig.tolerances));
-        EXPECT_TRUE(rig.tolerances.satisfies(x[j], column.lower, column.upper, Band{}));
-    }
-    for (const Mixed::Row &row : mixed.rows)
-    {
-        const Real value = row_value(row, x);
-        EXPECT_TRUE(rig.tolerances.satisfies(value, row.lower, row.upper, Band{}));
     }
 }
 
