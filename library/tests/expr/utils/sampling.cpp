@@ -9,6 +9,7 @@
 #include "random.hpp"
 #include "reference.hpp"
 #include "sweep.hpp"
+#include "tolerances.hpp"
 
 #include <gtest/gtest.h>
 

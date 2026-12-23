@@ -12,6 +12,7 @@
 #include "refusal.hpp"
 #include "sampling.hpp"
 #include "sweep.hpp"
+#include "tolerances.hpp"
 
 #include <gtest/gtest.h>
 

@@ -5,7 +5,7 @@
 #include "expr/graph/graph.hpp"
 #include "expr/graph/node.hpp"
 #include "narrowed.hpp"
-#include "reference.hpp"
+#include "tolerances.hpp"
 
 #include <gtest/gtest.h>
 

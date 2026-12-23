@@ -9,6 +9,7 @@
 #include "reference.hpp"
 #include "refusal.hpp"
 #include "sweep.hpp"
+#include "tolerances.hpp"
 
 #include <gtest/gtest.h>
 

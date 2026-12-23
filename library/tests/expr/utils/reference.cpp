@@ -5,6 +5,7 @@
 #include "expr/graph/graph.hpp"
 #include "expr/graph/node.hpp"
 #include "expr/graph/points.hpp"
+#include "tolerances.hpp"
 
 #include <algorithm>
 #include <cmath>

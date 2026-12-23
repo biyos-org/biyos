@@ -20,6 +20,7 @@ namespace
 {
 constexpr Version kProject{BIYOS_VERSION_MAJOR, BIYOS_VERSION_MINOR, BIYOS_VERSION_PATCH};
 
+constexpr Real kBelowHalf = 0.49999999999999994;
 constexpr Real kBelowOne = 0.9999999999999999;
 constexpr Real kPivotZero = 2.220446049250313e-14;
 
@@ -110,7 +111,7 @@ constexpr std::array kTable{
         .id = Option::IntTol,
         .name = "inttol",
         .scope = Scope::Model,
-        .rule = DoubleRule{.default_value = 1e-5, .lower = 0.0},
+        .rule = DoubleRule{.default_value = 1e-5, .lower = 0.0, .upper = kBelowHalf},
         .doc = "Largest distance to the nearest integer of a value taken as integral.",
         .versions = {.since = {0, 1, 0}},
     },

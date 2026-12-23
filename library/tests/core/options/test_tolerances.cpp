@@ -6,10 +6,11 @@
 #include "core/options/lookup.hpp"
 #include "core/options/options.hpp"
 #include "core/options/settings.hpp"
-#include "reference.hpp"
+#include "tolerances.hpp"
 
 #include <gtest/gtest.h>
 
+#include <algorithm>
 #include <array>
 #include <cmath>
 #include <cstdint>
@@ -22,6 +23,7 @@ namespace
 {
 
 using biyos::Band;
+using biyos::double_rule;
 using biyos::Env;
 using biyos::kRoundoff;
 using biyos::Lookup;
@@ -54,15 +56,12 @@ Tolerances uniform(Real value)
 {
     Env env;
     Options options(env);
-    for (const Option option : {Option::FeasAbs,
-                                Option::FeasRel,
-                                Option::CmpAbs,
-                                Option::CmpRel,
-                                Option::IntTol,
-                                Option::ZeroTol})
+    for (const Option option :
+         {Option::FeasAbs, Option::FeasRel, Option::CmpAbs, Option::CmpRel, Option::ZeroTol})
     {
         options.set_double(option, value);
     }
+    options.set_double(Option::IntTol, (std::min)(value, double_rule(Option::IntTol).upper));
     return Tolerances(Lookup(options));
 }
 
@@ -626,7 +625,7 @@ TEST(ToleranceTest, Immutable)
     const Tolerances tolerances{Lookup(options)};
     options.set_double(Option::ZeroTol, 1.0);
     options.set_double(Option::FeasAbs, 1.0);
-    options.set_double(Option::IntTol, 0.5);
+    options.set_double(Option::IntTol, 0.4);
     EXPECT_FALSE(tolerances.is_zero(0.5));
     EXPECT_FALSE(tolerances.approx_equal(0.0, 0.5));
     EXPECT_FALSE(tolerances.is_integral(0.25));

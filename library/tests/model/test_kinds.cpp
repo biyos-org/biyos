@@ -6,14 +6,23 @@
 #include "core/options/options.hpp"
 #include "model/kinds.hpp"
 #include "model/model.hpp"
+#include "random.hpp"
+#include "tolerances.hpp"
 
 #include <gtest/gtest.h>
 
+#include <algorithm>
+#include <array>
+#include <cmath>
+#include <cstddef>
+#include <cstdint>
+#include <limits>
 #include <optional>
 
 namespace
 {
 
+using biyos::Band;
 using biyos::Box;
 using biyos::Env;
 using biyos::Fork;
@@ -26,10 +35,152 @@ using biyos::Option;
 using biyos::Options;
 using biyos::Real;
 using biyos::Tolerances;
+using biyos::Variable;
 using biyos::VariableKind;
+using biyos::widest;
+using biyos::test::Engine;
+using biyos::test::pick;
+using biyos::test::tolerances_of;
+using biyos::test::unit;
 
 constexpr Real kIntTol = 1e-5;
+constexpr Real kFeasTol = 1e-6;
 constexpr Real kDense = 9007199254740992.0;
+constexpr Real kLargestExponent = 15.0;
+constexpr int kDraws = 5000;
+constexpr std::uint64_t kSeed = 20261223;
+
+Real between(Engine &random, Real lowest, Real highest)
+{
+    return lowest + (highest - lowest) * unit(random);
+}
+
+Real power_of_ten(Engine &random, Real lowest, Real highest)
+{
+    return std::pow(10.0, between(random, lowest, highest));
+}
+
+Band drawn_band(Engine &random)
+{
+    const std::size_t choice = pick(random, 4);
+    if (choice == 0)
+    {
+        return Band{};
+    }
+    if (choice == 1)
+    {
+        return {.absolute = 0.0, .relative = 0.0};
+    }
+    const Real relative = power_of_ten(random, -9.0, -3.0);
+    if (choice == 2)
+    {
+        return {.absolute = std::numeric_limits<Real>::quiet_NaN(), .relative = relative};
+    }
+    return {.absolute = power_of_ten(random, -9.0, -3.0), .relative = relative};
+}
+
+Real near(Engine &random, Real integer)
+{
+    if (pick(random, 10) == 0)
+    {
+        return integer;
+    }
+    const Real scale = power_of_ten(random, -9.0, -2.0) * (std::max)(1.0, std::abs(integer));
+    return integer + scale * between(random, -1.0, 1.0);
+}
+
+Real drawn_integer(Engine &random, VariableKind kind)
+{
+    if (kind == VariableKind::Binary)
+    {
+        return static_cast<Real>(pick(random, 4)) - 1.0;
+    }
+    const Real magnitude = power_of_ten(random, 0.0, kLargestExponent);
+    return std::round(magnitude * between(random, -1.0, 1.0));
+}
+
+Box drawn_bounds(Engine &random, VariableKind kind)
+{
+    const Real first = drawn_integer(random, kind);
+    const Real width = static_cast<Real>(pick(random, 5)) - 1.0;
+    const bool free_lower = pick(random, 10) == 0;
+    const bool free_upper = pick(random, 10) == 0;
+    return {.lower = free_lower ? -kInfinity : near(random, first),
+            .upper = free_upper ? kInfinity : near(random, first + width)};
+}
+
+Box clipped(VariableKind kind, Box bounds)
+{
+    const Variable range = widest(kind);
+    return {.lower = (std::max)(bounds.lower, range.lower),
+            .upper = (std::min)(bounds.upper, range.upper)};
+}
+
+void expect_inside(const std::optional<Box> &box, Box bounds)
+{
+    const Real first = std::ceil(bounds.lower);
+    const Real last = std::floor(bounds.upper);
+    if (first > last)
+    {
+        return;
+    }
+    ASSERT_TRUE(box.has_value());
+    EXPECT_LE(box->lower, first);
+    EXPECT_GE(box->upper, last);
+}
+
+void expect_sides(const std::optional<Box> &box, Box bounds, Band own, const Tolerances &tolerances)
+{
+    if (!box)
+    {
+        return;
+    }
+    EXPECT_LE(box->lower, box->upper);
+    if (std::isfinite(box->lower))
+    {
+        EXPECT_TRUE(identical(std::round(box->lower), box->lower));
+        EXPECT_TRUE(tolerances.satisfies_lower(box->lower, bounds.lower, own));
+    }
+    if (std::isfinite(box->upper))
+    {
+        EXPECT_TRUE(identical(std::round(box->upper), box->upper));
+        EXPECT_TRUE(tolerances.satisfies_upper(box->upper, bounds.upper, own));
+    }
+}
+
+void expect_nearest(const std::optional<Box> &box,
+                    Box bounds,
+                    Band own,
+                    const Tolerances &tolerances)
+{
+    if (!box)
+    {
+        return;
+    }
+    const Real lower = std::round(bounds.lower) + 0.0;
+    if (std::isfinite(lower) && tolerances.satisfies_lower(lower, bounds.lower, own))
+    {
+        EXPECT_TRUE(identical(box->lower, lower));
+    }
+    const Real upper = std::round(bounds.upper) + 0.0;
+    if (std::isfinite(upper) && tolerances.satisfies_upper(upper, bounds.upper, own))
+    {
+        EXPECT_TRUE(identical(box->upper, upper));
+    }
+}
+
+void expect_empty(const std::optional<Box> &box, Box bounds, Band own, const Tolerances &tolerances)
+{
+    if (box || bounds.lower > bounds.upper)
+    {
+        return;
+    }
+    for (const Real value : {std::round(bounds.lower), std::round(bounds.upper)})
+    {
+        EXPECT_FALSE(tolerances.satisfies_lower(value, bounds.lower, own) &&
+                     tolerances.satisfies_upper(value, bounds.upper, own));
+    }
+}
 
 class KindTest : public testing::Test
 {
@@ -38,7 +189,7 @@ class KindTest : public testing::Test
 
     std::optional<Box> integer(Real lower, Real upper) const
     {
-        return hull(VariableKind::Integer, lower, upper, tolerances_);
+        return hull(VariableKind::Integer, lower, upper, Band{}, tolerances_);
     }
 
     bool holds(VariableKind kind, Real value) const
@@ -76,11 +227,11 @@ TEST_F(KindTest, Rounds)
 
 TEST_F(KindTest, WithinTolerance)
 {
-    const std::optional<Box> box = integer(2.0 - kIntTol / 2.0, 3.0 + kIntTol / 2.0);
+    const std::optional<Box> box = integer(2.0 - kFeasTol / 2.0, 3.0 + kFeasTol / 2.0);
     ASSERT_TRUE(box.has_value());
     EXPECT_TRUE(identical(box->lower, 2.0));
     EXPECT_TRUE(identical(box->upper, 3.0));
-    const std::optional<Box> inner = integer(2.0 + kIntTol / 2.0, 3.0 - kIntTol / 2.0);
+    const std::optional<Box> inner = integer(2.0 + kFeasTol / 2.0, 3.0 - kFeasTol / 2.0);
     ASSERT_TRUE(inner.has_value());
     EXPECT_TRUE(identical(inner->lower, 2.0));
     EXPECT_TRUE(identical(inner->upper, 3.0));
@@ -93,6 +244,74 @@ TEST_F(KindTest, Outside)
     EXPECT_TRUE(identical(box->lower, 3.0));
     EXPECT_TRUE(identical(box->upper, 3.0));
     EXPECT_FALSE(integer(2.0 + 2.0 * kIntTol, 3.0 - 2.0 * kIntTol).has_value());
+}
+
+TEST_F(KindTest, Crossing)
+{
+    const std::optional<Box> above = integer(2.0 + kIntTol / 2.0, 5.0);
+    ASSERT_TRUE(above.has_value());
+    EXPECT_TRUE(identical(above->lower, 3.0));
+    EXPECT_TRUE(identical(above->upper, 5.0));
+    const std::optional<Box> below = integer(0.0, 2.0 - kIntTol / 2.0);
+    ASSERT_TRUE(below.has_value());
+    EXPECT_TRUE(identical(below->lower, 0.0));
+    EXPECT_TRUE(identical(below->upper, 1.0));
+}
+
+TEST_F(KindTest, Nearest)
+{
+    const Real large = 1e9 + 400.0;
+    const std::optional<Box> exact = integer(large, large + 2.0);
+    ASSERT_TRUE(exact.has_value());
+    EXPECT_TRUE(identical(exact->lower, large));
+    EXPECT_TRUE(identical(exact->upper, large + 2.0));
+    const std::optional<Box> above = integer(large + 0.3, large + 1.7);
+    ASSERT_TRUE(above.has_value());
+    EXPECT_TRUE(identical(above->lower, large));
+    EXPECT_TRUE(identical(above->upper, large + 2.0));
+    const std::optional<Box> inner = integer(large + 0.7, large + 1.3);
+    ASSERT_TRUE(inner.has_value());
+    EXPECT_TRUE(identical(inner->lower, large + 1.0));
+    EXPECT_TRUE(identical(inner->upper, large + 1.0));
+}
+
+TEST_F(KindTest, OwnBand)
+{
+    const Real lower = 2.0 + kIntTol / 2.0;
+    const Band loose{.absolute = kIntTol, .relative = 0.0};
+    const std::optional<Box> wide = hull(VariableKind::Integer, lower, 5.0, loose, tolerances_);
+    ASSERT_TRUE(wide.has_value());
+    EXPECT_TRUE(identical(wide->lower, 2.0));
+    const Band exact{.absolute = 0.0, .relative = 0.0};
+    const std::optional<Box> tight =
+        hull(VariableKind::Integer, 2.0 + kFeasTol / 2.0, 5.0, exact, tolerances_);
+    ASSERT_TRUE(tight.has_value());
+    EXPECT_TRUE(identical(tight->lower, 3.0));
+}
+
+TEST_F(KindTest, Accepted)
+{
+    Engine random(kSeed);
+    const Tolerances exact = tolerances_of(0.0, 0.0);
+    const std::array<const Tolerances *, 2> both{&tolerances_, &exact};
+    for (int draw = 0; draw < kDraws; ++draw)
+    {
+        const VariableKind kind =
+            pick(random, 4) == 0 ? VariableKind::Binary : VariableKind::Integer;
+        const Box drawn = drawn_bounds(random, kind);
+        const Box bounds = clipped(kind, drawn);
+        const Band own = drawn_band(random);
+        for (const Tolerances *tolerances : both)
+        {
+            const std::optional<Box> box = hull(kind, drawn.lower, drawn.upper, own, *tolerances);
+            SCOPED_TRACE(testing::Message() << std::hexfloat << drawn.lower << " " << drawn.upper
+                                            << " " << own.absolute << " " << own.relative);
+            expect_inside(box, bounds);
+            expect_sides(box, bounds, own, *tolerances);
+            expect_nearest(box, bounds, own, *tolerances);
+            expect_empty(box, bounds, own, *tolerances);
+        }
+    }
 }
 
 TEST_F(KindTest, Empty)
@@ -110,15 +329,16 @@ TEST_F(KindTest, Infinite)
 
 TEST_F(KindTest, Binary)
 {
-    const std::optional<Box> wide = hull(VariableKind::Binary, -2.5, 5.5, tolerances_);
+    const std::optional<Box> wide = hull(VariableKind::Binary, -2.5, 5.5, Band{}, tolerances_);
     ASSERT_TRUE(wide.has_value());
     EXPECT_TRUE(identical(wide->lower, 0.0));
     EXPECT_TRUE(identical(wide->upper, 1.0));
-    const std::optional<Box> free = hull(VariableKind::Binary, -kInfinity, kInfinity, tolerances_);
+    const std::optional<Box> free =
+        hull(VariableKind::Binary, -kInfinity, kInfinity, Band{}, tolerances_);
     ASSERT_TRUE(free.has_value());
     EXPECT_TRUE(identical(free->lower, 0.0));
     EXPECT_TRUE(identical(free->upper, 1.0));
-    EXPECT_FALSE(hull(VariableKind::Binary, 1.5, 2.0, tolerances_).has_value());
+    EXPECT_FALSE(hull(VariableKind::Binary, 1.5, 2.0, Band{}, tolerances_).has_value());
 }
 
 TEST_F(KindTest, NegativeZero)
@@ -130,7 +350,7 @@ TEST_F(KindTest, NegativeZero)
     const std::optional<Box> signed_zero = integer(-0.0, -0.0);
     ASSERT_TRUE(signed_zero.has_value());
     EXPECT_TRUE(identical(signed_zero->lower, signed_zero->upper));
-    const std::optional<Box> binary = hull(VariableKind::Binary, -0.3, 0.2, tolerances_);
+    const std::optional<Box> binary = hull(VariableKind::Binary, -0.3, 0.2, Band{}, tolerances_);
     ASSERT_TRUE(binary.has_value());
     EXPECT_TRUE(identical(binary->lower, binary->upper));
 }
@@ -140,7 +360,7 @@ TEST_F(KindTest, Unchanged)
     for (const VariableKind kind :
          {VariableKind::Continuous, VariableKind::SemiContinuous, VariableKind::SemiInteger})
     {
-        const std::optional<Box> box = hull(kind, 0.3, 0.7, tolerances_);
+        const std::optional<Box> box = hull(kind, 0.3, 0.7, Band{}, tolerances_);
         ASSERT_TRUE(box.has_value());
         EXPECT_TRUE(identical(box->lower, 0.3));
         EXPECT_TRUE(identical(box->upper, 0.7));

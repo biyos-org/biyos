@@ -12,6 +12,7 @@
 #include "reference.hpp"
 #include "refusal.hpp"
 #include "sampling.hpp"
+#include "tolerances.hpp"
 
 #include <gtest/gtest.h>
 
