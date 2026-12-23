@@ -1,5 +1,6 @@
 #include "core/env/error.hpp"
 #include "core/numbers.hpp"
+#include "core/numeric/identical.hpp"
 #include "core/timing/timer.hpp"
 #include "ipm/form/form.hpp"
 #include "ipm/form/problem.hpp"
@@ -11,6 +12,7 @@
 #include "solver/result.hpp"
 #include "solver/search/boxed.hpp"
 #include "solver/search/node.hpp"
+#include "tree/domain.hpp"
 #include "tree/search.hpp"
 
 #include <gtest/gtest.h>
@@ -53,11 +55,19 @@ constexpr Side kOpenLower{0.0, -biyos::kInfinity};
 constexpr Side kOpenUpper{4.0, biyos::kInfinity};
 constexpr std::array kLimits{0, 1, 2, 3, 5, 8};
 constexpr std::array kPresolve{true, false};
+constexpr Real kPush = 30.0;
 
 Mixed concave()
 {
     Mixed mixed = bowl();
     mixed.squares = {-1.0, 1.0};
+    return mixed;
+}
+
+Mixed pushed()
+{
+    Mixed mixed = bowl();
+    mixed.linear = {-kPush, kPush};
     return mixed;
 }
 
@@ -158,6 +168,7 @@ TEST_F(NodeTest, Empty)
     const NodeResult solved = rig.solve(kCorner, kUpper);
     EXPECT_EQ(solved.evaluation.outcome, Outcome::Infeasible);
     EXPECT_TRUE(solved.evaluation.proved);
+    EXPECT_EQ(solved.evaluation.bound, biyos::kInfinity);
     EXPECT_FALSE(solved.evaluation.candidate);
 }
 
@@ -216,6 +227,8 @@ TEST_F(NodeTest, Local)
     const NodeResult solved = rig.solve(kLower, kUpper);
     EXPECT_EQ(solved.evaluation.outcome, Outcome::Infeasible);
     EXPECT_FALSE(solved.evaluation.proved);
+    EXPECT_EQ(solved.evaluation.bound, biyos::kInfinity);
+    EXPECT_FALSE(solved.evaluation.candidate);
 }
 
 TEST_F(NodeTest, Maximum)
@@ -267,6 +280,32 @@ TEST_F(NodeTest, Length)
     const auto solved = [&] { static_cast<void>(rig.solve(short_side, short_side)); };
     EXPECT_EQ(failure(solved, ErrorKind::Internal),
               "internal error: solver: node box of the wrong length");
+}
+
+TEST_F(NodeTest, Clamped)
+{
+    for (const bool presolve : kPresolve)
+    {
+        SCOPED_TRACE(presolve);
+        Rig rig(built(pushed()), {.presolve = presolve});
+        const NodeResult solved = rig.solve(kLower, kUpper);
+        ASSERT_TRUE(solved.point);
+        for (std::size_t j = 0; j < kLower.size(); ++j)
+        {
+            EXPECT_FALSE(biyos::precedes((*solved.point)[j], kLower[j]));
+            EXPECT_FALSE(biyos::precedes(kUpper[j], (*solved.point)[j]));
+        }
+    }
+}
+
+TEST_F(NodeTest, Lifted)
+{
+    Rig rig(biyos::test::paired({}));
+    const biyos::tree::Box whole = rig.node.box();
+    const NodeResult solved = rig.solve(whole.lower(), whole.upper());
+    ASSERT_GT(rig.problem.shape().variables, rig.model.n_variables());
+    ASSERT_TRUE(solved.point);
+    EXPECT_EQ(solved.point->size(), static_cast<std::size_t>(rig.model.n_variables()));
 }
 
 }
