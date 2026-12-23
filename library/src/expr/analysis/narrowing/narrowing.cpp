@@ -12,6 +12,7 @@
 #include "expr/analysis/narrowing/elementary.hpp"
 #include "expr/analysis/narrowing/logic.hpp"
 #include "expr/analysis/narrowing/periodic.hpp"
+#include "expr/analysis/narrowing/piecewise.hpp"
 #include "expr/analysis/narrowing/powers.hpp"
 #include "expr/graph/graph.hpp"
 #include "expr/graph/node.hpp"
@@ -74,6 +75,12 @@ void compared(const Pass &pass, Comparison compare) noexcept
     narrowing::comparison(pass.image, pass.tolerances, compare, pass.operands);
 }
 
+Interval piecewise_of(const Pass &pass, Interval child) noexcept
+{
+    const Offset pwl = pass.graph.piecewise_linear(pass.node);
+    return narrowing::piecewise(pass.image, pass.graph.points().piecewise_linear(pwl), child);
+}
+
 void narrow_operands(const Pass &pass) noexcept
 {
     const Interval image = pass.image;
@@ -84,7 +91,6 @@ void narrow_operands(const Pass &pass) noexcept
     {
     case Operator::Constant:
     case Operator::Variable:
-    case Operator::PiecewiseLinear:
         break;
     case Operator::Sum:
         narrowing::sum(image, constant, pass.graph.coefficients(pass.node), terms);
@@ -166,6 +172,9 @@ void narrow_operands(const Pass &pass) noexcept
         break;
     case Operator::Erf:
         child = narrowing::bisected(image, child, erf);
+        break;
+    case Operator::PiecewiseLinear:
+        child = piecewise_of(pass, child);
         break;
     case Operator::Atan2:
         narrowing::angle(image, pass.operands);
