@@ -15,7 +15,7 @@ class CriterionKind(IntEnum):
     LIMIT
         A limit test, such as the iteration limit. One that holds stops
         the solve, which then claims nothing unless every convergence test
-        held as well.
+        held as well, or a tree search has an incumbent.
     DETECTION
         A detection test, such as the infeasibility certificate. One that
         holds stops the solve with the termination status it proves.

@@ -145,7 +145,8 @@ class Result(Held):
         Returns
         -------
         val
-            The value of the objective at the primal point.
+            The value of the objective at the primal point, NaN when the
+            result has none.
 
         See Also
         --------
@@ -163,7 +164,8 @@ class Result(Held):
         val
             The bound: no objective value on the feasible set is better.
             ``-inf`` when minimising and ``inf`` when maximising if the
-            solve proved none.
+            solve proved none, and the other way round when a tree search
+            proved the model infeasible.
 
         See Also
         --------
@@ -195,6 +197,9 @@ class Result(Held):
 
     def getx(self, var: Selection[Variable, Variables]) -> Real | list[Real]:
         """Read the primal point.
+
+        A binary or integer variable takes an integer. Each value is NaN when
+        the primal status is ``ResultStatus.NONE``.
 
         Parameters
         ----------
@@ -234,7 +239,8 @@ class Result(Held):
         """Read the multipliers of constraints.
 
         A multiplier is positive when its lower bound binds and negative when
-        its upper bound does, for either sense of the objective.
+        its upper bound does, for either sense of the objective. Each is NaN
+        when the dual status is ``ResultStatus.NONE``.
 
         Parameters
         ----------
@@ -274,7 +280,9 @@ class Result(Held):
         """Read the multipliers of the bounds of variables.
 
         A multiplier is positive when the lower bound binds and negative when
-        the upper bound does, for either sense of the objective.
+        the upper bound does, for either sense of the objective. After a tree
+        search the bound can be one the search set. Each is NaN when the dual
+        status is ``ResultStatus.NONE``.
 
         Parameters
         ----------
@@ -321,7 +329,8 @@ class Result(Held):
 
         The report lists the tests of the preset the solve ran, in its order. A model
         with a complement whose two bounds differ and are not both infinite adds the
-        test ``strong`` after ``complementarity``.
+        test ``strong`` after ``complementarity``. A tree search lists its own tests
+        instead: ``optgap``, ``nodes`` and ``deadline``.
 
         Parameters
         ----------

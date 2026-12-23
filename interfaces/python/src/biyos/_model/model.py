@@ -6226,7 +6226,10 @@ class Model(Held):
 
         The call evaluates the model, so it runs alone on it, and sends the
         span ``solve`` from module ``solver`` with an iteration event per
-        iteration. An ``Env.interrupt`` stops it with ``Termination.STOP``.
+        iteration. A model with a binary or integer variable is solved by a
+        tree search, which also sends a node event per node and a solution
+        event per incumbent. An ``Env.interrupt`` stops it with
+        ``Termination.STOP``.
 
         Returns
         -------
@@ -6240,10 +6243,10 @@ class Model(Held):
             When the model is closed.
         Error
             With ``code`` ``BIYOS_ERR_NOTSUP`` when the model holds a part
-            the method cannot solve, which the message names, such as an
-            integer variable. With ``BIYOS_ERR_CALLBACK`` when a callback
-            fails, as for ``evalf``. While the environment delivers an
-            event.
+            no method solves, which the message names, such as a
+            semi-continuous variable. With ``BIYOS_ERR_CALLBACK`` when a
+            callback fails, as for ``evalf``. While the environment delivers
+            an event.
 
         Notes
         -----
