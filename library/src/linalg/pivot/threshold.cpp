@@ -2,6 +2,7 @@
 
 #include "core/env/error.hpp"
 #include "core/numbers.hpp"
+#include "core/numeric/larger.hpp"
 #include "core/numeric/tolerances.hpp"
 #include "linalg/dense/interchange.hpp"
 #include "linalg/dense/tile.hpp"
@@ -59,11 +60,6 @@ struct Order
     std::span<Index> permutation;
     std::span<Real> floors;
 };
-
-Real larger(Real best, Real x) noexcept
-{
-    return std::isnan(best) || x <= best ? best : x;
-}
 
 Real entry(Tile<const Real> a, Index i, Index j) noexcept
 {

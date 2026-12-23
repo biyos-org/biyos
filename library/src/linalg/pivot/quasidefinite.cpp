@@ -2,6 +2,7 @@
 
 #include "core/env/error.hpp"
 #include "core/numbers.hpp"
+#include "core/numeric/larger.hpp"
 #include "linalg/dense/tile.hpp"
 #include "linalg/front/step.hpp"
 #include "linalg/kernel/kernel.hpp"
@@ -23,11 +24,7 @@ Real largest_below(Tile<const Real> a, Index k) noexcept
     Real best = 0.0;
     for (Index m = k + 1; m < a.rows(); ++m)
     {
-        const Real size = std::abs(a.at(m, k));
-        if (std::isnan(size) || size > best)
-        {
-            best = size;
-        }
+        best = larger(best, std::abs(a.at(m, k)));
     }
     return best;
 }
