@@ -12,7 +12,6 @@ namespace
 
 constexpr Interval kTrue{1.0, 1.0};
 constexpr Interval kFalse{0.0, 0.0};
-constexpr Interval kUnknown{0.0, 1.0};
 
 bool narrow(const Tolerances &tolerances) noexcept
 {
@@ -50,7 +49,7 @@ Interval less_equal(const Tolerances &tolerances, Interval a, Interval b) noexce
     {
         return kFalse;
     }
-    return kUnknown;
+    return kUndecided;
 }
 
 Interval greater_equal(const Tolerances &tolerances, Interval a, Interval b) noexcept
