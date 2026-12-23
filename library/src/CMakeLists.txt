@@ -50,10 +50,13 @@ add_library(biyos_internal ${internal_kind}
     core/stopping/convergence/complements.cpp
     core/stopping/convergence/feasibility.cpp
     core/stopping/convergence/gap.cpp
+    core/stopping/convergence/optgap.cpp
     core/stopping/convergence/stationarity.cpp
     core/stopping/detection/certificate.cpp
+    core/stopping/global.cpp
     core/stopping/limit/deadline.cpp
     core/stopping/limit/iterations.cpp
+    core/stopping/limit/nodes.cpp
     core/stopping/stopping.cpp
     core/text/bignum.cpp
     core/text/chars.cpp
@@ -399,6 +402,8 @@ add_library(biyos_internal ${internal_kind}
     solver/solve.cpp
     tree/bricks.cpp
     tree/domain.cpp
+    tree/events.cpp
+    tree/search.cpp
     tree/select/best.cpp
     tree/store.cpp)
 

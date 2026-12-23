@@ -144,7 +144,11 @@ Band Tolerances::feasibility(Band own) const noexcept
 
 Real Tolerances::allowance(Real bound, Band own) const noexcept
 {
-    const Band band = feasibility(own);
+    return allowance_of(bound, feasibility(own));
+}
+
+Real Tolerances::allowance_of(Real bound, Band band) noexcept
+{
     return (std::max)(band.absolute, band.relative * scale_of(bound));
 }
 

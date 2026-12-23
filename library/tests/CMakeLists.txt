@@ -55,8 +55,10 @@ biyos_add_test(test_core
     core/stopping/test_complements.cpp
     core/stopping/test_feasibility.cpp
     core/stopping/test_gap.cpp
+    core/stopping/test_global.cpp
     core/stopping/test_limits.cpp
     core/stopping/test_measures.cpp
+    core/stopping/test_optgap.cpp
     core/stopping/test_preset.cpp
     core/stopping/test_stopping.cpp
     core/text/test_bignum.cpp
@@ -92,7 +94,8 @@ biyos_add_test(test_allocation
     solver/test_allocation.cpp
     solver/utils/adapted.cpp
     solver/utils/models.cpp
-    tree/test_allocation.cpp)
+    tree/test_allocation.cpp
+    tree/utils/explorers.cpp)
 target_include_directories(test_allocation PRIVATE cones/utils core/utils ipm/utils linalg/utils linalg/utils/systems presolve/utils solver/utils tree/utils utils)
 target_link_libraries(test_allocation PRIVATE biyos_internal)
 
@@ -410,9 +413,16 @@ target_include_directories(test_relax PRIVATE linalg/utils relax/utils utils)
 target_link_libraries(test_relax PRIVATE biyos_internal)
 
 biyos_add_test(test_tree
+    tree/test_bounds.cpp
     tree/test_domain.cpp
+    tree/test_events.cpp
+    tree/test_search.cpp
     tree/test_select.cpp
-    tree/test_store.cpp)
+    tree/test_store.cpp
+    tree/test_verdicts.cpp
+    tree/utils/explorers.cpp
+    tree/utils/fixture.cpp
+    tree/utils/knapsack.cpp)
 target_include_directories(test_tree PRIVATE core/utils tree/utils)
 target_link_libraries(test_tree PRIVATE biyos_internal)
 

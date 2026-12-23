@@ -56,6 +56,7 @@ using Point = std::optional<std::span<const Real>>;
 constexpr Real kDense = 36028797018963968.0;
 constexpr Node kNode{.id = 7,
                      .bound = 1.5,
+                     .proven = 1.5,
                      .estimate = 2.5,
                      .parent = 3,
                      .depth = 4,

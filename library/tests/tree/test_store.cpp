@@ -121,7 +121,7 @@ class Drive
 
     Trace run(std::size_t nodes)
     {
-        open_.push_back(store_.root(0.0, 0.0));
+        open_.push_back(store_.root(0.0, 0.0, 0.0));
         records_.push_back({.parent = 0, .changes = {}});
         while (!open_.empty())
         {
@@ -168,7 +168,10 @@ class Drive
         std::vector<Child> children;
         for (const std::vector<Change> &changes : lists)
         {
-            children.push_back({.changes = changes, .bound = drawn(engine_), .estimate = 0.0});
+            children.push_back({.changes = changes,
+                                .bound = drawn(engine_),
+                                .proven = drawn(engine_),
+                                .estimate = 0.0});
         }
         const Node parent = store_.node(store_.current());
         const std::uint64_t first = records_.size();
@@ -180,6 +183,8 @@ class Drive
             const Node &node = store_.node(slot);
             EXPECT_EQ(node.id, first + k);
             EXPECT_EQ(node.depth, parent.depth + 1);
+            EXPECT_EQ(node.bound, children[k].bound);
+            EXPECT_EQ(node.proven, children[k].proven);
             records_.push_back({.parent = parent.id, .changes = lists[k]});
             open_.push_back(slot);
             if (slot >= high_)
@@ -215,7 +220,7 @@ class Drive
 
 Child child_of(std::span<const Change> changes)
 {
-    return {.changes = changes, .bound = 0.0, .estimate = 0.0};
+    return {.changes = changes, .bound = 0.0, .proven = 0.0, .estimate = 0.0};
 }
 
 Index added(Store &store, std::span<const Change> changes)
@@ -227,7 +232,7 @@ Index added(Store &store, std::span<const Change> changes)
 Store rooted()
 {
     Store store(Box(kLower, kUpper));
-    store.root(0.0, 0.0);
+    store.root(0.0, 0.0, 0.0);
     return store;
 }
 
@@ -235,7 +240,7 @@ Store rooted()
 
 TEST(StoreTest, SlotSize)
 {
-    EXPECT_LE(sizeof(Node), 48U);
+    EXPECT_LE(sizeof(Node), 56U);
     EXPECT_LE(sizeof(Change), 16U);
 }
 
@@ -260,7 +265,7 @@ TEST(StoreTest, ClosedRefused)
     store.close(root);
     EXPECT_EQ(store.node(root).state, State::Closed);
     EXPECT_THROW(store.move(root), biyos::Error);
-    EXPECT_THROW(store.root(0.0, 0.0), biyos::Error);
+    EXPECT_THROW(store.root(0.0, 0.0, 0.0), biyos::Error);
     store.close(child);
     EXPECT_EQ(store.node(root).state, State::Free);
     EXPECT_THROW(store.move(child), biyos::Error);
@@ -308,15 +313,20 @@ TEST(StoreTest, NaNRefused)
 {
     Store store(Box(kLower, kUpper));
     const std::string message = "internal error: tree store: a node's bound is NaN";
-    EXPECT_EQ(failure([&] { store.root(kNaN, 0.0); }), message);
-    const Index root = store.root(0.0, 0.0);
-    const std::array<Child, 2> children{{
-        child_of(kLowerOne),
-        {.changes = kLowerOne, .bound = -kNaN, .estimate = 0.0},
-    }};
+    EXPECT_EQ(failure([&] { store.root(kNaN, 0.0, 0.0); }), message);
+    EXPECT_EQ(failure([&] { store.root(0.0, kNaN, 0.0); }), message);
+    const Index root = store.root(0.0, 0.0, 0.0);
+    Child bound = child_of(kLowerOne);
+    bound.bound = -kNaN;
+    Child proven = child_of(kLowerOne);
+    proven.proven = -kNaN;
     const std::string before = picture(store);
-    EXPECT_EQ(failure([&] { store.add(root, children); }), message);
-    EXPECT_EQ(picture(store), before);
+    for (const Child &refused : {bound, proven})
+    {
+        const std::array<Child, 2> children{child_of(kLowerOne), refused};
+        EXPECT_EQ(failure([&] { store.add(root, children); }), message);
+        EXPECT_EQ(picture(store), before);
+    }
 }
 
 TEST(StoreTest, CurrentFreed)

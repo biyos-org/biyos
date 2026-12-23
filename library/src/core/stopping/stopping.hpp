@@ -28,6 +28,8 @@ inline constexpr std::string_view kGap = "gap";
 inline constexpr std::string_view kCertificate = "certificate";
 inline constexpr std::string_view kIterations = "iterations";
 inline constexpr std::string_view kDeadline = "deadline";
+inline constexpr std::string_view kOptimalityGap = "optgap";
+inline constexpr std::string_view kNodes = "nodes";
 
 struct Entry
 {
@@ -59,6 +61,22 @@ struct Ray
     Real magnitude;
 };
 
+struct Incumbent
+{
+    Real objective;
+    Claim claim;
+};
+
+struct Tree
+{
+    std::optional<Incumbent> incumbent;
+    Real bound;
+    Real proven;
+    Index nodes;
+    Index open;
+    bool undecided;
+};
+
 struct Record
 {
     std::optional<std::span<const Entry>> bounds;
@@ -72,6 +90,7 @@ struct Record
     std::optional<Ray> ray;
     Scales scales;
     std::optional<Index> iteration;
+    std::optional<Tree> tree = std::nullopt;
     const biyos::Deadline *deadline = nullptr;
 };
 
@@ -123,6 +142,14 @@ struct Report
     std::vector<Check> checks;
 };
 
+using Conclusion = void (*)(Report &report, const Record &record) noexcept;
+
+struct Preset
+{
+    std::span<const Slot> slots;
+    Conclusion conclusion;
+};
+
 class StoppingTest : public Brick
 {
   public:
@@ -134,6 +161,7 @@ class StoppingTest : public Brick
 Real threshold_of(Real scale, Band band) noexcept;
 bool exact(Band band) noexcept;
 Check unchecked(Kind kind) noexcept;
+Check counted(Index count, Index limit, TerminationStatus status) noexcept;
 Check scaled(Real value, Real scale, Band band) noexcept;
 Check scaled_by(Real value, Real floor, Multipliers multipliers, Band band) noexcept;
 Real product_of(const Entry &entry, Real multiplier) noexcept;
@@ -151,6 +179,7 @@ const Check &check_of(const Report &report, std::string_view name);
 const Check *limit_of(const Report &report) noexcept;
 const Check *detection_of(const Report &report) noexcept;
 const Check *failure_of(const Report &report) noexcept;
+bool converged(const Report &report) noexcept;
 Report merged(Report recheck, const Report &engine);
 std::span<const Fill> fills_of(Stopping preset) noexcept;
 std::span<const Slot> slots_of(Stopping preset) noexcept;
@@ -161,11 +190,13 @@ class Policy
   public:
     Policy(const Registry &registry, const Lookup &lookup, Stopping preset);
     Policy(const Registry &registry, const Lookup &lookup, std::span<const Slot> slots);
+    Policy(const Registry &registry, const Lookup &lookup, Preset preset);
 
     const Report &decide(const Record &record, Timing timing);
 
   private:
     std::span<const Slot> slots_;
+    Conclusion conclusion_;
     std::vector<std::unique_ptr<StoppingTest>> tests_;
     Report report_;
 };

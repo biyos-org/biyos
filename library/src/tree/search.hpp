@@ -1,0 +1,99 @@
+#pragma once
+
+#include "core/bricks/registry.hpp"
+#include "core/numbers.hpp"
+#include "core/options/lookup.hpp"
+#include "core/stopping/convergence/optgap.hpp"
+#include "core/stopping/stopping.hpp"
+#include "core/timing/deadline.hpp"
+#include "core/timing/timer.hpp"
+#include "tree/domain.hpp"
+#include "tree/select/best.hpp"
+#include "tree/select/select.hpp"
+#include "tree/store.hpp"
+
+#include <cstdint>
+#include <memory>
+#include <optional>
+#include <span>
+#include <vector>
+
+namespace biyos::tree
+{
+
+enum class Outcome
+{
+    Bounded,
+    Infeasible,
+    Unresolved,
+};
+
+struct Candidate
+{
+    Real objective;
+    bool converged;
+};
+
+struct Evaluation
+{
+    Outcome outcome;
+    Real bound;
+    bool proved;
+    std::optional<Candidate> candidate;
+};
+
+class Explorer
+{
+  public:
+    virtual ~Explorer() = default;
+
+    virtual Evaluation evaluate(const Node &node, const Box &box) = 0;
+    virtual std::span<const Branch> split(const Node &node, const Box &box) = 0;
+};
+
+struct Bounds
+{
+    Real pruning;
+    Real proven;
+};
+
+struct Result
+{
+    stopping::Report report;
+    stopping::Tree tree;
+    std::optional<std::uint64_t> source;
+};
+
+class Search
+{
+  public:
+    Search(const Registry &registry, const Lookup &lookup, Box box);
+
+    Result run(Explorer &explorer, const Deadline &deadline, Timing timing);
+
+  private:
+    bool finished(const stopping::Report &report) const noexcept;
+    Index selected(Timing timing) const;
+    void visit(Explorer &explorer, Index slot, Stream stream);
+    Index settle(Explorer &explorer, Index slot, Outcome outcome, const Bounds &bounds);
+    Index branch(Explorer &explorer, Index slot, const Bounds &bounds);
+    void offer(const std::optional<Candidate> &candidate, std::uint64_t id);
+    bool prunes(Real bound) const noexcept;
+    void open(Index slot);
+    void retire(Index slot, const Node &node);
+    void close(Index slot, const Bounds &bounds);
+    void refresh();
+
+    stopping::Policy policy_;
+    stopping::OptimalityGap gap_;
+    std::unique_ptr<NodeSelector> selector_;
+    Best open_;
+    Best proven_;
+    Store store_;
+    std::vector<Child> children_;
+    stopping::Tree tree_;
+    Bounds closed_;
+    std::optional<std::uint64_t> source_;
+};
+
+}

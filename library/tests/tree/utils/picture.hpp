@@ -33,7 +33,8 @@ inline std::string picture(const tree::Store &store, Index slot)
     std::string text = "slot " + text_of(slot) + " id " + text_of(node.id) + " state " +
                        text_of(static_cast<int>(node.state)) + " parent " + text_of(node.parent) +
                        " depth " + text_of(node.depth) + " live " + text_of(node.live) + " bound " +
-                       text_of(node.bound) + " estimate " + text_of(node.estimate);
+                       text_of(node.bound) + " proven " + text_of(node.proven) + " estimate " +
+                       text_of(node.estimate);
     if (node.state != tree::State::Free)
     {
         for (const tree::Change &change : store.changes(slot))

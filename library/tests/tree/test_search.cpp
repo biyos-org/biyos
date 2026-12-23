@@ -1,0 +1,218 @@
+#include "core/env/status.hpp"
+#include "core/numbers.hpp"
+#include "core/numeric/limits.hpp"
+#include "core/options/lookup.hpp"
+#include "core/timing/timer.hpp"
+#include "explorers.hpp"
+#include "fixture.hpp"
+#include "knapsack.hpp"
+#include "tree/search.hpp"
+#include "tree/select/best.hpp"
+#include "tree/select/select.hpp"
+
+#include <gtest/gtest.h>
+
+#include <algorithm>
+#include <cstddef>
+#include <limits>
+#include <memory>
+#include <optional>
+#include <span>
+#include <vector>
+
+namespace
+{
+
+using biyos::Claim;
+using biyos::Index;
+using biyos::kInfinity;
+using biyos::Lookup;
+using biyos::Real;
+using biyos::TerminationStatus;
+using biyos::TimingTree;
+using biyos::to_size;
+using biyos::test::bounded;
+using biyos::test::enumerated;
+using biyos::test::expect;
+using biyos::test::Greedy;
+using biyos::test::Halving;
+using biyos::test::infeasible;
+using biyos::test::kFound;
+using biyos::test::kHalfGap;
+using biyos::test::kItems;
+using biyos::test::Knapsack;
+using biyos::test::knapsack_of;
+using biyos::test::unresolved;
+using biyos::tree::Best;
+using biyos::tree::Candidate;
+using biyos::tree::Entry;
+using biyos::tree::NodeSelector;
+using biyos::tree::Result;
+
+constexpr Real kNaN = std::numeric_limits<Real>::quiet_NaN();
+constexpr unsigned kInstances = 20;
+constexpr Index kDepth = 6;
+
+class Recorded final : public NodeSelector
+{
+  public:
+    explicit Recorded(std::vector<Entry> &entries) : entries_(entries) {}
+
+    void open(const Entry &entry) override
+    {
+        entries_.push_back(entry);
+        best_.open(entry);
+    }
+
+    void close(const Entry &entry) override { best_.close(entry); }
+
+    std::optional<Index> next() const override { return best_.next(); }
+
+  private:
+    std::vector<Entry> &entries_;
+    Best best_;
+};
+
+class Stack final : public NodeSelector
+{
+  public:
+    void open(const Entry &entry) override { entries_.push_back(entry); }
+
+    void close(const Entry &entry) override
+    {
+        std::erase_if(entries_, [&entry](const Entry &open) { return open.slot == entry.slot; });
+    }
+
+    std::optional<Index> next() const override
+    {
+        if (entries_.empty())
+        {
+            return std::nullopt;
+        }
+        return entries_.back().slot;
+    }
+
+  private:
+    std::vector<Entry> entries_;
+};
+
+class SearchTest : public biyos::test::SearchFixture
+{
+  protected:
+    void record()
+    {
+        choose("recorded", [this](const Lookup &) { return std::make_unique<Recorded>(entries_); });
+    }
+
+    Result solved(const Knapsack &knapsack)
+    {
+        Greedy greedy(knapsack, true);
+        return searched(greedy, kItems);
+    }
+
+    std::vector<Entry> entries_;
+};
+
+}
+
+TEST_F(SearchTest, Knapsack)
+{
+    allow(kHalfGap);
+    for (unsigned seed = 1; seed <= kInstances; ++seed)
+    {
+        const Knapsack knapsack = knapsack_of(seed);
+        const Result result = solved(knapsack);
+        expect(result, TerminationStatus::Optimal, Claim::Global);
+        ASSERT_TRUE(result.tree.incumbent);
+        EXPECT_EQ(result.tree.incumbent->objective, enumerated(knapsack));
+        EXPECT_LE(result.tree.proven, result.tree.incumbent->objective);
+        EXPECT_EQ(solved(knapsack).tree.nodes, result.tree.nodes);
+    }
+}
+
+TEST_F(SearchTest, Converged)
+{
+    const Result result =
+        scripted({{bounded(9.0), 2}, {bounded(10.0, kFound), 0}, {bounded(9.0), 0}});
+    expect(result, TerminationStatus::Optimal, Claim::Global);
+    EXPECT_EQ(result.tree.nodes, 2);
+    EXPECT_EQ(result.tree.open, 1);
+}
+
+TEST_F(SearchTest, Selection)
+{
+    const Candidate found{.objective = 9.0, .converged = true};
+    const Result result = scripted({{bounded(0.0), 2},
+                                    {unresolved(), 0},
+                                    {bounded(8.0), 2},
+                                    {bounded(9.0, found), 0},
+                                    {bounded(8.0), 0}});
+    expect(result, TerminationStatus::LocallySolved, Claim::Local);
+    EXPECT_EQ(result.tree.nodes, 4);
+    EXPECT_EQ(result.tree.bound, 0.0);
+}
+
+TEST_F(SearchTest, Deferred)
+{
+    choose("stack", [](const Lookup &) { return std::make_unique<Stack>(); });
+    const Result result = scripted({{bounded(0.0), 2},
+                                    {bounded(9.8), 0},
+                                    {bounded(9.5), 2},
+                                    {bounded(9.5), 0},
+                                    {bounded(10.0, kFound), 0}});
+    expect(result, TerminationStatus::Optimal, Claim::Global);
+    EXPECT_EQ(result.tree.nodes, 4);
+    EXPECT_EQ(result.tree.proven, 9.5);
+}
+
+TEST_F(SearchTest, Estimates)
+{
+    record();
+    scripted({{bounded(0.0), 2}, {infeasible(true), 0}, {infeasible(true), 0}});
+    ASSERT_EQ(entries_.size(), 3U);
+    EXPECT_EQ(entries_[0].estimate, -kInfinity);
+    EXPECT_EQ(entries_[1].estimate, 7.0);
+    EXPECT_EQ(entries_[2].estimate, 8.0);
+}
+
+TEST_F(SearchTest, Slots)
+{
+    record();
+    Halving explorer(kDepth, 0.0);
+    const Result result = searched(explorer, kDepth);
+    EXPECT_EQ(result.tree.nodes, (2 << kDepth) - 1);
+    EXPECT_LE((std::ranges::max)(entries_, {}, &Entry::slot).slot, 2 * kDepth);
+}
+
+TEST_F(SearchTest, Tie)
+{
+    const Result result =
+        scripted({{bounded(0.0), 2}, {bounded(10.0, kFound), 0}, {bounded(10.0, kFound), 0}});
+    EXPECT_EQ(result.source, 1U);
+}
+
+TEST_F(SearchTest, NotFinite)
+{
+    for (const Real objective : {kNaN, -kInfinity, kInfinity})
+    {
+        const Candidate refused{.objective = objective, .converged = true};
+        const Result result =
+            scripted({{bounded(0.0), 2}, {bounded(9.5, refused), 0}, {bounded(9.5, kFound), 0}});
+        expect(result, TerminationStatus::Optimal, Claim::Global);
+        EXPECT_EQ(result.source, 2U);
+        EXPECT_EQ(result.tree.proven, 9.5);
+    }
+}
+
+TEST_F(SearchTest, Timed)
+{
+    scripted({{bounded(0.0), 2}, {infeasible(true), 0}, {infeasible(true), 0}});
+    const std::span<const TimingTree::Node> nodes = timings_.nodes();
+    ASSERT_FALSE(nodes.empty());
+    EXPECT_EQ(nodes[0].name, "search");
+    EXPECT_EQ(nodes[0].count, 1);
+    const auto select = std::ranges::find(nodes, "select", &TimingTree::Node::name);
+    ASSERT_NE(select, nodes.end());
+    EXPECT_EQ(select->parent, 0U);
+    EXPECT_EQ(select->count, 3);
+}
