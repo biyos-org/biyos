@@ -35,7 +35,6 @@ class Start : public Brick
 
   protected:
     static void push(const Form &form, std::span<Real> x) noexcept;
-    static void push(const Form &form, Iterate &iterate) noexcept;
 
   private:
     virtual void do_prepare(const Form &form,
@@ -46,7 +45,7 @@ class Start : public Brick
     virtual void do_complete(const Form &form,
                              const Values &values,
                              Iterate &iterate,
-                             Timing timing) = 0;
+                             Timing timing);
 };
 
 }

@@ -50,7 +50,6 @@ void LeastSquares::do_complete(const Form &form,
                                Timing timing)
 {
     check_prepared(kkt_ != nullptr, "start", "complete");
-    push(form, iterate);
     if (iterate.lambda.empty())
     {
         return;

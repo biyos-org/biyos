@@ -64,6 +64,9 @@ std::vector<Index> Start::complete(const Form &form,
 {
     const Timer timer(timing.stream, timing.tree, "ipm", "start");
     reduce(form.layout().rows, values.rows, iterate.s);
+    push_into(form.relaxed().s, iterate.s);
+    std::ranges::copy(form.original().multipliers.rows, iterate.lambda.begin());
+    std::ranges::fill(iterate.w, 1.0);
     do_complete(form, values, iterate, timing);
     std::vector<Real> bounds(iterate.x.size());
     reduce(form.layout().variables, form.original().multipliers.variables, bounds);
@@ -72,16 +75,11 @@ std::vector<Index> Start::complete(const Form &form,
 
 void Start::do_prepare(const Form &, const Blocks &, Kkt &, const Correction &) {}
 
+void Start::do_complete(const Form &, const Values &, Iterate &, Timing) {}
+
 void Start::push(const Form &form, std::span<Real> x) noexcept
 {
     push_into(form.relaxed().x, x);
-}
-
-void Start::push(const Form &form, Iterate &iterate) noexcept
-{
-    push_into(form.relaxed().s, iterate.s);
-    std::ranges::copy(form.original().multipliers.rows, iterate.lambda.begin());
-    std::ranges::fill(iterate.w, 1.0);
 }
 
 }
