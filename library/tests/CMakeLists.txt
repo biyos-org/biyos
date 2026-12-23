@@ -114,6 +114,7 @@ biyos_add_test(test_expr
     expr/analysis/narrowing/test_arithmetic.cpp
     expr/analysis/narrowing/test_elementary.cpp
     expr/analysis/narrowing/test_logic.cpp
+    expr/analysis/narrowing/test_narrowing.cpp
     expr/analysis/narrowing/test_periodic.cpp
     expr/analysis/narrowing/test_piecewise.cpp
     expr/analysis/narrowing/test_powers.cpp
