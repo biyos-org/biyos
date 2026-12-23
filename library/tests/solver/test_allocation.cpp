@@ -93,7 +93,9 @@ std::size_t refereed_allocations(int limit)
     biyos::solver::nlp::Presolved presolved(problem, reduction, engine);
     biyos::ipm::Form form = biyos::ipm::Form::build(presolved, lookup, timing);
     const biyos::Deadline deadline(lookup, env.clock(), env.interrupt());
-    biyos::stopping::Policy policy(env.registry(), strict, Stopping::Kkt);
+    biyos::solver::nlp::Policies policies{
+        .accept = biyos::stopping::Policy(env.registry(), strict, Stopping::Kkt),
+        .final = biyos::stopping::Policy(env.registry(), strict, Stopping::Kkt)};
     const biyos::solver::nlp::Postsolve postsolve{.presolved = presolved,
                                                   .reduction = reduction,
                                                   .engine = engine};
@@ -102,7 +104,7 @@ std::size_t refereed_allocations(int limit)
                                         problem,
                                         biyos::test::measured(model, evaluation, lookup),
                                         lookup,
-                                        std::move(policy),
+                                        std::move(policies),
                                         timing);
     const std::vector<Real> start(4, 0.0);
     const std::size_t before = allocations();
@@ -164,7 +166,9 @@ TEST(AllocationTest, Measure)
     biyos::Evaluation evaluation(model, env.stream(), env.pool());
     biyos::solver::nlp::Problem problem = adapted(model, evaluation, lookup);
     biyos::solver::nlp::Recheck recheck(problem, biyos::test::measured(model, evaluation, lookup));
-    biyos::stopping::Policy policy(env.registry(), lookup, Stopping::Kkt);
+    biyos::stopping::Policy policy(env.registry(),
+                                   lookup,
+                                   biyos::stopping::final_slots_of(Stopping::Kkt));
     const biyos::solver::Point point{.x = {2.0, 0.0, 2.0, 0.0},
                                      .rows = {0.0, 1.0},
                                      .bounds = {0.0, 0.0, 0.0, 0.0}};

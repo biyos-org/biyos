@@ -3,6 +3,7 @@
 #include "core/numbers.hpp"
 #include "core/numeric/tolerances.hpp"
 #include "core/options/lookup.hpp"
+#include "core/stopping/convergence/complements.hpp"
 #include "core/stopping/stopping.hpp"
 #include "model/evaluation/evaluation.hpp"
 #include "model/model.hpp"
@@ -31,6 +32,7 @@ class Measure
     std::span<const stopping::Entry> entries() const noexcept;
     std::span<const stopping::Entry> sides() const noexcept;
     std::span<const Real> multipliers() const noexcept;
+    std::span<const stopping::Corners> corners() const noexcept;
 
   private:
     Evaluation &evaluation_;
@@ -40,9 +42,11 @@ class Measure
     std::vector<Banded> records_;
     std::vector<Link> links_;
     std::vector<Real> values_;
+    std::vector<stopping::Case> cases_;
     std::vector<stopping::Entry> entries_;
     std::vector<stopping::Entry> sides_;
     std::vector<Real> multipliers_;
+    std::vector<stopping::Corners> corners_;
 };
 
 }
