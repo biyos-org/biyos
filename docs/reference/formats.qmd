@@ -266,8 +266,7 @@ Every other operator, among them `implies`, `iff`, `floor`, `ceil` and `round`, 
 A model read from NL reads back the same, every number bit for bit, when:
 
 - the `J` and `G` segments of its file list each variable that the expressions of their record use;
-- it holds no constant of $-0$, which reads back as 0;
-- its complements follow the constraints of their group of rows.
+- it holds no constant of $-0$, which reads back as 0.
 
 Any other model reads back with the changes the table gives, which `BIYOS_cmpmdl` and `Model.same` detect, and reads back the same when written a second time. Among those changes, complements come back in the order of their rows, the function of each one's variable renumbered after every other function, and the members of each set come back in the order the variables are written.
 
@@ -275,7 +274,7 @@ Any other model reads back with the changes the table gives, which `BIYOS_cmpmdl
 |---|---|
 | Header | `g3 1 1 0`, then the counts of Gay's header. The counts of network constraints and variables, imported functions and name lengths are 0, and the line of `arith` and `flags` is `0 0 0 1`, as in Gay's example. |
 | Order of variables | Gay's order [@gay2017]: the variables used nonlinearly in constraints and objectives, then in constraints alone, then in objectives alone, the continuous ones before the integer ones in each, then the linear continuous, binary and integer ones, each group in model order. A binary variable used nonlinearly is written as an integer one with its own bounds. |
-| Order of constraints | The constraints whose function has quadratic terms or an expression, then the others, each group in model order, and in each group the constraints before the complements. Logical constraints are not among them. |
+| Order of constraints | The constraints and complements whose function has quadratic terms or an expression, then the others, the function of a complement being its second one. In each group the constraints keep model order among themselves, and so do the complements. A complement comes just before the first constraint left whose function has a higher index, or after them all when there is none. Logical constraints are not among them. |
 | Logical constraints | A constraint with the bounds 1 and 1 whose function is a condition with no constant and no terms is an `L` segment, after the objectives and in model order, with no line in `r` and no `J` segment. The sixth value of the second header line counts them, left out when there is none. |
 | Complements | A row of the second function, with the line `5` of $k$ and the variable in `r`. The third header line then holds the six counts of the AMPL MP library [@amplmp2026]: those of nonlinear constraints and objectives, linear and nonlinear complements, complements with both bounds finite, and complements with a finite lower bound other than 0. |
 | Special ordered sets | An `S0` segment `sosno` at the end of the file gives each member the number of its set, from 1 and negative for type 2. An `S4` segment `ref` follows with every weight, 0 included. |

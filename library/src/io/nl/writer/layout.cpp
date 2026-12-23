@@ -9,6 +9,7 @@
 #include <algorithm>
 #include <array>
 #include <cstddef>
+#include <span>
 #include <vector>
 
 namespace biyos::nl
@@ -113,13 +114,35 @@ bool algebraic(const Model &model, Family family, Index record)
     return family == Family::Complement || !logical(model, model.constraint(record));
 }
 
-void add_row(Records &records, const Model &model, Family family, Index record, bool wanted)
+std::vector<Row> rows_of(const Model &model, Family family, bool wanted)
 {
-    const Index function = function_of(model, family, record);
-    if (nonlinear(model, function) == wanted && algebraic(model, family, record))
+    std::vector<Row> rows;
+    for (Index k = 0; k < model.n_of(family); ++k)
     {
-        records.rows.push_back({.family = family, .record = record, .function = function});
+        const Index function = function_of(model, family, k);
+        if (nonlinear(model, function) == wanted && algebraic(model, family, k))
+        {
+            rows.push_back({.family = family, .record = k, .function = function});
+        }
     }
+    return rows;
+}
+
+void interleave(std::vector<Row> &rows,
+                std::span<const Row> constraints,
+                std::span<const Row> complements)
+{
+    auto complement = complements.begin();
+    for (const Row &constraint : constraints)
+    {
+        while (complement != complements.end() && complement->function < constraint.function)
+        {
+            rows.push_back(*complement);
+            ++complement;
+        }
+        rows.push_back(constraint);
+    }
+    rows.insert(rows.end(), complement, complements.end());
 }
 
 void add_logical(Records &records, const Model &model)
@@ -160,19 +183,12 @@ Records records_of(const Model &model)
                     .nonlinear_objectives = 0};
     for (const bool wanted : {true, false})
     {
-        for (Index k = 0; k < model.n_constraints(); ++k)
-        {
-            add_row(records, model, Family::Constraint, k, wanted);
-        }
-        const Index constraints = to_index(records.rows.size());
-        for (Index c = 0; c < model.n_complements(); ++c)
-        {
-            add_row(records, model, Family::Complement, c, wanted);
-        }
+        const std::vector<Row> complements = rows_of(model, Family::Complement, wanted);
+        interleave(records.rows, rows_of(model, Family::Constraint, wanted), complements);
         if (wanted)
         {
             records.nonlinear_rows = to_index(records.rows.size());
-            records.nonlinear_complements = records.nonlinear_rows - constraints;
+            records.nonlinear_complements = to_index(complements.size());
         }
     }
     add_logical(records, model);
