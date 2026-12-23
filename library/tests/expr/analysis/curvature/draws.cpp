@@ -5,6 +5,7 @@
 #include "expr/analysis/intervals/interval.hpp"
 #include "expr/graph/graph.hpp"
 #include "expr/graph/node.hpp"
+#include "random.hpp"
 #include "sampling.hpp"
 
 #include <algorithm>
@@ -23,6 +24,8 @@ using biyos::Offset;
 using biyos::Operator;
 using biyos::Real;
 using biyos::test::Engine;
+using biyos::test::pick;
+using biyos::test::unit;
 
 constexpr Real kInfinity = std::numeric_limits<Real>::infinity();
 constexpr std::size_t kOperators = BIYOS_OP_ERF - BIYOS_OP_CONST + 1;
@@ -35,16 +38,6 @@ constexpr std::array kExponents{2.0, 3.0, 0.5, 1.5, -1.0, -2.0, -0.5, 1.0, 0.0, 
 constexpr std::array kSignExponents{0.5, 1.5, 3.0, 1.0};
 constexpr std::array kKinks{-2.0, 0.0, 1.0};
 constexpr std::array kHeights{1.0, 0.0, 2.0};
-
-std::size_t pick(Engine &engine, std::size_t n)
-{
-    return static_cast<std::size_t>(engine() % n);
-}
-
-Real unit(Engine &engine)
-{
-    return static_cast<Real>(engine() >> 11) * 0x1p-53;
-}
 
 template <typename T, std::size_t N> T one_of(const std::array<T, N> &values, Engine &engine)
 {

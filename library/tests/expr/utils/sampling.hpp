@@ -5,10 +5,10 @@
 #include "expr/analysis/intervals/interval.hpp"
 #include "expr/graph/graph.hpp"
 #include "expr/graph/node.hpp"
+#include "random.hpp"
 
 #include <array>
 #include <cstddef>
-#include <random>
 #include <span>
 #include <string>
 #include <vector>
@@ -18,7 +18,6 @@ namespace biyos::test
 
 constexpr std::size_t kVariables = 3;
 
-using Engine = std::mt19937_64;
 using Point = std::array<Real, kVariables>;
 using Box = std::array<Interval, kVariables>;
 

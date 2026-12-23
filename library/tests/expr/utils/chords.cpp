@@ -6,6 +6,7 @@
 #include "expr/graph/graph.hpp"
 #include "expr/graph/node.hpp"
 #include "operators.hpp"
+#include "random.hpp"
 #include "reference.hpp"
 #include "sampling.hpp"
 
@@ -35,8 +36,10 @@ using biyos::to_size;
 using biyos::test::Claims;
 using biyos::test::Engine;
 using biyos::test::Monotonicities;
+using biyos::test::pick;
 using biyos::test::takes_condition;
 using biyos::test::text;
+using biyos::test::unit;
 
 using Values = std::vector<Real>;
 
@@ -78,16 +81,6 @@ constexpr int kChords = 96;
 constexpr int kPairs = 48;
 constexpr int kReported = 5;
 constexpr std::uint64_t kSeed = 20261111;
-
-Real unit(Engine &engine)
-{
-    return static_cast<Real>(engine() >> 11) * 0x1p-53;
-}
-
-std::size_t pick(Engine &engine, std::size_t n)
-{
-    return static_cast<std::size_t>(engine() % n);
-}
 
 Real finite_lower(Interval box)
 {
