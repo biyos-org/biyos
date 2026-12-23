@@ -138,21 +138,40 @@ Model counted(Calls *calls)
     return model;
 }
 
+class Checker
+{
+  public:
+    Checker(Env &env, const Model &model, Stopping preset)
+        : lookup_(Lookup(env.options()).filled(fills_of(preset))),
+          evaluation_(model, env.stream(), env.pool()),
+          problem_(adapted(model, evaluation_, lookup_)),
+          policy_(env.registry(), lookup_, final_slots_of(preset)),
+          recheck_(problem_, measured(model, evaluation_, lookup_))
+    {
+    }
+
+    const Report &verify(const Point &point, Timing timing)
+    {
+        return recheck_.verify(point, policy_, timing);
+    }
+
+  private:
+    Lookup lookup_;
+    Evaluation evaluation_;
+    Problem problem_;
+    Policy policy_;
+    Recheck recheck_;
+};
+
 class MeasureTest : public testing::Test
 {
   protected:
     void SetUp() override { biyos::solver::add_bricks(env.registry(), env.pool()); }
 
-    Lookup lookup(Stopping preset) const { return Lookup(env.options()).filled(fills_of(preset)); }
-
     Report verify(const Model &model, const Point &point, Stopping preset)
     {
-        const Lookup filled = lookup(preset);
-        Evaluation evaluation(model, env.stream(), env.pool());
-        Problem problem = adapted(model, evaluation, filled);
-        Policy policy(env.registry(), filled, final_slots_of(preset));
-        Recheck recheck(problem, measured(model, evaluation, filled));
-        return recheck.verify(point, policy, timing);
+        Checker checker(env, model, preset);
+        return checker.verify(point, timing);
     }
 
     void expect_refused(const Model &model, const Point &point, Stopping preset)
@@ -270,13 +289,9 @@ TEST_F(MeasureTest, Evaluations)
 {
     Calls calls{.values = 0, .jacobians = 0};
     const Model model = counted(&calls);
-    const Lookup filled = lookup(Stopping::Kkt);
-    Evaluation evaluation(model, env.stream(), env.pool());
-    Problem problem = adapted(model, evaluation, filled);
-    Policy policy(env.registry(), filled, final_slots_of(Stopping::Kkt));
-    Recheck recheck(problem, measured(model, evaluation, filled));
+    Checker checker(env, model, Stopping::Kkt);
     const Calls before = calls;
-    const Report &report = recheck.verify(origin(kFall / kSlope, 0.0), policy, timing);
+    const Report &report = checker.verify(origin(kFall / kSlope, 0.0), timing);
     EXPECT_EQ(check_of(report, kStrong).verdict, Verdict::Failed);
     EXPECT_EQ(calls.values - before.values, 2);
     EXPECT_EQ(calls.jacobians - before.jacobians, 1);
