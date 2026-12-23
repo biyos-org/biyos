@@ -24,7 +24,9 @@
 #include "presolve/reduction.hpp"
 #include "solver/claim.hpp"
 #include "solver/judge.hpp"
+#include "solver/method.hpp"
 #include "solver/mpcc/lift.hpp"
+#include "solver/mpcc/measure.hpp"
 #include "solver/nlp/point.hpp"
 #include "solver/nlp/presolved.hpp"
 #include "solver/nlp/problem.hpp"
@@ -32,6 +34,7 @@
 #include "solver/nlp/refuse.hpp"
 #include "solver/nlp/verify.hpp"
 #include "solver/result.hpp"
+#include "solver/search/node.hpp"
 
 #include <memory>
 #include <optional>
@@ -45,6 +48,7 @@ namespace biyos::solver
 namespace
 {
 
+using search::Root;
 using stopping::check_of;
 using stopping::Report;
 using stopping::Verdict;
@@ -163,6 +167,37 @@ ipm::Problem &treat(ipm::Pairing *pairing,
     return pairing->prepare(problem, lifted.pairs, Tolerances(lookup), timing);
 }
 
+Result continuous(const Root &root, const Method &method, const Deadline &deadline, Timing timing)
+{
+    const Registry &registry = method.registry;
+    const Lookup &lookup = method.lookup;
+    const Stopping preset = method.preset;
+    const mpcc::Lift &lifted = root.lifted;
+    nlp::Problem &problem = root.problem;
+    ipm::Form form = ipm::Form::build(root.postsolve.presolved, lookup, timing);
+    nlp::Policies policies = nlp::policies_of(registry, lookup, preset, lifted);
+    nlp::Referee referee(form, root.postsolve, problem, root.measure, lookup, policies, timing);
+    std::optional<ipm::Outcome> outcome =
+        judge(root.model, form, problem, referee, policies.accept, deadline, timing);
+    if (!outcome)
+    {
+        outcome =
+            ipm::solve(form, lifted.start, registry, lookup, preset, deadline, timing, &referee);
+    }
+    Point point = referee.recover(outcome->iterate);
+    certify(outcome->report, point, root.model, problem, lookup, timing);
+    const Report verified = referee.verify(point);
+    const Real objective = problem.sense() * referee.settle(point, verified);
+    nlp::cut(point, lifted.prefix);
+    Report report = stopping::merged(verified, outcome->report);
+    const Solved solved{.model = root.model,
+                        .problem = problem,
+                        .point = point,
+                        .objective = objective};
+    const Real bound = claim(report, solved, registry, lookup, deadline, timing);
+    return result_of(std::move(point), objective, bound, std::move(report));
+}
+
 }
 
 Result solve(Session &session)
@@ -189,40 +224,14 @@ Result solve(Session &session, std::span<const Real> start)
     presolve::Engine engine(env.registry(), lookup);
     const presolve::Reduction reduction = reduce(session.model(), engine, timing);
     nlp::Presolved presolved(treated, reduction, engine);
-    ipm::Form form = ipm::Form::build(presolved, lookup, timing);
-    nlp::Policies policies = nlp::policies_of(env.registry(), lookup, preset, lifted);
-    nlp::Referee referee(form,
-                         {.presolved = presolved, .reduction = reduction, .engine = engine},
-                         problem,
-                         mpcc::Measure(session.model(), session.evaluation(), lookup, lifted),
-                         lookup,
-                         policies,
-                         timing);
-    std::optional<ipm::Outcome> outcome =
-        judge(session.model(), form, problem, referee, policies.accept, deadline, timing);
-    if (!outcome)
-    {
-        outcome = ipm::solve(form,
-                             lifted.start,
-                             env.registry(),
-                             lookup,
-                             preset,
-                             deadline,
-                             timing,
-                             &referee);
-    }
-    Point point = referee.recover(outcome->iterate);
-    certify(outcome->report, point, session.model(), problem, lookup, timing);
-    const Report verified = referee.verify(point);
-    const Real objective = problem.sense() * referee.settle(point, verified);
-    nlp::cut(point, lifted.prefix);
-    Report report = stopping::merged(verified, outcome->report);
-    const Solved solved{.model = session.model(),
-                        .problem = problem,
-                        .point = point,
-                        .objective = objective};
-    const Real bound = claim(report, solved, env.registry(), lookup, deadline, timing);
-    return result_of(std::move(point), objective, bound, std::move(report));
+    const mpcc::Measure measure(session.model(), session.evaluation(), lookup, lifted);
+    const Root root{.model = session.model(),
+                    .problem = problem,
+                    .postsolve = {.presolved = presolved, .reduction = reduction, .engine = engine},
+                    .measure = measure,
+                    .lifted = lifted};
+    const Method method{.registry = env.registry(), .lookup = lookup, .preset = preset};
+    return continuous(root, method, deadline, timing);
 }
 
 }
