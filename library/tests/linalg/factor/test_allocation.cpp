@@ -28,9 +28,12 @@ using biyos::linalg::Hints;
 using biyos::linalg::LinearSolver;
 using biyos::linalg::Matrix;
 using biyos::test::allocations;
+using biyos::test::failures;
 using biyos::test::indefinite;
 using biyos::test::kSizes;
 using biyos::test::linalg_env;
+
+constexpr std::size_t kAttempts = 5000;
 
 Matrix indefinite_matrix()
 {
@@ -58,11 +61,39 @@ void expect_quiet(const Matrix &a, const Hints &hints)
     }
 }
 
+void expect_thrown(const Matrix &a, const std::string &name)
+{
+    const auto env = linalg_env();
+    TimingTree tree;
+    const Timing timing{env->stream(), tree};
+    const Lookup lookup(env->options());
+    const auto run = [&]
+    {
+        const auto solver = env->registry().make<LinearSolver>(name, lookup);
+        solver->analyse(a.pattern(), {}, timing);
+        solver->factor(a.values(), timing);
+    };
+    run();
+    const std::size_t found = failures(kAttempts, run);
+    EXPECT_GT(found, 0U);
+    EXPECT_LT(found, kAttempts);
+}
+
 }
 
 TEST(AllocationTest, Factor)
 {
     expect_quiet(indefinite_matrix(), {});
+}
+
+TEST(AllocationTest, Failed)
+{
+    const Matrix a = indefinite_matrix();
+    for (const std::string &name : linalg_env()->registry().names<LinearSolver>())
+    {
+        SCOPED_TRACE(name);
+        expect_thrown(a, name);
+    }
 }
 
 TEST(AllocationTest, Hinted)

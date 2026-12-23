@@ -60,7 +60,7 @@ bool refused(const Outcome &outcome) noexcept
 
 }
 
-Shelves::Shelves(const Threads &threads) noexcept : threads_(threads) {}
+Shelves::Shelves(const Threads &threads) : threads_(threads) {}
 
 void Shelves::analyse(const symbolic::Tree &tree, const Pivoting &pivoting)
 {
