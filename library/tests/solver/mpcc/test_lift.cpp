@@ -105,6 +105,18 @@ Model reciprocal(Real lower, Real upper)
     return model;
 }
 
+Model paired(Real lower, Real upper)
+{
+    Model model = complemented(lower, upper);
+    model.set_constants(std::array<Index, 1>{kBounded}, std::array{0.0});
+    model.set_variables(std::array<Index, 1>{0}, std::array{continuous(lower, upper)});
+    model.set_tolerances(Family::Variable,
+                         std::array<Index, 1>{0},
+                         std::array{kAbsolute},
+                         std::array{kRelative});
+    return model;
+}
+
 void expect_column(const Column &column, Real lower, Real upper, Unit unit)
 {
     EXPECT_EQ(column.lower, lower);
@@ -132,11 +144,28 @@ void expect_link(const Link &link, Index record, Index a, Index b)
     EXPECT_EQ(link.b, b);
 }
 
+void expect_held(const Link &link, Index variable, Index b)
+{
+    EXPECT_EQ(link.record, 0);
+    EXPECT_EQ(link.a.carrier, Carrier::Variable);
+    EXPECT_EQ(link.a.index, variable);
+    EXPECT_EQ(link.b, b);
+}
+
 void expect_side(const Side &side, Index variable, Real sign, Real bound)
 {
     EXPECT_EQ(side.variable, variable);
     EXPECT_EQ(side.sign, sign);
     EXPECT_EQ(side.bound, bound);
+}
+
+void expect_lifted(const Lift &lifted, Real lower)
+{
+    ASSERT_EQ(lifted.rows.size(), 2U);
+    expect_row(lifted.rows[0], kBounded, 0.0);
+    ASSERT_EQ(lifted.links.size(), 1U);
+    expect_link(lifted.links[0], 0, 1, 2);
+    expect_side(lifted.pairs[0].p, 2, 1.0, lower);
 }
 
 Reals lifted_rows(Problem &problem, const Lift &lift)
@@ -271,7 +300,148 @@ TEST_F(LiftTest, Outside)
 TEST_F(LiftTest, Undefined)
 {
     const Model model = reciprocal(0.0, kInfinity);
-    EXPECT_EQ(lift(model, {0.0}).start, (Reals{0.0, 0.0, 0.0}));
+    EXPECT_EQ(lift(model, {0.0}).start, (Reals{0.0, 0.0}));
+}
+
+TEST_F(LiftTest, PairedLower)
+{
+    const Model model = paired(kLower, kInfinity);
+    const Lift lifted = lift(model, kStart);
+    ASSERT_EQ(lifted.rows.size(), 1U);
+    expect_row(lifted.rows[0], kMultiplier, 0.0);
+    ASSERT_EQ(lifted.columns.size(), 1U);
+    expect_column(lifted.columns[0], 0.0, kInfinity, {.row = 1, .coefficient = -1.0});
+    ASSERT_EQ(lifted.pairs.size(), 1U);
+    expect_side(lifted.pairs[0].p, 0, 1.0, kLower);
+    expect_side(lifted.pairs[0].q, 2, 1.0, 0.0);
+    ASSERT_EQ(lifted.links.size(), 1U);
+    expect_held(lifted.links[0], 0, 1);
+    EXPECT_EQ(lifted.start, (Reals{0.0, -3.0, -1.0}));
+}
+
+TEST_F(LiftTest, PairedUpper)
+{
+    const Model model = paired(-kInfinity, kUpper);
+    const Lift lifted = lift(model, kStart);
+    ASSERT_EQ(lifted.rows.size(), 1U);
+    expect_row(lifted.rows[0], kMultiplier, 0.0);
+    ASSERT_EQ(lifted.columns.size(), 1U);
+    expect_column(lifted.columns[0], -kInfinity, 0.0, {.row = 1, .coefficient = -1.0});
+    ASSERT_EQ(lifted.pairs.size(), 1U);
+    expect_side(lifted.pairs[0].p, 0, -1.0, kUpper);
+    expect_side(lifted.pairs[0].q, 2, -1.0, 0.0);
+    ASSERT_EQ(lifted.links.size(), 1U);
+    expect_held(lifted.links[0], 0, 1);
+}
+
+TEST_F(LiftTest, PairedBox)
+{
+    const Model model = paired(kLower, kUpper);
+    const Lift lifted = lift(model, kStart);
+    ASSERT_EQ(lifted.rows.size(), 1U);
+    expect_row(lifted.rows[0], kMultiplier, 0.0);
+    ASSERT_EQ(lifted.columns.size(), 2U);
+    ASSERT_EQ(lifted.pairs.size(), 2U);
+    expect_side(lifted.pairs[0].p, 0, 1.0, kLower);
+    expect_side(lifted.pairs[0].q, 2, 1.0, 0.0);
+    expect_side(lifted.pairs[1].p, 0, -1.0, kUpper);
+    expect_side(lifted.pairs[1].q, 3, 1.0, 0.0);
+    ASSERT_EQ(lifted.links.size(), 1U);
+    expect_held(lifted.links[0], 0, 1);
+    EXPECT_EQ(lifted.start, (Reals{0.0, -3.0, 0.0, 1.0}));
+}
+
+TEST_F(LiftTest, Unpaired)
+{
+    Model shifted = paired(kLower, kInfinity);
+    shifted.set_constants(std::array<Index, 1>{kBounded}, std::array{1.0});
+    Model scaled = paired(kLower, kInfinity);
+    scaled.set_linear_coefficients(std::array<Offset, 1>{0}, std::array{2.0});
+    Model curved = paired(kLower, kInfinity);
+    curved.add_quadratic_terms(std::array<Index, 1>{kBounded},
+                               std::array<Offset, 2>{0, 1},
+                               {{.row = 0, .column = 0, .coefficient = 1.0}});
+    Model wider = paired(kLower, kInfinity);
+    wider.set_variables(std::array<Index, 1>{0}, std::array{continuous(-kInfinity, kInfinity)});
+    Model looser = paired(kLower, kInfinity);
+    looser.set_tolerances(Family::Variable,
+                          std::array<Index, 1>{0},
+                          std::array{kAbsolute},
+                          std::array{2.0 * kRelative});
+    Model tighter = paired(kLower, kInfinity);
+    tighter.set_tolerances(Family::Variable,
+                           std::array<Index, 1>{0},
+                           std::array{2.0 * kAbsolute},
+                           std::array{kRelative});
+    Model summed = paired(kLower, kInfinity);
+    summed.add_linear_terms(std::array<Index, 1>{kBounded},
+                            std::array<Offset, 2>{0, 1},
+                            {{.variable = 1, .coefficient = 1.0}});
+    Model negated = paired(kLower, kInfinity);
+    negated.set_linear_coefficients(std::array<Offset, 1>{0}, std::array{-1.0});
+    Model padded = paired(kLower, kInfinity);
+    padded.add_linear_terms(std::array<Index, 1>{kBounded},
+                            std::array<Offset, 2>{0, 1},
+                            {{.variable = 1, .coefficient = 0.0}});
+    for (const Model *model :
+         {&shifted, &scaled, &curved, &wider, &looser, &tighter, &summed, &negated, &padded})
+    {
+        expect_lifted(lift(*model, kStart), kLower);
+    }
+}
+
+TEST_F(LiftTest, SignedZero)
+{
+    Model bound = paired(0.0, kInfinity);
+    bound.set_variables(std::array<Index, 1>{0}, std::array{continuous(-0.0, kInfinity)});
+    expect_lifted(lift(bound, kStart), 0.0);
+    Model constant = paired(0.0, kInfinity);
+    constant.set_constants(std::array<Index, 1>{kBounded}, std::array{-0.0});
+    expect_lifted(lift(constant, kStart), 0.0);
+}
+
+TEST_F(LiftTest, Merged)
+{
+    Model model = paired(kLower, kInfinity);
+    model.set_linear_coefficients(std::array<Offset, 1>{0}, std::array{0.5});
+    expect_lifted(lift(model, kStart), kLower);
+    model.add_linear_terms(std::array<Index, 1>{kBounded},
+                           std::array<Offset, 2>{0, 1},
+                           {{.variable = 0, .coefficient = 0.5}});
+    const Lift lifted = lift(model, kStart);
+    ASSERT_EQ(lifted.rows.size(), 1U);
+    ASSERT_EQ(lifted.links.size(), 1U);
+    expect_held(lifted.links[0], 0, 1);
+}
+
+TEST_F(LiftTest, Twice)
+{
+    Model model = paired(kLower, kInfinity);
+    model.add_complements(std::array{
+        Complement{.function = kBounded, .lower = kLower, .upper = kInfinity, .multiplier = kRow}});
+    model.set_tolerances(Family::Complement,
+                         std::array<Index, 1>{1},
+                         std::array{kAbsolute},
+                         std::array{kRelative});
+    const Lift lifted = lift(model, kStart);
+    ASSERT_EQ(lifted.links.size(), 2U);
+    expect_held(lifted.links[0], 0, 1);
+    expect_link(lifted.links[1], 1, 2, 3);
+    ASSERT_EQ(lifted.pairs.size(), 2U);
+    expect_side(lifted.pairs[0].p, 0, 1.0, kLower);
+    expect_side(lifted.pairs[1].p, 3, 1.0, kLower);
+}
+
+TEST_F(LiftTest, PairedDerivatives)
+{
+    const Model model = paired(kLower, kUpper);
+    const Lift lifted = lift(model, kPoint);
+    Problem problem = adapt(model, lifted);
+    EXPECT_EQ(problem.shape().variables, 4);
+    EXPECT_EQ(problem.shape().rows, 2);
+    const Reals x{0.7, -0.4, 0.3, 0.6};
+    expect_jacobian(problem, x);
+    expect_hessian(problem, x, 0.5, {0.3, -0.8});
 }
 
 TEST_F(LiftTest, Start)

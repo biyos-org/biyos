@@ -17,7 +17,9 @@
 #include <algorithm>
 #include <cmath>
 #include <cstddef>
+#include <optional>
 #include <span>
+#include <utility>
 #include <vector>
 
 namespace biyos::solver::mpcc
@@ -70,6 +72,30 @@ stopping::Couple couple_of(const Banded &banded, std::span<const Real> values)
             .own = banded.own};
 }
 
+std::optional<Index> variable_of(const Holder &holder) noexcept
+{
+    switch (holder.carrier)
+    {
+    case Carrier::Row:
+        return std::nullopt;
+    case Carrier::Variable:
+        return holder.index;
+    }
+    return std::nullopt;
+}
+
+Real dual_of(const Holder &holder, std::span<const Real> rows, std::span<Real> residual) noexcept
+{
+    switch (holder.carrier)
+    {
+    case Carrier::Row:
+        return rows[to_size(holder.index)];
+    case Carrier::Variable:
+        return std::exchange(residual[to_size(holder.index)], 0.0);
+    }
+    return 0.0;
+}
+
 }
 
 Measure::Measure(const Model &model, Evaluation &evaluation, const Lookup &lookup, const Lift &lift)
@@ -99,14 +125,17 @@ void Measure::place(std::span<const Real> x)
     }
 }
 
-void Measure::take(std::span<const Real> rows, const Jacobian &jacobian) noexcept
+void Measure::take_from(std::span<Real> residual,
+                        std::span<const Real> rows,
+                        const Jacobian &jacobian) noexcept
 {
     weigh(jacobian);
     for (std::size_t i = 0; i < links_.size(); ++i)
     {
         const Link &link = links_[i];
         const std::size_t record = to_size(link.record);
-        const stopping::Duals duals{.a = dual_of(link.a, rows), .b = rows[to_size(link.b)]};
+        const stopping::Duals duals{.a = dual_of(link.a, rows, residual),
+                                    .b = rows[to_size(link.b)]};
         sides_[2 * i] = entries_[2 * record];
         sides_[2 * i + 1] = entries_[2 * record + 1];
         multipliers_[2 * i] = duals.a;
@@ -134,14 +163,24 @@ void Measure::weigh(const Jacobian &jacobian) noexcept
     }
 }
 
-Real Measure::dual_of(const Holder &holder, std::span<const Real> rows) const noexcept
+void Measure::hand_over(std::span<const stopping::Entry> bounds,
+                        std::span<Real> multipliers) const noexcept
 {
-    switch (holder.carrier)
+    for (const Link &link : links_)
     {
-    case Carrier::Row:
-        return rows[to_size(holder.index)];
+        if (const std::optional<Index> j = variable_of(link.a))
+        {
+            const Complement &record = records_[to_size(link.record)].record;
+            const stopping::Entry &bound = bounds[to_size(*j)];
+            Real &multiplier = multipliers[to_size(*j)];
+            const bool lower = multiplier > 0.0 && identical(bound.lower, record.lower);
+            const bool upper = multiplier < 0.0 && identical(bound.upper, record.upper);
+            if (lower || upper)
+            {
+                multiplier = 0.0;
+            }
+        }
     }
-    return 0.0;
 }
 
 Real Measure::weight_of(const Holder &holder) const noexcept
@@ -150,6 +189,8 @@ Real Measure::weight_of(const Holder &holder) const noexcept
     {
     case Carrier::Row:
         return row_weight(holder.index);
+    case Carrier::Variable:
+        return 1.0;
     }
     return 0.0;
 }

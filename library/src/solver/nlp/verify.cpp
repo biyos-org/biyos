@@ -130,7 +130,15 @@ Real Recheck::stationarity(const Point &point)
     {
         residual_[j] = lagrangian[j] - point.bounds[j];
     }
+    const mpcc::Jacobian jacobian{.pattern = problem_.jacobian_pattern(),
+                                  .values = lagrangian_.jacobian()};
+    measure_.take_from(residual_, point.rows, jacobian);
     return linalg::infinity_norm(residual_);
+}
+
+void Recheck::hand_over(Point &point) const noexcept
+{
+    measure_.hand_over(bounds_, point.bounds);
 }
 
 void Recheck::take(const Point &point)
@@ -162,8 +170,6 @@ const stopping::Report &Recheck::verify(const Point &point, stopping::Policy &po
     problem_.rows(point.x, values_);
     take(point);
     const Real stationary = stationarity(point);
-    measure_.take(point.rows,
-                  {.pattern = problem_.jacobian_pattern(), .values = lagrangian_.jacobian()});
     bound_multipliers(bounds_, rows_, point, multipliers_);
     add_inequalities(measure_.sides(), measure_.multipliers(), multipliers_);
     gaps_of(bounds_, rows_, point, gaps_);

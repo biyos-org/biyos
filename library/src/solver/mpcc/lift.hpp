@@ -38,6 +38,7 @@ struct Row
 enum class Carrier
 {
     Row,
+    Variable,
 };
 
 struct Holder

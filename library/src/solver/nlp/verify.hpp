@@ -28,6 +28,7 @@ class Recheck
 
     const stopping::Report &verify(const Point &point, stopping::Policy &policy, Timing timing);
     std::optional<Trial> trial(const Point &point, stopping::Policy &policy, Timing timing);
+    void hand_over(Point &point) const noexcept;
 
   private:
     void take(const Point &point);

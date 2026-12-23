@@ -105,6 +105,7 @@ const Point &Referee::recover(const ipm::Iterate &iterate)
     Point &point = expand(iterate);
     const Timer timer(timing_.stream, timing_.tree, presolve::kModule, "postsolve");
     engine_.undo(reduction_, box_, {.rows = point.rows, .bounds = point.bounds});
+    recheck_.hand_over(point);
     return point;
 }
 

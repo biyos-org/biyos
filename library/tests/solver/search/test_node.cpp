@@ -163,6 +163,14 @@ Mixed fixed_ceiling(Real cap)
     return mixed;
 }
 
+biyos::Model repeated(Real centre)
+{
+    biyos::Model model = biyos::test::paired({.centre = centre});
+    model.set_variables(std::array<Index, 1>{0},
+                        std::array{biyos::test::continuous(0.0, biyos::kInfinity)});
+    return model;
+}
+
 NodeResult solved_at(Rig &rig, Real lower, Real upper)
 {
     const biyos::tree::Box whole = rig.node.box();
@@ -223,6 +231,17 @@ class NodeTest : public testing::Test
         EXPECT_TRUE(solved.evaluation.proved);
         EXPECT_LE(solved.evaluation.bound, optimum + rig.noise(optimum));
         EXPECT_NEAR(solved.evaluation.bound, dual, rig.noise(dual));
+    }
+
+    static void expect_held(Real centre, Real lower, Real upper, Real objective)
+    {
+        SCOPED_TRACE(centre);
+        Rig rig(repeated(centre));
+        ASSERT_EQ(rig.lift.columns.size(), 1U);
+        const NodeResult solved = solved_at(rig, lower, upper);
+        ASSERT_TRUE(solved.evaluation.candidate);
+        EXPECT_TRUE(solved.evaluation.candidate->converged);
+        EXPECT_NEAR(solved.evaluation.candidate->objective, objective, 1e-5);
     }
 
     static void expect_used(Mixed (*made)(Real cap), Real lower, Real upper)
@@ -523,6 +542,12 @@ TEST_F(NodeTest, Lifted)
     ASSERT_GT(rig.problem.shape().variables, rig.model.n_variables());
     ASSERT_TRUE(solved.point);
     EXPECT_EQ(solved.point->size(), static_cast<std::size_t>(rig.model.n_variables()));
+}
+
+TEST_F(NodeTest, Narrowed)
+{
+    expect_held(-1.0, 1.0, biyos::kInfinity, 4.0);
+    expect_held(2.0, 0.0, 1.0, 1.0);
 }
 
 TEST_F(NodeTest, Interrupted)

@@ -34,7 +34,11 @@ class Measure
     Measure(const Model &model, Evaluation &evaluation, const Lookup &lookup, const Lift &lift);
 
     void place(std::span<const Real> x);
-    void take(std::span<const Real> rows, const Jacobian &jacobian) noexcept;
+    void take_from(std::span<Real> residual,
+                   std::span<const Real> rows,
+                   const Jacobian &jacobian) noexcept;
+    void hand_over(std::span<const stopping::Entry> bounds,
+                   std::span<Real> multipliers) const noexcept;
 
     Prefix prefix() const noexcept;
     std::span<const stopping::Entry> entries() const noexcept;
@@ -44,7 +48,6 @@ class Measure
 
   private:
     void weigh(const Jacobian &jacobian) noexcept;
-    Real dual_of(const Holder &holder, std::span<const Real> rows) const noexcept;
     Real weight_of(const Holder &holder) const noexcept;
     Real row_weight(Index row) const noexcept;
     stopping::Duals weighed(const Link &link, stopping::Duals duals) const noexcept;
