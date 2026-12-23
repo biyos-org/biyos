@@ -92,7 +92,7 @@ class LinearSolver : public Brick
 
     virtual Capabilities capabilities() const noexcept = 0;
 
-    void analyse(const Pattern &pattern, const Hints &hints, Timing timing);
+    const Report &analyse(const Pattern &pattern, const Hints &hints, Timing timing);
     const Report &factor(std::span<const Real> values,
                          Timing timing,
                          const Deadline *deadline = nullptr);
