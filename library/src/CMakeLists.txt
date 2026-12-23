@@ -52,6 +52,7 @@ add_library(biyos_internal ${internal_kind}
     core/stopping/convergence/optgap.cpp
     core/stopping/convergence/stationarity.cpp
     core/stopping/detection/certificate.cpp
+    core/stopping/global.cpp
     core/stopping/limit/deadline.cpp
     core/stopping/limit/iterations.cpp
     core/stopping/limit/nodes.cpp

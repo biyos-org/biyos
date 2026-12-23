@@ -54,6 +54,7 @@ biyos_add_test(test_core
     core/stopping/test_certificate.cpp
     core/stopping/test_feasibility.cpp
     core/stopping/test_gap.cpp
+    core/stopping/test_global.cpp
     core/stopping/test_limits.cpp
     core/stopping/test_measures.cpp
     core/stopping/test_optgap.cpp
