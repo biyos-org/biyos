@@ -36,15 +36,6 @@ Parts parts_of(Counts counts)
             .s = std::vector<Real>(to_size(counts.slacks))};
 }
 
-void dual_x(const Form &form, const Values &values, const Iterate &iterate, std::span<Real> out)
-{
-    linalg::multiply_transposed(form.jacobian_pattern(), values.jacobian, iterate.lambda, out);
-    for (std::size_t j = 0; j < out.size(); ++j)
-    {
-        out[j] = values.gradient[j] - out[j];
-    }
-}
-
 void dual_s(const Form &form, const Iterate &iterate, std::span<Real> out)
 {
     const std::span<const Index> members = form.layout().rows.members;
@@ -163,6 +154,15 @@ Real Violation::noise(const Form &form,
     return tolerances_.noise(norm(magnitudes));
 }
 
+void slopes(const Form &form, const Values &values, const Iterate &iterate, std::span<Real> out)
+{
+    linalg::multiply_transposed(form.jacobian_pattern(), values.jacobian, iterate.lambda, out);
+    for (std::size_t j = 0; j < out.size(); ++j)
+    {
+        out[j] = values.gradient[j] - out[j];
+    }
+}
+
 void primal(const Form &form,
             std::span<const Real> rows,
             std::span<const Real> s,
@@ -204,7 +204,7 @@ void measure(const Form &form,
              Timing timing)
 {
     const Timer timer(timing.stream, timing.tree, "ipm", "residuals");
-    dual_x(form, values, iterate, residuals.dual.x);
+    slopes(form, values, iterate, residuals.dual.x);
     dual_s(form, iterate, residuals.dual.s);
     blocks.subtract_transposed(iterate.w, residuals.dual.x, residuals.dual.s);
     primal(form, values.rows, iterate.s, residuals.primal);

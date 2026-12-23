@@ -50,6 +50,7 @@ class Violation
     Tolerances tolerances_;
 };
 
+void slopes(const Form &form, const Values &values, const Iterate &iterate, std::span<Real> out);
 void primal(const Form &form,
             std::span<const Real> rows,
             std::span<const Real> s,
