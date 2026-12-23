@@ -195,7 +195,7 @@ void NodeSolve::map(const tree::Box &box)
     const std::span<const Real> lower = box.lower();
     const std::span<const Real> upper = box.upper();
     const std::size_t columns = whole_.lower.size();
-    if (lower.size() != columns || upper.size() != columns)
+    if (lower.size() != columns)
     {
         fail("node box of the wrong length");
     }
