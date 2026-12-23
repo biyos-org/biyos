@@ -1,6 +1,9 @@
 #pragma once
 
+#include "core/bricks/registry.hpp"
+#include "core/numbers.hpp"
 #include "core/options/lookup.hpp"
+#include "core/options/options.hpp"
 #include "core/stopping/stopping.hpp"
 #include "core/timing/timer.hpp"
 #include "ipm/engine.hpp"
@@ -9,6 +12,7 @@
 #include "ipm/form/problem.hpp"
 #include "presolve/engine.hpp"
 #include "presolve/reduction.hpp"
+#include "solver/mpcc/lift.hpp"
 #include "solver/mpcc/measure.hpp"
 #include "solver/nlp/audit.hpp"
 #include "solver/nlp/point.hpp"
@@ -34,6 +38,11 @@ struct Policies
     stopping::Policy final;
 };
 
+Policies policies_of(const Registry &registry,
+                     const Lookup &lookup,
+                     Stopping preset,
+                     const mpcc::Lift &lifted);
+
 class Referee final : public ipm::Exit
 {
   public:
@@ -42,24 +51,26 @@ class Referee final : public ipm::Exit
             ipm::Problem &problem,
             mpcc::Measure measure,
             const Lookup &lookup,
-            Policies policies,
+            Policies &policies,
             Timing timing);
 
     bool accepts(const ipm::Iterate &iterate) override;
     const Point &recover(const ipm::Iterate &iterate);
     const stopping::Report &verify(const Point &point);
-    std::optional<Trial> trial(const Point &point);
+    Real settle(Point &point, const stopping::Report &verified);
 
   private:
     Point &expand(const ipm::Iterate &iterate);
     const stopping::Report &verify(const Point &point, stopping::Policy &policy);
+    std::optional<Trial> trial(const Point &point);
 
+    ipm::Problem &problem_;
     const presolve::Reduction &reduction_;
     const presolve::Engine &engine_;
     Expansion expansion_;
     Audit audit_;
     Recheck recheck_;
-    Policies policies_;
+    Policies &policies_;
     Timing timing_;
 };
 

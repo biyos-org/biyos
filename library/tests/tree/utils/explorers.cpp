@@ -8,6 +8,7 @@
 namespace biyos::test
 {
 
+using tree::Bounds;
 using tree::Box;
 using tree::Branch;
 using tree::Candidate;
@@ -54,13 +55,20 @@ std::span<const Branch> Fork::split(Index column, Real upper, Real lower)
 
 Scripted::Scripted(std::vector<Step> steps) : steps_(std::move(steps)) {}
 
-Evaluation Scripted::evaluate(const Node &node, const Box &)
+Evaluation Scripted::evaluate(const Node &node, const Box &, Real incumbent)
 {
+    seen_.incumbents.push_back(incumbent);
     return steps_.at(node.id).evaluation;
 }
 
-std::span<const Branch> Scripted::split(const Node &node, const Box &)
+void Scripted::accept(const Node &node)
 {
+    seen_.accepted.push_back(node.id);
+}
+
+std::span<const Branch> Scripted::split(const Node &node, const Box &, const Bounds &bounds)
+{
+    seen_.bounds.push_back(bounds);
     const Index count = steps_.at(node.id).children;
     for (Index k = 0; k < count; ++k)
     {
@@ -74,14 +82,21 @@ std::span<const Branch> Scripted::split(const Node &node, const Box &)
     return std::span(branches_).first(to_size(count));
 }
 
+const Seen &Scripted::seen() const noexcept
+{
+    return seen_;
+}
+
 Halving::Halving(Index depth, Real growth) : depth_(depth), growth_(growth) {}
 
-Evaluation Halving::evaluate(const Node &node, const Box &)
+Evaluation Halving::evaluate(const Node &node, const Box &, Real)
 {
     return bounded(growth_ * static_cast<Real>(node.depth));
 }
 
-std::span<const Branch> Halving::split(const Node &node, const Box &)
+void Halving::accept(const Node &) {}
+
+std::span<const Branch> Halving::split(const Node &node, const Box &, const Bounds &)
 {
     if (node.depth == depth_)
     {

@@ -28,7 +28,6 @@
 #include "solver/nlp/verify.hpp"
 #include "solver/result.hpp"
 
-#include <optional>
 #include <span>
 #include <utility>
 #include <vector>
@@ -136,36 +135,6 @@ presolve::Reduction reduce(const Model &model, presolve::Engine &engine, Timing 
     return reduction;
 }
 
-std::span<const stopping::Slot> final_slots(Stopping preset, const mpcc::Lift &lifted)
-{
-    return lifted.links.empty() ? stopping::slots_of(preset) : stopping::final_slots_of(preset);
-}
-
-bool movable(const nlp::Trial &trial, const Report &verified)
-{
-    return trial.feasibility == Verdict::Passed ||
-           check_of(verified, stopping::kFeasibility).verdict != Verdict::Passed;
-}
-
-Real settle(nlp::Problem &problem,
-            const Report &verified,
-            nlp::Referee &referee,
-            Point &point,
-            Timing timing)
-{
-    const Timer timer(timing.stream, timing.tree, kSolver, "settle");
-    Real objective = problem.objective(point.x);
-    Point moved = point;
-    nlp::clamp_into(problem.variable_bounds(), moved.x);
-    const std::optional<nlp::Trial> trial = referee.trial(moved);
-    if (trial && movable(*trial, verified))
-    {
-        point = std::move(moved);
-        objective = trial->objective;
-    }
-    return problem.sense() * objective;
-}
-
 }
 
 Result solve(Session &session)
@@ -191,20 +160,19 @@ Result solve(Session &session, std::span<const Real> start)
     const presolve::Reduction reduction = reduce(session.model(), engine, timing);
     nlp::Presolved presolved(problem, reduction, engine);
     ipm::Form form = ipm::Form::build(presolved, lookup, timing);
-    nlp::Referee referee(
-        form,
-        {.presolved = presolved, .reduction = reduction, .engine = engine},
-        problem,
-        mpcc::Measure(session.model(), session.evaluation(), lookup, lifted),
-        lookup,
-        {.accept = stopping::Policy(env.registry(), lookup, preset),
-         .final = stopping::Policy(env.registry(), lookup, final_slots(preset, lifted))},
-        timing);
+    nlp::Policies policies = nlp::policies_of(env.registry(), lookup, preset, lifted);
+    nlp::Referee referee(form,
+                         {.presolved = presolved, .reduction = reduction, .engine = engine},
+                         problem,
+                         mpcc::Measure(session.model(), session.evaluation(), lookup, lifted),
+                         lookup,
+                         policies,
+                         timing);
     const ipm::Outcome outcome =
         ipm::solve(form, lifted.start, env.registry(), lookup, preset, deadline, timing, &referee);
     Point point = referee.recover(outcome.iterate);
     const Report verified = referee.verify(point);
-    const Real objective = settle(problem, verified, referee, point, timing);
+    const Real objective = problem.sense() * referee.settle(point, verified);
     nlp::cut(point, lifted.prefix);
     Report report = stopping::merged(verified, outcome.report);
     const Solved solved{.model = session.model(),

@@ -7,6 +7,7 @@
 #include "core/options/lookup.hpp"
 #include "core/options/options.hpp"
 #include "core/stopping/stopping.hpp"
+#include "core/timing/deadline.hpp"
 #include "core/timing/timer.hpp"
 #include "ipm/block/blocks.hpp"
 #include "ipm/form/form.hpp"
@@ -17,6 +18,7 @@
 #include "presolve/engine.hpp"
 #include "presolve/reduction.hpp"
 #include "solver/bricks.hpp"
+#include "solver/mpcc/lift.hpp"
 #include "solver/nlp/audit.hpp"
 #include "solver/nlp/presolved.hpp"
 #include "solver/nlp/problem.hpp"
@@ -25,6 +27,7 @@
 
 #include <gtest/gtest.h>
 
+#include <algorithm>
 #include <array>
 #include <functional>
 #include <optional>
@@ -36,6 +39,7 @@ namespace
 
 using biyos::Checking;
 using biyos::Complement;
+using biyos::Deadline;
 using biyos::Env;
 using biyos::Error;
 using biyos::ErrorKind;
@@ -60,9 +64,15 @@ using biyos::presolve::Bounds;
 using biyos::presolve::Engine;
 using biyos::presolve::Reduction;
 using biyos::solver::Point;
+using biyos::solver::mpcc::Lift;
 using biyos::solver::nlp::Audit;
+using biyos::solver::nlp::Policies;
+using biyos::solver::nlp::policies_of;
 using biyos::solver::nlp::Presolved;
 using biyos::solver::nlp::Problem;
+using biyos::stopping::Check;
+using biyos::stopping::Policy;
+using biyos::stopping::Record;
 using biyos::test::adapted;
 using biyos::test::column;
 using biyos::test::Line;
@@ -133,6 +143,18 @@ class AuditTest : public testing::Test
         Problem problem = adapt();
         Audit audit(problem, reduction.matrix, lookup, env.stream());
         audit.check(x);
+    }
+
+    bool strong(Policy &policy)
+    {
+        const Deadline deadline(lookup, env.clock(), env.interrupt());
+        Record record;
+        record.deadline = &deadline;
+        TimingTree scratch;
+        const biyos::stopping::Report &report =
+            policy.decide(record, Timing{env.stream(), scratch});
+        return std::ranges::find(report.checks, biyos::stopping::kStrong, &Check::name) !=
+               report.checks.end();
     }
 
     biyos::Hook keep_invariant()
@@ -233,14 +255,15 @@ TEST_F(AuditTest, Referee)
     const Reduction reduction = reduction_of(loose());
     Presolved presolved(problem, reduction, engine);
     const Form form = Form::build(presolved, lookup, timing);
+    Policies policies{.accept = biyos::stopping::Policy(env.registry(), lookup, Stopping::Kkt),
+                      .final = biyos::stopping::Policy(env.registry(), lookup, Stopping::Kkt)};
     biyos::solver::nlp::Referee referee(
         form,
         {.presolved = presolved, .reduction = reduction, .engine = engine},
         problem,
         biyos::test::measured(model, *evaluation, lookup),
         lookup,
-        {.accept = biyos::stopping::Policy(env.registry(), lookup, Stopping::Kkt),
-         .final = biyos::stopping::Policy(env.registry(), lookup, Stopping::Kkt)},
+        policies,
         timing);
     const Point point{.x = kWideColumn, .rows = {0.0}, .bounds = {0.0, 0.0}};
     const Error error = caught([&] { referee.verify(point); });
@@ -258,17 +281,30 @@ TEST_F(AuditTest, Policies)
     lenient.set_double(Option::FeasAbs, 10.0);
     lenient.set_double(Option::FeasRel, 10.0);
     const Lookup relaxed(lenient);
+    Policies policies{.accept = biyos::stopping::Policy(env.registry(), lookup, Stopping::Kkt),
+                      .final = biyos::stopping::Policy(env.registry(), relaxed, Stopping::Kkt)};
     biyos::solver::nlp::Referee referee(
         form,
         {.presolved = presolved, .reduction = reduction, .engine = engine},
         problem,
         biyos::test::measured(model, *evaluation, lookup),
         lookup,
-        {.accept = biyos::stopping::Policy(env.registry(), lookup, Stopping::Kkt),
-         .final = biyos::stopping::Policy(env.registry(), relaxed, Stopping::Kkt)},
+        policies,
         timing);
     Iterate iterate(form.counts(), Blocks(form).size());
     iterate.x = kWideColumn;
     EXPECT_FALSE(referee.accepts(iterate));
     EXPECT_NE(referee.verify(referee.recover(iterate)).claim, biyos::Claim::None);
+}
+
+TEST_F(AuditTest, Strong)
+{
+    Lift lifted;
+    Policies plain = policies_of(env.registry(), lookup, Stopping::Kkt, lifted);
+    EXPECT_FALSE(strong(plain.accept));
+    EXPECT_FALSE(strong(plain.final));
+    lifted.links.emplace_back();
+    Policies paired = policies_of(env.registry(), lookup, Stopping::Kkt, lifted);
+    EXPECT_FALSE(strong(paired.accept));
+    EXPECT_TRUE(strong(paired.final));
 }

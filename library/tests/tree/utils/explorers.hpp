@@ -6,6 +6,7 @@
 #include "tree/store.hpp"
 
 #include <array>
+#include <cstdint>
 #include <optional>
 #include <span>
 #include <vector>
@@ -36,16 +37,30 @@ class Fork
     std::array<tree::Branch, 2> branches_{};
 };
 
+struct Seen
+{
+    std::vector<Real> incumbents;
+    std::vector<std::uint64_t> accepted;
+    std::vector<tree::Bounds> bounds;
+};
+
 class Scripted final : public tree::Explorer
 {
   public:
     explicit Scripted(std::vector<Step> steps);
 
-    tree::Evaluation evaluate(const tree::Node &node, const tree::Box &box) override;
-    std::span<const tree::Branch> split(const tree::Node &node, const tree::Box &box) override;
+    tree::Evaluation evaluate(const tree::Node &node,
+                              const tree::Box &box,
+                              Real incumbent) override;
+    void accept(const tree::Node &node) override;
+    std::span<const tree::Branch> split(const tree::Node &node,
+                                        const tree::Box &box,
+                                        const tree::Bounds &bounds) override;
+    const Seen &seen() const noexcept;
 
   private:
     std::vector<Step> steps_;
+    Seen seen_;
     std::array<tree::Change, 2> changes_{};
     std::array<tree::Branch, 2> branches_{};
 };
@@ -55,8 +70,13 @@ class Halving final : public tree::Explorer
   public:
     Halving(Index depth, Real growth);
 
-    tree::Evaluation evaluate(const tree::Node &node, const tree::Box &box) override;
-    std::span<const tree::Branch> split(const tree::Node &node, const tree::Box &box) override;
+    tree::Evaluation evaluate(const tree::Node &node,
+                              const tree::Box &box,
+                              Real incumbent) override;
+    void accept(const tree::Node &node) override;
+    std::span<const tree::Branch> split(const tree::Node &node,
+                                        const tree::Box &box,
+                                        const tree::Bounds &bounds) override;
 
   private:
     Index depth_;

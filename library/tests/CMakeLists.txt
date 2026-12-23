@@ -93,12 +93,15 @@ biyos_add_test(test_allocation
     model/test_allocation.cpp
     presolve/utils/lines.cpp
     relax/test_allocation.cpp
+    solver/search/test_allocation.cpp
+    solver/search/utils/mixed.cpp
+    solver/search/utils/rig.cpp
     solver/test_allocation.cpp
     solver/utils/adapted.cpp
     solver/utils/models.cpp
     tree/test_allocation.cpp
     tree/utils/explorers.cpp)
-target_include_directories(test_allocation PRIVATE cones/utils core/utils ipm/utils linalg/utils linalg/utils/systems presolve/utils solver/utils tree/utils utils)
+target_include_directories(test_allocation PRIVATE cones/utils core/utils ipm/utils linalg/utils linalg/utils/systems presolve/utils solver/search/utils solver/utils tree/utils utils)
 target_link_libraries(test_allocation PRIVATE biyos_internal)
 
 add_library(local_name OBJECT EXCLUDE_FROM_ALL core/text/local_name.cpp)
@@ -405,6 +408,18 @@ biyos_add_test(test_solver
     solver/utils/models.cpp)
 target_include_directories(test_solver PRIVATE linalg/utils model/utils presolve/utils solver/utils utils)
 target_link_libraries(test_solver PRIVATE biyos_internal)
+
+biyos_add_test(test_search
+    solver/search/test_boxed.cpp
+    solver/search/test_explorer.cpp
+    solver/search/test_node.cpp
+    solver/search/test_oracle.cpp
+    solver/search/utils/mixed.cpp
+    solver/search/utils/oracle.cpp
+    solver/search/utils/rig.cpp
+    solver/utils/models.cpp)
+target_include_directories(test_search PRIVATE model/utils solver/search/utils solver/utils utils)
+target_link_libraries(test_search PRIVATE biyos_internal)
 
 biyos_add_test(test_presolve
     presolve/reduce/test_empty.cpp

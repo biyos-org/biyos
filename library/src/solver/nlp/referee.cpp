@@ -1,9 +1,12 @@
 #include "solver/nlp/referee.hpp"
 
+#include "core/bricks/registry.hpp"
 #include "core/env/status.hpp"
 #include "core/events/event.hpp"
 #include "core/events/stream.hpp"
+#include "core/numbers.hpp"
 #include "core/options/lookup.hpp"
+#include "core/options/options.hpp"
 #include "core/stopping/stopping.hpp"
 #include "core/timing/timer.hpp"
 #include "ipm/form/form.hpp"
@@ -12,10 +15,14 @@
 #include "presolve/engine.hpp"
 #include "presolve/notices.hpp"
 #include "presolve/reduction.hpp"
+#include "solver/mpcc/lift.hpp"
+#include "solver/nlp/point.hpp"
 #include "solver/nlp/presolved.hpp"
+#include "solver/nlp/verify.hpp"
 #include "solver/result.hpp"
 
 #include <optional>
+#include <span>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -40,6 +47,25 @@ void note_refusal(Stream stream, const stopping::Report &report) noexcept
     stream.emit(EventKind::Message, EventLevel::Debug, fill);
 }
 
+std::span<const stopping::Slot> final_slots(Stopping preset, const mpcc::Lift &lifted)
+{
+    return lifted.links.empty() ? stopping::slots_of(preset) : stopping::final_slots_of(preset);
+}
+
+bool feasible(const stopping::Report &report)
+{
+    return check_of(report, stopping::kFeasibility).verdict == stopping::Verdict::Passed;
+}
+
+}
+
+Policies policies_of(const Registry &registry,
+                     const Lookup &lookup,
+                     Stopping preset,
+                     const mpcc::Lift &lifted)
+{
+    return {.accept = stopping::Policy(registry, lookup, preset),
+            .final = stopping::Policy(registry, lookup, final_slots(preset, lifted))};
 }
 
 Referee::Referee(const ipm::Form &form,
@@ -47,12 +73,12 @@ Referee::Referee(const ipm::Form &form,
                  ipm::Problem &problem,
                  mpcc::Measure measure,
                  const Lookup &lookup,
-                 Policies policies,
+                 Policies &policies,
                  Timing timing)
-    : reduction_(postsolve.reduction), engine_(postsolve.engine),
+    : problem_(problem), reduction_(postsolve.reduction), engine_(postsolve.engine),
       expansion_(form, postsolve.presolved),
       audit_(problem, postsolve.reduction.matrix, lookup, timing.stream),
-      recheck_(problem, std::move(measure)), policies_(std::move(policies)), timing_(timing)
+      recheck_(problem, std::move(measure)), policies_(policies), timing_(timing)
 {
 }
 
@@ -91,6 +117,22 @@ const stopping::Report &Referee::verify(const Point &point, stopping::Policy &po
     const Timer timer(timing_.stream, timing_.tree, kSolver, "verify");
     audit_.check(point.x);
     return recheck_.verify(point, policy, timing_);
+}
+
+Real Referee::settle(Point &point, const stopping::Report &verified)
+{
+    const Timer timer(timing_.stream, timing_.tree, kSolver, "settle");
+    const bool passed = feasible(verified);
+    const Real objective = problem_.objective(point.x);
+    Point moved = point;
+    clamp_into(problem_.variable_bounds(), moved.x);
+    const std::optional<Trial> settled = trial(moved);
+    if (!settled || (passed && settled->feasibility != stopping::Verdict::Passed))
+    {
+        return objective;
+    }
+    point = std::move(moved);
+    return settled->objective;
 }
 
 std::optional<Trial> Referee::trial(const Point &point)

@@ -408,6 +408,9 @@ add_library(biyos_internal ${internal_kind}
     solver/nlp/referee.cpp
     solver/nlp/refuse.cpp
     solver/nlp/verify.cpp
+    solver/search/boxed.cpp
+    solver/search/explorer.cpp
+    solver/search/node.cpp
     solver/solve.cpp
     tree/bricks.cpp
     tree/domain.cpp

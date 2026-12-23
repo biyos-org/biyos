@@ -30,8 +30,13 @@ class Greedy final : public tree::Explorer
   public:
     Greedy(const Knapsack &knapsack, bool proved);
 
-    tree::Evaluation evaluate(const tree::Node &node, const tree::Box &box) override;
-    std::span<const tree::Branch> split(const tree::Node &node, const tree::Box &box) override;
+    tree::Evaluation evaluate(const tree::Node &node,
+                              const tree::Box &box,
+                              Real incumbent) override;
+    void accept(const tree::Node &node) override;
+    std::span<const tree::Branch> split(const tree::Node &node,
+                                        const tree::Box &box,
+                                        const tree::Bounds &bounds) override;
 
   private:
     bool denser(Index a, Index b) const;
