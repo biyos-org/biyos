@@ -1,0 +1,51 @@
+#pragma once
+
+#include "core/numbers.hpp"
+#include "model/model.hpp"
+#include "solver/nlp/lagrangian.hpp"
+#include "solver/nlp/problem.hpp"
+
+#include <optional>
+#include <span>
+#include <vector>
+
+namespace biyos::solver::nlp
+{
+
+struct Products
+{
+    Real magnitude = 0.0;
+    Real factors = 0.0;
+    Offset terms = 0;
+
+    void add(Real product, Real factor = 0.0) noexcept;
+    Real error() const noexcept;
+};
+
+class Magnitude
+{
+  public:
+    Magnitude(const Model &model, const Functions &functions);
+
+    bool covers(const Weights &weights) const noexcept;
+    Products of(const Weights &weights,
+                std::span<const Real> x,
+                std::span<Products> slopes) const noexcept;
+
+  private:
+    struct Sums
+    {
+        Products value;
+        std::span<Products> slopes;
+    };
+
+    bool covers(Index function, Real weight) const noexcept;
+    void add(Sums &sums, Index function, Real weight, std::span<const Real> x) const noexcept;
+
+    const Model &model_;
+    std::optional<Index> objective_;
+    std::span<const Index> rows_;
+    std::vector<bool> quadratic_;
+};
+
+}

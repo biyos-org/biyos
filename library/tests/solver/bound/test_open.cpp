@@ -1,0 +1,187 @@
+#include "bound.hpp"
+#include "core/numbers.hpp"
+#include "core/numeric/identical.hpp"
+#include "core/numeric/limits.hpp"
+#include "core/numeric/tolerances.hpp"
+#include "core/stopping/stopping.hpp"
+#include "model/model.hpp"
+#include "models.hpp"
+#include "solver/nlp/bound.hpp"
+#include "solver/result.hpp"
+
+#include <gtest/gtest.h>
+
+#include <algorithm>
+#include <array>
+#include <cmath>
+
+namespace
+{
+
+using biyos::identical;
+using biyos::Index;
+using biyos::kInfinity;
+using biyos::Model;
+using biyos::ObjectiveSense;
+using biyos::Offset;
+using biyos::Real;
+using biyos::Tolerances;
+using biyos::solver::Point;
+using biyos::solver::nlp::Estimate;
+using biyos::solver::nlp::Region;
+using biyos::test::chain;
+using biyos::test::continuous;
+using biyos::test::Harness;
+using biyos::test::kLinks;
+
+constexpr Real kSlope = -1e-9;
+constexpr Real kFar = 1e12;
+constexpr int kLeast = -12;
+constexpr int kMost = 6;
+constexpr std::array kOrigin{0.0};
+
+struct Lever
+{
+    Real cost;
+    Real slope;
+    Real price;
+};
+
+constexpr std::array kLevers{Lever{.cost = 100.0, .slope = 0.0, .price = 0.0},
+                             Lever{.cost = 0.0, .slope = 1e4, .price = -1.0},
+                             Lever{.cost = 0.0, .slope = 0.0, .price = -1e4}};
+
+Model levered(const Lever &lever)
+{
+    Model model;
+    model.add_variables(std::array{continuous(-1.0, 1.0), continuous(-kInfinity, kInfinity)});
+    model.add_functions(
+        std::array{0.0, 0.0},
+        std::array<Offset, 3>{0, 1, 2},
+        {{.variable = 0, .coefficient = lever.cost}, {.variable = 0, .coefficient = lever.slope}});
+    model.add_quadratic_terms(std::array<Index, 1>{0},
+                              std::array<Offset, 2>{0, 1},
+                              {{.row = 1, .column = 1, .coefficient = 1.0}});
+    model.add_constraints(
+        std::array{biyos::Constraint{.function = 1, .lower = -kInfinity, .upper = 1.0}});
+    biyos::test::add_objective(model, 0, ObjectiveSense::Minimize);
+    return model;
+}
+
+Model descent()
+{
+    Model model;
+    model.add_variables(std::array{continuous(0.0, kInfinity)});
+    model.add_functions(
+        std::array{0.0, 0.0},
+        std::array<Offset, 3>{0, 1, 2},
+        {{.variable = 0, .coefficient = kSlope}, {.variable = 0, .coefficient = 1.0}});
+    model.add_constraints(
+        std::array{biyos::Constraint{.function = 1, .lower = -kInfinity, .upper = kFar}});
+    biyos::test::add_objective(model, 0, ObjectiveSense::Minimize);
+    return model;
+}
+
+Model resting()
+{
+    const biyos::Variable open = continuous(-kInfinity, kInfinity);
+    Model model;
+    model.add_variables(std::array{continuous(1.0, 2.0), open, open});
+    model.add_functions(std::array{0.0},
+                        std::array<Offset, 2>{0, 1},
+                        {{.variable = 0, .coefficient = 1.0}});
+    model.add_quadratic_terms(std::array<Index, 1>{0},
+                              std::array<Offset, 2>{0, 1},
+                              {{.row = 1, .column = 1, .coefficient = 1.0}});
+    biyos::test::add_objective(model, 0, ObjectiveSense::Minimize);
+    return model;
+}
+
+bool passes(const Lever &lever, Real open, const Tolerances &tolerances)
+{
+    const std::array rows{lever.price};
+    const Real gradient = (std::max)(std::abs(lever.cost), open);
+    const biyos::stopping::Record record =
+        biyos::stopping::stationarity_record(open, gradient, rows);
+    return biyos::stopping::stationarity_of(record, tolerances).verdict ==
+           biyos::stopping::Verdict::Passed;
+}
+
+TEST(OpenTest, Shifted)
+{
+    Harness harness(biyos::test::exponential());
+    const Point point = harness.solve();
+    const std::array shifted{point.rows[0] + 1.0, point.rows[1]};
+    const Estimate estimate = harness.estimate(point.x, shifted);
+    EXPECT_TRUE(estimate.proved);
+    EXPECT_EQ(estimate.value, -kInfinity);
+    EXPECT_GT(estimate.dropped.columns, 0);
+    EXPECT_TRUE(harness.estimate(harness.proved(false), point.x, shifted).proved);
+    EXPECT_TRUE(std::isfinite(harness.estimate(point.x, point.rows).value));
+}
+
+TEST(OpenTest, Scale)
+{
+    for (const Lever &lever : kLevers)
+    {
+        SCOPED_TRACE(lever.cost + lever.slope + lever.price);
+        Harness harness(levered(lever));
+        const std::array rows{lever.price};
+        int passed = 0;
+        for (int power = kLeast; power <= kMost; ++power)
+        {
+            const Real open = std::pow(10.0, power);
+            const std::array x{0.0, open / 2.0};
+            const bool expected = passes(lever, open, harness.tolerances);
+            const Estimate estimate = harness.estimate(x, rows);
+            EXPECT_EQ(std::isfinite(estimate.value), expected);
+            EXPECT_EQ(estimate.proved, !expected);
+            EXPECT_EQ(estimate.dropped.columns, 1);
+            passed += expected ? 1 : 0;
+        }
+        EXPECT_GT(passed, 0);
+        EXPECT_LT(passed, kMost - kLeast + 1);
+    }
+}
+
+TEST(OpenTest, Dropped)
+{
+    Harness harness(descent(), Region::Exact);
+    const Estimate estimate = harness.estimate(kOrigin, std::array{0.0});
+    EXPECT_FALSE(estimate.proved);
+    EXPECT_EQ(estimate.dropped.columns, 1);
+    EXPECT_TRUE(identical(estimate.dropped.residual, -kSlope));
+}
+
+TEST(OpenTest, Closed)
+{
+    Harness harness(descent(), Region::Exact);
+    const Real price = 2.0 * kSlope;
+    const Estimate estimate = harness.estimate(kOrigin, std::array{price});
+    EXPECT_TRUE(estimate.proved);
+    EXPECT_EQ(estimate.dropped.columns, 0);
+    EXPECT_LT(estimate.value, price * kFar);
+}
+
+TEST(OpenTest, Resting)
+{
+    Harness harness(resting(), Region::Exact);
+    const Estimate estimate = harness.estimate(std::array{1.0, 0.0, 0.0}, {});
+    EXPECT_TRUE(estimate.proved);
+    EXPECT_EQ(estimate.dropped.columns, 0);
+    EXPECT_LE(estimate.value, 1.0);
+    EXPECT_GE(estimate.value, 1.0 - harness.gap(1.0));
+}
+
+TEST(OpenTest, Uncertain)
+{
+    Harness harness(chain(1.0, continuous(-kInfinity, kInfinity)), Region::Exact);
+    const std::array x{0.0, 0.0, 0.0};
+    const Estimate estimate = harness.estimate(x, kLinks);
+    EXPECT_FALSE(estimate.proved);
+    EXPECT_EQ(estimate.dropped.columns, 3);
+    EXPECT_EQ(estimate.dropped.residual, 0.0);
+    EXPECT_TRUE(std::isfinite(estimate.value));
+}
+
+}
