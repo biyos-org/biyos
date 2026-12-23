@@ -7,6 +7,12 @@ const PRINTED = Dict(
         "objective 0.5",
         "budget dual -1.0",
     ],
+    "nonlinear" => [
+        "termination LOCALLY_SOLVED",
+        "x 0.7864",
+        "y 0.6177",
+        "objective 0.0457",
+    ],
 )
 
 const FOLDER = only(ARGS)

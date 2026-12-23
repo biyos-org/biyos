@@ -53,7 +53,7 @@ MOI.supports(::Optimizer, ::MOI.VariableName, ::Type{MOI.VariableIndex}) = true
 function MOI.supports(
     ::Optimizer,
     ::MOI.ConstraintName,
-    ::Type{<:Row{<:Scalar,<:Bound}},
+    ::Type{<:Row{<:Form,<:Bound}},
 )
     return true
 end
@@ -72,14 +72,14 @@ function MOI.set(
     return nothing
 end
 
-function MOI.get(opt::Optimizer, ::MOI.ConstraintName, c::Row{<:Scalar})
+function MOI.get(opt::Optimizer, ::MOI.ConstraintName, c::Row{<:Form})
     return name_of(opt, ROWS, c)
 end
 
 function MOI.set(
     opt::Optimizer,
     ::MOI.ConstraintName,
-    c::Row{<:Scalar},
+    c::Row{<:Form},
     name::String,
 )
     set_name(opt, ROWS, c, name)
@@ -108,7 +108,7 @@ function MOI.get(
     opt::Optimizer,
     ::Type{Row{F,S}},
     name::String,
-) where {F<:Scalar,S<:Bound}
+) where {F<:Form,S<:Bound}
     found = find(opt, ROWS, name)
     if found === nothing
         return nothing
@@ -192,7 +192,7 @@ end
 function MOI.get(
     opt::Optimizer,
     ::MOI.ListOfConstraintAttributesSet{F,S},
-) where {F<:Scalar,S<:Bound}
+) where {F<:Form,S<:Bound}
     held = MOI.AbstractConstraintAttribute[]
     rows = MOI.get(opt, MOI.ListOfConstraintIndices{F,S}())
     cons = row.(Ref(opt), rows)

@@ -8,6 +8,8 @@ const Bound = Union{
 const Affine = MOI.ScalarAffineFunction{Float64}
 const Quadratic = MOI.ScalarQuadraticFunction{Float64}
 const Scalar = Union{Affine,Quadratic}
+const Nonlinear = MOI.ScalarNonlinearFunction
+const Form = Union{Scalar,Nonlinear}
 
 """
     Numbering()
@@ -70,12 +72,13 @@ mutable struct Optimizer <: MOI.AbstractOptimizer
     mdl::Ptr{LibBiyos.BIYOS_model}
     res::Ptr{LibBiyos.BIYOS_result}
     sense::Union{Nothing,MOI.OptimizationSense}
-    objective::Union{Nothing,Type{<:Scalar}}
+    objective::Union{Nothing,Type{<:Form}}
     lower::Vector{Union{Nothing,Type{<:Bound}}}
     upper::Vector{Union{Nothing,Type{<:Bound}}}
     rows::Vector{Tuple{Type,Type}}
     variables::Numbering
     constraints::Numbering
+    block::Union{Nothing,Block}
 
     function Optimizer()
         env = Ref{Ptr{LibBiyos.BIYOS_env}}(C_NULL)
@@ -137,6 +140,7 @@ function MOI.empty!(opt::Optimizer)
     opt.rows = []
     opt.variables = Numbering()
     opt.constraints = Numbering()
+    opt.block = nothing
     return nothing
 end
 
@@ -145,6 +149,7 @@ function MOI.is_empty(opt::Optimizer)
            isempty(opt.constraints.indices) &&
            opt.sense === nothing &&
            opt.objective === nothing &&
+           opt.block === nothing &&
            isempty(MOI.get(opt, MOI.Name()))
 end
 
@@ -155,6 +160,9 @@ function MOI.get(opt::Optimizer, ::MOI.ListOfModelAttributesSet)
     end
     if opt.objective !== nothing
         push!(held, MOI.ObjectiveFunction{opt.objective}())
+    end
+    if opt.block !== nothing
+        push!(held, MOI.NLPBlock())
     end
     if !isempty(MOI.get(opt, MOI.Name()))
         push!(held, MOI.Name())
@@ -175,7 +183,10 @@ Call the biyos entry point `f` on `arguments` under [`guard`](@ref), and throw
 the message of the environment's last error unless it returns `BIYOS_OK`.
 """
 function checked(opt::Optimizer, f, arguments...)
-    status = guard(() -> f(arguments...), opt.relay)
+    return check_status(opt, guard(() -> f(arguments...), opt.relay))
+end
+
+function check_status(opt::Optimizer, status)
     if status != LibBiyos.BIYOS_OK
         throw(ErrorException("biyos: " * last_error(opt.relay.env)))
     end
