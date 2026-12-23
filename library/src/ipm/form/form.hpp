@@ -16,8 +16,6 @@
 namespace biyos::ipm
 {
 
-inline constexpr Real kRelaxation = 1e-2;
-
 struct Counts
 {
     Index variables = 0;

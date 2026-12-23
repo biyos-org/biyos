@@ -3,17 +3,16 @@
 #include "core/env/error.hpp"
 #include "core/numbers.hpp"
 #include "core/numeric/finite.hpp"
-#include "core/numeric/limits.hpp"
 #include "core/numeric/tolerances.hpp"
 #include "core/options/lookup.hpp"
 #include "core/text/text.hpp"
 #include "core/timing/timer.hpp"
 #include "ipm/form/layout.hpp"
 #include "ipm/form/problem.hpp"
+#include "ipm/form/relaxation.hpp"
 #include "linalg/sparse/columns.hpp"
 #include "linalg/sparse/pattern.hpp"
 
-#include <algorithm>
 #include <cstddef>
 #include <optional>
 #include <span>
@@ -94,22 +93,15 @@ Multipliers multipliers_of(const Problem &problem)
             .variables = resolved(starts.variables, shape.variables)};
 }
 
-Real relaxed(Real bound, Real shift) noexcept
-{
-    return bounded(bound) ? std::clamp(bound + shift, -kLargest, kLargest) : bound;
-}
-
 Box relaxed_box(const Records &records, const Subset &subset, const Tolerances &tolerances)
 {
     Box box;
     for (const Index i : subset.members)
     {
         const std::size_t at = to_size(i);
-        const Real lower = records.box.lower[at];
-        const Real upper = records.box.upper[at];
         const Band own = records.own[at];
-        box.lower.push_back(relaxed(lower, -kRelaxation * tolerances.allowance(lower, own)));
-        box.upper.push_back(relaxed(upper, kRelaxation * tolerances.allowance(upper, own)));
+        box.lower.push_back(relaxed_lower(records.box.lower[at], own, tolerances));
+        box.upper.push_back(relaxed_upper(records.box.upper[at], own, tolerances));
     }
     return box;
 }

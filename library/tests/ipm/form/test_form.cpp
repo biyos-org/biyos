@@ -1,6 +1,7 @@
 #include "core/env/env.hpp"
 #include "core/env/error.hpp"
 #include "core/numbers.hpp"
+#include "core/numeric/identical.hpp"
 #include "core/numeric/limits.hpp"
 #include "core/numeric/tolerances.hpp"
 #include "core/options/lookup.hpp"
@@ -9,6 +10,7 @@
 #include "ipm/form/form.hpp"
 #include "ipm/form/layout.hpp"
 #include "ipm/form/problem.hpp"
+#include "ipm/form/relaxation.hpp"
 #include "linalg/sparse/columns.hpp"
 #include "linalg/sparse/pattern.hpp"
 #include "quadratic.hpp"
@@ -29,6 +31,7 @@ using biyos::Band;
 using biyos::Env;
 using biyos::Error;
 using biyos::ErrorKind;
+using biyos::identical;
 using biyos::Index;
 using biyos::kInfinity;
 using biyos::kLargest;
@@ -45,6 +48,8 @@ using biyos::ipm::Form;
 using biyos::ipm::kNone;
 using biyos::ipm::Problem;
 using biyos::ipm::reduce;
+using biyos::ipm::relaxed_lower;
+using biyos::ipm::relaxed_upper;
 using biyos::ipm::Values;
 using biyos::linalg::Columns;
 using biyos::linalg::Pattern;
@@ -268,6 +273,31 @@ TEST_F(FormTest, Relaxed)
         EXPECT_GT(relaxed.upper[j], bounds[j].upper);
         EXPECT_TRUE(tolerances.satisfies_lower(relaxed.lower[j], bounds[j].lower, bounds[j].own));
         EXPECT_TRUE(tolerances.satisfies_upper(relaxed.upper[j], bounds[j].upper, bounds[j].own));
+    }
+}
+
+TEST_F(FormTest, Relaxation)
+{
+    const Band own{.absolute = 1e-3, .relative = 0.0};
+    const Band relative{.absolute = 0.0, .relative = 1e-3};
+    const std::vector<Bound> bounds{{.lower = -0.0, .upper = 1.0 / 3.0},
+                                    {.lower = -1e6 / 7.0, .upper = 3e6},
+                                    {.lower = 5.0, .upper = 9.0, .own = own},
+                                    {.lower = -0.1, .upper = 0.7, .own = relative},
+                                    {.lower = -kInfinity, .upper = kInfinity},
+                                    {.lower = -kLargest, .upper = kLargest}};
+    Quadratic problem = bounded(bounds);
+    const Form built = form(problem);
+    const auto &relaxed = built.relaxed().x;
+    const Tolerances tolerances{Lookup(options)};
+    ASSERT_EQ(relaxed.lower.size(), bounds.size());
+    for (std::size_t j = 0; j < bounds.size(); ++j)
+    {
+        const Bound &bound = bounds[j];
+        const Real lower = relaxed_lower(bound.lower, bound.own, tolerances);
+        const Real upper = relaxed_upper(bound.upper, bound.own, tolerances);
+        EXPECT_TRUE(identical(lower, relaxed.lower[j])) << "at " << j;
+        EXPECT_TRUE(identical(upper, relaxed.upper[j])) << "at " << j;
     }
 }
 

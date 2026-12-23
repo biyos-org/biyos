@@ -230,6 +230,7 @@ add_library(biyos_internal ${internal_kind}
     ipm/form/form.cpp
     ipm/form/iterate.cpp
     ipm/form/layout.cpp
+    ipm/form/relaxation.cpp
     ipm/form/residuals.cpp
     ipm/globalize/filter.cpp
     ipm/globalize/globalize.cpp
