@@ -153,6 +153,15 @@ void expect_verdicts(const Report &report, Verdict feasibility, Verdict compleme
     EXPECT_EQ(check_of(report, kComplementarity).verdict, complementarity);
 }
 
+void expect_released(const Report &report)
+{
+    EXPECT_EQ(check_of(report, kFeasibility).verdict, Verdict::Passed);
+    EXPECT_EQ(check_of(report, kComplementarity).value, 0.0);
+    EXPECT_EQ(check_of(report, kStationarity).verdict, Verdict::Failed);
+    EXPECT_GE(check_of(report, kStationarity).value, 1.0);
+    EXPECT_EQ(report.claim, Claim::None);
+}
+
 int undefined(const Request &, std::span<Real> out, void *)
 {
     std::ranges::fill(out, std::numeric_limits<Real>::quiet_NaN());
@@ -406,9 +415,7 @@ TEST_F(VerifyTest, Sign)
     for (const Real bound : kBounds)
     {
         const Model moved = paired({.slope = -1.0, .lower = bound, .centre = bound + 2.0});
-        const Report report = rechecked(moved, at(bound, kPast, {-4.0, -1.0}));
-        expect_verdicts(report, Verdict::Passed, Verdict::Failed);
-        EXPECT_GE(check_of(report, kComplementarity).value, 1.0);
+        expect_released(rechecked(moved, at(bound, kPast, {-4.0, -1.0})));
     }
 }
 
@@ -417,10 +424,7 @@ TEST_F(VerifyTest, Unbounded)
     for (const Nearby &nearby : kNearby)
     {
         const Model moved = paired({.slope = -1.0, .lower = nearby.lower, .centre = nearby.x});
-        const Report report = rechecked(moved, at(nearby.x, nearby.y, {0.0, -1.0}));
-        expect_verdicts(report, Verdict::Passed, Verdict::Failed);
-        EXPECT_EQ(check_of(report, kComplementarity).value, 1.0);
-        EXPECT_EQ(report.claim, Claim::None);
+        expect_released(rechecked(moved, at(nearby.x, nearby.y, {0.0, -1.0})));
     }
 }
 

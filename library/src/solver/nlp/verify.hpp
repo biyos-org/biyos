@@ -10,6 +10,7 @@
 #include "solver/result.hpp"
 
 #include <optional>
+#include <span>
 #include <vector>
 
 namespace biyos::solver::nlp
@@ -19,6 +20,13 @@ struct Trial
 {
     Real objective;
     stopping::Verdict feasibility;
+};
+
+struct Evaluated
+{
+    std::span<const Real> lagrangian;
+    Real gradient;
+    Real objective;
 };
 
 class Recheck
@@ -32,7 +40,11 @@ class Recheck
 
   private:
     void take(const Point &point);
-    Real stationarity(const Point &point);
+    Real stationarity(const Point &point, std::span<const Real> lagrangian);
+    const stopping::Report &judge(const Point &point,
+                                  const Evaluated &evaluated,
+                                  stopping::Policy &policy,
+                                  Timing timing);
 
     ipm::Problem &problem_;
     Lagrangian lagrangian_;
