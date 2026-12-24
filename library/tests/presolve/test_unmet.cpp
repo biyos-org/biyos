@@ -126,6 +126,25 @@ TEST(UnmetTest, NarrowedBand)
     EXPECT_TRUE(judged(matrix).has_value());
 }
 
+TEST(UnmetTest, MergedRow)
+{
+    Matrix matrix(paired(3.5, 1.0));
+    const Bounds bounds{.lower = 40.0, .upper = kInfinity, .band = matrix.row(kKept).bounds.band};
+    const Range edges{.lower = 40.0, .upper = kInfinity};
+    matrix.tighten_row(kKept, bounds, Origins{.lower = kDerived, .upper = kGiven}, edges);
+    const std::optional<Conflict> conflict = judged(matrix);
+    ASSERT_TRUE(conflict.has_value());
+    EXPECT_EQ(conflict->index, kKept);
+}
+
+TEST(UnmetTest, NarrowedRow)
+{
+    Matrix matrix(paired(21.5 + 30.0 * kFeastol, 1.0));
+    EXPECT_FALSE(judged(matrix).has_value());
+    matrix.narrow_row(kKept, Band{.absolute = 0.0, .relative = 0.0}, matrix.row(kKept).edges);
+    EXPECT_TRUE(judged(matrix).has_value());
+}
+
 TEST(UnmetTest, Removed)
 {
     Matrix matrix(paired(3.6, 1.0));

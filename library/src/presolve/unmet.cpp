@@ -17,17 +17,21 @@ namespace biyos::presolve
 namespace
 {
 
-bool derived(const Column &column) noexcept
+bool derived(const Limits &limits) noexcept
 {
-    const Origins &origins = column.origins;
-    const Band &band = column.bounds.band;
-    const bool narrowed = !identical(band.absolute, column.own.absolute) ||
-                          !identical(band.relative, column.own.relative);
+    const Origins &origins = limits.origins;
+    const Band &band = limits.bounds.band;
+    const bool narrowed = !identical(band.absolute, limits.own.absolute) ||
+                          !identical(band.relative, limits.own.relative);
     return narrowed || origins.lower.row != kNone || origins.upper.row != kNone;
 }
 
 bool altered(const Matrix &matrix, Index row) noexcept
 {
+    if (derived(matrix.row(row)))
+    {
+        return true;
+    }
     for (const Entry &entry : matrix.row_entries(row))
     {
         if (derived(matrix.column(entry.index)))

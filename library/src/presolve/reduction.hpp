@@ -16,12 +16,14 @@ struct Step
     std::size_t slot = 0;
     Index row = kNone;
     Index column = kNone;
+    Index into = kNone;
 };
 
 struct Conflict
 {
     Family family;
     Index index;
+    Index other = kNone;
 };
 
 struct Reduction

@@ -448,6 +448,7 @@ target_link_libraries(test_simplex PRIVATE biyos_internal)
 biyos_add_test(test_presolve
     presolve/bounds/test_derive.cpp
     presolve/bounds/test_edges.cpp
+    presolve/reduce/test_duplicate.cpp
     presolve/reduce/test_empty.cpp
     presolve/reduce/test_fixed.cpp
     presolve/reduce/test_reduce.cpp

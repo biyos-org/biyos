@@ -397,6 +397,8 @@ add_library(biyos_internal ${internal_kind}
     presolve/engine.cpp
     presolve/matrix.cpp
     presolve/notices.cpp
+    presolve/parallel.cpp
+    presolve/reduce/duplicate.cpp
     presolve/reduce/empty.cpp
     presolve/reduce/fixed.cpp
     presolve/reduce/reduce.cpp
