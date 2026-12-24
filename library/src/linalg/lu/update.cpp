@@ -88,12 +88,17 @@ Real reduced_diagonal(std::span<const Real> spike, Index step, const Spare &spar
     return diagonal;
 }
 
+bool kept(std::span<const Real> spike, std::size_t k, Index step) noexcept
+{
+    return k != to_size(step) && !is_zero(spike[k]);
+}
+
 Fill fill_of(std::span<const Real> spike, Index step) noexcept
 {
     Fill fill;
     for (std::size_t k = 0; k < spike.size(); ++k)
     {
-        fill.entries += to_index(k) != step && !is_zero(spike[k]) ? 1 : 0;
+        fill.entries += kept(spike, k, step) ? 1 : 0;
         fill.finite = fill.finite && std::isfinite(spike[k]);
     }
     return fill;
@@ -104,8 +109,7 @@ void insert_spike(Updates &updates, Index step, Index position, std::span<const 
     Upper &upper = updates.upper;
     for (std::size_t k = 0; k < spike.size(); ++k)
     {
-        const bool kept = to_index(k) != step && !is_zero(spike[k]);
-        if (kept && !insert(upper, to_index(k), position, spike[k]))
+        if (kept(spike, k, step) && !insert(upper, to_index(k), position, spike[k]))
         {
             throw Error(ErrorKind::Internal, "LU update", "ran out of room for U");
         }
