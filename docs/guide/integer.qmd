@@ -54,6 +54,8 @@ The search stops as soon as the incumbent is within `optgap_abs` or `optgap_rel`
 
 `maxnodes` limits the number of nodes and `maxtime` the time. A search stopped by a limit keeps its incumbent, so read the point when `BIYOS_getresprim` is not `BIYOS_RES_NONE`. The distance between its objective and the bound says how much better the optimum can be.
 
+Give a limit to a model where an integer variable has an infinite bound: without one, its search may never end.
+
 A hook on `BIYOS_EVTKND_SOL` hears of each new incumbent, and one on `BIYOS_EVTKND_NODE` of each node ([Events and timing](#sec-events)).
 
 ## Integer variables in Python {#sec-integer-python}
