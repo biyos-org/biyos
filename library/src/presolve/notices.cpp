@@ -19,8 +19,9 @@ namespace biyos::presolve
 namespace
 {
 
-constexpr std::string_view kConflict =
-    " cannot be met after presolve, so the solve runs without presolve";
+constexpr std::string_view kAlone = " cannot be met";
+constexpr std::string_view kBoth = " cannot both be met";
+constexpr std::string_view kWithout = " after presolve, so the solve runs without presolve";
 
 struct Count
 {
@@ -73,23 +74,38 @@ void describe(Event &event, std::span<const Tally> tallies)
     }
 }
 
-std::string record_of(const Model &model, const Conflict &conflict)
+std::string record_of(const Model &model, Family family, Index index)
 {
-    const std::string_view noun = noun_of(conflict.family);
-    const std::string *name = model.name_of(conflict.family, conflict.index);
+    const std::string_view noun = noun_of(family);
+    const std::string *name = model.name_of(family, index);
     if (name == nullptr)
     {
-        return item(noun, conflict.index);
+        return item(noun, index);
     }
     return std::string(noun) + " '" + *name + "'";
+}
+
+std::string claim_of(const Model &model, const Conflict &conflict)
+{
+    const std::string record = record_of(model, conflict.family, conflict.index);
+    if (conflict.other == kNone)
+    {
+        return record + std::string(kAlone);
+    }
+    const std::string other = record_of(model, conflict.family, conflict.other);
+    return record + " and " + other + std::string(kBoth);
 }
 
 void describe(Event &event, const Model &model, const Conflict &conflict)
 {
     event.module = kModule.text();
-    event.text = record_of(model, conflict) + std::string(kConflict);
+    event.text = claim_of(model, conflict) + std::string(kWithout);
     event.fields.push_back(Field{.name = "family", .value = std::string(noun_of(conflict.family))});
     event.fields.push_back(Field{.name = "index", .value = text_of(conflict.index)});
+    if (conflict.other != kNone)
+    {
+        event.fields.push_back(Field{.name = "other", .value = text_of(conflict.other)});
+    }
 }
 
 }

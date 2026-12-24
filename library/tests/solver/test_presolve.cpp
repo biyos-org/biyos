@@ -64,6 +64,9 @@ constexpr std::string_view kConflict =
     "presolve: constraint 2 cannot be met after presolve, so the solve runs without presolve";
 constexpr std::string_view kNamedConflict =
     "presolve: constraint 'cap' cannot be met after presolve, so the solve runs without presolve";
+constexpr std::string_view kMergeConflict =
+    "presolve: constraint 0 and constraint 'cap' cannot both be met after presolve, so the solve "
+    "runs without presolve";
 constexpr std::string_view kSummary =
     "presolve: fixed: removed 0, tightened 0, pinned 0, booked 1, batches 1; "
     "empty: removed 1, tightened 0, pinned 0, booked 0, batches 1; "
@@ -634,6 +637,18 @@ TEST_F(PresolveTest, NamedConflict)
     model.set_names(Family::Constraint, rows, names);
     solve(model);
     EXPECT_TRUE(messages.contains(std::string(kNamedConflict)));
+}
+
+TEST_F(PresolveTest, MergeConflict)
+{
+    const Linear linear = merged(1.0, pair_line(-kInfinity, 0.0), scaled_pair(2.0, 4.0, kInfinity));
+    Model model = linear_model(linear);
+    const std::array<Index, 1> rows{1};
+    const std::array<std::string_view, 1> names{"cap"};
+    model.set_names(Family::Constraint, rows, names);
+    solve(model);
+    EXPECT_TRUE(messages.contains(std::string(kMergeConflict)));
+    EXPECT_EQ(warned, (std::vector<std::string>{"family=constraint", "index=0", "other=1"}));
 }
 
 TEST_F(PresolveTest, Checked)
