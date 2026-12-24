@@ -23,7 +23,7 @@ namespace biyos::relax
 {
 
 Relaxation::Relaxation(const Model &user, Layout layout)
-    : layout_(std::move(layout)), model_(model_of(user, layout_)), updater_(layout_, model_)
+    : layout_(std::move(layout)), model_(model_of(user, layout_)), updater_(layout_)
 {
     std::vector<Real> lower;
     std::vector<Real> upper;

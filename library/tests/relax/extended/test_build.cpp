@@ -19,6 +19,7 @@
 #include <array>
 #include <cstddef>
 #include <limits>
+#include <span>
 #include <utility>
 #include <vector>
 
@@ -31,6 +32,7 @@ using biyos::differ;
 using biyos::Family;
 using biyos::Index;
 using biyos::kInfinity;
+using biyos::LinearTerm;
 using biyos::Model;
 using biyos::Objective;
 using biyos::ObjectiveSense;
@@ -42,11 +44,15 @@ using biyos::Tolerance;
 using biyos::Variable;
 using biyos::VariableKind;
 using biyos::widest;
+using biyos::relax::Block;
+using biyos::relax::block_of;
 using biyos::relax::kNoRow;
 using biyos::relax::Layout;
 using biyos::relax::layout_of;
 using biyos::relax::Line;
 using biyos::relax::model_of;
+using biyos::relax::Product;
+using biyos::relax::Slots;
 using biyos::test::add_expression;
 using biyos::test::add_function;
 using biyos::test::add_objective;
@@ -171,6 +177,14 @@ void expect_columns(const Model &user, const Relaxed &relaxed)
     }
 }
 
+void expect_slots(std::span<const LinearTerm> terms, const Product &product, const Slots &slots)
+{
+    ASSERT_EQ(terms.size(), to_size(slots.result) + 1);
+    EXPECT_EQ(terms[to_size(slots.factors[0])].variable, product.row);
+    EXPECT_EQ(terms[to_size(slots.factors[1])].variable, product.column);
+    EXPECT_EQ(terms[to_size(slots.result)].variable, product.result);
+}
+
 }
 
 TEST_F(BuildTest, SameFunctions)
@@ -215,16 +229,18 @@ TEST_F(BuildTest, SquareRows)
 {
     Model user = plane();
     add_row(user, add_function(user, {}, kSquare), 0.5, 0.5);
-    const Model model = relaxed(user).model;
+    const auto [layout, model] = relaxed(user);
     ASSERT_EQ(model.n_constraints(), 3);
-    const QuadraticTerm kept = model.quadratic_terms(1, 2).front();
+    const Block block = block_of(layout.products.front());
+    const QuadraticTerm kept = model.quadratic_terms(block.curve, block.curve + 1).front();
     EXPECT_EQ(kept.row, 0);
     EXPECT_EQ(kept.column, 0);
     EXPECT_EQ(kept.coefficient, 1.0);
-    EXPECT_EQ(terms_of(model.linear_terms(1, 2)), (Terms{{2, -1.0}}));
-    EXPECT_EQ(model.constraint(1).lower, -kInfinity);
-    EXPECT_EQ(model.constraint(1).upper, 0.0);
-    EXPECT_EQ(terms_of(model.linear_terms(2, 3)), (Terms{{0, 0.0}, {2, 1.0}}));
+    EXPECT_EQ(terms_of(model.linear_terms(block.curve, block.curve + 1)), (Terms{{2, -1.0}}));
+    EXPECT_EQ(model.constraint(block.curve).lower, -kInfinity);
+    EXPECT_EQ(model.constraint(block.curve).upper, 0.0);
+    EXPECT_EQ(terms_of(model.linear_terms(block.secant, block.secant + 1)),
+              (Terms{{0, 0.0}, {2, 1.0}}));
 }
 
 TEST_F(BuildTest, ProductRows)
@@ -240,6 +256,26 @@ TEST_F(BuildTest, ProductRows)
         EXPECT_FALSE(bounded(model.constraint(row).upper));
         EXPECT_EQ(terms_of(model.linear_terms(row, row + 1)),
                   (Terms{{0, 0.0}, {1, 0.0}, {2, 1.0}}));
+    }
+}
+
+TEST_F(BuildTest, TermSlots)
+{
+    Model user = plane();
+    add_row(user, add_function(user, {}, kSquare), 0.5, 0.5);
+    add_row(user, add_function(user, {}, kCross), 0.5, 0.5);
+    const Relaxed result = relaxed(user);
+    ASSERT_EQ(result.layout.products.size(), 2);
+    for (const Product &product : result.layout.products)
+    {
+        const Block block = block_of(product);
+        for (Index row = product.first; row < block.end; ++row)
+        {
+            if (row != block.curve)
+            {
+                expect_slots(result.model.linear_terms(row, row + 1), product, block.slots);
+            }
+        }
     }
 }
 

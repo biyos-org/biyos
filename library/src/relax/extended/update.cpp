@@ -43,10 +43,14 @@ Interval enclosure(const Form &form, std::span<const Interval> boxes) noexcept
     return sum;
 }
 
-Index moving_row(const Product &product) noexcept
+std::size_t total_rows(std::span<const Product> products) noexcept
 {
-    const bool fixed = is_square(product) && product.sides.lower;
-    return product.first + Index{fixed};
+    std::size_t total = 0;
+    for (const Product &product : products)
+    {
+        total += to_size(rows_of(product));
+    }
+    return total;
 }
 
 void check_size(std::span<const Real> bounds, Index users)
@@ -59,31 +63,16 @@ void check_size(std::span<const Real> bounds, Index users)
 
 }
 
-Updater::Updater(const Layout &layout, const Model &model)
+Updater::Updater(const Layout &layout)
     : boxes_(to_size(layout.columns.size()), Interval::entire()), columns_(boxes_.size()),
       variables_(boxes_.size(), widest(VariableKind::Continuous))
 {
     std::iota(columns_.begin(), columns_.end(), Index{0});
-    for (const Product &product : layout.products)
-    {
-        track(product, model);
-    }
-    records_.reserve(rows_.size());
-    coefficients_.reserve(terms_.size());
-}
-
-void Updater::track(const Product &product, const Model &model)
-{
-    const Offset factors = is_square(product) ? 1 : 2;
-    for (Index row = moving_row(product); row < product.first + rows_of(product); ++row)
-    {
-        rows_.push_back(row);
-        const Offset first = to_offset(model.linear_terms(0, row).size());
-        for (Offset k = 0; k < factors; ++k)
-        {
-            terms_.push_back(first + k);
-        }
-    }
+    const std::size_t rows = total_rows(layout.products);
+    rows_.reserve(rows);
+    records_.reserve(rows);
+    terms_.reserve(2 * rows);
+    coefficients_.reserve(2 * rows);
 }
 
 void Updater::apply(const Layout &layout,
@@ -95,7 +84,7 @@ void Updater::apply(const Layout &layout,
     check_size(upper, layout.columns.users());
     read(lower, upper);
     bound(layout.columns);
-    bend(layout.products);
+    bend(layout.products, model);
     write(model);
 }
 
@@ -126,38 +115,47 @@ void Updater::bound(const Columns &columns)
     }
 }
 
-template <std::size_t Factors> void Updater::add(const Row<Factors> &row)
+template <std::size_t Factors>
+void Updater::add(Index row, const Row<Factors> &envelope, const Slots &slots, const Model &model)
 {
-    const Index function = rows_[records_.size()];
-    records_.push_back({.function = function, .lower = row.lower, .upper = row.upper});
-    coefficients_.insert(coefficients_.end(), row.coefficients.begin(), row.coefficients.end());
+    rows_.push_back(row);
+    records_.push_back({.function = row, .lower = envelope.lower, .upper = envelope.upper});
+    const Offset first = to_offset(model.linear_terms(0, row).size());
+    for (std::size_t k = 0; k < Factors; ++k)
+    {
+        terms_.push_back(first + slots.factors[k]);
+        coefficients_.push_back(envelope.coefficients[k]);
+    }
 }
 
-void Updater::bend(std::span<const Product> products)
+void Updater::bend(std::span<const Product> products, const Model &model)
 {
+    rows_.clear();
     records_.clear();
+    terms_.clear();
     coefficients_.clear();
     for (const Product &product : products)
     {
+        const Block block = block_of(product);
         const Interval x = boxes_[to_size(product.row)];
         if (is_square(product))
         {
             if (product.sides.upper)
             {
-                add(square_secant(x));
+                add(block.secant, square_secant(x), block.slots, model);
             }
             continue;
         }
         const ProductEnvelope envelope = product_envelope(x, boxes_[to_size(product.column)]);
         if (product.sides.lower)
         {
-            add(envelope.below[0]);
-            add(envelope.below[1]);
+            add(block.below[0], envelope.below[0], block.slots, model);
+            add(block.below[1], envelope.below[1], block.slots, model);
         }
         if (product.sides.upper)
         {
-            add(envelope.above[0]);
-            add(envelope.above[1]);
+            add(block.above[0], envelope.above[0], block.slots, model);
+            add(block.above[1], envelope.above[1], block.slots, model);
         }
     }
 }

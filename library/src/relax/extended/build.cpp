@@ -43,7 +43,8 @@ struct Draft
 
     Index add_function(const Form &form, std::span<const QuadraticTerm> kept);
     void add_row(const Form &form, std::span<const QuadraticTerm> kept, Real lower, Real upper);
-    void add_vacant(std::span<const Index> factors, Index result);
+    void add_curve(const Product &square);
+    void add_vacant(const Product &product, const Slots &slots);
 };
 
 Index Draft::add_function(const Form &form, std::span<const QuadraticTerm> kept)
@@ -60,15 +61,21 @@ void Draft::add_row(const Form &form, std::span<const QuadraticTerm> kept, Real 
     constraints.push_back({.function = function, .lower = lower, .upper = upper});
 }
 
-void Draft::add_vacant(std::span<const Index> factors, Index result)
+void Draft::add_curve(const Product &square)
 {
-    Form form;
-    for (const Index factor : factors)
-    {
-        form.terms.push_back({.variable = factor, .coefficient = 0.0});
-    }
-    form.terms.push_back({.variable = result, .coefficient = 1.0});
-    add_row(form, {}, -kInfinity, kInfinity);
+    const std::array kept{
+        QuadraticTerm{.row = square.row, .column = square.row, .coefficient = 1.0}};
+    const LinearTerm result{.variable = square.result, .coefficient = -1.0};
+    add_row({.constant = 0.0, .terms = {result}}, kept, -kInfinity, 0.0);
+}
+
+void Draft::add_vacant(const Product &product, const Slots &slots)
+{
+    std::vector<LinearTerm> terms(to_size(slots.result) + 1);
+    terms[to_size(slots.factors[0])] = {.variable = product.row, .coefficient = 0.0};
+    terms[to_size(slots.factors[1])] = {.variable = product.column, .coefficient = 0.0};
+    terms[to_size(slots.result)] = {.variable = product.result, .coefficient = 1.0};
+    add_row({.constant = 0.0, .terms = std::move(terms)}, {}, -kInfinity, kInfinity);
 }
 
 void add_lines(Draft &draft, const Model &user, std::span<const Line> rows)
@@ -95,33 +102,21 @@ void add_definitions(Draft &draft, const Columns &columns)
     }
 }
 
-void add_square(Draft &draft, const Product &square)
-{
-    if (square.sides.lower)
-    {
-        const std::array kept{
-            QuadraticTerm{.row = square.row, .column = square.row, .coefficient = 1.0}};
-        const LinearTerm result{.variable = square.result, .coefficient = -1.0};
-        draft.add_row({.constant = 0.0, .terms = {result}}, kept, -kInfinity, 0.0);
-    }
-    if (square.sides.upper)
-    {
-        draft.add_vacant(std::array{square.row}, square.result);
-    }
-}
-
 void add_envelopes(Draft &draft, std::span<const Product> products)
 {
     for (const Product &product : products)
     {
-        if (is_square(product))
+        const Block block = block_of(product);
+        for (Index row = product.first; row < block.end; ++row)
         {
-            add_square(draft, product);
-            continue;
-        }
-        for (Index row = 0; row < rows_of(product); ++row)
-        {
-            draft.add_vacant(std::array{product.row, product.column}, product.result);
+            if (row == block.curve)
+            {
+                draft.add_curve(product);
+            }
+            else
+            {
+                draft.add_vacant(product, block.slots);
+            }
         }
     }
 }

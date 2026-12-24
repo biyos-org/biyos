@@ -34,6 +34,9 @@ constexpr Sides kLowerSide{.lower = true, .upper = false};
 constexpr Sides kUpperSide{.lower = false, .upper = true};
 constexpr Sides kBothSides{.lower = true, .upper = true};
 
+constexpr Slots kSquareSlots{.factors = {0, 0}, .result = 1};
+constexpr Slots kPairSlots{.factors = {0, 1}, .result = 2};
+
 bool curved(const Split &split) noexcept
 {
     return !split.convex.empty() || !split.concave.empty();
@@ -48,6 +51,42 @@ void mark(const Form &form, Sides sides, std::span<Sides> needs) noexcept
         need.lower = need.lower || (rises ? sides.upper : sides.lower);
         need.upper = need.upper || (rises ? sides.lower : sides.upper);
     }
+}
+
+Block square_block(Sides sides, Index first) noexcept
+{
+    Block block{.end = first, .slots = kSquareSlots};
+    if (sides.lower)
+    {
+        block.curve = block.end++;
+    }
+    if (sides.upper)
+    {
+        block.secant = block.end++;
+    }
+    return block;
+}
+
+Block pair_block(Sides sides, Index first) noexcept
+{
+    Block block{.end = first, .slots = kPairSlots};
+    if (sides.lower)
+    {
+        block.below = {block.end, block.end + 1};
+        block.end += 2;
+    }
+    if (sides.upper)
+    {
+        block.above = {block.end, block.end + 1};
+        block.end += 2;
+    }
+    return block;
+}
+
+Block placed(const Product &product, Index first) noexcept
+{
+    return is_square(product) ? square_block(product.sides, first)
+                              : pair_block(product.sides, first);
 }
 
 bool is_form(const Definition &definition) noexcept
@@ -242,10 +281,14 @@ bool is_square(const Product &product) noexcept
     return product.row == product.column;
 }
 
+Block block_of(const Product &product) noexcept
+{
+    return placed(product, product.first);
+}
+
 Index rows_of(const Product &product) noexcept
 {
-    const Index sides = Index{product.sides.lower} + Index{product.sides.upper};
-    return is_square(product) ? sides : 2 * sides;
+    return placed(product, 0).end;
 }
 
 Layout layout_of(const Model &model,

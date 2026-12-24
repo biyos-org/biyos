@@ -17,7 +17,7 @@ namespace biyos::relax
 class Updater
 {
   public:
-    Updater(const Layout &layout, const Model &model);
+    explicit Updater(const Layout &layout);
 
     void apply(const Layout &layout,
                std::span<const Real> lower,
@@ -25,12 +25,12 @@ class Updater
                Model &model);
 
   private:
-    void track(const Product &product, const Model &model);
     void read(std::span<const Real> lower, std::span<const Real> upper);
     void bound(const Columns &columns);
-    void bend(std::span<const Product> products);
+    void bend(std::span<const Product> products, const Model &model);
     void write(Model &model) const;
-    template <std::size_t Factors> void add(const Row<Factors> &row);
+    template <std::size_t Factors>
+    void add(Index row, const Row<Factors> &envelope, const Slots &slots, const Model &model);
 
     std::vector<Interval> boxes_;
     std::vector<Index> columns_;
