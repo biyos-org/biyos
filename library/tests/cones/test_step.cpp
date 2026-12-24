@@ -22,6 +22,7 @@ namespace
 using biyos::ConeKind;
 using biyos::Index;
 using biyos::kEpsilon;
+using biyos::kTiniest;
 using biyos::Real;
 using biyos::Tolerances;
 using biyos::test::agrees;
@@ -49,7 +50,6 @@ constexpr Real kOutside = 1.01;
 constexpr Real kThird = 1.0 / 3.0;
 constexpr Real kNear = 1e-12;
 constexpr Real kSlight = 3e-9;
-constexpr Real kSteep = 500.0;
 
 constexpr std::array kBarriers{1e-6, 1e-7, 1e-8, 1e-9, 1e-10};
 
@@ -104,20 +104,21 @@ Reals quadratic_normal(ConeKind kind, std::span<const Real> p)
 
 Real power_at(Real above, Real below)
 {
-    const Real ratio = (std::max)(0.0, above) / (std::max)(0.0, below);
-    return std::clamp(std::log(ratio), -kSteep, kSteep);
+    return std::log((std::max)(kTiniest, above)) - std::log((std::max)(kTiniest, below));
 }
 
 Reals exponential_normal(std::span<const Real> p)
 {
     const Real power = power_at(p[0], p[1]);
-    return {std::exp(-power), power - 1.0, -1.0};
+    const Real scale = std::exp((std::min)(0.0, power));
+    return {std::exp((std::min)(0.0, -power)), (power - 1.0) * scale, -scale};
 }
 
 Reals dual_normal(std::span<const Real> p)
 {
     const Real power = power_at(p[0], -p[2]);
-    return {std::exp(-power), 1.0, -power};
+    const Real scale = std::exp((std::min)(0.0, power));
+    return {std::exp((std::min)(0.0, -power)), scale, -power * scale};
 }
 
 Reals normal_of(ConeKind kind, std::span<const Real> p)
