@@ -28,17 +28,17 @@ bool touches_upper(const Domain &domain, Interval inside) noexcept
     return domain.open_upper && !(inside.upper() < domain.closure.upper());
 }
 
-template <typename T> T side(const Split<T> &split, Interval inside) noexcept
+template <typename T> T side(const Split<T> &sides, Interval at, Interval inside) noexcept
 {
-    if (inside.upper() <= split.at.lower())
+    if (inside.upper() <= at.lower())
     {
-        return split.below;
+        return sides.below;
     }
-    if (inside.lower() >= split.at.upper())
+    if (inside.lower() >= at.upper())
     {
-        return split.above;
+        return sides.above;
     }
-    return split.across;
+    return sides.across;
 }
 
 }
@@ -69,51 +69,59 @@ const Bend kSqrt{
 
 const Bend kAbs{
     .domain = kReals,
-    .curvature = at_zero(Curvature::Affine, Curvature::Affine, Curvature::Convex),
+    .at = kOrigin,
+    .curvature = split(Curvature::Affine, Curvature::Affine, Curvature::Convex),
     .monotonicity =
-        at_zero(Monotonicity::Nonincreasing, Monotonicity::Nondecreasing, Monotonicity::Unknown),
+        split(Monotonicity::Nonincreasing, Monotonicity::Nondecreasing, Monotonicity::Unknown),
 };
 
 const Bend kAsin{
     .domain = kUnit,
-    .curvature = at_zero(Curvature::Concave, Curvature::Convex, Curvature::Unknown),
+    .at = kOrigin,
+    .curvature = split(Curvature::Concave, Curvature::Convex, Curvature::Unknown),
     .monotonicity = everywhere(Monotonicity::Nondecreasing),
 };
 
 const Bend kAcos{
     .domain = kUnit,
-    .curvature = at_zero(Curvature::Convex, Curvature::Concave, Curvature::Unknown),
+    .at = kOrigin,
+    .curvature = split(Curvature::Convex, Curvature::Concave, Curvature::Unknown),
     .monotonicity = everywhere(Monotonicity::Nonincreasing),
 };
 
 const Bend kAtan{
     .domain = kReals,
-    .curvature = at_zero(Curvature::Convex, Curvature::Concave, Curvature::Unknown),
+    .at = kOrigin,
+    .curvature = split(Curvature::Convex, Curvature::Concave, Curvature::Unknown),
     .monotonicity = everywhere(Monotonicity::Nondecreasing),
 };
 
 const Bend kSinh{
     .domain = kReals,
-    .curvature = at_zero(Curvature::Concave, Curvature::Convex, Curvature::Unknown),
+    .at = kOrigin,
+    .curvature = split(Curvature::Concave, Curvature::Convex, Curvature::Unknown),
     .monotonicity = everywhere(Monotonicity::Nondecreasing),
 };
 
 const Bend kCosh{
     .domain = kReals,
+    .at = kOrigin,
     .curvature = everywhere(Curvature::Convex),
     .monotonicity =
-        at_zero(Monotonicity::Nonincreasing, Monotonicity::Nondecreasing, Monotonicity::Unknown),
+        split(Monotonicity::Nonincreasing, Monotonicity::Nondecreasing, Monotonicity::Unknown),
 };
 
 const Bend kTanh{
     .domain = kReals,
-    .curvature = at_zero(Curvature::Convex, Curvature::Concave, Curvature::Unknown),
+    .at = kOrigin,
+    .curvature = split(Curvature::Convex, Curvature::Concave, Curvature::Unknown),
     .monotonicity = everywhere(Monotonicity::Nondecreasing),
 };
 
 const Bend kAsinh{
     .domain = kReals,
-    .curvature = at_zero(Curvature::Convex, Curvature::Concave, Curvature::Unknown),
+    .at = kOrigin,
+    .curvature = split(Curvature::Convex, Curvature::Concave, Curvature::Unknown),
     .monotonicity = everywhere(Monotonicity::Nondecreasing),
 };
 
@@ -125,25 +133,23 @@ const Bend kAcosh{
 
 const Bend kAtanh{
     .domain = kOpenUnit,
-    .curvature = at_zero(Curvature::Concave, Curvature::Convex, Curvature::Unknown),
+    .at = kOrigin,
+    .curvature = split(Curvature::Concave, Curvature::Convex, Curvature::Unknown),
     .monotonicity = everywhere(Monotonicity::Nondecreasing),
 };
 
 const Bend kEntropy{
     .domain = kNonnegatives,
+    .at = kInverseE,
     .curvature = everywhere(Curvature::Convex),
     .monotonicity =
-        {
-            .at = kInverseE,
-            .below = Monotonicity::Nonincreasing,
-            .above = Monotonicity::Nondecreasing,
-            .across = Monotonicity::Unknown,
-        },
+        split(Monotonicity::Nonincreasing, Monotonicity::Nondecreasing, Monotonicity::Unknown),
 };
 
 const Bend kErf{
     .domain = kReals,
-    .curvature = at_zero(Curvature::Convex, Curvature::Concave, Curvature::Unknown),
+    .at = kOrigin,
+    .curvature = split(Curvature::Convex, Curvature::Concave, Curvature::Unknown),
     .monotonicity = everywhere(Monotonicity::Nondecreasing),
 };
 
@@ -158,7 +164,7 @@ Profile bend(const Bend &shape, Interval child) noexcept
         return {};
     }
     Argument argument{
-        .monotonicity = side(shape.monotonicity, inside),
+        .monotonicity = side(shape.monotonicity, shape.at, inside),
         .cut_below = lower || child.lower() < domain.closure.lower(),
         .cut_above = upper || child.upper() > domain.closure.upper(),
     };
@@ -167,7 +173,7 @@ Profile bend(const Bend &shape, Interval child) noexcept
         argument.monotonicity = Monotonicity::Constant;
         return {.curvature = Curvature::Affine, .argument = argument};
     }
-    return {.curvature = side(shape.curvature, inside), .argument = argument};
+    return {.curvature = side(shape.curvature, shape.at, inside), .argument = argument};
 }
 
 }

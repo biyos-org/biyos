@@ -35,20 +35,23 @@ constexpr Bend kLinear{
 
 constexpr Bend kParabola{
     .domain = kReals,
+    .at = kOrigin,
     .curvature = everywhere(Curvature::Convex),
     .monotonicity =
-        at_zero(Monotonicity::Nonincreasing, Monotonicity::Nondecreasing, Monotonicity::Unknown),
+        split(Monotonicity::Nonincreasing, Monotonicity::Nondecreasing, Monotonicity::Unknown),
 };
 
 constexpr Bend kCubic{
     .domain = kReals,
-    .curvature = at_zero(Curvature::Concave, Curvature::Convex, Curvature::Unknown),
+    .at = kOrigin,
+    .curvature = split(Curvature::Concave, Curvature::Convex, Curvature::Unknown),
     .monotonicity = everywhere(Monotonicity::Nondecreasing),
 };
 
 constexpr Bend kOddRoot{
     .domain = kReals,
-    .curvature = at_zero(Curvature::Convex, Curvature::Concave, Curvature::Unknown),
+    .at = kOrigin,
+    .curvature = split(Curvature::Convex, Curvature::Concave, Curvature::Unknown),
     .monotonicity = everywhere(Monotonicity::Nondecreasing),
 };
 

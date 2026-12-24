@@ -16,7 +16,6 @@ struct Domain
 
 template <typename T> struct Split
 {
-    Interval at;
     T below;
     T above;
     T across;
@@ -25,19 +24,22 @@ template <typename T> struct Split
 struct Bend
 {
     Domain domain;
+    Interval at = Interval::empty();
     Split<Curvature> curvature;
     Split<Monotonicity> monotonicity;
 };
 
 template <typename T> constexpr Split<T> everywhere(T value) noexcept
 {
-    return {.at = {0.0, 0.0}, .below = value, .above = value, .across = value};
+    return {.below = value, .above = value, .across = value};
 }
 
-template <typename T> constexpr Split<T> at_zero(T below, T above, T across) noexcept
+template <typename T> constexpr Split<T> split(T below, T above, T across) noexcept
 {
-    return {.at = {0.0, 0.0}, .below = below, .above = above, .across = across};
+    return {.below = below, .above = above, .across = across};
 }
+
+inline constexpr Interval kOrigin{0.0, 0.0};
 
 inline constexpr Domain kReals{.closure = Interval::entire()};
 inline constexpr Domain kNonnegatives{.closure = {0.0, kInfinity}};
