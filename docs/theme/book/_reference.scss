@@ -51,6 +51,12 @@ h4.api .owner code {
   color: $text;
 }
 
+@media (min-width: 992px) {
+  .signature pre.sourceCode code {
+    white-space: pre-wrap;
+  }
+}
+
 h3.api.class::before {
   content: "class ";
   color: $link;
