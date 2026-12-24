@@ -457,8 +457,10 @@ biyos_add_test(test_presolve
     presolve/test_duals.cpp
     presolve/test_engine.cpp
     presolve/test_matrix.cpp
+    presolve/test_proof.cpp
     presolve/test_unmet.cpp
     presolve/utils/candidates.cpp
+    presolve/utils/conflicts.cpp
     presolve/utils/lines.cpp
     presolve/utils/registered.cpp
     presolve/utils/sides.cpp)
