@@ -1,6 +1,7 @@
 #include "io/cbf/writer/rows.hpp"
 
 #include "core/numbers.hpp"
+#include "core/numeric/exact.hpp"
 #include "core/numeric/identical.hpp"
 #include "core/numeric/zero.hpp"
 #include "io/cbf/domains.hpp"
@@ -28,13 +29,6 @@ struct Piece
     Run run;
     std::vector<Row> rows;
 };
-
-bool exact_sum(Real a, Real b) noexcept
-{
-    const Real sum = a + b;
-    const Real part = sum - a;
-    return is_zero((a - (sum - part)) + (b - part));
-}
 
 Real shifted(Index constraint, Real constant, Real bound)
 {
