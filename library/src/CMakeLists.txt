@@ -443,6 +443,7 @@ add_library(biyos_internal ${internal_kind}
     relax/prover.cpp
     relax/quadratic.cpp
     simplex/basis/basis.cpp
+    simplex/basis/factor.cpp
     simplex/bricks.cpp
     simplex/form/balance.cpp
     simplex/form/exponents.cpp
