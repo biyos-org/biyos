@@ -1,6 +1,7 @@
 #include "models.hpp"
 
 #include "biyos/biyos.h"
+#include "cones/kinds.hpp"
 #include "core/numbers.hpp"
 #include "core/numeric/identical.hpp"
 #include "core/numeric/limits.hpp"
@@ -571,6 +572,34 @@ Model curved()
     model.add_constraints(
         std::array{Constraint{.function = 1, .lower = -kInfinity, .upper = 1e300}});
     add_objective(model, 0, ObjectiveSense::Minimize);
+    return model;
+}
+
+Model conic()
+{
+    Model model;
+    model.add_variables(std::array{continuous(-kInfinity, kInfinity),
+                                   continuous(2.0, 2.0),
+                                   continuous(0.0, 10.0),
+                                   continuous(-kInfinity, kInfinity)});
+    model.add_functions(std::array{0.0, 3.0, 0.0, 0.0, 4.0, -1.0},
+                        std::array<Offset, 7>{0, 2, 3, 4, 5, 5, 6},
+                        {{.variable = 0, .coefficient = 1.0},
+                         {.variable = 3, .coefficient = 1.0},
+                         {.variable = 2, .coefficient = -2.0},
+                         {.variable = 1, .coefficient = 1.0},
+                         {.variable = 0, .coefficient = 1.0},
+                         {.variable = 0, .coefficient = 3.0}});
+    model.add_constraints(std::array{Constraint{.function = 0, .lower = -1.0, .upper = 1.0}});
+    const std::array kinds{ConeKind::SecondOrder,
+                           ConeKind::SecondOrder,
+                           ConeKind::Nonnegative,
+                           ConeKind::SecondOrder,
+                           ConeKind::SecondOrder};
+    const std::array<Offset, 6> starts{0, 3, 6, 8, 9, 11};
+    const std::array<Index, 11> functions{3, 1, 0, 5, 2, 4, 3, 0, 1, 2, 4};
+    const std::array<Offset, 6> parameter_starts{0, 0, 0, 0, 0, 0};
+    model.add_cones(kinds, starts, functions, parameter_starts, {});
     return model;
 }
 
