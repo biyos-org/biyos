@@ -148,6 +148,8 @@ $$
 
 `BIYOS_addccon` takes the two functions and the bounds of each. With null bounds, a complement is the classical $0 \le f_k(x) \perp f_{k'}(x) \ge 0$ ([Complements](#sec-capi-complements)).
 
+A solve returns no multiplier for a complement. A variable whose own bounds the complement repeats then has multiplier 0, even at a bound ([Solving](#sec-capi-result)).
+
 ## Reading a model back {#sec-model-reading}
 
 Every family has a count, such as `BIYOS_getnvar`, and readers. A reader fills the arrays it is given and skips a null one. A reader of terms writes nothing into arrays too small, so a program counts the terms, allocates and reads:
