@@ -265,6 +265,7 @@ add_library(biyos_internal ${internal_kind}
     linalg/bricks.cpp
     linalg/dense/inertia.cpp
     linalg/dense/interchange.cpp
+    linalg/dense/lapack.cpp
     linalg/dense/ldl.cpp
     linalg/dense/parts.cpp
     linalg/dense/tile.cpp

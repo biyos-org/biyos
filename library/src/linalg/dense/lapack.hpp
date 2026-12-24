@@ -6,6 +6,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <limits>
+#include <string_view>
 #include <type_traits>
 
 namespace biyos::linalg
@@ -22,6 +23,8 @@ constexpr Index work_length(std::size_t size) noexcept
 {
     return to_index((std::min)(size, to_size((std::numeric_limits<Index>::max)())));
 }
+
+void check_arguments(Index info, std::string_view routine, std::string_view object);
 
 extern "C"
 {

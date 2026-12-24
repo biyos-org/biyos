@@ -12,7 +12,6 @@
 #include <cstddef>
 #include <numeric>
 #include <string>
-#include <string_view>
 #include <vector>
 
 namespace biyos::linalg
@@ -29,14 +28,6 @@ constexpr Index kQuery = -1;
 [[noreturn]] void refuse(ErrorKind kind, const std::string &reason)
 {
     throw Error(kind, kObject, reason);
-}
-
-void check(Index info, std::string_view routine)
-{
-    if (info < 0)
-    {
-        refuse(ErrorKind::Internal, std::string(routine) + " rejected argument " + text_of(-info));
-    }
 }
 
 Index square(const Block &a)
@@ -80,7 +71,7 @@ std::size_t factor_size(Index n)
     Real e = 0.0;
     Index ipiv = 0;
     Real size = 0.0;
-    check(sytrf(n, &a, &e, &ipiv, &size, kQuery), "dsytrf_rk");
+    check_arguments(sytrf(n, &a, &e, &ipiv, &size, kQuery), "dsytrf_rk", kObject);
     return to_size(static_cast<Index>(size));
 }
 
@@ -125,7 +116,7 @@ void factor(const Block &a, Ldl &ldl, Workspace &work, const Timing &timing)
                              ldl.pivots.data(),
                              work.reals.data(),
                              lwork);
-    check(info, "dsytrf_rk");
+    check_arguments(info, "dsytrf_rk", kObject);
 }
 
 std::string side_mismatch(Index rows, Index columns)
@@ -166,7 +157,7 @@ void solve(const Ldl &ldl, Tile<Real> b, const Timing &timing)
               &ldb,
               &info,
               1);
-    check(info, "dsytrs_3");
+    check_arguments(info, "dsytrs_3", kObject);
 }
 
 Real reciprocal_condition(const Ldl &ldl, Workspace &work, const Timing &timing)
@@ -189,7 +180,7 @@ Real reciprocal_condition(const Ldl &ldl, Workspace &work, const Timing &timing)
               work.indices.data(),
               &info,
               1);
-    check(info, "dsycon_3");
+    check_arguments(info, "dsycon_3", kObject);
     return rcond;
 }
 
