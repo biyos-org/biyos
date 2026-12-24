@@ -25,6 +25,7 @@ struct Bend
 {
     Domain domain;
     Interval at = Interval::empty();
+    bool pole = false;
     Split<Curvature> curvature;
     Split<Monotonicity> monotonicity;
 };
@@ -46,10 +47,6 @@ inline constexpr Domain kNonnegatives{.closure = {0.0, kInfinity}};
 inline constexpr Domain kPositives{
     .closure = {0.0, kInfinity},
     .open_lower = true,
-};
-inline constexpr Domain kNegatives{
-    .closure = {-kInfinity, 0.0},
-    .open_upper = true,
 };
 
 extern const Bend kNegation;

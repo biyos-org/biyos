@@ -18,10 +18,13 @@ constexpr Domain kFromOne{.closure = {1.0, kInfinity}};
 constexpr Interval kInverseE{0x1.78b56362cef37p-2, 0x1.78b56362cef38p-2};
 static_assert(std::numeric_limits<Real>::digits == 53);
 
-bool excludes(const Domain &domain, Real value) noexcept
+bool excludes(const Bend &shape, Real value) noexcept
 {
+    const Domain &domain = shape.domain;
     const bool lower = domain.open_lower && value <= domain.closure.lower();
-    return lower || (domain.open_upper && value >= domain.closure.upper());
+    const bool upper = domain.open_upper && value >= domain.closure.upper();
+    const bool pole = shape.pole && value >= shape.at.lower() && value <= shape.at.upper();
+    return lower || upper || pole;
 }
 
 template <typename T> T side(const Split<T> &sides, const Arcs &arcs) noexcept
@@ -148,7 +151,7 @@ const Bend kErf{
 Arcs arcs_over(const Bend &shape, Interval box) noexcept
 {
     const Interval inside = meet(box, shape.domain.closure);
-    if (inside.is_empty() || (is_point(inside) && excludes(shape.domain, inside.lower())))
+    if (inside.is_empty() || (is_point(inside) && excludes(shape, inside.lower())))
     {
         return {};
     }
@@ -169,8 +172,8 @@ Profile bend(const Bend &shape, Interval child) noexcept
     const Interval inside = meet(child, shape.domain.closure);
     Argument argument{
         .monotonicity = side(shape.monotonicity, arcs),
-        .cut_below = child.lower() < inside.lower() || excludes(shape.domain, inside.lower()),
-        .cut_above = child.upper() > inside.upper() || excludes(shape.domain, inside.upper()),
+        .cut_below = child.lower() < inside.lower() || excludes(shape, inside.lower()),
+        .cut_above = child.upper() > inside.upper() || excludes(shape, inside.upper()),
     };
     if (is_point(inside))
     {
