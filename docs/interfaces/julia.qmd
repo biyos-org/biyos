@@ -4,18 +4,17 @@
 
 ## Installing {#sec-julia-install}
 
-The package needs Julia 1.10 or later and the C library ([Installing](#sec-start-install)). These lines add it to a project, with JuMP:
+The package needs Julia 1.10 or later. These lines add it to a project, with JuMP:
 
 ```julia
 using Pkg
+Pkg.add("Biyos")
 Pkg.add("JuMP")
-Pkg.add(
-    url = "https://github.com/biyos-org/biyos",
-    subdir = "interfaces/julia",
-)
 ```
 
-The first session gives the path of the C library in `BIYOS_LIBRARY` and records it in the project with `Biyos.set_library`:
+### The C library {#sec-julia-library}
+
+The package calls the C library, which is installed separately ([Installing](#sec-start-install)). The first session gives the path of the library in `BIYOS_LIBRARY` and records it in the project with `Biyos.set_library`:
 
 ```julia
 ENV["BIYOS_LIBRARY"] = "<prefix>/lib/libbiyos.so"
