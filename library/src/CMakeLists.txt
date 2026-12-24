@@ -85,6 +85,7 @@ add_library(biyos_internal ${internal_kind}
     expr/analysis/intervals/piecewise.cpp
     expr/analysis/intervals/powers.cpp
     expr/analysis/intervals/rounding.cpp
+    expr/analysis/intervals/unary.cpp
     expr/analysis/narrowing/arithmetic.cpp
     expr/analysis/narrowing/elementary.cpp
     expr/analysis/narrowing/logic.cpp

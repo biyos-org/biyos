@@ -7,9 +7,9 @@
 #include "expr/analysis/intervals/elementary.hpp"
 #include "expr/analysis/intervals/interval.hpp"
 #include "expr/analysis/intervals/logic.hpp"
-#include "expr/analysis/intervals/periodic.hpp"
 #include "expr/analysis/intervals/piecewise.hpp"
 #include "expr/analysis/intervals/powers.hpp"
+#include "expr/analysis/intervals/unary.hpp"
 #include "expr/graph/graph.hpp"
 #include "expr/graph/node.hpp"
 
@@ -144,56 +144,36 @@ Interval enclosure(const Pass &pass, Offset node) noexcept
         return sum_of(pass, node);
     case Operator::Product:
         return product_of(pass, node);
-    case Operator::Negation:
-        return -first(pass, node);
     case Operator::Division:
         return first(pass, node) / second(pass, node);
-    case Operator::ConstantPower:
-        return power(first(pass, node), Interval::point(pass.graph.constant(node)));
     case Operator::Power:
         return power(first(pass, node), second(pass, node));
-    case Operator::Exp:
-        return exp(first(pass, node));
-    case Operator::Log:
-        return log(first(pass, node));
-    case Operator::Sqrt:
-        return sqrt(first(pass, node));
-    case Operator::Sin:
-        return sin(first(pass, node));
-    case Operator::Cos:
-        return cos(first(pass, node));
-    case Operator::Tan:
-        return tan(first(pass, node));
-    case Operator::Abs:
-        return abs(first(pass, node));
     case Operator::Max:
         return largest(pass, node);
     case Operator::Min:
         return smallest(pass, node);
+    case Operator::Negation:
+    case Operator::ConstantPower:
+    case Operator::Exp:
+    case Operator::Log:
+    case Operator::Sqrt:
+    case Operator::Sin:
+    case Operator::Cos:
+    case Operator::Tan:
+    case Operator::Abs:
     case Operator::Asin:
-        return asin(first(pass, node));
     case Operator::Acos:
-        return acos(first(pass, node));
     case Operator::Atan:
-        return atan(first(pass, node));
     case Operator::Sinh:
-        return sinh(first(pass, node));
     case Operator::Cosh:
-        return cosh(first(pass, node));
     case Operator::Tanh:
-        return tanh(first(pass, node));
     case Operator::Asinh:
-        return asinh(first(pass, node));
     case Operator::Acosh:
-        return acosh(first(pass, node));
     case Operator::Atanh:
-        return atanh(first(pass, node));
     case Operator::Entropy:
-        return entropy(first(pass, node));
     case Operator::SignPower:
-        return sign_power(first(pass, node), pass.graph.constant(node));
     case Operator::Erf:
-        return erf(first(pass, node));
+        return image_of(pass.graph.op(node), pass.graph.constant(node), first(pass, node));
     case Operator::PiecewiseLinear:
         return piecewise_of(pass, node);
     case Operator::Atan2:
