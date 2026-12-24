@@ -628,6 +628,31 @@ TEST_F(LuUpdateTest, Nonfinite)
     EXPECT_EQ(lu.replace(3, finite.column(), 1e300), Update::Done);
 }
 
+TEST_F(LuUpdateTest, Floor)
+{
+    const Basis basis = basis_of(2, {}, {0, 1});
+    Lu lu(tolerances_, kStore);
+    factored(lu, basis);
+    const Snapshot before = snapshot_of(lu);
+    const Entering tiny{.rows = {0, 1}, .values = {1.0, 1e-15}};
+    EXPECT_EQ(lu.replace(1, tiny.column(), 1e-15), Update::Unstable);
+    expect_unchanged(lu, before);
+    const Entering small{.rows = {0, 1}, .values = {1.0, 1e-3}};
+    EXPECT_EQ(lu.replace(1, small.column(), 1e-3), Update::Done);
+}
+
+TEST_F(LuUpdateTest, Zeros)
+{
+    const Basis basis = basis_of(3, {}, {0, 1, 2});
+    Lu lu(tolerances_, kStore);
+    factored(lu, basis);
+    const Offset room = lu.updates().room;
+    const Entering unit{.rows = {1}, .values = {1.0}};
+    EXPECT_EQ(lu.replace(1, unit.column(), 1.0), Update::Done);
+    EXPECT_EQ(lu.counts().upper, 3);
+    EXPECT_EQ(lu.updates().room, room - 1);
+}
+
 TEST_F(LuUpdateTest, TransposedNoise)
 {
     const std::vector<Column> columns{
@@ -769,9 +794,11 @@ TEST_F(LuUpdateTest, Counts)
         EXPECT_EQ(counts.etas, expected.etas);
         EXPECT_EQ(counts.upper, expected.upper);
         std::vector<Real> x(to_size(kWide), 1.0);
-        lu.solve(x);
         const Offset touched = counts.lower + counts.etas + counts.upper;
+        lu.solve(x);
         EXPECT_EQ(lu.counts().touched, counts.touched + touched);
+        lu.solve_transposed(x);
+        EXPECT_EQ(lu.counts().touched, counts.touched + 2 * touched);
     }
     refactor(lu, basis);
     EXPECT_EQ(lu.counts().touched, 0);
