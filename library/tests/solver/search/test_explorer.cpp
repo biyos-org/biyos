@@ -6,6 +6,7 @@
 #include "core/numeric/identical.hpp"
 #include "core/options/lookup.hpp"
 #include "core/options/options.hpp"
+#include "core/timing/timer.hpp"
 #include "mixed.hpp"
 #include "model/kinds.hpp"
 #include "model/model.hpp"
@@ -55,6 +56,7 @@ constexpr biyos::tree::Bounds kBounds{.pruning = 2.5, .proven = 1.5};
 constexpr biyos::Real kWide = 1e12;
 constexpr biyos::Real kNear = 1e-5;
 constexpr biyos::Real kSlope = -0.8;
+constexpr biyos::Real kReach = 2.995;
 constexpr std::string_view kStale =
     "internal error: solver: tree node other than the one last evaluated";
 
@@ -139,6 +141,23 @@ Mixed shallow()
         .squares = {1e-5, 0.0},
         .rows = {{.linear = {}, .squares = {0.0, 1.0}, .lower = 1.0, .upper = biyos::kInfinity}},
         .sense = biyos::ObjectiveSense::Minimize};
+}
+
+Mixed sloped()
+{
+    return {.columns = {biyos::test::integer(0.0, 10.0), biyos::test::continuous(0.0, 10.0)},
+            .linear = {-1.0, 1000.0},
+            .squares = {},
+            .rows = {{.linear = {1e-4, 1e-4},
+                      .squares = {},
+                      .lower = -biyos::kInfinity,
+                      .upper = 1e-4 * kReach}},
+            .sense = biyos::ObjectiveSense::Minimize};
+}
+
+bool judging(const biyos::TimingTree::Node &timed)
+{
+    return timed.name == "exact";
 }
 
 Mixed bent(Mixed mixed)
@@ -327,6 +346,29 @@ TEST(ExplorerTest, Steep)
         ASSERT_EQ(explorer.incumbent().size(), 1U);
         EXPECT_TRUE(biyos::identical(explorer.incumbent()[0], 2.0));
     }
+}
+
+TEST(ExplorerTest, Exact)
+{
+    Rig rig(built(sloped()));
+    const biyos::tree::Box box = rig.node.box().value();
+    Explorer explorer = explorer_of(rig);
+    const biyos::tree::Evaluation evaluation = explorer.evaluate(kNode, box, biyos::kInfinity);
+    ASSERT_TRUE(evaluation.proved);
+    EXPECT_GT(evaluation.exact, evaluation.bound);
+    EXPECT_NEAR(evaluation.exact, -kReach, kNear);
+}
+
+TEST(ExplorerTest, ExactSpared)
+{
+    Rig rig(built(sloped()));
+    const biyos::tree::Box box = rig.node.box().value();
+    Explorer explorer = explorer_of(rig);
+    EXPECT_EQ(explorer.evaluate(kNode, box, -kReach - 1.0).exact, -biyos::kInfinity);
+    Node refuted = kNode;
+    refuted.proven = biyos::kInfinity;
+    EXPECT_EQ(explorer.evaluate(refuted, box, biyos::kInfinity).exact, -biyos::kInfinity);
+    EXPECT_TRUE(std::ranges::none_of(rig.tree.nodes(), judging));
 }
 
 TEST(ExplorerTest, Nonconvex)

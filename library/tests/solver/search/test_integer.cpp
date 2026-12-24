@@ -149,6 +149,47 @@ Mixed distant()
             .sense = ObjectiveSense::Minimize};
 }
 
+Mixed hollow(Real curvature)
+{
+    const Mixed::Row outside{.linear = {0.0, -1.0},
+                             .squares = {0.0, 1.0},
+                             .lower = 0.5,
+                             .upper = kInfinity};
+    return {.columns = {binary(), continuous(0.0, 1.0)},
+            .linear = {1.0, 1.0},
+            .squares = {0.0, curvature},
+            .rows = {outside},
+            .sense = ObjectiveSense::Minimize};
+}
+
+Mixed slanted(Real slope, Real upper)
+{
+    return {.columns = {integer(0.0, 10.0), continuous(0.0, 10.0)},
+            .linear = {1.0, -1000.0},
+            .squares = {},
+            .rows = {row({slope, slope}, -kInfinity, upper)},
+            .sense = ObjectiveSense::Maximize};
+}
+
+std::vector<Known> crowded()
+{
+    const Mixed first{
+        .columns = {integer(-1.0, 2.0), integer(-1.0, 3.0), integer(0.0, 3.0), integer(-1.0, 0.0)},
+        .linear = {-500.0, -200.0, 0.0, -2.0},
+        .squares = {},
+        .rows = {row({2e7, -3e7, 3e7, -2e7}, -kInfinity, 0.0),
+                 row({-3.0, -2.0, 3.0, -3.0}, -kInfinity, 7.000003),
+                 row({0.001, -0.003, -0.002, 0.0}, -0.0060000503, -0.0060000503)},
+        .sense = ObjectiveSense::Maximize};
+    const Mixed second{.columns = {integer(0.0, 1.0), integer(1.0, 5.0), integer(0.0, 1.0)},
+                       .linear = {500.0, 200.0, -2.0},
+                       .squares = {},
+                       .rows = {row({1e7, 2e7, 3e7}, 60000000.0000007, 60000000.0000007),
+                                row({-0.003, -0.002, -0.001}, -kInfinity, -0.0059999988)},
+                       .sense = ObjectiveSense::Maximize};
+    return {{.mixed = first, .optimum = 302.0}, {.mixed = second, .optimum = 698.0}};
+}
+
 Mixed concave()
 {
     return {.columns = {integer(0.0, 3.0), continuous(0.0, 1.0)},
@@ -443,11 +484,17 @@ TEST_F(IntegerTest, Unproved)
     {
         SCOPED_TRACE(presolve);
         env.options().set_bool(Option::Presolve, presolve);
-        const Result result = solve(distant());
-        expect_ending(result, kStuck);
-        expect_nothing(result, distant());
-        EXPECT_EQ(result.bound, -kInfinity);
-        EXPECT_EQ(solve(flipped(distant())).bound, kInfinity);
+        for (const auto &[mixed, bound] : {std::pair(distant(), kInfinity),
+                                           std::pair(hollow(0.0), 0.0),
+                                           std::pair(hollow(-1.0), -kInfinity)})
+        {
+            SCOPED_TRACE(bound);
+            const Result result = solve(mixed);
+            expect_ending(result, kStuck);
+            expect_nothing(result, mixed);
+            EXPECT_NEAR(result.bound, bound, kNear);
+            EXPECT_NEAR(solve(flipped(mixed)).bound, 0.0 - bound, kNear);
+        }
     }
 }
 
@@ -521,11 +568,61 @@ TEST_F(IntegerTest, Missed)
             SCOPED_TRACE(presolve);
             env.options().set_bool(Option::Presolve, presolve);
             const Result result = solve(missed);
-            expect_ending(result, kLocal);
+            expect_ending(result, kGlobal);
             EXPECT_EQ(result.primal, ResultStatus::Feasible);
             EXPECT_EQ(result.dual, ResultStatus::Feasible);
             EXPECT_TRUE(identical(result.point.x[0], 3.0));
             EXPECT_NEAR(result.objective, 3.0, kNear);
+            EXPECT_TRUE(identical(result.bound, result.objective));
+        }
+    }
+}
+
+TEST_F(IntegerTest, Allowed)
+{
+    for (const Real slope : {1e-4, 1.0})
+    {
+        for (const Real share : {0.5, 0.99})
+        {
+            SCOPED_TRACE(slope * share);
+            const Mixed mixed = slanted(slope, 3.0 * slope - share * 1e-6);
+            const Result result = solve(mixed);
+            expect_ending(result, kGlobal);
+            expect_found(result, mixed);
+            expect_bounded(result, mixed.sense);
+            EXPECT_NEAR(result.objective, 3.0, 1e-2);
+        }
+    }
+}
+
+TEST_F(IntegerTest, NoExactPoint)
+{
+    for (const Known &known : crowded())
+    {
+        SCOPED_TRACE(known.optimum);
+        const Result result = solve(known.mixed);
+        expect_ending(result, kGlobal);
+        expect_found(result, known.mixed);
+        EXPECT_NEAR(result.objective, known.optimum, kNear);
+        expect_bounded(result, known.mixed.sense);
+    }
+}
+
+TEST_F(IntegerTest, NeverInfeasible)
+{
+    Mixed mixed = slanted(1.0, 3.0 - 5e-7);
+    mixed.columns[0].lower = 3.0;
+    for (const bool presolve : {true, false})
+    {
+        for (const int limit : {0, 1, 2, 4, 8, 100})
+        {
+            SCOPED_TRACE(limit);
+            env.options().set_bool(Option::Presolve, presolve);
+            env.options().set_int(Option::IterationLimit, limit);
+            const Result result = solve(mixed);
+            EXPECT_NE(result.termination, TerminationStatus::Infeasible);
+            const bool found = result.primal == ResultStatus::Feasible;
+            EXPECT_TRUE(identical(result.bound, found ? result.objective : -kInfinity));
         }
     }
 }

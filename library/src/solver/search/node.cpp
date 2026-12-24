@@ -5,6 +5,8 @@
 #include "core/env/status.hpp"
 #include "core/numbers.hpp"
 #include "core/numeric/finite.hpp"
+#include "core/numeric/limits.hpp"
+#include "core/numeric/tolerances.hpp"
 #include "core/options/lookup.hpp"
 #include "core/stopping/stopping.hpp"
 #include "core/timing/deadline.hpp"
@@ -21,6 +23,7 @@
 #include "solver/nlp/point.hpp"
 #include "solver/nlp/problem.hpp"
 #include "solver/nlp/referee.hpp"
+#include "solver/ranges.hpp"
 #include "solver/result.hpp"
 #include "solver/root.hpp"
 #include "solver/search/boxed.hpp"
@@ -97,6 +100,17 @@ bool finite(const Point &point) noexcept
     return all_finite(point.x) && all_finite(point.rows);
 }
 
+bool widened(std::span<const Band> own, const Tolerances &tolerances) noexcept
+{
+    const auto keeps = [&](Band band) { return stopping::exact(tolerances.feasibility(band)); };
+    return !std::ranges::all_of(own, keeps);
+}
+
+nlp::Bound::Node subject_of(const ipm::Bounds &box, const Point &point) noexcept
+{
+    return {.box = box, .x = point.x, .rows = point.rows};
+}
+
 }
 
 ipm::Bounds NodeSolve::Held::view() const noexcept
@@ -131,11 +145,7 @@ Proofs proofs_of(const Model &model,
 NodeSolve::NodeSolve(Root root, Method method, Proofs proofs)
     : root_(root), method_(method), proofs_(std::move(proofs)), tolerances_(method.lookup),
       policies_(nlp::policies_of(method.registry, method.lookup, method.preset, root.lifted)),
-      bound_(root.problem,
-             root.model,
-             method.lookup,
-             {.objective = proofs_.objective, .rows = proofs_.rows},
-             nlp::Region::Accepted),
+      bound_(bound_over(nlp::Region::Accepted)), ranges_(root.model),
       x_(to_size(root.problem.shape().variables))
 {
     const ipm::Bounds presolved = root_.postsolve.presolved.variable_bounds();
@@ -149,6 +159,10 @@ NodeSolve::NodeSolve(Root root, Method method, Proofs proofs)
                 .own = presolved.own};
     back_ = {.lower = copied(user.lower), .upper = copied(user.upper), .own = user.own};
     user_ = hull_of(root_.model, back_.view(), tolerances_);
+    if (widened(user.own, tolerances_) || widened(root_.problem.row_bounds().own, tolerances_))
+    {
+        exact_.emplace(bound_over(nlp::Region::Exact));
+    }
 }
 
 const Model &NodeSolve::model() const noexcept
@@ -222,9 +236,42 @@ std::optional<tree::Candidate> NodeSolve::round()
     return verified(run_->referee, settled_);
 }
 
+Real NodeSolve::exact(Timing timing)
+{
+    if (!exact_)
+    {
+        return -kInfinity;
+    }
+    const Timer timer(timing.stream, timing.tree, kSolver, "exact");
+    if (vacant(root_.problem, back_.view(), ranges_, tolerances_, timing))
+    {
+        return kInfinity;
+    }
+    if (!run_ || run_->point == nullptr)
+    {
+        return -kInfinity;
+    }
+    const nlp::Bound::Node node = subject_of(back_.view(), *run_->point);
+    if (exact_->infeasible(node, timing))
+    {
+        return kInfinity;
+    }
+    const nlp::Estimate estimate = exact_->estimate(node, timing);
+    return estimate.proved ? root_.problem.sense() * estimate.value : -kInfinity;
+}
+
 const Point &NodeSolve::settled() const noexcept
 {
     return settled_;
+}
+
+nlp::Bound NodeSolve::bound_over(nlp::Region region)
+{
+    return nlp::Bound(root_.problem,
+                      root_.model,
+                      method_.lookup,
+                      {.objective = proofs_.objective, .rows = proofs_.rows},
+                      region);
 }
 
 nlp::Referee NodeSolve::referee_of(const ipm::Form &form, Boxed &back, Timing timing)
@@ -306,7 +353,7 @@ Evaluation NodeSolve::judged(const Point &point,
                              TerminationStatus status,
                              Timing timing)
 {
-    const nlp::Bound::Node node{.box = back_.view(), .x = point.x, .rows = point.rows};
+    const nlp::Bound::Node node = subject_of(back_.view(), point);
     if (bound_.infeasible(node, timing))
     {
         return infeasible(true);

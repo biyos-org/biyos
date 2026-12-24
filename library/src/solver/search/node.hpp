@@ -14,6 +14,7 @@
 #include "solver/method.hpp"
 #include "solver/nlp/bound.hpp"
 #include "solver/nlp/referee.hpp"
+#include "solver/ranges.hpp"
 #include "solver/result.hpp"
 #include "solver/root.hpp"
 #include "solver/search/boxed.hpp"
@@ -65,6 +66,7 @@ class NodeSolve
              const Deadline &deadline,
              Timing timing);
     std::optional<tree::Candidate> round();
+    Real exact(Timing timing);
     const Point &settled() const noexcept;
     Real sense() const;
 
@@ -89,6 +91,7 @@ class NodeSolve
         ipm::Bounds view() const noexcept;
     };
 
+    nlp::Bound bound_over(nlp::Region region);
     nlp::Referee referee_of(const ipm::Form &form, Boxed &back, Timing timing);
     ipm::Outcome solved(std::span<const Real> lower,
                         std::span<const Real> upper,
@@ -106,6 +109,8 @@ class NodeSolve
     Tolerances tolerances_;
     nlp::Policies policies_;
     nlp::Bound bound_;
+    std::optional<nlp::Bound> exact_;
+    Ranges ranges_;
     Held whole_;
     std::optional<tree::Box> user_;
     Held forward_;
