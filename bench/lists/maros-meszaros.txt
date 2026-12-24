@@ -12,6 +12,7 @@
 # opt= is the value BPMPD reached at its default settings, from the table of
 # https://www.doc.ic.ac.uk/~im/00README.QP, dated October 1998. That table
 # writes cvxqp1_l and its eight siblings without the underscore.
+# The optimum of liswet8 is the report's, since the table's is ten times it.
 aug2d https://www.doc.ic.ac.uk/~im/QPDATA1.ZIP#AUG2D.QPS 1a851ba04d002c1e623367dd78a4c7d71730fc58f1296e7f83afa41e412b2323 fixed opt=1.6874118e+06
 aug2dc https://www.doc.ic.ac.uk/~im/QPDATA1.ZIP#AUG2DC.QPS 1a851ba04d002c1e623367dd78a4c7d71730fc58f1296e7f83afa41e412b2323 fixed opt=1.8183681e+06
 aug2dcqp https://www.doc.ic.ac.uk/~im/QPDATA1.ZIP#AUG2DCQP.QPS 1a851ba04d002c1e623367dd78a4c7d71730fc58f1296e7f83afa41e412b2323 fixed opt=6.4981348e+06
@@ -74,7 +75,7 @@ liswet4 https://www.doc.ic.ac.uk/~im/QPDATA1.ZIP#LISWET4.QPS 1a851ba04d002c1e623
 liswet5 https://www.doc.ic.ac.uk/~im/QPDATA1.ZIP#LISWET5.QPS 1a851ba04d002c1e623367dd78a4c7d71730fc58f1296e7f83afa41e412b2323 fixed opt=2.5034253e+01
 liswet6 https://www.doc.ic.ac.uk/~im/QPDATA1.ZIP#LISWET6.QPS 1a851ba04d002c1e623367dd78a4c7d71730fc58f1296e7f83afa41e412b2323 fixed opt=2.4995748e+01
 liswet7 https://www.doc.ic.ac.uk/~im/QPDATA1.ZIP#LISWET7.QPS 1a851ba04d002c1e623367dd78a4c7d71730fc58f1296e7f83afa41e412b2323 fixed opt=4.9884089e+02
-liswet8 https://www.doc.ic.ac.uk/~im/QPDATA1.ZIP#LISWET8.QPS 1a851ba04d002c1e623367dd78a4c7d71730fc58f1296e7f83afa41e412b2323 fixed opt=7.1447006e+03
+liswet8 https://www.doc.ic.ac.uk/~im/QPDATA1.ZIP#LISWET8.QPS 1a851ba04d002c1e623367dd78a4c7d71730fc58f1296e7f83afa41e412b2323 fixed opt=7.1447006e+02
 liswet9 https://www.doc.ic.ac.uk/~im/QPDATA1.ZIP#LISWET9.QPS 1a851ba04d002c1e623367dd78a4c7d71730fc58f1296e7f83afa41e412b2323 fixed opt=1.9632513e+03
 lotschd https://www.doc.ic.ac.uk/~im/QPDATA1.ZIP#LOTSCHD.QPS 1a851ba04d002c1e623367dd78a4c7d71730fc58f1296e7f83afa41e412b2323 fixed opt=2.3984159e+03
 mosarqp1 https://www.doc.ic.ac.uk/~im/QPDATA1.ZIP#MOSARQP1.QPS 1a851ba04d002c1e623367dd78a4c7d71730fc58f1296e7f83afa41e412b2323 fixed opt=-9.5287544e+02
