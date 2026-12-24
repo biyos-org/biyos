@@ -459,7 +459,7 @@ biyos_add_test(test_relax
     relax/test_prover.cpp
     relax/test_quadratic.cpp
     relax/utils/boxes.cpp
-    relax/utils/exact.cpp)
+    utils/exact.cpp)
 target_include_directories(test_relax PRIVATE linalg/utils relax/utils utils)
 target_link_libraries(test_relax PRIVATE biyos_internal)
 
