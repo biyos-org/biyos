@@ -444,6 +444,7 @@ add_library(biyos_internal ${internal_kind}
     relax/quadratic.cpp
     simplex/basis/basis.cpp
     simplex/basis/factor.cpp
+    simplex/basis/repair.cpp
     simplex/bricks.cpp
     simplex/form/balance.cpp
     simplex/form/exponents.cpp

@@ -470,6 +470,7 @@ biyos_add_test(test_simplex
     linalg/utils/draws.cpp
     simplex/basis/test_basis.cpp
     simplex/basis/test_factor.cpp
+    simplex/basis/test_repair.cpp
     simplex/form/test_form.cpp
     simplex/form/test_scale.cpp
     simplex/pricing/test_dse.cpp

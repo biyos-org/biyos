@@ -6,7 +6,9 @@
 #include "linalg/lu/elimination/load.hpp"
 #include "linalg/lu/source.hpp"
 #include "linalg/lu/update.hpp"
+#include "simplex/basis/repair.hpp"
 
+#include <algorithm>
 #include <array>
 #include <string>
 
@@ -121,9 +123,16 @@ Tally Factor::tally() const noexcept
 
 Offset Factor::load(std::span<const Index> header, Timing timing)
 {
-    const Source source = source_of(columns_.pattern, columns_.values);
-    lu_.factor(source, header, u_, timing);
-    return entries_of(source, header);
+    if (std::ranges::find(header, kVacant) == header.end())
+    {
+        const Source source = source_of(columns_.pattern, columns_.values);
+        lu_.factor(source, header, u_, timing);
+        return entries_of(source, header);
+    }
+    const Padded padding = padded(columns_.pattern, header);
+    const Source source = source_of(padding.pattern, columns_.values);
+    lu_.factor(source, padding.chosen, u_, timing);
+    return entries_of(source, padding.chosen);
 }
 
 Update Factor::apply(const Exchange &exchange, Real pivot)
