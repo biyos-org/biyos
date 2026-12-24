@@ -87,6 +87,7 @@ enum class Option
     BranchRule = BIYOS_OPT_BRANCHRULE,
     IpmPairs = BIYOS_OPT_IPMPAIRS,
     PresolveDuplicate = BIYOS_OPT_PREDUP,
+    PropPasses = BIYOS_OPT_PROPPASSES,
 };
 
 enum class OptionKind

@@ -414,6 +414,11 @@ add_library(biyos_internal ${internal_kind}
     presolve/reduce/reduce.cpp
     presolve/reduce/singleton.cpp
     presolve/unmet.cpp
+    propagate/columns.cpp
+    propagate/fbbt.cpp
+    propagate/notices.cpp
+    propagate/rows.cpp
+    propagate/sweep.cpp
     relax/convexity.cpp
     relax/envelopes/product.cpp
     relax/envelopes/square.cpp

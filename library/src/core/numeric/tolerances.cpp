@@ -184,6 +184,14 @@ Tolerances::Range Tolerances::assured(Real lower, Real upper, Band own) const no
     return {.lower = -safe_edge(-lower, band), .upper = safe_edge(upper, band)};
 }
 
+Tolerances::Range Tolerances::integral(Real lower, Real upper) const noexcept
+{
+    const Real first = std::ceil(below(lower - inttol_));
+    const Real last = std::floor(above(upper + inttol_));
+    return {.lower = (std::max)(lower, below(first - inttol_)),
+            .upper = (std::min)(upper, above(last + inttol_))};
+}
+
 Real Tolerances::weight(Real bound, Band own) const noexcept
 {
     return (std::max)(kEpsilon, allowance(bound, own));
