@@ -83,7 +83,7 @@ std::optional<Noisy> constant_of(const Matrix &matrix, Index row) noexcept
     const Real constant = matrix.row(row).constant;
     Real value = constant;
     Real size = std::abs(constant);
-    Real summands = 1.0;
+    Real summands = 0.0;
     for (const Entry &entry : matrix.row_entries(row))
     {
         const Column &column = matrix.column(entry.index);

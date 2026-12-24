@@ -85,7 +85,7 @@ TEST(DerivationTest, Unbooked)
     const std::optional<Noisy> constant = biyos::presolve::constant_of(matrix, 0);
     ASSERT_TRUE(constant.has_value());
     EXPECT_TRUE(identical(constant->value, 1.0));
-    EXPECT_TRUE(identical(constant->noise, kEpsilon));
+    EXPECT_TRUE(identical(constant->noise, 0.0));
 }
 
 TEST(DerivationTest, Constant)
@@ -94,7 +94,7 @@ TEST(DerivationTest, Constant)
     const std::optional<Noisy> constant = biyos::presolve::constant_of(matrix, 0);
     ASSERT_TRUE(constant.has_value());
     EXPECT_TRUE(identical(constant->value, -1.0));
-    EXPECT_TRUE(identical(constant->noise, 60.0 * kEpsilon));
+    EXPECT_TRUE(identical(constant->noise, 45.0 * kEpsilon));
 }
 
 TEST(DerivationTest, PinOrder)

@@ -93,6 +93,20 @@ Model chained_partner()
     return model_of(columns, lines);
 }
 
+Line shifted(Real coefficient, Real lower, Real upper)
+{
+    return {
+        .constant = 0.0,
+        .terms = {{.variable = 0, .coefficient = coefficient}, {.variable = 1, .coefficient = 1.0}},
+        .lower = lower,
+        .upper = upper};
+}
+
+Model offset_row(Variable variable, Real offset, const Line &line)
+{
+    return model_of(std::array{variable, column(offset, offset)}, std::array{line});
+}
+
 Model quadratic_beside()
 {
     Model model =
@@ -126,6 +140,14 @@ class SingletonTest : public biyos::test::Registered
     Reduction reduced(const Model &model, const Queue &queue)
     {
         Reduction reduction = reduction_of(model);
+        made("singleton")->reduce(queue, reduction, changes);
+        return reduction;
+    }
+
+    Reduction reduced_beside(const Model &model, const Queue &queue)
+    {
+        Reduction reduction = reduction_of(model);
+        reduction.matrix.book(1);
         made("singleton")->reduce(queue, reduction, changes);
         return reduction;
     }
@@ -237,12 +259,23 @@ TEST_F(SingletonTest, WithinRounding)
 
 TEST_F(SingletonTest, NoisyConstant)
 {
+    const Real offset = 1e6;
+    const Real right = std::nextafter(offset + 3.0, kInfinity);
+    const Reduction reduction =
+        reduced_beside(offset_row(column(1.0, 10.0), offset, shifted(3.0, right, kInfinity)), kRow);
+    EXPECT_FALSE(reduction.matrix.row(0).kept);
+    EXPECT_TRUE(identical(reduction.matrix.column(0).bounds.lower, 1.0));
+    EXPECT_EQ(reduction.matrix.n_tightened(), 0);
+}
+
+TEST_F(SingletonTest, ExactConstant)
+{
     const Real constant = 1e6;
     const Real right = std::nextafter(constant + 3.0, kInfinity);
     const Reduction reduction =
         reduced(one_row(column(1.0, 10.0), single(3.0, constant, right, kInfinity)), kRow);
-    EXPECT_TRUE(identical(reduction.matrix.column(0).bounds.lower, 1.0));
-    EXPECT_EQ(reduction.matrix.n_tightened(), 0);
+    EXPECT_GT(reduction.matrix.column(0).bounds.lower, 1.0);
+    EXPECT_EQ(reduction.matrix.n_tightened(), 1);
 }
 
 TEST_F(SingletonTest, ZeroTolerance)
