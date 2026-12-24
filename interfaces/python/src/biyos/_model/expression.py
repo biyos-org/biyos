@@ -472,7 +472,17 @@ class IfElse(Operation):
 
 
 class Logical:
+    """A comparison or a condition: what logic applies to.
+
+    ``Comparison`` and ``Condition`` are logicals, and a list may hold both.
+    A logical is never built directly: comparisons and ``&``, ``|`` and ``~``
+    return it. ``Comparison`` and ``Condition`` list the operators.
+    """
+
     __slots__ = ()
+
+    def __init__(self) -> None:
+        raise TypeError("a logical is a Comparison or a Condition")
 
     def __and__(self, other: "Comparison | Condition") -> "Condition":
         """Return the condition that both hold.

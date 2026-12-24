@@ -194,6 +194,8 @@ quartodoc:
         - name: Condition
           include_inherited: true
           members: [operator, operands, __and__, __or__, __invert__]
+        - name: Logical
+          members: []
         - exp
         - log
         - sqrt
