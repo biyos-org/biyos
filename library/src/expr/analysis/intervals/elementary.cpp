@@ -325,6 +325,19 @@ Interval atanh(Interval value) noexcept
     return monotone(kAtanh, value);
 }
 
+Interval hypot(Interval left, Interval right) noexcept
+{
+    if (left.is_empty() || right.is_empty())
+    {
+        return Interval::empty();
+    }
+    const Interval x = abs(left);
+    const Interval y = abs(right);
+    const Real least = widen_down(std::hypot(x.lower(), y.lower()));
+    const Real most = widen_up(std::hypot(x.upper(), y.upper()));
+    return meet(Interval(least, most), kNonnegative);
+}
+
 Interval erf(Interval value) noexcept
 {
     return monotone(kErf, value);

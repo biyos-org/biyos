@@ -18,6 +18,7 @@ Interval tanh(Interval value) noexcept;
 Interval asinh(Interval value) noexcept;
 Interval acosh(Interval value) noexcept;
 Interval atanh(Interval value) noexcept;
+Interval hypot(Interval left, Interval right) noexcept;
 Interval erf(Interval value) noexcept;
 Interval entropy(Interval value) noexcept;
 

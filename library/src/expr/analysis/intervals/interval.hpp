@@ -41,6 +41,7 @@ static_assert(sizeof(Interval) == 2 * sizeof(Real));
 
 Interval operator+(Interval left, Interval right) noexcept;
 Interval operator-(Interval value) noexcept;
+Interval operator-(Interval left, Interval right) noexcept;
 Interval operator*(Interval left, Interval right) noexcept;
 Interval operator/(Interval left, Interval right) noexcept;
 Interval hull(Interval left, Interval right) noexcept;
