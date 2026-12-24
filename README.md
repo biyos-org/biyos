@@ -6,3 +6,5 @@
 </h1>
 
 <p align="center">© 2026 BIYOS Authors · <a href="LICENSE">Apache 2.0</a></p>
+
+<p align="center">The licence does not cover the biyos name and logo.</p>
