@@ -392,6 +392,7 @@ add_library(biyos_internal ${internal_kind}
     presolve/bricks.cpp
     presolve/derive.cpp
     presolve/duals.cpp
+    presolve/edges.cpp
     presolve/engine.cpp
     presolve/matrix.cpp
     presolve/notices.cpp

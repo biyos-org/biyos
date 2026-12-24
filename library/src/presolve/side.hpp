@@ -33,7 +33,6 @@ struct Derived
 struct Candidate
 {
     Side side;
-    Real bound;
     Derived derived;
 };
 

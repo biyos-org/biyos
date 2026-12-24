@@ -27,6 +27,7 @@ namespace
 using biyos::Family;
 using biyos::identical;
 using biyos::Index;
+using biyos::kEpsilon;
 using biyos::kInfinity;
 using biyos::Model;
 using biyos::Offset;
@@ -50,7 +51,15 @@ using biyos::test::tolerances_at;
 
 constexpr Real kFeastol = 1e-6;
 constexpr Real kCoarse = 1e-3;
+constexpr std::array<Index, 1> kFirst{0};
+constexpr Real kSlop = 4.0;
 const Real kAbove = std::nextafter(1.0, 2.0);
+
+void expect_slack(Real band, Real allowance, Real size, Real scale)
+{
+    EXPECT_LE(band, allowance / scale);
+    EXPECT_GE(band, (allowance - kSlop * kEpsilon * size) / scale);
+}
 
 Line single(Real coefficient, Real constant, Real lower, Real upper)
 {
@@ -225,7 +234,7 @@ TEST_F(SingletonTest, BothSides)
     EXPECT_EQ(bounded.origins.lower.row, 0);
     EXPECT_EQ(bounded.origins.upper.row, 0);
     EXPECT_TRUE(identical(bounded.bounds.band.relative, 0.0));
-    EXPECT_TRUE(identical(bounded.bounds.band.absolute, kFeastol));
+    expect_slack(bounded.bounds.band.absolute, 3.0 * kFeastol, 2.0 + 3.0 * kFeastol, 2.0);
 }
 
 TEST_F(SingletonTest, ScaledBand)
@@ -234,7 +243,7 @@ TEST_F(SingletonTest, ScaledBand)
         reduced(one_row(column(0.0, 10.0), single(4.0, 0.0, 2.0, kInfinity)), kRow);
     const Column &bounded = reduction.matrix.column(0);
     EXPECT_TRUE(identical(bounded.bounds.lower, 0.5));
-    EXPECT_TRUE(identical(bounded.bounds.band.absolute, kFeastol * 2.0 / 4.0));
+    expect_slack(bounded.bounds.band.absolute, 2.0 * kFeastol, 2.0 + 2.0 * kFeastol, 4.0);
 }
 
 TEST_F(SingletonTest, Negative)
@@ -258,6 +267,51 @@ TEST_F(SingletonTest, Loose)
     EXPECT_FALSE(reduction.matrix.row(0).kept);
     EXPECT_TRUE(changes.columns.empty());
     EXPECT_EQ(reduction.matrix.n_tightened(), 0);
+}
+
+TEST_F(SingletonTest, NearCap)
+{
+    const Reduction reduction =
+        reduced(one_row(column(-1.0, 0.0), single(1000.0, 0.0, -kInfinity, 0.0)), kRow);
+    const Column &bounded = reduction.matrix.column(0);
+    EXPECT_TRUE(identical(bounded.bounds.upper, 0.0));
+    expect_slack(bounded.bounds.band.absolute, kFeastol, kFeastol, 1000.0);
+    EXPECT_TRUE(identical(bounded.bounds.band.relative, 0.0));
+    EXPECT_EQ(bounded.origins.upper.row, kNone);
+    EXPECT_FALSE(reduction.matrix.row(0).kept);
+    EXPECT_TRUE(changes.columns.empty());
+    EXPECT_EQ(reduction.matrix.n_tightened(), 0);
+}
+
+TEST_F(SingletonTest, EqualTighter)
+{
+    Model model = one_row(column(0.0, 1.0), single(1.0, 0.0, -kInfinity, 1.0));
+    model.set_tolerances(Family::Constraint, kFirst, std::array{1e-9}, std::array{0.0});
+    const Reduction reduction = reduced(model, kRow);
+    const Column &bounded = reduction.matrix.column(0);
+    expect_slack(bounded.bounds.band.absolute, 1e-9, 1.0 + 1e-9, 1.0);
+    EXPECT_EQ(bounded.origins.upper.row, kNone);
+}
+
+TEST_F(SingletonTest, EqualLooser)
+{
+    Model model = one_row(column(0.0, 1.0), single(1.0, 0.0, -kInfinity, 1.0));
+    model.set_tolerances(Family::Constraint, kFirst, std::array{1e-3}, std::array{0.0});
+    const Reduction reduction = reduced(model, kRow);
+    const Column &bounded = reduction.matrix.column(0);
+    EXPECT_TRUE(identical(bounded.bounds.band.absolute, bounded.own.absolute));
+    EXPECT_TRUE(identical(bounded.bounds.band.relative, bounded.own.relative));
+}
+
+TEST_F(SingletonTest, EqualShifted)
+{
+    constexpr Real kShift = 1000.0;
+    const Tolerances tolerances = tolerances_at(kFeastol);
+    const Reduction reduction =
+        reduced(one_row(column(0.0, kShift), single(1.0, -kShift, -kInfinity, 0.0)), kRow);
+    const Column &bounded = reduction.matrix.column(0);
+    EXPECT_TRUE(identical(bounded.bounds.upper, kShift));
+    EXPECT_LE(tolerances.allowance(kShift, bounded.bounds.band), kFeastol);
 }
 
 TEST_F(SingletonTest, SmallScaleGap)

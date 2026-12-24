@@ -25,6 +25,12 @@ struct Bounds
     Band band;
 };
 
+struct Range
+{
+    Real lower;
+    Real upper;
+};
+
 struct Row
 {
     Real constant;
@@ -50,6 +56,8 @@ struct Column
 {
     Bounds bounds;
     Band own;
+    Range box;
+    Range edges;
     Origins origins;
     bool booked;
 };
@@ -80,7 +88,8 @@ class Matrix
     void book(Index j) noexcept;
     void remove(Index i) noexcept;
     void restore(const Model &model);
-    void tighten(Index j, const Bounds &bounds, const Origins &origins) noexcept;
+    void tighten(Index j, const Bounds &bounds, const Origins &origins, Range edges) noexcept;
+    void narrow(Index j, Band band, Range edges) noexcept;
 
   private:
     Lines across_;

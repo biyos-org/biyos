@@ -446,10 +446,13 @@ biyos_add_test(test_presolve
     presolve/reduce/test_fixed.cpp
     presolve/reduce/test_reduce.cpp
     presolve/reduce/test_singleton.cpp
+    presolve/test_band.cpp
     presolve/test_derive.cpp
     presolve/test_duals.cpp
+    presolve/test_edges.cpp
     presolve/test_engine.cpp
     presolve/test_matrix.cpp
+    presolve/utils/candidates.cpp
     presolve/utils/lines.cpp
     presolve/utils/registered.cpp
     presolve/utils/sides.cpp)

@@ -4,6 +4,7 @@
 #include "core/numeric/finite.hpp"
 #include "core/numeric/limits.hpp"
 #include "core/numeric/tolerances.hpp"
+#include "presolve/edges.hpp"
 #include "presolve/matrix.hpp"
 #include "presolve/side.hpp"
 
@@ -11,7 +12,6 @@
 #include <cmath>
 #include <cstddef>
 #include <optional>
-#include <span>
 
 namespace biyos::presolve
 {
@@ -63,7 +63,69 @@ std::optional<Candidate> candidate_of(const Relation &relation,
     {
         return std::nullopt;
     }
-    return Candidate{.side = side_of(row_side, coefficient), .bound = bound, .derived = derived};
+    return Candidate{.side = side_of(row_side, coefficient), .derived = derived};
+}
+
+Outcome tighten_side(Column &column,
+                     const Candidate &candidate,
+                     Index from,
+                     const Tolerances &tolerances) noexcept
+{
+    const Side side = candidate.side;
+    const Derived &derived = candidate.derived;
+    const Noisy rounded{.value = derived.value, .noise = derived.rounding};
+    if (!tighter(side, rounded, bound_at(column.bounds, side)))
+    {
+        return Outcome::Same;
+    }
+    const Noisy other = bound_of(column, opposite(side), tolerances);
+    origin_at(column.origins, side) = {.row = from, .reach = derived.reach.full};
+    if (const std::optional<Real> value = meet(side, derived, other))
+    {
+        column.bounds.lower = *value;
+        column.bounds.upper = *value;
+        return Outcome::Tightened;
+    }
+    if (conflicts(side, {.value = derived.value, .noise = derived.reach.full}, other))
+    {
+        return Outcome::Crossed;
+    }
+    bound_at(column.bounds, side) = derived.value;
+    return Outcome::Tightened;
+}
+
+Outcome tighten_sides(Column &column,
+                      const Candidates &candidates,
+                      Index from,
+                      const Tolerances &tolerances) noexcept
+{
+    Outcome outcome = Outcome::Same;
+    for (const std::optional<Candidate> &candidate : candidates)
+    {
+        if (!candidate)
+        {
+            continue;
+        }
+        const Outcome side = tighten_side(column, *candidate, from, tolerances);
+        if (side == Outcome::Crossed)
+        {
+            return side;
+        }
+        if (side == Outcome::Tightened)
+        {
+            outcome = side;
+        }
+    }
+    return outcome;
+}
+
+void narrow(Column &column, const Tolerances &tolerances) noexcept
+{
+    const Band band = band_within(column, tolerances);
+    if (narrower(band, column, tolerances))
+    {
+        column.bounds.band = band;
+    }
 }
 
 }
@@ -136,20 +198,23 @@ bool tighter(Side side, Noisy derived, Real bound) noexcept
     return beyond(side, derived, {.value = bound, .noise = 0.0});
 }
 
-Band tightest_of(std::span<const Source> sources,
-                 Real rounding,
-                 const Tolerances &tolerances) noexcept
+std::optional<Candidates> candidates_of(const Relation &relation,
+                                        const Tolerances &tolerances) noexcept
 {
-    Real tightest = kInfinity;
-    for (const Source &source : sources)
+    Candidates candidates;
+    for (std::size_t k = 0; k < kSides.size(); ++k)
     {
-        if (std::isfinite(source.bound))
+        if (!bounded(bound_at(relation.bounds, kSides[k])))
         {
-            const Real allowance = tolerances.allowance(source.bound, source.own);
-            tightest = (std::min)(tightest, allowance / source.scale);
+            continue;
+        }
+        candidates[k] = candidate_of(relation, kSides[k], tolerances);
+        if (!candidates[k])
+        {
+            return std::nullopt;
         }
     }
-    return {.absolute = (std::max)(rounding, tightest), .relative = 0.0};
+    return candidates;
 }
 
 std::optional<Real> meet(Side side, Derived derived, Noisy opposite) noexcept
@@ -170,6 +235,25 @@ bool conflicts(Side side, Noisy derived, Noisy opposite) noexcept
     return beyond(side, derived, opposite);
 }
 
+Outcome tighten(Column &column,
+                const Candidates &candidates,
+                Index from,
+                const Tolerances &tolerances) noexcept
+{
+    const bool moved = accept(column.edges, candidates);
+    const Outcome outcome = tighten_sides(column, candidates, from, tolerances);
+    if (outcome == Outcome::Tightened)
+    {
+        column.bounds.band = band_within(column, tolerances);
+    }
+    if (outcome == Outcome::Same && moved)
+    {
+        narrow(column, tolerances);
+        return Outcome::Narrowed;
+    }
+    return outcome;
+}
+
 bool admits(const Origins &origins,
             Real value,
             const Bounds &user,
@@ -179,53 +263,6 @@ bool admits(const Origins &origins,
     const Real lowered = value - origins.lower.reach;
     return tolerances.satisfies_lower(raised, user.lower, user.band) &&
            tolerances.satisfies_upper(lowered, user.upper, user.band);
-}
-
-std::optional<Candidates> candidates_of(const Relation &relation,
-                                        const Tolerances &tolerances) noexcept
-{
-    Candidates candidates;
-    for (std::size_t k = 0; k < kSides.size(); ++k)
-    {
-        if (!bounded(bound_at(relation.bounds, kSides[k])))
-        {
-            continue;
-        }
-        candidates[k] = candidate_of(relation, kSides[k], tolerances);
-        if (!candidates[k])
-        {
-            return std::nullopt;
-        }
-    }
-    return candidates;
-}
-
-Outcome tighten(Column &column,
-                const Candidate &candidate,
-                Index from,
-                const Tolerances &tolerances) noexcept
-{
-    const Side side = candidate.side;
-    const Derived &derived = candidate.derived;
-    const Noisy rounded{.value = derived.value, .noise = derived.rounding};
-    if (!tighter(side, rounded, bound_at(column.bounds, side)))
-    {
-        return Outcome::Same;
-    }
-    const Noisy other = bound_of(column, opposite(side), tolerances);
-    origin_at(column.origins, side) = {.row = from, .reach = derived.reach.full};
-    if (const std::optional<Real> value = meet(side, derived, other))
-    {
-        column.bounds.lower = *value;
-        column.bounds.upper = *value;
-        return Outcome::Tightened;
-    }
-    if (conflicts(side, {.value = derived.value, .noise = derived.reach.full}, other))
-    {
-        return Outcome::Crossed;
-    }
-    bound_at(column.bounds, side) = derived.value;
-    return Outcome::Tightened;
 }
 
 }

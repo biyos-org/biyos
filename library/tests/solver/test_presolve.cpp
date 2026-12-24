@@ -51,6 +51,7 @@ constexpr Real kNear = 1e-6;
 constexpr Index kPinned = 1;
 constexpr Real kFeastol = 1e-6;
 constexpr Real kCoarse = 1e-3;
+constexpr Real kTight = 1e-9;
 constexpr std::string_view kConflict =
     "presolve: constraint 2 conflicts with its bounds, so the solve runs without presolve";
 constexpr std::string_view kNamedConflict =
@@ -172,6 +173,19 @@ Model lone_model(const Lone &lone)
     const Constraint row{.function = 1, .lower = lone.lower, .upper = lone.upper};
     model.add_constraints(std::array{row});
     biyos::test::add_objective(model, 0, ObjectiveSense::Minimize);
+    return model;
+}
+
+Model narrowed()
+{
+    const Lone lone{.column = continuous(0.0, 1.0),
+                    .coefficient = 1.0,
+                    .lower = 0.0,
+                    .upper = 1.0,
+                    .cost = -1.0};
+    Model model = lone_model(lone);
+    const std::array<Index, 1> row{0};
+    model.set_tolerances(Family::Constraint, row, std::array{kTight}, std::array{kTight});
     return model;
 }
 
@@ -408,6 +422,18 @@ TEST_F(PresolveTest, PinMeets)
     }
 }
 
+TEST_F(PresolveTest, NearCap)
+{
+    const Lone lone{.column = continuous(-1.0, 0.0),
+                    .coefficient = 1000.0,
+                    .lower = -kInfinity,
+                    .upper = 0.0,
+                    .cost = -1000.0};
+    const Result reduced = solve(lone_model(lone));
+    EXPECT_EQ(reduced.termination, TerminationStatus::Optimal);
+    EXPECT_NEAR(reduced.point.x[0], 0.0, kNear);
+}
+
 TEST_F(PresolveTest, SmallScaleGap)
 {
     env.options().set_double(Option::FeasAbs, kCoarse);
@@ -420,4 +446,21 @@ TEST_F(PresolveTest, SmallScaleGap)
     const Result reduced = solve(lone_model(lone));
     EXPECT_EQ(reduced.termination, TerminationStatus::LocallySolved);
     EXPECT_NEAR(reduced.point.x[0], 1.0, kCoarse);
+}
+
+TEST_F(PresolveTest, CheckedNarrow)
+{
+    env.options().set_int(Option::Checking, static_cast<int>(Checking::Full));
+    const Result reduced = solve(narrowed());
+    EXPECT_EQ(reduced.termination, TerminationStatus::Optimal);
+    EXPECT_LE(reduced.point.x[0], 1.0 + kTight);
+}
+
+TEST_F(PresolveTest, NarrowWarm)
+{
+    const Result first = solve(narrowed());
+    const Result warm = solve(started(narrowed(), first));
+    const Result cold = solve(narrowed());
+    EXPECT_EQ(cold.termination, TerminationStatus::Optimal);
+    expect_same(warm, cold);
 }

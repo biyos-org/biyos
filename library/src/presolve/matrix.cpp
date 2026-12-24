@@ -3,6 +3,7 @@
 #include "core/memory/slice.hpp"
 #include "core/numbers.hpp"
 #include "core/numeric/identical.hpp"
+#include "core/numeric/limits.hpp"
 #include "core/numeric/tolerances.hpp"
 #include "core/numeric/zero.hpp"
 #include "model/model.hpp"
@@ -20,6 +21,7 @@ namespace
 
 constexpr Origins kGiven{.lower = {.row = kNone, .reach = 0.0},
                          .upper = {.row = kNone, .reach = 0.0}};
+constexpr Range kOpen{.lower = -kInfinity, .upper = kInfinity};
 
 Bounds bounds_of(Real lower, Real upper, Tolerance tolerance) noexcept
 {
@@ -35,8 +37,12 @@ std::vector<Column> columns_of(const Model &model)
         const Variable &variable = model.variable(j);
         const Tolerance tolerance = model.tolerance_of(Family::Variable, j);
         const Bounds bounds = bounds_of(variable.lower, variable.upper, tolerance);
-        columns.push_back(
-            {.bounds = bounds, .own = bounds.band, .origins = kGiven, .booked = false});
+        columns.push_back({.bounds = bounds,
+                           .own = bounds.band,
+                           .box = {.lower = variable.lower, .upper = variable.upper},
+                           .edges = kOpen,
+                           .origins = kGiven,
+                           .booked = false});
     }
     return columns;
 }
@@ -195,11 +201,12 @@ void Matrix::restore(const Model &model)
     pinned_ = 0;
 }
 
-void Matrix::tighten(Index j, const Bounds &bounds, const Origins &origins) noexcept
+void Matrix::tighten(Index j, const Bounds &bounds, const Origins &origins, Range edges) noexcept
 {
     Column &column = columns_[to_size(j)];
     column.bounds = bounds;
     column.origins = origins;
+    column.edges = edges;
     if (pinned(bounds.lower, bounds.upper))
     {
         ++pinned_;
@@ -208,6 +215,13 @@ void Matrix::tighten(Index j, const Bounds &bounds, const Origins &origins) noex
     {
         ++tightened_;
     }
+}
+
+void Matrix::narrow(Index j, Band band, Range edges) noexcept
+{
+    Column &column = columns_[to_size(j)];
+    column.bounds.band = band;
+    column.edges = edges;
 }
 
 }

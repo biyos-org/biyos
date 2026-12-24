@@ -1,0 +1,134 @@
+#include "candidates.hpp"
+#include "core/numbers.hpp"
+#include "core/numeric/identical.hpp"
+#include "core/numeric/limits.hpp"
+#include "core/numeric/tolerances.hpp"
+#include "lines.hpp"
+#include "presolve/edges.hpp"
+#include "presolve/matrix.hpp"
+#include "presolve/side.hpp"
+
+#include <gtest/gtest.h>
+
+#include <optional>
+
+namespace
+{
+
+using biyos::Band;
+using biyos::identical;
+using biyos::kInfinity;
+using biyos::Real;
+using biyos::Tolerances;
+using biyos::presolve::accept;
+using biyos::presolve::band_within;
+using biyos::presolve::Candidates;
+using biyos::presolve::Column;
+using biyos::presolve::narrower;
+using biyos::presolve::Range;
+using biyos::presolve::Side;
+using biyos::test::boxed;
+using biyos::test::candidate_at;
+
+constexpr Real kFeastol = 1e-6;
+constexpr Real kRounding = 1e-15;
+constexpr Band kBand{.absolute = kFeastol, .relative = kFeastol};
+
+Range open()
+{
+    return {.lower = -kInfinity, .upper = kInfinity};
+}
+
+Candidates lower_at(Real value, Real slack)
+{
+    return {candidate_at(Side::Lower, value, slack, kRounding), std::nullopt};
+}
+
+Candidates upper_at(Real value, Real slack)
+{
+    return {std::nullopt, candidate_at(Side::Upper, value, slack, kRounding)};
+}
+
+class EdgeTest : public testing::Test
+{
+  protected:
+    const Tolerances tolerances = biyos::test::tolerances_at(kFeastol);
+};
+
+}
+
+TEST_F(EdgeTest, AcceptLower)
+{
+    Range edges = open();
+    EXPECT_TRUE(accept(edges, lower_at(2.0, 0.5)));
+    EXPECT_TRUE(identical(edges.lower, 2.0 - (0.5 - kRounding)));
+    EXPECT_TRUE(identical(edges.upper, kInfinity));
+}
+
+TEST_F(EdgeTest, AcceptUpper)
+{
+    Range edges = open();
+    EXPECT_TRUE(accept(edges, upper_at(2.0, 0.5)));
+    EXPECT_TRUE(identical(edges.upper, 2.0 + (0.5 - kRounding)));
+    EXPECT_TRUE(identical(edges.lower, -kInfinity));
+}
+
+TEST_F(EdgeTest, AcceptInward)
+{
+    Range edges = open();
+    ASSERT_TRUE(accept(edges, lower_at(2.0, 0.5)));
+    const Real edge = edges.lower;
+    EXPECT_FALSE(accept(edges, lower_at(1.0, 0.1)));
+    EXPECT_TRUE(identical(edges.lower, edge));
+    EXPECT_TRUE(accept(edges, lower_at(1.9, 0.01)));
+    EXPECT_TRUE(identical(edges.lower, 1.9 - (0.01 - kRounding)));
+}
+
+TEST_F(EdgeTest, AcceptNone)
+{
+    Range edges = open();
+    EXPECT_FALSE(accept(edges, Candidates{}));
+    EXPECT_TRUE(identical(edges.lower, -kInfinity));
+    EXPECT_TRUE(identical(edges.upper, kInfinity));
+}
+
+TEST_F(EdgeTest, BoxRoom)
+{
+    const Column column = boxed(0.0, 10.0, kBand);
+    const Band band = band_within(column, tolerances);
+    EXPECT_TRUE(identical(band.absolute, tolerances.allowance(0.0, kBand)));
+    EXPECT_TRUE(identical(band.relative, 0.0));
+}
+
+TEST_F(EdgeTest, EdgeRoom)
+{
+    Column column = boxed(0.0, 10.0, kBand);
+    column.bounds.lower = 1.0;
+    column.edges.lower = 1.0 - 3e-7;
+    const Band band = band_within(column, tolerances);
+    EXPECT_TRUE(identical(band.absolute, column.bounds.lower - column.edges.lower));
+}
+
+TEST_F(EdgeTest, PassedSource)
+{
+    Column column = boxed(0.0, kInfinity, kBand);
+    ASSERT_TRUE(accept(column.edges, lower_at(2.0, 1.0)));
+    ASSERT_TRUE(accept(column.edges, lower_at(1.9, 0.01)));
+    column.bounds.lower = 2.0;
+    const Band band = band_within(column, tolerances);
+    EXPECT_TRUE(identical(band.absolute, 2.0 - (1.9 - (0.01 - kRounding))));
+}
+
+TEST_F(EdgeTest, Unbounded)
+{
+    const Column column = boxed(-kInfinity, kInfinity, kBand);
+    EXPECT_TRUE(identical(band_within(column, tolerances).absolute, kInfinity));
+    EXPECT_FALSE(narrower({.absolute = 0.0, .relative = 0.0}, column, tolerances));
+}
+
+TEST_F(EdgeTest, Narrower)
+{
+    const Column column = boxed(0.0, 10.0, kBand);
+    EXPECT_TRUE(narrower({.absolute = kFeastol / 2.0, .relative = 0.0}, column, tolerances));
+    EXPECT_FALSE(narrower({.absolute = 1e-3, .relative = 0.0}, column, tolerances));
+}
