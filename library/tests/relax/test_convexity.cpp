@@ -1,4 +1,5 @@
 #include "biyos/biyos.h"
+#include "builders.hpp"
 #include "core/env/env.hpp"
 #include "core/numbers.hpp"
 #include "core/numeric/limits.hpp"
@@ -7,7 +8,6 @@
 #include "core/timing/timer.hpp"
 #include "environment.hpp"
 #include "expr/analysis/curvature/shape.hpp"
-#include "expr/forms/terms.hpp"
 #include "model/evaluation/evaluation.hpp"
 #include "model/model.hpp"
 #include "relax/convexity.hpp"
@@ -28,7 +28,6 @@ namespace
 
 using biyos::Complement;
 using biyos::ConeKind;
-using biyos::Constraint;
 using biyos::Curvature;
 using biyos::Env;
 using biyos::Evaluation;
@@ -36,22 +35,25 @@ using biyos::Family;
 using biyos::Index;
 using biyos::kInfinity;
 using biyos::kNoRoot;
-using biyos::LinearTerm;
 using biyos::Lookup;
 using biyos::Member;
 using biyos::Model;
 using biyos::ObjectiveSense;
 using biyos::Offset;
-using biyos::QuadraticTerm;
 using biyos::Real;
 using biyos::SpecialOrderedSetKind;
 using biyos::Tolerances;
 using biyos::Variable;
 using biyos::VariableKind;
 using biyos::relax::Convexity;
-
-using Linear = std::vector<LinearTerm>;
-using Quadratic = std::vector<QuadraticTerm>;
+using biyos::test::add_expression;
+using biyos::test::add_function;
+using biyos::test::add_objective;
+using biyos::test::add_row;
+using biyos::test::continuous;
+using biyos::test::difference;
+using biyos::test::Quadratic;
+using biyos::test::square;
 
 constexpr Real kDrawLimit = 10.0;
 constexpr Real kSlack = 1e-9;
@@ -59,27 +61,11 @@ constexpr int kDraws = 400;
 constexpr int kTrials = 40;
 constexpr std::array kWeights{0.25, 0.5, 0.75};
 
-Variable continuous(Real lower, Real upper) noexcept
-{
-    return {.kind = VariableKind::Continuous, .lower = lower, .upper = upper};
-}
-
 Model plane(Real lower, Real upper)
 {
     Model model;
     model.add_variables(std::array{continuous(lower, upper), continuous(lower, upper)});
     return model;
-}
-
-Index add_function(Model &model, const Linear &linear, const Quadratic &quadratic)
-{
-    const Index function = model.n_functions();
-    const std::array<Index, 1> functions{function};
-    const std::array<Offset, 2> linear_starts{0, biyos::to_offset(linear.size())};
-    model.add_functions(std::array{0.0}, linear_starts, linear);
-    const std::array<Offset, 2> quadratic_starts{0, biyos::to_offset(quadratic.size())};
-    model.add_quadratic_terms(functions, quadratic_starts, quadratic);
-    return function;
 }
 
 Model lines()
@@ -90,46 +76,16 @@ Model lines()
     return model;
 }
 
-Index add_expression(Model &model, Offset root, const Quadratic &quadratic)
-{
-    const Index function = add_function(model, {}, quadratic);
-    model.attach_expressions(std::array{function}, std::array{root});
-    return function;
-}
-
 Offset unary(Model &model, int op, Index variable)
 {
     const std::array x{model.add_variable_node(variable)};
     return model.add_node(op, x, {});
 }
 
-Offset square(Model &model, Offset node)
-{
-    return model.add_node(BIYOS_OP_CPOW, std::array{node}, std::array{2.0});
-}
-
 Offset cube(Model &model, Index variable)
 {
     const std::array x{model.add_variable_node(variable)};
     return model.add_node(BIYOS_OP_CPOW, x, std::array{3.0});
-}
-
-Offset difference(Model &model, Offset left, Offset right)
-{
-    return model.add_node(BIYOS_OP_SUM, std::array{left, right}, std::array{0.0, 1.0, -1.0});
-}
-
-void add_row(Model &model, Index function, Real lower, Real upper)
-{
-    model.add_constraints(
-        std::array{Constraint{.function = function, .lower = lower, .upper = upper}});
-}
-
-void add_objective(Model &model, Index function, ObjectiveSense sense)
-{
-    biyos::Objective objective = biyos::default_objective(function, 0);
-    objective.sense = sense;
-    model.add_objectives(std::array{objective});
 }
 
 Quadratic form(Real xx, Real xy, Real yy)
