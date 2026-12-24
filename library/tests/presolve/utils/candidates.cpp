@@ -3,24 +3,22 @@
 #include "core/numbers.hpp"
 #include "core/numeric/limits.hpp"
 #include "core/numeric/tolerances.hpp"
+#include "presolve/bounds/side.hpp"
 #include "presolve/matrix.hpp"
-#include "presolve/side.hpp"
 
 #include <algorithm>
 
 namespace biyos::test
 {
 
-presolve::Column boxed(Real lower, Real upper, Band band) noexcept
+presolve::Limits boxed(Real lower, Real upper, Band band) noexcept
 {
     const presolve::Origin given{.row = presolve::kNone, .reach = 0.0};
     return {.bounds = {.lower = lower, .upper = upper, .band = band},
             .own = band,
             .box = {.lower = lower, .upper = upper},
             .edges = {.lower = -kInfinity, .upper = kInfinity},
-            .extent = {.lower = -kInfinity, .upper = kInfinity},
-            .origins = {.lower = given, .upper = given},
-            .booked = false};
+            .origins = {.lower = given, .upper = given}};
 }
 
 presolve::Candidate candidate_at(presolve::Side side,

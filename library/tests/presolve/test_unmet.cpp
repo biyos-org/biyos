@@ -62,7 +62,7 @@ Model paired(Real lower, Real upper)
 void pin(Matrix &matrix)
 {
     const Bounds bounds{.lower = 1.0, .upper = 1.0, .band = matrix.column(0).bounds.band};
-    matrix.tighten(0, bounds, Origins{.lower = kDerived, .upper = kDerived}, kEdges);
+    matrix.tighten_column(0, bounds, Origins{.lower = kDerived, .upper = kDerived}, kEdges);
     matrix.remove(kPinning);
 }
 
@@ -122,7 +122,26 @@ TEST(UnmetTest, NarrowedBand)
 {
     Matrix matrix(paired(21.5 + 30.0 * kFeastol, 1.0));
     EXPECT_FALSE(judged(matrix).has_value());
-    matrix.narrow(0, Band{.absolute = 0.0, .relative = 0.0}, matrix.column(0).edges);
+    matrix.narrow_column(0, Band{.absolute = 0.0, .relative = 0.0}, matrix.column(0).edges);
+    EXPECT_TRUE(judged(matrix).has_value());
+}
+
+TEST(UnmetTest, MergedRow)
+{
+    Matrix matrix(paired(3.5, 1.0));
+    const Bounds bounds{.lower = 40.0, .upper = kInfinity, .band = matrix.row(kKept).bounds.band};
+    const Range edges{.lower = 40.0, .upper = kInfinity};
+    matrix.tighten_row(kKept, bounds, Origins{.lower = kDerived, .upper = kGiven}, edges);
+    const std::optional<Conflict> conflict = judged(matrix);
+    ASSERT_TRUE(conflict.has_value());
+    EXPECT_EQ(conflict->index, kPinning);
+}
+
+TEST(UnmetTest, NarrowedRow)
+{
+    Matrix matrix(paired(21.5 + 30.0 * kFeastol, 1.0));
+    EXPECT_FALSE(judged(matrix).has_value());
+    matrix.narrow_row(kKept, Band{.absolute = 0.0, .relative = 0.0}, matrix.row(kKept).edges);
     EXPECT_TRUE(judged(matrix).has_value());
 }
 

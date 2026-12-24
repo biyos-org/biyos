@@ -77,6 +77,7 @@ DEFAULTS = {
     "maxnodes": 2147483647,
     "branchrule": "fractional",
     "ipm_pairs": "penalty",
+    "pre_dup": True,
 }
 
 VALUES = {
@@ -142,6 +143,7 @@ VALUES = {
     "maxnodes": 100,
     "branchrule": "fractional",
     "ipm_pairs": "penalty",
+    "pre_dup": False,
 }
 
 ENVIRONMENT = {"threads"}

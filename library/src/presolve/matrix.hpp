@@ -31,15 +31,6 @@ struct Range
     Real upper;
 };
 
-struct Row
-{
-    Real constant;
-    Bounds bounds;
-    Index live;
-    bool affine;
-    bool kept;
-};
-
 struct Origin
 {
     Index row;
@@ -52,14 +43,26 @@ struct Origins
     Origin upper;
 };
 
-struct Column
+struct Limits
 {
     Bounds bounds;
     Band own;
     Range box;
     Range edges;
-    Range extent;
     Origins origins;
+};
+
+struct Row : Limits
+{
+    Real constant;
+    Index live;
+    bool affine;
+    bool kept;
+};
+
+struct Column : Limits
+{
+    Range extent;
     bool booked;
 };
 
@@ -89,11 +92,21 @@ class Matrix
     void book(Index j) noexcept;
     void remove(Index i) noexcept;
     void restore(const Model &model);
-    void tighten(Index j, const Bounds &bounds, const Origins &origins, Range edges) noexcept;
-    void narrow(Index j, Band band, Range edges) noexcept;
+    void tighten_column(Index j,
+                        const Bounds &bounds,
+                        const Origins &origins,
+                        Range edges) noexcept;
+    void narrow_column(Index j, Band band, Range edges) noexcept;
     void confine(Index j, Range extent) noexcept;
+    void tighten_row(Index i, const Bounds &bounds, const Origins &origins, Range edges) noexcept;
+    void narrow_row(Index i, Band band, Range edges) noexcept;
 
   private:
+    void tighten(Limits &limits,
+                 const Bounds &bounds,
+                 const Origins &origins,
+                 Range edges) noexcept;
+
     Lines across_;
     Lines down_;
     std::vector<Column> columns_;

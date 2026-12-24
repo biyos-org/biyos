@@ -571,10 +571,19 @@ constexpr std::array kTable{
         .doc = "The treatment of complementarity pairs in an interior point method: penalty.",
         .versions = {.since = {0, 1, 0}},
     },
+    OptionSpec{
+        .id = Option::PresolveDuplicate,
+        .name = "pre_dup",
+        .scope = Scope::Model,
+        .rule = BoolRule{.default_value = true},
+        .doc = "Let presolve merge a linear constraint that is a multiple of another into the "
+               "bounds of the other.",
+        .versions = {.since = {0, 1, 0}},
+    },
 };
 
 static_assert(well_formed(kTable, kProject));
-static_assert(kTable.size() == static_cast<std::size_t>(Option::IpmPairs));
+static_assert(kTable.size() == static_cast<std::size_t>(Option::PresolveDuplicate));
 
 }
 

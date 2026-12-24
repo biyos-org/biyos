@@ -4,9 +4,9 @@
 #include "core/numeric/limits.hpp"
 #include "core/numeric/tolerances.hpp"
 #include "lines.hpp"
-#include "presolve/edges.hpp"
+#include "presolve/bounds/edges.hpp"
+#include "presolve/bounds/side.hpp"
 #include "presolve/matrix.hpp"
-#include "presolve/side.hpp"
 
 #include <gtest/gtest.h>
 
@@ -28,6 +28,7 @@ using biyos::presolve::Column;
 using biyos::presolve::confine;
 using biyos::presolve::farthest;
 using biyos::presolve::inside;
+using biyos::presolve::Limits;
 using biyos::presolve::narrower;
 using biyos::presolve::Range;
 using biyos::presolve::Side;
@@ -41,6 +42,11 @@ constexpr Band kBand{.absolute = kFeastol, .relative = kFeastol};
 Range open()
 {
     return {.lower = -kInfinity, .upper = kInfinity};
+}
+
+Column column_of(Real lower, Real upper, Band band)
+{
+    return {boxed(lower, upper, band), open(), false};
 }
 
 Candidates lower_at(Real value, Real slack)
@@ -142,7 +148,7 @@ TEST_F(EdgeTest, ConfineBeyondEdges)
 
 TEST_F(EdgeTest, FarthestExtent)
 {
-    Column column = boxed(0.0, 10.0, kBand);
+    Column column = column_of(0.0, 10.0, kBand);
     column.extent = {.lower = 1.0, .upper = 3.0};
     EXPECT_TRUE(identical(farthest(column, 2.5, tolerances), 1.5));
     EXPECT_TRUE(identical(farthest(column, 1.5, tolerances), 1.5));
@@ -150,7 +156,7 @@ TEST_F(EdgeTest, FarthestExtent)
 
 TEST_F(EdgeTest, FarthestBox)
 {
-    const Column column = boxed(0.0, 10.0, kBand);
+    const Column column = column_of(0.0, 10.0, kBand);
     const Real upper = tolerances.accepted(0.0, 10.0, kBand).upper;
     EXPECT_TRUE(identical(farthest(column, 2.0, tolerances), upper - 2.0));
     EXPECT_GE(upper, 10.0 + tolerances.allowance(10.0, kBand));
@@ -158,72 +164,74 @@ TEST_F(EdgeTest, FarthestBox)
 
 TEST_F(EdgeTest, FarthestOutside)
 {
-    Column column = boxed(0.0, 10.0, kBand);
+    Column column = column_of(0.0, 10.0, kBand);
     column.extent = {.lower = 1.0, .upper = 3.0};
     EXPECT_TRUE(identical(farthest(column, 4.0, tolerances), 3.0));
 }
 
 TEST_F(EdgeTest, FarthestOpen)
 {
-    const Column column = boxed(-kInfinity, kInfinity, kBand);
+    const Column column = column_of(-kInfinity, kInfinity, kBand);
     EXPECT_TRUE(identical(farthest(column, 0.0, tolerances), kInfinity));
 }
 
 TEST_F(EdgeTest, BoxRoom)
 {
-    const Column column = boxed(0.0, 10.0, kBand);
-    const Band band = band_within(column, tolerances);
+    const Limits limits = boxed(0.0, 10.0, kBand);
+    const Band band = band_within(limits, tolerances);
     EXPECT_TRUE(identical(band.absolute, tolerances.allowance(0.0, kBand)));
     EXPECT_TRUE(identical(band.relative, 0.0));
 }
 
 TEST_F(EdgeTest, EdgeRoom)
 {
-    Column column = boxed(0.0, 10.0, kBand);
-    column.bounds.lower = 1.0;
-    column.edges.lower = 1.0 - 3e-7;
-    const Band band = band_within(column, tolerances);
-    EXPECT_TRUE(identical(band.absolute, column.bounds.lower - column.edges.lower));
+    Limits limits = boxed(0.0, 10.0, kBand);
+    limits.bounds.lower = 1.0;
+    limits.edges.lower = 1.0 - 3e-7;
+    const Band band = band_within(limits, tolerances);
+    EXPECT_TRUE(identical(band.absolute, limits.bounds.lower - limits.edges.lower));
 }
 
 TEST_F(EdgeTest, PassedSource)
 {
-    Column column = boxed(0.0, kInfinity, kBand);
-    ASSERT_TRUE(accept(column.edges, lower_at(2.0, 1.0)));
-    ASSERT_TRUE(accept(column.edges, lower_at(1.9, 0.01)));
-    column.bounds.lower = 2.0;
-    const Band band = band_within(column, tolerances);
+    Limits limits = boxed(0.0, kInfinity, kBand);
+    ASSERT_TRUE(accept(limits.edges, lower_at(2.0, 1.0)));
+    ASSERT_TRUE(accept(limits.edges, lower_at(1.9, 0.01)));
+    limits.bounds.lower = 2.0;
+    const Band band = band_within(limits, tolerances);
     EXPECT_TRUE(identical(band.absolute, 2.0 - (1.9 - (0.01 - kRounding))));
 }
 
 TEST_F(EdgeTest, Unbounded)
 {
-    const Column column = boxed(-kInfinity, kInfinity, kBand);
-    EXPECT_TRUE(identical(band_within(column, tolerances).absolute, kInfinity));
-    EXPECT_FALSE(narrower({.absolute = 0.0, .relative = 0.0}, column, tolerances));
+    const Limits limits = boxed(-kInfinity, kInfinity, kBand);
+    EXPECT_TRUE(identical(band_within(limits, tolerances).absolute, kInfinity));
+    EXPECT_FALSE(narrower(limits, tolerances));
 }
 
 TEST_F(EdgeTest, Narrower)
 {
-    const Column column = boxed(0.0, 10.0, kBand);
-    EXPECT_TRUE(narrower({.absolute = kFeastol / 2.0, .relative = 0.0}, column, tolerances));
-    EXPECT_FALSE(narrower({.absolute = 1e-3, .relative = 0.0}, column, tolerances));
+    Limits limits = boxed(0.0, 10.0, kBand);
+    limits.edges.upper = 10.0 + 1e-3;
+    EXPECT_FALSE(narrower(limits, tolerances));
+    limits.edges.upper = 10.0 + 5e-6;
+    EXPECT_TRUE(narrower(limits, tolerances));
 }
 
 TEST_F(EdgeTest, Inside)
 {
-    Column column = boxed(0.0, 10.0, kBand);
-    column.edges = {.lower = 1.0, .upper = 2.0};
-    EXPECT_TRUE(inside(column, 1.0));
-    EXPECT_TRUE(inside(column, 2.0));
-    EXPECT_FALSE(inside(column, std::nextafter(1.0, 0.0)));
-    EXPECT_FALSE(inside(column, std::nextafter(2.0, 3.0)));
+    Limits limits = boxed(0.0, 10.0, kBand);
+    limits.edges = {.lower = 1.0, .upper = 2.0};
+    EXPECT_TRUE(inside(limits, 1.0));
+    EXPECT_TRUE(inside(limits, 2.0));
+    EXPECT_FALSE(inside(limits, std::nextafter(1.0, 0.0)));
+    EXPECT_FALSE(inside(limits, std::nextafter(2.0, 3.0)));
 }
 
 TEST_F(EdgeTest, InsideBox)
 {
-    const Column column = boxed(0.0, 1.0, kBand);
-    EXPECT_TRUE(inside(column, 1.0));
-    EXPECT_FALSE(inside(column, 1.0 + kFeastol / 2.0));
-    EXPECT_FALSE(inside(column, -kFeastol / 2.0));
+    const Limits limits = boxed(0.0, 1.0, kBand);
+    EXPECT_TRUE(inside(limits, 1.0));
+    EXPECT_FALSE(inside(limits, 1.0 + kFeastol / 2.0));
+    EXPECT_FALSE(inside(limits, -kFeastol / 2.0));
 }

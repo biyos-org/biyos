@@ -22,6 +22,7 @@ namespace
 constexpr Real kFloor = 0.1;
 constexpr Real kMove = 10.0;
 constexpr Offset kRoundings = 5;
+constexpr Real kRatioRoundings = 3.0;
 
 bool same_infinity(Real a, Real b)
 {
@@ -284,6 +285,12 @@ Real Tolerances::rounding(Real magnitude, Real factors, Offset terms) noexcept
 bool Tolerances::exceeds(Noisy a, Noisy b) noexcept
 {
     return !(a.value - b.value <= a.noise + b.noise);
+}
+
+bool Tolerances::same_ratio(Real ratio, Real reference) noexcept
+{
+    const Real spread = kRatioRoundings * kEpsilon * std::abs(reference);
+    return std::isnormal(reference) && std::abs(ratio - reference) <= spread;
 }
 
 bool Tolerances::is_integral(Real x) const noexcept

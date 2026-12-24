@@ -1,11 +1,11 @@
-#include "presolve/edges.hpp"
+#include "presolve/bounds/edges.hpp"
 
 #include "core/numbers.hpp"
 #include "core/numeric/finite.hpp"
 #include "core/numeric/limits.hpp"
 #include "core/numeric/tolerances.hpp"
+#include "presolve/bounds/side.hpp"
 #include "presolve/matrix.hpp"
-#include "presolve/side.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -92,20 +92,20 @@ bool shifted(Range &range,
     return moved;
 }
 
-Real room_at(const Column &column, Side side, const Tolerances &tolerances) noexcept
+Real room_at(const Limits &limits, Side side, const Tolerances &tolerances) noexcept
 {
-    const Real bound = bound_at(column.bounds, side);
+    const Real bound = bound_at(limits.bounds, side);
     if (!bounded(bound))
     {
         return kInfinity;
     }
-    const Real accepted = inset(side, bound, edge_at(column.edges, side));
-    const Real box = edge_at(column.box, side);
+    const Real accepted = inset(side, bound, edge_at(limits.edges, side));
+    const Real box = edge_at(limits.box, side);
     if (!bounded(box))
     {
         return accepted;
     }
-    const Real given = inset(side, bound, box) + tolerances.allowance(box, column.own);
+    const Real given = inset(side, bound, box) + tolerances.allowance(box, limits.own);
     return (std::min)(accepted, given);
 }
 
@@ -130,19 +130,20 @@ Real farthest(const Column &column, Real value, const Tolerances &tolerances) no
     return (std::max)({0.0, value - lower, upper - value});
 }
 
-Band band_within(const Column &column, const Tolerances &tolerances) noexcept
+Band band_within(const Limits &limits, const Tolerances &tolerances) noexcept
 {
-    const Real lower = room_at(column, Side::Lower, tolerances);
-    const Real upper = room_at(column, Side::Upper, tolerances);
+    const Real lower = room_at(limits, Side::Lower, tolerances);
+    const Real upper = room_at(limits, Side::Upper, tolerances);
     return {.absolute = (std::max)(0.0, (std::min)(lower, upper)), .relative = 0.0};
 }
 
-bool narrower(Band band, const Column &column, const Tolerances &tolerances) noexcept
+bool narrower(const Limits &limits, const Tolerances &tolerances) noexcept
 {
     for (const Side side : kSides)
     {
-        const Real bound = bound_at(column.bounds, side);
-        if (bounded(bound) && band.absolute < tolerances.allowance(bound, column.bounds.band))
+        const Real bound = bound_at(limits.bounds, side);
+        const Real room = room_at(limits, side, tolerances);
+        if (bounded(bound) && room < tolerances.allowance(bound, limits.bounds.band))
         {
             return true;
         }
@@ -150,10 +151,10 @@ bool narrower(Band band, const Column &column, const Tolerances &tolerances) noe
     return false;
 }
 
-bool inside(const Column &column, Real value) noexcept
+bool inside(const Limits &limits, Real value) noexcept
 {
-    const Real lower = (std::max)(column.edges.lower, column.box.lower);
-    const Real upper = (std::min)(column.edges.upper, column.box.upper);
+    const Real lower = (std::max)(limits.edges.lower, limits.box.lower);
+    const Real upper = (std::min)(limits.edges.upper, limits.box.upper);
     return lower <= value && value <= upper;
 }
 

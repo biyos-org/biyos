@@ -645,6 +645,45 @@ TEST(ToleranceTest, Exceeds)
     EXPECT_FALSE(Tolerances::exceeds({.value = 1.0, .noise = 0.5}, {.value = 0.5}));
 }
 
+TEST(ToleranceTest, SameRatio)
+{
+    EXPECT_TRUE(Tolerances::same_ratio(2.0, 2.0));
+    EXPECT_TRUE(Tolerances::same_ratio(2.0 + 6.0 * kEpsilon, 2.0));
+    EXPECT_TRUE(Tolerances::same_ratio(2.0 - 6.0 * kEpsilon, 2.0));
+    EXPECT_FALSE(Tolerances::same_ratio(2.0 + 8.0 * kEpsilon, 2.0));
+    EXPECT_FALSE(Tolerances::same_ratio(2.0 - 8.0 * kEpsilon, 2.0));
+    EXPECT_TRUE(Tolerances::same_ratio(-0.5 - 1.5 * kEpsilon, -0.5));
+    EXPECT_FALSE(Tolerances::same_ratio(-0.5 - 2.0 * kEpsilon, -0.5));
+    EXPECT_FALSE(Tolerances::same_ratio(2.0, -2.0));
+}
+
+TEST(ToleranceTest, SameRatioNonfinite)
+{
+    const Real subnormal = std::numeric_limits<Real>::denorm_min();
+    EXPECT_FALSE(Tolerances::same_ratio(0.0, 0.0));
+    EXPECT_FALSE(Tolerances::same_ratio(subnormal, subnormal));
+    EXPECT_FALSE(Tolerances::same_ratio(kInfinity, kInfinity));
+    EXPECT_FALSE(Tolerances::same_ratio(kNan, 1.0));
+    EXPECT_FALSE(Tolerances::same_ratio(1.0, kNan));
+    EXPECT_FALSE(Tolerances::same_ratio(kInfinity, 1.0));
+}
+
+TEST(ToleranceTest, SameRatioRounded)
+{
+    for (const Real scale : {3.0, -0.1, 1.0 / 3.0, 1e10, -7e-9})
+    {
+        SCOPED_TRACE(scale);
+        const Real first = 1.0 / 7.0;
+        const Real reference = (scale * first) / first;
+        for (int k = 1; k <= 64; ++k)
+        {
+            const Real coefficient = k / 7.0 + 1.0 / k;
+            const Real ratio = (scale * coefficient) / coefficient;
+            EXPECT_TRUE(Tolerances::same_ratio(ratio, reference));
+        }
+    }
+}
+
 TEST(ToleranceTest, ExceedsNonfinite)
 {
     EXPECT_TRUE(Tolerances::exceeds({.value = kNan}, {.value = 0.0}));

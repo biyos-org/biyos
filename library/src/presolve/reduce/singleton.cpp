@@ -3,13 +3,13 @@
 #include "core/numbers.hpp"
 #include "core/numeric/identical.hpp"
 #include "core/numeric/tolerances.hpp"
-#include "presolve/derive.hpp"
+#include "presolve/bounds/derive.hpp"
+#include "presolve/bounds/edges.hpp"
+#include "presolve/bounds/side.hpp"
 #include "presolve/duals.hpp"
-#include "presolve/edges.hpp"
 #include "presolve/matrix.hpp"
 #include "presolve/reduce/reduce.hpp"
 #include "presolve/reduction.hpp"
-#include "presolve/side.hpp"
 
 #include <algorithm>
 #include <optional>
@@ -74,12 +74,13 @@ Outcome bound(Matrix &matrix,
     {
     case Outcome::Same:
     case Outcome::Crossed:
+    case Outcome::Refused:
         break;
     case Outcome::Narrowed:
-        matrix.narrow(k, column.bounds.band, column.edges);
+        matrix.narrow_column(k, column.bounds.band, column.edges);
         break;
     case Outcome::Tightened:
-        matrix.tighten(k, column.bounds, column.origins, column.edges);
+        matrix.tighten_column(k, column.bounds, column.origins, column.edges);
         changes.columns.push_back(k);
         break;
     }
@@ -101,6 +102,7 @@ std::optional<Single> single_of(const Matrix &matrix, Index row, const Tolerance
     }
     const Relation relation{.constant = *constant,
                             .coefficient = entry.coefficient,
+                            .shift = {.value = 0.0, .noise = 0.0},
                             .chained = chained_of(matrix, row, tolerances),
                             .spread = spread_of(matrix, row, tolerances),
                             .bounds = matrix.row(row).bounds};
@@ -126,7 +128,7 @@ void Singleton::do_reduce(const Queue &queue, Reduction &reduction, Queue &chang
         {
             continue;
         }
-        if (bound(matrix, *single, *candidates, tolerances_, changes) == Outcome::Crossed)
+        if (stops(bound(matrix, *single, *candidates, tolerances_, changes)))
         {
             reduction.conflict = Conflict{.family = Family::Constraint, .index = i};
             return;

@@ -5,9 +5,9 @@
 #include "core/numeric/tolerances.hpp"
 #include "lines.hpp"
 #include "model/model.hpp"
-#include "presolve/derive.hpp"
+#include "presolve/bounds/derive.hpp"
+#include "presolve/bounds/side.hpp"
 #include "presolve/matrix.hpp"
-#include "presolve/side.hpp"
 
 #include <gtest/gtest.h>
 
@@ -32,9 +32,9 @@ using biyos::Tolerances;
 using biyos::presolve::Candidate;
 using biyos::presolve::Candidates;
 using biyos::presolve::candidates_of;
-using biyos::presolve::Column;
 using biyos::presolve::Derived;
 using biyos::presolve::kNone;
+using biyos::presolve::Limits;
 using biyos::presolve::Matrix;
 using biyos::presolve::meet;
 using biyos::presolve::Outcome;
@@ -50,9 +50,10 @@ using biyos::test::tolerances_at;
 
 constexpr Real kFeastol = 1e-6;
 constexpr Real kRounding = 1e-15;
+constexpr Real kSlack = 1e-14;
 constexpr Band kBand{.absolute = kFeastol, .relative = kFeastol};
 
-Column box(Real lower, Real upper)
+Limits box(Real lower, Real upper)
 {
     return biyos::test::boxed(lower, upper, kBand);
 }
@@ -65,6 +66,28 @@ Candidate at_lower(Real value, Real slack)
 Candidate at_upper(Real value, Real slack)
 {
     return candidate_at(Side::Upper, value, slack, kRounding);
+}
+
+Relation shifted(Real shift)
+{
+    return {.constant = {.value = 3.0, .noise = 0.0},
+            .coefficient = 2.0,
+            .shift = {.value = shift, .noise = 0.0},
+            .chained = 0.0,
+            .bounds = {.lower = 5.0, .upper = kInfinity, .band = kBand}};
+}
+
+Relation mismatched(Real mismatch)
+{
+    Relation relation = shifted(0.0);
+    relation.mismatch = mismatch;
+    return relation;
+}
+
+Real shifted_noise()
+{
+    const Real unit = 2.0 * kEpsilon;
+    return unit * 2.0 + unit * tolerances_at(kFeastol).allowance(5.0, kBand);
 }
 
 Model pinned_row()
@@ -213,6 +236,7 @@ TEST(DerivationTest, Radius)
     constexpr Real kScale = 2.089953750819294;
     const Relation relation{.constant = {.value = 0.0, .noise = 0.0},
                             .coefficient = kScale,
+                            .shift = {.value = 0.0, .noise = 0.0},
                             .chained = 0.0,
                             .bounds = {.lower = 0.0, .upper = kInfinity, .band = Band{}}};
     const Tolerances tolerances = tolerances_at(kFeastol);
@@ -229,6 +253,7 @@ TEST(DerivationTest, Thin)
     const Real allowance = tolerances.allowance(0.0, Band{});
     Relation relation{.constant = {.value = 0.0, .noise = 0.49 * allowance},
                       .coefficient = kCoefficient,
+                      .shift = {.value = 0.0, .noise = 0.0},
                       .chained = 0.0,
                       .bounds = {.lower = 0.0, .upper = kInfinity, .band = Band{}}};
     EXPECT_TRUE(candidates_of(relation, tolerances).has_value());
@@ -240,6 +265,7 @@ TEST(DerivationTest, Largest)
 {
     const Relation relation{.constant = {.value = 0.0, .noise = 0.0},
                             .coefficient = 3.0,
+                            .shift = {.value = 0.0, .noise = 0.0},
                             .chained = 0.0,
                             .bounds = {.lower = -kInfinity, .upper = kLargest, .band = Band{}}};
     const std::optional<Candidates> candidates = candidates_of(relation, tolerances_at(kFeastol));
@@ -251,6 +277,7 @@ TEST(DerivationTest, Outward)
 {
     const Relation relation{.constant = {.value = 0.0, .noise = 1e-7},
                             .coefficient = 2.0,
+                            .shift = {.value = 0.0, .noise = 0.0},
                             .chained = 0.0,
                             .spread = 1e-3,
                             .bounds = {.lower = -kInfinity, .upper = 1.0, .band = Band{}}};
@@ -269,6 +296,7 @@ TEST(DerivationTest, OutwardOpen)
 {
     const Relation relation{.constant = {.value = 0.0, .noise = 0.0},
                             .coefficient = 1.0,
+                            .shift = {.value = 0.0, .noise = 0.0},
                             .chained = 0.0,
                             .bounds = {.lower = 0.0, .upper = kInfinity, .band = Band{}}};
     const std::optional<Candidates> candidates = candidates_of(relation, tolerances_at(kFeastol));
@@ -292,7 +320,7 @@ TEST(DerivationTest, BoundOf)
                                          .band = {.absolute = 0.0, .relative = 0.0}};
     const biyos::presolve::Origins origins{.lower = {.row = 0, .reach = 3e-7},
                                            .upper = matrix.column(3).origins.upper};
-    matrix.tighten(3, bounds, origins, matrix.column(3).edges);
+    matrix.tighten_column(3, bounds, origins, matrix.column(3).edges);
     const Tolerances tolerances = tolerances_at(kFeastol);
     const Noisy lower = biyos::presolve::bound_of(matrix.column(3), Side::Lower, tolerances);
     const Noisy upper = biyos::presolve::bound_of(matrix.column(3), Side::Upper, tolerances);
@@ -300,6 +328,67 @@ TEST(DerivationTest, BoundOf)
     EXPECT_TRUE(identical(lower.noise, 3e-7));
     EXPECT_TRUE(identical(upper.value, 10.0));
     EXPECT_NEAR(upper.noise, 1e-5, 1e-20);
+}
+
+TEST(DerivationTest, Unshifted)
+{
+    const std::optional<Candidates> candidates =
+        biyos::presolve::candidates_of(shifted(0.0), tolerances_at(kFeastol));
+    ASSERT_TRUE(candidates.has_value());
+    const std::optional<Candidate> &lower = (*candidates)[0];
+    ASSERT_TRUE(lower.has_value());
+    EXPECT_FALSE((*candidates)[1].has_value());
+    EXPECT_TRUE(identical(lower->derived.value, 1.0));
+    EXPECT_TRUE(identical(lower->derived.rounding, shifted_noise() / 2.0));
+}
+
+TEST(DerivationTest, Shifted)
+{
+    const std::optional<Candidates> candidates =
+        biyos::presolve::candidates_of(shifted(1.0), tolerances_at(kFeastol));
+    ASSERT_TRUE(candidates.has_value());
+    const std::optional<Candidate> &lower = (*candidates)[0];
+    ASSERT_TRUE(lower.has_value());
+    EXPECT_TRUE(identical(lower->derived.value, 2.0));
+    EXPECT_TRUE(identical(lower->derived.rounding, (shifted_noise() + 4.0 * kEpsilon) / 2.0));
+}
+
+TEST(DerivationTest, ShiftedTiny)
+{
+    const std::optional<Candidates> candidates =
+        biyos::presolve::candidates_of(shifted(1e-300), tolerances_at(kFeastol));
+    ASSERT_TRUE(candidates.has_value());
+    const std::optional<Candidate> &lower = (*candidates)[0];
+    ASSERT_TRUE(lower.has_value());
+    EXPECT_TRUE(identical(lower->derived.rounding, shifted_noise() / 2.0));
+}
+
+TEST(DerivationTest, Mismatched)
+{
+    const Tolerances tolerances = tolerances_at(kFeastol);
+    const std::optional<Candidates> candidates =
+        biyos::presolve::candidates_of(mismatched(1e-6), tolerances);
+    ASSERT_TRUE(candidates.has_value());
+    const std::optional<Candidate> &lower = (*candidates)[0];
+    ASSERT_TRUE(lower.has_value());
+    const Real allowance = tolerances.allowance(5.0, kBand);
+    EXPECT_TRUE(identical(lower->derived.rounding, shifted_noise() / 2.0));
+    EXPECT_NEAR(lower->derived.reach.radius, (allowance - 1e-6) / 2.0, kSlack);
+    EXPECT_NEAR(lower->derived.reach.full, (allowance + 1e-6) / 2.0, kSlack);
+}
+
+TEST(DerivationTest, MismatchedPast)
+{
+    const Tolerances tolerances = tolerances_at(kFeastol);
+    const Real allowance = tolerances.allowance(5.0, kBand);
+    EXPECT_TRUE(biyos::presolve::candidates_of(mismatched(0.499 * allowance), tolerances));
+    EXPECT_FALSE(biyos::presolve::candidates_of(mismatched(0.501 * allowance), tolerances));
+}
+
+TEST(DerivationTest, MismatchedOpen)
+{
+    const Tolerances tolerances = tolerances_at(kFeastol);
+    EXPECT_FALSE(biyos::presolve::candidates_of(mismatched(kInfinity), tolerances));
 }
 
 TEST(DerivationTest, Tighter)
@@ -366,86 +455,86 @@ TEST(DerivationTest, MeetNoRadius)
 
 TEST(DerivationTest, NarrowEqual)
 {
-    Column column = box(0.0, 1.0);
+    Limits limits = box(0.0, 1.0);
     const Candidates candidates{std::nullopt, at_upper(1.0, 1e-9)};
-    EXPECT_EQ(tighten(column, candidates, 0, tolerances_at(kFeastol)), Outcome::Narrowed);
+    EXPECT_EQ(tighten(limits, candidates, 0, tolerances_at(kFeastol)), Outcome::Narrowed);
     const Real edge = 1.0 + (1e-9 - kRounding);
-    EXPECT_TRUE(identical(column.edges.upper, edge));
-    EXPECT_TRUE(identical(column.bounds.band.absolute, edge - 1.0));
-    EXPECT_TRUE(identical(column.bounds.band.relative, 0.0));
-    EXPECT_TRUE(identical(column.bounds.upper, 1.0));
-    EXPECT_EQ(column.origins.upper.row, kNone);
+    EXPECT_TRUE(identical(limits.edges.upper, edge));
+    EXPECT_TRUE(identical(limits.bounds.band.absolute, edge - 1.0));
+    EXPECT_TRUE(identical(limits.bounds.band.relative, 0.0));
+    EXPECT_TRUE(identical(limits.bounds.upper, 1.0));
+    EXPECT_EQ(limits.origins.upper.row, kNone);
 }
 
 TEST(DerivationTest, NarrowLooser)
 {
-    Column column = box(0.0, 1.0);
+    Limits limits = box(0.0, 1.0);
     const Candidates candidates{std::nullopt, at_upper(1.0, 1e-3)};
-    EXPECT_EQ(tighten(column, candidates, 0, tolerances_at(kFeastol)), Outcome::Narrowed);
-    EXPECT_TRUE(identical(column.edges.upper, 1.0 + (1e-3 - kRounding)));
-    EXPECT_TRUE(identical(column.bounds.band.absolute, kBand.absolute));
-    EXPECT_TRUE(identical(column.bounds.band.relative, kBand.relative));
+    EXPECT_EQ(tighten(limits, candidates, 0, tolerances_at(kFeastol)), Outcome::Narrowed);
+    EXPECT_TRUE(identical(limits.edges.upper, 1.0 + (1e-3 - kRounding)));
+    EXPECT_TRUE(identical(limits.bounds.band.absolute, kBand.absolute));
+    EXPECT_TRUE(identical(limits.bounds.band.relative, kBand.relative));
 }
 
 TEST(DerivationTest, NarrowTie)
 {
-    Column column = box(0.0, 1.0);
+    Limits limits = box(0.0, 1.0);
     const Candidates candidates{std::nullopt, at_upper(1.0, kFeastol)};
-    EXPECT_EQ(tighten(column, candidates, 0, tolerances_at(kFeastol)), Outcome::Narrowed);
+    EXPECT_EQ(tighten(limits, candidates, 0, tolerances_at(kFeastol)), Outcome::Narrowed);
     const Real edge = 1.0 + (kFeastol - kRounding);
-    EXPECT_TRUE(identical(column.bounds.band.absolute, edge - 1.0));
+    EXPECT_TRUE(identical(limits.bounds.band.absolute, edge - 1.0));
 }
 
 TEST(DerivationTest, NarrowSame)
 {
-    Column column = box(0.0, 1.0);
+    Limits limits = box(0.0, 1.0);
     const Candidates first{std::nullopt, at_upper(1.0, 1e-3)};
     const Candidates second{std::nullopt, at_upper(1.0, 2e-3)};
     const Tolerances tolerances = tolerances_at(kFeastol);
-    EXPECT_EQ(tighten(column, first, 0, tolerances), Outcome::Narrowed);
-    EXPECT_EQ(tighten(column, second, 1, tolerances), Outcome::Same);
+    EXPECT_EQ(tighten(limits, first, 0, tolerances), Outcome::Narrowed);
+    EXPECT_EQ(tighten(limits, second, 1, tolerances), Outcome::Same);
 }
 
 TEST(DerivationTest, NarrowFar)
 {
-    Column column = box(0.0, 1.0);
-    const Candidates candidates{std::nullopt, at_upper(2.0, 1e-9)};
-    EXPECT_EQ(tighten(column, candidates, 0, tolerances_at(kFeastol)), Outcome::Narrowed);
-    EXPECT_TRUE(identical(column.bounds.band.absolute, kBand.absolute));
-    EXPECT_TRUE(identical(column.bounds.band.relative, kBand.relative));
+    Limits limits = box(0.0, 1000.0);
+    const Candidates candidates{std::nullopt, at_upper(2000.0, 1e-9)};
+    EXPECT_EQ(tighten(limits, candidates, 0, tolerances_at(kFeastol)), Outcome::Narrowed);
+    EXPECT_TRUE(identical(limits.bounds.band.absolute, kBand.absolute));
+    EXPECT_TRUE(identical(limits.bounds.band.relative, kBand.relative));
 }
 
 TEST(DerivationTest, NarrowOwnSide)
 {
-    Column column = box(0.0, 1000.0);
+    Limits limits = box(0.0, 1000.0);
     const Candidates candidates{std::nullopt, at_upper(1000.0, 1e-5)};
-    EXPECT_EQ(tighten(column, candidates, 0, tolerances_at(kFeastol)), Outcome::Narrowed);
-    EXPECT_TRUE(identical(column.bounds.band.absolute, kFeastol));
-    EXPECT_TRUE(identical(column.bounds.band.relative, 0.0));
+    EXPECT_EQ(tighten(limits, candidates, 0, tolerances_at(kFeastol)), Outcome::Narrowed);
+    EXPECT_TRUE(identical(limits.bounds.band.absolute, kFeastol));
+    EXPECT_TRUE(identical(limits.bounds.band.relative, 0.0));
 }
 
 TEST(DerivationTest, TightenDistance)
 {
-    Column column = box(0.0, 10.0);
+    Limits limits = box(0.0, 10.0);
     const Candidates candidates{at_lower(1.0, 1e-3), std::nullopt};
-    EXPECT_EQ(tighten(column, candidates, 3, tolerances_at(kFeastol)), Outcome::Tightened);
+    EXPECT_EQ(tighten(limits, candidates, 3, tolerances_at(kFeastol)), Outcome::Tightened);
     const Real upper = tolerances_at(kFeastol).allowance(10.0, kBand);
-    EXPECT_TRUE(identical(column.bounds.lower, 1.0));
-    EXPECT_TRUE(identical(column.bounds.band.absolute, upper));
-    EXPECT_EQ(column.origins.lower.row, 3);
-    EXPECT_EQ(column.origins.upper.row, kNone);
+    EXPECT_TRUE(identical(limits.bounds.lower, 1.0));
+    EXPECT_TRUE(identical(limits.bounds.band.absolute, upper));
+    EXPECT_EQ(limits.origins.lower.row, 3);
+    EXPECT_EQ(limits.origins.upper.row, kNone);
 }
 
 TEST(DerivationTest, TightenHuge)
 {
     constexpr Real kHuge = 1e12;
     const Tolerances tolerances = tolerances_at(kFeastol);
-    Column loose = box(-kInfinity, kHuge);
+    Limits loose = box(-kInfinity, kHuge);
     const Candidates wide{std::nullopt, at_upper(kHuge - 10.0, 1e7)};
     EXPECT_EQ(tighten(loose, wide, 3, tolerances), Outcome::Tightened);
     const Real given = tolerances.allowance(kHuge, kBand);
     EXPECT_TRUE(identical(loose.bounds.band.absolute, given + 10.0));
-    Column tight = box(-kInfinity, kHuge);
+    Limits tight = box(-kInfinity, kHuge);
     const Candidates narrow{std::nullopt, at_upper(kHuge - 10.0, 1.0)};
     EXPECT_EQ(tighten(tight, narrow, 3, tolerances), Outcome::Tightened);
     EXPECT_TRUE(identical(tight.bounds.band.absolute, 1.0));
@@ -453,38 +542,38 @@ TEST(DerivationTest, TightenHuge)
 
 TEST(DerivationTest, TightenPin)
 {
-    Column column = box(0.0, 1.0);
+    Limits limits = box(0.0, 1.0);
     const Candidates candidates{at_lower(1.0 + 1.5e-6, 2e-6), std::nullopt};
-    EXPECT_EQ(tighten(column, candidates, 2, tolerances_at(kFeastol)), Outcome::Tightened);
-    EXPECT_TRUE(identical(column.bounds.lower, column.bounds.upper));
-    EXPECT_EQ(column.origins.lower.row, 2);
-    EXPECT_EQ(column.origins.upper.row, kNone);
+    EXPECT_EQ(tighten(limits, candidates, 2, tolerances_at(kFeastol)), Outcome::Tightened);
+    EXPECT_TRUE(identical(limits.bounds.lower, limits.bounds.upper));
+    EXPECT_EQ(limits.origins.lower.row, 2);
+    EXPECT_EQ(limits.origins.upper.row, kNone);
     const Real edge = (1.0 + 1.5e-6) - (2e-6 - kRounding);
-    EXPECT_TRUE(identical(column.bounds.band.absolute, column.bounds.lower - edge));
+    EXPECT_TRUE(identical(limits.bounds.band.absolute, limits.bounds.lower - edge));
 }
 
 TEST(DerivationTest, TightenPastBox)
 {
-    Column column = box(0.0, 1.0);
+    Limits limits = box(0.0, 1.0);
     const Candidates candidates{at_lower(1.0 + 1.5e-6, 1e-6), std::nullopt};
-    EXPECT_EQ(tighten(column, candidates, 2, tolerances_at(kFeastol)), Outcome::Crossed);
+    EXPECT_EQ(tighten(limits, candidates, 2, tolerances_at(kFeastol)), Outcome::Refused);
 }
 
 TEST(DerivationTest, TightenPastEdge)
 {
-    Column column = box(0.0, 10.0);
-    column.bounds.upper = 1.0;
-    column.origins.upper = {.row = 0, .reach = 1e-6};
-    column.edges.upper = 1.0 + 1e-7;
+    Limits limits = box(0.0, 10.0);
+    limits.bounds.upper = 1.0;
+    limits.origins.upper = {.row = 0, .reach = 1e-6};
+    limits.edges.upper = 1.0 + 1e-7;
     const Candidates candidates{at_lower(1.0 + 1.5e-6, 1e-6), std::nullopt};
-    EXPECT_EQ(tighten(column, candidates, 2, tolerances_at(kFeastol)), Outcome::Crossed);
+    EXPECT_EQ(tighten(limits, candidates, 2, tolerances_at(kFeastol)), Outcome::Refused);
 }
 
 TEST(DerivationTest, TightenCrossed)
 {
-    Column column = box(0.0, 1.0);
+    Limits limits = box(0.0, 1.0);
     const Candidates candidates{at_lower(1.0 + 5e-6, 1e-6), std::nullopt};
-    EXPECT_EQ(tighten(column, candidates, 2, tolerances_at(kFeastol)), Outcome::Crossed);
+    EXPECT_EQ(tighten(limits, candidates, 2, tolerances_at(kFeastol)), Outcome::Crossed);
 }
 
 TEST(DerivationTest, Conflict)
