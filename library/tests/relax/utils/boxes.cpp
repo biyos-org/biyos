@@ -27,6 +27,7 @@ constexpr std::array<Real, kSpecials> kSpecial{0.0, 0.1, 1.0, 1.0 / 3, 0x1p-24, 
 constexpr int kLowest = -24;
 constexpr std::size_t kExponents = 51;
 constexpr int kDraws = 4;
+constexpr Real kFar = 0x1p30;
 
 Real magnitude(Engine &engine)
 {
@@ -72,4 +73,10 @@ std::vector<Real> biyos::test::points_of(Interval box, Engine &engine)
         points.push_back(std::clamp(lower + (upper - lower) * unit(engine), lower, upper));
     }
     return points;
+}
+
+Real biyos::test::draw_from(Interval box, Engine &engine)
+{
+    const std::vector<Real> points = points_of(meet(box, {-kFar, kFar}), engine);
+    return points[pick(engine, points.size())];
 }
