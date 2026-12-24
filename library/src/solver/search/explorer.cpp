@@ -55,7 +55,9 @@ Explorer::Explorer(NodeSolve &solve,
     point_.reserve(columns);
     pins_.lower.reserve(columns);
     pins_.upper.reserve(columns);
-    found_.x.reserve(columns);
+    found_.point.x.reserve(columns);
+    found_.point.rows.reserve(to_size(solve.model().n_constraints()));
+    found_.point.bounds.reserve(columns);
 }
 
 tree::Evaluation Explorer::evaluate(const tree::Node &node, const tree::Box &box, Real incumbent)
@@ -81,7 +83,7 @@ tree::Evaluation Explorer::evaluate(const tree::Node &node, const tree::Box &box
 void Explorer::accept(const tree::Node &node)
 {
     check(node);
-    incumbent_.assign(found_.x.begin(), found_.x.end());
+    best_ = found_.point;
     const Real objective = solve_.sense() * found_.objective;
     const auto fill = [&](Event &event) { describe(event, found_.brick, objective); };
     timing_.stream.emit(EventKind::Solution, EventLevel::Info, fill);
@@ -173,15 +175,19 @@ std::optional<std::span<const Real>> Explorer::point() const noexcept
 
 void Explorer::keep(std::string_view brick, const tree::Candidate &candidate)
 {
-    const std::span<const Real> x = solve_.settled();
     found_.brick = brick;
     found_.objective = candidate.objective;
-    found_.x.assign(x.begin(), x.end());
+    found_.point = solve_.settled();
 }
 
 std::span<const Real> Explorer::incumbent() const noexcept
 {
-    return incumbent_;
+    return best_.x;
+}
+
+const Point &Explorer::best() const noexcept
+{
+    return best_;
 }
 
 void Explorer::check(const tree::Node &node) const

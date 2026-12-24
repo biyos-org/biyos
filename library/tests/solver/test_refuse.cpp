@@ -170,12 +170,12 @@ TEST(RefuseTest, Objectives)
 
 TEST(RefuseTest, Binary)
 {
-    expect_part(unsupported(with_kind(VariableKind::Binary)), "variable 1", "a binary variable");
+    EXPECT_NO_THROW(check_model(with_kind(VariableKind::Binary)));
 }
 
 TEST(RefuseTest, Integer)
 {
-    expect_part(unsupported(with_kind(VariableKind::Integer)), "variable 1", "an integer variable");
+    EXPECT_NO_THROW(check_model(with_kind(VariableKind::Integer)));
 }
 
 TEST(RefuseTest, SemiContinuous)
@@ -205,6 +205,20 @@ TEST(RefuseTest, Cone)
 TEST(RefuseTest, Complement)
 {
     EXPECT_NO_THROW(check_model(with_complement()));
+}
+
+TEST(RefuseTest, ComplementDiscrete)
+{
+    for (const Index column : {0, 1})
+    {
+        const std::array chosen{column};
+        const std::string name = "variable " + biyos::text_of(column);
+        Model model = with_complement();
+        model.set_variables(chosen, std::array{with_kind(VariableKind::Binary).variable(1)});
+        expect_part(unsupported(model), name, "a binary variable beside complements");
+        model.set_variables(chosen, std::array{with_kind(VariableKind::Integer).variable(1)});
+        expect_part(unsupported(model), name, "an integer variable beside complements");
+    }
 }
 
 TEST(RefuseTest, ComplementPiecewise)

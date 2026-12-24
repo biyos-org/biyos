@@ -428,6 +428,7 @@ biyos_add_test(test_search
     solver/search/test_boxed.cpp
     solver/search/test_candidate.cpp
     solver/search/test_explorer.cpp
+    solver/search/test_integer.cpp
     solver/search/test_node.cpp
     solver/search/test_oracle.cpp
     solver/search/test_root.cpp
@@ -545,6 +546,7 @@ biyos_add_test(test_capi
     capi/records/test_objectives.cpp
     capi/records/test_ranges.cpp
     capi/records/test_special_ordered_sets.cpp
+    capi/solve/test_integer.cpp
     capi/solve/test_report.cpp
     capi/solve/test_sol.cpp
     capi/solve/test_solve.cpp

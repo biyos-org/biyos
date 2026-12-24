@@ -6,6 +6,7 @@ import pytest
 NAMES = [
     "errors",
     "events",
+    "integer",
     "model/copies",
     "model/evaluation",
     "model/expressions",

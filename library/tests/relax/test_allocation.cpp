@@ -2,6 +2,7 @@
 #include "core/env/env.hpp"
 #include "core/numbers.hpp"
 #include "core/options/lookup.hpp"
+#include "core/timing/deadline.hpp"
 #include "core/timing/timer.hpp"
 #include "environment.hpp"
 #include "model/model.hpp"
@@ -15,6 +16,7 @@
 #include <vector>
 
 using biyos::Constraint;
+using biyos::Deadline;
 using biyos::Env;
 using biyos::Index;
 using biyos::Lookup;
@@ -54,7 +56,8 @@ bool convex_above(const Model &model, Env &env)
 {
     TimingTree tree;
     const Lookup lookup(env.options());
-    const Convexity convexity(model, env.registry(), lookup, {env.stream(), tree});
+    const Deadline deadline(lookup, env.clock(), env.interrupt());
+    const Convexity convexity(model, env.registry(), lookup, {env.stream(), tree}, deadline);
     return convexity.sides(0).upper;
 }
 

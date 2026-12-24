@@ -73,8 +73,8 @@ Real bound_of(const Solved &solved, relax::Prover &prover, const Lookup &lookup,
 
 bool provably_met(const Solved &solved, const Tolerances &tolerances, Timing timing)
 {
-    return !single(solved.problem.variable_bounds()) ||
-           standing_of(solved.problem, solved.model, tolerances, timing).met;
+    const ipm::Bounds box = solved.problem.variable_bounds();
+    return !single(box) || standing_of(solved.problem, box, solved.model, tolerances, timing).met;
 }
 
 void set_ray(Point &point, nlp::Problem &problem, const Miss &miss)
@@ -88,25 +88,26 @@ void set_ray(Point &point, nlp::Problem &problem, const Miss &miss)
 
 }
 
-bool refutable(const Model &model, const nlp::Problem &problem)
+bool refutable(const Model &model, const ipm::Bounds &box)
 {
-    return provable(model) && single(problem.variable_bounds());
+    return provable(model) && single(box);
 }
 
 void certify(stopping::Report &report,
              Point &point,
              const Model &model,
              nlp::Problem &problem,
+             const ipm::Bounds &box,
              const Lookup &lookup,
              Timing timing)
 {
-    if (report.status != TerminationStatus::LocallyInfeasible || !refutable(model, problem))
+    if (report.status != TerminationStatus::LocallyInfeasible || !refutable(model, box))
     {
         return;
     }
     const Timer timer(timing.stream, timing.tree, kSolver, "certify");
     const Tolerances tolerances(lookup);
-    const std::optional<Miss> miss = standing_of(problem, model, tolerances, timing).miss;
+    const std::optional<Miss> miss = standing_of(problem, box, model, tolerances, timing).miss;
     if (miss)
     {
         set_ray(point, problem, *miss);

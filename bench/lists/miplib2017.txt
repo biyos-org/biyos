@@ -5,13 +5,15 @@
 # 2021. Section 3.1 of that paper says MIPLIB 2017 was the first to
 # require each submission to carry a licence granting redistribution,
 # CC BY-SA 4.0 unless the submitter chose another one.
+# The optima, given for the instances of subsets/miplib-small.txt, are
+# those of miplib2017-v23.solu from the download page.
 30n20b8 https://miplib.zib.de/WebData/instances/30n20b8.mps.gz 61681c962ef830c2f958cb39bc03d6a1799f44158e5efeb97a1e6c3592f2ac40
 50v-10 https://miplib.zib.de/WebData/instances/50v-10.mps.gz 9e64ce8962b8152e48b617cf7ec9e1abd8efeee8dcb317d4c06d817e5644192c
 academictimetablesmall https://miplib.zib.de/WebData/instances/academictimetablesmall.mps.gz 425392581ec5381493e76bbb6ef69d44fb7a827138e27a07586baaaa96daa922
 air05 https://miplib.zib.de/WebData/instances/air05.mps.gz 8e03d2b90834dc1fe15c908247fdd8baf76e208aa310508caa0734e5245692cc
 app1-1 https://miplib.zib.de/WebData/instances/app1-1.mps.gz b99272cb3d91f16362ff03459422a1490018f7d10689900d5359a71f761e34bb
 app1-2 https://miplib.zib.de/WebData/instances/app1-2.mps.gz 54f5d2a1a42443d17d52282dc4d361a2c61d0e101d43bc4b0174b63b192ee088
-assign1-5-8 https://miplib.zib.de/WebData/instances/assign1-5-8.mps.gz 305c26c9eee8da7242f2f42504cb0988c9503f65972859ad5f26d9615086cde3
+assign1-5-8 https://miplib.zib.de/WebData/instances/assign1-5-8.mps.gz 305c26c9eee8da7242f2f42504cb0988c9503f65972859ad5f26d9615086cde3 opt=211.999999999998
 atlanta-ip https://miplib.zib.de/WebData/instances/atlanta-ip.mps.gz 99f599b2ed90a8d3af18f2d08ae0de9813cdb010f03cf03be9558bc27197fa19
 b1c1s1 https://miplib.zib.de/WebData/instances/b1c1s1.mps.gz 3ad5eb7edd4a86889fbdaedc086444a93ebe07e54a743b5e19d2a5908340ad46
 bab2 https://miplib.zib.de/WebData/instances/bab2.mps.gz 20e00452a193282e705fa360000cbd3697472939c4092f650bb083886a2ee206
@@ -48,7 +50,7 @@ drayage-25-23 https://miplib.zib.de/WebData/instances/drayage-25-23.mps.gz 207c0
 dws008-01 https://miplib.zib.de/WebData/instances/dws008-01.mps.gz 4fe3b499d33cc5d66aeacbeb2001554777f289f4248c078fe653ed06073b5388
 eil33-2 https://miplib.zib.de/WebData/instances/eil33-2.mps.gz 2d349f8ba12aaf170c9f8bf85327d6592cc0f4d89d300dfb77197acd34a7ffb1
 eilA101-2 https://miplib.zib.de/WebData/instances/eilA101-2.mps.gz b5e3dcc14719474fd6f58e4e090dc5e20add8a5858aaf9a6003e676238badf08
-enlight_hard https://miplib.zib.de/WebData/instances/enlight_hard.mps.gz 942168c2126a2a91ae3ec1ededea59bc1af0cad55f94223edf4c03d20e831f66
+enlight_hard https://miplib.zib.de/WebData/instances/enlight_hard.mps.gz 942168c2126a2a91ae3ec1ededea59bc1af0cad55f94223edf4c03d20e831f66 opt=37
 ex10 https://miplib.zib.de/WebData/instances/ex10.mps.gz 0e6f64cb7caa146c41f7a5257d87f3eefb704e3b5765966d36560891fb95381d
 ex9 https://miplib.zib.de/WebData/instances/ex9.mps.gz 9c7758e2a75cb9270f9b09cbd05a7918acf69a4cba1a6ebc6234cf9bff89164c
 exp-1-500-5-5 https://miplib.zib.de/WebData/instances/exp-1-500-5-5.mps.gz 6e00da7741d808d331ff37bfcaf498bcc4c57ac24f32622f01047b6bbc7d870f
@@ -57,16 +59,16 @@ fastxgemm-n2r6s0t2 https://miplib.zib.de/WebData/instances/fastxgemm-n2r6s0t2.mp
 fhnw-binpack4-4 https://miplib.zib.de/WebData/instances/fhnw-binpack4-4.mps.gz cc1774a71077208f5c26d2340e813519730999c0f2733610a3b0aa0c5e2871fb
 fhnw-binpack4-48 https://miplib.zib.de/WebData/instances/fhnw-binpack4-48.mps.gz 91134a0cb48050ef0a248362d2e3fdff1bfc0dc4011c59e9b5e3991caef0cfd5
 fiball https://miplib.zib.de/WebData/instances/fiball.mps.gz ee5835347bf31af5a0541d1b9ca6db8458872be2892c67eb137056b843277d1f
-gen-ip002 https://miplib.zib.de/WebData/instances/gen-ip002.mps.gz cb37e723fa2187947981215bf9c8ba40d452984d7b9be3467e9f9d18f0343f78
-gen-ip054 https://miplib.zib.de/WebData/instances/gen-ip054.mps.gz b5089ebc97c43bd583fcadf30955b8800861044d632d747c0b7ac73f19b9e6f3
+gen-ip002 https://miplib.zib.de/WebData/instances/gen-ip002.mps.gz cb37e723fa2187947981215bf9c8ba40d452984d7b9be3467e9f9d18f0343f78 opt=-4783.733392
+gen-ip054 https://miplib.zib.de/WebData/instances/gen-ip054.mps.gz b5089ebc97c43bd583fcadf30955b8800861044d632d747c0b7ac73f19b9e6f3 opt=6840.96564179
 germanrr https://miplib.zib.de/WebData/instances/germanrr.mps.gz e7609d88c8ef96f40be85069e39ee5f208a7980625badb4d3908cd4b7a0058fb
 gfd-schedulen180f7d50m30k18 https://miplib.zib.de/WebData/instances/gfd-schedulen180f7d50m30k18.mps.gz 4a98fe1d8e019315a31f4bebbc242e2e196987fbf637400bd80ac4e5f74f8c76
-glass-sc https://miplib.zib.de/WebData/instances/glass-sc.mps.gz 2660c530ab32975e55c881d33208098eb0c4b281c6c3d50b029c7fd5a242019c
-glass4 https://miplib.zib.de/WebData/instances/glass4.mps.gz 0d6e6ceaf921e5d5489b9926fdfed2ce0aa25fd9acfa9deb6794669b56b59591
+glass-sc https://miplib.zib.de/WebData/instances/glass-sc.mps.gz 2660c530ab32975e55c881d33208098eb0c4b281c6c3d50b029c7fd5a242019c opt=23
+glass4 https://miplib.zib.de/WebData/instances/glass4.mps.gz 0d6e6ceaf921e5d5489b9926fdfed2ce0aa25fd9acfa9deb6794669b56b59591 opt=1200012599.972384
 gmu-35-40 https://miplib.zib.de/WebData/instances/gmu-35-40.mps.gz 0c91e71117164becea8109a414127a2223be82215498f243767a7f5f51b1f11d
 gmu-35-50 https://miplib.zib.de/WebData/instances/gmu-35-50.mps.gz 5652e6ad8889e874bc88356d3f717677793457dc6afe76c934b3603bc3adb8d1
 graph20-20-1rand https://miplib.zib.de/WebData/instances/graph20-20-1rand.mps.gz 8aa8510022fd286b61306bbfa165fe9ea47708aa8fd5d7d1c6a55f45750f5bd3
-graphdraw-domain https://miplib.zib.de/WebData/instances/graphdraw-domain.mps.gz b34048178c8856db760e87b62d22a11dda8690103a2c51540e578ab16644e80c
+graphdraw-domain https://miplib.zib.de/WebData/instances/graphdraw-domain.mps.gz b34048178c8856db760e87b62d22a11dda8690103a2c51540e578ab16644e80c opt=19685.99997550038
 h80x6320d https://miplib.zib.de/WebData/instances/h80x6320d.mps.gz da72f2491ab4c7c058074b71a140e12af3c2e87e52e68161f88b2aca8a5f9a23
 highschool1-aigio https://miplib.zib.de/WebData/instances/highschool1-aigio.mps.gz 285c05189bea919640e599fbc99f2e8fc68951348d32919f570a79dc323aeab6
 hypothyroid-k1 https://miplib.zib.de/WebData/instances/hypothyroid-k1.mps.gz 489ffe662de76b8dbb93855fc971d383ca27e613ea5805437652efe3a9e9230e
@@ -80,16 +82,16 @@ lectsched-5-obj https://miplib.zib.de/WebData/instances/lectsched-5-obj.mps.gz 0
 leo1 https://miplib.zib.de/WebData/instances/leo1.mps.gz c35f75215199e1d80775756ccf47ee7d4b9d510dbf5d529484b442408a884c39
 leo2 https://miplib.zib.de/WebData/instances/leo2.mps.gz 7493676db4a4b50c438cfacde979b2923f36f898ca019e44a4bbddcb8ad73c9a
 lotsize https://miplib.zib.de/WebData/instances/lotsize.mps.gz 14702c1793474b78a30b91512a12917790ba860f7abe765b01b296fb86835902
-mad https://miplib.zib.de/WebData/instances/mad.mps.gz 0109c5aefd23dbe6d46dd84ab4ad451eab329904249b7acaa38e9a0c94a6bc7a
+mad https://miplib.zib.de/WebData/instances/mad.mps.gz 0109c5aefd23dbe6d46dd84ab4ad451eab329904249b7acaa38e9a0c94a6bc7a opt=0.0268
 map10 https://miplib.zib.de/WebData/instances/map10.mps.gz 26f236f4f78d7929be611a7e7106199fd52819a1d0389214937967faca989981
 map16715-04 https://miplib.zib.de/WebData/instances/map16715-04.mps.gz 3bb8fa8aa10d5be68f5aa272570a118a4c97a6d75bc1426dd0fec3eafaaec2e8
-markshare_4_0 https://miplib.zib.de/WebData/instances/markshare_4_0.mps.gz 1a1feb04f5637db9f69be53bd6224fcd9fe5b8d750870d9b2002b535d25f4353
-markshare2 https://miplib.zib.de/WebData/instances/markshare2.mps.gz 8b1ea0bee5d89f3247cfbf6fd5fbd1234ea48e1d7081a8b7fbd827602b4b8914
-mas74 https://miplib.zib.de/WebData/instances/mas74.mps.gz 019a9ca2dac800342a887cd07e326526b463dca9646ba16ad955a16fa4b6ecc1
-mas76 https://miplib.zib.de/WebData/instances/mas76.mps.gz 91f624659e181538020e0c627910f02ffa6b355d6df708ef324e697a69485a74
+markshare_4_0 https://miplib.zib.de/WebData/instances/markshare_4_0.mps.gz 1a1feb04f5637db9f69be53bd6224fcd9fe5b8d750870d9b2002b535d25f4353 opt=1
+markshare2 https://miplib.zib.de/WebData/instances/markshare2.mps.gz 8b1ea0bee5d89f3247cfbf6fd5fbd1234ea48e1d7081a8b7fbd827602b4b8914 opt=1
+mas74 https://miplib.zib.de/WebData/instances/mas74.mps.gz 019a9ca2dac800342a887cd07e326526b463dca9646ba16ad955a16fa4b6ecc1 opt=11801.18572
+mas76 https://miplib.zib.de/WebData/instances/mas76.mps.gz 91f624659e181538020e0c627910f02ffa6b355d6df708ef324e697a69485a74 opt=40005.05398999999
 mc11 https://miplib.zib.de/WebData/instances/mc11.mps.gz 55f4d9c9d2022cffeb3e07cd7398753f5aab720f16fa49ab17223375bab83874
 mcsched https://miplib.zib.de/WebData/instances/mcsched.mps.gz 49deeb8c67d5ab6eec17c5e60019b93150773688271dc53510c31945dabed192
-mik-250-20-75-4 https://miplib.zib.de/WebData/instances/mik-250-20-75-4.mps.gz 1fa6126895fa59d1c613787ad19bb10e6080a39207224b018a43b95440dca4ef
+mik-250-20-75-4 https://miplib.zib.de/WebData/instances/mik-250-20-75-4.mps.gz 1fa6126895fa59d1c613787ad19bb10e6080a39207224b018a43b95440dca4ef opt=-52301
 milo-v12-6-r2-40-1 https://miplib.zib.de/WebData/instances/milo-v12-6-r2-40-1.mps.gz a9fdc6d2cbcc4dcd8596f09e45c5ee729ed29a3d0ed93cce4d1f9d683ac8f1b7
 momentum1 https://miplib.zib.de/WebData/instances/momentum1.mps.gz 705c48151030fcba1b99a80889c501a57fff95ffc957cc4d08808d2be4bbcab6
 mushroom-best https://miplib.zib.de/WebData/instances/mushroom-best.mps.gz 194e8294166d8a5583fb31aabd55ebdce885c36e589dfd9309bc772133a3c4c8
@@ -112,7 +114,7 @@ neos-2978193-inde https://miplib.zib.de/WebData/instances/neos-2978193-inde.mps.
 neos-2987310-joes https://miplib.zib.de/WebData/instances/neos-2987310-joes.mps.gz 2fad28c321635f9160677f7d094ede1c8a30808b61f798c8b236417e6a9b1036
 neos-3004026-krka https://miplib.zib.de/WebData/instances/neos-3004026-krka.mps.gz 98e00480fca9f452b1185089c154e14e3af9e79113e1bc0237a2fd444a271516
 neos-3024952-loue https://miplib.zib.de/WebData/instances/neos-3024952-loue.mps.gz 6c5f4b9dcb2bf75ce068fb2eea1a2ce911b028390e0fe6b98bd6ddb8690be5cb
-neos-3046615-murg https://miplib.zib.de/WebData/instances/neos-3046615-murg.mps.gz 07d98d3032b201c023a7628a75974093c945987119a19803bcc69f0476956e19
+neos-3046615-murg https://miplib.zib.de/WebData/instances/neos-3046615-murg.mps.gz 07d98d3032b201c023a7628a75974093c945987119a19803bcc69f0476956e19 opt=1600
 neos-3083819-nubu https://miplib.zib.de/WebData/instances/neos-3083819-nubu.mps.gz 7e37c23cc5967c52bf9bfb6aa752c74043fde21f31e48bdb67b4f30bb76c39b2
 neos-3216931-puriri https://miplib.zib.de/WebData/instances/neos-3216931-puriri.mps.gz c16b3b767bd5ad71da47d9c2d22dda4bc4d1ea5887b38200659f66d35697bb55
 neos-3381206-awhea https://miplib.zib.de/WebData/instances/neos-3381206-awhea.mps.gz 58d33361a14a26ae1c497a9c8726fb33a699205a9dfad4f6c90e18ba7994db56
@@ -121,7 +123,7 @@ neos-3402454-bohle https://miplib.zib.de/WebData/instances/neos-3402454-bohle.mp
 neos-3555904-turama https://miplib.zib.de/WebData/instances/neos-3555904-turama.mps.gz 02a3467b46bd51a721e4b0894b43735e5977e604be90293011d45ea0f1c199a1
 neos-3627168-kasai https://miplib.zib.de/WebData/instances/neos-3627168-kasai.mps.gz adf4a013825ad2932531128132c387eab68470ca087e23ea5cca4d2930954d7e
 neos-3656078-kumeu https://miplib.zib.de/WebData/instances/neos-3656078-kumeu.mps.gz 3cb3b92b40bc61962290363024c108326854ee669ad9c13c22d48f61328c15f0
-neos-3754480-nidda https://miplib.zib.de/WebData/instances/neos-3754480-nidda.mps.gz 63f322dd9be49acf31f7579d8f04e3bb578bdd7ca7d3525683384190c9a8bf7f
+neos-3754480-nidda https://miplib.zib.de/WebData/instances/neos-3754480-nidda.mps.gz 63f322dd9be49acf31f7579d8f04e3bb578bdd7ca7d3525683384190c9a8bf7f opt=12941.73838561778
 neos-3988577-wolgan https://miplib.zib.de/WebData/instances/neos-3988577-wolgan.mps.gz 3c45d6a8c29b1a6c96c0d19463c1e5d0f64270ab42c200d3c29fc487a541dbc9
 neos-4300652-rahue https://miplib.zib.de/WebData/instances/neos-4300652-rahue.mps.gz 8b98fc99420b10ba879cfd68f4401a2f3cb8f1861c0aac498278a57aec42b10c
 neos-4338804-snowy https://miplib.zib.de/WebData/instances/neos-4338804-snowy.mps.gz a8111bbb59ae6b28be2253e0532c9e628749e7c7cc7d1a1603992ec079f7eb04
@@ -154,7 +156,7 @@ neos-950242 https://miplib.zib.de/WebData/instances/neos-950242.mps.gz 9bd6761fb
 neos-957323 https://miplib.zib.de/WebData/instances/neos-957323.mps.gz d27d1d019e5c406753c69f4c0e1b7259739a68518af5e9a0d2287777c5c79d97
 neos-960392 https://miplib.zib.de/WebData/instances/neos-960392.mps.gz 3d0f5da52b3cd6519ebeb3f9359b457b2425087da1822160514459c050ea3fca
 neos17 https://miplib.zib.de/WebData/instances/neos17.mps.gz 1d50d129c3cbee9e409399314e5a77626811a46c301a2cf2fa2a2e64f65a8ba9
-neos5 https://miplib.zib.de/WebData/instances/neos5.mps.gz 2888e9aeb10a4cf16d3b9ad221302fd3de815ce1454b31e660ebd060589c1072
+neos5 https://miplib.zib.de/WebData/instances/neos5.mps.gz 2888e9aeb10a4cf16d3b9ad221302fd3de815ce1454b31e660ebd060589c1072 opt=15
 neos8 https://miplib.zib.de/WebData/instances/neos8.mps.gz 3634f20854022d788ba8e796273cbe029e0d089a2c6c67493179f8b94204e7d3
 neos859080 https://miplib.zib.de/WebData/instances/neos859080.mps.gz bace2c785ab613cdd997b74197a44eca35b7b7871b18e4d958a9e83fa5ee205b
 net12 https://miplib.zib.de/WebData/instances/net12.mps.gz 2b6457f39df04ae0cebd2f44d69465190d03871148dd2d678dd5e459dc219db8
@@ -179,7 +181,7 @@ physiciansched3-3 https://miplib.zib.de/WebData/instances/physiciansched3-3.mps.
 physiciansched6-2 https://miplib.zib.de/WebData/instances/physiciansched6-2.mps.gz 6936650caa2cb6d19ea4d478a0ad70d6f8348923050c06587f28dbc3237eaa1f
 piperout-08 https://miplib.zib.de/WebData/instances/piperout-08.mps.gz 9000694c9a77ac82cebf25a46699a80351800229cc56bfbc4db0c8b6dcfaf39c
 piperout-27 https://miplib.zib.de/WebData/instances/piperout-27.mps.gz 0dde1d272f3d2ea0a2aafc38a82dd3e72dd1794927530175ad74f46e925482d0
-pk1 https://miplib.zib.de/WebData/instances/pk1.mps.gz 6c64530538b254a8ae648f8f8f188847366ae52da560fdec0ad290c642973ba0
+pk1 https://miplib.zib.de/WebData/instances/pk1.mps.gz 6c64530538b254a8ae648f8f8f188847366ae52da560fdec0ad290c642973ba0 opt=11
 proteindesign121hz512p9 https://miplib.zib.de/WebData/instances/proteindesign121hz512p9.mps.gz b90c2e3271c22c5e605e8fb18b956ddc130a60e9aaf236082b7f769e1563a91f
 proteindesign122trx11p8 https://miplib.zib.de/WebData/instances/proteindesign122trx11p8.mps.gz a7f038c27be18bc6c81e7ec2ac3398e94c23f2a89bb48eeea65806651f271690
 qap10 https://miplib.zib.de/WebData/instances/qap10.mps.gz 86c1f147d75688fe154f9dd402032f0c3b8ce164a70e4d0e350fec6c00d20c66
@@ -223,7 +225,7 @@ supportcase12 https://miplib.zib.de/WebData/instances/supportcase12.mps.gz 35544
 supportcase18 https://miplib.zib.de/WebData/instances/supportcase18.mps.gz 72fca441584d5c98df27cd709e752fc65c788f6c6e39a48e2116727d6a3a29cc
 supportcase19 https://miplib.zib.de/WebData/instances/supportcase19.mps.gz c6cfa9c6bd1e9d2a56e55e9b8d9c7f19630d6d26afe0d1eebb2cfdddf4c3fcb8
 supportcase22 https://miplib.zib.de/WebData/instances/supportcase22.mps.gz 69b86a13d312e6531d03cd93f31d13e4b8db01dd4093761b72acdefeb38bd8a3
-supportcase26 https://miplib.zib.de/WebData/instances/supportcase26.mps.gz e5769bd12cc2b5e711165d986ec324d68d336d6314e2b9db4156d5003b9f4ae4
+supportcase26 https://miplib.zib.de/WebData/instances/supportcase26.mps.gz e5769bd12cc2b5e711165d986ec324d68d336d6314e2b9db4156d5003b9f4ae4 opt=1745.123813
 supportcase33 https://miplib.zib.de/WebData/instances/supportcase33.mps.gz 3ec53f5ab83aa06814de7a9664f55dac80016d397f3e286829d78f367fe1515b
 supportcase40 https://miplib.zib.de/WebData/instances/supportcase40.mps.gz 3415d62c63f975bae78f0ca0f5bc27312c28732219c19a81525a500f668195fa
 supportcase42 https://miplib.zib.de/WebData/instances/supportcase42.mps.gz e176b7d0024d5b5e9a8a96262cb27dddeb982f3a509e084d047b855f811220e2
@@ -233,7 +235,7 @@ swath1 https://miplib.zib.de/WebData/instances/swath1.mps.gz 05b713125dfdea88f22
 swath3 https://miplib.zib.de/WebData/instances/swath3.mps.gz f78e582e70dd647c56f3e3e2304659915c518afe22ec630ca6ef5050b20fb519
 tbfp-network https://miplib.zib.de/WebData/instances/tbfp-network.mps.gz 80269ad17c17581db84385c5a1f3d91cf7a48f3df8c614ecc21d4ad6a83106c4
 thor50dday https://miplib.zib.de/WebData/instances/thor50dday.mps.gz 3166a71ed6caae696a7764d70de97505f798a0fdc7d399a459dde21577ace243
-timtab1 https://miplib.zib.de/WebData/instances/timtab1.mps.gz 5867d1a9c1067a849211c1a61bdb8839fb0025255dde09989d0ed333e0674d7a
+timtab1 https://miplib.zib.de/WebData/instances/timtab1.mps.gz 5867d1a9c1067a849211c1a61bdb8839fb0025255dde09989d0ed333e0674d7a opt=764771.99999978
 tr12-30 https://miplib.zib.de/WebData/instances/tr12-30.mps.gz 94f8cf2fd2fc920ed6ea2452b0755aeec110eb8404716554485c25e7a1e06a3d
 traininstance2 https://miplib.zib.de/WebData/instances/traininstance2.mps.gz 3a7ddb1a320fbf388480a3a8bfe56e2f774058b0d25c277f910c1ae37bb150c8
 traininstance6 https://miplib.zib.de/WebData/instances/traininstance6.mps.gz df54705283b28fc0cacf03ae41032a95ce1be0f3c85bd4cf8e412a307eedda72

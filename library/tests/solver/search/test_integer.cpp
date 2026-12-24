@@ -1,0 +1,639 @@
+#include "core/env/env.hpp"
+#include "core/env/status.hpp"
+#include "core/events/event.hpp"
+#include "core/numbers.hpp"
+#include "core/numeric/identical.hpp"
+#include "core/numeric/limits.hpp"
+#include "core/numeric/tolerances.hpp"
+#include "core/options/lookup.hpp"
+#include "core/options/options.hpp"
+#include "core/stopping/convergence/optgap.hpp"
+#include "core/stopping/stopping.hpp"
+#include "core/timing/clock.hpp"
+#include "mixed.hpp"
+#include "model/expressions/callbacks.hpp"
+#include "model/model.hpp"
+#include "model/session/session.hpp"
+#include "models.hpp"
+#include "oracle.hpp"
+#include "random.hpp"
+#include "solver/bricks.hpp"
+#include "solver/result.hpp"
+#include "solver/solve.hpp"
+
+#include <gtest/gtest.h>
+
+#include <algorithm>
+#include <array>
+#include <chrono>
+#include <cmath>
+#include <cstddef>
+#include <cstdint>
+#include <memory>
+#include <span>
+#include <string>
+#include <utility>
+#include <vector>
+
+namespace
+{
+
+using biyos::Claim;
+using biyos::Event;
+using biyos::EventKind;
+using biyos::EventLevel;
+using biyos::identical;
+using biyos::Index;
+using biyos::kInfinity;
+using biyos::Model;
+using biyos::ObjectiveSense;
+using biyos::Option;
+using biyos::Real;
+using biyos::Request;
+using biyos::ResultStatus;
+using biyos::TerminationStatus;
+using biyos::solver::Result;
+using biyos::test::binary;
+using biyos::test::bowl;
+using biyos::test::built;
+using biyos::test::continuous;
+using biyos::test::integer;
+using biyos::test::Mixed;
+
+constexpr Real kNear = 1e-5;
+constexpr Real kLimit = 60.0;
+constexpr std::uint64_t kModels = 24;
+constexpr int kProved = 18;
+
+struct Known
+{
+    Mixed mixed;
+    Real optimum;
+};
+
+struct Ending
+{
+    TerminationStatus status;
+    Claim claim;
+};
+
+constexpr Ending kLocal{.status = TerminationStatus::LocallySolved, .claim = Claim::Local};
+constexpr Ending kGlobal{.status = TerminationStatus::Optimal, .claim = Claim::Global};
+constexpr Ending kInfeasible{.status = TerminationStatus::Infeasible, .claim = Claim::Global};
+constexpr Ending kUnsearched{.status = TerminationStatus::NotSolved, .claim = Claim::None};
+constexpr Ending kStuck{.status = TerminationStatus::LocallyInfeasible, .claim = Claim::Local};
+
+Mixed::Row row(std::vector<Real> linear, Real lower, Real upper)
+{
+    return {.linear = std::move(linear), .squares = {}, .lower = lower, .upper = upper};
+}
+
+Mixed knapsack()
+{
+    return {.columns = {integer(0.0, 4.0), integer(0.0, 3.0)},
+            .linear = {5.0, 4.0},
+            .squares = {},
+            .rows = {row({6.0, 4.0}, -kInfinity, 24.0), row({1.0, 2.0}, -kInfinity, 5.5)},
+            .sense = ObjectiveSense::Maximize};
+}
+
+Mixed cover()
+{
+    return {.columns = {binary(), binary(), binary(), continuous(0.0, 2.0)},
+            .linear = {3.0, 2.0, 2.5, 1.5},
+            .squares = {},
+            .rows = {row({1.0, 1.0, 1.0, 1.0}, 2.5, kInfinity)},
+            .sense = ObjectiveSense::Minimize};
+}
+
+Mixed disc()
+{
+    const Mixed::Row inside{.linear = {0.0, 0.0},
+                            .squares = {1.0, 1.0},
+                            .lower = -kInfinity,
+                            .upper = 6.0};
+    return {.columns = {integer(0.0, 3.0), continuous(0.0, 3.0)},
+            .linear = {1.0, 1.0},
+            .squares = {},
+            .rows = {inside},
+            .sense = ObjectiveSense::Maximize};
+}
+
+Mixed split()
+{
+    return {.columns = {binary(), binary()},
+            .linear = {1.0, 2.0},
+            .squares = {},
+            .rows = {row({1.0, 1.0}, 0.4, 0.6)},
+            .sense = ObjectiveSense::Minimize};
+}
+
+Mixed bounded()
+{
+    Mixed mixed = bowl();
+    mixed.rows.push_back(
+        {.linear = {0.0, 0.0}, .squares = {1.0, 1.0}, .lower = -kInfinity, .upper = 30.0});
+    return mixed;
+}
+
+Mixed distant()
+{
+    const Mixed::Row outside{.linear = {0.0, 0.0},
+                             .squares = {1.0, 1.0},
+                             .lower = 5.0,
+                             .upper = kInfinity};
+    return {.columns = {binary(), continuous(0.0, 1.0)},
+            .linear = {1.0, 1.0},
+            .squares = {},
+            .rows = {outside},
+            .sense = ObjectiveSense::Minimize};
+}
+
+Mixed concave()
+{
+    return {.columns = {integer(0.0, 3.0), continuous(0.0, 1.0)},
+            .linear = {2.6, 0.5},
+            .squares = {-1.0, 1.0},
+            .rows = {},
+            .sense = ObjectiveSense::Minimize};
+}
+
+Mixed single(biyos::Variable column, Real cost)
+{
+    return {.columns = {column},
+            .linear = {cost},
+            .squares = {},
+            .rows = {},
+            .sense = ObjectiveSense::Minimize};
+}
+
+std::vector<Known> convex()
+{
+    return {{.mixed = knapsack(), .optimum = 20.0},
+            {.mixed = cover(), .optimum = 4.25},
+            {.mixed = bowl(), .optimum = -7.09},
+            {.mixed = disc(), .optimum = 2.0 + std::sqrt(2.0)}};
+}
+
+Mixed flipped(Mixed mixed)
+{
+    std::ranges::for_each(mixed.linear, [](Real &value) { value = 0.0 - value; });
+    std::ranges::for_each(mixed.squares, [](Real &value) { value = 0.0 - value; });
+    mixed.sense = ObjectiveSense::Maximize;
+    return mixed;
+}
+
+Mixed varied(std::uint64_t seed)
+{
+    biyos::test::Engine engine(seed);
+    Mixed mixed = biyos::test::drawn(engine);
+    if (seed % 3 == 0)
+    {
+        std::ranges::fill(mixed.squares, 0.0);
+    }
+    if (seed % 3 == 1)
+    {
+        biyos::test::add_equality(engine, mixed);
+    }
+    return seed % 2 == 0 ? mixed : flipped(std::move(mixed));
+}
+
+Real optimum_of(const Mixed &mixed)
+{
+    std::vector<Real> lower;
+    std::vector<Real> upper;
+    for (const biyos::Variable &column : mixed.columns)
+    {
+        lower.push_back(column.lower);
+        upper.push_back(column.upper);
+    }
+    const Real sense = mixed.sense == ObjectiveSense::Minimize ? 1.0 : -1.0;
+    return sense * biyos::test::Oracle(mixed, {}).best(lower, upper);
+}
+
+int square(const Request &request, std::span<Real> out, void *)
+{
+    const Real away = request.x[0] - 1.4;
+    out[0] = away * away;
+    return 0;
+}
+
+int slope(const Request &request, std::span<Real> out, void *)
+{
+    out[0] = 2.0 * (request.x[0] - 1.4);
+    return 0;
+}
+
+Model called()
+{
+    Model model;
+    model.add_variables(std::array{integer(0.0, 4.0)});
+    model.add_functions(std::array{0.0}, std::array<biyos::Offset, 2>{0, 0}, {});
+    const std::array<Index, 1> covered{0};
+    const Index callback = model.add_callback(covered, nullptr);
+    model.set_callback_function(callback, square);
+    model.set_callback_jacobian(callback, covered, std::array<Index, 1>{0}, slope);
+    biyos::test::add_objective(model, 0, ObjectiveSense::Minimize);
+    return model;
+}
+
+class IntegerTest : public testing::Test
+{
+  protected:
+    IntegerTest() : IntegerTest(std::make_unique<biyos::FakeClock>()) {}
+
+    explicit IntegerTest(std::unique_ptr<biyos::FakeClock> fake)
+        : clock(*fake), env(std::move(fake))
+    {
+        biyos::solver::add_bricks(env.registry(), env.pool());
+        env.events().add_hook(EventKind::Node, EventLevel::Info, keep());
+    }
+
+    biyos::Hook keep()
+    {
+        return [this](const Event &event) { nodes.push_back(text_of(event)); };
+    }
+
+    static std::string text_of(const Event &event)
+    {
+        std::string text;
+        for (const auto &[name, value] : event.fields)
+        {
+            text += std::string(name) + "=" + value + " ";
+        }
+        return text;
+    }
+
+    Result solve(Model model)
+    {
+        nodes.clear();
+        biyos::Session session(env);
+        session.change() = std::move(model);
+        return biyos::solver::solve(session);
+    }
+
+    Result solve(const Mixed &mixed) { return solve(built(mixed)); }
+
+    void expect_ending(const Result &result, const Ending &ending) const
+    {
+        EXPECT_EQ(result.termination, ending.status) << name_of(result.termination);
+        EXPECT_EQ(result.claim, ending.claim);
+        EXPECT_EQ(result.report.status, ending.status);
+        EXPECT_EQ(result.report.claim, ending.claim);
+        EXPECT_EQ(result.nodes, static_cast<biyos::Offset>(nodes.size()));
+    }
+
+    void expect_bounded(const Result &result, ObjectiveSense sense) const
+    {
+        const Real sign = sense == ObjectiveSense::Minimize ? 1.0 : -1.0;
+        const biyos::Lookup lookup(env.options());
+        const biyos::stopping::OptimalityGap gap(lookup);
+        EXPECT_LE(sign * result.bound, sign * result.objective);
+        EXPECT_TRUE(gap.closes(sign * result.objective, sign * result.bound));
+    }
+
+    void expect_short(const Result &result, ObjectiveSense sense, Real optimum) const
+    {
+        const Real sign = sense == ObjectiveSense::Minimize ? 1.0 : -1.0;
+        const biyos::Lookup lookup(env.options());
+        const biyos::stopping::OptimalityGap gap(lookup);
+        const Real over = sign * (result.bound - optimum);
+        EXPECT_TRUE(over <= 0.0 || gap.closes(sign * result.bound, sign * optimum));
+    }
+
+    void expect_found(const Result &result, const Mixed &mixed) const
+    {
+        const biyos::Tolerances tolerances(biyos::Lookup(env.options()));
+        EXPECT_EQ(result.primal, ResultStatus::Feasible);
+        EXPECT_EQ(result.point.bounds.size(), mixed.columns.size());
+        EXPECT_EQ(result.point.rows.size(), mixed.rows.size());
+        biyos::test::expect_feasible(tolerances, mixed, result.point.x);
+    }
+
+    void expect_nothing(const Result &result, const Mixed &mixed) const
+    {
+        const auto absent = [](Real value) { return std::isnan(value); };
+        EXPECT_EQ(result.primal, ResultStatus::None);
+        EXPECT_EQ(result.dual, ResultStatus::None);
+        EXPECT_TRUE(absent(result.objective));
+        EXPECT_EQ(result.point.x.size(), mixed.columns.size());
+        EXPECT_EQ(result.point.bounds.size(), mixed.columns.size());
+        EXPECT_EQ(result.point.rows.size(), mixed.rows.size());
+        EXPECT_TRUE(std::ranges::all_of(result.point.x, absent));
+        EXPECT_TRUE(std::ranges::all_of(result.point.rows, absent));
+        EXPECT_TRUE(std::ranges::all_of(result.point.bounds, absent));
+    }
+
+    biyos::FakeClock &clock;
+    biyos::Env env;
+    std::vector<std::string> nodes;
+};
+
+}
+
+TEST_F(IntegerTest, Convex)
+{
+    const std::vector<Known> models = convex();
+    for (std::size_t k = 0; k < models.size(); ++k)
+    {
+        SCOPED_TRACE(k);
+        const Mixed &mixed = models[k].mixed;
+        const Result result = solve(mixed);
+        expect_ending(result, kGlobal);
+        expect_found(result, mixed);
+        expect_bounded(result, mixed.sense);
+        EXPECT_NEAR(result.objective, models[k].optimum, kNear);
+        EXPECT_NEAR(result.objective, optimum_of(mixed), kNear);
+    }
+}
+
+TEST_F(IntegerTest, Enumerated)
+{
+    int proved = 0;
+    for (std::uint64_t seed = 0; seed < kModels; ++seed)
+    {
+        SCOPED_TRACE(seed);
+        env.options().set_bool(Option::Presolve, seed % 4 < 2);
+        const Mixed mixed = varied(seed);
+        const Real optimum = optimum_of(mixed);
+        const Result result = solve(mixed);
+        const bool global = result.claim == Claim::Global;
+        proved += global ? 1 : 0;
+        if (std::isfinite(optimum))
+        {
+            expect_ending(result, global ? kGlobal : kLocal);
+            expect_found(result, mixed);
+            expect_short(result, mixed.sense, optimum);
+            EXPECT_NEAR(result.objective, optimum, kNear * (std::max)(1.0, std::abs(optimum)));
+        }
+        else
+        {
+            expect_ending(result, global ? kInfeasible : kStuck);
+            expect_nothing(result, mixed);
+        }
+    }
+    EXPECT_GE(proved, kProved);
+}
+
+TEST_F(IntegerTest, Report)
+{
+    const Result result = solve(bowl());
+    std::vector<std::string> names;
+    for (const biyos::stopping::Check &check : result.report.checks)
+    {
+        names.emplace_back(check.name);
+    }
+    EXPECT_EQ(names, (std::vector<std::string>{"optgap", "nodes", "deadline"}));
+    EXPECT_EQ(result.dual, ResultStatus::Feasible);
+}
+
+TEST_F(IntegerTest, Multipliers)
+{
+    const Result result = solve(bowl());
+    expect_ending(result, kGlobal);
+    ASSERT_EQ(result.point.bounds.size(), 2U);
+    EXPECT_TRUE(identical(result.point.x[0], 1.0));
+    EXPECT_NEAR(result.point.x[1], 2.3, kNear);
+    EXPECT_NEAR(result.point.bounds[0], -0.8, kNear);
+    EXPECT_NEAR(result.point.bounds[1], 0.0, kNear);
+    EXPECT_NEAR(result.point.rows[0], 0.0, kNear);
+}
+
+TEST_F(IntegerTest, Expression)
+{
+    Model model = biyos::test::exponential();
+    model.set_variables(std::array<Index, 1>{0}, std::array{integer(0.5, kInfinity)});
+    const Result result = solve(std::move(model));
+    expect_ending(result, kLocal);
+    EXPECT_NEAR(result.objective, std::exp(1.0) + std::exp(-1.0), kNear);
+    EXPECT_EQ(result.bound, -kInfinity);
+}
+
+TEST_F(IntegerTest, Nonconvex)
+{
+    for (const Mixed &mixed : {concave(), flipped(concave())})
+    {
+        const Real sign = mixed.sense == ObjectiveSense::Minimize ? 1.0 : -1.0;
+        const Result result = solve(mixed);
+        expect_ending(result, kLocal);
+        expect_found(result, mixed);
+        EXPECT_GE(sign * result.objective, sign * optimum_of(mixed) - kNear);
+        EXPECT_EQ(sign * result.bound, -kInfinity);
+    }
+}
+
+TEST_F(IntegerTest, Infeasible)
+{
+    for (const bool presolve : {true, false})
+    {
+        SCOPED_TRACE(presolve);
+        env.options().set_bool(Option::Presolve, presolve);
+        const Result result = solve(split());
+        expect_ending(result, kInfeasible);
+        expect_nothing(result, split());
+        EXPECT_GT(result.nodes, 1);
+        EXPECT_EQ(result.bound, kInfinity);
+        EXPECT_EQ(solve(flipped(split())).bound, -kInfinity);
+    }
+}
+
+TEST_F(IntegerTest, Unproved)
+{
+    for (const bool presolve : {true, false})
+    {
+        SCOPED_TRACE(presolve);
+        env.options().set_bool(Option::Presolve, presolve);
+        const Result result = solve(distant());
+        expect_ending(result, kStuck);
+        expect_nothing(result, distant());
+        EXPECT_EQ(result.bound, -kInfinity);
+        EXPECT_EQ(solve(flipped(distant())).bound, kInfinity);
+    }
+}
+
+TEST_F(IntegerTest, Fractional)
+{
+    for (const bool presolve : {true, false})
+    {
+        SCOPED_TRACE(presolve);
+        env.options().set_bool(Option::Presolve, presolve);
+        const Mixed mixed = single(integer(0.2, 0.8), 1.0);
+        const Result result = solve(mixed);
+        expect_ending(result, kInfeasible);
+        expect_nothing(result, mixed);
+        EXPECT_EQ(result.nodes, 0);
+    }
+}
+
+TEST_F(IntegerTest, Crossed)
+{
+    constexpr Real kLarge = 1e9;
+    for (const bool presolve : {true, false})
+    {
+        SCOPED_TRACE(presolve);
+        env.options().set_bool(Option::Presolve, presolve);
+        const Mixed mixed = single(integer(kLarge + 0.6, kLarge + 0.4), 1.0);
+        const Result result = solve(mixed);
+        expect_ending(result, kUnsearched);
+        expect_nothing(result, mixed);
+        EXPECT_EQ(result.nodes, 0);
+        EXPECT_EQ(result.bound, -kInfinity);
+    }
+}
+
+TEST_F(IntegerTest, SignedZero)
+{
+    for (const biyos::Variable &column : {continuous(0.0, -0.0), integer(0.0, -0.0)})
+    {
+        Mixed mixed = knapsack();
+        mixed.columns.push_back(column);
+        mixed.linear.push_back(1.0);
+        mixed.rows[0].linear.push_back(1.0);
+        mixed.rows[1].linear.push_back(1.0);
+        for (const bool presolve : {true, false})
+        {
+            SCOPED_TRACE(presolve);
+            env.options().set_bool(Option::Presolve, presolve);
+            const Result result = solve(mixed);
+            expect_ending(result, kGlobal);
+            expect_found(result, mixed);
+            EXPECT_NEAR(result.objective, 20.0, kNear);
+        }
+    }
+}
+
+TEST_F(IntegerTest, Outside)
+{
+    const Mixed mixed = single(integer(2.000005, 5.0), 1.0);
+    const Result result = solve(mixed);
+    expect_ending(result, kGlobal);
+    expect_found(result, mixed);
+    EXPECT_NEAR(result.objective, 3.0, kNear);
+}
+
+TEST_F(IntegerTest, NodeLimit)
+{
+    constexpr Real kRoot = 20.75;
+    env.options().set_int(Option::NodeLimit, 1);
+    const Mixed mixed = knapsack();
+    const Result result = solve(mixed);
+    expect_ending(result, {.status = TerminationStatus::NodeLimit, .claim = Claim::Local});
+    expect_found(result, mixed);
+    EXPECT_EQ(result.nodes, 1);
+    EXPECT_GE(result.bound, kRoot);
+    expect_short(result, mixed.sense, kRoot);
+}
+
+TEST_F(IntegerTest, Unclaimed)
+{
+    env.options().set_int(Option::IterationLimit, 1);
+    env.options().set_int(Option::NodeLimit, 1);
+    const Mixed mixed = bowl();
+    const Result result = solve(mixed);
+    expect_ending(result, {.status = TerminationStatus::NodeLimit, .claim = Claim::None});
+    expect_found(result, mixed);
+    EXPECT_EQ(result.dual, ResultStatus::Unknown);
+}
+
+TEST_F(IntegerTest, NothingFound)
+{
+    env.options().set_int(Option::NodeLimit, 1);
+    const Result result = solve(split());
+    expect_ending(result, {.status = TerminationStatus::NodeLimit, .claim = Claim::None});
+    expect_nothing(result, split());
+    EXPECT_NEAR(result.bound, 0.4, kNear);
+}
+
+TEST_F(IntegerTest, TimeLimit)
+{
+    env.options().set_double(Option::TimeLimit, kLimit);
+    const auto advance = [this](const Event &) { clock.advance_wall(std::chrono::hours(1)); };
+    env.events().add_hook(EventKind::Solution, EventLevel::Info, advance);
+    const Mixed mixed = knapsack();
+    const Result result = solve(mixed);
+    expect_ending(result, {.status = TerminationStatus::TimeLimit, .claim = Claim::Local});
+    expect_found(result, mixed);
+}
+
+TEST_F(IntegerTest, Interrupted)
+{
+    const auto interrupt = [this](const Event &) { env.interrupt().request(); };
+    env.events().add_hook(EventKind::Solution, EventLevel::Info, interrupt);
+    const Mixed mixed = knapsack();
+    const Result result = solve(mixed);
+    expect_ending(result, {.status = TerminationStatus::UserStop, .claim = Claim::Local});
+    expect_found(result, mixed);
+}
+
+TEST_F(IntegerTest, ProofStopped)
+{
+    int spans = 0;
+    const auto interrupt = [&](const Event &event)
+    {
+        if (event.text == "factor")
+        {
+            ++spans;
+            env.interrupt().request();
+        }
+    };
+    env.events().add_hook(EventKind::Span, EventLevel::Info, interrupt);
+    const Mixed mixed = bounded();
+    const Result result = solve(mixed);
+    expect_ending(result, {.status = TerminationStatus::UserStop, .claim = Claim::None});
+    expect_nothing(result, mixed);
+    EXPECT_EQ(result.nodes, 0);
+    EXPECT_EQ(spans / 2, 1);
+}
+
+TEST_F(IntegerTest, Fixed)
+{
+    Mixed mixed = bowl();
+    mixed.columns[0] = integer(3.0, 3.0);
+    const Result result = solve(mixed);
+    expect_ending(result, kGlobal);
+    expect_found(result, mixed);
+    EXPECT_EQ(result.nodes, 1);
+    EXPECT_NEAR(result.objective, optimum_of(mixed), kNear);
+}
+
+TEST_F(IntegerTest, Unlimited)
+{
+    Mixed mixed = bowl();
+    mixed.columns[0] = integer(-kInfinity, kInfinity);
+    const Result result = solve(mixed);
+    expect_ending(result, kGlobal);
+    expect_found(result, mixed);
+    EXPECT_NEAR(result.objective, -7.09, kNear);
+}
+
+TEST_F(IntegerTest, Callback)
+{
+    const Result result = solve(called());
+    expect_ending(result, kLocal);
+    ASSERT_EQ(result.point.x.size(), 1U);
+    EXPECT_TRUE(identical(result.point.x[0], 1.0));
+    EXPECT_NEAR(result.objective, 0.16, kNear);
+}
+
+TEST_F(IntegerTest, Repeated)
+{
+    const Result first = solve(cover());
+    const std::vector<std::string> tree = nodes;
+    const Result second = solve(cover());
+    EXPECT_EQ(nodes, tree);
+    EXPECT_FALSE(tree.empty());
+    EXPECT_TRUE(identical(first.objective, second.objective));
+    EXPECT_TRUE(std::ranges::equal(first.point.x, second.point.x, identical));
+    EXPECT_TRUE(std::ranges::equal(first.point.rows, second.point.rows, identical));
+    EXPECT_TRUE(std::ranges::equal(first.point.bounds, second.point.bounds, identical));
+}
+
+TEST_F(IntegerTest, Continuous)
+{
+    Mixed mixed = bowl();
+    mixed.columns[0] = continuous(0.0, 4.0);
+    const Result result = solve(mixed);
+    EXPECT_TRUE(nodes.empty());
+    EXPECT_EQ(result.nodes, 0);
+    EXPECT_NEAR(result.objective, -7.25, kNear);
+}

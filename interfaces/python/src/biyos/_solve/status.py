@@ -12,7 +12,8 @@ class Termination(IntEnum):
     ----------
     NONE
         No solve has ended, or one stopped at a point where a convergence
-        test fails.
+        test fails, or a tree search ended with no incumbent and proved
+        nothing.
     OPTIMAL
         A global optimum was found and proved, with ``Claim.GLOBAL``.
     LOCAL
@@ -37,7 +38,9 @@ class Termination(IntEnum):
         certificate comes with it.
     LOCALLY_INFEASIBLE
         The solve reached a local minimum of the infeasibility that is not
-        zero. Nothing proves the model infeasible.
+        zero, or every node a tree search did not split ended infeasible
+        and one at least without a proof. Nothing proves the model
+        infeasible.
     UNBOUNDED
         The objective is unbounded below on the feasible set.
     SLOW
@@ -71,7 +74,7 @@ class ResultStatus(IntEnum):
     Attributes
     ----------
     NONE
-        No point is returned.
+        No point is returned, and its values read as NaN.
     FEASIBLE
         The point is feasible.
     NEAR_FEASIBLE
@@ -104,7 +107,8 @@ class Claim(IntEnum):
     NONE
         Nothing is proved.
     LOCAL
-        What the termination says holds near the returned point.
+        What the termination says holds near the returned point. After a
+        limit, the returned point is a local solution.
     GLOBAL
         What the termination says holds for the whole model.
     """

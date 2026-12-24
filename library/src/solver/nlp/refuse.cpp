@@ -7,6 +7,7 @@
 #include "expr/graph/graph.hpp"
 #include "expr/graph/node.hpp"
 #include "model/evaluation/callbacks.hpp"
+#include "model/kinds.hpp"
 #include "model/model.hpp"
 #include "model/utils/checks.hpp"
 
@@ -70,14 +71,47 @@ void check_objectives(const Model &model)
     }
 }
 
+bool accepted(VariableKind kind) noexcept
+{
+    switch (kind)
+    {
+    case VariableKind::Continuous:
+    case VariableKind::Binary:
+    case VariableKind::Integer:
+        return true;
+    case VariableKind::SemiContinuous:
+    case VariableKind::SemiInteger:
+        return false;
+    }
+    return false;
+}
+
 void check_kinds(const Model &model)
 {
     for (Index j = 0; j < model.n_variables(); ++j)
     {
-        const std::string_view text = kind_text(model.variable(j).kind);
-        if (!text.empty())
+        const VariableKind kind = model.variable(j).kind;
+        if (!accepted(kind))
         {
-            unsupported(noun_of(Family::Variable), j, text);
+            unsupported(noun_of(Family::Variable), j, kind_text(kind));
+        }
+    }
+}
+
+void check_mixed(const Model &model)
+{
+    if (model.n_complements() == 0)
+    {
+        return;
+    }
+    for (Index j = 0; j < model.n_variables(); ++j)
+    {
+        const VariableKind kind = model.variable(j).kind;
+        if (discrete(kind))
+        {
+            unsupported(noun_of(Family::Variable),
+                        j,
+                        std::string(kind_text(kind)) + " beside complements");
         }
     }
 }
@@ -154,6 +188,7 @@ void check_model(const Model &model)
     check_objectives(model);
     check_absent(model);
     check_kinds(model);
+    check_mixed(model);
     check_piecewise(model);
     evaluation::require(model, evaluation::Part::Hessian);
 }

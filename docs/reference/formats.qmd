@@ -333,7 +333,7 @@ Left out with a warning, as for MPS: the tolerances of variables and constraints
 | Primal values | One to a line, in the order of the variables of the NL file. |
 | `objno` | `objno 0` and the code of the termination, AMPL's `solve_result_num`. |
 
-Each number is the shortest that reads back the same; an infinite value is written `Infinity` or `-Infinity`, and a NaN `NaN`. The codes keep AMPL's ranges [@amplguide2026]: 0 to 99 solved, 100 to 199 solved with doubts, 200 to 299 infeasible, 300 to 399 unbounded, 400 to 499 stopped at a limit, 500 to 999 failed.
+Each number is the shortest that reads back the same; an infinite value is written `Infinity` or `-Infinity`, and a NaN `NaN`. A tree search that ends with no point has no values to give, so its file holds `NaN` for the objective, for each dual and for each primal value. The codes keep AMPL's ranges [@amplguide2026]: 0 to 99 solved, 100 to 199 solved with doubts, 200 to 299 infeasible, 300 to 399 unbounded, 400 to 499 stopped at a limit, 500 to 999 failed.
 
 | Termination | Code |
 |---|---|

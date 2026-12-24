@@ -10,10 +10,12 @@
 #include "presolve/engine.hpp"
 #include "presolve/reduction.hpp"
 #include "solver/bricks.hpp"
+#include "solver/method.hpp"
 #include "solver/mpcc/lift.hpp"
 #include "solver/nlp/bound.hpp"
 #include "solver/nlp/problem.hpp"
 #include "solver/result.hpp"
+#include "solver/root.hpp"
 #include "solver/search/node.hpp"
 #include "solver/solve.hpp"
 #include "tree/domain.hpp"
@@ -59,18 +61,22 @@ presolve::Reduction reduced(const Model &model, presolve::Engine &engine, Timing
 
 NodeSolve solver_of(Rig &rig)
 {
-    const solver::search::Root root{
+    const solver::Root root{
         .model = rig.model,
         .problem = rig.problem,
         .postsolve = {.presolved = rig.presolved, .reduction = rig.reduction, .engine = rig.engine},
         .measure = rig.measure,
         .lifted = rig.lift};
-    const solver::search::Method method{.registry = rig.env.registry(),
-                                        .lookup = rig.lookup,
-                                        .preset = Stopping::Kkt};
+    const solver::Method method{.registry = rig.env.registry(),
+                                .lookup = rig.lookup,
+                                .preset = Stopping::Kkt};
     return {root,
             method,
-            solver::search::proofs_of(rig.model, rig.env.registry(), rig.lookup, rig.timing)};
+            solver::search::proofs_of(rig.model,
+                                      rig.env.registry(),
+                                      rig.lookup,
+                                      rig.timing,
+                                      rig.deadline)};
 }
 
 }
@@ -101,7 +107,7 @@ Real Rig::dual(const solver::Result &relaxed,
                std::span<const Real> upper)
 {
     const solver::search::Proofs proofs =
-        solver::search::proofs_of(model, env.registry(), lookup, timing);
+        solver::search::proofs_of(model, env.registry(), lookup, timing, deadline);
     solver::nlp::Bound bound(problem,
                              model,
                              lookup,

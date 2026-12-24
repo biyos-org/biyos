@@ -69,6 +69,19 @@ def raising(req, out, data):
     raise ValueError("not here")
 
 
+def knapsack(model, lb=-math.inf):
+    x = model.addvar(
+        3,
+        [VariableKind.INTEGER, VariableKind.BINARY, VariableKind.CONTINUOUS],
+        lb=[0.0, 0.0, 0.0],
+        ub=[4.0, 1.0, 2.0],
+    )
+    value = 5 * x[0] + 4 * x[1] + x[2]
+    model.addobj(value, sense=ObjectiveSense.MAXIMIZE)
+    model.addcon(6 * x[0] + 4 * x[1] + 2 * x[2], lb=lb, ub=21.0)
+    return x
+
+
 def interrupt(env, event):
     env.interrupt()
 
@@ -140,6 +153,38 @@ def test_maximised(model):
         assert res.getnnode() == 0
 
 
+def test_integer(env, model):
+    x = knapsack(model)
+    nodes, solutions = [], []
+    env.addhook(nodes.append, EventKind.NODE, EventLevel.INFO)
+    env.addhook(solutions.append, EventKind.SOLUTION, EventLevel.INFO)
+    with model.solve() as res:
+        assert res.gettrm() == Termination.OPTIMAL
+        assert res.getclm() == Claim.GLOBAL
+        assert res.getprim() == ResultStatus.FEASIBLE
+        assert near(res.getobj(), 16.5)
+        assert res.getobj() <= res.getbnd() <= 16.51
+        assert res.getx(x[0]) == 3.0
+        assert res.getx(x[1]) == 0.0
+        assert near(res.getx(x[2]), 1.5)
+        assert res.getnnode() == len(nodes) > 1
+        names = [res.gettest(idx).name for idx in range(res.getntest())]
+    assert solutions
+    assert names == ["optgap", "nodes", "deadline"]
+
+
+def test_integer_infeasible(model):
+    x = knapsack(model, lb=20.5)
+    model.setvarbnd(x[2], lb=0.0, ub=0.0)
+    with model.solve() as res:
+        assert res.gettrm() == Termination.INFEASIBLE
+        assert res.getclm() == Claim.GLOBAL
+        assert res.getprim() == ResultStatus.NONE
+        assert res.getbnd() == -math.inf
+        assert math.isnan(res.getobj())
+        assert all(map(math.isnan, res.getx(x)))
+
+
 def test_tests(model):
     qp(model)
     with model.solve() as res:
@@ -182,7 +227,7 @@ def test_outside(model):
 
 def test_refused(model):
     qp(model)
-    model.addvar(1, knd=[VariableKind.INTEGER])
+    model.addvar(1, knd=[VariableKind.SEMICONTINUOUS], ub=[1.0])
     with pytest.raises(biyos.Error) as caught:
         model.solve()
     assert caught.value.code == NOTSUP

@@ -60,6 +60,7 @@ using biyos::tree::Outcome;
 constexpr Real kDrift = 8e-6;
 constexpr Real kCrossed = 2.000005;
 constexpr std::array kCentres{1.4, 2.6, 0.3, 0.7};
+constexpr std::array kNearest{1.0, 3.0, 0.0};
 constexpr Real kCap = 1.9999995;
 
 struct Ceiling
@@ -626,8 +627,7 @@ TEST(CandidateTest, Fractional)
     explorer.accept(kRoot);
     const std::span<const Real> x = explorer.incumbent();
     ASSERT_EQ(x.size(), kCentres.size());
-    const std::array pins{1.0, 3.0, 0.0};
-    EXPECT_TRUE(std::ranges::equal(x.first(pins.size()), pins, identical));
+    EXPECT_TRUE(std::ranges::equal(x.first(kNearest.size()), kNearest, identical));
     EXPECT_TRUE(identical(evaluation.candidate->objective, rig.problem.objective(x)));
     ASSERT_EQ(found.size(), 1U);
     EXPECT_EQ(found[0].brick, "fix");
@@ -685,7 +685,7 @@ TEST(CandidateTest, Stopped)
 
 TEST(CandidateTest, Halted)
 {
-    Rig rig(built(discrete()));
+    Rig rig(built(fractional()));
     std::vector<Found> found;
     rig.env.events().add_hook(EventKind::Solution, EventLevel::Info, Keeper{&found});
     rig.env.events().add_hook(EventKind::Span, EventLevel::Info, Stopper{&rig});
@@ -695,9 +695,8 @@ TEST(CandidateTest, Halted)
     EXPECT_FALSE(evaluation.candidate->converged);
     explorer.accept(kRoot);
     const std::span<const Real> x = explorer.incumbent();
-    ASSERT_EQ(x.size(), 2U);
-    EXPECT_TRUE(identical(x[0], 1.0));
-    EXPECT_TRUE(identical(x[1], 2.0));
+    ASSERT_EQ(x.size(), kCentres.size());
+    EXPECT_TRUE(std::ranges::equal(x.first(kNearest.size()), kNearest, identical));
     ASSERT_EQ(found.size(), 1U);
     EXPECT_EQ(found[0].brick, "fix");
 }

@@ -123,13 +123,35 @@ void add_tests(BIYOS_env *env, const BIYOS_result *result, Figures &figures)
     }
 }
 
-double allowance(BIYOS_env *env, double optimum)
+bool searched(const BIYOS_result *result)
 {
-    double atol = 0;
-    double rtol = 0;
-    check(env, BIYOS_getenvdblopt(env, BIYOS_OPT_GAPTOLABS, &atol));
-    check(env, BIYOS_getenvdblopt(env, BIYOS_OPT_GAPTOLREL, &rtol));
-    return (std::min)(atol, rtol * (std::max)(1.0, std::abs(optimum)));
+    return BIYOS_getnresnode(result) > 0;
+}
+
+double tolerance(BIYOS_env *env, BIYOS_int option)
+{
+    double value = 0;
+    check(env, BIYOS_getenvdblopt(env, option, &value));
+    return value;
+}
+
+double allowance(BIYOS_env *env, const BIYOS_result *result, double optimum)
+{
+    const double scale = (std::max)(1.0, std::abs(optimum));
+    if (searched(result))
+    {
+        return (std::max)(tolerance(env, BIYOS_OPT_OPTGAPABS),
+                          scale * tolerance(env, BIYOS_OPT_OPTGAPREL));
+    }
+    return (std::min)(tolerance(env, BIYOS_OPT_GAPTOLABS),
+                      scale * tolerance(env, BIYOS_OPT_GAPTOLREL));
+}
+
+void add_bound(BIYOS_env *env, const BIYOS_result *result, Figures &figures)
+{
+    double bound = NAN;
+    check(env, BIYOS_getresbnd(result, &bound));
+    figures.emplace_back("bound", bound);
 }
 
 std::string missed(double objective, double optimum)
@@ -155,6 +177,10 @@ int solve(const bench::Arguments &arguments)
     const Outcome outcome = outcome_of(BIYOS_getrestrm(result.get()));
     Figures figures{{"claim", claim_of(BIYOS_getresclm(result.get()))}, {"objective", objective}};
     add_tests(env.get(), result.get(), figures);
+    if (searched(result.get()))
+    {
+        add_bound(env.get(), result.get(), figures);
+    }
     if (!arguments.optimum)
     {
         return finish(outcome, watch.times(), {}, figures);
@@ -162,7 +188,7 @@ int solve(const bench::Arguments &arguments)
     const double optimum = *arguments.optimum;
     const double distance = std::abs(objective - optimum);
     figures.emplace_back("distance", distance);
-    if (outcome.code != kConverged || distance <= allowance(env.get(), optimum))
+    if (outcome.code != kConverged || distance <= allowance(env.get(), result.get(), optimum))
     {
         return finish(outcome, watch.times(), {}, figures);
     }

@@ -48,17 +48,17 @@ expect_match("${err}" "option 'threads': 0 is outside")
 run(1 solve curve.bys la_ldl=nosuch)
 expect_match("${err}" "option 'la_ldl': 'nosuch' is not one of ")
 
-file(WRITE "${WORK}/whole.mps" [=[NAME          whole
+file(WRITE "${WORK}/semi.mps" [=[NAME          semi
 ROWS
  N  cost
  L  limit
 COLUMNS
-    MARKER                 'MARKER'                 'INTORG'
     x         cost         1.0   limit        1.0
-    MARKER                 'MARKER'                 'INTEND'
 RHS
     rhs       limit        4.0
+BOUNDS
+ SC bnd       x            3.0
 ENDATA
 ]=])
-run(1 solve whole.mps)
-expect_match("${err}" "error capi: unsupported: .*integer variable")
+run(1 solve semi.mps)
+expect_match("${err}" "error capi: unsupported: .*semi-continuous variable")

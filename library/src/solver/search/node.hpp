@@ -4,7 +4,6 @@
 #include "core/numbers.hpp"
 #include "core/numeric/tolerances.hpp"
 #include "core/options/lookup.hpp"
-#include "core/options/options.hpp"
 #include "core/timing/deadline.hpp"
 #include "core/timing/timer.hpp"
 #include "ipm/engine.hpp"
@@ -12,12 +11,11 @@
 #include "ipm/form/problem.hpp"
 #include "model/model.hpp"
 #include "relax/convexity.hpp"
-#include "solver/mpcc/lift.hpp"
-#include "solver/mpcc/measure.hpp"
+#include "solver/method.hpp"
 #include "solver/nlp/bound.hpp"
-#include "solver/nlp/problem.hpp"
 #include "solver/nlp/referee.hpp"
 #include "solver/result.hpp"
+#include "solver/root.hpp"
 #include "solver/search/boxed.hpp"
 #include "tree/domain.hpp"
 #include "tree/search.hpp"
@@ -28,22 +26,6 @@
 
 namespace biyos::solver::search
 {
-
-struct Root
-{
-    const Model &model;
-    nlp::Problem &problem;
-    nlp::Postsolve postsolve;
-    const mpcc::Measure &measure;
-    const mpcc::Lift &lifted;
-};
-
-struct Method
-{
-    const Registry &registry;
-    const Lookup &lookup;
-    Stopping preset;
-};
 
 struct Proofs
 {
@@ -60,7 +42,11 @@ struct NodeResult
     Index iterations;
 };
 
-Proofs proofs_of(const Model &model, const Registry &registry, const Lookup &lookup, Timing timing);
+Proofs proofs_of(const Model &model,
+                 const Registry &registry,
+                 const Lookup &lookup,
+                 Timing timing,
+                 const Deadline &deadline);
 
 class NodeSolve
 {
@@ -79,7 +65,7 @@ class NodeSolve
              const Deadline &deadline,
              Timing timing);
     std::optional<tree::Candidate> round();
-    std::span<const Real> settled() const noexcept;
+    const Point &settled() const noexcept;
     Real sense() const;
 
   private:
@@ -125,6 +111,7 @@ class NodeSolve
     Held forward_;
     Held back_;
     std::vector<Real> x_;
+    Point point_;
     Point settled_;
     std::optional<Run> run_;
 };

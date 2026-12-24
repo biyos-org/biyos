@@ -336,6 +336,36 @@ TEST_F(NodeTest, Pinned)
     expect_valid(rig, solved, kFixed, kFixedTop);
 }
 
+TEST_F(NodeTest, AllPinned)
+{
+    for (const bool presolve : kPresolve)
+    {
+        SCOPED_TRACE(presolve);
+        Rig rig(built(bowl()), {.presolve = presolve});
+        const NodeResult solved = rig.solve(kFixed, kFixed);
+        EXPECT_EQ(solved.iterations, 0);
+        EXPECT_TRUE(solved.converged);
+        ASSERT_TRUE(solved.point);
+        EXPECT_TRUE(std::ranges::equal(*solved.point, kFixed, identical));
+        expect_valid(rig, solved, kFixed, kFixed);
+        EXPECT_TRUE(solved.evaluation.proved);
+    }
+}
+
+TEST_F(NodeTest, AllPinnedMiss)
+{
+    for (const bool presolve : kPresolve)
+    {
+        SCOPED_TRACE(presolve);
+        Rig rig(built(bowl()), {.presolve = presolve});
+        const NodeResult solved = rig.solve(kCorner, kCorner);
+        EXPECT_EQ(solved.iterations, 0);
+        EXPECT_EQ(solved.evaluation.outcome, Outcome::Infeasible);
+        EXPECT_TRUE(solved.evaluation.proved);
+        EXPECT_FALSE(solved.evaluation.candidate);
+    }
+}
+
 TEST_F(NodeTest, Empty)
 {
     Rig rig(built(bowl()));
@@ -431,6 +461,19 @@ TEST_F(NodeTest, Local)
     EXPECT_FALSE(solved.evaluation.candidate);
 }
 
+TEST_F(NodeTest, LocalPoint)
+{
+    for (const bool presolve : kPresolve)
+    {
+        SCOPED_TRACE(presolve);
+        Rig rig(built(ring(50.0)), {.presolve = presolve});
+        const NodeResult solved = rig.solve(kFixed, kFixed);
+        EXPECT_EQ(solved.evaluation.outcome, Outcome::Infeasible);
+        EXPECT_FALSE(solved.evaluation.proved);
+        EXPECT_FALSE(solved.evaluation.candidate);
+    }
+}
+
 TEST_F(NodeTest, Maximum)
 {
     Rig rig(built(flipped()));
@@ -456,7 +499,7 @@ TEST_F(NodeTest, Candidate)
     const std::optional<Candidate> candidate = rig.node.round();
     ASSERT_TRUE(candidate);
     EXPECT_TRUE(candidate->converged);
-    const Real objective = rig.problem.objective(rig.node.settled());
+    const Real objective = rig.problem.objective(rig.node.settled().x);
     EXPECT_TRUE(identical(candidate->objective, objective));
 }
 
@@ -468,10 +511,10 @@ TEST_F(NodeTest, Settled)
     const std::optional<Candidate> candidate = rig.node.round();
     ASSERT_TRUE(candidate);
     ASSERT_TRUE(solved.point);
-    ASSERT_EQ(rig.node.settled().size(), 2U);
+    ASSERT_EQ(rig.node.settled().x.size(), 2U);
     EXPECT_FALSE(rig.tolerances.satisfies_lower(sum(*solved.point), 1.0));
-    EXPECT_TRUE(rig.tolerances.satisfies_lower(sum(rig.node.settled()), 1.0));
-    const Real objective = rig.problem.objective(rig.node.settled());
+    EXPECT_TRUE(rig.tolerances.satisfies_lower(sum(rig.node.settled().x), 1.0));
+    const Real objective = rig.problem.objective(rig.node.settled().x);
     EXPECT_TRUE(identical(candidate->objective, objective));
     EXPECT_FALSE(identical(rig.problem.objective(*solved.point), objective));
 }
@@ -580,8 +623,8 @@ TEST_F(NodeTest, Clamped)
             EXPECT_FALSE(biyos::precedes(kUpper[j], (*solved.point)[j]));
         }
         ASSERT_TRUE(candidate);
-        EXPECT_TRUE(std::ranges::equal(rig.node.settled(), *solved.point, identical));
-        const Real objective = rig.problem.objective(rig.node.settled());
+        EXPECT_TRUE(std::ranges::equal(rig.node.settled().x, *solved.point, identical));
+        const Real objective = rig.problem.objective(rig.node.settled().x);
         EXPECT_TRUE(identical(candidate->objective, objective));
     }
 }

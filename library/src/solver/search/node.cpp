@@ -15,10 +15,14 @@
 #include "model/model.hpp"
 #include "presolve/duals.hpp"
 #include "relax/convexity.hpp"
+#include "solver/claim.hpp"
+#include "solver/judge.hpp"
 #include "solver/nlp/bound.hpp"
 #include "solver/nlp/point.hpp"
+#include "solver/nlp/problem.hpp"
 #include "solver/nlp/referee.hpp"
 #include "solver/result.hpp"
+#include "solver/root.hpp"
 #include "solver/search/boxed.hpp"
 #include "solver/search/candidate.hpp"
 #include "solver/search/hull.hpp"
@@ -82,6 +86,12 @@ Evaluation bounded(Real bound, bool proved) noexcept
             .candidate = std::nullopt};
 }
 
+bool missed(TerminationStatus status) noexcept
+{
+    return status == TerminationStatus::Infeasible ||
+           status == TerminationStatus::LocallyInfeasible;
+}
+
 bool finite(const Point &point) noexcept
 {
     return all_finite(point.x) && all_finite(point.rows);
@@ -94,12 +104,16 @@ ipm::Bounds NodeSolve::Held::view() const noexcept
     return {.lower = lower, .upper = upper, .own = own};
 }
 
-Proofs proofs_of(const Model &model, const Registry &registry, const Lookup &lookup, Timing timing)
+Proofs proofs_of(const Model &model,
+                 const Registry &registry,
+                 const Lookup &lookup,
+                 Timing timing,
+                 const Deadline &deadline)
 {
     const std::size_t rows = to_size(model.n_constraints());
     try
     {
-        const relax::Convexity convexity(model, registry, lookup, timing);
+        const relax::Convexity convexity(model, registry, lookup, timing, deadline);
         Proofs proofs{.objective = convexity.objective(), .rows = {}};
         proofs.rows.reserve(rows);
         for (Index i = 0; i < model.n_constraints(); ++i)
@@ -208,9 +222,9 @@ std::optional<tree::Candidate> NodeSolve::round()
     return verified(run_->referee, settled_);
 }
 
-std::span<const Real> NodeSolve::settled() const noexcept
+const Point &NodeSolve::settled() const noexcept
 {
-    return std::span<const Real>(settled_.x).first(whole_.lower.size());
+    return settled_;
 }
 
 nlp::Referee NodeSolve::referee_of(const ipm::Form &form, Boxed &back, Timing timing)
@@ -232,19 +246,26 @@ ipm::Outcome NodeSolve::solved(std::span<const Real> lower,
     run_.reset();
     map(lower, upper);
     Run &run = run_.emplace(*this, timing);
-    ipm::Outcome outcome = ipm::solve(run.form,
-                                      root_.lifted.start,
-                                      method_.registry,
-                                      method_.lookup,
-                                      method_.preset,
+    ipm::Outcome outcome = outcome_of(run.form,
+                                      run.back,
+                                      run.referee,
+                                      policies_.accept,
+                                      root_,
+                                      method_,
                                       deadline,
-                                      timing,
-                                      &run.referee);
-    const Point &point = run.referee.recover(outcome.iterate);
-    if (finite(point))
+                                      timing);
+    point_ = run.referee.recover(outcome.iterate);
+    certify(outcome.report,
+            point_,
+            root_.model,
+            root_.problem,
+            back_.view(),
+            method_.lookup,
+            timing);
+    if (finite(point_))
     {
-        run.point = &point;
-        std::ranges::copy(point.x, x_.begin());
+        run.point = &point_;
+        std::ranges::copy(point_.x, x_.begin());
         nlp::clamp_into(back_.view(), x_);
     }
     return outcome;
@@ -290,7 +311,7 @@ Evaluation NodeSolve::judged(const Point &point,
     {
         return infeasible(true);
     }
-    if (status == TerminationStatus::LocallyInfeasible)
+    if (missed(status))
     {
         return infeasible(false);
     }

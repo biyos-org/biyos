@@ -80,7 +80,7 @@ constexpr std::array kForms{"augmented", "normal"};
 constexpr std::array kSides{0.0, 1.0};
 constexpr std::string_view kEngine = "ipm/engine";
 constexpr std::string_view kJudge = "solver/judge";
-constexpr std::string_view kUnsettled = "solver: the only point of the model cannot be judged";
+constexpr std::string_view kUnsettled = "solver: the only point left cannot be judged";
 constexpr Real kSum = 2.0;
 constexpr Real kAllowance = 2e-8;
 constexpr Real kWithin = 0.999 * kAllowance;

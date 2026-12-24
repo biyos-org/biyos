@@ -4,6 +4,7 @@
 #include "core/numeric/limits.hpp"
 #include "core/numeric/tolerances.hpp"
 #include "core/options/lookup.hpp"
+#include "core/timing/deadline.hpp"
 #include "core/timing/timer.hpp"
 #include "environment.hpp"
 #include "expr/analysis/curvature/shape.hpp"
@@ -30,6 +31,7 @@ using biyos::Complement;
 using biyos::ConeKind;
 using biyos::Constraint;
 using biyos::Curvature;
+using biyos::Deadline;
 using biyos::Env;
 using biyos::Evaluation;
 using biyos::Family;
@@ -160,7 +162,9 @@ class ConvexityTest : public testing::Test
     Convexity convexity(const Model &model)
     {
         biyos::TimingTree tree;
-        return Convexity(model, env_->registry(), Lookup(env_->options()), {env_->stream(), tree});
+        const Lookup lookup(env_->options());
+        const Deadline deadline(lookup, env_->clock(), env_->interrupt());
+        return Convexity(model, env_->registry(), lookup, {env_->stream(), tree}, deadline);
     }
 
     Curvature curvature(const Model &model, Index function)
@@ -389,13 +393,27 @@ TEST_F(ConvexityTest, Timed)
 {
     const Model model = lines();
     biyos::TimingTree tree;
-    const Convexity verdict(model,
-                            env_->registry(),
-                            Lookup(env_->options()),
-                            {env_->stream(), tree});
+    const Lookup lookup(env_->options());
+    const Deadline deadline(lookup, env_->clock(), env_->interrupt());
+    const Convexity verdict(model, env_->registry(), lookup, {env_->stream(), tree}, deadline);
     ASSERT_FALSE(tree.nodes().empty());
     EXPECT_EQ(tree.nodes().front().name, "convexity");
     EXPECT_EQ(tree.nodes().front().count, 1);
+}
+
+TEST_F(ConvexityTest, Late)
+{
+    Model model = plane(0.0, 1.0);
+    const Index line = add_function(model, {{.variable = 0, .coefficient = 1.0}}, {});
+    const Index bowl = add_function(model, {}, form(1.0, 0.0, 1.0));
+    EXPECT_EQ(curvature(model, bowl), Curvature::Convex);
+    biyos::TimingTree tree;
+    const Lookup lookup(env_->options());
+    const Deadline deadline(lookup, env_->clock(), env_->interrupt());
+    env_->interrupt().request();
+    const Convexity verdict(model, env_->registry(), lookup, {env_->stream(), tree}, deadline);
+    EXPECT_EQ(verdict.curvature(line), Curvature::Affine);
+    EXPECT_EQ(verdict.curvature(bowl), Curvature::Unknown);
 }
 
 TEST_F(ConvexityTest, Integer)

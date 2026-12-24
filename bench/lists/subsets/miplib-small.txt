@@ -1,0 +1,21 @@
+# The instances of miplib2017.txt with at most 500 columns.
+assign1-5-8
+enlight_hard
+gen-ip002
+gen-ip054
+glass-sc
+glass4
+graphdraw-domain
+mad
+markshare_4_0
+markshare2
+mas74
+mas76
+mik-250-20-75-4
+neos-3046615-murg
+neos-3754480-nidda
+neos5
+neos859080
+pk1
+supportcase26
+timtab1
