@@ -192,6 +192,21 @@ TEST_F(FbbtTest, Infeasible)
     EXPECT_EQ(field_of(messages_[0], "index"), "0");
 }
 
+TEST_F(FbbtTest, KeptBox)
+{
+    Model model = pair(continuous(0.0, 1.0), continuous(0.0, 1.0));
+    add_row(model, sum_of(model, 1.0, 1.0), 1.0, kInfinity);
+    add_row(model, sum_of(model, 1.0, 0.0), -kInfinity, 0.25);
+    add_row(model, sum_of(model, 0.0, 1.0), -kInfinity, 0.25);
+    Box box = box_of(model);
+    const Tightening result = tighten(model, box);
+    EXPECT_TRUE(result.empty);
+    EXPECT_EQ(result.passes, 2);
+    EXPECT_EQ(field_of(iterations_.at(0), "moved"), "2");
+    EXPECT_EQ(box.lower, (std::vector{0.0, 0.0}));
+    EXPECT_EQ(box.upper, (std::vector{1.0, 1.0}));
+}
+
 TEST_F(FbbtTest, CrossedColumn)
 {
     const Model model = single(continuous(0.0, 1.0), 0.0, 1.0);
