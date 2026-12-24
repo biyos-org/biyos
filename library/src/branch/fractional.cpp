@@ -6,7 +6,6 @@
 #include "model/model.hpp"
 #include "tree/domain.hpp"
 
-#include <algorithm>
 #include <cmath>
 #include <cstddef>
 #include <optional>
@@ -39,8 +38,8 @@ std::optional<Real> value_at(const Subject &subject, std::size_t at) noexcept
 
 Real fraction_of(Real value, Box box) noexcept
 {
-    const Real clamped = std::clamp(value, box.lower, box.upper);
-    return std::abs(clamped - std::round(clamped));
+    const Real held = clamped(value, box);
+    return std::abs(held - std::round(held));
 }
 
 std::optional<Choice> chosen(const Subject &subject)

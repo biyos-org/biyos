@@ -10,7 +10,6 @@
 #include "solver/result.hpp"
 #include "tree/search.hpp"
 
-#include <algorithm>
 #include <cmath>
 #include <cstddef>
 #include <optional>
@@ -37,8 +36,7 @@ std::optional<Real> pin_of(VariableKind kind,
                            Box node,
                            const Tolerances &tolerances) noexcept
 {
-    const Real target = (std::max)((std::min)(nearest(value), node.upper), node.lower);
-    return integer_of(kind, target, tolerances);
+    return integer_of(kind, clamped(nearest(value), node), tolerances);
 }
 
 bool inside(ipm::Bounds box, std::size_t column, Real value) noexcept

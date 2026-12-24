@@ -65,8 +65,7 @@ std::optional<Fork> forked(Box box, std::optional<Real> value) noexcept
     {
         return std::nullopt;
     }
-    const Real target =
-        value ? std::clamp(*value, box.lower, box.upper) : box.lower / 2.0 + box.upper / 2.0;
+    const Real target = value ? clamped(*value, box) : box.lower / 2.0 + box.upper / 2.0;
     if (!std::isfinite(target))
     {
         return std::nullopt;
@@ -104,6 +103,11 @@ std::optional<Box> hull(VariableKind kind,
         break;
     }
     return Box{.lower = lower, .upper = upper};
+}
+
+Real clamped(Real value, Box box) noexcept
+{
+    return std::clamp(value, box.lower, box.upper);
 }
 
 bool holds(VariableKind kind, Real value, const Tolerances &tolerances) noexcept

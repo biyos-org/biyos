@@ -24,6 +24,7 @@ namespace
 
 using biyos::Band;
 using biyos::Box;
+using biyos::clamped;
 using biyos::Env;
 using biyos::Fork;
 using biyos::fork_of;
@@ -391,6 +392,14 @@ TEST_F(KindTest, Holds)
     EXPECT_FALSE(holds(VariableKind::Binary, 0.5));
     EXPECT_FALSE(holds(VariableKind::SemiContinuous, 0.0));
     EXPECT_FALSE(holds(VariableKind::SemiInteger, 0.0));
+}
+
+TEST_F(KindTest, Clamped)
+{
+    const Box box{.lower = -1.0, .upper = 2.0};
+    EXPECT_TRUE(identical(clamped(-3.0, box), -1.0));
+    EXPECT_TRUE(identical(clamped(0.5, box), 0.5));
+    EXPECT_TRUE(identical(clamped(kInfinity, box), 2.0));
 }
 
 TEST_F(KindTest, Integer)

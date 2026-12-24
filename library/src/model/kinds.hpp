@@ -26,6 +26,7 @@ std::optional<Box> hull(VariableKind kind,
                         Real upper,
                         Band own,
                         const Tolerances &tolerances) noexcept;
+Real clamped(Real value, Box box) noexcept;
 bool holds(VariableKind kind, Real value, const Tolerances &tolerances) noexcept;
 std::optional<Real> integer_of(VariableKind kind,
                                Real value,
