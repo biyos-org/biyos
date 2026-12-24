@@ -348,6 +348,10 @@ def _bounded(con: Logical, made: Made) -> tuple[Operand, Real, Real]:
     return expression_of(con, made), 1.0, 1.0
 
 
+def _named(family: type[Block[View]], word: str | None) -> str:
+    return _WORDS[family] if word is None else word
+
+
 class _Key:
     def __init__(
         self,
@@ -362,10 +366,17 @@ class _Key:
         self._name = name
         self._shape = (n, one)
         self._single = isinstance(fun, Operand)
-        self.trees = trees or []
+        self.trees = trees if trees and n else []
         if self.trees:
             shaped(name, fun, n, one)
         self._converted = None if self.trees else self._indices(fun)
+
+    def check(self) -> None:
+        if not self.trees:
+            funs = cast("Sequence[Index]", self._converted)
+            self._model._getlist(
+                "BIYOS_getcst", Functions, funs, c_real, word=self._name
+            )
 
     def indices(self, funs: Functions) -> Array[c_index] | None:
         if not self.trees:
@@ -377,6 +388,13 @@ class _Key:
         return indices_of(
             self._model, Functions, self._name, funs, *self._shape
         )
+
+
+def _side(
+    model: "Model", name: str, fun: object, n: Index, one: bool
+) -> _Key:
+    trees = given(name, fun, Operand, "an expression")
+    return _Key(model, name, fun, trees, n, one)
 
 
 class Model(Held):
@@ -5477,8 +5495,8 @@ class Model(Held):
     @overload
     def addccon(
         self,
-        fun1: One[Function],
-        fun2: One[Function],
+        fun1: One[Function] | Expression | Variable,
+        fun2: One[Function] | Expression | Variable,
         lb: Real | None = None,
         ub: Real | None = None,
     ) -> Complement: ...
@@ -5486,16 +5504,25 @@ class Model(Held):
     @overload
     def addccon(
         self,
-        fun1: Many[Function, Functions],
-        fun2: Selection[Function, Functions],
+        fun1: Many[Function, Functions] | Sequence[Expression | Variable],
+        fun2: Selection[Function, Functions]
+        | Expression
+        | Variable
+        | Sequence[Expression | Variable],
         lb: Real | Sequence[Real] | None = None,
         ub: Real | Sequence[Real] | None = None,
     ) -> Complements: ...
 
     def addccon(
         self,
-        fun1: Selection[Function, Functions],
-        fun2: Selection[Function, Functions],
+        fun1: Selection[Function, Functions]
+        | Expression
+        | Variable
+        | Sequence[Expression | Variable],
+        fun2: Selection[Function, Functions]
+        | Expression
+        | Variable
+        | Sequence[Expression | Variable],
         lb: Real | Sequence[Real] | None = None,
         ub: Real | Sequence[Real] | None = None,
     ) -> Complement | Complements:
@@ -5506,15 +5533,28 @@ class Model(Held):
         ``ub`` and ``f2 <= 0``, or ``f1`` strictly between and ``f2 = 0``.
         A function may appear in any number of complements.
 
+        Each expression or variable, alone or in a list, on either side adds a
+        function holding it, as ``addcon`` does. An expression alone as ``fun2``
+        beside several ``fun1`` adds one function, which every new complement
+        shares. With the default bounds, ``addccon(x[0], cost - price)`` holds
+        ``x[0]`` at 0 while ``cost`` exceeds ``price`` and lets it grow only
+        where they are equal. The expressions of both sides go to the model in
+        one ``addexpr`` call. Both sides are checked before the first function
+        is added, an index against the functions the model already holds. When
+        the model refuses a later step, such as a bound that is NaN, the nodes
+        and functions already added stay in it.
+
         Parameters
         ----------
         fun1
-            The bounded function ``f1`` of each new complement. With one
-            index or view, each other argument is a scalar, as in
-            ``addccon(0, 1, ub=1.0)``. With several, a scalar applies to each.
+            The bounded function ``f1`` of each new complement, or
+            expressions such as ``x[0] - 1``. With one index, view,
+            expression or variable, each other argument is a scalar, as in
+            ``addccon(0, 1, ub=1.0)``. With several, a scalar applies to
+            each.
         fun2
-            The function ``f2`` complementary to it, as many as
-            ``fun1``.
+            The function ``f2`` complementary to it, or expressions, as many
+            as ``fun1``.
         lb
             The lower bound of each on ``f1``, 0 by default.
         ub
@@ -5525,18 +5565,27 @@ class Model(Held):
         ccons
             The new complements, or the new complement for one function.
 
+        Raises
+        ------
+        TypeError
+            When a side is a comparison or a condition, or a list mixes
+            expressions with other values.
+        ValueError
+            When an expression holds a variable of another model, or one
+            made before a deletion from the model.
+
         See Also
         --------
         BIYOS_addccon
         """
         one, n = counted(fun1)
-        arrays = (
-            indices_of(self, Functions, "fun1", fun1, n, one),
-            indices_of(self, Functions, "fun2", fun2, n, one),
-            doubles("lb", lb, n, one),
-            doubles("ub", ub, n, one),
+        keys = (
+            _side(self, "fun1", fun1, n, one),
+            _side(self, "fun2", fun2, n, one),
         )
-        block = self._added(Complements, lib.BIYOS_addccon, n, *arrays)
+        bounds = (doubles("lb", lb, n, one), doubles("ub", ub, n, one))
+        idx = self._attached(keys)
+        block = self._added(Complements, lib.BIYOS_addccon, n, *idx, *bounds)
         return block[0] if one else block
 
     @overload
@@ -6224,6 +6273,8 @@ class Model(Held):
         trees = [tree for key in keys for tree in key.trees]
         funs = Functions(self, range(0), self._gen)
         if trees:
+            for key in keys:
+                key.check()
             funs = attached(self, trees, {})
         found = []
         start = 0
@@ -6301,7 +6352,7 @@ class Model(Held):
         outputs: int = 0,
         word: str | None = None,
     ) -> Chosen:
-        name = _WORDS[family] if word is None else word
+        name = _named(family, word)
         ranged = partial(self._ranged, family, outputs) if outputs else None
         return chosen(self, stem, family, name, idx, ranged)
 
@@ -6311,9 +6362,11 @@ class Model(Held):
         family: type[Block[View]],
         idx: SupportsIndex | Sequence[SupportsIndex] | Block[View],
         outputs: int = 0,
+        word: str | None = None,
     ) -> tuple[bool, Index, tuple[Callable[..., int], Index, object]]:
         one, n = counted(idx)
-        rows = picked(self, family, _WORDS[family], idx)
+        name = _named(family, word)
+        rows = picked(self, family, name, idx)
         return one, n, self._chosen(stem, family, rows, outputs)
 
     def _ranged(
@@ -6393,8 +6446,9 @@ class Model(Held):
         family: type[Block[View]],
         idx: SupportsIndex | Sequence[SupportsIndex] | Block[View],
         *types: _Column,
+        word: str | None = None,
     ) -> list[Any]:
-        one, n, chosen = self._selected(stem, family, idx, len(types))
+        one, n, chosen = self._selected(stem, family, idx, len(types), word)
         found = [_output(column, n) for column in types]
         self._checked(*chosen, *map(_argument, found))
         columns = zip(types, found)

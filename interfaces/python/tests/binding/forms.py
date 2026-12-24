@@ -250,6 +250,14 @@ def expressions(mdl: Model, x: Variables) -> None:
     assert_type(mdl.addcon([x[0] <= real]), Constraints)
     mdl.addcon([x[0]], real)
     mdl.addcon(x[0] * x[1], reals, reals)  # type: ignore[call-overload]
+    assert_type(mdl.addccon(x[0], x[0] * x[1]), Complement)
+    assert_type(mdl.addccon(one, x[1] - 1, real, real), Complement)
+    assert_type(mdl.addccon(x[0] + 1, one), Complement)
+    assert_type(mdl.addccon([x[0]], [x[1] + x[0]]), Complements)
+    assert_type(mdl.addccon(flat, [x[0], x[1]], ub=reals), Complements)
+    assert_type(mdl.addccon([x[0], x[1]], x[0] * x[1]), Complements)
+    mdl.addccon(x[0], [x[1]])  # type: ignore[call-overload]
+    mdl.addccon(x[0] <= real, x[1])  # type: ignore[call-overload]
 
 
 def objectives(mdl: Model, x: Variables) -> None:
