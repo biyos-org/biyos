@@ -101,6 +101,7 @@ std::optional<Single> single_of(const Matrix &matrix, Index row, const Tolerance
     }
     const Relation relation{.constant = *constant,
                             .coefficient = entry.coefficient,
+                            .shift = {.value = 0.0, .noise = 0.0},
                             .chained = chained_of(matrix, row, tolerances),
                             .spread = spread_of(matrix, row, tolerances),
                             .bounds = matrix.row(row).bounds};

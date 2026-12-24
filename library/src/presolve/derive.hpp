@@ -14,6 +14,7 @@ struct Relation
 {
     Noisy constant;
     Real coefficient;
+    Noisy shift;
     Real chained;
     Real spread = kInfinity;
     Bounds bounds;

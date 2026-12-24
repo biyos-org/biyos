@@ -50,6 +50,7 @@ using biyos::test::tolerances_at;
 
 constexpr Real kFeastol = 1e-6;
 constexpr Real kRounding = 1e-15;
+constexpr Real kSlack = 1e-14;
 constexpr Band kBand{.absolute = kFeastol, .relative = kFeastol};
 
 Limits box(Real lower, Real upper)
@@ -65,6 +66,21 @@ Candidate at_lower(Real value, Real slack)
 Candidate at_upper(Real value, Real slack)
 {
     return candidate_at(Side::Upper, value, slack, kRounding);
+}
+
+Relation shifted(Real shift)
+{
+    return {.constant = {.value = 3.0, .noise = 0.0},
+            .coefficient = 2.0,
+            .shift = {.value = shift, .noise = 0.0},
+            .chained = 0.0,
+            .bounds = {.lower = 5.0, .upper = kInfinity, .band = kBand}};
+}
+
+Real shifted_noise()
+{
+    const Real unit = 2.0 * kEpsilon;
+    return unit * 2.0 + unit * tolerances_at(kFeastol).allowance(5.0, kBand);
 }
 
 Model pinned_row()
@@ -213,6 +229,7 @@ TEST(DerivationTest, Radius)
     constexpr Real kScale = 2.089953750819294;
     const Relation relation{.constant = {.value = 0.0, .noise = 0.0},
                             .coefficient = kScale,
+                            .shift = {.value = 0.0, .noise = 0.0},
                             .chained = 0.0,
                             .bounds = {.lower = 0.0, .upper = kInfinity, .band = Band{}}};
     const Tolerances tolerances = tolerances_at(kFeastol);
@@ -229,6 +246,7 @@ TEST(DerivationTest, Thin)
     const Real allowance = tolerances.allowance(0.0, Band{});
     Relation relation{.constant = {.value = 0.0, .noise = 0.49 * allowance},
                       .coefficient = kCoefficient,
+                      .shift = {.value = 0.0, .noise = 0.0},
                       .chained = 0.0,
                       .bounds = {.lower = 0.0, .upper = kInfinity, .band = Band{}}};
     EXPECT_TRUE(candidates_of(relation, tolerances).has_value());
@@ -240,6 +258,7 @@ TEST(DerivationTest, Largest)
 {
     const Relation relation{.constant = {.value = 0.0, .noise = 0.0},
                             .coefficient = 3.0,
+                            .shift = {.value = 0.0, .noise = 0.0},
                             .chained = 0.0,
                             .bounds = {.lower = -kInfinity, .upper = kLargest, .band = Band{}}};
     const std::optional<Candidates> candidates = candidates_of(relation, tolerances_at(kFeastol));
@@ -251,6 +270,7 @@ TEST(DerivationTest, Outward)
 {
     const Relation relation{.constant = {.value = 0.0, .noise = 1e-7},
                             .coefficient = 2.0,
+                            .shift = {.value = 0.0, .noise = 0.0},
                             .chained = 0.0,
                             .spread = 1e-3,
                             .bounds = {.lower = -kInfinity, .upper = 1.0, .band = Band{}}};
@@ -269,6 +289,7 @@ TEST(DerivationTest, OutwardOpen)
 {
     const Relation relation{.constant = {.value = 0.0, .noise = 0.0},
                             .coefficient = 1.0,
+                            .shift = {.value = 0.0, .noise = 0.0},
                             .chained = 0.0,
                             .bounds = {.lower = 0.0, .upper = kInfinity, .band = Band{}}};
     const std::optional<Candidates> candidates = candidates_of(relation, tolerances_at(kFeastol));
@@ -300,6 +321,39 @@ TEST(DerivationTest, BoundOf)
     EXPECT_TRUE(identical(lower.noise, 3e-7));
     EXPECT_TRUE(identical(upper.value, 10.0));
     EXPECT_NEAR(upper.noise, 1e-5, 1e-20);
+}
+
+TEST(DerivationTest, Unshifted)
+{
+    const std::optional<Candidates> candidates =
+        biyos::presolve::candidates_of(shifted(0.0), tolerances_at(kFeastol));
+    ASSERT_TRUE(candidates.has_value());
+    const std::optional<Candidate> &lower = (*candidates)[0];
+    ASSERT_TRUE(lower.has_value());
+    EXPECT_FALSE((*candidates)[1].has_value());
+    EXPECT_TRUE(identical(lower->derived.value, 1.0));
+    EXPECT_TRUE(identical(lower->derived.rounding, shifted_noise() / 2.0));
+}
+
+TEST(DerivationTest, Shifted)
+{
+    const std::optional<Candidates> candidates =
+        biyos::presolve::candidates_of(shifted(1.0), tolerances_at(kFeastol));
+    ASSERT_TRUE(candidates.has_value());
+    const std::optional<Candidate> &lower = (*candidates)[0];
+    ASSERT_TRUE(lower.has_value());
+    EXPECT_TRUE(identical(lower->derived.value, 2.0));
+    EXPECT_TRUE(identical(lower->derived.rounding, (shifted_noise() + 4.0 * kEpsilon) / 2.0));
+}
+
+TEST(DerivationTest, ShiftedTiny)
+{
+    const std::optional<Candidates> candidates =
+        biyos::presolve::candidates_of(shifted(1e-300), tolerances_at(kFeastol));
+    ASSERT_TRUE(candidates.has_value());
+    const std::optional<Candidate> &lower = (*candidates)[0];
+    ASSERT_TRUE(lower.has_value());
+    EXPECT_TRUE(identical(lower->derived.rounding, shifted_noise() / 2.0));
 }
 
 TEST(DerivationTest, Tighter)

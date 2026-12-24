@@ -61,15 +61,19 @@ std::optional<Candidate> candidate_of(const Relation &relation,
 {
     const Real bound = bound_at(relation.bounds, row_side);
     const Real coefficient = relation.coefficient;
+    const Noisy shift = relation.shift;
     const Real difference = bound - relation.constant.value;
     const Real scale = std::abs(coefficient);
+    const Real value = difference / coefficient + shift.value;
+    const Real added = (std::min)(kEpsilon * std::abs(value), std::abs(shift.value));
     const Real allowance = tolerances.allowance(bound, relation.bounds.band);
     const Real unit = kRoundings * kEpsilon;
+    const Real moved = scale * (shift.noise + added);
     const Real rounding =
-        relation.constant.noise + (unit * std::abs(difference) + unit * allowance);
+        relation.constant.noise + (unit * std::abs(difference) + unit * allowance) + moved;
     const Real slack = slack_of(relation.bounds, row_side, tolerances);
     const Real width = slack + relation.constant.noise + relation.spread;
-    const Derived derived{.value = difference / coefficient,
+    const Derived derived{.value = value,
                           .rounding = rounding / scale,
                           .reach = reach_of(allowance, relation.chained, rounding, scale),
                           .outward = outward_of(width, difference, scale)};
