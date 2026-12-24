@@ -10,6 +10,7 @@
 
 #include <gtest/gtest.h>
 
+#include <cmath>
 #include <optional>
 
 namespace
@@ -24,6 +25,7 @@ using biyos::presolve::accept;
 using biyos::presolve::band_within;
 using biyos::presolve::Candidates;
 using biyos::presolve::Column;
+using biyos::presolve::inside;
 using biyos::presolve::narrower;
 using biyos::presolve::Range;
 using biyos::presolve::Side;
@@ -131,4 +133,22 @@ TEST_F(EdgeTest, Narrower)
     const Column column = boxed(0.0, 10.0, kBand);
     EXPECT_TRUE(narrower({.absolute = kFeastol / 2.0, .relative = 0.0}, column, tolerances));
     EXPECT_FALSE(narrower({.absolute = 1e-3, .relative = 0.0}, column, tolerances));
+}
+
+TEST_F(EdgeTest, Inside)
+{
+    Column column = boxed(0.0, 10.0, kBand);
+    column.edges = {.lower = 1.0, .upper = 2.0};
+    EXPECT_TRUE(inside(column, 1.0));
+    EXPECT_TRUE(inside(column, 2.0));
+    EXPECT_FALSE(inside(column, std::nextafter(1.0, 0.0)));
+    EXPECT_FALSE(inside(column, std::nextafter(2.0, 3.0)));
+}
+
+TEST_F(EdgeTest, InsideBox)
+{
+    const Column column = boxed(0.0, 1.0, kBand);
+    EXPECT_TRUE(inside(column, 1.0));
+    EXPECT_FALSE(inside(column, 1.0 + kFeastol / 2.0));
+    EXPECT_FALSE(inside(column, -kFeastol / 2.0));
 }

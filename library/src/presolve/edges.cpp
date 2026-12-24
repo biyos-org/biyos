@@ -115,4 +115,11 @@ bool narrower(Band band, const Column &column, const Tolerances &tolerances) noe
     return false;
 }
 
+bool inside(const Column &column, Real value) noexcept
+{
+    const Real lower = (std::max)(column.edges.lower, column.box.lower);
+    const Real upper = (std::min)(column.edges.upper, column.box.upper);
+    return lower <= value && value <= upper;
+}
+
 }

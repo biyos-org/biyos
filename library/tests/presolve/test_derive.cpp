@@ -397,6 +397,23 @@ TEST(DerivationTest, TightenPin)
     EXPECT_TRUE(identical(column.bounds.band.absolute, column.bounds.lower - edge));
 }
 
+TEST(DerivationTest, TightenPastBox)
+{
+    Column column = box(0.0, 1.0);
+    const Candidates candidates{at_lower(1.0 + 1.5e-6, 1e-6), std::nullopt};
+    EXPECT_EQ(tighten(column, candidates, 2, tolerances_at(kFeastol)), Outcome::Crossed);
+}
+
+TEST(DerivationTest, TightenPastEdge)
+{
+    Column column = box(0.0, 10.0);
+    column.bounds.upper = 1.0;
+    column.origins.upper = {.row = 0, .reach = 1e-6};
+    column.edges.upper = 1.0 + 1e-7;
+    const Candidates candidates{at_lower(1.0 + 1.5e-6, 1e-6), std::nullopt};
+    EXPECT_EQ(tighten(column, candidates, 2, tolerances_at(kFeastol)), Outcome::Crossed);
+}
+
 TEST(DerivationTest, TightenCrossed)
 {
     Column column = box(0.0, 1.0);

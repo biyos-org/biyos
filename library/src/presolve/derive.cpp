@@ -66,6 +66,17 @@ std::optional<Candidate> candidate_of(const Relation &relation,
     return Candidate{.side = side_of(row_side, coefficient), .derived = derived};
 }
 
+Outcome pin(Column &column, Real value) noexcept
+{
+    if (!inside(column, value))
+    {
+        return Outcome::Crossed;
+    }
+    column.bounds.lower = value;
+    column.bounds.upper = value;
+    return Outcome::Tightened;
+}
+
 Outcome tighten_side(Column &column,
                      const Candidate &candidate,
                      Index from,
@@ -82,9 +93,7 @@ Outcome tighten_side(Column &column,
     origin_at(column.origins, side) = {.row = from, .reach = derived.reach.full};
     if (const std::optional<Real> value = meet(side, derived, other))
     {
-        column.bounds.lower = *value;
-        column.bounds.upper = *value;
-        return Outcome::Tightened;
+        return pin(column, *value);
     }
     if (conflicts(side, {.value = derived.value, .noise = derived.reach.full}, other))
     {

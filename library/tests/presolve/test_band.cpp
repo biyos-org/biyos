@@ -235,12 +235,6 @@ void accept(Accepted &accepted, Real low, Real high)
     accepted.upper = (std::min)(accepted.upper, high);
 }
 
-Accepted given_range(const Tolerances &tolerances, const Bounds &user)
-{
-    return {.lower = user.lower - tolerances.allowance(user.lower, user.band),
-            .upper = user.upper + tolerances.allowance(user.upper, user.band)};
-}
-
 void accept_row(Accepted &accepted,
                 const Tolerances &tolerances,
                 const Matrix &matrix,
@@ -259,7 +253,7 @@ void accept_row(Accepted &accepted,
 
 bool feasible(const Tolerances &tolerances, const Matrix &matrix, const Bounds &user, Real widening)
 {
-    Accepted accepted = given_range(tolerances, user);
+    Accepted accepted{.lower = user.lower, .upper = user.upper};
     for (Index i = 0; i < matrix.n_rows(); ++i)
     {
         accept_row(accepted, tolerances, matrix, i, widening);
@@ -343,6 +337,8 @@ TEST_F(BandTest, SingletonKeepsSources)
         if (points.size() == 1)
         {
             ++pins;
+            EXPECT_GE(points[0], user.lower) << "model " << k;
+            EXPECT_LE(points[0], user.upper) << "model " << k;
         }
         else
         {

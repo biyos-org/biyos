@@ -17,6 +17,7 @@
 
 #include <array>
 #include <cmath>
+#include <cstddef>
 #include <memory>
 #include <span>
 #include <vector>
@@ -331,13 +332,22 @@ TEST_F(SingletonTest, PinMeetsRow)
     const Tolerances tolerances = tolerances_at(kFeastol);
     for (const Real k : {1.5, 1.9})
     {
-        const Real lower = 2.0 + 2.0 * k * kFeastol;
-        const Reduction reduction =
-            reduced(one_row(column(0.0, 1.0), single(2.0, 0.0, lower, kInfinity)), kRow);
+        const std::array lines{single(1.0, 0.0, -kInfinity, 1.0),
+                               single(2.0, 0.0, 2.0 + 2.0 * k * kFeastol, kInfinity)};
+        const Reduction reduction = reduced(one_column(column(0.0, 10.0), lines), kRows);
+        ASSERT_FALSE(reduction.conflict.has_value()) << k;
         const Column &pinned = reduction.matrix.column(0);
         ASSERT_TRUE(identical(pinned.bounds.lower, pinned.bounds.upper)) << k;
-        const Real allowance = tolerances.allowance(lower, reduction.matrix.row(0).bounds.band);
-        EXPECT_LE(lower - 2.0 * pinned.bounds.lower, allowance) << k;
+        const Real x = pinned.bounds.lower;
+        for (const Index i : {0, 1})
+        {
+            const biyos::presolve::Row &row = reduction.matrix.row(i);
+            const Real activity = lines[static_cast<std::size_t>(i)].terms[0].coefficient * x;
+            EXPECT_TRUE(tolerances.satisfies_lower(activity, row.bounds.lower, row.bounds.band))
+                << k;
+            EXPECT_TRUE(tolerances.satisfies_upper(activity, row.bounds.upper, row.bounds.band))
+                << k;
+        }
     }
 }
 
@@ -448,15 +458,13 @@ TEST_F(SingletonTest, UlpBox)
     EXPECT_EQ(bounded.origins.upper.row, 0);
 }
 
-TEST_F(SingletonTest, WithinMargin)
+TEST_F(SingletonTest, PastBox)
 {
     const Reduction reduction =
         reduced(one_row(column(0.0, 1.0), single(1.0, 0.0, 1.0 + 1.5e-6, kInfinity)), kRow);
-    const Column &bounded = reduction.matrix.column(0);
-    EXPECT_FALSE(reduction.conflict.has_value());
-    EXPECT_TRUE(identical(bounded.bounds.lower, bounded.bounds.upper));
-    EXPECT_GE(bounded.bounds.lower, 1.0);
-    EXPECT_LE(bounded.bounds.lower, 1.0 + 1.5e-6);
+    ASSERT_TRUE(reduction.conflict.has_value());
+    EXPECT_EQ(reduction.conflict->index, 0);
+    EXPECT_TRUE(identical(reduction.matrix.column(0).bounds.upper, 1.0));
 }
 
 TEST_F(SingletonTest, ThinKept)
@@ -468,6 +476,16 @@ TEST_F(SingletonTest, ThinKept)
     EXPECT_TRUE(reduction.steps.empty());
     EXPECT_TRUE(identical(bounded.bounds.lower, 0.0));
     EXPECT_TRUE(identical(bounded.bounds.upper, kInfinity));
+}
+
+TEST_F(SingletonTest, FixedBeside)
+{
+    const Reduction reduction =
+        reduced(one_row(column(1.0, 1.0), single(1.0, 0.0, 1.0 + 1e-7, kInfinity)), kRow);
+    const Column &bounded = reduction.matrix.column(0);
+    EXPECT_FALSE(reduction.conflict.has_value());
+    EXPECT_TRUE(identical(bounded.bounds.lower, 1.0));
+    EXPECT_TRUE(identical(bounded.bounds.upper, 1.0));
 }
 
 TEST_F(SingletonTest, Conflict)
@@ -492,16 +510,13 @@ TEST_F(SingletonTest, ConflictStops)
     EXPECT_TRUE(reduction.matrix.row(1).kept);
 }
 
-TEST_F(SingletonTest, ChainedMeet)
+TEST_F(SingletonTest, ChainedCrossed)
 {
     Reduction reduction = reduction_of(chained_partner());
     reduction.matrix.book(1);
     made("singleton")->reduce(kRows, reduction, changes);
-    const Column &bounded = reduction.matrix.column(0);
-    EXPECT_FALSE(reduction.conflict.has_value());
-    EXPECT_TRUE(identical(bounded.bounds.lower, bounded.bounds.upper));
-    EXPECT_EQ(bounded.origins.lower.row, 0);
-    EXPECT_EQ(bounded.origins.upper.row, 1);
+    ASSERT_TRUE(reduction.conflict.has_value());
+    EXPECT_EQ(reduction.conflict->index, 1);
 }
 
 TEST_F(SingletonTest, ConflictNegative)
