@@ -181,7 +181,11 @@ Check counted(Index count, Index limit, TerminationStatus status) noexcept;
 Check scaled(Real value, Real scale, Band band) noexcept;
 Check scaled_by(Real value, Real floor, Multipliers multipliers, Band band) noexcept;
 bool binds(const Entry &entry, Real multiplier) noexcept;
+void supported(std::span<const Entry> entries,
+               std::span<const Real> multipliers,
+               std::span<Real> out) noexcept;
 Real product_of(const Entry &entry, Real multiplier) noexcept;
+Real support_of(const Entry &entry, Real multiplier, const Tolerances &tolerances) noexcept;
 Check feasibility_of(const Record &record, const Tolerances &tolerances) noexcept;
 Check stationarity_at(std::optional<Real> value,
                       const Scales &scales,

@@ -394,6 +394,16 @@ bool binds(const Entry &entry, Real multiplier) noexcept
     return (multiplier > 0.0 && bounded(entry.lower)) || (multiplier < 0.0 && bounded(entry.upper));
 }
 
+void supported(std::span<const Entry> entries,
+               std::span<const Real> multipliers,
+               std::span<Real> out) noexcept
+{
+    for (std::size_t i = 0; i < out.size(); ++i)
+    {
+        out[i] = binds(entries[i], multipliers[i]) ? multipliers[i] : 0.0;
+    }
+}
+
 Real product_of(const Entry &entry, Real multiplier) noexcept
 {
     if (!binds(entry, multiplier))
@@ -402,6 +412,17 @@ Real product_of(const Entry &entry, Real multiplier) noexcept
     }
     const Real distance = multiplier > 0.0 ? entry.value - entry.lower : entry.upper - entry.value;
     return std::abs(multiplier) * inside(distance);
+}
+
+Real support_of(const Entry &entry, Real multiplier, const Tolerances &tolerances) noexcept
+{
+    if (!binds(entry, multiplier))
+    {
+        return 0.0;
+    }
+    const Real side = multiplier > 0.0 ? entry.lower : entry.upper;
+    const Real allowance = tolerances.allowance(side, entry.own);
+    return multiplier * (side - entry.value) - std::abs(multiplier) * allowance;
 }
 
 Check feasibility_of(const Record &record, const Tolerances &tolerances) noexcept

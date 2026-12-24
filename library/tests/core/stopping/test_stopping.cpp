@@ -79,6 +79,8 @@ using biyos::stopping::scaled;
 using biyos::stopping::scaled_by;
 using biyos::stopping::stationarity_of;
 using biyos::stopping::stationarity_record;
+using biyos::stopping::support_of;
+using biyos::stopping::supported;
 using biyos::stopping::Tree;
 using biyos::stopping::unchecked;
 using biyos::stopping::Verdict;
@@ -853,6 +855,20 @@ TEST(SlacknessTest, Binds)
     EXPECT_FALSE(binds(open, std::numeric_limits<Real>::quiet_NaN()));
 }
 
+TEST(SlacknessTest, Supported)
+{
+    const Entry open{.value = 0.0, .lower = 0.0, .upper = kInfinity, .own = {}};
+    const Entry below{.value = 0.0, .lower = -kInfinity, .upper = 0.0, .own = {}};
+    const Entry both{.value = 0.0, .lower = 0.0, .upper = 1.0, .own = {}};
+    const Entry free{.value = 0.0, .lower = -kInfinity, .upper = kInfinity, .own = {}};
+    const std::array entries{open, open, below, below, both, both, free, free};
+    const std::array multipliers{2.0, -2.0, 3.0, -3.0, 4.0, -4.0, 5.0, -5.0};
+    std::array<Real, 8> out{};
+    supported(entries, multipliers, out);
+    const std::array expected{2.0, 0.0, 0.0, -3.0, 4.0, -4.0, 0.0, 0.0};
+    EXPECT_EQ(out, expected);
+}
+
 TEST(SlacknessTest, Nan)
 {
     const Real nan = std::numeric_limits<Real>::quiet_NaN();
@@ -869,6 +885,22 @@ TEST(SlacknessTest, Infinite)
     EXPECT_EQ(product_of(entry, 0.0), 0.0);
     EXPECT_EQ(product_of({.value = 1.0, .lower = 0.0, .upper = 1.0, .own = {}}, kInfinity),
               kInfinity);
+}
+
+TEST(SlacknessTest, Support)
+{
+    Env env;
+    const Tolerances tolerances{Lookup(Options(env))};
+    const Band own{.absolute = 1.0, .relative = 0.5};
+    const Entry entry{.value = 2.0, .lower = -1.0, .upper = 8.0, .own = own};
+    EXPECT_EQ(support_of(entry, 3.0, tolerances), 3.0 * (-3.0 - 1.0));
+    EXPECT_EQ(support_of(entry, -3.0, tolerances), -3.0 * (6.0 + 4.0));
+    EXPECT_EQ(support_of(entry, 0.0, tolerances), 0.0);
+    EXPECT_EQ(support_of(entry, std::numeric_limits<Real>::quiet_NaN(), tolerances), 0.0);
+    EXPECT_EQ(support_of(entry, -kInfinity, tolerances), -kInfinity);
+    const Entry missed{.value = 2.0, .lower = 5.0, .upper = kInfinity, .own = own};
+    EXPECT_EQ(support_of(missed, 3.0, tolerances), 3.0 * (3.0 - 2.5));
+    EXPECT_EQ(support_of(missed, -3.0, tolerances), 0.0);
 }
 
 TEST_P(StoppingTest, Unfilled)

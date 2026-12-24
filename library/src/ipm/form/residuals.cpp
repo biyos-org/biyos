@@ -17,7 +17,6 @@
 #include <array>
 #include <cmath>
 #include <cstddef>
-#include <numeric>
 #include <optional>
 #include <span>
 #include <vector>
@@ -45,26 +44,18 @@ void dual_s(const Form &form, const Iterate &iterate, std::span<Real> out)
     }
 }
 
-Bounds bounds_of(const Records &records) noexcept
-{
-    return {.lower = records.box.lower, .upper = records.box.upper, .own = records.own};
-}
-
-Real extent_of(const Iterate &iterate) noexcept
-{
-    return linalg::one_norm(iterate.x) + linalg::one_norm(iterate.s);
-}
-
 Real coefficient_of(const Values &values, const Iterate &iterate) noexcept
 {
     const Real unit = iterate.w.empty() ? 0.0 : 1.0;
     return (std::max)(linalg::infinity_norm(values.jacobian), unit);
 }
 
-Real magnitude_of(Real coefficient, const Iterate &iterate) noexcept
+Real magnitude_of(Real coefficient,
+                  std::span<const Real> rows,
+                  std::span<const Real> variables) noexcept
 {
-    const std::array<Real, 2> multipliers{linalg::infinity_norm(iterate.lambda),
-                                          linalg::infinity_norm(iterate.w)};
+    const std::array<Real, 2> multipliers{linalg::infinity_norm(rows),
+                                          linalg::infinity_norm(variables)};
     return coefficient * linalg::infinity_norm(multipliers);
 }
 
@@ -95,22 +86,6 @@ void add_terms(const linalg::Columns &columns,
             sums[to_size(columns.rows()[at])] += std::abs(values[at] * x[to_size(j)]);
         }
     }
-}
-
-Real drift_of(const Form &form, std::span<const Real> lambda) noexcept
-{
-    const std::span<const Index> slots = form.layout().rows.slots;
-    const std::span<const Real> targets = form.relaxed().targets;
-    const std::span<const Real> bounds = form.original().rows.box.lower;
-    Real sum = 0.0;
-    for (std::size_t i = 0; i < slots.size(); ++i)
-    {
-        if (slots[i] == kNone)
-        {
-            sum += lambda[i] * (targets[i] - bounds[i]);
-        }
-    }
-    return sum;
 }
 
 std::vector<Real> weights_of(const Records &rows, const Tolerances &tolerances)
@@ -205,6 +180,12 @@ std::vector<Entry> entries_of(const Bounds &bounds)
     return entries;
 }
 
+std::vector<Entry> entries_of(const Records &records)
+{
+    return entries_of(
+        Bounds{.lower = records.box.lower, .upper = records.box.upper, .own = records.own});
+}
+
 Residuals::Residuals(Counts counts, Index duals)
     : dual(parts_of(counts)), primal(to_size(counts.rows)), scratch(to_size(duals)),
       gaps(to_size(duals))
@@ -228,19 +209,19 @@ void measure(const Form &form,
     blocks.gaps(residuals.scratch, iterate.w, mu, residuals.gaps);
 }
 
-Recorder::Recorder(const Form &form, const Blocks &blocks)
-    : form_(form), blocks_(blocks), linear_(form.linear()),
+Recorder::Recorder(const Form &form, const Blocks &blocks, const Tolerances &tolerances)
+    : form_(form), blocks_(blocks), tolerances_(tolerances), linear_(form.linear()),
       x_(form.original().variables.own.size()), u_(to_size(blocks.size())),
       gaps_(to_size(blocks.size())), net_(parts_of(form.counts())),
-      charges_(to_size(form.counts().slacks)), ray_residual_(to_size(form.counts().variables)),
-      bounds_(entries_of(bounds_of(form.original().variables))),
-      rows_(entries_of(bounds_of(form.original().rows)))
+      charges_(to_size(form.counts().slacks)),
+      farkas_{.rows = std::vector<Real>(to_size(form.counts().rows)),
+              .residual = std::vector<Real>(to_size(form.counts().variables))},
+      bounds_(entries_of(form.original().variables)), rows_(entries_of(form.original().rows))
 {
 }
 
-Real Recorder::charge(const Iterate &iterate) noexcept
+Real Recorder::charge() noexcept
 {
-    blocks_.multiply_transposed(iterate.w, net_.x, net_.s);
     const std::span<const Index> members = form_.layout().rows.members;
     for (std::size_t k = 0; k < members.size(); ++k)
     {
@@ -249,29 +230,40 @@ Real Recorder::charge(const Iterate &iterate) noexcept
     return linalg::infinity_norm(charges_);
 }
 
-stopping::Ray Recorder::ray_of(const Values &values,
-                               const Iterate &iterate,
-                               const Residuals &residuals) noexcept
+Real Recorder::support() const noexcept
+{
+    const std::span<const Index> members = form_.layout().variables.members;
+    Real sum = 0.0;
+    for (std::size_t j = 0; j < members.size(); ++j)
+    {
+        sum += stopping::support_of(bounds_[to_size(members[j])], net_.x[j], tolerances_);
+    }
+    for (std::size_t i = 0; i < rows_.size(); ++i)
+    {
+        sum += stopping::support_of(rows_[i], farkas_.rows[i], tolerances_);
+    }
+    return sum;
+}
+
+stopping::Ray Recorder::ray_of(const Values &values, const Iterate &iterate) noexcept
 {
     if (!coefficient_)
     {
         coefficient_ = coefficient_of(values, iterate);
     }
-    for (std::size_t j = 0; j < ray_residual_.size(); ++j)
+    stopping::supported(rows_, iterate.lambda, farkas_.rows);
+    linalg::multiply_transposed(form_.jacobian_pattern(),
+                                values.jacobian,
+                                farkas_.rows,
+                                farkas_.residual);
+    for (std::size_t j = 0; j < farkas_.residual.size(); ++j)
     {
-        ray_residual_[j] = residuals.dual.x[j] - values.gradient[j];
+        farkas_.residual[j] += net_.x[j];
     }
-    const std::array<Real, 2> residual{linalg::infinity_norm(ray_residual_),
-                                       linalg::infinity_norm(residuals.dual.s)};
-    const Real weighted = std::inner_product(iterate.lambda.begin(),
-                                             iterate.lambda.end(),
-                                             residuals.primal.begin(),
-                                             0.0);
-    const Real products = std::accumulate(gaps_.begin(), gaps_.end(), 0.0);
-    return {.residual = linalg::infinity_norm(residual),
-            .support = -(weighted + drift_of(form_, iterate.lambda)) - products,
-            .extent = extent_of(iterate),
-            .magnitude = magnitude_of(*coefficient_, iterate)};
+    return {.residual = linalg::infinity_norm(farkas_.residual),
+            .support = support(),
+            .extent = linalg::one_norm(iterate.x),
+            .magnitude = magnitude_of(*coefficient_, farkas_.rows, net_.x)};
 }
 
 stopping::Record Recorder::record(const Values &values,
@@ -291,16 +283,17 @@ stopping::Record Recorder::record(const Values &values,
     }
     blocks_.select(iterate.x, iterate.s, u_);
     blocks_.gaps(u_, iterate.w, 0.0, gaps_);
+    blocks_.multiply_transposed(iterate.w, net_.x, net_.s);
     const std::array<Real, 2> duals{linalg::infinity_norm(residuals.dual.x),
                                     linalg::infinity_norm(residuals.dual.s)};
     return {.bounds = bounds_,
             .rows = rows_,
             .stationarity = linalg::infinity_norm(duals),
             .complementarity = linalg::infinity_norm(gaps_),
-            .charge = charge(iterate),
+            .charge = charge(),
             .gap = linalg::one_norm(gaps_),
             .pairs = blocks_.size(),
-            .ray = linear_ ? std::optional(ray_of(values, iterate, residuals)) : std::nullopt,
+            .ray = linear_ ? std::optional(ray_of(values, iterate)) : std::nullopt,
             .scales = {.gradient = linalg::infinity_norm(values.gradient),
                        .multipliers =
                            stopping::Multipliers{.rows = iterate.lambda, .bounds = iterate.w},

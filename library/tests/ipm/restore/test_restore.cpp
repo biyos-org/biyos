@@ -679,7 +679,7 @@ TEST_F(RestorationTest, Recorded)
     std::vector<Real> trial(values.jacobian.size());
     inner_form.jacobian_at(kGentle, trial);
     const Residuals residuals(inner_form.counts(), blocks.size());
-    Recorder recorder(inner_form, blocks);
+    Recorder recorder(inner_form, blocks, Tolerances(lookup));
     const auto record = recorder.record(values, inner, residuals, timing);
     EXPECT_EQ(record.scales.restoration, 3.0 * Feasibility::kPenalty);
 }
@@ -705,7 +705,7 @@ TEST_F(RestorationTest, Charged)
     Values values = inner_form.values();
     inner_form.evaluate(inner.x, values, timing);
     const Residuals residuals(inner_form.counts(), blocks.size());
-    Recorder recorder(inner_form, blocks);
+    Recorder recorder(inner_form, blocks, Tolerances(lookup));
     const auto record = recorder.record(values, inner, residuals, timing);
     Policy policy(env.registry(), lookup, restoration_slots_of(Stopping::Kkt));
     const Check &complementarity = check_of(policy.decide(record, timing), kComplementarity);
