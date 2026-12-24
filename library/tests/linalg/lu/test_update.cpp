@@ -423,9 +423,10 @@ Tally LuUpdateTest::sequence(std::uint64_t seed, Index size)
     for (Index s = 0; s < 2 * size; ++s)
     {
         count(tally, step(lu, basis, engine));
-        expect_solves(lu, basis);
+        expect_residuals(lu, basis, answers_of(lu, basis));
         EXPECT_TRUE(linked(lu.updates().upper));
     }
+    expect_solves(lu, basis);
     return tally;
 }
 
