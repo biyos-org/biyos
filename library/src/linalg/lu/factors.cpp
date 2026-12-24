@@ -78,4 +78,27 @@ void append(Factors &factors, Index row, Index position, Real pivot)
     factors.upper.starts.push_back(factors.upper.starts.back());
 }
 
+void reset(Etas &etas, Index capacity)
+{
+    etas.steps.clear();
+    etas.steps.reserve(to_size(capacity));
+    reset(etas.file, capacity, capacity);
+}
+
+void push(Etas &etas, Index step, std::span<const Index> indices, std::span<const Real> values)
+{
+    const Index eta = to_index(etas.steps.size());
+    open(etas.file, eta);
+    for (std::size_t k = 0; k < indices.size(); ++k)
+    {
+        push(etas.file, eta, indices[k], values[k]);
+    }
+    etas.steps.push_back(step);
+}
+
+Offset entries_of(const Etas &etas) noexcept
+{
+    return etas.file.starts[etas.steps.size()];
+}
+
 }
