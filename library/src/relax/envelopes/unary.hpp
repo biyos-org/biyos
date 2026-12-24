@@ -1,0 +1,24 @@
+#pragma once
+
+#include "core/numbers.hpp"
+#include "expr/analysis/intervals/interval.hpp"
+#include "expr/graph/node.hpp"
+#include "relax/envelopes/row.hpp"
+
+#include <array>
+#include <optional>
+
+namespace biyos::relax
+{
+
+struct UnaryEnvelope
+{
+    std::array<Row<1>, 2> below{};
+    std::array<Row<1>, 2> above{};
+    Interval curve = Interval::entire();
+    std::optional<Real> branch{};
+};
+
+UnaryEnvelope unary_envelope(Operator op, Real constant, Interval box) noexcept;
+
+}

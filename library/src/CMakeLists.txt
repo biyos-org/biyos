@@ -421,6 +421,7 @@ add_library(biyos_internal ${internal_kind}
     relax/envelopes/product.cpp
     relax/envelopes/square.cpp
     relax/envelopes/touch.cpp
+    relax/envelopes/unary.cpp
     relax/envelopes/view.cpp
     relax/expressions.cpp
     relax/extended/build.cpp
