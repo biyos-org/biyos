@@ -559,6 +559,7 @@ TEST_F(SingletonTest, Conflict)
     EXPECT_EQ(reduction.conflict->index, 0);
     EXPECT_EQ(reduction.conflict->cause, Cause::Bound);
     EXPECT_EQ(reduction.conflict->column, 0);
+    EXPECT_EQ(reduction.conflict->other, kNone);
     EXPECT_EQ(reduction.conflict->origins.lower.row, 0);
     EXPECT_EQ(reduction.conflict->origins.upper.row, kNone);
     EXPECT_TRUE(reduction.matrix.row(0).kept);
@@ -572,6 +573,7 @@ TEST_F(SingletonTest, CrossedSides)
         reduced(one_row(column(-kInfinity, kInfinity), single(1.0, 0.0, 2.0, 1.0)), kRow);
     ASSERT_TRUE(reduction.conflict.has_value());
     EXPECT_EQ(reduction.conflict->cause, Cause::Bound);
+    EXPECT_EQ(reduction.conflict->other, kNone);
     EXPECT_EQ(reduction.conflict->origins.lower.row, 0);
     EXPECT_EQ(reduction.conflict->origins.upper.row, 0);
     EXPECT_EQ(reduction.matrix.column(0).origins.lower.row, kNone);
@@ -584,6 +586,19 @@ TEST_F(SingletonTest, RefusedPin)
     ASSERT_TRUE(reduction.conflict.has_value());
     EXPECT_EQ(reduction.conflict->index, 0);
     EXPECT_EQ(reduction.conflict->cause, Cause::Doubt);
+}
+
+TEST_F(SingletonTest, ConflictRival)
+{
+    const std::array falling{single(1.0, 0.0, -kInfinity, 1.0), single(1.0, 0.0, 2.0, kInfinity)};
+    const std::array rising{single(1.0, 0.0, 2.0, kInfinity), single(1.0, 0.0, -kInfinity, 1.0)};
+    for (const auto &lines : {falling, rising})
+    {
+        const Reduction reduction = reduced(one_column(column(0.0, 10.0), lines), kRows);
+        ASSERT_TRUE(reduction.conflict.has_value());
+        EXPECT_EQ(reduction.conflict->index, 1);
+        EXPECT_EQ(reduction.conflict->other, 0);
+    }
 }
 
 TEST_F(SingletonTest, ConflictStops)

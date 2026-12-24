@@ -57,10 +57,17 @@ bool owns(const Column &column, Side side, const Step &step, const Box &box) noe
     return derived && kept(bound_at(box, step.column, side), bound_at(column.bounds, side));
 }
 
+Index other_of(const Origins &origins, Index row) noexcept
+{
+    const Index other = origins.lower.row == row ? origins.upper.row : origins.lower.row;
+    return other == row ? kNone : other;
+}
+
 Conflict conflict_of(const Single &single, const Column &column, Outcome outcome) noexcept
 {
     return {.family = Family::Constraint,
             .index = single.row,
+            .other = other_of(column.origins, single.row),
             .cause = outcome == Outcome::Crossed ? Cause::Bound : Cause::Doubt,
             .column = single.column,
             .origins = column.origins};

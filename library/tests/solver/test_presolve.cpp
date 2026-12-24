@@ -53,6 +53,7 @@ using biyos::test::continuous;
 using biyos::test::Line;
 
 using Reals = std::vector<Real>;
+using Texts = std::vector<std::string>;
 
 constexpr Real kNear = 1e-6;
 constexpr Index kPinned = 1;
@@ -119,9 +120,9 @@ Model unpinned()
     return model;
 }
 
-std::vector<std::string> fields_of(const Event &event)
+Texts fields_of(const Event &event)
 {
-    std::vector<std::string> fields;
+    Texts fields;
     for (const biyos::Field &field : event.fields)
     {
         fields.push_back(field.name + "=" + field.value);
@@ -545,7 +546,7 @@ class PresolveTest : public testing::Test
     Env env;
     std::set<std::string> spans;
     std::set<std::string> messages;
-    std::vector<std::string> warned;
+    Texts warned;
 };
 
 Linear merged(Real cost, const Line &first, const Line &second)
@@ -621,7 +622,7 @@ TEST_F(PresolveTest, Conflict)
 {
     const Result reduced = solve(conflicting());
     EXPECT_TRUE(messages.contains(std::string(kConflict)));
-    EXPECT_EQ(warned, (std::vector<std::string>{"family=constraint", "index=2"}));
+    EXPECT_EQ(warned, (Texts{"family=constraint", "index=2"}));
     const Result plain = solve_plain(conflicting());
     EXPECT_EQ(reduced.termination, plain.termination);
     expect_identical(reduced.point.x, plain.point.x, "x");
@@ -648,7 +649,7 @@ TEST_F(PresolveTest, MergeConflict)
     model.set_names(Family::Constraint, rows, names);
     solve(model);
     EXPECT_TRUE(messages.contains(std::string(kMergeConflict)));
-    EXPECT_EQ(warned, (std::vector<std::string>{"family=constraint", "index=0", "other=1"}));
+    EXPECT_EQ(warned, (Texts{"family=constraint", "index=0", "other=1"}));
 }
 
 TEST_F(PresolveTest, Checked)
@@ -787,7 +788,7 @@ TEST_F(PresolveTest, PinPastEdge)
     loosen();
     const Linear linear = chained_pin();
     expect_plain(linear_model(linear), linear.lines);
-    EXPECT_EQ(warned, (std::vector<std::string>{"family=constraint", "index=1"}));
+    EXPECT_EQ(warned, (Texts{"family=constraint", "index=1", "other=0", "variable=0"}));
 }
 
 TEST_F(PresolveTest, RowOrder)
@@ -804,7 +805,7 @@ TEST_F(PresolveTest, TightFirst)
 {
     const Linear linear = twice_capped();
     expect_plain(at_tolerances(linear, {kTight, kCoarse, kTight}), linear.lines);
-    EXPECT_EQ(warned, (std::vector<std::string>{"family=constraint", "index=2"}));
+    EXPECT_EQ(warned, (Texts{"family=constraint", "index=2", "other=1", "variable=0"}));
 }
 
 TEST_F(PresolveTest, FixedPair)
@@ -820,7 +821,7 @@ TEST_F(PresolveTest, Contested)
     const Linear linear = contested();
     const Result reduced = expect_plain(at_tolerances(linear, {1.0, 0.0}), linear.lines);
     EXPECT_TRUE(solved(reduced.termination));
-    EXPECT_EQ(warned, (std::vector<std::string>{"family=constraint", "index=1"}));
+    EXPECT_EQ(warned, (Texts{"family=constraint", "index=1"}));
 }
 
 TEST_F(PresolveTest, RefusedPin)
@@ -828,7 +829,7 @@ TEST_F(PresolveTest, RefusedPin)
     const Linear linear = refused_pin();
     const Result reduced = expect_plain(at_tolerances(linear, {kFeastol, 1e-12}), linear.lines);
     EXPECT_TRUE(solved(reduced.termination));
-    EXPECT_EQ(warned, (std::vector<std::string>{"family=constraint", "index=1"}));
+    EXPECT_EQ(warned, (Texts{"family=constraint", "index=1"}));
 }
 
 TEST_F(PresolveTest, NarrowedBox)
@@ -838,7 +839,7 @@ TEST_F(PresolveTest, NarrowedBox)
     const Result reduced =
         expect_plain(at_tolerances(linear, {kTight, kTight, kTight}), linear.lines);
     EXPECT_TRUE(solved(reduced.termination));
-    EXPECT_EQ(warned, (std::vector<std::string>{"family=constraint", "index=2"}));
+    EXPECT_EQ(warned, (Texts{"family=constraint", "index=2"}));
 }
 
 TEST_F(PresolveTest, CheckedReplaced)
