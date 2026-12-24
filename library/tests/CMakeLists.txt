@@ -195,6 +195,7 @@ biyos_add_test(test_cones
     cones/test_near.cpp
     cones/test_scale.cpp
     cones/test_step.cpp
+    cones/test_wide.cpp
     cones/utils/harness.cpp
     cones/utils/near.cpp
     cones/utils/noise.cpp
