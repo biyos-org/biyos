@@ -175,6 +175,7 @@ biyos_add_test(test_expr
     expr/graph/test_tape.cpp
     expr/graph/test_uses.cpp
     expr/utils/chords.cpp
+    expr/utils/curves.cpp
     expr/utils/narrowed.cpp
     expr/utils/reference.cpp
     expr/utils/sampling.cpp)

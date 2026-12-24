@@ -1,16 +1,14 @@
 #include "bounds.hpp"
 #include "chords.hpp"
 #include "core/numbers.hpp"
+#include "curves.hpp"
 #include "expr/analysis/curvature/bends.hpp"
 #include "expr/analysis/curvature/outline.hpp"
 #include "expr/analysis/curvature/shape.hpp"
 #include "expr/analysis/intervals/interval.hpp"
 #include "expr/analysis/intervals/rounding.hpp"
-#include "expr/graph/graph.hpp"
 #include "expr/graph/node.hpp"
-#include "operators.hpp"
 #include "random.hpp"
-#include "reference.hpp"
 #include "sampling.hpp"
 
 #include <gtest/gtest.h>
@@ -32,7 +30,6 @@ using biyos::Arc;
 using biyos::Arcs;
 using biyos::Curvature;
 using biyos::falls;
-using biyos::Graph;
 using biyos::Interval;
 using biyos::is_concave;
 using biyos::is_convex;
@@ -47,17 +44,18 @@ using biyos::Profile;
 using biyos::Real;
 using biyos::rises;
 using biyos::shifted;
-using biyos::test::arity_of;
 using biyos::test::box_of;
+using biyos::test::Curve;
+using biyos::test::curve_text;
+using biyos::test::curves;
 using biyos::test::Engine;
-using biyos::test::evaluate;
 using biyos::test::exact;
+using biyos::test::Function;
 using biyos::test::interval_text;
+using biyos::test::is_curve;
 using biyos::test::kHalfPiUp;
 using biyos::test::kPiUp;
-using biyos::test::operator_graph;
-using biyos::test::Point;
-using biyos::test::sampled_codes;
+using biyos::test::operators;
 using biyos::test::text;
 using biyos::test::unit;
 
@@ -76,73 +74,6 @@ constexpr int kBoxes = 200;
 constexpr int kLattice = 40;
 constexpr int kTightSteps = 4;
 constexpr std::uint64_t kSeed = 20261224;
-constexpr std::array kExponents{-3.0, -2.0, -1.5, -1.0, -0.5, 0.0, 0.5, 1.0, 1.5, 2.0, 3.0, 4.0};
-constexpr std::array kSignExponents{0.5, 1.0, 2.5};
-
-struct Curve
-{
-    Operator op;
-    Real exponent;
-};
-
-class Function
-{
-  public:
-    explicit Function(const Curve &curve)
-        : graph_(operator_graph(curve.op,
-                                {.constant = 0.0, .weights = {}, .exponent = curve.exponent})),
-          values_(static_cast<std::size_t>(graph_.size()))
-    {
-    }
-
-    Real at(Real x)
-    {
-        evaluate(graph_, Point{x}, values_);
-        return values_.back();
-    }
-
-  private:
-    Graph graph_;
-    std::vector<Real> values_;
-};
-
-bool is_curve(Operator op)
-{
-    const biyos::test::Arity children = arity_of(op);
-    const bool single = children.least == 1 && !children.listed && !children.conditions;
-    return single && op != Operator::PiecewiseLinear;
-}
-
-std::vector<Operator> operators()
-{
-    std::vector<Operator> found;
-    for (const int code : sampled_codes())
-    {
-        found.push_back(static_cast<Operator>(code));
-    }
-    return found;
-}
-
-std::vector<Curve> curves()
-{
-    std::vector<Curve> found;
-    for (const Real exponent : kExponents)
-    {
-        found.push_back({Operator::ConstantPower, exponent});
-    }
-    for (const Real exponent : kSignExponents)
-    {
-        found.push_back({Operator::SignPower, exponent});
-    }
-    for (const Operator op : operators())
-    {
-        if (is_curve(op) && op != Operator::ConstantPower && op != Operator::SignPower)
-        {
-            found.push_back({op, 0.0});
-        }
-    }
-    return found;
-}
 
 Outline outline_of(const Curve &curve)
 {
@@ -156,12 +87,6 @@ std::vector<Interval> windows_of(const Outline &outline)
         return {{-20.0, 20.0}, {1000.0, 1010.0}};
     }
     return {{-3.0, 3.0}};
-}
-
-std::string curve_text(const Curve &curve)
-{
-    return "operator " + std::to_string(static_cast<int>(curve.op)) + " exponent " +
-           text(curve.exponent);
 }
 
 Curvature curvature_of(Real bend, Real noise)
