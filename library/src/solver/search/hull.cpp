@@ -19,8 +19,6 @@ namespace biyos::solver::search
 namespace
 {
 
-constexpr Band kExact{.absolute = 0.0, .relative = 0.0};
-
 std::optional<Box> overlap(Box first, Box second) noexcept
 {
     const Box box{.lower = (std::max)(first.lower, second.lower),
@@ -37,7 +35,8 @@ std::optional<Box> outer_of(VariableKind kind,
                             presolve::Range extent,
                             const Tolerances &tolerances) noexcept
 {
-    const std::optional<Box> reached = hull(kind, extent.lower, extent.upper, kExact, tolerances);
+    const std::optional<Box> reached =
+        hull(kind, extent.lower, extent.upper, kExactBand, tolerances);
     if (!reached)
     {
         return std::nullopt;

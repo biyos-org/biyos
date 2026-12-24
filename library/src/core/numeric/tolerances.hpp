@@ -19,6 +19,8 @@ struct Band
     Real relative = std::numeric_limits<Real>::quiet_NaN();
 };
 
+inline constexpr Band kExactBand{.absolute = 0.0, .relative = 0.0};
+
 struct Noisy
 {
     Real value = 0.0;

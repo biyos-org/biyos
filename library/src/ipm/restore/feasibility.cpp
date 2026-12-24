@@ -32,8 +32,6 @@ namespace biyos::ipm
 namespace
 {
 
-constexpr Band kExact{.absolute = 0.0, .relative = 0.0};
-
 linalg::Columns widened(const linalg::Columns &columns)
 {
     const Index height = columns.height();
@@ -73,7 +71,7 @@ Records records_of(const Form &form)
     const std::size_t elastic = 2 * form.original().rows.own.size();
     records.box.lower.insert(records.box.lower.end(), elastic, 0.0);
     records.box.upper.insert(records.box.upper.end(), elastic, kInfinity);
-    records.own.insert(records.own.end(), elastic, kExact);
+    records.own.insert(records.own.end(), elastic, kExactBand);
     return records;
 }
 
