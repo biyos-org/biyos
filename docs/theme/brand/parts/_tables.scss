@@ -68,22 +68,6 @@ main table:has(> colgroup) {
   }
 }
 
-.name {
-  font-family: $font-mono;
-  font-weight: 600;
-  color: $link;
-}
-
-.name code:not(.sourceCode),
-td .name code:not(.sourceCode),
-.name a > code:not(.sourceCode) {
-  color: inherit;
-  background: none;
-  padding: 0;
-  font-weight: inherit;
-  font-size: 0.8125rem;
-}
-
 @media (max-width: 575.98px) {
   .table {
     font-size: 0.8125rem;
@@ -97,25 +81,6 @@ td .name code:not(.sourceCode),
   .table > thead > tr > th {
     letter-spacing: 0.02em;
   }
-
-  .type {
-    font-size: 0.75rem;
-  }
-}
-
-.type,
-.value {
-  font-family: $font-mono;
-  font-size: 0.8125rem;
-  color: $text-muted;
-  font-variant-numeric: tabular-nums;
-}
-
-.dir {
-  font-size: 0.8125rem;
-  color: $text-muted;
-  margin-left: 0.5rem;
-  white-space: nowrap;
 }
 
 .table caption,

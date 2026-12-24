@@ -44,19 +44,6 @@
   font-weight: 600;
 }
 
-.form {
-  background: $surface;
-  border: 1px solid $line;
-  border-radius: 4px;
-  padding: 0.25rem 1.5rem;
-  margin: 1.5rem 0 1.75rem;
-  overflow-x: auto;
-}
-
-.form p {
-  margin: 0;
-}
-
 .cards {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -107,6 +94,27 @@
   color: $link;
 }
 
+#quarto-content.page-columns main.content:where(.landing *) {
+  grid-column: body-content-start / page-end-inset;
+}
+
+.landing main.content :is(p, ul, ol, .cards) {
+  max-width: 50rem;
+}
+
+.landing .cards p,
+.landing .hero p {
+  max-width: none;
+}
+
+.landing #quarto-margin-sidebar {
+  display: none;
+}
+
+.landing #TOC-body {
+  display: none;
+}
+
 @media (max-width: 767.98px) {
   .cards {
     grid-template-columns: minmax(0, 1fr);
@@ -120,30 +128,4 @@
   .hero .display br {
     display: none;
   }
-
-  .form mjx-container {
-    font-size: 88% !important;
-  }
-
-  h1, .h1 {
-    font-size: 1.875rem;
-    line-height: 2.375rem;
-  }
-}
-
-#quarto-content.page-columns main.content:where(.landing *) {
-  grid-column: body-content-start / page-end-inset;
-}
-
-.landing main.content :is(p, ul, ol, .form, .cards) {
-  max-width: 50rem;
-}
-
-.landing .cards p,
-.landing .hero p {
-  max-width: none;
-}
-
-.landing #quarto-margin-sidebar {
-  display: none;
 }
