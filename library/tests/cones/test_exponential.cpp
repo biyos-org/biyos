@@ -1,0 +1,264 @@
+#include "cones/kinds.hpp"
+#include "core/numbers.hpp"
+#include "core/numeric/limits.hpp"
+#include "core/numeric/tolerances.hpp"
+#include "harness.hpp"
+#include "near.hpp"
+#include "noise.hpp"
+#include "points.hpp"
+
+#include <gtest/gtest.h>
+
+#include <array>
+#include <cmath>
+#include <cstddef>
+#include <numbers>
+#include <span>
+#include <vector>
+
+namespace
+{
+
+using biyos::ConeKind;
+using biyos::kInfinity;
+using biyos::Real;
+using biyos::Tolerances;
+using biyos::test::agrees;
+using biyos::test::Engine;
+using biyos::test::Harness;
+using biyos::test::interior_of;
+using biyos::test::kDraws;
+using biyos::test::kRatios;
+using biyos::test::label;
+using biyos::test::magnitude;
+using biyos::test::near_point;
+using biyos::test::negated;
+using biyos::test::Reals;
+using biyos::test::Shape;
+
+using std::numbers::e;
+
+constexpr Shape kPrimal{.kind = ConeKind::Exponential, .dimension = 3};
+constexpr Shape kDual{.kind = ConeKind::DualExponential, .dimension = 3};
+constexpr std::array kBoth{kPrimal, kDual};
+constexpr Real kPrinted = 5e-7;
+
+struct Step
+{
+    Shape shape;
+    Reals u;
+    Reals du;
+    Real length;
+};
+
+const std::vector<Step> kSteps{
+    {.shape = kPrimal, .u = {1.0, 1.0, -1.0}, .du = {0.0, 0.0, 1.0}, .length = 1.0},
+    {.shape = kPrimal, .u = {1.0, 1.0, -1.0}, .du = {-1.0, 0.0, 0.0}, .length = 1.0 - 1.0 / e},
+    {.shape = kPrimal, .u = {1.0, 1.0, -1.0}, .du = {0.0, -1.0, 0.0}, .length = 1.0},
+    {.shape = kPrimal, .u = {1.0, 1.0, -1.0}, .du = {1.0, 0.0, -1.0}, .length = kInfinity},
+    {.shape = kPrimal, .u = {1.0, 1.0, -1.0}, .du = {e, 1.0, 1.0}, .length = kInfinity},
+    {.shape = kDual, .u = {1.0, 0.0, -1.0}, .du = {0.0, 0.0, 1.0}, .length = 1.0},
+    {.shape = kDual, .u = {1.0, 0.0, -1.0}, .du = {-1.0, 0.0, 0.0}, .length = 1.0 - 1.0 / e},
+    {.shape = kDual, .u = {1.0, 0.0, -1.0}, .du = {0.0, -1.0, 0.0}, .length = 1.0},
+    {.shape = kDual, .u = {1.0, 0.0, -1.0}, .du = {0.0, 1.0, 0.0}, .length = kInfinity},
+    {.shape = kPrimal, .u = {1e-10, 1e-10, -1e-10}, .du = {1.0, -1e-310, 0.0}, .length = 1e300},
+    {.shape = kDual, .u = {1e-10, 0.0, -1e-10}, .du = {1.0, 1e-310, 1e-310}, .length = 1e300},
+};
+
+struct Depth
+{
+    Shape shape;
+    Reals u;
+    Real margin;
+};
+
+const std::vector<Depth> kDepths{
+    {.shape = kPrimal, .u = {-1.0, 0.0, 0.0}, .margin = e / (e - 1.0)},
+    {.shape = kPrimal, .u = {0.0, -1.0, 0.0}, .margin = 1.0},
+    {.shape = kPrimal, .u = {0.0, 0.0, 1.0}, .margin = 1.0},
+    {.shape = kDual, .u = {-1.0, 0.0, 0.0}, .margin = e / (e - 1.0)},
+    {.shape = kDual, .u = {0.0, -1.0, 0.0}, .margin = 1.0},
+    {.shape = kDual, .u = {0.0, 0.0, 1.0}, .margin = 1.0},
+};
+
+struct Face
+{
+    Shape shape;
+    Reals u;
+};
+
+const std::vector<Face> kFaces{
+    {.shape = kPrimal, .u = {0.0, 0.0, 0.0}},
+    {.shape = kPrimal, .u = {1.0, 0.0, 0.0}},
+    {.shape = kPrimal, .u = {0.0, 0.0, -1.0}},
+    {.shape = kPrimal, .u = {1e-300, 0.0, -1e300}},
+    {.shape = kPrimal, .u = {1e300, 0.0, -1e-300}},
+    {.shape = kDual, .u = {0.0, 0.0, 0.0}},
+    {.shape = kDual, .u = {1.0, 0.0, 0.0}},
+    {.shape = kDual, .u = {0.0, 1.0, 0.0}},
+    {.shape = kDual, .u = {1e-300, 1e300, 0.0}},
+    {.shape = kDual, .u = {1e300, 1e-300, 0.0}},
+};
+
+const std::vector<Reals> kOutside{
+    {0.0, 0.0, 0.0},
+    {-1.0, -1.0, -1.0},
+    {-1.0, 1.0, 1.0},
+    {1.0, 1.0, 1.0},
+    {0.0, 1.0, -1.0},
+    {kInfinity, 1.0, -1.0},
+};
+
+const std::vector<Reals> kWide{
+    {1e300, 1e-300, -1.0},
+    {1e-300, 1e300, -1e304},
+    {1.0, 1e-10, -1e300},
+    {1e-10, 1e200, -1e203},
+};
+
+Reals to_primal(std::span<const Real> t)
+{
+    return {t[0], -t[2], t[2] - t[1]};
+}
+
+Reals to_dual(std::span<const Real> t)
+{
+    return {t[0], -t[1] - t[2], -t[1]};
+}
+
+void expect_primal_boundary(const Tolerances &tolerances, std::span<const Real> t)
+{
+    EXPECT_GT(t[1], 0.0);
+    EXPECT_TRUE(tolerances.compares_equal(t[1] * std::exp(t[2] / t[1]) / t[0], 1.0));
+}
+
+void expect_dual_boundary(const Tolerances &tolerances, std::span<const Real> t)
+{
+    EXPECT_LT(t[2], 0.0);
+    EXPECT_TRUE(tolerances.compares_equal(-t[2] * std::exp(t[1] / t[2]) / (e * t[0]), 1.0));
+}
+
+void expect_returned(Harness &harness, const Tolerances &tolerances, std::span<const Real> u)
+{
+    ASSERT_TRUE(harness.interior(u));
+    const Reals back = harness.conjugate(negated(harness.gradient(u)));
+    for (std::size_t k = 0; k < u.size(); ++k)
+    {
+        EXPECT_TRUE(tolerances.compares_equal(back[k] / u[k], 1.0)) << k << ": " << back[k];
+    }
+}
+
+}
+
+TEST(ExponentialTest, Map)
+{
+    const Tolerances tolerances = biyos::test::tolerances();
+    Engine engine(51);
+    for (const Real ratio : kRatios)
+    {
+        SCOPED_TRACE(ratio);
+        for (int draw = 0; draw < kDraws; ++draw)
+        {
+            const Reals u = near_point(kPrimal, {.gap = 0.0, .ratio = ratio}, engine);
+            const Reals w = near_point(kDual, {.gap = 0.0, .ratio = ratio}, engine);
+            expect_primal_boundary(tolerances, u);
+            expect_dual_boundary(tolerances, w);
+            expect_dual_boundary(tolerances, to_dual(u));
+            expect_primal_boundary(tolerances, to_primal(w));
+        }
+    }
+}
+
+TEST(ExponentialTest, Composed)
+{
+    const Tolerances tolerances = biyos::test::tolerances();
+    Harness primal(kPrimal);
+    Harness dual(kDual);
+    Engine engine(52);
+    for (int draw = 0; draw < kDraws; ++draw)
+    {
+        const Reals w = interior_of(kDual, engine);
+        const Real value = dual.barrier(w);
+        EXPECT_TRUE(tolerances.compares_equal(value, primal.barrier(to_primal(w))));
+    }
+}
+
+TEST(ExponentialTest, Central)
+{
+    const Reals central{1.290928, 0.805102, -0.827838};
+    Harness harness(kPrimal);
+    const Reals g = harness.gradient(central);
+    const Reals h = harness.hessian(central);
+    const Reals ones(central.size(), 1.0);
+    for (std::size_t k = 0; k < central.size(); ++k)
+    {
+        const std::span<const Real> row = std::span<const Real>(h).subspan(k * 3, 3);
+        const Real noise = kPrinted * (1.0 + magnitude(row, ones));
+        EXPECT_TRUE(agrees(-g[k], central[k], noise)) << k;
+    }
+}
+
+TEST(ExponentialTest, Steps)
+{
+    const Tolerances tolerances = biyos::test::tolerances();
+    for (const Step &step : kSteps)
+    {
+        SCOPED_TRACE(label(step.shape) + " " + testing::PrintToString(step.du));
+        Harness harness(step.shape);
+        const Real length = harness.step(step.u, step.du, 1.0);
+        EXPECT_EQ(std::isinf(length), std::isinf(step.length)) << length;
+        EXPECT_TRUE(std::isinf(length) || tolerances.compares_equal(length, step.length));
+    }
+}
+
+TEST(ExponentialTest, Margins)
+{
+    const Tolerances tolerances = biyos::test::tolerances();
+    for (const Depth &depth : kDepths)
+    {
+        SCOPED_TRACE(label(depth.shape) + " " + testing::PrintToString(depth.u));
+        const Real margin = Harness(depth.shape).margin(depth.u);
+        EXPECT_TRUE(tolerances.compares_equal(margin, depth.margin)) << margin;
+    }
+}
+
+TEST(ExponentialTest, Faces)
+{
+    for (const Face &face : kFaces)
+    {
+        SCOPED_TRACE(label(face.shape) + " " + testing::PrintToString(face.u));
+        Harness harness(face.shape);
+        EXPECT_EQ(harness.margin(face.u), 0.0);
+        EXPECT_FALSE(harness.interior(face.u));
+    }
+}
+
+TEST(ExponentialTest, Outside)
+{
+    for (const Shape &shape : kBoth)
+    {
+        Harness harness(shape);
+        for (const Reals &w : kOutside)
+        {
+            SCOPED_TRACE(label(shape) + " " + testing::PrintToString(w));
+            for (const Real value : harness.conjugate(w))
+            {
+                EXPECT_TRUE(std::isnan(value));
+            }
+            EXPECT_TRUE(std::isnan(harness.step(w, w, 1.0)));
+        }
+    }
+}
+
+TEST(ExponentialTest, Wide)
+{
+    const Tolerances tolerances = biyos::test::tolerances();
+    Harness primal(kPrimal);
+    Harness dual(kDual);
+    for (const Reals &u : kWide)
+    {
+        SCOPED_TRACE(testing::PrintToString(u));
+        expect_returned(primal, tolerances, u);
+        expect_returned(dual, tolerances, to_dual(u));
+    }
+}

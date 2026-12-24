@@ -170,6 +170,27 @@ TEST(ScaleTest, Conjugate)
     }
 }
 
+TEST(ScaleTest, Margin)
+{
+    const Tolerances tolerances = biyos::test::tolerances();
+    for (const Shape &shape : kShapes)
+    {
+        SCOPED_TRACE(label(shape));
+        Harness harness(shape);
+        Engine engine(36);
+        for (int draw = 0; draw < kDraws; ++draw)
+        {
+            const Reals u = drawn(shape.dimension, engine);
+            const Real margin = harness.margin(u);
+            for (const int exponent : kFar)
+            {
+                const Real back = std::ldexp(harness.margin(scaled(u, exponent)), -exponent);
+                EXPECT_TRUE(tolerances.compares_equal(back, margin)) << exponent << ": " << back;
+            }
+        }
+    }
+}
+
 TEST(ScaleTest, Step)
 {
     const Tolerances tolerances = biyos::test::tolerances();

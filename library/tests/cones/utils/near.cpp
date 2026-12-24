@@ -48,6 +48,15 @@ Reals rotated_near(const Shape &shape, const Edge &edge, Engine &engine)
     return u;
 }
 
+Spot spot_near(const Edge &edge, Engine &engine)
+{
+    std::uniform_real_distribution<Real> scale(0.5, 2.0);
+    std::uniform_real_distribution<Real> spread(1.2, 2.0);
+    const Real ratio = edge.ratio * spread(engine);
+    const Real depth = edge.gap * (1.0 + std::abs(std::log(ratio)));
+    return {.scale = scale(engine), .ratio = ratio, .depth = depth};
+}
+
 }
 
 Reals near_point(const Shape &shape, const Edge &edge, Engine &engine)
@@ -61,7 +70,9 @@ Reals near_point(const Shape &shape, const Edge &edge, Engine &engine)
     case ConeKind::Rotated:
         return rotated_near(shape, edge, engine);
     case ConeKind::Exponential:
+        return exponential_at(spot_near(edge, engine));
     case ConeKind::DualExponential:
+        return dual_exponential_at(spot_near(edge, engine));
     case ConeKind::Power:
     case ConeKind::DualPower:
     case ConeKind::Semidefinite:

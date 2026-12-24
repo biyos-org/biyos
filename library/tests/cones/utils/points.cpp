@@ -52,6 +52,14 @@ Reals rotated_point(Index dimension, Engine &engine)
     return u;
 }
 
+Spot spot_of(Engine &engine)
+{
+    Uniform scale(0.5, 2.0);
+    Uniform ratio(0.5, 2.5);
+    Uniform depth(0.2, 1.0);
+    return {.scale = scale(engine), .ratio = ratio(engine), .depth = depth(engine)};
+}
+
 }
 
 Tolerances tolerances()
@@ -71,13 +79,27 @@ Reals interior_of(const Shape &shape, Engine &engine)
     case ConeKind::Rotated:
         return rotated_point(shape.dimension, engine);
     case ConeKind::Exponential:
+        return exponential_at(spot_of(engine));
     case ConeKind::DualExponential:
+        return dual_exponential_at(spot_of(engine));
     case ConeKind::Power:
     case ConeKind::DualPower:
     case ConeKind::Semidefinite:
         break;
     }
     return {};
+}
+
+Reals exponential_at(const Spot &spot)
+{
+    const Real power = std::log(spot.ratio) - spot.depth;
+    return {spot.scale * spot.ratio, spot.scale, spot.scale * power};
+}
+
+Reals dual_exponential_at(const Spot &spot)
+{
+    const Real power = 1.0 + std::log(spot.ratio) - spot.depth;
+    return {spot.scale * spot.ratio, -spot.scale * power, -spot.scale};
 }
 
 Reals drawn(Index dimension, Engine &engine)

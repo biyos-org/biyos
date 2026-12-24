@@ -1,6 +1,7 @@
 #include "cones/quadratic.hpp"
 
 #include "cones/cone.hpp"
+#include "cones/exponent.hpp"
 #include "core/numbers.hpp"
 #include "core/numeric/lesser.hpp"
 #include "core/numeric/limits.hpp"
@@ -15,11 +16,6 @@ namespace biyos::cones
 
 namespace
 {
-
-int exponent_of(Real size) noexcept
-{
-    return size > 0.0 && size < kInfinity ? std::ilogb(size) : 0;
-}
 
 Real cosine(Real entry, Real radius) noexcept
 {
