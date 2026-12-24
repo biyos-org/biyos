@@ -107,6 +107,7 @@ class NodeSolve
     Held forward_;
     Held back_;
     std::vector<Real> x_;
+    Point point_;
     Point settled_;
     std::optional<Run> run_;
 };

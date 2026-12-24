@@ -37,7 +37,6 @@
 #include "solver/root.hpp"
 
 #include <memory>
-#include <optional>
 #include <span>
 #include <utility>
 #include <vector>
@@ -170,25 +169,19 @@ Result continuous(const Root &root, const Method &method, const Deadline &deadli
 {
     const Registry &registry = method.registry;
     const Lookup &lookup = method.lookup;
-    const Stopping preset = method.preset;
     const mpcc::Lift &lifted = root.lifted;
     nlp::Problem &problem = root.problem;
     ipm::Form form = ipm::Form::build(root.postsolve.presolved, lookup, timing);
-    nlp::Policies policies = nlp::policies_of(registry, lookup, preset, lifted);
+    nlp::Policies policies = nlp::policies_of(registry, lookup, method.preset, lifted);
     nlp::Referee referee(form, root.postsolve, problem, root.measure, lookup, policies, timing);
-    std::optional<ipm::Outcome> outcome =
-        judge(root.model, form, problem, referee, policies.accept, deadline, timing);
-    if (!outcome)
-    {
-        outcome =
-            ipm::solve(form, lifted.start, registry, lookup, preset, deadline, timing, &referee);
-    }
-    Point point = referee.recover(outcome->iterate);
-    certify(outcome->report, point, root.model, problem, problem.variable_bounds(), lookup, timing);
+    ipm::Outcome outcome =
+        outcome_of(form, problem, referee, policies.accept, root, method, deadline, timing);
+    Point point = referee.recover(outcome.iterate);
+    certify(outcome.report, point, root.model, problem, problem.variable_bounds(), lookup, timing);
     const Report verified = referee.verify(point);
     const Real objective = problem.sense() * referee.settle(point, verified);
     nlp::cut(point, lifted.prefix);
-    Report report = stopping::merged(verified, outcome->report);
+    Report report = stopping::merged(verified, outcome.report);
     const Solved solved{.model = root.model,
                         .problem = problem,
                         .point = point,

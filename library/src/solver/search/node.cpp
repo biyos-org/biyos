@@ -15,6 +15,8 @@
 #include "model/model.hpp"
 #include "presolve/duals.hpp"
 #include "relax/convexity.hpp"
+#include "solver/claim.hpp"
+#include "solver/judge.hpp"
 #include "solver/nlp/bound.hpp"
 #include "solver/nlp/point.hpp"
 #include "solver/nlp/problem.hpp"
@@ -82,6 +84,12 @@ Evaluation bounded(Real bound, bool proved) noexcept
             .bound = bound,
             .proved = proved,
             .candidate = std::nullopt};
+}
+
+bool missed(TerminationStatus status) noexcept
+{
+    return status == TerminationStatus::Infeasible ||
+           status == TerminationStatus::LocallyInfeasible;
 }
 
 bool finite(const Point &point) noexcept
@@ -234,19 +242,26 @@ ipm::Outcome NodeSolve::solved(std::span<const Real> lower,
     run_.reset();
     map(lower, upper);
     Run &run = run_.emplace(*this, timing);
-    ipm::Outcome outcome = ipm::solve(run.form,
-                                      root_.lifted.start,
-                                      method_.registry,
-                                      method_.lookup,
-                                      method_.preset,
+    ipm::Outcome outcome = outcome_of(run.form,
+                                      run.back,
+                                      run.referee,
+                                      policies_.accept,
+                                      root_,
+                                      method_,
                                       deadline,
-                                      timing,
-                                      &run.referee);
-    const Point &point = run.referee.recover(outcome.iterate);
-    if (finite(point))
+                                      timing);
+    point_ = run.referee.recover(outcome.iterate);
+    certify(outcome.report,
+            point_,
+            root_.model,
+            root_.problem,
+            back_.view(),
+            method_.lookup,
+            timing);
+    if (finite(point_))
     {
-        run.point = &point;
-        std::ranges::copy(point.x, x_.begin());
+        run.point = &point_;
+        std::ranges::copy(point_.x, x_.begin());
         nlp::clamp_into(back_.view(), x_);
     }
     return outcome;
@@ -292,7 +307,7 @@ Evaluation NodeSolve::judged(const Point &point,
     {
         return infeasible(true);
     }
-    if (status == TerminationStatus::LocallyInfeasible)
+    if (missed(status))
     {
         return infeasible(false);
     }

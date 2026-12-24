@@ -11,12 +11,14 @@
 #include "ipm/engine.hpp"
 #include "ipm/form/form.hpp"
 #include "ipm/form/iterate.hpp"
+#include "ipm/form/problem.hpp"
 #include "ipm/utils/nonfinite.hpp"
 #include "model/model.hpp"
 #include "solver/claim.hpp"
-#include "solver/nlp/problem.hpp"
+#include "solver/method.hpp"
 #include "solver/nlp/referee.hpp"
 #include "solver/result.hpp"
+#include "solver/root.hpp"
 
 #include <cmath>
 #include <optional>
@@ -47,7 +49,7 @@ constexpr Ending kTrouble{.status = TerminationStatus::NumericalTrouble, .claim 
 void describe(Event &event)
 {
     event.module = kSolver.text();
-    event.text = "the only point of the model cannot be judged";
+    event.text = "the only point left cannot be judged";
 }
 
 bool evaluated(ipm::Form &form, const ipm::Iterate &iterate, Timing timing)
@@ -57,14 +59,14 @@ bool evaluated(ipm::Form &form, const ipm::Iterate &iterate, Timing timing)
     return !ipm::nonfinite(form, values);
 }
 
-bool finite(nlp::Problem &problem, std::span<const Real> x)
+bool finite(ipm::Problem &problem, std::span<const Real> x)
 {
     std::vector<Real> rows(problem.row_bounds().lower.size());
     problem.rows(x, rows);
     return std::isfinite(problem.objective(x)) && all_finite(rows);
 }
 
-Ending ending_of(const Report &verified, nlp::Problem &problem, const Point &point)
+Ending ending_of(const Report &verified, ipm::Problem &problem, const Point &point)
 {
     if (stopping::converged(verified))
     {
@@ -75,11 +77,9 @@ Ending ending_of(const Report &verified, nlp::Problem &problem, const Point &poi
     return failed && finite(problem, point.x) ? kMissed : kTrouble;
 }
 
-}
-
 std::optional<ipm::Outcome> judge(const Model &model,
                                   ipm::Form &form,
-                                  nlp::Problem &problem,
+                                  ipm::Problem &problem,
                                   nlp::Referee &referee,
                                   stopping::Policy &policy,
                                   const Deadline &deadline,
@@ -112,6 +112,32 @@ std::optional<ipm::Outcome> judge(const Model &model,
     report.status = ending.status;
     report.claim = ending.claim;
     return ipm::Outcome{.iterate = std::move(iterate), .report = std::move(report)};
+}
+
+}
+
+ipm::Outcome outcome_of(ipm::Form &form,
+                        ipm::Problem &problem,
+                        nlp::Referee &referee,
+                        stopping::Policy &policy,
+                        const Root &root,
+                        const Method &method,
+                        const Deadline &deadline,
+                        Timing timing)
+{
+    if (std::optional<ipm::Outcome> judged =
+            judge(root.model, form, problem, referee, policy, deadline, timing))
+    {
+        return *std::move(judged);
+    }
+    return ipm::solve(form,
+                      root.lifted.start,
+                      method.registry,
+                      method.lookup,
+                      method.preset,
+                      deadline,
+                      timing,
+                      &referee);
 }
 
 }

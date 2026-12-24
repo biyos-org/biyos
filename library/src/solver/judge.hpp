@@ -5,21 +5,21 @@
 #include "core/timing/timer.hpp"
 #include "ipm/engine.hpp"
 #include "ipm/form/form.hpp"
-#include "model/model.hpp"
-#include "solver/nlp/problem.hpp"
+#include "ipm/form/problem.hpp"
+#include "solver/method.hpp"
 #include "solver/nlp/referee.hpp"
-
-#include <optional>
+#include "solver/root.hpp"
 
 namespace biyos::solver
 {
 
-std::optional<ipm::Outcome> judge(const Model &model,
-                                  ipm::Form &form,
-                                  nlp::Problem &problem,
-                                  nlp::Referee &referee,
-                                  stopping::Policy &policy,
-                                  const Deadline &deadline,
-                                  Timing timing);
+ipm::Outcome outcome_of(ipm::Form &form,
+                        ipm::Problem &problem,
+                        nlp::Referee &referee,
+                        stopping::Policy &policy,
+                        const Root &root,
+                        const Method &method,
+                        const Deadline &deadline,
+                        Timing timing);
 
 }

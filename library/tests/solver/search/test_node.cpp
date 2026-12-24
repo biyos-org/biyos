@@ -336,6 +336,36 @@ TEST_F(NodeTest, Pinned)
     expect_valid(rig, solved, kFixed, kFixedTop);
 }
 
+TEST_F(NodeTest, AllPinned)
+{
+    for (const bool presolve : kPresolve)
+    {
+        SCOPED_TRACE(presolve);
+        Rig rig(built(bowl()), {.presolve = presolve});
+        const NodeResult solved = rig.solve(kFixed, kFixed);
+        EXPECT_EQ(solved.iterations, 0);
+        EXPECT_TRUE(solved.converged);
+        ASSERT_TRUE(solved.point);
+        EXPECT_TRUE(std::ranges::equal(*solved.point, kFixed, identical));
+        expect_valid(rig, solved, kFixed, kFixed);
+        EXPECT_TRUE(solved.evaluation.proved);
+    }
+}
+
+TEST_F(NodeTest, AllPinnedMiss)
+{
+    for (const bool presolve : kPresolve)
+    {
+        SCOPED_TRACE(presolve);
+        Rig rig(built(bowl()), {.presolve = presolve});
+        const NodeResult solved = rig.solve(kCorner, kCorner);
+        EXPECT_EQ(solved.iterations, 0);
+        EXPECT_EQ(solved.evaluation.outcome, Outcome::Infeasible);
+        EXPECT_TRUE(solved.evaluation.proved);
+        EXPECT_FALSE(solved.evaluation.candidate);
+    }
+}
+
 TEST_F(NodeTest, Empty)
 {
     Rig rig(built(bowl()));
@@ -429,6 +459,19 @@ TEST_F(NodeTest, Local)
     EXPECT_FALSE(solved.evaluation.proved);
     EXPECT_TRUE(identical(solved.evaluation.bound, biyos::kInfinity));
     EXPECT_FALSE(solved.evaluation.candidate);
+}
+
+TEST_F(NodeTest, LocalPoint)
+{
+    for (const bool presolve : kPresolve)
+    {
+        SCOPED_TRACE(presolve);
+        Rig rig(built(ring(50.0)), {.presolve = presolve});
+        const NodeResult solved = rig.solve(kFixed, kFixed);
+        EXPECT_EQ(solved.evaluation.outcome, Outcome::Infeasible);
+        EXPECT_FALSE(solved.evaluation.proved);
+        EXPECT_FALSE(solved.evaluation.candidate);
+    }
 }
 
 TEST_F(NodeTest, Maximum)
