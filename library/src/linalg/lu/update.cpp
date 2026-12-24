@@ -26,20 +26,19 @@ struct Fill
     bool finite = true;
 };
 
-void check_rows(std::span<const Index> rows, Index size, Spare &spare)
+void check_rows(std::span<const Index> rows, Index size, Marks &marks)
 {
-    ++spare.stamp;
+    ++marks.stamp;
     for (const Index i : rows)
     {
         if (i < 0 || i >= size)
         {
             refuse("column", "row " + text_of(i) + " is out of range");
         }
-        if (spare.marks[to_size(i)] == spare.stamp)
+        if (repeated(marks, i))
         {
-            refuse("column", "row " + text_of(i) + " appears twice");
+            refuse("column", repeat_of(i));
         }
-        spare.marks[to_size(i)] = spare.stamp;
     }
 }
 
@@ -140,8 +139,7 @@ void load(Updates &updates, Spare &spare, const Factors &factors, Index size, Of
     spare.steps.reserve(to_size(size));
     spare.multipliers.clear();
     spare.multipliers.reserve(to_size(size));
-    spare.marks.assign(to_size(size), 0);
-    spare.stamp = 0;
+    reset(spare.marks, size);
 }
 
 void check_change(const Change &change, Index size, Spare &spare)
@@ -164,7 +162,7 @@ void check_change(const Change &change, Index size, Spare &spare)
     {
         refuse("pivot", text_of(change.pivot) + " is not finite");
     }
-    check_rows(column.rows, size, spare);
+    check_rows(column.rows, size, spare.marks);
 }
 
 Candidate candidate_of(Product product, Scratch &scratch, Spare &spare, const Change &change)
