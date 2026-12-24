@@ -130,6 +130,7 @@ biyos_add_test(test_expr
     expr/analysis/intervals/test_interval.cpp
     expr/analysis/intervals/test_logic.cpp
     expr/analysis/intervals/test_piecewise.cpp
+    expr/analysis/intervals/test_reading.cpp
     expr/analysis/intervals/test_unary.cpp
     expr/analysis/narrowing/test_arithmetic.cpp
     expr/analysis/narrowing/test_elementary.cpp

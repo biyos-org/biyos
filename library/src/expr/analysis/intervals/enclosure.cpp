@@ -9,6 +9,7 @@
 #include "expr/analysis/intervals/logic.hpp"
 #include "expr/analysis/intervals/piecewise.hpp"
 #include "expr/analysis/intervals/powers.hpp"
+#include "expr/analysis/intervals/reading.hpp"
 #include "expr/analysis/intervals/unary.hpp"
 #include "expr/graph/graph.hpp"
 #include "expr/graph/node.hpp"
@@ -30,6 +31,7 @@ struct Pass
     std::span<const Interval> box;
     const Tolerances &tolerances;
     std::span<const Interval> nodes;
+    Reading reading;
 };
 
 [[noreturn]] void refuse(std::string object, std::string reason)
@@ -66,6 +68,11 @@ Interval second(const Pass &pass, Offset node) noexcept
     return pass.nodes[to_size(pass.graph.children(node)[1])];
 }
 
+Interval constant_of(const Pass &pass, Offset node) noexcept
+{
+    return read(pass.graph.constant(node), pass.reading);
+}
+
 Interval variable_of(const Pass &pass, Offset node) noexcept
 {
     return pass.box[to_size(pass.graph.variable(node))];
@@ -75,17 +82,17 @@ Interval sum_of(const Pass &pass, Offset node) noexcept
 {
     const std::span<const Offset> terms = pass.graph.children(node);
     const std::span<const Real> weights = pass.graph.coefficients(node);
-    Interval total = Interval::point(pass.graph.constant(node));
+    Interval total = constant_of(pass, node);
     for (std::size_t k = 0; k < terms.size(); ++k)
     {
-        total = total + Interval::point(weights[k]) * pass.nodes[to_size(terms[k])];
+        total = total + read(weights[k], pass.reading) * pass.nodes[to_size(terms[k])];
     }
     return total;
 }
 
 Interval product_of(const Pass &pass, Offset node) noexcept
 {
-    Interval total = Interval::point(pass.graph.constant(node));
+    Interval total = constant_of(pass, node);
     for (const Offset factor : pass.graph.children(node))
     {
         total = total * pass.nodes[to_size(factor)];
@@ -117,6 +124,10 @@ Interval smallest(const Pass &pass, Offset node) noexcept
 
 Interval piecewise_of(const Pass &pass, Offset node) noexcept
 {
+    if (pass.reading == Reading::Typed)
+    {
+        return Interval::entire();
+    }
     return piecewise(pass.graph.points().piecewise_linear(pass.graph.piecewise_linear(node)),
                      first(pass, node));
 }
@@ -137,7 +148,7 @@ Interval enclosure(const Pass &pass, Offset node) noexcept
     switch (pass.graph.op(node))
     {
     case Operator::Constant:
-        return Interval::point(pass.graph.constant(node));
+        return constant_of(pass, node);
     case Operator::Variable:
         return variable_of(pass, node);
     case Operator::Sum:
@@ -173,7 +184,7 @@ Interval enclosure(const Pass &pass, Offset node) noexcept
     case Operator::Entropy:
     case Operator::SignPower:
     case Operator::Erf:
-        return image_of(pass.graph.op(node), pass.graph.constant(node), first(pass, node));
+        return image_of(pass.graph.op(node), constant_of(pass, node), first(pass, node));
     case Operator::PiecewiseLinear:
         return piecewise_of(pass, node);
     case Operator::Atan2:
@@ -207,10 +218,15 @@ Interval enclosure(const Pass &pass, Offset node) noexcept
 void enclose(const Graph &graph,
              std::span<const Interval> box,
              const Tolerances &tolerances,
-             std::span<Interval> nodes)
+             std::span<Interval> nodes,
+             Reading reading)
 {
     check_pass(graph, box, nodes);
-    const Pass pass{.graph = graph, .box = box, .tolerances = tolerances, .nodes = nodes};
+    const Pass pass{.graph = graph,
+                    .box = box,
+                    .tolerances = tolerances,
+                    .nodes = nodes,
+                    .reading = reading};
     for (Offset node = 0; node < graph.size(); ++node)
     {
         nodes[to_size(node)] = enclosure(pass, node);

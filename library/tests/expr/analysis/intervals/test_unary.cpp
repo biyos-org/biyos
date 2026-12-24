@@ -49,7 +49,7 @@ TEST(IntervalTest, Images)
         for (int k = 0; k < kBoxes; ++k)
         {
             const biyos::test::Box box = box_of(engine);
-            const Interval found = image_of(curve.op, curve.exponent, box[0]);
+            const Interval found = image_of(curve.op, Interval::point(curve.exponent), box[0]);
             for (const Point &point : samples_of(box, engine))
             {
                 const Real value = function.at(point[0]);
@@ -67,7 +67,8 @@ TEST(IntervalTest, EmptyImages)
 {
     for (const Curve &curve : curves())
     {
-        const Interval found = image_of(curve.op, curve.exponent, Interval::empty());
+        const Interval found =
+            image_of(curve.op, Interval::point(curve.exponent), Interval::empty());
         EXPECT_TRUE(found.is_empty()) << curve_text(curve) << " gives " << interval_text(found);
     }
 }
@@ -78,7 +79,7 @@ TEST(IntervalTest, OtherImages)
     {
         if (!is_curve(op))
         {
-            const Interval found = image_of(op, 1.0, {1.0, 2.0});
+            const Interval found = image_of(op, Interval::point(1.0), {1.0, 2.0});
             EXPECT_TRUE(holds(found, -kInfinity, kInfinity)) << static_cast<int>(op);
         }
     }

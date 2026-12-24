@@ -55,7 +55,7 @@ bool View::is_negated() const noexcept
 
 Patch View::over(Interval box) const noexcept
 {
-    const Interval image = image_of(op_, constant_, reflected(box, mirrored_));
+    const Interval image = image_of(op_, Interval::point(constant_), reflected(box, mirrored_));
     return {.box = box, .image = reflected(image, negated_)};
 }
 

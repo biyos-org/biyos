@@ -1,6 +1,5 @@
 #include "expr/analysis/intervals/unary.hpp"
 
-#include "core/numbers.hpp"
 #include "expr/analysis/intervals/elementary.hpp"
 #include "expr/analysis/intervals/interval.hpp"
 #include "expr/analysis/intervals/periodic.hpp"
@@ -10,14 +9,14 @@
 namespace biyos
 {
 
-Interval image_of(Operator op, Real constant, Interval child) noexcept
+Interval image_of(Operator op, Interval constant, Interval child) noexcept
 {
     switch (op)
     {
     case Operator::Negation:
         return -child;
     case Operator::ConstantPower:
-        return power(child, Interval::point(constant));
+        return power(child, constant);
     case Operator::Exp:
         return exp(child);
     case Operator::Log:

@@ -89,4 +89,9 @@ Interval sign_power(Interval base, Real exponent) noexcept
     return meet(Interval(lower, upper), signs(base, 0.0));
 }
 
+Interval sign_power(Interval base, Interval exponent) noexcept
+{
+    return hull(sign_power(base, exponent.lower()), sign_power(base, exponent.upper()));
+}
+
 }
