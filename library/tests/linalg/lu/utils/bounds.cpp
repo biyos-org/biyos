@@ -77,23 +77,26 @@ Residual residual_of(const Dense &matrix, Solved solved, bool transposed)
     return Residual{.value = std::move(value), .scale = std::move(scale)};
 }
 
-Index exceeded(const Residual &residual,
-               std::span<const Real> growth,
-               const std::vector<bool> &skipped)
+Index exceeded(const Residual &residual, const Growth &growth, const std::vector<bool> &skipped)
 {
     const Index size = to_index(residual.value.size());
-    const Real factor = gamma(5 * size + 4);
+    const Real factor = gamma(growth.roundings);
     const Real computed = gamma(size + 1);
     Index count = 0;
     for (std::size_t i = 0; i < residual.value.size(); ++i)
     {
-        const Real bound = factor * growth[i] + computed * residual.scale[i];
+        const Real bound = factor * growth.values[i] + computed * residual.scale[i];
         if (!skipped[i] && std::abs(residual.value[i]) > bound)
         {
             ++count;
         }
     }
     return count;
+}
+
+Index fresh_roundings(Index size)
+{
+    return 5 * size + 4;
 }
 
 Real largest_in(const Dense &matrix, Index j)
@@ -252,7 +255,8 @@ Index residual_violations(const Basis &basis,
 {
     const Index size = basis.columns.height();
     const Product product = product_of(factors, size);
-    const std::vector<Real> growth = times(product.magnitude, magnitudes(solved.solution));
+    const Growth growth{.values = times(product.magnitude, magnitudes(solved.solution)),
+                        .roundings = fresh_roundings(size)};
     const Residual residual = residual_of(dense_of(basis), solved, false);
     return exceeded(residual, growth, marked(size, deficiency.unpivoted));
 }
@@ -264,10 +268,22 @@ Index transposed_violations(const Basis &basis,
 {
     const Index size = basis.columns.height();
     const Product product = product_of(factors, size);
-    const std::vector<Real> growth =
-        times_transposed(product.magnitude, magnitudes(solved.solution));
+    const Growth growth{.values = times_transposed(product.magnitude, magnitudes(solved.solution)),
+                        .roundings = fresh_roundings(size)};
     const Residual residual = residual_of(dense_of(basis), solved, true);
     return exceeded(residual, growth, marked(size, deficiency.rejected));
+}
+
+Index residual_violations(const Basis &basis, Solved solved, const Growth &growth)
+{
+    const Residual residual = residual_of(dense_of(basis), solved, false);
+    return exceeded(residual, growth, marked(basis.columns.height(), {}));
+}
+
+Index transposed_violations(const Basis &basis, Solved solved, const Growth &growth)
+{
+    const Residual residual = residual_of(dense_of(basis), solved, true);
+    return exceeded(residual, growth, marked(basis.columns.height(), {}));
 }
 
 Agreement agreement_of(const Basis &basis, Solved solved)
