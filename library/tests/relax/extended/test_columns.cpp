@@ -2,13 +2,12 @@
 #include "core/numbers.hpp"
 #include "core/numeric/limits.hpp"
 #include "expr/forms/terms.hpp"
+#include "forms.hpp"
 #include "relax/extended/columns.hpp"
 
 #include <gtest/gtest.h>
 
-#include <utility>
 #include <variant>
-#include <vector>
 
 using biyos::Error;
 using biyos::Index;
@@ -18,30 +17,16 @@ using biyos::relax::Columns;
 using biyos::relax::Form;
 using biyos::relax::kUnit;
 using biyos::relax::Pair;
+using biyos::test::form_of;
+using biyos::test::Terms;
+using biyos::test::terms_of;
 
 namespace
 {
 
-using Terms = std::vector<std::pair<Index, Real>>;
-
 LinearTerm term(Index variable, Real coefficient)
 {
     return {.variable = variable, .coefficient = coefficient};
-}
-
-Terms terms_of(const Form &form)
-{
-    Terms terms;
-    for (const LinearTerm &held : form.terms)
-    {
-        terms.emplace_back(held.variable, held.coefficient);
-    }
-    return terms;
-}
-
-const Form &form_of(const Columns &columns, Index column)
-{
-    return std::get<Form>(columns.definitions()[biyos::to_size(column - columns.users())]);
 }
 
 }

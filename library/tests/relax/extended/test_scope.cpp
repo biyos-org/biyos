@@ -34,19 +34,16 @@ using biyos::test::add_function;
 using biyos::test::add_objective;
 using biyos::test::add_row;
 using biyos::test::continuous;
+using biyos::test::leaf;
+using biyos::test::plane;
+using biyos::test::product;
+using biyos::test::shifted;
 using biyos::test::square;
 
 namespace
 {
 
 constexpr std::array<Offset, 2> kOne{0, 1};
-
-Model plane()
-{
-    Model model;
-    model.add_variables(std::array{continuous(-1.0, 1.0), continuous(-1.0, 1.0)});
-    return model;
-}
 
 Model ruled()
 {
@@ -70,22 +67,6 @@ bool names(const Model &model, const std::string &part)
 {
     const std::string reason = reason_of(model);
     return reason.find(part) != std::string::npos;
-}
-
-Offset leaf(Model &model, Index variable)
-{
-    return model.add_variable_node(variable);
-}
-
-Offset shifted(Model &model, Index variable)
-{
-    const std::array x{leaf(model, variable)};
-    return model.add_node(BIYOS_OP_SUM, x, std::array{1.0, 1.0});
-}
-
-Offset product(Model &model, const std::vector<Offset> &factors)
-{
-    return model.add_node(BIYOS_OP_PROD, factors, std::array{1.0});
 }
 
 Model with_root(Model model, Offset root)
