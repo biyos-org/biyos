@@ -1,5 +1,6 @@
 #include "linalg/lu/lu.hpp"
 
+#include "core/numeric/finite.hpp"
 #include "core/options/options.hpp"
 #include "core/text/text.hpp"
 #include "linalg/lu/elimination/phases.hpp"
@@ -10,7 +11,13 @@
 namespace biyos::linalg
 {
 
-Lu::Lu(const Tolerances &tolerances) : tolerances_(tolerances) {}
+Lu::Lu(const Tolerances &tolerances, Real store) : tolerances_(tolerances), store_(store)
+{
+    if (!(store >= 0.0 && bounded(store)))
+    {
+        refuse("store", text_of(store) + " is not a finite multiple at least 0");
+    }
+}
 
 const Deficiency &Lu::factor(const Source &source,
                              std::span<const Index> chosen,
@@ -33,6 +40,7 @@ const Deficiency &Lu::factor(const Source &source,
     scratch_.values.assign(to_size(size), 0.0);
     scratch_.magnitudes.assign(to_size(size), 0.0);
     scratch_.terms.assign(to_size(size), 0);
+    load(size);
     capacities_ = capacities;
     growths_ = growths;
     logical_ = value_of(source.logical);
@@ -43,28 +51,69 @@ const Deficiency &Lu::factor(const Source &source,
 Deficiency Lu::complete()
 {
     check_factor();
+    if (deficiency_.rejected.empty())
+    {
+        return Deficiency{};
+    }
+    const Index size = size_;
+    size_ = lu::kNone;
     lu::complete(elimination_, deficiency_, logical_);
+    load(size);
+    size_ = size;
     Deficiency pairs;
     std::swap(pairs, deficiency_);
     return pairs;
 }
 
+lu::Update Lu::replace(Index position, lu::Column column, Real pivot)
+{
+    check_complete();
+    const lu::Change change{.position = position, .column = column, .pivot = pivot};
+    lu::check_change(change, size_, spare_);
+    const lu::Candidate candidate = lu::candidate_of(product(), scratch_, spare_, change);
+    const lu::Update update = lu::judge(tolerances_, updates_, candidate, change);
+    if (update == lu::Update::Done)
+    {
+        const Index size = size_;
+        size_ = lu::kNone;
+        lu::apply(updates_, candidate, position, scratch_.values, spare_);
+        size_ = size;
+    }
+    return update;
+}
+
 void Lu::solve(std::span<Real> x)
 {
     check_size(x);
-    lu::solve(elimination_.factors, scratch_, x);
+    lu::solve(product(), scratch_, x);
+    const lu::Counts counts = lu::counts_of(product(), 0);
+    touched_ += counts.lower + counts.etas + counts.upper;
 }
 
 void Lu::solve_transposed(std::span<Real> x)
 {
     check_size(x);
-    lu::solve_transposed(elimination_.factors, scratch_, x);
+    lu::solve_transposed(product(), scratch_, x);
+    const lu::Counts counts = lu::counts_of(product(), 0);
+    touched_ += counts.lower + counts.etas + counts.upper;
 }
 
 const lu::Factors &Lu::factors() const
 {
     check_factor();
     return elimination_.factors;
+}
+
+const lu::Updates &Lu::updates() const
+{
+    check_factor();
+    return updates_;
+}
+
+lu::Counts Lu::counts() const
+{
+    check_factor();
+    return lu::counts_of(product(), touched_);
 }
 
 Index Lu::growths() const noexcept
@@ -75,6 +124,29 @@ Index Lu::growths() const noexcept
 Offset Lu::scans() const noexcept
 {
     return elimination_.scans;
+}
+
+lu::Product Lu::product() const noexcept
+{
+    return lu::Product{.factors = elimination_.factors,
+                       .etas = updates_.etas,
+                       .upper = updates_.upper};
+}
+
+void Lu::load(Index size)
+{
+    const lu::Factors &factors = elimination_.factors;
+    lu::load(updates_, spare_, factors, size, lu::store_of(factors, store_));
+    touched_ = 0;
+}
+
+void Lu::check_complete() const
+{
+    check_factor();
+    if (to_index(elimination_.factors.pivots.size()) != size_)
+    {
+        refuse("factor", "is deficient until it is completed");
+    }
 }
 
 void Lu::check_factor() const

@@ -288,6 +288,8 @@ add_library(biyos_internal ${internal_kind}
     linalg/lu/lu.cpp
     linalg/lu/solve.cpp
     linalg/lu/source.cpp
+    linalg/lu/update.cpp
+    linalg/lu/upper.cpp
     linalg/matching/compressed.cpp
     linalg/matching/pairing.cpp
     linalg/numeric/budget.cpp

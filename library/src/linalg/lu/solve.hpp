@@ -2,6 +2,7 @@
 
 #include "core/numbers.hpp"
 #include "linalg/lu/factors.hpp"
+#include "linalg/lu/upper.hpp"
 
 #include <span>
 #include <vector>
@@ -16,7 +17,22 @@ struct Scratch
     std::vector<Offset> terms;
 };
 
-void solve(const Factors &factors, Scratch &scratch, std::span<Real> x);
-void solve_transposed(const Factors &factors, Scratch &scratch, std::span<Real> x);
+struct Product
+{
+    const Factors &factors;
+    const Etas &etas;
+    const Upper &upper;
+};
+
+void absolute(std::span<const Real> x, Scratch &scratch) noexcept;
+Real cleaned(std::span<Real> x, const Scratch &scratch, Index index) noexcept;
+void spread(const Upper &upper,
+            Index step,
+            Real value,
+            std::span<Real> x,
+            Scratch &scratch) noexcept;
+void forward(Product product, Scratch &scratch, std::span<Real> x) noexcept;
+void solve(Product product, Scratch &scratch, std::span<Real> x) noexcept;
+void solve_transposed(Product product, Scratch &scratch, std::span<Real> x) noexcept;
 
 }

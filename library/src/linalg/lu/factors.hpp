@@ -35,6 +35,12 @@ struct Factors
     Triangle upper;
 };
 
+struct Etas
+{
+    std::vector<Index> steps;
+    Triangle file;
+};
+
 void reset(Triangle &triangle, Index size, Offset capacity);
 void open(Triangle &triangle, Index step) noexcept;
 bool fits(const Triangle &triangle, Index step, Index count) noexcept;
@@ -45,5 +51,8 @@ std::span<const Real> values_of(const Triangle &triangle, Index step) noexcept;
 void reset(Factors &factors, Index size, Offset lower, Offset upper);
 void close(Factors &factors);
 void append(Factors &factors, Index row, Index position, Real pivot);
+void reset(Etas &etas, Index capacity);
+void push(Etas &etas, Index step, std::span<const Index> indices, std::span<const Real> values);
+Offset entries_of(const Etas &etas) noexcept;
 
 }

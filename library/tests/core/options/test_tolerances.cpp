@@ -572,6 +572,26 @@ TEST(ToleranceTest, PivotFloor)
     EXPECT_EQ(Tolerances::pivot_floor(0.5, std::nan("")), 0.0);
 }
 
+TEST(ToleranceTest, Agree)
+{
+    const Real infinity = std::numeric_limits<Real>::infinity();
+    for (const Real scale : {0x1p-900, 1.0, -1.0, 0x1p900})
+    {
+        SCOPED_TRACE(scale);
+        EXPECT_TRUE(Tolerances::agree(scale, scale));
+        EXPECT_TRUE(Tolerances::agree(scale, scale * (1.0 + 0x1p-26)));
+        EXPECT_TRUE(Tolerances::agree(scale * (1.0 + 0x1p-26), scale));
+        EXPECT_FALSE(Tolerances::agree(scale, scale * (1.0 + 0x1p-25)));
+        EXPECT_FALSE(Tolerances::agree(scale * (1.0 + 0x1p-25), scale));
+        EXPECT_FALSE(Tolerances::agree(scale, -scale));
+        EXPECT_FALSE(Tolerances::agree(scale, 0.0));
+        EXPECT_FALSE(Tolerances::agree(scale, infinity));
+        EXPECT_FALSE(Tolerances::agree(scale, std::nan("")));
+    }
+    EXPECT_TRUE(Tolerances::agree(0.0, -0.0));
+    EXPECT_FALSE(Tolerances::agree(infinity, infinity));
+}
+
 TEST(ToleranceTest, Noise)
 {
     EXPECT_EQ(defaults().noise(4.0), 4.0 * kEpsilon);

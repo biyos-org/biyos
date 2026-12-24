@@ -10,6 +10,7 @@
 #include "draws.hpp"
 #include "linalg/lu/lu.hpp"
 #include "refusal.hpp"
+#include "state.hpp"
 
 #include <gtest/gtest.h>
 
@@ -56,12 +57,14 @@ using biyos::test::random_vector;
 using biyos::test::refusal;
 using biyos::test::repaired;
 using biyos::test::residual_violations;
+using biyos::test::same;
 using biyos::test::Solved;
 using biyos::test::Term;
 using biyos::test::transposed_agreement_of;
 using biyos::test::transposed_violations;
 
 constexpr std::uint64_t kSeeds = 4;
+constexpr Real kStore = 1.0;
 constexpr std::uint64_t kShortSeed = 3;
 constexpr Index kShortSize = 60;
 constexpr Index kSizes[] = {1, 5, 20, 60};
@@ -139,7 +142,7 @@ void LuTest::expect_agreement(Lu &lu, const Basis &basis)
 
 void LuTest::expect_bounds(const Basis &basis, Real u)
 {
-    Lu lu(tolerances_);
+    Lu lu(tolerances_, kStore);
     const Deficiency &deficiency = factored(lu, basis, u);
     EXPECT_TRUE(deficiency.rejected.empty());
     EXPECT_TRUE(deficiency.unpivoted.empty());
@@ -378,30 +381,6 @@ Basis triangle()
     return basis_of(2, columns, sequence(2));
 }
 
-bool same(const std::vector<Real> &a, const std::vector<Real> &b)
-{
-    if (a.size() != b.size())
-    {
-        return false;
-    }
-    for (std::size_t k = 0; k < a.size(); ++k)
-    {
-        if (!identical(a[k], b[k]))
-        {
-            return false;
-        }
-    }
-    return true;
-}
-
-bool same(const Factors &a, const Factors &b)
-{
-    return a.rows == b.rows && a.positions == b.positions && same(a.pivots, b.pivots) &&
-           a.lower.starts == b.lower.starts && a.lower.indices == b.lower.indices &&
-           same(a.lower.values, b.lower.values) && a.upper.starts == b.upper.starts &&
-           a.upper.indices == b.upper.indices && same(a.upper.values, b.upper.values);
-}
-
 TEST_F(LuTest, Random)
 {
     for (std::uint64_t seed = 0; seed < kSeeds; ++seed)
@@ -439,7 +418,7 @@ TEST_F(LuTest, Grown)
 {
     Engine engine(kSeeds);
     const Basis basis = random_basis(engine, Draw{.size = kWide, .extras = kDense, .spread = 0});
-    Lu lu(tolerances_);
+    Lu lu(tolerances_, kStore);
     const Deficiency &deficiency = factored(lu, basis, kTypical);
     const Real start = static_cast<Real>(basis.columns.entries() + kWide);
     const Real enough = 2.0 * kWide * kWide + kWide;
@@ -456,7 +435,7 @@ TEST_F(LuTest, Capacity)
 {
     Engine engine(kSeeds);
     const Basis basis = random_basis(engine, Draw{.size = kWide, .extras = kDense, .spread = 0});
-    Lu lu(tolerances_);
+    Lu lu(tolerances_, kStore);
     factored(lu, basis, kTypical);
     factored(lu, basis, kTypical);
     EXPECT_EQ(lu.growths(), 0);
@@ -467,7 +446,7 @@ TEST_F(LuTest, OneShort)
     Engine engine(kShortSeed);
     const Basis basis =
         random_basis(engine, Draw{.size = kShortSize, .extras = kExtras, .spread = 0});
-    Lu lu(tolerances_);
+    Lu lu(tolerances_, kStore);
     const Deficiency &deficiency = factored(lu, basis, kTypical);
     EXPECT_GT(lu.growths(), 0);
     EXPECT_EQ(factor_violations(basis, lu.factors(), deficiency, small()), 0);
@@ -481,7 +460,7 @@ TEST_F(LuTest, Sized)
         Engine engine(seed);
         const Draw draw{.size = kWide, .extras = kSparse, .spread = 0};
         const Basis basis = random_basis(engine, draw);
-        Lu lu(tolerances_);
+        Lu lu(tolerances_, kStore);
         const Deficiency &deficiency = factored(lu, basis, kTypical);
         EXPECT_EQ(lu.growths(), 0);
         EXPECT_TRUE(deficiency.rejected.empty());
@@ -492,7 +471,7 @@ TEST_F(LuTest, Sized)
 TEST_F(LuTest, TinyRow)
 {
     const Basis basis = singleton_row(kTiny);
-    Lu lu(tolerances_);
+    Lu lu(tolerances_, kStore);
     const Deficiency &deficiency = factored(lu, basis, kHalf);
     ASSERT_TRUE(deficiency.rejected.empty());
     const Factors &factors = lu.factors();
@@ -515,7 +494,7 @@ TEST_F(LuTest, OverflowingRow)
     {
         SCOPED_TRACE("u " + std::to_string(u));
         const Basis basis = overflowing_row();
-        Lu lu(tolerances_);
+        Lu lu(tolerances_, kStore);
         const Deficiency &deficiency = factored(lu, basis, u);
         EXPECT_EQ(deficiency.rejected, std::vector<Index>{0});
         EXPECT_EQ(deficiency.unpivoted, std::vector<Index>{0});
@@ -534,7 +513,7 @@ TEST_F(LuTest, Deficient)
     {
         SCOPED_TRACE("u " + std::to_string(u));
         const Basis basis = deficient();
-        Lu lu(tolerances_);
+        Lu lu(tolerances_, kStore);
         const Deficiency &deficiency = factored(lu, basis, u);
         EXPECT_EQ(deficiency.rejected, (std::vector<Index>{0, 2, 4}));
         EXPECT_EQ(deficiency.unpivoted, (std::vector<Index>{0, 2, 7}));
@@ -548,7 +527,7 @@ TEST_F(LuTest, Deficient)
 TEST_F(LuTest, RejectedZero)
 {
     const Basis basis = deficient();
-    Lu lu(tolerances_);
+    Lu lu(tolerances_, kStore);
     const Deficiency &deficiency = factored(lu, basis, kTypical);
     std::vector<Real> x(9, 1.0);
     lu.solve(x);
@@ -567,7 +546,7 @@ TEST_F(LuTest, RejectedZero)
 TEST_F(LuTest, Slack)
 {
     const Basis basis = mixed({4, 2, 3});
-    Lu lu(tolerances_);
+    Lu lu(tolerances_, kStore);
     const Deficiency &deficiency = factored(lu, basis, kTypical);
     EXPECT_TRUE(deficiency.rejected.empty());
     const Factors &factors = lu.factors();
@@ -589,7 +568,7 @@ TEST_F(LuTest, Mixed)
 {
     const Basis basis = mixed({1, 2, 0});
     const Index width = basis.columns.width();
-    Lu lu(tolerances_);
+    Lu lu(tolerances_, kStore);
     const Deficiency &deficiency = factored(lu, basis, kTypical);
     EXPECT_TRUE(deficiency.rejected.empty());
     const Factors &factors = lu.factors();
@@ -611,7 +590,7 @@ TEST_F(LuTest, Mixed)
 TEST_F(LuTest, DuplicateLogical)
 {
     const Basis basis = mixed({3, 3, 1});
-    Lu lu(tolerances_);
+    Lu lu(tolerances_, kStore);
     const Deficiency &deficiency = factored(lu, basis, kTypical);
     EXPECT_EQ(deficiency.rejected, std::vector<Index>{1});
     EXPECT_EQ(deficiency.unpivoted.size(), 1U);
@@ -622,7 +601,7 @@ TEST_F(LuTest, DuplicateLogical)
 TEST_F(LuTest, AtFloor)
 {
     const Basis basis = at_floor(small());
-    Lu lu(tolerances_);
+    Lu lu(tolerances_, kStore);
     const Deficiency &deficiency = factored(lu, basis, kTypical);
     EXPECT_EQ(deficiency.rejected, std::vector<Index>{0});
     EXPECT_EQ(deficiency.unpivoted, std::vector<Index>{1});
@@ -632,7 +611,7 @@ TEST_F(LuTest, AtFloor)
 TEST_F(LuTest, Freed)
 {
     const Basis basis = freed(small());
-    Lu lu(tolerances_);
+    Lu lu(tolerances_, kStore);
     const Deficiency &deficiency = factored(lu, basis, kTypical);
     EXPECT_EQ(deficiency.rejected, std::vector<Index>{1});
     EXPECT_EQ(deficiency.unpivoted, std::vector<Index>{2});
@@ -644,7 +623,7 @@ TEST_F(LuTest, ZeroColumn)
     const std::vector<Column> columns{{Term{.row = 0, .value = 0.0}},
                                       {Term{.row = 1, .value = 1.0}}};
     const Basis basis = basis_of(2, columns, sequence(2));
-    Lu lu(tolerances_);
+    Lu lu(tolerances_, kStore);
     const Deficiency &deficiency = factored(lu, basis, kTypical);
     EXPECT_EQ(deficiency.rejected, std::vector<Index>{0});
     EXPECT_EQ(deficiency.unpivoted, std::vector<Index>{0});
@@ -654,7 +633,7 @@ TEST_F(LuTest, ZeroColumn)
 TEST_F(LuTest, Cancelled)
 {
     const Basis basis = cancelled(std::exp2(std::floor(std::log2(small()))));
-    Lu lu(tolerances_);
+    Lu lu(tolerances_, kStore);
     const Deficiency &deficiency = factored(lu, basis, kLoose);
     ASSERT_TRUE(deficiency.rejected.empty());
     EXPECT_EQ(lu.factors().rows, (std::vector<Index>{0, 2, 1}));
@@ -664,7 +643,7 @@ TEST_F(LuTest, Cancelled)
 
 TEST_F(LuTest, Order)
 {
-    Lu lu(tolerances_);
+    Lu lu(tolerances_, kStore);
     factored(lu, permuted(), kTypical);
     EXPECT_EQ(lu.factors().rows, (std::vector<Index>{0, 1, 2, 3, 4}));
     EXPECT_EQ(lu.factors().positions, (std::vector<Index>{1, 3, 4, 0, 2}));
@@ -675,7 +654,7 @@ TEST_F(LuTest, Order)
 
 TEST_F(LuTest, Requeued)
 {
-    Lu lu(tolerances_);
+    Lu lu(tolerances_, kStore);
     factored(lu, column_chain(), kTypical);
     EXPECT_EQ(lu.factors().rows, (std::vector<Index>{0, 2, 1}));
     EXPECT_EQ(lu.factors().positions, (std::vector<Index>{0, 1, 2}));
@@ -689,7 +668,7 @@ TEST_F(LuTest, Requeued)
 TEST_F(LuTest, Shrunk)
 {
     const Basis basis = shrunk();
-    Lu lu(tolerances_);
+    Lu lu(tolerances_, kStore);
     const Deficiency &deficiency = factored(lu, basis, kLoose);
     ASSERT_TRUE(deficiency.rejected.empty());
     EXPECT_EQ(lu.factors().rows[1], 1);
@@ -700,7 +679,7 @@ TEST_F(LuTest, Shrunk)
 TEST_F(LuTest, Floored)
 {
     const Basis basis = floored(small());
-    Lu lu(tolerances_);
+    Lu lu(tolerances_, kStore);
     const Deficiency &deficiency = factored(lu, basis, kTypical);
     ASSERT_TRUE(deficiency.rejected.empty());
     EXPECT_EQ(lu.factors().positions[1], 1);
@@ -711,7 +690,7 @@ TEST_F(LuTest, Floored)
 TEST_F(LuTest, Stale)
 {
     const Basis basis = stale();
-    Lu lu(tolerances_);
+    Lu lu(tolerances_, kStore);
     const Deficiency &deficiency = factored(lu, basis, kTypical);
     ASSERT_TRUE(deficiency.rejected.empty());
     EXPECT_EQ(lu.factors().positions[1], 1);
@@ -721,7 +700,7 @@ TEST_F(LuTest, Stale)
 TEST_F(LuTest, Tie)
 {
     const Basis basis = tied();
-    Lu lu(tolerances_);
+    Lu lu(tolerances_, kStore);
     const Deficiency &deficiency = factored(lu, basis, kLoose);
     EXPECT_EQ(lu.factors().rows.front(), 3);
     EXPECT_EQ(lu.factors().positions.front(), 5);
@@ -732,7 +711,7 @@ TEST_F(LuTest, Tie)
 TEST_F(LuTest, Scans)
 {
     const Basis basis = paired(kLong);
-    Lu lu(tolerances_);
+    Lu lu(tolerances_, kStore);
     const Deficiency &deficiency = factored(lu, basis, kTypical);
     const Offset scans = lu.scans();
     EXPECT_GT(scans, 0);
@@ -744,7 +723,7 @@ TEST_F(LuTest, Scans)
 
 TEST_F(LuTest, Rounding)
 {
-    Lu lu(tolerances_);
+    Lu lu(tolerances_, kStore);
     factored(lu, triangle(), kTypical);
     std::vector<Real> x{1.0, 1.0 + 2.0 * kUlp};
     lu.solve(x);
@@ -762,7 +741,7 @@ TEST_F(LuTest, Rounding)
 
 TEST_F(LuTest, Overflow)
 {
-    Lu lu(tolerances_);
+    Lu lu(tolerances_, kStore);
     factored(lu, triangle(), kTypical);
     const Real high = (std::numeric_limits<Real>::max)();
     std::vector<Real> x{kHuge, high};
@@ -774,7 +753,7 @@ TEST_F(LuTest, NoiseOption)
 {
     Env env;
     env.options().set_double(Option::FdNoise, kCoarse);
-    Lu lu(Tolerances(Lookup(env.options())));
+    Lu lu(Tolerances(Lookup(env.options())), kStore);
     factored(lu, triangle(), kTypical);
     std::vector<Real> x{1.0, 1.0 + kFine};
     lu.solve(x);
@@ -787,7 +766,7 @@ TEST_F(LuTest, NoiseOption)
 TEST_F(LuTest, Empty)
 {
     const Basis basis = basis_of(0, {}, {});
-    Lu lu(tolerances_);
+    Lu lu(tolerances_, kStore);
     const Deficiency &deficiency = factored(lu, basis, kTypical);
     EXPECT_TRUE(deficiency.rejected.empty());
     EXPECT_TRUE(deficiency.unpivoted.empty());
@@ -801,7 +780,7 @@ TEST_F(LuTest, Empty)
 TEST_F(LuTest, Overflowed)
 {
     const Basis basis = overflowed();
-    Lu lu(tolerances_);
+    Lu lu(tolerances_, kStore);
     const Deficiency &deficiency = factored(lu, basis, kHalf);
     EXPECT_EQ(deficiency.rejected, std::vector<Index>{1});
     EXPECT_EQ(deficiency.unpivoted, std::vector<Index>{2});
@@ -827,7 +806,7 @@ TEST_F(LuTest, Completed)
     for (std::size_t k = 0; k < bases.size(); ++k)
     {
         SCOPED_TRACE("basis " + std::to_string(k));
-        Lu lu(tolerances_);
+        Lu lu(tolerances_, kStore);
         const Deficiency pairs = factored(lu, bases[k], kHalf);
         EXPECT_EQ(lu.complete().rejected, pairs.rejected);
         EXPECT_TRUE(lu.complete().rejected.empty());
@@ -841,7 +820,7 @@ TEST_F(LuTest, Completed)
 
 TEST_F(LuTest, Unfactored)
 {
-    Lu lu(tolerances_);
+    Lu lu(tolerances_, kStore);
     std::vector<Real> x;
     refusal([&] { lu.solve(x); });
     refusal([&] { lu.solve_transposed(x); });
@@ -853,10 +832,10 @@ TEST_F(LuTest, Repeat)
 {
     Engine engine(1);
     const Basis basis = random_basis(engine, Draw{.size = 60, .extras = kExtras, .spread = 0});
-    Lu reused(tolerances_);
+    Lu reused(tolerances_, kStore);
     factored(reused, deficient(), kTypical);
     factored(reused, basis, kTypical);
-    Lu fresh(tolerances_);
+    Lu fresh(tolerances_, kStore);
     factored(fresh, basis, kTypical);
     EXPECT_TRUE(same(reused.factors(), fresh.factors()));
     std::vector<Real> x = random_vector(engine, 60);
@@ -869,7 +848,7 @@ TEST_F(LuTest, Repeat)
 TEST_F(LuTest, Refused)
 {
     const Basis basis = deficient();
-    Lu lu(tolerances_);
+    Lu lu(tolerances_, kStore);
     const Real nan = std::numeric_limits<Real>::quiet_NaN();
     for (const Real u : {0.0, -1.0, 1.5, nan})
     {
@@ -890,7 +869,7 @@ TEST_F(LuTest, RefusedValues)
 {
     Basis infinite = mixed({0, 1, 3});
     infinite.values[1] = std::numeric_limits<Real>::infinity();
-    Lu lu(tolerances_);
+    Lu lu(tolerances_, kStore);
     refusal([&] { factored(lu, infinite, kTypical); });
     const std::vector<Column> twice{{Term{.row = 0, .value = 1.0}, Term{.row = 0, .value = 2.0}}};
     const Basis repeated = basis_of(1, twice, {0});
@@ -906,7 +885,7 @@ TEST_F(LuTest, RefusedValues)
 
 TEST_F(LuTest, Timed)
 {
-    Lu lu(tolerances_);
+    Lu lu(tolerances_, kStore);
     factored(lu, deficient(), kTypical);
     factored(lu, deficient(), kTypical);
     EXPECT_EQ(timed("lu"), 2);
