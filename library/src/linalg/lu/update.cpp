@@ -20,6 +20,12 @@ namespace
 
 constexpr Real kLargestStore = static_cast<Real>((std::numeric_limits<Index>::max)());
 
+struct Fill
+{
+    Offset entries = 0;
+    bool finite = true;
+};
+
 void check_rows(std::span<const Index> rows, Index size, Spare &spare)
 {
     ++spare.stamp;
@@ -82,14 +88,15 @@ Real reduced_diagonal(std::span<const Real> spike, Index step, const Spare &spar
     return diagonal;
 }
 
-Offset spike_entries(std::span<const Real> spike, Index step) noexcept
+Fill fill_of(std::span<const Real> spike, Index step) noexcept
 {
-    Offset entries = 0;
+    Fill fill;
     for (std::size_t k = 0; k < spike.size(); ++k)
     {
-        entries += to_index(k) != step && !is_zero(spike[k]) ? 1 : 0;
+        fill.entries += to_index(k) != step && !is_zero(spike[k]) ? 1 : 0;
+        fill.finite = fill.finite && std::isfinite(spike[k]);
     }
-    return entries;
+    return fill;
 }
 
 void insert_spike(Updates &updates, Index step, Index position, std::span<const Real> spike)
@@ -167,9 +174,11 @@ Candidate candidate_of(Product product, Scratch &scratch, Spare &spare, const Ch
     const Index step = product.upper.steps[to_size(change.position)];
     eliminate_row(product, step, scratch, spare);
     const Offset multipliers = to_offset(spare.steps.size());
+    const Fill fill = fill_of(scratch.values, step);
     return Candidate{.step = step,
                      .diagonal = reduced_diagonal(scratch.values, step, spare),
-                     .entries = 1 + multipliers + spike_entries(scratch.values, step)};
+                     .entries = 1 + multipliers + fill.entries,
+                     .finite = fill.finite};
 }
 
 Update judge(const Tolerances &tolerances,
@@ -180,7 +189,8 @@ Update judge(const Tolerances &tolerances,
     const Real small = tolerances.threshold<Option::PivotThresholdSmall>();
     const Real floor = Tolerances::pivot_floor(small, infinity_norm(change.column.values));
     const Real pivot = candidate.diagonal / updates.upper.diagonal[to_size(candidate.step)];
-    if (!(std::abs(candidate.diagonal) > floor) || !Tolerances::agree(pivot, change.pivot))
+    const bool pivotal = std::abs(candidate.diagonal) > floor;
+    if (!candidate.finite || !pivotal || !Tolerances::agree(pivot, change.pivot))
     {
         return Update::Unstable;
     }

@@ -61,6 +61,7 @@ struct Candidate
     Index step;
     Real diagonal;
     Offset entries;
+    bool finite;
 };
 
 Offset store_of(const Factors &factors, Real store);

@@ -584,6 +584,50 @@ TEST_F(LuUpdateTest, NearSingular)
     expect_solves(lu, basis);
 }
 
+TEST_F(LuUpdateTest, Overflowed)
+{
+    const std::vector<Column> columns{
+        {Term{.row = 0, .value = 1.0}, Term{.row = 1, .value = -1.0}},
+        {Term{.row = 0, .value = 1.0}, Term{.row = 1, .value = 1.0}},
+        {Term{.row = 2, .value = 1.0}},
+    };
+    const Basis basis = basis_of(3, columns, {0, 1, 2});
+    Lu lu(tolerances_, kStore);
+    factored(lu, basis);
+    const Snapshot before = snapshot_of(lu);
+    const Entering a{.rows = {0, 1, 2}, .values = {1e308, -1e308, 1e308}};
+    EXPECT_EQ(lu.replace(2, a.column(), 1e308), Update::Unstable);
+    expect_unchanged(lu, before);
+    expect_solves(lu, basis);
+}
+
+TEST_F(LuUpdateTest, Nonfinite)
+{
+    const std::vector<Column> columns{
+        {Term{.row = 0, .value = 1.0}},
+        {Term{.row = 0, .value = 2.0}, Term{.row = 1, .value = 1.0}},
+        {Term{.row = 0, .value = -2.0}, Term{.row = 2, .value = 1.0}},
+        {Term{.row = 3, .value = 1.0}},
+    };
+    const Basis basis = basis_of(4, columns, {0, 1, 2, 3});
+    Lu lu(tolerances_, kStore);
+    factored(lu, basis);
+    const Entering unit{.rows = {0}, .values = {1.0}};
+    ASSERT_EQ(lu.replace(0, unit.column(), 1.0), Update::Done);
+    const Snapshot before = snapshot_of(lu);
+    const std::vector<Entering> lost{
+        Entering{.rows = {1, 3}, .values = {1e308, 1e300}},
+        Entering{.rows = {1, 2, 3}, .values = {1e308, 1e308, 1e300}},
+    };
+    for (const Entering &a : lost)
+    {
+        EXPECT_EQ(lu.replace(3, a.column(), 1e300), Update::Unstable);
+        expect_unchanged(lu, before);
+    }
+    const Entering finite{.rows = {1, 3}, .values = {8e307, 1e300}};
+    EXPECT_EQ(lu.replace(3, finite.column(), 1e300), Update::Done);
+}
+
 TEST_F(LuUpdateTest, Disagreeing)
 {
     Engine engine(8);
