@@ -64,6 +64,7 @@ set(scratch ${CMAKE_CURRENT_BINARY_DIR}/scratch)
 file(MAKE_DIRECTORY ${scratch})
 set(tiny ${CMAKE_CURRENT_BINARY_DIR}/tiny.mps)
 set(spaced ${CMAKE_CURRENT_BINARY_DIR}/spaced.mps)
+set(knapsack ${CMAKE_CURRENT_BINARY_DIR}/knapsack.mps)
 file(WRITE ${tiny} [=[
 NAME TINY
 ROWS
@@ -84,6 +85,25 @@ ROWS
  N  COST
 COLUMNS
     Y" \2     COST                 1
+ENDATA
+]=])
+file(WRITE ${knapsack} [=[
+NAME KNAPSACK
+ROWS
+ N COST
+ L ROOM
+COLUMNS
+ X COST -8 ROOM 5
+ Y COST -11 ROOM 7
+ Z COST -6 ROOM 4
+ W COST -4 ROOM 3
+RHS
+ RHS ROOM 14
+BOUNDS
+ BV BND X
+ BV BND Y
+ BV BND Z
+ BV BND W
 ENDATA
 ]=])
 
@@ -115,6 +135,8 @@ $]=])
 biyos_add_tool_test(solve.solved solve --scratch ${scratch} ${tiny} --optimum 0)
 biyos_add_tool_test(solve.mismatch solve --scratch ${scratch} ${tiny} --optimum 1)
 biyos_add_tool_test(solve.missing solve --scratch ${scratch} ${CMAKE_CURRENT_BINARY_DIR}/missing.mps)
+biyos_add_tool_test(solve.tree solve --scratch ${scratch} ${knapsack} --optimum -21.001)
+biyos_add_tool_test(solve.wrong solve --scratch ${scratch} ${knapsack} --optimum -21.01)
 set_tests_properties(solve.solved PROPERTIES
     PASS_REGULAR_EXPRESSION [=[
 {"outcome": "optimal", "times": {"read": [^}]*, "solve": [^}]*}, "figures": {"claim": "global", "objective": [^,]*, "feasibility": [^,]*, "stationarity": [^,]*, "complementarity": [^,]*, .*"iterations": [0-9]+, "distance": [^}]*}, "detail": ""}
@@ -122,6 +144,14 @@ $]=])
 set_tests_properties(solve.mismatch PROPERTIES
     PASS_REGULAR_EXPRESSION [=[
 {"outcome": "mismatch", .*"distance": 0\.9[0-9]*}, "detail": "objective [^"]* against optimum 1"}
+$]=])
+set_tests_properties(solve.tree PROPERTIES
+    PASS_REGULAR_EXPRESSION [=[
+{"outcome": "optimal", .*"claim": "global", "objective": -2[01]\.?[0-9]*, .*"nodes": [0-9]+, "bound": -21\.?[0-9]*, "distance": [^}]*}, "detail": ""}
+$]=])
+set_tests_properties(solve.wrong PROPERTIES
+    PASS_REGULAR_EXPRESSION [=[
+{"outcome": "mismatch", .*"bound": -21\.?[0-9]*, "distance": 0\.0[0-9]*}, "detail": "objective [^"]* against optimum -21\.01[^"]*"}
 $]=])
 set_tests_properties(solve.missing PROPERTIES
     PASS_REGULAR_EXPRESSION [=[
