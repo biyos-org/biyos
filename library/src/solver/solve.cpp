@@ -184,7 +184,7 @@ Result continuous(const Root &root, const Method &method, const Deadline &deadli
             ipm::solve(form, lifted.start, registry, lookup, preset, deadline, timing, &referee);
     }
     Point point = referee.recover(outcome->iterate);
-    certify(outcome->report, point, root.model, problem, lookup, timing);
+    certify(outcome->report, point, root.model, problem, problem.variable_bounds(), lookup, timing);
     const Report verified = referee.verify(point);
     const Real objective = problem.sense() * referee.settle(point, verified);
     nlp::cut(point, lifted.prefix);

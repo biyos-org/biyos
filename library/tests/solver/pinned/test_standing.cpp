@@ -37,7 +37,8 @@ Standing standing_at(const Model &model)
     Evaluation evaluation(model, env.stream(), env.pool());
     const Problem problem = adapted(model, evaluation, lookup);
     TimingTree tree;
-    return standing_of(problem, model, Tolerances(lookup), Timing{env.stream(), tree});
+    const Timing timing{env.stream(), tree};
+    return standing_of(problem, problem.variable_bounds(), model, Tolerances(lookup), timing);
 }
 
 TEST(StandingTest, Sides)

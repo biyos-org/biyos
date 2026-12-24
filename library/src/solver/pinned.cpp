@@ -106,12 +106,13 @@ bool single(const ipm::Bounds &box) noexcept
 }
 
 Standing standing_of(const nlp::Problem &problem,
+                     const ipm::Bounds &box,
                      const Model &model,
                      const Tolerances &tolerances,
                      Timing timing)
 {
     const Timer timer(timing.stream, timing.tree, kSolver, "standing");
-    const std::vector<Interval> point = point_of(problem.variable_bounds());
+    const std::vector<Interval> point = point_of(box);
     const std::vector<Interval> nodes = nodes_at(point, model.graph(), tolerances);
     const std::span<const Index> rows = problem.functions().rows;
     const ipm::Bounds sides = problem.row_bounds();

@@ -28,6 +28,7 @@ struct Standing
 
 bool single(const ipm::Bounds &box) noexcept;
 Standing standing_of(const nlp::Problem &problem,
+                     const ipm::Bounds &box,
                      const Model &model,
                      const Tolerances &tolerances,
                      Timing timing);
