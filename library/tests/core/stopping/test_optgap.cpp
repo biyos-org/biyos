@@ -116,6 +116,8 @@ TEST_F(OptimalityGapTest, Unfound)
 
 TEST_F(OptimalityGapTest, Closes)
 {
+    options_.set_double(Option::TreeGapAbs, kInfinity);
+    EXPECT_FALSE(gap().closes(kInfinity, 9.5));
     options_.set_double(Option::TreeGapAbs, 0.5);
     options_.set_double(Option::TreeGapRel, 0.0);
     EXPECT_TRUE(gap().closes(10.0, 9.5));
