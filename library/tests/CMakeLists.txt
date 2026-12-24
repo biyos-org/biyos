@@ -404,6 +404,8 @@ biyos_add_test(test_solver
     solver/mpcc/test_lift.cpp
     solver/mpcc/test_measure.cpp
     solver/mpcc/test_solve.cpp
+    solver/pinned/test_ending.cpp
+    solver/pinned/test_standing.cpp
     solver/test_audit.cpp
     solver/test_lagrangian.cpp
     solver/test_point.cpp
@@ -417,7 +419,8 @@ biyos_add_test(test_solver
     solver/utils/bound.cpp
     solver/utils/derivatives.cpp
     solver/utils/equilibrium.cpp
-    solver/utils/models.cpp)
+    solver/utils/models.cpp
+    solver/utils/pinned.cpp)
 target_include_directories(test_solver PRIVATE linalg/utils model/utils presolve/utils solver/utils utils)
 target_link_libraries(test_solver PRIVATE biyos_internal)
 

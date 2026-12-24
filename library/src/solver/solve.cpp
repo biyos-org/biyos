@@ -196,9 +196,10 @@ Result solve(Session &session, std::span<const Real> start)
                          lookup,
                          policies,
                          timing);
-    const ipm::Outcome outcome =
+    ipm::Outcome outcome =
         ipm::solve(form, lifted.start, env.registry(), lookup, preset, deadline, timing, &referee);
     Point point = referee.recover(outcome.iterate);
+    certify(outcome.report, point, session.model(), problem, lookup, timing);
     const Report verified = referee.verify(point);
     const Real objective = problem.sense() * referee.settle(point, verified);
     nlp::cut(point, lifted.prefix);

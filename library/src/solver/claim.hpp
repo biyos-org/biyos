@@ -21,6 +21,12 @@ struct Solved
     Real objective;
 };
 
+void certify(stopping::Report &report,
+             Point &point,
+             const Model &model,
+             nlp::Problem &problem,
+             const Lookup &lookup,
+             Timing timing);
 Real claim(stopping::Report &report,
            const Solved &solved,
            const Registry &registry,
