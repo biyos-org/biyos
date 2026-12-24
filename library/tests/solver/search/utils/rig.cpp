@@ -15,6 +15,7 @@
 #include "solver/nlp/bound.hpp"
 #include "solver/nlp/problem.hpp"
 #include "solver/result.hpp"
+#include "solver/root.hpp"
 #include "solver/search/node.hpp"
 #include "solver/solve.hpp"
 #include "tree/domain.hpp"
@@ -60,7 +61,7 @@ presolve::Reduction reduced(const Model &model, presolve::Engine &engine, Timing
 
 NodeSolve solver_of(Rig &rig)
 {
-    const solver::search::Root root{
+    const solver::Root root{
         .model = rig.model,
         .problem = rig.problem,
         .postsolve = {.presolved = rig.presolved, .reduction = rig.reduction, .engine = rig.engine},

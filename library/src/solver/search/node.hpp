@@ -12,12 +12,10 @@
 #include "model/model.hpp"
 #include "relax/convexity.hpp"
 #include "solver/method.hpp"
-#include "solver/mpcc/lift.hpp"
-#include "solver/mpcc/measure.hpp"
 #include "solver/nlp/bound.hpp"
-#include "solver/nlp/problem.hpp"
 #include "solver/nlp/referee.hpp"
 #include "solver/result.hpp"
+#include "solver/root.hpp"
 #include "solver/search/boxed.hpp"
 #include "tree/domain.hpp"
 #include "tree/search.hpp"
@@ -28,15 +26,6 @@
 
 namespace biyos::solver::search
 {
-
-struct Root
-{
-    const Model &model;
-    nlp::Problem &problem;
-    nlp::Postsolve postsolve;
-    const mpcc::Measure &measure;
-    const mpcc::Lift &lifted;
-};
 
 struct Proofs
 {

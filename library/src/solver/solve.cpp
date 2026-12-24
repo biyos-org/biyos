@@ -34,7 +34,7 @@
 #include "solver/nlp/refuse.hpp"
 #include "solver/nlp/verify.hpp"
 #include "solver/result.hpp"
-#include "solver/search/node.hpp"
+#include "solver/root.hpp"
 
 #include <memory>
 #include <optional>
@@ -48,7 +48,6 @@ namespace biyos::solver
 namespace
 {
 
-using search::Root;
 using stopping::check_of;
 using stopping::Report;
 using stopping::Verdict;
