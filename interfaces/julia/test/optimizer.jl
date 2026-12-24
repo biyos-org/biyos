@@ -43,12 +43,14 @@ end
     infeasible = LibBiyos.BIYOS_TRM_INFEAS
     unproved = LibBiyos.BIYOS_CLM_LOCAL
     proved = LibBiyos.BIYOS_CLM_GLOBAL
+    unclaimed = LibBiyos.BIYOS_CLM_NONE
     @test Biyos.termination_of(solved, unproved) == MOI.LOCALLY_SOLVED
     @test Biyos.termination_of(solved, proved) == MOI.OPTIMAL
     @test Biyos.termination_of(infeasible, proved) == MOI.INFEASIBLE
+    @test Biyos.termination_of(infeasible, unproved) == MOI.LOCALLY_INFEASIBLE
+    @test Biyos.termination_of(infeasible, unclaimed) == MOI.LOCALLY_INFEASIBLE
     limit = LibBiyos.BIYOS_TRM_ITERLIM
-    @test Biyos.termination_of(limit, LibBiyos.BIYOS_CLM_NONE) ==
-          MOI.ITERATION_LIMIT
+    @test Biyos.termination_of(limit, unclaimed) == MOI.ITERATION_LIMIT
 end
 
 @testset "claim" begin
