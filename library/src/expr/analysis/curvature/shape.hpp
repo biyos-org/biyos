@@ -40,6 +40,16 @@ struct Profile
     Argument argument;
 };
 
+struct Arc
+{
+    Interval inner;
+    Interval outer;
+    Curvature curvature;
+    Monotonicity monotonicity;
+    bool open_lower = false;
+    bool open_upper = false;
+};
+
 using Arcs = std::ranges::iota_view<std::int64_t, std::int64_t>;
 
 struct Operands

@@ -121,6 +121,7 @@ biyos_add_test(test_expr
     expr/analysis/curvature/test_angle.cpp
     expr/analysis/curvature/test_bends.cpp
     expr/analysis/curvature/test_curvature.cpp
+    expr/analysis/curvature/test_outline.cpp
     expr/analysis/curvature/test_segments.cpp
     expr/analysis/curvature/test_waves.cpp
     expr/analysis/intervals/test_atan2.cpp

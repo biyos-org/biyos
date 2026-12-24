@@ -23,6 +23,9 @@ constexpr Real kFar = 0x1p52;
 static_assert(std::numeric_limits<Real>::digits == 53);
 constexpr std::size_t kWidest = 2;
 constexpr std::int64_t kTurn = 4;
+constexpr Interval kQuarter{kHalfPiDown, kHalfPiUp};
+constexpr Interval kHalfTurn{2.0 * kHalfPiDown, 2.0 * kHalfPiUp};
+constexpr Interval kFullTurn{4.0 * kHalfPiDown, 4.0 * kHalfPiUp};
 
 Real upper_factor(Real quarter) noexcept
 {
@@ -89,6 +92,7 @@ const Wave kSine{
             Monotonicity::Nonincreasing,
             Monotonicity::Nondecreasing,
         },
+    .period = kFullTurn,
     .poles = false,
 };
 
@@ -101,6 +105,7 @@ const Wave kCosine{
             Monotonicity::Nondecreasing,
             Monotonicity::Nondecreasing,
         },
+    .period = kFullTurn,
     .poles = false,
 };
 
@@ -113,6 +118,7 @@ const Wave kTangent{
             Monotonicity::Nondecreasing,
             Monotonicity::Nondecreasing,
         },
+    .period = kHalfTurn,
     .poles = true,
 };
 
@@ -125,6 +131,22 @@ Arcs quarters_over(Interval box) noexcept
         return {};
     }
     return Arcs(*first, (std::max)(*last, *first + 1));
+}
+
+Arc arc_at(const Wave &shape, std::int64_t quarter) noexcept
+{
+    const Real start = static_cast<Real>(quarter);
+    const Interval first = Interval::point(start) * kQuarter;
+    const Interval last = Interval::point(start + 1.0) * kQuarter;
+    const bool pole = is_pole(quarter);
+    return {
+        .inner = {first.upper(), last.lower()},
+        .outer = {first.lower(), last.upper()},
+        .curvature = shape.curvatures[phase(quarter)],
+        .monotonicity = shape.monotonicities[phase(quarter)],
+        .open_lower = shape.poles && pole,
+        .open_upper = shape.poles && !pole,
+    };
 }
 
 Profile wave(const Wave &shape, Interval child) noexcept

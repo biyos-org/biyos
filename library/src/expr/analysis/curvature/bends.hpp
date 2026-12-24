@@ -4,6 +4,8 @@
 #include "expr/analysis/curvature/shape.hpp"
 #include "expr/analysis/intervals/interval.hpp"
 
+#include <cstdint>
+
 namespace biyos
 {
 
@@ -67,6 +69,7 @@ extern const Bend kEntropy;
 extern const Bend kErf;
 
 Arcs arcs_over(const Bend &shape, Interval box) noexcept;
+Arc arc_at(const Bend &shape, std::int64_t position) noexcept;
 Profile bend(const Bend &shape, Interval child) noexcept;
 
 }

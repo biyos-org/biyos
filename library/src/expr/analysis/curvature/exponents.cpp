@@ -108,6 +108,8 @@ const Bend &whole_power(Real exponent) noexcept
     return is_even(exponent) ? kEvenReciprocal : kOddReciprocal;
 }
 
+}
+
 const Bend &power_shape(Real exponent) noexcept
 {
     if (is_zero(exponent))
@@ -132,8 +134,6 @@ const Bend &sign_shape(Real exponent) noexcept
         return kCubic;
     }
     return exponent < 1.0 ? kOddRoot : kLinear;
-}
-
 }
 
 Profile power_bend(Interval base, Real exponent) noexcept

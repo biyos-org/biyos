@@ -5,6 +5,7 @@
 #include "expr/analysis/curvature/shape.hpp"
 #include "expr/analysis/intervals/interval.hpp"
 
+#include <cstdint>
 #include <limits>
 
 namespace biyos
@@ -27,13 +28,14 @@ bool excludes(const Bend &shape, Real value) noexcept
     return lower || upper || pole;
 }
 
+template <typename T> T side(const Split<T> &sides, std::int64_t position) noexcept
+{
+    return position > 0 ? sides.above : sides.below;
+}
+
 template <typename T> T side(const Split<T> &sides, const Arcs &arcs) noexcept
 {
-    if (arcs.size() > 1)
-    {
-        return sides.across;
-    }
-    return arcs.front() > 0 ? sides.above : sides.below;
+    return arcs.size() > 1 ? sides.across : side(sides, arcs.front());
 }
 
 }
@@ -160,6 +162,34 @@ Arcs arcs_over(const Bend &shape, Interval box) noexcept
         return Arcs(0, 1);
     }
     return Arcs(inside.lower() >= shape.at.upper() ? 1 : 0, 2);
+}
+
+Arc arc_at(const Bend &shape, std::int64_t position) noexcept
+{
+    const Domain &domain = shape.domain;
+    Arc arc{
+        .inner = domain.closure,
+        .outer = domain.closure,
+        .curvature = side(shape.curvature, position),
+        .monotonicity = side(shape.monotonicity, position),
+        .open_lower = domain.open_lower,
+        .open_upper = domain.open_upper,
+    };
+    if (shape.at.is_empty())
+    {
+        return arc;
+    }
+    if (position > 0)
+    {
+        arc.inner = {shape.at.upper(), domain.closure.upper()};
+        arc.outer = {shape.at.lower(), domain.closure.upper()};
+        arc.open_lower = shape.pole;
+        return arc;
+    }
+    arc.inner = {domain.closure.lower(), shape.at.lower()};
+    arc.outer = {domain.closure.lower(), shape.at.upper()};
+    arc.open_upper = shape.pole;
+    return arc;
 }
 
 Profile bend(const Bend &shape, Interval child) noexcept
