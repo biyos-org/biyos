@@ -348,7 +348,7 @@ jobs:
         working-directory: docs/theme/brand
         run: |
           sha256sum --check --strict SUMS
-          diff <(cut -c 67- SUMS | sort) <(find . -type f ! -name SUMS -printf '%P\n' | sort)
+          diff <(cut -c 67- SUMS | sort) <(find . ! -type d ! -path ./SUMS -printf '%P\n' | sort)
       - uses: ./.github/actions/lapack
       - uses: actions/setup-python@v7
         with:
