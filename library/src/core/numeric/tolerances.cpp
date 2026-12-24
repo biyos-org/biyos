@@ -38,6 +38,11 @@ bool close(Real a, Real b, Real absolute, Real relative)
     return std::abs(a - b) <= absolute || std::abs(a / scale - b / scale) <= relative;
 }
 
+Real below(Real value) noexcept
+{
+    return std::nextafter(value, -kInfinity);
+}
+
 Real above(Real value) noexcept
 {
     return std::nextafter(value, kInfinity);
@@ -52,6 +57,17 @@ Real highest(Real upper, Band band) noexcept
     const Real scale = Tolerances::scale_of(upper);
     const Real scaled = upper / scale + above(band.relative);
     return (std::max)(upper + above(band.absolute), scale * above(scaled));
+}
+
+Real safe_edge(Real upper, Band band) noexcept
+{
+    if (!bounded(upper))
+    {
+        return upper;
+    }
+    const Real scaled = below(band.relative * Tolerances::scale_of(upper));
+    const Real reach = (std::max)(band.absolute, scaled);
+    return (std::max)(upper, below(upper + reach));
 }
 
 std::array<Real, kThresholds.size()> thresholds_of(const Lookup &lookup)
@@ -157,6 +173,12 @@ Tolerances::Range Tolerances::accepted(Real lower, Real upper, Band own) const n
 {
     const Band band = feasibility(own);
     return {.lower = -highest(-lower, band), .upper = highest(upper, band)};
+}
+
+Tolerances::Range Tolerances::assured(Real lower, Real upper, Band own) const noexcept
+{
+    const Band band = feasibility(own);
+    return {.lower = -safe_edge(-lower, band), .upper = safe_edge(upper, band)};
 }
 
 Real Tolerances::weight(Real bound, Band own) const noexcept

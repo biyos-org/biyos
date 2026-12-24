@@ -6,6 +6,7 @@
 #include "core/options/lookup.hpp"
 #include "core/options/options.hpp"
 #include "core/options/settings.hpp"
+#include "exact.hpp"
 #include "tolerances.hpp"
 
 #include <gtest/gtest.h>
@@ -34,6 +35,8 @@ using biyos::Real;
 using biyos::Settings;
 using biyos::Tolerances;
 using biyos::test::compare_tolerances;
+using biyos::test::exact_sign;
+using biyos::test::Term;
 using biyos::test::tolerances_of;
 
 constexpr Real kInfinity = std::numeric_limits<Real>::infinity();
@@ -43,6 +46,7 @@ constexpr Real kEpsilon = std::numeric_limits<Real>::epsilon();
 constexpr Real kTiniest = std::numeric_limits<Real>::denorm_min();
 constexpr Real kSlack = 5.0;
 constexpr int kExponents = 1000;
+constexpr int kModest = 300;
 constexpr int kDraws = 2000;
 constexpr std::uint64_t kSeed = 20261223;
 
@@ -65,16 +69,27 @@ Tolerances uniform(Real value)
     return Tolerances(Lookup(options));
 }
 
-Real drawn_bound(std::mt19937_64 &random)
+Real drawn(std::mt19937_64 &random, int least, int most)
 {
-    std::uniform_int_distribution<int> exponent(-kExponents, kExponents);
+    std::uniform_int_distribution<int> exponent(least, most);
     std::uniform_real_distribution<Real> fraction(-1.0, 1.0);
     return std::ldexp(fraction(random), exponent(random));
+}
+
+Real drawn_bound(std::mt19937_64 &random)
+{
+    return drawn(random, -kExponents, kExponents);
 }
 
 Band drawn_band(std::mt19937_64 &random)
 {
     return {.absolute = std::abs(drawn_bound(random)), .relative = std::abs(drawn_bound(random))};
+}
+
+Band modest_band(std::mt19937_64 &random)
+{
+    return {.absolute = std::abs(drawn(random, -kModest, 0)),
+            .relative = std::abs(drawn(random, -kModest, 0))};
 }
 
 bool reaches(const Tolerances &tolerances, Real side, Real x, Real bound, Band own)
@@ -97,6 +112,27 @@ Real last_accepted(const Tolerances &tolerances, Real side, Real bound, Band own
         (reaches(tolerances, side, middle, bound, own) ? inside : outside) = middle;
     }
     return inside;
+}
+
+bool exceeds(Real x, Real bound, Band own)
+{
+    const Real scale = Tolerances::scale_of(bound);
+    const std::array absolute{Term{x, 1.0}, Term{bound, -1.0}, Term{own.absolute, -1.0}};
+    const std::array relative{Term{x, 1.0}, Term{bound, -1.0}, Term{own.relative, -scale}};
+    return exact_sign(absolute) > 0 && exact_sign(relative) > 0;
+}
+
+void expect_sides(const Tolerances &tolerances, Real bound, Band own)
+{
+    SCOPED_TRACE(bound);
+    const Tolerances::Range assured = tolerances.assured(-bound, bound, own);
+    const Tolerances::Range accepted = tolerances.accepted(-bound, bound, own);
+    const Real reach = Tolerances::scale_of(bound) + tolerances.allowance(bound, own);
+    EXPECT_EQ(assured.lower, -assured.upper);
+    EXPECT_GE(assured.upper, bound);
+    EXPECT_FALSE(exceeds(assured.upper, bound, own));
+    EXPECT_TRUE(exceeds(std::nextafter(accepted.upper, kInfinity), bound, own));
+    EXPECT_LE(accepted.upper - assured.upper, kSlack * kEpsilon * reach);
 }
 
 void expect_edges(const Tolerances &tolerances, Real bound, Band own)
@@ -431,6 +467,44 @@ TEST(ToleranceTest, AcceptedInfinity)
     }
     EXPECT_EQ(tolerances.accepted(-kLargest, kLargest, Band{}).lower, -kInfinity);
     EXPECT_EQ(tolerances.accepted(-kLargest, kLargest, Band{}).upper, kInfinity);
+}
+
+TEST(ToleranceTest, Assured)
+{
+    const Tolerances tolerances = defaults();
+    std::mt19937_64 random(kSeed);
+    std::vector<Real> bounds{0.0, 1e-6, -1e-6, 1.0, -1.0, std::nextafter(1.0, 2.0), 2.99999997};
+    for (int draw = 0; draw < kDraws; ++draw)
+    {
+        bounds.push_back(drawn(random, -kModest, kModest));
+        bounds.push_back(drawn(random, 0, 4));
+    }
+    for (const Real bound : bounds)
+    {
+        const Real size = std::abs(bound);
+        for (const Band own : {modest_band(random),
+                               Band{size, 0.0},
+                               Band{0.0, 0.0},
+                               Band{0.0, 1e-8},
+                               Band{1e-6, 0.0}})
+        {
+            expect_sides(tolerances, bound, own);
+        }
+    }
+}
+
+TEST(ToleranceTest, AssuredInfinity)
+{
+    const Tolerances tolerances = defaults();
+    const Tolerances::Range free = tolerances.assured(-kInfinity, kInfinity, Band{});
+    EXPECT_EQ(free.lower, -kInfinity);
+    EXPECT_EQ(free.upper, kInfinity);
+    const Tolerances::Range empty = tolerances.assured(kInfinity, -kInfinity, Band{});
+    EXPECT_EQ(empty.lower, kInfinity);
+    EXPECT_EQ(empty.upper, -kInfinity);
+    const Tolerances::Range largest = tolerances.assured(-kLargest, kLargest, Band{});
+    EXPECT_EQ(largest.lower, -kLargest);
+    EXPECT_EQ(largest.upper, kLargest);
 }
 
 TEST(ToleranceTest, BarrierFloor)
