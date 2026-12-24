@@ -464,6 +464,7 @@ biyos_add_test(test_relax
     relax/envelopes/test_product.cpp
     relax/envelopes/test_square.cpp
     relax/extended/test_columns.cpp
+    relax/extended/test_scope.cpp
     relax/test_convexity.cpp
     relax/test_prover.cpp
     relax/test_quadratic.cpp
