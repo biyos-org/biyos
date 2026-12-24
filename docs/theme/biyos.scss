@@ -11,9 +11,9 @@ $callout-color-caution: $text-muted;
   --edge: #{mix($text, $surface, 24%)};
 }
 
-@import "parts/names";
-@import "parts/callouts";
-@import "parts/figures";
-@import "parts/bibliography";
-@import "parts/form";
-@import "parts/reference";
+@import "book/names";
+@import "book/callouts";
+@import "book/figures";
+@import "book/bibliography";
+@import "book/form";
+@import "book/reference";
