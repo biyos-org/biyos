@@ -26,6 +26,7 @@ namespace
 constexpr std::string_view kAlone = " cannot be met";
 constexpr std::string_view kBoth = " cannot both be met";
 constexpr std::string_view kWithout = " after presolve, so the solve runs without presolve";
+constexpr std::string_view kInfeasible = ", so the model is infeasible";
 
 struct Count
 {
@@ -165,10 +166,10 @@ void add_records(Event &event, const Conflict &conflict)
     }
 }
 
-void describe(Event &event, const Model &model, const Conflict &conflict)
+void describe(Event &event, const Model &model, const Conflict &conflict, std::string_view outcome)
 {
     event.module = kModule.text();
-    event.text = claim_of(model, conflict) + std::string(kWithout);
+    event.text = claim_of(model, conflict) + std::string(outcome);
     add_records(event, conflict);
 }
 
@@ -186,8 +187,14 @@ void summarize(Stream stream, std::span<const Tally> tallies) noexcept
 
 void warn(Stream stream, const Model &model, const Conflict &conflict) noexcept
 {
-    const auto fill = [&](Event &event) { describe(event, model, conflict); };
+    const auto fill = [&](Event &event) { describe(event, model, conflict, kWithout); };
     stream.emit(EventKind::Message, EventLevel::Warning, fill);
+}
+
+void inform(Stream stream, const Model &model, const Conflict &conflict) noexcept
+{
+    const auto fill = [&](Event &event) { describe(event, model, conflict, kInfeasible); };
+    stream.emit(EventKind::Message, EventLevel::Info, fill);
 }
 
 }
