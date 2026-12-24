@@ -28,6 +28,16 @@ Bounds bounds_of(Real lower, Real upper, Tolerance tolerance) noexcept
     return {.lower = lower, .upper = upper, .band = band_of(tolerance)};
 }
 
+Limits limits_of(Real lower, Real upper, Tolerance tolerance) noexcept
+{
+    const Bounds bounds = bounds_of(lower, upper, tolerance);
+    return {.bounds = bounds,
+            .own = bounds.band,
+            .box = {.lower = lower, .upper = upper},
+            .edges = kOpen,
+            .origins = kGiven};
+}
+
 std::vector<Column> columns_of(const Model &model)
 {
     std::vector<Column> columns;
@@ -36,14 +46,8 @@ std::vector<Column> columns_of(const Model &model)
     {
         const Variable &variable = model.variable(j);
         const Tolerance tolerance = model.tolerance_of(Family::Variable, j);
-        const Bounds bounds = bounds_of(variable.lower, variable.upper, tolerance);
-        columns.push_back({.bounds = bounds,
-                           .own = bounds.band,
-                           .box = {.lower = variable.lower, .upper = variable.upper},
-                           .edges = kOpen,
-                           .extent = kOpen,
-                           .origins = kGiven,
-                           .booked = false});
+        const Limits limits = limits_of(variable.lower, variable.upper, tolerance);
+        columns.push_back({limits, kOpen, false});
     }
     return columns;
 }

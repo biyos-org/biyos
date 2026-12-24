@@ -52,14 +52,18 @@ struct Origins
     Origin upper;
 };
 
-struct Column
+struct Limits
 {
     Bounds bounds;
     Band own;
     Range box;
     Range edges;
-    Range extent;
     Origins origins;
+};
+
+struct Column : Limits
+{
+    Range extent;
     bool booked;
 };
 

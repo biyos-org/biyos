@@ -27,7 +27,7 @@ enum class Outcome
     Crossed,
 };
 
-Noisy bound_of(const Column &column, Side side, const Tolerances &tolerances) noexcept;
+Noisy bound_of(const Limits &limits, Side side, const Tolerances &tolerances) noexcept;
 std::optional<Noisy> constant_of(const Matrix &matrix, Index row) noexcept;
 Real chained_of(const Matrix &matrix, Index row, const Tolerances &tolerances) noexcept;
 Real spread_of(const Matrix &matrix, Index row, const Tolerances &tolerances) noexcept;
@@ -38,7 +38,7 @@ std::optional<Candidates> candidates_of(const Relation &relation,
                                         const Tolerances &tolerances) noexcept;
 std::optional<Real> meet(Side side, Derived derived, Noisy opposite) noexcept;
 bool conflicts(Side side, Noisy derived, Noisy opposite) noexcept;
-Outcome tighten(Column &column,
+Outcome tighten(Limits &limits,
                 const Candidates &candidates,
                 Index from,
                 const Tolerances &tolerances) noexcept;
