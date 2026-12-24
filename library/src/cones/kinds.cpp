@@ -49,6 +49,27 @@ bool parametric(ConeKind kind) noexcept
     return false;
 }
 
+bool orthant(ConeKind kind, std::size_t dimension, std::size_t parameters) noexcept
+{
+    switch (kind)
+    {
+    case ConeKind::Nonnegative:
+        return true;
+    case ConeKind::SecondOrder:
+    case ConeKind::Semidefinite:
+        return dimension == 1;
+    case ConeKind::Rotated:
+        return dimension == 2;
+    case ConeKind::Exponential:
+    case ConeKind::DualExponential:
+        return false;
+    case ConeKind::Power:
+    case ConeKind::DualPower:
+        return dimension == parameters;
+    }
+    return false;
+}
+
 std::string dimension_fault(ConeKind kind, std::size_t dimension, std::size_t parameters)
 {
     switch (kind)
