@@ -1,6 +1,7 @@
 #pragma once
 
 #include "core/bricks/registry.hpp"
+#include "core/numeric/tolerances.hpp"
 #include "core/options/lookup.hpp"
 #include "core/options/options.hpp"
 #include "core/text/name.hpp"
@@ -62,6 +63,7 @@ class Engine
              Timing timing);
 
     std::vector<Member> list_;
+    Tolerances tolerances_;
 };
 
 }

@@ -328,6 +328,32 @@ Linear contested()
             .squares = {}};
 }
 
+Linear refused_pin()
+{
+    return {.columns = {continuous(0.0, 10.0), continuous(1.0, 10.0)},
+            .lines = {lone_line(1.0, 1.0, 1.0),
+                      Line{.constant = 0.0,
+                           .terms = {{.variable = 0, .coefficient = 1e4},
+                                     {.variable = 1, .coefficient = -1.0}},
+                           .lower = 1e4 - 1.0 + 10.0 * kFeastol,
+                           .upper = kInfinity}},
+            .costs = {0.0, 1.0},
+            .squares = {}};
+}
+
+Linear narrowed_box()
+{
+    return {.columns = {continuous(0.0, 10.0), continuous(0.0, 10.0)},
+            .lines = {lone_line(1.0, -kInfinity, 10.0),
+                      Line{.constant = 0.0,
+                           .terms = {{.variable = 1, .coefficient = 1.0}},
+                           .lower = -kInfinity,
+                           .upper = 10.0},
+                      pair_line(-kInfinity, -0.01 * kCoarse)},
+            .costs = {1.0, 1.0},
+            .squares = {}};
+}
+
 Linear replaced()
 {
     return {.columns = {continuous(0.0, 10.0)},
@@ -731,6 +757,24 @@ TEST_F(PresolveTest, Contested)
     const Result reduced = expect_plain(at_tolerances(linear, {1.0, 0.0}), linear.lines);
     EXPECT_TRUE(solved(reduced.termination));
     EXPECT_EQ(warned, (std::vector<std::string>{"family=constraint", "index=1"}));
+}
+
+TEST_F(PresolveTest, RefusedPin)
+{
+    const Linear linear = refused_pin();
+    const Result reduced = expect_plain(at_tolerances(linear, {kFeastol, 1e-12}), linear.lines);
+    EXPECT_TRUE(solved(reduced.termination));
+    EXPECT_EQ(warned, (std::vector<std::string>{"family=constraint", "index=1"}));
+}
+
+TEST_F(PresolveTest, NarrowedBox)
+{
+    env.options().set_double(Option::FeasAbs, kCoarse);
+    const Linear linear = narrowed_box();
+    const Result reduced =
+        expect_plain(at_tolerances(linear, {kTight, kTight, kTight}), linear.lines);
+    EXPECT_TRUE(solved(reduced.termination));
+    EXPECT_EQ(warned, (std::vector<std::string>{"family=constraint", "index=2"}));
 }
 
 TEST_F(PresolveTest, CheckedReplaced)

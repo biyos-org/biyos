@@ -12,6 +12,7 @@
 #include "presolve/notices.hpp"
 #include "presolve/reduce/reduce.hpp"
 #include "presolve/reduction.hpp"
+#include "presolve/unmet.hpp"
 
 #include <algorithm>
 #include <array>
@@ -136,6 +137,7 @@ Engine::Engine(const Registry &registry, const Lookup &lookup) : Engine(registry
 }
 
 Engine::Engine(const Registry &registry, const Lookup &lookup, std::span<const Stage> stages)
+    : tolerances_(lookup)
 {
     if (!lookup.get_bool(Option::Presolve))
     {
@@ -162,6 +164,10 @@ Reduction Engine::reduce(const Model &model, Timing timing)
     if (!reduction.conflict)
     {
         sweep(reduction, tallies, timing);
+    }
+    if (!reduction.conflict)
+    {
+        reduction.conflict = unmet(matrix, tolerances_);
     }
     if (!reduction.conflict)
     {
