@@ -24,9 +24,12 @@
 #include <algorithm>
 #include <cmath>
 #include <cstddef>
+#include <optional>
 #include <span>
 #include <string>
 #include <string_view>
+#include <utility>
+#include <vector>
 
 namespace biyos::solver::nlp
 {
@@ -35,6 +38,7 @@ namespace
 {
 
 constexpr StaticName kBound = "bound";
+constexpr Real kMargin = 2.0;
 
 struct Spread
 {
@@ -107,6 +111,11 @@ bool escapes(const Spread &slope, Real lower, Real upper) noexcept
     return falls || rises;
 }
 
+Real target_of(Real error, Real lower) noexcept
+{
+    return bounded(lower) ? kMargin * error : -kMargin * error;
+}
+
 Real descent_of(const Spread &slope, Real below, Real above) noexcept
 {
     const Real left = slope.most > 0.0 ? slope.most * below : 0.0;
@@ -161,6 +170,43 @@ bool Bound::infeasible(const Node &node, Timing timing)
     place(node);
     const Estimate found = dual({.objective = 0.0, .rows = multipliers_});
     return found.proved && found.dropped.columns == 0 && found.value > 0.0;
+}
+
+std::optional<Openings> Bound::openings(const Node &node, Timing timing)
+{
+    const Timer timer(timing.stream, timing.tree, kSolver, kBound);
+    place(node);
+    const Weights weights{.objective = 0.0, .rows = multipliers_};
+    const std::span<const Real> residual = lagrangian_.weighted(x_, weights);
+    if (!all_finite(residual))
+    {
+        return std::nullopt;
+    }
+    static_cast<void>(magnitude_.of(weights, x_, slopes_));
+    std::vector<Opening> columns;
+    for (std::size_t j = 0; j < slopes_.size(); ++j)
+    {
+        const Real error = slopes_[j].error();
+        const Real lower = box_.lower[j];
+        const Real upper = box_.upper[j];
+        if (!escapes(around(residual[j], error), lower, upper))
+        {
+            continue;
+        }
+        const bool closable = bounded(lower) || bounded(upper);
+        const Real excess = residual[j] - target_of(error, lower);
+        if (!closable || !std::isfinite(excess))
+        {
+            return std::nullopt;
+        }
+        columns.push_back({.column = to_index(j), .excess = excess});
+    }
+    return Openings{
+        .rows = multipliers_,
+        .pattern = problem_.jacobian_pattern(),
+        .jacobian = lagrangian_.jacobian(),
+        .columns = std::move(columns),
+    };
 }
 
 void Bound::place(const Node &node)

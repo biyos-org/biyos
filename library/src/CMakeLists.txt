@@ -466,6 +466,7 @@ add_library(biyos_internal ${internal_kind}
     solver/fit.cpp
     solver/judge.cpp
     solver/lp/form.cpp
+    solver/lp/ray.cpp
     solver/mpcc/claim.cpp
     solver/mpcc/lift.cpp
     solver/mpcc/measure.cpp

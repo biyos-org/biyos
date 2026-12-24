@@ -10,8 +10,10 @@
 #include "core/timing/deadline.hpp"
 #include "core/timing/timer.hpp"
 #include "ipm/form/problem.hpp"
+#include "linalg/factor/factor.hpp"
 #include "model/model.hpp"
 #include "relax/prover.hpp"
+#include "solver/lp/ray.hpp"
 #include "solver/nlp/bound.hpp"
 #include "solver/nlp/build/problem.hpp"
 #include "solver/nlp/lagrangian.hpp"
@@ -65,12 +67,49 @@ nlp::Bound::Node node_of(const Solved &solved) noexcept
             .rows = solved.point.rows};
 }
 
-bool refuted(const Solved &solved, relax::Prover &prover, const Lookup &lookup, Timing timing)
+void set_ray(Point &point, nlp::Problem &problem, std::span<const Real> rows)
+{
+    std::vector<Real> x = point.x;
+    x.resize(to_size(problem.shape().variables));
+    nlp::Lagrangian lagrangian(problem);
+    const std::span<const Real> slopes = lagrangian.weighted(x, {.objective = 0.0, .rows = rows});
+    std::ranges::copy(rows.first(point.rows.size()), point.rows.begin());
+    std::ranges::copy(slopes.first(point.bounds.size()), point.bounds.begin());
+}
+
+bool refuted(const Solved &solved,
+             relax::Prover &prover,
+             linalg::LinearSolver &solver,
+             const Lookup &lookup,
+             const Deadline &deadline,
+             Timing timing)
 {
     const std::vector<relax::Sides> sides = sides_of(prover, solved.point.rows);
     const nlp::Proved proved{.objective = false, .rows = sides};
     nlp::Bound bound(solved.problem, solved.model, lookup, proved, nlp::Region::Accepted);
-    return bound.infeasible(node_of(solved), timing);
+    nlp::Bound::Node node = node_of(solved);
+    if (bound.infeasible(node, timing))
+    {
+        return true;
+    }
+    const std::optional<nlp::Openings> openings = bound.openings(node, timing);
+    if (!openings)
+    {
+        return false;
+    }
+    const std::optional<std::vector<Real>> rows =
+        lp::corrected(*openings, solver, Tolerances(lookup), deadline, timing);
+    if (!rows)
+    {
+        return false;
+    }
+    node.rows = *rows;
+    if (!bound.infeasible(node, timing))
+    {
+        return false;
+    }
+    set_ray(solved.point, solved.problem, *rows);
+    return true;
 }
 
 Real bound_of(const Solved &solved, relax::Prover &prover, const Lookup &lookup, Timing timing)
@@ -93,15 +132,6 @@ bool provably_met(const Solved &solved, const Tolerances &tolerances, Timing tim
 {
     const ipm::Bounds box = solved.problem.variable_bounds();
     return !single(box) || standing_of(solved.problem, box, solved.model, tolerances, timing).met;
-}
-
-void set_ray(Point &point, nlp::Problem &problem, const Miss &miss)
-{
-    std::ranges::fill(point.rows, 0.0);
-    point.rows[miss.row] = miss.weight;
-    nlp::Lagrangian lagrangian(problem);
-    const nlp::Weights weights{.objective = 0.0, .rows = point.rows};
-    std::ranges::copy(lagrangian.weighted(point.x, weights), point.bounds.begin());
 }
 
 }
@@ -128,7 +158,9 @@ void certify(stopping::Report &report,
     const std::optional<Miss> miss = standing_of(problem, box, model, tolerances, timing).miss;
     if (miss)
     {
-        set_ray(point, problem, *miss);
+        std::vector<Real> rows(point.rows.size());
+        rows[miss->row] = miss->weight;
+        set_ray(point, problem, rows);
         stopping::refute(report, miss->support, tolerances);
     }
 }
@@ -150,7 +182,8 @@ Real claim(stopping::Report &report,
     relax::Prover prover(solved.model, registry, lookup, timing, &deadline);
     if (doubted)
     {
-        if (refuted(solved, prover, lookup, timing))
+        const auto solver = registry.select<linalg::LinearSolver>(lookup);
+        if (refuted(solved, prover, *solver, lookup, deadline, timing))
         {
             stopping::refute(report);
         }

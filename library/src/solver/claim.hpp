@@ -18,7 +18,7 @@ struct Solved
 {
     const Model &model;
     nlp::Problem &problem;
-    const Point &point;
+    Point &point;
     Real objective;
 };
 

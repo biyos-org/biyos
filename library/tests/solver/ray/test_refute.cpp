@@ -13,6 +13,7 @@
 
 #include <gtest/gtest.h>
 
+#include <algorithm>
 #include <array>
 #include <limits>
 #include <vector>
@@ -23,9 +24,12 @@ namespace
 using biyos::Claim;
 using biyos::Deadline;
 using biyos::kInfinity;
+using biyos::kLargest;
+using biyos::kTiniest;
 using biyos::Model;
 using biyos::Real;
 using biyos::TerminationStatus;
+using biyos::Variable;
 using biyos::solver::kNoBound;
 using biyos::solver::Point;
 using biyos::stopping::Check;
@@ -38,12 +42,14 @@ using biyos::test::Equilibrium;
 using biyos::test::Harness;
 using biyos::test::ledge;
 using biyos::test::model_of;
+using biyos::test::Row;
 using biyos::test::variable;
 using biyos::test::weighted;
 
 using Reals = std::vector<Real>;
 
 constexpr Real kAllowance = 1e-6;
+constexpr Real kSkew = 1.0 + 1e-9;
 constexpr std::array kSizes{1e-100, 1e-6, 1.0, 1e6, 1e100};
 
 Check found(Kind kind, Verdict verdict)
@@ -61,7 +67,7 @@ Report detected()
                        found(Kind::Detection, Verdict::Passed)}};
 }
 
-Report claimed(Report report, const Model &model, const Point &point)
+Report claimed(Report report, const Model &model, Point &point)
 {
     Harness harness(model);
     const Deadline deadline(harness.lookup, harness.env.clock(), harness.env.interrupt());
@@ -82,7 +88,7 @@ Report claimed(Report report, const Model &model, const Point &point)
 Claim claim_of(const Model &model, const Reals &rows)
 {
     const auto columns = biyos::to_size(model.n_variables());
-    const Point point{.x = Reals(columns), .rows = rows, .bounds = Reals(columns)};
+    Point point{.x = Reals(columns), .rows = rows, .bounds = Reals(columns)};
     const Report report = claimed(detected(), model, point);
     EXPECT_EQ(report.status, TerminationStatus::Infeasible);
     return report.claim;
@@ -96,6 +102,25 @@ Model faint(Real side, Real lower, Real upper)
         .rows = {{.function = weighted({1e-150, 0.0}), .lower = side, .upper = side},
                  {.function = weighted({0.0, 0.5}), .lower = 2.75, .upper = 2.75}},
     });
+}
+
+Row sided(Real sign, Real side)
+{
+    const Real infinite = sign * kInfinity;
+    return {.function = weighted({1.0, 1.0}),
+            .lower = (std::min)(sign * side, infinite),
+            .upper = (std::max)(sign * side, infinite)};
+}
+
+Equilibrium opposites(Real sign, Real side)
+{
+    const Variable half = sign > 0.0 ? continuous(0.0, kInfinity) : continuous(-kInfinity, 0.0);
+    return {.variables = {half, half}, .rows = {sided(-sign, -1.0), sided(sign, side)}};
+}
+
+Model opposed(Real sign, Real side)
+{
+    return model_of(opposites(sign, side));
 }
 
 }
@@ -131,19 +156,24 @@ TEST(RefuteTest, Open)
 TEST(RefuteTest, Extreme)
 {
     const Real nan = std::numeric_limits<Real>::quiet_NaN();
-    const Real largest = (std::numeric_limits<Real>::max)();
-    for (const Real multiplier : {0.0, -1.0, nan, kInfinity, -kInfinity, largest})
+    for (const Real multiplier : {0.0, -1.0, nan, kInfinity, -kInfinity, kLargest})
     {
         EXPECT_EQ(claim_of(ledge(2.0, 1.0), {multiplier}), Claim::Local) << multiplier;
     }
     EXPECT_EQ(claim_of(Model(), {}), Claim::Local);
+    for (const Real odd : {0.0, nan, kInfinity, -kInfinity, kLargest, kTiniest})
+    {
+        EXPECT_EQ(claim_of(opposed(1.0, 3.0), {-1.0, odd}), Claim::Local) << odd;
+        EXPECT_EQ(claim_of(opposed(1.0, 3.0), {odd, 1.0}), Claim::Local) << odd;
+        EXPECT_EQ(claim_of(opposed(1.0, 3.0), {-odd, odd}), Claim::Local) << odd;
+    }
 }
 
 TEST(RefuteTest, Settled)
 {
     const Model model = ledge(2.0, 1.0);
-    const Point ray{.x = {0.0}, .rows = {1.0}, .bounds = {0.0}};
-    const Point none{.x = {0.0}, .rows = {0.0}, .bounds = {0.0}};
+    Point ray{.x = {0.0}, .rows = {1.0}, .bounds = {0.0}};
+    Point none{.x = {0.0}, .rows = {0.0}, .bounds = {0.0}};
     Report proved = detected();
     proved.claim = Claim::Global;
     EXPECT_EQ(claimed(proved, model, none).claim, Claim::Global);
@@ -156,6 +186,49 @@ TEST(RefuteTest, Settled)
         const Report settled = claimed(report, model, ray);
         EXPECT_EQ(settled.status, status);
         EXPECT_EQ(settled.claim, Claim::Local);
+    }
+}
+
+TEST(RefuteTest, Corrected)
+{
+    for (const Real sign : {1.0, -1.0})
+    {
+        for (const Real size : kSizes)
+        {
+            SCOPED_TRACE(sign * size);
+            const Real price = sign * size;
+            for (const Reals &rows : {Reals{-price, price}, Reals{-price, price * kSkew}})
+            {
+                Point ray{.x = Reals(2), .rows = rows, .bounds = Reals(2)};
+                const Report report = claimed(detected(), opposed(sign, 3.0), ray);
+                EXPECT_EQ(report.status, TerminationStatus::Infeasible);
+                EXPECT_EQ(report.claim, Claim::Global);
+                EXPECT_LT(sign * ray.rows[0], -sign * ray.rows[1]);
+                EXPECT_NEAR(ray.rows[0] / rows[0], 1.0, 1.0 - 1.0 / kSkew);
+                EXPECT_NEAR(ray.rows[1] / rows[1], 1.0, 1.0 - 1.0 / kSkew);
+                for (const Real slope : ray.bounds)
+                {
+                    EXPECT_EQ(slope, -(ray.rows[0] + ray.rows[1]));
+                }
+            }
+        }
+    }
+}
+
+TEST(RefuteTest, Uncorrected)
+{
+    for (const Real sign : {1.0, -1.0})
+    {
+        Equilibrium wide = opposites(sign, 3.0);
+        wide.variables[1] = continuous(-kInfinity, kInfinity);
+        for (const Model &model :
+             {opposed(sign, 1.0 + 0.5 * kAllowance), opposed(sign, 0.5), model_of(wide)})
+        {
+            Point ray{.x = Reals(2), .rows = {-sign, sign}, .bounds = Reals(2)};
+            EXPECT_EQ(claimed(detected(), model, ray).claim, Claim::Local);
+            EXPECT_EQ(ray.rows, (Reals{-sign, sign}));
+            EXPECT_EQ(ray.bounds, Reals(2));
+        }
     }
 }
 

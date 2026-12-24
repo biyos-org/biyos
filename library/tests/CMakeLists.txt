@@ -445,6 +445,7 @@ biyos_add_test(test_solver
     solver/pinned/test_standing.cpp
     solver/pinned/test_vacant.cpp
     solver/propagate/test_solve.cpp
+    solver/ray/test_corrected.cpp
     solver/ray/test_farkas.cpp
     solver/ray/test_ray.cpp
     solver/ray/test_refute.cpp
