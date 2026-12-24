@@ -493,6 +493,7 @@ class Weighted final : public Problem
         stale += fresh_ ? 0 : 1;
         inner_.hessian(x, weight, weights, values);
     }
+    bool weighted() const override { return active; }
     bool reweight(const Standing &standing, std::span<const Real> x) override
     {
         fresh_ = false;
@@ -504,6 +505,7 @@ class Weighted final : public Problem
     }
 
     std::vector<Standing> standings;
+    bool active = true;
     bool changes = true;
     Reals slopes;
     Reals point;
@@ -2276,6 +2278,17 @@ TEST_F(EngineTest, Timed)
     ASSERT_NE(timed, nodes.end());
     EXPECT_EQ(nodes[timed->parent].name, "iteration");
     EXPECT_EQ(to_size(timed->count), problem.standings.size());
+}
+
+TEST_F(EngineTest, Unweighted)
+{
+    Quadratic inner = boxed();
+    Weighted problem(inner);
+    problem.active = false;
+    EXPECT_GT(solve(problem, {0.5, 0.5}).iterations, 0);
+    EXPECT_TRUE(problem.standings.empty());
+    const std::span<const TimingTree::Node> nodes = tree.nodes();
+    EXPECT_EQ(std::ranges::find(nodes, "standing", &TimingTree::Node::name), nodes.end());
 }
 
 TEST_F(EngineTest, Returned)

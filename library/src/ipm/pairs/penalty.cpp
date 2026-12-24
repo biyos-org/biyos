@@ -186,6 +186,7 @@ class Penalized final : public Problem
                  Real weight,
                  std::span<const Real> weights,
                  std::span<Real> values) override;
+    bool weighted() const override;
     bool reweight(const Standing &standing, std::span<const Real> x) override;
     std::optional<Real> restoration_scale(std::span<const Real> jacobian) const override;
     bool linear() const override;
@@ -291,6 +292,11 @@ void Penalized::hessian(std::span<const Real> x,
         const Real curvature = pairs_[k].p.sign * pairs_[k].q.sign;
         values[to_size(overlay_.cross[k])] += weight * rule_.penalty() * curvature;
     }
+}
+
+bool Penalized::weighted() const
+{
+    return true;
 }
 
 bool Penalized::reweight(const Standing &standing, std::span<const Real> x)

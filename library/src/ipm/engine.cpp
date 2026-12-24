@@ -460,7 +460,7 @@ void Engine::follow(Shift shift)
 
 void Engine::reweight()
 {
-    if (!form_.reweight(standing(), iterate_.x))
+    if (!form_.weighted() || !form_.reweight(standing(), iterate_.x))
     {
         return;
     }

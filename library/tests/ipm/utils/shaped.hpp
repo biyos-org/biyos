@@ -42,6 +42,7 @@ class Shaped final : public ipm::Problem
     {
         seen.assign(x.begin(), x.end());
     }
+    bool weighted() const override { return active; }
     bool reweight(const ipm::Standing &facts, std::span<const Real> x) override
     {
         slopes.assign(facts.slopes.begin(), facts.slopes.end());
@@ -69,6 +70,7 @@ class Shaped final : public ipm::Problem
     Real steepness = 0.0;
     Real trial_row = 0.0;
     Real trial_value = 0.0;
+    bool active = false;
     bool reweighted = false;
     std::optional<Real> scale;
 };

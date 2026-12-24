@@ -76,6 +76,11 @@ void Boxed::hessian(std::span<const Real> x,
     problem_.hessian(x, weight, weights, values);
 }
 
+bool Boxed::weighted() const
+{
+    return problem_.weighted();
+}
+
 bool Boxed::reweight(const ipm::Standing &at, std::span<const Real> x)
 {
     return problem_.reweight(at, x);

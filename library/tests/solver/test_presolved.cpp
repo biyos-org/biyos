@@ -227,6 +227,7 @@ class Recorded final : public biyos::ipm::Problem
     {
         inner_.hessian(x, weight, weights, values);
     }
+    bool weighted() const override { return true; }
     bool reweight(const biyos::ipm::Standing &facts, std::span<const Real> x) override
     {
         slopes.assign(facts.slopes.begin(), facts.slopes.end());
@@ -379,6 +380,15 @@ TEST_F(PresolvedTest, Trial)
     Problem problem = adapt(model);
     Presolved presolved(problem, reduction_of(model), engine());
     EXPECT_EQ(presolved.trial(std::array{2.0 * kEdge}, {}), kInfinity);
+}
+
+TEST_F(PresolvedTest, Weighted)
+{
+    const Model model = lines();
+    Problem problem = adapt(model);
+    Recorded recorded(problem);
+    EXPECT_FALSE(Presolved(problem, removed(model), engine()).weighted());
+    EXPECT_TRUE(Presolved(recorded, removed(model), engine()).weighted());
 }
 
 TEST_F(PresolvedTest, Reweight)

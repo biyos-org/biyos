@@ -226,6 +226,11 @@ void Presolved::hessian(std::span<const Real> x,
     problem_.hessian(x, weight, weights_, values);
 }
 
+bool Presolved::weighted() const
+{
+    return problem_.weighted();
+}
+
 bool Presolved::reweight(const ipm::Standing &standing, std::span<const Real> x)
 {
     return problem_.reweight(standing, x);
