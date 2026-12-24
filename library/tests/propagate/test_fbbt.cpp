@@ -294,6 +294,17 @@ TEST_F(IntegerTest, FractionalBounds)
     EXPECT_DOUBLE_EQ(box.upper[0], 3.0);
 }
 
+TEST_F(IntegerTest, NegativeZero)
+{
+    const Model model = single(integer(-5.0, 5.0), -0.5, 0.5);
+    Box box = box_of(model);
+    EXPECT_FALSE(tighten(model, box).empty);
+    EXPECT_EQ(box.lower[0], 0.0);
+    EXPECT_FALSE(std::signbit(box.lower[0]));
+    EXPECT_EQ(box.upper[0], 0.0);
+    EXPECT_FALSE(std::signbit(box.upper[0]));
+}
+
 TEST_F(IntegerTest, NoInteger)
 {
     const Model model = single(integer(0.3, 0.6), -kInfinity, kInfinity);
@@ -407,6 +418,21 @@ TEST_F(FbbtTest, Root)
     tighten(model, box);
     EXPECT_NEAR(box.upper[0], 4.0, kNear);
     EXPECT_TRUE(within(0.0, box.lower[0], box.upper[0]));
+}
+
+TEST_F(FbbtTest, NegativeZero)
+{
+    Model model;
+    model.add_variables(std::array{continuous(-5.0, 5.0)});
+    const std::array x{model.add_variable_node(0)};
+    const std::array negative{model.add_node(BIYOS_OP_NEG, x, {})};
+    const Offset root = model.add_node(BIYOS_OP_SQRT, negative, {});
+    add_row(model, add_expression(model, root, {}), -kInfinity, 2.0);
+    Box box = box_of(model);
+    EXPECT_FALSE(tighten(model, box).empty);
+    EXPECT_NEAR(box.lower[0], -4.0, kNear);
+    EXPECT_EQ(box.upper[0], 0.0);
+    EXPECT_FALSE(std::signbit(box.upper[0]));
 }
 
 TEST_F(FbbtTest, Division)

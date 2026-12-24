@@ -3,6 +3,7 @@
 #include "core/numbers.hpp"
 #include "core/numeric/identical.hpp"
 #include "core/numeric/tolerances.hpp"
+#include "core/numeric/zero.hpp"
 #include "expr/analysis/intervals/enclosure.hpp"
 #include "expr/analysis/intervals/interval.hpp"
 #include "expr/analysis/intervals/powers.hpp"
@@ -312,8 +313,8 @@ std::optional<Proof> Sweep::commit(Step &step)
         {
             continue;
         }
-        const bool raised = tighten_lower(j, column.lower());
-        const bool dropped = tighten_upper(j, column.upper());
+        const bool raised = tighten_lower(j, unsigned_zero(column.lower()));
+        const bool dropped = tighten_upper(j, unsigned_zero(column.upper()));
         step.moved += static_cast<Index>(raised) + static_cast<Index>(dropped);
         if (raised || dropped)
         {
