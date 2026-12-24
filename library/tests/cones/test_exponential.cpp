@@ -21,6 +21,7 @@ namespace
 
 using biyos::ConeKind;
 using biyos::kInfinity;
+using biyos::kTiniest;
 using biyos::Real;
 using biyos::Tolerances;
 using biyos::test::agrees;
@@ -42,6 +43,8 @@ constexpr Shape kPrimal{.kind = ConeKind::Exponential, .dimension = 3};
 constexpr Shape kDual{.kind = ConeKind::DualExponential, .dimension = 3};
 constexpr std::array kBoth{kPrimal, kDual};
 constexpr Real kPrinted = 5e-7;
+constexpr Real kLate = 7.1215934013487652e7;
+constexpr Real kShallow = 1.4041801372858608e-309;
 
 struct Step
 {
@@ -63,6 +66,14 @@ const std::vector<Step> kSteps{
     {.shape = kDual, .u = {1.0, 0.0, -1.0}, .du = {0.0, 1.0, 0.0}, .length = kInfinity},
     {.shape = kPrimal, .u = {1e-10, 1e-10, -1e-10}, .du = {1.0, -1e-310, 0.0}, .length = 1e300},
     {.shape = kDual, .u = {1e-10, 0.0, -1e-10}, .du = {1.0, 1e-310, 1e-310}, .length = 1e300},
+    {.shape = kPrimal, .u = {1.0, 1e-20, -1e-19}, .du = {1e300, -1e-25, 0.0}, .length = 1e5},
+    {.shape = kPrimal, .u = {1.0, 1e-20, -1e-19}, .du = {1e300, -1e-23, 0.0}, .length = 1e3},
+    {.shape = kPrimal, .u = {kTiniest, kTiniest, -3.0}, .du = {1.0, kTiniest, 1.0}, .length = 3.0},
+    {.shape = kPrimal, .u = {1e-300, 1e-301, -1e-301}, .du = {1.0, 0.0, 1e-306}, .length = kLate},
+    {.shape = kDual, .u = {1.0, 9e-20, -1e-20}, .du = {1e300, 1e-25, 1e-25}, .length = 1e5},
+    {.shape = kDual, .u = {1.0, 9e-20, -1e-20}, .du = {1e300, 1e-23, 1e-23}, .length = 1e3},
+    {.shape = kDual, .u = {kTiniest, 3.0, -kTiniest}, .du = {1.0, -1.0, -kTiniest}, .length = 3.0},
+    {.shape = kDual, .u = {1e-300, 0.0, -1e-301}, .du = {1.0, -1e-306, 0.0}, .length = kLate},
 };
 
 struct Depth
@@ -79,6 +90,11 @@ const std::vector<Depth> kDepths{
     {.shape = kDual, .u = {-1.0, 0.0, 0.0}, .margin = e / (e - 1.0)},
     {.shape = kDual, .u = {0.0, -1.0, 0.0}, .margin = 1.0},
     {.shape = kDual, .u = {0.0, 0.0, 1.0}, .margin = 1.0},
+    {.shape = kPrimal, .u = {1e300, -1e-25, 0.0}, .margin = 1e-25},
+    {.shape = kPrimal, .u = {1e300, -1e-23, 0.0}, .margin = 1e-23},
+    {.shape = kPrimal, .u = {1.0, 0.0, 1e-306}, .margin = kShallow},
+    {.shape = kDual, .u = {1e300, 0.0, 1e-30}, .margin = 1e-30},
+    {.shape = kDual, .u = {1.0, -1e-306, 0.0}, .margin = kShallow},
 };
 
 struct Face
@@ -107,6 +123,11 @@ const std::vector<Reals> kOutside{
     {1.0, 1.0, 1.0},
     {0.0, 1.0, -1.0},
     {kInfinity, 1.0, -1.0},
+};
+
+const std::vector<Reals> kRefused{
+    {1e10, 1e10, -1e-300},
+    {4.0 * kTiniest, kTiniest, kTiniest},
 };
 
 const std::vector<Reals> kWide{
@@ -207,7 +228,7 @@ TEST(ExponentialTest, Steps)
         Harness harness(step.shape);
         const Real length = harness.step(step.u, step.du, 1.0);
         EXPECT_EQ(std::isinf(length), std::isinf(step.length)) << length;
-        EXPECT_TRUE(std::isinf(length) || tolerances.compares_equal(length, step.length));
+        EXPECT_TRUE(std::isinf(length) || tolerances.compares_equal(length / step.length, 1.0));
     }
 }
 
@@ -218,7 +239,7 @@ TEST(ExponentialTest, Margins)
     {
         SCOPED_TRACE(label(depth.shape) + " " + testing::PrintToString(depth.u));
         const Real margin = Harness(depth.shape).margin(depth.u);
-        EXPECT_TRUE(tolerances.compares_equal(margin, depth.margin)) << margin;
+        EXPECT_TRUE(tolerances.compares_equal(margin / depth.margin, 1.0)) << margin;
     }
 }
 
@@ -247,6 +268,17 @@ TEST(ExponentialTest, Outside)
             }
             EXPECT_TRUE(std::isnan(harness.step(w, w, 1.0)));
         }
+    }
+}
+
+TEST(ExponentialTest, Refused)
+{
+    Harness harness(kPrimal);
+    for (const Reals &u : kRefused)
+    {
+        SCOPED_TRACE(testing::PrintToString(u));
+        EXPECT_FALSE(harness.interior(u));
+        EXPECT_TRUE(std::isnan(harness.step(u, negated(u), 1.0)));
     }
 }
 
