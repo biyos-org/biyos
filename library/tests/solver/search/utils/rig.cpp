@@ -10,6 +10,7 @@
 #include "presolve/engine.hpp"
 #include "presolve/reduction.hpp"
 #include "solver/bricks.hpp"
+#include "solver/method.hpp"
 #include "solver/mpcc/lift.hpp"
 #include "solver/nlp/bound.hpp"
 #include "solver/nlp/problem.hpp"
@@ -65,9 +66,9 @@ NodeSolve solver_of(Rig &rig)
         .postsolve = {.presolved = rig.presolved, .reduction = rig.reduction, .engine = rig.engine},
         .measure = rig.measure,
         .lifted = rig.lift};
-    const solver::search::Method method{.registry = rig.env.registry(),
-                                        .lookup = rig.lookup,
-                                        .preset = Stopping::Kkt};
+    const solver::Method method{.registry = rig.env.registry(),
+                                .lookup = rig.lookup,
+                                .preset = Stopping::Kkt};
     return {root,
             method,
             solver::search::proofs_of(rig.model, rig.env.registry(), rig.lookup, rig.timing)};

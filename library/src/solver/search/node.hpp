@@ -4,7 +4,6 @@
 #include "core/numbers.hpp"
 #include "core/numeric/tolerances.hpp"
 #include "core/options/lookup.hpp"
-#include "core/options/options.hpp"
 #include "core/timing/deadline.hpp"
 #include "core/timing/timer.hpp"
 #include "ipm/engine.hpp"
@@ -12,6 +11,7 @@
 #include "ipm/form/problem.hpp"
 #include "model/model.hpp"
 #include "relax/convexity.hpp"
+#include "solver/method.hpp"
 #include "solver/mpcc/lift.hpp"
 #include "solver/mpcc/measure.hpp"
 #include "solver/nlp/bound.hpp"
@@ -36,13 +36,6 @@ struct Root
     nlp::Postsolve postsolve;
     const mpcc::Measure &measure;
     const mpcc::Lift &lifted;
-};
-
-struct Method
-{
-    const Registry &registry;
-    const Lookup &lookup;
-    Stopping preset;
 };
 
 struct Proofs
