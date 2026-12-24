@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstddef>
 
 namespace biyos::linalg::lu
 {
@@ -21,7 +22,7 @@ Index Active::offset_of(Index position, Index row) const noexcept
 {
     const std::span<const Link> links = columns.at<Link>(position);
     const auto found = std::ranges::find(links, row, &Link::index);
-    return to_index(to_size(found - links.begin()));
+    return to_index(static_cast<std::size_t>(found - links.begin()));
 }
 
 Real Active::value_at(Index position, Index slot) const noexcept
@@ -55,7 +56,7 @@ void Active::measure(Index position) noexcept
     Scale &scale = scales[to_size(position)];
     const auto above = [&scale](Real value) { return std::abs(value) > scale.floor; };
     scale.largest = infinity_norm(values);
-    scale.above = to_index(to_size(std::ranges::count_if(values, above)));
+    scale.above = to_index(static_cast<std::size_t>(std::ranges::count_if(values, above)));
     scale.stale = false;
 }
 
