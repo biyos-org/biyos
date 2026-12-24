@@ -6,6 +6,7 @@
 #include "core/timing/timer.hpp"
 #include "ipm/form/layout.hpp"
 #include "ipm/form/problem.hpp"
+#include "ipm/form/slices.hpp"
 #include "linalg/sparse/columns.hpp"
 #include "linalg/sparse/pattern.hpp"
 
@@ -85,6 +86,7 @@ class Form
     const Original &original() const noexcept;
     const Relaxed &relaxed() const noexcept;
     const Finite &finite() const noexcept;
+    std::span<const Slice> slices() const noexcept;
     const linalg::Columns &jacobian_pattern() const noexcept;
     const linalg::Pattern &hessian_pattern() const noexcept;
 
@@ -125,6 +127,7 @@ class Form
     Layout layout_;
     Relaxed relaxed_;
     Finite finite_;
+    std::vector<Slice> slices_;
     Reduced<linalg::Columns> jacobian_;
     std::optional<Reduced<linalg::Pattern>> hessian_;
     Workspace work_;

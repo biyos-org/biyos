@@ -1,3 +1,4 @@
+#include "cones/kinds.hpp"
 #include "core/env/env.hpp"
 #include "core/env/error.hpp"
 #include "core/numbers.hpp"
@@ -7,12 +8,14 @@
 #include "core/options/lookup.hpp"
 #include "core/options/options.hpp"
 #include "core/timing/timer.hpp"
+#include "ipm/block/block.hpp"
 #include "ipm/form/form.hpp"
 #include "ipm/form/layout.hpp"
 #include "ipm/form/problem.hpp"
 #include "ipm/form/relaxation.hpp"
 #include "linalg/sparse/columns.hpp"
 #include "linalg/sparse/pattern.hpp"
+#include "problems.hpp"
 #include "quadratic.hpp"
 #include "shaped.hpp"
 #include "spans.hpp"
@@ -23,13 +26,16 @@
 #include <array>
 #include <cstddef>
 #include <functional>
+#include <limits>
 #include <optional>
+#include <random>
 #include <vector>
 
 namespace
 {
 
 using biyos::Band;
+using biyos::ConeKind;
 using biyos::Env;
 using biyos::Error;
 using biyos::ErrorKind;
@@ -46,17 +52,23 @@ using biyos::Real;
 using biyos::Timing;
 using biyos::TimingTree;
 using biyos::Tolerances;
+using biyos::ipm::Carrier;
+using biyos::ipm::Conic;
 using biyos::ipm::Form;
 using biyos::ipm::kNone;
 using biyos::ipm::Problem;
 using biyos::ipm::reduce;
 using biyos::ipm::relaxed_lower;
 using biyos::ipm::relaxed_upper;
+using biyos::ipm::select;
+using biyos::ipm::Selection;
+using biyos::ipm::Slice;
 using biyos::ipm::Standing;
 using biyos::ipm::Values;
 using biyos::linalg::Columns;
 using biyos::linalg::Pattern;
 using biyos::test::Bound;
+using biyos::test::cone;
 using biyos::test::expect_same;
 using biyos::test::Function;
 using biyos::test::kStanding;
@@ -88,6 +100,47 @@ Quadratic bounded(const std::vector<Bound> &variables)
 {
     const Function objective{.linear = std::vector<Real>(variables.size()), .quadratic = {}};
     return {objective, variables, {}};
+}
+
+constexpr unsigned kSeed = 31;
+constexpr int kDraws = 8;
+constexpr Real kNan = std::numeric_limits<Real>::quiet_NaN();
+
+Conic single(Carrier carrier, Index index, Real sign = 1.0, Real offset = 0.0)
+{
+    return {.kind = ConeKind::SecondOrder,
+            .parameters = {},
+            .members = {{.carrier = carrier, .index = index, .sign = sign, .offset = offset}}};
+}
+
+void expect_slice(const Slice &slice,
+                  const std::vector<Index> &columns,
+                  const std::vector<Real> &signs,
+                  const std::vector<Real> &offsets)
+{
+    EXPECT_EQ(slice.selection.columns, columns);
+    EXPECT_EQ(slice.selection.signs, signs);
+    EXPECT_EQ(slice.selection.offsets, offsets);
+}
+
+std::vector<Real> drawn(std::mt19937 &generator, std::size_t size)
+{
+    std::uniform_real_distribution<Real> uniform(-2.0, 2.0);
+    std::vector<Real> values(size);
+    for (Real &value : values)
+    {
+        value = uniform(generator);
+    }
+    return values;
+}
+
+std::vector<Real> selected(const Selection &selection,
+                           const std::vector<Real> &x,
+                           const std::vector<Real> &s)
+{
+    std::vector<Real> u(selection.columns.size());
+    select(selection, x, s, u);
+    return u;
 }
 
 void expect_close(const std::vector<Real> &actual, const std::vector<Real> &expected)
@@ -458,4 +511,90 @@ TEST_F(FormTest, Slopes)
     built.reweight({.slopes = slopes}, x);
     EXPECT_EQ(shaped.seen, (std::vector<Real>{0.25, 2.0, 0.75}));
     EXPECT_EQ(shaped.slopes, (std::vector<Real>{-3.0, 0.0, 0.5}));
+}
+
+TEST_F(FormTest, Slices)
+{
+    Shaped shaped;
+    cone(shaped);
+    const Form built = form(shaped);
+    const auto slices = built.slices();
+    ASSERT_EQ(slices.size(), 4U);
+    EXPECT_EQ(slices[0].kind, ConeKind::SecondOrder);
+    expect_slice(slices[0], {1, 3, 0}, {-2.0, 1.0, 1.0}, {1.5, 0.0, 0.0});
+    EXPECT_EQ(slices[1].kind, ConeKind::Exponential);
+    expect_slice(slices[1], {1, 1, 2}, {1.0, 3.0, 1.0}, {0.0, -1.0, 0.0});
+    EXPECT_EQ(slices[2].kind, ConeKind::Power);
+    EXPECT_EQ(slices[2].parameters, (std::vector<Real>{0.25, 0.75}));
+    expect_slice(slices[2], {0, 1, 3}, {0.5, 1.0, 1.0}, {0.0, 0.0, 0.0});
+    expect_slice(slices[3], {}, {}, {});
+}
+
+TEST_F(FormTest, Selected)
+{
+    Shaped shaped;
+    cone(shaped);
+    const Form built = form(shaped);
+    std::mt19937 generator(kSeed);
+    for (int draw = 0; draw < kDraws; ++draw)
+    {
+        const std::vector<Real> x = drawn(generator, 2);
+        const std::vector<Real> s = drawn(generator, 2);
+        const std::vector<Real> first = selected(built.slices()[0].selection, x, s);
+        const std::vector<Real> second = selected(built.slices()[1].selection, x, s);
+        expect_close(first, {-2.0 * (x[1] - 1.5), s[1], x[0]});
+        expect_close(second, {x[1], 3.0 * (x[1] + 1.0), s[0]});
+    }
+}
+
+TEST_F(FormTest, Coneless)
+{
+    Shaped shaped;
+    EXPECT_TRUE(form(shaped).slices().empty());
+}
+
+TEST_F(FormTest, Members)
+{
+    constexpr auto kVariable = Carrier::Variable;
+    constexpr auto kRow = Carrier::Row;
+    EXPECT_EQ(refused([](Shaped &p) { p.conics = {single(kVariable, 0)}; }), std::nullopt);
+    EXPECT_EQ(refused([](Shaped &p) { p.conics = {single(kRow, 0)}; }), std::nullopt);
+    EXPECT_EQ(refused([](Shaped &p) { p.conics = {single(kVariable, 1)}; }), ErrorKind::Internal);
+    EXPECT_EQ(refused([](Shaped &p) { p.conics = {single(kVariable, -1)}; }), ErrorKind::Internal);
+    EXPECT_EQ(refused([](Shaped &p) { p.conics = {single(kRow, 1)}; }), ErrorKind::Internal);
+    EXPECT_EQ(refused([](Shaped &p) { p.conics = {single(kRow, 0, 0.0)}; }), ErrorKind::Internal);
+    EXPECT_EQ(refused([](Shaped &p) { p.conics = {single(kRow, 0, kNan)}; }), ErrorKind::Internal);
+    EXPECT_EQ(refused([](Shaped &p) { p.conics = {single(kRow, 0, kInfinity)}; }),
+              ErrorKind::Internal);
+    EXPECT_EQ(refused([](Shaped &p) { p.conics = {single(kRow, 0, 1.0, kNan)}; }),
+              ErrorKind::Internal);
+    EXPECT_EQ(refused([](Shaped &p) { p.conics = {single(kRow, 0, 1.0, -kInfinity)}; }),
+              ErrorKind::Internal);
+}
+
+TEST_F(FormTest, Pinned)
+{
+    const Conic variable = single(Carrier::Variable, 0);
+    const Conic row = single(Carrier::Row, 0);
+    const auto pins_variable = [&](Shaped &p)
+    {
+        p.conics = {variable};
+        p.upper = {0.0};
+    };
+    const auto pins_row = [&](Shaped &p)
+    {
+        p.conics = {row};
+        p.row_upper = {0.0};
+    };
+    EXPECT_EQ(refused(pins_variable), ErrorKind::Internal);
+    EXPECT_EQ(refused(pins_row), ErrorKind::Internal);
+}
+
+TEST_F(FormTest, Dimension)
+{
+    Conic exponential = single(Carrier::Variable, 0);
+    exponential.kind = ConeKind::Exponential;
+    EXPECT_EQ(refused([&](Shaped &p) { p.conics = {exponential}; }), ErrorKind::Internal);
+    exponential.members.resize(3, exponential.members.front());
+    EXPECT_EQ(refused([&](Shaped &p) { p.conics = {exponential}; }), std::nullopt);
 }

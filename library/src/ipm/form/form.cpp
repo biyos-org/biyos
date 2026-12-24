@@ -10,6 +10,7 @@
 #include "ipm/form/layout.hpp"
 #include "ipm/form/problem.hpp"
 #include "ipm/form/relaxation.hpp"
+#include "ipm/form/slices.hpp"
 #include "linalg/sparse/columns.hpp"
 #include "linalg/sparse/pattern.hpp"
 
@@ -48,6 +49,19 @@ void check_multipliers(std::span<const Real> starts, Index count, std::string_vi
     }
 }
 
+void check_cones(const Problem &problem)
+{
+    const std::span<const Conic> cones = problem.cones();
+    for (std::size_t k = 0; k < cones.size(); ++k)
+    {
+        const std::string fault = cone_fault(cones[k], problem);
+        if (!fault.empty())
+        {
+            refuse("cone " + text_of(k) + ": " + fault);
+        }
+    }
+}
+
 void check(const Problem &problem)
 {
     const Shape shape = problem.shape();
@@ -69,6 +83,7 @@ void check(const Problem &problem)
     {
         refuse("the Hessian pattern does not match the variable count");
     }
+    check_cones(problem);
 }
 
 Records records_of(const Bounds &bounds)
@@ -164,6 +179,7 @@ Form::Form(Problem &problem, const Lookup &lookup)
                                    .multipliers = multipliers_of(problem)},
       layout_(layout_of(problem)), relaxed_(relaxed_of(original_, layout_, lookup)),
       finite_{.x = indices_of(relaxed_.x), .s = indices_of(relaxed_.s)},
+      slices_(slices_of(problem.cones(), layout_)),
       jacobian_(reduce_jacobian(problem.jacobian_pattern(), layout_.variables)),
       hessian_(reduce_hessian(problem.hessian_pattern(), layout_.variables)),
       work_{.x = std::vector<Real>(original_.variables.own.size()),
@@ -199,6 +215,11 @@ const Relaxed &Form::relaxed() const noexcept
 const Finite &Form::finite() const noexcept
 {
     return finite_;
+}
+
+std::span<const Slice> Form::slices() const noexcept
+{
+    return slices_;
 }
 
 const linalg::Columns &Form::jacobian_pattern() const noexcept
