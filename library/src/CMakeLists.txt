@@ -406,6 +406,7 @@ add_library(biyos_internal ${internal_kind}
     relax/envelopes/product.cpp
     relax/envelopes/square.cpp
     relax/expressions.cpp
+    relax/extended/columns.cpp
     relax/prover.cpp
     relax/quadratic.cpp
     simplex/form/balance.cpp
