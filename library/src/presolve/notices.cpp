@@ -6,12 +6,16 @@
 #include "core/text/text.hpp"
 #include "model/model.hpp"
 #include "model/utils/checks.hpp"
+#include "presolve/bounds/side.hpp"
+#include "presolve/matrix.hpp"
 #include "presolve/reduction.hpp"
 
 #include <array>
+#include <optional>
 #include <span>
 #include <string>
 #include <string_view>
+#include <utility>
 
 namespace biyos::presolve
 {
@@ -22,6 +26,7 @@ namespace
 constexpr std::string_view kAlone = " cannot be met";
 constexpr std::string_view kBoth = " cannot both be met";
 constexpr std::string_view kWithout = " after presolve, so the solve runs without presolve";
+constexpr std::string_view kInfeasible = ", so the model is infeasible";
 
 struct Count
 {
@@ -55,12 +60,17 @@ std::string line_of(const Tally &tally)
     return line;
 }
 
+void add_field(Event &event, std::string_view name, std::string value)
+{
+    event.fields.push_back(Field{.name = std::string(name), .value = std::move(value)});
+}
+
 void add_fields(Event &event, const Tally &tally)
 {
     for (const Count &count : counts_of(tally))
     {
         const std::string name = std::string(tally.brick.text()) + "." + std::string(count.name);
-        event.fields.push_back(Field{.name = name, .value = text_of(count.value)});
+        add_field(event, name, text_of(count.value));
     }
 }
 
@@ -85,27 +95,82 @@ std::string record_of(const Model &model, Family family, Index index)
     return std::string(noun) + " '" + *name + "'";
 }
 
+std::string_view name_of(Side side) noexcept
+{
+    switch (side)
+    {
+    case Side::Lower:
+        return "lower";
+    case Side::Upper:
+        return "upper";
+    }
+    return "";
+}
+
+std::optional<Side> given_side(const Conflict &conflict) noexcept
+{
+    if (conflict.column == kNone)
+    {
+        return std::nullopt;
+    }
+    for (const Side side : kSides)
+    {
+        if (origin_at(conflict.origins, side).row == kNone)
+        {
+            return side;
+        }
+    }
+    return std::nullopt;
+}
+
+std::string rival_of(const Model &model, const Conflict &conflict)
+{
+    if (conflict.other != kNone)
+    {
+        return record_of(model, conflict.family, conflict.other);
+    }
+    if (const std::optional<Side> side = given_side(conflict))
+    {
+        const std::string variable = record_of(model, Family::Variable, conflict.column);
+        return "the " + std::string(name_of(*side)) + " bound of " + variable;
+    }
+    return {};
+}
+
 std::string claim_of(const Model &model, const Conflict &conflict)
 {
     const std::string record = record_of(model, conflict.family, conflict.index);
-    if (conflict.other == kNone)
+    const std::string rival = rival_of(model, conflict);
+    if (rival.empty())
     {
         return record + std::string(kAlone);
     }
-    const std::string other = record_of(model, conflict.family, conflict.other);
-    return record + " and " + other + std::string(kBoth);
+    return record + " and " + rival + std::string(kBoth);
 }
 
-void describe(Event &event, const Model &model, const Conflict &conflict)
+void add_records(Event &event, const Conflict &conflict)
 {
-    event.module = kModule.text();
-    event.text = claim_of(model, conflict) + std::string(kWithout);
-    event.fields.push_back(Field{.name = "family", .value = std::string(noun_of(conflict.family))});
-    event.fields.push_back(Field{.name = "index", .value = text_of(conflict.index)});
+    add_field(event, "family", std::string(noun_of(conflict.family)));
+    add_field(event, "index", text_of(conflict.index));
     if (conflict.other != kNone)
     {
-        event.fields.push_back(Field{.name = "other", .value = text_of(conflict.other)});
+        add_field(event, "other", text_of(conflict.other));
     }
+    if (conflict.column != kNone)
+    {
+        add_field(event, "variable", text_of(conflict.column));
+    }
+    if (const std::optional<Side> side = given_side(conflict))
+    {
+        add_field(event, "bound", std::string(name_of(*side)));
+    }
+}
+
+void describe(Event &event, const Model &model, const Conflict &conflict, std::string_view outcome)
+{
+    event.module = kModule.text();
+    event.text = claim_of(model, conflict) + std::string(outcome);
+    add_records(event, conflict);
 }
 
 }
@@ -122,8 +187,14 @@ void summarize(Stream stream, std::span<const Tally> tallies) noexcept
 
 void warn(Stream stream, const Model &model, const Conflict &conflict) noexcept
 {
-    const auto fill = [&](Event &event) { describe(event, model, conflict); };
+    const auto fill = [&](Event &event) { describe(event, model, conflict, kWithout); };
     stream.emit(EventKind::Message, EventLevel::Warning, fill);
+}
+
+void inform(Stream stream, const Model &model, const Conflict &conflict) noexcept
+{
+    const auto fill = [&](Event &event) { describe(event, model, conflict, kInfeasible); };
+    stream.emit(EventKind::Message, EventLevel::Info, fill);
 }
 
 }

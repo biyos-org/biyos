@@ -128,20 +128,23 @@ class PinnedTest : public testing::Test
 
     Result solve(const Equilibrium &problem) { return solve(model_of(problem)); }
 
+    template <typename Check> void each_form(const Equilibrium &problem, bool presolve, Check check)
+    {
+        env.options().set_bool(Option::Presolve, presolve);
+        for (const char *form : kForms)
+        {
+            SCOPED_TRACE(std::string(form) + (presolve ? " with presolve" : ""));
+            env.options().set_string(Option::IpmKkt, form);
+            check(solve(problem));
+            EXPECT_FALSE(spans.contains(std::string(kEngine)));
+            EXPECT_TRUE(spans.contains(std::string(kJudge)));
+        }
+    }
+
     template <typename Check> void everywhere(const Equilibrium &problem, Check check)
     {
-        for (const bool presolve : {true, false})
-        {
-            for (const char *form : kForms)
-            {
-                SCOPED_TRACE(std::string(form) + (presolve ? " with presolve" : ""));
-                env.options().set_bool(Option::Presolve, presolve);
-                env.options().set_string(Option::IpmKkt, form);
-                check(solve(problem));
-                EXPECT_FALSE(spans.contains(std::string(kEngine)));
-                EXPECT_TRUE(spans.contains(std::string(kJudge)));
-            }
-        }
+        each_form(problem, true, check);
+        each_form(problem, false, check);
     }
 
     Env env;
@@ -249,7 +252,7 @@ TEST_F(PinnedTest, Leaves)
             EXPECT_EQ(result.point.x, point);
             expect_separates(result, point);
         };
-        everywhere(leaf(point), check);
+        each_form(leaf(point), false, check);
     }
 }
 

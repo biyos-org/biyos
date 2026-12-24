@@ -498,6 +498,7 @@ TEST_P(SolveTest, Warm)
 
 TEST_P(SolveTest, Infeasible)
 {
+    env.options().set_bool(Option::Presolve, false);
     env.options().set_string(Option::IpmGlobalize, "none");
     env.options().set_int(Option::IterationLimit, 30);
     const Model model = biyos::test::infeasible();
@@ -520,6 +521,7 @@ TEST_P(SolveTest, Infeasible)
 
 TEST_P(SolveTest, Unreachable)
 {
+    env.options().set_bool(Option::Presolve, false);
     const Result result = solve(biyos::test::infeasible());
     EXPECT_EQ(result.termination, TerminationStatus::LocallyInfeasible);
     EXPECT_EQ(result.claim, Claim::Local);

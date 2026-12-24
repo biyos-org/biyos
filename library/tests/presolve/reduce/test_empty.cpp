@@ -31,6 +31,7 @@ using biyos::Model;
 using biyos::Offset;
 using biyos::Option;
 using biyos::Real;
+using biyos::presolve::Cause;
 using biyos::presolve::Multipliers;
 using biyos::presolve::Presolver;
 using biyos::presolve::Queue;
@@ -141,6 +142,7 @@ TEST_F(EmptyTest, ConflictBelow)
     ASSERT_TRUE(reduction.conflict.has_value());
     EXPECT_EQ(reduction.conflict->family, Family::Constraint);
     EXPECT_EQ(reduction.conflict->index, 0);
+    EXPECT_EQ(reduction.conflict->cause, Cause::Constant);
     EXPECT_TRUE(reduction.matrix.row(0).kept);
 }
 

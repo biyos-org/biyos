@@ -23,6 +23,16 @@ Variable column(Real lower, Real upper) noexcept
     return {.kind = VariableKind::Continuous, .lower = lower, .upper = upper};
 }
 
+LinearTerm term(Index variable, Real coefficient) noexcept
+{
+    return {.variable = variable, .coefficient = coefficient};
+}
+
+Line row(std::vector<LinearTerm> terms, Real lower, Real upper)
+{
+    return {.constant = 0.0, .terms = std::move(terms), .lower = lower, .upper = upper};
+}
+
 Model model_of(std::span<const Variable> columns, std::span<const Line> lines)
 {
     Model model;

@@ -22,6 +22,7 @@
 #include "presolve/engine.hpp"
 #include "presolve/matrix.hpp"
 #include "presolve/notices.hpp"
+#include "presolve/proof.hpp"
 #include "presolve/reduction.hpp"
 #include "solver/claim.hpp"
 #include "solver/judge.hpp"
@@ -133,17 +134,46 @@ nlp::Problem adapt(Session &session, const Lookup &lookup, const mpcc::Lift &lif
     return nlp::Problem(session.model(), session.evaluation(), lookup, lifted);
 }
 
-presolve::Reduction reduce(const Model &model, presolve::Engine &engine, Timing timing)
+presolve::Reduction reduce(const Model &model,
+                           presolve::Engine &engine,
+                           const Lookup &lookup,
+                           Timing timing)
 {
     const Timer timer(timing.stream, timing.tree, presolve::kModule, "reduce");
     presolve::Reduction reduction = engine.reduce(model, timing);
-    if (reduction.conflict)
+    if (!reduction.conflict)
     {
-        presolve::warn(timing.stream, model, *reduction.conflict);
-        reduction.matrix.restore(model);
-        reduction.steps.clear();
+        return reduction;
     }
+    if (presolve::proves(reduction.matrix, *reduction.conflict, Tolerances(lookup)))
+    {
+        presolve::inform(timing.stream, model, *reduction.conflict);
+        return reduction;
+    }
+    presolve::warn(timing.stream, model, *reduction.conflict);
+    reduction.matrix.restore(model);
+    reduction.steps.clear();
+    reduction.conflict.reset();
     return reduction;
+}
+
+Result refuted(nlp::Problem &problem, const mpcc::Lift &lifted)
+{
+    Point point{.x = lifted.start,
+                .rows = std::vector<Real>(to_size(problem.shape().rows)),
+                .bounds = std::vector<Real>(lifted.start.size())};
+    nlp::clamp_into(problem.variable_bounds(), point.x);
+    const Real objective = problem.sense() * problem.objective(point.x);
+    nlp::cut(point, lifted.prefix);
+    return {
+        .termination = TerminationStatus::Infeasible,
+        .primal = ResultStatus::Infeasible,
+        .dual = ResultStatus::Unknown,
+        .claim = Claim::Global,
+        .objective = objective,
+        .bound = problem.sense() * kNoBound,
+        .point = std::move(point),
+        .report = {.status = TerminationStatus::Infeasible, .claim = Claim::Global, .checks = {}}};
 }
 
 std::unique_ptr<ipm::Pairing> pairing_of(const Registry &registry,
@@ -216,7 +246,11 @@ Result solve(Session &session, std::span<const Real> start)
     const std::unique_ptr<ipm::Pairing> pairing = pairing_of(env.registry(), lookup, lifted);
     ipm::Problem &treated = treat(pairing.get(), problem, lifted, lookup, timing);
     presolve::Engine engine(env.registry(), lookup);
-    const presolve::Reduction reduction = reduce(session.model(), engine, timing);
+    const presolve::Reduction reduction = reduce(session.model(), engine, lookup, timing);
+    if (reduction.conflict)
+    {
+        return refuted(problem, lifted);
+    }
     nlp::Presolved presolved(treated, reduction, engine);
     const mpcc::Measure measure(session.model(), session.evaluation(), lookup, lifted);
     const Root root{.model = session.model(),

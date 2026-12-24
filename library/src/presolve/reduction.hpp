@@ -19,11 +19,21 @@ struct Step
     Index into = kNone;
 };
 
+enum class Cause
+{
+    Doubt,
+    Constant,
+    Bound,
+};
+
 struct Conflict
 {
     Family family;
     Index index;
     Index other = kNone;
+    Cause cause = Cause::Doubt;
+    Index column = kNone;
+    Origins origins = kGiven;
 };
 
 struct Reduction

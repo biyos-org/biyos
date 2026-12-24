@@ -47,7 +47,8 @@ void Empty::do_reduce(const Queue &queue, Reduction &reduction, Queue &)
         }
         if (!accepts(row.bounds, constant->value, tolerances_))
         {
-            reduction.conflict = Conflict{.family = Family::Constraint, .index = i};
+            reduction.conflict =
+                Conflict{.family = Family::Constraint, .index = i, .cause = Cause::Constant};
             return;
         }
         matrix.remove(i);

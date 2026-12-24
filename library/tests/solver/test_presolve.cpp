@@ -1,3 +1,4 @@
+#include "conflicts.hpp"
 #include "core/env/env.hpp"
 #include "core/events/event.hpp"
 #include "core/numbers.hpp"
@@ -6,6 +7,7 @@
 #include "core/numeric/tolerances.hpp"
 #include "core/options/lookup.hpp"
 #include "core/options/options.hpp"
+#include "core/stopping/stopping.hpp"
 #include "lines.hpp"
 #include "model/model.hpp"
 #include "model/session/session.hpp"
@@ -16,9 +18,11 @@
 
 #include <gtest/gtest.h>
 
+#include <algorithm>
 #include <array>
 #include <cmath>
 #include <cstddef>
+#include <map>
 #include <numeric>
 #include <set>
 #include <span>
@@ -31,6 +35,8 @@ namespace
 {
 
 using biyos::Checking;
+using biyos::Claim;
+using biyos::Complement;
 using biyos::Constraint;
 using biyos::Env;
 using biyos::Event;
@@ -39,20 +45,35 @@ using biyos::EventLevel;
 using biyos::Family;
 using biyos::identical;
 using biyos::Index;
+using biyos::kEpsilon;
 using biyos::kInfinity;
+using biyos::Lookup;
 using biyos::Model;
+using biyos::Objective;
 using biyos::ObjectiveSense;
 using biyos::Offset;
 using biyos::Option;
 using biyos::Real;
+using biyos::ResultStatus;
 using biyos::Session;
 using biyos::TerminationStatus;
 using biyos::Tolerances;
 using biyos::solver::Result;
+using biyos::test::column;
 using biyos::test::continuous;
+using biyos::test::crossed_sides;
 using biyos::test::Line;
+using biyos::test::model_of;
+using biyos::test::parallel;
+using biyos::test::past_bound;
+using biyos::test::pinned_empty;
+using biyos::test::pinned_singleton;
+using biyos::test::row;
+using biyos::test::term;
+using biyos::test::two_singletons;
 
 using Reals = std::vector<Real>;
+using Texts = std::vector<std::string>;
 
 constexpr Real kNear = 1e-6;
 constexpr Index kPinned = 1;
@@ -61,12 +82,30 @@ constexpr Real kCoarse = 1e-3;
 constexpr Real kTight = 1e-9;
 constexpr Real kFar = 1e8;
 constexpr std::string_view kConflict =
-    "presolve: constraint 2 cannot be met after presolve, so the solve runs without presolve";
+    "presolve: constraint 1 cannot be met after presolve, so the solve runs without presolve";
 constexpr std::string_view kNamedConflict =
     "presolve: constraint 'cap' cannot be met after presolve, so the solve runs without presolve";
 constexpr std::string_view kMergeConflict =
     "presolve: constraint 0 and constraint 'cap' cannot both be met after presolve, so the solve "
     "runs without presolve";
+constexpr std::string_view kBoundConflict =
+    "presolve: constraint 1 and the upper bound of variable 1 cannot both be met after presolve, "
+    "so the solve runs without presolve";
+constexpr std::string_view kInfeasible = ", so the model is infeasible";
+constexpr std::string_view kProved =
+    "presolve: constraint 2 cannot be met, so the model is infeasible";
+constexpr std::string_view kNamedProved =
+    "presolve: constraint 'cap' cannot be met, so the model is infeasible";
+constexpr std::string_view kProvedBound =
+    "presolve: constraint 'cap' and the upper bound of variable 'y' cannot both be met, "
+    "so the model is infeasible";
+constexpr std::string_view kProvedLower =
+    "presolve: constraint 0 and the lower bound of variable 1 cannot both be met, "
+    "so the model is infeasible";
+constexpr std::string_view kProvedRows =
+    "presolve: constraint 1 and constraint 0 cannot both be met, so the model is infeasible";
+constexpr std::string_view kProvedSides =
+    "presolve: constraint 0 cannot be met, so the model is infeasible";
 constexpr std::string_view kSummary =
     "presolve: fixed: removed 0, tightened 0, pinned 0, booked 1, batches 1; "
     "empty: removed 1, tightened 0, pinned 0, booked 0, batches 1; "
@@ -111,6 +150,49 @@ Model conflicting()
     return model;
 }
 
+Model complemented(Model model)
+{
+    model.add_complements(
+        std::array{Complement{.function = 2, .lower = 0.0, .upper = kInfinity, .multiplier = 1}});
+    return model;
+}
+
+Model maximised(Model model)
+{
+    Objective objective = model.objective(0);
+    objective.sense = ObjectiveSense::Maximize;
+    model.set_objectives(std::array<Index, 1>{0}, std::array{objective});
+    return model;
+}
+
+Model objective_on(Model model)
+{
+    biyos::test::add_objective(model, 0, ObjectiveSense::Minimize);
+    return model;
+}
+
+Model below_bound()
+{
+    const std::array columns{column(1.0, 1.0), column(0.0, 1.0)};
+    const std::array lines{row({term(0, 1.0), term(1, 1.0)}, -kInfinity, -1.0)};
+    return objective_on(model_of(columns, lines));
+}
+
+Model fixed_cap(Real upper)
+{
+    const std::array columns{column(1.0, 1.0)};
+    const std::array lines{row({term(0, 1.0)}, -kInfinity, upper)};
+    return objective_on(model_of(columns, lines));
+}
+
+Model named(Model model, Family family, Index index, std::string_view name)
+{
+    const std::array<Index, 1> indices{index};
+    const std::array<std::string_view, 1> names{name};
+    model.set_names(family, indices, names);
+    return model;
+}
+
 Model unpinned()
 {
     Model model = reducible();
@@ -119,9 +201,9 @@ Model unpinned()
     return model;
 }
 
-std::vector<std::string> fields_of(const Event &event)
+Texts fields_of(const Event &event)
 {
-    std::vector<std::string> fields;
+    Texts fields;
     for (const biyos::Field &field : event.fields)
     {
         fields.push_back(field.name + "=" + field.value);
@@ -212,7 +294,7 @@ struct Linear
 
 Model linear_model(const Linear &linear)
 {
-    Model model = biyos::test::model_of(linear.columns, linear.lines);
+    Model model = model_of(linear.columns, linear.lines);
     std::vector<biyos::LinearTerm> terms;
     std::vector<biyos::QuadraticTerm> squares;
     for (std::size_t j = 0; j < linear.costs.size(); ++j)
@@ -469,7 +551,14 @@ class PresolveTest : public testing::Test
 
     biyos::Hook keep_message()
     {
-        return [this](const Event &event) { messages.insert(event.module + ": " + event.text); };
+        return [this](const Event &event) { keep(event); };
+    }
+
+    void keep(const Event &event)
+    {
+        const std::string text = event.module + ": " + event.text;
+        messages.insert(text);
+        fields[text] = fields_of(event);
     }
 
     biyos::Hook keep_fields()
@@ -494,7 +583,7 @@ class PresolveTest : public testing::Test
 
     void expect_within(Real value, Real lower, Real upper, biyos::Band own) const
     {
-        const Tolerances tolerances{biyos::Lookup(env.options())};
+        const Tolerances tolerances{Lookup(env.options())};
         if (lower > -kInfinity)
         {
             EXPECT_LE(lower - value, tolerances.allowance(lower, own)) << value;
@@ -507,7 +596,7 @@ class PresolveTest : public testing::Test
 
     void expect_holds(const Model &model, std::span<const Line> lines, const Result &result) const
     {
-        if (result.primal != biyos::ResultStatus::Feasible)
+        if (result.primal != ResultStatus::Feasible)
         {
             return;
         }
@@ -542,10 +631,52 @@ class PresolveTest : public testing::Test
         env.options().set_double(Option::FeasRel, kFeastol);
     }
 
+    Real margin()
+    {
+        const Lookup lookup =
+            Lookup(env.options()).filled(biyos::stopping::fills_of(biyos::Stopping::Gap));
+        const Tolerances tolerances(lookup);
+        const Real chained = tolerances.allowance(1.0, {});
+        const Real rounding = 2.0 * kEpsilon;
+        return 2.0 * chained + rounding;
+    }
+
+    bool refuted() const
+    {
+        const auto ends = [](const std::string &message) { return message.ends_with(kInfeasible); };
+        return std::ranges::any_of(messages, ends);
+    }
+
+    void expect_refuted(const Model &model, std::string_view text, const Texts &expected)
+    {
+        const Result reduced = solve(model);
+        EXPECT_TRUE(messages.contains(std::string(text)));
+        EXPECT_EQ(fields[std::string(text)], expected);
+        EXPECT_EQ(reduced.termination, TerminationStatus::Infeasible);
+        EXPECT_EQ(solve_plain(model).primal, ResultStatus::Infeasible);
+    }
+
+    void expect_edge(Real edge, Real outside, Real inside)
+    {
+        EXPECT_GT(outside, edge);
+        EXPECT_LT(inside, edge);
+        const Result proved = solve(fixed_cap(1.0 - outside));
+        EXPECT_TRUE(refuted());
+        EXPECT_EQ(proved.termination, TerminationStatus::Infeasible);
+        EXPECT_EQ(solve_plain(fixed_cap(1.0 - outside)).primal, ResultStatus::Infeasible);
+        messages.clear();
+        const Result kept = solve(fixed_cap(1.0 - inside));
+        EXPECT_FALSE(refuted());
+        const Result plain = solve_plain(fixed_cap(1.0 - inside));
+        EXPECT_EQ(kept.termination, plain.termination);
+        EXPECT_EQ(kept.claim, plain.claim);
+    }
+
     Env env;
     std::set<std::string> spans;
     std::set<std::string> messages;
-    std::vector<std::string> warned;
+    std::map<std::string, Texts> fields;
+    Texts warned;
 };
 
 Linear merged(Real cost, const Line &first, const Line &second)
@@ -619,10 +750,11 @@ TEST_F(PresolveTest, State)
 
 TEST_F(PresolveTest, Conflict)
 {
-    const Result reduced = solve(conflicting());
+    const Model model = objective_on(pinned_empty());
+    const Result reduced = solve(model);
     EXPECT_TRUE(messages.contains(std::string(kConflict)));
-    EXPECT_EQ(warned, (std::vector<std::string>{"family=constraint", "index=2"}));
-    const Result plain = solve_plain(conflicting());
+    EXPECT_EQ(warned, (Texts{"family=constraint", "index=1"}));
+    const Result plain = solve_plain(model);
     EXPECT_EQ(reduced.termination, plain.termination);
     expect_identical(reduced.point.x, plain.point.x, "x");
     expect_identical(reduced.point.rows, plain.point.rows, "row");
@@ -631,24 +763,149 @@ TEST_F(PresolveTest, Conflict)
 
 TEST_F(PresolveTest, NamedConflict)
 {
-    Model model = conflicting();
-    const std::array<Index, 1> rows{2};
-    const std::array<std::string_view, 1> names{"cap"};
-    model.set_names(Family::Constraint, rows, names);
-    solve(model);
+    solve(named(objective_on(pinned_empty()), Family::Constraint, 1, "cap"));
     EXPECT_TRUE(messages.contains(std::string(kNamedConflict)));
 }
 
 TEST_F(PresolveTest, MergeConflict)
 {
     const Linear linear = merged(1.0, pair_line(-kInfinity, 0.0), scaled_pair(2.0, 4.0, kInfinity));
-    Model model = linear_model(linear);
-    const std::array<Index, 1> rows{1};
-    const std::array<std::string_view, 1> names{"cap"};
-    model.set_names(Family::Constraint, rows, names);
-    solve(model);
+    solve(named(linear_model(linear), Family::Constraint, 1, "cap"));
     EXPECT_TRUE(messages.contains(std::string(kMergeConflict)));
-    EXPECT_EQ(warned, (std::vector<std::string>{"family=constraint", "index=0", "other=1"}));
+    EXPECT_EQ(warned, (Texts{"family=constraint", "index=0", "other=1"}));
+}
+
+TEST_F(PresolveTest, Proved)
+{
+    const Result reduced = solve(conflicting());
+    EXPECT_TRUE(messages.contains(std::string(kProved)));
+    EXPECT_EQ(fields[std::string(kProved)], (Texts{"family=constraint", "index=2"}));
+    EXPECT_TRUE(warned.empty());
+    EXPECT_EQ(reduced.termination, TerminationStatus::Infeasible);
+    EXPECT_EQ(reduced.primal, ResultStatus::Infeasible);
+    EXPECT_EQ(reduced.dual, ResultStatus::Unknown);
+    EXPECT_EQ(reduced.claim, Claim::Global);
+    EXPECT_EQ(reduced.report.status, TerminationStatus::Infeasible);
+    EXPECT_EQ(reduced.report.claim, Claim::Global);
+    EXPECT_TRUE(reduced.report.checks.empty());
+    EXPECT_TRUE(identical(reduced.bound, -kInfinity));
+    expect_identical(reduced.point.x, {0.0, 1.0, 0.0}, "x");
+    expect_identical(reduced.point.rows, {0.0, 0.0, 0.0}, "row");
+    expect_identical(reduced.point.bounds, {0.0, 0.0, 0.0}, "bound");
+    EXPECT_NEAR(reduced.objective, 6.0, kNear);
+    EXPECT_FALSE(spans.contains("ipm/form"));
+    EXPECT_EQ(solve_plain(conflicting()).primal, ResultStatus::Infeasible);
+}
+
+TEST_F(PresolveTest, ProvedMaximum)
+{
+    const Result reduced = solve(maximised(conflicting()));
+    EXPECT_TRUE(messages.contains(std::string(kProved)));
+    EXPECT_EQ(reduced.termination, TerminationStatus::Infeasible);
+    EXPECT_NEAR(reduced.objective, 6.0, kNear);
+    EXPECT_TRUE(identical(reduced.bound, kInfinity));
+}
+
+TEST_F(PresolveTest, ProvedComplement)
+{
+    const Result reduced = solve(complemented(conflicting()));
+    EXPECT_TRUE(messages.contains(std::string(kProved)));
+    EXPECT_EQ(reduced.termination, TerminationStatus::Infeasible);
+    expect_identical(reduced.point.x, {0.0, 1.0, 0.0}, "x");
+    expect_identical(reduced.point.rows, {0.0, 0.0, 0.0}, "row");
+    expect_identical(reduced.point.bounds, {0.0, 0.0, 0.0}, "bound");
+}
+
+TEST_F(PresolveTest, ProvedAgain)
+{
+    Session session(env);
+    session.change() = conflicting();
+    const Result first = biyos::solver::solve(session);
+    EXPECT_TRUE(messages.contains(std::string(kProved)));
+    messages.clear();
+    const Result second = biyos::solver::solve(session);
+    EXPECT_TRUE(messages.contains(std::string(kProved)));
+    EXPECT_EQ(second.termination, first.termination);
+    EXPECT_EQ(second.claim, first.claim);
+    expect_identical(second.point.x, first.point.x, "x");
+
+    messages.clear();
+    const Constraint met{.function = 3, .lower = -kInfinity, .upper = 1.5};
+    session.change().set_constraints(std::array<Index, 1>{2}, std::array{met});
+    const Result changed = biyos::solver::solve(session);
+    EXPECT_FALSE(refuted());
+    EXPECT_EQ(changed.primal, ResultStatus::Feasible);
+    EXPECT_NEAR(changed.objective, solve_plain(reducible()).objective, kNear);
+}
+
+TEST_F(PresolveTest, NamedProved)
+{
+    solve(named(conflicting(), Family::Constraint, 2, "cap"));
+    EXPECT_TRUE(messages.contains(std::string(kNamedProved)));
+}
+
+TEST_F(PresolveTest, ProvedBound)
+{
+    const Model capped = named(objective_on(past_bound()), Family::Constraint, 0, "cap");
+    const Texts expected{"family=constraint", "index=0", "variable=0", "bound=upper"};
+    expect_refuted(named(capped, Family::Variable, 0, "y"), kProvedBound, expected);
+}
+
+TEST_F(PresolveTest, ProvedLower)
+{
+    const Texts expected{"family=constraint", "index=0", "variable=1", "bound=lower"};
+    expect_refuted(below_bound(), kProvedLower, expected);
+}
+
+TEST_F(PresolveTest, ProvedRows)
+{
+    const Texts expected{"family=constraint", "index=1", "other=0", "variable=0"};
+    expect_refuted(objective_on(two_singletons()), kProvedRows, expected);
+}
+
+TEST_F(PresolveTest, ProvedSides)
+{
+    const Result reduced = solve(objective_on(crossed_sides()));
+    EXPECT_TRUE(messages.contains(std::string(kProvedSides)));
+    EXPECT_EQ(fields[std::string(kProvedSides)],
+              (Texts{"family=constraint", "index=0", "variable=0"}));
+    EXPECT_EQ(reduced.termination, TerminationStatus::Infeasible);
+}
+
+TEST_F(PresolveTest, Unproved)
+{
+    for (const Model &model :
+         {objective_on(pinned_empty()), objective_on(pinned_singleton()), objective_on(parallel())})
+    {
+        warned.clear();
+        const Result reduced = solve(model);
+        EXPECT_FALSE(warned.empty());
+        const Result plain = solve_plain(model);
+        EXPECT_EQ(reduced.termination, plain.termination);
+        EXPECT_EQ(reduced.claim, plain.claim);
+        expect_identical(reduced.point.x, plain.point.x, "x");
+        expect_identical(reduced.point.rows, plain.point.rows, "row");
+    }
+}
+
+TEST_F(PresolveTest, UnprovedBound)
+{
+    solve(objective_on(pinned_singleton()));
+    EXPECT_TRUE(messages.contains(std::string(kBoundConflict)));
+    EXPECT_EQ(warned, (Texts{"family=constraint", "index=1", "variable=1", "bound=upper"}));
+}
+
+TEST_F(PresolveTest, EdgeDefault)
+{
+    const Real edge = margin();
+    expect_edge(edge, edge * (1.0 + 1e-6), edge * (1.0 - 1e-6));
+}
+
+TEST_F(PresolveTest, EdgeExact)
+{
+    env.options().set_double(Option::FeasAbs, 0.0);
+    env.options().set_double(Option::FeasRel, 0.0);
+    expect_edge(margin(), 0x1p-50, 0x1p-52);
 }
 
 TEST_F(PresolveTest, Checked)
@@ -787,7 +1044,7 @@ TEST_F(PresolveTest, PinPastEdge)
     loosen();
     const Linear linear = chained_pin();
     expect_plain(linear_model(linear), linear.lines);
-    EXPECT_EQ(warned, (std::vector<std::string>{"family=constraint", "index=1"}));
+    EXPECT_EQ(warned, (Texts{"family=constraint", "index=1", "other=0", "variable=0"}));
 }
 
 TEST_F(PresolveTest, RowOrder)
@@ -804,7 +1061,7 @@ TEST_F(PresolveTest, TightFirst)
 {
     const Linear linear = twice_capped();
     expect_plain(at_tolerances(linear, {kTight, kCoarse, kTight}), linear.lines);
-    EXPECT_EQ(warned, (std::vector<std::string>{"family=constraint", "index=2"}));
+    EXPECT_EQ(warned, (Texts{"family=constraint", "index=2", "other=1", "variable=0"}));
 }
 
 TEST_F(PresolveTest, FixedPair)
@@ -820,7 +1077,7 @@ TEST_F(PresolveTest, Contested)
     const Linear linear = contested();
     const Result reduced = expect_plain(at_tolerances(linear, {1.0, 0.0}), linear.lines);
     EXPECT_TRUE(solved(reduced.termination));
-    EXPECT_EQ(warned, (std::vector<std::string>{"family=constraint", "index=1"}));
+    EXPECT_EQ(warned, (Texts{"family=constraint", "index=1"}));
 }
 
 TEST_F(PresolveTest, RefusedPin)
@@ -828,7 +1085,7 @@ TEST_F(PresolveTest, RefusedPin)
     const Linear linear = refused_pin();
     const Result reduced = expect_plain(at_tolerances(linear, {kFeastol, 1e-12}), linear.lines);
     EXPECT_TRUE(solved(reduced.termination));
-    EXPECT_EQ(warned, (std::vector<std::string>{"family=constraint", "index=1"}));
+    EXPECT_EQ(warned, (Texts{"family=constraint", "index=1"}));
 }
 
 TEST_F(PresolveTest, NarrowedBox)
@@ -838,7 +1095,7 @@ TEST_F(PresolveTest, NarrowedBox)
     const Result reduced =
         expect_plain(at_tolerances(linear, {kTight, kTight, kTight}), linear.lines);
     EXPECT_TRUE(solved(reduced.termination));
-    EXPECT_EQ(warned, (std::vector<std::string>{"family=constraint", "index=2"}));
+    EXPECT_EQ(warned, (Texts{"family=constraint", "index=2"}));
 }
 
 TEST_F(PresolveTest, CheckedReplaced)

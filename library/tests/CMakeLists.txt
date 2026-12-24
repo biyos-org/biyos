@@ -394,6 +394,7 @@ target_include_directories(test_linalg PRIVATE linalg/factor/utils linalg/lu/uti
 target_link_libraries(test_linalg PRIVATE biyos_internal)
 
 biyos_add_test(test_solver
+    presolve/utils/conflicts.cpp
     presolve/utils/lines.cpp
     solver/bound/test_dual.cpp
     solver/bound/test_infeasible.cpp
@@ -466,8 +467,10 @@ biyos_add_test(test_presolve
     presolve/test_duals.cpp
     presolve/test_engine.cpp
     presolve/test_matrix.cpp
+    presolve/test_proof.cpp
     presolve/test_unmet.cpp
     presolve/utils/candidates.cpp
+    presolve/utils/conflicts.cpp
     presolve/utils/lines.cpp
     presolve/utils/registered.cpp
     presolve/utils/sides.cpp)

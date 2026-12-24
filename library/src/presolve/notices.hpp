@@ -25,5 +25,6 @@ struct Tally
 
 void summarize(Stream stream, std::span<const Tally> tallies) noexcept;
 void warn(Stream stream, const Model &model, const Conflict &conflict) noexcept;
+void inform(Stream stream, const Model &model, const Conflict &conflict) noexcept;
 
 }

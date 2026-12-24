@@ -1,7 +1,6 @@
 #include "presolve/unmet.hpp"
 
 #include "core/numbers.hpp"
-#include "core/numeric/identical.hpp"
 #include "core/numeric/tolerances.hpp"
 #include "model/model.hpp"
 #include "presolve/bounds/derive.hpp"
@@ -17,15 +16,6 @@ namespace biyos::presolve
 
 namespace
 {
-
-bool derived(const Limits &limits) noexcept
-{
-    const Origins &origins = limits.origins;
-    const Band &band = limits.bounds.band;
-    const bool narrowed = !identical(band.absolute, limits.own.absolute) ||
-                          !identical(band.relative, limits.own.relative);
-    return narrowed || origins.lower.row != kNone || origins.upper.row != kNone;
-}
 
 bool altered(const Matrix &matrix, Index row) noexcept
 {

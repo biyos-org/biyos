@@ -19,8 +19,6 @@ namespace biyos::presolve
 namespace
 {
 
-constexpr Origins kGiven{.lower = {.row = kNone, .reach = 0.0},
-                         .upper = {.row = kNone, .reach = 0.0}};
 constexpr Range kOpen{.lower = -kInfinity, .upper = kInfinity};
 
 Limits limits_of(Real lower, Real upper, Tolerance tolerance) noexcept
@@ -116,6 +114,15 @@ void narrow(Limits &limits, Band band, Range edges) noexcept
     limits.edges = edges;
 }
 
+}
+
+bool derived(const Limits &limits) noexcept
+{
+    const Origins &origins = limits.origins;
+    const Band &band = limits.bounds.band;
+    const bool narrowed = !identical(band.absolute, limits.own.absolute) ||
+                          !identical(band.relative, limits.own.relative);
+    return narrowed || origins.lower.row != kNone || origins.upper.row != kNone;
 }
 
 Matrix::Matrix(const Model &model)

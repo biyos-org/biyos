@@ -43,6 +43,9 @@ struct Origins
     Origin upper;
 };
 
+inline constexpr Origins kGiven{.lower = {.row = kNone, .reach = 0.0},
+                                .upper = {.row = kNone, .reach = 0.0}};
+
 struct Limits
 {
     Bounds bounds;
@@ -65,6 +68,8 @@ struct Column : Limits
     Range extent;
     bool booked;
 };
+
+bool derived(const Limits &limits) noexcept;
 
 struct Lines
 {
