@@ -1,6 +1,5 @@
 #include "linalg/lu/update.hpp"
 
-#include "core/env/error.hpp"
 #include "core/numeric/finite.hpp"
 #include "core/numeric/zero.hpp"
 #include "core/options/options.hpp"
@@ -98,9 +97,9 @@ void insert_spike(Updates &updates, Index step, Index position, std::span<const 
     Upper &upper = updates.upper;
     for (std::size_t k = 0; k < spike.size(); ++k)
     {
-        if (kept(spike, k, step) && !insert(upper, to_index(k), position, spike[k]))
+        if (kept(spike, k, step))
         {
-            throw Error(ErrorKind::Internal, "LU update", "ran out of room for U");
+            insert(upper, to_index(k), position, spike[k]);
         }
     }
 }
@@ -202,10 +201,7 @@ void apply(Updates &updates,
     detach_column(upper, position);
     detach_row(upper, step);
     const Offset added = candidate.entries - 1 - to_offset(spare.steps.size());
-    if (!reserve_column(upper, position, to_index(to_size(added))))
-    {
-        throw Error(ErrorKind::Internal, "LU update", "ran out of room for U");
-    }
+    reserve_column(upper, position, to_index(to_size(added)));
     insert_spike(updates, step, position, spike);
     upper.diagonal[to_size(step)] = candidate.diagonal;
     move_last(upper, step);

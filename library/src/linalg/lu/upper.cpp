@@ -1,5 +1,7 @@
 #include "linalg/lu/upper.hpp"
 
+#include "core/env/error.hpp"
+
 #include <algorithm>
 #include <numeric>
 #include <span>
@@ -9,6 +11,14 @@ namespace biyos::linalg::lu
 
 namespace
 {
+
+void check_room(bool room)
+{
+    if (!room)
+    {
+        throw Error(ErrorKind::Internal, "LU update", "ran out of room for U");
+    }
+}
 
 std::vector<Index> column_lengths(const Factors &factors, Index size)
 {
@@ -106,23 +116,19 @@ void detach_row(Upper &upper, Index step) noexcept
     upper.rows.clear(step);
 }
 
-bool reserve_column(Upper &upper, Index position, Index count) noexcept
+void reserve_column(Upper &upper, Index position, Index count)
 {
-    return upper.columns.reserve(position, count);
+    check_room(upper.columns.reserve(position, count));
 }
 
-bool insert(Upper &upper, Index step, Index position, Real value) noexcept
+void insert(Upper &upper, Index step, Index position, Real value)
 {
-    if (!upper.rows.reserve(step, 1) || !upper.columns.reserve(position, 1))
-    {
-        return false;
-    }
+    check_room(upper.rows.reserve(step, 1) && upper.columns.reserve(position, 1));
     const Index row_slot = upper.rows.length(step);
     const Index column_slot = upper.columns.length(position);
     upper.rows.append(step, Link{.index = position, .slot = column_slot}, value);
     upper.columns.append(position, Link{.index = step, .slot = row_slot});
     ++upper.entries;
-    return true;
 }
 
 void move_last(Upper &upper, Index step) noexcept

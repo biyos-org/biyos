@@ -1,6 +1,7 @@
 #include "basis.hpp"
 #include "bounds.hpp"
 #include "core/env/env.hpp"
+#include "core/env/error.hpp"
 #include "core/numbers.hpp"
 #include "core/numeric/identical.hpp"
 #include "core/numeric/tolerances.hpp"
@@ -26,6 +27,7 @@ namespace
 {
 
 using biyos::Env;
+using biyos::ErrorKind;
 using biyos::identical;
 using biyos::Index;
 using biyos::Lookup;
@@ -53,6 +55,7 @@ using biyos::test::below;
 using biyos::test::Column;
 using biyos::test::Draw;
 using biyos::test::Engine;
+using biyos::test::failure;
 using biyos::test::Growth;
 using biyos::test::growth_of;
 using biyos::test::linked;
@@ -674,6 +677,19 @@ TEST_F(LuUpdateTest, TransposedNoise)
         }
         EXPECT_EQ(solved_transposed(lu, c), expected);
     }
+}
+
+TEST_F(LuUpdateTest, Room)
+{
+    const Basis basis = basis_of(2, {}, {0, 1});
+    Lu lu(tolerances_, kStore);
+    factored(lu, basis);
+    Upper upper;
+    load(upper, lu.factors(), 2, 0);
+    insert(upper, 0, 1, 1.0);
+    const std::string expected = "internal error: LU update: ran out of room for U";
+    EXPECT_EQ(failure([&] { insert(upper, 1, 0, 1.0); }, ErrorKind::Internal), expected);
+    EXPECT_EQ(failure([&] { reserve_column(upper, 0, 3); }, ErrorKind::Internal), expected);
 }
 
 TEST_F(LuUpdateTest, Disagreeing)
