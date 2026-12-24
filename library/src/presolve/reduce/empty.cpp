@@ -21,9 +21,9 @@ bool droppable(const Row &row) noexcept
     return row.kept && row.affine && row.live == 0;
 }
 
-bool outside(Noisy activity, Noisy lower, Noisy upper) noexcept
+bool accepts(const Bounds &bounds, Real activity, const Tolerances &tolerances) noexcept
 {
-    return conflicts(Side::Lower, activity, upper) || conflicts(Side::Upper, activity, lower);
+    return tolerances.satisfies(activity, bounds.lower, bounds.upper, bounds.band);
 }
 
 }
@@ -45,14 +45,7 @@ void Empty::do_reduce(const Queue &queue, Reduction &reduction, Queue &)
         {
             continue;
         }
-        const Real chained = chained_of(matrix, i, tolerances_);
-        const Noisy activity{
-            .value = constant->value,
-            .noise = reach_of(0.0, chained, constant->noise, 1.0).full,
-        };
-        const Noisy lower = given_of(row.bounds.lower, row.bounds.band, tolerances_);
-        const Noisy upper = given_of(row.bounds.upper, row.bounds.band, tolerances_);
-        if (outside(activity, lower, upper))
+        if (!accepts(row.bounds, constant->value, tolerances_))
         {
             reduction.conflict = Conflict{.family = Family::Constraint, .index = i};
             return;

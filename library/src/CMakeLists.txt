@@ -392,6 +392,7 @@ add_library(biyos_internal ${internal_kind}
     presolve/bricks.cpp
     presolve/derive.cpp
     presolve/duals.cpp
+    presolve/edges.cpp
     presolve/engine.cpp
     presolve/matrix.cpp
     presolve/notices.cpp
@@ -399,6 +400,8 @@ add_library(biyos_internal ${internal_kind}
     presolve/reduce/fixed.cpp
     presolve/reduce/reduce.cpp
     presolve/reduce/singleton.cpp
+    presolve/side.cpp
+    presolve/unmet.cpp
     relax/convexity.cpp
     relax/envelopes/product.cpp
     relax/envelopes/square.cpp

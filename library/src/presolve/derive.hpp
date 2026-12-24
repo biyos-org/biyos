@@ -3,54 +3,43 @@
 #include "core/numbers.hpp"
 #include "core/numeric/tolerances.hpp"
 #include "presolve/matrix.hpp"
+#include "presolve/side.hpp"
 
 #include <optional>
-#include <span>
 
 namespace biyos::presolve
 {
 
-enum class Side
+struct Relation
 {
-    Lower,
-    Upper,
+    Noisy constant;
+    Real coefficient;
+    Real chained;
+    Bounds bounds;
 };
 
-struct Reach
+enum class Outcome
 {
-    Real full;
-    Real own;
+    Same,
+    Narrowed,
+    Tightened,
+    Crossed,
 };
 
-struct Derived
-{
-    Real value;
-    Reach reach;
-};
-
-struct Source
-{
-    Real bound;
-    Band own;
-    Real scale;
-};
-
-Side opposite(Side side) noexcept;
-Real &bound_at(Bounds &bounds, Side side) noexcept;
-Real bound_at(const Bounds &bounds, Side side) noexcept;
-Origin &origin_at(Origins &origins, Side side) noexcept;
-const Origin &origin_at(const Origins &origins, Side side) noexcept;
 Noisy bound_of(const Column &column, Side side, const Tolerances &tolerances) noexcept;
 std::optional<Noisy> constant_of(const Matrix &matrix, Index row) noexcept;
 Real chained_of(const Matrix &matrix, Index row, const Tolerances &tolerances) noexcept;
 Reach reach_of(Real allowance, Real chained, Real rounding, Real scale) noexcept;
 Noisy given_of(Real bound, Band own, const Tolerances &tolerances) noexcept;
 bool tighter(Side side, Noisy derived, Real bound) noexcept;
-Band tightest_of(std::span<const Source> sources,
-                 Real rounding,
-                 const Tolerances &tolerances) noexcept;
-std::optional<Real> meet(Derived derived, Noisy opposite) noexcept;
+std::optional<Candidates> candidates_of(const Relation &relation,
+                                        const Tolerances &tolerances) noexcept;
+std::optional<Real> meet(Side side, Derived derived, Noisy opposite) noexcept;
 bool conflicts(Side side, Noisy derived, Noisy opposite) noexcept;
+Outcome tighten(Column &column,
+                const Candidates &candidates,
+                Index from,
+                const Tolerances &tolerances) noexcept;
 bool admits(const Origins &origins,
             Real value,
             const Bounds &user,

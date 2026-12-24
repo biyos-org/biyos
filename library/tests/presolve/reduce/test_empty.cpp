@@ -15,6 +15,7 @@
 #include <gtest/gtest.h>
 
 #include <array>
+#include <cmath>
 #include <memory>
 #include <span>
 #include <vector>
@@ -157,21 +158,15 @@ TEST_F(EmptyTest, WithinMargin)
     EXPECT_FALSE(reduction.matrix.row(0).kept);
 }
 
-TEST_F(EmptyTest, ChainedMargin)
+TEST_F(EmptyTest, PinnedSlack)
 {
     const Reduction reduction = fixed_then_empty(pinned_sum(0.3 + 2e-6, kInfinity), 1e-6);
-    EXPECT_FALSE(reduction.conflict.has_value());
-    EXPECT_FALSE(reduction.matrix.row(0).kept);
+    ASSERT_TRUE(reduction.conflict.has_value());
+    EXPECT_EQ(reduction.conflict->index, 0);
+    EXPECT_TRUE(reduction.matrix.row(0).kept);
 }
 
-TEST_F(EmptyTest, WholeChainedMargin)
-{
-    const Reduction reduction = fixed_then_empty(pinned_sum(0.3 + 2.5e-6, kInfinity), 1e-6);
-    EXPECT_FALSE(reduction.conflict.has_value());
-    EXPECT_FALSE(reduction.matrix.row(0).kept);
-}
-
-TEST_F(EmptyTest, BeyondChainedMargin)
+TEST_F(EmptyTest, BeyondMargin)
 {
     const Reduction reduction = fixed_then_empty(pinned_sum(0.3 + 4e-6, kInfinity), 1e-6);
     EXPECT_TRUE(reduction.conflict.has_value());
@@ -180,8 +175,17 @@ TEST_F(EmptyTest, BeyondChainedMargin)
 TEST_F(EmptyTest, RoundingAtZeroTolerance)
 {
     const Reduction reduction = fixed_then_empty(pinned_sum(0.3, 0.3), 0.0);
-    EXPECT_FALSE(reduction.conflict.has_value());
-    EXPECT_FALSE(reduction.matrix.row(0).kept);
+    ASSERT_TRUE(reduction.conflict.has_value());
+    EXPECT_EQ(reduction.conflict->index, 0);
+    EXPECT_TRUE(reduction.matrix.row(0).kept);
+}
+
+TEST_F(EmptyTest, CancelledTerms)
+{
+    const Real second = -std::nextafter(1.0, 0.0);
+    const Reduction reduction = fixed_then_empty(pinned_huge(1.0, second, 0.0), 1e-6);
+    ASSERT_TRUE(reduction.conflict.has_value());
+    EXPECT_EQ(reduction.conflict->index, 0);
 }
 
 TEST_F(EmptyTest, ConflictAtZeroTolerance)

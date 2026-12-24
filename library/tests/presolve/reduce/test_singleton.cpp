@@ -1,6 +1,7 @@
 #include "core/numbers.hpp"
 #include "core/numeric/identical.hpp"
 #include "core/numeric/limits.hpp"
+#include "core/numeric/tolerances.hpp"
 #include "core/options/options.hpp"
 #include "expr/forms/terms.hpp"
 #include "lines.hpp"
@@ -16,6 +17,7 @@
 
 #include <array>
 #include <cmath>
+#include <cstddef>
 #include <memory>
 #include <span>
 #include <vector>
@@ -32,6 +34,7 @@ using biyos::Model;
 using biyos::Offset;
 using biyos::Option;
 using biyos::Real;
+using biyos::Tolerances;
 using biyos::Variable;
 using biyos::presolve::Box;
 using biyos::presolve::Column;
@@ -45,9 +48,19 @@ using biyos::test::model_of;
 using biyos::test::reduction_of;
 using biyos::test::Sides;
 using biyos::test::sides_of;
+using biyos::test::tolerances_at;
 
 constexpr Real kFeastol = 1e-6;
+constexpr Real kCoarse = 1e-3;
+constexpr std::array<Index, 1> kFirst{0};
+constexpr Real kSlop = 4.0;
 const Real kAbove = std::nextafter(1.0, 2.0);
+
+void expect_slack(Real band, Real allowance, Real size, Real scale)
+{
+    EXPECT_LE(band, allowance / scale);
+    EXPECT_GE(band, (allowance - kSlop * kEpsilon * size) / scale);
+}
 
 Line single(Real coefficient, Real constant, Real lower, Real upper)
 {
@@ -93,6 +106,30 @@ Model chained_partner()
     return model_of(columns, lines);
 }
 
+Line shifted(Real coefficient, Real lower, Real upper)
+{
+    return {
+        .constant = 0.0,
+        .terms = {{.variable = 0, .coefficient = coefficient}, {.variable = 1, .coefficient = 1.0}},
+        .lower = lower,
+        .upper = upper};
+}
+
+Model offset_row(Variable variable, Real offset, const Line &line)
+{
+    return model_of(std::array{variable, column(offset, offset)}, std::array{line});
+}
+
+Model thin()
+{
+    Model model = offset_row(column(0.0, kInfinity),
+                             99.9862874527135,
+                             shifted(-1e-300, 99.98628745271348, kInfinity));
+    const std::array<Index, 1> row{0};
+    model.set_tolerances(Family::Constraint, row, std::array{0.0}, std::array{1e-16});
+    return model;
+}
+
 Model quadratic_beside()
 {
     Model model =
@@ -126,6 +163,14 @@ class SingletonTest : public biyos::test::Registered
     Reduction reduced(const Model &model, const Queue &queue)
     {
         Reduction reduction = reduction_of(model);
+        made("singleton")->reduce(queue, reduction, changes);
+        return reduction;
+    }
+
+    Reduction reduced_beside(const Model &model, const Queue &queue)
+    {
+        Reduction reduction = reduction_of(model);
+        reduction.matrix.book(1);
         made("singleton")->reduce(queue, reduction, changes);
         return reduction;
     }
@@ -190,7 +235,7 @@ TEST_F(SingletonTest, BothSides)
     EXPECT_EQ(bounded.origins.lower.row, 0);
     EXPECT_EQ(bounded.origins.upper.row, 0);
     EXPECT_TRUE(identical(bounded.bounds.band.relative, 0.0));
-    EXPECT_TRUE(identical(bounded.bounds.band.absolute, kFeastol));
+    expect_slack(bounded.bounds.band.absolute, 3.0 * kFeastol, 2.0 + 3.0 * kFeastol, 2.0);
 }
 
 TEST_F(SingletonTest, ScaledBand)
@@ -199,7 +244,7 @@ TEST_F(SingletonTest, ScaledBand)
         reduced(one_row(column(0.0, 10.0), single(4.0, 0.0, 2.0, kInfinity)), kRow);
     const Column &bounded = reduction.matrix.column(0);
     EXPECT_TRUE(identical(bounded.bounds.lower, 0.5));
-    EXPECT_TRUE(identical(bounded.bounds.band.absolute, kFeastol * 2.0 / 4.0));
+    expect_slack(bounded.bounds.band.absolute, 2.0 * kFeastol, 2.0 + 2.0 * kFeastol, 4.0);
 }
 
 TEST_F(SingletonTest, Negative)
@@ -225,6 +270,87 @@ TEST_F(SingletonTest, Loose)
     EXPECT_EQ(reduction.matrix.n_tightened(), 0);
 }
 
+TEST_F(SingletonTest, NearCap)
+{
+    const Reduction reduction =
+        reduced(one_row(column(-1.0, 0.0), single(1000.0, 0.0, -kInfinity, 0.0)), kRow);
+    const Column &bounded = reduction.matrix.column(0);
+    EXPECT_TRUE(identical(bounded.bounds.upper, 0.0));
+    expect_slack(bounded.bounds.band.absolute, kFeastol, kFeastol, 1000.0);
+    EXPECT_TRUE(identical(bounded.bounds.band.relative, 0.0));
+    EXPECT_EQ(bounded.origins.upper.row, kNone);
+    EXPECT_FALSE(reduction.matrix.row(0).kept);
+    EXPECT_TRUE(changes.columns.empty());
+    EXPECT_EQ(reduction.matrix.n_tightened(), 0);
+}
+
+TEST_F(SingletonTest, EqualTighter)
+{
+    Model model = one_row(column(0.0, 1.0), single(1.0, 0.0, -kInfinity, 1.0));
+    model.set_tolerances(Family::Constraint, kFirst, std::array{1e-9}, std::array{0.0});
+    const Reduction reduction = reduced(model, kRow);
+    const Column &bounded = reduction.matrix.column(0);
+    expect_slack(bounded.bounds.band.absolute, 1e-9, 1.0 + 1e-9, 1.0);
+    EXPECT_EQ(bounded.origins.upper.row, kNone);
+}
+
+TEST_F(SingletonTest, EqualLooser)
+{
+    Model model = one_row(column(0.0, 1.0), single(1.0, 0.0, -kInfinity, 1.0));
+    model.set_tolerances(Family::Constraint, kFirst, std::array{1e-3}, std::array{0.0});
+    const Reduction reduction = reduced(model, kRow);
+    const Column &bounded = reduction.matrix.column(0);
+    EXPECT_TRUE(identical(bounded.bounds.band.absolute, bounded.own.absolute));
+    EXPECT_TRUE(identical(bounded.bounds.band.relative, bounded.own.relative));
+}
+
+TEST_F(SingletonTest, EqualShifted)
+{
+    constexpr Real kShift = 1000.0;
+    const Tolerances tolerances = tolerances_at(kFeastol);
+    const Reduction reduction =
+        reduced(one_row(column(0.0, kShift), single(1.0, -kShift, -kInfinity, 0.0)), kRow);
+    const Column &bounded = reduction.matrix.column(0);
+    EXPECT_TRUE(identical(bounded.bounds.upper, kShift));
+    EXPECT_LE(tolerances.allowance(kShift, bounded.bounds.band), kFeastol);
+}
+
+TEST_F(SingletonTest, SmallScaleGap)
+{
+    env_.options().set_double(Option::FeasAbs, kCoarse);
+    env_.options().set_double(Option::FeasRel, kCoarse);
+    const Reduction reduction =
+        reduced(one_row(column(0.0, 1.5), single(kCoarse, 0.0, kCoarse, kInfinity)), kRow);
+    const Column &bounded = reduction.matrix.column(0);
+    EXPECT_TRUE(identical(bounded.bounds.lower, 1.0));
+    EXPECT_TRUE(identical(bounded.bounds.upper, 1.5));
+    EXPECT_EQ(reduction.matrix.n_pinned(), 0);
+}
+
+TEST_F(SingletonTest, PinMeetsRow)
+{
+    const Tolerances tolerances = tolerances_at(kFeastol);
+    for (const Real k : {1.5, 1.9})
+    {
+        const std::array lines{single(1.0, 0.0, -kInfinity, 1.0),
+                               single(2.0, 0.0, 2.0 + 2.0 * k * kFeastol, kInfinity)};
+        const Reduction reduction = reduced(one_column(column(0.0, 10.0), lines), kRows);
+        ASSERT_FALSE(reduction.conflict.has_value()) << k;
+        const Column &pinned = reduction.matrix.column(0);
+        ASSERT_TRUE(identical(pinned.bounds.lower, pinned.bounds.upper)) << k;
+        const Real x = pinned.bounds.lower;
+        for (const Index i : {0, 1})
+        {
+            const biyos::presolve::Row &row = reduction.matrix.row(i);
+            const Real activity = lines[static_cast<std::size_t>(i)].terms[0].coefficient * x;
+            EXPECT_TRUE(tolerances.satisfies_lower(activity, row.bounds.lower, row.bounds.band))
+                << k;
+            EXPECT_TRUE(tolerances.satisfies_upper(activity, row.bounds.upper, row.bounds.band))
+                << k;
+        }
+    }
+}
+
 TEST_F(SingletonTest, WithinRounding)
 {
     const Real right = std::nextafter(std::nextafter(3.0, 4.0), 4.0);
@@ -237,12 +363,23 @@ TEST_F(SingletonTest, WithinRounding)
 
 TEST_F(SingletonTest, NoisyConstant)
 {
+    const Real offset = 1e6;
+    const Real right = std::nextafter(offset + 3.0, kInfinity);
+    const Reduction reduction =
+        reduced_beside(offset_row(column(1.0, 10.0), offset, shifted(3.0, right, kInfinity)), kRow);
+    EXPECT_FALSE(reduction.matrix.row(0).kept);
+    EXPECT_TRUE(identical(reduction.matrix.column(0).bounds.lower, 1.0));
+    EXPECT_EQ(reduction.matrix.n_tightened(), 0);
+}
+
+TEST_F(SingletonTest, ExactConstant)
+{
     const Real constant = 1e6;
     const Real right = std::nextafter(constant + 3.0, kInfinity);
     const Reduction reduction =
         reduced(one_row(column(1.0, 10.0), single(3.0, constant, right, kInfinity)), kRow);
-    EXPECT_TRUE(identical(reduction.matrix.column(0).bounds.lower, 1.0));
-    EXPECT_EQ(reduction.matrix.n_tightened(), 0);
+    EXPECT_GT(reduction.matrix.column(0).bounds.lower, 1.0);
+    EXPECT_EQ(reduction.matrix.n_tightened(), 1);
 }
 
 TEST_F(SingletonTest, ZeroTolerance)
@@ -251,9 +388,9 @@ TEST_F(SingletonTest, ZeroTolerance)
     env_.options().set_double(Option::FeasRel, 0.0);
     const Reduction reduction =
         reduced(one_row(column(0.0, 10.0), single(2.0, 0.0, 3.0, kInfinity)), kRow);
-    const Column &bounded = reduction.matrix.column(0);
-    EXPECT_TRUE(identical(bounded.bounds.lower, 1.5));
-    EXPECT_TRUE(identical(bounded.bounds.band.absolute, 3.0 * kEpsilon));
+    EXPECT_TRUE(reduction.matrix.row(0).kept);
+    EXPECT_TRUE(reduction.steps.empty());
+    EXPECT_TRUE(identical(reduction.matrix.column(0).bounds.lower, 0.0));
 }
 
 TEST_F(SingletonTest, TwoRows)
@@ -321,15 +458,34 @@ TEST_F(SingletonTest, UlpBox)
     EXPECT_EQ(bounded.origins.upper.row, 0);
 }
 
-TEST_F(SingletonTest, WithinMargin)
+TEST_F(SingletonTest, PastBox)
 {
     const Reduction reduction =
         reduced(one_row(column(0.0, 1.0), single(1.0, 0.0, 1.0 + 1.5e-6, kInfinity)), kRow);
+    ASSERT_TRUE(reduction.conflict.has_value());
+    EXPECT_EQ(reduction.conflict->index, 0);
+    EXPECT_TRUE(identical(reduction.matrix.column(0).bounds.upper, 1.0));
+}
+
+TEST_F(SingletonTest, ThinKept)
+{
+    const Reduction reduction = reduced_beside(thin(), kRow);
+    const Column &bounded = reduction.matrix.column(0);
+    EXPECT_TRUE(reduction.matrix.row(0).kept);
+    EXPECT_FALSE(reduction.conflict.has_value());
+    EXPECT_TRUE(reduction.steps.empty());
+    EXPECT_TRUE(identical(bounded.bounds.lower, 0.0));
+    EXPECT_TRUE(identical(bounded.bounds.upper, kInfinity));
+}
+
+TEST_F(SingletonTest, FixedBeside)
+{
+    const Reduction reduction =
+        reduced(one_row(column(1.0, 1.0), single(1.0, 0.0, 1.0 + 1e-7, kInfinity)), kRow);
     const Column &bounded = reduction.matrix.column(0);
     EXPECT_FALSE(reduction.conflict.has_value());
-    EXPECT_TRUE(identical(bounded.bounds.lower, bounded.bounds.upper));
-    EXPECT_GE(bounded.bounds.lower, 1.0);
-    EXPECT_LE(bounded.bounds.lower, 1.0 + 1.5e-6);
+    EXPECT_TRUE(identical(bounded.bounds.lower, 1.0));
+    EXPECT_TRUE(identical(bounded.bounds.upper, 1.0));
 }
 
 TEST_F(SingletonTest, Conflict)
@@ -354,16 +510,13 @@ TEST_F(SingletonTest, ConflictStops)
     EXPECT_TRUE(reduction.matrix.row(1).kept);
 }
 
-TEST_F(SingletonTest, ChainedMeet)
+TEST_F(SingletonTest, ChainedCrossed)
 {
     Reduction reduction = reduction_of(chained_partner());
     reduction.matrix.book(1);
     made("singleton")->reduce(kRows, reduction, changes);
-    const Column &bounded = reduction.matrix.column(0);
-    EXPECT_FALSE(reduction.conflict.has_value());
-    EXPECT_TRUE(identical(bounded.bounds.lower, bounded.bounds.upper));
-    EXPECT_EQ(bounded.origins.lower.row, 0);
-    EXPECT_EQ(bounded.origins.upper.row, 1);
+    ASSERT_TRUE(reduction.conflict.has_value());
+    EXPECT_EQ(reduction.conflict->index, 1);
 }
 
 TEST_F(SingletonTest, ConflictNegative)

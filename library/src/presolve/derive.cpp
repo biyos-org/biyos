@@ -1,20 +1,25 @@
 #include "presolve/derive.hpp"
 
 #include "core/numbers.hpp"
+#include "core/numeric/finite.hpp"
 #include "core/numeric/limits.hpp"
 #include "core/numeric/tolerances.hpp"
+#include "presolve/edges.hpp"
 #include "presolve/matrix.hpp"
+#include "presolve/side.hpp"
 
 #include <algorithm>
 #include <cmath>
+#include <cstddef>
 #include <optional>
-#include <span>
 
 namespace biyos::presolve
 {
 
 namespace
 {
+
+constexpr Real kRoundings = 2.0;
 
 Real value_of(const Column &column) noexcept
 {
@@ -33,38 +38,105 @@ bool beyond(Side side, Noisy derived, Noisy bound) noexcept
     return false;
 }
 
+Side side_of(Side row_side, Real coefficient) noexcept
+{
+    return coefficient > 0.0 ? row_side : opposite(row_side);
 }
 
-Side opposite(Side side) noexcept
+std::optional<Candidate> candidate_of(const Relation &relation,
+                                      Side row_side,
+                                      const Tolerances &tolerances) noexcept
 {
-    switch (side)
+    const Real bound = bound_at(relation.bounds, row_side);
+    const Real coefficient = relation.coefficient;
+    const Real difference = bound - relation.constant.value;
+    const Real scale = std::abs(coefficient);
+    const Real allowance = tolerances.allowance(bound, relation.bounds.band);
+    const Real unit = kRoundings * kEpsilon;
+    const Real rounding =
+        relation.constant.noise + (unit * std::abs(difference) + unit * allowance);
+    const Derived derived{.value = difference / coefficient,
+                          .rounding = rounding / scale,
+                          .reach = reach_of(allowance, relation.chained, rounding, scale)};
+    const bool finite = std::isfinite(derived.value) && std::isfinite(derived.reach.full);
+    if (!finite || derived.reach.radius < derived.rounding)
     {
-    case Side::Lower:
-        return Side::Upper;
-    case Side::Upper:
-        return Side::Lower;
+        return std::nullopt;
     }
-    return side;
+    return Candidate{.side = side_of(row_side, coefficient), .derived = derived};
 }
 
-Real &bound_at(Bounds &bounds, Side side) noexcept
+Outcome pin(Column &column, Real value) noexcept
 {
-    return side == Side::Lower ? bounds.lower : bounds.upper;
+    if (!inside(column, value))
+    {
+        return Outcome::Crossed;
+    }
+    column.bounds.lower = value;
+    column.bounds.upper = value;
+    return Outcome::Tightened;
 }
 
-Real bound_at(const Bounds &bounds, Side side) noexcept
+Outcome tighten_side(Column &column,
+                     const Candidate &candidate,
+                     Index from,
+                     const Tolerances &tolerances) noexcept
 {
-    return side == Side::Lower ? bounds.lower : bounds.upper;
+    const Side side = candidate.side;
+    const Derived &derived = candidate.derived;
+    const Noisy rounded{.value = derived.value, .noise = derived.rounding};
+    if (!tighter(side, rounded, bound_at(column.bounds, side)))
+    {
+        return Outcome::Same;
+    }
+    const Noisy other = bound_of(column, opposite(side), tolerances);
+    origin_at(column.origins, side) = {.row = from, .reach = derived.reach.full};
+    if (const std::optional<Real> value = meet(side, derived, other))
+    {
+        return pin(column, *value);
+    }
+    if (conflicts(side, {.value = derived.value, .noise = derived.reach.full}, other))
+    {
+        return Outcome::Crossed;
+    }
+    bound_at(column.bounds, side) = derived.value;
+    return Outcome::Tightened;
 }
 
-Origin &origin_at(Origins &origins, Side side) noexcept
+Outcome tighten_sides(Column &column,
+                      const Candidates &candidates,
+                      Index from,
+                      const Tolerances &tolerances) noexcept
 {
-    return side == Side::Lower ? origins.lower : origins.upper;
+    Outcome outcome = Outcome::Same;
+    for (const std::optional<Candidate> &candidate : candidates)
+    {
+        if (!candidate)
+        {
+            continue;
+        }
+        const Outcome side = tighten_side(column, *candidate, from, tolerances);
+        if (side == Outcome::Crossed)
+        {
+            return side;
+        }
+        if (side == Outcome::Tightened)
+        {
+            outcome = side;
+        }
+    }
+    return outcome;
 }
 
-const Origin &origin_at(const Origins &origins, Side side) noexcept
+void narrow(Column &column, const Tolerances &tolerances) noexcept
 {
-    return side == Side::Lower ? origins.lower : origins.upper;
+    const Band band = band_within(column, tolerances);
+    if (narrower(band, column, tolerances))
+    {
+        column.bounds.band = band;
+    }
+}
+
 }
 
 Noisy bound_of(const Column &column, Side side, const Tolerances &tolerances) noexcept
@@ -83,7 +155,7 @@ std::optional<Noisy> constant_of(const Matrix &matrix, Index row) noexcept
     const Real constant = matrix.row(row).constant;
     Real value = constant;
     Real size = std::abs(constant);
-    Real summands = 1.0;
+    Real summands = 0.0;
     for (const Entry &entry : matrix.row_entries(row))
     {
         const Column &column = matrix.column(entry.index);
@@ -121,7 +193,8 @@ Real chained_of(const Matrix &matrix, Index row, const Tolerances &tolerances) n
 Reach reach_of(Real allowance, Real chained, Real rounding, Real scale) noexcept
 {
     const Real own = (allowance + rounding) / scale;
-    return {.full = own + chained / scale, .own = own};
+    const Real radius = (std::max)(0.0, allowance - rounding) / scale;
+    return {.full = own + chained / scale, .radius = radius};
 }
 
 Noisy given_of(Real bound, Band own, const Tolerances &tolerances) noexcept
@@ -134,36 +207,60 @@ bool tighter(Side side, Noisy derived, Real bound) noexcept
     return beyond(side, derived, {.value = bound, .noise = 0.0});
 }
 
-Band tightest_of(std::span<const Source> sources,
-                 Real rounding,
-                 const Tolerances &tolerances) noexcept
+std::optional<Candidates> candidates_of(const Relation &relation,
+                                        const Tolerances &tolerances) noexcept
 {
-    Real tightest = kInfinity;
-    for (const Source &source : sources)
+    Candidates candidates;
+    for (std::size_t k = 0; k < kSides.size(); ++k)
     {
-        if (std::isfinite(source.bound))
+        if (!bounded(bound_at(relation.bounds, kSides[k])))
         {
-            const Real allowance = tolerances.allowance(source.bound, source.own);
-            tightest = (std::min)(tightest, allowance / source.scale);
+            continue;
+        }
+        candidates[k] = candidate_of(relation, kSides[k], tolerances);
+        if (!candidates[k])
+        {
+            return std::nullopt;
         }
     }
-    return {.absolute = (std::max)(rounding, tightest), .relative = 0.0};
+    return candidates;
 }
 
-std::optional<Real> meet(Derived derived, Noisy opposite) noexcept
+std::optional<Real> meet(Side side, Derived derived, Noisy opposite) noexcept
 {
-    const Noisy side{.value = derived.value, .noise = derived.reach.full};
-    if (Tolerances::exceeds(side, opposite) || Tolerances::exceeds(opposite, side))
+    const Noisy reached{.value = derived.value, .noise = derived.reach.full};
+    const Noisy rounded{.value = derived.value, .noise = derived.rounding};
+    const Noisy gap{.value = opposite.value, .noise = 0.0};
+    if (beyond(side, reached, opposite) || beyond(side, gap, rounded))
     {
         return std::nullopt;
     }
-    const Real own = derived.reach.own;
-    return std::clamp(opposite.value, derived.value - own, derived.value + own);
+    const Real radius = derived.reach.radius;
+    return std::clamp(opposite.value, derived.value - radius, derived.value + radius);
 }
 
 bool conflicts(Side side, Noisy derived, Noisy opposite) noexcept
 {
     return beyond(side, derived, opposite);
+}
+
+Outcome tighten(Column &column,
+                const Candidates &candidates,
+                Index from,
+                const Tolerances &tolerances) noexcept
+{
+    const bool moved = accept(column.edges, candidates);
+    const Outcome outcome = tighten_sides(column, candidates, from, tolerances);
+    if (outcome == Outcome::Tightened)
+    {
+        column.bounds.band = band_within(column, tolerances);
+    }
+    if (outcome == Outcome::Same && moved)
+    {
+        narrow(column, tolerances);
+        return Outcome::Narrowed;
+    }
+    return outcome;
 }
 
 bool admits(const Origins &origins,

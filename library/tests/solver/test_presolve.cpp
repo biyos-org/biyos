@@ -3,7 +3,10 @@
 #include "core/numbers.hpp"
 #include "core/numeric/identical.hpp"
 #include "core/numeric/limits.hpp"
+#include "core/numeric/tolerances.hpp"
+#include "core/options/lookup.hpp"
 #include "core/options/options.hpp"
+#include "lines.hpp"
 #include "model/model.hpp"
 #include "model/session/session.hpp"
 #include "models.hpp"
@@ -18,8 +21,10 @@
 #include <cstddef>
 #include <numeric>
 #include <set>
+#include <span>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 namespace
@@ -42,18 +47,23 @@ using biyos::Option;
 using biyos::Real;
 using biyos::Session;
 using biyos::TerminationStatus;
+using biyos::Tolerances;
 using biyos::solver::Result;
 using biyos::test::continuous;
+using biyos::test::Line;
 
 using Reals = std::vector<Real>;
 
 constexpr Real kNear = 1e-6;
 constexpr Index kPinned = 1;
 constexpr Real kFeastol = 1e-6;
+constexpr Real kCoarse = 1e-3;
+constexpr Real kTight = 1e-9;
+constexpr Real kFar = 1e8;
 constexpr std::string_view kConflict =
-    "presolve: constraint 2 conflicts with its bounds, so the solve runs without presolve";
+    "presolve: constraint 2 cannot be met after presolve, so the solve runs without presolve";
 constexpr std::string_view kNamedConflict =
-    "presolve: constraint 'cap' conflicts with its bounds, so the solve runs without presolve";
+    "presolve: constraint 'cap' cannot be met after presolve, so the solve runs without presolve";
 constexpr std::string_view kSummary =
     "presolve: fixed: removed 0, tightened 0, pinned 0, booked 1, batches 1; "
     "empty: removed 1, tightened 0, pinned 0, booked 0, batches 1; "
@@ -151,6 +161,225 @@ Model meeting()
     return model;
 }
 
+struct Lone
+{
+    biyos::Variable column;
+    Real coefficient;
+    Real lower;
+    Real upper;
+    Real cost;
+};
+
+Model lone_model(const Lone &lone)
+{
+    Model model;
+    model.add_variables(std::array{lone.column});
+    model.add_functions(std::array{0.0, 0.0},
+                        std::array<Offset, 3>{0, 1, 2},
+                        {{.variable = 0, .coefficient = lone.cost},
+                         {.variable = 0, .coefficient = lone.coefficient}});
+    const Constraint row{.function = 1, .lower = lone.lower, .upper = lone.upper};
+    model.add_constraints(std::array{row});
+    biyos::test::add_objective(model, 0, ObjectiveSense::Minimize);
+    return model;
+}
+
+Model narrowed()
+{
+    const Lone lone{.column = continuous(0.0, 1.0),
+                    .coefficient = 1.0,
+                    .lower = 0.0,
+                    .upper = 1.0,
+                    .cost = -1.0};
+    Model model = lone_model(lone);
+    const std::array<Index, 1> row{0};
+    model.set_tolerances(Family::Constraint, row, std::array{kTight}, std::array{kTight});
+    return model;
+}
+
+struct Linear
+{
+    std::vector<biyos::Variable> columns;
+    std::vector<Line> lines;
+    Reals costs;
+    Reals squares;
+};
+
+Model linear_model(const Linear &linear)
+{
+    Model model = biyos::test::model_of(linear.columns, linear.lines);
+    std::vector<biyos::LinearTerm> terms;
+    std::vector<biyos::QuadraticTerm> squares;
+    for (std::size_t j = 0; j < linear.costs.size(); ++j)
+    {
+        terms.push_back({.variable = biyos::to_index(j), .coefficient = linear.costs[j]});
+    }
+    for (std::size_t j = 0; j < linear.squares.size(); ++j)
+    {
+        const Index column = biyos::to_index(j);
+        squares.push_back({.row = column, .column = column, .coefficient = linear.squares[j]});
+    }
+    const auto objective = biyos::to_index(linear.lines.size());
+    const std::array<Index, 1> functions{objective};
+    const std::array<Offset, 2> spans{0, biyos::to_offset(terms.size())};
+    const std::array<Offset, 2> quadratic{0, biyos::to_offset(squares.size())};
+    model.add_functions(std::array{0.0}, spans, std::move(terms));
+    model.add_quadratic_terms(functions, quadratic, std::move(squares));
+    biyos::test::add_objective(model, objective, ObjectiveSense::Minimize);
+    return model;
+}
+
+Line lone_line(Real coefficient, Real lower, Real upper)
+{
+    return {.constant = 0.0,
+            .terms = {{.variable = 0, .coefficient = coefficient}},
+            .lower = lower,
+            .upper = upper};
+}
+
+Line pair_line(Real lower, Real upper)
+{
+    return {.constant = 0.0,
+            .terms = {{.variable = 0, .coefficient = 1.0}, {.variable = 1, .coefficient = 1.0}},
+            .lower = lower,
+            .upper = upper};
+}
+
+Linear boxed_pin()
+{
+    return {.columns = {continuous(0.0, 10.0), continuous(0.0, 10.0)},
+            .lines = {lone_line(1000.0, -kInfinity, -9e-4), pair_line(1.0, kInfinity)},
+            .costs = {1.0, 1.0},
+            .squares = {}};
+}
+
+Linear ray_pin()
+{
+    return {.columns = {continuous(0.0, kInfinity)},
+            .lines = {lone_line(10.0, -kInfinity, -5e-6)},
+            .costs = {1.0},
+            .squares = {}};
+}
+
+Linear chained_pin()
+{
+    return {.columns = {continuous(0.0, 5.0), continuous(1.0, 1.0)},
+            .lines = {pair_line(2.0, kInfinity), lone_line(1.0, -kInfinity, 1.0 - 3.5 * kFeastol)},
+            .costs = {1.0, 0.0},
+            .squares = {}};
+}
+
+Linear capped_pin(Real k)
+{
+    return {.columns = {continuous(0.0, 10.0)},
+            .lines = {lone_line(1.0, -kInfinity, 1.0),
+                      lone_line(2.0, 2.0 + 2.0 * k * kFeastol, kInfinity)},
+            .costs = {-1.0},
+            .squares = {}};
+}
+
+Linear ordered(bool scaled_first)
+{
+    const Line scaled = lone_line(1e-6, 5.1e-6, kInfinity);
+    const Line capped = lone_line(1.0, -kInfinity, 4.9);
+    std::vector<Line> lines{scaled, capped};
+    if (!scaled_first)
+    {
+        std::swap(lines[0], lines[1]);
+    }
+    return {.columns = {continuous(5.0, 10.0)}, .lines = lines, .costs = {1.0}, .squares = {}};
+}
+
+Model at_tolerances(const Linear &linear, const Reals &absolute)
+{
+    Model model = linear_model(linear);
+    for (std::size_t i = 0; i < absolute.size(); ++i)
+    {
+        const std::array<Index, 1> row{biyos::to_index(i)};
+        model.set_tolerances(Family::Constraint, row, std::array{absolute[i]}, std::array{0.0});
+    }
+    return model;
+}
+
+Linear twice_capped()
+{
+    return {.columns = {continuous(0.0, 10.0)},
+            .lines = {lone_line(1.0, -kInfinity, 1.0 + 0.2 * kCoarse),
+                      lone_line(1.0, -kInfinity, 1.0),
+                      lone_line(1.0, 1.0 + 0.5 * kCoarse, kInfinity)},
+            .costs = {-1.0},
+            .squares = {}};
+}
+
+Linear fixed_pair()
+{
+    return {.columns = {continuous(0.0, 10.0)},
+            .lines = {lone_line(1.0, 5.0, 5.0), lone_line(10.0, 50.00012, 50.00012)},
+            .costs = {},
+            .squares = {1.0}};
+}
+
+Linear contested()
+{
+    return {.columns = {continuous(0.0, 1.0), continuous(kFar, kFar)},
+            .lines = {pair_line(-kInfinity, std::nextafter(kFar, kInfinity)),
+                      lone_line(1.0, 1e-8, 1e-8)},
+            .costs = {1.0, 0.0},
+            .squares = {}};
+}
+
+Linear refused_pin()
+{
+    return {.columns = {continuous(0.0, 10.0), continuous(1.0, 10.0)},
+            .lines = {lone_line(1.0, 1.0, 1.0),
+                      Line{.constant = 0.0,
+                           .terms = {{.variable = 0, .coefficient = 1e4},
+                                     {.variable = 1, .coefficient = -1.0}},
+                           .lower = 1e4 - 1.0 + 10.0 * kFeastol,
+                           .upper = kInfinity}},
+            .costs = {0.0, 1.0},
+            .squares = {}};
+}
+
+Linear narrowed_box()
+{
+    return {.columns = {continuous(0.0, 10.0), continuous(0.0, 10.0)},
+            .lines = {lone_line(1.0, -kInfinity, 10.0),
+                      Line{.constant = 0.0,
+                           .terms = {{.variable = 1, .coefficient = 1.0}},
+                           .lower = -kInfinity,
+                           .upper = 10.0},
+                      pair_line(-kInfinity, -0.01 * kCoarse)},
+            .costs = {1.0, 1.0},
+            .squares = {}};
+}
+
+Linear replaced()
+{
+    return {.columns = {continuous(0.0, 10.0)},
+            .lines = {lone_line(1.0, -kInfinity, 2.0),
+                      lone_line(1.0, -kInfinity, 1.0),
+                      lone_line(2.0, 2.0 + 1.8 * kFeastol, kInfinity)},
+            .costs = {-1.0},
+            .squares = {}};
+}
+
+Real activity_of(const Line &line, const Reals &x)
+{
+    Real activity = line.constant;
+    for (const biyos::LinearTerm &term : line.terms)
+    {
+        activity += term.coefficient * x[static_cast<std::size_t>(term.variable)];
+    }
+    return activity;
+}
+
+bool solved(TerminationStatus termination)
+{
+    return termination == TerminationStatus::Optimal ||
+           termination == TerminationStatus::LocallySolved;
+}
+
 std::vector<Index> indices_of(const Reals &values)
 {
     std::vector<Index> indices(values.size());
@@ -233,6 +462,56 @@ class PresolveTest : public testing::Test
         const Result result = solve(model);
         env.options().set_bool(Option::Presolve, true);
         return result;
+    }
+
+    void expect_within(Real value, Real lower, Real upper, biyos::Band own) const
+    {
+        const Tolerances tolerances{biyos::Lookup(env.options())};
+        if (lower > -kInfinity)
+        {
+            EXPECT_LE(lower - value, tolerances.allowance(lower, own)) << value;
+        }
+        if (upper < kInfinity)
+        {
+            EXPECT_LE(value - upper, tolerances.allowance(upper, own)) << value;
+        }
+    }
+
+    void expect_holds(const Model &model, std::span<const Line> lines, const Result &result) const
+    {
+        if (result.primal != biyos::ResultStatus::Feasible)
+        {
+            return;
+        }
+        for (Index j = 0; j < model.n_variables(); ++j)
+        {
+            const biyos::Variable &column = model.variable(j);
+            const Real value = result.point.x[static_cast<std::size_t>(j)];
+            const biyos::Band own = biyos::band_of(model.tolerance_of(Family::Variable, j));
+            expect_within(value, column.lower, column.upper, own);
+        }
+        for (Index i = 0; i < biyos::to_index(lines.size()); ++i)
+        {
+            const Line &line = lines[static_cast<std::size_t>(i)];
+            const Real activity = activity_of(line, result.point.x);
+            const biyos::Band own = biyos::band_of(model.tolerance_of(Family::Constraint, i));
+            expect_within(activity, line.lower, line.upper, own);
+        }
+    }
+
+    Result expect_plain(const Model &model, std::span<const Line> lines)
+    {
+        const Result reduced = solve(model);
+        const Result plain = solve_plain(model);
+        EXPECT_EQ(reduced.termination, plain.termination);
+        expect_holds(model, lines, reduced);
+        return reduced;
+    }
+
+    void loosen()
+    {
+        env.options().set_double(Option::FeasAbs, kFeastol);
+        env.options().set_double(Option::FeasRel, kFeastol);
     }
 
     Env env;
@@ -367,4 +646,145 @@ TEST_F(PresolveTest, CheckedMeet)
     env.options().set_double(Option::FeasRel, kFeastol);
     env.options().set_int(Option::Checking, static_cast<int>(Checking::Full));
     EXPECT_NO_THROW(static_cast<void>(solve(meeting())));
+}
+
+TEST_F(PresolveTest, PinMeets)
+{
+    loosen();
+    for (const Real k : {1.5, 1.9})
+    {
+        const Linear linear = capped_pin(k);
+        const Model model = linear_model(linear);
+        const Result reduced = solve(model);
+        EXPECT_TRUE(solved(reduced.termination)) << k;
+        expect_holds(model, linear.lines, reduced);
+    }
+}
+
+TEST_F(PresolveTest, NearCap)
+{
+    const Lone lone{.column = continuous(-1.0, 0.0),
+                    .coefficient = 1000.0,
+                    .lower = -kInfinity,
+                    .upper = 0.0,
+                    .cost = -1000.0};
+    const Result reduced = solve(lone_model(lone));
+    EXPECT_EQ(reduced.termination, TerminationStatus::Optimal);
+    EXPECT_NEAR(reduced.point.x[0], 0.0, kNear);
+}
+
+TEST_F(PresolveTest, SmallScaleGap)
+{
+    env.options().set_double(Option::FeasAbs, kCoarse);
+    env.options().set_double(Option::FeasRel, kCoarse);
+    const Lone lone{.column = continuous(0.0, 1.5),
+                    .coefficient = kCoarse,
+                    .lower = kCoarse,
+                    .upper = kInfinity,
+                    .cost = 1.0};
+    const Result reduced = solve(lone_model(lone));
+    EXPECT_EQ(reduced.termination, TerminationStatus::LocallySolved);
+    EXPECT_NEAR(reduced.point.x[0], 1.0, kCoarse);
+}
+
+TEST_F(PresolveTest, CheckedNarrow)
+{
+    env.options().set_int(Option::Checking, static_cast<int>(Checking::Full));
+    const Result reduced = solve(narrowed());
+    EXPECT_EQ(reduced.termination, TerminationStatus::Optimal);
+    EXPECT_LE(reduced.point.x[0], 1.0 + kTight);
+}
+
+TEST_F(PresolveTest, NarrowWarm)
+{
+    const Result first = solve(narrowed());
+    const Result warm = solve(started(narrowed(), first));
+    const Result cold = solve(narrowed());
+    EXPECT_EQ(cold.termination, TerminationStatus::Optimal);
+    expect_same(warm, cold);
+}
+
+TEST_F(PresolveTest, PinOutsideBox)
+{
+    loosen();
+    const Linear linear = boxed_pin();
+    expect_plain(linear_model(linear), linear.lines);
+}
+
+TEST_F(PresolveTest, PinOnRay)
+{
+    loosen();
+    const Linear linear = ray_pin();
+    expect_plain(linear_model(linear), linear.lines);
+}
+
+TEST_F(PresolveTest, PinPastEdge)
+{
+    loosen();
+    const Linear linear = chained_pin();
+    expect_plain(linear_model(linear), linear.lines);
+    EXPECT_EQ(warned, (std::vector<std::string>{"family=constraint", "index=1"}));
+}
+
+TEST_F(PresolveTest, RowOrder)
+{
+    loosen();
+    const Linear scaled = ordered(true);
+    const Linear capped = ordered(false);
+    const Result first = expect_plain(linear_model(scaled), scaled.lines);
+    const Result second = expect_plain(linear_model(capped), capped.lines);
+    EXPECT_EQ(first.termination, second.termination);
+}
+
+TEST_F(PresolveTest, TightFirst)
+{
+    const Linear linear = twice_capped();
+    expect_plain(at_tolerances(linear, {kTight, kCoarse, kTight}), linear.lines);
+    EXPECT_EQ(warned, (std::vector<std::string>{"family=constraint", "index=2"}));
+}
+
+TEST_F(PresolveTest, FixedPair)
+{
+    loosen();
+    const Linear linear = fixed_pair();
+    const Result reduced = expect_plain(at_tolerances(linear, {0.03}), linear.lines);
+    EXPECT_TRUE(solved(reduced.termination));
+}
+
+TEST_F(PresolveTest, Contested)
+{
+    const Linear linear = contested();
+    const Result reduced = expect_plain(at_tolerances(linear, {1.0, 0.0}), linear.lines);
+    EXPECT_TRUE(solved(reduced.termination));
+    EXPECT_EQ(warned, (std::vector<std::string>{"family=constraint", "index=1"}));
+}
+
+TEST_F(PresolveTest, RefusedPin)
+{
+    const Linear linear = refused_pin();
+    const Result reduced = expect_plain(at_tolerances(linear, {kFeastol, 1e-12}), linear.lines);
+    EXPECT_TRUE(solved(reduced.termination));
+    EXPECT_EQ(warned, (std::vector<std::string>{"family=constraint", "index=1"}));
+}
+
+TEST_F(PresolveTest, NarrowedBox)
+{
+    env.options().set_double(Option::FeasAbs, kCoarse);
+    const Linear linear = narrowed_box();
+    const Result reduced =
+        expect_plain(at_tolerances(linear, {kTight, kTight, kTight}), linear.lines);
+    EXPECT_TRUE(solved(reduced.termination));
+    EXPECT_EQ(warned, (std::vector<std::string>{"family=constraint", "index=2"}));
+}
+
+TEST_F(PresolveTest, CheckedReplaced)
+{
+    loosen();
+    env.options().set_int(Option::Checking, static_cast<int>(Checking::Full));
+    const Linear linear = replaced();
+    const Model model = linear_model(linear);
+    const Result reduced = solve(model);
+    EXPECT_TRUE(solved(reduced.termination));
+    EXPECT_TRUE(solved(solve_plain(model).termination));
+    expect_holds(model, linear.lines, reduced);
 }
