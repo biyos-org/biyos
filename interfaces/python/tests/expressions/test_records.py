@@ -206,6 +206,22 @@ def test_objectives(model, x):
     assert model.getnfun() == 2
 
 
+@pytest.mark.parametrize(
+    "add, read",
+    [
+        (biyos.Model.addcon, biyos.Model.getcon),
+        (biyos.Model.addobj, biyos.Model.getobj),
+    ],
+)
+@pytest.mark.parametrize("cols", [[0, 1], [1, 0]])
+def test_order(model, x, add, read, cols):
+    terms = [x[0], 2 * x[1]]
+    coef = [1.0, 2.0]
+    funs = read(model, add(model, [terms[col] for col in cols]))[0]
+    found = indexed(model.getrlinterm(funs))
+    assert found == ([0, 1], cols, [coef[col] for col in cols])
+
+
 def test_lengths(model, x):
     sense = [ObjectiveSense.MAXIMIZE] * 2
     with pytest.raises(ValueError, match="sense has length 2, not 1"):

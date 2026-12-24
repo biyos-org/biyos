@@ -16,6 +16,7 @@ KEYS = {
     "function": lambda x, f: (f[0], x[1] * x[1] + 3),
     "partner": lambda x, f: (x[0] - x[1], f[0]),
     "many": lambda x, f: ([x[0], x[1] + 1], [x[2] * x[0], x[1]]),
+    "mixed": lambda x, f: ([x[2] * x[0], x[1]], [x[0], x[1] + 1]),
     "functions": lambda x, f: ([f[0], f[0]], [x[2] * x[0], x[1]]),
     "broadcast": lambda x, f: ([x[0], x[1]], x[1] + x[2]),
     "broadcast function": lambda x, f: ([x[0], x[2]], f[0]),

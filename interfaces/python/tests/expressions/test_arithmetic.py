@@ -220,3 +220,13 @@ def test_operators():
     assert reached | postfix | logic == set(Operator)
     assert not reached & postfix
     assert not (reached | postfix) & logic
+
+
+class Bare(biyos.Operand):
+    __slots__ = ()
+
+
+@pytest.mark.parametrize("kind", [biyos.Operand, Bare])
+def test_operand(kind):
+    with pytest.raises(TypeError, match="a Variable or an Expression"):
+        kind()

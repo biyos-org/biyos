@@ -185,6 +185,8 @@ quartodoc:
         - name: Expression
           include_inherited: true
           members: [__add__, __sub__, __mul__, __truediv__, __pow__, __neg__, __abs__, __le__, __ge__, __eq__, __lt__, __gt__, __ne__]
+        - name: Operand
+          members: []
         - name: Comparison
           include_inherited: true
           members: [lhs, rhs, sense, __and__, __or__, __invert__]

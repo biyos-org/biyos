@@ -25,7 +25,17 @@ def _no_repeat(value: object) -> None:
 
 
 class Operand:
+    """A variable or an expression: what arithmetic applies to.
+
+    ``Variable`` and ``Expression`` are operands, and a list may hold both.
+    An operand is never built directly: ``addvar`` and arithmetic return it.
+    ``Expression`` lists the operators.
+    """
+
     __slots__ = ()
+
+    def __init__(self) -> None:
+        raise TypeError("an operand is a Variable or an Expression")
 
     def __add__(self, other: "Term") -> "Expression":
         """Return the sum of two operands.
