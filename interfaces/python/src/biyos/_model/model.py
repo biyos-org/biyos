@@ -3041,7 +3041,7 @@ class Model(Held):
     @overload
     def addcon(
         self,
-        fun: One[Function] | Operand | Comparison | Condition,
+        fun: One[Function] | Operand | Logical,
         lb: Real | None = None,
         ub: Real | None = None,
     ) -> Constraint: ...
@@ -3049,9 +3049,7 @@ class Model(Held):
     @overload
     def addcon(
         self,
-        fun: Many[Function, Functions]
-        | Sequence[Operand]
-        | Sequence[Comparison | Condition],
+        fun: Many[Function, Functions] | Sequence[Operand] | Sequence[Logical],
         lb: Real | Sequence[Real] | None = None,
         ub: Real | Sequence[Real] | None = None,
     ) -> Constraints: ...
@@ -3061,9 +3059,8 @@ class Model(Held):
         fun: Selection[Function, Functions]
         | Operand
         | Sequence[Operand]
-        | Comparison
-        | Condition
-        | Sequence[Comparison | Condition],
+        | Logical
+        | Sequence[Logical],
         lb: Real | Sequence[Real] | None = None,
         ub: Real | Sequence[Real] | None = None,
     ) -> Constraint | Constraints:

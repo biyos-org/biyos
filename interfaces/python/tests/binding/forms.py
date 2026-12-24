@@ -6,16 +6,19 @@ from biyos import (
     Claim,
     Complement,
     Complements,
+    Condition,
     Cone,
     ConeKind,
     Cones,
     Constraint,
     Constraints,
     Criterion,
+    Expression,
     Function,
     Functions,
     Indicator,
     Indicators,
+    Logical,
     Model,
     Objective,
     Objectives,
@@ -31,6 +34,7 @@ from biyos import (
     Variable,
     Variables,
     VariableKind,
+    ifelse,
 )
 
 one = 0
@@ -281,6 +285,28 @@ def mixed(mdl: Model, x: Variables) -> None:
         assert_type(mdl.addccon(var_first, item), Complements)
         mdl.addcon(item, reals)  # type: ignore[call-overload]
         mdl.addccon(item, var_first)  # type: ignore[call-overload]
+
+
+def logical(mdl: Model, x: Variables) -> None:
+    low = x[0] <= real
+    either = low | (x[1] >= real)
+    cmp_first = [low, either]
+    cond_first = [~low, x[1] >= real]
+    assert_type(either.operands, tuple[Logical, ...])
+    assert_type(mdl.addcon([x[0] <= real, either]), Constraints)
+    assert_type(mdl.addcon([low & (x[1] >= real), low]), Constraints)
+    assert_type(mdl.addcon(cmp_first), Constraints)
+    assert_type(mdl.addcon(cond_first), Constraints)
+    assert_type(mdl.addcon(list(either.operands)), Constraints)
+    for item in cmp_first:
+        assert_type(mdl.addcon(item), Constraint)
+        assert_type(ifelse(item, x[0], real), Expression)
+        assert_type(item & low, Condition)
+        assert_type(low & item, Condition)
+        assert_type(item | either, Condition)
+        assert_type(either | item, Condition)
+        assert_type(~item, Condition)
+        mdl.addcon(item, reals)  # type: ignore[call-overload]
 
 
 def objectives(mdl: Model, x: Variables) -> None:

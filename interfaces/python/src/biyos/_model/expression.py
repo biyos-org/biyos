@@ -1,7 +1,7 @@
 from collections.abc import Sequence
 from enum import Enum
 from math import isinf, isnan
-from typing import Any, SupportsIndex, TypeGuard, cast
+from typing import Any, SupportsIndex, TypeGuard
 
 from biyos._capi import inf
 from biyos._convert.integers import integer
@@ -464,17 +464,25 @@ class Piecewise(Expression):
 class IfElse(Operation):
     __slots__ = ("_cond",)
 
-    def __init__(
-        self, cond: "Comparison | Condition", a: Operand, b: Operand
-    ) -> None:
+    def __init__(self, cond: "Logical", a: Operand, b: Operand) -> None:
         super().__init__(Operator.IF, (a, b), ())
         self._cond = cond
 
 
 class Logical:
+    """A comparison or a condition: what logic applies to.
+
+    ``Comparison`` and ``Condition`` are logicals, and a list may hold both.
+    A logical is never built directly: comparisons and ``&``, ``|`` and ``~``
+    return it. ``Comparison`` and ``Condition`` list the operators.
+    """
+
     __slots__ = ()
 
-    def __and__(self, other: "Comparison | Condition") -> "Condition":
+    def __init__(self) -> None:
+        raise TypeError("a logical is a Comparison or a Condition")
+
+    def __and__(self, other: "Logical") -> "Condition":
         """Return the condition that both hold.
 
         Parameters
@@ -491,7 +499,7 @@ class Logical:
             return NotImplemented
         return _joined(Operator.AND, self, other)
 
-    def __or__(self, other: "Comparison | Condition") -> "Condition":
+    def __or__(self, other: "Logical") -> "Condition":
         """Return the condition that one or both hold.
 
         Parameters
@@ -669,9 +677,7 @@ class Condition(Logical):
 
     __slots__ = ("_args", "_op")
 
-    def __init__(
-        self, op: Operator, args: tuple["Comparison | Condition", ...]
-    ) -> None:
+    def __init__(self, op: Operator, args: tuple[Logical, ...]) -> None:
         self._op = op
         self._args = args
 
@@ -681,7 +687,7 @@ class Condition(Logical):
         return self._op
 
     @property
-    def operands(self) -> tuple["Comparison | Condition", ...]:
+    def operands(self) -> tuple[Logical, ...]:
         """The comparisons and conditions the operator takes."""
         return self._args
 
@@ -726,7 +732,7 @@ _NEGATED = {
 
 
 def _joined(op: Operator, *args: Logical) -> Condition:
-    return Condition(op, cast("tuple[Comparison | Condition, ...]", args))
+    return Condition(op, args)
 
 
 def _formula(lhs: Operand, sense: ComparisonSense, rhs: Operand | Real) -> str:
@@ -1284,7 +1290,7 @@ def min(x: Term, y: Term, *rest: Term) -> Expression:
     return _apply(Operator.MIN, x, y, *rest)
 
 
-def ifelse(cond: Comparison | Condition, a: Term, b: Term) -> Expression:
+def ifelse(cond: Logical, a: Term, b: Term) -> Expression:
     """Return the expression that picks between two operands by a condition.
 
     The expression is ``a`` where ``cond`` holds and ``b`` elsewhere, and

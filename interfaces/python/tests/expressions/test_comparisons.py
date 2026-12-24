@@ -411,3 +411,13 @@ def test_condition_truth(x):
         bool((x[0] <= 1) | (x[1] >= 2))
     with pytest.raises(TypeError, match="has no truth value"):
         bool(~(x[0] == x[1]))
+
+
+class Bare(biyos.Logical):
+    __slots__ = ()
+
+
+@pytest.mark.parametrize("kind", [biyos.Logical, Bare])
+def test_logical(kind):
+    with pytest.raises(TypeError, match="a Comparison or a Condition"):
+        kind()
