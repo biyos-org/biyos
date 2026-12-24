@@ -531,6 +531,23 @@ TEST_F(NodeTest, Crossed)
               "internal error: solver: node box with a lower side above its upper side");
 }
 
+TEST_F(NodeTest, SignedZero)
+{
+    const Side lower{0.0, kLower[1]};
+    const Side upper{-0.0, kUpper[1]};
+    for (const bool presolve : kPresolve)
+    {
+        SCOPED_TRACE(presolve);
+        Rig rig(built(bowl()), {.presolve = presolve});
+        const NodeResult solved = rig.solve(lower, upper);
+        const std::optional<Candidate> candidate = rig.node.round();
+        expect_valid(rig, solved, {0.0, lower[1]}, {0.0, upper[1]});
+        EXPECT_TRUE(solved.evaluation.proved);
+        ASSERT_TRUE(candidate);
+        EXPECT_TRUE(candidate->converged);
+    }
+}
+
 TEST_F(NodeTest, Unsolved)
 {
     Rig rig(built(bowl()));

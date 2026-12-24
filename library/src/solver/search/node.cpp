@@ -5,7 +5,6 @@
 #include "core/env/status.hpp"
 #include "core/numbers.hpp"
 #include "core/numeric/finite.hpp"
-#include "core/numeric/identical.hpp"
 #include "core/options/lookup.hpp"
 #include "core/stopping/stopping.hpp"
 #include "core/timing/deadline.hpp"
@@ -270,7 +269,7 @@ void NodeSolve::map(std::span<const Real> lower, std::span<const Real> upper)
     const tree::Box &user = *user_;
     for (std::size_t j = 0; j < columns; ++j)
     {
-        if (precedes(upper[j], lower[j]))
+        if (upper[j] < lower[j])
         {
             fail("node box with a lower side above its upper side");
         }
