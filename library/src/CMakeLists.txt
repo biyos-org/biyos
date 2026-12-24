@@ -389,10 +389,11 @@ add_library(biyos_internal ${internal_kind}
     model/utils/compressed.cpp
     model/utils/linear.cpp
     model/utils/renumber.cpp
+    presolve/bounds/derive.cpp
+    presolve/bounds/edges.cpp
+    presolve/bounds/side.cpp
     presolve/bricks.cpp
-    presolve/derive.cpp
     presolve/duals.cpp
-    presolve/edges.cpp
     presolve/engine.cpp
     presolve/matrix.cpp
     presolve/notices.cpp
@@ -400,7 +401,6 @@ add_library(biyos_internal ${internal_kind}
     presolve/reduce/fixed.cpp
     presolve/reduce/reduce.cpp
     presolve/reduce/singleton.cpp
-    presolve/side.cpp
     presolve/unmet.cpp
     relax/convexity.cpp
     relax/envelopes/product.cpp

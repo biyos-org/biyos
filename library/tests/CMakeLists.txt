@@ -446,14 +446,14 @@ biyos_add_test(test_simplex
 target_link_libraries(test_simplex PRIVATE biyos_internal)
 
 biyos_add_test(test_presolve
+    presolve/bounds/test_derive.cpp
+    presolve/bounds/test_edges.cpp
     presolve/reduce/test_empty.cpp
     presolve/reduce/test_fixed.cpp
     presolve/reduce/test_reduce.cpp
     presolve/reduce/test_singleton.cpp
     presolve/test_band.cpp
-    presolve/test_derive.cpp
     presolve/test_duals.cpp
-    presolve/test_edges.cpp
     presolve/test_engine.cpp
     presolve/test_matrix.cpp
     presolve/test_unmet.cpp

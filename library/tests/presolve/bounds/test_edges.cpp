@@ -4,9 +4,9 @@
 #include "core/numeric/limits.hpp"
 #include "core/numeric/tolerances.hpp"
 #include "lines.hpp"
-#include "presolve/edges.hpp"
+#include "presolve/bounds/edges.hpp"
+#include "presolve/bounds/side.hpp"
 #include "presolve/matrix.hpp"
-#include "presolve/side.hpp"
 
 #include <gtest/gtest.h>
 

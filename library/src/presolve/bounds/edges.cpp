@@ -1,11 +1,11 @@
-#include "presolve/edges.hpp"
+#include "presolve/bounds/edges.hpp"
 
 #include "core/numbers.hpp"
 #include "core/numeric/finite.hpp"
 #include "core/numeric/limits.hpp"
 #include "core/numeric/tolerances.hpp"
+#include "presolve/bounds/side.hpp"
 #include "presolve/matrix.hpp"
-#include "presolve/side.hpp"
 
 #include <algorithm>
 #include <cmath>

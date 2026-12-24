@@ -1,8 +1,8 @@
 #pragma once
 
 #include "core/numbers.hpp"
+#include "presolve/bounds/side.hpp"
 #include "presolve/matrix.hpp"
-#include "presolve/side.hpp"
 
 #include <span>
 

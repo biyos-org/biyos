@@ -5,9 +5,9 @@
 #include "core/numeric/tolerances.hpp"
 #include "lines.hpp"
 #include "model/model.hpp"
-#include "presolve/derive.hpp"
+#include "presolve/bounds/derive.hpp"
+#include "presolve/bounds/side.hpp"
 #include "presolve/matrix.hpp"
-#include "presolve/side.hpp"
 
 #include <gtest/gtest.h>
 

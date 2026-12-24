@@ -3,13 +3,13 @@
 #include "core/numbers.hpp"
 #include "core/numeric/identical.hpp"
 #include "core/numeric/tolerances.hpp"
-#include "presolve/derive.hpp"
+#include "presolve/bounds/derive.hpp"
+#include "presolve/bounds/edges.hpp"
+#include "presolve/bounds/side.hpp"
 #include "presolve/duals.hpp"
-#include "presolve/edges.hpp"
 #include "presolve/matrix.hpp"
 #include "presolve/reduce/reduce.hpp"
 #include "presolve/reduction.hpp"
-#include "presolve/side.hpp"
 
 #include <algorithm>
 #include <optional>
