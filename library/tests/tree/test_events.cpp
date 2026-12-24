@@ -1,5 +1,6 @@
 #include "core/env/status.hpp"
 #include "core/events/event.hpp"
+#include "core/numeric/limits.hpp"
 #include "core/text/text.hpp"
 #include "explorers.hpp"
 #include "fixture.hpp"
@@ -20,9 +21,11 @@ namespace
 using biyos::Event;
 using biyos::EventKind;
 using biyos::EventLevel;
+using biyos::kInfinity;
 using biyos::text_of;
 using biyos::test::bounded;
 using biyos::test::estimated;
+using biyos::test::exact;
 using biyos::test::Greedy;
 using biyos::test::infeasible;
 using biyos::test::kFound;
@@ -155,6 +158,19 @@ TEST_F(VisitTest, GlobalBound)
         "tree id=2 depth=1 bound=6 proved=1 outcome=bounded split=0 open=0 global=5 parent=0",
     };
     EXPECT_EQ(lines({{estimated(4.0), 2}, {bounded(5.0), 0}, {bounded(6.0), 0}}), wanted);
+}
+
+TEST_F(VisitTest, Exact)
+{
+    const std::vector<std::string> wanted{
+        "tree id=0 depth=0 bound=4 proved=1 outcome=bounded split=2 open=2 global=6",
+        "tree id=1 depth=1 bound=5 proved=1 outcome=bounded split=0 open=1 global=6 parent=0",
+        "tree id=2 depth=1 bound=4 proved=0 outcome=infeasible split=0 open=0 global=6 parent=0",
+    };
+    EXPECT_EQ(lines({{exact(estimated(4.0), 6.0), 2},
+                     {estimated(5.0), 0},
+                     {exact(infeasible(false), kInfinity), 0}}),
+              wanted);
 }
 
 TEST_F(VisitTest, Parents)

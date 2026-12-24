@@ -89,6 +89,7 @@ struct Tree
     Index nodes;
     Index open;
     bool undecided;
+    bool refuted = false;
 };
 
 struct Record

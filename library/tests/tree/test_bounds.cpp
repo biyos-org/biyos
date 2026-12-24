@@ -34,6 +34,7 @@ using biyos::TerminationStatus;
 using biyos::to_size;
 using biyos::test::bounded;
 using biyos::test::estimated;
+using biyos::test::exact;
 using biyos::test::expect;
 using biyos::test::Fork;
 using biyos::test::infeasible;
@@ -54,6 +55,19 @@ constexpr unsigned kPairs = 200;
 constexpr unsigned kMostValue = 40;
 constexpr unsigned kMostSlack = 6;
 
+using Values = std::array<Real, std::size_t{1} << kLevels>;
+
+Real least_of(const Values &values, const Node &node, const Box &box)
+{
+    std::span<const Real> held(values);
+    for (Index column = 0; column < node.depth; ++column)
+    {
+        const bool upper = identical(box.lower()[to_size(column)], 10.0);
+        held = upper ? held.last(held.size() / 2) : held.first(held.size() / 2);
+    }
+    return (std::ranges::min)(held);
+}
+
 class Sampled final : public biyos::tree::Explorer
 {
   public:
@@ -65,11 +79,12 @@ class Sampled final : public biyos::tree::Explorer
         }
     }
 
+    const Values &values() const { return values_; }
     Real optimum() const { return (std::ranges::min)(values_); }
 
     Evaluation evaluate(const Node &node, const Box &box, Real) override
     {
-        const Real least = (std::ranges::min)(leaves(node, box));
+        const Real least = least_of(values_, node, box);
         const std::optional<Candidate> found = candidate(least);
         const auto kind = engine_() % 4;
         if (kind == 0)
@@ -101,17 +116,6 @@ class Sampled final : public biyos::tree::Explorer
   private:
     Real drawn(unsigned most) { return static_cast<Real>(engine_() % most); }
 
-    std::span<const Real> leaves(const Node &node, const Box &box) const
-    {
-        std::span<const Real> held(values_);
-        for (Index column = 0; column < node.depth; ++column)
-        {
-            const bool upper = identical(box.lower()[to_size(column)], 10.0);
-            held = upper ? held.last(held.size() / 2) : held.first(held.size() / 2);
-        }
-        return held;
-    }
-
     std::optional<Candidate> candidate(Real least)
     {
         if (!std::isfinite(least) || engine_() % 2 == 0)
@@ -122,8 +126,43 @@ class Sampled final : public biyos::tree::Explorer
     }
 
     std::mt19937 engine_;
-    std::array<Real, std::size_t{1} << kLevels> values_{};
+    Values values_{};
     Fork fork_;
+};
+
+class Tightened final : public biyos::tree::Explorer
+{
+  public:
+    explicit Tightened(unsigned seed) : loose_(seed), engine_(~seed)
+    {
+        for (std::size_t i = 0; i < values_.size(); ++i)
+        {
+            values_[i] = engine_() % 3 == 0 ? kInfinity : loose_.values()[i] + slack();
+        }
+    }
+
+    Real optimum() const { return (std::ranges::min)(values_); }
+
+    Evaluation evaluate(const Node &node, const Box &box, Real incumbent) override
+    {
+        const Real bound = least_of(values_, node, box) - slack();
+        const bool known = engine_() % 3 != 0;
+        return exact(loose_.evaluate(node, box, incumbent), known ? bound : -kInfinity);
+    }
+
+    void accept(const Node &node) override { loose_.accept(node); }
+
+    std::span<const Branch> split(const Node &node, const Box &box, const Bounds &bounds) override
+    {
+        return loose_.split(node, box, bounds);
+    }
+
+  private:
+    Real slack() { return static_cast<Real>(engine_() % kMostSlack); }
+
+    Sampled loose_;
+    std::mt19937 engine_;
+    Values values_{};
 };
 
 class BoundTest : public biyos::test::SearchFixture
@@ -282,6 +321,66 @@ TEST_F(BoundTest, ProvedLater)
     EXPECT_EQ(result.tree.nodes, 5);
 }
 
+TEST_F(BoundTest, Exact)
+{
+    const Result result =
+        scripted({{bounded(4.0), 2}, {bounded(10.0, kFound), 0}, {exact(estimated(9.5), 9.2), 2}});
+    expect(result, TerminationStatus::Optimal, Claim::Global);
+    EXPECT_EQ(result.tree.bound, 9.5);
+    EXPECT_EQ(result.tree.proven, 9.2);
+}
+
+TEST_F(BoundTest, ExactBelow)
+{
+    const Result result =
+        scripted({{bounded(4.0), 2}, {bounded(10.0, kFound), 0}, {exact(bounded(9.5), 3.0), 2}});
+    expect(result, TerminationStatus::Optimal, Claim::Global);
+    EXPECT_EQ(result.tree.proven, 9.5);
+}
+
+TEST_F(BoundTest, ExactInherited)
+{
+    const Result result =
+        scripted({{exact(bounded(4.0), 9.5), 2}, {bounded(10.0, kFound), 0}, {unresolved(), 0}});
+    expect(result, TerminationStatus::Optimal, Claim::Global);
+    EXPECT_EQ(result.tree.nodes, 3);
+    EXPECT_EQ(result.tree.bound, 9.5);
+    EXPECT_EQ(result.tree.proven, 9.5);
+    EXPECT_EQ(result.report.checks.front().value, 0.5);
+}
+
+TEST_F(BoundTest, ExactShort)
+{
+    const Result result =
+        scripted({{exact(bounded(4.0), 8.5), 2}, {bounded(10.0, kFound), 0}, {unresolved(), 0}});
+    expect(result, TerminationStatus::LocallySolved, Claim::Local);
+    EXPECT_EQ(result.tree.proven, 8.5);
+    EXPECT_EQ(result.report.checks.front().value, 1.5);
+}
+
+TEST_F(BoundTest, ExactNeverStops)
+{
+    const Candidate better{.objective = 6.0, .converged = true};
+    for (const Real given : {9.5, kInfinity})
+    {
+        const Result result = scripted({{exact(bounded(4.0), given), 2},
+                                        {bounded(10.0, kFound), 0},
+                                        {bounded(4.5, better), 0}});
+        expect(result, TerminationStatus::Optimal, Claim::Global);
+        EXPECT_EQ(result.tree.nodes, 3);
+        EXPECT_EQ(result.tree.incumbent->objective, 6.0);
+        EXPECT_EQ(result.tree.proven, 6.0);
+    }
+}
+
+TEST_F(BoundTest, ExactNotNumber)
+{
+    const Result result =
+        scripted({{exact(bounded(5.0), kNaN), 2}, {bounded(10.0, kFound), 0}, {unresolved(), 0}});
+    expect(result, TerminationStatus::LocallySolved, Claim::Local);
+    EXPECT_EQ(result.tree.proven, 5.0);
+}
+
 TEST_F(BoundTest, Rounding)
 {
     allow({.absolute = 1e-6, .relative = 0.0});
@@ -351,4 +450,32 @@ TEST_F(BoundTest, Enumerated)
     EXPECT_GT(global, 0U);
     EXPECT_LT(global, kTrees);
     EXPECT_GT(above, 0U);
+}
+
+TEST_F(BoundTest, EnumeratedExact)
+{
+    unsigned gained = 0;
+    unsigned beyond = 0;
+    for (unsigned seed = 1; seed <= kTrees; ++seed)
+    {
+        Sampled loose(seed);
+        const Result plain = searched(loose, kLevels);
+        Tightened explorer(seed);
+        const Result result = searched(explorer, kLevels);
+        EXPECT_EQ(result.tree.nodes, plain.tree.nodes);
+        EXPECT_EQ(result.source, plain.source);
+        EXPECT_LE(result.tree.proven, explorer.optimum());
+        EXPECT_GE(result.tree.proven, plain.tree.proven);
+        EXPECT_EQ(result.report.status == TerminationStatus::Infeasible,
+                  plain.report.status == TerminationStatus::Infeasible);
+        if (result.report.claim != Claim::Global || !result.tree.incumbent)
+        {
+            continue;
+        }
+        EXPECT_LE(result.tree.incumbent->objective, explorer.optimum() + 1.0);
+        gained += plain.report.claim != Claim::Global ? 1U : 0U;
+        beyond += result.tree.incumbent->objective > loose.optimum() + 1.0 ? 1U : 0U;
+    }
+    EXPECT_GT(gained, 0U);
+    EXPECT_GT(beyond, 0U);
 }
