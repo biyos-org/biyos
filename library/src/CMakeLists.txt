@@ -96,6 +96,7 @@ add_library(biyos_internal ${internal_kind}
     expr/evaluation/derivatives/derivative.cpp
     expr/evaluation/derivatives/partials.cpp
     expr/evaluation/derivatives/reverse.cpp
+    expr/evaluation/derivatives/slopes.cpp
     expr/evaluation/derivatives/value.cpp
     expr/evaluation/hessian/coloring.cpp
     expr/evaluation/hessian/elements.cpp

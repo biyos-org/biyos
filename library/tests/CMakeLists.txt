@@ -146,6 +146,7 @@ biyos_add_test(test_expr
     expr/evaluation/derivatives/test_memo.cpp
     expr/evaluation/derivatives/test_partials.cpp
     expr/evaluation/derivatives/test_reach.cpp
+    expr/evaluation/derivatives/test_slopes.cpp
     expr/evaluation/hessian/test_colored.cpp
     expr/evaluation/hessian/test_coloring.cpp
     expr/evaluation/hessian/test_elements.cpp
