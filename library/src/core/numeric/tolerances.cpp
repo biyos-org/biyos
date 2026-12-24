@@ -23,6 +23,8 @@ constexpr Real kFloor = 0.1;
 constexpr Real kMove = 10.0;
 constexpr Offset kRoundings = 5;
 constexpr Real kRatioRoundings = 3.0;
+constexpr Real kHalfDigits = 0x1p-26;
+static_assert(kHalfDigits * kHalfDigits == kEpsilon);
 
 bool same_infinity(Real a, Real b)
 {
@@ -280,6 +282,11 @@ Real Tolerances::rounding(Real magnitude, Real factors, Offset terms) noexcept
     const Real underflows = static_cast<Real>(count) + factors;
     const Real charge = compounded(count) * magnitude + underflows * kTiniest;
     return std::isfinite(charge) ? charge : kInfinity;
+}
+
+bool Tolerances::agree(Real a, Real b) noexcept
+{
+    return std::abs(a - b) <= kHalfDigits * (std::min)(std::abs(a), std::abs(b));
 }
 
 bool Tolerances::exceeds(Noisy a, Noisy b) noexcept
