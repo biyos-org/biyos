@@ -74,6 +74,7 @@ Outcome bound(Matrix &matrix,
     {
     case Outcome::Same:
     case Outcome::Crossed:
+    case Outcome::Refused:
         break;
     case Outcome::Narrowed:
         matrix.narrow_column(k, column.bounds.band, column.edges);
@@ -127,7 +128,7 @@ void Singleton::do_reduce(const Queue &queue, Reduction &reduction, Queue &chang
         {
             continue;
         }
-        if (bound(matrix, *single, *candidates, tolerances_, changes) == Outcome::Crossed)
+        if (stops(bound(matrix, *single, *candidates, tolerances_, changes)))
         {
             reduction.conflict = Conflict{.family = Family::Constraint, .index = i};
             return;

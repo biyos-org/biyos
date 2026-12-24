@@ -89,7 +89,7 @@ Outcome pin(Limits &limits, Real value) noexcept
 {
     if (!inside(limits, value))
     {
-        return Outcome::Crossed;
+        return Outcome::Refused;
     }
     limits.bounds.lower = value;
     limits.bounds.upper = value;
@@ -135,7 +135,7 @@ Outcome tighten_sides(Limits &limits,
             continue;
         }
         const Outcome side = tighten_side(limits, *candidate, from, tolerances);
-        if (side == Outcome::Crossed)
+        if (stops(side))
         {
             return side;
         }
@@ -276,6 +276,11 @@ std::optional<Real> meet(Side side, Derived derived, Noisy opposite) noexcept
 bool conflicts(Side side, Noisy derived, Noisy opposite) noexcept
 {
     return beyond(side, derived, opposite);
+}
+
+bool stops(Outcome outcome) noexcept
+{
+    return outcome == Outcome::Crossed || outcome == Outcome::Refused;
 }
 
 Outcome tighten(Limits &limits,

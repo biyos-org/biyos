@@ -521,7 +521,7 @@ TEST(DerivationTest, TightenPastBox)
 {
     Limits limits = box(0.0, 1.0);
     const Candidates candidates{at_lower(1.0 + 1.5e-6, 1e-6), std::nullopt};
-    EXPECT_EQ(tighten(limits, candidates, 2, tolerances_at(kFeastol)), Outcome::Crossed);
+    EXPECT_EQ(tighten(limits, candidates, 2, tolerances_at(kFeastol)), Outcome::Refused);
 }
 
 TEST(DerivationTest, TightenPastEdge)
@@ -531,7 +531,7 @@ TEST(DerivationTest, TightenPastEdge)
     limits.origins.upper = {.row = 0, .reach = 1e-6};
     limits.edges.upper = 1.0 + 1e-7;
     const Candidates candidates{at_lower(1.0 + 1.5e-6, 1e-6), std::nullopt};
-    EXPECT_EQ(tighten(limits, candidates, 2, tolerances_at(kFeastol)), Outcome::Crossed);
+    EXPECT_EQ(tighten(limits, candidates, 2, tolerances_at(kFeastol)), Outcome::Refused);
 }
 
 TEST(DerivationTest, TightenCrossed)

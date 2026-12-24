@@ -26,6 +26,7 @@ enum class Outcome
     Narrowed,
     Tightened,
     Crossed,
+    Refused,
 };
 
 Noisy bound_of(const Limits &limits, Side side, const Tolerances &tolerances) noexcept;
@@ -39,6 +40,7 @@ std::optional<Candidates> candidates_of(const Relation &relation,
                                         const Tolerances &tolerances) noexcept;
 std::optional<Real> meet(Side side, Derived derived, Noisy opposite) noexcept;
 bool conflicts(Side side, Noisy derived, Noisy opposite) noexcept;
+bool stops(Outcome outcome) noexcept;
 Outcome tighten(Limits &limits,
                 const Candidates &candidates,
                 Index from,
