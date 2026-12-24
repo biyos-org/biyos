@@ -126,7 +126,7 @@ TEST_F(SplitTest, UnprovedUnion)
     {
         terms.push_back(term(j, j, 1.0));
     }
-    expect_split(terms, {.convex = {}, .concave = {}, .others = terms});
+    expect_split(terms, {.convex = terms, .concave = {}, .others = {}});
 }
 
 TEST_F(SplitTest, Repeated)

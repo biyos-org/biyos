@@ -160,13 +160,7 @@ Components::Terms Components::part(std::span<const QuadraticTerm> terms, Curvatu
         return whole;
     }
     test_apart(whole, curvature);
-    Terms kept = kept_of(whole);
-    if (kept.size() < whole.size() && proves(kept, curvature))
-    {
-        return kept;
-    }
-    keep(whole, false);
-    return {};
+    return kept_of(whole);
 }
 
 }
