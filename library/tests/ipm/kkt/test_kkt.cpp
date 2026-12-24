@@ -3,6 +3,7 @@
 #include "core/numbers.hpp"
 #include "core/numeric/limits.hpp"
 #include "core/options/lookup.hpp"
+#include "core/timing/deadline.hpp"
 #include "core/timing/timer.hpp"
 #include "environment.hpp"
 #include "failure.hpp"
@@ -16,6 +17,7 @@
 #include "ipm/form/residuals.hpp"
 #include "ipm/kkt/augmented.hpp"
 #include "ipm/kkt/kkt.hpp"
+#include "linalg/dense/tile.hpp"
 #include "linalg/factor/factor.hpp"
 #include "linalg/refine/refine.hpp"
 #include "linalg/sparse/pattern.hpp"
@@ -24,6 +26,7 @@
 #include "quadratic.hpp"
 #include "spans.hpp"
 #include "spy.hpp"
+#include "wrapped.hpp"
 
 #include <gtest/gtest.h>
 
@@ -37,11 +40,13 @@
 #include <memory>
 #include <span>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace
 {
 
+using biyos::Deadline;
 using biyos::Env;
 using biyos::Index;
 using biyos::kEpsilon;
@@ -69,11 +74,15 @@ using biyos::ipm::select;
 using biyos::ipm::Selection;
 using biyos::ipm::Values;
 using biyos::linalg::LinearSolver;
+using biyos::linalg::Part;
 using biyos::linalg::Pattern;
 using biyos::linalg::Refinement;
 using biyos::linalg::Refining;
+using biyos::linalg::Report;
+using biyos::linalg::Tile;
 using biyos::test::Bound;
 using biyos::test::brick_name;
+using biyos::test::distant;
 using biyos::test::failure;
 using biyos::test::inconsistent;
 using biyos::test::linalg_env;
@@ -85,6 +94,7 @@ using biyos::test::Spans;
 using biyos::test::spans;
 using biyos::test::Spy;
 using biyos::test::top;
+using biyos::test::Wrapped;
 
 using Reals = std::vector<Real>;
 using Span = std::span<const Real>;
@@ -182,6 +192,36 @@ void expect_shifted(const Scene &scene, Delta shift)
     equations.expect_small();
 }
 
+class Rough : public Wrapped
+{
+  public:
+    using Wrapped::Wrapped;
+
+  private:
+    void do_solve(Part part, Tile<Real> panel, Timing timing) override
+    {
+        Wrapped::do_solve(part, panel, timing);
+        panel.at(panel.rows() - 1, 0) += kEpsilon * panel.at(0, 0);
+    }
+};
+
+class Lifted final : public Rough
+{
+  public:
+    using Rough::Rough;
+
+  private:
+    void do_factor(std::span<const Real> values,
+                   Report &report,
+                   Timing timing,
+                   const Deadline *deadline) override
+    {
+        Rough::do_factor(values, report, timing, deadline);
+        report.perturbed = 1;
+        report.claim = Report::Claim::Perturbed;
+    }
+};
+
 class KktTest : public testing::TestWithParam<std::string>
 {
   protected:
@@ -236,8 +276,13 @@ class KktTest : public testing::TestWithParam<std::string>
 
     Newton stepped(Kkt &system, Scene &scene, Delta kept)
     {
+        return stepped(system, scene, kShift, kept);
+    }
+
+    Newton stepped(Kkt &system, Scene &scene, Delta delta, Delta kept)
+    {
         system.prepare(scene.form, scene.blocks, *solver, timing);
-        system.assemble(scene.iterate, scene.values, scene.hessian, kShift, kept, timing);
+        system.assemble(scene.iterate, scene.values, scene.hessian, delta, kept, timing);
         system.factor(timing);
         return system.solve(scene.residuals, kMu, scene.direction, timing);
     }
@@ -468,6 +513,39 @@ TEST_P(KktTest, Kept)
     EXPECT_EQ(refinement.outcome, Refinement::Outcome::Converged);
     EXPECT_LE(refinement.backward.worst(), kTarget);
     expect_shifted(scene, kShift);
+}
+
+TEST_P(KktTest, Distant)
+{
+    solver = std::make_unique<Rough>(std::move(solver));
+    Quadratic model = distant();
+    Scene scene(model, lookup, timing);
+    stepped(kkt, scene, {}, {});
+    Reals gap(1);
+    select(scene.blocks.block(0).selection(), scene.iterate.x, scene.iterate.s, gap);
+    EXPECT_GT(gap[0], 1e299);
+    EXPECT_GT(std::abs(scene.direction.x[0]), 1.0);
+    EXPECT_DOUBLE_EQ(scene.direction.lambda[0], -kMu / gap[0]);
+}
+
+TEST_P(KktTest, Shifted)
+{
+    Augmented system = refined({.target = kTarget, .ratio = 0.5, .cap = 0});
+    Quadratic model = distant();
+    Scene scene(model, lookup, timing);
+    stepped(system, scene, kShift, {});
+    const Iterate &step = scene.direction;
+    EXPECT_GT(std::abs(step.s[0]), 0.5);
+    EXPECT_DOUBLE_EQ(step.lambda[0], -kShift.w * step.s[0]);
+}
+
+TEST_P(KktTest, Lifted)
+{
+    solver = std::make_unique<Lifted>(std::move(solver));
+    Quadratic model = distant();
+    Scene scene(model, lookup, timing);
+    stepped(kkt, scene, {}, {});
+    EXPECT_GT(std::abs(scene.direction.lambda[0]), kEpsilon);
 }
 
 TEST_P(KktTest, Factored)

@@ -252,6 +252,7 @@ add_library(biyos_internal ${internal_kind}
     ipm/newton/entries.cpp
     ipm/newton/refiner.cpp
     ipm/newton/scaling.cpp
+    ipm/newton/slacks.cpp
     ipm/newton/stacked.cpp
     ipm/newton/systems.cpp
     ipm/pairs/pairs.cpp

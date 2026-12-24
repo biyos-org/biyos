@@ -9,9 +9,11 @@
 #include "ipm/kkt/kkt.hpp"
 #include "ipm/newton/refiner.hpp"
 #include "ipm/newton/scaling.hpp"
+#include "ipm/newton/slacks.hpp"
 #include "linalg/dense/inertia.hpp"
 #include "linalg/factor/factor.hpp"
 #include "linalg/refine/refine.hpp"
+#include "linalg/sparse/block.hpp"
 #include "linalg/sparse/pattern.hpp"
 
 #include <cstdint>
@@ -36,6 +38,18 @@ class Augmented final : public Kkt
         std::vector<Offset> members;
         std::vector<Offset> scaling;
         std::vector<Offset> diagonal;
+    };
+
+    class Recovered
+    {
+      public:
+        Recovered(Augmented &augmented, linalg::LinearSolver &solver) noexcept;
+
+        void solve(linalg::Block &block, Timing timing);
+
+      private:
+        Augmented &augmented_;
+        linalg::LinearSolver &solver_;
     };
 
     linalg::Inertia do_prepare(const Form &form,
@@ -67,6 +81,7 @@ class Augmented final : public Kkt
 
     newton::Scaling scaling_;
     newton::Refiner refiner_;
+    newton::Slacks slacks_;
     Counts counts_{};
     linalg::Pattern pattern_{0, {0}, {}};
     Slots slots_;
@@ -74,6 +89,8 @@ class Augmented final : public Kkt
     std::vector<Real> values_;
     std::vector<Real> unshifted_;
     Delta kept_{};
+    linalg::Block right_{0, 1};
+    bool exact_ = false;
 };
 
 }
