@@ -209,7 +209,7 @@ bool Engine::decided()
 
 bool Engine::exited()
 {
-    exited_ = exit_ != nullptr && exit_->accepts(iterate_);
+    exited_ = exit_ != nullptr && exit_->judge(iterate_).accepted;
     return exited_;
 }
 
@@ -220,7 +220,8 @@ bool Engine::refuses()
     {
         return false;
     }
-    return !referee_->accepts(iterate_);
+    ruling_ = referee_->judge(iterate_);
+    return !ruling_.accepted;
 }
 
 bool Engine::concluded()
@@ -440,7 +441,7 @@ void Engine::target()
                                 .stationarity = stationarity.value / stationarity.scale,
                                 .primal = progress_.primal,
                                 .scale = complementarity.scale,
-                                .threshold = measures_.barrier,
+                                .threshold = (std::min)(measures_.barrier, ruling_.threshold),
                                 .error = stopping::error_of(measures_)};
     follow(roles_.barrier->update(progress_.mu, subproblem, probe_, timing_));
     const Real average = blocks_.average(u_, iterate_.w);

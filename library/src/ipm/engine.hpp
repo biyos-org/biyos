@@ -58,6 +58,12 @@ struct Roles
 
 Roles roles_of(const Registry &registry, const Lookup &lookup, const Form &form, Timing timing);
 
+struct Ruling
+{
+    bool accepted = false;
+    Real threshold = kInfinity;
+};
+
 class Exit
 {
   public:
@@ -66,7 +72,7 @@ class Exit
     Exit &operator=(const Exit &) = delete;
     virtual ~Exit() = default;
 
-    virtual bool accepts(const Iterate &iterate) = 0;
+    virtual Ruling judge(const Iterate &iterate) = 0;
 };
 
 struct Resumed
@@ -172,6 +178,7 @@ class Engine
     Progress progress_;
     Exit *exit_ = nullptr;
     Exit *referee_ = nullptr;
+    Ruling ruling_;
     Index iteration_ = 0;
     Index limit_ = 0;
     Length row_length_;

@@ -52,10 +52,10 @@ class Return final : public Exit
     {
     }
 
-    bool accepts(const Iterate &iterate) override
+    Ruling judge(const Iterate &iterate) override
     {
         brick_.recover(iterate, x_, s_, timing_);
-        return reached(target_.line.measure(x_, s_), target_.goal);
+        return {.accepted = reached(target_.line.measure(x_, s_), target_.goal)};
     }
 
   private:

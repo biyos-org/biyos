@@ -27,6 +27,7 @@
 #include "ipm/form/form.hpp"
 #include "ipm/form/iterate.hpp"
 #include "ipm/form/problem.hpp"
+#include "ipm/form/relaxation.hpp"
 #include "ipm/globalize/globalize.hpp"
 #include "ipm/kkt/kkt.hpp"
 #include "ipm/step/boundary.hpp"
@@ -107,6 +108,7 @@ using biyos::ipm::Correction;
 using biyos::ipm::Delta;
 using biyos::ipm::Duals;
 using biyos::ipm::Engine;
+using biyos::ipm::Exit;
 using biyos::ipm::Fixed;
 using biyos::ipm::Form;
 using biyos::ipm::Globalization;
@@ -118,8 +120,10 @@ using biyos::ipm::MultiplierStarts;
 using biyos::ipm::Outcome;
 using biyos::ipm::Probe;
 using biyos::ipm::Problem;
+using biyos::ipm::relaxed_lower;
 using biyos::ipm::Resumed;
 using biyos::ipm::roles_of;
+using biyos::ipm::Ruling;
 using biyos::ipm::Setup;
 using biyos::ipm::Shape;
 using biyos::ipm::Standing;
@@ -148,6 +152,7 @@ using biyos::stopping::kFeasibility;
 using biyos::stopping::kStationarity;
 using biyos::stopping::Measures;
 using biyos::stopping::slots_of;
+using biyos::stopping::threshold_of;
 using biyos::test::below;
 using biyos::test::boxed;
 using biyos::test::Chain;
@@ -192,6 +197,11 @@ constexpr Real kHuge = 1.5e308;
 constexpr Index kLinks = 400;
 constexpr Real kLinkStart = 3.0;
 constexpr Index kStrengthened = 2;
+constexpr Real kSteep = 1e6;
+constexpr Real kStrict = 1e-6;
+constexpr Real kLenient = 1.0;
+constexpr Real kTight = 1e-9;
+constexpr Real kRaised = 1e-2;
 constexpr std::string_view kSingular =
     "the KKT matrix is singular, so its constraint block is shifted";
 
@@ -1074,6 +1084,81 @@ void expect_numeric(const Outcome &outcome)
     EXPECT_EQ(outcome.report.claim, Claim::None);
 }
 
+class Strict final : public Exit
+{
+  public:
+    explicit Strict(Real lower) : lower_(lower) {}
+
+    Ruling judge(const Iterate &iterate) override
+    {
+        const Real product = iterate.w[0] * (iterate.x[0] - lower_);
+        return {.accepted = product <= kStrict, .threshold = kStrict};
+    }
+
+  private:
+    Real lower_;
+};
+
+struct Docket
+{
+    Index judged = 0;
+    bool raise = false;
+    std::vector<Index> phases;
+    Reals thresholds;
+    Reals scales;
+};
+
+class Floored final : public Barrier
+{
+  public:
+    explicit Floored(Docket &docket) : docket_(docket) {}
+
+    Real start() const noexcept override { return kStart; }
+
+  private:
+    Real do_update(Real mu, const Subproblem &subproblem, Probe &) noexcept override;
+
+    Docket &docket_;
+};
+
+Real Floored::do_update(Real, const Subproblem &subproblem, Probe &) noexcept
+{
+    docket_.phases.push_back(docket_.judged);
+    docket_.thresholds.push_back(subproblem.threshold);
+    docket_.scales.push_back(subproblem.scale);
+    if (std::exchange(docket_.raise, false))
+    {
+        return kRaised;
+    }
+    return Tolerances::barrier_floor(subproblem.threshold);
+}
+
+Factory<Barrier> floored(Docket &docket)
+{
+    return [&docket](const Lookup &) { return std::make_unique<Floored>(docket); };
+}
+
+class Sequence final : public Exit
+{
+  public:
+    Sequence(Docket &docket, std::span<const Real> rulings) : docket_(docket), rulings_(rulings) {}
+
+    Ruling judge(const Iterate &) override
+    {
+        const std::size_t at = to_size(docket_.judged++);
+        docket_.raise = true;
+        if (at == rulings_.size())
+        {
+            return {.accepted = true};
+        }
+        return {.accepted = false, .threshold = rulings_[at]};
+    }
+
+  private:
+    Docket &docket_;
+    std::span<const Real> rulings_;
+};
+
 class EngineTest : public testing::Test
 {
   protected:
@@ -1091,7 +1176,7 @@ class EngineTest : public testing::Test
         return [&events](const Event &event) { events.push_back(event); };
     }
 
-    Outcome solve(Problem &problem, const Reals &start, biyos::ipm::Exit *referee = nullptr)
+    Outcome solve(Problem &problem, const Reals &start, Exit *referee = nullptr)
     {
         Form form = Form::build(problem, lookup, timing);
         const Deadline deadline(lookup, env.clock(), env.interrupt());
@@ -1191,6 +1276,37 @@ TEST_F(EngineTest, Unconfirmed)
     EXPECT_EQ(outcome.report.claim, Claim::None);
     EXPECT_EQ(outcome.iterations, 3);
     EXPECT_EQ(never.runs, 4);
+}
+
+TEST_F(EngineTest, Ruled)
+{
+    options.set_int(Option::IterationLimit, 100);
+    Quadratic problem = ray(kSteep);
+    Strict referee(relaxed_lower(0.0, {}, Tolerances(lookup)));
+    const Outcome outcome = solve(problem, {1.0}, &referee);
+    expect_local(outcome);
+}
+
+TEST_F(EngineTest, Rulings)
+{
+    const Reals rulings{kLenient, kTight, kLenient};
+    Docket docket;
+    env.registry().add<Barrier>("floored", {}, floored(docket));
+    options.set_string(Option::IpmBarrier, "floored");
+    Quadratic problem = ray(1.0);
+    Sequence referee(docket, rulings);
+    expect_local(solve(problem, {1.0}, &referee));
+    ASSERT_EQ(docket.judged, std::ssize(rulings) + 1);
+    const Index tight = 2;
+    EXPECT_GE(std::ranges::count(docket.phases, tight), 2);
+    const Band band = Tolerances(lookup).complementarity();
+    for (std::size_t k = 0; k < docket.phases.size(); ++k)
+    {
+        SCOPED_TRACE(k);
+        const Real engine = threshold_of(docket.scales[k], band);
+        const Real expected = docket.phases[k] == tight ? kTight : engine;
+        EXPECT_EQ(bits_of(docket.thresholds[k]), bits_of(expected));
+    }
 }
 
 TEST_F(EngineTest, Bounds)
