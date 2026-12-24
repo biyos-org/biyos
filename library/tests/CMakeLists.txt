@@ -323,6 +323,7 @@ biyos_add_test(test_linalg
     linalg/dense/test_cholesky.cpp
     linalg/dense/test_interchange.cpp
     linalg/dense/test_parts.cpp
+    linalg/dense/test_spectrum.cpp
     linalg/dense/test_tile.cpp
     linalg/factor/test_bricks.cpp
     linalg/factor/test_factor.cpp

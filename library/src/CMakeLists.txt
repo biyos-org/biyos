@@ -269,6 +269,7 @@ add_library(biyos_internal ${internal_kind}
     linalg/dense/lapack.cpp
     linalg/dense/ldl.cpp
     linalg/dense/parts.cpp
+    linalg/dense/spectrum.cpp
     linalg/dense/symmetric.cpp
     linalg/dense/tile.cpp
     linalg/factor/factor.cpp
