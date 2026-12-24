@@ -1,4 +1,5 @@
 #include "adapted.hpp"
+#include "core/bricks/registry.hpp"
 #include "core/env/env.hpp"
 #include "core/env/error.hpp"
 #include "core/events/events.hpp"
@@ -19,6 +20,7 @@
 #include "presolve/reduction.hpp"
 #include "solver/bricks.hpp"
 #include "solver/mpcc/lift.hpp"
+#include "solver/mpcc/measure.hpp"
 #include "solver/nlp/audit.hpp"
 #include "solver/nlp/presolved.hpp"
 #include "solver/nlp/problem.hpp"
@@ -32,6 +34,7 @@
 #include <functional>
 #include <optional>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace
@@ -54,6 +57,7 @@ using biyos::Model;
 using biyos::Option;
 using biyos::Options;
 using biyos::Real;
+using biyos::Registry;
 using biyos::Stopping;
 using biyos::Timing;
 using biyos::TimingTree;
@@ -65,11 +69,13 @@ using biyos::presolve::Engine;
 using biyos::presolve::Reduction;
 using biyos::solver::Point;
 using biyos::solver::mpcc::Lift;
+using biyos::solver::mpcc::Measure;
 using biyos::solver::nlp::Audit;
 using biyos::solver::nlp::Policies;
 using biyos::solver::nlp::policies_of;
 using biyos::solver::nlp::Presolved;
 using biyos::solver::nlp::Problem;
+using biyos::solver::nlp::Referee;
 using biyos::stopping::Check;
 using biyos::stopping::Policy;
 using biyos::stopping::Record;
@@ -122,6 +128,37 @@ Error caught(const std::function<void()> &body)
     return {ErrorKind::InvalidArgument, "", "no error"};
 }
 
+struct Court
+{
+    Court(const Registry &registry,
+          const Lookup &lookup,
+          const Lookup &final,
+          Problem &problem,
+          Reduction reduced,
+          Measure measure,
+          Timing timing)
+        : engine(registry, lookup, {}), reduction(std::move(reduced)),
+          presolved(problem, reduction, engine), form(Form::build(presolved, lookup, timing)),
+          policies{.accept = Policy(registry, lookup, Stopping::Kkt),
+                   .final = Policy(registry, final, Stopping::Kkt)},
+          referee(form,
+                  {.presolved = presolved, .reduction = reduction, .engine = engine},
+                  problem,
+                  std::move(measure),
+                  lookup,
+                  policies,
+                  timing)
+    {
+    }
+
+    const Engine engine;
+    const Reduction reduction;
+    Presolved presolved;
+    const Form form;
+    Policies policies;
+    Referee referee;
+};
+
 class AuditTest : public testing::Test
 {
   protected:
@@ -136,6 +173,18 @@ class AuditTest : public testing::Test
     {
         evaluation.emplace(model, env.stream(), env.pool());
         return adapted(model, *evaluation, lookup);
+    }
+
+    Court convene(Problem &problem, Reduction reduction, const Lookup &final)
+    {
+        Measure measure = biyos::test::measured(model, *evaluation, lookup);
+        return {env.registry(),
+                lookup,
+                final,
+                problem,
+                std::move(reduction),
+                std::move(measure),
+                timing};
     }
 
     void check(const Reduction &reduction, const Reals &x)
@@ -253,50 +302,24 @@ TEST_F(AuditTest, Lifted)
 TEST_F(AuditTest, Referee)
 {
     Problem problem = adapt();
-    const Engine engine(env.registry(), lookup, {});
-    const Reduction reduction = reduction_of(loose());
-    Presolved presolved(problem, reduction, engine);
-    const Form form = Form::build(presolved, lookup, timing);
-    Policies policies{.accept = biyos::stopping::Policy(env.registry(), lookup, Stopping::Kkt),
-                      .final = biyos::stopping::Policy(env.registry(), lookup, Stopping::Kkt)};
-    biyos::solver::nlp::Referee referee(
-        form,
-        {.presolved = presolved, .reduction = reduction, .engine = engine},
-        problem,
-        biyos::test::measured(model, *evaluation, lookup),
-        lookup,
-        policies,
-        timing);
+    Court court = convene(problem, reduction_of(loose()), lookup);
     const Point point{.x = kWideColumn, .rows = {0.0}, .bounds = {0.0, 0.0}};
-    const Error error = caught([&] { referee.verify(point); });
+    const Error error = caught([&] { court.referee.verify(point); });
     EXPECT_EQ(error.kind(), ErrorKind::Internal);
 }
 
 TEST_F(AuditTest, Policies)
 {
-    Problem problem = adapt();
-    const Engine engine(env.registry(), lookup, {});
-    const Reduction reduction = reduction_of(model);
-    Presolved presolved(problem, reduction, engine);
-    const Form form = Form::build(presolved, lookup, timing);
     Options lenient(env);
     lenient.set_double(Option::FeasAbs, 10.0);
     lenient.set_double(Option::FeasRel, 10.0);
     const Lookup relaxed(lenient);
-    Policies policies{.accept = biyos::stopping::Policy(env.registry(), lookup, Stopping::Kkt),
-                      .final = biyos::stopping::Policy(env.registry(), relaxed, Stopping::Kkt)};
-    biyos::solver::nlp::Referee referee(
-        form,
-        {.presolved = presolved, .reduction = reduction, .engine = engine},
-        problem,
-        biyos::test::measured(model, *evaluation, lookup),
-        lookup,
-        policies,
-        timing);
-    Iterate iterate(form.counts(), Blocks(form).size());
+    Problem problem = adapt();
+    Court court = convene(problem, reduction_of(model), relaxed);
+    Iterate iterate(court.form.counts(), Blocks(court.form).size());
     iterate.x = kWideColumn;
-    EXPECT_FALSE(referee.accepts(iterate));
-    EXPECT_NE(referee.verify(referee.recover(iterate)).claim, biyos::Claim::None);
+    EXPECT_FALSE(court.referee.accepts(iterate));
+    EXPECT_NE(court.referee.verify(court.referee.recover(iterate)).claim, biyos::Claim::None);
 }
 
 TEST_F(AuditTest, Strong)
