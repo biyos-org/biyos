@@ -61,9 +61,9 @@ constexpr Real kCoarse = 1e-3;
 constexpr Real kTight = 1e-9;
 constexpr Real kFar = 1e8;
 constexpr std::string_view kConflict =
-    "presolve: constraint 2 conflicts with its bounds, so the solve runs without presolve";
+    "presolve: constraint 2 cannot be met after presolve, so the solve runs without presolve";
 constexpr std::string_view kNamedConflict =
-    "presolve: constraint 'cap' conflicts with its bounds, so the solve runs without presolve";
+    "presolve: constraint 'cap' cannot be met after presolve, so the solve runs without presolve";
 constexpr std::string_view kSummary =
     "presolve: fixed: removed 0, tightened 0, pinned 0, booked 1, batches 1; "
     "empty: removed 1, tightened 0, pinned 0, booked 0, batches 1; "

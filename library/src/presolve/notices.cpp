@@ -20,7 +20,7 @@ namespace
 {
 
 constexpr std::string_view kConflict =
-    " conflicts with its bounds, so the solve runs without presolve";
+    " cannot be met after presolve, so the solve runs without presolve";
 
 struct Count
 {
