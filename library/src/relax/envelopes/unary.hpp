@@ -20,5 +20,6 @@ struct UnaryEnvelope
 };
 
 UnaryEnvelope unary_envelope(Operator op, Real constant, Interval box) noexcept;
+Row<1> unary_tangent(Operator op, Real constant, Interval box, Real at) noexcept;
 
 }

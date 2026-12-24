@@ -491,6 +491,7 @@ biyos_add_test(test_relax
     relax/envelopes/test_edges.cpp
     relax/envelopes/test_product.cpp
     relax/envelopes/test_square.cpp
+    relax/envelopes/test_tangent.cpp
     relax/envelopes/test_unary.cpp
     relax/extended/test_build.cpp
     relax/extended/test_columns.cpp

@@ -181,4 +181,23 @@ UnaryEnvelope unary_envelope(Operator op, Real constant, Interval box) noexcept
     };
 }
 
+Row<1> unary_tangent(Operator op, Real constant, Interval box, Real at) noexcept
+{
+    const Outline outline = outline_of(op, constant);
+    const bool inside = box.lower() <= at && at <= box.upper();
+    if (!inside || cut_of(outline, box).has_value() || !fits(outline, box))
+    {
+        return {};
+    }
+    const View curve(op, constant);
+    for (const View &side : {curve, curve.negation()})
+    {
+        if (cover_under(side, box) == Cover::Curve)
+        {
+            return row_of(side, tangent_under(side, box, at));
+        }
+    }
+    return {};
+}
+
 }
