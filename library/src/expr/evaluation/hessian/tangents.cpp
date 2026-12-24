@@ -40,11 +40,6 @@ Real operand(const Frame &frame, std::uint32_t slot) noexcept
     return frame.slots[slot];
 }
 
-Real unsigned_zero(Real value) noexcept
-{
-    return value + 0.0;
-}
-
 Real cube(Real value) noexcept
 {
     return value * value * value;

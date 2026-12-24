@@ -43,9 +43,9 @@ template <> struct Arithmetic<Interval>
     static Interval lowered_power(Interval base, Real exponent) noexcept;
 };
 
-template <typename Number> Number unsigned_zero(Number value) noexcept
+inline Interval unsigned_zero(Interval value) noexcept
 {
-    return value + Arithmetic<Number>::exact(0.0);
+    return value + Interval::point(0.0);
 }
 
 template <typename Number> Number reciprocal(Number value) noexcept

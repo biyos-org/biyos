@@ -3,6 +3,7 @@
 #include "core/numbers.hpp"
 #include "core/numeric/limits.hpp"
 #include "core/numeric/tolerances.hpp"
+#include "core/numeric/zero.hpp"
 #include "model/model.hpp"
 
 #include <algorithm>
@@ -15,21 +16,18 @@ namespace biyos
 namespace
 {
 
-Real signless(Real value) noexcept
-{
-    return value + 0.0;
-}
-
 Real rounded_up(Real lower, Band own, const Tolerances &tolerances) noexcept
 {
     const Real nearest = std::round(lower);
-    return signless(tolerances.satisfies_lower(nearest, lower, own) ? nearest : std::ceil(lower));
+    return unsigned_zero(tolerances.satisfies_lower(nearest, lower, own) ? nearest
+                                                                         : std::ceil(lower));
 }
 
 Real rounded_down(Real upper, Band own, const Tolerances &tolerances) noexcept
 {
     const Real nearest = std::round(upper);
-    return signless(tolerances.satisfies_upper(nearest, upper, own) ? nearest : std::floor(upper));
+    return unsigned_zero(tolerances.satisfies_upper(nearest, upper, own) ? nearest
+                                                                         : std::floor(upper));
 }
 
 std::optional<Box> integers(Real lower, Real upper, Band own, const Tolerances &tolerances) noexcept
@@ -71,7 +69,7 @@ std::optional<Fork> forked(Box box, std::optional<Real> value) noexcept
         return std::nullopt;
     }
     const Real rounded = std::floor(target);
-    const Real below = rounded < box.upper ? signless(rounded) : predecessor(box.upper);
+    const Real below = rounded < box.upper ? unsigned_zero(rounded) : predecessor(box.upper);
     const Real above = successor(below);
     if (!std::isfinite(above))
     {
@@ -136,7 +134,7 @@ std::optional<Real> integer_of(VariableKind kind, Real value, const Tolerances &
         {
             return std::nullopt;
         }
-        return signless(std::round(value));
+        return unsigned_zero(std::round(value));
     case VariableKind::Continuous:
     case VariableKind::SemiContinuous:
     case VariableKind::SemiInteger:
