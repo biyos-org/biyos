@@ -1,8 +1,8 @@
 # Options {#sec-option-table}
 
-Each option has an entry with its id, the macro of `biyos/biyos.h` that names it, its kind, its default value, the values it accepts and the version that added it. [Options](#sec-options) shows how to set and read them.
+Each option has a name, a kind, a macro in `biyos/biyos.h`, an id and a default value. [Setting options](#sec-options) shows how to set and read them.
 
-Ranges include their ends and are checked exactly, with no tolerance. NaN lies outside every range.
+Ranges include their ends and are checked exactly, with no tolerance. NaN lies outside every range. A string that names an algorithm is one of the names in the description of its option, and a solve refuses any other.
 
 ::: {source="reference/_options/options.md"}
 :::
