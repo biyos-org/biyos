@@ -15,6 +15,7 @@
 #include "ipm/form/problem.hpp"
 #include "model/kinds.hpp"
 #include "model/model.hpp"
+#include "presolve/duals.hpp"
 #include "relax/convexity.hpp"
 #include "solver/nlp/bound.hpp"
 #include "solver/nlp/point.hpp"
@@ -54,7 +55,7 @@ std::vector<Real> copied(std::span<const Real> values)
 
 Real side_of(Real node, Real whole, Real user) noexcept
 {
-    return identical(node, whole) ? user : node;
+    return presolve::kept(node, whole) ? user : node;
 }
 
 Evaluation unresolved() noexcept

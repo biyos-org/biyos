@@ -76,6 +76,12 @@ Real coefficient_of(const Matrix &matrix, Index row, Index column) noexcept
     return std::ranges::find(entries, column, &Entry::index)->coefficient;
 }
 
+bool owns(const Column &column, Side side, const Step &step, const Box &box) noexcept
+{
+    const bool derived = origin_at(column.origins, side).row == step.row;
+    return derived && kept(bound_at(box, step.column, side), bound_at(column.bounds, side));
+}
+
 Side column_side(Side row_side, Real coefficient) noexcept
 {
     return coefficient > 0.0 ? row_side : opposite(row_side);
@@ -242,12 +248,13 @@ void Singleton::do_reduce(const Queue &queue, Reduction &reduction, Queue &chang
 
 void Singleton::do_undo(const Matrix &matrix,
                         const Step &step,
+                        const Box &box,
                         const Multipliers &multipliers) const noexcept
 {
     const Real z = multipliers.bounds[to_size(step.column)];
-    const Origins &origins = matrix.column(step.column).origins;
-    const bool lower = z > 0.0 && origins.lower.row == step.row;
-    const bool upper = z < 0.0 && origins.upper.row == step.row;
+    const Column &column = matrix.column(step.column);
+    const bool lower = z > 0.0 && owns(column, Side::Lower, step, box);
+    const bool upper = z < 0.0 && owns(column, Side::Upper, step, box);
     if (lower || upper)
     {
         const Real coefficient = coefficient_of(matrix, step.row, step.column);

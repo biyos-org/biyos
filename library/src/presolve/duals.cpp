@@ -1,10 +1,25 @@
 #include "presolve/duals.hpp"
 
 #include "core/numbers.hpp"
+#include "core/numeric/identical.hpp"
+#include "presolve/derive.hpp"
 #include "presolve/matrix.hpp"
+
+#include <span>
 
 namespace biyos::presolve
 {
+
+Real bound_at(const Box &box, Index column, Side side) noexcept
+{
+    const std::span<const Real> values = side == Side::Lower ? box.lower : box.upper;
+    return values[to_size(column)];
+}
+
+bool kept(Real used, Real presolved) noexcept
+{
+    return identical(used, presolved);
+}
 
 void transfer(const Matrix &matrix, Index row, Real change, Multipliers multipliers) noexcept
 {

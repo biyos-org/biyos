@@ -10,6 +10,7 @@
 #include "presolve/reduce/reduce.hpp"
 #include "presolve/reduction.hpp"
 #include "registered.hpp"
+#include "sides.hpp"
 
 #include <gtest/gtest.h>
 
@@ -37,6 +38,7 @@ using biyos::test::column;
 using biyos::test::Line;
 using biyos::test::model_of;
 using biyos::test::reduction_of;
+using biyos::test::sides_of;
 
 Model pinned_sum(Real lower, Real upper)
 {
@@ -259,6 +261,7 @@ TEST_F(EmptyTest, Undo)
     std::array<Real, 3> z{0.5, -0.5, 0.25};
     made("empty")->undo(reduction.matrix,
                         reduction.steps[2],
+                        sides_of(reduction.matrix).box(),
                         Multipliers{.rows = lambda, .bounds = z});
     EXPECT_TRUE(identical(lambda[0], 0.0));
     EXPECT_TRUE(identical(lambda[1], 5.0));

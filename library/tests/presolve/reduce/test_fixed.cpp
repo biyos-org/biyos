@@ -7,6 +7,7 @@
 #include "presolve/reduce/reduce.hpp"
 #include "presolve/reduction.hpp"
 #include "registered.hpp"
+#include "sides.hpp"
 
 #include <gtest/gtest.h>
 
@@ -29,6 +30,7 @@ using biyos::test::column;
 using biyos::test::Line;
 using biyos::test::model_of;
 using biyos::test::reduction_of;
+using biyos::test::sides_of;
 
 Model three_columns()
 {
@@ -107,7 +109,10 @@ TEST_F(FixedTest, Postsolve)
     std::array<Real, 3> z{0.5, -0.5, 0.25};
     const Multipliers multipliers{.rows = lambda, .bounds = z};
     fixed_->forward(reduction.matrix, reduction.steps[0], multipliers);
-    fixed_->undo(reduction.matrix, reduction.steps[0], multipliers);
+    fixed_->undo(reduction.matrix,
+                 reduction.steps[0],
+                 sides_of(reduction.matrix).box(),
+                 multipliers);
     EXPECT_TRUE(identical(lambda[1], 2.0));
     EXPECT_TRUE(identical(z[0], 0.5));
 }

@@ -170,11 +170,11 @@ Reduction Engine::reduce(const Model &model, Timing timing)
     return reduction;
 }
 
-void Engine::undo(const Reduction &reduction, Multipliers multipliers) const noexcept
+void Engine::undo(const Reduction &reduction, Box box, Multipliers multipliers) const noexcept
 {
     for (const Step &step : std::views::reverse(reduction.steps))
     {
-        list_[step.slot].brick->undo(reduction.matrix, step, multipliers);
+        list_[step.slot].brick->undo(reduction.matrix, step, box, multipliers);
     }
 }
 

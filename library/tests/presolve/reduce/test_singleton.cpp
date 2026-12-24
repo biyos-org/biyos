@@ -10,6 +10,7 @@
 #include "presolve/reduce/reduce.hpp"
 #include "presolve/reduction.hpp"
 #include "registered.hpp"
+#include "sides.hpp"
 
 #include <gtest/gtest.h>
 
@@ -32,6 +33,7 @@ using biyos::Offset;
 using biyos::Option;
 using biyos::Real;
 using biyos::Variable;
+using biyos::presolve::Box;
 using biyos::presolve::Column;
 using biyos::presolve::kNone;
 using biyos::presolve::Multipliers;
@@ -41,6 +43,8 @@ using biyos::test::column;
 using biyos::test::Line;
 using biyos::test::model_of;
 using biyos::test::reduction_of;
+using biyos::test::Sides;
+using biyos::test::sides_of;
 
 constexpr Real kFeastol = 1e-6;
 const Real kAbove = std::nextafter(1.0, 2.0);
@@ -104,6 +108,12 @@ const Queue kRow{.rows = {0}, .columns = {}};
 const Queue kRows{.rows = {0, 1}, .columns = {}};
 const Queue kThreeRows{.rows = {0, 1, 2}, .columns = {}};
 
+struct Undone
+{
+    Real row;
+    Real column;
+};
+
 class SingletonTest : public biyos::test::Registered
 {
   protected:
@@ -122,11 +132,29 @@ class SingletonTest : public biyos::test::Registered
 
     void undo(const Reduction &reduction, const Multipliers &multipliers) const
     {
+        undo(reduction, sides_of(reduction.matrix).box(), multipliers);
+    }
+
+    void undo(const Reduction &reduction, const Box &box, const Multipliers &multipliers) const
+    {
         const std::unique_ptr<biyos::presolve::Presolver> brick = made("singleton");
         for (auto step = reduction.steps.rbegin(); step != reduction.steps.rend(); ++step)
         {
-            brick->undo(reduction.matrix, *step, multipliers);
+            brick->undo(reduction.matrix, *step, box, multipliers);
         }
+    }
+
+    Undone undone(const Reduction &reduction, const Sides &node, Real z) const
+    {
+        std::array<Real, 1> lambda{0.0};
+        std::array<Real, 1> bounds{z};
+        undo(reduction, node.box(), Multipliers{.rows = lambda, .bounds = bounds});
+        return {.row = lambda[0], .column = bounds[0]};
+    }
+
+    Reduction banded()
+    {
+        return reduced(one_row(column(0.0, 10.0), single(2.0, 1.0, 3.0, 5.0)), kRow);
     }
 
     Queue changes;
@@ -451,6 +479,98 @@ TEST_F(SingletonTest, UndoLast)
     EXPECT_TRUE(identical(lambda[0], 0.0));
     EXPECT_TRUE(identical(lambda[1], 5.0));
     EXPECT_TRUE(identical(z[0], 0.0));
+}
+
+TEST_F(SingletonTest, UndoTighter)
+{
+    const Reduction reduction =
+        reduced(one_row(column(0.0, 10.0), single(2.0, 1.0, 3.0, kInfinity)), kRow);
+    Sides node = sides_of(reduction.matrix);
+    node.lower[0] = 1.5;
+    const Undone result = undone(reduction, node, 4.0);
+    EXPECT_TRUE(identical(result.row, 0.0));
+    EXPECT_TRUE(identical(result.column, 4.0));
+}
+
+TEST_F(SingletonTest, UndoOneSide)
+{
+    const Reduction reduction = banded();
+    Sides node = sides_of(reduction.matrix);
+    node.upper[0] = 1.5;
+    const Undone lower = undone(reduction, node, 4.0);
+    EXPECT_TRUE(identical(lower.row, 2.0));
+    EXPECT_TRUE(identical(lower.column, 0.0));
+    const Undone upper = undone(reduction, node, -2.0);
+    EXPECT_TRUE(identical(upper.row, 0.0));
+    EXPECT_TRUE(identical(upper.column, -2.0));
+}
+
+TEST_F(SingletonTest, UndoPinLower)
+{
+    const Reduction reduction = banded();
+    Sides node = sides_of(reduction.matrix);
+    node.upper[0] = node.lower[0];
+    const Undone lower = undone(reduction, node, 4.0);
+    EXPECT_TRUE(identical(lower.row, 2.0));
+    EXPECT_TRUE(identical(lower.column, 0.0));
+    const Undone upper = undone(reduction, node, -2.0);
+    EXPECT_TRUE(identical(upper.row, 0.0));
+    EXPECT_TRUE(identical(upper.column, -2.0));
+}
+
+TEST_F(SingletonTest, UndoPinUpper)
+{
+    const Reduction reduction = banded();
+    Sides node = sides_of(reduction.matrix);
+    node.lower[0] = node.upper[0];
+    const Undone lower = undone(reduction, node, 4.0);
+    EXPECT_TRUE(identical(lower.row, 0.0));
+    EXPECT_TRUE(identical(lower.column, 4.0));
+    const Undone upper = undone(reduction, node, -2.0);
+    EXPECT_TRUE(identical(upper.row, -1.0));
+    EXPECT_TRUE(identical(upper.column, 0.0));
+}
+
+TEST_F(SingletonTest, UndoReversed)
+{
+    const Reduction reduction =
+        reduced(one_row(column(0.0, 10.0), single(-2.0, 0.0, -6.0, -2.0)), kRow);
+    Sides node = sides_of(reduction.matrix);
+    node.upper[0] = 1.5;
+    const Undone lower = undone(reduction, node, 4.0);
+    EXPECT_TRUE(identical(lower.row, -2.0));
+    EXPECT_TRUE(identical(lower.column, 0.0));
+    const Undone upper = undone(reduction, node, -2.0);
+    EXPECT_TRUE(identical(upper.row, 0.0));
+    EXPECT_TRUE(identical(upper.column, -2.0));
+}
+
+TEST_F(SingletonTest, UndoAdjacent)
+{
+    const Reduction reduction = banded();
+    Sides node = sides_of(reduction.matrix);
+    node.lower[0] = std::nextafter(node.lower[0], kInfinity);
+    node.upper[0] = std::nextafter(node.upper[0], -kInfinity);
+    const Undone lower = undone(reduction, node, 4.0);
+    EXPECT_TRUE(identical(lower.row, 0.0));
+    EXPECT_TRUE(identical(lower.column, 4.0));
+    const Undone upper = undone(reduction, node, -2.0);
+    EXPECT_TRUE(identical(upper.row, 0.0));
+    EXPECT_TRUE(identical(upper.column, -2.0));
+}
+
+TEST_F(SingletonTest, UndoLastTighter)
+{
+    const std::array lines{single(1.0, 0.0, 1.0, kInfinity), single(1.0, 0.0, 2.0, kInfinity)};
+    const Reduction reduction = reduced(one_column(column(0.0, 10.0), lines), kRows);
+    Sides node = sides_of(reduction.matrix);
+    node.lower[0] = 3.0;
+    std::array<Real, 2> lambda{0.0, 0.0};
+    std::array<Real, 1> z{5.0};
+    undo(reduction, node.box(), Multipliers{.rows = lambda, .bounds = z});
+    EXPECT_TRUE(identical(lambda[0], 0.0));
+    EXPECT_TRUE(identical(lambda[1], 0.0));
+    EXPECT_TRUE(identical(z[0], 5.0));
 }
 
 TEST_F(SingletonTest, Forward)

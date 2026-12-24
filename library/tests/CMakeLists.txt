@@ -447,7 +447,8 @@ biyos_add_test(test_presolve
     presolve/test_engine.cpp
     presolve/test_matrix.cpp
     presolve/utils/lines.cpp
-    presolve/utils/registered.cpp)
+    presolve/utils/registered.cpp
+    presolve/utils/sides.cpp)
 target_include_directories(test_presolve PRIVATE presolve/utils utils)
 target_link_libraries(test_presolve PRIVATE biyos_internal)
 
