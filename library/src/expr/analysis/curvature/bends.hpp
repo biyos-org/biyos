@@ -69,6 +69,7 @@ extern const Bend kAtanh;
 extern const Bend kEntropy;
 extern const Bend kErf;
 
+Arcs arcs_over(const Bend &shape, Interval box) noexcept;
 Profile bend(const Bend &shape, Interval child) noexcept;
 
 }
