@@ -402,6 +402,13 @@ def test_conditions(model, x):
     ]
 
 
+def test_condition_first(model, x):
+    cons = model.addcon([(x[0] <= 1) & (x[2] >= x[1]), x[0] <= 1])
+    funs, lb, ub = model.getcon(cons)
+    assert (lb, ub) == ([1.0, -biyos.inf], [1.0, 1.0])
+    assert model.getexpr(funs[:1])[1][-1] == Operator.AND
+
+
 def test_repeated(model, x):
     a = x[0] <= 1
     con = model.addcon(a | ~a)
