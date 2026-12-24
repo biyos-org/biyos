@@ -38,6 +38,7 @@ add_library(biyos_internal ${internal_kind}
     core/events/records.cpp
     core/events/stream.cpp
     core/memory/usage.cpp
+    core/numeric/exact.cpp
     core/numeric/tolerances.cpp
     core/options/catalog.cpp
     core/options/choices.cpp

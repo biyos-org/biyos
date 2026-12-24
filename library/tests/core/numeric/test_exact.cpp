@@ -4,13 +4,32 @@
 #include <gtest/gtest.h>
 
 #include <limits>
+#include <vector>
 
 using biyos::exact_product;
 using biyos::exact_sum;
+using biyos::ExactSum;
 using biyos::halvable;
 using biyos::kInfinity;
 using biyos::kLargest;
 using biyos::kTiniest;
+
+namespace
+{
+
+constexpr double kNaN = std::numeric_limits<double>::quiet_NaN();
+
+ExactSum total_of(const std::vector<double> &values)
+{
+    ExactSum sum;
+    for (const double value : values)
+    {
+        sum.add(value);
+    }
+    return sum;
+}
+
+}
 
 TEST(HalfTest, Exact)
 {
@@ -52,7 +71,7 @@ TEST(SumTest, Overflow)
     EXPECT_FALSE(exact_sum(kLargest, kLargest));
     EXPECT_FALSE(exact_sum(kInfinity, 1.0));
     EXPECT_FALSE(exact_sum(1.0, -kInfinity));
-    EXPECT_FALSE(exact_sum(std::numeric_limits<double>::quiet_NaN(), 1.0));
+    EXPECT_FALSE(exact_sum(kNaN, 1.0));
 }
 
 TEST(ProductTest, Exact)
@@ -85,5 +104,58 @@ TEST(ProductTest, Overflow)
     EXPECT_FALSE(exact_product(kLargest, 2.0));
     EXPECT_FALSE(exact_product(kInfinity, 1.0));
     EXPECT_FALSE(exact_product(0.0, kInfinity));
-    EXPECT_FALSE(exact_product(std::numeric_limits<double>::quiet_NaN(), 1.0));
+    EXPECT_FALSE(exact_product(kNaN, 1.0));
+}
+
+TEST(ExactSumTest, Empty)
+{
+    const ExactSum sum;
+    EXPECT_TRUE(sum.known());
+    EXPECT_EQ(sum.sign(), 0);
+}
+
+TEST(ExactSumTest, Values)
+{
+    EXPECT_EQ(total_of({0.1, 0.2, -0.3}).sign(), 1);
+    EXPECT_EQ(total_of({1e300, 1.0, -1e300}).sign(), 1);
+    EXPECT_EQ(total_of({1e300, -kTiniest, -1e300}).sign(), -1);
+    EXPECT_EQ(total_of({1e16, 1.0, -1e16, -1.0}).sign(), 0);
+    EXPECT_EQ(total_of({0.0, -0.0}).sign(), 0);
+}
+
+TEST(ExactSumTest, Products)
+{
+    ExactSum decimal;
+    decimal.add_product(0.1, 3.0);
+    decimal.add(-0.3);
+    EXPECT_EQ(decimal.sign(), 1);
+    ExactSum computed;
+    computed.add_product(0.1, 3.0);
+    computed.add(-0.1 * 3.0);
+    EXPECT_EQ(computed.sign(), -1);
+}
+
+TEST(ExactSumTest, Triples)
+{
+    ExactSum sum;
+    sum.add_product(0.1, 0.7, 0.3);
+    sum.add_product(-0.3, 0.1, 0.7);
+    EXPECT_EQ(sum.sign(), 0);
+    sum.add(-0x1p-200);
+    EXPECT_EQ(sum.sign(), -1);
+    EXPECT_TRUE(sum.known());
+}
+
+TEST(ExactSumTest, Unknown)
+{
+    EXPECT_FALSE(total_of({kLargest, kLargest}).known());
+    EXPECT_FALSE(total_of({kLargest, kLargest, -kLargest}).known());
+    EXPECT_FALSE(total_of({kInfinity, -kInfinity}).known());
+    EXPECT_FALSE(total_of({kNaN, 1.0}).known());
+    ExactSum lost;
+    lost.add_product(1e-200, 1e-200);
+    EXPECT_FALSE(lost.known());
+    ExactSum nothing;
+    nothing.add_product(1e-200, 0.0);
+    EXPECT_TRUE(nothing.known());
 }
