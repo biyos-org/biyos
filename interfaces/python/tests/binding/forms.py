@@ -260,6 +260,29 @@ def expressions(mdl: Model, x: Variables) -> None:
     mdl.addccon(x[0] <= real, x[1])  # type: ignore[call-overload]
 
 
+def mixed(mdl: Model, x: Variables) -> None:
+    var_first = [x[0], x[1] + 1]
+    expr_first = [x[0] * x[1], x[1]]
+    assert_type(mdl.addcon([x[0], x[1] + 1], lb=real), Constraints)
+    assert_type(mdl.addcon(var_first, reals), Constraints)
+    assert_type(mdl.addcon(expr_first, ub=reals), Constraints)
+    assert_type(mdl.addobj([x[0] * x[1], x[1]]), Objectives)
+    assert_type(mdl.addobj(var_first, coef=reals), Objectives)
+    assert_type(mdl.addobj(expr_first), Objectives)
+    assert_type(mdl.addccon(var_first, expr_first), Complements)
+    assert_type(mdl.addccon(expr_first, var_first, ub=reals), Complements)
+    assert_type(mdl.addccon(flat, var_first), Complements)
+    assert_type(mdl.addccon(expr_first, x[0] + x[1]), Complements)
+    for item in var_first:
+        assert_type(mdl.addcon(item, real, real), Constraint)
+        assert_type(mdl.addobj(item, coef=real), Objective)
+        assert_type(mdl.addccon(item, one), Complement)
+        assert_type(mdl.addccon(one, item), Complement)
+        assert_type(mdl.addccon(var_first, item), Complements)
+        mdl.addcon(item, reals)  # type: ignore[call-overload]
+        mdl.addccon(item, var_first)  # type: ignore[call-overload]
+
+
 def objectives(mdl: Model, x: Variables) -> None:
     sense = ObjectiveSense.MAXIMIZE
     assert_type(mdl.addobj(one, sense, 2, real), Objective)

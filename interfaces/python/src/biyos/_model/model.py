@@ -95,7 +95,6 @@ from biyos._model.callbacks import Callbacks, checked, data_at
 from biyos._model.expression import (
     Comparison,
     Condition,
-    Expression,
     Logical,
     Operand,
 )
@@ -3042,7 +3041,7 @@ class Model(Held):
     @overload
     def addcon(
         self,
-        fun: One[Function] | Expression | Variable | Comparison | Condition,
+        fun: One[Function] | Operand | Comparison | Condition,
         lb: Real | None = None,
         ub: Real | None = None,
     ) -> Constraint: ...
@@ -3051,7 +3050,7 @@ class Model(Held):
     def addcon(
         self,
         fun: Many[Function, Functions]
-        | Sequence[Expression | Variable]
+        | Sequence[Operand]
         | Sequence[Comparison | Condition],
         lb: Real | Sequence[Real] | None = None,
         ub: Real | Sequence[Real] | None = None,
@@ -3060,9 +3059,8 @@ class Model(Held):
     def addcon(
         self,
         fun: Selection[Function, Functions]
-        | Expression
-        | Variable
-        | Sequence[Expression | Variable]
+        | Operand
+        | Sequence[Operand]
         | Comparison
         | Condition
         | Sequence[Comparison | Condition],
@@ -3591,7 +3589,7 @@ class Model(Held):
     @overload
     def addobj(
         self,
-        fun: One[Function] | Expression | Variable,
+        fun: One[Function] | Operand,
         sense: ObjectiveSense | None = None,
         prio: int | None = None,
         coef: Real | None = None,
@@ -3600,7 +3598,7 @@ class Model(Held):
     @overload
     def addobj(
         self,
-        fun: Many[Function, Functions] | Sequence[Expression | Variable],
+        fun: Many[Function, Functions] | Sequence[Operand],
         sense: ObjectiveSense | Sequence[ObjectiveSense] | None = None,
         prio: int | Sequence[int] | None = None,
         coef: Real | Sequence[Real] | None = None,
@@ -3608,10 +3606,7 @@ class Model(Held):
 
     def addobj(
         self,
-        fun: Selection[Function, Functions]
-        | Expression
-        | Variable
-        | Sequence[Expression | Variable],
+        fun: Selection[Function, Functions] | Operand | Sequence[Operand],
         sense: ObjectiveSense | Sequence[ObjectiveSense] | None = None,
         prio: int | Sequence[int] | None = None,
         coef: Real | Sequence[Real] | None = None,
@@ -5495,8 +5490,8 @@ class Model(Held):
     @overload
     def addccon(
         self,
-        fun1: One[Function] | Expression | Variable,
-        fun2: One[Function] | Expression | Variable,
+        fun1: One[Function] | Operand,
+        fun2: One[Function] | Operand,
         lb: Real | None = None,
         ub: Real | None = None,
     ) -> Complement: ...
@@ -5504,25 +5499,16 @@ class Model(Held):
     @overload
     def addccon(
         self,
-        fun1: Many[Function, Functions] | Sequence[Expression | Variable],
-        fun2: Selection[Function, Functions]
-        | Expression
-        | Variable
-        | Sequence[Expression | Variable],
+        fun1: Many[Function, Functions] | Sequence[Operand],
+        fun2: Selection[Function, Functions] | Operand | Sequence[Operand],
         lb: Real | Sequence[Real] | None = None,
         ub: Real | Sequence[Real] | None = None,
     ) -> Complements: ...
 
     def addccon(
         self,
-        fun1: Selection[Function, Functions]
-        | Expression
-        | Variable
-        | Sequence[Expression | Variable],
-        fun2: Selection[Function, Functions]
-        | Expression
-        | Variable
-        | Sequence[Expression | Variable],
+        fun1: Selection[Function, Functions] | Operand | Sequence[Operand],
+        fun2: Selection[Function, Functions] | Operand | Sequence[Operand],
         lb: Real | Sequence[Real] | None = None,
         ub: Real | Sequence[Real] | None = None,
     ) -> Complement | Complements:
