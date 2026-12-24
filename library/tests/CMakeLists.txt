@@ -71,6 +71,7 @@ biyos_add_test(test_core
     core/timing/test_clock.cpp
     core/timing/test_timer.cpp
     core/triangle/test_triangle.cpp
+    utils/exact.cpp
     utils/tally.cpp)
 target_include_directories(test_core PRIVATE core/utils utils)
 target_link_libraries(test_core PRIVATE biyos_internal)
@@ -403,6 +404,8 @@ biyos_add_test(test_solver
     solver/mpcc/test_lift.cpp
     solver/mpcc/test_measure.cpp
     solver/mpcc/test_solve.cpp
+    solver/pinned/test_ending.cpp
+    solver/pinned/test_standing.cpp
     solver/test_audit.cpp
     solver/test_lagrangian.cpp
     solver/test_point.cpp
@@ -416,7 +419,8 @@ biyos_add_test(test_solver
     solver/utils/bound.cpp
     solver/utils/derivatives.cpp
     solver/utils/equilibrium.cpp
-    solver/utils/models.cpp)
+    solver/utils/models.cpp
+    solver/utils/pinned.cpp)
 target_include_directories(test_solver PRIVATE linalg/utils model/utils presolve/utils solver/utils utils)
 target_link_libraries(test_solver PRIVATE biyos_internal)
 
@@ -459,7 +463,7 @@ biyos_add_test(test_relax
     relax/test_prover.cpp
     relax/test_quadratic.cpp
     relax/utils/boxes.cpp
-    relax/utils/exact.cpp)
+    utils/exact.cpp)
 target_include_directories(test_relax PRIVATE linalg/utils relax/utils utils)
 target_link_libraries(test_relax PRIVATE biyos_internal)
 

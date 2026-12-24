@@ -171,7 +171,8 @@ void explore(std::uint64_t seed)
 {
     SCOPED_TRACE(seed);
     const Mixed mixed = varied(seed);
-    Rig rig(biyos::test::built(mixed), {.presolve = seed % 4 < 2});
+    const bool presolve = seed % 4 < 2;
+    Rig rig(biyos::test::built(mixed), {.presolve = presolve});
     biyos::solver::search::Explorer explorer(rig.node,
                                              rig.env.registry(),
                                              rig.lookup,
@@ -180,7 +181,7 @@ void explore(std::uint64_t seed)
     Recorder recorder(explorer);
     biyos::tree::Search search(rig.env.registry(), rig.lookup, rig.node.box());
     const biyos::tree::Result result = search.run(recorder, rig.deadline, rig.timing);
-    Oracle oracle(mixed);
+    Oracle oracle(mixed, {.presolve = !presolve});
     expect_optimum(rig, oracle, mixed, explorer.incumbent(), result);
     expect_bounds(rig, oracle, mixed, recorder);
 }

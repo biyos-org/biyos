@@ -1,6 +1,7 @@
 #include "solver/claim.hpp"
 
 #include "core/bricks/registry.hpp"
+#include "core/env/status.hpp"
 #include "core/numbers.hpp"
 #include "core/numeric/tolerances.hpp"
 #include "core/numeric/zero.hpp"
@@ -8,12 +9,18 @@
 #include "core/stopping/stopping.hpp"
 #include "core/timing/deadline.hpp"
 #include "core/timing/timer.hpp"
+#include "ipm/form/problem.hpp"
 #include "model/model.hpp"
 #include "relax/prover.hpp"
 #include "solver/nlp/bound.hpp"
+#include "solver/nlp/lagrangian.hpp"
+#include "solver/nlp/problem.hpp"
+#include "solver/pinned.hpp"
 #include "solver/result.hpp"
 
+#include <algorithm>
 #include <cstddef>
+#include <optional>
 #include <span>
 #include <vector>
 
@@ -48,20 +55,63 @@ std::vector<relax::Sides> sides_of(relax::Prover &prover, std::span<const Real> 
 
 Real bound_of(const Solved &solved, relax::Prover &prover, const Lookup &lookup, Timing timing)
 {
-    if (!prover.objective())
+    const ipm::Bounds box = solved.problem.variable_bounds();
+    const bool alone = single(box);
+    if (!alone && !prover.objective())
     {
         return no_bound(solved);
     }
-    const std::vector<relax::Sides> sides = sides_of(prover, solved.point.rows);
+    const std::vector<Real> &rows = solved.point.rows;
+    const std::vector<relax::Sides> sides =
+        alone ? std::vector<relax::Sides>(rows.size()) : sides_of(prover, rows);
     const nlp::Proved proved{.objective = true, .rows = sides};
     nlp::Bound bound(solved.problem, solved.model, lookup, proved, nlp::Region::Exact);
-    const nlp::Bound::Node node{.box = solved.problem.variable_bounds(),
-                                .x = solved.point.x,
-                                .rows = solved.point.rows};
+    const nlp::Bound::Node node{.box = box, .x = solved.point.x, .rows = solved.point.rows};
     const nlp::Estimate estimate = bound.estimate(node, timing);
     return estimate.proved ? estimate.value : no_bound(solved);
 }
 
+bool provably_met(const Solved &solved, const Tolerances &tolerances, Timing timing)
+{
+    return !single(solved.problem.variable_bounds()) ||
+           standing_of(solved.problem, solved.model, tolerances, timing).met;
+}
+
+void set_ray(Point &point, nlp::Problem &problem, const Miss &miss)
+{
+    std::ranges::fill(point.rows, 0.0);
+    point.rows[miss.row] = miss.weight;
+    nlp::Lagrangian lagrangian(problem);
+    const nlp::Weights weights{.objective = 0.0, .rows = point.rows};
+    std::ranges::copy(lagrangian.weighted(point.x, weights), point.bounds.begin());
+}
+
+}
+
+bool refutable(const Model &model, const nlp::Problem &problem)
+{
+    return provable(model) && single(problem.variable_bounds());
+}
+
+void certify(stopping::Report &report,
+             Point &point,
+             const Model &model,
+             nlp::Problem &problem,
+             const Lookup &lookup,
+             Timing timing)
+{
+    if (report.status != TerminationStatus::LocallyInfeasible || !refutable(model, problem))
+    {
+        return;
+    }
+    const Timer timer(timing.stream, timing.tree, kSolver, "certify");
+    const Tolerances tolerances(lookup);
+    const std::optional<Miss> miss = standing_of(problem, model, tolerances, timing).miss;
+    if (miss)
+    {
+        set_ray(point, problem, *miss);
+        stopping::refute(report, miss->support, tolerances);
+    }
 }
 
 Real claim(stopping::Report &report,
@@ -78,7 +128,11 @@ Real claim(stopping::Report &report,
     const Timer timer(timing.stream, timing.tree, kSolver, "claim");
     relax::Prover prover(solved.model, registry, lookup, timing, &deadline);
     const Real bound = bound_of(solved, prover, lookup, timing);
-    stopping::prove(report, solved.objective, bound, Tolerances(lookup));
+    const Tolerances tolerances(lookup);
+    if (provably_met(solved, tolerances, timing))
+    {
+        stopping::prove(report, solved.objective, bound, tolerances);
+    }
     return bound;
 }
 

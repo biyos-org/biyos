@@ -416,7 +416,12 @@ Check stationarity_at(std::optional<Real> value,
         return unchecked(Kind::Convergence);
     }
     const Real gradient = (std::max)(1.0, *scales.gradient);
-    return scaled_by(*value, gradient, *scales.multipliers, tolerances.stationarity());
+    Check check = scaled_by(*value, gradient, *scales.multipliers, tolerances.stationarity());
+    if (scales.objective && !std::isfinite(*scales.objective))
+    {
+        check.verdict = Verdict::Failed;
+    }
+    return check;
 }
 
 Check stationarity_of(const Record &record, const Tolerances &tolerances) noexcept
@@ -463,6 +468,21 @@ void prove(Report &report, Real objective, Real bound, const Tolerances &toleran
         report.status = TerminationStatus::Optimal;
         report.claim = Claim::Global;
     }
+}
+
+void refute(Report &report, Real support, const Tolerances &tolerances) noexcept
+{
+    Record record;
+    record.ray = Ray{.residual = 0.0, .support = support, .extent = 0.0, .magnitude = 1.0};
+    Check certificate = certificate_of(record, tolerances);
+    const auto slot = std::ranges::find(report.checks, kCertificate, &Check::name);
+    if (slot == report.checks.end() || certificate.verdict != Verdict::Passed)
+    {
+        return;
+    }
+    certificate.name = slot->name;
+    *slot = certificate;
+    conclude(report);
 }
 
 Check gap_stationarity_at(std::optional<Real> value,
