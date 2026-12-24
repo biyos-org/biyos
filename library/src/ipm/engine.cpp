@@ -317,7 +317,7 @@ bool Engine::searched(std::span<const Real> hessian)
     {
         return stepped();
     }
-    return restored("the line search found no acceptable step");
+    return loosened() || restored("the line search found no acceptable step");
 }
 
 bool Engine::stepped()
@@ -506,6 +506,25 @@ void Engine::moved(const Accepted &accepted, Index nonfinite)
     progress_.trials = accepted.trials;
     progress_.nonfinite = nonfinite;
     progress_.accept = accepted.kind;
+}
+
+bool Engine::loosened()
+{
+    if (exit_ != nullptr || measures_.feasibility.verdict != stopping::Verdict::Passed)
+    {
+        return false;
+    }
+    const Timer timer(timing_.stream, timing_.tree, "ipm", "loosen");
+    if (!form_.loosen(values_.rows, iterate_.s, tolerances_))
+    {
+        return false;
+    }
+    inform(timing_.stream, "the bounds of the missed rows move within the feasibility tolerance");
+    blocks_.loosen(form_);
+    roles_.globalization->reset();
+    restored_ = false;
+    moved({}, 0);
+    return true;
 }
 
 bool Engine::restored(std::string_view text)

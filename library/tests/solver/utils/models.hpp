@@ -51,5 +51,8 @@ Model shallow();
 Model incline();
 Model curved();
 Model conic();
+Model short_row(const Variable &first, Real miss);
+Model doubled(Model model);
+Model scaled_row(Real target);
 
 }

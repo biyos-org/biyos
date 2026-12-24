@@ -511,6 +511,25 @@ TEST_F(IntegerTest, Outside)
     EXPECT_NEAR(result.objective, 3.0, kNear);
 }
 
+TEST_F(IntegerTest, Missed)
+{
+    const Model model = biyos::test::short_row(integer(0.0, 10.0), 5e-7);
+    for (const Model &missed : {model, biyos::test::doubled(model)})
+    {
+        for (const bool presolve : {true, false})
+        {
+            SCOPED_TRACE(presolve);
+            env.options().set_bool(Option::Presolve, presolve);
+            const Result result = solve(missed);
+            expect_ending(result, kLocal);
+            EXPECT_EQ(result.primal, ResultStatus::Feasible);
+            EXPECT_EQ(result.dual, ResultStatus::Feasible);
+            EXPECT_TRUE(identical(result.point.x[0], 3.0));
+            EXPECT_NEAR(result.objective, 3.0, kNear);
+        }
+    }
+}
+
 TEST_F(IntegerTest, NodeLimit)
 {
     constexpr Real kRoot = 20.75;

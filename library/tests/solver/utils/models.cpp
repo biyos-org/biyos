@@ -603,4 +603,44 @@ Model conic()
     return model;
 }
 
+Model short_row(const Variable &first, Real miss)
+{
+    Model model;
+    model.add_variables(std::array{first, continuous(0.0, 1.0)});
+    model.add_functions(std::array{0.0, 0.0},
+                        std::array<Offset, 3>{0, 2, 4},
+                        {{.variable = 0, .coefficient = 1.0},
+                         {.variable = 1, .coefficient = -1e3},
+                         {.variable = 0, .coefficient = 1e-3},
+                         {.variable = 1, .coefficient = 1e-3}});
+    model.add_constraints(
+        std::array{Constraint{.function = 1, .lower = -kInfinity, .upper = 3e-3 - miss}});
+    add_objective(model, 0, ObjectiveSense::Maximize);
+    return model;
+}
+
+Model doubled(Model model)
+{
+    const Index function = model.n_functions();
+    model.add_functions(
+        std::array{0.0},
+        std::array<Offset, 2>{0, 2},
+        {{.variable = 0, .coefficient = 2e-3}, {.variable = 1, .coefficient = 2e-3}});
+    model.add_constraints(
+        std::array{Constraint{.function = function, .lower = -kInfinity, .upper = 2e6}});
+    return model;
+}
+
+Model scaled_row(Real target)
+{
+    Model model;
+    model.add_variables(std::array{continuous(0.0, 4.0)});
+    model.add_functions(std::array{0.0, 0.0},
+                        std::array<Offset, 3>{0, 1, 2},
+                        {{.variable = 0, .coefficient = 1.0}, {.variable = 0, .coefficient = 1e7}});
+    model.add_constraints(std::array{Constraint{.function = 1, .lower = target, .upper = target}});
+    add_objective(model, 0, ObjectiveSense::Maximize);
+    return model;
+}
+
 }
