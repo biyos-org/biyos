@@ -85,6 +85,11 @@ h4.api {
   width: 1%;
 }
 
+.facts,
+.values {
+  overflow-x: auto;
+}
+
 .facts table {
   table-layout: auto;
 }

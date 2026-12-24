@@ -165,9 +165,10 @@ def listed(entry, values):
     header, weights = columns(entry, known)
     aligns = "".join("r" if h == "Value" else "l" for h in header)
     rows = [row(entry, k, t, values, known) for k, t, _ in entry.values]
-    caption = f"\n\n: {entry.summary or entry.name}"
-    shown = table(header, rows, weights, aligns) + caption
-    return [shown, *meta(seen(entry) + dated(entry))]
+    caption = f": {entry.summary or entry.name}"
+    shown = table(header, rows, weights, aligns)
+    boxed = f"::: {{.values}}\n{shown}\n\n{caption}\n:::"
+    return [boxed, *meta(seen(entry) + dated(entry))]
 
 
 def stacked(names):
