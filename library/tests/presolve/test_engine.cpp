@@ -1,3 +1,4 @@
+#include "cones/kinds.hpp"
 #include "core/bricks/registry.hpp"
 #include "core/env/env.hpp"
 #include "core/events/event.hpp"
@@ -31,6 +32,7 @@
 namespace
 {
 
+using biyos::ConeKind;
 using biyos::Env;
 using biyos::Event;
 using biyos::EventKind;
@@ -41,6 +43,7 @@ using biyos::Index;
 using biyos::kInfinity;
 using biyos::Lookup;
 using biyos::Model;
+using biyos::Offset;
 using biyos::Option;
 using biyos::Real;
 using biyos::Timing;
@@ -144,6 +147,23 @@ Model hidden_rows()
              .upper = 8.0},
     };
     return model_of(columns, lines);
+}
+
+Model coned()
+{
+    const std::array columns{column(0.0, 5.0), column(1.0, 1.0), column(-1.0, 1.0)};
+    const std::array lines{
+        Line{.constant = 0.0,
+             .terms = {{.variable = 0, .coefficient = 1.0}, {.variable = 1, .coefficient = 1.0}},
+             .lower = 0.0,
+             .upper = 4.0}};
+    Model model = model_of(columns, lines);
+    const std::array kinds{ConeKind::SecondOrder};
+    const std::array<Offset, 2> starts{0, 1};
+    const std::array<Index, 1> functions{0};
+    const std::array<Offset, 2> parameter_starts{0, 0};
+    model.add_cones(kinds, starts, functions, parameter_starts, {});
+    return model;
 }
 
 class Recorder : public Presolver
@@ -293,6 +313,17 @@ TEST_F(EngineTest, EmptiedByFixing)
     EXPECT_EQ(reduction.steps[1].slot, 0U);
     EXPECT_EQ(reduction.steps[2].slot, 1U);
     EXPECT_EQ(reduction.steps[2].row, 0);
+}
+
+TEST_F(EngineTest, Cones)
+{
+    Engine engine = made();
+    const Reduction reduction = reduced(engine, coned());
+    EXPECT_FALSE(reduction.conflict.has_value());
+    EXPECT_TRUE(reduction.steps.empty());
+    EXPECT_FALSE(reduction.matrix.column(1).booked);
+    EXPECT_FALSE(reduction.matrix.column(2).booked);
+    EXPECT_TRUE(reduction.matrix.row(0).kept);
 }
 
 TEST_F(EngineTest, Timed)
