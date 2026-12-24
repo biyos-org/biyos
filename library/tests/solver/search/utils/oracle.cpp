@@ -95,7 +95,7 @@ std::span<const tree::Branch> Recorder::split(const tree::Node &node,
     return explorer_.split(node, box, bounds);
 }
 
-Oracle::Oracle(const Mixed &mixed) : reference_(built(mixed)) {}
+Oracle::Oracle(const Mixed &mixed, const Setup &setup) : reference_(built(mixed), setup) {}
 
 Real Oracle::best(std::span<const Real> lower, std::span<const Real> upper)
 {

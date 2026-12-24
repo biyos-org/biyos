@@ -44,7 +44,7 @@ class Recorder final : public tree::Explorer
 class Oracle
 {
   public:
-    explicit Oracle(const Mixed &mixed);
+    Oracle(const Mixed &mixed, const Setup &setup);
 
     Real best(std::span<const Real> lower, std::span<const Real> upper);
 
