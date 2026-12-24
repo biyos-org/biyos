@@ -17,6 +17,8 @@ namespace
 using biyos::Interval;
 using biyos::is_zero;
 using biyos::Real;
+using biyos::test::Box;
+using biyos::test::draw_from;
 using biyos::test::Engine;
 using biyos::test::kCap;
 using biyos::test::pick;
@@ -49,6 +51,19 @@ Real beside(Real end, Real other)
     return is_zero(end) ? end : std::nextafter(end, other);
 }
 
+Interval part_of(Interval box, Engine &engine)
+{
+    const Real first = draw_from(box, engine);
+    const Real last = draw_from(box, engine);
+    const std::array parts{
+        box,
+        Interval::point(first),
+        Interval(first, box.upper()),
+        Interval((std::min)(first, last), (std::max)(first, last)),
+    };
+    return parts[pick(engine, parts.size())];
+}
+
 }
 
 Interval biyos::test::draw_box(Engine &engine)
@@ -79,4 +94,24 @@ Real biyos::test::draw_from(Interval box, Engine &engine)
 {
     const std::vector<Real> points = points_of(meet(box, {-kFar, kFar}), engine);
     return points[pick(engine, points.size())];
+}
+
+std::vector<Real> biyos::test::draw_from(const Box &box, Engine &engine)
+{
+    std::vector<Real> x;
+    for (const Interval side : box)
+    {
+        x.push_back(draw_from(side, engine));
+    }
+    return x;
+}
+
+Box biyos::test::draw_part(const Box &box, Engine &engine)
+{
+    Box part;
+    for (const Interval side : box)
+    {
+        part.push_back(part_of(side, engine));
+    }
+    return part;
 }

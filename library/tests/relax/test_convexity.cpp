@@ -2,6 +2,7 @@
 #include "builders.hpp"
 #include "core/env/env.hpp"
 #include "core/numbers.hpp"
+#include "core/numeric/finite.hpp"
 #include "core/numeric/limits.hpp"
 #include "core/numeric/tolerances.hpp"
 #include "core/options/lookup.hpp"
@@ -11,7 +12,10 @@
 #include "expr/analysis/curvature/shape.hpp"
 #include "model/evaluation/evaluation.hpp"
 #include "model/model.hpp"
+#include "random.hpp"
 #include "relax/convexity.hpp"
+#include "relax/extended/relaxation.hpp"
+#include "samples.hpp"
 
 #include <gtest/gtest.h>
 
@@ -27,6 +31,7 @@
 namespace
 {
 
+using biyos::bounded;
 using biyos::Complement;
 using biyos::ConeKind;
 using biyos::Curvature;
@@ -40,6 +45,7 @@ using biyos::kNoRoot;
 using biyos::Lookup;
 using biyos::Member;
 using biyos::Model;
+using biyos::Objective;
 using biyos::ObjectiveSense;
 using biyos::Offset;
 using biyos::Real;
@@ -48,19 +54,28 @@ using biyos::Tolerances;
 using biyos::Variable;
 using biyos::VariableKind;
 using biyos::relax::Convexity;
+using biyos::relax::Relaxation;
+using biyos::relax::relaxation_of;
 using biyos::test::add_expression;
 using biyos::test::add_function;
 using biyos::test::add_objective;
 using biyos::test::add_row;
 using biyos::test::continuous;
 using biyos::test::difference;
+using biyos::test::draw_model;
+using biyos::test::Engine;
+using biyos::test::kCross;
+using biyos::test::kSquare;
 using biyos::test::Quadratic;
+using biyos::test::shifted;
 using biyos::test::square;
 
 constexpr Real kDrawLimit = 10.0;
 constexpr Real kSlack = 1e-9;
 constexpr int kDraws = 400;
 constexpr int kTrials = 40;
+constexpr int kModels = 200;
+constexpr unsigned kSeed = 1711;
 constexpr std::array kWeights{0.25, 0.5, 0.75};
 
 Model plane(Real lower, Real upper)
@@ -95,6 +110,24 @@ Quadratic form(Real xx, Real xy, Real yy)
     return {{.row = 0, .column = 0, .coefficient = xx},
             {.row = 0, .column = 1, .coefficient = xy},
             {.row = 1, .column = 1, .coefficient = yy}};
+}
+
+Model bilinear()
+{
+    Model model = plane(-1.0, 1.0);
+    const Offset root = square(model, shifted(model, 0));
+    add_row(model, add_expression(model, root, kCross), -1.0, 2.0);
+    add_row(model, add_function(model, {}, kCross), 0.5, 0.5);
+    add_row(model, add_function(model, {}, kSquare), 0.5, 0.5);
+    add_row(model, add_function(model, {}, form(1.0, 0.5, 1.0)), 0.25, 1.0);
+    add_objective(model, add_function(model, {}, form(1.0, 1.0, -1.0)), ObjectiveSense::Maximize);
+    return model;
+}
+
+bool proved(const Objective &objective, Curvature curvature) noexcept
+{
+    return objective.sense == ObjectiveSense::Minimize ? is_convex(curvature)
+                                                       : is_concave(curvature);
 }
 
 Real clipped(Real bound) noexcept
@@ -192,6 +225,30 @@ class ConvexityTest : public testing::Test
             {
                 EXPECT_FALSE(violates(model, f, -1.0)) << "concave " << f;
             }
+        }
+    }
+
+    Relaxation relaxed(const Model &user)
+    {
+        biyos::TimingTree tree;
+        const Lookup lookup(env_->options());
+        return relaxation_of(user, env_->registry(), lookup, {env_->stream(), tree});
+    }
+
+    void expect_proved(const Model &model)
+    {
+        const Convexity verdict = convexity(model);
+        for (Index i = 0; i < model.n_constraints(); ++i)
+        {
+            const auto [function, lower, upper] = model.constraint(i);
+            EXPECT_TRUE(!bounded(lower) || verdict.sides(i).lower) << "lower " << i;
+            EXPECT_TRUE(!bounded(upper) || verdict.sides(i).upper) << "upper " << i;
+        }
+        for (Index i = 0; i < model.n_objectives(); ++i)
+        {
+            const Objective &objective = model.objective(i);
+            const Curvature curvature = verdict.curvature(objective.function);
+            EXPECT_TRUE(proved(objective, curvature)) << "objective " << i;
         }
     }
 
@@ -531,6 +588,23 @@ TEST_F(ConvexityTest, Draws)
         add_expression(model, unary(model, BIYOS_OP_EXP, 0), form(xx, xy, yy));
         add_expression(model, square(model, model.add_variable_node(1)), form(xx, xy, yy));
         expect_sound(model);
+    }
+}
+
+TEST_F(ConvexityTest, Relaxation)
+{
+    const Model user = bilinear();
+    EXPECT_FALSE(convexity(user).convex());
+    EXPECT_TRUE(convexity(relaxed(user).model()).convex());
+}
+
+TEST_F(ConvexityTest, RelaxationDraws)
+{
+    Engine engine(kSeed);
+    for (int trial = 0; trial < kModels; ++trial)
+    {
+        SCOPED_TRACE(trial);
+        expect_proved(relaxed(draw_model(engine)).model());
     }
 }
 
