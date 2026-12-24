@@ -77,6 +77,13 @@ Relation shifted(Real shift)
             .bounds = {.lower = 5.0, .upper = kInfinity, .band = kBand}};
 }
 
+Relation mismatched(Real mismatch)
+{
+    Relation relation = shifted(0.0);
+    relation.mismatch = mismatch;
+    return relation;
+}
+
 Real shifted_noise()
 {
     const Real unit = 2.0 * kEpsilon;
@@ -354,6 +361,34 @@ TEST(DerivationTest, ShiftedTiny)
     const std::optional<Candidate> &lower = (*candidates)[0];
     ASSERT_TRUE(lower.has_value());
     EXPECT_TRUE(identical(lower->derived.rounding, shifted_noise() / 2.0));
+}
+
+TEST(DerivationTest, Mismatched)
+{
+    const Tolerances tolerances = tolerances_at(kFeastol);
+    const std::optional<Candidates> candidates =
+        biyos::presolve::candidates_of(mismatched(1e-6), tolerances);
+    ASSERT_TRUE(candidates.has_value());
+    const std::optional<Candidate> &lower = (*candidates)[0];
+    ASSERT_TRUE(lower.has_value());
+    const Real allowance = tolerances.allowance(5.0, kBand);
+    EXPECT_TRUE(identical(lower->derived.rounding, shifted_noise() / 2.0));
+    EXPECT_NEAR(lower->derived.reach.radius, (allowance - 1e-6) / 2.0, kSlack);
+    EXPECT_NEAR(lower->derived.reach.full, (allowance + 1e-6) / 2.0, kSlack);
+}
+
+TEST(DerivationTest, MismatchedPast)
+{
+    const Tolerances tolerances = tolerances_at(kFeastol);
+    const Real allowance = tolerances.allowance(5.0, kBand);
+    EXPECT_TRUE(biyos::presolve::candidates_of(mismatched(0.499 * allowance), tolerances));
+    EXPECT_FALSE(biyos::presolve::candidates_of(mismatched(0.501 * allowance), tolerances));
+}
+
+TEST(DerivationTest, MismatchedOpen)
+{
+    const Tolerances tolerances = tolerances_at(kFeastol);
+    EXPECT_FALSE(biyos::presolve::candidates_of(mismatched(kInfinity), tolerances));
 }
 
 TEST(DerivationTest, Tighter)

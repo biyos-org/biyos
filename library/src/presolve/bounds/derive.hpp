@@ -17,6 +17,7 @@ struct Relation
     Noisy shift;
     Real chained;
     Real spread = kInfinity;
+    Real mismatch = 0.0;
     Bounds bounds;
 };
 

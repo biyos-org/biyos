@@ -71,14 +71,15 @@ std::optional<Candidate> candidate_of(const Relation &relation,
     const Real moved = scale * (shift.noise + added);
     const Real rounding =
         relation.constant.noise + (unit * std::abs(difference) + unit * allowance) + moved;
+    const Real doubt = rounding + relation.mismatch;
     const Real slack = slack_of(relation.bounds, row_side, tolerances);
     const Real width = slack + relation.constant.noise + relation.spread;
     const Derived derived{.value = value,
                           .rounding = rounding / scale,
-                          .reach = reach_of(allowance, relation.chained, rounding, scale),
+                          .reach = reach_of(allowance, relation.chained, doubt, scale),
                           .outward = outward_of(width, difference, scale)};
     const bool finite = std::isfinite(derived.value) && std::isfinite(derived.reach.full);
-    if (!finite || derived.reach.radius < derived.rounding)
+    if (!finite || derived.reach.radius < doubt / scale)
     {
         return std::nullopt;
     }
