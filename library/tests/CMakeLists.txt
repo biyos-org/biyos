@@ -130,6 +130,7 @@ biyos_add_test(test_expr
     expr/analysis/intervals/test_interval.cpp
     expr/analysis/intervals/test_logic.cpp
     expr/analysis/intervals/test_piecewise.cpp
+    expr/analysis/intervals/test_unary.cpp
     expr/analysis/narrowing/test_arithmetic.cpp
     expr/analysis/narrowing/test_elementary.cpp
     expr/analysis/narrowing/test_logic.cpp
@@ -146,6 +147,7 @@ biyos_add_test(test_expr
     expr/evaluation/derivatives/test_memo.cpp
     expr/evaluation/derivatives/test_partials.cpp
     expr/evaluation/derivatives/test_reach.cpp
+    expr/evaluation/derivatives/test_slopes.cpp
     expr/evaluation/hessian/test_colored.cpp
     expr/evaluation/hessian/test_coloring.cpp
     expr/evaluation/hessian/test_elements.cpp
@@ -175,6 +177,7 @@ biyos_add_test(test_expr
     expr/graph/test_tape.cpp
     expr/graph/test_uses.cpp
     expr/utils/chords.cpp
+    expr/utils/curves.cpp
     expr/utils/narrowed.cpp
     expr/utils/reference.cpp
     expr/utils/sampling.cpp)
@@ -490,8 +493,14 @@ target_include_directories(test_propagate PRIVATE propagate/utils utils)
 target_link_libraries(test_propagate PRIVATE biyos_internal)
 
 biyos_add_test(test_relax
+    expr/utils/curves.cpp
+    expr/utils/reference.cpp
+    expr/utils/sampling.cpp
+    relax/envelopes/test_edges.cpp
     relax/envelopes/test_product.cpp
     relax/envelopes/test_square.cpp
+    relax/envelopes/test_tangent.cpp
+    relax/envelopes/test_unary.cpp
     relax/extended/test_build.cpp
     relax/extended/test_columns.cpp
     relax/extended/test_components.cpp
@@ -505,11 +514,12 @@ biyos_add_test(test_relax
     relax/test_quadratic.cpp
     relax/utils/boxes.cpp
     relax/utils/builders.cpp
+    relax/utils/envelopes.cpp
     relax/utils/forms.cpp
     relax/utils/samples.cpp
     relax/utils/values.cpp
     utils/exact.cpp)
-target_include_directories(test_relax PRIVATE linalg/utils relax/utils utils)
+target_include_directories(test_relax PRIVATE expr/utils linalg/utils relax/utils utils)
 target_link_libraries(test_relax PRIVATE biyos_internal)
 
 biyos_add_test(test_tree

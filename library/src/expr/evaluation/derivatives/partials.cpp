@@ -2,6 +2,7 @@
 
 #include "core/numbers.hpp"
 #include "core/numeric/zero.hpp"
+#include "expr/evaluation/derivatives/slopes.hpp"
 #include "expr/graph/node.hpp"
 #include "expr/graph/points.hpp"
 #include "expr/tape/frame.hpp"
@@ -13,7 +14,6 @@
 #include <cstdint>
 #include <functional>
 #include <limits>
-#include <numbers>
 #include <span>
 
 namespace biyos
@@ -30,16 +30,14 @@ std::span<Real> part(std::span<Real> partials, std::size_t k, const Frame &frame
     return row(partials, k, frame.lanes);
 }
 
-template <typename F>
-void slope(const Instruction &instruction,
-           const Frame &frame,
-           std::span<Real> partials,
-           F f) noexcept
+template <Operator Op>
+void slope(const Instruction &instruction, const Frame &frame, std::span<Real> partials) noexcept
 {
     const std::span<const Real> x = row(frame, instruction.first);
+    const Real constant = constant_of(instruction);
     for (std::size_t l = 0; l < frame.lanes; ++l)
     {
-        partials[l] = f(x[l], frame.result[l]);
+        partials[l] = slope_of(Op, constant, x[l], frame.result[l]);
     }
 }
 
@@ -103,20 +101,6 @@ void branch(const Instruction &instruction, const Frame &frame, std::span<Real> 
     }
 }
 
-Real unsigned_zero(Real value) noexcept
-{
-    return value + 0.0;
-}
-
-Real power_slope(Real exponent, Real base) noexcept
-{
-    if (is_zero(exponent))
-    {
-        return 0.0;
-    }
-    return exponent * std::pow(base, exponent - 1.0);
-}
-
 void quotient(const Instruction &instruction, const Frame &frame, std::span<Real> partials) noexcept
 {
     const std::span<const Real> divisor = row(frame, instruction.second);
@@ -161,75 +145,16 @@ void power(const Instruction &instruction, const Frame &frame, std::span<Real> p
     }
 }
 
-void fixed_power(const Instruction &instruction,
-                 const Frame &frame,
-                 std::span<Real> partials) noexcept
-{
-    const Real exponent = constant_of(instruction);
-    slope(instruction,
-          frame,
-          partials,
-          [exponent](Real x, Real) { return power_slope(exponent, unsigned_zero(x)); });
-}
-
-Real sign_slope(Real exponent, Real value) noexcept
-{
-    return exponent * std::pow(std::fabs(value), exponent - 1.0);
-}
-
-void signed_power(const Instruction &instruction,
-                  const Frame &frame,
-                  std::span<Real> partials) noexcept
-{
-    const Real exponent = constant_of(instruction);
-    slope(instruction,
-          frame,
-          partials,
-          [exponent](Real x, Real) { return sign_slope(exponent, x); });
-}
-
-Real arc_slope(Real value) noexcept
-{
-    return 1.0 / std::sqrt((1.0 - value) * (1.0 + value));
-}
-
-Real atan_slope(Real value) noexcept
-{
-    return 1.0 / (1.0 + value * value);
-}
-
-Real tanh_slope(Real value) noexcept
-{
-    const Real decay = std::exp(-2.0 * std::fabs(value));
-    return 4.0 * decay / ((1.0 + decay) * (1.0 + decay));
-}
-
-Real acosh_slope(Real value) noexcept
-{
-    return 1.0 / (std::sqrt(value - 1.0) * std::sqrt(value + 1.0));
-}
-
-Real atanh_slope(Real value) noexcept
-{
-    return 1.0 / ((1.0 - value) * (1.0 + value));
-}
-
-Real erf_slope(Real value) noexcept
-{
-    return 2.0 * std::numbers::inv_sqrtpi_v<Real> * std::exp(-value * value);
-}
-
-Real sign(Real value) noexcept
-{
-    return value < 0.0 ? -1.0 : 1.0;
-}
-
 void piecewise(const Instruction &instruction,
                const Frame &frame,
                std::span<Real> partials) noexcept
 {
     const PiecewiseLinear pwl = piecewise_linear_of(instruction, frame.weights);
-    slope(instruction, frame, partials, [pwl](Real x, Real) { return slope_at(pwl, x); });
+    const std::span<const Real> x = row(frame, instruction.first);
+    for (std::size_t l = 0; l < frame.lanes; ++l)
+    {
+        partials[l] = slope_at(pwl, x[l]);
+    }
 }
 
 void slopes_of(const Instruction &instruction,
@@ -254,31 +179,31 @@ void slopes_of(const Instruction &instruction,
         quotient(instruction, frame, partials);
         return;
     case Operator::ConstantPower:
-        fixed_power(instruction, frame, partials);
+        slope<Operator::ConstantPower>(instruction, frame, partials);
         return;
     case Operator::Power:
         power(instruction, frame, partials);
         return;
     case Operator::Exp:
-        slope(instruction, frame, partials, [](Real, Real y) { return y; });
+        slope<Operator::Exp>(instruction, frame, partials);
         return;
     case Operator::Log:
-        slope(instruction, frame, partials, [](Real x, Real) { return 1.0 / unsigned_zero(x); });
+        slope<Operator::Log>(instruction, frame, partials);
         return;
     case Operator::Sqrt:
-        slope(instruction, frame, partials, [](Real, Real y) { return 0.5 / unsigned_zero(y); });
+        slope<Operator::Sqrt>(instruction, frame, partials);
         return;
     case Operator::Sin:
-        slope(instruction, frame, partials, [](Real x, Real) { return std::cos(x); });
+        slope<Operator::Sin>(instruction, frame, partials);
         return;
     case Operator::Cos:
-        slope(instruction, frame, partials, [](Real x, Real) { return -std::sin(x); });
+        slope<Operator::Cos>(instruction, frame, partials);
         return;
     case Operator::Tan:
-        slope(instruction, frame, partials, [](Real, Real y) { return 1.0 + y * y; });
+        slope<Operator::Tan>(instruction, frame, partials);
         return;
     case Operator::Abs:
-        slope(instruction, frame, partials, [](Real x, Real) { return sign(x); });
+        slope<Operator::Abs>(instruction, frame, partials);
         return;
     case Operator::Max:
         extreme(instruction, frame, partials, std::greater<>{});
@@ -287,40 +212,40 @@ void slopes_of(const Instruction &instruction,
         extreme(instruction, frame, partials, std::less<>{});
         return;
     case Operator::Asin:
-        slope(instruction, frame, partials, [](Real x, Real) { return arc_slope(x); });
+        slope<Operator::Asin>(instruction, frame, partials);
         return;
     case Operator::Acos:
-        slope(instruction, frame, partials, [](Real x, Real) { return -arc_slope(x); });
+        slope<Operator::Acos>(instruction, frame, partials);
         return;
     case Operator::Atan:
-        slope(instruction, frame, partials, [](Real x, Real) { return atan_slope(x); });
+        slope<Operator::Atan>(instruction, frame, partials);
         return;
     case Operator::Sinh:
-        slope(instruction, frame, partials, [](Real x, Real) { return std::cosh(x); });
+        slope<Operator::Sinh>(instruction, frame, partials);
         return;
     case Operator::Cosh:
-        slope(instruction, frame, partials, [](Real x, Real) { return std::sinh(x); });
+        slope<Operator::Cosh>(instruction, frame, partials);
         return;
     case Operator::Tanh:
-        slope(instruction, frame, partials, [](Real x, Real) { return tanh_slope(x); });
+        slope<Operator::Tanh>(instruction, frame, partials);
         return;
     case Operator::Asinh:
-        slope(instruction, frame, partials, [](Real x, Real) { return 1.0 / std::hypot(x, 1.0); });
+        slope<Operator::Asinh>(instruction, frame, partials);
         return;
     case Operator::Acosh:
-        slope(instruction, frame, partials, [](Real x, Real) { return acosh_slope(x); });
+        slope<Operator::Acosh>(instruction, frame, partials);
         return;
     case Operator::Atanh:
-        slope(instruction, frame, partials, [](Real x, Real) { return atanh_slope(x); });
+        slope<Operator::Atanh>(instruction, frame, partials);
         return;
     case Operator::Entropy:
-        slope(instruction, frame, partials, [](Real x, Real) { return std::log(x) + 1.0; });
+        slope<Operator::Entropy>(instruction, frame, partials);
         return;
     case Operator::SignPower:
-        signed_power(instruction, frame, partials);
+        slope<Operator::SignPower>(instruction, frame, partials);
         return;
     case Operator::Erf:
-        slope(instruction, frame, partials, [](Real x, Real) { return erf_slope(x); });
+        slope<Operator::Erf>(instruction, frame, partials);
         return;
     case Operator::PiecewiseLinear:
         piecewise(instruction, frame, partials);

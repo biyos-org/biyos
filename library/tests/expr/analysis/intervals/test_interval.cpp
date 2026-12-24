@@ -1,5 +1,6 @@
 #include "bounds.hpp"
 #include "core/numbers.hpp"
+#include "expr/analysis/intervals/elementary.hpp"
 #include "expr/analysis/intervals/interval.hpp"
 #include "expr/analysis/intervals/rounding.hpp"
 
@@ -166,6 +167,31 @@ TEST(IntervalTest, Sums)
     EXPECT_TRUE(exact(Interval(-kInfinity, 0.0) + Interval(1.0, 2.0), -kInfinity, 2.0));
     EXPECT_TRUE(exact(Interval::point(kLargest) + Interval::point(kLargest), kLargest, kInfinity));
     EXPECT_TRUE((Interval::empty() + kAll).is_empty());
+}
+
+TEST(IntervalTest, Differences)
+{
+    const Interval difference = Interval(1.0, 2.0) - Interval(0.1, 0.2);
+    EXPECT_TRUE(holds(difference, 1.0 - 0.2, 2.0 - 0.1));
+    EXPECT_TRUE(within(difference, shifted(1.0 - 0.2, -1), shifted(2.0 - 0.1, 1)));
+    EXPECT_TRUE(exact(Interval(1.0, 2.0) - Interval::point(0.0), 1.0, 2.0));
+    EXPECT_TRUE(exact(Interval::point(0.0) - Interval(1.0, 2.0), -2.0, -1.0));
+    EXPECT_TRUE(exact(kAll - kAll, -kInfinity, kInfinity));
+    EXPECT_TRUE((kAll - Interval::empty()).is_empty());
+}
+
+TEST(IntervalTest, Hypotenuse)
+{
+    const Interval long_side = hypot(Interval(-4.0, 3.0), Interval(-3.0, 0.0));
+    EXPECT_TRUE(holds(long_side, 0.0, 5.0));
+    EXPECT_TRUE(within(long_side, 0.0, widen_up(5.0)));
+    const Interval apart = hypot(Interval(-5.0, -3.0), Interval(4.0, 12.0));
+    EXPECT_TRUE(holds(apart, 5.0, 13.0));
+    EXPECT_TRUE(within(apart, widen_down(5.0), widen_up(13.0)));
+    EXPECT_TRUE(holds(hypot(kAll, Interval::point(1.0)), 1.0, kInfinity));
+    EXPECT_TRUE(within(hypot(Interval::point(3e200), Interval::point(4e200)), 4.9e200, 5.1e200));
+    EXPECT_TRUE(hypot(Interval::empty(), kAll).is_empty());
+    EXPECT_TRUE(hypot(kAll, Interval::empty()).is_empty());
 }
 
 TEST(IntervalTest, Products)

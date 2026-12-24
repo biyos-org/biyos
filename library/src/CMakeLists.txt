@@ -85,6 +85,7 @@ add_library(biyos_internal ${internal_kind}
     expr/analysis/intervals/piecewise.cpp
     expr/analysis/intervals/powers.cpp
     expr/analysis/intervals/rounding.cpp
+    expr/analysis/intervals/unary.cpp
     expr/analysis/narrowing/arithmetic.cpp
     expr/analysis/narrowing/elementary.cpp
     expr/analysis/narrowing/logic.cpp
@@ -96,6 +97,7 @@ add_library(biyos_internal ${internal_kind}
     expr/evaluation/derivatives/derivative.cpp
     expr/evaluation/derivatives/partials.cpp
     expr/evaluation/derivatives/reverse.cpp
+    expr/evaluation/derivatives/slopes.cpp
     expr/evaluation/derivatives/value.cpp
     expr/evaluation/hessian/coloring.cpp
     expr/evaluation/hessian/elements.cpp
@@ -420,8 +422,12 @@ add_library(biyos_internal ${internal_kind}
     propagate/rows.cpp
     propagate/sweep.cpp
     relax/convexity.cpp
+    relax/envelopes/line.cpp
     relax/envelopes/product.cpp
     relax/envelopes/square.cpp
+    relax/envelopes/touch.cpp
+    relax/envelopes/unary.cpp
+    relax/envelopes/view.cpp
     relax/expressions.cpp
     relax/extended/build.cpp
     relax/extended/columns.cpp

@@ -152,6 +152,11 @@ Interval operator-(Interval value) noexcept
     return {-value.upper(), -value.lower()};
 }
 
+Interval operator-(Interval left, Interval right) noexcept
+{
+    return left + -right;
+}
+
 Interval operator*(Interval left, Interval right) noexcept
 {
     if (left.is_empty() || right.is_empty())
