@@ -1,4 +1,4 @@
-#include "core/numeric/half.hpp"
+#include "core/numeric/exact.hpp"
 #include "core/numeric/limits.hpp"
 
 #include <gtest/gtest.h>

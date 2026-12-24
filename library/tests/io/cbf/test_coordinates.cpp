@@ -1,5 +1,5 @@
 #include "core/numbers.hpp"
-#include "core/numeric/half.hpp"
+#include "core/numeric/exact.hpp"
 #include "core/numeric/identical.hpp"
 #include "core/triangle/triangle.hpp"
 #include "io/cbf/coordinates.hpp"
