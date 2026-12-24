@@ -462,8 +462,8 @@ TEST(DerivationTest, NarrowSame)
 
 TEST(DerivationTest, NarrowFar)
 {
-    Limits limits = box(0.0, 1.0);
-    const Candidates candidates{std::nullopt, at_upper(2.0, 1e-9)};
+    Limits limits = box(0.0, 1000.0);
+    const Candidates candidates{std::nullopt, at_upper(2000.0, 1e-9)};
     EXPECT_EQ(tighten(limits, candidates, 0, tolerances_at(kFeastol)), Outcome::Narrowed);
     EXPECT_TRUE(identical(limits.bounds.band.absolute, kBand.absolute));
     EXPECT_TRUE(identical(limits.bounds.band.relative, kBand.relative));

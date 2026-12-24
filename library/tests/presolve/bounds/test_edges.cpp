@@ -206,14 +206,16 @@ TEST_F(EdgeTest, Unbounded)
 {
     const Limits limits = boxed(-kInfinity, kInfinity, kBand);
     EXPECT_TRUE(identical(band_within(limits, tolerances).absolute, kInfinity));
-    EXPECT_FALSE(narrower({.absolute = 0.0, .relative = 0.0}, limits, tolerances));
+    EXPECT_FALSE(narrower(limits, tolerances));
 }
 
 TEST_F(EdgeTest, Narrower)
 {
-    const Limits limits = boxed(0.0, 10.0, kBand);
-    EXPECT_TRUE(narrower({.absolute = kFeastol / 2.0, .relative = 0.0}, limits, tolerances));
-    EXPECT_FALSE(narrower({.absolute = 1e-3, .relative = 0.0}, limits, tolerances));
+    Limits limits = boxed(0.0, 10.0, kBand);
+    limits.edges.upper = 10.0 + 1e-3;
+    EXPECT_FALSE(narrower(limits, tolerances));
+    limits.edges.upper = 10.0 + 5e-6;
+    EXPECT_TRUE(narrower(limits, tolerances));
 }
 
 TEST_F(EdgeTest, Inside)

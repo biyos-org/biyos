@@ -149,10 +149,9 @@ Outcome tighten_sides(Limits &limits,
 
 void narrow(Limits &limits, const Tolerances &tolerances) noexcept
 {
-    const Band band = band_within(limits, tolerances);
-    if (narrower(band, limits, tolerances))
+    if (narrower(limits, tolerances))
     {
-        limits.bounds.band = band;
+        limits.bounds.band = band_within(limits, tolerances);
     }
 }
 

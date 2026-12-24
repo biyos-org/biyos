@@ -137,12 +137,13 @@ Band band_within(const Limits &limits, const Tolerances &tolerances) noexcept
     return {.absolute = (std::max)(0.0, (std::min)(lower, upper)), .relative = 0.0};
 }
 
-bool narrower(Band band, const Limits &limits, const Tolerances &tolerances) noexcept
+bool narrower(const Limits &limits, const Tolerances &tolerances) noexcept
 {
     for (const Side side : kSides)
     {
         const Real bound = bound_at(limits.bounds, side);
-        if (bounded(bound) && band.absolute < tolerances.allowance(bound, limits.bounds.band))
+        const Real room = room_at(limits, side, tolerances);
+        if (bounded(bound) && room < tolerances.allowance(bound, limits.bounds.band))
         {
             return true;
         }
