@@ -441,6 +441,7 @@ biyos_add_test(test_simplex
     simplex/form/test_scale.cpp
     simplex/pricing/test_dse.cpp
     simplex/pricing/test_pricing.cpp
+    simplex/ratio/test_ratio.cpp
     simplex/test_bricks.cpp)
 target_include_directories(test_simplex PRIVATE simplex/utils utils)
 target_link_libraries(test_simplex PRIVATE biyos_internal)
