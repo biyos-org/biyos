@@ -53,6 +53,7 @@ struct Relaxed
 {
     Box x;
     Box s;
+    std::vector<Real> targets;
 };
 
 struct Indices
@@ -110,6 +111,9 @@ class Form
     bool weighted() const;
     bool reweight(const Standing &standing, std::span<const Real> x);
     bool linear() const;
+    bool loosen(std::span<const Real> rows,
+                std::span<Real> s,
+                const Tolerances &tolerances) noexcept;
 
   private:
     Form(Problem &problem, const Lookup &lookup);

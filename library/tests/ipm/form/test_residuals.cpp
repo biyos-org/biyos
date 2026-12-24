@@ -353,6 +353,25 @@ TEST_F(ResidualTest, Ray)
     EXPECT_NEAR(run(built, iterate, 0.0).record.ray->residual, 0.0, kRounding);
 }
 
+TEST_F(ResidualTest, Loosened)
+{
+    Quadratic problem = unbounded(1.0);
+    Form built = form(problem);
+    Iterate iterate = blank(built);
+    iterate.x = {2.0 + 1e-6};
+    iterate.lambda = {1e5};
+    const Run before = run(built, iterate, 0.0);
+    ASSERT_TRUE(built.loosen(before.values.rows, iterate.s, Tolerances(Lookup(options))));
+    const Run after = run(built, iterate, 0.0);
+    EXPECT_NEAR(before.residuals.primal[0], 1e-6, kRounding);
+    EXPECT_EQ(after.residuals.primal[0], 0.0);
+    EXPECT_EQ((*after.record.rows)[0].lower, 2.0);
+    EXPECT_EQ((*after.record.rows)[0].value, iterate.x[0]);
+    ASSERT_TRUE(before.record.ray && after.record.ray);
+    EXPECT_NEAR(before.record.ray->support, -0.1, 1e-9);
+    EXPECT_NEAR(after.record.ray->support, before.record.ray->support, 1e-9);
+}
+
 TEST_F(ResidualTest, Magnitude)
 {
     for (const Real coefficient : {4.0, 0.25})

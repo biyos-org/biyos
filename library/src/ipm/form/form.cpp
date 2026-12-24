@@ -125,7 +125,8 @@ Relaxed relaxed_of(const Original &original, const Layout &layout, const Lookup 
 {
     const Tolerances tolerances(lookup);
     return {.x = relaxed_box(original.variables, layout.variables, tolerances),
-            .s = relaxed_box(original.rows, layout.rows, tolerances)};
+            .s = relaxed_box(original.rows, layout.rows, tolerances),
+            .targets = original.rows.box.lower};
 }
 
 std::vector<Index> finite_of(std::span<const Real> bounds)
@@ -268,6 +269,35 @@ void Form::values_at(std::span<const Real> x, Values &values, Timing timing)
 bool Form::linear() const
 {
     return problem_.linear();
+}
+
+bool Form::loosen(std::span<const Real> rows,
+                  std::span<Real> s,
+                  const Tolerances &tolerances) noexcept
+{
+    const Records &records = original_.rows;
+    bool moved = false;
+    for (std::size_t i = 0; i < rows.size(); ++i)
+    {
+        const Band own = records.own[i];
+        const Miss lower{.value = rows[i], .bound = records.box.lower[i], .own = own};
+        const Miss upper{.value = rows[i], .bound = records.box.upper[i], .own = own};
+        const Index slot = layout_.rows.slots[i];
+        if (slot == kNone)
+        {
+            moved = loosen_target(relaxed_.targets[i], lower, tolerances) || moved;
+            continue;
+        }
+        const std::size_t at = to_size(slot);
+        const bool below = loosen_lower(relaxed_.s.lower[at], lower, tolerances);
+        const bool above = loosen_upper(relaxed_.s.upper[at], upper, tolerances);
+        if (below || above)
+        {
+            s[at] = rows[i];
+            moved = true;
+        }
+    }
+    return moved;
 }
 
 bool Form::weighted() const

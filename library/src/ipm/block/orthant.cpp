@@ -130,6 +130,25 @@ Index Orthant::widen(std::span<const Real> u, Real floor) noexcept
     return moved;
 }
 
+void Orthant::loosen(const Form &form) noexcept
+{
+    const std::span<Real> bounds = offsets();
+    std::size_t at = 0;
+    for (const Side &side : sides_of(form))
+    {
+        for (const Index k : side.finite)
+        {
+            const Real bound = side.bound[to_size(k)];
+            if (side.sign * (bounds[at] - bound) > 0.0)
+            {
+                bounds[at] = bound;
+                moved_[at] = false;
+            }
+            ++at;
+        }
+    }
+}
+
 std::vector<Real> Orthant::least(const Form &form, Real mu) const
 {
     std::vector<Real> least;

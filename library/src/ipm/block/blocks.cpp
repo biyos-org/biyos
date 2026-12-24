@@ -185,6 +185,11 @@ Index Blocks::widen(std::span<const Real> u, Real floor) noexcept
     return orthant_->widen(slice(u, 0), floor);
 }
 
+void Blocks::loosen(const Form &form) noexcept
+{
+    orthant_->loosen(form);
+}
+
 std::vector<Real> Blocks::least(const Form &form, Real mu) const
 {
     std::vector<Real> least = orthant_->least(form, mu);

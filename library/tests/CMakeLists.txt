@@ -280,6 +280,7 @@ biyos_add_test(test_ipm
     ipm/correct/test_correct.cpp
     ipm/form/test_form.cpp
     ipm/form/test_iterate.cpp
+    ipm/form/test_relaxation.cpp
     ipm/form/test_residuals.cpp
     ipm/globalize/test_filter.cpp
     ipm/globalize/test_globalize.cpp

@@ -1,0 +1,156 @@
+#include "core/env/env.hpp"
+#include "core/numbers.hpp"
+#include "core/numeric/identical.hpp"
+#include "core/numeric/limits.hpp"
+#include "core/numeric/tolerances.hpp"
+#include "core/options/lookup.hpp"
+#include "core/options/options.hpp"
+#include "ipm/form/relaxation.hpp"
+
+#include <gtest/gtest.h>
+
+#include <cmath>
+#include <limits>
+
+namespace
+{
+
+using biyos::Band;
+using biyos::Env;
+using biyos::identical;
+using biyos::kInfinity;
+using biyos::kLargest;
+using biyos::Lookup;
+using biyos::Options;
+using biyos::Real;
+using biyos::Tolerances;
+using biyos::ipm::loosen_lower;
+using biyos::ipm::loosen_target;
+using biyos::ipm::loosen_upper;
+using biyos::ipm::Miss;
+using biyos::ipm::relaxed_upper;
+
+constexpr Real kNan = std::numeric_limits<Real>::quiet_NaN();
+constexpr Real kBound = 4.0;
+constexpr Real kAllowance = 1e-3;
+constexpr Real kShare = 1e-5;
+constexpr Band kOwn{.absolute = kAllowance, .relative = 0.0};
+constexpr Band kStrict{.absolute = 0.0, .relative = 0.0};
+
+Miss missed(Real distance)
+{
+    return {.value = kBound + distance, .bound = kBound, .own = kOwn};
+}
+
+class RelaxationTest : public testing::Test
+{
+  protected:
+    void expect_held(Real held, const Miss &miss) const
+    {
+        Real side = held;
+        EXPECT_FALSE(loosen_upper(side, miss, tolerances)) << miss.value;
+        EXPECT_TRUE(identical(side, held)) << miss.value;
+    }
+
+    void expect_pinned(Real held, const Miss &miss) const
+    {
+        Real target = held;
+        EXPECT_FALSE(loosen_target(target, miss, tolerances)) << miss.value;
+        EXPECT_TRUE(identical(target, held)) << miss.value;
+    }
+
+    Env env;
+    Options options{env};
+    Tolerances tolerances{Lookup(options)};
+    Real relaxed = relaxed_upper(kBound, kOwn, tolerances);
+};
+
+}
+
+TEST_F(RelaxationTest, Missed)
+{
+    Real side = relaxed;
+    EXPECT_TRUE(loosen_upper(side, missed(2e-4), tolerances));
+    EXPECT_DOUBLE_EQ(side, kBound + 2e-4 + kShare);
+    Real lower = -relaxed;
+    const Miss below{.value = -kBound - 2e-4, .bound = -kBound, .own = kOwn};
+    EXPECT_TRUE(loosen_lower(lower, below, tolerances));
+    EXPECT_TRUE(identical(lower, -side));
+}
+
+TEST_F(RelaxationTest, Met)
+{
+    expect_held(relaxed, missed(-1.0));
+    expect_held(relaxed, missed(0.0));
+    expect_held(relaxed, {.value = relaxed, .bound = kBound, .own = kOwn});
+    const Real rounded = std::nextafter(relaxed, kInfinity);
+    expect_held(relaxed, {.value = rounded, .bound = kBound, .own = kOwn});
+}
+
+TEST_F(RelaxationTest, Beyond)
+{
+    expect_held(relaxed, missed(1.001 * kAllowance));
+    expect_held(relaxed, missed(kInfinity));
+    expect_held(relaxed, missed(kNan));
+}
+
+TEST_F(RelaxationTest, Capped)
+{
+    Real side = relaxed;
+    EXPECT_TRUE(loosen_upper(side, missed(kAllowance - 0.5 * kShare), tolerances));
+    EXPECT_TRUE(identical(side, kBound + kAllowance));
+    expect_held(side, {.value = side, .bound = kBound, .own = kOwn});
+}
+
+TEST_F(RelaxationTest, Bounded)
+{
+    Real side = relaxed;
+    int moves = 0;
+    while (moves < 1000 &&
+           loosen_upper(side,
+                        {.value = side + 1e-3 * kShare, .bound = kBound, .own = kOwn},
+                        tolerances))
+    {
+        ++moves;
+    }
+    EXPECT_GT(moves, 1);
+    EXPECT_LE(moves, 100);
+    EXPECT_LE(side, kBound + kAllowance);
+}
+
+TEST_F(RelaxationTest, Exact)
+{
+    expect_held(kBound, {.value = kBound + 1e-9, .bound = kBound, .own = kStrict});
+    expect_pinned(kBound, {.value = kBound, .bound = kBound, .own = kStrict});
+    expect_pinned(kBound, {.value = kBound + 1e-9, .bound = kBound, .own = kStrict});
+}
+
+TEST_F(RelaxationTest, Absent)
+{
+    expect_held(kInfinity, {.value = 1e300, .bound = kInfinity, .own = kOwn});
+    expect_held(kLargest, {.value = kLargest, .bound = kLargest, .own = kOwn});
+    Real lower = -kInfinity;
+    EXPECT_FALSE(
+        loosen_lower(lower, {.value = -1e300, .bound = -kInfinity, .own = kOwn}, tolerances));
+    EXPECT_EQ(lower, -kInfinity);
+}
+
+TEST_F(RelaxationTest, Target)
+{
+    Real target = kBound;
+    EXPECT_TRUE(loosen_target(target, missed(2e-4), tolerances));
+    EXPECT_TRUE(identical(target, kBound + 2e-4));
+    expect_pinned(target, missed(2e-4 + 0.5 * kShare));
+    expect_pinned(target, missed(-2e-4));
+    EXPECT_TRUE(loosen_target(target, missed(-3e-4), tolerances));
+    EXPECT_TRUE(identical(target, kBound - 3e-4));
+}
+
+TEST_F(RelaxationTest, Pinned)
+{
+    expect_pinned(kBound, missed(0.0));
+    expect_pinned(kBound, missed(0.5 * kShare));
+    expect_pinned(kBound, missed(1.001 * kAllowance));
+    expect_pinned(kBound, missed(kInfinity));
+    expect_pinned(kBound, missed(kNan));
+}

@@ -58,6 +58,7 @@ using biyos::ipm::Form;
 using biyos::ipm::kNone;
 using biyos::ipm::Problem;
 using biyos::ipm::reduce;
+using biyos::ipm::Relaxed;
 using biyos::ipm::relaxed_lower;
 using biyos::ipm::relaxed_upper;
 using biyos::ipm::select;
@@ -365,6 +366,55 @@ TEST_F(FormTest, Slacks)
     const Form built = form(problem);
     expect_close(built.relaxed().s.lower, {-1.0 - 1e-8, -kInfinity});
     expect_close(built.relaxed().s.upper, {kInfinity, 4.0 + 4e-8});
+}
+
+TEST_F(FormTest, Loosened)
+{
+    Quadratic problem = sample();
+    Form built = form(problem);
+    const Tolerances tolerances{Lookup(options)};
+    const std::vector<Real> rows{3.0 + 1e-6, -1.0 - 5e-7, 4.0 + 5e-6};
+    std::vector<Real> s{0.0, 1.0};
+    EXPECT_TRUE(built.loosen(rows, s, tolerances));
+    EXPECT_EQ(s, (std::vector<Real>{rows[1], 1.0}));
+    const Relaxed &relaxed = built.relaxed();
+    EXPECT_EQ(relaxed.targets[0], rows[0]);
+    expect_close(relaxed.s.lower, {rows[1] - 1e-8, -kInfinity});
+    expect_close(relaxed.s.upper, {kInfinity, 4.0 + 4e-8});
+    EXPECT_EQ(built.original().rows.box.lower, (std::vector<Real>{3.0, -1.0, -kInfinity}));
+    EXPECT_FALSE(built.loosen(rows, s, tolerances));
+}
+
+TEST_F(FormTest, Ranged)
+{
+    const Function objective{.linear = {0.0}, .quadratic = {}};
+    const std::vector<Bound> variables{{.lower = -kInfinity, .upper = kInfinity}};
+    const Row ranged{.function = {.linear = {1.0}, .quadratic = {}},
+                     .bound = {.lower = 0.0, .upper = 1.0}};
+    Quadratic problem{objective, variables, std::vector<Row>(2, ranged)};
+    Form built = form(problem);
+    const std::vector<Real> rows{1.0 + 5e-7, -5e-7};
+    std::vector<Real> s{0.5, 0.5};
+    EXPECT_TRUE(built.loosen(rows, s, Tolerances(Lookup(options))));
+    EXPECT_EQ(s, rows);
+    expect_close(built.relaxed().s.lower, {-1e-8, -5.1e-7});
+    expect_close(built.relaxed().s.upper, {1.0 + 5.1e-7, 1.0 + 1e-8});
+}
+
+TEST_F(FormTest, Settled)
+{
+    Quadratic problem = sample();
+    Form built = form(problem);
+    const Relaxed before = built.relaxed();
+    const Tolerances tolerances{Lookup(options)};
+    std::vector<Real> s{0.0, 1.0};
+    EXPECT_FALSE(built.loosen(std::vector<Real>{3.0, -1.0, 4.0}, s, tolerances));
+    EXPECT_EQ(s, (std::vector<Real>{0.0, 1.0}));
+    EXPECT_EQ(built.relaxed().targets, before.targets);
+    EXPECT_EQ(built.relaxed().s.lower, before.s.lower);
+    EXPECT_EQ(built.relaxed().s.upper, before.s.upper);
+    Quadratic rowless = bounded({{.lower = 0.0, .upper = 1.0}});
+    EXPECT_FALSE(form(rowless).loosen({}, {}, tolerances));
 }
 
 TEST_F(FormTest, Infinite)

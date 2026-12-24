@@ -97,6 +97,22 @@ void add_terms(const linalg::Columns &columns,
     }
 }
 
+Real drift_of(const Form &form, std::span<const Real> lambda) noexcept
+{
+    const std::span<const Index> slots = form.layout().rows.slots;
+    const std::span<const Real> targets = form.relaxed().targets;
+    const std::span<const Real> bounds = form.original().rows.box.lower;
+    Real sum = 0.0;
+    for (std::size_t i = 0; i < slots.size(); ++i)
+    {
+        if (slots[i] == kNone)
+        {
+            sum += lambda[i] * (targets[i] - bounds[i]);
+        }
+    }
+    return sum;
+}
+
 std::vector<Real> weights_of(const Records &rows, const Tolerances &tolerances)
 {
     std::vector<Real> weights;
@@ -145,7 +161,7 @@ Real Violation::noise(const Form &form,
                       const Iterate &iterate,
                       std::span<Real> magnitudes) const noexcept
 {
-    expand(form.layout().rows, iterate.s, form.original().rows.box.lower, magnitudes);
+    expand(form.layout().rows, iterate.s, form.relaxed().targets, magnitudes);
     for (std::size_t i = 0; i < magnitudes.size(); ++i)
     {
         magnitudes[i] = std::abs(values.rows[i]) + std::abs(magnitudes[i]);
@@ -168,7 +184,7 @@ void primal(const Form &form,
             std::span<const Real> s,
             std::span<Real> out) noexcept
 {
-    expand(form.layout().rows, s, form.original().rows.box.lower, out);
+    expand(form.layout().rows, s, form.relaxed().targets, out);
     for (std::size_t i = 0; i < out.size(); ++i)
     {
         out[i] = rows[i] - out[i];
@@ -253,7 +269,7 @@ stopping::Ray Recorder::ray_of(const Values &values,
                                              0.0);
     const Real products = std::accumulate(gaps_.begin(), gaps_.end(), 0.0);
     return {.residual = linalg::infinity_norm(residual),
-            .support = -weighted - products,
+            .support = -(weighted + drift_of(form_, iterate.lambda)) - products,
             .extent = extent_of(iterate),
             .magnitude = magnitude_of(*coefficient_, iterate)};
 }
