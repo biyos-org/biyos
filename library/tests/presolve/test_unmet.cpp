@@ -134,7 +134,7 @@ TEST(UnmetTest, MergedRow)
     matrix.tighten_row(kKept, bounds, Origins{.lower = kDerived, .upper = kGiven}, edges);
     const std::optional<Conflict> conflict = judged(matrix);
     ASSERT_TRUE(conflict.has_value());
-    EXPECT_EQ(conflict->index, kKept);
+    EXPECT_EQ(conflict->index, kPinning);
 }
 
 TEST(UnmetTest, NarrowedRow)

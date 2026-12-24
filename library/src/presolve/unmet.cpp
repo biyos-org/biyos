@@ -5,6 +5,7 @@
 #include "core/numeric/tolerances.hpp"
 #include "model/model.hpp"
 #include "presolve/bounds/derive.hpp"
+#include "presolve/bounds/side.hpp"
 #include "presolve/matrix.hpp"
 #include "presolve/reduction.hpp"
 
@@ -65,17 +66,30 @@ Range range_of(const Matrix &matrix,
     return range;
 }
 
-bool meets(const Matrix &matrix, Index i, const Tolerances &tolerances) noexcept
+std::optional<Side> missed(const Matrix &matrix, Index i, const Tolerances &tolerances) noexcept
 {
     const std::optional<Noisy> constant = constant_of(matrix, i);
     if (!constant)
     {
-        return true;
+        return std::nullopt;
     }
     const Bounds &bounds = matrix.row(i).bounds;
     const Range range = range_of(matrix, i, constant->value, tolerances);
-    return tolerances.satisfies_lower(range.upper, bounds.lower, bounds.band) &&
-           tolerances.satisfies_upper(range.lower, bounds.upper, bounds.band);
+    if (!tolerances.satisfies_lower(range.upper, bounds.lower, bounds.band))
+    {
+        return Side::Lower;
+    }
+    if (!tolerances.satisfies_upper(range.lower, bounds.upper, bounds.band))
+    {
+        return Side::Upper;
+    }
+    return std::nullopt;
+}
+
+Index source_of(const Matrix &matrix, Index i, Side side) noexcept
+{
+    const Index from = origin_at(matrix.row(i).origins, side).row;
+    return from == kNone ? i : from;
 }
 
 }
@@ -85,10 +99,13 @@ std::optional<Conflict> unmet(const Matrix &matrix, const Tolerances &tolerances
     for (Index i = 0; i < matrix.n_rows(); ++i)
     {
         const Row &row = matrix.row(i);
-        const bool judged = row.kept && row.affine && altered(matrix, i);
-        if (judged && !meets(matrix, i, tolerances))
+        if (!row.kept || !row.affine || !altered(matrix, i))
         {
-            return Conflict{.family = Family::Constraint, .index = i};
+            continue;
+        }
+        if (const std::optional<Side> side = missed(matrix, i, tolerances))
+        {
+            return Conflict{.family = Family::Constraint, .index = source_of(matrix, i, *side)};
         }
     }
     return std::nullopt;
