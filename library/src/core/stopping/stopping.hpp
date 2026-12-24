@@ -199,6 +199,7 @@ void prove(Report &report,
            Real bound,
            Real sense,
            const Tolerances &tolerances) noexcept;
+void refute(Report &report) noexcept;
 void refute(Report &report, Real support, const Tolerances &tolerances) noexcept;
 Check gap_stationarity_at(std::optional<Real> value,
                           const Scales &scales,

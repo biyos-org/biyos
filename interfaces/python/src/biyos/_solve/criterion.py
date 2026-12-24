@@ -18,7 +18,8 @@ class CriterionKind(IntEnum):
         held as well, or a tree search has an incumbent.
     DETECTION
         A detection test, such as the infeasibility certificate. One that
-        holds stops the solve with the termination status it proves.
+        holds stops the solve with a termination status of its own, and
+        the claim says what it proved.
     """
 
     CONVERGENCE = 1

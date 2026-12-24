@@ -365,6 +365,29 @@ TEST_F(PolicyTest, Refuted)
     EXPECT_EQ(bare.claim, Claim::None);
 }
 
+TEST_F(PolicyTest, Confirmed)
+{
+    script_[3] = detection(Verdict::Passed);
+    Report solved = decided();
+    refute(solved);
+    EXPECT_EQ(solved.status, TerminationStatus::LocallySolved);
+    EXPECT_EQ(solved.claim, Claim::Local);
+    script_[1] = converging(Verdict::Failed);
+    Report report = decided();
+    refute(report);
+    EXPECT_EQ(report.status, TerminationStatus::Infeasible);
+    EXPECT_EQ(report.claim, Claim::Global);
+    script_[3] = detection(Verdict::Failed);
+    Report open = decided();
+    refute(open);
+    EXPECT_EQ(open.status, TerminationStatus::NotSolved);
+    EXPECT_EQ(open.claim, Claim::None);
+    Report bare;
+    refute(bare);
+    EXPECT_EQ(bare.status, TerminationStatus::NotSolved);
+    EXPECT_EQ(bare.claim, Claim::None);
+}
+
 TEST_F(PolicyTest, OneFailed)
 {
     for (std::size_t i = 0; i < 3; ++i)
@@ -551,7 +574,7 @@ TEST_F(PolicyTest, Detected)
     script_[3] = detection(Verdict::Passed);
     const Report report = decided();
     EXPECT_EQ(report.status, TerminationStatus::Infeasible);
-    EXPECT_EQ(report.claim, Claim::Global);
+    EXPECT_EQ(report.claim, Claim::Local);
     EXPECT_EQ(detection_of(report), &report.checks[3]);
     script_[3] = detection(Verdict::Failed);
     const Report failed = decided();
@@ -566,7 +589,7 @@ TEST_F(PolicyTest, DetectedLimit)
     script_[4] = limit(Verdict::Passed, TerminationStatus::IterationLimit);
     const Report report = decided();
     EXPECT_EQ(report.status, TerminationStatus::Infeasible);
-    EXPECT_EQ(report.claim, Claim::Global);
+    EXPECT_EQ(report.claim, Claim::Local);
 }
 
 TEST_F(PolicyTest, DetectedSolved)
@@ -585,9 +608,16 @@ TEST_F(PolicyTest, MergedDetection)
     script_[3] = unchecked(Kind::Detection);
     const Report report = merged(decided(), engine);
     EXPECT_EQ(report.status, TerminationStatus::Infeasible);
-    EXPECT_EQ(report.claim, Claim::Global);
+    EXPECT_EQ(report.claim, Claim::Local);
     EXPECT_EQ(report.checks[3].verdict, Verdict::Passed);
     EXPECT_EQ(report.checks[3].name, kNames[3]);
+    Report settled = engine;
+    refute(settled);
+    EXPECT_EQ(merged(decided(), settled).claim, Claim::Global);
+    held();
+    const Report solved = merged(decided(), settled);
+    EXPECT_EQ(solved.status, TerminationStatus::LocallySolved);
+    EXPECT_EQ(solved.claim, Claim::Local);
 }
 
 TEST(RoleTest, Unselectable)

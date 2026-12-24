@@ -35,9 +35,11 @@ class Termination(IntEnum):
     NODE_LIMIT
         The node limit of a tree search was reached.
     INFEASIBLE
-        The model was proved infeasible. After a tree search, no point
-        meets the constraints even within their tolerances. The dual
-        status says whether a certificate comes with it.
+        The model is infeasible, as far as the claim says: the whole of it
+        under ``Claim.GLOBAL``, near the solve's last point under
+        ``Claim.LOCAL``. After a tree search, no point meets the constraints
+        even within their tolerances. The dual status says whether a
+        certificate comes with it.
     LOCALLY_INFEASIBLE
         The solve reached a local minimum of the infeasibility that is not
         zero, or every node a tree search did not split ended infeasible
@@ -84,8 +86,9 @@ class ResultStatus(IntEnum):
     INFEASIBLE
         The point is infeasible.
     CERTIFICATE
-        The point is a certificate of infeasibility: a primal one proves
-        the dual problem infeasible, a dual one the primal problem.
+        The point is a certificate of infeasibility: a primal one for the
+        dual problem, a dual one for the primal problem. The claim says
+        whether it proves the whole problem infeasible.
     NEAR_CERTIFICATE
         The point is a certificate only at the relaxed tolerance.
     UNKNOWN

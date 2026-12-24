@@ -150,7 +150,7 @@ void conclude(Report &report) noexcept
     if (const Check *detection = detection_of(report))
     {
         report.status = detection->status;
-        report.claim = Claim::Global;
+        report.claim = Claim::Local;
         return;
     }
     const Check *limit = limit_of(report);
@@ -505,6 +505,14 @@ void prove(Report &report,
     }
 }
 
+void refute(Report &report) noexcept
+{
+    if (!converged(report) && detection_of(report) != nullptr)
+    {
+        report.claim = Claim::Global;
+    }
+}
+
 void refute(Report &report, Real support, const Tolerances &tolerances) noexcept
 {
     Record record;
@@ -518,6 +526,7 @@ void refute(Report &report, Real support, const Tolerances &tolerances) noexcept
     certificate.name = slot->name;
     *slot = certificate;
     conclude(report);
+    refute(report);
 }
 
 Check gap_stationarity_at(std::optional<Real> value,
@@ -644,6 +653,10 @@ Report merged(Report recheck, const Report &engine)
         }
     }
     conclude(recheck);
+    if (recheck.status == engine.status)
+    {
+        recheck.claim = engine.claim;
+    }
     if (recheck.claim != Claim::None)
     {
         return recheck;
