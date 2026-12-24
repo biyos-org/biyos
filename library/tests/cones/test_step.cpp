@@ -12,12 +12,15 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <cstddef>
 #include <span>
+#include <vector>
 
 namespace
 {
 
 using biyos::ConeKind;
+using biyos::Index;
 using biyos::kEpsilon;
 using biyos::Real;
 using biyos::Tolerances;
@@ -71,6 +74,20 @@ constexpr std::array kPromised{
     Shape{.kind = ConeKind::Rotated, .dimension = 10},
     Shape{.kind = ConeKind::Exponential, .dimension = 3},
     Shape{.kind = ConeKind::DualExponential, .dimension = 3},
+};
+
+struct Stretch
+{
+    Reals u;
+    Reals du;
+    Real length;
+};
+
+const std::vector<Stretch> kStretches{
+    {.u = {1e-10, 1e-10}, .du = {1.0, -1e-310}, .length = 1e300},
+    {.u = {1.0, 1e-28, 0.0}, .du = {1e300, -1e-24, 0.0}, .length = 1e-4},
+    {.u = {1.0, 1e-28, 1e-20}, .du = {1e300, -1e-24, 0.0}, .length = 1e-4},
+    {.u = {1.0, 1e-28, 0.0}, .du = {1e300, -1e-24, 1e140}, .length = 1.9996000799840029e-8},
 };
 
 Reals quadratic_normal(ConeKind kind, std::span<const Real> p)
@@ -365,6 +382,18 @@ TEST(StepTest, Huge)
     EXPECT_TRUE(harness.interior(u));
     EXPECT_TRUE(agrees(harness.step(u, du, 1.0), 1.4, rounding(2, 1.4)));
     EXPECT_EQ(harness.step(u, du, 0.3), 0.0);
+}
+
+TEST(StepTest, Stretch)
+{
+    for (const Stretch &stretch : kStretches)
+    {
+        SCOPED_TRACE(testing::PrintToString(stretch.du));
+        const std::size_t n = stretch.u.size();
+        Harness harness({.kind = ConeKind::Rotated, .dimension = static_cast<Index>(n)});
+        const Real length = harness.step(stretch.u, stretch.du, 1.0);
+        EXPECT_TRUE(agrees(length, stretch.length, rounding(n, stretch.length))) << length;
+    }
 }
 
 TEST(StepTest, Rest)

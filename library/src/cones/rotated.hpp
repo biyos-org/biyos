@@ -1,6 +1,7 @@
 #pragma once
 
 #include "cones/quadratic.hpp"
+#include "cones/wide.hpp"
 #include "core/numbers.hpp"
 
 #include <span>
@@ -17,7 +18,7 @@ class Rotated final : public Quadratic
     Real margin(std::span<const Real> u, std::span<Real> scratch) const noexcept override;
 
   private:
-    Real head(std::span<const Real> u) const noexcept override;
+    Wide head(std::span<const Real> u) const noexcept override;
 };
 
 }

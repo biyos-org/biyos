@@ -1,6 +1,7 @@
 #include "cones/rotated.hpp"
 
 #include "cones/quadratic.hpp"
+#include "cones/wide.hpp"
 #include "core/numbers.hpp"
 #include "core/numeric/lesser.hpp"
 
@@ -30,12 +31,12 @@ void Rotated::axis(std::span<Real> e) const noexcept
 
 Real Rotated::margin(std::span<const Real> u, std::span<Real>) const noexcept
 {
-    return 0.0 - lesser(0.0, eigenvalue(sqrt2 * u[0], sqrt2 * u[1], radius(u)));
+    return 0.0 - lesser(0.0, eigenvalue(sqrt2 * u[0], sqrt2 * u[1], radius(u)).value());
 }
 
-Real Rotated::head(std::span<const Real> u) const noexcept
+Wide Rotated::head(std::span<const Real> u) const noexcept
 {
-    return sqrt2 * (std::sqrt(u[0]) * std::sqrt(u[1]));
+    return Wide(sqrt2) * (Wide(std::sqrt(u[0])) * std::sqrt(u[1]));
 }
 
 }

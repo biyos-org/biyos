@@ -1,6 +1,7 @@
 #include "cones/second.hpp"
 
 #include "cones/quadratic.hpp"
+#include "cones/wide.hpp"
 #include "core/numbers.hpp"
 #include "core/numeric/lesser.hpp"
 
@@ -20,10 +21,10 @@ void SecondOrder::axis(std::span<Real> e) const noexcept
 
 Real SecondOrder::margin(std::span<const Real> u, std::span<Real>) const noexcept
 {
-    return 0.0 - lesser(0.0, u[0] - radius(u));
+    return 0.0 - lesser(0.0, (u[0] - radius(u)).value());
 }
 
-Real SecondOrder::head(std::span<const Real> u) const noexcept
+Wide SecondOrder::head(std::span<const Real> u) const noexcept
 {
     return u[0];
 }
