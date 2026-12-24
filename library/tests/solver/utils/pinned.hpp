@@ -33,7 +33,7 @@ Equilibrium sum(const std::vector<Row> &rows);
 Row above(Real side);
 Row below(Real side);
 Row saddle(Real lower, Real upper);
-Model shaped(int operation, Real at, Real upper);
+Model shaped(int operation, Real at, Real upper, const std::vector<Real> &values = {});
 Model sloped(int operation, Real at);
 Model buried(Real at, Real light);
 Model called(int *status, Real at);

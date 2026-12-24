@@ -108,7 +108,7 @@ Row saddle(Real lower, Real upper)
     return {.function = separable({0.0, 0.0}, {1.0, -1.0}), .lower = lower, .upper = upper};
 }
 
-Model shaped(int operation, Real at, Real upper)
+Model shaped(int operation, Real at, Real upper, const std::vector<Real> &values)
 {
     Model model;
     model.add_variables(std::array{continuous(at, at)});
@@ -116,7 +116,7 @@ Model shaped(int operation, Real at, Real upper)
                         std::array<Offset, 3>{0, 1, 1},
                         {{.variable = 0, .coefficient = 1.0}});
     const std::array x{model.add_variable_node(0)};
-    cap(model, model.add_node(operation, x, {}), upper);
+    cap(model, model.add_node(operation, x, values), upper);
     return model;
 }
 
