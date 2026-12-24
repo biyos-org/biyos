@@ -33,6 +33,8 @@ using biyos::test::Engine;
 using biyos::test::Harness;
 using biyos::test::interior_of;
 using biyos::test::kDraws;
+using biyos::test::kDualExponential;
+using biyos::test::kExponential;
 using biyos::test::kGaps;
 using biyos::test::kRatios;
 using biyos::test::kShapes;
@@ -58,8 +60,8 @@ constexpr std::array kRound{
     Shape{.kind = ConeKind::SecondOrder, .dimension = 5},
     Shape{.kind = ConeKind::Rotated, .dimension = 3},
     Shape{.kind = ConeKind::Rotated, .dimension = 6},
-    Shape{.kind = ConeKind::Exponential, .dimension = 3},
-    Shape{.kind = ConeKind::DualExponential, .dimension = 3},
+    kExponential,
+    kDualExponential,
 };
 
 constexpr std::array kPromised{
@@ -72,8 +74,8 @@ constexpr std::array kPromised{
     Shape{.kind = ConeKind::Rotated, .dimension = 2},
     Shape{.kind = ConeKind::Rotated, .dimension = 3},
     Shape{.kind = ConeKind::Rotated, .dimension = 10},
-    Shape{.kind = ConeKind::Exponential, .dimension = 3},
-    Shape{.kind = ConeKind::DualExponential, .dimension = 3},
+    kExponential,
+    kDualExponential,
 };
 
 struct Stretch

@@ -28,6 +28,8 @@ using biyos::test::Engine;
 using biyos::test::Harness;
 using biyos::test::interior_of;
 using biyos::test::kDraws;
+using biyos::test::kDualExponential;
+using biyos::test::kExponential;
 using biyos::test::kShapes;
 using biyos::test::label;
 using biyos::test::moved;
@@ -215,13 +217,13 @@ TEST(MarginTest, Interior)
 TEST(MarginTest, Skewed)
 {
     const Tolerances tolerances = biyos::test::tolerances();
-    for (const ConeKind kind : {ConeKind::Exponential, ConeKind::DualExponential})
+    for (const Shape &shape : {kExponential, kDualExponential})
     {
-        Harness harness({.kind = kind, .dimension = 3});
+        Harness harness(shape);
         for (const Reals &u : kSkewed)
         {
             SCOPED_TRACE(testing::PrintToString(u));
-            const Real expected = reference_margin(kind, u);
+            const Real expected = reference_margin(shape.kind, u);
             const Real margin = harness.margin(u);
             EXPECT_TRUE(tolerances.compares_equal(margin, expected)) << margin << " " << expected;
         }

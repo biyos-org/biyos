@@ -1,4 +1,3 @@
-#include "cones/kinds.hpp"
 #include "core/numbers.hpp"
 #include "core/numeric/limits.hpp"
 #include "core/numeric/tolerances.hpp"
@@ -19,7 +18,6 @@
 namespace
 {
 
-using biyos::ConeKind;
 using biyos::kInfinity;
 using biyos::kTiniest;
 using biyos::Real;
@@ -41,8 +39,8 @@ using biyos::test::Shape;
 
 using std::numbers::e;
 
-constexpr Shape kPrimal{.kind = ConeKind::Exponential, .dimension = 3};
-constexpr Shape kDual{.kind = ConeKind::DualExponential, .dimension = 3};
+constexpr Shape kPrimal = biyos::test::kExponential;
+constexpr Shape kDual = biyos::test::kDualExponential;
 constexpr std::array kBoth{kPrimal, kDual};
 constexpr Real kPrinted = 5e-7;
 constexpr Real kLate = 7.1215934013487652e7;
