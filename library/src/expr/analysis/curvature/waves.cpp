@@ -5,6 +5,7 @@
 #include "expr/analysis/intervals/interval.hpp"
 #include "expr/analysis/intervals/rounding.hpp"
 
+#include <algorithm>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
@@ -20,7 +21,7 @@ namespace
 
 constexpr Real kFar = 0x1p52;
 static_assert(std::numeric_limits<Real>::digits == 53);
-constexpr std::int64_t kWidest = 2;
+constexpr std::size_t kWidest = 2;
 constexpr std::int64_t kTurn = 4;
 
 Real upper_factor(Real quarter) noexcept
@@ -115,6 +116,17 @@ const Wave kTangent{
     .poles = true,
 };
 
+Arcs quarters_over(Interval box) noexcept
+{
+    const std::optional<std::int64_t> first = quarter_below(box.lower());
+    const std::optional<std::int64_t> last = quarter_above(box.upper());
+    if (!first.has_value() || !last.has_value())
+    {
+        return {};
+    }
+    return Arcs(*first, (std::max)(*last, *first + 1));
+}
+
 Profile wave(const Wave &shape, Interval child) noexcept
 {
     if (is_point(child))
@@ -122,17 +134,16 @@ Profile wave(const Wave &shape, Interval child) noexcept
         return {.curvature = Curvature::Affine,
                 .argument = {.monotonicity = Monotonicity::Constant}};
     }
-    const std::optional<std::int64_t> first = quarter_below(child.lower());
-    const std::optional<std::int64_t> last = quarter_above(child.upper());
-    if (!first.has_value() || !last.has_value() || *last - *first > kWidest)
+    const Arcs quarters = quarters_over(child);
+    if (quarters.empty() || quarters.size() > kWidest)
     {
         return {};
     }
     Curvature curvature = Curvature::Affine;
     Monotonicity monotonicity = Monotonicity::Constant;
-    for (std::int64_t quarter = *first; quarter < *last; ++quarter)
+    for (const std::int64_t quarter : quarters)
     {
-        if (shape.poles && quarter > *first && is_pole(quarter))
+        if (shape.poles && quarter > quarters.front() && is_pole(quarter))
         {
             return {};
         }

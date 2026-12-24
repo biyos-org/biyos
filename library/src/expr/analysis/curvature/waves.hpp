@@ -19,6 +19,7 @@ extern const Wave kSine;
 extern const Wave kCosine;
 extern const Wave kTangent;
 
+Arcs quarters_over(Interval box) noexcept;
 Profile wave(const Wave &shape, Interval child) noexcept;
 
 }
