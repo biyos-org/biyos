@@ -59,6 +59,7 @@ constexpr Index kPinned = 1;
 constexpr Real kFeastol = 1e-6;
 constexpr Real kCoarse = 1e-3;
 constexpr Real kTight = 1e-9;
+constexpr Real kFar = 1e8;
 constexpr std::string_view kConflict =
     "presolve: constraint 2 conflicts with its bounds, so the solve runs without presolve";
 constexpr std::string_view kNamedConflict =
@@ -307,6 +308,23 @@ Linear twice_capped()
                       lone_line(1.0, -kInfinity, 1.0),
                       lone_line(1.0, 1.0 + 0.5 * kCoarse, kInfinity)},
             .costs = {-1.0},
+            .squares = {}};
+}
+
+Linear fixed_pair()
+{
+    return {.columns = {continuous(0.0, 10.0)},
+            .lines = {lone_line(1.0, 5.0, 5.0), lone_line(10.0, 50.00012, 50.00012)},
+            .costs = {},
+            .squares = {1.0}};
+}
+
+Linear contested()
+{
+    return {.columns = {continuous(0.0, 1.0), continuous(kFar, kFar)},
+            .lines = {pair_line(-kInfinity, std::nextafter(kFar, kInfinity)),
+                      lone_line(1.0, 1e-8, 1e-8)},
+            .costs = {1.0, 0.0},
             .squares = {}};
 }
 
@@ -697,6 +715,22 @@ TEST_F(PresolveTest, TightFirst)
     const Linear linear = twice_capped();
     expect_plain(at_tolerances(linear, {kTight, kCoarse, kTight}), linear.lines);
     EXPECT_EQ(warned, (std::vector<std::string>{"family=constraint", "index=2"}));
+}
+
+TEST_F(PresolveTest, FixedPair)
+{
+    loosen();
+    const Linear linear = fixed_pair();
+    const Result reduced = expect_plain(at_tolerances(linear, {0.03}), linear.lines);
+    EXPECT_TRUE(solved(reduced.termination));
+}
+
+TEST_F(PresolveTest, Contested)
+{
+    const Linear linear = contested();
+    const Result reduced = expect_plain(at_tolerances(linear, {1.0, 0.0}), linear.lines);
+    EXPECT_TRUE(solved(reduced.termination));
+    EXPECT_EQ(warned, (std::vector<std::string>{"family=constraint", "index=1"}));
 }
 
 TEST_F(PresolveTest, CheckedReplaced)
