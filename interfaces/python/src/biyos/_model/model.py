@@ -40,6 +40,7 @@ from biyos._convert.arrays import (
     picked,
     repeated_view,
     sequence,
+    shaped,
     span_of,
     strings,
 )
@@ -345,6 +346,37 @@ def _bounded(con: Logical, made: Made) -> tuple[Operand, Real, Real]:
         return con._body, con._lb, con._ub
     assert isinstance(con, Condition)
     return expression_of(con, made), 1.0, 1.0
+
+
+class _Key:
+    def __init__(
+        self,
+        model: "Model",
+        name: str,
+        fun: object,
+        trees: list[Operand] | None,
+        n: Index,
+        one: bool,
+    ) -> None:
+        self._model = model
+        self._name = name
+        self._shape = (n, one)
+        self._single = isinstance(fun, Operand)
+        self.trees = trees or []
+        if self.trees:
+            shaped(name, fun, n, one)
+        self._converted = None if self.trees else self._indices(fun)
+
+    def indices(self, funs: Functions) -> Array[c_index] | None:
+        if not self.trees:
+            return self._converted
+        return self._indices(funs[0] if self._single else funs)
+
+    def _indices(self, fun: object) -> Array[c_index] | None:
+        funs = cast("Selection[Function, Functions]", fun)
+        return indices_of(
+            self._model, Functions, self._name, funs, *self._shape
+        )
 
 
 class Model(Held):
@@ -3072,7 +3104,8 @@ class Model(Held):
             return block[0] if one else block
         trees = given("fun", fun, Operand, "an expression")
         bounds = (doubles("lb", lb, n, one), doubles("ub", ub, n, one))
-        idx = self._attached(fun, trees, n, one)
+        key = _Key(self, "fun", fun, trees, n, one)
+        [idx] = self._attached([key])
         block = self._added(Constraints, lib.BIYOS_addcon, n, idx, *bounds)
         return block[0] if one else block
 
@@ -3620,7 +3653,8 @@ class Model(Held):
             ints("prio", prio, n, one),
             doubles("coef", coef, n, one),
         )
-        idx = self._attached(fun, trees, n, one)
+        key = _Key(self, "fun", fun, trees, n, one)
+        [idx] = self._attached([key])
         block = self._added(Objectives, lib.BIYOS_addobj, n, idx, *arrays)
         return block[0] if one else block
 
@@ -6186,18 +6220,18 @@ class Model(Held):
         funs = attached(self, bodies, made)
         return self.addcon(funs, lower, upper)
 
-    def _attached(
-        self,
-        fun: object,
-        trees: list[Operand] | None,
-        n: Index,
-        one: bool,
-    ) -> Array[c_index] | None:
-        funs = cast("Selection[Function, Functions]", fun)
-        if trees is not None:
-            added = attached(self, trees, {})
-            funs = added[0] if one else added
-        return indices_of(self, Functions, "fun", funs, n, one)
+    def _attached(self, keys: Sequence[_Key]) -> list[Array[c_index] | None]:
+        trees = [tree for key in keys for tree in key.trees]
+        funs = Functions(self, range(0), self._gen)
+        if trees:
+            funs = attached(self, trees, {})
+        found = []
+        start = 0
+        for key in keys:
+            stop = start + len(key.trees)
+            found.append(key.indices(funs[start:stop]))
+            start = stop
+        return found
 
     def _peer(self, name: str, value: object) -> "Model":
         if not isinstance(value, Model):
