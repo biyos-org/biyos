@@ -40,6 +40,7 @@ class Presolved final : public ipm::Problem
     bool weighted() const override;
     bool reweight(const ipm::Standing &standing, std::span<const Real> x) override;
     bool linear() const override;
+    std::span<const ipm::Conic> cones() const override;
 
     ipm::Shape original() const;
     void scatter(std::span<const Real> kept, std::span<Real> rows) const noexcept;

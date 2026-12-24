@@ -52,6 +52,7 @@ class Shaped final : public ipm::Problem
         return reweighted;
     }
     std::optional<Real> restoration_scale(std::span<const Real>) const override { return scale; }
+    std::span<const ipm::Conic> cones() const override { return conics; }
 
     ipm::Shape size{.variables = 1, .rows = 1};
     std::vector<Real> lower{0.0};
@@ -73,6 +74,7 @@ class Shaped final : public ipm::Problem
     bool active = false;
     bool reweighted = false;
     std::optional<Real> scale;
+    std::vector<ipm::Conic> conics;
 };
 
 }

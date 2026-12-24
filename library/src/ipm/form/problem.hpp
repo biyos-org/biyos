@@ -1,5 +1,6 @@
 #pragma once
 
+#include "cones/kinds.hpp"
 #include "core/numbers.hpp"
 #include "core/numeric/tolerances.hpp"
 #include "linalg/sparse/columns.hpp"
@@ -7,6 +8,7 @@
 
 #include <optional>
 #include <span>
+#include <vector>
 
 namespace biyos::ipm
 {
@@ -36,6 +38,27 @@ struct Standing
     std::span<const Real> slopes = {};
     bool refused = false;
     bool restored = false;
+};
+
+enum class Carrier
+{
+    Variable,
+    Row,
+};
+
+struct Member
+{
+    Carrier carrier = Carrier::Variable;
+    Index index = 0;
+    Real sign = 1.0;
+    Real offset = 0.0;
+};
+
+struct Conic
+{
+    ConeKind kind = ConeKind::Nonnegative;
+    std::vector<Real> parameters;
+    std::vector<Member> members;
 };
 
 class Problem
@@ -74,6 +97,7 @@ class Problem
         return std::nullopt;
     }
     virtual bool linear() const { return false; }
+    virtual std::span<const Conic> cones() const { return {}; }
 };
 
 }

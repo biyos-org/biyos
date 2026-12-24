@@ -2,6 +2,7 @@
 
 #include "core/numbers.hpp"
 #include "quadratic.hpp"
+#include "shaped.hpp"
 
 #include <vector>
 
@@ -31,5 +32,6 @@ Quadratic outside();
 Quadratic dependent();
 Quadratic inconsistent();
 Quadratic saddle();
+void cone(Shaped &shaped);
 
 }

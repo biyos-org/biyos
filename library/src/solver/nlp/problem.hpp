@@ -49,6 +49,14 @@ struct Functions
     std::span<const Index> rows;
 };
 
+struct Lowered
+{
+    Records variables;
+    Records rows;
+    std::vector<Index> functions;
+    std::vector<ipm::Conic> cones;
+};
+
 struct Cache
 {
     std::vector<Real> x;
@@ -87,8 +95,15 @@ class Problem final : public ipm::Problem
                  std::span<const Real> weights,
                  std::span<Real> values) override;
     bool linear() const override;
+    std::span<const ipm::Conic> cones() const override;
 
   private:
+    Problem(const Model &model,
+            Evaluation &evaluation,
+            const Lookup &lookup,
+            const mpcc::Lift &lift,
+            Lowered lowered);
+
     void refresh(std::span<const Real> x, evaluation::Outputs outputs);
     std::span<const Real> values_at(std::span<const Real> x);
     std::span<const Real> jacobian_at(std::span<const Real> x);
@@ -108,6 +123,7 @@ class Problem final : public ipm::Problem
     Cache values_;
     Cache derivatives_;
     std::vector<Real> weights_;
+    std::vector<ipm::Conic> cones_;
 };
 
 }

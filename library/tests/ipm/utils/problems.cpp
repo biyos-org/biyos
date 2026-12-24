@@ -1,9 +1,15 @@
 #include "problems.hpp"
 
+#include "cones/kinds.hpp"
 #include "core/numbers.hpp"
 #include "core/numeric/limits.hpp"
+#include "core/numeric/tolerances.hpp"
 #include "ipm/correct/inertia.hpp"
+#include "ipm/form/problem.hpp"
+#include "linalg/sparse/columns.hpp"
+#include "linalg/sparse/pattern.hpp"
 #include "quadratic.hpp"
+#include "shaped.hpp"
 
 #include <cstddef>
 #include <vector>
@@ -27,6 +33,37 @@ std::vector<Real> diagonal(const std::vector<Real> &entries)
         matrix[i * size + i] = entries[i];
     }
     return matrix;
+}
+
+ipm::Member on_variable(Index j, Real sign, Real offset)
+{
+    return {.carrier = ipm::Carrier::Variable, .index = j, .sign = sign, .offset = offset};
+}
+
+ipm::Member on_row(Index i)
+{
+    return {.carrier = ipm::Carrier::Row, .index = i, .sign = 1.0, .offset = 0.0};
+}
+
+ipm::Conic second_order()
+{
+    return {.kind = ConeKind::SecondOrder,
+            .parameters = {},
+            .members = {on_variable(2, -2.0, 1.5), on_row(2), on_variable(0, 1.0, 0.0)}};
+}
+
+ipm::Conic exponential()
+{
+    return {.kind = ConeKind::Exponential,
+            .parameters = {},
+            .members = {on_variable(2, 1.0, 0.0), on_variable(2, 3.0, -1.0), on_row(1)}};
+}
+
+ipm::Conic power()
+{
+    return {.kind = ConeKind::Power,
+            .parameters = {0.25, 0.75},
+            .members = {on_variable(0, 0.5, 0.0), on_variable(2, 1.0, 0.0), on_row(2)}};
 }
 
 }
@@ -208,6 +245,21 @@ Quadratic saddle()
          .bound = {.lower = 1.0, .upper = 1.0}}};
     const Function objective{.linear = none, .quadratic = diagonal({2.0, 2.0, 2.0, 0.0, 0.0})};
     return {objective, variables, rows};
+}
+
+void cone(Shaped &shaped)
+{
+    shaped.size = {.variables = 3, .rows = 3};
+    shaped.lower = {0.0, 2.0, -kInfinity};
+    shaped.upper = {1.0, 2.0, kInfinity};
+    shaped.own = std::vector<Band>(3);
+    shaped.row_lower = {3.0, -1.0, -kInfinity};
+    shaped.row_upper = {3.0, kInfinity, kInfinity};
+    shaped.row_own = std::vector<Band>(3);
+    shaped.columns = linalg::Columns(3, {0, 0, 0, 0}, {});
+    shaped.triangle = linalg::Pattern(3, {0, 1, 2, 3}, {0, 1, 2});
+    shaped.conics = {second_order(), exponential(), power()};
+    shaped.conics.push_back({.kind = ConeKind::SecondOrder, .parameters = {}, .members = {}});
 }
 
 }

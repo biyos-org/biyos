@@ -158,6 +158,10 @@ Engine::Engine(const Registry &registry, const Lookup &lookup, std::span<const S
 Reduction Engine::reduce(const Model &model, Timing timing)
 {
     Reduction reduction{.matrix = Matrix(model), .steps = {}, .conflict = std::nullopt};
+    if (model.n_cones() > 0)
+    {
+        return reduction;
+    }
     const Matrix &matrix = reduction.matrix;
     reduction.steps.reserve(to_size(matrix.n_rows()) + to_size(matrix.n_columns()));
     std::vector<Tally> tallies = blank_tallies();

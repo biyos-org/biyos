@@ -10,6 +10,7 @@
 #include "ipm/form/iterate.hpp"
 #include "ipm/form/layout.hpp"
 #include "ipm/form/problem.hpp"
+#include "ipm/form/slices.hpp"
 #include "ipm/restore/restore.hpp"
 #include "linalg/sparse/columns.hpp"
 #include "linalg/sparse/pattern.hpp"
@@ -74,6 +75,33 @@ Records records_of(const Form &form)
     records.box.upper.insert(records.box.upper.end(), elastic, kInfinity);
     records.own.insert(records.own.end(), elastic, kExact);
     return records;
+}
+
+Member member_of(const Form &form, const Selection &selection, std::size_t m)
+{
+    const Index column = selection.columns[m];
+    const Index variables = form.counts().variables;
+    const bool variable = column < variables;
+    const std::vector<Index> &rows = form.layout().rows.members;
+    return {.carrier = variable ? Carrier::Variable : Carrier::Row,
+            .index = variable ? column : rows[to_size(column - variables)],
+            .sign = selection.signs[m],
+            .offset = selection.offsets[m]};
+}
+
+std::vector<Conic> cones_of(const Form &form)
+{
+    std::vector<Conic> cones;
+    for (const Slice &slice : form.slices())
+    {
+        Conic cone{.kind = slice.kind, .parameters = slice.parameters, .members = {}};
+        for (std::size_t m = 0; m < slice.selection.columns.size(); ++m)
+        {
+            cone.members.push_back(member_of(form, slice.selection, m));
+        }
+        cones.push_back(std::move(cone));
+    }
+    return cones;
 }
 
 struct Split
@@ -164,6 +192,7 @@ class Elastic final : public Problem
     bool weighted() const override;
     bool reweight(const Standing &standing, std::span<const Real>) override;
     std::optional<Real> restoration_scale(std::span<const Real> jacobian) const override;
+    std::span<const Conic> cones() const override;
 
     Form &form() noexcept;
     void center(std::span<const Real> x, Real mu) noexcept;
@@ -178,6 +207,7 @@ class Elastic final : public Problem
     Records variables_;
     linalg::Columns jacobian_;
     linalg::Pattern hessian_;
+    std::vector<Conic> cones_;
     std::vector<Real> reference_;
     std::vector<Real> scale_;
     Real zeta_ = 0.0;
@@ -187,8 +217,8 @@ Elastic::Elastic(Form &form)
     : form_(form), count_(to_size(form.counts().variables)), height_(to_size(form.counts().rows)),
       entries_(to_size(form.jacobian_pattern().entries())), variables_(records_of(form)),
       jacobian_(widened(form.jacobian_pattern())),
-      hessian_(extended(form.hessian_pattern(), to_index(2 * height_))), reference_(count_),
-      scale_(count_)
+      hessian_(extended(form.hessian_pattern(), to_index(2 * height_))), cones_(cones_of(form)),
+      reference_(count_), scale_(count_)
 {
 }
 
@@ -302,6 +332,11 @@ bool Elastic::reweight(const Standing &standing, std::span<const Real>)
 std::optional<Real> Elastic::restoration_scale(std::span<const Real> jacobian) const
 {
     return Feasibility::kPenalty * linalg::infinity_norm(jacobian.first(entries_));
+}
+
+std::span<const Conic> Elastic::cones() const
+{
+    return cones_;
 }
 
 Form &Elastic::form() noexcept

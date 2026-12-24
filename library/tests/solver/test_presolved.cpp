@@ -76,6 +76,7 @@ using biyos::solver::nlp::Presolved;
 using biyos::solver::nlp::Problem;
 using biyos::test::adapted;
 using biyos::test::add_objective;
+using biyos::test::conic;
 using biyos::test::continuous;
 using biyos::test::expect_same;
 using biyos::test::infeasible;
@@ -459,6 +460,22 @@ TEST_F(PresolvedTest, Undone)
     EXPECT_EQ(recorded.slopes, (Reals{0.0, 0.5}));
     EXPECT_TRUE(presolved.reweight({.slopes = std::array{-4.0, -0.5}}, x));
     EXPECT_EQ(recorded.slopes, (Reals{-4.0, 0.0}));
+}
+
+TEST_F(PresolvedTest, Cones)
+{
+    const Model model = conic();
+    Problem problem = adapt(model);
+    Engine full(env_.registry(), lookup_);
+    const Reduction reduction = full.reduce(model, timing_);
+    Presolved presolved(problem, reduction, full);
+    const biyos::ipm::Bounds given = problem.variable_bounds();
+    const biyos::ipm::Bounds variables = presolved.variable_bounds();
+    EXPECT_EQ(bits(variables.lower), bits(given.lower));
+    EXPECT_EQ(bits(variables.upper), bits(given.upper));
+    EXPECT_EQ(presolved.shape().rows, problem.shape().rows);
+    EXPECT_EQ(presolved.cones().data(), problem.cones().data());
+    EXPECT_EQ(presolved.cones().size(), problem.cones().size());
 }
 
 TEST_F(PresolvedTest, Linear)

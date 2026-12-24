@@ -33,6 +33,7 @@ inline constexpr std::array kConeKinds{
 };
 
 bool parametric(ConeKind kind) noexcept;
+bool orthant(ConeKind kind, std::size_t dimension, std::size_t parameters) noexcept;
 std::string dimension_fault(ConeKind kind, std::size_t dimension, std::size_t parameters);
 
 }

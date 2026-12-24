@@ -50,5 +50,6 @@ Model logarithm(Real upper);
 Model shallow();
 Model incline();
 Model curved();
+Model conic();
 
 }

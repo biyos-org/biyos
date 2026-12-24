@@ -1,6 +1,7 @@
 #include "solver/nlp/presolved.hpp"
 
 #include "core/numbers.hpp"
+#include "core/numeric/identical.hpp"
 #include "ipm/form/problem.hpp"
 #include "linalg/sparse/columns.hpp"
 #include "linalg/sparse/pattern.hpp"
@@ -58,12 +59,27 @@ std::vector<Index> kept_of(const presolve::Matrix &matrix, Index height)
     return kept;
 }
 
+Real lower_of(Real reduced, Real box, Real problem) noexcept
+{
+    return identical(problem, box) ? reduced : (std::max)(reduced, problem);
+}
+
+Real upper_of(Real reduced, Real box, Real problem) noexcept
+{
+    return identical(problem, box) ? reduced : (std::min)(reduced, problem);
+}
+
 Records variables_of(const presolve::Matrix &matrix, ipm::Bounds bounds)
 {
     Records records;
     for (Index j = 0; j < matrix.n_columns(); ++j)
     {
-        add(records, matrix.column(j).bounds);
+        const presolve::Column &column = matrix.column(j);
+        const auto k = to_size(j);
+        add(records,
+            {.lower = lower_of(column.bounds.lower, column.box.lower, bounds.lower[k]),
+             .upper = upper_of(column.bounds.upper, column.box.upper, bounds.upper[k]),
+             .band = column.bounds.band});
     }
     append(records, bounds, matrix.n_columns());
     return records;
@@ -248,6 +264,11 @@ bool Presolved::reweight(const ipm::Standing &standing, std::span<const Real> x)
 bool Presolved::linear() const
 {
     return problem_.linear();
+}
+
+std::span<const ipm::Conic> Presolved::cones() const
+{
+    return problem_.cones();
 }
 
 ipm::Shape Presolved::original() const

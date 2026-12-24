@@ -11,6 +11,7 @@ namespace
 
 using biyos::ConeKind;
 using biyos::dimension_fault;
+using biyos::orthant;
 
 struct Shape
 {
@@ -44,6 +45,31 @@ const std::vector<Shape> kShapes{
     {ConeKind::Semidefinite, 4, 0, "dimension 4 is not n(n+1)/2"},
 };
 
+struct Orthant
+{
+    ConeKind kind;
+    std::size_t dimension;
+    std::size_t parameters;
+    bool orthant;
+};
+
+const std::vector<Orthant> kOrthants{
+    {ConeKind::Nonnegative, 1, 0, true},
+    {ConeKind::Nonnegative, 5, 0, true},
+    {ConeKind::SecondOrder, 1, 0, true},
+    {ConeKind::SecondOrder, 2, 0, false},
+    {ConeKind::Rotated, 2, 0, true},
+    {ConeKind::Rotated, 3, 0, false},
+    {ConeKind::Exponential, 3, 0, false},
+    {ConeKind::DualExponential, 3, 0, false},
+    {ConeKind::Power, 2, 2, true},
+    {ConeKind::Power, 3, 2, false},
+    {ConeKind::DualPower, 1, 1, true},
+    {ConeKind::DualPower, 2, 1, false},
+    {ConeKind::Semidefinite, 1, 0, true},
+    {ConeKind::Semidefinite, 3, 0, false},
+};
+
 }
 
 TEST(KindTest, Dimensions)
@@ -52,5 +78,14 @@ TEST(KindTest, Dimensions)
     {
         EXPECT_EQ(dimension_fault(shape.kind, shape.dimension, shape.parameters), shape.fault)
             << static_cast<int>(shape.kind);
+    }
+}
+
+TEST(KindTest, Orthants)
+{
+    for (const Orthant &shape : kOrthants)
+    {
+        EXPECT_EQ(orthant(shape.kind, shape.dimension, shape.parameters), shape.orthant)
+            << static_cast<int>(shape.kind) << " of dimension " << shape.dimension;
     }
 }
