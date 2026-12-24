@@ -1,7 +1,7 @@
 <h1 align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/logo/lockup-reversed.svg">
-    <img src="docs/logo/lockup.svg" alt="biyos" width="280">
+    <source media="(prefers-color-scheme: dark)" srcset="docs/theme/brand/logo/lockup-reversed.svg">
+    <img src="docs/theme/brand/logo/lockup.svg" alt="biyos" width="280">
   </picture>
 </h1>
 
