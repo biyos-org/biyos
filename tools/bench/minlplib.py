@@ -3,7 +3,8 @@
 Run by hand on a downloaded ``instancedata.csv``::
 
     python3 -I tools/bench/minlplib.py --csv instancedata.csv \\
-        --list bench/lists/minlplib.txt --subset bench/lists/minlplib-nlp.txt
+        --list bench/lists/minlplib.txt \\
+        --subset bench/lists/subsets/minlplib-nlp.txt
 
 The subset holds the instances of the list with no binary or integer
 variable, one name a line. The list keeps every URL and hash; the script
