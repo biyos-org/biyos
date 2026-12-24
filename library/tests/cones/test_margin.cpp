@@ -1,5 +1,6 @@
 #include "cones/kinds.hpp"
 #include "core/numbers.hpp"
+#include "core/numeric/limits.hpp"
 #include "core/numeric/tolerances.hpp"
 #include "harness.hpp"
 #include "noise.hpp"
@@ -18,6 +19,7 @@ namespace
 {
 
 using biyos::ConeKind;
+using biyos::kLargest;
 using biyos::Real;
 using biyos::Tolerances;
 using biyos::test::agrees;
@@ -54,6 +56,18 @@ const std::vector<Reals> kSkewed{
     {1.0, 1e-200, -1.0},
     {1e150, 1e150, 1e160},
     {-1e-150, 1e-160, 1e-150},
+};
+
+struct Depth
+{
+    Reals u;
+    Real margin;
+};
+
+const std::vector<Depth> kDeep{
+    {.u = {kLargest, -1.0, 0.0}, .margin = sqrt2},
+    {.u = {-1.0, kLargest, 0.0}, .margin = sqrt2},
+    {.u = {kLargest, 0.0, 1e150}, .margin = 1e300 / kLargest / sqrt2},
 };
 
 Real positive(Real value)
@@ -211,6 +225,18 @@ TEST(MarginTest, Skewed)
             const Real margin = harness.margin(u);
             EXPECT_TRUE(tolerances.compares_equal(margin, expected)) << margin << " " << expected;
         }
+    }
+}
+
+TEST(MarginTest, Deep)
+{
+    const Tolerances tolerances = biyos::test::tolerances();
+    Harness harness({.kind = ConeKind::Rotated, .dimension = 3});
+    for (const Depth &depth : kDeep)
+    {
+        SCOPED_TRACE(testing::PrintToString(depth.u));
+        const Real margin = harness.margin(depth.u);
+        EXPECT_TRUE(tolerances.compares_equal(margin / depth.margin, 1.0)) << margin;
     }
 }
 

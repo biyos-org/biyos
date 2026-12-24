@@ -3,7 +3,6 @@
 #include "cones/quadratic.hpp"
 #include "cones/wide.hpp"
 #include "core/numbers.hpp"
-#include "core/numeric/lesser.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -31,7 +30,9 @@ void Rotated::axis(std::span<Real> e) const noexcept
 
 Real Rotated::margin(std::span<const Real> u, std::span<Real>) const noexcept
 {
-    return 0.0 - lesser(0.0, eigenvalue(sqrt2 * u[0], sqrt2 * u[1], radius(u)).value());
+    const Wide first = Wide(sqrt2) * u[0];
+    const Wide second = Wide(sqrt2) * u[1];
+    return (0.0 - lesser(0.0, eigenvalue(first, second, radius(u)))).value();
 }
 
 Wide Rotated::head(std::span<const Real> u) const noexcept
