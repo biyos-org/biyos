@@ -27,6 +27,7 @@ using biyos::test::add_function;
 using biyos::test::form_of;
 using biyos::test::leaf;
 using biyos::test::plane;
+using biyos::test::power;
 using biyos::test::product;
 using biyos::test::shifted;
 using biyos::test::square;
@@ -169,6 +170,22 @@ TEST(LiftTest, ScaledSquare)
     const auto [columns, forms] = lift(model);
     EXPECT_EQ(factors_of(columns, 2), (Factors{1, 1}));
     EXPECT_EQ(terms_of(forms[0]), (Terms{{2, 9.0}}));
+}
+
+TEST(LiftTest, UnitPower)
+{
+    Model model = plane();
+    const Offset scaled = power(model, product(model, {leaf(model, 0)}, -3.0), 1.0);
+    const Offset factor = power(model, shifted(model, 1), 1.0);
+    add_expression(model, scaled, {});
+    add_expression(model, product(model, {scaled, factor}), {});
+    add_expression(model, factor, {});
+    const auto [columns, forms] = lift(model);
+    EXPECT_EQ(columns.size(), 4);
+    EXPECT_EQ(terms_of(forms[0]), (Terms{{0, -3.0}}));
+    EXPECT_EQ(factors_of(columns, 3), (Factors{0, 2}));
+    EXPECT_EQ(terms_of(forms[1]), (Terms{{3, -3.0}}));
+    EXPECT_EQ(terms_of(forms[2]), (Terms{{2, 1.0}}));
 }
 
 TEST(LiftTest, RoundedScale)

@@ -127,7 +127,7 @@ int degree_of(const Graph &graph, Offset node, std::span<const int> degrees)
     const Operator op = graph.op(node);
     const std::span<const Offset> children = graph.children(node);
     const int most = highest(children, degrees);
-    const bool linear = op == Operator::Sum || op == Operator::Negation;
+    const bool linear = op == Operator::Sum || op == Operator::Negation || is_identity(graph, node);
     if (op == Operator::Constant)
     {
         return 0;
@@ -177,6 +177,11 @@ std::optional<Error> refused_function(const Model &model)
     return std::nullopt;
 }
 
+}
+
+bool is_identity(const Graph &graph, Offset node)
+{
+    return graph.op(node) == Operator::ConstantPower && identical(graph.constant(node), 1.0);
 }
 
 std::vector<Index> used_functions(const Model &model)

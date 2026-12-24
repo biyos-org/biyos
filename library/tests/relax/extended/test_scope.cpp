@@ -9,6 +9,7 @@
 #include <gtest/gtest.h>
 
 #include <array>
+#include <cmath>
 #include <optional>
 #include <string>
 #include <vector>
@@ -24,6 +25,7 @@ using biyos::Member;
 using biyos::Model;
 using biyos::ObjectiveSense;
 using biyos::Offset;
+using biyos::Real;
 using biyos::SpecialOrderedSetKind;
 using biyos::Variable;
 using biyos::VariableKind;
@@ -161,6 +163,21 @@ TEST(ScopeTest, TwoFaults)
     {
         const Model refused = with_root(model, root);
         EXPECT_TRUE(names(refused, "an operator outside")) << reason_of(refused);
+    }
+}
+
+TEST(ScopeTest, UnitPower)
+{
+    Model model = plane();
+    const Offset squared = square(model, shifted(model, 0));
+    const Offset same = power(model, squared, 1.0);
+    EXPECT_EQ(reason_of(with_root(model, same)), "");
+    const Offset quartic = power(model, square(model, squared), 1.0);
+    EXPECT_TRUE(names(with_root(model, quartic), "degree two"));
+    for (const Real limit : {-kInfinity, kInfinity})
+    {
+        const Offset neighbour = power(model, squared, std::nextafter(1.0, limit));
+        EXPECT_TRUE(names(with_root(model, neighbour), "an operator outside"));
     }
 }
 
