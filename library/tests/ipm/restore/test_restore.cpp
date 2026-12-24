@@ -1,3 +1,4 @@
+#include "cones/kinds.hpp"
 #include "core/env/env.hpp"
 #include "core/env/status.hpp"
 #include "core/events/event.hpp"
@@ -19,6 +20,7 @@
 #include "ipm/form/iterate.hpp"
 #include "ipm/form/problem.hpp"
 #include "ipm/form/residuals.hpp"
+#include "ipm/form/slices.hpp"
 #include "ipm/globalize/globalize.hpp"
 #include "ipm/recovery.hpp"
 #include "ipm/restore/feasibility.hpp"
@@ -45,6 +47,7 @@ namespace
 {
 
 using biyos::Claim;
+using biyos::ConeKind;
 using biyos::Deadline;
 using biyos::Env;
 using biyos::Event;
@@ -85,6 +88,7 @@ using biyos::ipm::Recorder;
 using biyos::ipm::Residuals;
 using biyos::ipm::Restoration;
 using biyos::ipm::Setup;
+using biyos::ipm::Slice;
 using biyos::ipm::Subproblem;
 using biyos::ipm::Trial;
 using biyos::ipm::Unrestored;
@@ -98,6 +102,7 @@ using biyos::stopping::restoration_slots_of;
 using biyos::stopping::Verdict;
 using biyos::test::Bound;
 using biyos::test::circle;
+using biyos::test::cone;
 using biyos::test::Counting;
 using biyos::test::equality;
 using biyos::test::failure;
@@ -518,6 +523,27 @@ TEST_F(RestorationTest, Shape)
     EXPECT_EQ(std::vector<Real>(rows.upper.begin(), rows.upper.end()),
               (std::vector<Real>{3.0, 1.0}));
     EXPECT_EQ(Form::build(elastic, lookup, timing).counts().slacks, 1);
+}
+
+TEST_F(RestorationTest, Cones)
+{
+    Shaped shaped;
+    cone(shaped);
+    Form form = Form::build(shaped, lookup, timing);
+    Feasibility feasibility;
+    const Form inner = Form::build(*feasibility.prepare(form, timing), lookup, timing);
+    const auto outer = form.slices();
+    const auto slices = inner.slices();
+    ASSERT_EQ(slices.size(), outer.size());
+    const std::vector<std::vector<Index>> columns{{1, 9, 0}, {1, 1, 8}, {0, 1, 9}, {}};
+    for (std::size_t k = 0; k < slices.size(); ++k)
+    {
+        EXPECT_EQ(slices[k].kind, outer[k].kind);
+        EXPECT_EQ(slices[k].parameters, outer[k].parameters);
+        EXPECT_EQ(slices[k].selection.columns, columns[k]) << "cone " << k;
+        EXPECT_EQ(slices[k].selection.signs, outer[k].selection.signs);
+        EXPECT_EQ(slices[k].selection.offsets, outer[k].selection.offsets);
+    }
 }
 
 TEST_F(RestorationTest, Derivatives)
