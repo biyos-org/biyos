@@ -51,6 +51,7 @@ using biyos::TerminationStatus;
 using biyos::Timing;
 using biyos::TimingTree;
 using biyos::Tolerances;
+using biyos::stopping::binds;
 using biyos::stopping::Check;
 using biyos::stopping::check_of;
 using biyos::stopping::Corners;
@@ -794,6 +795,19 @@ TEST(SlacknessTest, WrongSign)
     const Entry entry{.value = 1.0, .lower = 0.0, .upper = kInfinity, .own = {}};
     EXPECT_EQ(product_of(entry, -2.0), 2.0);
     EXPECT_EQ(product_of(entry, 0.0), 0.0);
+}
+
+TEST(SlacknessTest, Binds)
+{
+    const Entry open{.value = 1.0, .lower = 0.0, .upper = kInfinity, .own = {}};
+    EXPECT_TRUE(binds(open, 2.0));
+    EXPECT_FALSE(binds(open, -2.0));
+    EXPECT_FALSE(binds(open, 0.0));
+    const Entry below{.value = -1.0, .lower = -kInfinity, .upper = 0.0, .own = {}};
+    EXPECT_TRUE(binds(below, -2.0));
+    EXPECT_FALSE(binds(below, 2.0));
+    EXPECT_FALSE(binds(below, 0.0));
+    EXPECT_FALSE(binds(open, std::numeric_limits<Real>::quiet_NaN()));
 }
 
 TEST(SlacknessTest, Nan)

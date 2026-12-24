@@ -385,17 +385,19 @@ Check scaled_by(Real value, Real floor, Multipliers multipliers, Band band) noex
                   band);
 }
 
+bool binds(const Entry &entry, Real multiplier) noexcept
+{
+    return (multiplier > 0.0 && bounded(entry.lower)) || (multiplier < 0.0 && bounded(entry.upper));
+}
+
 Real product_of(const Entry &entry, Real multiplier) noexcept
 {
-    if (multiplier > 0.0 && bounded(entry.lower))
+    if (!binds(entry, multiplier))
     {
-        return multiplier * inside(entry.value - entry.lower);
+        return std::abs(multiplier);
     }
-    if (multiplier < 0.0 && bounded(entry.upper))
-    {
-        return -multiplier * inside(entry.upper - entry.value);
-    }
-    return std::abs(multiplier);
+    const Real distance = multiplier > 0.0 ? entry.value - entry.lower : entry.upper - entry.value;
+    return std::abs(multiplier) * inside(distance);
 }
 
 Check feasibility_of(const Record &record, const Tolerances &tolerances) noexcept
