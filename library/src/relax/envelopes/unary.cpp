@@ -12,6 +12,7 @@
 #include "relax/envelopes/row.hpp"
 #include "relax/envelopes/view.hpp"
 
+#include <algorithm>
 #include <array>
 #include <cstdint>
 #include <initializer_list>
@@ -46,6 +47,22 @@ Cover cover_under(const View &curve, Interval box) noexcept
         return is_convex(curvature) ? Cover::Tangent : Cover::Secant;
     }
     return is_convex(curvature) && curve.is_curved(box) ? Cover::Curve : Cover::Supports;
+}
+
+int size_of(Cover cover) noexcept
+{
+    switch (cover)
+    {
+    case Cover::None:
+    case Cover::Curve:
+        return 0;
+    case Cover::Tangent:
+    case Cover::Secant:
+        return 1;
+    case Cover::Supports:
+        return 2;
+    }
+    return 0;
 }
 
 Row<1> row_of(const View &curve, const std::optional<Line> &line) noexcept
@@ -159,6 +176,17 @@ bool fits(const Outline &outline, Interval box) noexcept
     return !period.has_value() || width.upper() < period->lower();
 }
 
+Places places_over(const View &curve, Interval box) noexcept
+{
+    const Cover below = cover_under(curve, box);
+    const Cover above = cover_under(curve.negation(), box);
+    return {
+        .below = size_of(below),
+        .above = size_of(above),
+        .curve = below != Cover::None && curve.is_curved(box),
+    };
+}
+
 }
 
 UnaryEnvelope unary_envelope(Operator op, Real constant, Interval box) noexcept
@@ -198,6 +226,31 @@ Row<1> unary_tangent(Operator op, Real constant, Interval box, Real at) noexcept
         }
     }
     return {};
+}
+
+Places places_of(Operator op, Real constant) noexcept
+{
+    const Outline outline = outline_of(op, constant);
+    const View curve(op, constant);
+    const std::optional<Interval> period = outline.period();
+    if (period.has_value())
+    {
+        return places_over(curve, {0.0, period->upper()});
+    }
+    const Interval closure = outline.domain().closure;
+    if (!cut_of(outline, closure).has_value())
+    {
+        return places_over(curve, closure);
+    }
+    Places places;
+    for (const std::int64_t position : outline.arcs(closure))
+    {
+        const Places piece = places_over(curve, outline.arc(position).outer);
+        places.below = (std::max)(places.below, piece.below);
+        places.above = (std::max)(places.above, piece.above);
+        places.curve = places.curve || piece.curve;
+    }
+    return places;
 }
 
 }

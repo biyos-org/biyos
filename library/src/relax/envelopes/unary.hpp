@@ -19,7 +19,15 @@ struct UnaryEnvelope
     std::optional<Real> branch{};
 };
 
+struct Places
+{
+    int below = 0;
+    int above = 0;
+    bool curve = false;
+};
+
 UnaryEnvelope unary_envelope(Operator op, Real constant, Interval box) noexcept;
 Row<1> unary_tangent(Operator op, Real constant, Interval box, Real at) noexcept;
+Places places_of(Operator op, Real constant) noexcept;
 
 }

@@ -7,12 +7,14 @@
 #include "expr/analysis/intervals/interval.hpp"
 #include "expr/graph/node.hpp"
 #include "margin.hpp"
+#include "random.hpp"
 #include "relax/envelopes/row.hpp"
 #include "relax/envelopes/unary.hpp"
 
 #include <gtest/gtest.h>
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <optional>
 #include <span>
@@ -27,12 +29,16 @@ using biyos::kInfinity;
 using biyos::kTiniest;
 using biyos::Operator;
 using biyos::Real;
+using biyos::relax::Places;
+using biyos::relax::places_of;
 using biyos::relax::Row;
 using biyos::relax::UnaryEnvelope;
 using biyos::relax::within_cap;
 using biyos::test::Curve;
 using biyos::test::curve_text;
 using biyos::test::curves;
+using biyos::test::draw_span;
+using biyos::test::Engine;
 using biyos::test::envelope_of;
 using biyos::test::graph_over;
 using biyos::test::has_curve;
@@ -42,6 +48,8 @@ using biyos::test::margin_sign;
 using biyos::test::rows_of;
 using biyos::test::Sample;
 
+constexpr unsigned kSeed = 727;
+constexpr int kBoxes = 200;
 constexpr Real kHalfPi = 0x1.921fb54442d18p+0;
 constexpr Real kPastHalfPi = 0x1.921fb54442d19p+0;
 constexpr Real kPi = 0x1.921fb54442d18p+1;
@@ -116,6 +124,24 @@ void expect_silent(const std::vector<Case> &cases)
         EXPECT_FALSE(envelope.branch.has_value())
             << curve_text(curve) << " on " << interval_text(box);
     }
+}
+
+int last_used(const std::array<Row<1>, 2> &rows)
+{
+    return is_free(rows[1]) ? static_cast<int>(!is_free(rows[0])) : 2;
+}
+
+Places used_places(const Curve &curve, Engine &engine)
+{
+    Places used;
+    for (int k = 0; k < kBoxes; ++k)
+    {
+        const UnaryEnvelope envelope = envelope_of(curve, draw_span(curve, engine));
+        used.below = (std::max)(used.below, last_used(envelope.below));
+        used.above = (std::max)(used.above, last_used(envelope.above));
+        used.curve = used.curve || has_curve(envelope);
+    }
+    return used;
 }
 
 }
@@ -257,10 +283,27 @@ TEST(EnvelopeTest, UnaryCap)
     EXPECT_EQ(rows_of(envelope_of({Operator::Exp, 0.0}, {0.0, 20.0})).size(), 1U);
 }
 
+TEST(EnvelopeTest, UnaryPlaces)
+{
+    Engine engine(kSeed);
+    for (const Curve &curve : curves())
+    {
+        SCOPED_TRACE(curve_text(curve));
+        const Places places = places_of(curve.op, curve.exponent);
+        const Places used = used_places(curve, engine);
+        EXPECT_EQ(used.below, places.below);
+        EXPECT_EQ(used.above, places.above);
+        EXPECT_EQ(used.curve, places.curve);
+    }
+}
+
 TEST(EnvelopeTest, UnaryOtherOperators)
 {
     for (const Operator op : {Operator::Product, Operator::Division, Operator::PiecewiseLinear})
     {
         expect_silent({{{op, 0.0}, {0.0, 1.0}}});
+        const Places places = places_of(op, 0.0);
+        EXPECT_EQ(places.below + places.above, 0);
+        EXPECT_FALSE(places.curve);
     }
 }
