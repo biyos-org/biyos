@@ -78,18 +78,15 @@ void apply_etas(const Etas &etas, std::span<Real> y) noexcept
     }
 }
 
-void apply_etas_transposed(const Etas &etas, std::span<Real> y) noexcept
+void apply_etas_transposed(const Etas &etas, Scratch &scratch) noexcept
 {
+    const std::span<Real> y = scratch.values;
+    absolute(y, scratch);
     for (std::size_t e = etas.steps.size(); e-- > 0;)
     {
         const Index eta = to_index(e);
-        const std::span<const Index> steps = indices_of(etas.file, eta);
-        const std::span<const Real> values = values_of(etas.file, eta);
-        const Real value = y[to_size(etas.steps[e])];
-        for (std::size_t k = 0; k < steps.size(); ++k)
-        {
-            y[to_size(steps[k])] -= values[k] * value;
-        }
+        const Real value = cleaned(y, scratch, etas.steps[e]);
+        spread(indices_of(etas.file, eta), values_of(etas.file, eta), value, y, scratch);
     }
 }
 
@@ -163,15 +160,13 @@ void solve_transposed(Product product, Scratch &scratch, std::span<Real> x) noex
         spread(upper, k, value, x, scratch);
         scratch.values[step] = value;
     }
-    apply_etas_transposed(product.etas, scratch.values);
+    apply_etas_transposed(product.etas, scratch);
     std::ranges::fill(x, 0.0);
     for (Index k = to_index(factors.pivots.size()) - 1; k >= 0; --k)
     {
-        const std::size_t step = to_size(k);
-        x[to_size(factors.rows[step])] = reduced(indices_of(factors.lower, k),
-                                                 values_of(factors.lower, k),
-                                                 scratch.values[step],
-                                                 x);
+        const Real start = cleaned(scratch.values, scratch, k);
+        x[to_size(factors.rows[to_size(k)])] =
+            reduced(indices_of(factors.lower, k), values_of(factors.lower, k), start, x);
     }
 }
 

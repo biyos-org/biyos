@@ -628,6 +628,29 @@ TEST_F(LuUpdateTest, Nonfinite)
     EXPECT_EQ(lu.replace(3, finite.column(), 1e300), Update::Done);
 }
 
+TEST_F(LuUpdateTest, TransposedNoise)
+{
+    const std::vector<Column> columns{
+        {Term{.row = 0, .value = 1.0}},
+        {Term{.row = 0, .value = 1.0}, Term{.row = 1, .value = 3.0}},
+        {Term{.row = 1, .value = 1.0}, Term{.row = 2, .value = 1.0}},
+    };
+    const std::vector<Real> c{5.0, 5.0, 0.0};
+    const std::vector<Real> expected{5.0, 0.0, 0.0};
+    const std::vector<std::vector<Index>> orders{{0}, {1, 0}};
+    for (const std::vector<Index> &order : orders)
+    {
+        Basis basis = basis_of(3, columns, {0, 1, 2});
+        Lu lu(tolerances_, kRoomy);
+        factored(lu, basis);
+        for (const Index position : order)
+        {
+            ASSERT_EQ(replace_at(lu, basis, position, position), Update::Done);
+        }
+        EXPECT_EQ(solved_transposed(lu, c), expected);
+    }
+}
+
 TEST_F(LuUpdateTest, Disagreeing)
 {
     Engine engine(8);
