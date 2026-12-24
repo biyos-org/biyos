@@ -52,7 +52,7 @@ Index transposed_violations(const Basis &basis,
                             Solved solved);
 Index residual_violations(const Basis &basis, Solved solved, const Growth &growth);
 Index transposed_violations(const Basis &basis, Solved solved, const Growth &growth);
-Agreement agreement_of(const Basis &basis, Solved solved);
-Agreement transposed_agreement_of(const Basis &basis, Solved solved);
+Agreement agreement_of(const Basis &basis, Solved solved, const Growth &growth);
+Agreement transposed_agreement_of(const Basis &basis, Solved solved, const Growth &growth);
 
 }

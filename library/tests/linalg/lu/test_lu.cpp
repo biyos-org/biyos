@@ -8,6 +8,7 @@
 #include "core/options/options.hpp"
 #include "core/timing/timer.hpp"
 #include "draws.hpp"
+#include "growth.hpp"
 #include "linalg/lu/lu.hpp"
 #include "refusal.hpp"
 #include "state.hpp"
@@ -51,6 +52,7 @@ using biyos::test::Draw;
 using biyos::test::Engine;
 using biyos::test::factor_violations;
 using biyos::test::gamma;
+using biyos::test::growth_of;
 using biyos::test::multiplier_violations;
 using biyos::test::random_basis;
 using biyos::test::random_vector;
@@ -61,6 +63,7 @@ using biyos::test::same;
 using biyos::test::Solved;
 using biyos::test::Term;
 using biyos::test::transposed_agreement_of;
+using biyos::test::transposed_growth_of;
 using biyos::test::transposed_violations;
 
 constexpr std::uint64_t kSeeds = 4;
@@ -130,12 +133,15 @@ void LuTest::expect_agreement(Lu &lu, const Basis &basis)
     const std::vector<Real> b = random_vector(engine, size);
     std::vector<Real> x = b;
     lu.solve(x);
-    const Agreement direct = agreement_of(basis, Solved{.rhs = b, .solution = x});
+    const Solved solved{.rhs = b, .solution = x};
+    const Agreement direct = agreement_of(basis, solved, growth_of(lu, x));
     EXPECT_LE(direct.condition * gamma(3 * size), kConditionLimit);
     EXPECT_EQ(direct.violations, 0);
     std::vector<Real> y = b;
     lu.solve_transposed(y);
-    const Agreement transposed = transposed_agreement_of(basis, Solved{.rhs = b, .solution = y});
+    const Solved mirrored{.rhs = b, .solution = y};
+    const Agreement transposed =
+        transposed_agreement_of(basis, mirrored, transposed_growth_of(lu, y));
     EXPECT_LE(transposed.condition * gamma(3 * size), kConditionLimit);
     EXPECT_EQ(transposed.violations, 0);
 }

@@ -53,6 +53,7 @@ using biyos::test::below;
 using biyos::test::Column;
 using biyos::test::Draw;
 using biyos::test::Engine;
+using biyos::test::Growth;
 using biyos::test::growth_of;
 using biyos::test::linked;
 using biyos::test::random_basis;
@@ -81,6 +82,7 @@ constexpr Real kStore = 1.0;
 constexpr Real kRoomy = 100.0;
 constexpr Real kTight = 0.05;
 constexpr Real kRatio = 0.1;
+constexpr Real kShift = 0x1p-20;
 
 struct Entering
 {
@@ -107,6 +109,19 @@ struct Snapshot
     Counts counts;
     std::vector<Real> x;
     std::vector<Real> y;
+};
+
+struct Answers
+{
+    std::vector<Real> b;
+    std::vector<Real> x;
+    std::vector<Real> y;
+};
+
+struct Violations
+{
+    Index direct;
+    Index transposed;
 };
 
 class LuUpdateTest : public testing::Test
@@ -217,29 +232,39 @@ std::vector<Real> solved_transposed(Lu &lu, std::span<const Real> c)
     return y;
 }
 
-void expect_solves(Lu &lu, const Basis &basis)
+Answers answers_of(Lu &lu, const Basis &basis)
 {
     Engine engine(basis.chosen.size());
     const std::vector<Real> b = random_vector(engine, basis.columns.height());
-    const std::vector<Real> x = solved(lu, b);
-    const Solved direct{.rhs = b, .solution = x};
-    EXPECT_EQ(residual_violations(basis, direct, growth_of(lu, x)), 0);
-    EXPECT_EQ(agreement_of(basis, direct).violations, 0);
-    const std::vector<Real> y = solved_transposed(lu, b);
-    const Solved transposed{.rhs = b, .solution = y};
-    EXPECT_EQ(transposed_violations(basis, transposed, transposed_growth_of(lu, y)), 0);
-    EXPECT_EQ(transposed_agreement_of(basis, transposed).violations, 0);
+    return Answers{.b = b, .x = solved(lu, b), .y = solved_transposed(lu, b)};
 }
 
-void expect_residuals(Lu &lu, const Basis &basis)
+void expect_residuals(const Lu &lu, const Basis &basis, const Answers &answers)
 {
-    Engine engine(basis.chosen.size());
-    const std::vector<Real> b = random_vector(engine, basis.columns.height());
-    const std::vector<Real> x = solved(lu, b);
-    EXPECT_EQ(residual_violations(basis, Solved{.rhs = b, .solution = x}, growth_of(lu, x)), 0);
-    const std::vector<Real> y = solved_transposed(lu, b);
-    const Solved transposed{.rhs = b, .solution = y};
-    EXPECT_EQ(transposed_violations(basis, transposed, transposed_growth_of(lu, y)), 0);
+    const Solved direct{.rhs = answers.b, .solution = answers.x};
+    EXPECT_EQ(residual_violations(basis, direct, growth_of(lu, answers.x)), 0);
+    const Solved transposed{.rhs = answers.b, .solution = answers.y};
+    EXPECT_EQ(transposed_violations(basis, transposed, transposed_growth_of(lu, answers.y)), 0);
+}
+
+Violations violations_of(const Lu &lu, const Basis &basis, const Answers &answers)
+{
+    const Solved direct{.rhs = answers.b, .solution = answers.x};
+    const Solved transposed{.rhs = answers.b, .solution = answers.y};
+    const Growth growth = transposed_growth_of(lu, answers.y);
+    return Violations{
+        .direct = agreement_of(basis, direct, growth_of(lu, answers.x)).violations,
+        .transposed = transposed_agreement_of(basis, transposed, growth).violations,
+    };
+}
+
+void expect_solves(Lu &lu, const Basis &basis)
+{
+    const Answers answers = answers_of(lu, basis);
+    expect_residuals(lu, basis, answers);
+    const Violations violations = violations_of(lu, basis, answers);
+    EXPECT_EQ(violations.direct, 0);
+    EXPECT_EQ(violations.transposed, 0);
 }
 
 Index row_for(Lu &lu, Index position)
@@ -419,6 +444,21 @@ TEST_F(LuUpdateTest, Sequence)
     }
 }
 
+TEST_F(LuUpdateTest, Perturbed)
+{
+    Engine engine(15);
+    Basis basis = structural_basis(engine, kWide);
+    Lu lu(tolerances_, kStore);
+    refactor(lu, basis);
+    EXPECT_EQ(replace_at(lu, basis, 6, logical_for(lu, basis, 6)), Update::Done);
+    Answers answers = answers_of(lu, basis);
+    answers.x[3] *= 1.0 + kShift;
+    answers.y[3] *= 1.0 + kShift;
+    const Violations violations = violations_of(lu, basis, answers);
+    EXPECT_GT(violations.direct, 0);
+    EXPECT_GT(violations.transposed, 0);
+}
+
 TEST_F(LuUpdateTest, Tall)
 {
     Engine engine(1);
@@ -431,7 +471,7 @@ TEST_F(LuUpdateTest, Tall)
         count(tally, step(lu, basis, engine));
         if ((s + 1) % kTallChecks == 0)
         {
-            expect_residuals(lu, basis);
+            expect_residuals(lu, basis, answers_of(lu, basis));
         }
     }
     EXPECT_GT(tally.done, 0);
