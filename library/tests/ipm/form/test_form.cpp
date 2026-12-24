@@ -431,6 +431,15 @@ TEST_F(FormTest, Reweight)
     EXPECT_EQ(shaped.seen, (std::vector<Real>{0.25}));
 }
 
+TEST_F(FormTest, Weighted)
+{
+    Shaped shaped;
+    const Form built = form(shaped);
+    EXPECT_FALSE(built.weighted());
+    shaped.active = true;
+    EXPECT_TRUE(built.weighted());
+}
+
 TEST_F(FormTest, Slopes)
 {
     Shaped shaped;

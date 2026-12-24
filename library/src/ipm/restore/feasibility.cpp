@@ -161,6 +161,7 @@ class Elastic final : public Problem
                  Real weight,
                  std::span<const Real> weights,
                  std::span<Real> values) override;
+    bool weighted() const override;
     bool reweight(const Standing &standing, std::span<const Real>) override;
     std::optional<Real> restoration_scale(std::span<const Real> jacobian) const override;
 
@@ -285,6 +286,11 @@ void Elastic::hessian(std::span<const Real> x,
         values[to_size(starts[j])] += weight * zeta_ * scale_[j];
     }
     std::ranges::fill(values.subspan(outer), 0.0);
+}
+
+bool Elastic::weighted() const
+{
+    return true;
 }
 
 bool Elastic::reweight(const Standing &standing, std::span<const Real>)

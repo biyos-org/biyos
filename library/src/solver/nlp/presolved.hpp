@@ -37,6 +37,7 @@ class Presolved final : public ipm::Problem
                  Real weight,
                  std::span<const Real> weights,
                  std::span<Real> values) override;
+    bool weighted() const override;
     bool reweight(const ipm::Standing &standing, std::span<const Real> x) override;
     bool linear() const override;
 
@@ -45,6 +46,8 @@ class Presolved final : public ipm::Problem
 
   private:
     ipm::Problem &problem_;
+    const presolve::Reduction &reduction_;
+    const presolve::Engine &engine_;
     std::vector<Index> kept_;
     Records variables_;
     Records rows_;
@@ -53,6 +56,8 @@ class Presolved final : public ipm::Problem
     std::vector<Real> values_;
     std::vector<Real> entries_;
     std::vector<Real> weights_;
+    std::vector<Real> slopes_;
+    std::vector<Real> removed_;
 };
 
 }

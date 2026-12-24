@@ -27,6 +27,7 @@
 #include <gtest/gtest.h>
 
 #include <algorithm>
+#include <array>
 #include <cstddef>
 #include <functional>
 #include <memory>
@@ -183,6 +184,20 @@ Equilibrium wedge()
                                      {.variable = 2, .coefficient = -1.0}}},
             .rows = {{.function = above(0)}, {.function = above(1)}},
             .relations = {between(0.0, kInfinity)}};
+}
+
+Equilibrium held(Equilibrium problem)
+{
+    const Relation &relation = problem.relations.front();
+    problem.variables[0] = continuous(relation.lower, relation.upper);
+    return problem;
+}
+
+Equilibrium narrowed(const biyos::test::Row &row)
+{
+    Equilibrium problem = held(nearest({-1.0, -2.0}, between(0.0, kInfinity)));
+    problem.rows = {row};
+    return problem;
 }
 
 void expect_near(const Reals &found, const Reals &expected)
@@ -366,6 +381,123 @@ TEST_F(ComplementTest, Ralph)
     EXPECT_EQ(verdict_of(result, kStationarity), Verdict::Passed);
     expect_near(result.point.x, {0.0, 0.0});
     EXPECT_NEAR(result.objective, 0.0, kNear);
+}
+
+TEST_F(ComplementTest, Bounded)
+{
+    Equilibrium problem = ralph();
+    problem.variables[0] = continuous(0.0, kInfinity);
+    const Result result = solve(problem);
+    EXPECT_NE(result.termination, TerminationStatus::IterationLimit);
+    EXPECT_EQ(result.primal, ResultStatus::Feasible);
+    EXPECT_EQ(verdict_of(result, kStationarity), Verdict::Passed);
+    EXPECT_EQ(verdict_of(result, kComplementarity), Verdict::Passed);
+    expect_near(result.point.x, {0.0, 0.0});
+}
+
+TEST_F(ComplementTest, Held)
+{
+    for (const bool presolve : {false, true})
+    {
+        SCOPED_TRACE(presolve);
+        env.options().set_bool(Option::Presolve, presolve);
+        const Relation box = between(0.0, 2.0);
+        const Relation upper = between(-kInfinity, 2.0);
+        expect_solved(solve(held(nearest({1.0, 3.0}, between(0.0, kInfinity)))), {0.0, 3.0}, 1.0);
+        expect_solved(solve(held(nearest({-1.0, -2.0}, between(0.0, kInfinity)))), {0.0, 0.0}, 5.0);
+        expect_solved(solve(held(nearest({3.0, -3.0}, upper))), {2.0, -3.0}, 1.0);
+        expect_solved(solve(held(nearest({-1.0, 1.0}, box))), {0.0, 1.0}, 1.0);
+        expect_solved(solve(held(nearest({3.0, -1.0}, box))), {2.0, -1.0}, 1.0);
+        expect_solved(solve(held(nearest({1.0, 0.25}, box))), {1.0, 0.0}, 0.0625);
+    }
+}
+
+TEST_F(ComplementTest, HeldBound)
+{
+    for (const bool presolve : {false, true})
+    {
+        SCOPED_TRACE(presolve);
+        env.options().set_bool(Option::Presolve, presolve);
+        const Result result = solve(held(nearest({-1.0, -2.0}, between(0.0, kInfinity))));
+        expect_solved(result, {0.0, 0.0}, 5.0);
+        EXPECT_EQ(result.point.bounds[0], 0.0);
+    }
+}
+
+TEST_F(ComplementTest, HeldMaximised)
+{
+    Equilibrium problem = held(nearest({1.0, 3.0}, between(0.0, kInfinity)));
+    problem.sense = ObjectiveSense::Maximize;
+    problem.objective = {
+        .constant = -10.0,
+        .linear = {{.variable = 0, .coefficient = 2.0}, {.variable = 1, .coefficient = 6.0}},
+        .quadratic = {{.row = 0, .column = 0, .coefficient = -1.0},
+                      {.row = 1, .column = 1, .coefficient = -1.0}}};
+    expect_solved(solve(problem), {0.0, 3.0}, -1.0);
+}
+
+TEST_F(ComplementTest, HeldShared)
+{
+    const Relation second{.function = variable(0), .multiplier = variable(2)};
+    const Equilibrium problem{.variables = {continuous(0.0, kInfinity), unbounded(), unbounded()},
+                              .objective = distance({-1.0, -2.0, 3.0}),
+                              .relations = {between(0.0, kInfinity), second}};
+    expect_solved(solve(problem, {1.0, 1.0, 1.0}), {0.0, 0.0, 3.0}, 5.0);
+}
+
+TEST_F(ComplementTest, Wider)
+{
+    Equilibrium problem = nearest({3.0, -1.0}, between(0.0, 2.0));
+    problem.variables[0] = continuous(0.0, 5.0);
+    expect_solved(solve(problem), {2.0, -1.0}, 1.0);
+}
+
+TEST_F(ComplementTest, Tolerance)
+{
+    Model model = model_of(held(nearest({-1.0, -2.0}, between(0.0, kInfinity))));
+    model.set_tolerances(biyos::Family::Complement,
+                         std::array<Index, 1>{0},
+                         std::array{1e-5},
+                         std::array{1e-7});
+    expect_solved(solve(model, {1.0, 1.0}), {0.0, 0.0}, 5.0);
+}
+
+TEST_F(ComplementTest, Narrowed)
+{
+    const Equilibrium tie = narrowed({.function = variable(0)});
+    const Equilibrium raised = narrowed({.function = variable(0), .lower = 0.5});
+    const Equilibrium fixed =
+        narrowed({.function = variable(0), .lower = -kInfinity, .upper = 0.0});
+    for (const bool presolve : {false, true})
+    {
+        SCOPED_TRACE(presolve);
+        env.options().set_bool(Option::Presolve, presolve);
+        expect_solved(solve(tie), {0.0, 0.0}, 5.0);
+        expect_solved(solve(raised), {0.5, 0.0}, 6.25);
+        expect_solved(solve(fixed), {0.0, 0.0}, 5.0);
+    }
+}
+
+TEST_F(ComplementTest, Folded)
+{
+    const Equilibrium problem{
+        .variables = {continuous(0.0, kInfinity), unbounded()},
+        .objective = {.linear = {{.variable = 0, .coefficient = -1.0},
+                                 {.variable = 1, .coefficient = -0.5}},
+                      .quadratic = {{.row = 0, .column = 0, .coefficient = 0.5},
+                                    {.row = 0, .column = 1, .coefficient = 0.1},
+                                    {.row = 1, .column = 1, .coefficient = 0.25}}},
+        .sense = ObjectiveSense::Maximize,
+        .rows = {{.function = variable(0), .lower = 0.5}},
+        .relations = {
+            {.function = variable(0),
+             .multiplier = {.constant = 1.0, .linear = {{.variable = 1, .coefficient = 1.0}}}}}};
+    for (const bool presolve : {false, true})
+    {
+        SCOPED_TRACE(presolve);
+        env.options().set_bool(Option::Presolve, presolve);
+        expect_solved(solve(problem, {-2.4, 2.1}), {0.5, -1.0}, 0.325);
+    }
 }
 
 TEST_F(ComplementTest, Scale)

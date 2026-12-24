@@ -249,6 +249,11 @@ bool Form::linear() const
     return problem_.linear();
 }
 
+bool Form::weighted() const
+{
+    return problem_.weighted();
+}
+
 bool Form::reweight(const Standing &standing, std::span<const Real> x)
 {
     expand(x, work_.x);

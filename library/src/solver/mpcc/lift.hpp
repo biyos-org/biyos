@@ -35,10 +35,22 @@ struct Row
     Band own;
 };
 
+enum class Carrier
+{
+    Row,
+    Variable,
+};
+
+struct Holder
+{
+    Carrier carrier = Carrier::Row;
+    Index index = 0;
+};
+
 struct Link
 {
     Index record = 0;
-    Index a = 0;
+    Holder a;
     Index b = 0;
 };
 

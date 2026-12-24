@@ -149,8 +149,8 @@ Model chain(Real sign, const Variable &link)
 }
 
 Harness::Harness(Model built, solver::nlp::Region chosen)
-    : model(std::move(built)), region(chosen), presolved(problem, reduction_of(model), engine),
-      form(ipm::Form::build(presolved, lookup, timing))
+    : model(std::move(built)), region(chosen), reduction(reduction_of(model)),
+      presolved(problem, reduction, engine), form(ipm::Form::build(presolved, lookup, timing))
 {
     solver::add_bricks(env.registry(), env.pool());
 }

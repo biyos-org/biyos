@@ -51,6 +51,7 @@ using biyos::solver::Point;
 using biyos::solver::nlp::Problem;
 using biyos::solver::nlp::Recheck;
 using biyos::stopping::check_of;
+using biyos::stopping::Entry;
 using biyos::stopping::fills_of;
 using biyos::stopping::final_slots_of;
 using biyos::stopping::kComplementarity;
@@ -111,6 +112,26 @@ Model complemented(const Linear &linear, ObjectiveSense sense = ObjectiveSense::
         std::array{Complement{.function = 0, .lower = 0.0, .upper = kInfinity, .multiplier = 1}});
     biyos::test::add_objective(model, 2, sense);
     return model;
+}
+
+Model held(Real slope, ObjectiveSense sense = ObjectiveSense::Minimize)
+{
+    Model model;
+    model.add_variables(std::array{continuous(0.0, kInfinity), continuous(-kInfinity, kInfinity)});
+    model.add_functions(std::array{0.0, 0.0, 0.0},
+                        std::array<Offset, 4>{0, 1, 2, 3},
+                        {{.variable = 0, .coefficient = 1.0},
+                         {.variable = 1, .coefficient = 1.0},
+                         {.variable = 0, .coefficient = slope}});
+    model.add_complements(
+        std::array{Complement{.function = 0, .lower = 0.0, .upper = kInfinity, .multiplier = 1}});
+    biyos::test::add_objective(model, 2, sense);
+    return model;
+}
+
+Point held_at(Real side, Real b)
+{
+    return {.x = {side, b, b}, .rows = {0.0}, .bounds = {0.0, 0.0, 0.0}};
 }
 
 Point origin(Real a, Real b)
@@ -357,6 +378,54 @@ TEST_F(MeasureTest, Repeated)
         EXPECT_EQ(check_of(report, kStrong).verdict, Verdict::Passed);
         EXPECT_EQ(report.claim, Claim::Local);
     }
+}
+
+TEST_F(MeasureTest, Held)
+{
+    for (const Stopping preset : kPresets)
+    {
+        expect_refused(held(kFall), held_at(0.0, 0.0), preset);
+        expect_refused(held(-kFall, ObjectiveSense::Maximize), held_at(0.0, 0.0), preset);
+    }
+}
+
+TEST_F(MeasureTest, Open)
+{
+    for (const Stopping preset : kPresets)
+    {
+        const Report report = verify(held(kFall), held_at(1.0, 0.0), preset);
+        EXPECT_EQ(check_of(report, kComplementarity).verdict, Verdict::Failed);
+        EXPECT_EQ(report.claim, Claim::None);
+    }
+}
+
+TEST_F(MeasureTest, Moved)
+{
+    const Model model = held(-kFall);
+    Point point = held_at(0.0, 1.0);
+    expect_local(model, point);
+    point.bounds[0] = -kFall;
+    expect_local(model, point);
+}
+
+TEST_F(MeasureTest, HandOver)
+{
+    const Model model = held(-kFall);
+    Lookup lookup(env.options());
+    Evaluation evaluation(model, env.stream(), env.pool());
+    const biyos::solver::mpcc::Measure measure = measured(model, evaluation, lookup);
+    const Entry record{.value = 0.0, .lower = 0.0, .upper = kInfinity, .own = {}};
+    const Entry raised{.value = 0.0, .lower = 1.0, .upper = kInfinity, .own = {}};
+    const Entry capped{.value = 0.0, .lower = 0.0, .upper = 1.0, .own = {}};
+    std::vector<Real> multipliers{-kFall, 1.0, 0.0};
+    measure.hand_over(std::array{record, record, record}, multipliers);
+    EXPECT_EQ(multipliers, (std::vector<Real>{0.0, 1.0, 0.0}));
+    multipliers[0] = -kFall;
+    measure.hand_over(std::array{raised, record, record}, multipliers);
+    EXPECT_EQ(multipliers, (std::vector<Real>{-kFall, 1.0, 0.0}));
+    multipliers[0] = kFall;
+    measure.hand_over(std::array{capped, record, record}, multipliers);
+    EXPECT_EQ(multipliers, (std::vector<Real>{kFall, 1.0, 0.0}));
 }
 
 TEST_F(MeasureTest, Complementarity)

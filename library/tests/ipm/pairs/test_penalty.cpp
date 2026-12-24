@@ -365,6 +365,14 @@ TEST_F(PenaltyTest, Forwarded)
     EXPECT_EQ(penalty.restoration_scale({}), 3.0);
 }
 
+TEST_F(PenaltyTest, Weighted)
+{
+    Shaped inner;
+    widen(inner);
+    EXPECT_FALSE(inner.weighted());
+    EXPECT_TRUE(penalized(inner, {kQuadrant}).weighted());
+}
+
 TEST_F(PenaltyTest, Both)
 {
     Shaped inner;

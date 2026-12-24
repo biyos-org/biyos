@@ -124,6 +124,12 @@ class Marked final : public biyos::ipm::Problem
         values[0] = weight;
     }
 
+    bool weighted() const override
+    {
+        record("weighted");
+        return true;
+    }
+
     bool reweight(const Standing &at, std::span<const Real> x) override
     {
         seen(x);
@@ -230,6 +236,7 @@ TEST_F(BoxedTest, Values)
 TEST_F(BoxedTest, Barrier)
 {
     const Standing raised{.mu = 1.0};
+    EXPECT_TRUE(boxed_.weighted());
     EXPECT_TRUE(boxed_.reweight(raised, kPoint));
     EXPECT_EQ(base_.standing, &raised);
     EXPECT_FALSE(boxed_.reweight(Standing{}, kPoint));

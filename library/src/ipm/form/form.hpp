@@ -105,6 +105,7 @@ class Form
                  std::span<const Real> weights,
                  std::span<Real> values,
                  Timing timing);
+    bool weighted() const;
     bool reweight(const Standing &standing, std::span<const Real> x);
     bool linear() const;
 
