@@ -580,10 +580,20 @@ constexpr std::array kTable{
                "bounds of the other.",
         .versions = {.since = {0, 1, 0}},
     },
+    OptionSpec{
+        .id = Option::PropPasses,
+        .name = "prop_passes",
+        .scope = Scope::Model,
+        .rule = IntRule{.default_value = 8, .lower = 1},
+        .doc = "Largest number of passes of bound propagation. A cost choice: a pass walks every "
+               "row, and some models tighten a little at every pass without end. No solve reads "
+               "it yet.",
+        .versions = {.since = {0, 1, 0}},
+    },
 };
 
 static_assert(well_formed(kTable, kProject));
-static_assert(kTable.size() == static_cast<std::size_t>(Option::PresolveDuplicate));
+static_assert(kTable.size() == static_cast<std::size_t>(Option::PropPasses));
 
 }
 

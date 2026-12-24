@@ -78,6 +78,7 @@ DEFAULTS = {
     "branchrule": "fractional",
     "ipm_pairs": "penalty",
     "pre_dup": True,
+    "prop_passes": 8,
 }
 
 VALUES = {
@@ -144,6 +145,7 @@ VALUES = {
     "branchrule": "fractional",
     "ipm_pairs": "penalty",
     "pre_dup": False,
+    "prop_passes": 3,
 }
 
 ENVIRONMENT = {"threads"}

@@ -257,6 +257,7 @@ value BIYOS_OPT_MAXNODES The id of `maxnodes`.
 value BIYOS_OPT_BRANCHRULE The id of `branchrule`.
 value BIYOS_OPT_IPMPAIRS The id of `ipm_pairs`.
 value BIYOS_OPT_PREDUP The id of `pre_dup`.
+value BIYOS_OPT_PROPPASSES The id of `prop_passes`.
 since 0.1.0
 
 table Checking
