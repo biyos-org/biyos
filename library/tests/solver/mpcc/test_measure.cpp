@@ -92,6 +92,8 @@ struct Bounds
     Real upper;
 };
 
+constexpr Bounds kFree{.lower = -kInfinity, .upper = kInfinity};
+
 struct Calls
 {
     Index values;
@@ -239,6 +241,93 @@ Point twinned_at()
     return {.x = {0.0, 1.0, 0.0, 1.0, 0.0, 0.0},
             .rows = {-kStray, -kSmall},
             .bounds = std::vector<Real>(6, 0.0)};
+}
+
+Model opened(Bounds bounds, Bounds own, Real slope)
+{
+    Model model;
+    model.add_variables(
+        std::array{continuous(own.lower, own.upper), continuous(-kInfinity, kInfinity)});
+    model.add_functions(std::array{0.0, 0.0, 0.0},
+                        std::array<Offset, 4>{0, 1, 2, 4},
+                        {{.variable = 0, .coefficient = 1.0},
+                         {.variable = 1, .coefficient = 1.0},
+                         {.variable = 0, .coefficient = slope},
+                         {.variable = 1, .coefficient = kPull}});
+    model.add_complements(std::array{
+        Complement{.function = 0, .lower = bounds.lower, .upper = bounds.upper, .multiplier = 1}});
+    biyos::test::add_objective(model, 2, ObjectiveSense::Minimize);
+    return model;
+}
+
+Point middle_at(Real a, std::vector<Real> rows)
+{
+    const std::size_t columns = 2 + rows.size();
+    Point point{.x = std::vector<Real>(columns, 0.0),
+                .rows = std::move(rows),
+                .bounds = std::vector<Real>(columns, 0.0)};
+    point.x[0] = a;
+    return point;
+}
+
+struct Opening
+{
+    Bounds bounds;
+    Real a;
+    Real slope;
+};
+
+constexpr Bounds kAbove{.lower = 0.0, .upper = kInfinity};
+constexpr std::array kOpenings{
+    Opening{.bounds = kAbove, .a = 1.0, .slope = -kStray},
+    Opening{.bounds = {.lower = -kInfinity, .upper = 0.0}, .a = -1.0, .slope = kStray}};
+
+struct Middle
+{
+    Model model;
+    Point point;
+};
+
+std::vector<Middle> middles(const Opening &opening)
+{
+    const Real slope = opening.slope;
+    std::vector<Middle> cases;
+    cases.push_back({.model = opened(opening.bounds, kFree, slope),
+                     .point = middle_at(opening.a, {slope, kPull})});
+    cases.push_back({.model = opened(opening.bounds, opening.bounds, slope),
+                     .point = middle_at(opening.a, {kPull})});
+    return cases;
+}
+
+Model shared()
+{
+    Model model;
+    model.add_variables(std::array{continuous(0.0, kInfinity),
+                                   continuous(-kInfinity, kInfinity),
+                                   continuous(-kInfinity, kInfinity),
+                                   continuous(-kInfinity, kInfinity)});
+    model.add_functions(std::array{0.0, 0.0, 0.0, 0.0, 0.0},
+                        std::array<Offset, 6>{0, 1, 2, 4, 5, 8},
+                        {{.variable = 0, .coefficient = 1.0},
+                         {.variable = 1, .coefficient = 1.0},
+                         {.variable = 0, .coefficient = -1.0},
+                         {.variable = 2, .coefficient = 1.0},
+                         {.variable = 3, .coefficient = 1.0},
+                         {.variable = 1, .coefficient = kPull},
+                         {.variable = 2, .coefficient = -kStray},
+                         {.variable = 3, .coefficient = kPull}});
+    model.add_complements(
+        std::array{Complement{.function = 0, .lower = 0.0, .upper = kInfinity, .multiplier = 1},
+                   Complement{.function = 2, .lower = 0.0, .upper = kInfinity, .multiplier = 3}});
+    biyos::test::add_objective(model, 4, ObjectiveSense::Minimize);
+    return model;
+}
+
+Point shared_at()
+{
+    return {.x = {1.0, 0.0, 2.0, 0.0, 0.0, 0.0, 0.0},
+            .rows = {kPull, -kStray, kPull},
+            .bounds = std::vector<Real>(7, 0.0)};
 }
 
 int counted_value(const Request &request, std::span<Real> out, void *data)
@@ -525,7 +614,8 @@ TEST_F(MeasureTest, Open)
     for (const Stopping preset : kPresets)
     {
         const Report report = verify(held(kFall), held_at(1.0, 0.0), preset);
-        EXPECT_EQ(check_of(report, kComplementarity).verdict, Verdict::Failed);
+        EXPECT_EQ(check_of(report, kComplementarity).value, 0.0);
+        EXPECT_EQ(check_of(report, kStationarity).verdict, Verdict::Failed);
         EXPECT_EQ(report.claim, Claim::None);
     }
 }
@@ -741,4 +831,55 @@ TEST_F(MeasureTest, Kept)
     const Report report = verify(twinned(), twinned_at(), Stopping::Kkt);
     EXPECT_EQ(check_of(report, kComplementarity).value, kSmall);
     EXPECT_EQ(check_of(report, kStationarity).value, 0.0);
+}
+
+TEST_F(MeasureTest, Middle)
+{
+    for (const Opening &opening : kOpenings)
+    {
+        for (const Middle &middle : middles(opening))
+        {
+            for (const Stopping preset : kPresets)
+            {
+                const Report report = verify(middle.model, middle.point, preset);
+                EXPECT_EQ(check_of(report, kComplementarity).value, 0.0);
+                EXPECT_EQ(check_of(report, kStationarity).value, kStray);
+                EXPECT_EQ(report.claim, Claim::Local);
+            }
+        }
+    }
+}
+
+TEST_F(MeasureTest, Pressing)
+{
+    for (const Middle &middle : middles({.bounds = kAbove, .a = 1.0, .slope = kStray}))
+    {
+        const Report report = verify(middle.model, middle.point, Stopping::Kkt);
+        EXPECT_EQ(check_of(report, kComplementarity).value, kStray);
+        EXPECT_EQ(report.claim, Claim::None);
+    }
+}
+
+TEST_F(MeasureTest, Unsettled)
+{
+    for (const Middle &middle : middles({.bounds = kAbove, .a = 1.0, .slope = -kStray * kPull}))
+    {
+        for (const Stopping preset : kPresets)
+        {
+            const Report report = verify(middle.model, middle.point, preset);
+            EXPECT_EQ(check_of(report, kStationarity).verdict, Verdict::Failed);
+            EXPECT_EQ(report.claim, Claim::None);
+        }
+    }
+}
+
+TEST_F(MeasureTest, Shared)
+{
+    for (const Stopping preset : kPresets)
+    {
+        const Report report = verify(shared(), shared_at(), preset);
+        EXPECT_EQ(check_of(report, kComplementarity).value, 0.0);
+        EXPECT_EQ(check_of(report, kStationarity).value, kStray);
+        EXPECT_EQ(report.claim, Claim::Local);
+    }
 }

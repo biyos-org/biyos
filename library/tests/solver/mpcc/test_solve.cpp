@@ -211,6 +211,16 @@ Equilibrium tied()
             .relations = {between(0.0, kInfinity), pulling}};
 }
 
+Equilibrium centred()
+{
+    return {.variables = plane(),
+            .objective = {.linear = {{.variable = 0, .coefficient = -1000.0},
+                                     {.variable = 1, .coefficient = -30.0}},
+                          .quadratic = {{.row = 0, .column = 0, .coefficient = 10000.0},
+                                        {.row = 1, .column = 1, .coefficient = 100.0}}},
+            .relations = {between(0.0, kInfinity)}};
+}
+
 Equilibrium held(Equilibrium problem)
 {
     const Relation &relation = problem.relations.front();
@@ -658,5 +668,17 @@ TEST_F(ComplementTest, Tied)
         SCOPED_TRACE(presolve);
         env.options().set_bool(Option::Presolve, presolve);
         expect_solved(solve(tied(), {0.25, 0.5, 1.0, 1.0}), {0.0, 1.0, 2.0, 0.0}, -210.0);
+    }
+}
+
+TEST_F(ComplementTest, Centred)
+{
+    env.options().set_int(Option::IterationLimit, kLimit);
+    for (const bool presolve : {false, true})
+    {
+        SCOPED_TRACE(presolve);
+        env.options().set_bool(Option::Presolve, presolve);
+        expect_solved(solve(centred()), {0.05, 0.0}, -25.0);
+        expect_solved(solve(held(centred())), {0.05, 0.0}, -25.0);
     }
 }
