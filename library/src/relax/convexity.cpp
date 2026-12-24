@@ -8,6 +8,7 @@
 #include "core/timing/timer.hpp"
 #include "expr/analysis/curvature/shape.hpp"
 #include "model/model.hpp"
+#include "relax/module.hpp"
 #include "relax/prover.hpp"
 
 #include <algorithm>
@@ -86,7 +87,7 @@ Convexity::Convexity(const Model &model,
                      Timing timing,
                      const Deadline &deadline)
 {
-    const Timer timer(timing.stream, timing.tree, "relax", "convexity");
+    const Timer timer(timing.stream, timing.tree, kModule, "convexity");
     Prover prover(model, registry, lookup, timing, &deadline);
     curvatures_.reserve(to_size(model.n_functions()));
     for (Index f = 0; f < model.n_functions(); ++f)
