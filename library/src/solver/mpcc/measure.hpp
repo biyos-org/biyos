@@ -37,6 +37,7 @@ class Measure
     void take_from(std::span<Real> residual,
                    std::span<const Real> rows,
                    const Jacobian &jacobian) noexcept;
+    bool release(Real threshold) noexcept;
     void hand_over(std::span<const stopping::Entry> bounds,
                    std::span<Real> multipliers) const noexcept;
 
@@ -48,8 +49,10 @@ class Measure
 
   private:
     void weigh(const Jacobian &jacobian) noexcept;
+    void shift(std::span<Real> residual, const Jacobian &jacobian) const noexcept;
     Real weight_of(const Holder &holder) const noexcept;
     Real row_weight(Index row) const noexcept;
+    std::size_t slot_of(Index row) const noexcept;
     stopping::Duals weighed(const Link &link, stopping::Duals duals) const noexcept;
 
     Evaluation &evaluation_;
@@ -60,6 +63,8 @@ class Measure
     std::vector<Link> links_;
     std::vector<Index> unfixed_;
     std::vector<Real> weights_;
+    std::vector<Real> moves_;
+    bool released_ = false;
     std::vector<Real> values_;
     std::vector<stopping::Case> cases_;
     std::vector<stopping::Entry> entries_;

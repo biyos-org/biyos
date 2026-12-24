@@ -187,6 +187,30 @@ Equilibrium wedge()
             .relations = {between(0.0, kInfinity)}};
 }
 
+Equilibrium opposed()
+{
+    return {.variables = {continuous(0.0, 0.5), unbounded()},
+            .objective = {.linear = {{.variable = 0, .coefficient = -9.0},
+                                     {.variable = 1, .coefficient = -200.0}},
+                          .quadratic = {{.row = 1, .column = 1, .coefficient = 100.0}}},
+            .relations = {between(0.0, kInfinity)}};
+}
+
+Equilibrium tied()
+{
+    const Relation pulling{.function = variable(2), .multiplier = variable(3)};
+    return {.variables = {continuous(0.0, 0.5), unbounded(), unbounded(), unbounded()},
+            .objective = {.linear = {{.variable = 0, .coefficient = -0.5},
+                                     {.variable = 1, .coefficient = -20.0},
+                                     {.variable = 2, .coefficient = -200.0},
+                                     {.variable = 3, .coefficient = -200.0}},
+                          .quadratic = {{.row = 1, .column = 1, .coefficient = 10.0},
+                                        {.row = 2, .column = 2, .coefficient = 50.0},
+                                        {.row = 3, .column = 3, .coefficient = 100.0}}},
+            .rows = {{.function = variable(0), .upper = 0.0}},
+            .relations = {between(0.0, kInfinity), pulling}};
+}
+
 Equilibrium held(Equilibrium problem)
 {
     const Relation &relation = problem.relations.front();
@@ -613,4 +637,26 @@ TEST_F(ComplementTest, Preset)
     const Result chosen = solve(problem);
     EXPECT_TRUE(tests_gap(chosen));
     expect_solved(chosen, {0.0, 0.0}, 0.0);
+}
+
+TEST_F(ComplementTest, Opposed)
+{
+    env.options().set_int(Option::IterationLimit, kLimit);
+    for (const bool presolve : {false, true})
+    {
+        SCOPED_TRACE(presolve);
+        env.options().set_bool(Option::Presolve, presolve);
+        expect_solved(solve(opposed(), {0.25, 0.5}), {0.0, 1.0}, -100.0);
+    }
+}
+
+TEST_F(ComplementTest, Tied)
+{
+    env.options().set_int(Option::IterationLimit, kLimit);
+    for (const bool presolve : {false, true})
+    {
+        SCOPED_TRACE(presolve);
+        env.options().set_bool(Option::Presolve, presolve);
+        expect_solved(solve(tied(), {0.25, 0.5, 1.0, 1.0}), {0.0, 1.0, 2.0, 0.0}, -210.0);
+    }
 }

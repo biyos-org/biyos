@@ -48,6 +48,7 @@ using biyos::Stopping;
 using biyos::Timing;
 using biyos::TimingTree;
 using biyos::solver::Point;
+using biyos::solver::mpcc::Measure;
 using biyos::solver::nlp::Problem;
 using biyos::solver::nlp::Recheck;
 using biyos::stopping::check_of;
@@ -55,6 +56,8 @@ using biyos::stopping::Entry;
 using biyos::stopping::fills_of;
 using biyos::stopping::final_slots_of;
 using biyos::stopping::kComplementarity;
+using biyos::stopping::kFeasibility;
+using biyos::stopping::kStationarity;
 using biyos::stopping::kStrong;
 using biyos::stopping::Policy;
 using biyos::stopping::Report;
@@ -71,6 +74,9 @@ constexpr Real kNoise = 1e-7;
 constexpr Real kFall = -0.5;
 constexpr Real kSlope = 1e6;
 constexpr Real kNear = 7e-7;
+constexpr Real kPull = 1e3;
+constexpr Real kStray = 5e-6;
+constexpr Real kSmall = 6e-7;
 constexpr std::size_t kLifted = 5;
 
 struct Linear
@@ -78,6 +84,12 @@ struct Linear
     Coefficients a;
     Coefficients b;
     Coefficients objective;
+};
+
+struct Bounds
+{
+    Real lower;
+    Real upper;
 };
 
 struct Calls
@@ -95,7 +107,9 @@ void add_terms(const Coefficients &row, std::vector<LinearTerm> &terms, std::vec
     starts.push_back(static_cast<Offset>(terms.size()));
 }
 
-Model complemented(const Linear &linear, ObjectiveSense sense = ObjectiveSense::Minimize)
+Model complemented(const Linear &linear,
+                   ObjectiveSense sense = ObjectiveSense::Minimize,
+                   Bounds bounds = {.lower = 0.0, .upper = kInfinity})
 {
     Model model;
     model.add_variables(std::array{continuous(-kInfinity, kInfinity),
@@ -108,6 +122,22 @@ Model complemented(const Linear &linear, ObjectiveSense sense = ObjectiveSense::
         add_terms(row, terms, starts);
     }
     model.add_functions(std::array{0.0, 0.0, 0.0}, starts, std::move(terms));
+    model.add_complements(std::array{
+        Complement{.function = 0, .lower = bounds.lower, .upper = bounds.upper, .multiplier = 1}});
+    biyos::test::add_objective(model, 2, sense);
+    return model;
+}
+
+Model leaning(Real slope, Real lean, ObjectiveSense sense = ObjectiveSense::Minimize)
+{
+    Model model;
+    model.add_variables(std::array{continuous(0.0, kInfinity), continuous(-kInfinity, kInfinity)});
+    model.add_functions(std::array{0.0, 0.0, 0.0},
+                        std::array<Offset, 4>{0, 1, 3, 4},
+                        {{.variable = 0, .coefficient = 1.0},
+                         {.variable = 0, .coefficient = lean},
+                         {.variable = 1, .coefficient = 1.0},
+                         {.variable = 0, .coefficient = slope}});
     model.add_complements(
         std::array{Complement{.function = 0, .lower = 0.0, .upper = kInfinity, .multiplier = 1}});
     biyos::test::add_objective(model, 2, sense);
@@ -116,17 +146,7 @@ Model complemented(const Linear &linear, ObjectiveSense sense = ObjectiveSense::
 
 Model held(Real slope, ObjectiveSense sense = ObjectiveSense::Minimize)
 {
-    Model model;
-    model.add_variables(std::array{continuous(0.0, kInfinity), continuous(-kInfinity, kInfinity)});
-    model.add_functions(std::array{0.0, 0.0, 0.0},
-                        std::array<Offset, 4>{0, 1, 2, 3},
-                        {{.variable = 0, .coefficient = 1.0},
-                         {.variable = 1, .coefficient = 1.0},
-                         {.variable = 0, .coefficient = slope}});
-    model.add_complements(
-        std::array{Complement{.function = 0, .lower = 0.0, .upper = kInfinity, .multiplier = 1}});
-    biyos::test::add_objective(model, 2, sense);
-    return model;
+    return leaning(slope, 0.0, sense);
 }
 
 Point held_at(Real side, Real b)
@@ -139,6 +159,86 @@ Point origin(Real a, Real b)
     return {.x = std::vector<Real>(kLifted, 0.0),
             .rows = {a, b},
             .bounds = std::vector<Real>(kLifted, 0.0)};
+}
+
+Point open_at(Real a, Real b, Real side)
+{
+    Point point = origin(a, b);
+    point.x[1] = side;
+    return point;
+}
+
+Model pulled(Real slope, Real stray)
+{
+    return complemented(
+        {.a = {1.0, 0.0, 0.0}, .b = {0.0, slope, 0.0}, .objective = {kPull, stray, 0.0}});
+}
+
+Model chained()
+{
+    Model model;
+    model.add_variables(std::array{continuous(0.0, kInfinity),
+                                   continuous(-kInfinity, kInfinity),
+                                   continuous(0.0, kInfinity),
+                                   continuous(-kInfinity, kInfinity)});
+    model.add_functions(std::array{0.0, 0.0, 0.0, 0.0, 0.0},
+                        std::array<Offset, 6>{0, 1, 2, 3, 5, 9},
+                        {{.variable = 0, .coefficient = 1.0},
+                         {.variable = 1, .coefficient = 1.0},
+                         {.variable = 2, .coefficient = 1.0},
+                         {.variable = 3, .coefficient = 1.0},
+                         {.variable = 0, .coefficient = 1.0},
+                         {.variable = 0, .coefficient = -kStray},
+                         {.variable = 1, .coefficient = kPull},
+                         {.variable = 2, .coefficient = kPull},
+                         {.variable = 3, .coefficient = -kStray}});
+    model.add_complements(
+        std::array{Complement{.function = 0, .lower = 0.0, .upper = kInfinity, .multiplier = 1},
+                   Complement{.function = 2, .lower = 0.0, .upper = kInfinity, .multiplier = 3}});
+    biyos::test::add_objective(model, 4, ObjectiveSense::Minimize);
+    return model;
+}
+
+Point chained_at()
+{
+    return {.x = {1.0, 0.0, 0.0, 0.0, 0.0, 1.0},
+            .rows = {kPull, -kStray},
+            .bounds = std::vector<Real>(6, 0.0)};
+}
+
+Point strayed()
+{
+    Point point = held_at(0.0, 1.0);
+    point.rows[0] = -kStray;
+    return point;
+}
+
+Model twinned()
+{
+    Model model;
+    model.add_variables(std::array{continuous(0.0, kInfinity),
+                                   continuous(-kInfinity, kInfinity),
+                                   continuous(0.0, kInfinity),
+                                   continuous(-kInfinity, kInfinity)});
+    model.add_functions(std::array{0.0, 0.0, 0.0, 0.0, 0.0},
+                        std::array<Offset, 6>{0, 1, 2, 3, 4, 5},
+                        {{.variable = 0, .coefficient = 1.0},
+                         {.variable = 1, .coefficient = 1.0},
+                         {.variable = 2, .coefficient = 1.0},
+                         {.variable = 3, .coefficient = kPull},
+                         {.variable = 3, .coefficient = -kSmall * kPull}});
+    model.add_complements(
+        std::array{Complement{.function = 0, .lower = 0.0, .upper = kInfinity, .multiplier = 1},
+                   Complement{.function = 2, .lower = 0.0, .upper = kInfinity, .multiplier = 3}});
+    biyos::test::add_objective(model, 4, ObjectiveSense::Minimize);
+    return model;
+}
+
+Point twinned_at()
+{
+    return {.x = {0.0, 1.0, 0.0, 1.0, 0.0, 0.0},
+            .rows = {-kStray, -kSmall},
+            .bounds = std::vector<Real>(6, 0.0)};
 }
 
 int counted_value(const Request &request, std::span<Real> out, void *data)
@@ -220,6 +320,37 @@ class Checker
     Problem problem_;
     Policy policy_;
     Recheck recheck_;
+};
+
+class Taken
+{
+  public:
+    Taken(Env &env, const Model &model, const Point &point)
+        : lookup_(env.options()), evaluation_(model, env.stream(), env.pool()),
+          problem_(adapted(model, evaluation_, lookup_)),
+          measure_(measured(model, evaluation_, lookup_)), point_(point),
+          values_(problem_.jacobian_pattern().rows().size())
+    {
+        problem_.jacobian(point_.x, values_);
+        measure_.place(point_.x);
+    }
+
+    Measure &measure() noexcept { return measure_; }
+
+    void take(std::span<Real> residual)
+    {
+        measure_.take_from(residual,
+                           point_.rows,
+                           {.pattern = problem_.jacobian_pattern(), .values = values_});
+    }
+
+  private:
+    Lookup lookup_;
+    Evaluation evaluation_;
+    Problem problem_;
+    Measure measure_;
+    Point point_;
+    std::vector<Real> values_;
 };
 
 class MeasureTest : public testing::Test
@@ -413,7 +544,7 @@ TEST_F(MeasureTest, HandOver)
     const Model model = held(-kFall);
     Lookup lookup(env.options());
     Evaluation evaluation(model, env.stream(), env.pool());
-    const biyos::solver::mpcc::Measure measure = measured(model, evaluation, lookup);
+    const Measure measure = measured(model, evaluation, lookup);
     const Entry record{.value = 0.0, .lower = 0.0, .upper = kInfinity, .own = {}};
     const Entry raised{.value = 0.0, .lower = 1.0, .upper = kInfinity, .own = {}};
     const Entry capped{.value = 0.0, .lower = 0.0, .upper = 1.0, .own = {}};
@@ -448,6 +579,11 @@ TEST_F(MeasureTest, Evaluations)
     EXPECT_EQ(check_of(report, kStrong).verdict, Verdict::Failed);
     EXPECT_EQ(calls.values - before.values, 2);
     EXPECT_EQ(calls.jacobians - before.jacobians, 1);
+    const Calls held = calls;
+    const Report &released = checker.verify(open_at(kFall / kSlope, -kStray, 1.0), timing);
+    EXPECT_EQ(check_of(released, kComplementarity).value, 0.0);
+    EXPECT_EQ(calls.values - held.values, 2);
+    EXPECT_EQ(calls.jacobians - held.jacobians, 1);
 }
 
 TEST_F(MeasureTest, Undefined)
@@ -459,4 +595,150 @@ TEST_F(MeasureTest, Undefined)
     {
         expect_refused(model, origin(0.0, 0.0), preset);
     }
+}
+
+TEST_F(MeasureTest, Released)
+{
+    for (const Stopping preset : kPresets)
+    {
+        const Report report = verify(pulled(1.0, -kStray), open_at(kPull, -kStray, 1.0), preset);
+        EXPECT_EQ(check_of(report, kComplementarity).value, 0.0);
+        EXPECT_EQ(check_of(report, kStationarity).value, kStray);
+        EXPECT_EQ(report.claim, Claim::Local);
+    }
+}
+
+TEST_F(MeasureTest, Above)
+{
+    const Model model = complemented(
+        {.a = {1.0, 0.0, 0.0}, .b = {0.0, 1.0, 0.0}, .objective = {kPull, kStray, 0.0}},
+        ObjectiveSense::Minimize,
+        {.lower = -kInfinity, .upper = 0.0});
+    for (const Stopping preset : kPresets)
+    {
+        const Report report = verify(model, open_at(kPull, kStray, -1.0), preset);
+        EXPECT_EQ(check_of(report, kComplementarity).value, 0.0);
+        EXPECT_EQ(check_of(report, kStationarity).value, kStray);
+        EXPECT_EQ(report.claim, Claim::Local);
+    }
+}
+
+TEST_F(MeasureTest, Binding)
+{
+    const Report report = verify(pulled(1.0, kStray), open_at(kPull, kStray, 1.0), Stopping::Kkt);
+    EXPECT_EQ(check_of(report, kComplementarity).value, kStray);
+    EXPECT_EQ(report.claim, Claim::None);
+}
+
+TEST_F(MeasureTest, Corner)
+{
+    const Model model = pulled(1.0, kFall);
+    Taken taken(env, model, origin(kPull, kFall));
+    std::vector<Real> residual(3, 0.0);
+    taken.take(residual);
+    EXPECT_FALSE(taken.measure().release(0.0));
+    EXPECT_EQ(taken.measure().multipliers()[1], kFall);
+}
+
+TEST_F(MeasureTest, Threshold)
+{
+    const Model model = held(-kFall);
+    Taken taken(env, model, strayed());
+    std::vector<Real> residual(2, 0.0);
+    taken.take(residual);
+    EXPECT_FALSE(taken.measure().release(kStray));
+    EXPECT_TRUE(taken.measure().release(kSmall));
+    EXPECT_FALSE(taken.measure().release(kInfinity));
+    std::vector<Real> moved(2, 0.0);
+    taken.take(moved);
+    EXPECT_EQ(moved[1], -kStray);
+    EXPECT_EQ(taken.measure().multipliers()[1], 0.0);
+}
+
+TEST_F(MeasureTest, Accepted)
+{
+    const Real slope = kPull;
+    const Model model = pulled(slope, -2.0 * kSmall * slope);
+    const Report report = verify(model, open_at(kPull, -kSmall, 1.0), Stopping::Kkt);
+    EXPECT_EQ(check_of(report, kComplementarity).value, kSmall);
+    EXPECT_EQ(report.claim, Claim::Local);
+}
+
+TEST_F(MeasureTest, Unstationary)
+{
+    const Real slope = kPull;
+    for (const Stopping preset : kPresets)
+    {
+        const Report report =
+            verify(pulled(slope, -kStray * slope), open_at(kPull, -kStray, 1.0), preset);
+        EXPECT_EQ(check_of(report, kStationarity).verdict, Verdict::Failed);
+        EXPECT_EQ(report.claim, Claim::None);
+    }
+}
+
+TEST_F(MeasureTest, Carried)
+{
+    for (const Stopping preset : kPresets)
+    {
+        const Report report = verify(chained(), chained_at(), preset);
+        EXPECT_EQ(check_of(report, kComplementarity).value, 0.0);
+        EXPECT_EQ(check_of(report, kStationarity).value, kStray);
+        EXPECT_EQ(report.claim, Claim::Local);
+    }
+}
+
+TEST_F(MeasureTest, Restored)
+{
+    for (const Stopping preset : kPresets)
+    {
+        const Report report = verify(held(-kFall), strayed(), preset);
+        EXPECT_EQ(check_of(report, kComplementarity).value, 0.0);
+        EXPECT_EQ(check_of(report, kStationarity).value, 0.0);
+        EXPECT_EQ(report.claim, Claim::Local);
+    }
+}
+
+TEST_F(MeasureTest, Leaning)
+{
+    for (const Stopping preset : kPresets)
+    {
+        const Report report = verify(leaning(-kFall, kPull), strayed(), preset);
+        EXPECT_EQ(check_of(report, kComplementarity).value, 0.0);
+        EXPECT_EQ(check_of(report, kStationarity).value, 0.0);
+        EXPECT_EQ(report.claim, Claim::Local);
+    }
+}
+
+TEST_F(MeasureTest, Settled)
+{
+    const Model model = complemented(
+        {.a = {1.0, 0.0, 0.0}, .b = {0.0, 1.0, kPull}, .objective = {kPull, -kStray, 0.0}});
+    Point point = open_at(kPull, -kStray, 1.0);
+    point.bounds[2] = kStray * kPull;
+    for (const Stopping preset : kPresets)
+    {
+        const Report report = verify(model, point, preset);
+        EXPECT_EQ(check_of(report, kComplementarity).value, 0.0);
+        EXPECT_EQ(check_of(report, kStationarity).value, kStray);
+        EXPECT_EQ(report.claim, Claim::Local);
+    }
+}
+
+TEST_F(MeasureTest, Infeasible)
+{
+    Point point = open_at(kPull, -kStray, 1.0);
+    point.x[0] = -1.0;
+    for (const Stopping preset : kPresets)
+    {
+        const Report report = verify(pulled(1.0, -kStray), point, preset);
+        EXPECT_EQ(check_of(report, kFeasibility).verdict, Verdict::Failed);
+        EXPECT_EQ(check_of(report, kComplementarity).value, kStray);
+    }
+}
+
+TEST_F(MeasureTest, Kept)
+{
+    const Report report = verify(twinned(), twinned_at(), Stopping::Kkt);
+    EXPECT_EQ(check_of(report, kComplementarity).value, kSmall);
+    EXPECT_EQ(check_of(report, kStationarity).value, 0.0);
 }

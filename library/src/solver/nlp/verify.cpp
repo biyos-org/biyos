@@ -97,6 +97,12 @@ void gaps_of(std::span<const Entry> bounds,
     add_gaps(rows, point.rows, gaps);
 }
 
+bool releasable(const stopping::Report &report)
+{
+    return check_of(report, stopping::kFeasibility).verdict == stopping::Verdict::Passed &&
+           check_of(report, stopping::kComplementarity).verdict == stopping::Verdict::Failed;
+}
+
 std::vector<Real> reserved(std::size_t capacity)
 {
     std::vector<Real> values;
@@ -172,6 +178,12 @@ const stopping::Report &Recheck::verify(const Point &point, stopping::Policy &po
     const Evaluated evaluated{.lagrangian = lagrangian,
                               .gradient = linalg::infinity_norm(lagrangian_.gradient(point.x)),
                               .objective = problem_.objective(point.x)};
+    const stopping::Report &report = judge(point, evaluated, policy, timing);
+    const Real threshold = check_of(report, stopping::kComplementarity).threshold;
+    if (!releasable(report) || !measure_.release(threshold))
+    {
+        return report;
+    }
     return judge(point, evaluated, policy, timing);
 }
 
