@@ -312,7 +312,8 @@ biyos_add_test(test_ipm
     ipm/utils/sparse.cpp
     linalg/utils/draws.cpp
     linalg/utils/entries.cpp
-    linalg/utils/graphs.cpp)
+    linalg/utils/graphs.cpp
+    linalg/utils/wrapped.cpp)
 target_include_directories(test_ipm PRIVATE core/utils ipm/utils linalg/utils utils)
 target_link_libraries(test_ipm PRIVATE biyos_internal)
 
