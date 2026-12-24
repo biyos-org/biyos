@@ -28,13 +28,6 @@ Index add_function(Model &model, const Polynomial &polynomial)
     return function;
 }
 
-void add_row(Model &model, const Row &row)
-{
-    const Index function = add_function(model, row.function);
-    model.add_constraints(
-        std::array{Constraint{.function = function, .lower = row.lower, .upper = row.upper}});
-}
-
 void add_relation(Model &model, const Relation &relation)
 {
     const Index function = add_function(model, relation.function);
@@ -45,6 +38,13 @@ void add_relation(Model &model, const Relation &relation)
                                                 .multiplier = multiplier}});
 }
 
+}
+
+void add_row(Model &model, const Row &row)
+{
+    const Index function = add_function(model, row.function);
+    model.add_constraints(
+        std::array{Constraint{.function = function, .lower = row.lower, .upper = row.upper}});
 }
 
 Polynomial variable(Index index)

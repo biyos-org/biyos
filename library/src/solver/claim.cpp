@@ -88,6 +88,11 @@ void set_ray(Point &point, nlp::Problem &problem, const Miss &miss)
 
 }
 
+bool refutable(const Model &model, const nlp::Problem &problem)
+{
+    return provable(model) && single(problem.variable_bounds());
+}
+
 void certify(stopping::Report &report,
              Point &point,
              const Model &model,
@@ -95,8 +100,7 @@ void certify(stopping::Report &report,
              const Lookup &lookup,
              Timing timing)
 {
-    if (report.status != TerminationStatus::LocallyInfeasible || !provable(model) ||
-        !single(problem.variable_bounds()))
+    if (report.status != TerminationStatus::LocallyInfeasible || !refutable(model, problem))
     {
         return;
     }

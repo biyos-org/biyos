@@ -21,6 +21,7 @@ struct Solved
     Real objective;
 };
 
+bool refutable(const Model &model, const nlp::Problem &problem);
 void certify(stopping::Report &report,
              Point &point,
              const Model &model,

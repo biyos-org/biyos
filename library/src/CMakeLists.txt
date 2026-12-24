@@ -411,6 +411,7 @@ add_library(biyos_internal ${internal_kind}
     simplex/form/scale.cpp
     solver/bricks.cpp
     solver/claim.cpp
+    solver/judge.cpp
     solver/lp/form.cpp
     solver/mpcc/claim.cpp
     solver/mpcc/lift.cpp

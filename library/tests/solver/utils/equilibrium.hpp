@@ -41,6 +41,7 @@ struct Equilibrium
     std::vector<Relation> relations{};
 };
 
+void add_row(Model &model, const Row &row);
 Polynomial variable(Index index);
 Polynomial distance(const std::vector<Real> &target);
 Model model_of(const Equilibrium &problem);

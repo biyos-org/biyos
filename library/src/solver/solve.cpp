@@ -23,6 +23,7 @@
 #include "presolve/notices.hpp"
 #include "presolve/reduction.hpp"
 #include "solver/claim.hpp"
+#include "solver/judge.hpp"
 #include "solver/mpcc/lift.hpp"
 #include "solver/nlp/point.hpp"
 #include "solver/nlp/presolved.hpp"
@@ -33,6 +34,7 @@
 #include "solver/result.hpp"
 
 #include <memory>
+#include <optional>
 #include <span>
 #include <utility>
 #include <vector>
@@ -196,14 +198,25 @@ Result solve(Session &session, std::span<const Real> start)
                          lookup,
                          policies,
                          timing);
-    ipm::Outcome outcome =
-        ipm::solve(form, lifted.start, env.registry(), lookup, preset, deadline, timing, &referee);
-    Point point = referee.recover(outcome.iterate);
-    certify(outcome.report, point, session.model(), problem, lookup, timing);
+    std::optional<ipm::Outcome> outcome =
+        judge(session.model(), form, problem, referee, policies.accept, deadline, timing);
+    if (!outcome)
+    {
+        outcome = ipm::solve(form,
+                             lifted.start,
+                             env.registry(),
+                             lookup,
+                             preset,
+                             deadline,
+                             timing,
+                             &referee);
+    }
+    Point point = referee.recover(outcome->iterate);
+    certify(outcome->report, point, session.model(), problem, lookup, timing);
     const Report verified = referee.verify(point);
     const Real objective = problem.sense() * referee.settle(point, verified);
     nlp::cut(point, lifted.prefix);
-    Report report = stopping::merged(verified, outcome.report);
+    Report report = stopping::merged(verified, outcome->report);
     const Solved solved{.model = session.model(),
                         .problem = problem,
                         .point = point,
