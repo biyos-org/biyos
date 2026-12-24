@@ -3,6 +3,7 @@
 #include "core/bricks/registry.hpp"
 #include "core/numbers.hpp"
 #include "core/options/lookup.hpp"
+#include "core/timing/deadline.hpp"
 #include "core/timing/timer.hpp"
 #include "expr/analysis/curvature/shape.hpp"
 #include "model/model.hpp"
@@ -16,7 +17,11 @@ namespace biyos::relax
 class Convexity
 {
   public:
-    Convexity(const Model &model, const Registry &registry, const Lookup &lookup, Timing timing);
+    Convexity(const Model &model,
+              const Registry &registry,
+              const Lookup &lookup,
+              Timing timing,
+              const Deadline *deadline = nullptr);
 
     Curvature curvature(Index function) const noexcept;
     Sides sides(Index constraint) const noexcept;

@@ -4,6 +4,7 @@
 #include "core/numeric/limits.hpp"
 #include "core/numeric/tolerances.hpp"
 #include "core/options/lookup.hpp"
+#include "core/timing/deadline.hpp"
 #include "core/timing/timer.hpp"
 #include "environment.hpp"
 #include "expr/analysis/curvature/shape.hpp"
@@ -396,6 +397,21 @@ TEST_F(ConvexityTest, Timed)
     ASSERT_FALSE(tree.nodes().empty());
     EXPECT_EQ(tree.nodes().front().name, "convexity");
     EXPECT_EQ(tree.nodes().front().count, 1);
+}
+
+TEST_F(ConvexityTest, Late)
+{
+    Model model = plane(0.0, 1.0);
+    const Index line = add_function(model, {{.variable = 0, .coefficient = 1.0}}, {});
+    const Index bowl = add_function(model, {}, form(1.0, 0.0, 1.0));
+    EXPECT_EQ(curvature(model, bowl), Curvature::Convex);
+    biyos::TimingTree tree;
+    const Lookup lookup(env_->options());
+    const biyos::Deadline deadline(lookup, env_->clock(), env_->interrupt());
+    env_->interrupt().request();
+    const Convexity verdict(model, env_->registry(), lookup, {env_->stream(), tree}, &deadline);
+    EXPECT_EQ(verdict.curvature(line), Curvature::Affine);
+    EXPECT_EQ(verdict.curvature(bowl), Curvature::Unknown);
 }
 
 TEST_F(ConvexityTest, Integer)

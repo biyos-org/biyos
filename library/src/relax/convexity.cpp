@@ -4,6 +4,7 @@
 #include "core/numbers.hpp"
 #include "core/numeric/finite.hpp"
 #include "core/options/lookup.hpp"
+#include "core/timing/deadline.hpp"
 #include "core/timing/timer.hpp"
 #include "expr/analysis/curvature/shape.hpp"
 #include "model/model.hpp"
@@ -82,10 +83,11 @@ bool model_proved(const Model &model, std::span<const Sides> sides, bool objecti
 Convexity::Convexity(const Model &model,
                      const Registry &registry,
                      const Lookup &lookup,
-                     Timing timing)
+                     Timing timing,
+                     const Deadline *deadline)
 {
     const Timer timer(timing.stream, timing.tree, "relax", "convexity");
-    Prover prover(model, registry, lookup, timing);
+    Prover prover(model, registry, lookup, timing, deadline);
     curvatures_.reserve(to_size(model.n_functions()));
     for (Index f = 0; f < model.n_functions(); ++f)
     {
