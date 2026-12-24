@@ -468,6 +468,7 @@ biyos_add_test(test_relax
     relax/extended/test_components.cpp
     relax/extended/test_layout.cpp
     relax/extended/test_products.cpp
+    relax/extended/test_relaxation.cpp
     relax/extended/test_scope.cpp
     relax/extended/test_update.cpp
     relax/test_convexity.cpp

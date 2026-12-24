@@ -1,6 +1,9 @@
 #pragma once
 
+#include "core/bricks/registry.hpp"
 #include "core/numbers.hpp"
+#include "core/options/lookup.hpp"
+#include "core/timing/deadline.hpp"
 #include "core/timing/timer.hpp"
 #include "model/model.hpp"
 #include "relax/extended/layout.hpp"
@@ -26,5 +29,11 @@ class Relaxation
     Model model_;
     Updater updater_;
 };
+
+Relaxation relaxation_of(const Model &user,
+                         const Registry &registry,
+                         const Lookup &lookup,
+                         Timing timing,
+                         const Deadline *deadline = nullptr);
 
 }
