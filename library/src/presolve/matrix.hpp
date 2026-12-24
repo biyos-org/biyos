@@ -69,6 +69,8 @@ struct Column : Limits
     bool booked;
 };
 
+bool derived(const Limits &limits) noexcept;
+
 struct Lines
 {
     std::vector<Offset> starts;

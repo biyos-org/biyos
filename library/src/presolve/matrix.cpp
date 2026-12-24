@@ -116,6 +116,15 @@ void narrow(Limits &limits, Band band, Range edges) noexcept
 
 }
 
+bool derived(const Limits &limits) noexcept
+{
+    const Origins &origins = limits.origins;
+    const Band &band = limits.bounds.band;
+    const bool narrowed = !identical(band.absolute, limits.own.absolute) ||
+                          !identical(band.relative, limits.own.relative);
+    return narrowed || origins.lower.row != kNone || origins.upper.row != kNone;
+}
+
 Matrix::Matrix(const Model &model)
     : across_(across_of(model)), down_(down_of(across_, model.n_variables())),
       columns_(columns_of(model)), rows_(rows_of(model, across_))
