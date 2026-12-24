@@ -15,6 +15,7 @@ struct Relation
     Noisy constant;
     Real coefficient;
     Real chained;
+    Real spread = kInfinity;
     Bounds bounds;
 };
 
@@ -29,6 +30,7 @@ enum class Outcome
 Noisy bound_of(const Column &column, Side side, const Tolerances &tolerances) noexcept;
 std::optional<Noisy> constant_of(const Matrix &matrix, Index row) noexcept;
 Real chained_of(const Matrix &matrix, Index row, const Tolerances &tolerances) noexcept;
+Real spread_of(const Matrix &matrix, Index row, const Tolerances &tolerances) noexcept;
 Reach reach_of(Real allowance, Real chained, Real rounding, Real scale) noexcept;
 Noisy given_of(Real bound, Band own, const Tolerances &tolerances) noexcept;
 bool tighter(Side side, Noisy derived, Real bound) noexcept;

@@ -192,6 +192,14 @@ TEST_F(BranchTest, Integral)
     const std::array variables{integer(0.0, 10.0), integer(0.0, 10.0), binary()};
     add(variables);
     const std::array point{1.0, 2.0 + 1e-7, 1.0};
+    expect_halves(split(point), 1, 2.0, 3.0);
+}
+
+TEST_F(BranchTest, Fixed)
+{
+    const std::array variables{integer(2.0, 2.0), integer(-1.0, -1.0), continuous(0.0, 1.0)};
+    add(variables);
+    const std::array point{2.0, -1.0, 0.5};
     EXPECT_TRUE(split(point).empty());
 }
 
@@ -200,7 +208,28 @@ TEST_F(BranchTest, Clamped)
     const std::array variables{integer(0.0, 10.0), integer(0.0, 10.0)};
     add(variables);
     const std::array point{-0.3, 10.4};
-    EXPECT_TRUE(split(point).empty());
+    expect_halves(split(point), 0, 0.0, 1.0);
+}
+
+TEST_F(BranchTest, Side)
+{
+    const std::array variables{integer(0.0, 10.0)};
+    add(variables);
+    const std::array point{10.0};
+    expect_halves(split(point), 0, 9.0, 10.0);
+}
+
+TEST_F(BranchTest, DenseSide)
+{
+    const std::array variables{integer(kDense, kDense + 8.0)};
+    add(variables);
+    const std::array point{kDense + 8.0};
+    const Split children = split(point);
+    expect_halves(children, 0, kDense, kDense + 8.0);
+    for (const Branch &branch : children)
+    {
+        EXPECT_TRUE(hulls(branch.changes));
+    }
 }
 
 TEST_F(BranchTest, Hulls)
@@ -275,7 +304,7 @@ TEST_F(BranchTest, Continuous)
     const std::array point{0.5, 4.1};
     expect_halves(split(point), 1, 4.0, 5.0);
     const std::array integral{0.5, 4.0};
-    EXPECT_TRUE(split(integral).empty());
+    expect_halves(split(integral), 1, 4.0, 5.0);
 }
 
 TEST_F(BranchTest, Narrowed)

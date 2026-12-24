@@ -173,6 +173,33 @@ TEST(DerivationTest, ChainedUnbooked)
     EXPECT_TRUE(identical(biyos::presolve::chained_of(matrix, 0, tolerances_at(kFeastol)), 0.0));
 }
 
+TEST(DerivationTest, Spread)
+{
+    const Matrix matrix = booked(pinned_row(), std::array<Index, 3>{0, 1, 2});
+    const Real spread = biyos::presolve::spread_of(matrix, 0, tolerances_at(kFeastol));
+    EXPECT_GE(spread, 16e-6);
+    EXPECT_NEAR(spread, 16e-6, 1e-14);
+}
+
+TEST(DerivationTest, SpreadRounding)
+{
+    const std::array columns{column(0.0, 0.0)};
+    const std::array lines{Line{.constant = 0.0,
+                                .terms = {{.variable = 0, .coefficient = 1.0}},
+                                .lower = 0.0,
+                                .upper = 0.0}};
+    const Matrix matrix = booked(model_of(columns, lines), std::array<Index, 1>{0});
+    const Tolerances tolerances = tolerances_at(kFeastol);
+    const Real farthest = tolerances.accepted(0.0, 0.0, Band{}).upper;
+    EXPECT_GT(biyos::presolve::spread_of(matrix, 0, tolerances), farthest);
+}
+
+TEST(DerivationTest, SpreadUnbooked)
+{
+    const Matrix matrix(pinned_row());
+    EXPECT_TRUE(identical(biyos::presolve::spread_of(matrix, 0, tolerances_at(kFeastol)), 0.0));
+}
+
 TEST(DerivationTest, Reach)
 {
     const Reach reach = biyos::presolve::reach_of(1e-6, 2e-6, 1e-16, 2.0);
@@ -220,6 +247,36 @@ TEST(DerivationTest, Largest)
     EXPECT_TRUE(identical(candidates->back()->derived.value, kLargest / 3.0));
 }
 
+TEST(DerivationTest, Outward)
+{
+    const Relation relation{.constant = {.value = 0.0, .noise = 1e-7},
+                            .coefficient = 2.0,
+                            .chained = 0.0,
+                            .spread = 1e-3,
+                            .bounds = {.lower = -kInfinity, .upper = 1.0, .band = Band{}}};
+    const Tolerances tolerances = tolerances_at(kFeastol);
+    const std::optional<Candidates> candidates = candidates_of(relation, tolerances);
+    ASSERT_TRUE(candidates.has_value() && candidates->back().has_value());
+    const Derived &derived = candidates->back()->derived;
+    const Real slack = tolerances.accepted(-kInfinity, 1.0, Band{}).upper - 1.0;
+    const Real width = (slack + 1e-7 + 1e-3) / 2.0;
+    EXPECT_GE(derived.outward, width + kEpsilon);
+    EXPECT_NEAR(derived.outward, width, 1e-15);
+    EXPECT_GT(derived.outward, derived.reach.full);
+}
+
+TEST(DerivationTest, OutwardOpen)
+{
+    const Relation relation{.constant = {.value = 0.0, .noise = 0.0},
+                            .coefficient = 1.0,
+                            .chained = 0.0,
+                            .bounds = {.lower = 0.0, .upper = kInfinity, .band = Band{}}};
+    const std::optional<Candidates> candidates = candidates_of(relation, tolerances_at(kFeastol));
+    ASSERT_TRUE(candidates.has_value() && candidates->front().has_value());
+    EXPECT_TRUE(identical(candidates->front()->derived.outward, kInfinity));
+    EXPECT_TRUE(std::isfinite(candidates->front()->derived.reach.full));
+}
+
 TEST(DerivationTest, Given)
 {
     const Noisy given = biyos::presolve::given_of(5.0, Band{}, tolerances_at(kFeastol));
@@ -260,7 +317,10 @@ TEST(DerivationTest, Tighter)
 
 TEST(DerivationTest, Meet)
 {
-    const Derived derived{.value = 1.0, .rounding = 1e-12, .reach = {.full = 1e-6, .radius = 4e-7}};
+    const Derived derived{.value = 1.0,
+                          .rounding = 1e-12,
+                          .reach = {.full = 1e-6, .radius = 4e-7},
+                          .outward = 1e-6};
     const std::optional<Real> inside =
         meet(Side::Lower, derived, {.value = 1.0 - 1e-7, .noise = 1e-6});
     ASSERT_TRUE(inside.has_value());
@@ -279,7 +339,10 @@ TEST(DerivationTest, Meet)
 
 TEST(DerivationTest, MeetGap)
 {
-    const Derived derived{.value = 1.0, .rounding = 1e-12, .reach = {.full = 1e-6, .radius = 4e-7}};
+    const Derived derived{.value = 1.0,
+                          .rounding = 1e-12,
+                          .reach = {.full = 1e-6, .radius = 4e-7},
+                          .outward = 1e-6};
     const std::optional<Real> inside =
         meet(Side::Lower, derived, {.value = 1.0 + 5e-13, .noise = 1e-6});
     ASSERT_TRUE(inside.has_value());
@@ -291,7 +354,10 @@ TEST(DerivationTest, MeetGap)
 
 TEST(DerivationTest, MeetNoRadius)
 {
-    const Derived derived{.value = 1.0, .rounding = 1e-12, .reach = {.full = 1e-6, .radius = 0.0}};
+    const Derived derived{.value = 1.0,
+                          .rounding = 1e-12,
+                          .reach = {.full = 1e-6, .radius = 0.0},
+                          .outward = 1e-6};
     const std::optional<Real> pinned =
         meet(Side::Lower, derived, {.value = 1.0 - 5e-7, .noise = 1e-6});
     ASSERT_TRUE(pinned.has_value());

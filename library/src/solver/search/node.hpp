@@ -7,6 +7,8 @@
 #include "core/options/options.hpp"
 #include "core/timing/deadline.hpp"
 #include "core/timing/timer.hpp"
+#include "ipm/engine.hpp"
+#include "ipm/form/form.hpp"
 #include "ipm/form/problem.hpp"
 #include "model/model.hpp"
 #include "relax/convexity.hpp"
@@ -16,6 +18,7 @@
 #include "solver/nlp/problem.hpp"
 #include "solver/nlp/referee.hpp"
 #include "solver/result.hpp"
+#include "solver/search/boxed.hpp"
 #include "tree/domain.hpp"
 #include "tree/search.hpp"
 
@@ -52,7 +55,8 @@ struct NodeResult
 {
     tree::Evaluation evaluation;
     std::optional<std::span<const Real>> point;
-    std::span<const Real> settled;
+    Real objective;
+    bool converged;
     Index iterations;
 };
 
@@ -64,12 +68,32 @@ class NodeSolve
     NodeSolve(Root root, Method method, Proofs proofs);
     NodeSolve(const NodeSolve &) = delete;
     NodeSolve &operator=(const NodeSolve &) = delete;
+    NodeSolve(NodeSolve &&) = delete;
+    NodeSolve &operator=(NodeSolve &&) = delete;
 
     const Model &model() const noexcept;
-    tree::Box box() const;
+    std::optional<tree::Box> box() const;
     NodeResult solve(const tree::Box &box, const Deadline &deadline, Timing timing);
+    bool fix(std::span<const Real> lower,
+             std::span<const Real> upper,
+             const Deadline &deadline,
+             Timing timing);
+    std::optional<tree::Candidate> round();
+    std::span<const Real> settled() const noexcept;
+    Real sense() const;
 
   private:
+    struct Run
+    {
+        Run(NodeSolve &solve, Timing timing);
+
+        Boxed forward;
+        Boxed back;
+        ipm::Form form;
+        nlp::Referee referee;
+        const Point *point = nullptr;
+    };
+
     struct Held
     {
         std::vector<Real> lower;
@@ -79,10 +103,16 @@ class NodeSolve
         ipm::Bounds view() const noexcept;
     };
 
-    void map(const tree::Box &box);
-    tree::Evaluation judged(const Point &point, TerminationStatus status, Timing timing);
-    std::optional<tree::Candidate> candidate(nlp::Referee &referee, const Point &point);
-    bool integral(std::span<const Real> x) const;
+    nlp::Referee referee_of(const ipm::Form &form, Boxed &back, Timing timing);
+    ipm::Outcome solved(std::span<const Real> lower,
+                        std::span<const Real> upper,
+                        const Deadline &deadline,
+                        Timing timing);
+    void map(std::span<const Real> lower, std::span<const Real> upper);
+    tree::Evaluation judged(const Point &point,
+                            Real objective,
+                            TerminationStatus status,
+                            Timing timing);
 
     Root root_;
     Method method_;
@@ -91,10 +121,12 @@ class NodeSolve
     nlp::Policies policies_;
     nlp::Bound bound_;
     Held whole_;
+    std::optional<tree::Box> user_;
     Held forward_;
     Held back_;
     std::vector<Real> x_;
     Point settled_;
+    std::optional<Run> run_;
 };
 
 }

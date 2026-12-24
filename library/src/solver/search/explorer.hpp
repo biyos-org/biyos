@@ -5,8 +5,10 @@
 #include "core/numbers.hpp"
 #include "core/numeric/tolerances.hpp"
 #include "core/options/lookup.hpp"
+#include "core/stopping/convergence/optgap.hpp"
 #include "core/timing/deadline.hpp"
 #include "core/timing/timer.hpp"
+#include "solver/search/candidate.hpp"
 #include "solver/search/node.hpp"
 #include "tree/domain.hpp"
 #include "tree/search.hpp"
@@ -16,6 +18,7 @@
 #include <memory>
 #include <optional>
 #include <span>
+#include <string_view>
 #include <vector>
 
 namespace biyos::solver::search
@@ -41,16 +44,36 @@ class Explorer final : public tree::Explorer
     std::span<const Real> incumbent() const noexcept;
 
   private:
+    struct Found
+    {
+        std::string_view brick;
+        Real objective = kInfinity;
+        std::vector<Real> x;
+    };
+
+    bool closed(const tree::Node &node,
+                const NodeResult &solved,
+                Real candidate,
+                Real incumbent) const;
+    std::optional<tree::Candidate> attempt(const tree::Node &node, const tree::Box &box);
+    std::optional<tree::Candidate> repair(const tree::Box &box);
+    std::optional<std::span<const Real>> point() const noexcept;
+    void keep(std::string_view brick, const tree::Candidate &candidate);
     void check(const tree::Node &node) const;
 
     NodeSolve &solve_;
     std::unique_ptr<branch::BranchingRule> rule_;
     Tolerances tolerances_;
+    stopping::OptimalityGap gap_;
     const Deadline &deadline_;
     Timing timing_;
     std::optional<std::uint64_t> evaluated_;
-    std::optional<std::span<const Real>> point_;
-    std::span<const Real> settled_;
+    std::vector<Real> point_;
+    bool pointed_ = false;
+    Real value_ = -kInfinity;
+    Pins pins_;
+    bool leaf_ = false;
+    Found found_;
     std::vector<Real> incumbent_;
 };
 

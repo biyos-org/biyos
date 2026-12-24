@@ -3,21 +3,45 @@
 #include "branch/rule.hpp"
 #include "core/bricks/registry.hpp"
 #include "core/env/error.hpp"
+#include "core/events/event.hpp"
 #include "core/numbers.hpp"
 #include "core/options/lookup.hpp"
+#include "core/text/name.hpp"
+#include "core/text/text.hpp"
 #include "core/timing/deadline.hpp"
 #include "core/timing/timer.hpp"
 #include "solver/result.hpp"
+#include "solver/search/candidate.hpp"
 #include "solver/search/node.hpp"
 #include "tree/domain.hpp"
 #include "tree/search.hpp"
 #include "tree/store.hpp"
 
+#include <algorithm>
+#include <cstddef>
+#include <optional>
 #include <span>
 #include <string>
+#include <string_view>
 
 namespace biyos::solver::search
 {
+
+namespace
+{
+
+constexpr StaticName kRound = "round";
+constexpr StaticName kFix = "fix";
+
+void describe(Event &event, std::string_view brick, Real objective)
+{
+    event.module = kSolver.text();
+    event.fields = {{"objective", text_of(objective)},
+                    {"brick", std::string(brick)},
+                    {"rank", "1"}};
+}
+
+}
 
 Explorer::Explorer(NodeSolve &solve,
                    const Registry &registry,
@@ -25,23 +49,42 @@ Explorer::Explorer(NodeSolve &solve,
                    const Deadline &deadline,
                    Timing timing)
     : solve_(solve), rule_(registry.select<branch::BranchingRule>(lookup)), tolerances_(lookup),
-      deadline_(deadline), timing_(timing)
+      gap_(lookup), deadline_(deadline), timing_(timing)
 {
+    const std::size_t columns = to_size(solve.model().n_variables());
+    point_.reserve(columns);
+    pins_.lower.reserve(columns);
+    pins_.upper.reserve(columns);
+    found_.x.reserve(columns);
 }
 
-tree::Evaluation Explorer::evaluate(const tree::Node &node, const tree::Box &box, Real)
+tree::Evaluation Explorer::evaluate(const tree::Node &node, const tree::Box &box, Real incumbent)
 {
     const NodeResult solved = solve_.solve(box, deadline_, timing_);
     evaluated_ = node.id;
-    point_ = solved.point;
-    settled_ = solved.settled;
-    return solved.evaluation;
+    pointed_ = solved.point.has_value();
+    value_ = pointed_ ? solved.objective : node.estimate;
+    tree::Evaluation evaluation = solved.evaluation;
+    if (pointed_)
+    {
+        point_.assign(solved.point->begin(), solved.point->end());
+    }
+    if (evaluation.outcome == tree::Outcome::Bounded)
+    {
+        evaluation.candidate = attempt(node, box);
+    }
+    const Real candidate = evaluation.candidate ? evaluation.candidate->objective : kInfinity;
+    leaf_ = closed(node, solved, candidate, incumbent);
+    return evaluation;
 }
 
 void Explorer::accept(const tree::Node &node)
 {
     check(node);
-    incumbent_.assign(settled_.begin(), settled_.end());
+    incumbent_.assign(found_.x.begin(), found_.x.end());
+    const Real objective = solve_.sense() * found_.objective;
+    const auto fill = [&](Event &event) { describe(event, found_.brick, objective); };
+    timing_.stream.emit(EventKind::Solution, EventLevel::Info, fill);
 }
 
 std::span<const tree::Branch> Explorer::split(const tree::Node &node,
@@ -49,15 +92,91 @@ std::span<const tree::Branch> Explorer::split(const tree::Node &node,
                                               const tree::Bounds &bounds)
 {
     check(node);
+    if (leaf_)
+    {
+        return {};
+    }
     tree::Node merged = node;
     merged.bound = bounds.pruning;
     merged.proven = bounds.proven;
+    merged.estimate = value_;
     const branch::Subject subject{.node = merged,
                                   .box = box,
-                                  .point = point_,
+                                  .point = point(),
                                   .model = solve_.model(),
                                   .tolerances = tolerances_};
     return rule_->split(subject, timing_);
+}
+
+bool Explorer::closed(const tree::Node &node,
+                      const NodeResult &solved,
+                      Real candidate,
+                      Real incumbent) const
+{
+    if (!solved.converged)
+    {
+        return false;
+    }
+    const Real value = solved.objective;
+    if (gap_.closes(candidate, value) && integral(solve_.model(), tolerances_, point_))
+    {
+        return true;
+    }
+    const bool still = gap_.closes(value, node.estimate) && gap_.closes(node.estimate, value);
+    return still && gap_.closes((std::min)(candidate, incumbent), value);
+}
+
+std::optional<tree::Candidate> Explorer::attempt(const tree::Node &node, const tree::Box &box)
+{
+    const Timer timer(timing_.stream, timing_.tree, kSolver, kRound);
+    std::optional<tree::Candidate> found = solve_.round();
+    if (found)
+    {
+        keep(kRound.text(), *found);
+    }
+    const bool settled = found && found->converged;
+    if (node.depth > 0 && (settled || !integral(solve_.model(), tolerances_, point_)))
+    {
+        return found;
+    }
+    const std::optional<tree::Candidate> repaired = repair(box);
+    if (repaired && (!found || better(*repaired, *found)))
+    {
+        keep(kFix.text(), *repaired);
+        found = repaired;
+    }
+    return found;
+}
+
+std::optional<tree::Candidate> Explorer::repair(const tree::Box &box)
+{
+    if (!pin(solve_.model(), tolerances_, box, point_, pins_))
+    {
+        return std::nullopt;
+    }
+    const Timer timer(timing_.stream, timing_.tree, kSolver, kFix);
+    if (!solve_.fix(pins_.lower, pins_.upper, deadline_, timing_))
+    {
+        return std::nullopt;
+    }
+    return solve_.round();
+}
+
+std::optional<std::span<const Real>> Explorer::point() const noexcept
+{
+    if (!pointed_)
+    {
+        return std::nullopt;
+    }
+    return std::span<const Real>(point_);
+}
+
+void Explorer::keep(std::string_view brick, const tree::Candidate &candidate)
+{
+    const std::span<const Real> x = solve_.settled();
+    found_.brick = brick;
+    found_.objective = candidate.objective;
+    found_.x.assign(x.begin(), x.end());
 }
 
 std::span<const Real> Explorer::incumbent() const noexcept

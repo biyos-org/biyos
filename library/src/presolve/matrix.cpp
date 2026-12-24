@@ -41,6 +41,7 @@ std::vector<Column> columns_of(const Model &model)
                            .own = bounds.band,
                            .box = {.lower = variable.lower, .upper = variable.upper},
                            .edges = kOpen,
+                           .extent = kOpen,
                            .origins = kGiven,
                            .booked = false});
     }
@@ -222,6 +223,11 @@ void Matrix::narrow(Index j, Band band, Range edges) noexcept
     Column &column = columns_[to_size(j)];
     column.bounds.band = band;
     column.edges = edges;
+}
+
+void Matrix::confine(Index j, Range extent) noexcept
+{
+    columns_[to_size(j)].extent = extent;
 }
 
 }

@@ -51,7 +51,8 @@ Real OptimalityGap::allowance(Real incumbent) const noexcept
 
 bool OptimalityGap::closes(Real incumbent, Real bound) const noexcept
 {
-    return bound > -kInfinity && incumbent - bound <= allowance(incumbent);
+    const bool known = incumbent < kInfinity && bound > -kInfinity;
+    return known && incumbent - bound <= allowance(incumbent);
 }
 
 }

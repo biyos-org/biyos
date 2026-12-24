@@ -20,6 +20,7 @@ namespace
 {
 
 constexpr Real kRoundings = 2.0;
+constexpr Real kOutward = 4.0;
 
 Real value_of(const Column &column) noexcept
 {
@@ -36,6 +37,17 @@ bool beyond(Side side, Noisy derived, Noisy bound) noexcept
         return Tolerances::exceeds(bound, derived);
     }
     return false;
+}
+
+Real slack_of(const Bounds &bounds, Side side, const Tolerances &tolerances) noexcept
+{
+    const Tolerances::Range accepted = tolerances.accepted(bounds.lower, bounds.upper, bounds.band);
+    return side == Side::Lower ? bounds.lower - accepted.lower : accepted.upper - bounds.upper;
+}
+
+Real outward_of(Real width, Real difference, Real scale) noexcept
+{
+    return (width + kOutward * kEpsilon * (std::abs(difference) + width)) / scale;
 }
 
 Side side_of(Side row_side, Real coefficient) noexcept
@@ -55,9 +67,12 @@ std::optional<Candidate> candidate_of(const Relation &relation,
     const Real unit = kRoundings * kEpsilon;
     const Real rounding =
         relation.constant.noise + (unit * std::abs(difference) + unit * allowance);
+    const Real slack = slack_of(relation.bounds, row_side, tolerances);
+    const Real width = slack + relation.constant.noise + relation.spread;
     const Derived derived{.value = difference / coefficient,
                           .rounding = rounding / scale,
-                          .reach = reach_of(allowance, relation.chained, rounding, scale)};
+                          .reach = reach_of(allowance, relation.chained, rounding, scale),
+                          .outward = outward_of(width, difference, scale)};
     const bool finite = std::isfinite(derived.value) && std::isfinite(derived.reach.full);
     if (!finite || derived.reach.radius < derived.rounding)
     {
@@ -188,6 +203,22 @@ Real chained_of(const Matrix &matrix, Index row, const Tolerances &tolerances) n
         }
     }
     return chained;
+}
+
+Real spread_of(const Matrix &matrix, Index row, const Tolerances &tolerances) noexcept
+{
+    Real spread = 0.0;
+    Real summands = 0.0;
+    for (const Entry &entry : matrix.row_entries(row))
+    {
+        const Column &column = matrix.column(entry.index);
+        if (column.booked)
+        {
+            spread += std::abs(entry.coefficient) * farthest(column, value_of(column), tolerances);
+            summands += 1.0;
+        }
+    }
+    return spread + summands * kEpsilon * spread;
 }
 
 Reach reach_of(Real allowance, Real chained, Real rounding, Real scale) noexcept

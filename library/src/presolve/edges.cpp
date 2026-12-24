@@ -8,6 +8,7 @@
 #include "presolve/side.hpp"
 
 #include <algorithm>
+#include <cmath>
 #include <optional>
 
 namespace biyos::presolve
@@ -50,17 +51,45 @@ Real inset(Side side, Real value, Real edge) noexcept
     return 0.0;
 }
 
-bool accept(Range &edges, const Candidate &candidate) noexcept
+bool shift(Range &range, Side side, Real edge) noexcept
 {
-    const Derived &derived = candidate.derived;
-    const Real edge = widened(candidate.side, derived.value, derived.reach.radius);
-    Real &accepted = edge_at(edges, candidate.side);
-    if (inset(candidate.side, edge, accepted) <= 0.0)
+    Real &current = edge_at(range, side);
+    if (inset(side, edge, current) <= 0.0)
     {
         return false;
     }
-    accepted = edge;
+    current = edge;
     return true;
+}
+
+bool accept(Range &edges, const Candidate &candidate) noexcept
+{
+    const Derived &derived = candidate.derived;
+    return shift(edges,
+                 candidate.side,
+                 widened(candidate.side, derived.value, derived.reach.radius));
+}
+
+bool confine(Range &extent, const Candidate &candidate) noexcept
+{
+    const Derived &derived = candidate.derived;
+    const Real edge = widened(candidate.side, derived.value, derived.outward);
+    return std::isfinite(edge) && shift(extent, candidate.side, edge);
+}
+
+bool shifted(Range &range,
+             const Candidates &candidates,
+             bool (*step)(Range &, const Candidate &) noexcept) noexcept
+{
+    bool moved = false;
+    for (const std::optional<Candidate> &candidate : candidates)
+    {
+        if (candidate && step(range, *candidate))
+        {
+            moved = true;
+        }
+    }
+    return moved;
 }
 
 Real room_at(const Column &column, Side side, const Tolerances &tolerances) noexcept
@@ -84,15 +113,21 @@ Real room_at(const Column &column, Side side, const Tolerances &tolerances) noex
 
 bool accept(Range &edges, const Candidates &candidates) noexcept
 {
-    bool moved = false;
-    for (const std::optional<Candidate> &candidate : candidates)
-    {
-        if (candidate && accept(edges, *candidate))
-        {
-            moved = true;
-        }
-    }
-    return moved;
+    return shifted(edges, candidates, accept);
+}
+
+bool confine(Range &extent, const Candidates &candidates) noexcept
+{
+    return shifted(extent, candidates, confine);
+}
+
+Real farthest(const Column &column, Real value, const Tolerances &tolerances) noexcept
+{
+    const Tolerances::Range given =
+        tolerances.accepted(column.box.lower, column.box.upper, column.own);
+    const Real lower = (std::max)(column.extent.lower, given.lower);
+    const Real upper = (std::min)(column.extent.upper, given.upper);
+    return (std::max)({0.0, value - lower, upper - value});
 }
 
 Band band_within(const Column &column, const Tolerances &tolerances) noexcept

@@ -67,6 +67,11 @@ Variable integer(Real lower, Real upper) noexcept
     return {.kind = VariableKind::Integer, .lower = lower, .upper = upper};
 }
 
+Variable binary() noexcept
+{
+    return {.kind = VariableKind::Binary, .lower = 0.0, .upper = 1.0};
+}
+
 Mixed bowl()
 {
     return {.columns = {integer(0.0, 4.0), continuous(0.0, 4.0)},

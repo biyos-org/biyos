@@ -130,6 +130,25 @@ Model thin()
     return model;
 }
 
+Model pinned_chain()
+{
+    const std::array columns{column(0.0, 2.0), column(0.0, 2.0), column(0.0, 5.0)};
+    const std::array lines{
+        single(1.0, 0.0, 1.0000005, 1.0000005),
+        Line{.constant = 0.0,
+             .terms = {{.variable = 1, .coefficient = 1.0}},
+             .lower = 0.9999995,
+             .upper = 0.9999995},
+        Line{.constant = 0.0,
+             .terms = {{.variable = 0, .coefficient = 1000.0},
+                       {.variable = 1, .coefficient = -1000.0},
+                       {.variable = 2, .coefficient = 1.0}},
+             .lower = -kInfinity,
+             .upper = 3.0},
+    };
+    return model_of(columns, lines);
+}
+
 Model quadratic_beside()
 {
     Model model =
@@ -433,6 +452,48 @@ TEST_F(SingletonTest, EqualityEmpties)
     made("empty")->reduce(rows, reduction, changes);
     EXPECT_FALSE(reduction.matrix.row(1).kept);
     EXPECT_FALSE(reduction.conflict.has_value());
+}
+
+TEST_F(SingletonTest, Extent)
+{
+    const Reduction reduction = banded();
+    const Column &column = reduction.matrix.column(0);
+    const Real lower = 1.0 - 3e-6 / 2.0;
+    const Real upper = 2.0 + 5e-6 / 2.0;
+    EXPECT_LE(column.extent.lower, lower);
+    EXPECT_GE(column.extent.lower, lower - 1e-12);
+    EXPECT_GE(column.extent.upper, upper);
+    EXPECT_LE(column.extent.upper, upper + 1e-12);
+    EXPECT_LT(column.extent.lower, column.edges.lower);
+    EXPECT_GT(column.extent.upper, column.edges.upper);
+}
+
+TEST_F(SingletonTest, ExtentChain)
+{
+    Reduction reduction = reduction_of(pinned_chain());
+    made("singleton")->reduce(kRows, reduction, changes);
+    const Queue columns{.rows = {}, .columns = changes.columns};
+    made("fixed")->reduce(columns, reduction, changes);
+    ASSERT_TRUE(reduction.matrix.column(0).booked && reduction.matrix.column(1).booked);
+    const Queue rows{.rows = changes.rows, .columns = {}};
+    made("singleton")->reduce(rows, reduction, changes);
+    ASSERT_FALSE(reduction.conflict.has_value());
+    ASSERT_FALSE(reduction.matrix.row(2).kept);
+    const Column &column = reduction.matrix.column(2);
+    EXPECT_LT(column.bounds.upper, 3.0);
+    EXPECT_GE(column.extent.upper, 3.0);
+    EXPECT_LT(column.extent.upper, 3.01);
+}
+
+TEST_F(SingletonTest, ExtentNarrowed)
+{
+    const Real right = std::nextafter(std::nextafter(3.0, 4.0), 4.0);
+    const Reduction reduction =
+        reduced(one_row(column(1.0, 10.0), single(3.0, 0.0, right, kInfinity)), kRow);
+    const Column &column = reduction.matrix.column(0);
+    ASSERT_EQ(reduction.matrix.n_tightened(), 0);
+    EXPECT_LT(column.extent.lower, 1.0);
+    EXPECT_LT(column.extent.lower, column.edges.lower);
 }
 
 TEST_F(SingletonTest, UlpPast)

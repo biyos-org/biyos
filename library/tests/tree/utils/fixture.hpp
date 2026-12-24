@@ -10,11 +10,13 @@
 #include "core/timing/interrupt.hpp"
 #include "core/timing/timer.hpp"
 #include "explorers.hpp"
+#include "tree/domain.hpp"
 #include "tree/search.hpp"
 #include "tree/select/select.hpp"
 
 #include <gtest/gtest.h>
 
+#include <optional>
 #include <string_view>
 #include <vector>
 
@@ -30,6 +32,7 @@ class SearchFixture : public testing::Test
     SearchFixture();
 
     tree::Result searched(tree::Explorer &explorer, Index columns);
+    tree::Result explored(tree::Explorer &explorer, std::optional<tree::Box> box);
     tree::Result scripted(std::vector<Step> steps);
     void allow(Band gap);
     void choose(std::string_view name, Factory<tree::NodeSelector> make);

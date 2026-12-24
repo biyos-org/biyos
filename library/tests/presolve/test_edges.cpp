@@ -25,6 +25,8 @@ using biyos::presolve::accept;
 using biyos::presolve::band_within;
 using biyos::presolve::Candidates;
 using biyos::presolve::Column;
+using biyos::presolve::confine;
+using biyos::presolve::farthest;
 using biyos::presolve::inside;
 using biyos::presolve::narrower;
 using biyos::presolve::Range;
@@ -92,6 +94,79 @@ TEST_F(EdgeTest, AcceptNone)
     EXPECT_FALSE(accept(edges, Candidates{}));
     EXPECT_TRUE(identical(edges.lower, -kInfinity));
     EXPECT_TRUE(identical(edges.upper, kInfinity));
+}
+
+TEST_F(EdgeTest, ConfineLower)
+{
+    Range extent = open();
+    EXPECT_TRUE(confine(extent, lower_at(2.0, 0.5)));
+    EXPECT_TRUE(identical(extent.lower, 2.0 - (0.5 + kRounding)));
+    EXPECT_TRUE(identical(extent.upper, kInfinity));
+}
+
+TEST_F(EdgeTest, ConfineUpper)
+{
+    Range extent = open();
+    EXPECT_TRUE(confine(extent, upper_at(2.0, 0.5)));
+    EXPECT_TRUE(identical(extent.upper, 2.0 + (0.5 + kRounding)));
+    EXPECT_TRUE(identical(extent.lower, -kInfinity));
+}
+
+TEST_F(EdgeTest, ConfineInward)
+{
+    Range extent = open();
+    ASSERT_TRUE(confine(extent, upper_at(2.0, 0.5)));
+    const Real edge = extent.upper;
+    EXPECT_FALSE(confine(extent, upper_at(3.0, 0.1)));
+    EXPECT_TRUE(identical(extent.upper, edge));
+    EXPECT_TRUE(confine(extent, upper_at(2.1, 0.01)));
+    EXPECT_TRUE(identical(extent.upper, 2.1 + (0.01 + kRounding)));
+}
+
+TEST_F(EdgeTest, ConfineOpen)
+{
+    Range extent = open();
+    EXPECT_FALSE(confine(extent, upper_at(2.0, kInfinity)));
+    EXPECT_TRUE(identical(extent.upper, kInfinity));
+    EXPECT_FALSE(confine(extent, Candidates{}));
+}
+
+TEST_F(EdgeTest, ConfineBeyondEdges)
+{
+    Range edges = open();
+    Range extent = open();
+    ASSERT_TRUE(accept(edges, lower_at(2.0, 0.5)));
+    ASSERT_TRUE(confine(extent, lower_at(2.0, 0.5)));
+    EXPECT_LT(extent.lower, edges.lower);
+}
+
+TEST_F(EdgeTest, FarthestExtent)
+{
+    Column column = boxed(0.0, 10.0, kBand);
+    column.extent = {.lower = 1.0, .upper = 3.0};
+    EXPECT_TRUE(identical(farthest(column, 2.5, tolerances), 1.5));
+    EXPECT_TRUE(identical(farthest(column, 1.5, tolerances), 1.5));
+}
+
+TEST_F(EdgeTest, FarthestBox)
+{
+    const Column column = boxed(0.0, 10.0, kBand);
+    const Real upper = tolerances.accepted(0.0, 10.0, kBand).upper;
+    EXPECT_TRUE(identical(farthest(column, 2.0, tolerances), upper - 2.0));
+    EXPECT_GE(upper, 10.0 + tolerances.allowance(10.0, kBand));
+}
+
+TEST_F(EdgeTest, FarthestOutside)
+{
+    Column column = boxed(0.0, 10.0, kBand);
+    column.extent = {.lower = 1.0, .upper = 3.0};
+    EXPECT_TRUE(identical(farthest(column, 4.0, tolerances), 3.0));
+}
+
+TEST_F(EdgeTest, FarthestOpen)
+{
+    const Column column = boxed(-kInfinity, kInfinity, kBand);
+    EXPECT_TRUE(identical(farthest(column, 0.0, tolerances), kInfinity));
 }
 
 TEST_F(EdgeTest, BoxRoom)

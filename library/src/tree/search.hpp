@@ -70,7 +70,7 @@ struct Result
 class Search
 {
   public:
-    Search(const Registry &registry, const Lookup &lookup, Box box);
+    Search(const Registry &registry, const Lookup &lookup, std::optional<Box> box);
 
     Result run(Explorer &explorer, const Deadline &deadline, Timing timing);
 
@@ -94,6 +94,7 @@ class Search
     Best open_;
     Best proven_;
     Store store_;
+    bool rooted_;
     std::vector<Child> children_;
     stopping::Tree tree_;
     Bounds closed_;

@@ -18,6 +18,7 @@ presolve::Column boxed(Real lower, Real upper, Band band) noexcept
             .own = band,
             .box = {.lower = lower, .upper = upper},
             .edges = {.lower = -kInfinity, .upper = kInfinity},
+            .extent = {.lower = -kInfinity, .upper = kInfinity},
             .origins = {.lower = given, .upper = given},
             .booked = false};
 }
@@ -29,7 +30,11 @@ presolve::Candidate candidate_at(presolve::Side side,
 {
     const presolve::Reach reach{.full = slack + rounding,
                                 .radius = (std::max)(0.0, slack - rounding)};
-    return {.side = side, .derived = {.value = value, .rounding = rounding, .reach = reach}};
+    return {.side = side,
+            .derived = {.value = value,
+                        .rounding = rounding,
+                        .reach = reach,
+                        .outward = slack + rounding}};
 }
 
 }

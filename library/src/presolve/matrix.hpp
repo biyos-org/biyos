@@ -58,6 +58,7 @@ struct Column
     Band own;
     Range box;
     Range edges;
+    Range extent;
     Origins origins;
     bool booked;
 };
@@ -90,6 +91,7 @@ class Matrix
     void restore(const Model &model);
     void tighten(Index j, const Bounds &bounds, const Origins &origins, Range edges) noexcept;
     void narrow(Index j, Band band, Range edges) noexcept;
+    void confine(Index j, Range extent) noexcept;
 
   private:
     Lines across_;

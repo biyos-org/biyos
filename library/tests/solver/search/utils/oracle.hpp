@@ -47,17 +47,26 @@ class Oracle
     Oracle(const Mixed &mixed, const Setup &setup);
 
     Real best(std::span<const Real> lower, std::span<const Real> upper);
+    Real floor(std::span<const Real> lower, std::span<const Real> upper);
 
   private:
-    Real solved(std::span<const Real> lower, std::span<const Real> upper);
-    Real enumerated(std::vector<Real> &lower, std::vector<Real> &upper, std::size_t column);
+    struct Leaf
+    {
+        Real best;
+        Real floor;
+    };
+
+    Leaf solved(std::span<const Real> lower, std::span<const Real> upper);
+    Leaf enumerated(std::vector<Real> &lower, std::vector<Real> &upper, std::size_t column);
+    Leaf whole(std::span<const Real> lower, std::span<const Real> upper);
 
     Rig reference_;
-    std::map<std::vector<Real>, Real> known_;
+    std::map<std::vector<Real>, Leaf> known_;
 };
 
 Mixed drawn(Engine &engine);
 void add_equality(Engine &engine, Mixed &mixed);
 void add_free(Engine &engine, Mixed &mixed);
+void expect_accepted(Rig &rig, const Mixed &mixed, std::span<const Real> x, Real found);
 
 }

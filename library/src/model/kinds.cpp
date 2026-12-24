@@ -54,15 +54,30 @@ Real successor(Real integer) noexcept
     return (std::max)(integer + 1.0, std::nextafter(integer, kInfinity));
 }
 
-std::optional<Fork> halves(Real lower, Real upper) noexcept
+Real predecessor(Real integer) noexcept
 {
-    if (!std::isfinite(lower) || !std::isfinite(upper) || lower >= upper)
+    return (std::min)(integer - 1.0, std::nextafter(integer, -kInfinity));
+}
+
+std::optional<Fork> forked(Box box, std::optional<Real> value) noexcept
+{
+    if (box.lower >= box.upper)
     {
         return std::nullopt;
     }
-    const Real middle = std::floor(lower / 2.0 + upper / 2.0);
-    const Real below = middle < upper ? middle : lower;
-    return Fork{.below = below, .above = successor(below)};
+    const Real target = value ? clamped(*value, box) : box.lower / 2.0 + box.upper / 2.0;
+    if (!std::isfinite(target))
+    {
+        return std::nullopt;
+    }
+    const Real rounded = std::floor(target);
+    const Real below = rounded < box.upper ? signless(rounded) : predecessor(box.upper);
+    const Real above = successor(below);
+    if (!std::isfinite(above))
+    {
+        return std::nullopt;
+    }
+    return Fork{.below = below, .above = above};
 }
 
 }
@@ -90,6 +105,11 @@ std::optional<Box> hull(VariableKind kind,
     return Box{.lower = lower, .upper = upper};
 }
 
+Real clamped(Real value, Box box) noexcept
+{
+    return std::clamp(value, box.lower, box.upper);
+}
+
 bool holds(VariableKind kind, Real value, const Tolerances &tolerances) noexcept
 {
     switch (kind)
@@ -106,17 +126,17 @@ bool holds(VariableKind kind, Real value, const Tolerances &tolerances) noexcept
     return false;
 }
 
-std::optional<Fork> fork_of(VariableKind kind, Real value, const Tolerances &tolerances) noexcept
+std::optional<Real> integer_of(VariableKind kind, Real value, const Tolerances &tolerances) noexcept
 {
     switch (kind)
     {
     case VariableKind::Binary:
     case VariableKind::Integer:
-        if (!std::isfinite(value) || !within(kind, value) || tolerances.is_integral(value))
+        if (!holds(kind, value, tolerances))
         {
             return std::nullopt;
         }
-        return Fork{.below = signless(std::floor(value)), .above = signless(std::ceil(value))};
+        return signless(std::round(value));
     case VariableKind::Continuous:
     case VariableKind::SemiContinuous:
     case VariableKind::SemiInteger:
@@ -125,13 +145,13 @@ std::optional<Fork> fork_of(VariableKind kind, Real value, const Tolerances &tol
     return std::nullopt;
 }
 
-std::optional<Fork> halves_of(VariableKind kind, Real lower, Real upper) noexcept
+std::optional<Fork> fork_of(VariableKind kind, Box box, std::optional<Real> value) noexcept
 {
     switch (kind)
     {
     case VariableKind::Binary:
     case VariableKind::Integer:
-        return halves(lower, upper);
+        return forked(box, value);
     case VariableKind::Continuous:
     case VariableKind::SemiContinuous:
     case VariableKind::SemiInteger:
