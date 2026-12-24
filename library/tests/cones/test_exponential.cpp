@@ -25,6 +25,7 @@ using biyos::kTiniest;
 using biyos::Real;
 using biyos::Tolerances;
 using biyos::test::agrees;
+using biyos::test::dual_exponential_at;
 using biyos::test::Engine;
 using biyos::test::Harness;
 using biyos::test::interior_of;
@@ -35,6 +36,7 @@ using biyos::test::magnitude;
 using biyos::test::near_point;
 using biyos::test::negated;
 using biyos::test::Reals;
+using biyos::test::rounding;
 using biyos::test::Shape;
 
 using std::numbers::e;
@@ -115,6 +117,8 @@ const std::vector<Face> kFaces{
     {.shape = kDual, .u = {1e-300, 1e300, 0.0}},
     {.shape = kDual, .u = {1e300, 1e-300, 0.0}},
 };
+
+constexpr std::array kPlunges{1e-3, 0.1, 1.0, 4.0, 30.0, 1e3};
 
 const std::vector<Reals> kOutside{
     {0.0, 0.0, 0.0},
@@ -279,6 +283,24 @@ TEST(ExponentialTest, Refused)
         SCOPED_TRACE(testing::PrintToString(u));
         EXPECT_FALSE(harness.interior(u));
         EXPECT_TRUE(std::isnan(harness.step(u, negated(u), 1.0)));
+    }
+}
+
+TEST(ExponentialTest, Exact)
+{
+    Harness harness(kPrimal);
+    for (const Real plunge : kPlunges)
+    {
+        SCOPED_TRACE(plunge);
+        const Reals w = dual_exponential_at({.scale = 1.0, .ratio = 1.0, .depth = plunge});
+        const Reals u = harness.conjugate(w);
+        const Reals g = harness.gradient(u);
+        const Reals h = harness.hessian(u);
+        for (std::size_t k = 0; k < w.size(); ++k)
+        {
+            const std::span<const Real> row = std::span<const Real>(h).subspan(k * 3, 3);
+            EXPECT_TRUE(agrees(-g[k], w[k], rounding(3, magnitude(row, u)))) << k << ": " << g[k];
+        }
     }
 }
 
