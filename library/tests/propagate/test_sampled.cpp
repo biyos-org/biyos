@@ -195,9 +195,10 @@ Model model_of(Operator op, Engine &engine)
     const Index function = biyos::test::add_expression(model, root, linear);
     if (pick(engine, 2) == 0)
     {
-        const biyos::test::Quadratic product{
-            {.row = 0, .column = 1, .coefficient = spread(engine)}};
-        model.add_quadratic_terms(std::array{function}, std::array<Offset, 2>{0, 1}, product);
+        const Index column = biyos::to_index(pick(engine, 2));
+        const biyos::test::Quadratic term{
+            {.row = 0, .column = column, .coefficient = spread(engine)}};
+        model.add_quadratic_terms(std::array{function}, std::array<Offset, 2>{0, 1}, term);
     }
     return model;
 }

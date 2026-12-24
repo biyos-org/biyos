@@ -39,6 +39,7 @@ using biyos::test::continuous;
 using biyos::test::FbbtTest;
 using biyos::test::field_of;
 using biyos::test::integer;
+using biyos::test::Quadratic;
 
 constexpr Real kNear = 1e-5;
 constexpr Real kInside = 0.9;
@@ -95,6 +96,11 @@ Model single(const Variable &x, Real lower, Real upper)
             lower,
             upper);
     return model;
+}
+
+Quadratic square_of(Index column)
+{
+    return {{.row = column, .column = column, .coefficient = 1.0}};
 }
 
 Model unary(int op, Real lower, Real upper, Real side_lower, Real side_upper)
@@ -317,6 +323,27 @@ TEST_F(FbbtTest, Twice)
     EXPECT_TRUE(within(-1.0, box.lower[0], box.upper[0]));
     EXPECT_TRUE(within(0.0, box.lower[0], box.upper[0]));
     EXPECT_LT(box.upper[0], 3.0);
+}
+
+TEST_F(FbbtTest, Square)
+{
+    Model model;
+    model.add_variables(std::array{continuous(-10.0, 10.0)});
+    add_row(model, add_function(model, 0.0, {}, square_of(0)), -kInfinity, 4.0);
+    Box box = box_of(model);
+    EXPECT_FALSE(tighten(model, box).empty);
+    EXPECT_NEAR(box.lower[0], -2.0, kNear);
+    EXPECT_NEAR(box.upper[0], 2.0, kNear);
+}
+
+TEST_F(FbbtTest, SquareSign)
+{
+    Model model = pair(continuous(-10.0, 10.0), continuous(-1000.0, 1000.0));
+    const Index row = add_function(model, 0.0, {{.variable = 1, .coefficient = 1.0}}, square_of(0));
+    add_row(model, row, -kInfinity, 4.0);
+    Box box = box_of(model);
+    EXPECT_FALSE(tighten(model, box).empty);
+    EXPECT_NEAR(box.upper[1], 4.0, kNear);
 }
 
 TEST_F(FbbtTest, Logarithm)
