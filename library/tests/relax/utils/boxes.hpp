@@ -13,5 +13,6 @@ inline constexpr Real kCap = 0x1p26;
 
 Interval draw_box(Engine &engine);
 std::vector<Real> points_of(Interval box, Engine &engine);
+Real draw_from(Interval box, Engine &engine);
 
 }

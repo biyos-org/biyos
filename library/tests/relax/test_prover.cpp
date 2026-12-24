@@ -1,5 +1,6 @@
 #include "relax/prover.hpp"
 
+#include "builders.hpp"
 #include "core/env/env.hpp"
 #include "core/events/event.hpp"
 #include "core/numbers.hpp"
@@ -37,6 +38,7 @@ using biyos::Variable;
 using biyos::VariableKind;
 using biyos::relax::Prover;
 using biyos::relax::Sides;
+using biyos::test::add_objective;
 
 constexpr Index kLine = 0;
 constexpr Index kBowl = 1;
@@ -73,13 +75,6 @@ Model shapes()
             std::array{Constraint{.function = function, .lower = -1.0, .upper = 1.0}});
     }
     return model;
-}
-
-void add_objective(Model &model, Index function, ObjectiveSense sense)
-{
-    biyos::Objective objective = biyos::default_objective(function, 0);
-    objective.sense = sense;
-    model.add_objectives(std::array{objective});
 }
 
 class ProverTest : public testing::Test

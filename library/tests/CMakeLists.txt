@@ -40,8 +40,8 @@ biyos_add_test(test_core
     core/memory/test_room.cpp
     core/memory/test_slice.cpp
     core/memory/test_usage.cpp
+    core/numeric/test_exact.cpp
     core/numeric/test_finite.cpp
-    core/numeric/test_half.cpp
     core/numeric/test_identical.cpp
     core/numeric/test_larger.cpp
     core/numeric/test_lesser.cpp
@@ -484,10 +484,20 @@ target_link_libraries(test_presolve PRIVATE biyos_internal)
 biyos_add_test(test_relax
     relax/envelopes/test_product.cpp
     relax/envelopes/test_square.cpp
+    relax/extended/test_build.cpp
+    relax/extended/test_columns.cpp
+    relax/extended/test_components.cpp
+    relax/extended/test_layout.cpp
+    relax/extended/test_products.cpp
+    relax/extended/test_scope.cpp
     relax/test_convexity.cpp
     relax/test_prover.cpp
     relax/test_quadratic.cpp
     relax/utils/boxes.cpp
+    relax/utils/builders.cpp
+    relax/utils/forms.cpp
+    relax/utils/samples.cpp
+    relax/utils/values.cpp
     utils/exact.cpp)
 target_include_directories(test_relax PRIVATE linalg/utils relax/utils utils)
 target_link_libraries(test_relax PRIVATE biyos_internal)

@@ -418,6 +418,12 @@ add_library(biyos_internal ${internal_kind}
     relax/envelopes/product.cpp
     relax/envelopes/square.cpp
     relax/expressions.cpp
+    relax/extended/build.cpp
+    relax/extended/columns.cpp
+    relax/extended/components.cpp
+    relax/extended/layout.cpp
+    relax/extended/products.cpp
+    relax/extended/scope.cpp
     relax/prover.cpp
     relax/quadratic.cpp
     simplex/bricks.cpp

@@ -1,7 +1,7 @@
 #include "io/cbf/writer/matrices/variables.hpp"
 
 #include "core/numbers.hpp"
-#include "core/numeric/half.hpp"
+#include "core/numeric/exact.hpp"
 #include "core/numeric/identical.hpp"
 #include "core/triangle/triangle.hpp"
 #include "expr/forms/terms.hpp"
