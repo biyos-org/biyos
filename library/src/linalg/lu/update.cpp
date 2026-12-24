@@ -77,16 +77,6 @@ void eliminate_row(Product product, Index step, Scratch &scratch, Spare &spare) 
     }
 }
 
-Real reduced_diagonal(std::span<const Real> spike, Index step, const Spare &spare) noexcept
-{
-    Real diagonal = spike[to_size(step)];
-    for (std::size_t k = 0; k < spare.steps.size(); ++k)
-    {
-        diagonal -= spare.multipliers[k] * spike[to_size(spare.steps[k])];
-    }
-    return diagonal;
-}
-
 bool kept(std::span<const Real> spike, std::size_t k, Index step) noexcept
 {
     return k != to_size(step) && !is_zero(spike[k]);
@@ -176,9 +166,11 @@ Candidate candidate_of(Product product, Scratch &scratch, Spare &spare, const Ch
     const Index step = product.upper.steps[to_size(change.position)];
     eliminate_row(product, step, scratch, spare);
     const Offset multipliers = to_offset(spare.steps.size());
-    const Fill fill = fill_of(scratch.values, step);
+    const std::span<const Real> spike = scratch.values;
+    const Fill fill = fill_of(spike, step);
+    const Sum diagonal = sum_of(spare.steps, spare.multipliers, spike[to_size(step)], spike);
     return Candidate{.step = step,
-                     .diagonal = reduced_diagonal(scratch.values, step, spare),
+                     .diagonal = diagonal.value,
                      .entries = 1 + multipliers + fill.entries,
                      .finite = fill.finite};
 }

@@ -11,13 +11,6 @@ namespace biyos::linalg::lu
 namespace
 {
 
-struct Sum
-{
-    Real value;
-    Real magnitude;
-    Offset terms;
-};
-
 Index index_of(Index index) noexcept
 {
     return index;
@@ -36,10 +29,10 @@ Real denoised(Sum sum) noexcept
 }
 
 template <typename Entry>
-Real reduced(std::span<const Entry> entries,
-             std::span<const Real> values,
-             Real start,
-             std::span<const Real> x) noexcept
+Sum summed(std::span<const Entry> entries,
+           std::span<const Real> values,
+           Real start,
+           std::span<const Real> x) noexcept
 {
     Sum sum{.value = start, .magnitude = std::abs(start), .terms = to_offset(entries.size()) + 1};
     for (std::size_t k = 0; k < entries.size(); ++k)
@@ -48,7 +41,16 @@ Real reduced(std::span<const Entry> entries,
         sum.value -= product;
         sum.magnitude += std::abs(product);
     }
-    return denoised(sum);
+    return sum;
+}
+
+template <typename Entry>
+Real reduced(std::span<const Entry> entries,
+             std::span<const Real> values,
+             Real start,
+             std::span<const Real> x) noexcept
+{
+    return denoised(summed(entries, values, start, x));
 }
 
 template <typename Entry>
@@ -90,6 +92,14 @@ void apply_etas_transposed(const Etas &etas, Scratch &scratch) noexcept
     }
 }
 
+}
+
+Sum sum_of(std::span<const Index> indices,
+           std::span<const Real> values,
+           Real start,
+           std::span<const Real> x) noexcept
+{
+    return summed(indices, values, start, x);
 }
 
 void absolute(std::span<const Real> x, Scratch &scratch) noexcept
