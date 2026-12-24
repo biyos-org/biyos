@@ -8,10 +8,10 @@
 #include "core/stopping/stopping.hpp"
 #include "core/timing/deadline.hpp"
 #include "core/timing/timer.hpp"
-#include "ipm/form/problem.hpp"
 #include "model/model.hpp"
 #include "solver/method.hpp"
 #include "solver/nlp/verify.hpp"
+#include "solver/ranges.hpp"
 #include "solver/result.hpp"
 #include "solver/root.hpp"
 #include "solver/search/explorer.hpp"
@@ -30,18 +30,6 @@ namespace
 {
 
 constexpr Real kAbsent = std::numeric_limits<Real>::quiet_NaN();
-
-bool crossed(ipm::Bounds bounds) noexcept
-{
-    for (std::size_t j = 0; j < bounds.lower.size(); ++j)
-    {
-        if (bounds.upper[j] < bounds.lower[j])
-        {
-            return true;
-        }
-    }
-    return false;
-}
 
 tree::Result undecided() noexcept
 {

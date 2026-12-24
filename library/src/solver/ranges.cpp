@@ -2,21 +2,28 @@
 
 #include "core/numbers.hpp"
 #include "core/numeric/tolerances.hpp"
+#include "core/timing/timer.hpp"
 #include "expr/analysis/intervals/enclosure.hpp"
 #include "expr/analysis/intervals/interval.hpp"
 #include "expr/forms/terms.hpp"
 #include "ipm/form/problem.hpp"
 #include "model/model.hpp"
+#include "model/utils/linear.hpp"
+#include "solver/nlp/problem.hpp"
+#include "solver/result.hpp"
 
 #include <algorithm>
+#include <cstddef>
 #include <iterator>
+#include <span>
 #include <vector>
 
 namespace biyos::solver
 {
 
 Ranges::Ranges(const Model &model)
-    : model_(model), nodes_(to_size(model.graph().size()), Interval::entire())
+    : model_(model), covered_(covered_functions(model)),
+      nodes_(to_size(model.graph().size()), Interval::entire())
 {
     box_.reserve(to_size(model.n_variables()));
 }
@@ -31,6 +38,10 @@ void Ranges::place(const ipm::Bounds &box, const Tolerances &tolerances)
 
 Interval Ranges::of(Index function) const
 {
+    if (covered_[to_size(function)])
+    {
+        return Interval::entire();
+    }
     const Index next = function + 1;
     Interval value = Interval::point(model_.constants(function, next).front());
     for (const LinearTerm &term : model_.linear_terms(function, next))
@@ -45,6 +56,43 @@ Interval Ranges::of(Index function) const
     const Offset root = model_.roots(function, next).front();
     const Interval whole = root == kNoRoot ? value : value + nodes_[to_size(root)];
     return whole.is_empty() ? Interval::entire() : whole;
+}
+
+bool crossed(const ipm::Bounds &box) noexcept
+{
+    for (std::size_t j = 0; j < box.lower.size(); ++j)
+    {
+        if (box.upper[j] < box.lower[j])
+        {
+            return true;
+        }
+    }
+    return false;
+}
+
+bool vacant(const nlp::Problem &problem,
+            const ipm::Bounds &box,
+            Ranges &ranges,
+            const Tolerances &tolerances,
+            Timing timing)
+{
+    const Timer timer(timing.stream, timing.tree, kSolver, "vacant");
+    if (crossed(box))
+    {
+        return true;
+    }
+    ranges.place(box, tolerances);
+    const std::span<const Index> rows = problem.functions().rows;
+    const ipm::Bounds sides = problem.row_bounds();
+    for (std::size_t i = 0; i < rows.size(); ++i)
+    {
+        const Interval value = ranges.of(rows[i]);
+        if (value.upper() < sides.lower[i] || value.lower() > sides.upper[i])
+        {
+            return true;
+        }
+    }
+    return false;
 }
 
 }
