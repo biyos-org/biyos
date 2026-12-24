@@ -346,7 +346,9 @@ jobs:
       - uses: actions/checkout@v7
       - name: Refuse an edited copy of the shared look
         working-directory: docs/theme/brand
-        run: sha256sum --check --strict SUMS
+        run: |
+          sha256sum --check --strict SUMS
+          diff <(cut -c 67- SUMS | sort) <(find . -type f ! -name SUMS -printf '%P\n' | sort)
       - uses: ./.github/actions/lapack
       - uses: actions/setup-python@v7
         with:
