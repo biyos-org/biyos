@@ -1,6 +1,7 @@
 #include "linalg/lu/elimination/schur.hpp"
 
 #include <algorithm>
+#include <cstddef>
 #include <span>
 
 namespace biyos::linalg::lu
@@ -30,7 +31,7 @@ void gather(Elimination &elimination, Index position, Index length) noexcept
 Index fill_of(const Elimination &elimination, std::span<const Index> rows) noexcept
 {
     const auto missing = [&elimination](Index i) { return elimination.marks[to_size(i)] == kNone; };
-    return to_index(to_size(std::ranges::count_if(rows, missing)));
+    return to_index(static_cast<std::size_t>(std::ranges::count_if(rows, missing)));
 }
 
 void subtract(Elimination &elimination, Index step, Index position, Real multiplier) noexcept
