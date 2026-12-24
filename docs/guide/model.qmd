@@ -38,7 +38,7 @@ Each variable has a kind and two bounds. `BIYOS_addvar` adds variables after the
 ```{.c file="examples/code/c/model.c" item="variables"}
 ```
 
-A variable is continuous, binary, integer, semi-continuous or semi-integer, and `BIYOS_INF` or `-BIYOS_INF` leaves a side unbounded ([Variables](#sec-capi-variables)). The last argument, here `NULL`, receives the index of the first new variable. Every call that adds items ends with it.
+A variable is continuous, binary, integer, semi-continuous or semi-integer, and `BIYOS_INF` or `-BIYOS_INF` leaves a side unbounded ([Variables](#sec-capi-variables)). [Integer variables](#sec-integer) solves a model with two integer ones. The last argument, here `NULL`, receives the index of the first new variable. Every call that adds items ends with it.
 
 A call on items already added comes in two forms. The `sp` form takes a list of indices, and the `rg` form the range from `beg` to `end - 1`. So `BIYOS_setvarbndsp` and `BIYOS_setvarbndrg` change bounds, and `BIYOS_getvarbndsp` and `BIYOS_getvarbndrg` read them with the same arguments. Set a variable's bounds inside $[0, 1]$ before making it binary.
 

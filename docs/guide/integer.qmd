@@ -1,0 +1,64 @@
+# Integer variables {#sec-integer}
+
+`BIYOS_solve` also solves a model whose variables are binary or integer. This chapter solves:
+
+$$
+\begin{aligned}
+\text{maximize}\quad & 5 x_0 + 4 x_1 \\
+\text{subject to}\quad & 6 x_0 + 4 x_1 \le 24, \quad x_0 + 2 x_1 \le 6 \\
+& x_0, x_1 \in \{0, 1, \dots, 5\}
+\end{aligned}
+$$
+
+`BIYOS_addvar` takes the kind of each variable with its bounds:
+
+```{.c file="examples/code/c/integer.c" item="build"}
+```
+
+## The tree search {#sec-integer-tree}
+
+biyos first solves the model as if every variable could take a fraction. When an integer variable ends between two integers, the search splits the model in two: in one part the variable is at most the integer below, in the other at least the integer above. It solves each part the same way, and each of these solves is a node of a tree.
+
+In a convex model, no integer point of a node is better than the solution of the node itself, which gives a bound. The best integer point found so far is the incumbent, and a node whose bound is no better than the incumbent is dropped. When no node is left, the incumbent is optimal.
+
+## Reading the result {#sec-integer-read}
+
+A program solves the model and reads the result as for any other ([Solving](#sec-solve)):
+
+```{.c file="examples/code/c/integer.c" item="report"}
+```
+
+The program prints:
+
+```text
+termination 101, claim 2
+objective 20.000 at (4, 0)
+bound 20.000 after 5 nodes
+```
+
+Termination 101 is `BIYOS_TRM_OPTIMAL` and claim 2 is `BIYOS_CLM_GLOBAL`: no integer point is better. `BIYOS_getresbnd` reads the bound the search proved and `BIYOS_getnresnode` the number of nodes. An integer variable takes exactly an integer, so a cast to `int` loses nothing.
+
+## When the claim is global {#sec-integer-claim}
+
+A global claim needs a proved bound at the nodes. Three things make that possible:
+
+- the objective and the constraints are linear or quadratic, with no expression and no callback;
+- they are convex, as a minimised convex objective or a convex function below an upper bound;
+- the variables have finite bounds.
+
+The search also runs without them. It then returns the best point it found with the claim `BIYOS_CLM_LOCAL`, or `BIYOS_CLM_NONE` when that point did not pass the convergence tests, and a better one can exist. [Solving](#sec-capi-result) gives the exact rule.
+
+## Stopping early {#sec-integer-limits}
+
+The search stops as soon as the incumbent is within `optgap_abs` or `optgap_rel` of the bound. The default `optgap_rel` is 0.01 %. A larger value ends the search sooner.
+
+`maxnodes` limits the number of nodes and `maxtime` the time. A search stopped by a limit keeps its incumbent, so read the point when `BIYOS_getresprim` is not `BIYOS_RES_NONE`. The distance between its objective and the bound says how much better the optimum can be.
+
+A hook on `BIYOS_EVTKND_SOL` hears of each new incumbent, and one on `BIYOS_EVTKND_NODE` of each node ([Events and timing](#sec-events)).
+
+## Integer variables in Python {#sec-integer-python}
+
+`addvar` takes the kind as `knd`, and the result reads the same way:
+
+```{.python file="examples/code/python/integer.py"}
+```
