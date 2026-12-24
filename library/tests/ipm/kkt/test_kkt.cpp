@@ -12,6 +12,7 @@
 #include "ipm/correct/fixed.hpp"
 #include "ipm/form/form.hpp"
 #include "ipm/form/iterate.hpp"
+#include "ipm/form/problem.hpp"
 #include "ipm/form/residuals.hpp"
 #include "ipm/kkt/augmented.hpp"
 #include "ipm/kkt/kkt.hpp"
@@ -62,6 +63,7 @@ using biyos::ipm::Iterate;
 using biyos::ipm::Kkt;
 using biyos::ipm::measure;
 using biyos::ipm::Newton;
+using biyos::ipm::Problem;
 using biyos::ipm::Residuals;
 using biyos::ipm::select;
 using biyos::ipm::Selection;
@@ -141,9 +143,8 @@ class Equations
 
 struct Scene
 {
-    Scene(const Lookup &lookup, Timing timing);
+    Scene(Problem &problem, const Lookup &lookup, Timing timing);
 
-    Quadratic problem = inconsistent();
     Form form;
     Blocks blocks{form};
     Values values = form.values();
@@ -153,7 +154,8 @@ struct Scene
     Residuals residuals{form.counts(), blocks.size()};
 };
 
-Scene::Scene(const Lookup &lookup, Timing timing) : form(Form::build(problem, lookup, timing))
+Scene::Scene(Problem &problem, const Lookup &lookup, Timing timing)
+    : form(Form::build(problem, lookup, timing))
 {
     iterate.x = {0.5};
     form.evaluate(iterate.x, values, timing);
@@ -448,7 +450,8 @@ TEST_P(KktTest, Inexact)
 
 TEST_P(KktTest, Inconsistent)
 {
-    Scene scene(lookup, timing);
+    Quadratic model = inconsistent();
+    Scene scene(model, lookup, timing);
     const Refinement refinement = stepped(kkt, scene, {}).refinement.value();
     EXPECT_EQ(refinement.outcome, Refinement::Outcome::Stalled);
     EXPECT_GT(refinement.backward.worst(), kTarget);
@@ -456,7 +459,8 @@ TEST_P(KktTest, Inconsistent)
 
 TEST_P(KktTest, Kept)
 {
-    Scene scene(lookup, timing);
+    Quadratic model = inconsistent();
+    Scene scene(model, lookup, timing);
     const Newton newton = stepped(kkt, scene, kShift);
     EXPECT_EQ(newton.delta.w, kShift.w);
     EXPECT_EQ(newton.delta.c, kShift.c);
@@ -468,7 +472,8 @@ TEST_P(KktTest, Kept)
 
 TEST_P(KktTest, Factored)
 {
-    Scene scene(lookup, timing);
+    Quadratic model = inconsistent();
+    Scene scene(model, lookup, timing);
     Spy spy;
     kkt.prepare(scene.form, scene.blocks, spy, timing);
     kkt.assemble(scene.iterate, scene.values, scene.hessian, kShift, {}, timing);
