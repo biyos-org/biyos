@@ -23,16 +23,11 @@ constexpr Origins kGiven{.lower = {.row = kNone, .reach = 0.0},
                          .upper = {.row = kNone, .reach = 0.0}};
 constexpr Range kOpen{.lower = -kInfinity, .upper = kInfinity};
 
-Bounds bounds_of(Real lower, Real upper, Tolerance tolerance) noexcept
-{
-    return {.lower = lower, .upper = upper, .band = band_of(tolerance)};
-}
-
 Limits limits_of(Real lower, Real upper, Tolerance tolerance) noexcept
 {
-    const Bounds bounds = bounds_of(lower, upper, tolerance);
-    return {.bounds = bounds,
-            .own = bounds.band,
+    const Band band = band_of(tolerance);
+    return {.bounds = {.lower = lower, .upper = upper, .band = band},
+            .own = band,
             .box = {.lower = lower, .upper = upper},
             .edges = kOpen,
             .origins = kGiven};
@@ -106,15 +101,19 @@ std::vector<Row> rows_of(const Model &model, const Lines &across)
     {
         const Constraint &constraint = model.constraint(i);
         const Tolerance tolerance = model.tolerance_of(Family::Constraint, i);
+        const Limits limits = limits_of(constraint.lower, constraint.upper, tolerance);
+        const Real constant = model.constant(constraint.function);
         const auto live =
             to_index(slice(std::span(across.entries), across.starts, to_size(i)).size());
-        rows.push_back({.constant = model.constant(constraint.function),
-                        .bounds = bounds_of(constraint.lower, constraint.upper, tolerance),
-                        .live = live,
-                        .affine = affine[to_size(constraint.function)],
-                        .kept = true});
+        rows.push_back({limits, constant, live, affine[to_size(constraint.function)], true});
     }
     return rows;
+}
+
+void narrow(Limits &limits, Band band, Range edges) noexcept
+{
+    limits.bounds.band = band;
+    limits.edges = edges;
 }
 
 }
@@ -211,10 +210,40 @@ void Matrix::tighten_column(Index j,
                             const Origins &origins,
                             Range edges) noexcept
 {
-    Column &column = columns_[to_size(j)];
-    column.bounds = bounds;
-    column.origins = origins;
-    column.edges = edges;
+    tighten(columns_[to_size(j)], bounds, origins, edges);
+}
+
+void Matrix::narrow_column(Index j, Band band, Range edges) noexcept
+{
+    narrow(columns_[to_size(j)], band, edges);
+}
+
+void Matrix::confine(Index j, Range extent) noexcept
+{
+    columns_[to_size(j)].extent = extent;
+}
+
+void Matrix::tighten_row(Index i,
+                         const Bounds &bounds,
+                         const Origins &origins,
+                         Range edges) noexcept
+{
+    tighten(rows_[to_size(i)], bounds, origins, edges);
+}
+
+void Matrix::narrow_row(Index i, Band band, Range edges) noexcept
+{
+    narrow(rows_[to_size(i)], band, edges);
+}
+
+void Matrix::tighten(Limits &limits,
+                     const Bounds &bounds,
+                     const Origins &origins,
+                     Range edges) noexcept
+{
+    limits.bounds = bounds;
+    limits.origins = origins;
+    limits.edges = edges;
     if (pinned(bounds.lower, bounds.upper))
     {
         ++pinned_;
@@ -223,18 +252,6 @@ void Matrix::tighten_column(Index j,
     {
         ++tightened_;
     }
-}
-
-void Matrix::narrow_column(Index j, Band band, Range edges) noexcept
-{
-    Column &column = columns_[to_size(j)];
-    column.bounds.band = band;
-    column.edges = edges;
-}
-
-void Matrix::confine(Index j, Range extent) noexcept
-{
-    columns_[to_size(j)].extent = extent;
 }
 
 }
