@@ -21,7 +21,7 @@ class Convexity
               const Registry &registry,
               const Lookup &lookup,
               Timing timing,
-              const Deadline *deadline = nullptr);
+              const Deadline &deadline);
 
     Curvature curvature(Index function) const noexcept;
     Sides sides(Index constraint) const noexcept;

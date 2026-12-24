@@ -84,10 +84,10 @@ Convexity::Convexity(const Model &model,
                      const Registry &registry,
                      const Lookup &lookup,
                      Timing timing,
-                     const Deadline *deadline)
+                     const Deadline &deadline)
 {
     const Timer timer(timing.stream, timing.tree, "relax", "convexity");
-    Prover prover(model, registry, lookup, timing, deadline);
+    Prover prover(model, registry, lookup, timing, &deadline);
     curvatures_.reserve(to_size(model.n_functions()));
     for (Index f = 0; f < model.n_functions(); ++f)
     {

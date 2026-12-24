@@ -68,7 +68,7 @@ std::size_t node_bytes(Index columns)
 
 Proofs proofs(Rig &rig)
 {
-    return proofs_of(rig.model, rig.env.registry(), rig.lookup, rig.timing);
+    return proofs_of(rig.model, rig.env.registry(), rig.lookup, rig.timing, rig.deadline);
 }
 
 Proofs interrupted(Rig &rig, std::size_t successes)

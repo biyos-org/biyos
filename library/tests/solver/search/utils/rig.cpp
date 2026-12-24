@@ -72,7 +72,11 @@ NodeSolve solver_of(Rig &rig)
                                 .preset = Stopping::Kkt};
     return {root,
             method,
-            solver::search::proofs_of(rig.model, rig.env.registry(), rig.lookup, rig.timing)};
+            solver::search::proofs_of(rig.model,
+                                      rig.env.registry(),
+                                      rig.lookup,
+                                      rig.timing,
+                                      rig.deadline)};
 }
 
 }
@@ -103,7 +107,7 @@ Real Rig::dual(const solver::Result &relaxed,
                std::span<const Real> upper)
 {
     const solver::search::Proofs proofs =
-        solver::search::proofs_of(model, env.registry(), lookup, timing);
+        solver::search::proofs_of(model, env.registry(), lookup, timing, deadline);
     solver::nlp::Bound bound(problem,
                              model,
                              lookup,

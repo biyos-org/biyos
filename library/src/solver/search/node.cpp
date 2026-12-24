@@ -104,12 +104,16 @@ ipm::Bounds NodeSolve::Held::view() const noexcept
     return {.lower = lower, .upper = upper, .own = own};
 }
 
-Proofs proofs_of(const Model &model, const Registry &registry, const Lookup &lookup, Timing timing)
+Proofs proofs_of(const Model &model,
+                 const Registry &registry,
+                 const Lookup &lookup,
+                 Timing timing,
+                 const Deadline &deadline)
 {
     const std::size_t rows = to_size(model.n_constraints());
     try
     {
-        const relax::Convexity convexity(model, registry, lookup, timing);
+        const relax::Convexity convexity(model, registry, lookup, timing, deadline);
         Proofs proofs{.objective = convexity.objective(), .rows = {}};
         proofs.rows.reserve(rows);
         for (Index i = 0; i < model.n_constraints(); ++i)

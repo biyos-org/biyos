@@ -128,6 +128,14 @@ Mixed split()
             .sense = ObjectiveSense::Minimize};
 }
 
+Mixed bounded()
+{
+    Mixed mixed = bowl();
+    mixed.rows.push_back(
+        {.linear = {0.0, 0.0}, .squares = {1.0, 1.0}, .lower = -kInfinity, .upper = 30.0});
+    return mixed;
+}
+
 Mixed distant()
 {
     const Mixed::Row outside{.linear = {0.0, 0.0},
@@ -555,6 +563,26 @@ TEST_F(IntegerTest, Interrupted)
     const Result result = solve(mixed);
     expect_ending(result, {.status = TerminationStatus::UserStop, .claim = Claim::Local});
     expect_found(result, mixed);
+}
+
+TEST_F(IntegerTest, ProofStopped)
+{
+    int spans = 0;
+    const auto interrupt = [&](const Event &event)
+    {
+        if (event.text == "factor")
+        {
+            ++spans;
+            env.interrupt().request();
+        }
+    };
+    env.events().add_hook(EventKind::Span, EventLevel::Info, interrupt);
+    const Mixed mixed = bounded();
+    const Result result = solve(mixed);
+    expect_ending(result, {.status = TerminationStatus::UserStop, .claim = Claim::None});
+    expect_nothing(result, mixed);
+    EXPECT_EQ(result.nodes, 0);
+    EXPECT_EQ(spans / 2, 1);
 }
 
 TEST_F(IntegerTest, Fixed)

@@ -42,7 +42,11 @@ struct NodeResult
     Index iterations;
 };
 
-Proofs proofs_of(const Model &model, const Registry &registry, const Lookup &lookup, Timing timing);
+Proofs proofs_of(const Model &model,
+                 const Registry &registry,
+                 const Lookup &lookup,
+                 Timing timing,
+                 const Deadline &deadline);
 
 class NodeSolve
 {

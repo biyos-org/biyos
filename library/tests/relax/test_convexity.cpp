@@ -31,6 +31,7 @@ using biyos::Complement;
 using biyos::ConeKind;
 using biyos::Constraint;
 using biyos::Curvature;
+using biyos::Deadline;
 using biyos::Env;
 using biyos::Evaluation;
 using biyos::Family;
@@ -161,7 +162,9 @@ class ConvexityTest : public testing::Test
     Convexity convexity(const Model &model)
     {
         biyos::TimingTree tree;
-        return Convexity(model, env_->registry(), Lookup(env_->options()), {env_->stream(), tree});
+        const Lookup lookup(env_->options());
+        const Deadline deadline(lookup, env_->clock(), env_->interrupt());
+        return Convexity(model, env_->registry(), lookup, {env_->stream(), tree}, deadline);
     }
 
     Curvature curvature(const Model &model, Index function)
@@ -390,10 +393,9 @@ TEST_F(ConvexityTest, Timed)
 {
     const Model model = lines();
     biyos::TimingTree tree;
-    const Convexity verdict(model,
-                            env_->registry(),
-                            Lookup(env_->options()),
-                            {env_->stream(), tree});
+    const Lookup lookup(env_->options());
+    const Deadline deadline(lookup, env_->clock(), env_->interrupt());
+    const Convexity verdict(model, env_->registry(), lookup, {env_->stream(), tree}, deadline);
     ASSERT_FALSE(tree.nodes().empty());
     EXPECT_EQ(tree.nodes().front().name, "convexity");
     EXPECT_EQ(tree.nodes().front().count, 1);
@@ -407,9 +409,9 @@ TEST_F(ConvexityTest, Late)
     EXPECT_EQ(curvature(model, bowl), Curvature::Convex);
     biyos::TimingTree tree;
     const Lookup lookup(env_->options());
-    const biyos::Deadline deadline(lookup, env_->clock(), env_->interrupt());
+    const Deadline deadline(lookup, env_->clock(), env_->interrupt());
     env_->interrupt().request();
-    const Convexity verdict(model, env_->registry(), lookup, {env_->stream(), tree}, &deadline);
+    const Convexity verdict(model, env_->registry(), lookup, {env_->stream(), tree}, deadline);
     EXPECT_EQ(verdict.curvature(line), Curvature::Affine);
     EXPECT_EQ(verdict.curvature(bowl), Curvature::Unknown);
 }

@@ -110,7 +110,7 @@ Result solve(const Root &root, const Method &method, const Deadline &deadline, T
     }
     const Registry &registry = method.registry;
     const Lookup &lookup = method.lookup;
-    NodeSolve node(root, method, proofs_of(root.model, registry, lookup, timing));
+    NodeSolve node(root, method, proofs_of(root.model, registry, lookup, timing, deadline));
     Explorer explorer(node, registry, lookup, deadline, timing);
     tree::Search search(registry, lookup, node.box());
     const tree::Result searched = search.run(explorer, deadline, timing);
