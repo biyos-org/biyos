@@ -1,0 +1,22 @@
+.form {
+  background: $surface;
+  border: 1px solid $line;
+  border-radius: 4px;
+  padding: 0.25rem 1.5rem;
+  margin: 1.5rem 0 1.75rem;
+  overflow-x: auto;
+}
+
+.form p {
+  margin: 0;
+}
+
+.landing main.content .form {
+  max-width: 50rem;
+}
+
+@media (max-width: 767.98px) {
+  .form mjx-container {
+    font-size: 88% !important;
+  }
+}

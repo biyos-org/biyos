@@ -344,6 +344,9 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
+      - name: Refuse an edited copy of the shared look
+        working-directory: docs/theme/brand
+        run: sha256sum --check --strict SUMS
       - uses: ./.github/actions/lapack
       - uses: actions/setup-python@v7
         with:

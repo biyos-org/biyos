@@ -12,14 +12,14 @@ project:
 book:
   title: biyos
   subtitle: Optimization, honestly
-  favicon: logo/favicon.svg
+  favicon: theme/brand/logo/favicon.svg
   downloads: [pdf]
   search: true
   page-navigation: true
   sidebar:
     logo:
-      light: logo/lockup.svg
-      dark: logo/lockup-reversed.svg
+      light: theme/brand/logo/lockup.svg
+      dark: theme/brand/logo/lockup-reversed.svg
     logo-alt: biyos
     title: false
     style: floating
@@ -84,14 +84,14 @@ filters:
 format:
   html:
     theme:
-      light: [theme/biyos.scss, theme/light.scss]
-      dark: [theme/biyos.scss, theme/dark.scss]
+      light: [theme/brand/look.scss, theme/biyos.scss, theme/brand/light.scss]
+      dark: [theme/brand/look.scss, theme/biyos.scss, theme/brand/dark.scss]
     respect-user-color-scheme: true
     highlight-style:
-      light: theme/code-light.theme
-      dark: theme/code-dark.theme
+      light: theme/brand/code-light.theme
+      dark: theme/brand/code-dark.theme
     include-in-header: theme/fonts.html
-    include-after-body: theme/toc.html
+    include-after-body: theme/brand/toc.html
     html-math-method: mathjax
     toc: true
     toc-location: right-body
@@ -119,7 +119,7 @@ format:
     toc-depth: 1
     toc-title: Contents
     include-in-header: theme/preamble.tex
-    highlight-style: theme/code-light.theme
+    highlight-style: theme/brand/code-light.theme
     colorlinks: true
 
 quartodoc:
