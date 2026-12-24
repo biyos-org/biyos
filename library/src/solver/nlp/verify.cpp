@@ -123,9 +123,8 @@ Recheck::Recheck(ipm::Problem &problem, mpcc::Measure measure)
 {
 }
 
-Real Recheck::stationarity(const Point &point)
+Real Recheck::stationarity(const Point &point, std::span<const Real> lagrangian)
 {
-    const std::span<const Real> lagrangian = lagrangian_.residual(point.x, point.rows);
     for (std::size_t j = 0; j < residual_.size(); ++j)
     {
         residual_[j] = lagrangian[j] - point.bounds[j];
@@ -169,7 +168,19 @@ const stopping::Report &Recheck::verify(const Point &point, stopping::Policy &po
 {
     problem_.rows(point.x, values_);
     take(point);
-    const Real stationary = stationarity(point);
+    const std::span<const Real> lagrangian = lagrangian_.residual(point.x, point.rows);
+    const Evaluated evaluated{.lagrangian = lagrangian,
+                              .gradient = linalg::infinity_norm(lagrangian_.gradient(point.x)),
+                              .objective = problem_.objective(point.x)};
+    return judge(point, evaluated, policy, timing);
+}
+
+const stopping::Report &Recheck::judge(const Point &point,
+                                       const Evaluated &evaluated,
+                                       stopping::Policy &policy,
+                                       Timing timing)
+{
+    const Real stationary = stationarity(point, evaluated.lagrangian);
     bound_multipliers(bounds_, rows_, point, multipliers_);
     add_inequalities(measure_.sides(), measure_.multipliers(), multipliers_);
     gaps_of(bounds_, rows_, point, gaps_);
@@ -184,9 +195,9 @@ const stopping::Report &Recheck::verify(const Point &point, stopping::Policy &po
         .charge = std::nullopt,
         .gap = linalg::one_norm(gaps_),
         .ray = std::nullopt,
-        .scales = {.gradient = linalg::infinity_norm(lagrangian_.gradient(point.x)),
+        .scales = {.gradient = evaluated.gradient,
                    .multipliers = stopping::Multipliers{.rows = point.rows, .bounds = multipliers_},
-                   .objective = problem_.objective(point.x),
+                   .objective = evaluated.objective,
                    .restoration = std::nullopt},
         .iteration = std::nullopt,
         .deadline = nullptr};
