@@ -9,6 +9,7 @@
 
 #include <gtest/gtest.h>
 
+#include <algorithm>
 #include <array>
 #include <cmath>
 #include <span>
@@ -45,6 +46,7 @@ constexpr Real kOutside = 1.01;
 constexpr Real kThird = 1.0 / 3.0;
 constexpr Real kNear = 1e-12;
 constexpr Real kSlight = 3e-9;
+constexpr Real kSteep = 500.0;
 
 constexpr std::array kBarriers{1e-6, 1e-7, 1e-8, 1e-9, 1e-10};
 
@@ -53,6 +55,8 @@ constexpr std::array kRound{
     Shape{.kind = ConeKind::SecondOrder, .dimension = 5},
     Shape{.kind = ConeKind::Rotated, .dimension = 3},
     Shape{.kind = ConeKind::Rotated, .dimension = 6},
+    Shape{.kind = ConeKind::Exponential, .dimension = 3},
+    Shape{.kind = ConeKind::DualExponential, .dimension = 3},
 };
 
 constexpr std::array kPromised{
@@ -65,9 +69,11 @@ constexpr std::array kPromised{
     Shape{.kind = ConeKind::Rotated, .dimension = 2},
     Shape{.kind = ConeKind::Rotated, .dimension = 3},
     Shape{.kind = ConeKind::Rotated, .dimension = 10},
+    Shape{.kind = ConeKind::Exponential, .dimension = 3},
+    Shape{.kind = ConeKind::DualExponential, .dimension = 3},
 };
 
-Reals normal_of(ConeKind kind, std::span<const Real> p)
+Reals quadratic_normal(ConeKind kind, std::span<const Real> p)
 {
     Reals normal = negated(p);
     normal[0] = p[0];
@@ -77,6 +83,44 @@ Reals normal_of(ConeKind kind, std::span<const Real> p)
         normal[1] = p[0];
     }
     return normal;
+}
+
+Real power_at(Real above, Real below)
+{
+    const Real ratio = (std::max)(0.0, above) / (std::max)(0.0, below);
+    return std::clamp(std::log(ratio), -kSteep, kSteep);
+}
+
+Reals exponential_normal(std::span<const Real> p)
+{
+    const Real power = power_at(p[0], p[1]);
+    return {std::exp(-power), power - 1.0, -1.0};
+}
+
+Reals dual_normal(std::span<const Real> p)
+{
+    const Real power = power_at(p[0], -p[2]);
+    return {std::exp(-power), 1.0, -power};
+}
+
+Reals normal_of(ConeKind kind, std::span<const Real> p)
+{
+    switch (kind)
+    {
+    case ConeKind::Nonnegative:
+    case ConeKind::SecondOrder:
+    case ConeKind::Rotated:
+        return quadratic_normal(kind, p);
+    case ConeKind::Exponential:
+        return exponential_normal(p);
+    case ConeKind::DualExponential:
+        return dual_normal(p);
+    case ConeKind::Power:
+    case ConeKind::DualPower:
+    case ConeKind::Semidefinite:
+        break;
+    }
+    return {};
 }
 
 Real noise_at(ConeKind kind, std::span<const Real> u, std::span<const Real> p)

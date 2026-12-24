@@ -15,6 +15,7 @@ add_library(biyos_internal ${internal_kind}
     capi/bricks/solver.cpp
     capi/utils/arrays.cpp
     cones/cone.cpp
+    cones/exponential.cpp
     cones/kinds.cpp
     cones/nonnegative.cpp
     cones/quadratic.cpp

@@ -1,5 +1,6 @@
 #include "cones/cone.hpp"
 
+#include "cones/exponential.hpp"
 #include "cones/kinds.hpp"
 #include "cones/nonnegative.hpp"
 #include "cones/rotated.hpp"
@@ -80,7 +81,9 @@ std::unique_ptr<Cone> make(ConeKind kind, Index dimension)
     case ConeKind::Rotated:
         return std::make_unique<Rotated>(dimension);
     case ConeKind::Exponential:
+        return std::make_unique<Exponential>(dimension, kPrimalFrame);
     case ConeKind::DualExponential:
+        return std::make_unique<Exponential>(dimension, kDualFrame);
     case ConeKind::Power:
     case ConeKind::DualPower:
     case ConeKind::Semidefinite:

@@ -278,8 +278,12 @@ TEST(ConeTest, AxisValues)
     const Reals ones{1.0, 1.0, 1.0};
     const Reals second{1.0, 0.0, 0.0};
     const Reals rotated{half, half, 0.0};
+    const Reals exponential{1.0, 1.0, -1.0};
+    const Reals dual{1.0, 0.0, -1.0};
     EXPECT_EQ(Harness({.kind = ConeKind::Nonnegative, .dimension = 3}).axis(), ones);
     EXPECT_EQ(Harness({.kind = ConeKind::SecondOrder, .dimension = 3}).axis(), second);
+    EXPECT_EQ(Harness({.kind = ConeKind::Exponential, .dimension = 3}).axis(), exponential);
+    EXPECT_EQ(Harness({.kind = ConeKind::DualExponential, .dimension = 3}).axis(), dual);
     const Reals e = Harness({.kind = ConeKind::Rotated, .dimension = 3}).axis();
     for (std::size_t k = 0; k < e.size(); ++k)
     {
@@ -292,6 +296,8 @@ TEST(ConeTest, Degree)
     EXPECT_EQ(Harness({.kind = ConeKind::Nonnegative, .dimension = 4}).cone().degree(), 4);
     EXPECT_EQ(Harness({.kind = ConeKind::SecondOrder, .dimension = 5}).cone().degree(), 2);
     EXPECT_EQ(Harness({.kind = ConeKind::Rotated, .dimension = 6}).cone().degree(), 2);
+    EXPECT_EQ(Harness({.kind = ConeKind::Exponential, .dimension = 3}).cone().degree(), 3);
+    EXPECT_EQ(Harness({.kind = ConeKind::DualExponential, .dimension = 3}).cone().degree(), 3);
     EXPECT_EQ(Harness({.kind = ConeKind::Nonnegative, .dimension = 4}).cone().dimension(), 4);
     EXPECT_EQ(Harness({.kind = ConeKind::Rotated, .dimension = 6}).cone().dimension(), 6);
 }
@@ -329,4 +335,21 @@ TEST(ConeTest, Interior)
     EXPECT_FALSE(rotated.interior(Reals{1.0, nan, 0.0}));
     EXPECT_FALSE(rotated.interior(Reals{inf, 1.0, 0.0}));
     EXPECT_FALSE(rotated.interior(Reals{inf, inf, 0.0}));
+    Harness exponential({.kind = ConeKind::Exponential, .dimension = 3});
+    EXPECT_TRUE(exponential.interior(Reals{2.72, 1.0, 1.0}));
+    EXPECT_FALSE(exponential.interior(Reals{2.71, 1.0, 1.0}));
+    EXPECT_FALSE(exponential.interior(Reals{1.0, 1.0, 0.0}));
+    EXPECT_FALSE(exponential.interior(Reals{1.0, 0.0, -1.0}));
+    EXPECT_FALSE(exponential.interior(Reals{-1.0, -1.0, -1.0}));
+    EXPECT_FALSE(exponential.interior(Reals{nan, 1.0, -1.0}));
+    EXPECT_FALSE(exponential.interior(Reals{inf, 1.0, -1.0}));
+    EXPECT_FALSE(exponential.interior(Reals{1.0, 1.0, -inf}));
+    EXPECT_FALSE(exponential.interior(Reals{1e10, 1e10, -1e-300}));
+    Harness dual({.kind = ConeKind::DualExponential, .dimension = 3});
+    EXPECT_TRUE(dual.interior(Reals{0.37, 0.0, -1.0}));
+    EXPECT_FALSE(dual.interior(Reals{0.36, 0.0, -1.0}));
+    EXPECT_FALSE(dual.interior(Reals{1.0, 1.0, 0.0}));
+    EXPECT_FALSE(dual.interior(Reals{-1.0, 1.0, 1.0}));
+    EXPECT_FALSE(dual.interior(Reals{1.0, nan, -1.0}));
+    EXPECT_FALSE(dual.interior(Reals{1.0, inf, -1.0}));
 }

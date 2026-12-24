@@ -181,6 +181,7 @@ target_link_libraries(test_expr PRIVATE biyos_internal)
 
 biyos_add_test(test_cones
     cones/test_cone.cpp
+    cones/test_exponential.cpp
     cones/test_kinds.cpp
     cones/test_make.cpp
     cones/test_margin.cpp

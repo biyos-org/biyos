@@ -12,6 +12,7 @@
 #include <cmath>
 #include <numbers>
 #include <span>
+#include <vector>
 
 namespace
 {
@@ -38,6 +39,22 @@ using std::numbers::sqrt2;
 constexpr Real kShift = 1e-6;
 constexpr std::array kTops{1.0, 1e4, 1e-4};
 constexpr std::array kShares{1e-3, 1e-6, 1e-9};
+constexpr int kHalvings = 200;
+
+const std::vector<Reals> kSkewed{
+    {0.0, 0.0, 1.0},
+    {0.0, 1.0, 1e5},
+    {-1e5, 1.0, 1e5},
+    {0.0, 1e-5, 1.0},
+    {1e5, 1e-5, 1.0},
+    {-1.0, 5.0, 0.0},
+    {-1.0, 1e5, -1e5},
+    {1e200, -1.0, 1e3},
+    {1e-200, 1.0, -400.0},
+    {1.0, 1e-200, -1.0},
+    {1e150, 1e150, 1e160},
+    {-1e-150, 1e-160, 1e-150},
+};
 
 Real positive(Real value)
 {
@@ -51,6 +68,41 @@ Real rotated_margin(std::span<const Real> u)
     return positive(std::hypot(difference, norm(u.subspan(2))) - sum);
 }
 
+bool exponential_holds(std::span<const Real> u, Real shift)
+{
+    const Real scale = u[1] + shift;
+    return scale > 0.0 && u[0] + shift >= scale * std::exp((u[2] - shift) / scale);
+}
+
+bool dual_holds(std::span<const Real> u, Real shift)
+{
+    const Real scale = shift - u[2];
+    return scale > 0.0 && std::numbers::e * (u[0] + shift) >= scale * std::exp(-u[1] / scale);
+}
+
+using Holds = bool (*)(std::span<const Real> u, Real shift);
+
+Real least_shift(Holds holds, std::span<const Real> u)
+{
+    if (holds(u, 0.0))
+    {
+        return 0.0;
+    }
+    Real below = 0.0;
+    Real above = 1.0;
+    while (!holds(u, above))
+    {
+        below = above;
+        above *= 2.0;
+    }
+    for (int halving = 0; halving < kHalvings; ++halving)
+    {
+        const Real middle = below + (above - below) / 2.0;
+        (holds(u, middle) ? above : below) = middle;
+    }
+    return above;
+}
+
 Real reference_margin(ConeKind kind, std::span<const Real> u)
 {
     switch (kind)
@@ -62,7 +114,9 @@ Real reference_margin(ConeKind kind, std::span<const Real> u)
     case ConeKind::Rotated:
         return rotated_margin(u);
     case ConeKind::Exponential:
+        return least_shift(exponential_holds, u);
     case ConeKind::DualExponential:
+        return least_shift(dual_holds, u);
     case ConeKind::Power:
     case ConeKind::DualPower:
     case ConeKind::Semidefinite:
@@ -140,6 +194,22 @@ TEST(MarginTest, Interior)
         for (int draw = 0; draw < kDraws; ++draw)
         {
             EXPECT_TRUE(tolerances.is_zero(harness.margin(interior_of(shape, engine))));
+        }
+    }
+}
+
+TEST(MarginTest, Skewed)
+{
+    const Tolerances tolerances = biyos::test::tolerances();
+    for (const ConeKind kind : {ConeKind::Exponential, ConeKind::DualExponential})
+    {
+        Harness harness({.kind = kind, .dimension = 3});
+        for (const Reals &u : kSkewed)
+        {
+            SCOPED_TRACE(testing::PrintToString(u));
+            const Real expected = reference_margin(kind, u);
+            const Real margin = harness.margin(u);
+            EXPECT_TRUE(tolerances.compares_equal(margin, expected)) << margin << " " << expected;
         }
     }
 }

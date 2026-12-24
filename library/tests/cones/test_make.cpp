@@ -33,8 +33,6 @@ constexpr std::array kPairs{
 };
 
 constexpr std::array kUnsupported{
-    ConeKind::Exponential,
-    ConeKind::DualExponential,
     ConeKind::Power,
     ConeKind::DualPower,
     ConeKind::Semidefinite,
@@ -60,6 +58,8 @@ TEST(MakeTest, Dimension)
     EXPECT_EQ(make(ConeKind::Nonnegative, 4)->dimension(), 4);
     EXPECT_EQ(make(ConeKind::SecondOrder, 3)->dimension(), 3);
     EXPECT_EQ(make(ConeKind::Rotated, 5)->dimension(), 5);
+    EXPECT_EQ(make(ConeKind::Exponential, 3)->dimension(), 3);
+    EXPECT_EQ(make(ConeKind::DualExponential, 3)->dimension(), 3);
 }
 
 TEST(MakeTest, Unsupported)

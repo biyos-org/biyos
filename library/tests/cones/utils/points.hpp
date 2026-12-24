@@ -21,6 +21,13 @@ struct Shape
     Index dimension;
 };
 
+struct Spot
+{
+    Real scale;
+    Real ratio;
+    Real depth;
+};
+
 inline constexpr std::array kShapes{
     Shape{.kind = ConeKind::Nonnegative, .dimension = 1},
     Shape{.kind = ConeKind::Nonnegative, .dimension = 4},
@@ -30,12 +37,16 @@ inline constexpr std::array kShapes{
     Shape{.kind = ConeKind::Rotated, .dimension = 2},
     Shape{.kind = ConeKind::Rotated, .dimension = 3},
     Shape{.kind = ConeKind::Rotated, .dimension = 6},
+    Shape{.kind = ConeKind::Exponential, .dimension = 3},
+    Shape{.kind = ConeKind::DualExponential, .dimension = 3},
 };
 
 inline constexpr int kDraws = 20;
 
 Tolerances tolerances();
 Reals interior_of(const Shape &shape, Engine &engine);
+Reals exponential_at(const Spot &spot);
+Reals dual_exponential_at(const Spot &spot);
 Reals drawn(Index dimension, Engine &engine);
 Real dot(std::span<const Real> a, std::span<const Real> b);
 Real magnitude(std::span<const Real> a, std::span<const Real> b);
