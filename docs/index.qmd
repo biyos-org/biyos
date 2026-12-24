@@ -6,7 +6,7 @@ body-classes: landing
 
 ::: {.content-visible when-format="html"}
 ::: {.hero}
-[Optimization, honestly.]{.display}
+[A library for mathematical optimization]{.display}
 
 [biyos is being built for nonlinear, conic and mixed-integer optimization. **One C API** states the model, each method is **assembled from interchangeable parts** chosen at run time, and every result says **what was proved**: a global optimum, a local one, or nothing.]{.lead}
 :::

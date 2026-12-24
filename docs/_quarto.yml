@@ -11,7 +11,7 @@ project:
 
 book:
   title: biyos
-  subtitle: Optimization, honestly
+  subtitle: A library for mathematical optimization
   favicon: theme/brand/logo/favicon.svg
   downloads: [pdf]
   search: true
