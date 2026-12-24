@@ -42,18 +42,55 @@ void add(std::vector<Real> &parts, Real value)
 
 }
 
-int biyos::test::exact_sign(std::span<const Term> sum)
+namespace biyos::test
 {
-    std::vector<Real> parts;
-    for (const auto [left, right] : sum)
+
+Exact::Exact(Real value)
+{
+    add(parts_, value);
+}
+
+Exact &Exact::operator+=(const Exact &other)
+{
+    for (const Real part : other.parts_)
     {
-        const Real product = left * right;
-        add(parts, std::fma(left, right, -product));
-        add(parts, product);
+        add(parts_, part);
     }
-    if (parts.empty())
+    return *this;
+}
+
+Exact operator*(const Exact &left, const Exact &right)
+{
+    Exact result;
+    for (const Real a : left.parts_)
+    {
+        for (const Real b : right.parts_)
+        {
+            const Real product = a * b;
+            add(result.parts_, std::fma(a, b, -product));
+            add(result.parts_, product);
+        }
+    }
+    return result;
+}
+
+int Exact::sign() const noexcept
+{
+    if (parts_.empty())
     {
         return 0;
     }
-    return parts.back() > 0.0 ? 1 : -1;
+    return parts_.back() > 0.0 ? 1 : -1;
+}
+
+int exact_sign(std::span<const Term> sum)
+{
+    Exact total;
+    for (const auto [left, right] : sum)
+    {
+        total += Exact(left) * Exact(right);
+    }
+    return total.sign();
+}
+
 }
