@@ -67,11 +67,13 @@ constexpr std::string_view kNamedConflict =
 constexpr std::string_view kSummary =
     "presolve: fixed: removed 0, tightened 0, pinned 0, booked 1, batches 1; "
     "empty: removed 1, tightened 0, pinned 0, booked 0, batches 1; "
-    "singleton: removed 0, tightened 0, pinned 0, booked 0, batches 1";
+    "singleton: removed 0, tightened 0, pinned 0, booked 0, batches 1; "
+    "duplicate: removed 0, tightened 0, pinned 0, booked 0, batches 1";
 constexpr std::string_view kCapped =
     "presolve: fixed: removed 0, tightened 0, pinned 0, booked 0, batches 2; "
     "empty: removed 0, tightened 0, pinned 0, booked 0, batches 2; "
-    "singleton: removed 1, tightened 1, pinned 0, booked 0, batches 1";
+    "singleton: removed 1, tightened 1, pinned 0, booked 0, batches 1; "
+    "duplicate: removed 0, tightened 0, pinned 0, booked 0, batches 1";
 
 Model reducible()
 {
@@ -237,12 +239,17 @@ Line lone_line(Real coefficient, Real lower, Real upper)
             .upper = upper};
 }
 
-Line pair_line(Real lower, Real upper)
+Line scaled_pair(Real scale, Real lower, Real upper)
 {
     return {.constant = 0.0,
-            .terms = {{.variable = 0, .coefficient = 1.0}, {.variable = 1, .coefficient = 1.0}},
+            .terms = {{.variable = 0, .coefficient = scale}, {.variable = 1, .coefficient = scale}},
             .lower = lower,
             .upper = upper};
+}
+
+Line pair_line(Real lower, Real upper)
+{
+    return scaled_pair(1.0, lower, upper);
 }
 
 Linear boxed_pin()
@@ -378,6 +385,24 @@ bool solved(TerminationStatus termination)
 {
     return termination == TerminationStatus::Optimal ||
            termination == TerminationStatus::LocallySolved;
+}
+
+Model doubled(Real lower)
+{
+    Model model = reducible();
+    model.add_functions(std::array{0.0},
+                        std::array<Offset, 2>{0, 3},
+                        {{.variable = 0, .coefficient = 2.0},
+                         {.variable = 1, .coefficient = 2.0},
+                         {.variable = 2, .coefficient = 2.0}});
+    model.add_constraints(
+        std::array{Constraint{.function = 4, .lower = lower, .upper = kInfinity}});
+    return model;
+}
+
+Real combined(const Result &result)
+{
+    return result.point.rows[1] + 2.0 * result.point.rows[2];
 }
 
 std::vector<Index> indices_of(const Reals &values)
@@ -520,6 +545,29 @@ class PresolveTest : public testing::Test
     std::vector<std::string> warned;
 };
 
+Linear merged(Real cost, const Line &first, const Line &second)
+{
+    return {.columns = {continuous(-1.0, 1.0), continuous(-1.0, 1.0)},
+            .lines = {first, second},
+            .costs = {cost, cost},
+            .squares = {}};
+}
+
+Linear overlapping()
+{
+    Line shifted = pair_line(2.0001, kInfinity);
+    shifted.terms.push_back({.variable = 2, .coefficient = 1.0});
+    return {.columns = {continuous(-5.0, 5.0), continuous(-5.0, 5.0), continuous(1.0, 1.0)},
+            .lines = {pair_line(-kInfinity, 1.0), shifted},
+            .costs = {1.0},
+            .squares = {}};
+}
+
+Real sum_of(const Result &result)
+{
+    return result.point.x[0] + result.point.x[1];
+}
+
 }
 
 TEST_F(PresolveTest, Spans)
@@ -530,6 +578,7 @@ TEST_F(PresolveTest, Spans)
     EXPECT_TRUE(spans.contains("presolve/fixed"));
     EXPECT_TRUE(spans.contains("presolve/empty"));
     EXPECT_TRUE(spans.contains("presolve/singleton"));
+    EXPECT_TRUE(spans.contains("presolve/duplicate"));
 }
 
 TEST_F(PresolveTest, Summary)
@@ -787,4 +836,65 @@ TEST_F(PresolveTest, CheckedReplaced)
     EXPECT_TRUE(solved(reduced.termination));
     EXPECT_TRUE(solved(solve_plain(model).termination));
     expect_holds(model, linear.lines, reduced);
+}
+
+TEST_F(PresolveTest, Doubled)
+{
+    const Result reduced = solve(doubled(12.0));
+    const Result plain = solve_plain(doubled(12.0));
+    EXPECT_TRUE(solved(reduced.termination));
+    EXPECT_EQ(reduced.termination, plain.termination);
+    expect_near(reduced.point.x, plain.point.x, "x");
+    expect_near(reduced.point.bounds, plain.point.bounds, "bound");
+    EXPECT_NEAR(reduced.objective, plain.objective, kNear);
+    EXPECT_NEAR(combined(reduced), combined(plain), kNear);
+    EXPECT_TRUE(identical(reduced.point.rows[1], 0.0));
+}
+
+TEST_F(PresolveTest, MergedScaled)
+{
+    const Linear linear =
+        merged(-1000.0, pair_line(-kInfinity, 0.0), scaled_pair(1000.0, -kInfinity, 0.0));
+    const Result reduced = solve(linear_model(linear));
+    EXPECT_TRUE(solved(reduced.termination));
+    EXPECT_NEAR(sum_of(reduced), 0.0, kNear);
+}
+
+TEST_F(PresolveTest, MergedTight)
+{
+    const Linear linear = merged(-1.0, pair_line(-kInfinity, 1.0), pair_line(-kInfinity, 1.0));
+    const Result reduced = solve(at_tolerances(linear, {kCoarse, kTight}));
+    EXPECT_TRUE(solved(reduced.termination));
+    EXPECT_LE(sum_of(reduced), 1.0 + kTight);
+}
+
+TEST_F(PresolveTest, MergedGap)
+{
+    env.options().set_double(Option::FeasAbs, kCoarse);
+    env.options().set_double(Option::FeasRel, kCoarse);
+    const Linear linear =
+        merged(1.0, pair_line(0.0, 1.5), scaled_pair(kCoarse, kCoarse, kInfinity));
+    const Result reduced = solve(linear_model(linear));
+    EXPECT_TRUE(solved(reduced.termination));
+    EXPECT_NEAR(sum_of(reduced), 1.0, kCoarse);
+}
+
+TEST_F(PresolveTest, CheckedDoubled)
+{
+    env.options().set_int(Option::Checking, static_cast<int>(Checking::Full));
+    const Result reduced = solve(doubled(12.0));
+    EXPECT_TRUE(solved(reduced.termination));
+    expect_near(reduced.point.x, solve_plain(doubled(12.0)).point.x, "x");
+}
+
+TEST_F(PresolveTest, RefusedMerge)
+{
+    env.options().set_int(Option::Checking, static_cast<int>(Checking::Full));
+    Model model = linear_model(overlapping());
+    const std::array<Index, 1> fixed{2};
+    model.set_tolerances(Family::Variable, fixed, std::array{kCoarse}, std::array{kCoarse});
+    const Result reduced = solve(model);
+    EXPECT_TRUE(warned.empty());
+    EXPECT_FALSE(solved(reduced.termination));
+    EXPECT_EQ(reduced.termination, solve_plain(model).termination);
 }

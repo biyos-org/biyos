@@ -86,6 +86,7 @@ enum class Option
     NodeLimit = BIYOS_OPT_MAXNODES,
     BranchRule = BIYOS_OPT_BRANCHRULE,
     IpmPairs = BIYOS_OPT_IPMPAIRS,
+    PresolveDuplicate = BIYOS_OPT_PREDUP,
 };
 
 enum class OptionKind

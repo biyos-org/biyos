@@ -104,6 +104,48 @@ Model chained_rows()
     return model_of(columns, lines);
 }
 
+Model parallel_rows()
+{
+    const std::array columns{column(0.0, 10.0), column(0.0, 10.0)};
+    const std::array lines{
+        Line{.constant = 0.0,
+             .terms = {{.variable = 0, .coefficient = 1.0}, {.variable = 1, .coefficient = 1.0}},
+             .lower = 1.0,
+             .upper = 8.0},
+        Line{.constant = 0.0,
+             .terms = {{.variable = 0, .coefficient = 2.0}, {.variable = 1, .coefficient = 2.0}},
+             .lower = 4.0,
+             .upper = 30.0},
+        Line{.constant = 0.0,
+             .terms = {{.variable = 0, .coefficient = 1.0}, {.variable = 1, .coefficient = -1.0}},
+             .lower = -kInfinity,
+             .upper = 3.0},
+    };
+    return model_of(columns, lines);
+}
+
+Model hidden_rows()
+{
+    const std::array columns{column(0.0, 10.0), column(0.0, 10.0), column(-10.0, 10.0)};
+    const std::array lines{
+        Line{.constant = 0.0,
+             .terms = {{.variable = 2, .coefficient = 2.0}},
+             .lower = 6.0,
+             .upper = 6.0},
+        Line{.constant = 0.0,
+             .terms = {{.variable = 0, .coefficient = 1.0},
+                       {.variable = 1, .coefficient = 1.0},
+                       {.variable = 2, .coefficient = 1.0}},
+             .lower = -kInfinity,
+             .upper = 8.0},
+        Line{.constant = 0.0,
+             .terms = {{.variable = 0, .coefficient = 2.0}, {.variable = 1, .coefficient = 2.0}},
+             .lower = -kInfinity,
+             .upper = 8.0},
+    };
+    return model_of(columns, lines);
+}
+
 class Recorder : public Presolver
 {
   public:
@@ -417,23 +459,17 @@ TEST_F(EngineTest, Summary)
     EXPECT_EQ(messages[0].text,
               "presolve: fixed: removed 0, tightened 0, pinned 0, booked 2, batches 1; "
               "empty: removed 1, tightened 0, pinned 0, booked 0, batches 1; "
-              "singleton: removed 0, tightened 0, pinned 0, booked 0, batches 1");
+              "singleton: removed 0, tightened 0, pinned 0, booked 0, batches 1; "
+              "duplicate: removed 0, tightened 0, pinned 0, booked 0, batches 1");
     EXPECT_EQ(messages[0].fields,
-              (std::vector<std::string>{"fixed.removed=0",
-                                        "fixed.tightened=0",
-                                        "fixed.pinned=0",
-                                        "fixed.booked=2",
-                                        "fixed.batches=1",
-                                        "empty.removed=1",
-                                        "empty.tightened=0",
-                                        "empty.pinned=0",
-                                        "empty.booked=0",
-                                        "empty.batches=1",
-                                        "singleton.removed=0",
-                                        "singleton.tightened=0",
-                                        "singleton.pinned=0",
-                                        "singleton.booked=0",
-                                        "singleton.batches=1"}));
+              (std::vector<std::string>{
+                  "fixed.removed=0",     "fixed.tightened=0",     "fixed.pinned=0",
+                  "fixed.booked=2",      "fixed.batches=1",       "empty.removed=1",
+                  "empty.tightened=0",   "empty.pinned=0",        "empty.booked=0",
+                  "empty.batches=1",     "singleton.removed=0",   "singleton.tightened=0",
+                  "singleton.pinned=0",  "singleton.booked=0",    "singleton.batches=1",
+                  "duplicate.removed=0", "duplicate.tightened=0", "duplicate.pinned=0",
+                  "duplicate.booked=0",  "duplicate.batches=1"}));
 }
 
 TEST_F(EngineTest, SummaryPasses)
@@ -508,4 +544,46 @@ TEST_F(EngineTest, SingletonOff)
     EXPECT_TRUE(reduction.steps.empty());
     EXPECT_TRUE(reduction.matrix.row(0).kept);
     EXPECT_EQ(batches(tree_, "singleton"), 0);
+}
+
+TEST_F(EngineTest, Duplicates)
+{
+    Engine engine = made();
+    const Reduction reduction = reduced(engine, parallel_rows());
+    EXPECT_FALSE(reduction.conflict.has_value());
+    EXPECT_FALSE(reduction.matrix.row(0).kept);
+    EXPECT_TRUE(reduction.matrix.row(1).kept);
+    EXPECT_TRUE(reduction.matrix.row(2).kept);
+    EXPECT_TRUE(identical(reduction.matrix.row(1).bounds.lower, 4.0));
+    EXPECT_TRUE(identical(reduction.matrix.row(1).bounds.upper, 16.0));
+    EXPECT_EQ(reduction.matrix.row(1).origins.upper.row, 0);
+    ASSERT_EQ(reduction.steps.size(), 1U);
+    EXPECT_EQ(reduction.steps[0].slot, 3U);
+    EXPECT_EQ(reduction.steps[0].row, 0);
+    EXPECT_EQ(reduction.steps[0].into, 1);
+}
+
+TEST_F(EngineTest, DuplicatesLast)
+{
+    Engine engine = made();
+    const Reduction reduction = reduced(engine, hidden_rows());
+    EXPECT_FALSE(reduction.conflict.has_value());
+    EXPECT_TRUE(reduction.matrix.column(2).booked);
+    EXPECT_FALSE(reduction.matrix.row(1).kept);
+    EXPECT_TRUE(reduction.matrix.row(2).kept);
+    ASSERT_FALSE(reduction.steps.empty());
+    EXPECT_EQ(reduction.steps.back().slot, 3U);
+    EXPECT_EQ(reduction.steps.back().row, 1);
+    EXPECT_EQ(reduction.steps.back().into, 2);
+    EXPECT_EQ(batches(tree_, "duplicate"), 1);
+}
+
+TEST_F(EngineTest, DuplicateOff)
+{
+    switch_off(Option::PresolveDuplicate);
+    Engine engine = made();
+    const Reduction reduction = reduced(engine, parallel_rows());
+    EXPECT_TRUE(reduction.steps.empty());
+    EXPECT_TRUE(reduction.matrix.row(1).kept);
+    EXPECT_EQ(batches(tree_, "duplicate"), 0);
 }
