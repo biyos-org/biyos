@@ -339,6 +339,7 @@ biyos_add_test(test_linalg
     linalg/lu/utils/basis.cpp
     linalg/lu/utils/bounds.cpp
     linalg/lu/utils/dense.cpp
+    linalg/lu/utils/state.cpp
     linalg/numeric/test_budget.cpp
     linalg/numeric/test_entries.cpp
     linalg/numeric/test_split.cpp

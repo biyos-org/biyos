@@ -10,6 +10,7 @@
 #include "draws.hpp"
 #include "linalg/lu/lu.hpp"
 #include "refusal.hpp"
+#include "state.hpp"
 
 #include <gtest/gtest.h>
 
@@ -56,6 +57,7 @@ using biyos::test::random_vector;
 using biyos::test::refusal;
 using biyos::test::repaired;
 using biyos::test::residual_violations;
+using biyos::test::same;
 using biyos::test::Solved;
 using biyos::test::Term;
 using biyos::test::transposed_agreement_of;
@@ -376,30 +378,6 @@ Basis triangle()
         {Term{.row = 1, .value = 1.0}},
     };
     return basis_of(2, columns, sequence(2));
-}
-
-bool same(const std::vector<Real> &a, const std::vector<Real> &b)
-{
-    if (a.size() != b.size())
-    {
-        return false;
-    }
-    for (std::size_t k = 0; k < a.size(); ++k)
-    {
-        if (!identical(a[k], b[k]))
-        {
-            return false;
-        }
-    }
-    return true;
-}
-
-bool same(const Factors &a, const Factors &b)
-{
-    return a.rows == b.rows && a.positions == b.positions && same(a.pivots, b.pivots) &&
-           a.lower.starts == b.lower.starts && a.lower.indices == b.lower.indices &&
-           same(a.lower.values, b.lower.values) && a.upper.starts == b.upper.starts &&
-           a.upper.indices == b.upper.indices && same(a.upper.values, b.upper.values);
 }
 
 TEST_F(LuTest, Random)
