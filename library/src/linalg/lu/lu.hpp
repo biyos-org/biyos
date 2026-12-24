@@ -38,6 +38,7 @@ class Lu
   private:
     lu::Product product() const noexcept;
     void load(Index size);
+    void touch() noexcept;
     void check_factor() const;
     void check_complete() const;
     void check_size(std::span<const Real> x) const;
