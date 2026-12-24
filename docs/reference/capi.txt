@@ -258,6 +258,7 @@ value BIYOS_OPT_BRANCHRULE The id of `branchrule`.
 value BIYOS_OPT_IPMPAIRS The id of `ipm_pairs`.
 value BIYOS_OPT_PREDUP The id of `pre_dup`.
 value BIYOS_OPT_PROPPASSES The id of `prop_passes`.
+value BIYOS_OPT_PROPTIGHTEN The id of `prop_tighten`.
 since 0.1.0
 
 table Checking

@@ -590,10 +590,19 @@ constexpr std::array kTable{
                "little at every pass without end. No solve reads it yet.",
         .versions = {.since = {0, 1, 0}},
     },
+    OptionSpec{
+        .id = Option::PropTighten,
+        .name = "prop_tighten",
+        .scope = Scope::Model,
+        .rule = BoolRule{.default_value = true},
+        .doc = "Let a solve run bound propagation before presolve and end the solve when it proves "
+               "the model infeasible. No solve reads it yet.",
+        .versions = {.since = {0, 1, 0}},
+    },
 };
 
 static_assert(well_formed(kTable, kProject));
-static_assert(kTable.size() == static_cast<std::size_t>(Option::PropPasses));
+static_assert(kTable.size() == static_cast<std::size_t>(Option::PropTighten));
 
 }
 

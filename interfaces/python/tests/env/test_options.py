@@ -79,6 +79,7 @@ DEFAULTS = {
     "ipm_pairs": "penalty",
     "pre_dup": True,
     "prop_passes": 8,
+    "prop_tighten": True,
 }
 
 VALUES = {
@@ -146,6 +147,7 @@ VALUES = {
     "ipm_pairs": "penalty",
     "pre_dup": False,
     "prop_passes": 3,
+    "prop_tighten": False,
 }
 
 ENVIRONMENT = {"threads"}
