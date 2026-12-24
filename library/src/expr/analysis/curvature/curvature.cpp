@@ -5,12 +5,11 @@
 #include "core/numbers.hpp"
 #include "core/text/text.hpp"
 #include "expr/analysis/curvature/arithmetic.hpp"
-#include "expr/analysis/curvature/bends.hpp"
 #include "expr/analysis/curvature/exponents.hpp"
 #include "expr/analysis/curvature/logic.hpp"
+#include "expr/analysis/curvature/outline.hpp"
 #include "expr/analysis/curvature/segments.hpp"
 #include "expr/analysis/curvature/shape.hpp"
-#include "expr/analysis/curvature/waves.hpp"
 #include "expr/analysis/intervals/interval.hpp"
 #include "expr/graph/graph.hpp"
 #include "expr/graph/node.hpp"
@@ -79,56 +78,41 @@ Curvature outer_of(const Graph &graph,
         return sum_curvature(graph.coefficients(node), arguments);
     case Operator::Product:
         return product_curvature(graph.constant(node), operands, arguments);
-    case Operator::Negation:
-        return unary(bend(kNegation, operands[0]), arguments);
     case Operator::Division:
         return quotient_curvature(operands[0], operands[1], arguments);
+    case Operator::Negation:
+    case Operator::Exp:
+    case Operator::Log:
+    case Operator::Sqrt:
+    case Operator::Sin:
+    case Operator::Cos:
+    case Operator::Tan:
+    case Operator::Abs:
+    case Operator::Asin:
+    case Operator::Acos:
+    case Operator::Atan:
+    case Operator::Sinh:
+    case Operator::Cosh:
+    case Operator::Tanh:
+    case Operator::Asinh:
+    case Operator::Acosh:
+    case Operator::Atanh:
+    case Operator::Entropy:
+    case Operator::Erf:
+    {
+        const Outline outline = outline_of(graph.op(node), graph.constant(node));
+        return unary(outline.profile(operands[0]), arguments);
+    }
     case Operator::ConstantPower:
         return unary(power_bend(operands[0], graph.constant(node)), arguments);
     case Operator::Power:
         return power_curvature(operands[0], operands[1], arguments);
-    case Operator::Exp:
-        return unary(bend(kExp, operands[0]), arguments);
-    case Operator::Log:
-        return unary(bend(kLog, operands[0]), arguments);
-    case Operator::Sqrt:
-        return unary(bend(kSqrt, operands[0]), arguments);
-    case Operator::Sin:
-        return unary(wave(kSine, operands[0]), arguments);
-    case Operator::Cos:
-        return unary(wave(kCosine, operands[0]), arguments);
-    case Operator::Tan:
-        return unary(wave(kTangent, operands[0]), arguments);
-    case Operator::Abs:
-        return unary(bend(kAbs, operands[0]), arguments);
     case Operator::Max:
         return largest_curvature(operands, arguments);
     case Operator::Min:
         return smallest_curvature(operands, arguments);
-    case Operator::Asin:
-        return unary(bend(kAsin, operands[0]), arguments);
-    case Operator::Acos:
-        return unary(bend(kAcos, operands[0]), arguments);
-    case Operator::Atan:
-        return unary(bend(kAtan, operands[0]), arguments);
-    case Operator::Sinh:
-        return unary(bend(kSinh, operands[0]), arguments);
-    case Operator::Cosh:
-        return unary(bend(kCosh, operands[0]), arguments);
-    case Operator::Tanh:
-        return unary(bend(kTanh, operands[0]), arguments);
-    case Operator::Asinh:
-        return unary(bend(kAsinh, operands[0]), arguments);
-    case Operator::Acosh:
-        return unary(bend(kAcosh, operands[0]), arguments);
-    case Operator::Atanh:
-        return unary(bend(kAtanh, operands[0]), arguments);
-    case Operator::Entropy:
-        return unary(bend(kEntropy, operands[0]), arguments);
     case Operator::SignPower:
         return unary(sign_bend(operands[0], graph.constant(node)), arguments);
-    case Operator::Erf:
-        return unary(bend(kErf, operands[0]), arguments);
     case Operator::PiecewiseLinear:
         return unary(segments(piecewise_linear_of(graph, node), operands[0]), arguments);
     case Operator::Atan2:

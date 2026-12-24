@@ -4,6 +4,8 @@
 #include "expr/analysis/curvature/shape.hpp"
 #include "expr/analysis/intervals/interval.hpp"
 
+#include <cstdint>
+
 namespace biyos
 {
 
@@ -16,7 +18,6 @@ struct Domain
 
 template <typename T> struct Split
 {
-    Interval at;
     T below;
     T above;
     T across;
@@ -25,29 +26,29 @@ template <typename T> struct Split
 struct Bend
 {
     Domain domain;
+    Interval at = Interval::empty();
+    bool pole = false;
     Split<Curvature> curvature;
     Split<Monotonicity> monotonicity;
 };
 
 template <typename T> constexpr Split<T> everywhere(T value) noexcept
 {
-    return {.at = {0.0, 0.0}, .below = value, .above = value, .across = value};
+    return {.below = value, .above = value, .across = value};
 }
 
-template <typename T> constexpr Split<T> at_zero(T below, T above, T across) noexcept
+template <typename T> constexpr Split<T> split(T below, T above, T across) noexcept
 {
-    return {.at = {0.0, 0.0}, .below = below, .above = above, .across = across};
+    return {.below = below, .above = above, .across = across};
 }
+
+inline constexpr Interval kOrigin{0.0, 0.0};
 
 inline constexpr Domain kReals{.closure = Interval::entire()};
 inline constexpr Domain kNonnegatives{.closure = {0.0, kInfinity}};
 inline constexpr Domain kPositives{
     .closure = {0.0, kInfinity},
     .open_lower = true,
-};
-inline constexpr Domain kNegatives{
-    .closure = {-kInfinity, 0.0},
-    .open_upper = true,
 };
 
 extern const Bend kNegation;
@@ -67,6 +68,8 @@ extern const Bend kAtanh;
 extern const Bend kEntropy;
 extern const Bend kErf;
 
+Arcs arcs_over(const Bend &shape, Interval box) noexcept;
+Arc arc_at(const Bend &shape, std::int64_t position) noexcept;
 Profile bend(const Bend &shape, Interval child) noexcept;
 
 }

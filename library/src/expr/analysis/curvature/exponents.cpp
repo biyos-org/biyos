@@ -15,12 +15,6 @@ namespace biyos
 namespace
 {
 
-constexpr Bend kUnknown{
-    .domain = kReals,
-    .curvature = everywhere(Curvature::Unknown),
-    .monotonicity = everywhere(Monotonicity::Unknown),
-};
-
 constexpr Bend kFlat{
     .domain = kReals,
     .curvature = everywhere(Curvature::Affine),
@@ -35,20 +29,23 @@ constexpr Bend kLinear{
 
 constexpr Bend kParabola{
     .domain = kReals,
+    .at = kOrigin,
     .curvature = everywhere(Curvature::Convex),
     .monotonicity =
-        at_zero(Monotonicity::Nonincreasing, Monotonicity::Nondecreasing, Monotonicity::Unknown),
+        split(Monotonicity::Nonincreasing, Monotonicity::Nondecreasing, Monotonicity::Unknown),
 };
 
 constexpr Bend kCubic{
     .domain = kReals,
-    .curvature = at_zero(Curvature::Concave, Curvature::Convex, Curvature::Unknown),
+    .at = kOrigin,
+    .curvature = split(Curvature::Concave, Curvature::Convex, Curvature::Unknown),
     .monotonicity = everywhere(Monotonicity::Nondecreasing),
 };
 
 constexpr Bend kOddRoot{
     .domain = kReals,
-    .curvature = at_zero(Curvature::Convex, Curvature::Concave, Curvature::Unknown),
+    .at = kOrigin,
+    .curvature = split(Curvature::Convex, Curvature::Concave, Curvature::Unknown),
     .monotonicity = everywhere(Monotonicity::Nondecreasing),
 };
 
@@ -71,15 +68,21 @@ constexpr Bend kReciprocal{
 };
 
 constexpr Bend kEvenReciprocal{
-    .domain = kNegatives,
-    .curvature = everywhere(Curvature::Convex),
-    .monotonicity = everywhere(Monotonicity::Nondecreasing),
+    .domain = kReals,
+    .at = kOrigin,
+    .pole = true,
+    .curvature = split(Curvature::Convex, Curvature::Convex, Curvature::Unknown),
+    .monotonicity =
+        split(Monotonicity::Nondecreasing, Monotonicity::Nonincreasing, Monotonicity::Unknown),
 };
 
 constexpr Bend kOddReciprocal{
-    .domain = kNegatives,
-    .curvature = everywhere(Curvature::Concave),
-    .monotonicity = everywhere(Monotonicity::Nonincreasing),
+    .domain = kReals,
+    .at = kOrigin,
+    .pole = true,
+    .curvature = split(Curvature::Concave, Curvature::Convex, Curvature::Unknown),
+    .monotonicity =
+        split(Monotonicity::Nonincreasing, Monotonicity::Nonincreasing, Monotonicity::Unknown),
 };
 
 bool is_whole(Real value) noexcept
@@ -92,7 +95,7 @@ bool is_even(Real value) noexcept
     return is_zero(std::fmod(value, 2.0));
 }
 
-const Bend &whole_power(Interval base, Real exponent) noexcept
+const Bend &whole_power(Real exponent) noexcept
 {
     if (exponent > 0.0)
     {
@@ -102,18 +105,12 @@ const Bend &whole_power(Interval base, Real exponent) noexcept
         }
         return exponent > 1.0 ? kCubic : kLinear;
     }
-    if (base.lower() >= 0.0)
-    {
-        return kReciprocal;
-    }
-    if (base.upper() <= 0.0)
-    {
-        return is_even(exponent) ? kEvenReciprocal : kOddReciprocal;
-    }
-    return kUnknown;
+    return is_even(exponent) ? kEvenReciprocal : kOddReciprocal;
 }
 
-const Bend &power_shape(Interval base, Real exponent) noexcept
+}
+
+const Bend &power_shape(Real exponent) noexcept
 {
     if (is_zero(exponent))
     {
@@ -121,7 +118,7 @@ const Bend &power_shape(Interval base, Real exponent) noexcept
     }
     if (is_whole(exponent))
     {
-        return whole_power(base, exponent);
+        return whole_power(exponent);
     }
     if (exponent < 0.0)
     {
@@ -130,20 +127,23 @@ const Bend &power_shape(Interval base, Real exponent) noexcept
     return exponent > 1.0 ? kSuperlinear : kSublinear;
 }
 
+const Bend &sign_shape(Real exponent) noexcept
+{
+    if (exponent > 1.0)
+    {
+        return kCubic;
+    }
+    return exponent < 1.0 ? kOddRoot : kLinear;
 }
 
 Profile power_bend(Interval base, Real exponent) noexcept
 {
-    return bend(power_shape(base, exponent), base);
+    return bend(power_shape(exponent), base);
 }
 
 Profile sign_bend(Interval base, Real exponent) noexcept
 {
-    if (exponent > 1.0)
-    {
-        return bend(kCubic, base);
-    }
-    return bend(exponent < 1.0 ? kOddRoot : kLinear, base);
+    return bend(sign_shape(exponent), base);
 }
 
 Curvature power_curvature(Interval base, Interval exponent, std::span<Argument> arguments) noexcept
