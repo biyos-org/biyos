@@ -1,11 +1,15 @@
 #include "spectrum.hpp"
 
 #include "core/numbers.hpp"
+#include "draws.hpp"
 #include "linalg/sparse/block.hpp"
 #include "systems.hpp"
 
 #include <algorithm>
+#include <array>
+#include <bit>
 #include <cmath>
+#include <cstdint>
 #include <span>
 #include <vector>
 
@@ -20,6 +24,7 @@ using linalg::Block;
 constexpr int kSweeps = 64;
 constexpr Real kSettled = 0x1p-50;
 constexpr Real kCutoff = 0x1p-30;
+constexpr std::array<Index, 4> kHadamard{64, 16, 4, 1};
 
 Real off_squares(const Block &a)
 {
@@ -86,6 +91,48 @@ void sweep(Block &a)
     }
 }
 
+Index hadamard_size(Index rest)
+{
+    return *std::ranges::find_if(kHadamard, [rest](Index size) { return size <= rest; });
+}
+
+Real hadamard(Index i, Index j, Index size)
+{
+    const int parity = std::popcount(static_cast<std::uint32_t>(i & j)) % 2;
+    return (parity == 0 ? 1.0 : -1.0) / std::sqrt(static_cast<Real>(size));
+}
+
+void rotate_block(std::span<const Real> values, Index start, Index size, Block &a)
+{
+    for (Index j = 0; j < size; ++j)
+    {
+        for (Index i = 0; i < size; ++i)
+        {
+            Real sum = 0.0;
+            for (Index k = 0; k < size; ++k)
+            {
+                const Real value = values[to_size(start + k)];
+                sum += hadamard(i, k, size) * value * hadamard(j, k, size);
+            }
+            a.at(start + i, start + j) = sum;
+        }
+    }
+}
+
+Block rotated(std::span<const Real> values)
+{
+    const Index n = to_index(values.size());
+    Block a(n, n);
+    Index start = 0;
+    while (start < n)
+    {
+        const Index size = hadamard_size(n - start);
+        rotate_block(values, start, size, a);
+        start += size;
+    }
+    return a;
+}
+
 }
 
 Real largest(std::span<const Real> values)
@@ -137,6 +184,29 @@ Inertia inertia_of(std::span<const Real> eigenvalues)
         }
     }
     return inertia;
+}
+
+Block with_spectrum(std::span<const Real> values, std::uint64_t seed)
+{
+    Engine engine(seed);
+    const Block a = rotated(values);
+    const Index n = a.rows();
+    const std::vector<Index> order = shuffled(engine, n);
+    std::vector<Real> signs(to_size(n));
+    for (Real &sign : signs)
+    {
+        sign = signed_draw(engine, 1.0);
+    }
+    Block b(n, n);
+    for (Index j = 0; j < n; ++j)
+    {
+        for (Index i = 0; i < n; ++i)
+        {
+            const Real sign = signs[to_size(i)] * signs[to_size(j)];
+            b.at(i, j) = sign * a.at(order[to_size(i)], order[to_size(j)]);
+        }
+    }
+    return b;
 }
 
 }

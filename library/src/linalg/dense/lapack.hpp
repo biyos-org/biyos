@@ -64,6 +64,13 @@ void dsycon_3_(const char *uplo,
                Index *info,
                std::size_t uplo_length);
 
+void dpotrf_(const char *uplo,
+             const Index *n,
+             Real *a,
+             const Index *lda,
+             Index *info,
+             std::size_t uplo_length);
+
 void dgemm_(const char *transa,
             const char *transb,
             const Index *m,

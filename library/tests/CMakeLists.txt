@@ -86,6 +86,7 @@ biyos_add_test(test_allocation
     io/test_allocation.cpp
     ipm/test_allocation.cpp
     ipm/utils/quadratic.cpp
+    linalg/dense/test_allocation.cpp
     linalg/factor/test_allocation.cpp
     linalg/lu/test_allocation.cpp
     linalg/lu/utils/basis.cpp
@@ -319,6 +320,7 @@ biyos_add_test(test_linalg
     linalg/test_ruiz.cpp
     linalg/test_scale.cpp
     linalg/test_systems.cpp
+    linalg/dense/test_cholesky.cpp
     linalg/dense/test_interchange.cpp
     linalg/dense/test_parts.cpp
     linalg/dense/test_tile.cpp

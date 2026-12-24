@@ -263,11 +263,13 @@ add_library(biyos_internal ${internal_kind}
     ipm/utils/progress.cpp
     ipm/utils/trial.cpp
     linalg/bricks.cpp
+    linalg/dense/cholesky.cpp
     linalg/dense/inertia.cpp
     linalg/dense/interchange.cpp
     linalg/dense/lapack.cpp
     linalg/dense/ldl.cpp
     linalg/dense/parts.cpp
+    linalg/dense/symmetric.cpp
     linalg/dense/tile.cpp
     linalg/factor/factor.cpp
     linalg/factor/lapack.cpp
