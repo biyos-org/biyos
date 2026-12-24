@@ -43,6 +43,7 @@ using biyos::test::Quadratic;
 
 constexpr Real kNear = 1e-5;
 constexpr Real kInside = 0.9;
+constexpr Real kCoarse = 1e16;
 constexpr int kPasses = 8;
 constexpr Real kNaN = std::numeric_limits<Real>::quiet_NaN();
 
@@ -205,6 +206,27 @@ TEST_F(FbbtTest, KeptBox)
     EXPECT_EQ(field_of(iterations_.at(0), "moved"), "2");
     EXPECT_EQ(box.lower, (std::vector{0.0, 0.0}));
     EXPECT_EQ(box.upper, (std::vector{1.0, 1.0}));
+}
+
+TEST_F(FbbtTest, RoundedTotal)
+{
+    Model model;
+    model.add_variables(std::vector<Variable>(3, continuous(0.0, 0.1)));
+    const Index row = add_function(model,
+                                   kCoarse,
+                                   {{.variable = 0, .coefficient = 1.0},
+                                    {.variable = 1, .coefficient = 1.0},
+                                    {.variable = 2, .coefficient = 1.0}},
+                                   {});
+    add_row(model, row, kCoarse + 6.0, kInfinity);
+    model.set_tolerances(biyos::Family::Constraint,
+                         std::array<Index, 1>{0},
+                         std::array{0.0},
+                         std::array{0.0});
+    Box box = box_of(model);
+    EXPECT_TRUE(tighten(model, box).empty);
+    ASSERT_EQ(messages_.size(), 1U);
+    EXPECT_EQ(messages_[0].text, "constraint 0 proves the box empty");
 }
 
 TEST_F(FbbtTest, CrossedColumn)
