@@ -6,6 +6,7 @@
 #include "model/model.hpp"
 #include "presolve/derive.hpp"
 #include "presolve/matrix.hpp"
+#include "presolve/side.hpp"
 
 #include <gtest/gtest.h>
 

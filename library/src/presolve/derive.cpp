@@ -4,6 +4,7 @@
 #include "core/numeric/limits.hpp"
 #include "core/numeric/tolerances.hpp"
 #include "presolve/matrix.hpp"
+#include "presolve/side.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -33,38 +34,6 @@ bool beyond(Side side, Noisy derived, Noisy bound) noexcept
     return false;
 }
 
-}
-
-Side opposite(Side side) noexcept
-{
-    switch (side)
-    {
-    case Side::Lower:
-        return Side::Upper;
-    case Side::Upper:
-        return Side::Lower;
-    }
-    return side;
-}
-
-Real &bound_at(Bounds &bounds, Side side) noexcept
-{
-    return side == Side::Lower ? bounds.lower : bounds.upper;
-}
-
-Real bound_at(const Bounds &bounds, Side side) noexcept
-{
-    return side == Side::Lower ? bounds.lower : bounds.upper;
-}
-
-Origin &origin_at(Origins &origins, Side side) noexcept
-{
-    return side == Side::Lower ? origins.lower : origins.upper;
-}
-
-const Origin &origin_at(const Origins &origins, Side side) noexcept
-{
-    return side == Side::Lower ? origins.lower : origins.upper;
 }
 
 Noisy bound_of(const Column &column, Side side, const Tolerances &tolerances) noexcept

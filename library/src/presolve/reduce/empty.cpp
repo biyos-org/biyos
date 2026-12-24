@@ -7,6 +7,7 @@
 #include "presolve/matrix.hpp"
 #include "presolve/reduce/reduce.hpp"
 #include "presolve/reduction.hpp"
+#include "presolve/side.hpp"
 
 #include <optional>
 

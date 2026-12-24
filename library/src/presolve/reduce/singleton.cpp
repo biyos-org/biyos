@@ -10,6 +10,7 @@
 #include "presolve/matrix.hpp"
 #include "presolve/reduce/reduce.hpp"
 #include "presolve/reduction.hpp"
+#include "presolve/side.hpp"
 
 #include <algorithm>
 #include <array>
@@ -25,7 +26,6 @@ namespace
 {
 
 constexpr Real kRoundings = 2.0;
-constexpr std::array kSides{Side::Lower, Side::Upper};
 
 struct Single
 {
