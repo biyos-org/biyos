@@ -32,6 +32,7 @@ using biyos::Offset;
 using biyos::Option;
 using biyos::Real;
 using biyos::presolve::Box;
+using biyos::presolve::Cause;
 using biyos::presolve::kNone;
 using biyos::presolve::Matrix;
 using biyos::presolve::Multipliers;
@@ -618,6 +619,7 @@ TEST_F(DuplicateTest, Conflict)
     EXPECT_EQ(reduction.conflict->family, Family::Constraint);
     EXPECT_EQ(reduction.conflict->index, 0);
     EXPECT_EQ(reduction.conflict->other, 1);
+    EXPECT_EQ(reduction.conflict->cause, Cause::Doubt);
     EXPECT_TRUE(reduction.matrix.row(0).kept);
     EXPECT_TRUE(identical(reduction.matrix.row(1).bounds.lower, merged_value));
     EXPECT_TRUE(reduction.steps.empty());

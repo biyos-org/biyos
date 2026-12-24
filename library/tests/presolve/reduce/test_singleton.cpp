@@ -37,6 +37,7 @@ using biyos::Real;
 using biyos::Tolerances;
 using biyos::Variable;
 using biyos::presolve::Box;
+using biyos::presolve::Cause;
 using biyos::presolve::Column;
 using biyos::presolve::kNone;
 using biyos::presolve::Multipliers;
@@ -556,14 +557,39 @@ TEST_F(SingletonTest, Conflict)
     ASSERT_TRUE(reduction.conflict.has_value());
     EXPECT_EQ(reduction.conflict->family, Family::Constraint);
     EXPECT_EQ(reduction.conflict->index, 0);
+    EXPECT_EQ(reduction.conflict->cause, Cause::Bound);
+    EXPECT_EQ(reduction.conflict->column, 0);
+    EXPECT_EQ(reduction.conflict->origins.lower.row, 0);
+    EXPECT_EQ(reduction.conflict->origins.upper.row, kNone);
     EXPECT_TRUE(reduction.matrix.row(0).kept);
     EXPECT_TRUE(identical(reduction.matrix.column(0).bounds.lower, 0.0));
+    EXPECT_EQ(reduction.matrix.column(0).origins.lower.row, kNone);
+}
+
+TEST_F(SingletonTest, CrossedSides)
+{
+    const Reduction reduction =
+        reduced(one_row(column(-kInfinity, kInfinity), single(1.0, 0.0, 2.0, 1.0)), kRow);
+    ASSERT_TRUE(reduction.conflict.has_value());
+    EXPECT_EQ(reduction.conflict->cause, Cause::Bound);
+    EXPECT_EQ(reduction.conflict->origins.lower.row, 0);
+    EXPECT_EQ(reduction.conflict->origins.upper.row, 0);
+    EXPECT_EQ(reduction.matrix.column(0).origins.lower.row, kNone);
+}
+
+TEST_F(SingletonTest, RefusedPin)
+{
+    const Reduction reduction =
+        reduced(one_row(column(0.0, 1.0), single(1.0, 0.0, 1.0 + 1.5e-6, kInfinity)), kRow);
+    ASSERT_TRUE(reduction.conflict.has_value());
+    EXPECT_EQ(reduction.conflict->index, 0);
+    EXPECT_EQ(reduction.conflict->cause, Cause::Doubt);
 }
 
 TEST_F(SingletonTest, ConflictStops)
 {
     const std::array lines{single(1.0, 0.0, 1.0 + 2.5e-6, kInfinity),
-                           single(1.0, 0.0, -kInfinity, 0.5)};
+                           single(1.0, 0.0, -kInfinity, -0.5)};
     const Reduction reduction = reduced(one_column(column(0.0, 1.0), lines), kRows);
     ASSERT_TRUE(reduction.conflict.has_value());
     EXPECT_EQ(reduction.conflict->index, 0);

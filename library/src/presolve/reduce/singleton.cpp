@@ -57,12 +57,22 @@ bool owns(const Column &column, Side side, const Step &step, const Box &box) noe
     return derived && kept(bound_at(box, step.column, side), bound_at(column.bounds, side));
 }
 
-Outcome bound(Matrix &matrix,
-              const Single &single,
-              const Candidates &candidates,
-              const Tolerances &tolerances,
-              Queue &changes)
+Conflict conflict_of(const Single &single, const Column &column, Outcome outcome) noexcept
 {
+    return {.family = Family::Constraint,
+            .index = single.row,
+            .cause = outcome == Outcome::Crossed ? Cause::Bound : Cause::Doubt,
+            .column = single.column,
+            .origins = column.origins};
+}
+
+void bound(Reduction &reduction,
+           const Single &single,
+           const Candidates &candidates,
+           const Tolerances &tolerances,
+           Queue &changes)
+{
+    Matrix &matrix = reduction.matrix;
     const Index k = single.column;
     Column column = matrix.column(k);
     if (confine(column.extent, candidates))
@@ -73,8 +83,10 @@ Outcome bound(Matrix &matrix,
     switch (outcome)
     {
     case Outcome::Same:
+        break;
     case Outcome::Crossed:
     case Outcome::Refused:
+        reduction.conflict = conflict_of(single, column, outcome);
         break;
     case Outcome::Narrowed:
         matrix.narrow_column(k, column.bounds.band, column.edges);
@@ -84,7 +96,6 @@ Outcome bound(Matrix &matrix,
         changes.columns.push_back(k);
         break;
     }
-    return outcome;
 }
 
 std::optional<Single> single_of(const Matrix &matrix, Index row, const Tolerances &tolerances)
@@ -128,9 +139,9 @@ void Singleton::do_reduce(const Queue &queue, Reduction &reduction, Queue &chang
         {
             continue;
         }
-        if (stops(bound(matrix, *single, *candidates, tolerances_, changes)))
+        bound(reduction, *single, *candidates, tolerances_, changes);
+        if (reduction.conflict)
         {
-            reduction.conflict = Conflict{.family = Family::Constraint, .index = i};
             return;
         }
         matrix.remove(i);
