@@ -411,7 +411,9 @@ add_library(biyos_internal ${internal_kind}
     relax/extended/components.cpp
     relax/extended/layout.cpp
     relax/extended/products.cpp
+    relax/extended/relaxation.cpp
     relax/extended/scope.cpp
+    relax/extended/update.cpp
     relax/prover.cpp
     relax/quadratic.cpp
     simplex/form/balance.cpp

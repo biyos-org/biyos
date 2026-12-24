@@ -1,6 +1,7 @@
 #include "values.hpp"
 
 #include "core/numbers.hpp"
+#include "core/numeric/finite.hpp"
 #include "exact.hpp"
 #include "expr/forms/terms.hpp"
 #include "expr/graph/graph.hpp"
@@ -124,6 +125,38 @@ Point lifted(const Columns &columns, std::span<const Real> users)
                                     : value_of(std::get<Form>(definition), x));
     }
     return x;
+}
+
+bool within(const Exact &value, Real lower, Real upper)
+{
+    const auto above = [&](Real side)
+    {
+        Exact gap = value;
+        gap += Exact(-side);
+        return gap.sign();
+    };
+    return (!bounded(lower) || above(lower) >= 0) && (!bounded(upper) || above(upper) <= 0);
+}
+
+bool satisfied(const Model &model, Index row, const Point &point)
+{
+    const auto [function, lower, upper] = model.constraint(row);
+    return within(value_of(model, function, point), lower, upper);
+}
+
+bool holds(const Model &model, Index first, const Point &point)
+{
+    bool held = true;
+    for (Index row = first; row < model.n_constraints(); ++row)
+    {
+        held = held && satisfied(model, row, point);
+    }
+    for (Index j = 0; j < model.n_variables(); ++j)
+    {
+        const Variable &column = model.variable(j);
+        held = held && within(point[to_size(j)], column.lower, column.upper);
+    }
+    return held;
 }
 
 }
