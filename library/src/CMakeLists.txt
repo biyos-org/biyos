@@ -417,6 +417,7 @@ add_library(biyos_internal ${internal_kind}
     presolve/reduce/singleton.cpp
     presolve/unmet.cpp
     relax/convexity.cpp
+    relax/envelopes/line.cpp
     relax/envelopes/product.cpp
     relax/envelopes/square.cpp
     relax/envelopes/touch.cpp
