@@ -1,6 +1,6 @@
 # Solving {#sec-solve}
 
-`BIYOS_solve` solves a model with the interior point method and returns a result. A model with integer variables also takes a tree search ([Integer variables](#sec-integer)). This chapter solves a small problem:
+`BIYOS_solve` solves a model with the interior point method and returns a result. A model with integer variables also takes a tree search ([Integer variables](#sec-integer)). A small example is the problem
 
 $$
 \begin{aligned}

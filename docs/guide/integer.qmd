@@ -1,6 +1,6 @@
 # Integer variables {#sec-integer}
 
-`BIYOS_solve` also solves a model whose variables are binary or integer. This chapter solves:
+`BIYOS_solve` also solves a model whose variables are binary or integer, such as:
 
 $$
 \begin{aligned}

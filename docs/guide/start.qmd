@@ -51,7 +51,7 @@ It prints `biyos 0.1.0`.
 
 ## From Python {#sec-start-python}
 
-The package calls the C API through `ctypes`, so every rule of this book holds in Python too. The first program becomes:
+The package calls the C API through `ctypes`, so the rules of the C API hold in Python too. The first program becomes:
 
 ```{.python file="examples/code/python/start.py"}
 ```

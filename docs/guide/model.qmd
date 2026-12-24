@@ -1,12 +1,12 @@
 # Building a model {#sec-model}
 
-A model holds one problem. This chapter builds a small one in C, step by step, then the same one in Python.
+A model holds one problem. A C program builds it record by record, and Python writes it as expressions.
 
 ## Records {#sec-model-parts}
 
 A model is made of records: variables, functions, constraints, objectives, indicators, complements, cones and special ordered sets. Functions sit in one table. A constraint, an objective or another record built on functions names them by index instead of holding its own, so one function can serve several records.
 
-![The model of this chapter. Each constraint and each objective names a function by its index, and $f_0$ serves both a constraint and an objective.](../figures/families.svg){#fig-families}
+![A model with three variables and three functions. Each constraint and each objective names a function by its index, and $f_0$ serves both a constraint and an objective.](../figures/families.svg){#fig-families}
 
 The model of @fig-families has three variables and three functions. It bounds $f_0$ between 1 and 5 and holds $f_1$ at zero. It minimizes $f_2$, then maximizes $f_0$ while $f_2$ stays within 0.5 of its minimum:
 

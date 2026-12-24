@@ -2,7 +2,7 @@
 
 ## The problem {#sec-form-problem}
 
-biyos is built for problems of the form
+A model of biyos is a problem of the form
 
 $$
 \begin{aligned}

@@ -1,6 +1,6 @@
 # The Python API {#sec-pyapi}
 
-Every public class, function and method of the package `biyos`, generated from its docstrings and its annotations. The package ships its annotations, so an editor or a type checker reads the same types. [The Python package](#sec-python) describes the package, and [The C API](#sec-capi) gives the rules each method follows.
+The package `biyos` has the classes, functions and methods below. It ships its type annotations, which editors and type checkers read. [The Python package](#sec-python) describes the package, and [The C API](#sec-capi) gives the rules each method follows.
 
 ::: {source="reference/_python/index.qmd.qmd"}
 :::
