@@ -6,6 +6,7 @@
 #include "core/numeric/tolerances.hpp"
 
 #include <algorithm>
+#include <cmath>
 
 namespace biyos::ipm
 {
@@ -30,6 +31,41 @@ Real relaxed_lower(Real lower, Band own, const Tolerances &tolerances) noexcept
 Real relaxed_upper(Real upper, Band own, const Tolerances &tolerances) noexcept
 {
     return shifted(upper, kRelaxation * tolerances.allowance(upper, own));
+}
+
+bool loosen_lower(Real &held, const Miss &miss, const Tolerances &tolerances) noexcept
+{
+    Real mirrored = -held;
+    const Miss opposite{.value = -miss.value, .bound = -miss.bound, .own = miss.own};
+    const bool moved = loosen_upper(mirrored, opposite, tolerances);
+    held = -mirrored;
+    return moved;
+}
+
+bool loosen_upper(Real &held, const Miss &miss, const Tolerances &tolerances) noexcept
+{
+    const Real allowance = tolerances.allowance(miss.bound, miss.own);
+    const Real limit = shifted(miss.bound, allowance);
+    const bool missed = miss.value > held + Tolerances::bound_move(held);
+    if (!missed || !(miss.value < limit))
+    {
+        return false;
+    }
+    held = (std::min)(miss.value + kRelaxation * allowance, limit);
+    return true;
+}
+
+bool loosen_target(Real &held, const Miss &miss, const Tolerances &tolerances) noexcept
+{
+    const Real allowance = tolerances.allowance(miss.bound, miss.own);
+    const Real distance = std::abs(miss.value - miss.bound);
+    const Real least = std::abs(held - miss.bound) + kRelaxation * allowance;
+    if (!(distance > least && distance <= allowance))
+    {
+        return false;
+    }
+    held = miss.value;
+    return true;
 }
 
 }

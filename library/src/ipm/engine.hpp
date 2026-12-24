@@ -140,6 +140,7 @@ class Engine
     Standing standing();
     bool take_step();
     void moved(const Accepted &accepted, Index nonfinite);
+    bool loosened();
     bool restored(std::string_view text);
     Recovery *recovery();
     void leave();

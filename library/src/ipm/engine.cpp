@@ -151,6 +151,7 @@ Resumed Engine::resume(const Iterate &from, Real mu, Index first, Exit &exit)
     iterate_.s = from.s;
     iterate_.lambda = from.lambda;
     iterate_.w = from.w;
+    blocks_.loosen(form_);
     form_.evaluate(iterate_.x, values_, timing_);
     roles_.barrier->reset();
     progress_.mu = mu;
@@ -316,7 +317,7 @@ bool Engine::searched(std::span<const Real> hessian)
     {
         return stepped();
     }
-    return restored("the line search found no acceptable step");
+    return loosened() || restored("the line search found no acceptable step");
 }
 
 bool Engine::stepped()
@@ -507,6 +508,25 @@ void Engine::moved(const Accepted &accepted, Index nonfinite)
     progress_.accept = accepted.kind;
 }
 
+bool Engine::loosened()
+{
+    if (exit_ != nullptr || measures_.feasibility.verdict != stopping::Verdict::Passed)
+    {
+        return false;
+    }
+    const Timer timer(timing_.stream, timing_.tree, "ipm", "loosen");
+    if (!form_.loosen(values_.rows, iterate_.s, tolerances_))
+    {
+        return false;
+    }
+    inform(timing_.stream, "the bounds of the missed rows move within the feasibility tolerance");
+    blocks_.loosen(form_);
+    roles_.globalization->reset();
+    restored_ = false;
+    moved({}, 0);
+    return true;
+}
+
 bool Engine::restored(std::string_view text)
 {
     if (measures_.feasibility.verdict == stopping::Verdict::Passed || recovery() == nullptr)
@@ -569,7 +589,7 @@ Recovery *Engine::recovery()
     }
     const Timer timer(timing_.stream, timing_.tree, "ipm", "recovery");
     recovery_ = std::make_unique<Recovery>(
-        Inner{.problem = *inner, .brick = *roles_.restore, .outer = form_.counts()},
+        Inner{.problem = *inner, .brick = *roles_.restore, .outer = form_},
         registry_,
         lookup_,
         preset_,

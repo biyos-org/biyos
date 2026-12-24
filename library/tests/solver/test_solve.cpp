@@ -637,6 +637,56 @@ TEST_P(SolveTest, Crossed)
     EXPECT_LE(result.point.x[0], kUpper);
 }
 
+TEST_P(SolveTest, Missed)
+{
+    const Model model = biyos::test::short_row(biyos::test::continuous(3.0, 10.0), 5e-9);
+    for (const Model &missed : {model, biyos::test::doubled(model)})
+    {
+        for (const bool presolve : {true, false})
+        {
+            SCOPED_TRACE(presolve);
+            env.options().set_bool(Option::Presolve, presolve);
+            const Result result = solve(missed);
+            expect_solved(result, kLocal);
+            expect_near(result.point.x, {3.0, 0.0}, "x");
+        }
+    }
+}
+
+TEST_P(SolveTest, MissedPinned)
+{
+    env.options().set_bool(Option::Presolve, false);
+    const Model model = biyos::test::short_row(biyos::test::continuous(3.0, 3.0), 5e-9);
+    const Result result = solve(model);
+    expect_solved(result, kLocal);
+    expect_near(result.point.x, {3.0, 0.0}, "x");
+}
+
+TEST_P(SolveTest, MissedTarget)
+{
+    env.options().set_bool(Option::Presolve, false);
+    const Result result = solve(biyos::test::scaled_row(4e7 + 0.2));
+    expect_solved(result, kLocal);
+    expect_near(result.point.x, {4.0}, "x");
+}
+
+TEST_P(SolveTest, MissedBeyond)
+{
+    const Model model = biyos::test::short_row(biyos::test::continuous(3.0, 10.0), 5e-7);
+    for (const Model &missed : {model, biyos::test::doubled(model)})
+    {
+        for (const bool presolve : {true, false})
+        {
+            SCOPED_TRACE(presolve);
+            env.options().set_bool(Option::Presolve, presolve);
+            const Result result = solve(missed);
+            EXPECT_EQ(result.termination, TerminationStatus::LocallyInfeasible);
+            EXPECT_EQ(result.claim, Claim::Local);
+            EXPECT_EQ(result.primal, ResultStatus::Infeasible);
+        }
+    }
+}
+
 TEST_P(SolveTest, UndefinedRow)
 {
     for (int status : kUndefined)

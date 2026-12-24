@@ -153,6 +153,7 @@ using biyos::stopping::kStationarity;
 using biyos::stopping::Measures;
 using biyos::stopping::slots_of;
 using biyos::stopping::threshold_of;
+using biyos::stopping::Verdict;
 using biyos::test::below;
 using biyos::test::boxed;
 using biyos::test::Chain;
@@ -202,6 +203,9 @@ constexpr Real kStrict = 1e-6;
 constexpr Real kLenient = 1.0;
 constexpr Real kTight = 1e-9;
 constexpr Real kRaised = 1e-2;
+constexpr Real kMissed = 5e-7;
+constexpr std::string_view kMoved =
+    "the bounds of the missed rows move within the feasibility tolerance";
 constexpr std::string_view kSingular =
     "the KKT matrix is singular, so its constraint block is shifted";
 
@@ -1199,6 +1203,26 @@ class EngineTest : public testing::Test
         return u;
     }
 
+    void expect_moved(Problem &problem, const Reals &start)
+    {
+        options.set_string(Option::IpmGlobalize, "refused");
+        const Outcome outcome = solve(problem, start);
+        expect_numeric(outcome);
+        const Check &feasibility = check_of(outcome.report, kFeasibility);
+        EXPECT_EQ(feasibility.verdict, Verdict::Passed);
+        EXPECT_NEAR(feasibility.value, kMissed, kTight);
+        ASSERT_EQ(messages.size(), 2U);
+        EXPECT_EQ(messages[0].level, EventLevel::Info);
+        EXPECT_EQ(messages[0].module, "ipm");
+        EXPECT_EQ(messages[0].text, kMoved);
+        EXPECT_EQ(messages[1].text, "the line search found no acceptable step");
+        ASSERT_EQ(iterations.size(), 2U);
+        EXPECT_GT(number(iterations[0], "primal"), 0.0);
+        EXPECT_EQ(number(iterations[1], "primal"), 0.0);
+        EXPECT_EQ(field(iterations[1], "step"), "0");
+        EXPECT_EQ(field(iterations[1], "trials"), "0");
+    }
+
     std::string zero_warning()
     {
         warnings.clear();
@@ -1597,6 +1621,18 @@ TEST_F(EngineTest, Search)
     EXPECT_EQ(outcome.iterations, 0);
     ASSERT_EQ(warnings.size(), 1U);
     EXPECT_EQ(warnings[0].text, "the line search found no acceptable step");
+}
+
+TEST_F(EngineTest, Loosened)
+{
+    Quadratic problem = below(1.0);
+    expect_moved(problem, {1.0 + kMissed});
+}
+
+TEST_F(EngineTest, LoosenedTarget)
+{
+    Quadratic problem = loose();
+    expect_moved(problem, {1.0 + kMissed, 0.0});
 }
 
 TEST_F(EngineTest, Strengthened)

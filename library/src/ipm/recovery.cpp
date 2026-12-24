@@ -80,7 +80,7 @@ Recovery::Recovery(Inner inner,
                    Stopping preset,
                    const Deadline &deadline,
                    Timing timing)
-    : brick_(inner.brick), form_(Form::build(inner.problem, lookup, timing)),
+    : brick_(inner.brick), outer_(inner.outer), form_(Form::build(inner.problem, lookup, timing)),
       engine_(form_,
               inner_roles(registry, lookup, form_, timing),
               registry,
@@ -89,13 +89,14 @@ Recovery::Recovery(Inner inner,
               stopping::restoration_slots_of(preset),
               deadline,
               timing),
-      start_(engine_.iterate()), x_(to_size(inner.outer.variables)),
-      s_(to_size(inner.outer.slacks)), timing_(timing)
+      start_(engine_.iterate()), x_(to_size(outer_.counts().variables)),
+      s_(to_size(outer_.counts().slacks)), timing_(timing)
 {
 }
 
 Resumed Recovery::run(const Entry &entry, Index first, const Target &target)
 {
+    form_.adopt(outer_);
     const Real mu = brick_.start(entry, start_);
     Return exit(brick_, target, x_, s_, timing_);
     return engine_.resume(start_, mu, first, exit);

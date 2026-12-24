@@ -48,6 +48,7 @@ class Blocks
               Real mu,
               std::span<Real> out) const noexcept;
     Index widen(std::span<const Real> u, Real floor) noexcept;
+    void loosen(const Form &form) noexcept;
     std::vector<Real> least(const Form &form, Real mu) const;
     std::vector<Index> take(std::span<const Real> z,
                             std::span<const Real> least,

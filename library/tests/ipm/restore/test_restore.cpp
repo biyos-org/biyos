@@ -106,6 +106,7 @@ using biyos::test::cone;
 using biyos::test::Counting;
 using biyos::test::equality;
 using biyos::test::failure;
+using biyos::test::Function;
 using biyos::test::Quadratic;
 using biyos::test::Row;
 using biyos::test::Shaped;
@@ -121,6 +122,10 @@ constexpr Real kCentred = 0.1;
 constexpr Real kLowered = 1e-3;
 constexpr Real kFar = 1e6;
 constexpr Real kShrink = 0.9;
+constexpr Real kLoose = 1e-2;
+constexpr Real kMissed = 5e-3;
+constexpr Real kThin = 2e-4;
+constexpr int kLeaving = 3;
 constexpr Real kNan = std::numeric_limits<Real>::quiet_NaN();
 
 using Events = std::vector<Event>;
@@ -180,6 +185,17 @@ Quadratic disc(Real lower = -kInfinity)
     return {{.linear = {1.0, 2.0}, .quadratic = {}}, variables, rows};
 }
 
+Quadratic shell()
+{
+    const std::vector<Bound> variables{{.lower = -kInfinity, .upper = kInfinity},
+                                       {.lower = -kInfinity, .upper = kInfinity}};
+    const Function square{.linear = {0.0, 0.0}, .quadratic = {2.0, 0.0, 0.0, 2.0}};
+    const std::vector<Row> rows{
+        {.function = square, .bound = {.lower = -kInfinity, .upper = 1.0}},
+        {.function = square, .bound = {.lower = 1.0 + kMissed, .upper = kInfinity}}};
+    return {{.linear = {1.0, 2.0}, .quadratic = {}}, variables, rows};
+}
+
 Quadratic single()
 {
     const std::vector<Bound> variables{{.lower = -kInfinity, .upper = kInfinity}};
@@ -224,6 +240,29 @@ class Refused final : public Globalization
 
     Gate &gate_;
 };
+
+class Leaving final : public Globalization
+{
+  private:
+    void do_prepare(const Setup &) override {}
+    std::optional<Accepted> do_accept(Trial &, Lengths lengths, Real) override
+    {
+        if (++turns_ == kLeaving)
+        {
+            return Accepted{.lengths = lengths};
+        }
+        return std::nullopt;
+    }
+    bool do_acceptable(const Measures &, Real) const noexcept override { return false; }
+    void do_reset() noexcept override {}
+
+    int turns_ = 0;
+};
+
+std::unique_ptr<Globalization> make_leaving(const Lookup &)
+{
+    return std::make_unique<Leaving>();
+}
 
 Factory<Globalization> refused(Gate &gate)
 {
@@ -411,6 +450,7 @@ class RestorationTest : public testing::Test
     {
         biyos::solver::add_bricks(env.registry(), env.pool());
         env.registry().add<Globalization>("refused", {}, refused(gate));
+        env.registry().add<Globalization>("leaving", {}, make_leaving);
         env.registry().add<Barrier>("counted", {}, counted(restorations));
         env.registry().add<Restoration>("lowered", {}, lowered(kLowered));
         env.registry().add<Restoration>("broken", {}, lowered(kNan));
@@ -447,6 +487,16 @@ class RestorationTest : public testing::Test
                                  deadline,
                                  timing,
                                  referee);
+    }
+
+    void expect_kept(Problem &problem)
+    {
+        options.set_string(Option::IpmGlobalize, "leaving");
+        options.set_double(Option::FeasAbs, kLoose);
+        const Outcome outcome = solve(problem, {std::sqrt(1.0 + kMissed), 0.0}, "feasibility");
+        const std::vector<Real> &x = outcome.iterate.x;
+        EXPECT_NEAR(x[0] * x[0] + x[1] * x[1], 1.0 + kMissed, kThin);
+        EXPECT_EQ(texts(messages, EventLevel::Debug), (Texts{kStarts, kEnds}));
     }
 
     std::vector<Real> recovered(Problem &problem, std::vector<Real> x, std::vector<Real> s)
@@ -920,6 +970,18 @@ TEST_F(RestorationTest, Lowered)
     const Events inner = inside(log);
     ASSERT_FALSE(inner.empty());
     EXPECT_LE(std::stod(field(inner.front(), "mu")), kLowered);
+}
+
+TEST_F(RestorationTest, Loosened)
+{
+    Quadratic problem = shell();
+    expect_kept(problem);
+}
+
+TEST_F(RestorationTest, LoosenedTarget)
+{
+    Quadratic problem = disc(1.0);
+    expect_kept(problem);
 }
 
 TEST_F(RestorationTest, Distant)
