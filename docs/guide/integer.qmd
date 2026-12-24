@@ -36,7 +36,7 @@ objective 20.000 at (4, 0)
 bound 20.000 after 5 nodes
 ```
 
-Termination 101 is `BIYOS_TRM_OPTIMAL` and claim 2 is `BIYOS_CLM_GLOBAL`: no integer point is better. `BIYOS_getresbnd` reads the bound the search proved and `BIYOS_getnresnode` the number of nodes. An integer variable takes exactly an integer, so a cast to `int` loses nothing.
+Termination 101 is `BIYOS_TRM_OPTIMAL` and claim 2 is `BIYOS_CLM_GLOBAL`: no integer point that meets the constraints is better by more than the gap the search stops at. `BIYOS_getresbnd` reads the bound the search proved and `BIYOS_getnresnode` the number of nodes. An integer variable takes exactly an integer, so a cast to `int` loses nothing.
 
 ## When the claim is global {#sec-integer-claim}
 

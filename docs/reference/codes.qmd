@@ -167,7 +167,7 @@ A node has the kind `BIYOS_EVTKND_NODE` and an empty text. A node dropped withou
 | `id` | The number of the node in the order the search made them, 0 for the root. |
 | `depth` | Its depth, 0 for the root. |
 | `bound` | Its bound. |
-| `proved` | 1 when the bound or the infeasibility of the node is proved, 0 otherwise. |
+| `proved` | 1 when the bound is proved for the points that meet the model exactly or, at an infeasible node, when the infeasibility is proved, 0 otherwise. |
 | `outcome` | `bounded`, `infeasible`, or `unresolved` when the method gave no finite point. |
 | `split` | The number of nodes it was split into. |
 | `open` | The number of nodes left to solve. |

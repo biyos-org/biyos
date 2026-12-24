@@ -162,10 +162,11 @@ class Result(Held):
         Returns
         -------
         val
-            The bound: no objective value on the feasible set is better.
-            ``-inf`` when minimising and ``inf`` when maximising if the
-            solve proved none, and the other way round when a tree search
-            proved the model infeasible.
+            The bound: no point that meets every bound and constraint of
+            the model exactly has a better objective. ``-inf`` when
+            minimising and ``inf`` when maximising if the solve proved
+            none, and the other way round when a tree search found no
+            point and proved that none meets the model exactly.
 
         See Also
         --------

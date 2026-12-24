@@ -12,8 +12,8 @@ class Termination(IntEnum):
     ----------
     NONE
         No solve has ended, or one stopped at a point where a convergence
-        test fails, or a tree search ended with no incumbent and proved
-        nothing.
+        test fails, or a tree search ended with no incumbent and a node
+        the method could not settle.
     OPTIMAL
         A global optimum was found and proved, with ``Claim.GLOBAL``.
     LOCAL
@@ -34,8 +34,9 @@ class Termination(IntEnum):
     NODE_LIMIT
         The node limit of a tree search was reached.
     INFEASIBLE
-        The model was proved infeasible. The dual status says whether a
-        certificate comes with it.
+        The model was proved infeasible. After a tree search, no point
+        meets the constraints even within their tolerances. The dual
+        status says whether a certificate comes with it.
     LOCALLY_INFEASIBLE
         The solve reached a local minimum of the infeasibility that is not
         zero, or every node a tree search did not split ended infeasible
