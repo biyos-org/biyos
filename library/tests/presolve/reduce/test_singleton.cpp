@@ -27,7 +27,6 @@ namespace
 using biyos::Family;
 using biyos::identical;
 using biyos::Index;
-using biyos::kEpsilon;
 using biyos::kInfinity;
 using biyos::Model;
 using biyos::Offset;
@@ -109,6 +108,16 @@ Line shifted(Real coefficient, Real lower, Real upper)
 Model offset_row(Variable variable, Real offset, const Line &line)
 {
     return model_of(std::array{variable, column(offset, offset)}, std::array{line});
+}
+
+Model thin()
+{
+    Model model = offset_row(column(0.0, kInfinity),
+                             99.9862874527135,
+                             shifted(-1e-300, 99.98628745271348, kInfinity));
+    const std::array<Index, 1> row{0};
+    model.set_tolerances(Family::Constraint, row, std::array{0.0}, std::array{1e-16});
+    return model;
 }
 
 Model quadratic_beside()
@@ -315,9 +324,9 @@ TEST_F(SingletonTest, ZeroTolerance)
     env_.options().set_double(Option::FeasRel, 0.0);
     const Reduction reduction =
         reduced(one_row(column(0.0, 10.0), single(2.0, 0.0, 3.0, kInfinity)), kRow);
-    const Column &bounded = reduction.matrix.column(0);
-    EXPECT_TRUE(identical(bounded.bounds.lower, 1.5));
-    EXPECT_TRUE(identical(bounded.bounds.band.absolute, 3.0 * kEpsilon));
+    EXPECT_TRUE(reduction.matrix.row(0).kept);
+    EXPECT_TRUE(reduction.steps.empty());
+    EXPECT_TRUE(identical(reduction.matrix.column(0).bounds.lower, 0.0));
 }
 
 TEST_F(SingletonTest, TwoRows)
@@ -394,6 +403,17 @@ TEST_F(SingletonTest, WithinMargin)
     EXPECT_TRUE(identical(bounded.bounds.lower, bounded.bounds.upper));
     EXPECT_GE(bounded.bounds.lower, 1.0);
     EXPECT_LE(bounded.bounds.lower, 1.0 + 1.5e-6);
+}
+
+TEST_F(SingletonTest, ThinKept)
+{
+    const Reduction reduction = reduced_beside(thin(), kRow);
+    const Column &bounded = reduction.matrix.column(0);
+    EXPECT_TRUE(reduction.matrix.row(0).kept);
+    EXPECT_FALSE(reduction.conflict.has_value());
+    EXPECT_TRUE(reduction.steps.empty());
+    EXPECT_TRUE(identical(bounded.bounds.lower, 0.0));
+    EXPECT_TRUE(identical(bounded.bounds.upper, kInfinity));
 }
 
 TEST_F(SingletonTest, Conflict)

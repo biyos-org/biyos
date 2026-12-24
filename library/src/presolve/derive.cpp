@@ -55,15 +55,15 @@ std::optional<Candidate> candidate_of(const Relation &relation,
     const Real unit = kRoundings * kEpsilon;
     const Real rounding =
         relation.constant.noise + (unit * std::abs(difference) + unit * allowance);
-    const Reach reach = reach_of(allowance, relation.chained, rounding, scale);
-    const Real value = difference / coefficient;
-    if (!std::isfinite(value) || !std::isfinite(reach.full))
+    const Derived derived{.value = difference / coefficient,
+                          .rounding = rounding / scale,
+                          .reach = reach_of(allowance, relation.chained, rounding, scale)};
+    const bool finite = std::isfinite(derived.value) && std::isfinite(derived.reach.full);
+    if (!finite || derived.reach.radius < derived.rounding)
     {
         return std::nullopt;
     }
-    return Candidate{.side = side_of(row_side, coefficient),
-                     .bound = bound,
-                     .derived = {.value = value, .rounding = rounding / scale, .reach = reach}};
+    return Candidate{.side = side_of(row_side, coefficient), .bound = bound, .derived = derived};
 }
 
 }

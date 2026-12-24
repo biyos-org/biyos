@@ -172,6 +172,20 @@ TEST(DerivationTest, Radius)
     EXPECT_LE(kScale * radius, tolerances.allowance(0.0, Band{}));
 }
 
+TEST(DerivationTest, Thin)
+{
+    constexpr Real kCoefficient = 2.0;
+    const Tolerances tolerances = tolerances_at(kFeastol);
+    const Real allowance = tolerances.allowance(0.0, Band{});
+    Relation relation{.constant = {.value = 0.0, .noise = 0.49 * allowance},
+                      .coefficient = kCoefficient,
+                      .chained = 0.0,
+                      .bounds = {.lower = 0.0, .upper = kInfinity, .band = Band{}}};
+    EXPECT_TRUE(candidates_of(relation, tolerances).has_value());
+    relation.constant.noise = 0.51 * allowance;
+    EXPECT_FALSE(candidates_of(relation, tolerances).has_value());
+}
+
 TEST(DerivationTest, Largest)
 {
     const Relation relation{.constant = {.value = 0.0, .noise = 0.0},
