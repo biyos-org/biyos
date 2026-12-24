@@ -3,7 +3,6 @@
 #include "core/numeric/limits.hpp"
 #include "core/numeric/tolerances.hpp"
 #include "core/options/lookup.hpp"
-#include "core/options/options.hpp"
 #include "expr/graph/node.hpp"
 #include "fixture.hpp"
 #include "model/evaluation/evaluation.hpp"
@@ -14,7 +13,6 @@
 
 #include <gtest/gtest.h>
 
-#include <algorithm>
 #include <array>
 #include <cmath>
 #include <cstddef>
@@ -57,6 +55,7 @@ constexpr std::array kExponents{2.0, 3.0, 0.5, 1.5, -1.0, -2.0};
 constexpr std::array kSigned{0.5, 1.5, 2.0, 3.0};
 constexpr std::array kKinks{-2.0, -0.5, 1.0, 3.0};
 constexpr std::array kHeights{1.0, -1.0, 0.5, 2.0};
+constexpr std::array kHalves{0.0, 0.5, -0.5};
 constexpr std::array kSteps{0.0, 0.5, 2.0, 8.0, -0.5, -2.0, -8.0};
 
 Real spread(Engine &engine)
@@ -64,7 +63,27 @@ Real spread(Engine &engine)
     return kReach * (2.0 * unit(engine) - 1.0);
 }
 
-Variable column_of(Engine &engine, bool whole)
+Real shifted(Engine &engine, const Tolerances &tolerances, std::span<const Real> steps, Real bound)
+{
+    if (!std::isfinite(bound))
+    {
+        return bound;
+    }
+    return bound + steps[pick(engine, steps.size())] * tolerances.allowance(bound, Band{});
+}
+
+Variable integer_of(Engine &engine, const Tolerances &tolerances, Real lower, Real upper)
+{
+    if (std::floor(upper) >= std::ceil(lower) && pick(engine, 2) == 0)
+    {
+        return biyos::test::integer(lower, upper);
+    }
+    const Real first = shifted(engine, tolerances, kHalves, std::round(lower));
+    const Real last = shifted(engine, tolerances, kHalves, std::round(upper));
+    return biyos::test::integer(first, last);
+}
+
+Variable column_of(Engine &engine, const Tolerances &tolerances)
 {
     Real lower = spread(engine);
     Real upper = spread(engine);
@@ -74,11 +93,8 @@ Variable column_of(Engine &engine, bool whole)
     }
     lower = pick(engine, 6) == 0 ? -kInfinity : lower;
     upper = pick(engine, 6) == 0 ? kInfinity : upper;
-    if (whole && std::floor(upper) >= std::ceil(lower))
-    {
-        return biyos::test::integer(lower, upper);
-    }
-    return biyos::test::continuous(lower, upper);
+    return pick(engine, 3) == 0 ? integer_of(engine, tolerances, lower, upper)
+                                : biyos::test::continuous(lower, upper);
 }
 
 Offset condition(Model &model, int op, Offset left, Offset right)
@@ -178,12 +194,12 @@ Offset root_of(Model &model, Operator op, const Nodes &x, Engine &engine)
     return x[0];
 }
 
-Model model_of(Operator op, Engine &engine)
+Model model_of(Operator op, Engine &engine, const Tolerances &tolerances)
 {
     Model model;
     for (Index j = 0; j < kVariables; ++j)
     {
-        model.add_variables(std::array{column_of(engine, j == 2 && pick(engine, 3) == 0)});
+        model.add_variables(std::array{column_of(engine, tolerances)});
     }
     Nodes x{};
     for (Index j = 0; j < kVariables; ++j)
@@ -203,16 +219,22 @@ Model model_of(Operator op, Engine &engine)
     return model;
 }
 
-Real inside(Engine &engine, const Variable &column)
+Real accepted(const Tolerances &tolerances, const Variable &column, Real whole)
+{
+    if (!tolerances.satisfies_lower(whole, column.lower))
+    {
+        return whole + 1.0;
+    }
+    return tolerances.satisfies_upper(whole, column.upper) ? whole : whole - 1.0;
+}
+
+Real inside(Engine &engine, const Tolerances &tolerances, const Variable &column)
 {
     const Real lower = std::isfinite(column.lower) ? column.lower : -2.0 * kReach;
     const Real upper = std::isfinite(column.upper) ? column.upper : 2.0 * kReach;
     const Real value = lower + (upper - lower) * unit(engine);
-    if (column.kind == VariableKind::Integer)
-    {
-        return std::clamp(std::round(value), std::ceil(column.lower), std::floor(column.upper));
-    }
-    return value;
+    return column.kind == VariableKind::Integer ? accepted(tolerances, column, std::round(value))
+                                                : value;
 }
 
 class Sampler
@@ -243,10 +265,6 @@ class Sampler
             {
                 return false;
             }
-            if (column.kind == VariableKind::Integer && !tolerances_.is_integral(at))
-            {
-                return false;
-            }
         }
         const biyos::Constraint &row = model_.constraint(0);
         const Real f = value(x);
@@ -261,14 +279,17 @@ class Sampler
     std::vector<Real> values_;
 };
 
-std::optional<Point> reference(Engine &engine, const Model &model, Sampler &sampler)
+std::optional<Point> reference(Engine &engine,
+                               const Tolerances &tolerances,
+                               const Model &model,
+                               Sampler &sampler)
 {
     for (int attempt = 0; attempt < kTries; ++attempt)
     {
         Point x;
         for (Index j = 0; j < model.n_variables(); ++j)
         {
-            x.push_back(inside(engine, model.variable(j)));
+            x.push_back(inside(engine, tolerances, model.variable(j)));
         }
         if (std::isfinite(sampler.value(x)))
         {
@@ -291,14 +312,13 @@ Real near(Engine &engine, const Tolerances &tolerances, const Variable &column, 
 {
     if (!std::isfinite(bound))
     {
-        return inside(engine, column);
+        return inside(engine, tolerances, column);
     }
-    const Real step = kSteps[pick(engine, kSteps.size())] * tolerances.allowance(bound, Band{});
     if (column.kind == VariableKind::Integer)
     {
-        return std::round(bound) + static_cast<Real>(pick(engine, 3)) - 1.0 + step;
+        return std::round(bound) + static_cast<Real>(pick(engine, 3)) - 1.0;
     }
-    return bound + step;
+    return shifted(engine, tolerances, kSteps, bound);
 }
 
 Real coordinate(Engine &engine,
@@ -316,7 +336,7 @@ Real coordinate(Engine &engine,
     {
         return near(engine, tolerances, column, upper);
     }
-    return inside(engine, column);
+    return inside(engine, tolerances, column);
 }
 
 std::vector<Operator> operators()
@@ -327,25 +347,6 @@ std::vector<Operator> operators()
         all.push_back(static_cast<Operator>(biyos::test::operator_code(BIYOS_OP_CONST, index)));
     }
     return all;
-}
-
-struct Kept
-{
-    const Tolerances &tolerances;
-    Real inttol;
-};
-
-bool kept(const Kept &rule, const Variable &column, Real at, Real lower, Real upper)
-{
-    const Tolerances &tolerances = rule.tolerances;
-    if (column.kind != VariableKind::Integer)
-    {
-        return tolerances.satisfies(at, lower, upper, Band{});
-    }
-    const Real inttol = rule.inttol;
-    const Real below = (std::max)(tolerances.allowance(lower, Band{}), inttol);
-    const Real above = (std::max)(tolerances.allowance(upper, Band{}), inttol);
-    return lower - below <= at && at <= upper + above;
 }
 
 Point sample(Engine &engine, const Tolerances &tolerances, const Model &model, const Box &box)
@@ -359,14 +360,13 @@ Point sample(Engine &engine, const Tolerances &tolerances, const Model &model, c
     return x;
 }
 
-std::optional<Index> outside(const Kept &rule, const Model &model, const Box &box, const Point &x)
+std::optional<Index> outside(const Tolerances &tolerances, const Box &box, const Point &x)
 {
-    for (Index j = 0; j < model.n_variables(); ++j)
+    for (std::size_t c = 0; c < x.size(); ++c)
     {
-        const auto c = biyos::to_size(j);
-        if (!kept(rule, model.variable(j), x[c], box.lower[c], box.upper[c]))
+        if (!tolerances.satisfies(x[c], box.lower[c], box.upper[c], Band{}))
         {
-            return j;
+            return biyos::to_index(c);
         }
     }
     return std::nullopt;
@@ -379,16 +379,15 @@ TEST_F(FbbtTest, Sampled)
     Engine engine(20261224);
     const Lookup lookup(env_.options());
     const Tolerances tolerances = this->tolerances();
-    const Kept rule{.tolerances = tolerances, .inttol = lookup.get_double(biyos::Option::IntTol)};
     int feasible = 0;
     for (const Operator op : operators())
     {
         for (int draw = 0; draw < kModels; ++draw)
         {
-            Model model = model_of(op, engine);
+            Model model = model_of(op, engine, tolerances);
             Evaluation probe(model, env_.stream(), env_.pool());
             Sampler first(model, tolerances, lookup, probe);
-            const std::optional<Point> start = reference(engine, model, first);
+            const std::optional<Point> start = reference(engine, tolerances, model, first);
             if (!start)
             {
                 continue;
@@ -406,7 +405,7 @@ TEST_F(FbbtTest, Sampled)
                     continue;
                 }
                 ++feasible;
-                const std::optional<Index> j = outside(rule, model, box, x);
+                const std::optional<Index> j = outside(tolerances, box, x);
                 EXPECT_FALSE(j.has_value()) << "operator " << static_cast<int>(op) << " draw "
                                             << draw << " x" << j.value_or(-1);
             }
