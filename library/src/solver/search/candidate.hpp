@@ -28,10 +28,10 @@ std::optional<Real> pin_of(VariableKind kind,
                            Box node,
                            const Tolerances &tolerances) noexcept;
 bool inside(ipm::Bounds box, std::size_t column, Real value) noexcept;
-bool rounded(const Model &model,
-             const Tolerances &tolerances,
-             ipm::Bounds box,
-             std::span<Real> x) noexcept;
+bool snap(const Model &model,
+          const Tolerances &tolerances,
+          ipm::Bounds box,
+          std::span<Real> x) noexcept;
 bool integral(const Model &model, const Tolerances &tolerances, std::span<const Real> x) noexcept;
 bool pin(const Model &model,
          const Tolerances &tolerances,

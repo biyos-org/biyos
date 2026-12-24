@@ -44,10 +44,10 @@ bool inside(ipm::Bounds box, std::size_t column, Real value) noexcept
     return !(value < box.lower[column]) && !(box.upper[column] < value);
 }
 
-bool rounded(const Model &model,
-             const Tolerances &tolerances,
-             ipm::Bounds box,
-             std::span<Real> x) noexcept
+bool snap(const Model &model,
+          const Tolerances &tolerances,
+          ipm::Bounds box,
+          std::span<Real> x) noexcept
 {
     for (Index j = 0; j < model.n_variables(); ++j)
     {

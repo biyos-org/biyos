@@ -201,7 +201,7 @@ std::optional<tree::Candidate> NodeSolve::round()
         fail("rounding without a node point");
     }
     settled_ = *run_->point;
-    if (!rounded(root_.model, tolerances_, back_.view(), settled_.x))
+    if (!snap(root_.model, tolerances_, back_.view(), settled_.x))
     {
         return std::nullopt;
     }
