@@ -5,6 +5,7 @@
 #include "core/numeric/tolerances.hpp"
 #include "presolve/derive.hpp"
 #include "presolve/duals.hpp"
+#include "presolve/edges.hpp"
 #include "presolve/matrix.hpp"
 #include "presolve/reduce/reduce.hpp"
 #include "presolve/reduction.hpp"
@@ -64,6 +65,10 @@ Outcome bound(Matrix &matrix,
 {
     const Index k = single.column;
     Column column = matrix.column(k);
+    if (confine(column.extent, candidates))
+    {
+        matrix.confine(k, column.extent);
+    }
     const Outcome outcome = tighten(column, candidates, single.row, tolerances);
     switch (outcome)
     {
@@ -97,6 +102,7 @@ std::optional<Single> single_of(const Matrix &matrix, Index row, const Tolerance
     const Relation relation{.constant = *constant,
                             .coefficient = entry.coefficient,
                             .chained = chained_of(matrix, row, tolerances),
+                            .spread = spread_of(matrix, row, tolerances),
                             .bounds = matrix.row(row).bounds};
     return Single{.row = row, .column = entry.index, .relation = relation};
 }

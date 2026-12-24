@@ -80,6 +80,8 @@ TEST(MatrixTest, Shape)
     EXPECT_EQ(matrix.column(2).box.upper, kInfinity);
     EXPECT_EQ(matrix.column(2).edges.lower, -kInfinity);
     EXPECT_EQ(matrix.column(2).edges.upper, kInfinity);
+    EXPECT_EQ(matrix.column(2).extent.lower, -kInfinity);
+    EXPECT_EQ(matrix.column(2).extent.upper, kInfinity);
 }
 
 TEST(MatrixTest, LiveEntries)
@@ -216,6 +218,19 @@ TEST(MatrixTest, Narrow)
     EXPECT_EQ(narrowed.edges.upper, edges.upper);
     EXPECT_EQ(matrix.n_tightened(), 0);
     EXPECT_EQ(matrix.n_pinned(), 0);
+}
+
+TEST(MatrixTest, Confine)
+{
+    Matrix matrix(sample());
+    const Range extent{.lower = -2.0, .upper = 5.0};
+    matrix.confine(2, extent);
+    const biyos::presolve::Column &confined = matrix.column(2);
+    EXPECT_EQ(confined.extent.lower, extent.lower);
+    EXPECT_EQ(confined.extent.upper, extent.upper);
+    EXPECT_EQ(confined.edges.lower, -kInfinity);
+    EXPECT_EQ(confined.edges.upper, kInfinity);
+    EXPECT_EQ(matrix.n_tightened(), 0);
 }
 
 TEST(MatrixTest, Pin)

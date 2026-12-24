@@ -28,6 +28,7 @@ struct Derived
     Real value;
     Real rounding;
     Reach reach;
+    Real outward;
 };
 
 struct Candidate
