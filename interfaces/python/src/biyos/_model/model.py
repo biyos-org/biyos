@@ -3066,11 +3066,11 @@ class Model(Held):
         BIYOS_addcon
         """
         one, n = counted(fun)
-        cons = given(fun, Logical, "a comparison or a condition")
+        cons = given("fun", fun, Logical, "a comparison or a condition")
         if cons is not None:
             block = self._compared(cons, lb, ub)
             return block[0] if one else block
-        trees = given(fun, Operand, "an expression")
+        trees = given("fun", fun, Operand, "an expression")
         bounds = (doubles("lb", lb, n, one), doubles("ub", ub, n, one))
         idx = self._attached(fun, trees, n, one)
         block = self._added(Constraints, lib.BIYOS_addcon, n, idx, *bounds)
@@ -3614,7 +3614,7 @@ class Model(Held):
         BIYOS_addobj
         """
         one, n = counted(fun)
-        trees = given(fun, Operand, "an expression")
+        trees = given("fun", fun, Operand, "an expression")
         arrays = (
             ints("sense", sense, n, one),
             ints("prio", prio, n, one),
