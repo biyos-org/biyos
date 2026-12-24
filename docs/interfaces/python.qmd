@@ -84,7 +84,7 @@ Arithmetic on variable views builds an `Expression`, a tree that computes nothin
 
 `biyos.ifelse(cond, a, b)` is `a` where `cond` holds and `b` elsewhere. A condition is not an operand, so `c + 1` raises `TypeError`, and `ifelse(c, 1, 0)` gives the value of `c` as a number.
 
-`addobj` and `addcon` take an expression, a view or a list of them, and `addcon` also takes comparisons and conditions, which carry their bounds. The expressions of one call go to the model in one `addexpr`, and a subexpression used twice is sent once, through `Operator.KEEP` and `Operator.REFERENCE` ([`Model.addcon`](#sec-python-models)).
+`addobj`, `addcon` and either side of `addccon` take an expression, a view or a list of them, so `addccon(x[0], cost - price)` writes a complement. `addcon` also takes comparisons and conditions, which carry their bounds. The expressions of one call go to the model in one `addexpr`, and a subexpression used twice is sent once, through `Operator.KEEP` and `Operator.REFERENCE` ([`Model.addcon`](#sec-python-models)).
 
 A defined quantity can be written two ways. With `y` a variable, `y == sum(...)` is an equality constraint, which keeps `y` equal to the sum. Written `y = sum(...)`, `y` is an expression and no variable, and every expression built from it holds the same tree, which one `addcon` or `addobj` call sends once.
 

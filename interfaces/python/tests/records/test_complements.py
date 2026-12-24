@@ -147,7 +147,7 @@ def test_views(env, model):
     with pytest.raises(ValueError, match="fun2 is a function of another"):
         model.addccon([0], [g[0]])
     with pytest.raises(TypeError, match="is a variable, not a function"):
-        model.addccon([x[0]], [0])
+        model.addccon([0, x[0]], [0, 0])
     with pytest.raises(ValueError, match="is a complement of another model"):
         model.setcconbnd([d[0]], [0.0])
     with pytest.raises(TypeError, match="of functions, not complements"):

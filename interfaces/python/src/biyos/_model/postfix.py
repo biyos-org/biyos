@@ -195,7 +195,9 @@ def expression_of(top: Logical, made: Made) -> Expression:
     return made[id(top)]
 
 
-def given(value: object, kind: type[Given], noun: str) -> list[Given] | None:
+def given(
+    name: str, value: object, kind: type[Given], noun: str
+) -> list[Given] | None:
     if isinstance(value, kind):
         return [value]
     if not isinstance(value, (list, tuple)) or not value:
@@ -205,5 +207,5 @@ def given(value: object, kind: type[Given], noun: str) -> list[Given] | None:
     for k, item in enumerate(value):
         if not isinstance(item, kind):
             found = type(item).__name__
-            raise TypeError(f"fun[{k}] is {found}, not {noun}")
+            raise TypeError(f"{name}[{k}] is {found}, not {noun}")
     return list(value)

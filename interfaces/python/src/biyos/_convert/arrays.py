@@ -58,6 +58,14 @@ def _wrapped(
     return sequence(name, values), f"an entry of {name}"
 
 
+def shaped(
+    name: str, values: object, count: int, one: bool | None
+) -> tuple[Sequence[Any], str]:
+    found, entry = _wrapped(name, values, count, one)
+    _sized(name, found, count)
+    return found, entry
+
+
 def counted(idx: object) -> tuple[bool, int]:
     if isinstance(idx, Sized):
         return False, len(idx)
@@ -107,8 +115,7 @@ def doubles(
 ) -> Array[c_real] | None:
     if values is None:
         return None
-    values, entry = _wrapped(name, values, count, one)
-    _sized(name, values, count)
+    values, entry = shaped(name, values, count, one)
     if _shared(values):
         return (c_real * count).from_buffer(values)
     items = [_real(entry, value) for value in values]
@@ -123,8 +130,7 @@ def ints(
 ) -> Array[c_integer] | None:
     if values is None:
         return None
-    values, entry = _wrapped(name, values, count, one)
-    _sized(name, values, count)
+    values, entry = shaped(name, values, count, one)
     items = [integer(entry, value) for value in values]
     return _array(c_integer, name, items, count)
 
@@ -186,8 +192,7 @@ def indices_of(
 ) -> Array[c_index] | None:
     if values is None:
         return None
-    values, entry = _wrapped(name, values, count, one)
-    _sized(name, values, count)
+    values, entry = shaped(name, values, count, one)
     items = _indices(model, family, name, values, entry)
     if isinstance(items, memoryview):
         _sized(name, items, count)
@@ -225,8 +230,7 @@ def int64s(
 ) -> Array[c_offset] | None:
     if values is None:
         return None
-    values, entry = _wrapped(name, values, count, one)
-    _sized(name, values, count)
+    values, entry = shaped(name, values, count, one)
     items = [offset(entry, value) for value in values]
     return _array(c_offset, name, items, count)
 

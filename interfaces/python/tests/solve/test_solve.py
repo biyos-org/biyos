@@ -104,6 +104,17 @@ def test_nlp(model):
         assert near(res.getconmul(row), y)
 
 
+def test_complement(model):
+    x = model.addvar(2)
+    model.addobj((x[0] - 3) ** 2 + x[1] * x[1])
+    model.addccon(x[0] - 1, x[1] - x[0])
+    with model.solve() as res:
+        assert res.gettrm() in (Termination.LOCAL, Termination.OPTIMAL)
+        assert res.getclm() in (Claim.LOCAL, Claim.GLOBAL)
+        assert near(res.getobj(), 4.5)
+        assert near(res.getx(x), [1.5, 1.5])
+
+
 def test_bound(model):
     qp(model)
     with model.solve() as res:
