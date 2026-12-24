@@ -151,6 +151,7 @@ Resumed Engine::resume(const Iterate &from, Real mu, Index first, Exit &exit)
     iterate_.s = from.s;
     iterate_.lambda = from.lambda;
     iterate_.w = from.w;
+    blocks_.loosen(form_);
     form_.evaluate(iterate_.x, values_, timing_);
     roles_.barrier->reset();
     progress_.mu = mu;
@@ -569,7 +570,7 @@ Recovery *Engine::recovery()
     }
     const Timer timer(timing_.stream, timing_.tree, "ipm", "recovery");
     recovery_ = std::make_unique<Recovery>(
-        Inner{.problem = *inner, .brick = *roles_.restore, .outer = form_.counts()},
+        Inner{.problem = *inner, .brick = *roles_.restore, .outer = form_},
         registry_,
         lookup_,
         preset_,

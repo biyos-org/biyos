@@ -401,6 +401,20 @@ TEST_F(FormTest, Ranged)
     expect_close(built.relaxed().s.upper, {1.0 + 5.1e-7, 1.0 + 1e-8});
 }
 
+TEST_F(FormTest, Adopted)
+{
+    Quadratic problem = sample();
+    Form outer = form(problem);
+    Form inner = form(problem);
+    std::vector<Real> s{0.0, 1.0};
+    const std::vector<Real> rows{3.0 + 1e-6, -1.0 - 5e-7, 4.0};
+    ASSERT_TRUE(outer.loosen(rows, s, Tolerances(Lookup(options))));
+    inner.adopt(outer);
+    EXPECT_EQ(inner.relaxed().targets, outer.relaxed().targets);
+    EXPECT_EQ(inner.relaxed().s.lower, outer.relaxed().s.lower);
+    EXPECT_EQ(inner.relaxed().s.upper, outer.relaxed().s.upper);
+}
+
 TEST_F(FormTest, Settled)
 {
     Quadratic problem = sample();

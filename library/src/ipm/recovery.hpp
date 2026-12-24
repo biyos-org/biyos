@@ -37,7 +37,7 @@ struct Inner
 {
     Problem &problem;
     Restoration &brick;
-    Counts outer;
+    const Form &outer;
 };
 
 bool reached(const Measures &measures, const Goal &goal);
@@ -57,6 +57,7 @@ class Recovery
 
   private:
     Restoration &brick_;
+    const Form &outer_;
     Form form_;
     Engine engine_;
     Iterate start_;

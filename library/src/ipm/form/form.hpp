@@ -114,6 +114,7 @@ class Form
     bool loosen(std::span<const Real> rows,
                 std::span<Real> s,
                 const Tolerances &tolerances) noexcept;
+    void adopt(const Form &outer);
 
   private:
     Form(Problem &problem, const Lookup &lookup);

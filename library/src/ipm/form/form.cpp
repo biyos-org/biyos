@@ -300,6 +300,12 @@ bool Form::loosen(std::span<const Real> rows,
     return moved;
 }
 
+void Form::adopt(const Form &outer)
+{
+    relaxed_.s = outer.relaxed_.s;
+    relaxed_.targets = outer.relaxed_.targets;
+}
+
 bool Form::weighted() const
 {
     return problem_.weighted();
