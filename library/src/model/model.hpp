@@ -59,6 +59,7 @@ struct Constraint
     Real upper;
 };
 
+bool is_free(Real lower, Real upper) noexcept;
 bool is_free(const Constraint &constraint) noexcept;
 
 enum class ObjectiveSense
