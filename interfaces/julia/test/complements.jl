@@ -303,3 +303,19 @@ end
         @test MOI.get(opt, MOI.ConstraintIndex, "supply") == c
     end
 end
+
+@testset "no multiplier" begin
+    opt = silent_optimizer()
+    x = MOI.add_variable(opt)
+    MOI.add_constraint(opt, x, MOI.GreaterThan(0.0))
+    f = vectorize([1.0x - 1.0, 1.0x])
+    c = MOI.add_constraint(opt, f, complements(2))
+    @test solved_point(opt, [x]) ≈ [1.0] atol = 1e-6
+    dual = MOI.UnsupportedAttribute{MOI.ConstraintDual}
+    @test_throws dual MOI.get(opt, MOI.ConstraintDual(), c)
+    objective = MOI.UnsupportedAttribute{MOI.DualObjectiveValue}
+    @test_throws objective MOI.get(opt, MOI.DualObjectiveValue())
+    MOI.delete(opt, c)
+    MOI.optimize!(opt)
+    @test MOI.get(opt, MOI.DualObjectiveValue()) == 0.0
+end

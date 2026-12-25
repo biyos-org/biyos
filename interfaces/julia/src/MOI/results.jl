@@ -62,6 +62,10 @@ function MOI.get(
     return bound_dual(S, val[])
 end
 
+function MOI.get(::Optimizer, attr::MOI.ConstraintDual, ::Complement)
+    throw(MOI.UnsupportedAttribute(attr, "a complement has no multiplier"))
+end
+
 """
     row_dual(multiplier)
 
@@ -96,6 +100,9 @@ function MOI.get(opt::Optimizer, attr::MOI.DualObjectiveValue)
     MOI.check_result_index_bounds(opt, attr)
     if has_integers(opt)
         why = "a model with a binary or integer variable has no dual objective"
+        throw(MOI.UnsupportedAttribute(attr, why))
+    elseif !isempty(opt.pairings)
+        why = "a model with a complement has no dual objective"
         throw(MOI.UnsupportedAttribute(attr, why))
     end
     return MOI.Utilities.get_fallback(opt, attr, Float64)
