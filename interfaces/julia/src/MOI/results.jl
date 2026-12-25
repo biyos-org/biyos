@@ -94,6 +94,10 @@ bound_dual(::Type{<:Bound}, multiplier) = multiplier
 
 function MOI.get(opt::Optimizer, attr::MOI.DualObjectiveValue)
     MOI.check_result_index_bounds(opt, attr)
+    if has_integers(opt)
+        why = "a model with a binary or integer variable has no dual objective"
+        throw(MOI.UnsupportedAttribute(attr, why))
+    end
     return MOI.Utilities.get_fallback(opt, attr, Float64)
 end
 

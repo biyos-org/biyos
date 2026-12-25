@@ -130,3 +130,55 @@ end
     kinds = MOI.ListOfConstraintIndices{MOI.VariableIndex,MOI.Integer}()
     @test MOI.get(opt, kinds) == [held[2]]
 end
+
+function knapsack(opt, S)
+    x = MOI.add_variables(opt, 2)
+    MOI.add_constraint.(opt, x, MOI.Interval(0.0, 5.0))
+    MOI.add_constraint.(opt, x, S())
+    MOI.add_constraint(opt, 6.0x[1] + 4.0x[2], MOI.LessThan(24.0))
+    MOI.add_constraint(opt, 1.0x[1] + 2.0x[2], MOI.LessThan(6.0))
+    f = 5.0x[1] + 4.0x[2]
+    MOI.set(opt, MOI.ObjectiveSense(), MOI.MAX_SENSE)
+    MOI.set(opt, MOI.ObjectiveFunction{typeof(f)}(), f)
+    MOI.optimize!(opt)
+    return nothing
+end
+
+@testset "tree search over $S" for (S, best) in
+                                   ((MOI.Integer, 20), (MOI.ZeroOne, 9))
+    opt = silent_optimizer()
+    knapsack(opt, S)
+    gap = MOI.get(opt, option("optgap_rel"))
+    @test MOI.get(opt, MOI.TerminationStatus()) == MOI.OPTIMAL
+    @test MOI.get(opt, MOI.ObjectiveValue()) ≈ best atol = 1e-6
+    @test MOI.get(opt, MOI.ObjectiveBound()) ≈ best rtol = gap
+    @test MOI.get(opt, MOI.NodeCount()) > 0
+end
+
+@testset "no dual objective from $make" for make in
+                                            (silent_optimizer, cached_optimizer)
+    opt = make()
+    knapsack(opt, MOI.Integer)
+    refused = MOI.UnsupportedAttribute{MOI.DualObjectiveValue}
+    @test_throws refused MOI.get(opt, MOI.DualObjectiveValue())
+end
+
+function semiinteger(least)
+    opt = bridged_optimizer()
+    x = MOI.add_variable(opt)
+    MOI.add_constraint(opt, x, MOI.Semiinteger(2.0, 3.0))
+    MOI.add_constraint(opt, 1.0x, MOI.GreaterThan(least))
+    return opt, x, minimize(opt, x)
+end
+
+@testset "semi-integer above $least" for (least, best) in
+                                         ((0.0, 0), (1.0, 2), (2.5, 3))
+    opt, x, status = semiinteger(least)
+    @test status in (MOI.OPTIMAL, MOI.LOCALLY_SOLVED)
+    @test MOI.get(opt, MOI.VariablePrimal(), x) ≈ best atol = 1e-6
+end
+
+@testset "semi-integer above its bounds" begin
+    status = last(semiinteger(4.0))
+    @test status in (MOI.INFEASIBLE, MOI.LOCALLY_INFEASIBLE)
+end

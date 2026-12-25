@@ -63,6 +63,8 @@ const MIXED_CLAIM = [
     "test_quadratic_nonhomogeneous",
 ]
 
+const BRIDGED = ["test_linear_Semicontinuous_integration"]
+
 const PROVING = ["presolve" => false, "gaptol_rel" => 1e-6]
 
 exact(names) = [Regex("^$name\$") for name in names]
@@ -70,10 +72,10 @@ exact(names) = [Regex("^$name\$") for name in names]
 function suite(
     infeasible,
     optimal = MOI.LOCALLY_SOLVED;
+    opt = silent_optimizer(),
     options = [],
     selected...,
 )
-    opt = silent_optimizer()
     for (name, value) in options
         MOI.set(opt, MOI.RawOptimizerAttribute(name), value)
     end
@@ -100,4 +102,6 @@ end
         options = PROVING,
         include = exact(MIXED_CLAIM),
     )
+    bridged = bridged_optimizer()
+    suite(MOI.INFEASIBLE; opt = bridged, include = exact(BRIDGED))
 end

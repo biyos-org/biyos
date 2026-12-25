@@ -6,10 +6,19 @@ function constants(prefix)
     return Set(getfield(LibBiyos, name) for name in held)
 end
 
-function silent_optimizer()
-    opt = Biyos.Optimizer()
+function silent_optimizer(opt = Biyos.Optimizer())
     MOI.set(opt, MOI.Silent(), true)
     return opt
+end
+
+function bridged_optimizer()
+    make = Biyos.Optimizer
+    return silent_optimizer(MOI.instantiate(make; with_bridge_type = Float64))
+end
+
+function cached_optimizer()
+    cache = MOI.Utilities.Model{Float64}()
+    return MOI.Utilities.CachingOptimizer(cache, silent_optimizer())
 end
 
 function projection(opt)

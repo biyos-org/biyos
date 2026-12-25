@@ -176,6 +176,10 @@ function set_kind(opt::Optimizer, x::MOI.VariableIndex, knd)
     return nothing
 end
 
+function has_integers(opt::Optimizer)
+    return any(!isnothing, opt.integer) || any(!isnothing, opt.binary)
+end
+
 kind_of(::Nothing) = LibBiyos.BIYOS_VARKND_CONT
 
 kind_of(::MOI.Integer) = LibBiyos.BIYOS_VARKND_INT
