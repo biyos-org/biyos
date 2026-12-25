@@ -28,7 +28,7 @@ struct Fill
 
 void check_rows(std::span<const Index> rows, Index size, Marks &marks)
 {
-    ++marks.stamp;
+    next(marks);
     for (const Index i : rows)
     {
         if (i < 0 || i >= size)

@@ -25,7 +25,7 @@ void check_column(const Source &source, Index j, lu::Marks &marks)
     {
         refuse_column(j, "entry " + text_of(first_nonfinite(values)) + " is not finite");
     }
-    ++marks.stamp;
+    lu::next(marks);
     for (const Index i : rows)
     {
         if (lu::repeated(marks, i))

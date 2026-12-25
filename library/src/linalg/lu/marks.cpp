@@ -11,6 +11,11 @@ void reset(Marks &marks, Index size)
     marks.stamp = 0;
 }
 
+void next(Marks &marks) noexcept
+{
+    ++marks.stamp;
+}
+
 bool repeated(Marks &marks, Index row) noexcept
 {
     Offset &stamp = marks.stamps[to_size(row)];

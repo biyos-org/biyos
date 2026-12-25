@@ -15,6 +15,7 @@ struct Marks
 };
 
 void reset(Marks &marks, Index size);
+void next(Marks &marks) noexcept;
 bool repeated(Marks &marks, Index row) noexcept;
 std::string repeat_of(Index row);
 
