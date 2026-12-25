@@ -193,9 +193,14 @@ bool Search::offer(const std::optional<Candidate> &candidate, std::uint64_t id)
     {
         return false;
     }
-    if (tree_.incumbent && !(candidate->objective < tree_.incumbent->objective))
+    if (tree_.incumbent)
     {
-        return false;
+        const stopping::Incumbent &held = *tree_.incumbent;
+        const bool converged = held.claim != Claim::None;
+        if (!better(*candidate, {.objective = held.objective, .converged = converged}))
+        {
+            return false;
+        }
     }
     const Claim claim = candidate->converged ? Claim::Local : Claim::None;
     tree_.incumbent = stopping::Incumbent{.objective = candidate->objective, .claim = claim};

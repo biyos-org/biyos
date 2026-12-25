@@ -209,6 +209,18 @@ TEST_F(SearchTest, Tie)
     EXPECT_EQ(result.source, 1U);
 }
 
+TEST_F(SearchTest, TieConverged)
+{
+    const Candidate loose{.objective = kFound.objective, .converged = false};
+    const Result later =
+        scripted({{bounded(0.0), 2}, {bounded(9.5, loose), 0}, {bounded(9.5, kFound), 0}});
+    EXPECT_EQ(later.source, 2U);
+    EXPECT_EQ(later.report.claim, Claim::Global);
+    const Result sooner =
+        scripted({{bounded(0.0), 2}, {bounded(9.5, kFound), 0}, {bounded(9.5, loose), 0}});
+    EXPECT_EQ(sooner.source, 1U);
+}
+
 TEST_F(SearchTest, NotFinite)
 {
     for (const Real objective : {kNaN, -kInfinity, kInfinity})
