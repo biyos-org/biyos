@@ -38,7 +38,6 @@ bool pin(const Model &model,
          const tree::Box &box,
          std::span<const Real> x,
          Pins &pins);
-bool better(const tree::Candidate &one, const tree::Candidate &other) noexcept;
 std::optional<tree::Candidate> verified(nlp::Referee &referee, Point &point);
 
 }

@@ -42,7 +42,6 @@ using biyos::identical;
 using biyos::Real;
 using biyos::TimingTree;
 using biyos::VariableKind;
-using biyos::solver::search::better;
 using biyos::solver::search::Explorer;
 using biyos::solver::search::pin_of;
 using biyos::test::bowl;
@@ -433,18 +432,6 @@ TEST(CandidateTest, Unimproved)
     explorer.accept(kRoot);
     ASSERT_EQ(found.size(), 1U);
     EXPECT_EQ(found[0].brick, "round");
-}
-
-TEST(CandidateTest, Order)
-{
-    const Candidate converged{.objective = 1.0, .converged = true};
-    const Candidate loose{.objective = 1.0, .converged = false};
-    const Candidate lower{.objective = 0.5, .converged = false};
-    EXPECT_TRUE(better(converged, loose));
-    EXPECT_FALSE(better(loose, converged));
-    EXPECT_FALSE(better(converged, converged));
-    EXPECT_TRUE(better(lower, converged));
-    EXPECT_FALSE(better(converged, lower));
 }
 
 TEST(CandidateTest, Tied)

@@ -50,6 +50,7 @@ using biyos::test::Scripted;
 using biyos::test::Seen;
 using biyos::test::unresolved;
 using biyos::tree::Best;
+using biyos::tree::better;
 using biyos::tree::Candidate;
 using biyos::tree::Entry;
 using biyos::tree::NodeSelector;
@@ -187,6 +188,18 @@ TEST_F(SearchTest, Slots)
     const Result result = searched(explorer, kDepth);
     EXPECT_EQ(result.tree.nodes, (2 << kDepth) - 1);
     EXPECT_LE((std::ranges::max)(entries_, {}, &Entry::slot).slot, 2 * kDepth);
+}
+
+TEST(CandidateTest, Order)
+{
+    const Candidate converged{.objective = 1.0, .converged = true};
+    const Candidate loose{.objective = 1.0, .converged = false};
+    const Candidate lower{.objective = 0.5, .converged = false};
+    EXPECT_TRUE(better(converged, loose));
+    EXPECT_FALSE(better(loose, converged));
+    EXPECT_FALSE(better(converged, converged));
+    EXPECT_TRUE(better(lower, converged));
+    EXPECT_FALSE(better(converged, lower));
 }
 
 TEST_F(SearchTest, Tie)

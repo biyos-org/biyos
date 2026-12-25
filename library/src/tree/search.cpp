@@ -34,6 +34,15 @@ Bounds bounds_of(const Node &node) noexcept
 
 }
 
+bool better(const Candidate &one, const Candidate &other) noexcept
+{
+    if (one.objective < other.objective)
+    {
+        return true;
+    }
+    return !(other.objective < one.objective) && one.converged && !other.converged;
+}
+
 Bounds merged(const Node &node, const Evaluation &evaluation) noexcept
 {
     const Real bound = evaluation.bound;

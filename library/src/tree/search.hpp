@@ -35,6 +35,8 @@ struct Candidate
     bool converged;
 };
 
+bool better(const Candidate &one, const Candidate &other) noexcept;
+
 struct Evaluation
 {
     Outcome outcome;
