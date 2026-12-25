@@ -33,7 +33,7 @@ $$
 
 where $f$, $g$, $p$ and $q$ are linear, quadratic or nonlinear functions, any bound may be infinite, and $J$ is the set of integer variables. The objective may also be maximized. A model with [complements](#sec-model-complements), the third line, has continuous variables only.
 
-For a linear or convex quadratic model, biyos also computes a bound on the optimal value, and the solution is global when the two agree within the tolerances. For any other model, the solution is a local one ([Solving](#sec-solve), [Integer variables](#sec-integer)).
+For a linear or convex quadratic model, biyos also computes a bound on the optimal value, and the solution is global when the two agree within the tolerances. For most other models, the solution is a local one ([Solving](#sec-solve), [Integer variables](#sec-integer)).
 
 A model can also hold several objectives, semi-continuous and semi-integer variables, cones, indicators, special ordered sets and piecewise linear functions ([The problem form](#sec-form)). `BIYOS_solve` refuses such a model with `BIYOS_ERR_NOTSUP`.
 
