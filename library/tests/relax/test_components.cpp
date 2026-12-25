@@ -16,6 +16,7 @@
 #include <cstddef>
 #include <limits>
 #include <numeric>
+#include <optional>
 #include <tuple>
 #include <vector>
 
@@ -96,6 +97,23 @@ class PartFixture : public SolverFixture
     {
         return {kVariables, solver(), timing(), deadline};
     }
+
+    Deadline limit() const { return {lookup_, env_->clock(), env_->interrupt()}; }
+
+    void stop_after(int proofs)
+    {
+        const auto stop = [this, proofs](const Event &event)
+        {
+            if (event.text == "factor" && ++spans_ == 2 * proofs)
+            {
+                env_->interrupt().request();
+            }
+        };
+        env_->events().add_hook(EventKind::Span, EventLevel::Info, stop);
+    }
+
+  private:
+    int spans_ = 0;
 };
 
 class SplitTest : public PartFixture
@@ -103,7 +121,11 @@ class SplitTest : public PartFixture
   protected:
     void expect_split(const Quadratic &terms, const Split &expected)
     {
-        const Split found = components().split(terms);
+        expect_equal(components().split(terms), expected);
+    }
+
+    static void expect_equal(const Split &found, const Split &expected)
+    {
         EXPECT_EQ(entries_of(found.convex), entries_of(expected.convex));
         EXPECT_EQ(entries_of(found.concave), entries_of(expected.concave));
         EXPECT_EQ(entries_of(found.others), entries_of(expected.others));
@@ -119,19 +141,6 @@ class ComponentTest : public PartFixture
     {
         const Quadratic square{term(kVariables - 1, kVariables - 1, coefficient)};
         return curvature(joined({near_singular(kPairs), square}));
-    }
-
-    void stop_after(int proofs)
-    {
-        const auto stop = [this, proofs](const Event &event)
-        {
-            spans_ += event.text == "factor" ? 1 : 0;
-            if (spans_ == 2 * proofs)
-            {
-                env_->interrupt().request();
-            }
-        };
-        env_->events().add_hook(EventKind::Span, EventLevel::Info, stop);
     }
 
     Quadratic block(Index smallest, Real shift)
@@ -178,7 +187,6 @@ class ComponentTest : public PartFixture
     }
 
     Engine engine_{20261224};
-    int spans_ = 0;
 };
 
 }
@@ -250,9 +258,8 @@ TEST_F(SplitTest, OnePart)
 
 TEST_F(SplitTest, UnprovedUnion)
 {
-    const Quadratic pair = near_singular(1);
-    expect_split(pair, {.convex = pair, .concave = {}, .others = {}});
-    Quadratic terms = pair;
+    Quadratic terms = near_singular(1);
+    expect_split(terms, {.convex = terms, .concave = {}, .others = {}});
     for (Index j = 2; j < kVariables; ++j)
     {
         terms.push_back(term(j, j, 1.0));
@@ -271,12 +278,29 @@ TEST_F(SplitTest, Repeated)
 
 TEST_F(SplitTest, Late)
 {
-    const Deadline deadline(lookup_, env_->clock(), env_->interrupt());
+    const Deadline deadline = limit();
     env_->interrupt().request();
     const Split found = components(&deadline).split(Quadratic{term(0, 0, 1.0), term(1, 1, -1.0)});
     EXPECT_TRUE(found.convex.empty());
     EXPECT_TRUE(found.concave.empty());
     EXPECT_EQ(found.others.size(), 2U);
+}
+
+TEST_F(SplitTest, Resumed)
+{
+    std::optional<Deadline> deadline;
+    Components components = this->components(&deadline.emplace(limit()));
+    const Quadratic bowl = pair(0, 1.0);
+    const Quadratic dome = negated(pair(2, 1.0));
+    const Quadratic parts = joined({bowl, dome});
+    stop_after(1);
+    expect_equal(components.split(parts), {.convex = bowl, .concave = {}, .others = dome});
+    expect_equal(components.split(parts), {.convex = {}, .concave = {}, .others = parts});
+    deadline.emplace(limit());
+    const Quadratic saddle = pair(0, 3.0);
+    expect_equal(components.split(joined({saddle, dome})),
+                 {.convex = {}, .concave = dome, .others = saddle});
+    expect_equal(components.split(parts), {.convex = bowl, .concave = dome, .others = {}});
 }
 
 TEST_F(ComponentTest, Zero)
@@ -372,13 +396,25 @@ TEST_F(ComponentTest, Once)
 
 TEST_F(ComponentTest, Late)
 {
-    const Deadline deadline(lookup_, env_->clock(), env_->interrupt());
+    const Deadline deadline = limit();
     stop_after(2);
     EXPECT_EQ(components(&deadline).curvature(near_singular(kPairs)), Curvature::Unknown);
     EXPECT_EQ(factors(), 2);
     EXPECT_EQ(components(&deadline).curvature(pair(0, 1.0)), Curvature::Unknown);
     EXPECT_EQ(components(&deadline).curvature({}), Curvature::Affine);
     EXPECT_EQ(factors(), 2);
+}
+
+TEST_F(ComponentTest, Resumed)
+{
+    std::optional<Deadline> deadline;
+    Components components = this->components(&deadline.emplace(limit()));
+    const Quadratic pairs = near_singular(kPairs);
+    stop_after(2);
+    EXPECT_EQ(components.curvature(pairs), Curvature::Unknown);
+    deadline.emplace(limit());
+    EXPECT_EQ(components.curvature(joined({pair(0, 3.0), pair(2, 1.0)})), Curvature::Unknown);
+    EXPECT_EQ(components.curvature(pairs), Curvature::Convex);
 }
 
 TEST_F(ComponentTest, Planted)

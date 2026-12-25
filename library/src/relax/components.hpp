@@ -7,6 +7,7 @@
 #include "expr/forms/terms.hpp"
 #include "linalg/factor/factor.hpp"
 
+#include <cstddef>
 #include <span>
 #include <vector>
 
@@ -38,21 +39,20 @@ class Components
     struct Node
     {
         Index parent = 0;
-        Curvature curvature = Curvature::Unknown;
-        bool kept = false;
+        Curvature expected = Curvature::Unknown;
+        Curvature proved = Curvature::Unknown;
     };
 
     Index root_of(Index variable) noexcept;
     Node &component_of(const QuadraticTerm &term) noexcept;
     void connect(std::span<const QuadraticTerm> terms) noexcept;
     Curvature common_of(std::span<const QuadraticTerm> terms) noexcept;
-    bool proves(std::span<const QuadraticTerm> terms, Curvature curvature);
-    void keep(std::span<const QuadraticTerm> terms, bool kept) noexcept;
-    Terms kept_of(std::span<const QuadraticTerm> terms);
-    Terms candidates(std::span<const QuadraticTerm> terms, Curvature curvature);
+    Terms where(std::span<const QuadraticTerm> terms, Curvature Node::*field, Curvature curvature);
     Groups grouped(Terms &terms);
-    void test_apart(Terms terms, Curvature curvature);
-    Terms part(std::span<const QuadraticTerm> terms, Curvature curvature);
+    Groups untested(Terms &terms, std::size_t tested);
+    bool proves(std::span<const QuadraticTerm> terms, Curvature curvature);
+    void mark(std::span<const QuadraticTerm> terms, Curvature proved) noexcept;
+    void prove(std::span<const QuadraticTerm> terms, Curvature curvature);
 
     std::vector<Node> nodes_;
     linalg::LinearSolver &solver_;
