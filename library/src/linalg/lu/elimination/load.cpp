@@ -22,6 +22,7 @@ void load_column(Elimination &elimination,
     const std::span<const Index> rows = source.columns.column(j);
     const std::span<const Real> values = column_values(source, j);
     const Real largest = infinity_norm(values);
+    elimination.factors.norms[to_size(position)] = largest;
     active.scales[to_size(position)].floor = Tolerances::pivot_floor(small, largest);
     if (!active.above_floor(position, largest))
     {

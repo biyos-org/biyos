@@ -70,7 +70,7 @@ lu::Update Lu::replace(Index position, lu::Column column, Real pivot)
     check_complete();
     const lu::Change change{.position = position, .column = column, .pivot = pivot};
     lu::check_change(change, size_, spare_);
-    const lu::Candidate candidate = lu::candidate_of(product(), scratch_, spare_, change);
+    const lu::Candidate candidate = lu::candidate_of(product(), updates_, scratch_, spare_, change);
     const lu::Update update = lu::judge(tolerances_, updates_, candidate, change);
     if (update == lu::Update::Done)
     {

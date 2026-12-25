@@ -348,9 +348,11 @@ biyos_add_test(test_linalg
     linalg/front/test_step.cpp
     linalg/kernel/test_kernel.cpp
     linalg/kernel/test_tiled.cpp
+    linalg/lu/test_growth.cpp
     linalg/lu/test_lu.cpp
     linalg/lu/test_segments.cpp
     linalg/lu/test_update.cpp
+    linalg/lu/utils/backward.cpp
     linalg/lu/utils/basis.cpp
     linalg/lu/utils/bounds.cpp
     linalg/lu/utils/dense.cpp

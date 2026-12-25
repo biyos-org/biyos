@@ -289,6 +289,11 @@ bool Tolerances::agree(Real a, Real b) noexcept
     return std::abs(a - b) <= kHalfDigits * (std::min)(std::abs(a), std::abs(b));
 }
 
+bool Tolerances::refinable(Real growth) noexcept
+{
+    return growth * kEpsilon <= kHalfDigits;
+}
+
 bool Tolerances::exceeds(Noisy a, Noisy b) noexcept
 {
     return !(a.value - b.value <= a.noise + b.noise);

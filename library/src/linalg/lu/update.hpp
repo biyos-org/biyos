@@ -37,6 +37,8 @@ struct Updates
 {
     Etas etas;
     Upper upper;
+    std::vector<Real> gains;
+    std::vector<Real> norms;
     Offset room = 0;
 };
 
@@ -60,14 +62,19 @@ struct Candidate
 {
     Index step;
     Real diagonal;
+    Real norm;
+    Real growth;
     Offset entries;
-    bool finite;
 };
 
 Offset store_of(const Factors &factors, Real store);
 void load(Updates &updates, Spare &spare, const Factors &factors, Index size, Offset store);
 void check_change(const Change &change, Index size, Spare &spare);
-Candidate candidate_of(Product product, Scratch &scratch, Spare &spare, const Change &change);
+Candidate candidate_of(Product product,
+                       const Updates &updates,
+                       Scratch &scratch,
+                       Spare &spare,
+                       const Change &change);
 Update judge(const Tolerances &tolerances,
              const Updates &updates,
              const Candidate &candidate,
