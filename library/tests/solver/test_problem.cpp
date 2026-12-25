@@ -8,6 +8,7 @@
 #include "core/timing/timer.hpp"
 #include "derivatives.hpp"
 #include "equilibrium.hpp"
+#include "expr/forms/terms.hpp"
 #include "ipm/form/form.hpp"
 #include "ipm/form/problem.hpp"
 #include "linalg/sparse/columns.hpp"
@@ -15,17 +16,21 @@
 #include "model/evaluation/evaluation.hpp"
 #include "model/model.hpp"
 #include "models.hpp"
+#include "random.hpp"
 #include "refusal.hpp"
 #include "solver/nlp/problem.hpp"
 
 #include <gtest/gtest.h>
 
+#include <algorithm>
 #include <array>
 #include <cmath>
 #include <cstddef>
 #include <memory>
+#include <numeric>
 #include <random>
 #include <span>
+#include <utility>
 #include <vector>
 
 namespace
@@ -39,10 +44,12 @@ using biyos::Evaluation;
 using biyos::Family;
 using biyos::Index;
 using biyos::kInfinity;
+using biyos::LinearTerm;
 using biyos::Lookup;
 using biyos::Model;
 using biyos::ObjectiveSense;
 using biyos::Offset;
+using biyos::QuadraticTerm;
 using biyos::Real;
 using biyos::Timing;
 using biyos::TimingTree;
@@ -62,6 +69,7 @@ using biyos::test::add_function;
 using biyos::test::add_objective;
 using biyos::test::conic;
 using biyos::test::continuous;
+using biyos::test::Engine;
 using biyos::test::Equilibrium;
 using biyos::test::expect_derivatives;
 using biyos::test::expect_hessian;
@@ -71,9 +79,11 @@ using biyos::test::infeasible;
 using biyos::test::kEdge;
 using biyos::test::model_of;
 using biyos::test::overflowing;
+using biyos::test::pick;
 using biyos::test::Polynomial;
 using biyos::test::quadratic;
 using biyos::test::rows_of;
+using biyos::test::unit;
 using biyos::test::variable;
 
 using Reals = std::vector<Real>;
@@ -81,6 +91,7 @@ using Reals = std::vector<Real>;
 const Reals kPoint{0.7, 1.3, 1.0, -0.4};
 constexpr unsigned kSeed = 17;
 constexpr int kDraws = 8;
+constexpr int kSamples = 200;
 constexpr Real kExact = 1e-12;
 
 using Indices = std::vector<Index>;
@@ -265,6 +276,132 @@ Model bilinear()
         {{.row = 0, .column = 1, .coefficient = 1.0}, {.row = 1, .column = 2, .coefficient = 2.0}});
     add_objective(model, 0, ObjectiveSense::Minimize);
     return model;
+}
+
+struct Stated
+{
+    ConeKind kind;
+    bool (*contains)(std::span<const Real> values);
+};
+
+Real norm(std::span<const Real> values)
+{
+    return std::sqrt(std::inner_product(values.begin(), values.end(), values.begin(), 0.0));
+}
+
+bool nonnegative(std::span<const Real> values)
+{
+    return std::ranges::all_of(values, [](Real value) { return value >= 0.0; });
+}
+
+bool second_order(std::span<const Real> values)
+{
+    return values[0] >= norm(values.subspan(1));
+}
+
+bool rotated(std::span<const Real> values)
+{
+    const Real tail = norm(values.subspan(2));
+    return nonnegative(values.first(2)) && 2.0 * values[0] * values[1] >= tail * tail;
+}
+
+const std::array kStated{
+    Stated{.kind = ConeKind::Nonnegative, .contains = nonnegative},
+    Stated{.kind = ConeKind::SecondOrder, .contains = second_order},
+    Stated{.kind = ConeKind::Rotated, .contains = rotated},
+};
+
+const std::vector<Variable> kOpen{continuous(-1.0, kInfinity),
+                                  continuous(-kInfinity, kInfinity),
+                                  continuous(-kInfinity, 1.5)};
+
+Real between(Engine &engine, Real lower, Real upper)
+{
+    return lower + (upper - lower) * unit(engine);
+}
+
+Reals scattered(Engine &engine)
+{
+    Reals x(kOpen.size());
+    std::ranges::generate(x, [&engine] { return between(engine, -2.0, 2.0); });
+    return x;
+}
+
+std::vector<Polynomial> mixed(Engine &engine)
+{
+    const Real sign = pick(engine, 2) == 0 ? 1.0 : -1.0;
+    const Real slope = sign * between(engine, 0.5, 2.0);
+    const Real shift = between(engine, -1.0, 1.0);
+    const Real constant = between(engine, 0.0, 2.0);
+    const Real weight = between(engine, -1.0, 1.0);
+    const Real curvature = between(engine, 0.5, 1.0);
+    std::vector<Polynomial> members{
+        variable(0),
+        scaled(1, slope, shift),
+        {.constant = constant},
+        {.constant = 0.5,
+         .linear = {{.variable = 0, .coefficient = 1.0}, {.variable = 2, .coefficient = weight}}},
+        {.constant = 0.0,
+         .linear = {{.variable = 1, .coefficient = 0.5}},
+         .quadratic = {{.row = 2, .column = 2, .coefficient = curvature}}},
+    };
+    for (std::size_t k = members.size(); k > 1; --k)
+    {
+        std::swap(members[k - 1], members[pick(engine, k)]);
+    }
+    return members;
+}
+
+Real value_at(const Polynomial &polynomial, const Reals &x)
+{
+    Real value = polynomial.constant;
+    for (const LinearTerm &term : polynomial.linear)
+    {
+        value += term.coefficient * x[to_size(term.variable)];
+    }
+    for (const QuadraticTerm &term : polynomial.quadratic)
+    {
+        value += term.coefficient * x[to_size(term.row)] * x[to_size(term.column)];
+    }
+    return value;
+}
+
+bool stated_at(const Stated &cone, const std::vector<Polynomial> &members, const Reals &x)
+{
+    Reals values;
+    for (const Polynomial &member : members)
+    {
+        values.push_back(value_at(member, x));
+    }
+    return x[0] >= kOpen[0].lower && x[2] <= kOpen[2].upper && cone.contains(values);
+}
+
+bool inside(const Reals &values, const Bounds &bounds)
+{
+    for (std::size_t j = 0; j < values.size(); ++j)
+    {
+        if (values[j] < bounds.lower[j] || values[j] > bounds.upper[j])
+        {
+            return false;
+        }
+    }
+    return true;
+}
+
+bool lowered_at(const Stated &cone, Problem &problem, const Reals &x)
+{
+    const Reals rows = rows_of(problem, x);
+    bool held = inside(x, problem.variable_bounds()) && inside(rows, problem.row_bounds());
+    for (const Conic &conic : problem.cones())
+    {
+        Reals values;
+        for (const Member &member : conic.members)
+        {
+            values.push_back(member_value(member, x, rows));
+        }
+        held = held && cone.contains(values);
+    }
+    return held;
 }
 
 class ProblemTest : public ::testing::Test
@@ -647,6 +784,31 @@ TEST_F(ProblemTest, LiftedRows)
     expect_row(problem.cones()[0].members[1], 4);
     const Reals values = rows_of(problem, {1.0, 2.0, 0.0, 0.0});
     EXPECT_EQ(values, (Reals{1.0, 3.0, 7.0, 9.0, 4.0}));
+}
+
+TEST_F(ProblemTest, LoweredSet)
+{
+    Engine engine(kSeed);
+    for (const Stated &cone : kStated)
+    {
+        int held = 0;
+        for (int draw = 0; draw < kDraws; ++draw)
+        {
+            const std::vector<Polynomial> members = mixed(engine);
+            const Model model = coned(kOpen, cone.kind, members);
+            Problem problem = adapt(model);
+            for (int point = 0; point < kSamples; ++point)
+            {
+                const Reals x = scattered(engine);
+                const bool stated = stated_at(cone, members, x);
+                EXPECT_EQ(lowered_at(cone, problem, x), stated)
+                    << "draw " << draw << " point " << point;
+                held += stated ? 1 : 0;
+            }
+        }
+        EXPECT_GT(held, kDraws);
+        EXPECT_LT(held, kDraws * kSamples / 2);
+    }
 }
 
 TEST_F(ProblemTest, Coneless)
