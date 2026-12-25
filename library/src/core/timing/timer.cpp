@@ -31,13 +31,18 @@ void describe(Event &event,
               std::string_view name,
               std::string_view edge,
               nanoseconds wall,
-              nanoseconds cpu)
+              nanoseconds cpu,
+              std::optional<Batch> batch)
 {
     event.module.assign(module);
     event.text.assign(name);
     event.fields.push_back(Field{.name = "edge", .value = std::string(edge)});
     event.fields.push_back(Field{.name = "wall", .value = std::to_string(wall.count())});
     event.fields.push_back(Field{.name = "cpu", .value = std::to_string(cpu.count())});
+    if (batch)
+    {
+        event.fields.push_back(Field{.name = "items", .value = std::to_string(batch->items)});
+    }
 }
 
 }
@@ -100,13 +105,26 @@ void TimingTree::leave(std::size_t node, nanoseconds wall, nanoseconds cpu) noex
     {
         current_ = open_ancestor(node);
     }
+    if (node == batch_)
+    {
+        batch_ = kNone;
+    }
 }
 
-Timer::Timer(Stream stream, TimingTree &tree, StaticName module, StaticName name)
+Timer::Timer(Stream stream,
+             TimingTree &tree,
+             StaticName module,
+             StaticName name,
+             std::optional<Batch> batch)
     : stream_(stream), clock_(stream.clock()), tree_(tree), module_(module.text()),
       wall_(clock_.wall_time()), cpu_(clock_.cpu_time()), observed_wall_(tree.observed_wall_),
-      observed_cpu_(tree.observed_cpu_), node_(tree.enter(name.text()))
+      observed_cpu_(tree.observed_cpu_), node_(tree.enter(name.text())), batch_(batch),
+      silent_(tree.batch_ != TimingTree::kNone)
 {
+    if (batch_ && !silent_)
+    {
+        tree_.batch_ = node_;
+    }
     announce("begin", wall_, cpu_);
 }
 
@@ -123,13 +141,14 @@ Timer::~Timer()
 
 void Timer::announce(std::string_view edge, nanoseconds wall, nanoseconds cpu) noexcept
 {
-    if (!stream_.wanted(EventKind::Span, EventLevel::Info))
+    if (silent_ || !stream_.wanted(EventKind::Span, EventLevel::Info))
     {
         return;
     }
     const std::string_view name = tree_.nodes()[node_].name;
     const nanoseconds since = wall - stream_.origin();
-    const auto fill = [&](Event &event) { describe(event, module_, name, edge, since, cpu); };
+    const auto fill = [&](Event &event)
+    { describe(event, module_, name, edge, since, cpu, batch_); };
     stream_.emit(EventKind::Span, EventLevel::Info, fill);
     tree_.observed_wall_ += clock_.wall_time() - wall;
     tree_.observed_cpu_ += cpu_of(clock_).value_or(cpu) - cpu;

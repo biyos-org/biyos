@@ -3,6 +3,7 @@
 #include "core/numbers.hpp"
 #include "core/numeric/limits.hpp"
 #include "core/timing/deadline.hpp"
+#include "core/timing/timer.hpp"
 #include "expr/analysis/curvature/shape.hpp"
 #include "expr/forms/terms.hpp"
 #include "fixture.hpp"
@@ -14,9 +15,12 @@
 
 #include <algorithm>
 #include <cstddef>
+#include <cstdint>
 #include <limits>
 #include <numeric>
 #include <optional>
+#include <string>
+#include <string_view>
 #include <tuple>
 #include <vector>
 
@@ -32,6 +36,7 @@ using biyos::Index;
 using biyos::kInfinity;
 using biyos::QuadraticTerm;
 using biyos::Real;
+using biyos::TimingTree;
 using biyos::relax::Components;
 using biyos::relax::Split;
 using biyos::test::Engine;
@@ -100,20 +105,54 @@ class PartFixture : public SolverFixture
 
     Deadline limit() const { return {lookup_, env_->clock(), env_->interrupt()}; }
 
-    void stop_after(int proofs)
+    void stop_at(std::string_view phase, std::string_view edge)
     {
-        const auto stop = [this, proofs](const Event &event)
+        const auto stop = [this, phase, edge](const Event &event)
         {
-            if (event.text == "factor" && ++spans_ == 2 * proofs)
+            if (!stopped_ && event.text == phase && event.fields.front().value == edge)
             {
+                stopped_ = true;
                 env_->interrupt().request();
             }
         };
         env_->events().add_hook(EventKind::Span, EventLevel::Info, stop);
     }
 
+    void listen()
+    {
+        const auto keep = [this](const Event &event) { spans_.push_back(event); };
+        env_->events().add_hook(EventKind::Span, EventLevel::Info, keep);
+    }
+
+    std::vector<std::string> batches() const
+    {
+        std::vector<std::string> sizes;
+        for (const Event &event : spans_)
+        {
+            if (event.text == "components")
+            {
+                sizes.push_back(event.fields.back().value);
+            }
+        }
+        return sizes;
+    }
+
+    std::int64_t factors_apart() const
+    {
+        std::int64_t total = 0;
+        for (const TimingTree::Node &node : tree_.nodes())
+        {
+            const bool apart =
+                node.parent != TimingTree::kNone && tree_.nodes()[node.parent].name == "components";
+            total += apart && node.name == "factor" ? node.count : 0;
+        }
+        return total;
+    }
+
+    std::vector<Event> spans_;
+
   private:
-    int spans_ = 0;
+    bool stopped_ = false;
 };
 
 class SplitTest : public PartFixture
@@ -293,7 +332,7 @@ TEST_F(SplitTest, Resumed)
     const Quadratic bowl = pair(0, 1.0);
     const Quadratic dome = negated(pair(2, 1.0));
     const Quadratic parts = joined({bowl, dome});
-    stop_after(1);
+    stop_at("factor", "end");
     expect_equal(components.split(parts), {.convex = bowl, .concave = {}, .others = dome});
     expect_equal(components.split(parts), {.convex = {}, .concave = {}, .others = parts});
     deadline.emplace(limit());
@@ -301,6 +340,17 @@ TEST_F(SplitTest, Resumed)
     expect_equal(components.split(joined({saddle, dome})),
                  {.convex = {}, .concave = dome, .others = saddle});
     expect_equal(components.split(parts), {.convex = bowl, .concave = dome, .others = {}});
+}
+
+TEST_F(SplitTest, Spans)
+{
+    listen();
+    const Quadratic bowls = near_singular(kPairs);
+    const Quadratic saddle{term(kVariables - 2, kVariables - 1, 1.0)};
+    components().split(joined({bowls, saddle}));
+    EXPECT_EQ(batches(), std::vector<std::string>(2, std::to_string(kPairs)));
+    components().split(negated(bowls));
+    EXPECT_EQ(batches(), std::vector<std::string>(4, std::to_string(kPairs)));
 }
 
 TEST_F(ComponentTest, Zero)
@@ -386,23 +436,39 @@ TEST_F(ComponentTest, Union)
     EXPECT_EQ(curvature(negated(pairs)), Curvature::Concave);
 }
 
+TEST_F(ComponentTest, Spans)
+{
+    listen();
+    curvature(near_singular(kPairs));
+    const std::size_t sent = spans_.size();
+    EXPECT_EQ(batches(), std::vector<std::string>(2, std::to_string(kPairs)));
+    EXPECT_EQ(factors_apart(), kPairs);
+    spans_.clear();
+    curvature(near_singular(2 * kPairs));
+    EXPECT_EQ(spans_.size(), sent);
+    EXPECT_EQ(batches(), std::vector<std::string>(2, std::to_string(2 * kPairs)));
+    EXPECT_EQ(factors_apart(), 3 * kPairs);
+}
+
 TEST_F(ComponentTest, Once)
 {
+    listen();
     EXPECT_EQ(curvature(joined({pair(0, 1.0), pair(2, 1.0)})), Curvature::Convex);
     EXPECT_EQ(factors(), 1);
     EXPECT_EQ(curvature(pair(0, 3.0)), Curvature::Unknown);
     EXPECT_EQ(factors(), 2);
+    EXPECT_TRUE(batches().empty());
 }
 
 TEST_F(ComponentTest, Late)
 {
     const Deadline deadline = limit();
-    stop_after(2);
+    stop_at("components", "begin");
     EXPECT_EQ(components(&deadline).curvature(near_singular(kPairs)), Curvature::Unknown);
-    EXPECT_EQ(factors(), 2);
+    EXPECT_EQ(factors(), 1);
     EXPECT_EQ(components(&deadline).curvature(pair(0, 1.0)), Curvature::Unknown);
     EXPECT_EQ(components(&deadline).curvature({}), Curvature::Affine);
-    EXPECT_EQ(factors(), 2);
+    EXPECT_EQ(factors(), 1);
 }
 
 TEST_F(ComponentTest, Resumed)
@@ -410,7 +476,7 @@ TEST_F(ComponentTest, Resumed)
     std::optional<Deadline> deadline;
     Components components = this->components(&deadline.emplace(limit()));
     const Quadratic pairs = near_singular(kPairs);
-    stop_after(2);
+    stop_at("components", "begin");
     EXPECT_EQ(components.curvature(pairs), Curvature::Unknown);
     deadline.emplace(limit());
     EXPECT_EQ(components.curvature(joined({pair(0, 3.0), pair(2, 1.0)})), Curvature::Unknown);

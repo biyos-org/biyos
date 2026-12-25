@@ -20,6 +20,7 @@ namespace
 {
 
 using namespace std::chrono_literals;
+using biyos::Batch;
 using biyos::Clock;
 using biyos::EntryTimer;
 using biyos::Env;
@@ -235,6 +236,60 @@ TEST_F(TimerTest, PhaseEvents)
         EXPECT_EQ(event.module, "nlp");
     }
     EXPECT_EQ(kept.back().time, 12ns);
+}
+
+TEST_F(TimerTest, BatchEvents)
+{
+    listen(env);
+    {
+        const Timer solve(env.stream(), tree, "nlp", "solve");
+        {
+            const Timer parts(env.stream(), tree, "nlp", "parts", Batch{.items = 2});
+            for (int part = 0; part < 2; ++part)
+            {
+                const Timer factor(env.stream(), tree, "nlp", "factor");
+                advance(2ns, 1ns);
+            }
+            const Timer inner(env.stream(), tree, "nlp", "inner", Batch{.items = 0});
+        }
+        const Timer check(env.stream(), tree, "nlp", "check");
+    }
+    const Texts nodes{
+        "solve count=1 wall=4 cpu=2",
+        "solve/parts count=1 wall=4 cpu=2",
+        "solve/parts/factor count=2 wall=4 cpu=2",
+        "solve/parts/inner count=1 wall=0 cpu=0",
+        "solve/check count=1 wall=0 cpu=0",
+    };
+    EXPECT_EQ(summary(tree), nodes);
+    const Texts expected{
+        "solve edge=begin wall=0 cpu=0",
+        "parts edge=begin wall=0 cpu=0 items=2",
+        "parts edge=end wall=4 cpu=2 items=2",
+        "check edge=begin wall=4 cpu=2",
+        "check edge=end wall=4 cpu=2",
+        "solve edge=end wall=4 cpu=2",
+    };
+    EXPECT_EQ(lines(kept), expected);
+}
+
+TEST_F(TimerTest, ClosedBatch)
+{
+    listen(env);
+    std::unique_ptr<Timer> parts(new Timer(env.stream(), tree, "nlp", "parts", Batch{.items = 1}));
+    std::unique_ptr<Timer> factor(new Timer(env.stream(), tree, "nlp", "factor"));
+    parts.reset();
+    factor.reset();
+    {
+        const Timer check(env.stream(), tree, "nlp", "check");
+    }
+    const Texts expected{
+        "parts edge=begin wall=0 cpu=0 items=1",
+        "parts edge=end wall=0 cpu=0 items=1",
+        "check edge=begin wall=0 cpu=0",
+        "check edge=end wall=0 cpu=0",
+    };
+    EXPECT_EQ(lines(kept), expected);
 }
 
 TEST_F(TimerTest, SlowHook)

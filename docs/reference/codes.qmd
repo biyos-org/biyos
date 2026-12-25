@@ -106,10 +106,13 @@ A span has the kind `BIYOS_EVTKND_SPAN` and marks a phase beginning or ending. A
 | `edge` | `begin` or `end`. |
 | `wall` | The wall time since the environment was created, in nanoseconds. |
 | `cpu` | The CPU time used by the thread that sends the event, in nanoseconds. |
+| `items` | The number of items a repeated phase goes through. Only a span whose description below names it has this field. |
 
 : Fields of a span
 
 The span `propagate` from module `solver` times bound propagation, and the span `fbbt` from module `propagate` inside it times its passes. The spans `reduce` and `postsolve` from module [`presolve`]{.module} time presolve and the mapping of its result back to the model, and each reduction has a span of its own name. The time between the two events of a phase includes the time spent in hooks.
+
+The span `components` from module [`relax`]{.module} times the proof of the curvature of a quadratic part when the part is not proved as a whole and each group of variables that its products connect is tested on its own. `items` is the number of groups, and the phases inside this one send no event.
 
 A call fails with `BIYOS_ERR_INTERNAL` when the CPU time cannot be read as a phase begins. When it cannot be read as the phase ends, `cpu` repeats the value of the beginning.
 

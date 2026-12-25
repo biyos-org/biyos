@@ -7,6 +7,7 @@
 #include "expr/analysis/curvature/shape.hpp"
 #include "expr/forms/terms.hpp"
 #include "linalg/factor/factor.hpp"
+#include "relax/module.hpp"
 #include "relax/quadratic.hpp"
 
 #include <algorithm>
@@ -59,10 +60,14 @@ Curvature Components::curvature(std::span<const QuadraticTerm> terms)
         return expected;
     }
     const Groups groups = untested(held, terms.size());
+    if (groups.empty())
+    {
+        return Curvature::Unknown;
+    }
     const auto proved = [this, expected](std::span<const QuadraticTerm> component)
     { return proves(component, expected); };
-    const bool every = !groups.empty() && std::ranges::all_of(groups, proved);
-    return every ? expected : Curvature::Unknown;
+    const Timer timer = timed(groups);
+    return std::ranges::all_of(groups, proved) ? expected : Curvature::Unknown;
 }
 
 Split Components::split(std::span<const QuadraticTerm> terms)
@@ -169,6 +174,11 @@ Components::Groups Components::untested(Terms &terms, std::size_t tested)
     return groups;
 }
 
+Timer Components::timed(const Groups &groups) const
+{
+    return {timing_.stream, timing_.tree, kModule, "components", Batch{.items = groups.size()}};
+}
+
 bool Components::proves(std::span<const QuadraticTerm> terms, Curvature curvature)
 {
     return quadratic_curvature(terms, solver_, timing_, deadline_) == curvature;
@@ -190,7 +200,13 @@ void Components::prove(std::span<const QuadraticTerm> terms, Curvature curvature
         mark(whole, curvature);
         return;
     }
-    for (const std::span<const QuadraticTerm> component : untested(whole, whole.size()))
+    const Groups groups = untested(whole, whole.size());
+    if (groups.empty())
+    {
+        return;
+    }
+    const Timer timer = timed(groups);
+    for (const std::span<const QuadraticTerm> component : groups)
     {
         if (proves(component, curvature))
         {

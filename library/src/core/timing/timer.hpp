@@ -8,6 +8,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <limits>
+#include <optional>
 #include <span>
 #include <string_view>
 #include <vector>
@@ -46,6 +47,7 @@ class TimingTree
 
     std::vector<Node> nodes_;
     std::size_t current_ = kNone;
+    std::size_t batch_ = kNone;
     std::chrono::nanoseconds observed_wall_{0};
     std::chrono::nanoseconds observed_cpu_{0};
 };
@@ -56,10 +58,19 @@ struct Timing
     TimingTree &tree;
 };
 
+struct Batch
+{
+    std::size_t items;
+};
+
 class Timer
 {
   public:
-    Timer(Stream stream, TimingTree &tree, StaticName module, StaticName name);
+    Timer(Stream stream,
+          TimingTree &tree,
+          StaticName module,
+          StaticName name,
+          std::optional<Batch> batch = std::nullopt);
     ~Timer();
 
     Timer(const Timer &) = delete;
@@ -79,6 +90,8 @@ class Timer
     std::chrono::nanoseconds observed_wall_;
     std::chrono::nanoseconds observed_cpu_;
     std::size_t node_;
+    std::optional<Batch> batch_;
+    bool silent_;
 };
 
 class EntryTimer

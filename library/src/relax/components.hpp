@@ -50,6 +50,7 @@ class Components
     Terms where(std::span<const QuadraticTerm> terms, Curvature Node::*field, Curvature curvature);
     Groups grouped(Terms &terms);
     Groups untested(Terms &terms, std::size_t tested);
+    Timer timed(const Groups &groups) const;
     bool proves(std::span<const QuadraticTerm> terms, Curvature curvature);
     void mark(std::span<const QuadraticTerm> terms, Curvature proved) noexcept;
     void prove(std::span<const QuadraticTerm> terms, Curvature curvature);
