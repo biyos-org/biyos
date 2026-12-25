@@ -49,14 +49,15 @@ constexpr std::array<Offset, 2> kNone{0, 0};
 
 Model disc()
 {
-    constexpr std::array<Offset, 2> kStarts{0, 3};
+    constexpr std::array<Offset, 2> kStarts{0, 4};
     const std::vector<QuadraticTerm> terms{
         {.row = 0, .column = 0, .coefficient = 1.0},
         {.row = 0, .column = 1, .coefficient = 0.5},
         {.row = 1, .column = 1, .coefficient = 1.0},
+        {.row = 2, .column = 2, .coefficient = 0.0},
     };
     Model model;
-    model.add_variables(std::array{kColumn, kColumn});
+    model.add_variables(std::array{kColumn, kColumn, kColumn});
     model.add_functions(std::array{0.0}, kNone, {});
     model.add_quadratic_terms(std::array<Index, 1>{0}, kStarts, terms);
     model.add_constraints(std::array{Constraint{.function = 0, .lower = -1.0, .upper = 1.0}});

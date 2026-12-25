@@ -9,6 +9,7 @@
 #include "expr/analysis/curvature/shape.hpp"
 #include "linalg/factor/factor.hpp"
 #include "model/model.hpp"
+#include "relax/components.hpp"
 
 #include <memory>
 #include <optional>
@@ -42,10 +43,9 @@ class Prover
     const Model &model_;
     Shapes shapes_;
     std::unique_ptr<linalg::LinearSolver> solver_;
+    Components components_;
     std::vector<bool> covered_;
     std::vector<std::optional<Curvature>> found_;
-    Timing timing_;
-    const Deadline *deadline_;
 };
 
 }
