@@ -109,11 +109,6 @@ Real highest(Interval left, Interval right, Bound bound) noexcept
     return std::fmax(first, last);
 }
 
-bool is_zero_point(Interval value) noexcept
-{
-    return !(value.lower() < 0.0) && !(value.upper() > 0.0);
-}
-
 bool straddles(Interval value) noexcept
 {
     return value.lower() < 0.0 && value.upper() > 0.0;
@@ -136,6 +131,16 @@ bool is_even(Real whole) noexcept
     return is_zero(std::fmod(whole, 2.0));
 }
 
+}
+
+bool is_finite(Interval value) noexcept
+{
+    return std::isfinite(value.lower()) && std::isfinite(value.upper());
+}
+
+bool is_zero_point(Interval value) noexcept
+{
+    return is_zero(value.lower()) && is_zero(value.upper());
 }
 
 Interval operator+(Interval left, Interval right) noexcept

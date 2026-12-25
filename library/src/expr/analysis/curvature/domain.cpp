@@ -109,16 +109,15 @@ bool receives(const Graph &graph,
 
 }
 
-std::vector<bool> defined_nodes(const Graph &graph, std::span<const Interval> nodes)
+void defined_nodes(const Graph &graph, std::span<const Interval> nodes, std::vector<bool> &defined)
 {
-    std::vector<bool> defined(to_size(graph.size()));
+    defined.resize(to_size(graph.size()));
     for (Offset node = 0; node < graph.size(); ++node)
     {
         const Operands operands{.children = graph.children(node), .nodes = nodes};
         defined[to_size(node)] =
             receives(graph, operands, node, defined) && applies(graph, operands, node);
     }
-    return defined;
 }
 
 }

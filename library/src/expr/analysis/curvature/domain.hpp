@@ -9,6 +9,6 @@
 namespace biyos
 {
 
-std::vector<bool> defined_nodes(const Graph &graph, std::span<const Interval> nodes);
+void defined_nodes(const Graph &graph, std::span<const Interval> nodes, std::vector<bool> &defined);
 
 }

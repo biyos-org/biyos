@@ -10,6 +10,7 @@
 #include "expr/evaluation/derivatives/derivative.hpp"
 #include "expr/evaluation/derivatives/reverse.hpp"
 #include "expr/evaluation/derivatives/value.hpp"
+#include "expr/evaluation/gradient/gradient.hpp"
 #include "expr/graph/graph.hpp"
 #include "expr/graph/node.hpp"
 #include "expr/tape/tape.hpp"
@@ -34,8 +35,10 @@ namespace
 
 using biyos::Adjoints;
 using biyos::defined_nodes;
+using biyos::gradient_space;
 using biyos::Graph;
 using biyos::Interval;
+using biyos::is_finite;
 using biyos::kInfinity;
 using biyos::Offset;
 using biyos::Operator;
@@ -81,9 +84,9 @@ constexpr unsigned kSeed = 1913;
 std::vector<Interval> partials_at(const Graph &graph, std::span<const Interval> nodes)
 {
     const Offset root = graph.size() - 1;
-    std::vector<Interval> partials(graph.children(root).size(), Interval::empty());
-    partials_over(graph, root, nodes, partials);
-    return partials;
+    std::vector<Interval> workspace(gradient_space(graph), Interval::empty());
+    const std::span<const Interval> partials = partials_over(graph, root, nodes, workspace);
+    return {partials.begin(), partials.end()};
 }
 
 std::vector<Interval> partials_of(const Graph &graph, const Box &box)
@@ -112,17 +115,35 @@ std::vector<Interval> pair(Operator op, Interval left, Interval right)
     return partials_of(op, {left, right, kUnread});
 }
 
-bool is_finite(Interval value)
-{
-    return !value.is_empty() && std::isfinite(value.lower()) && std::isfinite(value.upper());
-}
-
 testing::AssertionResult near(Interval found, Real lower, Real upper)
 {
     const testing::AssertionResult held = holds(found, lower, upper);
     return held ? within(found, lower - kNoise, upper + kNoise) : held;
 }
 
+}
+
+TEST(EnclosedPartialTest, Children)
+{
+    Graph graph;
+    const Offset x = graph.add_variable(0);
+    const Offset sine = graph.add(Operator::Sin, std::array{x});
+    graph.add(Operator::Product, 1.0, std::array{x, sine, x});
+    const std::vector<Interval> nodes = enclosures(graph, std::array{kPositive});
+    for (Offset node = 0; node < graph.size(); ++node)
+    {
+        SCOPED_TRACE(node);
+        const std::size_t children = graph.children(node).size();
+        std::vector<Interval> workspace(5, kUnread);
+        const std::span<const Interval> partials = partials_over(graph, node, nodes, workspace);
+        EXPECT_EQ(partials.data(), workspace.data());
+        ASSERT_EQ(partials.size(), children);
+        for (std::size_t k = children; k < workspace.size(); ++k)
+        {
+            EXPECT_TRUE(exact(workspace[k], kUnread.lower(), kUnread.upper()));
+        }
+    }
+    EXPECT_TRUE(partials_over(graph, x, nodes, {}).empty());
 }
 
 TEST(EnclosedPartialTest, Sum)
@@ -373,7 +394,9 @@ int expect_derivatives(const Graph &graph, const Box &box, Engine &engine)
     static const Tolerances tolerances = default_tolerances();
     const std::vector<Interval> nodes = enclosures(graph, box, tolerances);
     const Offset root = graph.size() - 1;
-    if (!reads_variables(graph, root) || !defined_nodes(graph, nodes).back())
+    std::vector<bool> defined;
+    defined_nodes(graph, nodes, defined);
+    if (!reads_variables(graph, root) || !defined.back())
     {
         return 0;
     }

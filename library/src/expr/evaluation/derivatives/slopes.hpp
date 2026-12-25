@@ -88,9 +88,9 @@ template <typename Number> Number tanh_slope(Number value) noexcept
 {
     using std::abs;
     using std::exp;
-    const Number one = Arithmetic<Number>::exact(1.0);
     const Number decay = exp(Arithmetic<Number>::exact(-2.0) * abs(value));
-    return Arithmetic<Number>::exact(4.0) * decay / ((one + decay) * (one + decay));
+    const Number base = Arithmetic<Number>::exact(1.0) + decay;
+    return Arithmetic<Number>::exact(4.0) * decay / (base * base);
 }
 
 template <typename Number> Number asinh_slope(Number value) noexcept

@@ -14,10 +14,10 @@
 #include "expr/analysis/narrowing/periodic.hpp"
 #include "expr/analysis/narrowing/piecewise.hpp"
 #include "expr/analysis/narrowing/powers.hpp"
+#include "expr/graph/compact.hpp"
 #include "expr/graph/graph.hpp"
 #include "expr/graph/node.hpp"
 
-#include <algorithm>
 #include <cstddef>
 #include <span>
 #include <string>
@@ -216,12 +216,7 @@ void narrow_operands(const Pass &pass) noexcept
 
 std::size_t narrowing_space(const Graph &graph) noexcept
 {
-    std::size_t widest = 0;
-    for (Offset node = 0; node < graph.size(); ++node)
-    {
-        widest = (std::max)(widest, graph.children(node).size());
-    }
-    return kSpans * widest;
+    return kSpans * most_children(graph);
 }
 
 void narrow_children(const Graph &graph,

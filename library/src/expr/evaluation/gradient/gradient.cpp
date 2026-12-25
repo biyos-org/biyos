@@ -2,16 +2,15 @@
 
 #include "core/env/error.hpp"
 #include "core/numbers.hpp"
-#include "core/numeric/zero.hpp"
 #include "core/text/text.hpp"
 #include "expr/analysis/intervals/interval.hpp"
 #include "expr/evaluation/gradient/partials.hpp"
+#include "expr/graph/compact.hpp"
 #include "expr/graph/graph.hpp"
 #include "expr/graph/node.hpp"
 
 #include <algorithm>
 #include <array>
-#include <cmath>
 #include <cstddef>
 #include <span>
 #include <string>
@@ -71,16 +70,6 @@ void check_seeds(std::span<const Seed> seeds, Offset n)
     }
 }
 
-bool is_none(Interval value) noexcept
-{
-    return is_zero(value.lower()) && is_zero(value.upper());
-}
-
-bool is_finite(Interval value) noexcept
-{
-    return std::isfinite(value.lower()) && std::isfinite(value.upper());
-}
-
 bool add(Interval &adjoint, Interval contribution) noexcept
 {
     adjoint = adjoint.is_empty() ? contribution : adjoint + contribution;
@@ -93,7 +82,7 @@ bool sow(const Sweep &sweep, const std::vector<bool> &defined, std::span<const S
     for (const Seed &seed : seeds)
     {
         const std::size_t root = to_size(seed.root);
-        const bool enclosed = is_none(seed.weight) || add(sweep.adjoints[root], seed.weight);
+        const bool enclosed = is_zero_point(seed.weight) || add(sweep.adjoints[root], seed.weight);
         if (!defined[root] || !enclosed)
         {
             return false;
@@ -111,15 +100,15 @@ bool spread(const Sweep &sweep, Offset node)
 {
     const Interval adjoint = sweep.adjoints[to_size(node)];
     const std::span<const Offset> children = sweep.graph.children(node);
-    const std::span<Interval> partials = sweep.workspace.first(children.size());
-    partials_over(sweep.graph, node, sweep.nodes, partials);
+    const std::span<const Interval> partials =
+        partials_over(sweep.graph, node, sweep.nodes, sweep.workspace);
     const bool pieces = has_pieces(sweep.graph.op(node));
     bool enclosed = true;
     for (std::size_t k = 0; enclosed && k < children.size(); ++k)
     {
         const Interval partial = partials[k];
         const bool fixed = sweep.graph.op(children[k]) == Operator::Constant;
-        const bool flat = pieces && is_none(partial);
+        const bool flat = pieces && is_zero_point(partial);
         Interval &child = sweep.adjoints[to_size(children[k])];
         enclosed = fixed || flat || (is_finite(partial) && add(child, adjoint * partial));
     }
@@ -141,12 +130,7 @@ bool visit(const Sweep &sweep, Offset node)
 
 std::size_t gradient_space(const Graph &graph) noexcept
 {
-    std::size_t widest = 0;
-    for (Offset node = 0; node < graph.size(); ++node)
-    {
-        widest = (std::max)(widest, graph.children(node).size());
-    }
-    return widest;
+    return most_children(graph);
 }
 
 bool enclose_gradient(const Graph &graph,

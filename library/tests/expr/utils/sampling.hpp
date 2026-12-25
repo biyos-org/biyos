@@ -16,10 +16,10 @@
 namespace biyos::test
 {
 
-constexpr std::size_t kVariables = 3;
+constexpr std::size_t kDimension = 3;
 
-using Point = std::array<Real, kVariables>;
-using Box = std::array<Interval, kVariables>;
+using Point = std::array<Real, kDimension>;
+using Box = std::array<Interval, kDimension>;
 
 struct Parameters
 {

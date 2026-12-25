@@ -21,6 +21,7 @@ using biyos::copy;
 using biyos::Graph;
 using biyos::kDead;
 using biyos::live;
+using biyos::most_children;
 using biyos::Offset;
 using biyos::Operator;
 using biyos::Points;
@@ -77,6 +78,18 @@ void expect_copy(const Compaction &result, const Graph &graph, Offset node)
     EXPECT_EQ(bits(found.constant(image)), bits(graph.constant(node)));
 }
 
+}
+
+TEST(CompactTest, MostChildren)
+{
+    Graph graph;
+    EXPECT_EQ(most_children(graph), 0U);
+    const Offset x = graph.add_variable(0);
+    EXPECT_EQ(most_children(graph), 0U);
+    const Offset product = graph.add(Operator::Product, 1.0, std::array{x, x, x});
+    EXPECT_EQ(most_children(graph), 3U);
+    binary(graph, Operator::Division, product, x);
+    EXPECT_EQ(most_children(graph), 3U);
 }
 
 TEST(CompactTest, Marks)

@@ -9,9 +9,9 @@
 namespace biyos
 {
 
-void partials_over(const Graph &graph,
-                   Offset node,
-                   std::span<const Interval> nodes,
-                   std::span<Interval> partials) noexcept;
+std::span<const Interval> partials_over(const Graph &graph,
+                                        Offset node,
+                                        std::span<const Interval> nodes,
+                                        std::span<Interval> workspace) noexcept;
 
 }

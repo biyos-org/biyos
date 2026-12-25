@@ -9,6 +9,7 @@
 #include <gtest/gtest.h>
 
 #include <array>
+#include <cstddef>
 #include <span>
 #include <vector>
 
@@ -75,9 +76,16 @@ const std::array kChoices{
     Choice{kNonnegative, kNegative, kPositive, false},
 };
 
+std::vector<bool> marks_over(const Graph &graph, std::span<const Interval> box)
+{
+    std::vector<bool> defined;
+    defined_nodes(graph, enclosures(graph, box), defined);
+    return defined;
+}
+
 bool root_defined(const Graph &graph, std::span<const Interval> box)
 {
-    return defined_nodes(graph, enclosures(graph, box)).back();
+    return marks_over(graph, box).back();
 }
 
 Offset logarithm(Graph &graph, Offset child)
@@ -138,8 +146,26 @@ TEST(DomainTest, Inherited)
     graph.add_sum(0.0, std::array{wave, square}, std::array<Real, 2>{1.0, 1.0});
     const std::vector<bool> kept{true, true, true, true, true};
     const std::vector<bool> lost{true, false, false, true, false};
-    EXPECT_EQ(defined_nodes(graph, enclosures(graph, std::array{kNonnegative})), kept);
-    EXPECT_EQ(defined_nodes(graph, enclosures(graph, std::array{kMixed})), lost);
+    EXPECT_EQ(marks_over(graph, std::array{kNonnegative}), kept);
+    EXPECT_EQ(marks_over(graph, std::array{kMixed}), lost);
+}
+
+TEST(DomainTest, Buffer)
+{
+    Graph graph;
+    std::vector<bool> defined(3, true);
+    defined_nodes(graph, {}, defined);
+    EXPECT_TRUE(defined.empty());
+    logarithm(graph, logarithm(graph, graph.add_variable(0)));
+    const std::vector<bool> lost{true, false, false};
+    const std::vector<Interval> nodes = enclosures(graph, std::array{kMixed});
+    for (const std::size_t size : {0U, 2U, 3U, 200U})
+    {
+        SCOPED_TRACE(size);
+        defined.assign(size, true);
+        defined_nodes(graph, nodes, defined);
+        EXPECT_EQ(defined, lost);
+    }
 }
 
 }

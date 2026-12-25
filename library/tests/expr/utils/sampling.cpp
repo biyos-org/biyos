@@ -37,7 +37,7 @@ using biyos::test::Box;
 using biyos::test::Check;
 using biyos::test::Engine;
 using biyos::test::interval_text;
-using biyos::test::kVariables;
+using biyos::test::kDimension;
 using biyos::test::Parameters;
 using biyos::test::pick;
 using biyos::test::Point;
@@ -172,7 +172,7 @@ bool encloses(Interval interval, Real value)
 std::string report(std::span<const Interval> box, const Point &point, Offset node)
 {
     std::string message = "node " + std::to_string(node) + " at";
-    for (std::size_t k = 0; k < kVariables; ++k)
+    for (std::size_t k = 0; k < kDimension; ++k)
     {
         message +=
             " x" + std::to_string(k) + " = " + text(point[k]) + " in " + interval_text(box[k]);
@@ -238,8 +238,8 @@ biyos::test::Parameters biyos::test::parameters_of(Operator op, Engine &engine)
 Graph biyos::test::operator_graph(Operator op, const Parameters &parameters)
 {
     Graph graph;
-    std::array<Offset, kVariables> x{};
-    for (std::size_t k = 0; k < kVariables; ++k)
+    std::array<Offset, kDimension> x{};
+    for (std::size_t k = 0; k < kDimension; ++k)
     {
         x[k] = graph.add_variable(static_cast<biyos::Index>(k));
     }
@@ -336,9 +336,9 @@ std::string biyos::test::text(Real value)
 
 std::vector<Point> biyos::test::samples_of(std::span<const Interval> box, Engine &engine)
 {
-    std::array<std::vector<Real>, kVariables> candidates;
+    std::array<std::vector<Real>, kDimension> candidates;
     std::size_t largest = 0;
-    for (std::size_t k = 0; k < kVariables; ++k)
+    for (std::size_t k = 0; k < kDimension; ++k)
     {
         candidates[k] = points_of(box[k], engine);
         if (candidates[k].empty())
@@ -350,7 +350,7 @@ std::vector<Point> biyos::test::samples_of(std::span<const Interval> box, Engine
     std::vector<Point> samples(kRounds * largest);
     for (std::size_t round = 0; round < samples.size(); ++round)
     {
-        for (std::size_t k = 0; k < kVariables; ++k)
+        for (std::size_t k = 0; k < kDimension; ++k)
         {
             const std::vector<Real> &mine = candidates[k];
             const std::size_t index = round < largest ? round : pick(engine, largest);

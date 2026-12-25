@@ -50,7 +50,7 @@ using biyos::test::evaluate;
 using biyos::test::fits;
 using biyos::test::holds;
 using biyos::test::interval_text;
-using biyos::test::kVariables;
+using biyos::test::kDimension;
 using biyos::test::name_of;
 using biyos::test::narrowed;
 using biyos::test::operator_graph;
@@ -236,7 +236,7 @@ bool over_variables(const Graph &graph)
 std::vector<Interval> simple_nodes(const Graph &graph, Engine &engine)
 {
     std::vector<Interval> nodes(to_size(graph.size()), simple_image(engine));
-    for (std::size_t variable = 0; variable < kVariables; ++variable)
+    for (std::size_t variable = 0; variable < kDimension; ++variable)
     {
         nodes[variable] = simple_interval(engine);
     }
@@ -427,7 +427,7 @@ TEST(NarrowingTest, Sizes)
     std::vector<Interval> workspace(narrowing_space(graph), Interval::empty());
     const Offset last = graph.size() - 1;
     EXPECT_EQ(narrowing_space(Graph()), 0U);
-    EXPECT_EQ(workspace.size(), 2 * kVariables);
+    EXPECT_EQ(workspace.size(), 2 * kDimension);
     EXPECT_EQ(refusal([&] { narrow_children(graph, last, tolerances, {}, workspace); }),
               "invalid argument: nodes: size 0, not the node count 4");
     EXPECT_EQ(refusal([&] { narrow_children(graph, last + 1, tolerances, nodes, workspace); }),

@@ -129,7 +129,8 @@ Found gradient_from(const Graph &graph,
 {
     std::vector<Interval> adjoints(nodes.size(), kUnset);
     std::vector<Interval> workspace(gradient_space(graph), kUnset);
-    const std::vector<bool> defined = defined_nodes(graph, nodes);
+    std::vector<bool> defined;
+    defined_nodes(graph, nodes, defined);
     Found found{
         .enclosed = enclose_gradient(graph, nodes, defined, seeds, adjoints, workspace),
         .gradient = {},

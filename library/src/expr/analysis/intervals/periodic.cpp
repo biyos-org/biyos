@@ -34,11 +34,6 @@ constexpr Wave kCosine{
     .slope = [](Real x) { return -std::sin(x); },
 };
 
-bool is_finite(Interval value) noexcept
-{
-    return std::isfinite(value.lower()) && std::isfinite(value.upper());
-}
-
 bool narrow(Real lower, Real upper) noexcept
 {
     return upper - lower < kPi;

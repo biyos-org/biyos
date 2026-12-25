@@ -122,7 +122,7 @@ void grow(Graph &graph, Engine &engine)
         graph.add(op, children);
         break;
     case biyos::Payload::Variable:
-        graph.add_variable(static_cast<biyos::Index>(pick(engine, biyos::test::kVariables)));
+        graph.add_variable(static_cast<biyos::Index>(pick(engine, biyos::test::kDimension)));
         break;
     case biyos::Payload::Coefficients:
     {
@@ -186,11 +186,11 @@ Interval interval_of(Engine &engine)
 Graph biyos::test::draw_graph(Engine &engine, std::size_t size)
 {
     Graph graph;
-    for (std::size_t k = 0; k < kVariables; ++k)
+    for (std::size_t k = 0; k < kDimension; ++k)
     {
         graph.add_variable(static_cast<Index>(k));
     }
-    while (static_cast<std::size_t>(graph.size()) < kVariables + size)
+    while (static_cast<std::size_t>(graph.size()) < kDimension + size)
     {
         grow(graph, engine);
     }

@@ -39,6 +39,8 @@ class Interval
 
 static_assert(sizeof(Interval) == 2 * sizeof(Real));
 
+bool is_finite(Interval value) noexcept;
+bool is_zero_point(Interval value) noexcept;
 Interval operator+(Interval left, Interval right) noexcept;
 Interval operator-(Interval value) noexcept;
 Interval operator-(Interval left, Interval right) noexcept;
