@@ -6,6 +6,7 @@
 #include "core/numeric/tolerances.hpp"
 #include "core/options/lookup.hpp"
 #include "core/options/options.hpp"
+#include "core/timing/deadline.hpp"
 #include "core/timing/timer.hpp"
 #include "fixture.hpp"
 #include "model/model.hpp"
@@ -23,8 +24,13 @@
 namespace
 {
 
+using biyos::Deadline;
+using biyos::Event;
+using biyos::EventKind;
+using biyos::EventLevel;
 using biyos::Index;
 using biyos::kInfinity;
+using biyos::Lookup;
 using biyos::Model;
 using biyos::Offset;
 using biyos::Real;
@@ -160,6 +166,25 @@ TEST_F(FbbtTest, Cap)
     EXPECT_NE(field_of(iterations_.back(), "moved"), "0");
     EXPECT_LE(box.lower[0], 0.0);
     EXPECT_GE(box.upper[0], 0.0);
+}
+
+TEST_F(FbbtTest, Stopped)
+{
+    const Model model = halving();
+    set_passes(1);
+    Box once = box_of(model);
+    tighten(model, once);
+    set_passes(kPasses);
+    const Deadline deadline(Lookup(env_.options()), env_.clock(), env_.interrupt());
+    const auto stop = [this](const Event &) { env_.interrupt().request(); };
+    env_.events().add_hook(EventKind::Iteration, EventLevel::Info, stop);
+    Box box = box_of(model);
+    EXPECT_EQ(tighten(model, box, &deadline).passes, 1);
+    EXPECT_EQ(box.lower, once.lower);
+    EXPECT_EQ(box.upper, once.upper);
+    EXPECT_EQ(tighten(model, box, &deadline).passes, 0);
+    EXPECT_EQ(box.lower, once.lower);
+    EXPECT_EQ(box.upper, once.upper);
 }
 
 TEST_F(FbbtTest, Chain)

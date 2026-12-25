@@ -3,6 +3,7 @@
 #include "core/numbers.hpp"
 #include "core/numeric/tolerances.hpp"
 #include "core/options/lookup.hpp"
+#include "core/timing/deadline.hpp"
 #include "core/timing/timer.hpp"
 #include "model/model.hpp"
 #include "propagate/rows.hpp"
@@ -22,7 +23,7 @@ class Fbbt
   public:
     Fbbt(const Model &model, const Lookup &lookup);
 
-    Tightening tighten(const Bounds &box, Timing timing) const;
+    Tightening tighten(const Bounds &box, Timing timing, const Deadline *deadline = nullptr) const;
 
   private:
     void check(const Bounds &box) const;

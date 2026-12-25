@@ -5,6 +5,7 @@
 #include "core/numeric/tolerances.hpp"
 #include "core/options/lookup.hpp"
 #include "core/options/options.hpp"
+#include "core/timing/deadline.hpp"
 #include "core/timing/timer.hpp"
 #include "model/model.hpp"
 #include "model/utils/checks.hpp"
@@ -18,6 +19,16 @@
 
 namespace biyos::propagate
 {
+
+namespace
+{
+
+bool stopped(const Deadline *deadline)
+{
+    return deadline != nullptr && deadline->reached();
+}
+
+}
 
 Fbbt::Fbbt(const Model &model, const Lookup &lookup)
     : model_(model), tolerances_(lookup), passes_(lookup.get_int(Option::PropPasses)), rows_(model)
@@ -41,14 +52,14 @@ void Fbbt::check(const Bounds &box) const
     }
 }
 
-Tightening Fbbt::tighten(const Bounds &box, Timing timing) const
+Tightening Fbbt::tighten(const Bounds &box, Timing timing, const Deadline *deadline) const
 {
     check(box);
     const Timer timer(timing.stream, timing.tree, kModule, "fbbt");
     Sweep sweep(model_, rows_, tolerances_);
     std::optional<Proof> proof = sweep.start(box);
     Index pass = 0;
-    while (!proof && pass < passes_)
+    while (!proof && pass < passes_ && !stopped(deadline))
     {
         const Step step = sweep.run();
         announce(timing.stream, ++pass, step);

@@ -6,6 +6,8 @@
 #include "core/numeric/tolerances.hpp"
 #include "core/options/lookup.hpp"
 #include "core/options/options.hpp"
+#include "core/timing/deadline.hpp"
+#include "core/timing/timer.hpp"
 #include "expr/forms/terms.hpp"
 #include "model/model.hpp"
 #include "propagate/fbbt.hpp"
@@ -89,10 +91,13 @@ void biyos::test::FbbtTest::SetUp()
     env_.events().add_hook(EventKind::Message, EventLevel::Info, message);
 }
 
-biyos::propagate::Tightening biyos::test::FbbtTest::tighten(const Model &model, Box &box)
+biyos::propagate::Tightening biyos::test::FbbtTest::tighten(const Model &model,
+                                                            Box &box,
+                                                            const Deadline *deadline)
 {
     const propagate::Fbbt fbbt(model, Lookup(env_.options()));
-    return fbbt.tighten({.lower = box.lower, .upper = box.upper}, {env_.stream(), tree_});
+    const Timing timing{.stream = env_.stream(), .tree = tree_};
+    return fbbt.tighten({.lower = box.lower, .upper = box.upper}, timing, deadline);
 }
 
 void biyos::test::FbbtTest::set_passes(int passes)
