@@ -359,4 +359,6 @@ class Model
 
 using StartOf = Real (Model::*)(Family family, Index index) const;
 
+std::string record_of(const Model &model, Family family, Index index);
+
 }

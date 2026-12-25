@@ -17,12 +17,15 @@ namespace biyos
 namespace
 {
 
+std::string quoted(Family family, std::string_view name)
+{
+    return std::string(noun_of(family)) + " '" + std::string(name) + "'";
+}
+
 [[noreturn]] void unresolved(Family family, std::string_view name, std::int64_t n)
 {
-    const std::string noun(noun_of(family));
-    const std::string object = noun + " '" + std::string(name) + "'";
-    const std::string held = "names " + text_of(n) + " " + noun + "s";
-    throw Error(ErrorKind::InvalidArgument, object, n == 0 ? "unknown" : held);
+    const std::string held = "names " + text_of(n) + " " + std::string(noun_of(family)) + "s";
+    throw Error(ErrorKind::InvalidArgument, quoted(family, name), n == 0 ? "unknown" : held);
 }
 
 }
@@ -73,6 +76,12 @@ std::string_view word_of(Family family) noexcept
         return "ccon";
     }
     return {};
+}
+
+std::string record_of(const Model &model, Family family, Index index)
+{
+    const std::string *name = model.name_of(family, index);
+    return name == nullptr ? item(noun_of(family), index) : quoted(family, *name);
 }
 
 const std::string *Model::name() const noexcept

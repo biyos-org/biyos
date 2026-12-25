@@ -5,7 +5,6 @@
 #include "core/text/name.hpp"
 #include "core/text/text.hpp"
 #include "model/model.hpp"
-#include "model/utils/checks.hpp"
 #include "presolve/bounds/side.hpp"
 #include "presolve/matrix.hpp"
 #include "presolve/reduction.hpp"
@@ -82,17 +81,6 @@ void describe(Event &event, std::span<const Tally> tallies)
         event.text += event.text.empty() ? line_of(tally) : "; " + line_of(tally);
         add_fields(event, tally);
     }
-}
-
-std::string record_of(const Model &model, Family family, Index index)
-{
-    const std::string_view noun = noun_of(family);
-    const std::string *name = model.name_of(family, index);
-    if (name == nullptr)
-    {
-        return item(noun, index);
-    }
-    return std::string(noun) + " '" + *name + "'";
 }
 
 std::string_view name_of(Side side) noexcept
