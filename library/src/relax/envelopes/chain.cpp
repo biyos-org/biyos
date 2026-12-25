@@ -19,8 +19,6 @@ namespace biyos::relax
 namespace
 {
 
-constexpr Real kUnit = 1.0;
-
 std::vector<Link> links_of(Index factors)
 {
     std::vector<Link> links;
@@ -51,7 +49,7 @@ Chain chain_of(const Graph &graph, Offset product)
     std::unordered_map<Offset, std::size_t> places;
     const auto scale = [&chain](Real constant)
     {
-        if (!identical(constant, kUnit))
+        if (!identical(constant, 1.0))
         {
             chain.constants.push_back(constant);
         }
