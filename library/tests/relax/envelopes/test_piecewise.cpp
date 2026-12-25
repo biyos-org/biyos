@@ -55,6 +55,7 @@ constexpr std::size_t kMostPoints = 9;
 constexpr std::size_t kSpare = 4;
 constexpr Real kReach = 8.0;
 constexpr Real kSlack = 256 * kEpsilon;
+constexpr Real kFew = 8 * kEpsilon;
 
 using Values = std::vector<Real>;
 
@@ -363,6 +364,16 @@ void expect_tight(const Breakpoints &line, Interval box, Real x)
     }
 }
 
+void expect_touch(const Breakpoints &line, Interval box, std::size_t vertex)
+{
+    const Real x = line.x[vertex];
+    const Real y = line.y[vertex];
+    const Real tallest = *std::ranges::max_element(line.y);
+    EXPECT_NEAR(floor_at(hulls_of(line, box).below, x), y, kFew) << "tallest " << tallest;
+    EXPECT_NEAR(ceiling_at(hulls_of(mirrored(line), box).above, x), -y, kFew)
+        << "tallest " << tallest;
+}
+
 }
 
 TEST(EnvelopeTest, PiecewiseTent)
@@ -483,6 +494,29 @@ TEST(EnvelopeTest, PiecewiseSpike)
             EXPECT_TRUE(all_hold(line, hulls.above, x)) << "x = " << x;
         }
     }
+}
+
+TEST(EnvelopeTest, PiecewiseTall)
+{
+    for (const Real tall : {1e6, 1e10, 1e14, 1e16, 1e300})
+    {
+        for (const Real first : {2.0, 2.1})
+        {
+            const Breakpoints line{.x = {0.0, 1.0, 4.0, 5.0}, .y = {first, tall, 1.0, -1.0}};
+            expect_touch(line, {0.0, 5.0}, 0);
+            expect_touch(line, {0.0, 5.0}, 3);
+        }
+    }
+}
+
+TEST(EnvelopeTest, PiecewisePoint)
+{
+    const Breakpoints line{.x = {0.0, 1.0}, .y = {0.0, 1e10}};
+    const Hulls hulls = hulls_of(line, Interval::point(0.5));
+    ASSERT_EQ(hulls.below.size(), 1);
+    ASSERT_EQ(hulls.above.size(), 1);
+    EXPECT_TRUE(is_zero(hulls.below[0].coefficients[0]));
+    EXPECT_TRUE(is_zero(hulls.above[0].coefficients[0]));
 }
 
 TEST(EnvelopeTest, PiecewiseFlatEnds)
