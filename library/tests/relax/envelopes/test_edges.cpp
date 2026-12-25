@@ -7,6 +7,7 @@
 #include "expr/analysis/curvature/outline.hpp"
 #include "expr/analysis/curvature/shape.hpp"
 #include "expr/analysis/intervals/interval.hpp"
+#include "expr/analysis/intervals/rounding.hpp"
 #include "expr/graph/node.hpp"
 #include "margin.hpp"
 #include "random.hpp"
@@ -28,6 +29,8 @@ namespace
 using biyos::Arc;
 using biyos::bounded;
 using biyos::Interval;
+using biyos::kHalfPiDown;
+using biyos::kHalfPiUp;
 using biyos::kInfinity;
 using biyos::kTiniest;
 using biyos::Operator;
@@ -57,10 +60,8 @@ using biyos::test::touches;
 constexpr unsigned kSeed = 727;
 constexpr int kBoxes = 200;
 constexpr std::int64_t kFarQuarter = 0x4000000002;
-constexpr Real kHalfPi = 0x1.921fb54442d18p+0;
-constexpr Real kPastHalfPi = 0x1.921fb54442d19p+0;
-constexpr Real kPi = 0x1.921fb54442d18p+1;
-constexpr Real kTwoPi = 0x1.921fb54442d18p+2;
+constexpr Real kPi = 2.0 * kHalfPiDown;
+constexpr Real kTwoPi = 4.0 * kHalfPiDown;
 constexpr Interval kWide{-1e300, 1e300};
 constexpr Interval kNear{-3.0, 3.0};
 
@@ -93,9 +94,9 @@ std::vector<Interval> edge_boxes()
         {-1.0, -0.0},
         {-1.0, 1.0},
         {1.0, 2.0},
-        {0.0, kHalfPi},
-        {-kHalfPi, kHalfPi},
-        {kHalfPi, kPastHalfPi},
+        {0.0, kHalfPiDown},
+        {-kHalfPiDown, kHalfPiDown},
+        {kHalfPiDown, kHalfPiUp},
         {0.0, kPi},
         {-1e-300, 1e300},
         {-1e300, 1e300},
@@ -220,10 +221,10 @@ TEST(EnvelopeTest, UnaryBranch)
     const Curve tangent{Operator::Tan, 0.0};
     const Curve inverse{Operator::ConstantPower, -1.0};
     const std::vector<Cut> cases{
-        {tangent, {1.0, 2.0}, kHalfPi},
-        {tangent, {1.0, kInfinity}, kHalfPi},
-        {tangent, {kHalfPi, 2.0}, kPastHalfPi},
-        {tangent, {-kInfinity, 1.0}, -kPastHalfPi},
+        {tangent, {1.0, 2.0}, kHalfPiDown},
+        {tangent, {1.0, kInfinity}, kHalfPiDown},
+        {tangent, {kHalfPiDown, 2.0}, kHalfPiUp},
+        {tangent, {-kInfinity, 1.0}, -kHalfPiUp},
         {inverse, {-1.0, 2.0}, 0.0},
         {inverse, Interval::entire(), 0.0},
         {{Operator::ConstantPower, -2.0}, {-1.0, 2.0}, 0.0},

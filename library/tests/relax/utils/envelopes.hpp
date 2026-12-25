@@ -5,6 +5,7 @@
 #include "curves.hpp"
 #include "exact.hpp"
 #include "expr/analysis/intervals/interval.hpp"
+#include "expr/analysis/intervals/rounding.hpp"
 #include "random.hpp"
 #include "relax/envelopes/row.hpp"
 #include "relax/envelopes/unary.hpp"
@@ -15,7 +16,7 @@
 namespace biyos::test
 {
 
-inline constexpr Real kSlack = 0x1p10 * kEpsilon;
+inline constexpr Real kSlack = 4.0 * kLibmSteps * kEpsilon;
 
 struct Sample
 {
