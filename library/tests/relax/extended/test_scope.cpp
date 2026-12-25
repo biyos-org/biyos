@@ -13,6 +13,7 @@
 #include <cmath>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <vector>
 
 using biyos::Complement;
@@ -50,6 +51,8 @@ namespace
 {
 
 constexpr std::array<Offset, 2> kOne{0, 1};
+constexpr std::string_view kOutside = "an operator outside";
+constexpr std::string_view kDegree = "degree two";
 
 Model ruled()
 {
@@ -69,7 +72,7 @@ std::string reason_of(const Model &model)
     return error->what();
 }
 
-bool names(const Model &model, const std::string &part)
+bool names(const Model &model, std::string_view part)
 {
     const std::string reason = reason_of(model);
     return reason.find(part) != std::string::npos;
@@ -132,11 +135,11 @@ TEST(ScopeTest, CubicRoot)
     const Offset root = product(three, {x, shifted(three, 1), x});
     const Model cubic = with_root(three, root);
     EXPECT_TRUE(names(cubic, "function 0")) << reason_of(cubic);
-    EXPECT_TRUE(names(cubic, "degree two")) << reason_of(cubic);
+    EXPECT_TRUE(names(cubic, kDegree)) << reason_of(cubic);
     Model quartic = plane();
     const Offset inner = square(quartic, shifted(quartic, 0));
     const Offset outer = square(quartic, inner);
-    EXPECT_TRUE(names(with_root(quartic, outer), "degree two"));
+    EXPECT_TRUE(names(with_root(quartic, outer), kDegree));
 }
 
 TEST(ScopeTest, OtherOperator)
@@ -148,7 +151,7 @@ TEST(ScopeTest, OtherOperator)
     {
         const Model refused = with_root(model, root);
         EXPECT_TRUE(names(refused, "function 0")) << reason_of(refused);
-        EXPECT_TRUE(names(refused, "an operator outside")) << reason_of(refused);
+        EXPECT_TRUE(names(refused, kOutside)) << reason_of(refused);
     }
 }
 
@@ -164,7 +167,7 @@ TEST(ScopeTest, TwoFaults)
     for (const Offset root : roots)
     {
         const Model refused = with_root(model, root);
-        EXPECT_TRUE(names(refused, "an operator outside")) << reason_of(refused);
+        EXPECT_TRUE(names(refused, kOutside)) << reason_of(refused);
     }
 }
 
@@ -181,12 +184,12 @@ TEST(ScopeTest, UnitPower)
     {
         const Offset fourth = square(model, same);
         EXPECT_EQ(reason_of(with_root(model, same)), "");
-        EXPECT_TRUE(names(with_root(model, fourth), "degree two"));
+        EXPECT_TRUE(names(with_root(model, fourth), kDegree));
     }
     for (const Real limit : {-kInfinity, kInfinity})
     {
         const Offset neighbour = power(model, squared, std::nextafter(1.0, limit));
-        EXPECT_TRUE(names(with_root(model, neighbour), "an operator outside"));
+        EXPECT_TRUE(names(with_root(model, neighbour), kOutside));
     }
 }
 
