@@ -16,7 +16,7 @@ When writing, in every format:
 - each part the format cannot hold is left out with one warning event from module `io`, with the field `file`, sent once the file is written;
 - hooks are not part of the problem and are left out with no event.
 
-## Free MPS
+## Free MPS {#sec-mps}
 
 `BIYOS_FILEFMT_MPS` reads free MPS, the form of MPS whose fields are separated by white space and whose names hold no blanks. Its rules are those of the CPLEX [MPS reference](https://www.ibm.com/docs/en/icos/22.1.2?topic=standard-records-in-mps-format) and the Gurobi [MPS reference](https://docs.gurobi.com/projects/optimizer/en/current/reference/fileformats/modelformats.html#mps-format) where the two agree. Where they differ or say nothing, biyos sets its own rule ([Choices](#sec-mps-choices)).
 
@@ -195,7 +195,7 @@ A section line is read as in free MPS, with the model name the rest of the `NAME
 | Tabs | A tab is one column. |
 | Long lines | Field 6 runs to the end of the line, so text after it, such as a card number in columns 73 to 80, makes its value unreadable. |
 
-## NL
+## NL {#sec-nl}
 
 `BIYOS_FILEFMT_NL` reads NL, the format AMPL writes for a solver, in its text and its binary form. Its rules are those of Gay's description of the format [@gay2005] and, for what that leaves out of the binary form, those of the NL reader of AMPL's MP library [@amplmp2026]. Where Gay says nothing, biyos sets its own rule ([Choices](#sec-nl-choices)). The writer writes the text form ([Writing](#sec-nl-writing)).
 
