@@ -51,6 +51,7 @@ budget dual -1.0
 | Variables | continuous, integer or binary, free or bounded |
 | Objective | linear, quadratic or nonlinear, minimized or maximized |
 | Constraints | linear, quadratic or nonlinear, with one bound, two bounds or an equality |
+| Complements | a linear, quadratic or nonlinear function paired with a variable |
 
 JuMP rewrites some other constraints, such as `AllDifferent`, with linear ones and binary variables. It refuses the rest, such as a second-order cone, with an error that names it.
 
@@ -105,6 +106,21 @@ nodes 5
 
 With binary variables, JuMP also rewrites semi-continuous and semi-integer variables, `SOS1` and `SOS2` constraints and indicator constraints. The variables of an `SOS1`, `SOS2` or indicator constraint need finite bounds. A semi-continuous or semi-integer variable reaches biyos without bounds, and so does the variable JuMP adds for an indicator constraint, so the claim is then usually local.
 
+## Complements {#sec-julia-complements}
+
+A complement pairs a function with a variable ([Complements](#sec-model-complements)). JuMP writes it with `⟂`:
+
+```julia
+@variable(model, 0 <= x <= 10)
+@constraint(model, balance, x^2 - 3 ⟂ x)
+```
+
+The function is 0 where the variable lies between its bounds, nonnegative at the lower bound and nonpositive at the upper one. The bounds are those of the variable, so a change of them also changes the complement. Between two vectors, `⟂` pairs the entries one by one.
+
+`value(balance)` gives the function and then the variable. A complement has no multiplier: `dual(balance)` and `dual_objective_value(model)` raise an error, and `reduced_cost(x)` is 0 unless the two bounds of the variable are equal. `solution_summary(model; verbose = true)` reads the multiplier of every named constraint, so it raises the same error when a complement has a name.
+
+A model with complements cannot have integer or binary variables.
+
 ## Reading the result {#sec-julia-claim}
 
 `termination_status(model)` gives the outcome of the solve:
@@ -153,7 +169,7 @@ set_normalized_coefficient(budget, x, 2)
 optimize!(model)
 ```
 
-Before a variable is deleted, the nonlinear constraints that use it must be deleted. JuMP may accept the deletion without this, and the next solve then fails. In direct mode, a variable that has appeared in a nonlinear expression cannot be deleted.
+Before a variable is deleted, three kinds of constraints must be deleted: the constraints and complements that use it in a nonlinear function, the complements that pair it, and the complements that hold it between plain variables, such as `x ⟂ y`. JuMP may accept the deletion without this, and the next solve then fails. In direct mode, a variable that has appeared in a nonlinear expression cannot be deleted.
 
 `Biyos.Fit()` reads whether the integers of an answer fit the model as given, without its tolerances: `:exact`, `:tolerance` or `:none` ([Solving in the C API](#sec-capi-result)).
 
