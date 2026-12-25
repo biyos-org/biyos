@@ -49,7 +49,7 @@ A solve also sends these:
 | `solver` | warning | The bounds of the variables leave one point, and a convergence test fails there although no constraint is off by a finite amount. The text is `the only point left cannot be judged`. |
 | `linalg` | info | A factor or its solves need more storage than was set aside, and biyos makes room. The fields give the new sizes: `values`, `rows`, `stack`, `held` and `front` with the text `factor storage regrown`, `front` and `held` with the text `solve workspace regrown`. |
 | `ipm` | warning | The interior point method starts on a model with a finite bound while `compltol_abs` or `compltol_rel` is zero. Its points stay strictly inside their bounds, so the complementarity test cannot pass. The text names the options at zero, such as `the complementarity test cannot pass with compltol_abs at zero`. The run goes on. |
-| `ipm` | info | A factor of the KKT matrix has zero pivots, and the factor accepted after it shifts the constraint block. The text is `the KKT matrix is singular, so its constraint block is shifted`. A run sends it once. With the `augmented` KKT system, a shift of the Hessian block that is enough on its own sends none. |
+| `ipm` | info | A factor of the KKT matrix has zero pivots, and the factor accepted after it shifts the constraint block. The text is `the KKT matrix is singular, so its constraint block is shifted`. A run sends it once. With the `augmented` KKT system, set or picked by `auto`, a shift of the Hessian block that is enough on its own sends none. |
 | `ipm` | info | The line search finds no acceptable step at a point that passes the feasibility test but misses some constraints, so [their bounds move](#sec-sent-moved). The text is `the bounds of the missed rows move within the feasibility tolerance`. |
 | `ipm` | warning | The run cannot go on and ends. The text names the cause, such as `the objective is not finite`, `row 1 is not finite`, `the KKT matrix is not finite`, `the KKT matrix has the wrong inertia` or `the line search found no acceptable step`. |
 
@@ -150,7 +150,7 @@ An iteration has the kind `BIYOS_EVTKND_ITER` and an empty text. It is sent once
 
 : Values of `accept`
 
-At iteration 0, `berr` and `inexact` cover the solves that made the starting point, `accept` is `none`, and the fields that describe a step are 0. A solve with the KKT matrix whose right side or solution is not finite counts in neither `berr` nor `inexact`, and the solves of a line search that restoration followed count in both. A point that restoration returned has 0 in `trials` and `nonfinite`, whatever the line search before it tried.
+At iteration 0, `berr` and `inexact` cover the solves that made the starting point, and are 0 when there were none. `accept` is `none`, and `sigma`, `clipped`, `step`, `zstep`, `delta`, `deltac`, `factors`, `trials`, `nonfinite` and `moved` are 0. A solve with the KKT matrix whose right side or solution is not finite counts in neither `berr` nor `inexact`, and the solves of a line search that restoration followed count in both. A point that restoration returned has 0 in `trials` and `nonfinite`, whatever the line search before it tried.
 
 A tree search runs the method at least once for each node, and each run counts its iterations from 0.
 
