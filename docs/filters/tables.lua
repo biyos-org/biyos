@@ -14,6 +14,17 @@ local kMarks = {
 local kHeld = "\1"
 local kPieces = "([^\1]*)\1([^\1]*)\1"
 
+local function freed(tbl)
+    local first = tbl.colspecs[1][2]
+    for _, colspec in ipairs(tbl.colspecs) do
+        if colspec[2] ~= first then
+            return nil
+        end
+    end
+    tbl.colspecs = tbl.colspecs:map(function(colspec) return {colspec[1]} end)
+    return tbl
+end
+
 local function wrapped(span, macro)
     local out = pandoc.Inlines({})
     if span.identifier ~= "" then
@@ -154,6 +165,19 @@ local function natural(tbl, rows, column, count)
     return true
 end
 
+local function whole(tbl)
+    local rows = rows_of(tbl)
+    if #tbl.colspecs < 2 or not natural(tbl, rows, 1, #tbl.colspecs) then
+        return nil
+    end
+    for _, body in ipairs(tbl.bodies) do
+        for _, row in ipairs(body.body) do
+            row.cells[1].classes:insert("whole")
+        end
+    end
+    return tbl
+end
+
 local function shares(tbl, flexible)
     local out, total = {}, 0
     for _, column in ipairs(flexible) do
@@ -289,6 +313,6 @@ local function render(tbl)
 end
 
 if quarto.doc.is_format("latex") then
-    return {{Table = render}}
+    return {{Table = freed}, {Table = render}}
 end
-return {}
+return {{Table = freed}, {Table = whole}}

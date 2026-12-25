@@ -1,3 +1,4 @@
+import re
 import unittest
 from math import inf
 from pathlib import Path
@@ -22,15 +23,19 @@ class OptionsPageTest(unittest.TestCase):
             found, {"maxtime": "reference/options.qmd#opt-maxtime"}
         )
 
-    def test_double(self):
-        text = entries.entry(option("maxtime"))
-        self.assertIn("## `maxtime` {#opt-maxtime .api .unnumbered}", text)
-        self.assertIn(
-            "| [`BIYOS_OPT_MAXTIME`]{.name} | [2]{.value} | double "
-            "| [`∞`]{.unbroken} | [0, ∞] |",
+    def test_name(self):
+        text = entries.named(option("maxtime"))
+        self.assertEqual(
             text,
+            "[`maxtime`]{#opt-maxtime .name} [double]{.type} "
+            "[`BIYOS_OPT_MAXTIME`]{.under} "
+            "[id 2, since 0.1.0, deprecated in 0.2.0]{.under}",
         )
-        self.assertIn("[Since 0.1.0]{.since}", text)
+
+    def test_double(self):
+        limit = option("maxtime")
+        self.assertEqual(entries.shown(limit), "`∞`")
+        self.assertEqual(entries.accepted(limit), "[0, ∞]")
 
     def test_int(self):
         seed = option("seed")
@@ -39,11 +44,10 @@ class OptionsPageTest(unittest.TestCase):
 
     def test_enum(self):
         level = option("level")
-        self.assertEqual(entries.shown(level), "`BIYOS_LVL_HIGH`")
+        self.assertEqual(entries.shown(level), "`high`")
         self.assertEqual(
             entries.accepted(level),
-            "[`BIYOS_LVL_LOW`]{.unbroken} (low), "
-            "[`BIYOS_LVL_HIGH`]{.unbroken} (high)",
+            "`low` (`BIYOS_LVL_LOW`), `high` (`BIYOS_LVL_HIGH`)",
         )
 
     def test_flags(self):
@@ -51,24 +55,36 @@ class OptionsPageTest(unittest.TestCase):
         self.assertEqual(entries.shown(steps), "`(0, 0)`")
         self.assertEqual(
             entries.accepted(steps),
-            "[`BIYOS_STEPS_DUAL`]{.unbroken} (dual, bit 0, on), "
-            "[`BIYOS_STEPS_PROBE`]{.unbroken} (probe, bit 1, off), "
-            "[`BIYOS_STEPS_SCALE`]{.unbroken} (scale, bit 63, automatic)",
+            "`dual` (`BIYOS_STEPS_DUAL`, bit 0, on), "
+            "`probe` (`BIYOS_STEPS_PROBE`, bit 1, off), "
+            "`scale` (`BIYOS_STEPS_SCALE`, bit 63, automatic)",
         )
 
     def test_bool(self):
         presolve = option("presolve")
         self.assertEqual(entries.shown(presolve), "`true`")
-        self.assertEqual(entries.accepted(presolve), "`true`, `false`")
+        self.assertEqual(entries.meaning(presolve), presolve.doc)
 
     def test_string(self):
         repro = option("repro")
         self.assertEqual(entries.shown(repro), "empty")
-        self.assertEqual(entries.accepted(repro), "any string")
+        self.assertEqual(entries.meaning(repro), repro.doc)
 
-    def test_history(self):
-        found = entries.history(option("maxtime"))
-        self.assertIn("deprecated in 0.2.0", found)
+    def test_groups(self):
+        self.assertEqual(entries.group_of(option("maxtime")), "Limits")
+        self.assertEqual(entries.group_of(option("presolve")), "Presolve")
+        self.assertEqual(entries.group_of(option("steps")), "General")
+
+    def test_page(self):
+        text = entries.page([option("maxtime"), option("seed")])
+        self.assertEqual(
+            re.findall("^## .*", text, re.MULTILINE),
+            [
+                "## General {#sec-option-general}",
+                "## Limits {#sec-option-limits}",
+            ],
+        )
+        self.assertEqual(text.count("{.under}"), 6)
 
     def test_numbers(self):
         self.assertEqual(entries.number(1e-6), "1e-6")
@@ -86,7 +102,9 @@ class OptionsPageTest(unittest.TestCase):
         self.assertEqual(
             entries.number(9223372036854775807), "9223372036854775807"
         )
-        self.assertEqual(entries.number(9007199254740992.0), "9007199254740992")
+        self.assertEqual(
+            entries.number(9007199254740992.0), "9007199254740992"
+        )
         self.assertEqual(entries.number(1e16), "1e16")
         self.assertEqual(entries.number(1.5e300), "1.5e300")
         self.assertEqual(entries.number(float_info.max), LARGEST)

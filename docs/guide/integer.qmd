@@ -1,6 +1,6 @@
 # Integer variables {#sec-integer}
 
-`BIYOS_solve` also solves a model whose variables are binary or integer. This chapter solves:
+`BIYOS_solve` also solves a model whose variables are binary or integer, such as:
 
 $$
 \begin{aligned}
@@ -46,7 +46,7 @@ A global claim needs a proved bound at the nodes. Three things make that possibl
 - they are convex, as a minimised convex objective or a convex function below an upper bound;
 - the variables have finite bounds.
 
-The search also runs without them. It then returns the best point it found with the claim `BIYOS_CLM_LOCAL`, or `BIYOS_CLM_NONE` when that point did not pass the convergence tests, and a better one can exist. [Solving](#sec-capi-result) gives the exact rule.
+The search also runs without them. It then returns the best point it found with the claim `BIYOS_CLM_LOCAL`, or `BIYOS_CLM_NONE` when that point did not pass the convergence tests, and a better one can exist. [Solving in the C API](#sec-capi-result) gives the exact rule.
 
 ## Stopping early {#sec-integer-limits}
 

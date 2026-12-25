@@ -38,7 +38,7 @@ local function stop(element)
 end
 
 local function span(element)
-    if element.identifier ~= "" then
+    if element.identifier ~= "" or element.classes:includes("module") then
         return element, false
     end
 end

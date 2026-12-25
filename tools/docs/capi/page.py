@@ -7,7 +7,7 @@ from pathlib import Path
 import headers
 import spec
 
-PAGES = {"codes": "codes", "sent": "codes"}
+PAGES = {"codes": "codes"}
 DIRECTIONS = {"in": "in", "out": "out", "inout": "in/out"}
 ARGUMENT = re.compile(r"(\w+)\s*[,)]")
 

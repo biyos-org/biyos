@@ -1,29 +1,77 @@
 # Getting started {#sec-start}
 
-biyos is a C library. A program includes one header, `biyos/biyos.h`, which needs only `<stddef.h>` and `<stdint.h>`. A Python package calls the same library, and a [Julia package](#sec-julia) lets JuMP solve with it.
+biyos is a C library, with a package for Python, a package for Julia and a program, `biyos`, that solves model files.
 
 ## Installing {#sec-start-install}
 
-The C library comes as `libbiyos.so` on Linux, `libbiyos.dylib` on macOS and `biyos.dll` on Windows. Its folder, the prefix below, holds the header in `include/biyos`, the library in `lib` (the DLL in `bin`) and a CMake package.
+biyos needs LAPACK and BLAS, which it loads when it runs, so both must be installed on the machine.
 
-The library loads LAPACK and BLAS at run time, so both must be installed. The Python package also needs Python 3.10 or later:
+### Python {#sec-start-install-python .unnumbered}
+
+The package needs Python 3.10 or later and contains the C library:
 
 ```sh
 python -m pip install biyos
 ```
 
-## A first program {#sec-start-program}
+### Julia {#sec-start-install-julia .unnumbered}
 
-This program prints the version of the library, then creates an environment and frees it:
+The package makes biyos a solver of JuMP. [The Julia package](#sec-julia-install) gives the steps.
+
+### C {#sec-start-install-c .unnumbered}
+
+The library is a folder, called its prefix:
+
+| Path | Holds |
+|---|---|
+| `include/biyos` | the header `biyos.h` |
+| `lib` | the library, `libbiyos.so` on Linux and `libbiyos.dylib` on macOS, the import library `biyos.lib` on Windows, and a CMake package |
+| `bin` | the library on Windows, `biyos.dll` |
+
+A program includes the one header, `biyos/biyos.h`, which needs only `<stddef.h>` and `<stdint.h>`.
+
+## A first problem {#sec-start-problem}
+
+The programs below solve a linear problem in two variables:
+
+$$
+\begin{aligned}
+\text{maximize}\quad & 3x + 2y \\
+\text{subject to}\quad & x + y \le 4 \\
+& x + 3y \le 6 \\
+& 0 \le x \le 3, \quad y \ge 0
+\end{aligned}
+$$
+
+## In Python {#sec-start-python}
+
+Variables have bounds, and constraints and objectives are written as expressions:
+
+```{.python file="examples/code/python/start.py"}
+```
+
+An environment holds the options and the events, and every model is made on one. The `with` blocks free both, and the result, when they end. The program prints:
+
+```text
+OPTIMAL GLOBAL
+objective 11.000
+x = 3.000, y = 1.000
+```
+
+`OPTIMAL` says why the solve stopped and `GLOBAL` what it proved: no feasible point has a larger objective, within the tolerances. [Solving](#sec-solve) explains both, and [The Python package](#sec-python) shows how to write larger models.
+
+## In C {#sec-start-program}
+
+A C program gives the same model by numbers. Function 0 is the objective, and functions 1 and 2 are the left sides of the constraints. Each entry of `fun`, `var` and `coef` is one term: a function, a variable and a coefficient.
 
 ```{.c file="examples/code/c/start.c"}
 ```
 
-An environment holds the options, the events and the last error of each thread. Every model is made on one. Every call returns `BIYOS_OK` when it succeeds ([Errors](#sec-errors)).
+Every call returns `BIYOS_OK` when it succeeds ([Errors](#sec-errors)). [Building a model](#sec-model) explains the calls of `build`, and [Solving](#sec-solve) those of `solve`.
 
-### With CMake
+### With CMake {#sec-start-cmake .unnumbered}
 
-A CMake project finds biyos as a package, of exactly the version it was built as:
+A CMake project finds biyos as a package, with the exact version it was written for:
 
 ```cmake
 cmake_minimum_required(VERSION 3.25)
@@ -31,29 +79,18 @@ project(app LANGUAGES C)
 
 find_package(biyos 0.1.0 EXACT CONFIG REQUIRED)
 
-add_executable(app app.c)
+add_executable(app start.c)
 target_link_libraries(app PRIVATE biyos::biyos)
 ```
 
-Configure it with `-DCMAKE_PREFIX_PATH=<prefix>`. The target `biyos::biyos` brings the include directory.
+`-DCMAKE_PREFIX_PATH=<prefix>` tells CMake where biyos is. The target `biyos::biyos` brings the include directory.
 
-### Without CMake
+### Without CMake {#sec-start-compiler .unnumbered}
 
-On Linux, compile against the header and link the library:
+On Linux, this command compiles the program and links the library:
 
 ```sh
 cc -std=c99 start.c -I <prefix>/include -L <prefix>/lib -lbiyos \
    -Wl,-rpath,<prefix>/lib -o start
 ./start
 ```
-
-It prints `biyos 0.1.0`.
-
-## From Python {#sec-start-python}
-
-The package calls the C API through `ctypes`, so every rule of this book holds in Python too. The first program becomes:
-
-```{.python file="examples/code/python/start.py"}
-```
-
-The `with` block frees the environment when it ends. [The Python package](#sec-python) covers the rest.

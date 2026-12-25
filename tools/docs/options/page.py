@@ -20,8 +20,7 @@ def main():
     with biyos.Env() as env:
         options = catalog.read(env, given.header.read_text())
     given.out.mkdir(exist_ok=True)
-    text = "\n\n".join(entries.entry(option) for option in options) + "\n"
-    (given.out / "options.md").write_text(text)
+    (given.out / "options.md").write_text(entries.page(options))
     names = entries.targets(options, given.out.parent)
     (given.out / "names.json").write_text(json.dumps(names, indent=1) + "\n")
 

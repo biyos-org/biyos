@@ -316,7 +316,8 @@ jobs:
         run: >-
           julia --project=build/examples -e
           'using Pkg; Pkg.develop(path="interfaces/julia");
-          Pkg.add(name="JuMP", version="1.33.0")'
+          Pkg.add(name="JuMP", version="1.33.0");
+          Pkg.add("MathOptInterface")'
       - if: env.RUN == 'true'
         run: julia --project=build/examples examples/test/julia/runtests.jl examples/code/julia
       - if: env.RUN == 'true' && runner.os == 'Linux' && matrix.julia == '1'

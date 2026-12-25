@@ -5,8 +5,18 @@ PAGE = "options.qmd"
 INFINITE = {inf: "∞", -inf: "−∞"}
 PLAIN_FROM = 0.1
 PLAIN_BELOW = 1e16
-HEADER = ("Macro", "Id", "Kind", "Default", "Accepts")
-RULE = ("-" * 37, "-" * 3 + ":", "-" * 11, "-" * 37, "-" * 37)
+HEADER = ("Option", "Default", "Meaning")
+RULE = ("-" * 28, "-" * 24, "-" * 48)
+GROUPS = (
+    ("General", ()),
+    ("Limits", ("max",)),
+    ("Tolerances", ("feastol", "inttol", "zerotol", "cmptol")),
+    ("Stopping tests", ("stopping", "stattol", "compltol", "gaptol")),
+    ("Presolve", ("presolve", "pre_", "prop_")),
+    ("Interior point method", ("ipm_",)),
+    ("Tree search", ("nodesel", "branchrule", "optgap")),
+    ("Linear algebra", ("la_",)),
+)
 
 
 def number(value):
@@ -22,6 +32,8 @@ def number(value):
 def shown(option):
     if option.kind in ("int", "double"):
         return f"`{number(option.default)}`"
+    if option.kind == "enum":
+        return f"`{dict(option.values)[option.default]}`"
     if option.kind == "flags":
         return "`(0, 0)`"
     if option.kind == "bool":
@@ -29,28 +41,25 @@ def shown(option):
     return f"`{option.default}`" if option.default else "empty"
 
 
-def whole(macro):
-    return f"[`{macro}`]{{.unbroken}}"
-
-
 def part(item):
     macro, name, bit, default = item
-    return f"{whole(macro)} ({name}, bit {bit}, {default})"
+    return f"`{name}` (`{macro}`, bit {bit}, {default})"
 
 
 def accepted(option):
     if option.kind in ("int", "double"):
         return f"[{number(option.lower)}, {number(option.upper)}]"
     if option.kind == "enum":
-        values = option.values
-        return ", ".join(f"{whole(macro)} ({name})" for macro, name in values)
+        return ", ".join(
+            f"`{name}` (`{macro}`)" for macro, name in option.values
+        )
     if option.kind == "flags":
         return ", ".join(map(part, option.values))
-    return {"bool": "`true`, `false`", "string": "any string"}[option.kind]
+    return ""
 
 
 def history(option):
-    found = [f"[Since {option.versions['since']}]{{.since}}"]
+    found = [f"since {option.versions['since']}"]
     if "deprecated" in option.versions:
         found.append(f"deprecated in {option.versions['deprecated']}")
     if "retired" in option.versions:
@@ -58,29 +67,51 @@ def history(option):
     return found
 
 
-def facts(option):
-    cells = (
-        f"[`{option.macro}`]{{.name}}",
-        f"[{option.id}]{{.value}}",
-        option.kind,
-        f"[{shown(option)}]{{.unbroken}}",
-        accepted(option),
-    )
-    return "\n".join(
-        [
-            "| " + " | ".join(map(str.ljust, HEADER, map(len, RULE))) + " |",
-            "| " + " | ".join(RULE) + " |",
-            "| " + " | ".join(cells) + " |",
-        ]
+def under(text):
+    return f"[{text}]{{.under}}"
+
+
+def named(option):
+    facts = ", ".join([f"id {option.id}", *history(option)])
+    name = f"[`{option.name}`]{{#opt-{option.name} .name}}"
+    kind = f"[{option.kind}]{{.type}}"
+    return " ".join([name, kind, under(f"`{option.macro}`"), under(facts)])
+
+
+def meaning(option):
+    values = accepted(option)
+    return (
+        f"{option.doc} {under('Accepts ' + values)}" if values else option.doc
     )
 
 
-def entry(option):
-    title = f"## `{option.name}` {{#opt-{option.name} .api .unnumbered}}"
-    meta = " · ".join(history(option))
-    body = [option.doc, f"::: {{.facts}}\n{facts(option)}\n:::"]
-    body.append("::: {.meta}\n" + meta + "\n:::")
-    return title + "\n\n::: {.entry}\n\n" + "\n\n".join(body) + "\n\n:::"
+def row(cells):
+    return "| " + " | ".join(cells) + " |"
+
+
+def table(options):
+    lines = [row(map(str.ljust, HEADER, map(len, RULE))), row(RULE)]
+    lines += [row((named(o), shown(o), meaning(o))) for o in options]
+    return "::: {.options}\n" + "\n".join(lines) + "\n:::"
+
+
+def group_of(option):
+    found = (t for t, starts in GROUPS if option.name.startswith(starts))
+    return next(found, GROUPS[0][0])
+
+
+def section(title, options):
+    held = [option for option in options if group_of(option) == title]
+    anchor = title.lower().replace(" ", "-")
+    return f"## {title} {{#sec-option-{anchor}}}\n\n{table(held)}"
+
+
+def page(options):
+    filled = set(map(group_of, options))
+    sections = [
+        section(title, options) for title, _ in GROUPS if title in filled
+    ]
+    return "\n\n".join(sections) + "\n"
 
 
 def targets(options, folder):

@@ -1,0 +1,7 @@
+.landing main.content :is(p, ul, ol, .cards, .form) {
+  max-width: none;
+}
+
+.landing #quarto-content .page-navigation {
+  grid-column: body-content-start / page-end-inset;
+}

@@ -6,65 +6,115 @@ body-classes: landing
 
 ::: {.content-visible when-format="html"}
 ::: {.hero}
-[A library for mathematical optimization]{.display}
+[biyos documentation]{.display}
 
-[biyos is being built for nonlinear, conic and mixed-integer optimization. **One C API** states the model, each method is **assembled from interchangeable parts** chosen at run time, and every result says **what was proved**: a global optimum, a local one, or nothing.]{.lead}
+[biyos is an open-source solver for linear, quadratic, nonlinear and mixed-integer optimization. It is a library for C, Python and Julia, and a solver for AMPL.]{.lead}
 :::
 :::
 
 ::: {.content-visible unless-format="html"}
-biyos is being built for nonlinear, conic and mixed-integer optimization. One C API states the model, each method is assembled from interchangeable parts chosen at run time, and every result says what was proved: a global optimum, a local one, or nothing.
+biyos is an open-source solver for linear, quadratic, nonlinear and mixed-integer optimization. It is a library for C, Python and Julia, and a solver for AMPL.
 :::
 
-It is designed for problems of the form
+## Problems {.unnumbered}
+
+biyos solves problems of the form
 
 ::: {.form}
 $$
 \begin{aligned}
-\text{minimize}\quad & f_k(x) & & \text{each objective, in priority order} \\
-\text{subject to}\quad & l \le f_k(x) \le u & & \text{each constraint} \\
-& f_C(x) \in \mathcal{K} & & \text{each cone} \\
-& l \le f_k(x) \le u \ \perp\ f_{k'}(x) & & \text{each complement} \\
-& x_j = \beta \ \Rightarrow\ l \le f_k(x) \le u & & \text{each indicator} \\
-& x_S \in \mathcal{S}_t & & \text{each special ordered set} \\
-& x_j \in \mathbb{Z} & & j \in J
+\text{minimize}\quad & f(x) \\
+\text{subject to}\quad & l \le g(x) \le u \\
+& a \le p(x) \le b \ \perp\ q(x) \\
+& x_j \in \mathbb{Z}, \quad j \in J
 \end{aligned}
 $$
 :::
 
-Here $f_0, f_1, \dots$ form one table of functions, which objectives, constraints and cones name by index. The bounds $l$ and $u$ may be infinite, and $J$ is the set of integer variables. [The problem form](#sec-form) defines each part.
+where $f$, $g$, $p$ and $q$ are linear, quadratic or nonlinear functions, any bound may be infinite, and $J$ is the set of integer variables. The objective may also be maximized. A model with [complements](#sec-model-complements), the third line, has continuous variables only.
+
+For a linear or convex quadratic model, biyos also computes a bound on the optimal value, and the solution is global when the two agree within the tolerances. For most other models, the solution is a local one ([Solving](#sec-solve), [Integer variables](#sec-integer)).
+
+A model can also hold several objectives, semi-continuous and semi-integer variables, cones, indicators, special ordered sets and piecewise linear functions ([The problem form](#sec-form)). `BIYOS_solve` refuses such a model with `BIYOS_ERR_NOTSUP`.
 
 ::: {.content-visible when-format="html"}
+## Contents {.unnumbered}
+
 ::: {.cards}
 ::: {}
-[Part I]{.label}
+[Guide]{.label}
 
-[User guide](guide/start.qmd)
+[Getting started](guide/start.qmd)
 
-Install biyos, state a model in C or Python, set options, read events and handle errors.
+Installation and a first program.
 :::
 
 ::: {}
-[Part II]{.label}
+[Guide]{.label}
 
-[Reference](reference/capi.qmd)
+[Building a model](guide/model.qmd)
 
-Every function, type and constant of the C API, every option, every code and event, the Python API, the problem form and the expression graph.
+Variables, functions and constraints.
+:::
+
+::: {}
+[Guide]{.label}
+
+[Solving](guide/solve.qmd)
+
+Solution, multipliers and status.
+:::
+
+::: {}
+[Interface]{.label}
+
+[Python](interfaces/python.qmd)
+
+Python expressions and NumPy arrays.
+:::
+
+::: {}
+[Interface]{.label}
+
+[Julia](interfaces/julia.qmd)
+
+JuMP and MathOptInterface.
+:::
+
+::: {}
+[Interface]{.label}
+
+[Command line and AMPL](interfaces/cli.qmd)
+
+The `biyos` program and AMPL models.
+:::
+
+::: {}
+[Reference]{.label}
+
+[C API](reference/capi.qmd)
+
+Functions, types and constants.
+:::
+
+::: {}
+[Reference]{.label}
+
+[Options](reference/options.qmd)
+
+Names, ranges and default values.
+:::
+
+::: {}
+[Reference]{.label}
+
+[File formats](reference/formats.qmd)
+
+MPS, NL, CBF and the biyos format.
 :::
 :::
 :::
 
-## Where biyos stands {.unnumbered}
-
-biyos is at its start. It holds a model, checks every part of it, and evaluates expressions, their derivatives and their ranges. It solves a model of continuous variables, constraints and one objective by an interior point method, to a local solution ([Solving](#sec-solve)). With binary or integer variables it searches a tree, and proves the best point when the constraints and the objective are convex ([Integer variables](#sec-integer)).
-
-- A model holds variables of five kinds, functions, constraints, objectives in priority order, indicators, complements, cones and special ordered sets. It is built, read back and copied in C and in Python ([Building a model](#sec-model)).
-- Options are typed, checked when set and versioned ([Options](#sec-options)).
-- Messages, failed checks and timings are events on one stream, and nothing goes to standard output or standard error ([Events and timing](#sec-events)).
-- Expressions of 41 operators ([The expression graph](#sec-graph)) compile into tapes that evaluate values and derivatives, and are evaluated over boxes with outward rounding.
-
-## Reading this book {.unnumbered}
-
-The User guide walks through the tasks of a program that uses biyos, in C and in Python. Each piece of code it shows comes from a program the tests run. The Reference is generated from the header, a specification of the C API and the option table, so it holds every public name and stays in step with the code. Its last two chapters state the mathematics.
+## Names {.unnumbered}
 
 Every public C name starts with `BIYOS_`: functions and types in lowercase, such as `BIYOS_addvar` and `BIYOS_env`, and constants in uppercase, such as `BIYOS_ERR_NOMEMORY`. Python drops the prefix, so `BIYOS_addvar` is `model.addvar`.

@@ -1,18 +1,20 @@
 # The Julia package {#sec-julia}
 
-`Biyos.jl` lets [JuMP](https://jump.dev) solve models with biyos. It needs Julia 1.10 or later and the C library ([Installing](#sec-start-install)).
+[JuMP](https://jump.dev) is the modeling language of Julia. `Biyos.jl` adds biyos to the solvers it can use: a model created with `Model(Biyos.Optimizer)` is solved by biyos, and its solution, multipliers and status are read with the functions of JuMP.
 
 ## Installing {#sec-julia-install}
 
-Add the package and JuMP to a project:
+The package needs Julia 1.10 or later. These lines add it to a project, with JuMP:
 
 ```julia
 using Pkg
-Pkg.add(url="https://github.com/biyos-org/biyos", subdir="interfaces/julia")
+Pkg.add("Biyos")
 Pkg.add("JuMP")
 ```
 
-The package finds the library through the environment variable `BIYOS_LIBRARY`. `Biyos.set_library` records the path in the project, so later sessions do not need the variable:
+### The C library {#sec-julia-library}
+
+The package calls the C library, which is installed separately ([Installing](#sec-start-install)). The first session gives the path of the library in `BIYOS_LIBRARY` and records it in the project with `Biyos.set_library`:
 
 ```julia
 ENV["BIYOS_LIBRARY"] = "<prefix>/lib/libbiyos.so"
@@ -20,11 +22,11 @@ using Biyos
 Biyos.set_library(ENV["BIYOS_LIBRARY"])
 ```
 
-A recorded path goes before the variable. Loading `Biyos` fails when it finds no library, or one whose major or minor version differs from its own.
+The file is `lib/libbiyos.dylib` on macOS and `bin/biyos.dll` on Windows. Later sessions load the recorded library, whatever the value of `BIYOS_LIBRARY`. The library and the package must have the same major and minor version, otherwise loading `Biyos` fails.
 
 ## Solving a model {#sec-julia-solve}
 
-Give `Biyos.Optimizer` to JuMP as the solver. This program solves the problem of [Solving](#sec-solve):
+This program solves the problem of [Solving](#sec-solve):
 
 ```{.julia file="examples/code/julia/jump.jl"}
 ```
@@ -38,11 +40,21 @@ objective 0.5
 budget dual -1.0
 ```
 
-`Biyos.Optimizer` takes continuous variables with bounds, and linear, quadratic and nonlinear objectives and constraints. JuMP refuses anything else, such as an integer variable, with an error that names what is not supported.
+`set_start_value` gives a variable its starting value, and `set_dual_start_value` gives a constraint its starting multiplier. The bounds of a variable take no starting multiplier.
 
-A nonlinear expression in `@objective` or `@constraint` may use the operators that `get_attribute(model, MOI.ListOfSupportedNonlinearOperators())` lists, such as `exp`, `sin` or `ifelse`. Any other operator, a built-in one such as `log10` or one added with `@operator`, is refused with an error that names it. The legacy `@NLobjective` and `@NLconstraint` macros take every JuMP operator and those added with `register`, since JuMP evaluates them itself and passes biyos their values and derivatives.
+## Supported models {#sec-julia-models}
 
-This program minimizes the Rosenbrock function on the unit disk:
+`Biyos.Optimizer` takes models with these parts:
+
+| Part of a model | What it may be |
+| --- | ---------- |
+| Variables | continuous, free or bounded |
+| Objective | linear, quadratic or nonlinear, minimized or maximized |
+| Constraints | linear, quadratic or nonlinear, with one bound, two bounds or an equality |
+
+JuMP refuses any other part, such as an integer variable, with an error that names it.
+
+Nonlinear expressions are written directly in `@objective` and `@constraint`. This program minimizes the Rosenbrock function on the unit disk:
 
 ```{.julia file="examples/code/julia/nonlinear.jl"}
 ```
@@ -56,15 +68,70 @@ y 0.6177
 objective 0.0457
 ```
 
-A model can change between solves, in JuMP's direct mode as well: a variable or a constraint can be deleted, and a coefficient, a bound, a right-hand side or the objective changed. Delete the nonlinear constraints that use a variable before the variable itself: JuMP may accept the delete without them, and the next solve then fails. In direct mode, a variable that a nonlinear expression has used cannot be deleted. `set_start_value` gives a variable a start ([Variables](#sec-model-variables)), and `set_dual_start_value` gives a constraint a multiplier start ([Constraints](#sec-model-constraints)). A variable's bounds take no dual start.
+These expressions may use the following operators:
 
-## What a solve proved {#sec-julia-claim}
+| Kind | Operators |
+| --- | ---------- |
+| Arithmetic | `+`, `-`, `*`, `/`, `^` |
+| Powers and logarithms | `exp`, `log`, `sqrt` |
+| Trigonometric | `sin`, `cos`, `tan`, `asin`, `acos`, `atan` |
+| Hyperbolic | `sinh`, `cosh`, `tanh`, `asinh`, `acosh`, `atanh` |
+| Other functions | `abs`, `min`, `max` |
+| Conditions | `ifelse`, with `<=`, `>=`, `==`, `<`, `>`, `&&` and `||` |
 
-JuMP's termination status follows the claim of the result ([Checking the outcome](#sec-solve-outcome)). A global claim gives `OPTIMAL` or `INFEASIBLE`, a local one `LOCALLY_SOLVED` or `LOCALLY_INFEASIBLE`. `Biyos.Claim()` reads the claim itself: `:global`, `:local` or `:none`. `raw_status(model)` names the stopping tests that held.
+Three more operators have no notation in JuMP and are written with their name, as in `NonlinearExpr(:erf, x)`: `:erf`, `:!` and `:!=`.
+
+Any other operator, such as `log10` or one added with `@operator`, is refused with an error that names it. The older macros `@NLobjective` and `@NLconstraint` take every operator of JuMP and those added with `register`, because JuMP then computes the values and derivatives itself.
+
+## Reading the result {#sec-julia-claim}
+
+`termination_status(model)` gives the outcome of the solve:
+
+| Status | Meaning |
+| ---- | ------ |
+| `OPTIMAL` | the solution is proved globally optimal |
+| `LOCALLY_SOLVED` | the solution is a local one |
+| `ALMOST_OPTIMAL` | as `OPTIMAL`, at looser tolerances |
+| `ALMOST_LOCALLY_SOLVED` | as `LOCALLY_SOLVED`, at looser tolerances |
+| `INFEASIBLE` | the model is proved to have no feasible point |
+| `LOCALLY_INFEASIBLE` | the solver found no feasible point, without a proof that none exists |
+| `ITERATION_LIMIT` | the limit on iterations was reached |
+| `TIME_LIMIT` | the limit on wall or CPU time was reached |
+| `OTHER_LIMIT` | the limit on function evaluations was reached |
+| `INTERRUPTED` | the solve was stopped |
+| `SLOW_PROGRESS` | progress stalled before a solution was reached |
+| `NUMERICAL_ERROR` | numerical difficulties stopped the solve |
+
+`get_attribute(model, Biyos.Claim())` gives what was proved about the point: `:global`, `:local` or `:none`. [Checking the outcome](#sec-solve-outcome) explains the difference.
+
+The values are read with these functions of JuMP:
+
+| Function | Result |
+| ---- | ------ |
+| `objective_value(model)` | the objective |
+| `value(x)` | the value of a variable, a constraint or an expression |
+| `dual(c)` | the multiplier of a constraint |
+| `reduced_cost(x)` | the multiplier of the bounds of a variable, with the opposite sign in a maximization |
+| `solve_time(model)` | the time of the solve in seconds |
+| `barrier_iterations(model)` | the number of iterations |
+| `raw_status(model)` | the names of the stopping tests that passed |
+
+## Changing a model {#sec-julia-change}
+
+A model can be changed after a solve and solved again. Bounds, coefficients, right-hand sides and the objective can be replaced, and variables and constraints added or deleted:
+
+```julia
+set_upper_bound(x, 0.5)
+set_normalized_rhs(budget, 3)
+set_normalized_coefficient(budget, x, 2)
+optimize!(model)
+```
+
+Before a variable is deleted, the nonlinear constraints that use it must be deleted. JuMP may accept the deletion without this, and the next solve then fails. In direct mode, a variable that has appeared in a nonlinear expression cannot be deleted.
 
 ## Options {#sec-julia-options}
 
-JuMP sets an option by its name ([Options](#sec-option-table)), and an enum option by the name of its value:
+The [options](#sec-option-table) of the library are set by name. An option with named values takes the name as a string:
 
 ```julia
 set_attribute(model, "feastol_abs", 1e-8)
@@ -72,16 +139,43 @@ set_attribute(model, "checking", "full")
 set_time_limit_sec(model, 60)
 ```
 
+`get_attribute(model, "feastol_abs")` reads an option back. `set_time_limit_sec` sets the option `maxtime`.
+
 ## Messages {#sec-julia-events}
 
-Events go to Julia's logging ([Events and timing](#sec-events)). An event keeps its level, except that iterations, nodes and spans go to the debug level, which Julia hides by default. This line shows them:
+The messages of the solver go to the logging system of Julia. Warnings and information appear by default. Iterations, nodes and timings have the debug level, which this line turns on:
 
 ```julia
 ENV["JULIA_DEBUG"] = "Biyos"
 ```
 
-`set_silent(model)` hides every event. Ctrl-C stops the solve and raises an `InterruptException`. The termination status is then `INTERRUPTED`.
+`set_silent(model)` hides every message. Ctrl-C stops a solve with an `InterruptException`. The termination status is then `INTERRUPTED` in direct mode and through MathOptInterface, and `OPTIMIZE_NOT_CALLED` in JuMP's default mode.
 
-## The C API {#sec-julia-capi}
+## Without JuMP {#sec-julia-moi}
 
-`Biyos.LibBiyos` holds every function, type and constant of the C API under its C name. Its calls return the codes of [Errors](#sec-errors) and raise nothing.
+JuMP reaches a solver through [MathOptInterface](https://jump.dev/MathOptInterface.jl/stable/), a package that can also be used alone. A library that builds its models in code can call it directly and needs no dependency on JuMP. The package is added with `Pkg.add("MathOptInterface")`, and this program solves the first problem of this page with it:
+
+```{.julia file="examples/code/julia/moi.jl"}
+```
+
+It prints the same lines as the program written with JuMP. An option is an attribute of the optimizer:
+
+```julia
+MOI.set(model, MOI.RawOptimizerAttribute("feastol_abs"), 1e-8)
+```
+
+### The C API {#sec-julia-capi}
+
+`Biyos.LibBiyos` holds the functions, types and constants of the [C API](#sec-capi) under their C names, for a program that needs a part of biyos the package does not offer. The arguments are those of C: arrays of indices have the element type `BIYOS_index`, indices start at 0, and a pointer that may be `NULL` takes `C_NULL`.
+
+```julia
+using Biyos
+const C = Biyos.LibBiyos
+
+env = Ref{Ptr{C.BIYOS_env}}(C_NULL)
+status = C.BIYOS_newenv(env)
+status == C.BIYOS_OK || error("biyos returned $status")
+C.BIYOS_freeenv(env[])
+```
+
+A call that can fail returns one of the codes of [Errors](#sec-errors). Objects created this way are freed by the program, as in C.

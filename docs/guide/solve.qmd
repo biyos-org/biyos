@@ -1,6 +1,6 @@
 # Solving {#sec-solve}
 
-`BIYOS_solve` solves a model with the interior point method and returns a result. A model with integer variables also takes a tree search ([Integer variables](#sec-integer)). This chapter solves a small problem:
+`BIYOS_solve` solves a model with the interior point method and returns a result. A model with integer variables also takes a tree search ([Integer variables](#sec-integer)). A small example is the problem
 
 $$
 \begin{aligned}
@@ -16,6 +16,8 @@ Function 0 is the objective, expanded as $5 - 2x_0 - 4x_1 + x_0^2 + x_1^2$, and 
 
 ## Checking the outcome {#sec-solve-outcome}
 
+This function solves the model and prints why the solve stopped and what it proved:
+
 ```{.c file="examples/code/c/solve.c" item="solve"}
 ```
 
@@ -24,6 +26,8 @@ Function 0 is the objective, expanded as $5 - 2x_0 - 4x_1 + x_0^2 + x_1^2$, and 
 A result never changes. It outlives its model and keeps its environment, so free it with `BIYOS_freeres` before the environment.
 
 ## Reading the result {#sec-solve-read}
+
+The readers of a result give the objective, the variables and the multipliers:
 
 ```{.c file="examples/code/c/solve.c" item="report"}
 ```
@@ -36,7 +40,7 @@ objective 0.500 at (0.500, 1.500)
 row multiplier -1.000
 ```
 
-Termination 102 is `BIYOS_TRM_LOCAL` and claim 1 is `BIYOS_CLM_LOCAL`: the point is a local optimum. The model is convex, yet the claim is local. A solve claims a global optimum only when it proves that no feasible point is better than the returned one by more than the gap tolerances, and this one stops just short of the default `gaptol_rel`. With `gaptol_rel` at 1e-6 it ends `BIYOS_TRM_OPTIMAL` with the claim `BIYOS_CLM_GLOBAL`. The row multiplier is negative because the upper bound of the row binds. A multiplier is positive when its lower bound binds, for a minimisation and a maximisation alike. [Solving](#sec-capi-result) gives the rule and every reader.
+Termination 102 is `BIYOS_TRM_LOCAL` and claim 1 is `BIYOS_CLM_LOCAL`: the point is a local optimum. The model is convex, yet the claim is local. A solve claims a global optimum only when it proves that no feasible point is better than the returned one by more than the gap tolerances, and this one stops just short of the default `gaptol_rel`. With `gaptol_rel` at 1e-6 it ends `BIYOS_TRM_OPTIMAL` with the claim `BIYOS_CLM_GLOBAL`. The row multiplier is negative because the upper bound of the row binds. A multiplier is positive when its lower bound binds, for a minimisation and a maximisation alike. [Solving in the C API](#sec-capi-result) gives the rule and every reader.
 
 ## Reading the report {#sec-solve-tests}
 
@@ -56,11 +60,11 @@ iterations failed
 deadline failed
 ```
 
-The first three are convergence tests, decided again at the solve's last point on the model as given. The solve claims a local solution because all three held. The certificate proves a linear model infeasible, so it goes unchecked on this quadratic one. The last two are limits, and a limit holds when it was reached. `BIYOS_getrestest` also gives the value each test measured and the threshold it was held to ([Solving](#sec-capi-result)).
+The first three are convergence tests, decided again at the solve's last point on the model as given. The solve claims a local solution because all three held. The certificate proves a linear model infeasible, so it goes unchecked on this quadratic one. The last two are limits, and a limit holds when it was reached. `BIYOS_getrestest` also gives the value each test measured and the threshold it was held to ([Solving in the C API](#sec-capi-result)).
 
 ## Presolve {#sec-solve-presolve}
 
-Before the method runs, presolve simplifies a copy of the model: it holds a variable with equal bounds at its value, drops a linear constraint left with no variable, turns a linear constraint left with one variable into bounds on it and merges a linear constraint that is a multiple of another into that other's bounds. The result is mapped back, so its point, multipliers and report are those of the model as given. Each solve simplifies again and the model itself never changes. When presolve finds bounds that no point can meet on the model as given, the solve ends there and reports the model infeasible. Turning the option `presolve` off solves the model as given ([Solving](#sec-capi-result)).
+Before the method runs, presolve simplifies a copy of the model: it holds a variable with equal bounds at its value, drops a linear constraint left with no variable, turns a linear constraint left with one variable into bounds on it and merges a linear constraint that is a multiple of another into that other's bounds. The result is mapped back, so its point, multipliers and report are those of the model as given. Each solve simplifies again and the model itself never changes. When presolve finds bounds that no point can meet on the model as given, the solve ends there and reports the model infeasible. Turning the option `presolve` off solves the model as given ([Solving in the C API](#sec-capi-result)).
 
 ## Solving in Python {#sec-solve-python}
 

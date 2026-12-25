@@ -1,6 +1,6 @@
 # The C API {#sec-capi}
 
-`biyos/biyos.h` is the binary interface of biyos: one C99 header that declares every function, type and constant, each with an entry below. The declarations are read from the header and the rest from one specification beside this book. A check in continuous integration fails when a public name has no entry, when an entry names nothing, or when an entry's parameters differ from the declaration.
+`biyos/biyos.h` is the binary interface of biyos: one C99 header that declares every function, type and constant.
 
 ## Conventions {#sec-capi-conventions}
 

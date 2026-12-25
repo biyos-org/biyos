@@ -1,12 +1,12 @@
 # Building a model {#sec-model}
 
-A model holds one problem. This chapter builds a small one in C, step by step, then the same one in Python.
+A model holds one problem. A C program builds it record by record, and Python writes it as expressions.
 
 ## Records {#sec-model-parts}
 
 A model is made of records: variables, functions, constraints, objectives, indicators, complements, cones and special ordered sets. Functions sit in one table. A constraint, an objective or another record built on functions names them by index instead of holding its own, so one function can serve several records.
 
-![The model of this chapter. Each constraint and each objective names a function by its index, and $f_0$ serves both a constraint and an objective.](../figures/families.svg){#fig-families}
+![A model with three variables and three functions. Each constraint and each objective names a function by its index, and $f_0$ serves both a constraint and an objective.](../figures/families.svg){#fig-families}
 
 The model of @fig-families has three variables and three functions. It bounds $f_0$ between 1 and 5 and holds $f_1$ at zero. It minimizes $f_2$, then maximizes $f_0$ while $f_2$ stays within 0.5 of its minimum:
 
@@ -20,7 +20,7 @@ $$
 \end{aligned}
 $$
 
-Records of one kind form a family, numbered from 0 in the order they are added, so variable 0, function 0, constraint 0 and objective 0 are four different things. An index or a count of items is a `BIYOS_index`, an offset or a count of terms a `BIYOS_offset`, and a bound or a coefficient a `BIYOS_real` ([Types](#sec-capi-types)).
+Records of one kind form a family, numbered from 0 in the order they are added, so variable 0, function 0, constraint 0 and objective 0 are four different things. An index or a count of items is a `BIYOS_index`, an offset or a count of terms a `BIYOS_offset`, and a bound or a coefficient a `BIYOS_real` ([Types in the C API](#sec-capi-types)).
 
 ## An environment and a model {#sec-model-handles}
 
@@ -29,7 +29,7 @@ A model is made on an environment and reports its errors there ([Errors](#sec-er
 ```{.c file="examples/code/c/model.c" item="main"}
 ```
 
-Each step of `build` adds one family. A call takes many items at once, as a count and arrays of that many entries, and keeps none of the arrays. A call that fails changes nothing ([Model](#sec-capi-model)).
+Each step of `build` adds one family. A call takes many items at once, as a count and arrays of that many entries, and keeps none of the arrays. A call that fails changes nothing ([Model in the C API](#sec-capi-model)).
 
 ## Variables {#sec-model-variables}
 
@@ -38,22 +38,22 @@ Each variable has a kind and two bounds. `BIYOS_addvar` adds variables after the
 ```{.c file="examples/code/c/model.c" item="variables"}
 ```
 
-A variable is continuous, binary, integer, semi-continuous or semi-integer, and `BIYOS_INF` or `-BIYOS_INF` leaves a side unbounded ([Variables](#sec-capi-variables)). [Integer variables](#sec-integer) solves a model with two integer ones. The last argument, here `NULL`, receives the index of the first new variable. Every call that adds items ends with it.
+A variable is continuous, binary, integer, semi-continuous or semi-integer, and `BIYOS_INF` or `-BIYOS_INF` leaves a side unbounded ([Variables in the C API](#sec-capi-variables)). [Integer variables](#sec-integer) solves a model with two integer ones. The last argument, here `NULL`, receives the index of the first new variable. Every call that adds items ends with it.
 
 A call on items already added comes in two forms. The `sp` form takes a list of indices, and the `rg` form the range from `beg` to `end - 1`. So `BIYOS_setvarbndsp` and `BIYOS_setvarbndrg` change bounds, and `BIYOS_getvarbndsp` and `BIYOS_getvarbndrg` read them with the same arguments. Set a variable's bounds inside $[0, 1]$ before making it binary.
 
 `BIYOS_setvartolsp` gives variables their own feasibility tolerances, in place of the options.
 
-`BIYOS_setvarstartsp` gives variables a start, where a solve begins. A variable without one begins at 0, and a solve moves either inside the bounds ([Variables](#sec-capi-variables)).
+`BIYOS_setvarstartsp` gives variables a start, where a solve begins. A variable without one begins at 0, and a solve moves either inside the bounds ([Variables in the C API](#sec-capi-variables)).
 
-`BIYOS_setvarmulstartsp` gives the multipliers of a variable's bounds a start, one value signed as the bound multipliers a solve returns ([Variables](#sec-capi-variables)).
+`BIYOS_setvarmulstartsp` gives the multipliers of a variable's bounds a start, one value signed as the bound multipliers a solve returns ([Variables in the C API](#sec-capi-variables)).
 
 ## Functions {#sec-model-functions}
 
 A function is
 
 $$
-f_k(x) = c + \sum_j a_j x_j + \sum_{i \le j} q_{ij}\, x_i x_j + \varphi(x) ,
+f(x) = c + \sum_j a_j x_j + \sum_{i \le j} q_{ij}\, x_i x_j + \varphi(x) ,
 $$
 
 a constant, linear terms, quadratic terms and a nonlinear part ([Expressions](#sec-model-expressions)). `BIYOS_addfun` adds empty functions, and later calls fill them. Here `BIYOS_setcstrg` sets the constants and `BIYOS_addrlintermrg` adds the linear terms:
@@ -63,7 +63,7 @@ a constant, linear terms, quadratic terms and a nonlinear part ([Expressions](#s
 
 The terms of many functions travel in compressed form. `cnt` holds the number of terms of each function, and `var` and `coef` hold the terms, one function after another. Here `cnt` is `{3, 2, 1}`: function 0 takes terms 0 to 2, $x_0 + x_1 + x_2$, function 1 terms 3 and 4, $x_0 - 2x_1$, and function 2 term 5, $-2x_0$.
 
-A term the function already holds adds to its coefficient, so a function can be built in several calls. `BIYOS_addlinterm` takes terms as coordinates, a function, a variable and a coefficient for each, and `BIYOS_addclintermrg` by variable, which adds a new variable to existing constraints in one call ([Linear terms](#sec-capi-linear)).
+A term the function already holds adds to its coefficient, so a function can be built in several calls. `BIYOS_addlinterm` takes terms as coordinates, a function, a variable and a coefficient for each, and `BIYOS_addclintermrg` by variable, which adds a new variable to existing constraints in one call ([Linear terms in the C API](#sec-capi-linear)).
 
 ## Quadratic terms {#sec-model-quadratic}
 
@@ -72,7 +72,7 @@ A term the function already holds adds to its coefficient, so a function can be 
 ```{.c file="examples/code/c/model.c" item="squares"}
 ```
 
-A coefficient is taken as written, with no factor $\tfrac12$: $x_0^2$ is the pair $(0, 0)$ with the coefficient 1. A pair may come in either order ([Quadratic terms](#sec-capi-quadratic)).
+A coefficient is taken as written, with no factor $\tfrac12$: $x_0^2$ is the pair $(0, 0)$ with the coefficient 1. A pair may come in either order ([Quadratic terms in the C API](#sec-capi-quadratic)).
 
 A call that adds terms moves those of every function after the first it touches. Add the terms of many functions in one call, or those of a function right after the function.
 
@@ -93,9 +93,9 @@ A function's nonlinear part may be an expression of the model's graph ([The expr
 | 6 | `BIYOS_OP_EXP` | 1 | |
 | 7 | `BIYOS_OP_SUM` | 4 | 0, 1, 2, 1, 1 |
 
-The product has the coefficient 1. The sum takes four operands, with the constant 0 and the weights 1, 2, 1 and 1. `BIYOS_addvarnode` and `BIYOS_addnode` build the same graph one node at a time ([Expressions](#sec-capi-expressions)).
+The product has the coefficient 1. The sum takes four operands, with the constant 0 and the weights 1, 2, 1 and 1. `BIYOS_addvarnode` and `BIYOS_addnode` build the same graph one node at a time ([Expressions in the C API](#sec-capi-expressions)).
 
-A piecewise linear function, a pwl, is given by its points and applied to the operand before a `BIYOS_OP_PWL` entry ([Piecewise linear functions](#sec-capi-pwls)). With pwl 0 through the points $(0, 0)$, $(1, 1)$ and $(2, 3)$, the expression $p(x_0) + x_1$ reads:
+A piecewise linear function, a pwl, is given by its points and applied to the operand before a `BIYOS_OP_PWL` entry ([Piecewise linear functions in the C API](#sec-capi-pwls)). With pwl 0 through the points $(0, 0)$, $(1, 1)$ and $(2, 3)$, the expression $p(x_0) + x_1$ reads:
 
 | Entry | `code` | `arg` | Values |
 | --- | --- | --- | --- |
@@ -104,7 +104,7 @@ A piecewise linear function, a pwl, is given by its points and applied to the op
 | 2 | `BIYOS_OP_VAR` | 1 | |
 | 3 | `BIYOS_OP_SUM` | 2 | 0, 1, 1 |
 
-`BIYOS_attachexprsp` adds an expression to functions, so that $f_k$ becomes $f_k + e$. The constant, linear and quadratic terms of the expression join the function's, and the rest stays in the graph ([Splitting an expression](#sec-graph-split)). The first expression above adds 3 to the constant, $2 x_0$ and $x_0 x_1$ to the terms, and keeps $\exp(x_1)$ as the expression.
+`BIYOS_attachexprsp` adds an expression to functions: a function $f$ given the expression $e$ becomes $f + e$. The constant, linear and quadratic terms of the expression join the function's, and the rest stays in the graph ([Splitting an expression](#sec-graph-split)). The first expression above adds 3 to the constant, $2 x_0$ and $x_0 x_1$ to the terms, and keeps $\exp(x_1)$ as the expression.
 
 No call takes an expression back, since its terms become the function's own. `BIYOS_clrfunsp` empties functions instead, to build them again.
 
@@ -115,11 +115,11 @@ No call takes an expression back, since its terms become the function's own. `BI
 ```{.c file="examples/code/c/model.c" item="constraints"}
 ```
 
-Constraint 1 has equal bounds, so it is the equality $f_1(x) = 0$. The bounds follow the rules of a continuous variable's ([Constraints](#sec-capi-constraints)).
+Constraint 1 has equal bounds, so it is the equality $f_1(x) = 0$. The bounds follow the rules of a continuous variable's ([Constraints in the C API](#sec-capi-constraints)).
 
 A function whose expression is a condition, such as a comparison, and which has no constant and no terms, makes a logical constraint with the bounds 1 and 1.
 
-`BIYOS_setconmulstartsp` gives the multipliers of constraints a start, with the sign of the multipliers a solve returns. A multiplier without one begins at 0 ([Constraints](#sec-capi-constraints)).
+`BIYOS_setconmulstartsp` gives the multipliers of constraints a start, with the sign of the multipliers a solve returns. A multiplier without one begins at 0 ([Constraints in the C API](#sec-capi-constraints)).
 
 ## Objectives {#sec-model-objectives}
 
@@ -128,27 +128,27 @@ An objective names a function to minimize or maximize, with a priority, a weight
 ```{.c file="examples/code/c/model.c" item="objectives"}
 ```
 
-The objectives are optimized in stages, one for each priority, the lowest first. A stage optimizes the weighted sum of its objectives, and keeps each objective of an earlier stage within its tolerances of the optimum found for it. Here objective 0 is minimized first, then objective 1 is maximized while objective 0 stays within 0.5 of its minimum. By default an objective's priority is its index, so the objectives are optimized in the order they are added ([Objectives](#sec-capi-objectives)).
+The objectives are optimized in stages, one for each priority, the lowest first. A stage optimizes the weighted sum of its objectives, and keeps each objective of an earlier stage within its tolerances of the optimum found for it. Here objective 0 is minimized first, then objective 1 is maximized while objective 0 stays within 0.5 of its minimum. By default an objective's priority is its index, so the objectives are optimized in the order they are added ([Objectives in the C API](#sec-capi-objectives)).
 
 ## Indicators {#sec-model-indicators}
 
-An indicator $x_j = \beta \Rightarrow l \le f_k(x) \le u$ holds a function within its bounds when the binary variable $x_j$ takes the value $\beta$, and leaves it free otherwise. `BIYOS_addind` takes the variable, the value, the function and the bounds of each. The variable stays binary while an indicator uses it ([Indicators](#sec-capi-indicators)).
+An indicator $x_j = \beta \Rightarrow l \le f(x) \le u$ holds a function within its bounds when the binary variable $x_j$ takes the value $\beta$, and leaves it free otherwise. `BIYOS_addind` takes the variable, the value, the function and the bounds of each. The variable stays binary while an indicator uses it ([Indicators in the C API](#sec-capi-indicators)).
 
 ## Complements {#sec-model-complements}
 
-A complement $l \le f_k(x) \le u \perp f_{k'}(x)$ pairs two functions: the first stays within its bounds, and the sign of the second follows where the first lies. One of three cases holds:
+A complement $l \le f(x) \le u \perp g(x)$ pairs two functions: $f$ stays within its bounds, and the sign of $g$ follows where $f$ lies. One of three cases holds:
 
 $$
 \begin{aligned}
-f_k(x) = l &\quad\text{and}\quad f_{k'}(x) \ge 0, \\
-f_k(x) = u &\quad\text{and}\quad f_{k'}(x) \le 0, \\
-l < f_k(x) < u &\quad\text{and}\quad f_{k'}(x) = 0.
+f(x) = l &\quad\text{and}\quad g(x) \ge 0, \\
+f(x) = u &\quad\text{and}\quad g(x) \le 0, \\
+l < f(x) < u &\quad\text{and}\quad g(x) = 0.
 \end{aligned}
 $$
 
-`BIYOS_addccon` takes the two functions and the bounds of each. With null bounds, a complement is the classical $0 \le f_k(x) \perp f_{k'}(x) \ge 0$ ([Complements](#sec-capi-complements)).
+`BIYOS_addccon` takes the two functions and the bounds of each. With null bounds, a complement is the classical $0 \le f(x) \perp g(x) \ge 0$ ([Complements in the C API](#sec-capi-complements)).
 
-A solve returns no multiplier for a complement. A variable whose own bounds the complement repeats then has multiplier 0, even at a bound ([Solving](#sec-capi-result)).
+A solve returns no multiplier for a complement. A variable whose own bounds the complement repeats then has multiplier 0, even at a bound ([Solving in the C API](#sec-capi-result)).
 
 ## Reading a model back {#sec-model-reading}
 
@@ -157,11 +157,11 @@ Every family has a count, such as `BIYOS_getnvar`, and readers. A reader fills t
 ```{.c file="examples/code/c/model.c" item="read_squares"}
 ```
 
-`BIYOS_getexprsp` reads expressions back in the postfix `BIYOS_addexpr` takes, the part that stayed in the graph ([Expressions](#sec-capi-expressions)).
+`BIYOS_getexprsp` reads expressions back in the postfix `BIYOS_addexpr` takes, the part that stayed in the graph ([Expressions in the C API](#sec-capi-expressions)).
 
 ## Names {#sec-model-names}
 
-The model and its items may have names, which messages and files show in place of indices. `BIYOS_setvarnamesp` names variables and `BIYOS_findvar` finds them. Every family has the same calls under its short form, `fun`, `con`, `obj`, `ind`, `sos`, `cone` or `ccon` ([Model](#sec-capi-model)).
+The model and its items may have names, which messages and files show in place of indices. `BIYOS_setvarnamesp` names variables and `BIYOS_findvar` finds them. Every family has the same calls under its short form, `fun`, `con`, `obj`, `ind`, `sos`, `cone` or `ccon` ([Model in the C API](#sec-capi-model)).
 
 Names may repeat. A lookup never picks one item among several: `BIYOS_findvar` refuses a name several variables hold, with a message such as `invalid argument: variable 'x': names 3 variables`.
 
@@ -171,13 +171,13 @@ A name read in C belongs to the model. It stays valid until the item's name is s
 
 `BIYOS_delconsp` deletes constraints, and every family has the same calls. The items left keep their order and are numbered from 0 again. An optional array receives the new index of each item, or -1 for a deleted one: deleting constraints 2 and 0 of four gives `{-1, 0, -1, 1}`.
 
-Deleting an item leaves what it used, so deleting a constraint keeps its function. A function that something still uses cannot be deleted: the call fails with `BIYOS_ERR_INUSE` and names the use. A variable can be deleted while functions hold it, and its terms leave them, but not while a node, a set, an indicator or a callback uses it ([Variables](#sec-capi-variables)).
+Deleting an item leaves what it used, so deleting a constraint keeps its function. A function that something still uses cannot be deleted: the call fails with `BIYOS_ERR_INUSE` and names the use. A variable can be deleted while functions hold it, and its terms leave them, but not while a node, a set, an indicator or a callback uses it ([Variables in the C API](#sec-capi-variables)).
 
 ## Evaluating a model {#sec-model-evaluating}
 
-`BIYOS_evalf` evaluates every function at a point, `BIYOS_evalg` the whole Jacobian, `BIYOS_evalh` the Hessian of the Lagrangian $\sum_k w_k \nabla^2 f_k(x)$ and `BIYOS_evalhv` its product with a vector. The derivatives come as values in the order of their pattern, so a program counts the pattern, reads it with `BIYOS_getgpatrg` or `BIYOS_gethpatrg`, then evaluates. The Hessian pattern holds the lower triangle. The first evaluation after a change of the model prepares what the next ones reuse ([Evaluation](#sec-capi-evaluation)).
+`BIYOS_evalf` evaluates every function at a point, `BIYOS_evalg` the whole Jacobian, `BIYOS_evalh` the Hessian of the Lagrangian $\sum_k w_k \nabla^2 f_k(x)$ and `BIYOS_evalhv` its product with a vector. The derivatives come as values in the order of their pattern, so a program counts the pattern, reads it with `BIYOS_getgpatrg` or `BIYOS_gethpatrg`, then evaluates. The Hessian pattern holds the lower triangle. The first evaluation after a change of the model prepares what the next ones reuse ([Evaluation in the C API](#sec-capi-evaluation)).
 
-A callback that returns a positive value leaves NaN in its results and the call succeeds, so a solver can step back. A negative value fails the call with `BIYOS_ERR_CALLBACK` ([Callbacks](#sec-capi-callbacks)).
+A callback that returns a positive value leaves NaN in its results and the call succeeds, so a solver can step back. A negative value fails the call with `BIYOS_ERR_CALLBACK` ([Callbacks in the C API](#sec-capi-callbacks)).
 
 ## The same model in Python {#sec-model-python}
 

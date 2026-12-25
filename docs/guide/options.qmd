@@ -1,6 +1,6 @@
-# Options {#sec-options}
+# Setting options {#sec-options}
 
-Options are set on an environment, and every model made on it reads them. biyos checks each value as it is set and refuses one outside the option's range. [Options](#sec-option-table) lists every option with its default and range.
+Options are set on an environment, and every model made on it reads them. biyos checks each value as it is set and refuses one outside the option's range. The [options reference](#sec-option-table) lists every option with its default and range.
 
 ## Names, ids and kinds {#sec-options-kinds}
 

@@ -1,6 +1,6 @@
 # Events and timing {#sec-events}
 
-biyos never writes to standard output or standard error. Everything it has to say, a message, a failed check or the time a phase took, is an event on the environment's stream. A program receives events by attaching a function to them, a hook. An event no hook wants is not built.
+biyos never writes to standard output or standard error. It sends its messages, its failed checks and the time each phase takes as events. A program receives them through a hook, a function it attaches to a kind of event. An event no hook wants is not built.
 
 ## Kinds and levels {#sec-events-kinds}
 
@@ -56,7 +56,7 @@ The time is in seconds since the environment was created.
 
 ## Reading an event {#sec-events-read}
 
-A hook can also read an event part by part, with `BIYOS_getevtknd`, `BIYOS_getevtlvl`, `BIYOS_getevttext` and the other readers of [Events](#sec-capi-events). This function finds the status code an error message carries:
+A hook can also read an event part by part, with `BIYOS_getevtknd`, `BIYOS_getevtlvl`, `BIYOS_getevttext` and the other readers of [Events in the C API](#sec-capi-events). This function finds the status code an error message carries:
 
 ```{.c file="examples/code/c/events.c" item="code_of"}
 ```
@@ -65,7 +65,7 @@ A hook can also read an event part by part, with `BIYOS_getevtknd`, `BIYOS_getev
 
 Every failed call sends an error message from `capi`, with the status in its field `code`, so one hook sees every failure. Other messages come from deprecated options ([Versions](#sec-options-versions)), from oddities met while reading or writing a file ([File formats](#sec-formats)) and from `BIYOS_cmpmdl` when two models differ.
 
-A failed check is sent when `checking` finds an invariant that does not hold, and the call then fails. Today the one check is that a callback leaves its outputs finite. A span marks a phase, such as reading a file, beginning or ending, with its wall and CPU time. An iteration event reports one iteration of a solve's method, with the measures that tell how it progresses. A node event reports one node of a tree search and a solution event a new best point. [Error codes and events](#sec-codes) describes every event field by field.
+A failed check is sent when the option `checking` finds an invariant that does not hold, such as a callback output that is not finite, and the call then fails. A span marks a phase, such as reading a file, beginning or ending, with its wall and CPU time. An iteration event reports one iteration of a solve's method, with the measures that tell how it progresses. A node event reports one node of a tree search and a solution event a new best point. [Events biyos sends](#sec-capi-sent) gives the fields of every event.
 
 ## Inside a hook {#sec-events-inside}
 
