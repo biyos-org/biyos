@@ -50,11 +50,6 @@ Real outward_of(Real width, Real difference, Real scale) noexcept
     return (width + kOutward * kEpsilon * (std::abs(difference) + width)) / scale;
 }
 
-Side side_of(Side row_side, Real coefficient) noexcept
-{
-    return coefficient > 0.0 ? row_side : opposite(row_side);
-}
-
 std::optional<Candidate> candidate_of(const Relation &relation,
                                       Side row_side,
                                       const Tolerances &tolerances) noexcept

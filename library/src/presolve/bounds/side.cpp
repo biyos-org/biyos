@@ -18,6 +18,11 @@ Side opposite(Side side) noexcept
     return side;
 }
 
+Side side_of(Side side, Real factor) noexcept
+{
+    return factor > 0.0 ? side : opposite(side);
+}
+
 Real &bound_at(Bounds &bounds, Side side) noexcept
 {
     return side == Side::Lower ? bounds.lower : bounds.upper;
