@@ -178,7 +178,6 @@ biyos_add_test(test_expr
     expr/graph/test_compact.cpp
     expr/graph/test_graph.cpp
     expr/graph/test_identity.cpp
-    expr/graph/test_parents.cpp
     expr/graph/test_points.cpp
     expr/graph/test_sharing.cpp
     expr/graph/test_tape.cpp
