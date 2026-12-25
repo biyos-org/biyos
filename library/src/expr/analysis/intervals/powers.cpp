@@ -1,6 +1,7 @@
 #include "expr/analysis/intervals/powers.hpp"
 
 #include "core/numbers.hpp"
+#include "core/numeric/identical.hpp"
 #include "core/numeric/limits.hpp"
 #include "expr/analysis/intervals/interval.hpp"
 #include "expr/analysis/intervals/rounding.hpp"
@@ -91,7 +92,12 @@ Interval sign_power(Interval base, Real exponent) noexcept
 
 Interval sign_power(Interval base, Interval exponent) noexcept
 {
-    return hull(sign_power(base, exponent.lower()), sign_power(base, exponent.upper()));
+    const Interval first = sign_power(base, exponent.lower());
+    if (pinned(exponent.lower(), exponent.upper()))
+    {
+        return first;
+    }
+    return hull(first, sign_power(base, exponent.upper()));
 }
 
 }
