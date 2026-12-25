@@ -4,7 +4,10 @@
 #include "core/numeric/limits.hpp"
 #include "curves.hpp"
 #include "envelopes.hpp"
+#include "expr/analysis/curvature/outline.hpp"
+#include "expr/analysis/curvature/shape.hpp"
 #include "expr/analysis/intervals/interval.hpp"
+#include "expr/analysis/intervals/rounding.hpp"
 #include "expr/graph/node.hpp"
 #include "margin.hpp"
 #include "random.hpp"
@@ -16,24 +19,29 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <cstdint>
 #include <optional>
-#include <span>
 #include <vector>
 
 namespace
 {
 
+using biyos::Arc;
 using biyos::bounded;
 using biyos::Interval;
+using biyos::kHalfPiDown;
+using biyos::kHalfPiUp;
 using biyos::kInfinity;
 using biyos::kTiniest;
 using biyos::Operator;
+using biyos::outline_of;
 using biyos::Real;
 using biyos::relax::Places;
 using biyos::relax::places_of;
 using biyos::relax::Row;
 using biyos::relax::UnaryEnvelope;
 using biyos::relax::within_cap;
+using biyos::test::admits_all;
 using biyos::test::Curve;
 using biyos::test::curve_text;
 using biyos::test::curves;
@@ -44,16 +52,16 @@ using biyos::test::graph_over;
 using biyos::test::has_curve;
 using biyos::test::interval_text;
 using biyos::test::is_free;
-using biyos::test::margin_sign;
+using biyos::test::kSlack;
 using biyos::test::rows_of;
 using biyos::test::Sample;
+using biyos::test::touches;
 
 constexpr unsigned kSeed = 727;
 constexpr int kBoxes = 200;
-constexpr Real kHalfPi = 0x1.921fb54442d18p+0;
-constexpr Real kPastHalfPi = 0x1.921fb54442d19p+0;
-constexpr Real kPi = 0x1.921fb54442d18p+1;
-constexpr Real kTwoPi = 0x1.921fb54442d18p+2;
+constexpr std::int64_t kFarQuarter = 0x4000000002;
+constexpr Real kPi = 2.0 * kHalfPiDown;
+constexpr Real kTwoPi = 4.0 * kHalfPiDown;
 constexpr Interval kWide{-1e300, 1e300};
 constexpr Interval kNear{-3.0, 3.0};
 
@@ -86,9 +94,9 @@ std::vector<Interval> edge_boxes()
         {-1.0, -0.0},
         {-1.0, 1.0},
         {1.0, 2.0},
-        {0.0, kHalfPi},
-        {-kHalfPi, kHalfPi},
-        {kHalfPi, kPastHalfPi},
+        {0.0, kHalfPiDown},
+        {-kHalfPiDown, kHalfPiDown},
+        {kHalfPiDown, kHalfPiUp},
         {0.0, kPi},
         {-1e-300, 1e300},
         {-1e300, 1e300},
@@ -101,13 +109,6 @@ std::vector<Interval> edge_boxes()
         Interval::entire(),
         Interval::empty(),
     };
-}
-
-bool cuts(const Row<1> &row, std::span<const Sample> samples)
-{
-    const auto outside = [&row](const Sample &sample)
-    { return margin_sign(row, {sample.value, 1.0}, {sample.x}, {-4.0, kTiniest}) < 0; };
-    return std::ranges::any_of(samples, outside);
 }
 
 bool is_silent(const UnaryEnvelope &envelope)
@@ -161,7 +162,7 @@ TEST(EnvelopeTest, UnaryEdgeBoxes)
                 for (const Row<1> &row : rows)
                 {
                     EXPECT_TRUE(within_cap(row.coefficients[0]));
-                    EXPECT_FALSE(cuts(row, samples)) << row.coefficients[0];
+                    EXPECT_TRUE(admits_all(row, samples)) << row.coefficients[0];
                 }
             }
         }
@@ -200,8 +201,19 @@ TEST(EnvelopeTest, UnaryInsideBreak)
     EXPECT_EQ(rows.size(), 2U);
     for (const Row<1> &row : rows)
     {
-        EXPECT_FALSE(cuts(row, graph_over(sine, {kPi, above})));
+        EXPECT_TRUE(admits_all(row, graph_over(sine, {kPi, above})));
     }
+}
+
+TEST(EnvelopeTest, UnaryPartEnd)
+{
+    const Curve sine{Operator::Sin, 0.0};
+    const Arc arc = outline_of(sine.op, sine.exponent).arc(kFarQuarter);
+    const Interval box(arc.outer.lower(), arc.inner.upper());
+    const Real at = arc.inner.lower();
+    const Row<1> row = envelope_of(sine, box).below[0];
+    EXPECT_NEAR(row.coefficients[0], -std::cos(at), kSlack);
+    EXPECT_TRUE(touches(row, {at, std::sin(at)}, graph_over(sine, box)));
 }
 
 TEST(EnvelopeTest, UnaryBranch)
@@ -209,10 +221,10 @@ TEST(EnvelopeTest, UnaryBranch)
     const Curve tangent{Operator::Tan, 0.0};
     const Curve inverse{Operator::ConstantPower, -1.0};
     const std::vector<Cut> cases{
-        {tangent, {1.0, 2.0}, kHalfPi},
-        {tangent, {1.0, kInfinity}, kHalfPi},
-        {tangent, {kHalfPi, 2.0}, kPastHalfPi},
-        {tangent, {-kInfinity, 1.0}, -kPastHalfPi},
+        {tangent, {1.0, 2.0}, kHalfPiDown},
+        {tangent, {1.0, kInfinity}, kHalfPiDown},
+        {tangent, {kHalfPiDown, 2.0}, kHalfPiUp},
+        {tangent, {-kInfinity, 1.0}, -kHalfPiUp},
         {inverse, {-1.0, 2.0}, 0.0},
         {inverse, Interval::entire(), 0.0},
         {{Operator::ConstantPower, -2.0}, {-1.0, 2.0}, 0.0},

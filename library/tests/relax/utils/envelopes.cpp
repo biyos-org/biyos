@@ -3,6 +3,7 @@
 #include "core/numbers.hpp"
 #include "core/numeric/finite.hpp"
 #include "curves.hpp"
+#include "exact.hpp"
 #include "expr/analysis/curvature/outline.hpp"
 #include "expr/analysis/intervals/interval.hpp"
 #include "margin.hpp"
@@ -23,6 +24,7 @@ using biyos::Interval;
 using biyos::Real;
 using biyos::relax::Row;
 using biyos::relax::UnaryEnvelope;
+using biyos::test::Exact;
 using biyos::test::Sample;
 
 constexpr Interval kNear{-4.0, 4.0};
@@ -102,6 +104,11 @@ bool biyos::test::has_curve(const UnaryEnvelope &envelope)
     return bounded(envelope.curve.lower()) || bounded(envelope.curve.upper());
 }
 
+Exact biyos::test::margin_at(const Row<1> &row, const Sample &at, Term allowance)
+{
+    return margin_of(row, {at.value, 1.0}, {at.x}, allowance);
+}
+
 bool biyos::test::admits_all(const Row<1> &row, std::span<const Sample> samples)
 {
     const auto inside = [&row](const Sample &sample)
@@ -128,5 +135,5 @@ bool biyos::test::touches(const Row<1> &row, const Sample &at, std::span<const S
     {
         size = (std::max)(size, std::fabs(sample.value));
     }
-    return margin_sign(row, {at.value, 1.0}, {at.x}, {kSlack, size}) <= 0;
+    return margin_at(row, at, {kSlack, size}).sign() <= 0;
 }

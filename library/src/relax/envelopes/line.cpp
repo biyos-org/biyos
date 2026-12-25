@@ -44,9 +44,7 @@ Interval residual(const Patch &patch, Real slope) noexcept
 Interval tilt(Interval slope, Real line) noexcept
 {
     const Interval rise = slope - Interval::point(line);
-    const Real lower = identical(slope.lower(), line) ? 0.0 : rise.lower();
-    const Real upper = identical(slope.upper(), line) ? 0.0 : rise.upper();
-    return {lower, upper};
+    return {rise.lower(), identical(slope.upper(), line) ? 0.0 : rise.upper()};
 }
 
 Real convex_height(const View &curve, Interval part, const Touch &touch) noexcept

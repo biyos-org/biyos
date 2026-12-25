@@ -24,11 +24,13 @@ class Exact
     friend Exact operator*(const Exact &left, const Exact &right);
 
     int sign() const noexcept;
+    Real value() const noexcept;
 
   private:
     std::vector<Real> parts_;
 };
 
+Exact exact_sum(std::span<const Term> sum);
 int exact_sign(std::span<const Term> sum);
 
 }

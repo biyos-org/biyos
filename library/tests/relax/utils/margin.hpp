@@ -18,7 +18,7 @@ template <std::size_t Factors> bool is_free(const relax::Row<Factors> &row)
 }
 
 template <std::size_t Factors>
-int margin_sign(const relax::Row<Factors> &row,
+Exact margin_of(const relax::Row<Factors> &row,
                 Term value,
                 const std::array<Real, Factors> &factors,
                 Term allowance = {})
@@ -32,7 +32,16 @@ int margin_sign(const relax::Row<Factors> &row,
     {
         sum.push_back({sense * row.coefficients[k], factors[k]});
     }
-    return exact_sign(sum);
+    return exact_sum(sum);
+}
+
+template <std::size_t Factors>
+int margin_sign(const relax::Row<Factors> &row,
+                Term value,
+                const std::array<Real, Factors> &factors,
+                Term allowance = {})
+{
+    return margin_of(row, value, factors, allowance).sign();
 }
 
 template <std::size_t Factors>

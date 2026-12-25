@@ -23,6 +23,7 @@
 namespace
 {
 
+using biyos::Arithmetic;
 using biyos::Graph;
 using biyos::Interval;
 using biyos::meet;
@@ -37,6 +38,7 @@ using biyos::test::curve_text;
 using biyos::test::curves;
 using biyos::test::enclosures;
 using biyos::test::Engine;
+using biyos::test::exact;
 using biyos::test::gradient_of;
 using biyos::test::holds;
 using biyos::test::interval_text;
@@ -55,6 +57,8 @@ constexpr Real kSmallest = std::numeric_limits<Real>::denorm_min();
 constexpr Real kWide = 0x1p-38;
 constexpr Real kSteep = 1e100;
 constexpr Real kReach = 3.0;
+constexpr Real kScaleBelow = 0x1.20dd750429b6cp+0;
+constexpr Real kScaleAbove = 0x1.20dd750429b6ep+0;
 constexpr int kBoxes = 12;
 constexpr int kChords = 200;
 constexpr unsigned kSeed = 711;
@@ -127,18 +131,21 @@ struct Vertical
     Real end;
 };
 
-const std::array kVerticals{
+const std::array kEmptyEnds{
     Vertical{{Operator::Log, 0.0}, 0.0},
     Vertical{{Operator::Sqrt, 0.0}, 0.0},
-    Vertical{{Operator::Asin, 0.0}, -1.0},
-    Vertical{{Operator::Asin, 0.0}, 1.0},
-    Vertical{{Operator::Acos, 0.0}, 1.0},
-    Vertical{{Operator::Acosh, 0.0}, 1.0},
     Vertical{{Operator::Atanh, 0.0}, 1.0},
     Vertical{{Operator::Entropy, 0.0}, 0.0},
     Vertical{{Operator::ConstantPower, 0.5}, 0.0},
     Vertical{{Operator::ConstantPower, -1.0}, 0.0},
     Vertical{{Operator::SignPower, 0.5}, 0.0},
+};
+
+const std::array kSteepEnds{
+    Vertical{{Operator::Asin, 0.0}, -1.0},
+    Vertical{{Operator::Asin, 0.0}, 1.0},
+    Vertical{{Operator::Acos, 0.0}, 1.0},
+    Vertical{{Operator::Acosh, 0.0}, 1.0},
 };
 
 }
@@ -230,14 +237,31 @@ TEST(SlopeTest, Edges)
     }
 }
 
-TEST(SlopeTest, VerticalEnds)
+TEST(SlopeTest, EmptyEnds)
 {
-    for (const auto &[curve, end] : kVerticals)
+    for (const auto &[curve, end] : kEmptyEnds)
     {
         SCOPED_TRACE(curve_text(curve) + " at " + text(end));
         const Interval found = Slope(curve).over(Interval::point(end));
+        EXPECT_TRUE(found.is_empty()) << interval_text(found);
+    }
+}
+
+TEST(SlopeTest, SteepEnds)
+{
+    for (const auto &[curve, end] : kSteepEnds)
+    {
+        SCOPED_TRACE(curve_text(curve) + " at " + text(end));
+        const Interval found = Slope(curve).over(Interval::point(end));
+        EXPECT_FALSE(found.is_empty());
         EXPECT_GT(abs(found).lower(), kSteep) << interval_text(found);
     }
+}
+
+TEST(SlopeTest, RoundedScale)
+{
+    const Real scale = Slope({Operator::Erf, 0.0}).at(0.0);
+    EXPECT_TRUE(exact(Arithmetic<Interval>::rounded(scale), kScaleBelow, kScaleAbove));
 }
 
 TEST(SlopeTest, OtherOperators)
