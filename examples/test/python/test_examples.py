@@ -13,6 +13,7 @@ NAMES = [
     "model/model",
     "model/piecewise",
     "options",
+    "ship",
     "solve",
     "start",
     "threads",
