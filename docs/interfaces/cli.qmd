@@ -58,7 +58,7 @@ test deadline fail - -
 | `objective` | the objective at the point |
 | `test` | the name of a stopping test, its verdict, the value it measured and its threshold |
 
-Each word is the name of a C constant without its prefix, so `optimal` is `BIYOS_TRM_OPTIMAL` ([Solve status](#sec-capi-status)). [Reading the report](#sec-solve-tests) explains the tests. A `-` stands for a value that does not apply.
+The words of `termination`, `primal`, `dual` and `claim` and the verdict of a test are C constants without their prefix, in lower case, so `optimal` is `BIYOS_TRM_OPTIMAL` ([Solve status](#sec-capi-status)). [Reading the report](#sec-solve-tests) explains the tests. A `-` stands for a value that does not apply.
 
 A model with binary or integer variables is solved by a tree search, whose tests are `optgap`, `nodes` and `deadline`. When the search finds no point, the objective is `-`.
 
@@ -167,4 +167,4 @@ AMPL writes the model to a file `STUB.nl` and runs `biyos STUB -AMPL`, which sol
 
 Other tools, such as JuMP and Pyomo, put the options after `-AMPL`. These replace the options of the same name in `biyos_options`.
 
-The program prints the message of the solution file, and exits with 0 once that file is written, whatever the outcome. An older `STUB.sol` is removed before the solve, so after a failure there is none.
+The program prints the message of the solution file, and exits with 0 once that file is written, whatever the outcome. Once the command line is accepted, an older `STUB.sol` is removed, so a failure after that leaves none. A wrong command line leaves the older file.
