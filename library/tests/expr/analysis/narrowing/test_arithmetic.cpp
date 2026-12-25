@@ -2,6 +2,7 @@
 #include "core/numbers.hpp"
 #include "core/numeric/limits.hpp"
 #include "expr/analysis/intervals/interval.hpp"
+#include "expr/analysis/narrowing/parts.hpp"
 #include "expr/graph/graph.hpp"
 #include "expr/graph/node.hpp"
 #include "narrowed.hpp"
@@ -22,14 +23,17 @@ using biyos::kInfinity;
 using biyos::Offset;
 using biyos::Operator;
 using biyos::Real;
+using biyos::narrowing::cofactor;
 using biyos::test::default_tolerances;
 using biyos::test::exact;
 using biyos::test::fits;
 using biyos::test::narrowed_children;
+using biyos::test::same;
 
 constexpr std::size_t kTerms = 3;
 constexpr Interval kReals = Interval::entire();
 constexpr Interval kOne{1.0, 1.0};
+constexpr std::array kEnds{-kInfinity, -3.0, -1.0, -1e-200, -0.0, 0.0, 1e-200, 1.0, 1.1, kInfinity};
 
 struct Linear
 {
@@ -49,6 +53,19 @@ std::vector<Interval> narrowed_terms(const Linear &linear,
     }
     graph.add_sum(linear.constant, terms, linear.weights);
     return narrowed_children(graph, node, children, default_tolerances());
+}
+
+std::vector<Interval> ranges()
+{
+    std::vector<Interval> found{Interval::empty()};
+    for (const Real lower : kEnds)
+    {
+        for (const Real upper : kEnds)
+        {
+            found.emplace_back(lower, upper);
+        }
+    }
+    return found;
 }
 
 std::vector<Interval> narrowed_product(Interval node, Interval x, Interval y)
@@ -113,6 +130,22 @@ TEST(NarrowingTest, UnboundedTerm)
     const std::vector<Interval> two = narrowed_terms(linear, zero, {kReals, kReals, last});
     EXPECT_TRUE(exact(two[0], -kInfinity, kInfinity));
     EXPECT_TRUE(exact(two[1], -kInfinity, kInfinity));
+}
+
+TEST(NarrowingTest, PointFactor)
+{
+    const std::vector<Interval> intervals = ranges();
+    for (const Real factor : kEnds)
+    {
+        const Interval whole = Interval::point(factor);
+        for (const Interval node : intervals)
+        {
+            for (const Interval child : intervals)
+            {
+                EXPECT_TRUE(same(cofactor(node, factor, child), cofactor(node, whole, child)));
+            }
+        }
+    }
 }
 
 TEST(NarrowingTest, InfeasibleSum)

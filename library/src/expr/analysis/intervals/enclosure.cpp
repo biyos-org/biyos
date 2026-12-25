@@ -85,15 +85,16 @@ Interval sum_of(const Pass &pass, Offset node) noexcept
     Interval total = constant_of(pass, node);
     for (std::size_t k = 0; k < terms.size(); ++k)
     {
-        total = total + read(weights[k], pass.reading) * pass.nodes[to_size(terms[k])];
+        total = total + scaled(pass.nodes[to_size(terms[k])], weights[k], pass.reading);
     }
     return total;
 }
 
 Interval product_of(const Pass &pass, Offset node) noexcept
 {
-    Interval total = constant_of(pass, node);
-    for (const Offset factor : pass.graph.children(node))
+    const std::span<const Offset> factors = pass.graph.children(node);
+    Interval total = scaled(first(pass, node), pass.graph.constant(node), pass.reading);
+    for (const Offset factor : factors.subspan(1))
     {
         total = total * pass.nodes[to_size(factor)];
     }

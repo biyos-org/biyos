@@ -35,6 +35,7 @@ using biyos::read_down;
 using biyos::read_up;
 using biyos::Reading;
 using biyos::Real;
+using biyos::scaled;
 using biyos::test::default_tolerances;
 using biyos::test::evaluate;
 using biyos::test::exact;
@@ -42,6 +43,7 @@ using biyos::test::holds;
 using biyos::test::operator_graph;
 using biyos::test::Parameters;
 using biyos::test::Point;
+using biyos::test::same;
 using biyos::test::within;
 
 constexpr Point kPoint{1.3, -2.1, 0.9};
@@ -53,6 +55,8 @@ constexpr Parameters kTyped{
     .weights = {0.1, 0.2, -0.7},
     .exponent = 1.7,
 };
+
+constexpr std::array kEnds{-kInfinity, -1.0, -0.3, -kTiniest, -0.0, 0.0, kTiniest, 1.0, kInfinity};
 
 const std::array kConstants{
     Operator::Constant,
@@ -91,6 +95,14 @@ Parameters moved(Real target)
     return parameters;
 }
 
+void expect_same(Interval value, Real factor)
+{
+    for (const Reading reading : {Reading::Exact, Reading::Typed})
+    {
+        EXPECT_TRUE(same(scaled(value, factor, reading), read(factor, reading) * value));
+    }
+}
+
 void expect_moved(Operator op, const Point &point)
 {
     SCOPED_TRACE("operator " + std::to_string(static_cast<int>(op)));
@@ -124,6 +136,21 @@ TEST(ReadingTest, Infinite)
     EXPECT_TRUE(identical(read_down(kInfinity, Reading::Typed), kInfinity));
     EXPECT_TRUE(identical(read_up(-kInfinity, Reading::Typed), -kInfinity));
     EXPECT_TRUE(identical(read_up(kLargest, Reading::Typed), kInfinity));
+}
+
+TEST(ReadingTest, Scaled)
+{
+    for (const Real factor : kEnds)
+    {
+        expect_same(Interval::empty(), factor);
+        for (const Real lower : kEnds)
+        {
+            for (const Real upper : kEnds)
+            {
+                expect_same({lower, upper}, factor);
+            }
+        }
+    }
 }
 
 TEST(ReadingTest, Constants)
