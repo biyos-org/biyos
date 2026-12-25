@@ -163,6 +163,16 @@ end
     @test_throws refused MOI.get(opt, MOI.DualObjectiveValue())
 end
 
+@testset "no iteration count from $make" for make in (
+    silent_optimizer,
+    cached_optimizer,
+)
+    opt = make()
+    knapsack(opt, MOI.Integer)
+    refused = MOI.UnsupportedAttribute{MOI.BarrierIterations}
+    @test_throws refused MOI.get(opt, MOI.BarrierIterations())
+end
+
 function semiinteger(least)
     opt = bridged_optimizer()
     x = MOI.add_variable(opt)

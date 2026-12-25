@@ -101,7 +101,11 @@ function MOI.get(opt::Optimizer, attr::MOI.DualObjectiveValue)
     return MOI.Utilities.get_fallback(opt, attr, Float64)
 end
 
-function MOI.get(opt::Optimizer, ::MOI.BarrierIterations)
+function MOI.get(opt::Optimizer, attr::MOI.BarrierIterations)
+    if MOI.get(opt, MOI.NodeCount()) > 0
+        why = "a tree search does not count its iterations"
+        throw(MOI.UnsupportedAttribute(attr, why))
+    end
     tests = tests_of(opt)
     found = findfirst(==("iterations"), test_name.(Ref(opt), tests))
     if found === nothing
