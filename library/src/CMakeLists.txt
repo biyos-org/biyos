@@ -425,6 +425,7 @@ add_library(biyos_internal ${internal_kind}
     propagate/notices.cpp
     propagate/rows.cpp
     propagate/sweep.cpp
+    relax/components.cpp
     relax/convexity.cpp
     relax/envelopes/line.cpp
     relax/envelopes/product.cpp
@@ -435,7 +436,6 @@ add_library(biyos_internal ${internal_kind}
     relax/expressions.cpp
     relax/extended/build.cpp
     relax/extended/columns.cpp
-    relax/extended/components.cpp
     relax/extended/layout.cpp
     relax/extended/products.cpp
     relax/extended/relaxation.cpp

@@ -3,7 +3,7 @@
 #include "core/timing/deadline.hpp"
 #include "expr/forms/terms.hpp"
 #include "fixture.hpp"
-#include "relax/extended/components.hpp"
+#include "relax/components.hpp"
 
 #include <gtest/gtest.h>
 

@@ -525,12 +525,12 @@ biyos_add_test(test_relax
     relax/envelopes/test_unary.cpp
     relax/extended/test_build.cpp
     relax/extended/test_columns.cpp
-    relax/extended/test_components.cpp
     relax/extended/test_layout.cpp
     relax/extended/test_products.cpp
     relax/extended/test_relaxation.cpp
     relax/extended/test_scope.cpp
     relax/extended/test_update.cpp
+    relax/test_components.cpp
     relax/test_convexity.cpp
     relax/test_prover.cpp
     relax/test_quadratic.cpp

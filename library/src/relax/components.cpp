@@ -1,4 +1,4 @@
-#include "relax/extended/components.hpp"
+#include "relax/components.hpp"
 
 #include "core/numbers.hpp"
 #include "core/numeric/zero.hpp"
