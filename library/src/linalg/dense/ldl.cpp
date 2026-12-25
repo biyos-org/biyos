@@ -5,6 +5,7 @@
 #include "core/text/text.hpp"
 #include "core/timing/timer.hpp"
 #include "linalg/dense/lapack.hpp"
+#include "linalg/dense/symmetric.hpp"
 #include "linalg/dense/tile.hpp"
 #include "linalg/sparse/block.hpp"
 
@@ -21,24 +22,11 @@ namespace
 {
 
 constexpr char kObject[] = "ldl";
-constexpr char kLower = 'L';
 constexpr char kOneNorm = '1';
-constexpr Index kQuery = -1;
 
 [[noreturn]] void refuse(ErrorKind kind, const std::string &reason)
 {
     throw Error(kind, kObject, reason);
-}
-
-Index square(const Block &a)
-{
-    if (a.rows() != a.columns())
-    {
-        refuse(ErrorKind::InvalidArgument,
-               "block of " + text_of(a.rows()) + " rows and " + text_of(a.columns()) +
-                   " columns is not square");
-    }
-    return a.rows();
 }
 
 std::size_t reals_for(Index n)
@@ -103,7 +91,7 @@ Workspace workspace_for(Index n)
 void factor(const Block &a, Ldl &ldl, Workspace &work, const Timing &timing)
 {
     const Timer timer(timing.stream, timing.tree, "linalg", "factor");
-    const Index n = square(a);
+    const Index n = order_of(tile_of(a), kObject);
     check_room(work, n);
     ldl.factors = a;
     ldl.subdiagonal.resize(to_size(n));

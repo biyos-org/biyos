@@ -7,6 +7,7 @@
 #include "linalg/dense/symmetric.hpp"
 #include "linalg/dense/tile.hpp"
 
+#include <algorithm>
 #include <string>
 
 namespace biyos::linalg
@@ -16,7 +17,6 @@ namespace
 {
 
 constexpr char kObject[] = "cholesky";
-constexpr char kLower = 'L';
 
 void check_factor(Tile<Real> lower, Index n)
 {
@@ -28,14 +28,26 @@ void check_factor(Tile<Real> lower, Index n)
     }
 }
 
-void copy_lower(Tile<const Real> a, Tile<Real> lower)
+bool factored(Tile<const Real> a, Tile<Real> lower)
 {
-    for (Index j = 0; j < a.columns(); ++j)
+    if (!finite_lower(a))
     {
-        for (Index i = 0; i < a.rows(); ++i)
-        {
-            lower.at(i, j) = i < j ? 0.0 : a.at(i, j);
-        }
+        return false;
+    }
+    copy_lower(a, lower);
+    const Index n = lower.rows();
+    const Index lda = lower.stride();
+    Index info = 0;
+    dpotrf_(&kLower, &n, lower.data(), &lda, &info, 1);
+    check_arguments(info, "dpotrf", kObject);
+    return info == 0;
+}
+
+void fill(Tile<Real> lower, Real value)
+{
+    for (Index j = 0; j < lower.columns(); ++j)
+    {
+        std::ranges::fill(lower.column(j), value);
     }
 }
 
@@ -43,18 +55,13 @@ void copy_lower(Tile<const Real> a, Tile<Real> lower)
 
 bool cholesky(Tile<const Real> a, Tile<Real> lower)
 {
-    const Index n = order_of(a, kObject);
-    check_factor(lower, n);
-    if (!finite_lower(a))
+    check_factor(lower, order_of(a, kObject));
+    const bool good = factored(a, lower);
+    if (!good)
     {
-        return false;
+        fill(lower, kMissing);
     }
-    copy_lower(a, lower);
-    const Index lda = lower.stride();
-    Index info = 0;
-    dpotrf_(&kLower, &n, lower.data(), &lda, &info, 1);
-    check_arguments(info, "dpotrf", kObject);
-    return info == 0;
+    return good;
 }
 
 }

@@ -27,10 +27,12 @@ using biyos::linalg::Block;
 using biyos::linalg::cholesky;
 using biyos::linalg::Tile;
 using biyos::linalg::tile_of;
+using biyos::test::all_missing;
 using biyos::test::dyadic;
 using biyos::test::Engine;
 using biyos::test::gamma;
 using biyos::test::refusal;
+using biyos::test::scaled;
 using biyos::test::with_spectrum;
 
 constexpr Index kRoundings = 3;
@@ -72,16 +74,6 @@ Block filled(Index rows, Index columns, Real value)
     return a;
 }
 
-Block scaled(const Block &a, Real factor)
-{
-    Block b = a;
-    for (Real &value : b.values())
-    {
-        value *= factor;
-    }
-    return b;
-}
-
 Block square(Index n, const std::vector<Real> &values)
 {
     Block a(n, n);
@@ -98,8 +90,10 @@ Block factor_of(const Block &a)
 
 bool refuses(const Block &a)
 {
-    Block lower(a.rows(), a.columns());
-    return !cholesky(tile_of(a), tile_of(lower));
+    Block lower = filled(a.rows(), a.columns(), 1.0);
+    const bool good = cholesky(tile_of(a), tile_of(lower));
+    EXPECT_TRUE(good || all_missing(lower.values()));
+    return !good;
 }
 
 Index backward_violations(const Block &a, const Block &lower)
@@ -252,15 +246,31 @@ TEST(CholeskyTest, Strided)
     }
 }
 
+TEST(CholeskyTest, Framed)
+{
+    Block expected(4, 3);
+    std::ranges::copy(
+        std::vector<Real>{-7.0, -7.0, -7.0, -7.0, -7.0, kNan, kNan, -7.0, -7.0, kNan, kNan, -7.0},
+        expected.values().begin());
+    for (const Real corner : {1.0, kInf})
+    {
+        const Block a = square(2, {1.0, 2.0, 2.0, corner});
+        Block out = filled(4, 3, -7.0);
+        EXPECT_FALSE(cholesky(tile_of(a), tile_of(out).part(1, 1, {2, 2})));
+        EXPECT_TRUE(same(out, expected));
+    }
+}
+
 TEST(CholeskyTest, Refused)
 {
     Block wide(2, 3);
-    Block lower(2, 2);
+    Block lower = filled(2, 2, 3.0);
     EXPECT_EQ(refusal([&] { (void)cholesky(tile_of(wide), tile_of(lower)); }),
               "invalid argument: cholesky: matrix of 2 rows and 3 columns is not square");
     Block a = definite(3, 1);
     EXPECT_EQ(refusal([&] { (void)cholesky(tile_of(a), tile_of(lower)); }),
               "invalid argument: cholesky: factor of 2 rows and 2 columns for order 3");
+    EXPECT_TRUE(same(lower, filled(2, 2, 3.0)));
     Block larger(4, 3);
     EXPECT_EQ(refusal([&] { (void)cholesky(tile_of(a), tile_of(larger)); }),
               "invalid argument: cholesky: factor of 4 rows and 3 columns for order 3");

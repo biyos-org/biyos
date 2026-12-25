@@ -14,6 +14,9 @@ namespace biyos::linalg
 
 static_assert(std::is_same_v<Index, std::int32_t>);
 
+constexpr char kLower = 'L';
+constexpr Index kQuery = -1;
+
 constexpr Index leading(Index n) noexcept
 {
     return (std::max)(n, 1);

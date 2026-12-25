@@ -11,9 +11,8 @@
 #include <algorithm>
 #include <array>
 #include <cstddef>
-#include <limits>
+#include <span>
 #include <string>
-#include <utility>
 #include <vector>
 
 namespace biyos::linalg
@@ -25,10 +24,7 @@ namespace
 constexpr char kObject[] = "spectrum";
 constexpr char kValues = 'N';
 constexpr char kAll = 'A';
-constexpr char kLower = 'L';
-constexpr Index kQuery = -1;
 constexpr Real kDefaultAccuracy = 0.0;
-constexpr Real kMissing = std::numeric_limits<Real>::quiet_NaN();
 
 struct Sizes
 {
@@ -104,62 +100,52 @@ Sizes sizes_for(Index n)
     return {.reals = to_size(static_cast<Index>(reals)), .indices = to_size(indices)};
 }
 
-void check_order(const Spectrum &spectrum, Index n)
+void check_order(const Block &matrix, Index n)
 {
-    if (spectrum.matrix.rows() != n)
+    if (matrix.rows() != n)
     {
-        const std::string expected = text_of(spectrum.matrix.rows());
+        const std::string expected = text_of(matrix.rows());
         const std::string reason =
             "matrix of order " + text_of(n) + " against a spectrum of order " + expected;
         throw Error(ErrorKind::InvalidArgument, kObject, reason);
     }
 }
 
-void copy_lower(Tile<const Real> a, Block &matrix)
-{
-    for (Index j = 0; j < a.columns(); ++j)
-    {
-        for (Index i = j; i < a.rows(); ++i)
-        {
-            matrix.at(i, j) = a.at(i, j);
-        }
-    }
 }
 
-}
-
-Spectrum spectrum_for(Index n)
+Spectrum::Spectrum(Index n) : matrix_(n, n), values_(to_size(n)), support_(2 * to_size(leading(n)))
 {
-    Block matrix(n, n);
     const Sizes sizes = sizes_for(n);
-    return {.matrix = std::move(matrix),
-            .values = std::vector<Real>(to_size(n)),
-            .reals = std::vector<Real>(sizes.reals),
-            .indices = std::vector<Index>(sizes.indices),
-            .support = std::vector<Index>(2 * to_size(leading(n)))};
+    reals_.resize(sizes.reals);
+    indices_.resize(sizes.indices);
+}
+
+std::span<const Real> Spectrum::values() const noexcept
+{
+    return values_;
 }
 
 bool eigenvalues(Tile<const Real> a, Spectrum &spectrum)
 {
     const Index n = order_of(a, kObject);
-    check_order(spectrum, n);
+    check_order(spectrum.matrix_, n);
     if (!finite_lower(a))
     {
-        std::ranges::fill(spectrum.values, kMissing);
+        std::ranges::fill(spectrum.values_, kMissing);
         return false;
     }
-    copy_lower(a, spectrum.matrix);
+    copy_lower(a, tile_of(spectrum.matrix_));
     const Index info = syevr({.n = n,
-                              .a = spectrum.matrix.values().data(),
-                              .w = spectrum.values.data(),
-                              .isuppz = spectrum.support.data(),
-                              .work = spectrum.reals.data(),
-                              .lwork = work_length(spectrum.reals.size()),
-                              .iwork = spectrum.indices.data(),
-                              .liwork = work_length(spectrum.indices.size())});
+                              .a = spectrum.matrix_.values().data(),
+                              .w = spectrum.values_.data(),
+                              .isuppz = spectrum.support_.data(),
+                              .work = spectrum.reals_.data(),
+                              .lwork = work_length(spectrum.reals_.size()),
+                              .iwork = spectrum.indices_.data(),
+                              .liwork = work_length(spectrum.indices_.size())});
     if (info > 0)
     {
-        std::ranges::fill(spectrum.values, kMissing);
+        std::ranges::fill(spectrum.values_, kMissing);
     }
     return info == 0;
 }

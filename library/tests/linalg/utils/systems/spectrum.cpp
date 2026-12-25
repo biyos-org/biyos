@@ -145,6 +145,11 @@ Real largest(std::span<const Real> values)
     return most;
 }
 
+bool all_missing(std::span<const Real> values)
+{
+    return std::ranges::all_of(values, [](Real value) { return std::isnan(value); });
+}
+
 std::vector<Real> eigenvalues(const Block &dense)
 {
     Block a = dense;
@@ -205,6 +210,16 @@ Block with_spectrum(std::span<const Real> values, std::uint64_t seed)
             const Real sign = signs[to_size(i)] * signs[to_size(j)];
             b.at(i, j) = sign * a.at(order[to_size(i)], order[to_size(j)]);
         }
+    }
+    return b;
+}
+
+Block scaled(const Block &a, Real factor)
+{
+    Block b = a;
+    for (Real &value : b.values())
+    {
+        value *= factor;
     }
     return b;
 }

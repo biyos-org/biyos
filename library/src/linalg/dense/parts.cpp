@@ -21,7 +21,6 @@ namespace
 {
 
 constexpr char kLeft = 'L';
-constexpr char kLower = 'L';
 constexpr char kPlain = 'N';
 constexpr char kTransposed = 'T';
 constexpr char kUnit = 'U';

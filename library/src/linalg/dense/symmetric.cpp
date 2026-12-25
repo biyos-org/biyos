@@ -35,4 +35,15 @@ bool finite_lower(Tile<const Real> a) noexcept
     return true;
 }
 
+void copy_lower(Tile<const Real> a, Tile<Real> lower) noexcept
+{
+    for (Index j = 0; j < a.columns(); ++j)
+    {
+        for (Index i = 0; i < a.rows(); ++i)
+        {
+            lower.at(i, j) = i < j ? 0.0 : a.at(i, j);
+        }
+    }
+}
+
 }
