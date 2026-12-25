@@ -127,18 +127,21 @@ struct Vertical
     Real end;
 };
 
-const std::array kVerticals{
+const std::array kEmptyEnds{
     Vertical{{Operator::Log, 0.0}, 0.0},
     Vertical{{Operator::Sqrt, 0.0}, 0.0},
-    Vertical{{Operator::Asin, 0.0}, -1.0},
-    Vertical{{Operator::Asin, 0.0}, 1.0},
-    Vertical{{Operator::Acos, 0.0}, 1.0},
-    Vertical{{Operator::Acosh, 0.0}, 1.0},
     Vertical{{Operator::Atanh, 0.0}, 1.0},
     Vertical{{Operator::Entropy, 0.0}, 0.0},
     Vertical{{Operator::ConstantPower, 0.5}, 0.0},
     Vertical{{Operator::ConstantPower, -1.0}, 0.0},
     Vertical{{Operator::SignPower, 0.5}, 0.0},
+};
+
+const std::array kSteepEnds{
+    Vertical{{Operator::Asin, 0.0}, -1.0},
+    Vertical{{Operator::Asin, 0.0}, 1.0},
+    Vertical{{Operator::Acos, 0.0}, 1.0},
+    Vertical{{Operator::Acosh, 0.0}, 1.0},
 };
 
 }
@@ -230,12 +233,23 @@ TEST(SlopeTest, Edges)
     }
 }
 
-TEST(SlopeTest, VerticalEnds)
+TEST(SlopeTest, EmptyEnds)
 {
-    for (const auto &[curve, end] : kVerticals)
+    for (const auto &[curve, end] : kEmptyEnds)
     {
         SCOPED_TRACE(curve_text(curve) + " at " + text(end));
         const Interval found = Slope(curve).over(Interval::point(end));
+        EXPECT_TRUE(found.is_empty()) << interval_text(found);
+    }
+}
+
+TEST(SlopeTest, SteepEnds)
+{
+    for (const auto &[curve, end] : kSteepEnds)
+    {
+        SCOPED_TRACE(curve_text(curve) + " at " + text(end));
+        const Interval found = Slope(curve).over(Interval::point(end));
+        EXPECT_FALSE(found.is_empty());
         EXPECT_GT(abs(found).lower(), kSteep) << interval_text(found);
     }
 }
