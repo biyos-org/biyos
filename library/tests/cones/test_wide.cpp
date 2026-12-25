@@ -2,6 +2,7 @@
 
 #include "core/numbers.hpp"
 #include "core/numeric/limits.hpp"
+#include "noise.hpp"
 #include "points.hpp"
 
 #include <gtest/gtest.h>
@@ -22,12 +23,26 @@ using biyos::cones::exp_of;
 using biyos::cones::log_of;
 using biyos::cones::norm_of;
 using biyos::cones::Wide;
+using biyos::test::agrees;
+using biyos::test::rounding;
 
 using std::numbers::ln2;
 
 constexpr Real kNan = std::numeric_limits<Real>::quiet_NaN();
 constexpr std::array kSizes{0.0, -0.0, 1.0, -3.0, 0.1, kTiniest, -kTiniest, kLargest, -kLargest};
 constexpr std::array kPowers{0.0, 1e-9, -0.3, 1.0, 30.0, -300.0, 700.0};
+
+struct Pinned
+{
+    Real power;
+    Real part;
+    int exponent;
+};
+
+constexpr std::array kPinned{
+    Pinned{.power = 5000.0, .part = 0.6950575997971875, .exponent = 7214},
+    Pinned{.power = -5000.0, .part = 0.7193648413396186, .exponent = -7213},
+};
 
 bool matches(Real value, Real expected)
 {
@@ -49,6 +64,8 @@ TEST(WideTest, Value)
     EXPECT_EQ(Wide().value(), 0.0);
     EXPECT_EQ(Wide(3.0, 4).value(), 48.0);
     EXPECT_EQ(Wide(48.0).at(4), 3.0);
+    EXPECT_EQ(Wide(1.0).at(1024), 0x1p-1024);
+    EXPECT_EQ(Wide(1.0).at(-1023), 0x1p1023);
 }
 
 TEST(WideTest, Beyond)
@@ -76,6 +93,8 @@ TEST(WideTest, Order)
     EXPECT_EQ(lesser(large, Wide(1.0)).value(), 1.0);
     EXPECT_EQ(larger(small, Wide(0.0)).exponent(), small.exponent());
     EXPECT_FALSE(small < small);
+    EXPECT_LT(Wide(0.0), Wide(1.0, -5000));
+    EXPECT_LT(Wide(1.0, 5000), Wide(kInfinity));
 }
 
 TEST(WideTest, Special)
@@ -129,6 +148,11 @@ TEST(WideTest, Exponential)
     for (const Real power : {-1e6, -5000.0, 5000.0, 1e6})
     {
         EXPECT_TRUE(matches(log_of(exp_of(power)), power)) << power;
+    }
+    for (const Pinned &pinned : kPinned)
+    {
+        const Real part = exp_of(pinned.power).at(pinned.exponent);
+        EXPECT_TRUE(agrees(part, pinned.part, rounding(1, pinned.part))) << part;
     }
     EXPECT_EQ(exp_of(-kLargest).value(), 0.0);
     EXPECT_EQ(exp_of(-kInfinity).value(), 0.0);

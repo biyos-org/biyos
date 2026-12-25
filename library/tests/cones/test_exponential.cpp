@@ -45,6 +45,8 @@ constexpr std::array kBoth{kPrimal, kDual};
 constexpr Real kPrinted = 5e-7;
 constexpr Real kLate = 7.1215934013487652e7;
 constexpr Real kShallow = 1.4041801372858608e-309;
+constexpr Real kSliver = 1.1102231978861671e-16;
+constexpr Real kNarrow = 5.5511146638244958e-8;
 
 struct Step
 {
@@ -53,6 +55,8 @@ struct Step
     Reals du;
     Real length;
 };
+
+const Reals kBrink{1.768120070649351, 1.0, 0.56991687517265788};
 
 const std::vector<Step> kSteps{
     {.shape = kPrimal, .u = {1.0, 1.0, -1.0}, .du = {0.0, 0.0, 1.0}, .length = 1.0},
@@ -70,6 +74,12 @@ const std::vector<Step> kSteps{
     {.shape = kPrimal, .u = {1.0, 1e-20, -1e-19}, .du = {1e300, -1e-23, 0.0}, .length = 1e3},
     {.shape = kPrimal, .u = {kTiniest, kTiniest, -3.0}, .du = {1.0, kTiniest, 1.0}, .length = 3.0},
     {.shape = kPrimal, .u = {1e-300, 1e-301, -1e-301}, .du = {1.0, 0.0, 1e-306}, .length = kLate},
+    {.shape = kPrimal, .u = {1.0, 1.0, -1.0}, .du = {-1.0, 1.0, -1e10}, .length = 1.0},
+    {.shape = kPrimal,
+     .u = {1.0, 1.0, -0x1p-54},
+     .du = {-1.0 - 1e-9, -1.0, 0.0},
+     .length = kNarrow},
+    {.shape = kPrimal, .u = kBrink, .du = {0.0, 0.0, 1.0}, .length = kSliver},
     {.shape = kDual, .u = {1.0, 9e-20, -1e-20}, .du = {1e300, 1e-25, 1e-25}, .length = 1e5},
     {.shape = kDual, .u = {1.0, 9e-20, -1e-20}, .du = {1e300, 1e-23, 1e-23}, .length = 1e3},
     {.shape = kDual, .u = {kTiniest, 3.0, -kTiniest}, .du = {1.0, -1.0, -kTiniest}, .length = 3.0},
