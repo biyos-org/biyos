@@ -428,6 +428,7 @@ add_library(biyos_internal ${internal_kind}
     propagate/sweep.cpp
     relax/components.cpp
     relax/convexity.cpp
+    relax/envelopes/chain.cpp
     relax/envelopes/extremes.cpp
     relax/envelopes/piecewise.cpp
     relax/envelopes/product.cpp
