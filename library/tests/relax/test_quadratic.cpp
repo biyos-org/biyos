@@ -252,6 +252,23 @@ TEST(QuadraticTest, Squares)
     EXPECT_TRUE(solver.values().empty());
 }
 
+TEST(QuadraticTest, AnySolver)
+{
+    const Terms bowl{{.row = 0, .column = 0, .coefficient = 1.0},
+                     {.row = 1, .column = 1, .coefficient = 0x1p-70}};
+    const Terms saddle{bowl.front(), {.row = 1, .column = 1, .coefficient = -0x1p-70}};
+    for (const bool signs : {false, true})
+    {
+        Capabilities offered{};
+        offered.quasidefinite = signs;
+        Positive solver(offered, {});
+        EXPECT_EQ(curvature(bowl, solver), Curvature::Convex);
+        EXPECT_EQ(curvature(times(bowl, -1.0), solver), Curvature::Concave);
+        EXPECT_EQ(curvature(saddle, solver), Curvature::Unknown);
+        EXPECT_TRUE(solver.values().empty());
+    }
+}
+
 TEST(QuadraticTest, Diagonal)
 {
     for (const Real coefficient : {0x1p-41, 0.3, 0.5, 0.75, 1.0, 1.5, 0x1p40})

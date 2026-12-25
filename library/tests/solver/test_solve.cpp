@@ -89,6 +89,7 @@ constexpr std::string_view kClaim = "solver/claim";
 constexpr std::string_view kBound = "solver/bound";
 constexpr Real kLoose = 1e-6;
 constexpr Real kCoarse = 1e-3;
+constexpr std::string_view kDiagonal = "normal needs a diagonal Hessian";
 constexpr std::array kPresets{BIYOS_STOP_AUTO, BIYOS_STOP_KKT, BIYOS_STOP_GAP};
 constexpr std::string_view kRefusedFeasibility =
     "solver: the recheck refuses the point on feasibility";
@@ -583,7 +584,7 @@ TEST_P(SolveTest, Flat)
 {
     if (diagonal_only(GetParam()))
     {
-        GTEST_SKIP() << "normal needs a diagonal Hessian";
+        GTEST_SKIP() << kDiagonal;
     }
     const Result result = solve(biyos::test::weibull());
     EXPECT_NE(result.termination, TerminationStatus::LocallyInfeasible);
@@ -808,14 +809,12 @@ TEST_P(SolveTest, Chosen)
 
 TEST_P(SolveTest, Convex)
 {
-    std::vector models{biyos::test::bowl(ObjectiveSense::Minimize, 1.0),
-                       biyos::test::bowl(ObjectiveSense::Maximize, -1.0),
-                       biyos::test::ring(2.0, -kInfinity, 1.0)};
-    if (!diagonal_only(GetParam()))
+    if (diagonal_only(GetParam()))
     {
-        models.push_back(biyos::test::bowl(ObjectiveSense::Minimize, 1.0, 0.5));
-        models.push_back(biyos::test::bowl(ObjectiveSense::Maximize, -1.0, 0.5));
+        GTEST_SKIP() << kDiagonal;
     }
+    const std::array models{biyos::test::bowl(ObjectiveSense::Minimize, 1.0, 0.5),
+                            biyos::test::bowl(ObjectiveSense::Maximize, -1.0, 0.5)};
     env.options().set_double(Option::GapRel, kLoose);
     const Ending ending = certifies() ? kGlobal : kLocal;
     for (std::size_t k = 0; k < models.size(); ++k)
@@ -824,6 +823,21 @@ TEST_P(SolveTest, Convex)
         const Result result = solve(models[k]);
         expect_solved(result, ending);
         EXPECT_EQ(std::isfinite(result.bound), certifies());
+    }
+}
+
+TEST_P(SolveTest, Squares)
+{
+    const std::array models{biyos::test::bowl(ObjectiveSense::Minimize, 1.0),
+                            biyos::test::bowl(ObjectiveSense::Maximize, -1.0),
+                            biyos::test::ring(2.0, -kInfinity, 1.0)};
+    env.options().set_double(Option::GapRel, kLoose);
+    for (std::size_t k = 0; k < models.size(); ++k)
+    {
+        SCOPED_TRACE(k);
+        const Result result = solve(models[k]);
+        expect_solved(result, kGlobal);
+        EXPECT_TRUE(std::isfinite(result.bound));
     }
 }
 
@@ -847,7 +861,7 @@ TEST_P(SolveTest, Tight)
         SCOPED_TRACE(k);
         const Result result = solve(models[k]);
         expect_solved(result, kLocal);
-        EXPECT_EQ(std::isfinite(result.bound), certifies());
+        EXPECT_TRUE(std::isfinite(result.bound));
         EXPECT_LE(result.bound, result.objective + kNear);
     }
 }

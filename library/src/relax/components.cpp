@@ -7,6 +7,7 @@
 #include "expr/analysis/curvature/shape.hpp"
 #include "expr/forms/terms.hpp"
 #include "linalg/factor/factor.hpp"
+#include "relax/module.hpp"
 #include "relax/quadratic.hpp"
 
 #include <algorithm>
@@ -54,37 +55,32 @@ Curvature Components::curvature(std::span<const QuadraticTerm> terms)
     Terms held = nonzero(terms);
     connect(held);
     const Curvature expected = common_of(held);
-    if (expected == Curvature::Unknown)
+    if (expected == Curvature::Unknown || held.empty())
+    {
+        return expected;
+    }
+    const Groups groups = untested(held, terms.size());
+    if (groups.empty())
     {
         return Curvature::Unknown;
     }
-    for (const std::span<const QuadraticTerm> component : grouped(held))
-    {
-        if (component.size() == terms.size() || !proves(component, expected))
-        {
-            return Curvature::Unknown;
-        }
-    }
-    return expected;
+    const auto proved = [this, expected](std::span<const QuadraticTerm> component)
+    { return proves(component, expected); };
+    const Timer timer = timed(groups);
+    return std::ranges::all_of(groups, proved) ? expected : Curvature::Unknown;
 }
 
 Split Components::split(std::span<const QuadraticTerm> terms)
 {
     const Terms held = nonzero(terms);
     connect(held);
-    Split result{
-        .convex = part(held, Curvature::Convex),
-        .concave = part(held, Curvature::Concave),
-        .others = {},
+    prove(held, Curvature::Convex);
+    prove(held, Curvature::Concave);
+    return {
+        .convex = where(held, &Node::proved, Curvature::Convex),
+        .concave = where(held, &Node::proved, Curvature::Concave),
+        .others = where(held, &Node::proved, Curvature::Unknown),
     };
-    for (const QuadraticTerm &term : held)
-    {
-        if (!component_of(term).kept)
-        {
-            result.others.push_back(term);
-        }
-    }
-    return result;
 }
 
 Index Components::root_of(Index variable) noexcept
@@ -115,15 +111,15 @@ void Components::connect(std::span<const QuadraticTerm> terms) noexcept
         nodes_[to_size(root_of(term.row))].parent = root_of(term.column);
         if (term.row == term.column)
         {
-            nodes_[to_size(term.row)].curvature =
+            nodes_[to_size(term.row)].expected =
                 curvature_of(term.coefficient > 0.0, term.coefficient < 0.0);
         }
     }
     for (const QuadraticTerm &term : terms)
     {
-        Curvature &curvature = component_of(term).curvature;
-        curvature = common(curvature, nodes_[to_size(term.row)].curvature);
-        curvature = common(curvature, nodes_[to_size(term.column)].curvature);
+        Curvature &expected = component_of(term).expected;
+        expected = common(expected, nodes_[to_size(term.row)].expected);
+        expected = common(expected, nodes_[to_size(term.column)].expected);
     }
 }
 
@@ -132,43 +128,19 @@ Curvature Components::common_of(std::span<const QuadraticTerm> terms) noexcept
     Curvature curvature = Curvature::Affine;
     for (const QuadraticTerm &term : terms)
     {
-        curvature = common(curvature, component_of(term).curvature);
+        curvature = common(curvature, component_of(term).expected);
     }
     return curvature;
 }
 
-bool Components::proves(std::span<const QuadraticTerm> terms, Curvature curvature)
-{
-    return quadratic_curvature(terms, solver_, timing_, deadline_) == curvature;
-}
-
-void Components::keep(std::span<const QuadraticTerm> terms, bool kept) noexcept
-{
-    for (const QuadraticTerm &term : terms)
-    {
-        component_of(term).kept = kept;
-    }
-}
-
-Components::Terms Components::kept_of(std::span<const QuadraticTerm> terms)
-{
-    Terms kept;
-    for (const QuadraticTerm &term : terms)
-    {
-        if (component_of(term).kept)
-        {
-            kept.push_back(term);
-        }
-    }
-    return kept;
-}
-
-Components::Terms Components::candidates(std::span<const QuadraticTerm> terms, Curvature curvature)
+Components::Terms Components::where(std::span<const QuadraticTerm> terms,
+                                    Curvature Node::*field,
+                                    Curvature curvature)
 {
     Terms found;
     for (const QuadraticTerm &term : terms)
     {
-        if (component_of(term).curvature == curvature)
+        if (component_of(term).*field == curvature)
         {
             found.push_back(term);
         }
@@ -192,24 +164,55 @@ Components::Groups Components::grouped(Terms &terms)
     return groups;
 }
 
-void Components::test_apart(Terms terms, Curvature curvature)
+Components::Groups Components::untested(Terms &terms, std::size_t tested)
 {
-    for (const std::span<const QuadraticTerm> component : grouped(terms))
+    Groups groups = grouped(terms);
+    if (groups.size() == 1 && terms.size() == tested)
     {
-        keep(component, component.size() < terms.size() && proves(component, curvature));
+        groups.clear();
+    }
+    return groups;
+}
+
+Timer Components::timed(const Groups &groups) const
+{
+    return {timing_.stream, timing_.tree, kModule, "components", Batch{.items = groups.size()}};
+}
+
+bool Components::proves(std::span<const QuadraticTerm> terms, Curvature curvature)
+{
+    return quadratic_curvature(terms, solver_, timing_, deadline_) == curvature;
+}
+
+void Components::mark(std::span<const QuadraticTerm> terms, Curvature proved) noexcept
+{
+    for (const QuadraticTerm &term : terms)
+    {
+        component_of(term).proved = proved;
     }
 }
 
-Components::Terms Components::part(std::span<const QuadraticTerm> terms, Curvature curvature)
+void Components::prove(std::span<const QuadraticTerm> terms, Curvature curvature)
 {
-    Terms whole = candidates(terms, curvature);
+    Terms whole = where(terms, &Node::expected, curvature);
     if (proves(whole, curvature))
     {
-        keep(whole, true);
-        return whole;
+        mark(whole, curvature);
+        return;
     }
-    test_apart(whole, curvature);
-    return kept_of(whole);
+    const Groups groups = untested(whole, whole.size());
+    if (groups.empty())
+    {
+        return;
+    }
+    const Timer timer = timed(groups);
+    for (const std::span<const QuadraticTerm> component : groups)
+    {
+        if (proves(component, curvature))
+        {
+            mark(component, curvature);
+        }
+    }
 }
 
 }

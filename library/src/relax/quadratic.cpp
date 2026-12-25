@@ -191,6 +191,12 @@ void shift(Hessian &hessian, Real amount)
     }
 }
 
+bool certifies(const linalg::LinearSolver &solver) noexcept
+{
+    const linalg::LinearSolver::Capabilities offered = solver.capabilities();
+    return offered.inertia && offered.certified && !offered.quasidefinite;
+}
+
 bool definite(const linalg::Report &report, Index size) noexcept
 {
     const bool exact = report.claim == linalg::Report::Claim::Exact;
@@ -207,6 +213,10 @@ bool positive(Hessian hessian,
     if (separable)
     {
         return true;
+    }
+    if (!certifies(solver))
+    {
+        return false;
     }
     const std::vector<Real> unit(to_size(size), 1.0);
     const linalg::Report &analysed = solver.analyse(hessian.pattern, {.scale = unit}, timing);
@@ -230,9 +240,7 @@ Curvature quadratic_curvature(std::span<const QuadraticTerm> terms,
     {
         return Curvature::Affine;
     }
-    const linalg::LinearSolver::Capabilities offered = solver.capabilities();
-    const bool certifies = offered.inertia && offered.certified && !offered.quasidefinite;
-    if (!certifies || (deadline != nullptr && deadline->reached()))
+    if (deadline != nullptr && deadline->reached())
     {
         return Curvature::Unknown;
     }
