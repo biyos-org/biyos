@@ -1,6 +1,7 @@
 #include "ipm/kkt/augmented.hpp"
 
 #include "core/numbers.hpp"
+#include "core/numeric/tolerances.hpp"
 #include "core/timing/timer.hpp"
 #include "ipm/block/blocks.hpp"
 #include "ipm/form/form.hpp"
@@ -37,8 +38,9 @@ using newton::AugmentedSystem;
 using newton::slots_of;
 
 Augmented::Augmented(std::unique_ptr<linalg::Refining> refining,
-                     linalg::Refining::Settings settings)
-    : refiner_(std::move(refining), settings)
+                     linalg::Refining::Settings settings,
+                     Tolerances tolerances)
+    : Kkt(tolerances), refiner_(std::move(refining), settings)
 {
 }
 
@@ -109,12 +111,17 @@ const linalg::Report &Augmented::do_factor(linalg::LinearSolver &solver,
     slacks_.load(matrix);
     const linalg::Report &report = solver.factor(matrix, timing, deadline);
     exact_ = report.claim == linalg::Report::Claim::Exact;
+    do_aim(kept_);
+    return report;
+}
+
+void Augmented::do_aim(Delta kept)
+{
     for (std::size_t k = 0; k < slots_.diagonal.size(); ++k)
     {
         values_[to_size(slots_.diagonal[k])] = unshifted_[k];
     }
-    shift(values_, kept_);
-    return report;
+    shift(values_, kept);
 }
 
 void Augmented::shift(std::span<Real> matrix, Delta delta) const
@@ -127,6 +134,7 @@ void Augmented::shift(std::span<Real> matrix, Delta delta) const
 }
 
 std::optional<linalg::Refinement> Augmented::do_solve(const Residuals &residuals,
+                                                      const Residuals *leeway,
                                                       Real mu,
                                                       linalg::LinearSolver &solver,
                                                       Iterate &direction,
@@ -135,10 +143,12 @@ std::optional<linalg::Refinement> Augmented::do_solve(const Residuals &residuals
     const Symmetric matrix(pattern_, values_);
     Recovered recovered(*this, solver);
     const linalg::Inverse inverse(recovered);
-    return refiner_.solve(residuals, mu, linalg::Operator(matrix), inverse, direction, timing);
+    return refiner_
+        .solve(residuals, leeway, mu, linalg::Operator(matrix), inverse, direction, timing);
 }
 
 std::optional<linalg::Refinement> Augmented::do_refine(const Residuals &residuals,
+                                                       const Residuals *leeway,
                                                        Real mu,
                                                        linalg::LinearSolver &solver,
                                                        Iterate &direction,
@@ -147,7 +157,8 @@ std::optional<linalg::Refinement> Augmented::do_refine(const Residuals &residual
     const Symmetric matrix(pattern_, values_);
     Recovered recovered(*this, solver);
     const linalg::Inverse inverse(recovered);
-    return refiner_.refine(residuals, mu, linalg::Operator(matrix), inverse, direction, timing);
+    return refiner_
+        .refine(residuals, leeway, mu, linalg::Operator(matrix), inverse, direction, timing);
 }
 
 Augmented::Recovered::Recovered(Augmented &augmented, linalg::LinearSolver &solver) noexcept

@@ -2,6 +2,7 @@
 
 #include "core/bricks/brick.hpp"
 #include "core/numbers.hpp"
+#include "core/numeric/tolerances.hpp"
 #include "core/options/options.hpp"
 #include "core/timing/deadline.hpp"
 #include "core/timing/timer.hpp"
@@ -63,6 +64,9 @@ class Kkt : public Brick
     Accuracy take_accuracy() noexcept;
     virtual bool definite() const noexcept;
 
+  protected:
+    explicit Kkt(Tolerances tolerances) noexcept;
+
   private:
     enum class Stage
     {
@@ -72,6 +76,8 @@ class Kkt : public Brick
     };
 
     void require(Stage stage, std::string_view operation, std::string_view after) const;
+    const Residuals *leeway() const noexcept;
+    bool withdraws();
     void record(const std::optional<linalg::Refinement> &refinement) noexcept;
 
     virtual linalg::Inertia do_prepare(const Form &form,
@@ -87,22 +93,31 @@ class Kkt : public Brick
                                             std::span<const Real> matrix,
                                             Timing timing,
                                             const Deadline *deadline);
+    virtual void do_aim(Delta kept) = 0;
     virtual std::optional<linalg::Refinement> do_solve(const Residuals &residuals,
+                                                       const Residuals *leeway,
                                                        Real mu,
                                                        linalg::LinearSolver &solver,
                                                        Iterate &direction,
                                                        Timing timing) = 0;
     virtual std::optional<linalg::Refinement> do_refine(const Residuals &residuals,
+                                                        const Residuals *leeway,
                                                         Real mu,
                                                         linalg::LinearSolver &solver,
                                                         Iterate &direction,
                                                         Timing timing) = 0;
 
+    Tolerances tolerances_;
+    const Form *form_ = nullptr;
+    const Blocks *blocks_ = nullptr;
     linalg::LinearSolver *solver_ = nullptr;
     const Deadline *deadline_ = nullptr;
     std::span<const Real> matrix_{};
     Stage stage_ = Stage::Prepared;
     linalg::Inertia expected_{};
+    Delta retained_{};
+    Residuals noise_{Counts{}, 0};
+    bool settling_ = false;
     Newton newton_{};
     Accuracy accuracy_{};
 };

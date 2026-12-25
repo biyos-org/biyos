@@ -251,6 +251,47 @@ Quadratic inconsistent()
     return {{.linear = {0.0}, .quadratic = {1.0}}, variables, rows};
 }
 
+Quadratic weak()
+{
+    const std::vector<Row> rows{{.function = {.linear = {1.0, 0.0}, .quadratic = {}},
+                                 .bound = {.lower = 1.5, .upper = 1.5}},
+                                {.function = {.linear = {1.0, 1e-5}, .quadratic = {}},
+                                 .bound = {.lower = 1.500015, .upper = 1.500015}}};
+    return {{.linear = {0.0, 0.0}, .quadratic = kIdentity}, kFree, rows, Structure::Diagonal};
+}
+
+Quadratic merged()
+{
+    const std::vector<Bound> variables{{.lower = -9.076990504998543, .upper = -1.1633973676509815},
+                                       {.lower = -7.462781446457397, .upper = -5.915736162757465},
+                                       {.lower = 4.458217987640197, .upper = 4.458217987640197}};
+    const std::vector<Row> rows{
+        {.function = {.linear = {0.36695508863506299, 0.14746994863010379, 0.0}, .quadratic = {}},
+         .bound = {.lower = -kInfinity, .upper = -3.662438294809263}},
+        {.function = {.linear = {9.2743488978971964, -7.7231490271839576, 0.0}, .quadratic = {}},
+         .bound = {.lower = -24.346188492250114, .upper = -24.346188492250114}},
+        {.function = {.linear = {-24.88635968147122, 17.695839963577427, -0.13951662540874457},
+                      .quadratic = {}},
+         .bound = {.lower = 82.74803001619894, .upper = 82.74803001619894}},
+        {.function = {.linear = {16479.332417606875, 52915.576093384931, 0.0}, .quadratic = {}},
+         .bound = {.lower = -440274.46014973015, .upper = -440274.46014973015}}};
+    const Function objective{.linear = {-2.6853871984783506, -0.21054273835986487, 0.0},
+                             .quadratic = {}};
+    return {objective, variables, rows};
+}
+
+Quadratic clash()
+{
+    const std::vector<Bound> variables(2, {.lower = 0.0, .upper = 10.0});
+    const std::vector<Row> rows{{.function = {.linear = {1.0, 1.0}, .quadratic = {}},
+                                 .bound = {.lower = 3.0, .upper = 3.0}},
+                                {.function = {.linear = {1.0, -1.0}, .quadratic = {}},
+                                 .bound = {.lower = 1.0, .upper = 1.0}},
+                                {.function = {.linear = {3.0, 2.0}, .quadratic = {}},
+                                 .bound = {.lower = 9.0, .upper = 9.0}}};
+    return {{.linear = {-1.0, -1.0}, .quadratic = {}}, variables, rows};
+}
+
 Quadratic saddle()
 {
     const std::vector<Bound> variables(5, {.lower = -kInfinity, .upper = kInfinity});

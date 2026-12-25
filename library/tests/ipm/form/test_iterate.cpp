@@ -142,7 +142,8 @@ class MoveTest : public testing::Test
     Reals hessian = Reals(to_size(form.hessian_pattern().entries()));
     std::unique_ptr<LinearSolver> solver = env->registry().select<LinearSolver>(lookup);
     Augmented kkt{env->registry().make<Refining>("classic", lookup),
-                  biyos::linalg::settings_of(lookup)};
+                  biyos::linalg::settings_of(lookup),
+                  Tolerances(lookup)};
     Boundary step;
 };
 

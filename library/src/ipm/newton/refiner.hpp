@@ -23,12 +23,14 @@ class Refiner
 
     void prepare(Index size, Scaling &scaling);
     std::optional<linalg::Refinement> solve(const Residuals &residuals,
+                                            const Residuals *leeway,
                                             Real mu,
                                             const linalg::Operator &matrix,
                                             const linalg::Inverse &inverse,
                                             Iterate &direction,
                                             Timing timing);
     std::optional<linalg::Refinement> refine(const Residuals &residuals,
+                                             const Residuals *leeway,
                                              Real mu,
                                              const linalg::Operator &matrix,
                                              const linalg::Inverse &inverse,
@@ -36,9 +38,14 @@ class Refiner
                                              Timing timing);
 
   private:
-    linalg::Refinement refined(const linalg::Operator &matrix,
+    linalg::Refinement refined(const Residuals *leeway,
+                               const linalg::Operator &matrix,
                                const linalg::Inverse &inverse,
                                Iterate &direction,
+                               Timing timing);
+    linalg::Refinement settled(const Residuals &leeway,
+                               const linalg::Operator &matrix,
+                               const linalg::Inverse &inverse,
                                Timing timing);
 
     std::unique_ptr<linalg::Refining> refining_;
@@ -46,6 +53,7 @@ class Refiner
     Scaling *scaling_ = nullptr;
     linalg::Block rhs_{0, 1};
     linalg::Block solution_{0, 1};
+    linalg::Block leeway_{0, 1};
 };
 
 }

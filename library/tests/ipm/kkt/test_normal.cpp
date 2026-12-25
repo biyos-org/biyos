@@ -2,6 +2,7 @@
 #include "core/env/env.hpp"
 #include "core/numbers.hpp"
 #include "core/numeric/limits.hpp"
+#include "core/numeric/tolerances.hpp"
 #include "core/options/lookup.hpp"
 #include "core/options/options.hpp"
 #include "core/timing/timer.hpp"
@@ -61,6 +62,7 @@ using biyos::Real;
 using biyos::Timing;
 using biyos::TimingTree;
 using biyos::to_size;
+using biyos::Tolerances;
 using biyos::ipm::Augmented;
 using biyos::ipm::Blocks;
 using biyos::ipm::Correction;
@@ -113,6 +115,7 @@ constexpr Real kTarget = 1e-10;
 constexpr Real kAgree = 1e-9;
 constexpr Real kNan = std::numeric_limits<Real>::quiet_NaN();
 constexpr Delta kDelta{.w = Fixed::kDelta, .c = Fixed::kDelta};
+constexpr Delta kLift{.w = 7.0, .c = 1e-3};
 constexpr Refining::Settings kSettings{.target = kTarget, .ratio = 0.5, .cap = 10};
 constexpr Inertia kFailed{.positive = 0, .negative = 1, .zero = 0};
 
@@ -217,7 +220,10 @@ struct Products
 class Recording final : public Refining
 {
   public:
-    explicit Recording(Products &products) : products_(products) {}
+    Recording(Products &products, Refinement::Outcome outcome)
+        : products_(products), outcome_(outcome)
+    {
+    }
 
   private:
     void reserve(Index, Index) override {}
@@ -234,10 +240,11 @@ class Recording final : public Refining
         products_.magnitude.assign(x.size(), 0.0);
         a.apply(ones, products_.applied);
         a.apply_abs(ones, products_.magnitude);
-        return {.steps = 0, .backward = {}, .outcome = Refinement::Outcome::Converged};
+        return {.steps = 0, .backward = {}, .outcome = outcome_};
     }
 
     Products &products_;
+    Refinement::Outcome outcome_;
 };
 
 void expect_agree(std::span<const Real> expected, std::span<const Real> actual)
@@ -360,7 +367,9 @@ class NormalTest : public testing::TestWithParam<std::string>
 
     Iterate reference(Delta delta, Delta kept = {})
     {
-        Augmented augmented(env->registry().make<Refining>("classic", lookup), kSettings);
+        Augmented augmented(env->registry().make<Refining>("classic", lookup),
+                            kSettings,
+                            Tolerances(lookup));
         return run(augmented, delta, kept);
     }
 
@@ -372,6 +381,36 @@ class NormalTest : public testing::TestWithParam<std::string>
         expect_agree(expected.s, direction.s);
         expect_agree(expected.lambda, direction.lambda);
         expect_agree(expected.w, direction.w);
+    }
+
+    Products recorded(Refinement::Outcome outcome, Delta delta, Delta kept)
+    {
+        Products normal;
+        Products augmented;
+        Normal system(std::make_unique<Recording>(normal, outcome),
+                      kSettings,
+                      Tolerances(lookup),
+                      std::nullopt);
+        Augmented reference(std::make_unique<Recording>(augmented, outcome),
+                            kSettings,
+                            Tolerances(lookup));
+        run(system, delta, kept);
+        run(reference, delta, kept);
+        expect_agree(augmented.applied, normal.applied);
+        expect_agree(augmented.magnitude, normal.magnitude);
+        return normal;
+    }
+
+    void expect_change(const Products &before, const Products &after, Delta delta)
+    {
+        const biyos::ipm::Counts counts = model->form.counts();
+        const std::size_t primal = to_size(counts.variables + counts.slacks);
+        ASSERT_EQ(before.applied.size(), after.applied.size());
+        Reals shift(before.applied.size(), -delta.c);
+        Reals change(before.applied.size());
+        std::fill_n(shift.begin(), primal, delta.w);
+        std::ranges::transform(after.applied, before.applied, change.begin(), std::minus<>());
+        expect_agree(shift, change);
     }
 
     std::optional<Delta> corrected(Correction &correction)
@@ -413,7 +452,10 @@ class NormalTest : public testing::TestWithParam<std::string>
     Timing timing{env->stream(), tree};
     std::unique_ptr<Model> model;
     std::unique_ptr<LinearSolver> solver = env->registry().make<LinearSolver>(GetParam(), lookup);
-    Normal kkt{env->registry().make<Refining>("classic", lookup), kSettings, std::nullopt};
+    Normal kkt{env->registry().make<Refining>("classic", lookup),
+               kSettings,
+               Tolerances(lookup),
+               std::nullopt};
 };
 
 }
@@ -536,41 +578,24 @@ TEST_P(NormalTest, Kept)
 TEST_P(NormalTest, Operator)
 {
     use(separable(diagonal_of({-6.0, 0.0, 1.0})));
-    const Delta delta{.w = 7.0, .c = 1e-3};
-    Products normal;
-    Products augmented;
-    Normal recorded(std::make_unique<Recording>(normal), kSettings, std::nullopt);
-    Augmented reference(std::make_unique<Recording>(augmented), kSettings);
-    run(recorded, delta, {});
-    run(reference, delta, {});
-    expect_agree(augmented.applied, normal.applied);
-    expect_agree(augmented.magnitude, normal.magnitude);
+    recorded(Refinement::Outcome::Converged, kLift, {});
 }
 
 TEST_P(NormalTest, Stepped)
 {
     use(separable(diagonal_of({-6.0, 0.0, 1.0})));
-    const Delta delta{.w = 7.0, .c = 1e-3};
     const Delta kept{.w = 0.5, .c = 0.25};
-    Products normal;
-    Products augmented;
-    Products plain;
-    Normal recorded(std::make_unique<Recording>(normal), kSettings, std::nullopt);
-    Augmented reference(std::make_unique<Recording>(augmented), kSettings);
-    Normal unshifted(std::make_unique<Recording>(plain), kSettings, std::nullopt);
-    run(recorded, delta, kept);
-    run(reference, delta, kept);
-    run(unshifted, delta, {});
-    expect_agree(augmented.applied, normal.applied);
-    expect_agree(augmented.magnitude, normal.magnitude);
-    const biyos::ipm::Counts counts = model->form.counts();
-    const std::size_t primal = to_size(counts.variables + counts.slacks);
-    ASSERT_EQ(plain.applied.size(), normal.applied.size());
-    Reals shift(plain.applied.size(), -kept.c);
-    Reals change(plain.applied.size());
-    std::fill_n(shift.begin(), primal, kept.w);
-    std::ranges::transform(normal.applied, plain.applied, change.begin(), std::minus<>());
-    expect_agree(shift, change);
+    const Products plain = recorded(Refinement::Outcome::Stalled, kLift, {});
+    const Products shifted = recorded(Refinement::Outcome::Stalled, kLift, kept);
+    expect_change(plain, shifted, kept);
+}
+
+TEST_P(NormalTest, Settled)
+{
+    use(separable(diagonal_of({-6.0, 0.0, 1.0})));
+    const Products plain = recorded(Refinement::Outcome::Stalled, kLift, {});
+    const Products settled = recorded(Refinement::Outcome::Converged, kLift, {.w = 0.5, .c = 0.25});
+    expect_change(plain, settled, {.w = kLift.w, .c = 0.0});
 }
 
 TEST_P(NormalTest, Overflow)

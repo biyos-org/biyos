@@ -776,7 +776,7 @@ TEST_F(IntegerTest, Parallel)
     expect_ending(result, kGlobal);
     expect_found(result, mixed);
     expect_bounded(result, mixed.sense);
-    EXPECT_NEAR(result.objective, 11.5868456553, kNear);
+    EXPECT_NEAR(result.objective, 11.5867475, kNear);
 }
 
 TEST_F(IntegerTest, NeverInfeasible)

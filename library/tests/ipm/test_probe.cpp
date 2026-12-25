@@ -1,6 +1,7 @@
 #include "core/env/env.hpp"
 #include "core/numbers.hpp"
 #include "core/numeric/limits.hpp"
+#include "core/numeric/tolerances.hpp"
 #include "core/options/lookup.hpp"
 #include "core/options/options.hpp"
 #include "core/timing/timer.hpp"
@@ -38,6 +39,7 @@ using biyos::Real;
 using biyos::Timing;
 using biyos::TimingTree;
 using biyos::to_size;
+using biyos::Tolerances;
 using biyos::ipm::all_finite;
 using biyos::ipm::Augmented;
 using biyos::ipm::Blocks;
@@ -120,8 +122,9 @@ class ProbeTest : public testing::Test
 
     std::unique_ptr<Augmented> factored(Refining::Settings chosen)
     {
-        auto kkt =
-            std::make_unique<Augmented>(env->registry().make<Refining>("classic", lookup), chosen);
+        auto kkt = std::make_unique<Augmented>(env->registry().make<Refining>("classic", lookup),
+                                               chosen,
+                                               Tolerances(lookup));
         kkt->prepare(form, blocks, *solver, timing);
         const Reals weights(iterate.lambda.size(), 0.0);
         form.hessian(iterate.x, 1.0, weights, hessian, timing);

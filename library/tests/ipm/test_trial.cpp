@@ -264,7 +264,8 @@ class LineTest : public testing::Test
     Reals hessian = Reals(to_size(form.hessian_pattern().entries()));
     std::unique_ptr<LinearSolver> solver = env->registry().select<LinearSolver>(Lookup(options));
     Augmented kkt{env->registry().make<Refining>("classic", Lookup(options)),
-                  biyos::linalg::settings_of(Lookup(options))};
+                  biyos::linalg::settings_of(Lookup(options)),
+                  Tolerances(Lookup(options))};
     Boundary step;
     Methods methods{kkt, step};
     Scene scene = at(start(form, blocks), timing);

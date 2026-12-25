@@ -1,6 +1,7 @@
 #include "ipm/bricks.hpp"
 
 #include "core/bricks/registry.hpp"
+#include "core/numeric/tolerances.hpp"
 #include "core/options/lookup.hpp"
 #include "ipm/barrier/barrier.hpp"
 #include "ipm/barrier/centrality.hpp"
@@ -44,13 +45,15 @@ namespace
 std::unique_ptr<Kkt> make_augmented(const Registry &registry, const Lookup &lookup)
 {
     return std::make_unique<Augmented>(registry.select<linalg::Refining>(lookup),
-                                       linalg::settings_of(lookup));
+                                       linalg::settings_of(lookup),
+                                       Tolerances(lookup));
 }
 
 std::unique_ptr<Kkt> make_normal(const Registry &registry, const Lookup &lookup)
 {
     return std::make_unique<Normal>(registry.select<linalg::Refining>(lookup),
                                     linalg::settings_of(lookup),
+                                    Tolerances(lookup),
                                     newton::threshold_of(lookup));
 }
 

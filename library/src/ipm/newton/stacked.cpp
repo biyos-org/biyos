@@ -32,6 +32,15 @@ void stack(const Iterate &direction, std::span<Real> y)
     std::ranges::copy(direction.lambda, y.subspan(n + ns).begin());
 }
 
+void stack(const Residuals &residuals, std::span<Real> y)
+{
+    const std::size_t n = residuals.dual.x.size();
+    const std::size_t ns = residuals.dual.s.size();
+    std::ranges::copy(residuals.dual.x, y.begin());
+    std::ranges::copy(residuals.dual.s, y.subspan(n).begin());
+    std::ranges::copy(residuals.primal, y.subspan(n + ns).begin());
+}
+
 void unstack(std::span<const Real> y, Iterate &direction)
 {
     const std::size_t n = direction.x.size();

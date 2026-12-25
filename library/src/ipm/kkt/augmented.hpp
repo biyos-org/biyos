@@ -1,6 +1,7 @@
 #pragma once
 
 #include "core/numbers.hpp"
+#include "core/numeric/tolerances.hpp"
 #include "core/timing/timer.hpp"
 #include "ipm/block/blocks.hpp"
 #include "ipm/form/form.hpp"
@@ -28,7 +29,9 @@ namespace biyos::ipm
 class Augmented final : public Kkt
 {
   public:
-    Augmented(std::unique_ptr<linalg::Refining> refining, linalg::Refining::Settings settings);
+    Augmented(std::unique_ptr<linalg::Refining> refining,
+              linalg::Refining::Settings settings,
+              Tolerances tolerances);
 
   private:
     struct Slots
@@ -65,12 +68,15 @@ class Augmented final : public Kkt
                                     std::span<const Real> matrix,
                                     Timing timing,
                                     const Deadline *deadline) override;
+    void do_aim(Delta kept) override;
     std::optional<linalg::Refinement> do_solve(const Residuals &residuals,
+                                               const Residuals *leeway,
                                                Real mu,
                                                linalg::LinearSolver &solver,
                                                Iterate &direction,
                                                Timing timing) override;
     std::optional<linalg::Refinement> do_refine(const Residuals &residuals,
+                                                const Residuals *leeway,
                                                 Real mu,
                                                 linalg::LinearSolver &solver,
                                                 Iterate &direction,
