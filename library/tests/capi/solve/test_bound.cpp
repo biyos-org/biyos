@@ -41,6 +41,21 @@ struct Rows
     Reals upper;
 };
 
+const Variables kSquare{
+    .kinds = {BIYOS_VARKND_CONT, BIYOS_VARKND_CONT},
+    .lower = {1.0, 1.0},
+    .upper = {5.5, 5.5},
+};
+const Terms kCircles{
+    .functions = {0, 1, 1, 2, 2},
+    .variables = {0, 0, 1, 0, 1},
+    .coefficients = {1.0, 4.0, 8.0, -6.0, -6.0},
+};
+const Terms kSquares{
+    .functions = {1, 1, 2, 2},
+    .variables = {0, 1, 0, 1},
+    .coefficients = {-1.0, -1.0, 1.0, 1.0},
+};
 const Variables kDescending{
     .kinds = {BIYOS_VARKND_INT, BIYOS_VARKND_CONT},
     .lower = {-6.0, 1.0},
@@ -85,6 +100,17 @@ class BoundTest : public testing::Test
                                    terms.coefficients.data()),
                   BIYOS_OK);
         constrain(rows);
+    }
+
+    void add_squares(const Terms &terms) const
+    {
+        ASSERT_EQ(BIYOS_addquadterm(model.get(),
+                                    static_cast<BIYOS_offset>(terms.functions.size()),
+                                    terms.functions.data(),
+                                    terms.variables.data(),
+                                    terms.variables.data(),
+                                    terms.coefficients.data()),
+                  BIYOS_OK);
     }
 
     void add_exponential(BIYOS_index function, BIYOS_index variable) const
@@ -132,6 +158,13 @@ class BoundTest : public testing::Test
     }
 };
 
+}
+
+TEST_F(BoundTest, Refused)
+{
+    add(kSquare, kCircles, {.lower = {kNone, kNone}, .upper = {16.0, -14.0}});
+    add_squares(kSquares);
+    EXPECT_NEAR(bound_of(BIYOS_TRM_LOCAL, BIYOS_CLM_LOCAL), 1.0, kNear);
 }
 
 TEST_F(BoundTest, Exponential)

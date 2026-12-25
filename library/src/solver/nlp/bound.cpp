@@ -114,6 +114,12 @@ Real descent_of(const Spread &slope, Real below, Real above) noexcept
     return (std::min)(left, right);
 }
 
+bool outranks(const Estimate &found, const Estimate &best) noexcept
+{
+    const bool proves = found.proved && std::isfinite(found.value);
+    return proves && (!best.proved || found.value > best.value);
+}
+
 }
 
 Bound::Bound(Problem &problem,
@@ -125,7 +131,7 @@ Bound::Bound(Problem &problem,
       proved_(proved), region_(region), sides_(sized(to_size(model.n_constraints()))),
       box_(sized(to_size(model.n_variables()))), lagrangian_(problem),
       x_(to_size(problem.shape().variables)), multipliers_(to_size(problem.shape().rows)),
-      values_(multipliers_.size()), slopes_(box_.lower.size())
+      none_(multipliers_.size()), values_(multipliers_.size()), slopes_(box_.lower.size())
 {
     check_length("proofs", proved_.rows.size(), sides_.lower.size());
     widen(problem.row_bounds(), region_, tolerances_, sides_);
@@ -139,16 +145,14 @@ Estimate Bound::estimate(const Node &node, Timing timing)
     {
         restore(node.rows);
     }
-    Estimate found = dual({.objective = 1.0, .rows = multipliers_});
-    const bool closed = found.dropped.columns == 0;
-    if (!closed && !stationary(found.dropped.residual))
+    Estimate best = least(multipliers_);
+    if (region_ == Region::Exact && provable() && partial(node.rows))
     {
-        found.value = -kInfinity;
+        const Estimate alone = least(none_);
+        best = outranks(alone, best) ? alone : best;
     }
-    const bool finite = std::isfinite(found.value);
-    found.proved = !finite || (found.proved && proved_.objective && closed);
-    found.value *= problem_.sense();
-    return found;
+    best.value *= problem_.sense();
+    return best;
 }
 
 bool Bound::infeasible(const Node &node, Timing timing)
@@ -199,10 +203,41 @@ Real Bound::side(std::size_t row) const noexcept
     return y * (y > 0.0 ? sides_.lower[row] : sides_.upper[row]);
 }
 
-bool Bound::stationary(Real residual)
+bool Bound::provable() const noexcept
+{
+    return proved_.objective && magnitude_.covers({.objective = 1.0, .rows = none_});
+}
+
+bool Bound::partial(std::span<const Real> rows) const noexcept
+{
+    bool kept = false;
+    bool dropped = false;
+    for (std::size_t i = 0; i < sides_.lower.size(); ++i)
+    {
+        const bool zero = is_zero(multipliers_[i]);
+        kept = kept || !zero;
+        dropped = dropped || (zero && !is_zero(rows[i]));
+    }
+    return kept && dropped;
+}
+
+Estimate Bound::least(std::span<const Real> rows)
+{
+    Estimate found = dual({.objective = 1.0, .rows = rows});
+    const bool closed = found.dropped.columns == 0;
+    if (!closed && !stationary(found.dropped.residual, rows))
+    {
+        found.value = -kInfinity;
+    }
+    const bool finite = std::isfinite(found.value);
+    found.proved = !finite || (found.proved && proved_.objective && closed);
+    return found;
+}
+
+bool Bound::stationary(Real residual, std::span<const Real> rows)
 {
     const Real gradient = linalg::infinity_norm(lagrangian_.gradient(x_));
-    const stopping::Record record = stopping::stationarity_record(residual, gradient, multipliers_);
+    const stopping::Record record = stopping::stationarity_record(residual, gradient, rows);
     return stopping::stationarity_of(record, tolerances_).verdict == stopping::Verdict::Passed;
 }
 
