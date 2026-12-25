@@ -53,6 +53,7 @@ using biyos::ipm::Problem;
 using biyos::ipm::Recorder;
 using biyos::ipm::Relaxed;
 using biyos::ipm::Residuals;
+using biyos::ipm::stationarity_of;
 using biyos::ipm::Values;
 using biyos::ipm::Violation;
 using biyos::stopping::Complementarity;
@@ -771,6 +772,16 @@ TEST_F(ResidualTest, Cancel)
         spread = (std::max)(spread, std::abs(theta.value - reference.value));
     }
     EXPECT_GT(spread, 0.25 * reference.noise);
+}
+
+TEST_F(ResidualTest, Largest)
+{
+    EXPECT_EQ(stationarity_of({.x = {}, .s = {}}), 0.0);
+    EXPECT_EQ(stationarity_of({.x = {1.0, -3.0}, .s = {2.0}}), 3.0);
+    EXPECT_EQ(stationarity_of({.x = {1.0}, .s = {-4.0, 2.0}}), 4.0);
+    EXPECT_EQ(stationarity_of({.x = {-kInfinity}, .s = {1.0}}), kInfinity);
+    EXPECT_TRUE(std::isnan(stationarity_of({.x = {kNan}, .s = {1.0}})));
+    EXPECT_TRUE(std::isnan(stationarity_of({.x = {1.0}, .s = {kNan}})));
 }
 
 TEST_F(ResidualTest, Sizes)

@@ -166,6 +166,12 @@ void primal(const Form &form,
     }
 }
 
+Real stationarity_of(const Parts &dual) noexcept
+{
+    const std::array<Real, 2> norms{linalg::infinity_norm(dual.x), linalg::infinity_norm(dual.s)};
+    return linalg::infinity_norm(norms);
+}
+
 std::vector<Entry> entries_of(const Bounds &bounds)
 {
     std::vector<Entry> entries;
@@ -284,11 +290,9 @@ stopping::Record Recorder::record(const Values &values,
     blocks_.select(iterate.x, iterate.s, u_);
     blocks_.gaps(u_, iterate.w, 0.0, gaps_);
     blocks_.multiply_transposed(iterate.w, net_.x, net_.s);
-    const std::array<Real, 2> duals{linalg::infinity_norm(residuals.dual.x),
-                                    linalg::infinity_norm(residuals.dual.s)};
     return {.bounds = bounds_,
             .rows = rows_,
-            .stationarity = linalg::infinity_norm(duals),
+            .stationarity = stationarity_of(residuals.dual),
             .complementarity = linalg::infinity_norm(gaps_),
             .charge = charge(),
             .gap = linalg::one_norm(gaps_),
