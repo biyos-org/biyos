@@ -311,6 +311,47 @@ TEST_F(UpdateTest, PinnedFactor)
     EXPECT_FALSE(held(5.0 + 1e-9));
 }
 
+TEST_F(UpdateTest, PinnedRows)
+{
+    struct Other
+    {
+        Interval box;
+        Real tangent;
+    };
+    Relaxation relaxation = crossed();
+    const Model &model = relaxation.model();
+    const Model before = model;
+    const Block block = block_of(relaxation.layout().products.front());
+    const Interval wide(-1.0, 1.0);
+    const std::vector<Other> others{
+        {.box = Interval::entire(), .tangent = 0.0},
+        {.box = {-1e9, 1e9}, .tangent = 0.0},
+        {.box = wide, .tangent = 1.0},
+    };
+    for (const Real value : {2.0, 0.0, -0.5})
+    {
+        const auto held = [&](Real y, Real result)
+        { return holds(model, 1, Point{Exact(value), Exact(y), Exact(result)}); };
+        for (const auto &[box, tangent] : others)
+        {
+            update(relaxation, {Interval::point(value), box});
+            EXPECT_EQ(present(relaxation), (std::vector<bool>{true, false, true, false}));
+            for (const Index row : {block.below[0], block.above[0]})
+            {
+                EXPECT_EQ(row_of(model, row), (Terms{{0, -tangent}, {1, -value}, {2, 1.0}}));
+            }
+            for (const Real y : {-1.0, 0.25, 1.0})
+            {
+                EXPECT_TRUE(held(y, value * y));
+                EXPECT_FALSE(held(y, value * y - 1e-9));
+                EXPECT_FALSE(held(y, value * y + 1e-9));
+            }
+            update(relaxation, {wide, wide});
+            EXPECT_EQ(difference(model, before), "");
+        }
+    }
+}
+
 TEST_F(UpdateTest, InfiniteFactor)
 {
     Relaxation relaxation = crossed();

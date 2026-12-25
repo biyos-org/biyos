@@ -2,8 +2,11 @@
 
 #include "core/numbers.hpp"
 #include "core/numeric/limits.hpp"
+#include "expr/analysis/curvature/shape.hpp"
 #include "expr/analysis/intervals/interval.hpp"
 #include "relax/envelopes/row.hpp"
+
+#include <cmath>
 
 namespace biyos::relax
 {
@@ -35,10 +38,35 @@ Row<2> above(Real x, Real y) noexcept
     return row;
 }
 
+bool pins(Interval factor, Interval other) noexcept
+{
+    return is_point(factor) && within_cap(factor.lower()) && !other.is_empty();
+}
+
+Real far_end(Interval box) noexcept
+{
+    const Real lower = within_cap(box.lower()) ? box.lower() : 0.0;
+    const Real upper = within_cap(box.upper()) ? box.upper() : 0.0;
+    return std::fabs(lower) > std::fabs(upper) ? lower : upper;
+}
+
+ProductEnvelope pinned_at(Real x, Real y) noexcept
+{
+    return {.below = {below(x, y)}, .above = {above(x, y)}};
+}
+
 }
 
 ProductEnvelope product_envelope(Interval x, Interval y) noexcept
 {
+    if (pins(x, y))
+    {
+        return pinned_at(x.lower(), far_end(y));
+    }
+    if (pins(y, x))
+    {
+        return pinned_at(far_end(x), y.lower());
+    }
     return {
         .below = {below(x.lower(), y.lower()), below(x.upper(), y.upper())},
         .above = {above(x.upper(), y.lower()), above(x.lower(), y.upper())},
