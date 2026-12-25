@@ -599,10 +599,18 @@ constexpr std::array kTable{
                "the model infeasible.",
         .versions = {.since = {0, 1, 0}},
     },
+    OptionSpec{
+        .id = Option::PresolveFree,
+        .name = "pre_free",
+        .scope = Scope::Model,
+        .rule = BoolRule{.default_value = true},
+        .doc = "Let presolve drop a constraint whose two bounds are infinite.",
+        .versions = {.since = {0, 1, 0}},
+    },
 };
 
 static_assert(well_formed(kTable, kProject));
-static_assert(kTable.size() == static_cast<std::size_t>(Option::PropTighten));
+static_assert(kTable.size() == static_cast<std::size_t>(Option::PresolveFree));
 
 }
 

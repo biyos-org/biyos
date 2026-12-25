@@ -80,6 +80,7 @@ DEFAULTS = {
     "pre_dup": True,
     "prop_passes": 8,
     "prop_tighten": True,
+    "pre_free": True,
 }
 
 VALUES = {
@@ -148,6 +149,7 @@ VALUES = {
     "pre_dup": False,
     "prop_passes": 3,
     "prop_tighten": False,
+    "pre_free": False,
 }
 
 ENVIRONMENT = {"threads"}
