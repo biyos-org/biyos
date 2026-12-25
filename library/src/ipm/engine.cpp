@@ -110,6 +110,8 @@ Engine::Engine(Form &form,
             timing),
       recorder_(form, blocks_, tolerances_), registry_(registry), lookup_(lookup), preset_(preset),
       policy_(registry, lookup, slots), u_(to_size(blocks_.size())), du_(u_.size()),
+      former_{.lambda = std::vector<Real>(iterate_.lambda.size()),
+              .w = std::vector<Real>(u_.size())},
       response_(blocks_), limit_(lookup.get_int(Option::IterationLimit)),
       row_length_(row_length(form.linear()))
 {
@@ -323,6 +325,7 @@ bool Engine::searched(std::span<const Real> hessian)
 bool Engine::stepped()
 {
     restored_ = false;
+    former_.held = false;
     follow(roles_.barrier->accepted(progress_.mu));
     return true;
 }
@@ -520,11 +523,52 @@ bool Engine::loosened()
         return false;
     }
     inform(timing_.stream, "the bounds at the point move within the feasibility tolerance");
-    blocks_.loosen(form_);
+    hold();
+    recentre();
     roles_.globalization->reset();
     restored_ = false;
     moved({}, 0);
     return true;
+}
+
+bool Engine::confirmed()
+{
+    return referee_ != nullptr && referee_->judge(iterate_).accepted;
+}
+
+void Engine::hold()
+{
+    if (former_.held)
+    {
+        return;
+    }
+    std::ranges::copy(iterate_.lambda, former_.lambda.begin());
+    std::ranges::copy(iterate_.w, former_.w.begin());
+    former_.held = true;
+}
+
+void Engine::revert()
+{
+    if (!former_.held || claim() != Claim::None || confirmed())
+    {
+        return;
+    }
+    std::ranges::copy(former_.lambda, iterate_.lambda.begin());
+    std::ranges::copy(former_.w, iterate_.w.begin());
+}
+
+void Engine::recentre()
+{
+    blocks_.select(iterate_.x, iterate_.s, u_);
+    blocks_.loosen(form_);
+    blocks_.select(iterate_.x, iterate_.s, du_);
+    for (std::size_t k = 0; k < u_.size(); ++k)
+    {
+        if (du_[k] > u_[k])
+        {
+            iterate_.w[k] = progress_.mu / du_[k];
+        }
+    }
 }
 
 bool Engine::restored(std::string_view text)
@@ -658,6 +702,7 @@ Claim Engine::claim() const noexcept
 
 Outcome Engine::outcome()
 {
+    revert();
     Outcome outcome{.iterate = std::move(iterate_), .report = *report_, .iterations = iteration_};
     outcome.report.status = status();
     outcome.report.claim = claim();

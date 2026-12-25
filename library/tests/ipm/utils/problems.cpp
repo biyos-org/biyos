@@ -192,12 +192,17 @@ Quadratic unit_circle()
     return {{.linear = {-1.0, 0.0}, .quadratic = {4.0, 0.0, 0.0, 4.0}}, kFree, rows};
 }
 
-Quadratic below(Real upper)
+Quadratic between(Real lower, Real upper)
 {
     const std::vector<Bound> variables{{.lower = -kInfinity, .upper = kInfinity}};
     const std::vector<Row> rows{{.function = {.linear = {1.0}, .quadratic = {}},
-                                 .bound = {.lower = -kInfinity, .upper = upper}}};
+                                 .bound = {.lower = lower, .upper = upper}}};
     return {{.linear = {0.0}, .quadratic = {0.0}}, variables, rows};
+}
+
+Quadratic below(Real upper)
+{
+    return between(-kInfinity, upper);
 }
 
 Quadratic distant()

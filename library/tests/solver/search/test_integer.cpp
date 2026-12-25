@@ -202,6 +202,46 @@ std::vector<Known> crowded()
     return {{.mixed = first, .optimum = 302.0}, {.mixed = second, .optimum = 698.0}};
 }
 
+Mixed parallel()
+{
+    const std::vector<Real> equality{0.5, 0.5, 1.5, 0.5, 0.0};
+    const std::vector<Real> scaled{0.829239821625173,
+                                   0.829239821625173,
+                                   2.4877194648755188,
+                                   0.829239821625173,
+                                   0.0};
+    const std::vector<Real> floor{0.0, -1.5, 1.5, -1.5, 1.5};
+    const std::vector<Real> ceiling{0.0,
+                                    -12.928933403986758,
+                                    12.928933403986758,
+                                    -12.928933403986758,
+                                    12.928933403986758};
+    const std::vector<Real> mixed{-1.5, 1.5, 0.0, 1.5, 1.5};
+    const std::vector<Real> steep{-33.5708920975496,
+                                  33.5708920975496,
+                                  0.0,
+                                  33.5708920975496,
+                                  33.5708920975496};
+    return {.columns = {continuous(-2.0, 1.0),
+                        integer(1.0, 2.0),
+                        continuous(1.0, 3.0),
+                        continuous(-3.0, 1.0),
+                        integer(-2.0, 0.0)},
+            .linear = {1.4788097694405504,
+                       1.4695914756906197,
+                       2.5630389253412833,
+                       -0.8679422568399628,
+                       1.497301904958186},
+            .squares = {0.0, 1.86697550476272, 0.9980135976837405, 0.0, 0.53213055462864065},
+            .rows = {row(equality, 4.0, 4.0),
+                     row(scaled, -kInfinity, 6.633909927455698),
+                     row(floor, 0.0, kInfinity),
+                     row(ceiling, -kInfinity, 9.375146123216922e-07),
+                     row(mixed, -1.5, kInfinity),
+                     row(steep, -33.570875373966906, kInfinity)},
+            .sense = ObjectiveSense::Minimize};
+}
+
 Mixed concave()
 {
     return {.columns = {integer(0.0, 3.0), continuous(0.0, 1.0)},
@@ -708,6 +748,17 @@ TEST_F(IntegerTest, NoExactPoint)
         EXPECT_NEAR(result.objective, known.optimum, kNear);
         expect_bounded(result, known.mixed.sense);
     }
+}
+
+TEST_F(IntegerTest, Parallel)
+{
+    env.options().set_bool(Option::PresolveDuplicate, false);
+    const Mixed mixed = parallel();
+    const Result result = solve(mixed);
+    expect_ending(result, kGlobal);
+    expect_found(result, mixed);
+    expect_bounded(result, mixed.sense);
+    EXPECT_NEAR(result.objective, 11.5868456553, kNear);
 }
 
 TEST_F(IntegerTest, NeverInfeasible)

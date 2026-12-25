@@ -54,6 +54,7 @@
 #include <gtest/gtest.h>
 
 #include <algorithm>
+#include <array>
 #include <bit>
 #include <cmath>
 #include <cstddef>
@@ -153,6 +154,7 @@ using biyos::stopping::slots_of;
 using biyos::stopping::threshold_of;
 using biyos::stopping::Verdict;
 using biyos::test::below;
+using biyos::test::between;
 using biyos::test::boxed;
 using biyos::test::Chain;
 using biyos::test::circle;
@@ -203,6 +205,8 @@ constexpr Real kLenient = 1.0;
 constexpr Real kTight = 1e-9;
 constexpr Real kRaised = 1e-2;
 constexpr Real kMissed = 5e-7;
+constexpr Real kShare = 1e-2;
+constexpr Real kLarge = 10.0;
 constexpr std::size_t kMoves = 200;
 constexpr std::string_view kMoved = "the bounds at the point move within the feasibility tolerance";
 constexpr std::string_view kSingular =
@@ -737,6 +741,26 @@ class Refused final : public Globalization
     void do_reset() noexcept override {}
 };
 
+class Middle final : public Globalization
+{
+  public:
+    static constexpr Index kRefused = 2;
+
+  private:
+    void do_prepare(const Setup &) override {}
+    std::optional<Accepted> do_accept(Trial &, Lengths lengths, Real) override
+    {
+        if (asked_++ != kRefused)
+        {
+            return std::nullopt;
+        }
+        return Accepted{.lengths = lengths};
+    }
+    void do_reset() noexcept override {}
+
+    Index asked_ = 0;
+};
+
 class Hesitant final : public Globalization
 {
   public:
@@ -906,6 +930,11 @@ std::unique_ptr<Globalization> make_refused(const Lookup &)
     return std::make_unique<Refused>();
 }
 
+std::unique_ptr<Globalization> make_middle(const Lookup &)
+{
+    return std::make_unique<Middle>();
+}
+
 Factory<Globalization> hesitant(Watch &watch)
 {
     return [&watch](const Lookup &) { return std::make_unique<Hesitant>(watch); };
@@ -933,6 +962,7 @@ void add_fakes(Registry &registry, Traces &traces, Watch &watch)
     registry.add<Correction>("overflow", {}, make_overflow);
     registry.add<Globalization>("counted", {}, make_counted);
     registry.add<Globalization>("refused", {}, make_refused);
+    registry.add<Globalization>("middle", {}, make_middle);
     registry.add<Globalization>("hesitant", {}, hesitant(watch));
     registry.add<Refining>("poisoned", {}, make_poisoned);
     registry.add<Refining>("settling", {}, make_settling);
@@ -1053,6 +1083,20 @@ class Strict final : public Exit
 
   private:
     Real lower_;
+};
+
+class Witness final : public Exit
+{
+  public:
+    explicit Witness(Real least = kInfinity) : least_(least) {}
+
+    Ruling judge(const Iterate &iterate) override
+    {
+        return {.accepted = (std::ranges::max)(iterate.w) >= least_};
+    }
+
+  private:
+    Real least_;
 };
 
 struct Docket
@@ -1579,6 +1623,52 @@ TEST_F(EngineTest, Loosened)
 {
     Quadratic problem = below(1.0);
     expect_moved(problem, {1.0 + kMissed});
+}
+
+TEST_F(EngineTest, Recentred)
+{
+    options.set_string(Option::IpmGlobalize, "refused");
+    Quadratic problem = between(0.0, 1.0);
+    Witness witness(kLarge);
+    const Outcome outcome = solve(problem, {1.0 + kMissed}, &witness);
+    ASSERT_EQ(iterations.size(), 2U);
+    const Real mu = number(iterations[1], "mu");
+    const Real gap = kShare * Tolerances(lookup).allowance(1.0, {});
+    const Duals sides = duals(problem, outcome);
+    EXPECT_EQ(outcome.iterate.s[0], 1.0 + kMissed);
+    EXPECT_NEAR(sides.vu[0] * gap, mu, kNear * mu);
+    EXPECT_EQ(sides.vl[0], 1.0);
+}
+
+TEST_F(EngineTest, Reverted)
+{
+    options.set_string(Option::IpmGlobalize, "refused");
+    Quadratic problem = between(0.0, 1.0);
+    Witness witness;
+    for (const Index limit : {1, 100})
+    {
+        SCOPED_TRACE(limit);
+        options.set_int(Option::IterationLimit, limit);
+        for (Exit *const referee : std::array<Exit *, 2>{nullptr, &witness})
+        {
+            const Outcome outcome = solve(problem, {1.0 + kMissed}, referee);
+            EXPECT_EQ(outcome.report.claim, Claim::None);
+            EXPECT_EQ(outcome.iterate.w, (Reals{1.0, 1.0}));
+        }
+    }
+}
+
+TEST_F(EngineTest, Outdated)
+{
+    options.set_string(Option::IpmGlobalize, "middle");
+    options.set_int(Option::IterationLimit, 2);
+    Quadratic problem = between(0.0, 1.0);
+    const Outcome outcome = solve(problem, {1.0 + kMissed});
+    EXPECT_EQ(outcome.report.status, TerminationStatus::IterationLimit);
+    ASSERT_EQ(iterations.size(), 3U);
+    EXPECT_GT(number(iterations[2], "step"), 0.0);
+    EXPECT_NE(outcome.iterate.w[0], 1.0);
+    EXPECT_NE(outcome.iterate.w[1], 1.0);
 }
 
 TEST_F(EngineTest, LoosenedTarget)

@@ -27,6 +27,7 @@ Quadratic ray(Real cost, Real lower = 0.0);
 Quadratic pinned(Real value);
 Quadratic circle();
 Quadratic unit_circle();
+Quadratic between(Real lower, Real upper);
 Quadratic below(Real upper);
 Quadratic distant();
 Quadratic outside();

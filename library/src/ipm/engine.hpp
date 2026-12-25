@@ -114,6 +114,13 @@ class Engine
         Failed
     };
 
+    struct Former
+    {
+        std::vector<Real> lambda;
+        std::vector<Real> w;
+        bool held = false;
+    };
+
     Problem *elastic();
     bool opened();
     bool next();
@@ -141,6 +148,10 @@ class Engine
     bool take_step();
     void moved(const Accepted &accepted, Index nonfinite);
     bool loosened();
+    bool confirmed();
+    void hold();
+    void revert();
+    void recentre();
     bool restored(std::string_view text);
     Recovery *recovery();
     void leave();
@@ -173,6 +184,7 @@ class Engine
     stopping::Measures measures_{};
     std::vector<Real> u_;
     std::vector<Real> du_;
+    Former former_;
     Response response_;
     std::unique_ptr<Recovery> recovery_;
     const stopping::Report *report_ = nullptr;
