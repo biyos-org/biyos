@@ -7,7 +7,6 @@
 #include "io/cbf/writer/matrices/variables.hpp"
 #include "model/model.hpp"
 
-#include <cmath>
 #include <cstddef>
 #include <span>
 #include <variant>
@@ -18,11 +17,6 @@ namespace biyos::cbf
 
 namespace
 {
-
-bool unbounded(const Variable &variable) noexcept
-{
-    return std::isinf(variable.lower) && std::isinf(variable.upper);
-}
 
 bool listed(VariableKind kind) noexcept
 {
@@ -51,7 +45,7 @@ bool spans(const Model &model, Index cone, Index first, const std::vector<Index>
             return false;
         }
         const Variable &variable = model.variable(j);
-        if (!unbounded(variable) || !listed(variable.kind))
+        if (!is_free(variable.lower, variable.upper) || !listed(variable.kind))
         {
             return false;
         }

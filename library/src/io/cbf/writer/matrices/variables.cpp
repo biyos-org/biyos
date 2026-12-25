@@ -9,7 +9,6 @@
 #include "model/model.hpp"
 
 #include <algorithm>
-#include <cmath>
 #include <vector>
 
 namespace biyos::cbf
@@ -64,8 +63,7 @@ bool lone(const Model &model, Index j, const std::vector<Index> &owner, const Us
 {
     const Variable &variable = model.variable(j);
     return owner[to_size(j)] == kNone && uses.count[to_size(j)] == 1 &&
-           variable.kind == VariableKind::Continuous && std::isinf(variable.lower) &&
-           std::isinf(variable.upper);
+           variable.kind == VariableKind::Continuous && is_free(variable.lower, variable.upper);
 }
 
 Index cell_variable(const Model &model, Index function, Cell cell)
