@@ -390,11 +390,25 @@ TEST_F(IntegerTest, NegativeZero)
     EXPECT_FALSE(std::signbit(box.upper[0]));
 }
 
+TEST_F(IntegerTest, FirstPass)
+{
+    Model model = pair(integer(0.5, 3.7), continuous(0.0, 10.0));
+    add_row(model, sum_of(model, -1.0, 1.0), 0.0, 0.0);
+    set_passes(1);
+    Box box = box_of(model);
+    EXPECT_FALSE(tighten(model, box).empty);
+    EXPECT_NEAR(box.lower[1], 1.0, kNear);
+    EXPECT_NEAR(box.upper[1], 3.0, kNear);
+}
+
 TEST_F(IntegerTest, NoInteger)
 {
     const Model model = single(integer(0.3, 0.6), -kInfinity, kInfinity);
     Box box = box_of(model);
-    EXPECT_TRUE(tighten(model, box).empty);
+    const Tightening result = tighten(model, box);
+    EXPECT_TRUE(result.empty);
+    EXPECT_EQ(result.passes, 0);
+    EXPECT_TRUE(iterations_.empty());
 }
 
 TEST_F(FbbtTest, FreeRow)
