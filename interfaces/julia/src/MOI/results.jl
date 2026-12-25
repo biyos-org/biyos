@@ -36,7 +36,11 @@ function MOI.get(
     return MOI.Utilities.get_fallback(opt, attr, c)
 end
 
-function MOI.get(opt::Optimizer, attr::MOI.ConstraintDual, c::Row)
+function MOI.get(
+    opt::Optimizer,
+    attr::MOI.ConstraintDual,
+    c::Row{<:Form,<:Bound},
+)
     MOI.check_result_index_bounds(opt, attr)
     MOI.throw_if_not_valid(opt, c)
     val = Ref{Float64}()

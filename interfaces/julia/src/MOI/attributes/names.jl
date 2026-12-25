@@ -207,7 +207,7 @@ end
 
 function MOI.get(
     ::Optimizer,
-    ::MOI.ListOfConstraintAttributesSet{MOI.VariableIndex,<:Bound},
+    ::MOI.ListOfConstraintAttributesSet{MOI.VariableIndex,<:Domain},
 )
     return MOI.AbstractConstraintAttribute[]
 end

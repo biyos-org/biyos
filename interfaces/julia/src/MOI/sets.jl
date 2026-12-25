@@ -6,6 +6,8 @@ limits(set::MOI.EqualTo) = (set.value, set.value)
 
 limits(set::MOI.Interval) = (set.lower, set.upper)
 
+limits(::Nothing) = (-Inf, Inf)
+
 set_of(::Type{MOI.GreaterThan{Float64}}, lb, ub) = MOI.GreaterThan(lb)
 
 set_of(::Type{MOI.LessThan{Float64}}, lb, ub) = MOI.LessThan(ub)
