@@ -19,6 +19,7 @@ namespace
 using biyos::ConeKind;
 using biyos::Index;
 using biyos::Real;
+using biyos::to_size;
 using biyos::Tolerances;
 using biyos::test::agrees;
 using biyos::test::dot;
@@ -41,6 +42,16 @@ using biyos::test::Shape;
 using biyos::test::unit;
 
 constexpr Real kStep = 0x1p-17;
+constexpr Index kMany = 1024;
+constexpr Real kEntry = 0.643;
+constexpr Real kDrift = 0.663;
+
+Reals level(Real head, Real entry)
+{
+    Reals u(to_size(kMany) + 1, entry);
+    u.front() = head;
+    return u;
+}
 
 Real central(Real ahead, Real behind)
 {
@@ -313,6 +324,19 @@ TEST(ConeTest, Precision)
     const Reals g = second.gradient(Reals{r + 1.0, r});
     EXPECT_TRUE(tolerances.compares_equal(g[0], -2.0 * (r + 1.0) / gap));
     EXPECT_TRUE(tolerances.compares_equal(g[1], 2.0 * r / gap));
+}
+
+TEST(ConeTest, Many)
+{
+    Harness harness({.kind = ConeKind::SecondOrder, .dimension = kMany + 1});
+    const Real norm = 32.0 * kEntry;
+    const Real along = kEntry / kDrift;
+    const Real across = 1.0 / norm;
+    const Reals tail = level(0.0, kEntry);
+    const Reals u = level(2.0 * norm, kEntry);
+    EXPECT_TRUE(agrees(harness.margin(tail), norm, rounding(1, norm)));
+    EXPECT_TRUE(agrees(harness.step(harness.axis(), tail, 1.0), across, rounding(1, across)));
+    EXPECT_TRUE(agrees(harness.step(u, level(0.0, kDrift), 1.0), along, rounding(1, along)));
 }
 
 TEST(ConeTest, Interior)

@@ -37,7 +37,7 @@ Index Cone::dimension() const noexcept
     return dimension_;
 }
 
-Index Cone::scratch_size() const noexcept
+Offset Cone::scratch_size() const noexcept
 {
     return dimension_;
 }
