@@ -1,7 +1,9 @@
+#include "core/basis/status.hpp"
 #include "core/numbers.hpp"
 #include "core/numeric/identical.hpp"
 #include "core/numeric/limits.hpp"
 #include "core/options/options.hpp"
+#include "corner.hpp"
 #include "lines.hpp"
 #include "model/model.hpp"
 #include "presolve/duals.hpp"
@@ -17,6 +19,7 @@
 #include <cstddef>
 #include <memory>
 #include <span>
+#include <utility>
 #include <vector>
 
 namespace
@@ -31,6 +34,7 @@ using biyos::Model;
 using biyos::Offset;
 using biyos::Option;
 using biyos::Real;
+using biyos::basis::Status;
 using biyos::presolve::Box;
 using biyos::presolve::Cause;
 using biyos::presolve::kNone;
@@ -40,9 +44,11 @@ using biyos::presolve::Queue;
 using biyos::presolve::Reduction;
 using biyos::presolve::Row;
 using biyos::test::column;
+using biyos::test::Corner;
 using biyos::test::Line;
 using biyos::test::model_of;
 using biyos::test::reduction_of;
+using biyos::test::slack_corner;
 
 constexpr Real kFeastol = 1e-6;
 constexpr Real kSlack = 1e-14;
@@ -169,6 +175,14 @@ Model chained_pair(Real crossing)
     return model_of(columns, lines);
 }
 
+Model squeezed()
+{
+    const std::array lines{pair(1.0, 1.0, 0.0, 10.0),
+                           pair(2.0, 2.0, 8.0, 30.0),
+                           pair(-1.0, -1.0, -4.0, 0.0)};
+    return two_columns(lines);
+}
+
 Queue rows_of(Index count)
 {
     Queue queue;
@@ -228,6 +242,31 @@ class DuplicateTest : public biyos::test::Registered
         {
             brick->undo(reduction.matrix, *step, kUnused, multipliers);
         }
+    }
+
+    Corner cornered(const Reduction &reduction, Index kept, Status status, Real lambda) const
+    {
+        const std::unique_ptr<biyos::presolve::Presolver> brick = made("duplicate");
+        Corner corner = slack_corner(reduction.matrix);
+        corner.rows[biyos::to_size(kept)] = status;
+        corner.lambda[biyos::to_size(kept)] = lambda;
+        for (auto step = reduction.steps.rbegin(); step != reduction.steps.rend(); ++step)
+        {
+            brick->undo(reduction.matrix, *step, kUnused, corner.vertex());
+        }
+        return corner;
+    }
+
+    std::vector<Status> folded(const Reduction &reduction, std::vector<Status> rows) const
+    {
+        const std::unique_ptr<biyos::presolve::Presolver> brick = made("duplicate");
+        Corner corner = slack_corner(reduction.matrix);
+        corner.rows = std::move(rows);
+        for (const biyos::presolve::Step &step : reduction.steps)
+        {
+            brick->forward(reduction.matrix, step, corner.statuses());
+        }
+        return corner.rows;
     }
 
     Queue changes;
@@ -845,4 +884,143 @@ TEST_F(DuplicateTest, Forward)
         SCOPED_TRACE(j);
         EXPECT_TRUE(identical(before[j], after[j]));
     }
+}
+
+TEST_F(DuplicateTest, BasisSwap)
+{
+    const std::array lines{pair(2.0, 4.0, 2.0, 16.0), pair(1.0, 2.0, 2.0, 3.0)};
+    const Reduction reduction = reduced(two_columns(lines));
+    const Corner lower = cornered(reduction, 0, Status::Lower, 3.0);
+    EXPECT_EQ(lower.rows, (std::vector{Status::Basic, Status::Lower}));
+    EXPECT_EQ(lower.lambda, (std::vector{0.0, 6.0}));
+    const Corner upper = cornered(reduction, 0, Status::Upper, -3.0);
+    EXPECT_EQ(upper.rows, (std::vector{Status::Basic, Status::Upper}));
+    EXPECT_EQ(upper.lambda, (std::vector{0.0, -6.0}));
+}
+
+TEST_F(DuplicateTest, BasisNegative)
+{
+    const std::array lines{pair(-2.0, -4.0, -10.0, -4.0), pair(1.0, 2.0, 3.0, 4.0)};
+    const Reduction reduction = reduced(two_columns(lines));
+    const Corner lower = cornered(reduction, 0, Status::Lower, 3.0);
+    EXPECT_EQ(lower.rows, (std::vector{Status::Basic, Status::Upper}));
+    EXPECT_EQ(lower.lambda, (std::vector{0.0, -6.0}));
+    const Corner upper = cornered(reduction, 0, Status::Upper, -3.0);
+    EXPECT_EQ(upper.rows, (std::vector{Status::Basic, Status::Lower}));
+    EXPECT_EQ(upper.lambda, (std::vector{0.0, 6.0}));
+}
+
+TEST_F(DuplicateTest, BasisOwnSide)
+{
+    const std::array lines{pair(2.0, 4.0, 2.0, 16.0), pair(1.0, 2.0, 2.0, 100.0)};
+    const Reduction reduction = reduced(two_columns(lines));
+    const Corner own = cornered(reduction, 0, Status::Upper, -3.0);
+    EXPECT_EQ(own.rows, (std::vector{Status::Upper, Status::Basic}));
+    EXPECT_EQ(own.lambda, (std::vector{-3.0, 0.0}));
+    const Corner basic = cornered(reduction, 0, Status::Basic, 0.0);
+    EXPECT_EQ(basic.rows, (std::vector{Status::Basic, Status::Basic}));
+}
+
+TEST_F(DuplicateTest, BasisStatusLeads)
+{
+    const std::array lines{pair(2.0, 4.0, 2.0, 16.0), pair(1.0, 2.0, 2.0, 3.0)};
+    const Reduction reduction = reduced(two_columns(lines));
+    for (const Real lambda : {0.0, -1e-9, std::nan("")})
+    {
+        const Corner corner = cornered(reduction, 0, Status::Lower, lambda);
+        EXPECT_EQ(corner.rows, (std::vector{Status::Basic, Status::Lower})) << lambda;
+    }
+}
+
+TEST_F(DuplicateTest, BasisChain)
+{
+    const Reduction reduction = reduced(squeezed());
+    ASSERT_EQ(reduction.steps.size(), 2U);
+    ASSERT_EQ(reduction.steps[0].into, 1);
+    ASSERT_EQ(reduction.steps[1].into, 1);
+    const Row &merged = reduction.matrix.row(1);
+    ASSERT_TRUE(identical(merged.bounds.lower, merged.bounds.upper));
+    for (const Status status : {Status::Lower, Status::Upper})
+    {
+        const Corner raised = cornered(reduction, 1, status, 2.0);
+        EXPECT_EQ(raised.rows, (std::vector{Status::Basic, Status::Lower, Status::Basic}));
+        EXPECT_EQ(raised.lambda, (std::vector{0.0, 2.0, 0.0}));
+        const Corner pressed = cornered(reduction, 1, status, -2.0);
+        EXPECT_EQ(pressed.rows, (std::vector{Status::Basic, Status::Basic, Status::Lower}));
+        EXPECT_EQ(pressed.lambda, (std::vector{0.0, 0.0, 4.0}));
+    }
+}
+
+TEST_F(DuplicateTest, BasisEquality)
+{
+    const std::array merged{pair(2.0, 2.0, 0.0, 30.0), pair(-1.0, -1.0, -4.0, -4.0)};
+    const Reduction taken = reduced(two_columns(merged));
+    ASSERT_EQ(taken.steps.size(), 1U);
+    for (const Real lambda : {2.0, -2.0, 0.0})
+    {
+        const Corner corner = cornered(taken, 0, Status::Upper, lambda);
+        EXPECT_EQ(corner.rows, (std::vector{Status::Basic, Status::Lower})) << lambda;
+    }
+    const std::array given{pair(2.0, 2.0, 8.0, 8.0), pair(-1.0, -1.0, -30.0, 0.0)};
+    const Reduction own = reduced(two_columns(given));
+    ASSERT_EQ(own.steps.size(), 1U);
+    for (const Real lambda : {2.0, -2.0, 0.0})
+    {
+        const Corner corner = cornered(own, 0, Status::Upper, lambda);
+        EXPECT_EQ(corner.rows, (std::vector{Status::Lower, Status::Basic})) << lambda;
+        EXPECT_TRUE(identical(corner.lambda[0], lambda));
+    }
+}
+
+TEST_F(DuplicateTest, BasisBooked)
+{
+    const Reduction reduction = booked(booked_partners(), std::array<Index, 2>{2, 3});
+    const Corner corner = cornered(reduction, 1, Status::Lower, 3.0);
+    EXPECT_EQ(corner.rows, (std::vector{Status::Upper, Status::Basic}));
+    EXPECT_EQ(corner.lambda, (std::vector{-6.0, 0.0}));
+    EXPECT_EQ(corner.z, (std::vector{0.0, 0.0, 21.0, 15.0}));
+    EXPECT_EQ(corner.columns, std::vector(4, Status::Lower));
+}
+
+TEST_F(DuplicateTest, BasisStale)
+{
+    const std::array lines{pair(2.0, 4.0, 2.0, 16.0), pair(1.0, 2.0, 2.0, 3.0)};
+    const Reduction reduction = reduced(two_columns(lines));
+    Corner corner = slack_corner(reduction.matrix);
+    corner.rows = {Status::Basic, Status::Upper};
+    made("duplicate")->undo(reduction.matrix, reduction.steps[0], kUnused, corner.vertex());
+    EXPECT_EQ(corner.rows, (std::vector{Status::Basic, Status::Basic}));
+}
+
+TEST_F(DuplicateTest, BasisForward)
+{
+    const std::array lines{pair(-2.0, -4.0, -10.0, -4.0), pair(1.0, 2.0, 3.0, 4.0)};
+    const Reduction reduction = reduced(two_columns(lines));
+    EXPECT_EQ(folded(reduction, {Status::Basic, Status::Lower}),
+              (std::vector{Status::Upper, Status::Basic}));
+    EXPECT_EQ(folded(reduction, {Status::Basic, Status::Upper}),
+              (std::vector{Status::Lower, Status::Basic}));
+    EXPECT_EQ(folded(reduction, {Status::Basic, Status::Basic}),
+              (std::vector{Status::Basic, Status::Basic}));
+    EXPECT_EQ(folded(reduction, {Status::Lower, Status::Upper}),
+              (std::vector{Status::Lower, Status::Basic}));
+}
+
+TEST_F(DuplicateTest, BasisForwardChain)
+{
+    const Reduction reduction = reduced(squeezed());
+    EXPECT_EQ(folded(reduction, {Status::Basic, Status::Basic, Status::Lower}),
+              (std::vector{Status::Basic, Status::Upper, Status::Basic}));
+    EXPECT_EQ(folded(reduction, {Status::Upper, Status::Basic, Status::Basic}),
+              (std::vector{Status::Basic, Status::Upper, Status::Basic}));
+}
+
+TEST_F(DuplicateTest, BasisForwardEquality)
+{
+    const std::array upper{pair(2.0, 2.0, 8.0, 20.0), pair(1.0, 1.0, 4.0, 4.0)};
+    EXPECT_EQ(folded(reduced(two_columns(upper)), {Status::Basic, Status::Lower}),
+              (std::vector{Status::Upper, Status::Basic}));
+    const std::array lower{pair(2.0, 2.0, 0.0, 8.0), pair(-1.0, -1.0, -4.0, -4.0)};
+    EXPECT_EQ(folded(reduced(two_columns(lower)), {Status::Basic, Status::Lower}),
+              (std::vector{Status::Lower, Status::Basic}));
 }

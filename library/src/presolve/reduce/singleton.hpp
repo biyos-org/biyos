@@ -17,9 +17,16 @@ class Singleton final : public Presolver
                  const Step &step,
                  const Box &box,
                  const Multipliers &multipliers) const noexcept override;
+    void do_undo_basis(const Matrix &matrix,
+                       const Step &step,
+                       const Box &box,
+                       const Vertex &vertex) const noexcept override;
     void do_forward(const Matrix &matrix,
                     const Step &step,
                     const Multipliers &multipliers) const noexcept override;
+    void do_forward_basis(const Matrix &matrix,
+                          const Step &step,
+                          const Statuses &statuses) const noexcept override;
 
     Tolerances tolerances_;
 };

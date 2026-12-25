@@ -12,6 +12,7 @@
 #include "presolve/notices.hpp"
 #include "presolve/reduce/reduce.hpp"
 #include "presolve/reduction.hpp"
+#include "presolve/statuses.hpp"
 #include "presolve/unmet.hpp"
 
 #include <algorithm>
@@ -189,11 +190,27 @@ void Engine::undo(const Reduction &reduction, Box box, Multipliers multipliers) 
     }
 }
 
+void Engine::undo(const Reduction &reduction, Box box, Vertex vertex) const noexcept
+{
+    for (const Step &step : std::views::reverse(reduction.steps))
+    {
+        list_[step.slot].brick->undo(reduction.matrix, step, box, vertex);
+    }
+}
+
 void Engine::forward(const Reduction &reduction, Multipliers multipliers) const noexcept
 {
     for (const Step &step : reduction.steps)
     {
         list_[step.slot].brick->forward(reduction.matrix, step, multipliers);
+    }
+}
+
+void Engine::forward(const Reduction &reduction, Statuses statuses) const noexcept
+{
+    for (const Step &step : reduction.steps)
+    {
+        list_[step.slot].brick->forward(reduction.matrix, step, statuses);
     }
 }
 

@@ -98,7 +98,11 @@ biyos_add_test(test_allocation
     linalg/utils/systems/systems.cpp
     model/evaluation/test_allocation.cpp
     model/test_allocation.cpp
+    presolve/test_allocation.cpp
+    presolve/utils/corner.cpp
     presolve/utils/lines.cpp
+    presolve/utils/registered.cpp
+    presolve/utils/sides.cpp
     relax/test_allocation.cpp
     simplex/basis/test_allocation.cpp
     simplex/utils/bases.cpp
@@ -492,14 +496,19 @@ target_include_directories(test_simplex PRIVATE simplex/utils linalg/lu/utils li
 target_link_libraries(test_simplex PRIVATE biyos_internal)
 
 biyos_add_test(test_presolve
+    linalg/lu/utils/basis.cpp
+    linalg/lu/utils/dense.cpp
+    linalg/utils/draws.cpp
     presolve/bounds/test_derive.cpp
     presolve/bounds/test_edges.cpp
+    presolve/bounds/test_side.cpp
     presolve/reduce/test_duplicate.cpp
     presolve/reduce/test_empty.cpp
     presolve/reduce/test_fixed.cpp
     presolve/reduce/test_reduce.cpp
     presolve/reduce/test_singleton.cpp
     presolve/test_band.cpp
+    presolve/test_basis.cpp
     presolve/test_duals.cpp
     presolve/test_engine.cpp
     presolve/test_matrix.cpp
@@ -507,10 +516,13 @@ biyos_add_test(test_presolve
     presolve/test_unmet.cpp
     presolve/utils/candidates.cpp
     presolve/utils/conflicts.cpp
+    presolve/utils/corner.cpp
+    presolve/utils/draft.cpp
     presolve/utils/lines.cpp
+    presolve/utils/program.cpp
     presolve/utils/registered.cpp
     presolve/utils/sides.cpp)
-target_include_directories(test_presolve PRIVATE presolve/utils utils)
+target_include_directories(test_presolve PRIVATE linalg/lu/utils linalg/utils presolve/utils utils)
 target_link_libraries(test_presolve PRIVATE biyos_internal)
 
 biyos_add_test(test_propagate

@@ -1,7 +1,9 @@
+#include "core/basis/status.hpp"
 #include "core/numbers.hpp"
 #include "core/numeric/identical.hpp"
 #include "core/numeric/limits.hpp"
 #include "core/options/options.hpp"
+#include "corner.hpp"
 #include "expr/forms/terms.hpp"
 #include "lines.hpp"
 #include "model/model.hpp"
@@ -31,16 +33,19 @@ using biyos::Model;
 using biyos::Offset;
 using biyos::Option;
 using biyos::Real;
+using biyos::basis::Status;
 using biyos::presolve::Cause;
 using biyos::presolve::Multipliers;
 using biyos::presolve::Presolver;
 using biyos::presolve::Queue;
 using biyos::presolve::Reduction;
 using biyos::test::column;
+using biyos::test::Corner;
 using biyos::test::Line;
 using biyos::test::model_of;
 using biyos::test::reduction_of;
 using biyos::test::sides_of;
+using biyos::test::slack_corner;
 
 Model pinned_sum(Real lower, Real upper)
 {
@@ -288,4 +293,32 @@ TEST_F(EmptyTest, Forward)
     EXPECT_TRUE(identical(lambda[0], 0.0));
     EXPECT_TRUE(identical(z[0], -0.5));
     EXPECT_TRUE(identical(z[1], -1.5));
+}
+
+TEST_F(EmptyTest, BasisUndo)
+{
+    const Reduction reduction = fixed_then_empty(pinned_sum(0.0, 1.0), 1e-6);
+    ASSERT_EQ(reduction.steps.size(), 3U);
+    Corner corner = slack_corner(reduction.matrix);
+    corner.lambda = {2.0, 5.0};
+    corner.rows = {Status::Upper, Status::Lower};
+    corner.columns = {Status::Lower, Status::Lower, Status::Basic};
+    made("empty")->undo(reduction.matrix,
+                        reduction.steps[2],
+                        sides_of(reduction.matrix).box(),
+                        corner.vertex());
+    EXPECT_EQ(corner.rows, (std::vector{Status::Basic, Status::Lower}));
+    EXPECT_EQ(corner.columns, (std::vector{Status::Lower, Status::Lower, Status::Basic}));
+    EXPECT_TRUE(identical(corner.lambda[0], 0.0));
+    EXPECT_TRUE(identical(corner.z[0], 2.0));
+}
+
+TEST_F(EmptyTest, BasisForward)
+{
+    const Reduction reduction = fixed_then_empty(pinned_sum(0.0, 1.0), 1e-6);
+    ASSERT_EQ(reduction.steps.size(), 3U);
+    Corner corner = slack_corner(reduction.matrix);
+    corner.rows = {Status::Lower, Status::Upper};
+    made("empty")->forward(reduction.matrix, reduction.steps[2], corner.statuses());
+    EXPECT_EQ(corner.rows, (std::vector{Status::Basic, Status::Upper}));
 }

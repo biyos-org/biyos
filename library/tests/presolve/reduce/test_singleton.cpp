@@ -1,8 +1,10 @@
+#include "core/basis/status.hpp"
 #include "core/numbers.hpp"
 #include "core/numeric/identical.hpp"
 #include "core/numeric/limits.hpp"
 #include "core/numeric/tolerances.hpp"
 #include "core/options/options.hpp"
+#include "corner.hpp"
 #include "expr/forms/terms.hpp"
 #include "lines.hpp"
 #include "model/model.hpp"
@@ -36,6 +38,7 @@ using biyos::Option;
 using biyos::Real;
 using biyos::Tolerances;
 using biyos::Variable;
+using biyos::basis::Status;
 using biyos::presolve::Box;
 using biyos::presolve::Cause;
 using biyos::presolve::Column;
@@ -44,11 +47,13 @@ using biyos::presolve::Multipliers;
 using biyos::presolve::Queue;
 using biyos::presolve::Reduction;
 using biyos::test::column;
+using biyos::test::Corner;
 using biyos::test::Line;
 using biyos::test::model_of;
 using biyos::test::reduction_of;
 using biyos::test::Sides;
 using biyos::test::sides_of;
+using biyos::test::slack_corner;
 using biyos::test::tolerances_at;
 
 constexpr Real kFeastol = 1e-6;
@@ -161,6 +166,13 @@ Model quadratic_beside()
     return model;
 }
 
+Model squeezed()
+{
+    return one_column(
+        column(0.0, 10.0),
+        std::array{single(1.0, 0.0, -kInfinity, 2.0), single(-2.0, 0.0, -kInfinity, -4.0)});
+}
+
 const Queue kRow{.rows = {0}, .columns = {}};
 const Queue kRows{.rows = {0, 1}, .columns = {}};
 const Queue kThreeRows{.rows = {0, 1, 2}, .columns = {}};
@@ -215,6 +227,34 @@ class SingletonTest : public biyos::test::Registered
         std::array<Real, 1> bounds{z};
         undo(reduction, node.box(), Multipliers{.rows = lambda, .bounds = bounds});
         return {.row = lambda[0], .column = bounds[0]};
+    }
+
+    Corner cornered(const Reduction &reduction, const Sides &node, Status status, Real z) const
+    {
+        const std::unique_ptr<biyos::presolve::Presolver> brick = made("singleton");
+        const Box box = node.box();
+        Corner corner = slack_corner(reduction.matrix);
+        corner.columns[0] = status;
+        corner.z[0] = z;
+        for (auto step = reduction.steps.rbegin(); step != reduction.steps.rend(); ++step)
+        {
+            brick->undo(reduction.matrix, *step, box, corner.vertex());
+        }
+        return corner;
+    }
+
+    Corner cornered(const Reduction &reduction, Status status, Real z) const
+    {
+        return cornered(reduction, sides_of(reduction.matrix), status, z);
+    }
+
+    Corner folded(const Reduction &reduction, Status row, Status status) const
+    {
+        Corner corner = slack_corner(reduction.matrix);
+        corner.rows[0] = row;
+        corner.columns[0] = status;
+        made("singleton")->forward(reduction.matrix, reduction.steps[0], corner.statuses());
+        return corner;
     }
 
     Reduction banded()
@@ -839,4 +879,198 @@ TEST_F(SingletonTest, Forward)
     made("singleton")->forward(reduction.matrix, reduction.steps[0], multipliers);
     EXPECT_TRUE(identical(lambda[0], 0.0));
     EXPECT_TRUE(identical(z[0], 3.0));
+}
+
+TEST_F(SingletonTest, BasisSwap)
+{
+    const Reduction reduction = banded();
+    const Corner lower = cornered(reduction, Status::Lower, 4.0);
+    EXPECT_EQ(lower.rows[0], Status::Lower);
+    EXPECT_EQ(lower.columns[0], Status::Basic);
+    EXPECT_TRUE(identical(lower.lambda[0], 2.0));
+    EXPECT_TRUE(identical(lower.z[0], 0.0));
+    const Corner upper = cornered(reduction, Status::Upper, -4.0);
+    EXPECT_EQ(upper.rows[0], Status::Upper);
+    EXPECT_EQ(upper.columns[0], Status::Basic);
+    EXPECT_TRUE(identical(upper.lambda[0], -2.0));
+    EXPECT_TRUE(identical(upper.z[0], 0.0));
+}
+
+TEST_F(SingletonTest, BasisNegative)
+{
+    const Reduction reduction =
+        reduced(one_row(column(-10.0, 10.0), single(-2.0, 0.0, -4.0, 2.0)), kRow);
+    const Corner lower = cornered(reduction, Status::Lower, 3.0);
+    EXPECT_EQ(lower.rows[0], Status::Upper);
+    EXPECT_EQ(lower.columns[0], Status::Basic);
+    EXPECT_TRUE(identical(lower.lambda[0], -1.5));
+    const Corner upper = cornered(reduction, Status::Upper, -3.0);
+    EXPECT_EQ(upper.rows[0], Status::Lower);
+    EXPECT_EQ(upper.columns[0], Status::Basic);
+    EXPECT_TRUE(identical(upper.lambda[0], 1.5));
+}
+
+TEST_F(SingletonTest, BasisUserSide)
+{
+    const Reduction reduction =
+        reduced(one_row(column(0.0, 10.0), single(2.0, 1.0, 3.0, kInfinity)), kRow);
+    const Corner corner = cornered(reduction, Status::Upper, -1.0);
+    EXPECT_EQ(corner.rows[0], Status::Basic);
+    EXPECT_EQ(corner.columns[0], Status::Upper);
+    EXPECT_TRUE(identical(corner.lambda[0], 0.0));
+    EXPECT_TRUE(identical(corner.z[0], -1.0));
+}
+
+TEST_F(SingletonTest, BasisStatusLeads)
+{
+    const Reduction reduction = banded();
+    for (const Real z : {0.0, -1e-9, std::nan("")})
+    {
+        const Corner corner = cornered(reduction, Status::Lower, z);
+        EXPECT_EQ(corner.rows[0], Status::Lower) << z;
+        EXPECT_EQ(corner.columns[0], Status::Basic) << z;
+    }
+}
+
+TEST_F(SingletonTest, BasisUnheld)
+{
+    const Reduction reduction =
+        reduced(one_row(column(-kInfinity, kInfinity), single(1.0, 0.0, -kInfinity, kInfinity)),
+                kRow);
+    ASSERT_EQ(reduction.steps.size(), 1U);
+    for (const Status status : {Status::Zero, Status::Basic})
+    {
+        const Corner corner = cornered(reduction, status, 0.0);
+        EXPECT_EQ(corner.rows[0], Status::Basic);
+        EXPECT_EQ(corner.columns[0], status);
+    }
+}
+
+TEST_F(SingletonTest, BasisEquality)
+{
+    const Reduction reduction =
+        reduced(one_row(column(0.0, 10.0), single(2.0, 0.0, 6.0, 6.0)), kRow);
+    for (const Real z : {4.0, -4.0, 0.0})
+    {
+        const Corner corner = cornered(reduction, Status::Upper, z);
+        EXPECT_EQ(corner.rows[0], Status::Lower) << z;
+        EXPECT_EQ(corner.columns[0], Status::Basic) << z;
+        EXPECT_TRUE(identical(corner.lambda[0], z / 2.0)) << z;
+    }
+}
+
+TEST_F(SingletonTest, BasisPinnedPair)
+{
+    const Reduction reduction = reduced(squeezed(), kRows);
+    ASSERT_EQ(reduction.matrix.n_pinned(), 1);
+    for (const Status status : {Status::Lower, Status::Upper})
+    {
+        const Corner raised = cornered(reduction, status, 4.0);
+        EXPECT_EQ(raised.rows, (std::vector{Status::Basic, Status::Upper}));
+        EXPECT_EQ(raised.columns[0], Status::Basic);
+        EXPECT_TRUE(identical(raised.lambda[1], -2.0));
+        const Corner pressed = cornered(reduction, status, -4.0);
+        EXPECT_EQ(pressed.rows, (std::vector{Status::Upper, Status::Basic}));
+        EXPECT_EQ(pressed.columns[0], Status::Basic);
+        EXPECT_TRUE(identical(pressed.lambda[0], -4.0));
+    }
+}
+
+TEST_F(SingletonTest, BasisPinnedStatus)
+{
+    const Reduction reduction = reduced(squeezed(), kRows);
+    for (const Real z : {0.0, std::nan("")})
+    {
+        const Corner lower = cornered(reduction, Status::Lower, z);
+        EXPECT_EQ(lower.rows, (std::vector{Status::Basic, Status::Upper})) << z;
+        const Corner upper = cornered(reduction, Status::Upper, z);
+        EXPECT_EQ(upper.rows, (std::vector{Status::Upper, Status::Basic})) << z;
+    }
+}
+
+TEST_F(SingletonTest, BasisLast)
+{
+    const std::array lines{single(1.0, 0.0, 1.0, kInfinity), single(1.0, 0.0, 2.0, kInfinity)};
+    const Reduction reduction = reduced(one_column(column(0.0, 10.0), lines), kRows);
+    const Corner corner = cornered(reduction, Status::Lower, 5.0);
+    EXPECT_EQ(corner.rows, (std::vector{Status::Basic, Status::Lower}));
+    EXPECT_EQ(corner.columns[0], Status::Basic);
+}
+
+TEST_F(SingletonTest, BasisTighter)
+{
+    const Reduction reduction = banded();
+    Sides node = sides_of(reduction.matrix);
+    node.lower[0] = 1.5;
+    const Corner lower = cornered(reduction, node, Status::Lower, 4.0);
+    EXPECT_EQ(lower.rows[0], Status::Basic);
+    EXPECT_EQ(lower.columns[0], Status::Lower);
+    EXPECT_TRUE(identical(lower.z[0], 4.0));
+    const Corner upper = cornered(reduction, node, Status::Upper, -4.0);
+    EXPECT_EQ(upper.rows[0], Status::Upper);
+    EXPECT_EQ(upper.columns[0], Status::Basic);
+}
+
+TEST_F(SingletonTest, BasisNodePin)
+{
+    const Reduction reduction = banded();
+    Sides node = sides_of(reduction.matrix);
+    node.upper[0] = node.lower[0];
+    const Corner lower = cornered(reduction, node, Status::Upper, 4.0);
+    EXPECT_EQ(lower.rows[0], Status::Lower);
+    EXPECT_EQ(lower.columns[0], Status::Basic);
+    const Corner upper = cornered(reduction, node, Status::Lower, -4.0);
+    EXPECT_EQ(upper.rows[0], Status::Basic);
+    EXPECT_EQ(upper.columns[0], Status::Upper);
+    EXPECT_TRUE(identical(upper.z[0], -4.0));
+}
+
+TEST_F(SingletonTest, BasisStale)
+{
+    const Reduction reduction = banded();
+    Corner corner = slack_corner(reduction.matrix);
+    corner.rows[0] = Status::Upper;
+    corner.columns[0] = Status::Basic;
+    made("singleton")
+        ->undo(reduction.matrix,
+               reduction.steps[0],
+               sides_of(reduction.matrix).box(),
+               corner.vertex());
+    EXPECT_EQ(corner.rows[0], Status::Basic);
+    EXPECT_EQ(corner.columns[0], Status::Basic);
+}
+
+TEST_F(SingletonTest, BasisForward)
+{
+    const Reduction reduction = banded();
+    for (const Status status : {Status::Lower, Status::Upper, Status::Zero, Status::Basic})
+    {
+        const Corner swapped = folded(reduction, status, Status::Basic);
+        EXPECT_EQ(swapped.rows[0], Status::Basic);
+        EXPECT_EQ(swapped.columns[0], status);
+        const Corner retained = folded(reduction, status, Status::Upper);
+        EXPECT_EQ(retained.rows[0], Status::Basic);
+        EXPECT_EQ(retained.columns[0], Status::Upper);
+    }
+}
+
+TEST_F(SingletonTest, BasisForwardNegative)
+{
+    const Reduction reduction =
+        reduced(one_row(column(-10.0, 10.0), single(-2.0, 0.0, -4.0, 2.0)), kRow);
+    EXPECT_EQ(folded(reduction, Status::Lower, Status::Basic).columns[0], Status::Upper);
+    EXPECT_EQ(folded(reduction, Status::Upper, Status::Basic).columns[0], Status::Lower);
+    EXPECT_EQ(folded(reduction, Status::Zero, Status::Basic).columns[0], Status::Zero);
+}
+
+TEST_F(SingletonTest, BasisForwardEquality)
+{
+    const Reduction upper = reduced(one_row(column(1.0, 5.0), single(2.0, 0.0, 2.0, 2.0)), kRow);
+    EXPECT_EQ(folded(upper, Status::Lower, Status::Basic).columns[0], Status::Upper);
+    const Reduction lower =
+        reduced(one_row(column(-5.0, 1.0), single(-2.0, 0.0, -2.0, -2.0)), kRow);
+    EXPECT_EQ(folded(lower, Status::Lower, Status::Basic).columns[0], Status::Lower);
+    const Reduction both = reduced(one_row(column(-5.0, 5.0), single(2.0, 0.0, 2.0, 2.0)), kRow);
+    EXPECT_EQ(folded(both, Status::Lower, Status::Basic).columns[0], Status::Lower);
+    EXPECT_EQ(folded(both, Status::Upper, Status::Basic).columns[0], Status::Upper);
 }

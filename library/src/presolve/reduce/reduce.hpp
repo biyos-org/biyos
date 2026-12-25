@@ -14,6 +14,8 @@ struct Reduction;
 struct Step;
 struct Box;
 struct Multipliers;
+struct Statuses;
+struct Vertex;
 
 struct Queue
 {
@@ -31,9 +33,14 @@ class Presolver : public Brick
               const Step &step,
               const Box &box,
               const Multipliers &multipliers) const noexcept;
+    void undo(const Matrix &matrix,
+              const Step &step,
+              const Box &box,
+              const Vertex &vertex) const noexcept;
     void forward(const Matrix &matrix,
                  const Step &step,
                  const Multipliers &multipliers) const noexcept;
+    void forward(const Matrix &matrix, const Step &step, const Statuses &statuses) const noexcept;
 
   private:
     virtual void do_reduce(const Queue &queue, Reduction &reduction, Queue &changes) = 0;
@@ -41,9 +48,16 @@ class Presolver : public Brick
                          const Step &step,
                          const Box &box,
                          const Multipliers &multipliers) const noexcept = 0;
+    virtual void do_undo_basis(const Matrix &matrix,
+                               const Step &step,
+                               const Box &box,
+                               const Vertex &vertex) const noexcept = 0;
     virtual void do_forward(const Matrix &matrix,
                             const Step &step,
                             const Multipliers &multipliers) const noexcept = 0;
+    virtual void do_forward_basis(const Matrix &matrix,
+                                  const Step &step,
+                                  const Statuses &statuses) const noexcept = 0;
 };
 
 }

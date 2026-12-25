@@ -40,6 +40,7 @@ struct Candidate
 using Candidates = std::array<std::optional<Candidate>, kSides.size()>;
 
 Side opposite(Side side) noexcept;
+Side side_of(Side side, Real factor) noexcept;
 Real &bound_at(Bounds &bounds, Side side) noexcept;
 Real bound_at(const Bounds &bounds, Side side) noexcept;
 Origin &origin_at(Origins &origins, Side side) noexcept;

@@ -1,5 +1,6 @@
 #include "presolve/reduce/empty.hpp"
 
+#include "core/basis/status.hpp"
 #include "core/numbers.hpp"
 #include "core/numeric/tolerances.hpp"
 #include "presolve/bounds/derive.hpp"
@@ -7,11 +8,14 @@
 #include "presolve/matrix.hpp"
 #include "presolve/reduce/reduce.hpp"
 #include "presolve/reduction.hpp"
+#include "presolve/statuses.hpp"
 
 #include <optional>
 
 namespace biyos::presolve
 {
+
+using basis::Status;
 
 namespace
 {
@@ -64,11 +68,27 @@ void Empty::do_undo(const Matrix &matrix,
     drop(matrix, step.row, multipliers);
 }
 
+void Empty::do_undo_basis(const Matrix &matrix,
+                          const Step &step,
+                          const Box &,
+                          const Vertex &vertex) const noexcept
+{
+    drop(matrix, step.row, vertex.multipliers);
+    vertex.statuses.rows[to_size(step.row)] = Status::Basic;
+}
+
 void Empty::do_forward(const Matrix &matrix,
                        const Step &step,
                        const Multipliers &multipliers) const noexcept
 {
     drop(matrix, step.row, multipliers);
+}
+
+void Empty::do_forward_basis(const Matrix &,
+                             const Step &step,
+                             const Statuses &statuses) const noexcept
+{
+    statuses.rows[to_size(step.row)] = Status::Basic;
 }
 
 }

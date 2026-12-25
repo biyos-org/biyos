@@ -1,5 +1,6 @@
 #include "presolve/reduce/singleton.hpp"
 
+#include "core/basis/status.hpp"
 #include "core/numbers.hpp"
 #include "core/numeric/identical.hpp"
 #include "core/numeric/tolerances.hpp"
@@ -10,6 +11,7 @@
 #include "presolve/matrix.hpp"
 #include "presolve/reduce/reduce.hpp"
 #include "presolve/reduction.hpp"
+#include "presolve/statuses.hpp"
 
 #include <algorithm>
 #include <optional>
@@ -17,6 +19,8 @@
 
 namespace biyos::presolve
 {
+
+using basis::Status;
 
 namespace
 {
@@ -55,6 +59,18 @@ bool owns(const Column &column, Side side, const Step &step, const Box &box) noe
 {
     const bool derived = origin_at(column.origins, side).row == step.row;
     return derived && kept(bound_at(box, step.column, side), bound_at(column.bounds, side));
+}
+
+Range used_of(const Box &box, Index column) noexcept
+{
+    return {.lower = bound_at(box, column, Side::Lower),
+            .upper = bound_at(box, column, Side::Upper)};
+}
+
+void give(const Matrix &matrix, const Step &step, const Multipliers &multipliers) noexcept
+{
+    const Real z = multipliers.bounds[to_size(step.column)];
+    transfer(matrix, step.row, z / coefficient_of(matrix, step.row, step.column), multipliers);
 }
 
 Index other_of(const Origins &origins, Index row) noexcept
@@ -161,15 +177,38 @@ void Singleton::do_undo(const Matrix &matrix,
                         const Box &box,
                         const Multipliers &multipliers) const noexcept
 {
-    const Real z = multipliers.bounds[to_size(step.column)];
-    const Column &column = matrix.column(step.column);
-    const bool lower = z > 0.0 && owns(column, Side::Lower, step, box);
-    const bool upper = z < 0.0 && owns(column, Side::Upper, step, box);
-    if (lower || upper)
+    const std::optional<Side> side = binding(multipliers.bounds[to_size(step.column)]);
+    if (side && owns(matrix.column(step.column), *side, step, box))
     {
-        const Real coefficient = coefficient_of(matrix, step.row, step.column);
-        transfer(matrix, step.row, z / coefficient, multipliers);
+        give(matrix, step, multipliers);
     }
+}
+
+void Singleton::do_undo_basis(const Matrix &matrix,
+                              const Step &step,
+                              const Box &box,
+                              const Vertex &vertex) const noexcept
+{
+    const auto &[multipliers, statuses] = vertex;
+    const Index j = step.column;
+    const Column &column = matrix.column(j);
+    Status &status = statuses.columns[to_size(j)];
+    Status &row = statuses.rows[to_size(step.row)];
+    row = Status::Basic;
+    const std::optional<Side> side =
+        active_side(status, used_of(box, j), multipliers.bounds[to_size(j)]);
+    if (!side)
+    {
+        return;
+    }
+    if (!owns(column, *side, step, box))
+    {
+        status = resting(*side, column.box);
+        return;
+    }
+    status = Status::Basic;
+    row = resting(side_of(*side, coefficient_of(matrix, step.row, j)), matrix.row(step.row).box);
+    give(matrix, step, multipliers);
 }
 
 void Singleton::do_forward(const Matrix &matrix,
@@ -177,6 +216,17 @@ void Singleton::do_forward(const Matrix &matrix,
                            const Multipliers &multipliers) const noexcept
 {
     drop(matrix, step.row, multipliers);
+}
+
+void Singleton::do_forward_basis(const Matrix &matrix,
+                                 const Step &step,
+                                 const Statuses &statuses) const noexcept
+{
+    const Tie tie{.row = step.row,
+                  .box = matrix.row(step.row).box,
+                  .origins = matrix.column(step.column).origins,
+                  .factor = coefficient_of(matrix, step.row, step.column)};
+    absorb(statuses.rows[to_size(step.row)], statuses.columns[to_size(step.column)], tie);
 }
 
 }

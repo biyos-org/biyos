@@ -18,11 +18,26 @@ void Presolver::undo(const Matrix &matrix,
     do_undo(matrix, step, box, multipliers);
 }
 
+void Presolver::undo(const Matrix &matrix,
+                     const Step &step,
+                     const Box &box,
+                     const Vertex &vertex) const noexcept
+{
+    do_undo_basis(matrix, step, box, vertex);
+}
+
 void Presolver::forward(const Matrix &matrix,
                         const Step &step,
                         const Multipliers &multipliers) const noexcept
 {
     do_forward(matrix, step, multipliers);
+}
+
+void Presolver::forward(const Matrix &matrix,
+                        const Step &step,
+                        const Statuses &statuses) const noexcept
+{
+    do_forward_basis(matrix, step, statuses);
 }
 
 }

@@ -1,7 +1,9 @@
 #include "contract.hpp"
+#include "core/basis/status.hpp"
 #include "core/numbers.hpp"
 #include "core/numeric/identical.hpp"
 #include "core/numeric/limits.hpp"
+#include "corner.hpp"
 #include "lines.hpp"
 #include "model/model.hpp"
 #include "presolve/duals.hpp"
@@ -28,6 +30,7 @@ using biyos::Index;
 using biyos::kInfinity;
 using biyos::Real;
 using biyos::to_size;
+using biyos::basis::Status;
 using biyos::presolve::Entry;
 using biyos::presolve::Matrix;
 using biyos::presolve::Multipliers;
@@ -36,17 +39,22 @@ using biyos::presolve::Reduction;
 using biyos::presolve::Step;
 using biyos::test::column;
 using biyos::test::Contract;
+using biyos::test::Corner;
 using biyos::test::Line;
 using biyos::test::presolve_env;
 using biyos::test::reduction_of;
 using biyos::test::registered;
 using biyos::test::Sides;
 using biyos::test::sides_of;
+using biyos::test::slack_corner;
 
 constexpr std::array<Real, 4> kGradient{2.0, -2.0, -2.0, 1.0};
 constexpr std::array<Real, 4> kRowsAtSolution{-1.0, 0.0, 0.0, -0.5};
 constexpr std::array<Real, 4> kBoundsAtSolution{3.0, 0.0, 0.0, 1.0};
 constexpr Index kBooked = 3;
+constexpr std::array kStatuses{Status::Basic, Status::Lower, Status::Upper, Status::Zero};
+constexpr std::size_t kStride = 7;
+constexpr std::array<Real, 3> kSigns{0.0, 1.0, -1.0};
 
 Reduction every_brick_fires()
 {
@@ -97,6 +105,60 @@ std::vector<Real> residual_of(const Matrix &matrix, const Multipliers &multiplie
     return residual;
 }
 
+void spell(std::size_t &code, std::vector<Status> &statuses)
+{
+    for (Status &status : statuses)
+    {
+        status = kStatuses[code % kStatuses.size()];
+        code /= kStatuses.size();
+    }
+}
+
+std::size_t n_corners(const Matrix &matrix)
+{
+    std::size_t corners = 1;
+    for (Index k = 0; k < matrix.n_rows() + matrix.n_columns(); ++k)
+    {
+        corners *= kStatuses.size();
+    }
+    return corners;
+}
+
+Corner corner_at(const Matrix &matrix, std::size_t code, Real sign)
+{
+    Corner corner = slack_corner(matrix);
+    std::ranges::fill(corner.z, sign);
+    spell(code, corner.rows);
+    spell(code, corner.columns);
+    return corner;
+}
+
+std::vector<bool> basic_records(const Matrix &matrix, const Corner &corner)
+{
+    std::vector<bool> basic;
+    for (Index i = 0; i < matrix.n_rows(); ++i)
+    {
+        basic.push_back(matrix.row(i).kept && corner.rows[to_size(i)] == Status::Basic);
+    }
+    for (const Status status : corner.columns)
+    {
+        basic.push_back(status == Status::Basic);
+    }
+    return basic;
+}
+
+bool rests(const Matrix &matrix, const Corner &corner)
+{
+    for (Index j = 0; j < matrix.n_columns(); ++j)
+    {
+        if (matrix.column(j).booked && corner.columns[to_size(j)] == Status::Basic)
+        {
+            return false;
+        }
+    }
+    return true;
+}
+
 class ReductionTest : public Contract<Presolver, presolve_env>
 {
   protected:
@@ -120,6 +182,23 @@ class ReductionTest : public Contract<Presolver, presolve_env>
         for (const Step &step : std::views::reverse(reduction_.steps))
         {
             brick_->undo(reduction_.matrix, step, sides.box(), multipliers);
+        }
+    }
+
+    void undo(Corner &corner) const
+    {
+        const Sides sides = sides_of(reduction_.matrix);
+        for (const Step &step : std::views::reverse(reduction_.steps))
+        {
+            brick_->undo(reduction_.matrix, step, sides.box(), corner.vertex());
+        }
+    }
+
+    void forward(Corner &corner) const
+    {
+        for (const Step &step : reduction_.steps)
+        {
+            brick_->forward(reduction_.matrix, step, corner.statuses());
         }
     }
 
@@ -163,6 +242,89 @@ TEST_P(ReductionTest, Residual)
     EXPECT_TRUE(std::ranges::equal(residual_of(reduction_.matrix, multipliers), before, identical));
     undo(multipliers);
     EXPECT_TRUE(std::ranges::equal(residual_of(reduction_.matrix, multipliers), before, identical));
+}
+
+TEST_P(ReductionTest, BasisCount)
+{
+    const Matrix &matrix = reduction_.matrix;
+    for (std::size_t code = 0; code < n_corners(matrix); code += kStride)
+    {
+        for (const Real sign : kSigns)
+        {
+            Corner corner = corner_at(matrix, code, sign);
+            const auto presolved = std::ranges::count(basic_records(matrix, corner), true);
+            undo(corner);
+            const auto mapped = std::ranges::count(corner.rows, Status::Basic) +
+                                std::ranges::count(corner.columns, Status::Basic);
+            ASSERT_EQ(mapped, presolved + matrix.n_removed()) << code;
+        }
+    }
+}
+
+TEST_P(ReductionTest, BasisStale)
+{
+    const Matrix &matrix = reduction_.matrix;
+    for (std::size_t code = 0; code < n_corners(matrix); code += kStride)
+    {
+        Corner stale = corner_at(matrix, code, 1.0);
+        Corner clean = stale;
+        for (Index i = 0; i < matrix.n_rows(); ++i)
+        {
+            Status &status = clean.rows[to_size(i)];
+            status = matrix.row(i).kept ? status : Status::Basic;
+        }
+        undo(stale);
+        undo(clean);
+        ASSERT_EQ(stale.rows, clean.rows) << code;
+        ASSERT_EQ(stale.columns, clean.columns) << code;
+    }
+}
+
+TEST_P(ReductionTest, BasisRoundTrip)
+{
+    const Matrix &matrix = reduction_.matrix;
+    for (std::size_t code = 0; code < n_corners(matrix); code += kStride)
+    {
+        for (const Real sign : kSigns)
+        {
+            const Corner presolved = corner_at(matrix, code, sign);
+            if (!rests(matrix, presolved))
+            {
+                continue;
+            }
+            Corner mapped = presolved;
+            undo(mapped);
+            Corner back = mapped;
+            forward(back);
+            ASSERT_EQ(basic_records(matrix, back), basic_records(matrix, presolved)) << code;
+            back.lambda = presolved.lambda;
+            back.z = presolved.z;
+            undo(back);
+            ASSERT_EQ(back.rows, mapped.rows) << code;
+            ASSERT_EQ(back.columns, mapped.columns) << code;
+        }
+    }
+}
+
+TEST_P(ReductionTest, BasisForwardRests)
+{
+    const Matrix &matrix = reduction_.matrix;
+    for (std::size_t code = 0; code < n_corners(matrix); code += kStride)
+    {
+        Corner corner = corner_at(matrix, code, 0.0);
+        forward(corner);
+        for (const Step &step : reduction_.steps)
+        {
+            if (step.row != biyos::presolve::kNone)
+            {
+                ASSERT_EQ(corner.rows[to_size(step.row)], Status::Basic) << code;
+            }
+            else
+            {
+                ASSERT_NE(corner.columns[to_size(step.column)], Status::Basic) << code;
+            }
+        }
+    }
 }
 
 INSTANTIATE_TEST_SUITE_P(Bricks,
