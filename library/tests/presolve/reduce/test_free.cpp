@@ -141,15 +141,15 @@ TEST_F(FreeTest, Undo)
 {
     const Reduction reduction = reduced(free_pair());
     std::array<Real, 2> lambda{5.0, 0.0};
-    std::array<Real, 2> z{0.5, -0.5};
+    std::array<Real, 2> z{-0.0, -0.0};
     made("free")->undo(reduction.matrix,
                        reduction.steps[0],
                        sides_of(reduction.matrix).box(),
                        Multipliers{.rows = lambda, .bounds = z});
     EXPECT_TRUE(identical(lambda[0], 5.0));
     EXPECT_TRUE(identical(lambda[1], 0.0));
-    EXPECT_TRUE(identical(z[0], 0.5));
-    EXPECT_TRUE(identical(z[1], -0.5));
+    EXPECT_TRUE(identical(z[0], -0.0));
+    EXPECT_TRUE(identical(z[1], -0.0));
 }
 
 TEST_F(FreeTest, Forward)
@@ -171,7 +171,7 @@ TEST_F(FreeTest, BasisUndo)
     const Reduction reduction = reduced(free_pair());
     Corner corner = slack_corner(reduction.matrix);
     corner.lambda = {5.0, 0.0};
-    corner.z = {0.5, -0.5};
+    corner.z = {-0.0, -0.0};
     corner.rows = {Status::Upper, Status::Lower};
     corner.columns = {Status::Lower, Status::Basic};
     made("free")->undo(reduction.matrix,
@@ -182,8 +182,8 @@ TEST_F(FreeTest, BasisUndo)
     EXPECT_EQ(corner.columns, (std::vector{Status::Lower, Status::Basic}));
     EXPECT_TRUE(identical(corner.lambda[0], 5.0));
     EXPECT_TRUE(identical(corner.lambda[1], 0.0));
-    EXPECT_TRUE(identical(corner.z[0], 0.5));
-    EXPECT_TRUE(identical(corner.z[1], -0.5));
+    EXPECT_TRUE(identical(corner.z[0], -0.0));
+    EXPECT_TRUE(identical(corner.z[1], -0.0));
 }
 
 TEST_F(FreeTest, ForwardNonbasic)

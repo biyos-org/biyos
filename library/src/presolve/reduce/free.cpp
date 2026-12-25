@@ -38,20 +38,20 @@ void Free::do_reduce(const Queue &queue, Reduction &reduction, Queue &)
     }
 }
 
-void Free::do_undo(const Matrix &matrix,
+void Free::do_undo(const Matrix &,
                    const Step &step,
                    const Box &,
                    const Multipliers &multipliers) const noexcept
 {
-    drop(matrix, step.row, multipliers);
+    multipliers.rows[to_size(step.row)] = 0.0;
 }
 
-void Free::do_undo_basis(const Matrix &matrix,
+void Free::do_undo_basis(const Matrix &,
                          const Step &step,
                          const Box &,
                          const Vertex &vertex) const noexcept
 {
-    drop(matrix, step.row, vertex.multipliers);
+    vertex.multipliers.rows[to_size(step.row)] = 0.0;
     vertex.statuses.rows[to_size(step.row)] = Status::Basic;
 }
 
