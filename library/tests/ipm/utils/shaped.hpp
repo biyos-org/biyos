@@ -51,6 +51,7 @@ class Shaped final : public ipm::Problem
         seen.assign(x.begin(), x.end());
         return reweighted;
     }
+    void follow(const ipm::Bounds &box) noexcept override { held = box; }
     std::optional<Real> restoration_scale(std::span<const Real>) const override { return scale; }
     std::span<const ipm::Conic> cones() const override { return conics; }
 
@@ -68,6 +69,7 @@ class Shaped final : public ipm::Problem
     std::vector<Real> seen;
     std::vector<Real> slopes;
     ipm::Standing standing;
+    ipm::Bounds held;
     Real steepness = 0.0;
     Real trial_row = 0.0;
     Real trial_value = 0.0;

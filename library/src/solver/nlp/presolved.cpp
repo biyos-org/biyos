@@ -261,6 +261,11 @@ bool Presolved::reweight(const ipm::Standing &standing, std::span<const Real> x)
     return problem_.reweight(original, x);
 }
 
+void Presolved::follow(const ipm::Bounds &box) noexcept
+{
+    problem_.follow(box);
+}
+
 bool Presolved::linear() const
 {
     return problem_.linear();

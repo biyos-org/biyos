@@ -189,6 +189,15 @@ Form::Form(Problem &problem, const Lookup &lookup)
             .hessian =
                 std::vector<Real>(hessian_ ? to_size(problem.hessian_pattern().entries()) : 0)}
 {
+    publish();
+}
+
+void Form::publish() noexcept
+{
+    const Box &own = original_.variables.box;
+    ipm::expand(layout_.variables, relaxed_.x.lower, own.lower, work_.x);
+    ipm::expand(layout_.variables, relaxed_.x.upper, own.upper, work_.gradient);
+    problem_.follow({.lower = work_.x, .upper = work_.gradient, .own = original_.variables.own});
 }
 
 Counts Form::counts() const noexcept

@@ -237,9 +237,11 @@ class Recorded final : public biyos::ipm::Problem
         point.assign(x.begin(), x.end());
         return true;
     }
+    void follow(const biyos::ipm::Bounds &box) noexcept override { held = box; }
 
     Reals slopes;
     biyos::ipm::Standing standing;
+    biyos::ipm::Bounds held;
     Reals point;
 
   private:
@@ -413,6 +415,20 @@ TEST_F(PresolvedTest, Reweight)
     EXPECT_TRUE(presolved.reweight(kStanding, x));
     expect_same(recorded.standing, kStanding);
     EXPECT_EQ(recorded.point, x);
+}
+
+TEST_F(PresolvedTest, Followed)
+{
+    const Model model = lines();
+    Problem problem = adapt(model);
+    Recorded recorded(problem);
+    const Reduction reduction = removed(model);
+    Presolved presolved(recorded, reduction, engine());
+    const biyos::ipm::Bounds box = presolved.variable_bounds();
+    presolved.follow(box);
+    EXPECT_EQ(recorded.held.lower.data(), box.lower.data());
+    EXPECT_EQ(recorded.held.upper.data(), box.upper.data());
+    EXPECT_EQ(recorded.held.own.data(), box.own.data());
 }
 
 TEST_F(PresolvedTest, Slopes)

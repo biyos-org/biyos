@@ -137,6 +137,8 @@ class Marked final : public biyos::ipm::Problem
         return at.mu > 0.0;
     }
 
+    void follow(const Bounds &box) noexcept override { held = box; }
+
     std::optional<Real> restoration_scale(std::span<const Real> x) const override
     {
         record("restoration_scale");
@@ -152,6 +154,7 @@ class Marked final : public biyos::ipm::Problem
     mutable std::vector<std::string> calls;
     std::vector<Real> points;
     const Standing *standing = nullptr;
+    Bounds held;
 
   private:
     void record(const std::string &name) const { calls.push_back(name); }
@@ -243,4 +246,12 @@ TEST_F(BoxedTest, Barrier)
     EXPECT_EQ(base_.points.size(), 2 * kPoint.size());
     EXPECT_EQ(boxed_.restoration_scale(kPoint), kPoint[0] + kScale);
     EXPECT_TRUE(boxed_.linear());
+}
+
+TEST_F(BoxedTest, Followed)
+{
+    boxed_.follow(node());
+    EXPECT_EQ(base_.held.lower.data(), kNodeLower.data());
+    EXPECT_EQ(base_.held.upper.data(), kNodeUpper.data());
+    EXPECT_EQ(base_.held.own.data(), kBands.data());
 }

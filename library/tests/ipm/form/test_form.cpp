@@ -29,6 +29,7 @@
 #include <limits>
 #include <optional>
 #include <random>
+#include <span>
 #include <vector>
 
 namespace
@@ -122,6 +123,11 @@ void expect_slice(const Slice &slice,
     EXPECT_EQ(slice.selection.columns, columns);
     EXPECT_EQ(slice.selection.signs, signs);
     EXPECT_EQ(slice.selection.offsets, offsets);
+}
+
+std::vector<Real> copied(std::span<const Real> values)
+{
+    return {values.begin(), values.end()};
 }
 
 std::vector<Real> drawn(std::mt19937 &generator, std::size_t size)
@@ -575,6 +581,23 @@ TEST_F(FormTest, Slopes)
     built.reweight({.slopes = slopes}, x);
     EXPECT_EQ(shaped.seen, (std::vector<Real>{0.25, 2.0, 0.75}));
     EXPECT_EQ(shaped.slopes, (std::vector<Real>{-3.0, 0.0, 0.5}));
+}
+
+TEST_F(FormTest, Followed)
+{
+    Shaped shaped;
+    shaped.size = {.variables = 3, .rows = 1};
+    shaped.lower = {0.0, 2.0, -kInfinity};
+    shaped.upper = {1.0, 2.0, 1.0};
+    shaped.own = std::vector<Band>(3);
+    shaped.columns = Columns(1, {0, 0, 0, 0}, {});
+    shaped.triangle = Pattern(3, {0, 1, 2, 3}, {0, 1, 2});
+    const Form built = form(shaped);
+    const std::vector<Real> &lower = built.relaxed().x.lower;
+    const std::vector<Real> &upper = built.relaxed().x.upper;
+    EXPECT_EQ(copied(shaped.held.lower), (std::vector<Real>{lower[0], 2.0, lower[1]}));
+    EXPECT_EQ(copied(shaped.held.upper), (std::vector<Real>{upper[0], 2.0, upper[1]}));
+    EXPECT_EQ(shaped.held.own.size(), shaped.own.size());
 }
 
 TEST_F(FormTest, Slices)

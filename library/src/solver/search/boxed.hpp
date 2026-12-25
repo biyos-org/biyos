@@ -34,6 +34,7 @@ class Boxed final : public ipm::Problem
                  std::span<Real> values) override;
     bool weighted() const override;
     bool reweight(const ipm::Standing &at, std::span<const Real> x) override;
+    void follow(const ipm::Bounds &box) noexcept override;
     std::optional<Real> restoration_scale(std::span<const Real> x) const override;
     bool linear() const override;
 

@@ -119,6 +119,8 @@ class Form
   private:
     Form(Problem &problem, const Lookup &lookup);
 
+    void publish() noexcept;
+
     struct Workspace
     {
         std::vector<Real> x;
