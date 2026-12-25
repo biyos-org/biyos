@@ -431,6 +431,7 @@ biyos_add_test(test_solver
     solver/bound/test_open.cpp
     solver/bound/test_rounding.cpp
     solver/bound/test_underflow.cpp
+    solver/claim/test_undefined.cpp
     solver/lp/test_form.cpp
     solver/mpcc/test_claim.cpp
     solver/mpcc/test_lift.cpp
@@ -442,6 +443,7 @@ biyos_add_test(test_solver
     solver/pinned/test_standing.cpp
     solver/pinned/test_vacant.cpp
     solver/propagate/test_solve.cpp
+    solver/search/utils/mixed.cpp
     solver/test_audit.cpp
     solver/test_lagrangian.cpp
     solver/test_point.cpp
@@ -457,7 +459,7 @@ biyos_add_test(test_solver
     solver/utils/equilibrium.cpp
     solver/utils/models.cpp
     solver/utils/pinned.cpp)
-target_include_directories(test_solver PRIVATE linalg/utils model/utils presolve/utils solver/utils utils)
+target_include_directories(test_solver PRIVATE linalg/utils model/utils presolve/utils solver/search/utils solver/utils utils)
 target_link_libraries(test_solver PRIVATE biyos_internal)
 
 biyos_add_test(test_search
