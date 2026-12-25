@@ -1,10 +1,13 @@
 import unittest
 from math import inf
 from pathlib import Path
+from sys import float_info
 
 import catalog
 import entries
 import fake
+
+LARGEST = "1.7976931348623157e308"
 
 
 def option(name):
@@ -80,4 +83,11 @@ class OptionsPageTest(unittest.TestCase):
         )
         self.assertEqual(entries.number(1000.0), "1000")
         self.assertEqual(entries.number(2147483647), "2147483647")
+        self.assertEqual(
+            entries.number(9223372036854775807), "9223372036854775807"
+        )
+        self.assertEqual(entries.number(9007199254740992.0), "9007199254740992")
+        self.assertEqual(entries.number(1e16), "1e16")
+        self.assertEqual(entries.number(1.5e300), "1.5e300")
+        self.assertEqual(entries.number(float_info.max), LARGEST)
         self.assertEqual(entries.number(-inf), "−∞")

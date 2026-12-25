@@ -4,6 +4,7 @@ from math import inf
 PAGE = "options.qmd"
 INFINITE = {inf: "∞", -inf: "−∞"}
 PLAIN_FROM = 0.1
+PLAIN_BELOW = 1e16
 HEADER = ("Macro", "Id", "Kind", "Default", "Accepts")
 RULE = ("-" * 37, "-" * 3 + ":", "-" * 11, "-" * 37, "-" * 37)
 
@@ -11,11 +12,11 @@ RULE = ("-" * 37, "-" * 3 + ":", "-" * 11, "-" * 37, "-" * 37)
 def number(value):
     if value in INFINITE:
         return INFINITE[value]
-    if float(value).is_integer():
-        return str(int(value))
-    if abs(value) < PLAIN_FROM:
-        return format(Decimal(repr(value)), "e")
-    return repr(value)
+    if isinstance(value, int):
+        return str(value)
+    if value and not PLAIN_FROM <= abs(value) < PLAIN_BELOW:
+        return format(Decimal(repr(value)), "e").replace("e+", "e")
+    return str(int(value)) if value.is_integer() else repr(value)
 
 
 def shown(option):

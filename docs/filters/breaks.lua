@@ -1,15 +1,28 @@
 local kEscapes = {["&"] = "&amp;", ["<"] = "&lt;", [">"] = "&gt;", ['"'] = "&quot;"}
 
+local kLongest = 30
+
 local function escaped(text)
     return (text:gsub('[&<>"]', kEscapes))
+end
+
+local function split(text, pattern)
+    local out = {}
+    for part in text:gmatch(pattern) do
+        if part ~= "" then
+            out[#out + 1] = part
+        end
+    end
+    return out
 end
 
 local function pieces(text)
     local out = {}
     for run, gap in text:gmatch("([^ ]*)( *)") do
         local parts = {}
-        for part in run:gmatch("[^_]*_?") do
-            if part ~= "" then
+        for _, word in ipairs(split(run, "[^_]*_?")) do
+            local pattern = #word > kLongest and "[^.]*%.?" or ".*"
+            for _, part in ipairs(split(word, pattern)) do
                 parts[#parts + 1] = '<span class="run">' .. escaped(part) .. "</span>"
             end
         end

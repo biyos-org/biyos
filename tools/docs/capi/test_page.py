@@ -94,7 +94,8 @@ class PageTest(unittest.TestCase):
             text,
         )
         self.assertRegex(text, r"\| -{20,} \| -+: \|")
-        self.assertIn(": Codes", text)
+        self.assertIn("::: {.values}\n| Name", text)
+        self.assertIn(": Codes\n:::", text)
         self.assertIn("::: {.meta}\n[since 0.1.0]{.since}\n:::", text)
         self.assertNotIn("Takes", text)
 
