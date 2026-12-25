@@ -71,11 +71,11 @@ Real chord_slope(Interval operand, Real level) noexcept
 {
     const Real lower = operand.lower();
     const Real upper = operand.upper();
-    if (upper <= level || !bounded(lower) || !bounded(upper))
+    if (upper <= level || !bounded(lower))
     {
         return 0.0;
     }
-    return std::fmin((upper - level) / (upper - lower), 1.0);
+    return bounded(upper) ? std::fmin((upper - level) / (upper - lower), 1.0) : 1.0;
 }
 
 Interval kept_part(Real coefficient) noexcept
