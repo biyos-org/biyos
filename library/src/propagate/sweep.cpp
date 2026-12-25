@@ -3,6 +3,7 @@
 #include "core/numbers.hpp"
 #include "core/numeric/identical.hpp"
 #include "core/numeric/tolerances.hpp"
+#include "core/numeric/zero.hpp"
 #include "expr/analysis/intervals/enclosure.hpp"
 #include "expr/analysis/intervals/interval.hpp"
 #include "expr/analysis/intervals/powers.hpp"
@@ -80,8 +81,7 @@ Sweep::Sweep(const Model &model, const Rows &rows, const Tolerances &tolerances)
       values_(rows.widest(), Interval::entire()), suffixes_(rows.widest(), Interval::entire()),
       weights_(rows.widest()), saved_(arity_of(graph_), Interval::entire()),
       held_(to_size(graph_.size())), queued_(rows.all().size(), 1), next_(rows.all().size(), 0),
-      bounds_{.lower = std::vector<Real>(bands_.size()), .upper = std::vector<Real>(bands_.size())},
-      marks_{.lower = std::vector<Real>(bands_.size()), .upper = std::vector<Real>(bands_.size())}
+      bounds_{.lower = std::vector<Real>(bands_.size()), .upper = std::vector<Real>(bands_.size())}
 {
     heap_.reserve(to_size(graph_.size()));
     for (Index j = 0; j < model.n_variables(); ++j)
@@ -108,8 +108,6 @@ std::optional<Proof> Sweep::load_columns(const Bounds &box)
         };
         bounds_.lower[k] = column.lower;
         bounds_.upper[k] = column.upper;
-        marks_.lower[k] = mark_of(column.kind, column.lower, tolerances_);
-        marks_.upper[k] = mark_of(column.kind, column.upper, tolerances_);
         columns_[k] = interval_of(column, bands_[k], tolerances_);
         if (columns_[k].is_empty())
         {
@@ -315,8 +313,8 @@ std::optional<Proof> Sweep::commit(Step &step)
         {
             continue;
         }
-        const bool raised = tighten_lower(j, bound_of(kind, column.lower()));
-        const bool dropped = tighten_upper(j, bound_of(kind, column.upper()));
+        const bool raised = tighten_lower(j, unsigned_zero(column.lower()));
+        const bool dropped = tighten_upper(j, unsigned_zero(column.upper()));
         step.moved += static_cast<Index>(raised) + static_cast<Index>(dropped);
         if (raised || dropped)
         {
@@ -337,11 +335,10 @@ void Sweep::requeue(Index column)
 bool Sweep::tighten_lower(Index column, Real end)
 {
     const auto k = to_size(column);
-    if (tolerances_.satisfies_upper(end, marks_.lower[k], bands_[k]))
+    if (tolerances_.satisfies_upper(end, bounds_.lower[k], bands_[k]))
     {
         return false;
     }
-    marks_.lower[k] = end;
     bounds_.lower[k] = end;
     return true;
 }
@@ -349,11 +346,10 @@ bool Sweep::tighten_lower(Index column, Real end)
 bool Sweep::tighten_upper(Index column, Real end)
 {
     const auto k = to_size(column);
-    if (tolerances_.satisfies_lower(end, marks_.upper[k], bands_[k]))
+    if (tolerances_.satisfies_lower(end, bounds_.upper[k], bands_[k]))
     {
         return false;
     }
-    marks_.upper[k] = end;
     bounds_.upper[k] = end;
     return true;
 }

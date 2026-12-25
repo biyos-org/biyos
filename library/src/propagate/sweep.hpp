@@ -83,7 +83,6 @@ class Sweep
     std::vector<std::uint8_t> queued_;
     std::vector<std::uint8_t> next_;
     Ends bounds_;
-    Ends marks_;
 };
 
 }

@@ -19,6 +19,8 @@ struct Band
     Real relative = std::numeric_limits<Real>::quiet_NaN();
 };
 
+inline constexpr Band kExactBand{.absolute = 0.0, .relative = 0.0};
+
 struct Noisy
 {
     Real value = 0.0;
@@ -51,7 +53,6 @@ class Tolerances
     static Real allowance_of(Real bound, Band band) noexcept;
     Range accepted(Real lower, Real upper, Band own) const noexcept;
     Range assured(Real lower, Real upper, Band own) const noexcept;
-    Range integral(Real lower, Real upper) const noexcept;
     Real weight(Real bound, Band own) const noexcept;
     static Real violation_unit(std::span<const Real> weights) noexcept;
     static Real violation_scale(std::span<const Real> weights) noexcept;

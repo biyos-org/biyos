@@ -507,61 +507,6 @@ TEST(ToleranceTest, AssuredInfinity)
     EXPECT_EQ(largest.upper, kLargest);
 }
 
-TEST(ToleranceTest, Integral)
-{
-    const Tolerances tolerances = defaults();
-    const Tolerances::Range inner = tolerances.integral(2.5, 4.5);
-    EXPECT_LE(inner.lower, 3.0 - 1e-5);
-    EXPECT_NEAR(inner.lower, 3.0 - 1e-5, 1e-14);
-    EXPECT_GE(inner.upper, 4.0 + 1e-5);
-    EXPECT_NEAR(inner.upper, 4.0 + 1e-5, 1e-14);
-    const Tolerances::Range near = tolerances.integral(2.0 + 5e-6, 5.0);
-    EXPECT_EQ(near.lower, 2.0 + 5e-6);
-    EXPECT_EQ(near.upper, 5.0);
-    const Tolerances::Range none = tolerances.integral(2.3, 2.6);
-    EXPECT_GT(none.lower, none.upper);
-}
-
-TEST(ToleranceTest, IntegralInfinity)
-{
-    const Tolerances tolerances = defaults();
-    const Tolerances::Range free = tolerances.integral(-kInfinity, kInfinity);
-    EXPECT_EQ(free.lower, -kInfinity);
-    EXPECT_EQ(free.upper, kInfinity);
-    const Tolerances::Range empty = tolerances.integral(kInfinity, -kInfinity);
-    EXPECT_GT(empty.lower, empty.upper);
-    const Tolerances::Range largest = tolerances.integral(-kLargest, kLargest);
-    EXPECT_EQ(largest.lower, -kLargest);
-    EXPECT_EQ(largest.upper, kLargest);
-}
-
-TEST(ToleranceTest, IntegralKeeps)
-{
-    const Tolerances tolerances = defaults();
-    std::mt19937_64 random(kSeed);
-    std::uniform_int_distribution<int> whole(-1000, 1000);
-    std::uniform_real_distribution<Real> reach(0.0, 3.0);
-    for (int draw = 0; draw < kDraws; ++draw)
-    {
-        const Real k = whole(random);
-        for (const Real offset : {-1e-5, -5e-6, 0.0, 5e-6, 1e-5})
-        {
-            const Real x = k + offset;
-            if (!tolerances.is_integral(x))
-            {
-                continue;
-            }
-            const Tolerances::Range point = tolerances.integral(x, x);
-            EXPECT_EQ(point.lower, x);
-            EXPECT_EQ(point.upper, x);
-            const Tolerances::Range range =
-                tolerances.integral(x - reach(random), x + reach(random));
-            EXPECT_LE(range.lower, x);
-            EXPECT_GE(range.upper, x);
-        }
-    }
-}
-
 TEST(ToleranceTest, BarrierFloor)
 {
     EXPECT_EQ(Tolerances::barrier_floor(0.0), std::numeric_limits<Real>::epsilon());

@@ -16,6 +16,7 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <cstddef>
 #include <limits>
 #include <vector>
 
@@ -39,9 +40,11 @@ using biyos::test::continuous;
 using biyos::test::FbbtTest;
 using biyos::test::field_of;
 using biyos::test::integer;
+using biyos::test::Quadratic;
 
 constexpr Real kNear = 1e-5;
 constexpr Real kInside = 0.9;
+constexpr Real kCoarse = 1e16;
 constexpr int kPasses = 8;
 constexpr Real kNaN = std::numeric_limits<Real>::quiet_NaN();
 
@@ -97,6 +100,11 @@ Model single(const Variable &x, Real lower, Real upper)
     return model;
 }
 
+Quadratic square_of(Index column)
+{
+    return {{.row = column, .column = column, .coefficient = 1.0}};
+}
+
 Model unary(int op, Real lower, Real upper, Real side_lower, Real side_upper)
 {
     Model model;
@@ -110,6 +118,19 @@ bool within(Real value, Real lower, Real upper)
 {
     return lower - kNear <= value && value <= upper + kNear;
 }
+
+class IntegerTest : public FbbtTest
+{
+  protected:
+    Real raised_to(Real side)
+    {
+        const Model model = single(integer(0.0, 10.0), side, kInfinity);
+        Box box = box_of(model);
+        EXPECT_FALSE(tighten(model, box).empty);
+        EXPECT_EQ(box.upper[0], 10.0);
+        return box.lower[0];
+    }
+};
 
 TEST_F(FbbtTest, Halving)
 {
@@ -186,6 +207,56 @@ TEST_F(FbbtTest, Infeasible)
     EXPECT_EQ(field_of(messages_[0], "index"), "0");
 }
 
+TEST_F(FbbtTest, KeptBox)
+{
+    Model model = pair(continuous(0.0, 1.0), continuous(0.0, 1.0));
+    add_row(model, sum_of(model, 1.0, 1.0), 1.0, kInfinity);
+    add_row(model, sum_of(model, 1.0, 0.0), -kInfinity, 0.25);
+    add_row(model, sum_of(model, 0.0, 1.0), -kInfinity, 0.25);
+    Box box = box_of(model);
+    const Tightening result = tighten(model, box);
+    EXPECT_TRUE(result.empty);
+    EXPECT_EQ(result.passes, 2);
+    EXPECT_EQ(field_of(iterations_.at(0), "moved"), "2");
+    EXPECT_EQ(box.lower, (std::vector{0.0, 0.0}));
+    EXPECT_EQ(box.upper, (std::vector{1.0, 1.0}));
+}
+
+TEST_F(FbbtTest, Crossing)
+{
+    Model model = pair(continuous(0.0, 1.0), continuous(0.0, 1.0));
+    add_row(model, sum_of(model, 1.0, 1.0), 2.0000039, kInfinity);
+    Box box = box_of(model);
+    EXPECT_FALSE(tighten(model, box).empty);
+    for (std::size_t j = 0; j < 2; ++j)
+    {
+        EXPECT_EQ(box.upper[j], 1.0);
+        EXPECT_GT(box.lower[j], 1.0);
+        EXPECT_TRUE(tolerances().satisfies_upper(box.lower[j], 1.0));
+    }
+}
+
+TEST_F(FbbtTest, RoundedTotal)
+{
+    Model model;
+    model.add_variables(std::vector<Variable>(3, continuous(0.0, 0.1)));
+    const Index row = add_function(model,
+                                   kCoarse,
+                                   {{.variable = 0, .coefficient = 1.0},
+                                    {.variable = 1, .coefficient = 1.0},
+                                    {.variable = 2, .coefficient = 1.0}},
+                                   {});
+    add_row(model, row, kCoarse + 6.0, kInfinity);
+    model.set_tolerances(biyos::Family::Constraint,
+                         std::array<Index, 1>{0},
+                         std::array{0.0},
+                         std::array{0.0});
+    Box box = box_of(model);
+    EXPECT_TRUE(tighten(model, box).empty);
+    ASSERT_EQ(messages_.size(), 1U);
+    EXPECT_EQ(messages_[0].text, "constraint 0 proves the box empty");
+}
+
 TEST_F(FbbtTest, CrossedColumn)
 {
     const Model model = single(continuous(0.0, 1.0), 0.0, 1.0);
@@ -206,35 +277,30 @@ TEST_F(FbbtTest, CrossedRow)
     EXPECT_EQ(result.passes, 0);
 }
 
-TEST_F(FbbtTest, Integral)
+TEST_F(IntegerTest, Side)
 {
     const Real inttol = biyos::Lookup(env_.options()).get_double(biyos::Option::IntTol);
-    const Model near = single(integer(0.0, 10.0), 2.0 + inttol / 2, kInfinity);
-    Box box = box_of(near);
-    tighten(near, box);
-    EXPECT_DOUBLE_EQ(box.lower[0], 2.0);
-    const Model half = single(integer(0.0, 10.0), 2.5, kInfinity);
-    box = box_of(half);
-    tighten(half, box);
-    EXPECT_DOUBLE_EQ(box.lower[0], 3.0);
-    EXPECT_DOUBLE_EQ(box.upper[0], 10.0);
+    const Real allowance = tolerances().allowance(2.0, {});
+    ASSERT_LT(allowance, inttol / 2);
+    EXPECT_EQ(raised_to(2.0 + allowance / 2), 2.0);
+    EXPECT_EQ(raised_to(2.0 + inttol / 2), 3.0);
+    EXPECT_EQ(raised_to(2.5), 3.0);
 }
 
-TEST_F(FbbtTest, NearIntegralBound)
+TEST_F(IntegerTest, NearBound)
 {
-    const Real inttol = biyos::Lookup(env_.options()).get_double(biyos::Option::IntTol);
-    const Model above = single(integer(2.0 + inttol / 2, 5.0), -kInfinity, kInfinity);
-    Box box = box_of(above);
-    EXPECT_EQ(tighten(above, box).passes, 1);
-    EXPECT_DOUBLE_EQ(box.lower[0], 2.0 + inttol / 2);
-    const Model below = single(integer(2.0 - inttol / 2, 5.0 - inttol / 2), -kInfinity, kInfinity);
-    box = box_of(below);
-    EXPECT_EQ(tighten(below, box).passes, 1);
-    EXPECT_DOUBLE_EQ(box.lower[0], 2.0 - inttol / 2);
-    EXPECT_DOUBLE_EQ(box.upper[0], 5.0 - inttol / 2);
+    const Real half = tolerances().allowance(2.0, {}) / 2;
+    for (const Real shift : {half, -half})
+    {
+        const Model model = single(integer(2.0 + shift, 5.0 - shift), -kInfinity, kInfinity);
+        Box box = box_of(model);
+        EXPECT_EQ(tighten(model, box).passes, 1);
+        EXPECT_EQ(box.lower[0], 2.0 + shift);
+        EXPECT_EQ(box.upper[0], 5.0 - shift);
+    }
 }
 
-TEST_F(FbbtTest, FractionalBounds)
+TEST_F(IntegerTest, FractionalBounds)
 {
     const Model model = single(integer(0.5, 3.7), -kInfinity, kInfinity);
     Box box = box_of(model);
@@ -243,7 +309,18 @@ TEST_F(FbbtTest, FractionalBounds)
     EXPECT_DOUBLE_EQ(box.upper[0], 3.0);
 }
 
-TEST_F(FbbtTest, NoInteger)
+TEST_F(IntegerTest, NegativeZero)
+{
+    const Model model = single(integer(-5.0, 5.0), -0.5, 0.5);
+    Box box = box_of(model);
+    EXPECT_FALSE(tighten(model, box).empty);
+    EXPECT_EQ(box.lower[0], 0.0);
+    EXPECT_FALSE(std::signbit(box.lower[0]));
+    EXPECT_EQ(box.upper[0], 0.0);
+    EXPECT_FALSE(std::signbit(box.upper[0]));
+}
+
+TEST_F(IntegerTest, NoInteger)
 {
     const Model model = single(integer(0.3, 0.6), -kInfinity, kInfinity);
     Box box = box_of(model);
@@ -319,6 +396,27 @@ TEST_F(FbbtTest, Twice)
     EXPECT_LT(box.upper[0], 3.0);
 }
 
+TEST_F(FbbtTest, Square)
+{
+    Model model;
+    model.add_variables(std::array{continuous(-10.0, 10.0)});
+    add_row(model, add_function(model, 0.0, {}, square_of(0)), -kInfinity, 4.0);
+    Box box = box_of(model);
+    EXPECT_FALSE(tighten(model, box).empty);
+    EXPECT_NEAR(box.lower[0], -2.0, kNear);
+    EXPECT_NEAR(box.upper[0], 2.0, kNear);
+}
+
+TEST_F(FbbtTest, SquareSign)
+{
+    Model model = pair(continuous(-10.0, 10.0), continuous(-1000.0, 1000.0));
+    const Index row = add_function(model, 0.0, {{.variable = 1, .coefficient = 1.0}}, square_of(0));
+    add_row(model, row, -kInfinity, 4.0);
+    Box box = box_of(model);
+    EXPECT_FALSE(tighten(model, box).empty);
+    EXPECT_NEAR(box.upper[1], 4.0, kNear);
+}
+
 TEST_F(FbbtTest, Logarithm)
 {
     const Model model = unary(BIYOS_OP_LOG, -5.0, 5.0, 0.0, kInfinity);
@@ -335,6 +433,21 @@ TEST_F(FbbtTest, Root)
     tighten(model, box);
     EXPECT_NEAR(box.upper[0], 4.0, kNear);
     EXPECT_TRUE(within(0.0, box.lower[0], box.upper[0]));
+}
+
+TEST_F(FbbtTest, NegativeZero)
+{
+    Model model;
+    model.add_variables(std::array{continuous(-5.0, 5.0)});
+    const std::array x{model.add_variable_node(0)};
+    const std::array negative{model.add_node(BIYOS_OP_NEG, x, {})};
+    const Offset root = model.add_node(BIYOS_OP_SQRT, negative, {});
+    add_row(model, add_expression(model, root, {}), -kInfinity, 2.0);
+    Box box = box_of(model);
+    EXPECT_FALSE(tighten(model, box).empty);
+    EXPECT_NEAR(box.lower[0], -4.0, kNear);
+    EXPECT_EQ(box.upper[0], 0.0);
+    EXPECT_FALSE(std::signbit(box.upper[0]));
 }
 
 TEST_F(FbbtTest, Division)

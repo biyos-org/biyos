@@ -2,6 +2,7 @@
 
 #include "core/numbers.hpp"
 #include "core/numeric/identical.hpp"
+#include "core/numeric/zero.hpp"
 #include "core/timing/timer.hpp"
 #include "ipm/form/form.hpp"
 #include "ipm/form/iterate.hpp"
@@ -29,11 +30,6 @@ void blend(const Iterate &from, const Iterate &to, Real t, Iterate &out) noexcep
     linalg::blend(from.s, to.s, t, out.s);
     linalg::blend(from.lambda, to.lambda, t, out.lambda);
     linalg::blend(from.w, to.w, t, out.w);
-}
-
-Real unsigned_zero(Real mu) noexcept
-{
-    return mu + 0.0;
 }
 
 void spoil(Iterate &direction) noexcept
