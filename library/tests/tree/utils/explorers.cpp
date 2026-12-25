@@ -44,6 +44,12 @@ Evaluation unresolved(std::optional<Candidate> candidate)
             .candidate = candidate};
 }
 
+Evaluation exact(Evaluation evaluation, Real bound)
+{
+    evaluation.exact = bound;
+    return evaluation;
+}
+
 std::span<const Branch> Fork::split(Index column, Real upper, Real lower)
 {
     changes_ = {Change{.column = column, .side = Side::Upper, .value = upper},

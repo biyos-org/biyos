@@ -465,6 +465,7 @@ add_library(biyos_internal ${internal_kind}
     solver/nlp/refuse.cpp
     solver/nlp/verify.cpp
     solver/pinned.cpp
+    solver/ranges.cpp
     solver/search/boxed.cpp
     solver/search/candidate.cpp
     solver/search/explorer.cpp

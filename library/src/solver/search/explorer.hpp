@@ -53,6 +53,7 @@ class Explorer final : public tree::Explorer
         Point point;
     };
 
+    bool proved(Real proven, Real incumbent) const noexcept;
     bool closed(const tree::Node &node,
                 const NodeResult &solved,
                 Real candidate,

@@ -26,6 +26,7 @@ tree::Evaluation bounded(Real bound, std::optional<tree::Candidate> candidate = 
 tree::Evaluation estimated(Real bound, std::optional<tree::Candidate> candidate = std::nullopt);
 tree::Evaluation infeasible(bool proved);
 tree::Evaluation unresolved(std::optional<tree::Candidate> candidate = std::nullopt);
+tree::Evaluation exact(tree::Evaluation evaluation, Real bound);
 
 class Fork
 {

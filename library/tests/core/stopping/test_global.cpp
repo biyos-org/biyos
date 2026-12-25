@@ -53,6 +53,7 @@ struct Search
     Real proven;
     Index open;
     bool undecided = false;
+    bool refuted = false;
 };
 
 class GlobalTest : public testing::Test
@@ -68,7 +69,8 @@ class GlobalTest : public testing::Test
                            .proven = search.proven,
                            .nodes = nodes,
                            .open = search.open,
-                           .undecided = search.undecided};
+                           .undecided = search.undecided,
+                           .refuted = search.refuted};
         if (search.found)
         {
             record.tree->incumbent = Incumbent{.objective = 10.0, .claim = *search.found};
@@ -160,9 +162,12 @@ TEST_F(GlobalTest, LastNode)
     expect(decided({.found = Claim::Local, .bound = 10.0, .proven = 10.0, .open = 3}, 5),
            TerminationStatus::Optimal,
            Claim::Global);
-    expect(decided({.found = std::nullopt, .bound = kInfinity, .proven = kInfinity, .open = 0}, 5),
-           TerminationStatus::Infeasible,
-           Claim::Global);
+    const Search refuted{.found = std::nullopt,
+                         .bound = kInfinity,
+                         .proven = kInfinity,
+                         .open = 0,
+                         .refuted = true};
+    expect(decided(refuted, 5), TerminationStatus::Infeasible, Claim::Global);
 }
 
 TEST_F(GlobalTest, Deadline)
@@ -186,10 +191,36 @@ TEST_F(GlobalTest, Exhausted)
     expect(decided({.found = Claim::Local, .bound = 0.0, .proven = 0.0, .open = 0}),
            TerminationStatus::LocallySolved,
            Claim::Local);
-    expect(decided({.found = std::nullopt, .bound = kInfinity, .proven = kInfinity, .open = 0}),
-           TerminationStatus::Infeasible,
-           Claim::Global);
+    const Search refuted{.found = std::nullopt,
+                         .bound = kInfinity,
+                         .proven = kInfinity,
+                         .open = 0,
+                         .refuted = true};
+    expect(decided(refuted), TerminationStatus::Infeasible, Claim::Global);
     expect(decided({.found = std::nullopt, .bound = kInfinity, .proven = 0.0, .open = 0}),
+           TerminationStatus::LocallyInfeasible,
+           Claim::Local);
+}
+
+TEST_F(GlobalTest, Refuted)
+{
+    const Search open{.found = std::nullopt,
+                      .bound = kInfinity,
+                      .proven = kInfinity,
+                      .open = 1,
+                      .refuted = true};
+    expect(decided(open), TerminationStatus::NotSolved, Claim::None);
+    const Search found{.found = Claim::Local,
+                       .bound = 0.0,
+                       .proven = 0.0,
+                       .open = 0,
+                       .refuted = true};
+    expect(decided(found), TerminationStatus::LocallySolved, Claim::Local);
+}
+
+TEST_F(GlobalTest, NoExactPoint)
+{
+    expect(decided({.found = std::nullopt, .bound = kInfinity, .proven = kInfinity, .open = 0}),
            TerminationStatus::LocallyInfeasible,
            Claim::Local);
 }

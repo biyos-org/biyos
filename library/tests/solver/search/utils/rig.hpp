@@ -30,6 +30,7 @@ struct Setup
     bool presolve = true;
     std::optional<int> limit = std::nullopt;
     std::optional<Real> time = std::nullopt;
+    std::optional<Real> feasibility = std::nullopt;
 };
 
 class Rig

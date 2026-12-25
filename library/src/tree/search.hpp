@@ -2,6 +2,7 @@
 
 #include "core/bricks/registry.hpp"
 #include "core/numbers.hpp"
+#include "core/numeric/limits.hpp"
 #include "core/options/lookup.hpp"
 #include "core/stopping/convergence/optgap.hpp"
 #include "core/stopping/stopping.hpp"
@@ -39,6 +40,7 @@ struct Evaluation
     Outcome outcome;
     Real bound;
     bool proved;
+    Real exact = -kInfinity;
     std::optional<Candidate> candidate;
 };
 
@@ -46,7 +48,10 @@ struct Bounds
 {
     Real pruning;
     Real proven;
+    bool refuted = false;
 };
+
+Bounds merged(const Node &node, const Evaluation &evaluation) noexcept;
 
 class Explorer
 {
@@ -75,7 +80,9 @@ class Search
     Result run(Explorer &explorer, const Deadline &deadline, Timing timing);
 
   private:
+    const stopping::Report &decided(const Deadline &deadline, Timing timing);
     bool finished(const stopping::Report &report) const noexcept;
+    Result ended(const Deadline &deadline, Timing timing);
     Index selected(Timing timing) const;
     void visit(Explorer &explorer, Index slot, Stream stream);
     Index settle(Explorer &explorer, Index slot, Outcome outcome, const Bounds &bounds);

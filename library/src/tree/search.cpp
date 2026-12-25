@@ -32,23 +32,25 @@ Bounds bounds_of(const Node &node) noexcept
     return {.pruning = node.bound, .proven = node.proven};
 }
 
+}
+
 Bounds merged(const Node &node, const Evaluation &evaluation) noexcept
 {
-    const Bounds held = bounds_of(node);
     const Real bound = evaluation.bound;
+    const bool proved = evaluation.proved;
+    const Bounds held{.pruning = node.bound, .proven = (std::max)(node.proven, evaluation.exact)};
     switch (evaluation.outcome)
     {
     case Outcome::Bounded:
         return {.pruning = (std::max)(held.pruning, bound),
-                .proven = evaluation.proved ? (std::max)(held.proven, bound) : held.proven};
+                .proven = proved ? (std::max)(held.proven, bound) : held.proven,
+                .refuted = proved && bound >= kInfinity};
     case Outcome::Infeasible:
-        return evaluation.proved ? Bounds{.pruning = kInfinity, .proven = kInfinity} : held;
+        return proved ? Bounds{.pruning = kInfinity, .proven = kInfinity, .refuted = true} : held;
     case Outcome::Unresolved:
         return held;
     }
     return held;
-}
-
 }
 
 Search::Search(const Registry &registry, const Lookup &lookup, std::optional<Box> box)
@@ -60,7 +62,7 @@ Search::Search(const Registry &registry, const Lookup &lookup, std::optional<Box
                                       .nodes = 0,
                                       .open = 0,
                                       .undecided = false},
-      closed_{.pruning = kInfinity, .proven = kInfinity}
+      closed_{.pruning = kInfinity, .proven = kInfinity, .refuted = true}
 {
 }
 
@@ -74,21 +76,31 @@ Result Search::run(Explorer &explorer, const Deadline &deadline, Timing timing)
     for (;;)
     {
         refresh();
-        stopping::Record record;
-        record.tree = tree_;
-        record.deadline = &deadline;
-        const Report &report = policy_.decide(record, timing);
-        if (finished(report))
+        if (finished(decided(deadline, timing)))
         {
-            return {.report = report, .tree = tree_, .source = source_};
+            return ended(deadline, timing);
         }
         visit(explorer, selected(timing), timing.stream);
     }
 }
 
+const Report &Search::decided(const Deadline &deadline, Timing timing)
+{
+    stopping::Record record;
+    record.tree = tree_;
+    record.deadline = &deadline;
+    return policy_.decide(record, timing);
+}
+
 bool Search::finished(const Report &report) const noexcept
 {
     return stopping::converged(report) || stopping::limit_of(report) || tree_.open == 0;
+}
+
+Result Search::ended(const Deadline &deadline, Timing timing)
+{
+    tree_.bound = (std::max)(tree_.bound, tree_.proven);
+    return {.report = decided(deadline, timing), .tree = tree_, .source = source_};
 }
 
 Index Search::selected(Timing timing) const
@@ -129,7 +141,7 @@ void Search::visit(Explorer &explorer, Index slot, Stream stream)
 
 Index Search::settle(Explorer &explorer, Index slot, Outcome outcome, const Bounds &bounds)
 {
-    const bool infeasible = outcome == Outcome::Infeasible || !(bounds.proven < kInfinity);
+    const bool infeasible = outcome == Outcome::Infeasible || bounds.refuted;
     if (infeasible || prunes(bounds.pruning))
     {
         close(slot, bounds);
@@ -208,6 +220,7 @@ void Search::close(Index slot, const Bounds &bounds)
 {
     closed_.pruning = (std::min)(closed_.pruning, bounds.pruning);
     closed_.proven = (std::min)(closed_.proven, bounds.proven);
+    closed_.refuted = closed_.refuted && bounds.refuted;
     store_.close(slot);
 }
 
@@ -216,6 +229,7 @@ void Search::refresh()
     const Real found = incumbent();
     tree_.bound = (std::min)(closed_.pruning, found);
     tree_.proven = (std::min)(closed_.proven, found);
+    tree_.refuted = closed_.refuted;
     if (const std::optional<Index> slot = open_.next())
     {
         tree_.bound = (std::min)(tree_.bound, store_.node(*slot).bound);

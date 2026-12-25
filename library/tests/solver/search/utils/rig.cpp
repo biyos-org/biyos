@@ -45,6 +45,11 @@ Lookup configured(Env &env, const Setup &setup)
     {
         env.options().set_double(Option::TimeLimit, *setup.time);
     }
+    if (setup.feasibility)
+    {
+        env.options().set_double(Option::FeasAbs, *setup.feasibility);
+        env.options().set_double(Option::FeasRel, *setup.feasibility);
+    }
     return Lookup(env.options()).filled(stopping::fills_of(Stopping::Kkt));
 }
 

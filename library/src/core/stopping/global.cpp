@@ -1,7 +1,6 @@
 #include "core/stopping/global.hpp"
 
 #include "core/env/status.hpp"
-#include "core/numeric/limits.hpp"
 #include "core/stopping/stopping.hpp"
 
 #include <algorithm>
@@ -46,7 +45,7 @@ bool proved(const Check &check) noexcept
 
 bool infeasible(const Tree &tree) noexcept
 {
-    return tree.open == 0 && !(tree.proven < kInfinity);
+    return tree.open == 0 && tree.refuted && !tree.incumbent;
 }
 
 void conclude_search(Report &report, const Record &record) noexcept

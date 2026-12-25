@@ -71,6 +71,10 @@ tree::Evaluation Explorer::evaluate(const tree::Node &node, const tree::Box &box
     {
         point_.assign(solved.point->begin(), solved.point->end());
     }
+    if (!proved(tree::merged(node, evaluation).proven, incumbent))
+    {
+        evaluation.exact = solve_.exact(timing_);
+    }
     if (evaluation.outcome == tree::Outcome::Bounded)
     {
         evaluation.candidate = attempt(node, box);
@@ -108,6 +112,11 @@ std::span<const tree::Branch> Explorer::split(const tree::Node &node,
                                   .model = solve_.model(),
                                   .tolerances = tolerances_};
     return rule_->split(subject, timing_);
+}
+
+bool Explorer::proved(Real proven, Real incumbent) const noexcept
+{
+    return !(proven < kInfinity) || gap_.closes(incumbent, proven);
 }
 
 bool Explorer::closed(const tree::Node &node,

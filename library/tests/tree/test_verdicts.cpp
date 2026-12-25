@@ -32,6 +32,7 @@ using biyos::TerminationStatus;
 using biyos::test::bounded;
 using biyos::test::enumerated;
 using biyos::test::estimated;
+using biyos::test::exact;
 using biyos::test::expect;
 using biyos::test::Greedy;
 using biyos::test::infeasible;
@@ -56,6 +57,13 @@ std::vector<Step> refuted()
 {
     return {{bounded(0.0), 2}, {infeasible(true), 0}, {infeasible(true), 0}};
 }
+
+std::vector<Step> closed()
+{
+    return {{exact(bounded(0.0), 9.5), 2}, {bounded(10.0, kFound), 0}};
+}
+
+constexpr Real kNaN = std::numeric_limits<Real>::quiet_NaN();
 
 class Stopped final : public Explorer
 {
@@ -144,6 +152,33 @@ TEST_F(VerdictTest, LocallyInfeasible)
     EXPECT_EQ(result.tree.proven, 0.0);
 }
 
+TEST_F(VerdictTest, NotNumber)
+{
+    const Result result = scripted({{bounded(0.0), 2}, {bounded(kNaN), 0}, {infeasible(true), 0}});
+    expect(result, TerminationStatus::NotSolved, Claim::None);
+}
+
+TEST_F(VerdictTest, NoExactPoint)
+{
+    const Result missed = scripted({{exact(infeasible(false), kInfinity), 0}});
+    expect(missed, TerminationStatus::LocallyInfeasible, Claim::Local);
+    EXPECT_EQ(missed.tree.proven, kInfinity);
+    const Result stuck = scripted({{exact(unresolved(), kInfinity), 0}});
+    expect(stuck, TerminationStatus::NotSolved, Claim::None);
+    EXPECT_EQ(stuck.tree.proven, kInfinity);
+}
+
+TEST_F(VerdictTest, NoExactPointAbove)
+{
+    const Result missed = scripted(
+        {{exact(bounded(3.0), kInfinity), 2}, {infeasible(false), 0}, {infeasible(true), 0}});
+    expect(missed, TerminationStatus::LocallyInfeasible, Claim::Local);
+    EXPECT_EQ(missed.tree.nodes, 3);
+    const Result empty = scripted(
+        {{exact(bounded(3.0), kInfinity), 2}, {infeasible(true), 0}, {infeasible(true), 0}});
+    expect(empty, TerminationStatus::Infeasible, Claim::Global);
+}
+
 TEST_F(VerdictTest, Undecided)
 {
     for (const Evaluation &evaluation :
@@ -218,6 +253,18 @@ TEST_F(VerdictTest, LastMoment)
 TEST_F(VerdictTest, LastInterrupt)
 {
     expect(interrupted(refuted()), TerminationStatus::Infeasible, Claim::Global);
+}
+
+TEST_F(VerdictTest, ExactBeforeLimit)
+{
+    expect(limited(closed(), 2), TerminationStatus::Optimal, Claim::Global);
+    options_.set_int(Option::NodeLimit, 100);
+    expect(interrupted(closed()), TerminationStatus::Optimal, Claim::Global);
+}
+
+TEST_F(VerdictTest, ExactBeforeDeadline)
+{
+    expect(late(closed()), TerminationStatus::Optimal, Claim::Global);
 }
 
 TEST_F(VerdictTest, CutShort)
