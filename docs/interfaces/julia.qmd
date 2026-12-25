@@ -40,7 +40,7 @@ objective 0.5
 budget dual -1.0
 ```
 
-`set_start_value` gives a variable its starting value, and `set_dual_start_value` gives a constraint its starting multiplier.
+`set_start_value` gives a variable its starting value, and `set_dual_start_value` gives a constraint its starting multiplier. The bounds of a variable take no starting multiplier.
 
 ## Supported models {#sec-julia-models}
 
@@ -111,7 +111,7 @@ The values are read with these functions of JuMP:
 | `objective_value(model)` | the objective |
 | `value(x)` | the value of a variable, a constraint or an expression |
 | `dual(c)` | the multiplier of a constraint |
-| `reduced_cost(x)` | the multiplier of the bounds of a variable |
+| `reduced_cost(x)` | the multiplier of the bounds of a variable, with the opposite sign in a maximization |
 | `solve_time(model)` | the time of the solve in seconds |
 | `barrier_iterations(model)` | the number of iterations |
 | `raw_status(model)` | the names of the stopping tests that passed |
@@ -149,7 +149,7 @@ The messages of the solver go to the logging system of Julia. Warnings and infor
 ENV["JULIA_DEBUG"] = "Biyos"
 ```
 
-`set_silent(model)` hides every message. Ctrl-C stops a solve with an `InterruptException`, and its termination status is then `INTERRUPTED`.
+`set_silent(model)` hides every message. Ctrl-C stops a solve with an `InterruptException`. The termination status is then `INTERRUPTED` in direct mode and through MathOptInterface, and `OPTIMIZE_NOT_CALLED` in JuMP's default mode.
 
 ## Without JuMP {#sec-julia-moi}
 
