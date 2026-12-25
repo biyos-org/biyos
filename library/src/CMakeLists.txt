@@ -120,6 +120,7 @@ add_library(biyos_internal ${internal_kind}
     expr/graph/builder.cpp
     expr/graph/compact.cpp
     expr/graph/graph.cpp
+    expr/graph/identity.cpp
     expr/graph/node.cpp
     expr/graph/parents.cpp
     expr/graph/points.cpp
