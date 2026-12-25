@@ -38,7 +38,7 @@ Interval enclosure(const Form &form, std::span<const Interval> boxes) noexcept
     Interval sum = Interval::point(form.constant);
     for (const LinearTerm &term : form.terms)
     {
-        sum = sum + Interval::point(term.coefficient) * boxes[to_size(term.variable)];
+        sum = sum + boxes[to_size(term.variable)] * term.coefficient;
     }
     return sum;
 }
