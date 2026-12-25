@@ -98,7 +98,11 @@ biyos_add_test(test_allocation
     linalg/utils/systems/systems.cpp
     model/evaluation/test_allocation.cpp
     model/test_allocation.cpp
+    presolve/test_allocation.cpp
+    presolve/utils/corner.cpp
     presolve/utils/lines.cpp
+    presolve/utils/registered.cpp
+    presolve/utils/sides.cpp
     relax/test_allocation.cpp
     simplex/basis/test_allocation.cpp
     simplex/utils/bases.cpp
