@@ -31,6 +31,7 @@ class Factor
 {
   public:
     Factor(const Matrix &columns, const Tolerances &tolerances, Real u);
+    Factor(const Matrix &&columns, const Tolerances &tolerances, Real u) = delete;
 
     [[nodiscard]] linalg::Deficiency refactor(const Basis &basis, Timing timing);
     [[nodiscard]] Next replace(const Exchange &exchange, Real pivot);

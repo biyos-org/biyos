@@ -7,6 +7,7 @@
 #include "core/env/error.hpp"
 #include "core/numbers.hpp"
 #include "core/numeric/identical.hpp"
+#include "core/numeric/tolerances.hpp"
 #include "draws.hpp"
 #include "refusal.hpp"
 #include "setting.hpp"
@@ -20,6 +21,7 @@
 #include <limits>
 #include <string>
 #include <tuple>
+#include <type_traits>
 #include <utility>
 #include <vector>
 
@@ -34,6 +36,7 @@ using biyos::Real;
 using biyos::to_index;
 using biyos::to_offset;
 using biyos::to_size;
+using biyos::Tolerances;
 using biyos::basis::Status;
 using biyos::linalg::Deficiency;
 using biyos::linalg::lu::Counts;
@@ -244,6 +247,10 @@ class FactorTest : public testing::Test
 };
 
 }
+
+static_assert(std::is_constructible_v<Factor, Matrix &, const Tolerances &, Real>);
+static_assert(!std::is_constructible_v<Factor, Matrix, const Tolerances &, Real>);
+static_assert(!std::is_constructible_v<Factor, const Matrix, const Tolerances &, Real>);
 
 TEST_F(FactorTest, Slack)
 {
