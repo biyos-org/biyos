@@ -193,8 +193,8 @@ void Singleton::do_undo_basis(const Matrix &matrix,
     const Index j = step.column;
     const Column &column = matrix.column(j);
     Status &status = statuses.columns[to_size(j)];
-    Status &row = statuses.rows[to_size(step.row)];
-    row = Status::Basic;
+    Status &removed = statuses.rows[to_size(step.row)];
+    removed = Status::Basic;
     const std::optional<Side> side =
         active_side(status, used_of(box, j), multipliers.bounds[to_size(j)]);
     if (!side)
@@ -207,7 +207,8 @@ void Singleton::do_undo_basis(const Matrix &matrix,
         return;
     }
     status = Status::Basic;
-    row = resting(side_of(*side, coefficient_of(matrix, step.row, j)), matrix.row(step.row).box);
+    removed =
+        resting(side_of(*side, coefficient_of(matrix, step.row, j)), matrix.row(step.row).box);
     give(matrix, step, multipliers);
 }
 

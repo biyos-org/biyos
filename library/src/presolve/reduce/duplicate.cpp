@@ -145,8 +145,8 @@ void Duplicate::do_undo_basis(const Matrix &matrix,
     const Row &into = matrix.row(step.into);
     const Range sides{.lower = into.bounds.lower, .upper = into.bounds.upper};
     Status &status = statuses.rows[to_size(step.into)];
-    Status &row = statuses.rows[to_size(step.row)];
-    row = Status::Basic;
+    Status &removed = statuses.rows[to_size(step.row)];
+    removed = Status::Basic;
     const std::optional<Side> side =
         active_side(status, sides, multipliers.rows[to_size(step.into)]);
     if (!side)
@@ -160,7 +160,7 @@ void Duplicate::do_undo_basis(const Matrix &matrix,
     }
     const Real ratio = ratio_of(matrix, step.into, step.row);
     status = Status::Basic;
-    row = resting(side_of(*side, ratio), matrix.row(step.row).box);
+    removed = resting(side_of(*side, ratio), matrix.row(step.row).box);
     give(matrix, step, multipliers);
 }
 
