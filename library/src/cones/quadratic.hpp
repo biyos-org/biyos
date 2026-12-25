@@ -28,7 +28,7 @@ struct Slope
     Wide tilt;
     Wide along;
     Wide across;
-    Wide form;
+    Wide curvature;
 };
 
 class Quadratic : public Cone

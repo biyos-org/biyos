@@ -52,7 +52,7 @@ Real root(const Split &split, const Slope &slope) noexcept
         return (c / -least).value();
     }
     const Wide sum = inner + outer - least;
-    return slope.form >= 0.0 ? kInfinity : (sum / -slope.form).value();
+    return slope.curvature >= 0.0 ? kInfinity : (sum / -slope.curvature).value();
 }
 
 }
@@ -219,7 +219,7 @@ Slope Quadratic::slope_of(std::span<const Real> u,
             .tilt = (first - second) / 2.0,
             .along = {along, exponent},
             .across = {std::sqrt(squares.value()), exponent},
-            .form = first * second - size * size};
+            .curvature = first * second - size * size};
 }
 
 std::size_t Quadratic::partner(std::size_t k) const noexcept
