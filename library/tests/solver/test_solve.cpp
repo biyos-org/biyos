@@ -88,6 +88,7 @@ constexpr std::array kUndefined{0, 1};
 constexpr std::string_view kClaim = "solver/claim";
 constexpr std::string_view kBound = "solver/bound";
 constexpr Real kLoose = 1e-6;
+constexpr Real kCoarse = 1e-3;
 constexpr std::array kPresets{BIYOS_STOP_AUTO, BIYOS_STOP_KKT, BIYOS_STOP_GAP};
 constexpr std::string_view kRefusedFeasibility =
     "solver: the recheck refuses the point on feasibility";
@@ -673,7 +674,8 @@ TEST_P(SolveTest, Missed)
             SCOPED_TRACE(presolve);
             env.options().set_bool(Option::Presolve, presolve);
             const Result result = solve(missed);
-            expect_solved(result, kLocal);
+            expect_solved(result, kGlobal);
+            EXPECT_GT(result.objective, result.bound);
             expect_near(result.point.x, {3.0, 0.0}, "x");
         }
     }
@@ -684,7 +686,8 @@ TEST_P(SolveTest, MissedPinned)
     env.options().set_bool(Option::Presolve, false);
     const Model model = biyos::test::short_row(biyos::test::continuous(3.0, 3.0), 5e-9);
     const Result result = solve(model);
-    expect_solved(result, kLocal);
+    expect_solved(result, kGlobal);
+    EXPECT_GT(result.objective, result.bound);
     expect_near(result.point.x, {3.0, 0.0}, "x");
 }
 
@@ -692,8 +695,38 @@ TEST_P(SolveTest, MissedTarget)
 {
     env.options().set_bool(Option::Presolve, false);
     const Result result = solve(biyos::test::scaled_row(4e7 + 0.2));
-    expect_solved(result, kLocal);
+    expect_solved(result, kGlobal);
+    EXPECT_GT(result.objective, result.bound);
     expect_near(result.point.x, {4.0}, "x");
+}
+
+TEST_P(SolveTest, MissedAlone)
+{
+    Model model = biyos::test::short_row(biyos::test::continuous(3.0, 10.0), 5e-9);
+    model.delete_objectives(std::array<Index, 1>{0});
+    const Result result = solve(model);
+    expect_solved(result, kGlobal);
+    EXPECT_GT(result.bound, kCrossing);
+    EXPECT_EQ(result.objective, 0.0);
+}
+
+TEST_P(SolveTest, Exceeded)
+{
+    env.options().set_double(Option::FeasAbs, kCoarse);
+    env.options().set_double(Option::FeasRel, kCoarse);
+    for (const Real sense : {1.0, -1.0})
+    {
+        for (const bool presolve : {true, false})
+        {
+            SCOPED_TRACE(testing::Message() << sense << " " << presolve);
+            env.options().set_bool(Option::Presolve, presolve);
+            const Result result = solve(biyos::test::floored(sense));
+            expect_solved(result, kGlobal);
+            EXPECT_NEAR(result.bound, sense, kLoose);
+            EXPECT_GT(sense * (result.bound - result.objective), kLoose);
+            EXPECT_NEAR(result.objective, sense, kCoarse);
+        }
+    }
 }
 
 TEST_P(SolveTest, MissedBeyond)

@@ -88,6 +88,8 @@ using biyos::test::failure;
 using biyos::test::registered;
 using Role = biyos::stopping::StoppingTest;
 
+constexpr Real kLargest = (std::numeric_limits<Real>::max)();
+constexpr std::array<Real, 2> kSenses{1.0, -1.0};
 constexpr std::array<Real, 1> kFifty{50.0};
 constexpr std::array<Real, 2> kHundred{100.0, -100.0};
 constexpr std::array<Real, 2> kLarge{-1e4, 3e4};
@@ -238,6 +240,17 @@ class PolicyTest : public testing::Test
         return policy.decide(Record{}, Timing{env_.stream(), tree});
     }
 
+    Claim proved(Real objective, Real bound, Real sense)
+    {
+        Report report = decided();
+        prove(report, objective, bound, sense, Tolerances(Lookup(options_)));
+        const bool global = report.claim == Claim::Global;
+        const TerminationStatus expected =
+            global ? TerminationStatus::Optimal : TerminationStatus::LocallySolved;
+        EXPECT_EQ(report.status, expected);
+        return report.claim;
+    }
+
     Env env_;
     Options options_{env_};
     std::array<Check, kNames.size()> script_{};
@@ -254,32 +267,59 @@ TEST_F(PolicyTest, AllHeld)
 
 TEST_F(PolicyTest, Proved)
 {
-    const Tolerances tolerances{Lookup(options_)};
-    Report report = decided();
-    prove(report, 100.0, 100.0 - 5e-7, tolerances);
-    EXPECT_EQ(report.status, TerminationStatus::Optimal);
-    EXPECT_EQ(report.claim, Claim::Global);
-    for (const Real bound : {100.0 - 2e-6, 100.0 + 2e-6, -kInfinity, std::nan("")})
+    for (const Real sense : kSenses)
     {
-        SCOPED_TRACE(bound);
-        Report open = decided();
-        prove(open, 100.0, bound, tolerances);
-        EXPECT_EQ(open.status, TerminationStatus::LocallySolved);
-        EXPECT_EQ(open.claim, Claim::Local);
+        SCOPED_TRACE(sense);
+        EXPECT_EQ(proved(100.0, 100.0, sense), Claim::Global);
+        EXPECT_EQ(proved(100.0, 100.0 - sense * 0.999e-6, sense), Claim::Global);
+        EXPECT_EQ(proved(100.0, 100.0 - sense * 1.001e-6, sense), Claim::Local);
+        EXPECT_EQ(proved(100.0, 100.0 - sense * 1e6, sense), Claim::Local);
+    }
+}
+
+TEST_F(PolicyTest, ProvedBeyond)
+{
+    for (const Real sense : kSenses)
+    {
+        for (const Real excess : {0.999e-6, 1.001e-6, 1.0, 1e6})
+        {
+            SCOPED_TRACE(testing::Message() << sense << " " << excess);
+            EXPECT_EQ(proved(100.0, 100.0 + sense * excess, sense), Claim::Global);
+        }
+    }
+}
+
+TEST_F(PolicyTest, ProvedUnbounded)
+{
+    options_.set_double(Option::GapRel, kInfinity);
+    options_.set_double(Option::GapAbs, kInfinity);
+    for (const Real sense : kSenses)
+    {
+        for (const Real bound : {-kInfinity, kInfinity, std::nan("")})
+        {
+            SCOPED_TRACE(testing::Message() << sense << " " << bound);
+            EXPECT_EQ(proved(100.0, bound, sense), Claim::Local);
+            EXPECT_EQ(proved(bound, 100.0, sense), Claim::Local);
+            EXPECT_EQ(proved(bound, bound, sense), Claim::Local);
+        }
+    }
+}
+
+TEST_F(PolicyTest, ProvedExtreme)
+{
+    for (const Real sense : kSenses)
+    {
+        SCOPED_TRACE(sense);
+        EXPECT_EQ(proved(-sense * kLargest, sense * kLargest, sense), Claim::Global);
+        EXPECT_EQ(proved(sense * kLargest, -sense * kLargest, sense), Claim::Local);
     }
 }
 
 TEST_F(PolicyTest, ProvedTolerance)
 {
     options_.set_double(Option::GapRel, 1e-4);
-    const Tolerances tolerances{Lookup(options_)};
-    Report report = decided();
-    prove(report, 100.0, 100.0 - 5e-3, tolerances);
-    EXPECT_EQ(report.claim, Claim::Global);
-    options_.set_double(Option::GapRel, kInfinity);
-    Report open = decided();
-    prove(open, 100.0, -kInfinity, Tolerances(Lookup(options_)));
-    EXPECT_EQ(open.claim, Claim::Local);
+    EXPECT_EQ(proved(100.0, 100.0 - 5e-3, 1.0), Claim::Global);
+    EXPECT_EQ(proved(100.0, 100.0 + 5e-3, -1.0), Claim::Global);
 }
 
 TEST_F(PolicyTest, ProvedUnconverged)
@@ -287,9 +327,12 @@ TEST_F(PolicyTest, ProvedUnconverged)
     const Tolerances tolerances{Lookup(options_)};
     script_[0] = converging(Verdict::Failed);
     Report report = decided();
-    prove(report, 100.0, 100.0, tolerances);
-    EXPECT_EQ(report.status, TerminationStatus::NotSolved);
-    EXPECT_EQ(report.claim, Claim::None);
+    for (const Real bound : {100.0, 101.0})
+    {
+        prove(report, 100.0, bound, 1.0, tolerances);
+        EXPECT_EQ(report.status, TerminationStatus::NotSolved);
+        EXPECT_EQ(report.claim, Claim::None);
+    }
 }
 
 TEST_F(PolicyTest, Refuted)

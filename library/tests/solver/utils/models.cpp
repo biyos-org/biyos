@@ -643,4 +643,17 @@ Model scaled_row(Real target)
     return model;
 }
 
+Model floored(Real cost)
+{
+    Model model;
+    model.add_variables(std::array{continuous(0.0, 2.0)});
+    model.add_functions(
+        std::array{0.0, 0.0},
+        std::array<Offset, 3>{0, 1, 2},
+        {{.variable = 0, .coefficient = cost}, {.variable = 0, .coefficient = 1.0}});
+    model.add_constraints(std::array{Constraint{.function = 1, .lower = 1.0, .upper = kInfinity}});
+    add_objective(model, 0, cost < 0.0 ? ObjectiveSense::Maximize : ObjectiveSense::Minimize);
+    return model;
+}
+
 }
