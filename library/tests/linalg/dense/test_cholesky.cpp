@@ -218,6 +218,12 @@ TEST(CholeskyTest, Scaled)
     EXPECT_TRUE(same(factor_of(scaled(a, 1.0 / kPower)), scaled(factor_of(a), 1.0 / kRoot)));
 }
 
+TEST(CholeskyTest, Overflow)
+{
+    EXPECT_TRUE(refuses(square(2, {1e-300, 1e308, 1e308, 1e308})));
+    EXPECT_TRUE(refuses(square(3, {1e-300, 0.0, 1e308, 0.0, 1.0, 1.0, 1e308, 1.0, 1e308})));
+}
+
 TEST(CholeskyTest, Strided)
 {
     const Block a = definite(5, 3);

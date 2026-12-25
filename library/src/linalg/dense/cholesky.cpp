@@ -40,7 +40,7 @@ bool factored(Tile<const Real> a, Tile<Real> lower)
     Index info = 0;
     dpotrf_(&kLower, &n, lower.data(), &lda, &info, 1);
     check_arguments(info, "dpotrf", kObject);
-    return info == 0;
+    return info == 0 && finite_lower(lower);
 }
 
 void fill(Tile<Real> lower, Real value)
