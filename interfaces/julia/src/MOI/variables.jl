@@ -69,7 +69,7 @@ function MOI.add_constraint(
     MOI.throw_if_not_valid(opt, x)
     check_free(opt, x, S)
     write_bounds(opt, x, S, set)
-    mark!(opt, x, S, S)
+    mark!(opt, x, S, set)
     return VariableBound{S}(x.value)
 end
 
@@ -108,24 +108,20 @@ end
 function check_free(opt::Optimizer, x::MOI.VariableIndex, S)
     lower = opt.lower[x.value]
     if has_lower(S) && lower !== nothing
-        throw(MOI.LowerBoundAlreadySet{lower,S}(x))
+        throw(MOI.LowerBoundAlreadySet{typeof(lower),S}(x))
     end
     upper = opt.upper[x.value]
     if has_upper(S) && upper !== nothing
-        throw(MOI.UpperBoundAlreadySet{upper,S}(x))
+        throw(MOI.UpperBoundAlreadySet{typeof(upper),S}(x))
     end
     return nothing
 end
 
 function MOI.is_valid(opt::Optimizer, c::VariableBound{S}) where {S<:Bound}
-    if !holds(opt.variables, c.value)
-        return false
-    end
-    if has_lower(S)
-        return opt.lower[c.value] == S
-    end
-    return opt.upper[c.value] == S
+    return holds(opt.variables, c.value) && sets_of(opt, S)[c.value] isa S
 end
+
+sets_of(opt::Optimizer, S) = has_lower(S) ? opt.lower : opt.upper
 
 function MOI.get(
     opt::Optimizer,
@@ -142,8 +138,7 @@ function MOI.get(
 end
 
 function bounded(opt::Optimizer, S)
-    slots = has_lower(S) ? opt.lower : opt.upper
-    return findall(==(S), slots)
+    return findall(set -> set isa S, sets_of(opt, S))
 end
 
 function MOI.get(
@@ -161,11 +156,7 @@ function MOI.get(
     c::VariableBound{S},
 ) where {S<:Bound}
     MOI.throw_if_not_valid(opt, c)
-    lb = Ref{Float64}()
-    ub = Ref{Float64}()
-    getter = LibBiyos.BIYOS_getvarbndsp
-    checked(opt, getter, opt.mdl, 1, Ref(column(opt, c)), lb, ub)
-    return set_of(S, lb[], ub[])
+    return sets_of(opt, S)[c.value]
 end
 
 function MOI.set(
@@ -175,7 +166,9 @@ function MOI.set(
     set::S,
 ) where {S<:Bound}
     MOI.throw_if_not_valid(opt, c)
-    write_bounds(opt, MOI.VariableIndex(c.value), S, set)
+    x = MOI.VariableIndex(c.value)
+    write_bounds(opt, x, S, set)
+    mark!(opt, x, S, set)
     return nothing
 end
 

@@ -73,8 +73,8 @@ mutable struct Optimizer <: MOI.AbstractOptimizer
     res::Ptr{LibBiyos.BIYOS_result}
     sense::Union{Nothing,MOI.OptimizationSense}
     objective::Union{Nothing,Type{<:Form}}
-    lower::Vector{Union{Nothing,Type{<:Bound}}}
-    upper::Vector{Union{Nothing,Type{<:Bound}}}
+    lower::Vector{Union{Nothing,Bound}}
+    upper::Vector{Union{Nothing,Bound}}
     rows::Vector{Tuple{Type,Type}}
     variables::Numbering
     constraints::Numbering
