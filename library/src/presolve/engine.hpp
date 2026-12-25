@@ -11,6 +11,7 @@
 #include "presolve/notices.hpp"
 #include "presolve/reduce/reduce.hpp"
 #include "presolve/reduction.hpp"
+#include "presolve/statuses.hpp"
 
 #include <cstddef>
 #include <memory>
@@ -41,7 +42,9 @@ class Engine
 
     Reduction reduce(const Model &model, Timing timing);
     void undo(const Reduction &reduction, Box box, Multipliers multipliers) const noexcept;
+    void undo(const Reduction &reduction, Box box, Vertex vertex) const noexcept;
     void forward(const Reduction &reduction, Multipliers multipliers) const noexcept;
+    void forward(const Reduction &reduction, Statuses statuses) const noexcept;
 
   private:
     struct Member
