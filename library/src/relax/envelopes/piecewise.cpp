@@ -33,13 +33,13 @@ class Polyline
 
     Real place(std::size_t vertex) const noexcept;
     Interval image(std::size_t vertex) const noexcept;
-    Real slope_after(std::size_t vertex) const noexcept;
     Interval rise_after(std::size_t vertex) const noexcept;
     Interval slope_range() const noexcept;
     bool is_corner(std::size_t vertex) const noexcept;
 
   private:
     std::size_t segment_after(std::size_t vertex) const noexcept;
+    Real slope_after(std::size_t vertex) const noexcept;
 
     Interval signed_of(Interval value) const noexcept { return negated_ ? -value : value; }
 
@@ -129,32 +129,21 @@ bool Polyline::is_corner(std::size_t vertex) const noexcept
     return vertex == last() || slope_after(vertex - 1) < slope_after(vertex);
 }
 
-std::size_t lowest_corner(const Polyline &line, Real slope) noexcept
+std::size_t first_corner(const Polyline &line) noexcept
 {
-    std::size_t lowest = line.last();
-    Real least = kInfinity;
-    Real height = 0.0;
-    for (std::size_t k = 1; k <= line.last(); ++k)
+    std::size_t vertex = 1;
+    while (!line.is_corner(vertex))
     {
-        if (line.is_corner(k) && height <= least)
-        {
-            least = height;
-            lowest = k;
-        }
-        if (k < line.last())
-        {
-            height += (line.slope_after(k) - slope) * (line.place(k + 1) - line.place(k));
-        }
+        ++vertex;
     }
-    return lowest;
+    return vertex;
 }
 
 Edge first_edge(const Polyline &line) noexcept
 {
-    const Real slope = line.slope_range().lower();
     return {
-        .slope = slope,
-        .end = bounded(line.place(0)) ? 0 : lowest_corner(line, slope),
+        .slope = line.slope_range().lower(),
+        .end = bounded(line.place(0)) ? 0 : first_corner(line),
     };
 }
 

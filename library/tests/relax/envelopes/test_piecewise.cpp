@@ -518,6 +518,14 @@ TEST(EnvelopeTest, PiecewiseUlp)
     }
 }
 
+TEST(EnvelopeTest, PiecewiseRay)
+{
+    const Interval box(-kInfinity, 5.0);
+    const Breakpoints line{.x = {0.0, 1.0, 2.0, 3.0, 5.0}, .y = {-1.0, -1.0, 1e16, 0.1, 0.0}};
+    expect_touch(line, box, 1);
+    expect_touch(line, box, 4);
+}
+
 TEST(EnvelopeTest, PiecewisePoint)
 {
     const Breakpoints line{.x = {0.0, 1.0}, .y = {0.0, 1e10}};
