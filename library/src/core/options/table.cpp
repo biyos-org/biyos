@@ -586,8 +586,8 @@ constexpr std::array kTable{
         .scope = Scope::Model,
         .rule = IntRule{.default_value = 8, .lower = 1},
         .doc = "Largest number of passes of bound propagation. A cost choice: the first pass walks "
-               "every row, a later one the rows whose variables moved, and some models tighten a "
-               "little at every pass without end.",
+               "every row with a finite bound, a later one those whose variables moved, and some "
+               "models tighten a little at every pass without end.",
         .versions = {.since = {0, 1, 0}},
     },
     OptionSpec{
