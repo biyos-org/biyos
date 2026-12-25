@@ -1,5 +1,6 @@
 #pragma once
 
+#include "core/numbers.hpp"
 #include "core/options/lookup.hpp"
 #include "core/timing/deadline.hpp"
 #include "programs.hpp"
@@ -11,6 +12,7 @@
 
 #include <gtest/gtest.h>
 
+#include <limits>
 #include <utility>
 
 namespace biyos::test
@@ -24,6 +26,7 @@ struct Ready
               .tolerances = setting.tolerances,
               .deadline = deadline,
               .timing = setting.timing,
+              .limit = (std::numeric_limits<Index>::max)(),
               .basis = std::move(basis),
               .factor = simplex::Factor(form.columns, setting.tolerances, kThreshold),
               .record = {}}

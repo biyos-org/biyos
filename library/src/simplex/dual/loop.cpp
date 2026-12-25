@@ -41,6 +41,7 @@ End Loop::run(const Stage &stage, Rule rule)
 {
     stage_ = &stage;
     end_.reset();
+    status_ = TerminationStatus::NotSolved;
     values_.restore();
     rows_.clear();
     best_ = kLowest;
@@ -79,6 +80,11 @@ std::span<const Real> Loop::ray() const noexcept
     return ray_;
 }
 
+TerminationStatus Loop::status() const noexcept
+{
+    return status_;
+}
+
 void Loop::iterate()
 {
     const std::optional<Index> position = pick();
@@ -103,8 +109,19 @@ std::optional<Index> Loop::pick() const
                    : roles_.pricing->select(excesses);
 }
 
+void Loop::stop(TerminationStatus status) noexcept
+{
+    status_ = status;
+    end_ = End::Stopped;
+}
+
 void Loop::leave(Index position)
 {
+    if (run_.deadline.reached())
+    {
+        stop(run_.deadline.termination());
+        return;
+    }
     if (!passed(solves_.row(run_.factor, position)))
     {
         return;
@@ -191,7 +208,7 @@ void Loop::prove(const Leaving &leaving)
     {
         renew();
     }
-    else
+    else if (!end_)
     {
         keep(leaving.position);
     }
@@ -224,11 +241,20 @@ bool Loop::enclosed()
     {
         stale_ = true;
     }
+    else if (!enclosure_.known() && run_.deadline.reached())
+    {
+        stop(run_.deadline.termination());
+    }
     return next == Next::Continue && enclosure_.known();
 }
 
 void Loop::pivot(const Leaving &leaving, const Step &step)
 {
+    if (run_.record.iterations >= run_.limit)
+    {
+        stop(TerminationStatus::IterationLimit);
+        return;
+    }
     const Index entering = *step.block;
     if (!passed(solves_.column(run_.factor, entering)))
     {

@@ -1,5 +1,6 @@
 #pragma once
 
+#include "core/env/status.hpp"
 #include "core/numbers.hpp"
 #include "core/numeric/tolerances.hpp"
 #include "simplex/basis/factor.hpp"
@@ -32,6 +33,7 @@ enum class End
     Unsure,
     Blocked,
     Lost,
+    Stopped,
     Trouble,
 };
 
@@ -52,12 +54,14 @@ class Loop
 
     const Values &values() const noexcept;
     std::span<const Real> ray() const noexcept;
+    TerminationStatus status() const noexcept;
 
   private:
     using Claim = bool (Loop::*)() const noexcept;
 
     void iterate();
     std::optional<Index> pick() const;
+    void stop(TerminationStatus status) noexcept;
     void leave(Index position);
     Leaving leaving_at(Index position, Real error) const noexcept;
     void weigh(Index position) noexcept;
@@ -88,6 +92,7 @@ class Loop
     std::vector<Real> ray_;
     const Stage *stage_ = nullptr;
     std::optional<End> end_;
+    TerminationStatus status_ = TerminationStatus::NotSolved;
     Real small_;
     Index window_;
     Index steps_ = 0;

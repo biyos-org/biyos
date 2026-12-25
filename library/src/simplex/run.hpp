@@ -1,5 +1,6 @@
 #pragma once
 
+#include "core/numbers.hpp"
 #include "core/numeric/tolerances.hpp"
 #include "core/timing/deadline.hpp"
 #include "core/timing/timer.hpp"
@@ -17,6 +18,7 @@ struct Run
     const Tolerances &tolerances;
     const Deadline &deadline;
     Timing timing;
+    Index limit;
     Basis basis;
     Factor factor;
     Record record;

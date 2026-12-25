@@ -9,11 +9,14 @@
 #include "simplex/form/form.hpp"
 #include "simplex/outcome.hpp"
 
+#include <limits>
+
 namespace biyos::simplex
 {
 
 struct Settings
 {
+    Index iterations = (std::numeric_limits<Index>::max)();
     Real threshold = 1e-2;
 };
 

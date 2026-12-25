@@ -501,6 +501,7 @@ biyos_add_test(test_simplex
     simplex/dual/test_values.cpp
     simplex/engine/test_cycles.cpp
     simplex/engine/test_faults.cpp
+    simplex/engine/test_limits.cpp
     simplex/engine/test_near.cpp
     simplex/engine/test_ray.cpp
     simplex/engine/test_solve.cpp

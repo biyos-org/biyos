@@ -1,6 +1,5 @@
 #include "simplex/engine.hpp"
 
-#include "core/env/status.hpp"
 #include "core/numeric/tolerances.hpp"
 #include "core/stopping/stopping.hpp"
 #include "simplex/basis/factor.hpp"
@@ -54,6 +53,8 @@ std::optional<Ending> ending_of(End end) noexcept
         return Ending::Infeasible;
     case End::Lost:
         return std::nullopt;
+    case End::Stopped:
+        return Ending::Stopped;
     case End::Unsure:
     case End::Trouble:
         return Ending::Undecided;
@@ -133,7 +134,7 @@ Outcome Engine::solve()
     run_.record.refactors = run_.factor.tally().refactors;
     run_.record.nonzeros = run_.factor.tally().nonzeros;
     return {.ending = found,
-            .status = TerminationStatus::NotSolved,
+            .status = loop_.status(),
             .basis = std::move(run_.basis),
             .point = std::move(point),
             .primal = primal,
@@ -183,7 +184,11 @@ std::optional<Ending> Engine::restarted(Rule rule)
     {
         return std::nullopt;
     }
-    return receding ? Ending::DualInfeasible : Ending::Undecided;
+    if (receding)
+    {
+        return Ending::DualInfeasible;
+    }
+    return ending_of(loop_.status() == TerminationStatus::NotSolved ? End::Unsure : End::Stopped);
 }
 
 End Engine::opening(Rule rule)
@@ -222,6 +227,7 @@ Outcome solve(const Form &form,
             .tolerances = tolerances,
             .deadline = deadline,
             .timing = timing,
+            .limit = settings.iterations,
             .basis = std::move(basis),
             .factor = Factor(form.columns, tolerances, settings.threshold),
             .record = {}};
