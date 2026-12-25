@@ -639,7 +639,7 @@ TEST_F(LuUpdateTest, Room)
     Upper upper;
     load(upper, lu.factors(), 2, 0);
     insert(upper, 0, 1, 1.0);
-    const std::string expected = "internal error: LU update: ran out of room for U";
+    const std::string expected = "internal error: LU: ran out of room for U";
     EXPECT_EQ(failure([&] { insert(upper, 1, 0, 1.0); }, ErrorKind::Internal), expected);
     EXPECT_EQ(failure([&] { reserve_column(upper, 0, 3); }, ErrorKind::Internal), expected);
 }
