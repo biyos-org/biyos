@@ -1,7 +1,6 @@
 #pragma once
 
 #include "core/numbers.hpp"
-#include "core/numeric/tolerances.hpp"
 #include "core/options/lookup.hpp"
 #include "ipm/form/problem.hpp"
 #include "linalg/sparse/columns.hpp"
@@ -9,6 +8,8 @@
 #include "model/evaluation/evaluation.hpp"
 #include "model/model.hpp"
 #include "solver/mpcc/lift.hpp"
+#include "solver/nlp/build/lowering.hpp"
+#include "solver/nlp/build/records.hpp"
 
 #include <cstddef>
 #include <optional>
@@ -17,13 +18,6 @@
 
 namespace biyos::solver::nlp
 {
-
-struct Records
-{
-    std::vector<Real> lower;
-    std::vector<Real> upper;
-    std::vector<Band> own;
-};
 
 template <typename P> struct Mapped
 {
@@ -47,14 +41,6 @@ struct Functions
 {
     std::optional<Index> objective;
     std::span<const Index> rows;
-};
-
-struct Lowered
-{
-    Records variables;
-    Records rows;
-    std::vector<Index> functions;
-    std::vector<ipm::Conic> cones;
 };
 
 struct Cache

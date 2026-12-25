@@ -459,7 +459,9 @@ add_library(biyos_internal ${internal_kind}
     solver/mpcc/measure.cpp
     solver/nlp/audit.cpp
     solver/nlp/bound.cpp
+    solver/nlp/build/lowering.cpp
     solver/nlp/build/problem.cpp
+    solver/nlp/build/records.cpp
     solver/nlp/lagrangian.cpp
     solver/nlp/magnitude.cpp
     solver/nlp/point.cpp
