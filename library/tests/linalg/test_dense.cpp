@@ -636,7 +636,7 @@ TEST_F(LdlTest, Timed)
 TEST_F(LdlTest, Refusal)
 {
     EXPECT_EQ(refusal([this] { factored(Block(3, 2)); }),
-              "invalid argument: ldl: block of 3 rows and 2 columns is not square");
+              "invalid argument: ldl: matrix of 3 rows and 2 columns is not square");
     const Ldl ldl = factored(Block(2, 2));
     Block wrong(3, 1);
     EXPECT_EQ(refusal([&] { solved(ldl, wrong); }),
