@@ -1,6 +1,7 @@
 #include "core/numeric/tolerances.hpp"
 
 #include "core/numbers.hpp"
+#include "core/numeric/exact.hpp"
 #include "core/numeric/finite.hpp"
 #include "core/numeric/limits.hpp"
 #include "core/numeric/thresholds.hpp"
@@ -51,6 +52,11 @@ Real above(Real value) noexcept
     return std::nextafter(value, kInfinity);
 }
 
+Real raised(Real rounded, Real error) noexcept
+{
+    return error > 0.0 ? above(rounded) : rounded;
+}
+
 Real highest(Real upper, Band band) noexcept
 {
     if (!bounded(upper))
@@ -58,8 +64,11 @@ Real highest(Real upper, Band band) noexcept
         return upper;
     }
     const Real scale = Tolerances::scale_of(upper);
-    const Real scaled = upper / scale + above(band.relative);
-    return (std::max)(upper + above(band.absolute), scale * above(scaled));
+    const Real absolute = above(band.absolute);
+    const Real relative = above(upper / scale + above(band.relative));
+    const Real shifted = raised(upper + absolute, sum_error(upper, absolute));
+    const Real scaled = raised(scale * relative, product_error(scale, relative));
+    return (std::max)(shifted, scaled);
 }
 
 Real safe_edge(Real upper, Band band) noexcept

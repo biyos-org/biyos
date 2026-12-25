@@ -475,6 +475,7 @@ TEST_F(IntegerTest, Nonconvex)
 
 TEST_F(IntegerTest, Infeasible)
 {
+    env.options().set_bool(Option::PropTighten, false);
     for (const bool presolve : {true, false})
     {
         SCOPED_TRACE(presolve);
@@ -490,6 +491,7 @@ TEST_F(IntegerTest, Infeasible)
 
 TEST_F(IntegerTest, Unproved)
 {
+    env.options().set_bool(Option::PropTighten, false);
     for (const bool presolve : {true, false})
     {
         SCOPED_TRACE(presolve);
@@ -510,6 +512,7 @@ TEST_F(IntegerTest, Unproved)
 
 TEST_F(IntegerTest, Fractional)
 {
+    env.options().set_bool(Option::PropTighten, false);
     for (const bool presolve : {true, false})
     {
         SCOPED_TRACE(presolve);
@@ -695,6 +698,7 @@ TEST_F(IntegerTest, Unclaimed)
 
 TEST_F(IntegerTest, NothingFound)
 {
+    env.options().set_bool(Option::PropTighten, false);
     env.options().set_int(Option::NodeLimit, 1);
     const Result result = solve(split());
     expect_ending(result, {.status = TerminationStatus::NodeLimit, .claim = Claim::None});

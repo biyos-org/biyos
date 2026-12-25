@@ -4,6 +4,7 @@
 #include "core/events/event.hpp"
 #include "core/numbers.hpp"
 #include "core/numeric/tolerances.hpp"
+#include "core/timing/deadline.hpp"
 #include "core/timing/timer.hpp"
 #include "expr/forms/terms.hpp"
 #include "model/model.hpp"
@@ -40,7 +41,7 @@ class FbbtTest : public testing::Test
   protected:
     void SetUp() override;
 
-    propagate::Tightening tighten(const Model &model, Box &box);
+    propagate::Tightening tighten(const Model &model, Box &box, const Deadline *deadline = nullptr);
     void set_passes(int passes);
     Tolerances tolerances() const;
 

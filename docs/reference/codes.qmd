@@ -15,6 +15,7 @@ Every event has a kind, a level, the module that sent it, a text and fields. A f
 | [Failed check](#sec-sent-checks) | error | the one that ran the check | an invariant that does not hold |
 | [Span](#sec-sent-spans) | info | the one that timed the phase | the beginning and the end of a phase |
 | [Iteration](#sec-sent-iterations) | info | `ipm` | an iteration of the interior point method |
+| [Iteration](#sec-sent-passes) | info | `propagate` | a pass of bound propagation |
 | [Node](#sec-sent-nodes) | info | `tree` | a node a tree search solved |
 | [Solution](#sec-sent-solutions) | info | `solver` | a new incumbent of a tree search |
 
@@ -43,6 +44,7 @@ A solve also sends these:
 
 | Module | Level | Sent when |
 | --- | --- | --- |
+| `propagate` | info | Bound propagation proves the model infeasible, with a text such as `constraint 2 proves the box empty`. The fields are `family`, `constraint` or `variable`, and `index`, its index. |
 | [`presolve`]{.module} | info | Presolve is done. The text and the fields hold its [counts](#sec-sent-presolve). |
 | [`presolve`]{.module} | info | Presolve proves the model infeasible, with a text such as `constraint 'c' cannot be met, so the model is infeasible`. The fields name the [conflict](#sec-sent-presolve). |
 | [`presolve`]{.module} | warning | Presolve leaves a [conflict](#sec-sent-presolve) it does not prove, with a text such as `constraint 'c' cannot be met after presolve, so the solve runs without presolve`. |
@@ -107,13 +109,13 @@ A span has the kind `BIYOS_EVTKND_SPAN` and marks a phase beginning or ending. A
 
 : Fields of a span
 
-The spans `reduce` and `postsolve` from module [`presolve`]{.module} time presolve and the mapping of its result back to the model, and each reduction has a span of its own name. The time between the two events of a phase includes the time spent in hooks.
+The span `propagate` from module `solver` times bound propagation, and the span `fbbt` from module `propagate` inside it times its passes. The spans `reduce` and `postsolve` from module [`presolve`]{.module} time presolve and the mapping of its result back to the model, and each reduction has a span of its own name. The time between the two events of a phase includes the time spent in hooks.
 
 A call fails with `BIYOS_ERR_INTERNAL` when the CPU time cannot be read as a phase begins. When it cannot be read as the phase ends, `cpu` repeats the value of the beginning.
 
 ### Iterations {#sec-sent-iterations}
 
-An iteration has the kind `BIYOS_EVTKND_ITER` and an empty text. It is sent once the stopping tests have read the point.
+An iteration has the kind `BIYOS_EVTKND_ITER` and an empty text. An iteration of the interior point method is sent once the stopping tests have read the point. A pass of bound propagation has [fields of its own](#sec-sent-passes).
 
 | Field | Meaning |
 | --- | --- |
@@ -157,6 +159,20 @@ A tree search runs the method at least once for each node, and each run counts i
 #### Moved bounds {#sec-sent-moved .unnumbered}
 
 When the line search finds no acceptable step at a point that passes the feasibility test, each bound a constraint misses moves out to the value reached or just past it, never further than the feasibility tolerance of the constraint. The run then goes on, and the next iteration event has 0 in `step`, `zstep` and `trials`. In `primal`, the residual of an equality constraint is measured from the bound that moved. The bounds of the model do not change: the convergence tests and the result read them as given. The message is sent each time a bound moves, and when no bound can move the run ends with the warning.
+
+#### Passes of bound propagation {#sec-sent-passes .unnumbered}
+
+Unless the option `prop_tighten` is off, a solve starts with bound propagation ([Solving in the C API](#sec-capi-result)). An iteration event from module `propagate` is sent at the end of each pass.
+
+| Field | Meaning |
+| --- | --- |
+| `pass` | The number of the pass, from 1. |
+| `moved` | The number of bounds that moved by more than their tolerance. |
+| `rows` | The number of constraints that narrowed the range of their terms. |
+
+: Fields of a pass
+
+The first pass walks every constraint on a function without a callback, and a later one those of them with a variable whose bound the pass before moved. Propagation stops after a pass that moves no bound, after `prop_passes` passes, once it proves the model infeasible, or when a time limit or `BIYOS_interrupt` stops the solve. The bounds as given may prove it before the first pass, and no iteration event is sent then.
 
 ### Nodes {#sec-sent-nodes}
 

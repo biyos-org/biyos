@@ -186,6 +186,7 @@ TEST_F(IntegerTest, Infeasible)
     const BIYOS_index last = 2;
     const double zero = 0.0;
     ASSERT_EQ(BIYOS_setvarbndsp(split.get(), 1, &last, &zero, &zero), BIYOS_OK);
+    ASSERT_EQ(BIYOS_setmdlboolopt(split.get(), BIYOS_OPT_PROPTIGHTEN, 0), BIYOS_OK);
     expect_empty(split.get());
 }
 
@@ -196,6 +197,7 @@ TEST_F(IntegerTest, Fractional)
     const double lower = 0.2;
     const double upper = 0.8;
     ASSERT_EQ(BIYOS_setvarbndsp(model.get(), 1, &first, &lower, &upper), BIYOS_OK);
+    ASSERT_EQ(BIYOS_setmdlboolopt(model.get(), BIYOS_OPT_PROPTIGHTEN, 0), BIYOS_OK);
     for (const BIYOS_int presolve : {0, 1})
     {
         ASSERT_EQ(BIYOS_setmdlboolopt(model.get(), BIYOS_OPT_PRESOLVE, presolve), BIYOS_OK);

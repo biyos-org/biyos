@@ -88,6 +88,7 @@ enum class Option
     IpmPairs = BIYOS_OPT_IPMPAIRS,
     PresolveDuplicate = BIYOS_OPT_PREDUP,
     PropPasses = BIYOS_OPT_PROPPASSES,
+    PropTighten = BIYOS_OPT_PROPTIGHTEN,
 };
 
 enum class OptionKind

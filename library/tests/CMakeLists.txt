@@ -180,7 +180,6 @@ biyos_add_test(test_expr
     expr/graph/test_compact.cpp
     expr/graph/test_graph.cpp
     expr/graph/test_identity.cpp
-    expr/graph/test_parents.cpp
     expr/graph/test_points.cpp
     expr/graph/test_sharing.cpp
     expr/graph/test_tape.cpp
@@ -436,6 +435,7 @@ biyos_add_test(test_solver
     solver/pinned/test_fit.cpp
     solver/pinned/test_standing.cpp
     solver/pinned/test_vacant.cpp
+    solver/propagate/test_solve.cpp
     solver/test_audit.cpp
     solver/test_lagrangian.cpp
     solver/test_point.cpp
@@ -514,6 +514,7 @@ target_link_libraries(test_presolve PRIVATE biyos_internal)
 
 biyos_add_test(test_propagate
     propagate/test_fbbt.cpp
+    propagate/test_rows.cpp
     propagate/test_sampled.cpp
     propagate/utils/fixture.cpp)
 target_include_directories(test_propagate PRIVATE propagate/utils utils)

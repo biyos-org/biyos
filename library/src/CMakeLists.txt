@@ -124,7 +124,6 @@ add_library(biyos_internal ${internal_kind}
     expr/graph/graph.cpp
     expr/graph/identity.cpp
     expr/graph/node.cpp
-    expr/graph/parents.cpp
     expr/graph/points.cpp
     expr/graph/sharing.cpp
     expr/graph/uses.cpp

@@ -1,8 +1,9 @@
 #include "propagate/rows.hpp"
 
+#include "core/memory/slice.hpp"
 #include "core/numbers.hpp"
-#include "expr/graph/graph.hpp"
-#include "expr/graph/parents.hpp"
+#include "expr/sparsity/reach.hpp"
+#include "expr/tape/plan.hpp"
 #include "model/model.hpp"
 #include "model/utils/linear.hpp"
 
@@ -24,12 +25,6 @@ struct Link
     Index row;
 
     auto operator<=>(const Link &) const = default;
-};
-
-struct Rooted
-{
-    std::vector<Offset> starts;
-    std::vector<Index> rows;
 };
 
 std::vector<Row> rows_of(const Model &model)
@@ -55,29 +50,6 @@ std::size_t parts_of(const Model &model, const Row &row)
     return linear + quadratic + (row.root == kNoRoot ? 0 : 1);
 }
 
-Rooted rooted_of(const Graph &graph, std::span<const Row> rows)
-{
-    Rooted rooted{.starts = std::vector<Offset>(to_size(graph.size()) + 1, 0),
-                  .rows = std::vector<Index>(rows.size())};
-    for (const Row &row : rows)
-    {
-        if (row.root != kNoRoot)
-        {
-            ++rooted.starts[to_size(row.root) + 1];
-        }
-    }
-    std::partial_sum(rooted.starts.begin(), rooted.starts.end(), rooted.starts.begin());
-    std::vector<Offset> next(rooted.starts.begin(), rooted.starts.end() - 1);
-    for (std::size_t r = 0; r < rows.size(); ++r)
-    {
-        if (rows[r].root != kNoRoot)
-        {
-            rooted.rows[to_size(next[to_size(rows[r].root)]++)] = to_index(r);
-        }
-    }
-    return rooted;
-}
-
 void add_terms(const Model &model, std::span<const Row> rows, std::vector<Link> &links)
 {
     for (std::size_t r = 0; r < rows.size(); ++r)
@@ -95,45 +67,26 @@ void add_terms(const Model &model, std::span<const Row> rows, std::vector<Link> 
     }
 }
 
-void add_links(const Rooted &rooted, Offset node, Index column, std::vector<Link> &links)
-{
-    const auto first = to_size(rooted.starts[to_size(node)]);
-    const auto last = to_size(rooted.starts[to_size(node) + 1]);
-    for (std::size_t k = first; k < last; ++k)
-    {
-        links.push_back(Link{.column = column, .row = rooted.rows[k]});
-    }
-}
-
 void add_readers(const Model &model, std::span<const Row> rows, std::vector<Link> &links)
 {
-    const Graph &graph = model.graph();
-    const Parents parents(graph);
-    const Rooted rooted = rooted_of(graph, rows);
-    std::vector<Index> seen(to_size(graph.size()), -1);
-    std::vector<Offset> stack;
-    for (Index j = 0; j < model.n_variables(); ++j)
+    std::vector<Index> readers;
+    std::vector<Offset> roots;
+    for (std::size_t r = 0; r < rows.size(); ++r)
     {
-        const Offset start = graph.node_of(j);
-        if (start < 0)
+        if (rows[r].root != kNoRoot)
         {
-            continue;
+            readers.push_back(to_index(r));
+            roots.push_back(rows[r].root);
         }
-        seen[to_size(start)] = j;
-        stack.push_back(start);
-        while (!stack.empty())
+    }
+    const std::vector<Offset> positions(to_size(model.graph().size()), kUnset);
+    const Pattern pattern = reach_of(model.graph(), positions, roots).pattern;
+    const std::span<const Index> columns(pattern.variables);
+    for (std::size_t r = 0; r < readers.size(); ++r)
+    {
+        for (const Index column : slice(columns, pattern.starts, r))
         {
-            const Offset node = stack.back();
-            stack.pop_back();
-            add_links(rooted, node, j, links);
-            for (const Offset parent : parents.of(node))
-            {
-                if (seen[to_size(parent)] != j)
-                {
-                    seen[to_size(parent)] = j;
-                    stack.push_back(parent);
-                }
-            }
+            links.push_back(Link{.column = column, .row = readers[r]});
         }
     }
 }

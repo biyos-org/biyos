@@ -18,8 +18,6 @@ const WAITING = (
     residual_repair = ["test_linear_inactive_bounds"],
 )
 
-const LOCAL_VERDICT = ["test_linear_INFEASIBLE", "test_linear_INFEASIBLE_2"]
-
 const NOWHERE_DEFINED = ["test_nonlinear_invalid"]
 
 const GLOBAL_OPTIMUM = [
@@ -79,9 +77,8 @@ end
 @testset "MathOptInterface" begin
     waiting = reduce(vcat, WAITING)
     claims = [GLOBAL_OPTIMUM; MIXED_CLAIM]
-    excluded = [LOCAL_VERDICT; claims; NOWHERE_DEFINED; waiting]
+    excluded = [claims; NOWHERE_DEFINED; waiting]
     suite(MOI.INFEASIBLE; exclude = exact(excluded))
-    suite(MOI.LOCALLY_INFEASIBLE; include = exact(LOCAL_VERDICT))
     suite(MOI.INFEASIBLE, MOI.OPTIMAL; include = exact(GLOBAL_OPTIMUM))
     suite(MOI.INFEASIBLE; options = TIGHT_GAP, include = exact(MIXED_CLAIM))
 end

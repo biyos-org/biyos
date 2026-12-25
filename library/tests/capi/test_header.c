@@ -111,7 +111,7 @@ extern char flag_quasidefinite[BIYOS_LDLFLG_QDEF == 16 ? 1 : -1];
     BIYOS_OPT_PREEMPTY != 55 || BIYOS_OPT_PRESINGLE != 56 || BIYOS_OPT_NODESEL != 57 ||            \
     BIYOS_OPT_OPTGAPABS != 58 || BIYOS_OPT_OPTGAPREL != 59 || BIYOS_OPT_MAXNODES != 60 ||          \
     BIYOS_OPT_BRANCHRULE != 61 || BIYOS_OPT_IPMPAIRS != 62 || BIYOS_OPT_PREDUP != 63 ||            \
-    BIYOS_OPT_PROPPASSES != 64
+    BIYOS_OPT_PROPPASSES != 64 || BIYOS_OPT_PROPTIGHTEN != 65
 #error "a public option id changed"
 #endif
 #if BIYOS_OPTKND_BOOL != 1 || BIYOS_OPTKND_INT != 2 || BIYOS_OPTKND_DBL != 3 ||                    \
