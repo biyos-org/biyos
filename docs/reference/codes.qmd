@@ -5,5 +5,188 @@ A call reports failure through its status and its message, and everything else t
 ::: {source="reference/_capi/codes.md"}
 :::
 
-::: {source="reference/_capi/sent.md"}
-:::
+## Events biyos sends {#sec-capi-sent}
+
+Every event has a kind, a level, the module that sent it, a text and fields. A field is a name and a value, both text, so a number in a field is written as decimal text. The fields are given in the order an event holds them, and an event with no fields listed has none. The levels are `BIYOS_EVTLVL_ERR` for an error, `BIYOS_EVTLVL_WARN` for a warning, `BIYOS_EVTLVL_INFO` for info and `BIYOS_EVTLVL_DBG` for debug.
+
+| Kind | Level | Module | Sent for |
+| --- | --- | --- | --- |
+| [Message](#sec-sent-messages) | any | any | an error, a warning or a notice |
+| [Failed check](#sec-sent-checks) | error | the one that ran the check | an invariant that does not hold |
+| [Span](#sec-sent-spans) | info | the one that timed the phase | the beginning and the end of a phase |
+| [Iteration](#sec-sent-iterations) | info | `ipm` | an iteration of the interior point method |
+| [Node](#sec-sent-nodes) | info | `tree` | a node a tree search solved |
+| [Solution](#sec-sent-solutions) | info | `solver` | a new incumbent of a tree search |
+
+### Messages {#sec-sent-messages}
+
+A message has the kind `BIYOS_EVTKND_MSG`. Debug messages are left out of the tables, since their texts and fields may change in any release.
+
+Calls on an environment or a model send these messages:
+
+| Module | Level | Sent when |
+| --- | --- | --- |
+| `capi` | error | A call fails. The text is the message `BIYOS_lasterror` reads, and the field `code` is the status returned, such as `-100`. A call that fails while the environment delivers an event sends none. |
+| `core` | warning | A deprecated option is set, with a text such as `option 'old': deprecated in 0.2.0, use 'new'`. The fields are `option`, `deprecated`, the version that deprecated it, and `replacement`, the option to use instead. A failed set sends none. |
+| `core` | warning | `threads` is set above the number of hardware threads. The fields are `option`, `value`, the number asked for, and `hardware`, the number that run. |
+| `model` | info | `BIYOS_cmpmdl` finds a difference. The text names the first one, such as `variable 0: upper bound 1 against 2` or `model name 'a' against none`. |
+| `model` | info | An evaluation finds a part of a callback by finite differences, with a text such as `callback 0: Jacobian by differences in 3 groups`. The fields are `callback`, its index, `part`, `Jacobian` or `Hessian`, `groups`, the number of groups of variables moved together, and `longest`, the number of variables in the longest row of the part's pattern. Only the first evaluation after a change of the model sends it. |
+| `model` | warning | The same evaluation has no pattern for that part and the callback reads every variable, with a text such as `callback 0: dense Hessian by differences over every variable; listing the variables it reads narrows it`. The fields are `callback` and `part`. |
+| `io` | warning | A reader reads past an oddity, with the fields `file` and `line`, or a writer changes or leaves out a part the format cannot hold, with the field `file`. |
+| `io` | info | A reader skips a part of a file, such as a suffix of an NL file, with the fields `file` and `line`, or `file` and `byte` in binary NL. A writer leaves out a function no record uses, with the field `file`. |
+
+: Messages of a call
+
+[File formats](#sec-formats) gives the cases of each reader and writer.
+
+A solve also sends these:
+
+| Module | Level | Sent when |
+| --- | --- | --- |
+| [`presolve`]{.module} | info | Presolve is done. The text and the fields hold its [counts](#sec-sent-presolve). |
+| [`presolve`]{.module} | info | Presolve proves the model infeasible, with a text such as `constraint 'c' cannot be met, so the model is infeasible`. The fields name the [conflict](#sec-sent-presolve). |
+| [`presolve`]{.module} | warning | Presolve leaves a [conflict](#sec-sent-presolve) it does not prove, with a text such as `constraint 'c' cannot be met after presolve, so the solve runs without presolve`. |
+| `solver` | warning | The bounds of the variables leave one point, and a convergence test fails there although no constraint is off by a finite amount. The text is `the only point left cannot be judged`. |
+| `linalg` | info | A factor or its solves need more storage than was set aside, and biyos makes room. The fields give the new sizes: `values`, `rows`, `stack`, `held` and `front` with the text `factor storage regrown`, `front` and `held` with the text `solve workspace regrown`. |
+| `ipm` | warning | The interior point method starts on a model with a finite bound while `compltol_abs` or `compltol_rel` is zero. Its points stay strictly inside their bounds, so the complementarity test cannot pass. The text names the options at zero, such as `the complementarity test cannot pass with compltol_abs at zero`. The run goes on. |
+| `ipm` | info | A factor of the KKT matrix has zero pivots, and the factor accepted after it shifts the constraint block. The text is `the KKT matrix is singular, so its constraint block is shifted`. A run sends it once. With the `augmented` KKT system, a shift of the Hessian block that is enough on its own sends none. |
+| `ipm` | info | The line search finds no acceptable step at a point that passes the feasibility test but misses some constraints, so [their bounds move](#sec-sent-moved). The text is `the bounds of the missed rows move within the feasibility tolerance`. |
+| `ipm` | warning | The run cannot go on and ends. The text names the cause, such as `the objective is not finite`, `row 1 is not finite`, `the KKT matrix is not finite`, `the KKT matrix has the wrong inertia` or `the line search found no acceptable step`. |
+
+: Messages of a solve
+
+### Presolve counts and conflicts {#sec-sent-presolve}
+
+The message that ends presolve is sent even when nothing was removed, unless `pre_fixed`, `pre_empty`, `pre_single` and `pre_dup` are all off. Its text lists the reductions in the order they run, leaving out those whose option is off, as in `fixed: removed 0, tightened 0, pinned 0, booked 1, batches 1; empty: removed 1, tightened 0, pinned 0, booked 0, batches 1`. Each reduction gives five fields, named after it, such as `fixed.removed`. The reductions are `fixed`, `empty`, `singleton` and `duplicate`.
+
+| Field | Meaning |
+| --- | --- |
+| `removed` | Constraints dropped. |
+| `tightened` | Variables or constraints whose bounds were tightened. |
+| `pinned` | Variables or constraints whose bounds were brought together. |
+| `booked` | Variables substituted into their constraints. |
+| `batches` | Times the reduction ran. |
+
+: Fields of a reduction
+
+A conflict is a constraint that cannot be met, or one that cannot be met together with another or with a bound of a variable. Its message takes the place of the counts. The text names the records by name, or by index without one, as in `constraint 0 and constraint 'c' cannot both be met` or `constraint 0 and the upper bound of variable 'x' cannot both be met`. Of the last three fields, a conflict has those that apply.
+
+| Field | Meaning |
+| --- | --- |
+| `family` | `constraint`. |
+| `index` | The index of the constraint. |
+| `other` | The index of the second constraint. |
+| `variable` | The index of the variable whose bounds are in conflict. |
+| `bound` | `lower` or `upper`, the bound of that variable. |
+
+: Fields of a conflict
+
+### Failed checks {#sec-sent-checks}
+
+A failed check has the kind `BIYOS_EVTKND_INV`. It is sent when a check the option `checking` runs finds an invariant that does not hold, and the call then fails. The text is the message `BIYOS_lasterror` reads.
+
+| Field | Meaning |
+| --- | --- |
+| `invariant` | The invariant that does not hold, such as `finite output`. |
+| `object` | The object it was checked on. |
+| `values` | The values involved. |
+
+: Fields of a failed check
+
+A check that fails while the environment delivers an event sends none. A check that fails while biyos builds an event does not fail the call: the event is dropped and the last error stays as it was.
+
+### Spans {#sec-sent-spans}
+
+A span has the kind `BIYOS_EVTKND_SPAN` and marks a phase beginning or ending. A phase is a part of a solve, such as presolve, or a whole call whose entry in the reference names its span. The text is the name of the phase. Phases nest, so a phase begun inside another ends before it.
+
+| Field | Meaning |
+| --- | --- |
+| `edge` | `begin` or `end`. |
+| `wall` | The wall time since the environment was created, in nanoseconds. |
+| `cpu` | The CPU time used by the thread that sends the event, in nanoseconds. |
+
+: Fields of a span
+
+The spans `reduce` and `postsolve` from module [`presolve`]{.module} time presolve and the mapping of its result back to the model, and each reduction has a span of its own name. The time between the two events of a phase includes the time spent in hooks.
+
+A call fails with `BIYOS_ERR_INTERNAL` when the CPU time cannot be read as a phase begins. When it cannot be read as the phase ends, `cpu` repeats the value of the beginning.
+
+### Iterations {#sec-sent-iterations}
+
+An iteration has the kind `BIYOS_EVTKND_ITER` and an empty text. It is sent once the stopping tests have read the point.
+
+| Field | Meaning |
+| --- | --- |
+| `iter` | The number of the iteration, 0 for the starting point. |
+| `obj` | The objective. |
+| `primal` | The largest primal residual, a row's value less its bound or its slack. |
+| `dual` | The stationarity the stopping tests measure. |
+| `compl` | The complementarity the stopping tests measure. |
+| `mu` | The barrier parameter. |
+| `sigma` | The ratio of the barrier parameter to the average complementarity product of the point it was set at. |
+| `clipped` | 1 when the barrier rule clipped that ratio to its interval, 0 otherwise. |
+| `mode` | The mode of the barrier rule, `free` or `monotone`. |
+| `step` | The primal step length that reached the point. |
+| `zstep` | The dual step length that reached the point. |
+| `delta` | The regularisation added to the Hessian. |
+| `deltac` | The regularisation subtracted from the constraint block. |
+| `factors` | The number of factors the regularisation took. |
+| `berr` | The largest backward error, after refinement, of the solves with the KKT matrix since the previous iteration event. |
+| `inexact` | 1 when one of those solves ended above `la_refinetol`, 0 otherwise. |
+| `trials` | The number of steps tried. |
+| `nonfinite` | The number of steps rejected because a function value was not finite. |
+| `moved` | The number of bounds moved because their gap fell too close to zero. |
+| `theta` | The infeasibility the line search compares: the sum of the primal residuals' magnitudes, each divided by its row's feasibility tolerance. |
+| `accept` | How the step was accepted, a value of the next table. |
+
+: Fields of an iteration
+
+| Value | Meaning |
+| --- | --- |
+| `objective` | The step was taken for the barrier objective and decreased it enough. |
+| `feasibility` | The step was accepted against the filter of past points. The point it left joins the filter, or the point it reached when the point it left would refuse it. |
+| `equal` | The step passed neither test, but the changes it predicted and made to the infeasibility and to the barrier objective are within the rounding error of their evaluation, which `fd_noise` sets. The point it left does not join the filter. |
+| `none` | No test was made. |
+
+: Values of `accept`
+
+At iteration 0, `berr` and `inexact` cover the solves that made the starting point, `accept` is `none`, and the fields that describe a step are 0. A solve with the KKT matrix whose right side or solution is not finite counts in neither `berr` nor `inexact`, and the solves of a line search that restoration followed count in both. A point that restoration returned has 0 in `trials` and `nonfinite`, whatever the line search before it tried.
+
+A tree search runs the method at least once for each node, and each run counts its iterations from 0.
+
+#### Moved bounds {#sec-sent-moved .unnumbered}
+
+When the line search finds no acceptable step at a point that passes the feasibility test, each bound a constraint misses moves out to the value reached or just past it, never further than the feasibility tolerance of the constraint. The run then goes on, and the next iteration event has 0 in `step`, `zstep` and `trials`. In `primal`, the residual of an equality constraint is measured from the bound that moved. The bounds of the model do not change: the convergence tests and the result read them as given. The message is sent each time a bound moves, and when no bound can move the run ends with the warning.
+
+### Nodes {#sec-sent-nodes}
+
+A node has the kind `BIYOS_EVTKND_NODE` and an empty text. A node dropped without being solved sends no event.
+
+| Field | Meaning |
+| --- | --- |
+| `id` | The number of the node in the order the search made them, 0 for the root. |
+| `depth` | Its depth, 0 for the root. |
+| `bound` | Its bound. |
+| `proved` | 1 when the bound or the infeasibility of the node is proved, 0 otherwise. |
+| `outcome` | `bounded`, `infeasible`, or `unresolved` when the method gave no finite point. |
+| `split` | The number of nodes it was split into. |
+| `open` | The number of nodes left to solve. |
+| `global` | The bound proved so far for the whole tree. |
+| `parent` | The number of the node it was split from. The root does not have this field. |
+| `incumbent` | The objective of the incumbent, once there is one. |
+
+: Fields of a node
+
+`bound`, `global` and `incumbent` are values of the objective as minimised, so their sign is changed when the model maximises.
+
+### Solutions {#sec-sent-solutions}
+
+A solution has the kind `BIYOS_EVTKND_SOL` and an empty text. It comes before the event of the node that gave the point.
+
+| Field | Meaning |
+| --- | --- |
+| `objective` | The objective at the point, in the sense of the model. |
+| `brick` | `round` for the point of the node with its discrete variables rounded, `fix` for a point from a run of the method with those variables fixed. |
+| `rank` | Its place among the solutions, always 1. |
+
+: Fields of a solution
