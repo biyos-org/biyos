@@ -1,5 +1,6 @@
 #include "presolve/reduce/duplicate.hpp"
 
+#include "core/basis/status.hpp"
 #include "core/numbers.hpp"
 #include "core/numeric/tolerances.hpp"
 #include "presolve/bounds/derive.hpp"
@@ -9,12 +10,15 @@
 #include "presolve/parallel.hpp"
 #include "presolve/reduce/reduce.hpp"
 #include "presolve/reduction.hpp"
+#include "presolve/statuses.hpp"
 
 #include <cmath>
 #include <optional>
 
 namespace biyos::presolve
 {
+
+using basis::Status;
 
 namespace
 {
@@ -132,6 +136,34 @@ void Duplicate::do_undo(const Matrix &matrix,
     }
 }
 
+void Duplicate::do_undo_basis(const Matrix &matrix,
+                              const Step &step,
+                              const Box &,
+                              const Vertex &vertex) const noexcept
+{
+    const auto &[multipliers, statuses] = vertex;
+    const Row &into = matrix.row(step.into);
+    const Range sides{.lower = into.bounds.lower, .upper = into.bounds.upper};
+    Status &status = statuses.rows[to_size(step.into)];
+    Status &row = statuses.rows[to_size(step.row)];
+    row = Status::Basic;
+    const std::optional<Side> side =
+        active_side(status, sides, multipliers.rows[to_size(step.into)]);
+    if (!side)
+    {
+        return;
+    }
+    if (!owns(into, *side, step))
+    {
+        status = resting(*side, into.box);
+        return;
+    }
+    const Real ratio = ratio_of(matrix, step.into, step.row);
+    status = Status::Basic;
+    row = resting(side_of(*side, ratio), matrix.row(step.row).box);
+    give(matrix, step, multipliers);
+}
+
 void Duplicate::do_forward(const Matrix &matrix,
                            const Step &step,
                            const Multipliers &multipliers) const noexcept
@@ -139,6 +171,17 @@ void Duplicate::do_forward(const Matrix &matrix,
     const Real lambda = multipliers.rows[to_size(step.row)];
     transfer(matrix, step.row, -lambda, multipliers);
     transfer(matrix, step.into, ratio_of(matrix, step.into, step.row) * lambda, multipliers);
+}
+
+void Duplicate::do_forward_basis(const Matrix &matrix,
+                                 const Step &step,
+                                 const Statuses &statuses) const noexcept
+{
+    const Tie tie{.row = step.row,
+                  .box = matrix.row(step.row).box,
+                  .origins = matrix.row(step.into).origins,
+                  .factor = ratio_of(matrix, step.into, step.row)};
+    absorb(statuses.rows[to_size(step.row)], statuses.rows[to_size(step.into)], tie);
 }
 
 }
