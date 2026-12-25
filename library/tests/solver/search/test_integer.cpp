@@ -42,6 +42,7 @@ using biyos::Claim;
 using biyos::Event;
 using biyos::EventKind;
 using biyos::EventLevel;
+using biyos::Fit;
 using biyos::identical;
 using biyos::Index;
 using biyos::kInfinity;
@@ -168,6 +169,15 @@ Mixed slanted(Real slope, Real upper)
             .linear = {1.0, -1000.0},
             .squares = {},
             .rows = {row({slope, slope}, -kInfinity, upper)},
+            .sense = ObjectiveSense::Maximize};
+}
+
+Mixed capped(Real slope, Real upper)
+{
+    return {.columns = {integer(0.0, 10.0)},
+            .linear = {1.0},
+            .squares = {},
+            .rows = {row({slope}, -kInfinity, upper)},
             .sense = ObjectiveSense::Maximize};
 }
 
@@ -578,6 +588,37 @@ TEST_F(IntegerTest, Missed)
     }
 }
 
+TEST_F(IntegerTest, Fit)
+{
+    for (const bool presolve : {true, false})
+    {
+        SCOPED_TRACE(presolve);
+        env.options().set_bool(Option::Presolve, presolve);
+        const Result missed = solve(capped(1e-4, 3e-4 - 5e-7));
+        EXPECT_TRUE(identical(missed.point.x[0], 3.0));
+        EXPECT_EQ(missed.fit, Fit::Tolerance);
+        const Result met = solve(capped(1e-4, 3e-4 + 5e-7));
+        EXPECT_TRUE(identical(met.point.x[0], 3.0));
+        EXPECT_EQ(met.fit, Fit::Exact);
+        const Result computed = solve(capped(0.1, 0.3));
+        EXPECT_TRUE(identical(computed.point.x[0], 3.0));
+        EXPECT_EQ(computed.fit, Fit::Exact);
+        EXPECT_EQ(solve(capped(0.1 * 3.0, 0.3)).fit, Fit::Exact);
+    }
+}
+
+TEST_F(IntegerTest, Unjudged)
+{
+    for (const bool presolve : {true, false})
+    {
+        SCOPED_TRACE(presolve);
+        env.options().set_bool(Option::Presolve, presolve);
+        EXPECT_EQ(solve(split()).fit, Fit::None);
+        EXPECT_EQ(solve(single(integer(1e9 + 0.6, 1e9 + 0.4), 1.0)).fit, Fit::None);
+        EXPECT_EQ(solve(single(continuous(0.0, 1.0), 1.0)).fit, Fit::None);
+    }
+}
+
 TEST_F(IntegerTest, Allowed)
 {
     for (const Real slope : {1e-4, 1.0})
@@ -637,6 +678,7 @@ TEST_F(IntegerTest, NodeLimit)
     expect_found(result, mixed);
     EXPECT_EQ(result.nodes, 1);
     EXPECT_GE(result.bound, kRoot);
+    EXPECT_EQ(result.fit, Fit::Exact);
     expect_short(result, mixed.sense, kRoot);
 }
 
