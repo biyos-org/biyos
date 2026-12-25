@@ -505,6 +505,7 @@ biyos_add_test(test_presolve
     presolve/test_unmet.cpp
     presolve/utils/candidates.cpp
     presolve/utils/conflicts.cpp
+    presolve/utils/corner.cpp
     presolve/utils/lines.cpp
     presolve/utils/registered.cpp
     presolve/utils/sides.cpp)
