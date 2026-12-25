@@ -1,6 +1,7 @@
 #pragma once
 
 #include "core/numbers.hpp"
+#include "core/numeric/limits.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -19,6 +20,12 @@ inline std::size_t first_nonfinite(std::span<const Real> values) noexcept
 inline bool bounded(Real bound) noexcept
 {
     return !std::isinf(bound);
+}
+
+inline bool limited(Real lower, Real upper) noexcept
+{
+    const bool open = lower <= -kInfinity && upper >= kInfinity;
+    return !open;
 }
 
 inline bool all_finite(std::span<const Real> values) noexcept

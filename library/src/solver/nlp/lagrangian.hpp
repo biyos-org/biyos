@@ -3,6 +3,8 @@
 #include "core/numbers.hpp"
 #include "ipm/form/problem.hpp"
 
+#include <concepts>
+#include <cstddef>
 #include <span>
 #include <vector>
 
@@ -26,7 +28,7 @@ class Lagrangian
     std::span<const Real> jacobian() const noexcept;
 
   private:
-    void drop(std::span<const Real> rows) noexcept;
+    template <std::predicate<std::size_t> Silent> void drop(Silent silent) noexcept;
     std::span<const Real> subtract(const Weights &weights) noexcept;
 
     ipm::Problem &problem_;

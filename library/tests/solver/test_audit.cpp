@@ -1,4 +1,5 @@
 #include "adapted.hpp"
+#include "biyos/biyos.h"
 #include "core/bricks/registry.hpp"
 #include "core/env/env.hpp"
 #include "core/env/error.hpp"
@@ -17,6 +18,7 @@
 #include "lines.hpp"
 #include "model/evaluation/evaluation.hpp"
 #include "model/model.hpp"
+#include "pinned.hpp"
 #include "presolve/engine.hpp"
 #include "presolve/reduction.hpp"
 #include "solver/bricks.hpp"
@@ -86,12 +88,14 @@ using biyos::test::column;
 using biyos::test::Line;
 using biyos::test::model_of;
 using biyos::test::reduction_of;
+using biyos::test::shaped;
 using Reals = std::vector<Real>;
 
 const Reals kInside{0.5, 1.0};
 const Reals kWideColumn{3.0, 0.5};
 const Reals kWideRow{1.5, 1.5};
 const Reals kBelow{-0.5, 0.5};
+const Reals kPole{0.0};
 constexpr Real kComplRel = 1e-4;
 constexpr std::string_view kInvariant = "postsolve against presolve";
 
@@ -115,6 +119,11 @@ Model loose()
              .lower = 0.0,
              .upper = 4.0}};
     return model_of(columns, lines);
+}
+
+Bounds below(Real upper)
+{
+    return {.lower = -kInfinity, .upper = upper, .band = {.absolute = 0.0, .relative = 0.0}};
 }
 
 Error caught(const std::function<void()> &body)
@@ -285,6 +294,29 @@ TEST_F(AuditTest, Widened)
     const Error error = caught([&] { check(reduction, kWideColumn); });
     EXPECT_EQ(error.kind(), ErrorKind::Internal);
     EXPECT_NE(error.message().find("variable 0"), std::string::npos);
+}
+
+TEST_F(AuditTest, Undefined)
+{
+    model = shaped(BIYOS_OP_LOG, kPole.front(), 1.0);
+    Reduction reduction = reduction_of(model);
+    const biyos::presolve::Row given = reduction.matrix.row(0);
+    ASSERT_TRUE(given.kept);
+    EXPECT_NO_THROW(check(reduction, kPole));
+    reduction.matrix.tighten_row(0, below(0.5), given.origins, given.edges);
+    EXPECT_NO_THROW(check(reduction, kPole));
+    EXPECT_TRUE(invariants.empty());
+}
+
+TEST_F(AuditTest, Freed)
+{
+    model = shaped(BIYOS_OP_LOG, kPole.front(), 1.0);
+    Reduction reduction = reduction_of(model);
+    const biyos::presolve::Row given = reduction.matrix.row(0);
+    reduction.matrix.tighten_row(0, below(kInfinity), given.origins, given.edges);
+    const Error error = caught([&] { check(reduction, kPole); });
+    EXPECT_EQ(error.kind(), ErrorKind::Internal);
+    EXPECT_NE(error.message().find("constraint 0"), std::string::npos);
 }
 
 TEST_F(AuditTest, Cheap)

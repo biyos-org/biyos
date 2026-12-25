@@ -422,18 +422,32 @@ TEST_F(PinnedTest, Dropped)
 {
     env.options().set_bool(Option::Presolve, true);
     const Row steep{.function = weighted({kPeak}), .lower = 0.0};
-    const Result open = solve({.variables = {continuous(-kInfinity, 10.0)},
-                               .objective = variable(0),
-                               .sense = ObjectiveSense::Maximize,
-                               .rows = {steep}});
+    const auto capped = [&](Real upper)
+    {
+        return solve({.variables = {continuous(-kInfinity, upper)},
+                      .objective = variable(0),
+                      .sense = ObjectiveSense::Maximize,
+                      .rows = {steep}});
+    };
+    const auto fixed = [&](Real x)
+    {
+        const Row equal{.function = variable(0), .lower = x, .upper = x};
+        return solve({.variables = {continuous(-kInfinity, 2.0 * x)},
+                      .objective = variable(0),
+                      .rows = {steep, equal}});
+    };
+    const Result open = capped(1.0);
     EXPECT_EQ(open.termination, TerminationStatus::Optimal);
-    EXPECT_NEAR(open.objective, 10.0, kLoose);
-    const Row fixed{.function = variable(0), .lower = 10.0, .upper = 10.0};
-    const Equilibrium problem{.variables = {continuous(-kInfinity, 20.0)},
-                              .objective = variable(0),
-                              .rows = {steep, fixed}};
-    expect_solved(solve(problem), 10.0);
+    EXPECT_NEAR(open.objective, 1.0, kLoose);
+    expect_solved(fixed(1.0), 1.0);
     EXPECT_TRUE(spans.contains(std::string(kJudge)));
+    env.options().set_int(Option::IterationLimit, 100);
+    for (const Result &past : {capped(10.0), fixed(10.0)})
+    {
+        EXPECT_EQ(past.claim, Claim::None);
+        EXPECT_EQ(past.primal, ResultStatus::Infeasible);
+        EXPECT_EQ(check_of(past.report, biyos::stopping::kFeasibility).verdict, Verdict::Failed);
+    }
 }
 
 TEST_F(PinnedTest, Rounded)

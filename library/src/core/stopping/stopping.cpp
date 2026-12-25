@@ -189,9 +189,13 @@ Real excess(Real from, Real to) noexcept
 
 Real violation_of(const Entry &entry) noexcept
 {
-    if (std::isnan(entry.value))
+    if (!limited(entry.lower, entry.upper))
     {
-        return std::numeric_limits<Real>::quiet_NaN();
+        return 0.0;
+    }
+    if (!std::isfinite(entry.value))
+    {
+        return kMissing;
     }
     return (std::max)(excess(entry.lower, entry.value), excess(entry.value, entry.upper));
 }

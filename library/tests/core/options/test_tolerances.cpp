@@ -424,10 +424,47 @@ TEST(ToleranceTest, Interval)
     EXPECT_TRUE(tolerances.satisfies(5e-7, -1.0, 0.0, own));
     EXPECT_FALSE(tolerances.satisfies(2e-6, -1.0, 0.0, own));
     EXPECT_FALSE(tolerances.satisfies(0.5, 1.0, 0.0, own));
-    EXPECT_FALSE(tolerances.satisfies(kNan, -kInfinity, kInfinity, own));
     const Band wide{.absolute = 1e-5, .relative = 0.0};
     EXPECT_TRUE(tolerances.satisfies(-2e-6, 0.0, 1.0, wide));
     EXPECT_TRUE(tolerances.satisfies(2e-6, -1.0, 0.0, wide));
+}
+
+TEST(ToleranceTest, Undefined)
+{
+    const Tolerances tolerances = defaults();
+    const Band endless{.absolute = kInfinity, .relative = kInfinity};
+    for (const Real value : {kInfinity, -kInfinity, kNan})
+    {
+        SCOPED_TRACE(value);
+        for (const Band own : {Band{}, Band{0.0, 0.0}, endless})
+        {
+            EXPECT_TRUE(tolerances.satisfies(value, -kInfinity, kInfinity, own));
+            EXPECT_FALSE(tolerances.satisfies(value, 5.17, kInfinity, own));
+            EXPECT_FALSE(tolerances.satisfies(value, -kInfinity, 5.17, own));
+            EXPECT_FALSE(tolerances.satisfies(value, 0.0, 5.17, own));
+            EXPECT_FALSE(tolerances.satisfies(value, 0.0, 0.0, own));
+            EXPECT_FALSE(tolerances.satisfies(value, -kLargest, kInfinity, own));
+            EXPECT_FALSE(tolerances.satisfies(value, kInfinity, kInfinity, own));
+            EXPECT_FALSE(tolerances.satisfies(value, -kInfinity, -kInfinity, own));
+            EXPECT_FALSE(tolerances.satisfies(value, kNan, kInfinity, own));
+        }
+    }
+}
+
+TEST(ToleranceTest, Defined)
+{
+    const Tolerances tolerances = defaults();
+    const Band own;
+    for (const Real value : {0.0, kTiniest, kLargest, -kLargest})
+    {
+        SCOPED_TRACE(value);
+        EXPECT_TRUE(tolerances.satisfies(value, -kInfinity, kInfinity, own));
+        EXPECT_TRUE(tolerances.satisfies(value, -kLargest, kInfinity, own));
+        EXPECT_TRUE(tolerances.satisfies(value, -kInfinity, kLargest, own));
+        EXPECT_FALSE(tolerances.satisfies(value, kInfinity, kInfinity, own));
+        EXPECT_FALSE(tolerances.satisfies(value, -kInfinity, -kInfinity, own));
+        EXPECT_FALSE(tolerances.satisfies(value, kNan, kNan, own));
+    }
 }
 
 TEST(ToleranceTest, Accepted)
