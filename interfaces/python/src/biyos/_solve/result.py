@@ -179,8 +179,9 @@ class Result(Held):
             The bound: no point that meets every bound and constraint of
             the model exactly has a better objective. ``-inf`` when
             minimising and ``inf`` when maximising if the solve proved
-            none, and the other way round when a tree search found no
-            point and proved that none meets the model exactly.
+            none, and the other way round when propagation, presolve or a
+            tree search that found no point proved that none meets the
+            model exactly.
 
         See Also
         --------

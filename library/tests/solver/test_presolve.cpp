@@ -789,7 +789,7 @@ TEST_F(PresolveTest, Proved)
     EXPECT_EQ(reduced.report.status, TerminationStatus::Infeasible);
     EXPECT_EQ(reduced.report.claim, Claim::Global);
     EXPECT_TRUE(reduced.report.checks.empty());
-    EXPECT_TRUE(identical(reduced.bound, -kInfinity));
+    EXPECT_TRUE(identical(reduced.bound, kInfinity));
     expect_identical(reduced.point.x, {0.0, 1.0, 0.0}, "x");
     expect_identical(reduced.point.rows, {0.0, 0.0, 0.0}, "row");
     expect_identical(reduced.point.bounds, {0.0, 0.0, 0.0}, "bound");
@@ -804,7 +804,7 @@ TEST_F(PresolveTest, ProvedMaximum)
     EXPECT_TRUE(messages.contains(std::string(kProved)));
     EXPECT_EQ(reduced.termination, TerminationStatus::Infeasible);
     EXPECT_NEAR(reduced.objective, 6.0, kNear);
-    EXPECT_TRUE(identical(reduced.bound, kInfinity));
+    EXPECT_TRUE(identical(reduced.bound, -kInfinity));
 }
 
 TEST_F(PresolveTest, ProvedComplement)

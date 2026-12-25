@@ -323,6 +323,16 @@ TEST_F(ResultTest, Infeasible)
     EXPECT_EQ(BIYOS_freeres(res), BIYOS_OK);
 }
 
+TEST_F(ResultTest, Refuted)
+{
+    const Model infeasible{env};
+    build_infeasible(infeasible.get());
+    BIYOS_result *res = solved(infeasible.get());
+    EXPECT_EQ(BIYOS_getrestrm(res), BIYOS_TRM_INFEAS);
+    EXPECT_EQ(bound_of(res), -BIYOS_INF);
+    EXPECT_EQ(BIYOS_freeres(res), BIYOS_OK);
+}
+
 TEST_F(ResultTest, Presolved)
 {
     const Model pinned{env};
