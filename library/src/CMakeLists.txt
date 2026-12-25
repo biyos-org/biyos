@@ -294,6 +294,7 @@ add_library(biyos_internal ${internal_kind}
     linalg/lu/elimination/singletons.cpp
     linalg/lu/factors.cpp
     linalg/lu/lu.cpp
+    linalg/lu/marks.cpp
     linalg/lu/solve.cpp
     linalg/lu/source.cpp
     linalg/lu/update.cpp

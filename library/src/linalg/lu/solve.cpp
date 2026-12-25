@@ -11,13 +11,6 @@ namespace biyos::linalg::lu
 namespace
 {
 
-struct Sum
-{
-    Real value;
-    Real magnitude;
-    Offset terms;
-};
-
 Index index_of(Index index) noexcept
 {
     return index;
@@ -36,10 +29,10 @@ Real denoised(Sum sum) noexcept
 }
 
 template <typename Entry>
-Real reduced(std::span<const Entry> entries,
-             std::span<const Real> values,
-             Real start,
-             std::span<const Real> x) noexcept
+Sum summed(std::span<const Entry> entries,
+           std::span<const Real> values,
+           Real start,
+           std::span<const Real> x) noexcept
 {
     Sum sum{.value = start, .magnitude = std::abs(start), .terms = to_offset(entries.size()) + 1};
     for (std::size_t k = 0; k < entries.size(); ++k)
@@ -48,7 +41,16 @@ Real reduced(std::span<const Entry> entries,
         sum.value -= product;
         sum.magnitude += std::abs(product);
     }
-    return denoised(sum);
+    return sum;
+}
+
+template <typename Entry>
+Real reduced(std::span<const Entry> entries,
+             std::span<const Real> values,
+             Real start,
+             std::span<const Real> x) noexcept
+{
+    return denoised(summed(entries, values, start, x));
 }
 
 template <typename Entry>
@@ -78,21 +80,26 @@ void apply_etas(const Etas &etas, std::span<Real> y) noexcept
     }
 }
 
-void apply_etas_transposed(const Etas &etas, std::span<Real> y) noexcept
+void apply_etas_transposed(const Etas &etas, Scratch &scratch) noexcept
 {
+    const std::span<Real> y = scratch.values;
+    absolute(y, scratch);
     for (std::size_t e = etas.steps.size(); e-- > 0;)
     {
         const Index eta = to_index(e);
-        const std::span<const Index> steps = indices_of(etas.file, eta);
-        const std::span<const Real> values = values_of(etas.file, eta);
-        const Real value = y[to_size(etas.steps[e])];
-        for (std::size_t k = 0; k < steps.size(); ++k)
-        {
-            y[to_size(steps[k])] -= values[k] * value;
-        }
+        const Real value = cleaned(y, scratch, etas.steps[e]);
+        spread(indices_of(etas.file, eta), values_of(etas.file, eta), value, y, scratch);
     }
 }
 
+}
+
+Sum sum_of(std::span<const Index> indices,
+           std::span<const Real> values,
+           Real start,
+           std::span<const Real> x) noexcept
+{
+    return summed(indices, values, start, x);
 }
 
 void absolute(std::span<const Real> x, Scratch &scratch) noexcept
@@ -163,15 +170,13 @@ void solve_transposed(Product product, Scratch &scratch, std::span<Real> x) noex
         spread(upper, k, value, x, scratch);
         scratch.values[step] = value;
     }
-    apply_etas_transposed(product.etas, scratch.values);
+    apply_etas_transposed(product.etas, scratch);
     std::ranges::fill(x, 0.0);
     for (Index k = to_index(factors.pivots.size()) - 1; k >= 0; --k)
     {
-        const std::size_t step = to_size(k);
-        x[to_size(factors.rows[step])] = reduced(indices_of(factors.lower, k),
-                                                 values_of(factors.lower, k),
-                                                 scratch.values[step],
-                                                 x);
+        const Real start = cleaned(scratch.values, scratch, k);
+        x[to_size(factors.rows[to_size(k)])] =
+            reduced(indices_of(factors.lower, k), values_of(factors.lower, k), start, x);
     }
 }
 

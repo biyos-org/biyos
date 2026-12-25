@@ -86,16 +86,14 @@ void Lu::solve(std::span<Real> x)
 {
     check_size(x);
     lu::solve(product(), scratch_, x);
-    const lu::Counts counts = lu::counts_of(product(), 0);
-    touched_ += counts.lower + counts.etas + counts.upper;
+    touch();
 }
 
 void Lu::solve_transposed(std::span<Real> x)
 {
     check_size(x);
     lu::solve_transposed(product(), scratch_, x);
-    const lu::Counts counts = lu::counts_of(product(), 0);
-    touched_ += counts.lower + counts.etas + counts.upper;
+    touch();
 }
 
 const lu::Factors &Lu::factors() const
@@ -138,6 +136,12 @@ void Lu::load(Index size)
     const lu::Factors &factors = elimination_.factors;
     lu::load(updates_, spare_, factors, size, lu::store_of(factors, store_));
     touched_ = 0;
+}
+
+void Lu::touch() noexcept
+{
+    const lu::Counts counts = lu::counts_of(product(), 0);
+    touched_ += counts.lower + counts.etas + counts.upper;
 }
 
 void Lu::check_complete() const

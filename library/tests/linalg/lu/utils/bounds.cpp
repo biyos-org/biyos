@@ -129,23 +129,22 @@ Dense magnitude_of(const Partial &partial)
     return result;
 }
 
-Agreement agreement(const Basis &basis, Solved solved, bool transposed)
+Agreement agreement(const Basis &basis, Solved solved, const Growth &growth, bool transposed)
 {
     const Dense matrix = dense_of(basis);
     const Partial partial = partial_of(matrix);
     const std::vector<Real> dense =
         transposed ? solve_dense_transposed(partial, solved.rhs) : solve_dense(partial, solved.rhs);
     const Dense inverse = absolute(inverse_of(partial));
-    const Residual sparse_residual = residual_of(matrix, solved, transposed);
-    const Residual dense_residual =
+    const Residual residual =
         residual_of(matrix, Solved{.rhs = solved.rhs, .solution = dense}, transposed);
+    const Real factor = gamma(growth.roundings);
     const Real computed = gamma(matrix.size + 1);
     std::vector<Real> weight(to_size(matrix.size));
     for (std::size_t i = 0; i < weight.size(); ++i)
     {
-        const Real scales = sparse_residual.scale[i] + dense_residual.scale[i];
-        weight[i] = std::abs(sparse_residual.value[i]) + std::abs(dense_residual.value[i]) +
-                    computed * scales;
+        weight[i] =
+            factor * growth.values[i] + std::abs(residual.value[i]) + computed * residual.scale[i];
     }
     const std::vector<Real> bound =
         transposed ? times_transposed(inverse, weight) : times(inverse, weight);
@@ -158,10 +157,10 @@ Agreement agreement(const Basis &basis, Solved solved, bool transposed)
         }
     }
     const std::vector<Real> ones(to_size(matrix.size), 1.0);
-    const Dense growth = magnitude_of(partial);
+    const Dense product = magnitude_of(partial);
     const std::vector<Real> sums = transposed
-                                       ? times_transposed(inverse, times_transposed(growth, ones))
-                                       : times(inverse, times(growth, ones));
+                                       ? times_transposed(inverse, times_transposed(product, ones))
+                                       : times(inverse, times(product, ones));
     result.condition = (std::ranges::max)(sums);
     return result;
 }
@@ -286,14 +285,14 @@ Index transposed_violations(const Basis &basis, Solved solved, const Growth &gro
     return exceeded(residual, growth, marked(basis.columns.height(), {}));
 }
 
-Agreement agreement_of(const Basis &basis, Solved solved)
+Agreement agreement_of(const Basis &basis, Solved solved, const Growth &growth)
 {
-    return agreement(basis, solved, false);
+    return agreement(basis, solved, growth, false);
 }
 
-Agreement transposed_agreement_of(const Basis &basis, Solved solved)
+Agreement transposed_agreement_of(const Basis &basis, Solved solved, const Growth &growth)
 {
-    return agreement(basis, solved, true);
+    return agreement(basis, solved, growth, true);
 }
 
 }

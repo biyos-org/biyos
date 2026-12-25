@@ -2,7 +2,6 @@
 
 #include "core/numeric/finite.hpp"
 #include "core/text/text.hpp"
-#include "linalg/lu/elimination/active.hpp"
 #include "linalg/sparse/partner.hpp"
 
 #include <string>
@@ -18,7 +17,7 @@ namespace
     refuse("column " + text_of(j), reason);
 }
 
-void check_column(const Source &source, Index j, Index stamp, std::vector<Index> &marks)
+void check_column(const Source &source, Index j, lu::Marks &marks)
 {
     const std::span<const Index> rows = source.columns.column(j);
     const std::span<const Real> values = column_values(source, j);
@@ -26,30 +25,29 @@ void check_column(const Source &source, Index j, Index stamp, std::vector<Index>
     {
         refuse_column(j, "entry " + text_of(first_nonfinite(values)) + " is not finite");
     }
+    ++marks.stamp;
     for (const Index i : rows)
     {
-        if (marks[to_size(i)] == stamp)
+        if (lu::repeated(marks, i))
         {
-            refuse_column(j, "row " + text_of(i) + " appears twice");
+            refuse_column(j, lu::repeat_of(i));
         }
-        marks[to_size(i)] = stamp;
     }
 }
 
-void check_chosen(const Source &source, std::span<const Index> chosen, std::vector<Index> &marks)
+void check_chosen(const Source &source, std::span<const Index> chosen, lu::Marks &marks)
 {
     const Index width = source.columns.width();
     const Index height = source.columns.height();
-    for (std::size_t t = 0; t < chosen.size(); ++t)
+    for (const Index j : chosen)
     {
-        const Index j = chosen[t];
         if (j < 0 || j >= width + height)
         {
             refuse("chosen", "index " + text_of(j) + " is out of range");
         }
         if (j < width)
         {
-            check_column(source, j, to_index(t), marks);
+            check_column(source, j, marks);
         }
     }
 }
@@ -74,10 +72,7 @@ std::span<const Real> column_values(const Source &source, Index j) noexcept
     return source.values.subspan(to_size(first), source.columns.column(j).size());
 }
 
-void check_source(const Source &source,
-                  std::span<const Index> chosen,
-                  Real u,
-                  std::vector<Index> &marks)
+void check_source(const Source &source, std::span<const Index> chosen, Real u, lu::Marks &marks)
 {
     const Index height = source.columns.height();
     if (!(u > 0.0 && u <= 1.0))
@@ -94,7 +89,7 @@ void check_source(const Source &source,
     {
         refuse("chosen", text_of(chosen.size()) + " columns for height " + text_of(height));
     }
-    marks.assign(to_size(height), lu::kNone);
+    lu::reset(marks, height);
     check_chosen(source, chosen, marks);
 }
 

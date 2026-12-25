@@ -1,10 +1,10 @@
 #pragma once
 
 #include "core/numbers.hpp"
+#include "linalg/lu/marks.hpp"
 #include "linalg/sparse/columns.hpp"
 
 #include <span>
-#include <vector>
 
 namespace biyos::linalg
 {
@@ -24,9 +24,6 @@ struct Source
 
 Real value_of(Logical logical) noexcept;
 std::span<const Real> column_values(const Source &source, Index j) noexcept;
-void check_source(const Source &source,
-                  std::span<const Index> chosen,
-                  Real u,
-                  std::vector<Index> &marks);
+void check_source(const Source &source, std::span<const Index> chosen, Real u, lu::Marks &marks);
 
 }

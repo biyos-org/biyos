@@ -24,8 +24,8 @@ struct Upper
 void load(Upper &upper, const Factors &factors, Index size, Offset store);
 void detach_column(Upper &upper, Index position) noexcept;
 void detach_row(Upper &upper, Index step) noexcept;
-bool reserve_column(Upper &upper, Index position, Index count) noexcept;
-bool insert(Upper &upper, Index step, Index position, Real value) noexcept;
+void reserve_column(Upper &upper, Index position, Index count);
+void insert(Upper &upper, Index step, Index position, Real value);
 void move_last(Upper &upper, Index step) noexcept;
 
 }

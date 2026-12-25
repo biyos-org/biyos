@@ -1,6 +1,5 @@
 #include "linalg/lu/update.hpp"
 
-#include "core/env/error.hpp"
 #include "core/numeric/finite.hpp"
 #include "core/numeric/zero.hpp"
 #include "core/options/options.hpp"
@@ -20,20 +19,25 @@ namespace
 
 constexpr Real kLargestStore = static_cast<Real>((std::numeric_limits<Index>::max)());
 
-void check_rows(std::span<const Index> rows, Index size, Spare &spare)
+struct Fill
 {
-    ++spare.stamp;
+    Offset entries = 0;
+    bool finite = true;
+};
+
+void check_rows(std::span<const Index> rows, Index size, Marks &marks)
+{
+    ++marks.stamp;
     for (const Index i : rows)
     {
         if (i < 0 || i >= size)
         {
             refuse("column", "row " + text_of(i) + " is out of range");
         }
-        if (spare.marks[to_size(i)] == spare.stamp)
+        if (repeated(marks, i))
         {
-            refuse("column", "row " + text_of(i) + " appears twice");
+            refuse("column", repeat_of(i));
         }
-        spare.marks[to_size(i)] = spare.stamp;
     }
 }
 
@@ -72,24 +76,20 @@ void eliminate_row(Product product, Index step, Scratch &scratch, Spare &spare) 
     }
 }
 
-Real reduced_diagonal(std::span<const Real> spike, Index step, const Spare &spare) noexcept
+bool kept(std::span<const Real> spike, std::size_t k, Index step) noexcept
 {
-    Real diagonal = spike[to_size(step)];
-    for (std::size_t k = 0; k < spare.steps.size(); ++k)
-    {
-        diagonal -= spare.multipliers[k] * spike[to_size(spare.steps[k])];
-    }
-    return diagonal;
+    return k != to_size(step) && !is_zero(spike[k]);
 }
 
-Offset spike_entries(std::span<const Real> spike, Index step) noexcept
+Fill fill_of(std::span<const Real> spike, Index step) noexcept
 {
-    Offset entries = 0;
+    Fill fill;
     for (std::size_t k = 0; k < spike.size(); ++k)
     {
-        entries += to_index(k) != step && !is_zero(spike[k]) ? 1 : 0;
+        fill.entries += kept(spike, k, step) ? 1 : 0;
+        fill.finite = fill.finite && std::isfinite(spike[k]);
     }
-    return entries;
+    return fill;
 }
 
 void insert_spike(Updates &updates, Index step, Index position, std::span<const Real> spike)
@@ -97,10 +97,9 @@ void insert_spike(Updates &updates, Index step, Index position, std::span<const 
     Upper &upper = updates.upper;
     for (std::size_t k = 0; k < spike.size(); ++k)
     {
-        const bool kept = to_index(k) != step && !is_zero(spike[k]);
-        if (kept && !insert(upper, to_index(k), position, spike[k]))
+        if (kept(spike, k, step))
         {
-            throw Error(ErrorKind::Internal, "LU update", "ran out of room for U");
+            insert(upper, to_index(k), position, spike[k]);
         }
     }
 }
@@ -129,8 +128,7 @@ void load(Updates &updates, Spare &spare, const Factors &factors, Index size, Of
     spare.steps.reserve(to_size(size));
     spare.multipliers.clear();
     spare.multipliers.reserve(to_size(size));
-    spare.marks.assign(to_size(size), 0);
-    spare.stamp = 0;
+    reset(spare.marks, size);
 }
 
 void check_change(const Change &change, Index size, Spare &spare)
@@ -153,7 +151,7 @@ void check_change(const Change &change, Index size, Spare &spare)
     {
         refuse("pivot", text_of(change.pivot) + " is not finite");
     }
-    check_rows(column.rows, size, spare);
+    check_rows(column.rows, size, spare.marks);
 }
 
 Candidate candidate_of(Product product, Scratch &scratch, Spare &spare, const Change &change)
@@ -167,9 +165,13 @@ Candidate candidate_of(Product product, Scratch &scratch, Spare &spare, const Ch
     const Index step = product.upper.steps[to_size(change.position)];
     eliminate_row(product, step, scratch, spare);
     const Offset multipliers = to_offset(spare.steps.size());
+    const std::span<const Real> spike = scratch.values;
+    const Fill fill = fill_of(spike, step);
+    const Sum diagonal = sum_of(spare.steps, spare.multipliers, spike[to_size(step)], spike);
     return Candidate{.step = step,
-                     .diagonal = reduced_diagonal(scratch.values, step, spare),
-                     .entries = 1 + multipliers + spike_entries(scratch.values, step)};
+                     .diagonal = diagonal.value,
+                     .entries = 1 + multipliers + fill.entries,
+                     .finite = fill.finite};
 }
 
 Update judge(const Tolerances &tolerances,
@@ -180,7 +182,8 @@ Update judge(const Tolerances &tolerances,
     const Real small = tolerances.threshold<Option::PivotThresholdSmall>();
     const Real floor = Tolerances::pivot_floor(small, infinity_norm(change.column.values));
     const Real pivot = candidate.diagonal / updates.upper.diagonal[to_size(candidate.step)];
-    if (!(std::abs(candidate.diagonal) > floor) || !Tolerances::agree(pivot, change.pivot))
+    const bool pivotal = std::abs(candidate.diagonal) > floor;
+    if (!candidate.finite || !pivotal || !Tolerances::agree(pivot, change.pivot))
     {
         return Update::Unstable;
     }
@@ -198,10 +201,7 @@ void apply(Updates &updates,
     detach_column(upper, position);
     detach_row(upper, step);
     const Offset added = candidate.entries - 1 - to_offset(spare.steps.size());
-    if (!reserve_column(upper, position, to_index(to_size(added))))
-    {
-        throw Error(ErrorKind::Internal, "LU update", "ran out of room for U");
-    }
+    reserve_column(upper, position, to_index(to_size(added)));
     insert_spike(updates, step, position, spike);
     upper.diagonal[to_size(step)] = candidate.diagonal;
     move_last(upper, step);

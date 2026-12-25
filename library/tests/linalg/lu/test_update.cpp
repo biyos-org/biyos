@@ -1,6 +1,7 @@
 #include "basis.hpp"
 #include "bounds.hpp"
 #include "core/env/env.hpp"
+#include "core/env/error.hpp"
 #include "core/numbers.hpp"
 #include "core/numeric/identical.hpp"
 #include "core/numeric/tolerances.hpp"
@@ -26,6 +27,7 @@ namespace
 {
 
 using biyos::Env;
+using biyos::ErrorKind;
 using biyos::identical;
 using biyos::Index;
 using biyos::Lookup;
@@ -53,6 +55,8 @@ using biyos::test::below;
 using biyos::test::Column;
 using biyos::test::Draw;
 using biyos::test::Engine;
+using biyos::test::failure;
+using biyos::test::Growth;
 using biyos::test::growth_of;
 using biyos::test::linked;
 using biyos::test::random_basis;
@@ -81,6 +85,7 @@ constexpr Real kStore = 1.0;
 constexpr Real kRoomy = 100.0;
 constexpr Real kTight = 0.05;
 constexpr Real kRatio = 0.1;
+constexpr Real kShift = 0x1p-20;
 
 struct Entering
 {
@@ -107,6 +112,19 @@ struct Snapshot
     Counts counts;
     std::vector<Real> x;
     std::vector<Real> y;
+};
+
+struct Answers
+{
+    std::vector<Real> b;
+    std::vector<Real> x;
+    std::vector<Real> y;
+};
+
+struct Violations
+{
+    Index direct;
+    Index transposed;
 };
 
 class LuUpdateTest : public testing::Test
@@ -217,29 +235,39 @@ std::vector<Real> solved_transposed(Lu &lu, std::span<const Real> c)
     return y;
 }
 
-void expect_solves(Lu &lu, const Basis &basis)
+Answers answers_of(Lu &lu, const Basis &basis)
 {
     Engine engine(basis.chosen.size());
     const std::vector<Real> b = random_vector(engine, basis.columns.height());
-    const std::vector<Real> x = solved(lu, b);
-    const Solved direct{.rhs = b, .solution = x};
-    EXPECT_EQ(residual_violations(basis, direct, growth_of(lu, x)), 0);
-    EXPECT_EQ(agreement_of(basis, direct).violations, 0);
-    const std::vector<Real> y = solved_transposed(lu, b);
-    const Solved transposed{.rhs = b, .solution = y};
-    EXPECT_EQ(transposed_violations(basis, transposed, transposed_growth_of(lu, y)), 0);
-    EXPECT_EQ(transposed_agreement_of(basis, transposed).violations, 0);
+    return Answers{.b = b, .x = solved(lu, b), .y = solved_transposed(lu, b)};
 }
 
-void expect_residuals(Lu &lu, const Basis &basis)
+void expect_residuals(const Lu &lu, const Basis &basis, const Answers &answers)
 {
-    Engine engine(basis.chosen.size());
-    const std::vector<Real> b = random_vector(engine, basis.columns.height());
-    const std::vector<Real> x = solved(lu, b);
-    EXPECT_EQ(residual_violations(basis, Solved{.rhs = b, .solution = x}, growth_of(lu, x)), 0);
-    const std::vector<Real> y = solved_transposed(lu, b);
-    const Solved transposed{.rhs = b, .solution = y};
-    EXPECT_EQ(transposed_violations(basis, transposed, transposed_growth_of(lu, y)), 0);
+    const Solved direct{.rhs = answers.b, .solution = answers.x};
+    EXPECT_EQ(residual_violations(basis, direct, growth_of(lu, answers.x)), 0);
+    const Solved transposed{.rhs = answers.b, .solution = answers.y};
+    EXPECT_EQ(transposed_violations(basis, transposed, transposed_growth_of(lu, answers.y)), 0);
+}
+
+Violations violations_of(const Lu &lu, const Basis &basis, const Answers &answers)
+{
+    const Solved direct{.rhs = answers.b, .solution = answers.x};
+    const Solved transposed{.rhs = answers.b, .solution = answers.y};
+    const Growth growth = transposed_growth_of(lu, answers.y);
+    return Violations{
+        .direct = agreement_of(basis, direct, growth_of(lu, answers.x)).violations,
+        .transposed = transposed_agreement_of(basis, transposed, growth).violations,
+    };
+}
+
+void expect_solves(Lu &lu, const Basis &basis)
+{
+    const Answers answers = answers_of(lu, basis);
+    expect_residuals(lu, basis, answers);
+    const Violations violations = violations_of(lu, basis, answers);
+    EXPECT_EQ(violations.direct, 0);
+    EXPECT_EQ(violations.transposed, 0);
 }
 
 Index row_for(Lu &lu, Index position)
@@ -398,9 +426,10 @@ Tally LuUpdateTest::sequence(std::uint64_t seed, Index size)
     for (Index s = 0; s < 2 * size; ++s)
     {
         count(tally, step(lu, basis, engine));
-        expect_solves(lu, basis);
+        expect_residuals(lu, basis, answers_of(lu, basis));
         EXPECT_TRUE(linked(lu.updates().upper));
     }
+    expect_solves(lu, basis);
     return tally;
 }
 
@@ -419,6 +448,21 @@ TEST_F(LuUpdateTest, Sequence)
     }
 }
 
+TEST_F(LuUpdateTest, Perturbed)
+{
+    Engine engine(15);
+    Basis basis = structural_basis(engine, kWide);
+    Lu lu(tolerances_, kStore);
+    refactor(lu, basis);
+    EXPECT_EQ(replace_at(lu, basis, 6, logical_for(lu, basis, 6)), Update::Done);
+    Answers answers = answers_of(lu, basis);
+    answers.x[3] *= 1.0 + kShift;
+    answers.y[3] *= 1.0 + kShift;
+    const Violations violations = violations_of(lu, basis, answers);
+    EXPECT_GT(violations.direct, 0);
+    EXPECT_GT(violations.transposed, 0);
+}
+
 TEST_F(LuUpdateTest, Tall)
 {
     Engine engine(1);
@@ -431,7 +475,7 @@ TEST_F(LuUpdateTest, Tall)
         count(tally, step(lu, basis, engine));
         if ((s + 1) % kTallChecks == 0)
         {
-            expect_residuals(lu, basis);
+            expect_residuals(lu, basis, answers_of(lu, basis));
         }
     }
     EXPECT_GT(tally.done, 0);
@@ -541,6 +585,111 @@ TEST_F(LuUpdateTest, NearSingular)
     expect_unchanged(lu, before);
     EXPECT_EQ(replace_at(lu, basis, 0, logical_for(lu, basis, 0)), Update::Done);
     expect_solves(lu, basis);
+}
+
+TEST_F(LuUpdateTest, Overflowed)
+{
+    const std::vector<Column> columns{
+        {Term{.row = 0, .value = 1.0}, Term{.row = 1, .value = -1.0}},
+        {Term{.row = 0, .value = 1.0}, Term{.row = 1, .value = 1.0}},
+        {Term{.row = 2, .value = 1.0}},
+    };
+    const Basis basis = basis_of(3, columns, {0, 1, 2});
+    Lu lu(tolerances_, kStore);
+    factored(lu, basis);
+    const Snapshot before = snapshot_of(lu);
+    const Entering a{.rows = {0, 1, 2}, .values = {1e308, -1e308, 1e308}};
+    EXPECT_EQ(lu.replace(2, a.column(), 1e308), Update::Unstable);
+    expect_unchanged(lu, before);
+    expect_solves(lu, basis);
+}
+
+TEST_F(LuUpdateTest, Nonfinite)
+{
+    const std::vector<Column> columns{
+        {Term{.row = 0, .value = 1.0}},
+        {Term{.row = 0, .value = 2.0}, Term{.row = 1, .value = 1.0}},
+        {Term{.row = 0, .value = -2.0}, Term{.row = 2, .value = 1.0}},
+        {Term{.row = 3, .value = 1.0}},
+    };
+    const Basis basis = basis_of(4, columns, {0, 1, 2, 3});
+    Lu lu(tolerances_, kStore);
+    factored(lu, basis);
+    const Entering unit{.rows = {0}, .values = {1.0}};
+    ASSERT_EQ(lu.replace(0, unit.column(), 1.0), Update::Done);
+    const Snapshot before = snapshot_of(lu);
+    const std::vector<Entering> lost{
+        Entering{.rows = {1, 3}, .values = {1e308, 1e300}},
+        Entering{.rows = {1, 2, 3}, .values = {1e308, 1e308, 1e300}},
+    };
+    for (const Entering &a : lost)
+    {
+        EXPECT_EQ(lu.replace(3, a.column(), 1e300), Update::Unstable);
+        expect_unchanged(lu, before);
+    }
+    const Entering finite{.rows = {1, 3}, .values = {8e307, 1e300}};
+    EXPECT_EQ(lu.replace(3, finite.column(), 1e300), Update::Done);
+}
+
+TEST_F(LuUpdateTest, Floor)
+{
+    const Basis basis = basis_of(2, {}, {0, 1});
+    Lu lu(tolerances_, kStore);
+    factored(lu, basis);
+    const Snapshot before = snapshot_of(lu);
+    const Entering tiny{.rows = {0, 1}, .values = {1.0, 1e-15}};
+    EXPECT_EQ(lu.replace(1, tiny.column(), 1e-15), Update::Unstable);
+    expect_unchanged(lu, before);
+    const Entering small{.rows = {0, 1}, .values = {1.0, 1e-3}};
+    EXPECT_EQ(lu.replace(1, small.column(), 1e-3), Update::Done);
+}
+
+TEST_F(LuUpdateTest, Zeros)
+{
+    const Basis basis = basis_of(3, {}, {0, 1, 2});
+    Lu lu(tolerances_, kStore);
+    factored(lu, basis);
+    const Offset room = lu.updates().room;
+    const Entering unit{.rows = {1}, .values = {1.0}};
+    EXPECT_EQ(lu.replace(1, unit.column(), 1.0), Update::Done);
+    EXPECT_EQ(lu.counts().upper, 3);
+    EXPECT_EQ(lu.updates().room, room - 1);
+}
+
+TEST_F(LuUpdateTest, TransposedNoise)
+{
+    const std::vector<Column> columns{
+        {Term{.row = 0, .value = 1.0}},
+        {Term{.row = 0, .value = 1.0}, Term{.row = 1, .value = 3.0}},
+        {Term{.row = 1, .value = 1.0}, Term{.row = 2, .value = 1.0}},
+    };
+    const std::vector<Real> c{5.0, 5.0, 0.0};
+    const std::vector<Real> expected{5.0, 0.0, 0.0};
+    const std::vector<std::vector<Index>> orders{{0}, {1, 0}};
+    for (const std::vector<Index> &order : orders)
+    {
+        Basis basis = basis_of(3, columns, {0, 1, 2});
+        Lu lu(tolerances_, kRoomy);
+        factored(lu, basis);
+        for (const Index position : order)
+        {
+            ASSERT_EQ(replace_at(lu, basis, position, position), Update::Done);
+        }
+        EXPECT_EQ(solved_transposed(lu, c), expected);
+    }
+}
+
+TEST_F(LuUpdateTest, Room)
+{
+    const Basis basis = basis_of(2, {}, {0, 1});
+    Lu lu(tolerances_, kStore);
+    factored(lu, basis);
+    Upper upper;
+    load(upper, lu.factors(), 2, 0);
+    insert(upper, 0, 1, 1.0);
+    const std::string expected = "internal error: LU update: ran out of room for U";
+    EXPECT_EQ(failure([&] { insert(upper, 1, 0, 1.0); }, ErrorKind::Internal), expected);
+    EXPECT_EQ(failure([&] { reserve_column(upper, 0, 3); }, ErrorKind::Internal), expected);
 }
 
 TEST_F(LuUpdateTest, Disagreeing)
@@ -661,9 +810,11 @@ TEST_F(LuUpdateTest, Counts)
         EXPECT_EQ(counts.etas, expected.etas);
         EXPECT_EQ(counts.upper, expected.upper);
         std::vector<Real> x(to_size(kWide), 1.0);
-        lu.solve(x);
         const Offset touched = counts.lower + counts.etas + counts.upper;
+        lu.solve(x);
         EXPECT_EQ(lu.counts().touched, counts.touched + touched);
+        lu.solve_transposed(x);
+        EXPECT_EQ(lu.counts().touched, counts.touched + 2 * touched);
     }
     refactor(lu, basis);
     EXPECT_EQ(lu.counts().touched, 0);

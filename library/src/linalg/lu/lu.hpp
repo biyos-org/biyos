@@ -5,6 +5,7 @@
 #include "core/timing/timer.hpp"
 #include "linalg/lu/elimination/elimination.hpp"
 #include "linalg/lu/factors.hpp"
+#include "linalg/lu/marks.hpp"
 #include "linalg/lu/solve.hpp"
 #include "linalg/lu/source.hpp"
 #include "linalg/lu/update.hpp"
@@ -37,6 +38,7 @@ class Lu
   private:
     lu::Product product() const noexcept;
     void load(Index size);
+    void touch() noexcept;
     void check_factor() const;
     void check_complete() const;
     void check_size(std::span<const Real> x) const;
@@ -46,7 +48,7 @@ class Lu
     lu::Capacities capacities_;
     lu::Scratch scratch_;
     Deficiency deficiency_;
-    std::vector<Index> marks_;
+    lu::Marks marks_;
     lu::Updates updates_;
     lu::Spare spare_;
     Real store_;

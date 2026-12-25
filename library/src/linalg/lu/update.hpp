@@ -3,6 +3,7 @@
 #include "core/numbers.hpp"
 #include "core/numeric/tolerances.hpp"
 #include "linalg/lu/factors.hpp"
+#include "linalg/lu/marks.hpp"
 #include "linalg/lu/solve.hpp"
 #include "linalg/lu/upper.hpp"
 
@@ -44,8 +45,7 @@ struct Spare
     std::vector<Real> work;
     std::vector<Index> steps;
     std::vector<Real> multipliers;
-    std::vector<Offset> marks;
-    Offset stamp = 0;
+    Marks marks;
 };
 
 struct Counts
@@ -61,6 +61,7 @@ struct Candidate
     Index step;
     Real diagonal;
     Offset entries;
+    bool finite;
 };
 
 Offset store_of(const Factors &factors, Real store);
