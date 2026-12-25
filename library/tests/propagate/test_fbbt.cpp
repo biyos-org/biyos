@@ -362,6 +362,17 @@ TEST_F(FbbtTest, FreeRow)
     EXPECT_EQ(box.lower[0], -kInfinity);
 }
 
+TEST_F(FbbtTest, FreeLogarithm)
+{
+    const Model model = unary(BIYOS_OP_LOG, -2.0, -1.0, -kInfinity, kInfinity);
+    Box box = box_of(model);
+    const Tightening tightening = tighten(model, box);
+    EXPECT_FALSE(tightening.empty);
+    EXPECT_EQ(tightening.passes, 1);
+    EXPECT_EQ(box.lower[0], -2.0);
+    EXPECT_EQ(box.upper[0], -1.0);
+}
+
 TEST_F(FbbtTest, TwoUnbounded)
 {
     Model model = pair(continuous(-kInfinity, kInfinity), continuous(-kInfinity, kInfinity));

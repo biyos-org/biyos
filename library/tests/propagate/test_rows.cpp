@@ -83,3 +83,17 @@ TEST(RowsTest, Unread)
     EXPECT_TRUE(rows.of(0).empty());
     EXPECT_EQ(readers_of(rows, 1), (Readers{0}));
 }
+
+TEST(RowsTest, Free)
+{
+    Model model = columns();
+    const Index first = add_function(model, 0.0, {{.variable = 0, .coefficient = 1.0}}, {});
+    const Index second = add_function(model, 0.0, {{.variable = 1, .coefficient = 1.0}}, {});
+    add_row(model, first, -kInfinity, kInfinity);
+    add_row(model, second, 0.0, kInfinity);
+    const Rows rows(model);
+    ASSERT_EQ(rows.all().size(), 1U);
+    EXPECT_EQ(rows.all().front().constraint, 1);
+    EXPECT_TRUE(rows.of(0).empty());
+    EXPECT_EQ(readers_of(rows, 1), (Readers{0}));
+}
