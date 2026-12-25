@@ -53,7 +53,7 @@ A call on items already added comes in two forms. The `sp` form takes a list of 
 A function is
 
 $$
-f_k(x) = c + \sum_j a_j x_j + \sum_{i \le j} q_{ij}\, x_i x_j + \varphi(x) ,
+f(x) = c + \sum_j a_j x_j + \sum_{i \le j} q_{ij}\, x_i x_j + \varphi(x) ,
 $$
 
 a constant, linear terms, quadratic terms and a nonlinear part ([Expressions](#sec-model-expressions)). `BIYOS_addfun` adds empty functions, and later calls fill them. Here `BIYOS_setcstrg` sets the constants and `BIYOS_addrlintermrg` adds the linear terms:
@@ -104,7 +104,7 @@ A piecewise linear function, a pwl, is given by its points and applied to the op
 | 2 | `BIYOS_OP_VAR` | 1 | |
 | 3 | `BIYOS_OP_SUM` | 2 | 0, 1, 1 |
 
-`BIYOS_attachexprsp` adds an expression to functions, so that $f_k$ becomes $f_k + e$. The constant, linear and quadratic terms of the expression join the function's, and the rest stays in the graph ([Splitting an expression](#sec-graph-split)). The first expression above adds 3 to the constant, $2 x_0$ and $x_0 x_1$ to the terms, and keeps $\exp(x_1)$ as the expression.
+`BIYOS_attachexprsp` adds an expression to functions: a function $f$ given the expression $e$ becomes $f + e$. The constant, linear and quadratic terms of the expression join the function's, and the rest stays in the graph ([Splitting an expression](#sec-graph-split)). The first expression above adds 3 to the constant, $2 x_0$ and $x_0 x_1$ to the terms, and keeps $\exp(x_1)$ as the expression.
 
 No call takes an expression back, since its terms become the function's own. `BIYOS_clrfunsp` empties functions instead, to build them again.
 
@@ -132,21 +132,21 @@ The objectives are optimized in stages, one for each priority, the lowest first.
 
 ## Indicators {#sec-model-indicators}
 
-An indicator $x_j = \beta \Rightarrow l \le f_k(x) \le u$ holds a function within its bounds when the binary variable $x_j$ takes the value $\beta$, and leaves it free otherwise. `BIYOS_addind` takes the variable, the value, the function and the bounds of each. The variable stays binary while an indicator uses it ([Indicators in the C API](#sec-capi-indicators)).
+An indicator $x_j = \beta \Rightarrow l \le f(x) \le u$ holds a function within its bounds when the binary variable $x_j$ takes the value $\beta$, and leaves it free otherwise. `BIYOS_addind` takes the variable, the value, the function and the bounds of each. The variable stays binary while an indicator uses it ([Indicators in the C API](#sec-capi-indicators)).
 
 ## Complements {#sec-model-complements}
 
-A complement $l \le f_k(x) \le u \perp f_{k'}(x)$ pairs two functions: the first stays within its bounds, and the sign of the second follows where the first lies. One of three cases holds:
+A complement $l \le f(x) \le u \perp g(x)$ pairs two functions: $f$ stays within its bounds, and the sign of $g$ follows where $f$ lies. One of three cases holds:
 
 $$
 \begin{aligned}
-f_k(x) = l &\quad\text{and}\quad f_{k'}(x) \ge 0, \\
-f_k(x) = u &\quad\text{and}\quad f_{k'}(x) \le 0, \\
-l < f_k(x) < u &\quad\text{and}\quad f_{k'}(x) = 0.
+f(x) = l &\quad\text{and}\quad g(x) \ge 0, \\
+f(x) = u &\quad\text{and}\quad g(x) \le 0, \\
+l < f(x) < u &\quad\text{and}\quad g(x) = 0.
 \end{aligned}
 $$
 
-`BIYOS_addccon` takes the two functions and the bounds of each. With null bounds, a complement is the classical $0 \le f_k(x) \perp f_{k'}(x) \ge 0$ ([Complements in the C API](#sec-capi-complements)).
+`BIYOS_addccon` takes the two functions and the bounds of each. With null bounds, a complement is the classical $0 \le f(x) \perp g(x) \ge 0$ ([Complements in the C API](#sec-capi-complements)).
 
 A solve returns no multiplier for a complement. A variable whose own bounds the complement repeats then has multiplier 0, even at a bound ([Solving in the C API](#sec-capi-result)).
 
