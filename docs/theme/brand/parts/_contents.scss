@@ -10,15 +10,11 @@ nav[role="doc-toc"] > h2 {
   margin-bottom: 0.75rem;
 }
 
-nav[role="doc-toc"] ul li a {
+.sidebar nav[role="doc-toc"] > ul li a {
   line-height: 1.25rem;
   padding-top: 0.25rem;
   padding-bottom: 0.25rem;
   color: $text-muted;
-}
-
-nav[role="doc-toc"] ul li a.active {
-  color: $text;
 }
 
 nav[role="doc-toc"] .header-section-number {

@@ -35,7 +35,7 @@ $code-bg: rgba($text, 0.06);
 $code-block-bg: $surface;
 $code-block-border-left: false;
 $code-font-size: 0.875em;
-$code-block-font-size: 0.875rem;
+$code-block-font-size: 0.85rem;
 $code-inline-font-size: 0.875em;
 
 $sidebar-bg: $bg;
@@ -43,7 +43,7 @@ $sidebar-fg: $text-muted;
 $sidebar-hl: $text;
 $sidebar-font-size: 0.875rem;
 $sidebar-font-size-section: 0.875rem;
-$toc-color: $text-muted;
+$toc-color: $text;
 $toc-font-size: 0.8125rem;
 $toc-active-border: $brand-blue;
 $toc-inactive-border: $line;
@@ -74,6 +74,7 @@ $grid-column-gutter-width: 1.75rem;
 
 /*-- scss:rules --*/
 :root {
+  color-scheme: #{$mode};
   --bg: #{$bg};
   --surface: #{$surface};
   --text: #{$text};
