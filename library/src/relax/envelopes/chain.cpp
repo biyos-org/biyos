@@ -24,10 +24,11 @@ constexpr Real kUnit = 1.0;
 std::vector<Link> links_of(Index factors)
 {
     std::vector<Link> links;
+    Index partial = 0;
     for (Index next = 1; next < factors; ++next)
     {
-        const Index previous = next == 1 ? 0 : factors + next - 2;
-        links.push_back({.left = previous, .right = next});
+        links.push_back({.left = partial, .right = next});
+        partial = factors + next - 1;
     }
     return links;
 }
