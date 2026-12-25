@@ -30,12 +30,12 @@ using biyos::simplex::Next;
 using biyos::test::allocations;
 using biyos::test::dense_column;
 using biyos::test::Engine;
+using biyos::test::kThreshold;
 using biyos::test::largest;
 using biyos::test::random_matrix;
 using biyos::test::Setting;
 using biyos::test::slack_basis;
 
-constexpr Real kThreshold = 0.1;
 constexpr Index kSize = 200;
 constexpr Index kExtras = 6;
 

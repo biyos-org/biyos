@@ -51,6 +51,7 @@ using biyos::test::dense_column;
 using biyos::test::Engine;
 using biyos::test::expect_solves;
 using biyos::test::failure;
+using biyos::test::kThreshold;
 using biyos::test::largest;
 using biyos::test::matrix_of;
 using biyos::test::multiplier_violations;
@@ -61,7 +62,6 @@ using biyos::test::Term;
 using biyos::test::unit_vector;
 using biyos::test::view_of;
 
-constexpr Real kThreshold = 0.1;
 constexpr Real kRatio = 0.1;
 constexpr Index kExtras = 3;
 constexpr Index kDense = 6;
