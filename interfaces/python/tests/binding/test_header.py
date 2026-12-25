@@ -67,6 +67,12 @@ STATUSES = {
     "BIYOS_RES_UNKNOWN": biyos.ResultStatus.UNKNOWN,
 }
 
+FITS = {
+    "BIYOS_FIT_NONE": biyos.Fit.NONE,
+    "BIYOS_FIT_EXACT": biyos.Fit.EXACT,
+    "BIYOS_FIT_TOL": biyos.Fit.TOLERANCE,
+}
+
 CRITERIA = {
     "BIYOS_TESTKND_CONV": biyos.CriterionKind.CONVERGENCE,
     "BIYOS_TESTKND_LIM": biyos.CriterionKind.LIMIT,
@@ -261,6 +267,11 @@ def test_verdicts():
 def test_claims():
     names = {f"BIYOS_CLM_{value.name}": value for value in biyos.Claim}
     assert group("BIYOS_CLM_") == names
+
+
+def test_fits():
+    assert set(FITS.values()) == set(biyos.Fit)
+    assert group("BIYOS_FIT_") == FITS
 
 
 def test_sources():

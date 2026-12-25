@@ -12,6 +12,7 @@ from biyos import (
     CriterionKind,
     EventKind,
     EventLevel,
+    Fit,
     ObjectiveSense,
     ResultStatus,
     Termination,
@@ -102,6 +103,7 @@ def test_qp(model):
         assert near(res.getx(x), [0.5, 1.5])
         assert near(res.getconmul(row), -1.0)
         assert near(res.getvarmul(x), [0.0, 0.0])
+        assert res.getfit() == Fit.NONE
 
 
 def test_nlp(model):
@@ -183,6 +185,21 @@ def test_integer_infeasible(model):
         assert res.getbnd() == -math.inf
         assert math.isnan(res.getobj())
         assert all(map(math.isnan, res.getx(x)))
+        assert res.getfit() == Fit.NONE
+
+
+@pytest.mark.parametrize(
+    "upper, fit",
+    [(3e-4 + 5e-7, Fit.EXACT), (3e-4 - 5e-7, Fit.TOLERANCE)],
+)
+def test_fit(model, upper, fit):
+    x = model.addvar(knd=VariableKind.INTEGER, lb=0.0, ub=10.0)
+    model.addobj(x, sense=ObjectiveSense.MAXIMIZE)
+    model.addcon(1e-4 * x, ub=upper)
+    with model.solve() as res:
+        assert res.getclm() == Claim.GLOBAL
+        assert res.getx(x) == 3.0
+        assert res.getfit() == fit
 
 
 def test_tests(model):

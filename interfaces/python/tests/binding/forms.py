@@ -14,6 +14,7 @@ from biyos import (
     Constraints,
     Criterion,
     Expression,
+    Fit,
     Function,
     Functions,
     Indicator,
@@ -487,6 +488,7 @@ def results(mdl: Model, x: Variable, c: Constraints) -> None:
     assert_type(res.getprim(), ResultStatus)
     assert_type(res.getdual(), ResultStatus)
     assert_type(res.getclm(), Claim)
+    assert_type(res.getfit(), Fit)
     assert_type(res.getobj(), float)
     assert_type(res.getbnd(), float)
     assert_type(res.getnnode(), int)

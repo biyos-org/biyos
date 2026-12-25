@@ -118,3 +118,27 @@ class Claim(IntEnum):
     NONE = 0
     LOCAL = 1
     GLOBAL = 2
+
+
+class Fit(IntEnum):
+    """Whether an answer fits the model as given, as ``BIYOS_FIT_`` numbers it.
+
+    The model as given is the model without its tolerances.
+
+    Attributes
+    ----------
+    NONE
+        The result has no point, the model has no binary or integer
+        variable, or the fit is not known.
+    EXACT
+        The point returned meets every bound and constraint, up to the
+        rounding of the numbers typed.
+    TOLERANCE
+        With the integers of the answer, no value of the other variables
+        meets every bound and constraint: the answer exists only within
+        the tolerances.
+    """
+
+    NONE = 0
+    EXACT = 1
+    TOLERANCE = 2
