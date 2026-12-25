@@ -47,8 +47,8 @@ Lookup configured(Env &env, const Setup &setup)
     }
     if (setup.feasibility)
     {
-        env.options().set_double(Option::FeasAbs, *setup.feasibility);
-        env.options().set_double(Option::FeasRel, *setup.feasibility);
+        env.options().set_double(Option::FeasAbs, setup.feasibility->absolute);
+        env.options().set_double(Option::FeasRel, setup.feasibility->relative);
     }
     return Lookup(env.options()).filled(stopping::fills_of(Stopping::Kkt));
 }

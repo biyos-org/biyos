@@ -101,12 +101,6 @@ bool finite(const Point &point) noexcept
     return all_finite(point.x) && all_finite(point.rows);
 }
 
-bool widened(std::span<const Band> own, const Tolerances &tolerances) noexcept
-{
-    const auto keeps = [&](Band band) { return stopping::exact(tolerances.feasibility(band)); };
-    return !std::ranges::all_of(own, keeps);
-}
-
 nlp::Bound::Node subject_of(const ipm::Bounds &box, const Point &point) noexcept
 {
     return {.box = box, .x = point.x, .rows = point.rows};
@@ -146,7 +140,7 @@ Proofs proofs_of(const Model &model,
 NodeSolve::NodeSolve(Root root, Method method, Proofs proofs, Timing timing)
     : root_(root), method_(method), proofs_(std::move(proofs)), tolerances_(method.lookup),
       policies_(nlp::policies_of(method.registry, method.lookup, method.preset, root.lifted)),
-      bound_(bound_over(nlp::Region::Accepted)),
+      bound_(bound_over(nlp::Region::Accepted)), exact_(bound_over(nlp::Region::Exact)),
       lattice_(
           lattice_of(root.model, root.problem.functions().objective, root.problem.sense(), timing)),
       ranges_(root.model), x_(to_size(root.problem.shape().variables))
@@ -162,10 +156,6 @@ NodeSolve::NodeSolve(Root root, Method method, Proofs proofs, Timing timing)
                 .own = presolved.own};
     back_ = {.lower = copied(user.lower), .upper = copied(user.upper), .own = user.own};
     user_ = hull_of(root_.model, back_.view(), tolerances_);
-    if (widened(user.own, tolerances_) || widened(root_.problem.row_bounds().own, tolerances_))
-    {
-        exact_.emplace(bound_over(nlp::Region::Exact));
-    }
 }
 
 const Model &NodeSolve::model() const noexcept
@@ -241,10 +231,6 @@ std::optional<tree::Candidate> NodeSolve::round()
 
 Real NodeSolve::exact(Timing timing)
 {
-    if (!exact_)
-    {
-        return -kInfinity;
-    }
     const Timer timer(timing.stream, timing.tree, kSolver, "exact");
     if (vacant(root_.problem, back_.view(), ranges_, tolerances_, timing))
     {
@@ -255,11 +241,11 @@ Real NodeSolve::exact(Timing timing)
         return -kInfinity;
     }
     const nlp::Bound::Node node = subject_of(back_.view(), *run_->point);
-    if (exact_->infeasible(node, timing))
+    if (exact_.infeasible(node, timing))
     {
         return kInfinity;
     }
-    const nlp::Estimate estimate = exact_->estimate(node, timing);
+    const nlp::Estimate estimate = exact_.estimate(node, timing);
     return estimate.proved ? raised(estimate) : -kInfinity;
 }
 

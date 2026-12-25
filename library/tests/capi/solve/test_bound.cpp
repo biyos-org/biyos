@@ -66,6 +66,16 @@ const Terms kDifference{
     .variables = {0, 1},
     .coefficients = {-1.0, 1.0},
 };
+const Variables kPair{
+    .kinds = {BIYOS_VARKND_INT, BIYOS_VARKND_CONT},
+    .lower = {0.0, 0.0},
+    .upper = {3.0, 3.0},
+};
+const Terms kSum{
+    .functions = {0, 0, 1},
+    .variables = {0, 1, 1},
+    .coefficients = {-1.0, -1.0, 1.0},
+};
 const Variables kCube{
     .kinds = {BIYOS_VARKND_INT, BIYOS_VARKND_CONT, BIYOS_VARKND_CONT},
     .lower = {0.0, 0.0, 0.0},
@@ -122,6 +132,12 @@ class BoundTest : public testing::Test
         ASSERT_EQ(BIYOS_attachexprsp(model.get(), 1, &function, &node), BIYOS_OK);
     }
 
+    void tolerate(double absolute, double relative) const
+    {
+        ASSERT_EQ(BIYOS_setenvdblopt(env.get(), BIYOS_OPT_FEASTOLABS, absolute), BIYOS_OK);
+        ASSERT_EQ(BIYOS_setenvdblopt(env.get(), BIYOS_OPT_FEASTOLREL, relative), BIYOS_OK);
+    }
+
     double bound_of(BIYOS_int termination, BIYOS_int claim) const
     {
         double bound = kUnset;
@@ -165,6 +181,26 @@ TEST_F(BoundTest, Refused)
     add(kSquare, kCircles, {.lower = {kNone, kNone}, .upper = {16.0, -14.0}});
     add_squares(kSquares);
     EXPECT_NEAR(bound_of(BIYOS_TRM_LOCAL, BIYOS_CLM_LOCAL), 1.0, kNear);
+}
+
+TEST_F(BoundTest, Strict)
+{
+    add(kDescending, kDifference, {.lower = {kNone}, .upper = {1.0}});
+    add_exponential(1, 0);
+    for (const double relative : {1e-9, 0.0})
+    {
+        SCOPED_TRACE(relative);
+        tolerate(0.0, relative);
+        EXPECT_NEAR(bound_of(BIYOS_TRM_OPTIMAL, BIYOS_CLM_GLOBAL), 2.0, kNear);
+    }
+}
+
+TEST_F(BoundTest, Capped)
+{
+    add(kPair, kSum, {.lower = {kNone}, .upper = {8.0}});
+    add_exponential(1, 0);
+    tolerate(0.0, 0.0);
+    EXPECT_NEAR(bound_of(BIYOS_TRM_LOCAL, BIYOS_CLM_LOCAL), -6.0, kNear);
 }
 
 TEST_F(BoundTest, Exponential)
