@@ -369,7 +369,9 @@ int expect_derivatives(const Graph &graph, const Box &box, Engine &engine)
     static const Tolerances tolerances = default_tolerances();
     const std::vector<Interval> nodes = enclosures(graph, box, tolerances);
     const Offset root = graph.size() - 1;
-    if (!reads_variables(graph, root) || !defined_nodes(graph, nodes).back())
+    std::vector<bool> defined;
+    defined_nodes(graph, nodes, defined);
+    if (!reads_variables(graph, root) || !defined.back())
     {
         return 0;
     }

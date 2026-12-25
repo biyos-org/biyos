@@ -67,7 +67,8 @@ bool Ranges::polynomial(Index function) const
 
 std::vector<bool> Ranges::defined() const
 {
-    const std::vector<bool> nodes = defined_nodes(model_.graph(), nodes_);
+    std::vector<bool> nodes;
+    defined_nodes(model_.graph(), nodes_, nodes);
     const std::span<const Offset> roots = model_.roots(0, model_.n_functions());
     std::vector<bool> functions(roots.size());
     for (std::size_t function = 0; function < roots.size(); ++function)

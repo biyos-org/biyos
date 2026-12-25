@@ -6,6 +6,7 @@
 #include "core/options/lookup.hpp"
 #include "core/timing/timer.hpp"
 #include "expr/analysis/curvature/curvature.hpp"
+#include "expr/analysis/curvature/domain.hpp"
 #include "expr/analysis/intervals/enclosure.hpp"
 #include "expr/analysis/intervals/interval.hpp"
 #include "expr/analysis/narrowing/narrowing.hpp"
@@ -41,6 +42,7 @@ namespace
 using biyos::Adjoints;
 using biyos::Builder;
 using biyos::compact;
+using biyos::defined_nodes;
 using biyos::enclose;
 using biyos::enclose_gradient;
 using biyos::Env;
@@ -515,6 +517,18 @@ TEST(AllocationTest, Narrowing)
         narrow_children(graph, node, tolerances, nodes, workspace);
     }
     EXPECT_EQ(allocations() - start, 0U);
+}
+
+TEST(AllocationTest, DefinedNodes)
+{
+    const Graph graph = every_operator();
+    const std::size_t n = to_size(graph.size());
+    const std::vector<Interval> nodes(n, Interval(0.25, 0.75));
+    std::vector<bool> defined(n, false);
+    const std::size_t start = allocations();
+    defined_nodes(graph, nodes, defined);
+    EXPECT_EQ(allocations() - start, 0U);
+    EXPECT_NE(defined, std::vector<bool>(n, false));
 }
 
 TEST(AllocationTest, EnclosedGradient)
