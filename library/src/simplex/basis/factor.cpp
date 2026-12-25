@@ -44,6 +44,15 @@ void check_statuses(const Basis &basis, const Columns &pattern)
     }
 }
 
+void check_finite(std::span<const Real> x)
+{
+    const std::size_t entry = first_nonfinite(x);
+    if (entry < x.size())
+    {
+        refuse("entry " + text_of(entry) + " of the right-hand side is not finite");
+    }
+}
+
 Source source_of(const Columns &pattern, std::span<const Real> values) noexcept
 {
     return Source{.columns = pattern, .values = values, .logical = linalg::Logical::Negated};
@@ -112,6 +121,7 @@ Next Factor::replace(const Exchange &exchange, Real pivot)
 Next Factor::solve(std::span<Real> x)
 {
     check_ready();
+    check_finite(x);
     lu_.solve(x);
     return answered(x);
 }
@@ -119,6 +129,7 @@ Next Factor::solve(std::span<Real> x)
 Next Factor::solve_transposed(std::span<Real> x)
 {
     check_ready();
+    check_finite(x);
     lu_.solve_transposed(x);
     return answered(x);
 }

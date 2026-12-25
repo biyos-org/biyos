@@ -416,8 +416,6 @@ TEST_F(FactorTest, Overflow)
     EXPECT_EQ(sequence.factor().solve(x), Next::Reject);
     x = {0x1p900};
     EXPECT_EQ(sequence.factor().solve_transposed(x), Next::Reject);
-    x = {std::numeric_limits<Real>::quiet_NaN()};
-    EXPECT_EQ(sequence.factor().solve(x), Next::Reject);
     x = {tiny};
     EXPECT_EQ(sequence.factor().solve(x), Next::Continue);
     EXPECT_TRUE(identical(x[0], 1.0));
@@ -433,6 +431,28 @@ TEST_F(FactorTest, OverflowRaised)
     sequence.refactor();
     x = {0x1p900};
     EXPECT_EQ(sequence.factor().solve(x), Next::Reject);
+}
+
+TEST_F(FactorTest, Nonfinite)
+{
+    Engine engine(6);
+    Sequence sequence(setting_, random_matrix(engine, kSize, kExtras), kThreshold);
+    Factor &factor = sequence.factor();
+    const Real infinite = std::numeric_limits<Real>::infinity();
+    const std::string expected =
+        "internal error: basis factor: entry 3 of the right-hand side is not finite";
+    for (const Real bad : {infinite, -infinite, std::numeric_limits<Real>::quiet_NaN()})
+    {
+        SCOPED_TRACE(bad);
+        std::vector<Real> x(to_size(kSize), 1.0);
+        x[3] = bad;
+        x[5] = bad;
+        EXPECT_EQ(refused([&] { std::ignore = factor.solve(x); }), expected);
+        EXPECT_EQ(refused([&] { std::ignore = factor.solve_transposed(x); }), expected);
+        EXPECT_TRUE(identical(x[2], 1.0));
+        sequence.solved(std::vector<Real>(to_size(kSize), 1.0));
+    }
+    EXPECT_EQ(factor.lu().counts().touched, 3 * pass_of(factor));
 }
 
 TEST_F(FactorTest, Unready)
