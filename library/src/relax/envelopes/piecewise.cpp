@@ -174,18 +174,20 @@ Real edge_slope(const Polyline &line, std::size_t start, std::size_t end, Interv
 Edge next_edge(const Polyline &line, std::size_t start) noexcept
 {
     Edge edge{.slope = line.slope_range().upper(), .end = line.last()};
+    std::size_t kept = start;
     Interval rise = Interval::point(0.0);
+    Interval tail = rise;
     for (std::size_t k = start + 1; k <= line.last() && bounded(line.place(k)); ++k)
     {
-        rise = rise + line.rise_after(k - 1);
-        if (!line.is_corner(k))
+        const Interval step = line.rise_after(k - 1);
+        rise = rise + step;
+        tail = tail + step;
+        if (line.is_corner(k) && edge_slope(line, kept, k, tail) <= edge.slope)
         {
-            continue;
-        }
-        const Real slope = edge_slope(line, start, k, rise);
-        if (slope <= edge.slope)
-        {
-            edge = {.slope = slope, .end = k};
+            const Real slope = edge_slope(line, start, k, rise);
+            edge = {.slope = (std::min)(slope, edge.slope), .end = k};
+            kept = k;
+            tail = Interval::point(0.0);
         }
     }
     return edge;

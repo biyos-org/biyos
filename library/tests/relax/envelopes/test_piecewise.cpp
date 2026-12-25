@@ -509,6 +509,15 @@ TEST(EnvelopeTest, PiecewiseTall)
     }
 }
 
+TEST(EnvelopeTest, PiecewiseUlp)
+{
+    const Interval box(-1.0, std::nextafter(0.25, 1.0));
+    for (const Real tall : {1e9, 1e10, 1e12, 1e14, 1e16})
+    {
+        expect_touch({.x = {-1.0, 0.25, 1.0}, .y = {tall, 0.0, 1.0}}, box, 1);
+    }
+}
+
 TEST(EnvelopeTest, PiecewisePoint)
 {
     const Breakpoints line{.x = {0.0, 1.0}, .y = {0.0, 1e10}};
