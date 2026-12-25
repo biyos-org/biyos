@@ -33,8 +33,9 @@ std::vector<Row> rows_of(const Model &model)
     std::vector<Row> rows;
     for (Index i = 0; i < model.n_constraints(); ++i)
     {
-        const Index function = model.constraint(i).function;
-        if (!covered[to_size(function)])
+        const Constraint &constraint = model.constraint(i);
+        const Index function = constraint.function;
+        if (!is_free(constraint) && !covered[to_size(function)])
         {
             const Offset root = model.roots(function, function + 1).front();
             rows.push_back(Row{.constraint = i, .function = function, .root = root});

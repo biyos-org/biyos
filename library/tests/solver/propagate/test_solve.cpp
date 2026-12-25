@@ -161,6 +161,16 @@ Model relayed(const std::vector<Row> &rows)
     return model;
 }
 
+Model undefined_row(Real upper)
+{
+    Model model = model_of(column(continuous(-2.0, -1.0), {{.lower = -kInfinity, .upper = upper}}));
+    const Index function = model.constraint(0).function;
+    const std::array x{model.add_variable_node(0)};
+    const std::array log{model.add_node(BIYOS_OP_LOG, x, {})};
+    model.attach_expressions(std::array{function}, log);
+    return model;
+}
+
 std::vector<Model> solvable()
 {
     return {biyos::test::quadratic(ObjectiveSense::Minimize),
@@ -345,6 +355,12 @@ TEST_F(PropagateTest, Constant)
     EXPECT_TRUE(messages.contains(kRowProof));
     EXPECT_EQ(result.objective, 4.0);
     EXPECT_TRUE(result.point.x.empty());
+}
+
+TEST_F(PropagateTest, Undefined)
+{
+    expect_refuted(solve(undefined_row(3.0)));
+    expect_kept(undefined_row(kInfinity));
 }
 
 TEST_F(PropagateTest, Complement)
