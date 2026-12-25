@@ -1,8 +1,10 @@
 #include "biyos/biyos.h"
+#include "core/env/env.hpp"
 #include "core/numbers.hpp"
 #include "core/numeric/limits.hpp"
 #include "core/numeric/tolerances.hpp"
 #include "core/options/lookup.hpp"
+#include "core/text/text.hpp"
 #include "expr/graph/node.hpp"
 #include "fixture.hpp"
 #include "model/evaluation/evaluation.hpp"
@@ -25,6 +27,7 @@ namespace
 {
 
 using biyos::Band;
+using biyos::Env;
 using biyos::Evaluation;
 using biyos::Index;
 using biyos::kInfinity;
@@ -33,6 +36,7 @@ using biyos::Model;
 using biyos::Offset;
 using biyos::Operator;
 using biyos::Real;
+using biyos::text_of;
 using biyos::Tolerances;
 using biyos::Variable;
 using biyos::VariableKind;
@@ -49,6 +53,7 @@ using Nodes = std::array<Offset, 3>;
 constexpr Index kVariables = 3;
 constexpr int kModels = 12;
 constexpr int kPoints = 300;
+constexpr int kDraws = 60;
 constexpr int kTries = 8;
 constexpr Real kReach = 4.0;
 constexpr std::array kExponents{2.0, 3.0, 0.5, 1.5, -1.0, -2.0};
@@ -268,7 +273,7 @@ class Sampler
         }
         const biyos::Constraint &row = model_.constraint(0);
         const Real f = value(x);
-        return !std::isnan(f) && tolerances_.satisfies(f, row.lower, row.upper, Band{});
+        return std::isfinite(f) && tolerances_.satisfies(f, row.lower, row.upper, Band{});
     }
 
   private:
@@ -297,6 +302,26 @@ std::optional<Point> reference(Engine &engine,
         }
     }
     return std::nullopt;
+}
+
+Real value_at(Env &env, const Model &model, const Point &x)
+{
+    const Lookup lookup(env.options());
+    const Tolerances tolerances(lookup);
+    Evaluation evaluation(model, env.stream(), env.pool());
+    return Sampler(model, tolerances, lookup, evaluation).value(x);
+}
+
+bool shift_sides(Model &model, Engine &engine, const Tolerances &tolerances, Real f)
+{
+    if (!std::isfinite(f))
+    {
+        return false;
+    }
+    const Real side = shifted(engine, tolerances, kSteps, f);
+    const bool under = pick(engine, 2) == 0;
+    biyos::test::add_row(model, 0, under ? -kInfinity : side, under ? side : kInfinity);
+    return true;
 }
 
 void add_sides(Model &model, Engine &engine, Real f)
@@ -360,6 +385,24 @@ Point sample(Engine &engine, const Tolerances &tolerances, const Model &model, c
     return x;
 }
 
+int accepted_near(Env &env,
+                  const Model &model,
+                  const Tolerances &tolerances,
+                  Engine &engine,
+                  const Point &start)
+{
+    const Lookup lookup(env.options());
+    Evaluation evaluation(model, env.stream(), env.pool());
+    Sampler sampler(model, tolerances, lookup, evaluation);
+    const Box bounds = box_of(model);
+    int held = sampler.feasible(start) ? 1 : 0;
+    for (int k = 0; k < kPoints; ++k)
+    {
+        held += sampler.feasible(sample(engine, tolerances, model, bounds)) ? 1 : 0;
+    }
+    return held;
+}
+
 std::optional<Index> outside(const Tolerances &tolerances, const Box &box, const Point &x)
 {
     for (std::size_t c = 0; c < x.size(); ++c)
@@ -412,4 +455,33 @@ TEST_F(FbbtTest, Sampled)
         }
     }
     EXPECT_GT(feasible, kModels * kPoints);
+}
+
+TEST_F(FbbtTest, Refuted)
+{
+    Engine engine(20261225);
+    const Tolerances tolerances = this->tolerances();
+    int refuted = 0;
+    int feasible = 0;
+    for (const Operator op : operators())
+    {
+        for (int draw = 0; draw < kDraws; ++draw)
+        {
+            SCOPED_TRACE("operator " + text_of(static_cast<int>(op)) + " draw " + text_of(draw));
+            Model model = model_of(op, engine, tolerances);
+            const Point start = sample(engine, tolerances, model, box_of(model));
+            if (!shift_sides(model, engine, tolerances, value_at(env_, model, start)))
+            {
+                continue;
+            }
+            Box box = box_of(model);
+            const bool empty = tighten(model, box).empty;
+            const int held = accepted_near(env_, model, tolerances, engine, start);
+            EXPECT_FALSE(empty && held > 0) << held;
+            refuted += empty ? 1 : 0;
+            feasible += held > 0 ? 1 : 0;
+        }
+    }
+    EXPECT_GT(refuted, kDraws);
+    EXPECT_GT(feasible, kDraws);
 }
