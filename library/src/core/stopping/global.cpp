@@ -93,4 +93,18 @@ Preset global_preset() noexcept
     return {.slots = kGlobalSlots, .conclusion = conclude_search};
 }
 
+void restrain(Report &report, Claim most) noexcept
+{
+    const Claim claimed = report.claim;
+    if (claimed <= most)
+    {
+        return;
+    }
+    report.claim = most;
+    if (report.status == status_of(claimed))
+    {
+        report.status = status_of(most);
+    }
+}
+
 }

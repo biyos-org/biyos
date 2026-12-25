@@ -65,16 +65,34 @@ bool Ranges::polynomial(Index function) const
     return !covered_[to_size(function)] && model_.roots(function, function + 1).front() == kNoRoot;
 }
 
-std::vector<bool> Ranges::defined() const
+std::vector<Existence> Ranges::existence() const
 {
-    std::vector<bool> nodes;
-    defined_nodes(model_.graph(), nodes_, nodes);
+    std::vector<bool> defined;
+    defined_nodes(model_.graph(), nodes_, defined);
     const std::span<const Offset> roots = model_.roots(0, model_.n_functions());
-    std::vector<bool> functions(roots.size());
+    std::vector<Existence> functions(roots.size(), Existence::Proved);
     for (std::size_t function = 0; function < roots.size(); ++function)
     {
-        const bool held = roots[function] == kNoRoot || nodes[to_size(roots[function])];
-        functions[function] = held && !covered_[function];
+        const Offset root = roots[function];
+        if (root != kNoRoot && !defined[to_size(root)])
+        {
+            const bool empty = nodes_[to_size(root)].is_empty();
+            functions[function] = empty ? Existence::Refuted : Existence::Unknown;
+        }
+    }
+    return functions;
+}
+
+std::vector<Interval> Ranges::proved() const
+{
+    const std::vector<Existence> known = existence();
+    std::vector<Interval> functions(known.size(), Interval::entire());
+    for (std::size_t function = 0; function < known.size(); ++function)
+    {
+        if (known[function] == Existence::Proved)
+        {
+            functions[function] = of(to_index(function));
+        }
     }
     return functions;
 }

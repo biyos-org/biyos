@@ -8,6 +8,7 @@
 #include "core/timing/timer.hpp"
 #include "model/evaluation/evaluation.hpp"
 #include "model/model.hpp"
+#include "models.hpp"
 #include "pinned.hpp"
 #include "solver/nlp/build/problem.hpp"
 #include "solver/pinned.hpp"
@@ -33,9 +34,8 @@ using biyos::solver::standing_of;
 using biyos::solver::nlp::Problem;
 using biyos::test::adapted;
 using biyos::test::chained;
+using biyos::test::kUnderflow;
 using biyos::test::shaped;
-
-constexpr Real kSteep = 800.0;
 
 Standing standing_at(const Model &model)
 {
@@ -61,13 +61,13 @@ TEST(StandingTest, Sides)
 TEST(StandingTest, Defined)
 {
     const std::vector<int> root{BIYOS_OP_EXP, BIYOS_OP_NEG, BIYOS_OP_SQRT};
-    const Standing within = standing_at(chained(root, -kSteep, 1.0, 1.0));
+    const Standing within = standing_at(chained(root, -kUnderflow, 1.0, 1.0));
     EXPECT_FALSE(within.met);
     EXPECT_FALSE(within.miss.has_value());
-    const Standing beyond = standing_at(chained(root, -kSteep, 1.0, -1.0));
+    const Standing beyond = standing_at(chained(root, -kUnderflow, 1.0, -1.0));
     EXPECT_FALSE(beyond.met);
     EXPECT_TRUE(beyond.miss.has_value());
-    const Standing open = standing_at(chained(root, -kSteep, 1.0, kInfinity));
+    const Standing open = standing_at(chained(root, -kUnderflow, 1.0, kInfinity));
     EXPECT_TRUE(open.met);
     EXPECT_FALSE(open.miss.has_value());
 }

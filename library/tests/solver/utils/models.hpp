@@ -11,6 +11,7 @@ namespace biyos::test
 constexpr Real kEdge = 5.0;
 constexpr Real kDistant = 1e10;
 constexpr Real kSteep = 1e4;
+constexpr Real kUnderflow = 800.0;
 
 struct Pairing
 {

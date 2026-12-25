@@ -18,6 +18,7 @@
 #include "solver/nlp/build/problem.hpp"
 #include "solver/nlp/lagrangian.hpp"
 #include "solver/pinned.hpp"
+#include "solver/ranges.hpp"
 #include "solver/result.hpp"
 
 #include <algorithm>
@@ -134,11 +135,48 @@ bool provably_met(const Solved &solved, const Tolerances &tolerances, Timing tim
     return !single(box) || standing_of(solved.problem, box, solved.model, tolerances, timing).met;
 }
 
+Claim claim_of(Existence existence) noexcept
+{
+    switch (existence)
+    {
+    case Existence::Proved:
+        return Claim::Global;
+    case Existence::Unknown:
+        return Claim::Local;
+    case Existence::Refuted:
+        return Claim::None;
+    }
+    return Claim::None;
+}
 }
 
 bool refutable(const Model &model, const ipm::Bounds &box)
 {
     return provable(model) && single(box);
+}
+
+Claim warrant_of(const nlp::Problem &problem,
+                 const Model &model,
+                 std::span<const Real> x,
+                 const Tolerances &tolerances,
+                 Timing timing)
+{
+    const Timer timer(timing.stream, timing.tree, kSolver, "warrant");
+    Ranges ranges(model);
+    ranges.place({.lower = x, .upper = x, .own = {}}, tolerances);
+    const std::vector<Existence> functions = ranges.existence();
+    const auto [objective, rows] = problem.functions();
+    const ipm::Bounds sides = problem.row_bounds();
+    Existence least = objective ? functions[to_size(*objective)] : Existence::Proved;
+    for (std::size_t i = 0; i < rows.size(); ++i)
+    {
+        const Constraint row{.function = rows[i], .lower = sides.lower[i], .upper = sides.upper[i]};
+        if (!is_free(row))
+        {
+            least = (std::min)(least, functions[to_size(row.function)]);
+        }
+    }
+    return claim_of(least);
 }
 
 void certify(stopping::Report &report,
