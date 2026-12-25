@@ -62,6 +62,7 @@ using biyos::Stopping;
 using biyos::TerminationStatus;
 using biyos::Timing;
 using biyos::TimingTree;
+using biyos::Tolerances;
 using biyos::ipm::Blocks;
 using biyos::ipm::Form;
 using biyos::ipm::Iterate;
@@ -758,7 +759,7 @@ class ChargeTest : public Harness
         form.evaluate(iterate.x, values, timing);
         Residuals residuals(form.counts(), blocks.size());
         biyos::ipm::measure(form, blocks, values, iterate, 0.0, residuals, timing);
-        Recorder recorder(form, blocks);
+        Recorder recorder(form, blocks, Tolerances(lookup));
         return Complementarity(lookup).check(recorder.record(values, iterate, residuals, timing));
     }
 };

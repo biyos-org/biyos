@@ -150,7 +150,7 @@ void conclude(Report &report) noexcept
     if (const Check *detection = detection_of(report))
     {
         report.status = detection->status;
-        report.claim = Claim::Global;
+        report.claim = Claim::Local;
         return;
     }
     const Check *limit = limit_of(report);
@@ -394,6 +394,16 @@ bool binds(const Entry &entry, Real multiplier) noexcept
     return (multiplier > 0.0 && bounded(entry.lower)) || (multiplier < 0.0 && bounded(entry.upper));
 }
 
+void supported(std::span<const Entry> entries,
+               std::span<const Real> multipliers,
+               std::span<Real> out) noexcept
+{
+    for (std::size_t i = 0; i < out.size(); ++i)
+    {
+        out[i] = binds(entries[i], multipliers[i]) ? multipliers[i] : 0.0;
+    }
+}
+
 Real product_of(const Entry &entry, Real multiplier) noexcept
 {
     if (!binds(entry, multiplier))
@@ -402,6 +412,17 @@ Real product_of(const Entry &entry, Real multiplier) noexcept
     }
     const Real distance = multiplier > 0.0 ? entry.value - entry.lower : entry.upper - entry.value;
     return std::abs(multiplier) * inside(distance);
+}
+
+Real support_of(const Entry &entry, Real multiplier, const Tolerances &tolerances) noexcept
+{
+    if (!binds(entry, multiplier))
+    {
+        return 0.0;
+    }
+    const Real side = multiplier > 0.0 ? entry.lower : entry.upper;
+    const Real allowance = tolerances.allowance(side, entry.own);
+    return multiplier * (side - entry.value) - std::abs(multiplier) * allowance;
 }
 
 Check feasibility_of(const Record &record, const Tolerances &tolerances) noexcept
@@ -484,6 +505,14 @@ void prove(Report &report,
     }
 }
 
+void refute(Report &report) noexcept
+{
+    if (!converged(report) && detection_of(report) != nullptr)
+    {
+        report.claim = Claim::Global;
+    }
+}
+
 void refute(Report &report, Real support, const Tolerances &tolerances) noexcept
 {
     Record record;
@@ -497,6 +526,7 @@ void refute(Report &report, Real support, const Tolerances &tolerances) noexcept
     certificate.name = slot->name;
     *slot = certificate;
     conclude(report);
+    refute(report);
 }
 
 Check gap_stationarity_at(std::optional<Real> value,
@@ -623,6 +653,10 @@ Report merged(Report recheck, const Report &engine)
         }
     }
     conclude(recheck);
+    if (recheck.status == engine.status)
+    {
+        recheck.claim = engine.claim;
+    }
     if (recheck.claim != Claim::None)
     {
         return recheck;

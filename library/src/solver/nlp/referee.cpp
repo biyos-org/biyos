@@ -109,7 +109,17 @@ ipm::Ruling Referee::judge(const ipm::Iterate &iterate)
 
 const Point &Referee::recover(const ipm::Iterate &iterate)
 {
-    Point &point = expand(iterate);
+    return restore(expand(iterate));
+}
+
+const Point &Referee::recover(const ipm::Outcome &outcome)
+{
+    const bool detected = stopping::detection_of(outcome.report) != nullptr;
+    return detected ? restore(certificate(outcome.iterate)) : recover(outcome.iterate);
+}
+
+const Point &Referee::restore(Point &point)
+{
     const Timer timer(timing_.stream, timing_.tree, presolve::kModule, "postsolve");
     engine_.undo(reduction_, box_, {.rows = point.rows, .bounds = point.bounds});
     recheck_.hand_over(point);
@@ -120,6 +130,12 @@ Point &Referee::expand(const ipm::Iterate &iterate)
 {
     const Timer timer(timing_.stream, timing_.tree, kSolver, "point");
     return expansion_.point_of(iterate);
+}
+
+Point &Referee::certificate(const ipm::Iterate &iterate)
+{
+    const Timer timer(timing_.stream, timing_.tree, kSolver, "point");
+    return expansion_.ray_of(iterate);
 }
 
 const stopping::Report &Referee::verify(const Point &point)

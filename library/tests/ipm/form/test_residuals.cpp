@@ -74,6 +74,7 @@ constexpr Real kNan = std::numeric_limits<Real>::quiet_NaN();
 constexpr Real kRounding = 1e-14;
 constexpr Real kEpsilon = std::numeric_limits<Real>::epsilon();
 constexpr Real kLarge = 1e8;
+constexpr Real kWeight = 1e5;
 
 Function identity(std::vector<Real> linear)
 {
@@ -118,11 +119,37 @@ Quadratic separated(Real coefficient = 1.0)
     return {{.linear = {1.0}, .quadratic = {}}, variables, rows};
 }
 
+Quadratic ranged()
+{
+    const std::vector<Bound> variables{{.lower = 0.0, .upper = 1.0}};
+    const std::vector<Row> rows{
+        {.function = {.linear = {1.0}, .quadratic = {}}, .bound = {.lower = 2.0, .upper = 3.0}}};
+    return {{.linear = {1.0}, .quadratic = {}}, variables, rows};
+}
+
 Quadratic unbounded(Real coefficient)
 {
     const std::vector<Bound> variables{{.lower = -kInfinity, .upper = kInfinity}};
     const std::vector<Row> rows{{.function = {.linear = {coefficient}, .quadratic = {}},
                                  .bound = {.lower = 2.0, .upper = 2.0}}};
+    return {{.linear = {1.0}, .quadratic = {}}, variables, rows};
+}
+
+Quadratic crossed()
+{
+    const std::vector<Bound> variables{{.lower = -kInfinity, .upper = kInfinity}};
+    const std::vector<Row> rows{
+        {.function = {.linear = {1.0}, .quadratic = {}}, .bound = {.lower = 2.0, .upper = 2.0}},
+        {.function = {.linear = {1.0}, .quadratic = {}},
+         .bound = {.lower = 5.0, .upper = kInfinity}}};
+    return {{.linear = {1.0}, .quadratic = {}}, variables, rows};
+}
+
+Quadratic banded(Real lower, Band own)
+{
+    const std::vector<Bound> variables{{.lower = 0.0, .upper = 1.0, .own = own}};
+    const std::vector<Row> rows{{.function = {.linear = {1.0}, .quadratic = {}},
+                                 .bound = {.lower = lower, .upper = kInfinity, .own = own}}};
     return {{.linear = {1.0}, .quadratic = {}}, variables, rows};
 }
 
@@ -194,12 +221,14 @@ class ResidualTest : public testing::Test
                    .record = {}};
         form.evaluate(iterate.x, result.values, timing);
         measure(form, *blocks, result.values, iterate, mu, result.residuals, timing);
-        recorder.emplace(form, *blocks);
+        recorder.emplace(form, *blocks, Tolerances(Lookup(options)));
         result.record = recorder->record(result.values, iterate, result.residuals, timing);
         return result;
     }
 
     Form form(Problem &problem) { return Form::build(problem, Lookup(options), timing); }
+
+    Real allowance(Real bound) const { return Tolerances(Lookup(options)).allowance(bound, {}); }
 
     Env env;
     Options options{env};
@@ -332,25 +361,105 @@ TEST_F(ResidualTest, Scales)
 
 TEST_F(ResidualTest, Ray)
 {
-    constexpr Real kWeight = 1e5;
     Quadratic problem = separated();
     Form built = form(problem);
-    const Relaxed &relaxed = built.relaxed();
+    const Real row = kWeight * (2.0 - 0.75 - allowance(2.0));
+    const Real variable = (kWeight - 1.0) * (0.75 - 1.0 - allowance(1.0));
     Iterate iterate = blank(built);
     iterate.x = {0.75};
     iterate.s = {2.5};
     iterate.lambda = {kWeight};
-    iterate.w = {1.0, kWeight, kWeight};
+    for (const Real slack : {kWeight, 3.0 * kWeight, 0.0})
+    {
+        iterate.w = {1.0, kWeight, slack};
+        const Run result = run(built, iterate, 0.0);
+        ASSERT_TRUE(result.record.ray) << slack;
+        EXPECT_NEAR(result.record.ray->residual, 1.0, kRounding) << slack;
+        EXPECT_NEAR(result.record.ray->support, row + variable, 1e-9) << slack;
+        EXPECT_EQ(result.record.ray->extent, 0.75) << slack;
+        EXPECT_EQ(result.record.ray->magnitude, kWeight) << slack;
+        iterate.w[0] = 0.0;
+        EXPECT_NEAR(run(built, iterate, 0.0).record.ray->residual, 0.0, kRounding) << slack;
+    }
+}
+
+TEST_F(ResidualTest, Coefficient)
+{
+    Quadratic problem = separated(kLarge);
+    Form built = form(problem);
+    Iterate iterate = blank(built);
+    iterate.x = {0.75};
+    iterate.s = {2.5};
+    iterate.lambda = {1.0};
+    iterate.w = {0.0, kLarge, 1.25};
     const Run result = run(built, iterate, 0.0);
     ASSERT_TRUE(result.record.ray);
-    const Real lower = relaxed.x.lower[0];
-    const Real between = relaxed.s.lower[0] - relaxed.x.upper[0];
-    EXPECT_NEAR(result.record.ray->residual, 1.0, kRounding);
-    EXPECT_NEAR(result.record.ray->support, kWeight * between - (0.75 - lower), 1e-9);
-    EXPECT_EQ(result.record.ray->extent, 3.25);
+    EXPECT_EQ(result.residuals.dual.s[0], -0.25);
+    EXPECT_EQ(result.record.ray->residual, 0.0);
+}
+
+TEST_F(ResidualTest, Sides)
+{
+    struct Side
+    {
+        Real row;
+        std::vector<Real> w;
+        Real support;
+    };
+    const Side lower{.row = kWeight,
+                     .w = {0.0, kWeight, 0.0, 0.0},
+                     .support = kWeight * (2.0 - 1.0 - allowance(2.0) - allowance(1.0))};
+    const Side upper{.row = -kWeight,
+                     .w = {kWeight, 0.0, 0.0, 0.0},
+                     .support = kWeight * (0.0 - 3.0 - allowance(0.0) - allowance(3.0))};
+    Quadratic problem = ranged();
+    Form built = form(problem);
+    Iterate iterate = blank(built);
+    iterate.x = {0.75};
+    iterate.s = {2.5};
+    for (const Side &side : {lower, upper})
+    {
+        iterate.lambda = {side.row};
+        iterate.w = side.w;
+        const Run result = run(built, iterate, 0.0);
+        ASSERT_TRUE(result.record.ray) << side.row;
+        EXPECT_NEAR(result.record.ray->residual, 0.0, kRounding) << side.row;
+        EXPECT_NEAR(result.record.ray->support, side.support, 1e-9) << side.row;
+        EXPECT_EQ(result.record.ray->magnitude, kWeight) << side.row;
+    }
+}
+
+TEST_F(ResidualTest, Wrong)
+{
+    Quadratic problem = separated();
+    Form built = form(problem);
+    Iterate iterate = blank(built);
+    iterate.x = {0.75};
+    iterate.s = {2.5};
+    iterate.lambda = {-kWeight};
+    iterate.w = {0.0, 0.0, kWeight};
+    const Run result = run(built, iterate, 0.0);
+    ASSERT_TRUE(result.record.ray);
+    EXPECT_EQ(result.record.ray->support, 0.0);
+    EXPECT_EQ(result.record.ray->residual, 0.0);
+    EXPECT_EQ(result.record.ray->magnitude, 0.0);
+}
+
+TEST_F(ResidualTest, Mixed)
+{
+    Quadratic problem = crossed();
+    Form built = form(problem);
+    Iterate iterate = blank(built);
+    iterate.x = {3.0};
+    iterate.s = {5.5};
+    iterate.lambda = {-kWeight, kWeight};
+    const Run result = run(built, iterate, 0.0);
+    ASSERT_TRUE(result.record.ray);
+    EXPECT_NEAR(result.record.ray->residual, 0.0, kRounding);
+    const Real charge = allowance(2.0) + allowance(5.0);
+    EXPECT_NEAR(result.record.ray->support, kWeight * (5.0 - 2.0 - charge), 1e-9);
+    EXPECT_EQ(result.record.ray->extent, 3.0);
     EXPECT_EQ(result.record.ray->magnitude, kWeight);
-    iterate.w[0] = 0.0;
-    EXPECT_NEAR(run(built, iterate, 0.0).record.ray->residual, 0.0, kRounding);
 }
 
 TEST_F(ResidualTest, Loosened)
@@ -368,8 +477,29 @@ TEST_F(ResidualTest, Loosened)
     EXPECT_EQ((*after.record.rows)[0].lower, 2.0);
     EXPECT_EQ((*after.record.rows)[0].value, iterate.x[0]);
     ASSERT_TRUE(before.record.ray && after.record.ray);
-    EXPECT_NEAR(before.record.ray->support, -0.1, 1e-9);
+    const Real charge = iterate.lambda[0] * allowance(2.0);
+    EXPECT_NEAR(before.record.ray->support, -0.1 - charge, 1e-9);
     EXPECT_NEAR(after.record.ray->support, before.record.ray->support, 1e-9);
+}
+
+TEST_F(ResidualTest, Within)
+{
+    constexpr Real kOwn = 0.1;
+    for (const Real lower : {1.15, 1.5})
+    {
+        Quadratic problem = banded(lower, {.absolute = kOwn, .relative = 0.0});
+        Form built = form(problem);
+        Iterate iterate = blank(built);
+        iterate.x = {0.75};
+        iterate.s = {2.0};
+        iterate.lambda = {kWeight};
+        iterate.w = {0.0, kWeight, 0.0};
+        const Run result = run(built, iterate, 0.0);
+        ASSERT_TRUE(result.record.ray) << lower;
+        const Real support = result.record.ray->support;
+        EXPECT_NEAR(support, kWeight * (lower - 1.0 - 2.0 * kOwn), 1e-9) << lower;
+        EXPECT_EQ(support > 0.0, lower > 1.0 + 2.0 * kOwn) << lower;
+    }
 }
 
 TEST_F(ResidualTest, Magnitude)
@@ -384,8 +514,8 @@ TEST_F(ResidualTest, Magnitude)
             iterate.x = {0.75};
             iterate.s = {2.5};
             iterate.lambda = {rows};
-            iterate.w = {1.0, 1e5, 1e5};
-            const Real expected = (std::max)(coefficient, 1.0) * (std::max)(rows, 1e5);
+            iterate.w = {0.0, kWeight, 8.0 * rows};
+            const Real expected = (std::max)(coefficient, 1.0) * (std::max)(rows, kWeight);
             const Run result = run(built, iterate, 0.0);
             ASSERT_TRUE(result.record.ray) << coefficient << ' ' << rows;
             EXPECT_EQ(result.record.ray->magnitude, expected) << coefficient << ' ' << rows;

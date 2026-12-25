@@ -227,7 +227,7 @@ Result continuous(const Root &root, const Method &method, const Deadline &deadli
     nlp::Referee referee(form, root.postsolve, problem, root.measure, lookup, policies, timing);
     ipm::Outcome outcome =
         outcome_of(form, problem, referee, policies.accept, root, method, deadline, timing);
-    Point point = referee.recover(outcome.iterate);
+    Point point = referee.recover(outcome);
     certify(outcome.report, point, root.model, problem, problem.variable_bounds(), lookup, timing);
     const Report verified = referee.verify(point);
     const Real objective = problem.sense() * referee.settle(point, verified);

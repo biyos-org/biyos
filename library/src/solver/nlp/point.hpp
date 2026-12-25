@@ -1,6 +1,7 @@
 #pragma once
 
 #include "core/numbers.hpp"
+#include "core/stopping/stopping.hpp"
 #include "ipm/block/blocks.hpp"
 #include "ipm/form/form.hpp"
 #include "ipm/form/iterate.hpp"
@@ -23,13 +24,17 @@ class Expansion
     Expansion(const ipm::Form &form, Presolved &presolved);
 
     Point &point_of(const ipm::Iterate &iterate);
+    Point &ray_of(const ipm::Iterate &iterate);
 
   private:
+    Point &filled(std::span<const Real> slopes);
+
     const ipm::Form &form_;
     const Presolved &presolved_;
     ipm::Blocks blocks_;
     Lagrangian lagrangian_;
     Point point_;
+    std::vector<stopping::Entry> rows_;
     std::vector<Real> lambda_;
     std::vector<Real> x_;
     std::vector<Real> s_;

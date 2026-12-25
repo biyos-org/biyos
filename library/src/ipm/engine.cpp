@@ -108,7 +108,7 @@ Engine::Engine(Form &form,
             {values_, iterate_, direction_, residuals_},
             {*roles_.kkt, *roles_.step},
             timing),
-      recorder_(form, blocks_), registry_(registry), lookup_(lookup), preset_(preset),
+      recorder_(form, blocks_, tolerances_), registry_(registry), lookup_(lookup), preset_(preset),
       policy_(registry, lookup, slots), u_(to_size(blocks_.size())), du_(u_.size()),
       response_(blocks_), limit_(lookup.get_int(Option::IterationLimit)),
       row_length_(row_length(form.linear()))

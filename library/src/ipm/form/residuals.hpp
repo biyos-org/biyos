@@ -56,6 +56,7 @@ void primal(const Form &form,
             std::span<const Real> s,
             std::span<Real> out) noexcept;
 std::vector<stopping::Entry> entries_of(const Bounds &bounds);
+std::vector<stopping::Entry> entries_of(const Records &records);
 void measure(const Form &form,
              const Blocks &blocks,
              const Values &values,
@@ -67,7 +68,7 @@ void measure(const Form &form,
 class Recorder
 {
   public:
-    Recorder(const Form &form, const Blocks &blocks);
+    Recorder(const Form &form, const Blocks &blocks, const Tolerances &tolerances);
 
     stopping::Record record(const Values &values,
                             const Iterate &iterate,
@@ -75,13 +76,19 @@ class Recorder
                             Timing timing);
 
   private:
-    Real charge(const Iterate &iterate) noexcept;
-    stopping::Ray ray_of(const Values &values,
-                         const Iterate &iterate,
-                         const Residuals &residuals) noexcept;
+    struct Farkas
+    {
+        std::vector<Real> rows;
+        std::vector<Real> residual;
+    };
+
+    Real charge() noexcept;
+    Real support() const noexcept;
+    stopping::Ray ray_of(const Values &values, const Iterate &iterate) noexcept;
 
     const Form &form_;
     const Blocks &blocks_;
+    Tolerances tolerances_;
     bool linear_;
     std::optional<Real> coefficient_;
     std::vector<Real> x_;
@@ -89,7 +96,7 @@ class Recorder
     std::vector<Real> gaps_;
     Parts net_;
     std::vector<Real> charges_;
-    std::vector<Real> ray_residual_;
+    Farkas farkas_;
     std::vector<stopping::Entry> bounds_;
     std::vector<stopping::Entry> rows_;
 };

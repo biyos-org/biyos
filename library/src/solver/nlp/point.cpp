@@ -1,10 +1,12 @@
 #include "solver/nlp/point.hpp"
 
 #include "core/numbers.hpp"
+#include "core/stopping/stopping.hpp"
 #include "ipm/block/blocks.hpp"
 #include "ipm/form/form.hpp"
 #include "ipm/form/iterate.hpp"
 #include "ipm/form/problem.hpp"
+#include "ipm/form/residuals.hpp"
 #include "solver/nlp/presolved.hpp"
 #include "solver/result.hpp"
 
@@ -43,8 +45,8 @@ Expansion::Expansion(const ipm::Form &form, Presolved &presolved)
       point_{.x = std::vector<Real>(form.original().variables.own.size()),
              .rows = std::vector<Real>(to_size(presolved.original().rows)),
              .bounds = std::vector<Real>(form.original().variables.own.size())},
-      lambda_(to_size(form.counts().rows)), x_(to_size(form.counts().variables)),
-      s_(to_size(form.counts().slacks))
+      rows_(ipm::entries_of(form.original().rows)), lambda_(to_size(form.counts().rows)),
+      x_(to_size(form.counts().variables)), s_(to_size(form.counts().slacks))
 {
 }
 
@@ -53,9 +55,22 @@ Point &Expansion::point_of(const ipm::Iterate &iterate)
     blocks_.multiply_transposed(iterate.w, x_, s_);
     std::ranges::copy(iterate.lambda, lambda_.begin());
     place_into(form_.layout().rows.members, s_, lambda_);
-    presolved_.scatter(lambda_, point_.rows);
     form_.expand(iterate.x, point_.x);
-    std::ranges::copy(lagrangian_.residual(point_.x, lambda_), point_.bounds.begin());
+    return filled(lagrangian_.residual(point_.x, lambda_));
+}
+
+Point &Expansion::ray_of(const ipm::Iterate &iterate)
+{
+    blocks_.multiply_transposed(iterate.w, x_, s_);
+    stopping::supported(rows_, iterate.lambda, lambda_);
+    form_.expand(iterate.x, point_.x);
+    return filled(lagrangian_.weighted(point_.x, {.objective = 0.0, .rows = lambda_}));
+}
+
+Point &Expansion::filled(std::span<const Real> slopes)
+{
+    presolved_.scatter(lambda_, point_.rows);
+    std::ranges::copy(slopes, point_.bounds.begin());
     place_into(form_.layout().variables.members, x_, point_.bounds);
     return point_;
 }

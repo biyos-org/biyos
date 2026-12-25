@@ -14,6 +14,8 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <optional>
+#include <vector>
 
 namespace
 {
@@ -21,13 +23,16 @@ namespace
 using biyos::identical;
 using biyos::Index;
 using biyos::kInfinity;
+using biyos::kLargest;
 using biyos::Model;
 using biyos::ObjectiveSense;
 using biyos::Offset;
 using biyos::Real;
 using biyos::Tolerances;
 using biyos::solver::Point;
+using biyos::solver::nlp::Bound;
 using biyos::solver::nlp::Estimate;
+using biyos::solver::nlp::Openings;
 using biyos::solver::nlp::Region;
 using biyos::test::chain;
 using biyos::test::continuous;
@@ -39,6 +44,7 @@ constexpr Real kFar = 1e12;
 constexpr int kLeast = -12;
 constexpr int kMost = 6;
 constexpr std::array kOrigin{0.0};
+constexpr std::array kZeros{0.0, 0.0, 0.0};
 
 struct Lever
 {
@@ -105,6 +111,21 @@ bool passes(const Lever &lever, Real open, const Tolerances &tolerances)
         biyos::stopping::stationarity_record(open, gradient, rows);
     return biyos::stopping::stationarity_of(record, tolerances).verdict ==
            biyos::stopping::Verdict::Passed;
+}
+
+biyos::Variable sided(Real sign)
+{
+    return sign > 0.0 ? continuous(0.0, kInfinity) : continuous(-kInfinity, 0.0);
+}
+
+std::vector<Index> columns_of(const Openings &openings)
+{
+    std::vector<Index> columns;
+    for (const auto &opening : openings.columns)
+    {
+        columns.push_back(opening.column);
+    }
+    return columns;
 }
 
 TEST(OpenTest, Shifted)
@@ -176,12 +197,53 @@ TEST(OpenTest, Resting)
 TEST(OpenTest, Uncertain)
 {
     Harness harness(chain(1.0, continuous(-kInfinity, kInfinity)), Region::Exact);
-    const std::array x{0.0, 0.0, 0.0};
-    const Estimate estimate = harness.estimate(x, kLinks);
+    const Estimate estimate = harness.estimate(kZeros, kLinks);
     EXPECT_FALSE(estimate.proved);
     EXPECT_EQ(estimate.dropped.columns, 3);
     EXPECT_EQ(estimate.dropped.residual, 0.0);
     EXPECT_TRUE(std::isfinite(estimate.value));
+}
+
+TEST(OpenTest, Excess)
+{
+    for (const Real sign : {1.0, -1.0})
+    {
+        Harness harness(chain(1.0, sided(sign)));
+        Bound bound = harness.bound(harness.proved(false));
+        const std::array rows{sign, sign};
+        const std::optional<Openings> found =
+            bound.openings(harness.node(kZeros, rows), harness.timing);
+        ASSERT_TRUE(found);
+        ASSERT_EQ(columns_of(*found), (std::vector<Index>{0, 1}));
+        EXPECT_TRUE(std::ranges::equal(found->rows, rows));
+        const std::array moved{sign + found->columns[0].excess, sign + found->columns[1].excess};
+        EXPECT_LT(sign * moved[0], 0.0);
+        EXPECT_GT(sign * moved[0], -harness.gap(1.0));
+        const std::optional<Openings> after =
+            bound.openings(harness.node(kZeros, moved), harness.timing);
+        ASSERT_TRUE(after);
+        EXPECT_EQ(columns_of(*after), (std::vector<Index>{2}));
+    }
+}
+
+TEST(OpenTest, Nothing)
+{
+    Harness harness(chain(1.0, continuous(-1.0, 1.0)));
+    Bound bound = harness.bound(harness.proved(false));
+    const std::optional<Openings> found =
+        bound.openings(harness.node(kZeros, kLinks), harness.timing);
+    ASSERT_TRUE(found);
+    EXPECT_TRUE(found->columns.empty());
+}
+
+TEST(OpenTest, Hopeless)
+{
+    Harness free(chain(1.0, continuous(-kInfinity, kInfinity)));
+    Bound loose = free.bound(free.proved(false));
+    EXPECT_FALSE(loose.openings(free.node(kZeros, kLinks), free.timing));
+    Harness half(chain(1.0, sided(1.0)));
+    Bound bound = half.bound(half.proved(false));
+    EXPECT_FALSE(bound.openings(half.node(kZeros, std::array{kLargest, kLargest}), half.timing));
 }
 
 }

@@ -113,10 +113,10 @@ Quadratic problem()
 
 struct Pass
 {
-    explicit Pass(Form &built)
+    Pass(Form &built, const Tolerances &tolerances)
         : form(built), blocks(built), values(built.values()),
           iterate(built.counts(), blocks.size()), residuals(built.counts(), blocks.size()),
-          recorder(built, blocks), hessian(to_size(built.hessian_pattern().entries())),
+          recorder(built, blocks, tolerances), hessian(to_size(built.hessian_pattern().entries())),
           weights(to_size(built.counts().rows), 1.0)
     {
     }
@@ -199,7 +199,7 @@ TEST(AllocationTest, Ipm)
     const Timing timing{env.stream(), tree};
     Quadratic quadratic = problem();
     Form form = Form::build(quadratic, Lookup(env.options()), timing);
-    Pass pass(form);
+    Pass pass(form, Tolerances(Lookup(env.options())));
     pass.run(timing);
     const std::size_t first = allocations();
     pass.run(timing);
@@ -235,9 +235,9 @@ TEST(AllocationTest, Record)
     const Timing timing{env.stream(), tree};
     Quadratic quadratic = problem();
     Form form = Form::build(quadratic, Lookup(env.options()), timing);
-    Pass pass(form);
+    Pass pass(form, Tolerances(Lookup(env.options())));
     pass.run(timing);
-    Recorder recorder(form, pass.blocks);
+    Recorder recorder(form, pass.blocks, Tolerances(Lookup(env.options())));
     const std::size_t first = allocations();
     recorder.record(pass.values, pass.iterate, pass.residuals, timing);
     EXPECT_EQ(allocations(), first);
@@ -277,7 +277,7 @@ TEST(AllocationTest, Kkt)
     const Timing timing{env->stream(), tree};
     Quadratic quadratic = problem();
     Form form = Form::build(quadratic, lookup, timing);
-    Pass pass(form);
+    Pass pass(form, Tolerances(lookup));
     pass.iterate.x.assign(pass.iterate.x.size(), 0.5);
     pass.iterate.s.assign(pass.iterate.s.size(), 0.5);
     pass.iterate.w.assign(pass.iterate.w.size(), 1.0);
@@ -310,7 +310,7 @@ TEST(AllocationTest, Probe)
     const Timing timing{env->stream(), tree};
     Quadratic quadratic = problem();
     Form form = Form::build(quadratic, lookup, timing);
-    Pass pass(form);
+    Pass pass(form, Tolerances(lookup));
     pass.iterate.x.assign(pass.iterate.x.size(), 0.5);
     pass.iterate.s.assign(pass.iterate.s.size(), 0.5);
     pass.iterate.w.assign(pass.iterate.w.size(), 1.0);
@@ -341,7 +341,7 @@ TEST(AllocationTest, Step)
     const Timing timing{env.stream(), tree};
     Quadratic quadratic = problem();
     Form form = Form::build(quadratic, Lookup(env.options()), timing);
-    Pass pass(form);
+    Pass pass(form, Tolerances(Lookup(env.options())));
     pass.iterate.x.assign(pass.iterate.x.size(), 0.5);
     pass.iterate.s.assign(pass.iterate.s.size(), 0.5);
     pass.iterate.w.assign(pass.iterate.w.size(), 1.0);
@@ -393,7 +393,7 @@ TEST(AllocationTest, Filter)
     const Timing timing{env->stream(), tree};
     Quadratic quadratic = problem();
     Form form = Form::build(quadratic, lookup, timing);
-    Pass pass(form);
+    Pass pass(form, Tolerances(lookup));
     pass.iterate.x.assign(pass.iterate.x.size(), 0.5);
     pass.iterate.s.assign(pass.iterate.s.size(), 0.5);
     pass.iterate.w.assign(pass.iterate.w.size(), 1.0);

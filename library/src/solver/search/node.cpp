@@ -292,7 +292,7 @@ ipm::Outcome NodeSolve::solved(std::span<const Real> lower,
                                       method_,
                                       deadline,
                                       timing);
-    point_ = run.referee.recover(outcome.iterate);
+    point_ = run.referee.recover(outcome);
     certify(outcome.report,
             point_,
             root_.model,

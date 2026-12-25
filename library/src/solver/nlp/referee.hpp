@@ -57,11 +57,14 @@ class Referee final : public ipm::Exit
 
     ipm::Ruling judge(const ipm::Iterate &iterate) override;
     const Point &recover(const ipm::Iterate &iterate);
+    const Point &recover(const ipm::Outcome &outcome);
     const stopping::Report &verify(const Point &point);
     Real settle(Point &point, const stopping::Report &verified);
 
   private:
     Point &expand(const ipm::Iterate &iterate);
+    Point &certificate(const ipm::Iterate &iterate);
+    const Point &restore(Point &point);
     const stopping::Report &verify(const Point &point, stopping::Policy &policy);
     std::optional<Trial> trial(const Point &point);
 

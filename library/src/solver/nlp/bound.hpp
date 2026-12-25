@@ -5,12 +5,14 @@
 #include "core/options/lookup.hpp"
 #include "core/timing/timer.hpp"
 #include "ipm/form/problem.hpp"
+#include "linalg/sparse/columns.hpp"
 #include "model/model.hpp"
 #include "relax/prover.hpp"
 #include "solver/nlp/build/problem.hpp"
 #include "solver/nlp/lagrangian.hpp"
 #include "solver/nlp/magnitude.hpp"
 
+#include <optional>
 #include <span>
 #include <vector>
 
@@ -42,6 +44,20 @@ struct Estimate
     Dropped dropped;
 };
 
+struct Opening
+{
+    Index column;
+    Real excess;
+};
+
+struct Openings
+{
+    std::span<const Real> rows;
+    const linalg::Columns &pattern;
+    std::span<const Real> jacobian;
+    std::vector<Opening> columns;
+};
+
 class Bound
 {
   public:
@@ -56,6 +72,7 @@ class Bound
 
     Estimate estimate(const Node &node, Timing timing);
     bool infeasible(const Node &node, Timing timing);
+    std::optional<Openings> openings(const Node &node, Timing timing);
 
   private:
     void place(const Node &node);
