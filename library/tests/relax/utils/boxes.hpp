@@ -21,7 +21,7 @@ struct Scale
 };
 
 inline constexpr std::array<Scale, 3> kScales{{
-    {.size = 1.0, .lift = 1.0},
+    {.size = 1.0, .lift = 0x1p300},
     {.size = 1e300, .lift = 0x1p-600},
     {.size = 1e-300, .lift = 0x1p600},
 }};

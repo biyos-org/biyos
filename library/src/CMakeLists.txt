@@ -429,6 +429,7 @@ add_library(biyos_internal ${internal_kind}
     relax/components.cpp
     relax/convexity.cpp
     relax/envelopes/extremes.cpp
+    relax/envelopes/piecewise.cpp
     relax/envelopes/product.cpp
     relax/envelopes/square.cpp
     relax/envelopes/unary/line.cpp
