@@ -1,7 +1,5 @@
 #include "presolve/reduce/reduce.hpp"
 
-#include "presolve/statuses.hpp"
-
 namespace biyos::presolve
 {
 
@@ -41,15 +39,5 @@ void Presolver::forward(const Matrix &matrix,
 {
     do_forward_basis(matrix, step, statuses);
 }
-
-void Presolver::do_undo_basis(const Matrix &matrix,
-                              const Step &step,
-                              const Box &box,
-                              const Vertex &vertex) const noexcept
-{
-    do_undo(matrix, step, box, vertex.multipliers);
-}
-
-void Presolver::do_forward_basis(const Matrix &, const Step &, const Statuses &) const noexcept {}
 
 }

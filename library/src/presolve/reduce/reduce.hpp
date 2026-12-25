@@ -51,13 +51,13 @@ class Presolver : public Brick
     virtual void do_undo_basis(const Matrix &matrix,
                                const Step &step,
                                const Box &box,
-                               const Vertex &vertex) const noexcept;
+                               const Vertex &vertex) const noexcept = 0;
     virtual void do_forward(const Matrix &matrix,
                             const Step &step,
                             const Multipliers &multipliers) const noexcept = 0;
     virtual void do_forward_basis(const Matrix &matrix,
                                   const Step &step,
-                                  const Statuses &statuses) const noexcept;
+                                  const Statuses &statuses) const noexcept = 0;
 };
 
 }
