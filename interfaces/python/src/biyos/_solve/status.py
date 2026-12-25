@@ -132,7 +132,7 @@ class Fit(IntEnum):
         variable, or the fit is not known.
     EXACT
         The point returned meets every bound and constraint, up to the
-        rounding of the numbers typed.
+        rounding of the numbers the model holds.
     TOLERANCE
         With the integers of the answer, no value of the other variables
         meets every bound and constraint: the answer exists only within
