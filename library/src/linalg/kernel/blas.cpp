@@ -17,10 +17,6 @@ namespace
 {
 
 constexpr Index kBlock = 64;
-constexpr char kNone = 'N';
-constexpr char kTranspose = 'T';
-constexpr char kLeft = 'L';
-constexpr char kUnit = 'U';
 constexpr Real kOne = 1.0;
 constexpr Real kMinusOne = -1.0;
 
@@ -28,7 +24,7 @@ void subtract(char transa, char transb, Tile<const Real> a, Tile<const Real> b, 
 {
     const Index m = c.rows();
     const Index n = c.columns();
-    const Index k = transa == kNone ? a.columns() : a.rows();
+    const Index k = transa == kPlain ? a.columns() : a.rows();
     const Index lda = a.stride();
     const Index ldb = b.stride();
     const Index ldc = c.stride();
@@ -80,7 +76,7 @@ void subtract_lower(Tile<Real> target, Tile<const Real> l, Tile<const Real> w)
         const Index rows = target.rows() - c;
         const Tile<const Real> column = l.part(c, 0, {rows, inner});
         const Tile<const Real> row = w.part(c, 0, {1, inner});
-        subtract(kNone, kTranspose, column, row, target.part(c, c, {rows, 1}));
+        subtract(kPlain, kTransposed, column, row, target.part(c, c, {rows, 1}));
     }
 }
 
@@ -120,7 +116,7 @@ Kernel::Capabilities Blas::capabilities() const noexcept
 
 void Blas::do_update(Tile<Real> target, Tile<const Real> l, Tile<const Real> w)
 {
-    subtract(kNone, kTranspose, l, w, target);
+    subtract(kPlain, kTransposed, l, w, target);
 }
 
 void Blas::do_schur(Tile<Real> target, Tile<const Real> l, Tile<const Real> w)
@@ -135,22 +131,22 @@ void Blas::do_schur(Tile<Real> target, Tile<const Real> l, Tile<const Real> w)
         const Tile<const Real> w_block = w.part(j, 0, {width, inner});
         subtract_lower(target.part(j, j, {width, width}), l_block, w_block);
         const Tile<const Real> rest = l.part(next, 0, {below, inner});
-        subtract(kNone, kTranspose, rest, w_block, target.part(next, j, {below, width}));
+        subtract(kPlain, kTransposed, rest, w_block, target.part(next, j, {below, width}));
     }
 }
 
 void Blas::do_forward(Tile<const Real> l, Tile<Real> b)
 {
     const Halves parts = halves_of(l, b);
-    solve(kNone, parts.diagonal, parts.top);
-    subtract(kNone, kNone, parts.below, parts.top, parts.bottom);
+    solve(kPlain, parts.diagonal, parts.top);
+    subtract(kPlain, kPlain, parts.below, parts.top, parts.bottom);
 }
 
 void Blas::do_backward(Tile<const Real> l, Tile<Real> b)
 {
     const Halves parts = halves_of(l, b);
-    subtract(kTranspose, kNone, parts.below, parts.bottom, parts.top);
-    solve(kTranspose, parts.diagonal, parts.top);
+    subtract(kTransposed, kPlain, parts.below, parts.bottom, parts.top);
+    solve(kTransposed, parts.diagonal, parts.top);
 }
 
 void Blas::do_divide_rows(Tile<Real> tile, const Diagonal &d)

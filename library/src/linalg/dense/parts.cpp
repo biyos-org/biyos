@@ -20,11 +20,6 @@ namespace biyos::linalg
 namespace
 {
 
-constexpr char kLeft = 'L';
-constexpr char kPlain = 'N';
-constexpr char kTransposed = 'T';
-constexpr char kUnit = 'U';
-
 Index swapped(const Ldl &ldl, Index k)
 {
     return std::abs(ldl.pivots[to_size(k)]) - 1;

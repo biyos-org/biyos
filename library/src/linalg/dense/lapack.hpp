@@ -14,7 +14,11 @@ namespace biyos::linalg
 
 static_assert(std::is_same_v<Index, std::int32_t>);
 
+constexpr char kLeft = 'L';
 constexpr char kLower = 'L';
+constexpr char kPlain = 'N';
+constexpr char kTransposed = 'T';
+constexpr char kUnit = 'U';
 constexpr Index kQuery = -1;
 
 constexpr Index leading(Index n) noexcept
