@@ -23,6 +23,7 @@ using biyos::kLargest;
 using biyos::Real;
 using biyos::Tolerances;
 using biyos::test::agrees;
+using biyos::test::Depth;
 using biyos::test::drawn;
 using biyos::test::Engine;
 using biyos::test::Harness;
@@ -40,6 +41,7 @@ using biyos::test::Shape;
 
 using std::numbers::sqrt2;
 
+constexpr Shape kRotated{.kind = ConeKind::Rotated, .dimension = 3};
 constexpr Real kShift = 1e-6;
 constexpr std::array kTops{1.0, 1e4, 1e-4};
 constexpr std::array kShares{1e-3, 1e-6, 1e-9};
@@ -60,16 +62,10 @@ const std::vector<Reals> kSkewed{
     {-1e-150, 1e-160, 1e-150},
 };
 
-struct Depth
-{
-    Reals u;
-    Real margin;
-};
-
 const std::vector<Depth> kDeep{
-    {.u = {kLargest, -1.0, 0.0}, .margin = sqrt2},
-    {.u = {-1.0, kLargest, 0.0}, .margin = sqrt2},
-    {.u = {kLargest, 0.0, 1e150}, .margin = 1e300 / kLargest / sqrt2},
+    {.shape = kRotated, .u = {kLargest, -1.0, 0.0}, .margin = sqrt2},
+    {.shape = kRotated, .u = {-1.0, kLargest, 0.0}, .margin = sqrt2},
+    {.shape = kRotated, .u = {kLargest, 0.0, 1e150}, .margin = 1e300 / kLargest / sqrt2},
 };
 
 Real positive(Real value)
@@ -233,11 +229,10 @@ TEST(MarginTest, Skewed)
 TEST(MarginTest, Deep)
 {
     const Tolerances tolerances = biyos::test::tolerances();
-    Harness harness({.kind = ConeKind::Rotated, .dimension = 3});
     for (const Depth &depth : kDeep)
     {
-        SCOPED_TRACE(testing::PrintToString(depth.u));
-        const Real margin = harness.margin(depth.u);
+        SCOPED_TRACE(label(depth.shape) + " " + testing::PrintToString(depth.u));
+        const Real margin = Harness(depth.shape).margin(depth.u);
         EXPECT_TRUE(tolerances.compares_equal(margin / depth.margin, 1.0)) << margin;
     }
 }

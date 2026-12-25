@@ -13,6 +13,7 @@
 #include <array>
 #include <cmath>
 #include <cstddef>
+#include <numbers>
 #include <span>
 #include <vector>
 
@@ -22,6 +23,8 @@ namespace
 using biyos::ConeKind;
 using biyos::Index;
 using biyos::kEpsilon;
+using biyos::kInfinity;
+using biyos::kLargest;
 using biyos::kTiniest;
 using biyos::Real;
 using biyos::Tolerances;
@@ -46,6 +49,8 @@ using biyos::test::negated;
 using biyos::test::Reals;
 using biyos::test::rounding;
 using biyos::test::Shape;
+
+using std::numbers::sqrt2;
 
 constexpr Real kInside = 0.99;
 constexpr Real kOutside = 1.01;
@@ -80,16 +85,49 @@ constexpr std::array kPromised{
 
 struct Stretch
 {
+    ConeKind kind;
     Reals u;
     Reals du;
     Real length;
 };
 
+struct Point
+{
+    ConeKind kind;
+    Reals u;
+};
+
+constexpr std::array kFractions{0.0, kInside, 1.0};
+
+const std::vector<Point> kStrays{
+    {.kind = ConeKind::Nonnegative, .u = {1.0, -1.0}},
+    {.kind = ConeKind::SecondOrder, .u = {1.0, 1.0, 0.0}},
+    {.kind = ConeKind::SecondOrder, .u = {1.0, 2.0, 0.0}},
+    {.kind = ConeKind::Rotated, .u = {1.0, 1.0, 2.0}},
+    {.kind = ConeKind::Rotated, .u = {kLargest, kLargest, kLargest}},
+    {.kind = ConeKind::Exponential, .u = {1.0, 1.0, 1.0}},
+    {.kind = ConeKind::DualExponential, .u = {1.0, 1.0, 1.0}},
+};
+
 const std::vector<Stretch> kStretches{
-    {.u = {1e-10, 1e-10}, .du = {1.0, -1e-310}, .length = 1e300},
-    {.u = {1.0, 1e-28, 0.0}, .du = {1e300, -1e-24, 0.0}, .length = 1e-4},
-    {.u = {1.0, 1e-28, 1e-20}, .du = {1e300, -1e-24, 0.0}, .length = 1e-4},
-    {.u = {1.0, 1e-28, 0.0}, .du = {1e300, -1e-24, 1e140}, .length = 1.9996000799840029e-8},
+    {.kind = ConeKind::Rotated, .u = {1e-10, 1e-10}, .du = {1.0, -1e-310}, .length = 1e300},
+    {.kind = ConeKind::Rotated, .u = {1.0, 1e-28, 0.0}, .du = {1e300, -1e-24, 0.0}, .length = 1e-4},
+    {.kind = ConeKind::Rotated,
+     .u = {1.0, 1e-28, 1e-20},
+     .du = {1e300, -1e-24, 0.0},
+     .length = 1e-4},
+    {.kind = ConeKind::Rotated,
+     .u = {1.0, 1e-28, 0.0},
+     .du = {1e300, -1e-24, 1e140},
+     .length = 1.9996000799840029e-8},
+    {.kind = ConeKind::SecondOrder,
+     .u = {1.0, 1.0 - 0x1p-30, 0.0},
+     .du = {1.0, 1.0 + 0x1p-30, 0.0},
+     .length = 1.0},
+    {.kind = ConeKind::SecondOrder,
+     .u = {kLargest, 0.0, 0.0},
+     .du = {kLargest, kLargest, kLargest},
+     .length = 1.0 + sqrt2},
 };
 
 Reals quadratic_normal(ConeKind kind, std::span<const Real> p)
@@ -178,6 +216,20 @@ void expect_kept(Harness &harness, const Shape &shape, Real mu, Engine &engine)
     {
         const Real noise = noise_at(shape.kind, u, moved(u, du, far));
         EXPECT_GE(harness.step(u, du, 1.0 - mu), (1.0 - 2.0 * (mu + noise)) * far) << mu;
+    }
+}
+
+void expect_refused(Harness &harness, std::span<const Real> u)
+{
+    const Reals e = harness.axis();
+    EXPECT_FALSE(harness.interior(u)) << testing::PrintToString(u);
+    for (const Reals &du : {e, negated(e), Reals(e.size(), 0.0)})
+    {
+        for (const Real fraction : kFractions)
+        {
+            const Real alpha = harness.step(u, du, fraction);
+            EXPECT_TRUE(std::isnan(alpha)) << testing::PrintToString(u) << " " << alpha;
+        }
     }
 }
 
@@ -393,7 +445,7 @@ TEST(StepTest, Stretch)
     {
         SCOPED_TRACE(testing::PrintToString(stretch.du));
         const std::size_t n = stretch.u.size();
-        Harness harness({.kind = ConeKind::Rotated, .dimension = static_cast<Index>(n)});
+        Harness harness({.kind = stretch.kind, .dimension = static_cast<Index>(n)});
         const Real length = harness.step(stretch.u, stretch.du, 1.0);
         EXPECT_TRUE(agrees(length, stretch.length, rounding(n, stretch.length))) << length;
     }
@@ -408,6 +460,33 @@ TEST(StepTest, Rest)
         const Reals e = harness.axis();
         EXPECT_EQ(harness.step(e, e, 0.0), 0.0);
         EXPECT_EQ(harness.step(e, negated(e), 0.0), 0.0);
+    }
+}
+
+TEST(StepTest, Refused)
+{
+    for (const Shape &shape : kShapes)
+    {
+        SCOPED_TRACE(label(shape));
+        Harness harness(shape);
+        const Reals e = harness.axis();
+        for (const Real odd : {-1.0, 0.0, kInfinity, std::nan("")})
+        {
+            Reals u = e;
+            u.front() = odd;
+            expect_refused(harness, u);
+        }
+        expect_refused(harness, negated(e));
+        expect_refused(harness, Reals(e.size(), 0.0));
+    }
+}
+
+TEST(StepTest, Outside)
+{
+    for (const Point &point : kStrays)
+    {
+        Harness harness({.kind = point.kind, .dimension = static_cast<Index>(point.u.size())});
+        expect_refused(harness, point.u);
     }
 }
 

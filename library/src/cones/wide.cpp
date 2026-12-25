@@ -14,8 +14,8 @@ namespace
 
 using std::numbers::ln2;
 
-constexpr Real kTail = 2.3190468138462996e-17;
-constexpr Real kFarthest = 0x1p23;
+constexpr Real kLn2Tail = 2.3190468138462996e-17;
+constexpr Real kMostTurns = 0x1p23;
 
 }
 
@@ -43,8 +43,8 @@ Wide exp_of(Real power) noexcept
         return plain;
     }
     const Real turns = std::nearbyint(power / ln2);
-    const Real whole = (std::min)(kFarthest, (std::max)(-kFarthest, turns));
-    const Real rest = std::fma(-whole, ln2, power) - whole * kTail;
+    const Real whole = (std::min)(kMostTurns, (std::max)(-kMostTurns, turns));
+    const Real rest = std::fma(-whole, ln2, power) - whole * kLn2Tail;
     return {std::exp(rest), static_cast<int>(whole)};
 }
 

@@ -10,6 +10,16 @@
 namespace biyos::cones
 {
 
+struct Extent
+{
+    Wide head;
+    Wide radius;
+
+    Wide lower() const noexcept { return head - radius; }
+
+    Wide upper() const noexcept { return head + radius; }
+};
+
 struct Split
 {
     Real lower;
@@ -22,7 +32,7 @@ struct Slope
     Wide tilt;
     Wide along;
     Wide across;
-    Wide form;
+    Wide curvature;
 };
 
 class Quadratic : public Cone
@@ -31,6 +41,7 @@ class Quadratic : public Cone
     Quadratic(Index dimension, std::size_t heads) noexcept;
 
     Index degree() const noexcept override;
+    Offset scratch_size() const noexcept override;
     bool interior(std::span<const Real> u, std::span<Real> scratch) const noexcept override;
     Real barrier(std::span<const Real> u, std::span<Real> scratch) const noexcept override;
     void gradient(std::span<const Real> u,
@@ -55,8 +66,12 @@ class Quadratic : public Cone
                   std::span<const Real> du,
                   std::span<Real> scratch) const noexcept override;
 
+    Extent extent_of(std::span<const Real> u) const noexcept;
     Split split_of(std::span<const Real> u) const noexcept;
-    Slope slope_of(std::span<const Real> u, std::span<const Real> du) const noexcept;
+    Slope slope_of(std::span<const Real> u,
+                   std::span<const Real> du,
+                   const Extent &extent,
+                   std::span<Real> scratch) const noexcept;
     std::size_t partner(std::size_t k) const noexcept;
     Real sign(std::size_t k) const noexcept;
 

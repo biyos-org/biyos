@@ -11,6 +11,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstddef>
+#include <limits>
 #include <memory>
 #include <span>
 
@@ -19,6 +20,8 @@ namespace biyos::cones
 
 namespace
 {
+
+constexpr Real kNan = std::numeric_limits<Real>::quiet_NaN();
 
 [[noreturn]] void unsupported()
 {
@@ -34,7 +37,7 @@ Index Cone::dimension() const noexcept
     return dimension_;
 }
 
-Index Cone::scratch_size() const noexcept
+Offset Cone::scratch_size() const noexcept
 {
     return dimension_;
 }
@@ -44,6 +47,10 @@ Real Cone::step(std::span<const Real> u,
                 Real fraction,
                 std::span<Real> scratch) const noexcept
 {
+    if (!interior(u, scratch))
+    {
+        return kNan;
+    }
     const Real far = distance(u, du, scratch);
     if (std::isinf(far))
     {

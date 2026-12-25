@@ -3,10 +3,10 @@
 #include "cones/cone.hpp"
 #include "cones/wide.hpp"
 #include "core/numbers.hpp"
+#include "core/numeric/exact.hpp"
 #include "core/numeric/limits.hpp"
 #include "linalg/vector/norm.hpp"
 
-#include <algorithm>
 #include <cmath>
 #include <cstddef>
 #include <span>
@@ -17,9 +17,59 @@ namespace biyos::cones
 namespace
 {
 
+struct Shadow
+{
+    Real along;
+    Real across;
+};
+
 Real cosine(Real entry, const Wide &radius) noexcept
 {
     return radius > 0.0 ? (entry / radius).value() : 0.0;
+}
+
+class Sum
+{
+  public:
+    void add(Real term) noexcept
+    {
+        lost_ += sum_error(total_, term);
+        total_ += term;
+    }
+
+    void add_square(Real value) noexcept { add(value * value); }
+
+    Real value() const noexcept { return total_ + lost_; }
+
+  private:
+    Real total_ = 0.0;
+    Real lost_ = 0.0;
+};
+
+Real drift(const Wide &entry, const Wide &change, Real pace, int exponent) noexcept
+{
+    return change.at(exponent) - pace * entry.value();
+}
+
+Shadow shadow_of(std::span<const Real> drifts, std::span<const Real> cosines) noexcept
+{
+    Sum products;
+    for (std::size_t k = 0; k < drifts.size(); ++k)
+    {
+        products.add(cosines[k] * drifts[k]);
+    }
+    const Real along = products.value();
+    Sum squares;
+    for (std::size_t k = 0; k < drifts.size(); ++k)
+    {
+        squares.add_square(drifts[k] - along * cosines[k]);
+    }
+    return {.along = along, .across = std::sqrt(squares.value())};
+}
+
+Wide half_gap(const Wide &first, const Wide &second) noexcept
+{
+    return (first - second) / 2.0;
 }
 
 Real root(const Split &split, const Slope &slope) noexcept
@@ -34,14 +84,14 @@ Real root(const Split &split, const Slope &slope) noexcept
         return (c / -least).value();
     }
     const Wide sum = inner + outer - least;
-    return slope.form >= 0.0 ? kInfinity : (sum / -slope.form).value();
+    return slope.curvature >= 0.0 ? kInfinity : (sum / -slope.curvature).value();
 }
 
 }
 
 Wide eigenvalue(const Wide &first, const Wide &second, const Wide &cross) noexcept
 {
-    const Wide apart = (first - second) / 2.0;
+    const Wide apart = half_gap(first, second);
     const Wide half = larger(apart, -apart);
     const Wide excess = cross > 0.0 ? cross / (half + norm_of(half, cross)) * cross : cross;
     return lesser(first, second) - excess;
@@ -54,6 +104,11 @@ Quadratic::Quadratic(Index dimension, std::size_t heads) noexcept : Cone(dimensi
 Index Quadratic::degree() const noexcept
 {
     return 2;
+}
+
+Offset Quadratic::scratch_size() const noexcept
+{
+    return Offset{2} * dimension();
 }
 
 bool Quadratic::interior(std::span<const Real> u, std::span<Real>) const noexcept
@@ -134,60 +189,63 @@ Wide Quadratic::radius(std::span<const Real> u) const noexcept
         return largest;
     }
     const int exponent = Wide(largest).exponent();
-    Real norm = 0.0;
+    Sum squares;
     for (const Real value : tail)
     {
-        norm = std::hypot(norm, std::ldexp(value, -exponent));
+        squares.add_square(Wide(value).at(exponent));
     }
-    return {norm, exponent};
+    return {std::sqrt(squares.value()), exponent};
 }
 
 Real Quadratic::distance(std::span<const Real> u,
                          std::span<const Real> du,
-                         std::span<Real>) const noexcept
+                         std::span<Real> scratch) const noexcept
 {
-    const Wide top = head(u);
-    const Wide rest = radius(u);
-    const Split relative{.lower = ((top - rest) / top).value(),
-                         .upper = ((top + rest) / top).value()};
-    return root(relative, slope_of(u, du));
+    const Extent extent = extent_of(u);
+    const Split relative{.lower = (extent.lower() / extent.head).value(),
+                         .upper = (extent.upper() / extent.head).value()};
+    return root(relative, slope_of(u, du, extent, scratch));
+}
+
+Extent Quadratic::extent_of(std::span<const Real> u) const noexcept
+{
+    return {.head = head(u), .radius = radius(u)};
 }
 
 Split Quadratic::split_of(std::span<const Real> u) const noexcept
 {
-    const Wide top = head(u);
-    const Wide rest = radius(u);
-    return {.lower = (top - rest).value(), .upper = (top + rest).value()};
+    const Extent extent = extent_of(u);
+    return {.lower = extent.lower().value(), .upper = extent.upper().value()};
 }
 
-Slope Quadratic::slope_of(std::span<const Real> u, std::span<const Real> du) const noexcept
+Slope Quadratic::slope_of(std::span<const Real> u,
+                          std::span<const Real> du,
+                          const Extent &extent,
+                          std::span<Real> scratch) const noexcept
 {
+    const auto &[top, rest] = extent;
     const std::size_t last = heads_ - 1;
-    const Wide top = head(u);
-    const Wide rest = radius(u);
+    const std::size_t count = u.size() - heads_;
     const Wide first = Wide(du[0]) / u[0];
     const Wide second = Wide(du[last]) / u[last];
     const Wide size = radius(du) / top;
     const Wide rise = (first + second) / 2.0;
-    const int exponent = (std::max)({first.exponent(), second.exponent(), size.exponent()});
-    const Real shared = rise.at(exponent);
-    const auto drift = [&](std::size_t k)
-    { return (du[k] / top).at(exponent) - shared * (u[k] / top).value(); };
-    Real along = 0.0;
-    for (std::size_t k = heads_; k < u.size(); ++k)
+    const int exponent = shared(rise, size);
+    const Real pace = rise.at(exponent);
+    const std::span<Real> cosines = scratch.first(count);
+    const std::span<Real> drifts = scratch.last(count);
+    for (std::size_t k = 0; k < count; ++k)
     {
-        along += cosine(u[k], rest) * drift(k);
+        const Real entry = u[heads_ + k];
+        cosines[k] = cosine(entry, rest);
+        drifts[k] = drift(entry / top, du[heads_ + k] / top, pace, exponent);
     }
-    Real across = 0.0;
-    for (std::size_t k = heads_; k < u.size(); ++k)
-    {
-        across = std::hypot(across, drift(k) - along * cosine(u[k], rest));
-    }
+    const auto [along, across] = shadow_of(drifts, cosines);
     return {.rise = rise,
-            .tilt = (first - second) / 2.0,
+            .tilt = half_gap(first, second),
             .along = {along, exponent},
             .across = {across, exponent},
-            .form = first * second - size * size};
+            .curvature = first * second - size * size};
 }
 
 std::size_t Quadratic::partner(std::size_t k) const noexcept

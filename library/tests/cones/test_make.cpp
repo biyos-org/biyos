@@ -1,10 +1,12 @@
 #include "cones/cone.hpp"
 #include "cones/kinds.hpp"
 #include "core/env/error.hpp"
+#include "core/numbers.hpp"
 
 #include <gtest/gtest.h>
 
 #include <array>
+#include <limits>
 
 namespace
 {
@@ -12,8 +14,12 @@ namespace
 using biyos::ConeKind;
 using biyos::Error;
 using biyos::ErrorKind;
+using biyos::Index;
+using biyos::Offset;
 using biyos::cones::dual;
 using biyos::cones::make;
+
+constexpr Index kLongest = (std::numeric_limits<Index>::max)();
 
 struct Pair
 {
@@ -60,6 +66,14 @@ TEST(MakeTest, Dimension)
     EXPECT_EQ(make(ConeKind::Rotated, 5)->dimension(), 5);
     EXPECT_EQ(make(ConeKind::Exponential, 3)->dimension(), 3);
     EXPECT_EQ(make(ConeKind::DualExponential, 3)->dimension(), 3);
+}
+
+TEST(MakeTest, Scratch)
+{
+    EXPECT_EQ(make(ConeKind::Nonnegative, kLongest)->scratch_size(), kLongest);
+    EXPECT_EQ(make(ConeKind::SecondOrder, kLongest)->scratch_size(), 2 * Offset{kLongest});
+    EXPECT_EQ(make(ConeKind::Rotated, kLongest)->scratch_size(), 2 * Offset{kLongest});
+    EXPECT_EQ(make(ConeKind::Exponential, 3)->scratch_size(), 3);
 }
 
 TEST(MakeTest, Unsupported)

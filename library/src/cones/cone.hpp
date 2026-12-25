@@ -24,7 +24,7 @@ class Cone
               std::span<Real> scratch) const noexcept;
 
     virtual Index degree() const noexcept = 0;
-    virtual Index scratch_size() const noexcept;
+    virtual Offset scratch_size() const noexcept;
     virtual bool interior(std::span<const Real> u, std::span<Real> scratch) const noexcept = 0;
     virtual Real barrier(std::span<const Real> u, std::span<Real> scratch) const noexcept = 0;
     virtual void gradient(std::span<const Real> u,

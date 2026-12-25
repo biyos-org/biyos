@@ -231,12 +231,8 @@ void Exponential::conjugate(std::span<const Real> w,
 
 Real Exponential::distance(std::span<const Real> u,
                            std::span<const Real> du,
-                           std::span<Real> scratch) const noexcept
+                           std::span<Real>) const noexcept
 {
-    if (!interior(u, scratch))
-    {
-        return kNan;
-    }
     const Wides e = mapped<Wide>(frame_.primal, u);
     const Wides v = mapped<Wide>(frame_.primal, du);
     return (1.0 / (0.0 - level_of(v, e))).value();
