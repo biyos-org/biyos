@@ -480,8 +480,13 @@ TEST_F(FactorTest, OutOfRange)
         };
         std::ignore = factor.replace(exchange, 1.0);
     };
-    refused([&] { replace(0, -1); });
-    failure([&] { replace(0, 2 * kSize); }, ErrorKind::InvalidArgument);
+    const Index last = sequence.basis().logical(kSize - 1);
+    for (const Index entering : {-1, last + 1, (std::numeric_limits<Index>::max)()})
+    {
+        const std::string name = "variable " + std::to_string(entering);
+        EXPECT_EQ(refused([&] { replace(0, entering); }),
+                  "internal error: basis factor: " + name + " is out of range");
+    }
     failure([&] { replace(-1, 0); }, ErrorKind::InvalidArgument);
     failure([&] { replace(kSize, 0); }, ErrorKind::InvalidArgument);
     expect_solves(factor.lu(), view_of(sequence.columns(), sequence.basis()));

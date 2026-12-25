@@ -162,7 +162,7 @@ Update Factor::apply(const Exchange &exchange, Real pivot)
 {
     const Index entering = exchange.entering;
     const Index width = columns_.pattern.width();
-    if (entering < 0)
+    if (entering < 0 || entering - width >= columns_.pattern.height())
     {
         refuse("variable " + text_of(entering) + " is out of range");
     }
