@@ -490,6 +490,7 @@ biyos_add_test(test_simplex
     simplex/basis/test_basis.cpp
     simplex/basis/test_factor.cpp
     simplex/basis/test_repair.cpp
+    simplex/dual/test_bland.cpp
     simplex/dual/test_costs.cpp
     simplex/dual/test_ray.cpp
     simplex/dual/test_rows.cpp
@@ -498,6 +499,7 @@ biyos_add_test(test_simplex
     simplex/dual/test_stage.cpp
     simplex/dual/test_state.cpp
     simplex/dual/test_values.cpp
+    simplex/engine/test_cycles.cpp
     simplex/engine/test_faults.cpp
     simplex/engine/test_near.cpp
     simplex/engine/test_ray.cpp
@@ -512,8 +514,10 @@ biyos_add_test(test_simplex
     simplex/test_bricks.cpp
     simplex/test_enclosure.cpp
     simplex/utils/bases.cpp
+    simplex/utils/enumeration.cpp
     simplex/utils/programs.cpp
-    simplex/utils/runner.cpp)
+    simplex/utils/runner.cpp
+    simplex/utils/sampling.cpp)
 target_include_directories(test_simplex PRIVATE simplex/utils linalg/lu/utils linalg/utils model/utils utils)
 target_link_libraries(test_simplex PRIVATE biyos_internal)
 

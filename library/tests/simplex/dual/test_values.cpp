@@ -11,6 +11,7 @@
 
 #include <gtest/gtest.h>
 
+#include <cstddef>
 #include <vector>
 
 namespace
@@ -74,7 +75,7 @@ class ValueTest : public testing::Test
   protected:
     void take(Real length)
     {
-        ASSERT_EQ(values.recompute(stage, Seating::Sign), Next::Continue);
+        ASSERT_EQ(values.recompute(stage, Seating::Shift), Next::Continue);
         ASSERT_EQ(solves.row(run.factor, 0), Next::Continue);
         solves.combine(run.basis.header(), kFirst.sign);
         ASSERT_EQ(solves.column(run.factor, 2), Next::Continue);
@@ -144,6 +145,21 @@ TEST(DoubtTest, Rounded)
     EXPECT_FALSE(values.confirmed(2, Reals{-0x1p20, 0x1p20 + 0x1p-24}));
 }
 
+TEST_F(ValueTest, Absorbed)
+{
+    take(2.0 + 0.5e-6);
+    const Reals before = values.state().point().d;
+    values.absorb();
+    EXPECT_NEAR(values.shifts()[2], 0.5e-6, 1e-15);
+    EXPECT_EQ(values.shifts()[5], 0.0);
+    ASSERT_EQ(values.recompute(stage, Seating::Keep), Next::Continue);
+    for (const std::size_t j : {0U, 1U, 3U, 4U})
+    {
+        EXPECT_NEAR(values.state().point().d[j], before[j], 1e-15) << j;
+    }
+    EXPECT_EQ(values.state().d(2), 0.0);
+}
+
 TEST(SeatTest, Signed)
 {
     Ready wrong(kWrong, basis_with(1, 5, {4}));
@@ -157,4 +173,22 @@ TEST(SeatTest, Signed)
     EXPECT_NEAR(seats.dual().sum, 3.75e-6, 1e-15);
     EXPECT_EQ(seats.state().x(2), 4.0);
     EXPECT_EQ(seats.state().x(4), 4.0);
+    EXPECT_EQ(wrong.run.record.shifts, 0);
+}
+
+TEST(SeatTest, Shifted)
+{
+    Ready wrong(kWrong, basis_with(1, 5, {4}));
+    const Stage whole = stage_of(wrong.form);
+    Values seats(wrong.run);
+    ASSERT_EQ(seats.recompute(whole, Seating::Shift), Next::Continue);
+    EXPECT_EQ(seats.dual().count, 1);
+    EXPECT_NEAR(seats.dual().sum, 2e-6, 1e-15);
+    EXPECT_EQ(wrong.run.record.shifts, 3);
+    EXPECT_EQ(seats.state().d(0), 0.0);
+    EXPECT_NEAR(seats.state().d(1), -2e-6, 1e-15);
+    EXPECT_NEAR(seats.limits().allowances[0], 0.5e-6, 1e-15);
+    EXPECT_NEAR(seats.limits().allowances[1], 0.0, 1e-15);
+    seats.restore();
+    EXPECT_EQ(Reals(seats.shifts().begin(), seats.shifts().end()), Reals(5, 0.0));
 }

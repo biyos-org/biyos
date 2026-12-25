@@ -1,6 +1,7 @@
 #include "simplex/dual/values.hpp"
 
 #include "core/numeric/tolerances.hpp"
+#include "core/numeric/zero.hpp"
 #include "simplex/form/column.hpp"
 
 #include <cmath>
@@ -15,6 +16,22 @@ Values::Values(Run &run)
     : run_(run), costs_(run.form, run.tolerances), state_(run.form),
       sides_(to_index(run.form.bounds.lower.size()))
 {
+}
+
+void Values::restore() noexcept
+{
+    costs_.restore();
+}
+
+void Values::absorb() noexcept
+{
+    for (const Index j : run_.basis.header())
+    {
+        if (std::isfinite(state_.d(j)))
+        {
+            correct(j);
+        }
+    }
 }
 
 Next Values::recompute(const Stage &stage, Seating seating)
@@ -77,6 +94,11 @@ Infeasibility Values::dual() const noexcept
     return dual_;
 }
 
+std::span<const Real> Values::shifts() const noexcept
+{
+    return costs_.shifts();
+}
+
 void Values::seat(const Bounds &bounds, Seating seating)
 {
     dual_ = {};
@@ -96,7 +118,12 @@ void Values::seat(const Bounds &bounds, Index variable, Seating seating)
     const Kind kind = kind_of(bounds.lower[j], bounds.upper[j]);
     const Real sign = seating == Seating::Keep ? 0.0 : state_.d(variable);
     const Status side = seated(kind, run_.basis.statuses()[j], sign);
-    judge(variable, violation(held(kind, side), state_.d(variable)));
+    const Kind half = held(kind, side);
+    if (seating == Seating::Shift && violation(half, state_.d(variable)) > 0.0)
+    {
+        correct(variable);
+    }
+    judge(variable, violation(half, state_.d(variable)));
     run_.basis.move(variable, side);
     rest(bounds, variable, side);
 }
@@ -104,7 +131,17 @@ void Values::seat(const Bounds &bounds, Index variable, Seating seating)
 void Values::rest(const Bounds &bounds, Index variable, Status side) noexcept
 {
     state_.place(variable, value_at(bounds, variable, side));
-    sides_.seat(bounds, variable, side, costs_.allowance(variable));
+    sides_.seat(bounds, variable, side, costs_.room(variable, side));
+}
+
+void Values::correct(Index variable) noexcept
+{
+    const Real d = state_.d(variable);
+    if (!is_zero(d))
+    {
+        state_.charge(variable, costs_.shift(variable, -d));
+        ++run_.record.shifts;
+    }
 }
 
 void Values::judge(Index variable, Real wrong) noexcept

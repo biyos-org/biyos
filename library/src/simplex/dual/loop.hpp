@@ -1,6 +1,7 @@
 #pragma once
 
 #include "core/numbers.hpp"
+#include "core/numeric/tolerances.hpp"
 #include "simplex/basis/factor.hpp"
 #include "simplex/dual/rows.hpp"
 #include "simplex/dual/solves.hpp"
@@ -64,8 +65,10 @@ class Loop
 
     bool passed(Next next);
     void renew();
+    void refresh();
     bool recomputed(Seating seating);
     void refactor();
+    void judge(Noisy objective) noexcept;
 
     Run &run_;
     Roles roles_;
@@ -78,7 +81,11 @@ class Loop
     std::optional<End> end_;
     Real small_;
     Index window_;
+    Index steps_ = 0;
+    Noisy highest_;
+    Noisy best_;
     bool stale_ = true;
+    bool frozen_ = false;
     bool weighed_ = false;
 };
 

@@ -103,6 +103,8 @@ class Engine
 Outcome Engine::solve()
 {
     Ending found = ending_of(loop_.run(stage_));
+    const std::span<const Real> shifts = loop_.values().shifts();
+    std::vector<Real> kept(shifts.begin(), shifts.end());
     const bool closed = loop_.close(stage_, Seating::Keep);
     Point point = closed ? loop_.values().state().point() : Point{};
     const Infeasibility primal = closed ? primal_of(run_.form, point.x) : Infeasibility{};
@@ -125,7 +127,7 @@ Outcome Engine::solve()
             .point = std::move(point),
             .primal = primal,
             .dual = dual,
-            .shifts = {},
+            .shifts = std::move(kept),
             .ray = found == Ending::Infeasible ? std::vector<Real>(ray.begin(), ray.end())
                                                : std::vector<Real>(),
             .record = run_.record};

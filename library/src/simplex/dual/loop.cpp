@@ -5,11 +5,13 @@
 #include "linalg/lu/factors.hpp"
 #include "linalg/vector/norm.hpp"
 #include "simplex/basis/repair.hpp"
+#include "simplex/dual/bland.hpp"
 #include "simplex/dual/ray.hpp"
 #include "simplex/form/column.hpp"
 
 #include <algorithm>
 #include <cmath>
+#include <limits>
 #include <utility>
 
 namespace biyos::simplex::dual
@@ -21,6 +23,7 @@ namespace
 {
 
 constexpr Real kStart = 0.5;
+constexpr Noisy kLowest{.value = std::numeric_limits<Real>::lowest(), .noise = 0.0};
 
 }
 
@@ -38,8 +41,13 @@ End Loop::run(const Stage &stage)
 {
     stage_ = &stage;
     end_.reset();
+    values_.restore();
     rows_.clear();
-    renew();
+    best_ = kLowest;
+    steps_ = 0;
+    frozen_ = false;
+    refresh();
+    highest_ = best_;
     while (!end_)
     {
         iterate();
@@ -50,6 +58,7 @@ End Loop::run(const Stage &stage)
 bool Loop::close(const Stage &stage, Seating seating)
 {
     stage_ = &stage;
+    values_.restore();
     return recomputed(seating);
 }
 
@@ -82,7 +91,9 @@ void Loop::iterate()
 
 std::optional<Index> Loop::pick() const
 {
-    return roles_.pricing->select(rows_.excesses());
+    const std::span<const Real> excesses = rows_.excesses();
+    return frozen_ ? bland::leaving(excesses, run_.basis.header())
+                   : roles_.pricing->select(excesses);
 }
 
 void Loop::leave(Index position)
@@ -150,7 +161,9 @@ Step Loop::choose(Real slope)
 {
     const std::span<const Real> d = values_.state().point().d;
     const std::span<const Real> direction = solves_.direction();
-    return roles_.ratio->choose(d, direction, values_.limits(), slope);
+    const Limits limits = values_.limits();
+    return frozen_ ? bland::entering(d, direction, limits, small_, slope)
+                   : roles_.ratio->choose(d, direction, limits, slope);
 }
 
 void Loop::prove(const Leaving &leaving)
@@ -240,7 +253,7 @@ void Loop::exchange(const Leaving &leaving, const Step &step)
         return;
     }
     move(leaving, step);
-    if (next == Next::Refactor || !values_.state().finite())
+    if (next == Next::Refactor || steps_ >= window_ || !values_.state().finite())
     {
         renew();
     }
@@ -256,10 +269,15 @@ void Loop::move(const Leaving &leaving, const Step &step)
                             .tau = solves_.tau(),
                             .leaving = squared_norm(run_.form.columns, leaving.variable)});
     values_.move(stage_->bounds, leaving, step, solves_);
-    rows_.release(column, Tolerances::pivot_floor(small_, linalg::infinity_norm(column)));
+    if (!frozen_)
+    {
+        rows_.release(column, Tolerances::pivot_floor(small_, linalg::infinity_norm(column)));
+    }
     rows_.measure(stage_->bounds, run_.basis.header(), values_.state().point().x);
     stale_ = true;
+    ++steps_;
     ++run_.record.iterations;
+    run_.record.bland += frozen_ ? 1 : 0;
 }
 
 void Loop::keep(Index position) noexcept
@@ -288,7 +306,18 @@ bool Loop::passed(Next next)
 
 void Loop::renew()
 {
-    if (!recomputed(Seating::Sign))
+    if (!frozen_)
+    {
+        values_.absorb();
+    }
+    refresh();
+}
+
+void Loop::refresh()
+{
+    const Index repairs = run_.record.repairs;
+    const bool found = recomputed(frozen_ ? Seating::Keep : Seating::Shift);
+    if (!found || (frozen_ && run_.record.repairs > repairs))
     {
         end_ = End::Trouble;
         return;
@@ -300,6 +329,7 @@ void Loop::renew()
     }
     rows_.uncharge();
     rows_.measure(stage_->bounds, run_.basis.header(), values_.state().point().x);
+    judge(values_.state().objective(*stage_));
     roles_.ratio->reset({.start = kStart, .steps = window_});
     weighed_ = false;
 }
@@ -337,6 +367,21 @@ void Loop::refactor()
     {
         roles_.pricing->restart(swap.position);
     }
+}
+
+void Loop::judge(Noisy objective) noexcept
+{
+    if (std::isfinite(objective.value) && objective.value > best_.value)
+    {
+        best_ = objective;
+    }
+    if (steps_ < window_)
+    {
+        return;
+    }
+    frozen_ = frozen_ || !Tolerances::exceeds(best_, highest_);
+    highest_ = best_;
+    steps_ = 0;
 }
 
 }

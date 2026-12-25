@@ -19,6 +19,7 @@ namespace biyos::simplex::dual
 
 enum class Seating
 {
+    Shift,
     Sign,
     Keep,
 };
@@ -38,6 +39,8 @@ class Values
   public:
     explicit Values(Run &run);
 
+    void restore() noexcept;
+    void absorb() noexcept;
     Next recompute(const Stage &stage, Seating seating);
     bool confirmed(Index entering, std::span<const Real> column) const noexcept;
     void move(const Bounds &bounds, const Leaving &leaving, const Step &step, const Solves &solves);
@@ -45,11 +48,13 @@ class Values
     const State &state() const noexcept;
     Limits limits() const noexcept;
     Infeasibility dual() const noexcept;
+    std::span<const Real> shifts() const noexcept;
 
   private:
     void seat(const Bounds &bounds, Seating seating);
     void seat(const Bounds &bounds, Index variable, Seating seating);
     void rest(const Bounds &bounds, Index variable, basis::Status side) noexcept;
+    void correct(Index variable) noexcept;
     void judge(Index variable, Real wrong) noexcept;
     void flip(const Bounds &bounds, std::span<const Index> flipped, const Solves &solves);
 
