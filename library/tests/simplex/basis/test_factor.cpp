@@ -467,6 +467,28 @@ TEST_F(FactorTest, OutOfRange)
     expect_solves(factor.lu(), view_of(sequence.columns(), sequence.basis()));
 }
 
+TEST_F(FactorTest, Statuses)
+{
+    const Matrix columns = matrix_of(2, {{{0, 1.0}}});
+    Factor factor(columns, setting_.tolerances, kThreshold);
+    const Basis fitting = basis_with(2, 3, {0, 2});
+    ASSERT_TRUE(factor.refactor(fitting, setting_.timing).rejected.empty());
+    const std::vector<Basis> misfits{
+        basis_with(2, 4, {0, 2}),
+        basis_with(2, 2, {0, 1}),
+        basis_with(0, 0, {}),
+    };
+    for (const Basis &misfit : misfits)
+    {
+        const std::string count = std::to_string(misfit.statuses().size());
+        const std::string message =
+            refused([&] { std::ignore = factor.refactor(misfit, setting_.timing); });
+        EXPECT_EQ(message, "internal error: basis factor: " + count + " statuses for 3 variables");
+        expect_solves(factor.lu(), view_of(columns, fitting));
+    }
+    EXPECT_EQ(factor.tally().refactors, 1);
+}
+
 TEST_F(FactorTest, Empty)
 {
     const Matrix columns = matrix_of(0, {});

@@ -18,6 +18,7 @@ namespace biyos::simplex
 namespace
 {
 
+using linalg::Columns;
 using linalg::Deficiency;
 using linalg::Source;
 using linalg::lu::Counts;
@@ -33,7 +34,17 @@ constexpr Offset kVisits = 5;
     throw Error(ErrorKind::Internal, "basis factor", reason);
 }
 
-Source source_of(const linalg::Columns &pattern, std::span<const Real> values) noexcept
+void check_statuses(const Basis &basis, const Columns &pattern)
+{
+    const std::size_t statuses = basis.statuses().size();
+    const std::size_t variables = to_size(pattern.width()) + to_size(pattern.height());
+    if (statuses != variables)
+    {
+        refuse(text_of(statuses) + " statuses for " + text_of(variables) + " variables");
+    }
+}
+
+Source source_of(const Columns &pattern, std::span<const Real> values) noexcept
 {
     return Source{.columns = pattern, .values = values, .logical = linalg::Logical::Negated};
 }
@@ -64,6 +75,7 @@ Factor::Factor(const Matrix &columns, const Tolerances &tolerances, Real u)
 
 Deficiency Factor::refactor(const Basis &basis, Timing timing)
 {
+    check_statuses(basis, columns_.pattern);
     ready_ = false;
     const Offset entries = load(basis.header(), timing);
     Deficiency deficiency = lu_.complete();
