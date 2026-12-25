@@ -551,7 +551,7 @@ TEST_F(LuUpdateTest, Overflowed)
     factored(lu, basis);
     const Snapshot before = snapshot_of(lu);
     const Entering a{.rows = {0, 1, 2}, .values = {1e308, -1e308, 1e308}};
-    EXPECT_EQ(lu.replace(2, a.column(), 1e308), Update::Unstable);
+    EXPECT_EQ(lu.replace(2, a.column(), 1e308), Update::Stale);
     expect_unchanged(lu, before);
     expect_solves(lu, basis);
 }
@@ -576,7 +576,7 @@ TEST_F(LuUpdateTest, Nonfinite)
     };
     for (const Entering &a : lost)
     {
-        EXPECT_EQ(lu.replace(3, a.column(), 1e300), Update::Unstable);
+        EXPECT_EQ(lu.replace(3, a.column(), 1e300), Update::Stale);
         expect_unchanged(lu, before);
     }
     const Entering finite{.rows = {1, 3}, .values = {8e307, 1e300}};

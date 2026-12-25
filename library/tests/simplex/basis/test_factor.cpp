@@ -44,6 +44,7 @@ using biyos::simplex::Exchange;
 using biyos::simplex::Factor;
 using biyos::simplex::Matrix;
 using biyos::simplex::Next;
+using biyos::test::basis_with;
 using biyos::test::below;
 using biyos::test::Column;
 using biyos::test::dense_column;
@@ -216,6 +217,21 @@ Matrix dense_matrix(Index size)
     return matrix_of(size, columns);
 }
 
+Matrix poor_matrix()
+{
+    return matrix_of(7,
+                     {
+                         {{0, 1.0}},
+                         {{0, 1.0}, {1, 0x1p-26}},
+                         {{0, 0x1p-20}, {1, 1.0}, {2, 1.0}},
+                         {{3, 1.0}, {4, 3.0}, {5, 3.0}, {6, 3.0}},
+                         {{3, 1.0}, {4, 3.0}, {5, -3.0}, {6, 2.0}},
+                         {{4, 1.0}, {5, 2.0}, {6, 4.0}},
+                         {{4, 2.0}, {5, -1.0}, {6, 3.0}},
+                         {{0, 1.0}},
+                     });
+}
+
 template <typename Action> std::string refused(Action action)
 {
     return failure(action, ErrorKind::Internal);
@@ -336,6 +352,27 @@ TEST_F(FactorTest, Full)
     sequence.refactor();
     EXPECT_EQ(sequence.updates(), 0);
     expect_solves(factor.lu(), view_of(sequence.columns(), sequence.basis()));
+}
+
+TEST_F(FactorTest, Stale)
+{
+    const Matrix columns = poor_matrix();
+    const Exchange exchange{.position = 0, .entering = 7, .leaving = Status::Lower};
+    for (const Real u : {kThreshold, 1.0})
+    {
+        SCOPED_TRACE("threshold " + std::to_string(u));
+        Basis basis = basis_with(7, 15, {0, 1, 2, 3, 4, 5, 6});
+        Factor factor(columns, setting_.tolerances, u);
+        ASSERT_TRUE(factor.refactor(basis, setting_.timing).rejected.empty());
+        EXPECT_EQ(factor.replace(exchange, 1.0), Next::Refactor);
+        EXPECT_TRUE(factor.lu().updates().etas.steps.empty());
+        std::vector<Real> x(7, 1.0);
+        refused([&] { std::ignore = factor.solve(x); });
+        basis.exchange(exchange);
+        ASSERT_TRUE(factor.refactor(basis, setting_.timing).rejected.empty());
+        EXPECT_EQ(multiplier_violations(factor.lu().factors(), 1.0) > 0, u < 1.0);
+        expect_solves(factor.lu(), view_of(columns, basis));
+    }
 }
 
 TEST_F(FactorTest, Unstable)

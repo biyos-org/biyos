@@ -252,20 +252,20 @@ std::vector<Case> cases()
                          {{0, 1.0}, {1, kHalfDigits}},
                          {{0, kSmall}, {1, 1.0}, {2, 1.0}},
                          {{0, 1.0}}},
-             .exchanges = {{0, Update::Unstable}}},
+             .exchanges = {{0, Update::Stale}}},
         Case{.name = "diagonal at the limit",
              .columns = {{{0, 1.0}}, {{0, 1.0}, {1, kHalfDigits}}, {{1, 1.0}}},
              .exchanges = {{0, Update::Done}}},
         Case{.name = "diagonal above the limit",
              .columns = {{{0, 1.0}}, {{0, 1.0}, {1, kHalfDigits}}, {{0, kSmall}, {1, 1.0}}},
-             .exchanges = {{0, Update::Unstable}}},
+             .exchanges = {{0, Update::Stale}}},
         Case{.name = "spike at the limit",
              .columns =
                  {{{0, 1.0}}, {{0, 1.0 - kHalfDigits}, {1, kHalfDigits}}, {{0, 1.0}}, {{1, 1.0}}},
              .exchanges = {{0, Update::Done}, {0, Update::Done}}},
         Case{.name = "spike above the limit",
              .columns = {{{0, 1.0}}, {{0, 1.0}, {1, kHalfDigits}}, {{0, 1.0}}, {{1, 1.0}}},
-             .exchanges = {{0, Update::Done}, {0, Update::Unstable}}},
+             .exchanges = {{0, Update::Done}, {0, Update::Stale}}},
         Case{.name = "large multiplier",
              .columns = {{{0, 1.0}}, {{0, 1.0}, {1, 0x1p-10}}, {{0, 1.0}}},
              .exchanges = {{0, Update::Done}}},
@@ -276,7 +276,7 @@ std::vector<Case> cases()
                          {{0, 0.3}},
                          {{1, 1.0}, {2, kTiny}},
                          {{0, 0.3}, {1, 0.7}, {2, 0.9}}},
-             .exchanges = {{0, Update::Done}, {2, Update::Done}, {1, Update::Unstable}}},
+             .exchanges = {{0, Update::Done}, {2, Update::Done}, {1, Update::Stale}}},
     };
 }
 
@@ -431,7 +431,7 @@ TEST_F(LuGrowthTest, Dependent)
     Lu lu(tolerances_, kStore);
     refactor(lu, basis);
     expect_accurate(lu, basis);
-    EXPECT_EQ(replace_at(lu, basis, 3, basis.columns.width()), Update::Unstable);
+    EXPECT_EQ(replace_at(lu, basis, 3, basis.columns.width()), Update::Stale);
     expect_accurate(lu, basis);
 }
 

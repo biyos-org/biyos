@@ -222,13 +222,12 @@ Update judge(const Tolerances &tolerances,
     const Real floor = Tolerances::pivot_floor(small, candidate.norm);
     const Real pivot = candidate.diagonal / updates.upper.diagonal[to_size(candidate.step)];
     const bool pivotal = std::abs(candidate.diagonal) > floor;
-    const bool stable =
-        Tolerances::agree(pivot, change.pivot) && Tolerances::refinable(candidate.growth);
-    if (!pivotal || !stable)
+    if (!pivotal || !Tolerances::agree(pivot, change.pivot))
     {
         return Update::Unstable;
     }
-    return candidate.entries > updates.room ? Update::Stale : Update::Done;
+    const bool fits = candidate.entries <= updates.room;
+    return fits && Tolerances::refinable(candidate.growth) ? Update::Done : Update::Stale;
 }
 
 void apply(Updates &updates,
