@@ -472,6 +472,7 @@ add_library(biyos_internal ${internal_kind}
     simplex/form/form.cpp
     simplex/form/scale.cpp
     simplex/pricing/dse.cpp
+    simplex/progress.cpp
     simplex/ratio/flip.cpp
     solver/bricks.cpp
     solver/claim.cpp

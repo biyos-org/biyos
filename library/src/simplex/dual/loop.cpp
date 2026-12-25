@@ -8,6 +8,7 @@
 #include "simplex/dual/bland.hpp"
 #include "simplex/dual/ray.hpp"
 #include "simplex/form/column.hpp"
+#include "simplex/progress.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -368,9 +369,11 @@ void Loop::refresh()
     }
     rows_.uncharge();
     rows_.measure(stage_->bounds, run_.basis.header(), values_.state().point().x);
-    judge(values_.state().objective(*stage_));
+    const Noisy objective = values_.state().objective(*stage_);
+    judge(objective);
     roles_.ratio->reset({.start = kStart, .steps = window_});
     weighed_ = false;
+    report(objective.value);
 }
 
 bool Loop::recomputed(Seating seating)
@@ -421,6 +424,19 @@ void Loop::judge(Noisy objective) noexcept
     frozen_ = frozen_ || !Tolerances::exceeds(best_, highest_);
     highest_ = best_;
     steps_ = 0;
+}
+
+void Loop::report(Real objective) noexcept
+{
+    announce(run_.timing.stream,
+             {.iteration = run_.record.iterations,
+              .phase = stage_->phase,
+              .objective = objective,
+              .primal = rows_.sum(),
+              .dual = values_.dual().sum,
+              .flips = run_.record.flips,
+              .shifts = run_.record.shifts,
+              .nonzeros = run_.factor.lu().counts().pass()});
 }
 
 }

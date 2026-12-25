@@ -82,6 +82,7 @@ class Loop
     bool recomputed(Seating seating);
     void refactor();
     void judge(Noisy objective) noexcept;
+    void report(Real objective) noexcept;
 
     Run &run_;
     Roles roles_;

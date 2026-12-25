@@ -37,6 +37,8 @@ using dual::Seating;
 using dual::Stage;
 using dual::stage_of;
 
+constexpr std::size_t kSpans = 16;
+
 Roles roles_of(const Registry &registry, const Lookup &lookup)
 {
     return {.pricing = registry.make<Pricing>("dse", lookup),
@@ -193,6 +195,7 @@ std::optional<Ending> Engine::restarted(Rule rule)
 
 End Engine::opening(Rule rule)
 {
+    const Timer timer(run_.timing.stream, run_.timing.tree, "simplex", "phase1");
     if (!box_)
     {
         box_ = box_of(run_.form, run_.tolerances);
@@ -202,6 +205,7 @@ End Engine::opening(Rule rule)
 
 End Engine::closing(Rule rule)
 {
+    const Timer timer(run_.timing.stream, run_.timing.tree, "simplex", "phase2");
     return loop_.run(stage_, rule);
 }
 
@@ -222,6 +226,7 @@ Outcome solve(const Form &form,
               Timing timing,
               Settings settings)
 {
+    timing.tree.reserve(timing.tree.nodes().size() + kSpans);
     const Tolerances tolerances(lookup);
     Run run{.form = form,
             .tolerances = tolerances,

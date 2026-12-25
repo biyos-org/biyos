@@ -1,3 +1,4 @@
+#include "core/events/event.hpp"
 #include "core/numbers.hpp"
 #include "core/numeric/limits.hpp"
 #include "core/options/options.hpp"
@@ -5,6 +6,7 @@
 #include "random.hpp"
 #include "relay.hpp"
 #include "runner.hpp"
+#include "simplex/outcome.hpp"
 #include "simplex/ratio/ratio.hpp"
 
 #include <gtest/gtest.h>
@@ -20,6 +22,9 @@
 namespace
 {
 
+using biyos::Event;
+using biyos::EventKind;
+using biyos::EventLevel;
 using biyos::Factory;
 using biyos::Index;
 using biyos::kInfinity;
@@ -29,6 +34,7 @@ using biyos::Real;
 using biyos::to_index;
 using biyos::to_size;
 using biyos::simplex::Limits;
+using biyos::simplex::Outcome;
 using biyos::simplex::Ratio;
 using biyos::simplex::Step;
 using biyos::simplex::Window;
@@ -89,6 +95,13 @@ class Spy final : public Relay
   private:
     std::vector<Look> &looks_;
     bool fresh_ = true;
+};
+
+struct Reading
+{
+    Index iteration;
+    Index phase;
+    Real objective;
 };
 
 Program boxed(std::uint64_t seed, Index rows, std::size_t columns)
@@ -166,6 +179,17 @@ void compare(const Program &program, const Look &look, const Look &next, Tally &
     ++tally.steps;
 }
 
+void watch(Runner &runner, std::vector<Reading> &readings)
+{
+    const auto read = [&readings](const Event &event)
+    {
+        readings.push_back({.iteration = std::stoi(event.fields[0].value),
+                            .phase = std::stoi(event.fields[1].value),
+                            .objective = std::stod(event.fields[2].value)});
+    };
+    runner.env().events().add_hook(EventKind::Iteration, EventLevel::Info, read);
+}
+
 }
 
 TEST(EngineTest, Identity)
@@ -187,4 +211,27 @@ TEST(EngineTest, Identity)
     }
     EXPECT_GT(tally.steps, 20);
     EXPECT_GT(tally.lost, 1e-3);
+}
+
+TEST(EngineTest, Rising)
+{
+    std::size_t windows = 0;
+    for (std::uint64_t seed = 0; seed < 20; ++seed)
+    {
+        std::vector<Reading> readings;
+        Runner runner;
+        watch(runner, readings);
+        const Program program = boxed(seed, kRows, 60);
+        const Outcome outcome = runner.solve(program);
+        expect_optimal(program, outcome);
+        ASSERT_EQ(outcome.record.bland, 0);
+        ASSERT_EQ(outcome.record.opening, 0);
+        for (std::size_t k = 1; k + 1 < readings.size(); ++k)
+        {
+            EXPECT_LE(readings[k].iteration - readings[k - 1].iteration, kRows);
+            EXPECT_GT(readings[k].objective, readings[k - 1].objective + 1e-9);
+            ++windows;
+        }
+    }
+    EXPECT_GT(windows, 20U);
 }
