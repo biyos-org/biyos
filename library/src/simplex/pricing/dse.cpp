@@ -31,6 +31,11 @@ void Dse::reset(Index rows)
     weights_.assign(to_size(rows), 1.0);
 }
 
+void Dse::restart(Index position)
+{
+    weights_[to_size(position)] = 1.0;
+}
+
 std::optional<Index> Dse::select(std::span<const Real> infeasibilities) const
 {
     std::optional<Index> chosen;

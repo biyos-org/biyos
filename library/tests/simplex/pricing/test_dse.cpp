@@ -267,3 +267,21 @@ TEST(DseTest, Floor)
     EXPECT_DOUBLE_EQ(dse.weights()[0], 1.0);
     EXPECT_DOUBLE_EQ(dse.weights()[1], 0.25);
 }
+
+TEST(DseTest, Restart)
+{
+    Dse dse;
+    dse.reset(3);
+    const Reals column{2.0, 1.0, 0.0};
+    const Reals rho{1.0, 0.0, 0.0};
+    const Reals tau{1.0, -10.0, 0.0};
+    dse.update(
+        Pivot{.position = 0, .column = column, .row = {}, .rho = rho, .tau = tau, .leaving = 1.0});
+    const Real kept = dse.weights()[0];
+    ASSERT_NE(kept, 1.0);
+    ASSERT_NE(dse.weights()[1], 1.0);
+    dse.restart(1);
+    EXPECT_EQ(dse.weights()[0], kept);
+    EXPECT_EQ(dse.weights()[1], 1.0);
+    EXPECT_EQ(dse.weights()[2], 1.0);
+}

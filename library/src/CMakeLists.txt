@@ -455,11 +455,25 @@ add_library(biyos_internal ${internal_kind}
     simplex/basis/factor.cpp
     simplex/basis/repair.cpp
     simplex/bricks.cpp
+    simplex/dual/bland.cpp
+    simplex/dual/costs.cpp
+    simplex/dual/loop.cpp
+    simplex/dual/ray.cpp
+    simplex/dual/rows.cpp
+    simplex/dual/sides.cpp
+    simplex/dual/solves.cpp
+    simplex/dual/stage.cpp
+    simplex/dual/state.cpp
+    simplex/dual/values.cpp
+    simplex/enclosure.cpp
+    simplex/engine.cpp
     simplex/form/balance.cpp
+    simplex/form/column.cpp
     simplex/form/exponents.cpp
     simplex/form/form.cpp
     simplex/form/scale.cpp
     simplex/pricing/dse.cpp
+    simplex/progress.cpp
     simplex/ratio/flip.cpp
     solver/bricks.cpp
     solver/claim.cpp
