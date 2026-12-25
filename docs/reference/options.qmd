@@ -2,7 +2,7 @@
 
 Each option has a name, a kind, a macro in `biyos/biyos.h`, an id and a default value. [Setting options](#sec-options) shows how to set and read them.
 
-Ranges include their ends and are checked exactly, with no tolerance. NaN lies outside every range. A string that names an algorithm is one of the names in the description of its option, and a solve refuses any other.
+Ranges include their ends and are checked exactly, with no tolerance. NaN lies outside every range. A string that names an algorithm is one of the names in the description of its option or, for `la_ldl`, a [linear solver](#sec-solvers) registered on the environment. A solve that uses the option refuses any other name.
 
 ::: {source="reference/_options/options.md"}
 :::
