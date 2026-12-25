@@ -46,7 +46,7 @@ A model can also hold several objectives, semi-continuous and semi-integer varia
 
 [Getting started](guide/start.qmd)
 
-Installation and a first program in C and in Python.
+Installation and a first program.
 :::
 
 ::: {}
@@ -54,7 +54,7 @@ Installation and a first program in C and in Python.
 
 [Building a model](guide/model.qmd)
 
-Variables, functions, constraints, objectives and expressions.
+Variables, functions and constraints.
 :::
 
 ::: {}
@@ -62,7 +62,7 @@ Variables, functions, constraints, objectives and expressions.
 
 [Solving](guide/solve.qmd)
 
-Solution, multipliers, status and stopping tests.
+Solution, multipliers and status.
 :::
 
 ::: {}
@@ -70,7 +70,7 @@ Solution, multipliers, status and stopping tests.
 
 [Python](interfaces/python.qmd)
 
-Models written with Python expressions and NumPy arrays.
+Python expressions and NumPy arrays.
 :::
 
 ::: {}
@@ -78,7 +78,7 @@ Models written with Python expressions and NumPy arrays.
 
 [Julia](interfaces/julia.qmd)
 
-An optimizer for JuMP.
+JuMP and MathOptInterface.
 :::
 
 ::: {}
@@ -86,7 +86,7 @@ An optimizer for JuMP.
 
 [Command line and AMPL](interfaces/cli.qmd)
 
-The `biyos` program, which solves a model file.
+The `biyos` program and AMPL models.
 :::
 
 ::: {}
@@ -94,7 +94,7 @@ The `biyos` program, which solves a model file.
 
 [C API](reference/capi.qmd)
 
-Functions, types and constants of `biyos.h`.
+Functions, types and constants.
 :::
 
 ::: {}
@@ -102,7 +102,7 @@ Functions, types and constants of `biyos.h`.
 
 [Options](reference/options.qmd)
 
-Name, range and default value of every option.
+Names, ranges and default values.
 :::
 
 ::: {}
@@ -110,7 +110,7 @@ Name, range and default value of every option.
 
 [File formats](reference/formats.qmd)
 
-MPS, NL, CBF and the format of biyos.
+MPS, NL, CBF and the biyos format.
 :::
 :::
 :::
