@@ -44,7 +44,7 @@ A solve also sends these:
 
 | Module | Level | Sent when |
 | --- | --- | --- |
-| `propagate` | info | Bound propagation proves the model infeasible, with a text such as `constraint 2 proves the box empty`. The fields are `family`, `constraint` or `variable`, and `index`, its index. |
+| `propagate` | info | Bound propagation proves the model infeasible, with a text such as `constraint 'demand' proves the box empty`, or `constraint 2 proves the box empty` for one without a name. The fields are `family`, `constraint` or `variable`, and `index`, its index. |
 | [`presolve`]{.module} | info | Presolve is done. The text and the fields hold its [counts](#sec-sent-presolve). |
 | [`presolve`]{.module} | info | Presolve proves the model infeasible, with a text such as `constraint 'c' cannot be met, so the model is infeasible`. The fields name the [conflict](#sec-sent-presolve). |
 | [`presolve`]{.module} | warning | Presolve leaves a [conflict](#sec-sent-presolve) it does not prove, with a text such as `constraint 'c' cannot be met after presolve, so the solve runs without presolve`. |
