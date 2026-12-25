@@ -72,6 +72,7 @@ add_library(biyos_internal ${internal_kind}
     expr/analysis/curvature/arithmetic.cpp
     expr/analysis/curvature/bends.cpp
     expr/analysis/curvature/curvature.cpp
+    expr/analysis/curvature/domain.cpp
     expr/analysis/curvature/exponents.cpp
     expr/analysis/curvature/logic.cpp
     expr/analysis/curvature/outline.cpp
