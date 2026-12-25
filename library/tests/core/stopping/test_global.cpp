@@ -64,6 +64,12 @@ constexpr Search kRefuted{.found = std::nullopt,
                           .open = 0,
                           .refuted = true};
 
+Report restrained(Report report, Claim most)
+{
+    biyos::stopping::restrain(report, most);
+    return report;
+}
+
 class GlobalTest : public testing::Test
 {
   protected:
@@ -270,4 +276,19 @@ TEST_F(GlobalTest, LimitKept)
     expect(policy.recheck(record), TerminationStatus::UserStop, Claim::Local);
     record.tree = record_of(kMet).tree;
     expect(policy.recheck(record), TerminationStatus::Optimal, Claim::Global);
+}
+
+TEST_F(GlobalTest, Restrained)
+{
+    const Report global = decided(kMet);
+    expect(restrained(global, Claim::Global), TerminationStatus::Optimal, Claim::Global);
+    expect(restrained(global, Claim::Local), TerminationStatus::LocallySolved, Claim::Local);
+    expect(restrained(global, Claim::None), TerminationStatus::NotSolved, Claim::None);
+    const Report local = decided(kApart);
+    expect(restrained(local, Claim::Global), TerminationStatus::LocallySolved, Claim::Local);
+    expect(restrained(local, Claim::None), TerminationStatus::NotSolved, Claim::None);
+    options_.set_int(Option::NodeLimit, 5);
+    const Report limited =
+        decided({.found = Claim::Local, .bound = 0.0, .proven = 0.0, .open = 3}, 5);
+    expect(restrained(limited, Claim::None), TerminationStatus::NodeLimit, Claim::None);
 }

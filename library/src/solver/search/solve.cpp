@@ -6,10 +6,12 @@
 #include "core/numeric/limits.hpp"
 #include "core/numeric/tolerances.hpp"
 #include "core/options/lookup.hpp"
+#include "core/stopping/global.hpp"
 #include "core/stopping/stopping.hpp"
 #include "core/timing/deadline.hpp"
 #include "core/timing/timer.hpp"
 #include "model/model.hpp"
+#include "solver/claim.hpp"
 #include "solver/fit.hpp"
 #include "solver/method.hpp"
 #include "solver/nlp/verify.hpp"
@@ -20,6 +22,7 @@
 #include "solver/search/node.hpp"
 #include "tree/search.hpp"
 
+#include <algorithm>
 #include <cstddef>
 #include <limits>
 #include <optional>
@@ -91,6 +94,17 @@ void take(Result &result, const Root &root, const stopping::Incumbent &found, co
     nlp::cut(result.point, root.lifted.prefix);
 }
 
+void restrain(Result &result, Claim found, Claim warrant) noexcept
+{
+    if (warrant == Claim::Global)
+    {
+        return;
+    }
+    stopping::restrain(result.report, (std::min)(found, warrant));
+    result.termination = result.report.status;
+    result.claim = result.report.claim;
+}
+
 }
 
 Result solve(const Root &root, const Method &method, const Deadline &deadline, Timing timing)
@@ -109,9 +123,12 @@ Result solve(const Root &root, const Method &method, const Deadline &deadline, T
     Result result = result_of(searched, root);
     if (searched.tree.incumbent)
     {
-        take(result, root, *searched.tree.incumbent, explorer.best());
+        const stopping::Incumbent &found = *searched.tree.incumbent;
+        take(result, root, found, explorer.best());
         const Tolerances tolerances(lookup);
-        result.fit = fit_of(root.problem, root.model, result.point.x, tolerances, timing);
+        const std::vector<Real> &x = result.point.x;
+        result.fit = fit_of(root.problem, root.model, x, tolerances, timing);
+        restrain(result, found.claim, warrant_of(root.problem, root.model, x, tolerances, timing));
     }
     return result;
 }

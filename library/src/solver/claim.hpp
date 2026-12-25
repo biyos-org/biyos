@@ -1,7 +1,9 @@
 #pragma once
 
 #include "core/bricks/registry.hpp"
+#include "core/env/status.hpp"
 #include "core/numbers.hpp"
+#include "core/numeric/tolerances.hpp"
 #include "core/options/lookup.hpp"
 #include "core/stopping/stopping.hpp"
 #include "core/timing/deadline.hpp"
@@ -10,6 +12,8 @@
 #include "model/model.hpp"
 #include "solver/nlp/build/problem.hpp"
 #include "solver/result.hpp"
+
+#include <span>
 
 namespace biyos::solver
 {
@@ -23,6 +27,11 @@ struct Solved
 };
 
 bool refutable(const Model &model, const ipm::Bounds &box);
+Claim warrant_of(const nlp::Problem &problem,
+                 const Model &model,
+                 std::span<const Real> x,
+                 const Tolerances &tolerances,
+                 Timing timing);
 void certify(stopping::Report &report,
              Point &point,
              const Model &model,
