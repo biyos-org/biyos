@@ -146,10 +146,36 @@ TEST_F(RelaxationTest, Target)
     EXPECT_TRUE(identical(target, kBound - 3e-4));
 }
 
+TEST_F(RelaxationTest, Rounded)
+{
+    const Real rounding = Tolerances::bound_move(kBound);
+    expect_pinned(kBound, missed(0.5 * rounding));
+    expect_pinned(kBound, missed(-0.5 * rounding));
+    Real target = kBound;
+    EXPECT_TRUE(loosen_target(target, missed(2.0 * rounding), tolerances));
+    EXPECT_TRUE(identical(target, kBound + 2.0 * rounding));
+    expect_pinned(target, missed(0.9 * kShare));
+    EXPECT_TRUE(loosen_target(target, missed(-1.1 * kShare), tolerances));
+}
+
+TEST_F(RelaxationTest, Ended)
+{
+    Real target = kBound;
+    Real distance = 2.0 * Tolerances::bound_move(kBound);
+    int moves = 0;
+    while (moves < 1000 && loosen_target(target, missed(distance), tolerances))
+    {
+        ++moves;
+        distance += 1.001 * kShare;
+    }
+    EXPECT_GT(moves, 90);
+    EXPECT_LE(moves, 101);
+    EXPECT_LE(target, kBound + kAllowance);
+}
+
 TEST_F(RelaxationTest, Pinned)
 {
     expect_pinned(kBound, missed(0.0));
-    expect_pinned(kBound, missed(0.5 * kShare));
     expect_pinned(kBound, missed(1.001 * kAllowance));
     expect_pinned(kBound, missed(kInfinity));
     expect_pinned(kBound, missed(kNan));

@@ -2,6 +2,7 @@
 
 #include "core/numbers.hpp"
 #include "core/numeric/finite.hpp"
+#include "core/numeric/identical.hpp"
 #include "core/numeric/limits.hpp"
 #include "core/numeric/tolerances.hpp"
 
@@ -59,7 +60,9 @@ bool loosen_target(Real &held, const Miss &miss, const Tolerances &tolerances) n
 {
     const Real allowance = tolerances.allowance(miss.bound, miss.own);
     const Real distance = std::abs(miss.value - miss.bound);
-    const Real least = std::abs(held - miss.bound) + kRelaxation * allowance;
+    const Real gain =
+        identical(held, miss.bound) ? Tolerances::bound_move(miss.bound) : kRelaxation * allowance;
+    const Real least = std::abs(held - miss.bound) + gain;
     if (!(distance > least && distance <= allowance))
     {
         return false;
