@@ -16,6 +16,7 @@
 #include <cstdint>
 #include <limits>
 #include <span>
+#include <type_traits>
 #include <vector>
 
 namespace
@@ -29,7 +30,6 @@ using biyos::to_size;
 using biyos::linalg::Block;
 using biyos::linalg::eigenvalues;
 using biyos::linalg::Spectrum;
-using biyos::linalg::spectrum_for;
 using biyos::linalg::Tile;
 using biyos::linalg::tile_of;
 using biyos::test::dyadic;
@@ -43,6 +43,10 @@ constexpr Real kNan = std::numeric_limits<Real>::quiet_NaN();
 constexpr Real kInf = std::numeric_limits<Real>::infinity();
 constexpr Real kCluster = 0x1p-44;
 
+template <typename T>
+concept resizable = requires(T &spectrum) { spectrum.values.resize(1); } ||
+                    requires(T &spectrum) { spectrum.values().resize(1); };
+
 std::vector<Real> drawn(Index n, std::uint64_t seed)
 {
     Engine engine(seed);
@@ -54,11 +58,17 @@ std::vector<Real> drawn(Index n, std::uint64_t seed)
     return values;
 }
 
+std::vector<Real> values_of(const Spectrum &spectrum)
+{
+    const std::span<const Real> values = spectrum.values();
+    return {values.begin(), values.end()};
+}
+
 std::vector<Real> computed(const Block &a)
 {
-    Spectrum spectrum = spectrum_for(a.rows());
+    Spectrum spectrum(a.rows());
     EXPECT_TRUE(eigenvalues(tile_of(a), spectrum));
-    return spectrum.values;
+    return values_of(spectrum);
 }
 
 Real frobenius(std::span<const Real> values)
@@ -129,10 +139,10 @@ TEST(SpectrumTest, Ascending)
 
 TEST(SpectrumTest, Empty)
 {
-    Spectrum spectrum = spectrum_for(0);
+    Spectrum spectrum(0);
     const Block a(0, 0);
     EXPECT_TRUE(eigenvalues(tile_of(a), spectrum));
-    EXPECT_TRUE(spectrum.values.empty());
+    EXPECT_TRUE(spectrum.values().empty());
 }
 
 TEST(SpectrumTest, Single)
@@ -183,19 +193,19 @@ TEST(SpectrumTest, NotFinite)
     const Block a = with_spectrum(drawn(5, 7), 7);
     for (const Real bad : {kNan, kInf, -kInf})
     {
-        Spectrum spectrum = spectrum_for(5);
+        Spectrum spectrum(5);
         Block lower = a;
         lower.at(4, 1) = bad;
         EXPECT_FALSE(eigenvalues(tile_of(lower), spectrum));
-        EXPECT_TRUE(all_missing(spectrum.values));
+        EXPECT_TRUE(all_missing(spectrum.values()));
         Block diagonal = a;
         diagonal.at(0, 0) = bad;
         EXPECT_FALSE(eigenvalues(tile_of(diagonal), spectrum));
-        EXPECT_TRUE(all_missing(spectrum.values));
+        EXPECT_TRUE(all_missing(spectrum.values()));
         Block upper = a;
         upper.at(1, 4) = bad;
         EXPECT_TRUE(eigenvalues(tile_of(upper), spectrum));
-        EXPECT_EQ(spectrum.values, computed(a));
+        EXPECT_EQ(values_of(spectrum), computed(a));
     }
 }
 
@@ -212,30 +222,35 @@ TEST(SpectrumTest, Strided)
             part.at(i, j) = a.at(i, j);
         }
     }
-    Spectrum spectrum = spectrum_for(5);
+    Spectrum spectrum(5);
     EXPECT_TRUE(eigenvalues(part, spectrum));
-    EXPECT_EQ(spectrum.values, computed(a));
+    EXPECT_EQ(values_of(spectrum), computed(a));
 }
 
 TEST(SpectrumTest, Reused)
 {
     const Block a = with_spectrum(drawn(21, 9), 9);
     const Block b = with_spectrum(drawn(21, 10), 10);
-    Spectrum spectrum = spectrum_for(21);
-    const Real *reals = spectrum.reals.data();
-    const Index *indices = spectrum.indices.data();
+    Spectrum spectrum(21);
+    const Real *values = spectrum.values().data();
     EXPECT_TRUE(eigenvalues(tile_of(a), spectrum));
     EXPECT_TRUE(eigenvalues(tile_of(b), spectrum));
-    EXPECT_EQ(spectrum.values, computed(b));
+    EXPECT_EQ(values_of(spectrum), computed(b));
     EXPECT_TRUE(eigenvalues(tile_of(a), spectrum));
-    EXPECT_EQ(spectrum.values, computed(a));
-    EXPECT_EQ(spectrum.reals.data(), reals);
-    EXPECT_EQ(spectrum.indices.data(), indices);
+    EXPECT_EQ(values_of(spectrum), computed(a));
+    EXPECT_EQ(spectrum.values().data(), values);
+}
+
+TEST(SpectrumTest, Fixed)
+{
+    EXPECT_FALSE(resizable<Spectrum>);
+    EXPECT_FALSE(std::is_move_constructible_v<Spectrum>);
+    EXPECT_FALSE(std::is_move_assignable_v<Spectrum>);
 }
 
 TEST(SpectrumTest, Refused)
 {
-    Spectrum spectrum = spectrum_for(3);
+    Spectrum spectrum(3);
     const Block wide(2, 3);
     EXPECT_EQ(refusal([&] { (void)eigenvalues(tile_of(wide), spectrum); }),
               "invalid argument: spectrum: matrix of 2 rows and 3 columns is not square");
@@ -245,5 +260,6 @@ TEST(SpectrumTest, Refused)
     const Block larger(4, 4);
     EXPECT_EQ(refusal([&] { (void)eigenvalues(tile_of(larger), spectrum); }),
               "invalid argument: spectrum: matrix of order 4 against a spectrum of order 3");
-    EXPECT_FALSE(refusal([] { (void)spectrum_for(-1); }).empty());
+    EXPECT_EQ(refusal([] { const Spectrum none(-1); }),
+              "invalid argument: block: rows -1 is negative");
 }

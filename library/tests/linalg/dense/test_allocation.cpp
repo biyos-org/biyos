@@ -18,7 +18,6 @@ using biyos::linalg::Block;
 using biyos::linalg::cholesky;
 using biyos::linalg::eigenvalues;
 using biyos::linalg::Spectrum;
-using biyos::linalg::spectrum_for;
 using biyos::linalg::tile_of;
 using biyos::test::allocations;
 
@@ -51,7 +50,7 @@ TEST(AllocationTest, Cholesky)
 TEST(AllocationTest, Spectrum)
 {
     const Block a = definite();
-    Spectrum spectrum = spectrum_for(kOrder);
+    Spectrum spectrum(kOrder);
     const std::size_t first = allocations();
     EXPECT_TRUE(eigenvalues(tile_of(a), spectrum));
     EXPECT_TRUE(eigenvalues(tile_of(a), spectrum));
