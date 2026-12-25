@@ -6,14 +6,19 @@
 #include "mixed.hpp"
 #include "model/model.hpp"
 #include "models.hpp"
+#include "rig.hpp"
 #include "solver/search/lattice.hpp"
+#include "solver/search/node.hpp"
+#include "tree/domain.hpp"
 
 #include <gtest/gtest.h>
 
 #include <array>
 #include <cmath>
+#include <cstddef>
 #include <limits>
 #include <optional>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -31,15 +36,20 @@ using biyos::Real;
 using biyos::Variable;
 using biyos::VariableKind;
 using biyos::solver::search::Lattice;
+using biyos::solver::search::NodeResult;
 using biyos::test::binary;
 using biyos::test::built;
 using biyos::test::continuous;
 using biyos::test::integer;
 using biyos::test::Mixed;
+using biyos::test::Rig;
 
 constexpr Real kLargest = (std::numeric_limits<Real>::max)();
 constexpr Real kAbsent = std::numeric_limits<Real>::quiet_NaN();
 constexpr Real kFar = 0x1p50;
+constexpr std::array kPresolve{true, false};
+constexpr std::array kLower{0.0, 0.0};
+constexpr std::array kUpper{4.0, 4.0};
 
 struct Raise
 {
@@ -99,6 +109,21 @@ Mixed whole(std::vector<Real> linear)
 {
     std::vector<Variable> columns(linear.size(), integer(0.0, 4.0));
     return costed(std::move(linear), std::move(columns));
+}
+
+Mixed covering()
+{
+    Mixed mixed = whole({6.0, 10.0});
+    mixed.rows = {{.linear = {2.0, 2.0}, .squares = {}, .lower = 3.0, .upper = kInfinity}};
+    return mixed;
+}
+
+Mixed packing()
+{
+    Mixed mixed = covering();
+    mixed.rows = {{.linear = {2.0, 2.0}, .squares = {}, .lower = -kInfinity, .upper = 3.0}};
+    mixed.sense = ObjectiveSense::Maximize;
+    return mixed;
 }
 
 Model shifted(const Mixed &mixed, Real constant)
@@ -293,4 +318,46 @@ TEST(LatticeTest, Curved)
     Model covered = built(whole({2.0}));
     covered.add_callback(std::array{Index{0}}, nullptr);
     EXPECT_FALSE(found(covered));
+}
+
+TEST(LatticeTest, Bounds)
+{
+    for (const bool presolve : kPresolve)
+    {
+        SCOPED_TRACE(presolve);
+        Rig least(shifted(covering(), 0.5), {.presolve = presolve});
+        const NodeResult covered = least.solve(kLower, kUpper);
+        EXPECT_TRUE(covered.evaluation.proved);
+        EXPECT_NEAR(covered.objective, 9.5, 1e-4);
+        EXPECT_EQ(covered.evaluation.bound, 10.5);
+        EXPECT_EQ(least.node.exact(least.timing), 10.5);
+        Rig most(shifted(packing(), 0.5), {.presolve = presolve});
+        const NodeResult packed = most.solve(kLower, kUpper);
+        EXPECT_NEAR(packed.objective, -15.5, 1e-4);
+        EXPECT_EQ(packed.evaluation.bound, -14.5);
+        EXPECT_EQ(most.node.exact(most.timing), -14.5);
+    }
+}
+
+TEST(LatticeTest, Unproved)
+{
+    Mixed mixed = covering();
+    mixed.columns[0] = integer(-kInfinity, kInfinity);
+    Rig rig(built(mixed));
+    const biyos::tree::Box box = rig.node.box().value();
+    const NodeResult solved = rig.solve(box.lower(), box.upper());
+    EXPECT_FALSE(solved.evaluation.proved);
+    EXPECT_EQ(solved.evaluation.bound, solved.objective);
+    EXPECT_NEAR(solved.objective, 9.0, 1e-4);
+}
+
+TEST(LatticeTest, Timed)
+{
+    const Rig rig(built(covering()));
+    std::size_t opened = 0;
+    for (const biyos::TimingTree::Node &timed : rig.tree.nodes())
+    {
+        opened += timed.name == std::string_view("lattice") ? 1U : 0U;
+    }
+    EXPECT_EQ(opened, 1U);
 }

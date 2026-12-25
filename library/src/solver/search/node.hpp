@@ -18,6 +18,7 @@
 #include "solver/result.hpp"
 #include "solver/root.hpp"
 #include "solver/search/boxed.hpp"
+#include "solver/search/lattice.hpp"
 #include "tree/domain.hpp"
 #include "tree/search.hpp"
 
@@ -52,7 +53,7 @@ Proofs proofs_of(const Model &model,
 class NodeSolve
 {
   public:
-    NodeSolve(Root root, Method method, Proofs proofs);
+    NodeSolve(Root root, Method method, Proofs proofs, Timing timing);
     NodeSolve(const NodeSolve &) = delete;
     NodeSolve &operator=(const NodeSolve &) = delete;
     NodeSolve(NodeSolve &&) = delete;
@@ -102,6 +103,7 @@ class NodeSolve
                             Real objective,
                             TerminationStatus status,
                             Timing timing);
+    Real raised(const nlp::Estimate &proved) const;
 
     Root root_;
     Method method_;
@@ -110,6 +112,7 @@ class NodeSolve
     nlp::Policies policies_;
     nlp::Bound bound_;
     std::optional<nlp::Bound> exact_;
+    std::optional<Lattice> lattice_;
     Ranges ranges_;
     Held whole_;
     std::optional<tree::Box> user_;

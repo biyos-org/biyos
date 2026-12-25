@@ -133,7 +133,7 @@ TEST(ExactTest, Together)
         SCOPED_TRACE(presolve);
         Rig rig(built(crossing()), {.presolve = presolve});
         rig.solve(kLower, kUpper);
-        EXPECT_NEAR(rig.node.exact(rig.timing), 2.0, 1e-4);
+        EXPECT_EQ(rig.node.exact(rig.timing), 3.0);
         const NodeResult touched = rig.solve(kLower, kBelow);
         EXPECT_NE(touched.evaluation.outcome, Outcome::Infeasible);
         EXPECT_EQ(rig.node.exact(rig.timing), kInfinity);

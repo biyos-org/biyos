@@ -29,6 +29,7 @@
 #include "solver/search/boxed.hpp"
 #include "solver/search/candidate.hpp"
 #include "solver/search/hull.hpp"
+#include "solver/search/lattice.hpp"
 #include "tree/domain.hpp"
 #include "tree/search.hpp"
 
@@ -142,11 +143,13 @@ Proofs proofs_of(const Model &model,
     }
 }
 
-NodeSolve::NodeSolve(Root root, Method method, Proofs proofs)
+NodeSolve::NodeSolve(Root root, Method method, Proofs proofs, Timing timing)
     : root_(root), method_(method), proofs_(std::move(proofs)), tolerances_(method.lookup),
       policies_(nlp::policies_of(method.registry, method.lookup, method.preset, root.lifted)),
-      bound_(bound_over(nlp::Region::Accepted)), ranges_(root.model),
-      x_(to_size(root.problem.shape().variables))
+      bound_(bound_over(nlp::Region::Accepted)),
+      lattice_(
+          lattice_of(root.model, root.problem.functions().objective, root.problem.sense(), timing)),
+      ranges_(root.model), x_(to_size(root.problem.shape().variables))
 {
     const ipm::Bounds presolved = root_.postsolve.presolved.variable_bounds();
     const ipm::Bounds user = root_.problem.variable_bounds();
@@ -257,7 +260,7 @@ Real NodeSolve::exact(Timing timing)
         return kInfinity;
     }
     const nlp::Estimate estimate = exact_->estimate(node, timing);
-    return estimate.proved ? root_.problem.sense() * estimate.value : -kInfinity;
+    return estimate.proved ? raised(estimate) : -kInfinity;
 }
 
 const Point &NodeSolve::settled() const noexcept
@@ -365,8 +368,14 @@ Evaluation NodeSolve::judged(const Point &point,
     const nlp::Estimate estimate = bound_.estimate(node, timing);
     if (estimate.proved)
     {
-        return bounded(root_.problem.sense() * estimate.value, true);
+        return bounded(raised(estimate), true);
     }
     return bounded(objective, false);
+}
+
+Real NodeSolve::raised(const nlp::Estimate &proved) const
+{
+    const Real bound = root_.problem.sense() * proved.value;
+    return lattice_ ? lattice_->raised(bound) : bound;
 }
 }

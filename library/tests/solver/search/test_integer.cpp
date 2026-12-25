@@ -436,6 +436,26 @@ TEST_F(IntegerTest, Convex)
     }
 }
 
+TEST_F(IntegerTest, Stepped)
+{
+    Mixed least = knapsack();
+    least.linear = {-5.0, -4.0};
+    least.sense = ObjectiveSense::Minimize;
+    Mixed flat = knapsack();
+    flat.linear = {0.0, 0.0};
+    const std::array models{Known{.mixed = knapsack(), .optimum = 20.0},
+                            Known{.mixed = least, .optimum = -20.0},
+                            Known{.mixed = flat, .optimum = 0.0}};
+    for (const Known &known : models)
+    {
+        SCOPED_TRACE(known.optimum);
+        const Result result = solve(known.mixed);
+        expect_ending(result, kGlobal);
+        EXPECT_EQ(result.objective, known.optimum);
+        EXPECT_EQ(result.bound, known.optimum);
+    }
+}
+
 TEST_F(IntegerTest, Enumerated)
 {
     int proved = 0;
@@ -711,16 +731,14 @@ TEST_F(IntegerTest, NeverInfeasible)
 
 TEST_F(IntegerTest, NodeLimit)
 {
-    constexpr Real kRoot = 20.75;
     env.options().set_int(Option::NodeLimit, 1);
     const Mixed mixed = knapsack();
     const Result result = solve(mixed);
     expect_ending(result, {.status = TerminationStatus::NodeLimit, .claim = Claim::Local});
     expect_found(result, mixed);
     EXPECT_EQ(result.nodes, 1);
-    EXPECT_GE(result.bound, kRoot);
+    EXPECT_EQ(result.bound, 20.0);
     EXPECT_EQ(result.fit, Fit::Exact);
-    expect_short(result, mixed.sense, kRoot);
 }
 
 TEST_F(IntegerTest, Unclaimed)
@@ -741,7 +759,7 @@ TEST_F(IntegerTest, NothingFound)
     const Result result = solve(split());
     expect_ending(result, {.status = TerminationStatus::NodeLimit, .claim = Claim::None});
     expect_nothing(result, split());
-    EXPECT_NEAR(result.bound, 0.4, kNear);
+    EXPECT_EQ(result.bound, 1.0);
 }
 
 TEST_F(IntegerTest, TimeLimit)
