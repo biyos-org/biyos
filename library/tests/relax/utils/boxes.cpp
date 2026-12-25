@@ -1,6 +1,7 @@
 #include "boxes.hpp"
 
 #include "core/numbers.hpp"
+#include "core/numeric/limits.hpp"
 #include "core/numeric/zero.hpp"
 #include "expr/analysis/intervals/interval.hpp"
 #include "random.hpp"
@@ -16,6 +17,7 @@ namespace
 
 using biyos::Interval;
 using biyos::is_zero;
+using biyos::kInfinity;
 using biyos::Real;
 using biyos::test::Box;
 using biyos::test::draw_from;
@@ -114,4 +116,41 @@ Box biyos::test::draw_part(const Box &box, Engine &engine)
         part.push_back(part_of(side, engine));
     }
     return part;
+}
+
+std::vector<Interval> biyos::test::edge_boxes(Real size)
+{
+    const Real next = std::nextafter(size, kInfinity);
+    return {
+        Interval::empty(),
+        Interval::entire(),
+        Interval::point(size),
+        Interval::point(0.0),
+        Interval::point(-0.0),
+        {size, kInfinity},
+        {-kInfinity, -size},
+        {-kInfinity, 0.0},
+        {-0.0, kInfinity},
+        {0.0, size},
+        {-0.0, size},
+        {-size, 0.0},
+        {-size, -0.0},
+        {size, next},
+        {-next, -size},
+        {-size, 2 * size},
+    };
+}
+
+std::vector<Real> biyos::test::probes_of(Interval box, Real size)
+{
+    std::vector<Real> probes;
+    if (box.is_empty())
+    {
+        return probes;
+    }
+    for (const Real ratio : {-1e6, -1.0, -0.75, -0.1, 0.0, 1.0 / 3, 0.5, 1.0, 1.5, 1e6})
+    {
+        probes.push_back(std::clamp(ratio * size, box.lower(), box.upper()));
+    }
+    return probes;
 }

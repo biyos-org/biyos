@@ -6,6 +6,8 @@
 #include <array>
 #include <cmath>
 #include <cstddef>
+#include <span>
+#include <type_traits>
 
 namespace biyos::relax
 {
@@ -19,9 +21,13 @@ inline bool within_cap(Real coefficient) noexcept
     return std::fabs(coefficient) <= kCoefficientCap;
 }
 
-template <std::size_t Factors> struct Row
+template <std::size_t Factors>
+using Coefficients =
+    std::conditional_t<Factors == std::dynamic_extent, std::span<Real>, std::array<Real, Factors>>;
+
+template <std::size_t Factors = std::dynamic_extent> struct Row
 {
-    std::array<Real, Factors> coefficients{};
+    Coefficients<Factors> coefficients{};
     Real lower = -kInfinity;
     Real upper = kInfinity;
 };

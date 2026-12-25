@@ -520,6 +520,7 @@ biyos_add_test(test_relax
     expr/utils/curves.cpp
     expr/utils/reference.cpp
     expr/utils/sampling.cpp
+    relax/envelopes/test_extremes.cpp
     relax/envelopes/test_product.cpp
     relax/envelopes/test_square.cpp
     relax/envelopes/unary/test_edges.cpp
