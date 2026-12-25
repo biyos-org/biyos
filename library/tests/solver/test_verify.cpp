@@ -659,6 +659,19 @@ TEST_F(VerifyTest, Free)
     }
 }
 
+TEST_F(VerifyTest, FreeSlope)
+{
+    for (const Real x : kPoles)
+    {
+        SCOPED_TRACE(x);
+        const Report report = rechecked(shaped(BIYOS_OP_SQRT, x, kInfinity),
+                                        {.x = {x}, .rows = {0.0}, .bounds = {1.0}},
+                                        final_slots_of(Stopping::Kkt));
+        EXPECT_EQ(check_of(report, kStationarity).value, 0.0);
+        EXPECT_EQ(report.claim, Claim::Local);
+    }
+}
+
 TEST_F(VerifyTest, Undefined)
 {
     for (const Real x : kPoles)

@@ -1,11 +1,13 @@
 #include "solver/nlp/lagrangian.hpp"
 
 #include "core/numbers.hpp"
+#include "core/numeric/finite.hpp"
 #include "core/numeric/zero.hpp"
 #include "ipm/form/problem.hpp"
 #include "linalg/sparse/columns.hpp"
 
 #include <algorithm>
+#include <concepts>
 #include <cstddef>
 #include <span>
 
@@ -28,6 +30,9 @@ std::span<const Real> Lagrangian::residual(std::span<const Real> x, std::span<co
 {
     problem_.gradient(x, gradient_);
     problem_.jacobian(x, jacobian_);
+    const ipm::Bounds bounds = problem_.row_bounds();
+    const auto free = [&](std::size_t i) { return !limited(bounds.lower[i], bounds.upper[i]); };
+    drop([&](std::size_t i) { return free(i) && is_zero(rows[i]); });
     return subtract({.objective = 1.0, .rows = rows});
 }
 
@@ -39,7 +44,7 @@ std::span<const Real> Lagrangian::weighted(std::span<const Real> x, const Weight
         problem_.gradient(x, gradient_);
     }
     problem_.jacobian(x, jacobian_);
-    drop(weights.rows);
+    drop([&](std::size_t i) { return is_zero(weights.rows[i]); });
     return subtract(weights);
 }
 
@@ -48,12 +53,12 @@ std::span<const Real> Lagrangian::jacobian() const noexcept
     return jacobian_;
 }
 
-void Lagrangian::drop(std::span<const Real> rows) noexcept
+template <std::predicate<std::size_t> Silent> void Lagrangian::drop(Silent silent) noexcept
 {
     const std::span<const Index> positions = problem_.jacobian_pattern().rows();
     for (std::size_t p = 0; p < jacobian_.size(); ++p)
     {
-        if (is_zero(rows[to_size(positions[p])]))
+        if (silent(to_size(positions[p])))
         {
             jacobian_[p] = 0.0;
         }
