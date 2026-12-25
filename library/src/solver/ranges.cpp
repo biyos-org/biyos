@@ -65,16 +65,18 @@ bool Ranges::polynomial(Index function) const
     return !covered_[to_size(function)] && model_.roots(function, function + 1).front() == kNoRoot;
 }
 
-std::vector<bool> Ranges::defined() const
+std::vector<Interval> Ranges::proved() const
 {
-    std::vector<bool> nodes;
-    defined_nodes(model_.graph(), nodes_, nodes);
+    std::vector<bool> defined;
+    defined_nodes(model_.graph(), nodes_, defined);
     const std::span<const Offset> roots = model_.roots(0, model_.n_functions());
-    std::vector<bool> functions(roots.size());
+    std::vector<Interval> functions(roots.size(), Interval::entire());
     for (std::size_t function = 0; function < roots.size(); ++function)
     {
-        const bool held = roots[function] == kNoRoot || nodes[to_size(roots[function])];
-        functions[function] = held && !covered_[function];
+        if (roots[function] == kNoRoot || defined[to_size(roots[function])])
+        {
+            functions[function] = of(to_index(function));
+        }
     }
     return functions;
 }
