@@ -100,8 +100,8 @@ bool spread(const Sweep &sweep, Offset node)
 {
     const Interval adjoint = sweep.adjoints[to_size(node)];
     const std::span<const Offset> children = sweep.graph.children(node);
-    const std::span<Interval> partials = sweep.workspace.first(children.size());
-    partials_over(sweep.graph, node, sweep.nodes, partials);
+    const std::span<const Interval> partials =
+        partials_over(sweep.graph, node, sweep.nodes, sweep.workspace);
     const bool pieces = has_pieces(sweep.graph.op(node));
     bool enclosed = true;
     for (std::size_t k = 0; enclosed && k < children.size(); ++k)

@@ -10,6 +10,7 @@
 #include "expr/evaluation/derivatives/derivative.hpp"
 #include "expr/evaluation/derivatives/reverse.hpp"
 #include "expr/evaluation/derivatives/value.hpp"
+#include "expr/evaluation/gradient/gradient.hpp"
 #include "expr/graph/graph.hpp"
 #include "expr/graph/node.hpp"
 #include "expr/tape/tape.hpp"
@@ -34,6 +35,7 @@ namespace
 
 using biyos::Adjoints;
 using biyos::defined_nodes;
+using biyos::gradient_space;
 using biyos::Graph;
 using biyos::Interval;
 using biyos::is_finite;
@@ -82,9 +84,9 @@ constexpr unsigned kSeed = 1913;
 std::vector<Interval> partials_at(const Graph &graph, std::span<const Interval> nodes)
 {
     const Offset root = graph.size() - 1;
-    std::vector<Interval> partials(graph.children(root).size(), Interval::empty());
-    partials_over(graph, root, nodes, partials);
-    return partials;
+    std::vector<Interval> workspace(gradient_space(graph), Interval::empty());
+    const std::span<const Interval> partials = partials_over(graph, root, nodes, workspace);
+    return {partials.begin(), partials.end()};
 }
 
 std::vector<Interval> partials_of(const Graph &graph, const Box &box)
@@ -119,6 +121,29 @@ testing::AssertionResult near(Interval found, Real lower, Real upper)
     return held ? within(found, lower - kNoise, upper + kNoise) : held;
 }
 
+}
+
+TEST(EnclosedPartialTest, Children)
+{
+    Graph graph;
+    const Offset x = graph.add_variable(0);
+    const Offset sine = graph.add(Operator::Sin, std::array{x});
+    graph.add(Operator::Product, 1.0, std::array{x, sine, x});
+    const std::vector<Interval> nodes = enclosures(graph, std::array{kPositive});
+    for (Offset node = 0; node < graph.size(); ++node)
+    {
+        SCOPED_TRACE(node);
+        const std::size_t children = graph.children(node).size();
+        std::vector<Interval> workspace(5, kUnread);
+        const std::span<const Interval> partials = partials_over(graph, node, nodes, workspace);
+        EXPECT_EQ(partials.data(), workspace.data());
+        ASSERT_EQ(partials.size(), children);
+        for (std::size_t k = children; k < workspace.size(); ++k)
+        {
+            EXPECT_TRUE(exact(workspace[k], kUnread.lower(), kUnread.upper()));
+        }
+    }
+    EXPECT_TRUE(partials_over(graph, x, nodes, {}).empty());
 }
 
 TEST(EnclosedPartialTest, Sum)

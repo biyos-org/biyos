@@ -273,10 +273,10 @@ void slopes_over(const Site &site, std::span<Interval> partials) noexcept
 
 }
 
-void partials_over(const Graph &graph,
-                   Offset node,
-                   std::span<const Interval> nodes,
-                   std::span<Interval> partials) noexcept
+std::span<const Interval> partials_over(const Graph &graph,
+                                        Offset node,
+                                        std::span<const Interval> nodes,
+                                        std::span<Interval> workspace) noexcept
 {
     const Site site{
         .graph = graph,
@@ -284,7 +284,9 @@ void partials_over(const Graph &graph,
         .operands = {.children = graph.children(node), .nodes = nodes},
         .result = nodes[to_size(node)],
     };
+    const std::span<Interval> partials = workspace.first(site.operands.size());
     slopes_over(site, partials);
+    return partials;
 }
 
 }
