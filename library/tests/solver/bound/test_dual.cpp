@@ -131,7 +131,7 @@ TEST(DualTest, Sign)
         flipped[i] = -flipped[i];
         zeroed[i] = 0.0;
         const Real projected = harness.estimate(kVertex, flipped).value;
-        EXPECT_TRUE(identical(projected, harness.estimate(kVertex, zeroed).value));
+        EXPECT_GE(projected, harness.estimate(kVertex, zeroed).value);
         EXPECT_LE(projected, kOptimum);
     }
 }
@@ -148,7 +148,7 @@ TEST(DualTest, Unproved)
         zeroed[i] = 0.0;
         const Estimate dropped = harness.estimate(flags, kVertex, kPrices);
         EXPECT_TRUE(dropped.proved);
-        EXPECT_TRUE(identical(dropped.value, harness.estimate(kVertex, zeroed).value));
+        EXPECT_GE(dropped.value, harness.estimate(kVertex, zeroed).value);
         EXPECT_LE(dropped.value, kOptimum);
     }
 }

@@ -5,6 +5,7 @@
 #include "solver/nlp/build/problem.hpp"
 #include "solver/nlp/lagrangian.hpp"
 
+#include <cstddef>
 #include <optional>
 #include <span>
 #include <vector>
@@ -27,6 +28,7 @@ class Magnitude
   public:
     Magnitude(const Model &model, const Functions &functions);
 
+    bool covers(std::size_t row) const noexcept;
     bool covers(const Weights &weights) const noexcept;
     Products of(const Weights &weights,
                 std::span<const Real> x,

@@ -35,6 +35,11 @@ Magnitude::Magnitude(const Model &model, const Functions &functions)
 {
 }
 
+bool Magnitude::covers(std::size_t row) const noexcept
+{
+    return covers(rows_[row], 1.0);
+}
+
 bool Magnitude::covers(const Weights &weights) const noexcept
 {
     if (objective_ && !covers(*objective_, weights.objective))

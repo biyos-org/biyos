@@ -59,8 +59,13 @@ class Bound
 
   private:
     void place(const Node &node);
+    bool fits(std::size_t row, Real y) const noexcept;
+    void restore(std::span<const Real> rows) noexcept;
     Real side(std::size_t row) const noexcept;
-    bool stationary(Real residual);
+    bool provable() const noexcept;
+    bool partial(std::span<const Real> rows) const noexcept;
+    Estimate least(std::span<const Real> rows);
+    bool stationary(Real residual, std::span<const Real> rows);
     Real lagrangian(const Weights &weights, Products &charge);
     Estimate dual(const Weights &weights);
 
@@ -74,6 +79,7 @@ class Bound
     Lagrangian lagrangian_;
     std::vector<Real> x_;
     std::vector<Real> multipliers_;
+    std::vector<Real> none_;
     std::vector<Real> values_;
     std::vector<Products> slopes_;
 };
