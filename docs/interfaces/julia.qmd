@@ -151,6 +151,31 @@ ENV["JULIA_DEBUG"] = "Biyos"
 
 `set_silent(model)` hides every message. Ctrl-C stops a solve with an `InterruptException`, and its termination status is then `INTERRUPTED`.
 
-## The C API {#sec-julia-capi}
+## Without JuMP {#sec-julia-moi}
 
-`Biyos.LibBiyos` holds the functions, types and constants of the C API under their C names. As in C, a call that can fail returns one of the codes of [Errors](#sec-errors).
+JuMP reaches a solver through [MathOptInterface](https://jump.dev/MathOptInterface.jl/stable/), a package that can also be used alone. A library that builds its models in code can call it directly and needs no dependency on JuMP. The package is added with `Pkg.add("MathOptInterface")`, and this program solves the first problem of this page with it:
+
+```{.julia file="examples/code/julia/moi.jl"}
+```
+
+It prints the same lines as the program written with JuMP. An option is an attribute of the optimizer:
+
+```julia
+MOI.set(model, MOI.RawOptimizerAttribute("feastol_abs"), 1e-8)
+```
+
+### The C API {#sec-julia-capi}
+
+`Biyos.LibBiyos` holds the functions, types and constants of the [C API](#sec-capi) under their C names, for a program that needs a part of biyos the package does not offer. The arguments are those of C: arrays of indices have the element type `BIYOS_index`, indices start at 0, and a pointer that may be `NULL` takes `C_NULL`.
+
+```julia
+using Biyos
+const C = Biyos.LibBiyos
+
+env = Ref{Ptr{C.BIYOS_env}}(C_NULL)
+status = C.BIYOS_newenv(env)
+status == C.BIYOS_OK || error("biyos returned $status")
+C.BIYOS_freeenv(env[])
+```
+
+A call that can fail returns one of the codes of [Errors](#sec-errors). Objects created this way are freed by the program, as in C.
