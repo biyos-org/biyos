@@ -32,6 +32,7 @@ using biyos::linalg::eigenvalues;
 using biyos::linalg::Spectrum;
 using biyos::linalg::Tile;
 using biyos::linalg::tile_of;
+using biyos::test::all_missing;
 using biyos::test::dyadic;
 using biyos::test::Engine;
 using biyos::test::pivot;
@@ -110,11 +111,6 @@ std::vector<Real> scaled(std::vector<Real> values, Real factor)
         value *= factor;
     }
     return values;
-}
-
-bool all_missing(std::span<const Real> values)
-{
-    return std::ranges::all_of(values, [](Real value) { return std::isnan(value); });
 }
 
 }

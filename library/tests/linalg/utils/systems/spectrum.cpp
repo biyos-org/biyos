@@ -145,6 +145,11 @@ Real largest(std::span<const Real> values)
     return most;
 }
 
+bool all_missing(std::span<const Real> values)
+{
+    return std::ranges::all_of(values, [](Real value) { return std::isnan(value); });
+}
+
 std::vector<Real> eigenvalues(const Block &dense)
 {
     Block a = dense;
