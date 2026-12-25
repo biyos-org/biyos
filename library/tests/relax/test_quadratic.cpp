@@ -3,6 +3,7 @@
 #include "core/env/env.hpp"
 #include "core/env/error.hpp"
 #include "core/numbers.hpp"
+#include "core/numeric/limits.hpp"
 #include "core/options/lookup.hpp"
 #include "core/timing/deadline.hpp"
 #include "core/timing/timer.hpp"
@@ -20,6 +21,7 @@
 #include <array>
 #include <cmath>
 #include <cstddef>
+#include <limits>
 #include <memory>
 #include <random>
 #include <span>
@@ -35,6 +37,7 @@ using biyos::Env;
 using biyos::Error;
 using biyos::ErrorKind;
 using biyos::Index;
+using biyos::kInfinity;
 using biyos::Offset;
 using biyos::QuadraticTerm;
 using biyos::Real;
@@ -61,6 +64,7 @@ constexpr int kLargestGram = 31;
 constexpr int kBelow = 4;
 constexpr int kGap = 40;
 constexpr std::size_t kSize = 2;
+constexpr Real kNotNumber = std::numeric_limits<Real>::quiet_NaN();
 
 const Terms kBowl{{.row = 0, .column = 0, .coefficient = 1.0},
                   {.row = 0, .column = 1, .coefficient = 0.5},
@@ -230,6 +234,22 @@ TEST(QuadraticTest, Unscaled)
     {
         EXPECT_DOUBLE_EQ(scale, 1.0);
     }
+}
+
+TEST(QuadraticTest, Squares)
+{
+    Positive solver(inertia(), {.delayed = 1});
+    Terms bowl{{.row = 0, .column = 0, .coefficient = 0x1p-70},
+               {.row = 1, .column = 1, .coefficient = 1.0},
+               {.row = 2, .column = 2, .coefficient = 1e300}};
+    EXPECT_EQ(curvature(bowl, solver), Curvature::Convex);
+    EXPECT_EQ(curvature(times(bowl, -1.0), solver), Curvature::Concave);
+    for (const Real last : {-1.0, 0.0, kInfinity, kNotNumber})
+    {
+        bowl.back().coefficient = last;
+        EXPECT_EQ(curvature(bowl, solver), Curvature::Unknown) << last;
+    }
+    EXPECT_TRUE(solver.values().empty());
 }
 
 TEST(QuadraticTest, Diagonal)
