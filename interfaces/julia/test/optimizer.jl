@@ -74,6 +74,30 @@ end
     @test MOI.get(opt, Biyos.Claim()) == :none
 end
 
+@testset "objective bound" begin
+    opt = silent_optimizer()
+    @test_throws MOI.GetAttributeNotAllowed MOI.get(opt, MOI.ObjectiveBound())
+    @test MOI.get(opt, MOI.NodeCount()) === Int64(0)
+    x = MOI.add_variable(opt)
+    MOI.add_constraint(opt, x, MOI.Interval(1.0, 2.0))
+    f = 1.0x + 3.0
+    MOI.set(opt, MOI.ObjectiveFunction{typeof(f)}(), f)
+    MOI.set(opt, MOI.ObjectiveSense(), MOI.MIN_SENSE)
+    MOI.optimize!(opt)
+    @test MOI.get(opt, MOI.ObjectiveBound()) ≈ 4 atol = 1e-6
+    MOI.set(opt, MOI.ObjectiveSense(), MOI.MAX_SENSE)
+    MOI.optimize!(opt)
+    @test MOI.get(opt, MOI.ObjectiveBound()) ≈ 5 atol = 1e-6
+    @test MOI.get(opt, MOI.NodeCount()) === Int64(0)
+end
+
+@testset "no objective bound" begin
+    opt = silent_optimizer()
+    projection(opt)
+    MOI.optimize!(opt)
+    @test MOI.get(opt, MOI.ObjectiveBound()) == -Inf
+end
+
 @testset "options" begin
     opt = silent_optimizer()
     @test kept(opt, "maxiter", 7)

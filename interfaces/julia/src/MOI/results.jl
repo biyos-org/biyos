@@ -5,6 +5,19 @@ function MOI.get(opt::Optimizer, attr::MOI.ObjectiveValue)
     return val[]
 end
 
+function MOI.get(opt::Optimizer, attr::MOI.ObjectiveBound)
+    if opt.res == C_NULL
+        throw(MOI.GetAttributeNotAllowed(attr, "no solve has given a result"))
+    end
+    val = Ref{Float64}()
+    checked(opt, LibBiyos.BIYOS_getresbnd, opt.res, val)
+    return val[]
+end
+
+function MOI.get(opt::Optimizer, ::MOI.NodeCount)
+    return Int64(LibBiyos.BIYOS_getnresnode(opt.res))
+end
+
 function MOI.get(opt::Optimizer, attr::MOI.VariablePrimal, x::MOI.VariableIndex)
     MOI.check_result_index_bounds(opt, attr)
     MOI.throw_if_not_valid(opt, x)

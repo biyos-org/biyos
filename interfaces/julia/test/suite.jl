@@ -1,7 +1,6 @@
 import MathOptInterface as MOI
 
-const UNSUPPORTED =
-    Any[MOI.ConstraintBasisStatus, MOI.VariableBasisStatus, MOI.ObjectiveBound]
+const UNSUPPORTED = Any[MOI.ConstraintBasisStatus, MOI.VariableBasisStatus]
 
 const WAITING = (
     divergence_test = [
@@ -38,6 +37,8 @@ const GLOBAL_OPTIMUM = [
     "test_objective_ObjectiveFunction_constant",
     "test_objective_ObjectiveFunction_duplicate_terms",
     "test_quadratic_nonconvex_constraint_basic",
+    "test_solve_ObjectiveBound_MAX_SENSE_LP",
+    "test_solve_ObjectiveBound_MIN_SENSE_LP",
     "test_variable_solve_with_lowerbound",
     "test_variable_solve_with_upperbound",
 ]
