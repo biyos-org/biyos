@@ -2,7 +2,7 @@
 
 #include "core/numbers.hpp"
 #include "expr/analysis/intervals/interval.hpp"
-#include "relax/envelopes/view.hpp"
+#include "relax/envelopes/unary/view.hpp"
 
 #include <optional>
 

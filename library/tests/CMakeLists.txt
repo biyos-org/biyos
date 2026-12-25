@@ -524,11 +524,15 @@ biyos_add_test(test_relax
     expr/utils/curves.cpp
     expr/utils/reference.cpp
     expr/utils/sampling.cpp
-    relax/envelopes/test_edges.cpp
+    relax/envelopes/test_chain.cpp
+    relax/envelopes/test_extremes.cpp
+    relax/envelopes/test_piecewise.cpp
     relax/envelopes/test_product.cpp
+    relax/envelopes/test_quotient.cpp
     relax/envelopes/test_square.cpp
-    relax/envelopes/test_tangent.cpp
-    relax/envelopes/test_unary.cpp
+    relax/envelopes/unary/test_edges.cpp
+    relax/envelopes/unary/test_tangent.cpp
+    relax/envelopes/unary/test_unary.cpp
     relax/extended/test_build.cpp
     relax/extended/test_columns.cpp
     relax/extended/test_layout.cpp

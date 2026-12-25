@@ -429,12 +429,16 @@ add_library(biyos_internal ${internal_kind}
     propagate/sweep.cpp
     relax/components.cpp
     relax/convexity.cpp
-    relax/envelopes/line.cpp
+    relax/envelopes/chain.cpp
+    relax/envelopes/extremes.cpp
+    relax/envelopes/piecewise.cpp
     relax/envelopes/product.cpp
+    relax/envelopes/quotient.cpp
     relax/envelopes/square.cpp
-    relax/envelopes/touch.cpp
-    relax/envelopes/unary.cpp
-    relax/envelopes/view.cpp
+    relax/envelopes/unary/line.cpp
+    relax/envelopes/unary/touch.cpp
+    relax/envelopes/unary/unary.cpp
+    relax/envelopes/unary/view.cpp
     relax/expressions.cpp
     relax/extended/build.cpp
     relax/extended/columns.cpp

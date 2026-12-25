@@ -5,6 +5,7 @@
 #include "core/numeric/identical.hpp"
 #include "core/numeric/zero.hpp"
 #include "core/text/text.hpp"
+#include "expr/forms/factors.hpp"
 #include "expr/forms/terms.hpp"
 #include "expr/graph/graph.hpp"
 #include "expr/graph/identity.hpp"
@@ -78,13 +79,7 @@ bool scales(const Graph &graph, Offset sum, Real factor) noexcept
 
 void add_factor(const Graph &graph, Offset factor, Monomial &monomial)
 {
-    const Operator op = graph.op(factor);
-    if (op == Operator::Constant)
-    {
-        monomial.coefficient *= graph.constant(factor);
-        return;
-    }
-    if (op != Operator::Variable)
+    if (graph.op(factor) != Operator::Variable)
     {
         monomial.compound = factor;
         ++monomial.n_compounds;
@@ -100,16 +95,15 @@ void add_factor(const Graph &graph, Offset factor, Monomial &monomial)
 Monomial monomial_of(const Graph &graph, Offset node, Real factor)
 {
     Monomial monomial{
-        .coefficient = factor * graph.constant(node),
+        .coefficient = factor,
         .variables = {},
         .degree = 0,
         .compound = kNoFactor,
         .n_compounds = 0,
     };
-    for (const Offset child : graph.children(node))
-    {
-        add_factor(graph, unwrapped(graph, child), monomial);
-    }
+    const auto scale = [&monomial](Real constant) { monomial.coefficient *= constant; };
+    const auto take = [&](Offset child) { add_factor(graph, child, monomial); };
+    visit_factors(graph, node, scale, take);
     return monomial;
 }
 
