@@ -68,6 +68,13 @@ constexpr Program::Range exactly(Real bound)
     return {.lower = bound, .upper = bound};
 }
 
+inline const Program kPriced{
+    .variables = {{.cost = -1.0, .range = kPositive, .column = {{0, 1.0}, {1, 1.0}}},
+                  {.cost = -1.0, .range = kPositive, .column = {{0, 1.0}, {1, -1.0}}}},
+    .rows = {{.range = {.lower = -6.0, .upper = 4.0}, .constant = -7.0},
+             {.range = exactly(1.0), .constant = 2.0}},
+};
+
 simplex::Form form_of(const Program &program);
 Residual residual_of(const Program &program, const simplex::Point &point);
 void expect_optimal(const Program &program, const simplex::Outcome &outcome);

@@ -20,9 +20,16 @@
 namespace biyos::simplex::dual
 {
 
+enum class Rule
+{
+    Growing,
+    Least,
+};
+
 enum class End
 {
     Solved,
+    Unsure,
     Blocked,
     Lost,
     Trouble,
@@ -39,8 +46,9 @@ class Loop
   public:
     Loop(Run &run, Roles roles);
 
-    End run(const Stage &stage);
+    End run(const Stage &stage, Rule rule);
     bool close(const Stage &stage, Seating seating);
+    bool recedes();
 
     const Values &values() const noexcept;
     std::span<const Real> ray() const noexcept;
@@ -56,6 +64,7 @@ class Loop
     Step choose(Real slope);
     void prove(const Leaving &leaving);
     bool blocked() const noexcept;
+    bool falling() const noexcept;
     bool shown(Claim claim);
     bool enclosed();
     void pivot(const Leaving &leaving, const Step &step);

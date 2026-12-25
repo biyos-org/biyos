@@ -16,6 +16,7 @@
 
 #include <cstddef>
 #include <numeric>
+#include <optional>
 #include <span>
 #include <utility>
 #include <vector>
@@ -27,9 +28,12 @@ namespace
 {
 
 using basis::Status;
+using dual::Box;
+using dual::box_of;
 using dual::End;
 using dual::Loop;
 using dual::Roles;
+using dual::Rule;
 using dual::Seating;
 using dual::Stage;
 using dual::stage_of;
@@ -40,7 +44,7 @@ Roles roles_of(const Registry &registry, const Lookup &lookup)
             .ratio = registry.make<Ratio>("flip", lookup)};
 }
 
-Ending ending_of(End end) noexcept
+std::optional<Ending> ending_of(End end) noexcept
 {
     switch (end)
     {
@@ -49,6 +53,8 @@ Ending ending_of(End end) noexcept
     case End::Blocked:
         return Ending::Infeasible;
     case End::Lost:
+        return std::nullopt;
+    case End::Unsure:
     case End::Trouble:
         return Ending::Undecided;
     }
@@ -93,16 +99,21 @@ class Engine
     Outcome solve();
 
   private:
+    Ending ending();
+    std::optional<Ending> restarted(Rule rule);
+    End opening(Rule rule);
+    End closing(Rule rule);
     bool within(Real wrong) const noexcept;
 
     Run &run_;
     Stage stage_;
     Loop loop_;
+    std::optional<Box> box_;
 };
 
 Outcome Engine::solve()
 {
-    Ending found = ending_of(loop_.run(stage_));
+    Ending found = ending();
     const std::span<const Real> shifts = loop_.values().shifts();
     std::vector<Real> kept(shifts.begin(), shifts.end());
     const bool closed = loop_.close(stage_, Seating::Keep);
@@ -131,6 +142,62 @@ Outcome Engine::solve()
             .ray = found == Ending::Infeasible ? std::vector<Real>(ray.begin(), ray.end())
                                                : std::vector<Real>(),
             .record = run_.record};
+}
+
+Ending Engine::ending()
+{
+    const std::optional<Ending> first = ending_of(closing(Rule::Growing));
+    if (first)
+    {
+        return *first;
+    }
+    if (run_.record.iterations == 0)
+    {
+        const std::optional<Ending> second = restarted(Rule::Growing);
+        if (second)
+        {
+            return *second;
+        }
+    }
+    return restarted(Rule::Least).value_or(Ending::Undecided);
+}
+
+std::optional<Ending> Engine::restarted(Rule rule)
+{
+    const Offset shifts = run_.record.shifts;
+    const End end = opening(rule);
+    if (end != End::Solved && end != End::Unsure)
+    {
+        return ending_of(end);
+    }
+    const bool receding = loop_.recedes();
+    if (!loop_.close(stage_, Seating::Sign))
+    {
+        return Ending::Undecided;
+    }
+    if (loop_.values().dual().count == 0)
+    {
+        return ending_of(closing(rule));
+    }
+    if (run_.record.shifts > shifts)
+    {
+        return std::nullopt;
+    }
+    return receding ? Ending::DualInfeasible : Ending::Undecided;
+}
+
+End Engine::opening(Rule rule)
+{
+    if (!box_)
+    {
+        box_ = box_of(run_.form, run_.tolerances);
+    }
+    return loop_.run(stage_of(*box_), rule);
+}
+
+End Engine::closing(Rule rule)
+{
+    return loop_.run(stage_, rule);
 }
 
 bool Engine::within(Real wrong) const noexcept

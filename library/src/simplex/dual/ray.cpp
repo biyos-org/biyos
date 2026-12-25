@@ -1,10 +1,13 @@
 #include "simplex/dual/ray.hpp"
 
 #include "core/numbers.hpp"
+#include "core/numeric/finite.hpp"
 #include "core/numeric/zero.hpp"
 #include "simplex/form/column.hpp"
 
+#include <cmath>
 #include <cstddef>
+#include <vector>
 
 namespace biyos::simplex::dual
 {
@@ -44,6 +47,12 @@ Term worst(const Stage &stage, std::size_t j, Noisy weight) noexcept
     return product(low) > product(high) ? low : high;
 }
 
+bool within(const Bounds &bounds, std::size_t j, Noisy step) noexcept
+{
+    return (!bounded(bounds.lower[j]) || step.value >= step.noise) &&
+           (!bounded(bounds.upper[j]) || step.value <= -step.noise);
+}
+
 }
 
 bool proves(const Stage &stage, std::span<const Noisy> weights) noexcept
@@ -58,6 +67,24 @@ bool proves(const Stage &stage, std::span<const Noisy> weights) noexcept
     }
     const Noisy proved = sum.audited();
     return proved.value > proved.noise;
+}
+
+bool recedes(const Form &form, std::span<const Noisy> direction) noexcept
+{
+    const std::vector<Real> &costs = form.objective.costs;
+    Sum sum;
+    for (std::size_t j = 0; j < direction.size(); ++j)
+    {
+        if (!within(form.bounds, j, direction[j]))
+        {
+            return false;
+        }
+        const Real cost = j < costs.size() ? costs[j] : 0.0;
+        sum.add_product(cost, direction[j].value);
+        sum.add_product(std::abs(cost), direction[j].noise);
+    }
+    const Noisy slope = sum.audited();
+    return slope.value < -slope.noise;
 }
 
 }

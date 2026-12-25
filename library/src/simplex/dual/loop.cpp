@@ -37,7 +37,7 @@ Loop::Loop(Run &run, Roles roles)
     roles_.ratio->prepare(to_index(run.form.bounds.lower.size()));
 }
 
-End Loop::run(const Stage &stage)
+End Loop::run(const Stage &stage, Rule rule)
 {
     stage_ = &stage;
     end_.reset();
@@ -48,6 +48,7 @@ End Loop::run(const Stage &stage)
     frozen_ = false;
     refresh();
     highest_ = best_;
+    frozen_ = rule == Rule::Least;
     while (!end_)
     {
         iterate();
@@ -60,6 +61,12 @@ bool Loop::close(const Stage &stage, Seating seating)
     stage_ = &stage;
     values_.restore();
     return recomputed(seating);
+}
+
+bool Loop::recedes()
+{
+    enclosure_.place(run_.basis, values_.state().point().x);
+    return shown(&Loop::falling);
 }
 
 const Values &Loop::values() const noexcept
@@ -85,7 +92,7 @@ void Loop::iterate()
     }
     else
     {
-        end_ = rows_.sum() > 0.0 ? End::Trouble : End::Solved;
+        end_ = rows_.sum() > 0.0 ? End::Unsure : End::Solved;
     }
 }
 
@@ -195,6 +202,11 @@ bool Loop::blocked() const noexcept
     return proves(*stage_, enclosure_.entries());
 }
 
+bool Loop::falling() const noexcept
+{
+    return dual::recedes(run_.form, enclosure_.entries());
+}
+
 bool Loop::shown(Claim claim)
 {
     if ((this->*claim)())
@@ -277,6 +289,7 @@ void Loop::move(const Leaving &leaving, const Step &step)
     stale_ = true;
     ++steps_;
     ++run_.record.iterations;
+    run_.record.opening += stage_->phase == 1 ? 1 : 0;
     run_.record.bland += frozen_ ? 1 : 0;
 }
 
