@@ -22,7 +22,7 @@ class State
 
     Next price(const Costs &costs, const Basis &basis, Factor &factor);
     Next settle(const Stage &stage, const Basis &basis, Factor &factor);
-    void slide(std::span<const Real> direction, Real length) noexcept;
+    void slide(std::span<const Real> direction, std::span<const Real> rho, Real length) noexcept;
     void lower(std::span<const Index> header, std::span<const Real> column, Real factor) noexcept;
     void place(Index variable, Real value) noexcept;
     void charge(Index variable, Real value) noexcept;
@@ -31,6 +31,7 @@ class State
     Real x(Index variable) const noexcept;
     Real d(Index variable) const noexcept;
     Real error(std::span<const Real> rho) const noexcept;
+    Real noise(Real cost, Index variable) const noexcept;
     bool finite() const noexcept;
     Noisy objective(const Stage &stage) const noexcept;
 
@@ -41,6 +42,8 @@ class State
     Point point_;
     std::vector<Real> work_;
     std::vector<Real> errors_;
+    std::vector<Real> travels_;
+    Offset slides_ = 0;
 };
 
 }

@@ -3,6 +3,7 @@
 #include "core/numbers.hpp"
 #include "simplex/form/form.hpp"
 
+#include <cstdint>
 #include <span>
 #include <vector>
 
@@ -21,6 +22,9 @@ class Rows
                  std::span<const Real> x) noexcept;
     void charge(Index position, Real error) noexcept;
     void uncharge() noexcept;
+    void keep(Index position) noexcept;
+    void release(std::span<const Real> column, Real floor) noexcept;
+    void clear() noexcept;
 
     std::span<const Real> excesses() const noexcept;
     Real sum() const noexcept;
@@ -28,6 +32,7 @@ class Rows
   private:
     std::vector<Real> excesses_;
     std::vector<Real> errors_;
+    std::vector<std::uint8_t> kept_;
     Real sum_ = 0.0;
 };
 

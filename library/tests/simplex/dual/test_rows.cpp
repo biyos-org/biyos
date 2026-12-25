@@ -45,6 +45,27 @@ TEST(RowTest, Excess)
     EXPECT_EQ(excesses_of(rows), Reals({kInfinity, 0.0, 0.0}));
 }
 
+TEST(RowTest, Kept)
+{
+    const Reals x{-1.0, 3.0, 2.0, 9.0};
+    Rows rows(3);
+    rows.measure(kSides, kHeader, x);
+    rows.keep(1);
+    EXPECT_EQ(excesses_of(rows), Reals({0.75, 0.0, 0.5}));
+    EXPECT_EQ(rows.sum(), 2.125);
+    rows.release(Reals{1.0, 1e-9, 1.0}, 1e-9);
+    rows.measure(kSides, kHeader, x);
+    EXPECT_EQ(excesses_of(rows), Reals({0.75, 0.0, 0.5}));
+    EXPECT_EQ(rows.sum(), 2.125);
+    rows.release(Reals{0.0, -1e-8, 0.0}, 1e-9);
+    rows.measure(kSides, kHeader, x);
+    EXPECT_EQ(excesses_of(rows), Reals({0.75, 0.875, 0.5}));
+    rows.keep(0);
+    rows.clear();
+    rows.measure(kSides, kHeader, x);
+    EXPECT_EQ(excesses_of(rows), Reals({0.75, 0.875, 0.5}));
+}
+
 TEST(RowTest, Charged)
 {
     const Reals x{-1.0, 3.0, 2.0, 9.0};

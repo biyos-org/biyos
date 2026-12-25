@@ -55,6 +55,13 @@ const Program kWrong{
     .rows = {{.range = kUnbounded}},
 };
 
+const Program kClose{
+    .variables = {{.cost = 1.0, .range = kPositive, .column = {{0, 1.0}}},
+                  {.cost = 1.0, .range = kPositive, .column = {{0, 1.0}, {1, 0x1p-20}}},
+                  {.cost = 0.0, .range = kPositive, .column = {{1, 1.0}}}},
+    .rows = {{.range = at_least(1.0)}, {.range = at_least(0.0)}},
+};
+
 constexpr Leaving kFirst{.position = 0,
                          .variable = 4,
                          .sign = -1.0,
@@ -71,6 +78,7 @@ class ValueTest : public testing::Test
         ASSERT_EQ(solves.row(run.factor, 0), Next::Continue);
         solves.combine(run.basis.header(), kFirst.sign);
         ASSERT_EQ(solves.column(run.factor, 2), Next::Continue);
+        EXPECT_TRUE(values.confirmed(2, solves.column()));
         const auto statuses = run.basis.statuses();
         ASSERT_EQ(solves.flips(run.factor, stage.bounds, statuses, flipped), Next::Continue);
         const Step step{.block = 2,
@@ -107,12 +115,33 @@ TEST_F(ValueTest, Moved)
                                    Status::Lower,
                                    Status::Lower,
                                    Status::Basic}));
+    ASSERT_EQ(solves.column(run.factor, 3), Next::Continue);
+    EXPECT_TRUE(values.confirmed(3, solves.column()));
     ASSERT_EQ(values.recompute(stage, Seating::Keep), Next::Continue);
     EXPECT_EQ(values.dual().count, 0);
     const Residual residual = residual_of(kFlipped, values.state().point());
     EXPECT_EQ(residual.values, 0.0);
     EXPECT_EQ(residual.primal, 0.0);
     EXPECT_EQ(residual.gap, 0.0);
+}
+
+TEST_F(ValueTest, Doubted)
+{
+    take(2.0);
+    ASSERT_EQ(solves.column(run.factor, 0), Next::Continue);
+    Reals column(solves.column().begin(), solves.column().end());
+    EXPECT_TRUE(values.confirmed(0, column));
+    column[0] += 1e-12;
+    EXPECT_FALSE(values.confirmed(0, column));
+}
+
+TEST(DoubtTest, Rounded)
+{
+    Ready close(kClose, basis_with(2, 5, {0, 1}));
+    Values values(close.run);
+    ASSERT_EQ(values.recompute(stage_of(close.form), Seating::Keep), Next::Continue);
+    EXPECT_TRUE(values.confirmed(2, Reals{-0x1p20, 0x1p20 + 0x1p-32}));
+    EXPECT_FALSE(values.confirmed(2, Reals{-0x1p20, 0x1p20 + 0x1p-24}));
 }
 
 TEST(SeatTest, Signed)

@@ -49,6 +49,7 @@ class Loop
     void pivot(const Leaving &leaving, const Step &step);
     void exchange(const Leaving &leaving, const Step &step);
     void move(const Leaving &leaving, const Step &step);
+    void keep(Index position) noexcept;
 
     bool passed(Next next);
     void renew();
@@ -62,6 +63,7 @@ class Loop
     Solves solves_;
     const Stage *stage_ = nullptr;
     std::optional<End> end_;
+    Real small_;
     Index window_;
     bool stale_ = true;
     bool weighed_ = false;

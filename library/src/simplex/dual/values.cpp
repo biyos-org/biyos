@@ -1,7 +1,9 @@
 #include "simplex/dual/values.hpp"
 
 #include "core/numeric/tolerances.hpp"
+#include "simplex/form/column.hpp"
 
+#include <cmath>
 #include <cstddef>
 
 namespace biyos::simplex::dual
@@ -26,6 +28,20 @@ Next Values::recompute(const Stage &stage, Seating seating)
     return state_.settle(stage, run_.basis, run_.factor);
 }
 
+bool Values::confirmed(Index entering, std::span<const Real> column) const noexcept
+{
+    const std::span<const Index> header = run_.basis.header();
+    Sum sum;
+    sum.add(costs_.cost(entering));
+    for (std::size_t i = 0; i < header.size(); ++i)
+    {
+        sum.add((state_.d(header[i]) - costs_.cost(header[i])) * column[i]);
+    }
+    const Noisy expected = sum.charged();
+    const Real noise = expected.noise + state_.noise(costs_.cost(entering), entering);
+    return std::abs(state_.d(entering) - expected.value) <= noise;
+}
+
 void Values::move(const Bounds &bounds,
                   const Leaving &leaving,
                   const Step &step,
@@ -34,7 +50,7 @@ void Values::move(const Bounds &bounds,
     const Index entering = *step.block;
     const std::span<const Index> header = run_.basis.header();
     const std::span<const Real> column = solves.column();
-    state_.slide(solves.direction(), step.length);
+    state_.slide(solves.direction(), solves.rho(), step.length);
     state_.charge(leaving.variable, state_.d(leaving.variable) - leaving.sign * step.length);
     flip(bounds, step.flips, solves);
     const Real excess = state_.x(leaving.variable) - leaving.bound;

@@ -1,6 +1,7 @@
 #include "simplex/dual/loop.hpp"
 
 #include "core/numeric/finite.hpp"
+#include "core/options/options.hpp"
 #include "linalg/lu/factors.hpp"
 #include "linalg/vector/norm.hpp"
 #include "simplex/basis/repair.hpp"
@@ -26,6 +27,7 @@ constexpr Real kStart = 0.5;
 
 Loop::Loop(Run &run, Roles roles)
     : run_(run), roles_(std::move(roles)), values_(run), rows_(run.form.m()), solves_(run.form),
+      small_(run.tolerances.threshold<Option::PivotThresholdSmall>()),
       window_((std::max)(Index{1}, run.form.m()))
 {
     roles_.pricing->reset(run.form.m());
@@ -36,6 +38,7 @@ End Loop::run(const Stage &stage)
 {
     stage_ = &stage;
     end_.reset();
+    rows_.clear();
     renew();
     while (!end_)
     {
@@ -152,6 +155,12 @@ void Loop::pivot(const Leaving &leaving, const Step &step)
     {
         return;
     }
+    if (stale_ && !values_.confirmed(entering, solves_.column()))
+    {
+        ++run_.record.doubts;
+        renew();
+        return;
+    }
     const std::span<const Status> statuses = run_.basis.statuses();
     if (passed(solves_.flips(run_.factor, stage_->bounds, statuses, step.flips)) &&
         passed(roles_.pricing->needs_tau() ? solves_.tau(run_.factor) : Next::Continue))
@@ -166,7 +175,12 @@ void Loop::exchange(const Leaving &leaving, const Step &step)
                           .entering = *step.block,
                           .leaving = leaving.side};
     const Next next = run_.factor.replace(change, solves_.row()[to_size(change.entering)]);
-    if (next == Next::Reject || next == Next::Repeat)
+    if (next == Next::Reject)
+    {
+        keep(leaving.position);
+        return;
+    }
+    if (next == Next::Repeat)
     {
         passed(next);
         return;
@@ -188,9 +202,16 @@ void Loop::move(const Leaving &leaving, const Step &step)
                             .tau = solves_.tau(),
                             .leaving = squared_norm(run_.form.columns, leaving.variable)});
     values_.move(stage_->bounds, leaving, step, solves_);
+    rows_.release(column, Tolerances::pivot_floor(small_, linalg::infinity_norm(column)));
     rows_.measure(stage_->bounds, run_.basis.header(), values_.state().point().x);
     stale_ = true;
     ++run_.record.iterations;
+}
+
+void Loop::keep(Index position) noexcept
+{
+    rows_.keep(position);
+    ++run_.record.kept;
 }
 
 bool Loop::passed(Next next)
@@ -257,6 +278,7 @@ void Loop::refactor()
     }
     const auto dependent = [](const Swap &swap) { return swap.rejected != kVacant; };
     run_.record.repairs += std::ranges::any_of(swaps, dependent) ? 1 : 0;
+    rows_.clear();
     for (const Swap &swap : swaps)
     {
         roles_.pricing->restart(swap.position);

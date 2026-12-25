@@ -39,6 +39,7 @@ class Values
     explicit Values(Run &run);
 
     Next recompute(const Stage &stage, Seating seating);
+    bool confirmed(Index entering, std::span<const Real> column) const noexcept;
     void move(const Bounds &bounds, const Leaving &leaving, const Step &step, const Solves &solves);
 
     const State &state() const noexcept;

@@ -129,6 +129,22 @@ TEST(StateTest, Near)
     EXPECT_EQ(state_at(ready, {0.0, 0.0, 1.0}).d(1), 0.0);
 }
 
+TEST(StateTest, Travelled)
+{
+    Ready ready(kRounded, basis_with(1, 4, {0}));
+    State state = state_at(ready, {0.0, 0.0, 0.0, 1.0});
+    const Real before = state.d(3);
+    const Real still = state.noise(0.0, 3);
+    const Reals ahead{0.0, -3.0, -3.0, 1.0};
+    const Reals back{0.0, 3.0, 3.0, -1.0};
+    state.slide(ahead, Reals{1.0}, 1e8 / 3.0);
+    state.slide(back, Reals{-1.0}, 1e8 / 3.0);
+    const Real moved = std::abs(state.d(3) - before);
+    EXPECT_GT(moved, still);
+    EXPECT_LE(moved, state.noise(0.0, 3));
+    EXPECT_LT(state.noise(0.0, 3), 1e-6);
+}
+
 TEST(StateTest, Moved)
 {
     Ready ready(kMixed, basis_with(2, 5, {0, 1}));

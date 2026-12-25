@@ -4,6 +4,7 @@
 #include "linalg/sparse/columns.hpp"
 #include "simplex/form/column.hpp"
 
+#include <algorithm>
 #include <cmath>
 #include <cstddef>
 
@@ -26,7 +27,8 @@ State::State(const Form &form)
     : form_(form), point_{.x = std::vector<Real>(form.bounds.lower.size(), 0.0),
                           .y = std::vector<Real>(form.constants.size(), 0.0),
                           .d = std::vector<Real>(form.bounds.lower.size(), 0.0)},
-      work_(form.constants.size(), 0.0), errors_(form.constants.size(), 0.0)
+      work_(form.constants.size(), 0.0), errors_(form.constants.size(), 0.0),
+      travels_(form.constants.size(), 0.0)
 {
 }
 
@@ -52,6 +54,8 @@ Next State::price(const Costs &costs, const Basis &basis, Factor &factor)
     {
         point_.d[to_size(j)] = 0.0;
     }
+    std::ranges::transform(point_.y, travels_.begin(), [](Real value) { return std::abs(value); });
+    slides_ = 0;
     return all_finite(point_.d) ? Next::Continue : Next::Reject;
 }
 
@@ -98,8 +102,13 @@ void State::audit(std::span<const Real> constants) noexcept
     }
 }
 
-void State::slide(std::span<const Real> direction, Real length) noexcept
+void State::slide(std::span<const Real> direction, std::span<const Real> rho, Real length) noexcept
 {
+    ++slides_;
+    for (std::size_t i = 0; i < rho.size(); ++i)
+    {
+        travels_[i] += length * std::abs(rho[i]);
+    }
     for (std::size_t j = 0; j < direction.size(); ++j)
     {
         point_.d[j] += length * direction[j];
@@ -147,6 +156,14 @@ Real State::error(std::span<const Real> rho) const noexcept
         sum += std::abs(rho[i]) * errors_[i];
     }
     return sum;
+}
+
+Real State::noise(Real cost, Index variable) const noexcept
+{
+    Sum sum = dot_column(form_.columns, variable, travels_);
+    sum.add(cost);
+    sum.terms += slides_;
+    return sum.charged().noise;
 }
 
 bool State::finite() const noexcept
