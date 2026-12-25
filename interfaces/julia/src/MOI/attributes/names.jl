@@ -86,7 +86,7 @@ function MOI.set(
     return nothing
 end
 
-function MOI.set(::Optimizer, ::MOI.ConstraintName, ::VariableBound, ::String)
+function MOI.set(::Optimizer, ::MOI.ConstraintName, ::VariableSet, ::String)
     throw(MOI.VariableIndexConstraintNameError())
 end
 

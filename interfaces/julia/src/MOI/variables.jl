@@ -1,4 +1,4 @@
-const VariableBound{S} = MOI.ConstraintIndex{MOI.VariableIndex,S}
+const VariableSet{S} = MOI.ConstraintIndex{MOI.VariableIndex,S}
 
 const FREE = MOI.Interval(-Inf, Inf)
 
@@ -70,10 +70,10 @@ function MOI.add_constraint(
     check_free(opt, x, S)
     write_bounds(opt, x, S, set)
     mark!(opt, x, S, set)
-    return VariableBound{S}(x.value)
+    return VariableSet{S}(x.value)
 end
 
-function MOI.delete(opt::Optimizer, c::VariableBound{S}) where {S<:Bound}
+function MOI.delete(opt::Optimizer, c::VariableSet{S}) where {S<:Bound}
     MOI.throw_if_not_valid(opt, c)
     x = MOI.VariableIndex(c.value)
     write_bounds(opt, x, S, FREE)
@@ -117,7 +117,7 @@ function check_free(opt::Optimizer, x::MOI.VariableIndex, S)
     return nothing
 end
 
-function MOI.is_valid(opt::Optimizer, c::VariableBound{S}) where {S<:Bound}
+function MOI.is_valid(opt::Optimizer, c::VariableSet{S}) where {S<:Bound}
     return holds(opt.variables, c.value) && sets_of(opt, S)[c.value] isa S
 end
 
@@ -127,24 +127,24 @@ function MOI.get(
     opt::Optimizer,
     ::MOI.NumberOfConstraints{MOI.VariableIndex,S},
 ) where {S<:Bound}
-    return length(bounded(opt, S))
+    return length(variables_in(opt, S))
 end
 
 function MOI.get(
     opt::Optimizer,
     ::MOI.ListOfConstraintIndices{MOI.VariableIndex,S},
 ) where {S<:Bound}
-    return VariableBound{S}.(bounded(opt, S))
+    return VariableSet{S}.(variables_in(opt, S))
 end
 
-function bounded(opt::Optimizer, S)
+function variables_in(opt::Optimizer, S)
     return findall(set -> set isa S, sets_of(opt, S))
 end
 
 function MOI.get(
     opt::Optimizer,
     ::MOI.ConstraintFunction,
-    c::VariableBound{<:Bound},
+    c::VariableSet{<:Bound},
 )
     MOI.throw_if_not_valid(opt, c)
     return MOI.VariableIndex(c.value)
@@ -153,7 +153,7 @@ end
 function MOI.get(
     opt::Optimizer,
     ::MOI.ConstraintSet,
-    c::VariableBound{S},
+    c::VariableSet{S},
 ) where {S<:Bound}
     MOI.throw_if_not_valid(opt, c)
     return sets_of(opt, S)[c.value]
@@ -162,7 +162,7 @@ end
 function MOI.set(
     opt::Optimizer,
     ::MOI.ConstraintSet,
-    c::VariableBound{S},
+    c::VariableSet{S},
     set::S,
 ) where {S<:Bound}
     MOI.throw_if_not_valid(opt, c)
@@ -175,7 +175,7 @@ end
 function MOI.set(
     ::Optimizer,
     ::MOI.ConstraintFunction,
-    ::VariableBound{<:Bound},
+    ::VariableSet{<:Bound},
     ::MOI.VariableIndex,
 )
     throw(MOI.SettingVariableIndexNotAllowed())

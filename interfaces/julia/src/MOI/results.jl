@@ -35,7 +35,7 @@ end
 function MOI.get(
     opt::Optimizer,
     attr::MOI.ConstraintDual,
-    c::VariableBound{S},
+    c::VariableSet{S},
 ) where {S<:Bound}
     MOI.check_result_index_bounds(opt, attr)
     MOI.throw_if_not_valid(opt, c)
