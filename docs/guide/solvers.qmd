@@ -16,7 +16,7 @@ A brick fills a `BIYOS_ldl`. `analyse` receives the pattern of a matrix, the low
 ```{.c file="examples/code/c/factor.c" item="getflg"}
 ```
 
-[Linear solvers](#sec-capi-factor) gives the whole contract.
+[Linear solvers in the C API](#sec-capi-factor) gives the whole contract.
 
 ## Selecting a brick {#sec-solvers-select}
 

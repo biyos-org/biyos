@@ -52,7 +52,7 @@ z = model.addvar(3, ub=2.0)        # three variables bounded by 2
 
 Each reader that takes one index has a `typing.overload`, so a type checker reads one value for one index and lists for several.
 
-The annotations name each number by what it stands for, as the C types do ([Types](#sec-capi-types)): `Real`, `Index` and `Offset` are `float` and `int` to a type checker. `Selection[Variable, Variables]` is one index or view, `One[Variable]`, or a sequence of them or a block, `Many[Variable, Variables]`, and likewise for the other families.
+The annotations name each number by what it stands for, as the C types do ([Types in the C API](#sec-capi-types)): `Real`, `Index` and `Offset` are `float` and `int` to a type checker. `Selection[Variable, Variables]` is one index or view, `One[Variable]`, or a sequence of them or a block, `Many[Variable, Variables]`, and likewise for the other families.
 
 ## Reading a model back {#sec-python-reading}
 

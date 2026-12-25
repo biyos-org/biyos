@@ -56,7 +56,7 @@ The time is in seconds since the environment was created.
 
 ## Reading an event {#sec-events-read}
 
-A hook can also read an event part by part, with `BIYOS_getevtknd`, `BIYOS_getevtlvl`, `BIYOS_getevttext` and the other readers of [Events](#sec-capi-events). This function finds the status code an error message carries:
+A hook can also read an event part by part, with `BIYOS_getevtknd`, `BIYOS_getevtlvl`, `BIYOS_getevttext` and the other readers of [Events in the C API](#sec-capi-events). This function finds the status code an error message carries:
 
 ```{.c file="examples/code/c/events.c" item="code_of"}
 ```

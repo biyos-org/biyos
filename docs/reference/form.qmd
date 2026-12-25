@@ -37,7 +37,7 @@ The model stores its functions in one list, and every other part names a functio
 - any number of constraints;
 - any number of complements, when every variable is continuous.
 
-It returns `BIYOS_ERR_NOTSUP` for a model with any other part, or with a [piecewise linear function](#sec-capi-pwls) ([Solving](#sec-capi-result)). Such a model can still be built, and saved in the [native format](#sec-native).
+It returns `BIYOS_ERR_NOTSUP` for a model with any other part, or with a [piecewise linear function](#sec-capi-pwls) ([Solving in the C API](#sec-capi-result)). Such a model can still be built, and saved in the [native format](#sec-native).
 
 ## Notation {#sec-form-notation}
 
@@ -127,7 +127,7 @@ The kind of the cone gives $\mathcal{K}$, one of
 - the power cone and its dual, which take a weight for each of their first members;
 - the semidefinite cone, whose members are the scaled lower triangle of a symmetric matrix.
 
-[Cones](#sec-capi-cones) defines each kind, its dimensions and the order of its members, which follow the Conic Benchmark Format, version 3.
+[Cones in the C API](#sec-capi-cones) defines each kind, its dimensions and the order of its members, which follow the Conic Benchmark Format, version 3.
 
 ## Complements {#sec-form-complements}
 

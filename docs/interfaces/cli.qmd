@@ -17,7 +17,7 @@ The extension of a file gives its format: `.mps`, `.nl`, `.bys` or `.cbf` ([File
 
 ## Options {#sec-cli-options}
 
-`solve` and `replay` take options as `name=value` words after the file, with the names of [Options](#sec-option-table):
+`solve` and `replay` take options as `name=value` words after the file, with the names of the [options reference](#sec-option-table):
 
 ```sh
 biyos solve model.nl maxiter=500 feastol_abs=1e-8 checking=full

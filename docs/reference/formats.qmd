@@ -329,7 +329,7 @@ Left out with a warning, as for MPS: the tolerances of variables and constraints
 | Message | One line: `biyos`, the version, then the termination, the claim and the objective when the model has one, such as `biyos 0.1.0: optimal; claim global; objective 1.5`. An empty line follows. |
 | Options | `Options`, the count, then the options one to a line: those of the NL file's first line, or `1`, `1` and `0`, those of biyos's NL writer. The count is the number of options, 2 more when the second option is 3. Left out with the counts when there is no option. |
 | Counts | The number of rows, of duals, of variables and of primal values, one to a line. A logical constraint is not a row. When the second option is 3, the file's `vbtol` follows. |
-| Duals | One to a line, in the order of the rows of the NL file. A dual is the row multiplier times `s` of [Solving](#sec-capi-result), the derivative of the optimal objective with respect to the row's bound. |
+| Duals | One to a line, in the order of the rows of the NL file. A dual is the row multiplier times `s` of [Solving in the C API](#sec-capi-result), the derivative of the optimal objective with respect to the row's bound. |
 | Primal values | One to a line, in the order of the variables of the NL file. |
 | `objno` | `objno 0` and the code of the termination, AMPL's `solve_result_num`. |
 
