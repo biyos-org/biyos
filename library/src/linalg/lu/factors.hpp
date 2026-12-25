@@ -31,6 +31,7 @@ struct Factors
     std::vector<Index> rows;
     std::vector<Index> positions;
     std::vector<Real> pivots;
+    std::vector<Real> norms;
     Triangle lower;
     Triangle upper;
 };

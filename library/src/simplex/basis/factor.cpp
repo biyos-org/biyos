@@ -1,0 +1,190 @@
+#include "simplex/basis/factor.hpp"
+
+#include "core/env/error.hpp"
+#include "core/numeric/finite.hpp"
+#include "core/text/text.hpp"
+#include "linalg/lu/elimination/load.hpp"
+#include "linalg/lu/source.hpp"
+#include "linalg/lu/update.hpp"
+#include "simplex/basis/repair.hpp"
+
+#include <algorithm>
+#include <array>
+#include <string>
+
+namespace biyos::simplex
+{
+
+namespace
+{
+
+using linalg::Deficiency;
+using linalg::Source;
+using linalg::lu::Counts;
+using linalg::lu::entries_of;
+using linalg::lu::Factors;
+using linalg::lu::Update;
+
+constexpr Real kStore = 2.0;
+constexpr Offset kVisits = 5;
+
+[[noreturn]] void refuse(const std::string &reason)
+{
+    throw Error(ErrorKind::Internal, "basis factor", reason);
+}
+
+Source source_of(const linalg::Columns &pattern, std::span<const Real> values) noexcept
+{
+    return Source{.columns = pattern, .values = values, .logical = linalg::Logical::Negated};
+}
+
+Offset pass_of(const Counts &counts) noexcept
+{
+    return counts.lower + counts.etas + counts.upper;
+}
+
+Offset blocks_of(const Factors &factors) noexcept
+{
+    Offset blocks = 0;
+    for (Index k = 0; k < to_index(factors.pivots.size()); ++k)
+    {
+        const Offset lower = to_offset(indices_of(factors.lower, k).size());
+        const Offset upper = to_offset(indices_of(factors.upper, k).size());
+        blocks += (lower + 1) * (upper + 1);
+    }
+    return blocks;
+}
+
+}
+
+Factor::Factor(const Matrix &columns, const Tolerances &tolerances, Real u)
+    : columns_(columns), lu_(tolerances, kStore), u_(u)
+{
+}
+
+Deficiency Factor::refactor(const Basis &basis, Timing timing)
+{
+    ready_ = false;
+    const Offset entries = load(basis.header(), timing);
+    Deficiency deficiency = lu_.complete();
+    built_ = kVisits * (entries + blocks_of(lu_.factors()));
+    updated_ = 0;
+    passes_ = 0;
+    ++tally_.refactors;
+    tally_.nonzeros += pass_of(lu_.counts());
+    ready_ = true;
+    return deficiency;
+}
+
+Next Factor::replace(const Exchange &exchange, Real pivot)
+{
+    check_ready();
+    const Offset pass = pass_of(lu_.counts());
+    const Update update = apply(exchange, pivot);
+    updated_ += pass;
+    ++passes_;
+    switch (update)
+    {
+    case Update::Unstable:
+        return unstable();
+    case Update::Full:
+        ready_ = false;
+        return Next::Refactor;
+    case Update::Done:
+        ready_ = !due();
+        return ready_ ? Next::Continue : Next::Refactor;
+    }
+    return Next::Refactor;
+}
+
+Next Factor::solve(std::span<Real> x)
+{
+    check_ready();
+    lu_.solve(x);
+    return answered(x);
+}
+
+Next Factor::solve_transposed(std::span<Real> x)
+{
+    check_ready();
+    lu_.solve_transposed(x);
+    return answered(x);
+}
+
+const linalg::Lu &Factor::lu() const noexcept
+{
+    return lu_;
+}
+
+Tally Factor::tally() const noexcept
+{
+    return tally_;
+}
+
+Offset Factor::load(std::span<const Index> header, Timing timing)
+{
+    if (std::ranges::find(header, kVacant) == header.end())
+    {
+        const Source source = source_of(columns_.pattern, columns_.values);
+        lu_.factor(source, header, u_, timing);
+        return entries_of(source, header);
+    }
+    const Padded padding = padded(columns_.pattern, header);
+    const Source source = source_of(padding.pattern, columns_.values);
+    lu_.factor(source, padding.chosen, u_, timing);
+    return entries_of(source, padding.chosen);
+}
+
+Update Factor::apply(const Exchange &exchange, Real pivot)
+{
+    const Index entering = exchange.entering;
+    const Index width = columns_.pattern.width();
+    if (entering < 0)
+    {
+        refuse("variable " + text_of(entering) + " is out of range");
+    }
+    if (entering < width)
+    {
+        const Source source = source_of(columns_.pattern, columns_.values);
+        const linalg::lu::Column column{.rows = columns_.pattern.column(entering),
+                                        .values = column_values(source, entering)};
+        return lu_.replace(exchange.position, column, pivot);
+    }
+    const std::array<Index, 1> rows{entering - width};
+    const std::array<Real, 1> values{value_of(linalg::Logical::Negated)};
+    return lu_.replace(exchange.position, {.rows = rows, .values = values}, pivot);
+}
+
+Next Factor::answered(std::span<const Real> x)
+{
+    ++passes_;
+    return all_finite(x) ? Next::Continue : unstable();
+}
+
+Next Factor::unstable()
+{
+    const bool fresh = lu_.updates().etas.steps.empty();
+    if (fresh && !(u_ < 1.0))
+    {
+        return Next::Reject;
+    }
+    u_ = 1.0;
+    ready_ = false;
+    return Next::Repeat;
+}
+
+bool Factor::due() const
+{
+    const Counts counts = lu_.counts();
+    return passes_ * pass_of(counts) > built_ + updated_ + counts.touched;
+}
+
+void Factor::check_ready() const
+{
+    if (!ready_)
+    {
+        refuse("a refactor is due");
+    }
+}
+
+}

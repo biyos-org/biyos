@@ -9,7 +9,6 @@ presolve/reduce: presolve core linalg model
 tree/select: tree core
 simplex/pricing: simplex core linalg
 simplex/ratio: simplex core linalg
-simplex/basis: simplex core linalg
 ipm/embed: ipm core linalg cones
 ipm/kkt: ipm core linalg cones
 ipm/correct: ipm core linalg cones

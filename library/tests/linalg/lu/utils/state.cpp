@@ -128,13 +128,15 @@ Offset column_entries(const Upper &upper)
 
 bool same(const linalg::lu::Factors &a, const linalg::lu::Factors &b)
 {
-    return a.rows == b.rows && a.positions == b.positions && same(a.pivots, b.pivots) &&
-           same_triangle(a.lower, b.lower) && same_triangle(a.upper, b.upper);
+    const bool shape = a.rows == b.rows && a.positions == b.positions;
+    const bool scales = same(a.pivots, b.pivots) && same(a.norms, b.norms);
+    return shape && scales && same_triangle(a.lower, b.lower) && same_triangle(a.upper, b.upper);
 }
 
 bool same(const linalg::lu::Updates &a, const linalg::lu::Updates &b)
 {
-    return a.room == b.room && same_etas(a.etas, b.etas) && same_upper(a.upper, b.upper);
+    const bool scales = same(a.gains, b.gains) && same(a.norms, b.norms);
+    return a.room == b.room && scales && same_etas(a.etas, b.etas) && same_upper(a.upper, b.upper);
 }
 
 bool linked(const linalg::lu::Upper &upper)

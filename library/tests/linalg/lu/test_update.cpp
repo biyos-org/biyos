@@ -8,6 +8,7 @@
 #include "core/options/lookup.hpp"
 #include "core/timing/timer.hpp"
 #include "draws.hpp"
+#include "entering.hpp"
 #include "growth.hpp"
 #include "linalg/lu/lu.hpp"
 #include "refusal.hpp"
@@ -53,16 +54,20 @@ using biyos::test::Basis;
 using biyos::test::basis_of;
 using biyos::test::below;
 using biyos::test::Column;
+using biyos::test::column_of;
 using biyos::test::Draw;
 using biyos::test::Engine;
+using biyos::test::Entering;
 using biyos::test::failure;
 using biyos::test::Growth;
 using biyos::test::growth_of;
 using biyos::test::linked;
+using biyos::test::pivot_of;
 using biyos::test::random_basis;
 using biyos::test::random_vector;
 using biyos::test::refusal;
 using biyos::test::repaired;
+using biyos::test::replace_at;
 using biyos::test::residual_violations;
 using biyos::test::same;
 using biyos::test::shuffled;
@@ -86,17 +91,6 @@ constexpr Real kRoomy = 100.0;
 constexpr Real kTight = 0.05;
 constexpr Real kRatio = 0.1;
 constexpr Real kShift = 0x1p-20;
-
-struct Entering
-{
-    std::vector<Index> rows;
-    std::vector<Real> values;
-
-    biyos::linalg::lu::Column column() const
-    {
-        return biyos::linalg::lu::Column{.rows = rows, .values = values};
-    }
-};
 
 struct Tally
 {
@@ -144,24 +138,6 @@ class LuUpdateTest : public testing::Test
     Tolerances tolerances_{Lookup(env_.options())};
 };
 
-Entering column_of(const Basis &basis, Index j)
-{
-    const Index width = basis.columns.width();
-    if (j >= width)
-    {
-        return Entering{.rows = {j - width}, .values = {biyos::linalg::value_of(basis.logical)}};
-    }
-    const std::span<const Index> rows = basis.columns.column(j);
-    const std::size_t first = to_size(basis.columns.starts()[to_size(j)]);
-    Entering result;
-    for (std::size_t k = 0; k < rows.size(); ++k)
-    {
-        result.rows.push_back(rows[k]);
-        result.values.push_back(basis.values[first + k]);
-    }
-    return result;
-}
-
 std::vector<Real> dense_of(Index size, const Entering &a)
 {
     std::vector<Real> x(to_size(size), 0.0);
@@ -170,19 +146,6 @@ std::vector<Real> dense_of(Index size, const Entering &a)
         x[to_size(a.rows[k])] = a.values[k];
     }
     return x;
-}
-
-Real pivot_of(Lu &lu, Index position, const Entering &a)
-{
-    std::vector<Real> y(lu.factors().pivots.size(), 0.0);
-    y[to_size(position)] = 1.0;
-    lu.solve_transposed(y);
-    Real pivot = 0.0;
-    for (std::size_t k = 0; k < a.rows.size(); ++k)
-    {
-        pivot += a.values[k] * y[to_size(a.rows[k])];
-    }
-    return pivot;
 }
 
 Index leaving(Lu &lu, const Entering &a, Engine &engine)
@@ -277,17 +240,6 @@ Index row_for(Lu &lu, Index position)
     lu.solve_transposed(y);
     const auto largest = std::ranges::max_element(y, {}, [](Real v) { return std::abs(v); });
     return to_index(static_cast<std::size_t>(largest - y.begin()));
-}
-
-Update replace_at(Lu &lu, Basis &basis, Index position, Index entering)
-{
-    const Entering a = column_of(basis, entering);
-    const Update update = lu.replace(position, a.column(), pivot_of(lu, position, a));
-    if (update == Update::Done)
-    {
-        basis.chosen[to_size(position)] = entering;
-    }
-    return update;
 }
 
 Index logical_for(Lu &lu, const Basis &basis, Index position)

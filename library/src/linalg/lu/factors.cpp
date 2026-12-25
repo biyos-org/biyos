@@ -1,5 +1,7 @@
 #include "linalg/lu/factors.hpp"
 
+#include <cmath>
+
 namespace biyos::linalg::lu
 {
 
@@ -58,6 +60,7 @@ void reset(Factors &factors, Index size, Offset lower, Offset upper)
     factors.rows.reserve(to_size(size));
     factors.positions.reserve(to_size(size));
     factors.pivots.reserve(to_size(size));
+    factors.norms.assign(to_size(size), 1.0);
     reset(factors.lower, size, lower);
     reset(factors.upper, size, upper);
 }
@@ -74,6 +77,7 @@ void append(Factors &factors, Index row, Index position, Real pivot)
     factors.rows.push_back(row);
     factors.positions.push_back(position);
     factors.pivots.push_back(pivot);
+    factors.norms[to_size(position)] = std::abs(pivot);
     factors.lower.starts.push_back(factors.lower.starts.back());
     factors.upper.starts.push_back(factors.upper.starts.back());
 }

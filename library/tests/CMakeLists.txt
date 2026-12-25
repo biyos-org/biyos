@@ -90,7 +90,9 @@ biyos_add_test(test_allocation
     linalg/factor/test_allocation.cpp
     linalg/lu/test_allocation.cpp
     linalg/lu/utils/basis.cpp
+    linalg/lu/utils/bounds.cpp
     linalg/lu/utils/dense.cpp
+    linalg/lu/utils/growth.cpp
     linalg/utils/draws.cpp
     linalg/utils/entries.cpp
     linalg/utils/systems/systems.cpp
@@ -98,6 +100,8 @@ biyos_add_test(test_allocation
     model/test_allocation.cpp
     presolve/utils/lines.cpp
     relax/test_allocation.cpp
+    simplex/basis/test_allocation.cpp
+    simplex/utils/bases.cpp
     solver/search/test_allocation.cpp
     solver/search/utils/mixed.cpp
     solver/search/utils/rig.cpp
@@ -106,7 +110,7 @@ biyos_add_test(test_allocation
     solver/utils/models.cpp
     tree/test_allocation.cpp
     tree/utils/explorers.cpp)
-target_include_directories(test_allocation PRIVATE cones/utils core/utils ipm/utils linalg/lu/utils linalg/utils linalg/utils/systems presolve/utils solver/search/utils solver/utils tree/utils utils)
+target_include_directories(test_allocation PRIVATE cones/utils core/utils ipm/utils linalg/lu/utils linalg/utils linalg/utils/systems presolve/utils simplex/utils solver/search/utils solver/utils tree/utils utils)
 target_link_libraries(test_allocation PRIVATE biyos_internal)
 
 add_library(local_name OBJECT EXCLUDE_FROM_ALL core/text/local_name.cpp)
@@ -345,12 +349,15 @@ biyos_add_test(test_linalg
     linalg/front/test_step.cpp
     linalg/kernel/test_kernel.cpp
     linalg/kernel/test_tiled.cpp
+    linalg/lu/test_growth.cpp
     linalg/lu/test_lu.cpp
     linalg/lu/test_segments.cpp
     linalg/lu/test_update.cpp
+    linalg/lu/utils/backward.cpp
     linalg/lu/utils/basis.cpp
     linalg/lu/utils/bounds.cpp
     linalg/lu/utils/dense.cpp
+    linalg/lu/utils/entering.cpp
     linalg/lu/utils/growth.cpp
     linalg/lu/utils/state.cpp
     linalg/numeric/test_budget.cpp
@@ -460,13 +467,22 @@ target_include_directories(test_search PRIVATE model/utils solver/search/utils s
 target_link_libraries(test_search PRIVATE biyos_internal)
 
 biyos_add_test(test_simplex
+    linalg/lu/utils/basis.cpp
+    linalg/lu/utils/bounds.cpp
+    linalg/lu/utils/dense.cpp
+    linalg/lu/utils/growth.cpp
+    linalg/utils/draws.cpp
+    simplex/basis/test_basis.cpp
+    simplex/basis/test_factor.cpp
+    simplex/basis/test_repair.cpp
     simplex/form/test_form.cpp
     simplex/form/test_scale.cpp
     simplex/pricing/test_dse.cpp
     simplex/pricing/test_pricing.cpp
     simplex/ratio/test_ratio.cpp
-    simplex/test_bricks.cpp)
-target_include_directories(test_simplex PRIVATE simplex/utils utils)
+    simplex/test_bricks.cpp
+    simplex/utils/bases.cpp)
+target_include_directories(test_simplex PRIVATE simplex/utils linalg/lu/utils linalg/utils model/utils utils)
 target_link_libraries(test_simplex PRIVATE biyos_internal)
 
 biyos_add_test(test_presolve

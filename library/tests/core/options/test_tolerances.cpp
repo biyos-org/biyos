@@ -592,6 +592,16 @@ TEST(ToleranceTest, Agree)
     EXPECT_FALSE(Tolerances::agree(infinity, infinity));
 }
 
+TEST(ToleranceTest, Refinable)
+{
+    EXPECT_TRUE(Tolerances::refinable(0.0));
+    EXPECT_TRUE(Tolerances::refinable(1.0));
+    EXPECT_TRUE(Tolerances::refinable(0x1p26));
+    EXPECT_FALSE(Tolerances::refinable(std::nextafter(0x1p26, kInfinity)));
+    EXPECT_FALSE(Tolerances::refinable(kInfinity));
+    EXPECT_FALSE(Tolerances::refinable(kNan));
+}
+
 TEST(ToleranceTest, Noise)
 {
     EXPECT_EQ(defaults().noise(4.0), 4.0 * kEpsilon);

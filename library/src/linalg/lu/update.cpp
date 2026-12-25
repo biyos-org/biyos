@@ -1,6 +1,7 @@
 #include "linalg/lu/update.hpp"
 
 #include "core/numeric/finite.hpp"
+#include "core/numeric/larger.hpp"
 #include "core/numeric/zero.hpp"
 #include "core/options/options.hpp"
 #include "core/text/text.hpp"
@@ -22,7 +23,7 @@ constexpr Real kLargestStore = static_cast<Real>((std::numeric_limits<Index>::ma
 struct Fill
 {
     Offset entries = 0;
-    bool finite = true;
+    Real growth = 0.0;
 };
 
 void check_rows(std::span<const Index> rows, Index size, Marks &marks)
@@ -51,8 +52,13 @@ void scatter_row(const Upper &upper, Index step, std::span<Real> work) noexcept
     }
 }
 
-void eliminate_row(Product product, Index step, Scratch &scratch, Spare &spare) noexcept
+Real eliminate_row(Product product,
+                   std::span<const Real> norms,
+                   Index step,
+                   Scratch &scratch,
+                   Spare &spare) noexcept
 {
+    Real growth = 0.0;
     const Upper &upper = product.upper;
     const std::span<Real> work = spare.work;
     scatter_row(upper, step, work);
@@ -63,8 +69,10 @@ void eliminate_row(Product product, Index step, Scratch &scratch, Spare &spare) 
     {
         const Index k = upper.order[r];
         const Index position = product.factors.positions[to_size(k)];
+        const std::size_t at = to_size(position);
         const Real value = cleaned(work, scratch, position);
-        work[to_size(position)] = 0.0;
+        growth = larger(growth, scratch.magnitudes[at] / norms[at]);
+        work[at] = 0.0;
         if (is_zero(value))
         {
             continue;
@@ -74,6 +82,7 @@ void eliminate_row(Product product, Index step, Scratch &scratch, Spare &spare) 
         spare.multipliers.push_back(multiplier);
         spread(upper, k, multiplier, work, scratch);
     }
+    return growth;
 }
 
 bool kept(std::span<const Real> spike, std::size_t k, Index step) noexcept
@@ -81,15 +90,36 @@ bool kept(std::span<const Real> spike, std::size_t k, Index step) noexcept
     return k != to_size(step) && !is_zero(spike[k]);
 }
 
-Fill fill_of(std::span<const Real> spike, Index step) noexcept
+Fill fill_of(std::span<const Real> spike,
+             std::span<const Real> gains,
+             Real norm,
+             Index step) noexcept
 {
     Fill fill;
     for (std::size_t k = 0; k < spike.size(); ++k)
     {
         fill.entries += kept(spike, k, step) ? 1 : 0;
-        fill.finite = fill.finite && std::isfinite(spike[k]);
+        fill.growth = larger(fill.growth, gains[k] * (std::abs(spike[k]) / norm));
     }
     return fill;
+}
+
+void load_gains(std::vector<Real> &gains, const Factors &factors, Index size)
+{
+    gains.assign(to_size(size), 1.0);
+    for (Index k = 0; k < to_index(factors.pivots.size()); ++k)
+    {
+        gains[to_size(k)] = larger(1.0, infinity_norm(values_of(factors.lower, k)));
+    }
+}
+
+void raise_gains(std::span<Real> gains, Index step, const Spare &spare) noexcept
+{
+    const Real gain = gains[to_size(step)];
+    for (std::size_t k = 0; k < spare.steps.size(); ++k)
+    {
+        gains[to_size(spare.steps[k])] += gain * std::abs(spare.multipliers[k]);
+    }
 }
 
 void insert_spike(Updates &updates, Index step, Index position, std::span<const Real> spike)
@@ -121,6 +151,8 @@ Offset store_of(const Factors &factors, Real store)
 void load(Updates &updates, Spare &spare, const Factors &factors, Index size, Offset store)
 {
     load(updates.upper, factors, size, store);
+    load_gains(updates.gains, factors, size);
+    updates.norms = factors.norms;
     reset(updates.etas, to_index(to_size(store)));
     updates.room = store;
     spare.work.assign(to_size(size), 0.0);
@@ -154,7 +186,11 @@ void check_change(const Change &change, Index size, Spare &spare)
     check_rows(column.rows, size, spare.marks);
 }
 
-Candidate candidate_of(Product product, Scratch &scratch, Spare &spare, const Change &change)
+Candidate candidate_of(Product product,
+                       const Updates &updates,
+                       Scratch &scratch,
+                       Spare &spare,
+                       const Change &change)
 {
     const Column &column = change.column;
     for (std::size_t k = 0; k < column.rows.size(); ++k)
@@ -163,15 +199,18 @@ Candidate candidate_of(Product product, Scratch &scratch, Spare &spare, const Ch
     }
     forward(product, scratch, spare.work);
     const Index step = product.upper.steps[to_size(change.position)];
-    eliminate_row(product, step, scratch, spare);
+    const Real reduced = eliminate_row(product, updates.norms, step, scratch, spare);
     const Offset multipliers = to_offset(spare.steps.size());
     const std::span<const Real> spike = scratch.values;
-    const Fill fill = fill_of(spike, step);
+    const Real norm = infinity_norm(column.values);
+    const Fill fill = fill_of(spike, updates.gains, norm, step);
     const Sum diagonal = sum_of(spare.steps, spare.multipliers, spike[to_size(step)], spike);
+    const Real eliminated = larger(reduced, diagonal.magnitude / norm);
     return Candidate{.step = step,
                      .diagonal = diagonal.value,
-                     .entries = 1 + multipliers + fill.entries,
-                     .finite = fill.finite};
+                     .norm = norm,
+                     .growth = larger(fill.growth, updates.gains[to_size(step)] * eliminated),
+                     .entries = 1 + multipliers + fill.entries};
 }
 
 Update judge(const Tolerances &tolerances,
@@ -180,10 +219,12 @@ Update judge(const Tolerances &tolerances,
              const Change &change) noexcept
 {
     const Real small = tolerances.threshold<Option::PivotThresholdSmall>();
-    const Real floor = Tolerances::pivot_floor(small, infinity_norm(change.column.values));
+    const Real floor = Tolerances::pivot_floor(small, candidate.norm);
     const Real pivot = candidate.diagonal / updates.upper.diagonal[to_size(candidate.step)];
     const bool pivotal = std::abs(candidate.diagonal) > floor;
-    if (!candidate.finite || !pivotal || !Tolerances::agree(pivot, change.pivot))
+    const bool stable =
+        Tolerances::agree(pivot, change.pivot) && Tolerances::refinable(candidate.growth);
+    if (!pivotal || !stable)
     {
         return Update::Unstable;
     }
@@ -206,6 +247,8 @@ void apply(Updates &updates,
     upper.diagonal[to_size(step)] = candidate.diagonal;
     move_last(upper, step);
     push(updates.etas, step, spare.steps, spare.multipliers);
+    raise_gains(updates.gains, step, spare);
+    updates.norms[to_size(position)] = candidate.norm;
     updates.room -= candidate.entries;
 }
 
