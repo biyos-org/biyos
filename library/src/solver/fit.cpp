@@ -114,11 +114,6 @@ bool inside(Interval value, Real lower, Real upper) noexcept
     return lower <= value.lower() && value.upper() <= upper;
 }
 
-bool unbounded(Real lower, Real upper) noexcept
-{
-    return std::isinf(lower) && std::isinf(upper);
-}
-
 bool met(const Answer &answer, const Tolerances &tolerances)
 {
     if (!placed(answer, tolerances))
@@ -135,7 +130,7 @@ bool met(const Answer &answer, const Tolerances &tolerances)
         const Index row = rows[i];
         const Real lower = sides.lower[i];
         const Real upper = sides.upper[i];
-        if (inside(proved[to_size(row)], lower, upper) || unbounded(lower, upper))
+        if (inside(proved[to_size(row)], lower, upper))
         {
             continue;
         }
