@@ -2,6 +2,7 @@
 
 #include "core/env/error.hpp"
 #include "core/numbers.hpp"
+#include "core/numeric/finite.hpp"
 #include "core/text/text.hpp"
 #include "linalg/dense/lapack.hpp"
 #include "linalg/dense/symmetric.hpp"
@@ -143,11 +144,12 @@ bool eigenvalues(Tile<const Real> a, Spectrum &spectrum)
                               .lwork = work_length(spectrum.reals_.size()),
                               .iwork = spectrum.indices_.data(),
                               .liwork = work_length(spectrum.indices_.size())});
-    if (info > 0)
+    const bool good = info == 0 && all_finite(spectrum.values_);
+    if (!good)
     {
         std::ranges::fill(spectrum.values_, kMissing);
     }
-    return info == 0;
+    return good;
 }
 
 }

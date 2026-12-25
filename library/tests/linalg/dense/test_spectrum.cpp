@@ -205,6 +205,20 @@ TEST(SpectrumTest, NotFinite)
     }
 }
 
+TEST(SpectrumTest, Overflow)
+{
+    Spectrum spectrum(2);
+    Block a(2, 2);
+    std::ranges::fill(a.values(), 1e308);
+    EXPECT_FALSE(eigenvalues(tile_of(a), spectrum));
+    EXPECT_TRUE(all_missing(spectrum.values()));
+    std::ranges::fill(a.values(), -1e308);
+    EXPECT_FALSE(eigenvalues(tile_of(a), spectrum));
+    EXPECT_TRUE(all_missing(spectrum.values()));
+    std::ranges::fill(a.values(), 0x1p1022);
+    EXPECT_EQ(misses({0.0, 0x1p1023}, computed(a), 0), 0);
+}
+
 TEST(SpectrumTest, Strided)
 {
     const Block a = with_spectrum(drawn(5, 8), 8);
