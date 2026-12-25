@@ -65,7 +65,7 @@ tree::Evaluation Explorer::evaluate(const tree::Node &node, const tree::Box &box
     const NodeResult solved = solve_.solve(box, deadline_, timing_);
     evaluated_ = node.id;
     pointed_ = solved.point.has_value();
-    value_ = pointed_ ? solved.objective : node.estimate;
+    value_ = solved.converged ? solved.objective : node.estimate;
     tree::Evaluation evaluation = solved.evaluation;
     if (pointed_)
     {
