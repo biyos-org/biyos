@@ -105,7 +105,10 @@ biyos_add_test(test_allocation
     presolve/utils/sides.cpp
     relax/test_allocation.cpp
     simplex/basis/test_allocation.cpp
+    simplex/test_allocation.cpp
     simplex/utils/bases.cpp
+    simplex/utils/programs.cpp
+    simplex/utils/runner.cpp
     solver/search/test_allocation.cpp
     solver/search/utils/mixed.cpp
     solver/search/utils/rig.cpp
@@ -493,6 +496,10 @@ biyos_add_test(test_simplex
     simplex/dual/test_solves.cpp
     simplex/dual/test_stage.cpp
     simplex/dual/test_state.cpp
+    simplex/dual/test_values.cpp
+    simplex/engine/test_faults.cpp
+    simplex/engine/test_solve.cpp
+    simplex/engine/test_window.cpp
     simplex/form/test_column.cpp
     simplex/form/test_form.cpp
     simplex/form/test_scale.cpp
@@ -501,7 +508,8 @@ biyos_add_test(test_simplex
     simplex/ratio/test_ratio.cpp
     simplex/test_bricks.cpp
     simplex/utils/bases.cpp
-    simplex/utils/programs.cpp)
+    simplex/utils/programs.cpp
+    simplex/utils/runner.cpp)
 target_include_directories(test_simplex PRIVATE simplex/utils linalg/lu/utils linalg/utils model/utils utils)
 target_link_libraries(test_simplex PRIVATE biyos_internal)
 

@@ -1,0 +1,70 @@
+#pragma once
+
+#include "core/numbers.hpp"
+#include "simplex/basis/factor.hpp"
+#include "simplex/dual/rows.hpp"
+#include "simplex/dual/solves.hpp"
+#include "simplex/dual/stage.hpp"
+#include "simplex/dual/values.hpp"
+#include "simplex/pricing/pricing.hpp"
+#include "simplex/ratio/ratio.hpp"
+#include "simplex/run.hpp"
+
+#include <memory>
+#include <optional>
+
+namespace biyos::simplex::dual
+{
+
+enum class End
+{
+    Solved,
+    Lost,
+    Trouble,
+};
+
+struct Roles
+{
+    std::unique_ptr<Pricing> pricing;
+    std::unique_ptr<Ratio> ratio;
+};
+
+class Loop
+{
+  public:
+    Loop(Run &run, Roles roles);
+
+    End run(const Stage &stage);
+    bool close(const Stage &stage, Seating seating);
+
+    const Values &values() const noexcept;
+
+  private:
+    void iterate();
+    std::optional<Index> pick() const;
+    void leave(Index position);
+    Leaving leaving_at(Index position, Real error) const noexcept;
+    void weigh(Index position) noexcept;
+    Step choose(Real slope);
+    void pivot(const Leaving &leaving, const Step &step);
+    void exchange(const Leaving &leaving, const Step &step);
+    void move(const Leaving &leaving, const Step &step);
+
+    bool passed(Next next);
+    void renew();
+    bool recomputed(Seating seating);
+    void refactor();
+
+    Run &run_;
+    Roles roles_;
+    Values values_;
+    Rows rows_;
+    Solves solves_;
+    const Stage *stage_ = nullptr;
+    std::optional<End> end_;
+    Index window_;
+    bool stale_ = true;
+    bool weighed_ = false;
+};
+
+}

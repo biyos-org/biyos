@@ -69,5 +69,6 @@ constexpr Program::Range exactly(Real bound)
 
 simplex::Form form_of(const Program &program);
 Residual residual_of(const Program &program, const simplex::Point &point);
+void expect_optimal(const Program &program, const simplex::Outcome &outcome);
 
 }

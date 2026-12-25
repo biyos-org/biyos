@@ -165,4 +165,16 @@ Residual residual_of(const Program &program, const simplex::Point &point)
     return result;
 }
 
+void expect_optimal(const Program &program, const simplex::Outcome &outcome)
+{
+    ASSERT_EQ(outcome.ending, simplex::Ending::Optimal);
+    EXPECT_EQ(outcome.primal.count, 0);
+    EXPECT_EQ(outcome.primal.sum, 0.0);
+    const Residual residual = residual_of(program, outcome.point);
+    EXPECT_LE(residual.primal, 2.0 * kAllowance);
+    EXPECT_LE(residual.dual, 2.0 * kAllowance);
+    EXPECT_LE(residual.gap, 2.0 * kAllowance);
+    EXPECT_LE(residual.values, kAllowance);
+}
+
 }

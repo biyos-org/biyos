@@ -1,0 +1,131 @@
+#include "bases.hpp"
+#include "core/basis/status.hpp"
+#include "core/numbers.hpp"
+#include "programs.hpp"
+#include "ready.hpp"
+#include "simplex/basis/factor.hpp"
+#include "simplex/dual/solves.hpp"
+#include "simplex/dual/stage.hpp"
+#include "simplex/dual/values.hpp"
+#include "simplex/ratio/ratio.hpp"
+
+#include <gtest/gtest.h>
+
+#include <vector>
+
+namespace
+{
+
+using biyos::Index;
+using biyos::Real;
+using biyos::basis::Status;
+using biyos::simplex::Next;
+using biyos::simplex::Step;
+using biyos::simplex::dual::Leaving;
+using biyos::simplex::dual::Seating;
+using biyos::simplex::dual::Solves;
+using biyos::simplex::dual::Stage;
+using biyos::simplex::dual::stage_of;
+using biyos::simplex::dual::Values;
+using biyos::test::at_least;
+using biyos::test::basis_with;
+using biyos::test::kPositive;
+using biyos::test::kUnbounded;
+using biyos::test::Program;
+using biyos::test::Ready;
+using biyos::test::Residual;
+using biyos::test::residual_of;
+using biyos::test::statuses_of;
+
+using Reals = std::vector<Real>;
+
+const Program kFlipped{
+    .variables = {{.cost = 1.0, .range = {.lower = 0.0, .upper = 2.0}, .column = {{0, 1.0}}},
+                  {.cost = 1.0, .range = {.lower = 0.0, .upper = 3.0}, .column = {{0, 2.0}}},
+                  {.cost = 2.0, .range = kPositive, .column = {{0, 1.0}, {1, 1.0}}},
+                  {.cost = 1.0, .range = kPositive, .column = {{1, 1.0}}}},
+    .rows = {{.range = at_least(10.0)}, {.range = at_least(-5.0)}},
+};
+
+const Program kWrong{
+    .variables = {{.cost = -0.5e-6, .range = kPositive, .column = {{0, 1.0}}},
+                  {.cost = -3e-6, .range = kPositive, .column = {{0, 1.0}}},
+                  {.cost = -1.0, .range = {.lower = 0.0, .upper = 4.0}, .column = {{0, 1.0}}},
+                  {.cost = 0.25e-6, .range = kUnbounded, .column = {{0, 1.0}}}},
+    .rows = {{.range = kUnbounded}},
+};
+
+constexpr Leaving kFirst{.position = 0,
+                         .variable = 4,
+                         .sign = -1.0,
+                         .side = Status::Lower,
+                         .bound = 10.0,
+                         .slope = 10.0};
+
+class ValueTest : public testing::Test
+{
+  protected:
+    void take(Real length)
+    {
+        ASSERT_EQ(values.recompute(stage, Seating::Sign), Next::Continue);
+        ASSERT_EQ(solves.row(run.factor, 0), Next::Continue);
+        solves.combine(run.basis.header(), kFirst.sign);
+        ASSERT_EQ(solves.column(run.factor, 2), Next::Continue);
+        const auto statuses = run.basis.statuses();
+        ASSERT_EQ(solves.flips(run.factor, stage.bounds, statuses, flipped), Next::Continue);
+        const Step step{.block = 2,
+                        .length = length,
+                        .minimum = length,
+                        .slope = 1.0,
+                        .floor = 0.0,
+                        .flips = flipped};
+        values.move(stage.bounds, kFirst, step, solves);
+        ASSERT_TRUE(run.factor.refactor(run.basis, run.timing).rejected.empty());
+    }
+
+    const std::vector<Index> flipped{0, 1};
+    Ready ready{kFlipped, basis_with(2, 6, {4, 5})};
+    biyos::simplex::Run &run = ready.run;
+    Stage stage = stage_of(ready.form);
+    Values values{run};
+    Solves solves{ready.form};
+};
+
+}
+
+TEST_F(ValueTest, Moved)
+{
+    take(2.0);
+    EXPECT_EQ(values.state().point().x, Reals({2.0, 3.0, 2.0, 0.0, 10.0, 2.0}));
+    EXPECT_EQ(values.state().point().d, Reals({-1.0, -3.0, 0.0, 1.0, 2.0, 0.0}));
+    EXPECT_EQ(run.record.flips, 2);
+    const std::vector<Status> statuses = statuses_of(run.basis);
+    EXPECT_EQ(statuses,
+              std::vector<Status>({Status::Upper,
+                                   Status::Upper,
+                                   Status::Basic,
+                                   Status::Lower,
+                                   Status::Lower,
+                                   Status::Basic}));
+    ASSERT_EQ(values.recompute(stage, Seating::Keep), Next::Continue);
+    EXPECT_EQ(values.dual().count, 0);
+    const Residual residual = residual_of(kFlipped, values.state().point());
+    EXPECT_EQ(residual.values, 0.0);
+    EXPECT_EQ(residual.primal, 0.0);
+    EXPECT_EQ(residual.gap, 0.0);
+}
+
+TEST(SeatTest, Signed)
+{
+    Ready wrong(kWrong, basis_with(1, 5, {4}));
+    const Stage whole = stage_of(wrong.form);
+    Values seats(wrong.run);
+    ASSERT_EQ(seats.recompute(whole, Seating::Keep), Next::Continue);
+    EXPECT_EQ(seats.dual().count, 2);
+    EXPECT_NEAR(seats.dual().sum, 1.0 + 3.75e-6, 1e-15);
+    ASSERT_EQ(seats.recompute(whole, Seating::Sign), Next::Continue);
+    EXPECT_EQ(seats.dual().count, 1);
+    EXPECT_NEAR(seats.dual().sum, 3.75e-6, 1e-15);
+    EXPECT_EQ(seats.state().x(2), 4.0);
+    EXPECT_EQ(seats.state().x(4), 4.0);
+}
