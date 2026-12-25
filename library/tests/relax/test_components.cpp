@@ -1,8 +1,9 @@
+#include "builders.hpp"
 #include "core/numbers.hpp"
-#include "core/numeric/limits.hpp"
 #include "core/timing/deadline.hpp"
 #include "expr/forms/terms.hpp"
 #include "fixture.hpp"
+#include "quadratics.hpp"
 #include "relax/components.hpp"
 
 #include <gtest/gtest.h>
@@ -15,18 +16,17 @@ namespace
 
 using biyos::Deadline;
 using biyos::Index;
-using biyos::kEpsilon;
 using biyos::QuadraticTerm;
 using biyos::Real;
 using biyos::relax::Components;
 using biyos::relax::Split;
+using biyos::test::near_singular;
+using biyos::test::Quadratic;
 using biyos::test::SolverFixture;
 
-using Quadratic = std::vector<QuadraticTerm>;
 using Entry = std::tuple<Index, Index, Real>;
 
 constexpr Index kVariables = 2000;
-constexpr Real kNear = 200 * kEpsilon;
 
 QuadraticTerm term(Index row, Index column, Real coefficient)
 {
@@ -41,11 +41,6 @@ std::vector<Entry> entries_of(const Quadratic &terms)
         entries.emplace_back(held.row, held.column, held.coefficient);
     }
     return entries;
-}
-
-Quadratic near_singular()
-{
-    return {term(0, 0, 1.0), term(0, 1, 2.0 - kNear), term(1, 1, 1.0)};
 }
 
 class SplitTest : public SolverFixture
@@ -119,7 +114,7 @@ TEST_F(SplitTest, OnePart)
 
 TEST_F(SplitTest, UnprovedUnion)
 {
-    const Quadratic pair = near_singular();
+    const Quadratic pair = near_singular(1);
     expect_split(pair, {.convex = pair, .concave = {}, .others = {}});
     Quadratic terms = pair;
     for (Index j = 2; j < kVariables; ++j)

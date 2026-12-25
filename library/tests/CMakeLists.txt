@@ -538,6 +538,7 @@ biyos_add_test(test_relax
     relax/utils/builders.cpp
     relax/utils/envelopes.cpp
     relax/utils/forms.cpp
+    relax/utils/quadratics.cpp
     relax/utils/samples.cpp
     relax/utils/values.cpp
     utils/exact.cpp)
