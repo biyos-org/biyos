@@ -5,6 +5,19 @@ function MOI.get(opt::Optimizer, attr::MOI.ObjectiveValue)
     return val[]
 end
 
+function MOI.get(opt::Optimizer, attr::MOI.ObjectiveBound)
+    if opt.res == C_NULL
+        throw(MOI.GetAttributeNotAllowed(attr, "no solve has given a result"))
+    end
+    val = Ref{Float64}()
+    checked(opt, LibBiyos.BIYOS_getresbnd, opt.res, val)
+    return val[]
+end
+
+function MOI.get(opt::Optimizer, ::MOI.NodeCount)
+    return Int64(LibBiyos.BIYOS_getnresnode(opt.res))
+end
+
 function MOI.get(opt::Optimizer, attr::MOI.VariablePrimal, x::MOI.VariableIndex)
     MOI.check_result_index_bounds(opt, attr)
     MOI.throw_if_not_valid(opt, x)
@@ -23,7 +36,11 @@ function MOI.get(
     return MOI.Utilities.get_fallback(opt, attr, c)
 end
 
-function MOI.get(opt::Optimizer, attr::MOI.ConstraintDual, c::Row)
+function MOI.get(
+    opt::Optimizer,
+    attr::MOI.ConstraintDual,
+    c::Row{<:Form,<:Bound},
+)
     MOI.check_result_index_bounds(opt, attr)
     MOI.throw_if_not_valid(opt, c)
     val = Ref{Float64}()
@@ -35,7 +52,7 @@ end
 function MOI.get(
     opt::Optimizer,
     attr::MOI.ConstraintDual,
-    c::VariableBound{S},
+    c::VariableSet{S},
 ) where {S<:Bound}
     MOI.check_result_index_bounds(opt, attr)
     MOI.throw_if_not_valid(opt, c)
@@ -77,10 +94,18 @@ bound_dual(::Type{<:Bound}, multiplier) = multiplier
 
 function MOI.get(opt::Optimizer, attr::MOI.DualObjectiveValue)
     MOI.check_result_index_bounds(opt, attr)
+    if has_integers(opt)
+        why = "a model with a binary or integer variable has no dual objective"
+        throw(MOI.UnsupportedAttribute(attr, why))
+    end
     return MOI.Utilities.get_fallback(opt, attr, Float64)
 end
 
-function MOI.get(opt::Optimizer, ::MOI.BarrierIterations)
+function MOI.get(opt::Optimizer, attr::MOI.BarrierIterations)
+    if MOI.get(opt, MOI.NodeCount()) > 0
+        why = "a tree search does not count its iterations"
+        throw(MOI.UnsupportedAttribute(attr, why))
+    end
     tests = tests_of(opt)
     found = findfirst(==("iterations"), test_name.(Ref(opt), tests))
     if found === nothing

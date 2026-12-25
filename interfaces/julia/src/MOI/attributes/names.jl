@@ -86,7 +86,7 @@ function MOI.set(
     return nothing
 end
 
-function MOI.set(::Optimizer, ::MOI.ConstraintName, ::VariableBound, ::String)
+function MOI.set(::Optimizer, ::MOI.ConstraintName, ::VariableSet, ::String)
     throw(MOI.VariableIndexConstraintNameError())
 end
 
@@ -207,7 +207,7 @@ end
 
 function MOI.get(
     ::Optimizer,
-    ::MOI.ListOfConstraintAttributesSet{MOI.VariableIndex,<:Bound},
+    ::MOI.ListOfConstraintAttributesSet{MOI.VariableIndex,<:Domain},
 )
     return MOI.AbstractConstraintAttribute[]
 end

@@ -5,6 +5,9 @@ const Bound = Union{
     MOI.Interval{Float64},
 }
 
+const Kind = Union{MOI.Integer,MOI.ZeroOne}
+const Domain = Union{Bound,Kind}
+
 const Affine = MOI.ScalarAffineFunction{Float64}
 const Quadratic = MOI.ScalarQuadraticFunction{Float64}
 const Scalar = Union{Affine,Quadratic}
@@ -73,8 +76,10 @@ mutable struct Optimizer <: MOI.AbstractOptimizer
     res::Ptr{LibBiyos.BIYOS_result}
     sense::Union{Nothing,MOI.OptimizationSense}
     objective::Union{Nothing,Type{<:Form}}
-    lower::Vector{Union{Nothing,Type{<:Bound}}}
-    upper::Vector{Union{Nothing,Type{<:Bound}}}
+    lower::Vector{Union{Nothing,Bound}}
+    upper::Vector{Union{Nothing,Bound}}
+    integer::Vector{Union{Nothing,MOI.Integer}}
+    binary::Vector{Union{Nothing,MOI.ZeroOne}}
     rows::Vector{Tuple{Type,Type}}
     variables::Numbering
     constraints::Numbering
@@ -137,6 +142,8 @@ function MOI.empty!(opt::Optimizer)
     opt.objective = nothing
     opt.lower = []
     opt.upper = []
+    opt.integer = []
+    opt.binary = []
     opt.rows = []
     opt.variables = Numbering()
     opt.constraints = Numbering()

@@ -73,13 +73,8 @@ end
 function MOI.get(opt::Optimizer, ::MOI.ListOfConstraintTypesPresent)
     present = Set{Tuple{Type,Type}}(opt.rows[opt.constraints.indices])
     delete!(present, BLOCK_ROW)
-    for S in unique(opt.lower)
-        if S !== nothing
-            push!(present, (MOI.VariableIndex, S))
-        end
-    end
-    for S in unique(opt.upper)
-        if S !== nothing
+    for sets in sets_of(opt), S in unique(typeof.(sets))
+        if S !== Nothing
             push!(present, (MOI.VariableIndex, S))
         end
     end

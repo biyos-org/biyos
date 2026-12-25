@@ -1,7 +1,6 @@
 import MathOptInterface as MOI
 
-const UNSUPPORTED =
-    Any[MOI.ConstraintBasisStatus, MOI.VariableBasisStatus, MOI.ObjectiveBound]
+const UNSUPPORTED = Any[MOI.ConstraintBasisStatus, MOI.VariableBasisStatus]
 
 const WAITING = (
     divergence_test = [
@@ -21,10 +20,15 @@ const WAITING = (
 const NOWHERE_DEFINED = ["test_nonlinear_invalid"]
 
 const GLOBAL_OPTIMUM = [
+    "test_constraint_ZeroOne_bounds",
+    "test_constraint_ZeroOne_bounds_2",
     "test_constraint_qcp_duplicate_diagonal",
     "test_linear_Interval_inactive",
     "test_linear_VariablePrimalStart_partial",
     "test_linear_add_constraints",
+    "test_linear_integer_integration",
+    "test_linear_integer_knapsack",
+    "test_linear_integer_solve_twice",
     "test_linear_integration",
     "test_linear_integration_2",
     "test_linear_integration_Interval",
@@ -38,6 +42,16 @@ const GLOBAL_OPTIMUM = [
     "test_objective_ObjectiveFunction_constant",
     "test_objective_ObjectiveFunction_duplicate_terms",
     "test_quadratic_nonconvex_constraint_basic",
+    "test_solve_ObjectiveBound_MAX_SENSE_IP",
+    "test_solve_ObjectiveBound_MAX_SENSE_LP",
+    "test_solve_ObjectiveBound_MIN_SENSE_IP",
+    "test_solve_ObjectiveBound_MIN_SENSE_LP",
+    "test_variable_solve_Integer_with_lower_bound",
+    "test_variable_solve_Integer_with_upper_bound",
+    "test_variable_solve_ZeroOne_with_0_upper_bound",
+    "test_variable_solve_ZeroOne_with_1_lower_bound",
+    "test_variable_solve_ZeroOne_with_bounds_then_delete",
+    "test_variable_solve_ZeroOne_with_upper_bound",
     "test_variable_solve_with_lowerbound",
     "test_variable_solve_with_upperbound",
 ]
@@ -49,6 +63,8 @@ const MIXED_CLAIM = [
     "test_quadratic_nonhomogeneous",
 ]
 
+const BRIDGED = ["test_linear_Semicontinuous_integration"]
+
 const PROVING = ["presolve" => false, "gaptol_rel" => 1e-6]
 
 exact(names) = [Regex("^$name\$") for name in names]
@@ -56,10 +72,10 @@ exact(names) = [Regex("^$name\$") for name in names]
 function suite(
     infeasible,
     optimal = MOI.LOCALLY_SOLVED;
+    opt = silent_optimizer(),
     options = [],
     selected...,
 )
-    opt = silent_optimizer()
     for (name, value) in options
         MOI.set(opt, MOI.RawOptimizerAttribute(name), value)
     end
@@ -86,4 +102,6 @@ end
         options = PROVING,
         include = exact(MIXED_CLAIM),
     )
+    bridged = bridged_optimizer()
+    suite(MOI.INFEASIBLE; opt = bridged, include = exact(BRIDGED))
 end

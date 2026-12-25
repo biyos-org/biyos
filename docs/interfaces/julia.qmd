@@ -48,11 +48,11 @@ budget dual -1.0
 
 | Part of a model | What it may be |
 | --- | ---------- |
-| Variables | continuous, free or bounded |
+| Variables | continuous, integer or binary, free or bounded |
 | Objective | linear, quadratic or nonlinear, minimized or maximized |
 | Constraints | linear, quadratic or nonlinear, with one bound, two bounds or an equality |
 
-JuMP refuses any other part, such as an integer variable, with an error that names it.
+JuMP rewrites some other constraints, such as `AllDifferent`, with linear ones and binary variables. It refuses the rest, such as a second-order cone, with an error that names it.
 
 Nonlinear expressions are written directly in `@objective` and `@constraint`. This program minimizes the Rosenbrock function on the unit disk:
 
@@ -83,6 +83,28 @@ Three more operators have no notation in JuMP and are written with their name, a
 
 Any other operator, such as `log10` or one added with `@operator`, is refused with an error that names it. The older macros `@NLobjective` and `@NLconstraint` take every operator of JuMP and those added with `register`, because JuMP then computes the values and derivatives itself.
 
+## Integer variables {#sec-julia-integer}
+
+A tree search solves a model with `Int` or `Bin` variables ([Integer variables](#sec-integer)). This program solves the problem of that chapter:
+
+```{.julia file="examples/code/julia/integer.jl"}
+```
+
+It prints:
+
+```text
+termination OPTIMAL
+claim global
+objective 20.0
+x [4, 0]
+bound 20.0
+nodes 5
+```
+
+`dual` reads the multipliers of the solve that gave the point, so the multiplier of a variable can be that of a bound the search set, or of the limits 0 and 1 of a binary variable. Such a model has no dual objective, and `dual_objective_value` raises an error.
+
+With binary variables, JuMP also rewrites semi-continuous and semi-integer variables, `SOS1` and `SOS2` constraints and indicator constraints. The variables of an `SOS1`, `SOS2` or indicator constraint need finite bounds. A semi-continuous or semi-integer variable reaches biyos without bounds, and so does the variable JuMP adds for an indicator constraint, so the claim is then usually local.
+
 ## Reading the result {#sec-julia-claim}
 
 `termination_status(model)` gives the outcome of the solve:
@@ -97,10 +119,12 @@ Any other operator, such as `log10` or one added with `@operator`, is refused wi
 | `LOCALLY_INFEASIBLE` | the solver found no feasible point, without a proof that none exists |
 | `ITERATION_LIMIT` | the limit on iterations was reached |
 | `TIME_LIMIT` | the limit on wall or CPU time was reached |
+| `NODE_LIMIT` | the limit on nodes was reached |
 | `OTHER_LIMIT` | the limit on function evaluations was reached |
 | `INTERRUPTED` | the solve was stopped |
 | `SLOW_PROGRESS` | progress stalled before a solution was reached |
 | `NUMERICAL_ERROR` | numerical difficulties stopped the solve |
+| `OTHER_ERROR` | the solve ended where a convergence test fails, or the tree search found no point and proved nothing |
 
 `get_attribute(model, Biyos.Claim())` gives what was proved about the point: `:global`, `:local` or `:none`. [Checking the outcome](#sec-solve-outcome) explains the difference.
 
@@ -109,11 +133,13 @@ The values are read with these functions of JuMP:
 | Function | Result |
 | ---- | ------ |
 | `objective_value(model)` | the objective |
+| `objective_bound(model)` | the proved bound on the optimum |
 | `value(x)` | the value of a variable, a constraint or an expression |
 | `dual(c)` | the multiplier of a constraint |
 | `reduced_cost(x)` | the multiplier of the bounds of a variable, with the opposite sign in a maximization |
 | `solve_time(model)` | the time of the solve in seconds |
-| `barrier_iterations(model)` | the number of iterations |
+| `barrier_iterations(model)` | the number of iterations, or an error after a tree search |
+| `node_count(model)` | the number of nodes of the tree search |
 | `raw_status(model)` | the names of the stopping tests that passed |
 
 ## Changing a model {#sec-julia-change}

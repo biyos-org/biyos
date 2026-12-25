@@ -1,6 +1,14 @@
 using Test
 
 const PRINTED = Dict(
+    "integer" => [
+        "termination OPTIMAL",
+        "claim global",
+        "objective 20.0",
+        "x [4, 0]",
+        "bound 20.0",
+        "nodes 5",
+    ],
     "jump" => [
         "termination LOCALLY_SOLVED",
         "claim local",

@@ -1,12 +1,11 @@
-const VariableBound{S} = MOI.ConstraintIndex{MOI.VariableIndex,S}
-
-const FREE = MOI.Interval(-Inf, Inf)
+const VariableSet{S} = MOI.ConstraintIndex{MOI.VariableIndex,S}
 
 function MOI.add_variables(opt::Optimizer, n::Int)
     none = C_NULL
     checked(opt, LibBiyos.BIYOS_addvar, opt.mdl, n, none, none, none, none)
-    append!(opt.lower, fill(nothing, n))
-    append!(opt.upper, fill(nothing, n))
+    for sets in sets_of(opt)
+        append!(sets, fill(nothing, n))
+    end
     return MOI.VariableIndex.(add!(opt.variables, n))
 end
 
@@ -30,8 +29,8 @@ function MOI.delete(opt::Optimizer, xs::Vector{MOI.VariableIndex})
     end
     check_status(opt, status)
     renumber!(opt, opt.variables, map)
-    for x in xs
-        mark!(opt, x, MOI.Interval{Float64}, nothing)
+    for sets in sets_of(opt), x in xs
+        sets[x.value] = nothing
     end
     return nothing
 end
@@ -56,7 +55,7 @@ end
 function MOI.supports_constraint(
     ::Optimizer,
     ::Type{MOI.VariableIndex},
-    ::Type{<:Bound},
+    ::Type{<:Domain},
 )
     return true
 end
@@ -65,91 +64,160 @@ function MOI.add_constraint(
     opt::Optimizer,
     x::MOI.VariableIndex,
     set::S,
-) where {S<:Bound}
+) where {S<:Domain}
     MOI.throw_if_not_valid(opt, x)
     check_free(opt, x, S)
-    write_bounds(opt, x, S, set)
-    mark!(opt, x, S, S)
-    return VariableBound{S}(x.value)
+    hold(opt, x, S, set)
+    return VariableSet{S}(x.value)
 end
 
-function MOI.delete(opt::Optimizer, c::VariableBound{S}) where {S<:Bound}
-    MOI.throw_if_not_valid(opt, c)
-    x = MOI.VariableIndex(c.value)
-    write_bounds(opt, x, S, FREE)
-    mark!(opt, x, S, nothing)
-    return nothing
-end
-
-"""
-    write_bounds(opt, x, S, set)
-
-Give `x` the bounds of `set` on the sides a set of type `S` holds.
-"""
-function write_bounds(opt::Optimizer, x::MOI.VariableIndex, S, set)
-    lb, ub = limits(set)
-    lower = has_lower(S) ? Ref(lb) : C_NULL
-    upper = has_upper(S) ? Ref(ub) : C_NULL
-    setter = LibBiyos.BIYOS_setvarbndsp
-    checked(opt, setter, opt.mdl, 1, Ref(column(opt, x)), lower, upper)
-    return nothing
-end
-
-function mark!(opt::Optimizer, x::MOI.VariableIndex, S, held)
-    if has_lower(S)
-        opt.lower[x.value] = held
-    end
-    if has_upper(S)
-        opt.upper[x.value] = held
-    end
-    return nothing
-end
-
-function check_free(opt::Optimizer, x::MOI.VariableIndex, S)
+function check_free(opt::Optimizer, x::MOI.VariableIndex, S::Type{<:Bound})
     lower = opt.lower[x.value]
     if has_lower(S) && lower !== nothing
-        throw(MOI.LowerBoundAlreadySet{lower,S}(x))
+        throw(MOI.LowerBoundAlreadySet{typeof(lower),S}(x))
     end
     upper = opt.upper[x.value]
     if has_upper(S) && upper !== nothing
-        throw(MOI.UpperBoundAlreadySet{upper,S}(x))
+        throw(MOI.UpperBoundAlreadySet{typeof(upper),S}(x))
     end
     return nothing
 end
 
-function MOI.is_valid(opt::Optimizer, c::VariableBound{S}) where {S<:Bound}
-    if !holds(opt.variables, c.value)
-        return false
-    end
-    if has_lower(S)
-        return opt.lower[c.value] == S
-    end
-    return opt.upper[c.value] == S
+check_free(::Optimizer, ::MOI.VariableIndex, ::Type{<:Kind}) = nothing
+
+function MOI.delete(opt::Optimizer, c::VariableSet{S}) where {S<:Domain}
+    MOI.throw_if_not_valid(opt, c)
+    hold(opt, MOI.VariableIndex(c.value), S, nothing)
+    return nothing
 end
+
+"""
+    hold(opt, x, S, set)
+
+Make `set` the set of type `S` of the variable `x`, which has none when it is
+`nothing`. biyos is written first, so a refusal leaves the sets as they were.
+"""
+function hold(opt::Optimizer, x::MOI.VariableIndex, S::Type{<:Bound}, set)
+    lower = has_lower(S) ? set : opt.lower[x.value]
+    upper = has_upper(S) ? set : opt.upper[x.value]
+    write_bounds(opt, x, lower, upper, opt.binary[x.value])
+    opt.lower[x.value] = lower
+    opt.upper[x.value] = upper
+    return nothing
+end
+
+function hold(opt::Optimizer, x::MOI.VariableIndex, ::Type{MOI.Integer}, set)
+    if opt.binary[x.value] === nothing
+        set_kind(opt, x, kind_of(set))
+    end
+    opt.integer[x.value] = set
+    return nothing
+end
+
+function hold(opt::Optimizer, x::MOI.VariableIndex, ::Type{MOI.ZeroOne}, set)
+    if set === nothing
+        set_kind(opt, x, kind_of(opt.integer[x.value]))
+    end
+    write_bounds(opt, x, opt.lower[x.value], opt.upper[x.value], set)
+    opt.binary[x.value] = set
+    return nothing
+end
+
+"""
+    write_bounds(opt, x, lower, upper, binary)
+
+Give `x` the bounds of its sets `lower` and `upper`, met with `[0, 1]` when it
+has the set `binary`.
+"""
+function write_bounds(
+    opt::Optimizer,
+    x::MOI.VariableIndex,
+    lower,
+    upper,
+    binary,
+)
+    lb = first(limits(lower))
+    ub = last(limits(upper))
+    if binary === nothing
+        set_bounds(opt, x, lb, ub)
+    else
+        set_binary(opt, x, max(lb, 0.0), min(ub, 1.0))
+    end
+    return nothing
+end
+
+"""
+    set_binary(opt, x, lb, ub)
+
+Make `x` binary with bounds inside `[0, 1]`, or integer while they cross. biyos
+refuses a binary variable with a bound outside `[0, 1]`, hence the order.
+"""
+function set_binary(opt::Optimizer, x::MOI.VariableIndex, lb, ub)
+    if lb > ub
+        set_kind(opt, x, LibBiyos.BIYOS_VARKND_INT)
+        set_bounds(opt, x, lb, ub)
+    else
+        set_bounds(opt, x, lb, ub)
+        set_kind(opt, x, LibBiyos.BIYOS_VARKND_BIN)
+    end
+    return nothing
+end
+
+function set_bounds(opt::Optimizer, x::MOI.VariableIndex, lb, ub)
+    setter = LibBiyos.BIYOS_setvarbndsp
+    checked(opt, setter, opt.mdl, 1, Ref(column(opt, x)), Ref(lb), Ref(ub))
+    return nothing
+end
+
+function set_kind(opt::Optimizer, x::MOI.VariableIndex, knd)
+    setter = LibBiyos.BIYOS_setvarkndsp
+    held = Ref{LibBiyos.BIYOS_int}(knd)
+    checked(opt, setter, opt.mdl, 1, Ref(column(opt, x)), held)
+    return nothing
+end
+
+function has_integers(opt::Optimizer)
+    return any(!isnothing, opt.integer) || any(!isnothing, opt.binary)
+end
+
+kind_of(::Nothing) = LibBiyos.BIYOS_VARKND_CONT
+
+kind_of(::MOI.Integer) = LibBiyos.BIYOS_VARKND_INT
+
+function MOI.is_valid(opt::Optimizer, c::VariableSet{S}) where {S<:Domain}
+    return holds(opt.variables, c.value) && sets_of(opt, S)[c.value] isa S
+end
+
+sets_of(opt::Optimizer) = (opt.lower, opt.upper, opt.integer, opt.binary)
+
+sets_of(opt::Optimizer, S::Type{<:Bound}) = has_lower(S) ? opt.lower : opt.upper
+
+sets_of(opt::Optimizer, ::Type{MOI.Integer}) = opt.integer
+
+sets_of(opt::Optimizer, ::Type{MOI.ZeroOne}) = opt.binary
 
 function MOI.get(
     opt::Optimizer,
     ::MOI.NumberOfConstraints{MOI.VariableIndex,S},
-) where {S<:Bound}
-    return length(bounded(opt, S))
+) where {S<:Domain}
+    return length(variables_in(opt, S))
 end
 
 function MOI.get(
     opt::Optimizer,
     ::MOI.ListOfConstraintIndices{MOI.VariableIndex,S},
-) where {S<:Bound}
-    return VariableBound{S}.(bounded(opt, S))
+) where {S<:Domain}
+    return VariableSet{S}.(variables_in(opt, S))
 end
 
-function bounded(opt::Optimizer, S)
-    slots = has_lower(S) ? opt.lower : opt.upper
-    return findall(==(S), slots)
+function variables_in(opt::Optimizer, S)
+    return findall(set -> set isa S, sets_of(opt, S))
 end
 
 function MOI.get(
     opt::Optimizer,
     ::MOI.ConstraintFunction,
-    c::VariableBound{<:Bound},
+    c::VariableSet{<:Domain},
 )
     MOI.throw_if_not_valid(opt, c)
     return MOI.VariableIndex(c.value)
@@ -158,31 +226,27 @@ end
 function MOI.get(
     opt::Optimizer,
     ::MOI.ConstraintSet,
-    c::VariableBound{S},
-) where {S<:Bound}
+    c::VariableSet{S},
+) where {S<:Domain}
     MOI.throw_if_not_valid(opt, c)
-    lb = Ref{Float64}()
-    ub = Ref{Float64}()
-    getter = LibBiyos.BIYOS_getvarbndsp
-    checked(opt, getter, opt.mdl, 1, Ref(column(opt, c)), lb, ub)
-    return set_of(S, lb[], ub[])
+    return sets_of(opt, S)[c.value]
 end
 
 function MOI.set(
     opt::Optimizer,
     ::MOI.ConstraintSet,
-    c::VariableBound{S},
+    c::VariableSet{S},
     set::S,
-) where {S<:Bound}
+) where {S<:Domain}
     MOI.throw_if_not_valid(opt, c)
-    write_bounds(opt, MOI.VariableIndex(c.value), S, set)
+    hold(opt, MOI.VariableIndex(c.value), S, set)
     return nothing
 end
 
 function MOI.set(
     ::Optimizer,
     ::MOI.ConstraintFunction,
-    ::VariableBound{<:Bound},
+    ::VariableSet{<:Domain},
     ::MOI.VariableIndex,
 )
     throw(MOI.SettingVariableIndexNotAllowed())

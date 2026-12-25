@@ -6,10 +6,19 @@ function constants(prefix)
     return Set(getfield(LibBiyos, name) for name in held)
 end
 
-function silent_optimizer()
-    opt = Biyos.Optimizer()
+function silent_optimizer(opt = Biyos.Optimizer())
     MOI.set(opt, MOI.Silent(), true)
     return opt
+end
+
+function bridged_optimizer()
+    make = Biyos.Optimizer
+    return silent_optimizer(MOI.instantiate(make; with_bridge_type = Float64))
+end
+
+function cached_optimizer()
+    cache = MOI.Utilities.Model{Float64}()
+    return MOI.Utilities.CachingOptimizer(cache, silent_optimizer())
 end
 
 function projection(opt)
@@ -51,6 +60,10 @@ end
     @test Biyos.termination_of(infeasible, unclaimed) == MOI.LOCALLY_INFEASIBLE
     limit = LibBiyos.BIYOS_TRM_ITERLIM
     @test Biyos.termination_of(limit, unclaimed) == MOI.ITERATION_LIMIT
+    unnamed = LibBiyos.BIYOS_TRM_NONE
+    @test Biyos.termination_of(unnamed, unclaimed) == MOI.OTHER_ERROR
+    opt = silent_optimizer()
+    @test MOI.get(opt, MOI.TerminationStatus()) == MOI.OPTIMIZE_NOT_CALLED
 end
 
 @testset "claim" begin
@@ -68,6 +81,30 @@ end
     @test MOI.get(opt, MOI.SolveTimeSec()) > 0
     MOI.empty!(opt)
     @test MOI.get(opt, Biyos.Claim()) == :none
+end
+
+@testset "objective bound" begin
+    opt = silent_optimizer()
+    @test_throws MOI.GetAttributeNotAllowed MOI.get(opt, MOI.ObjectiveBound())
+    @test MOI.get(opt, MOI.NodeCount()) === Int64(0)
+    x = MOI.add_variable(opt)
+    MOI.add_constraint(opt, x, MOI.Interval(1.0, 2.0))
+    f = 1.0x + 3.0
+    MOI.set(opt, MOI.ObjectiveFunction{typeof(f)}(), f)
+    MOI.set(opt, MOI.ObjectiveSense(), MOI.MIN_SENSE)
+    MOI.optimize!(opt)
+    @test MOI.get(opt, MOI.ObjectiveBound()) ≈ 4 atol = 1e-6
+    MOI.set(opt, MOI.ObjectiveSense(), MOI.MAX_SENSE)
+    MOI.optimize!(opt)
+    @test MOI.get(opt, MOI.ObjectiveBound()) ≈ 5 atol = 1e-6
+    @test MOI.get(opt, MOI.NodeCount()) === Int64(0)
+end
+
+@testset "no objective bound" begin
+    opt = silent_optimizer()
+    projection(opt)
+    MOI.optimize!(opt)
+    @test MOI.get(opt, MOI.ObjectiveBound()) == -Inf
 end
 
 @testset "options" begin

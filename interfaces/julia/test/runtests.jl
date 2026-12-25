@@ -222,5 +222,6 @@ end
     include("fit.jl")
     include("modification.jl")
     include("nonlinear.jl")
+    include("integers.jl")
     include("suite.jl")
 end
