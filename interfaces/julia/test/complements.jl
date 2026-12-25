@@ -319,3 +319,31 @@ end
     MOI.optimize!(opt)
     @test MOI.get(opt, MOI.DualObjectiveValue()) == 0.0
 end
+
+@testset "supported form $F" for F in (
+    MOI.VectorOfVariables,
+    MOI.VectorAffineFunction{Float64},
+    MOI.VectorQuadraticFunction{Float64},
+    MOI.VectorNonlinearFunction,
+)
+    opt = Biyos.Optimizer()
+    @test MOI.supports_constraint(opt, F, MOI.Complements)
+    @test !MOI.supports_constraint(opt, F, MOI.Nonnegatives)
+end
+
+@testset "complement through a cache" begin
+    opt = cached_optimizer()
+    x = MOI.add_variables(opt, 2)
+    f = vectorize([1.0x[1] - 3.0, 1.0x[1]])
+    c = MOI.add_constraint(opt, f, complements(2))
+    d = MOI.add_constraint(opt, vectorize(x), complements(2))
+    MOI.add_constraint.(opt, x, MOI.Interval(0.0, 2.0))
+    MOI.set(opt, MOI.ConstraintName(), c, "balance")
+    @test solved_point(opt, x) ≈ [2.0, 0.0] atol = 1e-6
+    @test MOI.get(opt, MOI.ConstraintPrimal(), c) ≈ [-1.0, 2.0] atol = 1e-6
+    dual = MOI.UnsupportedAttribute{MOI.ConstraintDual}
+    @test_throws dual MOI.get(opt, MOI.ConstraintDual(), c)
+    @test_throws dual MOI.get(opt, MOI.ConstraintDual(), d)
+    objective = MOI.UnsupportedAttribute{MOI.DualObjectiveValue}
+    @test_throws objective MOI.get(opt, MOI.DualObjectiveValue())
+end

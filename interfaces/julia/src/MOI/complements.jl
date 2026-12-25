@@ -1,5 +1,13 @@
 const Complement{F} = MOI.ConstraintIndex{F,MOI.Complements}
 
+function MOI.supports_constraint(
+    ::Optimizer,
+    ::Type{<:VectorForm},
+    ::Type{MOI.Complements},
+)
+    return true
+end
+
 function MOI.add_constraint(
     opt::Optimizer,
     f::F,
