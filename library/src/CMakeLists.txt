@@ -420,6 +420,7 @@ add_library(biyos_internal ${internal_kind}
     presolve/reduce/fixed.cpp
     presolve/reduce/reduce.cpp
     presolve/reduce/singleton.cpp
+    presolve/statuses.cpp
     presolve/unmet.cpp
     propagate/columns.cpp
     propagate/fbbt.cpp
