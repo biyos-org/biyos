@@ -15,6 +15,18 @@ namespace biyos::test
 namespace
 {
 
+void add_relation(Model &model, const Relation &relation)
+{
+    const Index function = add_function(model, relation.function);
+    const Index multiplier = add_function(model, relation.multiplier);
+    model.add_complements(std::array{Complement{.function = function,
+                                                .lower = relation.lower,
+                                                .upper = relation.upper,
+                                                .multiplier = multiplier}});
+}
+
+}
+
 Index add_function(Model &model, const Polynomial &polynomial)
 {
     const Index function = model.n_functions();
@@ -26,18 +38,6 @@ Index add_function(Model &model, const Polynomial &polynomial)
         model.add_quadratic_terms(std::array{function}, quadratic, polynomial.quadratic);
     }
     return function;
-}
-
-void add_relation(Model &model, const Relation &relation)
-{
-    const Index function = add_function(model, relation.function);
-    const Index multiplier = add_function(model, relation.multiplier);
-    model.add_complements(std::array{Complement{.function = function,
-                                                .lower = relation.lower,
-                                                .upper = relation.upper,
-                                                .multiplier = multiplier}});
-}
-
 }
 
 void add_row(Model &model, const Row &row)

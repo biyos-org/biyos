@@ -47,6 +47,7 @@ using biyos::Timing;
 using biyos::TimingTree;
 using biyos::to_offset;
 using biyos::to_size;
+using biyos::ipm::Bounds;
 using biyos::ipm::Carrier;
 using biyos::ipm::Conic;
 using biyos::ipm::Form;
@@ -126,6 +127,16 @@ const std::array kDegenerates{
                .rows = 1},
 };
 
+void add_cone(Model &model,
+              ConeKind kind,
+              std::span<const Index> functions,
+              std::span<const Real> parameters = {})
+{
+    const std::array<Offset, 2> starts{0, to_offset(functions.size())};
+    const std::array<Offset, 2> parameter_starts{0, to_offset(parameters.size())};
+    model.add_cones(std::array{kind}, starts, functions, parameter_starts, parameters);
+}
+
 Model degenerate(const Degenerate &cone)
 {
     Model model;
@@ -136,10 +147,7 @@ Model degenerate(const Degenerate &cone)
                          {.variable = 1, .coefficient = -1.0},
                          {.variable = 0, .coefficient = 1.0},
                          {.variable = 1, .coefficient = 1.0}});
-    const std::array kinds{cone.kind};
-    const std::array<Offset, 2> starts{0, to_offset(cone.functions.size())};
-    const std::array<Offset, 2> parameter_starts{0, to_offset(cone.parameters.size())};
-    model.add_cones(kinds, starts, cone.functions, parameter_starts, cone.parameters);
+    add_cone(model, cone.kind, cone.functions, cone.parameters);
     return model;
 }
 
@@ -151,11 +159,8 @@ Model pinned_member()
         std::array{0.0, 0.0, 1.0},
         std::array<Offset, 4>{0, 1, 2, 2},
         {{.variable = 0, .coefficient = -1.0}, {.variable = 0, .coefficient = 1.0}});
-    const std::array kinds{ConeKind::Nonnegative, ConeKind::SecondOrder};
-    const std::array<Offset, 3> starts{0, 1, 3};
-    const std::array<Index, 3> functions{0, 1, 2};
-    const std::array<Offset, 3> parameter_starts{0, 0, 0};
-    model.add_cones(kinds, starts, functions, parameter_starts, {});
+    add_cone(model, ConeKind::Nonnegative, Indices{0});
+    add_cone(model, ConeKind::SecondOrder, Indices{1, 2});
     return model;
 }
 
@@ -170,6 +175,12 @@ void expect_member(const Member &member, Carrier carrier, Index index, Real sign
 void expect_row(const Member &member, Index index)
 {
     expect_member(member, Carrier::Row, index, 1.0, 0.0);
+}
+
+void expect_bounds(const Bounds &bounds, const Reals &lower, const Reals &upper)
+{
+    EXPECT_EQ(Reals(bounds.lower.begin(), bounds.lower.end()), lower);
+    EXPECT_EQ(Reals(bounds.upper.begin(), bounds.upper.end()), upper);
 }
 
 Reals conic_values(const Reals &x)
@@ -236,12 +247,12 @@ TEST_F(ProblemTest, Shape)
     Problem problem = adapt(model);
     EXPECT_EQ(problem.shape().variables, 4);
     EXPECT_EQ(problem.shape().rows, 2);
-    const biyos::ipm::Bounds variables = problem.variable_bounds();
+    const Bounds variables = problem.variable_bounds();
     EXPECT_EQ(Reals(variables.lower.begin(), variables.lower.end()),
               (Reals{-kInfinity, 0.0, 1.0, -5.0}));
     EXPECT_EQ(Reals(variables.upper.begin(), variables.upper.end()),
               (Reals{kInfinity, 5.0, 1.0, 5.0}));
-    const biyos::ipm::Bounds rows = problem.row_bounds();
+    const Bounds rows = problem.row_bounds();
     EXPECT_EQ(Reals(rows.lower.begin(), rows.lower.end()), (Reals{2.0, 1.0}));
     EXPECT_EQ(Reals(rows.upper.begin(), rows.upper.end()), (Reals{2.0, kInfinity}));
     EXPECT_EQ(variables.own.size(), 4U);
@@ -432,13 +443,10 @@ TEST_F(ProblemTest, ConeRows)
     EXPECT_EQ(problem.shape().rows, 7);
     const auto rows = problem.functions().rows;
     EXPECT_EQ(Indices(rows.begin(), rows.end()), (Indices{0, 0, 0, 2, 4, 2, 4}));
-    const biyos::ipm::Bounds bounds = problem.row_bounds();
-    const Reals lower(bounds.lower.begin(), bounds.lower.end());
-    const Reals upper(bounds.upper.begin(), bounds.upper.end());
     const Real free = -kInfinity;
-    EXPECT_EQ(lower, (Reals{-1.0, 0.0, free, free, free, free, free}));
-    EXPECT_EQ(upper,
-              (Reals{1.0, kInfinity, kInfinity, kInfinity, kInfinity, kInfinity, kInfinity}));
+    expect_bounds(problem.row_bounds(),
+                  {-1.0, 0.0, free, free, free, free, free},
+                  {1.0, kInfinity, kInfinity, kInfinity, kInfinity, kInfinity, kInfinity});
     EXPECT_EQ(problem.multiplier_starts().rows.size(), 7U);
 }
 
@@ -446,10 +454,8 @@ TEST_F(ProblemTest, ConeBounds)
 {
     const Model model = conic();
     Problem problem = adapt(model);
-    const biyos::ipm::Bounds bounds = problem.variable_bounds();
-    EXPECT_EQ(Reals(bounds.lower.begin(), bounds.lower.end()), (Reals{0.0, 2.0, 0.0, -kInfinity}));
-    EXPECT_EQ(Reals(bounds.upper.begin(), bounds.upper.end()),
-              (Reals{kInfinity, 2.0, 1.5, kInfinity}));
+    const Bounds bounds = problem.variable_bounds();
+    expect_bounds(bounds, {0.0, 2.0, 0.0, -kInfinity}, {kInfinity, 2.0, 1.5, kInfinity});
     EXPECT_FALSE(std::signbit(bounds.lower[0]));
 }
 
@@ -514,9 +520,7 @@ TEST_F(ProblemTest, Degenerate)
         const Model model = degenerate(cone);
         Problem problem = adapt(model);
         EXPECT_TRUE(problem.cones().empty());
-        const biyos::ipm::Bounds bounds = problem.variable_bounds();
-        EXPECT_EQ(Reals(bounds.lower.begin(), bounds.lower.end()), cone.lower);
-        EXPECT_EQ(Reals(bounds.upper.begin(), bounds.upper.end()), cone.upper);
+        expect_bounds(problem.variable_bounds(), cone.lower, cone.upper);
         ASSERT_EQ(problem.shape().rows, cone.rows);
         if (cone.rows > 0)
         {
