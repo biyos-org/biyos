@@ -113,17 +113,6 @@ void check_order(const Spectrum &spectrum, Index n)
     }
 }
 
-void copy_lower(Tile<const Real> a, Block &matrix)
-{
-    for (Index j = 0; j < a.columns(); ++j)
-    {
-        for (Index i = j; i < a.rows(); ++i)
-        {
-            matrix.at(i, j) = a.at(i, j);
-        }
-    }
-}
-
 }
 
 Spectrum spectrum_for(Index n)
@@ -146,7 +135,7 @@ bool eigenvalues(Tile<const Real> a, Spectrum &spectrum)
         std::ranges::fill(spectrum.values, kMissing);
         return false;
     }
-    copy_lower(a, spectrum.matrix);
+    copy_lower(a, tile_of(spectrum.matrix));
     const Index info = syevr({.n = n,
                               .a = spectrum.matrix.values().data(),
                               .w = spectrum.values.data(),
