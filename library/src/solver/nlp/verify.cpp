@@ -48,14 +48,9 @@ void add_gaps(std::span<const Entry> entries,
     }
 }
 
-bool limited(const Entry &entry) noexcept
-{
-    return bounded(entry.lower) || bounded(entry.upper);
-}
-
 bool inequality(const Entry &entry) noexcept
 {
-    return limited(entry) && !pinned(entry.lower, entry.upper);
+    return limited(entry.lower, entry.upper) && !pinned(entry.lower, entry.upper);
 }
 
 void add_inequalities(std::span<const Entry> entries,
@@ -79,7 +74,7 @@ void bound_multipliers(std::span<const Entry> bounds,
     multipliers.clear();
     for (std::size_t j = 0; j < bounds.size(); ++j)
     {
-        if (limited(bounds[j]))
+        if (limited(bounds[j].lower, bounds[j].upper))
         {
             multipliers.push_back(point.bounds[j]);
         }
