@@ -101,17 +101,35 @@ bool completed(const Program &program, std::span<const Mask> regular, Mask basic
     return false;
 }
 
+bool present(const Program &program, Index variable, Status status)
+{
+    return admits(program, variable, status, 0.0);
+}
+
+Status rest_of(const Program &program, Index variable, Status first, Status second)
+{
+    if (present(program, variable, first))
+    {
+        return first;
+    }
+    return present(program, variable, second) ? second : Status::Zero;
+}
+
 Corner start_of(const Sample &sample, Mask basics)
 {
+    const Program &user = sample.user;
     Corner corner = slack_corner(sample.reduction.matrix);
     for (std::size_t j = 0; j < corner.columns.size(); ++j)
     {
-        corner.columns[j] = holds(basics, to_index(j)) ? Status::Basic : Status::Lower;
+        const Index v = to_index(j);
+        const Status rest = rest_of(user, v, Status::Lower, Status::Upper);
+        corner.columns[j] = holds(basics, v) ? Status::Basic : rest;
     }
     for (std::size_t i = 0; i < corner.rows.size(); ++i)
     {
-        const Index logical = sample.user.n() + to_index(i);
-        corner.rows[i] = holds(basics, logical) ? Status::Basic : Status::Upper;
+        const Index v = user.n() + to_index(i);
+        const Status rest = rest_of(user, v, Status::Upper, Status::Lower);
+        corner.rows[i] = holds(basics, v) ? Status::Basic : rest;
     }
     return corner;
 }
@@ -166,6 +184,18 @@ class PresolveBasisTest : public biyos::test::Registered
         }
         expect_near(reduced.first(corner.z.size()), corner.z);
         expect_near(reduced.subspan(corner.z.size()), corner.lambda);
+    }
+
+    void expect_sides(const Program &inner, const Corner &corner)
+    {
+        const std::vector<Status> statuses = statuses_of(corner);
+        for (std::size_t v = 0; v < statuses.size(); ++v)
+        {
+            if (statuses[v] != Status::Zero)
+            {
+                EXPECT_TRUE(present(inner, to_index(v), statuses[v])) << v;
+            }
+        }
     }
 
     void expect_near(std::span<const Real> left, std::span<const Real> right)
@@ -241,6 +271,8 @@ TEST_F(PresolveBasisTest, Independent)
             EXPECT_EQ(forwarded & sample.inner.basic, sample.inner.basic) << draft;
             EXPECT_EQ(forwarded & sample.inner.resting, 0U) << draft;
             ASSERT_TRUE(completed(sample.inner, regular, forwarded)) << draft;
+            expect_sides(sample.inner, corner);
+            ASSERT_FALSE(HasFailure()) << draft;
         }
     }
 }
