@@ -2,12 +2,15 @@
 #include "core/numeric/identical.hpp"
 #include "lines.hpp"
 #include "model/model.hpp"
+#include "presolve/bounds/side.hpp"
 #include "presolve/duals.hpp"
 #include "presolve/matrix.hpp"
 
 #include <gtest/gtest.h>
 
 #include <array>
+#include <limits>
+#include <optional>
 
 namespace
 {
@@ -15,8 +18,10 @@ namespace
 using biyos::identical;
 using biyos::Model;
 using biyos::Real;
+using biyos::presolve::binding;
 using biyos::presolve::Matrix;
 using biyos::presolve::Multipliers;
+using biyos::presolve::Side;
 using biyos::test::column;
 using biyos::test::Line;
 using biyos::test::model_of;
@@ -37,6 +42,19 @@ Model two_rows()
     return model_of(columns, lines);
 }
 
+}
+
+TEST(BindingTest, SideBySign)
+{
+    EXPECT_EQ(binding(0.5), Side::Lower);
+    EXPECT_EQ(binding(-0.5), Side::Upper);
+}
+
+TEST(BindingTest, NoSide)
+{
+    EXPECT_EQ(binding(0.0), std::nullopt);
+    EXPECT_EQ(binding(-0.0), std::nullopt);
+    EXPECT_EQ(binding(std::numeric_limits<Real>::quiet_NaN()), std::nullopt);
 }
 
 TEST(TransferTest, MovesRowIntoBounds)

@@ -57,6 +57,12 @@ bool owns(const Column &column, Side side, const Step &step, const Box &box) noe
     return derived && kept(bound_at(box, step.column, side), bound_at(column.bounds, side));
 }
 
+void give(const Matrix &matrix, const Step &step, const Multipliers &multipliers) noexcept
+{
+    const Real z = multipliers.bounds[to_size(step.column)];
+    transfer(matrix, step.row, z / coefficient_of(matrix, step.row, step.column), multipliers);
+}
+
 Index other_of(const Origins &origins, Index row) noexcept
 {
     const Index other = origins.lower.row == row ? origins.upper.row : origins.lower.row;
@@ -161,14 +167,10 @@ void Singleton::do_undo(const Matrix &matrix,
                         const Box &box,
                         const Multipliers &multipliers) const noexcept
 {
-    const Real z = multipliers.bounds[to_size(step.column)];
-    const Column &column = matrix.column(step.column);
-    const bool lower = z > 0.0 && owns(column, Side::Lower, step, box);
-    const bool upper = z < 0.0 && owns(column, Side::Upper, step, box);
-    if (lower || upper)
+    const std::optional<Side> side = binding(multipliers.bounds[to_size(step.column)]);
+    if (side && owns(matrix.column(step.column), *side, step, box))
     {
-        const Real coefficient = coefficient_of(matrix, step.row, step.column);
-        transfer(matrix, step.row, z / coefficient, multipliers);
+        give(matrix, step, multipliers);
     }
 }
 

@@ -3,6 +3,7 @@
 #include "core/numbers.hpp"
 #include "core/numeric/tolerances.hpp"
 #include "presolve/bounds/derive.hpp"
+#include "presolve/bounds/side.hpp"
 #include "presolve/duals.hpp"
 #include "presolve/matrix.hpp"
 #include "presolve/parallel.hpp"
@@ -91,6 +92,18 @@ void apply(const Merge &merge, Reduction &reduction, const Tolerances &tolerance
     reduction.steps.push_back({.row = merge.row, .into = merge.into});
 }
 
+bool owns(const Row &into, Side side, const Step &step) noexcept
+{
+    return origin_at(into.origins, side).row == step.row;
+}
+
+void give(const Matrix &matrix, const Step &step, const Multipliers &multipliers) noexcept
+{
+    const Real lambda = multipliers.rows[to_size(step.into)];
+    transfer(matrix, step.into, -lambda, multipliers);
+    transfer(matrix, step.row, lambda / ratio_of(matrix, step.into, step.row), multipliers);
+}
+
 }
 
 Duplicate::Duplicate(const Tolerances &tolerances) : tolerances_(tolerances) {}
@@ -112,14 +125,10 @@ void Duplicate::do_undo(const Matrix &matrix,
                         const Box &,
                         const Multipliers &multipliers) const noexcept
 {
-    const Real lambda = multipliers.rows[to_size(step.into)];
-    const Origins &origins = matrix.row(step.into).origins;
-    const bool lower = lambda > 0.0 && origins.lower.row == step.row;
-    const bool upper = lambda < 0.0 && origins.upper.row == step.row;
-    if (lower || upper)
+    const std::optional<Side> side = binding(multipliers.rows[to_size(step.into)]);
+    if (side && owns(matrix.row(step.into), *side, step))
     {
-        transfer(matrix, step.into, -lambda, multipliers);
-        transfer(matrix, step.row, lambda / ratio_of(matrix, step.into, step.row), multipliers);
+        give(matrix, step, multipliers);
     }
 }
 
