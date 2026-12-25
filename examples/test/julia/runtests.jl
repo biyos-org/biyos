@@ -7,6 +7,12 @@ const PRINTED = Dict(
         "objective 0.5",
         "budget dual -1.0",
     ],
+    "moi" => [
+        "termination LOCALLY_SOLVED",
+        "claim local",
+        "objective 0.5",
+        "budget dual -1.0",
+    ],
     "nonlinear" => [
         "termination LOCALLY_SOLVED",
         "x 0.7864",
