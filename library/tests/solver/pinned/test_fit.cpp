@@ -44,6 +44,7 @@ using biyos::solver::fit_of;
 using biyos::solver::nlp::Problem;
 using biyos::test::adapted;
 using biyos::test::add_row;
+using biyos::test::chained;
 using biyos::test::continuous;
 using biyos::test::covered;
 using biyos::test::model_of;
@@ -241,6 +242,20 @@ TEST(FitTest, Expression)
     EXPECT_EQ(fit_below(level + kMiss), Fit::Exact);
     EXPECT_EQ(fit_below(level), Fit::None);
     EXPECT_EQ(fit_below(level - kMiss), Fit::Tolerance);
+}
+
+TEST(FitTest, Undefined)
+{
+    const auto fit_through = [](const std::vector<int> &operations, Real factor, Real upper)
+    { return fit_at(whole(chained(operations, factor, 1.0, upper)), {1.0}); };
+    const std::vector<int> angle{BIYOS_OP_COSH, BIYOS_OP_ACOS};
+    const std::vector<int> grown{BIYOS_OP_EXP, BIYOS_OP_ACOS};
+    const std::vector<int> root{BIYOS_OP_EXP, BIYOS_OP_NEG, BIYOS_OP_SQRT};
+    EXPECT_EQ(fit_through(angle, 1e-9, 5.0), Fit::None);
+    EXPECT_EQ(fit_through(grown, 1e-17, 5.0), Fit::None);
+    EXPECT_EQ(fit_through(root, -800.0, 5.0), Fit::None);
+    EXPECT_EQ(fit_through(grown, -1.0, 5.0), Fit::Exact);
+    EXPECT_EQ(fit_through(angle, 1e-9, kInfinity), Fit::Exact);
 }
 
 TEST(FitTest, Callback)

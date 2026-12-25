@@ -125,6 +125,23 @@ Model shaped(int operation, Real at, Real upper, const std::vector<Real> &values
     return model;
 }
 
+Model chained(const std::vector<int> &operations, Real factor, Real at, Real upper)
+{
+    Model model;
+    model.add_variables(std::array{continuous(at, at)});
+    model.add_functions(std::array{0.0, 0.0},
+                        std::array<Offset, 3>{0, 1, 1},
+                        {{.variable = 0, .coefficient = 1.0}});
+    const std::array x{model.add_variable_node(0)};
+    Offset root = model.add_node(BIYOS_OP_SUM, x, std::array{0.0, factor});
+    for (const int operation : operations)
+    {
+        root = model.add_node(operation, std::array{root}, {});
+    }
+    cap(model, root, upper);
+    return model;
+}
+
 Model sloped(int operation, Real at)
 {
     Model model;

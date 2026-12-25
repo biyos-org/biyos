@@ -35,6 +35,7 @@ Row above(Real side);
 Row below(Real side);
 Row saddle(Real lower, Real upper);
 Model shaped(int operation, Real at, Real upper, const std::vector<Real> &values = {});
+Model chained(const std::vector<int> &operations, Real factor, Real at, Real upper);
 Model sloped(int operation, Real at);
 Model buried(Real at, Real light);
 Model called(int *status, Real at);

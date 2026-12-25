@@ -109,6 +109,16 @@ bool balanced(const Answer &answer, Index function, Real lower, Real upper)
            respects(answer, function, lower, -1.0);
 }
 
+bool inside(Interval value, Real lower, Real upper) noexcept
+{
+    return lower <= value.lower() && value.upper() <= upper;
+}
+
+bool unbounded(Real lower, Real upper) noexcept
+{
+    return std::isinf(lower) && std::isinf(upper);
+}
+
 bool met(const Answer &answer, const Tolerances &tolerances)
 {
     if (!placed(answer, tolerances))
@@ -117,14 +127,20 @@ bool met(const Answer &answer, const Tolerances &tolerances)
     }
     Ranges ranges(answer.model);
     ranges.place({.lower = answer.x, .upper = answer.x, .own = {}}, tolerances);
+    const std::vector<bool> defined = ranges.defined();
     const std::span<const Index> rows = answer.problem.functions().rows;
     const ipm::Bounds sides = answer.problem.row_bounds();
     for (std::size_t i = 0; i < rows.size(); ++i)
     {
-        const Interval value = ranges.of(rows[i]);
-        const bool inside = sides.lower[i] <= value.lower() && value.upper() <= sides.upper[i];
-        if (!inside && !(ranges.polynomial(rows[i]) &&
-                         balanced(answer, rows[i], sides.lower[i], sides.upper[i])))
+        const Index row = rows[i];
+        const Real lower = sides.lower[i];
+        const Real upper = sides.upper[i];
+        const bool enclosed = defined[to_size(row)] && inside(ranges.of(row), lower, upper);
+        if (enclosed || unbounded(lower, upper))
+        {
+            continue;
+        }
+        if (!ranges.polynomial(row) || !balanced(answer, row, lower, upper))
         {
             return false;
         }

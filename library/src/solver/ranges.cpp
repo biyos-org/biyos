@@ -3,6 +3,7 @@
 #include "core/numbers.hpp"
 #include "core/numeric/tolerances.hpp"
 #include "core/timing/timer.hpp"
+#include "expr/analysis/curvature/domain.hpp"
 #include "expr/analysis/intervals/enclosure.hpp"
 #include "expr/analysis/intervals/interval.hpp"
 #include "expr/analysis/intervals/reading.hpp"
@@ -62,6 +63,19 @@ Interval Ranges::of(Index function) const
 bool Ranges::polynomial(Index function) const
 {
     return !covered_[to_size(function)] && model_.roots(function, function + 1).front() == kNoRoot;
+}
+
+std::vector<bool> Ranges::defined() const
+{
+    const std::vector<bool> nodes = defined_nodes(model_.graph(), nodes_);
+    const std::span<const Offset> roots = model_.roots(0, model_.n_functions());
+    std::vector<bool> functions(roots.size());
+    for (std::size_t function = 0; function < roots.size(); ++function)
+    {
+        const bool held = roots[function] == kNoRoot || nodes[to_size(roots[function])];
+        functions[function] = held && !covered_[function];
+    }
+    return functions;
 }
 
 bool Ranges::reaches(Index function, Real lower, Real upper) const

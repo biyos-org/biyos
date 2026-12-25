@@ -22,6 +22,7 @@ class Ranges
     void place(const ipm::Bounds &box, const Tolerances &tolerances);
     Interval of(Index function) const;
     bool polynomial(Index function) const;
+    std::vector<bool> defined() const;
     bool reaches(Index function, Real lower, Real upper) const;
 
   private:
