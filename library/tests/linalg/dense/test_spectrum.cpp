@@ -242,5 +242,8 @@ TEST(SpectrumTest, Refused)
     const Block smaller(2, 2);
     EXPECT_EQ(refusal([&] { (void)eigenvalues(tile_of(smaller), spectrum); }),
               "invalid argument: spectrum: matrix of order 2 against a spectrum of order 3");
+    const Block larger(4, 4);
+    EXPECT_EQ(refusal([&] { (void)eigenvalues(tile_of(larger), spectrum); }),
+              "invalid argument: spectrum: matrix of order 4 against a spectrum of order 3");
     EXPECT_FALSE(refusal([] { (void)spectrum_for(-1); }).empty());
 }
