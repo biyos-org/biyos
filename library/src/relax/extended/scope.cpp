@@ -5,6 +5,7 @@
 #include "core/numeric/finite.hpp"
 #include "core/numeric/identical.hpp"
 #include "expr/graph/graph.hpp"
+#include "expr/graph/identity.hpp"
 #include "expr/graph/node.hpp"
 #include "model/model.hpp"
 #include "model/utils/checks.hpp"
@@ -177,11 +178,6 @@ std::optional<Error> refused_function(const Model &model)
     return std::nullopt;
 }
 
-}
-
-bool is_identity(const Graph &graph, Offset node)
-{
-    return graph.op(node) == Operator::ConstantPower && identical(graph.constant(node), 1.0);
 }
 
 std::vector<Index> used_functions(const Model &model)

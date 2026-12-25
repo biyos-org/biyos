@@ -4,11 +4,11 @@
 #include "expr/forms/terms.hpp"
 #include "expr/graph/compact.hpp"
 #include "expr/graph/graph.hpp"
+#include "expr/graph/identity.hpp"
 #include "expr/graph/node.hpp"
 #include "expr/graph/sharing.hpp"
 #include "model/model.hpp"
 #include "relax/extended/columns.hpp"
-#include "relax/extended/scope.hpp"
 
 #include <cstddef>
 #include <span>

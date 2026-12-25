@@ -5,6 +5,7 @@
 #include "core/numeric/limits.hpp"
 #include "model/model.hpp"
 #include "relax/extended/scope.hpp"
+#include "units.hpp"
 
 #include <gtest/gtest.h>
 
@@ -43,6 +44,7 @@ using biyos::test::power;
 using biyos::test::product;
 using biyos::test::shifted;
 using biyos::test::square;
+using biyos::test::unit_powers;
 
 namespace
 {
@@ -170,10 +172,17 @@ TEST(ScopeTest, UnitPower)
 {
     Model model = plane();
     const Offset squared = square(model, shifted(model, 0));
-    const Offset same = power(model, squared, 1.0);
-    EXPECT_EQ(reason_of(with_root(model, same)), "");
-    const Offset quartic = power(model, square(model, squared), 1.0);
-    EXPECT_TRUE(names(with_root(model, quartic), "degree two"));
+    for (const Offset same : unit_powers(model, shifted(model, 1)))
+    {
+        const Offset root = square(model, same);
+        EXPECT_EQ(reason_of(with_root(model, root)), "");
+    }
+    for (const Offset same : unit_powers(model, squared))
+    {
+        const Offset fourth = square(model, same);
+        EXPECT_EQ(reason_of(with_root(model, same)), "");
+        EXPECT_TRUE(names(with_root(model, fourth), "degree two"));
+    }
     for (const Real limit : {-kInfinity, kInfinity})
     {
         const Offset neighbour = power(model, squared, std::nextafter(1.0, limit));
