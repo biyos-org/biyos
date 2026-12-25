@@ -512,6 +512,7 @@ target_link_libraries(test_presolve PRIVATE biyos_internal)
 
 biyos_add_test(test_propagate
     propagate/test_fbbt.cpp
+    propagate/test_rows.cpp
     propagate/test_sampled.cpp
     propagate/utils/fixture.cpp)
 target_include_directories(test_propagate PRIVATE propagate/utils utils)
