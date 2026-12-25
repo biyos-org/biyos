@@ -8,6 +8,7 @@
 #include <compare>
 #include <cstdint>
 #include <cstdlib>
+#include <limits>
 
 namespace biyos::cones
 {
@@ -28,7 +29,7 @@ class Wide
         }
         else if (std::fpclassify(value) == FP_SUBNORMAL)
         {
-            *this = Wide(std::ldexp(value, kReach), exponent - kReach);
+            *this = Wide(std::ldexp(value, -kLeast), exponent + kLeast);
         }
     }
 
@@ -39,7 +40,7 @@ class Wide
     Real at(int exponent) const noexcept
     {
         const int shift = exponent_ - exponent;
-        return std::abs(shift) < kReach ? part_ * power_of(shift) : std::ldexp(part_, shift);
+        return std::abs(shift) <= -kLeast ? part_ * power_of(shift) : std::ldexp(part_, shift);
     }
 
     Real value() const noexcept { return at(0); }
@@ -86,9 +87,9 @@ class Wide
     }
 
   private:
-    static constexpr int kDigits = 52;
-    static constexpr int kBias = 1022;
-    static constexpr int kReach = 1022;
+    static constexpr int kDigits = std::numeric_limits<Real>::digits - 1;
+    static constexpr int kLeast = std::numeric_limits<Real>::min_exponent;
+    static constexpr int kBias = 1 - kLeast;
     static constexpr int kLimit = 1 << 24;
     static constexpr std::uint64_t kField = std::uint64_t{0x7ff} << kDigits;
     static constexpr std::uint64_t kHalf = std::uint64_t{kBias} << kDigits;
