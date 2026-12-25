@@ -9,6 +9,7 @@
 #include <gtest/gtest.h>
 
 #include <array>
+#include <cmath>
 #include <optional>
 #include <string>
 #include <vector>
@@ -24,6 +25,7 @@ using biyos::Member;
 using biyos::Model;
 using biyos::ObjectiveSense;
 using biyos::Offset;
+using biyos::Real;
 using biyos::SpecialOrderedSetKind;
 using biyos::Variable;
 using biyos::VariableKind;
@@ -34,8 +36,10 @@ using biyos::test::add_function;
 using biyos::test::add_objective;
 using biyos::test::add_row;
 using biyos::test::continuous;
+using biyos::test::difference;
 using biyos::test::leaf;
 using biyos::test::plane;
+using biyos::test::power;
 using biyos::test::product;
 using biyos::test::shifted;
 using biyos::test::square;
@@ -75,6 +79,11 @@ Model with_root(Model model, Offset root)
     return model;
 }
 
+Offset sine(Model &model, Offset node)
+{
+    return model.add_node(BIYOS_OP_SIN, std::array{node}, {});
+}
+
 Model of_kind(VariableKind kind)
 {
     Model model = plane();
@@ -109,9 +118,9 @@ TEST(ScopeTest, QuadraticRoot)
     Model bilinear = plane();
     const Offset factors = product(bilinear, {shifted(bilinear, 0), shifted(bilinear, 1)});
     EXPECT_EQ(reason_of(with_root(bilinear, factors)), "");
-    Model power = plane();
-    const Offset squared = square(power, shifted(power, 0));
-    EXPECT_EQ(reason_of(with_root(power, squared)), "");
+    Model squared = plane();
+    const Offset root = square(squared, shifted(squared, 0));
+    EXPECT_EQ(reason_of(with_root(squared, root)), "");
 }
 
 TEST(ScopeTest, CubicRoot)
@@ -130,19 +139,52 @@ TEST(ScopeTest, CubicRoot)
 
 TEST(ScopeTest, OtherOperator)
 {
-    Model sine = plane();
-    const Offset root = sine.add_node(BIYOS_OP_SIN, std::array{leaf(sine, 0)}, {});
-    EXPECT_TRUE(names(with_root(sine, root), "degree two"));
-    Model power = plane();
-    const std::array x{shifted(power, 0)};
-    const Offset cube = power.add_node(BIYOS_OP_CPOW, x, std::array{3.0});
-    EXPECT_TRUE(names(with_root(power, cube), "degree two"));
+    Model model = plane();
+    const Offset x = leaf(model, 0);
+    const Offset ratio = model.add_node(BIYOS_OP_DIV, std::array{x, leaf(model, 1)}, {});
+    for (const Offset root : {sine(model, x), power(model, x, 3.0), power(model, x, 0.0), ratio})
+    {
+        const Model refused = with_root(model, root);
+        EXPECT_TRUE(names(refused, "function 0")) << reason_of(refused);
+        EXPECT_TRUE(names(refused, "an operator outside")) << reason_of(refused);
+    }
+}
+
+TEST(ScopeTest, TwoFaults)
+{
+    Model model = plane();
+    const Offset wave = sine(model, leaf(model, 0));
+    const Offset quartic = square(model, square(model, leaf(model, 1)));
+    const std::array roots{sine(model, quartic),
+                           square(model, square(model, wave)),
+                           product(model, {quartic, wave}),
+                           difference(model, wave, quartic)};
+    for (const Offset root : roots)
+    {
+        const Model refused = with_root(model, root);
+        EXPECT_TRUE(names(refused, "an operator outside")) << reason_of(refused);
+    }
+}
+
+TEST(ScopeTest, UnitPower)
+{
+    Model model = plane();
+    const Offset squared = square(model, shifted(model, 0));
+    const Offset same = power(model, squared, 1.0);
+    EXPECT_EQ(reason_of(with_root(model, same)), "");
+    const Offset quartic = power(model, square(model, squared), 1.0);
+    EXPECT_TRUE(names(with_root(model, quartic), "degree two"));
+    for (const Real limit : {-kInfinity, kInfinity})
+    {
+        const Offset neighbour = power(model, squared, std::nextafter(1.0, limit));
+        EXPECT_TRUE(names(with_root(model, neighbour), "an operator outside"));
+    }
 }
 
 TEST(ScopeTest, UnusedFunction)
 {
     Model model = plane();
-    const Offset root = model.add_node(BIYOS_OP_SIN, std::array{leaf(model, 0)}, {});
+    const Offset root = sine(model, leaf(model, 0));
     add_row(model, add_expression(model, root, {}), -kInfinity, kInfinity);
     EXPECT_EQ(reason_of(model), "");
 }

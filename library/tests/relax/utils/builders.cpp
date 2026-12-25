@@ -68,9 +68,14 @@ Offset product(Model &model, const std::vector<Offset> &factors, Real scale)
     return model.add_node(BIYOS_OP_PROD, factors, std::array{scale});
 }
 
+Offset power(Model &model, Offset node, Real exponent)
+{
+    return model.add_node(BIYOS_OP_CPOW, std::array{node}, std::array{exponent});
+}
+
 Offset square(Model &model, Offset node)
 {
-    return model.add_node(BIYOS_OP_CPOW, std::array{node}, std::array{2.0});
+    return power(model, node, 2.0);
 }
 
 Offset difference(Model &model, Offset left, Offset right)

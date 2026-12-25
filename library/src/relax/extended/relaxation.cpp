@@ -11,6 +11,7 @@
 #include "relax/extended/build.hpp"
 #include "relax/extended/layout.hpp"
 #include "relax/extended/scope.hpp"
+#include "relax/module.hpp"
 
 #include <memory>
 #include <optional>
@@ -22,7 +23,7 @@ namespace biyos::relax
 {
 
 Relaxation::Relaxation(const Model &user, Layout layout)
-    : layout_(std::move(layout)), model_(model_of(user, layout_)), updater_(layout_, model_)
+    : layout_(std::move(layout)), model_(model_of(user, layout_)), updater_(layout_)
 {
     std::vector<Real> lower;
     std::vector<Real> upper;
@@ -36,7 +37,7 @@ Relaxation::Relaxation(const Model &user, Layout layout)
 
 void Relaxation::update(std::span<const Real> lower, std::span<const Real> upper, Timing timing)
 {
-    const Timer timer(timing.stream, timing.tree, "relax", "update");
+    const Timer timer(timing.stream, timing.tree, kModule, "update");
     updater_.apply(layout_, lower, upper, model_);
 }
 
@@ -46,7 +47,7 @@ Relaxation relaxation_of(const Model &user,
                          Timing timing,
                          const Deadline *deadline)
 {
-    const Timer timer(timing.stream, timing.tree, "relax", "build");
+    const Timer timer(timing.stream, timing.tree, kModule, "build");
     if (const std::optional<Error> error = refusal(user))
     {
         throw Error(*error);

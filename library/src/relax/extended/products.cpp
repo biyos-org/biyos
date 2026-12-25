@@ -8,6 +8,7 @@
 #include "expr/graph/sharing.hpp"
 #include "model/model.hpp"
 #include "relax/extended/columns.hpp"
+#include "relax/extended/scope.hpp"
 
 #include <cstddef>
 #include <span>
@@ -158,6 +159,10 @@ LinearTerm Products::term_of(Offset node)
     if (op == Operator::Negation)
     {
         return columns_.scaled(terms_[to_size(graph_.children(node).front())], -1.0);
+    }
+    if (is_identity(graph_, node))
+    {
+        return terms_[to_size(graph_.children(node).front())];
     }
     return op == Operator::Product ? product(node) : square(node);
 }

@@ -9,6 +9,7 @@
 #include "relax/extended/columns.hpp"
 #include "relax/prover.hpp"
 
+#include <array>
 #include <vector>
 
 namespace biyos::relax
@@ -39,6 +40,22 @@ struct Product
     Index first;
 };
 
+struct Slots
+{
+    std::array<Offset, 2> factors;
+    Offset result;
+};
+
+struct Block
+{
+    Index curve = kNoRow;
+    Index secant = kNoRow;
+    std::array<Index, 2> below{kNoRow, kNoRow};
+    std::array<Index, 2> above{kNoRow, kNoRow};
+    Index end;
+    Slots slots;
+};
+
 struct Layout
 {
     Columns columns;
@@ -49,6 +66,7 @@ struct Layout
 };
 
 bool is_square(const Product &product) noexcept;
+Block block_of(const Product &product) noexcept;
 Index rows_of(const Product &product) noexcept;
 Layout layout_of(const Model &model,
                  linalg::LinearSolver &solver,

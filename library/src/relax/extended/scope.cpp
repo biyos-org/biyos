@@ -25,6 +25,7 @@ namespace
 
 constexpr int kQuadratic = 2;
 constexpr int kPast = kQuadratic + 1;
+constexpr int kOutside = kPast + 1;
 constexpr Real kSquare = 2.0;
 
 struct Absent
@@ -92,6 +93,15 @@ std::optional<Error> refused_variable(const Model &model)
     return std::nullopt;
 }
 
+std::string_view fault_of(int degree) noexcept
+{
+    if (degree == kOutside)
+    {
+        return "an operator outside sums, products and squares";
+    }
+    return degree == kPast ? "an expression past degree two" : "";
+}
+
 int highest(std::span<const Offset> children, std::span<const int> degrees) noexcept
 {
     int degree = 0;
@@ -116,6 +126,8 @@ int degree_of(const Graph &graph, Offset node, std::span<const int> degrees)
 {
     const Operator op = graph.op(node);
     const std::span<const Offset> children = graph.children(node);
+    const int most = highest(children, degrees);
+    const bool linear = op == Operator::Sum || op == Operator::Negation || is_identity(graph, node);
     if (op == Operator::Constant)
     {
         return 0;
@@ -124,9 +136,9 @@ int degree_of(const Graph &graph, Offset node, std::span<const int> degrees)
     {
         return 1;
     }
-    if (op == Operator::Sum || op == Operator::Negation)
+    if (most == kOutside || linear)
     {
-        return highest(children, degrees);
+        return most;
     }
     if (op == Operator::Product)
     {
@@ -134,9 +146,9 @@ int degree_of(const Graph &graph, Offset node, std::span<const int> degrees)
     }
     if (op == Operator::ConstantPower && identical(graph.constant(node), kSquare))
     {
-        return (std::min)(kPast, 2 * highest(children, degrees));
+        return (std::min)(kPast, 2 * most);
     }
-    return kPast;
+    return kOutside;
 }
 
 std::vector<int> degrees_of(const Graph &graph)
@@ -156,14 +168,20 @@ std::optional<Error> refused_function(const Model &model)
     for (const Index function : used_functions(model))
     {
         const Offset root = model.roots(function, function + 1).front();
-        if (root != kNoRoot && degrees[to_size(root)] > kQuadratic)
+        const std::string_view fault = root == kNoRoot ? "" : fault_of(degrees[to_size(root)]);
+        if (!fault.empty())
         {
-            return refused(noun_of(Family::Function), function, "an expression past degree two");
+            return refused(noun_of(Family::Function), function, fault);
         }
     }
     return std::nullopt;
 }
 
+}
+
+bool is_identity(const Graph &graph, Offset node)
+{
+    return graph.op(node) == Operator::ConstantPower && identical(graph.constant(node), 1.0);
 }
 
 std::vector<Index> used_functions(const Model &model)

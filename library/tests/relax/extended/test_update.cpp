@@ -45,6 +45,8 @@ using biyos::to_index;
 using biyos::to_offset;
 using biyos::Tolerances;
 using biyos::Variable;
+using biyos::relax::Block;
+using biyos::relax::block_of;
 using biyos::relax::Layout;
 using biyos::relax::layout_of;
 using biyos::relax::model_of;
@@ -155,12 +157,13 @@ Model vacated(const Relaxation &relaxation, const Model &built)
     return model;
 }
 
-std::vector<bool> present(const Model &model, Index first)
+std::vector<bool> present(const Relaxation &relaxation)
 {
+    const Block block = block_of(relaxation.layout().products.front());
     std::vector<bool> rows;
-    for (Index row = first; row < model.n_constraints(); ++row)
+    for (const Index row : {block.below[0], block.below[1], block.above[0], block.above[1]})
     {
-        const auto [function, lower, upper] = model.constraint(row);
+        const auto [function, lower, upper] = relaxation.model().constraint(row);
         rows.push_back(bounded(lower) || bounded(upper));
     }
     return rows;
@@ -256,14 +259,15 @@ TEST_F(UpdateTest, ProductRows)
     Relaxation relaxation = crossed();
     update(relaxation, {{0.0, 2.0}, {1.0, 3.0}});
     const Model &model = relaxation.model();
-    EXPECT_EQ(row_of(model, 1), (Terms{{0, -1.0}, {1, 0.0}, {2, 1.0}}));
-    EXPECT_EQ(row_of(model, 2), (Terms{{0, -3.0}, {1, -2.0}, {2, 1.0}}));
-    EXPECT_EQ(row_of(model, 3), (Terms{{0, -1.0}, {1, -2.0}, {2, 1.0}}));
-    EXPECT_EQ(row_of(model, 4), (Terms{{0, -3.0}, {1, 0.0}, {2, 1.0}}));
-    EXPECT_DOUBLE_EQ(model.constraint(1).lower, 0.0);
-    EXPECT_DOUBLE_EQ(model.constraint(2).lower, -6.0);
-    EXPECT_DOUBLE_EQ(model.constraint(3).upper, -2.0);
-    EXPECT_DOUBLE_EQ(model.constraint(4).upper, 0.0);
+    const Block block = block_of(relaxation.layout().products.front());
+    EXPECT_EQ(row_of(model, block.below[0]), (Terms{{0, -1.0}, {1, 0.0}, {2, 1.0}}));
+    EXPECT_EQ(row_of(model, block.below[1]), (Terms{{0, -3.0}, {1, -2.0}, {2, 1.0}}));
+    EXPECT_EQ(row_of(model, block.above[0]), (Terms{{0, -1.0}, {1, -2.0}, {2, 1.0}}));
+    EXPECT_EQ(row_of(model, block.above[1]), (Terms{{0, -3.0}, {1, 0.0}, {2, 1.0}}));
+    EXPECT_DOUBLE_EQ(model.constraint(block.below[0]).lower, 0.0);
+    EXPECT_DOUBLE_EQ(model.constraint(block.below[1]).lower, -6.0);
+    EXPECT_DOUBLE_EQ(model.constraint(block.above[0]).upper, -2.0);
+    EXPECT_DOUBLE_EQ(model.constraint(block.above[1]).upper, 0.0);
     EXPECT_DOUBLE_EQ(model.variable(2).lower, 0.0);
     EXPECT_DOUBLE_EQ(model.variable(2).upper, 6.0);
 }
@@ -275,10 +279,11 @@ TEST_F(UpdateTest, SquareRows)
     Relaxation relaxation = relaxed(user);
     update(relaxation, {{-1.0, 2.0}, {-1.0, 1.0}});
     const Model &model = relaxation.model();
-    EXPECT_EQ(row_of(model, 1), (Terms{{2, -1.0}}));
-    EXPECT_EQ(model.constraint(1).upper, 0.0);
-    EXPECT_EQ(row_of(model, 2), (Terms{{0, -1.0}, {2, 1.0}}));
-    EXPECT_DOUBLE_EQ(model.constraint(2).upper, 2.0);
+    const Block block = block_of(relaxation.layout().products.front());
+    EXPECT_EQ(row_of(model, block.curve), (Terms{{2, -1.0}}));
+    EXPECT_EQ(model.constraint(block.curve).upper, 0.0);
+    EXPECT_EQ(row_of(model, block.secant), (Terms{{0, -1.0}, {2, 1.0}}));
+    EXPECT_DOUBLE_EQ(model.constraint(block.secant).upper, 2.0);
     EXPECT_DOUBLE_EQ(model.variable(2).lower, 0.0);
     EXPECT_DOUBLE_EQ(model.variable(2).upper, 4.0);
 }
@@ -312,15 +317,16 @@ TEST_F(UpdateTest, InfiniteFactor)
     const Model &model = relaxation.model();
     const Interval x(-1.0, 1.0);
     const std::vector<bool> all(4, true);
-    EXPECT_EQ(present(model, 1), all);
+    const Block block = block_of(relaxation.layout().products.front());
+    EXPECT_EQ(present(relaxation), all);
     update(relaxation, {x, {0.0, kInfinity}});
-    EXPECT_EQ(present(model, 1), (std::vector<bool>{true, false, true, false}));
-    EXPECT_EQ(row_of(model, 2), (Terms{{0, 0.0}, {1, 0.0}, {2, 1.0}}));
+    EXPECT_EQ(present(relaxation), (std::vector<bool>{true, false, true, false}));
+    EXPECT_EQ(row_of(model, block.below[1]), (Terms{{0, 0.0}, {1, 0.0}, {2, 1.0}}));
     EXPECT_EQ(model.variable(2).upper, kInfinity);
     update(relaxation, {x, x});
-    EXPECT_EQ(present(model, 1), all);
+    EXPECT_EQ(present(relaxation), all);
     update(relaxation, {x, Interval::entire()});
-    EXPECT_EQ(present(model, 1), std::vector<bool>(4, false));
+    EXPECT_EQ(present(relaxation), std::vector<bool>(4, false));
     EXPECT_EQ(model.variable(2).lower, -kInfinity);
 }
 
@@ -331,7 +337,7 @@ TEST_F(UpdateTest, ExtremeFactors)
     update(relaxation, {Interval::point(1e200), Interval::point(1e200)});
     EXPECT_TRUE(bounded(result.lower));
     EXPECT_EQ(result.upper, kInfinity);
-    EXPECT_EQ(present(relaxation.model(), 1), std::vector<bool>(4, false));
+    EXPECT_EQ(present(relaxation), std::vector<bool>(4, false));
     update(relaxation, {Interval::point(1e-200), Interval::point(1e-200)});
     EXPECT_LE(result.lower, 0.0);
     EXPECT_GT(result.upper, 0.0);

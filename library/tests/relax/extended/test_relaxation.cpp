@@ -6,6 +6,7 @@
 #include "fixture.hpp"
 #include "model/compare/compare.hpp"
 #include "model/model.hpp"
+#include "relax/extended/layout.hpp"
 #include "relax/extended/relaxation.hpp"
 
 #include <gtest/gtest.h>
@@ -22,11 +23,13 @@ namespace
 using biyos::difference;
 using biyos::Error;
 using biyos::ErrorKind;
+using biyos::Index;
 using biyos::kInfinity;
 using biyos::Model;
 using biyos::Offset;
 using biyos::Real;
 using biyos::TimingTree;
+using biyos::relax::block_of;
 using biyos::relax::Relaxation;
 using biyos::relax::relaxation_of;
 using biyos::test::add_expression;
@@ -107,7 +110,8 @@ TEST_F(RelaxationTest, Moved)
     Relaxation relaxation = std::move(source);
     relaxation.update(std::array{0.0, 0.0}, std::array{1.0, 1.0}, timing());
     EXPECT_EQ(relaxation.model().variable(2).lower, 0.0);
-    EXPECT_EQ(relaxation.model().constraint(1).lower, 0.0);
+    const Index row = block_of(relaxation.layout().products.front()).below[0];
+    EXPECT_EQ(relaxation.model().constraint(row).lower, 0.0);
 }
 
 TEST_F(RelaxationTest, Refused)

@@ -8,7 +8,9 @@
 
 #include <gtest/gtest.h>
 
+#include <algorithm>
 #include <array>
+#include <numeric>
 #include <tuple>
 #include <vector>
 
@@ -21,6 +23,9 @@ using biyos::Model;
 using biyos::ObjectiveSense;
 using biyos::Offset;
 using biyos::Real;
+using biyos::to_size;
+using biyos::relax::Block;
+using biyos::relax::block_of;
 using biyos::relax::is_square;
 using biyos::relax::kNoRow;
 using biyos::relax::Layout;
@@ -63,6 +68,35 @@ std::vector<Use> uses_of(const Layout &layout)
         uses.push_back(use_of(product));
     }
     return uses;
+}
+
+std::vector<Index> rows_in(const Block &block)
+{
+    std::vector<Index> rows{block.curve,
+                            block.secant,
+                            block.below[0],
+                            block.below[1],
+                            block.above[0],
+                            block.above[1]};
+    std::erase(rows, kNoRow);
+    std::ranges::sort(rows);
+    return rows;
+}
+
+void expect_block(const Product &product)
+{
+    const auto &[lower, upper] = product.sides;
+    const Block block = block_of(product);
+    std::vector<Index> rows(to_size(rows_of(product)));
+    std::iota(rows.begin(), rows.end(), product.first);
+    EXPECT_EQ(rows_in(block), rows);
+    EXPECT_EQ(block.end, product.first + rows_of(product));
+    EXPECT_EQ(block.curve != kNoRow, is_square(product) && lower);
+    EXPECT_EQ(block.secant != kNoRow, is_square(product) && upper);
+    EXPECT_EQ(block.below[0] != kNoRow, !is_square(product) && lower);
+    EXPECT_EQ(block.below[1] != kNoRow, !is_square(product) && lower);
+    EXPECT_EQ(block.above[0] != kNoRow, !is_square(product) && upper);
+    EXPECT_EQ(block.above[1] != kNoRow, !is_square(product) && upper);
 }
 
 class LayoutTest : public SolverFixture
@@ -236,6 +270,24 @@ TEST_F(LayoutTest, EnvelopeRows)
         row += rows_of(held);
     }
     EXPECT_EQ(row, 4 + 2 + 2 + 4);
+}
+
+TEST_F(LayoutTest, BlockRows)
+{
+    for (const Index column : {0, 1})
+    {
+        for (const bool lower : {false, true})
+        {
+            for (const bool upper : {false, true})
+            {
+                expect_block({.row = 0,
+                              .column = column,
+                              .result = 2,
+                              .sides = {.lower = lower, .upper = upper},
+                              .first = 4});
+            }
+        }
+    }
 }
 
 TEST_F(LayoutTest, FreeRow)
