@@ -27,6 +27,13 @@ bool vanishes(const QuadraticTerm &term) noexcept
     return is_zero(term.coefficient);
 }
 
+std::vector<QuadraticTerm> nonzero(std::span<const QuadraticTerm> terms)
+{
+    std::vector<QuadraticTerm> held;
+    std::ranges::remove_copy_if(terms, std::back_inserter(held), vanishes);
+    return held;
+}
+
 }
 
 Components::Components(Index variables,
@@ -37,10 +44,33 @@ Components::Components(Index variables,
 {
 }
 
+Curvature Components::curvature(std::span<const QuadraticTerm> terms)
+{
+    const Curvature whole = quadratic_curvature(terms, solver_, timing_, deadline_);
+    if (whole != Curvature::Unknown)
+    {
+        return whole;
+    }
+    Terms held = nonzero(terms);
+    connect(held);
+    const Curvature expected = common_of(held);
+    if (expected == Curvature::Unknown)
+    {
+        return Curvature::Unknown;
+    }
+    for (const std::span<const QuadraticTerm> component : grouped(held))
+    {
+        if (component.size() == terms.size() || !proves(component, expected))
+        {
+            return Curvature::Unknown;
+        }
+    }
+    return expected;
+}
+
 Split Components::split(std::span<const QuadraticTerm> terms)
 {
-    Terms held;
-    std::ranges::remove_copy_if(terms, std::back_inserter(held), vanishes);
+    const Terms held = nonzero(terms);
     connect(held);
     Split result{
         .convex = part(held, Curvature::Convex),
@@ -97,6 +127,16 @@ void Components::connect(std::span<const QuadraticTerm> terms) noexcept
     }
 }
 
+Curvature Components::common_of(std::span<const QuadraticTerm> terms) noexcept
+{
+    Curvature curvature = Curvature::Affine;
+    for (const QuadraticTerm &term : terms)
+    {
+        curvature = common(curvature, component_of(term).curvature);
+    }
+    return curvature;
+}
+
 bool Components::proves(std::span<const QuadraticTerm> terms, Curvature curvature)
 {
     return quadratic_curvature(terms, solver_, timing_, deadline_) == curvature;
@@ -136,18 +176,27 @@ Components::Terms Components::candidates(std::span<const QuadraticTerm> terms, C
     return found;
 }
 
-void Components::test_apart(Terms terms, Curvature curvature)
+Components::Groups Components::grouped(Terms &terms)
 {
     const auto root = [this](const QuadraticTerm &term) { return root_of(term.row); };
     std::ranges::stable_sort(terms, {}, root);
+    Groups groups;
     std::span<const QuadraticTerm> rest(terms);
     while (!rest.empty())
     {
         const auto end = std::ranges::upper_bound(rest, root(rest.front()), {}, root);
         const auto size = static_cast<std::size_t>(end - rest.begin());
-        const std::span<const QuadraticTerm> component = rest.first(size);
-        keep(component, size < terms.size() && proves(component, curvature));
+        groups.push_back(rest.first(size));
         rest = rest.subspan(size);
+    }
+    return groups;
+}
+
+void Components::test_apart(Terms terms, Curvature curvature)
+{
+    for (const std::span<const QuadraticTerm> component : grouped(terms))
+    {
+        keep(component, component.size() < terms.size() && proves(component, curvature));
     }
 }
 
