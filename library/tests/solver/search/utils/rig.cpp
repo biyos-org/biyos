@@ -81,7 +81,8 @@ NodeSolve solver_of(Rig &rig)
                                       rig.env.registry(),
                                       rig.lookup,
                                       rig.timing,
-                                      rig.deadline)};
+                                      rig.deadline),
+            rig.timing};
 }
 
 }
