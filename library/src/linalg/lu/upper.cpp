@@ -16,7 +16,7 @@ void check_room(bool room)
 {
     if (!room)
     {
-        throw Error(ErrorKind::Internal, "LU update", "ran out of room for U");
+        throw Error(ErrorKind::Internal, "LU", "ran out of room for U");
     }
 }
 

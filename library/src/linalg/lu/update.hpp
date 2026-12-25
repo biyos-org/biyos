@@ -17,7 +17,7 @@ enum class Update
 {
     Done,
     Unstable,
-    Full,
+    Stale,
 };
 
 struct Column
@@ -55,7 +55,10 @@ struct Counts
     Offset lower;
     Offset etas;
     Offset upper;
-    Offset touched;
+    Offset touched = 0;
+    Offset built = 0;
+
+    Offset pass() const noexcept { return lower + etas + upper; }
 };
 
 struct Candidate
@@ -84,6 +87,6 @@ void apply(Updates &updates,
            Index position,
            std::span<const Real> spike,
            const Spare &spare);
-Counts counts_of(Product product, Offset touched) noexcept;
+Counts counts_of(Product product) noexcept;
 
 }

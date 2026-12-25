@@ -61,8 +61,12 @@ std::span<const Index> Basis::header() const noexcept
     return header_;
 }
 
-Index Basis::logical(Index row) const noexcept
+Index Basis::logical(Index row) const
 {
+    if (row < 0 || to_size(row) >= header_.size())
+    {
+        refuse("row " + text_of(row) + " is out of range");
+    }
     return to_index(statuses_.size() - header_.size()) + row;
 }
 

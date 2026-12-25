@@ -31,6 +31,7 @@ class Factor
 {
   public:
     Factor(const Matrix &columns, const Tolerances &tolerances, Real u);
+    Factor(const Matrix &&columns, const Tolerances &tolerances, Real u) = delete;
 
     [[nodiscard]] linalg::Deficiency refactor(const Basis &basis, Timing timing);
     [[nodiscard]] Next replace(const Exchange &exchange, Real pivot);
@@ -40,7 +41,7 @@ class Factor
     Tally tally() const noexcept;
 
   private:
-    Offset load(std::span<const Index> header, Timing timing);
+    void load(std::span<const Index> header, Timing timing);
     linalg::lu::Update apply(const Exchange &exchange, Real pivot);
     Next answered(std::span<const Real> x);
     Next unstable();
@@ -51,7 +52,6 @@ class Factor
     linalg::Lu lu_;
     Tally tally_;
     Real u_;
-    Offset built_ = 0;
     Offset updated_ = 0;
     Offset passes_ = 0;
     bool ready_ = false;

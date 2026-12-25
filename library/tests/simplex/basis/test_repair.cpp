@@ -49,6 +49,7 @@ using biyos::test::Engine;
 using biyos::test::expect_solves;
 using biyos::test::failure;
 using biyos::test::held;
+using biyos::test::kThreshold;
 using biyos::test::matrix_of;
 using biyos::test::Setting;
 using biyos::test::statuses_of;
@@ -58,7 +59,6 @@ using biyos::test::view_of;
 using Given = std::vector<std::optional<Status>>;
 
 constexpr Real kNan = std::numeric_limits<Real>::quiet_NaN();
-constexpr Real kThreshold = 0.1;
 constexpr Index kSize = 12;
 constexpr std::uint64_t kSeeds = 40;
 

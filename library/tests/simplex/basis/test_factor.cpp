@@ -7,6 +7,7 @@
 #include "core/env/error.hpp"
 #include "core/numbers.hpp"
 #include "core/numeric/identical.hpp"
+#include "core/numeric/tolerances.hpp"
 #include "draws.hpp"
 #include "refusal.hpp"
 #include "setting.hpp"
@@ -20,6 +21,7 @@
 #include <limits>
 #include <string>
 #include <tuple>
+#include <type_traits>
 #include <utility>
 #include <vector>
 
@@ -32,24 +34,24 @@ using biyos::Index;
 using biyos::Offset;
 using biyos::Real;
 using biyos::to_index;
-using biyos::to_offset;
 using biyos::to_size;
+using biyos::Tolerances;
 using biyos::basis::Status;
 using biyos::linalg::Deficiency;
-using biyos::linalg::lu::Counts;
 using biyos::linalg::lu::Factors;
-using biyos::linalg::lu::indices_of;
 using biyos::simplex::Basis;
 using biyos::simplex::Exchange;
 using biyos::simplex::Factor;
 using biyos::simplex::Matrix;
 using biyos::simplex::Next;
+using biyos::test::basis_with;
 using biyos::test::below;
 using biyos::test::Column;
 using biyos::test::dense_column;
 using biyos::test::Engine;
 using biyos::test::expect_solves;
 using biyos::test::failure;
+using biyos::test::kThreshold;
 using biyos::test::largest;
 using biyos::test::matrix_of;
 using biyos::test::multiplier_violations;
@@ -60,13 +62,11 @@ using biyos::test::Term;
 using biyos::test::unit_vector;
 using biyos::test::view_of;
 
-constexpr Real kThreshold = 0.1;
 constexpr Real kRatio = 0.1;
 constexpr Index kExtras = 3;
 constexpr Index kDense = 6;
 constexpr Index kSize = 40;
 constexpr std::uint64_t kSeeds = 4;
-constexpr Offset kVisits = 5;
 
 struct Choice
 {
@@ -87,29 +87,6 @@ struct Meter
     bool rises(Offset next) const { return (total + next) * passes > total * (passes + 1); }
     bool above(const Meter &other) const { return total * other.passes > other.total * passes; }
 };
-
-Offset pass_of(const Factor &factor)
-{
-    const Counts counts = factor.lu().counts();
-    return counts.lower + counts.etas + counts.upper;
-}
-
-Offset built_of(const Factor &factor, const Matrix &columns, const Basis &basis)
-{
-    const Factors &factors = factor.lu().factors();
-    Offset work = 0;
-    for (Index k = 0; k < to_index(factors.pivots.size()); ++k)
-    {
-        const std::size_t lower = indices_of(factors.lower, k).size();
-        const std::size_t upper = indices_of(factors.upper, k).size();
-        work += to_offset(lower * upper + lower + upper + 1);
-    }
-    for (const Index j : basis.header())
-    {
-        work += j < columns.pattern.width() ? to_offset(columns.pattern.column(j).size()) : 0;
-    }
-    return kVisits * work;
-}
 
 Index leaving(const std::vector<Real> &x, Engine &engine)
 {
@@ -149,13 +126,12 @@ class Sequence
     {
         const Deficiency deficiency = factor_.refactor(basis_, setting_.timing);
         EXPECT_TRUE(deficiency.rejected.empty());
-        meter_ = Meter{};
-        meter_.total = built_of(factor_, columns_, basis_);
+        meter_ = Meter{.total = factor_.lu().counts().built};
     }
 
     std::vector<Real> solved(std::vector<Real> x)
     {
-        meter_.add(pass_of(factor_));
+        meter_.add(factor_.lu().counts().pass());
         EXPECT_EQ(factor_.solve(x), Next::Continue);
         return x;
     }
@@ -178,7 +154,7 @@ class Sequence
 
     Next replace(const Choice &choice)
     {
-        meter_.add(pass_of(factor_));
+        meter_.add(factor_.lu().counts().pass());
         const Next next = factor_.replace(choice.exchange, choice.pivot);
         if (next == Next::Continue || next == Next::Refactor)
         {
@@ -216,6 +192,21 @@ Matrix dense_matrix(Index size)
     return matrix_of(size, columns);
 }
 
+Matrix poor_matrix()
+{
+    return matrix_of(7,
+                     {
+                         {{0, 1.0}},
+                         {{0, 1.0}, {1, 0x1p-26}},
+                         {{0, 0x1p-20}, {1, 1.0}, {2, 1.0}},
+                         {{3, 1.0}, {4, 3.0}, {5, 3.0}, {6, 3.0}},
+                         {{3, 1.0}, {4, 3.0}, {5, -3.0}, {6, 2.0}},
+                         {{4, 1.0}, {5, 2.0}, {6, 4.0}},
+                         {{4, 2.0}, {5, -1.0}, {6, 3.0}},
+                         {{0, 1.0}},
+                     });
+}
+
 template <typename Action> std::string refused(Action action)
 {
     return failure(action, ErrorKind::Internal);
@@ -228,6 +219,10 @@ class FactorTest : public testing::Test
 };
 
 }
+
+static_assert(std::is_constructible_v<Factor, Matrix &, const Tolerances &, Real>);
+static_assert(!std::is_constructible_v<Factor, Matrix, const Tolerances &, Real>);
+static_assert(!std::is_constructible_v<Factor, const Matrix, const Tolerances &, Real>);
 
 TEST_F(FactorTest, Slack)
 {
@@ -283,7 +278,7 @@ TEST_F(FactorTest, Amortised)
             const Next next = sequence.replace(sequence.draw(engine));
             ASSERT_EQ(sequence.updates(), before + 1);
             EXPECT_FALSE(sequence.meter().above(last));
-            const bool rises = sequence.meter().rises(pass_of(sequence.factor()));
+            const bool rises = sequence.meter().rises(sequence.factor().lu().counts().pass());
             EXPECT_EQ(next, rises ? Next::Refactor : Next::Continue);
             last = sequence.meter();
             if (next != Next::Continue)
@@ -338,6 +333,27 @@ TEST_F(FactorTest, Full)
     expect_solves(factor.lu(), view_of(sequence.columns(), sequence.basis()));
 }
 
+TEST_F(FactorTest, Stale)
+{
+    const Matrix columns = poor_matrix();
+    const Exchange exchange{.position = 0, .entering = 7, .leaving = Status::Lower};
+    for (const Real u : {kThreshold, 1.0})
+    {
+        SCOPED_TRACE("threshold " + std::to_string(u));
+        Basis basis = basis_with(7, 15, {0, 1, 2, 3, 4, 5, 6});
+        Factor factor(columns, setting_.tolerances, u);
+        ASSERT_TRUE(factor.refactor(basis, setting_.timing).rejected.empty());
+        EXPECT_EQ(factor.replace(exchange, 1.0), Next::Refactor);
+        EXPECT_TRUE(factor.lu().updates().etas.steps.empty());
+        std::vector<Real> x(7, 1.0);
+        refused([&] { std::ignore = factor.solve(x); });
+        basis.exchange(exchange);
+        ASSERT_TRUE(factor.refactor(basis, setting_.timing).rejected.empty());
+        EXPECT_EQ(multiplier_violations(factor.lu().factors(), 1.0) > 0, u < 1.0);
+        expect_solves(factor.lu(), view_of(columns, basis));
+    }
+}
+
 TEST_F(FactorTest, Unstable)
 {
     Engine engine(3);
@@ -379,8 +395,6 @@ TEST_F(FactorTest, Overflow)
     EXPECT_EQ(sequence.factor().solve(x), Next::Reject);
     x = {0x1p900};
     EXPECT_EQ(sequence.factor().solve_transposed(x), Next::Reject);
-    x = {std::numeric_limits<Real>::quiet_NaN()};
-    EXPECT_EQ(sequence.factor().solve(x), Next::Reject);
     x = {tiny};
     EXPECT_EQ(sequence.factor().solve(x), Next::Continue);
     EXPECT_TRUE(identical(x[0], 1.0));
@@ -396,6 +410,28 @@ TEST_F(FactorTest, OverflowRaised)
     sequence.refactor();
     x = {0x1p900};
     EXPECT_EQ(sequence.factor().solve(x), Next::Reject);
+}
+
+TEST_F(FactorTest, Nonfinite)
+{
+    Engine engine(6);
+    Sequence sequence(setting_, random_matrix(engine, kSize, kExtras), kThreshold);
+    Factor &factor = sequence.factor();
+    const Real infinite = std::numeric_limits<Real>::infinity();
+    const std::string expected =
+        "internal error: basis factor: entry 3 of the right-hand side is not finite";
+    for (const Real bad : {infinite, -infinite, std::numeric_limits<Real>::quiet_NaN()})
+    {
+        SCOPED_TRACE(bad);
+        std::vector<Real> x(to_size(kSize), 1.0);
+        x[3] = bad;
+        x[5] = bad;
+        EXPECT_EQ(refused([&] { std::ignore = factor.solve(x); }), expected);
+        EXPECT_EQ(refused([&] { std::ignore = factor.solve_transposed(x); }), expected);
+        EXPECT_TRUE(identical(x[2], 1.0));
+        sequence.solved(std::vector<Real>(to_size(kSize), 1.0));
+    }
+    EXPECT_EQ(factor.lu().counts().touched, 3 * factor.lu().counts().pass());
 }
 
 TEST_F(FactorTest, Unready)
@@ -423,11 +459,38 @@ TEST_F(FactorTest, OutOfRange)
         };
         std::ignore = factor.replace(exchange, 1.0);
     };
-    refused([&] { replace(0, -1); });
-    failure([&] { replace(0, 2 * kSize); }, ErrorKind::InvalidArgument);
+    const Index last = sequence.basis().logical(kSize - 1);
+    for (const Index entering : {-1, last + 1, (std::numeric_limits<Index>::max)()})
+    {
+        const std::string name = "variable " + std::to_string(entering);
+        EXPECT_EQ(refused([&] { replace(0, entering); }),
+                  "internal error: basis factor: " + name + " is out of range");
+    }
     failure([&] { replace(-1, 0); }, ErrorKind::InvalidArgument);
     failure([&] { replace(kSize, 0); }, ErrorKind::InvalidArgument);
     expect_solves(factor.lu(), view_of(sequence.columns(), sequence.basis()));
+}
+
+TEST_F(FactorTest, Statuses)
+{
+    const Matrix columns = matrix_of(2, {{{0, 1.0}}});
+    Factor factor(columns, setting_.tolerances, kThreshold);
+    const Basis fitting = basis_with(2, 3, {0, 2});
+    ASSERT_TRUE(factor.refactor(fitting, setting_.timing).rejected.empty());
+    const std::vector<Basis> misfits{
+        basis_with(2, 4, {0, 2}),
+        basis_with(2, 2, {0, 1}),
+        basis_with(0, 0, {}),
+    };
+    for (const Basis &misfit : misfits)
+    {
+        const std::string count = std::to_string(misfit.statuses().size());
+        const std::string message =
+            refused([&] { std::ignore = factor.refactor(misfit, setting_.timing); });
+        EXPECT_EQ(message, "internal error: basis factor: " + count + " statuses for 3 variables");
+        expect_solves(factor.lu(), view_of(columns, fitting));
+    }
+    EXPECT_EQ(factor.tally().refactors, 1);
 }
 
 TEST_F(FactorTest, Empty)

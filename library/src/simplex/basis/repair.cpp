@@ -2,7 +2,6 @@
 
 #include "core/env/error.hpp"
 #include "core/text/text.hpp"
-#include "linalg/sparse/columns.hpp"
 
 #include <string>
 #include <utility>
@@ -14,7 +13,6 @@ namespace
 {
 
 using basis::Status;
-using linalg::Columns;
 
 [[noreturn]] void refuse(const std::string &reason)
 {
@@ -115,23 +113,6 @@ std::vector<Swap> repair(Basis &basis,
         swaps.push_back({.position = position, .rejected = rejected, .logical = logical});
     }
     return swaps;
-}
-
-Padded padded(const Columns &pattern, std::span<const Index> header)
-{
-    const Index empty = pattern.width();
-    std::vector<Offset> starts(pattern.starts().begin(), pattern.starts().end());
-    starts.push_back(pattern.entries());
-    std::vector<Index> rows(pattern.rows().begin(), pattern.rows().end());
-    std::vector<Index> chosen;
-    chosen.reserve(header.size());
-    for (const Index j : header)
-    {
-        const Index shifted = j < empty ? j : j + 1;
-        chosen.push_back(j == kVacant ? empty : shifted);
-    }
-    return Padded{.pattern = Columns(pattern.height(), std::move(starts), std::move(rows)),
-                  .chosen = std::move(chosen)};
 }
 
 }

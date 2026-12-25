@@ -28,7 +28,7 @@ struct Fill
 
 void check_rows(std::span<const Index> rows, Index size, Marks &marks)
 {
-    ++marks.stamp;
+    next(marks);
     for (const Index i : rows)
     {
         if (i < 0 || i >= size)
@@ -37,7 +37,7 @@ void check_rows(std::span<const Index> rows, Index size, Marks &marks)
         }
         if (repeated(marks, i))
         {
-            refuse("column", repeat_of(i));
+            refuse("column", repeat_text(i));
         }
     }
 }
@@ -222,13 +222,12 @@ Update judge(const Tolerances &tolerances,
     const Real floor = Tolerances::pivot_floor(small, candidate.norm);
     const Real pivot = candidate.diagonal / updates.upper.diagonal[to_size(candidate.step)];
     const bool pivotal = std::abs(candidate.diagonal) > floor;
-    const bool stable =
-        Tolerances::agree(pivot, change.pivot) && Tolerances::refinable(candidate.growth);
-    if (!pivotal || !stable)
+    if (!pivotal || !Tolerances::agree(pivot, change.pivot))
     {
         return Update::Unstable;
     }
-    return candidate.entries > updates.room ? Update::Full : Update::Done;
+    const bool fits = candidate.entries <= updates.room;
+    return fits && Tolerances::refinable(candidate.growth) ? Update::Done : Update::Stale;
 }
 
 void apply(Updates &updates,
@@ -252,12 +251,11 @@ void apply(Updates &updates,
     updates.room -= candidate.entries;
 }
 
-Counts counts_of(Product product, Offset touched) noexcept
+Counts counts_of(Product product) noexcept
 {
     return Counts{.lower = to_offset(product.factors.lower.indices.size()),
                   .etas = entries_of(product.etas),
-                  .upper = product.upper.entries + to_offset(product.upper.diagonal.size()),
-                  .touched = touched};
+                  .upper = product.upper.entries + to_offset(product.upper.diagonal.size())};
 }
 
 }

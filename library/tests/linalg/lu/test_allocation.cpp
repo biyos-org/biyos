@@ -117,7 +117,7 @@ TEST(AllocationTest, Replace)
     std::vector<Real> x(to_size(kLarge), 1.0);
     std::vector<Real> y(to_size(kLarge), 0.0);
     std::size_t refused = 0;
-    std::size_t full = 0;
+    std::size_t stale = 0;
     std::size_t done = 0;
     const std::size_t first = allocations();
     for (Index position = 0; position < kLarge; ++position)
@@ -130,12 +130,12 @@ TEST(AllocationTest, Replace)
         refused += lu.replace(position, column, 2.0 * y[to_size(row)]) == Update::Unstable;
         const Update update = lu.replace(position, column, y[to_size(row)]);
         done += update == Update::Done;
-        full += update == Update::Full;
+        stale += update == Update::Stale;
         lu.solve(x);
         lu.solve_transposed(x);
     }
     EXPECT_EQ(allocations(), first);
     EXPECT_GT(done, 0U);
     EXPECT_GT(refused, 0U);
-    EXPECT_GT(full, 0U);
+    EXPECT_GT(stale, 0U);
 }

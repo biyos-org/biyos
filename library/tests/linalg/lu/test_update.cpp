@@ -96,7 +96,7 @@ struct Tally
 {
     Index done = 0;
     Index unstable = 0;
-    Index full = 0;
+    Index stale = 0;
 };
 
 struct Snapshot
@@ -321,8 +321,8 @@ void count(Tally &tally, Update update)
     case Update::Unstable:
         ++tally.unstable;
         return;
-    case Update::Full:
-        ++tally.full;
+    case Update::Stale:
+        ++tally.stale;
         return;
     }
 }
@@ -331,7 +331,7 @@ Counts recount(const Lu &lu)
 {
     const Factors &factors = lu.factors();
     const Updates &updates = lu.updates();
-    Counts counts{.lower = 0, .etas = 0, .upper = to_offset(factors.pivots.size()), .touched = 0};
+    Counts counts{.lower = 0, .etas = 0, .upper = to_offset(factors.pivots.size())};
     for (std::size_t k = 0; k < factors.pivots.size(); ++k)
     {
         counts.lower += to_offset(indices_of(factors.lower, to_index(k)).size());
@@ -510,7 +510,7 @@ TEST_F(LuUpdateTest, Restore)
         }
     }
     EXPECT_GT(tally.done, 0);
-    EXPECT_EQ(tally.full, 0);
+    EXPECT_EQ(tally.stale, 0);
 }
 
 TEST_F(LuUpdateTest, Itself)
@@ -551,7 +551,7 @@ TEST_F(LuUpdateTest, Overflowed)
     factored(lu, basis);
     const Snapshot before = snapshot_of(lu);
     const Entering a{.rows = {0, 1, 2}, .values = {1e308, -1e308, 1e308}};
-    EXPECT_EQ(lu.replace(2, a.column(), 1e308), Update::Unstable);
+    EXPECT_EQ(lu.replace(2, a.column(), 1e308), Update::Stale);
     expect_unchanged(lu, before);
     expect_solves(lu, basis);
 }
@@ -576,7 +576,7 @@ TEST_F(LuUpdateTest, Nonfinite)
     };
     for (const Entering &a : lost)
     {
-        EXPECT_EQ(lu.replace(3, a.column(), 1e300), Update::Unstable);
+        EXPECT_EQ(lu.replace(3, a.column(), 1e300), Update::Stale);
         expect_unchanged(lu, before);
     }
     const Entering finite{.rows = {1, 3}, .values = {8e307, 1e300}};
@@ -639,7 +639,7 @@ TEST_F(LuUpdateTest, Room)
     Upper upper;
     load(upper, lu.factors(), 2, 0);
     insert(upper, 0, 1, 1.0);
-    const std::string expected = "internal error: LU update: ran out of room for U";
+    const std::string expected = "internal error: LU: ran out of room for U";
     EXPECT_EQ(failure([&] { insert(upper, 1, 0, 1.0); }, ErrorKind::Internal), expected);
     EXPECT_EQ(failure([&] { reserve_column(upper, 0, 3); }, ErrorKind::Internal), expected);
 }
@@ -722,7 +722,7 @@ TEST_F(LuUpdateTest, Store)
         const Offset room = tight.updates().room;
         const Snapshot before = snapshot_of(tight);
         full = consumed > room;
-        EXPECT_EQ(tight.replace(position, a.column(), pivot), full ? Update::Full : Update::Done);
+        EXPECT_EQ(tight.replace(position, a.column(), pivot), full ? Update::Stale : Update::Done);
         EXPECT_EQ(tight.updates().room, full ? room : room - consumed);
         if (full)
         {
@@ -741,7 +741,7 @@ TEST_F(LuUpdateTest, NoStore)
     EXPECT_EQ(lu.updates().room, 0);
     const Snapshot before = snapshot_of(lu);
     const Entering a = column_of(basis, logical_for(lu, basis, 0));
-    EXPECT_EQ(lu.replace(0, a.column(), pivot_of(lu, 0, a)), Update::Full);
+    EXPECT_EQ(lu.replace(0, a.column(), pivot_of(lu, 0, a)), Update::Stale);
     expect_unchanged(lu, before);
 }
 
@@ -752,6 +752,8 @@ TEST_F(LuUpdateTest, Counts)
     Lu lu(tolerances_, kStore);
     refactor(lu, basis);
     EXPECT_EQ(lu.counts().touched, 0);
+    const Offset built = lu.counts().built;
+    EXPECT_GT(built, 0);
     for (Index s = 0; s < kWide / 2; ++s)
     {
         const Index position = below(engine, kWide);
@@ -761,12 +763,14 @@ TEST_F(LuUpdateTest, Counts)
         EXPECT_EQ(counts.lower, expected.lower);
         EXPECT_EQ(counts.etas, expected.etas);
         EXPECT_EQ(counts.upper, expected.upper);
+        EXPECT_EQ(counts.built, built);
         std::vector<Real> x(to_size(kWide), 1.0);
-        const Offset touched = counts.lower + counts.etas + counts.upper;
+        const Offset pass = expected.lower + expected.etas + expected.upper;
+        EXPECT_EQ(counts.pass(), pass);
         lu.solve(x);
-        EXPECT_EQ(lu.counts().touched, counts.touched + touched);
+        EXPECT_EQ(lu.counts().touched, counts.touched + pass);
         lu.solve_transposed(x);
-        EXPECT_EQ(lu.counts().touched, counts.touched + 2 * touched);
+        EXPECT_EQ(lu.counts().touched, counts.touched + 2 * pass);
     }
     refactor(lu, basis);
     EXPECT_EQ(lu.counts().touched, 0);

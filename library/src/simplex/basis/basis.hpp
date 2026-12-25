@@ -25,7 +25,7 @@ class Basis
 
     std::span<const basis::Status> statuses() const noexcept;
     std::span<const Index> header() const noexcept;
-    Index logical(Index row) const noexcept;
+    Index logical(Index row) const;
     void move(Index variable, basis::Status status);
     void exchange(const Exchange &change);
     void fill(Index position, Index entering);

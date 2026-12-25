@@ -30,12 +30,12 @@ using biyos::simplex::Next;
 using biyos::test::allocations;
 using biyos::test::dense_column;
 using biyos::test::Engine;
+using biyos::test::kThreshold;
 using biyos::test::largest;
 using biyos::test::random_matrix;
 using biyos::test::Setting;
 using biyos::test::slack_basis;
 
-constexpr Real kThreshold = 0.1;
 constexpr Index kSize = 200;
 constexpr Index kExtras = 6;
 
@@ -57,12 +57,15 @@ TEST(AllocationTest, Exchange)
     EXPECT_TRUE(factor.refactor(basis, setting.timing).rejected.empty());
     Counted counted;
     std::vector<Real> x(to_size(kSize));
+    std::vector<Real> y(to_size(kSize));
     for (Index j = 0; j < kSize; ++j)
     {
         const std::vector<Real> column = dense_column(columns, j);
         const std::size_t first = allocations();
         std::ranges::copy(column, x.begin());
+        std::ranges::copy(column, y.begin());
         EXPECT_EQ(factor.solve(x), Next::Continue);
+        EXPECT_EQ(factor.solve_transposed(y), Next::Continue);
         const Index position = largest(x);
         const Exchange exchange{.position = position, .entering = j, .leaving = Status::Lower};
         const Next next = factor.replace(exchange, x[to_size(position)]);
