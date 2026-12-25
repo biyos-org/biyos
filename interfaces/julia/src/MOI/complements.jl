@@ -126,6 +126,10 @@ function MOI.delete(opt::Optimizer, c::Complement{<:VectorForm})
     return nothing
 end
 
+function record(opt::Optimizer, c::Complement)
+    return LibBiyos.BIYOS_index(opt.complements.positions[c.value])
+end
+
 """
     records(opt, c)
 
@@ -133,7 +137,7 @@ The biyos complements of `c`, one for each pair, as the first and one past the
 last. They are added and deleted together, so nothing comes between them.
 """
 function records(opt::Optimizer, c::Complement)
-    beg = opt.complements.positions[c.value]
+    beg = record(opt, c)
     return beg, beg + length(opt.pairings[c.value].paired)
 end
 

@@ -259,3 +259,47 @@ end
     left = MOI.Utilities.remove_variable(f, x[1])
     @test value_of(read, x, QUARTET) ≈ value_of(left, x, QUARTET)
 end
+
+@testset "named complement" begin
+    opt, x, f, c = complement_of(:affine)
+    second = MOI.add_constraint(opt, f, complements(4))
+    row = MOI.add_constraint(opt, 1.0x[1], MOI.LessThan(1.0))
+    name = MOI.ConstraintName()
+    F, S = typeof(f), MOI.Complements
+    listed = MOI.ListOfConstraintAttributesSet{F,S}()
+    @test MOI.supports(opt, name, typeof(c))
+    @test MOI.get(opt, name, c) == ""
+    @test isempty(MOI.get(opt, listed))
+    MOI.set.(opt, name, [c, second, row], ["balance", "market", "supply"])
+    @test MOI.get(opt, listed) == [name]
+    @test MOI.get.(opt, name, [c, second, row]) ==
+          ["balance", "market", "supply"]
+    @test MOI.get(opt, MOI.ConstraintIndex, "market") == second
+    @test MOI.get(opt, typeof(c), "market") == second
+    @test MOI.get(opt, typeof(row), "market") === nothing
+    @test MOI.get(opt, typeof(c), "supply") === nothing
+    @test MOI.get(opt, MOI.ConstraintIndex, "supply") == row
+    @test MOI.get(opt, MOI.ConstraintIndex, "none") === nothing
+    MOI.delete(opt, c)
+    @test MOI.get(opt, name, second) == "market"
+    @test MOI.get(opt, MOI.ConstraintIndex, "market") == second
+    @test MOI.get(opt, MOI.ConstraintIndex, "balance") === nothing
+    MOI.set(opt, name, second, "")
+    @test MOI.get(opt, name, second) == ""
+end
+
+@testset "name held twice" begin
+    opt, x, f, c = complement_of(:affine)
+    second = MOI.add_constraint(opt, f, complements(4))
+    row = MOI.add_constraint(opt, 1.0x[1], MOI.LessThan(1.0))
+    name = MOI.ConstraintName()
+    kinds = (MOI.ConstraintIndex, typeof(c), typeof(row))
+    for other in (second, row)
+        MOI.set.(opt, name, [c, other], "supply")
+        for kind in kinds
+            @test_throws ErrorException MOI.get(opt, kind, "supply")
+        end
+        MOI.set(opt, name, other, "")
+        @test MOI.get(opt, MOI.ConstraintIndex, "supply") == c
+    end
+end
