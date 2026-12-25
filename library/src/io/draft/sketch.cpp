@@ -16,6 +16,7 @@
 #include <algorithm>
 #include <cstddef>
 #include <numeric>
+#include <span>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -45,9 +46,10 @@ void name_model(Draft &draft, const Model &model)
     draft.name = *name;
 }
 
-bool any_free(const Model &model)
+bool any_free(std::span<const Constraint> rows)
 {
-    return std::ranges::any_of(model.constraints(0, model.n_constraints()), is_free);
+    const auto free = [](const Constraint &row) { return is_free(row); };
+    return std::ranges::any_of(rows, free);
 }
 
 Index add_objective(Draft &draft, const Model &model, const Taken &taken)
@@ -86,7 +88,7 @@ Index objective_place(const Model &model)
     {
         ++place;
     }
-    return std::ranges::any_of(model.constraints(0, place), is_free) ? 0 : place;
+    return any_free(model.constraints(0, place)) ? 0 : place;
 }
 
 std::vector<Index> add_rows(Draft &draft, const Model &model)
@@ -103,7 +105,7 @@ std::vector<Index> add_rows(Draft &draft, const Model &model)
     {
         functions.push_back(add_objective(draft, model, taken));
     }
-    else if (any_free(model))
+    else if (any_free(model.constraints(0, model.n_constraints())))
     {
         draft.rows.push_back(free_row(0.0));
         draft.row_names.add(fresh("OBJ", taken));

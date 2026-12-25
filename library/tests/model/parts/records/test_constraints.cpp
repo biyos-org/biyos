@@ -20,6 +20,7 @@ using biyos::Constraint;
 using biyos::ErrorKind;
 using biyos::Family;
 using biyos::Index;
+using biyos::is_free;
 using biyos::Model;
 using biyos::Offset;
 using biyos::Real;
@@ -102,6 +103,14 @@ TEST(ConstraintTest, Free)
     EXPECT_TRUE(is_free(added[0]));
     EXPECT_FALSE(is_free(added[1]));
     EXPECT_FALSE(is_free(added[2]));
+}
+
+TEST(ConstraintTest, FreeBounds)
+{
+    EXPECT_TRUE(is_free(-kInfinity, kInfinity));
+    EXPECT_FALSE(is_free(-kInfinity, 4.0));
+    EXPECT_FALSE(is_free(4.0, kInfinity));
+    EXPECT_FALSE(is_free(4.0, 4.0));
 }
 
 TEST(ConstraintTest, Equality)

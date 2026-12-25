@@ -210,6 +210,7 @@ def test_propagated(model):
         assert res.gettrm() == Termination.INFEASIBLE
         assert res.getclm() == Claim.GLOBAL
         assert res.getprim() == ResultStatus.INFEASIBLE
+        assert res.getbnd() == math.inf
         assert near(res.getx(x), [2.0])
 
 

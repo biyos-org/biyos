@@ -4,6 +4,7 @@
 #include "core/env/env.hpp"
 #include "core/env/status.hpp"
 #include "core/numbers.hpp"
+#include "core/numeric/limits.hpp"
 #include "core/numeric/tolerances.hpp"
 #include "core/options/lookup.hpp"
 #include "core/options/options.hpp"
@@ -191,7 +192,7 @@ Result refuted(nlp::Problem &problem, const mpcc::Lift &lifted)
         .dual = ResultStatus::Unknown,
         .claim = Claim::Global,
         .objective = objective,
-        .bound = problem.sense() * kNoBound,
+        .bound = problem.sense() * kInfinity,
         .point = std::move(point),
         .report = {.status = TerminationStatus::Infeasible, .claim = Claim::Global, .checks = {}}};
 }

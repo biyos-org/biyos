@@ -27,6 +27,7 @@ using biyos::noun_of;
 using biyos::Objective;
 using biyos::Offset;
 using biyos::Real;
+using biyos::record_of;
 using biyos::SpecialOrderedSetKind;
 using biyos::Variable;
 using biyos::VariableKind;
@@ -226,6 +227,18 @@ TEST(NameTest, Unnamed)
         EXPECT_EQ(lookup_refusal(model, family, "x"), unresolved(family, "x", "unknown"));
         EXPECT_EQ(refusal([&] { model.name_of(family, 3); }), prefixed(family, 3, "unknown"));
         EXPECT_EQ(refusal([&] { model.name_of(family, -1); }), prefixed(family, -1, "unknown"));
+    }
+}
+
+TEST(NameTest, Records)
+{
+    for (const Family family : kFamilies)
+    {
+        Model model = sized(2);
+        name(model, family, {1}, {"demand"});
+        EXPECT_EQ(record_of(model, family, 0), std::string(noun_of(family)) + " 0");
+        EXPECT_EQ(record_of(model, family, 1), std::string(noun_of(family)) + " 'demand'");
+        EXPECT_EQ(refusal([&] { record_of(model, family, 2); }), prefixed(family, 2, "unknown"));
     }
 }
 

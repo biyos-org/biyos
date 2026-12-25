@@ -514,6 +514,7 @@ TEST_P(SolveTest, Infeasible)
         EXPECT_EQ(result.primal, ResultStatus::Infeasible) << correction;
         EXPECT_EQ(result.dual, ResultStatus::Certificate) << correction;
         EXPECT_EQ(result.claim, Claim::Global) << correction;
+        EXPECT_EQ(result.bound, -kInfinity) << correction;
         const Check &certificate = check_of(result.report, biyos::stopping::kCertificate);
         EXPECT_EQ(certificate.verdict, Verdict::Passed) << correction;
         EXPECT_EQ(check_of(result.report, "iterations").verdict, Verdict::Failed) << correction;

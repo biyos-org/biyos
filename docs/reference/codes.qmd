@@ -44,7 +44,7 @@ A solve also sends these:
 
 | Module | Level | Sent when |
 | --- | --- | --- |
-| `propagate` | info | Bound propagation proves the model infeasible, with a text such as `constraint 2 proves the box empty`. The fields are `family`, `constraint` or `variable`, and `index`, its index. |
+| `propagate` | info | Bound propagation proves the model infeasible, with a text such as `constraint 'demand' proves the box empty`, or `constraint 2 proves the box empty` for one without a name. The fields are `family`, `constraint` or `variable`, and `index`, its index. |
 | [`presolve`]{.module} | info | Presolve is done. The text and the fields hold its [counts](#sec-sent-presolve). |
 | [`presolve`]{.module} | info | Presolve proves the model infeasible, with a text such as `constraint 'c' cannot be met, so the model is infeasible`. The fields name the [conflict](#sec-sent-presolve). |
 | [`presolve`]{.module} | warning | Presolve leaves a [conflict](#sec-sent-presolve) it does not prove, with a text such as `constraint 'c' cannot be met after presolve, so the solve runs without presolve`. |
@@ -175,7 +175,7 @@ Unless the option `prop_tighten` is off, a solve starts with bound propagation (
 
 : Fields of a pass
 
-The first pass walks every constraint on a function without a callback, and a later one those of them with a variable whose bound the pass before moved. Propagation stops after a pass that moves no bound, after `prop_passes` passes, once it proves the model infeasible, or when a time limit or `BIYOS_interrupt` stops the solve. The bounds as given may prove it before the first pass, and no iteration event is sent then.
+The first pass walks every constraint that has a finite bound and whose function has no callback, and a later one those of them with a variable whose bound the pass before moved. Propagation stops after a pass that moves no bound, after `prop_passes` passes, once it proves the model infeasible, or when a time limit or `BIYOS_interrupt` stops the solve. The bounds as given may prove it before the first pass, and no iteration event is sent then.
 
 ### Nodes {#sec-sent-nodes}
 

@@ -71,7 +71,7 @@ Tightening Fbbt::tighten(const Bounds &box, Timing timing, const Deadline *deadl
     }
     if (proof)
     {
-        report(timing.stream, *proof);
+        report(timing.stream, model_, *proof);
         return {.empty = true, .passes = pass};
     }
     sweep.finish(box);

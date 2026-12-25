@@ -37,9 +37,14 @@ void check(Index index, const Constraint &constraint, Index functions)
 
 }
 
+bool is_free(Real lower, Real upper) noexcept
+{
+    return std::isinf(lower) && std::isinf(upper);
+}
+
 bool is_free(const Constraint &constraint) noexcept
 {
-    return std::isinf(constraint.lower) && std::isinf(constraint.upper);
+    return is_free(constraint.lower, constraint.upper);
 }
 
 Index Model::n_constraints() const noexcept

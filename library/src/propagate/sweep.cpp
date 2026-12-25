@@ -11,6 +11,7 @@
 #include "expr/analysis/narrowing/narrowing.hpp"
 #include "expr/analysis/narrowing/powers.hpp"
 #include "expr/forms/terms.hpp"
+#include "expr/graph/compact.hpp"
 #include "expr/graph/graph.hpp"
 #include "expr/graph/node.hpp"
 #include "model/model.hpp"
@@ -36,16 +37,6 @@ constexpr Real kSquare = 2.0;
 bool same(Interval a, Interval b) noexcept
 {
     return identical(a.lower(), b.lower()) && identical(a.upper(), b.upper());
-}
-
-std::size_t arity_of(const Graph &graph) noexcept
-{
-    std::size_t widest = 0;
-    for (Offset node = 0; node < graph.size(); ++node)
-    {
-        widest = (std::max)(widest, graph.children(node).size());
-    }
-    return widest;
 }
 
 Interval enclosure(Real constant,
@@ -79,7 +70,7 @@ Sweep::Sweep(const Model &model, const Rows &rows, const Tolerances &tolerances)
       nodes_(to_size(graph_.size()), Interval::entire()),
       narrowing_(narrowing_space(graph_), Interval::entire()),
       values_(rows.widest(), Interval::entire()), suffixes_(rows.widest(), Interval::entire()),
-      weights_(rows.widest()), saved_(arity_of(graph_), Interval::entire()),
+      weights_(rows.widest()), saved_(most_children(graph_), Interval::entire()),
       held_(to_size(graph_.size())), queued_(rows.all().size(), 1), next_(rows.all().size(), 0),
       bounds_{.lower = std::vector<Real>(bands_.size()), .upper = std::vector<Real>(bands_.size())}
 {

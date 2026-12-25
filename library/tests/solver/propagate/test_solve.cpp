@@ -283,7 +283,7 @@ TEST_F(PropagateTest, Point)
     expect_equal(result.point.rows, {0.0}, "rows");
     expect_equal(result.point.bounds, {0.0, 0.0}, "bounds");
     EXPECT_EQ(result.objective, 2.0);
-    EXPECT_EQ(result.bound, -kInfinity);
+    EXPECT_EQ(result.bound, kInfinity);
     EXPECT_TRUE(messages.contains(kRowProof));
     EXPECT_FALSE(spans.contains(kPresolve));
     EXPECT_EQ(iterations.count(kIteration), 0U);
@@ -300,6 +300,29 @@ TEST_F(PropagateTest, Order)
     EXPECT_FALSE(messages.contains(kRowProof));
     EXPECT_TRUE(messages.contains(kPresolveProof));
     expect_same(result, plain);
+}
+
+TEST_F(PropagateTest, Bound)
+{
+    for (const ObjectiveSense sense : {ObjectiveSense::Minimize, ObjectiveSense::Maximize})
+    {
+        const Real worst = sense == ObjectiveSense::Minimize ? kInfinity : -kInfinity;
+        SCOPED_TRACE(worst);
+        Equilibrium fixed = column(continuous(1.0, 1.0), {below(0.5)});
+        fixed.sense = sense;
+        const Result propagated = solve(fixed);
+        EXPECT_TRUE(messages.contains(kRowProof));
+        EXPECT_EQ(propagated.bound, worst);
+        const Result presolved = solve_without(model_of(fixed));
+        EXPECT_TRUE(messages.contains(kPresolveProof));
+        EXPECT_EQ(presolved.bound, worst);
+        Equilibrium fractional = column(integer(0.3, 0.6), {});
+        fractional.sense = sense;
+        EXPECT_EQ(solve(fractional).bound, worst);
+        const Result searched = solve_without(model_of(fractional));
+        EXPECT_EQ(searched.termination, TerminationStatus::Infeasible);
+        EXPECT_EQ(searched.bound, worst);
+    }
 }
 
 TEST_F(PropagateTest, Integer)

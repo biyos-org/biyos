@@ -67,7 +67,18 @@ const MIXED_CLAIM = [
 
 const BRIDGED = ["test_linear_Semicontinuous_integration"]
 
+const CERTIFIED = [
+    "test_solve_DualStatus_INFEASIBILITY_CERTIFICATE_EqualTo_lower",
+    "test_solve_DualStatus_INFEASIBILITY_CERTIFICATE_EqualTo_upper",
+    "test_solve_DualStatus_INFEASIBILITY_CERTIFICATE_GreaterThan",
+    "test_solve_DualStatus_INFEASIBILITY_CERTIFICATE_Interval_lower",
+    "test_solve_DualStatus_INFEASIBILITY_CERTIFICATE_Interval_upper",
+    "test_solve_DualStatus_INFEASIBILITY_CERTIFICATE_LessThan",
+    "test_solve_DualStatus_INFEASIBILITY_CERTIFICATE_VariableIndex_LessThan",
+]
+
 const PROVING = ["presolve" => false, "gaptol_rel" => 1e-6]
+const UNPROPAGATED = ["prop_tighten" => false]
 
 exact(names) = [Regex("^$name\$") for name in names]
 
@@ -107,4 +118,5 @@ end
     )
     bridged = bridged_optimizer()
     suite(MOI.INFEASIBLE; opt = bridged, include = exact(BRIDGED))
+    suite(MOI.INFEASIBLE; options = UNPROPAGATED, include = exact(CERTIFIED))
 end

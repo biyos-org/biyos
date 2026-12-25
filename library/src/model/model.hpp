@@ -59,6 +59,7 @@ struct Constraint
     Real upper;
 };
 
+bool is_free(Real lower, Real upper) noexcept;
 bool is_free(const Constraint &constraint) noexcept;
 
 enum class ObjectiveSense
@@ -357,5 +358,7 @@ class Model
 };
 
 using StartOf = Real (Model::*)(Family family, Index index) const;
+
+std::string record_of(const Model &model, Family family, Index index);
 
 }

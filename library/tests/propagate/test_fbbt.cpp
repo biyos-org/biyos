@@ -19,6 +19,7 @@
 #include <cmath>
 #include <cstddef>
 #include <limits>
+#include <string_view>
 #include <vector>
 
 namespace
@@ -28,6 +29,7 @@ using biyos::Deadline;
 using biyos::Event;
 using biyos::EventKind;
 using biyos::EventLevel;
+using biyos::Family;
 using biyos::Index;
 using biyos::kInfinity;
 using biyos::Lookup;
@@ -104,6 +106,11 @@ Model single(const Variable &x, Real lower, Real upper)
             lower,
             upper);
     return model;
+}
+
+void name(Model &model, Family family, Index index, std::string_view name)
+{
+    model.set_names(family, std::array{index}, std::array{name});
 }
 
 Quadratic square_of(Index column)
@@ -272,7 +279,7 @@ TEST_F(FbbtTest, RoundedTotal)
                                     {.variable = 2, .coefficient = 1.0}},
                                    {});
     add_row(model, row, kCoarse + 6.0, kInfinity);
-    model.set_tolerances(biyos::Family::Constraint,
+    model.set_tolerances(Family::Constraint,
                          std::array<Index, 1>{0},
                          std::array{0.0},
                          std::array{0.0});
@@ -289,8 +296,34 @@ TEST_F(FbbtTest, CrossedColumn)
     const Tightening result = tighten(model, box);
     EXPECT_TRUE(result.empty);
     EXPECT_EQ(result.passes, 0);
+    EXPECT_EQ(messages_.at(0).text, "variable 0 proves the box empty");
     EXPECT_EQ(field_of(messages_.at(0), "family"), "variable");
     EXPECT_TRUE(iterations_.empty());
+}
+
+TEST_F(FbbtTest, NamedRow)
+{
+    Model model = single(continuous(0.0, 1.0), 0.0, 1.0);
+    add_row(model, 0, 2.0, 3.0);
+    name(model, Family::Constraint, 1, "demand");
+    Box box = box_of(model);
+    EXPECT_TRUE(tighten(model, box).empty);
+    ASSERT_EQ(messages_.size(), 1U);
+    EXPECT_EQ(messages_[0].text, "constraint 'demand' proves the box empty");
+    EXPECT_EQ(field_of(messages_[0], "family"), "constraint");
+    EXPECT_EQ(field_of(messages_[0], "index"), "1");
+}
+
+TEST_F(FbbtTest, NamedColumn)
+{
+    Model model = pair(continuous(0.0, 1.0), continuous(0.0, 1.0));
+    name(model, Family::Variable, 1, "stock");
+    Box box{.lower = {0.0, 2.0}, .upper = {1.0, 1.0}};
+    EXPECT_TRUE(tighten(model, box).empty);
+    ASSERT_EQ(messages_.size(), 1U);
+    EXPECT_EQ(messages_[0].text, "variable 'stock' proves the box empty");
+    EXPECT_EQ(field_of(messages_[0], "family"), "variable");
+    EXPECT_EQ(field_of(messages_[0], "index"), "1");
 }
 
 TEST_F(FbbtTest, CrossedRow)
@@ -325,6 +358,18 @@ TEST_F(IntegerTest, NearBound)
     }
 }
 
+TEST_F(IntegerTest, GivenEnds)
+{
+    const Real gap = Lookup(env_.options()).get_double(biyos::Option::IntTol) / 2;
+    ASSERT_LT(tolerances().allowance(3.0, {}), gap);
+    const Model model = single(integer(2.0 - gap, 3.0 + gap), 2.0, 3.0);
+    Box box = box_of(model);
+    EXPECT_FALSE(tighten(model, box).empty);
+    EXPECT_EQ(field_of(iterations_.at(0), "moved"), "2");
+    EXPECT_EQ(box.lower[0], 2.0);
+    EXPECT_EQ(box.upper[0], 3.0);
+}
+
 TEST_F(IntegerTest, FractionalBounds)
 {
     const Model model = single(integer(0.5, 3.7), -kInfinity, kInfinity);
@@ -345,11 +390,25 @@ TEST_F(IntegerTest, NegativeZero)
     EXPECT_FALSE(std::signbit(box.upper[0]));
 }
 
+TEST_F(IntegerTest, FirstPass)
+{
+    Model model = pair(integer(0.5, 3.7), continuous(0.0, 10.0));
+    add_row(model, sum_of(model, -1.0, 1.0), 0.0, 0.0);
+    set_passes(1);
+    Box box = box_of(model);
+    EXPECT_FALSE(tighten(model, box).empty);
+    EXPECT_NEAR(box.lower[1], 1.0, kNear);
+    EXPECT_NEAR(box.upper[1], 3.0, kNear);
+}
+
 TEST_F(IntegerTest, NoInteger)
 {
     const Model model = single(integer(0.3, 0.6), -kInfinity, kInfinity);
     Box box = box_of(model);
-    EXPECT_TRUE(tighten(model, box).empty);
+    const Tightening result = tighten(model, box);
+    EXPECT_TRUE(result.empty);
+    EXPECT_EQ(result.passes, 0);
+    EXPECT_TRUE(iterations_.empty());
 }
 
 TEST_F(FbbtTest, FreeRow)

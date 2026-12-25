@@ -47,7 +47,7 @@ Bound bound_of(Real lower, Real upper) noexcept
     {
         return Bound::Equal;
     }
-    if (std::isinf(lower) && std::isinf(upper))
+    if (is_free(lower, upper))
     {
         return Bound::Free;
     }
