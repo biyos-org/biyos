@@ -12,13 +12,17 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <cstddef>
 #include <span>
+#include <vector>
 
 namespace
 {
 
 using biyos::ConeKind;
+using biyos::Index;
 using biyos::kEpsilon;
+using biyos::kTiniest;
 using biyos::Real;
 using biyos::Tolerances;
 using biyos::test::agrees;
@@ -29,6 +33,8 @@ using biyos::test::Engine;
 using biyos::test::Harness;
 using biyos::test::interior_of;
 using biyos::test::kDraws;
+using biyos::test::kDualExponential;
+using biyos::test::kExponential;
 using biyos::test::kGaps;
 using biyos::test::kRatios;
 using biyos::test::kShapes;
@@ -46,7 +52,6 @@ constexpr Real kOutside = 1.01;
 constexpr Real kThird = 1.0 / 3.0;
 constexpr Real kNear = 1e-12;
 constexpr Real kSlight = 3e-9;
-constexpr Real kSteep = 500.0;
 
 constexpr std::array kBarriers{1e-6, 1e-7, 1e-8, 1e-9, 1e-10};
 
@@ -55,8 +60,8 @@ constexpr std::array kRound{
     Shape{.kind = ConeKind::SecondOrder, .dimension = 5},
     Shape{.kind = ConeKind::Rotated, .dimension = 3},
     Shape{.kind = ConeKind::Rotated, .dimension = 6},
-    Shape{.kind = ConeKind::Exponential, .dimension = 3},
-    Shape{.kind = ConeKind::DualExponential, .dimension = 3},
+    kExponential,
+    kDualExponential,
 };
 
 constexpr std::array kPromised{
@@ -69,8 +74,22 @@ constexpr std::array kPromised{
     Shape{.kind = ConeKind::Rotated, .dimension = 2},
     Shape{.kind = ConeKind::Rotated, .dimension = 3},
     Shape{.kind = ConeKind::Rotated, .dimension = 10},
-    Shape{.kind = ConeKind::Exponential, .dimension = 3},
-    Shape{.kind = ConeKind::DualExponential, .dimension = 3},
+    kExponential,
+    kDualExponential,
+};
+
+struct Stretch
+{
+    Reals u;
+    Reals du;
+    Real length;
+};
+
+const std::vector<Stretch> kStretches{
+    {.u = {1e-10, 1e-10}, .du = {1.0, -1e-310}, .length = 1e300},
+    {.u = {1.0, 1e-28, 0.0}, .du = {1e300, -1e-24, 0.0}, .length = 1e-4},
+    {.u = {1.0, 1e-28, 1e-20}, .du = {1e300, -1e-24, 0.0}, .length = 1e-4},
+    {.u = {1.0, 1e-28, 0.0}, .du = {1e300, -1e-24, 1e140}, .length = 1.9996000799840029e-8},
 };
 
 Reals quadratic_normal(ConeKind kind, std::span<const Real> p)
@@ -87,20 +106,21 @@ Reals quadratic_normal(ConeKind kind, std::span<const Real> p)
 
 Real power_at(Real above, Real below)
 {
-    const Real ratio = (std::max)(0.0, above) / (std::max)(0.0, below);
-    return std::clamp(std::log(ratio), -kSteep, kSteep);
+    return std::log((std::max)(kTiniest, above)) - std::log((std::max)(kTiniest, below));
 }
 
 Reals exponential_normal(std::span<const Real> p)
 {
     const Real power = power_at(p[0], p[1]);
-    return {std::exp(-power), power - 1.0, -1.0};
+    const Real scale = std::exp((std::min)(0.0, power));
+    return {std::exp((std::min)(0.0, -power)), (power - 1.0) * scale, -scale};
 }
 
 Reals dual_normal(std::span<const Real> p)
 {
     const Real power = power_at(p[0], -p[2]);
-    return {std::exp(-power), 1.0, -power};
+    const Real scale = std::exp((std::min)(0.0, power));
+    return {std::exp((std::min)(0.0, -power)), scale, -power * scale};
 }
 
 Reals normal_of(ConeKind kind, std::span<const Real> p)
@@ -365,6 +385,18 @@ TEST(StepTest, Huge)
     EXPECT_TRUE(harness.interior(u));
     EXPECT_TRUE(agrees(harness.step(u, du, 1.0), 1.4, rounding(2, 1.4)));
     EXPECT_EQ(harness.step(u, du, 0.3), 0.0);
+}
+
+TEST(StepTest, Stretch)
+{
+    for (const Stretch &stretch : kStretches)
+    {
+        SCOPED_TRACE(testing::PrintToString(stretch.du));
+        const std::size_t n = stretch.u.size();
+        Harness harness({.kind = ConeKind::Rotated, .dimension = static_cast<Index>(n)});
+        const Real length = harness.step(stretch.u, stretch.du, 1.0);
+        EXPECT_TRUE(agrees(length, stretch.length, rounding(n, stretch.length))) << length;
+    }
 }
 
 TEST(StepTest, Rest)

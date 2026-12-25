@@ -1,6 +1,7 @@
 #pragma once
 
 #include "cones/cone.hpp"
+#include "cones/wide.hpp"
 #include "core/numbers.hpp"
 
 #include <cstddef>
@@ -17,11 +18,11 @@ struct Split
 
 struct Slope
 {
-    Real first;
-    Real last;
-    Real along;
-    Real across;
-    Real size;
+    Wide rise;
+    Wide tilt;
+    Wide along;
+    Wide across;
+    Wide form;
 };
 
 class Quadratic : public Cone
@@ -46,22 +47,22 @@ class Quadratic : public Cone
                    std::span<Real> scratch) const noexcept override;
 
   protected:
-    Real radius(std::span<const Real> u) const noexcept;
+    Wide radius(std::span<const Real> u) const noexcept;
 
   private:
-    virtual Real head(std::span<const Real> u) const noexcept = 0;
+    virtual Wide head(std::span<const Real> u) const noexcept = 0;
     Real distance(std::span<const Real> u,
                   std::span<const Real> du,
                   std::span<Real> scratch) const noexcept override;
 
     Split split_of(std::span<const Real> u) const noexcept;
-    Slope slope_of(std::span<const Real> u, std::span<const Real> du, int shift) const noexcept;
+    Slope slope_of(std::span<const Real> u, std::span<const Real> du) const noexcept;
     std::size_t partner(std::size_t k) const noexcept;
     Real sign(std::size_t k) const noexcept;
 
     std::size_t heads_;
 };
 
-Real eigenvalue(Real first, Real second, Real cross) noexcept;
+Wide eigenvalue(const Wide &first, const Wide &second, const Wide &cross) noexcept;
 
 }

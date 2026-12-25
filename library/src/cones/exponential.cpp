@@ -1,14 +1,14 @@
 #include "cones/exponential.hpp"
 
 #include "cones/cone.hpp"
-#include "cones/exponent.hpp"
+#include "cones/wide.hpp"
 #include "core/numbers.hpp"
 #include "core/numeric/larger.hpp"
 #include "core/numeric/lesser.hpp"
 #include "core/numeric/limits.hpp"
-#include "linalg/vector/norm.hpp"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstddef>
 #include <limits>
@@ -21,9 +21,10 @@ namespace biyos::cones
 namespace
 {
 
+using Wides = std::array<Wide, 3>;
+
 constexpr Triple kCentre{1.0, 1.0, -1.0};
 constexpr Real kNan = std::numeric_limits<Real>::quiet_NaN();
-constexpr Real kSteepest = 700.0;
 constexpr int kRounds = 4;
 
 struct Form
@@ -33,41 +34,41 @@ struct Form
     Real share;
 };
 
-Triple mapped(const Matrix &map, std::span<const Real> t) noexcept
+template <typename Number = Real>
+std::array<Number, 3> mapped(const Matrix &map, std::span<const Real> t) noexcept
 {
-    Triple out;
+    std::array<Number, 3> out;
     for (std::size_t i = 0; i < out.size(); ++i)
     {
-        out[i] = map[i][0] * t[0] + map[i][1] * t[1] + map[i][2] * t[2];
+        out[i] = Number(map[i][0]) * t[0] + Number(map[i][1]) * t[1] + Number(map[i][2]) * t[2];
     }
     return out;
 }
 
-Triple shifted(std::span<const Real> t, int shift) noexcept
-{
-    return {std::ldexp(t[0], shift), std::ldexp(t[1], shift), std::ldexp(t[2], shift)};
-}
-
-Triple moved(const Triple &v, const Triple &e, Real alpha) noexcept
+Wides moved(const Wides &v, const Wides &e, const Wide &alpha) noexcept
 {
     return {v[0] + alpha * e[0], v[1] + alpha * e[1], v[2] + alpha * e[2]};
 }
 
-Real dot(const Triple &a, const Triple &b) noexcept
+Wide dot(const Wides &a, const Wides &b) noexcept
 {
     return a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 }
 
-Real log_ratio(Real above, Real below) noexcept
+Real log_ratio(const Wide &above, const Wide &below) noexcept
 {
-    const Real quotient = above / below;
-    return std::isnormal(quotient) ? std::log(quotient) : std::log(above) - std::log(below);
+    return log_of(above / below);
+}
+
+template <typename Number> Number gap_of(const std::array<Number, 3> &t, Real ratio) noexcept
+{
+    return t[1] * ratio - t[2];
 }
 
 Form form_of(const Triple &t) noexcept
 {
     const Real ratio = log_ratio(t[0], t[1]);
-    const Real gap = t[1] * ratio - t[2];
+    const Real gap = gap_of(t, ratio);
     const Real share = t[1] / gap;
     const bool finite = gap < kInfinity && share < kInfinity;
     const bool inside = t[0] > 0.0 && t[1] > 0.0 && gap > 0.0 && finite;
@@ -86,46 +87,43 @@ void add_square(const Matrix &map, const Triple &row, std::span<Real> h) noexcep
     }
 }
 
-Real capped(Real power) noexcept
+Wide chord_power(const Wides &t, Real flat) noexcept
 {
-    return std::clamp(power, -kSteepest, kSteepest);
-}
-
-Real chord_power(const Triple &t) noexcept
-{
-    if (t[2] >= kSteepest * t[1])
+    const Wide top = larger(0.0, t[0]);
+    if (t[1] > 0.0)
     {
-        return kSteepest;
+        return larger(lesser(flat, t[2] / t[1]), log_ratio(top, t[1]));
     }
-    return t[2] <= -kSteepest * t[1] ? -kSteepest : t[2] / t[1];
+    return t[2] > 0.0 ? larger(flat, 1.0 + log_ratio(top, t[2])) : flat;
 }
 
-Real newton_power(const Triple &t) noexcept
+Wide newton_power(const Wides &t, Real flat) noexcept
 {
-    if (!(t[1] > 0.0))
-    {
-        return kSteepest;
-    }
-    return t[0] > 0.0 ? capped(log_ratio(t[0], t[1])) : -kSteepest;
+    return t[0] > 0.0 && t[1] > 0.0 ? log_ratio(t[0], t[1]) : chord_power(t, flat);
 }
 
-Real cut(const Triple &v, const Triple &e, Real gap, Real power) noexcept
+Wide cut(const Wides &v, const Wides &e, const Wide &gap, const Wide &power) noexcept
 {
-    const Triple normal{std::exp(-power), power - 1.0, -1.0};
-    return dot(normal, v) / larger(dot(normal, e), gap);
+    const Real steep = power.value();
+    const Wide decay = exp_of(-std::abs(steep));
+    const Wide first = steep > 0.0 ? decay : 1.0;
+    const Wide scale = steep > 0.0 ? 1.0 : decay;
+    const Wides normal{first, (power - 1.0) * scale, -scale};
+    return dot(normal, v) / larger(dot(normal, e), gap * scale);
 }
 
-Real level_of(const Triple &v, const Triple &e) noexcept
+Wide level_of(const Wides &v, const Wides &e) noexcept
 {
-    const Real gap = form_of(e).gap;
-    Real level = lesser(lesser(0.0, v[0] / e[0]), v[1] / e[1]);
-    Real power = chord_power(moved(v, e, -level));
-    Real previous = kInfinity;
+    const Real flat = log_ratio(e[0], e[1]);
+    const Wide gap = gap_of(e, flat);
+    Wide level = lesser(lesser(0.0, v[0] / e[0]), v[1] / e[1]);
+    Wide power = chord_power(moved(v, e, -level), flat);
+    Wide previous = kInfinity;
     while (level < previous)
     {
         previous = level;
         level = lesser(level, cut(v, e, gap, power));
-        power = newton_power(moved(v, e, -level));
+        power = newton_power(moved(v, e, -level), flat);
     }
     return level;
 }
@@ -213,9 +211,9 @@ void Exponential::axis(std::span<Real> e) const noexcept
 
 Real Exponential::margin(std::span<const Real> u, std::span<Real>) const noexcept
 {
-    const int shift = exponent_of(linalg::infinity_norm(u));
-    const Triple v = mapped(frame_.primal, shifted(u, -shift));
-    return std::ldexp(0.0 - level_of(v, kCentre), shift);
+    const Wides v = mapped<Wide>(frame_.primal, u);
+    const Wides e{kCentre[0], kCentre[1], kCentre[2]};
+    return (0.0 - level_of(v, e)).value();
 }
 
 void Exponential::conjugate(std::span<const Real> w,
@@ -233,13 +231,15 @@ void Exponential::conjugate(std::span<const Real> w,
 
 Real Exponential::distance(std::span<const Real> u,
                            std::span<const Real> du,
-                           std::span<Real>) const noexcept
+                           std::span<Real> scratch) const noexcept
 {
-    const int from = exponent_of(linalg::infinity_norm(u));
-    const int along = exponent_of(linalg::infinity_norm(du));
-    const Triple e = mapped(frame_.primal, shifted(u, -from));
-    const Triple v = mapped(frame_.primal, shifted(du, -along));
-    return 1.0 / std::ldexp(0.0 - level_of(v, e), along - from);
+    if (!interior(u, scratch))
+    {
+        return kNan;
+    }
+    const Wides e = mapped<Wide>(frame_.primal, u);
+    const Wides v = mapped<Wide>(frame_.primal, du);
+    return (1.0 / (0.0 - level_of(v, e))).value();
 }
 
 }

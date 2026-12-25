@@ -28,6 +28,9 @@ struct Spot
     Real depth;
 };
 
+inline constexpr Shape kExponential{.kind = ConeKind::Exponential, .dimension = 3};
+inline constexpr Shape kDualExponential{.kind = ConeKind::DualExponential, .dimension = 3};
+
 inline constexpr std::array kShapes{
     Shape{.kind = ConeKind::Nonnegative, .dimension = 1},
     Shape{.kind = ConeKind::Nonnegative, .dimension = 4},
@@ -37,8 +40,8 @@ inline constexpr std::array kShapes{
     Shape{.kind = ConeKind::Rotated, .dimension = 2},
     Shape{.kind = ConeKind::Rotated, .dimension = 3},
     Shape{.kind = ConeKind::Rotated, .dimension = 6},
-    Shape{.kind = ConeKind::Exponential, .dimension = 3},
-    Shape{.kind = ConeKind::DualExponential, .dimension = 3},
+    kExponential,
+    kDualExponential,
 };
 
 inline constexpr int kDraws = 20;
