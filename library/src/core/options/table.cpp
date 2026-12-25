@@ -587,7 +587,7 @@ constexpr std::array kTable{
         .rule = IntRule{.default_value = 8, .lower = 1},
         .doc = "Largest number of passes of bound propagation. A cost choice: the first pass walks "
                "every row, a later one the rows whose variables moved, and some models tighten a "
-               "little at every pass without end. No solve reads it yet.",
+               "little at every pass without end.",
         .versions = {.since = {0, 1, 0}},
     },
     OptionSpec{
@@ -596,7 +596,7 @@ constexpr std::array kTable{
         .scope = Scope::Model,
         .rule = BoolRule{.default_value = true},
         .doc = "Let a solve run bound propagation before presolve and end the solve when it proves "
-               "the model infeasible. No solve reads it yet.",
+               "the model infeasible.",
         .versions = {.since = {0, 1, 0}},
     },
 };

@@ -24,6 +24,7 @@
 #include "presolve/notices.hpp"
 #include "presolve/proof.hpp"
 #include "presolve/reduction.hpp"
+#include "propagate/fbbt.hpp"
 #include "solver/claim.hpp"
 #include "solver/judge.hpp"
 #include "solver/method.hpp"
@@ -132,6 +133,24 @@ nlp::Problem adapt(Session &session, const Lookup &lookup, const mpcc::Lift &lif
 {
     const Timer timer(timing.stream, timing.tree, kSolver, "problem");
     return nlp::Problem(session.model(), session.evaluation(), lookup, lifted);
+}
+
+bool empty_box(const Model &model, const Lookup &lookup, const Deadline &deadline, Timing timing)
+{
+    if (!lookup.get_bool(Option::PropTighten))
+    {
+        return false;
+    }
+    const Timer timer(timing.stream, timing.tree, kSolver, "propagate");
+    std::vector<Real> lower;
+    std::vector<Real> upper;
+    for (const Variable &variable : model.variables(0, model.n_variables()))
+    {
+        lower.push_back(variable.lower);
+        upper.push_back(variable.upper);
+    }
+    const propagate::Fbbt fbbt(model, lookup);
+    return fbbt.tighten({.lower = lower, .upper = upper}, timing, &deadline).empty;
 }
 
 presolve::Reduction reduce(const Model &model,
@@ -243,6 +262,10 @@ Result solve(Session &session, std::span<const Real> start)
     const Deadline deadline(lookup, env.clock(), env.interrupt());
     const mpcc::Lift lifted = lift(session, lookup, start, timing);
     nlp::Problem problem = adapt(session, lookup, lifted, timing);
+    if (empty_box(session.model(), lookup, deadline, timing))
+    {
+        return refuted(problem, lifted);
+    }
     const std::unique_ptr<ipm::Pairing> pairing = pairing_of(env.registry(), lookup, lifted);
     ipm::Problem &treated = treat(pairing.get(), problem, lifted, lookup, timing);
     presolve::Engine engine(env.registry(), lookup);

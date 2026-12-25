@@ -274,6 +274,7 @@ TEST_F(ResultTest, Infeasible)
     build_maximised(infeasible.get());
     add_row(infeasible.get(), 2.0, 3.0);
     ASSERT_EQ(BIYOS_setmdlboolopt(infeasible.get(), BIYOS_OPT_PRESOLVE, 0), BIYOS_OK);
+    ASSERT_EQ(BIYOS_setmdlboolopt(infeasible.get(), BIYOS_OPT_PROPTIGHTEN, 0), BIYOS_OK);
     BIYOS_result *res = solved(infeasible.get());
     EXPECT_EQ(BIYOS_getrestrm(res), BIYOS_TRM_LOCINFEAS);
     EXPECT_EQ(bound_of(res), BIYOS_INF);

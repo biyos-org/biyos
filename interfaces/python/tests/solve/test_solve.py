@@ -178,6 +178,7 @@ def test_integer(env, model):
 def test_integer_infeasible(model):
     x = knapsack(model, lb=20.5)
     model.setvarbnd(x[2], lb=0.0, ub=0.0)
+    model.setopt("prop_tighten", False)
     with model.solve() as res:
         assert res.gettrm() == Termination.INFEASIBLE
         assert res.getclm() == Claim.GLOBAL
@@ -200,6 +201,16 @@ def test_fit(model, upper, fit):
         assert res.getclm() == Claim.GLOBAL
         assert res.getx(x) == 3.0
         assert res.getfit() == fit
+
+
+def test_propagated(model):
+    x = model.addvar(1, lb=2.0)
+    model.addcon(x[0] * x[0], ub=1.0)
+    with model.solve() as res:
+        assert res.gettrm() == Termination.INFEASIBLE
+        assert res.getclm() == Claim.GLOBAL
+        assert res.getprim() == ResultStatus.INFEASIBLE
+        assert near(res.getx(x), [2.0])
 
 
 def test_tests(model):

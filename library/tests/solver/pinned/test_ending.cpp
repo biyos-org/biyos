@@ -102,6 +102,7 @@ class PinnedTest : public testing::Test
     {
         biyos::solver::add_bricks(env.registry(), env.pool());
         env.options().set_bool(Option::Presolve, false);
+        env.options().set_bool(Option::PropTighten, false);
         const auto keep = [this](const Event &event) { note(event); };
         env.events().add_hook(EventKind::Message, EventLevel::Warning, keep);
         env.events().add_hook(EventKind::Span, EventLevel::Info, keep);

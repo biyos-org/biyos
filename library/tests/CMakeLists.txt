@@ -433,6 +433,7 @@ biyos_add_test(test_solver
     solver/pinned/test_fit.cpp
     solver/pinned/test_standing.cpp
     solver/pinned/test_vacant.cpp
+    solver/propagate/test_solve.cpp
     solver/test_audit.cpp
     solver/test_lagrangian.cpp
     solver/test_point.cpp

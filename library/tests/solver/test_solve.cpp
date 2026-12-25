@@ -499,6 +499,7 @@ TEST_P(SolveTest, Warm)
 TEST_P(SolveTest, Infeasible)
 {
     env.options().set_bool(Option::Presolve, false);
+    env.options().set_bool(Option::PropTighten, false);
     env.options().set_string(Option::IpmGlobalize, "none");
     env.options().set_int(Option::IterationLimit, 30);
     const Model model = biyos::test::infeasible();
@@ -522,6 +523,7 @@ TEST_P(SolveTest, Infeasible)
 TEST_P(SolveTest, Unreachable)
 {
     env.options().set_bool(Option::Presolve, false);
+    env.options().set_bool(Option::PropTighten, false);
     const Result result = solve(biyos::test::infeasible());
     EXPECT_EQ(result.termination, TerminationStatus::LocallyInfeasible);
     EXPECT_EQ(result.claim, Claim::Local);
@@ -529,8 +531,31 @@ TEST_P(SolveTest, Unreachable)
     EXPECT_NEAR(result.point.x[0], 1.0, kNear);
 }
 
+TEST_P(SolveTest, Propagated)
+{
+    Model model = biyos::test::ring(0.0, -kInfinity, 1.0);
+    model.set_variables(std::array<Index, 1>{0},
+                        std::array{biyos::test::continuous(2.0, kInfinity)});
+    int steps = 0;
+    const auto count = [&steps](const Event &event) { steps += event.module == "ipm" ? 1 : 0; };
+    env.events().add_hook(EventKind::Iteration, EventLevel::Info, count);
+    const Result result = solve(model);
+    EXPECT_EQ(result.termination, TerminationStatus::Infeasible);
+    EXPECT_EQ(result.claim, Claim::Global);
+    EXPECT_TRUE(spans.contains("solver/propagate"));
+    EXPECT_TRUE(spans.contains("propagate/fbbt"));
+    EXPECT_EQ(steps, 0);
+    env.options().set_bool(Option::PropTighten, false);
+    const Result plain = solve(model);
+    EXPECT_EQ(plain.termination, TerminationStatus::LocallyInfeasible);
+    EXPECT_EQ(plain.claim, Claim::Local);
+    EXPECT_EQ(spans.count("propagate/fbbt"), 1U);
+    EXPECT_GT(steps, 0);
+}
+
 TEST_P(SolveTest, HalfPlane)
 {
+    env.options().set_bool(Option::PropTighten, false);
     const Result infeasible = solve(biyos::test::half_plane(-1.0));
     EXPECT_EQ(infeasible.termination, TerminationStatus::LocallyInfeasible);
     EXPECT_EQ(infeasible.claim, Claim::Local);
@@ -565,6 +590,7 @@ TEST_P(SolveTest, Flat)
 
 TEST_P(SolveTest, Underflow)
 {
+    env.options().set_bool(Option::PropTighten, false);
     env.options().set_int(Option::IterationLimit, 100);
     const Result result = solve(biyos::test::underflowing());
     EXPECT_EQ(result.termination, TerminationStatus::LocallyInfeasible);
@@ -672,6 +698,7 @@ TEST_P(SolveTest, MissedTarget)
 
 TEST_P(SolveTest, MissedBeyond)
 {
+    env.options().set_bool(Option::PropTighten, false);
     const Model model = biyos::test::short_row(biyos::test::continuous(3.0, 10.0), 5e-7);
     for (const Model &missed : {model, biyos::test::doubled(model)})
     {

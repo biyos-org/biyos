@@ -539,6 +539,7 @@ class PresolveTest : public testing::Test
     void SetUp() override
     {
         biyos::solver::add_bricks(env.registry(), env.pool());
+        env.options().set_bool(Option::PropTighten, false);
         env.events().add_hook(EventKind::Span, EventLevel::Info, keep_span());
         env.events().add_hook(EventKind::Message, EventLevel::Info, keep_message());
         env.events().add_hook(EventKind::Message, EventLevel::Warning, keep_fields());
