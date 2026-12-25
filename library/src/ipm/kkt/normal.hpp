@@ -63,6 +63,7 @@ class Normal final : public Kkt
                                     Timing timing,
                                     const Deadline *deadline) override;
     void do_aim(Delta kept) override;
+    bool convex() const noexcept override;
     std::optional<linalg::Refinement> do_solve(const Residuals &residuals,
                                                const Residuals *leeway,
                                                Real mu,

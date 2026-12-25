@@ -94,6 +94,7 @@ class Kkt : public Brick
                                             Timing timing,
                                             const Deadline *deadline);
     virtual void do_aim(Delta kept) = 0;
+    virtual bool convex() const noexcept;
     virtual std::optional<linalg::Refinement> do_solve(const Residuals &residuals,
                                                        const Residuals *leeway,
                                                        Real mu,
@@ -118,6 +119,7 @@ class Kkt : public Brick
     Delta retained_{};
     Residuals noise_{Counts{}, 0};
     bool settling_ = false;
+    bool bare_ = false;
     Newton newton_{};
     Accuracy accuracy_{};
 };

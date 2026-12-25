@@ -59,6 +59,11 @@ bool Kkt::assemble(const Iterate &iterate,
         kept = {.w = delta.w, .c = 0.0};
     }
     matrix_ = do_assemble(iterate, values, hessian, delta, kept);
+    bare_ = settling_ && delta.w > 0.0 && convex();
+    if (bare_)
+    {
+        do_aim({});
+    }
     newton_ = {.delta = delta, .inertia = {}, .refinement = {}};
     stage_ = all_finite(matrix_) ? Stage::Assembled : Stage::Prepared;
     return stage_ == Stage::Assembled;
@@ -120,6 +125,12 @@ bool Kkt::withdraws()
     {
         return false;
     }
+    if (bare_)
+    {
+        bare_ = false;
+        do_aim({.w = newton_.delta.w, .c = 0.0});
+        return true;
+    }
     settling_ = false;
     do_aim(retained_);
     return true;
@@ -147,6 +158,11 @@ linalg::Inertia Kkt::expected() const noexcept
 }
 
 bool Kkt::definite() const noexcept
+{
+    return false;
+}
+
+bool Kkt::convex() const noexcept
 {
     return false;
 }

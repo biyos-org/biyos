@@ -115,6 +115,7 @@ constexpr Real kTarget = 1e-10;
 constexpr Real kAgree = 1e-9;
 constexpr Real kNan = std::numeric_limits<Real>::quiet_NaN();
 constexpr Delta kDelta{.w = Fixed::kDelta, .c = Fixed::kDelta};
+constexpr Delta kPrimal{.w = Fixed::kDelta, .c = 0.0};
 constexpr Delta kLift{.w = 7.0, .c = 1e-3};
 constexpr Refining::Settings kSettings{.target = kTarget, .ratio = 0.5, .cap = 10};
 constexpr Inertia kFailed{.positive = 0, .negative = 1, .zero = 0};
@@ -173,6 +174,17 @@ Spec isolated()
             .variables = variables,
             .rows = {},
             .structure = Structure::Diagonal};
+}
+
+Spec stray()
+{
+    const std::vector<Row> rows{
+        {.function = {.linear = {1.0, 0.0}, .quadratic = {}},
+         .bound = {.lower = 2.0, .upper = 2.0}},
+    };
+    Spec spec = isolated();
+    spec.rows = rows;
+    return spec;
 }
 
 Spec distant()
@@ -465,21 +477,20 @@ TEST_P(NormalTest, Linear)
     const Newton newton = solved(kDelta);
     EXPECT_EQ(newton.delta.w, kDelta.w);
     EXPECT_EQ(newton.inertia, kkt.expected());
-    expect_reference(kDelta);
+    expect_reference(kPrimal);
 }
 
 TEST_P(NormalTest, Separable)
 {
     use(separable(diagonal_of({2.0, 0.0, 1.0})));
     solved(kDelta);
-    expect_reference(kDelta);
+    expect_reference(kPrimal);
 }
 
 TEST_P(NormalTest, Shifted)
 {
-    const Delta delta{.w = 1e-2, .c = 1e-3};
-    solved(delta);
-    expect_reference(delta);
+    solved({.w = 1e-2, .c = 1e-3});
+    expect_reference(kPrimal);
 }
 
 TEST_P(NormalTest, Distant)
@@ -515,7 +526,7 @@ TEST_P(NormalTest, Folded)
 {
     add({1, 1});
     solved(kDelta);
-    expect_reference(kDelta);
+    expect_reference(kPrimal);
 }
 
 TEST_P(NormalTest, Unconstrained)
@@ -523,7 +534,7 @@ TEST_P(NormalTest, Unconstrained)
     use(unconstrained());
     ASSERT_EQ(model->form.counts().rows, 0);
     solved(kDelta);
-    expect_reference(kDelta);
+    expect_reference(kPrimal);
 }
 
 TEST_P(NormalTest, Refined)
@@ -563,7 +574,7 @@ TEST_P(NormalTest, Restart)
 
 TEST_P(NormalTest, Kept)
 {
-    const Delta delta{.w = 1.0, .c = 0.5};
+    const Delta delta{.w = 1.0, .c = 0.0};
     solved(delta, delta);
     const Iterate first = model->direction;
     Iterate &direction = model->direction;
@@ -596,6 +607,28 @@ TEST_P(NormalTest, Settled)
     const Products plain = recorded(Refinement::Outcome::Stalled, kLift, {});
     const Products settled = recorded(Refinement::Outcome::Converged, kLift, {.w = 0.5, .c = 0.25});
     expect_change(plain, settled, {.w = kLift.w, .c = 0.0});
+}
+
+TEST_P(NormalTest, Convex)
+{
+    solved(kLift);
+    expect_reference(kPrimal);
+}
+
+TEST_P(NormalTest, Stray)
+{
+    use(stray());
+    solved(kLift);
+    const Delta proximal{.w = kLift.w, .c = 0.0};
+    expect_reference(proximal, proximal);
+}
+
+TEST_P(NormalTest, Withdrawn)
+{
+    const Delta kept{.w = 0.5, .c = 0.25};
+    const Products plain = recorded(Refinement::Outcome::Stalled, kPrimal, {});
+    const Products withdrawn = recorded(Refinement::Outcome::Refused, kLift, kept);
+    expect_change(plain, withdrawn, kept);
 }
 
 TEST_P(NormalTest, Overflow)
@@ -685,7 +718,7 @@ TEST_P(NormalTest, Dense)
     const Offset bordered = factored(covered(kTall, kTall));
     EXPECT_LE(bordered - plain, 2 * (kTall + 1));
     solved(kDelta);
-    expect_reference(kDelta);
+    expect_reference(kPrimal);
 }
 
 TEST_P(NormalTest, Rankless)

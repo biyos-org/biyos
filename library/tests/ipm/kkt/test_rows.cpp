@@ -152,6 +152,8 @@ class RowTest : public testing::TestWithParam<Names>
         return made;
     }
 
+    int targets() const { return std::get<0>(GetParam()) == "normal" ? 2 : 1; }
+
     std::unique_ptr<Env> env = linalg_env();
     Lookup lookup{env->options()};
     TimingTree tree;
@@ -216,10 +218,10 @@ TEST_P(RowTest, Refused)
         settled.solve(scene);
         shifted.solve(scene);
         expect_same(shifted.direction, settled.direction);
-        EXPECT_EQ(settled.log->settles, 1);
+        EXPECT_EQ(settled.log->settles, targets());
         settled.factor(scene, kShift, kept);
         settled.solve(scene);
-        EXPECT_EQ(settled.log->settles, 2);
+        EXPECT_EQ(settled.log->settles, 2 * targets());
         expect_same(shifted.direction, settled.direction);
     }
 }
@@ -236,7 +238,7 @@ TEST_P(RowTest, Corrected)
     shifted.direction = settled.direction;
     settled.refine(scene);
     shifted.refine(scene);
-    EXPECT_EQ(settled.log->settles, 1);
+    EXPECT_EQ(settled.log->settles, targets());
     expect_same(shifted.direction, settled.direction);
 }
 

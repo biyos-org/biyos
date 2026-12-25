@@ -284,6 +284,11 @@ void Normal::do_aim(Delta kept)
     kept_ = kept;
 }
 
+bool Normal::convex() const noexcept
+{
+    return std::ranges::all_of(diagonal_, [](Real d) { return d >= 0.0; });
+}
+
 std::optional<linalg::Refinement> Normal::do_solve(const Residuals &residuals,
                                                    const Residuals *leeway,
                                                    Real mu,
