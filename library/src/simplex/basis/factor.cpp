@@ -58,11 +58,6 @@ Source source_of(const Columns &pattern, std::span<const Real> values) noexcept
     return Source{.columns = pattern, .values = values, .logical = linalg::Logical::Negated};
 }
 
-Offset pass_of(const Counts &counts) noexcept
-{
-    return counts.lower + counts.etas + counts.upper;
-}
-
 Offset blocks_of(const Factors &factors) noexcept
 {
     Offset blocks = 0;
@@ -92,7 +87,7 @@ Deficiency Factor::refactor(const Basis &basis, Timing timing)
     updated_ = 0;
     passes_ = 0;
     ++tally_.refactors;
-    tally_.nonzeros += pass_of(lu_.counts());
+    tally_.nonzeros += lu_.counts().pass();
     ready_ = true;
     return deficiency;
 }
@@ -100,7 +95,7 @@ Deficiency Factor::refactor(const Basis &basis, Timing timing)
 Next Factor::replace(const Exchange &exchange, Real pivot)
 {
     check_ready();
-    const Offset pass = pass_of(lu_.counts());
+    const Offset pass = lu_.counts().pass();
     const Update update = apply(exchange, pivot);
     updated_ += pass;
     ++passes_;
@@ -199,7 +194,7 @@ Next Factor::unstable()
 bool Factor::due() const
 {
     const Counts counts = lu_.counts();
-    return passes_ * pass_of(counts) > built_ + updated_ + counts.touched;
+    return passes_ * counts.pass() > built_ + updated_ + counts.touched;
 }
 
 void Factor::check_ready() const

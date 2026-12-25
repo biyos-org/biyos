@@ -39,7 +39,6 @@ using biyos::to_size;
 using biyos::Tolerances;
 using biyos::basis::Status;
 using biyos::linalg::Deficiency;
-using biyos::linalg::lu::Counts;
 using biyos::linalg::lu::Factors;
 using biyos::linalg::lu::indices_of;
 using biyos::simplex::Basis;
@@ -91,12 +90,6 @@ struct Meter
     bool rises(Offset next) const { return (total + next) * passes > total * (passes + 1); }
     bool above(const Meter &other) const { return total * other.passes > other.total * passes; }
 };
-
-Offset pass_of(const Factor &factor)
-{
-    const Counts counts = factor.lu().counts();
-    return counts.lower + counts.etas + counts.upper;
-}
 
 Offset built_of(const Factor &factor, const Matrix &columns, const Basis &basis)
 {
@@ -159,7 +152,7 @@ class Sequence
 
     std::vector<Real> solved(std::vector<Real> x)
     {
-        meter_.add(pass_of(factor_));
+        meter_.add(factor_.lu().counts().pass());
         EXPECT_EQ(factor_.solve(x), Next::Continue);
         return x;
     }
@@ -182,7 +175,7 @@ class Sequence
 
     Next replace(const Choice &choice)
     {
-        meter_.add(pass_of(factor_));
+        meter_.add(factor_.lu().counts().pass());
         const Next next = factor_.replace(choice.exchange, choice.pivot);
         if (next == Next::Continue || next == Next::Refactor)
         {
@@ -306,7 +299,7 @@ TEST_F(FactorTest, Amortised)
             const Next next = sequence.replace(sequence.draw(engine));
             ASSERT_EQ(sequence.updates(), before + 1);
             EXPECT_FALSE(sequence.meter().above(last));
-            const bool rises = sequence.meter().rises(pass_of(sequence.factor()));
+            const bool rises = sequence.meter().rises(sequence.factor().lu().counts().pass());
             EXPECT_EQ(next, rises ? Next::Refactor : Next::Continue);
             last = sequence.meter();
             if (next != Next::Continue)
@@ -459,7 +452,7 @@ TEST_F(FactorTest, Nonfinite)
         EXPECT_TRUE(identical(x[2], 1.0));
         sequence.solved(std::vector<Real>(to_size(kSize), 1.0));
     }
-    EXPECT_EQ(factor.lu().counts().touched, 3 * pass_of(factor));
+    EXPECT_EQ(factor.lu().counts().touched, 3 * factor.lu().counts().pass());
 }
 
 TEST_F(FactorTest, Unready)

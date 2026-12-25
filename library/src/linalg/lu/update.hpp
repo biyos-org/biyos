@@ -56,6 +56,8 @@ struct Counts
     Offset etas;
     Offset upper;
     Offset touched;
+
+    Offset pass() const noexcept { return lower + etas + upper; }
 };
 
 struct Candidate

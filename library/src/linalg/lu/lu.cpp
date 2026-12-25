@@ -140,8 +140,7 @@ void Lu::load(Index size)
 
 void Lu::touch() noexcept
 {
-    const lu::Counts counts = lu::counts_of(product(), 0);
-    touched_ += counts.lower + counts.etas + counts.upper;
+    touched_ += lu::counts_of(product(), 0).pass();
 }
 
 void Lu::check_complete() const

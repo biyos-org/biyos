@@ -762,11 +762,12 @@ TEST_F(LuUpdateTest, Counts)
         EXPECT_EQ(counts.etas, expected.etas);
         EXPECT_EQ(counts.upper, expected.upper);
         std::vector<Real> x(to_size(kWide), 1.0);
-        const Offset touched = counts.lower + counts.etas + counts.upper;
+        const Offset pass = expected.lower + expected.etas + expected.upper;
+        EXPECT_EQ(counts.pass(), pass);
         lu.solve(x);
-        EXPECT_EQ(lu.counts().touched, counts.touched + touched);
+        EXPECT_EQ(lu.counts().touched, counts.touched + pass);
         lu.solve_transposed(x);
-        EXPECT_EQ(lu.counts().touched, counts.touched + 2 * touched);
+        EXPECT_EQ(lu.counts().touched, counts.touched + 2 * pass);
     }
     refactor(lu, basis);
     EXPECT_EQ(lu.counts().touched, 0);
