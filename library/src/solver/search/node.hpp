@@ -111,7 +111,7 @@ class NodeSolve
     Tolerances tolerances_;
     nlp::Policies policies_;
     nlp::Bound bound_;
-    std::optional<nlp::Bound> exact_;
+    nlp::Bound exact_;
     std::optional<Lattice> lattice_;
     Ranges ranges_;
     Held whole_;
