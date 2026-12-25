@@ -1,6 +1,6 @@
 # Getting started {#sec-start}
 
-biyos is a C library, with a package for Python, a package for Julia and a program, `biyos`, that solves model files. This chapter installs the library and solves a first problem in Python and in C.
+biyos is a C library, with a package for Python, a package for Julia and a program, `biyos`, that solves model files.
 
 ## Installing {#sec-start-install}
 
@@ -20,12 +20,12 @@ The package makes biyos a solver of JuMP. [The Julia package](#sec-julia-install
 
 ### C {#sec-start-install-c .unnumbered}
 
-The library is a folder, called the prefix in this guide:
+The library is a folder, called its prefix:
 
 | Path | Holds |
 |---|---|
 | `include/biyos` | the header `biyos.h` |
-| `lib` | the library, `libbiyos.so` on Linux and `libbiyos.dylib` on macOS, and a CMake package |
+| `lib` | the library, `libbiyos.so` on Linux and `libbiyos.dylib` on macOS, the import library `biyos.lib` on Windows, and a CMake package |
 | `bin` | the library on Windows, `biyos.dll` |
 
 A program includes the one header, `biyos/biyos.h`, which needs only `<stddef.h>` and `<stdint.h>`.
@@ -58,7 +58,7 @@ objective 11.000
 x = 3.000, y = 1.000
 ```
 
-`OPTIMAL` says why the solve stopped and `GLOBAL` what it proved: no other point has a larger objective, within the tolerances. [Solving](#sec-solve) explains both, and [The Python package](#sec-python) shows how to write larger models.
+`OPTIMAL` says why the solve stopped and `GLOBAL` what it proved: no feasible point has a larger objective, within the tolerances. [Solving](#sec-solve) explains both, and [The Python package](#sec-python) shows how to write larger models.
 
 ## In C {#sec-start-program}
 
