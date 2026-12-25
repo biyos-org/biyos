@@ -99,6 +99,9 @@ TEST(ConstraintTest, Free)
     expect_constraint(model.constraint(0), added[0]);
     expect_constraint(model.constraint(1), added[1]);
     expect_constraint(model.constraint(2), added[2]);
+    EXPECT_TRUE(is_free(added[0]));
+    EXPECT_FALSE(is_free(added[1]));
+    EXPECT_FALSE(is_free(added[2]));
 }
 
 TEST(ConstraintTest, Equality)

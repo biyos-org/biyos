@@ -59,6 +59,8 @@ struct Constraint
     Real upper;
 };
 
+bool is_free(const Constraint &constraint) noexcept;
+
 enum class ObjectiveSense
 {
     Minimize = BIYOS_OBJSENSE_MIN,

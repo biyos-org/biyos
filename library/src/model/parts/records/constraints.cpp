@@ -5,6 +5,7 @@
 #include "model/utils/checks.hpp"
 #include "model/utils/renumber.hpp"
 
+#include <cmath>
 #include <cstddef>
 #include <span>
 #include <string>
@@ -34,6 +35,11 @@ void check(Index index, const Constraint &constraint, Index functions)
     check_bounds(index, constraint);
 }
 
+}
+
+bool is_free(const Constraint &constraint) noexcept
+{
+    return std::isinf(constraint.lower) && std::isinf(constraint.upper);
 }
 
 Index Model::n_constraints() const noexcept

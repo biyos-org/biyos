@@ -95,7 +95,7 @@ DraftRow free_row(Real constant)
 
 DraftRow row_shape(const std::string &record, const Constraint &bounds, Real constant)
 {
-    if (std::isinf(bounds.lower) && std::isinf(bounds.upper))
+    if (is_free(bounds))
     {
         return free_row(constant);
     }

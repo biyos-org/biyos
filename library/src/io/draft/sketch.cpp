@@ -14,7 +14,6 @@
 #include "model/utils/checks.hpp"
 
 #include <algorithm>
-#include <cmath>
 #include <cstddef>
 #include <numeric>
 #include <string>
@@ -44,11 +43,6 @@ void name_model(Draft &draft, const Model &model)
         unwritable("model", "name '" + *name + "'");
     }
     draft.name = *name;
-}
-
-bool is_free(const Constraint &constraint) noexcept
-{
-    return std::isinf(constraint.lower) && std::isinf(constraint.upper);
 }
 
 bool any_free(const Model &model)
