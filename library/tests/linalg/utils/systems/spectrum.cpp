@@ -209,4 +209,14 @@ Block with_spectrum(std::span<const Real> values, std::uint64_t seed)
     return b;
 }
 
+Block scaled(const Block &a, Real factor)
+{
+    Block b = a;
+    for (Real &value : b.values())
+    {
+        value *= factor;
+    }
+    return b;
+}
+
 }

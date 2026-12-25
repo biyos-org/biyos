@@ -36,6 +36,7 @@ using biyos::test::dyadic;
 using biyos::test::Engine;
 using biyos::test::pivot;
 using biyos::test::refusal;
+using biyos::test::scaled;
 using biyos::test::with_spectrum;
 
 constexpr Real kNan = std::numeric_limits<Real>::quiet_NaN();
@@ -99,16 +100,6 @@ std::vector<Real> scaled(std::vector<Real> values, Real factor)
         value *= factor;
     }
     return values;
-}
-
-Block scaled(const Block &a, Real factor)
-{
-    Block b = a;
-    for (Real &value : b.values())
-    {
-        value *= factor;
-    }
-    return b;
 }
 
 bool all_missing(std::span<const Real> values)

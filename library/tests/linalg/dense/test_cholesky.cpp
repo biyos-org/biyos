@@ -31,6 +31,7 @@ using biyos::test::dyadic;
 using biyos::test::Engine;
 using biyos::test::gamma;
 using biyos::test::refusal;
+using biyos::test::scaled;
 using biyos::test::with_spectrum;
 
 constexpr Index kRoundings = 3;
@@ -70,16 +71,6 @@ Block filled(Index rows, Index columns, Real value)
     Block a(rows, columns);
     std::ranges::fill(a.values(), value);
     return a;
-}
-
-Block scaled(const Block &a, Real factor)
-{
-    Block b = a;
-    for (Real &value : b.values())
-    {
-        value *= factor;
-    }
-    return b;
 }
 
 Block square(Index n, const std::vector<Real> &values)
