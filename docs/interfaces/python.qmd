@@ -1,62 +1,148 @@
 # The Python package {#sec-python}
 
-The package has the calls of the C library without the prefix: `BIYOS_addvar` is `model.addvar`, and `BIYOS_setenvdblopt` and its kin are `env.setopt`. Parameters keep their C names, such as `lb` and `ub`. Classes take full names, except `Env` for the environment. Each method follows the rules of its C call, so the chapters before this one hold in Python too. [The Python API](#sec-pyapi) lists every class and method.
+The package `biyos` builds models from expressions, so a constraint is written `x + y <= 2`. Its methods are the calls of the C library without the prefix, so `BIYOS_addvar` is `model.addvar`, and the parameters keep their C names, such as `lb` and `ub`. Each method follows the rules of its C call, so the chapters of the guide hold in Python too. [The Python API](#sec-pyapi) lists every class and method.
+
+## Installing {#sec-python-install}
+
+The package needs Python 3.10 or later and contains the C library:
+
+```sh
+python -m pip install biyos
+```
+
+LAPACK and BLAS must be installed on the machine ([Installing](#sec-start-install)).
+
+## Solving a model {#sec-python-solve}
+
+This program ships goods from two plants to three shops at the lowest cost. Each plant has a stock, and each shop receives exactly what it needs:
+
+```{.python file="examples/code/python/ship.py"}
+```
+
+It prints:
+
+```text
+OPTIMAL GLOBAL
+cost 270.0
+plant 0: 20.0 0.0 5.0
+plant 1: 0.0 25.0 10.0
+```
+
+`addcon` takes one constraint or a list of them, and Python's `sum` adds variables as it adds numbers. `res.getx(row)` gives the values of a block of variables, and `res.getx(row[0])` the value of one.
 
 ## Environments and models {#sec-python-handles}
 
-`Env()` creates an environment and `Model(env)` a model on it. A `with` block or `close` frees them, and closing an environment closes its models and results first. Using a closed environment or model raises `ValueError`. [`Model.close`](#sec-python-models) and [`Env.close`](#sec-python-environments) give the rules for a close made inside a hook.
+`Env()` creates an environment, which holds the options and the events, and `Model(env)` creates a model on it. A `with` block or `close` frees them, and closing an environment closes its models and results first. Using a closed environment or model raises `ValueError`. [`Model.close`](#sec-python-models) and [`Env.close`](#sec-python-environments) give the rules for a close made inside a hook.
 
-## Blocks and views {#sec-python-blocks}
+## Variables and blocks {#sec-python-blocks}
 
-Each call that adds several items returns a block, such as the `Variables` of `addvar`. A block holds its model and the indices of its items: a range, as an adder returns, which costs the same at any size, or a list. It supports `len`, iteration, indexing from either end and slicing with step 1:
+A call that adds several items returns a block, such as the `Variables` of `addvar(4)`. Indexing a block gives a view of one item, such as a `Variable`:
 
-```python
-x = model.addvar(4)
-len(x)        # 4
-x[-1]         # the view of variable 3
-x[1:3]        # a block of variables 1 and 2
-x.indices()   # [0, 1, 2, 3]
+| Written | Gives |
+| ---- | -------- |
+| `x = model.addvar(4)` | a block of four variables |
+| `y = model.addvar(lb=0.0)` | the view of one variable, since no number is given |
+| `x[0]`, `x[-1]` | the view of the first and of the last variable |
+| `x[1:3]` | the block of variables 1 and 2 |
+| `len(x)` | 4 |
+| `x.indices()` | the indices, `[0, 1, 2, 3]` |
+| `int(x[2])` | the index of one variable, 2 |
+
+A block holds its model and the indices of its items, so it costs the same at any size. Constraints, objectives, functions and the other parts of a model have blocks and views too.
+
+A view passes wherever the model takes an index, and a block wherever it takes a list of indices. One of the wrong family, such as a function where a variable is due, raises `TypeError`, and one of another model `ValueError`.
+
+`delvar` and the other deleters take the same forms and return the map of [Deleting records](#sec-model-deleting) as a list. After a call deletes an item, the indices of the earlier blocks and views may name other items, so the model refuses them all with `ValueError`. A call that deletes nothing leaves them valid, and so does `delcb`, since callbacks have no blocks.
+
+## Expressions {#sec-python-expr}
+
+Arithmetic on views builds an `Expression`, a tree that computes nothing by itself. `addobj`, `addcon` and either side of `addccon` take an expression, a view or a list of them:
+
+| Written | Gives |
+| ---- | -------- |
+| `3 * x[1] + x[0]**2` | an expression |
+| `biyos.exp(x[0])`, `biyos.log(x[0])` | an operator of [Expressions](#sec-model-expressions) applied to an expression |
+| `a <= b`, `a >= b`, `a == b` | a comparison, which `addcon` takes as a constraint |
+| `(a <= 1) | (b >= 2)` | a condition, a logical constraint |
+| `biyos.ifelse(c, a, b)` | `a` where the condition `c` holds, `b` elsewhere |
+| `biyos.piecewise(p, a)` | the piecewise-linear function `p` applied to `a` |
+
+This function builds a model with several of them:
+
+```{.python file="examples/code/python/model/expressions.py" item="build"}
 ```
 
-Indexing a block gives a view, such as a `Variable`, which passes wherever the model takes an index: `int(x[2])` is 2. A block passes wherever the model takes a list of indices. A block of a range, or a `range` with step 1, goes to the `rg` form of the C call, and any other sequence to the `sp` form. Both give the same result, except that a range past the last item is refused even when it is empty.
+`repr` writes an expression as its formula, such as `x[0]**2 + 3*x[1]`. Dividing by a number multiplies by its inverse, so `x[0] / 10` holds the weight `0.1`, which may differ in the last bit from the quotient written. `biyos.max` and `biyos.min` stay out of `__all__`, so `from biyos import *` leaves the builtins alone.
 
-A view or a block of the wrong family raises `TypeError`, such as a function where a variable is due, and one of another model `ValueError`.
+### Constraints {#sec-python-constraints}
 
-`delvar` and the other deleters take indices in any of these forms and return the map of [Deleting records](#sec-model-deleting) as a list. Once a call deletes an item, the indices of every block and view the model gave before may name other items, so the model refuses them all with `ValueError`. A call that deletes nothing leaves them valid, and so does `delcb`, since callbacks have no blocks.
-
-## Arrays {#sec-python-arrays}
-
-A method takes any sequence where C takes an array, and `None` for a null array, which takes the default of the C call. A writable, contiguous buffer of doubles, such as an `array.array("d")` or a NumPy array of float64, passes to C without a copy. Anything else is copied for the call, a ctypes array of doubles included. The annotations name sequences, so a type checker refuses a NumPy or a ctypes array, though both work at run time. A wrong argument raises one of Python's own exceptions ([Errors in Python](#sec-errors-python)).
-
-A call that takes one value per record, such as a setter, a deleter or `getvar`, also takes one index or one view. Its other arguments and its results are then single values, and a view replaces each block in its results:
+`a <= b` bounds `a - b` by 0, and a number on either side becomes the bound. Python cannot chain `0 <= a <= 3` into one comparison, so a constraint bounded on both sides takes the expression and both bounds:
 
 ```python
-model.setvarbnd(x[2], 0.0, 1.0)    # as model.setvarbnd([2], [0.0], [1.0])
-knd, lb, ub = model.getvar(x[2])   # the kind and bounds of x[2]
+model.addcon(x[0] * x[1], 0.0, 3.0)
 ```
 
-An adder given one key, such as one function or comparison to `addcon`, adds one record from single values and returns its view. `addvar` and `addfun` do so with `n` omitted, and `addsos`, `addpwl` and `addcone` with the counts omitted, from flat lists of members:
+A comparison has no truth value, so an `if` on one raises `TypeError`. The exception is `==` between two views, true when both name one variable, so views serve as keys of dictionaries and sets.
+
+`addccon(x[0], cost - price)` writes a complement between a variable and an expression.
+
+### Conditions {#sec-python-conditions}
+
+`&`, `|` and `~` combine comparisons into a `Condition`. Python cannot overload `and`, `or` and `not`, and `&` and `|` bind tighter than comparisons, so each comparison takes parentheses, as in `(a <= 1) | (b >= 2)`.
+
+`<`, `>` and `!=` serve in conditions only, since a constraint is closed: `addcon` refuses `x[0] < 1` and takes `~(x[0] >= 1)`. A condition is not a number, so `c + 1` raises `TypeError`, and `ifelse(c, 1, 0)` gives its value as one.
+
+### Defined quantities {#sec-python-defined}
+
+A quantity used in several places can be an expression or a variable:
+
+- With `y = sum(x)`, `y` is an expression. Every expression built from it holds the same tree, which one `addcon` or `addobj` call sends once ([`Model.addcon`](#sec-python-models)).
+- With `y` a variable, the constraint `y == sum(x)` keeps it equal to the sum.
+
+### Piecewise-linear functions {#sec-python-pwl}
+
+`addpwl` adds the breakpoints and `biyos.piecewise` applies the function to an expression:
+
+```{.python file="examples/code/python/model/piecewise.py" item="build"}
+```
+
+## One value or several {#sec-python-arrays}
+
+A call that takes one value per record, such as a setter, a deleter or `getvar`, takes one item or several:
 
 ```python
-y = model.addvar(lb=0.0, ub=1.0)   # a Variable
-c = model.addcon(x[0] + y <= 1)    # a Constraint
-p = model.addpwl(x=[0.0, 1.0], y=[1.0, 0.0])
+model.setvarbnd(x[2], 0.0, 1.0)                 # one variable
+model.setvarbnd(x[:2], [0.0, 1.0], [2.0, 3.0])  # bounds for each
+model.setvarbnd(x, 0.0, 1.0)                    # the same bounds for all
+knd, lb, ub = model.getvar(x[2])                # one value of each
 ```
 
-A sequence beside one index raises `TypeError`. One value beside several applies to each of them, and a string is one value; the members of a set, a pwl or a cone always come as a sequence:
+With one index the other arguments and the results are single values, and a sequence there raises `TypeError`. The adders follow the same rule: `addcon` given one constraint returns its view, and so does `addpwl` given one list of breakpoints. The members of a set, a pwl or a cone always come as a sequence, and a string is one value.
 
-```python
-model.setvarbnd(x, 0.0, 1.0)       # every variable of x
-z = model.addvar(3, ub=2.0)        # three variables bounded by 2
-```
+### Arrays {#sec-python-buffers}
 
-Each reader that takes one index has a `typing.overload`, so a type checker reads one value for one index and lists for several.
+A method takes any sequence where C takes an array, and `None` for a null array, which takes the default of the C call. A writable, contiguous buffer of doubles, such as an `array.array("d")` or a NumPy array of float64, passes to C without a copy. Anything else is copied for the call, a ctypes array of doubles included.
 
-The annotations name each number by what it stands for, as the C types do ([Types in the C API](#sec-capi-types)): `Real`, `Index` and `Offset` are `float` and `int` to a type checker. `Selection[Variable, Variables]` is one index or view, `One[Variable]`, or a sequence of them or a block, `Many[Variable, Variables]`, and likewise for the other families.
+A block of a range, as an adder returns, or a `range` with step 1 goes to the `rg` form of the C call, and any other sequence to the `sp` form. Both give the same result, except that a range past the last item is refused even when it is empty.
+
+### Type annotations {#sec-python-types}
+
+The annotations name each number by what it stands for, as the C types do ([Types in the C API](#sec-capi-types)):
+
+| Annotation | Stands for |
+| ---- | -------- |
+| `Real`, `Index`, `Offset` | `float`, `int` and `int` |
+| `One[Variable]` | one index or view |
+| `Many[Variable, Variables]` | a sequence of them, or a block |
+| `Selection[Variable, Variables]` | either of the two |
+
+The other families have the same names with their own classes. A reader that takes one index has a `typing.overload`, so a type checker reads one value for one index and lists for several. The annotations name sequences, so a type checker refuses a NumPy or a ctypes array, though both work at run time.
 
 ## Reading a model back {#sec-python-reading}
 
-A reader returns lists, in the order of the C call's arrays, and a block where a column holds items. It reads every item by default, so `model.getvar()` reads all the variables, and it sizes its results itself. The readers of terms, sets, pwls and expressions return them as their adders take them, so `on` is all it takes to copy them into a model with the same variables and functions ([Copying in Python](#sec-copy-python)):
+A reader returns lists, in the order of the C call's arrays, and a block where a column holds items. It reads every item by default, so `model.getvar()` reads all the variables.
+
+The readers of terms, sets, pwls and expressions return them as their adders take them. With `on`, which gives the same items of another model, they copy into a model with the same variables and functions ([Copying in Python](#sec-copy-python)):
 
 ```python
 fun, var, coef = source.getrlinterm()
@@ -74,34 +160,6 @@ model.addlinterm(0, 1, 1.0)
 model.addclinterm(x[2], [f[0], f[1]], [1.0, 2.0])
 ```
 
-## Expressions {#sec-python-expr}
-
-Arithmetic on variable views builds an `Expression`, a tree that computes nothing. `biyos.exp`, `biyos.log` and the other functions of `biyos` give the operators of [Expressions](#sec-model-expressions). `biyos.max` and `biyos.min` stay out of `__all__`, so `from biyos import *` leaves the builtins alone. Dividing by a number multiplies by its inverse, so `x[0] / 10` holds the weight `0.1`, which may differ in the last bit from the quotient written. `repr` writes an expression as its formula, such as `x[0]**2 + 3*x[1]`.
-
-`<=`, `>=` and `==` give a `Comparison`, a constraint that `addcon` takes: `a <= b` bounds `a - b` by 0, and a number on either side becomes the bound. A comparison has no truth value, so an `if` on one raises `TypeError`. The exception is `==` between two views, true when both name one variable, so views serve as keys of dictionaries and sets.
-
-`&`, `|` and `~` combine comparisons into a `Condition`, a logical constraint. Python cannot overload `and`, `or` and `not`, and `&` and `|` bind tighter than comparisons, so each comparison takes parentheses: `(x[0] <= 1) | (x[1] >= 2)`. `<`, `>` and `!=` give comparisons only a condition takes, since a constraint is closed: `addcon` refuses `x[0] < 1` and takes `~(x[0] >= 1)`.
-
-`biyos.ifelse(cond, a, b)` is `a` where `cond` holds and `b` elsewhere. A condition is not an operand, so `c + 1` raises `TypeError`, and `ifelse(c, 1, 0)` gives the value of `c` as a number.
-
-`addobj`, `addcon` and either side of `addccon` take an expression, a view or a list of them, so `addccon(x[0], cost - price)` writes a complement. `addcon` also takes comparisons and conditions, which carry their bounds. The expressions of one call go to the model in one `addexpr`, and a subexpression used twice is sent once, through `Operator.KEEP` and `Operator.REFERENCE` ([`Model.addcon`](#sec-python-models)).
-
-A defined quantity can be written two ways. With `y` a variable, `y == sum(...)` is an equality constraint, which keeps `y` equal to the sum. Written `y = sum(...)`, `y` is an expression and no variable, and every expression built from it holds the same tree, which one `addcon` or `addobj` call sends once.
-
-```{.python file="examples/code/python/model/expressions.py" item="build"}
-```
-
-Python cannot chain `0 <= x[0] * x[1] <= 3` into one comparison, so a constraint bounded on both sides takes the expression and both bounds:
-
-```python
-model.addcon(x[0] * x[1], 0.0, 3.0)
-```
-
-A pwl is data that `addpwl` adds and `biyos.piecewise` applies:
-
-```{.python file="examples/code/python/model/piecewise.py" item="build"}
-```
-
 ## Evaluation {#sec-python-evaluation}
 
 `evalf`, `evalg`, `evalh` and `evalhv` evaluate the model at a point and return lists ([Evaluating a model](#sec-model-evaluating)). The values of `evalg` follow the pattern `getgpat()` reads, and those of `evalh` the lower triangle `gethpat()` reads:
@@ -113,12 +171,12 @@ A callback that raises an `Exception` makes the call raise `biyos.Error`, with t
 
 ## Results {#sec-python-results}
 
-`model.solve()` returns a [`Result`](#sec-python-solving), which a `with` block or `close` frees like a model. Its readers take indices as the model's readers do and return lists, or one value for one index ([Solving in Python](#sec-solve-python)).
+`model.solve()` returns a [`Result`](#sec-python-solving), which a `with` block or `close` frees like a model. Its readers take one item or several, as those of the model do ([Solving in Python](#sec-solve-python)).
 
 ## Constants {#sec-python-constants}
 
-The C constants become `IntEnum` classes with full names, so `BIYOS_EVTLVL_WARN` is `EventLevel.WARNING`. A reader returns their members, so `model.getvar()[0][0]` is `VariableKind.CONTINUOUS` rather than 1. Options are read and set by name ([Options in Python](#sec-options-python)).
+The constants of C are `IntEnum` classes with full names, so `BIYOS_EVTLVL_WARN` is `EventLevel.WARNING`. A reader returns their members: `model.getvar()[0][0]` is `VariableKind.CONTINUOUS`, which equals 1. Options are read and set by name ([Options in Python](#sec-options-python)).
 
 ## Failures {#sec-python-errors}
 
-A failed call raises `biyos.Error` ([Errors in Python](#sec-errors-python)). An exception raised in a hook is raised in the program once the call returns ([Events in Python](#sec-events-python)).
+A failed call raises `biyos.Error` with its code and message, and a wrong argument raises one of Python's own exceptions ([Errors in Python](#sec-errors-python)). An exception raised in a hook is raised in the program once the call returns ([Events in Python](#sec-events-python)).
