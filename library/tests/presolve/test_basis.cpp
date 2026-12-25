@@ -4,12 +4,15 @@
 #include "core/numeric/identical.hpp"
 #include "core/numeric/tolerances.hpp"
 #include "core/options/lookup.hpp"
+#include "core/options/options.hpp"
 #include "core/timing/timer.hpp"
 #include "corner.hpp"
 #include "draft.hpp"
 #include "draws.hpp"
 #include "linalg/lu/lu.hpp"
 #include "lines.hpp"
+#include "model/model.hpp"
+#include "presolve/duals.hpp"
 #include "presolve/engine.hpp"
 #include "presolve/matrix.hpp"
 #include "presolve/reduction.hpp"
@@ -22,6 +25,7 @@
 #include <array>
 #include <cstddef>
 #include <span>
+#include <type_traits>
 #include <utility>
 #include <vector>
 
@@ -31,6 +35,8 @@ namespace
 using biyos::identical;
 using biyos::Index;
 using biyos::Lookup;
+using biyos::Model;
+using biyos::Option;
 using biyos::Real;
 using biyos::Timing;
 using biyos::TimingTree;
@@ -41,27 +47,71 @@ using biyos::basis::Status;
 using biyos::linalg::Deficiency;
 using biyos::linalg::Lu;
 using biyos::presolve::Engine;
+using biyos::presolve::Multipliers;
+using biyos::presolve::Pass;
 using biyos::presolve::Range;
 using biyos::presolve::Reduction;
+using biyos::presolve::Stage;
 using biyos::presolve::Step;
 using biyos::test::Basis;
 using biyos::test::below;
+using biyos::test::column;
 using biyos::test::Corner;
 using biyos::test::Draft;
 using biyos::test::holds;
 using biyos::test::Mask;
 using biyos::test::members_of;
+using biyos::test::model_of;
 using biyos::test::Optimum;
 using biyos::test::Program;
 using biyos::test::random_draft;
+using biyos::test::row;
 using biyos::test::Sides;
 using biyos::test::sides_of;
 using biyos::test::slack_corner;
+using biyos::test::term;
 
 constexpr Index kDrafts = 2000;
 constexpr Real kNear = 1e-9;
 constexpr Real kThreshold = 0.1;
 constexpr std::size_t kBricks = 4;
+
+static_assert(std::is_trivially_copyable_v<Step>);
+
+const std::array kMergeFirst{
+    Stage{.brick = "duplicate", .option = Option::PresolveDuplicate, .pass = Pass::Closure},
+    Stage{.brick = "fixed", .option = Option::PresolveFixed, .pass = Pass::Closure},
+    Stage{.brick = "empty", .option = Option::PresolveEmpty, .pass = Pass::Closure},
+    Stage{.brick = "singleton", .option = Option::PresolveSingle, .pass = Pass::Closure},
+};
+
+struct Partner
+{
+    Real scale;
+    Real lower;
+    Real upper;
+    Status status;
+    Real multiplier;
+};
+
+constexpr std::array kPartners{
+    Partner{.scale = 1.0, .lower = 4.0, .upper = 20.0, .status = Status::Lower, .multiplier = 3.0},
+    Partner{.scale = -1.0,
+            .lower = -20.0,
+            .upper = -4.0,
+            .status = Status::Upper,
+            .multiplier = -3.0},
+};
+
+Model pinned_by(const Partner &partner)
+{
+    const std::array columns{column(0.0, 10.0), column(1.0, 1.0)};
+    const std::array lines{
+        row({term(0, 2.0), term(1, 4.0)}, 0.0, 8.0),
+        row({term(0, partner.scale), term(1, 2.0 * partner.scale)}, partner.lower, partner.upper),
+    };
+    return model_of(columns, lines);
+}
 
 struct Sample
 {
@@ -101,17 +151,35 @@ bool completed(const Program &program, std::span<const Mask> regular, Mask basic
     return false;
 }
 
+bool present(const Program &program, Index variable, Status status)
+{
+    return admits(program, variable, status, 0.0);
+}
+
+Status rest_of(const Program &program, Index variable, Status first, Status second)
+{
+    if (present(program, variable, first))
+    {
+        return first;
+    }
+    return present(program, variable, second) ? second : Status::Zero;
+}
+
 Corner start_of(const Sample &sample, Mask basics)
 {
+    const Program &user = sample.user;
     Corner corner = slack_corner(sample.reduction.matrix);
     for (std::size_t j = 0; j < corner.columns.size(); ++j)
     {
-        corner.columns[j] = holds(basics, to_index(j)) ? Status::Basic : Status::Lower;
+        const Index v = to_index(j);
+        const Status rest = rest_of(user, v, Status::Lower, Status::Upper);
+        corner.columns[j] = holds(basics, v) ? Status::Basic : rest;
     }
     for (std::size_t i = 0; i < corner.rows.size(); ++i)
     {
-        const Index logical = sample.user.n() + to_index(i);
-        corner.rows[i] = holds(basics, logical) ? Status::Basic : Status::Upper;
+        const Index v = user.n() + to_index(i);
+        const Status rest = rest_of(user, v, Status::Upper, Status::Lower);
+        corner.rows[i] = holds(basics, v) ? Status::Basic : rest;
     }
     return corner;
 }
@@ -119,10 +187,12 @@ Corner start_of(const Sample &sample, Mask basics)
 class PresolveBasisTest : public biyos::test::Registered
 {
   protected:
-    Sample sample_of(biyos::test::Engine &random)
+    Sample sample_of(biyos::test::Engine &random) { return sample_of(engine_, random); }
+
+    Sample sample_of(Engine &engine, biyos::test::Engine &random)
     {
         Draft draft = random_draft(random);
-        Reduction reduction = engine_.reduce(model_of(draft.columns, draft.lines), timing_);
+        Reduction reduction = engine.reduce(model_of(draft.columns, draft.lines), timing_);
         Sides used = below(random, 2) == 0 ? sides_of(reduction.matrix)
                                            : node_of(random, draft, reduction.matrix);
         Program user = given(draft, reduction.matrix, used);
@@ -132,6 +202,27 @@ class PresolveBasisTest : public biyos::test::Registered
                 .used = std::move(used),
                 .user = std::move(user),
                 .inner = std::move(inner)};
+    }
+
+    void expect_optima(Engine &engine)
+    {
+        biyos::test::Engine random(1);
+        for (Index draft = 0; draft < kDrafts; ++draft)
+        {
+            SCOPED_TRACE(draft);
+            const Sample sample = sample_of(engine, random);
+            ASSERT_FALSE(sample.reduction.conflict.has_value());
+            const std::vector<Optimum> optima =
+                optima_of(sample.inner, regular_bases(sample.inner));
+            ASSERT_FALSE(optima.empty());
+            for (const Optimum &optimum : optima)
+            {
+                Corner corner = optimum.corner;
+                engine.undo(sample.reduction, sample.used.box(), corner.vertex());
+                expect_optimal(sample.user, corner, optimum.values);
+            }
+            ASSERT_FALSE(HasFailure());
+        }
     }
 
     void expect_optimal(const Program &user, const Corner &corner, std::span<const Real> values)
@@ -168,6 +259,18 @@ class PresolveBasisTest : public biyos::test::Registered
         expect_near(reduced.subspan(corner.z.size()), corner.lambda);
     }
 
+    void expect_sides(const Program &inner, const Corner &corner)
+    {
+        const std::vector<Status> statuses = statuses_of(corner);
+        for (std::size_t v = 0; v < statuses.size(); ++v)
+        {
+            if (statuses[v] != Status::Zero)
+            {
+                EXPECT_TRUE(present(inner, to_index(v), statuses[v])) << v;
+            }
+        }
+    }
+
     void expect_near(std::span<const Real> left, std::span<const Real> right)
     {
         ASSERT_EQ(left.size(), right.size());
@@ -181,28 +284,59 @@ class PresolveBasisTest : public biyos::test::Registered
     Timing timing_{env_.stream(), tree_};
     Tolerances tolerances_{Lookup(env_.options())};
     Engine engine_{env_.registry(), Lookup(env_.options())};
+    Engine merging_{env_.registry(), Lookup(env_.options()), kMergeFirst};
 };
 
 }
 
 TEST_F(PresolveBasisTest, Optimal)
 {
-    biyos::test::Engine random(1);
-    for (Index draft = 0; draft < kDrafts; ++draft)
+    expect_optima(engine_);
+}
+
+TEST_F(PresolveBasisTest, MergeFirst)
+{
+    for (const Partner &partner : kPartners)
     {
-        SCOPED_TRACE(draft);
-        const Sample sample = sample_of(random);
-        ASSERT_FALSE(sample.reduction.conflict.has_value());
-        const std::vector<Optimum> optima = optima_of(sample.inner, regular_bases(sample.inner));
-        ASSERT_FALSE(optima.empty());
-        for (const Optimum &optimum : optima)
-        {
-            Corner corner = optimum.corner;
-            engine_.undo(sample.reduction, sample.used.box(), corner.vertex());
-            expect_optimal(sample.user, corner, optimum.values);
-        }
-        ASSERT_FALSE(HasFailure());
+        SCOPED_TRACE(partner.scale);
+        const Reduction reduction = merging_.reduce(pinned_by(partner), timing_);
+        ASSERT_EQ(reduction.steps.front().row, 1);
+        ASSERT_TRUE(reduction.matrix.column(0).booked);
+        Corner corner = slack_corner(reduction.matrix);
+        const Corner inner = corner;
+        corner.z = {3.0, 0.0};
+        merging_.undo(reduction, sides_of(reduction.matrix).box(), corner.vertex());
+        EXPECT_EQ(corner.rows, (std::vector{Status::Basic, partner.status}));
+        EXPECT_EQ(corner.columns, (std::vector{Status::Basic, Status::Lower}));
+        EXPECT_EQ(corner.lambda, (std::vector{0.0, partner.multiplier}));
+        EXPECT_EQ(corner.z, (std::vector{0.0, -6.0}));
+        merging_.forward(reduction, corner.statuses());
+        EXPECT_EQ(corner.rows, inner.rows);
+        EXPECT_EQ(corner.columns, inner.columns);
     }
+}
+
+TEST_F(PresolveBasisTest, MergeFirstDuals)
+{
+    for (const Partner &partner : kPartners)
+    {
+        SCOPED_TRACE(partner.scale);
+        const Reduction reduction = merging_.reduce(pinned_by(partner), timing_);
+        std::vector<Real> lambda{0.0, 0.0};
+        std::vector<Real> z{3.0, 0.0};
+        const Multipliers multipliers{.rows = lambda, .bounds = z};
+        merging_.undo(reduction, sides_of(reduction.matrix).box(), multipliers);
+        EXPECT_EQ(lambda, (std::vector{0.0, partner.multiplier}));
+        EXPECT_EQ(z, (std::vector{0.0, -6.0}));
+        merging_.forward(reduction, multipliers);
+        EXPECT_EQ(lambda, (std::vector{0.0, 0.0}));
+        EXPECT_EQ(z, (std::vector{3.0, 0.0}));
+    }
+}
+
+TEST_F(PresolveBasisTest, MergeFirstOptimal)
+{
+    expect_optima(merging_);
 }
 
 TEST_F(PresolveBasisTest, RoundTrip)
@@ -241,6 +375,8 @@ TEST_F(PresolveBasisTest, Independent)
             EXPECT_EQ(forwarded & sample.inner.basic, sample.inner.basic) << draft;
             EXPECT_EQ(forwarded & sample.inner.resting, 0U) << draft;
             ASSERT_TRUE(completed(sample.inner, regular, forwarded)) << draft;
+            expect_sides(sample.inner, corner);
+            ASSERT_FALSE(HasFailure()) << draft;
         }
     }
 }
