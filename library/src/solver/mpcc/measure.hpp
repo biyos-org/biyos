@@ -53,6 +53,8 @@ class Measure
     Real weight_of(const Holder &holder) const noexcept;
     Real row_weight(Index row) const noexcept;
     std::size_t slot_of(Index row) const noexcept;
+    std::size_t slot_of(const Holder &holder) const noexcept;
+    Holder holder_of(std::size_t side) const noexcept;
     stopping::Duals weighed(const Link &link, stopping::Duals duals) const noexcept;
 
     Evaluation &evaluation_;

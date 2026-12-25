@@ -394,9 +394,14 @@ TEST_F(VerifyTest, Gradient)
 
 TEST_F(VerifyTest, Stationary)
 {
-    const Report report = rechecked(paired({}), at(1.0, 0.0, {-2.0, 1.0}));
+    const Report report = rechecked(paired({.centre = 0.0}), at(1.0, 0.0, {2.0, 1.0}));
     expect_verdicts(report, Verdict::Passed, Verdict::Failed);
     EXPECT_EQ(report.claim, Claim::None);
+}
+
+TEST_F(VerifyTest, Inner)
+{
+    expect_released(rechecked(paired({}), at(1.0, 0.0, {-2.0, 1.0})));
 }
 
 TEST_F(VerifyTest, Solution)
@@ -580,8 +585,8 @@ TEST_F(VerifyTest, Branch)
 
 TEST_F(VerifyTest, Linked)
 {
-    const Point corner = at(2.0, 0.0, {0.0, -4.0, 1.0});
-    const Report report = rechecked(preceded(4.0), corner, final_slots_of(Stopping::Kkt));
+    const Point corner = at(2.0, 0.0, {0.0, 4.0, -4.0});
+    const Report report = rechecked(preceded(0.0), corner, final_slots_of(Stopping::Kkt));
     EXPECT_EQ(check_of(report, kStrong).value, 4.0);
 }
 

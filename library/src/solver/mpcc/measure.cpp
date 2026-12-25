@@ -44,6 +44,12 @@ std::size_t functions_of(const Model &model)
     return model.n_complements() == 0 ? 0 : to_size(model.n_functions());
 }
 
+std::size_t slots_of(const Lift &lift)
+{
+    const std::size_t columns = lift.links.empty() ? 0 : to_size(lift.prefix.variables);
+    return lift.rows.size() + columns;
+}
+
 std::vector<Index> unfixed_of(const Model &model)
 {
     std::vector<Index> columns;
@@ -107,7 +113,7 @@ Real dual_of(const Holder &holder, std::span<const Real> rows, std::span<Real> r
 Measure::Measure(const Model &model, Evaluation &evaluation, const Lookup &lookup, const Lift &lift)
     : evaluation_(evaluation), lookup_(lookup), tolerances_(lookup), prefix_(lift.prefix),
       records_(banded_of(model)), links_(lift.links), unfixed_(unfixed_of(model)),
-      weights_(lift.rows.size()), moves_(lift.rows.size()), values_(functions_of(model)),
+      weights_(lift.rows.size()), moves_(slots_of(lift)), values_(functions_of(model)),
       cases_(records_.size()), entries_(2 * records_.size()), sides_(2 * links_.size()),
       multipliers_(2 * links_.size()), corners_(links_.size())
 {
@@ -138,11 +144,10 @@ void Measure::take_from(std::span<Real> residual,
                         const Jacobian &jacobian) noexcept
 {
     weigh(jacobian);
-    for (std::size_t i = 0; i < links_.size(); ++i)
+    for (std::size_t side = 0; side < sides_.size(); ++side)
     {
-        const Link &link = links_[i];
-        multipliers_[2 * i] = dual_of(link.a, rows, residual);
-        multipliers_[2 * i + 1] = rows[to_size(link.b)] - moves_[slot_of(link.b)];
+        const Holder holder = holder_of(side);
+        multipliers_[side] = dual_of(holder, rows, residual) - moves_[slot_of(holder)];
     }
     shift(residual, jacobian);
     for (std::size_t i = 0; i < links_.size(); ++i)
@@ -182,14 +187,14 @@ void Measure::weigh(const Jacobian &jacobian) noexcept
 bool Measure::release(Real threshold) noexcept
 {
     bool released = false;
-    for (std::size_t i = 0; i < links_.size(); ++i)
+    for (std::size_t side = 0; side < sides_.size(); ++side)
     {
-        const stopping::Entry &side = sides_[2 * i + 1];
-        const Real multiplier = multipliers_[2 * i + 1];
-        if (!stopping::binds(side, multiplier) &&
-            stopping::product_of(side, multiplier) > threshold)
+        const stopping::Entry &entry = sides_[side];
+        const Real multiplier = multipliers_[side];
+        if (!stopping::binds(entry, multiplier) &&
+            stopping::product_of(entry, multiplier) > threshold)
         {
-            moves_[slot_of(links_[i].b)] = multiplier;
+            moves_[slot_of(holder_of(side))] = multiplier;
             released = true;
         }
     }
@@ -207,6 +212,7 @@ void Measure::shift(std::span<Real> residual, const Jacobian &jacobian) const no
     const std::span<const Index> rows = jacobian.pattern.rows();
     for (const Index j : unfixed_)
     {
+        residual[to_size(j)] += moves_[slot_of(Holder{.carrier = Carrier::Variable, .index = j})];
         for (Offset p = starts[to_size(j)]; p < starts[to_size(j) + 1]; ++p)
         {
             const Index lifted = rows[to_size(p)] - prefix_.rows;
@@ -258,6 +264,24 @@ Real Measure::row_weight(Index row) const noexcept
 std::size_t Measure::slot_of(Index row) const noexcept
 {
     return to_size(row - prefix_.rows);
+}
+
+std::size_t Measure::slot_of(const Holder &holder) const noexcept
+{
+    switch (holder.carrier)
+    {
+    case Carrier::Row:
+        return slot_of(holder.index);
+    case Carrier::Variable:
+        return weights_.size() + to_size(holder.index);
+    }
+    return 0;
+}
+
+Holder Measure::holder_of(std::size_t side) const noexcept
+{
+    const Link &link = links_[side / 2];
+    return side % 2 == 0 ? link.a : Holder{.carrier = Carrier::Row, .index = link.b};
 }
 
 stopping::Duals Measure::weighed(const Link &link, stopping::Duals duals) const noexcept
