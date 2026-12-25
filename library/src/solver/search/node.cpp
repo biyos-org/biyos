@@ -199,10 +199,12 @@ NodeResult NodeSolve::solve(const tree::Box &box, const Deadline &deadline, Timi
     }
     const std::size_t columns = whole_.lower.size();
     const Real objective = root_.problem.objective(x_);
-    return {.evaluation = judged(*point, objective, outcome.report.status, timing),
+    const bool converged = outcome.report.claim != Claim::None;
+    const Real guess = converged ? objective : -kInfinity;
+    return {.evaluation = judged(*point, guess, outcome.report.status, timing),
             .point = std::span<const Real>(x_).first(columns),
             .objective = objective,
-            .converged = outcome.report.claim != Claim::None,
+            .converged = converged,
             .iterations = outcome.iterations};
 }
 
@@ -338,7 +340,7 @@ void NodeSolve::map(std::span<const Real> lower, std::span<const Real> upper)
 }
 
 Evaluation NodeSolve::judged(const Point &point,
-                             Real objective,
+                             Real guess,
                              TerminationStatus status,
                              Timing timing)
 {
@@ -356,7 +358,7 @@ Evaluation NodeSolve::judged(const Point &point,
     {
         return bounded(raised(estimate), true);
     }
-    return bounded(objective, false);
+    return bounded(guess, false);
 }
 
 Real NodeSolve::raised(const nlp::Estimate &proved) const

@@ -50,6 +50,7 @@ Model logarithm(Real upper);
 Model shallow();
 Model incline();
 Model curved();
+Model tilted();
 Model conic();
 Model short_row(const Variable &first, Real miss);
 Model doubled(Model model);

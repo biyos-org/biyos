@@ -43,12 +43,14 @@ using biyos::solver::Result;
 using biyos::test::add_objective;
 using biyos::test::continuous;
 using biyos::test::integer;
+using biyos::test::tilted;
 
 constexpr std::array kCheckings{Checking::None, Checking::Cheap, Checking::Full};
 constexpr std::array kSenses{ObjectiveSense::Minimize, ObjectiveSense::Maximize};
 constexpr Index kLinear = 0;
 constexpr Index kShape = 1;
 constexpr Real kLimit = 5.17;
+constexpr Real kNear = 1e-5;
 
 struct Range
 {
@@ -80,6 +82,13 @@ const std::vector<Shape> kShapes{
      .values = {},
      .pole = 1000.0},
     {.name = "root", .operation = BIYOS_OP_SQRT, .children = {1}, .values = {}, .pole = -1.0},
+};
+
+struct Goal
+{
+    std::string_view name;
+    Model model;
+    Real best;
 };
 
 int infinite(const Request &, std::span<Real> values, void *)
@@ -143,6 +152,41 @@ Model priced(Model model, ObjectiveSense sense)
 {
     add_objective(model, kShape, sense);
     return model;
+}
+
+Model extended(Model model, int operation, std::span<const Real> values, Real pole)
+{
+    const Index row = model.n_functions();
+    model.add_functions(std::array{0.0}, std::array<Offset, 2>{0, 0}, {});
+    const std::array column{model.add_variable_node(0)};
+    const std::array shifted{model.add_node(BIYOS_OP_SUM, column, std::array{-pole, 1.0})};
+    const std::array root{model.add_node(operation, shifted, values)};
+    model.attach_expressions(std::array{row}, root);
+    model.add_constraints(
+        std::array{Constraint{.function = row, .lower = kFree.lower, .upper = kFree.upper}});
+    return model;
+}
+
+Model powered(Real exponent)
+{
+    Model model;
+    model.add_variables(std::array{integer(0.0, 2.0)});
+    model.add_functions(std::array{0.0}, std::array<Offset, 2>{0, 0}, {});
+    const std::array column{model.add_variable_node(0)};
+    const std::array root{model.add_node(BIYOS_OP_CPOW, column, std::array{exponent})};
+    model.attach_expressions(std::array{kLinear}, root);
+    add_objective(model, kLinear, ObjectiveSense::Maximize);
+    return model;
+}
+
+std::vector<Goal> goals()
+{
+    constexpr std::array inverse{-1.0};
+    return {{.name = "square", .model = extended(powered(2.0), BIYOS_OP_LOG, {}, 1.5), .best = 4.0},
+            {.name = "tilted", .model = extended(tilted(), BIYOS_OP_LOG, {}, 1.5), .best = -2.0},
+            {.name = "cube",
+             .model = extended(powered(3.0), BIYOS_OP_CPOW, inverse, 1.0),
+             .best = 8.0}};
 }
 
 class UndefinedTest : public testing::Test
@@ -210,6 +254,12 @@ void expect_optimal(const Result &result)
     EXPECT_EQ(result.claim, Claim::Global);
 }
 
+void expect_best(const Result &result, Real best)
+{
+    EXPECT_NEAR(result.objective, best, kNear);
+    EXPECT_EQ(result.claim, Claim::Local);
+}
+
 void expect_beside(const Result &result)
 {
     EXPECT_EQ(result.primal, ResultStatus::Feasible);
@@ -267,6 +317,15 @@ TEST_F(UndefinedTest, Free)
         SCOPED_TRACE(shape.name);
         const Model model = shaped(shape, integer(shape.pole, shape.pole + 0.5));
         each_checking(constrained(model, kFree, ObjectiveSense::Minimize), expect_optimal);
+    }
+}
+
+TEST_F(UndefinedTest, Integers)
+{
+    for (const Goal &goal : goals())
+    {
+        SCOPED_TRACE(goal.name);
+        each_presolve(goal.model, [&](const Result &result) { expect_best(result, goal.best); });
     }
 }
 

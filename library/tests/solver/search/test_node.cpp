@@ -65,6 +65,7 @@ constexpr Side kCorner{4.0, 2.0};
 constexpr Side kOpenLower{0.0, -biyos::kInfinity};
 constexpr Side kOpenUpper{4.0, biyos::kInfinity};
 constexpr std::array kLimits{0, 1, 2, 3, 5, 8};
+constexpr std::array kEarly{0, 1};
 constexpr std::array kPresolve{true, false};
 constexpr Real kPush = 30.0;
 constexpr Real kFloor = 4.5;
@@ -396,6 +397,33 @@ TEST_F(NodeTest, Concave)
     EXPECT_FALSE(solved.evaluation.proved);
     ASSERT_TRUE(solved.point);
     EXPECT_TRUE(identical(solved.evaluation.bound, rig.problem.objective(*solved.point)));
+}
+
+TEST_F(NodeTest, Unsettled)
+{
+    for (const int limit : kEarly)
+    {
+        SCOPED_TRACE(limit);
+        Rig rig(built(concave()), {.limit = limit});
+        const NodeResult solved = rig.solve(kLower, kUpper);
+        EXPECT_FALSE(solved.converged);
+        EXPECT_EQ(solved.evaluation.outcome, Outcome::Bounded);
+        EXPECT_FALSE(solved.evaluation.proved);
+        EXPECT_TRUE(identical(solved.evaluation.bound, -biyos::kInfinity));
+    }
+}
+
+TEST_F(NodeTest, Refuted)
+{
+    for (const int limit : kEarly)
+    {
+        SCOPED_TRACE(limit);
+        Rig rig(built(concave()), {.limit = limit});
+        const NodeResult solved = rig.solve(kCorner, kUpper);
+        EXPECT_FALSE(solved.converged);
+        EXPECT_EQ(solved.evaluation.outcome, Outcome::Infeasible);
+        EXPECT_TRUE(solved.evaluation.proved);
+    }
 }
 
 TEST_F(NodeTest, Open)

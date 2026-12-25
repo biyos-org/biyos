@@ -752,6 +752,20 @@ TEST_F(IntegerTest, Unclaimed)
     EXPECT_EQ(result.dual, ResultStatus::Unknown);
 }
 
+TEST_F(IntegerTest, Unconverged)
+{
+    env.options().set_int(Option::IterationLimit, 0);
+    for (const bool presolve : {true, false})
+    {
+        SCOPED_TRACE(presolve);
+        env.options().set_bool(Option::Presolve, presolve);
+        const Result result = solve(biyos::test::tilted());
+        EXPECT_EQ(result.primal, ResultStatus::Feasible);
+        EXPECT_EQ(result.claim, Claim::None);
+        EXPECT_NEAR(result.point.x[0], 2.0, kNear);
+    }
+}
+
 TEST_F(IntegerTest, NothingFound)
 {
     env.options().set_bool(Option::PropTighten, false);
