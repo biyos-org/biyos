@@ -49,6 +49,24 @@ struct Claim <: MOI.AbstractModelAttribute end
 
 MOI.is_set_by_optimize(::Claim) = true
 
+const FITS = Dict(
+    LibBiyos.BIYOS_FIT_NONE => :none,
+    LibBiyos.BIYOS_FIT_EXACT => :exact,
+    LibBiyos.BIYOS_FIT_TOL => :tolerance,
+)
+
+"""
+    Fit()
+
+Whether the integers of the last answer fit the model as given, without its
+tolerances: `:exact` when the point returned meets it, `:tolerance` when no
+point with these integers does, and `:none` when this is not known, or when
+the model has no integer variable or no answer.
+"""
+struct Fit <: MOI.AbstractModelAttribute end
+
+MOI.is_set_by_optimize(::Fit) = true
+
 function MOI.optimize!(opt::Optimizer)
     free_result(opt)
     res = Ref{Ptr{LibBiyos.BIYOS_result}}(C_NULL)
@@ -81,6 +99,13 @@ function MOI.get(opt::Optimizer, ::Claim)
         return :none
     end
     return CLAIMS[LibBiyos.BIYOS_getresclm(opt.res)]
+end
+
+function MOI.get(opt::Optimizer, ::Fit)
+    if opt.res == C_NULL
+        return :none
+    end
+    return FITS[LibBiyos.BIYOS_getresfit(opt.res)]
 end
 
 function MOI.get(opt::Optimizer, attr::MOI.PrimalStatus)

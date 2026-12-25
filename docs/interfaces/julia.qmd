@@ -129,6 +129,8 @@ optimize!(model)
 
 Before a variable is deleted, the nonlinear constraints that use it must be deleted. JuMP may accept the deletion without this, and the next solve then fails. In direct mode, a variable that has appeared in a nonlinear expression cannot be deleted.
 
+`Biyos.Fit()` reads whether the integers of an answer fit the model as given, without its tolerances: `:exact`, `:tolerance` or `:none` ([Solving in the C API](#sec-capi-result)).
+
 ## Options {#sec-julia-options}
 
 The [options](#sec-option-table) of the library are set by name. An option with named values takes the name as a string:
