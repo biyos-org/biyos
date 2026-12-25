@@ -16,6 +16,7 @@ namespace
 {
 
 constexpr Real kRelaxation = 1e-2;
+constexpr Real kRoom = 0.5;
 
 Real shifted(Real bound, Real shift) noexcept
 {
@@ -46,13 +47,14 @@ bool loosen_lower(Real &held, const Miss &miss, const Tolerances &tolerances) no
 bool loosen_upper(Real &held, const Miss &miss, const Tolerances &tolerances) noexcept
 {
     const Real allowance = tolerances.allowance(miss.bound, miss.own);
-    const Real limit = shifted(miss.bound, allowance);
-    const bool missed = miss.value > held + Tolerances::bound_move(held);
-    if (!missed || !(miss.value < limit))
+    const Real share = kRelaxation * allowance;
+    const Real wanted = (std::min)(miss.value + share, shifted(miss.bound, allowance));
+    const bool near = held - miss.value < kRoom * share;
+    if (!near || !(wanted > miss.value && wanted > held))
     {
         return false;
     }
-    held = (std::min)(miss.value + kRelaxation * allowance, limit);
+    held = wanted;
     return true;
 }
 
