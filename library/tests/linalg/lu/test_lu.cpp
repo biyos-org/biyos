@@ -78,6 +78,7 @@ constexpr Index kWide = 200;
 constexpr Index kLong = 400;
 constexpr Index kDense = 6;
 constexpr Index kSparse = 2;
+constexpr Offset kVisits = 5;
 constexpr Real kConditionLimit = 0.5;
 constexpr Real kTiny = 1e-10;
 constexpr Real kVanishing = 1e-300;
@@ -188,6 +189,22 @@ Basis singleton_row(Real corner)
         {Term{.row = 1, .value = 1.0}, Term{.row = 2, .value = 3.0}},
     };
     return basis_of(3, columns, sequence(3));
+}
+
+Basis full_basis()
+{
+    const std::vector<Column> columns{
+        {Term{.row = 0, .value = 4.0}, Term{.row = 1, .value = 1.0}, Term{.row = 2, .value = 1.0}},
+        {Term{.row = 0, .value = 1.0}, Term{.row = 1, .value = 4.0}, Term{.row = 2, .value = 1.0}},
+        {Term{.row = 0, .value = 1.0}, Term{.row = 1, .value = 1.0}, Term{.row = 2, .value = 4.0}},
+    };
+    return basis_of(3, columns, sequence(3));
+}
+
+Basis twins()
+{
+    const Column column{Term{.row = 0, .value = 1.0}};
+    return basis_of(2, {column, column}, sequence(2));
 }
 
 Basis overflowing_row()
@@ -725,6 +742,22 @@ TEST_F(LuTest, Scans)
     EXPECT_EQ(factor_violations(basis, lu.factors(), deficiency, small()), 0);
     factored(lu, basis, kTypical);
     EXPECT_EQ(lu.scans(), scans);
+}
+
+TEST_F(LuTest, Built)
+{
+    Lu lu(tolerances_, kStore);
+    factored(lu, basis_of(0, {}, {}), kTypical);
+    EXPECT_EQ(lu.counts().built, 0);
+    factored(lu, mixed({2, 3, 4}), kTypical);
+    EXPECT_EQ(lu.counts().built, kVisits * 3);
+    factored(lu, singleton_row(1.0), kTypical);
+    EXPECT_EQ(lu.counts().built, kVisits * (7 + 3 + 4 + 1));
+    factored(lu, full_basis(), kTypical);
+    EXPECT_EQ(lu.counts().built, kVisits * (9 + 9 + 4 + 1));
+    factored(lu, twins(), kTypical);
+    lu.complete();
+    EXPECT_EQ(lu.counts().built, kVisits * (2 + 1 + 1));
 }
 
 TEST_F(LuTest, Rounding)

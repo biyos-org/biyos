@@ -22,5 +22,6 @@ Room eliminate(Elimination &elimination,
                Rule rule,
                Capacities &capacities);
 void deficiency_of(const Elimination &elimination, Deficiency &deficiency);
+Offset visits_of(const Elimination &elimination) noexcept;
 
 }

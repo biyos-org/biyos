@@ -42,6 +42,7 @@ struct Elimination
     std::vector<Index> tails;
     std::vector<Index> counts;
     std::vector<Singleton> queue;
+    Offset entries = 0;
     Offset scans = 0;
 };
 

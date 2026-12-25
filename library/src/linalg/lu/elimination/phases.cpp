@@ -12,6 +12,8 @@ namespace biyos::linalg::lu
 namespace
 {
 
+constexpr Offset kVisits = 5;
+
 Room nucleus(Elimination &elimination, Real u)
 {
     std::optional<Pick> pick = search(elimination, u);
@@ -36,7 +38,8 @@ Room eliminate(Elimination &elimination,
                Capacities &capacities)
 {
     const Index size = source.columns.height();
-    widen(capacities, entries_of(source, chosen), size);
+    elimination.entries = entries_of(source, chosen);
+    widen(capacities, elimination.entries, size);
     reset(elimination, size, capacities);
     load(elimination, source, chosen, rule.small);
     logicals(elimination, source, chosen);
@@ -75,6 +78,19 @@ void deficiency_of(const Elimination &elimination, Deficiency &deficiency)
             deficiency.unpivoted.push_back(to_index(i));
         }
     }
+}
+
+Offset visits_of(const Elimination &elimination) noexcept
+{
+    const Factors &factors = elimination.factors;
+    Offset visits = elimination.entries;
+    for (Index k = 0; k < steps_of(elimination); ++k)
+    {
+        const Offset lower = to_offset(indices_of(factors.lower, k).size());
+        const Offset upper = to_offset(indices_of(factors.upper, k).size());
+        visits += (lower + 1) * (upper + 1);
+    }
+    return kVisits * visits;
 }
 
 }

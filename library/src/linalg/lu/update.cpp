@@ -251,12 +251,11 @@ void apply(Updates &updates,
     updates.room -= candidate.entries;
 }
 
-Counts counts_of(Product product, Offset touched) noexcept
+Counts counts_of(Product product) noexcept
 {
     return Counts{.lower = to_offset(product.factors.lower.indices.size()),
                   .etas = entries_of(product.etas),
-                  .upper = product.upper.entries + to_offset(product.upper.diagonal.size()),
-                  .touched = touched};
+                  .upper = product.upper.entries + to_offset(product.upper.diagonal.size())};
 }
 
 }

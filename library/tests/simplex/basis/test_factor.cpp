@@ -34,13 +34,11 @@ using biyos::Index;
 using biyos::Offset;
 using biyos::Real;
 using biyos::to_index;
-using biyos::to_offset;
 using biyos::to_size;
 using biyos::Tolerances;
 using biyos::basis::Status;
 using biyos::linalg::Deficiency;
 using biyos::linalg::lu::Factors;
-using biyos::linalg::lu::indices_of;
 using biyos::simplex::Basis;
 using biyos::simplex::Exchange;
 using biyos::simplex::Factor;
@@ -69,7 +67,6 @@ constexpr Index kExtras = 3;
 constexpr Index kDense = 6;
 constexpr Index kSize = 40;
 constexpr std::uint64_t kSeeds = 4;
-constexpr Offset kVisits = 5;
 
 struct Choice
 {
@@ -90,23 +87,6 @@ struct Meter
     bool rises(Offset next) const { return (total + next) * passes > total * (passes + 1); }
     bool above(const Meter &other) const { return total * other.passes > other.total * passes; }
 };
-
-Offset built_of(const Factor &factor, const Matrix &columns, const Basis &basis)
-{
-    const Factors &factors = factor.lu().factors();
-    Offset work = 0;
-    for (Index k = 0; k < to_index(factors.pivots.size()); ++k)
-    {
-        const std::size_t lower = indices_of(factors.lower, k).size();
-        const std::size_t upper = indices_of(factors.upper, k).size();
-        work += to_offset(lower * upper + lower + upper + 1);
-    }
-    for (const Index j : basis.header())
-    {
-        work += j < columns.pattern.width() ? to_offset(columns.pattern.column(j).size()) : 0;
-    }
-    return kVisits * work;
-}
 
 Index leaving(const std::vector<Real> &x, Engine &engine)
 {
@@ -146,8 +126,7 @@ class Sequence
     {
         const Deficiency deficiency = factor_.refactor(basis_, setting_.timing);
         EXPECT_TRUE(deficiency.rejected.empty());
-        meter_ = Meter{};
-        meter_.total = built_of(factor_, columns_, basis_);
+        meter_ = Meter{.total = factor_.lu().counts().built};
     }
 
     std::vector<Real> solved(std::vector<Real> x)

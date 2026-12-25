@@ -111,7 +111,10 @@ const lu::Updates &Lu::updates() const
 lu::Counts Lu::counts() const
 {
     check_factor();
-    return lu::counts_of(product(), touched_);
+    lu::Counts counts = lu::counts_of(product());
+    counts.touched = touched_;
+    counts.built = built_;
+    return counts;
 }
 
 Index Lu::growths() const noexcept
@@ -135,12 +138,13 @@ void Lu::load(Index size)
 {
     const lu::Factors &factors = elimination_.factors;
     lu::load(updates_, spare_, factors, size, lu::store_of(factors, store_));
+    built_ = lu::visits_of(elimination_);
     touched_ = 0;
 }
 
 void Lu::touch() noexcept
 {
-    touched_ += lu::counts_of(product(), 0).pass();
+    touched_ += lu::counts_of(product()).pass();
 }
 
 void Lu::check_complete() const

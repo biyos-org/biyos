@@ -52,6 +52,7 @@ class Lu
     lu::Updates updates_;
     lu::Spare spare_;
     Real store_;
+    Offset built_ = 0;
     Offset touched_ = 0;
     Real logical_ = 0.0;
     Index size_ = lu::kNone;

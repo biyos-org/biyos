@@ -331,7 +331,7 @@ Counts recount(const Lu &lu)
 {
     const Factors &factors = lu.factors();
     const Updates &updates = lu.updates();
-    Counts counts{.lower = 0, .etas = 0, .upper = to_offset(factors.pivots.size()), .touched = 0};
+    Counts counts{.lower = 0, .etas = 0, .upper = to_offset(factors.pivots.size())};
     for (std::size_t k = 0; k < factors.pivots.size(); ++k)
     {
         counts.lower += to_offset(indices_of(factors.lower, to_index(k)).size());
@@ -752,6 +752,8 @@ TEST_F(LuUpdateTest, Counts)
     Lu lu(tolerances_, kStore);
     refactor(lu, basis);
     EXPECT_EQ(lu.counts().touched, 0);
+    const Offset built = lu.counts().built;
+    EXPECT_GT(built, 0);
     for (Index s = 0; s < kWide / 2; ++s)
     {
         const Index position = below(engine, kWide);
@@ -761,6 +763,7 @@ TEST_F(LuUpdateTest, Counts)
         EXPECT_EQ(counts.lower, expected.lower);
         EXPECT_EQ(counts.etas, expected.etas);
         EXPECT_EQ(counts.upper, expected.upper);
+        EXPECT_EQ(counts.built, built);
         std::vector<Real> x(to_size(kWide), 1.0);
         const Offset pass = expected.lower + expected.etas + expected.upper;
         EXPECT_EQ(counts.pass(), pass);

@@ -3,7 +3,6 @@
 #include "core/env/error.hpp"
 #include "core/numeric/finite.hpp"
 #include "core/text/text.hpp"
-#include "linalg/lu/elimination/load.hpp"
 #include "linalg/lu/source.hpp"
 #include "linalg/lu/update.hpp"
 #include "simplex/basis/repair.hpp"
@@ -22,12 +21,9 @@ using linalg::Columns;
 using linalg::Deficiency;
 using linalg::Source;
 using linalg::lu::Counts;
-using linalg::lu::entries_of;
-using linalg::lu::Factors;
 using linalg::lu::Update;
 
 constexpr Real kStore = 2.0;
-constexpr Offset kVisits = 5;
 
 [[noreturn]] void refuse(const std::string &reason)
 {
@@ -58,18 +54,6 @@ Source source_of(const Columns &pattern, std::span<const Real> values) noexcept
     return Source{.columns = pattern, .values = values, .logical = linalg::Logical::Negated};
 }
 
-Offset blocks_of(const Factors &factors) noexcept
-{
-    Offset blocks = 0;
-    for (Index k = 0; k < to_index(factors.pivots.size()); ++k)
-    {
-        const Offset lower = to_offset(indices_of(factors.lower, k).size());
-        const Offset upper = to_offset(indices_of(factors.upper, k).size());
-        blocks += (lower + 1) * (upper + 1);
-    }
-    return blocks;
-}
-
 }
 
 Factor::Factor(const Matrix &columns, const Tolerances &tolerances, Real u)
@@ -81,9 +65,8 @@ Deficiency Factor::refactor(const Basis &basis, Timing timing)
 {
     check_statuses(basis, columns_.pattern);
     ready_ = false;
-    const Offset entries = load(basis.header(), timing);
+    load(basis.header(), timing);
     Deficiency deficiency = lu_.complete();
-    built_ = kVisits * (entries + blocks_of(lu_.factors()));
     updated_ = 0;
     passes_ = 0;
     ++tally_.refactors;
@@ -139,18 +122,17 @@ Tally Factor::tally() const noexcept
     return tally_;
 }
 
-Offset Factor::load(std::span<const Index> header, Timing timing)
+void Factor::load(std::span<const Index> header, Timing timing)
 {
     if (std::ranges::find(header, kVacant) == header.end())
     {
         const Source source = source_of(columns_.pattern, columns_.values);
         lu_.factor(source, header, u_, timing);
-        return entries_of(source, header);
+        return;
     }
     const Padded padding = padded(columns_.pattern, header);
     const Source source = source_of(padding.pattern, columns_.values);
     lu_.factor(source, padding.chosen, u_, timing);
-    return entries_of(source, padding.chosen);
 }
 
 Update Factor::apply(const Exchange &exchange, Real pivot)
@@ -194,7 +176,7 @@ Next Factor::unstable()
 bool Factor::due() const
 {
     const Counts counts = lu_.counts();
-    return passes_ * counts.pass() > built_ + updated_ + counts.touched;
+    return passes_ * counts.pass() > counts.built + updated_ + counts.touched;
 }
 
 void Factor::check_ready() const
