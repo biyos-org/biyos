@@ -17,6 +17,7 @@
 
 #include <array>
 #include <cmath>
+#include <cstddef>
 #include <cstdint>
 #include <memory>
 #include <random>
@@ -55,8 +56,10 @@ constexpr int kLargestGram = 31;
 constexpr int kFactorLimit = 9;
 constexpr int kBelow = 4;
 constexpr int kGap = 40;
+constexpr std::size_t kSize = 2;
 
 const Terms kBowl{{.row = 0, .column = 0, .coefficient = 1.0},
+                  {.row = 0, .column = 1, .coefficient = 0.5},
                   {.row = 1, .column = 1, .coefficient = 1.0}};
 
 Capabilities inertia()
@@ -257,7 +260,7 @@ TEST(QuadraticTest, Unscaled)
 {
     Positive solver(inertia(), {});
     EXPECT_EQ(curvature(kBowl, solver), Curvature::Convex);
-    ASSERT_EQ(solver.scale().size(), kBowl.size());
+    ASSERT_EQ(solver.scale().size(), kSize);
     for (const Real scale : solver.scale())
     {
         EXPECT_DOUBLE_EQ(scale, 1.0);
@@ -269,7 +272,9 @@ TEST(QuadraticTest, Diagonal)
     for (const Real coefficient : {0x1p-41, 0.3, 0.5, 0.75, 1.0, 1.5, 0x1p40})
     {
         Positive solver(inertia(), {});
-        const Terms bowl{{.row = 0, .column = 0, .coefficient = coefficient}};
+        const Terms bowl{{.row = 0, .column = 0, .coefficient = coefficient},
+                         {.row = 0, .column = 1, .coefficient = 0x1p-41},
+                         {.row = 1, .column = 1, .coefficient = 1.0}};
         EXPECT_EQ(curvature(bowl, solver), Curvature::Convex);
         EXPECT_LT(solver.values().front(), 1.0) << coefficient;
     }
@@ -277,7 +282,7 @@ TEST(QuadraticTest, Diagonal)
 
 TEST(QuadraticTest, Shift)
 {
-    const auto size = static_cast<Offset>(kBowl.size());
+    const auto size = static_cast<Offset>(kSize);
     for (const Offset stored : {Offset{0}, Offset{1000}})
     {
         Positive solver(inertia(), {.stored = stored});
@@ -312,6 +317,7 @@ TEST_F(ShiftTest, Arrow)
 TEST_F(ShiftTest, Uneven)
 {
     const Terms bowl{{.row = 0, .column = 0, .coefficient = 0x1p-70},
+                     {.row = 0, .column = 1, .coefficient = 0x1p-35},
                      {.row = 1, .column = 1, .coefficient = 1.0}};
     EXPECT_EQ(verdict(bowl), Curvature::Convex);
     EXPECT_EQ(verdict(times(bowl, -1.0)), Curvature::Concave);
