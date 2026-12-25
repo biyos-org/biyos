@@ -163,6 +163,23 @@ Model exponential()
     return model;
 }
 
+Model tilted()
+{
+    Model model;
+    model.add_variables(
+        std::array{Variable{.kind = VariableKind::Integer, .lower = 0.0, .upper = 2.0},
+                   continuous(0.0, 3.0)});
+    model.add_functions(std::array{0.0},
+                        std::array<Offset, 2>{0, 1},
+                        {{.variable = 0, .coefficient = -1.0}});
+    const std::array column{model.add_variable_node(1)};
+    const std::array shifted{model.add_node(BIYOS_OP_SUM, column, std::array{-1.0, 1.0})};
+    const std::array root{model.add_node(BIYOS_OP_CPOW, shifted, std::array{2.0})};
+    model.attach_expressions(std::array<Index, 1>{0}, root);
+    add_objective(model, 0, ObjectiveSense::Minimize);
+    return model;
+}
+
 Model double_well()
 {
     Model model;

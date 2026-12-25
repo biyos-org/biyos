@@ -109,15 +109,6 @@ bool pin(const Model &model,
     return true;
 }
 
-bool better(const tree::Candidate &one, const tree::Candidate &other) noexcept
-{
-    if (one.objective < other.objective)
-    {
-        return true;
-    }
-    return !(other.objective < one.objective) && one.converged && !other.converged;
-}
-
 std::optional<tree::Candidate> verified(nlp::Referee &referee, Point &point)
 {
     const stopping::Report &report = referee.verify(point);

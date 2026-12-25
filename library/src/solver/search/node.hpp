@@ -100,7 +100,7 @@ class NodeSolve
                         Timing timing);
     void map(std::span<const Real> lower, std::span<const Real> upper);
     tree::Evaluation judged(const Point &point,
-                            Real objective,
+                            Real guess,
                             TerminationStatus status,
                             Timing timing);
     Real raised(const nlp::Estimate &proved) const;

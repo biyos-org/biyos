@@ -34,6 +34,15 @@ Bounds bounds_of(const Node &node) noexcept
 
 }
 
+bool better(const Candidate &one, const Candidate &other) noexcept
+{
+    if (one.objective < other.objective)
+    {
+        return true;
+    }
+    return !(other.objective < one.objective) && one.converged && !other.converged;
+}
+
 Bounds merged(const Node &node, const Evaluation &evaluation) noexcept
 {
     const Real bound = evaluation.bound;
@@ -184,9 +193,14 @@ bool Search::offer(const std::optional<Candidate> &candidate, std::uint64_t id)
     {
         return false;
     }
-    if (tree_.incumbent && !(candidate->objective < tree_.incumbent->objective))
+    if (tree_.incumbent)
     {
-        return false;
+        const stopping::Incumbent &held = *tree_.incumbent;
+        const bool converged = held.claim != Claim::None;
+        if (!better(*candidate, {.objective = held.objective, .converged = converged}))
+        {
+            return false;
+        }
     }
     const Claim claim = candidate->converged ? Claim::Local : Claim::None;
     tree_.incumbent = stopping::Incumbent{.objective = candidate->objective, .claim = claim};

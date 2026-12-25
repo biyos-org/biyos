@@ -50,6 +50,7 @@ using biyos::test::Scripted;
 using biyos::test::Seen;
 using biyos::test::unresolved;
 using biyos::tree::Best;
+using biyos::tree::better;
 using biyos::tree::Candidate;
 using biyos::tree::Entry;
 using biyos::tree::NodeSelector;
@@ -189,11 +190,35 @@ TEST_F(SearchTest, Slots)
     EXPECT_LE((std::ranges::max)(entries_, {}, &Entry::slot).slot, 2 * kDepth);
 }
 
+TEST(CandidateTest, Order)
+{
+    const Candidate converged{.objective = 1.0, .converged = true};
+    const Candidate loose{.objective = 1.0, .converged = false};
+    const Candidate lower{.objective = 0.5, .converged = false};
+    EXPECT_TRUE(better(converged, loose));
+    EXPECT_FALSE(better(loose, converged));
+    EXPECT_FALSE(better(converged, converged));
+    EXPECT_TRUE(better(lower, converged));
+    EXPECT_FALSE(better(converged, lower));
+}
+
 TEST_F(SearchTest, Tie)
 {
     const Result result =
         scripted({{bounded(0.0), 2}, {bounded(10.0, kFound), 0}, {bounded(10.0, kFound), 0}});
     EXPECT_EQ(result.source, 1U);
+}
+
+TEST_F(SearchTest, TieConverged)
+{
+    const Candidate loose{.objective = kFound.objective, .converged = false};
+    const Result later =
+        scripted({{bounded(0.0), 2}, {bounded(9.5, loose), 0}, {bounded(9.5, kFound), 0}});
+    EXPECT_EQ(later.source, 2U);
+    EXPECT_EQ(later.report.claim, Claim::Global);
+    const Result sooner =
+        scripted({{bounded(0.0), 2}, {bounded(9.5, kFound), 0}, {bounded(9.5, loose), 0}});
+    EXPECT_EQ(sooner.source, 1U);
 }
 
 TEST_F(SearchTest, NotFinite)

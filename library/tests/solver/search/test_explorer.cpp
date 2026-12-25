@@ -408,6 +408,19 @@ TEST(ExplorerTest, Fractional)
     }
 }
 
+TEST(ExplorerTest, Received)
+{
+    Rig rig(built(shallow()), {.limit = 1});
+    const biyos::tree::Box box = rig.node.box().value();
+    ASSERT_FALSE(rig.node.solve(box, rig.deadline, rig.timing).converged);
+    Explorer explorer = explorer_of(rig);
+    static_cast<void>(explorer.evaluate(kNode, box, biyos::kInfinity));
+    const std::span<const biyos::tree::Branch> branches = explorer.split(kNode, box, kBounds);
+    ASSERT_EQ(branches.size(), 2U);
+    EXPECT_TRUE(biyos::identical(branches[0].estimate, kNode.estimate));
+    EXPECT_TRUE(biyos::identical(branches[1].estimate, kNode.estimate));
+}
+
 TEST(ExplorerTest, Still)
 {
     Rig rig(built(shallow()));
