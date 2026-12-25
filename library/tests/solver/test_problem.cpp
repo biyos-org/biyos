@@ -7,6 +7,7 @@
 #include "core/options/lookup.hpp"
 #include "core/timing/timer.hpp"
 #include "derivatives.hpp"
+#include "equilibrium.hpp"
 #include "ipm/form/form.hpp"
 #include "ipm/form/problem.hpp"
 #include "linalg/sparse/columns.hpp"
@@ -47,6 +48,7 @@ using biyos::Timing;
 using biyos::TimingTree;
 using biyos::to_offset;
 using biyos::to_size;
+using biyos::Variable;
 using biyos::ipm::Bounds;
 using biyos::ipm::Carrier;
 using biyos::ipm::Conic;
@@ -56,18 +58,23 @@ using biyos::solver::nlp::multiplier_starts_of;
 using biyos::solver::nlp::Problem;
 using biyos::solver::nlp::starts_of;
 using biyos::test::adapted;
+using biyos::test::add_function;
 using biyos::test::add_objective;
 using biyos::test::conic;
 using biyos::test::continuous;
+using biyos::test::Equilibrium;
 using biyos::test::expect_derivatives;
 using biyos::test::expect_hessian;
 using biyos::test::failure;
 using biyos::test::gradient_of;
 using biyos::test::infeasible;
 using biyos::test::kEdge;
+using biyos::test::model_of;
 using biyos::test::overflowing;
+using biyos::test::Polynomial;
 using biyos::test::quadratic;
 using biyos::test::rows_of;
+using biyos::test::variable;
 
 using Reals = std::vector<Real>;
 
@@ -161,6 +168,41 @@ Model pinned_member()
         {{.variable = 0, .coefficient = -1.0}, {.variable = 0, .coefficient = 1.0}});
     add_cone(model, ConeKind::Nonnegative, Indices{0});
     add_cone(model, ConeKind::SecondOrder, Indices{1, 2});
+    return model;
+}
+
+Polynomial scaled(Index index, Real coefficient, Real constant)
+{
+    return {.constant = constant, .linear = {{.variable = index, .coefficient = coefficient}}};
+}
+
+Model coned(const std::vector<Variable> &variables,
+            ConeKind kind,
+            const std::vector<Polynomial> &members)
+{
+    Model model;
+    model.add_variables(variables);
+    Indices functions;
+    for (const Polynomial &member : members)
+    {
+        functions.push_back(add_function(model, member));
+    }
+    add_cone(model, kind, functions);
+    return model;
+}
+
+Model lifted()
+{
+    Model model = model_of(Equilibrium{
+        .variables = {continuous(-kEdge, kEdge), continuous(-kEdge, kEdge)},
+        .rows = {{.function = variable(0), .lower = -1.0, .upper = 1.0}},
+        .relations = {{.function = scaled(0, 2.0, 1.0), .multiplier = scaled(1, 3.0, 1.0)}}});
+    const Index sum = add_function(
+        model,
+        {.constant = -1.0,
+         .linear = {{.variable = 0, .coefficient = 1.0}, {.variable = 1, .coefficient = 2.0}}});
+    const Index constant = add_function(model, {.constant = 9.0});
+    add_cone(model, ConeKind::SecondOrder, Indices{constant, sum});
     return model;
 }
 
@@ -539,6 +581,72 @@ TEST_F(ProblemTest, PinnedMember)
     ASSERT_EQ(problem.cones().size(), 1U);
     expect_row(problem.cones()[0].members[0], 0);
     expect_row(problem.cones()[0].members[1], 1);
+}
+
+TEST_F(ProblemTest, ZeroCoefficient)
+{
+    const Polynomial padded{
+        .constant = -2.0,
+        .linear = {{.variable = 0, .coefficient = 0.0}, {.variable = 1, .coefficient = 2.0}}};
+    const Model model = coned({continuous(-5.0, 5.0), continuous(-5.0, 5.0)},
+                              ConeKind::Nonnegative,
+                              {scaled(0, 0.0, 0.0), padded});
+    Problem problem = adapt(model);
+    expect_bounds(problem.variable_bounds(), {-5.0, 1.0}, {5.0, 5.0});
+    expect_bounds(problem.row_bounds(), {0.0}, {kInfinity});
+}
+
+TEST_F(ProblemTest, TighterBound)
+{
+    const Model model = coned(
+        {continuous(2.0, kInfinity), continuous(-kInfinity, 3.0), continuous(-5.0, 5.0)},
+        ConeKind::Nonnegative,
+        {scaled(0, 1.0, -1.0), scaled(1, -1.0, 4.0), scaled(2, 1.0, -3.0), scaled(2, 1.0, -1.0)});
+    Problem problem = adapt(model);
+    expect_bounds(problem.variable_bounds(), {2.0, -kInfinity, 3.0}, {kInfinity, 3.0, 5.0});
+    EXPECT_EQ(problem.shape().rows, 0);
+}
+
+TEST_F(ProblemTest, QuadraticMember)
+{
+    Polynomial curve = variable(0);
+    curve.quadratic = {{.row = 0, .column = 0, .coefficient = 1.0}};
+    Model model = coned({continuous(-5.0, 5.0), continuous(-5.0, 5.0)},
+                        ConeKind::SecondOrder,
+                        {variable(1), curve});
+    add_cone(model, ConeKind::Nonnegative, Indices{1});
+    Problem problem = adapt(model);
+    expect_bounds(problem.variable_bounds(), {-5.0, -5.0}, {5.0, 5.0});
+    expect_bounds(problem.row_bounds(), {0.0, -kInfinity}, {kInfinity, kInfinity});
+    ASSERT_EQ(problem.cones().size(), 1U);
+    expect_member(problem.cones()[0].members[0], Carrier::Variable, 1, 1.0, 0.0);
+    expect_row(problem.cones()[0].members[1], 1);
+}
+
+TEST_F(ProblemTest, DistantRoot)
+{
+    const Model model = coned({continuous(-kInfinity, kInfinity), continuous(-5.0, 5.0)},
+                              ConeKind::SecondOrder,
+                              {variable(1), scaled(0, 1e-300, 1e300), scaled(0, 1e-300, -1e300)});
+    Problem problem = adapt(model);
+    ASSERT_EQ(problem.cones().size(), 1U);
+    expect_row(problem.cones()[0].members[1], 0);
+    expect_row(problem.cones()[0].members[2], 1);
+    TimingTree tree;
+    EXPECT_NO_THROW(Form::build(problem, lookup, Timing{env.stream(), tree}));
+}
+
+TEST_F(ProblemTest, LiftedRows)
+{
+    const Model model = lifted();
+    Problem problem = adapt(model);
+    const auto rows = problem.functions().rows;
+    EXPECT_EQ(Indices(rows.begin(), rows.end()), (Indices{1, 2, 3, 5, 4}));
+    ASSERT_EQ(problem.cones().size(), 1U);
+    expect_row(problem.cones()[0].members[0], 3);
+    expect_row(problem.cones()[0].members[1], 4);
+    const Reals values = rows_of(problem, {1.0, 2.0, 0.0, 0.0});
+    EXPECT_EQ(values, (Reals{1.0, 3.0, 7.0, 9.0, 4.0}));
 }
 
 TEST_F(ProblemTest, Coneless)
