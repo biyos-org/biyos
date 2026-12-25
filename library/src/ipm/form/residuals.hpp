@@ -71,6 +71,12 @@ void measure(const Form &form,
              Real mu,
              Residuals &residuals,
              Timing timing);
+void measure_noise(const Form &form,
+                   const Blocks &blocks,
+                   const Values &values,
+                   const Iterate &iterate,
+                   const Tolerances &tolerances,
+                   Residuals &noise) noexcept;
 
 class Recorder
 {
