@@ -4,6 +4,8 @@
 #include "core/numeric/limits.hpp"
 #include "curves.hpp"
 #include "envelopes.hpp"
+#include "expr/analysis/curvature/outline.hpp"
+#include "expr/analysis/curvature/shape.hpp"
 #include "expr/analysis/intervals/interval.hpp"
 #include "expr/graph/node.hpp"
 #include "margin.hpp"
@@ -16,6 +18,7 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <cstdint>
 #include <optional>
 #include <span>
 #include <vector>
@@ -23,11 +26,13 @@
 namespace
 {
 
+using biyos::Arc;
 using biyos::bounded;
 using biyos::Interval;
 using biyos::kInfinity;
 using biyos::kTiniest;
 using biyos::Operator;
+using biyos::outline_of;
 using biyos::Real;
 using biyos::relax::Places;
 using biyos::relax::places_of;
@@ -44,12 +49,15 @@ using biyos::test::graph_over;
 using biyos::test::has_curve;
 using biyos::test::interval_text;
 using biyos::test::is_free;
+using biyos::test::kSlack;
 using biyos::test::margin_sign;
 using biyos::test::rows_of;
 using biyos::test::Sample;
+using biyos::test::touches;
 
 constexpr unsigned kSeed = 727;
 constexpr int kBoxes = 200;
+constexpr std::int64_t kFarQuarter = 0x4000000002;
 constexpr Real kHalfPi = 0x1.921fb54442d18p+0;
 constexpr Real kPastHalfPi = 0x1.921fb54442d19p+0;
 constexpr Real kPi = 0x1.921fb54442d18p+1;
@@ -202,6 +210,17 @@ TEST(EnvelopeTest, UnaryInsideBreak)
     {
         EXPECT_FALSE(cuts(row, graph_over(sine, {kPi, above})));
     }
+}
+
+TEST(EnvelopeTest, UnaryPartEnd)
+{
+    const Curve sine{Operator::Sin, 0.0};
+    const Arc arc = outline_of(sine.op, sine.exponent).arc(kFarQuarter);
+    const Interval box(arc.outer.lower(), arc.inner.upper());
+    const Real at = arc.inner.lower();
+    const Row<1> row = envelope_of(sine, box).below[0];
+    EXPECT_NEAR(row.coefficients[0], -std::cos(at), kSlack);
+    EXPECT_TRUE(touches(row, {at, std::sin(at)}, graph_over(sine, box)));
 }
 
 TEST(EnvelopeTest, UnaryBranch)
