@@ -48,7 +48,7 @@ A call that adds several items returns a block, such as the `Variables` of `addv
 | `x.indices()` | the indices, `[0, 1, 2, 3]` |
 | `int(x[2])` | the index of one variable, 2 |
 
-A block holds its model and the indices of its items, so it costs the same at any size. Constraints, objectives, functions and the other parts of a model have blocks and views too.
+A block holds its model and the indices of its items. The indices are a range in a block that an adder returns, which costs the same at any size, and a list otherwise. A slice takes a step of 1 only. Constraints, objectives, functions and the other parts of a model have blocks and views too.
 
 A view passes wherever the model takes an index, and a block wherever it takes a list of indices. One of the wrong family, such as a function where a variable is due, raises `TypeError`, and one of another model `ValueError`.
 
