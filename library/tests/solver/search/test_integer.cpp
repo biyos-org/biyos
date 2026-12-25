@@ -10,6 +10,7 @@
 #include "core/stopping/convergence/optgap.hpp"
 #include "core/stopping/stopping.hpp"
 #include "core/timing/clock.hpp"
+#include "edges.hpp"
 #include "mixed.hpp"
 #include "model/expressions/callbacks.hpp"
 #include "model/model.hpp"
@@ -29,6 +30,7 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <functional>
 #include <memory>
 #include <span>
 #include <string>
@@ -288,6 +290,25 @@ Model called()
     return model;
 }
 
+Model cubic()
+{
+    Model model;
+    model.add_variables(std::array{integer(-2.0, 2.0), continuous(-1.0, 1.0)});
+    model.add_functions(std::array{0.0, 0.0},
+                        std::array<biyos::Offset, 3>{0, 1, 2},
+                        {{.variable = 0, .coefficient = 1.0}, {.variable = 1, .coefficient = 1.0}});
+    const std::array first{model.add_variable_node(0)};
+    const std::array second{model.add_variable_node(1)};
+    const std::array cubes{model.add_node(BIYOS_OP_CPOW, first, std::array{3.0}),
+                           model.add_node(BIYOS_OP_CPOW, second, std::array{3.0})};
+    const std::array fall{
+        model.add_node(BIYOS_OP_SUM, std::span(cubes).last(1), std::array{0.0, -1.0})};
+    model.attach_expressions(std::array<Index, 2>{0, 1}, std::array{fall[0], cubes[0]});
+    model.add_constraints(std::array{biyos::Constraint{.function = 1, .lower = 0.5, .upper = 0.5}});
+    biyos::test::add_objective(model, 0, ObjectiveSense::Minimize);
+    return model;
+}
+
 class IntegerTest : public testing::Test
 {
   protected:
@@ -324,6 +345,22 @@ class IntegerTest : public testing::Test
     }
 
     Result solve(const Mixed &mixed) { return solve(built(mixed)); }
+
+    Result stopped_after(const Model &model, std::size_t last, const std::function<void()> &stop)
+    {
+        const auto read = [&](const Event &event)
+        {
+            if (nodes.size() == last && biyos::test::at_edge(event, "core", "stopping", "end"))
+            {
+                ++readings;
+                stop();
+            }
+        };
+        const int hook = env.events().add_hook(EventKind::Span, EventLevel::Info, read);
+        const Result result = solve(model);
+        env.events().delete_hook(hook);
+        return result;
+    }
 
     void expect_ending(const Result &result, const Ending &ending) const
     {
@@ -378,6 +415,7 @@ class IntegerTest : public testing::Test
     biyos::FakeClock &clock;
     biyos::Env env;
     std::vector<std::string> nodes;
+    int readings = 0;
 };
 
 }
@@ -721,6 +759,30 @@ TEST_F(IntegerTest, Interrupted)
     const Result result = solve(mixed);
     expect_ending(result, {.status = TerminationStatus::UserStop, .claim = Claim::Local});
     expect_found(result, mixed);
+}
+
+TEST_F(IntegerTest, LateInterrupt)
+{
+    const Result whole = solve(cubic());
+    expect_ending(whole, kLocal);
+    EXPECT_NEAR(whole.objective, -0.125, kNear);
+    const Result late = stopped_after(cubic(), nodes.size(), [this] { env.interrupt().request(); });
+    expect_ending(late, kLocal);
+    EXPECT_TRUE(identical(late.objective, whole.objective));
+    EXPECT_TRUE(identical(late.bound, whole.bound));
+    EXPECT_EQ(readings, 1);
+}
+
+TEST_F(IntegerTest, LateLimit)
+{
+    env.options().set_double(Option::TimeLimit, kLimit);
+    const Result whole = solve(cubic());
+    expect_ending(whole, kLocal);
+    const auto advance = [this] { clock.advance_wall(std::chrono::hours(1)); };
+    const Result late = stopped_after(cubic(), nodes.size(), advance);
+    expect_ending(late, kLocal);
+    EXPECT_TRUE(identical(late.objective, whole.objective));
+    EXPECT_EQ(readings, 1);
 }
 
 TEST_F(IntegerTest, ProofStopped)

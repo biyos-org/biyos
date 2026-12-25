@@ -82,7 +82,7 @@ class Search
   private:
     const stopping::Report &decided(const Deadline &deadline, Timing timing);
     bool finished(const stopping::Report &report) const noexcept;
-    Result ended(const Deadline &deadline, Timing timing);
+    Result ended();
     Index selected(Timing timing) const;
     void visit(Explorer &explorer, Index slot, Stream stream);
     Index settle(Explorer &explorer, Index slot, Outcome outcome, const Bounds &bounds);

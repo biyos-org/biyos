@@ -220,8 +220,11 @@ class Policy
     Policy(const Registry &registry, const Lookup &lookup, Preset preset);
 
     const Report &decide(const Record &record, Timing timing);
+    const Report &recheck(const Record &record);
 
   private:
+    void test(std::size_t slot, const Record &record);
+
     std::span<const Slot> slots_;
     Conclusion conclusion_;
     std::vector<std::unique_ptr<StoppingTest>> tests_;

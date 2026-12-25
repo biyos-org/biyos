@@ -78,7 +78,7 @@ Result Search::run(Explorer &explorer, const Deadline &deadline, Timing timing)
         refresh();
         if (finished(decided(deadline, timing)))
         {
-            return ended(deadline, timing);
+            return ended();
         }
         visit(explorer, selected(timing), timing.stream);
     }
@@ -97,10 +97,12 @@ bool Search::finished(const Report &report) const noexcept
     return stopping::converged(report) || stopping::limit_of(report) || tree_.open == 0;
 }
 
-Result Search::ended(const Deadline &deadline, Timing timing)
+Result Search::ended()
 {
     tree_.bound = (std::max)(tree_.bound, tree_.proven);
-    return {.report = decided(deadline, timing), .tree = tree_, .source = source_};
+    stopping::Record record;
+    record.tree = tree_;
+    return {.report = policy_.recheck(record), .tree = tree_, .source = source_};
 }
 
 Index Search::selected(Timing timing) const

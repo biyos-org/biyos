@@ -220,6 +220,10 @@ TEST_F(SearchTest, Timed)
     ASSERT_NE(select, nodes.end());
     EXPECT_EQ(select->parent, 0U);
     EXPECT_EQ(select->count, 3);
+    const auto stopping = std::ranges::find(nodes, "stopping", &TimingTree::Node::name);
+    ASSERT_NE(stopping, nodes.end());
+    EXPECT_EQ(stopping->parent, 0U);
+    EXPECT_EQ(stopping->count, 4);
 }
 
 TEST_F(SearchTest, Seen)

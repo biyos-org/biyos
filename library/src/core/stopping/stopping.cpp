@@ -680,13 +680,31 @@ Policy::Policy(const Registry &registry, const Lookup &lookup, Preset preset)
 const Report &Policy::decide(const Record &record, Timing timing)
 {
     const Timer timer(timing.stream, timing.tree, "core", "stopping");
-    for (std::size_t i = 0; i < tests_.size(); ++i)
+    for (std::size_t slot = 0; slot < tests_.size(); ++slot)
     {
-        report_.checks[i] = tests_[i]->check(record);
-        report_.checks[i].name = slots_[i].name;
+        test(slot, record);
     }
     conclusion_(report_, record);
     return report_;
+}
+
+const Report &Policy::recheck(const Record &record)
+{
+    for (std::size_t slot = 0; slot < tests_.size(); ++slot)
+    {
+        if (converging(report_.checks[slot]))
+        {
+            test(slot, record);
+        }
+    }
+    conclusion_(report_, record);
+    return report_;
+}
+
+void Policy::test(std::size_t slot, const Record &record)
+{
+    report_.checks[slot] = tests_[slot]->check(record);
+    report_.checks[slot].name = slots_[slot].name;
 }
 
 }
