@@ -16,6 +16,8 @@ Function 0 is the objective, expanded as $5 - 2x_0 - 4x_1 + x_0^2 + x_1^2$, and 
 
 ## Checking the outcome {#sec-solve-outcome}
 
+This function solves the model and prints why the solve stopped and what it proved:
+
 ```{.c file="examples/code/c/solve.c" item="solve"}
 ```
 
@@ -24,6 +26,8 @@ Function 0 is the objective, expanded as $5 - 2x_0 - 4x_1 + x_0^2 + x_1^2$, and 
 A result never changes. It outlives its model and keeps its environment, so free it with `BIYOS_freeres` before the environment.
 
 ## Reading the result {#sec-solve-read}
+
+The readers of a result give the objective, the variables and the multipliers:
 
 ```{.c file="examples/code/c/solve.c" item="report"}
 ```
