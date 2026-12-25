@@ -13,7 +13,8 @@ class Termination(IntEnum):
     NONE
         No solve has ended, or one stopped at a point where a convergence
         test fails, or a tree search ended with no incumbent and a node
-        the method could not settle.
+        the method could not settle, or a model with integers was not
+        searched because the bounds of a variable cross.
     OPTIMAL
         A global optimum was found and proved, with ``Claim.GLOBAL``.
     LOCAL
