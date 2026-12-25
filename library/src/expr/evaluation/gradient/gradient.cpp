@@ -2,7 +2,6 @@
 
 #include "core/env/error.hpp"
 #include "core/numbers.hpp"
-#include "core/numeric/zero.hpp"
 #include "core/text/text.hpp"
 #include "expr/analysis/intervals/interval.hpp"
 #include "expr/evaluation/gradient/partials.hpp"
@@ -11,7 +10,6 @@
 
 #include <algorithm>
 #include <array>
-#include <cmath>
 #include <cstddef>
 #include <span>
 #include <string>
@@ -71,16 +69,6 @@ void check_seeds(std::span<const Seed> seeds, Offset n)
     }
 }
 
-bool is_none(Interval value) noexcept
-{
-    return is_zero(value.lower()) && is_zero(value.upper());
-}
-
-bool is_finite(Interval value) noexcept
-{
-    return std::isfinite(value.lower()) && std::isfinite(value.upper());
-}
-
 bool add(Interval &adjoint, Interval contribution) noexcept
 {
     adjoint = adjoint.is_empty() ? contribution : adjoint + contribution;
@@ -93,7 +81,7 @@ bool sow(const Sweep &sweep, const std::vector<bool> &defined, std::span<const S
     for (const Seed &seed : seeds)
     {
         const std::size_t root = to_size(seed.root);
-        const bool enclosed = is_none(seed.weight) || add(sweep.adjoints[root], seed.weight);
+        const bool enclosed = is_zero_point(seed.weight) || add(sweep.adjoints[root], seed.weight);
         if (!defined[root] || !enclosed)
         {
             return false;
@@ -119,7 +107,7 @@ bool spread(const Sweep &sweep, Offset node)
     {
         const Interval partial = partials[k];
         const bool fixed = sweep.graph.op(children[k]) == Operator::Constant;
-        const bool flat = pieces && is_none(partial);
+        const bool flat = pieces && is_zero_point(partial);
         Interval &child = sweep.adjoints[to_size(children[k])];
         enclosed = fixed || flat || (is_finite(partial) && add(child, adjoint * partial));
     }

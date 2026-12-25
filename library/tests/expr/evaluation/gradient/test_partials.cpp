@@ -36,6 +36,7 @@ using biyos::Adjoints;
 using biyos::defined_nodes;
 using biyos::Graph;
 using biyos::Interval;
+using biyos::is_finite;
 using biyos::kInfinity;
 using biyos::Offset;
 using biyos::Operator;
@@ -110,11 +111,6 @@ Interval slope(Operator op, Interval x, Real constant = 1.0)
 std::vector<Interval> pair(Operator op, Interval left, Interval right)
 {
     return partials_of(op, {left, right, kUnread});
-}
-
-bool is_finite(Interval value)
-{
-    return !value.is_empty() && std::isfinite(value.lower()) && std::isfinite(value.upper());
 }
 
 testing::AssertionResult near(Interval found, Real lower, Real upper)

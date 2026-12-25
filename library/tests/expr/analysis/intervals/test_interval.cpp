@@ -21,6 +21,8 @@ using biyos::has_even;
 using biyos::has_odd;
 using biyos::hull;
 using biyos::Interval;
+using biyos::is_finite;
+using biyos::is_zero_point;
 using biyos::kLibmSteps;
 using biyos::kLibmUlps;
 using biyos::maximum;
@@ -115,6 +117,31 @@ TEST(IntervalTest, Bounds)
     EXPECT_TRUE(exact(signs({1.0, 2.0}, 1.0), 0.0, kInfinity));
     EXPECT_TRUE(exact(signs({-1.0, 1.0}, 1.0), -kInfinity, 0.0));
     EXPECT_TRUE(exact(signs({-1.0, 2.0}, 1.0), -kInfinity, kInfinity));
+}
+
+TEST(IntervalTest, Finite)
+{
+    EXPECT_TRUE(is_finite({0.0, 0.0}));
+    EXPECT_TRUE(is_finite({-kLargest, kLargest}));
+    EXPECT_FALSE(is_finite({-kInfinity, 0.0}));
+    EXPECT_FALSE(is_finite({0.0, kInfinity}));
+    EXPECT_FALSE(is_finite(kAll));
+    EXPECT_FALSE(is_finite(Interval::empty()));
+    EXPECT_FALSE(is_finite(Interval::point(kNan)));
+}
+
+TEST(IntervalTest, ZeroPoint)
+{
+    EXPECT_TRUE(is_zero_point({0.0, 0.0}));
+    EXPECT_TRUE(is_zero_point({-0.0, 0.0}));
+    EXPECT_TRUE(is_zero_point({0.0, -0.0}));
+    EXPECT_FALSE(is_zero_point({0.0, kSmallest}));
+    EXPECT_FALSE(is_zero_point({-kSmallest, 0.0}));
+    EXPECT_FALSE(is_zero_point({-1.0, 1.0}));
+    EXPECT_FALSE(is_zero_point(Interval::point(1.0)));
+    EXPECT_FALSE(is_zero_point(kAll));
+    EXPECT_FALSE(is_zero_point(Interval::empty()));
+    EXPECT_FALSE(is_zero_point(Interval::point(kNan)));
 }
 
 TEST(IntervalTest, Steps)
