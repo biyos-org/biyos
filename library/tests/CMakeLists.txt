@@ -177,6 +177,7 @@ biyos_add_test(test_expr
     expr/graph/test_builder.cpp
     expr/graph/test_compact.cpp
     expr/graph/test_graph.cpp
+    expr/graph/test_identity.cpp
     expr/graph/test_parents.cpp
     expr/graph/test_points.cpp
     expr/graph/test_sharing.cpp
@@ -226,6 +227,7 @@ biyos_add_test(test_model
     model/parts/functions/test_piecewise.cpp
     model/parts/functions/test_quadratic.cpp
     model/parts/functions/test_transpose.cpp
+    model/parts/functions/test_unit_powers.cpp
     model/parts/records/test_complements.cpp
     model/parts/records/test_cones.cpp
     model/parts/records/test_constraints.cpp

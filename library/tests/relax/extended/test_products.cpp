@@ -6,10 +6,12 @@
 #include "model/model.hpp"
 #include "relax/extended/columns.hpp"
 #include "relax/extended/products.hpp"
+#include "units.hpp"
 
 #include <gtest/gtest.h>
 
 #include <array>
+#include <cstddef>
 #include <utility>
 #include <variant>
 #include <vector>
@@ -25,15 +27,16 @@ using biyos::relax::Products;
 using biyos::test::add_expression;
 using biyos::test::add_function;
 using biyos::test::form_of;
+using biyos::test::kUnitPowers;
 using biyos::test::leaf;
 using biyos::test::plane;
-using biyos::test::power;
 using biyos::test::product;
 using biyos::test::shifted;
 using biyos::test::square;
 using biyos::test::sum;
 using biyos::test::Terms;
 using biyos::test::terms_of;
+using biyos::test::unit_powers;
 
 namespace
 {
@@ -174,18 +177,22 @@ TEST(LiftTest, ScaledSquare)
 
 TEST(LiftTest, UnitPower)
 {
-    Model model = plane();
-    const Offset scaled = power(model, product(model, {leaf(model, 0)}, -3.0), 1.0);
-    const Offset factor = power(model, shifted(model, 1), 1.0);
-    add_expression(model, scaled, {});
-    add_expression(model, product(model, {scaled, factor}), {});
-    add_expression(model, factor, {});
-    const auto [columns, forms] = lift(model);
-    EXPECT_EQ(columns.size(), 4);
-    EXPECT_EQ(terms_of(forms[0]), (Terms{{0, -3.0}}));
-    EXPECT_EQ(factors_of(columns, 3), (Factors{0, 2}));
-    EXPECT_EQ(terms_of(forms[1]), (Terms{{3, -3.0}}));
-    EXPECT_EQ(terms_of(forms[2]), (Terms{{2, 1.0}}));
+    for (std::size_t kind = 0; kind < kUnitPowers; ++kind)
+    {
+        Model model = plane();
+        const Offset scaled = unit_powers(model, product(model, {leaf(model, 0)}, -3.0))[kind];
+        const Offset factor = unit_powers(model, shifted(model, 1))[kind];
+        add_expression(model, scaled, {});
+        add_expression(model, product(model, {scaled, factor}), {});
+        add_expression(model, square(model, factor), {});
+        const auto [columns, forms] = lift(model);
+        EXPECT_EQ(columns.size(), 5);
+        EXPECT_EQ(terms_of(forms[0]), (Terms{{0, -3.0}}));
+        EXPECT_EQ(factors_of(columns, 3), (Factors{0, 2}));
+        EXPECT_EQ(terms_of(forms[1]), (Terms{{3, -3.0}}));
+        EXPECT_EQ(factors_of(columns, 4), (Factors{2, 2}));
+        EXPECT_EQ(terms_of(forms[2]), (Terms{{4, 1.0}}));
+    }
 }
 
 TEST(LiftTest, RoundedScale)

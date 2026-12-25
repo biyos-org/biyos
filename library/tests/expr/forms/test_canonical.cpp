@@ -3,12 +3,14 @@
 #include "expr/graph/graph.hpp"
 #include "expr/graph/node.hpp"
 #include "expr/graph/uses.hpp"
+#include "graphs.hpp"
 #include "refusal.hpp"
 
 #include <gtest/gtest.h>
 
 #include <array>
 #include <bit>
+#include <cmath>
 #include <cstddef>
 #include <span>
 #include <vector>
@@ -28,6 +30,8 @@ using biyos::QuadraticTerm;
 using biyos::Real;
 using biyos::split;
 using biyos::Uses;
+using biyos::test::binary;
+using biyos::test::powers;
 using biyos::test::refusal;
 
 constexpr Real kHuge = 1e200;
@@ -126,6 +130,13 @@ Offset sum(Graph &graph,
            const std::vector<Real> &weights)
 {
     return graph.add_sum(constant, terms, weights);
+}
+
+std::vector<Offset> unit_powers(Graph &graph, Offset base)
+{
+    std::vector<Offset> units = powers(graph, base, 1.0);
+    units.push_back(power(graph, power(graph, units[1], 1.0), 1.0));
+    return units;
 }
 
 std::vector<Offset> variables(Graph &graph, Index n)
@@ -442,6 +453,141 @@ TEST(CanonicalTest, Overflow)
     const Offset size = graph.size();
     expect_whole(parts_of(graph, root), root);
     EXPECT_EQ(graph.size(), size);
+}
+
+TEST(CanonicalTest, UnitPower)
+{
+    Graph graph;
+    const std::vector<Offset> x = variables(graph, 2);
+    const Offset first = power(graph, x[0], 2.0);
+    const Offset second = power(graph, x[1], 2.0);
+    const Offset pair = product(graph, 1.5, {x[0], power(graph, x[1], 1.0)});
+    const Offset root = sum(graph, 0.0, {first, second, pair}, {1.0, 1.0, 1.0});
+    const Offset size = graph.size();
+    const Parts parts = parts_of(graph, root);
+    expect_quadratic(parts,
+                     {
+                         {.row = 0, .column = 0, .coefficient = 1.0},
+                         {.row = 0, .column = 1, .coefficient = 1.5},
+                         {.row = 1, .column = 1, .coefficient = 1.0},
+                     });
+    EXPECT_TRUE(parts.linear.empty());
+    EXPECT_EQ(parts.remainder, kNoRemainder);
+    EXPECT_EQ(graph.size(), size);
+}
+
+TEST(CanonicalTest, UnitPlaces)
+{
+    Graph graph;
+    const std::vector<Offset> x = variables(graph, 2);
+    for (const Offset unit : unit_powers(graph, x[0]))
+    {
+        expect_linear(parts_of(graph, unit), {{.variable = 0, .coefficient = 1.0}});
+        const Offset negated = unary(graph, Operator::Negation, unit);
+        expect_linear(parts_of(graph, negated), {{.variable = 0, .coefficient = -1.0}});
+        const Offset weighted = sum(graph, 0.0, {unit}, {3.0});
+        expect_linear(parts_of(graph, weighted), {{.variable = 0, .coefficient = 3.0}});
+        const Offset scaled = product(graph, 5.0, {unit});
+        expect_linear(parts_of(graph, scaled), {{.variable = 0, .coefficient = 5.0}});
+        const Offset pair = product(graph, 2.0, {x[1], unit});
+        expect_quadratic(parts_of(graph, pair), {{.row = 0, .column = 1, .coefficient = 2.0}});
+        const Offset square = power(graph, unit, 2.0);
+        expect_quadratic(parts_of(graph, square), {{.row = 0, .column = 0, .coefficient = 1.0}});
+        for (const Offset node : {unit, negated, weighted, scaled, pair, square})
+        {
+            EXPECT_EQ(parts_of(graph, node).remainder, kNoRemainder);
+        }
+    }
+    for (const Offset unit : unit_powers(graph, constant(graph, 4.0)))
+    {
+        const Offset scaled = product(graph, 0.5, {unit, x[1]});
+        expect_linear(parts_of(graph, scaled), {{.variable = 1, .coefficient = 2.0}});
+        EXPECT_DOUBLE_EQ(parts_of(graph, unit).constant, 4.0);
+    }
+}
+
+TEST(CanonicalTest, UnitBase)
+{
+    Graph graph;
+    const std::vector<Offset> x = variables(graph, 2);
+    const Offset logarithm = unary(graph, Operator::Log, x[0]);
+    for (const Offset unit : unit_powers(graph, logarithm))
+    {
+        const Offset root = sum(graph, 0.0, {unit, x[1]}, {1.0, 1.0});
+        const Offset size = graph.size();
+        expect_whole(parts_of(graph, unit), logarithm);
+        const Parts parts = parts_of(graph, root);
+        expect_linear(parts, {{.variable = 1, .coefficient = 1.0}});
+        EXPECT_EQ(parts.remainder, logarithm);
+        EXPECT_EQ(graph.size(), size);
+    }
+}
+
+TEST(CanonicalTest, UnitOpened)
+{
+    Graph graph;
+    const std::vector<Offset> x = variables(graph, 2);
+    const Offset exponential = unary(graph, Operator::Exp, x[1]);
+    const Offset inner = sum(graph, 1.0, {x[0], exponential}, {4.0, 1.0});
+    const Offset unit = power(graph, inner, 1.0);
+    const Offset root = product(graph, 0.5, {unit});
+    const Parts parts = parts_of(graph, root);
+    EXPECT_DOUBLE_EQ(parts.constant, 0.5);
+    expect_linear(parts, {{.variable = 0, .coefficient = 2.0}});
+    ASSERT_NE(parts.remainder, kNoRemainder);
+    EXPECT_EQ(ids(graph.children(parts.remainder)), std::vector<Offset>{exponential});
+    unary(graph, Operator::Sin, inner);
+    unary(graph, Operator::Cos, unit);
+    const Parts lone = parts_of(graph, unit);
+    EXPECT_DOUBLE_EQ(lone.constant, 1.0);
+    expect_linear(lone, {{.variable = 0, .coefficient = 4.0}});
+    EXPECT_EQ(lone.remainder, exponential);
+}
+
+TEST(CanonicalTest, UnitShared)
+{
+    Graph graph;
+    const std::vector<Offset> x = variables(graph, 3);
+    const Offset exponential = unary(graph, Operator::Exp, x[2]);
+    const Offset once = sum(graph, 0.0, {x[1], exponential}, {1.0, 1.0});
+    const Offset twice = sum(graph, 0.0, {x[1], exponential}, {1.0, 1.0});
+    const Offset unit = power(graph, once, 1.0);
+    unary(graph, Operator::Sin, unit);
+    unary(graph, Operator::Sin, power(graph, twice, 1.0));
+    const Offset other = power(graph, twice, 1.0);
+    for (const auto &[node, kept] : {std::array{unit, once}, std::array{other, twice}})
+    {
+        const Offset root = sum(graph, 0.0, {x[0], node}, {1.0, 1.0});
+        const Parts parts = parts_of(graph, root);
+        expect_linear(parts, {{.variable = 0, .coefficient = 1.0}});
+        ASSERT_NE(parts.remainder, kNoRemainder);
+        EXPECT_EQ(graph.op(parts.remainder), Operator::Sum);
+        EXPECT_EQ(ids(graph.children(parts.remainder)), std::vector<Offset>{kept});
+    }
+}
+
+TEST(CanonicalTest, UnitNeighbours)
+{
+    Graph graph;
+    const std::vector<Offset> x = variables(graph, 2);
+    std::vector<Offset> others{
+        power(graph, x[0], 0.0),
+        power(graph, x[0], -1.0),
+        binary(graph, Operator::Power, x[0], x[1]),
+    };
+    for (const Real exponent : {std::nextafter(1.0, 0.0), kNearOne})
+    {
+        const std::vector<Offset> beside = powers(graph, x[0], exponent);
+        others.insert(others.end(), beside.begin(), beside.end());
+    }
+    for (const Offset node : others)
+    {
+        expect_whole(parts_of(graph, node), node);
+        const Offset root = sum(graph, 0.0, {node, x[1]}, {1.0, 1.0});
+        const Parts parts = parts_of(graph, root);
+        expect_linear(parts, {{.variable = 1, .coefficient = 1.0}});
+        EXPECT_EQ(parts.remainder, node);
+    }
 }
 
 TEST(CanonicalTest, MissingNode)

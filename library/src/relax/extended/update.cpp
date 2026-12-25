@@ -43,12 +43,13 @@ Interval enclosure(const Form &form, std::span<const Interval> boxes) noexcept
     return sum;
 }
 
-std::size_t total_rows(std::span<const Product> products) noexcept
+std::size_t moving_rows(std::span<const Product> products) noexcept
 {
     std::size_t total = 0;
     for (const Product &product : products)
     {
-        total += to_size(rows_of(product));
+        const Index fixed = block_of(product).curve == kNoRow ? 0 : 1;
+        total += to_size(rows_of(product) - fixed);
     }
     return total;
 }
@@ -68,7 +69,7 @@ Updater::Updater(const Layout &layout)
       variables_(boxes_.size(), widest(VariableKind::Continuous))
 {
     std::iota(columns_.begin(), columns_.end(), Index{0});
-    const std::size_t rows = total_rows(layout.products);
+    const std::size_t rows = moving_rows(layout.products);
     rows_.reserve(rows);
     records_.reserve(rows);
     terms_.reserve(2 * rows);

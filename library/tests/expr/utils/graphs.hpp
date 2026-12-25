@@ -158,6 +158,15 @@ inline Offset sign_power(Graph &graph, Offset base, Real exponent)
     return graph.add(Operator::SignPower, exponent, std::span(&base, 1));
 }
 
+inline std::vector<Offset> powers(Graph &graph, Offset base, Real exponent)
+{
+    return {
+        power(graph, base, exponent),
+        sign_power(graph, base, exponent),
+        binary(graph, Operator::Power, base, constant(graph, exponent)),
+    };
+}
+
 inline std::vector<Offset> tail_squares(Graph &graph, const std::vector<Offset> &x)
 {
     std::vector<Offset> squares;

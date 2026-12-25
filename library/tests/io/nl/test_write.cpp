@@ -1,6 +1,7 @@
 #include "building.hpp"
 #include "files.hpp"
 #include "loading.hpp"
+#include "units.hpp"
 #include "written.hpp"
 
 #include "core/env/env.hpp"
@@ -44,6 +45,7 @@ using biyos::Variable;
 using biyos::VariableKind;
 using biyos::write_file;
 using biyos::test::built;
+using biyos::test::unit_powers;
 using biyos::test::nl::add_goal;
 using biyos::test::nl::continuous;
 using biyos::test::nl::count_of;
@@ -167,6 +169,13 @@ Offset spread_of(Model &model, Offset x)
 {
     const Offset sine = node(model, Operator::Sin, {x}, {});
     return node(model, Operator::Sum, {x, sine}, {0.5, 2.0, -1.0});
+}
+
+Offset units_of(Model &model, Offset x)
+{
+    const auto [constant, sign, power] = unit_powers(model, square_of(model, x));
+    const Offset sine = node(model, Operator::Sin, {x}, {});
+    return node(model, Operator::Sum, {constant, sign, power, sine}, {0.0, 1.0, 1.0, 1.0, 1.0});
 }
 
 Offset deep_of(Model &model, Offset x)
@@ -505,6 +514,15 @@ TEST(NlTest, Forms)
     {
         expect_points(tiny_wanted(build));
     }
+}
+
+TEST(NlTest, WrittenUnits)
+{
+    const Model model = tiny_wanted(units_of);
+    expect_points(model);
+    const Model back = reread(model);
+    EXPECT_EQ(back.quadratic_terms(1, 2).size(), 1);
+    EXPECT_EQ(count_of(back, Operator::Sin), 1);
 }
 
 TEST(NlTest, Chain)
