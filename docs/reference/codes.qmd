@@ -59,7 +59,7 @@ A solve also sends these:
 
 ### Presolve counts and conflicts {#sec-sent-presolve}
 
-The message that ends presolve is sent even when nothing was removed, unless `pre_fixed`, `pre_empty`, `pre_single` and `pre_dup` are all off. Its text lists the reductions in the order they run, leaving out those whose option is off, as in `fixed: removed 0, tightened 0, pinned 0, booked 1, batches 1; empty: removed 1, tightened 0, pinned 0, booked 0, batches 1`. Each reduction gives five fields, named after it, such as `fixed.removed`. The reductions are `fixed`, `empty`, `singleton` and `duplicate`.
+The message that ends presolve is sent even when nothing was removed, unless `pre_free`, `pre_fixed`, `pre_empty`, `pre_single` and `pre_dup` are all off. Its text lists the reductions in the order they run, leaving out those whose option is off, as in `fixed: removed 0, tightened 0, pinned 0, booked 1, batches 1; empty: removed 1, tightened 0, pinned 0, booked 0, batches 1`. Each reduction gives five fields, named after it, such as `fixed.removed`. The reductions are `free`, `fixed`, `empty`, `singleton` and `duplicate`.
 
 | Field | Meaning |
 | --- | --- |

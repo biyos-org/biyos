@@ -107,12 +107,14 @@ constexpr std::string_view kProvedRows =
 constexpr std::string_view kProvedSides =
     "presolve: constraint 0 cannot be met, so the model is infeasible";
 constexpr std::string_view kSummary =
-    "presolve: fixed: removed 0, tightened 0, pinned 0, booked 1, batches 1; "
+    "presolve: free: removed 0, tightened 0, pinned 0, booked 0, batches 2; "
+    "fixed: removed 0, tightened 0, pinned 0, booked 1, batches 1; "
     "empty: removed 1, tightened 0, pinned 0, booked 0, batches 1; "
     "singleton: removed 0, tightened 0, pinned 0, booked 0, batches 1; "
     "duplicate: removed 0, tightened 0, pinned 0, booked 0, batches 1";
 constexpr std::string_view kCapped =
-    "presolve: fixed: removed 0, tightened 0, pinned 0, booked 0, batches 2; "
+    "presolve: free: removed 0, tightened 0, pinned 0, booked 0, batches 2; "
+    "fixed: removed 0, tightened 0, pinned 0, booked 0, batches 2; "
     "empty: removed 0, tightened 0, pinned 0, booked 0, batches 2; "
     "singleton: removed 1, tightened 1, pinned 0, booked 0, batches 1; "
     "duplicate: removed 0, tightened 0, pinned 0, booked 0, batches 1";
@@ -710,6 +712,7 @@ TEST_F(PresolveTest, Spans)
     solve(reducible());
     EXPECT_TRUE(spans.contains("presolve/reduce"));
     EXPECT_TRUE(spans.contains("presolve/postsolve"));
+    EXPECT_TRUE(spans.contains("presolve/free"));
     EXPECT_TRUE(spans.contains("presolve/fixed"));
     EXPECT_TRUE(spans.contains("presolve/empty"));
     EXPECT_TRUE(spans.contains("presolve/singleton"));

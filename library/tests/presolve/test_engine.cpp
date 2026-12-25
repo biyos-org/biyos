@@ -154,6 +154,22 @@ Model hidden_rows()
     return model_of(columns, lines);
 }
 
+Model free_rows()
+{
+    const std::array columns{column(0.0, 10.0), column(0.0, 10.0)};
+    const std::array lines{
+        Line{.constant = 0.0,
+             .terms = {{.variable = 0, .coefficient = 1.0}, {.variable = 1, .coefficient = 1.0}},
+             .lower = 1.0,
+             .upper = 8.0},
+        Line{.constant = 0.0,
+             .terms = {{.variable = 0, .coefficient = 1.0}, {.variable = 1, .coefficient = -1.0}},
+             .lower = -kInfinity,
+             .upper = kInfinity},
+    };
+    return model_of(columns, lines);
+}
+
 Model coned()
 {
     const std::array columns{column(0.0, 5.0), column(1.0, 1.0), column(1.0, 1.0)};
@@ -332,9 +348,9 @@ TEST_F(EngineTest, EmptiedByFixing)
     EXPECT_TRUE(reduction.matrix.column(1).booked);
     EXPECT_FALSE(reduction.matrix.row(0).kept);
     ASSERT_EQ(reduction.steps.size(), 3U);
-    EXPECT_EQ(reduction.steps[0].slot, 0U);
-    EXPECT_EQ(reduction.steps[1].slot, 0U);
-    EXPECT_EQ(reduction.steps[2].slot, 1U);
+    EXPECT_EQ(reduction.steps[0].slot, 1U);
+    EXPECT_EQ(reduction.steps[1].slot, 1U);
+    EXPECT_EQ(reduction.steps[2].slot, 2U);
     EXPECT_EQ(reduction.steps[2].row, 0);
 }
 
@@ -529,19 +545,22 @@ TEST_F(EngineTest, Summary)
     ASSERT_EQ(messages.size(), 1U);
     EXPECT_EQ(messages[0].level, EventLevel::Info);
     EXPECT_EQ(messages[0].text,
-              "presolve: fixed: removed 0, tightened 0, pinned 0, booked 2, batches 1; "
+              "presolve: free: removed 0, tightened 0, pinned 0, booked 0, batches 2; "
+              "fixed: removed 0, tightened 0, pinned 0, booked 2, batches 1; "
               "empty: removed 1, tightened 0, pinned 0, booked 0, batches 1; "
               "singleton: removed 0, tightened 0, pinned 0, booked 0, batches 1; "
               "duplicate: removed 0, tightened 0, pinned 0, booked 0, batches 1");
     EXPECT_EQ(messages[0].fields,
               (std::vector<std::string>{
-                  "fixed.removed=0",     "fixed.tightened=0",     "fixed.pinned=0",
-                  "fixed.booked=2",      "fixed.batches=1",       "empty.removed=1",
-                  "empty.tightened=0",   "empty.pinned=0",        "empty.booked=0",
-                  "empty.batches=1",     "singleton.removed=0",   "singleton.tightened=0",
-                  "singleton.pinned=0",  "singleton.booked=0",    "singleton.batches=1",
-                  "duplicate.removed=0", "duplicate.tightened=0", "duplicate.pinned=0",
-                  "duplicate.booked=0",  "duplicate.batches=1"}));
+                  "free.removed=0",        "free.tightened=0",      "free.pinned=0",
+                  "free.booked=0",         "free.batches=2",        "fixed.removed=0",
+                  "fixed.tightened=0",     "fixed.pinned=0",        "fixed.booked=2",
+                  "fixed.batches=1",       "empty.removed=1",       "empty.tightened=0",
+                  "empty.pinned=0",        "empty.booked=0",        "empty.batches=1",
+                  "singleton.removed=0",   "singleton.tightened=0", "singleton.pinned=0",
+                  "singleton.booked=0",    "singleton.batches=1",   "duplicate.removed=0",
+                  "duplicate.tightened=0", "duplicate.pinned=0",    "duplicate.booked=0",
+                  "duplicate.batches=1"}));
 }
 
 TEST_F(EngineTest, SummaryPasses)
@@ -584,9 +603,9 @@ TEST_F(EngineTest, Singletons)
     EXPECT_TRUE(identical(reduction.matrix.column(1).bounds.upper, 7.0));
     EXPECT_EQ(reduction.matrix.column(1).origins.upper.row, 1);
     ASSERT_EQ(reduction.steps.size(), 3U);
-    EXPECT_EQ(reduction.steps[0].slot, 2U);
-    EXPECT_EQ(reduction.steps[1].slot, 0U);
-    EXPECT_EQ(reduction.steps[2].slot, 2U);
+    EXPECT_EQ(reduction.steps[0].slot, 3U);
+    EXPECT_EQ(reduction.steps[1].slot, 1U);
+    EXPECT_EQ(reduction.steps[2].slot, 3U);
     EXPECT_EQ(reduction.steps[2].row, 1);
 }
 
@@ -630,7 +649,7 @@ TEST_F(EngineTest, Duplicates)
     EXPECT_TRUE(identical(reduction.matrix.row(1).bounds.upper, 16.0));
     EXPECT_EQ(reduction.matrix.row(1).origins.upper.row, 0);
     ASSERT_EQ(reduction.steps.size(), 1U);
-    EXPECT_EQ(reduction.steps[0].slot, 3U);
+    EXPECT_EQ(reduction.steps[0].slot, 4U);
     EXPECT_EQ(reduction.steps[0].row, 0);
     EXPECT_EQ(reduction.steps[0].into, 1);
 }
@@ -644,7 +663,7 @@ TEST_F(EngineTest, DuplicatesLast)
     EXPECT_FALSE(reduction.matrix.row(1).kept);
     EXPECT_TRUE(reduction.matrix.row(2).kept);
     ASSERT_FALSE(reduction.steps.empty());
-    EXPECT_EQ(reduction.steps.back().slot, 3U);
+    EXPECT_EQ(reduction.steps.back().slot, 4U);
     EXPECT_EQ(reduction.steps.back().row, 1);
     EXPECT_EQ(reduction.steps.back().into, 2);
     EXPECT_EQ(batches(tree_, "duplicate"), 1);
@@ -658,4 +677,27 @@ TEST_F(EngineTest, DuplicateOff)
     EXPECT_TRUE(reduction.steps.empty());
     EXPECT_TRUE(reduction.matrix.row(1).kept);
     EXPECT_EQ(batches(tree_, "duplicate"), 0);
+}
+
+TEST_F(EngineTest, FreeRows)
+{
+    Engine engine = made();
+    const Reduction reduction = reduced(engine, free_rows());
+    EXPECT_FALSE(reduction.conflict.has_value());
+    EXPECT_TRUE(reduction.matrix.row(0).kept);
+    EXPECT_FALSE(reduction.matrix.row(1).kept);
+    ASSERT_EQ(reduction.steps.size(), 1U);
+    EXPECT_EQ(reduction.steps[0].slot, 0U);
+    EXPECT_EQ(reduction.steps[0].row, 1);
+    EXPECT_EQ(batches(tree_, "free"), 1);
+}
+
+TEST_F(EngineTest, FreeOff)
+{
+    switch_off(Option::PresolveFree);
+    Engine engine = made();
+    const Reduction reduction = reduced(engine, free_rows());
+    EXPECT_TRUE(reduction.steps.empty());
+    EXPECT_TRUE(reduction.matrix.row(1).kept);
+    EXPECT_EQ(batches(tree_, "free"), 0);
 }

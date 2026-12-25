@@ -74,7 +74,7 @@ using biyos::test::term;
 constexpr Index kDrafts = 2000;
 constexpr Real kNear = 1e-9;
 constexpr Real kThreshold = 0.1;
-constexpr std::size_t kBricks = 4;
+constexpr std::size_t kBricks = 5;
 
 static_assert(std::is_trivially_copyable_v<Step>);
 

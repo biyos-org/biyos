@@ -414,7 +414,7 @@ TEST_F(PinnedTest, Overflow)
         EXPECT_EQ(warnings, std::vector<std::string>{"ipm: row 0 is not finite"});
         problem.rows[0].lower = -kInfinity;
         expect_optimal(solve(problem), 1.0);
-        EXPECT_TRUE(spans.contains(std::string(kEngine)));
+        EXPECT_EQ(spans.contains(std::string(kEngine)), !presolve);
     }
 }
 

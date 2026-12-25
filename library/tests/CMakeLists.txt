@@ -448,6 +448,7 @@ biyos_add_test(test_solver
     solver/pinned/test_fit.cpp
     solver/pinned/test_standing.cpp
     solver/pinned/test_vacant.cpp
+    solver/presolve/test_free.cpp
     solver/presolve/test_presolve.cpp
     solver/presolve/test_presolved.cpp
     solver/propagate/test_solve.cpp
