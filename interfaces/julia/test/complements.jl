@@ -232,3 +232,30 @@ end
     MOI.add_constraint(opt, f, complements(2))
     @test_throws "variable 1: the interior point" MOI.optimize!(opt)
 end
+
+const PINNED = (variables = [1, 2, 3, 4], affine = [3, 4])
+
+@testset "pinned variable of $form" for form in keys(PINNED)
+    opt, x, f, c = complement_of(form)
+    for i in PINNED[form]
+        refusal = @test_throws MOI.DeleteNotAllowed MOI.delete(opt, x[i])
+        @test refusal.value.index == x[i]
+    end
+    refusal = @test_throws MOI.DeleteNotAllowed MOI.delete(opt, x[2:3])
+    @test refusal.value.index in x[2:3]
+    @test all(MOI.is_valid.(opt, x))
+    read = MOI.get(opt, MOI.ConstraintFunction(), c)
+    @test value_of(read, x, QUARTET) ≈ value_of(f, x, QUARTET)
+    MOI.delete(opt, c)
+    MOI.delete(opt, x)
+    @test MOI.get(opt, MOI.NumberOfVariables()) == 0
+end
+
+@testset "free variable of a complement" begin
+    opt, x, f, c = complement_of(:affine)
+    MOI.delete(opt, x[1])
+    @test !MOI.is_valid(opt, x[1])
+    read = MOI.get(opt, MOI.ConstraintFunction(), c)
+    left = MOI.Utilities.remove_variable(f, x[1])
+    @test value_of(read, x, QUARTET) ≈ value_of(left, x, QUARTET)
+end

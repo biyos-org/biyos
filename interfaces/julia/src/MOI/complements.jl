@@ -46,6 +46,17 @@ pinned_variables(f::MOI.VectorOfVariables, _) = copy(f.variables)
 
 pinned_variables(::VectorForm, paired) = paired
 
+function check_unpinned(opt::Optimizer, xs)
+    leaving = Set(xs)
+    for pairing in values(opt.pairings), x in pairing.pinned
+        if x in leaving
+            why = "a complement needs it and has to be deleted first"
+            throw(MOI.DeleteNotAllowed(x, why))
+        end
+    end
+    return nothing
+end
+
 merged(opt::Optimizer, x::MOI.VariableIndex) = merged(opt, convert(Affine, x))
 
 """

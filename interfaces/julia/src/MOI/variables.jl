@@ -20,6 +20,7 @@ function MOI.delete(opt::Optimizer, xs::Vector{MOI.VariableIndex})
     for x in xs
         MOI.throw_if_not_valid(opt, x)
     end
+    check_unpinned(opt, xs)
     columns = column.(Ref(opt), xs)
     map = Vector{LibBiyos.BIYOS_index}(undef, length(opt.variables.indices))
     remove = () -> LibBiyos.BIYOS_delvarsp(opt.mdl, length(xs), columns, map)
