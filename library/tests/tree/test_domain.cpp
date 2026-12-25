@@ -2,6 +2,7 @@
 #include "core/numbers.hpp"
 #include "core/numeric/identical.hpp"
 #include "failure.hpp"
+#include "nan.hpp"
 #include "tree/domain.hpp"
 
 #include <gtest/gtest.h>
@@ -17,6 +18,7 @@ using biyos::ErrorKind;
 using biyos::identical;
 using biyos::Real;
 using biyos::test::failure;
+using biyos::test::kNaN;
 using biyos::tree::Box;
 using biyos::tree::Change;
 using biyos::tree::Side;
@@ -95,8 +97,7 @@ TEST(DomainTest, SmallLoosening)
 TEST(DomainTest, NaNRefused)
 {
     Box box(kLower, kUpper);
-    const Real nan = std::numeric_limits<Real>::quiet_NaN();
-    const std::array<Change, 1> changes{{{.column = 1, .side = Side::Lower, .value = nan}}};
+    const std::array<Change, 1> changes{{{.column = 1, .side = Side::Lower, .value = kNaN}}};
     EXPECT_EQ(refusal(box, changes), ErrorKind::Internal);
     EXPECT_TRUE(at_root(box));
 }

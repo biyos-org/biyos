@@ -56,12 +56,20 @@ struct Search
     bool refuted = false;
 };
 
+constexpr Search kApart{.found = Claim::Local, .bound = 0.0, .proven = 0.0, .open = 0};
+constexpr Search kMet{.found = Claim::Local, .bound = 10.0, .proven = 10.0, .open = 0};
+constexpr Search kRefuted{.found = std::nullopt,
+                          .bound = kInfinity,
+                          .proven = kInfinity,
+                          .open = 0,
+                          .refuted = true};
+
 class GlobalTest : public testing::Test
 {
   protected:
     GlobalTest() { biyos::solver::add_bricks(env_.registry(), env_.pool()); }
 
-    Report decided(const Search &search, Index nodes = 1)
+    Record record_of(const Search &search, Index nodes = 1) const
     {
         Record record;
         record.tree = Tree{.incumbent = std::nullopt,
@@ -76,7 +84,12 @@ class GlobalTest : public testing::Test
             record.tree->incumbent = Incumbent{.objective = 10.0, .claim = *search.found};
         }
         record.deadline = &deadline_;
-        return decide(record);
+        return record;
+    }
+
+    Report decided(const Search &search, Index nodes = 1)
+    {
+        return decide(record_of(search, nodes));
     }
 
     Report decide(const Record &record)
@@ -162,12 +175,7 @@ TEST_F(GlobalTest, LastNode)
     expect(decided({.found = Claim::Local, .bound = 10.0, .proven = 10.0, .open = 3}, 5),
            TerminationStatus::Optimal,
            Claim::Global);
-    const Search refuted{.found = std::nullopt,
-                         .bound = kInfinity,
-                         .proven = kInfinity,
-                         .open = 0,
-                         .refuted = true};
-    expect(decided(refuted, 5), TerminationStatus::Infeasible, Claim::Global);
+    expect(decided(kRefuted, 5), TerminationStatus::Infeasible, Claim::Global);
 }
 
 TEST_F(GlobalTest, Deadline)
@@ -188,15 +196,8 @@ TEST_F(GlobalTest, Deadline)
 
 TEST_F(GlobalTest, Exhausted)
 {
-    expect(decided({.found = Claim::Local, .bound = 0.0, .proven = 0.0, .open = 0}),
-           TerminationStatus::LocallySolved,
-           Claim::Local);
-    const Search refuted{.found = std::nullopt,
-                         .bound = kInfinity,
-                         .proven = kInfinity,
-                         .open = 0,
-                         .refuted = true};
-    expect(decided(refuted), TerminationStatus::Infeasible, Claim::Global);
+    expect(decided(kApart), TerminationStatus::LocallySolved, Claim::Local);
+    expect(decided(kRefuted), TerminationStatus::Infeasible, Claim::Global);
     expect(decided({.found = std::nullopt, .bound = kInfinity, .proven = 0.0, .open = 0}),
            TerminationStatus::LocallyInfeasible,
            Claim::Local);
@@ -240,4 +241,33 @@ TEST_F(GlobalTest, NoTree)
     Record record;
     record.deadline = &deadline_;
     expect(decide(record), TerminationStatus::NotSolved, Claim::None);
+}
+
+TEST_F(GlobalTest, GapRechecked)
+{
+    const Lookup lookup(options_);
+    Policy policy(env_.registry(), lookup, global_preset());
+    TimingTree tree;
+    expect(policy.decide(record_of(kApart), Timing{env_.stream(), tree}),
+           TerminationStatus::LocallySolved,
+           Claim::Local);
+    interrupt_.request();
+    expect(policy.recheck(record_of(kApart)), TerminationStatus::LocallySolved, Claim::Local);
+    expect(policy.recheck(record_of(kMet)), TerminationStatus::Optimal, Claim::Global);
+}
+
+TEST_F(GlobalTest, LimitKept)
+{
+    const Lookup lookup(options_);
+    Policy policy(env_.registry(), lookup, global_preset());
+    TimingTree tree;
+    interrupt_.request();
+    expect(policy.decide(record_of(kApart), Timing{env_.stream(), tree}),
+           TerminationStatus::UserStop,
+           Claim::Local);
+    Record record = record_of(kApart);
+    record.deadline = nullptr;
+    expect(policy.recheck(record), TerminationStatus::UserStop, Claim::Local);
+    record.tree = record_of(kMet).tree;
+    expect(policy.recheck(record), TerminationStatus::Optimal, Claim::Global);
 }

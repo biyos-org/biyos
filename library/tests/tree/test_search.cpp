@@ -6,6 +6,7 @@
 #include "explorers.hpp"
 #include "fixture.hpp"
 #include "knapsack.hpp"
+#include "nan.hpp"
 #include "tree/search.hpp"
 #include "tree/select/best.hpp"
 #include "tree/select/select.hpp"
@@ -15,7 +16,6 @@
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
-#include <limits>
 #include <memory>
 #include <optional>
 #include <span>
@@ -43,6 +43,7 @@ using biyos::test::kColumns;
 using biyos::test::kFound;
 using biyos::test::kHalfGap;
 using biyos::test::kItems;
+using biyos::test::kNaN;
 using biyos::test::Knapsack;
 using biyos::test::knapsack_of;
 using biyos::test::Scripted;
@@ -54,7 +55,6 @@ using biyos::tree::Entry;
 using biyos::tree::NodeSelector;
 using biyos::tree::Result;
 
-constexpr Real kNaN = std::numeric_limits<Real>::quiet_NaN();
 constexpr unsigned kInstances = 20;
 constexpr Index kDepth = 6;
 
@@ -220,6 +220,10 @@ TEST_F(SearchTest, Timed)
     ASSERT_NE(select, nodes.end());
     EXPECT_EQ(select->parent, 0U);
     EXPECT_EQ(select->count, 3);
+    const auto stopping = std::ranges::find(nodes, "stopping", &TimingTree::Node::name);
+    ASSERT_NE(stopping, nodes.end());
+    EXPECT_EQ(stopping->parent, 0U);
+    EXPECT_EQ(stopping->count, 4);
 }
 
 TEST_F(SearchTest, Seen)
