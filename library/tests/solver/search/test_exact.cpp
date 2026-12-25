@@ -1,5 +1,6 @@
 #include "core/numbers.hpp"
 #include "core/numeric/limits.hpp"
+#include "core/numeric/tolerances.hpp"
 #include "core/timing/timer.hpp"
 #include "mixed.hpp"
 #include "models.hpp"
@@ -19,6 +20,7 @@
 namespace
 {
 
+using biyos::kExactBand;
 using biyos::kInfinity;
 using biyos::Real;
 using biyos::TimingTree;
@@ -167,7 +169,7 @@ TEST(ExactTest, Nonconvex)
 
 TEST(ExactTest, Same)
 {
-    Rig rig(built(slanted()), {.feasibility = 0.0});
+    Rig rig(built(slanted()), {.feasibility = kExactBand});
     rig.solve(kLower, kUpper);
     EXPECT_EQ(rig.node.exact(rig.timing), -kInfinity);
     EXPECT_EQ(spans(rig.tree, "exact"), 0);
