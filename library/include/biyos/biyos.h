@@ -1488,6 +1488,10 @@ BIYOS_API BIYOS_status BIYOS_gethpatrg(BIYOS_model *mdl,
 #define BIYOS_CLM_LOCAL 1
 #define BIYOS_CLM_GLOBAL 2
 
+#define BIYOS_FIT_NONE 0
+#define BIYOS_FIT_EXACT 1
+#define BIYOS_FIT_TOL 2
+
 #define BIYOS_TESTKND_CONV 1
 #define BIYOS_TESTKND_LIM 2
 #define BIYOS_TESTKND_DET 3
@@ -1502,6 +1506,7 @@ BIYOS_API BIYOS_int BIYOS_getrestrm(const BIYOS_result *res);
 BIYOS_API BIYOS_int BIYOS_getresprim(const BIYOS_result *res);
 BIYOS_API BIYOS_int BIYOS_getresdual(const BIYOS_result *res);
 BIYOS_API BIYOS_int BIYOS_getresclm(const BIYOS_result *res);
+BIYOS_API BIYOS_int BIYOS_getresfit(const BIYOS_result *res);
 BIYOS_API BIYOS_status BIYOS_getresobj(const BIYOS_result *res, BIYOS_real *val);
 BIYOS_API BIYOS_status BIYOS_getresbnd(const BIYOS_result *res, BIYOS_real *val);
 BIYOS_API BIYOS_offset BIYOS_getnresnode(const BIYOS_result *res);

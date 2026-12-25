@@ -261,6 +261,9 @@ const BIYOS_RES_UNKNOWN = 6
 const BIYOS_CLM_NONE = 0
 const BIYOS_CLM_LOCAL = 1
 const BIYOS_CLM_GLOBAL = 2
+const BIYOS_FIT_NONE = 0
+const BIYOS_FIT_EXACT = 1
+const BIYOS_FIT_TOL = 2
 const BIYOS_TESTKND_CONV = 1
 const BIYOS_TESTKND_LIM = 2
 const BIYOS_TESTKND_DET = 3
@@ -4351,6 +4354,15 @@ end
 function BIYOS_getresclm(res)
     return ccall(
         (:BIYOS_getresclm, libbiyos),
+        BIYOS_int,
+        (Ptr{BIYOS_result},),
+        res,
+    )
+end
+
+function BIYOS_getresfit(res)
+    return ccall(
+        (:BIYOS_getresfit, libbiyos),
         BIYOS_int,
         (Ptr{BIYOS_result},),
         res,

@@ -58,6 +58,20 @@ void build(BIYOS_model *mdl, double lower, double upper)
     add_rows(mdl, lower, upper);
 }
 
+void build_capped(BIYOS_model *mdl, double side)
+{
+    const BIYOS_int kind = BIYOS_VARKND_INT;
+    const double lower = 0.0;
+    const double upper = 10.0;
+    ASSERT_EQ(BIYOS_addvar(mdl, 1, &kind, &lower, &upper, nullptr), BIYOS_OK);
+    ASSERT_EQ(BIYOS_addfun(mdl, 2, nullptr), BIYOS_OK);
+    const Indices fun{0, 1};
+    const Indices var{0, 0};
+    const Reals coef{1.0, 1e-4};
+    ASSERT_EQ(BIYOS_addlinterm(mdl, 2, fun.data(), var.data(), coef.data()), BIYOS_OK);
+    add_rows(mdl, -BIYOS_INF, side);
+}
+
 double number_of(const BIYOS_result *res,
                  BIYOS_status (*reader)(const BIYOS_result *res, BIYOS_real *val))
 {
@@ -88,6 +102,7 @@ void expect_empty(BIYOS_model *mdl)
     BIYOS_result *res = solved(mdl);
     EXPECT_EQ(BIYOS_getrestrm(res), BIYOS_TRM_INFEAS);
     EXPECT_EQ(BIYOS_getresclm(res), BIYOS_CLM_GLOBAL);
+    EXPECT_EQ(BIYOS_getresfit(res), BIYOS_FIT_NONE);
     EXPECT_EQ(BIYOS_getresprim(res), BIYOS_RES_NONE);
     EXPECT_EQ(BIYOS_getresdual(res), BIYOS_RES_NONE);
     EXPECT_TRUE(absent(number_of(res, BIYOS_getresobj)));
@@ -105,6 +120,16 @@ class IntegerTest : public testing::Test
         const BIYOS_status status =
             BIYOS_addenvhook(env.get(), add_one, &seen, kind, BIYOS_EVTLVL_INFO, &id);
         ASSERT_EQ(status, BIYOS_OK);
+    }
+
+    BIYOS_int fit_under(double side) const
+    {
+        const Model capped{env};
+        build_capped(capped.get(), side);
+        BIYOS_result *res = solved(capped.get());
+        const BIYOS_int fit = BIYOS_getresfit(res);
+        EXPECT_EQ(BIYOS_freeres(res), BIYOS_OK);
+        return fit;
     }
 
     Env env;
@@ -134,6 +159,12 @@ TEST_F(IntegerTest, Optimum)
     EXPECT_EQ(BIYOS_getnresnode(res), nodes);
     EXPECT_GT(solutions, 0);
     EXPECT_EQ(BIYOS_freeres(res), BIYOS_OK);
+}
+
+TEST_F(IntegerTest, Fit)
+{
+    EXPECT_EQ(fit_under(3e-4 + 5e-7), BIYOS_FIT_EXACT);
+    EXPECT_EQ(fit_under(3e-4 - 5e-7), BIYOS_FIT_TOL);
 }
 
 TEST_F(IntegerTest, NodeLimit)

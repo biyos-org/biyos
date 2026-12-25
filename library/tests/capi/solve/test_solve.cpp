@@ -107,6 +107,7 @@ void expect_statuses(const BIYOS_result *res)
     EXPECT_EQ(BIYOS_getresprim(res), BIYOS_RES_FEAS);
     EXPECT_EQ(BIYOS_getresdual(res), BIYOS_RES_FEAS);
     EXPECT_EQ(BIYOS_getresclm(res), BIYOS_CLM_LOCAL);
+    EXPECT_EQ(BIYOS_getresfit(res), BIYOS_FIT_NONE);
 }
 
 void expect_ranges(const BIYOS_result *res)
@@ -380,6 +381,7 @@ TEST_F(ResultTest, Null)
     EXPECT_EQ(BIYOS_getresprim(nullptr), BIYOS_RES_NONE);
     EXPECT_EQ(BIYOS_getresdual(nullptr), BIYOS_RES_NONE);
     EXPECT_EQ(BIYOS_getresclm(nullptr), BIYOS_CLM_NONE);
+    EXPECT_EQ(BIYOS_getresfit(nullptr), BIYOS_FIT_NONE);
     EXPECT_EQ(BIYOS_getresobj(nullptr, &value), BIYOS_ERR_BADARG);
     EXPECT_EQ(BIYOS_getresbnd(nullptr, &value), BIYOS_ERR_BADARG);
     EXPECT_EQ(BIYOS_getnresnode(nullptr), 0);

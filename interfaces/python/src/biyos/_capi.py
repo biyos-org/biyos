@@ -448,7 +448,7 @@ def _declare_factors(lib: ctypes.CDLL) -> None:
 def _declare_results(lib: ctypes.CDLL) -> None:
     _declare(lib, "BIYOS_solve", c_void_p, POINTER(c_void_p))
     _declare(lib, "BIYOS_freeres", c_void_p)
-    for name in ("trm", "prim", "dual", "clm"):
+    for name in ("trm", "prim", "dual", "clm", "fit"):
         _reader(lib, f"BIYOS_getres{name}", c_integer, c_void_p)
     _declare(lib, "BIYOS_getresobj", c_void_p, _REALS)
     _declare(lib, "BIYOS_getresbnd", c_void_p, _REALS)

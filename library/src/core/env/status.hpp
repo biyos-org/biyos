@@ -46,9 +46,9 @@ enum class Claim
 
 enum class Fit
 {
-    None,
-    Exact,
-    Tolerance,
+    None = BIYOS_FIT_NONE,
+    Exact = BIYOS_FIT_EXACT,
+    Tolerance = BIYOS_FIT_TOL,
 };
 
 std::string_view name_of(TerminationStatus status) noexcept;
