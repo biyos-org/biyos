@@ -17,6 +17,12 @@ namespace biyos::cones
 namespace
 {
 
+struct Shadow
+{
+    Real along;
+    Real across;
+};
+
 Real cosine(Real entry, const Wide &radius) noexcept
 {
     return radius > 0.0 ? (entry / radius).value() : 0.0;
@@ -40,6 +46,32 @@ class Sum
     Real lost_ = 0.0;
 };
 
+Real drift(const Wide &entry, const Wide &change, Real pace, int exponent) noexcept
+{
+    return change.at(exponent) - pace * entry.value();
+}
+
+Shadow shadow_of(std::span<const Real> drifts, std::span<const Real> cosines) noexcept
+{
+    Sum products;
+    for (std::size_t k = 0; k < drifts.size(); ++k)
+    {
+        products.add(cosines[k] * drifts[k]);
+    }
+    const Real along = products.value();
+    Sum squares;
+    for (std::size_t k = 0; k < drifts.size(); ++k)
+    {
+        squares.add_square(drifts[k] - along * cosines[k]);
+    }
+    return {.along = along, .across = std::sqrt(squares.value())};
+}
+
+Wide half_gap(const Wide &first, const Wide &second) noexcept
+{
+    return (first - second) / 2.0;
+}
+
 Real root(const Split &split, const Slope &slope) noexcept
 {
     const Real c = split.lower * split.upper;
@@ -59,7 +91,7 @@ Real root(const Split &split, const Slope &slope) noexcept
 
 Wide eigenvalue(const Wide &first, const Wide &second, const Wide &cross) noexcept
 {
-    const Wide apart = (first - second) / 2.0;
+    const Wide apart = half_gap(first, second);
     const Wide half = larger(apart, -apart);
     const Wide excess = cross > 0.0 ? cross / (half + norm_of(half, cross)) * cross : cross;
     return lesser(first, second) - excess;
@@ -170,9 +202,8 @@ Real Quadratic::distance(std::span<const Real> u,
                          std::span<Real> scratch) const noexcept
 {
     const Extent extent = extent_of(u);
-    const auto &[top, rest] = extent;
-    const Split relative{.lower = ((top - rest) / top).value(),
-                         .upper = ((top + rest) / top).value()};
+    const Split relative{.lower = (extent.lower() / extent.head).value(),
+                         .upper = (extent.upper() / extent.head).value()};
     return root(relative, slope_of(u, du, extent, scratch));
 }
 
@@ -183,8 +214,8 @@ Extent Quadratic::extent_of(std::span<const Real> u) const noexcept
 
 Split Quadratic::split_of(std::span<const Real> u) const noexcept
 {
-    const auto [top, rest] = extent_of(u);
-    return {.lower = (top - rest).value(), .upper = (top + rest).value()};
+    const Extent extent = extent_of(u);
+    return {.lower = extent.lower().value(), .upper = extent.upper().value()};
 }
 
 Slope Quadratic::slope_of(std::span<const Real> u,
@@ -194,31 +225,26 @@ Slope Quadratic::slope_of(std::span<const Real> u,
 {
     const auto &[top, rest] = extent;
     const std::size_t last = heads_ - 1;
+    const std::size_t count = u.size() - heads_;
     const Wide first = Wide(du[0]) / u[0];
     const Wide second = Wide(du[last]) / u[last];
     const Wide size = radius(du) / top;
     const Wide rise = (first + second) / 2.0;
     const int exponent = shared(rise, size);
     const Real pace = rise.at(exponent);
-    const std::span<Real> cosines = scratch.first(u.size());
-    const std::span<Real> drifts = scratch.last(u.size());
-    Sum shadow;
-    for (std::size_t k = heads_; k < u.size(); ++k)
+    const std::span<Real> cosines = scratch.first(count);
+    const std::span<Real> drifts = scratch.last(count);
+    for (std::size_t k = 0; k < count; ++k)
     {
-        cosines[k] = cosine(u[k], rest);
-        drifts[k] = (du[k] / top).at(exponent) - pace * (u[k] / top).value();
-        shadow.add(cosines[k] * drifts[k]);
+        const Real entry = u[heads_ + k];
+        cosines[k] = cosine(entry, rest);
+        drifts[k] = drift(entry / top, du[heads_ + k] / top, pace, exponent);
     }
-    const Real along = shadow.value();
-    Sum squares;
-    for (std::size_t k = heads_; k < u.size(); ++k)
-    {
-        squares.add_square(drifts[k] - along * cosines[k]);
-    }
+    const auto [along, across] = shadow_of(drifts, cosines);
     return {.rise = rise,
-            .tilt = (first - second) / 2.0,
+            .tilt = half_gap(first, second),
             .along = {along, exponent},
-            .across = {std::sqrt(squares.value()), exponent},
+            .across = {across, exponent},
             .curvature = first * second - size * size};
 }
 

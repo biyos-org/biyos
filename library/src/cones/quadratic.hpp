@@ -14,6 +14,10 @@ struct Extent
 {
     Wide head;
     Wide radius;
+
+    Wide lower() const noexcept { return head - radius; }
+
+    Wide upper() const noexcept { return head + radius; }
 };
 
 struct Split
