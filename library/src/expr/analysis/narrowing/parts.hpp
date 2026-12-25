@@ -1,5 +1,6 @@
 #pragma once
 
+#include "core/numbers.hpp"
 #include "core/numeric/limits.hpp"
 #include "expr/analysis/intervals/interval.hpp"
 
@@ -15,6 +16,7 @@ constexpr Interval kNonnegative{0.0, kInfinity};
 bool apart(Interval left, Interval right) noexcept;
 Interval backed(Interval part, Interval image, Interval node) noexcept;
 Interval cofactor(Interval product, Interval factor, Interval child) noexcept;
+Interval cofactor(Interval product, Real factor, Interval child) noexcept;
 void collapse(std::span<Interval> operands) noexcept;
 
 }

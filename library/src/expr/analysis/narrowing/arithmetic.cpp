@@ -30,14 +30,14 @@ void sum(Interval node, Real constant, std::span<const Real> weights, const Term
     for (std::size_t k = weights.size(); k-- > 0;)
     {
         terms.suffixes[k] = suffix;
-        suffix = suffix + Interval::point(weights[k]) * terms.values[k];
+        suffix = suffix + terms.values[k] * weights[k];
     }
     Interval prefix = Interval::point(constant);
     for (std::size_t k = 0; k < weights.size(); ++k)
     {
         const Interval share = node + -(prefix + terms.suffixes[k]);
-        terms.values[k] = cofactor(share, Interval::point(weights[k]), terms.values[k]);
-        prefix = prefix + Interval::point(weights[k]) * terms.values[k];
+        terms.values[k] = cofactor(share, weights[k], terms.values[k]);
+        prefix = prefix + terms.values[k] * weights[k];
     }
     collapse(terms.values);
 }

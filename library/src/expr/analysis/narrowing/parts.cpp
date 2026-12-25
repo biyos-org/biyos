@@ -1,5 +1,7 @@
 #include "expr/analysis/narrowing/parts.hpp"
 
+#include "core/numbers.hpp"
+#include "core/numeric/zero.hpp"
 #include "expr/analysis/intervals/interval.hpp"
 
 #include <algorithm>
@@ -11,7 +13,7 @@ namespace biyos::narrowing
 namespace
 {
 
-Interval signed_cofactor(Interval product, Interval factor, Interval child) noexcept
+Interval signed_cofactor(Interval product, auto factor, Interval child) noexcept
 {
     const Interval part = meet(child, product / factor);
     return backed(part, part * factor, product);
@@ -37,6 +39,15 @@ Interval cofactor(Interval product, Interval factor, Interval child) noexcept
     }
     return hull(signed_cofactor(product, meet(factor, kNonpositive), child),
                 signed_cofactor(product, meet(factor, kNonnegative), child));
+}
+
+Interval cofactor(Interval product, Real factor, Interval child) noexcept
+{
+    if (!apart(product, kZero) && is_zero(factor))
+    {
+        return child;
+    }
+    return signed_cofactor(product, factor, child);
 }
 
 void collapse(std::span<Interval> operands) noexcept
