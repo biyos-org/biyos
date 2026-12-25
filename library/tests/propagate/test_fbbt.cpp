@@ -358,6 +358,18 @@ TEST_F(IntegerTest, NearBound)
     }
 }
 
+TEST_F(IntegerTest, GivenEnds)
+{
+    const Real gap = Lookup(env_.options()).get_double(biyos::Option::IntTol) / 2;
+    ASSERT_LT(tolerances().allowance(3.0, {}), gap);
+    const Model model = single(integer(2.0 - gap, 3.0 + gap), 2.0, 3.0);
+    Box box = box_of(model);
+    EXPECT_FALSE(tighten(model, box).empty);
+    EXPECT_EQ(field_of(iterations_.at(0), "moved"), "2");
+    EXPECT_EQ(box.lower[0], 2.0);
+    EXPECT_EQ(box.upper[0], 3.0);
+}
+
 TEST_F(IntegerTest, FractionalBounds)
 {
     const Model model = single(integer(0.5, 3.7), -kInfinity, kInfinity);
