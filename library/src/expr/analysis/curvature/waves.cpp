@@ -12,6 +12,7 @@
 #include <initializer_list>
 #include <limits>
 #include <optional>
+#include <ranges>
 
 namespace biyos
 {
@@ -81,6 +82,11 @@ bool is_pole(std::int64_t boundary) noexcept
     return boundary % 2 != 0;
 }
 
+bool crosses_pole(const Arcs &quarters) noexcept
+{
+    return std::ranges::any_of(quarters | std::views::drop(1), is_pole);
+}
+
 }
 
 const Wave kSine{
@@ -122,6 +128,16 @@ const Wave kTangent{
     .poles = true,
 };
 
+bool defined_over(const Wave &shape, Interval box) noexcept
+{
+    if (!shape.poles || is_point(box))
+    {
+        return !box.is_empty();
+    }
+    const Arcs quarters = quarters_over(box);
+    return !quarters.empty() && !crosses_pole(quarters);
+}
+
 Arcs quarters_over(Interval box) noexcept
 {
     const std::optional<std::int64_t> first = quarter_below(box.lower());
@@ -157,7 +173,7 @@ Profile wave(const Wave &shape, Interval child) noexcept
                 .argument = {.monotonicity = Monotonicity::Constant}};
     }
     const Arcs quarters = quarters_over(child);
-    if (quarters.empty() || quarters.size() > kWidest)
+    if (quarters.empty() || quarters.size() > kWidest || (shape.poles && crosses_pole(quarters)))
     {
         return {};
     }
@@ -165,10 +181,6 @@ Profile wave(const Wave &shape, Interval child) noexcept
     Monotonicity monotonicity = Monotonicity::Constant;
     for (const std::int64_t quarter : quarters)
     {
-        if (shape.poles && quarter > quarters.front() && is_pole(quarter))
-        {
-            return {};
-        }
         curvature = common(curvature, shape.curvatures[phase(quarter)]);
         monotonicity = common(monotonicity, shape.monotonicities[phase(quarter)]);
     }

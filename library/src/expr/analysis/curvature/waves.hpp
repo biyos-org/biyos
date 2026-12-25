@@ -21,6 +21,7 @@ extern const Wave kSine;
 extern const Wave kCosine;
 extern const Wave kTangent;
 
+bool defined_over(const Wave &shape, Interval box) noexcept;
 Arcs quarters_over(Interval box) noexcept;
 Arc arc_at(const Wave &shape, std::int64_t quarter) noexcept;
 Profile wave(const Wave &shape, Interval child) noexcept;

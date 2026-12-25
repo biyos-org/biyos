@@ -30,6 +30,11 @@ Domain Outline::domain() const noexcept
     return wave_ != nullptr ? kReals : bend_->domain;
 }
 
+bool Outline::defined(Interval box) const noexcept
+{
+    return wave_ != nullptr ? defined_over(*wave_, box) : defined_over(*bend_, box);
+}
+
 std::optional<Interval> Outline::period() const noexcept
 {
     if (wave_ == nullptr)

@@ -68,6 +68,7 @@ extern const Bend kAtanh;
 extern const Bend kEntropy;
 extern const Bend kErf;
 
+bool defined_over(const Bend &shape, Interval box) noexcept;
 Arcs arcs_over(const Bend &shape, Interval box) noexcept;
 Arc arc_at(const Bend &shape, std::int64_t position) noexcept;
 Profile bend(const Bend &shape, Interval child) noexcept;

@@ -65,6 +65,7 @@ constexpr Real kEpsilon = std::numeric_limits<Real>::epsilon();
 constexpr Real kPi = std::numbers::pi;
 constexpr Real kHalfPi = kPi / 2;
 constexpr Real kFar = 0x1p52;
+constexpr Real kTiny = 0x1p-1000;
 constexpr Real kStep = 0x1p-13;
 constexpr Real kMargin = 2.0;
 constexpr Real kNoise = 4.0 * (kLibmUlps + 1) * kEpsilon;
@@ -74,6 +75,7 @@ constexpr int kBoxes = 200;
 constexpr int kLattice = 40;
 constexpr int kTightSteps = 4;
 constexpr std::uint64_t kSeed = 20261224;
+constexpr std::array kPlaces{-3.0, -1.0, -0.5, 0.0, 0.25, 0.5, 1.0, 1.5, 3.0};
 
 Outline outline_of(const Curve &curve)
 {
@@ -213,6 +215,51 @@ struct Row
     std::size_t arcs;
 };
 
+struct Reach
+{
+    Operator op;
+    Real exponent;
+    Interval box;
+    bool defined;
+};
+
+const std::array kReaches{
+    Reach{Operator::Exp, 0.0, Interval::entire(), true},
+    Reach{Operator::Exp, 0.0, Interval::empty(), false},
+    Reach{Operator::Log, 0.0, {0.0, 1.0}, false},
+    Reach{Operator::Log, 0.0, {kTiny, kInfinity}, true},
+    Reach{Operator::Sqrt, 0.0, {0.0, kInfinity}, true},
+    Reach{Operator::Sqrt, 0.0, {-kTiny, 1.0}, false},
+    Reach{Operator::Sqrt, 0.0, {-2.0, -1.0}, false},
+    Reach{Operator::Acos, 0.0, {-1.0, 1.0}, true},
+    Reach{Operator::Acos, 0.0, {0.0, shifted(1.0, 1)}, false},
+    Reach{Operator::Acosh, 0.0, {1.0, 2.0}, true},
+    Reach{Operator::Acosh, 0.0, {shifted(1.0, -1), 2.0}, false},
+    Reach{Operator::Atanh, 0.0, {-0.5, 0.5}, true},
+    Reach{Operator::Atanh, 0.0, {-1.0, 0.5}, false},
+    Reach{Operator::Atanh, 0.0, {-0.5, 1.0}, false},
+    Reach{Operator::Entropy, 0.0, {0.0, 1.0}, true},
+    Reach{Operator::ConstantPower, 0.0, {-1.0, 1.0}, true},
+    Reach{Operator::ConstantPower, 3.0, {-1.0, 1.0}, true},
+    Reach{Operator::ConstantPower, 0.5, {0.0, 1.0}, true},
+    Reach{Operator::ConstantPower, 0.5, {-1.0, 1.0}, false},
+    Reach{Operator::ConstantPower, -0.5, {0.0, 1.0}, false},
+    Reach{Operator::ConstantPower, -1.0, {-1.0, 1.0}, false},
+    Reach{Operator::ConstantPower, -1.0, {-1.0, 0.0}, false},
+    Reach{Operator::ConstantPower, -2.0, {0.0, 1.0}, false},
+    Reach{Operator::ConstantPower, -2.0, {-2.0, -1.0}, true},
+    Reach{Operator::Sin, 0.0, Interval::entire(), true},
+    Reach{Operator::Sin, 0.0, Interval::empty(), false},
+    Reach{Operator::Tan, 0.0, {0.0, kHalfPi}, true},
+    Reach{Operator::Tan, 0.0, {0.0, kHalfPiUp}, false},
+    Reach{Operator::Tan, 0.0, {1.0, 2.0}, false},
+    Reach{Operator::Tan, 0.0, {2.0, 4.0}, true},
+    Reach{Operator::Tan, 0.0, {0.0, 7.0}, false},
+    Reach{Operator::Tan, 0.0, {2.0 * kFar, 2.0 * kFar}, true},
+    Reach{Operator::Tan, 0.0, {0.0, 2.0 * kFar}, false},
+    Reach{Operator::Tan, 0.0, Interval::empty(), false},
+};
+
 const std::array kRows{
     Row{Operator::Exp, 0.0, Interval::entire(), 1},
     Row{Operator::Exp, 0.0, {1.0, 1.0}, 1},
@@ -295,6 +342,30 @@ TEST(CurvatureTest, ArcsMet)
     {
         SCOPED_TRACE(curve_text({row.op, row.exponent}) + " over " + interval_text(row.box));
         EXPECT_EQ(outline_of(row.op, row.exponent).arcs(row.box).size(), row.arcs);
+    }
+}
+
+TEST(CurvatureTest, Reaches)
+{
+    for (const Reach &reach : kReaches)
+    {
+        SCOPED_TRACE(curve_text({reach.op, reach.exponent}) + " over " + interval_text(reach.box));
+        EXPECT_EQ(outline_of(reach.op, reach.exponent).defined(reach.box), reach.defined);
+    }
+}
+
+TEST(CurvatureTest, ReachesPoints)
+{
+    for (const Curve &curve : curves())
+    {
+        SCOPED_TRACE(curve_text(curve));
+        const Outline outline = outline_of(curve);
+        Function function(curve);
+        for (const Real x : kPlaces)
+        {
+            const bool finite = std::isfinite(function.at(x));
+            EXPECT_EQ(outline.defined(Interval::point(x)), finite) << text(x);
+        }
     }
 }
 
