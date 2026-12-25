@@ -20,7 +20,6 @@
 #include <cmath>
 #include <cstdint>
 #include <optional>
-#include <span>
 #include <vector>
 
 namespace
@@ -39,6 +38,7 @@ using biyos::relax::places_of;
 using biyos::relax::Row;
 using biyos::relax::UnaryEnvelope;
 using biyos::relax::within_cap;
+using biyos::test::admits_all;
 using biyos::test::Curve;
 using biyos::test::curve_text;
 using biyos::test::curves;
@@ -50,7 +50,6 @@ using biyos::test::has_curve;
 using biyos::test::interval_text;
 using biyos::test::is_free;
 using biyos::test::kSlack;
-using biyos::test::margin_sign;
 using biyos::test::rows_of;
 using biyos::test::Sample;
 using biyos::test::touches;
@@ -111,13 +110,6 @@ std::vector<Interval> edge_boxes()
     };
 }
 
-bool cuts(const Row<1> &row, std::span<const Sample> samples)
-{
-    const auto outside = [&row](const Sample &sample)
-    { return margin_sign(row, {sample.value, 1.0}, {sample.x}, {-4.0, kTiniest}) < 0; };
-    return std::ranges::any_of(samples, outside);
-}
-
 bool is_silent(const UnaryEnvelope &envelope)
 {
     return rows_of(envelope).empty() && !has_curve(envelope);
@@ -169,7 +161,7 @@ TEST(EnvelopeTest, UnaryEdgeBoxes)
                 for (const Row<1> &row : rows)
                 {
                     EXPECT_TRUE(within_cap(row.coefficients[0]));
-                    EXPECT_FALSE(cuts(row, samples)) << row.coefficients[0];
+                    EXPECT_TRUE(admits_all(row, samples)) << row.coefficients[0];
                 }
             }
         }
@@ -208,7 +200,7 @@ TEST(EnvelopeTest, UnaryInsideBreak)
     EXPECT_EQ(rows.size(), 2U);
     for (const Row<1> &row : rows)
     {
-        EXPECT_FALSE(cuts(row, graph_over(sine, {kPi, above})));
+        EXPECT_TRUE(admits_all(row, graph_over(sine, {kPi, above})));
     }
 }
 

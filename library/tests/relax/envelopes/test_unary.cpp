@@ -46,6 +46,7 @@ using biyos::test::has_curve;
 using biyos::test::interval_text;
 using biyos::test::is_free;
 using biyos::test::kSlack;
+using biyos::test::margin_at;
 using biyos::test::rows_of;
 using biyos::test::Sample;
 using biyos::test::steepness;
@@ -61,19 +62,13 @@ constexpr Real kSmoothShrink = 0.3;
 constexpr Real kRootShrink = 0.72;
 constexpr Interval kPart{0.25, 2.0};
 
-Real margin_at(const Row<1> &row, const Sample &sample)
-{
-    const Real side = sample.value + row.coefficients[0] * sample.x;
-    return bounded(row.lower) ? side - row.lower : row.upper - side;
-}
-
 bool turns_into(const Row<1> &row, const Sample &end, std::span<const Sample> samples)
 {
     const Real turn = kTurn * (std::max)(1.0, steepness(samples));
     const auto cut = [&](const Sample &sample)
     {
         const Real distance = std::fabs(sample.x - end.x);
-        return distance > 0.0 && margin_at(row, sample) <= turn * distance;
+        return distance > 0.0 && margin_at(row, sample, {turn, distance}).sign() <= 0;
     };
     return std::ranges::any_of(samples, cut);
 }
@@ -93,7 +88,7 @@ Real least_margin(const std::array<Row<1>, 2> &rows, const Sample &sample)
     Real least = kInfinity;
     for (const Row<1> &row : rows)
     {
-        least = is_free(row) ? least : (std::min)(least, margin_at(row, sample));
+        least = is_free(row) ? least : (std::min)(least, margin_at(row, sample).value());
     }
     return least;
 }

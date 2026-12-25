@@ -5,6 +5,7 @@
 
 #include <cmath>
 #include <cstddef>
+#include <numeric>
 #include <span>
 #include <vector>
 
@@ -83,14 +84,24 @@ int Exact::sign() const noexcept
     return parts_.back() > 0.0 ? 1 : -1;
 }
 
-int exact_sign(std::span<const Term> sum)
+Real Exact::value() const noexcept
+{
+    return std::accumulate(parts_.begin(), parts_.end(), 0.0);
+}
+
+Exact exact_sum(std::span<const Term> sum)
 {
     Exact total;
     for (const auto [left, right] : sum)
     {
         total += Exact(left) * Exact(right);
     }
-    return total.sign();
+    return total;
+}
+
+int exact_sign(std::span<const Term> sum)
+{
+    return exact_sum(sum).sign();
 }
 
 }
