@@ -470,7 +470,8 @@ TEST_F(ResidualTest, Loosened)
     iterate.x = {2.0 + 1e-6};
     iterate.lambda = {1e5};
     const Run before = run(built, iterate, 0.0);
-    ASSERT_TRUE(built.loosen(before.values.rows, iterate.s, Tolerances(Lookup(options))));
+    ASSERT_TRUE(
+        built.loosen(iterate.x, before.values.rows, iterate.s, Tolerances(Lookup(options))));
     const Run after = run(built, iterate, 0.0);
     EXPECT_NEAR(before.residuals.primal[0], 1e-6, kRounding);
     EXPECT_EQ(after.residuals.primal[0], 0.0);
@@ -500,6 +501,22 @@ TEST_F(ResidualTest, Within)
         EXPECT_NEAR(support, kWeight * (lower - 1.0 - 2.0 * kOwn), 1e-9) << lower;
         EXPECT_EQ(support > 0.0, lower > 1.0 + 2.0 * kOwn) << lower;
     }
+}
+
+TEST_F(ResidualTest, Kept)
+{
+    const std::vector<Bound> variables{{.lower = -kInfinity, .upper = 2.0}};
+    Quadratic problem{{.linear = {1.0}, .quadratic = {}}, variables, {}};
+    Form built = form(problem);
+    Iterate iterate = blank(built);
+    iterate.x = {2.0 + 1e-8};
+    const Run before = run(built, iterate, 0.0);
+    ASSERT_TRUE(
+        built.loosen(iterate.x, before.values.rows, iterate.s, Tolerances(Lookup(options))));
+    EXPECT_GT(built.relaxed().x.upper[0], iterate.x[0]);
+    const Run after = run(built, iterate, 0.0);
+    EXPECT_EQ((*after.record.bounds)[0].upper, 2.0);
+    EXPECT_EQ((*after.record.bounds)[0].value, iterate.x[0]);
 }
 
 TEST_F(ResidualTest, Magnitude)

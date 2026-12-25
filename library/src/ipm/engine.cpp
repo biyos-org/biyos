@@ -515,11 +515,11 @@ bool Engine::loosened()
         return false;
     }
     const Timer timer(timing_.stream, timing_.tree, "ipm", "loosen");
-    if (!form_.loosen(values_.rows, iterate_.s, tolerances_))
+    if (!form_.loosen(iterate_.x, values_.rows, iterate_.s, tolerances_))
     {
         return false;
     }
-    inform(timing_.stream, "the bounds of the missed rows move within the feasibility tolerance");
+    inform(timing_.stream, "the bounds at the point move within the feasibility tolerance");
     blocks_.loosen(form_);
     roles_.globalization->reset();
     restored_ = false;

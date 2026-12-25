@@ -203,8 +203,8 @@ constexpr Real kLenient = 1.0;
 constexpr Real kTight = 1e-9;
 constexpr Real kRaised = 1e-2;
 constexpr Real kMissed = 5e-7;
-constexpr std::string_view kMoved =
-    "the bounds of the missed rows move within the feasibility tolerance";
+constexpr std::size_t kMoves = 200;
+constexpr std::string_view kMoved = "the bounds at the point move within the feasibility tolerance";
 constexpr std::string_view kSingular =
     "the KKT matrix is singular, so its constraint block is shifted";
 
@@ -1773,7 +1773,9 @@ TEST_F(EngineTest, Null)
     Quadratic problem = ray(10.0, lower);
     const Outcome outcome = solve(problem, {lower + 1.0});
     expect_numeric(outcome);
-    EXPECT_LT(outcome.iterations, 10);
+    EXPECT_TRUE(Tolerances(lookup).satisfies_lower(outcome.iterate.x[0], lower));
+    EXPECT_GT(messages.size(), 2U);
+    EXPECT_LE(messages.size(), 1U + kMoves);
     ASSERT_EQ(warnings.size(), 1U);
     EXPECT_EQ(warnings[0].text, "the line search found no acceptable step");
 }
