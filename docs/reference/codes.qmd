@@ -175,7 +175,7 @@ Unless the option `prop_tighten` is off, a solve starts with bound propagation (
 
 : Fields of a pass
 
-The first pass walks every constraint on a function without a callback, and a later one those of them with a variable whose bound the pass before moved. Propagation stops after a pass that moves no bound, after `prop_passes` passes, once it proves the model infeasible, or when a time limit or `BIYOS_interrupt` stops the solve. The bounds as given may prove it before the first pass, and no iteration event is sent then.
+The first pass walks every constraint that has a finite bound and whose function has no callback, and a later one those of them with a variable whose bound the pass before moved. Propagation stops after a pass that moves no bound, after `prop_passes` passes, once it proves the model infeasible, or when a time limit or `BIYOS_interrupt` stops the solve. The bounds as given may prove it before the first pass, and no iteration event is sent then.
 
 ### Nodes {#sec-sent-nodes}
 
