@@ -51,6 +51,10 @@ end
     @test Biyos.termination_of(infeasible, unclaimed) == MOI.LOCALLY_INFEASIBLE
     limit = LibBiyos.BIYOS_TRM_ITERLIM
     @test Biyos.termination_of(limit, unclaimed) == MOI.ITERATION_LIMIT
+    unnamed = LibBiyos.BIYOS_TRM_NONE
+    @test Biyos.termination_of(unnamed, unclaimed) == MOI.OTHER_ERROR
+    opt = silent_optimizer()
+    @test MOI.get(opt, MOI.TerminationStatus()) == MOI.OPTIMIZE_NOT_CALLED
 end
 
 @testset "claim" begin
