@@ -3483,7 +3483,7 @@ param con in In the `sp` form, the constraint of each entry, in any order and an
 param val out Entry `j` receives the multiplier of constraint `con[j]` or `beg + j`; may be null when there are no entries.
 return `BIYOS_OK` once `val` is written.
 error BIYOS_ERR_BADARG `n` or `beg` is negative, `end` is less than `beg`, an index is not that of a constraint of the model solved, the range ends past its last constraint, or `val` is null while there are entries.
-note The sign follows the rule of [Solving](#sec-capi-result): positive when the lower bound of the constraint binds. Each value is NaN when the dual status is `BIYOS_RES_NONE`.
+note The sign follows the rule of [Solving](#sec-capi-result): positive when the lower bound of the constraint binds. Each value is NaN when the dual status is `BIYOS_RES_NONE`. A model that propagation or presolve proves infeasible comes with no certificate: each value is 0 and the dual status is `BIYOS_RES_UNKNOWN`. With the options `prop_tighten` and `presolve` off the method solves the model, and its multipliers are a certificate when the dual status is `BIYOS_RES_CER`.
 see BIYOS_getresvarmulsp
 since 0.1.0
 
@@ -3497,7 +3497,7 @@ param var in In the `sp` form, the variable of each entry, in any order and any 
 param val out Entry `j` receives the multiplier of the bounds of variable `var[j]` or `beg + j`; may be null when there are no entries.
 return `BIYOS_OK` once `val` is written.
 error BIYOS_ERR_BADARG `n` or `beg` is negative, `end` is less than `beg`, an index is not that of a variable of the model solved, the range ends past its last variable, or `val` is null while there are entries.
-note One multiplier covers both bounds of a variable. The sign follows the rule of [Solving](#sec-capi-result): positive when the lower bound binds, negative when the upper does. After a tree search the bound can be one the search set. Each value is NaN when the dual status is `BIYOS_RES_NONE`.
+note One multiplier covers both bounds of a variable. The sign follows the rule of [Solving](#sec-capi-result): positive when the lower bound binds, negative when the upper does. After a tree search the bound can be one the search set. Each value is NaN when the dual status is `BIYOS_RES_NONE`, and 0 on a model that propagation or presolve proves infeasible, as for a constraint.
 see BIYOS_getresconmulsp
 since 0.1.0
 
