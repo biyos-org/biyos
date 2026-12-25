@@ -2,6 +2,14 @@ code .run {
   white-space: nowrap;
 }
 
+@media (min-width: 768px) {
+  p code wbr,
+  li code wbr,
+  td:last-child code wbr {
+    display: none;
+  }
+}
+
 .name {
   font-family: $font-mono;
   font-weight: 600;
