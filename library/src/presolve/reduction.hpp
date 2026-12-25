@@ -17,6 +17,7 @@ struct Step
     Index row = kNone;
     Index column = kNone;
     Index into = kNone;
+    Real ratio = 0.0;
 };
 
 enum class Cause

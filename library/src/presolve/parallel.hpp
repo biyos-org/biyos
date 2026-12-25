@@ -14,12 +14,12 @@ struct Merge
 {
     Index into;
     Index row;
+    Real ratio;
     Real mismatch;
 };
 
 std::vector<Merge> merges_of(const Matrix &matrix,
                              std::span<const Index> rows,
                              const Tolerances &tolerances);
-Real ratio_of(const Matrix &matrix, Index into, Index row) noexcept;
 
 }

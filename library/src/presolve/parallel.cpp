@@ -186,12 +186,16 @@ void add_merges(const Matrix &matrix,
                 std::vector<Merge> &merges)
 {
     const Normal &stayer = *std::ranges::max_element(run, smaller);
+    const Real kept = stayer.terms[0].coefficient;
     for (const Normal &member : run)
     {
         if (member.row != stayer.row && parallel(stayer, member))
         {
             const Real mismatch = mismatch_of(matrix, stayer, member, tolerances);
-            merges.push_back({.into = stayer.row, .row = member.row, .mismatch = mismatch});
+            merges.push_back({.into = stayer.row,
+                              .row = member.row,
+                              .ratio = member.terms[0].coefficient / kept,
+                              .mismatch = mismatch});
         }
     }
 }
@@ -217,11 +221,6 @@ std::vector<Merge> merges_of(const Matrix &matrix,
         first = last;
     }
     return merges;
-}
-
-Real ratio_of(const Matrix &matrix, Index into, Index row) noexcept
-{
-    return first_live(matrix, row) / first_live(matrix, into);
 }
 
 }

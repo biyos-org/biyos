@@ -33,11 +33,10 @@ std::optional<Relation> relation_of(const Matrix &matrix,
     {
         return std::nullopt;
     }
-    const Real ratio = ratio_of(matrix, merge.into, merge.row);
     const Real own = chained_of(matrix, merge.row, tolerances);
-    const Real chained = own + std::abs(ratio) * chained_of(matrix, merge.into, tolerances);
+    const Real chained = own + std::abs(merge.ratio) * chained_of(matrix, merge.into, tolerances);
     return Relation{.constant = *constant,
-                    .coefficient = ratio,
+                    .coefficient = merge.ratio,
                     .shift = *shift,
                     .chained = chained,
                     .mismatch = merge.mismatch,
@@ -93,7 +92,7 @@ void apply(const Merge &merge, Reduction &reduction, const Tolerances &tolerance
         return;
     }
     matrix.remove(merge.row);
-    reduction.steps.push_back({.row = merge.row, .into = merge.into});
+    reduction.steps.push_back({.row = merge.row, .into = merge.into, .ratio = merge.ratio});
 }
 
 bool owns(const Row &into, Side side, const Step &step) noexcept
@@ -105,7 +104,7 @@ void give(const Matrix &matrix, const Step &step, const Multipliers &multipliers
 {
     const Real lambda = multipliers.rows[to_size(step.into)];
     transfer(matrix, step.into, -lambda, multipliers);
-    transfer(matrix, step.row, lambda / ratio_of(matrix, step.into, step.row), multipliers);
+    transfer(matrix, step.row, lambda / step.ratio, multipliers);
 }
 
 }
@@ -158,9 +157,8 @@ void Duplicate::do_undo_basis(const Matrix &matrix,
         status = resting(*side, into.box);
         return;
     }
-    const Real ratio = ratio_of(matrix, step.into, step.row);
     status = Status::Basic;
-    removed = resting(side_of(*side, ratio), matrix.row(step.row).box);
+    removed = resting(side_of(*side, step.ratio), matrix.row(step.row).box);
     give(matrix, step, multipliers);
 }
 
@@ -170,7 +168,7 @@ void Duplicate::do_forward(const Matrix &matrix,
 {
     const Real lambda = multipliers.rows[to_size(step.row)];
     transfer(matrix, step.row, -lambda, multipliers);
-    transfer(matrix, step.into, ratio_of(matrix, step.into, step.row) * lambda, multipliers);
+    transfer(matrix, step.into, step.ratio * lambda, multipliers);
 }
 
 void Duplicate::do_forward_basis(const Matrix &matrix,
@@ -180,7 +178,7 @@ void Duplicate::do_forward_basis(const Matrix &matrix,
     const Tie tie{.row = step.row,
                   .box = matrix.row(step.row).box,
                   .origins = matrix.row(step.into).origins,
-                  .factor = ratio_of(matrix, step.into, step.row)};
+                  .factor = step.ratio};
     absorb(statuses.rows[to_size(step.row)], statuses.rows[to_size(step.into)], tie);
 }
 
