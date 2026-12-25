@@ -19,6 +19,8 @@ const WAITING = (
 
 const NOWHERE_DEFINED = ["test_nonlinear_invalid"]
 
+const PAIRED_EXPRESSION = ["test_basic_VectorQuadraticFunction_Complements"]
+
 const GLOBAL_OPTIMUM = [
     "test_constraint_ZeroOne_bounds",
     "test_constraint_ZeroOne_bounds_2",
@@ -93,7 +95,8 @@ end
 @testset "MathOptInterface" begin
     waiting = reduce(vcat, WAITING)
     claims = [GLOBAL_OPTIMUM; MIXED_CLAIM]
-    excluded = [claims; NOWHERE_DEFINED; waiting]
+    refused = [NOWHERE_DEFINED; PAIRED_EXPRESSION]
+    excluded = [claims; refused; waiting]
     suite(MOI.INFEASIBLE; exclude = exact(excluded))
     suite(MOI.INFEASIBLE, MOI.OPTIMAL; include = exact(GLOBAL_OPTIMUM))
     suite(

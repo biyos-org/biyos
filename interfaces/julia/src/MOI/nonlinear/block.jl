@@ -84,9 +84,7 @@ its values, and `rows`, those of its constraints.
 function add_functions(opt::Optimizer, block::Block)
     m = length(block.values)
     n = m + has_objective(block)
-    start = Ref{LibBiyos.BIYOS_index}()
-    checked(opt, LibBiyos.BIYOS_addfun, opt.mdl, n, start)
-    covered = LibBiyos.BIYOS_index.(start[]:(start[]+n-1))
+    covered = new_functions(opt, n)
     return (covered = covered, rows = covered[(end-m+1):end])
 end
 
@@ -220,7 +218,7 @@ function drop_block(opt::Optimizer)
     map = Vector{LibBiyos.BIYOS_index}(undef, length(opt.constraints.indices))
     checked(opt, LibBiyos.BIYOS_delconsp, opt.mdl, length(cons), cons, map)
     renumber!(opt, opt.constraints, map)
-    checked(opt, LibBiyos.BIYOS_delfunsp, opt.mdl, length(funs), funs, C_NULL)
+    delete_functions(opt, funs)
     opt.block = nothing
     return nothing
 end

@@ -223,5 +223,6 @@ end
     include("modification.jl")
     include("nonlinear.jl")
     include("integers.jl")
+    include("complements.jl")
     include("suite.jl")
 end

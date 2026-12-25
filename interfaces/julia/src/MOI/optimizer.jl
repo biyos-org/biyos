@@ -13,6 +13,12 @@ const Quadratic = MOI.ScalarQuadraticFunction{Float64}
 const Scalar = Union{Affine,Quadratic}
 const Nonlinear = MOI.ScalarNonlinearFunction
 const Form = Union{Scalar,Nonlinear}
+const VectorForm = Union{
+    MOI.VectorOfVariables,
+    MOI.VectorAffineFunction{Float64},
+    MOI.VectorQuadraticFunction{Float64},
+    MOI.VectorNonlinearFunction,
+}
 
 """
     Numbering()
@@ -64,6 +70,18 @@ function renumber!(numbering::Numbering, map)
 end
 
 """
+    Pairing(form, paired, pinned)
+
+A constraint in `MOI.Complements`: the type of its function, the variable of
+each of its pairs, and the variables it cannot lose.
+"""
+struct Pairing
+    form::Type{<:VectorForm}
+    paired::Vector{MOI.VariableIndex}
+    pinned::Vector{MOI.VariableIndex}
+end
+
+"""
     Optimizer()
 
 A MathOptInterface optimizer that solves with biyos, as in
@@ -81,8 +99,10 @@ mutable struct Optimizer <: MOI.AbstractOptimizer
     integer::Vector{Union{Nothing,MOI.Integer}}
     binary::Vector{Union{Nothing,MOI.ZeroOne}}
     rows::Vector{Tuple{Type,Type}}
+    pairings::Dict{Int,Pairing}
     variables::Numbering
     constraints::Numbering
+    complements::Numbering
     block::Union{Nothing,Block}
 
     function Optimizer()
@@ -145,8 +165,10 @@ function MOI.empty!(opt::Optimizer)
     opt.integer = []
     opt.binary = []
     opt.rows = []
+    opt.pairings = Dict()
     opt.variables = Numbering()
     opt.constraints = Numbering()
+    opt.complements = Numbering()
     opt.block = nothing
     return nothing
 end

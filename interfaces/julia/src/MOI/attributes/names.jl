@@ -18,8 +18,8 @@ end
 """
     Family(index, size, setter, getter, remover, finder)
 
-The entry points that name the items of one family, variables or constraints,
-the item of an MOI index and the number of items.
+The entry points that name the items of one family, variables, constraints or
+complements, the item of an MOI index and the number of items.
 """
 struct Family
     index::Function
@@ -48,15 +48,24 @@ const ROWS = Family(
     LibBiyos.BIYOS_findcon,
 )
 
+const COMPLEMENTS = Family(
+    record,
+    opt -> length(opt.complements.indices),
+    LibBiyos.BIYOS_setcconnamesp,
+    LibBiyos.BIYOS_getcconnamesp,
+    LibBiyos.BIYOS_delcconnamesp,
+    LibBiyos.BIYOS_findccon,
+)
+
+const Named = Union{Row{<:Form,<:Bound},Complement{<:VectorForm}}
+
+family_of(::Row{<:Form,<:Bound}) = ROWS
+
+family_of(::Complement{<:VectorForm}) = COMPLEMENTS
+
 MOI.supports(::Optimizer, ::MOI.VariableName, ::Type{MOI.VariableIndex}) = true
 
-function MOI.supports(
-    ::Optimizer,
-    ::MOI.ConstraintName,
-    ::Type{<:Row{<:Form,<:Bound}},
-)
-    return true
-end
+MOI.supports(::Optimizer, ::MOI.ConstraintName, ::Type{<:Named}) = true
 
 function MOI.get(opt::Optimizer, ::MOI.VariableName, x::MOI.VariableIndex)
     return name_of(opt, VARIABLES, x)
@@ -72,17 +81,12 @@ function MOI.set(
     return nothing
 end
 
-function MOI.get(opt::Optimizer, ::MOI.ConstraintName, c::Row{<:Form})
-    return name_of(opt, ROWS, c)
+function MOI.get(opt::Optimizer, ::MOI.ConstraintName, c::Named)
+    return name_of(opt, family_of(c), c)
 end
 
-function MOI.set(
-    opt::Optimizer,
-    ::MOI.ConstraintName,
-    c::Row{<:Form},
-    name::String,
-)
-    set_name(opt, ROWS, c, name)
+function MOI.set(opt::Optimizer, ::MOI.ConstraintName, c::Named, name::String)
+    set_name(opt, family_of(c), c, name)
     return nothing
 end
 
@@ -96,25 +100,24 @@ function MOI.get(opt::Optimizer, ::Type{MOI.VariableIndex}, name::String)
 end
 
 function MOI.get(opt::Optimizer, ::Type{MOI.ConstraintIndex}, name::String)
-    found = find(opt, ROWS, name)
-    if found === nothing
-        return nothing
+    con = find(opt, ROWS, name)
+    ccon = find(opt, COMPLEMENTS, name)
+    if con !== nothing && ccon !== nothing
+        message = "biyos: a constraint and a complement have the name $name"
+        throw(ErrorException(message))
+    elseif con !== nothing
+        i = index_at(opt.constraints, con)
+        return Row{opt.rows[i]...}(i)
+    elseif ccon !== nothing
+        i = index_at(opt.complements, ccon)
+        return Complement{opt.pairings[i].form}(i)
     end
-    i = index_at(opt.constraints, found)
-    return Row{opt.rows[i]...}(i)
+    return nothing
 end
 
-function MOI.get(
-    opt::Optimizer,
-    ::Type{Row{F,S}},
-    name::String,
-) where {F<:Form,S<:Bound}
-    found = find(opt, ROWS, name)
-    if found === nothing
-        return nothing
-    end
-    i = index_at(opt.constraints, found)
-    return opt.rows[i] == (F, S) ? Row{F,S}(i) : nothing
+function MOI.get(opt::Optimizer, ::Type{C}, name::String) where {C<:Named}
+    found = MOI.get(opt, MOI.ConstraintIndex, name)
+    return found isa C ? found : nothing
 end
 
 function name_of(opt::Optimizer, family::Family, index)
@@ -201,6 +204,18 @@ function MOI.get(
     end
     if has_starts(opt, DUAL_STARTS, cons)
         push!(held, MOI.ConstraintDualStart())
+    end
+    return held
+end
+
+function MOI.get(
+    opt::Optimizer,
+    ::MOI.ListOfConstraintAttributesSet{F,MOI.Complements},
+) where {F<:VectorForm}
+    held = MOI.AbstractConstraintAttribute[]
+    complements = MOI.get(opt, MOI.ListOfConstraintIndices{F,MOI.Complements}())
+    if has_names(opt, COMPLEMENTS, record.(Ref(opt), complements))
+        push!(held, MOI.ConstraintName())
     end
     return held
 end
