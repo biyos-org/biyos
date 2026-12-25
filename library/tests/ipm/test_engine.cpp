@@ -1641,6 +1641,32 @@ TEST_F(EngineTest, Loosened)
     expect_moved(problem, {1.0 + kMissed});
 }
 
+TEST_F(EngineTest, Judged)
+{
+    options.set_string(Option::IpmGlobalize, "refused");
+    Quadratic problem = loose();
+    Counting referee(1);
+    const Outcome outcome = solve(problem, {1.0 + kMissed, 0.0}, &referee);
+    expect_numeric(outcome);
+    EXPECT_EQ(referee.runs, 1);
+    EXPECT_EQ(outcome.iterations, 0);
+    ASSERT_EQ(messages.size(), 1U);
+    EXPECT_EQ(messages[0].text, "the line search found no acceptable step");
+}
+
+TEST_F(EngineTest, Rejudged)
+{
+    options.set_string(Option::IpmGlobalize, "refused");
+    Quadratic problem = loose();
+    Counting never(0);
+    const Outcome outcome = solve(problem, {1.0 + kMissed, 0.0}, &never);
+    expect_numeric(outcome);
+    EXPECT_EQ(never.runs, 3);
+    EXPECT_EQ(outcome.iterations, 1);
+    ASSERT_EQ(messages.size(), 2U);
+    EXPECT_EQ(messages[0].text, kMoved);
+}
+
 TEST_F(EngineTest, Recentred)
 {
     options.set_string(Option::IpmGlobalize, "refused");

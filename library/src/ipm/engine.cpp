@@ -513,7 +513,8 @@ void Engine::moved(const Accepted &accepted, Index nonfinite)
 
 bool Engine::loosened()
 {
-    if (exit_ != nullptr || measures_.feasibility.verdict != stopping::Verdict::Passed)
+    if (exit_ != nullptr || measures_.feasibility.verdict != stopping::Verdict::Passed ||
+        confirmed())
     {
         return false;
     }
