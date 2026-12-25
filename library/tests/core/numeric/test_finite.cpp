@@ -10,6 +10,7 @@
 using biyos::all_finite;
 using biyos::bounded;
 using biyos::first_nonfinite;
+using biyos::limited;
 using biyos::Real;
 
 namespace
@@ -63,4 +64,19 @@ TEST(FiniteTest, Bounded)
     EXPECT_TRUE(bounded(kNan));
     EXPECT_FALSE(bounded(kInfinity));
     EXPECT_FALSE(bounded(-kInfinity));
+}
+
+TEST(FiniteTest, Limited)
+{
+    constexpr Real kLargest = (std::numeric_limits<Real>::max)();
+    EXPECT_FALSE(limited(-kInfinity, kInfinity));
+    EXPECT_TRUE(limited(0.0, kInfinity));
+    EXPECT_TRUE(limited(-kInfinity, 0.0));
+    EXPECT_TRUE(limited(-kLargest, kInfinity));
+    EXPECT_TRUE(limited(-kInfinity, kLargest));
+    EXPECT_TRUE(limited(kInfinity, kInfinity));
+    EXPECT_TRUE(limited(-kInfinity, -kInfinity));
+    EXPECT_TRUE(limited(kInfinity, -kInfinity));
+    EXPECT_TRUE(limited(kNan, kInfinity));
+    EXPECT_TRUE(limited(-kInfinity, kNan));
 }

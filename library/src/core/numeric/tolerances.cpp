@@ -162,7 +162,11 @@ bool Tolerances::satisfies_upper(Real x, Real upper, Band own) const noexcept
 
 bool Tolerances::satisfies(Real x, Real lower, Real upper, Band own) const noexcept
 {
-    return satisfies_lower(x, lower, own) && satisfies_upper(x, upper, own);
+    if (!limited(lower, upper))
+    {
+        return true;
+    }
+    return std::isfinite(x) && satisfies_lower(x, lower, own) && satisfies_upper(x, upper, own);
 }
 
 Band Tolerances::feasibility(Band own) const noexcept

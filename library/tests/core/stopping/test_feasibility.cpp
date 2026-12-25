@@ -191,27 +191,54 @@ TEST_F(FeasibilityTest, Sides)
     EXPECT_EQ(lower.scale, 10.0);
 }
 
-TEST_F(FeasibilityTest, Infinite)
+TEST_F(FeasibilityTest, Undefined)
 {
-    EXPECT_EQ(row(entry(kInfinity, 0.0, kInfinity)).verdict, Verdict::Passed);
-    EXPECT_EQ(row(entry(kInfinity, 0.0, kInfinity)).value, 0.0);
-    EXPECT_EQ(row(entry(-kInfinity, -kInfinity, 0.0)).value, 0.0);
-    const Check below = row(entry(-kInfinity, 0.0, 1.0));
-    EXPECT_EQ(below.verdict, Verdict::Failed);
-    EXPECT_EQ(below.value, kInfinity);
-    EXPECT_EQ(row(entry(kInfinity, 0.0, 1.0)).verdict, Verdict::Failed);
-    const Check free = row(entry(-3.0, -kInfinity, kInfinity));
-    EXPECT_EQ(free.scale, 1.0);
-    EXPECT_EQ(free.threshold, 1e-6);
+    for (const Real value : {kInfinity, -kInfinity, kNan})
+    {
+        SCOPED_TRACE(value);
+        for (const Entry &bounded : {entry(value, 0.0, kInfinity),
+                                     entry(value, -kInfinity, 0.0),
+                                     entry(value, 0.0, 1.0),
+                                     entry(value, 0.0, 0.0)})
+        {
+            const Check check = row(bounded);
+            EXPECT_EQ(check.verdict, Verdict::Failed);
+            EXPECT_TRUE(std::isnan(check.value));
+            EXPECT_EQ(check.scale, 1.0);
+            EXPECT_EQ(check.threshold, 1e-6);
+        }
+    }
 }
 
-TEST_F(FeasibilityTest, NanFails)
+TEST_F(FeasibilityTest, Free)
 {
-    const std::vector<Entry> bounds{entry(-1.0, 0.0, 1.0), entry(kNan, 0.0, 1.0)};
-    const Check check = checked(bounds, {});
-    EXPECT_EQ(check.verdict, Verdict::Failed);
-    EXPECT_TRUE(std::isnan(check.value));
-    EXPECT_EQ(row(entry(kNan, -kInfinity, kInfinity)).verdict, Verdict::Failed);
+    for (const Real value : {-3.0, kInfinity, -kInfinity, kNan})
+    {
+        SCOPED_TRACE(value);
+        const Check check = row(entry(value, -kInfinity, kInfinity));
+        EXPECT_EQ(check.verdict, Verdict::Passed);
+        EXPECT_EQ(check.value, 0.0);
+        EXPECT_EQ(check.scale, 1.0);
+        EXPECT_EQ(check.threshold, 1e-6);
+    }
+}
+
+TEST_F(FeasibilityTest, UndefinedFirst)
+{
+    const Entry violated = entry(-1e300, 0.0, 1.0);
+    for (const Real value : {kInfinity, kNan})
+    {
+        SCOPED_TRACE(value);
+        const Entry missing = entry(value, 0.0, kInfinity);
+        for (const auto &bounds : {std::vector{violated, missing}, std::vector{missing, violated}})
+        {
+            const Check check = checked(bounds, {});
+            EXPECT_EQ(check.verdict, Verdict::Failed);
+            EXPECT_TRUE(std::isnan(check.value));
+        }
+        const std::vector free{entry(value, -kInfinity, kInfinity), violated};
+        EXPECT_EQ(checked(free, {}).value, 1e300);
+    }
 }
 
 TEST_F(FeasibilityTest, ReadsOptions)
