@@ -25,8 +25,6 @@ namespace
 constexpr char kObject[] = "spectrum";
 constexpr char kValues = 'N';
 constexpr char kAll = 'A';
-constexpr char kLower = 'L';
-constexpr Index kQuery = -1;
 constexpr Real kDefaultAccuracy = 0.0;
 constexpr Real kMissing = std::numeric_limits<Real>::quiet_NaN();
 

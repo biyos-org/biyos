@@ -21,9 +21,7 @@ namespace
 {
 
 constexpr char kObject[] = "ldl";
-constexpr char kLower = 'L';
 constexpr char kOneNorm = '1';
-constexpr Index kQuery = -1;
 
 [[noreturn]] void refuse(ErrorKind kind, const std::string &reason)
 {

@@ -16,7 +16,6 @@ namespace
 {
 
 constexpr char kObject[] = "cholesky";
-constexpr char kLower = 'L';
 
 void check_factor(Tile<Real> lower, Index n)
 {

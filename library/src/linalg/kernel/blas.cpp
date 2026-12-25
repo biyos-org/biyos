@@ -20,7 +20,6 @@ constexpr Index kBlock = 64;
 constexpr char kNone = 'N';
 constexpr char kTranspose = 'T';
 constexpr char kLeft = 'L';
-constexpr char kLower = 'L';
 constexpr char kUnit = 'U';
 constexpr Real kOne = 1.0;
 constexpr Real kMinusOne = -1.0;
