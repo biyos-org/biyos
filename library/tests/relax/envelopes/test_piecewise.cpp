@@ -49,7 +49,7 @@ using biyos::test::scaled;
 using biyos::test::unit;
 
 constexpr unsigned kSeed = 739;
-constexpr int kPolylines = 3000;
+constexpr int kLines = 3000;
 constexpr int kDraws = 8;
 constexpr std::size_t kMostPoints = 9;
 constexpr std::size_t kSpare = 4;
@@ -58,7 +58,7 @@ constexpr Real kSlack = 256 * kEpsilon;
 
 using Values = std::vector<Real>;
 
-struct Polyline
+struct Breakpoints
 {
     Values x;
     Values y;
@@ -78,8 +78,8 @@ struct Vertex
     Real y;
 };
 
-const Polyline kTent{.x = {0.0, 1.0, 2.0}, .y = {0.0, 1.0, 0.0}};
-const Polyline kAbs{.x = {-1.0, 0.0, 1.0}, .y = {1.0, 0.0, 1.0}};
+const Breakpoints kTent{.x = {0.0, 1.0, 2.0}, .y = {0.0, 1.0, 0.0}};
+const Breakpoints kAbs{.x = {-1.0, 0.0, 1.0}, .y = {1.0, 0.0, 1.0}};
 
 std::vector<Row<1>> taken(std::span<const Row<1>> room, std::size_t written)
 {
@@ -89,7 +89,7 @@ std::vector<Row<1>> taken(std::span<const Row<1>> room, std::size_t written)
     return {rows.begin(), rows.end()};
 }
 
-Hulls hulls_of(const Polyline &line, Interval box)
+Hulls hulls_of(const Breakpoints &line, Interval box)
 {
     const std::size_t most = most_edges(line.view(), box);
     std::vector<Row<1>> rows(most + kSpare, {.coefficients = {1.0}, .lower = 0.0, .upper = 0.0});
@@ -101,7 +101,7 @@ Hulls hulls_of(const Polyline &line, Interval box)
     return {.below = floor, .above = taken(room.subspan(below), above)};
 }
 
-std::size_t segment_at(const Polyline &line, Real x)
+std::size_t segment_at(const Breakpoints &line, Real x)
 {
     std::size_t segment = 0;
     while (segment + 2 < line.x.size() && x > line.x[segment + 1])
@@ -118,7 +118,7 @@ Exact difference(Real left, Real right)
     return result;
 }
 
-Exact scaled_value(const Polyline &line, std::size_t segment, Real x)
+Exact scaled_value(const Breakpoints &line, std::size_t segment, Real x)
 {
     const Exact width = difference(line.x[segment + 1], line.x[segment]);
     const Exact rise = difference(line.y[segment + 1], line.y[segment]);
@@ -127,7 +127,7 @@ Exact scaled_value(const Polyline &line, std::size_t segment, Real x)
     return value;
 }
 
-int side_sign(const Polyline &line, const Row<1> &row, Real side, Real x)
+int side_sign(const Breakpoints &line, const Row<1> &row, Real side, Real x)
 {
     const std::size_t segment = segment_at(line, x);
     const Exact width = difference(line.x[segment + 1], line.x[segment]);
@@ -138,19 +138,19 @@ int side_sign(const Polyline &line, const Row<1> &row, Real side, Real x)
     return margin.sign();
 }
 
-bool holds(const Polyline &line, const Row<1> &row, Real x)
+bool holds(const Breakpoints &line, const Row<1> &row, Real x)
 {
     return (!bounded(row.lower) || side_sign(line, row, row.lower, x) >= 0) &&
            (!bounded(row.upper) || side_sign(line, row, row.upper, x) <= 0);
 }
 
-bool all_hold(const Polyline &line, const std::vector<Row<1>> &rows, Real x)
+bool all_hold(const Breakpoints &line, const std::vector<Row<1>> &rows, Real x)
 {
     const auto met = [&line, x](const Row<1> &row) { return holds(line, row, x); };
     return std::ranges::all_of(rows, met);
 }
 
-Polyline lifted(Polyline line, Real lift)
+Breakpoints lifted(Breakpoints line, Real lift)
 {
     std::ranges::for_each(line.x, [lift](Real &x) { x *= lift; });
     std::ranges::for_each(line.y, [lift](Real &y) { y *= lift; });
@@ -167,7 +167,7 @@ Values around(Real x, Interval box)
     return places;
 }
 
-Values places_in(const Polyline &line, Interval box, Real size)
+Values places_in(const Breakpoints &line, Interval box, Real size)
 {
     Values places = probes_of(box, size);
     if (box.is_empty())
@@ -181,10 +181,10 @@ Values places_in(const Polyline &line, Interval box, Real size)
     return places;
 }
 
-void expect_holds(const Polyline &line, Interval box, Real size, Real lift)
+void expect_holds(const Breakpoints &line, Interval box, Real size, Real lift)
 {
     const Hulls hulls = hulls_of(line, box);
-    const Polyline high = lifted(line, lift);
+    const Breakpoints high = lifted(line, lift);
     for (const Real x : places_in(line, box, size))
     {
         for (const std::vector<Row<1>> &rows : {hulls.below, hulls.above})
@@ -199,9 +199,9 @@ void expect_holds(const Polyline &line, Interval box, Real size, Real lift)
     }
 }
 
-Polyline draw_polyline(Engine &engine, Real step)
+Breakpoints draw_breakpoints(Engine &engine, Real step)
 {
-    Polyline line;
+    Breakpoints line;
     Real x = -kReach / 2;
     const std::size_t points = 2 + pick(engine, kMostPoints - 1);
     for (std::size_t k = 0; k < points; ++k)
@@ -213,7 +213,7 @@ Polyline draw_polyline(Engine &engine, Real step)
     return line;
 }
 
-Interval draw_side(const Polyline &line, Engine &engine)
+Interval draw_side(const Breakpoints &line, Engine &engine)
 {
     const auto draw = [&line, &engine]
     {
@@ -225,7 +225,7 @@ Interval draw_side(const Polyline &line, Engine &engine)
     return {(std::min)(first, last), (std::max)(first, last)};
 }
 
-Interval draw_box(const Polyline &line, Engine &engine)
+Interval draw_box(const Breakpoints &line, Engine &engine)
 {
     const Interval box = draw_side(line, engine);
     const std::size_t kind = pick(engine, 8);
@@ -233,19 +233,19 @@ Interval draw_box(const Polyline &line, Engine &engine)
             kind == 1 || kind == 2 ? kInfinity : box.upper()};
 }
 
-Real value_at(const Polyline &line, Real x)
+Real value_at(const Breakpoints &line, Real x)
 {
     const std::size_t segment = segment_at(line, x);
     const Real ratio = (x - line.x[segment]) / (line.x[segment + 1] - line.x[segment]);
     return line.y[segment] + ratio * (line.y[segment + 1] - line.y[segment]);
 }
 
-Real end_slope(const Polyline &line, std::size_t segment)
+Real end_slope(const Breakpoints &line, std::size_t segment)
 {
     return (line.y[segment + 1] - line.y[segment]) / (line.x[segment + 1] - line.x[segment]);
 }
 
-std::vector<Vertex> vertices_of(const Polyline &line, Interval box)
+std::vector<Vertex> vertices_of(const Breakpoints &line, Interval box)
 {
     std::vector<Vertex> vertices;
     for (const Real end : {box.lower(), box.upper()})
@@ -271,7 +271,7 @@ Real chord_at(Vertex from, Vertex to, Real x)
     return from.y + ratio * (to.y - from.y);
 }
 
-Real least_ray(const Polyline &line, Interval box, Vertex from, Real x)
+Real least_ray(const Breakpoints &line, Interval box, Vertex from, Real x)
 {
     Real least = kInfinity;
     if (!bounded(box.upper()) && from.x <= x)
@@ -285,7 +285,7 @@ Real least_ray(const Polyline &line, Interval box, Vertex from, Real x)
     return least;
 }
 
-Real hull_below(const Polyline &line, Interval box, Real x)
+Real hull_below(const Breakpoints &line, Interval box, Real x)
 {
     Real least = kInfinity;
     const std::vector<Vertex> vertices = vertices_of(line, box);
@@ -303,13 +303,13 @@ Real hull_below(const Polyline &line, Interval box, Real x)
     return least;
 }
 
-Polyline mirrored(Polyline line)
+Breakpoints mirrored(Breakpoints line)
 {
     std::ranges::for_each(line.y, [](Real &y) { y = -y; });
     return line;
 }
 
-bool has_floor(const Polyline &line, Interval box)
+bool has_floor(const Breakpoints &line, Interval box)
 {
     if (bounded(box.lower()) || bounded(box.upper()))
     {
@@ -340,10 +340,10 @@ Real ceiling_at(const std::vector<Row<1>> &rows, Real x)
     return lowest;
 }
 
-void expect_tight(const Polyline &line, Interval box, Real x)
+void expect_tight(const Breakpoints &line, Interval box, Real x)
 {
     const Hulls hulls = hulls_of(line, box);
-    const Polyline mirror = mirrored(line);
+    const Breakpoints mirror = mirrored(line);
     const Real slack = kSlack * kReach * kReach;
     if (has_floor(line, box))
     {
@@ -404,9 +404,9 @@ TEST(EnvelopeTest, PiecewiseTent)
 TEST(EnvelopeTest, PiecewiseHull)
 {
     Engine engine(kSeed);
-    for (int k = 0; k < kPolylines; ++k)
+    for (int k = 0; k < kLines; ++k)
     {
-        const Polyline line = draw_polyline(engine, 0.125);
+        const Breakpoints line = draw_breakpoints(engine, 0.125);
         const Interval box = draw_box(line, engine);
         for (int draw = 0; draw < kDraws; ++draw)
         {
@@ -419,9 +419,9 @@ TEST(EnvelopeTest, PiecewiseHull)
 TEST(EnvelopeTest, PiecewiseCutsNoPoint)
 {
     Engine engine(kSeed);
-    for (int k = 0; k < kPolylines; ++k)
+    for (int k = 0; k < kLines; ++k)
     {
-        const Polyline line = draw_polyline(engine, 1.0 / 3);
+        const Breakpoints line = draw_breakpoints(engine, 1.0 / 3);
         const Interval box = draw_box(line, engine);
         expect_holds(line, box, 1.0, 1.0);
         expect_holds(line, Interval::point(draw_from(box, engine)), 1.0, 1.0);
@@ -431,9 +431,9 @@ TEST(EnvelopeTest, PiecewiseCutsNoPoint)
 TEST(EnvelopeTest, PiecewiseStraight)
 {
     Engine engine(kSeed);
-    for (int k = 0; k < kPolylines; ++k)
+    for (int k = 0; k < kLines; ++k)
     {
-        Polyline line = draw_polyline(engine, 1.0 / 7);
+        Breakpoints line = draw_breakpoints(engine, 1.0 / 7);
         std::ranges::transform(line.x, line.y.begin(), [](Real x) { return x / 3; });
         expect_holds(line, {line.x.front(), line.x.back()}, 1.0, 1.0);
         expect_holds(line, draw_box(line, engine), 1.0, 1.0);
@@ -444,7 +444,7 @@ TEST(EnvelopeTest, PiecewiseEdges)
 {
     for (const auto [size, lift] : kScales)
     {
-        for (Polyline line : {kTent, kAbs, mirrored(kTent), Polyline{{0.0, 3.0}, {0.0, 1.0}}})
+        for (Breakpoints line : {kTent, kAbs, mirrored(kTent), Breakpoints{{0.0, 3.0}, {0.0, 1.0}}})
         {
             std::ranges::for_each(line.x, [size](Real &x) { x *= size; });
             std::ranges::for_each(line.y, [size](Real &y) { y *= size; });
@@ -469,11 +469,11 @@ TEST(EnvelopeTest, PiecewiseInfiniteSide)
 
 TEST(EnvelopeTest, PiecewiseSpike)
 {
-    const Polyline small{.x = {0.0, 1.0, 2.0, 3.0, 4.0, 5.0},
-                         .y = {0.0, 0.1, 10.0, 0.1 * 3, 0.1 * 4, 0.1 * 5}};
-    const Polyline tall{.x = {0.0, 2.0, 4.0, 5.0, 6.0, 9.0},
-                        .y = {-3.0, 2.0, -3.0, 0x1.8p55, -2.0, 4.0}};
-    for (const Polyline &line : {small, tall, mirrored(small), mirrored(tall)})
+    const Breakpoints small{.x = {0.0, 1.0, 2.0, 3.0, 4.0, 5.0},
+                            .y = {0.0, 0.1, 10.0, 0.1 * 3, 0.1 * 4, 0.1 * 5}};
+    const Breakpoints tall{.x = {0.0, 2.0, 4.0, 5.0, 6.0, 9.0},
+                           .y = {-3.0, 2.0, -3.0, 0x1.8p55, -2.0, 4.0}};
+    for (const Breakpoints &line : {small, tall, mirrored(small), mirrored(tall)})
     {
         const Interval box(-kInfinity, line.x.back());
         const Hulls hulls = hulls_of(line, box);
@@ -487,7 +487,7 @@ TEST(EnvelopeTest, PiecewiseSpike)
 
 TEST(EnvelopeTest, PiecewiseFlatEnds)
 {
-    const Polyline step{.x = {-1.0, 0.0, 1.0, 2.0}, .y = {0.0, 0.0, 1.0, 1.0}};
+    const Breakpoints step{.x = {-1.0, 0.0, 1.0, 2.0}, .y = {0.0, 0.0, 1.0, 1.0}};
     const Hulls hulls = hulls_of(step, Interval::entire());
     ASSERT_EQ(hulls.below.size(), 1);
     ASSERT_EQ(hulls.above.size(), 1);
@@ -499,7 +499,7 @@ TEST(EnvelopeTest, PiecewiseFlatEnds)
 
 TEST(EnvelopeTest, PiecewiseSteep)
 {
-    const Polyline kink{.x = {0.0, 1.0, 2.0}, .y = {0.0, -kCap, 2 * kCap}};
+    const Breakpoints kink{.x = {0.0, 1.0, 2.0}, .y = {0.0, -kCap, 2 * kCap}};
     const Hulls hulls = hulls_of(kink, {0.0, 2.0});
     ASSERT_EQ(hulls.below.size(), 1);
     EXPECT_NEAR(hulls.below[0].coefficients[0], kCap, 1.0);
@@ -508,7 +508,7 @@ TEST(EnvelopeTest, PiecewiseSteep)
 
 TEST(EnvelopeTest, PiecewiseNarrow)
 {
-    const Polyline line{.x = {0.0, 1.0, 3.0}, .y = {0.0, 1.0 / 3, -5.0}};
+    const Breakpoints line{.x = {0.0, 1.0, 3.0}, .y = {0.0, 1.0 / 3, -5.0}};
     const Real next = std::nextafter(0.5, 1.0);
     const Hulls hulls = hulls_of(line, {0.5, next});
     ASSERT_EQ(hulls.below.size(), 1);
