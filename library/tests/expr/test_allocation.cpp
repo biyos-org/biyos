@@ -12,6 +12,7 @@
 #include "expr/evaluation/derivatives/derivative.hpp"
 #include "expr/evaluation/derivatives/reverse.hpp"
 #include "expr/evaluation/derivatives/value.hpp"
+#include "expr/evaluation/gradient/gradient.hpp"
 #include "expr/evaluation/hessian/hessian.hpp"
 #include "expr/evaluation/hessian/pattern.hpp"
 #include "expr/evaluation/threads/sweeps.hpp"
@@ -41,8 +42,10 @@ using biyos::Adjoints;
 using biyos::Builder;
 using biyos::compact;
 using biyos::enclose;
+using biyos::enclose_gradient;
 using biyos::Env;
 using biyos::forward;
+using biyos::gradient_space;
 using biyos::Graph;
 using biyos::Hessian;
 using biyos::Index;
@@ -57,6 +60,7 @@ using biyos::Operator;
 using biyos::Pool;
 using biyos::Pusher;
 using biyos::Real;
+using biyos::Seed;
 using biyos::Shapes;
 using biyos::share;
 using biyos::Tape;
@@ -511,6 +515,26 @@ TEST(AllocationTest, Narrowing)
         narrow_children(graph, node, tolerances, nodes, workspace);
     }
     EXPECT_EQ(allocations() - start, 0U);
+}
+
+TEST(AllocationTest, EnclosedGradient)
+{
+    const Graph graph = every_operator();
+    const std::size_t n = to_size(graph.size());
+    const std::vector<Interval> nodes(n, Interval(0.25, 0.75));
+    const std::vector<bool> defined(n, true);
+    std::vector<Interval> adjoints(n, Interval::empty());
+    std::vector<Interval> workspace(gradient_space(graph), Interval::empty());
+    int enclosed = 0;
+    const std::size_t start = allocations();
+    for (Offset node = 0; node < graph.size(); ++node)
+    {
+        const Seed seed{.root = node, .weight = Interval(1.0, 2.0)};
+        const std::span<const Seed> seeds(&seed, 1);
+        enclosed += enclose_gradient(graph, nodes, defined, seeds, adjoints, workspace) ? 1 : 0;
+    }
+    EXPECT_EQ(allocations() - start, 0U);
+    EXPECT_GT(enclosed, 0);
 }
 
 TEST(AllocationTest, JacobianSweep)
