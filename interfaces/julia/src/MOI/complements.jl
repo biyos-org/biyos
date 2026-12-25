@@ -84,6 +84,25 @@ function bounds_of(opt::Optimizer, xs)
     return lb, ub
 end
 
+"""
+    copy_bounds(opt)
+
+Give each biyos complement the bounds its variable has now. They change after
+the complement is added, and only a solve reads those of the complement.
+"""
+function copy_bounds(opt::Optimizer)
+    paired = MOI.VariableIndex[]
+    for i in opt.complements.indices
+        if haskey(opt.pairings, i)
+            append!(paired, opt.pairings[i].paired)
+        end
+    end
+    lb, ub = bounds_of(opt, paired)
+    setter = LibBiyos.BIYOS_setcconbndrg
+    checked(opt, setter, opt.mdl, 0, length(paired), lb, ub)
+    return nothing
+end
+
 function MOI.delete(opt::Optimizer, c::Complement{<:VectorForm})
     MOI.throw_if_not_valid(opt, c)
     beg, stop = records(opt, c)

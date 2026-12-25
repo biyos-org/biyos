@@ -149,3 +149,86 @@ end
     @test !MOI.is_valid(opt, c)
     @test isempty(MOI.get(opt, MOI.ListOfConstraintTypesPresent()))
 end
+
+function solved_point(opt, x)
+    MOI.optimize!(opt)
+    @test MOI.get(opt, MOI.TerminationStatus()) == MOI.LOCALLY_SOLVED
+    return MOI.get.(opt, MOI.VariablePrimal(), x)
+end
+
+@testset "nonlinear complement solved" begin
+    opt = silent_optimizer()
+    x = MOI.add_variables(opt, 4)
+    MOI.add_constraint.(opt, x, MOI.Interval(0.0, 10.0))
+    MOI.set.(opt, MOI.VariablePrimalStart(), x, 1.0)
+    f = expressions(
+        nl(:+, nl(:*, -1.0, x[3], x[3]), nl(:*, -1.0, x[4]), 2.0),
+        nl(:+, nl(:^, x[3], 3), nl(:*, -2.0, x[4], x[4]), 2.0),
+        nl(:+, nl(:^, x[1], 5), -1.0x[2] + 2.0x[3] - 2.0x[4] - 2.0),
+        nl(
+            :+,
+            nl(:*, 2.0, x[2], x[2], x[2]),
+            1.0x[1] - 2.0x[3] + 4.0x[4] - 6.0,
+        ),
+        x...,
+    )
+    MOI.add_constraint(opt, f, complements(8))
+    best = [1.2847523, 0.9729165, 0.9093762, 1.1730350]
+    @test solved_point(opt, x) ≈ best rtol = 1e-6
+end
+
+@testset "quadratic complement solved" begin
+    opt = silent_optimizer()
+    x = MOI.add_variables(opt, 2)
+    MOI.add_constraint.(opt, x, MOI.Interval(0.0, 10.0))
+    MOI.set.(opt, MOI.VariablePrimalStart(), x, 1.0)
+    f = vectorize([
+        1.0x[1] * x[1] + 1.0x[2] - 3.0,
+        1.0x[1] * x[2] + 1.0,
+        1.0x[1] + 0.0x[1] * x[1],
+        1.0x[2] + 0.0x[1] * x[1],
+    ])
+    c = MOI.add_constraint(opt, f, complements(4))
+    @test solved_point(opt, x) ≈ [sqrt(3.0), 0.0] atol = 1e-6
+    @test MOI.get(opt, MOI.ConstraintPrimal(), c) ≈ [0.0, 1.0, sqrt(3.0), 0.0] atol =
+        1e-6
+end
+
+@testset "one variable paired twice" begin
+    opt = silent_optimizer()
+    x = MOI.add_variable(opt)
+    MOI.add_constraint(opt, x, MOI.GreaterThan(0.0))
+    f = vectorize([1.0x - 1.0, 2.0x - 2.0, 1.0x, 1.0x])
+    MOI.add_constraint(opt, f, complements(4))
+    @test solved_point(opt, [x]) ≈ [1.0] atol = 1e-6
+end
+
+@testset "bounds changed after the complement" begin
+    opt = silent_optimizer()
+    x = MOI.add_variables(opt, 2)
+    centre = [3.0, 4.0]
+    lower = MOI.add_constraint.(opt, x, MOI.GreaterThan(0.0))
+    f = vectorize([1.0x[1] - 3.0, 1.0x[1]])
+    MOI.add_constraint(opt, f, complements(2))
+    g = vectorize([1.0x[2] - 4.0, 1.0x[2]])
+    MOI.add_constraint(opt, g, complements(2))
+    @test solved_point(opt, x) ≈ centre atol = 1e-6
+    upper = MOI.add_constraint.(opt, x, MOI.LessThan(2.0))
+    @test solved_point(opt, x) ≈ [2.0, 2.0] atol = 1e-6
+    MOI.set(opt, MOI.ConstraintSet(), upper[2], MOI.LessThan(1.0))
+    @test solved_point(opt, x) ≈ [2.0, 1.0] atol = 1e-6
+    MOI.delete(opt, upper[1])
+    @test solved_point(opt, x) ≈ [3.0, 1.0] atol = 1e-6
+    MOI.delete(opt, upper[2])
+    MOI.set(opt, MOI.ConstraintSet(), lower[1], MOI.GreaterThan(5.0))
+    @test solved_point(opt, x) ≈ [5.0, 4.0] atol = 1e-6
+end
+
+@testset "integer beside a complement" begin
+    opt = silent_optimizer()
+    x = MOI.add_variables(opt, 2)
+    MOI.add_constraint(opt, x[2], MOI.Integer())
+    f = vectorize([1.0x[1] - 1.0, 1.0x[1]])
+    MOI.add_constraint(opt, f, complements(2))
+    @test_throws "variable 1: the interior point" MOI.optimize!(opt)
+end

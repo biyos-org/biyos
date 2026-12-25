@@ -69,6 +69,7 @@ MOI.is_set_by_optimize(::Fit) = true
 
 function MOI.optimize!(opt::Optimizer)
     free_result(opt)
+    copy_bounds(opt)
     res = Ref{Ptr{LibBiyos.BIYOS_result}}(C_NULL)
     try
         checked(opt, LibBiyos.BIYOS_solve, opt.mdl, res)
