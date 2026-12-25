@@ -151,7 +151,7 @@ void Recheck::take(const Point &point)
 std::optional<Trial> Recheck::trial(const Point &point, stopping::Policy &policy, Timing timing)
 {
     const Real objective = problem_.trial(point.x, values_);
-    if (!std::isfinite(objective) || !all_finite(values_))
+    if (!std::isfinite(objective))
     {
         return std::nullopt;
     }
@@ -160,9 +160,13 @@ std::optional<Trial> Recheck::trial(const Point &point, stopping::Policy &policy
     record.bounds = bounds_;
     record.rows = rows_;
     record.complements = measure_.entries();
-    const stopping::Report &report = policy.decide(record, timing);
-    return Trial{.objective = objective,
-                 .feasibility = check_of(report, stopping::kFeasibility).verdict};
+    const stopping::Check &feasibility =
+        check_of(policy.decide(record, timing), stopping::kFeasibility);
+    if (std::isnan(feasibility.value))
+    {
+        return std::nullopt;
+    }
+    return Trial{.objective = objective, .feasibility = feasibility.verdict};
 }
 
 const stopping::Report &Recheck::verify(const Point &point, stopping::Policy &policy, Timing timing)

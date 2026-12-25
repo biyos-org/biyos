@@ -1,4 +1,5 @@
 #include "adapted.hpp"
+#include "biyos/biyos.h"
 #include "core/env/env.hpp"
 #include "core/env/status.hpp"
 #include "core/numbers.hpp"
@@ -18,6 +19,7 @@
 #include "model/expressions/callbacks.hpp"
 #include "model/model.hpp"
 #include "models.hpp"
+#include "pinned.hpp"
 #include "presolve/engine.hpp"
 #include "presolve/reduction.hpp"
 #include "solver/bricks.hpp"
@@ -94,6 +96,8 @@ using biyos::stopping::slots_of;
 using biyos::stopping::Verdict;
 using biyos::test::continuous;
 using biyos::test::paired;
+using biyos::test::shaped;
+using biyos::test::sloped;
 
 const std::vector<Real> kStart(4, 0.0);
 const std::vector<Real> kOptimum{1.5, 0.0, 1.0, 0.5};
@@ -108,6 +112,7 @@ constexpr Real kPenalty = 10.0;
 constexpr Real kSlack = 2.0;
 constexpr Real kPast = 2e-6;
 constexpr std::array kBounds{0.0, 100.0};
+constexpr std::array kPoles{-0.25, 0.0};
 
 struct Nearby
 {
@@ -639,6 +644,45 @@ TEST_F(VerifyTest, Unused)
     const Index callback = loose.add_callback(std::array{unused}, nullptr);
     loose.set_callback_function(callback, undefined);
     EXPECT_EQ(trial(loose, at(2.0, 0.0, {0.0, 0.0})).value().feasibility, Verdict::Passed);
+}
+
+TEST_F(VerifyTest, Free)
+{
+    for (const Real x : kPoles)
+    {
+        SCOPED_TRACE(x);
+        const std::optional<Trial> free =
+            trial(shaped(BIYOS_OP_LOG, x, kInfinity), {.x = {x}, .rows = {0.0}, .bounds = {1.0}});
+        ASSERT_TRUE(free.has_value());
+        EXPECT_EQ(free->feasibility, Verdict::Passed);
+        EXPECT_EQ(free->objective, x);
+    }
+}
+
+TEST_F(VerifyTest, Undefined)
+{
+    for (const Real x : kPoles)
+    {
+        SCOPED_TRACE(x);
+        const Point point{.x = {x}, .rows = {0.0}, .bounds = {1.0}};
+        EXPECT_FALSE(trial(shaped(BIYOS_OP_LOG, x, 1.0), point).has_value());
+        EXPECT_FALSE(trial(sloped(BIYOS_OP_LOG, x), point).has_value());
+    }
+}
+
+TEST_F(VerifyTest, UndefinedPair)
+{
+    Model linked = paired({});
+    const std::array x{linked.add_variable_node(0)};
+    const std::array log{linked.add_node(BIYOS_OP_LOG, x, {})};
+    linked.attach_expressions(std::array<Index, 1>{0}, log);
+    EXPECT_EQ(trial(linked, at(1.0, 0.0, {0.0, 0.0})).value().feasibility, Verdict::Passed);
+    for (const Real pole : kPoles)
+    {
+        SCOPED_TRACE(pole);
+        EXPECT_FALSE(trial(linked, at(pole, 0.0, {0.0, 0.0})).has_value());
+        EXPECT_FALSE(trial(linked, at(pole, 1.0, {0.0, 0.0})).has_value());
+    }
 }
 
 TEST_F(VerifyTest, Cut)
