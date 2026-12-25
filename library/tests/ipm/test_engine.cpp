@@ -804,7 +804,7 @@ class Watched final : public Globalization
 class Poisoned final : public Refining
 {
   private:
-    void reserve(Index) override {}
+    void reserve(Index, Index) override {}
     Refinement do_refine(const Operator &,
                          const Inverse &,
                          std::span<const Real>,
@@ -821,7 +821,7 @@ class Poisoned final : public Refining
 class Settling final : public Refining
 {
   private:
-    void reserve(Index) override {}
+    void reserve(Index, Index) override {}
     Refinement do_refine(const Operator &,
                          const Inverse &,
                          std::span<const Real>,
@@ -848,7 +848,7 @@ class Measured final : public Refining
     explicit Measured(Watch &watch) : watch_(watch) {}
 
   private:
-    void reserve(Index) override {}
+    void reserve(Index, Index) override {}
     Refinement do_refine(const Operator &a,
                          const Inverse &,
                          std::span<const Real> b,

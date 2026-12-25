@@ -220,7 +220,7 @@ class Recording final : public Refining
     explicit Recording(Products &products) : products_(products) {}
 
   private:
-    void reserve(Index) override {}
+    void reserve(Index, Index) override {}
     Refinement do_refine(const Operator &a,
                          const Inverse &,
                          std::span<const Real>,

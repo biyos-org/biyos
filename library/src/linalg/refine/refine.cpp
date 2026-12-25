@@ -57,9 +57,16 @@ void check_shape(const std::string &name, const Block &block, Index rows, Index 
     }
 }
 
-void check_finite(const std::string &name, const Block &block)
+void check_size(const std::string &name, std::span<const Real> values, Index size)
 {
-    const std::span<const Real> values = block.values();
+    if (values.size() != to_size(size))
+    {
+        refuse(name + " has " + text_of(values.size()) + " entries, prepared for " + text_of(size));
+    }
+}
+
+void check_finite(const std::string &name, std::span<const Real> values)
+{
     const std::size_t entry = first_nonfinite(values);
     if (entry < values.size())
     {
@@ -69,15 +76,19 @@ void check_finite(const std::string &name, const Block &block)
 
 }
 
-void Refining::prepare(Index size, Index columns)
+void Refining::prepare(Index size, Index columns, Index steps)
 {
     if (columns < 0)
     {
         refuse("columns " + text_of(columns) + " is negative");
     }
+    if (steps < 0)
+    {
+        refuse("steps " + text_of(steps) + " is negative");
+    }
     residual_ = Residual(size);
     results_.assign(to_size(columns), {});
-    reserve(size);
+    reserve(size, steps);
 }
 
 std::span<const Refinement> Refining::run(const Operator &a,
@@ -96,8 +107,8 @@ std::span<const Refinement> Refining::run(const Operator &a,
     {
         refuse("columns of x and b are " + text_of(x.columns()) + " and " + text_of(b.columns()));
     }
-    check_finite("b", b);
-    check_finite("x", x);
+    check_finite("b", b.values());
+    check_finite("x", x.values());
     residual_.weigh(a);
     for (Index j = 0; j < b.columns(); ++j)
     {
@@ -105,6 +116,43 @@ std::span<const Refinement> Refining::run(const Operator &a,
             do_refine(a, inverse, b.column(j), x.column(j), settings, residual_, timing);
     }
     return std::span<const Refinement>(results_).first(to_size(b.columns()));
+}
+
+Refinement Refining::run(const Operator &a,
+                         const Inverse &inverse,
+                         std::span<const Real> b,
+                         std::span<const Real> leeway,
+                         std::span<Real> x,
+                         const Settings &settings,
+                         Timing timing)
+{
+    const Timer timer(timing.stream, timing.tree, "linalg", "refine");
+    check_settings(settings);
+    check_size("b", b, residual_.size());
+    check_size("leeway", leeway, residual_.size());
+    check_size("x", x, residual_.size());
+    check_finite("b", b);
+    check_finite("x", x);
+    residual_.weigh(a);
+    return do_settle(a, inverse, b, leeway, x, settings, residual_, timing);
+}
+
+Refinement Refining::do_settle(const Operator &a,
+                               const Inverse &inverse,
+                               std::span<const Real> b,
+                               std::span<const Real>,
+                               std::span<Real> x,
+                               const Settings &settings,
+                               Residual &residual,
+                               Timing timing)
+{
+    using Outcome = Refinement::Outcome;
+    Refinement result = do_refine(a, inverse, b, x, settings, residual, timing);
+    if (result.outcome != Outcome::Converged)
+    {
+        result.outcome = Outcome::Refused;
+    }
+    return result;
 }
 
 Refining::Settings settings_of(const Lookup &lookup)

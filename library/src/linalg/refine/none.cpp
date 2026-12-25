@@ -13,7 +13,7 @@
 namespace biyos::linalg
 {
 
-void Unrefined::reserve(Index) {}
+void Unrefined::reserve(Index, Index) {}
 
 Refinement Unrefined::do_refine(const Operator &a,
                                 const Inverse &,

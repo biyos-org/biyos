@@ -22,6 +22,8 @@ class Residual
     void weigh(const Operator &a);
     Backward measure(const Operator &a, std::span<const Real> b, std::span<const Real> x);
     void correct(const Inverse &inverse, std::span<Real> x, Timing timing);
+    std::span<const Real> values() const noexcept;
+    void scales(std::span<const Real> b, std::span<Real> out) const noexcept;
 
   private:
     Block residual_;

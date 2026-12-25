@@ -398,6 +398,7 @@ biyos_add_test(test_linalg
     linalg/quotient/test_queue.cpp
     linalg/quotient/test_twins.cpp
     linalg/refine/test_refine.cpp
+    linalg/refine/test_settle.cpp
     linalg/residual/test_backward.cpp
     linalg/residual/test_residual.cpp
     linalg/residual/test_symmetric.cpp

@@ -560,6 +560,20 @@ TEST_P(RefiningTest, Contract)
         EXPECT_GE(result.backward.omega1, 0.0);
         EXPECT_GE(result.backward.omega2, 0.0);
     }
+    brick->prepare(n, 1, settings.cap);
+    const std::vector<Real> noise(to_size(n), 0.0);
+    const Refinement settled = brick->settle(Symmetric(system.matrix),
+                                             *solver,
+                                             b.column(0),
+                                             noise,
+                                             x.column(0),
+                                             settings,
+                                             timing);
+    EXPECT_LE(settled.steps, settings.cap);
+    if (settled.outcome == Outcome::Converged)
+    {
+        EXPECT_LE(settled.backward.worst(), settings.target);
+    }
 }
 
 INSTANTIATE_TEST_SUITE_P(Bricks,

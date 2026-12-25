@@ -337,6 +337,8 @@ add_library(biyos_internal ${internal_kind}
     linalg/refine/none.cpp
     linalg/refine/refine.cpp
     linalg/residual/backward.cpp
+    linalg/residual/judge.cpp
+    linalg/residual/krylov.cpp
     linalg/residual/residual.cpp
     linalg/residual/symmetric.cpp
     linalg/scale/none.cpp
