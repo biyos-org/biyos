@@ -109,6 +109,24 @@ Real highest(Interval left, Interval right, Bound bound) noexcept
     return std::fmax(first, last);
 }
 
+bool is_subnormal(Real value) noexcept
+{
+    return std::fpclassify(value) == FP_SUBNORMAL;
+}
+
+bool settled(Interval ends) noexcept
+{
+    return !is_subnormal(ends.lower()) && !is_subnormal(ends.upper());
+}
+
+Interval ends_of(Interval left, Real right, Bound down, Bound up) noexcept
+{
+    const bool rising = right > 0.0;
+    const Real first = rising ? left.lower() : left.upper();
+    const Real last = rising ? left.upper() : left.lower();
+    return {down(first, right), up(last, right)};
+}
+
 bool straddles(Interval value) noexcept
 {
     return value.lower() < 0.0 && value.upper() > 0.0;
@@ -171,6 +189,17 @@ Interval operator*(Interval left, Interval right) noexcept
     return {lowest(left, right, product_down), highest(left, right, product_up)};
 }
 
+Interval operator*(Interval left, Real right) noexcept
+{
+    const Interval point = Interval::point(right);
+    if (left.is_empty() || point.is_empty())
+    {
+        return Interval::empty();
+    }
+    const Interval ends = ends_of(left, right, product_down, product_up);
+    return settled(ends) ? ends : point * left;
+}
+
 Interval operator/(Interval left, Interval right) noexcept
 {
     if (left.is_empty() || right.is_empty() || is_zero_point(right))
@@ -190,6 +219,17 @@ Interval operator/(Interval left, Interval right) noexcept
         return Interval::entire();
     }
     return ray(left, right);
+}
+
+Interval operator/(Interval left, Real right) noexcept
+{
+    const Interval point = Interval::point(right);
+    if (left.is_empty() || point.is_empty() || is_zero(right))
+    {
+        return Interval::empty();
+    }
+    const Interval ends = ends_of(left, right, quotient_down, quotient_up);
+    return settled(ends) ? ends : left / point;
 }
 
 Interval hull(Interval left, Interval right) noexcept

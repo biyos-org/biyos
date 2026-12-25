@@ -1,6 +1,7 @@
 #pragma once
 
 #include "core/numbers.hpp"
+#include "core/numeric/identical.hpp"
 #include "expr/analysis/intervals/interval.hpp"
 
 #include <gtest/gtest.h>
@@ -50,6 +51,16 @@ inline testing::AssertionResult exact(Interval found, Real lower, Real upper)
 {
     const testing::AssertionResult held = holds(found, lower, upper);
     return held ? within(found, lower, upper) : held;
+}
+
+inline testing::AssertionResult same(Interval found, Interval wanted)
+{
+    if (identical(found.lower(), wanted.lower()) && identical(found.upper(), wanted.upper()))
+    {
+        return testing::AssertionSuccess();
+    }
+    return testing::AssertionFailure()
+           << interval_text(found) << " is not " << interval_text(wanted);
 }
 
 }
