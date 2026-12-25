@@ -135,6 +135,10 @@ Estimate Bound::estimate(const Node &node, Timing timing)
 {
     const Timer timer(timing.stream, timing.tree, kSolver, kBound);
     place(node);
+    if (region_ == Region::Accepted)
+    {
+        restore(node.rows);
+    }
     Estimate found = dual({.objective = 1.0, .rows = multipliers_});
     const bool closed = found.dropped.columns == 0;
     if (!closed && !stationary(found.dropped.residual))
@@ -168,12 +172,25 @@ void Bound::place(const Node &node)
     for (std::size_t i = 0; i < sides_.lower.size(); ++i)
     {
         const Real y = node.rows[i];
-        const relax::Sides proved = proved_.rows[i];
-        const bool lower = y > 0.0 && proved.lower && bounded(sides_.lower[i]);
-        const bool upper = y < 0.0 && proved.upper && bounded(sides_.upper[i]);
-        multipliers_[i] = lower || upper ? y : 0.0;
+        multipliers_[i] = fits(i, y) && magnitude_.covers(i) ? y : 0.0;
     }
     problem_.rows(x_, values_);
+}
+
+bool Bound::fits(std::size_t row, Real y) const noexcept
+{
+    const relax::Sides proved = proved_.rows[row];
+    const bool lower = y > 0.0 && proved.lower && bounded(sides_.lower[row]);
+    const bool upper = y < 0.0 && proved.upper && bounded(sides_.upper[row]);
+    return lower || upper;
+}
+
+void Bound::restore(std::span<const Real> rows) noexcept
+{
+    for (std::size_t i = 0; i < sides_.lower.size(); ++i)
+    {
+        multipliers_[i] = fits(i, rows[i]) ? rows[i] : 0.0;
+    }
 }
 
 Real Bound::side(std::size_t row) const noexcept

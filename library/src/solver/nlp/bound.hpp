@@ -59,6 +59,8 @@ class Bound
 
   private:
     void place(const Node &node);
+    bool fits(std::size_t row, Real y) const noexcept;
+    void restore(std::span<const Real> rows) noexcept;
     Real side(std::size_t row) const noexcept;
     bool stationary(Real residual);
     Real lagrangian(const Weights &weights, Products &charge);
