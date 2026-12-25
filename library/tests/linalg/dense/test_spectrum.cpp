@@ -246,7 +246,9 @@ TEST(SpectrumTest, Fixed)
 
 TEST(SpectrumTest, Refused)
 {
+    const Block a = with_spectrum(drawn(3, 11), 11);
     Spectrum spectrum(3);
+    EXPECT_TRUE(eigenvalues(tile_of(a), spectrum));
     const Block wide(2, 3);
     EXPECT_EQ(refusal([&] { (void)eigenvalues(tile_of(wide), spectrum); }),
               "invalid argument: spectrum: matrix of 2 rows and 3 columns is not square");
@@ -256,6 +258,7 @@ TEST(SpectrumTest, Refused)
     const Block larger(4, 4);
     EXPECT_EQ(refusal([&] { (void)eigenvalues(tile_of(larger), spectrum); }),
               "invalid argument: spectrum: matrix of order 4 against a spectrum of order 3");
+    EXPECT_EQ(values_of(spectrum), computed(a));
     EXPECT_EQ(refusal([] { const Spectrum none(-1); }),
               "invalid argument: block: rows -1 is negative");
 }
