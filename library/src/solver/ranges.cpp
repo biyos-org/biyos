@@ -11,7 +11,7 @@
 #include "ipm/form/problem.hpp"
 #include "model/model.hpp"
 #include "model/utils/linear.hpp"
-#include "solver/nlp/problem.hpp"
+#include "solver/nlp/build/problem.hpp"
 #include "solver/result.hpp"
 
 #include <algorithm>

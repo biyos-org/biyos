@@ -3,7 +3,7 @@
 #include "core/numbers.hpp"
 #include "linalg/sparse/columns.hpp"
 #include "linalg/sparse/pattern.hpp"
-#include "solver/nlp/problem.hpp"
+#include "solver/nlp/build/problem.hpp"
 
 #include <gtest/gtest.h>
 

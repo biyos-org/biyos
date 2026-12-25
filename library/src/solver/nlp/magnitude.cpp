@@ -6,8 +6,8 @@
 #include "expr/forms/terms.hpp"
 #include "model/model.hpp"
 #include "model/utils/linear.hpp"
+#include "solver/nlp/build/problem.hpp"
 #include "solver/nlp/lagrangian.hpp"
-#include "solver/nlp/problem.hpp"
 
 #include <algorithm>
 #include <cmath>

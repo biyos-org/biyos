@@ -18,7 +18,7 @@
 #include "models.hpp"
 #include "random.hpp"
 #include "refusal.hpp"
-#include "solver/nlp/problem.hpp"
+#include "solver/nlp/build/problem.hpp"
 
 #include <gtest/gtest.h>
 

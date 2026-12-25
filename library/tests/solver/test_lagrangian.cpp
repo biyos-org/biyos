@@ -5,8 +5,8 @@
 #include "model/evaluation/evaluation.hpp"
 #include "model/model.hpp"
 #include "models.hpp"
+#include "solver/nlp/build/problem.hpp"
 #include "solver/nlp/lagrangian.hpp"
-#include "solver/nlp/problem.hpp"
 
 #include <gtest/gtest.h>
 

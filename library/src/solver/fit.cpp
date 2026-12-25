@@ -12,7 +12,7 @@
 #include "ipm/form/problem.hpp"
 #include "model/kinds.hpp"
 #include "model/model.hpp"
-#include "solver/nlp/problem.hpp"
+#include "solver/nlp/build/problem.hpp"
 #include "solver/ranges.hpp"
 #include "solver/result.hpp"
 

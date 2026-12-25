@@ -20,8 +20,8 @@
 #include "simplex/form/scale.hpp"
 #include "solver/bricks.hpp"
 #include "solver/lp/form.hpp"
+#include "solver/nlp/build/problem.hpp"
 #include "solver/nlp/presolved.hpp"
-#include "solver/nlp/problem.hpp"
 
 #include <gtest/gtest.h>
 

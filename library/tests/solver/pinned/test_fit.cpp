@@ -13,7 +13,7 @@
 #include "models.hpp"
 #include "pinned.hpp"
 #include "solver/fit.hpp"
-#include "solver/nlp/problem.hpp"
+#include "solver/nlp/build/problem.hpp"
 
 #include <gtest/gtest.h>
 

@@ -13,8 +13,8 @@
 #include "presolve/reduction.hpp"
 #include "relax/convexity.hpp"
 #include "solver/nlp/bound.hpp"
+#include "solver/nlp/build/problem.hpp"
 #include "solver/nlp/presolved.hpp"
-#include "solver/nlp/problem.hpp"
 #include "solver/result.hpp"
 
 #include <array>

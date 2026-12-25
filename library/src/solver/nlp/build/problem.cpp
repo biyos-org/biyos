@@ -1,4 +1,4 @@
-#include "solver/nlp/problem.hpp"
+#include "solver/nlp/build/problem.hpp"
 
 #include "cones/kinds.hpp"
 #include "core/memory/slice.hpp"

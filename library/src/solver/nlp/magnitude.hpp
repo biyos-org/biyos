@@ -2,8 +2,8 @@
 
 #include "core/numbers.hpp"
 #include "model/model.hpp"
+#include "solver/nlp/build/problem.hpp"
 #include "solver/nlp/lagrangian.hpp"
-#include "solver/nlp/problem.hpp"
 
 #include <optional>
 #include <span>

@@ -6,7 +6,7 @@
 #include "model/model.hpp"
 #include "solver/mpcc/lift.hpp"
 #include "solver/mpcc/measure.hpp"
-#include "solver/nlp/problem.hpp"
+#include "solver/nlp/build/problem.hpp"
 
 #include <vector>
 
