@@ -1,0 +1,275 @@
+#include "basis.hpp"
+#include "core/basis/status.hpp"
+#include "core/numbers.hpp"
+#include "core/numeric/identical.hpp"
+#include "core/numeric/tolerances.hpp"
+#include "core/options/lookup.hpp"
+#include "core/timing/timer.hpp"
+#include "corner.hpp"
+#include "draft.hpp"
+#include "draws.hpp"
+#include "linalg/lu/lu.hpp"
+#include "lines.hpp"
+#include "presolve/engine.hpp"
+#include "presolve/matrix.hpp"
+#include "presolve/reduction.hpp"
+#include "program.hpp"
+#include "registered.hpp"
+#include "sides.hpp"
+
+#include <gtest/gtest.h>
+
+#include <array>
+#include <cstddef>
+#include <span>
+#include <utility>
+#include <vector>
+
+namespace
+{
+
+using biyos::identical;
+using biyos::Index;
+using biyos::Lookup;
+using biyos::Real;
+using biyos::Timing;
+using biyos::TimingTree;
+using biyos::to_index;
+using biyos::to_size;
+using biyos::Tolerances;
+using biyos::basis::Status;
+using biyos::linalg::Deficiency;
+using biyos::linalg::Lu;
+using biyos::presolve::Engine;
+using biyos::presolve::Range;
+using biyos::presolve::Reduction;
+using biyos::presolve::Step;
+using biyos::test::Basis;
+using biyos::test::below;
+using biyos::test::Corner;
+using biyos::test::Draft;
+using biyos::test::holds;
+using biyos::test::Mask;
+using biyos::test::members_of;
+using biyos::test::Optimum;
+using biyos::test::Program;
+using biyos::test::random_draft;
+using biyos::test::Sides;
+using biyos::test::sides_of;
+using biyos::test::slack_corner;
+
+constexpr Index kDrafts = 2000;
+constexpr Real kNear = 1e-9;
+constexpr Real kThreshold = 0.1;
+constexpr std::size_t kBricks = 4;
+
+struct Sample
+{
+    Draft draft;
+    Reduction reduction;
+    Sides used;
+    Program user;
+    Program inner;
+};
+
+bool same_records(const Program &program, const Corner &left, const Corner &right)
+{
+    const std::vector<Status> before = statuses_of(left);
+    const std::vector<Status> after = statuses_of(right);
+    for (std::size_t v = 0; v < before.size(); ++v)
+    {
+        const Range &sides = program.sides[v];
+        if (before[v] != after[v] && !identical(sides.lower, sides.upper))
+        {
+            return false;
+        }
+    }
+    return basics_of(left) == basics_of(right);
+}
+
+bool completed(const Program &program, std::span<const Mask> regular, Mask basics)
+{
+    const Mask columns = (Mask{1} << program.n()) - 1;
+    for (const Mask mask : regular)
+    {
+        const Mask added = mask & ~basics;
+        if ((mask & basics) == basics && (added & columns) == 0)
+        {
+            return true;
+        }
+    }
+    return false;
+}
+
+Corner start_of(const Sample &sample, Mask basics)
+{
+    Corner corner = slack_corner(sample.reduction.matrix);
+    for (std::size_t j = 0; j < corner.columns.size(); ++j)
+    {
+        corner.columns[j] = holds(basics, to_index(j)) ? Status::Basic : Status::Lower;
+    }
+    for (std::size_t i = 0; i < corner.rows.size(); ++i)
+    {
+        const Index logical = sample.user.n() + to_index(i);
+        corner.rows[i] = holds(basics, logical) ? Status::Basic : Status::Upper;
+    }
+    return corner;
+}
+
+class PresolveBasisTest : public biyos::test::Registered
+{
+  protected:
+    Sample sample_of(biyos::test::Engine &random)
+    {
+        Draft draft = random_draft(random);
+        Reduction reduction = engine_.reduce(model_of(draft.columns, draft.lines), timing_);
+        Sides used = below(random, 2) == 0 ? sides_of(reduction.matrix)
+                                           : node_of(random, draft, reduction.matrix);
+        Program user = given(draft, reduction.matrix, used);
+        Program inner = presolved(draft, reduction.matrix, used);
+        return {.draft = std::move(draft),
+                .reduction = std::move(reduction),
+                .used = std::move(used),
+                .user = std::move(user),
+                .inner = std::move(inner)};
+    }
+
+    void expect_optimal(const Program &user, const Corner &corner, std::span<const Real> values)
+    {
+        Basis basis = user.matrix;
+        basis.chosen = members_of(basics_of(corner));
+        ASSERT_EQ(to_index(basis.chosen.size()), user.m());
+        Lu lu(tolerances_, 1.0);
+        const Deficiency &deficiency = lu.factor(basis.source(), basis.chosen, kThreshold, timing_);
+        ASSERT_TRUE(deficiency.rejected.empty());
+        const std::vector<Status> statuses = statuses_of(corner);
+        std::vector<Real> point = resting_values(user, statuses);
+        std::vector<Real> x = right_side(user, point);
+        lu.solve(x);
+        for (std::size_t k = 0; k < x.size(); ++k)
+        {
+            point[to_size(basis.chosen[k])] = x[k];
+        }
+        EXPECT_TRUE(inside(user, point));
+        expect_near(point, values);
+        std::vector<Real> lambda = costs_at(user, basis.chosen);
+        lu.solve_transposed(lambda);
+        expect_signs(user, corner, reduced_costs(user, lambda));
+    }
+
+    void expect_signs(const Program &user, const Corner &corner, std::span<const Real> reduced)
+    {
+        const std::vector<Status> statuses = statuses_of(corner);
+        for (std::size_t v = 0; v < statuses.size(); ++v)
+        {
+            EXPECT_TRUE(admits(user, to_index(v), statuses[v], reduced[v])) << v;
+        }
+        expect_near(reduced.first(corner.z.size()), corner.z);
+        expect_near(reduced.subspan(corner.z.size()), corner.lambda);
+    }
+
+    void expect_near(std::span<const Real> left, std::span<const Real> right)
+    {
+        ASSERT_EQ(left.size(), right.size());
+        for (std::size_t k = 0; k < left.size(); ++k)
+        {
+            EXPECT_NEAR(left[k], right[k], kNear) << k;
+        }
+    }
+
+    TimingTree tree_;
+    Timing timing_{env_.stream(), tree_};
+    Tolerances tolerances_{Lookup(env_.options())};
+    Engine engine_{env_.registry(), Lookup(env_.options())};
+};
+
+}
+
+TEST_F(PresolveBasisTest, Optimal)
+{
+    biyos::test::Engine random(1);
+    for (Index draft = 0; draft < kDrafts; ++draft)
+    {
+        SCOPED_TRACE(draft);
+        const Sample sample = sample_of(random);
+        ASSERT_FALSE(sample.reduction.conflict.has_value());
+        const std::vector<Optimum> optima = optima_of(sample.inner, regular_bases(sample.inner));
+        ASSERT_FALSE(optima.empty());
+        for (const Optimum &optimum : optima)
+        {
+            Corner corner = optimum.corner;
+            engine_.undo(sample.reduction, sample.used.box(), corner.vertex());
+            expect_optimal(sample.user, corner, optimum.values);
+        }
+        ASSERT_FALSE(HasFailure());
+    }
+}
+
+TEST_F(PresolveBasisTest, RoundTrip)
+{
+    biyos::test::Engine random(2);
+    for (Index draft = 0; draft < kDrafts; ++draft)
+    {
+        const Sample sample = sample_of(random);
+        for (const Optimum &optimum : optima_of(sample.inner, regular_bases(sample.inner)))
+        {
+            Corner mapped = optimum.corner;
+            engine_.undo(sample.reduction, sample.used.box(), mapped.vertex());
+            Corner back = mapped;
+            engine_.forward(sample.reduction, back.statuses());
+            ASSERT_TRUE(same_records(sample.inner, back, optimum.corner)) << draft;
+            back.lambda = optimum.corner.lambda;
+            back.z = optimum.corner.z;
+            engine_.undo(sample.reduction, sample.used.box(), back.vertex());
+            ASSERT_EQ(statuses_of(back), statuses_of(mapped)) << draft;
+        }
+    }
+}
+
+TEST_F(PresolveBasisTest, Independent)
+{
+    biyos::test::Engine random(3);
+    for (Index draft = 0; draft < kDrafts; ++draft)
+    {
+        const Sample sample = sample_of(random);
+        const std::vector<Mask> regular = regular_bases(sample.user);
+        for (const Mask basics : regular)
+        {
+            Corner corner = start_of(sample, basics);
+            engine_.forward(sample.reduction, corner.statuses());
+            const Mask forwarded = basics_of(corner);
+            EXPECT_EQ(forwarded & sample.inner.basic, sample.inner.basic) << draft;
+            EXPECT_EQ(forwarded & sample.inner.resting, 0U) << draft;
+            ASSERT_TRUE(completed(sample.inner, regular, forwarded)) << draft;
+        }
+    }
+}
+
+TEST_F(PresolveBasisTest, EveryPair)
+{
+    std::array<std::array<Index, kBricks>, kBricks> met{};
+    biyos::test::Engine random(1);
+    for (Index draft = 0; draft < kDrafts; ++draft)
+    {
+        std::array<Index, kBricks> steps{};
+        for (const Step &step : sample_of(random).reduction.steps)
+        {
+            ++steps[step.slot];
+        }
+        for (std::size_t a = 0; a < kBricks; ++a)
+        {
+            for (std::size_t b = 0; b < kBricks; ++b)
+            {
+                const Index needed = a == b ? 2 : 1;
+                met[a][b] += steps[a] >= needed && steps[b] >= needed ? 1 : 0;
+            }
+        }
+    }
+    for (std::size_t a = 0; a < kBricks; ++a)
+    {
+        for (std::size_t b = 0; b < kBricks; ++b)
+        {
+            EXPECT_GT(met[a][b], 0) << a << ' ' << b;
+        }
+    }
+}
