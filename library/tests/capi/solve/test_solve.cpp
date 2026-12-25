@@ -224,6 +224,18 @@ void add_row(BIYOS_model *mdl, double lower, double upper)
     ASSERT_EQ(BIYOS_addcon(mdl, 1, &fun, &lower, &upper, nullptr), BIYOS_OK);
 }
 
+void build_infeasible(BIYOS_model *mdl)
+{
+    build_maximised(mdl);
+    add_row(mdl, 2.0, 3.0);
+}
+
+void method_only(BIYOS_model *mdl)
+{
+    ASSERT_EQ(BIYOS_setmdlboolopt(mdl, BIYOS_OPT_PRESOLVE, 0), BIYOS_OK);
+    ASSERT_EQ(BIYOS_setmdlboolopt(mdl, BIYOS_OPT_PROPTIGHTEN, 0), BIYOS_OK);
+}
+
 double bound_of(const BIYOS_result *res)
 {
     double value = 0.0;
@@ -303,10 +315,8 @@ TEST_F(ResultTest, Limited)
 TEST_F(ResultTest, Infeasible)
 {
     const Model infeasible{env};
-    build_maximised(infeasible.get());
-    add_row(infeasible.get(), 2.0, 3.0);
-    ASSERT_EQ(BIYOS_setmdlboolopt(infeasible.get(), BIYOS_OPT_PRESOLVE, 0), BIYOS_OK);
-    ASSERT_EQ(BIYOS_setmdlboolopt(infeasible.get(), BIYOS_OPT_PROPTIGHTEN, 0), BIYOS_OK);
+    build_infeasible(infeasible.get());
+    method_only(infeasible.get());
     BIYOS_result *res = solved(infeasible.get());
     EXPECT_EQ(BIYOS_getrestrm(res), BIYOS_TRM_LOCINFEAS);
     EXPECT_EQ(bound_of(res), BIYOS_INF);
@@ -437,6 +447,19 @@ TEST_F(ResultTest, Refused)
     EXPECT_EQ(res, nullptr);
     EXPECT_EQ(env.message(), kRefused);
     EXPECT_EQ(BIYOS_freeres(kept), BIYOS_OK);
+}
+
+TEST_F(ResultTest, NoBrick)
+{
+    const Model infeasible{env};
+    build_infeasible(infeasible.get());
+    ASSERT_EQ(BIYOS_setmdlstropt(infeasible.get(), BIYOS_OPT_IPMKKT, "nosuch"), BIYOS_OK);
+    BIYOS_result *res = solved(infeasible.get());
+    EXPECT_EQ(BIYOS_getrestrm(res), BIYOS_TRM_INFEAS);
+    EXPECT_EQ(BIYOS_freeres(res), BIYOS_OK);
+    method_only(infeasible.get());
+    expect_invalid(BIYOS_solve(infeasible.get(), &res), "kkt brick 'nosuch': is not registered");
+    EXPECT_EQ(res, nullptr);
 }
 
 TEST_F(ResultTest, Uncounted)
