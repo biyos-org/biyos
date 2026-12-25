@@ -54,6 +54,8 @@ $$
 
 and an upper bound alike. The bounds of an integer variable follow the same rule: `inttol` plays no part in them. Two values $y$ and $z$ are equal unless they differ by more than both $\epsilon_{\mathrm{abs}}$ and $\epsilon_{\mathrm{rel}} \max(1, |y|, |z|)$. An infinite value or bound takes no tolerance, and NaN meets no bound and equals nothing.
 
+With integer variables, the answer sometimes exists only within these tolerances. For an integer $x$ and the constraint $10^{-4} x \le 2.995 \cdot 10^{-4}$, the solve accepts $x = 3$, although $x = 2$ is the largest value that meets the constraint as given. `BIYOS_getresfit` then returns `BIYOS_FIT_TOL`. It returns `BIYOS_FIT_EXACT` when the point meets every bound and constraint without the tolerances ([Solving in the C API](#sec-capi-result)).
+
 Comparisons inside an expression, such as $e_1 \le e_2$ in a condition, follow the same rule with `cmptol_abs` and `cmptol_rel`. Both pairs default to $10^{-6}$, so a condition and a constraint on the same values agree. Setting both `cmptol` options to 0 makes comparisons exact.
 
 ## Time limits {#sec-options-limits}
