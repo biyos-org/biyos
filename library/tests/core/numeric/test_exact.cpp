@@ -1,15 +1,19 @@
 #include "core/numeric/exact.hpp"
 #include "core/numeric/limits.hpp"
+#include "core/numeric/zero.hpp"
 
 #include <gtest/gtest.h>
 
+#include <cmath>
 #include <limits>
 #include <vector>
 
 using biyos::exact_product;
 using biyos::exact_sum;
 using biyos::ExactSum;
+using biyos::half_unit;
 using biyos::halvable;
+using biyos::is_zero;
 using biyos::kInfinity;
 using biyos::kLargest;
 using biyos::kTiniest;
@@ -105,6 +109,21 @@ TEST(ProductTest, Overflow)
     EXPECT_FALSE(exact_product(kInfinity, 1.0));
     EXPECT_FALSE(exact_product(0.0, kInfinity));
     EXPECT_FALSE(exact_product(kNaN, 1.0));
+}
+
+TEST(HalfUnitTest, Spacing)
+{
+    EXPECT_DOUBLE_EQ(half_unit(1.0), 0x1p-53);
+    EXPECT_DOUBLE_EQ(half_unit(-3.0), 0x1p-52);
+    EXPECT_DOUBLE_EQ(half_unit(std::nextafter(1.0, 0.0)), 0x1p-54);
+    EXPECT_DOUBLE_EQ(half_unit(kLargest), 0x1p970);
+}
+
+TEST(HalfUnitTest, Nothing)
+{
+    EXPECT_TRUE(is_zero(half_unit(0.0)));
+    EXPECT_TRUE(is_zero(half_unit(-0.0)));
+    EXPECT_TRUE(is_zero(half_unit(kTiniest)));
 }
 
 TEST(ExactSumTest, Empty)

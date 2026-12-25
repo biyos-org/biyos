@@ -17,6 +17,12 @@ inline bool halvable(Real value) noexcept
     return identical(2.0 * (value / 2.0), value);
 }
 
+inline Real half_unit(Real value) noexcept
+{
+    constexpr int kDigits = std::numeric_limits<Real>::digits;
+    return is_zero(value) ? 0.0 : std::scalbn(1.0, std::ilogb(value) - kDigits);
+}
+
 inline Real sum_error(Real a, Real b) noexcept
 {
     const Real sum = a + b;
