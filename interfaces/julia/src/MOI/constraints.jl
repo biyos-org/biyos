@@ -78,6 +78,9 @@ function MOI.get(opt::Optimizer, ::MOI.ListOfConstraintTypesPresent)
             push!(present, (MOI.VariableIndex, S))
         end
     end
+    for pairing in values(opt.pairings)
+        push!(present, (pairing.form, MOI.Complements))
+    end
     return collect(present)
 end
 
