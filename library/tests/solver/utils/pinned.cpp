@@ -60,6 +60,11 @@ Polynomial weighted(const std::vector<Real> &linear)
     return polynomial;
 }
 
+Row weighing(const std::vector<Real> &linear, Real lower, Real upper)
+{
+    return {.function = weighted(linear), .lower = lower, .upper = upper};
+}
+
 Equilibrium origin()
 {
     return {
@@ -154,6 +159,15 @@ Model called(int *status, Real at)
     Model model = punctured(status);
     model.set_variables(std::array<Index, 1>{0}, std::array{continuous(at, at)});
     add_objective(model, 0, ObjectiveSense::Minimize);
+    return model;
+}
+
+Model covered(Real upper)
+{
+    Model model = punctured(nullptr);
+    add_objective(model, 0, ObjectiveSense::Minimize);
+    model.add_constraints(
+        std::array{Constraint{.function = 0, .lower = -kInfinity, .upper = upper}});
     return model;
 }
 

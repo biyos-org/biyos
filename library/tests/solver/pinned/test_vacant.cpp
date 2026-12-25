@@ -45,13 +45,14 @@ using biyos::solver::nlp::Problem;
 using biyos::test::above;
 using biyos::test::adapted;
 using biyos::test::below;
+using biyos::test::covered;
 using biyos::test::Equilibrium;
 using biyos::test::Row;
 using biyos::test::saddle;
 using biyos::test::separable;
 using biyos::test::shaped;
 using biyos::test::sum;
-using biyos::test::weighted;
+using biyos::test::weighing;
 
 constexpr Real kNaN = std::numeric_limits<Real>::quiet_NaN();
 constexpr Real kLargest = (std::numeric_limits<Real>::max)();
@@ -108,20 +109,6 @@ bool vacant_typed(const Row &row, const Box &box)
 bool vacant_at(const std::vector<Row> &rows, const Box &box)
 {
     return vacant_at(model_of(sum(rows)), box);
-}
-
-Row weighing(const std::vector<Real> &linear, Real lower, Real upper)
-{
-    return {.function = weighted(linear), .lower = lower, .upper = upper};
-}
-
-Model covered(Real upper)
-{
-    Model model = biyos::test::punctured(nullptr);
-    biyos::test::add_objective(model, 0, biyos::ObjectiveSense::Minimize);
-    model.add_constraints(
-        std::array{biyos::Constraint{.function = 0, .lower = -kInfinity, .upper = upper}});
-    return model;
 }
 
 }
