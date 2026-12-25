@@ -8,6 +8,7 @@ expect_match("${out}" "^termination local
 primal feas
 dual feas
 claim local
+fit none
 objective -12\\.33333[0-9e+-]*
 test feasibility pass [^ ]+ [^ ]+
 test stationarity pass [^ ]+ [^ ]+

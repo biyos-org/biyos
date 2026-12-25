@@ -52,6 +52,12 @@ constexpr std::array kClaims = {
     Code{.value = BIYOS_CLM_GLOBAL, .name = "global"},
 };
 
+constexpr std::array kFits = {
+    Code{.value = BIYOS_FIT_NONE, .name = "none"},
+    Code{.value = BIYOS_FIT_EXACT, .name = "exact"},
+    Code{.value = BIYOS_FIT_TOL, .name = "tol"},
+};
+
 constexpr std::array kVerdicts = {
     Code{.value = BIYOS_VRD_PASS, .name = "pass"},
     Code{.value = BIYOS_VRD_FAIL, .name = "fail"},
@@ -85,6 +91,11 @@ std::string status_name(BIYOS_int code)
 std::string claim_name(BIYOS_int code)
 {
     return name_in(kClaims, code);
+}
+
+std::string fit_name(BIYOS_int code)
+{
+    return name_in(kFits, code);
 }
 
 std::string verdict_name(BIYOS_int code)
