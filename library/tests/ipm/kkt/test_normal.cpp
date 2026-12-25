@@ -172,6 +172,17 @@ Spec isolated()
             .structure = Structure::Diagonal};
 }
 
+Spec distant()
+{
+    const std::vector<Bound> variables{{.lower = -kInfinity, .upper = kInfinity}};
+    const std::vector<Row> rows{{.function = {.linear = {1.0}, .quadratic = {}},
+                                 .bound = {.lower = -kInfinity, .upper = 1e300}}};
+    return {.objective = {.linear = {1.0}, .quadratic = {1.0}},
+            .variables = variables,
+            .rows = rows,
+            .structure = Structure::Diagonal};
+}
+
 class Counting final : public LinearSolver
 {
   public:
@@ -427,6 +438,17 @@ TEST_P(NormalTest, Shifted)
     const Delta delta{.w = 1e-2, .c = 1e-3};
     solved(delta);
     expect_reference(delta);
+}
+
+TEST_P(NormalTest, Distant)
+{
+    use(distant());
+    model->iterate.lambda = {-1e-6};
+    model->iterate.w = {1e-6};
+    evaluate();
+    solved({});
+    EXPECT_GT(std::abs(model->direction.x[0]), 1.0);
+    EXPECT_DOUBLE_EQ(model->direction.lambda[0], 1e-6);
 }
 
 TEST_P(NormalTest, Regularised)

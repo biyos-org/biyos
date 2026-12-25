@@ -17,6 +17,7 @@
 #include "linalg/residual/inverse.hpp"
 #include "linalg/residual/operator.hpp"
 #include "linalg/residual/symmetric.hpp"
+#include "linalg/sparse/block.hpp"
 #include "linalg/sparse/pattern.hpp"
 
 #include <algorithm>
@@ -52,6 +53,8 @@ linalg::Inertia Augmented::do_prepare(const Form &form,
     values_.assign(to_size(pattern_.entries()), 0.0);
     unshifted_.assign(slots_.diagonal.size(), 0.0);
     refiner_.prepare(pattern_.size(), scaling_);
+    slacks_.prepare(form, pattern_);
+    right_ = linalg::Block(pattern_.size(), 1);
     solver.analyse(pattern_, {.signs = signs_}, timing);
     return {.positive = primal, .negative = counts_.rows, .zero = 0};
 }
@@ -103,7 +106,9 @@ const linalg::Report &Augmented::do_factor(linalg::LinearSolver &solver,
                                            Timing timing,
                                            const Deadline *deadline)
 {
+    slacks_.load(matrix);
     const linalg::Report &report = solver.factor(matrix, timing, deadline);
+    exact_ = report.claim == linalg::Report::Claim::Exact;
     for (std::size_t k = 0; k < slots_.diagonal.size(); ++k)
     {
         values_[to_size(slots_.diagonal[k])] = unshifted_[k];
@@ -128,7 +133,8 @@ std::optional<linalg::Refinement> Augmented::do_solve(const Residuals &residuals
                                                       Timing timing)
 {
     const Symmetric matrix(pattern_, values_);
-    const linalg::Inverse inverse(solver);
+    Recovered recovered(*this, solver);
+    const linalg::Inverse inverse(recovered);
     return refiner_.solve(residuals, mu, linalg::Operator(matrix), inverse, direction, timing);
 }
 
@@ -139,8 +145,28 @@ std::optional<linalg::Refinement> Augmented::do_refine(const Residuals &residual
                                                        Timing timing)
 {
     const Symmetric matrix(pattern_, values_);
-    const linalg::Inverse inverse(solver);
+    Recovered recovered(*this, solver);
+    const linalg::Inverse inverse(recovered);
     return refiner_.refine(residuals, mu, linalg::Operator(matrix), inverse, direction, timing);
+}
+
+Augmented::Recovered::Recovered(Augmented &augmented, linalg::LinearSolver &solver) noexcept
+    : augmented_(augmented), solver_(solver)
+{
+}
+
+void Augmented::Recovered::solve(linalg::Block &block, Timing timing)
+{
+    augmented_.right_ = block;
+    solver_.solve(linalg::Part::All, block, timing);
+    if (!augmented_.exact_)
+    {
+        return;
+    }
+    for (Index j = 0; j < block.columns(); ++j)
+    {
+        augmented_.slacks_.recover(augmented_.right_.column(j), block.column(j));
+    }
 }
 
 }

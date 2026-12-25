@@ -200,6 +200,14 @@ Quadratic below(Real upper)
     return {{.linear = {0.0}, .quadratic = {0.0}}, variables, rows};
 }
 
+Quadratic distant()
+{
+    const std::vector<Bound> variables{{.lower = -kInfinity, .upper = kInfinity}};
+    const std::vector<Row> rows{{.function = {.linear = {1.0}, .quadratic = {}},
+                                 .bound = {.lower = -kInfinity, .upper = 1e300}}};
+    return {{.linear = {1.0}, .quadratic = {1.0}}, variables, rows};
+}
+
 Quadratic outside()
 {
     const std::vector<Row> rows{{.function = {.linear = {0.0, 1.0}, .quadratic = {}},

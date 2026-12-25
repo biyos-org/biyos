@@ -41,7 +41,6 @@
 #include "linalg/residual/inverse.hpp"
 #include "linalg/residual/operator.hpp"
 #include "linalg/residual/residual.hpp"
-#include "linalg/sparse/block.hpp"
 #include "linalg/sparse/columns.hpp"
 #include "linalg/sparse/pattern.hpp"
 #include "linalg/vector/norm.hpp"
@@ -50,6 +49,7 @@
 #include "solver/bricks.hpp"
 #include "sparse.hpp"
 #include "standing.hpp"
+#include "wrapped.hpp"
 
 #include <gtest/gtest.h>
 
@@ -129,9 +129,7 @@ using biyos::ipm::Shape;
 using biyos::ipm::Standing;
 using biyos::ipm::Subproblem;
 using biyos::ipm::Trial;
-using biyos::linalg::Block;
 using biyos::linalg::Columns;
-using biyos::linalg::Hints;
 using biyos::linalg::Inertia;
 using biyos::linalg::infinity_norm;
 using biyos::linalg::Inverse;
@@ -184,6 +182,7 @@ using biyos::test::Sparse;
 using biyos::test::thin;
 using biyos::test::unit_circle;
 using biyos::test::unused;
+using biyos::test::Wrapped;
 
 using Reals = std::vector<Real>;
 using Bits = std::vector<std::uint64_t>;
@@ -625,53 +624,6 @@ class Infinite final : public Correction
     std::optional<Delta> stronger(Real) noexcept override { return std::nullopt; }
     Delta retained(Delta) const noexcept override { return {}; }
 };
-
-class Wrapped : public LinearSolver
-{
-  public:
-    explicit Wrapped(std::unique_ptr<LinearSolver> inner) : inner_(std::move(inner)) {}
-
-    Capabilities capabilities() const noexcept override { return inner_->capabilities(); }
-
-  protected:
-    void do_factor(std::span<const Real> values,
-                   Report &report,
-                   Timing timing,
-                   const Deadline *deadline) override
-    {
-        report = inner_->factor(values, timing, deadline);
-    }
-    void do_solve(Part part, Tile<Real> panel, Timing timing) override;
-
-  private:
-    void do_analyse(const Pattern &pattern, const Hints &hints, Report &, Timing timing) override
-    {
-        inner_->analyse(pattern, hints, timing);
-    }
-    bool do_improve() override { return false; }
-
-    std::unique_ptr<LinearSolver> inner_;
-};
-
-void Wrapped::do_solve(Part part, Tile<Real> panel, Timing timing)
-{
-    Block block(panel.rows(), panel.columns());
-    for (Index j = 0; j < panel.columns(); ++j)
-    {
-        for (Index i = 0; i < panel.rows(); ++i)
-        {
-            block.at(i, j) = panel.at(i, j);
-        }
-    }
-    inner_->solve(part, block, timing);
-    for (Index j = 0; j < panel.columns(); ++j)
-    {
-        for (Index i = 0; i < panel.rows(); ++i)
-        {
-            panel.at(i, j) = block.at(i, j);
-        }
-    }
-}
 
 class Blind final : public Wrapped
 {

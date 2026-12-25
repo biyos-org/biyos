@@ -305,6 +305,7 @@ biyos_add_test(test_ipm
     ipm/hessian/test_hessian.cpp
     ipm/kkt/test_kkt.cpp
     ipm/kkt/test_normal.cpp
+    ipm/newton/test_slacks.cpp
     ipm/pairs/test_dynamic.cpp
     ipm/pairs/test_equilibrium.cpp
     ipm/pairs/test_pairs.cpp
@@ -325,7 +326,8 @@ biyos_add_test(test_ipm
     ipm/utils/sparse.cpp
     linalg/utils/draws.cpp
     linalg/utils/entries.cpp
-    linalg/utils/graphs.cpp)
+    linalg/utils/graphs.cpp
+    linalg/utils/wrapped.cpp)
 target_include_directories(test_ipm PRIVATE core/utils ipm/utils linalg/utils utils)
 target_link_libraries(test_ipm PRIVATE biyos_internal)
 

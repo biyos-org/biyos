@@ -28,6 +28,7 @@ Quadratic pinned(Real value);
 Quadratic circle();
 Quadratic unit_circle();
 Quadratic below(Real upper);
+Quadratic distant();
 Quadratic outside();
 Quadratic dependent();
 Quadratic inconsistent();
