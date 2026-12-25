@@ -2,6 +2,7 @@
 #include "core/numbers.hpp"
 #include "core/numeric/limits.hpp"
 #include "core/numeric/zero.hpp"
+#include "expr/analysis/curvature/shape.hpp"
 #include "expr/analysis/intervals/interval.hpp"
 #include "margin.hpp"
 #include "random.hpp"
@@ -19,6 +20,7 @@ namespace
 {
 
 using biyos::Interval;
+using biyos::is_point;
 using biyos::is_zero;
 using biyos::kEpsilon;
 using biyos::kInfinity;
@@ -39,8 +41,12 @@ constexpr unsigned kSeed = 709;
 constexpr int kBoxes = 2000;
 constexpr int kHalvings = 12;
 constexpr Real kFar = 1e6;
+constexpr Real kHuge = 1e9;
 
 using Presence = std::array<bool, 4>;
+
+constexpr Presence kAll{true, true, true, true};
+constexpr Presence kPinned{true, false, true, false};
 
 struct Point
 {
@@ -67,6 +73,11 @@ Presence presence(const ProductEnvelope &envelope)
                            present.begin(),
                            [](const Row<2> &row) { return !is_free(row); });
     return present;
+}
+
+Presence expected(Interval x, Interval y)
+{
+    return is_point(x) || is_point(y) ? kPinned : kAll;
 }
 
 bool holds(const Row<2> &row, Point at)
@@ -97,6 +108,16 @@ void expect_touches(const Row<2> &row, const std::array<Point, 3> &corners)
     {
         EXPECT_TRUE(touches(row, corner, corners.front()))
             << "x = " << corner.x << ", y = " << corner.y;
+    }
+}
+
+void expect_pinned(const ProductEnvelope &envelope, Point tangent, Point at)
+{
+    for (const Row<2> &row : {envelope.below[0], envelope.above[0]})
+    {
+        EXPECT_EQ(row.coefficients, (std::array{-tangent.y, -tangent.x}));
+        EXPECT_TRUE(holds(row, at) && touches(row, at, tangent))
+            << "x = " << at.x << ", y = " << at.y;
     }
 }
 
@@ -135,7 +156,7 @@ TEST(EnvelopeTest, ProductCutsNoPoint)
         const Interval x = draw_box(engine);
         const Interval y = draw_box(engine);
         const ProductEnvelope envelope = product_envelope(x, y);
-        ASSERT_EQ(presence(envelope), (Presence{true, true, true, true}));
+        ASSERT_EQ(presence(envelope), expected(x, y));
         for (const Real first : points_of(x, engine))
         {
             for (const Real second : points_of(y, engine))
@@ -153,6 +174,10 @@ TEST(EnvelopeTest, ProductTouchesCorners)
     {
         const Interval x = draw_box(engine);
         const Interval y = draw_box(engine);
+        if (is_point(x) || is_point(y))
+        {
+            continue;
+        }
         const auto [below, above] = product_envelope(x, y);
         const Point low{x.lower(), y.lower()};
         const Point high{x.upper(), y.upper()};
@@ -216,20 +241,60 @@ TEST(EnvelopeTest, ProductFreeRow)
     }
 }
 
-TEST(EnvelopeTest, ProductZeroWidth)
+TEST(EnvelopeTest, ProductPinnedFactor)
 {
-    const Real fixed = 0.1;
-    const Interval y(-1.0 / 3, 7.0);
-    const auto [below, above] = product_envelope(Interval::point(fixed), y);
-    Engine engine(kSeed);
-    for (const Real second : points_of(y, engine))
+    struct Other
     {
-        const Point at{fixed, second};
-        EXPECT_TRUE(touches(below[0], at, {fixed, y.lower()}));
-        EXPECT_TRUE(touches(below[1], at, {fixed, y.upper()}));
-        EXPECT_TRUE(touches(above[0], at, {fixed, y.lower()}));
-        EXPECT_TRUE(touches(above[1], at, {fixed, y.upper()}));
+        Interval box;
+        Real tangent;
+    };
+    const std::vector<Other> others{
+        {.box = Interval::entire(), .tangent = 0.0},
+        {.box = {-kHuge, kHuge}, .tangent = 0.0},
+        {.box = {-kInfinity, 2.0}, .tangent = 2.0},
+        {.box = {1.0, kInfinity}, .tangent = 1.0},
+        {.box = {-1.0 / 3, 7.0}, .tangent = 7.0},
+        {.box = {-7.0, 0.0}, .tangent = -7.0},
+        {.box = Interval::point(0.1), .tangent = 0.1},
+    };
+    for (const Real value : {0.1, -3.0, 0.0, kCap, -kCap})
+    {
+        const Interval pinned = Interval::point(value);
+        for (const auto &[box, tangent] : others)
+        {
+            const ProductEnvelope left = product_envelope(pinned, box);
+            const ProductEnvelope right = product_envelope(box, pinned);
+            EXPECT_EQ(presence(left), kPinned) << value << " times " << box.lower();
+            EXPECT_EQ(presence(right), kPinned) << box.lower() << " times " << value;
+            for (const Real sample : {-kHuge, -1.0 / 3, 0.0, 0.1, 7.0, kHuge})
+            {
+                const Real free = std::clamp(sample, box.lower(), box.upper());
+                expect_pinned(left, {value, tangent}, {value, free});
+                expect_pinned(right, {tangent, value}, {free, value});
+            }
+        }
     }
+}
+
+TEST(EnvelopeTest, ProductPinnedEdges)
+{
+    const Real past = std::nextafter(kCap, kInfinity);
+    const Interval beyond = Interval::point(past);
+    const Interval two = Interval::point(2.0);
+    const Interval all = Interval::entire();
+    expect_cases({
+        {.x = beyond, .y = all, .rows = {}},
+        {.x = all, .y = -beyond, .rows = {}},
+        {.x = beyond, .y = {-1.0, 1.0}, .rows = {}},
+        {.x = beyond, .y = beyond, .rows = {}},
+        {.x = beyond, .y = two, .rows = kPinned},
+        {.x = two, .y = beyond, .rows = kPinned},
+        {.x = {-0.0, 0.0}, .y = all, .rows = kPinned},
+        {.x = two, .y = Interval::empty(), .rows = {}},
+        {.x = Interval::empty(), .y = two, .rows = {}},
+        {.x = Interval::point(kInfinity), .y = all, .rows = {}},
+        {.x = Interval::point(std::nan("")), .y = all, .rows = {}},
+    });
 }
 
 TEST(EnvelopeTest, ProductCap)
@@ -237,7 +302,7 @@ TEST(EnvelopeTest, ProductCap)
     const Real past = std::nextafter(kCap, kInfinity);
     const Interval small(-1.0, 1.0);
     expect_cases({
-        {.x = {-kCap, kCap}, .y = {-kCap, kCap}, .rows = {true, true, true, true}},
+        {.x = {-kCap, kCap}, .y = {-kCap, kCap}, .rows = kAll},
         {.x = {-1.0, past}, .y = small, .rows = {true, false, false, true}},
         {.x = {-past, 1.0}, .y = small, .rows = {false, true, true, false}},
         {.x = small, .y = {-1.0, past}, .rows = {true, false, true, false}},
