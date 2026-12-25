@@ -5,6 +5,7 @@
 #include "core/numeric/tolerances.hpp"
 #include "explorers.hpp"
 #include "fixture.hpp"
+#include "nan.hpp"
 #include "tree/domain.hpp"
 #include "tree/search.hpp"
 #include "tree/store.hpp"
@@ -15,7 +16,6 @@
 #include <array>
 #include <cmath>
 #include <cstddef>
-#include <limits>
 #include <optional>
 #include <random>
 #include <span>
@@ -39,6 +39,7 @@ using biyos::test::expect;
 using biyos::test::Fork;
 using biyos::test::infeasible;
 using biyos::test::kFound;
+using biyos::test::kNaN;
 using biyos::test::unresolved;
 using biyos::tree::Bounds;
 using biyos::tree::Box;
@@ -48,7 +49,6 @@ using biyos::tree::Evaluation;
 using biyos::tree::Node;
 using biyos::tree::Result;
 
-constexpr Real kNaN = std::numeric_limits<Real>::quiet_NaN();
 constexpr Index kLevels = 5;
 constexpr unsigned kTrees = 400;
 constexpr unsigned kPairs = 200;

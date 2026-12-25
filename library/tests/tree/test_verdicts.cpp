@@ -7,6 +7,7 @@
 #include "explorers.hpp"
 #include "fixture.hpp"
 #include "knapsack.hpp"
+#include "nan.hpp"
 #include "tree/domain.hpp"
 #include "tree/search.hpp"
 #include "tree/store.hpp"
@@ -16,7 +17,6 @@
 #include <chrono>
 #include <cstdint>
 #include <functional>
-#include <limits>
 #include <span>
 #include <utility>
 #include <vector>
@@ -45,6 +45,7 @@ using biyos::test::infeasible;
 using biyos::test::kColumns;
 using biyos::test::kFound;
 using biyos::test::kItems;
+using biyos::test::kNaN;
 using biyos::test::Knapsack;
 using biyos::test::knapsack_of;
 using biyos::test::Scripted;
@@ -98,8 +99,6 @@ struct Stops
     Action last;
     Action after;
 };
-
-constexpr Real kNaN = std::numeric_limits<Real>::quiet_NaN();
 
 class Stopped final : public Explorer
 {

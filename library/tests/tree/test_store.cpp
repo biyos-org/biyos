@@ -2,6 +2,7 @@
 #include "core/numbers.hpp"
 #include "core/numeric/identical.hpp"
 #include "failure.hpp"
+#include "nan.hpp"
 #include "picture.hpp"
 #include "tree/domain.hpp"
 #include "tree/store.hpp"
@@ -23,6 +24,7 @@ using biyos::Index;
 using biyos::Real;
 using biyos::to_size;
 using biyos::test::failure;
+using biyos::test::kNaN;
 using biyos::test::picture;
 using biyos::tree::Box;
 using biyos::tree::Change;
@@ -43,7 +45,6 @@ constexpr std::size_t kMostChildren = 3;
 constexpr std::size_t kMostChanges = 9;
 constexpr std::size_t kFamily = 40;
 constexpr std::size_t kListed = 5;
-constexpr Real kNaN = std::numeric_limits<Real>::quiet_NaN();
 constexpr std::array<Change, 1> kLowerOne{{{.column = 0, .side = Side::Lower, .value = 1.0}}};
 
 struct Record
