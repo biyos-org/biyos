@@ -87,7 +87,7 @@ Next Factor::replace(const Exchange &exchange, Real pivot)
     {
     case Update::Unstable:
         return unstable();
-    case Update::Full:
+    case Update::Stale:
         ready_ = false;
         return Next::Refactor;
     case Update::Done:

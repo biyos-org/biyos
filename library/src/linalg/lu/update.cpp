@@ -228,7 +228,7 @@ Update judge(const Tolerances &tolerances,
     {
         return Update::Unstable;
     }
-    return candidate.entries > updates.room ? Update::Full : Update::Done;
+    return candidate.entries > updates.room ? Update::Stale : Update::Done;
 }
 
 void apply(Updates &updates,

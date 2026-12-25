@@ -96,7 +96,7 @@ struct Tally
 {
     Index done = 0;
     Index unstable = 0;
-    Index full = 0;
+    Index stale = 0;
 };
 
 struct Snapshot
@@ -321,8 +321,8 @@ void count(Tally &tally, Update update)
     case Update::Unstable:
         ++tally.unstable;
         return;
-    case Update::Full:
-        ++tally.full;
+    case Update::Stale:
+        ++tally.stale;
         return;
     }
 }
@@ -510,7 +510,7 @@ TEST_F(LuUpdateTest, Restore)
         }
     }
     EXPECT_GT(tally.done, 0);
-    EXPECT_EQ(tally.full, 0);
+    EXPECT_EQ(tally.stale, 0);
 }
 
 TEST_F(LuUpdateTest, Itself)
@@ -722,7 +722,7 @@ TEST_F(LuUpdateTest, Store)
         const Offset room = tight.updates().room;
         const Snapshot before = snapshot_of(tight);
         full = consumed > room;
-        EXPECT_EQ(tight.replace(position, a.column(), pivot), full ? Update::Full : Update::Done);
+        EXPECT_EQ(tight.replace(position, a.column(), pivot), full ? Update::Stale : Update::Done);
         EXPECT_EQ(tight.updates().room, full ? room : room - consumed);
         if (full)
         {
@@ -741,7 +741,7 @@ TEST_F(LuUpdateTest, NoStore)
     EXPECT_EQ(lu.updates().room, 0);
     const Snapshot before = snapshot_of(lu);
     const Entering a = column_of(basis, logical_for(lu, basis, 0));
-    EXPECT_EQ(lu.replace(0, a.column(), pivot_of(lu, 0, a)), Update::Full);
+    EXPECT_EQ(lu.replace(0, a.column(), pivot_of(lu, 0, a)), Update::Stale);
     expect_unchanged(lu, before);
 }
 

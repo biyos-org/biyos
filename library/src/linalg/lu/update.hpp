@@ -17,7 +17,7 @@ enum class Update
 {
     Done,
     Unstable,
-    Full,
+    Stale,
 };
 
 struct Column
