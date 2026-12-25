@@ -20,6 +20,7 @@ using biyos::simplex::Ending;
 using biyos::simplex::Outcome;
 using biyos::test::at_least;
 using biyos::test::at_most;
+using biyos::test::certifies;
 using biyos::test::exactly;
 using biyos::test::expect_optimal;
 using biyos::test::form_of;
@@ -97,12 +98,31 @@ TEST(EngineTest, Unconstrained)
     EXPECT_NEAR(residual_of(program, outcome.point).objective, -1.0, 1e-12);
 }
 
+TEST(EngineTest, Columnless)
+{
+    const Program inside{.variables = {}, .rows = {{.range = at_least(1.0), .constant = 2.0}}};
+    expect_optimal(inside, Runner().solve(inside));
+    const Program outside{.variables = {}, .rows = {{.range = at_least(3.0), .constant = 2.0}}};
+    const Outcome outcome = Runner().solve(outside);
+    ASSERT_EQ(outcome.ending, Ending::Infeasible);
+    EXPECT_TRUE(certifies(outside, outcome.ray));
+}
+
 TEST(EngineTest, Bare)
 {
     const Program program{.variables = {}, .rows = {}, .constant = 4.0};
     const Outcome outcome = Runner().solve(program);
     expect_optimal(program, outcome);
     EXPECT_EQ(outcome.record.iterations, 0);
+}
+
+TEST(EngineTest, EmptyRow)
+{
+    Program program = kBoxes;
+    program.rows.push_back({.range = at_most(-1.0), .constant = 0.0});
+    const Outcome outcome = Runner().solve(program);
+    ASSERT_EQ(outcome.ending, Ending::Infeasible);
+    EXPECT_TRUE(certifies(program, outcome.ray));
 }
 
 TEST(EngineTest, Singular)

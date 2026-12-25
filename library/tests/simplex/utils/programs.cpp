@@ -7,7 +7,6 @@
 #include <algorithm>
 #include <cmath>
 #include <cstddef>
-#include <span>
 #include <utility>
 
 namespace biyos::test
@@ -17,6 +16,8 @@ namespace
 {
 
 using Range = Program::Range;
+
+constexpr Real kCancelled = 1e-12;
 
 Real allowed(Real bound, Real allowance)
 {
@@ -89,6 +90,25 @@ std::vector<Real> weights_of(const Program &program, std::span<const Real> y)
         weights.push_back(-value);
     }
     return weights;
+}
+
+std::vector<Real> sizes_of(const Program &program, std::span<const Real> y)
+{
+    std::vector<Real> sizes;
+    for (const Program::Variable &variable : program.variables)
+    {
+        Real sum = 0.0;
+        for (const Term &term : variable.column)
+        {
+            sum += std::abs(term.value * y[to_size(term.row)]);
+        }
+        sizes.push_back(sum);
+    }
+    for (const Real value : y)
+    {
+        sizes.push_back(std::abs(value));
+    }
+    return sizes;
 }
 
 std::vector<Real> reduced(const Program &program, std::span<const Real> y)
@@ -175,6 +195,26 @@ void expect_optimal(const Program &program, const simplex::Outcome &outcome)
     EXPECT_LE(residual.dual, 2.0 * kAllowance);
     EXPECT_LE(residual.gap, 2.0 * kAllowance);
     EXPECT_LE(residual.values, kAllowance);
+}
+
+bool certifies(const Program &program, std::span<const Real> ray)
+{
+    const std::vector<Range> ranges = ranges_of(program);
+    const std::vector<Real> weights = weights_of(program, ray);
+    const std::vector<Real> sizes = sizes_of(program, ray);
+    Real value = 0.0;
+    for (std::size_t i = 0; i < program.rows.size(); ++i)
+    {
+        value -= ray[i] * program.rows[i].constant;
+    }
+    for (std::size_t j = 0; j < ranges.size(); ++j)
+    {
+        const Real weight = weights[j];
+        const Real end = weight > 0.0 ? ranges[j].upper : ranges[j].lower;
+        const bool cancelled = std::abs(weight) <= kCancelled * sizes[j];
+        value -= cancelled ? 0.0 : weight * end + std::abs(weight) * program.allowance;
+    }
+    return ray.size() == program.rows.size() && value > 0.0;
 }
 
 }

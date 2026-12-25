@@ -6,12 +6,15 @@
 #include "simplex/dual/solves.hpp"
 #include "simplex/dual/stage.hpp"
 #include "simplex/dual/values.hpp"
+#include "simplex/enclosure.hpp"
 #include "simplex/pricing/pricing.hpp"
 #include "simplex/ratio/ratio.hpp"
 #include "simplex/run.hpp"
 
 #include <memory>
 #include <optional>
+#include <span>
+#include <vector>
 
 namespace biyos::simplex::dual
 {
@@ -19,6 +22,7 @@ namespace biyos::simplex::dual
 enum class End
 {
     Solved,
+    Blocked,
     Lost,
     Trouble,
 };
@@ -38,14 +42,21 @@ class Loop
     bool close(const Stage &stage, Seating seating);
 
     const Values &values() const noexcept;
+    std::span<const Real> ray() const noexcept;
 
   private:
+    using Claim = bool (Loop::*)() const noexcept;
+
     void iterate();
     std::optional<Index> pick() const;
     void leave(Index position);
     Leaving leaving_at(Index position, Real error) const noexcept;
     void weigh(Index position) noexcept;
     Step choose(Real slope);
+    void prove(const Leaving &leaving);
+    bool blocked() const noexcept;
+    bool shown(Claim claim);
+    bool enclosed();
     void pivot(const Leaving &leaving, const Step &step);
     void exchange(const Leaving &leaving, const Step &step);
     void move(const Leaving &leaving, const Step &step);
@@ -61,6 +72,8 @@ class Loop
     Values values_;
     Rows rows_;
     Solves solves_;
+    Enclosure enclosure_;
+    std::vector<Real> ray_;
     const Stage *stage_ = nullptr;
     std::optional<End> end_;
     Real small_;

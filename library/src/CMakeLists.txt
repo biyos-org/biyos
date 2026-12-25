@@ -456,6 +456,7 @@ add_library(biyos_internal ${internal_kind}
     simplex/bricks.cpp
     simplex/dual/costs.cpp
     simplex/dual/loop.cpp
+    simplex/dual/ray.cpp
     simplex/dual/rows.cpp
     simplex/dual/sides.cpp
     simplex/dual/solves.cpp

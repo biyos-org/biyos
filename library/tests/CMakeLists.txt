@@ -491,6 +491,7 @@ biyos_add_test(test_simplex
     simplex/basis/test_factor.cpp
     simplex/basis/test_repair.cpp
     simplex/dual/test_costs.cpp
+    simplex/dual/test_ray.cpp
     simplex/dual/test_rows.cpp
     simplex/dual/test_sides.cpp
     simplex/dual/test_solves.cpp
@@ -498,6 +499,8 @@ biyos_add_test(test_simplex
     simplex/dual/test_state.cpp
     simplex/dual/test_values.cpp
     simplex/engine/test_faults.cpp
+    simplex/engine/test_near.cpp
+    simplex/engine/test_ray.cpp
     simplex/engine/test_solve.cpp
     simplex/engine/test_window.cpp
     simplex/form/test_column.cpp

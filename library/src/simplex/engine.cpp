@@ -16,6 +16,7 @@
 
 #include <cstddef>
 #include <numeric>
+#include <span>
 #include <utility>
 #include <vector>
 
@@ -45,6 +46,8 @@ Ending ending_of(End end) noexcept
     {
     case End::Solved:
         return Ending::Optimal;
+    case End::Blocked:
+        return Ending::Infeasible;
     case End::Lost:
     case End::Trouble:
         return Ending::Undecided;
@@ -113,6 +116,7 @@ Outcome Engine::solve()
     {
         found = Ending::Feasible;
     }
+    const std::span<const Real> ray = loop_.ray();
     run_.record.refactors = run_.factor.tally().refactors;
     run_.record.nonzeros = run_.factor.tally().nonzeros;
     return {.ending = found,
@@ -122,7 +126,8 @@ Outcome Engine::solve()
             .primal = primal,
             .dual = dual,
             .shifts = {},
-            .ray = {},
+            .ray = found == Ending::Infeasible ? std::vector<Real>(ray.begin(), ray.end())
+                                               : std::vector<Real>(),
             .record = run_.record};
 }
 

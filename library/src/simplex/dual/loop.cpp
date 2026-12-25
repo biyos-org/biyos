@@ -5,13 +5,12 @@
 #include "linalg/lu/factors.hpp"
 #include "linalg/vector/norm.hpp"
 #include "simplex/basis/repair.hpp"
+#include "simplex/dual/ray.hpp"
 #include "simplex/form/column.hpp"
 
 #include <algorithm>
 #include <cmath>
-#include <span>
 #include <utility>
-#include <vector>
 
 namespace biyos::simplex::dual
 {
@@ -27,6 +26,7 @@ constexpr Real kStart = 0.5;
 
 Loop::Loop(Run &run, Roles roles)
     : run_(run), roles_(std::move(roles)), values_(run), rows_(run.form.m()), solves_(run.form),
+      enclosure_(run.form), ray_(to_size(run.form.m()), 0.0),
       small_(run.tolerances.threshold<Option::PivotThresholdSmall>()),
       window_((std::max)(Index{1}, run.form.m()))
 {
@@ -56,6 +56,11 @@ bool Loop::close(const Stage &stage, Seating seating)
 const Values &Loop::values() const noexcept
 {
     return values_;
+}
+
+std::span<const Real> Loop::ray() const noexcept
+{
+    return ray_;
 }
 
 void Loop::iterate()
@@ -110,7 +115,7 @@ void Loop::leave(Index position)
     }
     else
     {
-        passed(Next::Reject);
+        prove(leaving);
     }
 }
 
@@ -146,6 +151,55 @@ Step Loop::choose(Real slope)
     const std::span<const Real> d = values_.state().point().d;
     const std::span<const Real> direction = solves_.direction();
     return roles_.ratio->choose(d, direction, values_.limits(), slope);
+}
+
+void Loop::prove(const Leaving &leaving)
+{
+    if (stale_)
+    {
+        renew();
+        return;
+    }
+    const std::span<const Real> rho = solves_.rho();
+    std::ranges::transform(rho, ray_.begin(), [&](Real value) { return leaving.sign * value; });
+    enclosure_.weigh(run_.basis, stage_->bounds, ray_, leaving.variable);
+    if (shown(&Loop::blocked))
+    {
+        end_ = End::Blocked;
+    }
+    else if (stale_)
+    {
+        renew();
+    }
+    else
+    {
+        keep(leaving.position);
+    }
+}
+
+bool Loop::blocked() const noexcept
+{
+    return proves(*stage_, enclosure_.entries());
+}
+
+bool Loop::shown(Claim claim)
+{
+    if ((this->*claim)())
+    {
+        return true;
+    }
+    enclosure_.pin();
+    return (this->*claim)() && enclosed() && (this->*claim)();
+}
+
+bool Loop::enclosed()
+{
+    const Next next = enclosure_.close(run_);
+    if (next == Next::Repeat)
+    {
+        stale_ = true;
+    }
+    return next == Next::Continue && enclosure_.known();
 }
 
 void Loop::pivot(const Leaving &leaving, const Step &step)

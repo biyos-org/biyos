@@ -6,6 +6,7 @@
 #include "simplex/form/form.hpp"
 #include "simplex/outcome.hpp"
 
+#include <span>
 #include <vector>
 
 namespace biyos::test
@@ -70,5 +71,6 @@ constexpr Program::Range exactly(Real bound)
 simplex::Form form_of(const Program &program);
 Residual residual_of(const Program &program, const simplex::Point &point);
 void expect_optimal(const Program &program, const simplex::Outcome &outcome);
+bool certifies(const Program &program, std::span<const Real> ray);
 
 }
