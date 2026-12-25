@@ -180,6 +180,7 @@ using biyos::test::ray;
 using biyos::test::repeated;
 using biyos::test::rowless;
 using biyos::test::saddle;
+using biyos::test::sloped;
 using biyos::test::Sparse;
 using biyos::test::thin;
 using biyos::test::unit_circle;
@@ -1092,8 +1093,11 @@ class Witness final : public Exit
 
     Ruling judge(const Iterate &iterate) override
     {
+        lambda = iterate.lambda;
         return {.accepted = (std::ranges::max)(iterate.w) >= least_};
     }
+
+    Reals lambda;
 
   private:
     Real least_;
@@ -1217,6 +1221,18 @@ class EngineTest : public testing::Test
         EXPECT_EQ(number(iterations[1], "primal"), 0.0);
         EXPECT_EQ(field(iterations[1], "step"), "0");
         EXPECT_EQ(field(iterations[1], "trials"), "0");
+    }
+
+    Real repriced(Quadratic &problem, Real lambda)
+    {
+        options.set_string(Option::IpmGlobalize, "refused");
+        options.set_string(Option::IpmStart, "push");
+        problem.set_multipliers({lambda});
+        Witness witness;
+        const Outcome outcome = solve(problem, {1.0 + kMissed, 0.0}, &witness);
+        EXPECT_EQ(iterations.size(), 2U);
+        EXPECT_EQ(outcome.iterate.lambda[0], lambda);
+        return witness.lambda[0];
     }
 
     std::string zero_warning()
@@ -1669,6 +1685,24 @@ TEST_F(EngineTest, Outdated)
     EXPECT_GT(number(iterations[2], "step"), 0.0);
     EXPECT_NE(outcome.iterate.w[0], 1.0);
     EXPECT_NE(outcome.iterate.w[1], 1.0);
+}
+
+TEST_F(EngineTest, Dropped)
+{
+    Quadratic problem = loose();
+    EXPECT_EQ(repriced(problem, 1e9), 0.0);
+}
+
+TEST_F(EngineTest, Priced)
+{
+    Quadratic problem = loose();
+    EXPECT_EQ(repriced(problem, 0.5), 0.5);
+}
+
+TEST_F(EngineTest, Tied)
+{
+    Quadratic problem = sloped(1e12);
+    EXPECT_EQ(repriced(problem, 1e9), 1e9);
 }
 
 TEST_F(EngineTest, LoosenedTarget)

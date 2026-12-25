@@ -152,6 +152,8 @@ class Engine
     void hold();
     void revert();
     void recentre();
+    void reprice();
+    Real stationarity();
     bool restored(std::string_view text);
     Recovery *recovery();
     void leave();

@@ -528,6 +528,7 @@ bool Engine::loosened()
     roles_.globalization->reset();
     restored_ = false;
     moved({}, 0);
+    reprice();
     return true;
 }
 
@@ -569,6 +570,23 @@ void Engine::recentre()
             iterate_.w[k] = progress_.mu / du_[k];
         }
     }
+}
+
+void Engine::reprice()
+{
+    const Real kept = stationarity();
+    std::ranges::copy(iterate_.lambda, direction_.lambda.begin());
+    std::ranges::fill(iterate_.lambda, 0.0);
+    if (!(stationarity() < kept))
+    {
+        std::ranges::copy(direction_.lambda, iterate_.lambda.begin());
+    }
+}
+
+Real Engine::stationarity()
+{
+    measure(form_, blocks_, values_, iterate_, progress_.mu, residuals_, timing_);
+    return stationarity_of(residuals_.dual);
 }
 
 bool Engine::restored(std::string_view text)

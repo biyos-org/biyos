@@ -16,6 +16,7 @@ Quadratic equality();
 Quadratic repeated();
 Quadratic duplicated();
 Quadratic unused();
+Quadratic sloped(Real slope);
 Quadratic loose();
 Quadratic boxed();
 Quadratic thin();
