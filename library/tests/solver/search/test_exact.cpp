@@ -38,9 +38,11 @@ constexpr Side kUpper{10.0, 10.0};
 constexpr Side kBelow{2.0, 10.0};
 constexpr Side kReached{3.0, 0.0};
 constexpr Side kPast{5.0, 0.0};
+constexpr Side kApart{1.0, 10.0};
 constexpr std::array kPresolve{true, false};
 constexpr Real kSlope = 1e-4;
 constexpr Real kExact = 2.995;
+constexpr Real kMiss = 5e-7;
 
 Mixed slanted()
 {
@@ -62,6 +64,16 @@ Mixed curved()
     mixed.rows.push_back(
         {.linear = {0.0, 0.0}, .squares = {1.0, 1.0}, .lower = -kInfinity, .upper = 1e3});
     return mixed;
+}
+
+Mixed crossing()
+{
+    return {.columns = {integer(0.0, 10.0), continuous(0.0, 10.0)},
+            .linear = {1.0, 0.0},
+            .squares = {},
+            .rows = {
+                {.linear = {1.0, 1.0}, .squares = {}, .lower = 5.0 + kMiss, .upper = kInfinity},
+                {.linear = {-1.0, 1.0}, .squares = {}, .lower = -kInfinity, .upper = 1.0 - kMiss}}};
 }
 
 std::int64_t spans(const TimingTree &tree, const std::string &name)
@@ -110,6 +122,23 @@ TEST(ExactTest, Box)
         EXPECT_EQ(rig.node.exact(rig.timing), kInfinity);
         const NodeResult past = rig.solve(kPast, kUpper);
         EXPECT_EQ(past.evaluation.outcome, Outcome::Infeasible);
+        EXPECT_EQ(rig.node.exact(rig.timing), kInfinity);
+    }
+}
+
+TEST(ExactTest, Together)
+{
+    for (const bool presolve : kPresolve)
+    {
+        SCOPED_TRACE(presolve);
+        Rig rig(built(crossing()), {.presolve = presolve});
+        rig.solve(kLower, kUpper);
+        EXPECT_NEAR(rig.node.exact(rig.timing), 2.0, 1e-4);
+        const NodeResult touched = rig.solve(kLower, kBelow);
+        EXPECT_NE(touched.evaluation.outcome, Outcome::Infeasible);
+        EXPECT_EQ(rig.node.exact(rig.timing), kInfinity);
+        const NodeResult apart = rig.solve(kLower, kApart);
+        EXPECT_EQ(apart.evaluation.outcome, Outcome::Infeasible);
         EXPECT_EQ(rig.node.exact(rig.timing), kInfinity);
     }
 }
