@@ -21,6 +21,7 @@ class Outline
     explicit Outline(const Wave &shape) noexcept : wave_(&shape) {}
 
     Domain domain() const noexcept;
+    bool defined(Interval box) const noexcept;
     std::optional<Interval> period() const noexcept;
     Arcs arcs(Interval box) const noexcept;
     Arc arc(std::int64_t position) const noexcept;

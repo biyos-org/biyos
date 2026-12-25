@@ -68,7 +68,7 @@ Before the method runs, presolve simplifies a copy of the model: it holds a vari
 
 ## Solving in Python {#sec-solve-python}
 
-`model.solve()` returns a `Result`, whose readers drop the `res` of the C names: `res.gettrm()`, `res.getx(x)`, `res.getconmul(row)`. Termination, statuses and claim read as members of `Termination`, `ResultStatus` and `Claim`, and `res.gettest(idx)` as a `Criterion`. The same problem in Python:
+`model.solve()` returns a `Result`, whose readers drop the `res` of the C names: `res.gettrm()`, `res.getx(x)`, `res.getconmul(row)`. Termination, statuses, claim and fit read as members of `Termination`, `ResultStatus`, `Claim` and `Fit`, and `res.gettest(idx)` as a `Criterion`. The same problem in Python:
 
 ```{.python file="examples/code/python/solve.py"}
 ```

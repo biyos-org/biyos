@@ -96,6 +96,11 @@ BIYOS_int BIYOS_getresclm(const BIYOS_result *res)
     return res == nullptr ? BIYOS_CLM_NONE : static_cast<BIYOS_int>(res->core.claim);
 }
 
+BIYOS_int BIYOS_getresfit(const BIYOS_result *res)
+{
+    return res == nullptr ? BIYOS_FIT_NONE : static_cast<BIYOS_int>(res->core.fit);
+}
+
 BIYOS_status BIYOS_getresobj(const BIYOS_result *res, BIYOS_real *val)
 {
     return guarded<get_objective>(res, val);

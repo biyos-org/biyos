@@ -7,6 +7,8 @@
 #include "core/options/lookup.hpp"
 #include "core/timing/timer.hpp"
 #include "equilibrium.hpp"
+#include "expr/analysis/intervals/reading.hpp"
+#include "expr/analysis/intervals/rounding.hpp"
 #include "ipm/form/problem.hpp"
 #include "model/evaluation/evaluation.hpp"
 #include "model/model.hpp"
@@ -31,7 +33,9 @@ using biyos::Index;
 using biyos::kInfinity;
 using biyos::Lookup;
 using biyos::Model;
+using biyos::Reading;
 using biyos::Real;
+using biyos::shifted;
 using biyos::Timing;
 using biyos::TimingTree;
 using biyos::Tolerances;
@@ -41,12 +45,14 @@ using biyos::solver::nlp::Problem;
 using biyos::test::above;
 using biyos::test::adapted;
 using biyos::test::below;
+using biyos::test::covered;
 using biyos::test::Equilibrium;
 using biyos::test::Row;
 using biyos::test::saddle;
+using biyos::test::separable;
 using biyos::test::shaped;
 using biyos::test::sum;
-using biyos::test::weighted;
+using biyos::test::weighing;
 
 constexpr Real kNaN = std::numeric_limits<Real>::quiet_NaN();
 constexpr Real kLargest = (std::numeric_limits<Real>::max)();
@@ -60,9 +66,12 @@ struct Box
 
 const Box kUnit{.lower = {0.0, 0.0}, .upper = {1.0, 1.0}};
 const Box kOpen{.lower = {0.0, 0.0}, .upper = {kInfinity, 1.0}};
+const Box kCorner{.lower = {1.0, 0.0}, .upper = {1.0, 0.0}};
 const Box kWhole{.lower = {-kInfinity, -kInfinity}, .upper = {kInfinity, kInfinity}};
 
-std::vector<bool> vacancies(const Model &model, const std::vector<Box> &boxes)
+std::vector<bool> vacancies(const Model &model,
+                            const std::vector<Box> &boxes,
+                            Reading reading = Reading::Exact)
 {
     Env env;
     const Lookup lookup(env.options());
@@ -70,7 +79,7 @@ std::vector<bool> vacancies(const Model &model, const std::vector<Box> &boxes)
     const Problem problem = adapted(model, evaluation, lookup);
     TimingTree tree;
     const Timing timing{env.stream(), tree};
-    Ranges ranges(model);
+    Ranges ranges(model, reading);
     std::vector<bool> found;
     for (const Box &box : boxes)
     {
@@ -87,23 +96,19 @@ bool vacant_at(const Model &model, const Box &box)
     return vacancies(model, {box}).front();
 }
 
+bool vacant_typed(const Model &model, const Box &box)
+{
+    return vacancies(model, {box}, Reading::Typed).front();
+}
+
+bool vacant_typed(const Row &row, const Box &box)
+{
+    return vacant_typed(model_of(sum({row})), box);
+}
+
 bool vacant_at(const std::vector<Row> &rows, const Box &box)
 {
     return vacant_at(model_of(sum(rows)), box);
-}
-
-Row weighing(const std::vector<Real> &linear, Real lower, Real upper)
-{
-    return {.function = weighted(linear), .lower = lower, .upper = upper};
-}
-
-Model covered(Real upper)
-{
-    Model model = biyos::test::punctured(nullptr);
-    biyos::test::add_objective(model, 0, biyos::ObjectiveSense::Minimize);
-    model.add_constraints(
-        std::array{biyos::Constraint{.function = 0, .lower = -kInfinity, .upper = upper}});
-    return model;
 }
 
 }
@@ -122,6 +127,48 @@ TEST(VacantTest, Rounding)
     const Box point{.lower = {0.1, 0.2}, .upper = {0.1, 0.2}};
     EXPECT_FALSE(vacant_at({below(0.3)}, point));
     EXPECT_TRUE(vacant_at({below(std::nextafter(0.3, 0.0))}, point));
+}
+
+TEST(VacantTest, Typed)
+{
+    const Row computed = weighing({0.3, 0.0}, 0.1 * 3.0, kInfinity);
+    EXPECT_TRUE(vacant_at({computed}, kCorner));
+    EXPECT_FALSE(vacant_typed(computed, kCorner));
+}
+
+TEST(VacantTest, Reach)
+{
+    const Row met = weighing({0.3, 0.0}, shifted(0.3, 2), kInfinity);
+    const Row missed = weighing({0.3, 0.0}, shifted(0.3, 3), kInfinity);
+    EXPECT_FALSE(vacant_typed(met, kCorner));
+    EXPECT_TRUE(vacant_typed(missed, kCorner));
+    EXPECT_FALSE(vacant_typed(weighing({0.3, 0.0}, -kInfinity, shifted(0.3, -2)), kCorner));
+    EXPECT_TRUE(vacant_typed(weighing({0.3, 0.0}, -kInfinity, shifted(0.3, -3)), kCorner));
+}
+
+TEST(VacantTest, Parts)
+{
+    const Real side = shifted(0.3, -2);
+    const Row constant{.function = {.constant = 0.3}, .lower = -kInfinity, .upper = side};
+    const Row square{.function = separable({0.0, 0.0}, {0.3, 0.0}),
+                     .lower = -kInfinity,
+                     .upper = side};
+    for (const Row &row : {constant, square})
+    {
+        EXPECT_TRUE(vacant_at({row}, kCorner));
+        EXPECT_FALSE(vacant_typed(row, kCorner));
+    }
+}
+
+TEST(VacantTest, Exponent)
+{
+    constexpr Real kFar = 1e150;
+    constexpr Real kPower = 1.7;
+    const Box far{.lower = {kFar}, .upper = {kFar}};
+    const Real side = shifted(std::pow(kFar, kPower), -400);
+    const Model power = shaped(BIYOS_OP_CPOW, kFar, side, {kPower});
+    EXPECT_TRUE(vacant_at(power, far));
+    EXPECT_FALSE(vacant_typed(power, far));
 }
 
 TEST(VacantTest, Allowed)

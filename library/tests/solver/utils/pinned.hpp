@@ -27,16 +27,19 @@ constexpr Real kLevel = 0.1988321691281012;
 std::vector<Variable> pinned_at(const std::vector<Real> &point);
 Polynomial separable(const std::vector<Real> &linear, const std::vector<Real> &squares);
 Polynomial weighted(const std::vector<Real> &linear);
+Row weighing(const std::vector<Real> &linear, Real lower, Real upper);
 Equilibrium origin();
 Equilibrium leaf(const std::vector<Real> &point);
 Equilibrium sum(const std::vector<Row> &rows);
 Row above(Real side);
 Row below(Real side);
 Row saddle(Real lower, Real upper);
-Model shaped(int operation, Real at, Real upper);
+Model shaped(int operation, Real at, Real upper, const std::vector<Real> &values = {});
+Model chained(const std::vector<int> &operations, Real factor, Real at, Real upper);
 Model sloped(int operation, Real at);
 Model buried(Real at, Real light);
 Model called(int *status, Real at);
+Model covered(Real upper);
 Equilibrium matched(Real level, const std::vector<Row> &rows);
 
 }

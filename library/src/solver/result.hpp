@@ -27,6 +27,7 @@ struct Result
     ResultStatus primal = ResultStatus::None;
     ResultStatus dual = ResultStatus::None;
     Claim claim = Claim::None;
+    Fit fit = Fit::None;
     Real objective = 0.0;
     Real bound = kNoBound;
     Offset nodes = 0;

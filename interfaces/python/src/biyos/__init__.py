@@ -85,7 +85,7 @@ from biyos._model.model import (
 from biyos._model.operators import Operator
 from biyos._solve.criterion import Criterion, CriterionKind, Verdict
 from biyos._solve.result import Result
-from biyos._solve.status import Claim, ResultStatus, Termination
+from biyos._solve.status import Claim, Fit, ResultStatus, Termination
 from biyos._versions import Versions
 
 __all__ = [
@@ -116,6 +116,7 @@ __all__ = [
     "FactorFlag",
     "FactorReport",
     "FileFormat",
+    "Fit",
     "Function",
     "Functions",
     "Index",

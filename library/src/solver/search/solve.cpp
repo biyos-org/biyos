@@ -4,11 +4,13 @@
 #include "core/env/status.hpp"
 #include "core/numbers.hpp"
 #include "core/numeric/limits.hpp"
+#include "core/numeric/tolerances.hpp"
 #include "core/options/lookup.hpp"
 #include "core/stopping/stopping.hpp"
 #include "core/timing/deadline.hpp"
 #include "core/timing/timer.hpp"
 #include "model/model.hpp"
+#include "solver/fit.hpp"
 #include "solver/method.hpp"
 #include "solver/nlp/verify.hpp"
 #include "solver/ranges.hpp"
@@ -106,6 +108,8 @@ Result solve(const Root &root, const Method &method, const Deadline &deadline, T
     if (searched.tree.incumbent)
     {
         take(result, root, *searched.tree.incumbent, explorer.best());
+        const Tolerances tolerances(lookup);
+        result.fit = fit_of(root.problem, root.model, result.point.x, tolerances, timing);
     }
     return result;
 }

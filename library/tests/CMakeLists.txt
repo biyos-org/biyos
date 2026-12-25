@@ -122,6 +122,7 @@ biyos_add_test(test_expr
     expr/analysis/curvature/test_angle.cpp
     expr/analysis/curvature/test_bends.cpp
     expr/analysis/curvature/test_curvature.cpp
+    expr/analysis/curvature/test_domain.cpp
     expr/analysis/curvature/test_outline.cpp
     expr/analysis/curvature/test_segments.cpp
     expr/analysis/curvature/test_waves.cpp
@@ -130,6 +131,7 @@ biyos_add_test(test_expr
     expr/analysis/intervals/test_interval.cpp
     expr/analysis/intervals/test_logic.cpp
     expr/analysis/intervals/test_piecewise.cpp
+    expr/analysis/intervals/test_reading.cpp
     expr/analysis/intervals/test_unary.cpp
     expr/analysis/narrowing/test_arithmetic.cpp
     expr/analysis/narrowing/test_elementary.cpp
@@ -418,6 +420,7 @@ biyos_add_test(test_solver
     solver/mpcc/test_measure.cpp
     solver/mpcc/test_solve.cpp
     solver/pinned/test_ending.cpp
+    solver/pinned/test_fit.cpp
     solver/pinned/test_standing.cpp
     solver/pinned/test_vacant.cpp
     solver/test_audit.cpp

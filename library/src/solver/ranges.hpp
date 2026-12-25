@@ -4,6 +4,7 @@
 #include "core/numeric/tolerances.hpp"
 #include "core/timing/timer.hpp"
 #include "expr/analysis/intervals/interval.hpp"
+#include "expr/analysis/intervals/reading.hpp"
 #include "ipm/form/problem.hpp"
 #include "model/model.hpp"
 #include "solver/nlp/problem.hpp"
@@ -16,13 +17,17 @@ namespace biyos::solver
 class Ranges
 {
   public:
-    explicit Ranges(const Model &model);
+    explicit Ranges(const Model &model, Reading reading = Reading::Exact);
 
     void place(const ipm::Bounds &box, const Tolerances &tolerances);
     Interval of(Index function) const;
+    bool polynomial(Index function) const;
+    std::vector<bool> defined() const;
+    bool reaches(Index function, Real lower, Real upper) const;
 
   private:
     const Model &model_;
+    Reading reading_;
     std::vector<bool> covered_;
     std::vector<Interval> box_;
     std::vector<Interval> nodes_;

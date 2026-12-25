@@ -39,6 +39,7 @@ termination optimal
 primal feas
 dual feas
 claim global
+fit none
 objective 10.999999993579413
 test feasibility pass 0 1e-08
 test stationarity pass 6.6613381477509392e-16 3.0000000000000004e-08
@@ -55,12 +56,13 @@ test deadline fail - -
 | `primal` | the state of the point |
 | `dual` | the state of the multipliers |
 | `claim` | what is proved about the point |
+| `fit` | whether the integers of the answer fit the model as given |
 | `objective` | the objective at the point |
 | `test` | the name of a stopping test, its verdict, the value it measured and its threshold |
 
-The words of `termination`, `primal`, `dual` and `claim` and the verdict of a test are C constants without their prefix, in lower case, so `optimal` is `BIYOS_TRM_OPTIMAL` ([Solve status](#sec-capi-status)). [Reading the report](#sec-solve-tests) explains the tests. A `-` stands for a value that does not apply.
+The words of `termination`, `primal`, `dual`, `claim` and `fit` and the verdict of a test are C constants without their prefix, in lower case, so `optimal` is `BIYOS_TRM_OPTIMAL` ([Solve status](#sec-capi-status)). [Reading the report](#sec-solve-tests) explains the tests. A `-` stands for a value that does not apply.
 
-A model with binary or integer variables is solved by a tree search, whose tests are `optgap`, `nodes` and `deadline`. When the search finds no point, the objective is `-`.
+A model with binary or integer variables is solved by a tree search, whose tests are `optgap`, `nodes` and `deadline`. When the search finds no point, the objective is `-`. The line `fit` is `exact` when the integers of the answer fit the model as given and `tol` when they fit it only within the tolerances. It is `none` when this is not known and for a model with no integer variable ([Solving in the C API](#sec-capi-result)).
 
 ## Commands {#sec-cli-commands}
 

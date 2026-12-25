@@ -150,6 +150,15 @@ const Bend kErf{
     .monotonicity = everywhere(Monotonicity::Nondecreasing),
 };
 
+bool defined_over(const Bend &shape, Interval box) noexcept
+{
+    const Interval &closure = shape.domain.closure;
+    const bool inside = closure.lower() <= box.lower() && box.upper() <= closure.upper();
+    const bool crossed = shape.pole && arcs_over(shape, box).size() > 1;
+    return !box.is_empty() && inside && !crossed && !excludes(shape, box.lower()) &&
+           !excludes(shape, box.upper());
+}
+
 Arcs arcs_over(const Bend &shape, Interval box) noexcept
 {
     const Interval inside = meet(box, shape.domain.closure);

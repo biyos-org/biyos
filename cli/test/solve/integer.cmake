@@ -20,7 +20,7 @@ ENDATA
 ]=])
 
 run(0 solve bag.mps -o bag.txt)
-expect_match("${out}" "^termination optimal\nprimal feas\ndual feas\nclaim global\nobjective -16\\.[45]")
+expect_match("${out}" "^termination optimal\nprimal feas\ndual feas\nclaim global\nfit [a-z]+\nobjective -16\\.[45]")
 expect_match("${out}" "\ntest optgap pass ")
 file(READ "${WORK}/bag.txt" point)
 expect_match("${point}" "^x 0 3 x\nx 1 0 y\nx 2 1\\.[45][0-9]* z\n")

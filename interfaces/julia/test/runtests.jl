@@ -219,6 +219,7 @@ end
     end
 
     include("optimizer.jl")
+    include("fit.jl")
     include("modification.jl")
     include("nonlinear.jl")
     include("suite.jl")

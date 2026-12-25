@@ -51,6 +51,7 @@ void print_outcome(const BIYOS_result *res)
     print_line("primal", status_name(BIYOS_getresprim(res)));
     print_line("dual", status_name(BIYOS_getresdual(res)));
     print_line("claim", claim_name(BIYOS_getresclm(res)));
+    print_line("fit", fit_name(BIYOS_getresfit(res)));
     print_line("objective", number_text(objective));
     const BIYOS_index n = BIYOS_getnrestest(res);
     for (BIYOS_index idx = 0; idx < n; ++idx)

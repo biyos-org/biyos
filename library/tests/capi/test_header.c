@@ -670,8 +670,8 @@ static BIYOS_status read_result(const BIYOS_result *res)
     BIYOS_real z = 1.0;
     if (BIYOS_getrestrm(res) != BIYOS_TRM_LOCAL || BIYOS_getresprim(res) != BIYOS_RES_FEAS ||
         BIYOS_getresdual(res) != BIYOS_RES_FEAS || BIYOS_getresclm(res) != BIYOS_CLM_LOCAL ||
-        BIYOS_getresobj(res, &obj) != BIYOS_OK || fabs(obj) > 1e-6 ||
-        BIYOS_getresbnd(res, &bnd) != BIYOS_OK || !isinf(bnd) || bnd > 0.0 ||
+        BIYOS_getresfit(res) != BIYOS_FIT_NONE || BIYOS_getresobj(res, &obj) != BIYOS_OK ||
+        fabs(obj) > 1e-6 || BIYOS_getresbnd(res, &bnd) != BIYOS_OK || !isinf(bnd) || bnd > 0.0 ||
         BIYOS_getnresnode(res) != 0 || BIYOS_getresxsp(res, 1, &var, &x) != BIYOS_OK ||
         fabs(x - 1.0) > 1e-6 || BIYOS_getresxrg(res, 0, 1, &x) != BIYOS_OK ||
         BIYOS_getresconmulsp(res, 0, NULL, NULL) != BIYOS_OK ||

@@ -38,6 +38,7 @@ add_library(biyos_internal ${internal_kind}
     core/events/records.cpp
     core/events/stream.cpp
     core/memory/usage.cpp
+    core/numeric/exact.cpp
     core/numeric/tolerances.cpp
     core/options/catalog.cpp
     core/options/choices.cpp
@@ -71,6 +72,7 @@ add_library(biyos_internal ${internal_kind}
     expr/analysis/curvature/arithmetic.cpp
     expr/analysis/curvature/bends.cpp
     expr/analysis/curvature/curvature.cpp
+    expr/analysis/curvature/domain.cpp
     expr/analysis/curvature/exponents.cpp
     expr/analysis/curvature/logic.cpp
     expr/analysis/curvature/outline.cpp
@@ -449,6 +451,7 @@ add_library(biyos_internal ${internal_kind}
     simplex/ratio/flip.cpp
     solver/bricks.cpp
     solver/claim.cpp
+    solver/fit.cpp
     solver/judge.cpp
     solver/lp/form.cpp
     solver/mpcc/claim.cpp

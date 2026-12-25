@@ -25,7 +25,7 @@ from biyos._model.blocks import (
 )
 from biyos._model.selection import chosen
 from biyos._solve.criterion import Criterion, CriterionKind, Verdict
-from biyos._solve.status import Claim, ResultStatus, Termination
+from biyos._solve.status import Claim, Fit, ResultStatus, Termination
 
 if TYPE_CHECKING:
     from biyos._model.model import Model
@@ -138,6 +138,20 @@ class Result(Held):
         BIYOS_getresclm
         """
         return Claim(self._read(lib.BIYOS_getresclm))
+
+    def getfit(self) -> Fit:
+        """Return whether the integers of the answer fit the model as given.
+
+        Returns
+        -------
+        fit
+            The fit.
+
+        See Also
+        --------
+        BIYOS_getresfit
+        """
+        return Fit(self._read(lib.BIYOS_getresfit))
 
     def getobj(self) -> Real:
         """Return the objective value.

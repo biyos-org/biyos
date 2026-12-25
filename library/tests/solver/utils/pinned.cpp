@@ -60,6 +60,11 @@ Polynomial weighted(const std::vector<Real> &linear)
     return polynomial;
 }
 
+Row weighing(const std::vector<Real> &linear, Real lower, Real upper)
+{
+    return {.function = weighted(linear), .lower = lower, .upper = upper};
+}
+
 Equilibrium origin()
 {
     return {
@@ -108,7 +113,7 @@ Row saddle(Real lower, Real upper)
     return {.function = separable({0.0, 0.0}, {1.0, -1.0}), .lower = lower, .upper = upper};
 }
 
-Model shaped(int operation, Real at, Real upper)
+Model shaped(int operation, Real at, Real upper, const std::vector<Real> &values)
 {
     Model model;
     model.add_variables(std::array{continuous(at, at)});
@@ -116,7 +121,24 @@ Model shaped(int operation, Real at, Real upper)
                         std::array<Offset, 3>{0, 1, 1},
                         {{.variable = 0, .coefficient = 1.0}});
     const std::array x{model.add_variable_node(0)};
-    cap(model, model.add_node(operation, x, {}), upper);
+    cap(model, model.add_node(operation, x, values), upper);
+    return model;
+}
+
+Model chained(const std::vector<int> &operations, Real factor, Real at, Real upper)
+{
+    Model model;
+    model.add_variables(std::array{continuous(at, at)});
+    model.add_functions(std::array{0.0, 0.0},
+                        std::array<Offset, 3>{0, 1, 1},
+                        {{.variable = 0, .coefficient = 1.0}});
+    const std::array x{model.add_variable_node(0)};
+    Offset root = model.add_node(BIYOS_OP_SUM, x, std::array{0.0, factor});
+    for (const int operation : operations)
+    {
+        root = model.add_node(operation, std::array{root}, {});
+    }
+    cap(model, root, upper);
     return model;
 }
 
@@ -154,6 +176,15 @@ Model called(int *status, Real at)
     Model model = punctured(status);
     model.set_variables(std::array<Index, 1>{0}, std::array{continuous(at, at)});
     add_objective(model, 0, ObjectiveSense::Minimize);
+    return model;
+}
+
+Model covered(Real upper)
+{
+    Model model = punctured(nullptr);
+    add_objective(model, 0, ObjectiveSense::Minimize);
+    model.add_constraints(
+        std::array{Constraint{.function = 0, .lower = -kInfinity, .upper = upper}});
     return model;
 }
 
