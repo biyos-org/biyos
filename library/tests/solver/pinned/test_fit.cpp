@@ -128,6 +128,31 @@ TEST(FitTest, Steps)
     EXPECT_EQ(fit_below(3), Fit::Tolerance);
 }
 
+TEST(FitTest, ConstantUnit)
+{
+    const auto fit_below = [](int steps)
+    {
+        Row row = weighing({-shifted(1.0, -steps)}, -kInfinity, 0.0);
+        row.function.constant = 1.0;
+        return fit_at({kCount}, {row}, {1.0});
+    };
+    EXPECT_EQ(fit_below(1), Fit::Exact);
+    EXPECT_EQ(fit_below(2), Fit::None);
+}
+
+TEST(FitTest, QuadraticUnit)
+{
+    const auto fit_below = [](int steps)
+    {
+        Row row{.function = {}, .lower = -kInfinity, .upper = 0.0};
+        row.function.constant = -shifted(6.0, -steps);
+        row.function.quadratic = {{.row = 1, .column = 0, .coefficient = 1.0}};
+        return fit_at({kCount, kCount}, {row}, {2.0, 3.0});
+    };
+    EXPECT_EQ(fit_below(1), Fit::Exact);
+    EXPECT_EQ(fit_below(2), Fit::None);
+}
+
 TEST(FitTest, Movable)
 {
     const std::vector<Variable> columns{kCount, kShare};

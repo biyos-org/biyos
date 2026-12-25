@@ -2,6 +2,7 @@
 #include "biyos/biyos.h"
 #include "core/env/env.hpp"
 #include "core/numbers.hpp"
+#include "core/numeric/limits.hpp"
 #include "core/numeric/tolerances.hpp"
 #include "core/options/lookup.hpp"
 #include "core/timing/timer.hpp"
@@ -13,11 +14,14 @@
 
 #include <gtest/gtest.h>
 
+#include <vector>
+
 namespace
 {
 
 using biyos::Env;
 using biyos::Evaluation;
+using biyos::kInfinity;
 using biyos::Lookup;
 using biyos::Model;
 using biyos::Real;
@@ -28,7 +32,10 @@ using biyos::solver::Standing;
 using biyos::solver::standing_of;
 using biyos::solver::nlp::Problem;
 using biyos::test::adapted;
+using biyos::test::chained;
 using biyos::test::shaped;
+
+constexpr Real kSteep = 800.0;
 
 Standing standing_at(const Model &model)
 {
@@ -49,6 +56,20 @@ TEST(StandingTest, Sides)
     const Standing lost = standing_at(shaped(BIYOS_OP_LOG, 1.0, -1.0));
     EXPECT_FALSE(lost.met);
     EXPECT_TRUE(lost.miss.has_value());
+}
+
+TEST(StandingTest, Defined)
+{
+    const std::vector<int> root{BIYOS_OP_EXP, BIYOS_OP_NEG, BIYOS_OP_SQRT};
+    const Standing within = standing_at(chained(root, -kSteep, 1.0, 1.0));
+    EXPECT_FALSE(within.met);
+    EXPECT_FALSE(within.miss.has_value());
+    const Standing beyond = standing_at(chained(root, -kSteep, 1.0, -1.0));
+    EXPECT_FALSE(beyond.met);
+    EXPECT_TRUE(beyond.miss.has_value());
+    const Standing open = standing_at(chained(root, -kSteep, 1.0, kInfinity));
+    EXPECT_TRUE(open.met);
+    EXPECT_FALSE(open.miss.has_value());
 }
 
 TEST(StandingTest, Empty)
