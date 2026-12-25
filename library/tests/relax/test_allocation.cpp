@@ -16,6 +16,7 @@
 #include "relax/envelopes/chain.hpp"
 #include "relax/envelopes/extremes.hpp"
 #include "relax/envelopes/piecewise.hpp"
+#include "relax/envelopes/quotient.hpp"
 #include "relax/envelopes/row.hpp"
 #include "relax/extended/relaxation.hpp"
 
@@ -50,9 +51,13 @@ using biyos::relax::chain_of;
 using biyos::relax::Convexity;
 using biyos::relax::max_above;
 using biyos::relax::max_below;
+using biyos::relax::min_above;
+using biyos::relax::min_below;
 using biyos::relax::most_edges;
 using biyos::relax::piecewise_above;
 using biyos::relax::piecewise_below;
+using biyos::relax::quotient_envelope;
+using biyos::relax::ratio_envelope;
 using biyos::relax::Relaxation;
 using biyos::relax::relaxation_of;
 using biyos::relax::Row;
@@ -164,8 +169,12 @@ TEST(AllocationTest, Envelopes)
     const std::size_t first = allocations();
     max_below(boxes, std::span(rows).first(3));
     max_above(boxes, chords);
+    min_below(boxes, chords);
+    min_above(boxes, std::span(rows).first(3));
     piecewise_below(pwl, boxes[0], rows);
     piecewise_above(pwl, boxes[0], rows);
+    quotient_envelope(boxes[0], {1.0, 2.0});
+    ratio_envelope({.slope = 1.0, .constant = 1.0}, {.slope = 2.0, .constant = 5.0}, {0.2, 1.0});
     enclose(chain, boxes, operands);
     EXPECT_EQ(allocations(), first);
 }
