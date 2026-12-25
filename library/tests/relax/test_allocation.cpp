@@ -7,8 +7,16 @@
 #include "core/timing/deadline.hpp"
 #include "core/timing/timer.hpp"
 #include "environment.hpp"
+#include "expr/analysis/intervals/interval.hpp"
+#include "expr/graph/graph.hpp"
+#include "expr/graph/node.hpp"
+#include "expr/graph/points.hpp"
 #include "model/model.hpp"
 #include "relax/convexity.hpp"
+#include "relax/envelopes/chain.hpp"
+#include "relax/envelopes/extremes.hpp"
+#include "relax/envelopes/piecewise.hpp"
+#include "relax/envelopes/row.hpp"
 #include "relax/extended/relaxation.hpp"
 
 #include <gtest/gtest.h>
@@ -16,25 +24,38 @@
 #include <array>
 #include <cstddef>
 #include <memory>
+#include <span>
 #include <vector>
 
 using biyos::Constraint;
 using biyos::Deadline;
 using biyos::Env;
+using biyos::Graph;
 using biyos::Index;
+using biyos::Interval;
 using biyos::kInfinity;
 using biyos::Lookup;
 using biyos::Model;
 using biyos::Offset;
+using biyos::Operator;
+using biyos::PiecewiseLinear;
 using biyos::QuadraticTerm;
 using biyos::Real;
 using biyos::Timing;
 using biyos::TimingTree;
 using biyos::Variable;
 using biyos::VariableKind;
+using biyos::relax::Chain;
+using biyos::relax::chain_of;
 using biyos::relax::Convexity;
+using biyos::relax::max_above;
+using biyos::relax::max_below;
+using biyos::relax::most_edges;
+using biyos::relax::piecewise_above;
+using biyos::relax::piecewise_below;
 using biyos::relax::Relaxation;
 using biyos::relax::relaxation_of;
+using biyos::relax::Row;
 using biyos::test::allocations;
 using biyos::test::failures;
 using biyos::test::linalg_env;
@@ -120,5 +141,31 @@ TEST(AllocationTest, Relaxation)
     relaxation.update(lower, upper, timing);
     relaxation.update(lower, infinite, timing);
     relaxation.update(lower, upper, timing);
+    EXPECT_EQ(allocations(), first);
+}
+
+TEST(AllocationTest, Envelopes)
+{
+    Graph graph;
+    const std::array leaves{graph.add_variable(0), graph.add_variable(1), graph.add_variable(2)};
+    const Chain chain = chain_of(graph, graph.add(Operator::Product, 1.0, leaves));
+    const std::array<Interval, 3> boxes{{{-1.0, 2.0}, {0.0, 3.0}, {-2.0, 1.0}}};
+    std::vector<Interval> operands(5, Interval::empty());
+    std::array<Real, 6> slopes{};
+    std::array<Row<>, 2> chords{{
+        {.coefficients = std::span(slopes).first(3)},
+        {.coefficients = std::span(slopes).last(3)},
+    }};
+    constexpr std::array<Real, 4> kPlaces{-1.0, 0.0, 1.0, 2.0};
+    constexpr std::array<Real, 4> kHeights{1.0, 0.0, 2.0, 1.0};
+    const PiecewiseLinear pwl{.x = kPlaces, .y = kHeights};
+    std::array<Row<1>, 5> rows;
+    ASSERT_LE(most_edges(pwl, boxes[0]), rows.size());
+    const std::size_t first = allocations();
+    max_below(boxes, std::span(rows).first(3));
+    max_above(boxes, chords);
+    piecewise_below(pwl, boxes[0], rows);
+    piecewise_above(pwl, boxes[0], rows);
+    enclose(chain, boxes, operands);
     EXPECT_EQ(allocations(), first);
 }
