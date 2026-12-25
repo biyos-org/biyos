@@ -40,10 +40,10 @@ function check_finite(value)
     return nothing
 end
 
-function new_function(opt::Optimizer)
-    fun = Ref{LibBiyos.BIYOS_index}()
-    checked(opt, LibBiyos.BIYOS_addfun, opt.mdl, 1, fun)
-    return fun[]
+function new_functions(opt::Optimizer, n::Int)
+    start = Ref{LibBiyos.BIYOS_index}()
+    checked(opt, LibBiyos.BIYOS_addfun, opt.mdl, n, start)
+    return LibBiyos.BIYOS_index.(start[] .+ (0:(n-1)))
 end
 
 function clear_function(opt::Optimizer, fun)
@@ -51,15 +51,18 @@ function clear_function(opt::Optimizer, fun)
     return nothing
 end
 
-function delete_function(opt::Optimizer, fun)
-    checked(opt, LibBiyos.BIYOS_delfunsp, opt.mdl, 1, Ref(fun), C_NULL)
+function delete_functions(opt::Optimizer, funs)
+    n = length(funs)
+    checked(opt, LibBiyos.BIYOS_delfunsp, opt.mdl, n, funs, C_NULL)
     return nothing
 end
 
-function new_function(opt::Optimizer, f::Scalar)
-    fun = new_function(opt)
-    load(opt, fun, f)
-    return fun
+new_function(opt::Optimizer, f::Form) = only(new_functions(opt, [f]))
+
+function new_functions(opt::Optimizer, fs::Vector{<:Scalar})
+    funs = new_functions(opt, length(fs))
+    foreach((fun, f) -> load(opt, fun, f), funs, fs)
+    return funs
 end
 
 function replace_function(opt::Optimizer, fun, f::Scalar)

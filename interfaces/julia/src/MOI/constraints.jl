@@ -44,7 +44,7 @@ function MOI.delete(opt::Optimizer, cs::Vector{<:Row{<:Form,<:Bound}})
     map = Vector{LibBiyos.BIYOS_index}(undef, length(opt.constraints.indices))
     checked(opt, LibBiyos.BIYOS_delconsp, opt.mdl, n, cons, map)
     renumber!(opt, opt.constraints, map)
-    checked(opt, LibBiyos.BIYOS_delfunsp, opt.mdl, n, funs, none)
+    delete_functions(opt, funs)
     return nothing
 end
 

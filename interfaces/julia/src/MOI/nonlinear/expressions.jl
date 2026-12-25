@@ -204,55 +204,52 @@ function lowered(::Val{LibBiyos.BIYOS_OP_ATAN}, args)
 end
 
 """
-    add_expression(opt, f)
+    add_expressions(opt, fs)
 
-Add `f` to the graph of the model and return its top node. The postfix is built
-first, so a function refused in Julia writes nothing, and `BIYOS_addexpr` adds
-no node when it refuses one.
+Add `fs` to the graph of the model and return their top nodes. The postfix is
+built first, so a function refused in Julia writes nothing, and `BIYOS_addexpr`
+adds no node when it refuses one.
 """
-function add_expression(opt::Optimizer, f::Nonlinear)
+function add_expressions(opt::Optimizer, fs)
+    n = length(fs)
     postfix = Postfix()
-    emit!(postfix, opt, f)
-    cnt = Ref(LibBiyos.BIYOS_offset(length(postfix.codes)))
-    node = Ref{LibBiyos.BIYOS_offset}()
+    cnt = Vector{LibBiyos.BIYOS_offset}(undef, n)
+    for (k, f) in enumerate(fs)
+        held = length(postfix.codes)
+        emit!(postfix, opt, f)
+        cnt[k] = length(postfix.codes) - held
+    end
+    nodes = Vector{LibBiyos.BIYOS_offset}(undef, n)
     codes, args, values = postfix.codes, postfix.args, postfix.values
-    checked(
-        opt,
-        LibBiyos.BIYOS_addexpr,
-        opt.mdl,
-        1,
-        cnt,
-        codes,
-        args,
-        values,
-        node,
-    )
-    return node[]
+    adder = LibBiyos.BIYOS_addexpr
+    checked(opt, adder, opt.mdl, n, cnt, codes, args, values, nodes)
+    return nodes
 end
 
-function attach(opt::Optimizer, fun, node)
-    checked(opt, LibBiyos.BIYOS_attachexprsp, opt.mdl, 1, Ref(fun), Ref(node))
+function attach(opt::Optimizer, funs, nodes)
+    n = length(funs)
+    checked(opt, LibBiyos.BIYOS_attachexprsp, opt.mdl, n, funs, nodes)
     return nothing
 end
 
 """
-    attached(opt, node)
+    attached(opt, nodes)
 
-A new function that holds `node`, or none when `BIYOS_attachexprsp` refuses it.
+New functions that hold `nodes`, or none when `BIYOS_attachexprsp` refuses one.
 """
-function attached(opt::Optimizer, node)
-    fun = new_function(opt)
+function attached(opt::Optimizer, nodes)
+    funs = new_functions(opt, length(nodes))
     try
-        attach(opt, fun, node)
+        attach(opt, funs, nodes)
     catch
-        delete_function(opt, fun)
+        delete_functions(opt, funs)
         rethrow()
     end
-    return fun
+    return funs
 end
 
-function new_function(opt::Optimizer, f::Nonlinear)
-    return attached(opt, add_expression(opt, f))
+function new_functions(opt::Optimizer, fs::Vector{Nonlinear})
+    return attached(opt, add_expressions(opt, fs))
 end
 
 """
@@ -262,10 +259,10 @@ Build `fun` again as `f`. An expression is first attached to a scratch function,
 so `fun` is emptied only once biyos takes it.
 """
 function replace_function(opt::Optimizer, fun, f::Nonlinear)
-    node = add_expression(opt, f)
-    delete_function(opt, attached(opt, node))
+    nodes = add_expressions(opt, [f])
+    delete_functions(opt, attached(opt, nodes))
     clear_function(opt, fun)
-    attach(opt, fun, node)
+    attach(opt, [fun], nodes)
     return nothing
 end
 
