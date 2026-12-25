@@ -162,6 +162,9 @@ extern char flag_quasidefinite[BIYOS_LDLFLG_QDEF == 16 ? 1 : -1];
 #if !defined(BIYOS_CLM_NONE) || BIYOS_CLM_NONE != 0 || BIYOS_CLM_LOCAL != 1 || BIYOS_CLM_GLOBAL != 2
 #error "a public claim changed"
 #endif
+#if !defined(BIYOS_FIT_NONE) || BIYOS_FIT_NONE != 0 || BIYOS_FIT_EXACT != 1 || BIYOS_FIT_TOL != 2
+#error "a public fit changed"
+#endif
 #if !defined(BIYOS_TESTKND_CONV) || BIYOS_TESTKND_CONV != 1 || BIYOS_TESTKND_LIM != 2 ||           \
     BIYOS_TESTKND_DET != 3
 #error "a public test kind changed"
