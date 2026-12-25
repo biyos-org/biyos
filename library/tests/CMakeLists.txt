@@ -507,6 +507,7 @@ biyos_add_test(test_simplex
     simplex/pricing/test_pricing.cpp
     simplex/ratio/test_ratio.cpp
     simplex/test_bricks.cpp
+    simplex/test_enclosure.cpp
     simplex/utils/bases.cpp
     simplex/utils/programs.cpp
     simplex/utils/runner.cpp)

@@ -462,6 +462,7 @@ add_library(biyos_internal ${internal_kind}
     simplex/dual/stage.cpp
     simplex/dual/state.cpp
     simplex/dual/values.cpp
+    simplex/enclosure.cpp
     simplex/engine.cpp
     simplex/form/balance.cpp
     simplex/form/column.cpp
