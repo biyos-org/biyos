@@ -22,6 +22,8 @@ namespace
 using biyos::ConeKind;
 using biyos::Index;
 using biyos::kEpsilon;
+using biyos::kInfinity;
+using biyos::kLargest;
 using biyos::kTiniest;
 using biyos::Real;
 using biyos::Tolerances;
@@ -83,6 +85,24 @@ struct Stretch
     Reals u;
     Reals du;
     Real length;
+};
+
+struct Point
+{
+    ConeKind kind;
+    Reals u;
+};
+
+constexpr std::array kFractions{0.0, kInside, 1.0};
+
+const std::vector<Point> kStrays{
+    {.kind = ConeKind::Nonnegative, .u = {1.0, -1.0}},
+    {.kind = ConeKind::SecondOrder, .u = {1.0, 1.0, 0.0}},
+    {.kind = ConeKind::SecondOrder, .u = {1.0, 2.0, 0.0}},
+    {.kind = ConeKind::Rotated, .u = {1.0, 1.0, 2.0}},
+    {.kind = ConeKind::Rotated, .u = {kLargest, kLargest, kLargest}},
+    {.kind = ConeKind::Exponential, .u = {1.0, 1.0, 1.0}},
+    {.kind = ConeKind::DualExponential, .u = {1.0, 1.0, 1.0}},
 };
 
 const std::vector<Stretch> kStretches{
@@ -178,6 +198,20 @@ void expect_kept(Harness &harness, const Shape &shape, Real mu, Engine &engine)
     {
         const Real noise = noise_at(shape.kind, u, moved(u, du, far));
         EXPECT_GE(harness.step(u, du, 1.0 - mu), (1.0 - 2.0 * (mu + noise)) * far) << mu;
+    }
+}
+
+void expect_refused(Harness &harness, std::span<const Real> u)
+{
+    const Reals e = harness.axis();
+    EXPECT_FALSE(harness.interior(u)) << testing::PrintToString(u);
+    for (const Reals &du : {e, negated(e), Reals(e.size(), 0.0)})
+    {
+        for (const Real fraction : kFractions)
+        {
+            const Real alpha = harness.step(u, du, fraction);
+            EXPECT_TRUE(std::isnan(alpha)) << testing::PrintToString(u) << " " << alpha;
+        }
     }
 }
 
@@ -408,6 +442,33 @@ TEST(StepTest, Rest)
         const Reals e = harness.axis();
         EXPECT_EQ(harness.step(e, e, 0.0), 0.0);
         EXPECT_EQ(harness.step(e, negated(e), 0.0), 0.0);
+    }
+}
+
+TEST(StepTest, Refused)
+{
+    for (const Shape &shape : kShapes)
+    {
+        SCOPED_TRACE(label(shape));
+        Harness harness(shape);
+        const Reals e = harness.axis();
+        for (const Real odd : {-1.0, 0.0, kInfinity, std::nan("")})
+        {
+            Reals u = e;
+            u.front() = odd;
+            expect_refused(harness, u);
+        }
+        expect_refused(harness, negated(e));
+        expect_refused(harness, Reals(e.size(), 0.0));
+    }
+}
+
+TEST(StepTest, Outside)
+{
+    for (const Point &point : kStrays)
+    {
+        Harness harness({.kind = point.kind, .dimension = static_cast<Index>(point.u.size())});
+        expect_refused(harness, point.u);
     }
 }
 
