@@ -7,6 +7,7 @@
 #include "core/text/text.hpp"
 #include "expr/forms/terms.hpp"
 #include "expr/graph/graph.hpp"
+#include "expr/graph/identity.hpp"
 #include "expr/graph/node.hpp"
 #include "expr/graph/uses.hpp"
 
@@ -107,7 +108,7 @@ Monomial monomial_of(const Graph &graph, Offset node, Real factor)
     };
     for (const Offset child : graph.children(node))
     {
-        add_factor(graph, child, monomial);
+        add_factor(graph, unwrapped(graph, child), monomial);
     }
     return monomial;
 }
@@ -324,7 +325,7 @@ void Walk::open_product(const Item &item)
 
 void Walk::open_power(const Item &item)
 {
-    const Offset base = graph_.children(item.node).front();
+    const Offset base = unwrapped(graph_, graph_.children(item.node).front());
     if (!identical(graph_.constant(item.node), kSquare) || graph_.op(base) != Operator::Variable)
     {
         keep(item);
@@ -341,7 +342,7 @@ bool Walk::shared(const Item &item) const noexcept
 
 void Walk::push(Offset node, Real factor)
 {
-    stack_.push_back({.node = node, .factor = factor, .root = false});
+    stack_.push_back({.node = unwrapped(graph_, node), .factor = factor, .root = false});
 }
 
 void Walk::add_monomial(const Monomial &monomial)
@@ -408,11 +409,12 @@ Parts split(Graph &graph, const Uses &uses, Offset node)
 {
     check_child(node, graph.size());
     check_uses(uses, node);
+    const Offset base = unwrapped(graph, node);
     Walk walk(graph, uses);
-    walk.run(node);
+    walk.run(base);
     if (!walk.moved() || !walk.finite())
     {
-        return whole(node);
+        return whole(base);
     }
     return walk.parts(graph);
 }
