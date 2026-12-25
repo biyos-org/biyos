@@ -45,6 +45,8 @@ constexpr Real kSmallest = std::numeric_limits<Real>::denorm_min();
 constexpr Real kTiny = 1e-200;
 constexpr int kBoundUlps = kLibmUlps + 1;
 constexpr Interval kAll = Interval::entire();
+constexpr Interval kRoot29705{0x1.58b3e8c4b60d7p+7, 0x1.58b3e8c4b60d8p+7};
+constexpr Interval kRoot5501{0x1.28acc6a7fadcdp+6, 0x1.28acc6a7fadcep+6};
 
 Bits bits(Real value)
 {
@@ -192,6 +194,14 @@ TEST(IntervalTest, Hypotenuse)
     EXPECT_TRUE(within(hypot(Interval::point(3e200), Interval::point(4e200)), 4.9e200, 5.1e200));
     EXPECT_TRUE(hypot(Interval::empty(), kAll).is_empty());
     EXPECT_TRUE(hypot(kAll, Interval::empty()).is_empty());
+}
+
+TEST(IntervalTest, HypotenuseEnds)
+{
+    const Interval steep = hypot(Interval::point(131.0), Interval::point(112.0));
+    EXPECT_TRUE(holds(steep, kRoot29705.lower(), kRoot29705.upper()));
+    const Interval flat = hypot(Interval::point(74.0), Interval::point(5.0));
+    EXPECT_TRUE(holds(flat, kRoot5501.lower(), kRoot5501.upper()));
 }
 
 TEST(IntervalTest, Products)
