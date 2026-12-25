@@ -19,15 +19,14 @@ namespace biyos::relax
 namespace
 {
 
-constexpr Real kUnit = 1.0;
-
 std::vector<Link> links_of(Index factors)
 {
     std::vector<Link> links;
+    Index partial = 0;
     for (Index next = 1; next < factors; ++next)
     {
-        const Index previous = next == 1 ? 0 : factors + next - 2;
-        links.push_back({.left = previous, .right = next});
+        links.push_back({.left = partial, .right = next});
+        partial = factors + next - 1;
     }
     return links;
 }
@@ -50,7 +49,7 @@ Chain chain_of(const Graph &graph, Offset product)
     std::unordered_map<Offset, std::size_t> places;
     const auto scale = [&chain](Real constant)
     {
-        if (!identical(constant, kUnit))
+        if (!identical(constant, 1.0))
         {
             chain.constants.push_back(constant);
         }

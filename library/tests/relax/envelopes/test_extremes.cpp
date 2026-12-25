@@ -311,7 +311,10 @@ TEST(EnvelopeTest, MaxInfiniteEnd)
     const Interval y(1.0, 3.0);
     const Rows open = max_rows({x, y, {0.0, kInfinity}});
     EXPECT_TRUE(std::ranges::none_of(open.supports, is_free<1>));
-    EXPECT_TRUE(std::ranges::all_of(open.chords, is_free<std::dynamic_extent>));
+    EXPECT_TRUE(touches(open.chords[0], {0.0, 1.0, 0.0}, 3.0));
+    EXPECT_TRUE(touches(open.chords[0], {2.0, 1.0, 0.0}, 3.0));
+    EXPECT_TRUE(touches(open.chords[0], {0.0, 3.0, 0.0}, 3.0));
+    EXPECT_TRUE(touches(open.chords[1], {2.0, 3.0, 0.0}, 3.0));
     const Rows under = max_rows({x, y, {-kInfinity, 1.0}});
     EXPECT_TRUE(touches(under.chords[0], {0.0, 1.0, 1.0}, 3.0));
     EXPECT_TRUE(touches(under.chords[1], {2.0, 3.0, 1.0}, 3.0));
@@ -319,6 +322,46 @@ TEST(EnvelopeTest, MaxInfiniteEnd)
     EXPECT_TRUE(touches(down.chords[0], {2.0, 1.0}, 3.0));
     EXPECT_TRUE(touches(down.chords[1], {2.0, 1.0}, 3.0));
     EXPECT_TRUE(touches(down.chords[1], {-1e6, 3.0}, 3.0));
+}
+
+TEST(EnvelopeTest, MaxRay)
+{
+    const Box box{{0.0, 1.0}, {0.0, kInfinity}};
+    const Rows rows = max_rows(box);
+    ASSERT_TRUE(std::ranges::none_of(rows.chords, is_free<std::dynamic_extent>));
+    for (const Real x : {0.0, 0.25, 1.0})
+    {
+        for (const Real y : {0.0, 2.0, 1024.0})
+        {
+            EXPECT_EQ(margin_sign(rows.chords[0], {x + y, 1.0}, Point{x, y}), 0);
+            EXPECT_EQ(margin_sign(rows.chords[1], {y + 1.0, 1.0}, Point{x, y}), 0);
+            expect_holds(box, {x, y});
+        }
+    }
+}
+
+TEST(EnvelopeTest, MaxRays)
+{
+    const Interval ray(-2.0, kInfinity);
+    const Rows two = max_rows({ray, {1.0, kInfinity}});
+    ASSERT_FALSE(is_free(two.chords[0]));
+    EXPECT_TRUE(is_free(two.chords[1]));
+    for (const Point &at : {Point{-2.0, 1.0}, Point{0.0, 1.0}, Point{-2.0, 64.0}})
+    {
+        EXPECT_EQ(margin_sign(two.chords[0], {at[0] + at[1] + 2.0, 1.0}, at), 0);
+    }
+    const Rows both = max_rows({ray, Interval::entire()});
+    EXPECT_TRUE(std::ranges::all_of(both.chords, is_free<std::dynamic_extent>));
+}
+
+TEST(EnvelopeTest, MinRay)
+{
+    const Rows rows = min_rows({{-1.0, 0.0}, {-kInfinity, 0.0}});
+    ASSERT_TRUE(std::ranges::none_of(rows.chords, is_free<std::dynamic_extent>));
+    for (const Point &at : {Point{0.0, 0.0}, Point{-1.0, 0.0}, Point{0.0, -64.0}})
+    {
+        EXPECT_EQ(margin_sign(rows.chords[0], {at[0] + at[1], 1.0}, at), 0);
+    }
 }
 
 TEST(EnvelopeTest, MaxEquality)

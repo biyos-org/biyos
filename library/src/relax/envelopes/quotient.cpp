@@ -1,6 +1,7 @@
 #include "relax/envelopes/quotient.hpp"
 
 #include "core/numbers.hpp"
+#include "core/numeric/limits.hpp"
 #include "expr/analysis/intervals/interval.hpp"
 #include "relax/envelopes/product.hpp"
 #include "relax/envelopes/row.hpp"
@@ -13,17 +14,11 @@ namespace biyos::relax
 namespace
 {
 
-Row<1> floor_row(Real gain, Real level) noexcept
+Row<1> row_between(Real gain, Real lower, Real upper) noexcept
 {
-    return within_cap(gain) && std::isfinite(level)
-               ? Row<1>{.coefficients = {-gain}, .lower = level}
-               : Row<1>{};
-}
-
-Row<1> ceiling_row(Real gain, Real level) noexcept
-{
-    return within_cap(gain) && std::isfinite(level)
-               ? Row<1>{.coefficients = {-gain}, .upper = level}
+    const bool reached = std::isfinite(lower) || std::isfinite(upper);
+    return within_cap(gain) && reached
+               ? Row<1>{.coefficients = {-gain}, .lower = lower, .upper = upper}
                : Row<1>{};
 }
 
@@ -46,13 +41,13 @@ RatioEnvelope ratio_envelope(Affine top, Affine bottom, Interval reciprocal) noe
     const Interval gain = Interval::point(top.constant) - level * Interval::point(bottom.constant);
     if (reciprocal.lower() >= 0.0 && reciprocal.upper() >= 0.0)
     {
-        return {.below = floor_row(gain.lower(), level.lower()),
-                .above = ceiling_row(gain.upper(), level.upper())};
+        return {.below = row_between(gain.lower(), level.lower(), kInfinity),
+                .above = row_between(gain.upper(), -kInfinity, level.upper())};
     }
     if (reciprocal.lower() <= 0.0 && reciprocal.upper() <= 0.0)
     {
-        return {.below = floor_row(gain.upper(), level.lower()),
-                .above = ceiling_row(gain.lower(), level.upper())};
+        return {.below = row_between(gain.upper(), level.lower(), kInfinity),
+                .above = row_between(gain.lower(), -kInfinity, level.upper())};
     }
     return {};
 }

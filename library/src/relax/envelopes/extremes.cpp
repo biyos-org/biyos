@@ -67,15 +67,15 @@ Real second_upper(const Operands &operands) noexcept
     return second;
 }
 
-Real slope_of(Interval operand, Real level) noexcept
+Real chord_slope(Interval operand, Real level) noexcept
 {
     const Real lower = operand.lower();
     const Real upper = operand.upper();
-    if (upper <= level || !bounded(lower) || !bounded(upper))
+    if (upper <= level || !bounded(lower))
     {
         return 0.0;
     }
-    return std::fmin((upper - level) / (upper - lower), 1.0);
+    return bounded(upper) ? std::fmin((upper - level) / (upper - lower), 1.0) : 1.0;
 }
 
 Interval kept_part(Real coefficient) noexcept
@@ -110,7 +110,7 @@ void set_chord(const Operands &operands, Real level, Row<> &row) noexcept
     clear(row);
     for (std::size_t k = 0; k < operands.size(); ++k)
     {
-        row.coefficients[k] = -slope_of(operands[k], level);
+        row.coefficients[k] = -chord_slope(operands[k], level);
     }
     const Real height = height_of(operands, row.coefficients);
     if (!std::isfinite(height))

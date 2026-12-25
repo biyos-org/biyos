@@ -5,6 +5,7 @@
 #include "core/numeric/limits.hpp"
 #include "expr/analysis/intervals/interval.hpp"
 #include "expr/analysis/intervals/piecewise.hpp"
+#include "expr/analysis/intervals/rounding.hpp"
 #include "expr/graph/points.hpp"
 #include "relax/envelopes/row.hpp"
 
@@ -32,11 +33,14 @@ class Polyline
 
     Real place(std::size_t vertex) const noexcept;
     Interval image(std::size_t vertex) const noexcept;
-    Real slope(std::size_t vertex) const noexcept;
-    Interval slopes() const noexcept;
+    Interval rise_after(std::size_t vertex) const noexcept;
+    Interval slope_range() const noexcept;
     bool is_corner(std::size_t vertex) const noexcept;
 
   private:
+    std::size_t segment_after(std::size_t vertex) const noexcept;
+    Real slope_after(std::size_t vertex) const noexcept;
+
     Interval signed_of(Interval value) const noexcept { return negated_ ? -value : value; }
 
     PiecewiseLinear pwl_;
@@ -60,6 +64,11 @@ std::size_t first_after(std::span<const Real> x, Real at) noexcept
 std::size_t first_from(std::span<const Real> x, Real at) noexcept
 {
     return static_cast<std::size_t>(std::ranges::lower_bound(x, at) - x.begin());
+}
+
+Interval width_of(Real from, Real to) noexcept
+{
+    return Interval::point(to) - Interval::point(from);
 }
 
 Polyline::Polyline(const PiecewiseLinear &pwl, Interval box) noexcept
@@ -89,14 +98,24 @@ Interval Polyline::image(std::size_t vertex) const noexcept
     return signed_of(piecewise(pwl_, Interval::point(place(vertex))));
 }
 
-Real Polyline::slope(std::size_t vertex) const noexcept
+std::size_t Polyline::segment_after(std::size_t vertex) const noexcept
 {
-    const std::size_t after = (std::max)(begin_ + vertex, std::size_t{1});
-    const Real steepness = slope_of(pwl_, (std::min)(after, pwl_.x.size() - 1) - 1);
+    return std::clamp(begin_ + vertex, std::size_t{1}, pwl_.x.size() - 1) - 1;
+}
+
+Real Polyline::slope_after(std::size_t vertex) const noexcept
+{
+    const Real steepness = slope_of(pwl_, segment_after(vertex));
     return negated_ ? -steepness : steepness;
 }
 
-Interval Polyline::slopes() const noexcept
+Interval Polyline::rise_after(std::size_t vertex) const noexcept
+{
+    const Interval steepness = signed_of(biyos::slope(pwl_, segment_after(vertex)));
+    return steepness * width_of(place(vertex), place(vertex + 1));
+}
+
+Interval Polyline::slope_range() const noexcept
 {
     const Interval left = signed_of(biyos::slope(pwl_, 0));
     const Interval right = signed_of(biyos::slope(pwl_, pwl_.x.size() - 2));
@@ -107,51 +126,57 @@ Interval Polyline::slopes() const noexcept
 
 bool Polyline::is_corner(std::size_t vertex) const noexcept
 {
-    return vertex == last() || slope(vertex - 1) < slope(vertex);
+    return vertex == last() || slope_after(vertex - 1) < slope_after(vertex);
 }
 
-std::size_t lowest_corner(const Polyline &line, Real slope) noexcept
+std::size_t first_corner(const Polyline &line) noexcept
 {
-    std::size_t lowest = line.last();
-    Real least = kInfinity;
-    Real height = 0.0;
-    for (std::size_t k = 1; k <= line.last(); ++k)
+    std::size_t vertex = 1;
+    while (!line.is_corner(vertex))
     {
-        if (line.is_corner(k) && height <= least)
-        {
-            least = height;
-            lowest = k;
-        }
-        if (k < line.last())
-        {
-            height += (line.slope(k) - slope) * (line.place(k + 1) - line.place(k));
-        }
+        ++vertex;
     }
-    return lowest;
+    return vertex;
 }
 
 Edge first_edge(const Polyline &line) noexcept
 {
-    const Real slope = line.slopes().lower();
     return {
-        .slope = slope,
-        .end = bounded(line.place(0)) ? 0 : lowest_corner(line, slope),
+        .slope = line.slope_range().lower(),
+        .end = bounded(line.place(0)) ? 0 : first_corner(line),
     };
+}
+
+Real edge_slope(const Polyline &line, std::size_t start, std::size_t end, Interval rise) noexcept
+{
+    const Real from = line.place(start);
+    const Real to = line.place(end);
+    if (from >= to)
+    {
+        return 0.0;
+    }
+    const Interval climb = line.image(end) - line.image(start);
+    const Interval slope = meet(climb, rise) / width_of(from, to);
+    return halfway(slope.lower(), slope.upper());
 }
 
 Edge next_edge(const Polyline &line, std::size_t start) noexcept
 {
-    Edge edge{.slope = line.slopes().upper(), .end = line.last()};
-    Real mean = 0.0;
-    Real run = 0.0;
-    for (std::size_t k = start + 1; k <= line.last(); ++k)
+    Edge edge{.slope = line.slope_range().upper(), .end = line.last()};
+    std::size_t kept = start;
+    Interval rise = Interval::point(0.0);
+    Interval tail = rise;
+    for (std::size_t k = start + 1; k <= line.last() && bounded(line.place(k)); ++k)
     {
-        const Real width = line.place(k) - line.place(k - 1);
-        run += width;
-        mean += run > 0.0 ? (line.slope(k - 1) - mean) * (width / run) : 0.0;
-        if (line.is_corner(k) && mean <= edge.slope)
+        const Interval step = line.rise_after(k - 1);
+        rise = rise + step;
+        tail = tail + step;
+        if (line.is_corner(k) && edge_slope(line, kept, k, tail) <= edge.slope)
         {
-            edge = {.slope = mean, .end = k};
+            const Real slope = edge_slope(line, start, k, rise);
+            edge = {.slope = (std::min)(slope, edge.slope), .end = k};
+            kept = k;
+            tail = Interval::point(0.0);
         }
     }
     return edge;
@@ -183,7 +208,7 @@ std::size_t add_row(const Polyline &line, Real slope, std::span<Row<1>> rows) no
 std::size_t write_hull(const Polyline &line, std::span<Row<1>> rows) noexcept
 {
     std::ranges::fill(rows, Row<1>{});
-    if (line.slopes().is_empty())
+    if (line.slope_range().is_empty())
     {
         return 0;
     }
