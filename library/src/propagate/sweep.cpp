@@ -55,7 +55,7 @@ Interval enclosure(Real constant,
     Interval total = Interval::point(constant);
     for (std::size_t k = 0; k < weights.size(); ++k)
     {
-        total = total + Interval::point(weights[k]) * values[k];
+        total = total + values[k] * weights[k];
     }
     return total;
 }
