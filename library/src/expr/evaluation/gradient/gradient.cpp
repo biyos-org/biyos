@@ -5,6 +5,7 @@
 #include "core/text/text.hpp"
 #include "expr/analysis/intervals/interval.hpp"
 #include "expr/evaluation/gradient/partials.hpp"
+#include "expr/graph/compact.hpp"
 #include "expr/graph/graph.hpp"
 #include "expr/graph/node.hpp"
 
@@ -129,12 +130,7 @@ bool visit(const Sweep &sweep, Offset node)
 
 std::size_t gradient_space(const Graph &graph) noexcept
 {
-    std::size_t widest = 0;
-    for (Offset node = 0; node < graph.size(); ++node)
-    {
-        widest = (std::max)(widest, graph.children(node).size());
-    }
-    return widest;
+    return most_children(graph);
 }
 
 bool enclose_gradient(const Graph &graph,
