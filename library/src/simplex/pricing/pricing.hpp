@@ -27,6 +27,7 @@ class Pricing : public Brick
 
     virtual bool needs_tau() const noexcept = 0;
     virtual void reset(Index rows) = 0;
+    virtual void restart(Index position) = 0;
     virtual std::optional<Index> select(std::span<const Real> infeasibilities) const = 0;
     virtual void update(const Pivot &pivot) = 0;
     virtual std::span<const Real> weights() const noexcept = 0;
