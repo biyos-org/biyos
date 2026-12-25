@@ -57,12 +57,15 @@ TEST(AllocationTest, Exchange)
     EXPECT_TRUE(factor.refactor(basis, setting.timing).rejected.empty());
     Counted counted;
     std::vector<Real> x(to_size(kSize));
+    std::vector<Real> y(to_size(kSize));
     for (Index j = 0; j < kSize; ++j)
     {
         const std::vector<Real> column = dense_column(columns, j);
         const std::size_t first = allocations();
         std::ranges::copy(column, x.begin());
+        std::ranges::copy(column, y.begin());
         EXPECT_EQ(factor.solve(x), Next::Continue);
+        EXPECT_EQ(factor.solve_transposed(y), Next::Continue);
         const Index position = largest(x);
         const Exchange exchange{.position = position, .entering = j, .leaving = Status::Lower};
         const Next next = factor.replace(exchange, x[to_size(position)]);
