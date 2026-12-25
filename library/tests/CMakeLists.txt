@@ -487,6 +487,7 @@ biyos_add_test(test_simplex
     simplex/basis/test_basis.cpp
     simplex/basis/test_factor.cpp
     simplex/basis/test_repair.cpp
+    simplex/form/test_column.cpp
     simplex/form/test_form.cpp
     simplex/form/test_scale.cpp
     simplex/pricing/test_dse.cpp

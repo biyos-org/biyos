@@ -455,6 +455,7 @@ add_library(biyos_internal ${internal_kind}
     simplex/basis/repair.cpp
     simplex/bricks.cpp
     simplex/form/balance.cpp
+    simplex/form/column.cpp
     simplex/form/exponents.cpp
     simplex/form/form.cpp
     simplex/form/scale.cpp
