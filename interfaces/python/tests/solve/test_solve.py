@@ -20,6 +20,7 @@ from biyos import (
     Verdict,
 )
 from biyos._capi import OK, lib
+from listed import indexed
 from refusal import refusal
 
 NOTSUP = -201
@@ -81,6 +82,14 @@ def knapsack(model, lb=-math.inf):
     model.addobj(value, sense=ObjectiveSense.MAXIMIZE)
     model.addcon(6 * x[0] + 4 * x[1] + 2 * x[2], lb=lb, ub=21.0)
     return x
+
+
+def scaled(x, y):
+    return 4 * x * x + 2 * x * y + (-y) ** 2 - x - y
+
+
+def grouped(x, y):
+    return 4 * (x * x) + 2 * (x * y) + y * y - x - y
 
 
 def interrupt(env, event):
@@ -153,6 +162,25 @@ def test_maximised(model):
         assert near(res.getobj(), 1.0)
         assert near(res.getbnd(), 1.0)
         assert res.getnnode() == 0
+
+
+@pytest.mark.parametrize(
+    "kind",
+    [VariableKind.CONTINUOUS, VariableKind.INTEGER],
+)
+def test_scaled(env, kind):
+    ends = []
+    for form in (scaled, grouped):
+        with biyos.Model(env) as model:
+            x = model.addvar(2, [kind] * 2, lb=[-3.0] * 2, ub=[3.0] * 2)
+            model.addobj(form(x[0], x[1]))
+            terms = indexed(model.getquadterm())
+            assert terms == ([0] * 3, [0, 0, 1], [0, 1, 1], [4.0, 2.0, 1.0])
+            assert model.getnexpr() == (1, 1)
+            with model.solve() as res:
+                claim = res.gettrm(), res.getclm(), res.getfit()
+                ends.append((claim, res.getobj(), res.getbnd(), res.getx(x)))
+    assert ends[0] == ends[1]
 
 
 def test_integer(env, model):
