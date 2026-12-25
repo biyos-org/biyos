@@ -104,6 +104,21 @@ b
 3
 )";
 
+constexpr std::string_view kUnitHead = R"(C0
+n0
+O0 0
+o5
+o5
+v0
+n2
+)";
+
+constexpr std::string_view kUnitEnd = R"(r
+3
+b
+3
+)";
+
 constexpr std::string_view kLog10Tail = R"(C0
 n0
 O0 0
@@ -331,6 +346,18 @@ TEST(NlTest, Quadratic)
     EXPECT_EQ(model.quadratic_terms(1, 2).size(), 1);
     EXPECT_EQ(model.roots(1, 2).front(), kNoRoot);
     EXPECT_EQ(difference(model, tiny_wanted(square_of)), "");
+}
+
+TEST(NlTest, UnitPower)
+{
+    for (const std::string_view one : {"n1\n", "n1.0\n"})
+    {
+        const std::string tail = std::string(kUnitHead) + std::string(one) + std::string(kUnitEnd);
+        const Model model = read_sample(tiny_with(tail));
+        EXPECT_EQ(model.quadratic_terms(1, 2).size(), 1);
+        EXPECT_EQ(model.roots(1, 2).front(), kNoRoot);
+        EXPECT_EQ(difference(model, tiny_wanted(square_of)), "");
+    }
 }
 
 TEST(NlTest, Log10)

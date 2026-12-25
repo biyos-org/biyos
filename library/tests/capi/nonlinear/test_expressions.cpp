@@ -603,6 +603,34 @@ TEST(CApiTest, Attach)
     EXPECT_EQ(env.message(), "");
 }
 
+TEST(CApiTest, UnitPower)
+{
+    const Env env;
+    const Model model(env);
+    add_variables(model, 2);
+    add_functions(model, 2);
+    const BIYOS_offset x = variable_node(model, 0);
+    const BIYOS_offset y = variable_node(model, 1);
+    const BIYOS_offset one = node_of(model, BIYOS_OP_CPOW, {y}, {1.0});
+    const BIYOS_offset cross = node_of(model, BIYOS_OP_PROD, {x, one}, {1.5});
+    const BIYOS_offset left = node_of(model, BIYOS_OP_CPOW, {x}, {2.0});
+    const BIYOS_offset right = node_of(model, BIYOS_OP_CPOW, {y}, {2.0});
+    const std::vector<double> weights{0.0, 1.0, 1.0, 1.0};
+    const BIYOS_offset sum = node_of(model, BIYOS_OP_SUM, {left, right, cross}, weights);
+    const BIYOS_offset log = node_of(model, BIYOS_OP_LOG, {x}, {});
+    const BIYOS_offset kept = node_of(model, BIYOS_OP_CPOW, {log}, {1.0});
+    ASSERT_EQ(attach(model, {0, 1}, {sum, kept}), BIYOS_OK);
+    const Pairs pairs = read_pairs(model, 2);
+    EXPECT_EQ(pairs.counts, (std::vector<std::int64_t>{3, 0}));
+    EXPECT_EQ(pairs.firsts, (std::vector<int>{0, 0, 1}));
+    EXPECT_EQ(pairs.seconds, (std::vector<int>{0, 1, 1}));
+    EXPECT_EQ(pairs.coefficients, (std::vector<double>{1.0, 1.5, 1.0}));
+    EXPECT_EQ(roots_of(model, 2), (std::vector<BIYOS_offset>{kNoRoot, log}));
+    const Program read = read_range(model, 1, 1);
+    EXPECT_EQ(read.codes, (std::vector<int>{BIYOS_OP_VAR, BIYOS_OP_LOG}));
+    EXPECT_EQ(env.message(), "");
+}
+
 TEST(CApiTest, SharedExpression)
 {
     const Env env;
