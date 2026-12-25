@@ -36,4 +36,9 @@ inline Interval read(Real value, Reading reading) noexcept
     return {read_down(value, reading), read_up(value, reading)};
 }
 
+inline Interval scaled(Interval value, Real factor, Reading reading) noexcept
+{
+    return rounded(factor, reading) ? read(factor, reading) * value : value * factor;
+}
+
 }
