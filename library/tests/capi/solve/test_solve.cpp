@@ -200,6 +200,24 @@ void build_maximised(BIYOS_model *mdl)
     ASSERT_EQ(status, BIYOS_OK);
 }
 
+void build_squares(BIYOS_model *mdl)
+{
+    const Reals lower{-1.0, -1.0};
+    const Reals upper{1.0, 1.0};
+    ASSERT_EQ(BIYOS_addvar(mdl, 2, nullptr, lower.data(), upper.data(), nullptr), BIYOS_OK);
+    ASSERT_EQ(BIYOS_addfun(mdl, 2, nullptr), BIYOS_OK);
+    const Indices bowl{0, 0};
+    const Indices line{1, 1};
+    const Indices var{0, 1};
+    const Reals ones{1.0, 1.0};
+    const BIYOS_status status =
+        BIYOS_addquadterm(mdl, 2, bowl.data(), var.data(), var.data(), ones.data());
+    ASSERT_EQ(status, BIYOS_OK);
+    ASSERT_EQ(BIYOS_addlinterm(mdl, 2, line.data(), var.data(), ones.data()), BIYOS_OK);
+    ASSERT_EQ(BIYOS_addcon(mdl, 1, line.data(), ones.data(), nullptr, nullptr), BIYOS_OK);
+    ASSERT_EQ(BIYOS_addobj(mdl, 1, bowl.data(), nullptr, nullptr, nullptr, nullptr), BIYOS_OK);
+}
+
 void add_row(BIYOS_model *mdl, double lower, double upper)
 {
     const BIYOS_index fun = 0;
@@ -256,6 +274,20 @@ TEST_F(ResultTest, Maximised)
     BIYOS_result *res = solved(maximised.get());
     EXPECT_NEAR(objective_of(res), 1.0, kNear);
     EXPECT_NEAR(bound_of(res), 1.0, kNear);
+    EXPECT_EQ(BIYOS_freeres(res), BIYOS_OK);
+}
+
+TEST_F(ResultTest, Squares)
+{
+    ASSERT_EQ(BIYOS_setenvstropt(env.get(), BIYOS_OPT_LALDL, "lapack"), BIYOS_OK);
+    ASSERT_EQ(BIYOS_setenvdblopt(env.get(), BIYOS_OPT_GAPTOLREL, kNear), BIYOS_OK);
+    const Model squares{env};
+    build_squares(squares.get());
+    BIYOS_result *res = solved(squares.get());
+    EXPECT_EQ(BIYOS_getrestrm(res), BIYOS_TRM_OPTIMAL);
+    EXPECT_EQ(BIYOS_getresclm(res), BIYOS_CLM_GLOBAL);
+    EXPECT_NEAR(objective_of(res), 0.5, kNear);
+    EXPECT_NEAR(bound_of(res), 0.5, kNear);
     EXPECT_EQ(BIYOS_freeres(res), BIYOS_OK);
 }
 
