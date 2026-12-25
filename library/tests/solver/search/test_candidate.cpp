@@ -62,6 +62,8 @@ constexpr Real kCrossed = 2.000005;
 constexpr std::array kCentres{1.4, 2.6, 0.3, 0.7};
 constexpr std::array kNearest{1.0, 3.0, 0.0};
 constexpr Real kCap = 1.9999995;
+constexpr Real kShort = 1e-7;
+constexpr Real kFixed = 0.3;
 
 struct Ceiling
 {
@@ -203,6 +205,19 @@ Mixed capped()
     mixed.linear[0] = -6.0;
     mixed.rows = {{.linear = {1.0, 0.0}, .squares = {}, .lower = -biyos::kInfinity, .upper = kCap}};
     return mixed;
+}
+
+Mixed shallow()
+{
+    const Mixed::Row floor{.linear = {1.0, 1.0, 0.0},
+                           .squares = {},
+                           .lower = 3.0 - kShort,
+                           .upper = biyos::kInfinity};
+    return {.columns = {integer(0.0, 4.0), integer(0.0, 4.0), continuous(kFixed, kFixed)},
+            .linear = {1.0, 2.0, 1.0},
+            .squares = {},
+            .rows = {floor},
+            .sense = biyos::ObjectiveSense::Minimize};
 }
 
 Mixed tied()
@@ -370,6 +385,25 @@ TEST(CandidateTest, Rounded)
     EXPECT_TRUE(identical(evaluation.candidate->objective, rig.problem.objective(x)));
     EXPECT_TRUE(evaluation.candidate->converged);
     EXPECT_EQ(count_of(rig.tree, "fix", "round"), 1);
+}
+
+TEST(CandidateTest, Whole)
+{
+    for (const bool presolve : {true, false})
+    {
+        SCOPED_TRACE(presolve);
+        Rig rig(built(shallow()), {.presolve = presolve});
+        const biyos::tree::Box box = rig.node.box().value();
+        const biyos::solver::search::NodeResult solved = rig.solve(box.lower(), box.upper());
+        ASSERT_TRUE(solved.point);
+        EXPECT_LT((*solved.point)[0], 3.0 - kShort / 2.0);
+        ASSERT_TRUE(rig.node.round());
+        const std::span<const Real> x = rig.node.settled().x;
+        ASSERT_EQ(x.size(), 3U);
+        EXPECT_TRUE(identical(x[0], 3.0));
+        EXPECT_TRUE(identical(x[1], 0.0));
+        EXPECT_TRUE(identical(x[2], kFixed));
+    }
 }
 
 TEST(CandidateTest, Settled)
