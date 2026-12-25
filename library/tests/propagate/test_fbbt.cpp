@@ -16,6 +16,7 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <cstddef>
 #include <limits>
 #include <vector>
 
@@ -219,6 +220,20 @@ TEST_F(FbbtTest, KeptBox)
     EXPECT_EQ(field_of(iterations_.at(0), "moved"), "2");
     EXPECT_EQ(box.lower, (std::vector{0.0, 0.0}));
     EXPECT_EQ(box.upper, (std::vector{1.0, 1.0}));
+}
+
+TEST_F(FbbtTest, Crossing)
+{
+    Model model = pair(continuous(0.0, 1.0), continuous(0.0, 1.0));
+    add_row(model, sum_of(model, 1.0, 1.0), 2.0000039, kInfinity);
+    Box box = box_of(model);
+    EXPECT_FALSE(tighten(model, box).empty);
+    for (std::size_t j = 0; j < 2; ++j)
+    {
+        EXPECT_EQ(box.upper[j], 1.0);
+        EXPECT_GT(box.lower[j], 1.0);
+        EXPECT_TRUE(tolerances().satisfies_upper(box.lower[j], 1.0));
+    }
 }
 
 TEST_F(FbbtTest, RoundedTotal)
