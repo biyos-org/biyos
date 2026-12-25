@@ -421,6 +421,7 @@ add_library(biyos_internal ${internal_kind}
     presolve/reduce/duplicate.cpp
     presolve/reduce/empty.cpp
     presolve/reduce/fixed.cpp
+    presolve/reduce/free.cpp
     presolve/reduce/reduce.cpp
     presolve/reduce/singleton.cpp
     presolve/statuses.cpp

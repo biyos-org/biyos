@@ -542,6 +542,7 @@ biyos_add_test(test_presolve
     presolve/reduce/test_duplicate.cpp
     presolve/reduce/test_empty.cpp
     presolve/reduce/test_fixed.cpp
+    presolve/reduce/test_free.cpp
     presolve/reduce/test_reduce.cpp
     presolve/reduce/test_singleton.cpp
     presolve/test_band.cpp
