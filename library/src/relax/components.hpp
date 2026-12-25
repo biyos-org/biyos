@@ -36,8 +36,7 @@ class Components
     struct Node
     {
         Index parent = 0;
-        bool rises = false;
-        bool falls = false;
+        Curvature curvature = Curvature::Unknown;
         bool kept = false;
     };
 

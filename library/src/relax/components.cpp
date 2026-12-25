@@ -83,15 +83,17 @@ void Components::connect(std::span<const QuadraticTerm> terms) noexcept
     for (const QuadraticTerm &term : terms)
     {
         nodes_[to_size(root_of(term.row))].parent = root_of(term.column);
+        if (term.row == term.column)
+        {
+            nodes_[to_size(term.row)].curvature =
+                curvature_of(term.coefficient > 0.0, term.coefficient < 0.0);
+        }
     }
     for (const QuadraticTerm &term : terms)
     {
-        if (term.row == term.column)
-        {
-            Node &component = component_of(term);
-            component.rises = component.rises || term.coefficient > 0.0;
-            component.falls = component.falls || term.coefficient < 0.0;
-        }
+        Curvature &curvature = component_of(term).curvature;
+        curvature = common(curvature, nodes_[to_size(term.row)].curvature);
+        curvature = common(curvature, nodes_[to_size(term.column)].curvature);
     }
 }
 
@@ -126,9 +128,7 @@ Components::Terms Components::candidates(std::span<const QuadraticTerm> terms, C
     Terms found;
     for (const QuadraticTerm &term : terms)
     {
-        const Node &component = component_of(term);
-        const bool wanted = curvature == Curvature::Convex ? component.rises : component.falls;
-        if (wanted && component.rises != component.falls)
+        if (component_of(term).curvature == curvature)
         {
             found.push_back(term);
         }

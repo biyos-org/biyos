@@ -98,6 +98,21 @@ TEST_F(SplitTest, Bilinear)
                   .others = {term(0, 1, 1.0), term(2, 2, 1.0), term(2, 3, 1.0)}});
 }
 
+TEST_F(SplitTest, Hollow)
+{
+    const Quadratic bowls{term(0, 0, 1.0),
+                          term(0, 1, 1.0),
+                          term(1, 1, 1.0),
+                          term(2, 2, 1.0),
+                          term(2, 3, 1.0),
+                          term(3, 3, 1.0)};
+    const Quadratic hollow{term(4, 4, 1.0), term(4, 5, 1.0)};
+    Quadratic terms = bowls;
+    terms.insert(terms.end(), hollow.begin(), hollow.end());
+    expect_split(terms, {.convex = bowls, .concave = {}, .others = hollow});
+    EXPECT_EQ(factors(), 1);
+}
+
 TEST_F(SplitTest, OnePart)
 {
     expect_split({term(0, 0, 1.0),
