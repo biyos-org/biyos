@@ -24,7 +24,7 @@ bool repeated(Marks &marks, Index row) noexcept
     return result;
 }
 
-std::string repeat_of(Index row)
+std::string repeat_text(Index row)
 {
     return "row " + text_of(row) + " appears twice";
 }

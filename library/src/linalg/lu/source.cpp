@@ -30,7 +30,7 @@ void check_column(const Source &source, Index j, lu::Marks &marks)
     {
         if (lu::repeated(marks, i))
         {
-            refuse_column(j, lu::repeat_of(i));
+            refuse_column(j, lu::repeat_text(i));
         }
     }
 }

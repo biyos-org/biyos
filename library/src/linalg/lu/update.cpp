@@ -37,7 +37,7 @@ void check_rows(std::span<const Index> rows, Index size, Marks &marks)
         }
         if (repeated(marks, i))
         {
-            refuse("column", repeat_of(i));
+            refuse("column", repeat_text(i));
         }
     }
 }
