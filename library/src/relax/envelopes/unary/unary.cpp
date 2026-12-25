@@ -1,4 +1,4 @@
-#include "relax/envelopes/unary.hpp"
+#include "relax/envelopes/unary/unary.hpp"
 
 #include "core/numbers.hpp"
 #include "core/numeric/finite.hpp"
@@ -8,9 +8,9 @@
 #include "expr/analysis/intervals/interval.hpp"
 #include "expr/analysis/intervals/rounding.hpp"
 #include "expr/graph/node.hpp"
-#include "relax/envelopes/line.hpp"
 #include "relax/envelopes/row.hpp"
-#include "relax/envelopes/view.hpp"
+#include "relax/envelopes/unary/line.hpp"
+#include "relax/envelopes/unary/view.hpp"
 
 #include <algorithm>
 #include <array>

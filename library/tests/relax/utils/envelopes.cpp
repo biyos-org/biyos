@@ -9,7 +9,7 @@
 #include "margin.hpp"
 #include "random.hpp"
 #include "relax/envelopes/row.hpp"
-#include "relax/envelopes/unary.hpp"
+#include "relax/envelopes/unary/unary.hpp"
 
 #include <algorithm>
 #include <cmath>

@@ -1,4 +1,4 @@
-#include "relax/envelopes/touch.hpp"
+#include "relax/envelopes/unary/touch.hpp"
 
 #include "core/numbers.hpp"
 #include "core/numeric/finite.hpp"
@@ -6,7 +6,7 @@
 #include "expr/analysis/curvature/shape.hpp"
 #include "expr/analysis/intervals/interval.hpp"
 #include "expr/analysis/intervals/rounding.hpp"
-#include "relax/envelopes/view.hpp"
+#include "relax/envelopes/unary/view.hpp"
 
 #include <cmath>
 #include <cstdint>
