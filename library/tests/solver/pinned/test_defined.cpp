@@ -7,6 +7,7 @@
 #include "model/model.hpp"
 #include "model/session/session.hpp"
 #include "models.hpp"
+#include "pinned.hpp"
 #include "solver/bricks.hpp"
 #include "solver/result.hpp"
 #include "solver/solve.hpp"
@@ -35,10 +36,10 @@ using biyos::TerminationStatus;
 using biyos::solver::Result;
 using biyos::test::add_objective;
 using biyos::test::continuous;
+using biyos::test::kHuge;
+using biyos::test::kUnderflow;
 
-constexpr Real kHuge = 1e17;
-constexpr Real kSteep = 800.0;
-constexpr Real kLevel = 50.0;
+constexpr Real kCeiling = 50.0;
 
 using Reals = std::vector<Real>;
 using Build = Offset (*)(Model &, Offset);
@@ -46,7 +47,8 @@ using Build = Offset (*)(Model &, Offset);
 struct Shape
 {
     const char *name;
-    Build build;
+    Build operation;
+    Build argument;
     Real at = 1.0;
 };
 
@@ -67,7 +69,7 @@ Offset decay(Model &model, Offset x)
 
 Offset vanishing(Model &model, Offset x)
 {
-    const Offset scaled = node(model, BIYOS_OP_SUM, {x}, {0.0, -kSteep});
+    const Offset scaled = node(model, BIYOS_OP_SUM, {x}, {0.0, -kUnderflow});
     return node(model, BIYOS_OP_NEG, {node(model, BIYOS_OP_EXP, {scaled})});
 }
 
@@ -86,133 +88,76 @@ Offset absorbed(Model &model, Offset x)
     return node(model, BIYOS_OP_SUM, {x, x, x, x}, {0.0, kHuge, 1.0, -kHuge, -1.0});
 }
 
-Offset acos_inside(Model &model, Offset x)
+Offset least(Model &model, Offset x)
 {
-    return node(model, BIYOS_OP_ACOS, {decay(model, x)});
+    const Offset scaled = node(model, BIYOS_OP_SUM, {x}, {0.0, 1.0 / kHuge});
+    return node(model, BIYOS_OP_EXP, {scaled});
 }
 
-Offset asin_inside(Model &model, Offset x)
+Offset itself(Model &, Offset x)
 {
-    return node(model, BIYOS_OP_ASIN, {decay(model, x)});
+    return x;
 }
 
-Offset log_inside(Model &model, Offset x)
+template <int operation> Offset applied(Model &model, Offset x)
 {
-    return node(model, BIYOS_OP_LOG, {x});
+    return node(model, operation, {x});
 }
 
-Offset sqrt_inside(Model &model, Offset x)
+Offset ratio(Model &model, Offset x)
 {
-    return node(model, BIYOS_OP_SQRT, {x});
+    return node(model, BIYOS_OP_DIV, {number(model, 0.0), x});
 }
 
-Offset ratio_inside(Model &model, Offset x)
-{
-    return node(model, BIYOS_OP_DIV, {x, decay(model, x)});
-}
-
-Offset power_inside(Model &model, Offset x)
+Offset power(Model &model, Offset x)
 {
     return node(model, BIYOS_OP_CPOW, {x}, {1.5});
 }
 
-Offset raised_inside(Model &model, Offset x)
+Offset raised(Model &model, Offset x)
 {
     return node(model, BIYOS_OP_POW, {x, number(model, 1.5)});
 }
 
-Offset branch_inside(Model &model, Offset x)
+Offset branch(Model &model, Offset x)
 {
-    const Offset condition = node(model, BIYOS_OP_GE, {x, number(model, 0.5)});
-    const Offset other = node(model, BIYOS_OP_LOG, {node(model, BIYOS_OP_NEG, {x})});
-    return node(model, BIYOS_OP_IF, {condition, x, other});
+    const Offset condition = node(model, BIYOS_OP_GE, {x, number(model, 0.0)});
+    const Offset first = model.add_variable_node(0);
+    const Offset other = node(model, BIYOS_OP_LOG, {node(model, BIYOS_OP_NEG, {first})});
+    return node(model, BIYOS_OP_IF, {condition, first, other});
 }
 
-Offset acos_across(Model &model, Offset x)
-{
-    return node(model, BIYOS_OP_ACOS, {shrunk(model, x)});
-}
-
-Offset asin_across(Model &model, Offset x)
-{
-    return node(model, BIYOS_OP_ASIN, {shrunk(model, x)});
-}
-
-Offset log_across(Model &model, Offset x)
-{
-    return node(model, BIYOS_OP_LOG, {cancelled(model, x)});
-}
-
-Offset sqrt_across(Model &model, Offset x)
-{
-    return node(model, BIYOS_OP_SQRT, {cancelled(model, x)});
-}
-
-Offset ratio_across(Model &model, Offset x)
-{
-    return node(model, BIYOS_OP_DIV, {number(model, 0.0), absorbed(model, x)});
-}
-
-Offset power_across(Model &model, Offset x)
-{
-    return node(model, BIYOS_OP_CPOW, {vanishing(model, x)}, {1.5});
-}
-
-Offset raised_across(Model &model, Offset x)
-{
-    return node(model, BIYOS_OP_POW, {vanishing(model, x), number(model, 1.5)});
-}
-
-Offset branch_across(Model &model, Offset x)
-{
-    const Offset sum = cancelled(model, x);
-    const Offset condition = node(model, BIYOS_OP_GE, {sum, number(model, 0.0)});
-    const Offset other = node(model, BIYOS_OP_LOG, {node(model, BIYOS_OP_NEG, {x})});
-    return node(model, BIYOS_OP_IF, {condition, x, other});
-}
-
-Offset acos_edge(Model &model, Offset x)
-{
-    const Offset least = node(model, BIYOS_OP_SUM, {x}, {0.0, 1.0 / kHuge});
-    return node(model, BIYOS_OP_ACOS, {node(model, BIYOS_OP_EXP, {least})});
-}
-
-Offset sqrt_edge(Model &model, Offset x)
-{
-    return node(model, BIYOS_OP_SQRT, {vanishing(model, x)});
-}
+constexpr Shape kRatio{.name = "ratio", .operation = ratio, .argument = absorbed};
+constexpr Shape kPower{.name = "power", .operation = power, .argument = vanishing};
+constexpr Shape kRaised{.name = "raised", .operation = raised, .argument = vanishing};
 
 constexpr std::array kInside{
-    Shape{.name = "acos", .build = acos_inside},
-    Shape{.name = "asin", .build = asin_inside},
-    Shape{.name = "log", .build = log_inside},
-    Shape{.name = "sqrt", .build = sqrt_inside},
-    Shape{.name = "ratio", .build = ratio_inside},
-    Shape{.name = "power", .build = power_inside, .at = 0.0},
-    Shape{.name = "raised", .build = raised_inside, .at = 0.0},
-    Shape{.name = "branch", .build = branch_inside},
+    Shape{.name = "acos", .operation = applied<BIYOS_OP_ACOS>, .argument = decay},
+    Shape{.name = "asin", .operation = applied<BIYOS_OP_ASIN>, .argument = decay},
+    Shape{.name = "log", .operation = applied<BIYOS_OP_LOG>, .argument = itself},
+    Shape{.name = "sqrt", .operation = applied<BIYOS_OP_SQRT>, .argument = itself},
+    Shape{.name = "ratio", .operation = ratio, .argument = decay},
+    Shape{.name = "power", .operation = power, .argument = itself, .at = 0.0},
+    Shape{.name = "raised", .operation = raised, .argument = itself, .at = 0.0},
+    Shape{.name = "branch", .operation = branch, .argument = itself},
 };
 
 constexpr std::array kAcross{
-    Shape{.name = "acos", .build = acos_across},
-    Shape{.name = "asin", .build = asin_across},
-    Shape{.name = "log", .build = log_across},
-    Shape{.name = "sqrt", .build = sqrt_across},
-    Shape{.name = "ratio", .build = ratio_across},
-    Shape{.name = "power", .build = power_across},
-    Shape{.name = "raised", .build = raised_across},
-    Shape{.name = "branch", .build = branch_across},
+    Shape{.name = "acos", .operation = applied<BIYOS_OP_ACOS>, .argument = shrunk},
+    Shape{.name = "asin", .operation = applied<BIYOS_OP_ASIN>, .argument = shrunk},
+    Shape{.name = "log", .operation = applied<BIYOS_OP_LOG>, .argument = cancelled},
+    Shape{.name = "sqrt", .operation = applied<BIYOS_OP_SQRT>, .argument = cancelled},
+    kRatio,
+    kPower,
+    kRaised,
+    Shape{.name = "branch", .operation = branch, .argument = cancelled},
 };
 
-constexpr std::array kZeros{
-    Shape{.name = "ratio", .build = ratio_across},
-    Shape{.name = "power", .build = power_across},
-    Shape{.name = "raised", .build = raised_across},
-};
+constexpr std::array kZeros{kRatio, kPower, kRaised};
 
 constexpr std::array kEdge{
-    Shape{.name = "acos", .build = acos_edge},
-    Shape{.name = "sqrt", .build = sqrt_edge},
+    Shape{.name = "acos", .operation = applied<BIYOS_OP_ACOS>, .argument = least},
+    Shape{.name = "sqrt", .operation = applied<BIYOS_OP_SQRT>, .argument = vanishing},
 };
 
 Model pinned_with(const Shape &shape)
@@ -222,7 +167,8 @@ Model pinned_with(const Shape &shape)
     model.add_functions(std::array{0.0, 0.0},
                         std::array<Offset, 3>{0, 1, 1},
                         {{.variable = 0, .coefficient = 1.0}});
-    const Offset root = shape.build(model, model.add_variable_node(0));
+    const Offset argument = shape.argument(model, model.add_variable_node(0));
+    const Offset root = shape.operation(model, argument);
     model.attach_expressions(std::array<Index, 1>{1}, std::array{root});
     return model;
 }
@@ -267,7 +213,7 @@ TEST_P(DefinedTest, Inside)
     for (const Shape &shape : kInside)
     {
         SCOPED_TRACE(shape.name);
-        const Result result = solve(row_of(shape, kLevel));
+        const Result result = solve(row_of(shape, kCeiling));
         EXPECT_EQ(result.termination, TerminationStatus::Optimal);
         EXPECT_EQ(result.claim, Claim::Global);
         EXPECT_EQ(result.point.x, Reals{shape.at});
@@ -279,7 +225,7 @@ TEST_P(DefinedTest, Across)
     for (const Shape &shape : kAcross)
     {
         SCOPED_TRACE(shape.name);
-        const Result result = solve(row_of(shape, kLevel));
+        const Result result = solve(row_of(shape, kCeiling));
         EXPECT_EQ(result.termination, TerminationStatus::LocallySolved);
         EXPECT_EQ(result.claim, Claim::Local);
         EXPECT_EQ(result.point.x, Reals{shape.at});
@@ -291,7 +237,7 @@ TEST_P(DefinedTest, Edge)
     for (const Shape &shape : kEdge)
     {
         SCOPED_TRACE(shape.name);
-        EXPECT_NE(solve(row_of(shape, kLevel)).claim, Claim::Global);
+        EXPECT_NE(solve(row_of(shape, kCeiling)).claim, Claim::Global);
     }
 }
 

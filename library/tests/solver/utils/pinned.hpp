@@ -23,6 +23,7 @@ inline const std::vector<Real> kPlane{
     -0.88463474622948013,
 };
 constexpr Real kLevel = 0.1988321691281012;
+constexpr Real kHuge = 1e17;
 
 std::vector<Variable> pinned_at(const std::vector<Real> &point);
 Polynomial separable(const std::vector<Real> &linear, const std::vector<Real> &squares);
