@@ -5,11 +5,13 @@
 #include "core/text/text.hpp"
 #include "linalg/lu/source.hpp"
 #include "linalg/lu/update.hpp"
-#include "simplex/basis/repair.hpp"
+#include "linalg/sparse/columns.hpp"
 
 #include <algorithm>
 #include <array>
 #include <string>
+#include <utility>
+#include <vector>
 
 namespace biyos::simplex
 {
@@ -24,6 +26,12 @@ using linalg::lu::Counts;
 using linalg::lu::Update;
 
 constexpr Real kStore = 2.0;
+
+struct Padded
+{
+    Columns pattern;
+    std::vector<Index> chosen;
+};
 
 [[noreturn]] void refuse(const std::string &reason)
 {
@@ -52,6 +60,23 @@ void check_finite(std::span<const Real> x)
 Source source_of(const Columns &pattern, std::span<const Real> values) noexcept
 {
     return Source{.columns = pattern, .values = values, .logical = linalg::Logical::Negated};
+}
+
+Padded padded(const Columns &pattern, std::span<const Index> header)
+{
+    const Index empty = pattern.width();
+    std::vector<Offset> starts(pattern.starts().begin(), pattern.starts().end());
+    starts.push_back(pattern.entries());
+    std::vector<Index> rows(pattern.rows().begin(), pattern.rows().end());
+    std::vector<Index> chosen;
+    chosen.reserve(header.size());
+    for (const Index j : header)
+    {
+        const Index shifted = j < empty ? j : j + 1;
+        chosen.push_back(j == kVacant ? empty : shifted);
+    }
+    return Padded{.pattern = Columns(pattern.height(), std::move(starts), std::move(rows)),
+                  .chosen = std::move(chosen)};
 }
 
 }
