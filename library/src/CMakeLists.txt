@@ -450,6 +450,7 @@ add_library(biyos_internal ${internal_kind}
     simplex/ratio/flip.cpp
     solver/bricks.cpp
     solver/claim.cpp
+    solver/fit.cpp
     solver/judge.cpp
     solver/lp/form.cpp
     solver/mpcc/claim.cpp

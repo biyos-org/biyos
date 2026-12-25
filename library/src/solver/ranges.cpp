@@ -59,6 +59,11 @@ Interval Ranges::of(Index function) const
     return whole.is_empty() ? Interval::entire() : whole;
 }
 
+bool Ranges::polynomial(Index function) const
+{
+    return !covered_[to_size(function)] && model_.roots(function, function + 1).front() == kNoRoot;
+}
+
 bool Ranges::reaches(Index function, Real lower, Real upper) const
 {
     const Interval value = of(function);

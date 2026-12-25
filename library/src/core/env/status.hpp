@@ -44,6 +44,13 @@ enum class Claim
     Global = BIYOS_CLM_GLOBAL,
 };
 
+enum class Fit
+{
+    None,
+    Exact,
+    Tolerance,
+};
+
 std::string_view name_of(TerminationStatus status) noexcept;
 std::string_view name_of(ResultStatus status) noexcept;
 std::string_view name_of(Claim claim) noexcept;
