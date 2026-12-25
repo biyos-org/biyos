@@ -15,10 +15,10 @@
 #include "linalg/vector/norm.hpp"
 #include "model/model.hpp"
 #include "relax/prover.hpp"
+#include "solver/nlp/build/problem.hpp"
 #include "solver/nlp/lagrangian.hpp"
 #include "solver/nlp/magnitude.hpp"
 #include "solver/nlp/point.hpp"
-#include "solver/nlp/problem.hpp"
 #include "solver/result.hpp"
 
 #include <algorithm>

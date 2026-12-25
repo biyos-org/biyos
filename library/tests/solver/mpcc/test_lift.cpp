@@ -9,7 +9,7 @@
 #include "model/model.hpp"
 #include "models.hpp"
 #include "solver/mpcc/lift.hpp"
-#include "solver/nlp/problem.hpp"
+#include "solver/nlp/build/problem.hpp"
 
 #include <gtest/gtest.h>
 

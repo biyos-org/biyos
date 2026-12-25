@@ -7,6 +7,8 @@
 #include "core/options/lookup.hpp"
 #include "core/timing/timer.hpp"
 #include "derivatives.hpp"
+#include "equilibrium.hpp"
+#include "expr/forms/terms.hpp"
 #include "ipm/form/form.hpp"
 #include "ipm/form/problem.hpp"
 #include "linalg/sparse/columns.hpp"
@@ -14,17 +16,21 @@
 #include "model/evaluation/evaluation.hpp"
 #include "model/model.hpp"
 #include "models.hpp"
+#include "random.hpp"
 #include "refusal.hpp"
-#include "solver/nlp/problem.hpp"
+#include "solver/nlp/build/problem.hpp"
 
 #include <gtest/gtest.h>
 
+#include <algorithm>
 #include <array>
 #include <cmath>
 #include <cstddef>
 #include <memory>
+#include <numeric>
 #include <random>
 #include <span>
+#include <utility>
 #include <vector>
 
 namespace
@@ -38,15 +44,19 @@ using biyos::Evaluation;
 using biyos::Family;
 using biyos::Index;
 using biyos::kInfinity;
+using biyos::LinearTerm;
 using biyos::Lookup;
 using biyos::Model;
 using biyos::ObjectiveSense;
 using biyos::Offset;
+using biyos::QuadraticTerm;
 using biyos::Real;
 using biyos::Timing;
 using biyos::TimingTree;
 using biyos::to_offset;
 using biyos::to_size;
+using biyos::Variable;
+using biyos::ipm::Bounds;
 using biyos::ipm::Carrier;
 using biyos::ipm::Conic;
 using biyos::ipm::Form;
@@ -55,24 +65,33 @@ using biyos::solver::nlp::multiplier_starts_of;
 using biyos::solver::nlp::Problem;
 using biyos::solver::nlp::starts_of;
 using biyos::test::adapted;
+using biyos::test::add_function;
 using biyos::test::add_objective;
 using biyos::test::conic;
 using biyos::test::continuous;
+using biyos::test::Engine;
+using biyos::test::Equilibrium;
 using biyos::test::expect_derivatives;
 using biyos::test::expect_hessian;
 using biyos::test::failure;
 using biyos::test::gradient_of;
 using biyos::test::infeasible;
 using biyos::test::kEdge;
+using biyos::test::model_of;
 using biyos::test::overflowing;
+using biyos::test::pick;
+using biyos::test::Polynomial;
 using biyos::test::quadratic;
 using biyos::test::rows_of;
+using biyos::test::unit;
+using biyos::test::variable;
 
 using Reals = std::vector<Real>;
 
 const Reals kPoint{0.7, 1.3, 1.0, -0.4};
 constexpr unsigned kSeed = 17;
 constexpr int kDraws = 8;
+constexpr int kSamples = 200;
 constexpr Real kExact = 1e-12;
 
 using Indices = std::vector<Index>;
@@ -126,6 +145,16 @@ const std::array kDegenerates{
                .rows = 1},
 };
 
+void add_cone(Model &model,
+              ConeKind kind,
+              std::span<const Index> functions,
+              std::span<const Real> parameters = {})
+{
+    const std::array<Offset, 2> starts{0, to_offset(functions.size())};
+    const std::array<Offset, 2> parameter_starts{0, to_offset(parameters.size())};
+    model.add_cones(std::array{kind}, starts, functions, parameter_starts, parameters);
+}
+
 Model degenerate(const Degenerate &cone)
 {
     Model model;
@@ -136,10 +165,7 @@ Model degenerate(const Degenerate &cone)
                          {.variable = 1, .coefficient = -1.0},
                          {.variable = 0, .coefficient = 1.0},
                          {.variable = 1, .coefficient = 1.0}});
-    const std::array kinds{cone.kind};
-    const std::array<Offset, 2> starts{0, to_offset(cone.functions.size())};
-    const std::array<Offset, 2> parameter_starts{0, to_offset(cone.parameters.size())};
-    model.add_cones(kinds, starts, cone.functions, parameter_starts, cone.parameters);
+    add_cone(model, cone.kind, cone.functions, cone.parameters);
     return model;
 }
 
@@ -151,11 +177,43 @@ Model pinned_member()
         std::array{0.0, 0.0, 1.0},
         std::array<Offset, 4>{0, 1, 2, 2},
         {{.variable = 0, .coefficient = -1.0}, {.variable = 0, .coefficient = 1.0}});
-    const std::array kinds{ConeKind::Nonnegative, ConeKind::SecondOrder};
-    const std::array<Offset, 3> starts{0, 1, 3};
-    const std::array<Index, 3> functions{0, 1, 2};
-    const std::array<Offset, 3> parameter_starts{0, 0, 0};
-    model.add_cones(kinds, starts, functions, parameter_starts, {});
+    add_cone(model, ConeKind::Nonnegative, Indices{0});
+    add_cone(model, ConeKind::SecondOrder, Indices{1, 2});
+    return model;
+}
+
+Polynomial scaled(Index index, Real coefficient, Real constant)
+{
+    return {.constant = constant, .linear = {{.variable = index, .coefficient = coefficient}}};
+}
+
+Model coned(const std::vector<Variable> &variables,
+            ConeKind kind,
+            const std::vector<Polynomial> &members)
+{
+    Model model;
+    model.add_variables(variables);
+    Indices functions;
+    for (const Polynomial &member : members)
+    {
+        functions.push_back(add_function(model, member));
+    }
+    add_cone(model, kind, functions);
+    return model;
+}
+
+Model lifted()
+{
+    Model model = model_of(Equilibrium{
+        .variables = {continuous(-kEdge, kEdge), continuous(-kEdge, kEdge)},
+        .rows = {{.function = variable(0), .lower = -1.0, .upper = 1.0}},
+        .relations = {{.function = scaled(0, 2.0, 1.0), .multiplier = scaled(1, 3.0, 1.0)}}});
+    const Index sum = add_function(
+        model,
+        {.constant = -1.0,
+         .linear = {{.variable = 0, .coefficient = 1.0}, {.variable = 1, .coefficient = 2.0}}});
+    const Index constant = add_function(model, {.constant = 9.0});
+    add_cone(model, ConeKind::SecondOrder, Indices{constant, sum});
     return model;
 }
 
@@ -170,6 +228,12 @@ void expect_member(const Member &member, Carrier carrier, Index index, Real sign
 void expect_row(const Member &member, Index index)
 {
     expect_member(member, Carrier::Row, index, 1.0, 0.0);
+}
+
+void expect_bounds(const Bounds &bounds, const Reals &lower, const Reals &upper)
+{
+    EXPECT_EQ(Reals(bounds.lower.begin(), bounds.lower.end()), lower);
+    EXPECT_EQ(Reals(bounds.upper.begin(), bounds.upper.end()), upper);
 }
 
 Reals conic_values(const Reals &x)
@@ -214,6 +278,132 @@ Model bilinear()
     return model;
 }
 
+struct Stated
+{
+    ConeKind kind;
+    bool (*contains)(std::span<const Real> values);
+};
+
+Real norm(std::span<const Real> values)
+{
+    return std::sqrt(std::inner_product(values.begin(), values.end(), values.begin(), 0.0));
+}
+
+bool nonnegative(std::span<const Real> values)
+{
+    return std::ranges::all_of(values, [](Real value) { return value >= 0.0; });
+}
+
+bool second_order(std::span<const Real> values)
+{
+    return values[0] >= norm(values.subspan(1));
+}
+
+bool rotated(std::span<const Real> values)
+{
+    const Real tail = norm(values.subspan(2));
+    return nonnegative(values.first(2)) && 2.0 * values[0] * values[1] >= tail * tail;
+}
+
+const std::array kStated{
+    Stated{.kind = ConeKind::Nonnegative, .contains = nonnegative},
+    Stated{.kind = ConeKind::SecondOrder, .contains = second_order},
+    Stated{.kind = ConeKind::Rotated, .contains = rotated},
+};
+
+const std::vector<Variable> kOpen{continuous(-1.0, kInfinity),
+                                  continuous(-kInfinity, kInfinity),
+                                  continuous(-kInfinity, 1.5)};
+
+Real between(Engine &engine, Real lower, Real upper)
+{
+    return lower + (upper - lower) * unit(engine);
+}
+
+Reals scattered(Engine &engine)
+{
+    Reals x(kOpen.size());
+    std::ranges::generate(x, [&engine] { return between(engine, -2.0, 2.0); });
+    return x;
+}
+
+std::vector<Polynomial> mixed(Engine &engine)
+{
+    const Real sign = pick(engine, 2) == 0 ? 1.0 : -1.0;
+    const Real slope = sign * between(engine, 0.5, 2.0);
+    const Real shift = between(engine, -1.0, 1.0);
+    const Real constant = between(engine, 0.0, 2.0);
+    const Real weight = between(engine, -1.0, 1.0);
+    const Real curvature = between(engine, 0.5, 1.0);
+    std::vector<Polynomial> members{
+        variable(0),
+        scaled(1, slope, shift),
+        {.constant = constant},
+        {.constant = 0.5,
+         .linear = {{.variable = 0, .coefficient = 1.0}, {.variable = 2, .coefficient = weight}}},
+        {.constant = 0.0,
+         .linear = {{.variable = 1, .coefficient = 0.5}},
+         .quadratic = {{.row = 2, .column = 2, .coefficient = curvature}}},
+    };
+    for (std::size_t k = members.size(); k > 1; --k)
+    {
+        std::swap(members[k - 1], members[pick(engine, k)]);
+    }
+    return members;
+}
+
+Real value_at(const Polynomial &polynomial, const Reals &x)
+{
+    Real value = polynomial.constant;
+    for (const LinearTerm &term : polynomial.linear)
+    {
+        value += term.coefficient * x[to_size(term.variable)];
+    }
+    for (const QuadraticTerm &term : polynomial.quadratic)
+    {
+        value += term.coefficient * x[to_size(term.row)] * x[to_size(term.column)];
+    }
+    return value;
+}
+
+bool stated_at(const Stated &cone, const std::vector<Polynomial> &members, const Reals &x)
+{
+    Reals values;
+    for (const Polynomial &member : members)
+    {
+        values.push_back(value_at(member, x));
+    }
+    return x[0] >= kOpen[0].lower && x[2] <= kOpen[2].upper && cone.contains(values);
+}
+
+bool inside(const Reals &values, const Bounds &bounds)
+{
+    for (std::size_t j = 0; j < values.size(); ++j)
+    {
+        if (values[j] < bounds.lower[j] || values[j] > bounds.upper[j])
+        {
+            return false;
+        }
+    }
+    return true;
+}
+
+bool lowered_at(const Stated &cone, Problem &problem, const Reals &x)
+{
+    const Reals rows = rows_of(problem, x);
+    bool held = inside(x, problem.variable_bounds()) && inside(rows, problem.row_bounds());
+    for (const Conic &conic : problem.cones())
+    {
+        Reals values;
+        for (const Member &member : conic.members)
+        {
+            values.push_back(member_value(member, x, rows));
+        }
+        held = held && cone.contains(values);
+    }
+    return held;
+}
+
 class ProblemTest : public ::testing::Test
 {
   protected:
@@ -236,12 +426,12 @@ TEST_F(ProblemTest, Shape)
     Problem problem = adapt(model);
     EXPECT_EQ(problem.shape().variables, 4);
     EXPECT_EQ(problem.shape().rows, 2);
-    const biyos::ipm::Bounds variables = problem.variable_bounds();
+    const Bounds variables = problem.variable_bounds();
     EXPECT_EQ(Reals(variables.lower.begin(), variables.lower.end()),
               (Reals{-kInfinity, 0.0, 1.0, -5.0}));
     EXPECT_EQ(Reals(variables.upper.begin(), variables.upper.end()),
               (Reals{kInfinity, 5.0, 1.0, 5.0}));
-    const biyos::ipm::Bounds rows = problem.row_bounds();
+    const Bounds rows = problem.row_bounds();
     EXPECT_EQ(Reals(rows.lower.begin(), rows.lower.end()), (Reals{2.0, 1.0}));
     EXPECT_EQ(Reals(rows.upper.begin(), rows.upper.end()), (Reals{2.0, kInfinity}));
     EXPECT_EQ(variables.own.size(), 4U);
@@ -432,13 +622,10 @@ TEST_F(ProblemTest, ConeRows)
     EXPECT_EQ(problem.shape().rows, 7);
     const auto rows = problem.functions().rows;
     EXPECT_EQ(Indices(rows.begin(), rows.end()), (Indices{0, 0, 0, 2, 4, 2, 4}));
-    const biyos::ipm::Bounds bounds = problem.row_bounds();
-    const Reals lower(bounds.lower.begin(), bounds.lower.end());
-    const Reals upper(bounds.upper.begin(), bounds.upper.end());
     const Real free = -kInfinity;
-    EXPECT_EQ(lower, (Reals{-1.0, 0.0, free, free, free, free, free}));
-    EXPECT_EQ(upper,
-              (Reals{1.0, kInfinity, kInfinity, kInfinity, kInfinity, kInfinity, kInfinity}));
+    expect_bounds(problem.row_bounds(),
+                  {-1.0, 0.0, free, free, free, free, free},
+                  {1.0, kInfinity, kInfinity, kInfinity, kInfinity, kInfinity, kInfinity});
     EXPECT_EQ(problem.multiplier_starts().rows.size(), 7U);
 }
 
@@ -446,10 +633,8 @@ TEST_F(ProblemTest, ConeBounds)
 {
     const Model model = conic();
     Problem problem = adapt(model);
-    const biyos::ipm::Bounds bounds = problem.variable_bounds();
-    EXPECT_EQ(Reals(bounds.lower.begin(), bounds.lower.end()), (Reals{0.0, 2.0, 0.0, -kInfinity}));
-    EXPECT_EQ(Reals(bounds.upper.begin(), bounds.upper.end()),
-              (Reals{kInfinity, 2.0, 1.5, kInfinity}));
+    const Bounds bounds = problem.variable_bounds();
+    expect_bounds(bounds, {0.0, 2.0, 0.0, -kInfinity}, {kInfinity, 2.0, 1.5, kInfinity});
     EXPECT_FALSE(std::signbit(bounds.lower[0]));
 }
 
@@ -514,9 +699,7 @@ TEST_F(ProblemTest, Degenerate)
         const Model model = degenerate(cone);
         Problem problem = adapt(model);
         EXPECT_TRUE(problem.cones().empty());
-        const biyos::ipm::Bounds bounds = problem.variable_bounds();
-        EXPECT_EQ(Reals(bounds.lower.begin(), bounds.lower.end()), cone.lower);
-        EXPECT_EQ(Reals(bounds.upper.begin(), bounds.upper.end()), cone.upper);
+        expect_bounds(problem.variable_bounds(), cone.lower, cone.upper);
         ASSERT_EQ(problem.shape().rows, cone.rows);
         if (cone.rows > 0)
         {
@@ -535,6 +718,97 @@ TEST_F(ProblemTest, PinnedMember)
     ASSERT_EQ(problem.cones().size(), 1U);
     expect_row(problem.cones()[0].members[0], 0);
     expect_row(problem.cones()[0].members[1], 1);
+}
+
+TEST_F(ProblemTest, ZeroCoefficient)
+{
+    const Polynomial padded{
+        .constant = -2.0,
+        .linear = {{.variable = 0, .coefficient = 0.0}, {.variable = 1, .coefficient = 2.0}}};
+    const Model model = coned({continuous(-5.0, 5.0), continuous(-5.0, 5.0)},
+                              ConeKind::Nonnegative,
+                              {scaled(0, 0.0, 0.0), padded});
+    Problem problem = adapt(model);
+    expect_bounds(problem.variable_bounds(), {-5.0, 1.0}, {5.0, 5.0});
+    expect_bounds(problem.row_bounds(), {0.0}, {kInfinity});
+}
+
+TEST_F(ProblemTest, TighterBound)
+{
+    const Model model = coned(
+        {continuous(2.0, kInfinity), continuous(-kInfinity, 3.0), continuous(-5.0, 5.0)},
+        ConeKind::Nonnegative,
+        {scaled(0, 1.0, -1.0), scaled(1, -1.0, 4.0), scaled(2, 1.0, -3.0), scaled(2, 1.0, -1.0)});
+    Problem problem = adapt(model);
+    expect_bounds(problem.variable_bounds(), {2.0, -kInfinity, 3.0}, {kInfinity, 3.0, 5.0});
+    EXPECT_EQ(problem.shape().rows, 0);
+}
+
+TEST_F(ProblemTest, QuadraticMember)
+{
+    Polynomial curve = variable(0);
+    curve.quadratic = {{.row = 0, .column = 0, .coefficient = 1.0}};
+    Model model = coned({continuous(-5.0, 5.0), continuous(-5.0, 5.0)},
+                        ConeKind::SecondOrder,
+                        {variable(1), curve});
+    add_cone(model, ConeKind::Nonnegative, Indices{1});
+    Problem problem = adapt(model);
+    expect_bounds(problem.variable_bounds(), {-5.0, -5.0}, {5.0, 5.0});
+    expect_bounds(problem.row_bounds(), {0.0, -kInfinity}, {kInfinity, kInfinity});
+    ASSERT_EQ(problem.cones().size(), 1U);
+    expect_member(problem.cones()[0].members[0], Carrier::Variable, 1, 1.0, 0.0);
+    expect_row(problem.cones()[0].members[1], 1);
+}
+
+TEST_F(ProblemTest, DistantRoot)
+{
+    const Model model = coned({continuous(-kInfinity, kInfinity), continuous(-5.0, 5.0)},
+                              ConeKind::SecondOrder,
+                              {variable(1), scaled(0, 1e-300, 1e300), scaled(0, 1e-300, -1e300)});
+    Problem problem = adapt(model);
+    ASSERT_EQ(problem.cones().size(), 1U);
+    expect_row(problem.cones()[0].members[1], 0);
+    expect_row(problem.cones()[0].members[2], 1);
+    TimingTree tree;
+    EXPECT_NO_THROW(Form::build(problem, lookup, Timing{env.stream(), tree}));
+}
+
+TEST_F(ProblemTest, LiftedRows)
+{
+    const Model model = lifted();
+    Problem problem = adapt(model);
+    const auto rows = problem.functions().rows;
+    EXPECT_EQ(Indices(rows.begin(), rows.end()), (Indices{1, 2, 3, 5, 4}));
+    ASSERT_EQ(problem.cones().size(), 1U);
+    expect_row(problem.cones()[0].members[0], 3);
+    expect_row(problem.cones()[0].members[1], 4);
+    const Reals values = rows_of(problem, {1.0, 2.0, 0.0, 0.0});
+    EXPECT_EQ(values, (Reals{1.0, 3.0, 7.0, 9.0, 4.0}));
+}
+
+TEST_F(ProblemTest, LoweredSet)
+{
+    Engine engine(kSeed);
+    for (const Stated &cone : kStated)
+    {
+        int held = 0;
+        for (int draw = 0; draw < kDraws; ++draw)
+        {
+            const std::vector<Polynomial> members = mixed(engine);
+            const Model model = coned(kOpen, cone.kind, members);
+            Problem problem = adapt(model);
+            for (int point = 0; point < kSamples; ++point)
+            {
+                const Reals x = scattered(engine);
+                const bool stated = stated_at(cone, members, x);
+                EXPECT_EQ(lowered_at(cone, problem, x), stated)
+                    << "draw " << draw << " point " << point;
+                held += stated ? 1 : 0;
+            }
+        }
+        EXPECT_GT(held, kDraws);
+        EXPECT_LT(held, kDraws * kSamples / 2);
+    }
 }
 
 TEST_F(ProblemTest, Coneless)

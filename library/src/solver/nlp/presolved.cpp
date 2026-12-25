@@ -9,7 +9,7 @@
 #include "presolve/engine.hpp"
 #include "presolve/matrix.hpp"
 #include "presolve/reduction.hpp"
-#include "solver/nlp/problem.hpp"
+#include "solver/nlp/build/problem.hpp"
 
 #include <algorithm>
 #include <cstddef>

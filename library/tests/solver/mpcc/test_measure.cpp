@@ -11,8 +11,8 @@
 #include "model/model.hpp"
 #include "models.hpp"
 #include "solver/bricks.hpp"
+#include "solver/nlp/build/problem.hpp"
 #include "solver/nlp/point.hpp"
-#include "solver/nlp/problem.hpp"
 #include "solver/nlp/verify.hpp"
 #include "solver/result.hpp"
 

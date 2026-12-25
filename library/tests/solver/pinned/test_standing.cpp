@@ -9,7 +9,7 @@
 #include "model/evaluation/evaluation.hpp"
 #include "model/model.hpp"
 #include "pinned.hpp"
-#include "solver/nlp/problem.hpp"
+#include "solver/nlp/build/problem.hpp"
 #include "solver/pinned.hpp"
 
 #include <gtest/gtest.h>

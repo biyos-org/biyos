@@ -6,7 +6,7 @@
 #include "linalg/sparse/pattern.hpp"
 #include "presolve/engine.hpp"
 #include "presolve/reduction.hpp"
-#include "solver/nlp/problem.hpp"
+#include "solver/nlp/build/problem.hpp"
 
 #include <span>
 #include <vector>

@@ -151,16 +151,19 @@ Model hidden_rows()
 
 Model coned()
 {
-    const std::array columns{column(0.0, 5.0), column(1.0, 1.0), column(-1.0, 1.0)};
+    const std::array columns{column(0.0, 5.0), column(1.0, 1.0), column(1.0, 1.0)};
     const std::array lines{
         Line{.constant = 0.0,
              .terms = {{.variable = 0, .coefficient = 1.0}, {.variable = 1, .coefficient = 1.0}},
              .lower = 0.0,
              .upper = 4.0}};
     Model model = model_of(columns, lines);
+    model.add_functions(std::array{0.0},
+                        std::array<Offset, 2>{0, 1},
+                        {{.variable = 2, .coefficient = 1.0}});
     const std::array kinds{ConeKind::SecondOrder};
-    const std::array<Offset, 2> starts{0, 1};
-    const std::array<Index, 1> functions{0};
+    const std::array<Offset, 2> starts{0, 2};
+    const std::array<Index, 2> functions{0, 1};
     const std::array<Offset, 2> parameter_starts{0, 0};
     model.add_cones(kinds, starts, functions, parameter_starts, {});
     return model;
@@ -321,6 +324,7 @@ TEST_F(EngineTest, Cones)
     const Reduction reduction = reduced(engine, coned());
     EXPECT_FALSE(reduction.conflict.has_value());
     EXPECT_TRUE(reduction.steps.empty());
+    EXPECT_TRUE(reduction.matrix.column_entries(2).empty());
     EXPECT_FALSE(reduction.matrix.column(1).booked);
     EXPECT_FALSE(reduction.matrix.column(2).booked);
     EXPECT_TRUE(reduction.matrix.row(0).kept);

@@ -23,8 +23,8 @@
 #include "solver/mpcc/lift.hpp"
 #include "solver/mpcc/measure.hpp"
 #include "solver/nlp/audit.hpp"
+#include "solver/nlp/build/problem.hpp"
 #include "solver/nlp/presolved.hpp"
-#include "solver/nlp/problem.hpp"
 #include "solver/nlp/referee.hpp"
 #include "solver/result.hpp"
 
