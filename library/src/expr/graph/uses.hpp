@@ -20,6 +20,8 @@ class Uses
     void extend(const Graph &graph);
 
   private:
+    void add(const Graph &graph, Offset node);
+
     std::vector<std::uint8_t> counts_;
 };
 

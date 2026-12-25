@@ -2,6 +2,7 @@
 
 #include "core/numbers.hpp"
 #include "expr/graph/graph.hpp"
+#include "expr/graph/identity.hpp"
 
 #include <cstddef>
 #include <cstdint>
@@ -37,14 +38,27 @@ void Uses::extend(const Graph &graph)
     counts_.resize(to_size(graph.size()), 0);
     for (Offset node = start; node < graph.size(); ++node)
     {
+        if (is_identity(graph, node))
+        {
+            continue;
+        }
         for (const Offset child : graph.children(node))
         {
-            std::uint8_t &n = counts_[to_size(child)];
-            if (n < kShared)
-            {
-                ++n;
-            }
+            add(graph, child);
         }
+    }
+}
+
+void Uses::add(const Graph &graph, Offset node)
+{
+    while (!shared(node))
+    {
+        ++counts_[to_size(node)];
+        if (!is_identity(graph, node))
+        {
+            return;
+        }
+        node = graph.children(node).front();
     }
 }
 

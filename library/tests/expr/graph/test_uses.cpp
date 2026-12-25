@@ -2,6 +2,7 @@
 #include "expr/graph/graph.hpp"
 #include "expr/graph/node.hpp"
 #include "expr/graph/uses.hpp"
+#include "graphs.hpp"
 
 #include <gtest/gtest.h>
 
@@ -16,6 +17,7 @@ using biyos::Graph;
 using biyos::Offset;
 using biyos::Operator;
 using biyos::Uses;
+using biyos::test::power;
 
 Offset unary(Graph &graph, Operator op, Offset child)
 {
@@ -105,4 +107,31 @@ TEST(UseTest, ManyParents)
     }
     uses.extend(graph);
     EXPECT_TRUE(uses.shared(y));
+}
+
+TEST(UseTest, UnitPower)
+{
+    Graph graph;
+    const Offset x = graph.add_variable(0);
+    const Offset y = graph.add_variable(1);
+    const Offset z = graph.add_variable(2);
+    const Offset w = graph.add_variable(3);
+    const Offset one = power(graph, power(graph, x, 1.0), 1.0);
+    unary(graph, Operator::Sin, one);
+    unary(graph, Operator::Cos, one);
+    unary(graph, Operator::Sin, power(graph, y, 1.0));
+    unary(graph, Operator::Cos, power(graph, y, 1.0));
+    unary(graph, Operator::Sin, power(graph, z, 1.0));
+    power(graph, z, 1.0);
+    power(graph, w, 1.0);
+    power(graph, w, 1.0);
+    Uses uses(graph);
+    EXPECT_TRUE(uses.shared(one));
+    EXPECT_TRUE(uses.shared(x));
+    EXPECT_TRUE(uses.shared(y));
+    EXPECT_FALSE(uses.shared(z));
+    EXPECT_FALSE(uses.shared(w));
+    unary(graph, Operator::Tan, z);
+    uses.extend(graph);
+    EXPECT_TRUE(uses.shared(z));
 }
