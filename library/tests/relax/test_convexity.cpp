@@ -12,6 +12,7 @@
 #include "expr/analysis/curvature/shape.hpp"
 #include "model/evaluation/evaluation.hpp"
 #include "model/model.hpp"
+#include "quadratics.hpp"
 #include "random.hpp"
 #include "relax/convexity.hpp"
 #include "relax/extended/relaxation.hpp"
@@ -66,6 +67,7 @@ using biyos::test::draw_model;
 using biyos::test::Engine;
 using biyos::test::kCross;
 using biyos::test::kSquare;
+using biyos::test::near_singular;
 using biyos::test::Quadratic;
 using biyos::test::shifted;
 using biyos::test::square;
@@ -75,6 +77,7 @@ constexpr Real kSlack = 1e-9;
 constexpr int kDraws = 400;
 constexpr int kTrials = 40;
 constexpr int kModels = 200;
+constexpr Index kWide = 2000;
 constexpr unsigned kSeed = 1711;
 constexpr std::array kWeights{0.25, 0.5, 0.75};
 
@@ -110,6 +113,17 @@ Quadratic form(Real xx, Real xy, Real yy)
     return {{.row = 0, .column = 0, .coefficient = xx},
             {.row = 0, .column = 1, .coefficient = xy},
             {.row = 1, .column = 1, .coefficient = yy}};
+}
+
+Quadratic separated(Real last)
+{
+    Quadratic terms = near_singular(1);
+    for (Index j = 2; j < kWide; ++j)
+    {
+        terms.push_back({.row = j, .column = j, .coefficient = 1.0});
+    }
+    terms.back().coefficient = last;
+    return terms;
 }
 
 Model bilinear()
@@ -299,6 +313,25 @@ TEST_F(ConvexityTest, Quadratic)
     EXPECT_EQ(verdict.curvature(tight), Curvature::Convex);
     EXPECT_EQ(verdict.curvature(loose), Curvature::Unknown);
     expect_sound(model);
+}
+
+TEST_F(ConvexityTest, Components)
+{
+    Model model;
+    model.add_variables(std::vector(biyos::to_size(kWide), continuous(-1.0, 1.0)));
+    Quadratic joined = separated(1.0);
+    joined.push_back({.row = kWide - 2, .column = kWide - 1, .coefficient = 3.0});
+    const Index bowl = add_function(model, {}, separated(1.0));
+    const Index padded = add_function(model, {}, separated(0.0));
+    const Index opposite = add_function(model, {}, separated(-1.0));
+    const Index indefinite = add_function(model, {}, joined);
+    add_objective(model, bowl, ObjectiveSense::Minimize);
+    const Convexity verdict = convexity(model);
+    EXPECT_TRUE(verdict.convex());
+    EXPECT_EQ(verdict.curvature(bowl), Curvature::Convex);
+    EXPECT_EQ(verdict.curvature(padded), Curvature::Convex);
+    EXPECT_EQ(verdict.curvature(opposite), Curvature::Unknown);
+    EXPECT_EQ(verdict.curvature(indefinite), Curvature::Unknown);
 }
 
 TEST_F(ConvexityTest, Singular)

@@ -736,7 +736,11 @@ TEST_F(IntegerTest, ProofStopped)
     };
     env.events().add_hook(EventKind::Span, EventLevel::Info, interrupt);
     const Mixed mixed = bounded();
-    const Result result = solve(mixed);
+    Model model = built(mixed);
+    model.add_quadratic_terms(std::array<Index, 1>{0},
+                              std::array<biyos::Offset, 2>{0, 1},
+                              {{.row = 0, .column = 1, .coefficient = 1.0}});
+    const Result result = solve(std::move(model));
     expect_ending(result, {.status = TerminationStatus::UserStop, .claim = Claim::None});
     expect_nothing(result, mixed);
     EXPECT_EQ(result.nodes, 0);

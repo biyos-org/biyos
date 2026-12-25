@@ -197,6 +197,28 @@ bool definite(const linalg::Report &report, Index size) noexcept
     return exact && report.delayed == 0 && report.inertia.positive == size;
 }
 
+bool positive(Hessian hessian,
+              linalg::LinearSolver &solver,
+              Timing timing,
+              const Deadline *deadline)
+{
+    const Index size = hessian.pattern.size();
+    const bool separable = hessian.values.size() == to_size(size);
+    if (separable)
+    {
+        return true;
+    }
+    const std::vector<Real> unit(to_size(size), 1.0);
+    const linalg::Report &analysed = solver.analyse(hessian.pattern, {.scale = unit}, timing);
+    const std::optional<Real> amount = shift_of(size, analysed.statistics.stored);
+    if (!amount)
+    {
+        return false;
+    }
+    shift(hessian, *amount);
+    return definite(solver.factor(hessian.values, timing, deadline), size);
+}
+
 }
 
 Curvature quadratic_curvature(std::span<const QuadraticTerm> terms,
@@ -227,15 +249,7 @@ Curvature quadratic_curvature(std::span<const QuadraticTerm> terms,
     {
         return Curvature::Unknown;
     }
-    const std::vector<Real> unit(to_size(size), 1.0);
-    const linalg::Report &analysed = solver.analyse(hessian.pattern, {.scale = unit}, timing);
-    const std::optional<Real> amount = shift_of(size, analysed.statistics.stored);
-    if (!amount)
-    {
-        return Curvature::Unknown;
-    }
-    shift(hessian, *amount);
-    if (!definite(solver.factor(hessian.values, timing, deadline), size))
+    if (!positive(std::move(hessian), solver, timing, deadline))
     {
         return Curvature::Unknown;
     }

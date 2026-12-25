@@ -46,14 +46,16 @@ constexpr Index kDome = 2;
 constexpr Index kSaddle = 3;
 constexpr std::array<Real, 4> kFirst{0.0, 1.0, -1.0, 1.0};
 constexpr std::array<Real, 4> kSecond{0.0, 1.0, -1.0, -1.0};
+constexpr Real kProduct = 0.5;
 
-void add_squares(Model &model, Index function)
+void add_quadratic(Model &model, Index function)
 {
     const Real first = kFirst[biyos::to_size(function)];
     const Real second = kSecond[biyos::to_size(function)];
     model.add_quadratic_terms(std::array{function},
-                              std::array<Offset, 2>{0, 2},
+                              std::array<Offset, 2>{0, 3},
                               {{.row = 0, .column = 0, .coefficient = first},
+                               {.row = 0, .column = 1, .coefficient = kProduct},
                                {.row = 1, .column = 1, .coefficient = second}});
 }
 
@@ -67,7 +69,7 @@ Model shapes()
                         {{.variable = 0, .coefficient = 1.0}});
     for (const Index function : {kBowl, kDome, kSaddle})
     {
-        add_squares(model, function);
+        add_quadratic(model, function);
     }
     for (const Index function : {kLine, kBowl, kDome, kSaddle})
     {

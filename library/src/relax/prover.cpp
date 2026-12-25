@@ -11,8 +11,8 @@
 #include "linalg/factor/factor.hpp"
 #include "model/model.hpp"
 #include "model/utils/linear.hpp"
+#include "relax/components.hpp"
 #include "relax/expressions.hpp"
-#include "relax/quadratic.hpp"
 
 #include <optional>
 
@@ -48,8 +48,9 @@ Prover::Prover(const Model &model,
                Timing timing,
                const Deadline *deadline)
     : model_(model), shapes_(shapes_of(model, Tolerances(lookup))),
-      solver_(registry.select<linalg::LinearSolver>(lookup)), covered_(covered_functions(model)),
-      found_(to_size(model.n_functions())), timing_(timing), deadline_(deadline)
+      solver_(registry.select<linalg::LinearSolver>(lookup)),
+      components_(model.n_variables(), *solver_, timing, deadline),
+      covered_(covered_functions(model)), found_(to_size(model.n_functions()))
 {
 }
 
@@ -87,7 +88,7 @@ Curvature Prover::prove(Index function)
         return Curvature::Unknown;
     }
     const auto terms = model_.quadratic_terms(function, function + 1);
-    return common(expression, quadratic_curvature(terms, *solver_, timing_, deadline_));
+    return common(expression, components_.curvature(terms));
 }
 
 }

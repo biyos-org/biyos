@@ -3,6 +3,7 @@
 #include "core/env/env.hpp"
 #include "core/env/error.hpp"
 #include "core/numbers.hpp"
+#include "core/numeric/limits.hpp"
 #include "core/options/lookup.hpp"
 #include "core/timing/deadline.hpp"
 #include "core/timing/timer.hpp"
@@ -12,12 +13,15 @@
 #include "linalg/dense/tile.hpp"
 #include "linalg/factor/factor.hpp"
 #include "linalg/sparse/pattern.hpp"
+#include "quadratics.hpp"
+#include "random.hpp"
 
 #include <gtest/gtest.h>
 
 #include <array>
 #include <cmath>
-#include <cstdint>
+#include <cstddef>
+#include <limits>
 #include <memory>
 #include <random>
 #include <span>
@@ -33,6 +37,7 @@ using biyos::Env;
 using biyos::Error;
 using biyos::ErrorKind;
 using biyos::Index;
+using biyos::kInfinity;
 using biyos::Offset;
 using biyos::QuadraticTerm;
 using biyos::Real;
@@ -44,6 +49,10 @@ using biyos::linalg::Part;
 using biyos::linalg::Pattern;
 using biyos::linalg::Report;
 using biyos::linalg::Tile;
+using biyos::test::Engine;
+using biyos::test::Integers;
+using biyos::test::quadratic_of;
+using biyos::test::singular_gram;
 
 using Capabilities = LinearSolver::Capabilities;
 using Terms = std::vector<QuadraticTerm>;
@@ -52,11 +61,13 @@ constexpr std::array kSizes{3000, 10000};
 constexpr std::array kSlopes{0.1, 1.3, 7.1};
 constexpr int kDraws = 500;
 constexpr int kLargestGram = 31;
-constexpr int kFactorLimit = 9;
 constexpr int kBelow = 4;
 constexpr int kGap = 40;
+constexpr std::size_t kSize = 2;
+constexpr Real kNotNumber = std::numeric_limits<Real>::quiet_NaN();
 
 const Terms kBowl{{.row = 0, .column = 0, .coefficient = 1.0},
+                  {.row = 0, .column = 1, .coefficient = 0.5},
                   {.row = 1, .column = 1, .coefficient = 1.0}};
 
 Capabilities inertia()
@@ -162,45 +173,6 @@ Terms times(Terms terms, Real factor)
     return terms;
 }
 
-using Integers = std::vector<std::int64_t>;
-
-Integers gram_of(const Integers &factor, int rank, int size)
-{
-    Integers gram(static_cast<std::size_t>(size * size), 0);
-    for (int i = 0; i < size; ++i)
-    {
-        for (int j = 0; j < size; ++j)
-        {
-            for (int k = 0; k < rank; ++k)
-            {
-                const auto left = factor[static_cast<std::size_t>(k * size + i)];
-                const auto right = factor[static_cast<std::size_t>(k * size + j)];
-                gram[static_cast<std::size_t>(i * size + j)] += left * right;
-            }
-        }
-    }
-    return gram;
-}
-
-Terms terms_of(const Integers &gram, int size, Real shift)
-{
-    Terms terms;
-    for (int i = 0; i < size; ++i)
-    {
-        const auto diagonal = static_cast<Real>(gram[static_cast<std::size_t>(i * size + i)]);
-        terms.push_back({.row = i, .column = i, .coefficient = (diagonal + shift) / 2.0});
-        for (int j = i + 1; j < size; ++j)
-        {
-            const std::int64_t value = gram[static_cast<std::size_t>(i * size + j)];
-            if (value != 0)
-            {
-                terms.push_back({.row = i, .column = j, .coefficient = static_cast<Real>(value)});
-            }
-        }
-    }
-    return terms;
-}
-
 class ShiftTest : public testing::Test
 {
   protected:
@@ -213,7 +185,7 @@ class ShiftTest : public testing::Test
     std::unique_ptr<Env> env_ = biyos::test::linalg_env();
     TimingTree tree_;
     Timing timing_{env_->stream(), tree_};
-    std::mt19937_64 random_{20261222};
+    Engine random_{20261222};
 };
 
 TEST(QuadraticTest, Exact)
@@ -257,11 +229,27 @@ TEST(QuadraticTest, Unscaled)
 {
     Positive solver(inertia(), {});
     EXPECT_EQ(curvature(kBowl, solver), Curvature::Convex);
-    ASSERT_EQ(solver.scale().size(), kBowl.size());
+    ASSERT_EQ(solver.scale().size(), kSize);
     for (const Real scale : solver.scale())
     {
         EXPECT_DOUBLE_EQ(scale, 1.0);
     }
+}
+
+TEST(QuadraticTest, Squares)
+{
+    Positive solver(inertia(), {.delayed = 1});
+    Terms bowl{{.row = 0, .column = 0, .coefficient = 0x1p-70},
+               {.row = 1, .column = 1, .coefficient = 1.0},
+               {.row = 2, .column = 2, .coefficient = 1e300}};
+    EXPECT_EQ(curvature(bowl, solver), Curvature::Convex);
+    EXPECT_EQ(curvature(times(bowl, -1.0), solver), Curvature::Concave);
+    for (const Real last : {-1.0, 0.0, kInfinity, kNotNumber})
+    {
+        bowl.back().coefficient = last;
+        EXPECT_EQ(curvature(bowl, solver), Curvature::Unknown) << last;
+    }
+    EXPECT_TRUE(solver.values().empty());
 }
 
 TEST(QuadraticTest, Diagonal)
@@ -269,7 +257,9 @@ TEST(QuadraticTest, Diagonal)
     for (const Real coefficient : {0x1p-41, 0.3, 0.5, 0.75, 1.0, 1.5, 0x1p40})
     {
         Positive solver(inertia(), {});
-        const Terms bowl{{.row = 0, .column = 0, .coefficient = coefficient}};
+        const Terms bowl{{.row = 0, .column = 0, .coefficient = coefficient},
+                         {.row = 0, .column = 1, .coefficient = 0x1p-41},
+                         {.row = 1, .column = 1, .coefficient = 1.0}};
         EXPECT_EQ(curvature(bowl, solver), Curvature::Convex);
         EXPECT_LT(solver.values().front(), 1.0) << coefficient;
     }
@@ -277,7 +267,7 @@ TEST(QuadraticTest, Diagonal)
 
 TEST(QuadraticTest, Shift)
 {
-    const auto size = static_cast<Offset>(kBowl.size());
+    const auto size = static_cast<Offset>(kSize);
     for (const Offset stored : {Offset{0}, Offset{1000}})
     {
         Positive solver(inertia(), {.stored = stored});
@@ -312,6 +302,7 @@ TEST_F(ShiftTest, Arrow)
 TEST_F(ShiftTest, Uneven)
 {
     const Terms bowl{{.row = 0, .column = 0, .coefficient = 0x1p-70},
+                     {.row = 0, .column = 1, .coefficient = 0x1p-35},
                      {.row = 1, .column = 1, .coefficient = 1.0}};
     EXPECT_EQ(verdict(bowl), Curvature::Convex);
     EXPECT_EQ(verdict(times(bowl, -1.0)), Curvature::Concave);
@@ -361,22 +352,15 @@ TEST_F(ShiftTest, Definite)
 TEST_F(ShiftTest, Gram)
 {
     std::uniform_int_distribution<int> sizes(2, kLargestGram);
-    std::uniform_int_distribution<std::int64_t> entries(-kFactorLimit, kFactorLimit);
     for (int draw = 0; draw < kDraws; ++draw)
     {
         const int size = sizes(random_);
-        const int rank = size - 1;
-        Integers factor(static_cast<std::size_t>(rank * size));
-        for (std::int64_t &entry : factor)
-        {
-            entry = entries(random_);
-        }
-        const Integers gram = gram_of(factor, rank, size);
+        const Integers gram = singular_gram(random_, size);
         const Real gap = std::ldexp(1.0, -kGap);
-        const Terms indefinite = terms_of(gram, size, -gap);
+        const Terms indefinite = quadratic_of(gram, size, -gap);
         EXPECT_NE(verdict(indefinite), Curvature::Convex) << draw;
         EXPECT_NE(verdict(times(indefinite, -1.0)), Curvature::Concave) << draw;
-        EXPECT_NE(verdict(terms_of(gram, size, gap)), Curvature::Concave) << draw;
+        EXPECT_NE(verdict(quadratic_of(gram, size, gap)), Curvature::Concave) << draw;
     }
 }
 
