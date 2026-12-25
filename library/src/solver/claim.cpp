@@ -132,7 +132,7 @@ Real claim(stopping::Report &report,
     const Tolerances tolerances(lookup);
     if (provably_met(solved, tolerances, timing))
     {
-        stopping::prove(report, solved.objective, bound, tolerances);
+        stopping::prove(report, solved.objective, bound, solved.problem.sense(), tolerances);
     }
     return bound;
 }

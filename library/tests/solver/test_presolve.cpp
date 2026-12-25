@@ -1005,7 +1005,7 @@ TEST_F(PresolveTest, SmallScaleGap)
                     .upper = kInfinity,
                     .cost = 1.0};
     const Result reduced = solve(lone_model(lone));
-    EXPECT_EQ(reduced.termination, TerminationStatus::LocallySolved);
+    EXPECT_EQ(reduced.termination, TerminationStatus::Optimal);
     EXPECT_NEAR(reduced.point.x[0], 1.0, kCoarse);
 }
 

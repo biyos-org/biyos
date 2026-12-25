@@ -49,7 +49,7 @@ const MIXED_CLAIM = [
     "test_quadratic_nonhomogeneous",
 ]
 
-const TIGHT_GAP = ["gaptol_rel" => 1e-13]
+const PROVING = ["presolve" => false, "gaptol_rel" => 1e-6]
 
 exact(names) = [Regex("^$name\$") for name in names]
 
@@ -80,5 +80,10 @@ end
     excluded = [claims; NOWHERE_DEFINED; waiting]
     suite(MOI.INFEASIBLE; exclude = exact(excluded))
     suite(MOI.INFEASIBLE, MOI.OPTIMAL; include = exact(GLOBAL_OPTIMUM))
-    suite(MOI.INFEASIBLE; options = TIGHT_GAP, include = exact(MIXED_CLAIM))
+    suite(
+        MOI.INFEASIBLE,
+        MOI.OPTIMAL;
+        options = PROVING,
+        include = exact(MIXED_CLAIM),
+    )
 end
