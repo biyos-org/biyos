@@ -114,12 +114,12 @@ Real last_accepted(const Tolerances &tolerances, Real side, Real bound, Band own
     return inside;
 }
 
-bool exceeds(Real x, Real bound, Band own)
+int excess_sign(Real x, Real bound, Band own)
 {
     const Real scale = Tolerances::scale_of(bound);
     const std::array absolute{Term{x, 1.0}, Term{bound, -1.0}, Term{own.absolute, -1.0}};
     const std::array relative{Term{x, 1.0}, Term{bound, -1.0}, Term{own.relative, -scale}};
-    return exact_sign(absolute) > 0 && exact_sign(relative) > 0;
+    return (std::min)(exact_sign(absolute), exact_sign(relative));
 }
 
 void expect_sides(const Tolerances &tolerances, Real bound, Band own)
@@ -130,8 +130,8 @@ void expect_sides(const Tolerances &tolerances, Real bound, Band own)
     const Real reach = Tolerances::scale_of(bound) + tolerances.allowance(bound, own);
     EXPECT_EQ(assured.lower, -assured.upper);
     EXPECT_GE(assured.upper, bound);
-    EXPECT_FALSE(exceeds(assured.upper, bound, own));
-    EXPECT_TRUE(exceeds(std::nextafter(accepted.upper, kInfinity), bound, own));
+    EXPECT_LE(excess_sign(assured.upper, bound, own), 0);
+    EXPECT_GE(excess_sign(accepted.upper, bound, own), 0);
     EXPECT_LE(accepted.upper - assured.upper, kSlack * kEpsilon * reach);
 }
 
@@ -473,7 +473,7 @@ TEST(ToleranceTest, Assured)
 {
     const Tolerances tolerances = defaults();
     std::mt19937_64 random(kSeed);
-    std::vector<Real> bounds{0.0, 1e-6, -1e-6, 1.0, -1.0, std::nextafter(1.0, 2.0), 2.99999997};
+    std::vector<Real> bounds{0.0, 1e-6, -1e-6, 1.0, -1.0, 1.0 + kEpsilon, 2.99999997, 60.0, 1e9};
     for (int draw = 0; draw < kDraws; ++draw)
     {
         bounds.push_back(drawn(random, -kModest, kModest));
@@ -486,7 +486,8 @@ TEST(ToleranceTest, Assured)
                                Band{size, 0.0},
                                Band{0.0, 0.0},
                                Band{0.0, 1e-8},
-                               Band{1e-6, 0.0}})
+                               Band{1e-6, 0.0},
+                               Band{1e-6, 1e-8}})
         {
             expect_sides(tolerances, bound, own);
         }
