@@ -15,6 +15,7 @@
 #include <cstddef>
 #include <optional>
 #include <span>
+#include <vector>
 
 namespace biyos::solver
 {
@@ -74,12 +75,14 @@ Standing standing_of(const nlp::Problem &problem,
     ranges.place(box, tolerances);
     const std::span<const Index> rows = problem.functions().rows;
     const ipm::Bounds sides = problem.row_bounds();
+    const std::vector<bool> defined = ranges.defined();
     Standing standing;
     for (std::size_t i = 0; i < rows.size(); ++i)
     {
         const Interval value = ranges.of(rows[i]);
+        const Interval proved = defined[to_size(rows[i])] ? value : Interval::entire();
         const std::optional<Miss> miss = miss_of(i, value, sides, tolerances);
-        standing.met = standing.met && met(i, value, sides, tolerances);
+        standing.met = standing.met && met(i, proved, sides, tolerances);
         if (miss && (!standing.miss || miss->support > standing.miss->support))
         {
             standing.miss = miss;

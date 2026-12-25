@@ -420,6 +420,7 @@ biyos_add_test(test_solver
     solver/mpcc/test_lift.cpp
     solver/mpcc/test_measure.cpp
     solver/mpcc/test_solve.cpp
+    solver/pinned/test_defined.cpp
     solver/pinned/test_ending.cpp
     solver/pinned/test_fit.cpp
     solver/pinned/test_standing.cpp
