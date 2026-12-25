@@ -15,6 +15,7 @@
 #include <gtest/gtest.h>
 
 #include <array>
+#include <cmath>
 #include <initializer_list>
 #include <tuple>
 #include <vector>
@@ -137,11 +138,27 @@ Offset opposite(Model &model, Offset x)
     return node(model, BIYOS_OP_DIV, {number(model, -1.0), x});
 }
 
+Offset grown(Model &model, Offset x)
+{
+    return cancelled(model, node(model, BIYOS_OP_EXP, {x}));
+}
+
+Offset dented(Model &model, Offset x)
+{
+    const Offset hole = node(model, BIYOS_OP_EXP, {opposite(model, x)});
+    return node(model,
+                BIYOS_OP_SUM,
+                {hole, node(model, BIYOS_OP_CPOW, {x}, {2.0})},
+                {0.0, 1.0, 1.0});
+}
+
 constexpr Shape kRatio{.name = "ratio", .operation = ratio, .argument = absorbed};
 constexpr Shape kPower{.name = "power", .operation = power, .argument = vanishing};
 constexpr Shape kRaised{.name = "raised", .operation = raised, .argument = vanishing};
 
 constexpr Shape kLog{.name = "log", .operation = applied<BIYOS_OP_LOG>, .argument = itself};
+constexpr Shape kGrown{.name = "grown", .operation = applied<BIYOS_OP_LOG>, .argument = grown};
+constexpr Shape kDent{.name = "dent", .operation = dented, .argument = itself};
 constexpr Shape kHole{
     .name = "hole",
     .operation = applied<BIYOS_OP_EXP>,
@@ -181,6 +198,11 @@ constexpr std::array kEdge{
 Variable whole(Real lower, Real upper) noexcept
 {
     return {.kind = VariableKind::Integer, .lower = lower, .upper = upper};
+}
+
+Variable step_from(Real lower)
+{
+    return continuous(lower, std::nextafter(lower, kInfinity));
 }
 
 Model model_with(const Shape &shape, const Variable &x)
@@ -349,6 +371,31 @@ TEST_P(DefinedTest, Objective)
     }
 }
 
+TEST_P(DefinedTest, Hole)
+{
+    const Result result = solve(objective_of(kHole, fixed(kHole)));
+    expect_ended(result, TerminationStatus::NotSolved, Claim::None);
+    EXPECT_EQ(result.point.x, Reals{0.0});
+}
+
+TEST_P(AnswerTest, Step)
+{
+    for (const Shape &shape : kAcross)
+    {
+        SCOPED_TRACE(shape.name);
+        const Result result = solve(row_of(shape, step_from(shape.at)));
+        expect_ended(result, TerminationStatus::LocallySolved, Claim::Local);
+    }
+    const Result result = solve(row_of(kLog, step_from(kLog.at)));
+    expect_ended(result, TerminationStatus::Optimal, Claim::Global);
+}
+
+TEST_P(AnswerTest, Zeros)
+{
+    const Result result = solve(row_of(kGrown, continuous(-0.0, 0.0)));
+    expect_ended(result, TerminationStatus::LocallySolved, Claim::Local);
+}
+
 TEST_P(AnswerTest, Hole)
 {
     const Result held = solve(row_of(kHole, whole(0.0, 1.0), 0.5));
@@ -356,6 +403,12 @@ TEST_P(AnswerTest, Hole)
     EXPECT_EQ(held.point.x, Reals{0.0});
     const Result free = solve(row_of(kHole, whole(0.0, 1.0), kInfinity));
     expect_ended(free, TerminationStatus::Optimal, Claim::Global);
+}
+
+TEST_P(AnswerTest, Dent)
+{
+    const Result result = solve(objective_of(kDent, continuous(-1.0, 1.0)));
+    expect_ended(result, TerminationStatus::NotSolved, Claim::None);
 }
 
 TEST_P(AnswerTest, Unconverged)

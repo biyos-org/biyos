@@ -7,6 +7,7 @@
 #include "core/numeric/tolerances.hpp"
 #include "core/options/lookup.hpp"
 #include "core/options/options.hpp"
+#include "core/stopping/global.hpp"
 #include "core/stopping/stopping.hpp"
 #include "core/timing/deadline.hpp"
 #include "core/timing/timer.hpp"
@@ -238,6 +239,12 @@ Result continuous(const Root &root, const Method &method, const Deadline &deadli
                         .point = point,
                         .objective = objective};
     const Real bound = claim(report, solved, registry, lookup, deadline, timing);
+    if (stopping::converged(report))
+    {
+        const Tolerances tolerances(lookup);
+        const Claim warrant = warrant_of(problem, root.model, point.x, tolerances, timing);
+        stopping::restrain(report, warrant);
+    }
     return result_of(std::move(point), objective, bound, std::move(report));
 }
 
