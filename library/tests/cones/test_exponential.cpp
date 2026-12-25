@@ -23,6 +23,7 @@ using biyos::kTiniest;
 using biyos::Real;
 using biyos::Tolerances;
 using biyos::test::agrees;
+using biyos::test::Depth;
 using biyos::test::dual_exponential_at;
 using biyos::test::Engine;
 using biyos::test::Harness;
@@ -84,13 +85,6 @@ const std::vector<Step> kSteps{
     {.shape = kDual, .u = {1.0, 9e-20, -1e-20}, .du = {1e300, 1e-23, 1e-23}, .length = 1e3},
     {.shape = kDual, .u = {kTiniest, 3.0, -kTiniest}, .du = {1.0, -1.0, -kTiniest}, .length = 3.0},
     {.shape = kDual, .u = {1e-300, 0.0, -1e-301}, .du = {1.0, -1e-306, 0.0}, .length = kLate},
-};
-
-struct Depth
-{
-    Shape shape;
-    Reals u;
-    Real margin;
 };
 
 const std::vector<Depth> kDepths{

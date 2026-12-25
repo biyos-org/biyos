@@ -28,6 +28,13 @@ struct Spot
     Real depth;
 };
 
+struct Depth
+{
+    Shape shape;
+    Reals u;
+    Real margin;
+};
+
 inline constexpr Shape kExponential{.kind = ConeKind::Exponential, .dimension = 3};
 inline constexpr Shape kDualExponential{.kind = ConeKind::DualExponential, .dimension = 3};
 
