@@ -38,7 +38,6 @@ class Judge
     std::vector<Real> floor_;
     std::vector<Real> share_;
     std::vector<Real> units_;
-    Real target_ = 0.0;
 };
 
 }

@@ -54,14 +54,13 @@ void Judge::aim(const Residual &residual,
                 const Leeway &leeway,
                 Real target) noexcept
 {
-    target_ = target;
     residual.scales(b, units_);
     std::ranges::transform(leeway.share, share_.begin(), known);
     const Real spread = std::sqrt(static_cast<Real>(std::ranges::count_if(share_, positive)));
     for (std::size_t i = 0; i < units_.size(); ++i)
     {
-        const Real least = (std::max)(Tolerances::half_digits(units_[i]), kSmallest);
-        floor_[i] = (std::max)(known(leeway.floor[i]), least);
+        const Real held = (std::max)(Tolerances::half_digits(units_[i]), known(target * units_[i]));
+        floor_[i] = (std::max)({known(leeway.floor[i]), held, kSmallest});
         units_[i] = positive(share_[i]) ? floor_[i] + share_[i] / spread : floor_[i];
     }
 }
@@ -83,7 +82,7 @@ Judge::Verdict Judge::verdict(const Backward &backward,
     return {
         .backward = backward,
         .norm = norm,
-        .accepted = total <= 1.0 || backward.worst() <= target_,
+        .accepted = total <= 1.0,
     };
 }
 
