@@ -105,6 +105,25 @@ void add_at(std::span<const Real> sums,
     }
 }
 
+void subtract_run(std::span<const Real> l, Real scale, std::span<Real> target) noexcept
+{
+    for (std::size_t i = 0; i < l.size(); ++i)
+    {
+        target[i] -= l[i] * scale;
+    }
+}
+
+void subtract_at(std::span<const Real> l,
+                 Real scale,
+                 std::span<const Index> places,
+                 std::span<Real> target) noexcept
+{
+    for (std::size_t i = 0; i < l.size(); ++i)
+    {
+        target[to_size(places[i])] -= l[i] * scale;
+    }
+}
+
 class Strip
 {
   public:
@@ -115,6 +134,9 @@ class Strip
   private:
     Index place_of(const Factored &source, Index i) const noexcept;
     Index reach(const Factored &source, Index column) const noexcept;
+    bool locate(const Factored &source, Range rows) noexcept;
+    void absorb_single(const Factored &source, Range columns) noexcept;
+    void apply_single(const Factored &source, Range rows, Range columns) noexcept;
     void absorb(const Factored &source, Range columns);
     void sum(const Factored &source, Range rows, Range columns, Range terms);
     void add(const Factored &source, Range rows, Range columns) noexcept;
@@ -143,6 +165,16 @@ Index Strip::reach(const Factored &source, Index column) const noexcept
     return static_cast<Index>(found - source.rows.begin());
 }
 
+bool Strip::locate(const Factored &source, Range rows) noexcept
+{
+    const std::size_t height = to_size(rows.size());
+    for (std::size_t i = 0; i < height; ++i)
+    {
+        places_[i] = place_of(source, rows.first + to_index(i));
+    }
+    return places_[height - 1] - places_[0] == rows.size() - 1;
+}
+
 void Strip::absorb(const Factored &source)
 {
     const Index last = reach(source, absorption_.last);
@@ -152,8 +184,45 @@ void Strip::absorb(const Factored &source)
     }
 }
 
+void Strip::absorb_single(const Factored &source, Range columns) noexcept
+{
+    const Index height = source.l.rows();
+    for (Index i = columns.first; i < height; i += kRows)
+    {
+        apply_single(source, {.first = i, .last = (std::min)(i + kRows, height)}, columns);
+    }
+}
+
+void Strip::apply_single(const Factored &source, Range rows, Range columns) noexcept
+{
+    const bool run = locate(source, rows);
+    const std::span<const Real> l = source.l.column(0);
+    const Real pivot = source.d.main[0];
+    for (Index j = columns.first; j < columns.last; ++j)
+    {
+        const std::size_t first = to_size((std::max)(j, rows.first));
+        const auto places = std::span(places_).subspan(first - to_size(rows.first));
+        const auto below = l.subspan(first, to_size(rows.last) - first);
+        const Real scale = l[to_size(j)] * pivot;
+        const auto target = absorption_.target.column(place_of(source, j));
+        if (run)
+        {
+            subtract_run(below, scale, target.subspan(to_size(places.front())));
+        }
+        else
+        {
+            subtract_at(below, scale, places, target);
+        }
+    }
+}
+
 void Strip::absorb(const Factored &source, Range columns)
 {
+    if (source.l.columns() == 1)
+    {
+        absorb_single(source, columns);
+        return;
+    }
     const Index height = source.l.rows();
     Group group{};
     while (group.terms.last < source.l.columns())
@@ -185,11 +254,7 @@ void Strip::sum(const Factored &source, Range rows, Range columns, Range terms)
 void Strip::add(const Factored &source, Range rows, Range columns) noexcept
 {
     const std::size_t height = to_size(rows.size());
-    for (std::size_t i = 0; i < height; ++i)
-    {
-        places_[i] = place_of(source, rows.first + to_index(i));
-    }
-    const bool run = places_[height - 1] - places_[0] == rows.size() - 1;
+    const bool run = locate(source, rows);
     for (Index j = 0; j < columns.size(); ++j)
     {
         const std::size_t first = rows.first == columns.first ? to_size(j) : 0;
