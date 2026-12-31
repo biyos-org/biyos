@@ -10,6 +10,7 @@
 #include "ipm/form/form.hpp"
 #include "ipm/form/iterate.hpp"
 #include "ipm/form/residuals.hpp"
+#include "ipm/newton/leeway.hpp"
 #include "linalg/dense/inertia.hpp"
 #include "linalg/factor/factor.hpp"
 #include "linalg/refine/refine.hpp"
@@ -76,7 +77,7 @@ class Kkt : public Brick
     };
 
     void require(Stage stage, std::string_view operation, std::string_view after) const;
-    const Residuals *leeway() const noexcept;
+    const Residuals *leeway(const Residuals &residuals) noexcept;
     bool withdraws();
     void record(const std::optional<linalg::Refinement> &refinement) noexcept;
 
@@ -109,15 +110,13 @@ class Kkt : public Brick
                                                         Timing timing) = 0;
 
     Tolerances tolerances_;
-    const Form *form_ = nullptr;
-    const Blocks *blocks_ = nullptr;
     linalg::LinearSolver *solver_ = nullptr;
     const Deadline *deadline_ = nullptr;
     std::span<const Real> matrix_{};
     Stage stage_ = Stage::Prepared;
     linalg::Inertia expected_{};
     Delta retained_{};
-    Residuals noise_{Counts{}, 0};
+    std::optional<Leeway> leeway_;
     bool settling_ = false;
     bool bare_ = false;
     Newton newton_{};

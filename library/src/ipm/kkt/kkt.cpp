@@ -9,6 +9,7 @@
 #include "ipm/form/form.hpp"
 #include "ipm/form/iterate.hpp"
 #include "ipm/form/residuals.hpp"
+#include "ipm/newton/leeway.hpp"
 #include "ipm/utils/prepared.hpp"
 #include "linalg/dense/inertia.hpp"
 #include "linalg/factor/factor.hpp"
@@ -33,11 +34,9 @@ void Kkt::prepare(const Form &form,
                   const Deadline *deadline)
 {
     const Timer timer(timing.stream, timing.tree, "ipm", "prepare");
-    form_ = &form;
-    blocks_ = &blocks;
     solver_ = &solver;
     deadline_ = deadline;
-    noise_ = Residuals(form.counts(), blocks.size());
+    leeway_.emplace(form, blocks, tolerances_);
     expected_ = do_prepare(form, blocks, solver, timing);
     stage_ = Stage::Prepared;
 }
@@ -55,7 +54,7 @@ bool Kkt::assemble(const Iterate &iterate,
     settling_ = delta.c > 0.0;
     if (settling_)
     {
-        measure_noise(*form_, *blocks_, values, iterate, tolerances_, noise_);
+        leeway_->measure(values, iterate);
         kept = {.w = delta.w, .c = 0.0};
     }
     matrix_ = do_assemble(iterate, values, hessian, delta, kept);
@@ -84,7 +83,8 @@ Newton Kkt::solve(const Residuals &residuals, Real mu, Iterate &direction, Timin
     require(Stage::Factored, "solve", "factor");
     do
     {
-        newton_.refinement = do_solve(residuals, leeway(), mu, *solver_, direction, timing);
+        newton_.refinement =
+            do_solve(residuals, leeway(residuals), mu, *solver_, direction, timing);
     } while (withdraws());
     record(newton_.refinement);
     return newton_;
@@ -96,7 +96,8 @@ Newton Kkt::refine(const Residuals &residuals, Real mu, Iterate &direction, Timi
     require(Stage::Factored, "refine", "factor");
     do
     {
-        newton_.refinement = do_refine(residuals, leeway(), mu, *solver_, direction, timing);
+        newton_.refinement =
+            do_refine(residuals, leeway(residuals), mu, *solver_, direction, timing);
     } while (withdraws());
     record(newton_.refinement);
     return newton_;
@@ -113,9 +114,9 @@ void Kkt::require(Stage stage, std::string_view operation, std::string_view afte
     }
 }
 
-const Residuals *Kkt::leeway() const noexcept
+const Residuals *Kkt::leeway(const Residuals &residuals) noexcept
 {
-    return settling_ ? &noise_ : nullptr;
+    return settling_ ? &leeway_->grant(residuals) : nullptr;
 }
 
 bool Kkt::withdraws()

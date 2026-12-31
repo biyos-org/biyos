@@ -311,6 +311,7 @@ biyos_add_test(test_ipm
     ipm/kkt/test_kkt.cpp
     ipm/kkt/test_normal.cpp
     ipm/kkt/test_rows.cpp
+    ipm/newton/test_leeway.cpp
     ipm/newton/test_slacks.cpp
     ipm/pairs/test_dynamic.cpp
     ipm/pairs/test_equilibrium.cpp

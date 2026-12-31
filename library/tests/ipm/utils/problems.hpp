@@ -35,6 +35,7 @@ Quadratic outside();
 Quadratic dependent();
 Quadratic inconsistent();
 Quadratic weak();
+Quadratic skewed();
 Quadratic merged();
 Quadratic clash();
 Quadratic saddle();

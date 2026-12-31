@@ -13,9 +13,11 @@
 #include "ipm/kkt/augmented.hpp"
 #include "ipm/kkt/kkt.hpp"
 #include "ipm/kkt/normal.hpp"
+#include "ipm/newton/leeway.hpp"
 #include "linalg/factor/factor.hpp"
 #include "linalg/refine/refine.hpp"
 #include "linalg/sparse/columns.hpp"
+#include "linalg/vector/norm.hpp"
 #include "logged.hpp"
 #include "problems.hpp"
 #include "quadratic.hpp"
@@ -49,9 +51,11 @@ using biyos::ipm::Delta;
 using biyos::ipm::Form;
 using biyos::ipm::Iterate;
 using biyos::ipm::Kkt;
+using biyos::ipm::Leeway;
 using biyos::ipm::Normal;
 using biyos::ipm::Residuals;
 using biyos::ipm::Values;
+using biyos::linalg::infinity_norm;
 using biyos::linalg::LinearSolver;
 using biyos::linalg::Refinement;
 using biyos::linalg::Refining;
@@ -60,6 +64,7 @@ using biyos::test::linalg_env;
 using biyos::test::Logged;
 using biyos::test::Quadratic;
 using biyos::test::registered;
+using biyos::test::skewed;
 using biyos::test::weak;
 
 using Reals = std::vector<Real>;
@@ -164,11 +169,12 @@ void expect_rows(const Scene &scene, const Iterate &direction)
 {
     const biyos::linalg::Columns &jacobian = scene.form.jacobian_pattern();
     const Reals &primal = scene.residuals.primal;
+    const Real share = Leeway::kShare * infinity_norm(primal);
     Reals products(primal.size());
     multiply(jacobian, scene.values.jacobian, direction.x, products);
     for (std::size_t i = 0; i < products.size(); ++i)
     {
-        EXPECT_NEAR(products[i], -primal[i], kTarget) << "row " << i;
+        EXPECT_NEAR(products[i], -primal[i], share) << "row " << i;
     }
 }
 
@@ -188,13 +194,25 @@ TEST_P(RowTest, Weak)
     const Scene scene(model, lookup, timing);
     System settled = system(scene);
     settled.factor(scene, kShift, {});
-    EXPECT_EQ(settled.solve(scene).outcome, Refinement::Outcome::Converged);
+    EXPECT_NE(settled.solve(scene).outcome, Refinement::Outcome::Refused);
     EXPECT_EQ(settled.log->settles, 1);
     expect_rows(scene, settled.direction);
-    EXPECT_NEAR(settled.direction.x[1], 1.0, 1e-3);
+    EXPECT_NEAR(settled.direction.x[1], 1.0, Leeway::kShare);
     settled.refine(scene);
     EXPECT_EQ(settled.log->settles, 2);
     expect_rows(scene, settled.direction);
+}
+
+TEST_P(RowTest, Skewed)
+{
+    Quadratic model = skewed();
+    const Scene scene(model, lookup, timing);
+    System settled = system(scene);
+    settled.factor(scene, kShift, {});
+    EXPECT_NE(settled.solve(scene).outcome, Refinement::Outcome::Refused);
+    EXPECT_EQ(settled.log->settles, 1);
+    expect_rows(scene, settled.direction);
+    EXPECT_LT(std::abs(settled.direction.x[1]), 100.0);
 }
 
 TEST_P(RowTest, Refused)

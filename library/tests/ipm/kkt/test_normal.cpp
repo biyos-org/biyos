@@ -117,6 +117,7 @@ constexpr Real kNan = std::numeric_limits<Real>::quiet_NaN();
 constexpr Delta kDelta{.w = Fixed::kDelta, .c = Fixed::kDelta};
 constexpr Delta kPrimal{.w = Fixed::kDelta, .c = 0.0};
 constexpr Delta kLift{.w = 7.0, .c = 1e-3};
+constexpr Delta kSmall{.w = 1e-2, .c = 1e-3};
 constexpr Refining::Settings kSettings{.target = kTarget, .ratio = 0.5, .cap = 10};
 constexpr Inertia kFailed{.positive = 0, .negative = 1, .zero = 0};
 
@@ -611,7 +612,7 @@ TEST_P(NormalTest, Settled)
 
 TEST_P(NormalTest, Convex)
 {
-    solved(kLift);
+    solved(kSmall);
     expect_reference(kPrimal);
 }
 

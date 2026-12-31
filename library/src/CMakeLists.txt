@@ -255,6 +255,7 @@ add_library(biyos_internal ${internal_kind}
     ipm/newton/border.cpp
     ipm/newton/constraints.cpp
     ipm/newton/entries.cpp
+    ipm/newton/leeway.cpp
     ipm/newton/refiner.cpp
     ipm/newton/scaling.cpp
     ipm/newton/slacks.cpp

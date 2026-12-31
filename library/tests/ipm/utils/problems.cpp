@@ -254,9 +254,18 @@ Quadratic inconsistent()
 Quadratic weak()
 {
     const std::vector<Row> rows{{.function = {.linear = {1.0, 0.0}, .quadratic = {}},
+                                 .bound = {.lower = 0.5, .upper = 0.5}},
+                                {.function = {.linear = {1.0, 1e-5}, .quadratic = {}},
+                                 .bound = {.lower = 0.500015, .upper = 0.500015}}};
+    return {{.linear = {0.0, 0.0}, .quadratic = kIdentity}, kFree, rows, Structure::Diagonal};
+}
+
+Quadratic skewed()
+{
+    const std::vector<Row> rows{{.function = {.linear = {1.0, 0.0}, .quadratic = {}},
                                  .bound = {.lower = 1.5, .upper = 1.5}},
                                 {.function = {.linear = {1.0, 1e-5}, .quadratic = {}},
-                                 .bound = {.lower = 1.500015, .upper = 1.500015}}};
+                                 .bound = {.lower = 1.51, .upper = 1.51}}};
     return {{.linear = {0.0, 0.0}, .quadratic = kIdentity}, kFree, rows, Structure::Diagonal};
 }
 
