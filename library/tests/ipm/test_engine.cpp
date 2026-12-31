@@ -579,6 +579,7 @@ struct Watch
     Reals slopes = {};
     Index rests = 0;
     bool silent = false;
+    Index lowerings = 0;
 };
 
 class Shifting final : public Barrier
@@ -593,6 +594,15 @@ class Shifting final : public Barrier
     {
         watch_.probes += all_finite(probe.direction(0.5 * mu)) ? 1 : 0;
         return watch_.update ? 0.5 * mu : mu;
+    }
+    Real do_rested(Real mu, const Subproblem &) noexcept override
+    {
+        if (watch_.lowerings == 0)
+        {
+            return mu;
+        }
+        --watch_.lowerings;
+        return 0.5 * mu;
     }
     Real do_accepted(Real mu) noexcept override { return watch_.accepted ? 0.5 * mu : mu; }
     void do_reset() noexcept override { ++watch_.clears; }
@@ -2851,6 +2861,19 @@ TEST_F(EngineTest, Rested)
     expect_stuck(outcome, kRested);
     EXPECT_EQ(outcome.iterations, 2);
     EXPECT_TRUE(warnings.empty());
+}
+
+TEST_F(EngineTest, RestedLowered)
+{
+    options.set_string(Option::IpmBarrier, "shifting");
+    options.set_string(Option::IpmGlobalize, "resting");
+    watch.rests = kAlways;
+    watch.lowerings = 1;
+    Quadratic problem = boxed();
+    const Outcome outcome = solve(problem, {0.5, 0.5});
+    expect_stuck(outcome, kRested);
+    EXPECT_EQ(outcome.iterations, 5);
+    EXPECT_EQ(watch.lowerings, 0);
 }
 
 TEST_F(EngineTest, RestedLoose)

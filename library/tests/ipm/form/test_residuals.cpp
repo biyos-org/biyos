@@ -929,6 +929,16 @@ TEST_F(ResidualTest, Beyond)
     EXPECT_EQ((*inside.rows)[1].value, -0.5);
 }
 
+TEST_F(ResidualTest, Near)
+{
+    Quadratic problem = boxed();
+    Form built = form(problem);
+    run(built, boxed_iterate(built), 0.0);
+    EXPECT_FALSE(recorder->within(std::vector<Real>{0.0, 3.0}));
+    EXPECT_FALSE(recorder->within(std::vector<Real>{3.5, 0.0}));
+    EXPECT_TRUE(recorder->within(std::vector<Real>{0.0, 3.5}));
+}
+
 TEST_F(ResidualTest, FloorOverflow)
 {
     Quadratic problem = boxed();

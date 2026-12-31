@@ -393,6 +393,19 @@ stopping::Record Recorder::beyond(stopping::Record record,
     return record;
 }
 
+bool Recorder::within(std::span<const Real> rounding) const noexcept
+{
+    for (std::size_t i = 0; i < rows_.size(); ++i)
+    {
+        const Real value = nearest(rows_[i], rounding[i]);
+        if (!(value >= rows_[i].lower && value <= rows_[i].upper))
+        {
+            return false;
+        }
+    }
+    return true;
+}
+
 Real Recorder::support() const noexcept
 {
     const std::span<const Index> members = form_.layout().variables.members;

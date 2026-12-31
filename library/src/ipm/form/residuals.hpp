@@ -96,6 +96,7 @@ class Recorder
     stopping::Record beyond(stopping::Record record,
                             const Residuals &residuals,
                             const Residuals &rounding) noexcept;
+    bool within(std::span<const Real> rounding) const noexcept;
     Real share(const Values &values, const Iterate &iterate) noexcept;
     Real share(const Values &values, std::span<const Real> x) noexcept;
 

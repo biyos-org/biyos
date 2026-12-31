@@ -33,6 +33,7 @@
 namespace
 {
 
+using biyos::Band;
 using biyos::Claim;
 using biyos::Deadline;
 using biyos::Env;
@@ -77,6 +78,8 @@ constexpr Real kWeight = 2.0;
 constexpr Real kAllowance = kSide * 1e-6;
 constexpr Real kNear = 1e-5;
 constexpr Real kFar = 100.0;
+constexpr Real kNoise = 1e-6;
+constexpr Band kStrict{.absolute = 0.0, .relative = 0.0};
 constexpr std::array kGaps{1.25, 1.5, 1.75, 1.95};
 constexpr const char *kMoved =
     "the sides move within the feasibility tolerance and the solve restarts";
@@ -151,6 +154,46 @@ Quadratic pinned()
                       .own = {.absolute = 0.0, .relative = 1e-12}};
     const Row nearly{.function = {.linear = {1e4, -1.0}, .quadratic = {}}, .bound = exact};
     const std::vector<Row> rows{line(1.0, 0.0, 1.0), nearly};
+    return {objective, variables, rows};
+}
+
+Quadratic large(Real miss)
+{
+    const Function objective{.linear = {0.0, 1.0}, .quadratic = {}};
+    const std::vector<Bound> variables{{.lower = -kInfinity, .upper = kInfinity},
+                                       {.lower = 0.0, .upper = kInfinity}};
+    const std::vector<Row> rows{line(1.99, 0.0, 1.99 * 0x1p50 + miss)};
+    return {objective, variables, rows};
+}
+
+Quadratic parallel()
+{
+    const Function objective{.linear = {0.0, 0.0}, .quadratic = {}};
+    const std::vector<Bound> variables{{.lower = -kInfinity, .upper = kInfinity, .own = kStrict},
+                                       {.lower = -kInfinity, .upper = 1.0, .own = kStrict}};
+    const Row tight{
+        .function = {.linear = {387.7404094528733, -18.47250096689021}, .quadratic = {}},
+        .bound = {.lower = 609.2745985544092,
+                  .upper = 609.2745985544092,
+                  .own = {.absolute = 0.0, .relative = 6.216490559407818e-07}}};
+    const Row loose{
+        .function = {.linear = {67559034.75454564, -3218607.873722783}, .quadratic = {}},
+        .bound = {.lower = 106158597.83240181,
+                  .upper = 106158597.83240181,
+                  .own = {.absolute = 0.0, .relative = 1.0}}};
+    const std::vector<Row> rows{tight, loose};
+    return {objective, variables, rows};
+}
+
+Quadratic exact()
+{
+    const Function objective{.linear = {0.0, 0.0}, .quadratic = {}};
+    const std::vector<Bound> variables(2, {.lower = -kInfinity, .upper = kInfinity});
+    const Row open{.function = {.linear = {1.39e-4, 1.0}, .quadratic = {}},
+                   .bound = {.lower = -kInfinity, .upper = kInfinity}};
+    const Row row{.function = {.linear = {-6.4e-5, -300.0}, .quadratic = {}},
+                  .bound = {.lower = 1.0, .upper = 1.0, .own = kStrict}};
+    const std::vector<Row> rows{open, row};
     return {objective, variables, rows};
 }
 
@@ -416,6 +459,39 @@ TEST_F(SolveTest, Rested)
     EXPECT_NEAR(outcome.iterate.x[1], 1.0, kNear);
     EXPECT_EQ(count(kMoved), 1);
     EXPECT_EQ(count(kRested), 0);
+}
+
+TEST_F(SolveTest, Parallel)
+{
+    const Outcome outcome = solve(parallel());
+    EXPECT_EQ(outcome.report.status, TerminationStatus::LocallySolved);
+}
+
+TEST_F(SolveTest, Large)
+{
+    for (const Real miss : {0.25, 0.5, 0.75, 1.0})
+    {
+        SCOPED_TRACE(miss);
+        const Outcome outcome = solve(large(miss));
+        EXPECT_EQ(outcome.report.status, TerminationStatus::LocallySolved);
+        EXPECT_NEAR(outcome.iterate.x[1], 0.0, kNear);
+    }
+    EXPECT_EQ(count(kMoved), 0);
+}
+
+TEST_F(SolveTest, Exact)
+{
+    const Outcome outcome = solve(exact());
+    EXPECT_NE(outcome.report.status, TerminationStatus::LocallyInfeasible);
+    EXPECT_EQ(outcome.report.claim, Claim::None);
+}
+
+TEST_F(SolveTest, Noisy)
+{
+    options.set_double(Option::FdNoise, kNoise);
+    const Outcome solved = solve(mixed(1.5 * kAllowance));
+    EXPECT_EQ(solved.report.status, TerminationStatus::LocallySolved);
+    expect_missed(solve(equalities(2.2 * kAllowance)));
 }
 
 TEST_F(SolveTest, Refused)
