@@ -96,6 +96,54 @@ Mixed floored()
     return mixed;
 }
 
+Mixed unmatched()
+{
+    return {
+        .columns = {biyos::test::continuous(1.0, 3.0),
+                    biyos::test::continuous(-3.0, 0.0),
+                    biyos::test::integer(1.0, 3.0),
+                    biyos::test::integer(1.0, 3.0)},
+        .linear = {-3.0, 0.0, 2.0, -2.0},
+        .squares = {0.0, 1.0, 0.0, 0.0},
+        .rows = {{.linear = {-1.0, -1.0, -1.0, 3.0}, .squares = {}, .lower = -1.0, .upper = -1.0},
+                 {.linear = {3.0, 1.0, 0.0, 0.0},
+                  .squares = {},
+                  .lower = -biyos::kInfinity,
+                  .upper = 4.0}},
+        .sense = biyos::ObjectiveSense::Minimize};
+}
+
+Mixed crowded()
+{
+    const auto unit = biyos::test::continuous(0.0, 1.0);
+    return {
+        .columns = {biyos::test::continuous(-100.0, 100.0),
+                    unit,
+                    unit,
+                    unit,
+                    biyos::test::integer(0.0, 1.0)},
+        .linear = {10.0, 0.0, 0.0, 0.0, 0.0},
+        .squares = {0.0, 1.0, 0.0, 0.0, 0.0},
+        .rows = {{.linear = {1.0, 0.0, 0.0, 0.0, 0.0}, .squares = {}, .lower = 2.0, .upper = 2.0},
+                 {.linear = {1.0, 1.0, 1.0, 1.0, 0.0},
+                  .squares = {},
+                  .lower = 4.0,
+                  .upper = biyos::kInfinity},
+                 {.linear = {0.0, 1.0, 1.0, 0.0, 0.0},
+                  .squares = {},
+                  .lower = -biyos::kInfinity,
+                  .upper = 1.0},
+                 {.linear = {0.0, 0.0, 1.0, 1.0, 0.0},
+                  .squares = {},
+                  .lower = -biyos::kInfinity,
+                  .upper = 1.0},
+                 {.linear = {0.0, 1.0, 0.0, 1.0, 0.0},
+                  .squares = {},
+                  .lower = -biyos::kInfinity,
+                  .upper = 1.0}},
+        .sense = biyos::ObjectiveSense::Minimize};
+}
+
 Mixed ring(Mixed mixed, Real radius)
 {
     mixed.rows.push_back(
@@ -446,6 +494,28 @@ TEST_F(NodeTest, Refuted)
         EXPECT_FALSE(solved.converged);
         EXPECT_EQ(solved.evaluation.outcome, Outcome::Infeasible);
         EXPECT_TRUE(solved.evaluation.proved);
+    }
+}
+
+TEST_F(NodeTest, Restored)
+{
+    const std::array lower{1.0, -3.0, 1.0, 1.0};
+    const std::array upper{3.0, 0.0, 2.0, 3.0};
+    Rig rig(built(unmatched()));
+    const NodeResult solved = rig.solve(lower, upper);
+    EXPECT_EQ(solved.evaluation.outcome, Outcome::Infeasible);
+    EXPECT_TRUE(solved.evaluation.proved);
+}
+
+TEST_F(NodeTest, Crowded)
+{
+    for (const bool presolve : kPresolve)
+    {
+        Rig rig(built(crowded()), {.presolve = presolve});
+        const biyos::tree::Box whole = rig.node.box().value();
+        const NodeResult solved = rig.solve(whole.lower(), whole.upper());
+        EXPECT_EQ(solved.evaluation.outcome, Outcome::Infeasible) << presolve;
+        EXPECT_TRUE(solved.evaluation.proved) << presolve;
     }
 }
 

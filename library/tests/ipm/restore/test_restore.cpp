@@ -222,6 +222,19 @@ Quadratic unreachable()
     return {{.linear = {1.0}, .quadratic = {}}, variables, rows};
 }
 
+Quadratic beyond()
+{
+    const std::vector<Bound> variables{{.lower = 0.0, .upper = 1.0},
+                                       {.lower = -kInfinity, .upper = kInfinity}};
+    const std::vector<Row> rows{
+        {.function = {.linear = {1.0, 1.0}, .quadratic = {}},
+         .bound = {.lower = 4.0, .upper = kInfinity}},
+        {.function = {.linear = {1.0, -1.0}, .quadratic = {}},
+         .bound = {.lower = 0.0, .upper = kInfinity}},
+    };
+    return {{.linear = {5.0, 1.0}, .quadratic = {}}, variables, rows};
+}
+
 struct Gate
 {
     bool open = true;
@@ -294,6 +307,11 @@ class Lowered final : public Restoration
                     Timing timing) override
     {
         feasibility_.recover(inner, x, s, timing);
+    }
+
+    void do_multipliers(const Iterate &inner, Iterate &outer) override
+    {
+        feasibility_.multipliers(inner, outer);
     }
 
     Feasibility feasibility_;
@@ -1020,6 +1038,21 @@ TEST_F(RestorationTest, Infeasible)
     EXPECT_NEAR(outcome.iterate.x[0], 0.0, kNear);
     EXPECT_TRUE(texts(messages, EventLevel::Warning).empty());
     EXPECT_EQ(texts(messages, EventLevel::Debug), (Texts{kStarts, kEnds}));
+}
+
+TEST_F(RestorationTest, Certificate)
+{
+    options.set_string(Option::IpmGlobalize, "refused");
+    gate.open = false;
+    Quadratic problem = beyond();
+    const Outcome outcome = solve(problem, {0.5, 1.0}, "feasibility");
+    EXPECT_EQ(outcome.report.status, TerminationStatus::LocallyInfeasible);
+    const auto &[x, s, lambda, w] = outcome.iterate;
+    EXPECT_NEAR(x[0], 1.0, kNear);
+    for (const Real multiplier : {lambda[0], lambda[1], w[2], w[3], 0.5 * (w[1] - w[0])})
+    {
+        EXPECT_NEAR(multiplier / Feasibility::kPenalty, 1.0, kNear);
+    }
 }
 
 TEST_F(RestorationTest, Limited)

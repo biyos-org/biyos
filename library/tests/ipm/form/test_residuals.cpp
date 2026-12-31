@@ -273,7 +273,12 @@ class ResidualTest : public testing::Test
         Values values = built.values();
         built.evaluate(point.x, values, timing);
         Recorder judge(built, pairs, Tolerances(Lookup(options)));
-        return judge.share(values, point.x, {.rows = point.rows, .bounds = point.bounds});
+        Iterate iterate(built.counts(), pairs.size());
+        const std::vector<Real> none(iterate.w.size());
+        iterate.x = point.x;
+        iterate.lambda = point.rows;
+        pairs.take(point.bounds, none, iterate.w);
+        return judge.share(values, iterate);
     }
 
     Real share(Problem &problem, const std::vector<Real> &x)

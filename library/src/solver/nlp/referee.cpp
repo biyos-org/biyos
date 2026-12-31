@@ -65,6 +65,12 @@ Real complementarity_threshold(const stopping::Report &report)
     return check.verdict == stopping::Verdict::Skipped ? kInfinity : check.threshold;
 }
 
+bool has_ray(const stopping::Report &report) noexcept
+{
+    return stopping::detection_of(report) != nullptr ||
+           report.status == TerminationStatus::LocallyInfeasible;
+}
+
 bool feasible(const stopping::Report &report)
 {
     return check_of(report, stopping::kFeasibility).verdict == stopping::Verdict::Passed;
@@ -114,8 +120,8 @@ const Point &Referee::recover(const ipm::Iterate &iterate)
 
 const Point &Referee::recover(const ipm::Outcome &outcome)
 {
-    const bool detected = stopping::detection_of(outcome.report) != nullptr;
-    return detected ? restore(certificate(outcome.iterate)) : recover(outcome.iterate);
+    return has_ray(outcome.report) ? restore(certificate(outcome.iterate))
+                                   : recover(outcome.iterate);
 }
 
 const Point &Referee::restore(Point &point)

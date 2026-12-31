@@ -374,21 +374,20 @@ stopping::Ray Recorder::ray_of(const Values &values, const Iterate &iterate) noe
             .magnitude = magnitude_of(*coefficient_, farkas_.rows, net_.x)};
 }
 
-Real Recorder::share(const Values &values,
-                     std::span<const Real> x,
-                     const stopping::Multipliers &multipliers) noexcept
+Real Recorder::share(const Values &values, const Iterate &iterate) noexcept
 {
-    place(values, x);
+    place(values, iterate.x);
+    blocks_.multiply_transposed(iterate.w, net_.x, net_.s);
     Pull total;
     for (std::size_t i = 0; i < rows_.size(); ++i)
     {
-        add(total, stopping::pull_of(rows_[i], multipliers.rows[i], tolerances_));
+        add(total, stopping::pull_of(rows_[i], iterate.lambda[i], tolerances_));
     }
     const std::span<const Index> members = form_.layout().variables.members;
     for (std::size_t j = 0; j < members.size(); ++j)
     {
         const Entry &bound = bounds_[to_size(members[j])];
-        add(total, stopping::pull_of(bound, multipliers.bounds[j], tolerances_));
+        add(total, stopping::pull_of(bound, net_.x[j], tolerances_));
     }
     return total.distance / total.allowance;
 }

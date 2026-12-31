@@ -186,11 +186,6 @@ const Iterate &Engine::iterate() const noexcept
     return iterate_;
 }
 
-void Engine::net(Parts &parts) const noexcept
-{
-    blocks_.multiply_transposed(iterate_.w, parts.x, parts.s);
-}
-
 Problem *Engine::elastic()
 {
     return deadline_.reached() ? nullptr : roles_.restore->prepare(form_, timing_);
@@ -749,9 +744,10 @@ void Engine::stuck(const std::string &text)
 
 void Engine::missed()
 {
+    recovery_->multipliers(iterate_);
     if (form_.slices().empty())
     {
-        share_ = recorder_.share(values_, iterate_.x, recovery_->multipliers());
+        share_ = recorder_.share(values_, iterate_);
     }
 }
 

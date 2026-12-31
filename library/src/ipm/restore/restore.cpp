@@ -31,4 +31,10 @@ void Restoration::recover(const Iterate &inner, std::span<Real> x, std::span<Rea
     do_recover(inner, x, s, timing);
 }
 
+void Restoration::multipliers(const Iterate &inner, Iterate &outer)
+{
+    check_prepared(prepared_, "restore", "multipliers");
+    do_multipliers(inner, outer);
+}
+
 }

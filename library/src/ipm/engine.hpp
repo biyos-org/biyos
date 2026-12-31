@@ -100,7 +100,6 @@ class Engine
     Outcome run(std::span<const Real> start, Index first, Exit *referee);
     Resumed resume(const Iterate &from, Real mu, Index first, Exit &exit);
     const Iterate &iterate() const noexcept;
-    void net(Parts &parts) const noexcept;
 
   private:
     enum class Factoring

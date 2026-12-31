@@ -403,4 +403,15 @@ void Feasibility::do_recover(const Iterate &inner,
     follow(rows_, form.layout().rows, form.relaxed().s, s);
 }
 
+void Feasibility::do_multipliers(const Iterate &inner, Iterate &outer)
+{
+    const std::size_t lower = elastic_->form().finite().x.lower.size();
+    const std::size_t elastic = 2 * inner.lambda.size();
+    const std::span<const Real> z = inner.w;
+    const std::span<Real> w = outer.w;
+    std::ranges::copy(inner.lambda, outer.lambda.begin());
+    std::ranges::copy(z.first(lower), w.begin());
+    std::ranges::copy(z.subspan(lower + elastic), w.subspan(lower).begin());
+}
+
 }
