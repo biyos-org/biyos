@@ -1,0 +1,56 @@
+#pragma once
+
+#include "core/numbers.hpp"
+#include "linalg/dense/tile.hpp"
+#include "linalg/kernel/kernel.hpp"
+
+#include <cstddef>
+#include <span>
+
+namespace biyos::linalg
+{
+
+class Window
+{
+  public:
+    static constexpr Index kPending = 32;
+
+    static std::size_t room_of(Index largest);
+
+    Window(Kernel &kernel, Tile<Real> front, std::span<Index> permutation, std::span<Real> panel);
+
+    Index first() const noexcept { return first_; }
+    Index end() const noexcept { return end_; }
+
+    Index bring(Index c);
+    void exchange(Index i, Index j);
+    void eliminate(const Diagonal &d);
+    void skip();
+    void flush();
+
+  private:
+    Index pending() const noexcept { return first_ - base_; }
+
+    void check(Index c, Index limit) const
+    {
+        if (c < first_ || c >= limit)
+        {
+            refuse(c, limit);
+        }
+    }
+
+    [[noreturn]] void refuse(Index c, Index limit) const;
+    void swap(Index i, Index j);
+    void refresh(Index c);
+    void reserve(Index size);
+
+    Kernel &kernel_;
+    Tile<Real> front_;
+    std::span<Index> permutation_;
+    Tile<Real> panel_;
+    Index base_ = 0;
+    Index first_ = 0;
+    Index end_ = 0;
+};
+
+}

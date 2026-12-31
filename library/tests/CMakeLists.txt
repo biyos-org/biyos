@@ -363,6 +363,7 @@ biyos_add_test(test_linalg
     linalg/factor/utils/solutions.cpp
     linalg/factor/utils/spy.cpp
     linalg/front/test_step.cpp
+    linalg/front/test_window.cpp
     linalg/kernel/test_kernel.cpp
     linalg/kernel/test_tiled.cpp
     linalg/lu/test_growth.cpp

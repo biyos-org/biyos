@@ -288,6 +288,7 @@ add_library(biyos_internal ${internal_kind}
     linalg/factor/lapack.cpp
     linalg/factor/multifrontal.cpp
     linalg/front/step.cpp
+    linalg/front/window.cpp
     linalg/kernel/blas.cpp
     linalg/kernel/kernel.cpp
     linalg/kernel/native.cpp
