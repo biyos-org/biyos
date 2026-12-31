@@ -13,13 +13,18 @@ namespace biyos::linalg
 namespace
 {
 
+[[noreturn]] void refuse(Index index, Index n)
+{
+    throw Error(ErrorKind::InvalidArgument,
+                "interchange",
+                "index " + text_of(index) + " is outside " + text_of(n) + " rows");
+}
+
 void check_index(Index index, Index n)
 {
     if (index < 0 || index >= n)
     {
-        throw Error(ErrorKind::InvalidArgument,
-                    "interchange",
-                    "index " + text_of(index) + " is outside " + text_of(n) + " rows");
+        refuse(index, n);
     }
 }
 
