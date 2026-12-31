@@ -128,6 +128,7 @@ add_library(biyos_internal ${internal_kind}
     expr/evaluation/threads/sweeps.cpp
     expr/evaluation/threads/team.cpp
     expr/forms/canonical.cpp
+    expr/forms/monomials.cpp
     expr/forms/terms.cpp
     expr/graph/builder.cpp
     expr/graph/compact.cpp

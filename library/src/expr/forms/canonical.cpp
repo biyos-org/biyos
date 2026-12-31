@@ -6,7 +6,7 @@
 #include "core/numeric/identical.hpp"
 #include "core/numeric/zero.hpp"
 #include "core/text/text.hpp"
-#include "expr/forms/factors.hpp"
+#include "expr/forms/monomials.hpp"
 #include "expr/forms/terms.hpp"
 #include "expr/graph/graph.hpp"
 #include "expr/graph/identity.hpp"
@@ -14,7 +14,6 @@
 #include "expr/graph/uses.hpp"
 
 #include <algorithm>
-#include <array>
 #include <cmath>
 #include <cstddef>
 #include <string>
@@ -29,24 +28,12 @@ namespace
 
 constexpr Real kSquare = 2.0;
 constexpr Real kUnit = 1.0;
-constexpr std::size_t kDegree = 2;
-constexpr Offset kNoFactor = -1;
 
 struct Item
 {
     Offset node;
     Real factor;
     bool root;
-};
-
-struct Monomial
-{
-    Real coefficient;
-    bool fits;
-    std::array<Index, kDegree> variables;
-    std::size_t degree;
-    Offset compound;
-    std::size_t n_compounds;
 };
 
 void check_uses(const Uses &uses, Offset node)
@@ -77,43 +64,6 @@ bool scales(const Graph &graph, Offset sum, Real factor) noexcept
         }
     }
     return true;
-}
-
-void add_constant(Real constant, Monomial &monomial)
-{
-    monomial.fits = monomial.fits && product_fits(monomial.coefficient, constant);
-    monomial.coefficient *= constant;
-}
-
-void add_factor(const Graph &graph, Offset factor, Monomial &monomial)
-{
-    if (graph.op(factor) != Operator::Variable)
-    {
-        monomial.compound = factor;
-        ++monomial.n_compounds;
-        return;
-    }
-    if (monomial.degree < kDegree)
-    {
-        monomial.variables[monomial.degree] = graph.variable(factor);
-    }
-    ++monomial.degree;
-}
-
-Monomial monomial_of(const Graph &graph, Offset node, Real factor)
-{
-    Monomial monomial{
-        .coefficient = factor,
-        .fits = true,
-        .variables = {},
-        .degree = 0,
-        .compound = kNoFactor,
-        .n_compounds = 0,
-    };
-    const auto scale = [&monomial](Real constant) { add_constant(constant, monomial); };
-    const auto take = [&](Offset child) { add_factor(graph, child, monomial); };
-    visit_factors(graph, node, scale, take);
-    return monomial;
 }
 
 Parts whole(Offset node)
