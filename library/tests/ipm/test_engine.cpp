@@ -215,6 +215,7 @@ constexpr Real kLarge = 10.0;
 constexpr std::size_t kMoves = 200;
 constexpr std::string_view kMoved = "the bounds at the point move within the feasibility tolerance";
 constexpr std::string_view kRested = "the last steps prove no progress";
+constexpr std::string_view kRefused = "the line search found no acceptable step";
 constexpr Index kAlways = 100;
 constexpr std::string_view kSingular =
     "the KKT matrix is singular, so its constraint block is shifted";
@@ -1106,6 +1107,13 @@ void expect_numeric(const Outcome &outcome)
     EXPECT_EQ(outcome.report.claim, Claim::None);
 }
 
+void expect_stuck(const Outcome &outcome, std::string_view text)
+{
+    expect_numeric(outcome);
+    EXPECT_EQ(outcome.stuck, text);
+    EXPECT_LE(outcome.share, 1.0);
+}
+
 class Strict final : public Exit
 {
   public:
@@ -1219,14 +1227,15 @@ class EngineTest : public testing::Test
     {
         Form form = Form::build(problem, lookup, timing);
         const Deadline deadline(lookup, env.clock(), env.interrupt());
-        return biyos::ipm::solve(form,
-                                 start,
-                                 env.registry(),
-                                 lookup,
-                                 Stopping::Kkt,
-                                 deadline,
-                                 timing,
-                                 referee);
+        Engine engine(form,
+                      roles_of(env.registry(), lookup, form, timing),
+                      env.registry(),
+                      lookup,
+                      Stopping::Kkt,
+                      slots_of(Stopping::Kkt),
+                      deadline,
+                      timing);
+        return engine.run(start, 0, referee);
     }
 
     Reals selected(Problem &problem, const Outcome &outcome)
@@ -1242,15 +1251,14 @@ class EngineTest : public testing::Test
     {
         options.set_string(Option::IpmGlobalize, "refused");
         const Outcome outcome = solve(problem, start);
-        expect_numeric(outcome);
+        expect_stuck(outcome, kRefused);
         const Check &feasibility = check_of(outcome.report, kFeasibility);
         EXPECT_EQ(feasibility.verdict, Verdict::Passed);
         EXPECT_NEAR(feasibility.value, kMissed, kTight);
-        ASSERT_EQ(messages.size(), 2U);
+        ASSERT_EQ(messages.size(), 1U);
         EXPECT_EQ(messages[0].level, EventLevel::Info);
         EXPECT_EQ(messages[0].module, "ipm");
         EXPECT_EQ(messages[0].text, kMoved);
-        EXPECT_EQ(messages[1].text, "the line search found no acceptable step");
         ASSERT_EQ(iterations.size(), 2U);
         EXPECT_GT(number(iterations[0], "primal"), 0.0);
         EXPECT_EQ(number(iterations[1], "primal"), 0.0);
@@ -1663,10 +1671,9 @@ TEST_F(EngineTest, Search)
     options.set_string(Option::IpmGlobalize, "refused");
     Quadratic problem = boxed();
     const Outcome outcome = solve(problem, {0.5, 0.5});
-    expect_numeric(outcome);
+    expect_stuck(outcome, kRefused);
     EXPECT_EQ(outcome.iterations, 0);
-    ASSERT_EQ(warnings.size(), 1U);
-    EXPECT_EQ(warnings[0].text, "the line search found no acceptable step");
+    EXPECT_TRUE(warnings.empty());
 }
 
 TEST_F(EngineTest, Loosened)
@@ -1695,10 +1702,10 @@ TEST_F(EngineTest, Rejudged)
     Quadratic problem = loose();
     Counting never(0);
     const Outcome outcome = solve(problem, {1.0 + kMissed, 0.0}, &never);
-    expect_numeric(outcome);
+    expect_stuck(outcome, kRefused);
     EXPECT_EQ(never.runs, 3);
     EXPECT_EQ(outcome.iterations, 1);
-    ASSERT_EQ(messages.size(), 2U);
+    ASSERT_EQ(messages.size(), 1U);
     EXPECT_EQ(messages[0].text, kMoved);
 }
 
@@ -1842,9 +1849,8 @@ TEST_F(EngineTest, Unstrengthened)
     options.set_string(Option::IpmGlobalize, "hesitant");
     options.set_string(Option::IpmCorrect, "retry");
     Quadratic problem = boxed();
-    expect_numeric(solve(problem, {0.5, 0.5}));
-    ASSERT_EQ(warnings.size(), 1U);
-    EXPECT_EQ(warnings[0].text, "the line search found no acceptable step");
+    expect_stuck(solve(problem, {0.5, 0.5}), kRefused);
+    EXPECT_TRUE(warnings.empty());
 }
 
 TEST_F(EngineTest, Inertia)
@@ -1852,9 +1858,8 @@ TEST_F(EngineTest, Inertia)
     options.set_string(Option::IpmCorrect, "fixed");
     Quadratic problem = concave();
     const Outcome outcome = solve(problem, {1.0});
-    expect_numeric(outcome);
-    ASSERT_EQ(warnings.size(), 1U);
-    EXPECT_EQ(warnings[0].text, "the KKT matrix has the wrong inertia");
+    expect_stuck(outcome, "the KKT matrix has the wrong inertia");
+    EXPECT_TRUE(warnings.empty());
 }
 
 TEST_F(EngineTest, Normal)
@@ -1957,12 +1962,11 @@ TEST_F(EngineTest, Null)
     const Real lower = 1e9;
     Quadratic problem = ray(10.0, lower);
     const Outcome outcome = solve(problem, {lower + 1.0});
-    expect_numeric(outcome);
+    expect_stuck(outcome, kRefused);
     EXPECT_TRUE(Tolerances(lookup).satisfies_lower(outcome.iterate.x[0], lower));
-    EXPECT_GT(messages.size(), 2U);
-    EXPECT_LE(messages.size(), 1U + kMoves);
-    ASSERT_EQ(warnings.size(), 1U);
-    EXPECT_EQ(warnings[0].text, "the line search found no acceptable step");
+    EXPECT_GT(messages.size(), 1U);
+    EXPECT_LE(messages.size(), kMoves);
+    EXPECT_TRUE(warnings.empty());
 }
 
 TEST_F(EngineTest, Widen)
@@ -2844,10 +2848,9 @@ TEST_F(EngineTest, Rested)
     watch.rests = kAlways;
     Quadratic problem = boxed();
     const Outcome outcome = solve(problem, {0.5, 0.5});
-    expect_numeric(outcome);
+    expect_stuck(outcome, kRested);
     EXPECT_EQ(outcome.iterations, 2);
-    ASSERT_EQ(warnings.size(), 1U);
-    EXPECT_EQ(warnings[0].text, kRested);
+    EXPECT_TRUE(warnings.empty());
 }
 
 TEST_F(EngineTest, RestedLoose)
@@ -2857,11 +2860,10 @@ TEST_F(EngineTest, RestedLoose)
     watch.rests = kAlways;
     Quadratic problem = below(1.0);
     const Outcome outcome = solve(problem, {1.0 + kMissed});
-    expect_numeric(outcome);
+    expect_stuck(outcome, kRested);
     EXPECT_EQ(outcome.iterations, 5);
-    ASSERT_EQ(messages.size(), 2U);
+    ASSERT_EQ(messages.size(), 1U);
     EXPECT_EQ(messages[0].text, kMoved);
-    EXPECT_EQ(messages[1].text, kRested);
 }
 
 TEST_F(EngineTest, RestedInfeasible)

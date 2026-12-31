@@ -80,6 +80,7 @@ using biyos::stopping::refute;
 using biyos::stopping::Report;
 using biyos::stopping::scaled;
 using biyos::stopping::scaled_by;
+using biyos::stopping::share_of;
 using biyos::stopping::stationarity_of;
 using biyos::stopping::stationarity_record;
 using biyos::stopping::support_of;
@@ -951,6 +952,21 @@ TEST(SlacknessTest, Pull)
     const Entry open{.value = 2.0, .lower = 5.0, .upper = kInfinity, .own = own};
     EXPECT_EQ(pull_of(open, -3.0, tolerances).distance, 0.0);
     EXPECT_EQ(pull_of(open, -3.0, tolerances).allowance, 0.0);
+}
+
+TEST(SlacknessTest, Share)
+{
+    Env env;
+    const Tolerances tolerances{Lookup(Options(env))};
+    const Band own{.absolute = 1.0, .relative = 0.5};
+    const Entry below{.value = 2.0, .lower = 5.0, .upper = 8.0, .own = own};
+    EXPECT_EQ(share_of(below, tolerances), 3.0 / 2.5);
+    const Entry above{.value = 9.0, .lower = 5.0, .upper = 8.0, .own = own};
+    EXPECT_EQ(share_of(above, tolerances), 1.0 / 4.0);
+    const Entry inside{.value = 6.0, .lower = 5.0, .upper = 8.0, .own = own};
+    EXPECT_EQ(share_of(inside, tolerances), 0.0);
+    const Entry open{.value = 6.0, .lower = -kInfinity, .upper = kInfinity, .own = own};
+    EXPECT_EQ(share_of(open, tolerances), 0.0);
 }
 
 TEST_P(StoppingTest, Unfilled)

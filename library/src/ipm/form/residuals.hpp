@@ -90,6 +90,7 @@ class Recorder
     Real share(const Values &values,
                std::span<const Real> x,
                const stopping::Multipliers &multipliers) noexcept;
+    Real share(const Values &values, std::span<const Real> x) noexcept;
 
   private:
     struct Farkas

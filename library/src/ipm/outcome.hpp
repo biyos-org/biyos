@@ -5,6 +5,8 @@
 #include "core/stopping/stopping.hpp"
 #include "ipm/form/iterate.hpp"
 
+#include <string>
+
 namespace biyos::ipm
 {
 
@@ -14,6 +16,7 @@ struct Outcome
     stopping::Report report;
     Index iterations = 0;
     Real share = kInfinity;
+    std::string stuck = {};
 };
 
 }

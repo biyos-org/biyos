@@ -165,6 +165,8 @@ class Engine
     void leave();
     void stopped(Claim claim);
     void missed();
+    bool reopens() const noexcept;
+    void stuck(const std::string &text);
     void widen();
     void fail(const std::string &text);
     void restart(bool corrections);
@@ -205,6 +207,7 @@ class Engine
     Exit *referee_ = nullptr;
     Ruling ruling_;
     Real share_ = kInfinity;
+    std::string stuck_;
     Index iteration_ = 0;
     Index limit_ = 0;
     Length row_length_;

@@ -447,6 +447,12 @@ Pull pull_of(const Entry &entry, Real multiplier, const Tolerances &tolerances) 
             .allowance = std::abs(multiplier) * allowance};
 }
 
+Real share_of(const Entry &entry, const Tolerances &tolerances) noexcept
+{
+    const Real miss = violation_of(entry);
+    return miss > 0.0 ? miss / tolerances.allowance(bound_of(entry), entry.own) : 0.0;
+}
+
 Real support_of(const Entry &entry, Real multiplier, const Tolerances &tolerances) noexcept
 {
     const Pull pull = pull_of(entry, multiplier, tolerances);

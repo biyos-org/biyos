@@ -47,7 +47,7 @@ enum class Structure
     Diagonal,
 };
 
-class Quadratic final : public ipm::Problem
+class Quadratic : public ipm::Problem
 {
   public:
     Quadratic(Function objective,

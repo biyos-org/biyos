@@ -276,6 +276,16 @@ class ResidualTest : public testing::Test
         return judge.share(values, point.x, {.rows = point.rows, .bounds = point.bounds});
     }
 
+    Real share(Problem &problem, const std::vector<Real> &x)
+    {
+        Form built = form(problem);
+        const Blocks pairs(built);
+        Values values = built.values();
+        built.evaluate(x, values, timing);
+        Recorder judge(built, pairs, Tolerances(Lookup(options)));
+        return judge.share(values, x);
+    }
+
     Real allowance(Real bound) const { return Tolerances(Lookup(options)).allowance(bound, {}); }
 
     Env env;
@@ -302,6 +312,16 @@ TEST_F(ResidualTest, Share)
                 3.0,
                 kRounding);
     EXPECT_LT(share(rows, {.x = {3.0}, .rows = {1.0, 0.0}, .bounds = {0.0}}), 0.0);
+}
+
+TEST_F(ResidualTest, PointShare)
+{
+    const Band own{.absolute = 0.5, .relative = 0.0};
+    Quadratic problem = banded(0.75, own);
+    EXPECT_EQ(share(problem, {0.875}), 0.0);
+    EXPECT_EQ(share(problem, {0.5}), 0.5);
+    EXPECT_EQ(share(problem, {1.125}), 0.25);
+    EXPECT_EQ(share(problem, {-0.25}), 2.0);
 }
 
 TEST_F(ResidualTest, Inexact)

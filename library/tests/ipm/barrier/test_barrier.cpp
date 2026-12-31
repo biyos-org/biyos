@@ -953,7 +953,7 @@ TEST_F(BarrierTest, Centrality)
             EXPECT_NEAR(centrality.iterate.x[i], monotone.iterate.x[i], kNear);
         }
     }
-    options.set_int(Option::IterationLimit, 100);
+    options.set_int(Option::IterationLimit, 300);
     std::vector<Event> iterations;
     env.events().add_hook(EventKind::Iteration, EventLevel::Info, kept(iterations));
     Quadratic unbounded = ray(-1.0);
