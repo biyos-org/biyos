@@ -540,6 +540,7 @@ add_library(biyos_internal ${internal_kind}
     tree/events.cpp
     tree/search.cpp
     tree/select/best.cpp
+    tree/select/dive.cpp
     tree/store.cpp)
 
 if(BIYOS_X86_64)

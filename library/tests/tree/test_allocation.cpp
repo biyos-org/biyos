@@ -14,6 +14,7 @@
 #include "tree/domain.hpp"
 #include "tree/search.hpp"
 #include "tree/select/best.hpp"
+#include "tree/select/dive.hpp"
 #include "tree/select/select.hpp"
 #include "tree/store.hpp"
 
@@ -23,6 +24,7 @@
 #include <bit>
 #include <cstddef>
 #include <limits>
+#include <memory>
 #include <optional>
 #include <span>
 #include <string>
@@ -55,7 +57,9 @@ using biyos::tree::Best;
 using biyos::tree::Box;
 using biyos::tree::Change;
 using biyos::tree::Child;
+using biyos::tree::Dive;
 using biyos::tree::Entry;
+using biyos::tree::NodeSelector;
 using biyos::tree::Search;
 using biyos::tree::Side;
 using biyos::tree::Store;
@@ -265,16 +269,16 @@ Entry entry_at(Index slot)
     };
 }
 
-std::size_t spent(Best &best)
+std::size_t spent(NodeSelector &selector)
 {
     const std::size_t start = allocations();
     for (Index slot = 0; slot < kSlots; ++slot)
     {
-        best.open(entry_at(slot));
+        selector.open(entry_at(slot));
     }
-    while (const std::optional<Index> slot = best.next(kInf))
+    while (const std::optional<Index> slot = selector.next(kInf))
     {
-        best.close(entry_at(*slot));
+        selector.close(entry_at(*slot));
     }
     return allocations() - start;
 }
@@ -357,10 +361,13 @@ TEST(AllocationTest, SteadyStore)
 TEST(AllocationTest, SteadySelector)
 {
     Best best;
+    Dive dive(std::make_unique<Best>());
     EXPECT_GT(spent(best), 0U);
+    EXPECT_GT(spent(dive), 0U);
     for (int round = 0; round < kRounds; ++round)
     {
         EXPECT_EQ(spent(best), 0U);
+        EXPECT_EQ(spent(dive), 0U);
     }
 }
 

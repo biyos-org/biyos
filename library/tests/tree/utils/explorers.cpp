@@ -63,6 +63,7 @@ Scripted::Scripted(std::vector<Step> steps) : steps_(std::move(steps)) {}
 
 Evaluation Scripted::evaluate(const Node &node, const Box &, Real incumbent)
 {
+    seen_.visited.push_back(node.id);
     seen_.incumbents.push_back(incumbent);
     return steps_.at(node.id).evaluation;
 }
@@ -93,11 +94,15 @@ const Seen &Scripted::seen() const noexcept
     return seen_;
 }
 
-Halving::Halving(Index depth, Real growth) : depth_(depth), growth_(growth) {}
+Halving::Halving(Index depth, Real growth, std::optional<Candidate> leaf)
+    : depth_(depth), growth_(growth), leaf_(leaf)
+{
+}
 
 Evaluation Halving::evaluate(const Node &node, const Box &, Real)
 {
-    return bounded(growth_ * static_cast<Real>(node.depth));
+    const Real bound = growth_ * static_cast<Real>(node.id);
+    return bounded(bound, node.depth == depth_ ? leaf_ : std::nullopt);
 }
 
 void Halving::accept(const Node &) {}

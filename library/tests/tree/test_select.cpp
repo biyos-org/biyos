@@ -7,6 +7,7 @@
 #include "core/options/options.hpp"
 #include "tree/bricks.hpp"
 #include "tree/select/best.hpp"
+#include "tree/select/dive.hpp"
 #include "tree/select/select.hpp"
 
 #include <gtest/gtest.h>
@@ -33,12 +34,15 @@ using biyos::Real;
 using biyos::to_size;
 using biyos::test::failure;
 using biyos::tree::Best;
+using biyos::tree::Dive;
 using biyos::tree::Entry;
 using biyos::tree::NodeSelector;
 
 constexpr Real kInfinity = std::numeric_limits<Real>::infinity();
 constexpr std::array kBounds{-kInfinity, -1.0, 0.0, 0.5, 2.0};
 constexpr Index kMostDepth = 4;
+constexpr Index kMostParent = 2;
+constexpr Real kFound = 1.0;
 constexpr int kSteps = 4000;
 
 bool sorted_before(const Entry &a, const Entry &b)
@@ -112,13 +116,14 @@ class Drive
         const Index slot = free_.empty() ? next_slot_++ : take_free();
         const Entry entry{
             .id = next_id_++,
-            .parent = -1,
+            .parent = static_cast<Index>(draw(kMostParent + 1)),
             .depth = static_cast<Index>(draw(kMostDepth + 1)),
             .bound = kBounds[draw(kBounds.size())],
             .estimate = 0.0,
             .slot = slot,
         };
         best_.open(entry);
+        dive_.open(entry);
         open_.push_back(entry);
     }
 
@@ -134,6 +139,7 @@ class Drive
     {
         const Entry entry = open_[at];
         best_.close(entry);
+        dive_.close(entry);
         open_.erase(open_.begin() + static_cast<std::ptrdiff_t>(at));
         free_.push_back(entry.slot);
     }
@@ -143,14 +149,17 @@ class Drive
         if (open_.empty())
         {
             EXPECT_EQ(best_.next(kInfinity), std::nullopt);
+            EXPECT_EQ(dive_.next(kInfinity), std::nullopt);
             return;
         }
         const Entry least = *std::ranges::min_element(open_, sorted_before);
         EXPECT_EQ(best_.next(kInfinity), least.slot);
+        EXPECT_EQ(dive_.next(kFound), least.slot);
     }
 
     std::mt19937_64 engine_;
     Best best_;
+    Dive dive_{std::make_unique<Best>()};
     std::vector<Entry> open_;
     std::vector<Index> free_;
     std::uint64_t next_id_ = 0;
@@ -248,8 +257,11 @@ TEST(SelectorTest, Choice)
     const auto env = tree_env();
     const auto chosen = env->registry().select<NodeSelector>(Lookup(env->options()));
     EXPECT_NE(dynamic_cast<Best *>(chosen.get()), nullptr);
+    env->options().set_string(Option::NodeSelect, "dive");
+    const auto diving = env->registry().select<NodeSelector>(Lookup(env->options()));
+    EXPECT_NE(dynamic_cast<Dive *>(diving.get()), nullptr);
     env->options().set_string(Option::NodeSelect, "depth");
     const Lookup lookup(env->options());
     EXPECT_EQ(failure([&] { env->registry().select<NodeSelector>(lookup); }),
-              "invalid argument: option 'nodesel': 'depth' is not one of best");
+              "invalid argument: option 'nodesel': 'depth' is not one of best, dive");
 }

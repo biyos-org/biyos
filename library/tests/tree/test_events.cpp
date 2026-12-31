@@ -1,6 +1,7 @@
 #include "core/env/status.hpp"
 #include "core/events/event.hpp"
 #include "core/numeric/limits.hpp"
+#include "core/options/options.hpp"
 #include "core/text/text.hpp"
 #include "explorers.hpp"
 #include "fixture.hpp"
@@ -22,6 +23,7 @@ using biyos::Event;
 using biyos::EventKind;
 using biyos::EventLevel;
 using biyos::kInfinity;
+using biyos::Option;
 using biyos::text_of;
 using biyos::test::bounded;
 using biyos::test::estimated;
@@ -37,6 +39,8 @@ using biyos::test::Step;
 using biyos::test::unresolved;
 using biyos::tree::Candidate;
 using biyos::tree::Result;
+
+constexpr unsigned kInstances = 20;
 
 std::string field_of(const Event &event, std::string_view name)
 {
@@ -69,16 +73,29 @@ class VisitTest : public biyos::test::SearchFixture
         env_.events().add_hook(EventKind::Node, EventLevel::Info, record);
     }
 
-    std::vector<std::string> lines(std::vector<Step> steps)
+    std::vector<std::string> heard() const
     {
-        listen();
-        scripted(std::move(steps));
         std::vector<std::string> lines;
         for (const Event &event : events_)
         {
             lines.push_back(line_of(event));
         }
         return lines;
+    }
+
+    std::vector<std::string> lines(std::vector<Step> steps)
+    {
+        listen();
+        scripted(std::move(steps));
+        return heard();
+    }
+
+    std::vector<std::string> tree_of(const Knapsack &knapsack, std::string_view selector)
+    {
+        options_.set_string(Option::NodeSelect, selector);
+        events_.clear();
+        solved(knapsack);
+        return heard();
     }
 
     Result solved(const Knapsack &knapsack)
@@ -187,6 +204,18 @@ TEST_F(VisitTest, Parents)
         EXPECT_TRUE(ids.insert(field_of(event, "id")).second);
     }
     EXPECT_EQ(field_of(events_.back(), "global"), text_of(result.tree.proven));
+}
+
+TEST_F(VisitTest, Incumbent)
+{
+    listen();
+    for (unsigned seed = 1; seed <= kInstances; ++seed)
+    {
+        const Knapsack knapsack = knapsack_of(seed);
+        const std::vector<std::string> best = tree_of(knapsack, "best");
+        ASSERT_FALSE(field_of(events_.front(), "incumbent").empty());
+        EXPECT_EQ(tree_of(knapsack, "dive"), best);
+    }
 }
 
 TEST_F(VisitTest, Unheard)

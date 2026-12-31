@@ -40,6 +40,7 @@ class Fork
 
 struct Seen
 {
+    std::vector<std::uint64_t> visited;
     std::vector<Real> incumbents;
     std::vector<std::uint64_t> accepted;
     std::vector<tree::Bounds> bounds;
@@ -69,7 +70,7 @@ class Scripted final : public tree::Explorer
 class Halving final : public tree::Explorer
 {
   public:
-    Halving(Index depth, Real growth);
+    Halving(Index depth, Real growth, std::optional<tree::Candidate> leaf = std::nullopt);
 
     tree::Evaluation evaluate(const tree::Node &node,
                               const tree::Box &box,
@@ -82,6 +83,7 @@ class Halving final : public tree::Explorer
   private:
     Index depth_;
     Real growth_;
+    std::optional<tree::Candidate> leaf_;
     Fork fork_;
 };
 

@@ -530,7 +530,7 @@ constexpr std::array kTable{
         .name = "nodesel",
         .scope = Scope::Model,
         .rule = StringRule{.default_value = "best"},
-        .doc = "The rule a tree search uses to pick the next open node: best.",
+        .doc = "The rule a tree search uses to pick the next open node: best or dive.",
         .versions = {.since = {0, 1, 0}},
     },
     OptionSpec{
