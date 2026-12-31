@@ -6,6 +6,7 @@
 #include <gtest/gtest.h>
 
 #include <cmath>
+#include <cstddef>
 #include <vector>
 
 namespace
@@ -19,6 +20,14 @@ using biyos::linalg::two_norm;
 
 const Real kNan = std::nan("");
 const Real kHuge = 1e300;
+constexpr std::size_t kLongest = 13;
+
+std::vector<Real> values_with(std::size_t size, std::size_t at, Real value)
+{
+    std::vector<Real> values(size, -1.0);
+    values[at] = value;
+    return values;
+}
 
 }
 
@@ -43,6 +52,20 @@ TEST(NormTest, Nan)
     EXPECT_TRUE(std::isnan(infinity_norm(std::vector<Real>{kNan, 5.0})));
     EXPECT_TRUE(std::isnan(infinity_norm(std::vector<Real>{5.0, kNan})));
     EXPECT_TRUE(std::isnan(infinity_norm(std::vector<Real>{kInfinity, -kNan})));
+}
+
+TEST(NormTest, Position)
+{
+    for (std::size_t size = 1; size <= kLongest; ++size)
+    {
+        for (std::size_t at = 0; at < size; ++at)
+        {
+            SCOPED_TRACE(testing::Message() << "value " << at << " of " << size);
+            EXPECT_EQ(infinity_norm(values_with(size, at, -3.0)), 3.0);
+            EXPECT_EQ(infinity_norm(values_with(size, at, -kInfinity)), kInfinity);
+            EXPECT_TRUE(std::isnan(infinity_norm(values_with(size, at, kNan))));
+        }
+    }
 }
 
 TEST(NormTest, Sum)
