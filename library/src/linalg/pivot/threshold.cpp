@@ -282,7 +282,8 @@ Elimination Threshold::do_eliminate(Kernel &kernel, Front front, Signs, const Se
         }
         else
         {
-            apply_pivot(kernel, a, k, pivot_at(a, k, size, pivots), panel_);
+            const Diagonal d = pivot_at(a, k, size, pivots);
+            apply_pivot(kernel, a, k, d, {panel_, {a.rows(), 2}, a.rows()});
         }
         count(counts, choice.pivot, main_[to_size(k)]);
         k += size;

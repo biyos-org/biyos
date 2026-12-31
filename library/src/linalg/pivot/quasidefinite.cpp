@@ -91,7 +91,7 @@ Elimination Quasidefinite::do_eliminate(Kernel &kernel,
         {
             break;
         }
-        apply_pivot(kernel, a, k, pivot_at(k, pivot), panel_);
+        apply_pivot(kernel, a, k, pivot_at(k, pivot), {panel_, {a.rows(), 1}, a.rows()});
         ++(std::signbit(pivot) ? counts.negative : counts.positive);
         counts.perturbed += perturbed ? 1 : 0;
     }

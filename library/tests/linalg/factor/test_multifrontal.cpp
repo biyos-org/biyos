@@ -340,7 +340,7 @@ std::vector<Entry> block_at(Index start, Index width, Index tail)
     return entries;
 }
 
-Matrix leaves_on(Index leaves, Index width, Index tail, Index reach, Index period)
+std::vector<Entry> leaves_at(Index leaves, Index width, Index tail, Index reach, Index period)
 {
     std::vector<Entry> entries = block_at(leaves, width, tail);
     for (Index i = 0; i < leaves; ++i)
@@ -348,7 +348,12 @@ Matrix leaves_on(Index leaves, Index width, Index tail, Index reach, Index perio
         entries.push_back({i, i, Real(i % period)});
         entries.push_back({leaves + i % reach, i, 1.0});
     }
-    return assemble(leaves + width + tail, entries);
+    return entries;
+}
+
+Matrix leaves_on(Index leaves, Index width, Index tail, Index reach, Index period)
+{
+    return assemble(leaves + width + tail, leaves_at(leaves, width, tail, reach, period));
 }
 
 Matrix early(Index leaves, Index width, Index tail)
@@ -359,6 +364,14 @@ Matrix early(Index leaves, Index width, Index tail)
 Matrix paired(Index leaves, Index width, Index tail)
 {
     return leaves_on(leaves, width, tail, leaves, 1);
+}
+
+Matrix linked(Index leaves, Index width, Index tail)
+{
+    const Index size = leaves + width + tail;
+    std::vector<Entry> entries = leaves_at(leaves, width, tail, leaves, 1);
+    entries.insert(entries.end(), {{size - 1, size - 3, 0.5}, {size - 1, size - 2, 0.5}});
+    return assemble(size, entries);
 }
 
 Matrix staggered(Index leaves, Index width, Index tail)
@@ -1228,7 +1241,7 @@ TEST_F(MultifrontalTest, NoRegrowth)
 {
     record();
     const Recipe tight{.amd = false, .nemin = 1, .slack = 0.0, .grain = 1, .threads = 1};
-    const Matrix a = paired(kBranches, kBlock, kTail);
+    const Matrix a = linked(kBranches, kBlock, kTail);
     EXPECT_GT(regrowths(tight, a), 0);
     events_.clear();
     const auto solver = made(tight, std::make_unique<Spy>(env_.interrupt()));

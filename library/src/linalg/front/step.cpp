@@ -6,7 +6,6 @@
 
 #include <algorithm>
 #include <cmath>
-#include <span>
 
 namespace biyos::linalg
 {
@@ -45,18 +44,23 @@ Index nonfinite_of(Tile<const Real> a, Index k, Index p) noexcept
     return count;
 }
 
-void apply_pivot(Kernel &kernel, Tile<Real> a, Index k, const Diagonal &d, std::span<Real> work)
+void apply_pivot(Kernel &kernel, Tile<Real> a, Index k, const Diagonal &d, Tile<Real> copies)
 {
     const auto size = to_index(d.main.size());
-    const Index rest = a.rows() - k - size;
-    const Tile<Real> panel = a.part(k + size, k, {rest, size});
-    const Tile<Real> copy(work, {rest, size}, (std::max)(rest, 1));
+    const Index next = k + size;
+    const Index rows = a.rows() - next;
+    const Index columns = a.columns() - next;
+    const Tile<Real> panel = a.part(next, k, {rows, size});
+    const Tile<Real> copy = copies.part(next, 0, {rows, size});
     for (Index j = 0; j < size; ++j)
     {
         std::ranges::copy(panel.column(j), copy.column(j).begin());
     }
     kernel.divide_rows(panel, d);
-    kernel.schur(a.part(k + size, k + size, {rest, rest}), panel, copy);
+    if (columns > 0)
+    {
+        kernel.schur(a.part(next, next, {rows, columns}), panel, copy.part(0, 0, {columns, size}));
+    }
 }
 
 }
