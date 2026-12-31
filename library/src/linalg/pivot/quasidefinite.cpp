@@ -2,12 +2,12 @@
 
 #include "core/env/error.hpp"
 #include "core/numbers.hpp"
-#include "core/numeric/larger.hpp"
 #include "linalg/dense/tile.hpp"
 #include "linalg/front/step.hpp"
 #include "linalg/front/window.hpp"
 #include "linalg/kernel/kernel.hpp"
 #include "linalg/pivot/pivot.hpp"
+#include "linalg/vector/norm.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -19,16 +19,6 @@ namespace biyos::linalg
 
 namespace
 {
-
-Real largest_below(Tile<const Real> a, Index k) noexcept
-{
-    Real best = 0.0;
-    for (Index m = k + 1; m < a.rows(); ++m)
-    {
-        best = larger(best, std::abs(a.at(m, k)));
-    }
-    return best;
-}
 
 bool lifted(Real d, Real sign, Real delta) noexcept
 {
@@ -98,7 +88,7 @@ Elimination Quasidefinite::do_eliminate(Kernel &kernel,
         {
             break;
         }
-        const Real largest = largest_below(a, k);
+        const Real largest = infinity_norm(a.column(k).subspan(to_size(k + 1)));
         const Real sign = signs[to_size(k)];
         const bool perturbed = lifted(d, sign, settings.delta);
         const Real pivot = perturbed ? sign * settings.delta : d;

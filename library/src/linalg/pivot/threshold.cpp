@@ -10,6 +10,7 @@
 #include "linalg/front/window.hpp"
 #include "linalg/kernel/kernel.hpp"
 #include "linalg/pivot/pivot.hpp"
+#include "linalg/vector/norm.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -69,11 +70,12 @@ Real largest_between(Tile<const Real> a, Index c, Index from, Index to) noexcept
     {
         best = larger(best, std::abs(a.at(c, m)));
     }
-    for (Index m = (std::max)(from, c + 1); m < to; ++m)
+    const Index below = (std::max)(from, c + 1);
+    if (below >= to)
     {
-        best = larger(best, std::abs(a.at(m, c)));
+        return best;
     }
-    return best;
+    return larger(best, infinity_norm(a.column(c).subspan(to_size(below), to_size(to - below))));
 }
 
 Real largest_off(Tile<const Real> a, Index k, Index c, Index skip) noexcept
