@@ -15,6 +15,7 @@ Dive::Dive(std::unique_ptr<NodeSelector> fallback) : fallback_(std::move(fallbac
 void Dive::start(Depths depths)
 {
     fallback_->start(depths);
+    reach_ = depths.reach;
 }
 
 void Dive::open(const Entry &entry)
@@ -25,22 +26,33 @@ void Dive::open(const Entry &entry)
         children_.clear();
         parent_ = entry.parent;
     }
-    children_.push_back(entry.slot);
+    children_.push_back(entry);
 }
 
 void Dive::close(const Entry &entry)
 {
     fallback_->close(entry);
-    std::erase(children_, entry.slot);
+    if (descending() && children_.front().slot == entry.slot)
+    {
+        children_.erase(children_.begin());
+        return;
+    }
+    children_.clear();
+    top_ = entry.depth;
 }
 
 std::optional<Index> Dive::next(Real incumbent) const
 {
-    if (incumbent < kInfinity || children_.empty())
+    if (incumbent < kInfinity || !descending())
     {
         return fallback_->next(incumbent);
     }
-    return children_.front();
+    return children_.front().slot;
+}
+
+bool Dive::descending() const noexcept
+{
+    return !children_.empty() && children_.front().depth <= top_ + reach_;
 }
 
 }

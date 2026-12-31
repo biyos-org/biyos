@@ -71,6 +71,7 @@ constexpr Real kHalf = 4.0;
 constexpr biyos::Offset kPoints = 512;
 constexpr int kEarly = 5;
 constexpr int kProved = 18;
+constexpr int kFew = 500;
 
 struct Known
 {
@@ -307,6 +308,28 @@ Mixed odd()
             .squares = {},
             .rows = {row({2.0, 2.0, 2.0}, 3.0, 3.0)},
             .sense = ObjectiveSense::Minimize};
+}
+
+Mixed uneven(Real top)
+{
+    return {.columns = {integer(0.0, top), integer(0.0, top), binary()},
+            .linear = {1.0, 0.0, 10.0},
+            .squares = {},
+            .rows = {row({4.0, -4.0, 3.0}, 3.0, 3.0)},
+            .sense = ObjectiveSense::Minimize};
+}
+
+Mixed tied(Real top)
+{
+    return {
+        .columns = {integer(0.0, top), integer(0.0, top), binary(), binary(), binary(), binary()},
+        .linear = {0.0, 0.0, 12.0, -12.0, -7.0, -3.0},
+        .squares = {},
+        .rows = {row({4.0, -4.0, 3.0, 0.0, 0.0, 0.0}, 3.0, 3.0),
+                 row({0.0, 0.0, 0.0, 14.0, 7.0, 3.0}, -kInfinity, 14.0),
+                 row({0.0, 0.0, -29.0, 14.0, 7.0, 3.0}, -kInfinity, 0.0),
+                 row({1.0, 0.0, top, 0.0, 0.0, 0.0}, -kInfinity, top)},
+        .sense = ObjectiveSense::Minimize};
 }
 
 std::vector<Known> convex()
@@ -1081,4 +1104,23 @@ TEST_F(IntegerTest, BinaryTies)
     const Result result = solve(odd());
     expect_ending(result, kInfeasible);
     EXPECT_EQ(order(), (std::vector<int>{0, 1, 3, 5, 6, 4, 2, 7, 9, 10, 8}));
+}
+
+TEST_F(IntegerTest, Uneven)
+{
+    env.options().set_int(Option::NodeLimit, kFew);
+    const std::vector<Known> models{{.mixed = uneven(1000.0), .optimum = 10.0},
+                                    {.mixed = uneven(kInfinity), .optimum = 10.0},
+                                    {.mixed = tied(1e4), .optimum = 0.0}};
+    for (const char *rule : {"best", "dive"})
+    {
+        env.options().set_string(Option::NodeSelect, rule);
+        for (std::size_t k = 0; k < models.size(); ++k)
+        {
+            SCOPED_TRACE(std::string(rule) + " " + std::to_string(k));
+            const Result result = solve(models[k].mixed);
+            expect_ending(result, kGlobal);
+            EXPECT_NEAR(result.objective, models[k].optimum, kNear);
+        }
+    }
 }

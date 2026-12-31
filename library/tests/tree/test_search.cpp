@@ -293,6 +293,33 @@ TEST_F(SearchTest, Refuted)
     EXPECT_EQ(visited(steps), (std::vector<std::uint64_t>{0, 1, 3, 5, 6, 2, 7, 8, 4}));
 }
 
+TEST_F(SearchTest, End)
+{
+    dive();
+    const std::vector<Step> steps{{bounded(0.0), 2},
+                                  {bounded(4.0), 2},
+                                  {infeasible(true), 0},
+                                  {bounded(5.0), 2},
+                                  {infeasible(true), 0},
+                                  {infeasible(true), 0},
+                                  {infeasible(true), 0}};
+    EXPECT_EQ(visited(steps), (std::vector<std::uint64_t>{0, 1, 3, 5, 6, 2, 4}));
+    EXPECT_EQ(visited(steps, 2), (std::vector<std::uint64_t>{0, 1, 3, 2, 4, 5, 6}));
+}
+
+TEST_F(SearchTest, Resumed)
+{
+    dive();
+    const std::vector<Step> steps{{bounded(0.0), 2},
+                                  {infeasible(true), 0},
+                                  {bounded(0.0), 2},
+                                  {bounded(5.0), 2},
+                                  {infeasible(true), 0},
+                                  {infeasible(true), 0},
+                                  {infeasible(true), 0}};
+    EXPECT_EQ(visited(steps, 1), (std::vector<std::uint64_t>{0, 1, 2, 3, 5, 6, 4}));
+}
+
 TEST(CandidateTest, Order)
 {
     const Candidate converged{.objective = 1.0, .converged = true};
