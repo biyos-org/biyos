@@ -39,6 +39,8 @@ Interval interval_of(const Variable &variable, Band own, const Tolerances &toler
     return is_semi(variable.kind) ? hull(box, Interval::point(0.0)) : box;
 }
 
+}
+
 std::vector<Interval> box_of(const Model &model, const Tolerances &tolerances)
 {
     std::vector<Interval> box;
@@ -49,8 +51,6 @@ std::vector<Interval> box_of(const Model &model, const Tolerances &tolerances)
         box.push_back(interval_of(model.variable(j), own, tolerances));
     }
     return box;
-}
-
 }
 
 Shapes shapes_of(const Model &model, const Tolerances &tolerances)
