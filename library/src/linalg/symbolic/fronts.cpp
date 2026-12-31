@@ -26,16 +26,6 @@ struct Lists
     std::vector<Index> &map;
 };
 
-std::vector<Index> parents_of(std::span<const Node> nodes)
-{
-    std::vector<Index> parent(nodes.size());
-    for (std::size_t node = 0; node < nodes.size(); ++node)
-    {
-        parent[node] = nodes[node].parent;
-    }
-    return parent;
-}
-
 class Builder
 {
   public:

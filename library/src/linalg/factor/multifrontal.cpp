@@ -42,16 +42,6 @@ namespace
 
 constexpr Real kRaise = 10.0;
 
-std::vector<Index> parents_of(std::span<const symbolic::Node> nodes)
-{
-    std::vector<Index> parent(nodes.size());
-    for (std::size_t s = 0; s < nodes.size(); ++s)
-    {
-        parent[s] = nodes[s].parent;
-    }
-    return parent;
-}
-
 Real largest_u()
 {
     return std::get<DoubleRule>(row_of(option_table(), Option::PivotThresholdU).rule).upper;
@@ -159,7 +149,7 @@ void Multifrontal::do_analyse(const Pattern &pattern,
     std::ranges::copy(hints.scale, scale_.d.begin());
     references_.assign(to_size(n), 0.0);
     tree_.emplace(symbolic::analyse(pattern, order_of(pattern, hints, timing), symbolic_, timing));
-    children_.emplace(parents_of(tree_->nodes));
+    children_.emplace(symbolic::parents_of(tree_->nodes));
     entries_ = numeric::Entries(pattern, *tree_);
     if (!hinted_)
     {

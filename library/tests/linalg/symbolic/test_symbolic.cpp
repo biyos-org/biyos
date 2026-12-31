@@ -41,6 +41,7 @@ using biyos::linalg::symbolic::Children;
 using biyos::linalg::symbolic::fill_of;
 using biyos::linalg::symbolic::kRoot;
 using biyos::linalg::symbolic::Node;
+using biyos::linalg::symbolic::parents_of;
 using biyos::linalg::symbolic::Settings;
 using biyos::linalg::symbolic::Sizes;
 using biyos::linalg::symbolic::Tree;
@@ -95,16 +96,6 @@ void expect_postordered(const std::vector<Index> &parent)
             sizes[to_size(p)] += sizes[j];
         }
     }
-}
-
-std::vector<Index> parents_of(const std::vector<Node> &nodes)
-{
-    std::vector<Index> parent;
-    for (const Node &node : nodes)
-    {
-        parent.push_back(node.parent);
-    }
-    return parent;
 }
 
 std::vector<Sizes> sizes_of(const std::vector<Node> &nodes)

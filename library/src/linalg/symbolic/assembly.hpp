@@ -27,6 +27,7 @@ struct Assembly
     Offset stack;
 };
 
+std::vector<Index> parents_of(std::span<const Node> nodes);
 Assembly assembly_of(const Supernodes &supernodes, std::span<const Index> owner);
 
 }
