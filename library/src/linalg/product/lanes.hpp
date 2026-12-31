@@ -105,4 +105,18 @@ void pass(const Operands &operands, std::size_t rows) noexcept
     }
 }
 
+template <std::size_t Width, std::size_t Rows>
+void pack(const Operands &operands, Real *to) noexcept
+{
+    const Strided<const Real> l = operands.l;
+    const std::size_t size = operands.terms;
+    for (std::size_t k = 0; k < size; ++k)
+    {
+        for (std::size_t i = 0; i < Rows; i += Width)
+        {
+            store(loaded<Width, Width>(l.data + k * l.stride + i), to + k * Rows + i);
+        }
+    }
+}
+
 }

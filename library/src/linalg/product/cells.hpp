@@ -24,12 +24,14 @@ struct Operands
 
 using Cell = void (*)(const Operands &operands) noexcept;
 using Pass = void (*)(const Operands &operands, std::size_t rows) noexcept;
+using Pack = void (*)(const Operands &operands, Real *to) noexcept;
 
 struct Cells
 {
     std::span<const Cell> one;
     std::span<const Cell> two;
     std::span<const Pass> passes;
+    Pack pack;
 };
 
 extern const Cells kBaseCells;

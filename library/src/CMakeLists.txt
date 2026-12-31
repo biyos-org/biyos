@@ -329,6 +329,7 @@ add_library(biyos_internal ${internal_kind}
     linalg/order/natural.cpp
     linalg/order/order.cpp
     linalg/product/base.cpp
+    linalg/product/packed.cpp
     linalg/product/product.cpp
     linalg/quotient/elimination.cpp
     linalg/quotient/graph.cpp

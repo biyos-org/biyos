@@ -13,6 +13,9 @@ constexpr Pass kPasses[] = {pass<2, 1>, pass<2, 2>};
 
 }
 
-constinit const Cells kBaseCells = {.one = kOne, .two = kTwo, .passes = kPasses};
+constinit const Cells kBaseCells = {.one = kOne,
+                                    .two = kTwo,
+                                    .passes = kPasses,
+                                    .pack = pack<2, 8>};
 
 }

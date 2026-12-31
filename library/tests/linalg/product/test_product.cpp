@@ -40,6 +40,11 @@ constexpr std::uint64_t kSparse = 7;
 
 constexpr Index kTerms[] = {0, 1, 2, 3, 4, 7, 31, 32, 33, 64, 67};
 
+constexpr Index kLong = 128;
+constexpr Index kLongest = 192;
+constexpr Index kBroad[] = {15, 16, 17, 63, 64, 65, 129};
+constexpr Index kDeep[] = {31, 32, 33, 65};
+
 constexpr Real kInfinity = std::numeric_limits<Real>::infinity();
 constexpr Real kSpecial[] = {kInfinity,
                              -kInfinity,
@@ -65,14 +70,14 @@ class ProductTest : public testing::Test
   protected:
     void expect_product(Shape shape, Index terms, bool spoiled = false)
     {
-        Block start = drawn(engine_, shape);
-        Block l = drawn(engine_, {shape.rows, terms}, kLMargin);
-        Block w = drawn(engine_, {shape.columns, terms}, kWMargin);
+        Block start = drawn(engine, shape);
+        Block l = drawn(engine, {shape.rows, terms}, kLMargin);
+        Block w = drawn(engine, {shape.columns, terms}, kWMargin);
         if (spoiled)
         {
-            spoil(engine_, start);
-            spoil(engine_, l);
-            spoil(engine_, w);
+            spoil(engine, start);
+            spoil(engine, l);
+            spoil(engine, w);
         }
         SCOPED_TRACE(testing::Message()
                      << shape.rows << " x " << shape.columns << ", " << terms << " terms");
@@ -82,6 +87,8 @@ class ProductTest : public testing::Test
             expect_part(start, l, w, true);
         }
     }
+
+    Engine engine{kSeed};
 
     Index largest() const { return to_index(std::size_t{1} << (kBaseCells.two.size() - 1)); }
 
@@ -99,8 +106,6 @@ class ProductTest : public testing::Test
                   .lower = lower});
         expect_same(have, want);
     }
-
-    Engine engine_{kSeed};
 };
 
 TEST_F(ProductTest, Sizes)
@@ -117,6 +122,20 @@ TEST_F(ProductTest, Sizes)
     }
 }
 
+TEST_F(ProductTest, Large)
+{
+    for (const Index from : {kLong, kLongest})
+    {
+        for (Index rows = from; rows <= from + largest() + 1; ++rows)
+        {
+            for (const Index columns : kBroad)
+            {
+                expect_product({rows, columns}, kDeep[engine() % std::size(kDeep)]);
+            }
+        }
+    }
+}
+
 TEST_F(ProductTest, Special)
 {
     for (Index rows = 1; rows <= 2 * largest() + 1; ++rows)
@@ -124,6 +143,13 @@ TEST_F(ProductTest, Special)
         for (const Index terms : kTerms)
         {
             expect_product({rows, kWidest}, terms, true);
+        }
+    }
+    for (const Index columns : kBroad)
+    {
+        for (const Index terms : kDeep)
+        {
+            expect_product({kLongest + 1, columns}, terms, true);
         }
     }
 }
