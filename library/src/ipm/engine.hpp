@@ -19,6 +19,7 @@
 #include "ipm/globalize/globalize.hpp"
 #include "ipm/hessian/hessian.hpp"
 #include "ipm/kkt/kkt.hpp"
+#include "ipm/outcome.hpp"
 #include "ipm/restore/restore.hpp"
 #include "ipm/start/start.hpp"
 #include "ipm/step/step.hpp"
@@ -35,13 +36,6 @@
 
 namespace biyos::ipm
 {
-
-struct Outcome
-{
-    Iterate iterate;
-    stopping::Report report;
-    Index iterations = 0;
-};
 
 struct Roles
 {

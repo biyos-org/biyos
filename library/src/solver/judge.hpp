@@ -6,6 +6,7 @@
 #include "ipm/engine.hpp"
 #include "ipm/form/form.hpp"
 #include "ipm/form/problem.hpp"
+#include "ipm/outcome.hpp"
 #include "solver/method.hpp"
 #include "solver/nlp/referee.hpp"
 #include "solver/root.hpp"

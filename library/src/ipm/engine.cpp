@@ -20,6 +20,7 @@
 #include "ipm/globalize/globalize.hpp"
 #include "ipm/hessian/hessian.hpp"
 #include "ipm/kkt/kkt.hpp"
+#include "ipm/outcome.hpp"
 #include "ipm/recovery.hpp"
 #include "ipm/restore/restore.hpp"
 #include "ipm/start/start.hpp"

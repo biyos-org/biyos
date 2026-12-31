@@ -16,6 +16,7 @@
 #include "ipm/form/form.hpp"
 #include "ipm/form/iterate.hpp"
 #include "ipm/form/problem.hpp"
+#include "ipm/outcome.hpp"
 #include "ipm/pairs/pairs.hpp"
 #include "model/kinds.hpp"
 #include "model/model.hpp"

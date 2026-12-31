@@ -12,6 +12,7 @@
 #include "ipm/form/form.hpp"
 #include "ipm/form/iterate.hpp"
 #include "ipm/form/problem.hpp"
+#include "ipm/outcome.hpp"
 #include "ipm/utils/nonfinite.hpp"
 #include "model/model.hpp"
 #include "solver/claim.hpp"
