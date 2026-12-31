@@ -378,6 +378,7 @@ add_library(biyos_internal ${internal_kind}
     linalg/symbolic/columns/etree.cpp
     linalg/symbolic/forest.cpp
     linalg/symbolic/fronts.cpp
+    linalg/symbolic/sources.cpp
     linalg/symbolic/stack.cpp
     linalg/symbolic/statistics.cpp
     linalg/symbolic/supernodes.cpp

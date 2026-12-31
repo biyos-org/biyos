@@ -15,6 +15,7 @@ struct Node
     Index stop;
     Index front;
     Index parent;
+    bool pending = false;
 
     Index columns() const noexcept { return stop - start; }
     Index contribution() const noexcept { return front - columns(); }
