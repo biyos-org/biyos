@@ -1651,7 +1651,8 @@ TEST_F(EngineTest, Judged)
     EXPECT_EQ(referee.runs, 1);
     EXPECT_EQ(outcome.iterations, 0);
     ASSERT_EQ(messages.size(), 1U);
-    EXPECT_EQ(messages[0].text, "the line search found no acceptable step");
+    EXPECT_EQ(messages[0].text, "no step improves the point, which passes the convergence tests");
+    EXPECT_EQ(messages[0].level, EventLevel::Info);
 }
 
 TEST_F(EngineTest, Rejudged)

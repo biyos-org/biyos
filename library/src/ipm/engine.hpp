@@ -147,6 +147,7 @@ class Engine
     Standing standing();
     bool take_step();
     void moved(const Accepted &accepted, Index nonfinite);
+    bool settled();
     bool loosened();
     bool confirmed();
     void hold();

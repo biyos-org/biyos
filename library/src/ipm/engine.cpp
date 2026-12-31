@@ -319,6 +319,10 @@ bool Engine::searched(std::span<const Real> hessian)
     {
         return stepped();
     }
+    if (settled())
+    {
+        return false;
+    }
     return loosened() || restored("the line search found no acceptable step");
 }
 
@@ -511,10 +515,20 @@ void Engine::moved(const Accepted &accepted, Index nonfinite)
     progress_.accept = accepted.kind;
 }
 
+bool Engine::settled()
+{
+    if (measures_.feasibility.verdict != stopping::Verdict::Passed || !confirmed())
+    {
+        return false;
+    }
+    inform(timing_.stream, "no step improves the point, which passes the convergence tests");
+    trouble_ = true;
+    return true;
+}
+
 bool Engine::loosened()
 {
-    if (exit_ != nullptr || measures_.feasibility.verdict != stopping::Verdict::Passed ||
-        confirmed())
+    if (exit_ != nullptr || measures_.feasibility.verdict != stopping::Verdict::Passed)
     {
         return false;
     }
