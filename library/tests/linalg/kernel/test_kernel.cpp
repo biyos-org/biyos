@@ -131,6 +131,25 @@ constexpr Triangle kTriangles[] = {
     {40, 36, 3},
 };
 
+struct Run
+{
+    Index first;
+    Index size;
+};
+
+std::vector<Index> runs_of(const std::vector<Run> &runs)
+{
+    std::vector<Index> map;
+    for (const Run &run : runs)
+    {
+        for (Index i = 0; i < run.size; ++i)
+        {
+            map.push_back(run.first + i);
+        }
+    }
+    return map;
+}
+
 constexpr Index kFront = 9;
 constexpr Index kSolved = 3;
 
@@ -447,6 +466,16 @@ TEST_P(KernelTest, ExtendAdd)
     expect_extended({}, 0);
     expect_extended({2}, 3);
     expect_extended(shuffled(engine, 7), 7);
+}
+
+TEST_P(KernelTest, ExtendRuns)
+{
+    expect_extended(runs_of({{.first = 0, .size = 20}}), 20);
+    expect_extended(runs_of({{.first = 3, .size = 20}}), 30);
+    expect_extended(runs_of({{.first = 1, .size = 9}, {.first = 12, .size = 17}}), 30);
+    expect_extended(runs_of({{.first = 12, .size = 17}, {.first = 1, .size = 9}}), 30);
+    expect_extended(runs_of({{.first = 20, .size = 1}, {.first = 0, .size = 19}}), 24);
+    expect_extended(runs_of({{.first = 0, .size = 7}, {.first = 9, .size = 7}}), 16);
 }
 
 TEST_P(KernelTest, ExtendRefused)

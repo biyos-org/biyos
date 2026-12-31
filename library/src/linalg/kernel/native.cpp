@@ -6,6 +6,7 @@
 #include "linalg/product/product.hpp"
 
 #include <algorithm>
+#include <cstddef>
 #include <span>
 
 namespace biyos::linalg
@@ -35,6 +36,82 @@ void divide_pair(const Inverse &inverse, Real &x, Real &y)
     const Real v = y;
     x = inverse.scale * (inverse.first * u - v);
     y = inverse.scale * (inverse.second * v - u);
+}
+
+struct Extension
+{
+    Tile<const Real> child;
+    Rows map;
+    Tile<Real> parent;
+};
+
+constexpr std::size_t kLong = 8;
+
+bool follows(Rows map, std::size_t i) noexcept
+{
+    return map[i] == map[i - 1] + 1;
+}
+
+bool long_runs(Rows map) noexcept
+{
+    std::size_t runs = 1;
+    for (std::size_t i = 1; i < map.size(); ++i)
+    {
+        runs += follows(map, i) ? 0U : 1U;
+    }
+    return runs * kLong <= map.size();
+}
+
+Index end_of(Rows map, Index from) noexcept
+{
+    std::size_t to = to_size(from) + 1;
+    while (to < map.size() && follows(map, to))
+    {
+        ++to;
+    }
+    return to_index(to);
+}
+
+void add_entries(const Extension &extension, Index j, Index from, Index to) noexcept
+{
+    const Index s = extension.map[to_size(j)];
+    for (Index i = from; i < to; ++i)
+    {
+        const Index r = extension.map[to_size(i)];
+        extension.parent.at((std::max)(r, s), (std::min)(r, s)) += extension.child.at(i, j);
+    }
+}
+
+void add_run(const Extension &extension, Index j, Index from, Index to) noexcept
+{
+    const Index s = extension.map[to_size(j)];
+    const Index r = extension.map[to_size(from)];
+    if (r < s)
+    {
+        add_entries(extension, j, from, to);
+        return;
+    }
+    const std::size_t size = to_size(to - from);
+    const std::span<const Real> x = extension.child.column(j).subspan(to_size(from), size);
+    const std::span<Real> y = extension.parent.column(s).subspan(to_size(r), size);
+    for (std::size_t i = 0; i < size; ++i)
+    {
+        y[i] += x[i];
+    }
+}
+
+void add_runs(const Extension &extension) noexcept
+{
+    Index from = 0;
+    while (from < extension.child.rows())
+    {
+        const Index to = end_of(extension.map, from);
+        for (Index j = 0; j < to; ++j)
+        {
+            add_run(extension, j, (std::max)(from, j), to);
+        }
+        from = to;
+    }
 }
 
 }
@@ -141,14 +218,15 @@ void Native::do_divide_columns(Tile<Real> tile, const Diagonal &d)
 
 void Native::do_extend_add(Tile<const Real> child, Rows map, Tile<Real> parent)
 {
+    const Extension extension{.child = child, .map = map, .parent = parent};
+    if (long_runs(map))
+    {
+        add_runs(extension);
+        return;
+    }
     for (Index j = 0; j < child.columns(); ++j)
     {
-        const Index s = map[to_size(j)];
-        for (Index i = j; i < child.rows(); ++i)
-        {
-            const Index r = map[to_size(i)];
-            parent.at((std::max)(r, s), (std::min)(r, s)) += child.at(i, j);
-        }
+        add_entries(extension, j, j, child.rows());
     }
 }
 
