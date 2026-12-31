@@ -11,10 +11,12 @@
 #include "linalg/kernel/blas.hpp"
 #include "linalg/kernel/kernel.hpp"
 #include "linalg/kernel/native.hpp"
+#include "linalg/product/absorb.hpp"
 #include "linalg/sparse/block.hpp"
 #include "refusal.hpp"
 #include "tiles/front.hpp"
 #include "tiles/naive.hpp"
+#include "tiles/sources.hpp"
 #include "tiles/tiles.hpp"
 
 #include <gtest/gtest.h>
@@ -40,6 +42,7 @@ using biyos::Tolerances;
 using biyos::linalg::Blas;
 using biyos::linalg::Block;
 using biyos::linalg::Diagonal;
+using biyos::linalg::Factored;
 using biyos::linalg::Kernel;
 using biyos::linalg::Native;
 using biyos::linalg::Rows;
@@ -53,6 +56,8 @@ using biyos::test::Engine;
 using biyos::test::expect_same;
 using biyos::test::inside;
 using biyos::test::linalg_env;
+using biyos::test::mixed;
+using biyos::test::naive_absorb;
 using biyos::test::naive_backward;
 using biyos::test::naive_columns;
 using biyos::test::naive_extend;
@@ -70,7 +75,12 @@ using biyos::test::Pivots;
 using biyos::test::pivots_of;
 using biyos::test::refusal;
 using biyos::test::registered;
+using biyos::test::run_of;
+using biyos::test::scattered;
 using biyos::test::shuffled;
+using biyos::test::Source;
+using biyos::test::source_of;
+using biyos::test::views_of;
 
 constexpr std::uint64_t kSeed = 8;
 constexpr Real kLarge = 1e200;
@@ -213,6 +223,7 @@ class KernelTest : public testing::TestWithParam<Subject>
     void expect_divided(Block tile, const Pivots &pivots, Divide divide, NaiveDivide naive);
     void expect_extended(const std::vector<Index> &map, Index n);
     void expect_panel(const std::vector<Index> &map, Index columns, Shape parent);
+    void expect_absorbed(const std::vector<Source> &sources, Rows places, Shape shape);
     void expect_moved(const std::vector<Index> &rows, Index n, Index columns);
     void expect_scattered(Rows rows, Index n, Index columns, Move move, NaiveMove naive);
     void expect_solved(const Triangle &triangle, Solve solve, NaiveSolve naive);
@@ -282,6 +293,18 @@ void KernelTest::expect_panel(const std::vector<Index> &map, Index columns, Shap
     naive_extend(inside(child), map, inside(want));
     kernel.extend_add(inside(child), map, inside(have));
     expect_same(have, want);
+}
+
+void KernelTest::expect_absorbed(const std::vector<Source> &sources, Rows places, Shape shape)
+{
+    Block target = drawn(engine, shape);
+    Block want = target;
+    for (const Source &source : sources)
+    {
+        naive_absorb(inside(want), source.view(), places);
+    }
+    kernel.absorb(inside(target), views_of(sources), places);
+    expect_close(target, want);
 }
 
 void KernelTest::expect_moved(const std::vector<Index> &rows, Index n, Index columns)
@@ -518,6 +541,64 @@ TEST_P(KernelTest, ExtendRefused)
               "invalid argument: kernel: extend_add: row 4 is outside 4 rows");
     EXPECT_EQ(refusal([&] { kernel.extend_add(tile_of(child), negative, tile_of(parent)); }),
               "invalid argument: kernel: extend_add: row -1 is outside 4 rows");
+}
+
+TEST_P(KernelTest, Absorb)
+{
+    const std::vector<Index> places = run_of(0, 150);
+    for (const Index pivots : {0, 1, 2, 5, 23, 60})
+    {
+        SCOPED_TRACE(pivots);
+        const Source run = source_of(engine, mixed(pivots), run_of(3, 100));
+        const Source loose = source_of(engine, mixed(pivots), scattered(engine, 90, 150));
+        for (const Shape shape : {Shape{150, 150}, Shape{150, 40}, Shape{150, 1}, Shape{150, 0}})
+        {
+            expect_absorbed({run}, places, shape);
+            expect_absorbed({loose}, places, shape);
+            expect_absorbed({loose, run, loose}, places, shape);
+        }
+    }
+    expect_absorbed({}, places, {4, 4});
+    expect_absorbed({source_of(engine, mixed(4), {})}, places, {4, 4});
+    expect_absorbed({source_of(engine, mixed(4), {3})}, places, {4, 4});
+}
+
+TEST_P(KernelTest, AbsorbPlaces)
+{
+    const std::vector<Index> places = {-1, 0, 7, 1, 2, 6, 9};
+    const Source low = source_of(engine, mixed(3), {1, 3, 4, 5});
+    const Source high = source_of(engine, mixed(3), {3, 2, 6});
+    expect_absorbed({low, high}, places, {10, 10});
+    expect_absorbed({low, high}, places, {10, 3});
+}
+
+TEST_P(KernelTest, AbsorbRefused)
+{
+    Block wide(2, 3);
+    Block target(4, 3);
+    const std::vector<Index> places = {0, 1, 3, 4, 2, -1};
+    const Source source = source_of(engine, {1, 2}, {0, 1, 2});
+    const auto refused = [&](const Factored &factored)
+    { return refusal([&] { kernel.absorb(tile_of(target), {&factored, 1}, places); }); };
+    const auto moved = [&](const std::vector<Index> &rows)
+    {
+        Factored factored = source.view();
+        factored.rows = rows;
+        return refused(factored);
+    };
+    EXPECT_EQ(refusal([&] { kernel.absorb(tile_of(wide), {}, places); }),
+              "invalid argument: kernel: absorb: target rows are 2, below 3");
+    EXPECT_EQ(moved({0, 1}), "invalid argument: kernel: absorb: l rows are 3, not 2");
+    EXPECT_EQ(moved({0, 1, 6}), "invalid argument: kernel: absorb: row 6 is outside 6 rows");
+    EXPECT_EQ(moved({-1, 1, 2}), "invalid argument: kernel: absorb: row -1 is outside 6 rows");
+    EXPECT_EQ(moved({0, 1, 3}), "invalid argument: kernel: absorb: place 4 is outside 4 places");
+    EXPECT_EQ(moved({0, 2, 4}), "invalid argument: kernel: absorb: place 2 follows 3");
+    EXPECT_EQ(moved({0, 1, 1}), "invalid argument: kernel: absorb: place 1 follows 1");
+    EXPECT_EQ(moved({5, 0, 1}), "invalid argument: kernel: absorb: place -1 is outside 4 places");
+    Factored thin = source.view();
+    thin.d.sizes = thin.d.sizes.first(1);
+    EXPECT_EQ(refused(thin), "invalid argument: kernel: absorb: pivot sizes are 1, not 3");
+    EXPECT_NO_THROW(kernel.absorb(tile_of(target), views_of({source}), places));
 }
 
 TEST_P(KernelTest, GatherScatter)

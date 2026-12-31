@@ -4,6 +4,7 @@
 #include "linalg/dense/diagonal.hpp"
 #include "linalg/dense/tile.hpp"
 #include "linalg/kernel/kernel.hpp"
+#include "linalg/product/absorb.hpp"
 #include "linalg/product/product.hpp"
 
 #include <algorithm>
@@ -230,6 +231,11 @@ void Native::do_extend_add(Tile<const Real> child, Rows map, Tile<Real> parent)
     {
         add_entries(extension, j, j, child.rows());
     }
+}
+
+void Native::do_absorb(const Absorption &absorption)
+{
+    biyos::linalg::absorb(*cells_, absorption);
 }
 
 void Native::do_gather(Tile<const Real> from, Rows rows, Tile<Real> to)

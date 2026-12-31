@@ -6,6 +6,7 @@
 #include "linalg/dense/diagonal.hpp"
 #include "linalg/dense/tile.hpp"
 #include "linalg/kernel/kernel.hpp"
+#include "linalg/product/absorb.hpp"
 
 #include <algorithm>
 #include <cstddef>
@@ -106,6 +107,11 @@ void Tiled::do_divide_columns(Tile<Real> tile, const Diagonal &d)
 void Tiled::do_extend_add(Tile<const Real> child, Rows map, Tile<Real> parent)
 {
     Unchecked::extend_add(inner_, child, map, parent);
+}
+
+void Tiled::do_absorb(const Absorption &absorption)
+{
+    Unchecked::absorb(inner_, absorption);
 }
 
 void Tiled::do_gather(Tile<const Real> from, Rows rows, Tile<Real> to)

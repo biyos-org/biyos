@@ -5,6 +5,7 @@
 #include "core/options/options.hpp"
 #include "linalg/dense/diagonal.hpp"
 #include "linalg/dense/tile.hpp"
+#include "linalg/product/absorb.hpp"
 
 #include <span>
 #include <string_view>
@@ -36,6 +37,7 @@ class Kernel : public Brick
     void divide_rows(Tile<Real> tile, const Diagonal &d);
     void divide_columns(Tile<Real> tile, const Diagonal &d);
     void extend_add(Tile<const Real> child, Rows map, Tile<Real> parent);
+    void absorb(Tile<Real> target, std::span<const Factored> sources, Rows places);
     void gather(Tile<const Real> from, Rows rows, Tile<Real> to);
     void scatter(Tile<const Real> from, Rows rows, Tile<Real> to);
     void scatter_add(Tile<const Real> from, Rows rows, Tile<Real> to);
@@ -56,6 +58,7 @@ class Kernel : public Brick
         static void divide_rows(Kernel &kernel, Tile<Real> tile, const Diagonal &d);
         static void divide_columns(Kernel &kernel, Tile<Real> tile, const Diagonal &d);
         static void extend_add(Kernel &kernel, Tile<const Real> child, Rows map, Tile<Real> parent);
+        static void absorb(Kernel &kernel, const Absorption &absorption);
         static void gather(Kernel &kernel, Tile<const Real> from, Rows rows, Tile<Real> to);
         static void scatter(Kernel &kernel, Tile<const Real> from, Rows rows, Tile<Real> to);
         static void scatter_add(Kernel &kernel, Tile<const Real> from, Rows rows, Tile<Real> to);
@@ -69,6 +72,7 @@ class Kernel : public Brick
     virtual void do_divide_rows(Tile<Real> tile, const Diagonal &d) = 0;
     virtual void do_divide_columns(Tile<Real> tile, const Diagonal &d) = 0;
     virtual void do_extend_add(Tile<const Real> child, Rows map, Tile<Real> parent) = 0;
+    virtual void do_absorb(const Absorption &absorption) = 0;
     virtual void do_gather(Tile<const Real> from, Rows rows, Tile<Real> to) = 0;
     virtual void do_scatter(Tile<const Real> from, Rows rows, Tile<Real> to) = 0;
     virtual void do_scatter_add(Tile<const Real> from, Rows rows, Tile<Real> to) = 0;

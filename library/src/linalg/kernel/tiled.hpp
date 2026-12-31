@@ -5,6 +5,7 @@
 #include "linalg/dense/diagonal.hpp"
 #include "linalg/dense/tile.hpp"
 #include "linalg/kernel/kernel.hpp"
+#include "linalg/product/absorb.hpp"
 
 #include <cstddef>
 
@@ -31,6 +32,7 @@ class Tiled final : public Kernel
     void do_divide_rows(Tile<Real> tile, const Diagonal &d) override;
     void do_divide_columns(Tile<Real> tile, const Diagonal &d) override;
     void do_extend_add(Tile<const Real> child, Rows map, Tile<Real> parent) override;
+    void do_absorb(const Absorption &absorption) override;
     void do_gather(Tile<const Real> from, Rows rows, Tile<Real> to) override;
     void do_scatter(Tile<const Real> from, Rows rows, Tile<Real> to) override;
     void do_scatter_add(Tile<const Real> from, Rows rows, Tile<Real> to) override;

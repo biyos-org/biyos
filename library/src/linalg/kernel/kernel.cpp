@@ -5,8 +5,11 @@
 #include "core/text/text.hpp"
 #include "linalg/dense/diagonal.hpp"
 #include "linalg/dense/tile.hpp"
+#include "linalg/product/absorb.hpp"
 
+#include <array>
 #include <cstddef>
+#include <span>
 #include <string>
 #include <string_view>
 
@@ -94,6 +97,27 @@ void check_diagonal(std::string_view operation, const Diagonal &d, Index p)
     match(operation, "pivot sizes", sum, to_size(p));
 }
 
+void check_places(std::string_view operation, Rows rows, Rows places, Index bound)
+{
+    check_rows(operation, rows, to_index(places.size()));
+    if (rows.empty())
+    {
+        return;
+    }
+    const Index first = places[to_size(rows.front())];
+    Index last = first;
+    for (const Index row : rows.subspan(1))
+    {
+        const Index place = places[to_size(row)];
+        if (place <= last)
+        {
+            refuse(operation, "place " + text_of(place) + " follows " + text_of(last));
+        }
+        last = place;
+    }
+    check_inside(operation, "place", std::array{first, last}, bound);
+}
+
 }
 
 void Kernel::update(Tile<Real> target, Tile<const Real> l, Tile<const Real> w)
@@ -143,6 +167,23 @@ void Kernel::extend_add(Tile<const Real> child, Rows map, Tile<Real> parent)
     check_rows(operation, map, parent.rows());
     check_inside(operation, "column", map.first(to_size(child.columns())), parent.columns());
     do_extend_add(child, map, parent);
+}
+
+void Kernel::absorb(Tile<Real> target, std::span<const Factored> sources, Rows places)
+{
+    const std::string_view operation = "absorb";
+    at_least(operation, "target rows", target.rows(), target.columns());
+    for (const Factored &source : sources)
+    {
+        match(operation, "l rows", to_size(source.l.rows()), source.rows.size());
+        check_diagonal(operation, source.d, source.l.columns());
+        check_places(operation, source.rows, places, target.rows());
+    }
+    do_absorb({.target = target,
+               .sources = sources,
+               .places = places,
+               .first = 0,
+               .last = target.columns()});
 }
 
 void Kernel::gather(Tile<const Real> from, Rows rows, Tile<Real> to)
@@ -211,6 +252,11 @@ void Kernel::Unchecked::extend_add(Kernel &kernel,
                                    Tile<Real> parent)
 {
     kernel.do_extend_add(child, map, parent);
+}
+
+void Kernel::Unchecked::absorb(Kernel &kernel, const Absorption &absorption)
+{
+    kernel.do_absorb(absorption);
 }
 
 void Kernel::Unchecked::gather(Kernel &kernel, Tile<const Real> from, Rows rows, Tile<Real> to)

@@ -6,6 +6,7 @@
 #include "linalg/kernel/kernel.hpp"
 #include "linalg/kernel/native.hpp"
 #include "linalg/kernel/tiled.hpp"
+#include "linalg/product/absorb.hpp"
 #include "linalg/sparse/block.hpp"
 #include "tiles/tiles.hpp"
 
@@ -27,6 +28,7 @@ using biyos::Index;
 using biyos::Pool;
 using biyos::Real;
 using biyos::to_size;
+using biyos::linalg::Absorption;
 using biyos::linalg::Block;
 using biyos::linalg::Diagonal;
 using biyos::linalg::Kernel;
@@ -95,6 +97,7 @@ class Probe final : public Kernel
     void do_divide_rows(Tile<Real>, const Diagonal &) override {}
     void do_divide_columns(Tile<Real>, const Diagonal &) override {}
     void do_extend_add(Tile<const Real>, Rows, Tile<Real>) override {}
+    void do_absorb(const Absorption &) override {}
     void do_gather(Tile<const Real>, Rows, Tile<Real>) override {}
     void do_scatter(Tile<const Real>, Rows, Tile<Real>) override {}
     void do_scatter_add(Tile<const Real>, Rows, Tile<Real>) override {}

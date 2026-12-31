@@ -3,6 +3,7 @@
 #include "core/env/error.hpp"
 #include "core/numbers.hpp"
 #include "linalg/dense/tile.hpp"
+#include "linalg/product/absorb.hpp"
 
 #include <algorithm>
 #include <mutex>
@@ -104,6 +105,11 @@ void Spy::do_divide_columns(Tile<Real> tile, const Diagonal &d)
 void Spy::do_extend_add(Tile<const Real> child, Rows map, Tile<Real> parent)
 {
     native_.extend_add(child, map, parent);
+}
+
+void Spy::do_absorb(const linalg::Absorption &absorption)
+{
+    native_.absorb(absorption.target, absorption.sources, absorption.places);
 }
 
 void Spy::do_gather(Tile<const Real> from, Rows rows, Tile<Real> to)

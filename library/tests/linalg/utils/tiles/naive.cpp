@@ -4,6 +4,7 @@
 #include "linalg/dense/diagonal.hpp"
 #include "linalg/dense/tile.hpp"
 #include "linalg/kernel/kernel.hpp"
+#include "linalg/product/absorb.hpp"
 #include "linalg/sparse/block.hpp"
 
 #include <algorithm>
@@ -18,6 +19,7 @@ namespace
 
 using linalg::Block;
 using linalg::Diagonal;
+using linalg::Factored;
 using linalg::Rows;
 using linalg::Tile;
 
@@ -42,6 +44,27 @@ Pair divided(const Diagonal &d, Index k, Pair value)
     const Real c = d.main[to_size(k + 1)];
     const Real determinant = a * c - b * b;
     return {(c * value.x - b * value.y) / determinant, (a * value.y - b * value.x) / determinant};
+}
+
+Real coupled(const Factored &source, Index i, Index j)
+{
+    const Tile<const Real> l = source.l;
+    Real sum = 0.0;
+    Index k = 0;
+    for (const Index size : source.d.sizes)
+    {
+        for (Index p = k; p < k + size; ++p)
+        {
+            sum += l.at(i, p) * source.d.main[to_size(p)] * l.at(j, p);
+        }
+        if (size == 2)
+        {
+            const Real crossed = l.at(i, k) * l.at(j, k + 1) + l.at(i, k + 1) * l.at(j, k);
+            sum += source.d.below[to_size(k)] * crossed;
+        }
+        k += size;
+    }
+    return sum;
 }
 
 Block unit_lower(Tile<const Real> packed, Index p)
@@ -223,6 +246,22 @@ void naive_extend(Tile<const Real> child, Rows map, Tile<Real> parent)
             else
             {
                 parent.at(s, r) += child.at(i, j);
+            }
+        }
+    }
+}
+
+void naive_absorb(Tile<Real> target, const Factored &source, Rows places)
+{
+    for (Index i = 0; i < source.l.rows(); ++i)
+    {
+        for (Index j = 0; j <= i; ++j)
+        {
+            const Index r = places[to_size(source.rows[to_size(i)])];
+            const Index s = places[to_size(source.rows[to_size(j)])];
+            if (s < target.columns())
+            {
+                target.at(r, s) -= coupled(source, i, j);
             }
         }
     }
