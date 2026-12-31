@@ -1,6 +1,7 @@
 #pragma once
 
 #include "core/numbers.hpp"
+#include "core/numeric/identical.hpp"
 #include "core/numeric/limits.hpp"
 #include "core/numeric/zero.hpp"
 
@@ -34,9 +35,16 @@ inline bool all_finite(std::span<const Real> values) noexcept
     return first_nonfinite(values) == values.size();
 }
 
+inline bool scales_exactly(Real factor) noexcept
+{
+    return is_zero(factor) || identical(std::abs(factor), 1.0);
+}
+
 inline bool product_fits(Real left, Real right) noexcept
 {
-    return is_zero(left) || is_zero(right) || std::isnormal(left * right);
+    const Real product = left * right;
+    const bool exact = scales_exactly(left) || scales_exactly(right);
+    return exact ? std::isfinite(product) : std::isnormal(product);
 }
 
 }
