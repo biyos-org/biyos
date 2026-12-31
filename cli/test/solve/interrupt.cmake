@@ -1,13 +1,14 @@
 include(${UTILS}/run.cmake)
 include(${UTILS}/models.cmake)
 
-file(WRITE "${WORK}/curve.bys" "${curve_bys}")
+market_split(split)
+file(WRITE "${WORK}/split.bys" "${split}")
 
 set(driver [=[
-"$1" solve curve.bys compltol_abs=0 maxiter=2000000000 maxtime=30 >out.txt 2>err.txt &
+"$1" solve split.bys maxtime=30 >out.txt 2>err.txt &
 pid=$!
 tries=0
-until grep -q "compltol_abs at zero" err.txt; do
+until grep -q " presolve: " err.txt; do
     tries=$((tries + 1))
     if [ "$tries" -gt 2000 ] || ! kill -0 "$pid" 2>/dev/null; then
         kill -KILL "$pid" 2>/dev/null

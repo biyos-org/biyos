@@ -1,15 +1,16 @@
 include(${UTILS}/run.cmake)
 include(${UTILS}/models.cmake)
 
-file(WRITE "${WORK}/curve.bys" "${curve_bys}")
-run(0 convert curve.bys curve.nl)
+market_split(split)
+file(WRITE "${WORK}/split.bys" "${split}")
+run(0 convert split.bys split.nl)
 
-set(ENV{biyos_options} "compltol_abs=0 maxiter=2000000000 maxtime=30")
+set(ENV{biyos_options} "maxtime=30")
 set(driver [=[
-"$1" curve -AMPL >out.txt 2>err.txt &
+"$1" split -AMPL >out.txt 2>err.txt &
 pid=$!
 tries=0
-until grep -q "compltol_abs at zero" err.txt; do
+until grep -q " presolve: " err.txt; do
     tries=$((tries + 1))
     if [ "$tries" -gt 2000 ] || ! kill -0 "$pid" 2>/dev/null; then
         kill -KILL "$pid" 2>/dev/null
@@ -34,6 +35,6 @@ if(NOT result STREQUAL "0")
     message(FATAL_ERROR "the interrupted solve ended ${result}\n${driven}${out}${err}")
 endif()
 expect_match("${out}" "^biyos ${VERSION}: user stop; ")
-file(STRINGS "${WORK}/curve.sol" lines)
+file(STRINGS "${WORK}/split.sol" lines)
 list(GET lines -1 objno)
 expect_match("${objno}" "^objno 0 404$")
