@@ -574,6 +574,29 @@ TEST_F(BarrierTest, Gap)
     EXPECT_DOUBLE_EQ(updated(0.1, 0.0), Barrier::kLinear * 0.1);
 }
 
+TEST_F(BarrierTest, Rested)
+{
+    w = {1.05};
+    Subproblem rest = subproblem(0.0);
+    EXPECT_DOUBLE_EQ(barrier.rested(0.1, rest).mu, Barrier::kLinear * 0.1);
+    w = {5.0};
+    expect_kept(barrier.rested(0.1, rest), 0.1);
+    const Reals rounding{4.5};
+    rest.rounding = rounding;
+    EXPECT_DOUBLE_EQ(barrier.rested(0.1, rest).mu, Barrier::kLinear * 0.1);
+    EXPECT_EQ(updated(0.1, 0.0), 0.1);
+}
+
+TEST_F(BarrierTest, RestedModes)
+{
+    w = {5.0};
+    expect_kept(adaptive.rested(0.1, subproblem(0.0)), 0.1);
+    EXPECT_EQ(adaptive.mode(), Mode::Free);
+    w = {1.05};
+    EXPECT_DOUBLE_EQ(adaptive.rested(0.1, subproblem(0.0)).mu, Barrier::kLinear * 0.1);
+    EXPECT_EQ(adaptive.mode(), Mode::Monotone);
+}
+
 TEST_F(BarrierTest, Block)
 {
     add_pair();
