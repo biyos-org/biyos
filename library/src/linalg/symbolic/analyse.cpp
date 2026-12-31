@@ -12,6 +12,7 @@
 #include "linalg/symbolic/columns/etree.hpp"
 #include "linalg/symbolic/forest.hpp"
 #include "linalg/symbolic/fronts.hpp"
+#include "linalg/symbolic/stack.hpp"
 #include "linalg/symbolic/statistics.hpp"
 #include "linalg/symbolic/supernodes.hpp"
 
@@ -96,8 +97,9 @@ Tree analyse(const Pattern &pattern,
     const std::vector<Index> owner = amalgamated(supernodes, settings.nemin);
     Assembly assembly = assembly_of(supernodes, owner);
     const Permutation order(std::move(assembly.order));
-    const Statistics statistics = statistics_of(assembly.nodes, counts.columns, assembly.stack);
     Fronts fronts(assembly.nodes, graph, order);
+    const Statistics statistics =
+        statistics_of(assembly.nodes, counts.columns, stack_of(assembly.nodes));
     return {.permutation = Permutation(gathered(ordered.permutation.order(), order.order())),
             .parent = relabelled(ordered.parent, order),
             .counts = counts_in(counts, order.order()),

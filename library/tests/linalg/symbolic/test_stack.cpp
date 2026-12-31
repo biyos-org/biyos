@@ -2,6 +2,8 @@
 
 #include "core/numbers.hpp"
 #include "draws.hpp"
+#include "linalg/sparse/permutation.hpp"
+#include "linalg/symbolic/assembly.hpp"
 #include "linalg/symbolic/forest.hpp"
 #include "symbolic/simulation.hpp"
 
@@ -21,11 +23,18 @@ using biyos::Index;
 using biyos::Offset;
 using biyos::to_index;
 using biyos::to_size;
+using biyos::linalg::Permutation;
 using biyos::linalg::symbolic::arrange;
 using biyos::linalg::symbolic::block_of;
 using biyos::linalg::symbolic::Children;
 using biyos::linalg::symbolic::kRoot;
+using biyos::linalg::symbolic::Node;
+using biyos::linalg::symbolic::parents_of;
+using biyos::linalg::symbolic::postorder;
+using biyos::linalg::symbolic::relabelled;
 using biyos::linalg::symbolic::Sizes;
+using biyos::linalg::symbolic::stack_of;
+using biyos::test::areas_of;
 using biyos::test::below;
 using biyos::test::Engine;
 using biyos::test::simulated;
@@ -114,6 +123,31 @@ Offset minimum(const Fronts &tree)
     return best_of({roots.begin(), roots.end()}, peaks, tree.sizes, 0);
 }
 
+std::vector<Node> nodes_of(const Fronts &tree, const Children &children)
+{
+    const Permutation order(postorder(children));
+    const std::vector<Index> parent = relabelled(tree.parent, order);
+    std::vector<Node> nodes;
+    Index start = 0;
+    for (std::size_t k = 0; k < parent.size(); ++k)
+    {
+        const Sizes &sizes = tree.sizes[to_size(order.order()[k])];
+        const Index stop = start + sizes.front - sizes.contribution;
+        nodes.push_back({.start = start, .stop = stop, .front = sizes.front, .parent = parent[k]});
+        start = stop;
+    }
+    return nodes;
+}
+
+void postpone_some(std::vector<Node> &nodes, std::uint64_t seed)
+{
+    Engine engine(seed);
+    for (Node &node : nodes)
+    {
+        node.pending = below(engine, 2) == 0;
+    }
+}
+
 }
 
 TEST(StackTest, Block)
@@ -125,21 +159,25 @@ TEST(StackTest, Block)
 
 TEST(StackTest, Single)
 {
-    Children children(std::vector<Index>{kRoot});
-    EXPECT_EQ(arrange(children, std::vector<Sizes>{{.front = 3, .contribution = 0}}), Offset{9});
+    Node node{.start = 0, .stop = 2, .front = 3, .parent = kRoot};
+    EXPECT_EQ(stack_of({&node, 1}), Offset{9});
+    node.pending = true;
+    EXPECT_EQ(stack_of({&node, 1}), Offset{6});
+    EXPECT_EQ(stack_of({}), Offset{0});
 }
 
 TEST(StackTest, Order)
 {
-    const std::vector<Index> parent{3, 3, 3, kRoot};
-    const std::vector<Sizes> sizes{{.front = 2, .contribution = 1},
-                                   {.front = 6, .contribution = 2},
-                                   {.front = 4, .contribution = 3},
-                                   {.front = 5, .contribution = 0}};
-    Children children(parent);
-    EXPECT_EQ(arrange(children, sizes), Offset{39});
+    const Fronts tree{.parent = {3, 3, 3, kRoot},
+                      .sizes = {{.front = 2, .contribution = 1},
+                                {.front = 6, .contribution = 2},
+                                {.front = 4, .contribution = 3},
+                                {.front = 5, .contribution = 0}}};
+    Children children(tree.parent);
+    arrange(children, tree.sizes);
     EXPECT_EQ(std::vector<Index>(children.of(3).begin(), children.of(3).end()),
               (std::vector<Index>{1, 2, 0}));
+    EXPECT_EQ(stack_of(nodes_of(tree, children)), Offset{39});
 }
 
 TEST(StackTest, Minimum)
@@ -148,9 +186,20 @@ TEST(StackTest, Minimum)
     {
         const Fronts tree = drawn(seed, 4 + to_index(seed % 17));
         Children children(tree.parent);
-        const Offset peak = arrange(children, tree.sizes);
-        EXPECT_EQ(peak, minimum(tree)) << seed;
-        EXPECT_EQ(peak, simulated(children, tree.sizes)) << seed;
+        arrange(children, tree.sizes);
+        EXPECT_EQ(stack_of(nodes_of(tree, children)), minimum(tree)) << seed;
+    }
+}
+
+TEST(StackTest, Peak)
+{
+    for (std::size_t seed = 1; seed <= 60; ++seed)
+    {
+        const Fronts tree = drawn(seed, 4 + to_index(seed % 17));
+        std::vector<Node> nodes = nodes_of(tree, Children(tree.parent));
+        postpone_some(nodes, seed);
+        const Children children(parents_of(nodes));
+        EXPECT_EQ(stack_of(nodes), simulated(children, areas_of(nodes))) << seed;
     }
 }
 
@@ -158,14 +207,12 @@ TEST(StackTest, Saturated)
 {
     constexpr Index kLargest = (std::numeric_limits<Index>::max)();
     constexpr Offset kMost = (std::numeric_limits<Offset>::max)();
-    const Sizes child{.front = kLargest, .contribution = kLargest - 1};
-    const Sizes root{.front = kLargest, .contribution = 0};
-    Children pair(std::vector<Index>{2, 2, kRoot});
-    EXPECT_EQ(arrange(pair, std::vector<Sizes>{child, child, root}), kMost);
-    Children triple(std::vector<Index>{3, 3, 3, kRoot});
-    EXPECT_EQ(arrange(triple, std::vector<Sizes>{child, child, child, root}), kMost);
-    const Sizes leaf{.front = kLargest, .contribution = Index{1} << 30};
-    const Sizes small{.front = 1, .contribution = 0};
-    Children nested(std::vector<Index>{1, 4, 3, 4, kRoot});
-    EXPECT_EQ(arrange(nested, std::vector<Sizes>{leaf, child, leaf, child, small}), kMost);
+    const Node child{.start = 0, .stop = 1, .front = kLargest, .parent = 3};
+    const Node root{.start = 1, .stop = 2, .front = kLargest, .parent = kRoot};
+    EXPECT_EQ(stack_of(std::vector<Node>{child, child, child, root}), kMost);
+    const Sizes wide{.front = kLargest, .contribution = kLargest - 1};
+    const Sizes thin{.front = kLargest, .contribution = 1};
+    Children children(std::vector<Index>{5, 4, 4, 4, 5, kRoot});
+    arrange(children, std::vector<Sizes>{thin, wide, wide, wide, thin, thin});
+    EXPECT_EQ(children.of(5).front(), 4);
 }

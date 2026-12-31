@@ -4,6 +4,7 @@
 #include "graphs.hpp"
 #include "linalg/sparse/permutation.hpp"
 #include "linalg/symbolic/forest.hpp"
+#include "linalg/symbolic/stack.hpp"
 #include "linalg/symbolic/supernodes.hpp"
 #include "symbolic/cases.hpp"
 #include "symbolic/exact.hpp"
@@ -27,6 +28,7 @@ using biyos::linalg::symbolic::assembly_of;
 using biyos::linalg::symbolic::fundamental;
 using biyos::linalg::symbolic::kRoot;
 using biyos::linalg::symbolic::Node;
+using biyos::linalg::symbolic::stack_of;
 using biyos::linalg::symbolic::Supernodes;
 using biyos::test::arrow;
 using biyos::test::Case;
@@ -192,5 +194,5 @@ TEST(AssemblyTest, Star)
     EXPECT_EQ(nodes.back().columns(), 4);
     EXPECT_EQ(nodes.back().front, 4);
     EXPECT_EQ(nodes.front().front, 2);
-    EXPECT_EQ(result.assembly.stack, 19);
+    EXPECT_EQ(stack_of(nodes), 19);
 }

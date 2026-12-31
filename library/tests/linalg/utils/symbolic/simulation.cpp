@@ -1,8 +1,8 @@
 #include "symbolic/simulation.hpp"
 
 #include "core/numbers.hpp"
+#include "linalg/symbolic/assembly.hpp"
 #include "linalg/symbolic/forest.hpp"
-#include "linalg/symbolic/stack.hpp"
 
 #include <algorithm>
 #include <cstddef>
@@ -15,18 +15,30 @@ namespace biyos::test
 namespace
 {
 
-using linalg::symbolic::block_of;
 using linalg::symbolic::Children;
-using linalg::symbolic::Sizes;
+using linalg::symbolic::Node;
 
 }
 
-Offset simulated(const Children &children, std::span<const Sizes> sizes)
+std::vector<Areas> areas_of(std::span<const Node> nodes)
+{
+    std::vector<Areas> areas;
+    for (const Node &node : nodes)
+    {
+        const Offset front = node.front;
+        const Offset below = front - node.columns();
+        areas.push_back({.front = node.pending ? front * node.columns() : front * front,
+                         .block = node.pending ? 0 : below * below});
+    }
+    return areas;
+}
+
+Offset simulated(const Children &children, std::span<const Areas> areas)
 {
     Offset stack = 0;
     Offset peak = 0;
     std::vector<Index> path(children.roots().rbegin(), children.roots().rend());
-    std::vector<bool> opened(sizes.size(), false);
+    std::vector<bool> opened(areas.size(), false);
     while (!path.empty())
     {
         const Index node = path.back();
@@ -39,13 +51,13 @@ Offset simulated(const Children &children, std::span<const Sizes> sizes)
             continue;
         }
         path.pop_back();
-        stack += block_of(sizes[k].front);
+        stack += areas[k].front;
         peak = (std::max)(peak, stack);
         for (const Index c : children.of(node))
         {
-            stack -= block_of(sizes[to_size(c)].contribution);
+            stack -= areas[to_size(c)].block;
         }
-        stack += block_of(sizes[k].contribution) - block_of(sizes[k].front);
+        stack += areas[k].block - areas[k].front;
     }
     return peak;
 }

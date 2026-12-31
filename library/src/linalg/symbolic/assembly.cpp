@@ -144,9 +144,9 @@ Assembly assembly_of(const Supernodes &supernodes, std::span<const Index> owner)
 {
     const Groups groups = grouped(supernodes, owner);
     Children children(groups.parent);
-    const Offset stack = arrange(children, groups.sizes);
+    arrange(children, groups.sizes);
     const Permutation order(postorder(children));
-    return {.nodes = nodes_of(groups, order), .order = order_of(groups, order), .stack = stack};
+    return {.nodes = nodes_of(groups, order), .order = order_of(groups, order)};
 }
 
 }
