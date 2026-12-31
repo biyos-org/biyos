@@ -3,6 +3,7 @@
 #include "core/numeric/identical.hpp"
 #include "core/numeric/limits.hpp"
 #include "core/numeric/tolerances.hpp"
+#include "core/options/options.hpp"
 #include "explorers.hpp"
 #include "fixture.hpp"
 #include "nan.hpp"
@@ -29,6 +30,7 @@ using biyos::Claim;
 using biyos::identical;
 using biyos::Index;
 using biyos::kInfinity;
+using biyos::Option;
 using biyos::Real;
 using biyos::TerminationStatus;
 using biyos::to_size;
@@ -287,6 +289,7 @@ TEST_F(BoundTest, EstimateAbove)
 
 TEST_F(BoundTest, OpenProof)
 {
+    options_.set_string(Option::NodeSelect, "best");
     const Candidate found{.objective = 5.5, .converged = true};
     const Result result = scripted({{bounded(1.0), 2},
                                     {estimated(7.0), 2},

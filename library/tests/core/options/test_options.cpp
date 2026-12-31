@@ -225,7 +225,7 @@ TEST(OptionTest, Defaults)
     EXPECT_TRUE(options.get_bool(Option::PresolveFixed));
     EXPECT_TRUE(options.get_bool(Option::PresolveEmpty));
     EXPECT_TRUE(options.get_bool(Option::PresolveSingle));
-    EXPECT_EQ(options.get_string(Option::NodeSelect), "best");
+    EXPECT_EQ(options.get_string(Option::NodeSelect), "dive");
     EXPECT_DOUBLE_EQ(options.get_double(Option::TreeGapAbs), 1e-6);
     EXPECT_DOUBLE_EQ(options.get_double(Option::TreeGapRel), 1e-4);
     EXPECT_EQ(options.get_int(Option::NodeLimit), (std::numeric_limits<int>::max)());

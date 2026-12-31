@@ -304,10 +304,10 @@ TEST(SelectorTest, Choice)
 {
     const auto env = tree_env();
     const auto chosen = env->registry().select<NodeSelector>(Lookup(env->options()));
-    EXPECT_NE(dynamic_cast<Best *>(chosen.get()), nullptr);
-    env->options().set_string(Option::NodeSelect, "dive");
-    const auto diving = env->registry().select<NodeSelector>(Lookup(env->options()));
-    EXPECT_NE(dynamic_cast<Dive *>(diving.get()), nullptr);
+    EXPECT_NE(dynamic_cast<Dive *>(chosen.get()), nullptr);
+    env->options().set_string(Option::NodeSelect, "best");
+    const auto best = env->registry().select<NodeSelector>(Lookup(env->options()));
+    EXPECT_NE(dynamic_cast<Best *>(best.get()), nullptr);
     env->options().set_string(Option::NodeSelect, "depth");
     const Lookup lookup(env->options());
     EXPECT_EQ(failure([&] { env->registry().select<NodeSelector>(lookup); }),
