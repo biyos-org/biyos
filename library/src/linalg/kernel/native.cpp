@@ -23,7 +23,20 @@ struct Inverse
 void subtract(Tile<Real> target, Tile<const Real> l, Tile<const Real> w, Index j, Index first)
 {
     const std::span<Real> column = target.column(j);
-    for (Index k = 0; k < l.columns(); ++k)
+    const Index paired = l.columns() - l.columns() % 2;
+    for (Index k = 0; k < paired; k += 2)
+    {
+        const std::span<const Real> left = l.column(k);
+        const std::span<const Real> right = l.column(k + 1);
+        const Real x = w.at(j, k);
+        const Real y = w.at(j, k + 1);
+        for (Index i = first; i < target.rows(); ++i)
+        {
+            const Real half = column[to_size(i)] - left[to_size(i)] * x;
+            column[to_size(i)] = half - right[to_size(i)] * y;
+        }
+    }
+    for (Index k = paired; k < l.columns(); ++k)
     {
         const std::span<const Real> lk = l.column(k);
         const Real wjk = w.at(j, k);

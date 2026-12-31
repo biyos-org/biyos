@@ -98,6 +98,9 @@ constexpr Product kProducts[] = {
 
 constexpr Product kWide = {{0, 3}, 2};
 
+constexpr Index kLengths[] = {0, 1, 2, 3, 5, 9, 17};
+constexpr Index kInners[] = {0, 1, 2, 3, 4, 5};
+
 constexpr Index kCounts[] = {0, 1, 4};
 
 const std::vector<Index> kSizes[] = {
@@ -315,6 +318,19 @@ TEST_P(KernelTest, Schur)
     for (const Product &product : kProducts)
     {
         expect_product(product, &Kernel::schur, naive_schur);
+    }
+}
+
+TEST_P(KernelTest, Terms)
+{
+    for (const Index length : kLengths)
+    {
+        for (const Index inner : kInners)
+        {
+            const Product product{{length, length}, inner};
+            expect_product(product, &Kernel::update, naive_update);
+            expect_product(product, &Kernel::schur, naive_schur);
+        }
     }
 }
 
