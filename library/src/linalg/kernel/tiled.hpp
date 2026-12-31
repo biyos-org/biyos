@@ -1,5 +1,6 @@
 #pragma once
 
+#include "core/env/fault.hpp"
 #include "core/env/pool.hpp"
 #include "core/numbers.hpp"
 #include "linalg/dense/diagonal.hpp"
@@ -25,6 +26,17 @@ class Tiled final : public Kernel
     std::size_t lanes() const noexcept;
 
   private:
+    struct Bands
+    {
+        Kernel &inner;
+        const Absorption &absorption;
+        Index count;
+        Fault &fault;
+
+        void operator()(std::size_t band, std::size_t) const noexcept;
+        void apply(Index band) const;
+    };
+
     void do_update(Tile<Real> target, Tile<const Real> l, Tile<const Real> w) override;
     void do_schur(Tile<Real> target, Tile<const Real> l, Tile<const Real> w) override;
     void do_forward(Tile<const Real> l, Tile<Real> b) override;
