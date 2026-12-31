@@ -361,6 +361,7 @@ add_library(biyos_internal ${internal_kind}
     linalg/symbolic/stack.cpp
     linalg/symbolic/statistics.cpp
     linalg/symbolic/supernodes.cpp
+    linalg/vector/axpy.cpp
     linalg/vector/blend.cpp
     linalg/vector/norm.cpp
     model/compare/compare.cpp
