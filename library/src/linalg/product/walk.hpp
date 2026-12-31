@@ -15,11 +15,6 @@ struct Size
     std::size_t columns;
 };
 
-inline std::size_t height_of(std::span<const Cell> cells) noexcept
-{
-    return std::size_t{1} << (cells.size() - 1);
-}
-
 inline Operands from_row(Operands operands, std::size_t i) noexcept
 {
     operands.target.data += i;
@@ -36,14 +31,15 @@ inline Operands from_column(Operands operands, std::size_t j) noexcept
 
 inline void descend(std::span<const Cell> cells, Operands operands, std::size_t rows) noexcept
 {
-    for (std::size_t step = cells.size(); step > 0; --step)
+    const std::size_t height = cells.size();
+    for (; rows >= height; rows -= height)
     {
-        const std::size_t height = std::size_t{1} << (step - 1);
-        for (; rows >= height; rows -= height)
-        {
-            cells[step - 1](operands);
-            operands = from_row(operands, height);
-        }
+        cells.back()(operands);
+        operands = from_row(operands, height);
+    }
+    if (rows > 0)
+    {
+        cells[rows - 1](operands);
     }
 }
 

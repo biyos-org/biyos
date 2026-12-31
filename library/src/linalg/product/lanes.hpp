@@ -3,7 +3,10 @@
 #include "core/numbers.hpp"
 #include "linalg/product/cells.hpp"
 
+#include <array>
+#include <bit>
 #include <cstddef>
+#include <utility>
 
 #if defined(_MSC_VER) && !defined(__clang__)
 #pragma fp_contract(off)
@@ -46,8 +49,8 @@ Lane<Width, Size> reduced(Lane<Width, Size> sum, const Lane<Width, Size> &l, Rea
     return sum;
 }
 
-template <std::size_t Width, std::size_t Rows, std::size_t Columns>
-void cell(const Operands &operands) noexcept
+template <std::size_t Width, std::size_t From, std::size_t Rows, std::size_t Columns>
+void block(const Operands &operands) noexcept
 {
     constexpr std::size_t kSize = Rows < Width ? Rows : Width;
     constexpr std::size_t kLanes = Rows / kSize;
@@ -60,7 +63,7 @@ void cell(const Operands &operands) noexcept
     {
         for (std::size_t i = 0; i < kLanes; ++i)
         {
-            sums[j][i] = loaded<Width, kSize>(target.data + j * target.stride + i * kSize);
+            sums[j][i] = loaded<Width, kSize>(target.data + j * target.stride + From + i * kSize);
         }
     }
     for (std::size_t k = 0; k < size; ++k)
@@ -68,7 +71,7 @@ void cell(const Operands &operands) noexcept
         Lane<Width, kSize> column[kLanes];
         for (std::size_t i = 0; i < kLanes; ++i)
         {
-            column[i] = loaded<Width, kSize>(l.data + k * l.stride + i * kSize);
+            column[i] = loaded<Width, kSize>(l.data + k * l.stride + From + i * kSize);
         }
         for (std::size_t j = 0; j < Columns; ++j)
         {
@@ -82,9 +85,26 @@ void cell(const Operands &operands) noexcept
     {
         for (std::size_t i = 0; i < kLanes; ++i)
         {
-            store(sums[j][i], target.data + j * target.stride + i * kSize);
+            store(sums[j][i], target.data + j * target.stride + From + i * kSize);
         }
     }
+}
+
+template <std::size_t Width, std::size_t From, std::size_t Rows, std::size_t Columns>
+void cell(const Operands &operands) noexcept
+{
+    constexpr std::size_t kWhole = Rows < Width ? std::bit_floor(Rows) : Rows - Rows % Width;
+    block<Width, From, kWhole, Columns>(operands);
+    if constexpr (kWhole < Rows)
+    {
+        cell<Width, From + kWhole, Rows - kWhole, Columns>(operands);
+    }
+}
+
+template <std::size_t Width, std::size_t Columns, std::size_t... Rows>
+constexpr std::array<Cell, sizeof...(Rows)> cells_of(std::index_sequence<Rows...>) noexcept
+{
+    return {cell<Width, 0, Rows + 1, Columns>...};
 }
 
 template <std::size_t Width, std::size_t Size>

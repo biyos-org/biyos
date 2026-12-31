@@ -24,7 +24,6 @@ using biyos::Real;
 using biyos::to_index;
 using biyos::linalg::Block;
 using biyos::linalg::Cells;
-using biyos::linalg::height_of;
 using biyos::linalg::Shape;
 using biyos::linalg::subtract;
 using biyos::linalg::usable;
@@ -94,7 +93,7 @@ class ProductTest : public testing::Test
 
     Engine engine{kSeed};
 
-    Index largest() const { return to_index(height_of(widest().two)); }
+    Index largest() const { return to_index(widest().two.size()); }
 
   private:
     void expect_widths(const Block &start, const Block &l, const Block &w, bool lower)
@@ -110,7 +109,7 @@ class ProductTest : public testing::Test
                       .l = inside(l, kLMargin),
                       .w = inside(w, kWMargin),
                       .lower = lower});
-            SCOPED_TRACE(testing::Message() << "height " << height_of(cells->two));
+            SCOPED_TRACE(testing::Message() << "height " << cells->two.size());
             expect_same(have, want);
         }
     }

@@ -33,7 +33,7 @@ void column(std::span<const Cell> cells,
             const Real *l,
             std::size_t rows) noexcept
 {
-    const std::size_t height = height_of(cells);
+    const std::size_t height = cells.size();
     const Strided<const Real> loose = operands.l;
     const std::size_t full = rows - rows % height;
     for (std::size_t i = 0; i < full; i += height)
@@ -49,7 +49,7 @@ void column(std::span<const Cell> cells,
 void block(const Cells &cells, const Operands &operands, const Real *w, Size size) noexcept
 {
     alignas(kLine) Real l[kPackSide * kPackTerms];
-    const std::size_t height = height_of(cells.two);
+    const std::size_t height = cells.two.size();
     for (std::size_t i = 0; i + height <= size.rows; i += height)
     {
         cells.pack(from_row(operands, i), l + i * operands.terms);
