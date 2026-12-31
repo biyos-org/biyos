@@ -10,6 +10,7 @@
 #include "ipm/form/form.hpp"
 #include "ipm/form/iterate.hpp"
 #include "ipm/form/problem.hpp"
+#include "ipm/form/residuals.hpp"
 #include "ipm/globalize/globalize.hpp"
 #include "ipm/restore/restore.hpp"
 #include "ipm/utils/trial.hpp"
@@ -90,8 +91,8 @@ Recovery::Recovery(Inner inner,
               stopping::restoration_slots_of(preset),
               deadline,
               timing),
-      start_(engine_.iterate()), x_(to_size(outer_.counts().variables)),
-      s_(to_size(outer_.counts().slacks)), timing_(timing)
+      start_(engine_.iterate()), net_(parts_of(form_.counts())),
+      x_(to_size(outer_.counts().variables)), s_(to_size(outer_.counts().slacks)), timing_(timing)
 {
 }
 
@@ -106,6 +107,12 @@ Resumed Recovery::run(const Entry &entry, Index first, const Target &target)
 void Recovery::recover(std::span<Real> x, std::span<Real> s)
 {
     brick_.recover(engine_.iterate(), x, s, timing_);
+}
+
+stopping::Multipliers Recovery::multipliers() noexcept
+{
+    engine_.net(net_);
+    return {.rows = engine_.iterate().lambda, .bounds = std::span(net_.x).first(x_.size())};
 }
 
 }

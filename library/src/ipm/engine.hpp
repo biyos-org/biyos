@@ -96,9 +96,10 @@ class Engine
     Engine &operator=(const Engine &) = delete;
     ~Engine();
 
-    Outcome run(std::span<const Real> start, Exit *referee);
+    Outcome run(std::span<const Real> start, Index first, Exit *referee);
     Resumed resume(const Iterate &from, Real mu, Index first, Exit &exit);
     const Iterate &iterate() const noexcept;
+    void net(Parts &parts) const noexcept;
 
   private:
     enum class Factoring
@@ -160,6 +161,7 @@ class Engine
     Recovery *recovery();
     void leave();
     void stopped(Claim claim);
+    void missed();
     void widen();
     void fail(const std::string &text);
     void restart(bool corrections);
@@ -198,6 +200,7 @@ class Engine
     Exit *exit_ = nullptr;
     Exit *referee_ = nullptr;
     Ruling ruling_;
+    Real share_ = kInfinity;
     Index iteration_ = 0;
     Index limit_ = 0;
     Length row_length_;
