@@ -55,6 +55,7 @@ class Violation
     Tolerances tolerances_;
 };
 
+Parts parts_of(Counts counts);
 void slopes(const Form &form, const Values &values, const Iterate &iterate, std::span<Real> out);
 void primal(const Form &form,
             std::span<const Real> rows,
@@ -80,6 +81,9 @@ class Recorder
                             const Iterate &iterate,
                             const Residuals &residuals,
                             Timing timing);
+    Real share(const Values &values,
+               std::span<const Real> x,
+               const stopping::Multipliers &multipliers) noexcept;
 
   private:
     struct Farkas
@@ -88,6 +92,7 @@ class Recorder
         std::vector<Real> residual;
     };
 
+    void place(const Values &values, std::span<const Real> x) noexcept;
     Real charge() noexcept;
     Real support() const noexcept;
     stopping::Ray ray_of(const Values &values, const Iterate &iterate) noexcept;
