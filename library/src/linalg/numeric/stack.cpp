@@ -10,11 +10,6 @@
 namespace biyos::linalg::numeric
 {
 
-Offset Stack::size_of(Index order) noexcept
-{
-    return Offset{order} * order;
-}
-
 void Stack::reserve(Offset capacity)
 {
     values_.assign(to_size(capacity), 0.0);
@@ -42,9 +37,9 @@ Offset Stack::capacity() const noexcept
     return to_offset(values_.size());
 }
 
-Tile<Real> Stack::open(Index order)
+Tile<Real> Stack::open(Shape shape)
 {
-    const Offset stop = top_ + size_of(order);
+    const Offset stop = top_ + area_of(shape);
     if (to_size(stop) > values_.size())
     {
         throw Error(ErrorKind::Internal, "contribution stack", "front is past the capacity");
@@ -52,31 +47,31 @@ Tile<Real> Stack::open(Index order)
     const std::span<Real> front = std::span(values_).subspan(to_size(top_), to_size(stop - top_));
     std::ranges::fill(front, 0.0);
     peak_ = (std::max)(peak_, stop);
-    return {front, {order, order}, (std::max)(order, Index{1})};
+    return {front, shape, (std::max)(shape.rows, Index{1})};
 }
 
-Tile<const Real> Stack::block(Offset at, Index order) const
+Tile<const Real> Stack::block(Offset at, Shape shape) const
 {
     const std::span<const Real> values(values_);
-    return {values.subspan(to_size(at), to_size(size_of(order))),
-            {order, order},
-            (std::max)(order, Index{1})};
+    return {values.subspan(to_size(at), to_size(area_of(shape))),
+            shape,
+            (std::max)(shape.rows, Index{1})};
 }
 
 void Stack::settle(Offset base, Tile<const Real> contribution)
 {
-    const Index order = contribution.rows();
+    const Shape shape{.rows = contribution.rows(), .columns = contribution.columns()};
     Real *const start = values_.data() + base;
-    for (Index j = 0; j < order; ++j)
+    for (Index j = 0; j < shape.columns; ++j)
     {
         const std::span<const Real> column = contribution.column(j).subspan(to_size(j));
-        Real *const target = start + Offset{j} * order + j;
+        Real *const target = start + Offset{j} * shape.rows + j;
         if (target != column.data())
         {
             std::ranges::copy(column, target);
         }
     }
-    top_ = base + size_of(order);
+    top_ = base + area_of(shape);
 }
 
 bool Stack::take(const Stack &source)

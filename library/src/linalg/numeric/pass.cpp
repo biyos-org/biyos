@@ -131,7 +131,7 @@ Room Pass::need_of(const Frame &frame) const noexcept
     const Usage usage = tools_.store.usage(shelf_);
     return {.values = usage.values + Offset{frame.front} * frame.summed,
             .rows = usage.rows + frame.front,
-            .stack = stack_.top() + Stack::size_of(frame.front),
+            .stack = stack_.top() + area_of({frame.front, frame.front}),
             .held = 0,
             .front = frame.front};
 }
@@ -151,6 +151,12 @@ bool Pass::hold()
     return tools_.held[to_size(shelf_)].take(stack_);
 }
 
+Shape Pass::shape_of(Index child) const noexcept
+{
+    const Index size = tools_.store.panel(child).contribution();
+    return {.rows = size, .columns = size};
+}
+
 Offset Pass::incoming(Index node) const noexcept
 {
     Offset held = 0;
@@ -158,7 +164,7 @@ Offset Pass::incoming(Index node) const noexcept
     {
         if (owns(child))
         {
-            held += Stack::size_of(tools_.store.panel(child).contribution());
+            held += area_of(shape_of(child));
         }
     }
     return held;
@@ -226,19 +232,19 @@ std::span<const Index> Pass::map_of(Index node, Index child, const Frame &frame,
 
 Tile<const Real> Pass::block_of(Index child, Cursor &cursor) const
 {
-    const Index size = tools_.store.panel(child).contribution();
-    const Offset length = Stack::size_of(size);
+    const Shape shape = shape_of(child);
+    const Offset length = area_of(shape);
     const Index owner = plan_.split.owner(child);
     if (owner == shelf_)
     {
         const Offset at = cursor.at;
         cursor.at += length;
-        return stack_.block(at, size);
+        return stack_.block(at, shape);
     }
     const Offset away = owner == cursor.owner ? cursor.away : 0;
     cursor.away = away + length;
     cursor.owner = owner;
-    return tools_.held[to_size(owner)].block(away, size);
+    return tools_.held[to_size(owner)].block(away, shape);
 }
 
 void Pass::extend(Index node, const Frame &frame, Offset base, Tile<Real> front)
@@ -282,7 +288,7 @@ bool Pass::eliminate(Index node, const Frame &frame, Tally &tally)
     const Offset base = stack_.top() - incoming(node);
     const std::span<Index> variables = tools_.store.open(shelf_, node, frame.front, frame.summed);
     gather(node, variables);
-    const Tile<Real> front = stack_.open(frame.front);
+    const Tile<Real> front = stack_.open({frame.front, frame.front});
     assemble(node, frame, variables, front);
     extend(node, frame, base, front);
     const Front columns{.values = front,

@@ -103,6 +103,7 @@ class Pass
     Room need_of(const Frame &frame) const noexcept;
     Room held_need() const noexcept;
     bool hold();
+    Shape shape_of(Index child) const noexcept;
     Offset incoming(Index node) const noexcept;
     void gather(Index node, std::span<Index> variables) const;
     void assemble(Index node,
