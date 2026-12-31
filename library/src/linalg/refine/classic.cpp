@@ -88,13 +88,13 @@ Refinement Classic::do_settle(const Operator &a,
     return {
         .steps = held.steps,
         .backward = backward,
-        .outcome = judge_.accepts(held.verdict) ? taken : Outcome::Refused,
+        .outcome = held.verdict.accepted ? taken : Outcome::Refused,
     };
 }
 
-bool Classic::open(const Held &held, const Settings &settings) const noexcept
+bool Classic::open(const Held &held, const Settings &settings) noexcept
 {
-    return !judge_.accepts(held.verdict) && held.steps < settings.cap;
+    return !held.verdict.accepted && held.steps < settings.cap;
 }
 
 bool Classic::improved(const Problem &problem, Index steps, Held &held)
@@ -134,7 +134,7 @@ void Classic::extend(const Problem &problem, const Settings &settings, Held &hel
     {
         std::ranges::copy(problem.x, previous_.begin());
         steps = krylov_.run({problem.a, problem.inverse, problem.residual.values(), judge_.units()},
-                            {.stop = judge_.stop(), .steps = settings.cap - held.steps},
+                            settings.cap - held.steps,
                             problem.x,
                             problem.timing);
         if (!improved(problem, steps, held))

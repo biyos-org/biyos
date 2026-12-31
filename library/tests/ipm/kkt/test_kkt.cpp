@@ -444,7 +444,7 @@ TEST_P(KktTest, Cleared)
     const Newton newton = solved(kkt, kShift);
     EXPECT_EQ(newton.delta.c, kShift.c);
     EXPECT_EQ(newton.refinement.value().steps, 0);
-    expect_newton(kShift.w, std::sqrt(kEpsilon));
+    expect_newton(kShift.w, Tolerances::half_digits(1.0));
     expect_orthant();
 }
 

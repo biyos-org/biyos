@@ -1,6 +1,7 @@
 #include "core/env/env.hpp"
 #include "core/events/stream.hpp"
 #include "core/numbers.hpp"
+#include "core/numeric/identical.hpp"
 #include "core/numeric/limits.hpp"
 #include "core/numeric/tolerances.hpp"
 #include "core/options/lookup.hpp"
@@ -26,6 +27,7 @@ namespace
 using biyos::Band;
 using biyos::double_rule;
 using biyos::Env;
+using biyos::identical;
 using biyos::kRoundoff;
 using biyos::Lookup;
 using biyos::Offset;
@@ -640,24 +642,18 @@ TEST(ToleranceTest, Refinable)
     EXPECT_FALSE(Tolerances::refinable(kNan));
 }
 
-TEST(ToleranceTest, Settled)
+TEST(ToleranceTest, HalfDigits)
 {
     for (const Real magnitude : {0x1p-900, 1.0, 0x1p900})
     {
         SCOPED_TRACE(magnitude);
-        const Real edge = 0x1p-26 * magnitude;
-        EXPECT_TRUE(Tolerances::settled(0.0, magnitude));
-        EXPECT_TRUE(Tolerances::settled(edge, magnitude));
-        EXPECT_TRUE(Tolerances::settled(-edge, magnitude));
-        EXPECT_FALSE(Tolerances::settled(std::nextafter(edge, kInfinity), magnitude));
-        EXPECT_FALSE(Tolerances::settled(std::nextafter(-edge, -kInfinity), magnitude));
-        EXPECT_FALSE(Tolerances::settled(kInfinity, magnitude));
-        EXPECT_FALSE(Tolerances::settled(kNan, magnitude));
+        EXPECT_TRUE(identical(Tolerances::half_digits(magnitude), 0x1p-26 * magnitude));
+        EXPECT_TRUE(identical(Tolerances::half_digits(-magnitude), 0x1p-26 * magnitude));
     }
-    EXPECT_TRUE(Tolerances::settled(0.0, 0.0));
-    EXPECT_FALSE(Tolerances::settled(kTiniest, 0.0));
-    EXPECT_FALSE(Tolerances::settled(1.0, kInfinity));
-    EXPECT_FALSE(Tolerances::settled(0.0, kNan));
+    for (const Real magnitude : {0.0, kInfinity, -kInfinity, kNan})
+    {
+        EXPECT_TRUE(identical(Tolerances::half_digits(magnitude), 0.0));
+    }
 }
 
 TEST(ToleranceTest, Noise)

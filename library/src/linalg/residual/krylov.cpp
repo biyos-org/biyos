@@ -22,20 +22,21 @@ namespace
 
 constexpr int kPasses = 2;
 constexpr Index kRestart = 30;
+constexpr Real kEnough = 1.0;
 
-void divide(std::span<Real> values, std::span<const Real> scales) noexcept
+void divide(std::span<Real> values, std::span<const Real> units) noexcept
 {
     for (std::size_t i = 0; i < values.size(); ++i)
     {
-        values[i] /= scales[i];
+        values[i] /= units[i];
     }
 }
 
-void multiply(std::span<Real> values, std::span<const Real> scales) noexcept
+void multiply(std::span<Real> values, std::span<const Real> units) noexcept
 {
     for (std::size_t i = 0; i < values.size(); ++i)
     {
-        values[i] *= scales[i];
+        values[i] *= units[i];
     }
 }
 
@@ -59,14 +60,14 @@ Index Krylov::width() const noexcept
     return basis_.columns();
 }
 
-Index Krylov::run(const System &system, const Limits &limits, std::span<Real> x, Timing timing)
+Index Krylov::run(const System &system, Index steps, std::span<Real> x, Timing timing)
 {
     const Timer timer(timing.stream, timing.tree, "linalg", "krylov");
-    const Index cap = (std::min)(limits.steps, width());
+    const Index cap = (std::min)(steps, width());
     Real rest = begin(system);
     Real rounding = 0.0;
     Index used = 0;
-    while (used < cap && rest > rounding && std::abs(weights_[to_size(used)]) > limits.stop)
+    while (used < cap && rest > rounding && std::abs(weights_[to_size(used)]) > kEnough)
     {
         append(used, rest);
         rounding = expand(system, used, timing);
@@ -87,7 +88,7 @@ Real Krylov::begin(const System &system)
 {
     const std::span<Real> work = work_.column(0);
     std::ranges::copy(system.residual, work.begin());
-    divide(work, system.scales);
+    divide(work, system.units);
     weights_.front() = two_norm(work);
     return weights_.front();
 }
@@ -107,14 +108,14 @@ Real Krylov::expand(const System &system, Index step, Timing timing)
     const std::span<Real> work = work_.column(0);
     const std::span<Real> direction = directions_.column(step);
     std::ranges::copy(basis_.column(step), work.begin());
-    multiply(work, system.scales);
+    multiply(work, system.units);
     system.inverse.solve(work_, timing);
     std::ranges::copy(work, direction.begin());
     system.a.apply(direction, work);
-    divide(work, system.scales);
+    divide(work, system.units);
     std::ranges::transform(direction, absolute_.begin(), [](Real v) { return std::abs(v); });
     system.a.apply_abs(absolute_, magnitude_);
-    divide(magnitude_, system.scales);
+    divide(magnitude_, system.units);
     return Tolerances::rounding(two_norm(magnitude_), 0.0, work_.rows());
 }
 

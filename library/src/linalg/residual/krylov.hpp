@@ -20,18 +20,12 @@ class Krylov
         const Operator &a;
         const Inverse &inverse;
         std::span<const Real> residual;
-        std::span<const Real> scales;
-    };
-
-    struct Limits
-    {
-        Real stop;
-        Index steps;
+        std::span<const Real> units;
     };
 
     void reserve(Index size, Index steps);
     Index width() const noexcept;
-    Index run(const System &system, const Limits &limits, std::span<Real> x, Timing timing);
+    Index run(const System &system, Index steps, std::span<Real> x, Timing timing);
 
   private:
     struct Rotation

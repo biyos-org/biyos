@@ -17,15 +17,18 @@ namespace biyos::linalg
 namespace
 {
 
-constexpr Real kEpsilon = std::numeric_limits<Real>::epsilon();
 constexpr Real kInfinity = std::numeric_limits<Real>::infinity();
+constexpr Real kSmallest = (std::numeric_limits<Real>::min)();
+
+Real known(Real leeway) noexcept
+{
+    return std::isfinite(leeway) ? leeway : 0.0;
+}
 
 }
 
 void Judge::reserve(Index size)
 {
-    scales_.assign(to_size(size), 1.0);
-    allowed_.assign(to_size(size), 0.0);
     units_.assign(to_size(size), 1.0);
 }
 
@@ -34,47 +37,34 @@ void Judge::aim(const Residual &residual,
                 std::span<const Real> leeway,
                 Real target) noexcept
 {
-    residual.scales(b, scales_);
-    const Real level = (std::max)(target, kEpsilon);
-    Real floor = 0.0;
-    for (std::size_t i = 0; i < scales_.size(); ++i)
+    target_ = target;
+    residual.scales(b, units_);
+    for (std::size_t i = 0; i < units_.size(); ++i)
     {
-        const Real allowed = leeway[i] + kEpsilon * std::abs(b[i]);
-        const Real unit = allowed / level;
-        const bool known = std::isfinite(unit);
-        allowed_[i] = known ? allowed : 0.0;
-        units_[i] = known ? (std::max)(scales_[i], unit) : scales_[i];
-        floor = std::hypot(floor, allowed_[i] / units_[i]);
+        const Real least = (std::max)(Tolerances::half_digits(units_[i]), kSmallest);
+        units_[i] = (std::max)(known(leeway[i]), least);
     }
-    stop_ = (std::max)(target, floor);
 }
 
 Judge::Verdict Judge::verdict(const Backward &backward,
                               std::span<const Real> residual) const noexcept
 {
-    const bool finite = std::isfinite(backward.worst());
-    Verdict result{.backward = backward, .norm = finite ? 0.0 : kInfinity, .settled = finite};
-    for (std::size_t i = 0; i < scales_.size(); ++i)
+    if (!std::isfinite(backward.worst()))
     {
-        result.norm = std::hypot(result.norm, residual[i] / units_[i]);
-        result.settled = result.settled && settled(i, residual[i]);
+        return {.backward = backward, .norm = kInfinity, .accepted = false};
     }
-    return result;
-}
-
-bool Judge::accepts(const Verdict &verdict) const noexcept
-{
-    return verdict.norm <= stop_ || verdict.settled;
-}
-
-bool Judge::settled(std::size_t row, Real residual) const noexcept
-{
-    return Tolerances::settled(residual, scales_[row]) || std::abs(residual) <= allowed_[row];
-}
-
-Real Judge::stop() const noexcept
-{
-    return stop_;
+    Real norm = 0.0;
+    bool within = true;
+    for (std::size_t i = 0; i < units_.size(); ++i)
+    {
+        norm = std::hypot(norm, residual[i] / units_[i]);
+        within = within && std::abs(residual[i]) <= units_[i];
+    }
+    return {
+        .backward = backward,
+        .norm = norm,
+        .accepted = within || backward.worst() <= target_,
+    };
 }
 
 std::span<const Real> Judge::units() const noexcept

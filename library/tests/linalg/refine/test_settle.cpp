@@ -55,7 +55,6 @@ using Settings = Refining::Settings;
 
 constexpr Real kInfinity = std::numeric_limits<Real>::infinity();
 constexpr Real kNan = std::numeric_limits<Real>::quiet_NaN();
-constexpr Real kHuge = 1e300;
 constexpr Real kShift = 1e-8;
 constexpr Real kWeak = 1e-5;
 constexpr Real kHalfDigits = 0x1p-26;
@@ -187,11 +186,11 @@ TEST_F(SettleTest, Weak)
     EXPECT_EQ(before.outcome, Outcome::Stalled);
     EXPECT_NEAR(before.backward.worst(), 2.5e-6, 1e-7);
     const Refinement result = settle();
-    EXPECT_EQ(result.outcome, Outcome::Converged);
-    EXPECT_EQ(result.steps, before.steps + 2);
-    EXPECT_LE(result.backward.worst(), defaults_.target);
-    EXPECT_NEAR(x_[0], 1.0, 1e-15);
-    EXPECT_NEAR(x_[1], 1.0, 1e-10);
+    EXPECT_EQ(result.outcome, Outcome::Stalled);
+    EXPECT_GT(result.steps, 0);
+    EXPECT_LE(result.backward.worst(), kHalfDigits);
+    EXPECT_NEAR(x_[0], 1.0, 2.0 * kHalfDigits);
+    EXPECT_NEAR(x_[1], 1.0, 2.0 * kHalfDigits / kWeak);
 }
 
 TEST_F(SettleTest, Dependent)
@@ -297,7 +296,7 @@ TEST_F(SettleTest, Drowned)
 TEST_F(SettleTest, Unknown)
 {
     shifted(0.0);
-    for (const Real leeway : {kInfinity, kNan, kHuge})
+    for (const Real leeway : {kInfinity, kNan})
     {
         for (const std::size_t row : {0U, 2U, 3U})
         {
@@ -317,7 +316,7 @@ TEST_F(SettleTest, Unrefined)
     EXPECT_EQ(result.outcome, Outcome::Refused);
     EXPECT_EQ(result.steps, 0);
     EXPECT_TRUE(std::ranges::equal(x_, x, identical));
-    ASSERT_EQ(settle().outcome, Outcome::Converged);
+    x_ = {1.0, 1.0, 1.0 / kWeak - 1.0, -1.0 / kWeak};
     EXPECT_EQ(settle(unrefined_).outcome, Outcome::Converged);
 }
 
@@ -357,6 +356,18 @@ TEST_F(SettleTest, Restarted)
     EXPECT_NE(result.outcome, Outcome::Refused);
     EXPECT_GT(result.steps, 30);
     EXPECT_LE(result.steps, 300);
+    EXPECT_LE(result.backward.worst(), kHalfDigits);
+}
+
+TEST_F(SettleTest, Sufficient)
+{
+    matrix_ = assemble(3, {{0, 0, 1.0}, {1, 1, 3.0}, {2, 2, 3.0 + 1e-9}});
+    b_.assign(3, 1.0);
+    leeway_.assign(3, 0.0);
+    x_.assign(3, 0.0);
+    const Refinement result = settle(classic_, plain_, defaults_);
+    EXPECT_EQ(result.outcome, Outcome::Stalled);
+    EXPECT_EQ(result.steps, 2);
     EXPECT_LE(result.backward.worst(), kHalfDigits);
 }
 

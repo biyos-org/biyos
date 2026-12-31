@@ -50,7 +50,7 @@ class Classic final : public Refining
                          const Settings &settings,
                          Residual &residual,
                          Timing timing) override;
-    bool open(const Held &held, const Settings &settings) const noexcept;
+    static bool open(const Held &held, const Settings &settings) noexcept;
     bool improved(const Problem &problem, Index steps, Held &held);
     void correct(const Problem &problem, const Settings &settings, Held &held);
     void extend(const Problem &problem, const Settings &settings, Held &held);
