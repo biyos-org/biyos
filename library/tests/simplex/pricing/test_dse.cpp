@@ -126,7 +126,12 @@ std::int64_t squared(const Integers &values)
 
 Reals reals(const Integers &values)
 {
-    return Reals(values.begin(), values.end());
+    Reals result;
+    for (const std::int64_t value : values)
+    {
+        result.push_back(static_cast<Real>(value));
+    }
+    return result;
 }
 
 Integers drawn(Engine &engine, std::size_t r)

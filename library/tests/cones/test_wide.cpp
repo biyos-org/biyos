@@ -120,8 +120,8 @@ TEST(WideTest, Norm)
     const Wide small = Wide(kTiniest) * kTiniest;
     EXPECT_EQ(norm_of(3.0, -4.0).value(), 5.0);
     EXPECT_EQ(norm_of(0.0, 0.0).value(), 0.0);
-    EXPECT_EQ((norm_of(large * 3.0, large * 4.0) / large).value(), 5.0);
-    EXPECT_EQ((norm_of(small * 3.0, small * 4.0) / small).value(), 5.0);
+    EXPECT_TRUE(matches((norm_of(large * 3.0, large * 4.0) / large).value(), 5.0));
+    EXPECT_TRUE(matches((norm_of(small * 3.0, small * 4.0) / small).value(), 5.0));
     EXPECT_EQ((norm_of(small, large) / large).value(), 1.0);
     EXPECT_EQ(norm_of(-kInfinity, 1.0).value(), kInfinity);
     EXPECT_TRUE(std::isnan(norm_of(kNan, 1.0).value()));

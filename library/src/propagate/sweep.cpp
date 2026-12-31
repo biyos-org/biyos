@@ -130,7 +130,7 @@ Step Sweep::run()
 {
     Step step;
     enclose(graph_, columns_, tolerances_, nodes_);
-    std::ranges::fill(held_, 0);
+    std::ranges::fill(held_, std::uint8_t{0});
     for (std::size_t r = 0; r < queued_.size(); ++r)
     {
         if (queued_[r] != 0)
@@ -145,7 +145,7 @@ Step Sweep::run()
     drain();
     step.proof = commit(step);
     std::swap(queued_, next_);
-    std::ranges::fill(next_, 0);
+    std::ranges::fill(next_, std::uint8_t{0});
     return step;
 }
 
