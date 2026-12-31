@@ -537,6 +537,17 @@ TEST_P(SolveTest, Unreachable)
     EXPECT_NEAR(result.point.x[0], 1.0, kNear);
 }
 
+TEST_P(SolveTest, Parallel)
+{
+    env.options().set_bool(Option::Presolve, false);
+    env.options().set_bool(Option::PropTighten, false);
+    env.options().set_int(Option::Stopping, BIYOS_STOP_KKT);
+    env.options().set_int(Option::IterationLimit, 100);
+    const Result result = solve(biyos::test::parallel(1e-3));
+    EXPECT_EQ(result.termination, TerminationStatus::LocallyInfeasible);
+    EXPECT_EQ(result.primal, ResultStatus::Infeasible);
+}
+
 TEST_P(SolveTest, Propagated)
 {
     Model model = biyos::test::ring(0.0, -kInfinity, 1.0);

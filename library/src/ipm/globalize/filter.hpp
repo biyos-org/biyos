@@ -32,6 +32,7 @@ class Filter final : public Globalization
         Real slope = 0.0;
         Real length = 0.0;
         Real price = 0.0;
+        Real rise = 0.0;
     };
 
     struct Series
@@ -64,12 +65,16 @@ class Filter final : public Globalization
                  const Measures &next,
                  Real alpha,
                  Pricing pricing) const noexcept;
-    static Real cost(const Reference &now, const Measures &next) noexcept;
+    static Real rise_of(const Reference &now, const Measures &next, Real alpha) noexcept;
+    static Real part_of(const Reference &now, Real alpha) noexcept;
     bool charged(const Reference &now,
                  const Measures &next,
                  Real alpha,
                  Pricing pricing) const noexcept;
-    static bool priced(Real theta, Real next, Real alpha, Pricing pricing) noexcept;
+    static bool priced(const Reference &now,
+                       const Measures &next,
+                       Real alpha,
+                       Pricing pricing) noexcept;
     Series second_order(Trial &trial, const Reference &now, Real alpha, Real mu) const;
     Accepted adopt(const Reference &now, const Corrected &point, Index trials, Real mu);
     Acceptance take(const Reference &now, const Measures &next, Noisy phi, Real alpha);

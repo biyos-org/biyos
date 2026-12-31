@@ -222,6 +222,30 @@ Model infeasible()
     return model;
 }
 
+Model parallel(Real miss)
+{
+    constexpr Real kSide = 0.98;
+    Model model;
+    model.add_variables(std::array{continuous(-4.1, kInfinity), continuous(-1.7, kInfinity)});
+    model.add_functions(std::array{0.0, 0.0, 0.0},
+                        std::array<Offset, 4>{0, 2, 4, 6},
+                        {{.variable = 0, .coefficient = 1.7},
+                         {.variable = 1, .coefficient = 3.0},
+                         {.variable = 0, .coefficient = -1.5},
+                         {.variable = 1, .coefficient = -1.6},
+                         {.variable = 0, .coefficient = -1.5},
+                         {.variable = 1, .coefficient = -1.6}});
+    model.add_quadratic_terms(
+        std::array<Index, 1>{0},
+        std::array<Offset, 2>{0, 2},
+        {{.row = 0, .column = 0, .coefficient = 0.7}, {.row = 1, .column = 1, .coefficient = 2.0}});
+    model.add_constraints(
+        std::array{Constraint{.function = 1, .lower = kSide, .upper = kSide},
+                   Constraint{.function = 2, .lower = kSide + miss, .upper = kInfinity}});
+    add_objective(model, 0, ObjectiveSense::Minimize);
+    return model;
+}
+
 Model half_plane(Real upper)
 {
     Model model;
