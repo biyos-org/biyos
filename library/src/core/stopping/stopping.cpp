@@ -430,15 +430,22 @@ Real product_of(const Entry &entry, Real multiplier) noexcept
     return std::abs(multiplier) * inside(distance);
 }
 
-Real support_of(const Entry &entry, Real multiplier, const Tolerances &tolerances) noexcept
+Pull pull_of(const Entry &entry, Real multiplier, const Tolerances &tolerances) noexcept
 {
     if (!binds(entry, multiplier))
     {
-        return 0.0;
+        return {};
     }
     const Real side = multiplier > 0.0 ? entry.lower : entry.upper;
     const Real allowance = tolerances.allowance(side, entry.own);
-    return multiplier * (side - entry.value) - std::abs(multiplier) * allowance;
+    return {.distance = multiplier * (side - entry.value),
+            .allowance = std::abs(multiplier) * allowance};
+}
+
+Real support_of(const Entry &entry, Real multiplier, const Tolerances &tolerances) noexcept
+{
+    const Pull pull = pull_of(entry, multiplier, tolerances);
+    return pull.distance - pull.allowance;
 }
 
 Check feasibility_of(const Record &record, const Tolerances &tolerances) noexcept
