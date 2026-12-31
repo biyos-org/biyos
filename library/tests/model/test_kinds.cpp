@@ -24,15 +24,20 @@ namespace
 
 using biyos::Band;
 using biyos::Box;
+using biyos::Choices;
+using biyos::choices_of;
 using biyos::clamped;
 using biyos::Env;
 using biyos::Fork;
 using biyos::fork_of;
 using biyos::hull;
 using biyos::identical;
+using biyos::Index;
 using biyos::kInfinity;
+using biyos::levels_of;
 using biyos::Lookup;
 using biyos::Model;
+using biyos::Offset;
 using biyos::Option;
 using biyos::Options;
 using biyos::Real;
@@ -50,6 +55,8 @@ constexpr Real kFeasTol = 1e-6;
 constexpr Real kDense = 9007199254740992.0;
 constexpr Real kLargestExponent = 15.0;
 constexpr int kDraws = 5000;
+constexpr Offset kDigits = 54;
+constexpr int kWidest = 40;
 constexpr std::uint64_t kSeed = 20261223;
 
 Real between(Engine &random, Real lowest, Real highest)
@@ -220,6 +227,23 @@ class KindTest : public testing::Test
     static void expect_halves(Real lower, Real upper, const Fork &expected)
     {
         expect_fork({.lower = lower, .upper = upper}, std::nullopt, expected);
+    }
+
+    static Offset halvings(Real lower, Real upper)
+    {
+        const std::optional<Fork> fork =
+            fork_of(VariableKind::Integer, {.lower = lower, .upper = upper}, std::nullopt);
+        if (!fork)
+        {
+            return 0;
+        }
+        return 1 + (std::max)(halvings(lower, fork->below), halvings(fork->above, upper));
+    }
+
+    static void expect_choices(Choices choices, Offset open, Offset levels)
+    {
+        EXPECT_EQ(choices.open, open);
+        EXPECT_EQ(choices.levels, levels);
     }
 
     Env env_;
@@ -531,4 +555,66 @@ TEST_F(KindTest, Whole)
         EXPECT_FALSE(splits(kind, {.lower = 0.0, .upper = 4.0}, 0.5));
         EXPECT_FALSE(splits(kind, {.lower = 0.0, .upper = 4.0}, std::nullopt));
     }
+}
+
+TEST_F(KindTest, Levels)
+{
+    const Box unit{.lower = 0.0, .upper = 1.0};
+    const Box fixed{.lower = 1.0, .upper = 1.0};
+    const Box wide{.lower = -3.0, .upper = 5.0};
+    EXPECT_EQ(levels_of(VariableKind::Continuous, wide), 0);
+    EXPECT_EQ(levels_of(VariableKind::Binary, unit), 1);
+    EXPECT_EQ(levels_of(VariableKind::Binary, fixed), 0);
+    EXPECT_EQ(levels_of(VariableKind::Integer, wide), 4);
+    EXPECT_EQ(levels_of(VariableKind::Integer, fixed), 0);
+    EXPECT_EQ(levels_of(VariableKind::SemiContinuous, wide), 1);
+    EXPECT_EQ(levels_of(VariableKind::SemiInteger, wide), 5);
+}
+
+TEST_F(KindTest, Halvings)
+{
+    for (int width = 0; width <= kWidest; ++width)
+    {
+        const Box box{.lower = -7.0, .upper = static_cast<Real>(width) - 7.0};
+        EXPECT_EQ(levels_of(VariableKind::Integer, box), halvings(box.lower, box.upper)) << width;
+    }
+}
+
+TEST_F(KindTest, EndlessLevels)
+{
+    for (const Box &box : {Box{.lower = 0.0, .upper = kDense},
+                           Box{.lower = 0.0, .upper = kInfinity},
+                           Box{.lower = -kInfinity, .upper = 0.0},
+                           Box{.lower = 2.0 * kDense, .upper = kInfinity},
+                           Box{.lower = -kInfinity, .upper = kInfinity}})
+    {
+        EXPECT_EQ(levels_of(VariableKind::Integer, box), kDigits);
+    }
+}
+
+TEST_F(KindTest, Choices)
+{
+    Model model;
+    const std::array lower{0.0, 0.0, 0.0, 3.0};
+    const std::array upper{9.0, 1.0, 9.0, 3.0};
+    expect_choices(choices_of(model, lower, upper), 0, 0);
+    model.add_variables(std::array{widest(VariableKind::Continuous),
+                                   widest(VariableKind::Binary),
+                                   widest(VariableKind::Integer),
+                                   widest(VariableKind::Integer)});
+    expect_choices(choices_of(model, lower, upper), 2, 5);
+    model.add_functions(std::array{0.0}, std::array<Offset, 2>{0, 0}, {});
+    model.add_indicators(std::array{
+        biyos::Indicator{.variable = 1, .value = 1, .function = 0, .lower = 0.0, .upper = 1.0}});
+    expect_choices(choices_of(model, lower, upper), 3, 6);
+    model.add_complements(std::array{
+        biyos::Complement{.function = 0, .lower = 0.0, .upper = kInfinity, .multiplier = 0}});
+    expect_choices(choices_of(model, lower, upper), 4, 7);
+    const std::array members{biyos::Member{.variable = 0, .weight = 1.0},
+                             biyos::Member{.variable = 1, .weight = 2.0},
+                             biyos::Member{.variable = 2, .weight = 3.0}};
+    model.add_special_ordered_sets(std::array{biyos::SpecialOrderedSetKind::One},
+                                   std::array<Offset, 2>{0, 3},
+                                   members);
+    expect_choices(choices_of(model, lower, upper), 5, 9);
 }
