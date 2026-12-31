@@ -1,3 +1,4 @@
+#include "biyos/biyos.h"
 #include "core/env/env.hpp"
 #include "core/env/status.hpp"
 #include "core/events/event.hpp"
@@ -473,6 +474,23 @@ TEST_F(IntegerTest, Convex)
         expect_bounded(result, mixed.sense);
         EXPECT_NEAR(result.objective, models[k].optimum, kNear);
         EXPECT_NEAR(result.objective, optimum_of(mixed), kNear);
+    }
+}
+
+TEST_F(IntegerTest, Preset)
+{
+    const std::vector<Known> models = convex();
+    for (std::size_t k = 0; k < models.size(); ++k)
+    {
+        SCOPED_TRACE(k);
+        env.options().set_int(Option::Stopping, BIYOS_STOP_AUTO);
+        const Result usual = solve(models[k].mixed);
+        const std::vector<std::string> searched = nodes;
+        env.options().set_int(Option::Stopping, BIYOS_STOP_KKT);
+        const Result chosen = solve(models[k].mixed);
+        EXPECT_EQ(searched, nodes);
+        EXPECT_TRUE(identical(usual.objective, chosen.objective));
+        EXPECT_TRUE(identical(usual.bound, chosen.bound));
     }
 }
 

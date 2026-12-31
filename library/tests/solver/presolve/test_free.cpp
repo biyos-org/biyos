@@ -416,6 +416,16 @@ TEST_F(FreeTest, Callback)
     expect_unchanged(convex(), called(convex()));
 }
 
+TEST_F(FreeTest, CallbackClaim)
+{
+    const Trace base = solve(convex());
+    const Trace found = solve(called(convex()));
+    EXPECT_EQ(base.result.claim, Claim::Global);
+    EXPECT_EQ(found.result.termination, TerminationStatus::LocallySolved);
+    EXPECT_EQ(found.result.claim, Claim::Local);
+    expect_identical(found.result.point.x, base.result.point.x, "x");
+}
+
 TEST_F(FreeTest, Complement)
 {
     const Trace found = solve(complement_free(complemented()));

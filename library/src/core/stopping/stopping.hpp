@@ -215,6 +215,7 @@ const Check *limit_of(const Report &report) noexcept;
 const Check *detection_of(const Report &report) noexcept;
 const Check *failure_of(const Report &report) noexcept;
 bool converged(const Report &report) noexcept;
+void adopt_limits(Report &report, const Report &last);
 Report merged(Report recheck, const Report &engine);
 std::span<const Fill> fills_of(Stopping preset) noexcept;
 std::span<const Slot> slots_of(Stopping preset) noexcept;

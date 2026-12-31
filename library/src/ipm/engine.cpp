@@ -14,6 +14,7 @@
 #include "ipm/block/response.hpp"
 #include "ipm/choice.hpp"
 #include "ipm/correct/correct.hpp"
+#include "ipm/fallback.hpp"
 #include "ipm/form/form.hpp"
 #include "ipm/form/iterate.hpp"
 #include "ipm/form/residuals.hpp"
@@ -70,6 +71,11 @@ std::string zero_options(Band band)
     return absolute + " and " + relative;
 }
 
+}
+
+Claim Exit::appraise(const Outcome &outcome)
+{
+    return outcome.report.claim;
 }
 
 Roles roles_of(const Registry &registry, const Lookup &lookup, const Form &form, Timing timing)
@@ -231,21 +237,63 @@ bool Engine::refuses()
 bool Engine::concluded()
 {
     refused_ = refuses();
-    if (report_->status == TerminationStatus::NotSolved)
+    if (!passed())
     {
-        return false;
+        return expired();
     }
-    return !refused_ || stopping::limit_of(*report_) != nullptr;
+    if (closed())
+    {
+        return true;
+    }
+    if (!fallback_.held())
+    {
+        keep();
+    }
+    return expired();
+}
+
+bool Engine::passed() const noexcept
+{
+    return stopping::converged(*report_) && !refused_ && !trouble_;
+}
+
+bool Engine::closed() const noexcept
+{
+    return preset_ != Stopping::Auto || exit_ != nullptr ||
+           stopping::gap_of(record_, tolerances_).verdict != stopping::Verdict::Failed;
+}
+
+bool Engine::expired() const noexcept
+{
+    return fallback_.spent(iteration_) || stopping::limit_of(*report_) != nullptr ||
+           stopping::detection_of(*report_) != nullptr;
+}
+
+void Engine::keep()
+{
+    Outcome first{.iterate = iterate_, .report = *report_, .iterations = iteration_};
+    const Claim claim = appraised(first);
+    fallback_.hold(std::move(first), claim);
+    if (!fallback_.spent(iteration_))
+    {
+        debug(timing_.stream, "the convergence tests pass and the gap is still open");
+        measures_ = measured();
+    }
+}
+
+Claim Engine::appraised(const Outcome &outcome)
+{
+    return referee_ == nullptr ? outcome.report.claim : referee_->appraise(outcome);
 }
 
 void Engine::check()
 {
     measure(form_, blocks_, values_, iterate_, progress_.mu, residuals_, timing_);
-    stopping::Record record = recorder_.record(values_, iterate_, residuals_, timing_);
-    record.iteration = iteration_;
-    record.deadline = &deadline_;
-    report_ = &policy_.decide(record, timing_);
-    measures_ = measured(record);
+    record_ = recorder_.record(values_, iterate_, residuals_, timing_);
+    record_.iteration = iteration_;
+    record_.deadline = &deadline_;
+    report_ = &policy_.decide(record_, timing_);
+    measures_ = measured();
     progress_.iteration = iteration_;
     progress_.objective = values_.objective;
     progress_.primal = linalg::infinity_norm(residuals_.primal);
@@ -254,10 +302,11 @@ void Engine::check()
     progress_.complementarity = stopping::check_of(*report_, stopping::kComplementarity).value;
 }
 
-stopping::Measures Engine::measured(const stopping::Record &record) const
+stopping::Measures Engine::measured() const
 {
     const Timer timer(timing_.stream, timing_.tree, "ipm", "measures");
-    return stopping::measures(record, tolerances_, preset_);
+    const Stopping aim = fallback_.held() ? Stopping::Gap : preset_;
+    return stopping::measures(record_, tolerances_, aim);
 }
 
 bool Engine::advanced()
@@ -320,7 +369,7 @@ bool Engine::searched(std::span<const Real> hessian)
     {
         return stepped();
     }
-    if (settled())
+    if (fallback_.held() || settled())
     {
         return false;
     }
@@ -607,7 +656,8 @@ Real Engine::stationarity()
 
 bool Engine::restored(std::string_view text)
 {
-    if (measures_.feasibility.verdict == stopping::Verdict::Passed || recovery() == nullptr)
+    if (fallback_.held() || measures_.feasibility.verdict == stopping::Verdict::Passed ||
+        recovery() == nullptr)
     {
         fail(std::string(text));
         return false;
@@ -699,8 +749,13 @@ void Engine::widen()
 
 void Engine::fail(const std::string &text)
 {
-    warn(timing_.stream, text);
     trouble_ = true;
+    if (fallback_.held())
+    {
+        debug(timing_.stream, "the gap stays open: " + text);
+        return;
+    }
+    warn(timing_.stream, text);
 }
 
 void Engine::restart(bool corrections)
@@ -736,11 +791,20 @@ Claim Engine::claim() const noexcept
 
 Outcome Engine::outcome()
 {
+    const bool closing = passed() && closed();
+    if (fallback_.held() && !closing)
+    {
+        return fallback_.take(*report_, iteration_);
+    }
     revert();
-    Outcome outcome{.iterate = std::move(iterate_), .report = *report_, .iterations = iteration_};
-    outcome.report.status = status();
-    outcome.report.claim = claim();
-    return outcome;
+    Outcome last{.iterate = std::move(iterate_), .report = *report_, .iterations = iteration_};
+    last.report.status = status();
+    last.report.claim = claim();
+    if (fallback_.held() && appraised(last) < fallback_.claim())
+    {
+        return fallback_.take(last.report, last.iterations);
+    }
+    return last;
 }
 
 Outcome solve(Form &form,

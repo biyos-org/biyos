@@ -284,8 +284,10 @@ constexpr std::array kTable{
         .scope = Scope::Model,
         .rule = EnumRule{.default_value = BIYOS_STOP_AUTO, .values = kStopping},
         .doc = "The tests that decide when a solve, or a node of a tree search, stops; auto picks "
-               "gap for an LP whose variables are all continuous and kkt otherwise. A preset sets "
-               "the defaults of the tolerances it reads.",
+               "gap for an LP whose variables are all continuous and kkt otherwise. On any other "
+               "model whose variables are all continuous, it goes on once the kkt tests pass "
+               "until the gap closes, for at most as many iterations again. A preset sets the "
+               "defaults of the tolerances it reads.",
         .versions = {.since = {0, 1, 0}},
     },
     OptionSpec{

@@ -1,0 +1,28 @@
+#pragma once
+
+#include "core/env/status.hpp"
+#include "core/numbers.hpp"
+#include "core/stopping/stopping.hpp"
+#include "ipm/outcome.hpp"
+
+#include <optional>
+
+namespace biyos::ipm
+{
+
+class Fallback
+{
+  public:
+    bool held() const noexcept;
+    bool spent(Index iteration) const noexcept;
+    Claim claim() const noexcept;
+    void hold(Outcome outcome, Claim claim) noexcept;
+    Outcome take(const stopping::Report &last, Index iterations);
+
+  private:
+    std::optional<Outcome> outcome_;
+    Claim claim_ = Claim::None;
+    Index limit_ = 0;
+};
+
+}

@@ -178,7 +178,7 @@ TEST_F(ReadingTest, Tolerances)
         ASSERT_EQ(BIYOS_setmdldblopt(model.get(), band.relative, band.rtol), BIYOS_OK);
     }
     BIYOS_result *res = solved(model.get());
-    ASSERT_EQ(BIYOS_getresclm(res), BIYOS_CLM_LOCAL);
+    ASSERT_EQ(BIYOS_getresclm(res), BIYOS_CLM_GLOBAL);
     const std::vector<Reading> tests = tests_of(res);
     for (const Band &band : kBands)
     {

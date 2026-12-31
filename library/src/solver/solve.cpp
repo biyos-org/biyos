@@ -108,15 +108,15 @@ Result result_of(Point point, Real objective, Real bound, Report report)
 Stopping preset_of(const Model &model, const Lookup &lookup)
 {
     const Stopping chosen = lookup.get_enum<Stopping>(Option::Stopping);
-    switch (chosen)
+    if (chosen != Stopping::Auto)
     {
-    case Stopping::Auto:
-        return linear(model) ? Stopping::Gap : Stopping::Kkt;
-    case Stopping::Kkt:
-    case Stopping::Gap:
         return chosen;
     }
-    return chosen;
+    if (discrete(model))
+    {
+        return Stopping::Kkt;
+    }
+    return linear(model) ? Stopping::Gap : Stopping::Auto;
 }
 
 void check(const Model &model, std::span<const Real> start, Timing timing)
@@ -219,6 +219,58 @@ ipm::Problem &treat(ipm::Pairing *pairing,
     return pairing->prepare(problem, lifted.pairs, Tolerances(lookup), timing);
 }
 
+class Appraiser final : public ipm::Exit
+{
+  public:
+    Appraiser(const Root &root,
+              const Method &method,
+              nlp::Referee &referee,
+              const Deadline &deadline,
+              Timing timing)
+        : root_(root), lookup_(method.lookup), referee_(referee),
+          claimant_(root.model, method.registry, method.lookup, deadline, timing), timing_(timing)
+    {
+    }
+
+    ipm::Ruling judge(const ipm::Iterate &iterate) override { return referee_.judge(iterate); }
+
+    Claim appraise(const ipm::Outcome &outcome) override
+    {
+        const Timer timer(timing_.stream, timing_.tree, kSolver, "appraise");
+        return result(outcome).claim;
+    }
+
+    Result result(const ipm::Outcome &outcome);
+
+  private:
+    const Root &root_;
+    const Lookup &lookup_;
+    nlp::Referee &referee_;
+    Claimant claimant_;
+    Timing timing_;
+};
+
+Result Appraiser::result(const ipm::Outcome &outcome)
+{
+    nlp::Problem &problem = root_.problem;
+    Report report = outcome.report;
+    Point point = referee_.recover(outcome);
+    certify(report, point, root_.model, problem, problem.variable_bounds(), lookup_, timing_);
+    const Report verified = referee_.verify(point);
+    const Real objective = problem.sense() * referee_.settle(point, verified);
+    nlp::cut(point, root_.lifted.prefix);
+    report = stopping::merged(verified, report);
+    const Solved solved{.problem = problem, .point = point, .objective = objective};
+    const Real bound = claimant_.claim(report, solved);
+    if (stopping::converged(report))
+    {
+        const Tolerances tolerances(lookup_);
+        const Claim warrant = warrant_of(problem, root_.model, point.x, tolerances, timing_);
+        stopping::restrain(report, warrant);
+    }
+    return result_of(std::move(point), objective, bound, std::move(report));
+}
+
 Result continuous(const Root &root, const Method &method, const Deadline &deadline, Timing timing)
 {
     const Registry &registry = method.registry;
@@ -228,28 +280,13 @@ Result continuous(const Root &root, const Method &method, const Deadline &deadli
     ipm::Form form = ipm::Form::build(root.postsolve.presolved, lookup, timing);
     nlp::Policies policies = nlp::policies_of(registry, lookup, method.preset, lifted);
     nlp::Referee referee(form, root.postsolve, problem, root.measure, lookup, policies, timing);
+    Appraiser appraiser(root, method, referee, deadline, timing);
     const Attempt attempt{.form = form,
                           .problem = problem,
                           .referee = referee,
-                          .exit = referee,
+                          .exit = appraiser,
                           .policy = policies.accept};
-    ipm::Outcome outcome = outcome_of(attempt, root, method, deadline, timing);
-    Point point = referee.recover(outcome);
-    certify(outcome.report, point, root.model, problem, problem.variable_bounds(), lookup, timing);
-    const Report verified = referee.verify(point);
-    const Real objective = problem.sense() * referee.settle(point, verified);
-    nlp::cut(point, lifted.prefix);
-    Report report = stopping::merged(verified, outcome.report);
-    Claimant claimant(root.model, registry, lookup, deadline, timing);
-    const Solved solved{.problem = problem, .point = point, .objective = objective};
-    const Real bound = claimant.claim(report, solved);
-    if (stopping::converged(report))
-    {
-        const Tolerances tolerances(lookup);
-        const Claim warrant = warrant_of(problem, root.model, point.x, tolerances, timing);
-        stopping::restrain(report, warrant);
-    }
-    return result_of(std::move(point), objective, bound, std::move(report));
+    return appraiser.result(outcome_of(attempt, root, method, deadline, timing));
 }
 
 }

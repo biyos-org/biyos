@@ -236,6 +236,7 @@ add_library(biyos_internal ${internal_kind}
     ipm/correct/fixed.cpp
     ipm/correct/inertia.cpp
     ipm/engine.cpp
+    ipm/fallback.cpp
     ipm/recovery.cpp
     ipm/form/form.cpp
     ipm/form/iterate.cpp
