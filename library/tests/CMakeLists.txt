@@ -439,6 +439,7 @@ biyos_add_test(test_solver
     solver/bound/test_rounding.cpp
     solver/bound/test_underflow.cpp
     solver/claim/test_bound.cpp
+    solver/claim/test_claimant.cpp
     solver/claim/test_undefined.cpp
     solver/enclosures/test_edges.cpp
     solver/enclosures/test_kinks.cpp

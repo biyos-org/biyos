@@ -85,63 +85,6 @@ void set_ray(Point &point, nlp::Problem &problem, std::span<const Real> rows)
     std::ranges::copy(slopes.first(point.bounds.size()), point.bounds.begin());
 }
 
-bool refuted(const Solved &solved,
-             relax::Prover &prover,
-             linalg::LinearSolver &solver,
-             const Lookup &lookup,
-             const Deadline &deadline,
-             Timing timing)
-{
-    const std::vector<relax::Sides> sides = sides_of(prover, solved.point.rows);
-    const nlp::Proved proved{.objective = false, .rows = sides};
-    nlp::Bound bound(solved.problem, solved.model, lookup, proved, nlp::Region::Accepted);
-    nlp::Bound::Node node = node_of(solved);
-    if (bound.infeasible(node, timing))
-    {
-        return true;
-    }
-    const std::optional<nlp::Openings> openings = bound.openings(node, timing);
-    if (!openings)
-    {
-        return false;
-    }
-    const std::optional<std::vector<Real>> rows =
-        lp::corrected(*openings, solver, Tolerances(lookup), deadline, timing);
-    if (!rows)
-    {
-        return false;
-    }
-    node.rows = *rows;
-    if (!bound.infeasible(node, timing))
-    {
-        return false;
-    }
-    set_ray(solved.point, solved.problem, *rows);
-    return true;
-}
-
-Real bound_of(const Solved &solved, relax::Prover &prover, const Lookup &lookup, Timing timing)
-{
-    const bool alone = single(solved.problem.variable_bounds());
-    if (!alone && !prover.objective())
-    {
-        return no_bound(solved);
-    }
-    const std::vector<Real> &rows = solved.point.rows;
-    const std::vector<relax::Sides> sides =
-        alone ? std::vector<relax::Sides>(rows.size()) : sides_of(prover, rows);
-    const nlp::Proved proved{.objective = true, .rows = sides};
-    nlp::Bound bound(solved.problem, solved.model, lookup, proved, nlp::Region::Exact);
-    const nlp::Estimate estimate = bound.estimate(node_of(solved), timing);
-    return estimate.proved ? estimate.value : no_bound(solved);
-}
-
-bool provably_met(const Solved &solved, const Tolerances &tolerances, Timing timing)
-{
-    const ipm::Bounds box = solved.problem.variable_bounds();
-    return !single(box) || standing_of(solved.problem, box, solved.model, tolerances, timing).met;
-}
-
 Claim claim_of(Existence existence) noexcept
 {
     switch (existence)
@@ -210,37 +153,110 @@ void certify(stopping::Report &report,
     }
 }
 
-Real claim(stopping::Report &report,
-           const Solved &solved,
-           const Registry &registry,
-           const Lookup &lookup,
-           const Deadline &deadline,
-           Timing timing)
+Claimant::Claimant(const Model &model,
+                   const Registry &registry,
+                   const Lookup &lookup,
+                   const Deadline &deadline,
+                   Timing timing)
+    : model_(model), registry_(registry), lookup_(lookup), deadline_(deadline), timing_(timing)
+{
+}
+
+Real Claimant::claim(stopping::Report &report, const Solved &solved)
 {
     const bool doubted = suspected(report);
-    const bool open = boundable(report) && provable(solved.model);
+    const bool open = boundable(report) && provable(model_);
     if (!doubted && !open)
     {
         return no_bound(solved);
     }
-    const Timer timer(timing.stream, timing.tree, kSolver, "claim");
-    relax::Prover prover(solved.model, registry, lookup, timing, &deadline);
+    const Timer timer(timing_.stream, timing_.tree, kSolver, "claim");
     if (doubted)
     {
-        const auto solver = registry.select<linalg::LinearSolver>(lookup);
-        if (refuted(solved, prover, *solver, lookup, deadline, timing))
+        if (refuted(solved))
         {
             stopping::refute(report);
         }
         return no_bound(solved);
     }
-    const Real bound = bound_of(solved, prover, lookup, timing);
-    const Tolerances tolerances(lookup);
-    if (provably_met(solved, tolerances, timing))
+    raise(bound_of(solved), solved.problem.sense());
+    if (provably_met(solved))
     {
-        stopping::prove(report, solved.objective, bound, solved.problem.sense(), tolerances);
+        const Tolerances tolerances(lookup_);
+        stopping::prove(report, solved.objective, *bound_, solved.problem.sense(), tolerances);
     }
-    return bound;
+    return *bound_;
+}
+
+void Claimant::raise(Real bound, Real sense) noexcept
+{
+    if (!bound_ || sense * bound > sense * *bound_)
+    {
+        bound_ = bound;
+    }
+}
+
+relax::Prover &Claimant::prover()
+{
+    if (!prover_)
+    {
+        prover_.emplace(model_, registry_, lookup_, timing_, &deadline_);
+    }
+    return *prover_;
+}
+
+bool Claimant::refuted(const Solved &solved)
+{
+    const std::vector<relax::Sides> sides = sides_of(prover(), solved.point.rows);
+    const nlp::Proved proved{.objective = false, .rows = sides};
+    nlp::Bound bound(solved.problem, model_, lookup_, proved, nlp::Region::Accepted);
+    nlp::Bound::Node node = node_of(solved);
+    if (bound.infeasible(node, timing_))
+    {
+        return true;
+    }
+    const std::optional<nlp::Openings> openings = bound.openings(node, timing_);
+    if (!openings)
+    {
+        return false;
+    }
+    const auto solver = registry_.select<linalg::LinearSolver>(lookup_);
+    const std::optional<std::vector<Real>> rows =
+        lp::corrected(*openings, *solver, Tolerances(lookup_), deadline_, timing_);
+    if (!rows)
+    {
+        return false;
+    }
+    node.rows = *rows;
+    if (!bound.infeasible(node, timing_))
+    {
+        return false;
+    }
+    set_ray(solved.point, solved.problem, *rows);
+    return true;
+}
+
+Real Claimant::bound_of(const Solved &solved)
+{
+    const bool alone = single(solved.problem.variable_bounds());
+    if (!alone && !prover().objective())
+    {
+        return no_bound(solved);
+    }
+    const std::vector<Real> &rows = solved.point.rows;
+    const std::vector<relax::Sides> sides =
+        alone ? std::vector<relax::Sides>(rows.size()) : sides_of(prover(), rows);
+    const nlp::Proved proved{.objective = true, .rows = sides};
+    nlp::Bound bound(solved.problem, model_, lookup_, proved, nlp::Region::Exact);
+    const nlp::Estimate estimate = bound.estimate(node_of(solved), timing_);
+    return estimate.proved ? estimate.value : no_bound(solved);
+}
+
+bool Claimant::provably_met(const Solved &solved) const
+{
+    const ipm::Bounds box = solved.problem.variable_bounds();
+    const Tolerances tolerances(lookup_);
+    return !single(box) || standing_of(solved.problem, box, model_, tolerances, timing_).met;
 }
 
 }

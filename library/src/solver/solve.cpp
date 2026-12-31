@@ -240,11 +240,9 @@ Result continuous(const Root &root, const Method &method, const Deadline &deadli
     const Real objective = problem.sense() * referee.settle(point, verified);
     nlp::cut(point, lifted.prefix);
     Report report = stopping::merged(verified, outcome.report);
-    const Solved solved{.model = root.model,
-                        .problem = problem,
-                        .point = point,
-                        .objective = objective};
-    const Real bound = claim(report, solved, registry, lookup, deadline, timing);
+    Claimant claimant(root.model, registry, lookup, deadline, timing);
+    const Solved solved{.problem = problem, .point = point, .objective = objective};
+    const Real bound = claimant.claim(report, solved);
     if (stopping::converged(report))
     {
         const Tolerances tolerances(lookup);
