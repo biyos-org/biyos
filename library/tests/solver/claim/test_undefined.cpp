@@ -89,6 +89,7 @@ struct Goal
     std::string_view name;
     Model model;
     Real best;
+    Claim reduced;
 };
 
 int infinite(const Request &, std::span<Real> values, void *)
@@ -182,11 +183,18 @@ Model powered(Real exponent)
 std::vector<Goal> goals()
 {
     constexpr std::array inverse{-1.0};
-    return {{.name = "square", .model = extended(powered(2.0), BIYOS_OP_LOG, {}, 1.5), .best = 4.0},
-            {.name = "tilted", .model = extended(tilted(), BIYOS_OP_LOG, {}, 1.5), .best = -2.0},
+    return {{.name = "square",
+             .model = extended(powered(2.0), BIYOS_OP_LOG, {}, 1.5),
+             .best = 4.0,
+             .reduced = Claim::Local},
+            {.name = "tilted",
+             .model = extended(tilted(), BIYOS_OP_LOG, {}, 1.5),
+             .best = -2.0,
+             .reduced = Claim::Global},
             {.name = "cube",
              .model = extended(powered(3.0), BIYOS_OP_CPOW, inverse, 1.0),
-             .best = 8.0}};
+             .best = 8.0,
+             .reduced = Claim::Local}};
 }
 
 class UndefinedTest : public testing::Test
@@ -254,10 +262,10 @@ void expect_optimal(const Result &result)
     EXPECT_EQ(result.claim, Claim::Global);
 }
 
-void expect_best(const Result &result, Real best)
+void expect_best(const Result &result, Real best, Claim claim)
 {
     EXPECT_NEAR(result.objective, best, kNear);
-    EXPECT_EQ(result.claim, Claim::Local);
+    EXPECT_EQ(result.claim, claim);
 }
 
 void expect_beside(const Result &result)
@@ -325,7 +333,10 @@ TEST_F(UndefinedTest, Integers)
     for (const Goal &goal : goals())
     {
         SCOPED_TRACE(goal.name);
-        each_presolve(goal.model, [&](const Result &result) { expect_best(result, goal.best); });
+        env.options().set_bool(Option::Presolve, false);
+        expect_best(solve(goal.model), goal.best, Claim::Local);
+        env.options().set_bool(Option::Presolve, true);
+        expect_best(solve(goal.model), goal.best, goal.reduced);
     }
 }
 

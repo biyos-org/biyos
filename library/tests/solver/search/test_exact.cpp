@@ -231,9 +231,11 @@ TEST(ExactTest, Uncovered)
         SCOPED_TRACE(presolve);
         Rig rig(capped(), {.presolve = presolve, .feasibility = kExactBand});
         const NodeResult solved = rig.solve(kLower, kUpper);
-        EXPECT_FALSE(solved.evaluation.proved);
+        EXPECT_TRUE(solved.evaluation.proved);
         EXPECT_NEAR(solved.evaluation.bound, -8.0 - kCap, kNear);
-        EXPECT_NEAR(rig.node.exact(rig.timing), -18.0, kNear);
+        const Real exact = rig.node.exact(rig.timing);
+        EXPECT_LE(exact, -8.0 - kCap);
+        EXPECT_NEAR(exact, -8.0 - kCap, kNear);
     }
 }
 

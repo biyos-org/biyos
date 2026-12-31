@@ -200,7 +200,7 @@ TEST_F(BoundTest, Capped)
     add(kPair, kSum, {.lower = {kNone}, .upper = {8.0}});
     add_exponential(1, 0);
     tolerate(0.0, 0.0);
-    EXPECT_NEAR(bound_of(BIYOS_TRM_LOCAL, BIYOS_CLM_LOCAL), -6.0, kNear);
+    EXPECT_NEAR(bound_of(BIYOS_TRM_OPTIMAL, BIYOS_CLM_GLOBAL), -4.0, kNear);
 }
 
 TEST_F(BoundTest, Exponential)

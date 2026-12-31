@@ -1,5 +1,6 @@
 #include "adapted.hpp"
 #include "allocations.hpp"
+#include "bound.hpp"
 #include "core/env/env.hpp"
 #include "core/events/event.hpp"
 #include "core/numbers.hpp"
@@ -20,6 +21,7 @@
 #include "solver/bricks.hpp"
 #include "solver/mpcc/lift.hpp"
 #include "solver/mpcc/measure.hpp"
+#include "solver/nlp/bound.hpp"
 #include "solver/nlp/build/problem.hpp"
 #include "solver/nlp/point.hpp"
 #include "solver/nlp/presolved.hpp"
@@ -196,6 +198,21 @@ TEST(AllocationTest, Plain)
 TEST(AllocationTest, Referee)
 {
     EXPECT_EQ(refereed_allocations(20), refereed_allocations(30));
+}
+
+TEST(AllocationTest, Bound)
+{
+    biyos::test::Harness harness(biyos::test::exponential(), biyos::solver::nlp::Region::Exact);
+    biyos::solver::nlp::Bound bound = harness.bound(harness.proved());
+    const std::vector<Real> x(to_size(harness.model.n_variables()), 1.0);
+    const std::vector<Real> rows(to_size(harness.model.n_constraints()), -1.0);
+    const biyos::solver::nlp::Bound::Node node = harness.node(x, rows);
+    static_cast<void>(bound.estimate(node, harness.timing));
+    static_cast<void>(bound.infeasible(node, harness.timing));
+    const std::size_t first = allocations();
+    static_cast<void>(bound.estimate(node, harness.timing));
+    static_cast<void>(bound.infeasible(node, harness.timing));
+    EXPECT_EQ(allocations(), first);
 }
 
 TEST(AllocationTest, HessianCopies)

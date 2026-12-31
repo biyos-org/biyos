@@ -161,11 +161,11 @@ TEST(InfeasibleTest, Nonlinear)
     Harness harness(warped());
     const std::array rows{-1.0};
     EXPECT_GT(harness.estimate(kOrigin, rows).value, 0.0);
-    EXPECT_FALSE(harness.infeasible(kOrigin, rows));
-    EXPECT_FALSE(harness.estimate(kOrigin, rows).proved);
+    EXPECT_TRUE(harness.infeasible(kOrigin, rows));
+    EXPECT_TRUE(harness.estimate(kOrigin, rows).proved);
     EXPECT_TRUE(harness.estimate(kOrigin, std::array{0.0}).proved);
     Harness exact(warped(), Region::Exact);
-    EXPECT_FALSE(exact.infeasible(kOrigin, rows));
+    EXPECT_TRUE(exact.infeasible(kOrigin, rows));
     EXPECT_TRUE(exact.estimate(kOrigin, rows).proved);
 }
 

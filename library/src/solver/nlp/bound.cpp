@@ -11,11 +11,13 @@
 #include "core/text/name.hpp"
 #include "core/text/text.hpp"
 #include "core/timing/timer.hpp"
+#include "expr/analysis/intervals/interval.hpp"
 #include "ipm/form/problem.hpp"
 #include "linalg/vector/norm.hpp"
 #include "model/model.hpp"
 #include "relax/prover.hpp"
 #include "solver/nlp/build/problem.hpp"
+#include "solver/nlp/enclosures.hpp"
 #include "solver/nlp/lagrangian.hpp"
 #include "solver/nlp/magnitude.hpp"
 #include "solver/nlp/point.hpp"
@@ -24,6 +26,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstddef>
+#include <numeric>
 #include <optional>
 #include <span>
 #include <string>
@@ -39,6 +42,7 @@ namespace
 
 constexpr StaticName kBound = "bound";
 constexpr Real kMargin = 2.0;
+constexpr Interval kNone{0.0, 0.0};
 
 struct Spread
 {
@@ -104,6 +108,16 @@ Spread around(Real residual, Real error) noexcept
     return {.least = residual - error, .most = residual + error};
 }
 
+Spread widened(const Spread &slope, Interval part) noexcept
+{
+    if (is_zero_point(part))
+    {
+        return slope;
+    }
+    const Interval whole = Interval(slope.least, slope.most) + part;
+    return {.least = whole.lower(), .most = whole.upper()};
+}
+
 bool escapes(const Spread &slope, Real lower, Real upper) noexcept
 {
     const bool falls = slope.most > 0.0 && !bounded(lower);
@@ -123,10 +137,15 @@ Real descent_of(const Spread &slope, Real below, Real above) noexcept
     return (std::min)(left, right);
 }
 
-bool outranks(const Estimate &found, const Estimate &best) noexcept
+Estimate better(const Estimate &found, const Estimate &best) noexcept
 {
     const bool proves = found.proved && std::isfinite(found.value);
-    return proves && (!best.proved || found.value > best.value);
+    return proves && (!best.proved || found.value > best.value) ? found : best;
+}
+
+bool refutes(const Estimate &found) noexcept
+{
+    return found.proved && found.dropped.columns == 0 && found.value > 0.0;
 }
 
 }
@@ -140,25 +159,32 @@ Bound::Bound(Problem &problem,
       proved_(proved), region_(region), sides_(sized(to_size(model.n_constraints()))),
       box_(sized(to_size(model.n_variables()))), lagrangian_(problem),
       x_(to_size(problem.shape().variables)), multipliers_(to_size(problem.shape().rows)),
-      none_(multipliers_.size()), values_(multipliers_.size()), slopes_(box_.lower.size())
+      covered_(multipliers_.size()), kept_(multipliers_.size()), none_(multipliers_.size()),
+      values_(multipliers_.size()), slopes_(box_.lower.size())
 {
     check_length("proofs", proved_.rows.size(), sides_.lower.size());
     widen(problem.row_bounds(), region_, tolerances_, sides_);
+    const std::vector<Real> every(multipliers_.size(), 1.0);
+    if (!magnitude_.covers({.objective = 1.0, .rows = every}))
+    {
+        enclosures_.emplace(model, tolerances_);
+        parts_.reserve(multipliers_.size() + 1);
+    }
 }
 
 Estimate Bound::estimate(const Node &node, Timing timing)
 {
     const Timer timer(timing.stream, timing.tree, kSolver, kBound);
     place(node);
-    if (region_ == Region::Accepted)
-    {
-        restore(node.rows);
-    }
     Estimate best = least(multipliers_);
-    if (region_ == Region::Exact && provable() && partial(node.rows))
+    const bool retried = region_ == Region::Exact && proved_.objective;
+    if (retried && mixed())
     {
-        const Estimate alone = least(none_);
-        best = outranks(alone, best) ? alone : best;
+        best = better(least(covered_), best);
+    }
+    if (retried && partial(node.rows))
+    {
+        best = better(least(none_), best);
     }
     best.value *= problem_.sense();
     return best;
@@ -168,15 +194,15 @@ bool Bound::infeasible(const Node &node, Timing timing)
 {
     const Timer timer(timing.stream, timing.tree, kSolver, kBound);
     place(node);
-    const Estimate found = dual({.objective = 0.0, .rows = multipliers_});
-    return found.proved && found.dropped.columns == 0 && found.value > 0.0;
+    return refutes(dual({.objective = 0.0, .rows = multipliers_})) ||
+           (mixed() && refutes(dual({.objective = 0.0, .rows = covered_})));
 }
 
 std::optional<Openings> Bound::openings(const Node &node, Timing timing)
 {
     const Timer timer(timing.stream, timing.tree, kSolver, kBound);
     place(node);
-    const Weights weights{.objective = 0.0, .rows = multipliers_};
+    const Weights weights{.objective = 0.0, .rows = covered_};
     const std::span<const Real> residual = lagrangian_.weighted(x_, weights);
     if (!all_finite(residual))
     {
@@ -202,7 +228,7 @@ std::optional<Openings> Bound::openings(const Node &node, Timing timing)
         columns.push_back({.column = to_index(j), .excess = excess});
     }
     return Openings{
-        .rows = multipliers_,
+        .rows = covered_,
         .pattern = problem_.jacobian_pattern(),
         .jacobian = lagrangian_.jacobian(),
         .columns = std::move(columns),
@@ -222,9 +248,14 @@ void Bound::place(const Node &node)
     for (std::size_t i = 0; i < sides_.lower.size(); ++i)
     {
         const Real y = node.rows[i];
-        multipliers_[i] = fits(i, y) && magnitude_.covers(i) ? y : 0.0;
+        multipliers_[i] = fits(i, y) ? y : 0.0;
+        covered_[i] = magnitude_.covers(i) ? multipliers_[i] : 0.0;
     }
     problem_.rows(x_, values_);
+    if (enclosures_)
+    {
+        enclosures_->place(bounds_of(box_), x);
+    }
 }
 
 bool Bound::fits(std::size_t row, Real y) const noexcept
@@ -235,23 +266,14 @@ bool Bound::fits(std::size_t row, Real y) const noexcept
     return lower || upper;
 }
 
-void Bound::restore(std::span<const Real> rows) noexcept
+Real Bound::side(std::size_t row, Real y) const noexcept
 {
-    for (std::size_t i = 0; i < sides_.lower.size(); ++i)
-    {
-        multipliers_[i] = fits(i, rows[i]) ? rows[i] : 0.0;
-    }
+    return y > 0.0 ? sides_.lower[row] : sides_.upper[row];
 }
 
-Real Bound::side(std::size_t row) const noexcept
+bool Bound::mixed() const noexcept
 {
-    const Real y = multipliers_[row];
-    return y * (y > 0.0 ? sides_.lower[row] : sides_.upper[row]);
-}
-
-bool Bound::provable() const noexcept
-{
-    return proved_.objective && magnitude_.covers({.objective = 1.0, .rows = none_});
+    return !magnitude_.covers({.objective = 0.0, .rows = multipliers_});
 }
 
 bool Bound::partial(std::span<const Real> rows) const noexcept
@@ -260,7 +282,7 @@ bool Bound::partial(std::span<const Real> rows) const noexcept
     bool dropped = false;
     for (std::size_t i = 0; i < sides_.lower.size(); ++i)
     {
-        const bool zero = is_zero(multipliers_[i]);
+        const bool zero = is_zero(covered_[i]);
         kept = kept || !zero;
         dropped = dropped || (zero && !is_zero(rows[i]));
     }
@@ -287,45 +309,82 @@ bool Bound::stationary(Real residual, std::span<const Real> rows)
     return stopping::stationarity_of(record, tolerances_).verdict == stopping::Verdict::Passed;
 }
 
-Real Bound::lagrangian(const Weights &weights, Products &charge)
+Real Bound::lagrangian(const Split &split, Products &charge)
 {
     Real value = 0.0;
-    if (!is_zero(weights.objective))
+    if (!is_zero(split.kept.objective))
     {
-        value = weights.objective * problem_.objective(x_);
+        value = split.kept.objective * problem_.objective(x_);
     }
     for (std::size_t i = 0; i < sides_.lower.size(); ++i)
     {
-        const Real y = weights.rows[i];
+        const Real y = split.kept.rows[i];
         if (is_zero(y))
         {
             continue;
         }
-        const Real at_side = side(i);
+        const Real at_side = y * side(i, y);
         value += at_side - y * values_[i];
         charge.add(at_side);
+    }
+    if (split.rest)
+    {
+        value += split.rest->least;
+        charge.add(split.rest->least);
     }
     return value;
 }
 
+Bound::Split Bound::shares_of(const Weights &weights)
+{
+    if (!enclosures_ || magnitude_.covers(weights))
+    {
+        return {.kept = weights, .rest = std::nullopt};
+    }
+    const auto [objective, rows] = problem_.functions();
+    Weights kept{.objective = weights.objective, .rows = kept_};
+    parts_.clear();
+    if (objective && !magnitude_.covers({.objective = weights.objective, .rows = none_}))
+    {
+        const Real weight = weights.objective * problem_.sense();
+        parts_.push_back({.function = *objective, .weight = weight, .side = 0.0});
+        kept.objective = 0.0;
+    }
+    for (std::size_t i = 0; i < rows.size(); ++i)
+    {
+        const Real y = weights.rows[i];
+        const bool covered = is_zero(y) || magnitude_.covers(i);
+        kept_[i] = covered ? y : 0.0;
+        if (!covered)
+        {
+            parts_.push_back({.function = rows[i], .weight = -y, .side = side(i, y)});
+        }
+    }
+    const std::optional<Enclosed> rest = enclosures_->of(parts_);
+    return {.kept = rest ? kept : weights, .rest = rest};
+}
+
 Estimate Bound::dual(const Weights &weights)
 {
-    const std::span<const Real> residual = lagrangian_.weighted(x_, weights);
+    const Split split = shares_of(weights);
+    const std::span<const Real> residual = lagrangian_.weighted(x_, split.kept);
     if (!all_finite(residual))
     {
         return {.value = -kInfinity, .proved = true, .dropped = {}};
     }
-    Products charge = magnitude_.of(weights, x_, slopes_);
-    Real value = lagrangian(weights, charge);
+    Products charge = magnitude_.of(split.kept, x_, slopes_);
+    Real value = lagrangian(split, charge);
     Dropped dropped;
     for (std::size_t j = 0; j < slopes_.size(); ++j)
     {
-        const Spread slope = around(residual[j], slopes_[j].error());
+        const Interval added = split.rest ? split.rest->slopes[j] : kNone;
+        const Spread slope = widened(around(residual[j], slopes_[j].error()), added);
         const Real lower = box_.lower[j];
         const Real upper = box_.upper[j];
         if (escapes(slope, lower, upper))
         {
-            dropped.residual = (std::max)(dropped.residual, std::abs(residual[j]));
+            const Real middle = residual[j] + std::midpoint(added.lower(), added.upper());
+            dropped.residual = (std::max)(dropped.residual, std::abs(middle));
             ++dropped.columns;
             continue;
         }
@@ -335,7 +394,7 @@ Estimate Bound::dual(const Weights &weights)
     }
     value -= charge.error();
     return {.value = std::isfinite(value) ? value : -kInfinity,
-            .proved = magnitude_.covers(weights),
+            .proved = magnitude_.covers(split.kept),
             .dropped = dropped};
 }
 

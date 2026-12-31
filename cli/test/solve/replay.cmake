@@ -23,7 +23,7 @@ run(0 replay curve.repro maxiter=3000 threads=2)
 if(NOT out STREQUAL expected)
     message(FATAL_ERROR "replay with overrides printed\n${out}instead of\n${expected}")
 endif()
-expect_match("${out}" "^termination local\n")
+expect_match("${out}" "^termination optimal\n")
 
 run(2 replay)
 expect_match("${err}" "replay takes REPRO")

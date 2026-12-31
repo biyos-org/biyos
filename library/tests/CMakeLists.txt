@@ -115,6 +115,7 @@ biyos_add_test(test_allocation
     solver/search/utils/rig.cpp
     solver/test_allocation.cpp
     solver/utils/adapted.cpp
+    solver/utils/bound.cpp
     solver/utils/models.cpp
     tree/test_allocation.cpp
     tree/utils/explorers.cpp)
@@ -437,7 +438,12 @@ biyos_add_test(test_solver
     solver/bound/test_open.cpp
     solver/bound/test_rounding.cpp
     solver/bound/test_underflow.cpp
+    solver/claim/test_bound.cpp
     solver/claim/test_undefined.cpp
+    solver/enclosures/test_edges.cpp
+    solver/enclosures/test_kinks.cpp
+    solver/enclosures/test_point.cpp
+    solver/enclosures/test_random.cpp
     solver/lp/test_form.cpp
     solver/mpcc/test_claim.cpp
     solver/mpcc/test_lift.cpp
@@ -466,8 +472,10 @@ biyos_add_test(test_solver
     solver/test_verify.cpp
     solver/utils/adapted.cpp
     solver/utils/bound.cpp
+    solver/utils/convex.cpp
     solver/utils/derivatives.cpp
     solver/utils/equilibrium.cpp
+    solver/utils/formula.cpp
     solver/utils/models.cpp
     solver/utils/pinned.cpp)
 target_include_directories(test_solver PRIVATE linalg/utils model/utils presolve/utils solver/search/utils solver/utils utils)
