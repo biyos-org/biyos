@@ -14,6 +14,11 @@ constexpr Offset saturated_sum(Offset a, Offset b) noexcept
     return b > kLargestOffset - a ? kLargestOffset : a + b;
 }
 
+constexpr Offset saturated_product(Offset a, Offset b) noexcept
+{
+    return b != 0 && a > kLargestOffset / b ? kLargestOffset : a * b;
+}
+
 template <typename T> T share_of(T value, Real ratio) noexcept
 {
     const Real room = std::ceil(ratio * static_cast<Real>(value));

@@ -3,8 +3,8 @@
 #include "core/numbers.hpp"
 #include "core/numeric/limits.hpp"
 #include "linalg/symbolic/assembly.hpp"
+#include "linalg/symbolic/flops.hpp"
 #include "linalg/symbolic/forest.hpp"
-#include "linalg/symbolic/statistics.hpp"
 #include "linalg/symbolic/utils/saturated.hpp"
 
 #include <algorithm>

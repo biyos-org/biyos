@@ -36,7 +36,7 @@
 #include "linalg/sparse/matrix.hpp"
 #include "linalg/sparse/pattern.hpp"
 #include "linalg/symbolic/assembly.hpp"
-#include "linalg/symbolic/statistics.hpp"
+#include "linalg/symbolic/flops.hpp"
 #include "refusal.hpp"
 #include "scalings.hpp"
 #include "solutions.hpp"

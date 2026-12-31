@@ -415,6 +415,7 @@ biyos_add_test(test_linalg
     linalg/symbolic/columns/test_counts.cpp
     linalg/symbolic/columns/test_etree.cpp
     linalg/symbolic/test_assembly.cpp
+    linalg/symbolic/test_flops.cpp
     linalg/symbolic/test_forest.cpp
     linalg/symbolic/test_fronts.cpp
     linalg/symbolic/test_sources.cpp
