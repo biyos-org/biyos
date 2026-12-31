@@ -4,6 +4,7 @@
 #include "core/timing/timer.hpp"
 #include "ipm/form/iterate.hpp"
 #include "ipm/form/residuals.hpp"
+#include "ipm/newton/leeway.hpp"
 #include "ipm/newton/scaling.hpp"
 #include "linalg/refine/refine.hpp"
 #include "linalg/residual/inverse.hpp"
@@ -23,14 +24,14 @@ class Refiner
 
     void prepare(Index size, Scaling &scaling);
     std::optional<linalg::Refinement> solve(const Residuals &residuals,
-                                            const Residuals *leeway,
+                                            const Leeway::Grant *leeway,
                                             Real mu,
                                             const linalg::Operator &matrix,
                                             const linalg::Inverse &inverse,
                                             Iterate &direction,
                                             Timing timing);
     std::optional<linalg::Refinement> refine(const Residuals &residuals,
-                                             const Residuals *leeway,
+                                             const Leeway::Grant *leeway,
                                              Real mu,
                                              const linalg::Operator &matrix,
                                              const linalg::Inverse &inverse,
@@ -38,12 +39,12 @@ class Refiner
                                              Timing timing);
 
   private:
-    linalg::Refinement refined(const Residuals *leeway,
+    linalg::Refinement refined(const Leeway::Grant *leeway,
                                const linalg::Operator &matrix,
                                const linalg::Inverse &inverse,
                                Iterate &direction,
                                Timing timing);
-    linalg::Refinement settled(const Residuals &leeway,
+    linalg::Refinement settled(const Leeway::Grant &leeway,
                                const linalg::Operator &matrix,
                                const linalg::Inverse &inverse,
                                Timing timing);
@@ -53,7 +54,7 @@ class Refiner
     Scaling *scaling_ = nullptr;
     linalg::Block rhs_{0, 1};
     linalg::Block solution_{0, 1};
-    linalg::Block leeway_{0, 1};
+    linalg::Block leeway_{0, 2};
 };
 
 }

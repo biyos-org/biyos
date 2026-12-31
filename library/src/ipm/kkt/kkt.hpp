@@ -77,7 +77,7 @@ class Kkt : public Brick
     };
 
     void require(Stage stage, std::string_view operation, std::string_view after) const;
-    const Residuals *leeway(const Residuals &residuals) noexcept;
+    const Leeway::Grant *leeway(const Residuals &residuals) noexcept;
     bool withdraws();
     void record(const std::optional<linalg::Refinement> &refinement) noexcept;
 
@@ -97,13 +97,13 @@ class Kkt : public Brick
     virtual void do_aim(Delta kept) = 0;
     virtual bool convex() const noexcept;
     virtual std::optional<linalg::Refinement> do_solve(const Residuals &residuals,
-                                                       const Residuals *leeway,
+                                                       const Leeway::Grant *leeway,
                                                        Real mu,
                                                        linalg::LinearSolver &solver,
                                                        Iterate &direction,
                                                        Timing timing) = 0;
     virtual std::optional<linalg::Refinement> do_refine(const Residuals &residuals,
-                                                        const Residuals *leeway,
+                                                        const Leeway::Grant *leeway,
                                                         Real mu,
                                                         linalg::LinearSolver &solver,
                                                         Iterate &direction,

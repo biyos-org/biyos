@@ -7,6 +7,7 @@
 #include "core/timing/timer.hpp"
 #include "linalg/residual/backward.hpp"
 #include "linalg/residual/inverse.hpp"
+#include "linalg/residual/judge.hpp"
 #include "linalg/residual/operator.hpp"
 #include "linalg/residual/residual.hpp"
 #include "linalg/sparse/block.hpp"
@@ -63,7 +64,7 @@ class Refining : public Brick
     Refinement settle(const A &a,
                       S &solver,
                       std::span<const Real> b,
-                      std::span<const Real> leeway,
+                      const Judge::Leeway &leeway,
                       std::span<Real> x,
                       const Settings &settings,
                       Timing timing)
@@ -81,7 +82,7 @@ class Refining : public Brick
     Refinement run(const Operator &a,
                    const Inverse &inverse,
                    std::span<const Real> b,
-                   std::span<const Real> leeway,
+                   const Judge::Leeway &leeway,
                    std::span<Real> x,
                    const Settings &settings,
                    Timing timing);
@@ -96,7 +97,7 @@ class Refining : public Brick
     virtual Refinement do_settle(const Operator &a,
                                  const Inverse &inverse,
                                  std::span<const Real> b,
-                                 std::span<const Real> leeway,
+                                 const Judge::Leeway &leeway,
                                  std::span<Real> x,
                                  const Settings &settings,
                                  Residual &residual,

@@ -114,7 +114,7 @@ void Kkt::require(Stage stage, std::string_view operation, std::string_view afte
     }
 }
 
-const Residuals *Kkt::leeway(const Residuals &residuals) noexcept
+const Leeway::Grant *Kkt::leeway(const Residuals &residuals) noexcept
 {
     return settling_ ? &leeway_->grant(residuals) : nullptr;
 }

@@ -10,6 +10,7 @@
 #include "core/text/text.hpp"
 #include "core/timing/timer.hpp"
 #include "linalg/residual/inverse.hpp"
+#include "linalg/residual/judge.hpp"
 #include "linalg/residual/operator.hpp"
 #include "linalg/residual/residual.hpp"
 #include "linalg/sparse/block.hpp"
@@ -121,7 +122,7 @@ std::span<const Refinement> Refining::run(const Operator &a,
 Refinement Refining::run(const Operator &a,
                          const Inverse &inverse,
                          std::span<const Real> b,
-                         std::span<const Real> leeway,
+                         const Judge::Leeway &leeway,
                          std::span<Real> x,
                          const Settings &settings,
                          Timing timing)
@@ -129,7 +130,8 @@ Refinement Refining::run(const Operator &a,
     const Timer timer(timing.stream, timing.tree, "linalg", "refine");
     check_settings(settings);
     check_size("b", b, residual_.size());
-    check_size("leeway", leeway, residual_.size());
+    check_size("floor", leeway.floor, residual_.size());
+    check_size("share", leeway.share, residual_.size());
     check_size("x", x, residual_.size());
     check_finite("b", b);
     check_finite("x", x);
@@ -140,7 +142,7 @@ Refinement Refining::run(const Operator &a,
 Refinement Refining::do_settle(const Operator &a,
                                const Inverse &inverse,
                                std::span<const Real> b,
-                               std::span<const Real>,
+                               const Judge::Leeway &,
                                std::span<Real> x,
                                const Settings &settings,
                                Residual &residual,

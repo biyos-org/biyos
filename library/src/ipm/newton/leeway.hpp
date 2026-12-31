@@ -16,10 +16,16 @@ class Leeway
   public:
     static constexpr Real kShare = 0.5 * Barrier::kLinear;
 
+    struct Grant
+    {
+        Residuals floor;
+        Residuals share;
+    };
+
     Leeway(const Form &form, const Blocks &blocks, const Tolerances &tolerances);
 
     void measure(const Values &values, const Iterate &iterate) noexcept;
-    const Residuals &grant(const Residuals &residuals) noexcept;
+    const Grant &grant(const Residuals &residuals) noexcept;
 
   private:
     const Form &form_;
@@ -27,7 +33,7 @@ class Leeway
     Tolerances tolerances_;
     Violation violation_;
     Residuals noise_;
-    Residuals granted_;
+    Grant granted_;
 };
 
 }

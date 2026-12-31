@@ -45,7 +45,7 @@ class Classic final : public Refining
     Refinement do_settle(const Operator &a,
                          const Inverse &inverse,
                          std::span<const Real> b,
-                         std::span<const Real> leeway,
+                         const Judge::Leeway &leeway,
                          std::span<Real> x,
                          const Settings &settings,
                          Residual &residual,

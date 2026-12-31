@@ -561,11 +561,11 @@ TEST_P(RefiningTest, Contract)
         EXPECT_GE(result.backward.omega2, 0.0);
     }
     brick->prepare(n, 1, settings.cap);
-    const std::vector<Real> noise(to_size(n), 0.0);
+    const std::vector<Real> none(to_size(n), 0.0);
     const Refinement settled = brick->settle(Symmetric(system.matrix),
                                              *solver,
                                              b.column(0),
-                                             noise,
+                                             {.floor = none, .share = none},
                                              x.column(0),
                                              settings,
                                              timing);

@@ -10,6 +10,7 @@
 #include "ipm/kkt/kkt.hpp"
 #include "ipm/newton/border.hpp"
 #include "ipm/newton/constraints.hpp"
+#include "ipm/newton/leeway.hpp"
 #include "ipm/newton/refiner.hpp"
 #include "ipm/newton/scaling.hpp"
 #include "linalg/dense/inertia.hpp"
@@ -65,13 +66,13 @@ class Normal final : public Kkt
     void do_aim(Delta kept) override;
     bool convex() const noexcept override;
     std::optional<linalg::Refinement> do_solve(const Residuals &residuals,
-                                               const Residuals *leeway,
+                                               const Leeway::Grant *leeway,
                                                Real mu,
                                                linalg::LinearSolver &solver,
                                                Iterate &direction,
                                                Timing timing) override;
     std::optional<linalg::Refinement> do_refine(const Residuals &residuals,
-                                                const Residuals *leeway,
+                                                const Leeway::Grant *leeway,
                                                 Real mu,
                                                 linalg::LinearSolver &solver,
                                                 Iterate &direction,

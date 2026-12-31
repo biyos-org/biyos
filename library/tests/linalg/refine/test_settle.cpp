@@ -88,6 +88,11 @@ Matrix twins(Real shift)
     return assemble(6, entries);
 }
 
+Matrix lone(Real shift)
+{
+    return assemble(4, {{0, 0, 1.0}, {1, 1, 1.0}, {2, 0, 1.0}, {2, 2, -shift}, {3, 3, -shift}});
+}
+
 struct Plain
 {
     void solve(Block &, Timing) {}
@@ -120,13 +125,15 @@ class SettleTest : public testing::Test
         std::ranges::copy(b_, block.values().begin());
         solver_->solve(Part::All, block, timing_);
         x_.assign(block.values().begin(), block.values().end());
-        leeway_.assign(4, 0.0);
+        floor_.assign(4, 0.0);
+        share_.assign(4, 0.0);
     }
 
     template <typename S> Refinement settle(Refining &brick, S &solver, const Settings &settings)
     {
         brick.prepare(matrix_.pattern().size(), 1, settings.cap);
-        return brick.settle(Symmetric(matrix_), solver, b_, leeway_, x_, settings, timing_);
+        return brick
+            .settle(Symmetric(matrix_), solver, b_, {floor_, share_}, x_, settings, timing_);
     }
 
     Refinement settle(Refining &brick) { return settle(brick, *solver_, defaults_); }
@@ -150,7 +157,8 @@ class SettleTest : public testing::Test
     {
         classic_.prepare(size, 1, 1);
         const Symmetric a(matrix_);
-        return refusal([&] { classic_.settle(a, *solver_, b_, leeway_, x_, defaults_, timing_); });
+        return refusal(
+            [&] { classic_.settle(a, *solver_, b_, {floor_, share_}, x_, defaults_, timing_); });
     }
 
     Settings capped(int cap) const
@@ -168,7 +176,8 @@ class SettleTest : public testing::Test
     Settings defaults_ = settings_of(Lookup(env_->options()));
     Matrix matrix_ = system_of(0.0, 0.0);
     std::vector<Real> b_;
-    std::vector<Real> leeway_;
+    std::vector<Real> floor_;
+    std::vector<Real> share_;
     std::vector<Real> x_;
     Classic classic_;
     Unrefined unrefined_;
@@ -208,7 +217,7 @@ TEST_F(SettleTest, Corrected)
 {
     shifted(1e-3);
     start(1.0 + 1e-3);
-    leeway_ = {0.0, 0.0, 1e-6, 1e-6};
+    floor_ = {0.0, 0.0, 1e-6, 1e-6};
     std::vector<Real> x = x_;
     EXPECT_GT(refine(classic_, x).steps, 1);
     const Refinement result = settle();
@@ -252,7 +261,7 @@ TEST_F(SettleTest, Noisy)
     {
         shifted(eta);
         start(1.0 + 1e-6);
-        leeway_ = {0.0, 0.0, 1e-5, 1e-5};
+        floor_ = {0.0, 0.0, 1e-5, 1e-5};
         const std::vector<Real> x = x_;
         const Refinement result = settle();
         EXPECT_EQ(result.outcome, Outcome::Stalled);
@@ -266,11 +275,11 @@ TEST_F(SettleTest, Elsewhere)
 {
     shifted(0.0);
     start(1.0 + 1e-6);
-    leeway_[0] = 1.0;
+    floor_[0] = 1.0;
     EXPECT_EQ(settle().outcome, Outcome::Refused);
     shifted(kWeak);
     start(1.0 + kWeak);
-    leeway_[0] = 1.0;
+    floor_[0] = 1.0;
     const Refinement result = settle();
     EXPECT_NE(result.outcome, Outcome::Refused);
     EXPECT_GT(result.steps, 0);
@@ -284,13 +293,42 @@ TEST_F(SettleTest, Drowned)
     solver_->factor(twins(kShift).values(), timing_);
     b_ = {0.0, 1.0, 1.0 + 1e-9, 0.0, 1e-14, 2e-14};
     x_.assign(6, 0.0);
-    leeway_ = {0.0, 0.0, 0.0, 0.0, 0.0, 0.0};
+    share_.assign(6, 0.0);
+    floor_ = {0.0, 0.0, 0.0, 0.0, 0.0, 0.0};
     EXPECT_EQ(settle().outcome, Outcome::Refused);
     x_.assign(6, 0.0);
-    leeway_ = {0.0, 0.0, 0.0, 0.0, 1e-14, 1e-14};
+    floor_ = {0.0, 0.0, 0.0, 0.0, 1e-14, 1e-14};
     const Refinement result = settle();
     EXPECT_EQ(result.outcome, Outcome::Stalled);
     EXPECT_NEAR(x_[0], 1.0, 2.0 * kShift);
+}
+
+TEST_F(SettleTest, Single)
+{
+    matrix_ = lone(0.0);
+    solver_->analyse(matrix_.pattern(), {}, timing_);
+    solver_->factor(lone(kShift).values(), timing_);
+    start(9e-7);
+    share_ = {0.0, 0.0, 1e-6, 1e-6};
+    const Refinement result = settle();
+    EXPECT_EQ(result.outcome, Outcome::Stalled);
+    EXPECT_EQ(result.steps, 0);
+    share_ = {0.0, 0.0, 8e-7, 8e-7};
+    EXPECT_EQ(settle().outcome, Outcome::Refused);
+    share_ = {0.0, 0.0, 1e-6, 0.0};
+    EXPECT_EQ(settle().outcome, Outcome::Refused);
+}
+
+TEST_F(SettleTest, Spread)
+{
+    shifted(0.0);
+    start(1.0 + 1e-6);
+    share_ = {0.0, 0.0, 2e-6, 2e-6};
+    const Refinement result = settle();
+    EXPECT_EQ(result.outcome, Outcome::Stalled);
+    EXPECT_EQ(result.steps, 0);
+    share_ = {0.0, 0.0, 8e-7, 8e-7};
+    EXPECT_EQ(settle().outcome, Outcome::Refused);
 }
 
 TEST_F(SettleTest, Unknown)
@@ -301,7 +339,8 @@ TEST_F(SettleTest, Unknown)
         for (const std::size_t row : {0U, 2U, 3U})
         {
             start(1.0 + 1e-6);
-            leeway_[row] = leeway;
+            floor_[row] = leeway;
+            share_[row] = leeway;
             EXPECT_EQ(settle().outcome, Outcome::Refused);
         }
     }
@@ -337,7 +376,7 @@ TEST_F(SettleTest, Unreserved)
     start(1.0 + kWeak);
     classic_.prepare(4, 1);
     const Refinement result =
-        classic_.settle(Symmetric(matrix_), *solver_, b_, leeway_, x_, defaults_, timing_);
+        classic_.settle(Symmetric(matrix_), *solver_, b_, {floor_, share_}, x_, defaults_, timing_);
     EXPECT_EQ(result.outcome, Outcome::Refused);
     EXPECT_EQ(result.steps, 1);
 }
@@ -346,7 +385,8 @@ TEST_F(SettleTest, Restarted)
 {
     matrix_ = ladder(40);
     b_.assign(40, 1.0);
-    leeway_.assign(40, 0.0);
+    floor_.assign(40, 0.0);
+    share_.assign(40, 0.0);
     x_.assign(40, 0.0);
     const Refinement first = settle(classic_, plain_, capped(30));
     EXPECT_EQ(first.outcome, Outcome::Refused);
@@ -363,7 +403,8 @@ TEST_F(SettleTest, Sufficient)
 {
     matrix_ = assemble(3, {{0, 0, 1.0}, {1, 1, 3.0}, {2, 2, 3.0 + 1e-9}});
     b_.assign(3, 1.0);
-    leeway_.assign(3, 0.0);
+    floor_.assign(3, 0.0);
+    share_.assign(3, 0.0);
     x_.assign(3, 0.0);
     const Refinement result = settle(classic_, plain_, defaults_);
     EXPECT_EQ(result.outcome, Outcome::Stalled);
@@ -375,7 +416,8 @@ TEST_F(SettleTest, Overflow)
 {
     matrix_ = assemble(2, {{0, 0, 1e200}, {1, 1, 1.0}});
     b_ = {1.0, 1.0};
-    leeway_ = {0.0, 0.0};
+    floor_ = {0.0, 0.0};
+    share_ = {0.0, 0.0};
     x_ = {1e200, 1.0};
     EXPECT_EQ(settle(classic_, plain_, defaults_).outcome, Outcome::Refused);
 }
@@ -388,7 +430,8 @@ TEST_F(SettleTest, Sizes)
     EXPECT_EQ(none.steps, 0);
     matrix_ = assemble(1, {{0, 0, -4.0}});
     b_ = {1.0};
-    leeway_ = {0.0};
+    floor_ = {0.0};
+    share_ = {0.0};
     x_ = {0.0};
     const Refinement one = settle(classic_, plain_, defaults_);
     EXPECT_EQ(one.outcome, Outcome::Converged);
@@ -401,9 +444,12 @@ TEST_F(SettleTest, BadShape)
     shifted(0.0);
     start(1.0);
     EXPECT_EQ(refused(3), "invalid argument: refining: b has 4 entries, prepared for 3");
-    leeway_.pop_back();
-    EXPECT_EQ(refused(4), "invalid argument: refining: leeway has 3 entries, prepared for 4");
-    leeway_.push_back(0.0);
+    floor_.pop_back();
+    EXPECT_EQ(refused(4), "invalid argument: refining: floor has 3 entries, prepared for 4");
+    floor_.push_back(0.0);
+    share_.pop_back();
+    EXPECT_EQ(refused(4), "invalid argument: refining: share has 3 entries, prepared for 4");
+    share_.push_back(0.0);
     x_.pop_back();
     EXPECT_EQ(refused(4), "invalid argument: refining: x has 3 entries, prepared for 4");
     EXPECT_EQ(refusal([&] { classic_.prepare(4, 1, -1); }),

@@ -8,6 +8,7 @@
 #include "ipm/form/iterate.hpp"
 #include "ipm/form/residuals.hpp"
 #include "ipm/kkt/kkt.hpp"
+#include "ipm/newton/leeway.hpp"
 #include "ipm/newton/refiner.hpp"
 #include "ipm/newton/scaling.hpp"
 #include "ipm/newton/slacks.hpp"
@@ -70,13 +71,13 @@ class Augmented final : public Kkt
                                     const Deadline *deadline) override;
     void do_aim(Delta kept) override;
     std::optional<linalg::Refinement> do_solve(const Residuals &residuals,
-                                               const Residuals *leeway,
+                                               const Leeway::Grant *leeway,
                                                Real mu,
                                                linalg::LinearSolver &solver,
                                                Iterate &direction,
                                                Timing timing) override;
     std::optional<linalg::Refinement> do_refine(const Residuals &residuals,
-                                                const Residuals *leeway,
+                                                const Leeway::Grant *leeway,
                                                 Real mu,
                                                 linalg::LinearSolver &solver,
                                                 Iterate &direction,

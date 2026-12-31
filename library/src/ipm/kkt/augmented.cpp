@@ -9,6 +9,7 @@
 #include "ipm/form/residuals.hpp"
 #include "ipm/kkt/kkt.hpp"
 #include "ipm/newton/entries.hpp"
+#include "ipm/newton/leeway.hpp"
 #include "ipm/newton/refiner.hpp"
 #include "ipm/newton/scaling.hpp"
 #include "ipm/newton/systems.hpp"
@@ -134,7 +135,7 @@ void Augmented::shift(std::span<Real> matrix, Delta delta) const
 }
 
 std::optional<linalg::Refinement> Augmented::do_solve(const Residuals &residuals,
-                                                      const Residuals *leeway,
+                                                      const Leeway::Grant *leeway,
                                                       Real mu,
                                                       linalg::LinearSolver &solver,
                                                       Iterate &direction,
@@ -148,7 +149,7 @@ std::optional<linalg::Refinement> Augmented::do_solve(const Residuals &residuals
 }
 
 std::optional<linalg::Refinement> Augmented::do_refine(const Residuals &residuals,
-                                                       const Residuals *leeway,
+                                                       const Leeway::Grant *leeway,
                                                        Real mu,
                                                        linalg::LinearSolver &solver,
                                                        Iterate &direction,

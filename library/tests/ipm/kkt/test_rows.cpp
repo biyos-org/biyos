@@ -17,7 +17,6 @@
 #include "linalg/factor/factor.hpp"
 #include "linalg/refine/refine.hpp"
 #include "linalg/sparse/columns.hpp"
-#include "linalg/vector/norm.hpp"
 #include "logged.hpp"
 #include "problems.hpp"
 #include "quadratic.hpp"
@@ -55,7 +54,6 @@ using biyos::ipm::Leeway;
 using biyos::ipm::Normal;
 using biyos::ipm::Residuals;
 using biyos::ipm::Values;
-using biyos::linalg::infinity_norm;
 using biyos::linalg::LinearSolver;
 using biyos::linalg::Refinement;
 using biyos::linalg::Refining;
@@ -169,13 +167,16 @@ void expect_rows(const Scene &scene, const Iterate &direction)
 {
     const biyos::linalg::Columns &jacobian = scene.form.jacobian_pattern();
     const Reals &primal = scene.residuals.primal;
-    const Real share = Leeway::kShare * infinity_norm(primal);
     Reals products(primal.size());
     multiply(jacobian, scene.values.jacobian, direction.x, products);
+    Real violation = 0.0;
+    Real left = 0.0;
     for (std::size_t i = 0; i < products.size(); ++i)
     {
-        EXPECT_NEAR(products[i], -primal[i], share) << "row " << i;
+        violation += std::abs(primal[i]);
+        left += std::abs(products[i] + primal[i]);
     }
+    EXPECT_LE(left, Leeway::kShare * violation);
 }
 
 void expect_same(const Iterate &expected, const Iterate &actual)

@@ -4,6 +4,7 @@
 #include "core/timing/timer.hpp"
 #include "linalg/refine/refine.hpp"
 #include "linalg/residual/inverse.hpp"
+#include "linalg/residual/judge.hpp"
 #include "linalg/residual/operator.hpp"
 #include "linalg/residual/residual.hpp"
 #include "linalg/sparse/block.hpp"
@@ -56,7 +57,7 @@ class Logged final : public linalg::Refining
     linalg::Refinement do_settle(const linalg::Operator &a,
                                  const linalg::Inverse &inverse,
                                  std::span<const Real> b,
-                                 std::span<const Real> leeway,
+                                 const linalg::Judge::Leeway &leeway,
                                  std::span<Real> x,
                                  const Settings &settings,
                                  linalg::Residual &,

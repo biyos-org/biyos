@@ -15,6 +15,7 @@
 
 #include <gtest/gtest.h>
 
+#include <cstddef>
 #include <memory>
 #include <vector>
 
@@ -51,6 +52,13 @@ Quadratic scaled()
     return {{.linear = {1.0, 1.0}, .quadratic = {}}, variables, rows};
 }
 
+void expect_same(const Residuals &actual, const Residuals &expected)
+{
+    EXPECT_EQ(actual.primal, expected.primal);
+    EXPECT_EQ(actual.dual.x, expected.dual.x);
+    EXPECT_EQ(actual.dual.s, expected.dual.s);
+}
+
 class LeewayTest : public testing::Test
 {
   protected:
@@ -84,6 +92,7 @@ class LeewayTest : public testing::Test
     Iterate iterate_{form_.counts(), blocks_.size()};
     Residuals residuals_{form_.counts(), blocks_.size()};
     Residuals noise_{form_.counts(), blocks_.size()};
+    Residuals nothing_{form_.counts(), blocks_.size()};
     Leeway leeway_{form_, blocks_, tolerances_};
 };
 
@@ -92,28 +101,34 @@ class LeewayTest : public testing::Test
 TEST_F(LeewayTest, Noise)
 {
     fill(0.0, 0.0);
-    const Residuals &granted = leeway_.grant(residuals_);
-    EXPECT_EQ(granted.primal, noise_.primal);
-    EXPECT_EQ(granted.dual.x, noise_.dual.x);
-    EXPECT_EQ(granted.dual.s, noise_.dual.s);
+    const Leeway::Grant &granted = leeway_.grant(residuals_);
+    expect_same(granted.floor, noise_);
+    expect_same(granted.share, nothing_);
 }
 
 TEST_F(LeewayTest, Rows)
 {
     fill(3.0, 0.0);
     const Violation violation(form_, tolerances_);
-    const Real start = violation.norm(residuals_.primal);
-    const Residuals &granted = leeway_.grant(residuals_);
-    EXPECT_NEAR(violation.norm(granted.primal), Leeway::kShare * start, 1e-12 * start);
-    EXPECT_EQ(granted.dual.x, noise_.dual.x);
-    EXPECT_EQ(granted.dual.s, noise_.dual.s);
+    const Real total = Leeway::kShare * violation.norm(residuals_.primal);
+    const Leeway::Grant &granted = leeway_.grant(residuals_);
+    for (std::size_t i = 0; i < granted.share.primal.size(); ++i)
+    {
+        EXPECT_DOUBLE_EQ(granted.share.primal[i], total * violation.weights()[i]);
+    }
+    expect_same(granted.floor, noise_);
+    EXPECT_EQ(granted.share.dual.x, nothing_.dual.x);
+    EXPECT_EQ(granted.share.dual.s, nothing_.dual.s);
 }
 
 TEST_F(LeewayTest, Duals)
 {
     fill(0.0, 5.0);
-    const Residuals &granted = leeway_.grant(residuals_);
-    EXPECT_EQ(granted.primal, noise_.primal);
-    EXPECT_EQ(granted.dual.x, std::vector<Real>(noise_.dual.x.size(), Leeway::kShare * 5.0));
-    EXPECT_EQ(granted.dual.s, std::vector<Real>(noise_.dual.s.size(), Leeway::kShare * 5.0));
+    const Leeway::Grant &granted = leeway_.grant(residuals_);
+    const std::vector<Real> x(noise_.dual.x.size(), Leeway::kShare * 5.0);
+    const std::vector<Real> s(noise_.dual.s.size(), Leeway::kShare * 5.0);
+    EXPECT_EQ(granted.floor.dual.x, x);
+    EXPECT_EQ(granted.floor.dual.s, s);
+    EXPECT_EQ(granted.floor.primal, noise_.primal);
+    expect_same(granted.share, nothing_);
 }

@@ -5,6 +5,7 @@
 #include "core/timing/timer.hpp"
 #include "ipm/form/iterate.hpp"
 #include "ipm/form/residuals.hpp"
+#include "ipm/newton/leeway.hpp"
 #include "ipm/newton/scaling.hpp"
 #include "ipm/newton/stacked.hpp"
 #include "linalg/refine/refine.hpp"
@@ -30,12 +31,12 @@ void Refiner::prepare(Index size, Scaling &scaling)
     scaling_ = &scaling;
     rhs_ = linalg::Block(size, 1);
     solution_ = linalg::Block(size, 1);
-    leeway_ = linalg::Block(size, 1);
+    leeway_ = linalg::Block(size, 2);
     refining_->prepare(size, 1, settings_.cap);
 }
 
 std::optional<linalg::Refinement> Refiner::solve(const Residuals &residuals,
-                                                 const Residuals *leeway,
+                                                 const Leeway::Grant *leeway,
                                                  Real mu,
                                                  const linalg::Operator &matrix,
                                                  const linalg::Inverse &inverse,
@@ -57,7 +58,7 @@ std::optional<linalg::Refinement> Refiner::solve(const Residuals &residuals,
 }
 
 std::optional<linalg::Refinement> Refiner::refine(const Residuals &residuals,
-                                                  const Residuals *leeway,
+                                                  const Leeway::Grant *leeway,
                                                   Real mu,
                                                   const linalg::Operator &matrix,
                                                   const linalg::Inverse &inverse,
@@ -73,7 +74,7 @@ std::optional<linalg::Refinement> Refiner::refine(const Residuals &residuals,
     return refined(leeway, matrix, inverse, direction, timing);
 }
 
-linalg::Refinement Refiner::refined(const Residuals *leeway,
+linalg::Refinement Refiner::refined(const Leeway::Grant *leeway,
                                     const linalg::Operator &matrix,
                                     const linalg::Inverse &inverse,
                                     Iterate &direction,
@@ -91,16 +92,17 @@ linalg::Refinement Refiner::refined(const Residuals *leeway,
     return refinement;
 }
 
-linalg::Refinement Refiner::settled(const Residuals &leeway,
+linalg::Refinement Refiner::settled(const Leeway::Grant &leeway,
                                     const linalg::Operator &matrix,
                                     const linalg::Inverse &inverse,
                                     Timing timing)
 {
-    stack(leeway, leeway_.column(0));
+    stack(leeway.floor, leeway_.column(0));
+    stack(leeway.share, leeway_.column(1));
     return refining_->settle(matrix,
                              inverse,
                              rhs_.column(0),
-                             leeway_.column(0),
+                             {.floor = leeway_.column(0), .share = leeway_.column(1)},
                              solution_.column(0),
                              settings_,
                              timing);

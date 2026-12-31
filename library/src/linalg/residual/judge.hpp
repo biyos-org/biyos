@@ -13,6 +13,12 @@ namespace biyos::linalg
 class Judge
 {
   public:
+    struct Leeway
+    {
+        std::span<const Real> floor;
+        std::span<const Real> share;
+    };
+
     struct Verdict
     {
         Backward backward;
@@ -23,12 +29,14 @@ class Judge
     void reserve(Index size);
     void aim(const Residual &residual,
              std::span<const Real> b,
-             std::span<const Real> leeway,
+             const Leeway &leeway,
              Real target) noexcept;
     Verdict verdict(const Backward &backward, std::span<const Real> residual) const noexcept;
     std::span<const Real> units() const noexcept;
 
   private:
+    std::vector<Real> floor_;
+    std::vector<Real> share_;
     std::vector<Real> units_;
     Real target_ = 0.0;
 };

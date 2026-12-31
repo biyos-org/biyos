@@ -15,6 +15,7 @@
 #include "ipm/newton/border.hpp"
 #include "ipm/newton/constraints.hpp"
 #include "ipm/newton/entries.hpp"
+#include "ipm/newton/leeway.hpp"
 #include "ipm/newton/refiner.hpp"
 #include "ipm/newton/scaling.hpp"
 #include "ipm/newton/systems.hpp"
@@ -290,7 +291,7 @@ bool Normal::convex() const noexcept
 }
 
 std::optional<linalg::Refinement> Normal::do_solve(const Residuals &residuals,
-                                                   const Residuals *leeway,
+                                                   const Leeway::Grant *leeway,
                                                    Real mu,
                                                    linalg::LinearSolver &,
                                                    Iterate &direction,
@@ -303,7 +304,7 @@ std::optional<linalg::Refinement> Normal::do_solve(const Residuals &residuals,
 }
 
 std::optional<linalg::Refinement> Normal::do_refine(const Residuals &residuals,
-                                                    const Residuals *leeway,
+                                                    const Leeway::Grant *leeway,
                                                     Real mu,
                                                     linalg::LinearSolver &,
                                                     Iterate &direction,
