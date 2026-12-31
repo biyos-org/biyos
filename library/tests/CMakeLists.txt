@@ -23,6 +23,7 @@ function(biyos_add_test name)
 endfunction()
 
 biyos_add_test(test_core
+    core/basis/test_status.cpp
     core/bricks/test_registry.cpp
     core/env/test_check.cpp
     core/env/test_env.cpp
