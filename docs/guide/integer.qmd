@@ -42,8 +42,8 @@ Termination 101 is `BIYOS_TRM_OPTIMAL` and claim 2 is `BIYOS_CLM_GLOBAL`: no int
 
 A global claim needs a proved bound at the nodes. Three things make that possible:
 
-- the objective and the constraints are linear or quadratic, with no expression and no callback;
-- they are convex, as a minimised convex objective or a convex function below an upper bound;
+- no callback computes the objective or a constraint;
+- the solve proves them convex, as a minimised convex objective or a convex function below an upper bound;
 - the variables have finite bounds.
 
 The search also runs without them. It then returns the best point it found with the claim `BIYOS_CLM_LOCAL`, or `BIYOS_CLM_NONE` when that point did not pass the convergence tests, and a better one can exist. [Solving in the C API](#sec-capi-result) gives the exact rule.
