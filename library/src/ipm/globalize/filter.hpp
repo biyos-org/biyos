@@ -79,6 +79,7 @@ class Filter final : public Globalization
     Accepted adopt(const Reference &now, const Corrected &point, Index trials, Real mu);
     Acceptance take(const Reference &now, const Measures &next, Noisy phi, Real alpha);
     Acceptance kind_of(const Reference &now, Noisy phi, Real alpha) const noexcept;
+    bool silent(const Reference &now, const Measures &next, Noisy phi) const noexcept;
     bool admitted(const Measures &next, Noisy phi, Real mu) const noexcept;
     void insert(const Measures &corner);
 

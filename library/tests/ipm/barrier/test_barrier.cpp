@@ -958,7 +958,7 @@ TEST_F(BarrierTest, Centrality)
     env.events().add_hook(EventKind::Iteration, EventLevel::Info, kept(iterations));
     Quadratic unbounded = ray(-1.0);
     const Outcome outcome = solved(unbounded, {1.0}, "centrality");
-    EXPECT_EQ(outcome.report.status, TerminationStatus::IterationLimit);
+    EXPECT_EQ(outcome.report.status, TerminationStatus::NumericalTrouble);
     EXPECT_EQ(outcome.report.claim, Claim::None);
     EXPECT_GT(monotone_steps(iterations), 0);
 }

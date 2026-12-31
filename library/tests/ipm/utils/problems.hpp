@@ -13,6 +13,7 @@ constexpr Real kConcave = -2.0;
 constexpr Real kTop = 2.0;
 
 Quadratic equality();
+Quadratic opposed();
 Quadratic repeated();
 Quadratic duplicated();
 Quadratic unused();

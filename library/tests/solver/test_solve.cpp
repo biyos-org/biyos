@@ -1019,8 +1019,8 @@ INSTANTIATE_TEST_SUITE_P(Settings, SolveTest, testing::ValuesIn(settings()), set
 TEST_F(RecheckTest, Feasibility)
 {
     const Result result = solve(biyos::stopping::kFeasibility);
-    EXPECT_EQ(result.termination, TerminationStatus::IterationLimit);
-    EXPECT_EQ(result.report.status, TerminationStatus::IterationLimit);
+    EXPECT_EQ(result.termination, TerminationStatus::NumericalTrouble);
+    EXPECT_EQ(result.report.status, TerminationStatus::NumericalTrouble);
     EXPECT_EQ(result.claim, Claim::None);
     EXPECT_EQ(result.primal, ResultStatus::Infeasible);
     EXPECT_EQ(result.dual, ResultStatus::Feasible);
@@ -1030,7 +1030,7 @@ TEST_F(RecheckTest, Feasibility)
 TEST_F(RecheckTest, Complementarity)
 {
     const Result result = solve(biyos::stopping::kComplementarity);
-    EXPECT_EQ(result.termination, TerminationStatus::IterationLimit);
+    EXPECT_EQ(result.termination, TerminationStatus::NumericalTrouble);
     EXPECT_EQ(result.claim, Claim::None);
     EXPECT_EQ(result.primal, ResultStatus::Feasible);
     EXPECT_EQ(result.dual, ResultStatus::Infeasible);

@@ -23,7 +23,6 @@ constexpr Real kPhiMargin = 1e-5;
 constexpr Real kSwitch = 1.0;
 constexpr Real kThetaPower = 1.1;
 constexpr Real kPhiPower = 2.3;
-constexpr Real kArmijo = 1e-4;
 constexpr Real kSafety = 0.05;
 constexpr Real kCeiling = 1e4;
 constexpr Real kFloor = 1e-4;
@@ -141,11 +140,16 @@ Real climb(Noisy theta, Real slope, Real length) noexcept
     return Tolerances::exceeds(predicted(theta, change), theta) ? change : 0.0;
 }
 
-Accepted accepted_at(Real alpha, Lengths lengths, Index trials, Acceptance kind) noexcept
+Accepted accepted_at(Real alpha,
+                     Lengths lengths,
+                     Index trials,
+                     Acceptance kind,
+                     bool silent) noexcept
 {
     return Accepted{.lengths = {.primal = alpha, .dual = lengths.dual},
                     .trials = trials,
-                    .kind = kind};
+                    .kind = kind,
+                    .silent = silent};
 }
 
 bool dominates(const Measures &a, const Measures &b, Real scale) noexcept
@@ -199,7 +203,7 @@ std::optional<Accepted> Filter::do_accept(Trial &trial, Lengths lengths, Real mu
         const Pricing pricing = full ? Pricing::Full : Pricing::Cut;
         if (const std::optional<Acceptance> kind = judge(now, next, phi, alpha, mu, pricing))
         {
-            return accepted_at(alpha, lengths, trials, *kind);
+            return accepted_at(alpha, lengths, trials, *kind, silent(now, next, phi));
         }
         if (corrections_ && full && std::isfinite(next.objective) &&
             next.theta >= now.measures.theta)
@@ -216,7 +220,7 @@ std::optional<Accepted> Filter::do_accept(Trial &trial, Lengths lengths, Real mu
             if (const std::optional<Acceptance> kind =
                     judge(now, next, phi, alpha, mu, Pricing::Off))
             {
-                return accepted_at(alpha, lengths, trials, *kind);
+                return accepted_at(alpha, lengths, trials, *kind, silent(now, next, phi));
             }
         }
         alpha *= kBacktrack;
@@ -395,11 +399,12 @@ Filter::Series Filter::second_order(Trial &trial, const Reference &now, Real alp
 
 Accepted Filter::adopt(const Reference &now, const Corrected &point, Index trials, Real mu)
 {
+    const Noisy phi = phi_of(point.measures, mu);
     return Accepted{.lengths = point.lengths,
                     .trials = trials,
-                    .kind =
-                        take(now, point.measures, phi_of(point.measures, mu), point.lengths.primal),
-                    .along_correction = true};
+                    .kind = take(now, point.measures, phi, point.lengths.primal),
+                    .along_correction = true,
+                    .silent = silent(now, point.measures, phi)};
 }
 
 Acceptance Filter::take(const Reference &now, const Measures &next, Noisy phi, Real alpha)
@@ -419,6 +424,12 @@ Acceptance Filter::kind_of(const Reference &now, Noisy phi, Real alpha) const no
         return Acceptance::Objective;
     }
     return Acceptance::Feasibility;
+}
+
+bool Filter::silent(const Reference &now, const Measures &next, Noisy phi) const noexcept
+{
+    return !Tolerances::exceeds(target_of(now.measures), theta_of(next)) &&
+           !paid(phi, now.phi, phi_margin(now.measures.theta, scale_));
 }
 
 bool Filter::admitted(const Measures &next, Noisy phi, Real mu) const noexcept

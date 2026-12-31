@@ -176,6 +176,7 @@ using biyos::test::kTop;
 using biyos::test::linear;
 using biyos::test::loose;
 using biyos::test::merged;
+using biyos::test::opposed;
 using biyos::test::outside;
 using biyos::test::pinned;
 using biyos::test::Quadratic;
@@ -213,6 +214,8 @@ constexpr Real kShare = 1e-2;
 constexpr Real kLarge = 10.0;
 constexpr std::size_t kMoves = 200;
 constexpr std::string_view kMoved = "the bounds at the point move within the feasibility tolerance";
+constexpr std::string_view kRested = "the last steps prove no progress";
+constexpr Index kAlways = 100;
 constexpr std::string_view kSingular =
     "the KKT matrix is singular, so its constraint block is shifted";
 
@@ -573,6 +576,8 @@ struct Watch
     bool corrections = false;
     Real backward = 0.0;
     Reals slopes = {};
+    Index rests = 0;
+    bool silent = false;
 };
 
 class Shifting final : public Barrier
@@ -803,6 +808,27 @@ class Watched final : public Globalization
     Watch &watch_;
 };
 
+class Resting final : public Globalization
+{
+  public:
+    explicit Resting(Watch &watch) : watch_(watch) {}
+
+  private:
+    void do_prepare(const Setup &) override {}
+    std::optional<Accepted> do_accept(Trial &, Lengths lengths, Real) override
+    {
+        if (watch_.rests == 0)
+        {
+            return Accepted{.lengths = lengths, .silent = watch_.silent};
+        }
+        --watch_.rests;
+        return Accepted{.lengths = {}, .silent = true};
+    }
+    void do_reset() noexcept override {}
+
+    Watch &watch_;
+};
+
 class Poisoned final : public Refining
 {
   private:
@@ -909,6 +935,11 @@ Factory<Globalization> watched(Watch &watch)
     return [&watch](const Lookup &) { return std::make_unique<Watched>(watch); };
 }
 
+Factory<Globalization> resting(Watch &watch)
+{
+    return [&watch](const Lookup &) { return std::make_unique<Resting>(watch); };
+}
+
 std::unique_ptr<Correction> make_retry(const Lookup &)
 {
     return std::make_unique<Retry>(std::nullopt);
@@ -961,6 +992,7 @@ void add_fakes(Registry &registry, Traces &traces, Watch &watch)
     registry.add<Barrier>("recorded", {}, recorded(traces));
     registry.add<Barrier>("shifting", {}, shifting(watch));
     registry.add<Globalization>("watched", {}, watched(watch));
+    registry.add<Globalization>("resting", {}, resting(watch));
     registry.add<Correction>("retry", {}, make_retry);
     registry.add<Correction>("infinite", {}, make_infinite);
     registry.add<Correction>("overflow", {}, make_overflow);
@@ -1306,14 +1338,13 @@ TEST_F(EngineTest, Confirmed)
 
 TEST_F(EngineTest, Unconfirmed)
 {
-    options.set_int(Option::IterationLimit, 3);
     options.set_string(Option::IpmStart, "lsq");
     Quadratic problem = equality();
     Counting never(0);
     const Outcome outcome = solve(problem, {1.0, 1.0}, &never);
-    EXPECT_EQ(outcome.report.status, TerminationStatus::IterationLimit);
+    EXPECT_EQ(outcome.report.status, TerminationStatus::NumericalTrouble);
     EXPECT_EQ(outcome.report.claim, Claim::None);
-    EXPECT_EQ(outcome.iterations, 3);
+    EXPECT_EQ(outcome.iterations, 2);
     EXPECT_EQ(never.runs, 4);
 }
 
@@ -2804,4 +2835,103 @@ TEST_F(EngineTest, Rows)
     Quadratic curved = linear(Reals(9, 0.0));
     expect_local(solve(curved, {1.0, 0.5, 0.5}));
     EXPECT_GT(std::abs(departure(iterations)), kNear);
+}
+
+TEST_F(EngineTest, Rested)
+{
+    options.set_string(Option::IpmBarrier, "shifting");
+    options.set_string(Option::IpmGlobalize, "resting");
+    watch.rests = kAlways;
+    Quadratic problem = boxed();
+    const Outcome outcome = solve(problem, {0.5, 0.5});
+    expect_numeric(outcome);
+    EXPECT_EQ(outcome.iterations, 2);
+    ASSERT_EQ(warnings.size(), 1U);
+    EXPECT_EQ(warnings[0].text, kRested);
+}
+
+TEST_F(EngineTest, RestedLoose)
+{
+    options.set_string(Option::IpmBarrier, "shifting");
+    options.set_string(Option::IpmGlobalize, "resting");
+    watch.rests = kAlways;
+    Quadratic problem = below(1.0);
+    const Outcome outcome = solve(problem, {1.0 + kMissed});
+    expect_numeric(outcome);
+    EXPECT_EQ(outcome.iterations, 5);
+    ASSERT_EQ(messages.size(), 2U);
+    EXPECT_EQ(messages[0].text, kMoved);
+    EXPECT_EQ(messages[1].text, kRested);
+}
+
+TEST_F(EngineTest, RestedInfeasible)
+{
+    options.set_string(Option::IpmGlobalize, "resting");
+    watch.rests = 2;
+    Quadratic problem = equality();
+    expect_local(solve(problem, {0.0, 0.0}));
+    EXPECT_TRUE(warnings.empty());
+}
+
+TEST_F(EngineTest, RestRestored)
+{
+    options.set_string(Option::IpmBarrier, "shifting");
+    options.set_string(Option::IpmGlobalize, "resting");
+    watch.rests = 2;
+    Quadratic problem = opposed();
+    const Outcome outcome = solve(problem, {0.0, 0.0});
+    expect_local(outcome);
+    EXPECT_EQ(outcome.iterations, 5);
+    EXPECT_TRUE(warnings.empty());
+}
+
+TEST_F(EngineTest, RestResumed)
+{
+    options.set_string(Option::IpmBarrier, "shifting");
+    options.set_string(Option::IpmGlobalize, "resting");
+    watch.rests = kAlways;
+    Quadratic problem = boxed();
+    Form form = Form::build(problem, lookup, timing);
+    const Deadline deadline(lookup, env.clock(), env.interrupt());
+    Engine engine(form,
+                  roles_of(env.registry(), lookup, form, timing),
+                  env.registry(),
+                  lookup,
+                  Stopping::Kkt,
+                  slots_of(Stopping::Kkt),
+                  deadline,
+                  timing);
+    const Reals start{0.5, 0.5};
+    const Outcome outcome = engine.run(start, 0, nullptr);
+    EXPECT_EQ(outcome.iterations, 2);
+    Witness never;
+    EXPECT_EQ(engine.resume(outcome.iterate, Monotone::kStart, 0, never).last, 2);
+}
+
+TEST_F(EngineTest, Progressing)
+{
+    options.set_string(Option::IpmBarrier, "shifting");
+    options.set_string(Option::IpmGlobalize, "resting");
+    options.set_int(Option::IterationLimit, 4);
+    watch.silent = true;
+    Quadratic problem = boxed();
+    EXPECT_EQ(solve(problem, {0.5, 0.5}).report.status, TerminationStatus::IterationLimit);
+    EXPECT_TRUE(warnings.empty());
+}
+
+TEST_F(EngineTest, RestRenewed)
+{
+    options.set_string(Option::IpmBarrier, "shifting");
+    options.set_string(Option::IpmGlobalize, "resting");
+    options.set_int(Option::IterationLimit, 6);
+    Quadratic inner = boxed();
+    for (const bool update : {true, false})
+    {
+        SCOPED_TRACE(update);
+        watch = {.update = update, .rests = kAlways};
+        Weighted problem(inner);
+        problem.active = !update;
+        EXPECT_EQ(solve(problem, {0.5, 0.5}).report.status, TerminationStatus::IterationLimit);
+    }
+    EXPECT_TRUE(warnings.empty());
 }

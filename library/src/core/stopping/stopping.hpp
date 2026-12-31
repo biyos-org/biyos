@@ -11,6 +11,7 @@
 #include "core/timing/deadline.hpp"
 #include "core/timing/timer.hpp"
 
+#include <array>
 #include <memory>
 #include <optional>
 #include <span>
@@ -157,6 +158,8 @@ struct Measures
     Real barrier;
 };
 
+using Errors = std::array<Real, 3>;
+
 struct Report
 {
     TerminationStatus status = TerminationStatus::NotSolved;
@@ -216,6 +219,7 @@ Check restoration_stationarity_of(const Record &record, const Tolerances &tolera
 Check gap_complementarity_of(const Record &record, const Tolerances &tolerances) noexcept;
 Check certificate_of(const Record &record, const Tolerances &tolerances) noexcept;
 Measures measures(const Record &record, const Tolerances &tolerances, Stopping preset) noexcept;
+Errors errors_of(const Measures &measures) noexcept;
 Real error_of(const Measures &measures) noexcept;
 const Check &check_of(const Report &report, std::string_view name);
 const Check *limit_of(const Report &report) noexcept;

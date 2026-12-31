@@ -628,7 +628,7 @@ TEST_F(ComplementTest, Capped)
 {
     env.options().set_int(Option::IterationLimit, kLimit);
     const Result result = solve(pulled(kSteep));
-    EXPECT_EQ(result.termination, TerminationStatus::IterationLimit);
+    EXPECT_EQ(result.termination, TerminationStatus::NumericalTrouble);
     EXPECT_EQ(result.claim, Claim::None);
     ASSERT_FALSE(penalties.empty());
     EXPECT_EQ(penalties.back(), biyos::text_of(biyos::ipm::Dynamic::kCap));

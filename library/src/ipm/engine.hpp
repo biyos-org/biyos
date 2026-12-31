@@ -26,6 +26,7 @@
 #include "ipm/step/step.hpp"
 #include "ipm/utils/probe.hpp"
 #include "ipm/utils/progress.hpp"
+#include "ipm/utils/rest.hpp"
 #include "ipm/utils/trial.hpp"
 #include "linalg/factor/factor.hpp"
 
@@ -138,6 +139,7 @@ class Engine
     Factoring judged(const linalg::Report &report, const linalg::Inertia &expected);
     bool searched(std::span<const Real> hessian);
     bool stepped();
+    bool escaped(std::string_view text);
     bool directed();
     Factoring strengthened(std::span<const Real> hessian);
     void accept(bool singular, Delta delta);
@@ -145,6 +147,7 @@ class Engine
     void note_shift(bool singular, Delta delta);
     void target();
     void follow(Shift shift);
+    void renew();
     void reweight();
     Standing standing();
     bool take_step();
@@ -193,6 +196,7 @@ class Engine
     std::vector<Real> du_;
     Former former_;
     Fallback fallback_;
+    Rest rest_;
     Response response_;
     std::unique_ptr<Recovery> recovery_;
     const stopping::Report *report_ = nullptr;
