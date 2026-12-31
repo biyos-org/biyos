@@ -68,11 +68,6 @@ Offset total_of(std::span<const Node> nodes, std::span<const Index> list, Measur
     return total;
 }
 
-Shape block_of(const Node &node) noexcept
-{
-    return {.rows = node.contribution(), .columns = node.contribution()};
-}
-
 Index front_of(std::span<const Node> nodes, std::span<const Index> list) noexcept
 {
     Index front = 0;
@@ -92,7 +87,7 @@ std::vector<Offset> incoming_of(std::span<const Node> nodes, const Split &split)
         if (parent != kRoot && split.owner(parent) == split.owner(to_index(c)))
         {
             Offset &held = incoming[to_size(parent)];
-            held = saturated_sum(held, area_of(block_of(nodes[c])));
+            held = saturated_sum(held, area_of(nodes[c].block()));
         }
     }
     return incoming;
@@ -107,8 +102,8 @@ Footprint footprint_of(std::span<const Node> nodes,
     for (const Index node : list)
     {
         const Node &at = nodes[to_size(node)];
-        peak = (std::max)(peak, saturated_sum(top, area_of({at.front, at.front})));
-        top = saturated_sum(top - incoming[to_size(node)], area_of(block_of(at)));
+        peak = (std::max)(peak, saturated_sum(top, area_of(at.opened())));
+        top = saturated_sum(top - incoming[to_size(node)], area_of(at.block()));
     }
     return {.peak = peak, .held = top};
 }

@@ -3,7 +3,6 @@
 #include "core/numbers.hpp"
 #include "core/numeric/limits.hpp"
 #include "linalg/symbolic/assembly.hpp"
-#include "linalg/symbolic/flops.hpp"
 #include "linalg/symbolic/forest.hpp"
 #include "linalg/symbolic/utils/saturated.hpp"
 
@@ -38,13 +37,13 @@ struct Group
     Offset flops;
 };
 
-Subtrees subtrees_of(std::span<const symbolic::Node> nodes)
+Subtrees subtrees_of(std::span<const symbolic::Node> nodes, std::span<const Offset> flops)
 {
     Subtrees subtrees{.flops = std::vector<Offset>(nodes.size(), 0),
                       .sizes = std::vector<Index>(nodes.size(), 1)};
     for (std::size_t s = 0; s < nodes.size(); ++s)
     {
-        subtrees.flops[s] = saturated_sum(subtrees.flops[s], symbolic::flops_of(nodes[s]));
+        subtrees.flops[s] = saturated_sum(subtrees.flops[s], flops[s]);
         const Index parent = nodes[s].parent;
         if (parent != kRoot)
         {
@@ -110,9 +109,11 @@ Offset limit_of(Offset grain, Offset total) noexcept
     return (std::max)(room, total / kParts);
 }
 
-std::vector<Group> tasks_of(std::span<const symbolic::Node> nodes, Offset grain)
+std::vector<Group> tasks_of(std::span<const symbolic::Node> nodes,
+                            std::span<const Offset> flops,
+                            Offset grain)
 {
-    const Subtrees subtrees = subtrees_of(nodes);
+    const Subtrees subtrees = subtrees_of(nodes, flops);
     const Offset total = total_of(nodes, subtrees);
     const Offset limit = limit_of(grain, total);
     if (total <= limit)
@@ -126,9 +127,9 @@ std::vector<Group> tasks_of(std::span<const symbolic::Node> nodes, Offset grain)
 
 }
 
-Split::Split(std::span<const symbolic::Node> nodes, Offset grain)
+Split::Split(std::span<const symbolic::Node> nodes, std::span<const Offset> flops, Offset grain)
 {
-    const std::vector<Group> tasks = tasks_of(nodes, grain);
+    const std::vector<Group> tasks = tasks_of(nodes, flops, grain);
     const Index top = to_index(tasks.size());
     owners_.assign(nodes.size(), top);
     nodes_.reserve(nodes.size());

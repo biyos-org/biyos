@@ -9,12 +9,15 @@
 #include "linalg/numeric/store.hpp"
 #include "linalg/numeric/tally.hpp"
 #include "linalg/pivot/pivot.hpp"
+#include "linalg/product/absorb.hpp"
 #include "linalg/symbolic/analyse.hpp"
 #include "linalg/symbolic/assembly.hpp"
 #include "linalg/symbolic/forest.hpp"
+#include "linalg/symbolic/sources.hpp"
 
 #include <cstddef>
 #include <span>
+#include <vector>
 
 namespace biyos::linalg::numeric
 {
@@ -27,13 +30,20 @@ Index delayed_of(const Panel &panel) noexcept
     return panel.summed - panel.count;
 }
 
+Shape widened(const Shape &shape, Index delays) noexcept
+{
+    return {.rows = shape.rows + delays, .columns = shape.columns + delays};
 }
 
-void Scratch::reserve(Index front)
+}
+
+void Scratch::reserve(Index front, Index size)
 {
     map.assign(to_size(front), 0);
     signs.assign(to_size(front), 0);
     references.assign(to_size(front), 0.0);
+    places.assign(to_size(size), 0);
+    batch.reserve(to_size(front));
 }
 
 Index Pass::Frame::place(Index row) const noexcept
@@ -126,7 +136,7 @@ Pass::Frame Pass::frame_of(Index node) const noexcept
     {
         delays += delayed_of(tools_.store.panel(child));
     }
-    return {.front = node_at(node).front + delays,
+    return {.opened = widened(node_at(node).opened(), delays),
             .summed = node_at(node).columns() + delays,
             .delays = delays};
 }
@@ -134,11 +144,11 @@ Pass::Frame Pass::frame_of(Index node) const noexcept
 Room Pass::need_of(const Frame &frame) const noexcept
 {
     const Usage usage = tools_.store.usage(shelf_);
-    return {.values = usage.values + Offset{frame.front} * frame.summed,
-            .rows = usage.rows + frame.front,
-            .stack = stack_.top() + area_of({frame.front, frame.front}),
+    return {.values = usage.values + Offset{frame.opened.rows} * frame.summed,
+            .rows = usage.rows + frame.opened.rows,
+            .stack = stack_.top() + area_of(frame.opened),
             .held = 0,
-            .front = frame.front};
+            .front = frame.opened.rows};
 }
 
 Room Pass::held_need() const noexcept
@@ -156,10 +166,9 @@ bool Pass::hold()
     return tools_.held[to_size(shelf_)].take(stack_);
 }
 
-Shape Pass::shape_of(Index child) const noexcept
+Shape Pass::shape_of(Index node) const noexcept
 {
-    const Index size = tools_.store.panel(child).contribution();
-    return {.rows = size, .columns = size};
+    return widened(node_at(node).block(), delayed_of(tools_.store.panel(node)));
 }
 
 Offset Pass::incoming(Index node) const noexcept
@@ -255,10 +264,56 @@ void Pass::extend(Index node, const Frame &frame, Offset base, Tile<Real> front)
     Cursor cursor{.at = base, .away = 0, .owner = shelf_};
     for (const Index child : plan_.children.of(node))
     {
-        const std::span<const Index> map = map_of(child, frame, offset);
-        tools_.kernel.extend_add(block_of(child, cursor), map, front);
+        const Tile<const Real> block = block_of(child, cursor);
+        if (block.columns() > 0)
+        {
+            tools_.kernel.extend_add(block, map_of(child, frame, offset), front);
+        }
         offset += delayed_of(tools_.store.panel(child));
     }
+}
+
+std::span<const Index> Pass::places_of(Index node, const Frame &frame) const
+{
+    const std::span<const Index> rows = plan_.tree.fronts.rows(node);
+    const std::span<Index> places = tools_.scratch.places;
+    for (std::size_t q = 0; q < rows.size(); ++q)
+    {
+        places[to_size(rows[q])] = frame.place(to_index(q));
+    }
+    return places;
+}
+
+Factored Pass::factored_of(const symbolic::Source &source) const
+{
+    const Panel &panel = tools_.store.panel(source.node);
+    const Index from = source.from + panel.front - node_at(source.node).front;
+    const Tile<const Real> l = tools_.store.factor(source.node);
+    return {.l = l.part(from, 0, {panel.front - from, panel.count}),
+            .d = tools_.store.diagonal(source.node),
+            .rows = plan_.tree.fronts.rows(source.node).subspan(to_size(source.from))};
+}
+
+void Pass::absorb(Index node, const Frame &frame, Tile<Real> front)
+{
+    const std::span<const symbolic::Source> sources = plan_.tree.sources.of(node);
+    if (sources.empty())
+    {
+        return;
+    }
+    const std::span<const Index> places = places_of(node, frame);
+    std::vector<Factored> &batch = tools_.scratch.batch;
+    batch.clear();
+    for (const symbolic::Source &source : sources)
+    {
+        if (batch.size() == batch.capacity())
+        {
+            tools_.kernel.absorb(front, batch, places);
+            batch.clear();
+        }
+        batch.push_back(factored_of(source));
+    }
+    tools_.kernel.absorb(front, batch, places);
 }
 
 Signs Pass::signs_of(std::span<const Index> variables, Index summed)
@@ -288,11 +343,13 @@ std::span<const Real> Pass::references_of(std::span<const Index> variables, Inde
 bool Pass::eliminate(Index node, const Frame &frame, Tally &tally)
 {
     const Offset base = stack_.top() - incoming(node);
-    const std::span<Index> variables = tools_.store.open(shelf_, node, frame.front, frame.summed);
+    const std::span<Index> variables =
+        tools_.store.open(shelf_, node, frame.opened.rows, frame.summed);
     gather(node, variables);
-    const Tile<Real> front = stack_.open({frame.front, frame.front});
+    const Tile<Real> front = stack_.open(frame.opened);
     assemble(node, frame, variables, front);
     extend(node, frame, base, front);
+    absorb(node, frame, front);
     const Front columns{.values = front,
                         .summed = frame.summed,
                         .references = references_of(variables, frame.summed)};
@@ -309,8 +366,7 @@ bool Pass::eliminate(Index node, const Frame &frame, Tally &tally)
         return false;
     }
     tools_.store.keep(node, elimination, front);
-    const Index size = frame.front - elimination.count;
-    stack_.settle(base, front.part(elimination.count, elimination.count, {size, size}));
+    stack_.settle(base, front.part(elimination.count, elimination.count, shape_of(node)));
     return true;
 }
 

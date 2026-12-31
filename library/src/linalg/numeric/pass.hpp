@@ -11,8 +11,11 @@
 #include "linalg/numeric/store.hpp"
 #include "linalg/numeric/tally.hpp"
 #include "linalg/pivot/pivot.hpp"
+#include "linalg/product/absorb.hpp"
 #include "linalg/symbolic/analyse.hpp"
+#include "linalg/symbolic/assembly.hpp"
 #include "linalg/symbolic/forest.hpp"
+#include "linalg/symbolic/sources.hpp"
 
 #include <span>
 #include <vector>
@@ -23,10 +26,12 @@ namespace biyos::linalg::numeric
 struct Scratch
 {
     std::vector<Index> map;
+    std::vector<Index> places;
     std::vector<signed char> signs;
     std::vector<Real> references;
+    std::vector<Factored> batch;
 
-    void reserve(Index front);
+    void reserve(Index front, Index size);
 };
 
 struct Plan
@@ -82,7 +87,7 @@ class Pass
   private:
     struct Frame
     {
-        Index front;
+        Shape opened;
         Index summed;
         Index delays;
 
@@ -105,7 +110,7 @@ class Pass
     Room need_of(const Frame &frame) const noexcept;
     Room held_need() const noexcept;
     bool hold();
-    Shape shape_of(Index child) const noexcept;
+    Shape shape_of(Index node) const noexcept;
     Offset incoming(Index node) const noexcept;
     void gather(Index node, std::span<Index> variables) const;
     void assemble(Index node,
@@ -115,6 +120,9 @@ class Pass
     std::span<const Index> map_of(Index child, const Frame &frame, Index offset) const;
     Tile<const Real> block_of(Index child, Cursor &cursor) const;
     void extend(Index node, const Frame &frame, Offset base, Tile<Real> front);
+    std::span<const Index> places_of(Index node, const Frame &frame) const;
+    Factored factored_of(const symbolic::Source &source) const;
+    void absorb(Index node, const Frame &frame, Tile<Real> front);
     Signs signs_of(std::span<const Index> variables, Index summed);
     std::span<const Real> references_of(std::span<const Index> variables, Index summed);
     bool eliminate(Index node, const Frame &frame, Tally &tally);

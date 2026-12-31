@@ -22,6 +22,7 @@ class Spy final : public linalg::Kernel
 
     Capabilities capabilities() const noexcept override;
     Index products() const;
+    Index absorptions() const;
     Index widest() const;
     Index above(Index floor) const;
 
@@ -49,6 +50,7 @@ class Spy final : public linalg::Kernel
     Interrupt *interrupt_ = nullptr;
     mutable std::mutex mutex_;
     std::vector<Index> widths_;
+    Index absorptions_ = 0;
 };
 
 }

@@ -13,6 +13,7 @@
 #include "linalg/sparse/pattern.hpp"
 #include "linalg/sparse/permutation.hpp"
 #include "linalg/symbolic/analyse.hpp"
+#include "symbolic/blocks.hpp"
 #include "symbolic/cases.hpp"
 
 #include <gtest/gtest.h>
@@ -41,6 +42,7 @@ using biyos::linalg::numeric::Split;
 using biyos::linalg::symbolic::Settings;
 using biyos::linalg::symbolic::Tree;
 using biyos::test::Entry;
+using biyos::test::with_blocks;
 
 constexpr Index kBlocks = 8;
 constexpr Index kBlock = 4;
@@ -139,7 +141,8 @@ Room reserved(const Tree &tree, std::size_t lanes, Offset grain = kGrain)
 Offset summed(const Tree &tree, Offset grain)
 {
     Offset sum = 0;
-    for (const Budget &budget : biyos::linalg::numeric::budgets_of(tree, Split(tree.nodes, grain)))
+    for (const Budget &budget :
+         biyos::linalg::numeric::budgets_of(tree, Split(tree.nodes, tree.flops, grain)))
     {
         sum += budget.room().stack;
     }
@@ -162,7 +165,7 @@ TEST(ReserveTest, Lanes)
 {
     const Tree tree = analysed(kOrder, bordered());
     ASSERT_EQ(tree.nodes.size(), std::size_t{kBlocks + 1});
-    ASSERT_EQ(Split(tree.nodes, kGrain).tasks(), kTasks);
+    ASSERT_EQ(Split(tree.nodes, tree.flops, kGrain).tasks(), kTasks);
     EXPECT_EQ(reserved(tree, 1).stack, kPeak);
     EXPECT_EQ(reserved(tree, 2).stack, 2 * kPeak);
     EXPECT_EQ(reserved(tree, 1).held, kTasks * kHeld);
@@ -180,7 +183,7 @@ TEST(ReserveTest, Idle)
 TEST(ReserveTest, Top)
 {
     const Tree tree = analysed(kOrder + kDense, beside(kDense));
-    ASSERT_EQ(Split(tree.nodes, kGrain).tasks(), kTasks);
+    ASSERT_EQ(Split(tree.nodes, tree.flops, kGrain).tasks(), kTasks);
     EXPECT_EQ(reserved(tree, 1).stack, kTop);
     EXPECT_EQ(reserved(tree, 2).stack, kTop + kPeak);
 }
@@ -189,14 +192,14 @@ TEST(ReserveTest, Grid)
 {
     const Pattern pattern = biyos::test::grid(kSide);
     const Tree tree = analysed(pattern, biyos::test::amd_of(pattern));
-    ASSERT_GT(Split(tree.nodes, kCoarse).tasks(), 1);
+    ASSERT_GT(Split(tree.nodes, tree.flops, kCoarse).tasks(), 1);
     expect_bounded(tree, kCoarse);
 }
 
 TEST(ReserveTest, Star)
 {
-    const Tree tree = analysed(kLeaves + kCenter, star());
-    ASSERT_EQ(Split(tree.nodes, kGrain).tasks(), kLeaves);
+    const Tree tree = with_blocks(analysed(kLeaves + kCenter, star()));
+    ASSERT_EQ(Split(tree.nodes, tree.flops, kGrain).tasks(), kLeaves);
     ASSERT_EQ(summed(tree, kGrain), kLeaves * kLeaf + kRoot);
     expect_bounded(tree, kGrain);
     EXPECT_EQ(reserved(tree, 1).stack, kLeaf);

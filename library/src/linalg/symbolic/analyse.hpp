@@ -7,6 +7,7 @@
 #include "linalg/symbolic/assembly.hpp"
 #include "linalg/symbolic/columns/counts.hpp"
 #include "linalg/symbolic/fronts.hpp"
+#include "linalg/symbolic/sources.hpp"
 #include "linalg/symbolic/statistics.hpp"
 
 #include <vector>
@@ -30,6 +31,8 @@ struct Tree
     Counts counts;
     std::vector<Node> nodes;
     Fronts fronts;
+    Sources sources;
+    std::vector<Offset> flops;
     Statistics statistics;
     Real slack;
 };

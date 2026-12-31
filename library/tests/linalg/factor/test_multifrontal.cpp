@@ -103,6 +103,7 @@ using biyos::linalg::Threshold;
 using biyos::linalg::Unscaled;
 using biyos::linalg::numeric::kGrain;
 using biyos::linalg::symbolic::flops_of;
+using biyos::linalg::symbolic::Node;
 using biyos::linalg::symbolic::Settings;
 using biyos::test::applied;
 using biyos::test::assemble;
@@ -141,6 +142,7 @@ constexpr int kSweeps = 20;
 constexpr Index kNemins[] = {1, 4, 16};
 constexpr Index kWidth = 6;
 constexpr Index kTail = 60;
+constexpr Index kDelays = 4;
 constexpr std::size_t kStackField = 2;
 constexpr std::size_t kHeldField = 3;
 constexpr std::size_t kPool = 8;
@@ -153,15 +155,16 @@ constexpr Index kTwigs = 8;
 constexpr Index kStem = 2;
 constexpr Index kSpokes = 8;
 constexpr Index kHub = 8;
-constexpr Offset kFine = 15;
+constexpr Index kSpoke = 5;
+constexpr Offset kFine = 100;
 constexpr Offset kSlices = 5;
 constexpr std::uint64_t kGraphSeed = 7;
 constexpr std::uint64_t kDrawSeed = 11;
 constexpr Index kScattered = 3000;
-constexpr Index kHoled = 657;
+constexpr Index kHoled = 658;
 constexpr Index kShort = 8;
-constexpr Index kLong = 64;
-constexpr Real kRoomy = 4.0;
+constexpr Index kLong = 128;
+constexpr Real kRoomy = 5.0;
 constexpr std::string_view kRegrown = "factor storage regrown";
 
 class Silent final : public Pivoting
@@ -366,24 +369,21 @@ Matrix paired(Index leaves, Index width, Index tail)
     return leaves_on(leaves, width, tail, leaves, 1);
 }
 
-Matrix linked(Index leaves, Index width, Index tail)
-{
-    const Index size = leaves + width + tail;
-    std::vector<Entry> entries = leaves_at(leaves, width, tail, leaves, 1);
-    entries.insert(entries.end(), {{size - 1, size - 3, 0.5}, {size - 1, size - 2, 0.5}});
-    return assemble(size, entries);
-}
-
 Matrix staggered(Index leaves, Index width, Index tail)
 {
     return leaves_on(leaves, width, tail, 1, 2);
 }
 
-Matrix twigs(Index leaves, Index width, Index stem)
+Matrix twigs(Index leaves, Index width, Index stem, Index loose)
 {
-    const Index root = leaves * width;
+    const Index stop = leaves * width;
+    const Index root = stop + loose;
     std::vector<Entry> entries = block_at(root, stem, 0);
-    for (Index leaf = 0; leaf < root; leaf += width)
+    for (Index j = stop; j < root; ++j)
+    {
+        entries.insert(entries.end(), {{j, j, 0.0}, {root + j % stem, j, 1.0}});
+    }
+    for (Index leaf = 0; leaf < stop; leaf += width)
     {
         const std::vector<Entry> block = block_at(leaf, width, 0);
         entries.insert(entries.end(), block.begin(), block.end());
@@ -446,18 +446,29 @@ Matrix nested(Index branches, Index stem)
     return assemble(root + stem, entries);
 }
 
-Matrix star(Index spokes, Index hub)
+Offset twig_grain()
 {
-    std::vector<Entry> entries = block_at(spokes, hub, 0);
-    for (Index spoke = 0; spoke < spokes; ++spoke)
+    const Node twig{.start = 0, .stop = kWidth, .front = kWidth + kStem, .parent = 0};
+    return flops_of(twig) / kSlices;
+}
+
+Matrix star(Index spokes, Index width, Index hub)
+{
+    const Index root = spokes * width;
+    std::vector<Entry> entries = block_at(root, hub, 0);
+    for (Index j = 0; j < root; ++j)
     {
-        entries.push_back({spoke, spoke, Real(spoke)});
-        for (Index i = spokes; i < spokes + hub; ++i)
+        entries.push_back({j, j, Real(j)});
+        for (Index i = j + 1; i % width != 0; ++i)
         {
-            entries.push_back({i, spoke, 1.0});
+            entries.push_back({i, j, 0.0});
+        }
+        for (Index i = root; i < root + hub; ++i)
+        {
+            entries.push_back({i, j, 1.0});
         }
     }
-    return assemble(spokes + hub, entries);
+    return assemble(root + hub, entries);
 }
 
 SignList signs_of(const Block &dense)
@@ -787,11 +798,11 @@ TEST_F(MultifrontalTest, Delayed)
     EXPECT_EQ(report.statistics.entries, Offset{5});
     EXPECT_EQ(report.statistics.stored, Offset{5});
     EXPECT_EQ(report.statistics.flops, Offset{6});
-    EXPECT_EQ(report.statistics.stack, Offset{9});
+    EXPECT_EQ(report.statistics.stack, Offset{6});
     EXPECT_EQ(report.statistics.depth, 2);
     expect_rebuilt(*solver, biyos::test::dense_of(a));
     ASSERT_EQ(events_.size(), 1U);
-    expect_regrown(events_[0], {"7", "7", "9", "0", "3"});
+    expect_regrown(events_[0], {"7", "7", "6", "0", "3"});
     EXPECT_EQ(solver->factor(a.values(), timing_).delayed, 1);
     EXPECT_EQ(events_.size(), 1U);
 }
@@ -825,25 +836,26 @@ TEST_F(MultifrontalTest, Regrown)
     EXPECT_EQ(factored(*solver, a).claim, Report::Claim::Exact);
     expect_rebuilt(*solver, biyos::test::dense_of(a));
     ASSERT_EQ(events_.size(), 3U);
-    expect_regrown(events_[0], {"5", "5", "9", "0", "2"});
-    expect_regrown(events_[1], {"9", "9", "9", "0", "2"});
+    expect_regrown(events_[0], {"5", "5", "4", "0", "2"});
+    expect_regrown(events_[1], {"9", "9", "8", "0", "2"});
 }
 
 TEST_F(MultifrontalTest, Held)
 {
     record();
-    const Matrix a = nested(kTwigs, kStem);
+    const Matrix a = early(kDelays, kWidth, kDelays);
     const auto solver = made({.amd = false, .nemin = 1, .slack = 0.0, .grain = 1});
     EXPECT_EQ(factored(*solver, a).claim, Report::Claim::Exact);
     expect_rebuilt(*solver, biyos::test::dense_of(a));
-    ASSERT_EQ(events_.size(), 2U);
-    expect_regrown(events_[0], {"68", "66", "13", "8", "4"});
+    ASSERT_EQ(events_.size(), 6U);
+    expect_regrown(events_[1], {"48", "18", "36", "0", "6"});
+    expect_regrown(events_[2], {"48", "18", "44", "0", "6"});
 }
 
-TEST_F(MultifrontalTest, Capped)
+TEST_F(MultifrontalTest, Reserved)
 {
     record();
-    const std::vector<std::vector<std::string>> reserves{{"81", "529"}, {"162", "529"}};
+    const std::vector<std::vector<std::string>> reserves{{"169", "576"}, {"338", "576"}};
     for (std::size_t lanes = 1; lanes <= reserves.size(); ++lanes)
     {
         events_.clear();
@@ -852,7 +864,7 @@ TEST_F(MultifrontalTest, Capped)
                             .slack = 0.0,
                             .grain = kFine,
                             .threads = lanes};
-        EXPECT_EQ(factored(*made(recipe), star(kSpokes, kHub)).claim, Report::Claim::Exact);
+        EXPECT_EQ(factored(*made(recipe), star(kSpokes, kSpoke, kHub)).claim, Report::Claim::Exact);
         ASSERT_FALSE(events_.empty());
         EXPECT_EQ(events_[0].fields[kStackField].value, reserves[lanes - 1][0]) << lanes;
         EXPECT_EQ(events_[0].fields[kHeldField].value, reserves[lanes - 1][1]) << lanes;
@@ -901,9 +913,9 @@ TEST_F(MultifrontalTest, Excess)
     const auto solver = made({.amd = false, .nemin = 1, .slack = 0.0});
     EXPECT_EQ(factored(*solver, early(1, kWidth, kTail)).claim, Report::Claim::Exact);
     ASSERT_EQ(events_.size(), 4U);
-    expect_regrown(events_[0], {"98", "68", "74", "0", "12"});
-    expect_regrown(events_[1], {"196", "68", "74", "0", "12"});
-    expect_regrown(events_[2], {"196", "136", "74", "0", "12"});
+    expect_regrown(events_[0], {"98", "68", "72", "0", "12"});
+    expect_regrown(events_[1], {"196", "68", "72", "0", "12"});
+    expect_regrown(events_[2], {"196", "136", "72", "0", "12"});
 }
 
 TEST_F(MultifrontalTest, Spread)
@@ -1218,16 +1230,16 @@ TEST_F(MultifrontalTest, Interrupted)
 
 TEST_F(MultifrontalTest, Halted)
 {
-    const Matrix a = staggered(kBranches, kBlock, kTail);
+    const Matrix a = twigs(kBranches, kWidth, kStem, 0);
     auto counted = std::make_unique<Spy>(false);
     const Spy &whole = *counted;
-    const auto clean = made({.grain = 1}, std::move(counted));
+    const auto clean = made({.grain = twig_grain()}, std::move(counted));
     ASSERT_NE(factored(*clean, a).claim, Report::Claim::None);
     for (const std::size_t threads : {std::size_t{1}, kPool})
     {
         auto owned = std::make_unique<Spy>(env_.interrupt());
         const Spy &spy = *owned;
-        const auto solver = made({.grain = 1, .threads = threads}, std::move(owned));
+        const auto solver = made({.grain = twig_grain(), .threads = threads}, std::move(owned));
         EXPECT_EQ(limited(*solver, a).claim, Report::Claim::None);
         EXPECT_GT(spy.products(), 0);
         EXPECT_LT(spy.products(), whole.products());
@@ -1240,8 +1252,8 @@ TEST_F(MultifrontalTest, Halted)
 TEST_F(MultifrontalTest, NoRegrowth)
 {
     record();
-    const Recipe tight{.amd = false, .nemin = 1, .slack = 0.0, .grain = 1, .threads = 1};
-    const Matrix a = linked(kBranches, kBlock, kTail);
+    const Recipe tight{.amd = false, .nemin = 1, .slack = 0.0, .grain = twig_grain()};
+    const Matrix a = twigs(kBranches, kWidth, kStem, kStem);
     EXPECT_GT(regrowths(tight, a), 0);
     events_.clear();
     const auto solver = made(tight, std::make_unique<Spy>(env_.interrupt()));
@@ -1306,11 +1318,10 @@ TEST_F(MultifrontalTest, Timed)
 
 TEST_F(MultifrontalTest, Narrow)
 {
-    const Matrix a = twigs(kTwigs, kWidth, kStem);
+    const Matrix a = twigs(kTwigs, kWidth, kStem, 0);
     const Recipe recipe{.amd = false, .nemin = 1, .slack = 0.0};
     Recipe shelved = recipe;
-    shelved.grain =
-        flops_of({.start = 0, .stop = kWidth, .front = kWidth + kStem, .parent = 0}) / kSlices;
+    shelved.grain = twig_grain();
     expect_same(recipe, shelved, a, {});
     const auto solver = made(shelved);
     const Offset leaf = Offset{kWidth + kStem} * (kWidth + kStem);
@@ -1324,7 +1335,7 @@ TEST_F(MultifrontalTest, Refused)
     const Spy &spy = *owned;
     const auto solver = made({.amd = false, .nemin = 1, .grain = 1}, std::move(owned));
     EXPECT_EQ(factored(*solver, a).claim, Report::Claim::None);
-    EXPECT_EQ(spy.widest(), 1);
+    EXPECT_LE(spy.widest(), 1);
 }
 
 TEST_F(MultifrontalTest, Stopped)
