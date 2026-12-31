@@ -214,6 +214,15 @@ bool diagonal_only(const Setting &setting)
     return setting.kkt == "normal";
 }
 
+void expect_refuted(const Result &result)
+{
+    EXPECT_EQ(result.termination, TerminationStatus::Infeasible);
+    EXPECT_EQ(result.claim, Claim::Global);
+    EXPECT_EQ(result.primal, ResultStatus::Infeasible);
+    EXPECT_EQ(result.dual, ResultStatus::Certificate);
+    EXPECT_EQ(check_of(result.report, biyos::stopping::kCertificate).verdict, Verdict::Passed);
+}
+
 void expect_ray(const Model &model, const Result &result, Real tolerance)
 {
     ASSERT_EQ(result.point.rows.size(), 1U);
@@ -530,10 +539,10 @@ TEST_P(SolveTest, Unreachable)
 {
     env.options().set_bool(Option::Presolve, false);
     env.options().set_bool(Option::PropTighten, false);
-    const Result result = solve(biyos::test::infeasible());
-    EXPECT_EQ(result.termination, TerminationStatus::LocallyInfeasible);
-    EXPECT_EQ(result.claim, Claim::Local);
-    EXPECT_EQ(result.primal, ResultStatus::Infeasible);
+    const Model model = biyos::test::infeasible();
+    const Result result = solve(model);
+    expect_refuted(result);
+    expect_ray(model, result, Tolerances(Lookup(env.options())).stationarity().relative);
     EXPECT_NEAR(result.point.x[0], 1.0, kNear);
 }
 
@@ -543,9 +552,7 @@ TEST_P(SolveTest, Parallel)
     env.options().set_bool(Option::PropTighten, false);
     env.options().set_int(Option::Stopping, BIYOS_STOP_KKT);
     env.options().set_int(Option::IterationLimit, 100);
-    const Result result = solve(biyos::test::parallel(1e-3));
-    EXPECT_EQ(result.termination, TerminationStatus::LocallyInfeasible);
-    EXPECT_EQ(result.primal, ResultStatus::Infeasible);
+    expect_refuted(solve(biyos::test::parallel(1e-3)));
 }
 
 TEST_P(SolveTest, Propagated)
@@ -563,9 +570,7 @@ TEST_P(SolveTest, Propagated)
     EXPECT_TRUE(spans.contains("propagate/fbbt"));
     EXPECT_EQ(steps, 0);
     env.options().set_bool(Option::PropTighten, false);
-    const Result plain = solve(model);
-    EXPECT_EQ(plain.termination, TerminationStatus::LocallyInfeasible);
-    EXPECT_EQ(plain.claim, Claim::Local);
+    expect_refuted(solve(model));
     EXPECT_EQ(spans.count("propagate/fbbt"), 1U);
     EXPECT_GT(steps, 0);
 }
@@ -574,9 +579,7 @@ TEST_P(SolveTest, HalfPlane)
 {
     env.options().set_bool(Option::PropTighten, false);
     const Result infeasible = solve(biyos::test::half_plane(-1.0));
-    EXPECT_EQ(infeasible.termination, TerminationStatus::LocallyInfeasible);
-    EXPECT_EQ(infeasible.claim, Claim::Local);
-    EXPECT_EQ(infeasible.primal, ResultStatus::Infeasible);
+    expect_refuted(infeasible);
     expect_near(infeasible.point.x, {0.0, 0.0}, "x");
     const Result feasible = solve(biyos::test::half_plane(1.0));
     EXPECT_EQ(feasible.termination, TerminationStatus::Optimal);
@@ -609,9 +612,17 @@ TEST_P(SolveTest, Underflow)
 {
     env.options().set_bool(Option::PropTighten, false);
     env.options().set_int(Option::IterationLimit, 100);
-    const Result result = solve(biyos::test::underflowing());
+    expect_refuted(solve(biyos::test::underflowing()));
+}
+
+TEST_P(SolveTest, Outside)
+{
+    env.options().set_bool(Option::PropTighten, false);
+    const Result result = solve(biyos::test::ring(0.0, 1e3, kInfinity));
     EXPECT_EQ(result.termination, TerminationStatus::LocallyInfeasible);
     EXPECT_EQ(result.claim, Claim::Local);
+    EXPECT_EQ(result.primal, ResultStatus::Infeasible);
+    EXPECT_NE(result.dual, ResultStatus::Certificate);
 }
 
 TEST_P(SolveTest, Gap)
@@ -755,10 +766,7 @@ TEST_P(SolveTest, MissedBeyond)
         {
             SCOPED_TRACE(presolve);
             env.options().set_bool(Option::Presolve, presolve);
-            const Result result = solve(missed);
-            EXPECT_EQ(result.termination, TerminationStatus::LocallyInfeasible);
-            EXPECT_EQ(result.claim, Claim::Local);
-            EXPECT_EQ(result.primal, ResultStatus::Infeasible);
+            expect_refuted(solve(missed));
         }
     }
 }

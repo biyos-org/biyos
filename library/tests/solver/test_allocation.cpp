@@ -234,10 +234,10 @@ TEST(AllocationTest, Bound)
     const std::vector<Real> rows(to_size(harness.model.n_constraints()), -1.0);
     const biyos::solver::nlp::Bound::Node node = harness.node(x, rows);
     static_cast<void>(bound.estimate(node, harness.timing));
-    static_cast<void>(bound.infeasible(node, harness.timing));
+    static_cast<void>(bound.refutation(node, harness.timing));
     const std::size_t first = allocations();
     static_cast<void>(bound.estimate(node, harness.timing));
-    static_cast<void>(bound.infeasible(node, harness.timing));
+    static_cast<void>(bound.refutation(node, harness.timing));
     EXPECT_EQ(allocations(), first);
 }
 

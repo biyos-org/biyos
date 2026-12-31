@@ -143,11 +143,6 @@ Estimate better(const Estimate &found, const Estimate &best) noexcept
     return proves && (!best.proved || found.value > best.value) ? found : best;
 }
 
-bool refutes(const Estimate &found) noexcept
-{
-    return found.proved && found.dropped.columns == 0 && found.value > 0.0;
-}
-
 }
 
 Bound::Bound(Problem &problem,
@@ -191,12 +186,22 @@ Estimate Bound::estimate(const Node &node, Timing timing)
     return best;
 }
 
-bool Bound::infeasible(const Node &node, Timing timing)
+std::optional<Refutation> Bound::refutation(const Node &node, Timing timing)
 {
     const Timer timer(timing.stream, timing.tree, kSolver, kBound);
     place(node);
-    return refutes(dual({.objective = 0.0, .rows = multipliers_})) ||
-           (mixed() && refutes(dual({.objective = 0.0, .rows = covered_})));
+    const std::optional<Refutation> found = refuted(multipliers_);
+    return found || !mixed() ? found : refuted(covered_);
+}
+
+std::optional<Refutation> Bound::refuted(std::span<const Real> rows)
+{
+    const Estimate found = dual({.objective = 0.0, .rows = rows});
+    if (!found.proved || found.dropped.columns > 0 || !(found.value > 0.0))
+    {
+        return std::nullopt;
+    }
+    return Refutation{.support = found.value, .rows = rows};
 }
 
 std::optional<Openings> Bound::openings(const Node &node, Timing timing)

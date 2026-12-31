@@ -43,6 +43,11 @@ bool suspected(const stopping::Report &report) noexcept
     return report.status == TerminationStatus::Infeasible && report.claim != Claim::Global;
 }
 
+bool missed(const stopping::Report &report) noexcept
+{
+    return report.status == TerminationStatus::LocallyInfeasible;
+}
+
 bool boundable(const stopping::Report &report) noexcept
 {
     const bool detected = stopping::detection_of(report) != nullptr;
@@ -83,6 +88,20 @@ void set_ray(Point &point, nlp::Problem &problem, std::span<const Real> rows)
     const std::span<const Real> slopes = lagrangian.weighted(x, {.objective = 0.0, .rows = rows});
     std::ranges::copy(rows.first(point.rows.size()), point.rows.begin());
     std::ranges::copy(slopes.first(point.bounds.size()), point.bounds.begin());
+}
+
+std::optional<Real> ray_of(nlp::Bound &bound,
+                           const nlp::Bound::Node &node,
+                           const Solved &solved,
+                           Timing timing)
+{
+    const std::optional<nlp::Refutation> found = bound.refutation(node, timing);
+    if (!found)
+    {
+        return std::nullopt;
+    }
+    set_ray(solved.point, solved.problem, found->rows);
+    return found->support;
 }
 
 Claim claim_of(Existence existence) noexcept
@@ -165,18 +184,16 @@ Claimant::Claimant(const Model &model,
 Real Claimant::claim(stopping::Report &report, const Solved &solved)
 {
     const bool doubted = suspected(report);
+    const bool missing = missed(report) && provable(model_);
     const bool open = boundable(report) && provable(model_);
-    if (!doubted && !open)
+    if (!doubted && !missing && !open)
     {
         return no_bound(solved);
     }
     const Timer timer(timing_.stream, timing_.tree, kSolver, "claim");
-    if (doubted)
+    if (doubted || missing)
     {
-        if (refuted(solved))
-        {
-            stopping::refute(report);
-        }
+        refute(report, solved);
         return no_bound(solved);
     }
     raise(bound_of(solved), solved.problem.sense());
@@ -186,6 +203,21 @@ Real Claimant::claim(stopping::Report &report, const Solved &solved)
         stopping::prove(report, solved.objective, *bound_, solved.problem.sense(), tolerances);
     }
     return *bound_;
+}
+
+void Claimant::refute(stopping::Report &report, const Solved &solved)
+{
+    const std::optional<Real> support = refuted(solved);
+    if (!support)
+    {
+        return;
+    }
+    if (missed(report))
+    {
+        stopping::refute(report, *support, Tolerances(lookup_));
+        return;
+    }
+    stopping::refute(report);
 }
 
 void Claimant::raise(Real bound, Real sense) noexcept
@@ -205,35 +237,30 @@ relax::Prover &Claimant::prover()
     return *prover_;
 }
 
-bool Claimant::refuted(const Solved &solved)
+std::optional<Real> Claimant::refuted(const Solved &solved)
 {
     const std::vector<relax::Sides> sides = sides_of(prover(), solved.point.rows);
     const nlp::Proved proved{.objective = false, .rows = sides};
     nlp::Bound bound(solved.problem, model_, lookup_, proved, nlp::Region::Accepted);
     nlp::Bound::Node node = node_of(solved);
-    if (bound.infeasible(node, timing_))
+    if (const std::optional<Real> support = ray_of(bound, node, solved, timing_))
     {
-        return true;
+        return support;
     }
     const std::optional<nlp::Openings> openings = bound.openings(node, timing_);
     if (!openings)
     {
-        return false;
+        return std::nullopt;
     }
     const auto solver = registry_.select<linalg::LinearSolver>(lookup_);
     const std::optional<std::vector<Real>> rows =
         lp::corrected(*openings, *solver, Tolerances(lookup_), deadline_, timing_);
     if (!rows)
     {
-        return false;
+        return std::nullopt;
     }
     node.rows = *rows;
-    if (!bound.infeasible(node, timing_))
-    {
-        return false;
-    }
-    set_ray(solved.point, solved.problem, *rows);
-    return true;
+    return ray_of(bound, node, solved, timing_);
 }
 
 Real Claimant::bound_of(const Solved &solved)

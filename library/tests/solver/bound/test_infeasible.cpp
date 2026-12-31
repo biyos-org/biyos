@@ -104,7 +104,7 @@ TEST(InfeasibleTest, Reuse)
         const std::array rows{y};
         const Bound::Node node = harness.node(point.x, rows);
         static_cast<void>(bound.estimate(node, harness.timing));
-        EXPECT_EQ(bound.infeasible(node, harness.timing), y > 0.0);
+        EXPECT_EQ(bound.refutation(node, harness.timing).has_value(), y > 0.0);
     }
 }
 
@@ -118,11 +118,11 @@ TEST(InfeasibleTest, Unproved)
         const std::array rows{1.0};
         const Bound::Node node = harness.node(x, rows);
         harness.sides.front() = {.lower = true, .upper = false};
-        EXPECT_TRUE(bound.infeasible(node, harness.timing));
+        EXPECT_TRUE(bound.refutation(node, harness.timing));
         harness.sides.front() = {.lower = false, .upper = true};
-        EXPECT_FALSE(bound.infeasible(node, harness.timing));
+        EXPECT_FALSE(bound.refutation(node, harness.timing));
         static_cast<void>(bound.estimate(node, harness.timing));
-        EXPECT_FALSE(bound.infeasible(node, harness.timing));
+        EXPECT_FALSE(bound.refutation(node, harness.timing));
     }
 }
 
@@ -171,7 +171,7 @@ TEST(InfeasibleTest, Silent)
     const std::array rows{0.0, -1.0};
     const Bound::Node node = harness.node(x, rows);
     EXPECT_EQ(bound.estimate(node, harness.timing).value, -kInfinity);
-    EXPECT_TRUE(bound.infeasible(node, harness.timing));
+    EXPECT_TRUE(bound.refutation(node, harness.timing));
 }
 
 TEST(InfeasibleTest, Nonlinear)

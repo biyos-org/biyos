@@ -46,6 +46,12 @@ struct Estimate
     Dropped dropped;
 };
 
+struct Refutation
+{
+    Real support;
+    std::span<const Real> rows;
+};
+
 struct Opening
 {
     Index column;
@@ -73,7 +79,7 @@ class Bound
     Bound(Problem &problem, const Model &model, const Lookup &lookup, Proved proved, Region region);
 
     Estimate estimate(const Node &node, Timing timing);
-    bool infeasible(const Node &node, Timing timing);
+    std::optional<Refutation> refutation(const Node &node, Timing timing);
     std::optional<Openings> openings(const Node &node, Timing timing);
 
   private:
@@ -95,6 +101,7 @@ class Bound
     Split shares_of(const Weights &weights);
     Real lagrangian(const Split &split, Products &charge);
     Estimate dual(const Weights &weights);
+    std::optional<Refutation> refuted(std::span<const Real> rows);
 
     Problem &problem_;
     Magnitude magnitude_;

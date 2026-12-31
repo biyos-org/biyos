@@ -188,7 +188,7 @@ Estimate Harness::estimate(std::span<const Real> x, std::span<const Real> rows)
 
 bool Harness::infeasible(std::span<const Real> x, std::span<const Real> rows)
 {
-    return bound(proved()).infeasible(node(x, rows), timing);
+    return bound(proved()).refutation(node(x, rows), timing).has_value();
 }
 
 Bound::Node Harness::node(std::span<const Real> x, std::span<const Real> rows) const

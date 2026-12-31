@@ -318,7 +318,7 @@ TEST_F(ResultTest, Infeasible)
     build_infeasible(infeasible.get());
     method_only(infeasible.get());
     BIYOS_result *res = solved(infeasible.get());
-    EXPECT_EQ(BIYOS_getrestrm(res), BIYOS_TRM_LOCINFEAS);
+    EXPECT_EQ(BIYOS_getrestrm(res), BIYOS_TRM_INFEAS);
     EXPECT_EQ(bound_of(res), BIYOS_INF);
     EXPECT_EQ(BIYOS_freeres(res), BIYOS_OK);
 }

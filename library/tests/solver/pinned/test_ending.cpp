@@ -571,7 +571,7 @@ TEST_F(PinnedTest, Emptied)
     env.options().set_bool(Option::PresolveEmpty, false);
     const Row left{.function = variable(0), .lower = -kInfinity, .upper = 0.0};
     const Row right{.function = variable(1), .lower = -kInfinity, .upper = 0.0};
-    expect_missed(solve({.variables = {continuous(0.0, 10.0), continuous(0.0, 10.0)},
+    expect_proved(solve({.variables = {continuous(0.0, 10.0), continuous(0.0, 10.0)},
                          .objective = variable(0),
                          .rows = {left, right, above(1.0)}}));
     const Row fixed{.function = variable(0), .lower = 3.0, .upper = 3.0};
