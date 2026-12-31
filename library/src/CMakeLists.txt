@@ -491,6 +491,7 @@ add_library(biyos_internal ${internal_kind}
     solver/nlp/build/lowering.cpp
     solver/nlp/build/problem.cpp
     solver/nlp/build/records.cpp
+    solver/nlp/enclosures.cpp
     solver/nlp/lagrangian.cpp
     solver/nlp/magnitude.cpp
     solver/nlp/point.cpp

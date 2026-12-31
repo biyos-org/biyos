@@ -40,12 +40,18 @@ void Ranges::place(const ipm::Bounds &box, const Tolerances &tolerances)
 
 Interval Ranges::of(Index function) const
 {
+    return margin(function, 0.0);
+}
+
+Interval Ranges::margin(Index function, Real side) const
+{
     if (covered_[to_size(function)])
     {
         return Interval::entire();
     }
     const Index next = function + 1;
-    Interval value = read(model_.constants(function, next).front(), reading_);
+    const Real constant = model_.constants(function, next).front();
+    Interval value = read(constant, reading_) - Interval::point(side);
     for (const LinearTerm &term : model_.linear_terms(function, next))
     {
         value = value + read(term.coefficient, reading_) * box_[to_size(term.variable)];
@@ -102,6 +108,16 @@ bool Ranges::reaches(Index function, Real lower, Real upper) const
     const Interval value = of(function);
     return !(value.upper() < read_down(lower, reading_)) &&
            !(value.lower() > read_up(upper, reading_));
+}
+
+std::span<const Interval> Ranges::box() const noexcept
+{
+    return box_;
+}
+
+std::span<const Interval> Ranges::nodes() const noexcept
+{
+    return nodes_;
 }
 
 bool crossed(const ipm::Bounds &box) noexcept

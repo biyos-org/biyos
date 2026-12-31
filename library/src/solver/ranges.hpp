@@ -9,6 +9,7 @@
 #include "model/model.hpp"
 #include "solver/nlp/build/problem.hpp"
 
+#include <span>
 #include <vector>
 
 namespace biyos::solver
@@ -28,10 +29,13 @@ class Ranges
 
     void place(const ipm::Bounds &box, const Tolerances &tolerances);
     Interval of(Index function) const;
+    Interval margin(Index function, Real side) const;
     bool polynomial(Index function) const;
     std::vector<Existence> existence() const;
     std::vector<Interval> proved() const;
     bool reaches(Index function, Real lower, Real upper) const;
+    std::span<const Interval> box() const noexcept;
+    std::span<const Interval> nodes() const noexcept;
 
   private:
     const Model &model_;

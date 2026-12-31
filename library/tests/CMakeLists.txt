@@ -438,6 +438,7 @@ biyos_add_test(test_solver
     solver/bound/test_rounding.cpp
     solver/bound/test_underflow.cpp
     solver/claim/test_undefined.cpp
+    solver/enclosures/test_point.cpp
     solver/lp/test_form.cpp
     solver/mpcc/test_claim.cpp
     solver/mpcc/test_lift.cpp
@@ -468,6 +469,7 @@ biyos_add_test(test_solver
     solver/utils/bound.cpp
     solver/utils/derivatives.cpp
     solver/utils/equilibrium.cpp
+    solver/utils/formula.cpp
     solver/utils/models.cpp
     solver/utils/pinned.cpp)
 target_include_directories(test_solver PRIVATE linalg/utils model/utils presolve/utils solver/search/utils solver/utils utils)
