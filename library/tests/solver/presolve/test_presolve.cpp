@@ -735,7 +735,7 @@ TEST_F(PresolveTest, Off)
 TEST_F(PresolveTest, Same)
 {
     const Result reduced = solve(reducible());
-    EXPECT_EQ(reduced.termination, TerminationStatus::LocallySolved);
+    EXPECT_EQ(reduced.termination, TerminationStatus::Optimal);
     expect_near(reduced.point.x, {1.75, 1.0, 2.75}, "x");
     expect_near(reduced.point.rows, {0.0, 1.5}, "row");
     expect_near(reduced.point.bounds, {0.0, -3.5, 0.0}, "bound");
@@ -747,7 +747,7 @@ TEST_F(PresolveTest, State)
     const Result first = solve(reducible());
     const Result warm = solve(started(unpinned(), first));
     const Result cold = solve(unpinned());
-    EXPECT_EQ(cold.termination, TerminationStatus::LocallySolved);
+    EXPECT_EQ(cold.termination, TerminationStatus::Optimal);
     expect_near(cold.point.x, {7.0 / 6.0, 13.0 / 6.0, 13.0 / 6.0}, "x");
     expect_same(warm, cold);
 }
@@ -916,7 +916,7 @@ TEST_F(PresolveTest, Checked)
 {
     env.options().set_int(Option::Checking, static_cast<int>(Checking::Full));
     const Result reduced = solve(reducible());
-    EXPECT_EQ(reduced.termination, TerminationStatus::LocallySolved);
+    EXPECT_EQ(reduced.termination, TerminationStatus::Optimal);
     expect_same(reduced, solve_plain(reducible()));
 }
 
@@ -924,7 +924,7 @@ TEST_F(PresolveTest, Capped)
 {
     const Result reduced = solve(capped(1.5));
     EXPECT_TRUE(messages.contains(std::string(kCapped)));
-    EXPECT_EQ(reduced.termination, TerminationStatus::LocallySolved);
+    EXPECT_EQ(reduced.termination, TerminationStatus::Optimal);
     expect_near(reduced.point.x, {1.5, 1.5, 2.5}, "x");
     expect_near(reduced.point.rows, {-2.0, 1.0}, "row");
     expect_near(reduced.point.bounds, {0.0, 0.0, 0.0}, "bound");
@@ -936,7 +936,7 @@ TEST_F(PresolveTest, Moved)
     const Result first = solve(capped(1.5));
     const Result warm = solve(started(capped(3.0), first));
     const Result cold = solve(capped(3.0));
-    EXPECT_EQ(cold.termination, TerminationStatus::LocallySolved);
+    EXPECT_EQ(cold.termination, TerminationStatus::Optimal);
     expect_near(cold.point.x, {7.0 / 6.0, 13.0 / 6.0, 13.0 / 6.0}, "x");
     expect_same(warm, cold);
 }
@@ -945,7 +945,7 @@ TEST_F(PresolveTest, UlpPast)
 {
     const Real above = std::nextafter(1.0, 2.0);
     const Result reduced = solve(singled(above, above));
-    EXPECT_EQ(reduced.termination, TerminationStatus::LocallySolved);
+    EXPECT_EQ(reduced.termination, TerminationStatus::Optimal);
     EXPECT_TRUE(identical(reduced.point.x[1], 1.0));
 }
 
@@ -953,7 +953,7 @@ TEST_F(PresolveTest, UlpBox)
 {
     const Real below = std::nextafter(1.0, 0.0);
     const Result reduced = solve(singled(below, kInfinity));
-    EXPECT_EQ(reduced.termination, TerminationStatus::LocallySolved);
+    EXPECT_EQ(reduced.termination, TerminationStatus::Optimal);
     EXPECT_TRUE(identical(reduced.point.x[1], 1.0));
 }
 
@@ -961,7 +961,7 @@ TEST_F(PresolveTest, CheckedCapped)
 {
     env.options().set_int(Option::Checking, static_cast<int>(Checking::Full));
     const Result reduced = solve(capped(1.5));
-    EXPECT_EQ(reduced.termination, TerminationStatus::LocallySolved);
+    EXPECT_EQ(reduced.termination, TerminationStatus::Optimal);
     expect_same(reduced, solve_plain(capped(1.5)));
 }
 

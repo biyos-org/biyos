@@ -10,9 +10,11 @@
 #include "core/timing/timer.hpp"
 #include "ipm/form/problem.hpp"
 #include "model/model.hpp"
+#include "relax/prover.hpp"
 #include "solver/nlp/build/problem.hpp"
 #include "solver/result.hpp"
 
+#include <optional>
 #include <span>
 
 namespace biyos::solver
@@ -20,10 +22,36 @@ namespace biyos::solver
 
 struct Solved
 {
-    const Model &model;
     nlp::Problem &problem;
     Point &point;
     Real objective;
+};
+
+class Claimant
+{
+  public:
+    Claimant(const Model &model,
+             const Registry &registry,
+             const Lookup &lookup,
+             const Deadline &deadline,
+             Timing timing);
+
+    Real claim(stopping::Report &report, const Solved &solved);
+
+  private:
+    relax::Prover &prover();
+    bool refuted(const Solved &solved);
+    Real bound_of(const Solved &solved);
+    bool provably_met(const Solved &solved) const;
+    void raise(Real bound, Real sense) noexcept;
+
+    const Model &model_;
+    const Registry &registry_;
+    const Lookup &lookup_;
+    const Deadline &deadline_;
+    Timing timing_;
+    std::optional<relax::Prover> prover_;
+    std::optional<Real> bound_;
 };
 
 bool refutable(const Model &model, const ipm::Bounds &box);
@@ -39,11 +67,5 @@ void certify(stopping::Report &report,
              const ipm::Bounds &box,
              const Lookup &lookup,
              Timing timing);
-Real claim(stopping::Report &report,
-           const Solved &solved,
-           const Registry &registry,
-           const Lookup &lookup,
-           const Deadline &deadline,
-           Timing timing);
 
 }

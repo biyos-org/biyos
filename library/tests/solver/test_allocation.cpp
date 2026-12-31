@@ -73,16 +73,36 @@ biyos::Hook held_at_analyse(std::optional<std::size_t> &count)
     };
 }
 
-std::size_t refereed_allocations(int limit)
+struct Endless
+{
+    Stopping preset;
+    std::vector<Option> solve;
+    std::vector<Option> recheck;
+};
+
+const Endless kRefused{.preset = Stopping::Kkt,
+                       .solve = {},
+                       .recheck = {Option::ComplAbs, Option::ComplRel}};
+const Endless kOpen{.preset = Stopping::Auto, .solve = {Option::GapRel}, .recheck = {}};
+
+void set_zero(Options &options, const std::vector<Option> &tolerances)
+{
+    for (const Option tolerance : tolerances)
+    {
+        options.set_double(tolerance, 0.0);
+    }
+}
+
+std::size_t refereed_allocations(const Endless &endless, int limit)
 {
     Env env;
     biyos::solver::add_bricks(env.registry(), env.pool());
     Options options(env);
     options.set_int(Option::IterationLimit, limit);
+    set_zero(options, endless.solve);
     const Lookup lookup(options);
     Options exact(env);
-    exact.set_double(Option::ComplAbs, 0.0);
-    exact.set_double(Option::ComplRel, 0.0);
+    set_zero(exact, endless.recheck);
     const Lookup strict(exact);
     TimingTree tree;
     const Timing timing{env.stream(), tree};
@@ -113,7 +133,7 @@ std::size_t refereed_allocations(int limit)
                                                           start,
                                                           env.registry(),
                                                           lookup,
-                                                          Stopping::Kkt,
+                                                          endless.preset,
                                                           deadline,
                                                           timing,
                                                           &referee);
@@ -197,7 +217,12 @@ TEST(AllocationTest, Plain)
 
 TEST(AllocationTest, Referee)
 {
-    EXPECT_EQ(refereed_allocations(20), refereed_allocations(30));
+    EXPECT_EQ(refereed_allocations(kRefused, 20), refereed_allocations(kRefused, 30));
+}
+
+TEST(AllocationTest, Held)
+{
+    EXPECT_EQ(refereed_allocations(kOpen, 7), refereed_allocations(kOpen, 9));
 }
 
 TEST(AllocationTest, Bound)

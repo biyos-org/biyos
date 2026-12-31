@@ -28,4 +28,4 @@ with biyos.Env() as env, biyos.Model(env) as model:
     x, row = build(model)
     with model.solve() as res:
         report(res, x, row)
-        assert res.getclm() == biyos.Claim.LOCAL
+        assert res.getclm() == biyos.Claim.GLOBAL

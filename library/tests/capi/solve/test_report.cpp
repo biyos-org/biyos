@@ -148,6 +148,7 @@ class ReadingTest : public testing::Test
 
 TEST_F(ReadingTest, Local)
 {
+    ASSERT_EQ(BIYOS_setmdlintopt(model.get(), BIYOS_OPT_STOPPING, BIYOS_STOP_KKT), BIYOS_OK);
     BIYOS_result *res = solved(model.get());
     ASSERT_EQ(BIYOS_getresclm(res), BIYOS_CLM_LOCAL);
     const std::vector<Reading> tests = tests_of(res);
@@ -177,7 +178,7 @@ TEST_F(ReadingTest, Tolerances)
         ASSERT_EQ(BIYOS_setmdldblopt(model.get(), band.relative, band.rtol), BIYOS_OK);
     }
     BIYOS_result *res = solved(model.get());
-    ASSERT_EQ(BIYOS_getresclm(res), BIYOS_CLM_LOCAL);
+    ASSERT_EQ(BIYOS_getresclm(res), BIYOS_CLM_GLOBAL);
     const std::vector<Reading> tests = tests_of(res);
     for (const Band &band : kBands)
     {

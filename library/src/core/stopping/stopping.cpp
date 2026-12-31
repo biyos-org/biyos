@@ -134,9 +134,25 @@ bool detected(const Check &check) noexcept
     return check.kind == Kind::Detection && check.verdict == Verdict::Passed;
 }
 
+bool limiting(const Check &check) noexcept
+{
+    return check.kind == Kind::Limit;
+}
+
 bool stops(const Check &check) noexcept
 {
-    return check.kind == Kind::Limit || check.kind == Kind::Detection;
+    return limiting(check) || check.kind == Kind::Detection;
+}
+
+void adopt(Report &report, const Report &from, bool (*taken)(const Check &) noexcept)
+{
+    for (Check &check : report.checks)
+    {
+        if (taken(check))
+        {
+            check = check_of(from, check.name);
+        }
+    }
 }
 
 void conclude(Report &report) noexcept
@@ -643,15 +659,14 @@ bool converged(const Report &report) noexcept
     return failure_of(report) == nullptr && std::ranges::any_of(report.checks, converging);
 }
 
+void adopt_limits(Report &report, const Report &last)
+{
+    adopt(report, last, limiting);
+}
+
 Report merged(Report recheck, const Report &engine)
 {
-    for (Check &check : recheck.checks)
-    {
-        if (stops(check))
-        {
-            check = check_of(engine, check.name);
-        }
-    }
+    adopt(recheck, engine, stops);
     conclude(recheck);
     if (recheck.status == engine.status)
     {

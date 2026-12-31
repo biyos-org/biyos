@@ -49,7 +49,7 @@ def test_dual(model, tmp_path, sense, dual):
     assert float(lines[DUAL]) == pytest.approx(dual, abs=TOLERANCE)
     primals = [float(line) for line in lines[PRIMALS]]
     assert primals == pytest.approx([0.5, 1.5], abs=TOLERANCE)
-    assert lines[-1] == "objno 0 1"
+    assert lines[-1] == "objno 0 0"
 
 
 def test_path(model, tmp_path):

@@ -10,14 +10,14 @@ const PRINTED = Dict(
         "nodes 5",
     ],
     "jump" => [
-        "termination LOCALLY_SOLVED",
-        "claim local",
+        "termination OPTIMAL",
+        "claim global",
         "objective 0.5",
         "budget dual -1.0",
     ],
     "moi" => [
-        "termination LOCALLY_SOLVED",
-        "claim local",
+        "termination OPTIMAL",
+        "claim global",
         "objective 0.5",
         "budget dual -1.0",
     ],

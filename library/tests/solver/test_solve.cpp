@@ -448,7 +448,7 @@ TEST_P(SolveTest, Signs)
 TEST_P(SolveTest, Upper)
 {
     const Result result = solve(biyos::test::upper_bound());
-    expect_result(result, {.x = {1.0}, .rows = {}, .bounds = {-1.0}, .objective = -1.5}, kLocal);
+    expect_result(result, {.x = {1.0}, .rows = {}, .bounds = {-1.0}, .objective = -1.5}, kGlobal);
     EXPECT_LT(result.point.bounds[0], 0.0);
 }
 
@@ -480,11 +480,14 @@ TEST_P(SolveTest, ModelStart)
 
 TEST_P(SolveTest, Warm)
 {
-    for (const Model &plain :
-         {biyos::test::quadratic(ObjectiveSense::Minimize), biyos::test::upper_bound()})
+    const std::array cases{
+        std::pair{biyos::test::quadratic(ObjectiveSense::Minimize), kLocal},
+        std::pair{biyos::test::upper_bound(), kGlobal},
+    };
+    for (const auto &[plain, ending] : cases)
     {
         const Result first = solve(plain);
-        expect_solved(first, kLocal);
+        expect_solved(first, ending);
         Model model = plain;
         model.set_starts(Family::Variable, indices_of(first.point.x), first.point.x);
         const Reals &rows = first.point.rows;
@@ -493,7 +496,7 @@ TEST_P(SolveTest, Warm)
                                     indices_of(first.point.bounds),
                                     first.point.bounds);
         const Result second = solve(model);
-        expect_solved(second, kLocal);
+        expect_solved(second, ending);
         expect_near(second.point.x, first.point.x, "x");
     }
 }
@@ -861,6 +864,21 @@ TEST_P(SolveTest, Tight)
     {
         SCOPED_TRACE(k);
         const Result result = solve(models[k]);
+        expect_solved(result, kGlobal);
+        EXPECT_TRUE(std::isfinite(result.bound));
+        EXPECT_LE(result.bound, result.objective + kNear);
+    }
+}
+
+TEST_P(SolveTest, Loose)
+{
+    const std::array models{biyos::test::bowl(ObjectiveSense::Minimize, 1.0),
+                            biyos::test::ring(2.0, -kInfinity, 1.0)};
+    env.options().set_int(Option::Stopping, BIYOS_STOP_KKT);
+    for (std::size_t k = 0; k < models.size(); ++k)
+    {
+        SCOPED_TRACE(k);
+        const Result result = solve(models[k]);
         expect_solved(result, kLocal);
         EXPECT_TRUE(std::isfinite(result.bound));
         EXPECT_LE(result.bound, result.objective + kNear);
@@ -929,6 +947,7 @@ TEST_P(SolveTest, Curved)
 
 TEST_P(SolveTest, Once)
 {
+    env.options().set_int(Option::Stopping, BIYOS_STOP_KKT);
     solve(biyos::test::exponential());
     EXPECT_EQ(spans.count(kClaim), 1U);
     EXPECT_EQ(spans.count(kBound), 1U);

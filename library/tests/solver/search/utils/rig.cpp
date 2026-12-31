@@ -37,6 +37,7 @@ Lookup configured(Env &env, const Setup &setup)
 {
     solver::add_bricks(env.registry(), env.pool());
     env.options().set_bool(Option::Presolve, setup.presolve);
+    env.options().set_int(Option::Stopping, BIYOS_STOP_KKT);
     if (setup.limit)
     {
         env.options().set_int(Option::IterationLimit, *setup.limit);

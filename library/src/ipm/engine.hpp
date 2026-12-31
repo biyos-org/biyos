@@ -13,12 +13,14 @@
 #include "ipm/block/blocks.hpp"
 #include "ipm/block/response.hpp"
 #include "ipm/correct/correct.hpp"
+#include "ipm/fallback.hpp"
 #include "ipm/form/form.hpp"
 #include "ipm/form/iterate.hpp"
 #include "ipm/form/residuals.hpp"
 #include "ipm/globalize/globalize.hpp"
 #include "ipm/hessian/hessian.hpp"
 #include "ipm/kkt/kkt.hpp"
+#include "ipm/outcome.hpp"
 #include "ipm/restore/restore.hpp"
 #include "ipm/start/start.hpp"
 #include "ipm/step/step.hpp"
@@ -35,13 +37,6 @@
 
 namespace biyos::ipm
 {
-
-struct Outcome
-{
-    Iterate iterate;
-    stopping::Report report;
-    Index iterations = 0;
-};
 
 struct Roles
 {
@@ -73,6 +68,7 @@ class Exit
     virtual ~Exit() = default;
 
     virtual Ruling judge(const Iterate &iterate) = 0;
+    virtual Claim appraise(const Outcome &outcome);
 };
 
 struct Resumed
@@ -128,8 +124,13 @@ class Engine
     bool exited();
     bool refuses();
     bool concluded();
+    bool passed() const noexcept;
+    bool closed() const noexcept;
+    bool expired() const noexcept;
+    void keep();
+    Claim appraised(const Outcome &outcome);
     void check();
-    stopping::Measures measured(const stopping::Record &record) const;
+    stopping::Measures measured() const;
     bool advanced();
     bool ended(Factoring factoring);
     Factoring factored(std::span<const Real> hessian, Delta delta);
@@ -184,10 +185,12 @@ class Engine
     const Lookup &lookup_;
     Stopping preset_;
     stopping::Policy policy_;
+    stopping::Record record_;
     stopping::Measures measures_{};
     std::vector<Real> u_;
     std::vector<Real> du_;
     Former former_;
+    Fallback fallback_;
     Response response_;
     std::unique_ptr<Recovery> recovery_;
     const stopping::Report *report_ = nullptr;

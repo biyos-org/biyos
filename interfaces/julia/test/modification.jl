@@ -11,7 +11,7 @@ end
 
 function solution_of(opt, x, rows)
     MOI.optimize!(opt)
-    @test MOI.get(opt, MOI.TerminationStatus()) == MOI.LOCALLY_SOLVED
+    @test MOI.get(opt, MOI.TerminationStatus()) == MOI.OPTIMAL
     primal = MOI.get.(opt, MOI.VariablePrimal(), x)
     dual = MOI.get.(opt, MOI.ConstraintDual(), rows)
     return MOI.get(opt, MOI.ObjectiveValue()), primal, dual

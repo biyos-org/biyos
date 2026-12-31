@@ -95,10 +95,10 @@ def freed(statuses, function, handle):
 def test_qp(model):
     x, row = qp(model)
     with model.solve() as res:
-        assert res.gettrm() == Termination.LOCAL
+        assert res.gettrm() == Termination.OPTIMAL
         assert res.getprim() == ResultStatus.FEASIBLE
         assert res.getdual() == ResultStatus.FEASIBLE
-        assert res.getclm() == Claim.LOCAL
+        assert res.getclm() == Claim.GLOBAL
         assert near(res.getobj(), 0.5)
         assert near(res.getx(x), [0.5, 1.5])
         assert near(res.getconmul(row), -1.0)
@@ -133,7 +133,7 @@ def test_complement(model):
 def test_bound(model):
     qp(model)
     with model.solve() as res:
-        assert res.getclm() == Claim.LOCAL
+        assert res.getclm() == Claim.GLOBAL
         assert near(res.getbnd(), 0.5)
         assert res.getnnode() == 0
 

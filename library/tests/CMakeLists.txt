@@ -322,6 +322,7 @@ biyos_add_test(test_ipm
     ipm/test_choice.cpp
     ipm/test_deadline.cpp
     ipm/test_engine.cpp
+    ipm/test_fallback.cpp
     ipm/test_nonfinite.cpp
     ipm/test_probe.cpp
     ipm/test_trial.cpp
@@ -439,6 +440,8 @@ biyos_add_test(test_solver
     solver/bound/test_rounding.cpp
     solver/bound/test_underflow.cpp
     solver/claim/test_bound.cpp
+    solver/claim/test_claimant.cpp
+    solver/claim/test_closing.cpp
     solver/claim/test_undefined.cpp
     solver/enclosures/test_edges.cpp
     solver/enclosures/test_kinks.cpp

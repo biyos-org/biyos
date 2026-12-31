@@ -30,6 +30,7 @@ using biyos::Model;
 using biyos::Real;
 using biyos::TerminationStatus;
 using biyos::Variable;
+using biyos::solver::Claimant;
 using biyos::solver::kNoBound;
 using biyos::solver::Point;
 using biyos::stopping::Check;
@@ -71,17 +72,15 @@ Report claimed(Report report, const Model &model, Point &point)
 {
     Harness harness(model);
     const Deadline deadline(harness.lookup, harness.env.clock(), harness.env.interrupt());
-    const biyos::solver::Solved solved{.model = harness.model,
-                                       .problem = harness.problem,
+    const biyos::solver::Solved solved{.problem = harness.problem,
                                        .point = point,
                                        .objective = 0.0};
-    const Real bound = biyos::solver::claim(report,
-                                            solved,
-                                            harness.env.registry(),
-                                            harness.lookup,
-                                            deadline,
-                                            harness.timing);
-    EXPECT_EQ(bound, harness.problem.sense() * kNoBound);
+    Claimant claimant(harness.model,
+                      harness.env.registry(),
+                      harness.lookup,
+                      deadline,
+                      harness.timing);
+    EXPECT_EQ(claimant.claim(report, solved), harness.problem.sense() * kNoBound);
     return report;
 }
 
