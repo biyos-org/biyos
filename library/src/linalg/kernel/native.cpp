@@ -106,7 +106,8 @@ void add_runs(const Extension &extension) noexcept
     while (from < extension.child.rows())
     {
         const Index to = end_of(extension.map, from);
-        for (Index j = 0; j < to; ++j)
+        const Index columns = (std::min)(to, extension.child.columns());
+        for (Index j = 0; j < columns; ++j)
         {
             add_run(extension, j, (std::max)(from, j), to);
         }

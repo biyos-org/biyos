@@ -53,15 +53,22 @@ void check_triangle(std::string_view operation, Tile<const Real> l, Tile<const R
     match(operation, "b rows", b.rows(), l.rows());
 }
 
-void check_rows(std::string_view operation, Rows rows, Index bound)
+void check_inside(std::string_view operation, std::string_view what, Rows indices, Index bound)
 {
-    for (const Index row : rows)
+    for (const Index index : indices)
     {
-        if (row < 0 || row >= bound)
+        if (index < 0 || index >= bound)
         {
-            refuse(operation, "row " + text_of(row) + " is outside " + text_of(bound) + " rows");
+            const std::string kind(what);
+            const std::string range = text_of(bound) + " " + kind + "s";
+            refuse(operation, kind + " " + text_of(index) + " is outside " + range);
         }
     }
+}
+
+void check_rows(std::string_view operation, Rows rows, Index bound)
+{
+    check_inside(operation, "row", rows, bound);
 }
 
 void check_moved(std::string_view operation, Rows rows, Index count, Index from, Index to)
@@ -129,10 +136,11 @@ void Kernel::divide_columns(Tile<Real> tile, const Diagonal &d)
 void Kernel::extend_add(Tile<const Real> child, Rows map, Tile<Real> parent)
 {
     const std::string_view operation = "extend_add";
-    match(operation, "child columns", child.columns(), child.rows());
-    match(operation, "parent columns", parent.columns(), parent.rows());
+    at_least(operation, "child rows", child.rows(), child.columns());
+    at_least(operation, "parent rows", parent.rows(), parent.columns());
     match(operation, "map entries", map.size(), to_size(child.rows()));
     check_rows(operation, map, parent.rows());
+    check_inside(operation, "column", map.first(to_size(child.columns())), parent.columns());
     do_extend_add(child, map, parent);
 }
 

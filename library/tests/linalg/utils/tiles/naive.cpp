@@ -211,7 +211,7 @@ void naive_extend(Tile<const Real> child, Rows map, Tile<Real> parent)
 {
     for (Index i = 0; i < child.rows(); ++i)
     {
-        for (Index j = 0; j <= i; ++j)
+        for (Index j = 0; j < child.columns() && j <= i; ++j)
         {
             const Index r = map[to_size(i)];
             const Index s = map[to_size(j)];

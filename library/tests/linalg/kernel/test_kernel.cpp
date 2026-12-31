@@ -211,6 +211,7 @@ class KernelTest : public testing::TestWithParam<Subject>
     void expect_match(const Block &have, const Block &want) const;
     void expect_divided(Block tile, const Pivots &pivots, Divide divide, NaiveDivide naive);
     void expect_extended(const std::vector<Index> &map, Index n);
+    void expect_panel(const std::vector<Index> &map, Index columns, Shape parent);
     void expect_moved(const std::vector<Index> &rows, Index n, Index columns);
     void expect_scattered(Rows rows, Index n, Index columns, Move move, NaiveMove naive);
     void expect_solved(const Triangle &triangle, Solve solve, NaiveSolve naive);
@@ -269,13 +270,17 @@ void KernelTest::expect_divided(Block tile, const Pivots &pivots, Divide divide,
 
 void KernelTest::expect_extended(const std::vector<Index> &map, Index n)
 {
-    const Index c = static_cast<Index>(map.size());
-    const Block child = drawn(engine, {c, c});
-    Block parent = drawn(engine, {n, n});
-    Block want = parent;
+    expect_panel(map, static_cast<Index>(map.size()), {n, n});
+}
+
+void KernelTest::expect_panel(const std::vector<Index> &map, Index columns, Shape parent)
+{
+    const Block child = drawn(engine, {static_cast<Index>(map.size()), columns});
+    Block have = drawn(engine, parent);
+    Block want = have;
     naive_extend(inside(child), map, inside(want));
-    kernel.extend_add(inside(child), map, inside(parent));
-    expect_same(parent, want);
+    kernel.extend_add(inside(child), map, inside(have));
+    expect_same(have, want);
 }
 
 void KernelTest::expect_moved(const std::vector<Index> &rows, Index n, Index columns)
@@ -478,20 +483,34 @@ TEST_P(KernelTest, ExtendRuns)
     expect_extended(runs_of({{.first = 0, .size = 7}, {.first = 9, .size = 7}}), 16);
 }
 
+TEST_P(KernelTest, ExtendPanel)
+{
+    expect_panel({4, 1, 5, 0}, 2, {6, 6});
+    expect_panel({2, 3, 0, 1, 5, 7}, 2, {8, 4});
+    expect_panel({2, 0, 1}, 1, {3, 3});
+    expect_panel({1, 4, 6}, 0, {7, 2});
+    expect_panel(runs_of({{.first = 4, .size = 8}, {.first = 0, .size = 9}}), 3, {20, 7});
+    expect_panel(runs_of({{.first = 4, .size = 12}, {.first = 20, .size = 9}}), 5, {30, 9});
+    expect_panel(runs_of({{.first = 0, .size = 16}}), 16, {20, 16});
+}
+
 TEST_P(KernelTest, ExtendRefused)
 {
     Block child(2, 2);
     Block wide(2, 3);
     Block parent(4, 4);
     Block flat(4, 3);
+    Block broad(3, 4);
     const std::vector<Index> map = {3, 1};
     const std::vector<Index> outside = {1, 4};
     const std::vector<Index> negative = {-1, 0};
     const std::vector<Index> single = {1};
     EXPECT_EQ(refusal([&] { kernel.extend_add(tile_of(wide), map, tile_of(parent)); }),
-              "invalid argument: kernel: extend_add: child columns are 3, not 2");
+              "invalid argument: kernel: extend_add: child rows are 2, below 3");
+    EXPECT_EQ(refusal([&] { kernel.extend_add(tile_of(child), map, tile_of(broad)); }),
+              "invalid argument: kernel: extend_add: parent rows are 3, below 4");
     EXPECT_EQ(refusal([&] { kernel.extend_add(tile_of(child), map, tile_of(flat)); }),
-              "invalid argument: kernel: extend_add: parent columns are 3, not 4");
+              "invalid argument: kernel: extend_add: column 3 is outside 3 columns");
     EXPECT_EQ(refusal([&] { kernel.extend_add(tile_of(child), single, tile_of(parent)); }),
               "invalid argument: kernel: extend_add: map entries are 1, not 2");
     EXPECT_EQ(refusal([&] { kernel.extend_add(tile_of(child), outside, tile_of(parent)); }),
