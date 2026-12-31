@@ -3,7 +3,6 @@
 #include "core/numbers.hpp"
 #include "linalg/dense/tile.hpp"
 #include "linalg/kernel/kernel.hpp"
-#include "linalg/product/cells.hpp"
 #include "linalg/product/product.hpp"
 
 #include <algorithm>
@@ -47,12 +46,12 @@ Kernel::Capabilities Native::capabilities() const noexcept
 
 void Native::do_update(Tile<Real> target, Tile<const Real> l, Tile<const Real> w)
 {
-    subtract(kBaseCells, {.target = target, .l = l, .w = w, .lower = false});
+    subtract(*cells_, {.target = target, .l = l, .w = w, .lower = false});
 }
 
 void Native::do_schur(Tile<Real> target, Tile<const Real> l, Tile<const Real> w)
 {
-    subtract(kBaseCells, {.target = target, .l = l, .w = w, .lower = true});
+    subtract(*cells_, {.target = target, .l = l, .w = w, .lower = true});
 }
 
 void Native::do_forward(Tile<const Real> l, Tile<Real> b)

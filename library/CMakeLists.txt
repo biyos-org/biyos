@@ -15,6 +15,8 @@ include(cmake/BiyosWarnings.cmake)
 
 if(NOT MSVC)
     add_compile_options(-ffp-contract=off)
+elseif(CMAKE_CXX_COMPILER_ID STREQUAL "Clang")
+    add_compile_options(/clang:-ffp-contract=off)
 endif()
 
 add_subdirectory(src)

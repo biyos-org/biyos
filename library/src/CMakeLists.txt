@@ -1,8 +1,17 @@
+include(CheckCXXSourceCompiles)
+
 if(BUILD_SHARED_LIBS)
     set(internal_kind STATIC)
 else()
     set(internal_kind OBJECT)
 endif()
+
+check_cxx_source_compiles("
+#if !defined(__x86_64__) && (!defined(_M_X64) || defined(_M_ARM64EC))
+#error
+#endif
+int main() { return 0; }
+" BIYOS_X86_64)
 
 add_library(biyos_internal ${internal_kind}
     branch/bricks.cpp
@@ -331,6 +340,7 @@ add_library(biyos_internal ${internal_kind}
     linalg/product/base.cpp
     linalg/product/packed.cpp
     linalg/product/product.cpp
+    linalg/product/widths.cpp
     linalg/quotient/elimination.cpp
     linalg/quotient/graph.cpp
     linalg/quotient/marks.cpp
@@ -521,6 +531,14 @@ add_library(biyos_internal ${internal_kind}
     tree/search.cpp
     tree/select/best.cpp
     tree/store.cpp)
+
+if(BIYOS_X86_64)
+    target_sources(biyos_internal PRIVATE linalg/product/avx2.cpp)
+    set_source_files_properties(linalg/product/avx2.cpp PROPERTIES
+        COMPILE_OPTIONS $<IF:$<BOOL:${MSVC}>,/arch:AVX2,-mavx2>)
+    set_source_files_properties(linalg/product/widths.cpp PROPERTIES
+        COMPILE_DEFINITIONS BIYOS_AVX2)
+endif()
 
 target_include_directories(biyos_internal PUBLIC
     $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}>

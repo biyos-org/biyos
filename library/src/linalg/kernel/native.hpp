@@ -3,6 +3,8 @@
 #include "core/numbers.hpp"
 #include "linalg/dense/tile.hpp"
 #include "linalg/kernel/kernel.hpp"
+#include "linalg/product/cells.hpp"
+#include "linalg/product/widths.hpp"
 
 namespace biyos::linalg
 {
@@ -23,6 +25,8 @@ class Native final : public Kernel
     void do_gather(Tile<const Real> from, Rows rows, Tile<Real> to) override;
     void do_scatter(Tile<const Real> from, Rows rows, Tile<Real> to) override;
     void do_scatter_add(Tile<const Real> from, Rows rows, Tile<Real> to) override;
+
+    const Cells *cells_ = &widest();
 };
 
 }

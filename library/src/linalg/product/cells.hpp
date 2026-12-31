@@ -35,5 +35,6 @@ struct Cells
 };
 
 extern const Cells kBaseCells;
+extern const Cells kAvx2Cells;
 
 }

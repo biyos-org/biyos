@@ -5,6 +5,10 @@
 
 #include <cstddef>
 
+#if defined(_MSC_VER) && !defined(__clang__)
+#pragma fp_contract(off)
+#endif
+
 namespace biyos::linalg
 {
 

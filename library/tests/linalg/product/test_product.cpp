@@ -3,6 +3,8 @@
 #include "linalg/dense/tile.hpp"
 #include "linalg/product/cells.hpp"
 #include "linalg/product/product.hpp"
+#include "linalg/product/walk.hpp"
+#include "linalg/product/widths.hpp"
 #include "linalg/sparse/block.hpp"
 #include "tiles/naive.hpp"
 #include "tiles/tiles.hpp"
@@ -22,9 +24,11 @@ using biyos::Real;
 using biyos::to_index;
 using biyos::linalg::Block;
 using biyos::linalg::Cells;
-using biyos::linalg::kBaseCells;
+using biyos::linalg::height_of;
 using biyos::linalg::Shape;
 using biyos::linalg::subtract;
+using biyos::linalg::usable;
+using biyos::linalg::widest;
 using biyos::test::drawn;
 using biyos::test::Engine;
 using biyos::test::expect_same;
@@ -81,30 +85,34 @@ class ProductTest : public testing::Test
         }
         SCOPED_TRACE(testing::Message()
                      << shape.rows << " x " << shape.columns << ", " << terms << " terms");
-        expect_part(start, l, w, false);
+        expect_widths(start, l, w, false);
         if (shape.rows >= shape.columns)
         {
-            expect_part(start, l, w, true);
+            expect_widths(start, l, w, true);
         }
     }
 
     Engine engine{kSeed};
 
-    Index largest() const { return to_index(std::size_t{1} << (kBaseCells.two.size() - 1)); }
+    Index largest() const { return to_index(height_of(widest().two)); }
 
   private:
-    void expect_part(const Block &start, const Block &l, const Block &w, bool lower)
+    void expect_widths(const Block &start, const Block &l, const Block &w, bool lower)
     {
         Block want = start;
-        Block have = start;
         const auto naive = lower ? naive_schur : naive_update;
         naive(inside(want), inside(l, kLMargin), inside(w, kWMargin));
-        subtract(kBaseCells,
-                 {.target = inside(have),
-                  .l = inside(l, kLMargin),
-                  .w = inside(w, kWMargin),
-                  .lower = lower});
-        expect_same(have, want);
+        for (const Cells *const cells : usable())
+        {
+            Block have = start;
+            subtract(*cells,
+                     {.target = inside(have),
+                      .l = inside(l, kLMargin),
+                      .w = inside(w, kWMargin),
+                      .lower = lower});
+            SCOPED_TRACE(testing::Message() << "height " << height_of(cells->two));
+            expect_same(have, want);
+        }
     }
 };
 
