@@ -113,6 +113,11 @@ v0
 n2
 )";
 
+constexpr std::string_view kGoalHead = R"(C0
+n0
+O0 0
+)";
+
 constexpr std::string_view kUnitEnd = R"(r
 3
 b
@@ -231,11 +236,6 @@ r
 3
 b
 3
-)";
-
-constexpr std::string_view kDeepHead = R"(C0
-n0
-O0 0
 )";
 
 constexpr std::string_view kDeepEnd = R"(v0
@@ -414,7 +414,7 @@ TEST(NlTest, Sum)
 
 TEST(NlTest, Deep)
 {
-    std::string file = tiny_with(kDeepHead);
+    std::string file = tiny_with(kGoalHead);
     for (Index k = 0; k < kDepth; ++k)
     {
         file += "o16\n";
