@@ -67,6 +67,9 @@ using biyos::test::Mixed;
 constexpr Real kNear = 1e-5;
 constexpr Real kLimit = 60.0;
 constexpr std::uint64_t kModels = 24;
+constexpr Real kHalf = 4.0;
+constexpr biyos::Offset kPoints = 512;
+constexpr int kEarly = 5;
 constexpr int kProved = 18;
 
 struct Known
@@ -90,6 +93,15 @@ constexpr Ending kStuck{.status = TerminationStatus::LocallyInfeasible, .claim =
 Mixed::Row row(std::vector<Real> linear, Real lower, Real upper)
 {
     return {.linear = std::move(linear), .squares = {}, .lower = lower, .upper = upper};
+}
+
+Mixed::Row hole(std::vector<Real> squares, Real lower)
+{
+    std::vector<Real> linear(squares.size());
+    return {.linear = std::move(linear),
+            .squares = std::move(squares),
+            .lower = lower,
+            .upper = kInfinity};
 }
 
 Mixed knapsack()
@@ -164,6 +176,33 @@ Mixed hollow(Real curvature)
             .squares = {0.0, curvature},
             .rows = {outside},
             .sense = ObjectiveSense::Minimize};
+}
+
+Mixed curbed(Mixed::Row curb)
+{
+    return {
+        .columns = {integer(0.0, 4.0), integer(0.0, 4.0), integer(0.0, 4.0), continuous(0.0, 3.0)},
+        .linear = {-0.08, -0.26, -0.52, 1.0},
+        .squares = {0.1, 0.1, 0.1, 0.0},
+        .rows = {std::move(curb)},
+        .sense = ObjectiveSense::Minimize};
+}
+
+Mixed halved(Mixed::Row curb)
+{
+    std::vector<biyos::Variable> columns(9, binary());
+    columns.push_back(continuous(0.0, 3.0));
+    return {.columns = std::move(columns),
+            .linear = {-1.0, -1.0, -1.0, -1.0, -1.0, -1.0, -1.0, -1.0, -1.0, 0.0},
+            .squares = {},
+            .rows = {row({2.0, 2.0, 2.0, 2.0, 2.0, 2.0, 2.0, 2.0, 2.0, 0.0}, -kInfinity, 9.0),
+                     std::move(curb)},
+            .sense = ObjectiveSense::Minimize};
+}
+
+Mixed idle()
+{
+    return halved(hole({0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0}, 1.0));
 }
 
 Mixed slanted(Real slope, Real upper)
@@ -586,6 +625,56 @@ TEST_F(IntegerTest, Nonconvex)
         expect_found(result, mixed);
         EXPECT_GE(sign * result.objective, sign * optimum_of(mixed) - kNear);
         EXPECT_EQ(sign * result.bound, -kInfinity);
+    }
+}
+
+TEST_F(IntegerTest, Curbed)
+{
+    const Mixed straight = curbed(row({0.0, 0.0, 0.0, 1.0}, 1.0, kInfinity));
+    const Mixed bent = curbed(hole({0.0, 0.0, 0.0, 1.0}, 1.0));
+    const Real optimum = optimum_of(straight);
+    const Result proved = solve(straight);
+    expect_ending(proved, kGlobal);
+    for (const Mixed &mixed : {bent, flipped(bent)})
+    {
+        const Real sign = mixed.sense == ObjectiveSense::Minimize ? 1.0 : -1.0;
+        const Result result = solve(mixed);
+        expect_ending(result, kLocal);
+        expect_found(result, mixed);
+        expect_short(result, mixed.sense, sign * optimum);
+        EXPECT_NEAR(sign * result.objective, optimum, kNear);
+        EXPECT_EQ(result.nodes, proved.nodes);
+    }
+}
+
+TEST_F(IntegerTest, Idle)
+{
+    const Result proved =
+        solve(halved(row({0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0}, 1.0, kInfinity)));
+    expect_ending(proved, kGlobal);
+    for (const Mixed &mixed : {idle(), flipped(idle())})
+    {
+        const Result result = solve(mixed);
+        expect_ending(result, kGlobal);
+        expect_found(result, mixed);
+        EXPECT_EQ(std::abs(result.objective), kHalf);
+        EXPECT_EQ(result.bound, result.objective);
+        EXPECT_EQ(result.nodes, proved.nodes);
+    }
+}
+
+TEST_F(IntegerTest, Stopped)
+{
+    env.options().set_int(Option::IterationLimit, kEarly);
+    for (const Mixed &mixed : {idle(), flipped(idle())})
+    {
+        const Result result = solve(mixed);
+        expect_ending(result, kGlobal);
+        expect_found(result, mixed);
+        EXPECT_EQ(std::abs(result.objective), kHalf);
+        EXPECT_EQ(result.bound, result.objective);
+        EXPECT_EQ(result.dual, ResultStatus::Unknown);
+        EXPECT_LT(result.nodes, kPoints);
     }
 }
 

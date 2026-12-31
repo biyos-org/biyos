@@ -73,7 +73,7 @@ tree::Evaluation Explorer::evaluate(const tree::Node &node, const tree::Box &box
     }
     if (!proved(tree::merged(node, evaluation).proven, incumbent))
     {
-        evaluation.exact = solve_.exact(timing_);
+        evaluation.exact = (std::max)(evaluation.exact, solve_.exact(timing_));
     }
     if (evaluation.outcome == tree::Outcome::Bounded)
     {

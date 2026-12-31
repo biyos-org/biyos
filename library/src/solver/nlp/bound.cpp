@@ -187,6 +187,7 @@ Estimate Bound::estimate(const Node &node, Timing timing)
         best = better(least(none_), best);
     }
     best.value *= problem_.sense();
+    best.dropped.rows = unproved(node.rows);
     return best;
 }
 
@@ -248,7 +249,7 @@ void Bound::place(const Node &node)
     for (std::size_t i = 0; i < sides_.lower.size(); ++i)
     {
         const Real y = node.rows[i];
-        multipliers_[i] = fits(i, y) ? y : 0.0;
+        multipliers_[i] = fits(i, y) && proves(i, y) ? y : 0.0;
         covered_[i] = magnitude_.covers(i) ? multipliers_[i] : 0.0;
     }
     problem_.rows(x_, values_);
@@ -260,10 +261,25 @@ void Bound::place(const Node &node)
 
 bool Bound::fits(std::size_t row, Real y) const noexcept
 {
-    const relax::Sides proved = proved_.rows[row];
-    const bool lower = y > 0.0 && proved.lower && bounded(sides_.lower[row]);
-    const bool upper = y < 0.0 && proved.upper && bounded(sides_.upper[row]);
+    const bool lower = y > 0.0 && bounded(sides_.lower[row]);
+    const bool upper = y < 0.0 && bounded(sides_.upper[row]);
     return lower || upper;
+}
+
+bool Bound::proves(std::size_t row, Real y) const noexcept
+{
+    const relax::Sides proved = proved_.rows[row];
+    return y > 0.0 ? proved.lower : proved.upper;
+}
+
+Index Bound::unproved(std::span<const Real> rows) const noexcept
+{
+    Index found = 0;
+    for (std::size_t i = 0; i < sides_.lower.size(); ++i)
+    {
+        found += fits(i, rows[i]) && !proves(i, rows[i]) ? 1 : 0;
+    }
+    return found;
 }
 
 Real Bound::side(std::size_t row, Real y) const noexcept

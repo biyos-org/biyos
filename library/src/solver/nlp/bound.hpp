@@ -36,6 +36,7 @@ struct Dropped
 {
     Real residual = 0.0;
     Index columns = 0;
+    Index rows = 0;
 };
 
 struct Estimate
@@ -84,6 +85,8 @@ class Bound
 
     void place(const Node &node);
     bool fits(std::size_t row, Real y) const noexcept;
+    bool proves(std::size_t row, Real y) const noexcept;
+    Index unproved(std::span<const Real> rows) const noexcept;
     Real side(std::size_t row, Real y) const noexcept;
     bool mixed() const noexcept;
     bool partial(std::span<const Real> rows) const noexcept;

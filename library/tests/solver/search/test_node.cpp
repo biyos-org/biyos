@@ -70,6 +70,7 @@ constexpr std::array kPresolve{true, false};
 constexpr Real kPush = 30.0;
 constexpr Real kFloor = 4.5;
 constexpr Real kCap = 3.0;
+constexpr Real kOutside = 9.0;
 constexpr Real kWide = 1e12;
 constexpr Real kDemand = 2.000008;
 constexpr std::array kCeilings{1.0, 1.000008, 1.1, 2.0};
@@ -95,9 +96,8 @@ Mixed floored()
     return mixed;
 }
 
-Mixed ring(Real radius)
+Mixed ring(Mixed mixed, Real radius)
 {
-    Mixed mixed = bowl();
     mixed.rows.push_back(
         {.linear = {0.0, 0.0}, .squares = {1.0, 1.0}, .lower = radius, .upper = biyos::kInfinity});
     return mixed;
@@ -233,6 +233,15 @@ class NodeTest : public testing::Test
         EXPECT_TRUE(solved.evaluation.proved);
         EXPECT_LE(solved.evaluation.bound, optimum + rig.noise(optimum));
         EXPECT_NEAR(solved.evaluation.bound, dual, rig.noise(dual));
+    }
+
+    static void expect_reached(Rig &rig, const NodeResult &solved)
+    {
+        EXPECT_EQ(solved.evaluation.outcome, Outcome::Bounded);
+        EXPECT_FALSE(solved.evaluation.proved);
+        ASSERT_TRUE(solved.converged);
+        ASSERT_TRUE(solved.point);
+        EXPECT_TRUE(identical(solved.evaluation.bound, rig.problem.objective(*solved.point)));
     }
 
     static void expect_held(Real centre, Real lower, Real upper, Real objective)
@@ -413,6 +422,20 @@ TEST_F(NodeTest, Unsettled)
     }
 }
 
+TEST_F(NodeTest, Stopped)
+{
+    for (const int limit : kEarly)
+    {
+        SCOPED_TRACE(limit);
+        Rig rig(built(ring(bowl(), kOutside)), {.limit = limit});
+        const NodeResult solved = rig.solve(kLower, kUpper);
+        EXPECT_FALSE(solved.converged);
+        EXPECT_TRUE(solved.evaluation.proved);
+        EXPECT_TRUE(std::isfinite(solved.evaluation.bound));
+        expect_valid(rig, solved, kLower, kUpper);
+    }
+}
+
 TEST_F(NodeTest, Refuted)
 {
     for (const int limit : kEarly)
@@ -473,15 +496,49 @@ TEST_F(NodeTest, Drifted)
 
 TEST_F(NodeTest, Row)
 {
-    Rig rig(built(ring(1.0)));
+    Rig rig(built(ring(bowl(), 1.0)));
     const NodeResult solved = rig.solve(kLower, kUpper);
-    EXPECT_TRUE(solved.evaluation.proved);
-    expect_valid(rig, solved, kLower, kUpper);
+    expect_reached(rig, solved);
+    const Real reached = solved.evaluation.bound;
+    EXPECT_LE(solved.evaluation.exact, reached);
+    EXPECT_NEAR(solved.evaluation.exact, reached, 1e-5);
+}
+
+TEST_F(NodeTest, Active)
+{
+    for (const Mixed &mixed : {bowl(), flipped(), free()})
+    {
+        for (const bool presolve : kPresolve)
+        {
+            SCOPED_TRACE(presolve);
+            Rig rig(built(ring(mixed, kOutside)), {.presolve = presolve});
+            const biyos::tree::Box whole = rig.node.box().value();
+            const NodeResult solved = rig.solve(whole.lower(), whole.upper());
+            expect_reached(rig, solved);
+            EXPECT_LT(solved.evaluation.exact, solved.evaluation.bound);
+            EXPECT_LT(rig.node.exact(rig.timing), solved.evaluation.bound);
+        }
+    }
+}
+
+TEST_F(NodeTest, Unraised)
+{
+    const Mixed mixed{
+        .columns = {biyos::test::integer(0.0, 4.0)},
+        .linear = {1.0},
+        .squares = {},
+        .rows = {{.linear = {0.0}, .squares = {1.0}, .lower = 6.0, .upper = biyos::kInfinity}},
+        .sense = biyos::ObjectiveSense::Minimize};
+    Rig rig(built(mixed));
+    const biyos::tree::Box whole = rig.node.box().value();
+    const NodeResult solved = rig.solve(whole.lower(), whole.upper());
+    expect_reached(rig, solved);
+    EXPECT_NEAR(solved.evaluation.bound, std::sqrt(6.0), 1e-5);
 }
 
 TEST_F(NodeTest, Local)
 {
-    Rig rig(built(ring(50.0)));
+    Rig rig(built(ring(bowl(), 50.0)));
     const NodeResult solved = rig.solve(kLower, kUpper);
     EXPECT_EQ(solved.evaluation.outcome, Outcome::Infeasible);
     EXPECT_FALSE(solved.evaluation.proved);
@@ -494,7 +551,7 @@ TEST_F(NodeTest, LocalPoint)
     for (const bool presolve : kPresolve)
     {
         SCOPED_TRACE(presolve);
-        Rig rig(built(ring(50.0)), {.presolve = presolve});
+        Rig rig(built(ring(bowl(), 50.0)), {.presolve = presolve});
         const NodeResult solved = rig.solve(kFixed, kFixed);
         EXPECT_EQ(solved.evaluation.outcome, Outcome::Infeasible);
         EXPECT_FALSE(solved.evaluation.proved);
