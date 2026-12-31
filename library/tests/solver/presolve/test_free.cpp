@@ -1,3 +1,4 @@
+#include "biyos/biyos.h"
 #include "core/env/env.hpp"
 #include "core/events/event.hpp"
 #include "core/numbers.hpp"
@@ -411,6 +412,7 @@ TEST_F(FreeTest, Leading)
 
 TEST_F(FreeTest, Callback)
 {
+    env.options().set_int(Option::Stopping, BIYOS_STOP_KKT);
     expect_unchanged(convex(), called(convex()));
 }
 

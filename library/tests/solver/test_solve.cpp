@@ -929,6 +929,7 @@ TEST_P(SolveTest, Curved)
 
 TEST_P(SolveTest, Once)
 {
+    env.options().set_int(Option::Stopping, BIYOS_STOP_KKT);
     solve(biyos::test::exponential());
     EXPECT_EQ(spans.count(kClaim), 1U);
     EXPECT_EQ(spans.count(kBound), 1U);
