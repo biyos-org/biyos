@@ -23,6 +23,7 @@
 #include "ipm/kkt/augmented.hpp"
 #include "ipm/newton/entries.hpp"
 #include "ipm/pairs/penalty.hpp"
+#include "ipm/solve.hpp"
 #include "ipm/step/boundary.hpp"
 #include "ipm/utils/probe.hpp"
 #include "ipm/utils/trial.hpp"

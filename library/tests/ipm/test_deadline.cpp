@@ -11,6 +11,7 @@
 #include "edges.hpp"
 #include "ipm/engine.hpp"
 #include "ipm/form/form.hpp"
+#include "ipm/solve.hpp"
 #include "problems.hpp"
 #include "quadratic.hpp"
 #include "solver/bricks.hpp"

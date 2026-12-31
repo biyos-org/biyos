@@ -12,6 +12,7 @@
 #include "edges.hpp"
 #include "ipm/engine.hpp"
 #include "ipm/form/form.hpp"
+#include "ipm/solve.hpp"
 #include "lines.hpp"
 #include "model/evaluation/evaluation.hpp"
 #include "model/model.hpp"

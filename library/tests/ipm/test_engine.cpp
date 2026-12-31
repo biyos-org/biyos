@@ -30,6 +30,7 @@
 #include "ipm/form/relaxation.hpp"
 #include "ipm/globalize/globalize.hpp"
 #include "ipm/kkt/kkt.hpp"
+#include "ipm/solve.hpp"
 #include "ipm/step/boundary.hpp"
 #include "ipm/step/step.hpp"
 #include "ipm/utils/nonfinite.hpp"

@@ -26,6 +26,7 @@
 #include "ipm/restore/feasibility.hpp"
 #include "ipm/restore/restore.hpp"
 #include "ipm/restore/unrestored.hpp"
+#include "ipm/solve.hpp"
 #include "problems.hpp"
 #include "quadratic.hpp"
 #include "shaped.hpp"

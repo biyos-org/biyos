@@ -20,6 +20,7 @@
 #include "ipm/engine.hpp"
 #include "ipm/form/form.hpp"
 #include "ipm/form/iterate.hpp"
+#include "ipm/solve.hpp"
 #include "ipm/step/step.hpp"
 #include "pair.hpp"
 #include "problems.hpp"

@@ -807,25 +807,4 @@ Outcome Engine::outcome()
     return last;
 }
 
-Outcome solve(Form &form,
-              std::span<const Real> start,
-              const Registry &registry,
-              const Lookup &lookup,
-              Stopping preset,
-              const Deadline &deadline,
-              Timing timing,
-              Exit *referee)
-{
-    const Timer timer(timing.stream, timing.tree, "ipm", "engine");
-    Engine engine(form,
-                  roles_of(registry, lookup, form, timing),
-                  registry,
-                  lookup,
-                  preset,
-                  stopping::slots_of(preset),
-                  deadline,
-                  timing);
-    return engine.run(start, referee);
-}
-
 }

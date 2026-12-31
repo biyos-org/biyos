@@ -210,13 +210,4 @@ class Engine
     bool shift_noted_ = false;
 };
 
-Outcome solve(Form &form,
-              std::span<const Real> start,
-              const Registry &registry,
-              const Lookup &lookup,
-              Stopping preset,
-              const Deadline &deadline,
-              Timing timing,
-              Exit *referee);
-
 }
