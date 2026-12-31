@@ -2,6 +2,7 @@
 
 #include "core/env/error.hpp"
 #include "core/numbers.hpp"
+#include "linalg/dense/diagonal.hpp"
 #include "linalg/dense/tile.hpp"
 #include "linalg/numeric/budget.hpp"
 #include "linalg/numeric/store.hpp"

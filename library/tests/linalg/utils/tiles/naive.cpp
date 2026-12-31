@@ -1,6 +1,7 @@
 #include "tiles/naive.hpp"
 
 #include "core/numbers.hpp"
+#include "linalg/dense/diagonal.hpp"
 #include "linalg/dense/tile.hpp"
 #include "linalg/kernel/kernel.hpp"
 #include "linalg/sparse/block.hpp"

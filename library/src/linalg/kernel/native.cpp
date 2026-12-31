@@ -1,6 +1,7 @@
 #include "linalg/kernel/native.hpp"
 
 #include "core/numbers.hpp"
+#include "linalg/dense/diagonal.hpp"
 #include "linalg/dense/tile.hpp"
 #include "linalg/kernel/kernel.hpp"
 #include "linalg/product/product.hpp"

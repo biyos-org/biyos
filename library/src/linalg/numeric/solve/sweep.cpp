@@ -2,6 +2,7 @@
 
 #include "core/numbers.hpp"
 #include "core/timing/timer.hpp"
+#include "linalg/dense/diagonal.hpp"
 #include "linalg/dense/tile.hpp"
 #include "linalg/kernel/kernel.hpp"
 #include "linalg/numeric/solve/work.hpp"

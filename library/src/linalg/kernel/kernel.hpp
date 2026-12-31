@@ -3,6 +3,7 @@
 #include "core/bricks/brick.hpp"
 #include "core/numbers.hpp"
 #include "core/options/options.hpp"
+#include "linalg/dense/diagonal.hpp"
 #include "linalg/dense/tile.hpp"
 
 #include <span>
@@ -12,13 +13,6 @@ namespace biyos::linalg
 {
 
 using Rows = std::span<const Index>;
-
-struct Diagonal
-{
-    std::span<const Real> main;
-    std::span<const Real> below;
-    std::span<const Index> sizes;
-};
 
 class Kernel : public Brick
 {

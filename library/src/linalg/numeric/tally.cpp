@@ -2,8 +2,8 @@
 
 #include "core/numbers.hpp"
 #include "core/numeric/zero.hpp"
+#include "linalg/dense/diagonal.hpp"
 #include "linalg/factor/factor.hpp"
-#include "linalg/kernel/kernel.hpp"
 #include "linalg/numeric/store.hpp"
 #include "linalg/pivot/pivot.hpp"
 

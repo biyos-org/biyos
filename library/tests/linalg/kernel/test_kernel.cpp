@@ -6,6 +6,7 @@
 #include "core/options/options.hpp"
 #include "draws.hpp"
 #include "environment.hpp"
+#include "linalg/dense/diagonal.hpp"
 #include "linalg/dense/tile.hpp"
 #include "linalg/kernel/blas.hpp"
 #include "linalg/kernel/kernel.hpp"

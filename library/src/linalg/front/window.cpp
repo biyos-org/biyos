@@ -3,6 +3,7 @@
 #include "core/env/error.hpp"
 #include "core/numbers.hpp"
 #include "core/text/text.hpp"
+#include "linalg/dense/diagonal.hpp"
 #include "linalg/dense/interchange.hpp"
 #include "linalg/dense/tile.hpp"
 #include "linalg/front/step.hpp"
