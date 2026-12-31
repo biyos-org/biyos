@@ -228,8 +228,12 @@ Result continuous(const Root &root, const Method &method, const Deadline &deadli
     ipm::Form form = ipm::Form::build(root.postsolve.presolved, lookup, timing);
     nlp::Policies policies = nlp::policies_of(registry, lookup, method.preset, lifted);
     nlp::Referee referee(form, root.postsolve, problem, root.measure, lookup, policies, timing);
-    ipm::Outcome outcome =
-        outcome_of(form, problem, referee, policies.accept, root, method, deadline, timing);
+    const Attempt attempt{.form = form,
+                          .problem = problem,
+                          .referee = referee,
+                          .exit = referee,
+                          .policy = policies.accept};
+    ipm::Outcome outcome = outcome_of(attempt, root, method, deadline, timing);
     Point point = referee.recover(outcome);
     certify(outcome.report, point, root.model, problem, problem.variable_bounds(), lookup, timing);
     const Report verified = referee.verify(point);

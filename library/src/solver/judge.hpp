@@ -14,10 +14,16 @@
 namespace biyos::solver
 {
 
-ipm::Outcome outcome_of(ipm::Form &form,
-                        ipm::Problem &problem,
-                        nlp::Referee &referee,
-                        stopping::Policy &policy,
+struct Attempt
+{
+    ipm::Form &form;
+    ipm::Problem &problem;
+    nlp::Referee &referee;
+    ipm::Exit &exit;
+    stopping::Policy &policy;
+};
+
+ipm::Outcome outcome_of(const Attempt &attempt,
                         const Root &root,
                         const Method &method,
                         const Deadline &deadline,

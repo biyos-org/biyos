@@ -79,13 +79,11 @@ Ending ending_of(const Report &verified, ipm::Problem &problem, const Point &poi
 }
 
 std::optional<ipm::Outcome> judge(const Model &model,
-                                  ipm::Form &form,
-                                  ipm::Problem &problem,
-                                  nlp::Referee &referee,
-                                  stopping::Policy &policy,
+                                  const Attempt &attempt,
                                   const Deadline &deadline,
                                   Timing timing)
 {
+    const auto &[form, problem, referee, exit, policy] = attempt;
     if (form.counts().variables != 0)
     {
         return std::nullopt;
@@ -117,28 +115,24 @@ std::optional<ipm::Outcome> judge(const Model &model,
 
 }
 
-ipm::Outcome outcome_of(ipm::Form &form,
-                        ipm::Problem &problem,
-                        nlp::Referee &referee,
-                        stopping::Policy &policy,
+ipm::Outcome outcome_of(const Attempt &attempt,
                         const Root &root,
                         const Method &method,
                         const Deadline &deadline,
                         Timing timing)
 {
-    if (std::optional<ipm::Outcome> judged =
-            judge(root.model, form, problem, referee, policy, deadline, timing))
+    if (std::optional<ipm::Outcome> judged = judge(root.model, attempt, deadline, timing))
     {
         return *std::move(judged);
     }
-    return ipm::solve(form,
+    return ipm::solve(attempt.form,
                       root.lifted.start,
                       method.registry,
                       method.lookup,
                       method.preset,
                       deadline,
                       timing,
-                      &referee);
+                      &attempt.exit);
 }
 
 }

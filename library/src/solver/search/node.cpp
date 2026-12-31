@@ -284,14 +284,12 @@ ipm::Outcome NodeSolve::solved(std::span<const Real> lower,
     run_.reset();
     map(lower, upper);
     Run &run = run_.emplace(*this, timing);
-    ipm::Outcome outcome = outcome_of(run.form,
-                                      run.back,
-                                      run.referee,
-                                      policies_.accept,
-                                      root_,
-                                      method_,
-                                      deadline,
-                                      timing);
+    const Attempt attempt{.form = run.form,
+                          .problem = run.back,
+                          .referee = run.referee,
+                          .exit = run.referee,
+                          .policy = policies_.accept};
+    ipm::Outcome outcome = outcome_of(attempt, root_, method_, deadline, timing);
     point_ = run.referee.recover(outcome);
     certify(outcome.report,
             point_,
