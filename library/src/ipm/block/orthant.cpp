@@ -259,6 +259,18 @@ Real Orthant::slope(std::span<const Real> u, std::span<const Real> du) const noe
     return sum;
 }
 
+void Orthant::rounding(std::span<const Real> u,
+                       std::span<const Real> w,
+                       std::span<Real> out) const noexcept
+{
+    const std::span<const Real> bounds = selection().offsets;
+    for (std::size_t k = 0; k < u.size(); ++k)
+    {
+        const Real largest = std::abs(bounds[k]) + u[k];
+        out[k] = Tolerances::roundoff(largest * w[k]);
+    }
+}
+
 void Orthant::gaps(std::span<const Real> u,
                    std::span<const Real> w,
                    Real mu,

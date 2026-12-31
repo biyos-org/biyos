@@ -180,6 +180,16 @@ void Blocks::gaps(std::span<const Real> u,
     }
 }
 
+void Blocks::rounding(std::span<const Real> u,
+                      std::span<const Real> w,
+                      std::span<Real> out) const noexcept
+{
+    for (Index k = 0; k < count(); ++k)
+    {
+        block(k).rounding(slice(u, k), slice(w, k), slice(out, k));
+    }
+}
+
 Index Blocks::widen(std::span<const Real> u, Real floor) noexcept
 {
     return orthant_->widen(slice(u, 0), floor);

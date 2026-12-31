@@ -62,6 +62,7 @@ void primal(const Form &form,
             std::span<const Real> s,
             std::span<Real> out) noexcept;
 Real stationarity_of(const Parts &dual) noexcept;
+Real stationarity_of(const Parts &dual, const Parts &rounding) noexcept;
 std::vector<stopping::Entry> entries_of(const Bounds &bounds);
 std::vector<stopping::Entry> entries_of(const Records &records);
 void measure(const Form &form,
@@ -77,6 +78,11 @@ void measure_noise(const Form &form,
                    const Iterate &iterate,
                    const Tolerances &tolerances,
                    Residuals &noise) noexcept;
+void measure_rounding(const Form &form,
+                      const Blocks &blocks,
+                      const Values &values,
+                      const Iterate &iterate,
+                      Residuals &rounding) noexcept;
 
 class Recorder
 {
@@ -87,6 +93,9 @@ class Recorder
                             const Iterate &iterate,
                             const Residuals &residuals,
                             Timing timing);
+    stopping::Record beyond(stopping::Record record,
+                            const Residuals &residuals,
+                            const Residuals &rounding) noexcept;
     Real share(const Values &values, const Iterate &iterate) noexcept;
     Real share(const Values &values, std::span<const Real> x) noexcept;
 
@@ -112,9 +121,11 @@ class Recorder
     std::vector<Real> gaps_;
     Parts net_;
     std::vector<Real> charges_;
+    std::vector<Real> margins_;
     Farkas farkas_;
     std::vector<stopping::Entry> bounds_;
     std::vector<stopping::Entry> rows_;
+    std::vector<stopping::Entry> near_;
 };
 
 }
