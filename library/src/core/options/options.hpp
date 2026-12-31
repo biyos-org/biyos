@@ -89,6 +89,7 @@ enum class Option
     PresolveDuplicate = BIYOS_OPT_PREDUP,
     PropPasses = BIYOS_OPT_PROPPASSES,
     PropTighten = BIYOS_OPT_PROPTIGHTEN,
+    PresolveFree = BIYOS_OPT_PREFREE,
 };
 
 enum class OptionKind

@@ -23,6 +23,7 @@ function(biyos_add_test name)
 endfunction()
 
 biyos_add_test(test_core
+    core/basis/test_status.cpp
     core/bricks/test_registry.cpp
     core/env/test_check.cpp
     core/env/test_env.cpp
@@ -447,6 +448,9 @@ biyos_add_test(test_solver
     solver/pinned/test_fit.cpp
     solver/pinned/test_standing.cpp
     solver/pinned/test_vacant.cpp
+    solver/presolve/test_free.cpp
+    solver/presolve/test_presolve.cpp
+    solver/presolve/test_presolved.cpp
     solver/propagate/test_solve.cpp
     solver/ray/test_corrected.cpp
     solver/ray/test_farkas.cpp
@@ -456,8 +460,6 @@ biyos_add_test(test_solver
     solver/test_audit.cpp
     solver/test_lagrangian.cpp
     solver/test_point.cpp
-    solver/test_presolve.cpp
-    solver/test_presolved.cpp
     solver/test_problem.cpp
     solver/test_refuse.cpp
     solver/test_solve.cpp
@@ -541,6 +543,7 @@ biyos_add_test(test_presolve
     presolve/reduce/test_duplicate.cpp
     presolve/reduce/test_empty.cpp
     presolve/reduce/test_fixed.cpp
+    presolve/reduce/test_free.cpp
     presolve/reduce/test_reduce.cpp
     presolve/reduce/test_singleton.cpp
     presolve/test_band.cpp

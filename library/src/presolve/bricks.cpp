@@ -6,6 +6,7 @@
 #include "presolve/reduce/duplicate.hpp"
 #include "presolve/reduce/empty.hpp"
 #include "presolve/reduce/fixed.hpp"
+#include "presolve/reduce/free.hpp"
 #include "presolve/reduce/reduce.hpp"
 #include "presolve/reduce/singleton.hpp"
 
@@ -16,6 +17,11 @@ namespace biyos::presolve
 
 namespace
 {
+
+std::unique_ptr<Presolver> make_free(const Lookup &)
+{
+    return std::make_unique<Free>();
+}
 
 std::unique_ptr<Presolver> make_fixed(const Lookup &)
 {
@@ -41,6 +47,7 @@ std::unique_ptr<Presolver> make_duplicate(const Lookup &lookup)
 
 void add_bricks(Registry &registry)
 {
+    registry.add<Presolver>("free", {}, make_free);
     registry.add<Presolver>("fixed", {}, make_fixed);
     registry.add<Presolver>("empty", {}, make_empty);
     registry.add<Presolver>("singleton", {}, make_singleton);

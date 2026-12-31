@@ -22,6 +22,7 @@ add_library(biyos_internal ${internal_kind}
     cones/rotated.cpp
     cones/second.cpp
     cones/wide.cpp
+    core/basis/status.cpp
     core/bricks/registry.cpp
     core/env/check.cpp
     core/env/env.cpp
@@ -420,6 +421,7 @@ add_library(biyos_internal ${internal_kind}
     presolve/reduce/duplicate.cpp
     presolve/reduce/empty.cpp
     presolve/reduce/fixed.cpp
+    presolve/reduce/free.cpp
     presolve/reduce/reduce.cpp
     presolve/reduce/singleton.cpp
     presolve/statuses.cpp

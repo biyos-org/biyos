@@ -12,28 +12,12 @@ namespace biyos::simplex
 namespace
 {
 
+using basis::nearest;
 using basis::Status;
 
 [[noreturn]] void refuse(const std::string &reason)
 {
     throw Error(ErrorKind::Internal, "basis repair", reason);
-}
-
-Status nearest(Real lower, Real upper, Real value) noexcept
-{
-    switch (kind_of(lower, upper))
-    {
-    case Kind::Fixed:
-    case Kind::Lower:
-        return Status::Lower;
-    case Kind::Upper:
-        return Status::Upper;
-    case Kind::Free:
-        return Status::Zero;
-    case Kind::Boxed:
-        return upper - value < value - lower ? Status::Upper : Status::Lower;
-    }
-    return Status::Lower;
 }
 
 Status fit(Real lower, Real upper, std::optional<Status> given) noexcept

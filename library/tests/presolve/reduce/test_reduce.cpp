@@ -49,7 +49,7 @@ using biyos::test::sides_of;
 using biyos::test::slack_corner;
 
 constexpr std::array<Real, 4> kGradient{2.0, -2.0, -2.0, 1.0};
-constexpr std::array<Real, 4> kRowsAtSolution{-1.0, 0.0, 0.0, -0.5};
+constexpr std::array<Real, 5> kRowsAtSolution{-1.0, 0.0, 0.0, -0.5, 0.0};
 constexpr std::array<Real, 4> kBoundsAtSolution{3.0, 0.0, 0.0, 1.0};
 constexpr Index kBooked = 3;
 constexpr std::array kStatuses{Status::Basic, Status::Lower, Status::Upper, Status::Zero};
@@ -82,6 +82,10 @@ Reduction every_brick_fires()
              .terms = {{.variable = 1, .coefficient = 2.0}},
              .lower = -kInfinity,
              .upper = 4.0},
+        Line{.constant = 0.0,
+             .terms = {{.variable = 1, .coefficient = 1.0}, {.variable = 2, .coefficient = -1.0}},
+             .lower = -kInfinity,
+             .upper = kInfinity},
     };
     Reduction reduction = reduction_of(biyos::test::model_of(columns, lines));
     reduction.matrix.book(kBooked);
@@ -165,7 +169,7 @@ class ReductionTest : public Contract<Presolver, presolve_env>
     ReductionTest()
     {
         biyos::presolve::Queue changes;
-        brick_->reduce({.rows = {0, 1, 2, 3}, .columns = {0, 1, 2, 3}}, reduction_, changes);
+        brick_->reduce({.rows = {0, 1, 2, 3, 4}, .columns = {0, 1, 2, 3}}, reduction_, changes);
     }
 
     void forward(const Multipliers &multipliers) const
@@ -216,7 +220,7 @@ TEST_P(ReductionTest, Fires)
 
 TEST_P(ReductionTest, KnownPoint)
 {
-    std::array<Real, 4> lambda = kRowsAtSolution;
+    std::array<Real, 5> lambda = kRowsAtSolution;
     std::array<Real, 4> z = kBoundsAtSolution;
     const Multipliers multipliers{.rows = lambda, .bounds = z};
     forward(multipliers);
@@ -227,7 +231,7 @@ TEST_P(ReductionTest, KnownPoint)
 
 TEST_P(ReductionTest, Residual)
 {
-    std::array<Real, 4> lambda{0.5, 0.25, 0.375, 0.625};
+    std::array<Real, 5> lambda{0.5, 0.25, 0.375, 0.625, 0.875};
     std::array<Real, 4> z{0.75, -0.5, 0.125, 0.25};
     const Multipliers multipliers{.rows = lambda, .bounds = z};
     const std::vector<Real> before = residual_of(reduction_.matrix, multipliers);
