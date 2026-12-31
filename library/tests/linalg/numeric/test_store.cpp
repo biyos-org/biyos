@@ -41,6 +41,9 @@ const std::vector<Index> kPermutation{2, 0, 1};
 const std::vector<Real> kMain{5.0, 6.0};
 const std::vector<Real> kBelow{0.0, 0.0};
 const std::vector<Index> kSizes{1, 1};
+const std::vector<Real> kPairMain{2.0, 3.0};
+const std::vector<Real> kPairBelow{7.0, 0.0};
+const std::vector<Index> kPairSizes{2};
 
 Block front_of(Index n)
 {
@@ -64,6 +67,25 @@ Elimination elimination_of(Index count)
                           .sizes = std::span(kSizes).first(biyos::to_size(count))},
             .counts = {},
             .claim = biyos::linalg::Report::Claim::Exact};
+}
+
+Elimination paired()
+{
+    return {.count = 2,
+            .permutation = kPermutation,
+            .d = Diagonal{.main = kPairMain, .below = kPairBelow, .sizes = kPairSizes},
+            .counts = {},
+            .claim = biyos::linalg::Report::Claim::Exact};
+}
+
+void expect_diagonal(const Diagonal &d,
+                     const std::vector<Real> &main,
+                     const std::vector<Real> &below,
+                     const std::vector<Index> &sizes)
+{
+    EXPECT_TRUE(std::ranges::equal(d.main, main));
+    EXPECT_TRUE(std::ranges::equal(d.below, below));
+    EXPECT_TRUE(std::ranges::equal(d.sizes, sizes));
 }
 
 bool same(std::span<const Index> a, const std::vector<Index> &b)
@@ -196,6 +218,24 @@ TEST(StoreTest, Join)
     EXPECT_EQ(store.usage(0).values, Offset{6});
     EXPECT_EQ(store.usage(1).values, Offset{0});
     EXPECT_EQ(store.position(), 0);
+}
+
+TEST(StoreTest, Diagonal)
+{
+    Store store;
+    store.reserve(kSplit, 5, 3);
+    open_with(store, 0, 0, {7, 8, 9});
+    store.keep(0, paired(), tile_of(front_of(3)));
+    open_with(store, 1, 1, {1, 3, 4});
+    store.keep(1, elimination_of(1), tile_of(front_of(3)));
+    expect_diagonal(store.diagonal(0), kPairMain, kPairBelow, kPairSizes);
+    expect_diagonal(store.diagonal(1), {5.0}, {0.0}, {1});
+    store.join(0, std::vector<Index>{0});
+    open_with(store, 1, 2, {1, 3, 4});
+    store.keep(2, elimination_of(2), tile_of(front_of(3)));
+    expect_diagonal(store.diagonal(0), kPairMain, kPairBelow, kPairSizes);
+    expect_diagonal(store.diagonal(1), {5.0}, {0.0}, {1});
+    expect_diagonal(store.diagonal(2), kMain, kBelow, kSizes);
 }
 
 TEST(StoreTest, Region)

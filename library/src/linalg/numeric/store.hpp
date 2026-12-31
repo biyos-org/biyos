@@ -20,6 +20,8 @@ struct Panel
     Index summed;
     Index count;
     Index position;
+    Index pivot;
+    Index pivots;
     Index shelf;
 
     Index contribution() const noexcept { return front - count; }
@@ -54,6 +56,7 @@ class Store
     const Panel &panel(Index node) const noexcept;
     std::span<const Index> rows(Index node) const noexcept;
     Tile<const Real> factor(Index node) const;
+    Diagonal diagonal(Index node) const noexcept;
     Diagonal diagonal() const noexcept;
     std::span<const Index> order() const noexcept;
 
@@ -84,10 +87,10 @@ class Store
         void reserve(Index size);
     };
 
-    Pivots &pivots_of(const Panel &panel) noexcept;
+    bool joined(const Panel &panel) const noexcept;
     void permute(Panel &panel, std::span<const Index> permutation);
     void copy(Panel &panel, Tile<const Real> front);
-    void place(const Panel &panel, const Diagonal &d);
+    void place(Panel &panel, const Diagonal &d);
 
     std::vector<Panel> panels_;
     std::vector<Region> regions_{Region{}};
