@@ -1,6 +1,7 @@
 #include "core/numbers.hpp"
 #include "core/numeric/identical.hpp"
 #include "core/stopping/convergence/optgap.hpp"
+#include "core/stopping/stopping.hpp"
 #include "mixed.hpp"
 #include "model/model.hpp"
 #include "oracle.hpp"
@@ -14,6 +15,7 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <optional>
 #include <span>
 #include <utility>
 #include <vector>
@@ -37,6 +39,7 @@ struct Region
 
 constexpr std::uint64_t kModels = 24;
 constexpr std::uint64_t kNearInteger = 243;
+constexpr int kProved = 21;
 
 Mixed flipped(Mixed mixed)
 {
@@ -64,6 +67,14 @@ Mixed varied(std::uint64_t seed)
     {
         biyos::test::add_free(engine, mixed);
     }
+    return seed % 2 == 0 ? mixed : flipped(std::move(mixed));
+}
+
+Mixed curved(std::uint64_t seed)
+{
+    biyos::test::Engine engine(seed);
+    Mixed mixed = biyos::test::drawn(engine);
+    biyos::test::add_curves(engine, mixed);
     return seed % 2 == 0 ? mixed : flipped(std::move(mixed));
 }
 
@@ -95,66 +106,72 @@ Region region_of(const Visit &visit, const biyos::tree::Box &root, const Mixed &
     return region;
 }
 
-void expect_bounds(Rig &rig, Oracle &oracle, const Mixed &mixed, const Recorder &recorder)
+struct Explored
 {
-    for (const Visit &visit : recorder.visits)
+    Explored(Mixed drawn, bool presolve)
+        : mixed(std::move(drawn)), rig(biyos::test::built(mixed), {.presolve = presolve}),
+          explorer(rig.node, rig.env.registry(), rig.lookup, rig.deadline, rig.timing),
+          recorder(explorer), search(rig.env.registry(), rig.lookup, rig.node.box()),
+          result(search.run(recorder, rig.deadline, rig.timing)),
+          oracle(mixed, {.presolve = !presolve})
+    {
+    }
+
+    Mixed mixed;
+    Rig rig;
+    biyos::solver::search::Explorer explorer;
+    Recorder recorder;
+    biyos::tree::Search search;
+    biyos::tree::Result result;
+    Oracle oracle;
+};
+
+void expect_bounds(Explored &explored)
+{
+    Rig &rig = explored.rig;
+    for (const Visit &visit : explored.recorder.visits)
     {
         const biyos::tree::Evaluation &evaluation = visit.evaluation;
-        if (!evaluation.proved || evaluation.outcome == biyos::tree::Outcome::Unresolved)
+        const Region region = region_of(visit, rig.node.box().value(), explored.mixed);
+        const Real best = explored.oracle.best(region.lower, region.upper);
+        if (!std::isfinite(best))
         {
             continue;
         }
-        const Region region = region_of(visit, rig.node.box().value(), mixed);
-        const Real best = oracle.best(region.lower, region.upper);
-        if (evaluation.outcome == biyos::tree::Outcome::Infeasible)
+        const Real highest = best + rig.noise(best);
+        EXPECT_LE(evaluation.exact, highest);
+        if (evaluation.proved && evaluation.outcome != biyos::tree::Outcome::Unresolved)
         {
-            EXPECT_FALSE(std::isfinite(best));
-        }
-        else if (std::isfinite(best))
-        {
-            EXPECT_LE(evaluation.bound, best + rig.noise(best));
+            EXPECT_LE(evaluation.bound, highest);
         }
     }
 }
 
-void expect_optimum(Rig &rig,
-                    Oracle &oracle,
-                    const Mixed &mixed,
-                    std::span<const Real> incumbent,
-                    const biyos::tree::Result &result)
+void expect_optimum(Explored &explored)
 {
-    const Region whole = whole_of(mixed);
-    const Real best = oracle.best(whole.lower, whole.upper);
+    Rig &rig = explored.rig;
+    const Region whole = whole_of(explored.mixed);
+    const Real best = explored.oracle.best(whole.lower, whole.upper);
+    const std::optional<biyos::stopping::Incumbent> &incumbent = explored.result.tree.incumbent;
     if (!std::isfinite(best))
     {
-        EXPECT_FALSE(result.tree.incumbent);
+        EXPECT_FALSE(incumbent);
         return;
     }
-    ASSERT_TRUE(result.tree.incumbent);
-    const Real found = result.tree.incumbent->objective;
+    ASSERT_TRUE(incumbent);
+    const Real found = incumbent->objective;
     const biyos::stopping::OptimalityGap gap(rig.lookup);
     EXPECT_LE(found, best + gap.allowance(found) + rig.noise(best));
-    EXPECT_GE(found, oracle.floor(whole.lower, whole.upper));
-    expect_accepted(rig, mixed, incumbent, found);
+    EXPECT_GE(found, explored.oracle.floor(whole.lower, whole.upper));
+    expect_accepted(rig, explored.mixed, explored.explorer.incumbent(), found);
 }
 
 void explore(std::uint64_t seed)
 {
     SCOPED_TRACE(seed);
-    const Mixed mixed = varied(seed);
-    const bool presolve = seed % 4 < 2;
-    Rig rig(biyos::test::built(mixed), {.presolve = presolve});
-    biyos::solver::search::Explorer explorer(rig.node,
-                                             rig.env.registry(),
-                                             rig.lookup,
-                                             rig.deadline,
-                                             rig.timing);
-    Recorder recorder(explorer);
-    biyos::tree::Search search(rig.env.registry(), rig.lookup, rig.node.box());
-    const biyos::tree::Result result = search.run(recorder, rig.deadline, rig.timing);
-    Oracle oracle(mixed, {.presolve = !presolve});
-    expect_optimum(rig, oracle, mixed, explorer.incumbent(), result);
-    expect_bounds(rig, oracle, mixed, recorder);
+    Explored explored(varied(seed), seed % 4 < 2);
+    expect_optimum(explored);
+    expect_bounds(explored);
 }
 
 TEST(OracleTest, Enumerated)
@@ -168,6 +185,23 @@ TEST(OracleTest, Enumerated)
 TEST(OracleTest, NearInteger)
 {
     explore(kNearInteger);
+}
+
+TEST(OracleTest, Curved)
+{
+    int proved = 0;
+    for (std::uint64_t seed = 0; seed < kModels; ++seed)
+    {
+        SCOPED_TRACE(seed);
+        Explored explored(curved(seed), seed % 4 < 2);
+        expect_bounds(explored);
+        if (explored.result.report.claim == biyos::Claim::Global)
+        {
+            expect_optimum(explored);
+            ++proved;
+        }
+    }
+    EXPECT_GE(proved, kProved);
 }
 
 }

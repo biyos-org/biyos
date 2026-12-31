@@ -232,6 +232,21 @@ void add_free(Engine &engine, Mixed &mixed)
     }
 }
 
+void add_curves(Engine &engine, Mixed &mixed)
+{
+    for (Variable &column : mixed.columns)
+    {
+        if (column.kind == VariableKind::Continuous)
+        {
+            column = integer(-1.0, 1.0);
+        }
+    }
+    for (Mixed::Row &row : mixed.rows)
+    {
+        row.squares = drawn_values(engine, mixed.columns.size(), -1.0, 1.0);
+    }
+}
+
 void expect_feasible(const Tolerances &tolerances, const Mixed &mixed, std::span<const Real> x)
 {
     ASSERT_EQ(x.size(), mixed.columns.size());
