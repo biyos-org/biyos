@@ -226,6 +226,19 @@ TEST(OpenTest, Excess)
     }
 }
 
+TEST(OpenTest, Unproved)
+{
+    Harness harness(chain(1.0, sided(1.0)));
+    Bound bound = harness.bound(harness.proved(false));
+    harness.sides.front() = {.lower = false, .upper = true};
+    const std::array rows{1.0, 1.0};
+    const std::optional<Openings> found =
+        bound.openings(harness.node(kZeros, rows), harness.timing);
+    ASSERT_TRUE(found);
+    EXPECT_TRUE(std::ranges::equal(found->rows, std::array{0.0, 1.0}));
+    EXPECT_EQ(columns_of(*found), (std::vector<Index>{1}));
+}
+
 TEST(OpenTest, Nothing)
 {
     Harness harness(chain(1.0, continuous(-1.0, 1.0)));
