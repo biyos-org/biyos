@@ -59,23 +59,33 @@ using biyos::tree::Result;
 constexpr unsigned kInstances = 20;
 constexpr Index kDepth = 6;
 
+struct Told
+{
+    std::vector<Entry> entries;
+    std::vector<Real> incumbents;
+};
+
 class Recorded final : public NodeSelector
 {
   public:
-    explicit Recorded(std::vector<Entry> &entries) : entries_(entries) {}
+    explicit Recorded(Told &told) : told_(told) {}
 
     void open(const Entry &entry) override
     {
-        entries_.push_back(entry);
+        told_.entries.push_back(entry);
         best_.open(entry);
     }
 
     void close(const Entry &entry) override { best_.close(entry); }
 
-    std::optional<Index> next() const override { return best_.next(); }
+    std::optional<Index> next(Real incumbent) const override
+    {
+        told_.incumbents.push_back(incumbent);
+        return best_.next(incumbent);
+    }
 
   private:
-    std::vector<Entry> &entries_;
+    Told &told_;
     Best best_;
 };
 
@@ -89,7 +99,7 @@ class Stack final : public NodeSelector
         std::erase_if(entries_, [&entry](const Entry &open) { return open.slot == entry.slot; });
     }
 
-    std::optional<Index> next() const override
+    std::optional<Index> next(Real) const override
     {
         if (entries_.empty())
         {
@@ -107,7 +117,7 @@ class SearchTest : public biyos::test::SearchFixture
   protected:
     void record()
     {
-        choose("recorded", [this](const Lookup &) { return std::make_unique<Recorded>(entries_); });
+        choose("recorded", [this](const Lookup &) { return std::make_unique<Recorded>(told_); });
     }
 
     Result solved(const Knapsack &knapsack)
@@ -116,7 +126,7 @@ class SearchTest : public biyos::test::SearchFixture
         return searched(greedy, kItems);
     }
 
-    std::vector<Entry> entries_;
+    Told told_;
 };
 
 }
@@ -175,10 +185,30 @@ TEST_F(SearchTest, Estimates)
 {
     record();
     scripted({{bounded(0.0), 2}, {infeasible(true), 0}, {infeasible(true), 0}});
-    ASSERT_EQ(entries_.size(), 3U);
-    EXPECT_EQ(entries_[0].estimate, -kInfinity);
-    EXPECT_EQ(entries_[1].estimate, 7.0);
-    EXPECT_EQ(entries_[2].estimate, 8.0);
+    const std::vector<Entry> &entries = told_.entries;
+    ASSERT_EQ(entries.size(), 3U);
+    EXPECT_EQ(entries[0].estimate, -kInfinity);
+    EXPECT_EQ(entries[1].estimate, 7.0);
+    EXPECT_EQ(entries[2].estimate, 8.0);
+}
+
+TEST_F(SearchTest, Parents)
+{
+    record();
+    scripted({{bounded(0.0), 2}, {infeasible(true), 0}, {bounded(1.0), 1}, {infeasible(true), 0}});
+    const std::vector<Entry> &entries = told_.entries;
+    ASSERT_EQ(entries.size(), 4U);
+    EXPECT_EQ(entries[0].parent, -1);
+    EXPECT_EQ(entries[1].parent, entries[0].slot);
+    EXPECT_EQ(entries[2].parent, entries[0].slot);
+    EXPECT_EQ(entries[3].parent, entries[2].slot);
+}
+
+TEST_F(SearchTest, Incumbents)
+{
+    record();
+    scripted({{bounded(0.0), 2}, {bounded(1.0, kFound), 0}, {infeasible(true), 0}});
+    EXPECT_EQ(told_.incumbents, (std::vector<Real>{kInfinity, kInfinity, kFound.objective}));
 }
 
 TEST_F(SearchTest, Slots)
@@ -187,7 +217,7 @@ TEST_F(SearchTest, Slots)
     Halving explorer(kDepth, 0.0);
     const Result result = searched(explorer, kDepth);
     EXPECT_EQ(result.tree.nodes, (2 << kDepth) - 1);
-    EXPECT_LE((std::ranges::max)(entries_, {}, &Entry::slot).slot, 2 * kDepth);
+    EXPECT_LE((std::ranges::max)(told_.entries, {}, &Entry::slot).slot, 2 * kDepth);
 }
 
 TEST(CandidateTest, Order)

@@ -21,6 +21,7 @@ namespace
 Entry entry_of(Index slot, const Node &node, Real bound) noexcept
 {
     return {.id = node.id,
+            .parent = node.parent,
             .depth = node.depth,
             .bound = bound,
             .estimate = node.estimate,
@@ -117,7 +118,7 @@ Result Search::ended()
 Index Search::selected(Timing timing) const
 {
     const Timer timer(timing.stream, timing.tree, "tree", "select");
-    return *selector_->next();
+    return *selector_->next(incumbent());
 }
 
 void Search::visit(Explorer &explorer, Index slot, Stream stream)
@@ -246,11 +247,11 @@ void Search::refresh()
     tree_.bound = (std::min)(closed_.pruning, found);
     tree_.proven = (std::min)(closed_.proven, found);
     tree_.refuted = closed_.refuted;
-    if (const std::optional<Index> slot = open_.next())
+    if (const std::optional<Index> slot = open_.next(found))
     {
         tree_.bound = (std::min)(tree_.bound, store_.node(*slot).bound);
     }
-    if (const std::optional<Index> slot = proven_.next())
+    if (const std::optional<Index> slot = proven_.next(found))
     {
         tree_.proven = (std::min)(tree_.proven, store_.node(*slot).proven);
     }

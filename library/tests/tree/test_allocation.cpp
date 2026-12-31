@@ -257,6 +257,7 @@ Entry entry_at(Index slot)
 {
     return {
         .id = to_size(slot),
+        .parent = -1,
         .depth = slot % kDepth,
         .bound = 1.0,
         .estimate = 0.0,
@@ -271,7 +272,7 @@ std::size_t spent(Best &best)
     {
         best.open(entry_at(slot));
     }
-    while (const std::optional<Index> slot = best.next())
+    while (const std::optional<Index> slot = best.next(kInf))
     {
         best.close(entry_at(*slot));
     }

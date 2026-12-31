@@ -79,7 +79,7 @@ class Drive
     std::vector<std::uint64_t> drained()
     {
         std::vector<std::uint64_t> ids;
-        while (const std::optional<Index> slot = best_.next())
+        while (const std::optional<Index> slot = best_.next(kInfinity))
         {
             const auto found = std::ranges::find(open_, *slot, &Entry::slot);
             EXPECT_NE(found, open_.end());
@@ -112,6 +112,7 @@ class Drive
         const Index slot = free_.empty() ? next_slot_++ : take_free();
         const Entry entry{
             .id = next_id_++,
+            .parent = -1,
             .depth = static_cast<Index>(draw(kMostDepth + 1)),
             .bound = kBounds[draw(kBounds.size())],
             .estimate = 0.0,
@@ -141,11 +142,11 @@ class Drive
     {
         if (open_.empty())
         {
-            EXPECT_EQ(best_.next(), std::nullopt);
+            EXPECT_EQ(best_.next(kInfinity), std::nullopt);
             return;
         }
         const Entry least = *std::ranges::min_element(open_, sorted_before);
-        EXPECT_EQ(best_.next(), least.slot);
+        EXPECT_EQ(best_.next(kInfinity), least.slot);
     }
 
     std::mt19937_64 engine_;
@@ -158,7 +159,14 @@ class Drive
 
 Entry entry_of(std::uint64_t id, Index depth, Real bound, Index slot)
 {
-    return Entry{.id = id, .depth = depth, .bound = bound, .estimate = 0.0, .slot = slot};
+    return {
+        .id = id,
+        .parent = -1,
+        .depth = depth,
+        .bound = bound,
+        .estimate = 0.0,
+        .slot = slot,
+    };
 }
 
 std::unique_ptr<Env> tree_env()
@@ -197,7 +205,7 @@ TEST(SelectorTest, Ties)
         best.open(entry);
     }
     std::vector<Index> order;
-    while (const std::optional<Index> slot = best.next())
+    while (const std::optional<Index> slot = best.next(kInfinity))
     {
         order.push_back(*slot);
         best.close(entries[to_size(*slot)]);
@@ -208,7 +216,7 @@ TEST(SelectorTest, Ties)
 TEST(SelectorTest, Refused)
 {
     Best best;
-    EXPECT_EQ(best.next(), std::nullopt);
+    EXPECT_EQ(best.next(kInfinity), std::nullopt);
     best.open(entry_of(0, 0, 1.0, 2));
     EXPECT_EQ(failure([&] { best.open(entry_of(1, 0, 1.0, 2)); }),
               "internal error: best selector: slot 2 is already open");
@@ -232,7 +240,7 @@ TEST(SelectorTest, StaleRefused)
     best.open(entry_of(5, 3, 1.0, 2));
     EXPECT_EQ(failure([&] { best.close(stale); }),
               "internal error: best selector: slot 2 holds node 5, not 0");
-    EXPECT_EQ(best.next(), 2);
+    EXPECT_EQ(best.next(kInfinity), 2);
 }
 
 TEST(SelectorTest, Choice)

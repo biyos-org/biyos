@@ -14,6 +14,7 @@ namespace biyos::tree
 struct Entry
 {
     std::uint64_t id;
+    Index parent;
     Index depth;
     Real bound;
     Real estimate;
@@ -28,7 +29,7 @@ class NodeSelector : public Brick
 
     virtual void open(const Entry &entry) = 0;
     virtual void close(const Entry &entry) = 0;
-    virtual std::optional<Index> next() const = 0;
+    virtual std::optional<Index> next(Real incumbent) const = 0;
 };
 
 }

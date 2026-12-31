@@ -15,7 +15,7 @@ class Best final : public NodeSelector
   public:
     void open(const Entry &entry) override;
     void close(const Entry &entry) override;
-    std::optional<Index> next() const override;
+    std::optional<Index> next(Real incumbent) const override;
 
   private:
     std::size_t position_of(const Entry &entry) const;

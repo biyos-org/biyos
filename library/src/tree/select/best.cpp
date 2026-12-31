@@ -76,7 +76,7 @@ void Best::close(const Entry &entry)
     sink(at);
 }
 
-std::optional<Index> Best::next() const
+std::optional<Index> Best::next(Real) const
 {
     if (heap_.empty())
     {
