@@ -42,6 +42,7 @@ using biyos::Error;
 using biyos::ErrorKind;
 using biyos::identical;
 using biyos::Index;
+using biyos::kExactBand;
 using biyos::kInfinity;
 using biyos::kLargest;
 using biyos::kTiniest;
@@ -383,6 +384,48 @@ TEST_F(FormTest, Slacks)
     const Form built = form(problem);
     expect_close(built.relaxed().s.lower, {-1.0 - 1e-8, -kInfinity});
     expect_close(built.relaxed().s.upper, {kInfinity, 4.0 + 4e-8});
+}
+
+TEST_F(FormTest, Spread)
+{
+    Quadratic problem = sample();
+    const Form built = form(problem);
+    const Form wide = built.spread(0.5, Lookup(options));
+    EXPECT_EQ(built.layout().rows.slots, (std::vector<Index>{kNone, 0, 1}));
+    EXPECT_EQ(wide.layout().rows.slots, (std::vector<Index>{0, 1, 2}));
+    EXPECT_EQ(wide.layout().variables.slots, built.layout().variables.slots);
+    expect_close(wide.relaxed().x.lower, {-5e-7, -kInfinity});
+    expect_close(wide.relaxed().x.upper, {1.0 + 5e-7, kInfinity});
+    expect_close(wide.relaxed().s.lower, {3.0 - 1.5e-6, -1.0 - 5e-7, -kInfinity});
+    expect_close(wide.relaxed().s.upper, {3.0 + 1.5e-6, kInfinity, 4.0 + 2e-6});
+    EXPECT_EQ(wide.original().rows.box.lower, built.original().rows.box.lower);
+    EXPECT_EQ(wide.original().rows.box.upper, built.original().rows.box.upper);
+}
+
+TEST_F(FormTest, SpreadPinned)
+{
+    const Function objective{.linear = {0.0}, .quadratic = {}};
+    const std::vector<Bound> variables{{.lower = -kInfinity, .upper = kInfinity}};
+    const Function function{.linear = {1.0}, .quadratic = {}};
+    const std::vector<Row> rows{
+        {.function = function, .bound = {.lower = 1.0, .upper = 1.0, .own = kExactBand}},
+        {.function = function, .bound = {.lower = 1.0, .upper = 1.0}}};
+    Quadratic problem{objective, variables, rows};
+    const Form wide = form(problem).spread(0.5, Lookup(options));
+    EXPECT_EQ(wide.layout().rows.slots, (std::vector<Index>{kNone, 0}));
+    EXPECT_EQ(wide.relaxed().targets[0], 1.0);
+}
+
+TEST_F(FormTest, SpreadInner)
+{
+    Quadratic problem = sample();
+    const Form outer = form(problem);
+    Quadratic other = sample();
+    const Form wide = outer.spread(0.5, Lookup(options));
+    const Form inner = Form::build(other, wide, Lookup(options), timing);
+    EXPECT_EQ(inner.layout().rows.slots, wide.layout().rows.slots);
+    EXPECT_EQ(inner.layout().variables.slots, wide.layout().variables.slots);
+    expect_close(inner.relaxed().s.lower, {3.0 - 3e-8, -1.0 - 1e-8, -kInfinity});
 }
 
 TEST_F(FormTest, Loosened)
