@@ -1,0 +1,130 @@
+#include "biyos/biyos.h"
+#include "core/env/env.hpp"
+#include "core/env/status.hpp"
+#include "core/numbers.hpp"
+#include "core/numeric/limits.hpp"
+#include "core/options/options.hpp"
+#include "formula.hpp"
+#include "mixed.hpp"
+#include "model/model.hpp"
+#include "model/session/session.hpp"
+#include "models.hpp"
+#include "solver/bricks.hpp"
+#include "solver/result.hpp"
+#include "solver/solve.hpp"
+
+#include <gtest/gtest.h>
+
+#include <array>
+#include <cmath>
+#include <vector>
+
+namespace
+{
+
+using biyos::Claim;
+using biyos::Constraint;
+using biyos::Env;
+using biyos::Index;
+using biyos::kInfinity;
+using biyos::Model;
+using biyos::Offset;
+using biyos::Option;
+using biyos::Real;
+using biyos::Session;
+using biyos::TerminationStatus;
+using biyos::Variable;
+using biyos::solver::Result;
+using biyos::test::affine;
+using biyos::test::continuous;
+using biyos::test::formula_model;
+using biyos::test::integer;
+using biyos::test::Nodes;
+using biyos::test::power;
+using biyos::test::unary;
+
+constexpr Index kColumns = 12;
+constexpr int kFar = 1000000;
+constexpr Real kReach = 3.0;
+constexpr Real kStep = 0.125;
+
+template <int Centre> Offset squares(Model &model, Nodes x)
+{
+    std::vector<Offset> terms;
+    std::vector<Real> weights{0.0};
+    for (const Offset column : x)
+    {
+        const Real shift = kStep * static_cast<Real>(terms.size());
+        terms.push_back(power(model, affine(model, shift - Centre, {column}, {1.0}), 2.0));
+        weights.push_back(1.0);
+    }
+    return model.add_node(BIYOS_OP_SUM, terms, weights);
+}
+
+Offset coupled(Model &model, Nodes x)
+{
+    const Offset sum = affine(model, -kFar, {x[0], x[1]}, {1.0, 1.0});
+    const Offset gap = affine(model, 0.0, {x[0], x[1]}, {1.0, -1.0});
+    return affine(model, 0.0, {power(model, sum, 2.0), power(model, gap, 2.0)}, {1.0, 1.0});
+}
+
+Offset valley(Model &model, Nodes x)
+{
+    return affine(model, 0.0, {unary(model, BIYOS_OP_EXP, x[0]), x[0]}, {1.0, -2.0});
+}
+
+Offset exponential(Model &model, Nodes x)
+{
+    return unary(model, BIYOS_OP_EXP, x[0]);
+}
+
+std::vector<Variable> around(Real centre, Index columns)
+{
+    return std::vector<Variable>(biyos::to_size(columns),
+                                 continuous(centre - kReach, centre + kReach));
+}
+
+class ProvedTest : public testing::Test
+{
+  protected:
+    void SetUp() override { biyos::solver::add_bricks(env.registry(), env.pool()); }
+
+    Result solve(const Model &model)
+    {
+        Session session(env);
+        session.change() = model;
+        return biyos::solver::solve(session);
+    }
+
+    Env env;
+};
+
+TEST_F(ProvedTest, Squares)
+{
+    env.options().set_int(Option::Stopping, BIYOS_STOP_GAP);
+    const std::array models{formula_model(around(1.0, kColumns), {squares<1>}),
+                            formula_model(around(kFar, kColumns), {squares<kFar>}),
+                            formula_model(around(kFar / 2, 2), {coupled})};
+    for (const Model &model : models)
+    {
+        const Result result = solve(model);
+        EXPECT_EQ(result.termination, TerminationStatus::Optimal);
+        EXPECT_EQ(result.claim, Claim::Global);
+        EXPECT_LE(result.bound, result.objective);
+    }
+}
+
+TEST_F(ProvedTest, Infeasible)
+{
+    env.options().set_bool(Option::PropTighten, false);
+    const std::array rows{
+        Constraint{.function = 1, .lower = -kInfinity, .upper = std::exp(-kReach) / 2.0}};
+    std::vector<Variable> columns = around(0.0, 1);
+    columns.push_back(integer(0.0, 1.0));
+    const Result result = solve(formula_model(columns, {valley, exponential}, rows));
+    EXPECT_EQ(result.termination, TerminationStatus::Infeasible);
+    EXPECT_EQ(result.claim, Claim::Global);
+    EXPECT_EQ(result.bound, kInfinity);
+}
+
+}

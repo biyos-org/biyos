@@ -105,7 +105,7 @@ TEST(NonlinearTest, Outside)
     Harness harness(cube());
     const std::array x{-2.0, 0.5};
     const Estimate estimate = harness.estimate(x, {});
-    EXPECT_FALSE(estimate.proved);
+    EXPECT_TRUE(estimate.proved);
     EXPECT_LE(estimate.value, harness.brute(kCubeWindow));
 }
 

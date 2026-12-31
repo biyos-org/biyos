@@ -9,6 +9,7 @@
 #include "model/model.hpp"
 #include "relax/prover.hpp"
 #include "solver/nlp/build/problem.hpp"
+#include "solver/nlp/enclosures.hpp"
 #include "solver/nlp/lagrangian.hpp"
 #include "solver/nlp/magnitude.hpp"
 
@@ -75,15 +76,21 @@ class Bound
     std::optional<Openings> openings(const Node &node, Timing timing);
 
   private:
+    struct Split
+    {
+        Weights kept;
+        std::optional<Enclosed> rest;
+    };
+
     void place(const Node &node);
     bool fits(std::size_t row, Real y) const noexcept;
-    void restore(std::span<const Real> rows) noexcept;
-    Real side(std::size_t row) const noexcept;
-    bool provable() const noexcept;
+    Real side(std::size_t row, Real y) const noexcept;
+    bool mixed() const noexcept;
     bool partial(std::span<const Real> rows) const noexcept;
     Estimate least(std::span<const Real> rows);
     bool stationary(Real residual, std::span<const Real> rows);
-    Real lagrangian(const Weights &weights, Products &charge);
+    Split shares_of(const Weights &weights);
+    Real lagrangian(const Split &split, Products &charge);
     Estimate dual(const Weights &weights);
 
     Problem &problem_;
@@ -95,7 +102,11 @@ class Bound
     Records box_;
     Lagrangian lagrangian_;
     std::vector<Real> x_;
+    std::optional<Enclosures> enclosures_;
+    std::vector<Part> parts_;
     std::vector<Real> multipliers_;
+    std::vector<Real> covered_;
+    std::vector<Real> kept_;
     std::vector<Real> none_;
     std::vector<Real> values_;
     std::vector<Products> slopes_;
