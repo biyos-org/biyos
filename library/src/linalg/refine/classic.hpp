@@ -18,6 +18,22 @@ namespace biyos::linalg
 class Classic final : public Refining
 {
   private:
+    struct Problem
+    {
+        const Operator &a;
+        const Inverse &inverse;
+        std::span<const Real> b;
+        std::span<Real> x;
+        Residual &residual;
+        Timing timing;
+    };
+
+    struct Held
+    {
+        Judge::Verdict verdict;
+        Index steps;
+    };
+
     void reserve(Index size, Index steps) override;
     Refinement do_refine(const Operator &a,
                          const Inverse &inverse,
@@ -34,6 +50,10 @@ class Classic final : public Refining
                          const Settings &settings,
                          Residual &residual,
                          Timing timing) override;
+    bool open(const Held &held, const Settings &settings) const noexcept;
+    bool improved(const Problem &problem, Index steps, Held &held);
+    void correct(const Problem &problem, const Settings &settings, Held &held);
+    void extend(const Problem &problem, const Settings &settings, Held &held);
 
     Judge judge_;
     Krylov krylov_;

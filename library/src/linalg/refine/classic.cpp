@@ -76,35 +76,72 @@ Refinement Classic::do_settle(const Operator &a,
                               Timing timing)
 {
     using Outcome = Refinement::Outcome;
-    Refinement result = do_refine(a, inverse, b, x, settings, residual, timing);
-    if (result.outcome == Outcome::Converged)
-    {
-        return result;
-    }
-    const Backward backward = residual.measure(a, b, x);
+    const Problem problem{a, inverse, b, x, residual, timing};
+    const Backward first = residual.measure(a, b, x);
     judge_.aim(residual, b, leeway, settings.target);
-    Judge::Verdict kept = judge_.verdict(backward, residual.values());
-    Index steps = krylov_.width();
-    while (kept.norm > judge_.stop() && steps == krylov_.width() && result.steps < settings.cap)
-    {
-        std::ranges::copy(x, previous_.begin());
-        const Krylov::System system{a, inverse, residual.values(), judge_.units()};
-        const Krylov::Limits limits{.stop = judge_.stop(), .steps = settings.cap - result.steps};
-        steps = krylov_.run(system, limits, x, timing);
-        const Judge::Verdict next = judge_.verdict(residual.measure(a, b, x), residual.values());
-        if (!(next.norm < kept.norm))
-        {
-            std::ranges::copy(previous_, x.begin());
-            break;
-        }
-        kept = next;
-        result.steps += steps;
-    }
-    result.backward = kept.backward;
-    const bool converged = kept.backward.worst() <= settings.target;
+    Held held{.verdict = judge_.verdict(first, residual.values()), .steps = 0};
+    correct(problem, settings, held);
+    extend(problem, settings, held);
+    const Backward &backward = held.verdict.backward;
+    const bool converged = backward.worst() <= settings.target;
     const Outcome taken = converged ? Outcome::Converged : Outcome::Stalled;
-    result.outcome = judge_.accepts(kept) ? taken : Outcome::Refused;
-    return result;
+    return {
+        .steps = held.steps,
+        .backward = backward,
+        .outcome = judge_.accepts(held.verdict) ? taken : Outcome::Refused,
+    };
+}
+
+bool Classic::open(const Held &held, const Settings &settings) const noexcept
+{
+    return !judge_.accepts(held.verdict) && held.steps < settings.cap;
+}
+
+bool Classic::improved(const Problem &problem, Index steps, Held &held)
+{
+    Residual &residual = problem.residual;
+    const Backward backward = residual.measure(problem.a, problem.b, problem.x);
+    const Judge::Verdict next = judge_.verdict(backward, residual.values());
+    if (!(next.norm < held.verdict.norm))
+    {
+        std::ranges::copy(previous_, problem.x.begin());
+        residual.measure(problem.a, problem.b, problem.x);
+        return false;
+    }
+    held = {.verdict = next, .steps = held.steps + steps};
+    return true;
+}
+
+void Classic::correct(const Problem &problem, const Settings &settings, Held &held)
+{
+    Real bar = held.verdict.norm;
+    while (open(held, settings) && held.verdict.norm <= bar)
+    {
+        bar = settings.ratio * held.verdict.norm;
+        std::ranges::copy(problem.x, previous_.begin());
+        problem.residual.correct(problem.inverse, problem.x, problem.timing);
+        if (!improved(problem, 1, held))
+        {
+            return;
+        }
+    }
+}
+
+void Classic::extend(const Problem &problem, const Settings &settings, Held &held)
+{
+    Index steps = krylov_.width();
+    while (open(held, settings) && steps == krylov_.width())
+    {
+        std::ranges::copy(problem.x, previous_.begin());
+        steps = krylov_.run({problem.a, problem.inverse, problem.residual.values(), judge_.units()},
+                            {.stop = judge_.stop(), .steps = settings.cap - held.steps},
+                            problem.x,
+                            problem.timing);
+        if (!improved(problem, steps, held))
+        {
+            return;
+        }
+    }
 }
 
 }

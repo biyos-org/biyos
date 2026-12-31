@@ -396,18 +396,24 @@ class NormalTest : public testing::TestWithParam<std::string>
         expect_agree(expected.w, direction.w);
     }
 
-    Products recorded(Refinement::Outcome outcome, Delta delta, Delta kept)
+    Products aimed(Refinement::Outcome outcome, Delta delta, Delta kept)
     {
-        Products normal;
-        Products augmented;
-        Normal system(std::make_unique<Recording>(normal, outcome),
+        Products products;
+        Normal system(std::make_unique<Recording>(products, outcome),
                       kSettings,
                       Tolerances(lookup),
                       std::nullopt);
+        run(system, delta, kept);
+        return products;
+    }
+
+    Products recorded(Refinement::Outcome outcome, Delta delta, Delta kept)
+    {
+        const Products normal = aimed(outcome, delta, kept);
+        Products augmented;
         Augmented reference(std::make_unique<Recording>(augmented, outcome),
                             kSettings,
                             Tolerances(lookup));
-        run(system, delta, kept);
         run(reference, delta, kept);
         expect_agree(augmented.applied, normal.applied);
         expect_agree(augmented.magnitude, normal.magnitude);
@@ -452,12 +458,6 @@ class NormalTest : public testing::TestWithParam<std::string>
         return normal->expected();
     }
 
-    Refinement refined(Correction &correction)
-    {
-        EXPECT_TRUE(corrected(correction).has_value());
-        return kkt.solve(model->residuals, kMu, model->direction, timing).refinement.value();
-    }
-
     std::unique_ptr<Env> env = linalg_env();
     Lookup lookup{env->options()};
     int factors = 0;
@@ -475,8 +475,8 @@ class NormalTest : public testing::TestWithParam<std::string>
 
 TEST_P(NormalTest, Linear)
 {
-    const Newton newton = solved(kDelta);
-    EXPECT_EQ(newton.delta.w, kDelta.w);
+    const Newton newton = solved(kPrimal);
+    EXPECT_EQ(newton.delta.w, kPrimal.w);
     EXPECT_EQ(newton.inertia, kkt.expected());
     expect_reference(kPrimal);
 }
@@ -484,14 +484,14 @@ TEST_P(NormalTest, Linear)
 TEST_P(NormalTest, Separable)
 {
     use(separable(diagonal_of({2.0, 0.0, 1.0})));
-    solved(kDelta);
+    solved(kPrimal);
     expect_reference(kPrimal);
 }
 
 TEST_P(NormalTest, Shifted)
 {
-    solved({.w = 1e-2, .c = 1e-3});
-    expect_reference(kPrimal);
+    solved(kSmall);
+    expect_reference(kSmall);
 }
 
 TEST_P(NormalTest, Distant)
@@ -527,7 +527,7 @@ TEST_P(NormalTest, Folded)
 {
     add({1, 1});
     solved(kDelta);
-    expect_reference(kPrimal);
+    expect_reference(kDelta);
 }
 
 TEST_P(NormalTest, Unconstrained)
@@ -535,19 +535,19 @@ TEST_P(NormalTest, Unconstrained)
     use(unconstrained());
     ASSERT_EQ(model->form.counts().rows, 0);
     solved(kDelta);
-    expect_reference(kPrimal);
+    expect_reference(kDelta);
 }
 
 TEST_P(NormalTest, Refined)
 {
-    const Refinement refinement = solved(kDelta).refinement.value();
+    const Refinement refinement = solved(kPrimal).refinement.value();
     EXPECT_EQ(refinement.outcome, Refinement::Outcome::Converged);
     EXPECT_LE(refinement.backward.worst(), kTarget);
 }
 
 TEST_P(NormalTest, Refine)
 {
-    solved(kDelta);
+    solved(kPrimal);
     const Iterate first = model->direction;
     Iterate &direction = model->direction;
     const Refinement refinement =
@@ -562,7 +562,7 @@ TEST_P(NormalTest, Restart)
 {
     for (const auto part : {&Iterate::x, &Iterate::s, &Iterate::lambda})
     {
-        solved(kDelta);
+        solved(kPrimal);
         const Iterate first = model->direction;
         Iterate &direction = model->direction;
         std::ranges::fill(direction.*part, 0.0);
@@ -612,16 +612,16 @@ TEST_P(NormalTest, Settled)
 
 TEST_P(NormalTest, Convex)
 {
-    solved(kSmall);
-    expect_reference(kPrimal);
+    const Products plain = aimed(Refinement::Outcome::Converged, kPrimal, {});
+    const Products bare = aimed(Refinement::Outcome::Converged, kSmall, {.w = 0.5, .c = 0.25});
+    expect_change(plain, bare, {});
 }
 
 TEST_P(NormalTest, Stray)
 {
     use(stray());
     solved(kLift);
-    const Delta proximal{.w = kLift.w, .c = 0.0};
-    expect_reference(proximal, proximal);
+    expect_reference(kLift);
 }
 
 TEST_P(NormalTest, Withdrawn)
@@ -708,9 +708,11 @@ TEST_P(NormalTest, Raised)
 {
     use(separable(diagonal_of({-6.0, 0.0, 1.0})));
     Fixed fixed;
-    const Refinement refinement = refined(fixed);
-    EXPECT_EQ(refinement.outcome, Refinement::Outcome::Converged);
-    EXPECT_LE(refinement.backward.worst(), kTarget);
+    const std::optional<Delta> delta = corrected(fixed);
+    ASSERT_TRUE(delta.has_value());
+    EXPECT_GT(delta->w, kDelta.w);
+    kkt.solve(model->residuals, kMu, model->direction, timing);
+    expect_reference(*delta, fixed.retained(*delta));
 }
 
 TEST_P(NormalTest, Dense)
@@ -719,7 +721,7 @@ TEST_P(NormalTest, Dense)
     const Offset bordered = factored(covered(kTall, kTall));
     EXPECT_LE(bordered - plain, 2 * (kTall + 1));
     solved(kDelta);
-    expect_reference(kPrimal);
+    expect_reference(kDelta);
 }
 
 TEST_P(NormalTest, Rankless)

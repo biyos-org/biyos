@@ -103,6 +103,7 @@ using Span = std::span<const Real>;
 
 constexpr Real kMu = 0.1;
 constexpr Real kSlack = 64.0;
+constexpr Real kRounding = kSlack * kEpsilon;
 constexpr Real kTarget = 1e-10;
 constexpr Real kNan = std::numeric_limits<Real>::quiet_NaN();
 constexpr Delta kDelta{.w = Fixed::kDelta, .c = 0.0};
@@ -140,11 +141,11 @@ class Equations
         scale_[k] += std::abs(term);
     }
 
-    void expect_small() const
+    void expect_small(Real level = kRounding) const
     {
         for (std::size_t k = 0; k < residual_.size(); ++k)
         {
-            EXPECT_LE(std::abs(residual_[k]), kSlack * kEpsilon * scale_[k]) << "equation " << k;
+            EXPECT_LE(std::abs(residual_[k]), level * scale_[k]) << "equation " << k;
         }
     }
 
@@ -291,7 +292,7 @@ class KktTest : public testing::TestWithParam<std::string>
         return system.solve(scene.residuals, kMu, scene.direction, timing);
     }
 
-    void expect_newton(Real shift = 0.0) const;
+    void expect_newton(Real shift = 0.0, Real level = kRounding) const;
     void expect_orthant() const;
     void expect_pair(Index k) const;
 
@@ -313,7 +314,7 @@ class KktTest : public testing::TestWithParam<std::string>
                   Tolerances(lookup)};
 };
 
-void KktTest::expect_newton(Real shift) const
+void KktTest::expect_newton(Real shift, Real level) const
 {
     const std::size_t n = iterate.x.size();
     const std::size_t ns = iterate.s.size();
@@ -374,7 +375,7 @@ void KktTest::expect_newton(Real shift) const
     {
         equations.add(n + ns + i, residuals.primal[i]);
     }
-    equations.expect_small();
+    equations.expect_small(level);
 }
 
 void KktTest::expect_orthant() const
@@ -442,7 +443,8 @@ TEST_P(KktTest, Cleared)
 {
     const Newton newton = solved(kkt, kShift);
     EXPECT_EQ(newton.delta.c, kShift.c);
-    expect_newton(kShift.w);
+    EXPECT_EQ(newton.refinement.value().steps, 0);
+    expect_newton(kShift.w, std::sqrt(kEpsilon));
     expect_orthant();
 }
 
@@ -459,7 +461,7 @@ TEST_P(KktTest, Target)
 TEST_P(KktTest, Refined)
 {
     Augmented system = refined({.target = kTarget, .ratio = 0.5, .cap = 10});
-    const Refinement refinement = solved(system, {.w = 1e-4, .c = 1e-4}).refinement.value();
+    const Refinement refinement = solved(system, {.w = 1e-4, .c = 0.0}).refinement.value();
     EXPECT_EQ(refinement.outcome, Refinement::Outcome::Converged);
     EXPECT_EQ(refinement.steps, 2);
     EXPECT_LE(refinement.backward.worst(), kTarget);

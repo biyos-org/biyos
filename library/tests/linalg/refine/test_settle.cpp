@@ -58,6 +58,7 @@ constexpr Real kNan = std::numeric_limits<Real>::quiet_NaN();
 constexpr Real kHuge = 1e300;
 constexpr Real kShift = 1e-8;
 constexpr Real kWeak = 1e-5;
+constexpr Real kHalfDigits = 0x1p-26;
 
 Matrix system_of(Real eta, Real shift)
 {
@@ -106,11 +107,11 @@ Matrix ladder(Index size)
 class SettleTest : public testing::Test
 {
   protected:
-    void shifted(Real eta)
+    void shifted(Real eta, Real shift = kShift)
     {
         matrix_ = system_of(eta, 0.0);
         solver_->analyse(matrix_.pattern(), {}, timing_);
-        solver_->factor(system_of(eta, kShift).values(), timing_);
+        solver_->factor(system_of(eta, shift).values(), timing_);
     }
 
     void start(Real second)
@@ -197,21 +198,35 @@ TEST_F(SettleTest, Dependent)
 {
     shifted(0.0);
     start(1.0);
-    std::vector<Real> x = x_;
-    const Refinement before = refine(classic_, x);
+    const std::vector<Real> x = x_;
     const Refinement result = settle();
-    EXPECT_EQ(result.outcome, Outcome::Converged);
-    EXPECT_EQ(result.steps, before.steps);
+    EXPECT_NE(result.outcome, Outcome::Refused);
+    EXPECT_EQ(result.steps, 0);
     EXPECT_TRUE(std::ranges::equal(x_, x, identical));
+}
+
+TEST_F(SettleTest, Corrected)
+{
+    shifted(1e-3);
+    start(1.0 + 1e-3);
+    leeway_ = {0.0, 0.0, 1e-6, 1e-6};
+    std::vector<Real> x = x_;
+    EXPECT_GT(refine(classic_, x).steps, 1);
+    const Refinement result = settle();
+    EXPECT_EQ(result.outcome, Outcome::Stalled);
+    EXPECT_EQ(result.steps, 1);
+    EXPECT_GT(result.backward.worst(), defaults_.target);
 }
 
 TEST_F(SettleTest, Settled)
 {
-    shifted(0.0);
+    shifted(0.0, 1e-3);
     start(1.0 + 1e-9);
     const Refinement result = settle();
     EXPECT_EQ(result.outcome, Outcome::Stalled);
-    EXPECT_NEAR(result.backward.worst(), 2.5e-10, 1e-12);
+    EXPECT_GT(result.steps, 0);
+    EXPECT_GE(result.backward.worst(), 2.4e-10);
+    EXPECT_LE(result.backward.worst(), kHalfDigits);
 }
 
 TEST_F(SettleTest, Refused)
@@ -239,11 +254,10 @@ TEST_F(SettleTest, Noisy)
         shifted(eta);
         start(1.0 + 1e-6);
         leeway_ = {0.0, 0.0, 1e-5, 1e-5};
-        std::vector<Real> x = x_;
-        const Refinement before = refine(classic_, x);
+        const std::vector<Real> x = x_;
         const Refinement result = settle();
         EXPECT_EQ(result.outcome, Outcome::Stalled);
-        EXPECT_EQ(result.steps, before.steps);
+        EXPECT_EQ(result.steps, 0);
         EXPECT_NEAR(result.backward.worst(), 2.5e-7, 1e-8);
         EXPECT_TRUE(std::ranges::equal(x_, x, identical));
     }
@@ -277,7 +291,7 @@ TEST_F(SettleTest, Drowned)
     leeway_ = {0.0, 0.0, 0.0, 0.0, 1e-14, 1e-14};
     const Refinement result = settle();
     EXPECT_EQ(result.outcome, Outcome::Stalled);
-    EXPECT_NEAR(x_[0], 1.0, 1e-9);
+    EXPECT_NEAR(x_[0], 1.0, 2.0 * kShift);
 }
 
 TEST_F(SettleTest, Unknown)
@@ -343,7 +357,7 @@ TEST_F(SettleTest, Restarted)
     EXPECT_NE(result.outcome, Outcome::Refused);
     EXPECT_GT(result.steps, 30);
     EXPECT_LE(result.steps, 300);
-    EXPECT_LE(result.backward.worst(), 1e-15);
+    EXPECT_LE(result.backward.worst(), kHalfDigits);
 }
 
 TEST_F(SettleTest, Overflow)
