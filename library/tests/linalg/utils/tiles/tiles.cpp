@@ -7,6 +7,7 @@
 
 #include <gtest/gtest.h>
 
+#include <algorithm>
 #include <bit>
 #include <cmath>
 #include <cstddef>
@@ -107,6 +108,16 @@ Tile<Real> inside(Block &block, Index margin)
 Tile<const Real> inside(const Block &block, Index margin)
 {
     return inner(tile_of(block), margin);
+}
+
+Block leading(const Block &block, Index columns)
+{
+    Block narrow(block.rows(), columns);
+    for (Index j = 0; j < columns; ++j)
+    {
+        std::ranges::copy(block.column(j), narrow.column(j).begin());
+    }
+    return narrow;
 }
 
 void expect_same(const Block &have, const Block &want)

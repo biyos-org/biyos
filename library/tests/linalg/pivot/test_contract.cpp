@@ -13,6 +13,7 @@
 
 #include <gtest/gtest.h>
 
+#include <cstdint>
 #include <limits>
 #include <string>
 
@@ -35,13 +36,17 @@ using biyos::test::Harness;
 using biyos::test::Inertia;
 using biyos::test::inertia_after;
 using biyos::test::kSettings;
+using biyos::test::kWide;
 using biyos::test::permuted;
+using biyos::test::quasidefinite;
 using biyos::test::quasidefinite_systems;
 using biyos::test::rebuilt;
 using biyos::test::SignList;
 using biyos::test::signs_of;
 using biyos::test::System;
 
+constexpr std::uint64_t kSeed = 5;
+constexpr Index kLong = 70;
 constexpr Real kNan = std::numeric_limits<Real>::quiet_NaN();
 
 template <typename Pivot> class PivotingTest : public Harness<Pivot>
@@ -98,6 +103,16 @@ TYPED_TEST(PivotingTest, Rebuilt)
             this->expect_rebuilt(rebuilt(front, elimination),
                                  permuted(system.dense, elimination.permutation));
         }
+    }
+}
+
+TYPED_TEST(PivotingTest, Narrow)
+{
+    const System system = quasidefinite(kSeed, kWide);
+    for (const Index summed : {system.dense.rows(), kLong, Index{1}, Index{0}})
+    {
+        const SignList signs = signs_of(system.dense, summed);
+        EXPECT_EQ(this->expect_narrow(system.dense, summed, signs, kSettings), 0);
     }
 }
 
