@@ -10,10 +10,15 @@
 namespace biyos
 {
 
+inline Real coefficient_of(const Graph &graph, Offset product) noexcept
+{
+    return graph.op(product) == Operator::Negation ? -1.0 : graph.constant(product);
+}
+
 template <std::invocable<Real> Scale, std::invocable<Offset> Take>
 void visit_factors(const Graph &graph, Offset product, Scale scale, Take take)
 {
-    scale(graph.constant(product));
+    scale(coefficient_of(graph, product));
     for (const Offset child : graph.children(product))
     {
         const Offset factor = unwrapped(graph, child);

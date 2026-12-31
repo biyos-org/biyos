@@ -16,6 +16,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstddef>
+#include <optional>
 #include <string>
 #include <utility>
 #include <vector>
@@ -90,7 +91,7 @@ class Walk
     void open_power(const Item &item);
     bool shared(const Item &item) const noexcept;
     void push(Offset node, Real factor);
-    void add_monomial(const Monomial &monomial);
+    void add_monomial(const Monomial &monomial, Real factor);
     void add_constant(Real value);
     void add_linear(Index variable, Real coefficient);
     void add_quadratic(Index first, Index second, Real coefficient);
@@ -100,6 +101,7 @@ class Walk
 
     const Graph &graph_;
     const Uses &uses_;
+    Monomials monomials_;
     std::vector<Item> stack_;
     Real constant_ = 0.0;
     std::vector<LinearTerm> linear_;
@@ -110,7 +112,10 @@ class Walk
     bool closed_ = false;
 };
 
-Walk::Walk(const Graph &graph, const Uses &uses) : graph_(graph), uses_(uses) {}
+Walk::Walk(const Graph &graph, const Uses &uses)
+    : graph_(graph), uses_(uses), monomials_(graph, uses)
+{
+}
 
 void Walk::run(Offset node)
 {
@@ -252,24 +257,25 @@ void Walk::open_negation(const Item &item)
 
 void Walk::open_product(const Item &item)
 {
-    const Monomial monomial = monomial_of(graph_, item.node, item.factor);
-    if (monomial.fits && monomial.n_compounds == 0 && monomial.degree <= kDegree)
+    const std::optional<Monomial> &full = monomials_.expand(item.node);
+    if (full && product_fits(item.factor, full->coefficient))
     {
-        add_monomial(monomial);
+        add_monomial(*full, item.factor);
         return;
     }
-    const bool lone = monomial.degree == 0 && monomial.n_compounds == 1;
+    const Monomial monomial = monomial_of(graph_, item.node, item.factor);
+    const bool lone = monomial.degree == 0 && monomial.compounds.size() == 1;
     if (!lone)
     {
         keep(item);
         return;
     }
-    if (!monomial.fits || shared(item))
+    if (!monomial.fits || (!full && shared(item)))
     {
         close(item);
         return;
     }
-    push(monomial.compound, monomial.coefficient);
+    push(monomial.compounds.front(), monomial.coefficient);
 }
 
 void Walk::open_power(const Item &item)
@@ -294,19 +300,20 @@ void Walk::push(Offset node, Real factor)
     stack_.push_back({.node = unwrapped(graph_, node), .factor = factor, .root = false});
 }
 
-void Walk::add_monomial(const Monomial &monomial)
+void Walk::add_monomial(const Monomial &monomial, Real factor)
 {
+    const Real coefficient = factor * monomial.coefficient;
     if (monomial.degree == 0)
     {
-        add_constant(monomial.coefficient);
+        add_constant(coefficient);
         return;
     }
     if (monomial.degree == 1)
     {
-        add_linear(monomial.variables[0], monomial.coefficient);
+        add_linear(monomial.variables[0], coefficient);
         return;
     }
-    add_quadratic(monomial.variables[0], monomial.variables[1], monomial.coefficient);
+    add_quadratic(monomial.variables[0], monomial.variables[1], coefficient);
 }
 
 void Walk::add_constant(Real value)

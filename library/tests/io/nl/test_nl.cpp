@@ -118,6 +118,36 @@ n0
 O0 0
 )";
 
+constexpr std::string_view kFlatProduct = R"(o2
+n0.1
+o2
+v0
+v0
+)";
+
+constexpr std::string_view kLeftProduct = R"(o2
+o2
+n0.1
+v0
+v0
+)";
+
+constexpr std::string_view kRightProduct = R"(o2
+v0
+o2
+v0
+n0.1
+)";
+
+constexpr std::string_view kNegatedProduct = R"(o2
+o16
+o2
+n0.1
+v0
+o16
+v0
+)";
+
 constexpr std::string_view kUnitEnd = R"(r
 3
 b
@@ -245,6 +275,14 @@ b
 3
 )";
 
+Model goal_of(std::string_view expression)
+{
+    std::string tail(kGoalHead);
+    tail += expression;
+    tail += kUnitEnd;
+    return read_sample(tiny_with(tail));
+}
+
 std::vector<VariableKind> kinds_of(const Model &model)
 {
     std::vector<VariableKind> kinds;
@@ -357,6 +395,19 @@ TEST(NlTest, UnitPower)
         EXPECT_EQ(model.quadratic_terms(1, 2).size(), 1);
         EXPECT_EQ(model.roots(1, 2).front(), kNoRoot);
         EXPECT_EQ(difference(model, tiny_wanted(square_of)), "");
+    }
+}
+
+TEST(NlTest, NestedProduct)
+{
+    const Model flat = goal_of(kFlatProduct);
+    ASSERT_EQ(flat.quadratic_terms(1, 2).size(), 1);
+    EXPECT_TRUE(identical(flat.quadratic_terms(1, 2).front().coefficient, 0.1));
+    for (const std::string_view nested : {kLeftProduct, kRightProduct, kNegatedProduct})
+    {
+        const Model model = goal_of(nested);
+        EXPECT_EQ(model.roots(1, 2).front(), kNoRoot);
+        EXPECT_EQ(difference(model, flat), "");
     }
 }
 

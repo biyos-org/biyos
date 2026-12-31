@@ -135,6 +135,42 @@ constexpr std::string_view kScaledNlFile = "g3 1 1 0\n"
                                            "J0 1\n"
                                            "0 0\n";
 
+constexpr std::string_view kSharedNlFile = "g3 1 1 0\n"
+                                           " 2 1 1 0 0\n"
+                                           " 1 1\n"
+                                           " 0 0\n"
+                                           " 2 2 2\n"
+                                           " 0 0 0 1\n"
+                                           " 0 0 0 0 0\n"
+                                           " 2 2\n"
+                                           " 0 0\n"
+                                           " 1 0 0 0 0\n"
+                                           "V2 0 0\n"
+                                           "o2\n"
+                                           "n2\n"
+                                           "v0\n"
+                                           "C0\n"
+                                           "o2\n"
+                                           "v2\n"
+                                           "v1\n"
+                                           "O0 0\n"
+                                           "o0\n"
+                                           "v2\n"
+                                           "v1\n"
+                                           "r\n"
+                                           "1 4\n"
+                                           "b\n"
+                                           "3\n"
+                                           "3\n"
+                                           "k1\n"
+                                           "1\n"
+                                           "J0 2\n"
+                                           "0 0\n"
+                                           "1 0\n"
+                                           "G0 2\n"
+                                           "0 0\n"
+                                           "1 0\n";
+
 using Build = Offset (*)(Model &, Offset);
 
 void expect_points(const Model &model)
@@ -443,7 +479,7 @@ TEST(NlTest, Samples)
 
 TEST(NlTest, Bare)
 {
-    for (const std::string_view text : {kNegatedNlFile, kScaledNlFile})
+    for (const std::string_view text : {kNegatedNlFile, kScaledNlFile, kSharedNlFile})
     {
         const Model model = read_sample(text);
         EXPECT_EQ(difference(model, reread(model)), "") << printed(model);

@@ -375,6 +375,15 @@ TEST(NativeTest, SharedNodes)
     expect_round(model);
 }
 
+TEST(NativeTest, SharedFactor)
+{
+    Model model = built(core());
+    const Offset scaled = product(model, 2.0, {model.add_variable_node(0)});
+    const Offset sum = paired(model, scaled, model.add_variable_node(2));
+    attach(model, {0, 1}, {sum, product(model, 1.0, {scaled, model.add_variable_node(1)})});
+    expect_round(model);
+}
+
 TEST(NativeTest, SharedRange)
 {
     Model model = built(core());
@@ -384,6 +393,17 @@ TEST(NativeTest, SharedRange)
     const Offset tiny = product(model, 1e-310, {three, curved});
     const Offset scaled = product(model, 1e10, {tiny});
     attach(model, {0, 1}, {paired(model, tiny, x), paired(model, scaled, x)});
+    expect_round(model);
+}
+
+TEST(NativeTest, SharedWeight)
+{
+    Model model = built(core());
+    const Offset x = model.add_variable_node(0);
+    const Offset small = product(model, 1e-310, {x});
+    const Offset large = product(model, 1e200, {small});
+    const Offset scaled = product(model, 1e-200, {large});
+    attach(model, {0, 1}, {paired(model, scaled, x), paired(model, large, x)});
     expect_round(model);
 }
 
