@@ -300,6 +300,15 @@ Mixed single(biyos::Variable column, Real cost)
             .sense = ObjectiveSense::Minimize};
 }
 
+Mixed odd()
+{
+    return {.columns = {binary(), binary(), binary()},
+            .linear = {0.0, 0.0, 0.0},
+            .squares = {},
+            .rows = {row({2.0, 2.0, 2.0}, 3.0, 3.0)},
+            .sense = ObjectiveSense::Minimize};
+}
+
 std::vector<Known> convex()
 {
     return {{.mixed = knapsack(), .optimum = 20.0},
@@ -414,6 +423,16 @@ class IntegerTest : public testing::Test
             text += std::string(name) + "=" + value + " ";
         }
         return text;
+    }
+
+    std::vector<int> order() const
+    {
+        std::vector<int> ids;
+        for (const std::string &node : nodes)
+        {
+            ids.push_back(std::stoi(node.substr(node.find('=') + 1)));
+        }
+        return ids;
     }
 
     Result solve(Model model)
@@ -1054,4 +1073,12 @@ TEST_F(IntegerTest, Continuous)
     EXPECT_TRUE(nodes.empty());
     EXPECT_EQ(result.nodes, 0);
     EXPECT_NEAR(result.objective, -7.25, kNear);
+}
+
+TEST_F(IntegerTest, BinaryTies)
+{
+    env.options().set_string(Option::NodeSelect, "best");
+    const Result result = solve(odd());
+    expect_ending(result, kInfeasible);
+    EXPECT_EQ(order(), (std::vector<int>{0, 1, 3, 5, 6, 4, 2, 7, 9, 10, 8}));
 }

@@ -20,6 +20,7 @@
 #include <memory>
 #include <optional>
 #include <random>
+#include <span>
 #include <vector>
 
 namespace
@@ -29,11 +30,13 @@ using biyos::Env;
 using biyos::identical;
 using biyos::Index;
 using biyos::Lookup;
+using biyos::Offset;
 using biyos::Option;
 using biyos::Real;
 using biyos::to_size;
 using biyos::test::failure;
 using biyos::tree::Best;
+using biyos::tree::Depths;
 using biyos::tree::Dive;
 using biyos::tree::Entry;
 using biyos::tree::NodeSelector;
@@ -44,24 +47,44 @@ constexpr Index kMostDepth = 4;
 constexpr Index kMostParent = 2;
 constexpr Real kFound = 1.0;
 constexpr int kSteps = 4000;
+constexpr Offset kShort = 2;
 
-bool sorted_before(const Entry &a, const Entry &b)
+struct Sorted
 {
-    if (!identical(a.bound, b.bound))
+    Offset choices;
+
+    bool operator()(const Entry &a, const Entry &b) const
     {
-        return a.bound < b.bound;
+        if (!identical(a.bound, b.bound))
+        {
+            return a.bound < b.bound;
+        }
+        const bool shallow = a.depth <= choices;
+        if (shallow != (b.depth <= choices))
+        {
+            return shallow;
+        }
+        if (shallow && a.depth != b.depth)
+        {
+            return a.depth > b.depth;
+        }
+        return a.id < b.id;
     }
-    if (a.depth != b.depth)
-    {
-        return a.depth > b.depth;
-    }
-    return a.id < b.id;
+};
+
+Depths within(Offset choices)
+{
+    return {.choices = choices, .reach = kMostDepth};
 }
 
 class Drive
 {
   public:
-    explicit Drive(std::uint64_t seed) : engine_(seed) {}
+    Drive(std::uint64_t seed, Offset choices) : engine_(seed), sorted_{choices}
+    {
+        best_.start(within(choices));
+        dive_.start(within(choices));
+    }
 
     void step()
     {
@@ -96,7 +119,7 @@ class Drive
     std::vector<std::uint64_t> expected() const
     {
         std::vector<Entry> sorted = open_;
-        std::ranges::sort(sorted, sorted_before);
+        std::ranges::sort(sorted, sorted_);
         std::vector<std::uint64_t> ids;
         for (const Entry &entry : sorted)
         {
@@ -152,12 +175,13 @@ class Drive
             EXPECT_EQ(dive_.next(kInfinity), std::nullopt);
             return;
         }
-        const Entry least = *std::ranges::min_element(open_, sorted_before);
+        const Entry least = *std::ranges::min_element(open_, sorted_);
         EXPECT_EQ(best_.next(kInfinity), least.slot);
         EXPECT_EQ(dive_.next(kFound), least.slot);
     }
 
     std::mt19937_64 engine_;
+    Sorted sorted_;
     Best best_;
     Dive dive_{std::make_unique<Best>()};
     std::vector<Entry> open_;
@@ -178,6 +202,24 @@ Entry entry_of(std::uint64_t id, Index depth, Real bound, Index slot)
     };
 }
 
+std::vector<std::uint64_t> order_of(std::span<const Entry> entries, Offset choices)
+{
+    Best best;
+    best.start(within(choices));
+    for (const Entry &entry : entries)
+    {
+        best.open(entry);
+    }
+    std::vector<std::uint64_t> order;
+    while (const std::optional<Index> slot = best.next(kInfinity))
+    {
+        const Entry &entry = entries[to_size(*slot)];
+        order.push_back(entry.id);
+        best.close(entry);
+    }
+    return order;
+}
+
 std::unique_ptr<Env> tree_env()
 {
     auto env = std::make_unique<Env>();
@@ -189,37 +231,43 @@ std::unique_ptr<Env> tree_env()
 
 TEST(SelectorTest, SeededOrder)
 {
-    Drive drive(5);
-    for (int step = 0; step < kSteps; ++step)
+    for (const Offset choices : {Offset{0}, kShort, Offset{kMostDepth}})
     {
-        drive.step();
+        SCOPED_TRACE(choices);
+        Drive drive(5, choices);
+        for (int step = 0; step < kSteps; ++step)
+        {
+            drive.step();
+        }
+        const std::vector<std::uint64_t> expected = drive.expected();
+        EXPECT_FALSE(expected.empty());
+        EXPECT_EQ(drive.drained(), expected);
     }
-    const std::vector<std::uint64_t> expected = drive.expected();
-    EXPECT_FALSE(expected.empty());
-    EXPECT_EQ(drive.drained(), expected);
 }
 
 TEST(SelectorTest, Ties)
 {
-    const std::array<Entry, 5> entries{
+    const std::array entries{
         entry_of(4, 1, 1.0, 0),
         entry_of(2, 3, 1.0, 1),
         entry_of(1, 3, 1.0, 2),
         entry_of(9, 0, -0.0, 3),
         entry_of(8, 7, 0.0, 4),
     };
-    Best best;
-    for (const Entry &entry : entries)
-    {
-        best.open(entry);
-    }
-    std::vector<Index> order;
-    while (const std::optional<Index> slot = best.next(kInfinity))
-    {
-        order.push_back(*slot);
-        best.close(entries[to_size(*slot)]);
-    }
-    EXPECT_EQ(order, (std::vector<Index>{3, 4, 2, 1, 0}));
+    EXPECT_EQ(order_of(entries, 7), (std::vector<std::uint64_t>{9, 8, 1, 2, 4}));
+}
+
+TEST(SelectorTest, Deep)
+{
+    const std::array entries{
+        entry_of(7, 5, 1.0, 0),
+        entry_of(6, 3, 1.0, 1),
+        entry_of(5, 1, 1.0, 2),
+        entry_of(4, 4, 1.0, 3),
+        entry_of(3, 2, 1.0, 4),
+        entry_of(2, 9, 0.0, 5),
+    };
+    EXPECT_EQ(order_of(entries, kShort), (std::vector<std::uint64_t>{2, 3, 5, 4, 6, 7}));
 }
 
 TEST(SelectorTest, Refused)

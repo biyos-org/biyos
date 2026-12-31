@@ -20,6 +20,8 @@ class Best final : public NodeSelector
     std::optional<Index> next(Real incumbent) const override;
 
   private:
+    Index rank_of(const Entry &entry) const noexcept;
+    bool before(const Entry &a, const Entry &b) const noexcept;
     std::size_t position_of(const Entry &entry) const;
     void place(std::size_t at, const Entry &entry);
     void rise(std::size_t at);
@@ -27,6 +29,7 @@ class Best final : public NodeSelector
 
     std::vector<Entry> heap_;
     std::vector<Index> positions_;
+    Offset choices_ = 0;
 };
 
 }

@@ -30,6 +30,7 @@ using biyos::Claim;
 using biyos::Index;
 using biyos::kInfinity;
 using biyos::Lookup;
+using biyos::Offset;
 using biyos::Option;
 using biyos::Real;
 using biyos::TerminationStatus;
@@ -43,6 +44,7 @@ using biyos::test::Greedy;
 using biyos::test::Halving;
 using biyos::test::infeasible;
 using biyos::test::kColumns;
+using biyos::test::kFar;
 using biyos::test::kFound;
 using biyos::test::kHalfGap;
 using biyos::test::kItems;
@@ -137,9 +139,9 @@ class SearchTest : public biyos::test::SearchFixture
 
     void dive() { options_.set_string(Option::NodeSelect, "dive"); }
 
-    std::vector<std::uint64_t> visited(std::vector<Step> steps)
+    std::vector<std::uint64_t> visited(std::vector<Step> steps, Offset reach = kFar.reach)
     {
-        Scripted explorer(std::move(steps));
+        Scripted explorer(std::move(steps), {.choices = kFar.choices, .reach = reach});
         searched(explorer, kColumns);
         return explorer.seen().visited;
     }

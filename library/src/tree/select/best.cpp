@@ -19,19 +19,7 @@ namespace
 
 constexpr std::string_view kObject = "best selector";
 constexpr Index kAbsent = -1;
-
-bool before(const Entry &a, const Entry &b)
-{
-    if (!identical(a.bound, b.bound))
-    {
-        return precedes(a.bound, b.bound);
-    }
-    if (a.depth != b.depth)
-    {
-        return a.depth > b.depth;
-    }
-    return a.id < b.id;
-}
+constexpr Index kBeyond = -1;
 
 Error misplaced(Index slot, const std::string &reason)
 {
@@ -40,7 +28,10 @@ Error misplaced(Index slot, const std::string &reason)
 
 }
 
-void Best::start(Depths) {}
+void Best::start(Depths depths)
+{
+    choices_ = depths.choices;
+}
 
 void Best::open(const Entry &entry)
 {
@@ -85,6 +76,26 @@ std::optional<Index> Best::next(Real) const
         return std::nullopt;
     }
     return heap_.front().slot;
+}
+
+Index Best::rank_of(const Entry &entry) const noexcept
+{
+    return entry.depth <= choices_ ? entry.depth : kBeyond;
+}
+
+bool Best::before(const Entry &a, const Entry &b) const noexcept
+{
+    if (!identical(a.bound, b.bound))
+    {
+        return precedes(a.bound, b.bound);
+    }
+    const Index first = rank_of(a);
+    const Index second = rank_of(b);
+    if (first != second)
+    {
+        return first > second;
+    }
+    return a.id < b.id;
 }
 
 std::size_t Best::position_of(const Entry &entry) const
