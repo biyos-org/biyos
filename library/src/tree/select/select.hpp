@@ -3,6 +3,7 @@
 #include "core/bricks/brick.hpp"
 #include "core/numbers.hpp"
 #include "core/options/options.hpp"
+#include "tree/domain.hpp"
 
 #include <cstdint>
 #include <optional>
@@ -27,6 +28,7 @@ class NodeSelector : public Brick
     static constexpr std::string_view kRole = "select";
     static constexpr Option kOption = Option::NodeSelect;
 
+    virtual void start(Depths depths) = 0;
     virtual void open(const Entry &entry) = 0;
     virtual void close(const Entry &entry) = 0;
     virtual std::optional<Index> next(Real incumbent) const = 0;

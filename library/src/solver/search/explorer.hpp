@@ -34,6 +34,7 @@ class Explorer final : public tree::Explorer
              const Deadline &deadline,
              Timing timing);
 
+    tree::Depths depths(const tree::Box &box) const override;
     tree::Evaluation evaluate(const tree::Node &node,
                               const tree::Box &box,
                               Real incumbent) override;

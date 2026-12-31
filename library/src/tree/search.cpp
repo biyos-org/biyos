@@ -81,6 +81,7 @@ Result Search::run(Explorer &explorer, const Deadline &deadline, Timing timing)
     const Timer timer(timing.stream, timing.tree, "tree", "search");
     if (rooted_)
     {
+        selector_->start(explorer.depths(store_.box()));
         open(store_.root(-kInfinity, -kInfinity, -kInfinity));
     }
     for (;;)

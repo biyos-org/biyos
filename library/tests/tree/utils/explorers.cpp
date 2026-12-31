@@ -13,6 +13,7 @@ using tree::Box;
 using tree::Branch;
 using tree::Candidate;
 using tree::Change;
+using tree::Depths;
 using tree::Evaluation;
 using tree::Node;
 using tree::Outcome;
@@ -59,7 +60,15 @@ std::span<const Branch> Fork::split(Index column, Real upper, Real lower)
     return branches_;
 }
 
-Scripted::Scripted(std::vector<Step> steps) : steps_(std::move(steps)) {}
+Scripted::Scripted(std::vector<Step> steps, Depths depths)
+    : steps_(std::move(steps)), depths_(depths)
+{
+}
+
+Depths Scripted::depths(const Box &) const
+{
+    return depths_;
+}
 
 Evaluation Scripted::evaluate(const Node &node, const Box &, Real incumbent)
 {
@@ -97,6 +106,11 @@ const Seen &Scripted::seen() const noexcept
 Halving::Halving(Index depth, Real growth, std::optional<Candidate> leaf)
     : depth_(depth), growth_(growth), leaf_(leaf)
 {
+}
+
+Depths Halving::depths(const Box &) const
+{
+    return {.choices = depth_, .reach = depth_};
 }
 
 Evaluation Halving::evaluate(const Node &node, const Box &, Real)

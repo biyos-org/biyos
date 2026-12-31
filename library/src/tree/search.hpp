@@ -60,6 +60,7 @@ class Explorer
   public:
     virtual ~Explorer() = default;
 
+    virtual Depths depths(const Box &box) const = 0;
     virtual Evaluation evaluate(const Node &node, const Box &box, Real incumbent) = 0;
     virtual void accept(const Node &node) = 0;
     virtual std::span<const Branch> split(const Node &node,

@@ -56,6 +56,7 @@ using biyos::test::unresolved;
 using biyos::tree::Best;
 using biyos::tree::better;
 using biyos::tree::Candidate;
+using biyos::tree::Depths;
 using biyos::tree::Entry;
 using biyos::tree::NodeSelector;
 using biyos::tree::Result;
@@ -65,6 +66,7 @@ constexpr Index kDepth = 6;
 
 struct Told
 {
+    std::optional<Depths> depths;
     std::vector<Entry> entries;
     std::vector<Real> incumbents;
 };
@@ -73,6 +75,13 @@ class Recorded final : public NodeSelector
 {
   public:
     explicit Recorded(Told &told) : told_(told) {}
+
+    void start(Depths depths) override
+    {
+        EXPECT_TRUE(told_.entries.empty());
+        told_.depths = depths;
+        best_.start(depths);
+    }
 
     void open(const Entry &entry) override
     {
@@ -96,6 +105,8 @@ class Recorded final : public NodeSelector
 class Stack final : public NodeSelector
 {
   public:
+    void start(Depths) override {}
+
     void open(const Entry &entry) override { entries_.push_back(entry); }
 
     void close(const Entry &entry) override
@@ -203,6 +214,16 @@ TEST_F(SearchTest, Estimates)
     EXPECT_EQ(entries[0].estimate, -kInfinity);
     EXPECT_EQ(entries[1].estimate, 7.0);
     EXPECT_EQ(entries[2].estimate, 8.0);
+}
+
+TEST_F(SearchTest, Depths)
+{
+    record();
+    Scripted explorer({{infeasible(true), 0}}, {.choices = 2, .reach = 5});
+    searched(explorer, kColumns);
+    ASSERT_TRUE(told_.depths);
+    EXPECT_EQ(told_.depths->choices, 2);
+    EXPECT_EQ(told_.depths->reach, 5);
 }
 
 TEST_F(SearchTest, Parents)

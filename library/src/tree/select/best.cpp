@@ -40,6 +40,8 @@ Error misplaced(Index slot, const std::string &reason)
 
 }
 
+void Best::start(Depths) {}
+
 void Best::open(const Entry &entry)
 {
     if (entry.slot < 0)

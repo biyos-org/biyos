@@ -1,6 +1,7 @@
 #pragma once
 
 #include "core/numbers.hpp"
+#include "tree/domain.hpp"
 #include "tree/select/select.hpp"
 
 #include <memory>
@@ -15,6 +16,7 @@ class Dive final : public NodeSelector
   public:
     explicit Dive(std::unique_ptr<NodeSelector> fallback);
 
+    void start(Depths depths) override;
     void open(const Entry &entry) override;
     void close(const Entry &entry) override;
     std::optional<Index> next(Real incumbent) const override;

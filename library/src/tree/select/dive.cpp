@@ -12,6 +12,11 @@ namespace biyos::tree
 
 Dive::Dive(std::unique_ptr<NodeSelector> fallback) : fallback_(std::move(fallback)) {}
 
+void Dive::start(Depths depths)
+{
+    fallback_->start(depths);
+}
+
 void Dive::open(const Entry &entry)
 {
     fallback_->open(entry);

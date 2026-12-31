@@ -45,6 +45,7 @@ using biyos::tree::Bounds;
 using biyos::tree::Box;
 using biyos::tree::Branch;
 using biyos::tree::Candidate;
+using biyos::tree::Depths;
 using biyos::tree::Evaluation;
 using biyos::tree::Node;
 using biyos::tree::Result;
@@ -81,6 +82,8 @@ class Sampled final : public biyos::tree::Explorer
 
     const Values &values() const { return values_; }
     Real optimum() const { return (std::ranges::min)(values_); }
+
+    Depths depths(const Box &) const override { return {.choices = kLevels, .reach = kLevels}; }
 
     Evaluation evaluate(const Node &node, const Box &box, Real) override
     {
@@ -142,6 +145,8 @@ class Tightened final : public biyos::tree::Explorer
     }
 
     Real optimum() const { return (std::ranges::min)(values_); }
+
+    Depths depths(const Box &box) const override { return loose_.depths(box); }
 
     Evaluation evaluate(const Node &node, const Box &box, Real incumbent) override
     {

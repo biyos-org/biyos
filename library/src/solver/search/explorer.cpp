@@ -10,6 +10,7 @@
 #include "core/text/text.hpp"
 #include "core/timing/deadline.hpp"
 #include "core/timing/timer.hpp"
+#include "model/kinds.hpp"
 #include "solver/result.hpp"
 #include "solver/search/candidate.hpp"
 #include "solver/search/node.hpp"
@@ -58,6 +59,12 @@ Explorer::Explorer(NodeSolve &solve,
     found_.point.x.reserve(columns);
     found_.point.rows.reserve(to_size(solve.model().n_constraints()));
     found_.point.bounds.reserve(columns);
+}
+
+tree::Depths Explorer::depths(const tree::Box &box) const
+{
+    const Choices choices = choices_of(solve_.model(), box.lower(), box.upper());
+    return {.choices = choices.open, .reach = choices.levels};
 }
 
 tree::Evaluation Explorer::evaluate(const tree::Node &node, const tree::Box &box, Real incumbent)

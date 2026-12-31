@@ -21,6 +21,7 @@ struct Step
 };
 
 inline constexpr tree::Candidate kFound{.objective = 10.0, .converged = true};
+inline constexpr tree::Depths kFar{.choices = 64, .reach = 64};
 
 tree::Evaluation bounded(Real bound, std::optional<tree::Candidate> candidate = std::nullopt);
 tree::Evaluation estimated(Real bound, std::optional<tree::Candidate> candidate = std::nullopt);
@@ -49,8 +50,9 @@ struct Seen
 class Scripted final : public tree::Explorer
 {
   public:
-    explicit Scripted(std::vector<Step> steps);
+    explicit Scripted(std::vector<Step> steps, tree::Depths depths = kFar);
 
+    tree::Depths depths(const tree::Box &box) const override;
     tree::Evaluation evaluate(const tree::Node &node,
                               const tree::Box &box,
                               Real incumbent) override;
@@ -62,6 +64,7 @@ class Scripted final : public tree::Explorer
 
   private:
     std::vector<Step> steps_;
+    tree::Depths depths_;
     Seen seen_;
     std::array<tree::Change, 2> changes_{};
     std::array<tree::Branch, 2> branches_{};
@@ -72,6 +75,7 @@ class Halving final : public tree::Explorer
   public:
     Halving(Index depth, Real growth, std::optional<tree::Candidate> leaf = std::nullopt);
 
+    tree::Depths depths(const tree::Box &box) const override;
     tree::Evaluation evaluate(const tree::Node &node,
                               const tree::Box &box,
                               Real incumbent) override;

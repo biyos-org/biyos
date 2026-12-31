@@ -13,6 +13,7 @@ using tree::Bounds;
 using tree::Box;
 using tree::Branch;
 using tree::Candidate;
+using tree::Depths;
 using tree::Evaluation;
 using tree::Node;
 using tree::Outcome;
@@ -71,6 +72,11 @@ Greedy::Greedy(const Knapsack &knapsack, bool proved) : knapsack_(knapsack), pro
         order_.push_back(i);
     }
     std::ranges::stable_sort(order_, [this](Index a, Index b) { return denser(a, b); });
+}
+
+Depths Greedy::depths(const Box &) const
+{
+    return {.choices = kItems, .reach = kItems};
 }
 
 Evaluation Greedy::evaluate(const Node &, const Box &box, Real)

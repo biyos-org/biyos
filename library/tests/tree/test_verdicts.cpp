@@ -55,6 +55,7 @@ using biyos::tree::Bounds;
 using biyos::tree::Box;
 using biyos::tree::Branch;
 using biyos::tree::Candidate;
+using biyos::tree::Depths;
 using biyos::tree::Evaluation;
 using biyos::tree::Explorer;
 using biyos::tree::Node;
@@ -107,6 +108,8 @@ class Stopped final : public Explorer
         : last_(steps.size() - 1), script_(std::move(steps)), stop_(std::move(stop))
     {
     }
+
+    Depths depths(const Box &box) const override { return script_.depths(box); }
 
     Evaluation evaluate(const Node &node, const Box &box, Real incumbent) override
     {

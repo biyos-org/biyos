@@ -1,6 +1,7 @@
 #pragma once
 
 #include "core/numbers.hpp"
+#include "tree/domain.hpp"
 #include "tree/select/select.hpp"
 
 #include <cstddef>
@@ -13,6 +14,7 @@ namespace biyos::tree
 class Best final : public NodeSelector
 {
   public:
+    void start(Depths depths) override;
     void open(const Entry &entry) override;
     void close(const Entry &entry) override;
     std::optional<Index> next(Real incumbent) const override;
