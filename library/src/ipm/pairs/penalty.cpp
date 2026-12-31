@@ -3,6 +3,7 @@
 #include "core/events/event.hpp"
 #include "core/events/stream.hpp"
 #include "core/numbers.hpp"
+#include "core/numeric/finite.hpp"
 #include "core/numeric/tolerances.hpp"
 #include "core/text/text.hpp"
 #include "core/timing/timer.hpp"
@@ -65,6 +66,19 @@ std::vector<Pair> relaxed_pairs(std::span<const Pair> pairs,
                          .q = relaxed_side(pair.q, own, tolerances)});
     }
     return moved;
+}
+
+Side followed(const Side &base, const Bounds &box) noexcept
+{
+    const std::size_t at = to_size(base.variable);
+    const bool below = base.sign > 0.0;
+    const Real held = below ? box.lower[at] : box.upper[at];
+    if (!bounded(held))
+    {
+        return base;
+    }
+    const Real bound = below ? (std::min)(base.bound, held) : (std::max)(base.bound, held);
+    return {.variable = base.variable, .sign = base.sign, .bound = bound};
 }
 
 std::vector<Allowance> allowances(std::span<const Pair> pairs,
@@ -188,6 +202,7 @@ class Penalized final : public Problem
                  std::span<Real> values) override;
     bool weighted() const override;
     bool reweight(const Standing &standing, std::span<const Real> x) override;
+    void follow(const Bounds &box) noexcept override;
     std::optional<Real> restoration_scale(std::span<const Real> jacobian) const override;
     bool linear() const override;
 
@@ -197,6 +212,7 @@ class Penalized final : public Problem
 
     Problem &inner_;
     Timing timing_;
+    std::vector<Pair> base_;
     std::vector<Pair> pairs_;
     std::vector<Allowance> allowed_;
     Overlay overlay_;
@@ -209,7 +225,7 @@ Penalized::Penalized(Problem &inner,
                      const Tolerances &tolerances,
                      Timing timing)
     : inner_(inner), timing_(timing),
-      pairs_(relaxed_pairs(pairs, inner.variable_bounds().own, tolerances)),
+      base_(relaxed_pairs(pairs, inner.variable_bounds().own, tolerances)), pairs_(base_),
       allowed_(allowances(pairs, inner.variable_bounds().own, tolerances)),
       overlay_(overlay_of(inner.hessian_pattern(), pairs)), bare_(overlay_.kept.size())
 {
@@ -311,6 +327,14 @@ bool Penalized::reweight(const Standing &standing, std::span<const Real> x)
     return true;
 }
 
+void Penalized::follow(const Bounds &box) noexcept
+{
+    for (std::size_t k = 0; k < pairs_.size(); ++k)
+    {
+        pairs_[k] = {.p = followed(base_[k].p, box), .q = followed(base_[k].q, box)};
+    }
+}
+
 std::optional<Real> Penalized::restoration_scale(std::span<const Real> jacobian) const
 {
     return inner_.restoration_scale(jacobian);
@@ -332,7 +356,7 @@ Gap Penalized::measured(const Standing &standing, std::span<const Real> x) const
     Gap gap{.total = gap_of(pairs_, x)};
     for (std::size_t k = 0; k < pairs_.size(); ++k)
     {
-        if (open_at(pairs_[k], allowed_[k], x))
+        if (open_at(base_[k], allowed_[k], x))
         {
             gap.open = true;
             gap.weak = gap.weak || rule_.weak(pairs_[k], standing, x);

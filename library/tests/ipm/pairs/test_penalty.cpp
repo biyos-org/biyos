@@ -42,6 +42,7 @@ using biyos::text_of;
 using biyos::TimingTree;
 using biyos::to_size;
 using biyos::Tolerances;
+using biyos::ipm::Bounds;
 using biyos::ipm::Dynamic;
 using biyos::ipm::Pair;
 using biyos::ipm::Penalty;
@@ -78,6 +79,11 @@ constexpr Band kWide{.absolute = 0.5, .relative = 0.0};
 constexpr Pair kFirst{.p = {.variable = 0, .sign = 1.0, .bound = kLower},
                       .q = {.variable = 2, .sign = 1.0, .bound = 0.0}};
 constexpr Pair kQuadrant{.p = {.variable = 0}, .q = {.variable = 1}};
+
+constexpr Pair kMixed{.p = {.variable = 0, .sign = 1.0, .bound = kLower},
+                      .q = {.variable = 1, .sign = -1.0, .bound = kUpper}};
+constexpr std::array<Real, 3> kMovedLower{kLower - 0.25, kLower, -kInfinity};
+constexpr std::array<Real, 3> kMovedUpper{kUpper, kUpper + 0.125, kInfinity};
 
 const Point kInside{1.0, 1.0};
 const Standings kHeld(4, kRefused);
@@ -244,9 +250,7 @@ class PenaltyTest : public testing::Test
 TEST_F(PenaltyTest, Objective)
 {
     Quadratic inner = problem();
-    const Pair pair{.p = {.variable = 0, .sign = 1.0, .bound = kLower},
-                    .q = {.variable = 1, .sign = -1.0, .bound = kUpper}};
-    Problem &penalty = penalized(inner, {pair});
+    Problem &penalty = penalized(inner, {kMixed});
     for (const Point &x : kPoints)
     {
         const Real p = x[0] - relaxed_lower(kLower, kWide, tolerances);
@@ -363,6 +367,50 @@ TEST_F(PenaltyTest, Forwarded)
     inner.reweighted = true;
     EXPECT_TRUE(penalty.reweight(kStanding, x));
     EXPECT_EQ(penalty.restoration_scale({}), 3.0);
+}
+
+TEST_F(PenaltyTest, Followed)
+{
+    Quadratic inner = problem();
+    Problem &penalty = penalized(inner, {kMixed});
+    penalty.follow(
+        {.lower = kMovedLower, .upper = kMovedUpper, .own = inner.variable_bounds().own});
+    for (const Point &x : kPoints)
+    {
+        const Real gap = (x[0] - kMovedLower[0]) * (kMovedUpper[1] - x[1]);
+        EXPECT_DOUBLE_EQ(penalty.objective(x), inner.objective(x) + gap);
+        expect_gradient(penalty, x);
+        expect_hessian(penalty, x);
+    }
+}
+
+TEST_F(PenaltyTest, Kept)
+{
+    Quadratic inner = problem();
+    Problem &penalty = penalized(inner, {kMixed});
+    const Bounds own = inner.variable_bounds();
+    const Point &x = kPoints.front();
+    const Real unmoved = penalty.objective(x);
+    const std::vector<Real> none(own.lower.size(), -kInfinity);
+    const std::vector<Real> all(own.upper.size(), kInfinity);
+    const std::vector<Bounds> boxes{own, {.lower = none, .upper = all, .own = own.own}};
+    for (const Bounds &box : boxes)
+    {
+        penalty.follow({.lower = kMovedLower, .upper = kMovedUpper, .own = own.own});
+        EXPECT_NE(penalty.objective(x), unmoved);
+        penalty.follow(box);
+        EXPECT_EQ(penalty.objective(x), unmoved);
+    }
+}
+
+TEST_F(PenaltyTest, Judged)
+{
+    Quadratic inner = quadrant(kWide);
+    Problem &penalty = penalized(inner, {kQuadrant});
+    const Bounds own = inner.variable_bounds();
+    penalty.follow({.lower = std::array{-0.4, -0.4}, .upper = own.upper, .own = own.own});
+    EXPECT_FALSE(raised(penalty, {0.2, 0.2}, kHeld));
+    EXPECT_TRUE(raised(penalty, {0.6, 0.6}, kHeld));
 }
 
 TEST_F(PenaltyTest, Weighted)

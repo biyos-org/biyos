@@ -14,6 +14,7 @@
 #include "linalg/sparse/columns.hpp"
 #include "linalg/sparse/pattern.hpp"
 
+#include <algorithm>
 #include <cstddef>
 #include <optional>
 #include <span>
@@ -147,6 +148,26 @@ Indices indices_of(const Box &box)
     return {.lower = finite_of(box.lower), .upper = finite_of(box.upper)};
 }
 
+struct Reached
+{
+    Real value = 0.0;
+    std::size_t own = 0;
+    std::size_t held = 0;
+};
+
+bool loosen_box(Box &held,
+                const Records &records,
+                const Reached &reached,
+                const Tolerances &tolerances) noexcept
+{
+    const Band own = records.own[reached.own];
+    const Miss lower{.value = reached.value, .bound = records.box.lower[reached.own], .own = own};
+    const Miss upper{.value = reached.value, .bound = records.box.upper[reached.own], .own = own};
+    const bool below = loosen_lower(held.lower[reached.held], lower, tolerances);
+    const bool above = loosen_upper(held.upper[reached.held], upper, tolerances);
+    return below || above;
+}
+
 template <typename I>
 void gather(std::span<const I> at, std::span<const Real> from, std::span<Real> to) noexcept
 {
@@ -189,6 +210,15 @@ Form::Form(Problem &problem, const Lookup &lookup)
             .hessian =
                 std::vector<Real>(hessian_ ? to_size(problem.hessian_pattern().entries()) : 0)}
 {
+    publish();
+}
+
+void Form::publish() noexcept
+{
+    const Box &own = original_.variables.box;
+    ipm::expand(layout_.variables, relaxed_.x.lower, own.lower, work_.x);
+    ipm::expand(layout_.variables, relaxed_.x.upper, own.upper, work_.gradient);
+    problem_.follow({.lower = work_.x, .upper = work_.gradient, .own = original_.variables.own});
 }
 
 Counts Form::counts() const noexcept
@@ -271,29 +301,50 @@ bool Form::linear() const
     return problem_.linear();
 }
 
-bool Form::loosen(std::span<const Real> rows,
+bool Form::loosen(std::span<const Real> x,
+                  std::span<const Real> rows,
                   std::span<Real> s,
                   const Tolerances &tolerances) noexcept
+{
+    const bool variables = loosen_variables(x, tolerances);
+    return loosen_rows(rows, s, tolerances) || variables;
+}
+
+bool Form::loosen_variables(std::span<const Real> x, const Tolerances &tolerances) noexcept
+{
+    bool moved = false;
+    for (std::size_t k = 0; k < x.size(); ++k)
+    {
+        const std::size_t own = to_size(layout_.variables.members[k]);
+        const Reached reached{.value = x[k], .own = own, .held = k};
+        moved = loosen_box(relaxed_.x, original_.variables, reached, tolerances) || moved;
+    }
+    if (moved)
+    {
+        publish();
+    }
+    return moved;
+}
+
+bool Form::loosen_rows(std::span<const Real> rows,
+                       std::span<Real> s,
+                       const Tolerances &tolerances) noexcept
 {
     const Records &records = original_.rows;
     bool moved = false;
     for (std::size_t i = 0; i < rows.size(); ++i)
     {
-        const Band own = records.own[i];
-        const Miss lower{.value = rows[i], .bound = records.box.lower[i], .own = own};
-        const Miss upper{.value = rows[i], .bound = records.box.upper[i], .own = own};
         const Index slot = layout_.rows.slots[i];
         if (slot == kNone)
         {
-            moved = loosen_target(relaxed_.targets[i], lower, tolerances) || moved;
+            const Miss miss{.value = rows[i], .bound = records.box.lower[i], .own = records.own[i]};
+            moved = loosen_target(relaxed_.targets[i], miss, tolerances) || moved;
             continue;
         }
-        const std::size_t at = to_size(slot);
-        const bool below = loosen_lower(relaxed_.s.lower[at], lower, tolerances);
-        const bool above = loosen_upper(relaxed_.s.upper[at], upper, tolerances);
-        if (below || above)
+        const Reached reached{.value = rows[i], .own = i, .held = to_size(slot)};
+        if (loosen_box(relaxed_.s, records, reached, tolerances))
         {
-            s[at] = rows[i];
+            s[reached.held] = rows[i];
             moved = true;
         }
     }
@@ -302,8 +353,11 @@ bool Form::loosen(std::span<const Real> rows,
 
 void Form::adopt(const Form &outer)
 {
+    std::ranges::copy(outer.relaxed_.x.lower, relaxed_.x.lower.begin());
+    std::ranges::copy(outer.relaxed_.x.upper, relaxed_.x.upper.begin());
     relaxed_.s = outer.relaxed_.s;
     relaxed_.targets = outer.relaxed_.targets;
+    publish();
 }
 
 bool Form::weighted() const

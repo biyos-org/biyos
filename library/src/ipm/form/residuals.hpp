@@ -55,6 +55,7 @@ void primal(const Form &form,
             std::span<const Real> rows,
             std::span<const Real> s,
             std::span<Real> out) noexcept;
+Real stationarity_of(const Parts &dual) noexcept;
 std::vector<stopping::Entry> entries_of(const Bounds &bounds);
 std::vector<stopping::Entry> entries_of(const Records &records);
 void measure(const Form &form,

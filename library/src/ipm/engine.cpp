@@ -110,6 +110,8 @@ Engine::Engine(Form &form,
             timing),
       recorder_(form, blocks_, tolerances_), registry_(registry), lookup_(lookup), preset_(preset),
       policy_(registry, lookup, slots), u_(to_size(blocks_.size())), du_(u_.size()),
+      former_{.lambda = std::vector<Real>(iterate_.lambda.size()),
+              .w = std::vector<Real>(u_.size())},
       response_(blocks_), limit_(lookup.get_int(Option::IterationLimit)),
       row_length_(row_length(form.linear()))
 {
@@ -317,12 +319,17 @@ bool Engine::searched(std::span<const Real> hessian)
     {
         return stepped();
     }
+    if (settled())
+    {
+        return false;
+    }
     return loosened() || restored("the line search found no acceptable step");
 }
 
 bool Engine::stepped()
 {
     restored_ = false;
+    former_.held = false;
     follow(roles_.barrier->accepted(progress_.mu));
     return true;
 }
@@ -508,6 +515,17 @@ void Engine::moved(const Accepted &accepted, Index nonfinite)
     progress_.accept = accepted.kind;
 }
 
+bool Engine::settled()
+{
+    if (measures_.feasibility.verdict != stopping::Verdict::Passed || !confirmed())
+    {
+        return false;
+    }
+    inform(timing_.stream, "no step improves the point, which passes the convergence tests");
+    trouble_ = true;
+    return true;
+}
+
 bool Engine::loosened()
 {
     if (exit_ != nullptr || measures_.feasibility.verdict != stopping::Verdict::Passed)
@@ -515,16 +533,75 @@ bool Engine::loosened()
         return false;
     }
     const Timer timer(timing_.stream, timing_.tree, "ipm", "loosen");
-    if (!form_.loosen(values_.rows, iterate_.s, tolerances_))
+    if (!form_.loosen(iterate_.x, values_.rows, iterate_.s, tolerances_))
     {
         return false;
     }
-    inform(timing_.stream, "the bounds of the missed rows move within the feasibility tolerance");
-    blocks_.loosen(form_);
+    inform(timing_.stream, "the bounds at the point move within the feasibility tolerance");
+    hold();
+    recentre();
     roles_.globalization->reset();
     restored_ = false;
     moved({}, 0);
+    reprice();
     return true;
+}
+
+bool Engine::confirmed()
+{
+    return referee_ != nullptr && referee_->judge(iterate_).accepted;
+}
+
+void Engine::hold()
+{
+    if (former_.held)
+    {
+        return;
+    }
+    std::ranges::copy(iterate_.lambda, former_.lambda.begin());
+    std::ranges::copy(iterate_.w, former_.w.begin());
+    former_.held = true;
+}
+
+void Engine::revert()
+{
+    if (!former_.held || claim() != Claim::None || confirmed())
+    {
+        return;
+    }
+    std::ranges::copy(former_.lambda, iterate_.lambda.begin());
+    std::ranges::copy(former_.w, iterate_.w.begin());
+}
+
+void Engine::recentre()
+{
+    blocks_.select(iterate_.x, iterate_.s, u_);
+    blocks_.loosen(form_);
+    blocks_.select(iterate_.x, iterate_.s, du_);
+    for (std::size_t k = 0; k < u_.size(); ++k)
+    {
+        if (du_[k] > u_[k])
+        {
+            iterate_.w[k] = progress_.mu / du_[k];
+        }
+    }
+}
+
+void Engine::reprice()
+{
+    const Real kept = stationarity();
+    std::ranges::copy(iterate_.lambda, direction_.lambda.begin());
+    std::ranges::fill(iterate_.lambda, 0.0);
+    if (!(stationarity() < kept))
+    {
+        std::ranges::copy(direction_.lambda, iterate_.lambda.begin());
+    }
+}
+
+Real Engine::stationarity()
+{
+    measure(form_, blocks_, values_, iterate_, progress_.mu, residuals_, timing_);
+    return stationarity_of(residuals_.dual);
 }
 
 bool Engine::restored(std::string_view text)
@@ -658,6 +735,7 @@ Claim Engine::claim() const noexcept
 
 Outcome Engine::outcome()
 {
+    revert();
     Outcome outcome{.iterate = std::move(iterate_), .report = *report_, .iterations = iteration_};
     outcome.report.status = status();
     outcome.report.claim = claim();

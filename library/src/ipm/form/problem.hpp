@@ -92,6 +92,7 @@ class Problem
                          std::span<Real> values) = 0;
     virtual bool weighted() const { return false; }
     virtual bool reweight(const Standing &, std::span<const Real>) { return false; }
+    virtual void follow(const Bounds &) noexcept {}
     virtual std::optional<Real> restoration_scale(std::span<const Real>) const
     {
         return std::nullopt;

@@ -82,9 +82,18 @@ TEST_F(RelaxationTest, Met)
 {
     expect_held(relaxed, missed(-1.0));
     expect_held(relaxed, missed(0.0));
-    expect_held(relaxed, {.value = relaxed, .bound = kBound, .own = kOwn});
-    const Real rounded = std::nextafter(relaxed, kInfinity);
-    expect_held(relaxed, {.value = rounded, .bound = kBound, .own = kOwn});
+    expect_held(relaxed, missed(0.49 * kShare));
+}
+
+TEST_F(RelaxationTest, Near)
+{
+    for (const Real distance : {0.51 * kShare, kShare, 1.01 * kShare})
+    {
+        const Miss miss = missed(distance);
+        Real side = relaxed;
+        EXPECT_TRUE(loosen_upper(side, miss, tolerances)) << distance;
+        EXPECT_DOUBLE_EQ(side, miss.value + kShare) << distance;
+    }
 }
 
 TEST_F(RelaxationTest, Beyond)
@@ -97,6 +106,8 @@ TEST_F(RelaxationTest, Beyond)
 TEST_F(RelaxationTest, Capped)
 {
     Real side = relaxed;
+    EXPECT_TRUE(loosen_upper(side, missed(kAllowance - 1.2 * kShare), tolerances));
+    EXPECT_LT(side, kBound + kAllowance);
     EXPECT_TRUE(loosen_upper(side, missed(kAllowance - 0.5 * kShare), tolerances));
     EXPECT_TRUE(identical(side, kBound + kAllowance));
     expect_held(side, {.value = side, .bound = kBound, .own = kOwn});
@@ -105,16 +116,16 @@ TEST_F(RelaxationTest, Capped)
 TEST_F(RelaxationTest, Bounded)
 {
     Real side = relaxed;
+    Miss near{.value = side - 0.499 * kShare, .bound = kBound, .own = kOwn};
     int moves = 0;
-    while (moves < 1000 &&
-           loosen_upper(side,
-                        {.value = side + 1e-3 * kShare, .bound = kBound, .own = kOwn},
-                        tolerances))
+    while (moves < 1000 && loosen_upper(side, near, tolerances))
     {
         ++moves;
+        EXPECT_GT(side, near.value);
+        near.value = side - 0.499 * kShare;
     }
-    EXPECT_GT(moves, 1);
-    EXPECT_LE(moves, 100);
+    EXPECT_GT(moves, 190);
+    EXPECT_LE(moves, 200);
     EXPECT_LE(side, kBound + kAllowance);
 }
 
@@ -123,6 +134,14 @@ TEST_F(RelaxationTest, Exact)
     expect_held(kBound, {.value = kBound + 1e-9, .bound = kBound, .own = kStrict});
     expect_pinned(kBound, {.value = kBound, .bound = kBound, .own = kStrict});
     expect_pinned(kBound, {.value = kBound + 1e-9, .bound = kBound, .own = kStrict});
+}
+
+TEST_F(RelaxationTest, Fine)
+{
+    const Band fine{.absolute = 1e-14, .relative = 0.0};
+    const Real above = std::nextafter(kBound, kInfinity);
+    expect_held(kBound, {.value = kBound, .bound = kBound, .own = fine});
+    expect_held(kBound, {.value = above, .bound = kBound, .own = fine});
 }
 
 TEST_F(RelaxationTest, Absent)
@@ -146,10 +165,36 @@ TEST_F(RelaxationTest, Target)
     EXPECT_TRUE(identical(target, kBound - 3e-4));
 }
 
+TEST_F(RelaxationTest, Rounded)
+{
+    const Real rounding = Tolerances::bound_move(kBound);
+    expect_pinned(kBound, missed(0.5 * rounding));
+    expect_pinned(kBound, missed(-0.5 * rounding));
+    Real target = kBound;
+    EXPECT_TRUE(loosen_target(target, missed(2.0 * rounding), tolerances));
+    EXPECT_TRUE(identical(target, kBound + 2.0 * rounding));
+    expect_pinned(target, missed(0.9 * kShare));
+    EXPECT_TRUE(loosen_target(target, missed(-1.1 * kShare), tolerances));
+}
+
+TEST_F(RelaxationTest, Ended)
+{
+    Real target = kBound;
+    Real distance = 2.0 * Tolerances::bound_move(kBound);
+    int moves = 0;
+    while (moves < 1000 && loosen_target(target, missed(distance), tolerances))
+    {
+        ++moves;
+        distance += 1.001 * kShare;
+    }
+    EXPECT_GT(moves, 90);
+    EXPECT_LE(moves, 101);
+    EXPECT_LE(target, kBound + kAllowance);
+}
+
 TEST_F(RelaxationTest, Pinned)
 {
     expect_pinned(kBound, missed(0.0));
-    expect_pinned(kBound, missed(0.5 * kShare));
     expect_pinned(kBound, missed(1.001 * kAllowance));
     expect_pinned(kBound, missed(kInfinity));
     expect_pinned(kBound, missed(kNan));

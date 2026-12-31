@@ -179,7 +179,8 @@ TEST_F(OrthantTest, Loosened)
     orthant.loosen(form);
     EXPECT_EQ(orthant.selection().offsets, widened);
     Reals s{1.0};
-    ASSERT_TRUE(form.loosen(Reals{1.0 - 5e-7, 0.0}, s, Tolerances(Lookup(options))));
+    const Reals x{0.5, 0.5, 0.5};
+    ASSERT_TRUE(form.loosen(x, Reals{1.0 - 5e-7, 0.0}, s, Tolerances(Lookup(options))));
     orthant.loosen(form);
     const Reals &offsets = orthant.selection().offsets;
     EXPECT_EQ(Reals(offsets.begin(), offsets.begin() + 3),

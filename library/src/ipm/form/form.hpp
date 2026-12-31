@@ -111,13 +111,20 @@ class Form
     bool weighted() const;
     bool reweight(const Standing &standing, std::span<const Real> x);
     bool linear() const;
-    bool loosen(std::span<const Real> rows,
+    bool loosen(std::span<const Real> x,
+                std::span<const Real> rows,
                 std::span<Real> s,
                 const Tolerances &tolerances) noexcept;
     void adopt(const Form &outer);
 
   private:
     Form(Problem &problem, const Lookup &lookup);
+
+    void publish() noexcept;
+    bool loosen_variables(std::span<const Real> x, const Tolerances &tolerances) noexcept;
+    bool loosen_rows(std::span<const Real> rows,
+                     std::span<Real> s,
+                     const Tolerances &tolerances) noexcept;
 
     struct Workspace
     {

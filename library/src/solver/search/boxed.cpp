@@ -86,6 +86,11 @@ bool Boxed::reweight(const ipm::Standing &at, std::span<const Real> x)
     return problem_.reweight(at, x);
 }
 
+void Boxed::follow(const ipm::Bounds &box) noexcept
+{
+    problem_.follow(box);
+}
+
 std::optional<Real> Boxed::restoration_scale(std::span<const Real> x) const
 {
     return problem_.restoration_scale(x);

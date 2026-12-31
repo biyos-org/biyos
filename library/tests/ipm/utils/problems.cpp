@@ -102,13 +102,18 @@ Quadratic unused()
     return {{.linear = {-1.0, 0.0}, .quadratic = {1.0, 0.0, 0.0, 0.0}}, variables, {}};
 }
 
-Quadratic loose()
+Quadratic sloped(Real slope)
 {
     const std::vector<Bound> variables{{.lower = 0.0, .upper = kTop},
                                        {.lower = -kInfinity, .upper = kInfinity}};
     const std::vector<Row> rows{{.function = {.linear = {1.0, 0.0}, .quadratic = {}},
                                  .bound = {.lower = 1.0, .upper = 1.0}}};
-    return {{.linear = {1.0, 0.0}, .quadratic = {}}, variables, rows};
+    return {{.linear = {1.0, slope}, .quadratic = {}}, variables, rows};
+}
+
+Quadratic loose()
+{
+    return sloped(0.0);
 }
 
 Quadratic boxed()
@@ -192,12 +197,17 @@ Quadratic unit_circle()
     return {{.linear = {-1.0, 0.0}, .quadratic = {4.0, 0.0, 0.0, 4.0}}, kFree, rows};
 }
 
-Quadratic below(Real upper)
+Quadratic between(Real lower, Real upper)
 {
     const std::vector<Bound> variables{{.lower = -kInfinity, .upper = kInfinity}};
     const std::vector<Row> rows{{.function = {.linear = {1.0}, .quadratic = {}},
-                                 .bound = {.lower = -kInfinity, .upper = upper}}};
+                                 .bound = {.lower = lower, .upper = upper}}};
     return {{.linear = {0.0}, .quadratic = {0.0}}, variables, rows};
+}
+
+Quadratic below(Real upper)
+{
+    return between(-kInfinity, upper);
 }
 
 Quadratic distant()

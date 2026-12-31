@@ -29,6 +29,7 @@
 #include <limits>
 #include <optional>
 #include <random>
+#include <span>
 #include <vector>
 
 namespace
@@ -103,9 +104,20 @@ Quadratic bounded(const std::vector<Bound> &variables)
     return {objective, variables, {}};
 }
 
+void box(Shaped &shaped)
+{
+    shaped.size = {.variables = 3, .rows = 1};
+    shaped.lower = {0.0, 2.0, -kInfinity};
+    shaped.upper = {1.0, 2.0, 1.0};
+    shaped.own = std::vector<Band>(3);
+    shaped.columns = Columns(1, {0, 0, 0, 0}, {});
+    shaped.triangle = Pattern(3, {0, 1, 2, 3}, {0, 1, 2});
+}
+
 constexpr unsigned kSeed = 31;
 constexpr int kDraws = 8;
 constexpr Real kNan = std::numeric_limits<Real>::quiet_NaN();
+constexpr std::array kInside{0.5, 0.0};
 
 Conic single(Carrier carrier, Index index, Real sign = 1.0, Real offset = 0.0)
 {
@@ -122,6 +134,11 @@ void expect_slice(const Slice &slice,
     EXPECT_EQ(slice.selection.columns, columns);
     EXPECT_EQ(slice.selection.signs, signs);
     EXPECT_EQ(slice.selection.offsets, offsets);
+}
+
+std::vector<Real> copied(std::span<const Real> values)
+{
+    return {values.begin(), values.end()};
 }
 
 std::vector<Real> drawn(std::mt19937 &generator, std::size_t size)
@@ -375,14 +392,14 @@ TEST_F(FormTest, Loosened)
     const Tolerances tolerances{Lookup(options)};
     const std::vector<Real> rows{3.0 + 1e-6, -1.0 - 5e-7, 4.0 + 5e-6};
     std::vector<Real> s{0.0, 1.0};
-    EXPECT_TRUE(built.loosen(rows, s, tolerances));
+    EXPECT_TRUE(built.loosen(kInside, rows, s, tolerances));
     EXPECT_EQ(s, (std::vector<Real>{rows[1], 1.0}));
     const Relaxed &relaxed = built.relaxed();
     EXPECT_EQ(relaxed.targets[0], rows[0]);
     expect_close(relaxed.s.lower, {rows[1] - 1e-8, -kInfinity});
     expect_close(relaxed.s.upper, {kInfinity, 4.0 + 4e-8});
     EXPECT_EQ(built.original().rows.box.lower, (std::vector<Real>{3.0, -1.0, -kInfinity}));
-    EXPECT_FALSE(built.loosen(rows, s, tolerances));
+    EXPECT_FALSE(built.loosen(kInside, rows, s, tolerances));
 }
 
 TEST_F(FormTest, Ranged)
@@ -395,10 +412,34 @@ TEST_F(FormTest, Ranged)
     Form built = form(problem);
     const std::vector<Real> rows{1.0 + 5e-7, -5e-7};
     std::vector<Real> s{0.5, 0.5};
-    EXPECT_TRUE(built.loosen(rows, s, Tolerances(Lookup(options))));
+    EXPECT_TRUE(built.loosen(std::vector<Real>{0.0}, rows, s, Tolerances(Lookup(options))));
     EXPECT_EQ(s, rows);
     expect_close(built.relaxed().s.lower, {-1e-8, -5.1e-7});
     expect_close(built.relaxed().s.upper, {1.0 + 5.1e-7, 1.0 + 1e-8});
+}
+
+TEST_F(FormTest, Near)
+{
+    Shaped shaped;
+    box(shaped);
+    Form built = form(shaped);
+    const Relaxed before = built.relaxed();
+    const Tolerances tolerances{Lookup(options)};
+    const std::vector<Real> x{before.x.lower[0] + 2e-9, before.x.upper[1] - 2e-9};
+    std::vector<Real> s{0.5};
+    EXPECT_TRUE(built.loosen(x, std::vector<Real>{0.5}, s, tolerances));
+    const Relaxed &relaxed = built.relaxed();
+    expect_close(relaxed.x.lower, {x[0] - 1e-8, -kInfinity});
+    expect_close(relaxed.x.upper, {before.x.upper[0], x[1] + 1e-8});
+    EXPECT_EQ(relaxed.s.lower, before.s.lower);
+    EXPECT_EQ(relaxed.s.upper, before.s.upper);
+    EXPECT_EQ(s[0], 0.5);
+    EXPECT_EQ(copied(shaped.held.lower), (std::vector<Real>{relaxed.x.lower[0], 2.0, -kInfinity}));
+    EXPECT_EQ(copied(shaped.held.upper),
+              (std::vector<Real>{relaxed.x.upper[0], 2.0, relaxed.x.upper[1]}));
+    EXPECT_EQ(built.original().variables.box.lower, shaped.lower);
+    EXPECT_EQ(built.original().variables.box.upper, shaped.upper);
+    EXPECT_FALSE(built.loosen(x, std::vector<Real>{0.5}, s, tolerances));
 }
 
 TEST_F(FormTest, Adopted)
@@ -406,13 +447,33 @@ TEST_F(FormTest, Adopted)
     Quadratic problem = sample();
     Form outer = form(problem);
     Form inner = form(problem);
+    const std::vector<Real> x{1.0 + 8e-9, 0.0};
     std::vector<Real> s{0.0, 1.0};
     const std::vector<Real> rows{3.0 + 1e-6, -1.0 - 5e-7, 4.0};
-    ASSERT_TRUE(outer.loosen(rows, s, Tolerances(Lookup(options))));
+    ASSERT_TRUE(outer.loosen(x, rows, s, Tolerances(Lookup(options))));
     inner.adopt(outer);
+    EXPECT_GT(outer.relaxed().x.upper[0], x[0]);
+    EXPECT_EQ(inner.relaxed().x.lower, outer.relaxed().x.lower);
+    EXPECT_EQ(inner.relaxed().x.upper, outer.relaxed().x.upper);
     EXPECT_EQ(inner.relaxed().targets, outer.relaxed().targets);
     EXPECT_EQ(inner.relaxed().s.lower, outer.relaxed().s.lower);
     EXPECT_EQ(inner.relaxed().s.upper, outer.relaxed().s.upper);
+}
+
+TEST_F(FormTest, Told)
+{
+    Shaped first;
+    Shaped second;
+    box(first);
+    box(second);
+    Form outer = form(first);
+    Form inner = form(second);
+    std::vector<Real> s{0.5};
+    const Tolerances tolerances{Lookup(options)};
+    ASSERT_TRUE(outer.loosen(std::vector<Real>{0.0, 1.0 + 8e-9}, s, s, tolerances));
+    inner.adopt(outer);
+    EXPECT_EQ(copied(second.held.lower), copied(first.held.lower));
+    EXPECT_EQ(copied(second.held.upper), copied(first.held.upper));
 }
 
 TEST_F(FormTest, Settled)
@@ -422,13 +483,13 @@ TEST_F(FormTest, Settled)
     const Relaxed before = built.relaxed();
     const Tolerances tolerances{Lookup(options)};
     std::vector<Real> s{0.0, 1.0};
-    EXPECT_FALSE(built.loosen(std::vector<Real>{3.0, -1.0, 4.0}, s, tolerances));
+    EXPECT_FALSE(built.loosen(kInside, std::vector<Real>{3.0, -1.0, 4.0}, s, tolerances));
     EXPECT_EQ(s, (std::vector<Real>{0.0, 1.0}));
     EXPECT_EQ(built.relaxed().targets, before.targets);
     EXPECT_EQ(built.relaxed().s.lower, before.s.lower);
     EXPECT_EQ(built.relaxed().s.upper, before.s.upper);
     Quadratic rowless = bounded({{.lower = 0.0, .upper = 1.0}});
-    EXPECT_FALSE(form(rowless).loosen({}, {}, tolerances));
+    EXPECT_FALSE(form(rowless).loosen(std::vector<Real>{0.5}, {}, {}, tolerances));
 }
 
 TEST_F(FormTest, Infinite)
@@ -575,6 +636,18 @@ TEST_F(FormTest, Slopes)
     built.reweight({.slopes = slopes}, x);
     EXPECT_EQ(shaped.seen, (std::vector<Real>{0.25, 2.0, 0.75}));
     EXPECT_EQ(shaped.slopes, (std::vector<Real>{-3.0, 0.0, 0.5}));
+}
+
+TEST_F(FormTest, Followed)
+{
+    Shaped shaped;
+    box(shaped);
+    const Form built = form(shaped);
+    const std::vector<Real> &lower = built.relaxed().x.lower;
+    const std::vector<Real> &upper = built.relaxed().x.upper;
+    EXPECT_EQ(copied(shaped.held.lower), (std::vector<Real>{lower[0], 2.0, lower[1]}));
+    EXPECT_EQ(copied(shaped.held.upper), (std::vector<Real>{upper[0], 2.0, upper[1]}));
+    EXPECT_EQ(shaped.held.own.size(), shaped.own.size());
 }
 
 TEST_F(FormTest, Slices)
