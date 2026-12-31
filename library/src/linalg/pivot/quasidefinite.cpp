@@ -5,12 +5,13 @@
 #include "core/numeric/larger.hpp"
 #include "linalg/dense/tile.hpp"
 #include "linalg/front/step.hpp"
+#include "linalg/front/window.hpp"
 #include "linalg/kernel/kernel.hpp"
 #include "linalg/pivot/pivot.hpp"
 
+#include <algorithm>
 #include <cmath>
 #include <memory>
-#include <numeric>
 #include <span>
 
 namespace biyos::linalg
@@ -34,6 +35,16 @@ bool lifted(Real d, Real sign, Real delta) noexcept
     return std::signbit(d) != std::signbit(sign) || std::abs(d) < delta;
 }
 
+void open(Window &window, Index summed)
+{
+    window.flush();
+    const Index last = (std::min)(summed, window.end() + Window::kPending);
+    for (Index c = window.end(); c < last; ++c)
+    {
+        window.bring(c);
+    }
+}
+
 }
 
 Pivoting::Capabilities Quasidefinite::capabilities() const noexcept
@@ -49,11 +60,10 @@ std::unique_ptr<Pivoting> Quasidefinite::fresh() const
 void Quasidefinite::prepare(Index largest)
 {
     permutation_.assign(to_size(largest), 0);
-    std::iota(permutation_.begin(), permutation_.end(), Index{0});
     main_.assign(to_size(largest), 0.0);
     below_.assign(to_size(largest), 0.0);
     sizes_.assign(to_size(largest), 1);
-    panel_.assign(to_size(largest), 0.0);
+    panel_.assign(Window::room_of(largest), 0.0);
 }
 
 Elimination Quasidefinite::do_eliminate(Kernel &kernel,
@@ -74,10 +84,15 @@ Elimination Quasidefinite::do_eliminate(Kernel &kernel,
                     "quasidefinite pivoting",
                     "needs the expected signs");
     }
+    const std::span<Index> permutation = std::span(permutation_).first(to_size(front.summed));
+    Window window(kernel, a, permutation, panel_);
     Counts counts{};
-    Index k = 0;
-    for (; k < front.summed; ++k)
+    for (Index k = 0; k < front.summed; ++k)
     {
+        if (k == window.end())
+        {
+            open(window, front.summed);
+        }
         const Real d = a.at(k, k);
         if (!std::isfinite(d))
         {
@@ -91,12 +106,13 @@ Elimination Quasidefinite::do_eliminate(Kernel &kernel,
         {
             break;
         }
-        apply_pivot(kernel, a, k, pivot_at(k, pivot), panel_);
+        window.eliminate(pivot_at(k, pivot));
         ++(std::signbit(pivot) ? counts.negative : counts.positive);
         counts.perturbed += perturbed ? 1 : 0;
     }
-    counts.nonfinite = nonfinite_of(a, k, front.summed);
-    return result(front.summed, k, counts);
+    window.flush();
+    counts.nonfinite = nonfinite_of(a, window.first(), front.summed);
+    return result(front.summed, window.first(), counts);
 }
 
 Diagonal Quasidefinite::pivot_at(Index k, Real pivot)

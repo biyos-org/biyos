@@ -1,0 +1,138 @@
+#include "linalg/front/window.hpp"
+
+#include "core/env/error.hpp"
+#include "core/numbers.hpp"
+#include "core/text/text.hpp"
+#include "linalg/dense/interchange.hpp"
+#include "linalg/dense/tile.hpp"
+#include "linalg/front/step.hpp"
+#include "linalg/kernel/kernel.hpp"
+
+#include <algorithm>
+#include <cstddef>
+#include <numeric>
+#include <span>
+#include <utility>
+
+namespace biyos::linalg
+{
+
+std::size_t Window::room_of(Index largest)
+{
+    return to_size(kPending) * to_size(largest);
+}
+
+Window::Window(Kernel &kernel,
+               Tile<Real> front,
+               std::span<Index> permutation,
+               std::span<Real> panel)
+    : kernel_(kernel), front_(front), permutation_(permutation),
+      panel_(panel, {front.rows(), kPending}, (std::max)(front.rows(), 1))
+{
+    std::iota(permutation_.begin(), permutation_.end(), Index{0});
+}
+
+Index Window::bring(Index c)
+{
+    check(c, to_index(permutation_.size()));
+    if (c < end_)
+    {
+        return c;
+    }
+    const Index to = end_;
+    swap(to, c);
+    refresh(to);
+    ++end_;
+    return to;
+}
+
+void Window::exchange(Index i, Index j)
+{
+    check(i, end_);
+    check(j, end_);
+    swap(i, j);
+}
+
+void Window::eliminate(const Diagonal &d)
+{
+    const auto size = to_index(d.main.size());
+    check(first_ + size - 1, end_);
+    reserve(size);
+    const Tile<Real> inside = front_.part(0, 0, {front_.rows(), end_});
+    const Tile<Real> copies = panel_.part(0, pending(), {front_.rows(), size});
+    apply_pivot(kernel_, inside, first_, d, copies);
+    first_ += size;
+}
+
+void Window::skip()
+{
+    check(first_, end_);
+    reserve(1);
+    std::ranges::fill(front_.column(first_).subspan(to_size(first_)), 0.0);
+    if (pending() == 0)
+    {
+        base_ = first_ + 1;
+    }
+    else
+    {
+        std::ranges::fill(panel_.column(pending()), 0.0);
+    }
+    ++first_;
+}
+
+void Window::flush()
+{
+    const Index rest = front_.rows() - end_;
+    if (pending() > 0 && rest > 0)
+    {
+        const Shape shape{rest, pending()};
+        kernel_.schur(front_.part(end_, end_, {rest, rest}),
+                      front_.part(end_, base_, shape),
+                      panel_.part(end_, 0, shape));
+    }
+    base_ = first_;
+}
+
+void Window::refuse(Index c, Index limit) const
+{
+    throw Error(ErrorKind::Internal,
+                "front window",
+                "column " + text_of(c) + " is outside " + text_of(first_) + " to " +
+                    text_of(limit));
+}
+
+void Window::swap(Index i, Index j)
+{
+    if (i == j)
+    {
+        return;
+    }
+    interchange(front_, i, j);
+    std::swap(permutation_[to_size(i)], permutation_[to_size(j)]);
+    for (Index q = 0; q < pending(); ++q)
+    {
+        std::swap(panel_.at(i, q), panel_.at(j, q));
+    }
+}
+
+void Window::refresh(Index c)
+{
+    if (pending() == 0)
+    {
+        return;
+    }
+    const Index rest = front_.rows() - c;
+    kernel_.update(front_.part(c, c, {rest, 1}),
+                   front_.part(c, base_, {rest, pending()}),
+                   panel_.part(c, 0, {1, pending()}));
+}
+
+void Window::reserve(Index size)
+{
+    if (pending() + size > kPending)
+    {
+        flush();
+    }
+}
+
+}

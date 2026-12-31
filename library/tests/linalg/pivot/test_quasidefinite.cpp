@@ -1,9 +1,11 @@
 #include "linalg/pivot/quasidefinite.hpp"
 
 #include "core/numbers.hpp"
+#include "elimination/elimination.hpp"
 #include "entries.hpp"
 #include "harness.hpp"
 #include "linalg/factor/factor.hpp"
+#include "linalg/front/window.hpp"
 #include "linalg/pivot/pivot.hpp"
 #include "linalg/sparse/block.hpp"
 #include "refusal.hpp"
@@ -26,13 +28,18 @@ using biyos::linalg::Elimination;
 using biyos::linalg::Pivoting;
 using biyos::linalg::Quasidefinite;
 using biyos::linalg::Report;
+using biyos::linalg::Window;
 using biyos::test::expect_identity;
 using biyos::test::front_of;
 using biyos::test::Harness;
 using biyos::test::kDelta;
 using biyos::test::kPlus;
 using biyos::test::kSettings;
+using biyos::test::kWide;
+using biyos::test::permuted;
+using biyos::test::quasidefinite;
 using biyos::test::quasidefinite_systems;
+using biyos::test::rebuilt;
 using biyos::test::refusal;
 using biyos::test::SignList;
 using biyos::test::signs_of;
@@ -43,6 +50,8 @@ using Settings = Pivoting::Settings;
 constexpr Real kTiniest = std::numeric_limits<Real>::denorm_min();
 constexpr Real kNan = std::numeric_limits<Real>::quiet_NaN();
 constexpr Real kInfinity = std::numeric_limits<Real>::infinity();
+
+constexpr Index kPast = Window::kPending + 8;
 
 Index positive_signs(const SignList &signs)
 {
@@ -144,6 +153,36 @@ TEST_F(QuasidefiniteTest, Updated)
     EXPECT_TRUE(std::ranges::equal(elimination.d.main, std::vector{0.5, 0.5, 2.0}));
     EXPECT_EQ(front.at(1, 0), 2.0);
     EXPECT_EQ(front.at(2, 1), 2.0);
+}
+
+TEST_F(QuasidefiniteTest, Wide)
+{
+    const Block dense = quasidefinite(0, kWide).dense;
+    for (const Index summed : {dense.rows(), kPast})
+    {
+        Block front = dense;
+        const Elimination elimination =
+            eliminated(front, summed, signs_of(front, summed), kSettings);
+        EXPECT_EQ(elimination.count, summed);
+        expect_rebuilt(rebuilt(front, elimination), permuted(dense, elimination.permutation));
+    }
+}
+
+TEST_F(QuasidefiniteTest, Halted)
+{
+    const Block dense = quasidefinite(0, kWide).dense;
+    const Index n = dense.rows();
+    Block whole = dense;
+    eliminated(whole, kPast, signs_of(dense, kPast), kSettings);
+    Block front = dense;
+    front.at(kPast, kPast) = kNan;
+    const Elimination elimination = eliminated(front, n, signs_of(dense, n), kSettings);
+    EXPECT_EQ(elimination.count, kPast);
+    EXPECT_EQ(elimination.counts.nonfinite, 1);
+    for (Index j = kPast + 1; j < n; ++j)
+    {
+        EXPECT_TRUE(tolerances_.approx_equal(front.at(j, j), whole.at(j, j))) << j;
+    }
 }
 
 TEST_F(QuasidefiniteTest, Nonfinite)

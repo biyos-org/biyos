@@ -25,6 +25,7 @@ using SignList = std::vector<signed char>;
 inline constexpr signed char kPlus = 1;
 inline constexpr signed char kMinus = -1;
 inline constexpr Real kDelta = 1e-8;
+inline constexpr Sizes kWide{.primal = 60, .dual = 30, .links = 3};
 inline constexpr linalg::Pivoting::Settings kSettings{.u = 0.1, .small = 1e-20, .delta = kDelta};
 
 std::vector<System> quasidefinite_systems();

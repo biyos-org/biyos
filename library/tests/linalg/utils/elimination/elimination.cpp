@@ -76,15 +76,28 @@ Block schur_of(const Block &front, Index count)
     return s;
 }
 
-Real product(const Block &l, const Block &d, Index i, Index j)
+Block product(const Block &a, const Block &b)
+{
+    Block result(a.rows(), b.columns());
+    for (Index j = 0; j < b.columns(); ++j)
+    {
+        for (Index q = 0; q < a.columns(); ++q)
+        {
+            for (Index i = 0; i < a.rows(); ++i)
+            {
+                result.at(i, j) += a.at(i, q) * b.at(q, j);
+            }
+        }
+    }
+    return result;
+}
+
+Real dot(const Block &a, Index i, const Block &b, Index j)
 {
     Real sum = 0.0;
-    for (Index a = 0; a < d.rows(); ++a)
+    for (Index q = 0; q < a.columns(); ++q)
     {
-        for (Index b = 0; b < d.columns(); ++b)
-        {
-            sum += l.at(i, a) * d.at(a, b) * l.at(j, b);
-        }
+        sum += a.at(i, q) * b.at(j, q);
     }
     return sum;
 }
@@ -108,7 +121,7 @@ Block rebuilt(const Block &front, const Elimination &elimination)
 {
     const Index count = elimination.count;
     const Block l = unit_lower(front, count);
-    const Block d = diagonal_of(elimination);
+    const Block ld = product(l, diagonal_of(elimination));
     const Block s = schur_of(front, count);
     Block result(front.rows(), front.columns());
     for (Index j = 0; j < front.columns(); ++j)
@@ -117,7 +130,7 @@ Block rebuilt(const Block &front, const Elimination &elimination)
         {
             const bool trailing = i >= count && j >= count;
             const Real rest = trailing ? s.at(i - count, j - count) : 0.0;
-            result.at(i, j) = product(l, d, i, j) + rest;
+            result.at(i, j) = dot(ld, i, l, j) + rest;
         }
     }
     return result;
