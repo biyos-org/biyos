@@ -363,6 +363,7 @@ biyos_add_test(test_linalg
     linalg/factor/utils/solutions.cpp
     linalg/factor/utils/spy.cpp
     linalg/front/test_step.cpp
+    linalg/front/test_turns.cpp
     linalg/front/test_window.cpp
     linalg/kernel/test_kernel.cpp
     linalg/kernel/test_tiled.cpp
@@ -388,6 +389,7 @@ biyos_add_test(test_linalg
     linalg/shelves/test_reserve.cpp
     linalg/order/test_matched.cpp
     linalg/pivot/test_contract.cpp
+    linalg/pivot/test_delays.cpp
     linalg/pivot/test_pivot.cpp
     linalg/pivot/test_quasidefinite.cpp
     linalg/pivot/test_threshold.cpp
