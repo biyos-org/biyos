@@ -2,6 +2,7 @@
 
 #include "core/env/error.hpp"
 #include "core/numbers.hpp"
+#include "core/numeric/finite.hpp"
 #include "core/numeric/identical.hpp"
 #include "core/numeric/zero.hpp"
 #include "core/text/text.hpp"
@@ -41,6 +42,7 @@ struct Item
 struct Monomial
 {
     Real coefficient;
+    bool fits;
     std::array<Index, kDegree> variables;
     std::size_t degree;
     Offset compound;
@@ -69,12 +71,18 @@ bool scales(const Graph &graph, Offset sum, Real factor) noexcept
     }
     for (const Real weight : graph.coefficients(sum))
     {
-        if (!is_finite(factor * weight))
+        if (!product_fits(factor, weight))
         {
             return false;
         }
     }
     return true;
+}
+
+void add_constant(Real constant, Monomial &monomial)
+{
+    monomial.fits = monomial.fits && product_fits(monomial.coefficient, constant);
+    monomial.coefficient *= constant;
 }
 
 void add_factor(const Graph &graph, Offset factor, Monomial &monomial)
@@ -96,12 +104,13 @@ Monomial monomial_of(const Graph &graph, Offset node, Real factor)
 {
     Monomial monomial{
         .coefficient = factor,
+        .fits = true,
         .variables = {},
         .degree = 0,
         .compound = kNoFactor,
         .n_compounds = 0,
     };
-    const auto scale = [&monomial](Real constant) { monomial.coefficient *= constant; };
+    const auto scale = [&monomial](Real constant) { add_constant(constant, monomial); };
     const auto take = [&](Offset child) { add_factor(graph, child, monomial); };
     visit_factors(graph, node, scale, take);
     return monomial;
@@ -294,22 +303,18 @@ void Walk::open_negation(const Item &item)
 void Walk::open_product(const Item &item)
 {
     const Monomial monomial = monomial_of(graph_, item.node, item.factor);
-    if (!is_finite(monomial.coefficient))
-    {
-        close(item);
-        return;
-    }
-    if (monomial.n_compounds == 0 && monomial.degree <= kDegree)
+    if (monomial.fits && monomial.n_compounds == 0 && monomial.degree <= kDegree)
     {
         add_monomial(monomial);
         return;
     }
-    if (monomial.n_compounds != 1 || monomial.degree != 0)
+    const bool lone = monomial.degree == 0 && monomial.n_compounds == 1;
+    if (!lone)
     {
         keep(item);
         return;
     }
-    if (shared(item))
+    if (!monomial.fits || shared(item))
     {
         close(item);
         return;

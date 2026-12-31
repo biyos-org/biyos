@@ -36,6 +36,7 @@ using biyos::test::refusal;
 
 constexpr Real kHuge = 1e200;
 constexpr Real kLargest = 1e308;
+constexpr Real kTiny = 1e-200;
 constexpr Real kNearTwo = 2.0000000000000004;
 constexpr Real kNearOne = 1.0000000000000002;
 constexpr Real kAbsorber = 0x1p54;
@@ -867,4 +868,26 @@ TEST(CanonicalTest, StableOrder)
     ASSERT_EQ(parts.linear.size(), x.size());
     EXPECT_EQ(parts.linear[0].variable, 0);
     EXPECT_EQ(bits(parts.linear[0].coefficient), bits(0.0));
+}
+
+TEST(CanonicalTest, Underflow)
+{
+    Graph graph;
+    const std::vector<Offset> x = variables(graph, 2);
+    const Offset tiny = constant(graph, kTiny);
+    const Offset exponential = unary(graph, Operator::Exp, x[0]);
+    const std::vector<Offset> kept{
+        product(graph, kTiny, {tiny, x[0]}),
+        product(graph, kTiny, {x[0], tiny, x[1]}),
+        product(graph, kTiny, {tiny, exponential}),
+        product(graph, kTiny, {product(graph, kTiny, {x[0]})}),
+        sum(graph, 0.0, {sum(graph, 0.0, {x[0]}, {kTiny})}, {kTiny}),
+    };
+    for (const Offset node : kept)
+    {
+        const Parts parts = parts_of(graph, sum(graph, 0.0, {node, x[1]}, {1.0, 1.0}));
+        expect_linear(parts, {{.variable = 1, .coefficient = 1.0}});
+        EXPECT_TRUE(parts.quadratic.empty());
+        EXPECT_NE(parts.remainder, kNoRemainder);
+    }
 }
