@@ -3,6 +3,8 @@
 #include "core/numbers.hpp"
 #include "linalg/dense/tile.hpp"
 #include "linalg/kernel/kernel.hpp"
+#include "linalg/product/cells.hpp"
+#include "linalg/product/product.hpp"
 
 #include <algorithm>
 #include <span>
@@ -19,33 +21,6 @@ struct Inverse
     Real second;
     Real scale;
 };
-
-void subtract(Tile<Real> target, Tile<const Real> l, Tile<const Real> w, Index j, Index first)
-{
-    const std::span<Real> column = target.column(j);
-    const Index paired = l.columns() - l.columns() % 2;
-    for (Index k = 0; k < paired; k += 2)
-    {
-        const std::span<const Real> left = l.column(k);
-        const std::span<const Real> right = l.column(k + 1);
-        const Real x = w.at(j, k);
-        const Real y = w.at(j, k + 1);
-        for (Index i = first; i < target.rows(); ++i)
-        {
-            const Real half = column[to_size(i)] - left[to_size(i)] * x;
-            column[to_size(i)] = half - right[to_size(i)] * y;
-        }
-    }
-    for (Index k = paired; k < l.columns(); ++k)
-    {
-        const std::span<const Real> lk = l.column(k);
-        const Real wjk = w.at(j, k);
-        for (Index i = first; i < target.rows(); ++i)
-        {
-            column[to_size(i)] -= lk[to_size(i)] * wjk;
-        }
-    }
-}
 
 Inverse inverse_of(const Diagonal &d, Index k)
 {
@@ -72,18 +47,12 @@ Kernel::Capabilities Native::capabilities() const noexcept
 
 void Native::do_update(Tile<Real> target, Tile<const Real> l, Tile<const Real> w)
 {
-    for (Index j = 0; j < target.columns(); ++j)
-    {
-        subtract(target, l, w, j, 0);
-    }
+    subtract(kBaseCells, {.target = target, .l = l, .w = w, .lower = false});
 }
 
 void Native::do_schur(Tile<Real> target, Tile<const Real> l, Tile<const Real> w)
 {
-    for (Index j = 0; j < target.columns(); ++j)
-    {
-        subtract(target, l, w, j, j);
-    }
+    subtract(kBaseCells, {.target = target, .l = l, .w = w, .lower = true});
 }
 
 void Native::do_forward(Tile<const Real> l, Tile<Real> b)
