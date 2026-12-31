@@ -2,6 +2,7 @@
 
 #include "core/numbers.hpp"
 #include "core/numeric/limits.hpp"
+#include "core/numeric/zero.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -31,6 +32,11 @@ inline bool limited(Real lower, Real upper) noexcept
 inline bool all_finite(std::span<const Real> values) noexcept
 {
     return first_nonfinite(values) == values.size();
+}
+
+inline bool product_fits(Real left, Real right) noexcept
+{
+    return is_zero(left) || is_zero(right) || std::isnormal(left * right);
 }
 
 }

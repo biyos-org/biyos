@@ -11,6 +11,7 @@ using biyos::all_finite;
 using biyos::bounded;
 using biyos::first_nonfinite;
 using biyos::limited;
+using biyos::product_fits;
 using biyos::Real;
 
 namespace
@@ -79,4 +80,14 @@ TEST(FiniteTest, Limited)
     EXPECT_TRUE(limited(kInfinity, -kInfinity));
     EXPECT_TRUE(limited(kNan, kInfinity));
     EXPECT_TRUE(limited(-kInfinity, kNan));
+}
+
+TEST(FiniteTest, ProductFits)
+{
+    EXPECT_TRUE(product_fits(2.0, -3.0));
+    EXPECT_TRUE(product_fits(0.0, 1e300));
+    EXPECT_TRUE(product_fits(1e-300, -0.0));
+    EXPECT_FALSE(product_fits(1e200, 1e200));
+    EXPECT_FALSE(product_fits(1e-200, 1e-200));
+    EXPECT_FALSE(product_fits(1e-160, 1e-160));
 }
