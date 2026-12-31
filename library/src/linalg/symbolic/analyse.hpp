@@ -5,7 +5,7 @@
 #include "linalg/sparse/pattern.hpp"
 #include "linalg/sparse/permutation.hpp"
 #include "linalg/symbolic/assembly.hpp"
-#include "linalg/symbolic/counts.hpp"
+#include "linalg/symbolic/columns/counts.hpp"
 #include "linalg/symbolic/fronts.hpp"
 #include "linalg/symbolic/statistics.hpp"
 

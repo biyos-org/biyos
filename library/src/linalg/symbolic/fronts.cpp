@@ -3,8 +3,8 @@
 #include "core/memory/slice.hpp"
 #include "core/numbers.hpp"
 #include "linalg/sparse/permutation.hpp"
-#include "linalg/symbolic/adjacency.hpp"
 #include "linalg/symbolic/assembly.hpp"
+#include "linalg/symbolic/columns/adjacency.hpp"
 #include "linalg/symbolic/forest.hpp"
 
 #include <algorithm>

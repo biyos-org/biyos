@@ -1,11 +1,11 @@
-#include "linalg/numeric/sweep.hpp"
+#include "linalg/numeric/solve/sweep.hpp"
 
 #include "core/numbers.hpp"
 #include "core/timing/timer.hpp"
 #include "linalg/dense/tile.hpp"
 #include "linalg/kernel/kernel.hpp"
+#include "linalg/numeric/solve/work.hpp"
 #include "linalg/numeric/store.hpp"
-#include "linalg/numeric/work.hpp"
 #include "linalg/symbolic/analyse.hpp"
 #include "linalg/symbolic/assembly.hpp"
 #include "linalg/symbolic/forest.hpp"

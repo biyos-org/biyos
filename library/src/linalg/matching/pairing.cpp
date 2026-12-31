@@ -5,7 +5,7 @@
 #include "linalg/order/order.hpp"
 #include "linalg/sparse/partner.hpp"
 #include "linalg/sparse/pattern.hpp"
-#include "linalg/symbolic/adjacency.hpp"
+#include "linalg/symbolic/columns/adjacency.hpp"
 
 #include <algorithm>
 #include <cstdint>

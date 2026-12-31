@@ -1,4 +1,4 @@
-#include "linalg/numeric/work.hpp"
+#include "linalg/numeric/solve/work.hpp"
 
 #include "core/env/error.hpp"
 #include "core/numbers.hpp"

@@ -410,10 +410,10 @@ biyos_add_test(test_linalg
     linalg/residual/test_judge.cpp
     linalg/residual/test_residual.cpp
     linalg/residual/test_symmetric.cpp
-    linalg/symbolic/test_adjacency.cpp
+    linalg/symbolic/columns/test_adjacency.cpp
+    linalg/symbolic/columns/test_counts.cpp
+    linalg/symbolic/columns/test_etree.cpp
     linalg/symbolic/test_assembly.cpp
-    linalg/symbolic/test_counts.cpp
-    linalg/symbolic/test_etree.cpp
     linalg/symbolic/test_forest.cpp
     linalg/symbolic/test_fronts.cpp
     linalg/symbolic/test_stack.cpp

@@ -1,7 +1,7 @@
 #pragma once
 
 #include "core/numbers.hpp"
-#include "linalg/symbolic/adjacency.hpp"
+#include "linalg/symbolic/columns/adjacency.hpp"
 
 #include <vector>
 

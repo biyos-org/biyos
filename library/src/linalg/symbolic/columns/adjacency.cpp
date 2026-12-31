@@ -1,4 +1,4 @@
-#include "linalg/symbolic/adjacency.hpp"
+#include "linalg/symbolic/columns/adjacency.hpp"
 
 #include "core/memory/slice.hpp"
 #include "core/numbers.hpp"

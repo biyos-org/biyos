@@ -328,12 +328,12 @@ add_library(biyos_internal ${internal_kind}
     linalg/numeric/census.cpp
     linalg/numeric/entries.cpp
     linalg/numeric/pass.cpp
+    linalg/numeric/solve/sweep.cpp
+    linalg/numeric/solve/work.cpp
     linalg/numeric/stack.cpp
     linalg/numeric/store.cpp
     linalg/numeric/split.cpp
-    linalg/numeric/sweep.cpp
     linalg/numeric/tally.cpp
-    linalg/numeric/work.cpp
     linalg/pivot/pivot.cpp
     linalg/pivot/quasidefinite.cpp
     linalg/pivot/threshold.cpp
@@ -370,11 +370,11 @@ add_library(biyos_internal ${internal_kind}
     linalg/sparse/partner.cpp
     linalg/sparse/pattern.cpp
     linalg/sparse/permutation.cpp
-    linalg/symbolic/adjacency.cpp
     linalg/symbolic/analyse.cpp
     linalg/symbolic/assembly.cpp
-    linalg/symbolic/counts.cpp
-    linalg/symbolic/etree.cpp
+    linalg/symbolic/columns/adjacency.cpp
+    linalg/symbolic/columns/counts.cpp
+    linalg/symbolic/columns/etree.cpp
     linalg/symbolic/forest.cpp
     linalg/symbolic/fronts.cpp
     linalg/symbolic/stack.cpp

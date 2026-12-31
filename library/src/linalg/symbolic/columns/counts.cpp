@@ -1,7 +1,7 @@
-#include "linalg/symbolic/counts.hpp"
+#include "linalg/symbolic/columns/counts.hpp"
 
 #include "core/numbers.hpp"
-#include "linalg/symbolic/adjacency.hpp"
+#include "linalg/symbolic/columns/adjacency.hpp"
 #include "linalg/symbolic/forest.hpp"
 
 #include <cstddef>
