@@ -43,6 +43,13 @@ bool suspected(const stopping::Report &report) noexcept
     return report.status == TerminationStatus::Infeasible && report.claim != Claim::Global;
 }
 
+bool boundable(const stopping::Report &report) noexcept
+{
+    const bool detected = stopping::detection_of(report) != nullptr;
+    const bool stopped = stopping::limit_of(report) != nullptr && !detected;
+    return stopping::converged(report) || stopped;
+}
+
 Real no_bound(const Solved &solved) noexcept
 {
     return solved.problem.sense() * kNoBound;
@@ -211,8 +218,8 @@ Real claim(stopping::Report &report,
            Timing timing)
 {
     const bool doubted = suspected(report);
-    const bool converged = stopping::converged(report) && provable(solved.model);
-    if (!doubted && !converged)
+    const bool open = boundable(report) && provable(solved.model);
+    if (!doubted && !open)
     {
         return no_bound(solved);
     }

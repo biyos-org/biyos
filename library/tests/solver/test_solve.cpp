@@ -936,8 +936,8 @@ TEST_P(SolveTest, Once)
     env.options().set_int(Option::IterationLimit, 1);
     const Result stopped = solve(biyos::test::exponential());
     EXPECT_EQ(stopped.claim, Claim::None);
-    EXPECT_EQ(spans.count(kClaim), 0U);
-    EXPECT_EQ(spans.count(kBound), 0U);
+    EXPECT_EQ(spans.count(kClaim), 1U);
+    EXPECT_EQ(spans.count(kBound), 1U);
 }
 
 TEST_P(SolveTest, Nonlinear)

@@ -17,6 +17,7 @@
 
 #include <array>
 #include <cmath>
+#include <numbers>
 #include <vector>
 
 namespace
@@ -28,6 +29,8 @@ using biyos::Env;
 using biyos::Index;
 using biyos::kInfinity;
 using biyos::Model;
+using biyos::Objective;
+using biyos::ObjectiveSense;
 using biyos::Offset;
 using biyos::Option;
 using biyos::Real;
@@ -47,6 +50,7 @@ constexpr Index kColumns = 12;
 constexpr int kFar = 1000000;
 constexpr Real kReach = 3.0;
 constexpr Real kStep = 0.125;
+constexpr Real kLowest = 2.0 - 2.0 * std::numbers::ln2;
 
 template <int Centre> Offset squares(Model &model, Nodes x)
 {
@@ -73,6 +77,16 @@ Offset valley(Model &model, Nodes x)
     return affine(model, 0.0, {unary(model, BIYOS_OP_EXP, x[0]), x[0]}, {1.0, -2.0});
 }
 
+Offset hill(Model &model, Nodes x)
+{
+    return unary(model, BIYOS_OP_NEG, valley(model, x));
+}
+
+Offset wave(Model &model, Nodes x)
+{
+    return unary(model, BIYOS_OP_SIN, x[0]);
+}
+
 Offset exponential(Model &model, Nodes x)
 {
     return unary(model, BIYOS_OP_EXP, x[0]);
@@ -82,6 +96,15 @@ std::vector<Variable> around(Real centre, Index columns)
 {
     return std::vector<Variable>(biyos::to_size(columns),
                                  continuous(centre - kReach, centre + kReach));
+}
+
+Model peak()
+{
+    Model model = formula_model(around(0.0, 1), {hill});
+    Objective highest = biyos::default_objective(0, 0);
+    highest.sense = ObjectiveSense::Maximize;
+    model.set_objectives(std::array<Index, 1>{0}, std::array{highest});
+    return model;
 }
 
 class ProvedTest : public testing::Test
@@ -94,6 +117,15 @@ class ProvedTest : public testing::Test
         Session session(env);
         session.change() = model;
         return biyos::solver::solve(session);
+    }
+
+    Result stopped(const Model &model)
+    {
+        env.options().set_int(Option::IterationLimit, 1);
+        Result result = solve(model);
+        EXPECT_EQ(result.termination, TerminationStatus::IterationLimit);
+        EXPECT_EQ(result.claim, Claim::None);
+        return result;
     }
 
     Env env;
@@ -114,6 +146,16 @@ TEST_F(ProvedTest, Squares)
     }
 }
 
+TEST_F(ProvedTest, Stopped)
+{
+    const Result least = stopped(formula_model(around(0.0, 1), {valley}));
+    EXPECT_LE(least.bound, kLowest);
+    EXPECT_TRUE(std::isfinite(least.bound));
+    const Result most = stopped(peak());
+    EXPECT_GE(most.bound, -kLowest);
+    EXPECT_TRUE(std::isfinite(most.bound));
+}
+
 TEST_F(ProvedTest, Infeasible)
 {
     env.options().set_bool(Option::PropTighten, false);
@@ -125,6 +167,12 @@ TEST_F(ProvedTest, Infeasible)
     EXPECT_EQ(result.termination, TerminationStatus::Infeasible);
     EXPECT_EQ(result.claim, Claim::Global);
     EXPECT_EQ(result.bound, kInfinity);
+}
+
+TEST_F(ProvedTest, Unproved)
+{
+    const Result result = stopped(formula_model(around(0.0, 1), {wave}));
+    EXPECT_EQ(result.bound, -kInfinity);
 }
 
 }

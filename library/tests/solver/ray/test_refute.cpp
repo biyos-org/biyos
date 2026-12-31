@@ -177,6 +177,8 @@ TEST(RefuteTest, Settled)
     Report proved = detected();
     proved.claim = Claim::Global;
     EXPECT_EQ(claimed(proved, model, none).claim, Claim::Global);
+    proved.checks.push_back(found(Kind::Limit, Verdict::Passed));
+    EXPECT_EQ(claimed(proved, model, none).claim, Claim::Global);
     for (const TerminationStatus status :
          {TerminationStatus::LocallyInfeasible, TerminationStatus::IterationLimit})
     {
