@@ -31,12 +31,13 @@ class Monomials
   public:
     Monomials(const Graph &graph, const Uses &uses);
 
-    const std::optional<Monomial> &expand(Offset product);
+    std::optional<Monomial> expand(Offset product);
 
   private:
     bool opens(Offset factor) const noexcept;
     bool expands(const Monomial &monomial) const noexcept;
-    void settle(Offset factor);
+    bool push_unknown(const Monomial &monomial);
+    void settle();
     bool resolve(Offset factor);
     std::optional<Monomial> combined(Monomial monomial) const;
 

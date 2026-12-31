@@ -44,17 +44,6 @@ void check_nodes(std::span<const Index> functions, std::span<const Offset> nodes
     }
 }
 
-std::vector<Parts> split_all(Graph &graph, const Uses &uses, std::span<const Offset> nodes)
-{
-    std::vector<Parts> parts;
-    parts.reserve(nodes.size());
-    for (const Offset node : nodes)
-    {
-        parts.push_back(split(graph, uses, node));
-    }
-    return parts;
-}
-
 Real added_to(Real held, Real added) noexcept
 {
     const bool nothing = std::fpclassify(added) == FP_ZERO && !std::signbit(added);
@@ -143,7 +132,7 @@ void Model::attach_expressions(std::span<const Index> functions, std::span<const
     check_functions(functions, n_functions(), "fun");
     check_nodes(functions, nodes, graph_.size());
     Rollback rollback(graph_);
-    const std::vector<Parts> parts = split_all(graph_, uses_, nodes);
+    const std::vector<Parts> parts = split(graph_, uses_, nodes);
     const std::vector<Real> constants = constants_of(functions, parts, constants_);
     const std::vector<Offset> roots = roots_of(graph_, functions, parts, roots_);
     const std::vector<AddedTerms> linear = additions_of(functions, parts, &Parts::linear);

@@ -8,6 +8,7 @@
 
 #include <gtest/gtest.h>
 
+#include <algorithm>
 #include <array>
 #include <bit>
 #include <cmath>
@@ -93,6 +94,14 @@ void expect_quadratic(const Parts &parts, const std::vector<QuadraticTerm> &want
     }
 }
 
+void expect_alike(const Parts &found, const Parts &wanted)
+{
+    expect_linear(found, wanted.linear);
+    expect_quadratic(found, wanted.quadratic);
+    EXPECT_DOUBLE_EQ(found.constant, wanted.constant);
+    EXPECT_EQ(found.remainder, wanted.remainder);
+}
+
 void expect_whole(const Parts &parts, Offset node)
 {
     EXPECT_EQ(parts.remainder, node);
@@ -104,7 +113,7 @@ void expect_whole(const Parts &parts, Offset node)
 Parts parts_of(Graph &graph, Offset node)
 {
     const Uses uses(graph);
-    return split(graph, uses, node);
+    return split(graph, uses, std::span(&node, 1)).front();
 }
 
 Offset constant(Graph &graph, Real value)
@@ -174,6 +183,19 @@ void expect_pair(Graph &graph, Offset node, Real coefficient)
     EXPECT_TRUE(parts.linear.empty());
     EXPECT_EQ(parts.remainder, kNoRemainder);
     EXPECT_EQ(graph.size(), size);
+}
+
+void expect_pairs(Graph &graph, const std::vector<Offset> &roots, Real coefficient)
+{
+    const Uses uses(graph);
+    const std::vector<Parts> parts = split(graph, uses, roots);
+    ASSERT_EQ(parts.size(), roots.size());
+    for (const Parts &part : parts)
+    {
+        ASSERT_EQ(part.quadratic.size(), 1U);
+        ASSERT_DOUBLE_EQ(part.quadratic.front().coefficient, coefficient);
+        ASSERT_EQ(part.remainder, kNoRemainder);
+    }
 }
 
 Offset deep_negation(Graph &graph, Offset node)
@@ -796,7 +818,7 @@ TEST(CanonicalTest, OldParents)
     const Offset x = graph.add_variable(0);
     const Uses uses(graph);
     const Offset exponential = unary(graph, Operator::Exp, x);
-    EXPECT_EQ(refusal([&] { split(graph, uses, exponential); }),
+    EXPECT_EQ(refusal([&] { split(graph, uses, std::span(&exponential, 1)); }),
               "invalid argument: expression: parents are older than node 1");
     EXPECT_EQ(graph.size(), 2);
 }
@@ -990,6 +1012,74 @@ TEST(CanonicalTest, SharedDeep)
     const std::vector<Offset> terms(kDepth, product(graph, 1.0, {factor, x[1]}));
     const std::vector<Real> weights(kDepth, 1.0);
     expect_pair(graph, sum(graph, 0.0, terms, weights), kDepth);
+}
+
+TEST(CanonicalTest, SharedRoots)
+{
+    Graph graph;
+    const std::vector<Offset> x = variables(graph, 2);
+    std::vector<Offset> roots;
+    Offset factor = x[0];
+    for (Index k = 0; k < kDepth; ++k)
+    {
+        factor = product(graph, 1.0, {factor});
+        roots.push_back(product(graph, 2.0, {factor, x[1]}));
+    }
+    expect_pairs(graph, roots, 2.0);
+}
+
+TEST(CanonicalTest, SharedWide)
+{
+    Graph graph;
+    const std::vector<Offset> x = variables(graph, 2);
+    std::vector<Offset> factors(kDepth, constant(graph, 1.0));
+    factors.push_back(x[0]);
+    const Offset wide = product(graph, 1.0, factors);
+    std::vector<Offset> roots;
+    for (Index k = 0; k < kDepth; ++k)
+    {
+        roots.push_back(product(graph, 2.0, {wide, x[1]}));
+    }
+    expect_pairs(graph, roots, 2.0);
+}
+
+TEST(CanonicalTest, MixedRoots)
+{
+    Graph graph;
+    const std::vector<Offset> x = variables(graph, 2);
+    const Offset scaled = product(graph, 1e-200, {x[0]});
+    const Offset pair = product(graph, 1e200, {scaled, x[1]});
+    const Offset negated = unary(graph, Operator::Negation, x[1]);
+    const Offset closed = product(graph, 3.0, {x[0], negated});
+    const Offset sine = unary(graph, Operator::Sin, pair);
+    std::vector<Offset> roots{
+        pair,
+        negated,
+        scaled,
+        closed,
+        product(graph, 1e-200, {scaled}),
+        sum(graph, 1.0, {scaled, pair}, {1e200, -3.0}),
+        sum(graph, 0.0, {scaled, sine}, {2.0, 1.0}),
+        sum(graph, 0.0, {closed, pair}, {1.0, 0.5}),
+        product(graph, 1.0, {negated, pair}),
+    };
+    std::vector<Parts> alone;
+    for (const Offset root : roots)
+    {
+        alone.push_back(parts_of(graph, root));
+    }
+    for (int order = 0; order < 2; ++order)
+    {
+        const Uses uses(graph);
+        const std::vector<Parts> together = split(graph, uses, roots);
+        ASSERT_EQ(together.size(), alone.size());
+        for (std::size_t k = 0; k < alone.size(); ++k)
+        {
+            expect_alike(together[k], alone[k]);
+        }
+        std::ranges::reverse(roots);
+        std::ranges::reverse(alone);
+    }
 }
 
 TEST(CanonicalTest, NestedRoot)

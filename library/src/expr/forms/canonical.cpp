@@ -17,6 +17,7 @@
 #include <cmath>
 #include <cstddef>
 #include <optional>
+#include <span>
 #include <string>
 #include <utility>
 #include <vector>
@@ -75,7 +76,7 @@ Parts whole(Offset node)
 class Walk
 {
   public:
-    Walk(const Graph &graph, const Uses &uses);
+    Walk(const Graph &graph, const Uses &uses, Monomials &monomials);
 
     void run(Offset node);
     bool moved() const noexcept;
@@ -101,7 +102,7 @@ class Walk
 
     const Graph &graph_;
     const Uses &uses_;
-    Monomials monomials_;
+    Monomials &monomials_;
     std::vector<Item> stack_;
     Real constant_ = 0.0;
     std::vector<LinearTerm> linear_;
@@ -112,8 +113,8 @@ class Walk
     bool closed_ = false;
 };
 
-Walk::Walk(const Graph &graph, const Uses &uses)
-    : graph_(graph), uses_(uses), monomials_(graph, uses)
+Walk::Walk(const Graph &graph, const Uses &uses, Monomials &monomials)
+    : graph_(graph), uses_(uses), monomials_(monomials)
 {
 }
 
@@ -257,7 +258,7 @@ void Walk::open_negation(const Item &item)
 
 void Walk::open_product(const Item &item)
 {
-    const std::optional<Monomial> &full = monomials_.expand(item.node);
+    const std::optional<Monomial> full = monomials_.expand(item.node);
     if (full && product_fits(item.factor, full->coefficient))
     {
         add_monomial(*full, item.factor);
@@ -359,20 +360,32 @@ Offset Walk::remainder(Graph &graph) const
     return graph.add_sum(0.0, kept_, weights_);
 }
 
-}
-
-Parts split(Graph &graph, const Uses &uses, Offset node)
+Parts parts_of(Graph &graph, const Uses &uses, Monomials &monomials, Offset node)
 {
     check_child(node, graph.size());
     check_uses(uses, node);
     const Offset base = unwrapped(graph, node);
-    Walk walk(graph, uses);
+    Walk walk(graph, uses, monomials);
     walk.run(base);
     if (!walk.moved() || !walk.finite())
     {
         return whole(base);
     }
     return walk.parts(graph);
+}
+
+}
+
+std::vector<Parts> split(Graph &graph, const Uses &uses, std::span<const Offset> nodes)
+{
+    Monomials monomials(graph, uses);
+    std::vector<Parts> parts;
+    parts.reserve(nodes.size());
+    for (const Offset node : nodes)
+    {
+        parts.push_back(parts_of(graph, uses, monomials, node));
+    }
+    return parts;
 }
 
 }

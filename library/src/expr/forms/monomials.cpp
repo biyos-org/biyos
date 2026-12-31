@@ -54,6 +54,11 @@ void add_factors(const Monomial &part, Monomial &monomial)
     }
 }
 
+bool is_quadratic(const Monomial &monomial) noexcept
+{
+    return monomial.fits && monomial.degree <= kDegree;
+}
+
 }
 
 Monomial monomial_of(const Graph &graph, Offset product, Real factor)
@@ -73,10 +78,14 @@ Monomial monomial_of(const Graph &graph, Offset product, Real factor)
 
 Monomials::Monomials(const Graph &graph, const Uses &uses) : graph_(graph), uses_(uses) {}
 
-const std::optional<Monomial> &Monomials::expand(Offset product)
+std::optional<Monomial> Monomials::expand(Offset product)
 {
-    settle(product);
-    return known_.at(product);
+    Monomial monomial = monomial_of(graph_, product, 1.0);
+    if (push_unknown(monomial))
+    {
+        settle();
+    }
+    return combined(std::move(monomial));
 }
 
 bool Monomials::opens(Offset factor) const noexcept
@@ -88,16 +97,27 @@ bool Monomials::opens(Offset factor) const noexcept
 bool Monomials::expands(const Monomial &monomial) const noexcept
 {
     const auto open = [this](Offset factor) { return opens(factor); };
-    return monomial.degree <= kDegree && std::ranges::all_of(monomial.compounds, open);
+    return is_quadratic(monomial) && std::ranges::all_of(monomial.compounds, open);
 }
 
-void Monomials::settle(Offset factor)
+bool Monomials::push_unknown(const Monomial &monomial)
 {
-    stack_.push_back(factor);
+    if (!expands(monomial))
+    {
+        return false;
+    }
+    const std::size_t size = stack_.size();
+    const auto unknown = [this](Offset factor) { return !known_.contains(factor); };
+    std::ranges::copy_if(monomial.compounds, std::back_inserter(stack_), unknown);
+    return stack_.size() > size;
+}
+
+void Monomials::settle()
+{
     while (!stack_.empty())
     {
-        const Offset node = stack_.back();
-        if (known_.contains(node) || resolve(node))
+        const Offset factor = stack_.back();
+        if (known_.contains(factor) || resolve(factor))
         {
             stack_.pop_back();
         }
@@ -107,25 +127,20 @@ void Monomials::settle(Offset factor)
 bool Monomials::resolve(Offset factor)
 {
     Monomial monomial = monomial_of(graph_, factor, 1.0);
-    if (!monomial.fits || !expands(monomial))
-    {
-        known_.emplace(factor, std::nullopt);
-        return true;
-    }
-    const std::size_t size = stack_.size();
-    const auto unknown = [this](Offset compound) { return !known_.contains(compound); };
-    std::ranges::copy_if(monomial.compounds, std::back_inserter(stack_), unknown);
-    if (stack_.size() > size)
+    if (push_unknown(monomial))
     {
         return false;
     }
-    std::optional<Monomial> full = combined(std::move(monomial));
-    known_.emplace(factor, full && full->fits ? std::move(full) : std::nullopt);
+    known_.emplace(factor, combined(std::move(monomial)));
     return true;
 }
 
 std::optional<Monomial> Monomials::combined(Monomial monomial) const
 {
+    if (!expands(monomial))
+    {
+        return std::nullopt;
+    }
     const std::vector<Offset> compounds = std::exchange(monomial.compounds, {});
     for (const Offset factor : compounds)
     {
@@ -136,7 +151,7 @@ std::optional<Monomial> Monomials::combined(Monomial monomial) const
         }
         add_factors(*part, monomial);
     }
-    if (monomial.degree > kDegree)
+    if (!is_quadratic(monomial))
     {
         return std::nullopt;
     }
