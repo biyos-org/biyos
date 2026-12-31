@@ -85,6 +85,8 @@ class Pass
         Index front;
         Index summed;
         Index delays;
+
+        Index place(Index row) const noexcept;
     };
 
     struct Cursor
@@ -110,7 +112,7 @@ class Pass
                   const Frame &frame,
                   std::span<const Index> variables,
                   Tile<Real> front) const;
-    std::span<const Index> map_of(Index node, Index child, const Frame &frame, Index offset) const;
+    std::span<const Index> map_of(Index child, const Frame &frame, Index offset) const;
     Tile<const Real> block_of(Index child, Cursor &cursor) const;
     void extend(Index node, const Frame &frame, Offset base, Tile<Real> front);
     Signs signs_of(std::span<const Index> variables, Index summed);

@@ -36,6 +36,11 @@ void Scratch::reserve(Index front)
     references.assign(to_size(front), 0.0);
 }
 
+Index Pass::Frame::place(Index row) const noexcept
+{
+    return row < summed - delays ? row : row + delays;
+}
+
 Pass::Pass(const Plan &plan, const Input &input, const Tools &tools, Index shelf)
     : plan_(plan), input_(input), tools_(tools), shelf_(shelf), stack_(tools.stack)
 {
@@ -200,19 +205,17 @@ void Pass::assemble(Index node,
                     std::span<const Index> variables,
                     Tile<Real> front) const
 {
-    const Index columns = node_at(node).columns();
     for (const Entry &entry : plan_.entries.of(node))
     {
-        const Index row = entry.row < columns ? entry.row : entry.row + frame.delays;
+        const Index row = frame.place(entry.row);
         const Real scale = input_.scale[to_size(variables[to_size(row)])] *
                            input_.scale[to_size(variables[to_size(entry.column)])];
         front.at(row, entry.column) = scale * input_.values[to_size(entry.source)];
     }
 }
 
-std::span<const Index> Pass::map_of(Index node, Index child, const Frame &frame, Index offset) const
+std::span<const Index> Pass::map_of(Index child, const Frame &frame, Index offset) const
 {
-    const Index columns = node_at(node).columns();
     const Panel &panel = tools_.store.panel(child);
     const Index delayed = delayed_of(panel);
     const Index size = panel.contribution();
@@ -224,8 +227,7 @@ std::span<const Index> Pass::map_of(Index node, Index child, const Frame &frame,
     }
     for (Index q = delayed; q < size; ++q)
     {
-        const Index m = below[to_size(q - delayed)];
-        map[to_size(q)] = m < columns ? m : m + frame.delays;
+        map[to_size(q)] = frame.place(below[to_size(q - delayed)]);
     }
     return map;
 }
@@ -253,7 +255,7 @@ void Pass::extend(Index node, const Frame &frame, Offset base, Tile<Real> front)
     Cursor cursor{.at = base, .away = 0, .owner = shelf_};
     for (const Index child : plan_.children.of(node))
     {
-        const std::span<const Index> map = map_of(node, child, frame, offset);
+        const std::span<const Index> map = map_of(child, frame, offset);
         tools_.kernel.extend_add(block_of(child, cursor), map, front);
         offset += delayed_of(tools_.store.panel(child));
     }
