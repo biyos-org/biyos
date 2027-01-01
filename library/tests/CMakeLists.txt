@@ -493,6 +493,7 @@ biyos_add_test(test_solver
     solver/ray/test_ray.cpp
     solver/ray/test_refute.cpp
     solver/search/utils/mixed.cpp
+    solver/start/test_far.cpp
     solver/start/test_rough.cpp
     solver/test_audit.cpp
     solver/test_extents.cpp
@@ -507,6 +508,7 @@ biyos_add_test(test_solver
     solver/utils/convex.cpp
     solver/utils/derivatives.cpp
     solver/utils/equilibrium.cpp
+    solver/utils/far.cpp
     solver/utils/formula.cpp
     solver/utils/models.cpp
     solver/utils/pinned.cpp

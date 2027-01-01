@@ -29,4 +29,11 @@ ipm::Outcome outcome_of(const Attempt &attempt,
                         const Deadline &deadline,
                         Timing timing);
 
+ipm::Outcome retried(const Attempt &attempt,
+                     const Root &root,
+                     const Method &method,
+                     ipm::Outcome first,
+                     const Deadline &deadline,
+                     Timing timing);
+
 }

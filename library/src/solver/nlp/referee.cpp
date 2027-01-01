@@ -122,7 +122,13 @@ ipm::Ruling Referee::judge(const ipm::Iterate &iterate)
     note_refusal(timing_.stream, report);
     const stopping::Report &excused = verify(point, stopping::Misses::Excused, policies_.accept);
     ruling.excused = excused.claim != Claim::None;
+    distant_ = distant_ || recheck_.distant();
     return ruling;
+}
+
+bool Referee::distant() const noexcept
+{
+    return distant_;
 }
 
 const Point &Referee::recover(const ipm::Iterate &iterate)

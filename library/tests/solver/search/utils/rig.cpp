@@ -69,6 +69,7 @@ NodeSolve solver_of(Rig &rig)
 {
     const solver::Root root{
         .model = rig.model,
+        .evaluation = rig.evaluation,
         .problem = rig.problem,
         .postsolve = {.presolved = rig.presolved, .reduction = rig.reduction, .engine = rig.engine},
         .measure = rig.measure,

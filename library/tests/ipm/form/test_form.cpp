@@ -582,6 +582,24 @@ TEST_F(FormTest, TightenedTold)
     EXPECT_DOUBLE_EQ(shaped.held.upper[2], 1.0 + 1e-10);
 }
 
+TEST_F(FormTest, Reset)
+{
+    Quadratic problem = sample();
+    Form built = form(problem);
+    const Form fresh = form(problem);
+    std::vector<Real> s{0.0, 1.0};
+    const std::vector<Real> x{1.0 + 8e-9, 0.0};
+    const std::vector<Real> rows{3.0 + 1e-6, -1.0 - 5e-7, 4.0};
+    ASSERT_TRUE(built.loosen(x, rows, s, Tolerances(Lookup(options))));
+    ASSERT_NE(built.relaxed().x.upper, fresh.relaxed().x.upper);
+    built.reset(Lookup(options));
+    EXPECT_EQ(built.relaxed().x.lower, fresh.relaxed().x.lower);
+    EXPECT_EQ(built.relaxed().x.upper, fresh.relaxed().x.upper);
+    EXPECT_EQ(built.relaxed().targets, fresh.relaxed().targets);
+    EXPECT_EQ(built.relaxed().s.lower, fresh.relaxed().s.lower);
+    EXPECT_EQ(built.relaxed().s.upper, fresh.relaxed().s.upper);
+}
+
 TEST_F(FormTest, Adopted)
 {
     Quadratic problem = sample();

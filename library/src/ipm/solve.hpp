@@ -11,6 +11,7 @@
 #include "ipm/outcome.hpp"
 
 #include <span>
+#include <vector>
 
 namespace biyos::ipm
 {
@@ -29,5 +30,13 @@ Outcome solve(Form &form,
               const Deadline &deadline,
               Timing timing,
               Exit *referee);
+
+std::vector<Real> opening(const Form &form,
+                          std::span<const Real> start,
+                          const Registry &registry,
+                          const Lookup &lookup,
+                          Timing timing);
+
+Outcome resumed(Outcome held, const Outcome &last);
 
 }

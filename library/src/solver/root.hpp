@@ -2,6 +2,7 @@
 
 #include "core/options/lookup.hpp"
 #include "ipm/form/problem.hpp"
+#include "model/evaluation/evaluation.hpp"
 #include "model/model.hpp"
 #include "solver/mpcc/lift.hpp"
 #include "solver/mpcc/measure.hpp"
@@ -15,6 +16,7 @@ namespace biyos::solver
 struct Root
 {
     const Model &model;
+    Evaluation &evaluation;
     nlp::Problem &problem;
     nlp::Postsolve postsolve;
     const mpcc::Measure &measure;

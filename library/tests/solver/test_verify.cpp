@@ -128,6 +128,9 @@ constexpr std::array kPoles{-0.25, 0.0};
 constexpr Real kPrice = 1e5;
 constexpr Real kMissed = 5e-9;
 const Point kShort{.x = {0.5, 0.5 - kMissed}, .rows = {kPrice}, .bounds = {0.0, 0.0}};
+const Point kCrossed{.x = {1e16, 2.0 - kMissed, 1e16, -1.0},
+                     .rows = {kPrice},
+                     .bounds = {0.0, 0.0, 0.0, 0.0}};
 const std::span<const Slot> kGapSlots = slots_of(Stopping::Gap);
 
 struct Nearby
@@ -430,10 +433,7 @@ TEST_F(VerifyTest, Repriced)
     const Report met = rechecked(leaned({1.0, 1.0, -1.0}), level, kGapSlots);
     EXPECT_EQ(check_of(met, kGap).value, 0.0);
     EXPECT_EQ(met.claim, Claim::Local);
-    const Point crossed{.x = {1e16, 2.0 - kMissed, 1e16, -1.0},
-                        .rows = {kPrice},
-                        .bounds = {0.0, 0.0, 0.0, 0.0}};
-    const Report missed = rechecked(leaned({1.0, 1.0, -1.0, 1.0}), crossed, kGapSlots);
+    const Report missed = rechecked(leaned({1.0, 1.0, -1.0, 1.0}), kCrossed, kGapSlots);
     EXPECT_EQ(check_of(missed, kFeasibility).verdict, Verdict::Passed);
     EXPECT_NEAR(check_of(missed, kGap).value, kPrice * kMissed, 1e-9);
     EXPECT_EQ(missed.claim, Claim::None);
@@ -494,6 +494,75 @@ TEST_F(VerifyTest, RoundedTiny)
     const Check feasibility = check_of(rechecked(shifted, point), kFeasibility);
     EXPECT_EQ(feasibility.verdict, Verdict::Failed);
     EXPECT_EQ(feasibility.value, 3.0);
+}
+
+TEST_F(VerifyTest, Distant)
+{
+    const Model tied = level({0.1, -1.0}, {});
+    Judge judge(tied, env, lookup, slots_of(Stopping::Kkt));
+    for (const auto &[x, distant] : {std::pair(1.0, false), {kHuge, true}, {1.0, false}})
+    {
+        const Point point{.x = {x, 0.1 * x}, .rows = {0.0}, .bounds = {0.0, 0.0}};
+        judge.recheck.verify(point, Misses::Counted, judge.policy, timing);
+        EXPECT_EQ(judge.recheck.distant(), distant);
+    }
+}
+
+TEST_F(VerifyTest, DistantProduct)
+{
+    constexpr Side kFloor{.lower = 0.0, .upper = kInfinity};
+    constexpr Side kTie{.lower = 0.0, .upper = 0.0};
+    struct Case
+    {
+        Side side;
+        Real x;
+        Real multiplier;
+        bool distant;
+    };
+    for (const auto &[side, x, multiplier, distant] :
+         {Case{.side = kFloor, .x = 1e16 + 2.0, .multiplier = 1.0, .distant = true},
+          Case{.side = kFloor, .x = 1e16 + 2.0, .multiplier = 0.0, .distant = false},
+          Case{.side = kFloor, .x = 3e16, .multiplier = 1.0, .distant = false},
+          Case{.side = kTie, .x = 1e16, .multiplier = 1.0, .distant = false}})
+    {
+        const Model apart = level({1.0, -1.0}, side);
+        Judge judge(apart, env, lookup, slots_of(Stopping::Kkt));
+        const Point point{.x = {x, 1e16}, .rows = {multiplier}, .bounds = {0.0, 0.0}};
+        const Report &report = judge.recheck.verify(point, Misses::Counted, judge.policy, timing);
+        EXPECT_EQ(check_of(report, kFeasibility).verdict, Verdict::Passed);
+        EXPECT_EQ(judge.recheck.distant(), distant);
+    }
+}
+
+TEST_F(VerifyTest, DistantGap)
+{
+    constexpr std::size_t kRows = 8;
+    Model repeated = level({1.0, -1.0}, {.lower = 0.0, .upper = kInfinity});
+    for (std::size_t i = 1; i < kRows; ++i)
+    {
+        repeated.add_constraints(
+            std::array{Constraint{.function = 0, .lower = 0.0, .upper = kInfinity}});
+    }
+    Judge judge(repeated, env, lookup, slots_of(Stopping::Gap));
+    Point point{.x = {1e16 + 2.0, 1e16}, .rows = std::vector(kRows, 0.0), .bounds = {0.0, 0.0}};
+    const Report &accepted = judge.recheck.verify(point, Misses::Counted, judge.policy, timing);
+    EXPECT_EQ(accepted.claim, Claim::Local);
+    EXPECT_FALSE(judge.recheck.distant());
+    const Real threshold = check_of(accepted, kComplementarity).threshold;
+    std::ranges::fill(point.rows, 0.3 * threshold);
+    const Report &refused = judge.recheck.verify(point, Misses::Counted, judge.policy, timing);
+    EXPECT_EQ(check_of(refused, kComplementarity).verdict, Verdict::Passed);
+    EXPECT_EQ(check_of(refused, kGap).verdict, Verdict::Failed);
+    EXPECT_TRUE(judge.recheck.distant());
+}
+
+TEST_F(VerifyTest, DistantMiss)
+{
+    const Model crossed = leaned({1.0, 1.0, -1.0, 1.0});
+    Judge judge(crossed, env, lookup, kGapSlots);
+    const Report &report = judge.recheck.verify(kCrossed, Misses::Counted, judge.policy, timing);
+    EXPECT_EQ(check_of(report, kGap).verdict, Verdict::Failed);
+    EXPECT_FALSE(judge.recheck.distant());
 }
 
 TEST_F(VerifyTest, Gap)

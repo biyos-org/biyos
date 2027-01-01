@@ -4,6 +4,7 @@
 #include "core/env/env.hpp"
 #include "core/events/event.hpp"
 #include "core/numbers.hpp"
+#include "core/numeric/limits.hpp"
 #include "core/options/lookup.hpp"
 #include "core/options/options.hpp"
 #include "core/stopping/stopping.hpp"
@@ -143,6 +144,30 @@ std::size_t refereed_allocations(const Endless &endless, int limit)
     return after - before;
 }
 
+}
+
+TEST(AllocationTest, Doubt)
+{
+    Env env;
+    biyos::solver::add_bricks(env.registry(), env.pool());
+    const Lookup lookup(env.options());
+    TimingTree tree;
+    const Timing timing{env.stream(), tree};
+    const biyos::Model model = biyos::test::tied(biyos::kInfinity);
+    biyos::Evaluation evaluation(model, env.stream(), env.pool());
+    biyos::solver::nlp::Problem problem = adapted(model, evaluation, lookup);
+    biyos::solver::nlp::Recheck recheck =
+        biyos::test::rechecked(model, problem, evaluation, lookup);
+    biyos::stopping::Policy policy(env.registry(), lookup, Stopping::Kkt);
+    const biyos::solver::Point clear{.x = {1.0, 3.0}, .rows = {0.0}, .bounds = {0.0, 0.0}};
+    const biyos::solver::Point doubtful{.x = {1e16, 1e16 + 2.0},
+                                        .rows = {1.0},
+                                        .bounds = {0.0, 0.0}};
+    recheck.verify(clear, biyos::stopping::Misses::Counted, policy, timing);
+    const std::size_t first = allocations();
+    recheck.verify(doubtful, biyos::stopping::Misses::Counted, policy, timing);
+    EXPECT_TRUE(recheck.distant());
+    EXPECT_EQ(allocations(), first);
 }
 
 TEST(AllocationTest, Recheck)

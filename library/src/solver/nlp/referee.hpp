@@ -62,6 +62,7 @@ class Referee final : public ipm::Exit
             Timing timing);
 
     ipm::Ruling judge(const ipm::Iterate &iterate) override;
+    bool distant() const noexcept;
     const Point &recover(const ipm::Iterate &iterate);
     const Point &recover(const ipm::Outcome &outcome);
     Verified verify(const Point &point, stopping::Misses misses);
@@ -86,6 +87,7 @@ class Referee final : public ipm::Exit
     Recheck recheck_;
     Policies &policies_;
     Timing timing_;
+    bool distant_ = false;
 };
 
 }

@@ -13,6 +13,7 @@
 #include "solver/nlp/magnitude.hpp"
 #include "solver/result.hpp"
 
+#include <cstddef>
 #include <optional>
 #include <span>
 #include <vector>
@@ -55,10 +56,12 @@ class Recheck
     Excuse excuse() const noexcept;
     std::optional<Trial> trial(const Point &point, stopping::Policy &policy, Timing timing);
     void hand_over(Point &point) const noexcept;
+    bool distant() const noexcept;
 
   private:
     void take(const Point &point);
     void sharpen(std::span<const Real> x);
+    bool blamed(const stopping::Report &report, std::span<const Real> multipliers) const;
     Real stationarity(const Point &point, std::span<const Real> lagrangian);
     stopping::Gaps gaps_of(const Point &point) const noexcept;
     const stopping::Report &judge(const Point &point,
@@ -78,6 +81,8 @@ class Recheck
     std::vector<Real> multipliers_;
     std::vector<Real> residual_;
     stopping::Record record_;
+    std::vector<std::size_t> doubted_;
+    bool distant_ = false;
 };
 
 void cut(Point &point, mpcc::Prefix prefix);

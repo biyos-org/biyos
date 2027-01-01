@@ -484,6 +484,13 @@ void Form::adopt(const Form &outer)
     publish();
 }
 
+void Form::reset(const Lookup &lookup)
+{
+    relaxed_ =
+        relaxed_of(original_, layout_, {.tolerances = Tolerances(lookup), .share = kRelaxation});
+    publish();
+}
+
 bool Form::weighted() const
 {
     return problem_.weighted();

@@ -313,7 +313,8 @@ Result continuous(const Root &root, const Method &method, const Deadline &deadli
                           .referee = referee,
                           .exit = appraiser,
                           .policy = policies.accept};
-    return appraiser.result(outcome_of(attempt, root, method, deadline, timing));
+    ipm::Outcome outcome = outcome_of(attempt, root, method, deadline, timing);
+    return appraiser.result(retried(attempt, root, method, std::move(outcome), deadline, timing));
 }
 
 }
@@ -352,6 +353,7 @@ Result solve(Session &session, std::span<const Real> start)
     nlp::Presolved presolved(treated, reduction, engine);
     const mpcc::Measure measure(session.model(), session.evaluation(), lookup, lifted);
     const Root root{.model = session.model(),
+                    .evaluation = session.evaluation(),
                     .problem = problem,
                     .postsolve = {.presolved = presolved, .reduction = reduction, .engine = engine},
                     .measure = measure,

@@ -9,6 +9,7 @@
 #include "derivatives.hpp"
 #include "equilibrium.hpp"
 #include "expr/forms/terms.hpp"
+#include "far.hpp"
 #include "ipm/form/form.hpp"
 #include "ipm/form/problem.hpp"
 #include "linalg/sparse/columns.hpp"
@@ -67,6 +68,7 @@ using biyos::solver::nlp::starts_of;
 using biyos::test::adapted;
 using biyos::test::add_function;
 using biyos::test::add_objective;
+using biyos::test::add_power;
 using biyos::test::conic;
 using biyos::test::continuous;
 using biyos::test::Engine;
@@ -594,6 +596,38 @@ TEST_F(ProblemTest, NonfiniteTrial)
     EXPECT_EQ(problem.trial(x, {}), kInfinity);
     EXPECT_EQ(failure([&] { problem.objective(x); }, ErrorKind::Callback),
               "callback: callback 0: check 'finite output' failed: function output 0 is inf");
+}
+
+TEST_F(ProblemTest, Smooth)
+{
+    const Reals origin{0.0};
+    const Reals beside{0.5};
+    for (const auto &[exponent, smooth] :
+         {std::pair(2.0, true), {1.5, false}, {0.5, false}, {-1.0, false}})
+    {
+        SCOPED_TRACE(exponent);
+        Model model;
+        model.add_variables(std::array{continuous(-kInfinity, kInfinity)});
+        add_objective(model, add_function(model, {}), ObjectiveSense::Minimize);
+        add_power(model, 0, exponent);
+        Evaluation evaluation(model, env.stream(), env.pool());
+        Problem problem = adapted(model, evaluation, lookup);
+        EXPECT_TRUE(problem.smooth(beside));
+        EXPECT_EQ(problem.smooth(origin), smooth);
+    }
+}
+
+TEST_F(ProblemTest, RoughValues)
+{
+    Model model;
+    model.add_variables(std::array{continuous(-kInfinity, kInfinity)});
+    add_objective(model, add_function(model, {}), ObjectiveSense::Minimize);
+    add_power(model, 0, -1.0);
+    Evaluation evaluation(model, env.stream(), env.pool());
+    Problem problem = adapted(model, evaluation, lookup);
+    const Reals origin{0.0};
+    EXPECT_FALSE(problem.smooth(origin));
+    EXPECT_NE(failure([&] { problem.objective(origin); }, ErrorKind::Callback), "");
 }
 
 TEST_F(ProblemTest, SharedFunctions)

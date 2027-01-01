@@ -8,11 +8,14 @@
 #include "core/stopping/stopping.hpp"
 #include "core/timing/deadline.hpp"
 #include "core/timing/timer.hpp"
+#include "ipm/block/blocks.hpp"
 #include "ipm/engine.hpp"
 #include "ipm/form/form.hpp"
+#include "ipm/form/iterate.hpp"
 #include "ipm/form/relaxation.hpp"
 #include "ipm/outcome.hpp"
 #include "ipm/spread.hpp"
+#include "ipm/start/start.hpp"
 #include "ipm/utils/progress.hpp"
 
 #include <algorithm>
@@ -86,6 +89,8 @@ bool answered(const Outcome &outcome, Exit *referee)
            outcome.report.status != TerminationStatus::Infeasible;
 }
 
+}
+
 Outcome resumed(Outcome held, const Outcome &last)
 {
     held.iterations = last.iterations;
@@ -97,6 +102,9 @@ Outcome resumed(Outcome held, const Outcome &last)
     }
     return held;
 }
+
+namespace
+{
 
 Outcome reopened(const Form &form, Outcome outcome, Exit *referee, const Setting &setting)
 {
@@ -137,6 +145,19 @@ Outcome solve(Form &form,
         warn(timing.stream, outcome.stuck);
     }
     return outcome;
+}
+
+std::vector<Real> opening(const Form &form,
+                          std::span<const Real> start,
+                          const Registry &registry,
+                          const Lookup &lookup,
+                          Timing timing)
+{
+    Iterate iterate(form.counts(), Blocks(form).size());
+    registry.select<Start>(lookup)->point(form, start, iterate, timing);
+    std::vector<Real> x(form.original().variables.own.size());
+    form.expand(iterate.x, x);
+    return x;
 }
 
 }

@@ -130,6 +130,7 @@ class Form
                 const Tolerances &tolerances) noexcept;
     bool tighten(std::span<Real> x, std::span<Real> s, const Pressure &pressure) noexcept;
     void adopt(const Form &outer);
+    void reset(const Lookup &lookup);
 
   private:
     Form(Problem &problem, Layout layout, Real share, const Lookup &lookup);
