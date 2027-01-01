@@ -49,10 +49,13 @@ void Ruiz::fill(const Pattern &pattern, std::span<const Real> values, Scale &sca
     {
         throw Error(ErrorKind::Internal, "ruiz scaling", "was not prepared for the matrix");
     }
-    mark(pattern, values);
     for (int sweep = 0; sweep < sweeps_; ++sweep)
     {
         column_largest(pattern, values, scale.d, Pairing::Chained, norms_);
+        if (sweep == 0)
+        {
+            mark();
+        }
         if (balanced())
         {
             return;
@@ -61,21 +64,11 @@ void Ruiz::fill(const Pattern &pattern, std::span<const Real> values, Scale &sca
     }
 }
 
-void Ruiz::mark(const Pattern &pattern, std::span<const Real> values)
+void Ruiz::mark()
 {
-    std::fill(zero_rows_.begin(), zero_rows_.end(), true);
-    const std::span<const Offset> starts = pattern.starts();
-    const std::span<const Index> rows = pattern.rows();
-    for (std::size_t j = 0; j < zero_rows_.size(); ++j)
+    for (std::size_t i = 0; i < norms_.size(); ++i)
     {
-        for (auto k = to_size(starts[j]); k < to_size(starts[j + 1]); ++k)
-        {
-            if (!is_zero(values[k]))
-            {
-                zero_rows_[to_size(rows[k])] = false;
-                zero_rows_[j] = false;
-            }
-        }
+        zero_rows_[i] = is_zero(norms_[i]);
     }
 }
 

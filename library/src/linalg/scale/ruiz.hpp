@@ -21,7 +21,7 @@ class Ruiz final : public Scaling
   private:
     void fill(const Pattern &pattern, std::span<const Real> values, Scale &scale) override;
 
-    void mark(const Pattern &pattern, std::span<const Real> values);
+    void mark();
     bool balanced() const noexcept;
     void rescale(std::span<Real> d) const noexcept;
 
