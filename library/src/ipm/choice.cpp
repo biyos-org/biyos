@@ -22,9 +22,10 @@
 #include "linalg/symbolic/analyse.hpp"
 #include "linalg/symbolic/statistics.hpp"
 
-#include <cstddef>
+#include <algorithm>
 #include <cstdint>
 #include <memory>
+#include <optional>
 #include <span>
 #include <string>
 #include <string_view>
@@ -64,6 +65,57 @@ Real operations_of(const linalg::Pattern &pattern,
     return operations_of(static_cast<Real>(work.flops), static_cast<Real>(work.stored));
 }
 
+Real augmented_of(const Form &form, Entries scaling, linalg::Ordering &ordering, Timing timing)
+{
+    const newton::AugmentedSystem system = newton::augmented_system(form, std::move(scaling));
+    return operations_of(system.pattern, system.signs, ordering, timing);
+}
+
+Real least_of(Index rows, Offset entries) noexcept
+{
+    const Real total = static_cast<Real>(entries);
+    const Real mean = total / static_cast<Real>((std::max)(rows, Index{1}));
+    return operations_of(static_cast<Real>(rows) * (mean * mean - 1.0), total);
+}
+
+Real elimination_of(const Form &form, std::span<const Index> eliminated) noexcept
+{
+    const Counts counts = form.counts();
+    const linalg::Columns &jacobian = form.jacobian_pattern();
+    const Offset scaled = counts.variables + 2 * Offset{counts.slacks} + jacobian.entries();
+    const Real forming = kPerProduct * newton::products_of(jacobian, eliminated);
+    return operations_of(forming, static_cast<Real>(scaled));
+}
+
+Real reduced_of(const Form &form,
+                linalg::Ordering &ordering,
+                std::optional<Index> threshold,
+                Real limit,
+                Timing timing)
+{
+    const linalg::Columns &jacobian = form.jacobian_pattern();
+    newton::Border border;
+    Entries bordered = border.prepare(jacobian, threshold);
+    const Real elimination = elimination_of(form, border.sparse());
+    if (elimination > limit)
+    {
+        return elimination;
+    }
+    newton::Products products;
+    products.prepare(jacobian, border.sparse());
+    const Real least = elimination + least_of(jacobian.height(), products.entries());
+    if (least > limit)
+    {
+        return least;
+    }
+    const newton::NormalSystem normal = newton::normal_system(jacobian,
+                                                              form.layout().rows.members,
+                                                              std::move(bordered),
+                                                              border.width(),
+                                                              products);
+    return elimination + operations_of(normal.pattern, normal.signs, ordering, timing);
+}
+
 Choice compared(const Registry &registry,
                 const Lookup &lookup,
                 const Form &form,
@@ -71,25 +123,8 @@ Choice compared(const Registry &registry,
                 Timing timing)
 {
     const std::unique_ptr<linalg::Ordering> ordering = registry.select<linalg::Ordering>(lookup);
-    const newton::AugmentedSystem augmented = newton::augmented_system(form, std::move(scaling));
-    const linalg::Columns &jacobian = form.jacobian_pattern();
-    newton::Border border;
-    Entries bordered = border.prepare(jacobian, newton::threshold_of(lookup));
-    newton::Products products;
-    products.prepare(jacobian, border.sparse());
-    const newton::NormalSystem normal = newton::normal_system(jacobian,
-                                                              form.layout().rows.members,
-                                                              std::move(bordered),
-                                                              border.width(),
-                                                              products);
-    const Counts counts = form.counts();
-    const std::size_t coupling = augmented.jacobian.size() + augmented.members.size();
-    const std::size_t scaled = to_size(counts.variables + counts.slacks) + coupling;
-    const Real forming = kPerProduct * newton::products_of(jacobian, border.sparse());
-    const Real elimination = operations_of(forming, static_cast<Real>(scaled));
-    const Real reduced =
-        operations_of(normal.pattern, normal.signs, *ordering, timing) + elimination;
-    const Real whole = operations_of(augmented.pattern, augmented.signs, *ordering, timing);
+    const Real whole = augmented_of(form, std::move(scaling), *ordering, timing);
+    const Real reduced = reduced_of(form, *ordering, newton::threshold_of(lookup), whole, timing);
     return {.kkt = reduced <= whole ? kNormal : kAugmented,
             .rule = kWork,
             .normal = reduced,

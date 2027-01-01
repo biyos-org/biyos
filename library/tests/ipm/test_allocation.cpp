@@ -429,6 +429,13 @@ TEST(AllocationTest, Products)
     EXPECT_LT(taken(narrow, "normal"), products_of(narrow) * sizeof(Entry));
 }
 
+TEST(AllocationTest, Choice)
+{
+    const Shape wide{.height = 3000, .columns = 500, .length = 60, .stride = 47};
+    const std::size_t choosing = taken(wide, "auto") - taken(wide, "augmented");
+    EXPECT_LT(choosing, products_of(wide) * sizeof(Entry));
+}
+
 TEST(AllocationTest, Shifted)
 {
     const std::unique_ptr<Env> env = biyos::test::linalg_env();

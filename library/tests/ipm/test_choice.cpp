@@ -22,6 +22,7 @@
 
 #include <gtest/gtest.h>
 
+#include <algorithm>
 #include <cstdint>
 #include <memory>
 #include <numeric>
@@ -83,14 +84,14 @@ Column unit_column(Index row)
             .values = {1.0}};
 }
 
-Column wide_column(Index first)
+Column wide_column(Index first, Index width = kWidth)
 {
-    std::vector<Index> rows(to_size(kWidth));
+    std::vector<Index> rows(to_size(width));
     std::iota(rows.begin(), rows.end(), first);
     return {.cost = 0.0,
             .bound = {.lower = 0.0, .upper = 4.0},
             .rows = std::move(rows),
-            .values = std::vector<Real>(to_size(kWidth), 0.5)};
+            .values = std::vector<Real>(to_size(width), 0.5)};
 }
 
 std::vector<Column> unit_columns()
@@ -103,9 +104,14 @@ std::vector<Column> unit_columns()
     return columns;
 }
 
-std::vector<Bound> equal_rows()
+std::vector<Bound> equal_rows(Index height = kTall)
 {
-    return std::vector<Bound>(to_size(kTall), Bound{.lower = 1.0, .upper = 1.0});
+    return std::vector<Bound>(to_size(height), Bound{.lower = 1.0, .upper = 1.0});
+}
+
+std::unique_ptr<Problem> alone(Index width)
+{
+    return std::make_unique<Sparse>(std::vector<Column>{wide_column(0, width)}, equal_rows(width));
 }
 
 std::unique_ptr<Problem> overlapped()
@@ -175,10 +181,19 @@ class Hinted final : public Ordering
     {
         seen_.emplace_back(hints.signs.begin(), hints.signs.end());
         std::iota(order.begin(), order.end(), Index{0});
+        const auto negative = [&hints](Index i) { return hints.signs[to_size(i)] < 0; };
+        std::ranges::stable_partition(order, negative);
     }
 
     std::vector<Signs> &seen_;
 };
+
+Signs signs_of(Index positive, Index negative)
+{
+    Signs signs(to_size(positive), 1);
+    signs.resize(to_size(positive + negative), -1);
+    return signs;
+}
 
 struct Hinting
 {
@@ -210,6 +225,12 @@ class ChoiceTest : public testing::Test
         return name;
     }
 
+    void ask_hinted()
+    {
+        env->registry().add_user<Ordering>("hinted", Hinting{&seen});
+        env->options().set_string(Option::LinalgOrder, "hinted");
+    }
+
     void record(const Event &event)
     {
         if (event.module == "ipm" && !value_of(event.fields, "kkt").empty())
@@ -227,6 +248,7 @@ class ChoiceTest : public testing::Test
     Timing timing{env->stream(), tree};
     std::vector<std::string> choices;
     std::vector<Field> fields;
+    std::vector<Signs> seen;
 };
 
 }
@@ -289,16 +311,36 @@ TEST_F(ChoiceTest, Filled)
     EXPECT_EQ(value("rule"), "work");
 }
 
+TEST_F(ChoiceTest, Tied)
+{
+    EXPECT_EQ(chosen(alone(0)), "normal");
+    EXPECT_EQ(value("normal"), "16");
+    EXPECT_EQ(value("augmented"), "16");
+}
+
 TEST_F(ChoiceTest, Hinted)
 {
-    std::vector<Signs> seen;
-    env->registry().add_user<Ordering>("hinted", Hinting{&seen});
-    env->options().set_string(Option::LinalgOrder, "hinted");
+    ask_hinted();
     EXPECT_EQ(chosen(identity(kTall)), "normal");
-    const Signs rows(to_size(kTall), 1);
-    Signs augmented(to_size(kTall), 1);
-    augmented.resize(to_size(2 * kTall), -1);
-    EXPECT_EQ(seen, (std::vector<Signs>{rows, augmented}));
+    EXPECT_EQ(seen, (std::vector<Signs>{signs_of(kTall, kTall), signs_of(kTall, 0)}));
+}
+
+TEST_F(ChoiceTest, Dear)
+{
+    ask_hinted();
+    EXPECT_EQ(chosen(alone(40)), "augmented");
+    EXPECT_EQ(value("normal"), "2296");
+    EXPECT_EQ(value("augmented"), "2116");
+    EXPECT_EQ(seen, std::vector<Signs>{signs_of(1, 40)});
+}
+
+TEST_F(ChoiceTest, Dense)
+{
+    ask_hinted();
+    EXPECT_EQ(chosen(alone(18)), "augmented");
+    EXPECT_EQ(value("normal"), "4988.5");
+    EXPECT_EQ(value("augmented"), "876");
+    EXPECT_EQ(seen, std::vector<Signs>{signs_of(1, 18)});
 }
 
 TEST_F(ChoiceTest, Given)
