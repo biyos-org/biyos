@@ -2,6 +2,8 @@
 
 #include "core/memory/slice.hpp"
 #include "core/numbers.hpp"
+#include "expr/forms/terms.hpp"
+#include "expr/graph/graph.hpp"
 #include "expr/sparsity/reach.hpp"
 #include "expr/tape/plan.hpp"
 #include "model/model.hpp"
@@ -11,6 +13,7 @@
 #include <cstddef>
 #include <numeric>
 #include <span>
+#include <utility>
 #include <vector>
 
 namespace biyos::propagate
@@ -19,13 +22,7 @@ namespace biyos::propagate
 namespace
 {
 
-struct Link
-{
-    Index column;
-    Index row;
-
-    auto operator<=>(const Link &) const = default;
-};
+constexpr Index kNoRow = -1;
 
 std::vector<Row> rows_of(const Model &model)
 {
@@ -51,65 +48,69 @@ std::size_t parts_of(const Model &model, const Row &row)
     return linear + quadratic + (row.root == kNoRoot ? 0 : 1);
 }
 
-void add_terms(const Model &model, std::span<const Row> rows, std::vector<Link> &links)
+Pattern pattern_of(const Graph &graph, std::span<const Row> rows)
 {
-    for (std::size_t r = 0; r < rows.size(); ++r)
+    std::vector<Offset> roots;
+    for (const Row &row : rows)
     {
-        const Index function = rows[r].function;
-        for (const LinearTerm &term : model.linear_terms(function, function + 1))
+        if (row.root != kNoRoot)
         {
-            links.push_back(Link{.column = term.variable, .row = to_index(r)});
+            roots.push_back(row.root);
         }
-        for (const QuadraticTerm &term : model.quadratic_terms(function, function + 1))
-        {
-            links.push_back(Link{.column = term.row, .row = to_index(r)});
-            links.push_back(Link{.column = term.column, .row = to_index(r)});
-        }
+    }
+    const std::vector<Offset> positions(to_size(graph.size()), kUnset);
+    return reach_of(graph, positions, roots).pattern;
+}
+
+template <typename Take> void take_terms(const Model &model, Index function, Take take)
+{
+    for (const LinearTerm &term : model.linear_terms(function, function + 1))
+    {
+        take(term.variable);
+    }
+    for (const QuadraticTerm &term : model.quadratic_terms(function, function + 1))
+    {
+        take(term.row);
+        take(term.column);
     }
 }
 
-void add_readers(const Model &model, std::span<const Row> rows, std::vector<Link> &links)
+template <typename Take>
+void take_links(const Model &model, std::span<const Row> rows, const Pattern &pattern, Take take)
 {
-    std::vector<Index> readers;
-    std::vector<Offset> roots;
+    const std::span<const Index> reached(pattern.variables);
+    std::vector<Index> last(to_size(model.n_variables()), kNoRow);
+    std::size_t root = 0;
     for (std::size_t r = 0; r < rows.size(); ++r)
     {
+        const Index row = to_index(r);
+        const auto once = [&](Index column)
+        {
+            if (std::exchange(last[to_size(column)], row) != row)
+            {
+                take(column, row);
+            }
+        };
+        take_terms(model, rows[r].function, once);
         if (rows[r].root != kNoRoot)
         {
-            readers.push_back(to_index(r));
-            roots.push_back(rows[r].root);
-        }
-    }
-    const std::vector<Offset> positions(to_size(model.graph().size()), kUnset);
-    const Pattern pattern = reach_of(model.graph(), positions, roots).pattern;
-    const std::span<const Index> columns(pattern.variables);
-    for (std::size_t r = 0; r < readers.size(); ++r)
-    {
-        for (const Index column : slice(columns, pattern.starts, r))
-        {
-            links.push_back(Link{.column = column, .row = readers[r]});
+            std::ranges::for_each(slice(reached, pattern.starts, root++), once);
         }
     }
 }
 
 }
 
-Rows::Rows(const Model &model) : rows_(rows_of(model))
+Rows::Rows(const Model &model) : rows_(rows_of(model)), starts_(to_size(model.n_variables()) + 1, 0)
 {
-    std::vector<Link> links;
-    add_terms(model, rows_, links);
-    add_readers(model, rows_, links);
-    std::ranges::sort(links);
-    const auto repeated = std::ranges::unique(links);
-    links.erase(repeated.begin(), repeated.end());
-    starts_.assign(to_size(model.n_variables()) + 1, 0);
-    readers_.reserve(links.size());
-    for (const Link &link : links)
-    {
-        ++starts_[to_size(link.column) + 1];
-        readers_.push_back(link.row);
-    }
+    const Pattern pattern = pattern_of(model.graph(), rows_);
+    const auto count = [this](Index j, Index) { ++starts_[to_size(j) + 1]; };
+    take_links(model, rows_, pattern, count);
     std::partial_sum(starts_.begin(), starts_.end(), starts_.begin());
+    std::vector<Offset> next(starts_.begin(), starts_.end() - 1);
+    readers_.resize(to_size(starts_.back()));
+    const auto put = [&](Index j, Index row) { readers_[to_size(next[to_size(j)]++)] = row; };
+    take_links(model, rows_, pattern, put);
     for (const Row &row : rows_)
     {
         widest_ = (std::max)(widest_, parts_of(model, row));
