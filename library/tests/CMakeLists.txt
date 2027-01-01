@@ -490,6 +490,7 @@ biyos_add_test(test_solver
     solver/test_point.cpp
     solver/test_problem.cpp
     solver/test_refuse.cpp
+    solver/test_rough.cpp
     solver/test_solve.cpp
     solver/test_verify.cpp
     solver/utils/adapted.cpp

@@ -119,6 +119,7 @@ class Engine
     };
 
     Problem *elastic();
+    void place(std::span<const Real> start);
     bool opened();
     bool next();
     bool decided();

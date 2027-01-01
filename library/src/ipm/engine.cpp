@@ -139,8 +139,7 @@ Outcome Engine::run(std::span<const Real> start, Index first, Exit *referee)
 {
     referee_ = referee;
     note_exact();
-    roles_.start->point(form_, start, iterate_, timing_);
-    form_.evaluate(iterate_.x, values_, timing_);
+    place(start);
     progress_.mu = roles_.barrier->start();
     const std::vector<Index> given =
         roles_.start->complete(form_, blocks_, values_, progress_.mu, iterate_, timing_);
@@ -189,6 +188,19 @@ const Iterate &Engine::iterate() const noexcept
 Problem *Engine::elastic()
 {
     return deadline_.reached() ? nullptr : roles_.restore->prepare(form_, timing_);
+}
+
+void Engine::place(std::span<const Real> start)
+{
+    roles_.start->point(form_, start, iterate_, timing_);
+    form_.evaluate(iterate_.x, values_, timing_);
+    if (!nonfinite(form_, values_))
+    {
+        return;
+    }
+    inform(timing_.stream, "the model is not smooth at the start, so the start moves");
+    Start::scatter(form_, lookup_.get_int(Option::Seed), iterate_, timing_);
+    form_.evaluate(iterate_.x, values_, timing_);
 }
 
 bool Engine::opened()

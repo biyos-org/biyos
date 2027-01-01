@@ -12,6 +12,8 @@
 #include <algorithm>
 #include <cmath>
 #include <cstddef>
+#include <cstdint>
+#include <random>
 #include <span>
 #include <vector>
 
@@ -26,12 +28,38 @@ Real margin(Real bound, Real width) noexcept
     return (std::min)(Start::kMagnitude * (std::max)(1.0, std::abs(bound)), Start::kWidth * width);
 }
 
-Real pushed(Real value, Real lower, Real upper) noexcept
+struct Span
+{
+    Real low;
+    Real high;
+};
+
+Span inner(Real lower, Real upper) noexcept
 {
     const Real width = upper - lower;
-    const Real low = std::isfinite(lower) ? lower + margin(lower, width) : lower;
-    const Real high = std::isfinite(upper) ? upper - margin(upper, width) : upper;
-    return (std::max)(low, (std::min)(value, high));
+    return {.low = std::isfinite(lower) ? lower + margin(lower, width) : lower,
+            .high = std::isfinite(upper) ? upper - margin(upper, width) : upper};
+}
+
+Real pushed(Real value, Real lower, Real upper) noexcept
+{
+    const Span span = inner(lower, upper);
+    return (std::max)(span.low, (std::min)(value, span.high));
+}
+
+Real drawn(std::mt19937_64 &draws) noexcept
+{
+    constexpr int kSpare = 11;
+    return static_cast<Real>(draws() >> kSpare) * 0x1p-53;
+}
+
+Real moved(Real value, Real lower, Real upper, Real share) noexcept
+{
+    const Span span = inner(lower, upper);
+    const Real reach = Start::kMagnitude * (std::max)(1.0, std::abs(value));
+    const Real low = (std::max)(span.low, value - reach);
+    const Real high = (std::min)(span.high, value + reach);
+    return low + share * (high - low);
 }
 
 Real raised(Real least) noexcept
@@ -59,6 +87,17 @@ void Start::point(const Form &form, std::span<const Real> start, Iterate &iterat
     const Timer timer(timing.stream, timing.tree, "ipm", "start");
     reduce(form.layout().variables, start, iterate.x);
     do_point(form, iterate.x);
+}
+
+void Start::scatter(const Form &form, int seed, Iterate &iterate, Timing timing)
+{
+    const Timer timer(timing.stream, timing.tree, "ipm", "start");
+    std::mt19937_64 draws(static_cast<std::uint64_t>(seed));
+    const Box &box = form.relaxed().x;
+    for (std::size_t j = 0; j < iterate.x.size(); ++j)
+    {
+        iterate.x[j] = moved(iterate.x[j], box.lower[j], box.upper[j], drawn(draws));
+    }
 }
 
 std::vector<Index> Start::complete(const Form &form,
