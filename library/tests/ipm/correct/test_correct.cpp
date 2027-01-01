@@ -182,7 +182,7 @@ class CorrectionTest : public testing::TestWithParam<std::string>
         system = std::make_unique<System>(problem, *env, lookup, GetParam(), multiplier);
         correction.prepare(system->solver->capabilities(), system->kkt.definite());
         expected = system->kkt.expected();
-        Deltas trials{correction.first(kMu)};
+        Deltas trials{correction.first(kMu, 0.0)};
         report = system->factor(trials.back(), correction.retained(trials.back()));
         while (!correction.accepts(report, expected))
         {
@@ -231,8 +231,8 @@ class CorrectionTest : public testing::TestWithParam<std::string>
 
 TEST_P(CorrectionTest, First)
 {
-    EXPECT_EQ(fixed.first(kMu).w, Fixed::kDelta);
-    EXPECT_EQ(fixed.first(kMu).c, 0.0);
+    EXPECT_EQ(fixed.first(kMu, 0.0).w, Fixed::kDelta);
+    EXPECT_EQ(fixed.first(kMu, 0.0).c, 0.0);
 }
 
 TEST_P(CorrectionTest, Convex)
@@ -282,7 +282,7 @@ TEST_P(CorrectionTest, Inconsistent)
 TEST_P(CorrectionTest, Raised)
 {
     fixed.prepare({}, true);
-    fixed.first(kMu);
+    fixed.first(kMu, 0.0);
     const Delta shifted = fixed.retry(report, expected, kMu).value();
     EXPECT_EQ(shifted.w, Fixed::kDelta);
     ASSERT_EQ(shifted.c, Fixed::kDelta);
@@ -298,7 +298,7 @@ TEST_P(CorrectionTest, Raised)
         trial = fixed.retry(report, expected, kMu);
     }
     EXPECT_GT(Fixed::kGrowth * last, Fixed::kCeiling);
-    fixed.first(kMu);
+    fixed.first(kMu, 0.0);
     EXPECT_EQ(fixed.retry(report, expected, kMu).value().w, Fixed::kDelta);
     EXPECT_DOUBLE_EQ(fixed.retry(report, expected, kMu).value().w, Fixed::kGrowth * Fixed::kDelta);
 }
@@ -306,7 +306,7 @@ TEST_P(CorrectionTest, Raised)
 TEST_P(CorrectionTest, Once)
 {
     fixed.prepare({}, false);
-    fixed.first(kMu);
+    fixed.first(kMu, 0.0);
     EXPECT_EQ(fixed.retry(report, expected, kMu).value().c, Fixed::kDelta);
     EXPECT_FALSE(fixed.retry(report, expected, kMu).has_value());
 }
@@ -380,7 +380,7 @@ TEST_P(CorrectionTest, Cleared)
 
 TEST_P(CorrectionTest, Uncleared)
 {
-    inertial.first(kMu);
+    inertial.first(kMu, 0.0);
     report.inertia.zero = 1;
     const Delta cleared = *inertial.retry(report, expected, kMu);
     EXPECT_EQ(cleared.w, Inertial::kStart);
@@ -394,12 +394,12 @@ TEST_P(CorrectionTest, Uncleared)
 TEST_P(CorrectionTest, Fresh)
 {
     const Real last = corrected(inertial, detached(2.0)).back().w;
-    inertial.first(kMu);
+    inertial.first(kMu, 0.0);
     inertial.retry(report, expected, kMu);
     const Delta plain = *inertial.retry(report, expected, kMu);
     EXPECT_DOUBLE_EQ(plain.w, Inertial::kGrowth * Inertial::kShrink * last);
     EXPECT_EQ(plain.c, 0.0);
-    inertial.first(kMu);
+    inertial.first(kMu, 0.0);
     report.inertia.zero = 1;
     EXPECT_EQ(inertial.retry(report, expected, kMu)->c, 0.0);
 }
@@ -407,7 +407,7 @@ TEST_P(CorrectionTest, Fresh)
 TEST_P(CorrectionTest, Dependent)
 {
     inertial.prepare({}, true);
-    inertial.first(kMu);
+    inertial.first(kMu, 0.0);
     report.inertia.zero = 1;
     const Delta shifted = *inertial.retry(report, expected, kMu);
     EXPECT_EQ(shifted.w, Inertial::kStart);
@@ -430,7 +430,7 @@ TEST_P(CorrectionTest, Shifted)
 TEST_P(CorrectionTest, Late)
 {
     const Real shift = Inertial::shift(kMu);
-    inertial.first(kMu);
+    inertial.first(kMu, 0.0);
     inertial.retry(report, expected, kMu);
     const Delta plain = *inertial.retry(report, expected, kMu);
     EXPECT_DOUBLE_EQ(plain.w, Inertial::kFirstGrowth * Inertial::kStart);
@@ -446,8 +446,38 @@ TEST_P(CorrectionTest, Late)
     const Delta grown = *inertial.retry(report, expected, kMu);
     EXPECT_DOUBLE_EQ(grown.w, Inertial::kFirstGrowth * again.w);
     EXPECT_DOUBLE_EQ(grown.c, shift);
-    inertial.first(kMu);
+    inertial.first(kMu, 0.0);
     EXPECT_EQ(inertial.retry(report, expected, kMu)->c, 0.0);
+}
+
+TEST_P(CorrectionTest, Remembered)
+{
+    constexpr Real kRows = 1e-3;
+    EXPECT_EQ(inertial.first(kMu, kRows).c, 0.0);
+    report.inertia.zero = 1;
+    inertial.retry(report, expected, kMu);
+    EXPECT_EQ(inertial.first(kMu, kRows).c, 0.0);
+    inertial.retry(report, expected, kMu);
+    inertial.retry(report, expected, kMu);
+    const Delta held = inertial.first(kMu, kRows);
+    EXPECT_EQ(held.w, 0.0);
+    EXPECT_EQ(held.c, kRows);
+    EXPECT_EQ(inertial.retry(report, expected, kMu)->c, kRows);
+    EXPECT_EQ(inertial.stronger(kMu)->c, kRows);
+    EXPECT_EQ(inertial.first(kMu, 0.0).c, 0.0);
+    EXPECT_EQ(inertial.first(kMu, kRows).c, kRows);
+}
+
+TEST_P(CorrectionTest, Least)
+{
+    inertial.first(kMu, 0.0);
+    report.inertia.zero = 1;
+    inertial.retry(report, expected, kMu);
+    inertial.retry(report, expected, kMu);
+    const Real low = 0.5 * Inertial::shift(kMu);
+    EXPECT_EQ(inertial.first(kMu, low).c, low);
+    EXPECT_EQ(inertial.retry(report, expected, kMu)->c, low);
+    EXPECT_EQ(inertial.retry(report, expected, kMu)->c, Inertial::shift(kMu));
 }
 
 TEST_P(CorrectionTest, Stronger)
@@ -460,7 +490,7 @@ TEST_P(CorrectionTest, Stronger)
     const Delta grown = *inertial.stronger(kMu);
     EXPECT_DOUBLE_EQ(grown.w, Inertial::kGrowth * last);
     EXPECT_EQ(grown.c, 0.0);
-    inertial.first(kMu);
+    inertial.first(kMu, 0.0);
     EXPECT_DOUBLE_EQ(inertial.stronger(kMu)->w, Inertial::kShrink * grown.w);
 }
 
@@ -475,10 +505,10 @@ TEST_P(CorrectionTest, Strengthened)
 TEST_P(CorrectionTest, Grown)
 {
     fixed.prepare({}, false);
-    fixed.first(kMu);
+    fixed.first(kMu, 0.0);
     EXPECT_FALSE(fixed.stronger(kMu).has_value());
     fixed.prepare({}, true);
-    fixed.first(kMu);
+    fixed.first(kMu, 0.0);
     const Delta grown = *fixed.stronger(kMu);
     EXPECT_DOUBLE_EQ(grown.w, Fixed::kGrowth * Fixed::kDelta);
     EXPECT_EQ(grown.c, 0.0);
@@ -522,10 +552,10 @@ TEST_P(CorrectionTest, Floor)
     corrected(inertial, curved(-6.0));
     for (int k = 0; k < kSearches; ++k)
     {
-        inertial.first(kMu);
+        inertial.first(kMu, 0.0);
         inertial.retry(report, expected, kMu);
     }
-    inertial.first(kMu);
+    inertial.first(kMu, 0.0);
     const std::optional<Delta> trial = inertial.retry(report, expected, kMu);
     ASSERT_TRUE(trial.has_value());
     EXPECT_EQ(trial->w, Inertial::kFloor);
@@ -533,7 +563,7 @@ TEST_P(CorrectionTest, Floor)
 
 TEST_P(CorrectionTest, Ceiling)
 {
-    inertial.first(kMu);
+    inertial.first(kMu, 0.0);
     std::optional<Delta> trial = inertial.retry(report, expected, kMu);
     Real last = 0.0;
     while (trial)
@@ -543,7 +573,7 @@ TEST_P(CorrectionTest, Ceiling)
         trial = inertial.retry(report, expected, kMu);
     }
     EXPECT_GT(Inertial::kFirstGrowth * last, Inertial::kCeiling);
-    inertial.first(kMu);
+    inertial.first(kMu, 0.0);
     EXPECT_EQ(inertial.retry(report, expected, kMu)->w, Inertial::kStart);
 }
 
@@ -567,7 +597,7 @@ TEST_P(CorrectionTest, Overshoot)
     for (const Real least : {3e-8, 2e-6, 5e-3, 7.0})
     {
         const Real decades = std::ceil(std::log10(least / Fixed::kDelta));
-        fixed.first(kMu);
+        fixed.first(kMu, 0.0);
         Real w = fixed.retry(report, expected, kMu).value().w;
         int retries = 0;
         for (; retries < kSearches && w < least; ++retries)

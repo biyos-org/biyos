@@ -20,15 +20,17 @@ Real Inertial::shift(Real mu) noexcept
     return kShift * std::pow(mu, kShiftPower);
 }
 
-Delta Inertial::first(Real) noexcept
+Delta Inertial::first(Real, Real rows) noexcept
 {
     if (trial_)
     {
         accepted_ = trial_->w;
+        dependent_ = dependent_ || trial_->c > 0.0;
     }
     trial_.reset();
     clearing_ = false;
-    return {};
+    held_ = dependent_ ? rows : 0.0;
+    return {.w = 0.0, .c = held_};
 }
 
 std::optional<Delta> Inertial::retry(const linalg::Report &report,
@@ -52,8 +54,9 @@ std::optional<Delta> Inertial::raised(bool suspect, Real mu) noexcept
     if (trial_->w > kCeiling)
     {
         trial_.reset();
+        return std::nullopt;
     }
-    return trial_;
+    return Delta{.w = trial_->w, .c = (std::max)(trial_->c, held_)};
 }
 
 Delta Inertial::retained(Delta) const noexcept

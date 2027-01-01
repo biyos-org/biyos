@@ -464,7 +464,7 @@ class NormalTest : public testing::TestWithParam<std::string>
     {
         correction.prepare(solver->capabilities(), kkt.definite());
         prepare(*solver);
-        std::optional<Delta> delta = correction.first(kMu);
+        std::optional<Delta> delta = correction.first(kMu, 0.0);
         while (delta && assemble(*delta, correction.retained(*delta)))
         {
             ++factors;
@@ -755,7 +755,7 @@ TEST_P(NormalTest, Ranked)
     prepare(indefinite);
     Inertial inertial;
     inertial.prepare(indefinite.capabilities(), kkt.definite());
-    inertial.first(kMu);
+    inertial.first(kMu, 0.0);
     assemble(kDelta);
     const Delta delta = *inertial.retry(kkt.factor(timing), kkt.expected(), kMu);
     EXPECT_DOUBLE_EQ(delta.c, Inertial::shift(kMu));
