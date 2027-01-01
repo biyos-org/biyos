@@ -114,6 +114,11 @@ const std::array kGapFills{
     Fill{.option = Option::ComplRel, .value = kGapTolerance},
 };
 
+Real ratio_of(const Check &check) noexcept
+{
+    return check.verdict == Verdict::Skipped ? 0.0 : check.value / check.scale;
+}
+
 bool converging(const Check &check) noexcept
 {
     return check.kind == Kind::Convergence;
@@ -618,16 +623,21 @@ Measures measures(const Record &record, const Tolerances &tolerances, Stopping p
             .barrier = barrier_of(complementarity.threshold, record, tolerances, preset)};
 }
 
+Errors errors_of(const Measures &measures) noexcept
+{
+    return {ratio_of(measures.feasibility),
+            ratio_of(measures.stationarity),
+            ratio_of(measures.complementarity)};
+}
+
 Real error_of(const Measures &measures) noexcept
 {
     Real largest = 0.0;
-    for (const Check *check :
-         {&measures.feasibility, &measures.stationarity, &measures.complementarity})
+    for (const Real error : errors_of(measures))
     {
-        const Real ratio = check->value / check->scale;
-        if (check->verdict != Verdict::Skipped && (std::isnan(ratio) || ratio > largest))
+        if (std::isnan(error) || error > largest)
         {
-            largest = ratio;
+            largest = error;
         }
     }
     return largest;

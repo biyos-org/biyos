@@ -110,7 +110,8 @@ TEST_F(BlocksTest, Magnitude)
     blocks.add(std::make_unique<Pair>(std::vector<Index>{0, 0}, Reals{1.0, 1.0}));
     const Reals u{0.5, 2.0, 3.0, 1.0};
     EXPECT_DOUBLE_EQ(blocks.barrier(u), -std::log(8.0));
-    EXPECT_DOUBLE_EQ(blocks.magnitude(u), std::log(32.0));
+    const Real sides = Blocks(form).magnitude(Reals{0.5, 2.0});
+    EXPECT_DOUBLE_EQ(blocks.magnitude(u), sides + std::log(8.0));
 }
 
 TEST_F(BlocksTest, Empty)

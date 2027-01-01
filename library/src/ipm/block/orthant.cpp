@@ -239,10 +239,12 @@ Real Orthant::barrier(std::span<const Real> u) const noexcept
 
 Real Orthant::magnitude(std::span<const Real> u) const noexcept
 {
+    const std::span<const Real> bounds = selection().offsets;
     Real sum = 0.0;
-    for (const Real value : u)
+    for (std::size_t k = 0; k < u.size(); ++k)
     {
-        sum += std::abs(std::log(value));
+        const Real largest = std::abs(bounds[k]) + u[k];
+        sum += std::abs(std::log(u[k])) + largest / u[k];
     }
     return sum;
 }

@@ -285,6 +285,7 @@ add_library(biyos_internal ${internal_kind}
     ipm/utils/nonfinite.cpp
     ipm/utils/probe.cpp
     ipm/utils/progress.cpp
+    ipm/utils/rest.cpp
     ipm/utils/trial.cpp
     linalg/bricks.cpp
     linalg/dense/cholesky.cpp

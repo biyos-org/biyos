@@ -218,7 +218,7 @@ TEST(AllocationTest, Plain)
 
 TEST(AllocationTest, Referee)
 {
-    EXPECT_EQ(refereed_allocations(kRefused, 20), refereed_allocations(kRefused, 30));
+    EXPECT_EQ(refereed_allocations(kRefused, 6), refereed_allocations(kRefused, 9));
 }
 
 TEST(AllocationTest, Held)

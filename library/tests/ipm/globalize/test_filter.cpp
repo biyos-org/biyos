@@ -1161,3 +1161,40 @@ TEST_F(FilterTest, Uneven)
 {
     EXPECT_FALSE(accept(kFlat, kLevelClimb, {kBand}));
 }
+
+TEST_F(FilterTest, Silent)
+{
+    const auto silent = [&](Measures next)
+    {
+        filter.prepare({.iterations = 10, .unit = 1.0});
+        return accept(kMurky, kGentle, {next}).value().silent;
+    };
+    EXPECT_TRUE(silent({.theta = 1.0, .objective = -1e-9, .barrier = 0.0, .noise = kNoise}));
+    EXPECT_FALSE(silent({.theta = 1.0, .objective = -1.0, .barrier = 0.0, .noise = kNoise}));
+    EXPECT_FALSE(silent({.theta = 0.5, .objective = 0.0, .barrier = 0.0, .noise = kNoise}));
+}
+
+TEST_F(FilterTest, SilentCut)
+{
+    const std::optional<Accepted> accepted = accept(kMurky, kGentle, {kBroken, kMurky});
+    ASSERT_TRUE(accepted);
+    EXPECT_EQ(accepted->lengths.primal, 0.5);
+    EXPECT_TRUE(accepted->silent);
+}
+
+TEST_F(FilterTest, SilentCorrection)
+{
+    const auto silent = [&](Measures next)
+    {
+        filter.prepare({.iterations = 10, .unit = 1.0});
+        Scripted trial(kMurky,
+                       kGentle,
+                       {{.theta = 2.0, .objective = 1.0, .barrier = 0.0, .noise = kNoise}},
+                       {{.measures = next, .lengths = kLengths}});
+        const Accepted accepted = accept(trial).value();
+        EXPECT_TRUE(accepted.along_correction);
+        return accepted.silent;
+    };
+    EXPECT_TRUE(silent(kMurky));
+    EXPECT_FALSE(silent({.theta = 0.5, .objective = 0.0, .barrier = 0.0, .noise = kNoise}));
+}

@@ -58,6 +58,8 @@ using biyos::stopping::Corners;
 using biyos::stopping::detection_of;
 using biyos::stopping::Entry;
 using biyos::stopping::error_of;
+using biyos::stopping::Errors;
+using biyos::stopping::errors_of;
 using biyos::stopping::exact;
 using biyos::stopping::failure_of;
 using biyos::stopping::Incumbent;
@@ -831,8 +833,10 @@ TEST(VerdictTest, Error)
                       .stationarity = scaled(3.0, 4.0, {}),
                       .complementarity = scaled(0.1, 1.0, {}),
                       .barrier = 0.0};
+    EXPECT_EQ(errors_of(measured), (Errors{0.25, 0.75, 0.1}));
     EXPECT_EQ(error_of(measured), 0.75);
     measured.stationarity = unchecked(Kind::Convergence);
+    EXPECT_EQ(errors_of(measured), (Errors{0.25, 0.0, 0.1}));
     EXPECT_EQ(error_of(measured), 0.25);
     measured.feasibility.value = -1.0;
     EXPECT_EQ(error_of(measured), 0.1);

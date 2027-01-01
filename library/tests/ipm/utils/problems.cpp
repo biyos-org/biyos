@@ -75,6 +75,13 @@ Quadratic equality()
     return {{.linear = {0.0, 0.0}, .quadratic = kIdentity}, kFree, rows};
 }
 
+Quadratic opposed()
+{
+    const std::vector<Row> rows{{.function = {.linear = {1.0, 1.0}, .quadratic = {}},
+                                 .bound = {.lower = 2.0, .upper = 2.0}}};
+    return {{.linear = {100.0, -100.0}, .quadratic = kIdentity}, kFree, rows};
+}
+
 Quadratic repeated()
 {
     const Row row{.function = {.linear = {1.0, 1.0}, .quadratic = {}},

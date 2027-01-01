@@ -145,9 +145,10 @@ void Line::estimate(Real mu)
     const Timer timer(timing_.stream, timing_.tree, "ipm", "noise");
     const Iterate &iterate = point_.iterate;
     const Values &values = point_.values;
-    const Real phi = magnitude_of(values, iterate.x) + mu * blocks_.magnitude(u_);
+    const Real objective = tolerances_.noise(magnitude_of(values, iterate.x));
+    const Real barrier = Tolerances::roundoff(mu * blocks_.magnitude(u_));
     noise_ = {.theta = violation_.noise(form_, values, iterate, magnitudes_),
-              .phi = tolerances_.noise(phi)};
+              .phi = objective + barrier};
 }
 
 Measures Line::along(const Iterate &direction, Real alpha)

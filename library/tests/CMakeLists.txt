@@ -307,6 +307,7 @@ biyos_add_test(test_ipm
     ipm/form/test_residuals.cpp
     ipm/globalize/test_filter.cpp
     ipm/globalize/test_globalize.cpp
+    ipm/globalize/test_rest.cpp
     ipm/hessian/test_hessian.cpp
     ipm/kkt/test_kkt.cpp
     ipm/kkt/test_normal.cpp

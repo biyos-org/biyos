@@ -29,6 +29,7 @@
 #include "ipm/utils/nonfinite.hpp"
 #include "ipm/utils/probe.hpp"
 #include "ipm/utils/progress.hpp"
+#include "ipm/utils/rest.hpp"
 #include "ipm/utils/trial.hpp"
 #include "linalg/factor/factor.hpp"
 #include "linalg/vector/norm.hpp"
@@ -357,6 +358,11 @@ bool Engine::ended(Factoring factoring)
 bool Engine::searched(std::span<const Real> hessian)
 {
     target();
+    rest_.watch(stopping::errors_of(measures_));
+    if (rest_.reached())
+    {
+        return escaped("the last steps prove no progress");
+    }
     if (!directed())
     {
         return false;
@@ -374,11 +380,16 @@ bool Engine::searched(std::span<const Real> hessian)
     {
         return stepped();
     }
+    return escaped("the line search found no acceptable step");
+}
+
+bool Engine::escaped(std::string_view text)
+{
     if (fallback_.held() || settled())
     {
         return false;
     }
-    return loosened() || restored("the line search found no acceptable step");
+    return loosened() || restored(text);
 }
 
 bool Engine::stepped()
@@ -518,8 +529,14 @@ void Engine::follow(Shift shift)
     progress_.mu = shift.mu;
     if (shift.changed)
     {
-        roles_.globalization->reset();
+        renew();
     }
+}
+
+void Engine::renew()
+{
+    rest_.clear();
+    roles_.globalization->reset();
 }
 
 void Engine::reweight()
@@ -529,7 +546,7 @@ void Engine::reweight()
         return;
     }
     form_.evaluate(iterate_.x, values_, timing_);
-    roles_.globalization->reset();
+    renew();
 }
 
 Standing Engine::standing()
@@ -552,6 +569,7 @@ bool Engine::take_step()
     {
         return false;
     }
+    rest_.note(accepted->silent);
     const Iterate &along = accepted->along_correction ? line_.correction() : direction_;
     move(iterate_, along, stride_of(accepted->lengths, row_length_));
     moved(*accepted, line_.nonfinite() - before);
@@ -595,7 +613,7 @@ bool Engine::loosened()
     inform(timing_.stream, "the bounds at the point move within the feasibility tolerance");
     hold();
     recentre();
-    roles_.globalization->reset();
+    renew();
     restored_ = false;
     moved({}, 0);
     reprice();
@@ -670,6 +688,7 @@ bool Engine::restored(std::string_view text)
     const Timer timer(timing_.stream, timing_.tree, "ipm", "restore");
     const Measures corner = line_.current(progress_.mu);
     roles_.globalization->augment(corner);
+    rest_.clear();
     debug(timing_.stream, "restoration starts");
     const Entry entry{.point = iterate_, .residual = residuals_.primal, .mu = progress_.mu};
     const Target target{.line = line_,
@@ -776,6 +795,7 @@ void Engine::fail(const std::string &text)
 void Engine::restart(bool corrections)
 {
     const std::span<const Real> weights = violation_.weights();
+    rest_.clear();
     roles_.globalization->prepare({.iterations = limit_,
                                    .unit = Tolerances::violation_unit(weights),
                                    .scale = Tolerances::violation_scale(weights),

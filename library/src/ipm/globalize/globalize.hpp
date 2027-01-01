@@ -13,6 +13,7 @@ namespace biyos::ipm
 {
 
 inline constexpr Real kBacktrack = 0.5;
+inline constexpr Real kArmijo = 1e-4;
 
 struct Noise
 {
@@ -82,6 +83,7 @@ struct Accepted
     Index trials = 0;
     Acceptance kind = Acceptance::None;
     bool along_correction = false;
+    bool silent = false;
 };
 
 class Globalization : public Brick

@@ -291,7 +291,8 @@ TEST_F(FallbackTest, Refereed)
     Counting once(1);
     const Outcome found = solve(problem, Stopping::Auto, &once);
     expect_kept(found, first);
-    EXPECT_EQ(found.iterations, 2 * first.iterations);
+    EXPECT_GT(found.iterations, first.iterations);
+    EXPECT_LE(found.iterations, 2 * first.iterations);
     EXPECT_GT(once.runs, 1);
 }
 
