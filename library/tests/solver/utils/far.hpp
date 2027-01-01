@@ -4,6 +4,7 @@
 #include "equilibrium.hpp"
 #include "model/model.hpp"
 
+#include <array>
 #include <vector>
 
 namespace biyos::test
@@ -39,6 +40,8 @@ class Scene
 
 void add_wells(Model &model, Index function, Index variable);
 void add_logarithm(Model &model, Index function, Index variable);
+void add_root(Model &model, Index function, Index variable);
 void add_power(Model &model, Index variable, Real exponent);
+void add_outputs(Model &model, Index variable, const std::array<Real, 3> &outputs);
 
 }

@@ -55,6 +55,7 @@ using biyos::stopping::check_of;
 using biyos::stopping::kIterations;
 using biyos::test::add_logarithm;
 using biyos::test::add_power;
+using biyos::test::add_root;
 using biyos::test::add_wells;
 using biyos::test::continuous;
 using biyos::test::exact_sum;
@@ -70,6 +71,7 @@ constexpr Real kNear = 1e-5;
 constexpr Real kAllowance = 1e-8 * kSide;
 constexpr Real kFar = 1e9;
 constexpr std::array kDistances{1e9, 1e10, 1e11, 1e12, 1e13, 1e14, 1e15};
+constexpr Real kPrice = 1e5;
 constexpr std::string_view kMoved =
     "the bounds the point crosses move back within the gap tolerance";
 constexpr std::string_view kReturned = "the solve finds no answer and meets points too large to "
@@ -97,11 +99,10 @@ Scene level(Real size)
     return level(continuous(-5.0, kInfinity), size);
 }
 
-Scene steep(Real size)
+Scene steep(Real size, Real price = kPrice)
 {
-    constexpr Real kPrice = 1e5;
-    Scene scene = level(continuous(-5.0, kInfinity), size, kPrice);
-    scene.earn(scene.add(continuous(1.0, 1.0), 1.0), -kOptimum * kPrice);
+    Scene scene = level(continuous(-5.0, kInfinity), size, price);
+    scene.earn(scene.add(continuous(1.0, 1.0), 1.0), -kOptimum * price);
     return scene;
 }
 
@@ -231,6 +232,52 @@ TEST_F(FarTest, Crossed)
     ASSERT_NE(returned, heard.end());
     EXPECT_EQ(std::count(heard.begin(), returned, kMoved), 0);
     EXPECT_EQ(std::count(returned, heard.end(), kMoved), 1);
+}
+
+TEST_F(FarTest, Excused)
+{
+    const Scene scene = steep(1e13);
+    const Reals origin(scene.start().size());
+    solve(scene);
+    const int whole = iterations.back();
+    const int first = former + 1;
+    for (int limit = first + 1; limit <= whole; ++limit)
+    {
+        SCOPED_TRACE(limit);
+        env.options().set_int(Option::IterationLimit, limit);
+        const Result far = solve(scene);
+        EXPECT_EQ(returns, 1);
+        env.options().set_int(Option::IterationLimit, limit - first);
+        EXPECT_EQ(far.claim, solve(scene.model(), origin).claim);
+    }
+}
+
+TEST_F(FarTest, Fresh)
+{
+    std::ptrdiff_t total = 0;
+    for (const Real distance : kDistances)
+    {
+        SCOPED_TRACE(distance);
+        const Scene scene = steep(distance, 1e2);
+        const Result far = solve(scene);
+        total += returns;
+        if (returns == 1)
+        {
+            EXPECT_EQ(far.point.x, solve(scene.model(), Reals(scene.start().size())).point.x);
+        }
+    }
+    EXPECT_GT(total, 0);
+}
+
+TEST_F(FarTest, Outside)
+{
+    Scene scene = level(1.0);
+    const Index t = scene.free(2.0);
+    Model model = scene.model();
+    add_root(model, 0, t);
+    const Result result = solve(model, scene.start());
+    EXPECT_EQ(result.termination, TerminationStatus::NumericalTrouble);
+    EXPECT_EQ(returns, 0);
 }
 
 TEST_F(FarTest, Nodes)

@@ -122,6 +122,17 @@ Model loose()
     return model_of(columns, lines);
 }
 
+Model tied()
+{
+    const std::array columns{column(-kInfinity, kInfinity), column(-kInfinity, kInfinity)};
+    const std::array lines{
+        Line{.constant = 0.0,
+             .terms = {{.variable = 0, .coefficient = 0.1}, {.variable = 1, .coefficient = -1.0}},
+             .lower = 0.0,
+             .upper = 0.0}};
+    return model_of(columns, lines);
+}
+
 Bounds below(Real upper)
 {
     return {.lower = -kInfinity, .upper = upper, .band = {.absolute = 0.0, .relative = 0.0}};
@@ -369,6 +380,23 @@ TEST_F(AuditTest, Ruling)
     const Ruling ruling = court.referee.judge(iterate);
     EXPECT_FALSE(ruling.accepted);
     EXPECT_DOUBLE_EQ(ruling.threshold, kComplRel);
+}
+
+TEST_F(AuditTest, Distant)
+{
+    constexpr Real kHuge = 1e14 + 3.0;
+    model = tied();
+    Problem problem = adapt();
+    Court court = convene(problem, reduction_of(model), lookup);
+    Iterate iterate(court.form.counts(), Blocks(court.form).size());
+    iterate.x = {1.0, 0.2};
+    EXPECT_FALSE(court.referee.judge(iterate).accepted);
+    EXPECT_FALSE(court.referee.distant());
+    iterate.x = {kHuge, 0.1 * kHuge};
+    EXPECT_FALSE(court.referee.judge(iterate).accepted);
+    iterate.x = {1.0, 0.2};
+    EXPECT_FALSE(court.referee.judge(iterate).accepted);
+    EXPECT_TRUE(court.referee.distant());
 }
 
 TEST_F(AuditTest, Strong)

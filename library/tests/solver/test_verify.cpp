@@ -202,7 +202,7 @@ struct Side
     Real upper = 0.0;
 };
 
-Model level(const std::vector<Real> &slopes, const Side &side)
+Model level(const std::vector<Real> &slopes, const Side &side, Real constant = 0.0)
 {
     Model model;
     const Index count = biyos::to_index(slopes.size());
@@ -212,7 +212,7 @@ Model level(const std::vector<Real> &slopes, const Side &side)
     {
         terms.push_back({.variable = variable, .coefficient = slopes[to_size(variable)]});
     }
-    model.add_functions(std::array{0.0}, std::array<Offset, 2>{0, count}, terms);
+    model.add_functions(std::array{constant}, std::array<Offset, 2>{0, count}, terms);
     model.add_constraints(
         std::array{Constraint{.function = 0, .lower = side.lower, .upper = side.upper}});
     return model;
@@ -496,16 +496,36 @@ TEST_F(VerifyTest, RoundedTiny)
     EXPECT_EQ(feasibility.value, 3.0);
 }
 
+TEST_F(VerifyTest, RoundedConstant)
+{
+    const Model moved = level({3.0, -1e17}, {.lower = -kInfinity, .upper = 0.0}, 1e17);
+    const Point point{.x = {1.0, 1.0}, .rows = {0.0}, .bounds = {0.0, 0.0}};
+    const Check feasibility = check_of(rechecked(moved, point), kFeasibility);
+    EXPECT_EQ(feasibility.verdict, Verdict::Failed);
+    EXPECT_EQ(feasibility.value, 3.0);
+}
+
 TEST_F(VerifyTest, Distant)
 {
     const Model tied = level({0.1, -1.0}, {});
     Judge judge(tied, env, lookup, slots_of(Stopping::Kkt));
-    for (const auto &[x, distant] : {std::pair(1.0, false), {kHuge, true}, {1.0, false}})
+    for (const auto &[x, y] : {std::pair(1.0, 0.1), {kHuge, 0.1 * kHuge}, {1.0, 0.2}})
     {
-        const Point point{.x = {x, 0.1 * x}, .rows = {0.0}, .bounds = {0.0, 0.0}};
+        const Point point{.x = {x, y}, .rows = {0.0}, .bounds = {0.0, 0.0}};
         judge.recheck.verify(point, Misses::Counted, judge.policy, timing);
-        EXPECT_EQ(judge.recheck.distant(), distant);
+        EXPECT_EQ(judge.recheck.distant(), x > 1.0);
     }
+}
+
+TEST_F(VerifyTest, DistantEdge)
+{
+    const Model tied = level({1.0, -1.0}, {});
+    Judge judge(tied, env, lookup, slots_of(Stopping::Kkt));
+    const Real beyond = std::nextafter(Tolerances(lookup).allowance(0.0, {}), kInfinity);
+    const Point point{.x = {beyond, 0.0}, .rows = {0.0}, .bounds = {0.0, 0.0}};
+    const Report &report = judge.recheck.verify(point, Misses::Counted, judge.policy, timing);
+    EXPECT_EQ(check_of(report, kFeasibility).verdict, Verdict::Failed);
+    EXPECT_FALSE(judge.recheck.distant());
 }
 
 TEST_F(VerifyTest, DistantProduct)

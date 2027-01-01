@@ -17,6 +17,25 @@
 namespace biyos::test
 {
 
+namespace
+{
+
+void attach(Model &model,
+            Index variable,
+            const auto &value,
+            const auto &slope,
+            const auto &curvature)
+{
+    const std::array<Index, 1> objective{0};
+    const std::array inputs{variable};
+    const Index callback = model.add_callback(objective, inputs, nullptr);
+    model.set_callback_function(callback, value);
+    model.set_callback_jacobian(callback, objective, inputs, slope);
+    model.set_callback_hessian(callback, inputs, inputs, curvature);
+}
+
+}
+
 Scene::Scene(const Steep &steep)
 {
     const Index x = add(continuous(0.0, 10.0), 1.0);
@@ -105,6 +124,13 @@ void add_logarithm(Model &model, Index function, Index variable)
     model.attach_expressions(std::array{function}, std::array{node});
 }
 
+void add_root(Model &model, Index function, Index variable)
+{
+    const Offset t = model.add_variable_node(variable);
+    const Offset node = unary(model, BIYOS_OP_SQRT, affine(model, 1.0, {t}, {-1.0}));
+    model.attach_expressions(std::array{function}, std::array{node});
+}
+
 void add_power(Model &model, Index variable, Real exponent)
 {
     const auto value = [exponent](const Request &request, std::span<Real> out, void *)
@@ -126,12 +152,20 @@ void add_power(Model &model, Index variable, Real exponent)
         out[0] = request.w[0] * (2.0 + exponent * (exponent - 1.0) * power);
         return 0;
     };
-    const std::array<Index, 1> objective{0};
-    const std::array inputs{variable};
-    const Index callback = model.add_callback(objective, inputs, nullptr);
-    model.set_callback_function(callback, value);
-    model.set_callback_jacobian(callback, objective, inputs, slope);
-    model.set_callback_hessian(callback, inputs, inputs, curvature);
+    attach(model, variable, value, slope, curvature);
+}
+
+void add_outputs(Model &model, Index variable, const std::array<Real, 3> &outputs)
+{
+    const auto constant = [](Real output)
+    {
+        return [output](const Request &, std::span<Real> out, void *)
+        {
+            out[0] = output;
+            return 0;
+        };
+    };
+    attach(model, variable, constant(outputs[0]), constant(outputs[1]), constant(outputs[2]));
 }
 
 }
