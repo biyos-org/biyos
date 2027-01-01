@@ -287,14 +287,15 @@ void Walk::open_product(const Item &item)
 
 void Walk::open_power(const Item &item)
 {
+    const bool square = identical(graph_.constant(item.node), kSquare);
     const Offset base = unwrapped(graph_, graph_.children(item.node).front());
-    if (!identical(graph_.constant(item.node), kSquare) || graph_.op(base) != Operator::Variable)
+    const std::optional<Monomial> full = square ? monomials_.square(base) : std::nullopt;
+    if (full && product_fits(item.factor, full->coefficient))
     {
-        keep(item);
+        add_monomial(*full, item.factor);
         return;
     }
-    const Index variable = graph_.variable(base);
-    add_quadratic(variable, variable, item.factor);
+    keep(item);
 }
 
 bool Walk::shared(const Item &item) const noexcept

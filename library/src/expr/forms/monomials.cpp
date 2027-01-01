@@ -19,6 +19,17 @@ namespace biyos
 namespace
 {
 
+Monomial constant_monomial(Real coefficient)
+{
+    return {
+        .coefficient = coefficient,
+        .fits = true,
+        .variables = {},
+        .degree = 0,
+        .compounds = {},
+    };
+}
+
 void multiply(Real constant, Monomial &monomial)
 {
     monomial.fits = monomial.fits && product_fits(monomial.coefficient, constant);
@@ -62,13 +73,7 @@ bool is_quadratic(const Monomial &monomial) noexcept
 
 Monomial monomial_of(const Graph &graph, Offset product, Real factor)
 {
-    Monomial monomial{
-        .coefficient = factor,
-        .fits = true,
-        .variables = {},
-        .degree = 0,
-        .compounds = {},
-    };
+    Monomial monomial = constant_monomial(factor);
     const auto scale = [&monomial](Real constant) { multiply(constant, monomial); };
     const auto take = [&](Offset child) { add_factor(graph, child, monomial); };
     visit_factors(graph, product, scale, take);
@@ -79,7 +84,19 @@ Monomials::Monomials(const Graph &graph) : graph_(graph) {}
 
 std::optional<Monomial> Monomials::expand(Offset product)
 {
-    Monomial monomial = monomial_of(graph_, product, 1.0);
+    return finish(monomial_of(graph_, product, 1.0));
+}
+
+std::optional<Monomial> Monomials::square(Offset base)
+{
+    Monomial monomial = constant_monomial(1.0);
+    add_factor(graph_, base, monomial);
+    add_factor(graph_, base, monomial);
+    return finish(std::move(monomial));
+}
+
+std::optional<Monomial> Monomials::finish(Monomial monomial)
+{
     if (push_unknown(monomial))
     {
         settle();

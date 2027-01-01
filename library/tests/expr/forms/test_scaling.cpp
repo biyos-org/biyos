@@ -27,6 +27,7 @@ using biyos::test::expect_term;
 using biyos::test::expect_whole;
 using biyos::test::ids;
 using biyos::test::parts_of;
+using biyos::test::power;
 using biyos::test::powers;
 using biyos::test::product;
 using biyos::test::sum;
@@ -35,6 +36,7 @@ using biyos::test::variables;
 
 constexpr Real kHuge = 1e200;
 constexpr Real kTiny = 1e-200;
+constexpr Real kNearTwo = 2.0000000000000004;
 
 Offset scaled(Graph &graph, Real factor, Offset base)
 {
@@ -230,4 +232,65 @@ TEST(CanonicalTest, ScaledCancels)
     const Offset right = product(graph, 1.0, {x[1], scaled(graph, -4.0, x[0])});
     const Offset root = sum(graph, 0.0, {left, right}, {1.0, 1.0});
     expect_term(graph, root, {.row = 0, .column = 1, .coefficient = 0.0});
+}
+
+TEST(CanonicalTest, SquaredScale)
+{
+    Graph graph;
+    const Offset x = graph.add_variable(0);
+    const Offset twice = scaled(graph, 2.0, x);
+    const Offset opposite = unary(graph, Operator::Negation, x);
+    const Offset sixth = product(graph, 3.0, {scaled(graph, -1.0, twice)});
+    const Offset none = scaled(graph, 0.0, x);
+    const auto square = [&graph](Offset base) { return power(graph, base, 2.0); };
+    expect_term(graph, square(twice), {.row = 0, .column = 0, .coefficient = 4.0});
+    expect_term(graph, square(opposite), {.row = 0, .column = 0, .coefficient = 1.0});
+    expect_term(graph, square(sixth), {.row = 0, .column = 0, .coefficient = 36.0});
+    expect_term(graph, square(none), {.row = 0, .column = 0, .coefficient = 0.0});
+    for (const Offset unit : powers(graph, twice, 1.0))
+    {
+        expect_term(graph, square(unit), {.row = 0, .column = 0, .coefficient = 4.0});
+    }
+    const Offset outer = scaled(graph, -0.5, square(twice));
+    expect_term(graph, outer, {.row = 0, .column = 0, .coefficient = -2.0});
+}
+
+TEST(CanonicalTest, SquaredConstant)
+{
+    Graph graph;
+    const std::vector<Offset> x = variables(graph, 1);
+    const Offset six = product(graph, 2.0, {constant(graph, 3.0)});
+    const Offset root = sum(graph, 0.0, {power(graph, six, 2.0), x[0]}, {1.0, 1.0});
+    const Parts parts = parts_of(graph, root);
+    EXPECT_DOUBLE_EQ(parts.constant, 36.0);
+    expect_linear(parts, {{.variable = 0, .coefficient = 1.0}});
+    EXPECT_EQ(parts.remainder, kNoRemainder);
+}
+
+TEST(CanonicalTest, SquaredKept)
+{
+    Graph graph;
+    const std::vector<Offset> x = variables(graph, 2);
+    const Offset twice = scaled(graph, 2.0, x[0]);
+    const std::vector<Offset> bases{
+        sum(graph, 1.0, {twice}, {1.0}),
+        sum(graph, 0.0, {twice, x[1]}, {1.0, 1.0}),
+        scaled(graph, 2.0, unary(graph, Operator::Sin, x[0])),
+        product(graph, 2.0, {x[0], x[1]}),
+        scaled(graph, kHuge, x[0]),
+        scaled(graph, kTiny, x[0]),
+    };
+    for (const Offset base : bases)
+    {
+        const Offset root = power(graph, base, 2.0);
+        expect_whole(parts_of(graph, root), root);
+    }
+    const Offset small = power(graph, scaled(graph, 1e-80, x[0]), 2.0);
+    const Offset faded = scaled(graph, kTiny, small);
+    expect_whole(parts_of(graph, faded), faded);
+    for (const Real exponent : {kNearTwo, 1.5, 3.0})
+    {
+        const Offset root = power(graph, twice, exponent);
+        expect_whole(parts_of(graph, root), root);
+    }
 }

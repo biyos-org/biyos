@@ -31,8 +31,10 @@ class Monomials
     explicit Monomials(const Graph &graph);
 
     std::optional<Monomial> expand(Offset product);
+    std::optional<Monomial> square(Offset base);
 
   private:
+    std::optional<Monomial> finish(Monomial monomial);
     bool expands(const Monomial &monomial) const noexcept;
     bool push_unknown(const Monomial &monomial);
     void settle();
