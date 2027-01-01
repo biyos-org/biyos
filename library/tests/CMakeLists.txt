@@ -605,6 +605,7 @@ biyos_add_test(test_relax
     expr/utils/curves.cpp
     expr/utils/reference.cpp
     expr/utils/sampling.cpp
+    linalg/utils/entries.cpp
     relax/envelopes/test_chain.cpp
     relax/envelopes/test_extremes.cpp
     relax/envelopes/test_piecewise.cpp

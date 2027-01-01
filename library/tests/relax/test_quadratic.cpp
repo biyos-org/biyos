@@ -7,11 +7,13 @@
 #include "core/options/lookup.hpp"
 #include "core/timing/deadline.hpp"
 #include "core/timing/timer.hpp"
+#include "entries.hpp"
 #include "environment.hpp"
 #include "expr/analysis/curvature/shape.hpp"
 #include "expr/forms/terms.hpp"
 #include "linalg/dense/tile.hpp"
 #include "linalg/factor/factor.hpp"
+#include "linalg/sparse/matrix.hpp"
 #include "linalg/sparse/pattern.hpp"
 #include "quadratics.hpp"
 #include "random.hpp"
@@ -43,13 +45,17 @@ using biyos::QuadraticTerm;
 using biyos::Real;
 using biyos::Timing;
 using biyos::TimingTree;
+using biyos::to_size;
 using biyos::linalg::Hints;
 using biyos::linalg::LinearSolver;
+using biyos::linalg::Matrix;
 using biyos::linalg::Part;
 using biyos::linalg::Pattern;
 using biyos::linalg::Report;
 using biyos::linalg::Tile;
+using biyos::test::assemble;
 using biyos::test::Engine;
+using biyos::test::Entry;
 using biyos::test::Integers;
 using biyos::test::quadratic_of;
 using biyos::test::singular_gram;
@@ -63,6 +69,7 @@ constexpr int kDraws = 500;
 constexpr int kLargestGram = 31;
 constexpr int kBelow = 4;
 constexpr int kGap = 40;
+constexpr Index kClique = 20;
 constexpr std::size_t kSize = 2;
 constexpr Real kNotNumber = std::numeric_limits<Real>::quiet_NaN();
 
@@ -84,6 +91,9 @@ struct Outcome
     Index perturbed = 0;
     Index delayed = 0;
     Offset stored = 0;
+    Offset growth = 0;
+    int growths = 0;
+    int definite = 2;
 };
 
 class Positive : public LinearSolver
@@ -112,10 +122,12 @@ class Positive : public LinearSolver
     void do_factor(std::span<const Real> values, Report &report, Timing, const Deadline *) override
     {
         values_.assign(values.begin(), values.end());
-        report.inertia = {.positive = size_, .negative = 0, .zero = 0};
+        const Index negative = outcome_.definite-- > 0 ? 0 : 1;
+        report.inertia = {.positive = size_ - negative, .negative = negative, .zero = 0};
         report.rank = size_;
         report.perturbed = outcome_.perturbed;
         report.delayed = outcome_.delayed;
+        report.statistics.stored += outcome_.growths-- > 0 ? outcome_.growth : 0;
         report.claim = outcome_.claim;
     }
 
@@ -164,6 +176,33 @@ Terms arrow(Index n, Real slope, Real corner)
     return terms;
 }
 
+Terms joined(Real link)
+{
+    Terms terms;
+    for (Index j = 0; j < 3 * kClique; ++j)
+    {
+        const Index end = j < kClique ? 2 * kClique : 3 * kClique;
+        for (Index i = j; i < end; ++i)
+        {
+            terms.push_back({.row = j, .column = i, .coefficient = i == j ? 0.5 : 0.0});
+        }
+    }
+    terms[1].coefficient = 1.0 - 0x1p-21;
+    terms[to_size(kClique)].coefficient = link;
+    return terms;
+}
+
+Matrix hessian_of(const Terms &terms, Index size)
+{
+    std::vector<Entry> entries;
+    for (const QuadraticTerm &term : terms)
+    {
+        const Real value = term.row == term.column ? 2.0 * term.coefficient : term.coefficient;
+        entries.push_back({.row = term.column, .column = term.row, .value = value});
+    }
+    return assemble(size, std::move(entries));
+}
+
 Terms times(Terms terms, Real factor)
 {
     for (QuadraticTerm &term : terms)
@@ -180,6 +219,16 @@ class ShiftTest : public testing::Test
     {
         const auto solver = env_->registry().select<LinearSolver>(biyos::Lookup(env_->options()));
         return biyos::relax::quadratic_curvature(terms, *solver, timing_);
+    }
+
+    bool outgrows(const Matrix &hessian)
+    {
+        const auto solver = env_->registry().select<LinearSolver>(biyos::Lookup(env_->options()));
+        const std::vector<Real> unit(to_size(hessian.pattern().size()), 1.0);
+        const Report &analysed = solver->analyse(hessian.pattern(), {.scale = unit}, timing_);
+        const Offset planned = analysed.statistics.stored;
+        const Report &factored = solver->factor(hessian.values(), timing_);
+        return factored.delayed > 0 && factored.statistics.stored > planned;
     }
 
     std::unique_ptr<Env> env_ = biyos::test::linalg_env();
@@ -201,7 +250,26 @@ TEST(QuadraticTest, Perturbed)
 
 TEST(QuadraticTest, Delayed)
 {
-    EXPECT_EQ(curvature(inertia(), {.delayed = 1}), Curvature::Unknown);
+    EXPECT_EQ(curvature(inertia(), {.delayed = 1}), Curvature::Convex);
+}
+
+TEST(QuadraticTest, Grown)
+{
+    Positive solver(inertia(), {.stored = 10, .growth = 1000, .growths = 1});
+    EXPECT_EQ(curvature(kBowl, solver), Curvature::Convex);
+    EXPECT_LE(solver.values().front(), 0.5 - std::ldexp(1010.0, -53));
+}
+
+TEST(QuadraticTest, Turned)
+{
+    EXPECT_EQ(curvature(inertia(), {.stored = 10, .growth = 1000, .growths = 1, .definite = 1}),
+              Curvature::Unknown);
+}
+
+TEST(QuadraticTest, Unsettled)
+{
+    EXPECT_EQ(curvature(inertia(), {.stored = 10, .growth = 1000, .growths = 2}),
+              Curvature::Unknown);
 }
 
 TEST(QuadraticTest, Signs)
@@ -238,7 +306,7 @@ TEST(QuadraticTest, Unscaled)
 
 TEST(QuadraticTest, Squares)
 {
-    Positive solver(inertia(), {.delayed = 1});
+    Positive solver(inertia(), {.claim = Report::Claim::Perturbed, .perturbed = 1});
     Terms bowl{{.row = 0, .column = 0, .coefficient = 0x1p-70},
                {.row = 1, .column = 1, .coefficient = 1.0},
                {.row = 2, .column = 2, .coefficient = 1e300}};
@@ -379,6 +447,15 @@ TEST_F(ShiftTest, Gram)
         EXPECT_NE(verdict(times(indefinite, -1.0)), Curvature::Concave) << draw;
         EXPECT_NE(verdict(quadratic_of(gram, size, gap)), Curvature::Concave) << draw;
     }
+}
+
+TEST_F(ShiftTest, Delayed)
+{
+    const Terms bowl = joined(0x1p-11);
+    EXPECT_TRUE(outgrows(hessian_of(bowl, 3 * kClique)));
+    EXPECT_EQ(verdict(bowl), Curvature::Convex);
+    EXPECT_EQ(verdict(times(bowl, -1.0)), Curvature::Concave);
+    EXPECT_EQ(verdict(joined(0x1p-9)), Curvature::Unknown);
 }
 
 TEST_F(ShiftTest, Overflow)

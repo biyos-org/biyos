@@ -28,6 +28,7 @@ namespace
 {
 
 constexpr Real kUnderflow = 19.0;
+constexpr int kTrials = 2;
 
 struct Entry
 {
@@ -200,7 +201,36 @@ bool certifies(const linalg::LinearSolver &solver) noexcept
 bool definite(const linalg::Report &report, Index size) noexcept
 {
     const bool exact = report.claim == linalg::Report::Claim::Exact;
-    return exact && report.delayed == 0 && report.inertia.positive == size;
+    return exact && report.inertia.positive == size;
+}
+
+bool proved(Hessian hessian,
+            Offset stored,
+            linalg::LinearSolver &solver,
+            Timing timing,
+            const Deadline *deadline)
+{
+    const Index size = hessian.pattern.size();
+    for (int trial = 0; trial < kTrials; ++trial)
+    {
+        const std::optional<Real> amount = shift_of(size, stored);
+        if (!amount)
+        {
+            return false;
+        }
+        shift(hessian, *amount);
+        const linalg::Report &report = solver.factor(hessian.values, timing, deadline);
+        if (!definite(report, size))
+        {
+            return false;
+        }
+        if (report.statistics.stored <= stored)
+        {
+            return true;
+        }
+        stored = report.statistics.stored;
+    }
+    return false;
 }
 
 bool positive(Hessian hessian,
@@ -220,13 +250,8 @@ bool positive(Hessian hessian,
     }
     const std::vector<Real> unit(to_size(size), 1.0);
     const linalg::Report &analysed = solver.analyse(hessian.pattern, {.scale = unit}, timing);
-    const std::optional<Real> amount = shift_of(size, analysed.statistics.stored);
-    if (!amount)
-    {
-        return false;
-    }
-    shift(hessian, *amount);
-    return definite(solver.factor(hessian.values, timing, deadline), size);
+    const Offset stored = analysed.statistics.stored;
+    return proved(std::move(hessian), stored, solver, timing, deadline);
 }
 
 }
