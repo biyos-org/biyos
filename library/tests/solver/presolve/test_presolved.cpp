@@ -65,6 +65,7 @@ using biyos::TimingTree;
 using biyos::to_size;
 using biyos::Variable;
 using biyos::ipm::Blocks;
+using biyos::ipm::Extent;
 using biyos::ipm::Form;
 using biyos::presolve::Engine;
 using biyos::presolve::Pass;
@@ -239,6 +240,12 @@ class Recorded final : public biyos::ipm::Problem
         return true;
     }
     void follow(const biyos::ipm::Bounds &box) noexcept override { held = box; }
+    std::vector<Extent> extents(const biyos::ipm::Bounds &box) const override
+    {
+        std::vector<Extent> reached(box.lower.size());
+        reached.back().lower = box.lower.back();
+        return reached;
+    }
 
     Reals slopes;
     biyos::ipm::Standing standing;
@@ -430,6 +437,19 @@ TEST_F(PresolvedTest, Followed)
     EXPECT_EQ(recorded.held.lower.data(), box.lower.data());
     EXPECT_EQ(recorded.held.upper.data(), box.upper.data());
     EXPECT_EQ(recorded.held.own.data(), box.own.data());
+}
+
+TEST_F(PresolvedTest, Extents)
+{
+    const Model model = lines();
+    Problem problem = adapt(model);
+    Recorded recorded(problem);
+    const Reduction reduction = removed(model);
+    const Presolved presolved(recorded, reduction, engine());
+    const std::vector<Extent> extents = presolved.extents(presolved.variable_bounds());
+    ASSERT_EQ(extents.size(), to_size(presolved.shape().variables));
+    EXPECT_EQ(extents.back().lower, presolved.variable_bounds().lower.back());
+    EXPECT_EQ(extents.front().lower, -kInfinity);
 }
 
 TEST_F(PresolvedTest, Slopes)

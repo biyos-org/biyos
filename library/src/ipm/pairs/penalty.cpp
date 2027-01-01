@@ -203,6 +203,7 @@ class Penalized final : public Problem
     bool weighted() const override;
     bool reweight(const Standing &standing, std::span<const Real> x) override;
     void follow(const Bounds &box) noexcept override;
+    std::vector<Extent> extents(const Bounds &box) const override;
     std::optional<Real> restoration_scale(std::span<const Real> jacobian) const override;
     bool linear() const override;
 
@@ -333,6 +334,11 @@ void Penalized::follow(const Bounds &box) noexcept
     {
         pairs_[k] = {.p = followed(base_[k].p, box), .q = followed(base_[k].q, box)};
     }
+}
+
+std::vector<Extent> Penalized::extents(const Bounds &box) const
+{
+    return inner_.extents(box);
 }
 
 std::optional<Real> Penalized::restoration_scale(std::span<const Real> jacobian) const

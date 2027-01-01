@@ -68,6 +68,31 @@ Orthant::Starts starts_of(const Form &form) noexcept
     return starts;
 }
 
+std::vector<Real> edges_of(const Form &form, std::size_t size)
+{
+    const Box &reach = form.relaxed().edges;
+    const Finite &finite = form.finite();
+    std::vector<Real> edges;
+    edges.reserve(size);
+    for (const Index j : finite.x.lower)
+    {
+        edges.push_back(reach.lower[to_size(j)]);
+    }
+    for (const Index j : finite.x.upper)
+    {
+        edges.push_back(reach.upper[to_size(j)]);
+    }
+    edges.resize(edges.size() + finite.s.lower.size(), -kInfinity);
+    edges.resize(size, kInfinity);
+    return edges;
+}
+
+Real entered(Real bound, Real sign, Real floor) noexcept
+{
+    const Real next = std::nextafter(bound, sign * kInfinity);
+    return sign * (std::max)(sign * next, sign * bound + floor);
+}
+
 linalg::Pattern diagonal(Index size)
 {
     std::vector<Offset> starts(to_size(size) + 1);
@@ -101,7 +126,7 @@ Orthant::Orthant(const Form &form) : Orthant(form, starts_of(form)) {}
 
 Orthant::Orthant(const Form &form, const Starts &starts)
     : Block(selection_of(form), diagonal(starts.back())), starts_(starts),
-      moved_(to_size(starts.back()), false)
+      edges_(edges_of(form, to_size(starts.back()))), moved_(to_size(starts.back()), false)
 {
 }
 
@@ -113,7 +138,7 @@ Duals Orthant::duals(std::span<const Real> w) const noexcept
             .vu = slice_of(w, starts_, 3)};
 }
 
-Index Orthant::widen(std::span<const Real> u, Real floor) noexcept
+Index Orthant::widen(std::span<Real> x, std::span<const Real> u, Real floor) noexcept
 {
     const std::span<Real> bounds = offsets();
     const std::span<const Real> signs = selection().signs;
@@ -122,9 +147,17 @@ Index Orthant::widen(std::span<const Real> u, Real floor) noexcept
     {
         if (u[k] < floor && !moved_[k])
         {
-            bounds[k] -= signs[k] * Tolerances::bound_move(bounds[k]);
-            moved_[k] = true;
-            ++moved;
+            const Real wanted = bounds[k] - signs[k] * Tolerances::bound_move(bounds[k]);
+            moved_[k] = signs[k] * (wanted - edges_[k]) >= 0.0;
+            if (moved_[k])
+            {
+                bounds[k] = wanted;
+                ++moved;
+            }
+            else
+            {
+                x[to_size(selection().columns[k])] = entered(bounds[k], signs[k], floor);
+            }
         }
     }
     return moved;

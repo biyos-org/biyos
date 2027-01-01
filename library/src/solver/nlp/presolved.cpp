@@ -266,6 +266,11 @@ void Presolved::follow(const ipm::Bounds &box) noexcept
     problem_.follow(box);
 }
 
+std::vector<ipm::Extent> Presolved::extents(const ipm::Bounds &box) const
+{
+    return problem_.extents(box);
+}
+
 bool Presolved::linear() const
 {
     return problem_.linear();

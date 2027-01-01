@@ -1,6 +1,7 @@
 #pragma once
 
 #include "core/numbers.hpp"
+#include "core/numeric/limits.hpp"
 #include "core/numeric/tolerances.hpp"
 
 namespace biyos::ipm
@@ -17,11 +18,18 @@ Real relaxed_upper(Real upper,
                    const Tolerances &tolerances,
                    Real share = kRelaxation) noexcept;
 
+struct Extent
+{
+    Real lower = -kInfinity;
+    Real upper = kInfinity;
+};
+
 struct Miss
 {
     Real value = 0.0;
     Real bound = 0.0;
     Band own;
+    Extent extent = {};
 };
 
 bool loosen_lower(Real &held, const Miss &miss, const Tolerances &tolerances) noexcept;

@@ -37,7 +37,10 @@ Real relaxed_upper(Real upper, Band own, const Tolerances &tolerances, Real shar
 bool loosen_lower(Real &held, const Miss &miss, const Tolerances &tolerances) noexcept
 {
     Real mirrored = -held;
-    const Miss opposite{.value = -miss.value, .bound = -miss.bound, .own = miss.own};
+    const Miss opposite{.value = -miss.value,
+                        .bound = -miss.bound,
+                        .own = miss.own,
+                        .extent = {.lower = -miss.extent.upper, .upper = -miss.extent.lower}};
     const bool moved = loosen_upper(mirrored, opposite, tolerances);
     held = -mirrored;
     return moved;
@@ -47,7 +50,8 @@ bool loosen_upper(Real &held, const Miss &miss, const Tolerances &tolerances) no
 {
     const Real allowance = tolerances.allowance(miss.bound, miss.own);
     const Real share = kRelaxation * allowance;
-    const Real wanted = (std::min)(miss.value + share, shifted(miss.bound, allowance));
+    const Real most = (std::min)(shifted(miss.bound, allowance), miss.extent.upper);
+    const Real wanted = (std::min)(miss.value + share, most);
     const bool near = held - miss.value < kRoom * share;
     if (!near || !(wanted > miss.value && wanted > held))
     {

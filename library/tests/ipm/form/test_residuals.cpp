@@ -328,6 +328,18 @@ TEST_F(ResidualTest, Share)
     EXPECT_LT(share(rows, {.x = {3.0}, .rows = {1.0, 0.0}, .bounds = {0.0}}), 0.0);
 }
 
+TEST_F(ResidualTest, EdgeShare)
+{
+    constexpr Real kRoom = 2e-7;
+    Shaped shaped;
+    shaped.edges = {{.lower = -kRoom}};
+    EXPECT_NEAR(share(shaped, {.x = {-1e-7}, .rows = {0.0}, .bounds = {1.0}}), 0.5, kRounding);
+    EXPECT_NEAR(share(shaped, {.x = {1.0 + 1e-7}, .rows = {0.0}, .bounds = {-1.0}}) *
+                    allowance(1.0),
+                1e-7,
+                kRounding);
+}
+
 TEST_F(ResidualTest, PointShare)
 {
     const Band own{.absolute = 0.5, .relative = 0.0};

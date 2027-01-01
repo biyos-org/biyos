@@ -3,6 +3,7 @@
 #include "cones/kinds.hpp"
 #include "core/numbers.hpp"
 #include "core/numeric/tolerances.hpp"
+#include "ipm/form/relaxation.hpp"
 #include "linalg/sparse/columns.hpp"
 #include "linalg/sparse/pattern.hpp"
 
@@ -93,6 +94,7 @@ class Problem
     virtual bool weighted() const { return false; }
     virtual bool reweight(const Standing &, std::span<const Real>) { return false; }
     virtual void follow(const Bounds &) noexcept {}
+    virtual std::vector<Extent> extents(const Bounds &) const { return {}; }
     virtual std::optional<Real> restoration_scale(std::span<const Real>) const
     {
         return std::nullopt;

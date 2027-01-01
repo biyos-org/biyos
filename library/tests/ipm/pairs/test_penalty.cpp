@@ -44,6 +44,7 @@ using biyos::to_size;
 using biyos::Tolerances;
 using biyos::ipm::Bounds;
 using biyos::ipm::Dynamic;
+using biyos::ipm::Extent;
 using biyos::ipm::Pair;
 using biyos::ipm::Penalty;
 using biyos::ipm::Problem;
@@ -411,6 +412,18 @@ TEST_F(PenaltyTest, Judged)
     penalty.follow({.lower = std::array{-0.4, -0.4}, .upper = own.upper, .own = own.own});
     EXPECT_FALSE(raised(penalty, {0.2, 0.2}, kHeld));
     EXPECT_TRUE(raised(penalty, {0.6, 0.6}, kHeld));
+}
+
+TEST_F(PenaltyTest, Extents)
+{
+    Shaped inner;
+    widen(inner);
+    inner.edges = {{.lower = 0.0}, {.upper = 1.0}};
+    const Problem &penalty = penalized(inner, {kQuadrant});
+    const std::vector<Extent> extents = penalty.extents(penalty.variable_bounds());
+    ASSERT_EQ(extents.size(), 2U);
+    EXPECT_EQ(extents[0].lower, 0.0);
+    EXPECT_EQ(extents[1].upper, 1.0);
 }
 
 TEST_F(PenaltyTest, Weighted)

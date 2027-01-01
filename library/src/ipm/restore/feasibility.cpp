@@ -67,11 +67,13 @@ Records records_of(const Form &form)
         records.box.lower.push_back(original.box.lower[at]);
         records.box.upper.push_back(original.box.upper[at]);
         records.own.push_back(original.own[at]);
+        records.extents.push_back(original.extents[at]);
     }
     const std::size_t elastic = 2 * form.original().rows.own.size();
     records.box.lower.insert(records.box.lower.end(), elastic, 0.0);
     records.box.upper.insert(records.box.upper.end(), elastic, kInfinity);
     records.own.insert(records.own.end(), elastic, kExactBand);
+    records.extents.insert(records.extents.end(), elastic, Extent{});
     return records;
 }
 
@@ -189,6 +191,7 @@ class Elastic final : public Problem
                  std::span<Real> values) override;
     bool weighted() const override;
     bool reweight(const Standing &standing, std::span<const Real>) override;
+    std::vector<Extent> extents(const Bounds &) const override;
     std::optional<Real> restoration_scale(std::span<const Real> jacobian) const override;
     std::span<const Conic> cones() const override;
 
@@ -325,6 +328,11 @@ bool Elastic::reweight(const Standing &standing, std::span<const Real>)
 {
     const Real zeta = std::sqrt(standing.mu);
     return !identical(std::exchange(zeta_, zeta), zeta);
+}
+
+std::vector<Extent> Elastic::extents(const Bounds &) const
+{
+    return variables_.extents;
 }
 
 std::optional<Real> Elastic::restoration_scale(std::span<const Real> jacobian) const

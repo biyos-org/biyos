@@ -50,7 +50,7 @@ class Blocks
     void rounding(std::span<const Real> u,
                   std::span<const Real> w,
                   std::span<Real> out) const noexcept;
-    Index widen(std::span<const Real> u, Real floor) noexcept;
+    Index widen(std::span<Real> x, std::span<const Real> u, Real floor) noexcept;
     void loosen(const Form &form) noexcept;
     std::vector<Real> least(const Form &form, Real mu) const;
     std::vector<Index> take(std::span<const Real> z,

@@ -78,6 +78,24 @@ TEST_F(RelaxationTest, Missed)
     EXPECT_TRUE(identical(lower, -side));
 }
 
+TEST_F(RelaxationTest, Extent)
+{
+    Miss above = missed(2e-4);
+    above.extent = {.lower = 0.0, .upper = kBound + 2e-4 + 0.5 * kShare};
+    Real side = relaxed;
+    EXPECT_TRUE(loosen_upper(side, above, tolerances));
+    EXPECT_TRUE(identical(side, above.extent.upper));
+    above.extent.upper = above.value;
+    expect_held(relaxed, above);
+    const Miss below{.value = -above.value,
+                     .bound = -kBound,
+                     .own = kOwn,
+                     .extent = {.lower = -above.value, .upper = 0.0}};
+    Real lower = -relaxed;
+    EXPECT_FALSE(loosen_lower(lower, below, tolerances));
+    EXPECT_TRUE(identical(lower, -relaxed));
+}
+
 TEST_F(RelaxationTest, Met)
 {
     expect_held(relaxed, missed(-1.0));

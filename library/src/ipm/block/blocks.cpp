@@ -190,9 +190,9 @@ void Blocks::rounding(std::span<const Real> u,
     }
 }
 
-Index Blocks::widen(std::span<const Real> u, Real floor) noexcept
+Index Blocks::widen(std::span<Real> x, std::span<const Real> u, Real floor) noexcept
 {
-    return orthant_->widen(slice(u, 0), floor);
+    return orthant_->widen(x, slice(u, 0), floor);
 }
 
 void Blocks::loosen(const Form &form) noexcept
