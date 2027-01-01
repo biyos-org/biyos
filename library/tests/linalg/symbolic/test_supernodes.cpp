@@ -9,7 +9,6 @@
 
 #include <gtest/gtest.h>
 
-#include <numeric>
 #include <utility>
 #include <vector>
 
@@ -19,7 +18,6 @@ namespace
 using biyos::Index;
 using biyos::to_size;
 using biyos::linalg::Permutation;
-using biyos::linalg::symbolic::amalgamated;
 using biyos::linalg::symbolic::fundamental;
 using biyos::linalg::symbolic::kRoot;
 using biyos::linalg::symbolic::Supernodes;
@@ -30,8 +28,6 @@ using biyos::test::Exact;
 using biyos::test::exact_of;
 using biyos::test::fundamental_of;
 using biyos::test::postordered;
-
-constexpr Index kNemins[] = {1, 2, 4, 16};
 
 struct Analysed
 {
@@ -57,38 +53,6 @@ std::vector<Index> owners_of(const Supernodes &supernodes, Index size)
         }
     }
     return owner;
-}
-
-std::vector<Index> sizes_of(const Supernodes &supernodes, const std::vector<Index> &owner)
-{
-    std::vector<Index> sizes(owner.size(), 0);
-    for (Index s = 0; s < supernodes.size(); ++s)
-    {
-        sizes[to_size(owner[to_size(s)])] += supernodes.columns(s);
-    }
-    return sizes;
-}
-
-void expect_grouped(const Supernodes &supernodes, const std::vector<Index> &owner, Index nemin)
-{
-    const std::vector<Index> sizes = sizes_of(supernodes, owner);
-    for (Index s = 0; s < supernodes.size(); ++s)
-    {
-        const Index top = owner[to_size(s)];
-        const Index p = supernodes.parent[to_size(s)];
-        EXPECT_EQ(owner[to_size(top)], top);
-        if (top != s)
-        {
-            ASSERT_NE(p, kRoot);
-            EXPECT_EQ(owner[to_size(p)], top);
-            EXPECT_LE(sizes[to_size(top)], 2 * nemin - 2);
-        }
-        else if (p != kRoot)
-        {
-            const Index above = owner[to_size(p)];
-            EXPECT_TRUE(sizes[to_size(s)] >= nemin || sizes[to_size(above)] >= nemin);
-        }
-    }
 }
 
 }
@@ -130,31 +94,6 @@ TEST(SupernodeTest, Empty)
     const Supernodes supernodes = fundamental(std::vector<Index>{}, std::vector<Index>{});
     EXPECT_EQ(supernodes.starts, (std::vector<Index>{0}));
     EXPECT_EQ(supernodes.size(), 0);
-    EXPECT_TRUE(amalgamated(supernodes, 4).empty());
-}
-
-TEST(SupernodeTest, Single)
-{
-    for (const Case &item : cases())
-    {
-        const Analysed result = analysed(item);
-        std::vector<Index> identity(to_size(result.supernodes.size()));
-        std::iota(identity.begin(), identity.end(), Index{0});
-        EXPECT_EQ(amalgamated(result.supernodes, 1), identity) << item.name;
-    }
-}
-
-TEST(SupernodeTest, Amalgamated)
-{
-    for (const Case &item : cases())
-    {
-        const Analysed result = analysed(item);
-        for (const Index nemin : kNemins)
-        {
-            SCOPED_TRACE(item.name);
-            expect_grouped(result.supernodes, amalgamated(result.supernodes, nemin), nemin);
-        }
-    }
 }
 
 TEST(SupernodeTest, Star)
@@ -163,7 +102,6 @@ TEST(SupernodeTest, Star)
     const Exact exact = exact_of(arrow(7), reversed);
     const Supernodes supernodes = fundamental(exact.parent, exact.columns);
     EXPECT_EQ(supernodes.starts, (std::vector<Index>{0, 1, 2, 3, 4, 5, 6, 7}));
-    EXPECT_EQ(amalgamated(supernodes, 4), (std::vector<Index>{6, 6, 6, 3, 4, 5, 6}));
 }
 
 TEST(SupernodeTest, Unordered)
