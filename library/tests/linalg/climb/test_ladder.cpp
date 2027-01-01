@@ -255,6 +255,32 @@ TEST(LadderTest, Tries)
     EXPECT_EQ(factors(ladder, strict), first);
 }
 
+TEST(LadderTest, Anew)
+{
+    const Offset strict = 3 * kPlanned;
+    Ladder ladder = prepared();
+    ladder.weigh({.factor = strict});
+    climb(ladder, 6 * kPlanned);
+    EXPECT_EQ(factors(ladder, strict), 4);
+    ladder.climbed(kPlanned, false);
+    EXPECT_GT(ladder.price(), 6 * kPlanned);
+    factors(ladder, strict);
+    climb(ladder, kPlanned);
+    EXPECT_TRUE(ladder.dear());
+}
+
+TEST(LadderTest, Loss)
+{
+    const Offset strict = 3 * kPlanned;
+    Ladder ladder = prepared();
+    ladder.weigh({.factor = strict});
+    climb(ladder, kPlanned);
+    climb(ladder, 6 * kPlanned);
+    EXPECT_GT(factors(ladder, strict), 0);
+    climb(ladder, kPlanned);
+    EXPECT_TRUE(ladder.dear());
+}
+
 TEST(LadderTest, Unlucky)
 {
     Ladder ladder = prepared();

@@ -69,6 +69,10 @@ void Ladder::weigh(const symbolic::Load &strict) noexcept
 
 void Ladder::climbed(Offset work, bool trusted) noexcept
 {
+    if (trusted && losses_ > 0)
+    {
+        good_ = {};
+    }
     Recent &costs = trusted ? good_ : bad_;
     costs.add(work);
     streak_ = trusted == trusted_ ? streak_ + 1 : 1;
