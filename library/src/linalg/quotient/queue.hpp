@@ -17,14 +17,13 @@ class Queue
     Index pop();
 
   private:
-    bool before(Index a, Index b) const noexcept;
-    void put(Index slot, Index node) noexcept;
-    void rise(Index slot) noexcept;
-    void sink(Index slot) noexcept;
+    void sift(Index slot, Offset entry) noexcept;
+    void put(Index slot, Offset entry) noexcept;
+    void rise(Index slot, Offset entry) noexcept;
+    void sink(Index slot, Offset entry) noexcept;
 
-    std::vector<Index> heap_;
+    std::vector<Offset> heap_;
     std::vector<Index> slot_;
-    std::vector<Index> key_;
     Index count_ = 0;
 };
 

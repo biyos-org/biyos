@@ -2,6 +2,8 @@
 
 #include "core/numbers.hpp"
 
+#include <limits>
+
 namespace biyos::linalg::quotient
 {
 
@@ -9,6 +11,17 @@ namespace
 {
 
 constexpr Index kAbsent = -1;
+constexpr int kNodeBits = std::numeric_limits<Index>::digits + 1;
+
+Offset packed(Index node, Index key)
+{
+    return (Offset{key} << kNodeBits) | node;
+}
+
+Index node_of(Offset entry)
+{
+    return static_cast<Index>(entry);
+}
 
 Index parent_of(Index slot)
 {
@@ -21,7 +34,6 @@ void Queue::prepare(Index size)
 {
     heap_.assign(to_size(size), 0);
     slot_.assign(to_size(size), kAbsent);
-    key_.assign(to_size(size), 0);
     count_ = 0;
 }
 
@@ -32,10 +44,8 @@ bool Queue::empty() const noexcept
 
 void Queue::push(Index node, Index key)
 {
-    key_[to_size(node)] = key;
-    put(count_, node);
     ++count_;
-    rise(count_ - 1);
+    rise(count_ - 1, packed(node, key));
 }
 
 void Queue::remove(Index node)
@@ -47,65 +57,64 @@ void Queue::remove(Index node)
     }
     slot_[to_size(node)] = kAbsent;
     --count_;
-    if (slot == count_)
+    if (slot < count_)
     {
-        return;
+        sift(slot, heap_[to_size(count_)]);
     }
-    const Index moved = heap_[to_size(count_)];
-    put(slot, moved);
-    rise(slot);
-    sink(slot);
 }
 
 Index Queue::pop()
 {
-    const Index top = heap_[0];
+    const Index top = node_of(heap_[0]);
     remove(top);
     return top;
 }
 
-bool Queue::before(Index a, Index b) const noexcept
+void Queue::sift(Index slot, Offset entry) noexcept
 {
-    const Index left = key_[to_size(a)];
-    const Index right = key_[to_size(b)];
-    return left < right || (left == right && a < b);
+    if (slot > 0 && entry < heap_[to_size(parent_of(slot))])
+    {
+        rise(slot, entry);
+    }
+    else
+    {
+        sink(slot, entry);
+    }
 }
 
-void Queue::put(Index slot, Index node) noexcept
+void Queue::put(Index slot, Offset entry) noexcept
 {
-    heap_[to_size(slot)] = node;
-    slot_[to_size(node)] = slot;
+    heap_[to_size(slot)] = entry;
+    slot_[to_size(node_of(entry))] = slot;
 }
 
-void Queue::rise(Index slot) noexcept
+void Queue::rise(Index slot, Offset entry) noexcept
 {
-    const Index node = heap_[to_size(slot)];
-    while (slot > 0 && before(node, heap_[to_size(parent_of(slot))]))
+    while (slot > 0 && entry < heap_[to_size(parent_of(slot))])
     {
         put(slot, heap_[to_size(parent_of(slot))]);
         slot = parent_of(slot);
     }
-    put(slot, node);
+    put(slot, entry);
 }
 
-void Queue::sink(Index slot) noexcept
+void Queue::sink(Index slot, Offset entry) noexcept
 {
-    const Index node = heap_[to_size(slot)];
     while (slot < count_ / 2)
     {
         Index child = 2 * slot + 1;
-        if (child < count_ - 1 && before(heap_[to_size(child + 1)], heap_[to_size(child)]))
+        if (child < count_ - 1)
         {
-            ++child;
+            child += Index{heap_[to_size(child + 1)] < heap_[to_size(child)]};
         }
-        if (!before(heap_[to_size(child)], node))
+        if (entry < heap_[to_size(child)])
         {
             break;
         }
         put(slot, heap_[to_size(child)]);
         slot = child;
     }
-    put(slot, node);
+    put(slot, entry);
 }
 
 }
