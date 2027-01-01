@@ -319,7 +319,6 @@ TEST_P(CorrectionTest, Blind)
     report.claim = Report::Claim::None;
     EXPECT_FALSE(fixed.accepts(report, kExpected));
     report.claim = Report::Claim::Perturbed;
-    report.zeros = {0};
     report.inertia.zero = 1;
     EXPECT_FALSE(fixed.accepts(report, kExpected));
 }
@@ -382,11 +381,11 @@ TEST_P(CorrectionTest, Cleared)
 TEST_P(CorrectionTest, Uncleared)
 {
     inertial.first(kMu);
-    report.zeros = {0};
+    report.inertia.zero = 1;
     const Delta cleared = *inertial.retry(report, expected, kMu);
     EXPECT_EQ(cleared.w, Inertial::kStart);
     EXPECT_EQ(cleared.c, 0.0);
-    report.zeros.clear();
+    report.inertia.zero = 0;
     const Delta shifted = *inertial.retry(report, expected, kMu);
     EXPECT_EQ(shifted.w, cleared.w);
     EXPECT_DOUBLE_EQ(shifted.c, Inertial::shift(kMu));
@@ -401,7 +400,7 @@ TEST_P(CorrectionTest, Fresh)
     EXPECT_DOUBLE_EQ(plain.w, Inertial::kGrowth * Inertial::kShrink * last);
     EXPECT_EQ(plain.c, 0.0);
     inertial.first(kMu);
-    report.zeros = {0};
+    report.inertia.zero = 1;
     EXPECT_EQ(inertial.retry(report, expected, kMu)->c, 0.0);
 }
 
@@ -409,7 +408,7 @@ TEST_P(CorrectionTest, Dependent)
 {
     inertial.prepare({}, true);
     inertial.first(kMu);
-    report.zeros = {0};
+    report.inertia.zero = 1;
     const Delta shifted = *inertial.retry(report, expected, kMu);
     EXPECT_EQ(shifted.w, Inertial::kStart);
     EXPECT_DOUBLE_EQ(shifted.c, Inertial::shift(kMu));
@@ -436,14 +435,14 @@ TEST_P(CorrectionTest, Late)
     const Delta plain = *inertial.retry(report, expected, kMu);
     EXPECT_DOUBLE_EQ(plain.w, Inertial::kFirstGrowth * Inertial::kStart);
     EXPECT_EQ(plain.c, 0.0);
-    report.zeros = {0};
+    report.inertia.zero = 1;
     const Delta shifted = *inertial.retry(report, expected, kMu);
     EXPECT_EQ(shifted.w, plain.w);
     EXPECT_DOUBLE_EQ(shifted.c, shift);
     const Delta again = *inertial.retry(report, expected, kMu);
     EXPECT_DOUBLE_EQ(again.w, Inertial::kFirstGrowth * shifted.w);
     EXPECT_DOUBLE_EQ(again.c, shift);
-    report.zeros.clear();
+    report.inertia.zero = 0;
     const Delta grown = *inertial.retry(report, expected, kMu);
     EXPECT_DOUBLE_EQ(grown.w, Inertial::kFirstGrowth * again.w);
     EXPECT_DOUBLE_EQ(grown.c, shift);
@@ -596,7 +595,6 @@ TEST_P(CorrectionTest, Definite)
     EXPECT_NO_THROW(inertial.prepare({}, true));
     report.claim = Report::Claim::Exact;
     EXPECT_TRUE(inertial.accepts(report, kExpected));
-    report.zeros = {0};
     report.inertia.zero = 1;
     EXPECT_FALSE(inertial.accepts(report, kExpected));
 }

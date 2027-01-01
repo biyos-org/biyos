@@ -119,7 +119,8 @@ constexpr Delta kPrimal{.w = Fixed::kDelta, .c = 0.0};
 constexpr Delta kLift{.w = 7.0, .c = 1e-3};
 constexpr Delta kSmall{.w = 1e-2, .c = 1e-3};
 constexpr Refining::Settings kSettings{.target = kTarget, .ratio = 0.5, .cap = 10};
-constexpr Inertia kFailed{.positive = 0, .negative = 1, .zero = 0};
+constexpr Inertia kCurved{.positive = 0, .negative = 1, .zero = 0};
+constexpr Inertia kDeficient{.positive = 0, .negative = 0, .zero = 1};
 
 Reals diagonal_of(const Reals &diagonal)
 {
@@ -274,10 +275,10 @@ void expect_agree(std::span<const Real> expected, std::span<const Real> actual)
     }
 }
 
-void expect_failed(const Report &report)
+void expect_refused(const Report &report, const Inertia &inertia)
 {
     EXPECT_EQ(report.claim, Report::Claim::None);
-    EXPECT_EQ(report.inertia, kFailed);
+    EXPECT_EQ(report.inertia, inertia);
     EXPECT_TRUE(report.zeros.empty());
 }
 
@@ -639,10 +640,10 @@ TEST_P(NormalTest, Overflow)
     const Real huge = (std::numeric_limits<Real>::max)();
     const Real tiny = std::numeric_limits<Real>::denorm_min();
     ASSERT_TRUE(assemble({.w = tiny, .c = kDelta.c}));
-    expect_failed(kkt.factor(timing));
+    expect_refused(kkt.factor(timing), kCurved);
     model->hessian[0] = huge;
     ASSERT_TRUE(assemble({.w = huge, .c = kDelta.c}));
-    expect_failed(kkt.factor(timing));
+    expect_refused(kkt.factor(timing), kCurved);
 }
 
 TEST_P(NormalTest, Hints)
@@ -680,7 +681,7 @@ TEST_P(NormalTest, Nonpositive)
 {
     prepare(*solver);
     ASSERT_TRUE(assemble({}));
-    expect_failed(kkt.factor(timing));
+    expect_refused(kkt.factor(timing), kCurved);
 }
 
 TEST_P(NormalTest, Isolated)
@@ -688,7 +689,7 @@ TEST_P(NormalTest, Isolated)
     use(isolated());
     prepare(*solver);
     ASSERT_TRUE(assemble({}));
-    expect_failed(kkt.factor(timing));
+    expect_refused(kkt.factor(timing), kCurved);
 }
 
 TEST_P(NormalTest, Corrected)
@@ -702,6 +703,18 @@ TEST_P(NormalTest, Corrected)
     EXPECT_EQ(delta->c, 0.0);
     kkt.solve(model->residuals, kMu, model->direction, timing);
     expect_reference(*delta, inertial.retained(*delta));
+}
+
+TEST_P(NormalTest, Ranked)
+{
+    Counting indefinite(Inertia{.positive = 2, .negative = 1, .zero = 0});
+    prepare(indefinite);
+    Inertial inertial;
+    inertial.prepare(indefinite.capabilities(), kkt.definite());
+    inertial.first(kMu);
+    assemble(kDelta);
+    const Delta delta = *inertial.retry(kkt.factor(timing), kkt.expected(), kMu);
+    EXPECT_DOUBLE_EQ(delta.c, Inertial::shift(kMu));
 }
 
 TEST_P(NormalTest, Raised)
@@ -768,7 +781,7 @@ TEST_P(NormalTest, Counted)
     Counting definite(Inertia{.positive = kTall + 1, .negative = 0, .zero = 0});
     prepare(definite);
     assemble(kDelta);
-    expect_failed(kkt.factor(timing));
+    expect_refused(kkt.factor(timing), kDeficient);
 }
 
 TEST_P(NormalTest, Negative)
@@ -780,7 +793,7 @@ TEST_P(NormalTest, Negative)
     Counting indefinite(Inertia{.positive = 2, .negative = 1, .zero = 0});
     prepare(indefinite);
     assemble(kDelta);
-    expect_failed(kkt.factor(timing));
+    expect_refused(kkt.factor(timing), kDeficient);
 }
 
 TEST_P(NormalTest, Infinite)
