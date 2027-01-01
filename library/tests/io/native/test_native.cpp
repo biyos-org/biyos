@@ -216,6 +216,11 @@ Offset paired(Model &model, Offset first, Offset second)
     return model.add_node(BIYOS_OP_SUM, children, values);
 }
 
+Offset product(Model &model, Real coefficient, std::vector<Offset> factors)
+{
+    return model.add_node(BIYOS_OP_PROD, factors, std::span(&coefficient, 1));
+}
+
 void attach(Model &model, std::vector<Index> functions, std::vector<Offset> nodes)
 {
     model.attach_expressions(functions, nodes);
@@ -367,6 +372,38 @@ TEST(NativeTest, SharedNodes)
     attach(model, {0, 1, 2}, {sum, shared, sum});
     const Model back = native_model(native_text(model));
     EXPECT_EQ(back.graph().size(), model.graph().size());
+    expect_round(model);
+}
+
+TEST(NativeTest, SharedFactor)
+{
+    Model model = built(core());
+    const Offset scaled = product(model, 2.0, {model.add_variable_node(0)});
+    const Offset sum = paired(model, scaled, model.add_variable_node(2));
+    attach(model, {0, 1}, {sum, product(model, 1.0, {scaled, model.add_variable_node(1)})});
+    expect_round(model);
+}
+
+TEST(NativeTest, SharedRange)
+{
+    Model model = built(core());
+    const Offset x = model.add_variable_node(0);
+    const Offset curved = paired(model, x, unary(model, BIYOS_OP_EXP, x));
+    const Offset three = model.add_node(BIYOS_OP_CONST, {}, std::array{3.0});
+    const Offset tiny = product(model, 1e-310, {three, curved});
+    const Offset scaled = product(model, 1e10, {tiny});
+    attach(model, {0, 1}, {paired(model, tiny, x), paired(model, scaled, x)});
+    expect_round(model);
+}
+
+TEST(NativeTest, SharedWeight)
+{
+    Model model = built(core());
+    const Offset x = model.add_variable_node(0);
+    const Offset small = product(model, 1e-310, {x});
+    const Offset large = product(model, 1e200, {small});
+    const Offset scaled = product(model, 1e-200, {large});
+    attach(model, {0, 1}, {paired(model, scaled, x), paired(model, large, x)});
     expect_round(model);
 }
 

@@ -27,6 +27,7 @@ constexpr Real kInfinity = std::numeric_limits<Real>::infinity();
 constexpr Real kHuge = 1e200;
 constexpr Real kTiny = 1e-200;
 constexpr Real kLargest = (std::numeric_limits<Real>::max)();
+constexpr Real kSubnormal = 1e-310;
 constexpr Real kSmallest = std::numeric_limits<Real>::denorm_min();
 
 std::vector<Offset> ids(std::span<const Offset> nodes)
@@ -254,6 +255,26 @@ TEST(GraphTest, MergeUnderflow)
     EXPECT_EQ(ids(graph.children(product)), std::vector<Offset>{5});
     EXPECT_EQ(ids(graph.children(zero)), std::vector<Offset>{0});
     expect_values(graph.coefficients(zero), {0.0});
+}
+
+TEST(GraphTest, MergeSubnormal)
+{
+    Graph graph;
+    for (const Real sign : {1.0, -1.0})
+    {
+        const Offset inner = nested_product(graph, kSubnormal, sign);
+        const Offset outer = nested_product(graph, sign, kSubnormal);
+        const Offset weights = nested_sum(graph, 0.0, kSubnormal, 0.0, sign);
+        const Offset scaled = nested_sum(graph, kSubnormal, 1.0, 0.0, sign);
+        for (const Offset node : {inner, outer, weights, scaled})
+        {
+            EXPECT_EQ(ids(graph.children(node)), std::vector<Offset>{0});
+        }
+        expect_values(std::array{graph.constant(inner), graph.constant(outer)},
+                      {sign * kSubnormal, sign * kSubnormal});
+        expect_values(graph.coefficients(weights), {sign * kSubnormal});
+        expect_values(std::array{graph.constant(scaled)}, {sign * kSubnormal});
+    }
 }
 
 TEST(GraphTest, SignPower)

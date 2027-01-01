@@ -5,6 +5,7 @@
 #include "expr/graph/graph.hpp"
 #include "expr/graph/uses.hpp"
 
+#include <span>
 #include <vector>
 
 namespace biyos
@@ -20,6 +21,6 @@ struct Parts
     Offset remainder;
 };
 
-Parts split(Graph &graph, const Uses &uses, Offset node);
+std::vector<Parts> split(Graph &graph, const Uses &uses, std::span<const Offset> nodes);
 
 }

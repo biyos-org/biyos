@@ -155,12 +155,13 @@ TEST(LiftTest, ConstantFactor)
 {
     Model model = plane();
     const Offset scaled = product(model, {constant(model, 3.0), leaf(model, 0)}, 2.0);
-    add_expression(model, product(model, {scaled, constant(model, -0.5), leaf(model, 1)}), {});
+    add_expression(model, product(model, {scaled, constant(model, -0.5), shifted(model, 1)}), {});
     add_expression(model, product(model, {constant(model, 3.0)}, 2.0), {});
     add_expression(model, constant(model, 7.0), {});
     const auto [columns, forms] = lift(model);
-    EXPECT_EQ(columns.size(), 3);
-    EXPECT_EQ(terms_of(forms[0]), (Terms{{2, -3.0}}));
+    EXPECT_EQ(columns.size(), 4);
+    EXPECT_EQ(factors_of(columns, 3), (Factors{0, 2}));
+    EXPECT_EQ(terms_of(forms[0]), (Terms{{3, -3.0}}));
     EXPECT_EQ(forms[1].constant, 6.0);
     EXPECT_EQ(forms[2].constant, 7.0);
     EXPECT_TRUE(forms[2].terms.empty());
@@ -199,12 +200,12 @@ TEST(LiftTest, RoundedScale)
 {
     Model model = plane();
     const Offset scaled = product(model, {leaf(model, 0)}, 0.1);
-    add_expression(model, product(model, {scaled, leaf(model, 1)}, 0.3), {});
+    add_expression(model, product(model, {scaled, shifted(model, 1)}, 0.3), {});
     const auto [columns, forms] = lift(model);
-    EXPECT_EQ(columns.size(), 4);
-    EXPECT_EQ(factors_of(columns, 2), (Factors{0, 1}));
-    EXPECT_EQ(terms_of(form_of(columns, 3)), (Terms{{2, 0.3}}));
-    EXPECT_EQ(terms_of(forms[0]), (Terms{{3, 0.1}}));
+    EXPECT_EQ(columns.size(), 5);
+    EXPECT_EQ(factors_of(columns, 3), (Factors{0, 2}));
+    EXPECT_EQ(terms_of(form_of(columns, 4)), (Terms{{3, 0.3}}));
+    EXPECT_EQ(terms_of(forms[0]), (Terms{{4, 0.1}}));
 }
 
 TEST(LiftTest, UnusedFunction)

@@ -3,6 +3,7 @@
 #include "core/env/error.hpp"
 #include "core/memory/room.hpp"
 #include "core/numbers.hpp"
+#include "core/numeric/finite.hpp"
 #include "core/text/text.hpp"
 #include "expr/graph/graph.hpp"
 #include "expr/graph/node.hpp"
@@ -25,12 +26,6 @@ constexpr Real kFactor = 1.0;
 [[noreturn]] void refuse(const std::string &reason)
 {
     throw Error(ErrorKind::InvalidArgument, "expression", reason);
-}
-
-bool product_fits(Real left, Real right) noexcept
-{
-    const bool zero = std::fpclassify(left) == FP_ZERO || std::fpclassify(right) == FP_ZERO;
-    return zero || std::isnormal(left * right);
 }
 
 std::string operand_text(Offset n)

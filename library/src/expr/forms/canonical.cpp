@@ -2,10 +2,11 @@
 
 #include "core/env/error.hpp"
 #include "core/numbers.hpp"
+#include "core/numeric/finite.hpp"
 #include "core/numeric/identical.hpp"
 #include "core/numeric/zero.hpp"
 #include "core/text/text.hpp"
-#include "expr/forms/factors.hpp"
+#include "expr/forms/monomials.hpp"
 #include "expr/forms/terms.hpp"
 #include "expr/graph/graph.hpp"
 #include "expr/graph/identity.hpp"
@@ -13,9 +14,10 @@
 #include "expr/graph/uses.hpp"
 
 #include <algorithm>
-#include <array>
 #include <cmath>
 #include <cstddef>
+#include <optional>
+#include <span>
 #include <string>
 #include <utility>
 #include <vector>
@@ -28,23 +30,12 @@ namespace
 
 constexpr Real kSquare = 2.0;
 constexpr Real kUnit = 1.0;
-constexpr std::size_t kDegree = 2;
-constexpr Offset kNoFactor = -1;
 
 struct Item
 {
     Offset node;
     Real factor;
     bool root;
-};
-
-struct Monomial
-{
-    Real coefficient;
-    std::array<Index, kDegree> variables;
-    std::size_t degree;
-    Offset compound;
-    std::size_t n_compounds;
 };
 
 void check_uses(const Uses &uses, Offset node)
@@ -69,42 +60,12 @@ bool scales(const Graph &graph, Offset sum, Real factor) noexcept
     }
     for (const Real weight : graph.coefficients(sum))
     {
-        if (!is_finite(factor * weight))
+        if (!product_fits(factor, weight))
         {
             return false;
         }
     }
     return true;
-}
-
-void add_factor(const Graph &graph, Offset factor, Monomial &monomial)
-{
-    if (graph.op(factor) != Operator::Variable)
-    {
-        monomial.compound = factor;
-        ++monomial.n_compounds;
-        return;
-    }
-    if (monomial.degree < kDegree)
-    {
-        monomial.variables[monomial.degree] = graph.variable(factor);
-    }
-    ++monomial.degree;
-}
-
-Monomial monomial_of(const Graph &graph, Offset node, Real factor)
-{
-    Monomial monomial{
-        .coefficient = factor,
-        .variables = {},
-        .degree = 0,
-        .compound = kNoFactor,
-        .n_compounds = 0,
-    };
-    const auto scale = [&monomial](Real constant) { monomial.coefficient *= constant; };
-    const auto take = [&](Offset child) { add_factor(graph, child, monomial); };
-    visit_factors(graph, node, scale, take);
-    return monomial;
 }
 
 Parts whole(Offset node)
@@ -115,7 +76,7 @@ Parts whole(Offset node)
 class Walk
 {
   public:
-    Walk(const Graph &graph, const Uses &uses);
+    Walk(const Graph &graph, const Uses &uses, Monomials &monomials);
 
     void run(Offset node);
     bool moved() const noexcept;
@@ -131,7 +92,7 @@ class Walk
     void open_power(const Item &item);
     bool shared(const Item &item) const noexcept;
     void push(Offset node, Real factor);
-    void add_monomial(const Monomial &monomial);
+    void add_monomial(const Monomial &monomial, Real factor);
     void add_constant(Real value);
     void add_linear(Index variable, Real coefficient);
     void add_quadratic(Index first, Index second, Real coefficient);
@@ -141,6 +102,7 @@ class Walk
 
     const Graph &graph_;
     const Uses &uses_;
+    Monomials &monomials_;
     std::vector<Item> stack_;
     Real constant_ = 0.0;
     std::vector<LinearTerm> linear_;
@@ -151,7 +113,10 @@ class Walk
     bool closed_ = false;
 };
 
-Walk::Walk(const Graph &graph, const Uses &uses) : graph_(graph), uses_(uses) {}
+Walk::Walk(const Graph &graph, const Uses &uses, Monomials &monomials)
+    : graph_(graph), uses_(uses), monomials_(monomials)
+{
+}
 
 void Walk::run(Offset node)
 {
@@ -293,28 +258,25 @@ void Walk::open_negation(const Item &item)
 
 void Walk::open_product(const Item &item)
 {
+    const std::optional<Monomial> full = monomials_.expand(item.node);
+    if (full && product_fits(item.factor, full->coefficient))
+    {
+        add_monomial(*full, item.factor);
+        return;
+    }
     const Monomial monomial = monomial_of(graph_, item.node, item.factor);
-    if (!is_finite(monomial.coefficient))
-    {
-        close(item);
-        return;
-    }
-    if (monomial.n_compounds == 0 && monomial.degree <= kDegree)
-    {
-        add_monomial(monomial);
-        return;
-    }
-    if (monomial.n_compounds != 1 || monomial.degree != 0)
+    const bool lone = monomial.degree == 0 && monomial.compounds.size() == 1;
+    if (!lone)
     {
         keep(item);
         return;
     }
-    if (shared(item))
+    if (!monomial.fits || (!full && shared(item)))
     {
         close(item);
         return;
     }
-    push(monomial.compound, monomial.coefficient);
+    push(monomial.compounds.front(), monomial.coefficient);
 }
 
 void Walk::open_power(const Item &item)
@@ -339,19 +301,20 @@ void Walk::push(Offset node, Real factor)
     stack_.push_back({.node = unwrapped(graph_, node), .factor = factor, .root = false});
 }
 
-void Walk::add_monomial(const Monomial &monomial)
+void Walk::add_monomial(const Monomial &monomial, Real factor)
 {
+    const Real coefficient = factor * monomial.coefficient;
     if (monomial.degree == 0)
     {
-        add_constant(monomial.coefficient);
+        add_constant(coefficient);
         return;
     }
     if (monomial.degree == 1)
     {
-        add_linear(monomial.variables[0], monomial.coefficient);
+        add_linear(monomial.variables[0], coefficient);
         return;
     }
-    add_quadratic(monomial.variables[0], monomial.variables[1], monomial.coefficient);
+    add_quadratic(monomial.variables[0], monomial.variables[1], coefficient);
 }
 
 void Walk::add_constant(Real value)
@@ -397,20 +360,32 @@ Offset Walk::remainder(Graph &graph) const
     return graph.add_sum(0.0, kept_, weights_);
 }
 
-}
-
-Parts split(Graph &graph, const Uses &uses, Offset node)
+Parts parts_of(Graph &graph, const Uses &uses, Monomials &monomials, Offset node)
 {
     check_child(node, graph.size());
     check_uses(uses, node);
     const Offset base = unwrapped(graph, node);
-    Walk walk(graph, uses);
+    Walk walk(graph, uses, monomials);
     walk.run(base);
     if (!walk.moved() || !walk.finite())
     {
         return whole(base);
     }
     return walk.parts(graph);
+}
+
+}
+
+std::vector<Parts> split(Graph &graph, const Uses &uses, std::span<const Offset> nodes)
+{
+    Monomials monomials(graph, uses);
+    std::vector<Parts> parts;
+    parts.reserve(nodes.size());
+    for (const Offset node : nodes)
+    {
+        parts.push_back(parts_of(graph, uses, monomials, node));
+    }
+    return parts;
 }
 
 }

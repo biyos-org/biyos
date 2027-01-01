@@ -8,6 +8,7 @@
 
 #include <gtest/gtest.h>
 
+#include <algorithm>
 #include <array>
 #include <bit>
 #include <cmath>
@@ -36,9 +37,12 @@ using biyos::test::refusal;
 
 constexpr Real kHuge = 1e200;
 constexpr Real kLargest = 1e308;
+constexpr Real kTiny = 1e-200;
+constexpr Real kSubnormal = 1e-310;
 constexpr Real kNearTwo = 2.0000000000000004;
 constexpr Real kNearOne = 1.0000000000000002;
 constexpr Real kAbsorber = 0x1p54;
+constexpr Index kDepth = 100000;
 
 Bits bits(Real value)
 {
@@ -90,6 +94,14 @@ void expect_quadratic(const Parts &parts, const std::vector<QuadraticTerm> &want
     }
 }
 
+void expect_alike(const Parts &found, const Parts &wanted)
+{
+    expect_linear(found, wanted.linear);
+    expect_quadratic(found, wanted.quadratic);
+    EXPECT_DOUBLE_EQ(found.constant, wanted.constant);
+    EXPECT_EQ(found.remainder, wanted.remainder);
+}
+
 void expect_whole(const Parts &parts, Offset node)
 {
     EXPECT_EQ(parts.remainder, node);
@@ -101,7 +113,7 @@ void expect_whole(const Parts &parts, Offset node)
 Parts parts_of(Graph &graph, Offset node)
 {
     const Uses uses(graph);
-    return split(graph, uses, node);
+    return split(graph, uses, std::span(&node, 1)).front();
 }
 
 Offset constant(Graph &graph, Real value)
@@ -160,6 +172,39 @@ void expect_wrapped(Graph &graph, Offset x, Offset node)
     const Offset size = graph.size();
     expect_whole(parts_of(graph, parts.remainder), parts.remainder);
     EXPECT_EQ(graph.size(), size);
+}
+
+void expect_pair(Graph &graph, Offset node, Real coefficient)
+{
+    const Offset size = graph.size();
+    const Parts parts = parts_of(graph, node);
+    expect_quadratic(parts, {{.row = 0, .column = 1, .coefficient = coefficient}});
+    EXPECT_DOUBLE_EQ(parts.constant, 0.0);
+    EXPECT_TRUE(parts.linear.empty());
+    EXPECT_EQ(parts.remainder, kNoRemainder);
+    EXPECT_EQ(graph.size(), size);
+}
+
+void expect_pairs(Graph &graph, const std::vector<Offset> &roots, Real coefficient)
+{
+    const Uses uses(graph);
+    const std::vector<Parts> parts = split(graph, uses, roots);
+    ASSERT_EQ(parts.size(), roots.size());
+    for (const Parts &part : parts)
+    {
+        ASSERT_EQ(part.quadratic.size(), 1U);
+        ASSERT_DOUBLE_EQ(part.quadratic.front().coefficient, coefficient);
+        ASSERT_EQ(part.remainder, kNoRemainder);
+    }
+}
+
+Offset deep_negation(Graph &graph, Offset node)
+{
+    for (Index k = 0; k < kDepth; ++k)
+    {
+        node = unary(graph, Operator::Negation, node);
+    }
+    return node;
 }
 
 }
@@ -773,7 +818,7 @@ TEST(CanonicalTest, OldParents)
     const Offset x = graph.add_variable(0);
     const Uses uses(graph);
     const Offset exponential = unary(graph, Operator::Exp, x);
-    EXPECT_EQ(refusal([&] { split(graph, uses, exponential); }),
+    EXPECT_EQ(refusal([&] { split(graph, uses, std::span(&exponential, 1)); }),
               "invalid argument: expression: parents are older than node 1");
     EXPECT_EQ(graph.size(), 2);
 }
@@ -867,4 +912,297 @@ TEST(CanonicalTest, StableOrder)
     ASSERT_EQ(parts.linear.size(), x.size());
     EXPECT_EQ(parts.linear[0].variable, 0);
     EXPECT_EQ(bits(parts.linear[0].coefficient), bits(0.0));
+}
+
+TEST(CanonicalTest, NestedProduct)
+{
+    Graph graph;
+    const std::vector<Offset> x = variables(graph, 2);
+    const Offset three = constant(graph, 3.0);
+    const Offset left = product(graph, 1.0, {product(graph, 1.0, {three, x[0]}), x[1]});
+    const Offset right = product(graph, 1.0, {x[0], product(graph, 3.0, {x[1]})});
+    const Offset both =
+        product(graph, 0.5, {product(graph, 2.0, {x[0]}), product(graph, 3.0, {x[1]})});
+    for (const Offset node : {left, right, both})
+    {
+        expect_pair(graph, node, 3.0);
+    }
+    const Offset scaled = product(graph, 1.0, {product(graph, 2.0, {x[0]}), three});
+    expect_pair(graph, product(graph, 1.0, {scaled, x[1]}), 6.0);
+    const Offset unit = power(graph, product(graph, 2.0, {x[0]}), 1.0);
+    expect_pair(graph, product(graph, 1.0, {unit, x[1]}), 2.0);
+    const Offset inner = product(graph, 1.0, {product(graph, 2.0, {x[0]}), x[1]});
+    expect_pair(graph, sum(graph, 0.0, {inner}, {5.0}), 10.0);
+}
+
+TEST(CanonicalTest, NestedNegation)
+{
+    Graph graph;
+    const std::vector<Offset> x = variables(graph, 2);
+    const Offset square = product(graph, 1.0, {product(graph, 2.0, {x[0]}), x[0]});
+    const Parts parts = parts_of(graph, unary(graph, Operator::Negation, square));
+    expect_quadratic(parts, {{.row = 0, .column = 0, .coefficient = -2.0}});
+    EXPECT_EQ(parts.remainder, kNoRemainder);
+    const Offset scaled = unary(graph, Operator::Negation, product(graph, 2.0, {x[0]}));
+    expect_pair(graph, product(graph, 1.0, {scaled, x[1]}), -2.0);
+    const Offset first = unary(graph, Operator::Negation, x[0]);
+    const Offset second = unary(graph, Operator::Negation, x[1]);
+    expect_pair(graph, product(graph, 4.0, {first, second}), 4.0);
+    const Offset minus = unary(graph, Operator::Negation, constant(graph, 3.0));
+    expect_pair(graph, product(graph, 1.0, {x[0], minus, x[1]}), -3.0);
+}
+
+TEST(CanonicalTest, NestedShared)
+{
+    Graph graph;
+    const std::vector<Offset> x = variables(graph, 2);
+    const Offset scaled = product(graph, 2.0, {x[0]});
+    const Offset pair = product(graph, 3.0, {x[0], x[1]});
+    unary(graph, Operator::Sin, scaled);
+    unary(graph, Operator::Cos, pair);
+    expect_pair(graph, product(graph, 1.0, {scaled, x[1]}), 2.0);
+    expect_pair(graph, product(graph, 2.0, {pair}), 6.0);
+    const Offset twice = product(graph, 3.0, {x[0]});
+    const Parts parts = parts_of(graph, product(graph, 1.0, {twice, twice}));
+    expect_quadratic(parts, {{.row = 0, .column = 0, .coefficient = 9.0}});
+    EXPECT_EQ(parts.remainder, kNoRemainder);
+}
+
+TEST(CanonicalTest, SharedNegation)
+{
+    Graph graph;
+    const std::vector<Offset> x = variables(graph, 3);
+    const Offset negated = unary(graph, Operator::Negation, x[0]);
+    unary(graph, Operator::Cos, negated);
+    const Offset scaled = product(graph, 2.0, {negated});
+    const std::vector<Offset> kept{
+        product(graph, 1.0, {negated, x[1]}),
+        product(graph, 1.0, {scaled, x[1]}),
+    };
+    for (const Offset node : kept)
+    {
+        expect_whole(parts_of(graph, node), node);
+        const Parts parts = parts_of(graph, sum(graph, 0.0, {node, x[2]}, {1.0, 1.0}));
+        expect_linear(parts, {{.variable = 2, .coefficient = 1.0}});
+        EXPECT_EQ(parts.remainder, node);
+    }
+}
+
+TEST(CanonicalTest, SharedDoubling)
+{
+    Graph graph;
+    const std::vector<Offset> x = variables(graph, 2);
+    Offset unit = constant(graph, 1.0);
+    for (Index k = 0; k < kDepth; ++k)
+    {
+        unit = product(graph, 1.0, {unit, unit});
+    }
+    expect_pair(graph, product(graph, 2.0, {unit, x[0], x[1]}), 2.0);
+}
+
+TEST(CanonicalTest, SharedDeep)
+{
+    Graph graph;
+    const std::vector<Offset> x = variables(graph, 2);
+    Offset factor = x[0];
+    for (Index k = 0; k < kDepth; ++k)
+    {
+        factor = product(graph, 1.0, {factor});
+    }
+    const std::vector<Offset> terms(kDepth, product(graph, 1.0, {factor, x[1]}));
+    const std::vector<Real> weights(kDepth, 1.0);
+    expect_pair(graph, sum(graph, 0.0, terms, weights), kDepth);
+}
+
+TEST(CanonicalTest, SharedRoots)
+{
+    Graph graph;
+    const std::vector<Offset> x = variables(graph, 2);
+    std::vector<Offset> roots;
+    Offset factor = x[0];
+    for (Index k = 0; k < kDepth; ++k)
+    {
+        factor = product(graph, 1.0, {factor});
+        roots.push_back(product(graph, 2.0, {factor, x[1]}));
+    }
+    expect_pairs(graph, roots, 2.0);
+}
+
+TEST(CanonicalTest, SharedWide)
+{
+    Graph graph;
+    const std::vector<Offset> x = variables(graph, 2);
+    std::vector<Offset> factors(kDepth, constant(graph, 1.0));
+    factors.push_back(x[0]);
+    const Offset wide = product(graph, 1.0, factors);
+    std::vector<Offset> roots;
+    for (Index k = 0; k < kDepth; ++k)
+    {
+        roots.push_back(product(graph, 2.0, {wide, x[1]}));
+    }
+    expect_pairs(graph, roots, 2.0);
+}
+
+TEST(CanonicalTest, MixedRoots)
+{
+    Graph graph;
+    const std::vector<Offset> x = variables(graph, 2);
+    const Offset scaled = product(graph, 1e-200, {x[0]});
+    const Offset pair = product(graph, 1e200, {scaled, x[1]});
+    const Offset negated = unary(graph, Operator::Negation, x[1]);
+    const Offset closed = product(graph, 3.0, {x[0], negated});
+    const Offset sine = unary(graph, Operator::Sin, pair);
+    std::vector<Offset> roots{
+        pair,
+        negated,
+        scaled,
+        closed,
+        product(graph, 1e-200, {scaled}),
+        sum(graph, 1.0, {scaled, pair}, {1e200, -3.0}),
+        sum(graph, 0.0, {scaled, sine}, {2.0, 1.0}),
+        sum(graph, 0.0, {closed, pair}, {1.0, 0.5}),
+        product(graph, 1.0, {negated, pair}),
+    };
+    std::vector<Parts> alone;
+    for (const Offset root : roots)
+    {
+        alone.push_back(parts_of(graph, root));
+    }
+    for (int order = 0; order < 2; ++order)
+    {
+        const Uses uses(graph);
+        const std::vector<Parts> together = split(graph, uses, roots);
+        ASSERT_EQ(together.size(), alone.size());
+        for (std::size_t k = 0; k < alone.size(); ++k)
+        {
+            expect_alike(together[k], alone[k]);
+        }
+        std::ranges::reverse(roots);
+        std::ranges::reverse(alone);
+    }
+}
+
+TEST(CanonicalTest, NestedRoot)
+{
+    Graph graph;
+    const std::vector<Offset> x = variables(graph, 2);
+    const Offset left = product(graph, 1.0, {product(graph, 2.0, {x[0]}), x[1]});
+    const Offset outer = product(graph, 2.0, {product(graph, 1.0, {x[0], x[1]})});
+    for (const Offset node : {left, outer})
+    {
+        unary(graph, Operator::Sin, node);
+        const Offset root = sum(graph, 0.0, {node}, {3.0});
+        expect_pair(graph, root, 6.0);
+    }
+}
+
+TEST(CanonicalTest, NestedKept)
+{
+    Graph graph;
+    const std::vector<Offset> x = variables(graph, 4);
+    const Offset pair = product(graph, 1.0, {x[0], x[1]});
+    const Offset exponential = unary(graph, Operator::Exp, x[0]);
+    const Offset inner = sum(graph, 0.0, {x[0], x[1]}, {1.0, 1.0});
+    const std::vector<Offset> kept{
+        product(graph, 1.0, {pair, x[2]}),
+        product(graph, 1.0, {product(graph, 2.0, {x[0]}), exponential}),
+        product(graph, 1.0, {product(graph, 2.0, {inner}), x[2]}),
+    };
+    for (const Offset node : kept)
+    {
+        const Offset root = sum(graph, 0.0, {node, x[3]}, {1.0, 1.0});
+        const Offset size = graph.size();
+        expect_whole(parts_of(graph, node), node);
+        const Parts parts = parts_of(graph, root);
+        expect_linear(parts, {{.variable = 3, .coefficient = 1.0}});
+        EXPECT_EQ(parts.remainder, node);
+        EXPECT_EQ(graph.size(), size);
+    }
+}
+
+TEST(CanonicalTest, NestedRange)
+{
+    Graph graph;
+    const std::vector<Offset> x = variables(graph, 2);
+    const Offset huge = constant(graph, kHuge);
+    const Offset infinite = product(graph, kHuge, {huge, x[0]});
+    const Offset large = product(graph, kHuge, {x[0]});
+    const Offset small = product(graph, kTiny, {x[0]});
+    const std::vector<Offset> kept{
+        product(graph, 1.0, {infinite, x[1]}),
+        product(graph, kHuge, {large, x[1]}),
+        product(graph, kTiny, {small, x[1]}),
+        product(graph, 0.0, {infinite, x[1]}),
+    };
+    for (const Offset node : kept)
+    {
+        expect_whole(parts_of(graph, node), node);
+    }
+    expect_pair(graph, product(graph, 0.0, {huge, huge, x[0], x[1]}), 0.0);
+    expect_pair(graph, product(graph, 0.0, {large, x[1]}), 0.0);
+}
+
+TEST(CanonicalTest, NestedWeight)
+{
+    Graph graph;
+    const std::vector<Offset> x = variables(graph, 2);
+    const Offset left = product(graph, kHuge, {x[0]});
+    const Offset right = product(graph, kHuge, {x[1]});
+    const Offset pair = product(graph, kTiny, {left, right});
+    expect_pair(graph, product(graph, kTiny, {pair}), 1.0);
+    expect_pair(graph, sum(graph, 0.0, {pair}, {kTiny}), 1.0);
+    const Offset subnormal = product(graph, kSubnormal, {x[0]});
+    const Offset restored = product(graph, kHuge, {subnormal});
+    const Parts parts = parts_of(graph, sum(graph, 0.0, {restored}, {kTiny}));
+    expect_linear(parts, {{.variable = 0, .coefficient = kSubnormal}});
+    EXPECT_EQ(parts.remainder, kNoRemainder);
+}
+
+TEST(CanonicalTest, Underflow)
+{
+    Graph graph;
+    const std::vector<Offset> x = variables(graph, 2);
+    const Offset tiny = constant(graph, kTiny);
+    const Offset exponential = unary(graph, Operator::Exp, x[0]);
+    const std::vector<Offset> kept{
+        product(graph, kTiny, {tiny, x[0]}),
+        product(graph, kTiny, {x[0], tiny, x[1]}),
+        product(graph, kTiny, {tiny, exponential}),
+        product(graph, kTiny, {product(graph, kTiny, {x[0]})}),
+        sum(graph, 0.0, {sum(graph, 0.0, {x[0]}, {kTiny})}, {kTiny}),
+    };
+    for (const Offset node : kept)
+    {
+        const Parts parts = parts_of(graph, sum(graph, 0.0, {node, x[1]}, {1.0, 1.0}));
+        expect_linear(parts, {{.variable = 1, .coefficient = 1.0}});
+        EXPECT_TRUE(parts.quadratic.empty());
+        EXPECT_NE(parts.remainder, kNoRemainder);
+    }
+}
+
+TEST(CanonicalTest, Subnormal)
+{
+    Graph graph;
+    const std::vector<Offset> x = variables(graph, 2);
+    const Offset flat = product(graph, kSubnormal, {x[0], x[1]});
+    const Offset nested = product(graph, 1.0, {product(graph, kSubnormal, {x[0]}), x[1]});
+    const Offset opposite = unary(graph, Operator::Negation, product(graph, -kSubnormal, {x[0]}));
+    for (const Offset node : {flat, nested, product(graph, 1.0, {opposite, x[1]})})
+    {
+        const Parts parts = parts_of(graph, node);
+        ASSERT_EQ(parts.quadratic.size(), 1);
+        EXPECT_EQ(bits(parts.quadratic.front().coefficient), bits(kSubnormal));
+        EXPECT_EQ(parts.remainder, kNoRemainder);
+    }
+}
+
+TEST(CanonicalTest, NestedDeep)
+{
+    Graph graph;
+    const std::vector<Offset> x = variables(graph, 2);
+    const Offset plain = product(graph, 1.0, {deep_negation(graph, x[0]), x[1]});
+    expect_pair(graph, plain, 1.0);
+    const Offset exponential = unary(graph, Operator::Exp, x[1]);
+    const Offset mixed = product(graph, 1.0, {exponential, deep_negation(graph, x[0])});
+    expect_whole(parts_of(graph, mixed), mixed);
 }

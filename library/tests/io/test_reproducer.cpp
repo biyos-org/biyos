@@ -1,5 +1,6 @@
 #include "sample.hpp"
 
+#include "biyos/biyos.h"
 #include "core/env/env.hpp"
 #include "core/env/error.hpp"
 #include "core/env/version.hpp"
@@ -285,6 +286,23 @@ TEST(ReproducerTest, Starts)
     const Model back = replayed(target, written(model, Lookup(target.env.options())));
     EXPECT_EQ(difference(model, back), "");
     EXPECT_TRUE(target.warnings.empty());
+}
+
+TEST(ReproducerTest, SharedFactor)
+{
+    Model model = built(sample());
+    const biyos::Offset x = model.add_variable_node(0);
+    const biyos::Offset y = model.add_variable_node(2);
+    const biyos::Offset scaled = model.add_node(BIYOS_OP_PROD, std::array{x}, std::array{2.0});
+    const std::array operands{scaled, y};
+    const std::array nodes{
+        model.add_node(BIYOS_OP_SUM, operands, std::array{0.0, 1.0, 1.0}),
+        model.add_node(BIYOS_OP_PROD, operands, std::array{1.0}),
+    };
+    model.attach_expressions(std::array{0, 1}, nodes);
+    Listener target;
+    const Model back = replayed(target, written(model, Lookup(target.env.options())));
+    EXPECT_EQ(difference(model, back), "");
 }
 
 TEST(ReproducerTest, Kinds)
