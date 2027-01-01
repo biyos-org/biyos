@@ -72,6 +72,7 @@ using biyos::test::random_graph;
 using biyos::test::refusal;
 using biyos::test::tail_squares;
 using biyos::test::unary;
+using biyos::test::uniform_values;
 using biyos::test::variables;
 using biyos::test::waves_of;
 using biyos::triangle::n_cells;
@@ -273,22 +274,12 @@ Offset vanished(Graph &graph, Offset inner, Offset factor)
 
 Values interior_point(Random &random)
 {
-    Values point;
-    for (Index k = 0; k < kVariables; ++k)
-    {
-        point.push_back(random.uniform(0.1, 2.0));
-    }
-    return point;
+    return uniform_values(random, to_size(kVariables), 0.1, 2.0);
 }
 
 Values random_weights(Random &random, std::size_t size)
 {
-    Values weights;
-    for (std::size_t k = 0; k < size; ++k)
-    {
-        weights.push_back(random.uniform(-2.0, 2.0));
-    }
-    return weights;
+    return uniform_values(random, size, -2.0, 2.0);
 }
 
 Offset wide(Graph &graph, const std::vector<Offset> &x)

@@ -48,6 +48,7 @@ using biyos::test::default_tolerances;
 using biyos::test::products;
 using biyos::test::Random;
 using biyos::test::unary;
+using biyos::test::uniform_values;
 using biyos::test::variables;
 
 using Values = std::vector<Real>;
@@ -143,12 +144,7 @@ void expect_agree(Hessian &hessian, const Rows &columns, std::span<const Real> p
 
 Values point_of(Random &random, Index size)
 {
-    Values point;
-    for (Index k = 0; k < size; ++k)
-    {
-        point.push_back(random.uniform(0.2, 1.2));
-    }
-    return point;
+    return uniform_values(random, to_size(size), 0.2, 1.2);
 }
 
 bool colored(const Graph &graph, Offset root)
