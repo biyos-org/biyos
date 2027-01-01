@@ -47,6 +47,9 @@ class Blocks
               std::span<const Real> w,
               Real mu,
               std::span<Real> out) const noexcept;
+    void rounding(std::span<const Real> u,
+                  std::span<const Real> w,
+                  std::span<Real> out) const noexcept;
     Index widen(std::span<const Real> u, Real floor) noexcept;
     void loosen(const Form &form) noexcept;
     std::vector<Real> least(const Form &form, Real mu) const;

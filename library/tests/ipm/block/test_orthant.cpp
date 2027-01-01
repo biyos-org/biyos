@@ -152,6 +152,20 @@ TEST_F(OrthantTest, Gaps)
     EXPECT_EQ(orthant.complementarity(u, w), 13.5);
 }
 
+TEST_F(OrthantTest, Noise)
+{
+    const Reals &offsets = orthant.selection().offsets;
+    const Reals u{0.5, 2.0, 4.0, 1.0};
+    const Reals w{2.0, 0.25, 3.0, 0.0};
+    Reals out(4);
+    orthant.rounding(u, w, out);
+    for (std::size_t k = 0; k < out.size(); ++k)
+    {
+        EXPECT_DOUBLE_EQ(out[k], Tolerances::roundoff((std::abs(offsets[k]) + u[k]) * w[k]));
+    }
+    EXPECT_GT(out[2], 0.0);
+}
+
 TEST_F(OrthantTest, Widen)
 {
     const Reals before = orthant.selection().offsets;

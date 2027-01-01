@@ -144,7 +144,9 @@ class Engine
     void accept(bool singular, Delta delta);
     void note_exact();
     void note_shift(bool singular, Delta delta);
+    Subproblem subproblem() const noexcept;
     void target();
+    Real sigma() const noexcept;
     void follow(Shift shift);
     void renew();
     void reweight();
@@ -152,6 +154,9 @@ class Engine
     bool take_step();
     void moved(const Accepted &accepted, Index nonfinite);
     bool settled();
+    void discount();
+    bool lowered();
+    bool rounded();
     bool loosened();
     bool confirmed();
     void hold();
@@ -163,6 +168,8 @@ class Engine
     Recovery *recovery();
     void leave();
     void stopped(Claim claim);
+    bool violated();
+    bool feasible();
     void missed();
     bool reopens() const noexcept;
     void stuck(const std::string &text);
@@ -182,6 +189,7 @@ class Engine
     Iterate iterate_;
     Iterate direction_;
     Residuals residuals_;
+    Residuals rounding_;
     NewtonProbe probe_;
     Tolerances tolerances_;
     Violation violation_;

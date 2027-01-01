@@ -57,6 +57,10 @@ class Pair final : public ipm::Block
         out[0] = u[0] * w[0] - mu;
         out[1] = u[1] * w[1] - 2.0 * mu;
     }
+    void rounding(Span, Span, std::span<Real> out) const noexcept override
+    {
+        std::ranges::fill(out, 0.0);
+    }
     void scale(Span, Span, std::span<Real> values) const noexcept override
     {
         std::ranges::copy(kSigma, values.begin());

@@ -103,11 +103,11 @@ Engine::Engine(Form &form,
     : form_(form), deadline_(deadline), timing_(timing), roles_(std::move(roles)), blocks_(form),
       values_(form.values()), iterate_(form.counts(), blocks_.size()),
       direction_(form.counts(), blocks_.size()), residuals_(form.counts(), blocks_.size()),
-      probe_({*roles_.kkt, *roles_.step},
-             {iterate_, residuals_},
-             form.counts(),
-             blocks_.size(),
-             timing),
+      rounding_(residuals_), probe_({*roles_.kkt, *roles_.step},
+                                    {iterate_, residuals_},
+                                    form.counts(),
+                                    blocks_.size(),
+                                    timing),
       tolerances_(lookup), violation_(form, tolerances_),
       line_(form,
             blocks_,
@@ -354,7 +354,7 @@ bool Engine::searched(std::span<const Real> hessian)
 {
     target();
     rest_.watch(stopping::errors_of(measures_));
-    if (rest_.reached())
+    if (rest_.reached() && !lowered())
     {
         return escaped("the last steps prove no progress");
     }
@@ -380,7 +380,8 @@ bool Engine::searched(std::span<const Real> hessian)
 
 bool Engine::escaped(std::string_view text)
 {
-    if (fallback_.held() || settled())
+    discount();
+    if (fallback_.held() || settled() || rounded())
     {
         return false;
     }
@@ -408,7 +409,7 @@ bool Engine::directed()
 
 Engine::Factoring Engine::strengthened(std::span<const Real> hessian)
 {
-    if (measures_.feasibility.verdict != stopping::Verdict::Passed)
+    if (!feasible())
     {
         return Factoring::Refused;
     }
@@ -500,23 +501,31 @@ void Engine::note_shift(bool singular, Delta delta)
     shift_noted_ = true;
 }
 
-void Engine::target()
+Subproblem Engine::subproblem() const noexcept
 {
     const Check &stationarity = measures_.stationarity;
-    const Check &complementarity = measures_.complementarity;
+    return {.u = u_,
+            .w = iterate_.w,
+            .stationarity = stationarity.value / stationarity.scale,
+            .primal = progress_.primal,
+            .scale = measures_.complementarity.scale,
+            .threshold = (std::min)(measures_.barrier, ruling_.threshold),
+            .error = stopping::error_of(measures_)};
+}
+
+void Engine::target()
+{
     blocks_.select(iterate_.x, iterate_.s, u_);
-    const Subproblem subproblem{.u = u_,
-                                .w = iterate_.w,
-                                .stationarity = stationarity.value / stationarity.scale,
-                                .primal = progress_.primal,
-                                .scale = complementarity.scale,
-                                .threshold = (std::min)(measures_.barrier, ruling_.threshold),
-                                .error = stopping::error_of(measures_)};
-    follow(roles_.barrier->update(progress_.mu, subproblem, probe_, timing_));
-    const Real average = blocks_.average(u_, iterate_.w);
-    progress_.sigma = average > 0.0 ? progress_.mu / average : 0.0;
+    follow(roles_.barrier->update(progress_.mu, subproblem(), probe_, timing_));
     progress_.clipped = roles_.barrier->clipped();
     progress_.mode = roles_.barrier->mode();
+    progress_.sigma = sigma();
+}
+
+Real Engine::sigma() const noexcept
+{
+    const Real average = blocks_.average(u_, iterate_.w);
+    return average > 0.0 ? progress_.mu / average : 0.0;
 }
 
 void Engine::follow(Shift shift)
@@ -585,7 +594,7 @@ void Engine::moved(const Accepted &accepted, Index nonfinite)
 
 bool Engine::settled()
 {
-    if (measures_.feasibility.verdict != stopping::Verdict::Passed || !confirmed())
+    if (!feasible() || !confirmed())
     {
         return false;
     }
@@ -594,9 +603,42 @@ bool Engine::settled()
     return true;
 }
 
+void Engine::discount()
+{
+    measure_rounding(form_, blocks_, values_, iterate_, rounding_);
+}
+
+bool Engine::lowered()
+{
+    discount();
+    if (rounded())
+    {
+        return false;
+    }
+    Subproblem rest = subproblem();
+    rest.stationarity =
+        stationarity_of(residuals_.dual, rounding_.dual) / measures_.stationarity.scale;
+    rest.primal = linalg::excess_norm(residuals_.primal, rounding_.primal);
+    rest.rounding = rounding_.gaps;
+    const Shift shift = roles_.barrier->rested(progress_.mu, rest);
+    follow(shift);
+    progress_.sigma = sigma();
+    return shift.changed;
+}
+
+bool Engine::rounded()
+{
+    if (exit_ == nullptr)
+    {
+        return false;
+    }
+    report_ = &policy_.decide(recorder_.beyond(record_, residuals_, rounding_), timing_);
+    return stopping::converged(*report_);
+}
+
 bool Engine::loosened()
 {
-    if (exit_ != nullptr || measures_.feasibility.verdict != stopping::Verdict::Passed)
+    if (exit_ != nullptr || !feasible())
     {
         return false;
     }
@@ -674,8 +716,7 @@ Real Engine::stationarity()
 
 bool Engine::restored(std::string_view text)
 {
-    if (fallback_.held() || measures_.feasibility.verdict == stopping::Verdict::Passed ||
-        recovery() == nullptr)
+    if (fallback_.held() || feasible() || recovery() == nullptr)
     {
         stuck(std::string(text));
         return false;
@@ -716,13 +757,33 @@ void Engine::stopped(Claim claim)
     {
         return;
     }
-    infeasible_ = converged && measures_.feasibility.verdict == stopping::Verdict::Failed;
-    if (infeasible_)
+    if (converged && measures_.feasibility.verdict == stopping::Verdict::Failed)
     {
         missed();
+        infeasible_ = violated();
+    }
+    if (infeasible_)
+    {
         return;
     }
     stuck("the restoration phase stopped without an acceptable point");
+}
+
+bool Engine::violated()
+{
+    discount();
+    const stopping::Record record = recorder_.beyond(record_, residuals_, rounding_);
+    return stopping::feasibility_of(record, tolerances_).verdict == stopping::Verdict::Failed;
+}
+
+bool Engine::feasible()
+{
+    if (measures_.feasibility.verdict == stopping::Verdict::Passed)
+    {
+        return true;
+    }
+    discount();
+    return recorder_.within(rounding_.primal);
 }
 
 bool Engine::reopens() const noexcept
@@ -734,12 +795,13 @@ void Engine::stuck(const std::string &text)
 {
     if (!reopens())
     {
+        share_ = kInfinity;
         fail(text);
         return;
     }
     trouble_ = true;
     stuck_ = text;
-    share_ = recorder_.share(values_, iterate_.x);
+    share_ = (std::min)(share_, recorder_.share(values_, iterate_.x));
 }
 
 void Engine::missed()

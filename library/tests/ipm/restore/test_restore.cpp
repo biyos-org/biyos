@@ -48,6 +48,7 @@
 namespace
 {
 
+using biyos::Band;
 using biyos::Claim;
 using biyos::ConeKind;
 using biyos::Deadline;
@@ -113,6 +114,7 @@ using biyos::test::Quadratic;
 using biyos::test::Row;
 using biyos::test::Shaped;
 
+constexpr Band kStrict{.absolute = 0.0, .relative = 0.0};
 constexpr Real kExact = 1e-12;
 constexpr Real kClose = 1e-9;
 constexpr Real kStep = 1e-4;
@@ -212,6 +214,28 @@ Quadratic distant()
     const std::vector<Row> rows{
         {.function = {.linear = {1.0}, .quadratic = {}}, .bound = {.lower = kFar, .upper = kFar}}};
     return {{.linear = {0.0}, .quadratic = {}}, variables, rows};
+}
+
+Quadratic rounded()
+{
+    const Function objective{.linear = {0.0, 1.0}, .quadratic = {}};
+    const std::vector<Bound> variables{
+        {.lower = 300.0, .upper = 300.0, .own = {.absolute = 0.0, .relative = 1.0}},
+        {.lower = -kInfinity, .upper = 0.0, .own = kStrict}};
+    const Row row{.function = {.linear = {-4e4 / 0.99, 0.0}, .quadratic = {}},
+                  .bound = {.lower = -11050333.333333334, .upper = kInfinity, .own = kStrict}};
+    const std::vector<Row> rows{row};
+    return {objective, variables, rows};
+}
+
+Quadratic cancelling()
+{
+    const Function objective{.linear = {1.0, 0.0}, .quadratic = {}};
+    const std::vector<Bound> variables(2, {.lower = 0.0, .upper = kInfinity});
+    const Row row{.function = {.linear = {0.1, 0.2}, .quadratic = {}},
+                  .bound = {.lower = 0.3, .upper = 0.3, .own = kStrict}};
+    const std::vector<Row> rows{row};
+    return {objective, variables, rows};
 }
 
 Quadratic unreachable()
@@ -1040,6 +1064,17 @@ TEST_F(RestorationTest, Infeasible)
     EXPECT_EQ(texts(messages, EventLevel::Debug), (Texts{kStarts, kEnds}));
 }
 
+TEST_F(RestorationTest, Rounded)
+{
+    options.set_string(Option::IpmGlobalize, "refused");
+    gate.open = false;
+    Quadratic problem = rounded();
+    const Outcome outcome = solve(problem, {300.0, 0.0}, "feasibility");
+    EXPECT_EQ(outcome.report.status, TerminationStatus::LocallyInfeasible);
+    EXPECT_EQ(outcome.report.claim, Claim::Local);
+    EXPECT_TRUE(texts(messages, EventLevel::Warning).empty());
+}
+
 TEST_F(RestorationTest, Certificate)
 {
     options.set_string(Option::IpmGlobalize, "refused");
@@ -1105,6 +1140,17 @@ TEST_F(RestorationTest, Feasible)
     EXPECT_TRUE(texts(messages, EventLevel::Debug).empty());
     EXPECT_EQ(timed(tree, "restore"), 0U);
     EXPECT_EQ(timed(tree, "recovery"), 0U);
+}
+
+TEST_F(RestorationTest, Cancelling)
+{
+    options.set_string(Option::IpmGlobalize, "refused");
+    gate.open = false;
+    Quadratic problem = cancelling();
+    const Outcome outcome = solve(problem, {1.0, 1.0}, "feasibility");
+    EXPECT_EQ(check_of(outcome.report, kFeasibility).verdict, Verdict::Failed);
+    EXPECT_NE(outcome.report.status, TerminationStatus::LocallyInfeasible);
+    EXPECT_TRUE(texts(messages, EventLevel::Debug).empty());
 }
 
 TEST_F(RestorationTest, Correction)

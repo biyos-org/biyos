@@ -25,6 +25,7 @@ struct Subproblem
     Real scale;
     Real threshold;
     Real error;
+    std::span<const Real> rounding = {};
 };
 
 struct Shift
@@ -68,6 +69,7 @@ class Barrier : public Brick
     virtual Mode mode() const noexcept;
     virtual bool clipped() const noexcept;
     Shift update(Real mu, const Subproblem &subproblem, Probe &probe, Timing timing);
+    Shift rested(Real mu, const Subproblem &subproblem);
     Shift accepted(Real mu);
     Shift restored(Real mu);
     void reset() noexcept;
@@ -80,6 +82,7 @@ class Barrier : public Brick
   private:
     virtual void do_prepare(const Blocks &blocks);
     virtual Real do_update(Real mu, const Subproblem &subproblem, Probe &probe) = 0;
+    virtual Real do_rested(Real mu, const Subproblem &subproblem) noexcept;
     virtual Real do_accepted(Real mu) noexcept;
     virtual Real do_restored(Real mu) noexcept;
     virtual void do_reset() noexcept;
@@ -118,6 +121,7 @@ class Adaptive : public Barrier
 
   private:
     Real do_update(Real mu, const Subproblem &subproblem, Probe &probe) final;
+    Real do_rested(Real mu, const Subproblem &subproblem) noexcept final;
     void do_reset() noexcept final;
     virtual Real centering(Real average, const Subproblem &subproblem, Probe &probe) = 0;
 

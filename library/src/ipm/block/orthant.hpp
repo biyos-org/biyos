@@ -54,6 +54,9 @@ class Orthant final : public Block
               std::span<const Real> w,
               Real mu,
               std::span<Real> out) const noexcept override;
+    void rounding(std::span<const Real> u,
+                  std::span<const Real> w,
+                  std::span<Real> out) const noexcept override;
     void scale(std::span<const Real> u,
                std::span<const Real> w,
                std::span<Real> values) const noexcept override;

@@ -124,11 +124,31 @@ void slack_terms(const Form &form, const Iterate &iterate, std::span<Real> sums)
     }
 }
 
-void to_noise(const Tolerances &tolerances, std::span<Real> terms) noexcept
+Real nearest(const Entry &entry, Real rounding) noexcept
 {
-    for (Real &term : terms)
+    const Real inside = std::clamp(entry.value, entry.lower, entry.upper);
+    return std::clamp(inside, entry.value - rounding, entry.value + rounding);
+}
+
+void add_magnitudes(const Form &form,
+                    const Blocks &blocks,
+                    const Values &values,
+                    const Iterate &iterate,
+                    Residuals &sums) noexcept
+{
+    std::ranges::transform(iterate.w, sums.scratch.begin(), [](Real w) { return std::abs(w); });
+    blocks.multiply_transposed(sums.scratch, sums.dual.x, sums.dual.s);
+    column_terms(form, values, iterate, sums.dual.x);
+    slack_terms(form, iterate, sums.dual.s);
+    row_terms(form, values, iterate, sums.primal);
+}
+
+template <typename Error> void to_errors(Residuals &sums, Error error) noexcept
+{
+    for (const std::span<Real> part :
+         {std::span(sums.dual.x), std::span(sums.dual.s), std::span(sums.primal)})
     {
-        term = tolerances.noise(term);
+        std::ranges::transform(part, part.begin(), error);
     }
 }
 
@@ -244,6 +264,13 @@ Real stationarity_of(const Parts &dual) noexcept
     return linalg::infinity_norm(norms);
 }
 
+Real stationarity_of(const Parts &dual, const Parts &rounding) noexcept
+{
+    const std::array<Real, 2> norms{linalg::excess_norm(dual.x, rounding.x),
+                                    linalg::excess_norm(dual.s, rounding.s)};
+    return linalg::infinity_norm(norms);
+}
+
 std::vector<Entry> entries_of(const Bounds &bounds)
 {
     std::vector<Entry> entries;
@@ -294,24 +321,31 @@ void measure_noise(const Form &form,
                    const Tolerances &tolerances,
                    Residuals &noise) noexcept
 {
-    std::ranges::transform(iterate.w, noise.scratch.begin(), [](Real w) { return std::abs(w); });
-    blocks.multiply_transposed(noise.scratch, noise.dual.x, noise.dual.s);
-    column_terms(form, values, iterate, noise.dual.x);
-    slack_terms(form, iterate, noise.dual.s);
-    row_terms(form, values, iterate, noise.primal);
-    to_noise(tolerances, noise.dual.x);
-    to_noise(tolerances, noise.dual.s);
-    to_noise(tolerances, noise.primal);
+    add_magnitudes(form, blocks, values, iterate, noise);
+    to_errors(noise, [&tolerances](Real sum) { return tolerances.noise(sum); });
+}
+
+void measure_rounding(const Form &form,
+                      const Blocks &blocks,
+                      const Values &values,
+                      const Iterate &iterate,
+                      Residuals &rounding) noexcept
+{
+    add_magnitudes(form, blocks, values, iterate, rounding);
+    to_errors(rounding, Tolerances::roundoff);
+    blocks.select(iterate.x, iterate.s, rounding.scratch);
+    blocks.rounding(rounding.scratch, iterate.w, rounding.gaps);
 }
 
 Recorder::Recorder(const Form &form, const Blocks &blocks, const Tolerances &tolerances)
     : form_(form), blocks_(blocks), tolerances_(tolerances), linear_(form.linear()),
       x_(form.original().variables.own.size()), u_(to_size(blocks.size())),
       gaps_(to_size(blocks.size())), net_(parts_of(form.counts())),
-      charges_(to_size(form.counts().slacks)),
+      charges_(to_size(form.counts().slacks)), margins_(charges_.size()),
       farkas_{.rows = std::vector<Real>(to_size(form.counts().rows)),
               .residual = std::vector<Real>(to_size(form.counts().variables))},
-      bounds_(entries_of(form.original().variables)), rows_(entries_of(form.original().rows))
+      bounds_(entries_of(form.original().variables)), rows_(entries_of(form.original().rows)),
+      near_(rows_)
 {
 }
 
@@ -336,6 +370,40 @@ Real Recorder::charge() noexcept
         charges_[k] = stopping::product_of(rows_[to_size(members[k])], net_.s[k]);
     }
     return linalg::infinity_norm(charges_);
+}
+
+stopping::Record Recorder::beyond(stopping::Record record,
+                                  const Residuals &residuals,
+                                  const Residuals &rounding) noexcept
+{
+    for (std::size_t i = 0; i < rows_.size(); ++i)
+    {
+        near_[i] = rows_[i];
+        near_[i].value = nearest(rows_[i], rounding.primal[i]);
+    }
+    const std::span<const Index> members = form_.layout().rows.members;
+    for (std::size_t k = 0; k < members.size(); ++k)
+    {
+        margins_[k] = rounding.primal[to_size(members[k])] * std::abs(net_.s[k]);
+    }
+    record.rows = near_;
+    record.stationarity = stationarity_of(residuals.dual, rounding.dual);
+    record.complementarity = linalg::excess_norm(gaps_, rounding.gaps);
+    record.charge = linalg::excess_norm(charges_, margins_);
+    return record;
+}
+
+bool Recorder::within(std::span<const Real> rounding) const noexcept
+{
+    for (std::size_t i = 0; i < rows_.size(); ++i)
+    {
+        const Real value = nearest(rows_[i], rounding[i]);
+        if (!(value >= rows_[i].lower && value <= rows_[i].upper))
+        {
+            return false;
+        }
+    }
+    return true;
 }
 
 Real Recorder::support() const noexcept

@@ -44,6 +44,11 @@ Shift shift_of(Real mu, Real next) noexcept
     return {.mu = next, .changed = !identical(mu, next)};
 }
 
+Real largest(std::span<const Real> gaps, std::span<const Real> rounding) noexcept
+{
+    return rounding.empty() ? linalg::infinity_norm(gaps) : linalg::excess_norm(gaps, rounding);
+}
+
 Real decreased(Real mu, Real lowest) noexcept
 {
     return (std::max)(lowest, (std::min)(Barrier::kLinear * mu, std::pow(mu, Barrier::kPower)));
@@ -56,6 +61,12 @@ Shift Barrier::update(Real mu, const Subproblem &subproblem, Probe &probe, Timin
     const Timer timer(timing.stream, timing.tree, "ipm", "barrier");
     check_prepared(blocks_ != nullptr, "barrier", "update");
     return shift_of(mu, do_update(mu, subproblem, probe));
+}
+
+Shift Barrier::rested(Real mu, const Subproblem &subproblem)
+{
+    check_prepared(blocks_ != nullptr, "barrier", "rested");
+    return shift_of(mu, do_rested(mu, subproblem));
 }
 
 Shift Barrier::accepted(Real mu)
@@ -92,6 +103,11 @@ const Blocks &Barrier::blocks() const noexcept
 
 void Barrier::do_prepare(const Blocks &) {}
 
+Real Barrier::do_rested(Real mu, const Subproblem &subproblem) noexcept
+{
+    return decrease(mu, subproblem);
+}
+
 Real Barrier::do_accepted(Real mu) noexcept
 {
     return mu;
@@ -107,7 +123,7 @@ void Barrier::do_reset() noexcept {}
 Real Barrier::error_of(const Subproblem &subproblem, Real mu) noexcept
 {
     blocks_->gaps(subproblem.u, subproblem.w, mu, scratch_);
-    const Real complementarity = linalg::infinity_norm(scratch_) / subproblem.scale;
+    const Real complementarity = largest(scratch_, subproblem.rounding) / subproblem.scale;
     return linalg::infinity_norm(
         std::array{subproblem.stationarity, subproblem.primal, complementarity});
 }
@@ -179,6 +195,16 @@ Real Adaptive::do_update(Real mu, const Subproblem &subproblem, Probe &probe)
     }
     clipped_ = sigma < settings_.lowest || sigma > settings_.highest;
     return floored(std::clamp(sigma, settings_.lowest, settings_.highest) * average_, subproblem);
+}
+
+Real Adaptive::do_rested(Real mu, const Subproblem &subproblem) noexcept
+{
+    const Real next = decrease(mu, subproblem);
+    if (next < mu)
+    {
+        mode_ = Mode::Monotone;
+    }
+    return next;
 }
 
 void Adaptive::do_reset() noexcept

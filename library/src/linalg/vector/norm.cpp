@@ -39,6 +39,21 @@ Real infinity_norm(std::span<const Real> values) noexcept
     return norm;
 }
 
+Real excess_norm(std::span<const Real> values, std::span<const Real> noise) noexcept
+{
+    Real norm = 0.0;
+    for (std::size_t k = 0; k < values.size(); ++k)
+    {
+        const Real excess = std::abs(values[k]) - noise[k];
+        if (std::isnan(excess))
+        {
+            return excess;
+        }
+        norm = (std::max)(norm, excess);
+    }
+    return norm;
+}
+
 Real one_norm(std::span<const Real> values) noexcept
 {
     Real norm = 0.0;

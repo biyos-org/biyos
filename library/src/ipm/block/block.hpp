@@ -74,6 +74,9 @@ class Block
                       std::span<const Real> w,
                       Real mu,
                       std::span<Real> out) const noexcept = 0;
+    virtual void rounding(std::span<const Real> u,
+                          std::span<const Real> w,
+                          std::span<Real> out) const noexcept = 0;
     virtual void scale(std::span<const Real> u,
                        std::span<const Real> w,
                        std::span<Real> values) const noexcept = 0;

@@ -49,6 +49,7 @@ using biyos::ipm::Form;
 using biyos::ipm::Iterate;
 using biyos::ipm::measure;
 using biyos::ipm::measure_noise;
+using biyos::ipm::measure_rounding;
 using biyos::ipm::primal;
 using biyos::ipm::Problem;
 using biyos::ipm::Recorder;
@@ -255,6 +256,14 @@ class ResidualTest : public testing::Test
         Residuals noise(form.counts(), blocks->size());
         measure_noise(form, *blocks, result.values, iterate, Tolerances(Lookup(options)), noise);
         return noise;
+    }
+
+    Residuals rounding_of(Form &form, const Iterate &iterate)
+    {
+        const Run result = run(form, iterate, 0.0);
+        Residuals rounding(form.counts(), blocks->size());
+        measure_rounding(form, *blocks, result.values, iterate, rounding);
+        return rounding;
     }
 
     Form form(Problem &problem) { return Form::build(problem, Lookup(options), timing); }
@@ -875,6 +884,59 @@ TEST_F(ResidualTest, Floor)
     EXPECT_DOUBLE_EQ(noise.dual.s[0], kEpsilon * (1.5 + 0.875));
     EXPECT_DOUBLE_EQ(noise.primal[0], kEpsilon * (3.0 + 4.0 + 6.0 + 3.0));
     EXPECT_DOUBLE_EQ(noise.primal[1], kEpsilon * (3.0 + 0.5 + 3.0));
+}
+
+TEST_F(ResidualTest, Rounding)
+{
+    Quadratic problem = boxed();
+    Form built = form(problem);
+    const Iterate iterate = boxed_iterate(built);
+    const Residuals noise = noise_of(built, iterate);
+    options.set_double(Option::FdNoise, 0x1p-20);
+    const Residuals rounding = rounding_of(built, iterate);
+    EXPECT_EQ(rounding.dual.x, noise.dual.x);
+    EXPECT_EQ(rounding.dual.s, noise.dual.s);
+    EXPECT_EQ(rounding.primal, noise.primal);
+    EXPECT_NEAR(rounding.gaps[0] / kEpsilon, 0.25 * (1.0 + 4.0), 1e-6);
+    EXPECT_NEAR(rounding.gaps[1] / kEpsilon, 6.0 * (4.0 + 1.0), 1e-6);
+    EXPECT_NE(noise_of(built, iterate).primal, noise.primal);
+}
+
+TEST_F(ResidualTest, Beyond)
+{
+    Quadratic problem = boxed();
+    Form built = form(problem);
+    const Run result = run(built, boxed_iterate(built), 0.0);
+    Residuals rounding(built.counts(), blocks->size());
+    const Record &record = result.record;
+    const Record same = recorder->beyond(record, result.residuals, rounding);
+    EXPECT_EQ(same.stationarity, record.stationarity);
+    EXPECT_EQ(same.complementarity, record.complementarity);
+    EXPECT_EQ(same.charge, record.charge);
+    EXPECT_EQ((*same.rows)[1].value, 3.0);
+    rounding.primal = {1e3, 1.5};
+    std::ranges::fill(rounding.dual.x, 1e3);
+    std::ranges::fill(rounding.dual.s, 1e3);
+    std::ranges::fill(rounding.gaps, 1e3);
+    const Record rounded = recorder->beyond(record, result.residuals, rounding);
+    EXPECT_EQ(rounded.stationarity, 0.0);
+    EXPECT_EQ(rounded.complementarity, 0.0);
+    EXPECT_EQ(rounded.charge, 0.0);
+    EXPECT_EQ((*rounded.rows)[0].value, 3.0);
+    EXPECT_EQ((*rounded.rows)[1].value, 1.5);
+    rounding.primal[1] = 10.0;
+    const Record inside = recorder->beyond(record, result.residuals, rounding);
+    EXPECT_EQ((*inside.rows)[1].value, -0.5);
+}
+
+TEST_F(ResidualTest, Near)
+{
+    Quadratic problem = boxed();
+    Form built = form(problem);
+    run(built, boxed_iterate(built), 0.0);
+    EXPECT_FALSE(recorder->within(std::vector<Real>{0.0, 3.0}));
+    EXPECT_FALSE(recorder->within(std::vector<Real>{3.5, 0.0}));
+    EXPECT_TRUE(recorder->within(std::vector<Real>{0.0, 3.5}));
 }
 
 TEST_F(ResidualTest, FloorOverflow)

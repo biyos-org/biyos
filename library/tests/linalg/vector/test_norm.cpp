@@ -14,9 +14,12 @@ namespace
 
 using biyos::kInfinity;
 using biyos::Real;
+using biyos::linalg::excess_norm;
 using biyos::linalg::infinity_norm;
 using biyos::linalg::one_norm;
 using biyos::linalg::two_norm;
+
+using Reals = std::vector<Real>;
 
 const Real kNan = std::nan("");
 const Real kHuge = 1e300;
@@ -66,6 +69,15 @@ TEST(NormTest, Position)
             EXPECT_TRUE(std::isnan(infinity_norm(values_with(size, at, kNan))));
         }
     }
+}
+
+TEST(NormTest, Excess)
+{
+    EXPECT_EQ(excess_norm({}, {}), 0.0);
+    EXPECT_EQ(excess_norm(Reals{1.0, -3.0, 2.0}, Reals{0.0, 2.5, 0.5}), 1.5);
+    EXPECT_EQ(excess_norm(Reals{1.0, -3.0}, Reals{1.0, 4.0}), 0.0);
+    EXPECT_EQ(excess_norm(Reals{1.0, -kInfinity}, Reals{0.0, 1.0}), kInfinity);
+    EXPECT_TRUE(std::isnan(excess_norm(Reals{kNan, 5.0}, Reals{0.0, 0.0})));
 }
 
 TEST(NormTest, Sum)
