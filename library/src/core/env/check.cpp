@@ -35,8 +35,12 @@ void describe(Event &event,
 }
 
 Checker::Checker(Stream stream, const Lookup &lookup, StaticName module)
-    : stream_(stream), module_(module.text()),
-      checking_(lookup.get_enum<Checking>(Option::Checking))
+    : Checker(stream, lookup.get_enum<Checking>(Option::Checking), module)
+{
+}
+
+Checker::Checker(Stream stream, Checking checking, StaticName module) noexcept
+    : stream_(stream), module_(module.text()), checking_(checking)
 {
 }
 

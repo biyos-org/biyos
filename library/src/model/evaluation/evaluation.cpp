@@ -151,10 +151,13 @@ void Evaluation::values(const Lookup &lookup,
     {
         f[to_size(program_.rooted[e])] += values_[e];
     }
-    evaluate_function(Checker(stream_, lookup, kModule), {.x = x, .w = {}, .v = {}}, f, outputs);
+    evaluate_function(checker_of(lookup, outputs), {.x = x, .w = {}, .v = {}}, f);
 }
 
-void Evaluation::jacobian(const Lookup &lookup, std::span<const Real> x, std::span<Real> g)
+void Evaluation::jacobian(const Lookup &lookup,
+                          std::span<const Real> x,
+                          std::span<Real> g,
+                          Outputs outputs)
 {
     const Timer timer(stream_, tree_, kModule, "jacobian");
     check(x);
@@ -168,7 +171,7 @@ void Evaluation::jacobian(const Lookup &lookup, std::span<const Real> x, std::sp
     {
         g[to_size(layout.slots.tape[p])] += gradients_[p];
     }
-    evaluate_jacobian(lookup, {.x = x, .w = {}, .v = {}}, g);
+    evaluate_jacobian(lookup, checker_of(lookup, outputs), {.x = x, .w = {}, .v = {}}, g);
 }
 
 void Evaluation::check(std::string_view argument, std::size_t size, std::size_t wanted)
@@ -191,6 +194,12 @@ void Evaluation::fit(const Lookup &lookup)
     const std::size_t threads = pool_.capped(to_size(lookup.options().get_int(Option::Threads)));
     team_.fit(program_.tape, threads);
     program_.hessian.fit(threads);
+}
+
+Checker Evaluation::checker_of(const Lookup &lookup, Outputs outputs) const
+{
+    return outputs == Outputs::Checked ? Checker(stream_, lookup, kModule)
+                                       : Checker(stream_, Checking::None, kModule);
 }
 
 Request Evaluation::request(Index callback, const Point &point) noexcept
@@ -243,23 +252,13 @@ void Evaluation::term_jacobian(std::span<const Real> x, std::span<Real> g) const
     }
 }
 
-void Evaluation::evaluate_function(const Checker &checker,
-                                   const Point &point,
-                                   std::span<Real> f,
-                                   Outputs outputs)
+void Evaluation::evaluate_function(const Checker &checker, const Point &point, std::span<Real> f)
 {
     for (Index c = 0; c < model_.n_callbacks(); ++c)
     {
         const Callback &callback = model_.callback(c);
         const std::span<Real> out = std::span(out_).first(callback.covered.size());
-        if (outputs == Outputs::Checked)
-        {
-            evaluate(checker, callback, Part::Function, request(c, point), out);
-        }
-        else
-        {
-            evaluate(callback, Part::Function, request(c, point), out);
-        }
+        evaluate(checker, callback, Part::Function, request(c, point), out);
         for (std::size_t i = 0; i < out.size(); ++i)
         {
             f[to_size(callback.covered[i])] += out[i];
@@ -280,9 +279,11 @@ differences::Input Evaluation::input(const Lookup &lookup,
             .bounds = differences::bounds_of(model_, callback, work_)};
 }
 
-void Evaluation::evaluate_jacobian(const Lookup &lookup, const Point &point, std::span<Real> g)
+void Evaluation::evaluate_jacobian(const Lookup &lookup,
+                                   const Checker &checker,
+                                   const Point &point,
+                                   std::span<Real> g)
 {
-    const Checker checker(stream_, lookup, kModule);
     const evaluation::Layout &layout = program_.layout;
     for (Index c = 0; c < model_.n_callbacks(); ++c)
     {

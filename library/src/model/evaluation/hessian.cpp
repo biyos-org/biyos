@@ -24,7 +24,10 @@ using evaluation::has;
 using evaluation::Part;
 using evaluation::scatter;
 
-void Evaluation::hessian(const Lookup &lookup, const Point &point, std::span<Real> h)
+void Evaluation::hessian(const Lookup &lookup,
+                         const Point &point,
+                         std::span<Real> h,
+                         Outputs outputs)
 {
     const Timer timer(stream_, tree_, kModule, "hessian");
     check(point.x);
@@ -34,7 +37,7 @@ void Evaluation::hessian(const Lookup &lookup, const Point &point, std::span<Rea
     fit(lookup);
     program_.hessian.values(point.x, weights_, Tolerances(lookup), h, pool_, {stream_, tree_});
     term_hessian(point.w, h);
-    evaluate_hessian(lookup, point, h);
+    evaluate_hessian(lookup, checker_of(lookup, outputs), point, h);
 }
 
 void Evaluation::product(const Lookup &lookup, const Point &point, std::span<Real> hv)
@@ -99,9 +102,11 @@ void Evaluation::term_hessian_product(const Point &point, std::span<Real> hv) co
     }
 }
 
-void Evaluation::evaluate_hessian(const Lookup &lookup, const Point &point, std::span<Real> h)
+void Evaluation::evaluate_hessian(const Lookup &lookup,
+                                  const Checker &checker,
+                                  const Point &point,
+                                  std::span<Real> h)
 {
-    const Checker checker(stream_, lookup, kModule);
     const std::span<const Offset> declared = program_.hessian.declared();
     for (Index c = 0; c < model_.n_callbacks(); ++c)
     {

@@ -435,6 +435,30 @@ TEST(EvaluationTest, Unchecked)
     EXPECT_TRUE(std::isnan(f[0]));
 }
 
+TEST(EvaluationTest, UncheckedDerivatives)
+{
+    Env env;
+    Model model = unknown_model();
+    const std::array<Index, 1> first{0};
+    model.set_callback_jacobian(0, first, first, unknown);
+    model.set_callback_hessian(0, first, first, unknown);
+    Evaluation evaluation(model, env.stream(), env.pool());
+    const Lookup lookup = at_level(env, Checking::Cheap);
+    const std::vector<Real> x{1.0, 2.0};
+    std::vector<Real> g(1);
+    EXPECT_EQ(failure([&] { evaluation.jacobian(lookup, x, g); }, ErrorKind::Callback),
+              "callback: callback 0: check 'finite output' failed: Jacobian output 0 is nan");
+    evaluation.jacobian(lookup, x, g, Outputs::Unchecked);
+    EXPECT_TRUE(std::isnan(g[0]));
+    const std::vector<Real> w{1.0};
+    const Evaluation::Point point{.x = x, .w = w, .v = {}};
+    std::vector<Real> h(1);
+    EXPECT_EQ(failure([&] { evaluation.hessian(lookup, point, h); }, ErrorKind::Callback),
+              "callback: callback 0: check 'finite output' failed: Hessian output 0 is nan");
+    evaluation.hessian(lookup, point, h, Outputs::Unchecked);
+    EXPECT_TRUE(std::isnan(h[0]));
+}
+
 TEST(EvaluationTest, Statuses)
 {
     Env env;
