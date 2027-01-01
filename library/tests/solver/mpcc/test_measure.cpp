@@ -394,7 +394,7 @@ class Checker
           evaluation_(model, env.stream(), env.pool()),
           problem_(adapted(model, evaluation_, lookup_)),
           policy_(env.registry(), lookup_, final_slots_of(preset)),
-          recheck_(problem_, measured(model, evaluation_, lookup_))
+          recheck_(biyos::test::rechecked(model, problem_, evaluation_, lookup_))
     {
     }
 

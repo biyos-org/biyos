@@ -124,7 +124,7 @@ std::size_t refereed_allocations(const Endless &endless, int limit)
     biyos::solver::nlp::Referee referee(form,
                                         postsolve,
                                         problem,
-                                        biyos::test::measured(model, evaluation, lookup),
+                                        biyos::test::rechecked(model, problem, evaluation, lookup),
                                         lookup,
                                         policies,
                                         timing);
@@ -170,7 +170,8 @@ TEST(AllocationTest, Recheck)
                                                           timing,
                                                           nullptr);
     biyos::solver::nlp::Expansion expansion(form, presolved);
-    biyos::solver::nlp::Recheck recheck(problem, biyos::test::measured(model, evaluation, lookup));
+    biyos::solver::nlp::Recheck recheck =
+        biyos::test::rechecked(model, problem, evaluation, lookup);
     biyos::stopping::Policy policy(env.registry(), lookup, Stopping::Kkt);
     recheck.verify(expansion.point_of(outcome.iterate),
                    biyos::stopping::Misses::Counted,
@@ -194,7 +195,8 @@ TEST(AllocationTest, Measure)
     const biyos::Model model = biyos::test::paired({});
     biyos::Evaluation evaluation(model, env.stream(), env.pool());
     biyos::solver::nlp::Problem problem = adapted(model, evaluation, lookup);
-    biyos::solver::nlp::Recheck recheck(problem, biyos::test::measured(model, evaluation, lookup));
+    biyos::solver::nlp::Recheck recheck =
+        biyos::test::rechecked(model, problem, evaluation, lookup);
     biyos::stopping::Policy policy(env.registry(),
                                    lookup,
                                    biyos::stopping::final_slots_of(Stopping::Kkt));

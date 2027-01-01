@@ -509,7 +509,8 @@ biyos_add_test(test_solver
     solver/utils/equilibrium.cpp
     solver/utils/formula.cpp
     solver/utils/models.cpp
-    solver/utils/pinned.cpp)
+    solver/utils/pinned.cpp
+    utils/exact.cpp)
 target_include_directories(test_solver PRIVATE linalg/utils model/utils presolve/utils solver/search/utils solver/utils utils)
 target_link_libraries(test_solver PRIVATE biyos_internal)
 

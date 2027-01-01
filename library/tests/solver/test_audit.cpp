@@ -23,11 +23,11 @@
 #include "presolve/reduction.hpp"
 #include "solver/bricks.hpp"
 #include "solver/mpcc/lift.hpp"
-#include "solver/mpcc/measure.hpp"
 #include "solver/nlp/audit.hpp"
 #include "solver/nlp/build/problem.hpp"
 #include "solver/nlp/presolved.hpp"
 #include "solver/nlp/referee.hpp"
+#include "solver/nlp/verify.hpp"
 #include "solver/result.hpp"
 
 #include <gtest/gtest.h>
@@ -73,12 +73,12 @@ using biyos::presolve::Engine;
 using biyos::presolve::Reduction;
 using biyos::solver::Point;
 using biyos::solver::mpcc::Lift;
-using biyos::solver::mpcc::Measure;
 using biyos::solver::nlp::Audit;
 using biyos::solver::nlp::Policies;
 using biyos::solver::nlp::policies_of;
 using biyos::solver::nlp::Presolved;
 using biyos::solver::nlp::Problem;
+using biyos::solver::nlp::Recheck;
 using biyos::solver::nlp::Referee;
 using biyos::stopping::Check;
 using biyos::stopping::Misses;
@@ -148,7 +148,7 @@ struct Court
           const Lookup &final,
           Problem &problem,
           Reduction reduced,
-          Measure measure,
+          Recheck recheck,
           Timing timing)
         : engine(registry, lookup, {}), reduction(std::move(reduced)),
           presolved(problem, reduction, engine), form(Form::build(presolved, lookup, timing)),
@@ -157,7 +157,7 @@ struct Court
           referee(form,
                   {.presolved = presolved, .reduction = reduction, .engine = engine},
                   problem,
-                  std::move(measure),
+                  std::move(recheck),
                   lookup,
                   policies,
                   timing)
@@ -190,13 +190,13 @@ class AuditTest : public testing::Test
 
     Court convene(Problem &problem, Reduction reduction, const Lookup &final)
     {
-        Measure measure = biyos::test::measured(model, *evaluation, lookup);
+        Recheck recheck = biyos::test::rechecked(model, problem, *evaluation, lookup);
         return {env.registry(),
                 lookup,
                 final,
                 problem,
                 std::move(reduction),
-                std::move(measure),
+                std::move(recheck),
                 timing};
     }
 

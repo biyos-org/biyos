@@ -300,7 +300,13 @@ Result continuous(const Root &root, const Method &method, const Deadline &deadli
     nlp::Problem &problem = root.problem;
     ipm::Form form = ipm::Form::build(root.postsolve.presolved, lookup, timing);
     nlp::Policies policies = nlp::policies_of(registry, lookup, method.preset, lifted);
-    nlp::Referee referee(form, root.postsolve, problem, root.measure, lookup, policies, timing);
+    nlp::Referee referee(form,
+                         root.postsolve,
+                         problem,
+                         recheck_of(root, problem, lookup),
+                         lookup,
+                         policies,
+                         timing);
     Appraiser appraiser(root, method, referee, deadline, timing);
     const Attempt attempt{.form = form,
                           .problem = problem,

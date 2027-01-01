@@ -1,6 +1,7 @@
 #include "solver/nlp/magnitude.hpp"
 
 #include "core/numbers.hpp"
+#include "core/numeric/exact.hpp"
 #include "core/numeric/tolerances.hpp"
 #include "core/numeric/zero.hpp"
 #include "expr/forms/terms.hpp"
@@ -12,6 +13,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstddef>
+#include <optional>
 #include <span>
 
 namespace biyos::solver::nlp
@@ -59,6 +61,30 @@ bool Magnitude::covers(const Weights &weights) const noexcept
 bool Magnitude::covers(Index function, Real weight) const noexcept
 {
     return is_zero(weight) || quadratic_[to_size(function)];
+}
+
+Products Magnitude::of(std::size_t row, std::span<const Real> x) const noexcept
+{
+    Products value;
+    add_value(value, rows_[row], 1.0, x);
+    return value;
+}
+
+std::optional<Real> Magnitude::exact(std::size_t row, std::span<const Real> x, ExactSum &sum) const
+{
+    const Index function = rows_[row];
+    sum.clear();
+    sum.add(model_.constants(function, function + 1).front());
+    for (const LinearTerm &term : model_.linear_terms(function, function + 1))
+    {
+        sum.add_product(term.coefficient, x[to_size(term.variable)]);
+    }
+    for (const QuadraticTerm &term : model_.quadratic_terms(function, function + 1))
+    {
+        sum.add_product(x[to_size(term.column)], term.coefficient, x[to_size(term.row)]);
+    }
+    const Real value = sum.value();
+    return std::isfinite(value) ? std::optional(value) : std::nullopt;
 }
 
 Products Magnitude::of(const Weights &weights,

@@ -93,6 +93,11 @@ std::vector<Real> reserved(std::size_t capacity)
     return values;
 }
 
+bool reaches(Real side, Real value, Real error) noexcept
+{
+    return std::isfinite(side) && std::abs(value - side) <= error;
+}
+
 std::vector<Entry> first(std::vector<Entry> entries, Index count)
 {
     entries.resize(to_size(count));
@@ -101,14 +106,19 @@ std::vector<Entry> first(std::vector<Entry> entries, Index count)
 
 }
 
-Recheck::Recheck(ipm::Problem &problem, mpcc::Measure measure)
+Recheck::Recheck(ipm::Problem &problem,
+                 mpcc::Measure measure,
+                 Magnitude magnitude,
+                 const Lookup &lookup)
     : problem_(problem), lagrangian_(problem), measure_(std::move(measure)),
+      magnitude_(std::move(magnitude)), tolerances_(lookup),
       bounds_(first(ipm::entries_of(problem.variable_bounds()), measure_.prefix().variables)),
       rows_(first(ipm::entries_of(problem.row_bounds()), measure_.prefix().rows)),
       values_(to_size(problem.shape().rows)),
       multipliers_(reserved(bounds_.size() + rows_.size() + measure_.sides().size())),
       residual_(bounds_.size())
 {
+    sum_.reserve();
 }
 
 Real Recheck::stationarity(const Point &point, std::span<const Real> lagrangian)
@@ -137,16 +147,35 @@ void Recheck::hand_over(Point &point) const noexcept
     measure_.hand_over(bounds_, point.bounds);
 }
 
+void Recheck::sharpen(std::span<const Real> x)
+{
+    for (std::size_t i = 0; i < rows_.size(); ++i)
+    {
+        const Entry &row = rows_[i];
+        if (!magnitude_.covers(i) || !limited(row.lower, row.upper))
+        {
+            continue;
+        }
+        const auto [lower, upper] = tolerances_.accepted(row.lower, row.upper, row.own);
+        const Real error = magnitude_.of(i, x).error();
+        if (reaches(lower, values_[i], error) || reaches(upper, values_[i], error))
+        {
+            values_[i] = magnitude_.exact(i, x, sum_).value_or(values_[i]);
+        }
+    }
+}
+
 void Recheck::take(const Point &point)
 {
+    sharpen(point.x);
     measure_.place(point.x);
     place(point.x, bounds_);
     place(values_, rows_);
 }
 
-Excuse Recheck::excuse(const Tolerances &tolerances) const noexcept
+Excuse Recheck::excuse() const noexcept
 {
-    return {.gain = record_.missed.total, .allowed = gap_threshold(record_, tolerances)};
+    return {.gain = record_.missed.total, .allowed = gap_threshold(record_, tolerances_)};
 }
 
 std::optional<Trial> Recheck::trial(const Point &point, stopping::Policy &policy, Timing timing)

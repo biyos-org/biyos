@@ -1,6 +1,7 @@
 #pragma once
 
 #include "core/numbers.hpp"
+#include "core/numeric/exact.hpp"
 #include "model/model.hpp"
 #include "solver/nlp/build/problem.hpp"
 #include "solver/nlp/lagrangian.hpp"
@@ -30,6 +31,8 @@ class Magnitude
 
     bool covers(std::size_t row) const noexcept;
     bool covers(const Weights &weights) const noexcept;
+    Products of(std::size_t row, std::span<const Real> x) const noexcept;
+    std::optional<Real> exact(std::size_t row, std::span<const Real> x, ExactSum &sum) const;
     Products of(const Weights &weights,
                 std::span<const Real> x,
                 std::span<Products> slopes) const noexcept;

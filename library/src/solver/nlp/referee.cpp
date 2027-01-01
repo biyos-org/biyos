@@ -98,15 +98,14 @@ Policies policies_of(const Registry &registry,
 Referee::Referee(const ipm::Form &form,
                  Postsolve postsolve,
                  ipm::Problem &problem,
-                 mpcc::Measure measure,
+                 Recheck recheck,
                  const Lookup &lookup,
                  Policies &policies,
                  Timing timing)
     : problem_(problem), reduction_(postsolve.reduction), engine_(postsolve.engine),
       box_(box_of(form)), expansion_(form, postsolve.presolved),
       audit_(problem, postsolve.reduction.matrix, lookup, timing.stream),
-      recheck_(problem, std::move(measure)), policies_(policies), tolerances_(lookup),
-      timing_(timing)
+      recheck_(std::move(recheck)), policies_(policies), timing_(timing)
 {
 }
 
@@ -164,7 +163,7 @@ Verified Referee::verify(const Point &point, stopping::Misses misses)
     {
         return counted;
     }
-    const Excuse excuse = recheck_.excuse(tolerances_);
+    const Excuse excuse = recheck_.excuse();
     const stopping::Report &report = verify(point, misses, policies_.final);
     return report.claim == Claim::None ? counted : Verified{.report = report, .excuse = excuse};
 }
