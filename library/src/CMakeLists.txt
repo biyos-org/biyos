@@ -117,6 +117,7 @@ add_library(biyos_internal ${internal_kind}
     expr/evaluation/hessian/coloring.cpp
     expr/evaluation/hessian/elements.cpp
     expr/evaluation/hessian/hessian.cpp
+    expr/evaluation/hessian/motion.cpp
     expr/evaluation/hessian/pattern.cpp
     expr/evaluation/hessian/pushing/lists.cpp
     expr/evaluation/hessian/pushing/push.cpp
