@@ -5,7 +5,6 @@
 #include "expr/forms/factors.hpp"
 #include "expr/graph/graph.hpp"
 #include "expr/graph/node.hpp"
-#include "expr/graph/uses.hpp"
 
 #include <algorithm>
 #include <cstddef>
@@ -76,7 +75,7 @@ Monomial monomial_of(const Graph &graph, Offset product, Real factor)
     return monomial;
 }
 
-Monomials::Monomials(const Graph &graph, const Uses &uses) : graph_(graph), uses_(uses) {}
+Monomials::Monomials(const Graph &graph) : graph_(graph) {}
 
 std::optional<Monomial> Monomials::expand(Offset product)
 {
@@ -88,16 +87,10 @@ std::optional<Monomial> Monomials::expand(Offset product)
     return combined(std::move(monomial));
 }
 
-bool Monomials::opens(Offset factor) const noexcept
-{
-    const bool closed = graph_.op(factor) == Operator::Negation && uses_.shared(factor);
-    return is_product(graph_, factor) && !closed;
-}
-
 bool Monomials::expands(const Monomial &monomial) const noexcept
 {
-    const auto open = [this](Offset factor) { return opens(factor); };
-    return is_quadratic(monomial) && std::ranges::all_of(monomial.compounds, open);
+    const auto opens = [this](Offset factor) { return is_product(graph_, factor); };
+    return is_quadratic(monomial) && std::ranges::all_of(monomial.compounds, opens);
 }
 
 bool Monomials::push_unknown(const Monomial &monomial)

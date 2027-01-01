@@ -256,7 +256,7 @@ void Walk::open_negation(const Item &item)
 {
     if (shared(item))
     {
-        close(item);
+        open_product(item);
         return;
     }
     push(graph_.children(item.node).front(), -item.factor);
@@ -384,7 +384,7 @@ Parts parts_of(Graph &graph, const Uses &uses, Monomials &monomials, Offset node
 
 std::vector<Parts> split(Graph &graph, const Uses &uses, std::span<const Offset> nodes)
 {
-    Monomials monomials(graph, uses);
+    Monomials monomials(graph);
     std::vector<Parts> parts;
     parts.reserve(nodes.size());
     for (const Offset node : nodes)

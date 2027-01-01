@@ -622,7 +622,7 @@ TEST(CanonicalTest, SharedSum)
     const Offset exponential = unary(graph, Operator::Exp, x[2]);
     const Offset shared = sum(graph, 1.0, {x[1], exponential}, {1.0, 1.0});
     unary(graph, Operator::Sin, shared);
-    const Offset negated = unary(graph, Operator::Negation, x[1]);
+    const Offset negated = unary(graph, Operator::Negation, exponential);
     unary(graph, Operator::Cos, negated);
     const Offset single = unary(graph, Operator::Negation, x[2]);
     const Offset inner = sum(graph, 0.0, {x[0], exponential}, {1.0, 1.0});
@@ -882,21 +882,19 @@ TEST(CanonicalTest, NestedShared)
 TEST(CanonicalTest, SharedNegation)
 {
     Graph graph;
-    const std::vector<Offset> x = variables(graph, 3);
+    const std::vector<Offset> x = variables(graph, 2);
     const Offset negated = unary(graph, Operator::Negation, x[0]);
-    unary(graph, Operator::Cos, negated);
+    const Offset opposite = unary(graph, Operator::Negation, product(graph, 1.0, {negated, x[1]}));
+    const Offset cosine = unary(graph, Operator::Cos, negated);
+    const Offset sine = unary(graph, Operator::Sin, opposite);
     const Offset scaled = product(graph, 2.0, {negated});
-    const std::vector<Offset> kept{
-        product(graph, 1.0, {negated, x[1]}),
-        product(graph, 1.0, {scaled, x[1]}),
-    };
-    for (const Offset node : kept)
-    {
-        expect_whole(parts_of(graph, node), node);
-        const Parts parts = parts_of(graph, sum(graph, 0.0, {node, x[2]}, {1.0, 1.0}));
-        expect_linear(parts, {{.variable = 2, .coefficient = 1.0}});
-        EXPECT_EQ(parts.remainder, node);
-    }
+    expect_pair(graph, product(graph, 1.0, {scaled, x[1]}), -2.0);
+    const std::vector<Offset> terms{negated, opposite, cosine, sine};
+    const Parts parts = parts_of(graph, sum(graph, 0.0, terms, {3.0, 2.0, 1.0, 1.0}));
+    expect_linear(parts, {{.variable = 0, .coefficient = -3.0}});
+    expect_quadratic(parts, {{.row = 0, .column = 1, .coefficient = 2.0}});
+    ASSERT_NE(parts.remainder, kNoRemainder);
+    EXPECT_EQ(ids(graph.children(parts.remainder)), (std::vector<Offset>{cosine, sine}));
 }
 
 TEST(CanonicalTest, SharedDoubling)
@@ -961,17 +959,17 @@ TEST(CanonicalTest, MixedRoots)
     const Offset scaled = product(graph, 1e-200, {x[0]});
     const Offset pair = product(graph, 1e200, {scaled, x[1]});
     const Offset negated = unary(graph, Operator::Negation, x[1]);
-    const Offset closed = product(graph, 3.0, {x[0], negated});
+    const Offset mixed = product(graph, 3.0, {x[0], negated});
     const Offset sine = unary(graph, Operator::Sin, pair);
     std::vector<Offset> roots{
         pair,
         negated,
         scaled,
-        closed,
+        mixed,
         product(graph, 1e-200, {scaled}),
         sum(graph, 1.0, {scaled, pair}, {1e200, -3.0}),
         sum(graph, 0.0, {scaled, sine}, {2.0, 1.0}),
-        sum(graph, 0.0, {closed, pair}, {1.0, 0.5}),
+        sum(graph, 0.0, {mixed, pair}, {1.0, 0.5}),
         product(graph, 1.0, {negated, pair}),
     };
     std::vector<Parts> alone;

@@ -2,7 +2,6 @@
 
 #include "core/numbers.hpp"
 #include "expr/graph/graph.hpp"
-#include "expr/graph/uses.hpp"
 
 #include <array>
 #include <cstddef>
@@ -29,12 +28,11 @@ Monomial monomial_of(const Graph &graph, Offset product, Real factor);
 class Monomials
 {
   public:
-    Monomials(const Graph &graph, const Uses &uses);
+    explicit Monomials(const Graph &graph);
 
     std::optional<Monomial> expand(Offset product);
 
   private:
-    bool opens(Offset factor) const noexcept;
     bool expands(const Monomial &monomial) const noexcept;
     bool push_unknown(const Monomial &monomial);
     void settle();
@@ -42,7 +40,6 @@ class Monomials
     std::optional<Monomial> combined(Monomial monomial) const;
 
     const Graph &graph_;
-    const Uses &uses_;
     std::unordered_map<Offset, std::optional<Monomial>> known_;
     std::vector<Offset> stack_;
 };
