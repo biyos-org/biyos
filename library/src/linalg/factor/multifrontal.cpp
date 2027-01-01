@@ -1,17 +1,16 @@
 #include "linalg/factor/multifrontal.hpp"
 
-#include "core/events/event.hpp"
 #include "core/events/stream.hpp"
 #include "core/numbers.hpp"
 #include "core/options/options.hpp"
 #include "core/options/table.hpp"
-#include "core/text/text.hpp"
 #include "core/timing/timer.hpp"
 #include "linalg/dense/tile.hpp"
 #include "linalg/factor/factor.hpp"
 #include "linalg/kernel/kernel.hpp"
 #include "linalg/numeric/census.hpp"
 #include "linalg/numeric/entries.hpp"
+#include "linalg/numeric/notices.hpp"
 #include "linalg/numeric/solve/sweep.hpp"
 #include "linalg/numeric/solve/work.hpp"
 #include "linalg/numeric/store.hpp"
@@ -45,38 +44,6 @@ constexpr Real kRaise = 10.0;
 Real largest_u()
 {
     return std::get<DoubleRule>(row_of(option_table(), Option::PivotThresholdU).rule).upper;
-}
-
-void describe(Event &event, const numeric::Room &room)
-{
-    event.module = "linalg";
-    event.text = "factor storage regrown";
-    event.fields = {Field{.name = "values", .value = text_of(room.values)},
-                    Field{.name = "rows", .value = text_of(room.rows)},
-                    Field{.name = "stack", .value = text_of(room.stack)},
-                    Field{.name = "held", .value = text_of(room.held)},
-                    Field{.name = "front", .value = text_of(room.front)}};
-}
-
-struct Regrowth
-{
-    numeric::Extent extent;
-    Index columns;
-};
-
-void describe(Event &event, const Regrowth &regrowth)
-{
-    event.module = "linalg";
-    event.text = "solve workspace regrown";
-    event.fields = {Field{.name = "front", .value = text_of(regrowth.extent.front)},
-                    Field{.name = "held", .value = text_of(regrowth.extent.held)},
-                    Field{.name = "columns", .value = text_of(regrowth.columns)}};
-}
-
-template <typename Size> void announce(Stream stream, const Size &size) noexcept
-{
-    const auto fill = [&](Event &event) { describe(event, size); };
-    stream.emit(EventKind::Message, EventLevel::Info, fill);
 }
 
 numeric::Extent padded(const numeric::Extent &extent, Real slack, Index front) noexcept
@@ -284,7 +251,7 @@ void Multifrontal::widen(Index width, Stream stream)
     const numeric::Extent extent = numeric::extent_of(shelves_.store(), *children_);
     if (work_.grow(extent, width))
     {
-        announce(stream, Regrowth{.extent = extent, .columns = width});
+        announce(stream, numeric::Regrowth{.extent = extent, .columns = width});
     }
     width_ = width;
 }
