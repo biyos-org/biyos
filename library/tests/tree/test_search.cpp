@@ -2,6 +2,7 @@
 #include "core/numbers.hpp"
 #include "core/numeric/limits.hpp"
 #include "core/options/lookup.hpp"
+#include "core/options/options.hpp"
 #include "core/timing/timer.hpp"
 #include "explorers.hpp"
 #include "fixture.hpp"
@@ -19,6 +20,7 @@
 #include <memory>
 #include <optional>
 #include <span>
+#include <utility>
 #include <vector>
 
 namespace
@@ -28,6 +30,8 @@ using biyos::Claim;
 using biyos::Index;
 using biyos::kInfinity;
 using biyos::Lookup;
+using biyos::Offset;
+using biyos::Option;
 using biyos::Real;
 using biyos::TerminationStatus;
 using biyos::TimingTree;
@@ -40,6 +44,7 @@ using biyos::test::Greedy;
 using biyos::test::Halving;
 using biyos::test::infeasible;
 using biyos::test::kColumns;
+using biyos::test::kFar;
 using biyos::test::kFound;
 using biyos::test::kHalfGap;
 using biyos::test::kItems;
@@ -48,10 +53,12 @@ using biyos::test::Knapsack;
 using biyos::test::knapsack_of;
 using biyos::test::Scripted;
 using biyos::test::Seen;
+using biyos::test::Step;
 using biyos::test::unresolved;
 using biyos::tree::Best;
 using biyos::tree::better;
 using biyos::tree::Candidate;
+using biyos::tree::Depths;
 using biyos::tree::Entry;
 using biyos::tree::NodeSelector;
 using biyos::tree::Result;
@@ -59,29 +66,49 @@ using biyos::tree::Result;
 constexpr unsigned kInstances = 20;
 constexpr Index kDepth = 6;
 
+struct Told
+{
+    std::optional<Depths> depths;
+    std::vector<Entry> entries;
+    std::vector<Real> incumbents;
+};
+
 class Recorded final : public NodeSelector
 {
   public:
-    explicit Recorded(std::vector<Entry> &entries) : entries_(entries) {}
+    explicit Recorded(Told &told) : told_(told) {}
+
+    void start(Depths depths) override
+    {
+        EXPECT_TRUE(told_.entries.empty());
+        told_.depths = depths;
+        best_.start(depths);
+    }
 
     void open(const Entry &entry) override
     {
-        entries_.push_back(entry);
+        told_.entries.push_back(entry);
         best_.open(entry);
     }
 
     void close(const Entry &entry) override { best_.close(entry); }
 
-    std::optional<Index> next() const override { return best_.next(); }
+    std::optional<Index> next(Real incumbent) const override
+    {
+        told_.incumbents.push_back(incumbent);
+        return best_.next(incumbent);
+    }
 
   private:
-    std::vector<Entry> &entries_;
+    Told &told_;
     Best best_;
 };
 
 class Stack final : public NodeSelector
 {
   public:
+    void start(Depths) override {}
+
     void open(const Entry &entry) override { entries_.push_back(entry); }
 
     void close(const Entry &entry) override
@@ -89,7 +116,7 @@ class Stack final : public NodeSelector
         std::erase_if(entries_, [&entry](const Entry &open) { return open.slot == entry.slot; });
     }
 
-    std::optional<Index> next() const override
+    std::optional<Index> next(Real) const override
     {
         if (entries_.empty())
         {
@@ -107,7 +134,16 @@ class SearchTest : public biyos::test::SearchFixture
   protected:
     void record()
     {
-        choose("recorded", [this](const Lookup &) { return std::make_unique<Recorded>(entries_); });
+        choose("recorded", [this](const Lookup &) { return std::make_unique<Recorded>(told_); });
+    }
+
+    void dive() { options_.set_string(Option::NodeSelect, "dive"); }
+
+    std::vector<std::uint64_t> visited(std::vector<Step> steps, Offset reach = kFar.reach)
+    {
+        Scripted explorer(std::move(steps), {.choices = kFar.choices, .reach = reach});
+        searched(explorer, kColumns);
+        return explorer.seen().visited;
     }
 
     Result solved(const Knapsack &knapsack)
@@ -116,7 +152,7 @@ class SearchTest : public biyos::test::SearchFixture
         return searched(greedy, kItems);
     }
 
-    std::vector<Entry> entries_;
+    Told told_;
 };
 
 }
@@ -175,10 +211,40 @@ TEST_F(SearchTest, Estimates)
 {
     record();
     scripted({{bounded(0.0), 2}, {infeasible(true), 0}, {infeasible(true), 0}});
-    ASSERT_EQ(entries_.size(), 3U);
-    EXPECT_EQ(entries_[0].estimate, -kInfinity);
-    EXPECT_EQ(entries_[1].estimate, 7.0);
-    EXPECT_EQ(entries_[2].estimate, 8.0);
+    const std::vector<Entry> &entries = told_.entries;
+    ASSERT_EQ(entries.size(), 3U);
+    EXPECT_EQ(entries[0].estimate, -kInfinity);
+    EXPECT_EQ(entries[1].estimate, 7.0);
+    EXPECT_EQ(entries[2].estimate, 8.0);
+}
+
+TEST_F(SearchTest, Depths)
+{
+    record();
+    Scripted explorer({{infeasible(true), 0}}, {.choices = 2, .reach = 5});
+    searched(explorer, kColumns);
+    ASSERT_TRUE(told_.depths);
+    EXPECT_EQ(told_.depths->choices, 2);
+    EXPECT_EQ(told_.depths->reach, 5);
+}
+
+TEST_F(SearchTest, Parents)
+{
+    record();
+    scripted({{bounded(0.0), 2}, {infeasible(true), 0}, {bounded(1.0), 1}, {infeasible(true), 0}});
+    const std::vector<Entry> &entries = told_.entries;
+    ASSERT_EQ(entries.size(), 4U);
+    EXPECT_EQ(entries[0].parent, -1);
+    EXPECT_EQ(entries[1].parent, entries[0].slot);
+    EXPECT_EQ(entries[2].parent, entries[0].slot);
+    EXPECT_EQ(entries[3].parent, entries[2].slot);
+}
+
+TEST_F(SearchTest, Incumbents)
+{
+    record();
+    scripted({{bounded(0.0), 2}, {bounded(1.0, kFound), 0}, {infeasible(true), 0}});
+    EXPECT_EQ(told_.incumbents, (std::vector<Real>{kInfinity, kInfinity, kFound.objective}));
 }
 
 TEST_F(SearchTest, Slots)
@@ -187,7 +253,71 @@ TEST_F(SearchTest, Slots)
     Halving explorer(kDepth, 0.0);
     const Result result = searched(explorer, kDepth);
     EXPECT_EQ(result.tree.nodes, (2 << kDepth) - 1);
-    EXPECT_LE((std::ranges::max)(entries_, {}, &Entry::slot).slot, 2 * kDepth);
+    EXPECT_LE((std::ranges::max)(told_.entries, {}, &Entry::slot).slot, 2 * kDepth);
+}
+
+TEST_F(SearchTest, Leaf)
+{
+    dive();
+    options_.set_int(Option::NodeLimit, kDepth + 1);
+    Halving explorer(kDepth, 0.1, kFound);
+    const Result result = searched(explorer, kDepth);
+    EXPECT_EQ(result.tree.nodes, kDepth + 1);
+    ASSERT_TRUE(result.tree.incumbent);
+    EXPECT_EQ(result.tree.incumbent->objective, kFound.objective);
+}
+
+TEST_F(SearchTest, Sibling)
+{
+    dive();
+    const std::vector<Step> steps{{bounded(0.0), 2},
+                                  {bounded(4.0), 2},
+                                  {bounded(1.0), 0},
+                                  {infeasible(true), 0},
+                                  {bounded(5.0, kFound), 0}};
+    EXPECT_EQ(visited(steps), (std::vector<std::uint64_t>{0, 1, 3, 4, 2}));
+}
+
+TEST_F(SearchTest, Refuted)
+{
+    dive();
+    const std::vector<Step> steps{{bounded(0.0), 2},
+                                  {bounded(4.0), 2},
+                                  {bounded(5.0), 2},
+                                  {bounded(6.0), 2},
+                                  {infeasible(true), 0},
+                                  {infeasible(true), 0},
+                                  {infeasible(true), 0},
+                                  {infeasible(true), 0},
+                                  {infeasible(true), 0}};
+    EXPECT_EQ(visited(steps), (std::vector<std::uint64_t>{0, 1, 3, 5, 6, 2, 7, 8, 4}));
+}
+
+TEST_F(SearchTest, End)
+{
+    dive();
+    const std::vector<Step> steps{{bounded(0.0), 2},
+                                  {bounded(4.0), 2},
+                                  {infeasible(true), 0},
+                                  {bounded(5.0), 2},
+                                  {infeasible(true), 0},
+                                  {infeasible(true), 0},
+                                  {infeasible(true), 0}};
+    EXPECT_EQ(visited(steps), (std::vector<std::uint64_t>{0, 1, 3, 5, 6, 2, 4}));
+    EXPECT_EQ(visited(steps, 2), (std::vector<std::uint64_t>{0, 1, 3, 2, 4, 5, 6}));
+}
+
+TEST_F(SearchTest, Resumed)
+{
+    dive();
+    const std::vector<Step> steps{{bounded(0.0), 2},
+                                  {infeasible(true), 0},
+                                  {bounded(0.0), 2},
+                                  {bounded(5.0), 2},
+                                  {infeasible(true), 0},
+                                  {infeasible(true), 0},
+                                  {infeasible(true), 0}};
+    EXPECT_EQ(visited(steps, 1), (std::vector<std::uint64_t>{0, 1, 2, 3, 5, 6, 4}));
 }
 
 TEST(CandidateTest, Order)

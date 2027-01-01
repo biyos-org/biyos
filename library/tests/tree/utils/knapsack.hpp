@@ -30,6 +30,7 @@ class Greedy final : public tree::Explorer
   public:
     Greedy(const Knapsack &knapsack, bool proved);
 
+    tree::Depths depths(const tree::Box &box) const override;
     tree::Evaluation evaluate(const tree::Node &node,
                               const tree::Box &box,
                               Real incumbent) override;

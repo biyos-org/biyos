@@ -29,6 +29,12 @@ struct Branch
     Real estimate;
 };
 
+struct Depths
+{
+    Offset choices;
+    Offset reach;
+};
+
 class Box
 {
   public:

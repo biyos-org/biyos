@@ -8,13 +8,17 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstddef>
 #include <optional>
+#include <span>
 
 namespace biyos
 {
 
 namespace
 {
+
+constexpr Real kExact = 9007199254740992.0;
 
 Real rounded_up(Real lower, Band own, const Tolerances &tolerances) noexcept
 {
@@ -76,6 +80,24 @@ std::optional<Fork> forked(Box box, std::optional<Real> value) noexcept
         return std::nullopt;
     }
     return Fork{.below = below, .above = above};
+}
+
+Offset halvings_of(Real width) noexcept
+{
+    if (width < 1.0)
+    {
+        return 0;
+    }
+    return std::ilogb(std::isfinite(width) ? width : kExact) + 1;
+}
+
+void add(Choices &choices, Offset levels) noexcept
+{
+    if (levels > 0)
+    {
+        ++choices.open;
+        choices.levels += levels;
+    }
 }
 
 }
@@ -183,6 +205,40 @@ std::optional<Fork> fork_of(VariableKind kind, Box box, std::optional<Real> valu
         break;
     }
     return std::nullopt;
+}
+
+Offset levels_of(VariableKind kind, Box box) noexcept
+{
+    const Offset halvings = halvings_of(box.upper - box.lower);
+    switch (kind)
+    {
+    case VariableKind::Continuous:
+        return 0;
+    case VariableKind::Binary:
+    case VariableKind::Integer:
+        return halvings;
+    case VariableKind::SemiContinuous:
+        return 1;
+    case VariableKind::SemiInteger:
+        return 1 + halvings;
+    }
+    return 0;
+}
+
+Choices choices_of(const Model &model, std::span<const Real> lower, std::span<const Real> upper)
+{
+    const Offset switches = Offset{model.n_indicators()} + model.n_complements();
+    Choices choices{.open = switches, .levels = switches};
+    for (Index set = 0; set < model.n_special_ordered_sets(); ++set)
+    {
+        add(choices, halvings_of(static_cast<Real>(model.members(set, set + 1).size())));
+    }
+    for (Index j = 0; j < model.n_variables(); ++j)
+    {
+        const std::size_t at = to_size(j);
+        add(choices, levels_of(model.variable(j).kind, {.lower = lower[at], .upper = upper[at]}));
+    }
+    return choices;
 }
 
 }

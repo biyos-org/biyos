@@ -13,6 +13,7 @@ using tree::Box;
 using tree::Branch;
 using tree::Candidate;
 using tree::Change;
+using tree::Depths;
 using tree::Evaluation;
 using tree::Node;
 using tree::Outcome;
@@ -59,10 +60,19 @@ std::span<const Branch> Fork::split(Index column, Real upper, Real lower)
     return branches_;
 }
 
-Scripted::Scripted(std::vector<Step> steps) : steps_(std::move(steps)) {}
+Scripted::Scripted(std::vector<Step> steps, Depths depths)
+    : steps_(std::move(steps)), depths_(depths)
+{
+}
+
+Depths Scripted::depths(const Box &) const
+{
+    return depths_;
+}
 
 Evaluation Scripted::evaluate(const Node &node, const Box &, Real incumbent)
 {
+    seen_.visited.push_back(node.id);
     seen_.incumbents.push_back(incumbent);
     return steps_.at(node.id).evaluation;
 }
@@ -93,11 +103,20 @@ const Seen &Scripted::seen() const noexcept
     return seen_;
 }
 
-Halving::Halving(Index depth, Real growth) : depth_(depth), growth_(growth) {}
+Halving::Halving(Index depth, Real growth, std::optional<Candidate> leaf)
+    : depth_(depth), growth_(growth), leaf_(leaf)
+{
+}
+
+Depths Halving::depths(const Box &) const
+{
+    return {.choices = depth_, .reach = depth_};
+}
 
 Evaluation Halving::evaluate(const Node &node, const Box &, Real)
 {
-    return bounded(growth_ * static_cast<Real>(node.depth));
+    const Real bound = growth_ * static_cast<Real>(node.id);
+    return bounded(bound, node.depth == depth_ ? leaf_ : std::nullopt);
 }
 
 void Halving::accept(const Node &) {}

@@ -95,6 +95,11 @@ class Interrupting final : public biyos::tree::Explorer
   public:
     Interrupting(Rig &rig, Explorer &explorer) : rig_(rig), explorer_(explorer) {}
 
+    biyos::tree::Depths depths(const biyos::tree::Box &box) const override
+    {
+        return explorer_.depths(box);
+    }
+
     biyos::tree::Evaluation evaluate(const biyos::tree::Node &node,
                                      const biyos::tree::Box &box,
                                      biyos::Real incumbent) override
@@ -205,6 +210,22 @@ TEST(ExplorerTest, Incumbent)
     EXPECT_TRUE(biyos::holds(biyos::VariableKind::Integer, whole, rig.tolerances));
     const biyos::Real objective = rig.problem.objective(explorer.incumbent());
     EXPECT_TRUE(biyos::identical(objective, result.tree.incumbent->objective));
+}
+
+TEST(ExplorerTest, Depths)
+{
+    const Mixed mixed{.columns = {biyos::test::binary(),
+                                  biyos::test::integer(0.0, 9.0),
+                                  biyos::test::continuous(0.0, 9.0)},
+                      .linear = {1.0, 1.0, 1.0},
+                      .squares = {},
+                      .rows = {},
+                      .sense = biyos::ObjectiveSense::Minimize};
+    Rig rig(built(mixed), {.presolve = false});
+    const Explorer explorer = explorer_of(rig);
+    const biyos::tree::Depths depths = explorer.depths(rig.node.box().value());
+    EXPECT_EQ(depths.choices, 2);
+    EXPECT_EQ(depths.reach, 5);
 }
 
 TEST(ExplorerTest, Best)

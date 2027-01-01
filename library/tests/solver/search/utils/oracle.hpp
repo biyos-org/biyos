@@ -28,6 +28,7 @@ class Recorder final : public tree::Explorer
   public:
     explicit Recorder(tree::Explorer &explorer);
 
+    tree::Depths depths(const tree::Box &box) const override;
     tree::Evaluation evaluate(const tree::Node &node,
                               const tree::Box &box,
                               Real incumbent) override;

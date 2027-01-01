@@ -6,6 +6,7 @@
 #include "model/model.hpp"
 #include "tree/domain.hpp"
 
+#include <algorithm>
 #include <cmath>
 #include <cstddef>
 #include <optional>
@@ -25,6 +26,7 @@ struct Choice
 {
     Index column;
     Fork fork;
+    bool upward;
 };
 
 std::optional<Real> value_at(const Subject &subject, std::size_t at) noexcept
@@ -40,6 +42,11 @@ Real fraction_of(Real value, Box box) noexcept
 {
     const Real held = clamped(value, box);
     return std::abs(held - std::round(held));
+}
+
+bool nearer_above(const Fork &fork, std::optional<Real> value) noexcept
+{
+    return value && fork.above - *value < *value - fork.below;
 }
 
 std::optional<Choice> chosen(const Subject &subject)
@@ -62,7 +69,7 @@ std::optional<Choice> chosen(const Subject &subject)
         const Real gain = value ? fraction_of(*value, box) : box.upper - box.lower;
         if (!best || gain > score)
         {
-            best = Choice{.column = column, .fork = *fork};
+            best = Choice{.column = column, .fork = *fork, .upward = nearer_above(*fork, value)};
             score = gain;
         }
     }
@@ -81,6 +88,10 @@ Split Fractional::do_split(const Subject &subject)
     const Index column = choice->column;
     changes_ = {Change{.column = column, .side = Side::Upper, .value = choice->fork.below},
                 Change{.column = column, .side = Side::Lower, .value = choice->fork.above}};
+    if (choice->upward)
+    {
+        std::ranges::reverse(changes_);
+    }
     const std::span<const Change> changes = changes_;
     const Real estimate = subject.node.estimate;
     branches_ = {Branch{.changes = changes.first(1), .estimate = estimate},

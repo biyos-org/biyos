@@ -122,16 +122,22 @@ class BranchTest : public testing::Test
         return rule_->split(subject, Timing{env_.stream(), timing_});
     }
 
-    void expect_halves(Split split, Index column, Real below, Real above) const
+    void expect_halves(Split split,
+                       Index column,
+                       Real below,
+                       Real above,
+                       Side first = Side::Upper) const
     {
         ASSERT_EQ(split.size(), 2U);
         const Change down{.column = column, .side = Side::Upper, .value = below};
         const Change up{.column = column, .side = Side::Lower, .value = above};
+        const std::array expected =
+            first == Side::Upper ? std::array{down, up} : std::array{up, down};
         for (std::size_t child = 0; child < split.size(); ++child)
         {
             const Branch &branch = split[child];
             ASSERT_EQ(branch.changes.size(), 1U);
-            EXPECT_TRUE(same(branch.changes[0], child == 0 ? down : up));
+            EXPECT_TRUE(same(branch.changes[0], expected[child]));
             EXPECT_TRUE(identical(branch.estimate, kNode.estimate));
         }
     }
@@ -187,6 +193,18 @@ TEST_F(BranchTest, Ties)
     expect_halves(split(point), 1, 1.0, 2.0);
 }
 
+TEST_F(BranchTest, Nearest)
+{
+    const std::array variables{integer(0.0, 10.0)};
+    add(variables);
+    const std::array lower{2.4};
+    expect_halves(split(lower), 0, 2.0, 3.0, Side::Upper);
+    const std::array upper{2.6};
+    expect_halves(split(upper), 0, 2.0, 3.0, Side::Lower);
+    const std::array middle{2.5};
+    expect_halves(split(middle), 0, 2.0, 3.0, Side::Upper);
+}
+
 TEST_F(BranchTest, Integral)
 {
     const std::array variables{integer(0.0, 10.0), integer(0.0, 10.0), binary()};
@@ -216,7 +234,7 @@ TEST_F(BranchTest, Side)
     const std::array variables{integer(0.0, 10.0)};
     add(variables);
     const std::array point{10.0};
-    expect_halves(split(point), 0, 9.0, 10.0);
+    expect_halves(split(point), 0, 9.0, 10.0, Side::Lower);
 }
 
 TEST_F(BranchTest, DenseSide)
@@ -225,7 +243,7 @@ TEST_F(BranchTest, DenseSide)
     add(variables);
     const std::array point{kDense + 8.0};
     const Split children = split(point);
-    expect_halves(children, 0, kDense, kDense + 8.0);
+    expect_halves(children, 0, kDense, kDense + 8.0, Side::Lower);
     for (const Branch &branch : children)
     {
         EXPECT_TRUE(hulls(branch.changes));

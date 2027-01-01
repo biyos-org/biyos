@@ -3,6 +3,7 @@
 #include "core/numeric/identical.hpp"
 #include "core/numeric/limits.hpp"
 #include "core/numeric/tolerances.hpp"
+#include "core/options/options.hpp"
 #include "explorers.hpp"
 #include "fixture.hpp"
 #include "nan.hpp"
@@ -29,6 +30,7 @@ using biyos::Claim;
 using biyos::identical;
 using biyos::Index;
 using biyos::kInfinity;
+using biyos::Option;
 using biyos::Real;
 using biyos::TerminationStatus;
 using biyos::to_size;
@@ -45,6 +47,7 @@ using biyos::tree::Bounds;
 using biyos::tree::Box;
 using biyos::tree::Branch;
 using biyos::tree::Candidate;
+using biyos::tree::Depths;
 using biyos::tree::Evaluation;
 using biyos::tree::Node;
 using biyos::tree::Result;
@@ -81,6 +84,8 @@ class Sampled final : public biyos::tree::Explorer
 
     const Values &values() const { return values_; }
     Real optimum() const { return (std::ranges::min)(values_); }
+
+    Depths depths(const Box &) const override { return {.choices = kLevels, .reach = kLevels}; }
 
     Evaluation evaluate(const Node &node, const Box &box, Real) override
     {
@@ -142,6 +147,8 @@ class Tightened final : public biyos::tree::Explorer
     }
 
     Real optimum() const { return (std::ranges::min)(values_); }
+
+    Depths depths(const Box &box) const override { return loose_.depths(box); }
 
     Evaluation evaluate(const Node &node, const Box &box, Real incumbent) override
     {
@@ -282,6 +289,7 @@ TEST_F(BoundTest, EstimateAbove)
 
 TEST_F(BoundTest, OpenProof)
 {
+    options_.set_string(Option::NodeSelect, "best");
     const Candidate found{.objective = 5.5, .converged = true};
     const Result result = scripted({{bounded(1.0), 2},
                                     {estimated(7.0), 2},

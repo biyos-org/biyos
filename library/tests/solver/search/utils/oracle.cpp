@@ -88,6 +88,11 @@ Real row_value(const Mixed::Row &row, std::span<const Real> x)
 
 Recorder::Recorder(tree::Explorer &explorer) : explorer_(explorer) {}
 
+tree::Depths Recorder::depths(const tree::Box &box) const
+{
+    return explorer_.depths(box);
+}
+
 tree::Evaluation Recorder::evaluate(const tree::Node &node, const tree::Box &box, Real incumbent)
 {
     const tree::Evaluation evaluation = explorer_.evaluate(node, box, incumbent);

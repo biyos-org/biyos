@@ -71,7 +71,7 @@ DEFAULTS = {
     "pre_fixed": True,
     "pre_empty": True,
     "pre_single": True,
-    "nodesel": "best",
+    "nodesel": "dive",
     "optgap_abs": 1e-6,
     "optgap_rel": 1e-4,
     "maxnodes": 2147483647,
