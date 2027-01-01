@@ -13,6 +13,8 @@
 namespace biyos::linalg
 {
 
+constexpr Index kTile = 64;
+
 using Rows = std::span<const Index>;
 
 class Kernel : public Brick
