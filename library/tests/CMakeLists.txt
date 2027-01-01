@@ -358,6 +358,7 @@ biyos_add_test(test_linalg
     linalg/test_ruiz.cpp
     linalg/test_scale.cpp
     linalg/test_systems.cpp
+    linalg/climb/test_drift.cpp
     linalg/dense/test_cholesky.cpp
     linalg/dense/test_interchange.cpp
     linalg/dense/test_parts.cpp
