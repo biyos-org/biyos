@@ -34,6 +34,9 @@ struct Miss
 
 bool loosen_lower(Real &held, const Miss &miss, const Tolerances &tolerances) noexcept;
 bool loosen_upper(Real &held, const Miss &miss, const Tolerances &tolerances) noexcept;
+Real tighten_lower(Real &held, Real bound, Real multiplier, Real absorbed) noexcept;
+Real tighten_upper(Real &held, Real bound, Real multiplier, Real absorbed) noexcept;
+bool tighten_target(Real &held, Real bound, Real multiplier, Real absorbed) noexcept;
 bool loosen_target(Real &held, const Miss &miss, const Tolerances &tolerances) noexcept;
 
 }

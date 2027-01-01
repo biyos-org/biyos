@@ -29,6 +29,9 @@ using biyos::ipm::loosen_target;
 using biyos::ipm::loosen_upper;
 using biyos::ipm::Miss;
 using biyos::ipm::relaxed_upper;
+using biyos::ipm::tighten_lower;
+using biyos::ipm::tighten_target;
+using biyos::ipm::tighten_upper;
 
 constexpr Real kNan = std::numeric_limits<Real>::quiet_NaN();
 constexpr Real kBound = 4.0;
@@ -216,4 +219,49 @@ TEST_F(RelaxationTest, Pinned)
     expect_pinned(kBound, missed(1.001 * kAllowance));
     expect_pinned(kBound, missed(kInfinity));
     expect_pinned(kBound, missed(kNan));
+}
+
+TEST_F(RelaxationTest, Tightened)
+{
+    constexpr Real kMultiplier = 1e8;
+    constexpr Real kAbsorbed = 1e-4;
+    Real side = kBound + kShare;
+    const Real moved = tighten_upper(side, kBound, -kMultiplier, kAbsorbed);
+    EXPECT_DOUBLE_EQ(side, kBound + 1e-12);
+    EXPECT_TRUE(identical(moved, kBound + kShare - side));
+    Real lower = -kBound - kShare;
+    EXPECT_TRUE(identical(tighten_lower(lower, -kBound, kMultiplier, kAbsorbed), moved));
+    EXPECT_TRUE(identical(lower, -side));
+}
+
+TEST_F(RelaxationTest, Affordable)
+{
+    for (const Real multiplier : {0.0, -1.0, 1e9, kNan})
+    {
+        Real side = kBound + kShare;
+        EXPECT_EQ(tighten_upper(side, kBound, multiplier, kShare), 0.0) << multiplier;
+        EXPECT_TRUE(identical(side, kBound + kShare)) << multiplier;
+    }
+    Real open = kInfinity;
+    EXPECT_EQ(tighten_upper(open, kInfinity, -1e9, kShare), 0.0);
+    EXPECT_EQ(open, kInfinity);
+    Real exact = kBound;
+    EXPECT_EQ(tighten_upper(exact, kBound, -1e9, kShare), 0.0);
+}
+
+TEST_F(RelaxationTest, TightenedTarget)
+{
+    for (const Real side : {1.0, -1.0})
+    {
+        for (const Real multiplier : {1e8, -1e8})
+        {
+            Real target = kBound + side * kShare;
+            EXPECT_TRUE(tighten_target(target, kBound, multiplier, 1e-4));
+            EXPECT_DOUBLE_EQ(target, kBound + side * 1e-12);
+            EXPECT_FALSE(tighten_target(target, kBound, multiplier, 2e-4));
+        }
+    }
+    Real target = kBound;
+    EXPECT_FALSE(tighten_target(target, kBound, 1e9, 0.0));
+    EXPECT_TRUE(identical(target, kBound));
 }

@@ -215,6 +215,34 @@ bool loosen_box(Box &held,
     return below || above;
 }
 
+Real settled(Real value, Real lower, Real upper) noexcept
+{
+    return value > lower && value < upper ? value : 0.5 * (lower + upper);
+}
+
+bool tighten_box(Box &held,
+                 const Records &records,
+                 std::span<const Index> members,
+                 std::span<const Real> multipliers,
+                 Real absorbed,
+                 std::span<Real> values) noexcept
+{
+    bool moved = false;
+    for (std::size_t k = 0; k < values.size(); ++k)
+    {
+        const std::size_t own = to_size(members[k]);
+        const Real y = multipliers[k];
+        const Real up = tighten_lower(held.lower[k], records.box.lower[own], y, absorbed);
+        const Real down = tighten_upper(held.upper[k], records.box.upper[own], y, absorbed);
+        if (up > 0.0 || down > 0.0)
+        {
+            values[k] = settled(values[k] + 2.0 * (up - down), held.lower[k], held.upper[k]);
+            moved = true;
+        }
+    }
+    return moved;
+}
+
 void scatter(std::span<const Index> at, std::span<const Real> from, std::span<Real> to) noexcept
 {
     std::ranges::fill(to, 0.0);
@@ -405,6 +433,43 @@ bool Form::loosen_rows(std::span<const Real> rows,
         {
             s[reached.held] = rows[i];
             moved = true;
+        }
+    }
+    return moved;
+}
+
+bool Form::tighten(std::span<Real> x, std::span<Real> s, const Pressure &pressure) noexcept
+{
+    const bool variables = tighten_box(relaxed_.x,
+                                       original_.variables,
+                                       layout_.variables.members,
+                                       pressure.x,
+                                       pressure.absorbed,
+                                       x);
+    const bool rows = tighten_box(relaxed_.s,
+                                  original_.rows,
+                                  layout_.rows.members,
+                                  pressure.s,
+                                  pressure.absorbed,
+                                  s);
+    const bool targets = tighten_targets(pressure);
+    if (variables)
+    {
+        publish();
+    }
+    return variables || rows || targets;
+}
+
+bool Form::tighten_targets(const Pressure &pressure) noexcept
+{
+    bool moved = false;
+    for (std::size_t i = 0; i < relaxed_.targets.size(); ++i)
+    {
+        if (layout_.rows.slots[i] == kNone)
+        {
+            const Real bound = original_.rows.box.lower[i];
+            const Real price = pressure.lambda[i];
+            moved = tighten_target(relaxed_.targets[i], bound, price, pressure.absorbed) || moved;
         }
     }
     return moved;

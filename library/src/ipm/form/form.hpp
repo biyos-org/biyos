@@ -79,6 +79,14 @@ struct Values
     std::optional<Real> restoration;
 };
 
+struct Pressure
+{
+    std::span<const Real> x;
+    std::span<const Real> s;
+    std::span<const Real> lambda;
+    Real absorbed = 0.0;
+};
+
 class Form
 {
   public:
@@ -120,11 +128,13 @@ class Form
                 std::span<const Real> rows,
                 std::span<Real> s,
                 const Tolerances &tolerances) noexcept;
+    bool tighten(std::span<Real> x, std::span<Real> s, const Pressure &pressure) noexcept;
     void adopt(const Form &outer);
 
   private:
     Form(Problem &problem, Layout layout, Real share, const Lookup &lookup);
 
+    bool tighten_targets(const Pressure &pressure) noexcept;
     void publish() noexcept;
     bool loosen_variables(std::span<const Real> x, const Tolerances &tolerances) noexcept;
     bool loosen_rows(std::span<const Real> rows,

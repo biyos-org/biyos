@@ -229,6 +229,28 @@ TEST_F(OrthantTest, Loosened)
     EXPECT_LT(offsets[3], relaxed.s.lower[0]);
 }
 
+TEST_F(OrthantTest, Tightened)
+{
+    Reals x{0.5, 0.5, 0.5};
+    const Reals gaps{0.0, 0.0, 0.0, 0.0};
+    orthant.widen(x, gaps, kFloor);
+    const Reals widened = orthant.selection().offsets;
+    orthant.tighten(form);
+    EXPECT_EQ(orthant.selection().offsets, widened);
+    Reals s{1.0};
+    const Reals none{0.0, 0.0, 0.0};
+    const Reals rows{1e6};
+    const Reals lambda{1e6, 0.0};
+    ASSERT_TRUE(form.tighten(x, s, {.x = none, .s = rows, .lambda = lambda, .absorbed = 1e-4}));
+    orthant.tighten(form);
+    const Reals &offsets = orthant.selection().offsets;
+    EXPECT_EQ(Reals(offsets.begin(), offsets.begin() + 3),
+              Reals(widened.begin(), widened.begin() + 3));
+    EXPECT_EQ(offsets[3], relaxed.s.lower[0]);
+    EXPECT_GT(offsets[3], widened[3]);
+    EXPECT_EQ(orthant.widen(x, gaps, kFloor), 1);
+}
+
 TEST_F(OrthantTest, Centrality)
 {
     const Reals u{0.5, 2.0, 4.0, 1.0};
