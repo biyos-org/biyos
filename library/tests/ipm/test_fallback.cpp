@@ -18,6 +18,7 @@
 #include "ipm/form/form.hpp"
 #include "ipm/form/iterate.hpp"
 #include "ipm/globalize/globalize.hpp"
+#include "ipm/solve.hpp"
 #include "problems.hpp"
 #include "quadratic.hpp"
 #include "solver/bricks.hpp"

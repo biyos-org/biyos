@@ -23,6 +23,7 @@
 #include "ipm/kkt/augmented.hpp"
 #include "ipm/newton/entries.hpp"
 #include "ipm/pairs/penalty.hpp"
+#include "ipm/solve.hpp"
 #include "ipm/step/boundary.hpp"
 #include "ipm/utils/probe.hpp"
 #include "ipm/utils/trial.hpp"
@@ -460,7 +461,7 @@ std::size_t restore_allocations(Env &env, TimingTree &tree, int limit)
                   deadline,
                   timing);
     const std::size_t before = allocations();
-    const Outcome outcome = engine.run(start, nullptr);
+    const Outcome outcome = engine.run(start, 0, nullptr);
     const std::size_t after = allocations();
     EXPECT_EQ(outcome.iterations, Index{limit});
     EXPECT_EQ(outcome.report.status, biyos::TerminationStatus::IterationLimit);
@@ -513,7 +514,7 @@ TEST(AllocationTest, Spans)
                   deadline,
                   timing);
     const TimingTree::Node *const nodes = tree.nodes().data();
-    engine.run(std::vector<Real>{0.5, 2.0, 0.5}, nullptr);
+    engine.run(std::vector<Real>{0.5, 2.0, 0.5}, 0, nullptr);
     EXPECT_EQ(tree.nodes().data(), nodes);
 }
 

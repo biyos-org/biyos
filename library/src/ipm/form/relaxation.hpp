@@ -6,8 +6,16 @@
 namespace biyos::ipm
 {
 
-Real relaxed_lower(Real lower, Band own, const Tolerances &tolerances) noexcept;
-Real relaxed_upper(Real upper, Band own, const Tolerances &tolerances) noexcept;
+inline constexpr Real kRelaxation = 1e-2;
+
+Real relaxed_lower(Real lower,
+                   Band own,
+                   const Tolerances &tolerances,
+                   Real share = kRelaxation) noexcept;
+Real relaxed_upper(Real upper,
+                   Band own,
+                   const Tolerances &tolerances,
+                   Real share = kRelaxation) noexcept;
 
 struct Miss
 {

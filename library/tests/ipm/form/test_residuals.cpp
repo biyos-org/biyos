@@ -136,9 +136,9 @@ Quadratic unbounded(Real coefficient)
     return {{.linear = {1.0}, .quadratic = {}}, variables, rows};
 }
 
-Quadratic crossed()
+Quadratic crossed(Bound box = {.lower = -kInfinity, .upper = kInfinity})
 {
-    const std::vector<Bound> variables{{.lower = -kInfinity, .upper = kInfinity}};
+    const std::vector<Bound> variables{box};
     const std::vector<Row> rows{
         {.function = {.linear = {1.0}, .quadratic = {}}, .bound = {.lower = 2.0, .upper = 2.0}},
         {.function = {.linear = {1.0}, .quadratic = {}},
@@ -229,6 +229,23 @@ class ResidualTest : public testing::Test
 
     Form form(Problem &problem) { return Form::build(problem, Lookup(options), timing); }
 
+    struct Point
+    {
+        std::vector<Real> x;
+        std::vector<Real> rows;
+        std::vector<Real> bounds;
+    };
+
+    Real share(Problem &problem, const Point &point)
+    {
+        Form built = form(problem);
+        const Blocks pairs(built);
+        Values values = built.values();
+        built.evaluate(point.x, values, timing);
+        Recorder judge(built, pairs, Tolerances(Lookup(options)));
+        return judge.share(values, point.x, {.rows = point.rows, .bounds = point.bounds});
+    }
+
     Real allowance(Real bound) const { return Tolerances(Lookup(options)).allowance(bound, {}); }
 
     Env env;
@@ -239,6 +256,42 @@ class ResidualTest : public testing::Test
     std::optional<Recorder> recorder;
 };
 
+}
+
+TEST_F(ResidualTest, Share)
+{
+    Quadratic bounds = separated();
+    EXPECT_NEAR(share(bounds, {.x = {0.75}, .rows = {1.0}, .bounds = {-1.0}}) * 3e-6,
+                1.0,
+                kRounding);
+    EXPECT_NEAR(share(bounds, {.x = {0.25}, .rows = {40.0}, .bounds = {-40.0}}) * 3e-6,
+                1.0,
+                kRounding);
+    Quadratic rows = crossed();
+    EXPECT_NEAR(share(rows, {.x = {3.0}, .rows = {-1.0, 1.0}, .bounds = {0.0}}) * 7e-6,
+                3.0,
+                kRounding);
+    EXPECT_LT(share(rows, {.x = {3.0}, .rows = {1.0, 0.0}, .bounds = {0.0}}), 0.0);
+}
+
+TEST_F(ResidualTest, Inexact)
+{
+    for (const Real half : {10.0, kLarge, kInfinity})
+    {
+        SCOPED_TRACE(half);
+        Quadratic problem = crossed({.lower = -half, .upper = half});
+        EXPECT_NEAR(share(problem, {.x = {3.0}, .rows = {-1.0, 1.0 + 1e-7}, .bounds = {0.0}}) *
+                        7e-6,
+                    3.0,
+                    1e-6);
+    }
+}
+
+TEST_F(ResidualTest, Unsupported)
+{
+    Quadratic problem = separated();
+    EXPECT_TRUE(std::isnan(share(problem, {.x = {0.75}, .rows = {-1.0}, .bounds = {0.0}})));
+    EXPECT_TRUE(std::isnan(share(problem, {.x = {0.75}, .rows = {0.0}, .bounds = {0.0}})));
 }
 
 TEST_F(ResidualTest, Kkt)

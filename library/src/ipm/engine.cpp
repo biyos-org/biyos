@@ -134,7 +134,7 @@ Engine::Engine(Form &form,
 
 Engine::~Engine() = default;
 
-Outcome Engine::run(std::span<const Real> start, Exit *referee)
+Outcome Engine::run(std::span<const Real> start, Index first, Exit *referee)
 {
     referee_ = referee;
     note_exact();
@@ -145,7 +145,7 @@ Outcome Engine::run(std::span<const Real> start, Exit *referee)
         roles_.start->complete(form_, blocks_, values_, progress_.mu, iterate_, timing_);
     roles_.step->reset(iterate_, given, progress_.mu, timing_);
     progress_.mode = roles_.barrier->mode();
-    iteration_ = 0;
+    iteration_ = first;
     while (next())
     {
         ++iteration_;
@@ -183,6 +183,11 @@ Resumed Engine::resume(const Iterate &from, Real mu, Index first, Exit &exit)
 const Iterate &Engine::iterate() const noexcept
 {
     return iterate_;
+}
+
+void Engine::net(Parts &parts) const noexcept
+{
+    blocks_.multiply_transposed(iterate_.w, parts.x, parts.s);
 }
 
 Problem *Engine::elastic()
@@ -697,10 +702,20 @@ void Engine::stopped(Claim claim)
     {
         return;
     }
-    infeasible_ = converged && measures_.feasibility.verdict == stopping::Verdict::Failed;
-    if (!infeasible_)
+    if (converged && measures_.feasibility.verdict == stopping::Verdict::Failed)
     {
-        fail("the restoration phase stopped without an acceptable point");
+        missed();
+        return;
+    }
+    fail("the restoration phase stopped without an acceptable point");
+}
+
+void Engine::missed()
+{
+    infeasible_ = true;
+    if (form_.slices().empty())
+    {
+        share_ = recorder_.share(values_, iterate_.x, recovery_->multipliers());
     }
 }
 
@@ -797,7 +812,10 @@ Outcome Engine::outcome()
         return fallback_.take(*report_, iteration_);
     }
     revert();
-    Outcome last{.iterate = std::move(iterate_), .report = *report_, .iterations = iteration_};
+    Outcome last{.iterate = std::move(iterate_),
+                 .report = *report_,
+                 .iterations = iteration_,
+                 .share = share_};
     last.report.status = status();
     last.report.claim = claim();
     if (fallback_.held() && appraised(last) < fallback_.claim())
@@ -805,27 +823,6 @@ Outcome Engine::outcome()
         return fallback_.take(last.report, last.iterations);
     }
     return last;
-}
-
-Outcome solve(Form &form,
-              std::span<const Real> start,
-              const Registry &registry,
-              const Lookup &lookup,
-              Stopping preset,
-              const Deadline &deadline,
-              Timing timing,
-              Exit *referee)
-{
-    const Timer timer(timing.stream, timing.tree, "ipm", "engine");
-    Engine engine(form,
-                  roles_of(registry, lookup, form, timing),
-                  registry,
-                  lookup,
-                  preset,
-                  stopping::slots_of(preset),
-                  deadline,
-                  timing);
-    return engine.run(start, referee);
 }
 
 }

@@ -5,6 +5,7 @@
 #include "linalg/sparse/columns.hpp"
 #include "linalg/sparse/pattern.hpp"
 
+#include <cstddef>
 #include <optional>
 #include <span>
 #include <vector>
@@ -32,6 +33,16 @@ template <typename P> struct Reduced
     std::vector<Offset> positions;
 };
 
+template <typename I>
+void gather(std::span<const I> at, std::span<const Real> from, std::span<Real> to) noexcept
+{
+    for (std::size_t k = 0; k < at.size(); ++k)
+    {
+        to[k] = from[to_size(at[k])];
+    }
+}
+
+Subset subset_of(const Bounds &bounds);
 Layout layout_of(const Problem &problem);
 Reduced<linalg::Columns> reduce_jacobian(const linalg::Columns &jacobian, const Subset &variables);
 std::optional<Reduced<linalg::Pattern>> reduce_hessian(const linalg::Pattern &hessian,

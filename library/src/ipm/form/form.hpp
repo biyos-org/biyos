@@ -81,6 +81,8 @@ class Form
 {
   public:
     static Form build(Problem &problem, const Lookup &lookup, Timing timing);
+    static Form build(Problem &elastic, const Form &outer, const Lookup &lookup, Timing timing);
+    Form spread(Real share, const Lookup &lookup) const;
 
     Counts counts() const noexcept;
     const Layout &layout() const noexcept;
@@ -118,7 +120,7 @@ class Form
     void adopt(const Form &outer);
 
   private:
-    Form(Problem &problem, const Lookup &lookup);
+    Form(Problem &problem, Layout layout, Real share, const Lookup &lookup);
 
     void publish() noexcept;
     bool loosen_variables(std::span<const Real> x, const Tolerances &tolerances) noexcept;

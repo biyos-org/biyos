@@ -14,6 +14,7 @@
 #include "ipm/form/form.hpp"
 #include "ipm/form/iterate.hpp"
 #include "ipm/form/residuals.hpp"
+#include "ipm/solve.hpp"
 #include "lines.hpp"
 #include "model/evaluation/evaluation.hpp"
 #include "model/expressions/callbacks.hpp"

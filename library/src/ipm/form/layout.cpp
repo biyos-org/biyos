@@ -15,9 +15,6 @@
 namespace biyos::ipm
 {
 
-namespace
-{
-
 Subset subset_of(const Bounds &bounds)
 {
     Subset subset;
@@ -31,8 +28,6 @@ Subset subset_of(const Bounds &bounds)
         }
     }
     return subset;
-}
-
 }
 
 Layout layout_of(const Problem &problem)
@@ -103,10 +98,7 @@ void expand(const Subset &subset,
 
 void reduce(const Subset &subset, std::span<const Real> full, std::span<Real> reduced) noexcept
 {
-    for (std::size_t k = 0; k < reduced.size(); ++k)
-    {
-        reduced[k] = full[to_size(subset.members[k])];
-    }
+    gather<Index>(subset.members, full, reduced);
 }
 
 }

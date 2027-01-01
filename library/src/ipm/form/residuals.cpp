@@ -25,15 +25,10 @@ namespace biyos::ipm
 {
 
 using stopping::Entry;
+using stopping::Pull;
 
 namespace
 {
-
-Parts parts_of(Counts counts)
-{
-    return {.x = std::vector<Real>(to_size(counts.variables)),
-            .s = std::vector<Real>(to_size(counts.slacks))};
-}
 
 void dual_s(const Form &form, const Iterate &iterate, std::span<Real> out)
 {
@@ -88,6 +83,12 @@ void add_terms(const linalg::Columns &columns,
     }
 }
 
+void add(Pull &total, const Pull &pull) noexcept
+{
+    total.distance += pull.distance;
+    total.allowance += pull.allowance;
+}
+
 std::vector<Real> weights_of(const Records &rows, const Tolerances &tolerances)
 {
     std::vector<Real> weights;
@@ -99,6 +100,12 @@ std::vector<Real> weights_of(const Records &rows, const Tolerances &tolerances)
     return weights;
 }
 
+}
+
+Parts parts_of(Counts counts)
+{
+    return {.x = std::vector<Real>(to_size(counts.variables)),
+            .s = std::vector<Real>(to_size(counts.slacks))};
 }
 
 Violation::Violation(const Form &form, const Tolerances &tolerances)
@@ -247,6 +254,19 @@ Recorder::Recorder(const Form &form, const Blocks &blocks, const Tolerances &tol
 {
 }
 
+void Recorder::place(const Values &values, std::span<const Real> x) noexcept
+{
+    form_.expand(x, x_);
+    for (std::size_t j = 0; j < bounds_.size(); ++j)
+    {
+        bounds_[j].value = x_[j];
+    }
+    for (std::size_t i = 0; i < rows_.size(); ++i)
+    {
+        rows_[i].value = values.rows[i];
+    }
+}
+
 Real Recorder::charge() noexcept
 {
     const std::span<const Index> members = form_.layout().rows.members;
@@ -293,21 +313,32 @@ stopping::Ray Recorder::ray_of(const Values &values, const Iterate &iterate) noe
             .magnitude = magnitude_of(*coefficient_, farkas_.rows, net_.x)};
 }
 
+Real Recorder::share(const Values &values,
+                     std::span<const Real> x,
+                     const stopping::Multipliers &multipliers) noexcept
+{
+    place(values, x);
+    Pull total;
+    for (std::size_t i = 0; i < rows_.size(); ++i)
+    {
+        add(total, stopping::pull_of(rows_[i], multipliers.rows[i], tolerances_));
+    }
+    const std::span<const Index> members = form_.layout().variables.members;
+    for (std::size_t j = 0; j < members.size(); ++j)
+    {
+        const Entry &bound = bounds_[to_size(members[j])];
+        add(total, stopping::pull_of(bound, multipliers.bounds[j], tolerances_));
+    }
+    return total.distance / total.allowance;
+}
+
 stopping::Record Recorder::record(const Values &values,
                                   const Iterate &iterate,
                                   const Residuals &residuals,
                                   Timing timing)
 {
     const Timer timer(timing.stream, timing.tree, "ipm", "record");
-    form_.expand(iterate.x, x_);
-    for (std::size_t j = 0; j < bounds_.size(); ++j)
-    {
-        bounds_[j].value = x_[j];
-    }
-    for (std::size_t i = 0; i < rows_.size(); ++i)
-    {
-        rows_[i].value = values.rows[i];
-    }
+    place(values, iterate.x);
     blocks_.select(iterate.x, iterate.s, u_);
     blocks_.gaps(u_, iterate.w, 0.0, gaps_);
     blocks_.multiply_transposed(iterate.w, net_.x, net_.s);

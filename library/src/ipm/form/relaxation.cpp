@@ -15,7 +15,6 @@ namespace biyos::ipm
 namespace
 {
 
-constexpr Real kRelaxation = 1e-2;
 constexpr Real kRoom = 0.5;
 
 Real shifted(Real bound, Real shift) noexcept
@@ -25,14 +24,14 @@ Real shifted(Real bound, Real shift) noexcept
 
 }
 
-Real relaxed_lower(Real lower, Band own, const Tolerances &tolerances) noexcept
+Real relaxed_lower(Real lower, Band own, const Tolerances &tolerances, Real share) noexcept
 {
-    return shifted(lower, -kRelaxation * tolerances.allowance(lower, own));
+    return shifted(lower, -share * tolerances.allowance(lower, own));
 }
 
-Real relaxed_upper(Real upper, Band own, const Tolerances &tolerances) noexcept
+Real relaxed_upper(Real upper, Band own, const Tolerances &tolerances, Real share) noexcept
 {
-    return shifted(upper, kRelaxation * tolerances.allowance(upper, own));
+    return shifted(upper, share * tolerances.allowance(upper, own));
 }
 
 bool loosen_lower(Real &held, const Miss &miss, const Tolerances &tolerances) noexcept

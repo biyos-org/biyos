@@ -75,6 +75,12 @@ struct Ray
     Real magnitude;
 };
 
+struct Pull
+{
+    Real distance = 0.0;
+    Real allowance = 0.0;
+};
+
 struct Incumbent
 {
     Real objective;
@@ -185,6 +191,7 @@ void supported(std::span<const Entry> entries,
                std::span<const Real> multipliers,
                std::span<Real> out) noexcept;
 Real product_of(const Entry &entry, Real multiplier) noexcept;
+Pull pull_of(const Entry &entry, Real multiplier, const Tolerances &tolerances) noexcept;
 Real support_of(const Entry &entry, Real multiplier, const Tolerances &tolerances) noexcept;
 Check feasibility_of(const Record &record, const Tolerances &tolerances) noexcept;
 Check stationarity_at(std::optional<Real> value,

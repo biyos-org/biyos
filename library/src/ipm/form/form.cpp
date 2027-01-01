@@ -16,10 +16,12 @@
 
 #include <algorithm>
 #include <cstddef>
+#include <numeric>
 #include <optional>
 #include <span>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 namespace biyos::ipm
@@ -109,25 +111,39 @@ Multipliers multipliers_of(const Problem &problem)
             .variables = resolved(starts.variables, shape.variables)};
 }
 
-Box relaxed_box(const Records &records, const Subset &subset, const Tolerances &tolerances)
+struct Move
+{
+    const Tolerances &tolerances;
+    Real share;
+};
+
+Box relaxed_box(const Records &records, const Subset &subset, const Move &move)
 {
     Box box;
     for (const Index i : subset.members)
     {
         const std::size_t at = to_size(i);
         const Band own = records.own[at];
-        box.lower.push_back(relaxed_lower(records.box.lower[at], own, tolerances));
-        box.upper.push_back(relaxed_upper(records.box.upper[at], own, tolerances));
+        box.lower.push_back(relaxed_lower(records.box.lower[at], own, move.tolerances, move.share));
+        box.upper.push_back(relaxed_upper(records.box.upper[at], own, move.tolerances, move.share));
     }
     return box;
 }
 
-Relaxed relaxed_of(const Original &original, const Layout &layout, const Lookup &lookup)
+Relaxed relaxed_of(const Original &original, const Layout &layout, const Move &move)
 {
-    const Tolerances tolerances(lookup);
-    return {.x = relaxed_box(original.variables, layout.variables, tolerances),
-            .s = relaxed_box(original.rows, layout.rows, tolerances),
+    return {.x = relaxed_box(original.variables, layout.variables, move),
+            .s = relaxed_box(original.rows, layout.rows, move),
             .targets = original.rows.box.lower};
+}
+
+Subset spread_rows(const Records &rows, const Move &move)
+{
+    Subset every;
+    every.members.resize(rows.own.size());
+    std::iota(every.members.begin(), every.members.end(), Index{0});
+    const Box box = relaxed_box(rows, every, move);
+    return subset_of({.lower = box.lower, .upper = box.upper, .own = rows.own});
 }
 
 std::vector<Index> finite_of(std::span<const Real> bounds)
@@ -168,15 +184,6 @@ bool loosen_box(Box &held,
     return below || above;
 }
 
-template <typename I>
-void gather(std::span<const I> at, std::span<const Real> from, std::span<Real> to) noexcept
-{
-    for (std::size_t k = 0; k < at.size(); ++k)
-    {
-        to[k] = from[to_size(at[k])];
-    }
-}
-
 void scatter(std::span<const Index> at, std::span<const Real> from, std::span<Real> to) noexcept
 {
     std::ranges::fill(to, 0.0);
@@ -192,14 +199,30 @@ Form Form::build(Problem &problem, const Lookup &lookup, Timing timing)
 {
     const Timer timer(timing.stream, timing.tree, "ipm", "form");
     check(problem);
-    return Form(problem, lookup);
+    return Form(problem, layout_of(problem), kRelaxation, lookup);
 }
 
-Form::Form(Problem &problem, const Lookup &lookup)
+Form Form::build(Problem &elastic, const Form &outer, const Lookup &lookup, Timing timing)
+{
+    const Timer timer(timing.stream, timing.tree, "ipm", "form");
+    check(elastic);
+    const Subset variables = subset_of(elastic.variable_bounds());
+    return Form(elastic, {.variables = variables, .rows = outer.layout_.rows}, kRelaxation, lookup);
+}
+
+Form Form::spread(Real share, const Lookup &lookup) const
+{
+    const Tolerances tolerances(lookup);
+    const Subset rows = spread_rows(original_.rows, {.tolerances = tolerances, .share = share});
+    return Form(problem_, {.variables = layout_.variables, .rows = rows}, share, lookup);
+}
+
+Form::Form(Problem &problem, Layout layout, Real share, const Lookup &lookup)
     : problem_(problem), original_{.variables = records_of(problem.variable_bounds()),
                                    .rows = records_of(problem.row_bounds()),
                                    .multipliers = multipliers_of(problem)},
-      layout_(layout_of(problem)), relaxed_(relaxed_of(original_, layout_, lookup)),
+      layout_(std::move(layout)),
+      relaxed_(relaxed_of(original_, layout_, {.tolerances = Tolerances(lookup), .share = share})),
       finite_{.x = indices_of(relaxed_.x), .s = indices_of(relaxed_.s)},
       slices_(slices_of(problem.cones(), layout_)),
       jacobian_(reduce_jacobian(problem.jacobian_pattern(), layout_.variables)),

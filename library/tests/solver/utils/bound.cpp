@@ -8,6 +8,7 @@
 #include "ipm/engine.hpp"
 #include "ipm/form/form.hpp"
 #include "ipm/form/problem.hpp"
+#include "ipm/solve.hpp"
 #include "lines.hpp"
 #include "model/model.hpp"
 #include "models.hpp"

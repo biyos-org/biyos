@@ -18,6 +18,7 @@
 #include "ipm/form/problem.hpp"
 #include "ipm/pairs/pairs.hpp"
 #include "ipm/pairs/penalty.hpp"
+#include "ipm/solve.hpp"
 #include "quadratic.hpp"
 #include "solver/bricks.hpp"
 
