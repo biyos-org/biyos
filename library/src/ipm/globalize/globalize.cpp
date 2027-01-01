@@ -1,6 +1,7 @@
 #include "ipm/globalize/globalize.hpp"
 
 #include "core/numbers.hpp"
+#include "core/numeric/tolerances.hpp"
 #include "core/timing/timer.hpp"
 #include "ipm/step/step.hpp"
 #include "ipm/utils/prepared.hpp"
@@ -25,6 +26,11 @@ std::string_view name_of(Acceptance acceptance) noexcept
         return "equal";
     }
     return {};
+}
+
+Noisy phi_of(const Measures &measures, Real mu) noexcept
+{
+    return {.value = measures.objective + mu * measures.barrier, .noise = measures.noise.phi};
 }
 
 void Globalization::prepare(const Setup &setup)

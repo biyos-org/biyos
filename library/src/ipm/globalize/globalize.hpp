@@ -2,6 +2,7 @@
 
 #include "core/bricks/brick.hpp"
 #include "core/numbers.hpp"
+#include "core/numeric/tolerances.hpp"
 #include "core/options/options.hpp"
 #include "core/timing/timer.hpp"
 #include "ipm/step/step.hpp"
@@ -28,6 +29,8 @@ struct Measures
     Real barrier = 0.0;
     Noise noise = {};
 };
+
+Noisy phi_of(const Measures &measures, Real mu) noexcept;
 
 struct Slope
 {
