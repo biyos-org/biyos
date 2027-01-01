@@ -3,9 +3,13 @@
 #include "core/env/error.hpp"
 #include "core/numbers.hpp"
 #include "core/text/text.hpp"
+#include "linalg/dense/diagonal.hpp"
 #include "linalg/dense/tile.hpp"
+#include "linalg/product/absorb.hpp"
 
+#include <array>
 #include <cstddef>
+#include <span>
 #include <string>
 #include <string_view>
 
@@ -53,15 +57,22 @@ void check_triangle(std::string_view operation, Tile<const Real> l, Tile<const R
     match(operation, "b rows", b.rows(), l.rows());
 }
 
-void check_rows(std::string_view operation, Rows rows, Index bound)
+void check_inside(std::string_view operation, std::string_view what, Rows indices, Index bound)
 {
-    for (const Index row : rows)
+    for (const Index index : indices)
     {
-        if (row < 0 || row >= bound)
+        if (index < 0 || index >= bound)
         {
-            refuse(operation, "row " + text_of(row) + " is outside " + text_of(bound) + " rows");
+            const std::string kind(what);
+            const std::string range = text_of(bound) + " " + kind + "s";
+            refuse(operation, kind + " " + text_of(index) + " is outside " + range);
         }
     }
+}
+
+void check_rows(std::string_view operation, Rows rows, Index bound)
+{
+    check_inside(operation, "row", rows, bound);
 }
 
 void check_moved(std::string_view operation, Rows rows, Index count, Index from, Index to)
@@ -84,6 +95,27 @@ void check_diagonal(std::string_view operation, const Diagonal &d, Index p)
         sum += to_size(size);
     }
     match(operation, "pivot sizes", sum, to_size(p));
+}
+
+void check_places(std::string_view operation, Rows rows, Rows places, Index bound)
+{
+    check_rows(operation, rows, to_index(places.size()));
+    if (rows.empty())
+    {
+        return;
+    }
+    const Index first = places[to_size(rows.front())];
+    Index last = first;
+    for (const Index row : rows.subspan(1))
+    {
+        const Index place = places[to_size(row)];
+        if (place <= last)
+        {
+            refuse(operation, "place " + text_of(place) + " follows " + text_of(last));
+        }
+        last = place;
+    }
+    check_inside(operation, "place", std::array{first, last}, bound);
 }
 
 }
@@ -129,11 +161,29 @@ void Kernel::divide_columns(Tile<Real> tile, const Diagonal &d)
 void Kernel::extend_add(Tile<const Real> child, Rows map, Tile<Real> parent)
 {
     const std::string_view operation = "extend_add";
-    match(operation, "child columns", child.columns(), child.rows());
-    match(operation, "parent columns", parent.columns(), parent.rows());
+    at_least(operation, "child rows", child.rows(), child.columns());
+    at_least(operation, "parent rows", parent.rows(), parent.columns());
     match(operation, "map entries", map.size(), to_size(child.rows()));
     check_rows(operation, map, parent.rows());
+    check_inside(operation, "column", map.first(to_size(child.columns())), parent.columns());
     do_extend_add(child, map, parent);
+}
+
+void Kernel::absorb(Tile<Real> target, std::span<const Factored> sources, Rows places)
+{
+    const std::string_view operation = "absorb";
+    at_least(operation, "target rows", target.rows(), target.columns());
+    for (const Factored &source : sources)
+    {
+        match(operation, "l rows", to_size(source.l.rows()), source.rows.size());
+        check_diagonal(operation, source.d, source.l.columns());
+        check_places(operation, source.rows, places, target.rows());
+    }
+    do_absorb({.target = target,
+               .sources = sources,
+               .places = places,
+               .first = 0,
+               .last = target.columns()});
 }
 
 void Kernel::gather(Tile<const Real> from, Rows rows, Tile<Real> to)
@@ -202,6 +252,11 @@ void Kernel::Unchecked::extend_add(Kernel &kernel,
                                    Tile<Real> parent)
 {
     kernel.do_extend_add(child, map, parent);
+}
+
+void Kernel::Unchecked::absorb(Kernel &kernel, const Absorption &absorption)
+{
+    kernel.do_absorb(absorption);
 }
 
 void Kernel::Unchecked::gather(Kernel &kernel, Tile<const Real> from, Rows rows, Tile<Real> to)

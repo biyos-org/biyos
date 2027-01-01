@@ -2,9 +2,11 @@
 
 #include "core/env/error.hpp"
 #include "core/numbers.hpp"
+#include "linalg/dense/diagonal.hpp"
 #include "linalg/dense/lapack.hpp"
 #include "linalg/dense/tile.hpp"
 #include "linalg/kernel/kernel.hpp"
+#include "linalg/product/absorb.hpp"
 
 #include <algorithm>
 #include <memory>
@@ -162,6 +164,11 @@ void Blas::do_divide_columns(Tile<Real> tile, const Diagonal &d)
 void Blas::do_extend_add(Tile<const Real> child, Rows map, Tile<Real> parent)
 {
     Unchecked::extend_add(*native_, child, map, parent);
+}
+
+void Blas::do_absorb(const Absorption &absorption)
+{
+    Unchecked::absorb(*native_, absorption);
 }
 
 void Blas::do_gather(Tile<const Real> from, Rows rows, Tile<Real> to)

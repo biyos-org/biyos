@@ -2,8 +2,8 @@
 
 #include "core/env/error.hpp"
 #include "core/numbers.hpp"
+#include "linalg/dense/diagonal.hpp"
 #include "linalg/dense/tile.hpp"
-#include "linalg/kernel/kernel.hpp"
 #include "linalg/numeric/budget.hpp"
 #include "linalg/pivot/pivot.hpp"
 
@@ -95,6 +95,8 @@ std::span<Index> Store::open(Index shelf, Index node, Index front, Index summed)
                               .summed = summed,
                               .count = 0,
                               .position = region.at.position,
+                              .pivot = region.at.pivots,
+                              .pivots = 0,
                               .shelf = shelf};
     region.at.rows += front;
     return std::span(rows_).subspan(to_size(region.at.rows - front), to_size(front));
@@ -122,7 +124,10 @@ void Store::join(Index shelf, std::span<const Index> nodes)
     std::copy_n(side_.sizes.begin() + from, pivots, final_.sizes.begin() + top.pivots);
     for (const Index node : nodes)
     {
-        panels_[to_size(node)].position += top.position - from;
+        Panel &panel = panels_[to_size(node)];
+        panel.position += top.position - from;
+        panel.pivot += top.pivots - task.start.pivots;
+        panel.shelf = to_index(regions_.size()) - 1;
     }
     top.position += count;
     top.pivots += pivots;
@@ -148,6 +153,18 @@ Tile<const Real> Store::factor(Index node) const
             (std::max)(panel.front, Index{1})};
 }
 
+Diagonal Store::diagonal(Index node) const noexcept
+{
+    const Panel &panel = panels_[to_size(node)];
+    const Pivots &pivots = joined(panel) ? final_ : side_;
+    const std::size_t start = to_size(panel.position);
+    const std::size_t count = to_size(panel.count);
+    return {.main = std::span<const Real>(pivots.main).subspan(start, count),
+            .below = std::span<const Real>(pivots.below).subspan(start, count),
+            .sizes = std::span<const Index>(pivots.sizes)
+                         .subspan(to_size(panel.pivot), to_size(panel.pivots))};
+}
+
 Diagonal Store::diagonal() const noexcept
 {
     const Cursor &top = regions_.back().at;
@@ -161,9 +178,9 @@ std::span<const Index> Store::order() const noexcept
     return std::span<const Index>(final_.order).first(to_size(position()));
 }
 
-Store::Pivots &Store::pivots_of(const Panel &panel) noexcept
+bool Store::joined(const Panel &panel) const noexcept
 {
-    return to_size(panel.shelf) + 1 == regions_.size() ? final_ : side_;
+    return to_size(panel.shelf) + 1 == regions_.size();
 }
 
 void Store::permute(Panel &panel, std::span<const Index> permutation)
@@ -193,16 +210,17 @@ void Store::copy(Panel &panel, Tile<const Real> front)
     region.at.values += length;
 }
 
-void Store::place(const Panel &panel, const Diagonal &d)
+void Store::place(Panel &panel, const Diagonal &d)
 {
     Cursor &at = regions_[to_size(panel.shelf)].at;
-    Pivots &pivots = pivots_of(panel);
+    Pivots &pivots = joined(panel) ? final_ : side_;
+    panel.pivots = to_index(d.sizes.size());
     std::ranges::copy(d.main, pivots.main.begin() + panel.position);
     std::ranges::copy(d.below, pivots.below.begin() + panel.position);
     std::ranges::copy(d.sizes, pivots.sizes.begin() + at.pivots);
     std::copy_n(rows_.begin() + panel.rows, panel.count, pivots.order.begin() + panel.position);
     at.position += panel.count;
-    at.pivots += static_cast<Index>(d.sizes.size());
+    at.pivots += panel.pivots;
 }
 
 }

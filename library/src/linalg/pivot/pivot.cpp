@@ -27,14 +27,16 @@ namespace
 
 void check_front(const Front &front, Signs signs)
 {
-    const Index n = front.values.rows();
-    if (front.values.columns() != n)
+    const Index rows = front.values.rows();
+    const Index columns = front.values.columns();
+    if (columns > rows)
     {
-        refuse("front columns are " + text_of(front.values.columns()) + ", not " + text_of(n));
+        refuse("front columns are " + text_of(columns) + ", above " + text_of(rows) + " rows");
     }
-    if (front.summed < 0 || front.summed > n)
+    if (front.summed < 0 || front.summed > columns)
     {
-        refuse("summed columns are " + text_of(front.summed) + ", outside [0, " + text_of(n) + "]");
+        const std::string range = "[0, " + text_of(columns) + "]";
+        refuse("summed columns are " + text_of(front.summed) + ", outside " + range);
     }
     if (!signs.empty() && signs.size() != to_size(front.summed))
     {

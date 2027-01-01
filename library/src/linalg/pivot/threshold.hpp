@@ -1,6 +1,7 @@
 #pragma once
 
 #include "core/numbers.hpp"
+#include "linalg/dense/diagonal.hpp"
 #include "linalg/dense/tile.hpp"
 #include "linalg/front/turns.hpp"
 #include "linalg/kernel/kernel.hpp"

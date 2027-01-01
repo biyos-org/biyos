@@ -64,7 +64,7 @@ Shelves::Shelves(const Threads &threads) : threads_(threads) {}
 
 void Shelves::analyse(const symbolic::Tree &tree, const Pivoting &pivoting)
 {
-    split_ = numeric::Split(tree.nodes, threads_.grain);
+    split_ = numeric::Split(tree.nodes, tree.flops, threads_.grain);
     budgets_ = numeric::budgets_of(tree, split_);
     bases_ = bases_of(tree, split_);
     held_.assign(budgets_.size(), numeric::Stack{});
@@ -235,7 +235,7 @@ void Shelves::reserve()
     for (std::size_t lane = 0; lane < lanes_.size(); ++lane)
     {
         lanes_[lane].stack.reserve(layout_.lane(lane));
-        lanes_[lane].scratch.reserve(front());
+        lanes_[lane].scratch.reserve(front(), size_);
         lanes_[lane].pivoting->prepare(front());
     }
 }

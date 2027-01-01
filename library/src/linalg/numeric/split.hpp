@@ -15,7 +15,7 @@ class Split
 {
   public:
     Split() = default;
-    Split(std::span<const symbolic::Node> nodes, Offset grain);
+    Split(std::span<const symbolic::Node> nodes, std::span<const Offset> flops, Offset grain);
 
     Index tasks() const noexcept;
     Index top() const noexcept;

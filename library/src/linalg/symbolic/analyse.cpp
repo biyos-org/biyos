@@ -6,12 +6,15 @@
 #include "core/timing/timer.hpp"
 #include "linalg/sparse/pattern.hpp"
 #include "linalg/sparse/permutation.hpp"
-#include "linalg/symbolic/adjacency.hpp"
 #include "linalg/symbolic/assembly.hpp"
-#include "linalg/symbolic/counts.hpp"
-#include "linalg/symbolic/etree.hpp"
+#include "linalg/symbolic/columns/adjacency.hpp"
+#include "linalg/symbolic/columns/counts.hpp"
+#include "linalg/symbolic/columns/etree.hpp"
+#include "linalg/symbolic/flops.hpp"
 #include "linalg/symbolic/forest.hpp"
 #include "linalg/symbolic/fronts.hpp"
+#include "linalg/symbolic/sources.hpp"
+#include "linalg/symbolic/stack.hpp"
 #include "linalg/symbolic/statistics.hpp"
 #include "linalg/symbolic/supernodes.hpp"
 
@@ -96,13 +99,18 @@ Tree analyse(const Pattern &pattern,
     const std::vector<Index> owner = amalgamated(supernodes, settings.nemin);
     Assembly assembly = assembly_of(supernodes, owner);
     const Permutation order(std::move(assembly.order));
-    const Statistics statistics = statistics_of(assembly.nodes, counts.columns, assembly.stack);
     Fronts fronts(assembly.nodes, graph, order);
+    Sources sources = postpone(assembly.nodes, fronts);
+    std::vector<Offset> flops = flops_of(assembly.nodes, sources);
+    const Statistics statistics =
+        statistics_of(assembly.nodes, counts.columns, stack_of(assembly.nodes));
     return {.permutation = Permutation(gathered(ordered.permutation.order(), order.order())),
             .parent = relabelled(ordered.parent, order),
             .counts = counts_in(counts, order.order()),
             .nodes = std::move(assembly.nodes),
             .fronts = std::move(fronts),
+            .sources = std::move(sources),
+            .flops = std::move(flops),
             .statistics = statistics,
             .slack = settings.slack};
 }

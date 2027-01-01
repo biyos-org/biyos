@@ -5,6 +5,7 @@
 #include "linalg/dense/tile.hpp"
 #include "linalg/kernel/kernel.hpp"
 #include "linalg/kernel/native.hpp"
+#include "linalg/product/absorb.hpp"
 
 #include <atomic>
 #include <mutex>
@@ -21,6 +22,7 @@ class Spy final : public linalg::Kernel
 
     Capabilities capabilities() const noexcept override;
     Index products() const;
+    Index absorptions() const;
     Index widest() const;
     Index above(Index floor) const;
 
@@ -38,6 +40,7 @@ class Spy final : public linalg::Kernel
     void do_divide_rows(Tile<Real> tile, const Diagonal &d) override;
     void do_divide_columns(Tile<Real> tile, const Diagonal &d) override;
     void do_extend_add(Tile<const Real> child, Rows map, Tile<Real> parent) override;
+    void do_absorb(const linalg::Absorption &absorption) override;
     void do_gather(Tile<const Real> from, Rows rows, Tile<Real> to) override;
     void do_scatter(Tile<const Real> from, Rows rows, Tile<Real> to) override;
     void do_scatter_add(Tile<const Real> from, Rows rows, Tile<Real> to) override;
@@ -47,6 +50,7 @@ class Spy final : public linalg::Kernel
     Interrupt *interrupt_ = nullptr;
     mutable std::mutex mutex_;
     std::vector<Index> widths_;
+    Index absorptions_ = 0;
 };
 
 }

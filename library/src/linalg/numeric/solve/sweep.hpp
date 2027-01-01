@@ -4,8 +4,8 @@
 #include "core/timing/timer.hpp"
 #include "linalg/dense/tile.hpp"
 #include "linalg/kernel/kernel.hpp"
+#include "linalg/numeric/solve/work.hpp"
 #include "linalg/numeric/store.hpp"
-#include "linalg/numeric/work.hpp"
 #include "linalg/symbolic/analyse.hpp"
 #include "linalg/symbolic/forest.hpp"
 

@@ -1,11 +1,14 @@
 #include "core/env/pool.hpp"
 #include "core/numbers.hpp"
 #include "draws.hpp"
+#include "linalg/dense/diagonal.hpp"
 #include "linalg/dense/tile.hpp"
 #include "linalg/kernel/kernel.hpp"
 #include "linalg/kernel/native.hpp"
 #include "linalg/kernel/tiled.hpp"
+#include "linalg/product/absorb.hpp"
 #include "linalg/sparse/block.hpp"
+#include "tiles/sources.hpp"
 #include "tiles/tiles.hpp"
 
 #include <gtest/gtest.h>
@@ -26,6 +29,7 @@ using biyos::Index;
 using biyos::Pool;
 using biyos::Real;
 using biyos::to_size;
+using biyos::linalg::Absorption;
 using biyos::linalg::Block;
 using biyos::linalg::Diagonal;
 using biyos::linalg::Kernel;
@@ -42,8 +46,14 @@ using biyos::test::drawn;
 using biyos::test::Engine;
 using biyos::test::expect_same;
 using biyos::test::inside;
+using biyos::test::mixed;
 using biyos::test::Pivots;
 using biyos::test::pivots_of;
+using biyos::test::run_of;
+using biyos::test::scattered;
+using biyos::test::Source;
+using biyos::test::source_of;
+using biyos::test::views_of;
 
 constexpr std::uint64_t kSeed = 13;
 constexpr std::size_t kThreads[] = {1, 2, 8};
@@ -94,6 +104,7 @@ class Probe final : public Kernel
     void do_divide_rows(Tile<Real>, const Diagonal &) override {}
     void do_divide_columns(Tile<Real>, const Diagonal &) override {}
     void do_extend_add(Tile<const Real>, Rows, Tile<Real>) override {}
+    void do_absorb(const Absorption &) override { touch(); }
     void do_gather(Tile<const Real>, Rows, Tile<Real>) override {}
     void do_scatter(Tile<const Real>, Rows, Tile<Real>) override {}
     void do_scatter_add(Tile<const Real>, Rows, Tile<Real>) override {}
@@ -147,6 +158,20 @@ class TiledTest : public testing::Test
         return probe.runs();
     }
 
+    std::size_t banded(Index columns, const std::vector<Index> &heights)
+    {
+        Probe probe(false);
+        Tiled tiled(probe, pool_, kPool);
+        Block block(columns, columns);
+        std::vector<Source> sources;
+        for (const Index height : heights)
+        {
+            sources.push_back(source_of(engine_, mixed(1), run_of(0, height)));
+        }
+        tiled.absorb(tile_of(block), views_of(sources), run_of(0, columns));
+        return probe.runs();
+    }
+
     Engine engine_{kSeed};
     Native native_;
     Pool pool_{kPool};
@@ -191,6 +216,41 @@ TEST_F(TiledTest, Strips)
     EXPECT_EQ(probed({4, kWide + 1}, &Kernel::update), 5U);
 }
 
+TEST_F(TiledTest, Absorb)
+{
+    const Index size = 330;
+    const std::vector<Index> places = run_of(0, size);
+    std::vector<Source> sources;
+    for (const Index pivots : {1, 5, 40})
+    {
+        sources.push_back(source_of(engine_, mixed(pivots), scattered(engine_, 190, size)));
+        sources.push_back(source_of(engine_, mixed(pivots), run_of(10 * pivots / 4, 150)));
+    }
+    for (const Index columns : {size, kWide, kWide - 1})
+    {
+        const Block start = drawn(engine_, {size, columns});
+        Block want = start;
+        native_.absorb(inside(want), views_of(sources), places);
+        for (const std::size_t threads : kThreads)
+        {
+            Tiled tiled(native_, pool_, threads);
+            Block have = start;
+            tiled.absorb(inside(have), views_of(sources), places);
+            expect_same(have, want);
+        }
+    }
+}
+
+TEST_F(TiledTest, Bands)
+{
+    EXPECT_EQ(banded(kWide - 1, {kWide - 1}), 1U);
+    EXPECT_EQ(banded(kWide, {}), 1U);
+    EXPECT_EQ(banded(kWide, {0, 1}), 1U);
+    EXPECT_EQ(banded(kWide, {2, 4}), 3U);
+    EXPECT_EQ(banded(kWide, {kWide, 1}), to_size(kWide / kTile));
+    EXPECT_EQ(banded(kWide + 1, {kWide, 1}), to_size(kWide / kTile + 1));
+}
+
 TEST_F(TiledTest, Lanes)
 {
     EXPECT_EQ(Tiled(native_, pool_, 1).lanes(), 1U);
@@ -225,6 +285,10 @@ TEST_F(TiledTest, Refused)
     EXPECT_THROW(schur(), std::runtime_error);
     const auto update = [&] { tiled.update(tile_of(target), tile_of(l), tile_of(w)); };
     EXPECT_THROW(update(), std::runtime_error);
+    const Source source = source_of(engine_, mixed(3), run_of(0, 300));
+    const std::vector<Index> places = run_of(0, 300);
+    const auto absorb = [&] { tiled.absorb(tile_of(target), views_of({source}), places); };
+    EXPECT_THROW(absorb(), std::runtime_error);
 }
 
 TEST_F(TiledTest, Solves)

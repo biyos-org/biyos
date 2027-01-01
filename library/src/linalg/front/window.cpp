@@ -3,6 +3,7 @@
 #include "core/env/error.hpp"
 #include "core/numbers.hpp"
 #include "core/text/text.hpp"
+#include "linalg/dense/diagonal.hpp"
 #include "linalg/dense/interchange.hpp"
 #include "linalg/dense/tile.hpp"
 #include "linalg/front/step.hpp"
@@ -82,13 +83,12 @@ void Window::skip()
 
 void Window::flush()
 {
-    const Index rest = front_.rows() - end_;
-    if (pending() > 0 && rest > 0)
+    const Shape rest{front_.rows() - end_, front_.columns() - end_};
+    if (pending() > 0 && rest.columns > 0)
     {
-        const Shape shape{rest, pending()};
-        kernel_.schur(front_.part(end_, end_, {rest, rest}),
-                      front_.part(end_, base_, shape),
-                      panel_.part(end_, 0, shape));
+        kernel_.schur(front_.part(end_, end_, rest),
+                      front_.part(end_, base_, {rest.rows, pending()}),
+                      panel_.part(end_, 0, {rest.columns, pending()}));
     }
     base_ = first_;
 }

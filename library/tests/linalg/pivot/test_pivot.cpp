@@ -102,14 +102,17 @@ TEST(PivotTest, Front)
 {
     Block square(3, 3);
     Block wide(3, 4);
+    Block tall(3, 2);
     const Tile<Real> tile = tile_of(square);
     const std::vector<signed char> two{1, -1};
     EXPECT_EQ(refused({tile_of(wide), 3}, {}, kSettings),
-              "invalid argument: pivoting: front columns are 4, not 3");
+              "invalid argument: pivoting: front columns are 4, above 3 rows");
     EXPECT_EQ(refused({tile, -1}, {}, kSettings),
               "invalid argument: pivoting: summed columns are -1, outside [0, 3]");
     EXPECT_EQ(refused({tile, 4}, {}, kSettings),
               "invalid argument: pivoting: summed columns are 4, outside [0, 3]");
+    EXPECT_EQ(refused({tile_of(tall), 3}, {}, kSettings),
+              "invalid argument: pivoting: summed columns are 3, outside [0, 2]");
     EXPECT_EQ(refused({tile, 3}, two, kSettings), "invalid argument: pivoting: signs are 2, not 3");
     const std::vector<Real> references{1.0, 1.0};
     EXPECT_EQ(refused({tile, 3, references}, {}, kSettings),

@@ -8,8 +8,8 @@
 #include "linalg/order/amd.hpp"
 #include "linalg/sparse/pattern.hpp"
 #include "linalg/sparse/permutation.hpp"
-#include "linalg/symbolic/adjacency.hpp"
-#include "linalg/symbolic/etree.hpp"
+#include "linalg/symbolic/columns/adjacency.hpp"
+#include "linalg/symbolic/columns/etree.hpp"
 #include "linalg/symbolic/forest.hpp"
 #include "systems.hpp"
 

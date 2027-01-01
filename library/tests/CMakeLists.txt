@@ -390,6 +390,7 @@ biyos_add_test(test_linalg
     linalg/numeric/test_tally.cpp
     linalg/numeric/test_work.cpp
     linalg/shelves/test_layout.cpp
+    linalg/shelves/test_pending.cpp
     linalg/shelves/test_reserve.cpp
     linalg/order/test_matched.cpp
     linalg/pivot/test_contract.cpp
@@ -398,6 +399,7 @@ biyos_add_test(test_linalg
     linalg/pivot/test_quasidefinite.cpp
     linalg/pivot/test_threshold.cpp
     linalg/pivot/utils/harness.cpp
+    linalg/product/test_absorb.cpp
     linalg/product/test_product.cpp
     linalg/quotient/test_elimination.cpp
     linalg/quotient/test_graph.cpp
@@ -410,12 +412,14 @@ biyos_add_test(test_linalg
     linalg/residual/test_judge.cpp
     linalg/residual/test_residual.cpp
     linalg/residual/test_symmetric.cpp
-    linalg/symbolic/test_adjacency.cpp
+    linalg/symbolic/columns/test_adjacency.cpp
+    linalg/symbolic/columns/test_counts.cpp
+    linalg/symbolic/columns/test_etree.cpp
     linalg/symbolic/test_assembly.cpp
-    linalg/symbolic/test_counts.cpp
-    linalg/symbolic/test_etree.cpp
+    linalg/symbolic/test_flops.cpp
     linalg/symbolic/test_forest.cpp
     linalg/symbolic/test_fronts.cpp
+    linalg/symbolic/test_sources.cpp
     linalg/symbolic/test_stack.cpp
     linalg/symbolic/test_statistics.cpp
     linalg/symbolic/test_supernodes.cpp
@@ -427,6 +431,7 @@ biyos_add_test(test_linalg
     linalg/utils/elimination/elimination.cpp
     linalg/utils/entries.cpp
     linalg/utils/graphs.cpp
+    linalg/utils/symbolic/blocks.cpp
     linalg/utils/symbolic/cases.cpp
     linalg/utils/symbolic/exact.cpp
     linalg/utils/symbolic/simulation.cpp
@@ -434,6 +439,7 @@ biyos_add_test(test_linalg
     linalg/utils/systems/systems.cpp
     linalg/utils/tiles/front.cpp
     linalg/utils/tiles/naive.cpp
+    linalg/utils/tiles/sources.cpp
     linalg/utils/tiles/tiles.cpp)
 target_include_directories(test_linalg PRIVATE linalg/factor/utils linalg/lu/utils linalg/pivot/utils linalg/utils linalg/utils/systems model/utils utils)
 target_link_libraries(test_linalg PRIVATE biyos_internal)

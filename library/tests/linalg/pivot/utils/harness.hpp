@@ -10,9 +10,11 @@
 #include "linalg/sparse/block.hpp"
 #include "solutions.hpp"
 #include "systems.hpp"
+#include "tiles/tiles.hpp"
 
 #include <gtest/gtest.h>
 
+#include <algorithm>
 #include <memory>
 #include <span>
 #include <vector>
@@ -79,6 +81,23 @@ template <typename Pivot> class Harness : public testing::Test
             fresh->eliminate(kernel_, {linalg::tile_of(second), summed}, signs, kSettings);
         EXPECT_EQ(have.count, want.count);
         EXPECT_EQ(bits_of(second), bits_of(first));
+    }
+
+    Index expect_narrow(const Block &front,
+                        Index summed,
+                        const SignList &signs,
+                        const Settings &settings)
+    {
+        Block whole = front;
+        Block narrow = leading(front, summed);
+        const Elimination want = eliminated(whole, summed, signs, settings);
+        const std::vector<Index> permutation(want.permutation.begin(), want.permutation.end());
+        const Index count = want.count;
+        const Elimination have = eliminated(narrow, summed, signs, settings);
+        EXPECT_EQ(have.count, count);
+        EXPECT_TRUE(std::ranges::equal(have.permutation, permutation));
+        expect_same(narrow, leading(whole, summed));
+        return summed - count;
     }
 
     void expect_rebuilt(const Block &have, const Block &want) const

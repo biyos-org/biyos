@@ -5,6 +5,7 @@
 #include "linalg/dense/tile.hpp"
 #include "linalg/sparse/block.hpp"
 #include "refusal.hpp"
+#include "tiles/tiles.hpp"
 
 #include <gtest/gtest.h>
 
@@ -22,9 +23,12 @@ using biyos::linalg::Tile;
 using biyos::linalg::tile_of;
 using biyos::test::dyadic;
 using biyos::test::Engine;
+using biyos::test::expect_same;
+using biyos::test::leading;
 using biyos::test::refusal;
 
 constexpr Index kOrder = 5;
+constexpr Index kColumns = 3;
 constexpr Real kUpper = -7.0;
 
 Block symmetric(Engine &engine, Index n)
@@ -97,6 +101,24 @@ TEST(InterchangeTest, Pairs)
     }
 }
 
+TEST(InterchangeTest, Trapezoid)
+{
+    Engine engine(13);
+    const Block lower = lower_of(symmetric(engine, kOrder));
+    for (Index i = 0; i < kColumns; ++i)
+    {
+        for (Index j = 0; j < kColumns; ++j)
+        {
+            Block whole = lower;
+            Block narrow = leading(lower, kColumns);
+            interchange(tile_of(whole), i, j);
+            interchange(tile_of(narrow), i, j);
+            SCOPED_TRACE(testing::Message() << i << " " << j);
+            expect_same(narrow, leading(whole, kColumns));
+        }
+    }
+}
+
 TEST(InterchangeTest, Strided)
 {
     Engine engine(12);
@@ -136,10 +158,13 @@ TEST(InterchangeTest, Refusals)
 {
     Block wide(3, 4);
     Block square(3, 3);
+    Block tall(4, 2);
     EXPECT_EQ(refusal([&] { interchange(tile_of(wide), 0, 1); }),
-              "invalid argument: interchange: columns are 4, not 3");
+              "invalid argument: interchange: columns are 4, above 3 rows");
     EXPECT_EQ(refusal([&] { interchange(tile_of(square), -1, 1); }),
-              "invalid argument: interchange: index -1 is outside 3 rows");
+              "invalid argument: interchange: index -1 is outside 3 columns");
     EXPECT_EQ(refusal([&] { interchange(tile_of(square), 0, 3); }),
-              "invalid argument: interchange: index 3 is outside 3 rows");
+              "invalid argument: interchange: index 3 is outside 3 columns");
+    EXPECT_EQ(refusal([&] { interchange(tile_of(tall), 1, 2); }),
+              "invalid argument: interchange: index 2 is outside 2 columns");
 }

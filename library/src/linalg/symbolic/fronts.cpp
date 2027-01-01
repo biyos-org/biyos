@@ -3,8 +3,8 @@
 #include "core/memory/slice.hpp"
 #include "core/numbers.hpp"
 #include "linalg/sparse/permutation.hpp"
-#include "linalg/symbolic/adjacency.hpp"
 #include "linalg/symbolic/assembly.hpp"
+#include "linalg/symbolic/columns/adjacency.hpp"
 #include "linalg/symbolic/forest.hpp"
 
 #include <algorithm>
@@ -25,16 +25,6 @@ struct Lists
     std::vector<Offset> &map_starts;
     std::vector<Index> &map;
 };
-
-std::vector<Index> parents_of(std::span<const Node> nodes)
-{
-    std::vector<Index> parent(nodes.size());
-    for (std::size_t node = 0; node < nodes.size(); ++node)
-    {
-        parent[node] = nodes[node].parent;
-    }
-    return parent;
-}
 
 class Builder
 {

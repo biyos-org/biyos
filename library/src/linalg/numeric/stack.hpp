@@ -14,14 +14,12 @@ class Stack
     void reserve(Offset capacity);
     void clear() noexcept;
 
-    static Offset size_of(Index order) noexcept;
-
     Offset top() const noexcept;
     Offset peak() const noexcept;
     Offset capacity() const noexcept;
 
-    Tile<Real> open(Index order);
-    Tile<const Real> block(Offset at, Index order) const;
+    Tile<Real> open(Shape shape);
+    Tile<const Real> block(Offset at, Shape shape) const;
     void settle(Offset base, Tile<const Real> contribution);
     bool take(const Stack &source);
 

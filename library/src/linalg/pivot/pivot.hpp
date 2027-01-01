@@ -3,6 +3,7 @@
 #include "core/bricks/brick.hpp"
 #include "core/numbers.hpp"
 #include "core/numeric/tolerances.hpp"
+#include "linalg/dense/diagonal.hpp"
 #include "linalg/dense/tile.hpp"
 #include "linalg/factor/factor.hpp"
 #include "linalg/kernel/kernel.hpp"

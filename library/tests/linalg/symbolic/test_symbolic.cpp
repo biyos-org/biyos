@@ -8,7 +8,6 @@
 #include "linalg/sparse/permutation.hpp"
 #include "linalg/symbolic/assembly.hpp"
 #include "linalg/symbolic/forest.hpp"
-#include "linalg/symbolic/stack.hpp"
 #include "refusal.hpp"
 #include "symbolic/cases.hpp"
 #include "symbolic/exact.hpp"
@@ -41,9 +40,10 @@ using biyos::linalg::symbolic::Children;
 using biyos::linalg::symbolic::fill_of;
 using biyos::linalg::symbolic::kRoot;
 using biyos::linalg::symbolic::Node;
+using biyos::linalg::symbolic::parents_of;
 using biyos::linalg::symbolic::Settings;
-using biyos::linalg::symbolic::Sizes;
 using biyos::linalg::symbolic::Tree;
+using biyos::test::areas_of;
 using biyos::test::arrow;
 using biyos::test::Case;
 using biyos::test::cases;
@@ -97,26 +97,6 @@ void expect_postordered(const std::vector<Index> &parent)
     }
 }
 
-std::vector<Index> parents_of(const std::vector<Node> &nodes)
-{
-    std::vector<Index> parent;
-    for (const Node &node : nodes)
-    {
-        parent.push_back(node.parent);
-    }
-    return parent;
-}
-
-std::vector<Sizes> sizes_of(const std::vector<Node> &nodes)
-{
-    std::vector<Sizes> sizes;
-    for (const Node &node : nodes)
-    {
-        sizes.push_back({.front = node.front, .contribution = node.contribution()});
-    }
-    return sizes;
-}
-
 void expect_exact(const Case &item, const Tree &tree)
 {
     const Exact exact = exact_of(item.pattern, tree.permutation);
@@ -128,7 +108,7 @@ void expect_exact(const Case &item, const Tree &tree)
     expect_topological(tree.parent);
     const std::vector<Index> parent = parents_of(tree.nodes);
     expect_postordered(parent);
-    EXPECT_EQ(tree.statistics.stack, simulated(Children(parent), sizes_of(tree.nodes)));
+    EXPECT_EQ(tree.statistics.stack, simulated(Children(parent), areas_of(tree.nodes)));
     EXPECT_EQ(tree.statistics.supernodes, to_index(tree.nodes.size()));
 }
 

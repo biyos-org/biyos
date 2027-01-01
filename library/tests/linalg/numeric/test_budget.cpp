@@ -9,6 +9,7 @@
 #include "linalg/sparse/matrix.hpp"
 #include "linalg/sparse/permutation.hpp"
 #include "linalg/symbolic/analyse.hpp"
+#include "symbolic/blocks.hpp"
 #include "symbolic/cases.hpp"
 
 #include <gtest/gtest.h>
@@ -36,6 +37,7 @@ using biyos::linalg::symbolic::Tree;
 using biyos::test::assemble;
 using biyos::test::Entry;
 using biyos::test::natural_of;
+using biyos::test::with_blocks;
 
 constexpr Index kLeaves = 10;
 constexpr Index kRows = 10;
@@ -44,7 +46,7 @@ constexpr Index kDiagonal = 100;
 constexpr Offset kLargest = (std::numeric_limits<Offset>::max)();
 constexpr Room kRoom{.values = 10, .rows = 6, .stack = 8, .held = 0, .front = 3};
 
-Tree analysed(const Matrix &a, double slack)
+Tree postponed(const Matrix &a, double slack)
 {
     Env env;
     TimingTree tree;
@@ -55,17 +57,26 @@ Tree analysed(const Matrix &a, double slack)
                                             Timing{env.stream(), tree});
 }
 
+Tree analysed(const Matrix &a, double slack)
+{
+    return with_blocks(postponed(a, slack));
+}
+
+Matrix pointed()
+{
+    return assemble(4,
+                    {{0, 0, 1.0},
+                     {1, 1, 1.0},
+                     {2, 2, 1.0},
+                     {3, 3, 1.0},
+                     {3, 0, 1.0},
+                     {3, 1, 1.0},
+                     {3, 2, 1.0}});
+}
+
 Tree arrow(double slack)
 {
-    return analysed(assemble(4,
-                             {{0, 0, 1.0},
-                              {1, 1, 1.0},
-                              {2, 2, 1.0},
-                              {3, 3, 1.0},
-                              {3, 0, 1.0},
-                              {3, 1, 1.0},
-                              {3, 2, 1.0}}),
-                    slack);
+    return analysed(pointed(), slack);
 }
 
 Tree consumed()
@@ -128,7 +139,7 @@ Tree dense()
 
 Budget whole(const Tree &tree)
 {
-    return budgets_of(tree, Split(tree.nodes, kLargest)).back();
+    return budgets_of(tree, Split(tree.nodes, tree.flops, kLargest)).back();
 }
 
 bool same(const Room &a, const Room &b)
@@ -153,6 +164,17 @@ TEST(BudgetTest, Room)
     const Tree spare = arrow(0.5);
     EXPECT_TRUE(same(whole(spare).room(),
                      Room{.values = 11, .rows = 11, .stack = 9, .held = 0, .front = 3}));
+}
+
+TEST(BudgetTest, Pending)
+{
+    const Tree tree = postponed(pointed(), 0.0);
+    EXPECT_TRUE(
+        same(whole(tree).room(), Room{.values = 7, .rows = 7, .stack = 2, .held = 0, .front = 2}));
+    const std::vector<Budget> budgets = budgets_of(tree, Split(tree.nodes, tree.flops, 1));
+    ASSERT_GT(budgets.size(), 1U);
+    EXPECT_EQ(budgets.front().room().stack, 2);
+    EXPECT_EQ(budgets.front().room().held, 0);
 }
 
 TEST(BudgetTest, Fits)
@@ -304,7 +326,7 @@ TEST(BudgetTest, Large)
 TEST(BudgetTest, Shelves)
 {
     const Tree tree = star(0.0);
-    const Split split(tree.nodes, 30);
+    const Split split(tree.nodes, tree.flops, 30);
     ASSERT_EQ(split.tasks(), kLeaves / 2);
     const std::vector<Budget> budgets = budgets_of(tree, split);
     ASSERT_EQ(budgets.size(), to_size(split.top()) + 1);
@@ -320,7 +342,7 @@ TEST(BudgetTest, Shelves)
 TEST(BudgetTest, Held)
 {
     const Tree tree = star(0.0);
-    std::vector<Budget> budgets = budgets_of(tree, Split(tree.nodes, 30));
+    std::vector<Budget> budgets = budgets_of(tree, Split(tree.nodes, tree.flops, 30));
     Budget &task = budgets.front();
     const Room room = task.room();
     const Offset held = room.held + 1;
@@ -332,7 +354,7 @@ TEST(BudgetTest, Held)
 TEST(BudgetTest, Spare)
 {
     const Tree tree = star(0.5);
-    const std::vector<Budget> budgets = budgets_of(tree, Split(tree.nodes, 30));
+    const std::vector<Budget> budgets = budgets_of(tree, Split(tree.nodes, tree.flops, 30));
     EXPECT_EQ(budgets.front().room().held, 300);
 }
 
@@ -340,7 +362,7 @@ TEST(BudgetTest, Consumed)
 {
     const Tree tree = consumed();
     ASSERT_EQ(tree.nodes.size(), 5U);
-    const Split split(tree.nodes, kLargest);
+    const Split split(tree.nodes, tree.flops, kLargest);
     ASSERT_EQ(split.tasks(), 0);
     const std::vector<Budget> budgets = budgets_of(tree, split);
     ASSERT_EQ(budgets.size(), 1U);

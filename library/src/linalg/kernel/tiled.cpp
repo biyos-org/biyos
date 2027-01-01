@@ -3,8 +3,10 @@
 #include "core/env/fault.hpp"
 #include "core/env/pool.hpp"
 #include "core/numbers.hpp"
+#include "linalg/dense/diagonal.hpp"
 #include "linalg/dense/tile.hpp"
 #include "linalg/kernel/kernel.hpp"
+#include "linalg/product/absorb.hpp"
 
 #include <algorithm>
 #include <cstddef>
@@ -53,6 +55,27 @@ void Strips::apply(Index first) const
     }
     const Tile<Real> columns = target.part(0, first, {target.rows(), width});
     inner.update(columns, l, part);
+}
+
+Index tiles_of(Index columns) noexcept
+{
+    return (columns + kTile - 1) / kTile;
+}
+
+Index bands_of(const Absorption &absorption) noexcept
+{
+    const Index columns = absorption.target.columns();
+    if (columns < kWide || absorption.sources.empty())
+    {
+        return 1;
+    }
+    Offset rows = 0;
+    for (const Factored &source : absorption.sources)
+    {
+        rows += source.l.rows();
+    }
+    const Offset mean = rows / to_offset(absorption.sources.size());
+    return static_cast<Index>(std::clamp(mean, Offset{1}, Offset{tiles_of(columns)}));
 }
 
 }
@@ -107,6 +130,20 @@ void Tiled::do_extend_add(Tile<const Real> child, Rows map, Tile<Real> parent)
     Unchecked::extend_add(inner_, child, map, parent);
 }
 
+void Tiled::do_absorb(const Absorption &absorption)
+{
+    const Index count = bands_of(absorption);
+    if (count == 1)
+    {
+        Unchecked::absorb(inner_, absorption);
+        return;
+    }
+    Fault fault;
+    Bands bands{.inner = inner_, .absorption = absorption, .count = count, .fault = fault};
+    pool_.run(lanes(), to_size(count), bands);
+    fault.raise();
+}
+
 void Tiled::do_gather(Tile<const Real> from, Rows rows, Tile<Real> to)
 {
     Unchecked::gather(inner_, from, rows, to);
@@ -120,6 +157,27 @@ void Tiled::do_scatter(Tile<const Real> from, Rows rows, Tile<Real> to)
 void Tiled::do_scatter_add(Tile<const Real> from, Rows rows, Tile<Real> to)
 {
     Unchecked::scatter_add(inner_, from, rows, to);
+}
+
+void Tiled::Bands::operator()(std::size_t band, std::size_t) const noexcept
+{
+    try
+    {
+        apply(to_index(band));
+    }
+    catch (...)
+    {
+        fault.keep(band);
+    }
+}
+
+void Tiled::Bands::apply(Index band) const
+{
+    const Offset columns = absorption.target.columns();
+    Absorption part = absorption;
+    part.first = static_cast<Index>(columns * band / count);
+    part.last = static_cast<Index>(columns * (band + 1) / count);
+    Unchecked::absorb(inner, part);
 }
 
 void Tiled::spread(Tile<Real> target, Tile<const Real> l, Tile<const Real> w, bool lower)
@@ -141,8 +199,7 @@ void Tiled::spread(Tile<Real> target, Tile<const Real> l, Tile<const Real> w, bo
                   .w = w,
                   .lower = lower,
                   .fault = fault};
-    const std::size_t count = to_size((target.columns() + kTile - 1) / kTile);
-    pool_.run(lanes(), count, strips);
+    pool_.run(lanes(), to_size(tiles_of(target.columns())), strips);
     fault.raise();
 }
 

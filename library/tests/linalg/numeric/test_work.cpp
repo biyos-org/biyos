@@ -1,7 +1,8 @@
-#include "linalg/numeric/work.hpp"
+#include "linalg/numeric/solve/work.hpp"
 
 #include "core/env/error.hpp"
 #include "core/numbers.hpp"
+#include "linalg/dense/diagonal.hpp"
 #include "linalg/dense/tile.hpp"
 #include "linalg/numeric/budget.hpp"
 #include "linalg/numeric/store.hpp"

@@ -1,9 +1,9 @@
-#include "linalg/symbolic/counts.hpp"
+#include "linalg/symbolic/columns/counts.hpp"
 
 #include "core/numbers.hpp"
 #include "graphs.hpp"
 #include "linalg/sparse/permutation.hpp"
-#include "linalg/symbolic/adjacency.hpp"
+#include "linalg/symbolic/columns/adjacency.hpp"
 #include "linalg/symbolic/forest.hpp"
 #include "symbolic/cases.hpp"
 #include "symbolic/exact.hpp"

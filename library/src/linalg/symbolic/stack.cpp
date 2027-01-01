@@ -1,6 +1,9 @@
 #include "linalg/symbolic/stack.hpp"
 
 #include "core/numbers.hpp"
+#include "core/numeric/limits.hpp"
+#include "linalg/dense/tile.hpp"
+#include "linalg/symbolic/assembly.hpp"
 #include "linalg/symbolic/forest.hpp"
 #include "linalg/symbolic/utils/saturated.hpp"
 
@@ -52,7 +55,7 @@ Offset block_of(Index order) noexcept
     return Offset{order} * Offset{order};
 }
 
-Offset arrange(Children &children, std::span<const Sizes> sizes)
+void arrange(Children &children, std::span<const Sizes> sizes)
 {
     std::vector<Load> loads(sizes.size());
     const Descending descending{.loads = loads};
@@ -63,7 +66,25 @@ Offset arrange(Children &children, std::span<const Sizes> sizes)
         loads[k] = {.peak = peak_of(children.of(node), loads, block_of(sizes[k].front)),
                     .block = block_of(sizes[k].contribution)};
     }
-    return peak_of(children.roots(), loads, 0);
+}
+
+Offset stack_of(std::span<const Node> nodes)
+{
+    std::vector<Offset> bases(nodes.size(), kLargestOffset);
+    Offset top = 0;
+    Offset peak = 0;
+    for (std::size_t s = 0; s < nodes.size(); ++s)
+    {
+        const Offset base = (std::min)(bases[s], top);
+        const Index parent = nodes[s].parent;
+        if (parent != kRoot)
+        {
+            bases[to_size(parent)] = (std::min)(bases[to_size(parent)], base);
+        }
+        peak = (std::max)(peak, saturated_sum(top, area_of(nodes[s].opened())));
+        top = saturated_sum(base, area_of(nodes[s].block()));
+    }
+    return peak;
 }
 
 }

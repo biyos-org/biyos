@@ -16,6 +16,11 @@ struct Shape
     Index columns;
 };
 
+inline Offset area_of(Shape shape) noexcept
+{
+    return Offset{shape.rows} * shape.columns;
+}
+
 std::size_t length_of(std::size_t size, Shape shape, Index stride);
 [[noreturn]] void refuse_part(Shape whole, Index row, Index column, Shape part);
 

@@ -13,18 +13,18 @@ namespace biyos::linalg
 namespace
 {
 
-[[noreturn]] void refuse(Index index, Index n)
+[[noreturn]] void refuse(Index index, Index columns)
 {
     throw Error(ErrorKind::InvalidArgument,
                 "interchange",
-                "index " + text_of(index) + " is outside " + text_of(n) + " rows");
+                "index " + text_of(index) + " is outside " + text_of(columns) + " columns");
 }
 
-void check_index(Index index, Index n)
+void check_index(Index index, Index columns)
 {
-    if (index < 0 || index >= n)
+    if (index < 0 || index >= columns)
     {
-        refuse(index, n);
+        refuse(index, columns);
     }
 }
 
@@ -32,15 +32,16 @@ void check_index(Index index, Index n)
 
 void interchange(Tile<Real> lower, Index i, Index j)
 {
-    const Index n = lower.rows();
-    if (lower.columns() != n)
+    const Index rows = lower.rows();
+    const Index columns = lower.columns();
+    if (columns > rows)
     {
         throw Error(ErrorKind::InvalidArgument,
                     "interchange",
-                    "columns are " + text_of(lower.columns()) + ", not " + text_of(n));
+                    "columns are " + text_of(columns) + ", above " + text_of(rows) + " rows");
     }
-    check_index(i, n);
-    check_index(j, n);
+    check_index(i, columns);
+    check_index(j, columns);
     if (i > j)
     {
         std::swap(i, j);
@@ -53,7 +54,7 @@ void interchange(Tile<Real> lower, Index i, Index j)
     {
         std::swap(lower.at(m, i), lower.at(j, m));
     }
-    for (Index m = j + 1; m < n; ++m)
+    for (Index m = j + 1; m < rows; ++m)
     {
         std::swap(lower.at(m, i), lower.at(m, j));
     }

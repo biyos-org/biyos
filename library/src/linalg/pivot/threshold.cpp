@@ -4,6 +4,7 @@
 #include "core/numbers.hpp"
 #include "core/numeric/larger.hpp"
 #include "core/numeric/tolerances.hpp"
+#include "linalg/dense/diagonal.hpp"
 #include "linalg/dense/tile.hpp"
 #include "linalg/front/step.hpp"
 #include "linalg/front/turns.hpp"

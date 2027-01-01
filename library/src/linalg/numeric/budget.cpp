@@ -2,8 +2,8 @@
 
 #include "core/numbers.hpp"
 #include "core/numeric/limits.hpp"
+#include "linalg/dense/tile.hpp"
 #include "linalg/numeric/split.hpp"
-#include "linalg/numeric/stack.hpp"
 #include "linalg/symbolic/analyse.hpp"
 #include "linalg/symbolic/assembly.hpp"
 #include "linalg/symbolic/forest.hpp"
@@ -87,7 +87,7 @@ std::vector<Offset> incoming_of(std::span<const Node> nodes, const Split &split)
         if (parent != kRoot && split.owner(parent) == split.owner(to_index(c)))
         {
             Offset &held = incoming[to_size(parent)];
-            held = saturated_sum(held, Stack::size_of(nodes[c].contribution()));
+            held = saturated_sum(held, area_of(nodes[c].block()));
         }
     }
     return incoming;
@@ -102,8 +102,8 @@ Footprint footprint_of(std::span<const Node> nodes,
     for (const Index node : list)
     {
         const Node &at = nodes[to_size(node)];
-        peak = (std::max)(peak, saturated_sum(top, Stack::size_of(at.front)));
-        top = saturated_sum(top - incoming[to_size(node)], Stack::size_of(at.contribution()));
+        peak = (std::max)(peak, saturated_sum(top, area_of(at.opened())));
+        top = saturated_sum(top - incoming[to_size(node)], area_of(at.block()));
     }
     return {.peak = peak, .held = top};
 }
@@ -124,10 +124,10 @@ Budget::Budget(const symbolic::Tree &tree, std::span<const Index> nodes, const F
                     .stack = footprint.peak,
                     .held = footprint.held,
                     .front = front_of(tree.nodes, nodes)};
-    cap_ = {.values = Stack::size_of(order),
+    cap_ = {.values = area_of({order, order}),
             .rows = Offset{order} * to_index(tree.nodes.size()),
-            .stack = Stack::size_of(order),
-            .held = Stack::size_of(order),
+            .stack = area_of({order, order}),
+            .held = area_of({order, order}),
             .front = order};
     room_ = {.values = padded(base.values, tree.slack, cap_.values),
              .rows = padded(base.rows, tree.slack, cap_.rows),

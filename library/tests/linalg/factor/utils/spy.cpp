@@ -3,6 +3,7 @@
 #include "core/env/error.hpp"
 #include "core/numbers.hpp"
 #include "linalg/dense/tile.hpp"
+#include "linalg/product/absorb.hpp"
 
 #include <algorithm>
 #include <mutex>
@@ -31,7 +32,13 @@ Spy::Capabilities Spy::capabilities() const noexcept
 Index Spy::products() const
 {
     const std::lock_guard lock(mutex_);
-    return to_index(widths_.size());
+    return to_index(widths_.size()) + absorptions_;
+}
+
+Index Spy::absorptions() const
+{
+    const std::lock_guard lock(mutex_);
+    return absorptions_;
 }
 
 Index Spy::widest() const
@@ -59,6 +66,10 @@ void Spy::note(Index width)
 
 void Spy::spring()
 {
+    if (!armed_.exchange(false))
+    {
+        return;
+    }
     if (interrupt_ == nullptr)
     {
         throw Error(ErrorKind::Internal, "spy", "refused a product");
@@ -74,10 +85,7 @@ void Spy::do_update(Tile<Real> target, Tile<const Real> l, Tile<const Real> w)
 void Spy::do_schur(Tile<Real> target, Tile<const Real> l, Tile<const Real> w)
 {
     note(target.columns());
-    if (armed_.exchange(false))
-    {
-        spring();
-    }
+    spring();
     native_.schur(target, l, w);
 }
 
@@ -104,6 +112,16 @@ void Spy::do_divide_columns(Tile<Real> tile, const Diagonal &d)
 void Spy::do_extend_add(Tile<const Real> child, Rows map, Tile<Real> parent)
 {
     native_.extend_add(child, map, parent);
+}
+
+void Spy::do_absorb(const linalg::Absorption &absorption)
+{
+    {
+        const std::lock_guard lock(mutex_);
+        ++absorptions_;
+    }
+    spring();
+    Unchecked::absorb(native_, absorption);
 }
 
 void Spy::do_gather(Tile<const Real> from, Rows rows, Tile<Real> to)

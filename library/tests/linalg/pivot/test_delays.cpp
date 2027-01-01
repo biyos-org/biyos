@@ -45,6 +45,7 @@ using Settings = Pivoting::Settings;
 constexpr Index kSummed[] = {90, 70, 40};
 constexpr Real kUs[] = {0.01, 0.1, 0.5};
 constexpr std::uint64_t kSeeds = 3;
+constexpr Real kStrict = 0.5;
 constexpr Real kSmall = 1e-8;
 constexpr Index kHeld = Window::kPending + 8;
 constexpr Index kFaint = 4;
@@ -196,4 +197,18 @@ TEST_F(DelayTest, Left)
         }
     }
     EXPECT_GT(left, Window::kPending);
+}
+
+TEST_F(DelayTest, Narrow)
+{
+    Index left = 0;
+    for (const System &system : wide_systems())
+    {
+        const System scaled = badly_scaled(system, 1, kMild);
+        for (const Index summed : kSummed)
+        {
+            left += expect_narrow(scaled.dense, summed, {}, limits(kStrict, kSmall));
+        }
+    }
+    EXPECT_GT(left, 0);
 }
