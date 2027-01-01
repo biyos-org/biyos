@@ -41,11 +41,50 @@ void divide_pair(const Inverse &inverse, Real &x, Real &y)
     y = inverse.scale * (inverse.second * v - u);
 }
 
+constexpr Index kFused = 4;
+
 struct Pivots
 {
     Index start;
     Index stop;
 };
+
+void subtract_column(Tile<const Real> l, Index j, Index stop, std::span<Real> x) noexcept
+{
+    const std::span<const Real> lj = l.column(j);
+    const Real y = x[to_size(j)];
+    for (Index i = j + 1; i < stop; ++i)
+    {
+        x[to_size(i)] -= lj[to_size(i)] * y;
+    }
+}
+
+void eliminate(Tile<const Real> l, const Pivots &pivots, std::span<Real> x) noexcept
+{
+    for (Index j = pivots.start; j < pivots.stop; ++j)
+    {
+        subtract_column(l, j, pivots.stop, x);
+    }
+}
+
+void subtract_fused(Tile<const Real> l, Index start, std::span<Real> x) noexcept
+{
+    const std::size_t stop = to_size(start + kFused);
+    const std::span<const Real> l0 = l.column(start).subspan(stop);
+    const std::span<const Real> l1 = l.column(start + 1).subspan(stop);
+    const std::span<const Real> l2 = l.column(start + 2).subspan(stop);
+    const std::span<const Real> l3 = l.column(start + 3).subspan(stop);
+    const std::span<const Real> y = x.subspan(to_size(start));
+    const std::span<Real> below = x.subspan(stop);
+    const Real y0 = y[0];
+    const Real y1 = y[1];
+    const Real y2 = y[2];
+    const Real y3 = y[3];
+    for (std::size_t i = 0; i < below.size(); ++i)
+    {
+        below[i] = (((below[i] - l0[i] * y0) - l1[i] * y1) - l2[i] * y2) - l3[i] * y3;
+    }
+}
 
 void subtract_below(Tile<const Real> l, const Pivots &pivots, std::span<Real> x) noexcept
 {
@@ -176,14 +215,15 @@ void Native::do_forward(Tile<const Real> l, Tile<Real> b)
     for (Index c = 0; c < b.columns(); ++c)
     {
         const std::span<Real> x = b.column(c);
-        for (Index j = 0; j < l.columns(); ++j)
+        Index start = 0;
+        for (; start + kFused <= l.columns(); start += kFused)
         {
-            const std::span<const Real> lj = l.column(j);
-            const Real y = x[to_size(j)];
-            for (Index i = j + 1; i < l.rows(); ++i)
-            {
-                x[to_size(i)] -= lj[to_size(i)] * y;
-            }
+            eliminate(l, {.start = start, .stop = start + kFused}, x);
+            subtract_fused(l, start, x);
+        }
+        for (; start < l.columns(); ++start)
+        {
+            subtract_column(l, start, l.rows(), x);
         }
     }
 }
