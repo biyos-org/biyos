@@ -186,6 +186,7 @@ biyos_add_test(test_expr
     expr/evaluation/values/test_powers.cpp
     expr/evaluation/values/test_value.cpp
     expr/forms/test_canonical.cpp
+    expr/forms/test_scaling.cpp
     expr/forms/test_terms.cpp
     expr/graph/test_builder.cpp
     expr/graph/test_compact.cpp
@@ -200,7 +201,7 @@ biyos_add_test(test_expr
     expr/utils/narrowed.cpp
     expr/utils/reference.cpp
     expr/utils/sampling.cpp)
-target_include_directories(test_expr PRIVATE expr/utils utils)
+target_include_directories(test_expr PRIVATE expr/forms/utils expr/utils utils)
 target_link_libraries(test_expr PRIVATE biyos_internal)
 
 biyos_add_test(test_cones

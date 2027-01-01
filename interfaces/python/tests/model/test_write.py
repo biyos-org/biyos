@@ -106,6 +106,22 @@ def test_cbf(env, tmp_path):
             assert model.same(back)
 
 
+@pytest.mark.parametrize(
+    "kind",
+    [FileFormat.MPS, FileFormat.NL, FileFormat.BYS],
+)
+def test_scaled(env, tmp_path, kind):
+    path = tmp_path / "scaled"
+    with biyos.Model(env) as model:
+        x = model.addvar(2)
+        model.addobj(0.1 * x[0] * (0.3 * x[0]) + (2 * x[1]) ** 2)
+        model.write(path, kind)
+        with biyos.Model.read(env, path, kind) as back:
+            terms = indexed(back.getquadterm())
+            assert terms == ([0, 0], [0, 1], [0, 1], [0.1 * 0.3, 4.0])
+            assert back.getnexpr() == (1, 1)
+
+
 def test_refused(env, tmp_path):
     with biyos.Model(env) as model:
         with pytest.raises(biyos.Error) as caught:

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "core/numbers.hpp"
+#include "core/numeric/zero.hpp"
 #include "expr/graph/graph.hpp"
 #include "expr/graph/identity.hpp"
 #include "expr/graph/node.hpp"
@@ -10,9 +11,24 @@
 namespace biyos
 {
 
+inline bool is_product(const Graph &graph, Offset node) noexcept
+{
+    const Operator op = graph.op(node);
+    if (op == Operator::Sum)
+    {
+        return graph.children(node).size() == 1 && is_zero(graph.constant(node));
+    }
+    return op == Operator::Product || op == Operator::Negation;
+}
+
 inline Real coefficient_of(const Graph &graph, Offset product) noexcept
 {
-    return graph.op(product) == Operator::Negation ? -1.0 : graph.constant(product);
+    const Operator op = graph.op(product);
+    if (op == Operator::Sum)
+    {
+        return graph.coefficients(product).front();
+    }
+    return op == Operator::Negation ? -1.0 : graph.constant(product);
 }
 
 template <std::invocable<Real> Scale, std::invocable<Offset> Take>

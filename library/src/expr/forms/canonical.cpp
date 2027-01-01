@@ -6,6 +6,7 @@
 #include "core/numeric/identical.hpp"
 #include "core/numeric/zero.hpp"
 #include "core/text/text.hpp"
+#include "expr/forms/factors.hpp"
 #include "expr/forms/monomials.hpp"
 #include "expr/forms/terms.hpp"
 #include "expr/graph/graph.hpp"
@@ -228,6 +229,11 @@ void Walk::open_constant(const Item &item)
 
 void Walk::open_sum(const Item &item)
 {
+    if (is_product(graph_, item.node))
+    {
+        open_product(item);
+        return;
+    }
     if (shared(item) || !scales(graph_, item.node, item.factor))
     {
         close(item);
@@ -250,7 +256,7 @@ void Walk::open_negation(const Item &item)
 {
     if (shared(item))
     {
-        close(item);
+        open_product(item);
         return;
     }
     push(graph_.children(item.node).front(), -item.factor);
@@ -281,14 +287,15 @@ void Walk::open_product(const Item &item)
 
 void Walk::open_power(const Item &item)
 {
+    const bool square = identical(graph_.constant(item.node), kSquare);
     const Offset base = unwrapped(graph_, graph_.children(item.node).front());
-    if (!identical(graph_.constant(item.node), kSquare) || graph_.op(base) != Operator::Variable)
+    const std::optional<Monomial> full = square ? monomials_.square(base) : std::nullopt;
+    if (full && product_fits(item.factor, full->coefficient))
     {
-        keep(item);
+        add_monomial(*full, item.factor);
         return;
     }
-    const Index variable = graph_.variable(base);
-    add_quadratic(variable, variable, item.factor);
+    keep(item);
 }
 
 bool Walk::shared(const Item &item) const noexcept
@@ -378,7 +385,7 @@ Parts parts_of(Graph &graph, const Uses &uses, Monomials &monomials, Offset node
 
 std::vector<Parts> split(Graph &graph, const Uses &uses, std::span<const Offset> nodes)
 {
-    Monomials monomials(graph, uses);
+    Monomials monomials(graph);
     std::vector<Parts> parts;
     parts.reserve(nodes.size());
     for (const Offset node : nodes)

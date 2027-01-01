@@ -361,6 +361,38 @@ end
     @test read.args == Any[x[1]]
 end
 
+function scaled(x)
+    first = nl(:*, 4.0x[1], x[1])
+    mixed = nl(:*, 2.0x[1], x[2])
+    second = nl(:^, nl(:-, x[2]), 2)
+    return nl(:+, first, mixed, second)
+end
+
+function grouped(x)
+    first = nl(:*, 4.0, nl(:*, x[1], x[1]))
+    mixed = nl(:*, 2.0, nl(:*, x[1], x[2]))
+    return nl(:+, first, mixed, nl(:*, x[2], x[2]))
+end
+
+function minimum_of(form)
+    opt = silent_optimizer()
+    x = MOI.add_variables(opt, 2)
+    MOI.add_constraint(opt, 1.0x[1] + 1.0x[2], MOI.GreaterThan(1.0))
+    MOI.set(opt, MOI.ObjectiveSense(), MOI.MIN_SENSE)
+    MOI.set(opt, MOI.ObjectiveFunction{Nonlinear}(), form(x))
+    fun = Biyos.objective_function(opt)
+    terms = Biyos.quadratic_entries(opt, fun)
+    @test terms == ([0, 0, 1], [0, 1, 1], [4.0, 2.0, 1.0])
+    @test Biyos.expression_of(opt, fun) === nothing
+    MOI.optimize!(opt)
+    status = MOI.get(opt, MOI.TerminationStatus())
+    return status, MOI.get(opt, MOI.ObjectiveValue())
+end
+
+@testset "scaled factors" begin
+    @test minimum_of(scaled) == minimum_of(grouped)
+end
+
 @testset "two paths agree on $name" for (name, case) in (
     "Rosenbrock" => ROSENBROCK,
     "HS071" => HS071,

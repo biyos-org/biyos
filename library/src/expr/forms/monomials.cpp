@@ -5,7 +5,6 @@
 #include "expr/forms/factors.hpp"
 #include "expr/graph/graph.hpp"
 #include "expr/graph/node.hpp"
-#include "expr/graph/uses.hpp"
 
 #include <algorithm>
 #include <cstddef>
@@ -19,6 +18,17 @@ namespace biyos
 
 namespace
 {
+
+Monomial constant_monomial(Real coefficient)
+{
+    return {
+        .coefficient = coefficient,
+        .fits = true,
+        .variables = {},
+        .degree = 0,
+        .compounds = {},
+    };
+}
 
 void multiply(Real constant, Monomial &monomial)
 {
@@ -63,24 +73,30 @@ bool is_quadratic(const Monomial &monomial) noexcept
 
 Monomial monomial_of(const Graph &graph, Offset product, Real factor)
 {
-    Monomial monomial{
-        .coefficient = factor,
-        .fits = true,
-        .variables = {},
-        .degree = 0,
-        .compounds = {},
-    };
+    Monomial monomial = constant_monomial(factor);
     const auto scale = [&monomial](Real constant) { multiply(constant, monomial); };
     const auto take = [&](Offset child) { add_factor(graph, child, monomial); };
     visit_factors(graph, product, scale, take);
     return monomial;
 }
 
-Monomials::Monomials(const Graph &graph, const Uses &uses) : graph_(graph), uses_(uses) {}
+Monomials::Monomials(const Graph &graph) : graph_(graph) {}
 
 std::optional<Monomial> Monomials::expand(Offset product)
 {
-    Monomial monomial = monomial_of(graph_, product, 1.0);
+    return finish(monomial_of(graph_, product, 1.0));
+}
+
+std::optional<Monomial> Monomials::square(Offset base)
+{
+    Monomial monomial = constant_monomial(1.0);
+    add_factor(graph_, base, monomial);
+    add_factor(graph_, base, monomial);
+    return finish(std::move(monomial));
+}
+
+std::optional<Monomial> Monomials::finish(Monomial monomial)
+{
     if (push_unknown(monomial))
     {
         settle();
@@ -88,16 +104,10 @@ std::optional<Monomial> Monomials::expand(Offset product)
     return combined(std::move(monomial));
 }
 
-bool Monomials::opens(Offset factor) const noexcept
-{
-    const Operator op = graph_.op(factor);
-    return op == Operator::Product || (op == Operator::Negation && !uses_.shared(factor));
-}
-
 bool Monomials::expands(const Monomial &monomial) const noexcept
 {
-    const auto open = [this](Offset factor) { return opens(factor); };
-    return is_quadratic(monomial) && std::ranges::all_of(monomial.compounds, open);
+    const auto opens = [this](Offset factor) { return is_product(graph_, factor); };
+    return is_quadratic(monomial) && std::ranges::all_of(monomial.compounds, opens);
 }
 
 bool Monomials::push_unknown(const Monomial &monomial)

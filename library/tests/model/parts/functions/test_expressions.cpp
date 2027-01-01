@@ -458,6 +458,28 @@ TEST(ExpressionTest, Remainder)
     expect_linear(model.linear_terms(0, 1), {{0, 1.0}});
 }
 
+TEST(ExpressionTest, ScaledProduct)
+{
+    Model model = with_functions(1);
+    model.add_quadratic_terms(std::vector<Index>{0}, std::vector<Offset>{0, 1}, {{0, 0, 5.0}});
+    const Offset x = model.add_variable_node(0);
+    const Offset scaling = add(model, {BIYOS_OP_SUM, {x}, {0.0, 4.0}});
+    const Offset pair = add(model, {BIYOS_OP_PROD, {scaling, x}, {1.0}});
+    const Offset square = add(model, {BIYOS_OP_CPOW, {scaling}, {2.0}});
+    const Offset sine = add(model, {BIYOS_OP_SIN, {scaling}, {}});
+    attach(model, {0}, {pair});
+    expect_pairs(model.quadratic_terms(0, 1), {{0, 0, 9.0}});
+    EXPECT_EQ(root_of(model, 0), kNoRoot);
+    attach(model, {0}, {sine});
+    attach(model, {0}, {square});
+    expect_pairs(model.quadratic_terms(0, 1), {{0, 0, 25.0}});
+    EXPECT_EQ(root_of(model, 0), sine);
+    model.clear_functions(std::vector<Index>{0});
+    attach(model, {0}, {square});
+    expect_pairs(model.quadratic_terms(0, 1), {{0, 0, 16.0}});
+    EXPECT_EQ(root_of(model, 0), kNoRoot);
+}
+
 TEST(ExpressionTest, Cleared)
 {
     Model model = with_functions(3);
