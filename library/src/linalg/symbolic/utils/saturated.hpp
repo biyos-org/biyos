@@ -3,6 +3,7 @@
 #include "core/numbers.hpp"
 #include "core/numeric/limits.hpp"
 
+#include <algorithm>
 #include <cmath>
 #include <limits>
 
@@ -17,6 +18,11 @@ constexpr Offset saturated_sum(Offset a, Offset b) noexcept
 constexpr Offset saturated_product(Offset a, Offset b) noexcept
 {
     return b != 0 && a > kLargestOffset / b ? kLargestOffset : a * b;
+}
+
+constexpr Offset saturated_difference(Offset a, Offset b) noexcept
+{
+    return a - (std::min)(a, b);
 }
 
 template <typename T> T share_of(T value, Real ratio) noexcept

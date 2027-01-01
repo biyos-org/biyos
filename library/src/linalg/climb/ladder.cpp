@@ -14,18 +14,9 @@
 namespace biyos::linalg
 {
 
+using symbolic::saturated_difference;
 using symbolic::saturated_product;
 using symbolic::saturated_sum;
-
-namespace
-{
-
-Offset over(Offset work, Offset least) noexcept
-{
-    return work - (std::min)(work, least);
-}
-
-}
 
 void Ladder::Recent::add(Offset cost) noexcept
 {
@@ -56,7 +47,7 @@ void Ladder::serve(Index sides, Offset solves) noexcept
     }
     idle_ = sides > 0 ? 0 : idle_ + 1;
     const Offset cost = weak_ ? saturated_sum(work_, solves) : strict_.total(sides);
-    waste_ = saturated_sum(waste_, over(cost, planned_.total(sides)));
+    waste_ = saturated_sum(waste_, saturated_difference(cost, planned_.total(sides)));
 }
 
 void Ladder::weigh(const symbolic::Load &strict) noexcept
@@ -94,7 +85,7 @@ Offset Ladder::price() const noexcept
 
 numeric::Quota Ladder::quota() const noexcept
 {
-    return {.growth = over(price(), planned_.total(sides_)), .sides = sides_};
+    return {.growth = saturated_difference(price(), planned_.total(sides_)), .sides = sides_};
 }
 
 bool Ladder::dear() const noexcept
@@ -119,7 +110,7 @@ Offset Ladder::stake() const noexcept
 
 Offset Ladder::gain() const noexcept
 {
-    return over(strict_.total(sides_), climb());
+    return saturated_difference(strict_.total(sides_), climb());
 }
 
 Offset Ladder::patience() const noexcept
