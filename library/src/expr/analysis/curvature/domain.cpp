@@ -14,6 +14,11 @@
 namespace biyos
 {
 
+bool skips(Interval condition, std::size_t branch) noexcept
+{
+    return (branch == 1 && condition.upper() <= 0.0) || (branch == 2 && condition.lower() > 0.0);
+}
+
 namespace
 {
 
@@ -83,11 +88,6 @@ bool applies(const Graph &graph, const Operands &operands, Offset node) noexcept
         break;
     }
     return true;
-}
-
-bool skips(Interval condition, std::size_t branch) noexcept
-{
-    return (branch == 1 && condition.upper() <= 0.0) || (branch == 2 && condition.lower() > 0.0);
 }
 
 bool receives(const Graph &graph,
