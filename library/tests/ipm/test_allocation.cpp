@@ -40,6 +40,7 @@
 
 #include <gtest/gtest.h>
 
+#include <array>
 #include <cmath>
 #include <cstddef>
 #include <memory>
@@ -211,6 +212,8 @@ void probe_sweep(Augmented &kkt, NewtonProbe &probe, Pass &pass, Real delta, Tim
     }
 }
 
+constexpr std::array<std::optional<Index>, 2> kDense{std::nullopt, Index{0}};
+
 std::vector<std::unique_ptr<Kkt>> bricks(const Registry &registry, const Lookup &lookup)
 {
     const Refining::Settings settings = biyos::linalg::settings_of(lookup);
@@ -219,10 +222,13 @@ std::vector<std::unique_ptr<Kkt>> bricks(const Registry &registry, const Lookup 
     made.push_back(std::make_unique<Augmented>(registry.make<Refining>("classic", lookup),
                                                settings,
                                                tolerances));
-    made.push_back(std::make_unique<Normal>(registry.make<Refining>("classic", lookup),
-                                            settings,
-                                            tolerances,
-                                            std::nullopt));
+    for (const std::optional<Index> dense : kDense)
+    {
+        made.push_back(std::make_unique<Normal>(registry.make<Refining>("classic", lookup),
+                                                settings,
+                                                tolerances,
+                                                dense));
+    }
     return made;
 }
 
