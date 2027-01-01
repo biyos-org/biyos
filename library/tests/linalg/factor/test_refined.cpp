@@ -437,6 +437,19 @@ TEST_F(RefinedTest, Served)
     EXPECT_LT(climbs, kPatience);
 }
 
+TEST_F(RefinedTest, Checked)
+{
+    const Matrix a = easy();
+    const auto solver = analysed(a, true, {.costs = kSolving});
+    EXPECT_EQ(factored(*solver, faint()).delayed, 0);
+    int climbs = 0;
+    while (factored(*solver, a).delayed == 0 && climbs < kPatience)
+    {
+        ++climbs;
+    }
+    EXPECT_LT(climbs, kPatience);
+}
+
 TEST_F(RefinedTest, Closed)
 {
     const Matrix a = dear();
