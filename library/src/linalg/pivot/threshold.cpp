@@ -343,7 +343,7 @@ Elimination Threshold::do_eliminate(Kernel &kernel, Front front, Signs, const Se
         counts.weak += choice.grade == Grade::Weak ? 1 : 0;
         ++pivots;
     }
-    window.flush();
+    window.close();
     counts.nonfinite = nonfinite_of(a, window.first(), front.summed);
     return result(front.summed, window.first(), pivots, counts);
 }

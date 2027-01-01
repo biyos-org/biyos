@@ -99,7 +99,7 @@ Elimination Quasidefinite::do_eliminate(Kernel &kernel,
         ++(std::signbit(pivot) ? counts.negative : counts.positive);
         counts.perturbed += perturbed ? 1 : 0;
     }
-    window.flush();
+    window.close();
     counts.nonfinite = nonfinite_of(a, window.first(), front.summed);
     return result(front.summed, window.first(), counts);
 }

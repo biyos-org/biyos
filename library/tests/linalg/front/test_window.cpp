@@ -201,7 +201,7 @@ class Compared
 
     void expect_whole()
     {
-        window_.flush();
+        window_.close();
         expect_columns(0, front_.columns());
     }
 

@@ -6,6 +6,7 @@
 #include "linalg/dense/diagonal.hpp"
 #include "linalg/dense/interchange.hpp"
 #include "linalg/dense/tile.hpp"
+#include "linalg/front/exchanges.hpp"
 #include "linalg/front/step.hpp"
 #include "linalg/kernel/kernel.hpp"
 
@@ -21,13 +22,16 @@ void Window::Room::prepare(Index largest)
 {
     permutation.assign(to_size(largest), 0);
     panel.assign(to_size(kPending) * to_size(largest), 0.0);
+    exchanges.prepare(largest);
 }
 
 Window::Window(Kernel &kernel, Tile<Real> front, Index summed, Room &room)
     : kernel_(kernel), front_(front),
       permutation_(std::span(room.permutation).first(to_size(summed))),
-      panel_(room.panel, {front.rows(), kPending}, (std::max)(front.rows(), 1))
+      panel_(room.panel, {front.rows(), kPending}, (std::max)(front.rows(), 1)),
+      exchanges_(room.exchanges)
 {
+    exchanges_.start();
     std::iota(permutation_.begin(), permutation_.end(), Index{0});
 }
 
@@ -91,6 +95,12 @@ void Window::flush()
     base_ = first_;
 }
 
+void Window::close()
+{
+    flush();
+    exchanges_.settle(front_);
+}
+
 void Window::refuse(Index c, Index limit) const
 {
     throw Error(ErrorKind::Internal,
@@ -105,7 +115,9 @@ void Window::swap(Index i, Index j)
     {
         return;
     }
-    interchange(front_, i, j);
+    const Shape open{front_.rows() - base_, front_.columns() - base_};
+    interchange(front_.part(base_, base_, open), i - base_, j - base_);
+    exchanges_.defer(front_, i, j, base_);
     std::swap(permutation_[to_size(i)], permutation_[to_size(j)]);
     for (Index q = 0; q < pending(); ++q)
     {

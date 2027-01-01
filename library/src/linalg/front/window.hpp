@@ -3,6 +3,7 @@
 #include "core/numbers.hpp"
 #include "linalg/dense/diagonal.hpp"
 #include "linalg/dense/tile.hpp"
+#include "linalg/front/exchanges.hpp"
 #include "linalg/kernel/kernel.hpp"
 
 #include <span>
@@ -20,6 +21,7 @@ class Window
     {
         std::vector<Index> permutation;
         std::vector<Real> panel;
+        Exchanges exchanges;
 
         void prepare(Index largest);
     };
@@ -34,6 +36,7 @@ class Window
     void eliminate(const Diagonal &d);
     void skip();
     void flush();
+    void close();
 
   private:
     Index pending() const noexcept { return first_ - base_; }
@@ -55,6 +58,7 @@ class Window
     Tile<Real> front_;
     std::span<Index> permutation_;
     Tile<Real> panel_;
+    Exchanges &exchanges_;
     Index base_ = 0;
     Index first_ = 0;
     Index end_ = 0;
