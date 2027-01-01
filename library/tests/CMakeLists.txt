@@ -358,8 +358,6 @@ biyos_add_test(test_linalg
     linalg/test_order.cpp
     linalg/test_pattern.cpp
     linalg/test_permutation.cpp
-    linalg/test_ruiz.cpp
-    linalg/test_scale.cpp
     linalg/test_systems.cpp
     linalg/climb/test_drift.cpp
     linalg/climb/test_ladder.cpp
@@ -404,6 +402,8 @@ biyos_add_test(test_linalg
     linalg/numeric/test_sweep.cpp
     linalg/numeric/test_tally.cpp
     linalg/numeric/test_work.cpp
+    linalg/scale/test_ruiz.cpp
+    linalg/scale/test_scale.cpp
     linalg/shelves/test_layout.cpp
     linalg/shelves/test_pending.cpp
     linalg/shelves/test_quota.cpp
