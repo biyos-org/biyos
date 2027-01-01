@@ -90,6 +90,15 @@ Evaluation bounded(Real bound, bool proved) noexcept
             .candidate = std::nullopt};
 }
 
+Evaluation reached(Real objective, Real bound) noexcept
+{
+    return {.outcome = Outcome::Bounded,
+            .bound = objective,
+            .proved = false,
+            .exact = bound,
+            .candidate = std::nullopt};
+}
+
 bool missed(TerminationStatus status) noexcept
 {
     return status == TerminationStatus::Infeasible ||
@@ -352,11 +361,13 @@ Evaluation NodeSolve::judged(const Point &point,
         return infeasible(false);
     }
     const nlp::Estimate estimate = bound_.estimate(node, timing);
-    if (estimate.proved)
+    if (!estimate.proved)
     {
-        return bounded(raised(estimate), true);
+        return bounded(guess, false);
     }
-    return bounded(guess, false);
+    const Real bound = raised(estimate);
+    const bool passed = estimate.dropped.rows > 0 && guess > bound;
+    return passed ? reached(guess, bound) : bounded(bound, true);
 }
 
 Real NodeSolve::raised(const nlp::Estimate &proved) const

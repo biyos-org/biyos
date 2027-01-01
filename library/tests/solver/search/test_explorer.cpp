@@ -400,7 +400,9 @@ TEST(ExplorerTest, Fractional)
         Explorer explorer = explorer_of(rig);
         const biyos::tree::Evaluation evaluation = explorer.evaluate(kNode, box, biyos::kInfinity);
         ASSERT_TRUE(evaluation.candidate);
-        EXPECT_LT(evaluation.bound, 0.5);
+        EXPECT_FALSE(evaluation.proved);
+        EXPECT_NEAR(evaluation.bound, 1.0, 1e-3);
+        EXPECT_LT(evaluation.exact, 0.5);
         const std::span<const biyos::tree::Branch> branches = explorer.split(kNode, box, kBounds);
         ASSERT_EQ(branches.size(), 2U);
         EXPECT_NEAR(branches[0].estimate, 1.0, 1e-3);
@@ -453,7 +455,7 @@ TEST(ExplorerTest, Flat)
         Rig rig(built(flat), {.presolve = presolve});
         Explorer explorer = explorer_of(rig);
         const biyos::tree::Result result = searched(rig, explorer);
-        EXPECT_EQ(result.tree.nodes, 3);
+        EXPECT_EQ(result.tree.nodes, 1);
         EXPECT_EQ(result.report.claim, biyos::Claim::Local);
         EXPECT_TRUE(result.tree.incumbent);
     }

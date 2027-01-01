@@ -243,8 +243,10 @@ TEST(ExactTest, Alone)
 {
     Rig rig(built(circles()), {.feasibility = kExactBand});
     const NodeResult solved = rig.solve(kFloor, kCeiling);
-    ASSERT_TRUE(solved.evaluation.proved);
-    EXPECT_LT(solved.evaluation.bound, 0.0);
+    ASSERT_TRUE(solved.converged);
+    EXPECT_FALSE(solved.evaluation.proved);
+    EXPECT_GT(solved.evaluation.bound, 1.0);
+    EXPECT_LT(solved.evaluation.exact, 0.0);
     EXPECT_NEAR(rig.node.exact(rig.timing), 1.0, kNear);
 }
 

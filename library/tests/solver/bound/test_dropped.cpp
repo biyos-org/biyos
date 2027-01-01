@@ -155,6 +155,15 @@ TEST(DroppedTest, Accepted)
     EXPECT_TRUE(identical(refused(linear, kVertex, kPrice).value, kept.value));
 }
 
+TEST(DroppedTest, Rows)
+{
+    Harness harness(lp());
+    EXPECT_EQ(harness.estimate(kVertex, kPrices).dropped.rows, 0);
+    EXPECT_EQ(refused(harness, kVertex, kPrices).dropped.rows, 1);
+    EXPECT_EQ(refused(harness, kVertex, std::array{0.0, kPrices[1]}).dropped.rows, 0);
+    EXPECT_EQ(refused(harness, kVertex, std::array{kPrice[1], kPrices[1]}).dropped.rows, 0);
+}
+
 TEST(DroppedTest, Infeasible)
 {
     Harness harness(capped(9.0));

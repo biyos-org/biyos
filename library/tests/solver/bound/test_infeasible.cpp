@@ -108,6 +108,24 @@ TEST(InfeasibleTest, Reuse)
     }
 }
 
+TEST(InfeasibleTest, Unproved)
+{
+    for (const Region region : {Region::Accepted, Region::Exact})
+    {
+        Harness harness(ledge(2.0, 1.0), region);
+        Bound bound = harness.bound(harness.proved());
+        const std::array x{1.0};
+        const std::array rows{1.0};
+        const Bound::Node node = harness.node(x, rows);
+        harness.sides.front() = {.lower = true, .upper = false};
+        EXPECT_TRUE(bound.infeasible(node, harness.timing));
+        harness.sides.front() = {.lower = false, .upper = true};
+        EXPECT_FALSE(bound.infeasible(node, harness.timing));
+        static_cast<void>(bound.estimate(node, harness.timing));
+        EXPECT_FALSE(bound.infeasible(node, harness.timing));
+    }
+}
+
 TEST(InfeasibleTest, Open)
 {
     Harness harness(ledge(1.0, kInfinity));
