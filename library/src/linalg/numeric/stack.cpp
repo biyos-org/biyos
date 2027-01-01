@@ -1,6 +1,7 @@
 #include "linalg/numeric/stack.hpp"
 
 #include "core/env/error.hpp"
+#include "core/memory/renew.hpp"
 #include "core/numbers.hpp"
 #include "linalg/dense/tile.hpp"
 
@@ -12,7 +13,7 @@ namespace biyos::linalg::numeric
 
 void Stack::reserve(Offset capacity)
 {
-    values_.assign(to_size(capacity), 0.0);
+    renew(values_, to_size(capacity));
     clear();
 }
 

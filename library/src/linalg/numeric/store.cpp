@@ -1,6 +1,7 @@
 #include "linalg/numeric/store.hpp"
 
 #include "core/env/error.hpp"
+#include "core/memory/renew.hpp"
 #include "core/numbers.hpp"
 #include "linalg/dense/diagonal.hpp"
 #include "linalg/dense/tile.hpp"
@@ -55,8 +56,8 @@ void Store::reserve(std::span<const Shelf> shelves, Index size, Index nodes)
         start.rows += shelf.room.rows;
         scratch += shelf.room.front;
     }
-    rows_.assign(to_size(start.rows), 0);
-    values_.assign(to_size(start.values), 0.0);
+    renew(rows_, to_size(start.rows));
+    renew(values_, to_size(start.values));
     permuted_.assign(to_size(scratch), 0);
     final_.reserve(size);
     side_.reserve(shelves.size() > 1 ? size : 0);

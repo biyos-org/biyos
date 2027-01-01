@@ -84,6 +84,10 @@ void Shelves::analyse(const symbolic::Tree &tree, const Pivoting &pivoting)
 
 bool Shelves::run(const Job &job)
 {
+    if (!ready_)
+    {
+        reserve();
+    }
     Fault fault;
     Runner runner{.shelves = *this, .job = job, .fault = fault};
     threads_.pool.run(threads_.count, to_size(split_.tasks()), runner);
@@ -216,6 +220,7 @@ bool Shelves::in_place(Index shelf) const noexcept
 
 void Shelves::reserve()
 {
+    ready_ = false;
     std::vector<Room> rooms;
     for (const numeric::Budget &budget : budgets_)
     {
@@ -238,6 +243,7 @@ void Shelves::reserve()
         lanes_[lane].scratch.reserve(front(), size_);
         lanes_[lane].pivoting->prepare(front());
     }
+    ready_ = true;
 }
 
 }

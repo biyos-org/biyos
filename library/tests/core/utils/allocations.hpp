@@ -12,6 +12,7 @@ void fail_after(std::size_t successes) noexcept;
 void stop_failing() noexcept;
 void watch(std::size_t floor) noexcept;
 std::size_t held() noexcept;
+std::size_t most() noexcept;
 
 struct PendingFailure
 {

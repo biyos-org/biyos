@@ -94,6 +94,7 @@ biyos_add_test(test_allocation
     linalg/lu/utils/bounds.cpp
     linalg/lu/utils/dense.cpp
     linalg/lu/utils/growth.cpp
+    linalg/numeric/test_allocation.cpp
     linalg/utils/draws.cpp
     linalg/utils/entries.cpp
     linalg/utils/systems/systems.cpp
