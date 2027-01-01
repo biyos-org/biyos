@@ -96,5 +96,6 @@ TEST(StatisticTest, Saturated)
     EXPECT_EQ(statistics_of({&wide, 1}, {}, 0).flops, kMost);
     constexpr Index kHalf = 2'500'000;
     const Node half{.start = 0, .stop = kHalf, .front = kHalf, .parent = kRoot};
+    EXPECT_LT(statistics_of({&half, 1}, {}, 0).flops, kMost);
     EXPECT_EQ(statistics_of(std::vector<Node>{half, half}, {}, 0).flops, kMost);
 }

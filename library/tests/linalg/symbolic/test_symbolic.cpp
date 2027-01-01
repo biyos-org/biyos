@@ -75,7 +75,10 @@ Tree analysed(const Pattern &pattern, const Permutation &permutation, const Sett
 
 std::string refused(const Permutation &permutation, const Settings &settings)
 {
-    return refusal([&] { analysed(arrow(4), permutation, settings); });
+    const Pattern pattern = arrow(4);
+    const std::string reason = refusal([&] { analysed(pattern, permutation, settings); });
+    EXPECT_EQ(refusal([&] { work_of(pattern, permutation, settings); }), reason);
+    return reason;
 }
 
 void expect_topological(const std::vector<Index> &parent)
