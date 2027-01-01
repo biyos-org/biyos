@@ -170,6 +170,48 @@ TEST_F(DelayTest, Renewed)
     EXPECT_EQ(order_of(front, 4, 2), (std::vector<Index>{0, 3, 1, 2}));
 }
 
+TEST_F(DelayTest, Lapsed)
+{
+    const Block front = front_of(4, {{0, 0, 4.0}, {1, 0, 0.5}, {3, 0, -1.0}, {3, 2, -2.0}});
+    EXPECT_EQ(order_of(front, 4, 3), (std::vector<Index>{0, 1, 3, 2}));
+}
+
+TEST_F(DelayTest, Turned)
+{
+    const Block front = front_of(4, {{1, 0, -1e-4}, {3, 1, -2.0}, {3, 2, -4.0}, {3, 3, 4.0}});
+    EXPECT_EQ(order_of(front, 4, 0), (std::vector<Index>{2, 3, 0, 1}));
+}
+
+TEST_F(DelayTest, Reread)
+{
+    const Block front = front_of(4, {{1, 0, 1.0}, {2, 0, 0.01}, {3, 1, 0.01}});
+    EXPECT_EQ(order_of(front, 4, 2), (std::vector<Index>{0, 1, 2, 3}));
+}
+
+TEST_F(DelayTest, Floor)
+{
+    Block front = front_of(4,
+                           {{0, 0, 1.03},
+                            {1, 0, 1.4},
+                            {2, 0, 1.0},
+                            {3, 0, 106.0},
+                            {1, 1, 2.0},
+                            {3, 1, 150.0},
+                            {2, 2, 1.0}});
+    const Elimination elimination = eliminated(front, 3, limits(0.01, 0.1));
+    ASSERT_EQ(elimination.count, 3);
+    EXPECT_EQ(elimination.counts.pairs, 0);
+    EXPECT_EQ(elimination.permutation[1], 2);
+}
+
+TEST_F(DelayTest, Once)
+{
+    const Block front = front_of(
+        6,
+        {{1, 1, -0.01}, {2, 0, -1e-5}, {4, 2, 0.01}, {4, 3, -4.0}, {5, 0, -1e-4}, {5, 1, -0.01}});
+    EXPECT_EQ(order_of(front, 5, 3), (std::vector<Index>{1, 3, 4, 0, 2}));
+}
+
 TEST_F(DelayTest, Falling)
 {
     Block front = falling();
