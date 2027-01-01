@@ -10,7 +10,6 @@
 #include "ipm/form/form.hpp"
 #include "ipm/form/iterate.hpp"
 #include "ipm/form/problem.hpp"
-#include "ipm/form/residuals.hpp"
 #include "ipm/globalize/globalize.hpp"
 #include "ipm/restore/restore.hpp"
 #include "ipm/utils/trial.hpp"
@@ -55,7 +54,7 @@ class Recovery
 
     Resumed run(const Entry &entry, Index first, const Target &target);
     void recover(std::span<Real> x, std::span<Real> s);
-    stopping::Multipliers multipliers() noexcept;
+    void multipliers(Iterate &outer);
 
   private:
     Restoration &brick_;
@@ -63,7 +62,6 @@ class Recovery
     Form form_;
     Engine engine_;
     Iterate start_;
-    Parts net_;
     std::vector<Real> x_;
     std::vector<Real> s_;
     Timing timing_;

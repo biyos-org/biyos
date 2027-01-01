@@ -31,6 +31,7 @@ class Feasibility final : public Restoration
                     std::span<Real> x,
                     std::span<Real> s,
                     Timing timing) override;
+    void do_multipliers(const Iterate &inner, Iterate &outer) override;
 
     std::unique_ptr<Elastic> elastic_;
     std::vector<Real> rows_;

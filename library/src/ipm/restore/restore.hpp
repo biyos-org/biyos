@@ -30,6 +30,7 @@ class Restoration : public Brick
     Problem *prepare(Form &form, Timing timing);
     Real start(const Entry &entry, Iterate &inner);
     void recover(const Iterate &inner, std::span<Real> x, std::span<Real> s, Timing timing);
+    void multipliers(const Iterate &inner, Iterate &outer);
 
   private:
     virtual Problem *do_prepare(Form &form, Timing timing) = 0;
@@ -38,6 +39,7 @@ class Restoration : public Brick
                             std::span<Real> x,
                             std::span<Real> s,
                             Timing timing) = 0;
+    virtual void do_multipliers(const Iterate &inner, Iterate &outer) = 0;
 
     bool prepared_ = false;
 };

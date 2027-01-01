@@ -24,4 +24,6 @@ Real Unrestored::do_start(const Entry &entry, Iterate &)
 
 void Unrestored::do_recover(const Iterate &, std::span<Real>, std::span<Real>, Timing) {}
 
+void Unrestored::do_multipliers(const Iterate &, Iterate &) {}
+
 }
