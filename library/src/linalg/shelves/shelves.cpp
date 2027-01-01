@@ -3,9 +3,11 @@
 #include "core/env/fault.hpp"
 #include "core/env/pool.hpp"
 #include "core/numbers.hpp"
+#include "core/timing/timer.hpp"
 #include "linalg/kernel/kernel.hpp"
 #include "linalg/kernel/tiled.hpp"
 #include "linalg/numeric/budget.hpp"
+#include "linalg/numeric/notices.hpp"
 #include "linalg/numeric/pass.hpp"
 #include "linalg/numeric/split.hpp"
 #include "linalg/numeric/stack.hpp"
@@ -14,6 +16,7 @@
 #include "linalg/pivot/pivot.hpp"
 #include "linalg/shelves/layout.hpp"
 #include "linalg/symbolic/analyse.hpp"
+#include "linalg/symbolic/utils/saturated.hpp"
 
 #include <algorithm>
 #include <cstddef>
@@ -30,7 +33,7 @@ using numeric::Outcome;
 using numeric::Room;
 using numeric::State;
 
-const Outcome kSkipped{.state = State::Fitted, .need = {}, .peak = 0, .tally = {}};
+const Outcome kSkipped{.state = State::Fitted, .need = {}, .peak = 0, .opened = 0, .tally = {}};
 
 std::vector<Index> bases_of(const symbolic::Tree &tree, const numeric::Split &split)
 {
@@ -46,6 +49,11 @@ std::vector<Index> bases_of(const symbolic::Tree &tree, const numeric::Split &sp
 bool halted(const Outcome &outcome) noexcept
 {
     return outcome.state == State::Halted;
+}
+
+bool spent_in(const Outcome &outcome) noexcept
+{
+    return outcome.state == State::Spent;
 }
 
 bool fell_short(const Outcome &outcome) noexcept
@@ -92,10 +100,25 @@ bool Shelves::run(const Job &job)
     Runner runner{.shelves = *this, .job = job, .fault = fault};
     threads_.pool.run(threads_.count, to_size(split_.tasks()), runner);
     fault.raise();
-    Tiled tiled(job.kernel, threads_.pool, threads_.count);
-    const Index top = split_.top();
-    outcomes_[to_size(top)] = unfinished() ? kSkipped : pass(job, top, lanes_[kTopLane], tiled);
-    return std::ranges::any_of(outcomes_, halted) || std::ranges::none_of(outcomes_, fell_short);
+    const std::size_t top = to_size(split_.top());
+    outcomes_[top] = kSkipped;
+    if (!unfinished())
+    {
+        Tiled tiled(job.kernel, threads_.pool, threads_.count);
+        const Offset left = job.quota - (std::min)(job.quota, opened());
+        outcomes_[top] = pass(job, split_.top(), lanes_[kTopLane], tiled, left);
+    }
+    return std::ranges::any_of(outcomes_, halted) || spent() ||
+           std::ranges::none_of(outcomes_, fell_short);
+}
+
+void Shelves::eliminate(const Job &job, Timing timing)
+{
+    const Timer timer(timing.stream, timing.tree, "linalg", "fronts");
+    while (!run(job))
+    {
+        announce(timing.stream, grow());
+    }
 }
 
 Room Shelves::grow()
@@ -156,6 +179,26 @@ Offset Shelves::peak() const noexcept
     return peak;
 }
 
+Offset Shelves::opened() const noexcept
+{
+    Offset opened = 0;
+    for (const Outcome &outcome : outcomes_)
+    {
+        opened = symbolic::saturated_sum(opened, outcome.opened);
+    }
+    return opened;
+}
+
+bool Shelves::spent() const noexcept
+{
+    return std::ranges::any_of(outcomes_, spent_in);
+}
+
+bool Shelves::interrupted() const noexcept
+{
+    return std::ranges::any_of(outcomes_, halted);
+}
+
 Index Shelves::front() const noexcept
 {
     Index front = 0;
@@ -172,7 +215,7 @@ void Shelves::Runner::operator()(std::size_t task, std::size_t worker) const noe
     {
         const Index shelf = to_index(task);
         Lane &lane = shelves.lane_of(task, worker);
-        shelves.outcomes_[task] = shelves.pass(job, shelf, lane, job.kernel);
+        shelves.outcomes_[task] = shelves.pass(job, shelf, lane, job.kernel, job.quota);
     }
     catch (...)
     {
@@ -180,13 +223,14 @@ void Shelves::Runner::operator()(std::size_t task, std::size_t worker) const noe
     }
 }
 
-Outcome Shelves::pass(const Job &job, Index shelf, Lane &lane, Kernel &kernel)
+Outcome Shelves::pass(const Job &job, Index shelf, Lane &lane, Kernel &kernel, Offset quota)
 {
     const numeric::Plan plan{.tree = job.tree,
                              .children = job.children,
                              .entries = job.entries,
                              .split = split_,
-                             .deadline = job.deadline};
+                             .deadline = job.deadline,
+                             .quota = quota};
     const std::size_t at = to_size(shelf);
     const numeric::Tools tools{.kernel = kernel,
                                .pivoting = *lane.pivoting,

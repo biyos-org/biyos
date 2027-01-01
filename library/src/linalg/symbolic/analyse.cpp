@@ -51,7 +51,7 @@ void check(const Pattern &pattern, const Permutation &permutation, const Setting
                "size " + text_of(permutation.size()) + " for size " + text_of(pattern.size()));
     }
     const Costs &costs = settings.costs;
-    for (const Offset cost : {costs.front, costs.block, costs.addition, costs.fill})
+    for (const Offset cost : {costs.front, costs.block, costs.addition, costs.fill, costs.solve})
     {
         if (cost < 0)
         {
@@ -120,6 +120,7 @@ Tree analyse(const Pattern &pattern,
             .sources = std::move(sources),
             .flops = std::move(flops),
             .statistics = statistics,
+            .costs = settings.costs,
             .slack = settings.slack};
 }
 

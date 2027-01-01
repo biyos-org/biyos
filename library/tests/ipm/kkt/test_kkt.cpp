@@ -81,6 +81,7 @@ using biyos::linalg::Pattern;
 using biyos::linalg::Refinement;
 using biyos::linalg::Refining;
 using biyos::linalg::Report;
+using biyos::linalg::Target;
 using biyos::linalg::Tile;
 using biyos::test::Bound;
 using biyos::test::brick_name;
@@ -211,7 +212,10 @@ class Rough : public Wrapped
 class Lifted final : public Rough
 {
   public:
-    using Rough::Rough;
+    Lifted(std::unique_ptr<LinearSolver> inner, Index perturbed)
+        : Rough(std::move(inner)), perturbed_(perturbed)
+    {
+    }
 
   private:
     void do_factor(std::span<const Real> values,
@@ -220,9 +224,11 @@ class Lifted final : public Rough
                    const Deadline *deadline) override
     {
         Rough::do_factor(values, report, timing, deadline);
-        report.perturbed = 1;
+        report.perturbed = perturbed_;
         report.claim = Report::Claim::Perturbed;
     }
+
+    Index perturbed_;
 };
 
 class KktTest : public testing::TestWithParam<std::string>
@@ -560,11 +566,20 @@ TEST_P(KktTest, Shifted)
 
 TEST_P(KktTest, Lifted)
 {
-    solver = std::make_unique<Lifted>(std::move(solver));
+    solver = std::make_unique<Lifted>(std::move(solver), 1);
     Quadratic model = distant();
     Scene scene(model, lookup, timing);
     stepped(kkt, scene, {}, {});
     EXPECT_GT(std::abs(scene.direction.lambda[0]), kEpsilon);
+}
+
+TEST_P(KktTest, Unlifted)
+{
+    solver = std::make_unique<Lifted>(std::move(solver), 0);
+    Quadratic model = distant();
+    Scene scene(model, lookup, timing);
+    stepped(kkt, scene, {}, {});
+    EXPECT_LT(std::abs(scene.direction.lambda[0]), kEpsilon);
 }
 
 TEST_P(KktTest, Factored)
@@ -616,6 +631,32 @@ TEST_P(KktTest, Hints)
     Spy spy;
     kkt.prepare(form, blocks, spy, timing);
     EXPECT_EQ(spy.signs, (std::vector<std::int8_t>{1, 1, 1, 1, 1, -1, -1, -1}));
+    EXPECT_TRUE(spy.refined);
+    EXPECT_EQ(spy.aimed(), Target::Factored);
+}
+
+TEST_P(KktTest, Unhinted)
+{
+    Spy spy;
+    Augmented capped = refined({.target = kTarget, .ratio = 0.5, .cap = 0});
+    capped.prepare(form, blocks, spy, timing);
+    EXPECT_FALSE(spy.refined);
+    Augmented plain(env->registry().make<Refining>("none", lookup),
+                    biyos::linalg::settings_of(lookup),
+                    Tolerances(lookup));
+    plain.prepare(form, blocks, spy, timing);
+    EXPECT_FALSE(spy.refined);
+}
+
+TEST_P(KktTest, Aimed)
+{
+    Spy spy;
+    kkt.prepare(form, blocks, spy, timing);
+    for (const Delta kept : {kDelta, Delta{}, kDelta})
+    {
+        ASSERT_TRUE(kkt.assemble(iterate, values, hessian, kDelta, kept, timing));
+        EXPECT_EQ(spy.aimed(), kept.w > 0.0 ? Target::Factored : Target::Other);
+    }
 }
 
 TEST_P(KktTest, Expected)

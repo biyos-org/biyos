@@ -58,7 +58,7 @@ linalg::Inertia Augmented::do_prepare(const Form &form,
     refiner_.prepare(pattern_.size(), scaling_);
     slacks_.prepare(form, pattern_);
     right_ = linalg::Block(pattern_.size(), 1);
-    solver.analyse(pattern_, {.signs = signs_}, timing);
+    solver.analyse(pattern_, {.signs = signs_, .refined = refiner_.refines()}, timing);
     return {.positive = primal, .negative = counts_.rows, .zero = 0};
 }
 
@@ -111,7 +111,7 @@ const linalg::Report &Augmented::do_factor(linalg::LinearSolver &solver,
 {
     slacks_.load(matrix);
     const linalg::Report &report = solver.factor(matrix, timing, deadline);
-    exact_ = report.claim == linalg::Report::Claim::Exact;
+    unchanged_ = report.claim != linalg::Report::Claim::None && report.perturbed == 0;
     do_aim(kept_);
     return report;
 }
@@ -172,7 +172,7 @@ void Augmented::Recovered::solve(linalg::Block &block, Timing timing)
 {
     augmented_.right_ = block;
     solver_.solve(linalg::Part::All, block, timing);
-    if (!augmented_.exact_)
+    if (!augmented_.unchanged_)
     {
         return;
     }

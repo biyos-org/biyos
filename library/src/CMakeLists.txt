@@ -291,6 +291,10 @@ add_library(biyos_internal ${internal_kind}
     ipm/utils/rest.cpp
     ipm/utils/trial.cpp
     linalg/bricks.cpp
+    linalg/climb/check.cpp
+    linalg/climb/climb.cpp
+    linalg/climb/drift.cpp
+    linalg/climb/ladder.cpp
     linalg/dense/cholesky.cpp
     linalg/dense/inertia.cpp
     linalg/dense/interchange.cpp
@@ -330,7 +334,10 @@ add_library(biyos_internal ${internal_kind}
     linalg/numeric/budget.cpp
     linalg/numeric/census.cpp
     linalg/numeric/entries.cpp
+    linalg/numeric/notices.cpp
     linalg/numeric/pass.cpp
+    linalg/numeric/solve/residue.cpp
+    linalg/numeric/solve/substitution.cpp
     linalg/numeric/solve/sweep.cpp
     linalg/numeric/solve/work.cpp
     linalg/numeric/stack.cpp

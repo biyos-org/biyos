@@ -89,6 +89,7 @@ using biyos::linalg::Refinement;
 using biyos::linalg::Refining;
 using biyos::linalg::Report;
 using biyos::linalg::Residual;
+using biyos::linalg::Target;
 using biyos::linalg::Tile;
 using biyos::test::Bound;
 using biyos::test::brick_name;
@@ -695,6 +696,36 @@ TEST_P(NormalTest, Hints)
     Spy spy;
     prepare(spy);
     EXPECT_EQ(spy.signs, (std::vector<std::int8_t>{1, 1, 1}));
+    EXPECT_TRUE(spy.refined);
+}
+
+TEST_P(NormalTest, Unhinted)
+{
+    Spy spy;
+    const Model &m = *model;
+    Normal plain(env->registry().make<Refining>("none", lookup),
+                 kSettings,
+                 Tolerances(lookup),
+                 std::nullopt);
+    plain.prepare(m.form, m.blocks, spy, timing);
+    EXPECT_FALSE(spy.refined);
+}
+
+TEST_P(NormalTest, Turned)
+{
+    Spy spy;
+    Model &m = *model;
+    Products products;
+    Normal system(std::make_unique<Recording>(products, Refinement::Outcome::Refused),
+                  kSettings,
+                  Tolerances(lookup),
+                  std::nullopt);
+    system.prepare(m.form, m.blocks, spy, timing);
+    ASSERT_TRUE(system.assemble(m.iterate, m.values, m.hessian, kDelta, kDelta, timing));
+    EXPECT_EQ(spy.aimed(), Target::Other);
+    system.factor(timing);
+    system.solve(m.residuals, kMu, m.direction, timing);
+    EXPECT_EQ(spy.aimed(), Target::Factored);
 }
 
 TEST_P(NormalTest, Expected)

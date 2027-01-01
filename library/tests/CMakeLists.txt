@@ -99,6 +99,7 @@ biyos_add_test(test_allocation
     linalg/utils/draws.cpp
     linalg/utils/entries.cpp
     linalg/utils/graphs.cpp
+    linalg/utils/systems/star.cpp
     linalg/utils/systems/systems.cpp
     model/evaluation/test_allocation.cpp
     model/test_allocation.cpp
@@ -360,6 +361,8 @@ biyos_add_test(test_linalg
     linalg/test_ruiz.cpp
     linalg/test_scale.cpp
     linalg/test_systems.cpp
+    linalg/climb/test_drift.cpp
+    linalg/climb/test_ladder.cpp
     linalg/dense/test_cholesky.cpp
     linalg/dense/test_interchange.cpp
     linalg/dense/test_parts.cpp
@@ -369,6 +372,7 @@ biyos_add_test(test_linalg
     linalg/factor/test_factor.cpp
     linalg/factor/test_lapack.cpp
     linalg/factor/test_multifrontal.cpp
+    linalg/factor/test_refined.cpp
     linalg/factor/test_report.cpp
     linalg/factor/test_role.cpp
     linalg/factor/utils/factors.cpp
@@ -392,6 +396,7 @@ biyos_add_test(test_linalg
     linalg/lu/utils/state.cpp
     linalg/numeric/test_budget.cpp
     linalg/numeric/test_entries.cpp
+    linalg/numeric/test_residue.cpp
     linalg/numeric/test_split.cpp
     linalg/numeric/test_stack.cpp
     linalg/numeric/test_store.cpp
@@ -399,6 +404,7 @@ biyos_add_test(test_linalg
     linalg/numeric/test_work.cpp
     linalg/shelves/test_layout.cpp
     linalg/shelves/test_pending.cpp
+    linalg/shelves/test_quota.cpp
     linalg/shelves/test_reserve.cpp
     linalg/order/test_matched.cpp
     linalg/pivot/test_contract.cpp
@@ -406,6 +412,7 @@ biyos_add_test(test_linalg
     linalg/pivot/test_pivot.cpp
     linalg/pivot/test_quasidefinite.cpp
     linalg/pivot/test_threshold.cpp
+    linalg/pivot/test_weak.cpp
     linalg/pivot/utils/harness.cpp
     linalg/product/test_absorb.cpp
     linalg/product/test_product.cpp
@@ -445,6 +452,7 @@ biyos_add_test(test_linalg
     linalg/utils/symbolic/exact.cpp
     linalg/utils/symbolic/simulation.cpp
     linalg/utils/systems/spectrum.cpp
+    linalg/utils/systems/star.cpp
     linalg/utils/systems/systems.cpp
     linalg/utils/tiles/front.cpp
     linalg/utils/tiles/naive.cpp
@@ -670,6 +678,7 @@ target_link_libraries(test_branch PRIVATE biyos_internal)
 
 biyos_add_test(test_capi
     capi/bricks/test_bricks.cpp
+    capi/bricks/test_claim.cpp
     capi/bricks/test_factor.cpp
     capi/bricks/test_reader.cpp
     capi/bricks/test_report.cpp

@@ -40,6 +40,11 @@ void Refiner::forget() noexcept
     refining_->forget();
 }
 
+bool Refiner::refines() const noexcept
+{
+    return settings_.cap > 0 && refining_->refines();
+}
+
 std::optional<linalg::Refinement> Refiner::solve(const Residuals &residuals,
                                                  const Leeway::Grant *leeway,
                                                  Real mu,

@@ -34,6 +34,7 @@ struct Tree
     Sources sources;
     std::vector<Offset> flops;
     Statistics statistics;
+    Costs costs;
     Real slack;
 };
 

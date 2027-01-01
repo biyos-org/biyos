@@ -34,6 +34,13 @@ struct Hints
     std::span<const Index> pairs{};
     std::span<const Index> order{};
     std::span<const Real> scale{};
+    bool refined = false;
+};
+
+enum class Target
+{
+    Factored,
+    Other,
 };
 
 struct Side
@@ -103,6 +110,10 @@ class LinearSolver : public Brick
                       std::span<Real> solution,
                       Timing timing);
     bool improve();
+    void aim(Target target) noexcept;
+
+  protected:
+    Target target() const noexcept;
 
   private:
     virtual void do_analyse(const Pattern &pattern,
@@ -126,6 +137,7 @@ class LinearSolver : public Brick
     Offset entries_ = 0;
     bool analysed_ = false;
     bool factored_ = false;
+    Target target_ = Target::Factored;
     Report report_{};
 };
 

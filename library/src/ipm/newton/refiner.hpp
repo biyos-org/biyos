@@ -24,6 +24,7 @@ class Refiner
 
     void prepare(Index size, Scaling &scaling);
     void forget() noexcept;
+    bool refines() const noexcept;
     std::optional<linalg::Refinement> solve(const Residuals &residuals,
                                             const Leeway::Grant *leeway,
                                             Real mu,

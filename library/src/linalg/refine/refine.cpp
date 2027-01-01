@@ -98,6 +98,11 @@ void Refining::forget() noexcept
     weighed_ = false;
 }
 
+bool Refining::refines() const noexcept
+{
+    return true;
+}
+
 void Refining::weigh(const Operator &a)
 {
     if (!weighed_)

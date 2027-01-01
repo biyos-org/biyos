@@ -36,11 +36,20 @@ enum class Pivot
     Two,
 };
 
+enum class Grade
+{
+    Refused,
+    Weak,
+    Strict,
+};
+
 struct Choice
 {
     Pivot pivot;
     Index column;
     Index partner;
+    Grade grade = Grade::Refused;
+    Real growth = 0.0;
 };
 
 struct Pair
@@ -53,6 +62,7 @@ struct Pair
 struct Test
 {
     Real u;
+    Real weak;
     std::span<const Real> floors;
     std::span<const Index> permutation;
 
@@ -115,76 +125,114 @@ bool limited(Real largest, Real pivot, Real u) noexcept
     return u * largest < pivot && std::isfinite(largest / pivot);
 }
 
-bool bounded(const Pair &pair, Real column, Real row, Real u, Real floor) noexcept
+Grade grade_of(Real largest, Real pivot, const Test &test) noexcept
 {
-    const Real determinant = std::abs(pair.first * pair.second - 1.0) * std::abs(pair.below);
-    const Real first = std::abs(pair.first) * column + row;
-    const Real second = column + std::abs(pair.second) * row;
-    return determinant > floor && limited(first, determinant, u) && limited(second, determinant, u);
+    if (limited(largest, pivot, test.u))
+    {
+        return Grade::Strict;
+    }
+    return limited(largest, pivot, test.weak) ? Grade::Weak : Grade::Refused;
 }
 
-bool accepts_pair(Tile<const Real> a, Index k, Index c, Index r, const Test &test)
+Choice single(Tile<const Real> a, Index c, Real largest, const Test &test) noexcept
 {
+    const Real diagonal = std::abs(a.at(c, c));
+    const Grade grade =
+        diagonal > test.floor(c) ? grade_of(largest, diagonal, test) : Grade::Refused;
+    if (grade == Grade::Refused)
+    {
+        return {.pivot = Pivot::None, .column = c, .partner = kNone};
+    }
+    return {.pivot = Pivot::One,
+            .column = c,
+            .partner = kNone,
+            .grade = grade,
+            .growth = largest * (largest / diagonal)};
+}
+
+Choice paired(Tile<const Real> a, Index k, Index c, Index r, const Test &test) noexcept
+{
+    const Choice none{.pivot = Pivot::None, .column = c, .partner = kNone};
     const Real diagonal = a.at(c, c);
     const Real other = a.at(r, r);
     const Real below = entry(a, r, c);
     if (!dominated(diagonal, other, below))
     {
-        return false;
+        return none;
     }
     const Pair pair{.first = other / below, .second = diagonal / below, .below = below};
-    const Real floor = (std::max)(test.floor(c), test.floor(r));
-    return bounded(pair, largest_off(a, k, c, r), largest_off(a, k, r, c), test.u, floor);
+    const Real determinant = std::abs(pair.first * pair.second - 1.0) * std::abs(pair.below);
+    if (!(determinant > (std::max)(test.floor(c), test.floor(r))))
+    {
+        return none;
+    }
+    const Real column = largest_off(a, k, c, r);
+    const Real row = largest_off(a, k, r, c);
+    const Real first = std::abs(pair.first) * column + row;
+    const Real second = column + std::abs(pair.second) * row;
+    const Grade grade =
+        (std::min)(grade_of(first, determinant, test), grade_of(second, determinant, test));
+    if (grade == Grade::Refused)
+    {
+        return none;
+    }
+    return {.pivot = Pivot::Two,
+            .column = c,
+            .partner = r,
+            .grade = grade,
+            .growth = column * (first / determinant) + row * (second / determinant)};
+}
+
+Choice better(const Choice &a, const Choice &b) noexcept
+{
+    if (a.grade != b.grade)
+    {
+        return a.grade > b.grade ? a : b;
+    }
+    return b.growth < a.growth ? b : a;
 }
 
 Choice tried(Window &window, Tile<const Real> a, Index c, const Test &test)
 {
     const Index k = window.first();
     const Choice none{.pivot = Pivot::None, .column = c, .partner = kNone};
-    const Real diagonal = std::abs(a.at(c, c));
     const Real largest = largest_between(a, c, k, a.rows());
-    const Real top = larger(largest, diagonal);
+    const Real top = larger(largest, std::abs(a.at(c, c)));
     if (!std::isfinite(top))
     {
         return none;
     }
-    const Real floor = test.floor(c);
-    if (top <= floor)
+    if (top <= test.floor(c))
     {
-        return {.pivot = Pivot::Zero, .column = c, .partner = kNone};
+        return {.pivot = Pivot::Zero, .column = c, .partner = kNone, .grade = Grade::Strict};
     }
-    if (diagonal > floor && limited(largest, diagonal, test.u))
+    const Choice one = single(a, c, largest, test);
+    if (one.grade == Grade::Strict)
     {
-        return {.pivot = Pivot::One, .column = c, .partner = kNone};
+        return one;
     }
     const Index r = partner_of(a, k, c, test.permutation);
-    if (r == kNone)
-    {
-        return none;
-    }
-    const Index partner = window.bring(r);
-    if (!accepts_pair(a, k, c, partner, test))
-    {
-        return none;
-    }
-    return {.pivot = Pivot::Two, .column = c, .partner = partner};
+    return r == kNone ? one : better(one, paired(a, k, c, window.bring(r), test));
 }
 
 Choice chosen(Window &window, Turns &turns, Tile<const Real> a, const Test &test)
 {
+    Choice best{.pivot = Pivot::None, .column = kNone, .partner = kNone};
     while (true)
     {
         const Index next = turns.next(test.permutation, window.first(), window.end());
         if (next == kNone)
         {
-            return {.pivot = Pivot::None, .column = kNone, .partner = kNone};
+            return best;
         }
-        const Choice choice = tried(window, a, window.bring(next), test);
-        if (choice.pivot != Pivot::None)
+        const Index c = window.bring(next);
+        const Choice choice = tried(window, a, c, test);
+        if (choice.grade == Grade::Strict)
         {
             return choice;
         }
-        turns.refuse(test.permutation[to_size(choice.column)], window.first());
+        best = better(best, choice);
+        turns.refuse(test.permutation[to_size(c)], window.first());
     }
 }
 
@@ -268,7 +316,10 @@ Elimination Threshold::do_eliminate(Kernel &kernel, Front front, Signs, const Se
     const std::span<Index> permutation = std::span(permutation_).first(summed);
     const std::span<const Real> floors = std::span(floors_).first(summed);
     Window window(kernel, a, permutation, panel_);
-    const Test test{.u = settings.u, .floors = floors, .permutation = permutation};
+    const Test test{.u = settings.u,
+                    .weak = settings.weak.value_or(settings.u),
+                    .floors = floors,
+                    .permutation = permutation};
     Counts counts{};
     Index pivots = 0;
     while (true)
@@ -290,6 +341,7 @@ Elimination Threshold::do_eliminate(Kernel &kernel, Front front, Signs, const Se
             window.eliminate(pivot_at(a, k, size_of(choice.pivot), pivots));
         }
         count(counts, choice.pivot, main_[to_size(k)]);
+        counts.weak += choice.grade == Grade::Weak ? 1 : 0;
         ++pivots;
     }
     window.flush();

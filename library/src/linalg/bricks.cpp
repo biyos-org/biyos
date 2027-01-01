@@ -88,7 +88,8 @@ std::unique_ptr<LinearSolver> make_multifrontal(const Registry &registry,
     return std::make_unique<Multifrontal>(std::move(bricks),
                                           settings,
                                           symbolic::Settings{},
-                                          threads);
+                                          threads,
+                                          lookup.get_int(Option::Seed));
 }
 
 std::unique_ptr<Kernel> make_native(const Lookup &)
@@ -112,7 +113,7 @@ std::unique_ptr<Refining> make_classic(const Lookup &)
 }
 
 constexpr std::array kRuizOptions{Option::ScaleRuizSweeps, Option::ScaleRuizTol};
-constexpr std::array kPivotOptions{Option::PivotThresholdU};
+constexpr std::array kPivotOptions{Option::PivotThresholdU, Option::Seed};
 
 }
 

@@ -13,6 +13,11 @@
 namespace biyos::linalg
 {
 
+bool Unrefined::refines() const noexcept
+{
+    return false;
+}
+
 void Unrefined::reserve(Index, Index) {}
 
 Refinement Unrefined::do_refine(const Operator &a,

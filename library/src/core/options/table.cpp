@@ -201,7 +201,10 @@ constexpr std::array kTable{
         .name = "la_pivtol",
         .scope = Scope::Model,
         .rule = DoubleRule{.default_value = 1e-2, .lower = kTiniest, .upper = 0.5},
-        .doc = "Threshold u of the threshold pivoting: every entry of L is at most 1/u in size.",
+        .doc =
+            "Threshold u of the threshold pivoting: every entry of L is at most 1/u in size. "
+            "Where that delays many pivots, an interior point method that refines its solves also "
+            "takes smaller ones, as long as a check finds the factor accurate.",
         .versions = {.since = {0, 1, 0}},
     },
     OptionSpec{

@@ -9,6 +9,7 @@
 #include "linalg/kernel/kernel.hpp"
 
 #include <memory>
+#include <optional>
 #include <span>
 #include <string_view>
 
@@ -32,6 +33,7 @@ struct Counts
     Index pairs;
     Index perturbed;
     Index nonfinite;
+    Index weak;
 };
 
 struct Elimination
@@ -60,6 +62,7 @@ class Pivoting : public Brick
         Real u;
         Real small;
         Real delta;
+        std::optional<Real> weak = {};
     };
 
     virtual Capabilities capabilities() const noexcept = 0;

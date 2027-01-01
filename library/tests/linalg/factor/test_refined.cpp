@@ -1,0 +1,516 @@
+#include "linalg/factor/multifrontal.hpp"
+
+#include "core/env/env.hpp"
+#include "core/env/pool.hpp"
+#include "core/events/event.hpp"
+#include "core/numbers.hpp"
+#include "core/options/lookup.hpp"
+#include "core/timing/deadline.hpp"
+#include "core/timing/timer.hpp"
+#include "entries.hpp"
+#include "factors.hpp"
+#include "harness.hpp"
+#include "linalg/factor/factor.hpp"
+#include "linalg/kernel/native.hpp"
+#include "linalg/order/amd.hpp"
+#include "linalg/pivot/pivot.hpp"
+#include "linalg/pivot/threshold.hpp"
+#include "linalg/scale/none.hpp"
+#include "linalg/sparse/block.hpp"
+#include "linalg/sparse/matrix.hpp"
+#include "linalg/symbolic/merge.hpp"
+#include "solutions.hpp"
+#include "star.hpp"
+#include "symbolic/costs.hpp"
+#include "systems.hpp"
+
+#include <gtest/gtest.h>
+
+#include <algorithm>
+#include <cmath>
+#include <cstddef>
+#include <cstdint>
+#include <memory>
+#include <string>
+#include <string_view>
+#include <utility>
+#include <vector>
+
+namespace
+{
+
+using biyos::Deadline;
+using biyos::Env;
+using biyos::Event;
+using biyos::EventKind;
+using biyos::EventLevel;
+using biyos::Field;
+using biyos::Index;
+using biyos::Lookup;
+using biyos::Pool;
+using biyos::Real;
+using biyos::Timing;
+using biyos::TimingTree;
+using biyos::to_index;
+using biyos::linalg::Amd;
+using biyos::linalg::Block;
+using biyos::linalg::Inertia;
+using biyos::linalg::LinearSolver;
+using biyos::linalg::Matrix;
+using biyos::linalg::Multifrontal;
+using biyos::linalg::Native;
+using biyos::linalg::Part;
+using biyos::linalg::Pivoting;
+using biyos::linalg::Report;
+using biyos::linalg::Target;
+using biyos::linalg::Threads;
+using biyos::linalg::Threshold;
+using biyos::linalg::Unscaled;
+using biyos::linalg::symbolic::Costs;
+using biyos::test::assemble;
+using biyos::test::Entry;
+using biyos::test::kUnmerged;
+using biyos::test::Star;
+using biyos::test::stars;
+using biyos::test::stored_bits;
+
+constexpr Pivoting::Settings kSettings{.u = 1e-3, .small = 2.2e-14, .delta = 1e-8};
+constexpr std::size_t kPool = 8;
+constexpr std::size_t kMany = 64;
+constexpr int kPatience = 50;
+constexpr std::size_t kThreads[] = {2, 4, 8};
+constexpr Real kFourDigits = 1e-4;
+constexpr Real kSevenDigits = 1e-7;
+constexpr Costs kSolving{.front = 0, .block = 0, .addition = 0, .fill = 0, .solve = 100};
+constexpr std::string_view kOver = "factor over its quota";
+constexpr std::string_view kRefused = "weak pivots refused";
+
+constexpr Star kDear{.leaves = 200, .border = 1, .pivot = 1e-4, .corner = 1.0};
+constexpr Star kSmall{.leaves = 10, .border = 1, .pivot = 1e-4, .corner = 1.0};
+constexpr Star kPoor{.leaves = 2, .border = 2, .pivot = 3e-8, .corner = 2.3e-8};
+constexpr Star kLost{.leaves = 2, .border = 2, .pivot = 3e-8, .corner = 2e-9};
+constexpr Star kTwins{.leaves = 2, .border = 2, .pivot = 3e-8, .corner = 0.0};
+constexpr Star kHidden{.leaves = 2, .border = 2, .pivot = 3e-8, .corner = 1e-9};
+constexpr Star kFaint{.leaves = 2, .border = 2, .pivot = 3e-8, .corner = 2.3e-4};
+
+Matrix dear()
+{
+    return stars(std::vector<Star>{kDear});
+}
+
+Matrix poor()
+{
+    return stars(std::vector<Star>{kDear, kPoor});
+}
+
+Matrix faint()
+{
+    return stars(std::vector<Star>{kDear, kFaint});
+}
+
+Matrix easy()
+{
+    const Star plain{.leaves = kDear.leaves, .border = 1, .pivot = 1.0, .corner = 1.0};
+    return stars(std::vector<Star>{plain, kFaint});
+}
+
+Matrix wide()
+{
+    return stars(std::vector<Star>(16, kDear));
+}
+
+Matrix calm()
+{
+    const Star plain{.leaves = 200, .border = 1, .pivot = 1.0, .corner = 1.0};
+    const Star pair{.leaves = 2, .border = 2, .pivot = 1.0, .corner = 0.5};
+    return stars(std::vector<Star>{plain, pair});
+}
+
+Matrix vast()
+{
+    const Real large = 1e302;
+    const Real small = 1e295;
+    const Index top = 3;
+    std::vector<Entry> entries{{top, top, large}};
+    for (Index leaf = 0; leaf < top; ++leaf)
+    {
+        entries.push_back({leaf, leaf, small});
+        entries.push_back({top, leaf, large});
+    }
+    const Index hub = top + 1 + kDear.leaves;
+    for (Index leaf = top + 1; leaf < hub; ++leaf)
+    {
+        entries.push_back({leaf, leaf, kDear.pivot});
+        entries.push_back({hub, leaf, 1.0});
+    }
+    entries.push_back({hub, hub, kDear.corner});
+    return assemble(hub + 1, std::move(entries));
+}
+
+Real distance(const Block &a, const Block &b)
+{
+    Real largest = 0.0;
+    for (std::size_t k = 0; k < a.values().size(); ++k)
+    {
+        largest = (std::max)(largest, std::abs(a.values()[k] - b.values()[k]));
+    }
+    return largest;
+}
+
+class RefinedTest : public testing::Test
+{
+  protected:
+    void SetUp() override
+    {
+        const auto add = [this](const Event &event) { events_.push_back(event); };
+        env_.events().add_hook(EventKind::Message, EventLevel::Debug, add);
+    }
+
+    struct Build
+    {
+        std::size_t threads = 1;
+        int seed = 0;
+        Real u = kSettings.u;
+        Costs costs = kUnmerged;
+    };
+
+    std::unique_ptr<Multifrontal> made(const Build &build)
+    {
+        Pivoting::Settings settings = kSettings;
+        settings.u = build.u;
+        return std::make_unique<Multifrontal>(
+            Multifrontal::Bricks{.scaling = std::make_unique<Unscaled>(),
+                                 .ordering = std::make_unique<Amd>(),
+                                 .pivoting = std::make_unique<Threshold>(),
+                                 .kernel = std::make_unique<Native>()},
+            settings,
+            biyos::linalg::symbolic::Settings{.costs = build.costs, .slack = 0.0},
+            Threads{.pool = pool_, .count = build.threads, .grain = 1},
+            build.seed);
+    }
+
+    std::unique_ptr<Multifrontal> analysed(const Matrix &a, bool refined)
+    {
+        return analysed(a, refined, Build{});
+    }
+
+    std::unique_ptr<Multifrontal> analysed(const Matrix &a, bool refined, const Build &build)
+    {
+        auto solver = made(build);
+        solver->analyse(a.pattern(), {.refined = refined}, timing_);
+        return solver;
+    }
+
+    Report factored(Multifrontal &solver, const Matrix &a)
+    {
+        return solver.factor(a.values(), timing_);
+    }
+
+    void expect_solved(Multifrontal &solver, const Matrix &a)
+    {
+        const Block x = biyos::test::sides(a.pattern().size(), 2);
+        EXPECT_LT(distance(solved(solver, a, x), x), kFourDigits);
+    }
+
+    Block solved(Multifrontal &solver, const Matrix &a, const Block &x)
+    {
+        Block found = biyos::test::applied(a, x);
+        solver.solve(Part::All, found, timing_);
+        return found;
+    }
+
+    std::string field(std::string_view text, std::string_view name) const
+    {
+        const auto event = std::ranges::find(events_, text, &Event::text);
+        if (event == events_.end())
+        {
+            return {};
+        }
+        const auto found = std::ranges::find(event->fields, name, &Field::name);
+        return found == event->fields.end() ? std::string() : std::string(found->value);
+    }
+
+    std::ptrdiff_t count(std::string_view text) const
+    {
+        return std::ranges::count(events_, text, &Event::text);
+    }
+
+    Env env_;
+    Pool pool_{kPool};
+    TimingTree tree_;
+    Timing timing_{env_.stream(), tree_};
+    std::vector<Event> events_;
+};
+
+}
+
+TEST_F(RefinedTest, Undelayed)
+{
+    const Matrix a = dear();
+    const auto solver = analysed(a, true);
+    const Report report = factored(*solver, a);
+    EXPECT_EQ(report.claim, Report::Claim::Perturbed);
+    EXPECT_EQ(report.perturbed, 0);
+    EXPECT_EQ(report.delayed, 0);
+    EXPECT_EQ(report.inertia, (Inertia{.positive = 200, .negative = 1, .zero = 0}));
+    expect_solved(*solver, a);
+    EXPECT_GT(factored(*analysed(a, false), a).delayed, 0);
+}
+
+TEST_F(RefinedTest, Raised)
+{
+    const Matrix a = poor();
+    const auto solver = analysed(a, true);
+    const Report report = factored(*solver, a);
+    EXPECT_GT(report.delayed, 0);
+    EXPECT_LE(report.delayed, kPoor.leaves + kPoor.border);
+    EXPECT_EQ(report.inertia, (Inertia{.positive = 203, .negative = 2, .zero = 0}));
+    EXPECT_EQ(count(kRefused), 1);
+    expect_solved(*solver, a);
+}
+
+TEST_F(RefinedTest, Beyond)
+{
+    std::vector<Star> shapes(kMany, kLost);
+    shapes.push_back(kDear);
+    const Matrix a = stars(shapes);
+    const auto solver = analysed(a, true);
+    const auto strict = analysed(a, false);
+    factored(*solver, a);
+    factored(*strict, a);
+    EXPECT_EQ(stored_bits(solver->factors()), stored_bits(strict->factors()));
+    EXPECT_EQ(count(kRefused), 1);
+}
+
+TEST_F(RefinedTest, Corrected)
+{
+    for (const Real corner : {2.3e-6, 2.3e-4, 2.3e-3})
+    {
+        const Star faint{.leaves = 2, .border = 2, .pivot = 3e-8, .corner = corner};
+        const Matrix a = stars(std::vector<Star>{kDear, faint});
+        const auto solver = analysed(a, true);
+        EXPECT_EQ(factored(*solver, a).delayed, 0);
+        const Block x = biyos::test::sides(a.pattern().size(), 2);
+        const Block plain = solved(*solver, a, x);
+        solver->aim(Target::Other);
+        const Block corrected = solved(*solver, a, x);
+        EXPECT_GT(distance(plain, x), kSevenDigits);
+        EXPECT_LT(distance(corrected, x), kSevenDigits);
+    }
+}
+
+TEST_F(RefinedTest, Uncorrected)
+{
+    const Matrix trusted = faint();
+    const Matrix hidden = stars(std::vector<Star>{kDear, kHidden});
+    const Block x = biyos::test::sides(trusted.pattern().size(), 1);
+    const auto solver = analysed(trusted, true);
+    const auto strict = analysed(trusted, false);
+    factored(*solver, trusted);
+    const Block plain = solved(*solver, trusted, x);
+    solver->aim(Target::Other);
+    EXPECT_GT(distance(solved(*solver, trusted, x), plain), 0.0);
+    factored(*solver, hidden);
+    EXPECT_EQ(count(kRefused), 1);
+    factored(*strict, hidden);
+    EXPECT_EQ(distance(solved(*solver, hidden, x), solved(*strict, hidden, x)), 0.0);
+}
+
+TEST_F(RefinedTest, Singular)
+{
+    const Matrix a = stars(std::vector<Star>{kDear, kTwins});
+    const auto solver = analysed(a, true);
+    const Report report = factored(*solver, a);
+    EXPECT_EQ(report.claim, Report::Claim::Perturbed);
+    EXPECT_EQ(report.inertia, factored(*analysed(a, false), a).inertia);
+    EXPECT_EQ(report.inertia.zero, 1);
+    EXPECT_EQ(report.delayed, 0);
+    EXPECT_EQ(count(kRefused), 0);
+}
+
+TEST_F(RefinedTest, Regular)
+{
+    const Matrix singular = stars(std::vector<Star>{kDear, kTwins});
+    const Matrix regular = stars(std::vector<Star>{kDear, kPoor});
+    const auto solver = analysed(singular, true);
+    EXPECT_EQ(factored(*solver, singular).inertia.zero, 1);
+    EXPECT_EQ(factored(*solver, regular).inertia.zero, 0);
+    expect_solved(*solver, regular);
+}
+
+TEST_F(RefinedTest, Hidden)
+{
+    const Matrix a = stars(std::vector<Star>{kDear, kHidden});
+    const auto solver = analysed(a, true);
+    const auto strict = analysed(a, false);
+    const Report report = factored(*solver, a);
+    EXPECT_EQ(report.claim, Report::Claim::Exact);
+    EXPECT_EQ(report.inertia, factored(*strict, a).inertia);
+    EXPECT_EQ(report.inertia.zero, 0);
+    EXPECT_EQ(stored_bits(solver->factors()), stored_bits(strict->factors()));
+    EXPECT_EQ(count(kRefused), 1);
+}
+
+TEST_F(RefinedTest, Kept)
+{
+    const Matrix a = stars(std::vector<Star>(kMany, kSmall));
+    const auto solver = analysed(a, true);
+    factored(*solver, a);
+    const std::vector<std::uint64_t> first = stored_bits(solver->factors());
+    factored(*solver, a);
+    EXPECT_EQ(stored_bits(solver->factors()), first);
+    EXPECT_EQ(count(kOver), 1);
+    solver->analyse(a.pattern(), {.refined = true}, timing_);
+    factored(*solver, a);
+    EXPECT_EQ(count(kOver), 2);
+}
+
+TEST_F(RefinedTest, Dear)
+{
+    std::vector<Star> shapes(kMany, kSmall);
+    shapes.push_back(kHidden);
+    const Matrix a = stars(shapes);
+    const auto solver = analysed(a, true);
+    factored(*solver, a);
+    factored(*solver, a);
+    EXPECT_EQ(count(kOver), 1);
+    EXPECT_EQ(count(kRefused), 2);
+}
+
+TEST_F(RefinedTest, Returned)
+{
+    const Matrix a = poor();
+    const auto solver = analysed(a, true);
+    factored(*solver, a);
+    const std::string first = field(kOver, "quota");
+    events_.clear();
+    int climbs = 0;
+    while (count(kOver) == 0 && climbs < kPatience)
+    {
+        factored(*solver, a);
+        ++climbs;
+    }
+    EXPECT_LT(climbs, kPatience);
+    EXPECT_GT(std::stoll(field(kOver, "quota")), std::stoll(first));
+    factored(*solver, calm());
+    const auto strict = analysed(calm(), false);
+    factored(*strict, calm());
+    EXPECT_EQ(stored_bits(solver->factors()), stored_bits(strict->factors()));
+}
+
+TEST_F(RefinedTest, Easy)
+{
+    const Matrix a = easy();
+    const Block x = biyos::test::sides(a.pattern().size(), 1);
+    const auto solver = analysed(a, true, {.costs = kSolving});
+    solver->aim(Target::Other);
+    EXPECT_EQ(factored(*solver, faint()).delayed, 0);
+    int climbs = 0;
+    while (factored(*solver, a).delayed == 0 && climbs < kPatience)
+    {
+        solved(*solver, a, x);
+        ++climbs;
+    }
+    EXPECT_GT(climbs, 0);
+    EXPECT_LT(climbs, kPatience);
+    factored(*solver, a);
+    EXPECT_GT(factored(*solver, a).delayed, 0);
+}
+
+TEST_F(RefinedTest, Served)
+{
+    const Matrix a = easy();
+    const Block x = biyos::test::sides(a.pattern().size(), to_index(kMany));
+    const auto idle = analysed(a, true, {.costs = kSolving});
+    const auto served = analysed(a, true, {.costs = kSolving});
+    factored(*idle, faint());
+    factored(*served, faint());
+    solved(*served, faint(), x);
+    EXPECT_EQ(factored(*idle, a).delayed, 0);
+    EXPECT_GT(factored(*served, a).delayed, 0);
+}
+
+TEST_F(RefinedTest, Closed)
+{
+    const Matrix a = dear();
+    const Build build{.u = 1e-8};
+    const auto solver = analysed(a, true, build);
+    const auto strict = analysed(a, false, build);
+    for (int k = 0; k < 2; ++k)
+    {
+        EXPECT_EQ(factored(*solver, a).claim, Report::Claim::Exact);
+    }
+    factored(*strict, a);
+    EXPECT_EQ(stored_bits(solver->factors()), stored_bits(strict->factors()));
+    EXPECT_EQ(count(kOver), 0);
+}
+
+TEST_F(RefinedTest, Overflow)
+{
+    const Matrix a = vast();
+    const auto solver = analysed(a, true);
+    const Report report = factored(*solver, a);
+    EXPECT_EQ(field(kRefused, "drift"), "none");
+    EXPECT_EQ(count(kRefused), 1);
+    EXPECT_EQ(report.inertia, factored(*analysed(a, false), a).inertia);
+}
+
+TEST_F(RefinedTest, Seeded)
+{
+    const Matrix a = stars(std::vector<Star>{kDear, kLost});
+    std::vector<std::string> drifts;
+    for (const int seed : {0, 0, 1})
+    {
+        events_.clear();
+        factored(*analysed(a, true, {.seed = seed}), a);
+        drifts.push_back(field(kRefused, "drift"));
+    }
+    EXPECT_EQ(drifts[0], drifts[1]);
+    EXPECT_NE(drifts[0], drifts[2]);
+}
+
+TEST_F(RefinedTest, Cheap)
+{
+    std::size_t cheap = 0;
+    for (const biyos::test::System &system : biyos::test::mixed_systems())
+    {
+        const Matrix &a = system.matrix;
+        const auto solver = analysed(a, true);
+        const auto strict = analysed(a, false);
+        events_.clear();
+        const Report report = factored(*solver, a);
+        EXPECT_EQ(report.inertia, factored(*strict, a).inertia);
+        if (count(kOver) == 0)
+        {
+            ++cheap;
+            EXPECT_EQ(stored_bits(solver->factors()), stored_bits(strict->factors()));
+        }
+    }
+    EXPECT_GT(cheap, 0U);
+}
+
+TEST_F(RefinedTest, Threaded)
+{
+    const Matrix a = wide();
+    const auto one = analysed(a, true);
+    EXPECT_EQ(factored(*one, a).delayed, 0);
+    for (const std::size_t threads : kThreads)
+    {
+        const auto many = analysed(a, true, {.threads = threads});
+        factored(*many, a);
+        EXPECT_EQ(stored_bits(many->factors()), stored_bits(one->factors()));
+    }
+}
+
+TEST_F(RefinedTest, Interrupted)
+{
+    const Matrix a = dear();
+    const auto solver = analysed(a, true);
+    const Deadline deadline(Lookup(env_.options()), env_.clock(), env_.interrupt());
+    factored(*solver, a);
+    EXPECT_EQ(factored(*solver, a).claim, Report::Claim::Perturbed);
+    events_.clear();
+    env_.interrupt().request();
+    EXPECT_EQ(solver->factor(a.values(), timing_, &deadline).claim, Report::Claim::None);
+    EXPECT_EQ(count(kRefused), 0);
+}

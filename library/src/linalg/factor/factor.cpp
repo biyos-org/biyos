@@ -291,6 +291,16 @@ bool LinearSolver::improve()
     return do_improve();
 }
 
+void LinearSolver::aim(Target target) noexcept
+{
+    target_ = target;
+}
+
+Target LinearSolver::target() const noexcept
+{
+    return target_;
+}
+
 void LinearSolver::do_sparse(const Side &, std::span<const Index>, std::span<Real>, Timing)
 {
     throw Error(ErrorKind::Internal, "solve", "sparse_side is claimed but not provided");

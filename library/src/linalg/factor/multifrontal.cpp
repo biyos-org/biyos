@@ -1,23 +1,22 @@
 #include "linalg/factor/multifrontal.hpp"
 
-#include "core/events/event.hpp"
-#include "core/events/stream.hpp"
 #include "core/numbers.hpp"
 #include "core/options/options.hpp"
 #include "core/options/table.hpp"
-#include "core/text/text.hpp"
 #include "core/timing/timer.hpp"
 #include "linalg/dense/tile.hpp"
 #include "linalg/factor/factor.hpp"
 #include "linalg/kernel/kernel.hpp"
 #include "linalg/numeric/census.hpp"
 #include "linalg/numeric/entries.hpp"
+#include "linalg/numeric/solve/substitution.hpp"
 #include "linalg/numeric/solve/sweep.hpp"
 #include "linalg/numeric/solve/work.hpp"
 #include "linalg/numeric/store.hpp"
 #include "linalg/numeric/tally.hpp"
 #include "linalg/order/order.hpp"
 #include "linalg/pivot/pivot.hpp"
+#include "linalg/residual/symmetric.hpp"
 #include "linalg/scale/scale.hpp"
 #include "linalg/shelves/shelves.hpp"
 #include "linalg/sparse/pattern.hpp"
@@ -29,6 +28,7 @@
 
 #include <algorithm>
 #include <cstddef>
+#include <optional>
 #include <span>
 #include <utility>
 #include <variant>
@@ -47,54 +47,10 @@ Real largest_u()
     return std::get<DoubleRule>(row_of(option_table(), Option::PivotThresholdU).rule).upper;
 }
 
-void describe(Event &event, const numeric::Room &room)
-{
-    event.module = "linalg";
-    event.text = "factor storage regrown";
-    event.fields = {Field{.name = "values", .value = text_of(room.values)},
-                    Field{.name = "rows", .value = text_of(room.rows)},
-                    Field{.name = "stack", .value = text_of(room.stack)},
-                    Field{.name = "held", .value = text_of(room.held)},
-                    Field{.name = "front", .value = text_of(room.front)}};
-}
-
-struct Regrowth
-{
-    numeric::Extent extent;
-    Index columns;
-};
-
-void describe(Event &event, const Regrowth &regrowth)
-{
-    event.module = "linalg";
-    event.text = "solve workspace regrown";
-    event.fields = {Field{.name = "front", .value = text_of(regrowth.extent.front)},
-                    Field{.name = "held", .value = text_of(regrowth.extent.held)},
-                    Field{.name = "columns", .value = text_of(regrowth.columns)}};
-}
-
-template <typename Size> void announce(Stream stream, const Size &size) noexcept
-{
-    const auto fill = [&](Event &event) { describe(event, size); };
-    stream.emit(EventKind::Message, EventLevel::Info, fill);
-}
-
 numeric::Extent padded(const numeric::Extent &extent, Real slack, Index front) noexcept
 {
     const Offset held = symbolic::share_of(extent.held, slack);
     return {.front = front, .held = symbolic::saturated_sum(extent.held, held)};
-}
-
-void multiply(Tile<Real> block, std::span<const Real> scale)
-{
-    for (Index c = 0; c < block.columns(); ++c)
-    {
-        const std::span<Real> column = block.column(c);
-        for (std::size_t i = 0; i < column.size(); ++i)
-        {
-            column[i] *= scale[i];
-        }
-    }
 }
 
 }
@@ -102,8 +58,10 @@ void multiply(Tile<Real> block, std::span<const Real> scale)
 Multifrontal::Multifrontal(Bricks bricks,
                            const Pivoting::Settings &settings,
                            const symbolic::Settings &symbolic,
-                           const Threads &threads)
-    : bricks_(std::move(bricks)), settings_(settings), symbolic_(symbolic), shelves_(threads)
+                           const Threads &threads,
+                           int seed)
+    : bricks_(std::move(bricks)), settings_(settings), symbolic_(symbolic), shelves_(threads),
+      seed_(seed)
 {
 }
 
@@ -163,6 +121,14 @@ void Multifrontal::do_analyse(const Pattern &pattern,
         bricks_.scaling->prepare(n, pattern.entries());
     }
     shelves_.analyse(*tree_, *bricks_.pivoting);
+    if (hints.refined)
+    {
+        climb_.emplace().prepare(pattern_, *tree_, seed_);
+    }
+    else
+    {
+        climb_.reset();
+    }
     census_.reserve(n, to_index(tree_->nodes.size()));
     const numeric::Extent extent = numeric::extent_of(tree_->nodes, *children_);
     width_ = 1;
@@ -177,60 +143,59 @@ void Multifrontal::do_factor(std::span<const Real> values,
 {
     rescale(values, timing);
     column_largest(pattern_, values, scale_.d, references_);
-    const Timer timer(timing.stream, timing.tree, "linalg", "fronts");
-    const Job job{.tree = *tree_,
-                  .children = *children_,
-                  .entries = entries_,
-                  .input = {.values = values,
-                            .scale = scale_.d,
-                            .signs = signs_,
-                            .references = references_,
-                            .settings = settings_},
-                  .kernel = *bricks_.kernel,
-                  .deadline = deadline};
-    while (!shelves_.run(job))
+    Job job{.tree = *tree_,
+            .children = *children_,
+            .entries = entries_,
+            .input = {.values = values,
+                      .scale = scale_.d,
+                      .signs = signs_,
+                      .references = references_,
+                      .settings = settings_},
+            .kernel = *bricks_.kernel,
+            .deadline = deadline};
+    numeric::Substitution solves = substitution();
+    if (climb_)
     {
-        announce(timing.stream, shelves_.grow());
+        climb_->run({.shelves = shelves_,
+                     .job = job,
+                     .matrix = Symmetric(pattern_, values),
+                     .substitution = solves,
+                     .timing = timing});
+    }
+    else
+    {
+        shelves_.eliminate(job, timing);
     }
     numeric::fill(report, shelves_.tally(), shelves_.store());
     report.statistics = statistics_of(report.claim);
     if (report.claim != Report::Claim::None)
     {
-        widen(width_, timing.stream);
+        solves.fit(width_, timing.stream);
     }
 }
 
 void Multifrontal::do_solve(Part part, Tile<Real> block, Timing timing)
 {
+    numeric::Substitution solves = substitution();
     if (block.columns() > width_)
     {
-        widen(block.columns(), timing.stream);
+        width_ = block.columns();
+        solves.fit(width_, timing.stream);
     }
+    if (climb_ && part == Part::All)
+    {
+        climb_->solve(pattern_, block, target(), solves, timing);
+        return;
+    }
+    solves.run(part, block, timing);
+}
+
+numeric::Substitution Multifrontal::substitution() noexcept
+{
     const numeric::Factors factors{.tree = *tree_,
                                    .children = *children_,
                                    .store = shelves_.store()};
-    numeric::Sweep sweep(factors, *bricks_.kernel, work_);
-    switch (part)
-    {
-    case Part::All:
-        lower(sweep, block, timing);
-        sweep.divide(block, timing);
-        upper(sweep, block, timing);
-        return;
-    case Part::Lower:
-        lower(sweep, block, timing);
-        return;
-    case Part::Diagonal:
-        sweep.divide(block, timing);
-        return;
-    case Part::Upper:
-        upper(sweep, block, timing);
-        return;
-    case Part::DiagonalUpper:
-        sweep.divide(block, timing);
-        upper(sweep, block, timing);
-        return;
-    }
+    return {factors, *bricks_.kernel, scale_.d, work_};
 }
 
 bool Multifrontal::do_improve()
@@ -265,28 +230,6 @@ symbolic::Statistics Multifrontal::statistics_of(Report::Claim claim)
         return tree_->statistics;
     }
     return census_.take(*tree_, shelves_.store(), shelves_.peak());
-}
-
-void Multifrontal::lower(numeric::Sweep &sweep, Tile<Real> block, const Timing &timing)
-{
-    multiply(block, scale_.d);
-    sweep.forward(block, timing);
-}
-
-void Multifrontal::upper(numeric::Sweep &sweep, Tile<Real> block, const Timing &timing)
-{
-    sweep.backward(block, timing);
-    multiply(block, scale_.d);
-}
-
-void Multifrontal::widen(Index width, Stream stream)
-{
-    const numeric::Extent extent = numeric::extent_of(shelves_.store(), *children_);
-    if (work_.grow(extent, width))
-    {
-        announce(stream, Regrowth{.extent = extent, .columns = width});
-    }
-    width_ = width;
 }
 
 void Multifrontal::rescale(std::span<const Real> values, Timing timing)

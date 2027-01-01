@@ -56,23 +56,30 @@ void check_front(const Front &front, Signs signs)
     }
 }
 
-void check_range(const std::string &name, Real value, Option option)
+void check_between(const std::string &name, Real value, Real lower, Real upper)
 {
-    const DoubleRule &rule = std::get<DoubleRule>(row_of(option_table(), option).rule);
-    if (!(value >= rule.lower && value <= rule.upper))
+    if (!(value >= lower && value <= upper))
     {
-        refuse(name + " is " + text_of(value) + ", outside " + interval_of(rule.lower, rule.upper));
+        refuse(name + " is " + text_of(value) + ", outside " + interval_of(lower, upper));
     }
+}
+
+const DoubleRule &rule_of(Option option)
+{
+    return std::get<DoubleRule>(row_of(option_table(), option).rule);
 }
 
 void check_settings(const Pivoting::Settings &settings)
 {
-    check_range("u", settings.u, Option::PivotThresholdU);
+    const DoubleRule &threshold = rule_of(Option::PivotThresholdU);
+    const DoubleRule &delta = rule_of(Option::PivotQuasidefiniteDelta);
+    check_between("u", settings.u, threshold.lower, threshold.upper);
+    check_between("weak", settings.weak.value_or(settings.u), threshold.lower, settings.u);
     if (!(settings.small >= 0.0 && std::isfinite(settings.small)))
     {
         refuse("small is " + text_of(settings.small) + ", not finite and nonnegative");
     }
-    check_range("delta", settings.delta, Option::PivotQuasidefiniteDelta);
+    check_between("delta", settings.delta, delta.lower, delta.upper);
 }
 
 Report::Claim claim_of(const Elimination &elimination, Index summed, bool delays) noexcept

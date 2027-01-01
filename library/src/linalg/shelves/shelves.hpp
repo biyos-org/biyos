@@ -3,6 +3,9 @@
 #include "core/env/fault.hpp"
 #include "core/env/pool.hpp"
 #include "core/numbers.hpp"
+#include "core/numeric/limits.hpp"
+#include "core/timing/deadline.hpp"
+#include "core/timing/timer.hpp"
 #include "linalg/kernel/kernel.hpp"
 #include "linalg/numeric/budget.hpp"
 #include "linalg/numeric/entries.hpp"
@@ -31,6 +34,7 @@ struct Job
     numeric::Input input;
     Kernel &kernel;
     const Deadline *deadline;
+    Offset quota = kLargestOffset;
 };
 
 struct Threads
@@ -48,12 +52,16 @@ class Shelves
     void analyse(const symbolic::Tree &tree, const Pivoting &pivoting);
 
     bool run(const Job &job);
+    void eliminate(const Job &job, Timing timing);
     numeric::Room grow();
     numeric::Room reserved() const noexcept;
     numeric::Tally tally() const noexcept;
 
     const numeric::Store &store() const noexcept;
     Offset peak() const noexcept;
+    Offset opened() const noexcept;
+    bool spent() const noexcept;
+    bool interrupted() const noexcept;
     Index front() const noexcept;
 
   private:
@@ -73,7 +81,7 @@ class Shelves
         void operator()(std::size_t task, std::size_t worker) const noexcept;
     };
 
-    numeric::Outcome pass(const Job &job, Index shelf, Lane &lane, Kernel &kernel);
+    numeric::Outcome pass(const Job &job, Index shelf, Lane &lane, Kernel &kernel, Offset quota);
     Lane &lane_of(std::size_t task, std::size_t worker) noexcept;
     bool unfinished() const noexcept;
     bool task(Index shelf) const noexcept;

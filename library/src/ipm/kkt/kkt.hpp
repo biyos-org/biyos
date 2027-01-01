@@ -76,6 +76,8 @@ class Kkt : public Brick
         Factored,
     };
 
+    void aim(Delta kept);
+    void tell(Delta kept) noexcept;
     void require(Stage stage, std::string_view operation, std::string_view after) const;
     const Leeway::Grant *leeway(const Residuals &residuals) noexcept;
     bool withdraws();

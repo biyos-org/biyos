@@ -47,7 +47,8 @@ class FactorClaim(IntEnum):
     EXACT
         No pivot was changed: the factor is of the matrix given.
     PERTURBED
-        Some pivots were changed: the factor is of a nearby matrix.
+        The factor is of a nearby matrix, and its counts are not proved for
+        the matrix given. ``perturbed`` of 0 says that no pivot was changed.
     """
 
     NONE = 0

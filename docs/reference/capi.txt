@@ -3652,7 +3652,7 @@ since 0.1.0
 table Linear solver claims
 value BIYOS_LDLCLM_NONE The factor proves nothing: the counts are not to be trusted.
 value BIYOS_LDLCLM_EXACT No pivot was changed: the factor is of the matrix given, and `npert` is 0.
-value BIYOS_LDLCLM_NEAR Some pivots were changed: the factor is of a nearby matrix, `npert` counting the changes.
+value BIYOS_LDLCLM_NEAR The factor is of a nearby matrix, and its counts are not proved for the matrix given. `npert` is the number of pivots that were changed. With 0 none was, and the interior point method uses the solutions as it uses those of an exact factor: it takes the multiplier of a constraint from the equation of its slack where that is the more accurate.
 since 0.1.0
 
 function BIYOS_addenvldl

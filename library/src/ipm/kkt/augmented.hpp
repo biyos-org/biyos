@@ -97,7 +97,7 @@ class Augmented final : public Kkt
     std::vector<Real> unshifted_;
     Delta kept_{};
     linalg::Block right_{0, 1};
-    bool exact_ = false;
+    bool unchanged_ = false;
 };
 
 }

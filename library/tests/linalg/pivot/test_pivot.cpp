@@ -147,6 +147,14 @@ TEST(PivotTest, Settings)
     EXPECT_EQ(refused(front, {}, {.u = 0.0, .small = 0.0, .delta = 1.0}), u + "0" + unit);
     EXPECT_EQ(refused(front, {}, {.u = 0.6, .small = 0.0, .delta = 1.0}), u + "0.6" + unit);
     EXPECT_EQ(refused(front, {}, {.u = kNan, .small = 0.0, .delta = 1.0}), u + "nan" + unit);
+    const std::string weak = "invalid argument: pivoting: weak is ";
+    const std::string below = ", outside [5e-324, 0.1]";
+    EXPECT_EQ(refused(front, {}, {.u = 0.1, .small = 0.0, .delta = 1.0, .weak = 0.0}),
+              weak + "0" + below);
+    EXPECT_EQ(refused(front, {}, {.u = 0.1, .small = 0.0, .delta = 1.0, .weak = 0.2}),
+              weak + "0.2" + below);
+    EXPECT_EQ(refused(front, {}, {.u = 0.1, .small = 0.0, .delta = 1.0, .weak = kNan}),
+              weak + "nan" + below);
     EXPECT_EQ(refused(front, {}, {.u = 0.1, .small = -1e-30, .delta = 1.0}),
               small + "-1e-30, not finite and nonnegative");
     EXPECT_EQ(refused(front, {}, {.u = 0.1, .small = kInfinity, .delta = 1.0}),
