@@ -3,6 +3,7 @@
 #include "allocations.hpp"
 #include "core/env/env.hpp"
 #include "core/numbers.hpp"
+#include "core/numeric/identical.hpp"
 #include "core/options/lookup.hpp"
 #include "core/timing/timer.hpp"
 #include "environment.hpp"
@@ -23,6 +24,7 @@
 namespace
 {
 
+using biyos::identical;
 using biyos::Index;
 using biyos::Lookup;
 using biyos::Offset;
@@ -39,6 +41,7 @@ using biyos::linalg::Part;
 using biyos::linalg::Pattern;
 using biyos::test::allocated_bytes;
 using biyos::test::allocations;
+using biyos::test::exhausted;
 using biyos::test::failures;
 using biyos::test::indefinite;
 using biyos::test::kSizes;
@@ -48,26 +51,27 @@ constexpr std::size_t kAttempts = 5000;
 constexpr Index kLeaves = 600;
 constexpr Index kHub = 40;
 constexpr Index kWide = 3;
+constexpr Index kSquare = 60;
 
 Matrix indefinite_matrix()
 {
     return indefinite(1, kSizes).matrix;
 }
 
-Matrix hub()
+Matrix hub(Index leaves, Index center, Real leaf)
 {
-    const Index size = kLeaves + kHub;
+    const Index size = leaves + center;
     std::vector<Offset> starts{0};
     std::vector<Index> rows;
     std::vector<Real> values;
     for (Index j = 0; j < size; ++j)
     {
         rows.push_back(j);
-        values.push_back(size);
-        for (Index i = (std::max)(j + 1, kLeaves); i < size; ++i)
+        values.push_back(j < leaves ? leaf : Real(size));
+        for (Index i = (std::max)(j + 1, leaves); i < size; ++i)
         {
             rows.push_back(i);
-            values.push_back(1.0);
+            values.push_back(i == leaves + j ? 2.0 : 1.0);
         }
         starts.push_back(to_offset(rows.size()));
     }
@@ -80,6 +84,28 @@ std::size_t solve_allocations(LinearSolver &solver, Index size, Index columns, T
     const std::size_t first = allocations();
     solver.solve(Part::All, side, timing);
     return allocations() - first;
+}
+
+struct Trial
+{
+    bool failed;
+    Index delayed;
+    Block x;
+};
+
+Trial tried(const Matrix &a, std::size_t successes)
+{
+    const auto env = linalg_env();
+    TimingTree tree;
+    const Timing timing{env->stream(), tree};
+    const auto solver = env->registry().make<LinearSolver>("multifrontal", Lookup(env->options()));
+    solver->analyse(a.pattern(), {}, timing);
+    const bool failed = exhausted(successes, [&] { solver->factor(a.values(), timing); });
+    const Index delayed = solver->factor(a.values(), timing).delayed;
+    Block x(a.pattern().size(), 1);
+    std::ranges::fill(x.values(), 1.0);
+    solver->solve(Part::All, x, timing);
+    return {.failed = failed, .delayed = delayed, .x = std::move(x)};
 }
 
 void expect_quiet(const Matrix &a, const Hints &hints)
@@ -150,7 +176,7 @@ TEST(AllocationTest, Width)
     const auto env = linalg_env();
     TimingTree tree;
     const Timing timing{env->stream(), tree};
-    const Matrix a = hub();
+    const Matrix a = hub(kLeaves, kHub, kLeaves + kHub);
     const Index size = a.pattern().size();
     const auto solver = env->registry().make<LinearSolver>("multifrontal", Lookup(env->options()));
     const std::size_t first = allocated_bytes();
@@ -165,4 +191,21 @@ TEST(AllocationTest, Width)
     EXPECT_EQ(solve_allocations(*solver, size, kWide - 1, timing), 0U);
     solver->factor(a.values(), timing);
     EXPECT_EQ(solve_allocations(*solver, size, kWide, timing), 0U);
+}
+
+TEST(AllocationTest, Retried)
+{
+    const Matrix a = hub(kSquare, kSquare, 0.0);
+    const Trial calm = tried(a, kAttempts);
+    ASSERT_FALSE(calm.failed);
+    std::size_t successes = 0;
+    Trial trial = tried(a, successes);
+    while (trial.failed && successes < kAttempts)
+    {
+        EXPECT_EQ(trial.delayed, kSquare);
+        EXPECT_TRUE(std::ranges::equal(trial.x.values(), calm.x.values(), identical)) << successes;
+        trial = tried(a, ++successes);
+    }
+    EXPECT_GT(successes, 0U);
+    EXPECT_LT(successes, kAttempts);
 }
