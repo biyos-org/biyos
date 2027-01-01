@@ -192,6 +192,23 @@ Offset cost_of(std::span<const Node> nodes, const Costs &costs) noexcept
     return cost;
 }
 
+Offset solving_of(Index front, Index columns, const Costs &costs) noexcept
+{
+    const Offset entries = triangle_of(front) - triangle_of(front - columns);
+    const Offset read = saturated_product(costs.solve, entries);
+    return saturated_product(2, saturated_sum(saturated_product(costs.addition, front), read));
+}
+
+Offset solving_of(std::span<const Node> nodes, const Costs &costs) noexcept
+{
+    Offset work = 0;
+    for (const Node &node : nodes)
+    {
+        work = saturated_sum(work, solving_of(node.front, node.columns(), costs));
+    }
+    return work;
+}
+
 std::vector<Index> merged(const Supernodes &supernodes, const Counts &counts, const Costs &costs)
 {
     return Merge(supernodes, counts, costs).run();

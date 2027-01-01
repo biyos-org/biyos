@@ -41,6 +41,7 @@ using biyos::linalg::symbolic::fundamental;
 using biyos::linalg::symbolic::kRoot;
 using biyos::linalg::symbolic::merged;
 using biyos::linalg::symbolic::Node;
+using biyos::linalg::symbolic::solving_of;
 using biyos::linalg::symbolic::Statistics;
 using biyos::linalg::symbolic::statistics_of;
 using biyos::linalg::symbolic::Supernodes;
@@ -452,6 +453,17 @@ TEST(MergeTest, Cost)
     EXPECT_EQ(cost_of(std::vector<Node>{node, node}, costs), 2 * summed);
     const Node single{.start = 4, .stop = 5, .front = 4, .parent = kRoot, .pending = true};
     EXPECT_EQ(cost_of(single, costs), flops_of(single) + 1000 + 100 * 4 + 2 * below);
+}
+
+TEST(MergeTest, Solving)
+{
+    const Costs costs{.front = 1000, .block = 7, .addition = 2, .fill = 100, .solve = 3};
+    const Offset entries = 9;
+    const Offset solving = 2 * (2 * 5 + 3 * entries);
+    EXPECT_EQ(solving_of(5, 2, costs), solving);
+    const Node node{.start = 3, .stop = 5, .front = 5, .parent = kRoot};
+    EXPECT_EQ(solving_of(std::vector<Node>{node, node}, costs), 2 * solving);
+    EXPECT_EQ(solving_of(5, 2, kUnmerged), 0);
 }
 
 TEST(MergeTest, Empty)
