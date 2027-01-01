@@ -196,6 +196,7 @@ class Engine
     bool restored(std::string_view text);
     Recovery *recovery();
     void leave();
+    Real respond();
     void stopped(Claim claim);
     bool violated();
     bool feasible();

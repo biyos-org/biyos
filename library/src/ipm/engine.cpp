@@ -1122,12 +1122,17 @@ void Engine::leave()
     recovery_->recover(direction_.x, direction_.s);
     std::ranges::transform(direction_.x, iterate_.x, direction_.x.begin(), std::minus<>());
     std::ranges::transform(direction_.s, iterate_.s, direction_.s.begin(), std::minus<>());
+    const Real dual = respond();
+    move(iterate_, direction_, {.primal = 0.0, .rows = 0.0, .bounds = dual});
+    recovery_->recover(iterate_.x, iterate_.s);
+    moved({.lengths = {.primal = 1.0, .dual = dual}, .trials = 0}, 0);
+}
+
+Real Engine::respond()
+{
     blocks_.apply(direction_.x, direction_.s, du_);
     response_.dual(u_, iterate_.w, du_, progress_.mu, direction_.w);
-    const Lengths lengths = roles_.step->lengths(iterate_, direction_, progress_.mu, timing_);
-    move(iterate_, direction_, {.primal = 0.0, .rows = 0.0, .bounds = lengths.dual});
-    recovery_->recover(iterate_.x, iterate_.s);
-    moved({.lengths = {.primal = 1.0, .dual = lengths.dual}, .trials = 0}, 0);
+    return roles_.step->lengths(iterate_, direction_, progress_.mu, timing_).dual;
 }
 
 void Engine::widen()
