@@ -380,6 +380,7 @@ add_library(biyos_internal ${internal_kind}
     linalg/symbolic/flops.cpp
     linalg/symbolic/forest.cpp
     linalg/symbolic/fronts.cpp
+    linalg/symbolic/merge.cpp
     linalg/symbolic/sources.cpp
     linalg/symbolic/stack.cpp
     linalg/symbolic/statistics.cpp
