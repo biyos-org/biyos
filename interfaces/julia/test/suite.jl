@@ -26,6 +26,7 @@ const GLOBAL_OPTIMUM = [
     "test_constraint_ZeroOne_bounds_2",
     "test_constraint_qcp_duplicate_diagonal",
     "test_constraint_qcp_duplicate_off_diagonal",
+    "test_linear_FEASIBILITY_SENSE",
     "test_linear_Interval_inactive",
     "test_linear_VariablePrimalStart_partial",
     "test_linear_add_constraints",

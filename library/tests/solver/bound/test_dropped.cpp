@@ -109,13 +109,12 @@ TEST(DroppedTest, Open)
 {
     Harness harness(drain(), Region::Exact);
     const std::array x{1.0, 0.0};
-    const std::array rows{-1.0, -1.0};
-    EXPECT_EQ(harness.estimate(x, std::array{0.0, -1.0}).value, -kInfinity);
-    const Estimate estimate = refused(harness, x, rows);
+    const Estimate estimate = harness.estimate(x, std::array{0.0, -1.0});
     EXPECT_TRUE(estimate.proved);
     EXPECT_EQ(estimate.dropped.columns, 0);
     EXPECT_LE(estimate.value, 1.0);
     EXPECT_GE(estimate.value, 1.0 - harness.gap(1.0));
+    EXPECT_TRUE(identical(refused(harness, x, std::array{-1.0, -1.0}).value, estimate.value));
 }
 
 TEST(DroppedTest, Broken)
@@ -123,7 +122,7 @@ TEST(DroppedTest, Broken)
     Harness harness(lp(), Region::Exact);
     expect_tight(harness, harness.estimate(kVertex, std::array{kNotNumber, kPrice[1]}), kAlone);
     expect_tight(harness, refused(harness, kVertex, std::array{-1.0, kInfinity}), kAlone);
-    EXPECT_EQ(harness.estimate(kVertex, std::array{0.0, kInfinity}).value, -kInfinity);
+    expect_tight(harness, harness.estimate(kVertex, std::array{0.0, kInfinity}), kAlone);
 }
 
 TEST(DroppedTest, Uncovered)

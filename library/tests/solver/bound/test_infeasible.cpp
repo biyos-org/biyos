@@ -1,6 +1,7 @@
 #include "biyos/biyos.h"
 #include "bound.hpp"
 #include "core/numbers.hpp"
+#include "core/numeric/identical.hpp"
 #include "core/numeric/limits.hpp"
 #include "model/model.hpp"
 #include "models.hpp"
@@ -10,10 +11,12 @@
 #include <gtest/gtest.h>
 
 #include <array>
+#include <cmath>
 
 namespace
 {
 
+using biyos::identical;
 using biyos::Index;
 using biyos::kInfinity;
 using biyos::Model;
@@ -22,6 +25,7 @@ using biyos::Offset;
 using biyos::Real;
 using biyos::solver::Point;
 using biyos::solver::nlp::Bound;
+using biyos::solver::nlp::Estimate;
 using biyos::solver::nlp::Region;
 using biyos::test::continuous;
 using biyos::test::Harness;
@@ -198,7 +202,9 @@ TEST(InfeasibleTest, Overflow)
     Harness harness(brimming(), Region::Exact);
     const std::array x{1.0, 1.0, 1.0};
     const std::array rows{0x1p-10};
-    EXPECT_EQ(harness.estimate(x, rows).value, -kInfinity);
+    const Estimate alone = harness.estimate(x, std::array{0.0});
+    EXPECT_TRUE(std::isfinite(alone.value));
+    EXPECT_TRUE(identical(harness.estimate(x, rows).value, alone.value));
     EXPECT_FALSE(harness.infeasible(x, rows));
 }
 

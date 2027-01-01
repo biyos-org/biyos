@@ -103,6 +103,22 @@ Model resting()
     return model;
 }
 
+Model arched()
+{
+    Model model;
+    model.add_variables(std::array{continuous(1.0, 2.0), continuous(-kInfinity, kInfinity)});
+    model.add_functions(std::array{0.0, 0.0},
+                        std::array<Offset, 3>{0, 1, 1},
+                        {{.variable = 0, .coefficient = 1.0}});
+    model.add_quadratic_terms(std::array<Index, 1>{1},
+                              std::array<Offset, 2>{0, 1},
+                              {{.row = 1, .column = 1, .coefficient = 1.0}});
+    model.add_constraints(
+        std::array{biyos::Constraint{.function = 1, .lower = -kInfinity, .upper = 1.0}});
+    biyos::test::add_objective(model, 0, ObjectiveSense::Minimize);
+    return model;
+}
+
 bool passes(const Lever &lever, Real open, const Tolerances &tolerances)
 {
     const std::array rows{lever.price};
@@ -202,6 +218,20 @@ TEST(OpenTest, Uncertain)
     EXPECT_EQ(estimate.dropped.columns, 3);
     EXPECT_EQ(estimate.dropped.residual, 0.0);
     EXPECT_TRUE(std::isfinite(estimate.value));
+}
+
+TEST(OpenTest, Free)
+{
+    Harness harness(arched(), Region::Exact);
+    for (const Real height : {1e-10, 1.0})
+    {
+        SCOPED_TRACE(height);
+        const Estimate estimate = harness.estimate(std::array{1.0, height}, std::array{-1.0});
+        EXPECT_TRUE(estimate.proved);
+        EXPECT_EQ(estimate.dropped.columns, 0);
+        EXPECT_LE(estimate.value, 1.0);
+        EXPECT_GE(estimate.value, 1.0 - harness.gap(1.0));
+    }
 }
 
 TEST(OpenTest, Excess)

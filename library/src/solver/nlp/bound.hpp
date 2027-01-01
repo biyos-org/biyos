@@ -89,6 +89,7 @@ class Bound
     Index unproved(std::span<const Real> rows) const noexcept;
     Real side(std::size_t row, Real y) const noexcept;
     bool mixed() const noexcept;
+    bool priced() const noexcept;
     bool partial(std::span<const Real> rows) const noexcept;
     Estimate least(std::span<const Real> rows);
     bool stationary(Real residual, std::span<const Real> rows);
