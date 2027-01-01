@@ -292,6 +292,7 @@ add_library(biyos_internal ${internal_kind}
     ipm/utils/trial.cpp
     linalg/bricks.cpp
     linalg/climb/drift.cpp
+    linalg/climb/ladder.cpp
     linalg/dense/cholesky.cpp
     linalg/dense/inertia.cpp
     linalg/dense/interchange.cpp
