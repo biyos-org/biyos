@@ -58,6 +58,13 @@ struct Walk
     std::size_t edges;
 };
 
+struct Chain
+{
+    Real adjoint;
+    Real rest;
+    Real slope;
+};
+
 void add(TraceSize &total, const TraceSize &size) noexcept
 {
     total.moves += size.moves;
@@ -515,18 +522,35 @@ bool finite(const Bends &bends) noexcept
     return std::isfinite(bends.xx) && std::isfinite(bends.xy) && std::isfinite(bends.yy);
 }
 
+void follow(Move &move, std::span<const Edge> edges, Tracer &tracer, Chain &chain) noexcept
+{
+    const Real adjoint = std::exchange(tracer.adjoints[move.target], 0.0);
+    if (move.target == tracer.rows.chained)
+    {
+        chain.rest *= chain.slope;
+        move.bends.xy *= chain.rest;
+    }
+    else
+    {
+        chain.adjoint = adjoint;
+        chain.rest = 1.0;
+    }
+    chain.slope = edges.front().slope;
+}
+
 void descend(Tracer &tracer) noexcept
 {
     Trace &trace = tracer.trace;
     std::size_t curves = 0;
     bool regular = true;
+    Chain chain{.adjoint = 0.0, .rest = 1.0, .slope = 1.0};
     for (std::size_t m = trace.length; m > 0; --m)
     {
         Move &move = trace.moves[m - 1];
         const std::span<const Edge> edges = edges_of(trace, m - 1);
-        const Real adjoint = std::exchange(tracer.adjoints[move.target], 0.0);
+        follow(move, edges, tracer, chain);
         move.flows = std::exchange(tracer.flows[move.target], std::uint8_t{0}) != 0;
-        settle(move, adjoint);
+        settle(move, chain.adjoint);
         const bool bent = move.bending != Bending::None;
         const bool flows = move.flows || move.undefined || bent;
         move.curves = curves;
@@ -534,7 +558,7 @@ void descend(Tracer &tracer) noexcept
         regular = regular && !move.undefined && (!bent || finite(move.bends));
         for (const Edge &edge : edges)
         {
-            tracer.adjoints[edge.row] += scaled(adjoint, edge.slope);
+            tracer.adjoints[edge.row] += scaled(chain.adjoint, chain.rest * edge.slope);
             tracer.flows[edge.row] |= static_cast<std::uint8_t>(flows);
             regular = regular && (!move.flows || std::isfinite(edge.slope));
         }
