@@ -94,7 +94,8 @@ class Normal final : public Kkt
     Eliminated eliminated_{*this};
     linalg::LinearSolver *inner_ = nullptr;
     linalg::Pattern pattern_{0, {0}, {}};
-    linalg::Report failed_;
+    linalg::Report curved_;
+    linalg::Report deficient_;
     std::vector<Offset> hessian_;
     std::vector<Offset> scaled_;
     std::vector<Offset> products_;

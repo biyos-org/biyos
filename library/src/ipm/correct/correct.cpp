@@ -24,7 +24,7 @@ bool Correction::accepts(const linalg::Report &report,
 
 bool Correction::singular(const linalg::Report &report) noexcept
 {
-    return !report.zeros.empty();
+    return report.inertia.zero > 0;
 }
 
 }

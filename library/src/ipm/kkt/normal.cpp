@@ -115,9 +115,9 @@ std::vector<Offset> diagonal_slots(const Entries &entries, const std::string &re
     return slots;
 }
 
-linalg::Report failed()
+linalg::Report refused(const linalg::Inertia &inertia)
 {
-    return {.inertia = {.positive = 0, .negative = 1, .zero = 0},
+    return {.inertia = inertia,
             .perturbed = 0,
             .delayed = 0,
             .rank = 0,
@@ -132,8 +132,9 @@ Normal::Normal(std::unique_ptr<linalg::Refining> refining,
                linalg::Refining::Settings settings,
                Tolerances tolerances,
                std::optional<Index> threshold)
-    : Kkt(tolerances), refiner_(std::move(refining), settings), failed_(failed()),
-      threshold_(threshold)
+    : Kkt(tolerances), refiner_(std::move(refining), settings),
+      curved_(refused({.positive = 0, .negative = 1, .zero = 0})),
+      deficient_(refused({.positive = 0, .negative = 0, .zero = 1})), threshold_(threshold)
 {
 }
 
@@ -274,10 +275,10 @@ const linalg::Report &Normal::do_factor(linalg::LinearSolver &solver,
 {
     if (!usable_)
     {
-        return failed_;
+        return curved_;
     }
     const linalg::Report &report = solver.factor(matrix, timing, deadline);
-    return report.inertia.negative == negatives_ ? report : failed_;
+    return report.inertia.negative == negatives_ ? report : deficient_;
 }
 
 void Normal::do_aim(Delta kept)
