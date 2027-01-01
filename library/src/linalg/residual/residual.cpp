@@ -34,7 +34,7 @@ Real norm_of(std::span<const Real> x) noexcept
 }
 
 Residual::Residual(Index size)
-    : residual_(size, 1), absolute_(to_size(size)), magnitude_(to_size(size)), norms_(to_size(size))
+    : residual_(size, 1), magnitude_(to_size(size)), norms_(to_size(size))
 {
 }
 
@@ -45,8 +45,8 @@ Index Residual::size() const noexcept
 
 void Residual::weigh(const Operator &a)
 {
-    std::ranges::fill(absolute_, 1.0);
-    a.apply_abs(absolute_, norms_);
+    std::ranges::fill(magnitude_, 1.0);
+    a.apply(magnitude_, {.values = residual_.column(0), .magnitudes = norms_});
     const std::size_t row = first_nonfinite(norms_);
     if (row < norms_.size())
     {
@@ -59,19 +59,18 @@ void Residual::weigh(const Operator &a)
 Backward Residual::measure(const Operator &a, std::span<const Real> b, std::span<const Real> x)
 {
     const std::span<Real> r = residual_.column(0);
-    a.apply(x, r);
+    a.apply(x, {.values = r, .magnitudes = magnitude_});
     for (std::size_t i = 0; i < r.size(); ++i)
     {
         r[i] = b[i] - r[i];
     }
-    std::ranges::transform(x, absolute_.begin(), [](Real v) { return std::abs(v); });
-    a.apply_abs(absolute_, magnitude_);
+    largest_ = norm_of(x);
     return backward_of({
         .residual = r,
         .magnitude = magnitude_,
         .b = b,
         .norms = norms_,
-        .x_norm = norm_of(x),
+        .x_norm = largest_,
     });
 }
 
@@ -92,11 +91,10 @@ std::span<const Real> Residual::values() const noexcept
 
 void Residual::scales(std::span<const Real> b, std::span<Real> out) const noexcept
 {
-    const Real largest = norm_of(absolute_);
     for (std::size_t i = 0; i < out.size(); ++i)
     {
         const Real terms = magnitude_[i] + std::abs(b[i]);
-        const Real spread = norms_[i] * largest;
+        const Real spread = norms_[i] * largest_;
         const Real other = spread > 0.0 ? spread : 1.0;
         out[i] = terms > 0.0 ? terms : other;
     }

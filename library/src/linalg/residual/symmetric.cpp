@@ -1,29 +1,20 @@
 #include "linalg/residual/symmetric.hpp"
 
 #include "core/env/error.hpp"
+#include "core/memory/slice.hpp"
 #include "core/numbers.hpp"
 #include "core/text/text.hpp"
+#include "linalg/sparse/image.hpp"
 #include "linalg/sparse/matrix.hpp"
 #include "linalg/sparse/pattern.hpp"
 
 #include <algorithm>
-#include <cmath>
 #include <cstddef>
 #include <span>
 #include <string>
 
 namespace biyos::linalg
 {
-
-namespace
-{
-
-Real taken(Real value, bool absolute) noexcept
-{
-    return absolute ? std::abs(value) : value;
-}
-
-}
 
 Symmetric::Symmetric(const Matrix &matrix) : Symmetric(matrix.pattern(), matrix.values()) {}
 
@@ -40,30 +31,42 @@ Symmetric::Symmetric(const Pattern &pattern, std::span<const Real> values)
 
 void Symmetric::apply(std::span<const Real> x, std::span<Real> y) const
 {
-    product(x, y, false);
-}
-
-void Symmetric::apply_abs(std::span<const Real> x, std::span<Real> y) const
-{
-    product(x, y, true);
-}
-
-void Symmetric::product(std::span<const Real> x, std::span<Real> y, bool absolute) const
-{
+    const std::span<const Offset> starts = pattern_.starts();
+    const std::size_t size = to_size(pattern_.size());
     std::ranges::fill(y, 0.0);
-    for (Index j = 0; j < pattern_.size(); ++j)
+    for (std::size_t j = 0; j < size; ++j)
     {
-        const std::size_t column = to_size(j);
-        for (Offset k = pattern_.starts()[column]; k < pattern_.starts()[column + 1]; ++k)
+        const std::span<const Index> rows = slice(pattern_.rows(), starts, j);
+        const std::span<const Real> values = slice(values_, starts, j);
+        Real sum = y[j] + values.front() * x[j];
+        for (std::size_t k = 1; k < rows.size(); ++k)
         {
-            const std::size_t row = to_size(pattern_.rows()[to_size(k)]);
-            const Real a = taken(values_[to_size(k)], absolute);
-            y[row] += a * x[column];
-            if (row != column)
-            {
-                y[column] += a * x[row];
-            }
+            const std::size_t i = to_size(rows[k]);
+            y[i] += values[k] * x[j];
+            sum += values[k] * x[i];
         }
+        y[j] = sum;
+    }
+}
+
+void Symmetric::apply(std::span<const Real> x, const Image &y) const
+{
+    const std::span<const Offset> starts = pattern_.starts();
+    const std::size_t size = to_size(pattern_.size());
+    y.clear();
+    for (std::size_t j = 0; j < size; ++j)
+    {
+        const std::span<const Index> rows = slice(pattern_.rows(), starts, j);
+        const std::span<const Real> values = slice(values_, starts, j);
+        Image::Row sum = y.row(j);
+        sum.add(values.front() * x[j]);
+        for (std::size_t k = 1; k < rows.size(); ++k)
+        {
+            const std::size_t i = to_size(rows[k]);
+            y.add(i, values[k] * x[j]);
+            sum.add(values[k] * x[i]);
+        }
+        y.set(j, sum);
     }
 }
 

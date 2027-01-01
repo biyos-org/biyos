@@ -64,11 +64,15 @@ TEST_F(SymmetricTest, Temporary)
     EXPECT_FALSE((std::is_constructible_v<Symmetric, Pattern, Values>));
 }
 
-TEST_F(SymmetricTest, Absolute)
+TEST_F(SymmetricTest, Magnitudes)
 {
-    symmetric_.apply_abs(x_, y_);
-    const std::vector<Real> expected{4.0, 19.0, 23.0};
+    const std::vector<Real> x{1.0, -2.0, 3.0};
+    std::vector<Real> magnitudes{7.0, 7.0, 7.0};
+    symmetric_.apply(x, {.values = y_, .magnitudes = magnitudes});
+    const std::vector<Real> expected{4.0, 5.0, -23.0};
+    const std::vector<Real> sizes{4.0, 19.0, 23.0};
     EXPECT_TRUE(std::ranges::equal(y_, expected, identical));
+    EXPECT_TRUE(std::ranges::equal(magnitudes, sizes, identical));
 }
 
 }

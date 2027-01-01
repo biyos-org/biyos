@@ -26,10 +26,10 @@
 #include "linalg/residual/operator.hpp"
 #include "linalg/sparse/block.hpp"
 #include "linalg/sparse/columns.hpp"
+#include "linalg/sparse/image.hpp"
 #include "linalg/sparse/pattern.hpp"
 
 #include <algorithm>
-#include <cmath>
 #include <cstddef>
 #include <functional>
 #include <memory>
@@ -59,33 +59,17 @@ class System
     {
     }
 
-    void apply(std::span<const Real> x, std::span<Real> y) const
+    void apply(std::span<const Real> x, const linalg::Image &y) const
     {
         const std::size_t primal = diagonal_.size();
-        constraints_.product(x.first(primal), y.subspan(primal));
-        constraints_.transposed(x.subspan(primal), y.first(primal));
+        constraints_.apply(x, y);
         for (std::size_t i = 0; i < primal; ++i)
         {
-            y[i] += (diagonal_[i] + kept_.w) * x[i];
+            y.add(i, (diagonal_[i] + kept_.w) * x[i]);
         }
         for (std::size_t i = primal; i < x.size(); ++i)
         {
-            y[i] -= kept_.c * x[i];
-        }
-    }
-
-    void apply_abs(std::span<const Real> x, std::span<Real> y) const
-    {
-        const std::size_t primal = diagonal_.size();
-        constraints_.product_abs(x.first(primal), y.subspan(primal));
-        constraints_.transposed_abs(x.subspan(primal), y.first(primal));
-        for (std::size_t i = 0; i < primal; ++i)
-        {
-            y[i] += std::abs(diagonal_[i] + kept_.w) * x[i];
-        }
-        for (std::size_t i = primal; i < x.size(); ++i)
-        {
-            y[i] += std::abs(kept_.c) * x[i];
+            y.add(i, -kept_.c * x[i]);
         }
     }
 

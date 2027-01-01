@@ -51,7 +51,6 @@ void Krylov::reserve(Index size, Index steps)
     triangle_ = Block(columns, columns);
     rotations_.assign(to_size(columns), {});
     weights_.assign(to_size(columns) + 1, 0.0);
-    absolute_.assign(to_size(size), 0.0);
     magnitude_.assign(to_size(size), 0.0);
 }
 
@@ -111,10 +110,8 @@ Real Krylov::expand(const System &system, Index step, Timing timing)
     multiply(work, system.units);
     system.inverse.solve(work_, timing);
     std::ranges::copy(work, direction.begin());
-    system.a.apply(direction, work);
+    system.a.apply(direction, {.values = work, .magnitudes = magnitude_});
     divide(work, system.units);
-    std::ranges::transform(direction, absolute_.begin(), [](Real v) { return std::abs(v); });
-    system.a.apply_abs(absolute_, magnitude_);
     divide(magnitude_, system.units);
     return Tolerances::rounding(two_norm(magnitude_), 0.0, work_.rows());
 }

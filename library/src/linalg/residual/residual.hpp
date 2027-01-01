@@ -27,9 +27,9 @@ class Residual
 
   private:
     Block residual_;
-    std::vector<Real> absolute_;
     std::vector<Real> magnitude_;
     std::vector<Real> norms_;
+    Real largest_ = 0.0;
 };
 
 }

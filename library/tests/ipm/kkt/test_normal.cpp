@@ -113,6 +113,7 @@ using Reals = std::vector<Real>;
 constexpr Real kMu = 0.1;
 constexpr Real kTarget = 1e-10;
 constexpr Real kAgree = 1e-9;
+constexpr Real kProbe = -2.0;
 constexpr Real kNan = std::numeric_limits<Real>::quiet_NaN();
 constexpr Delta kDelta{.w = Fixed::kDelta, .c = Fixed::kDelta};
 constexpr Delta kPrimal{.w = Fixed::kDelta, .c = 0.0};
@@ -249,11 +250,10 @@ class Recording final : public Refining
                          Residual &,
                          Timing) override
     {
-        const Reals ones(x.size(), 1.0);
+        const Reals probe(x.size(), kProbe);
         products_.applied.assign(x.size(), 0.0);
         products_.magnitude.assign(x.size(), 0.0);
-        a.apply(ones, products_.applied);
-        a.apply_abs(ones, products_.magnitude);
+        a.apply(probe, {.values = products_.applied, .magnitudes = products_.magnitude});
         return {.steps = 0, .backward = {}, .outcome = outcome_};
     }
 
@@ -426,9 +426,9 @@ class NormalTest : public testing::TestWithParam<std::string>
         const biyos::ipm::Counts counts = model->form.counts();
         const std::size_t primal = to_size(counts.variables + counts.slacks);
         ASSERT_EQ(before.applied.size(), after.applied.size());
-        Reals shift(before.applied.size(), -delta.c);
+        Reals shift(before.applied.size(), -delta.c * kProbe);
         Reals change(before.applied.size());
-        std::fill_n(shift.begin(), primal, delta.w);
+        std::fill_n(shift.begin(), primal, delta.w * kProbe);
         std::ranges::transform(after.applied, before.applied, change.begin(), std::minus<>());
         expect_agree(shift, change);
     }
