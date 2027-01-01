@@ -211,7 +211,10 @@ class Rough : public Wrapped
 class Lifted final : public Rough
 {
   public:
-    using Rough::Rough;
+    Lifted(std::unique_ptr<LinearSolver> inner, Index perturbed)
+        : Rough(std::move(inner)), perturbed_(perturbed)
+    {
+    }
 
   private:
     void do_factor(std::span<const Real> values,
@@ -220,9 +223,11 @@ class Lifted final : public Rough
                    const Deadline *deadline) override
     {
         Rough::do_factor(values, report, timing, deadline);
-        report.perturbed = 1;
+        report.perturbed = perturbed_;
         report.claim = Report::Claim::Perturbed;
     }
+
+    Index perturbed_;
 };
 
 class KktTest : public testing::TestWithParam<std::string>
@@ -560,11 +565,20 @@ TEST_P(KktTest, Shifted)
 
 TEST_P(KktTest, Lifted)
 {
-    solver = std::make_unique<Lifted>(std::move(solver));
+    solver = std::make_unique<Lifted>(std::move(solver), 1);
     Quadratic model = distant();
     Scene scene(model, lookup, timing);
     stepped(kkt, scene, {}, {});
     EXPECT_GT(std::abs(scene.direction.lambda[0]), kEpsilon);
+}
+
+TEST_P(KktTest, Unlifted)
+{
+    solver = std::make_unique<Lifted>(std::move(solver), 0);
+    Quadratic model = distant();
+    Scene scene(model, lookup, timing);
+    stepped(kkt, scene, {}, {});
+    EXPECT_LT(std::abs(scene.direction.lambda[0]), kEpsilon);
 }
 
 TEST_P(KktTest, Factored)

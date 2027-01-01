@@ -111,7 +111,7 @@ const linalg::Report &Augmented::do_factor(linalg::LinearSolver &solver,
 {
     slacks_.load(matrix);
     const linalg::Report &report = solver.factor(matrix, timing, deadline);
-    exact_ = report.claim == linalg::Report::Claim::Exact;
+    unchanged_ = report.claim != linalg::Report::Claim::None && report.perturbed == 0;
     do_aim(kept_);
     return report;
 }
@@ -172,7 +172,7 @@ void Augmented::Recovered::solve(linalg::Block &block, Timing timing)
 {
     augmented_.right_ = block;
     solver_.solve(linalg::Part::All, block, timing);
-    if (!augmented_.exact_)
+    if (!augmented_.unchanged_)
     {
         return;
     }
