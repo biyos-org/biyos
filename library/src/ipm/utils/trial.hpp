@@ -44,10 +44,12 @@ class Line final : public Trial
 
     Measures current(Real mu) override;
     Slope slope() override;
+    Slope slope(const Iterate &direction);
     Real unmoved() override;
     Real price() override;
     Measures at(Real alpha) override;
     Corrected correct(Real weight, Real mu) override;
+    Corrected arc(const Iterate &direction, Real length, Real mu);
     const Iterate &correction() const noexcept;
     Measures measure(std::span<const Real> x, std::span<const Real> s);
     Index nonfinite() const noexcept;
@@ -55,6 +57,7 @@ class Line final : public Trial
   private:
     void estimate(Real mu);
     Measures along(const Iterate &direction, Real alpha);
+    void straighten();
     Measures measures_of(std::span<const Real> x,
                          std::span<const Real> s,
                          Real objective,

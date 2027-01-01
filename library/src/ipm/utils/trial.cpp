@@ -13,10 +13,12 @@
 #include "ipm/kkt/kkt.hpp"
 #include "ipm/step/step.hpp"
 #include "ipm/utils/nonfinite.hpp"
+#include "linalg/vector/axpy.hpp"
 
 #include <algorithm>
 #include <cmath>
 #include <cstddef>
+#include <functional>
 #include <limits>
 #include <numeric>
 #include <span>
@@ -87,8 +89,12 @@ Measures Line::current(Real mu)
 
 Slope Line::slope()
 {
+    return slope(point_.direction);
+}
+
+Slope Line::slope(const Iterate &direction)
+{
     const Iterate &iterate = point_.iterate;
-    const Iterate &direction = point_.direction;
     const std::vector<Real> &gradient = point_.values.gradient;
     blocks_.select(iterate.x, iterate.s, u_);
     blocks_.apply(direction.x, direction.s, du_);
@@ -133,6 +139,40 @@ Corrected Line::correct(Real weight, Real mu)
     const Real slope =
         violation_.slope(form_, point_.values, correction_, point_.residuals.primal, primal_);
     return {.measures = along(correction_, lengths.primal), .lengths = lengths, .slope = slope};
+}
+
+Corrected Line::arc(const Iterate &direction, Real length, Real mu)
+{
+    const Measures straight = along(direction, length);
+    if (!std::isfinite(straight.objective))
+    {
+        return {.measures = kBroken, .lengths = {}};
+    }
+    straighten();
+    linalg::axpy(length, direction.x, correction_.x);
+    linalg::axpy(length, direction.s, correction_.s);
+    if (!all_finite(correction_))
+    {
+        return {.measures = kBroken, .lengths = {}};
+    }
+    const Lengths lengths = methods_.step.lengths(point_.iterate, correction_, mu, timing_);
+    return {.measures = along(correction_, lengths.primal), .lengths = lengths};
+}
+
+void Line::straighten()
+{
+    std::ranges::fill(correction_.x, 0.0);
+    std::ranges::fill(correction_.s, 0.0);
+    std::ranges::fill(correction_.w, 0.0);
+    std::ranges::transform(primal_,
+                           point_.residuals.primal,
+                           correction_.lambda.begin(),
+                           std::minus<>());
+    if (!primal_.empty())
+    {
+        methods_.kkt.invert(correction_, timing_);
+    }
+    std::ranges::fill(correction_.lambda, 0.0);
 }
 
 const Iterate &Line::correction() const noexcept
