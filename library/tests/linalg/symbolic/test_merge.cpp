@@ -204,19 +204,36 @@ Analysed hung(const std::vector<Clique> &cliques, Index size)
     return analysed(linked(hub + size, links), natural_of(hub + size));
 }
 
-Analysed crowded(Index below)
+struct Tower
 {
-    constexpr Index kLeaves = 4;
-    constexpr Index kTop = kLeaves + 1;
-    constexpr Index kSize = kTop + 3;
+    Index leaves;
+    Index reach;
+    std::vector<Clique> cliques;
+    Index size;
+};
+
+Analysed built(const Tower &tower)
+{
     std::vector<Link> links;
-    for (Index leaf = 0; leaf < kLeaves; ++leaf)
+    for (Index leaf = 0; leaf < tower.leaves; ++leaf)
     {
-        tie(links, leaf, 1, below, kLeaves);
+        tie(links, leaf, 1, tower.reach, tower.leaves);
     }
-    tie(links, kLeaves, 1, 2, kTop);
-    tie(links, kTop, kSize - kTop, 0, kTop);
-    return analysed(linked(kSize, links), natural_of(kSize));
+    Index from = tower.leaves;
+    for (const Clique &clique : tower.cliques)
+    {
+        const Index next = from + clique.columns;
+        tie(links, from, clique.columns, clique.below, next);
+        from = next;
+    }
+    tie(links, from, tower.size, 0, from);
+    const Index order = from + tower.size;
+    return analysed(linked(order, links), natural_of(order));
+}
+
+Analysed crowded(Index reach)
+{
+    return built({.leaves = 4, .reach = reach, .cliques = {{.columns = 1, .below = 2}}, .size = 3});
 }
 
 std::vector<Index> merged(const Analysed &item, const Costs &costs)
@@ -353,20 +370,34 @@ TEST(MergeTest, Block)
     EXPECT_EQ(merged(result, additions), (std::vector<Index>{0, 1}));
 }
 
+TEST(MergeTest, Triangle)
+{
+    const Analysed result = hung({{.columns = 1, .below = 4}}, 5);
+    const Costs additions{.front = 0, .block = 0, .addition = 1, .fill = 0};
+    EXPECT_EQ(merged(result, additions), (std::vector<Index>{0, 1}));
+}
+
 TEST(MergeTest, Settled)
 {
-    constexpr Index kLeaf = 5;
-    constexpr Index kMiddle = 6;
-    constexpr Index kTop = 7;
-    constexpr Index kSize = kTop + 13;
-    std::vector<Link> links;
-    tie(links, 0, kLeaf, 4, kLeaf);
-    tie(links, kLeaf, 1, 10, kMiddle);
-    tie(links, kMiddle, 1, 12, kTop);
-    tie(links, kTop, kSize - kTop, 0, kTop);
-    const Analysed result = analysed(linked(kSize, links), natural_of(kSize));
+    const Analysed result = built({.leaves = 0,
+                                   .reach = 0,
+                                   .cliques = {{.columns = 5, .below = 4},
+                                               {.columns = 1, .below = 10},
+                                               {.columns = 1, .below = 12}},
+                                   .size = 13});
     const Costs blocks{.front = 0, .block = 2, .addition = 0, .fill = 0};
     EXPECT_EQ(merged(result, blocks), (std::vector<Index>{0, 3, 3, 3}));
+}
+
+TEST(MergeTest, Absorbed)
+{
+    const Analysed result =
+        built({.leaves = 0,
+               .reach = 0,
+               .cliques = {{.columns = 2, .below = 1}, {.columns = 1, .below = 5}},
+               .size = 12});
+    const Costs blocks{.front = 0, .block = 101, .addition = 0, .fill = 0};
+    EXPECT_EQ(merged(result, blocks), (std::vector<Index>{1, 1, 2}));
 }
 
 TEST(MergeTest, Held)
@@ -374,6 +405,17 @@ TEST(MergeTest, Held)
     const Costs blocks{.front = 0, .block = 3, .addition = 0, .fill = 0};
     EXPECT_EQ(merged(crowded(2), blocks), (std::vector<Index>{0, 1, 2, 3, 5, 5}));
     EXPECT_EQ(merged(crowded(1), blocks), identity_of(6));
+}
+
+TEST(MergeTest, Inherited)
+{
+    const Analysed result =
+        built({.leaves = 4,
+               .reach = 4,
+               .cliques = {{.columns = 1, .below = 3}, {.columns = 1, .below = 3}},
+               .size = 4});
+    const Costs blocks{.front = 0, .block = 5, .addition = 0, .fill = 0};
+    EXPECT_EQ(merged(result, blocks), (std::vector<Index>{0, 1, 2, 3, 6, 6, 6}));
 }
 
 TEST(MergeTest, Padded)
