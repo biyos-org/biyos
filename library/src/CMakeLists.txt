@@ -123,6 +123,7 @@ add_library(biyos_internal ${internal_kind}
     expr/evaluation/hessian/pushing/walk.cpp
     expr/evaluation/hessian/sweep.cpp
     expr/evaluation/hessian/tangents.cpp
+    expr/evaluation/hessian/trace.cpp
     expr/evaluation/hessian/work.cpp
     expr/evaluation/threads/levels.cpp
     expr/evaluation/threads/sweeps.cpp
