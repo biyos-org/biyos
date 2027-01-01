@@ -512,7 +512,7 @@ void expect_regrown(const Event &event, const std::vector<std::string> &values)
 
 void expect_widened(const Event &event, const std::vector<std::string> &values)
 {
-    expect_event(event, "solve workspace regrown", {"front", "held"}, values);
+    expect_event(event, "solve workspace regrown", {"front", "held", "columns"}, values);
 }
 
 template <typename R, typename Made> struct Counted
@@ -888,10 +888,30 @@ TEST_F(MultifrontalTest, Widened)
     const Matrix a = delaying();
     const auto solver = made({.amd = false, .nemin = 1, .slack = 0.0});
     expect_solved(*solver, a);
-    ASSERT_EQ(events_.size(), 3U);
-    expect_widened(events_[2], {"2", "3"});
+    ASSERT_EQ(events_.size(), 4U);
+    expect_widened(events_[2], {"2", "3", "1"});
+    expect_widened(events_[3], {"2", "3", std::to_string(LinearSolver::kPanel)});
     EXPECT_EQ(solver->factor(a.values(), timing_).claim, Report::Claim::Exact);
-    EXPECT_EQ(events_.size(), 3U);
+    EXPECT_EQ(events_.size(), 4U);
+}
+
+TEST_F(MultifrontalTest, Wider)
+{
+    record();
+    const Matrix a = star(kSpokes, kSpoke, kHub);
+    const Index size = a.pattern().size();
+    const Block b = sides(size, kSides);
+    const auto solver = made({});
+    const auto twin = made({});
+    EXPECT_EQ(factored(*solver, a).claim, Report::Claim::Exact);
+    EXPECT_EQ(factored(*twin, a).claim, Report::Claim::Exact);
+    solved(*solver, Part::All, Block(size, 1));
+    EXPECT_TRUE(events_.empty());
+    const Block x = solved(*solver, Part::All, b);
+    EXPECT_EQ(events_.size(), 1U);
+    EXPECT_EQ(bits_of(solved(*solver, Part::All, b)), bits_of(x));
+    EXPECT_EQ(events_.size(), 1U);
+    EXPECT_EQ(bits_of(solved(*twin, Part::All, b)), bits_of(x));
 }
 
 TEST_F(MultifrontalTest, Early)

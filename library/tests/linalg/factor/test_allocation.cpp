@@ -6,27 +6,38 @@
 #include "core/options/lookup.hpp"
 #include "core/timing/timer.hpp"
 #include "environment.hpp"
+#include "linalg/sparse/block.hpp"
 #include "linalg/sparse/matrix.hpp"
+#include "linalg/sparse/pattern.hpp"
 #include "systems.hpp"
 
 #include <gtest/gtest.h>
 
+#include <algorithm>
 #include <cstddef>
 #include <memory>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace
 {
 
+using biyos::Index;
 using biyos::Lookup;
+using biyos::Offset;
 using biyos::Real;
 using biyos::Timing;
 using biyos::TimingTree;
+using biyos::to_offset;
 using biyos::to_size;
+using biyos::linalg::Block;
 using biyos::linalg::Hints;
 using biyos::linalg::LinearSolver;
 using biyos::linalg::Matrix;
+using biyos::linalg::Part;
+using biyos::linalg::Pattern;
+using biyos::test::allocated_bytes;
 using biyos::test::allocations;
 using biyos::test::failures;
 using biyos::test::indefinite;
@@ -34,10 +45,41 @@ using biyos::test::kSizes;
 using biyos::test::linalg_env;
 
 constexpr std::size_t kAttempts = 5000;
+constexpr Index kLeaves = 600;
+constexpr Index kHub = 40;
+constexpr Index kWide = 3;
 
 Matrix indefinite_matrix()
 {
     return indefinite(1, kSizes).matrix;
+}
+
+Matrix hub()
+{
+    const Index size = kLeaves + kHub;
+    std::vector<Offset> starts{0};
+    std::vector<Index> rows;
+    std::vector<Real> values;
+    for (Index j = 0; j < size; ++j)
+    {
+        rows.push_back(j);
+        values.push_back(size);
+        for (Index i = (std::max)(j + 1, kLeaves); i < size; ++i)
+        {
+            rows.push_back(i);
+            values.push_back(1.0);
+        }
+        starts.push_back(to_offset(rows.size()));
+    }
+    return {Pattern(size, std::move(starts), std::move(rows)), std::move(values)};
+}
+
+std::size_t solve_allocations(LinearSolver &solver, Index size, Index columns, Timing timing)
+{
+    Block side(size, columns);
+    const std::size_t first = allocations();
+    solver.solve(Part::All, side, timing);
+    return allocations() - first;
 }
 
 void expect_quiet(const Matrix &a, const Hints &hints)
@@ -101,4 +143,26 @@ TEST(AllocationTest, Hinted)
     const Matrix a = indefinite_matrix();
     const std::vector<Real> scale(to_size(a.pattern().size()), 2.0);
     expect_quiet(a, {.scale = scale});
+}
+
+TEST(AllocationTest, Width)
+{
+    const auto env = linalg_env();
+    TimingTree tree;
+    const Timing timing{env->stream(), tree};
+    const Matrix a = hub();
+    const Index size = a.pattern().size();
+    const auto solver = env->registry().make<LinearSolver>("multifrontal", Lookup(env->options()));
+    const std::size_t first = allocated_bytes();
+    solver->analyse(a.pattern(), {}, timing);
+    const std::size_t waiting = to_size(kLeaves) * to_size(kHub) * sizeof(Real);
+    EXPECT_LT(allocated_bytes() - first, waiting * to_size(LinearSolver::kPanel));
+    solver->factor(a.values(), timing);
+    solve_allocations(*solver, size, 1, timing);
+    EXPECT_EQ(solve_allocations(*solver, size, 1, timing), 0U);
+    EXPECT_GT(solve_allocations(*solver, size, kWide, timing), 0U);
+    EXPECT_EQ(solve_allocations(*solver, size, kWide, timing), 0U);
+    EXPECT_EQ(solve_allocations(*solver, size, kWide - 1, timing), 0U);
+    solver->factor(a.values(), timing);
+    EXPECT_EQ(solve_allocations(*solver, size, kWide, timing), 0U);
 }

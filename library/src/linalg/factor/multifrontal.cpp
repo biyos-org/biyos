@@ -58,12 +58,19 @@ void describe(Event &event, const numeric::Room &room)
                     Field{.name = "front", .value = text_of(room.front)}};
 }
 
-void describe(Event &event, const numeric::Extent &extent)
+struct Regrowth
+{
+    numeric::Extent extent;
+    Index columns;
+};
+
+void describe(Event &event, const Regrowth &regrowth)
 {
     event.module = "linalg";
     event.text = "solve workspace regrown";
-    event.fields = {Field{.name = "front", .value = text_of(extent.front)},
-                    Field{.name = "held", .value = text_of(extent.held)}};
+    event.fields = {Field{.name = "front", .value = text_of(regrowth.extent.front)},
+                    Field{.name = "held", .value = text_of(regrowth.extent.held)},
+                    Field{.name = "columns", .value = text_of(regrowth.columns)}};
 }
 
 template <typename Size> void announce(Stream stream, const Size &size) noexcept
@@ -158,7 +165,8 @@ void Multifrontal::do_analyse(const Pattern &pattern,
     shelves_.analyse(*tree_, *bricks_.pivoting);
     census_.reserve(n, to_index(tree_->nodes.size()));
     const numeric::Extent extent = numeric::extent_of(tree_->nodes, *children_);
-    work_.reserve(n, padded(extent, tree_->slack, shelves_.front()), kPanel);
+    width_ = 1;
+    work_.reserve(n, padded(extent, tree_->slack, shelves_.front()), width_);
     report.statistics = tree_->statistics;
 }
 
@@ -188,12 +196,16 @@ void Multifrontal::do_factor(std::span<const Real> values,
     report.statistics = statistics_of(report.claim);
     if (report.claim != Report::Claim::None)
     {
-        widen(timing.stream);
+        widen(width_, timing.stream);
     }
 }
 
 void Multifrontal::do_solve(Part part, Tile<Real> block, Timing timing)
 {
+    if (block.columns() > width_)
+    {
+        widen(block.columns(), timing.stream);
+    }
     const numeric::Factors factors{.tree = *tree_,
                                    .children = *children_,
                                    .store = shelves_.store()};
@@ -267,13 +279,14 @@ void Multifrontal::upper(numeric::Sweep &sweep, Tile<Real> block, const Timing &
     multiply(block, scale_.d);
 }
 
-void Multifrontal::widen(Stream stream)
+void Multifrontal::widen(Index width, Stream stream)
 {
     const numeric::Extent extent = numeric::extent_of(shelves_.store(), *children_);
-    if (work_.grow(extent, kPanel))
+    if (work_.grow(extent, width))
     {
-        announce(stream, extent);
+        announce(stream, Regrowth{.extent = extent, .columns = width});
     }
+    width_ = width;
 }
 
 void Multifrontal::rescale(std::span<const Real> values, Timing timing)
