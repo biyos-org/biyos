@@ -140,6 +140,25 @@ TEST_F(WeakTest, Last)
     EXPECT_EQ(elimination.permutation[3], 0);
 }
 
+TEST_F(WeakTest, Graded)
+{
+    Block front = front_of(3, {{0, 0, 0.0099}, {1, 0, 1.0}, {2, 0, 0.5}, {2, 1, 90.0}});
+    const Elimination elimination = eliminated(front, 2, kYielding);
+    ASSERT_EQ(elimination.count, 2);
+    EXPECT_EQ(elimination.counts.weak, 0);
+    EXPECT_EQ(elimination.counts.pairs, 1);
+    EXPECT_EQ(elimination.permutation[0], 0);
+}
+
+TEST_F(WeakTest, Growth)
+{
+    Block front =
+        front_of(7, {{1, 0, 1.0}, {4, 0, 1.0}, {5, 1, 1000.0}, {2, 2, 0.0667}, {6, 2, 10.0}});
+    const Elimination elimination = eliminated(front, 3, kYielding);
+    ASSERT_EQ(elimination.count, 3);
+    EXPECT_EQ(elimination.permutation[0], 2);
+}
+
 TEST_F(WeakTest, Pair)
 {
     const std::vector<Entry> entries{{1, 0, 1e-3}, {2, 0, 1.0}, {2, 1, 1.0}};
