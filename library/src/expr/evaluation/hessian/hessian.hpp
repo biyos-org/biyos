@@ -10,7 +10,6 @@
 #include "expr/evaluation/hessian/motion.hpp"
 #include "expr/evaluation/hessian/pattern.hpp"
 #include "expr/evaluation/hessian/pushing/lists.hpp"
-#include "expr/evaluation/hessian/sweep.hpp"
 #include "expr/evaluation/hessian/trace.hpp"
 #include "expr/evaluation/hessian/work.hpp"
 #include "expr/graph/graph.hpp"
@@ -84,27 +83,10 @@ class Hessian
                        std::span<const Real> point,
                        std::span<const Real> direction,
                        const Tolerances &tolerances) noexcept;
-    void write_columns(Offset e,
-                       std::size_t first,
-                       Real scale,
-                       const Trace &trace,
-                       Motion &motion) noexcept;
-    void write_block(Offset e,
-                     Real scale,
-                     std::span<const Real> point,
-                     const Tolerances &tolerances,
-                     Mover &mover) noexcept;
-    void write_colored(Offset e,
-                       Real scale,
-                       std::span<const Real> point,
-                       const Tolerances &tolerances,
-                       std::vector<Pass> &passes) noexcept;
-    void write_product(Offset e,
-                       Real scale,
-                       std::span<const Real> point,
-                       std::span<const Real> direction,
-                       const Tolerances &tolerances,
-                       Pass &pass) noexcept;
+    void write_block(Offset e, Mover &mover) noexcept;
+    void write_columns(Offset e, std::size_t first, const Trace &trace, Motion &motion) noexcept;
+    void write_colors(Offset e, std::size_t first, const Trace &trace, Motion &motion) noexcept;
+    void write_product(Offset e, std::span<const Real> direction, Mover &mover) noexcept;
 
     std::size_t roots_;
     Elements elements_;
@@ -120,7 +102,6 @@ class Hessian
     std::vector<PushSpace> spaces_;
     std::vector<std::size_t> widths_;
     std::vector<std::size_t> classes_;
-    std::vector<std::vector<Pass>> workers_;
     TraceSize longest_;
     std::vector<Mover> movers_;
     std::vector<Offset> chunks_;
