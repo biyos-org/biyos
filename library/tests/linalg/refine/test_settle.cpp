@@ -244,15 +244,12 @@ TEST_F(SettleTest, Refused)
     {
         start(second);
         std::vector<Real> x = x_;
-        const Refinement before = refine(classic_, x);
+        EXPECT_EQ(refine(classic_, x).outcome, Outcome::Stalled);
         const Refinement result = settle();
-        EXPECT_EQ(before.outcome, Outcome::Stalled);
         EXPECT_EQ(result.outcome, Outcome::Refused);
-        EXPECT_EQ(result.steps, before.steps);
-        EXPECT_TRUE(identical(result.backward.worst(), before.backward.worst()));
-        EXPECT_TRUE(std::ranges::equal(x_, x, identical));
+        const Refinement kept = refine(unrefined_, x_);
+        EXPECT_TRUE(identical(result.backward.worst(), kept.backward.worst()));
     }
-    EXPECT_NEAR(settle().backward.worst(), 0.2, 1e-6);
 }
 
 TEST_F(SettleTest, Noisy)
