@@ -362,6 +362,7 @@ add_library(biyos_internal ${internal_kind}
     linalg/quotient/marks.cpp
     linalg/quotient/queue.cpp
     linalg/quotient/twins.cpp
+    linalg/quotient/watches.cpp
     linalg/refine/classic.cpp
     linalg/refine/none.cpp
     linalg/refine/refine.cpp
