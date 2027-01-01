@@ -126,6 +126,40 @@ TEST(HalfUnitTest, Nothing)
     EXPECT_TRUE(is_zero(half_unit(kTiniest)));
 }
 
+TEST(ExactSumTest, Value)
+{
+    EXPECT_EQ(ExactSum().value(), 0.0);
+    EXPECT_EQ(total_of({1e16, 1.0, -1e16}).value(), 1.0);
+    EXPECT_EQ(total_of({0x1p60, 0x1p-60, -0x1p60}).value(), 0x1p-60);
+    EXPECT_EQ(total_of({0.1, 0.2}).value(), 0.1 + 0.2);
+    ExactSum square;
+    square.add_product(1.0, 1e8 + 1.0, 1e8 + 1.0);
+    square.add(-1e16);
+    EXPECT_EQ(square.value(), 2e8 + 1.0);
+}
+
+TEST(ExactSumTest, Underflow)
+{
+    ExactSum sum;
+    sum.add_product(1e17, 1.0);
+    sum.add_product(1e-300, 1.0);
+    sum.add_product(1.0, 1e-200, 1e-200);
+    sum.add_product(3.0, 1.0);
+    sum.add_product(-1e17, 1.0);
+    EXPECT_FALSE(sum.known());
+    EXPECT_EQ(sum.value(), 3.0);
+}
+
+TEST(ExactSumTest, Cleared)
+{
+    ExactSum sum;
+    sum.add_product(1e-200, 1e-200);
+    sum.add(1.0);
+    sum.clear();
+    EXPECT_TRUE(sum.known());
+    EXPECT_EQ(sum.value(), 0.0);
+}
+
 TEST(ExactSumTest, Empty)
 {
     const ExactSum sum;
