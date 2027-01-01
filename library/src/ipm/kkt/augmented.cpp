@@ -58,7 +58,7 @@ linalg::Inertia Augmented::do_prepare(const Form &form,
     refiner_.prepare(pattern_.size(), scaling_);
     slacks_.prepare(form, pattern_);
     right_ = linalg::Block(pattern_.size(), 1);
-    solver.analyse(pattern_, {.signs = signs_}, timing);
+    solver.analyse(pattern_, {.signs = signs_, .refined = refiner_.refines()}, timing);
     return {.positive = primal, .negative = counts_.rows, .zero = 0};
 }
 

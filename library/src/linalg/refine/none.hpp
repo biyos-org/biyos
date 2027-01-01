@@ -14,6 +14,9 @@ namespace biyos::linalg
 
 class Unrefined final : public Refining
 {
+  public:
+    bool refines() const noexcept override;
+
   private:
     void reserve(Index size, Index steps) override;
     Refinement do_refine(const Operator &a,

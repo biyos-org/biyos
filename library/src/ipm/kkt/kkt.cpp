@@ -3,6 +3,7 @@
 #include "core/env/error.hpp"
 #include "core/numbers.hpp"
 #include "core/numeric/finite.hpp"
+#include "core/numeric/identical.hpp"
 #include "core/numeric/tolerances.hpp"
 #include "core/timing/timer.hpp"
 #include "ipm/block/blocks.hpp"
@@ -58,12 +59,13 @@ bool Kkt::assemble(const Iterate &iterate,
         kept = {.w = delta.w, .c = 0.0};
     }
     matrix_ = do_assemble(iterate, values, hessian, delta, kept);
+    newton_ = {.delta = delta, .inertia = {}, .refinement = {}};
+    tell(kept);
     bare_ = settling_ && delta.w > 0.0 && convex();
     if (bare_)
     {
-        do_aim({});
+        aim({});
     }
-    newton_ = {.delta = delta, .inertia = {}, .refinement = {}};
     stage_ = all_finite(matrix_) ? Stage::Assembled : Stage::Prepared;
     return stage_ == Stage::Assembled;
 }
@@ -129,12 +131,25 @@ bool Kkt::withdraws()
     if (bare_)
     {
         bare_ = false;
-        do_aim({.w = newton_.delta.w, .c = 0.0});
+        aim({.w = newton_.delta.w, .c = 0.0});
         return true;
     }
     settling_ = false;
-    do_aim(retained_);
+    aim(retained_);
     return true;
+}
+
+void Kkt::aim(Delta kept)
+{
+    do_aim(kept);
+    tell(kept);
+}
+
+void Kkt::tell(Delta kept) noexcept
+{
+    const Delta &delta = newton_.delta;
+    const bool same = identical(kept.w, delta.w) && identical(kept.c, delta.c);
+    solver_->aim(same ? linalg::Target::Factored : linalg::Target::Other);
 }
 
 void Kkt::record(const std::optional<linalg::Refinement> &refinement) noexcept

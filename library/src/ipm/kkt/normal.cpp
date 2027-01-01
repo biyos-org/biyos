@@ -166,7 +166,7 @@ void Normal::analyse(linalg::LinearSolver &solver, Timing timing)
     negatives_ = solver.capabilities().inertia ? border_.width() : 0;
     values_.assign(to_size(pattern_.entries()), 0.0);
     inner_ = &solver;
-    solver.analyse(pattern_, {.signs = signs_}, timing);
+    solver.analyse(pattern_, {.signs = signs_, .refined = refiner_.refines()}, timing);
 }
 
 std::span<const Real> Normal::do_assemble(const Iterate &iterate,

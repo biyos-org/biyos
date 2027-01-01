@@ -49,6 +49,7 @@ class Refining : public Brick
 
     void prepare(Index size, Index columns, Index steps = 0);
     void forget() noexcept;
+    virtual bool refines() const noexcept;
 
     template <linear_operator A, typename S>
     std::span<const Refinement> refine(const A &a,

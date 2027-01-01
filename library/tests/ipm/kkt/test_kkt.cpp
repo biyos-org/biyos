@@ -81,6 +81,7 @@ using biyos::linalg::Pattern;
 using biyos::linalg::Refinement;
 using biyos::linalg::Refining;
 using biyos::linalg::Report;
+using biyos::linalg::Target;
 using biyos::linalg::Tile;
 using biyos::test::Bound;
 using biyos::test::brick_name;
@@ -630,6 +631,32 @@ TEST_P(KktTest, Hints)
     Spy spy;
     kkt.prepare(form, blocks, spy, timing);
     EXPECT_EQ(spy.signs, (std::vector<std::int8_t>{1, 1, 1, 1, 1, -1, -1, -1}));
+    EXPECT_TRUE(spy.refined);
+    EXPECT_EQ(spy.aimed(), Target::Factored);
+}
+
+TEST_P(KktTest, Unhinted)
+{
+    Spy spy;
+    Augmented capped = refined({.target = kTarget, .ratio = 0.5, .cap = 0});
+    capped.prepare(form, blocks, spy, timing);
+    EXPECT_FALSE(spy.refined);
+    Augmented plain(env->registry().make<Refining>("none", lookup),
+                    biyos::linalg::settings_of(lookup),
+                    Tolerances(lookup));
+    plain.prepare(form, blocks, spy, timing);
+    EXPECT_FALSE(spy.refined);
+}
+
+TEST_P(KktTest, Aimed)
+{
+    Spy spy;
+    kkt.prepare(form, blocks, spy, timing);
+    for (const Delta kept : {kDelta, Delta{}, kDelta})
+    {
+        ASSERT_TRUE(kkt.assemble(iterate, values, hessian, kDelta, kept, timing));
+        EXPECT_EQ(spy.aimed(), kept.w > 0.0 ? Target::Factored : Target::Other);
+    }
 }
 
 TEST_P(KktTest, Expected)
