@@ -459,9 +459,11 @@ biyos_add_test(test_linalg
     linalg/utils/symbolic/cases.cpp
     linalg/utils/symbolic/exact.cpp
     linalg/utils/symbolic/simulation.cpp
+    linalg/utils/systems/chain.cpp
     linalg/utils/systems/spectrum.cpp
     linalg/utils/systems/star.cpp
     linalg/utils/systems/systems.cpp
+    linalg/utils/systems/twig.cpp
     linalg/utils/tiles/front.cpp
     linalg/utils/tiles/naive.cpp
     linalg/utils/tiles/sources.cpp

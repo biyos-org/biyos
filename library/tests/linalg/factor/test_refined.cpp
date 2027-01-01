@@ -1,5 +1,6 @@
 #include "linalg/factor/multifrontal.hpp"
 
+#include "chain.hpp"
 #include "core/env/env.hpp"
 #include "core/env/pool.hpp"
 #include "core/events/event.hpp"
@@ -68,6 +69,7 @@ using biyos::linalg::Threshold;
 using biyos::linalg::Unscaled;
 using biyos::linalg::symbolic::Costs;
 using biyos::test::assemble;
+using biyos::test::chained;
 using biyos::test::Entry;
 using biyos::test::kUnmerged;
 using biyos::test::Star;
@@ -448,6 +450,22 @@ TEST_F(RefinedTest, Checked)
         ++climbs;
     }
     EXPECT_LT(climbs, kPatience);
+}
+
+TEST_F(RefinedTest, Chained)
+{
+    const Matrix a = chained({.stages = 10, .width = 40, .pivot = kSevenDigits});
+    const Block x = biyos::test::sides(a.pattern().size(), 9);
+    const auto solver = analysed(a, true, {.costs = {}});
+    solver->aim(Target::Other);
+    int climbs = 0;
+    for (int k = 0; k < kPatience; ++k)
+    {
+        climbs += factored(*solver, a).claim == Report::Claim::Perturbed ? 1 : 0;
+        solved(*solver, a, x);
+    }
+    EXPECT_GT(climbs, 0);
+    EXPECT_LT(climbs, kPatience / 4);
 }
 
 TEST_F(RefinedTest, Closed)
