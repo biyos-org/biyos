@@ -50,11 +50,10 @@ std::unique_ptr<Pivoting> Quasidefinite::fresh() const
 
 void Quasidefinite::prepare(Index largest)
 {
-    permutation_.assign(to_size(largest), 0);
+    room_.prepare(largest);
     main_.assign(to_size(largest), 0.0);
     below_.assign(to_size(largest), 0.0);
     sizes_.assign(to_size(largest), 1);
-    panel_.assign(Window::room_of(largest), 0.0);
 }
 
 Elimination Quasidefinite::do_eliminate(Kernel &kernel,
@@ -75,8 +74,7 @@ Elimination Quasidefinite::do_eliminate(Kernel &kernel,
                     "quasidefinite pivoting",
                     "needs the expected signs");
     }
-    const std::span<Index> permutation = std::span(permutation_).first(to_size(front.summed));
-    Window window(kernel, a, permutation, panel_);
+    Window window(kernel, a, front.summed, room_);
     Counts counts{};
     for (Index k = 0; k < front.summed; ++k)
     {
@@ -120,7 +118,7 @@ Elimination Quasidefinite::result(Index summed, Index count, const Counts &count
 {
     return {
         .count = count,
-        .permutation = std::span<const Index>(permutation_).first(to_size(summed)),
+        .permutation = std::span<const Index>(room_.permutation).first(to_size(summed)),
         .d =
             {
                 .main = std::span<const Real>(main_).first(to_size(count)),

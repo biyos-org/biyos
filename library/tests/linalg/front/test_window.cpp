@@ -19,6 +19,7 @@
 #include <cstdint>
 #include <limits>
 #include <numeric>
+#include <span>
 #include <string>
 #include <utility>
 #include <vector>
@@ -29,7 +30,6 @@ namespace
 using biyos::ErrorKind;
 using biyos::Index;
 using biyos::Real;
-using biyos::to_index;
 using biyos::to_size;
 using biyos::linalg::apply_pivot;
 using biyos::linalg::Block;
@@ -144,24 +144,31 @@ struct Eager
     }
 };
 
+Window::Room blank(Index rows)
+{
+    Window::Room room;
+    room.prepare(rows);
+    std::ranges::fill(room.panel, kNan);
+    return room;
+}
+
 class Compared
 {
   public:
     Compared(const Block &front, Index summed)
-        : eager_{.front = front, .permutation = identity(summed)}, front_(front),
-          permutation_(to_size(summed)), panel_(Window::room_of(front.rows()), kNan),
-          window_(kernel_, tile_of(front_), permutation_, panel_)
+        : eager_{.front = front, .permutation = identity(summed)}, front_(front), summed_(summed),
+          room_(blank(front.rows())), window_(kernel_, tile_of(front_), summed, room_)
     {
     }
 
     Window &window() { return window_; }
     Block &front() { return front_; }
-    bool done() const { return window_.first() == to_index(permutation_.size()); }
+    bool done() const { return window_.first() == summed_; }
     Index held() const { return window_.end() - window_.first(); }
 
     bool idle() const
     {
-        return std::ranges::all_of(panel_, [](Real value) { return std::isnan(value); });
+        return std::ranges::all_of(room_.panel, [](Real value) { return std::isnan(value); });
     }
 
     void bring(Index c)
@@ -201,7 +208,8 @@ class Compared
   private:
     void expect_columns(Index from, Index to) const
     {
-        ASSERT_EQ(permutation_, eager_.permutation);
+        ASSERT_TRUE(std::ranges::equal(std::span(room_.permutation).first(to_size(summed_)),
+                                       eager_.permutation));
         ASSERT_EQ(window_.first(), eager_.first);
         const Real allowed = kRounding * front_.rows();
         for (Index j = from; j < to; ++j)
@@ -215,8 +223,8 @@ class Compared
 
     Eager eager_;
     Block front_;
-    std::vector<Index> permutation_;
-    std::vector<Real> panel_;
+    Index summed_;
+    Window::Room room_;
     Native kernel_;
     Window window_;
 };

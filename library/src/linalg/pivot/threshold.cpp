@@ -299,12 +299,11 @@ std::unique_ptr<Pivoting> Threshold::fresh() const
 
 void Threshold::prepare(Index largest)
 {
-    permutation_.assign(to_size(largest), 0);
+    room_.prepare(largest);
     floors_.assign(to_size(largest), 0.0);
     main_.assign(to_size(largest), 0.0);
     below_.assign(to_size(largest), 0.0);
     sizes_.assign(to_size(largest), 0);
-    panel_.assign(Window::room_of(largest), 0.0);
     turns_.prepare(largest);
 }
 
@@ -313,9 +312,9 @@ Elimination Threshold::do_eliminate(Kernel &kernel, Front front, Signs, const Se
     start(front, settings.small);
     const Tile<Real> a = front.values;
     const std::size_t summed = to_size(front.summed);
-    const std::span<Index> permutation = std::span(permutation_).first(summed);
+    const std::span<const Index> permutation = std::span(room_.permutation).first(summed);
     const std::span<const Real> floors = std::span(floors_).first(summed);
-    Window window(kernel, a, permutation, panel_);
+    Window window(kernel, a, front.summed, room_);
     const Test test{.u = settings.u,
                     .weak = settings.weak.value_or(settings.u),
                     .floors = floors,
@@ -389,7 +388,7 @@ Elimination Threshold::result(Index summed, Index count, Index pivots, const Cou
 {
     return {
         .count = count,
-        .permutation = std::span<const Index>(permutation_).first(to_size(summed)),
+        .permutation = std::span<const Index>(room_.permutation).first(to_size(summed)),
         .d =
             {
                 .main = std::span<const Real>(main_).first(to_size(count)),

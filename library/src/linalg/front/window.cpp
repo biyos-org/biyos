@@ -10,7 +10,6 @@
 #include "linalg/kernel/kernel.hpp"
 
 #include <algorithm>
-#include <cstddef>
 #include <numeric>
 #include <span>
 #include <utility>
@@ -18,17 +17,16 @@
 namespace biyos::linalg
 {
 
-std::size_t Window::room_of(Index largest)
+void Window::Room::prepare(Index largest)
 {
-    return to_size(kPending) * to_size(largest);
+    permutation.assign(to_size(largest), 0);
+    panel.assign(to_size(kPending) * to_size(largest), 0.0);
 }
 
-Window::Window(Kernel &kernel,
-               Tile<Real> front,
-               std::span<Index> permutation,
-               std::span<Real> panel)
-    : kernel_(kernel), front_(front), permutation_(permutation),
-      panel_(panel, {front.rows(), kPending}, (std::max)(front.rows(), 1))
+Window::Window(Kernel &kernel, Tile<Real> front, Index summed, Room &room)
+    : kernel_(kernel), front_(front),
+      permutation_(std::span(room.permutation).first(to_size(summed))),
+      panel_(room.panel, {front.rows(), kPending}, (std::max)(front.rows(), 1))
 {
     std::iota(permutation_.begin(), permutation_.end(), Index{0});
 }

@@ -5,8 +5,8 @@
 #include "linalg/dense/tile.hpp"
 #include "linalg/kernel/kernel.hpp"
 
-#include <cstddef>
 #include <span>
+#include <vector>
 
 namespace biyos::linalg
 {
@@ -16,9 +16,15 @@ class Window
   public:
     static constexpr Index kPending = 32;
 
-    static std::size_t room_of(Index largest);
+    struct Room
+    {
+        std::vector<Index> permutation;
+        std::vector<Real> panel;
 
-    Window(Kernel &kernel, Tile<Real> front, std::span<Index> permutation, std::span<Real> panel);
+        void prepare(Index largest);
+    };
+
+    Window(Kernel &kernel, Tile<Real> front, Index summed, Room &room);
 
     Index first() const noexcept { return first_; }
     Index end() const noexcept { return end_; }
