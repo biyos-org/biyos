@@ -227,6 +227,13 @@ class LineTest : public testing::Test
         return iterate;
     }
 
+    Real climb(const Iterate &direction)
+    {
+        Scene ahead = at(moved(direction, kStep), timing);
+        Scene behind = at(moved(direction, -kStep), timing);
+        return (ahead.line.current(kMu).theta - behind.line.current(kMu).theta) / (2.0 * kStep);
+    }
+
     Line timed_line(TimingTree &timed)
     {
         return {form,
@@ -367,6 +374,8 @@ TEST_F(LineTest, Slope)
     const Slope slope = scene.line.slope();
     const Measures ahead = scene.line.at(kStep);
     const Measures behind = scene.line.at(-kStep);
+    const Real rise = climb(scene.direction);
+    EXPECT_NEAR(slope.theta, rise, kNear * std::abs(rise));
     EXPECT_NEAR(slope.objective, (ahead.objective - behind.objective) / (2.0 * kStep), kNear);
     EXPECT_NEAR(slope.barrier, (ahead.barrier - behind.barrier) / (2.0 * kStep), kNear);
     EXPECT_DOUBLE_EQ(slope.objective, -1.5);
@@ -396,6 +405,7 @@ TEST_F(LineTest, Corrected)
     EXPECT_DOUBLE_EQ(corrected.measures.theta, expected.theta);
     EXPECT_DOUBLE_EQ(corrected.measures.objective, expected.objective);
     EXPECT_DOUBLE_EQ(corrected.measures.barrier, expected.barrier);
+    EXPECT_NEAR(corrected.slope, climb(first), kNear * std::abs(corrected.slope));
     EXPECT_EQ(spans(timed, TimingTree::kNone), (Spans{{"evaluate", 2}, {"solve", 1}, {"step", 1}}));
 }
 

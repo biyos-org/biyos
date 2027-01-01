@@ -80,6 +80,19 @@ constexpr Noise kFuzz{.theta = 0.0, .phi = 1e-3};
 constexpr Measures kFuzzy{.theta = 1e6, .objective = 1.0, .barrier = 0.0, .noise = kFuzz};
 constexpr Measures kShaded{.theta = 2e6, .objective = 1.0 - 1e-4, .barrier = -10.0, .noise = kFuzz};
 constexpr Slope kSteep{.objective = -1e6, .barrier = 0.0};
+constexpr Slope kClimb{.theta = 1e-5, .objective = -1e-3, .barrier = 0.0};
+constexpr Slope kFaint{.theta = 5e-7, .objective = -1e-3, .barrier = 0.0};
+constexpr Slope kMounting{.theta = 4.0, .objective = -1e-3, .barrier = 0.0};
+constexpr Slope kLevelClimb{.theta = 3.0, .objective = 0.0, .barrier = 0.0};
+constexpr Real kSwerve = 1.5e-6;
+constexpr Measures kBumped{.theta = 1.0 + 1e-5, .objective = -1e-9, .barrier = 0.0, .noise = kBlur};
+constexpr Measures kDipped{.theta = 1.0 - 5e-6, .objective = -1e-9, .barrier = 0.0, .noise = kBlur};
+constexpr Measures kTripled{.theta = 3.0, .objective = -8.5e-7, .barrier = 0.0};
+constexpr Measures kFarHazy{.theta = 1e6, .objective = 1.0, .barrier = 0.0, .noise = kWide};
+constexpr Measures kFarNudged{.theta = 1e6 + 1.0,
+                              .objective = 1.0,
+                              .barrier = -10.0,
+                              .noise = kWide};
 
 class Scripted final : public Trial
 {
@@ -1076,4 +1089,75 @@ TEST_F(FilterTest, Stalled)
     Answers answers(21, kBroken);
     answers.push_back(kCloser);
     EXPECT_FALSE(accept(kFar, kSteep, answers));
+}
+
+TEST_F(FilterTest, Climb)
+{
+    filter.prepare({.iterations = 10, .unit = kUnit, .scale = kScale});
+    Scripted trial(kHazy, kClimb, {kBroken, kNudged});
+    trial.rate = 1.0;
+    const std::optional<Accepted> accepted = accept(trial);
+    ASSERT_TRUE(accepted);
+    EXPECT_EQ(accepted->lengths.primal, 0x1p-14);
+}
+
+TEST_F(FilterTest, FarClimb)
+{
+    filter.prepare({.iterations = 10, .unit = 1.0, .scale = kScale});
+    const std::optional<Accepted> accepted =
+        accept(kFarHazy, kLevelClimb, {kFarNudged, kFarNudged, kCloser});
+    ASSERT_TRUE(accepted);
+    EXPECT_EQ(accepted->lengths.primal, 0.25);
+}
+
+TEST_F(FilterTest, Fall)
+{
+    filter.prepare({.iterations = 10, .unit = kUnit, .scale = kScale});
+    Scripted trial(kHazy, kClimb, {kBroken, kDipped});
+    trial.rate = 1.0;
+    const std::optional<Accepted> accepted = accept(trial);
+    ASSERT_TRUE(accepted);
+    EXPECT_EQ(accepted->lengths.primal, 0.5);
+}
+
+TEST_F(FilterTest, Faint)
+{
+    filter.prepare({.iterations = 10, .unit = kUnit, .scale = kScale});
+    Scripted trial(kHazy, kFaint, {kNudged});
+    trial.rate = 1.0;
+    const std::optional<Accepted> accepted = accept(trial);
+    ASSERT_TRUE(accepted);
+    EXPECT_EQ(accepted->trials, 1);
+}
+
+TEST_F(FilterTest, Mounting)
+{
+    filter.prepare({.iterations = 10, .unit = kUnit, .scale = kScale});
+    Scripted trial(kInside, kMounting, {kFled, kTripled});
+    trial.rate = 1.0;
+    const std::optional<Accepted> accepted = accept(trial);
+    ASSERT_TRUE(accepted);
+    EXPECT_EQ(accepted->lengths.primal, 0.25);
+}
+
+TEST_F(FilterTest, Turned)
+{
+    const auto corrected = [&](Real slope, Real length)
+    {
+        filter.prepare({.iterations = 10, .unit = kUnit, .scale = kScale});
+        const Corrected point{.measures = kNudged,
+                              .lengths = {.primal = length, .dual = 1.0},
+                              .slope = slope};
+        Scripted trial(kHazy, kClimb, {kBumped}, {point});
+        trial.rate = 1.0;
+        return accept(trial).value().along_correction;
+    };
+    EXPECT_TRUE(corrected(0.0, 1.0));
+    EXPECT_FALSE(corrected(kSwerve, 1.0));
+    EXPECT_TRUE(corrected(kSwerve, 0.5));
+}
+
+TEST_F(FilterTest, Uneven)
+{
+    EXPECT_FALSE(accept(kFlat, kLevelClimb, {kBand}));
 }

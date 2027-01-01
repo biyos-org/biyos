@@ -30,6 +30,7 @@ struct Measures
 
 struct Slope
 {
+    Real theta = 0.0;
     Real objective = 0.0;
     Real barrier = 0.0;
 };
@@ -38,6 +39,7 @@ struct Corrected
 {
     Measures measures;
     Lengths lengths;
+    Real slope = 0.0;
 };
 
 class Trial

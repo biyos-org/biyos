@@ -678,6 +678,21 @@ TEST_F(ResidualTest, Theta)
     EXPECT_DOUBLE_EQ(violation.norm(primal), 5.0);
 }
 
+TEST_F(ResidualTest, Slope)
+{
+    Quadratic problem = known();
+    Form built = form(problem);
+    const Violation violation(built, Tolerances(Lookup(options)));
+    const Run result = run(built, solution(built), 0.0);
+    Iterate direction = blank(built);
+    direction.x = {1.0, 2.0, 3.0};
+    direction.s = {0.5, 7.0, 0.2};
+    const std::vector<Real> primal{2e-6, -3e-6, 0.0, -1e-3};
+    std::vector<Real> change(4);
+    const Real slope = violation.slope(built, result.values, direction, primal, change);
+    EXPECT_NEAR(slope, 1.5e6 + 1.5e6 + 1e6 - 3e3, 1e-6);
+}
+
 TEST_F(ResidualTest, Price)
 {
     Quadratic problem = known();

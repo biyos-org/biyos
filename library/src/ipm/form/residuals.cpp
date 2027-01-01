@@ -131,6 +131,27 @@ Real Violation::price(std::span<const Real> lambda) const noexcept
     return largest;
 }
 
+Real Violation::slope(const Form &form,
+                      const Values &values,
+                      const Iterate &direction,
+                      std::span<const Real> primal,
+                      std::span<Real> change) const noexcept
+{
+    linalg::multiply(form.jacobian_pattern(), values.jacobian, direction.x, change);
+    const std::vector<Index> &members = form.layout().rows.members;
+    for (std::size_t k = 0; k < members.size(); ++k)
+    {
+        change[to_size(members[k])] -= direction.s[k];
+    }
+    Real sum = 0.0;
+    for (std::size_t i = 0; i < primal.size(); ++i)
+    {
+        const Real along = primal[i] < 0.0 ? -change[i] : change[i];
+        sum += (std::abs(primal[i]) > 0.0 ? along : std::abs(change[i])) / weights_[i];
+    }
+    return sum;
+}
+
 Real Violation::noise(const Form &form,
                       const Values &values,
                       const Iterate &iterate,

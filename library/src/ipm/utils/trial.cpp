@@ -92,7 +92,10 @@ Slope Line::slope()
     const std::vector<Real> &gradient = point_.values.gradient;
     blocks_.select(iterate.x, iterate.s, u_);
     blocks_.apply(direction.x, direction.s, du_);
-    return {.objective =
+    const Real theta =
+        violation_.slope(form_, point_.values, direction, point_.residuals.primal, primal_);
+    return {.theta = theta,
+            .objective =
                 std::inner_product(gradient.begin(), gradient.end(), direction.x.begin(), 0.0),
             .barrier = blocks_.slope(u_, du_)};
 }
@@ -127,7 +130,9 @@ Corrected Line::correct(Real weight, Real mu)
         return {.measures = kBroken, .lengths = {}};
     }
     const Lengths lengths = methods_.step.lengths(point_.iterate, correction_, mu, timing_);
-    return {.measures = along(correction_, lengths.primal), .lengths = lengths};
+    const Real slope =
+        violation_.slope(form_, point_.values, correction_, point_.residuals.primal, primal_);
+    return {.measures = along(correction_, lengths.primal), .lengths = lengths, .slope = slope};
 }
 
 const Iterate &Line::correction() const noexcept
