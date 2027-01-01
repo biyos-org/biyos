@@ -8,9 +8,12 @@
 #include "linalg/numeric/solve/work.hpp"
 #include "linalg/numeric/store.hpp"
 #include "linalg/symbolic/forest.hpp"
+#include "linalg/vector/dot.hpp"
 
 #include <algorithm>
+#include <cstddef>
 #include <ranges>
+#include <span>
 
 namespace biyos::linalg::numeric
 {
@@ -39,6 +42,32 @@ void take(Tile<const Real> block, Rows pivots, Tile<Real> sums, Tile<Real> top)
             top.at(j, c) += block.at(pivot, c);
             sums.at(pivot, c) = 0.0;
         }
+    }
+}
+
+void eliminate_single(Tile<const Real> l, Rows rows, Tile<Real> block, Tile<Real> sums)
+{
+    const std::span<const Real> column = l.column(0);
+    const Index pivot = rows.front();
+    for (Index c = 0; c < sums.columns(); ++c)
+    {
+        const std::span<Real> sum = sums.column(c);
+        const Real y = block.at(pivot, c) + sum[to_size(pivot)];
+        block.at(pivot, c) = y;
+        sum[to_size(pivot)] = 0.0;
+        for (std::size_t i = 1; i < rows.size(); ++i)
+        {
+            sum[to_size(rows[i])] -= column[i] * y;
+        }
+    }
+}
+
+void substitute_single(Tile<const Real> l, Rows rows, Tile<Real> block)
+{
+    const std::span<const Real> column = l.column(0).subspan(1);
+    for (Index c = 0; c < block.columns(); ++c)
+    {
+        block.at(rows.front(), c) -= dot(column, block.column(c), rows.subspan(1));
     }
 }
 
@@ -114,8 +143,14 @@ void Sweep::eliminate(Index node, Tile<Real> block, Tile<Real> sums)
     {
         return;
     }
-    const Index width = block.columns();
     const Rows rows = factors_.store.rows(node);
+    const Tile<const Real> l = factors_.store.factor(node);
+    if (panel.count == 1)
+    {
+        eliminate_single(l, rows, block, sums);
+        return;
+    }
+    const Index width = block.columns();
     const Rows pivots = rows.first(to_size(panel.count));
     const Rows rest = rows.subspan(to_size(panel.count));
     const Tile<Real> front = work_.front(panel.front, width);
@@ -123,7 +158,7 @@ void Sweep::eliminate(Index node, Tile<Real> block, Tile<Real> sums)
     const Tile<Real> low = front.part(panel.count, 0, {panel.contribution(), width});
     kernel_.gather(sums, rows, front);
     take(block, pivots, sums, top);
-    kernel_.forward(factors_.store.factor(node), front);
+    kernel_.forward(l, front);
     kernel_.scatter(top, pivots, block);
     kernel_.scatter(low, rest, sums);
 }
@@ -147,8 +182,18 @@ void Sweep::substitute(Index node, Tile<Real> block, const Passes &passes)
     {
         return;
     }
-    const Rows rows = factors_.store.rows(node);
     const Index width = block.columns();
+    const Rows rows = factors_.store.rows(node);
+    const Tile<const Real> l = factors_.store.factor(node);
+    if (panel.count == 1)
+    {
+        if (passes.diagonal)
+        {
+            divide(node, block.part(rows.front(), 0, {1, width}));
+        }
+        substitute_single(l, rows, block);
+        return;
+    }
     const Tile<Real> front = work_.front(panel.front, width);
     const Tile<Real> top = front.part(0, 0, {panel.count, width});
     kernel_.gather(block, rows, front);
@@ -156,7 +201,7 @@ void Sweep::substitute(Index node, Tile<Real> block, const Passes &passes)
     {
         divide(node, top);
     }
-    kernel_.backward(factors_.store.factor(node), front);
+    kernel_.backward(l, front);
     kernel_.scatter(top, rows.first(to_size(panel.count)), block);
 }
 
