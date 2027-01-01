@@ -8,12 +8,15 @@
 #include "core/text/text.hpp"
 #include "core/timing/timer.hpp"
 #include "environment.hpp"
+#include "ipm/block/blocks.hpp"
 #include "ipm/bricks.hpp"
+#include "ipm/choice.hpp"
 #include "ipm/engine.hpp"
 #include "ipm/form/form.hpp"
 #include "ipm/form/problem.hpp"
 #include "linalg/order/order.hpp"
 #include "linalg/sparse/pattern.hpp"
+#include "pair.hpp"
 #include "quadratic.hpp"
 #include "sparse.hpp"
 
@@ -46,6 +49,9 @@ using biyos::text_of;
 using biyos::Timing;
 using biyos::TimingTree;
 using biyos::to_size;
+using biyos::ipm::Blocks;
+using biyos::ipm::Choice;
+using biyos::ipm::choice_of;
 using biyos::ipm::Form;
 using biyos::ipm::Problem;
 using biyos::ipm::Roles;
@@ -57,6 +63,7 @@ using biyos::test::Column;
 using biyos::test::Function;
 using biyos::test::identity;
 using biyos::test::linalg_env;
+using biyos::test::Pair;
 using biyos::test::Quadratic;
 using biyos::test::Row;
 using biyos::test::Sparse;
@@ -131,13 +138,13 @@ std::unique_ptr<Problem> ranged()
     return std::make_unique<Sparse>(unit_columns(), rows);
 }
 
-std::unique_ptr<Problem> coupled()
+std::unique_ptr<Problem> squared(const std::vector<Real> &quadratic, Structure structure)
 {
     const std::vector<Bound> variables{{.lower = 0.0, .upper = 4.0}, {.lower = -1.0, .upper = 3.0}};
     const std::vector<Row> rows{{.function = {.linear = {1.0, 1.0}, .quadratic = {}},
                                  .bound = {.lower = 1.0, .upper = 1.0}}};
-    const Function objective{.linear = {1.0, -2.0}, .quadratic = {2.0, 1.0, 1.0, 3.0}};
-    return std::make_unique<Quadratic>(objective, variables, rows, Structure::Dense);
+    const Function objective{.linear = {1.0, -2.0}, .quadratic = quadratic};
+    return std::make_unique<Quadratic>(objective, variables, rows, structure);
 }
 
 std::string value_of(const std::vector<Field> &fields, std::string_view name)
@@ -224,22 +231,41 @@ class ChoiceTest : public testing::Test
 
 }
 
+TEST_F(ChoiceTest, Nonlinear)
+{
+    EXPECT_EQ(chosen(squared({2.0, 1.0, 1.0, 3.0}, Structure::Dense)), "augmented");
+    EXPECT_EQ(value("rule"), "nonlinear");
+    EXPECT_TRUE(value("normal").empty());
+    EXPECT_TRUE(value("augmented").empty());
+}
+
 TEST_F(ChoiceTest, Coupled)
 {
-    EXPECT_EQ(chosen(coupled()), "augmented");
-    EXPECT_EQ(value("rule"), "coupled");
+    const std::unique_ptr<Problem> problem = identity(kTall);
+    const Form form = Form::build(*problem, lookup, timing);
+    Blocks blocks(form);
+    blocks.add(std::make_unique<Pair>(std::vector<Index>{0, 1}, std::vector<Real>{1.0, 1.0}));
+    const Choice choice = choice_of(env->registry(), lookup, form, blocks, timing);
+    EXPECT_EQ(choice.kkt, "augmented");
+    EXPECT_EQ(choice.rule, "coupled");
+}
+
+TEST_F(ChoiceTest, Convex)
+{
+    EXPECT_EQ(chosen(squared({2.0, 0.0, 0.0, 3.0}, Structure::Diagonal)), "augmented");
+    EXPECT_EQ(value("rule"), "nonlinear");
 }
 
 TEST_F(ChoiceTest, Unbounded)
 {
-    EXPECT_EQ(chosen(unbounded()), "augmented");
-    EXPECT_EQ(value("rule"), "free");
+    EXPECT_EQ(chosen(unbounded()), "normal");
+    EXPECT_EQ(value("rule"), "work");
 }
 
 TEST_F(ChoiceTest, Unconstrained)
 {
-    EXPECT_EQ(chosen(unconstrained()), "augmented");
-    EXPECT_EQ(value("rule"), "free");
+    EXPECT_EQ(chosen(unconstrained()), "normal");
+    EXPECT_EQ(value("rule"), "work");
 }
 
 TEST_F(ChoiceTest, Sparse)

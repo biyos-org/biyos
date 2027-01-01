@@ -43,6 +43,7 @@ class Sparse final : public ipm::Problem
                  Real weight,
                  std::span<const Real> weights,
                  std::span<Real> values) override;
+    bool linear() const override;
 
   private:
     std::vector<Real> costs_;

@@ -20,16 +20,13 @@
 #include "linalg/symbolic/analyse.hpp"
 #include "linalg/symbolic/statistics.hpp"
 
-#include <algorithm>
 #include <cstddef>
 #include <cstdint>
-#include <functional>
 #include <memory>
 #include <span>
 #include <string>
 #include <string_view>
 #include <utility>
-#include <vector>
 
 namespace biyos::ipm
 {
@@ -48,24 +45,6 @@ constexpr std::string_view kWork = "work";
 constexpr Real kSolves = 4.0;
 constexpr Real kPerEntry = 4.0;
 constexpr Real kPerProduct = 2.0;
-
-struct Choice
-{
-    std::string_view kkt;
-    std::string_view rule;
-    Real normal = 0.0;
-    Real augmented = 0.0;
-};
-
-bool all_scaled(Index primal, const Entries &scaling)
-{
-    std::vector<bool> covered(to_size(primal), false);
-    for (const newton::Entry &entry : scaling)
-    {
-        covered[to_size(entry.column)] = true;
-    }
-    return std::ranges::all_of(covered, std::identity());
-}
 
 Real operations_of(Real factoring, Real entries) noexcept
 {
@@ -110,24 +89,6 @@ Choice compared(const Registry &registry,
             .augmented = whole};
 }
 
-Choice choice_of(const Registry &registry, const Lookup &lookup, const Form &form, Timing timing)
-{
-    const Blocks blocks(form);
-    newton::Scaling scaling;
-    Entries scaled = scaling.prepare(blocks);
-    const Entries hessian = newton::hessian_entries(form.hessian_pattern());
-    if (!all_diagonal(hessian) || !all_diagonal(scaled))
-    {
-        return {.kkt = kAugmented, .rule = "coupled"};
-    }
-    const Counts counts = form.counts();
-    if (!all_scaled(counts.variables + counts.slacks, scaled))
-    {
-        return {.kkt = kAugmented, .rule = "free"};
-    }
-    return compared(registry, lookup, form, std::move(scaled), timing);
-}
-
 void describe(Event &event, const Choice &choice)
 {
     event.module = "ipm";
@@ -142,6 +103,25 @@ void describe(Event &event, const Choice &choice)
 
 }
 
+Choice choice_of(const Registry &registry,
+                 const Lookup &lookup,
+                 const Form &form,
+                 const Blocks &blocks,
+                 Timing timing)
+{
+    if (!form.linear())
+    {
+        return {.kkt = kAugmented, .rule = "nonlinear"};
+    }
+    newton::Scaling scaling;
+    Entries scaled = scaling.prepare(blocks);
+    if (!all_diagonal(scaled))
+    {
+        return {.kkt = kAugmented, .rule = "coupled"};
+    }
+    return compared(registry, lookup, form, std::move(scaled), timing);
+}
+
 std::string_view kkt_of(const Registry &registry,
                         const Lookup &lookup,
                         const Form &form,
@@ -153,7 +133,7 @@ std::string_view kkt_of(const Registry &registry,
         return given;
     }
     const Timer timer(timing.stream, timing.tree, "ipm", "choice");
-    const Choice choice = choice_of(registry, lookup, form, timing);
+    const Choice choice = choice_of(registry, lookup, form, Blocks(form), timing);
     const auto fill = [&choice](Event &event) { describe(event, choice); };
     timing.stream.emit(EventKind::Message, EventLevel::Debug, fill);
     return choice.kkt;

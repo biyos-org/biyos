@@ -137,6 +137,11 @@ void Sparse::hessian(std::span<const Real>, Real, std::span<const Real>, std::sp
     std::ranges::fill(values, 0.0);
 }
 
+bool Sparse::linear() const
+{
+    return true;
+}
+
 std::unique_ptr<Sparse> identity(Index height)
 {
     return program_of(unit_columns(height), height);
