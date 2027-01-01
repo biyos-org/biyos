@@ -49,11 +49,13 @@ namespace
 
 using biyos::Claim;
 using biyos::Complement;
+using biyos::Constraint;
 using biyos::Env;
 using biyos::Evaluation;
 using biyos::Family;
 using biyos::Index;
 using biyos::kInfinity;
+using biyos::LinearTerm;
 using biyos::Lookup;
 using biyos::Model;
 using biyos::ObjectiveSense;
@@ -64,6 +66,7 @@ using biyos::Stopping;
 using biyos::TerminationStatus;
 using biyos::Timing;
 using biyos::TimingTree;
+using biyos::to_size;
 using biyos::Tolerances;
 using biyos::ipm::Blocks;
 using biyos::ipm::Form;
@@ -110,6 +113,7 @@ const std::vector<Real> kStart(4, 0.0);
 const std::vector<Real> kOptimum{1.5, 0.0, 1.0, 0.5};
 const std::vector<Real> kFarStart{0.0, 1.0};
 constexpr Real kFar = 1e6;
+constexpr Real kHuge = 1e14 + 3.0;
 constexpr Real kResidual = 1e-9;
 constexpr Real kShift = 1e-3;
 constexpr Real kActive = 1.5;
@@ -124,6 +128,9 @@ constexpr std::array kPoles{-0.25, 0.0};
 constexpr Real kPrice = 1e5;
 constexpr Real kMissed = 5e-9;
 const Point kShort{.x = {0.5, 0.5 - kMissed}, .rows = {kPrice}, .bounds = {0.0, 0.0}};
+const Point kCrossed{.x = {1e16, 2.0 - kMissed, 1e16, -1.0},
+                     .rows = {kPrice},
+                     .bounds = {0.0, 0.0, 0.0, 0.0}};
 const std::span<const Slot> kGapSlots = slots_of(Stopping::Gap);
 
 struct Nearby
@@ -145,6 +152,21 @@ Model priced(const Row &bounds)
                                    .linear = {{.variable = 0, .coefficient = kPrice},
                                               {.variable = 1, .coefficient = kPrice}}},
                      .rows = {{.function = total, .lower = bounds.lower, .upper = bounds.upper}}});
+}
+
+Model leaned(const std::vector<Real> &slopes)
+{
+    Polynomial row;
+    Polynomial objective{.constant = -kPrice};
+    for (std::size_t j = 0; j < slopes.size(); ++j)
+    {
+        const Index variable = biyos::to_index(j);
+        row.linear.push_back({.variable = variable, .coefficient = slopes[j]});
+        objective.linear.push_back({.variable = variable, .coefficient = kPrice * slopes[j]});
+    }
+    return model_of({.variables = std::vector(slopes.size(), continuous(-kInfinity, kInfinity)),
+                     .objective = objective,
+                     .rows = {{.function = row, .lower = 1.0}}});
 }
 
 Point at(Real x, Real y, std::vector<Real> rows)
@@ -171,6 +193,28 @@ Model preceded(Real centre)
     pinned.upper = 2.0;
     model.set_complements(std::array<Index, 1>{0}, std::array{pinned});
     model.add_complements(std::array{linked});
+    return model;
+}
+
+struct Side
+{
+    Real lower = 0.0;
+    Real upper = 0.0;
+};
+
+Model level(const std::vector<Real> &slopes, const Side &side, Real constant = 0.0)
+{
+    Model model;
+    const Index count = biyos::to_index(slopes.size());
+    model.add_variables(std::vector(slopes.size(), continuous(-kInfinity, kInfinity)));
+    std::vector<LinearTerm> terms;
+    for (Index variable = 0; variable < count; ++variable)
+    {
+        terms.push_back({.variable = variable, .coefficient = slopes[to_size(variable)]});
+    }
+    model.add_functions(std::array{constant}, std::array<Offset, 2>{0, count}, terms);
+    model.add_constraints(
+        std::array{Constraint{.function = 0, .lower = side.lower, .upper = side.upper}});
     return model;
 }
 
@@ -207,7 +251,7 @@ struct Judge
     Judge(const Model &model, Env &env, const Lookup &lookup, std::span<const Slot> slots)
         : evaluation(model, env.stream(), env.pool()),
           problem(biyos::test::adapted(model, evaluation, lookup)),
-          recheck(problem, biyos::test::measured(model, evaluation, lookup)),
+          recheck(biyos::test::rechecked(model, problem, evaluation, lookup)),
           policy(env.registry(), lookup, slots)
     {
     }
@@ -231,7 +275,7 @@ class Harness : public testing::Test
     {
         const biyos::Deadline deadline(lookup, env.clock(), env.interrupt());
         return biyos::ipm::solve(form,
-                                 start,
+                                 {.start = start},
                                  env.registry(),
                                  lookup,
                                  Stopping::Kkt,
@@ -250,7 +294,7 @@ class Harness : public testing::Test
     Report verify(const Point &point, Stopping preset = Stopping::Kkt)
     {
         Policy policy(env.registry(), lookup, preset);
-        Recheck recheck(problem, biyos::test::measured(model, evaluation, lookup));
+        Recheck recheck = biyos::test::rechecked(model, problem, evaluation, lookup);
         return recheck.verify(point, Misses::Counted, policy, timing);
     }
 
@@ -383,6 +427,18 @@ TEST_F(VerifyTest, MissedRow)
     EXPECT_EQ(report.claim, Claim::None);
 }
 
+TEST_F(VerifyTest, Repriced)
+{
+    const Point level{.x = {1e16, 1.0, 1e16}, .rows = {kPrice}, .bounds = {0.0, 0.0, 0.0}};
+    const Report met = rechecked(leaned({1.0, 1.0, -1.0}), level, kGapSlots);
+    EXPECT_EQ(check_of(met, kGap).value, 0.0);
+    EXPECT_EQ(met.claim, Claim::Local);
+    const Report missed = rechecked(leaned({1.0, 1.0, -1.0, 1.0}), kCrossed, kGapSlots);
+    EXPECT_EQ(check_of(missed, kFeasibility).verdict, Verdict::Passed);
+    EXPECT_NEAR(check_of(missed, kGap).value, kPrice * kMissed, 1e-9);
+    EXPECT_EQ(missed.claim, Claim::None);
+}
+
 TEST_F(VerifyTest, Excused)
 {
     const Model row = priced({.lower = 1.0});
@@ -391,6 +447,142 @@ TEST_F(VerifyTest, Excused)
     EXPECT_EQ(check_of(report, kGap).value, 0.0);
     EXPECT_EQ(check_of(report, kComplementarity).value, 0.0);
     EXPECT_EQ(report.claim, Claim::Local);
+}
+
+TEST_F(VerifyTest, Rounded)
+{
+    constexpr Side kFloor{.lower = 0.0, .upper = kInfinity};
+    constexpr Side kCeiling{.lower = -kInfinity, .upper = 0.0};
+    for (const Real x : {kHuge, -kHuge})
+    {
+        const Real miss = std::fma(0.1, x, -0.1 * x);
+        const Point point{.x = {x, 0.1 * x}, .rows = {0.0}, .bounds = {0.0, 0.0}};
+        const Model rounded = level({0.1, -1.0}, miss > 0.0 ? kCeiling : kFloor);
+        const Check feasibility = check_of(rechecked(rounded, point), kFeasibility);
+        EXPECT_EQ(feasibility.verdict, Verdict::Failed);
+        EXPECT_EQ(feasibility.value, std::abs(miss));
+    }
+}
+
+TEST_F(VerifyTest, RoundedSquare)
+{
+    const Real x = 1e8 + 1.0;
+    Model square = level({0.0, -1.0}, {});
+    square.add_quadratic_terms(std::array<Index, 1>{0},
+                               std::array<Offset, 2>{0, 1},
+                               {{.row = 0, .column = 0, .coefficient = 1.0}});
+    const Point point{.x = {x, x * x}, .rows = {0.0}, .bounds = {0.0, 0.0}};
+    const Check feasibility = check_of(rechecked(square, point), kFeasibility);
+    EXPECT_EQ(feasibility.verdict, Verdict::Failed);
+    EXPECT_EQ(feasibility.value, 1.0);
+}
+
+TEST_F(VerifyTest, RoundedAway)
+{
+    const Point point{.x = {1e16, 1.0, 1e16}, .rows = {0.0}, .bounds = {0.0, 0.0, 0.0}};
+    const Check feasibility =
+        check_of(rechecked(level({1.0, 1.0, -1.0}, {.lower = 1.0, .upper = 1.0}), point),
+                 kFeasibility);
+    EXPECT_EQ(feasibility.verdict, Verdict::Passed);
+    EXPECT_EQ(feasibility.value, 0.0);
+}
+
+TEST_F(VerifyTest, RoundedTiny)
+{
+    const Model shifted = level({1e17, 3.0, -1e17, 1.0}, {.lower = -kInfinity, .upper = 0.0});
+    const Point point{.x = {1.0, 1.0, 1.0, 1e-300}, .rows = {0.0}, .bounds = {0.0, 0.0, 0.0, 0.0}};
+    const Check feasibility = check_of(rechecked(shifted, point), kFeasibility);
+    EXPECT_EQ(feasibility.verdict, Verdict::Failed);
+    EXPECT_EQ(feasibility.value, 3.0);
+}
+
+TEST_F(VerifyTest, RoundedConstant)
+{
+    const Model moved = level({3.0, -1e17}, {.lower = -kInfinity, .upper = 0.0}, 1e17);
+    const Point point{.x = {1.0, 1.0}, .rows = {0.0}, .bounds = {0.0, 0.0}};
+    const Check feasibility = check_of(rechecked(moved, point), kFeasibility);
+    EXPECT_EQ(feasibility.verdict, Verdict::Failed);
+    EXPECT_EQ(feasibility.value, 3.0);
+}
+
+TEST_F(VerifyTest, Distant)
+{
+    const Model tied = level({0.1, -1.0}, {});
+    Judge judge(tied, env, lookup, slots_of(Stopping::Kkt));
+    for (const auto &[x, y] : {std::pair(1.0, 0.1), {kHuge, 0.1 * kHuge}, {1.0, 0.2}})
+    {
+        const Point point{.x = {x, y}, .rows = {0.0}, .bounds = {0.0, 0.0}};
+        judge.recheck.verify(point, Misses::Counted, judge.policy, timing);
+        EXPECT_EQ(judge.recheck.distant(), x > 1.0);
+    }
+}
+
+TEST_F(VerifyTest, DistantEdge)
+{
+    const Model tied = level({1.0, -1.0}, {});
+    Judge judge(tied, env, lookup, slots_of(Stopping::Kkt));
+    const Real beyond = std::nextafter(Tolerances(lookup).allowance(0.0, {}), kInfinity);
+    const Point point{.x = {beyond, 0.0}, .rows = {0.0}, .bounds = {0.0, 0.0}};
+    const Report &report = judge.recheck.verify(point, Misses::Counted, judge.policy, timing);
+    EXPECT_EQ(check_of(report, kFeasibility).verdict, Verdict::Failed);
+    EXPECT_FALSE(judge.recheck.distant());
+}
+
+TEST_F(VerifyTest, DistantProduct)
+{
+    constexpr Side kFloor{.lower = 0.0, .upper = kInfinity};
+    constexpr Side kTie{.lower = 0.0, .upper = 0.0};
+    struct Case
+    {
+        Side side;
+        Real x;
+        Real multiplier;
+        bool distant;
+    };
+    for (const auto &[side, x, multiplier, distant] :
+         {Case{.side = kFloor, .x = 1e16 + 2.0, .multiplier = 1.0, .distant = true},
+          Case{.side = kFloor, .x = 1e16 + 2.0, .multiplier = 0.0, .distant = false},
+          Case{.side = kFloor, .x = 3e16, .multiplier = 1.0, .distant = false},
+          Case{.side = kTie, .x = 1e16, .multiplier = 1.0, .distant = false}})
+    {
+        const Model apart = level({1.0, -1.0}, side);
+        Judge judge(apart, env, lookup, slots_of(Stopping::Kkt));
+        const Point point{.x = {x, 1e16}, .rows = {multiplier}, .bounds = {0.0, 0.0}};
+        const Report &report = judge.recheck.verify(point, Misses::Counted, judge.policy, timing);
+        EXPECT_EQ(check_of(report, kFeasibility).verdict, Verdict::Passed);
+        EXPECT_EQ(judge.recheck.distant(), distant);
+    }
+}
+
+TEST_F(VerifyTest, DistantGap)
+{
+    constexpr std::size_t kRows = 8;
+    Model repeated = level({1.0, -1.0}, {.lower = 0.0, .upper = kInfinity});
+    for (std::size_t i = 1; i < kRows; ++i)
+    {
+        repeated.add_constraints(
+            std::array{Constraint{.function = 0, .lower = 0.0, .upper = kInfinity}});
+    }
+    Judge judge(repeated, env, lookup, slots_of(Stopping::Gap));
+    Point point{.x = {1e16 + 2.0, 1e16}, .rows = std::vector(kRows, 0.0), .bounds = {0.0, 0.0}};
+    const Report &accepted = judge.recheck.verify(point, Misses::Counted, judge.policy, timing);
+    EXPECT_EQ(accepted.claim, Claim::Local);
+    EXPECT_FALSE(judge.recheck.distant());
+    const Real threshold = check_of(accepted, kComplementarity).threshold;
+    std::ranges::fill(point.rows, 0.3 * threshold);
+    const Report &refused = judge.recheck.verify(point, Misses::Counted, judge.policy, timing);
+    EXPECT_EQ(check_of(refused, kComplementarity).verdict, Verdict::Passed);
+    EXPECT_EQ(check_of(refused, kGap).verdict, Verdict::Failed);
+    EXPECT_TRUE(judge.recheck.distant());
+}
+
+TEST_F(VerifyTest, DistantMiss)
+{
+    const Model crossed = leaned({1.0, 1.0, -1.0, 1.0});
+    Judge judge(crossed, env, lookup, kGapSlots);
+    const Report &report = judge.recheck.verify(kCrossed, Misses::Counted, judge.policy, timing);
+    EXPECT_EQ(check_of(report, kGap).verdict, Verdict::Failed);
+    EXPECT_FALSE(judge.recheck.distant());
 }
 
 TEST_F(VerifyTest, Gap)

@@ -3,12 +3,14 @@
 #include "core/env/env.hpp"
 #include "core/env/error.hpp"
 #include "core/numbers.hpp"
+#include "core/numeric/finite.hpp"
 #include "core/numeric/limits.hpp"
 #include "core/options/lookup.hpp"
 #include "core/timing/timer.hpp"
 #include "derivatives.hpp"
 #include "equilibrium.hpp"
 #include "expr/forms/terms.hpp"
+#include "far.hpp"
 #include "ipm/form/form.hpp"
 #include "ipm/form/problem.hpp"
 #include "linalg/sparse/columns.hpp"
@@ -36,6 +38,7 @@
 namespace
 {
 
+using biyos::all_finite;
 using biyos::ConeKind;
 using biyos::Constraint;
 using biyos::Env;
@@ -67,6 +70,8 @@ using biyos::solver::nlp::starts_of;
 using biyos::test::adapted;
 using biyos::test::add_function;
 using biyos::test::add_objective;
+using biyos::test::add_outputs;
+using biyos::test::add_power;
 using biyos::test::conic;
 using biyos::test::continuous;
 using biyos::test::Engine;
@@ -594,6 +599,71 @@ TEST_F(ProblemTest, NonfiniteTrial)
     EXPECT_EQ(problem.trial(x, {}), kInfinity);
     EXPECT_EQ(failure([&] { problem.objective(x); }, ErrorKind::Callback),
               "callback: callback 0: check 'finite output' failed: function output 0 is inf");
+}
+
+TEST_F(ProblemTest, Smooth)
+{
+    const Reals origin{0.0};
+    const Reals beside{0.5};
+    for (const auto &[exponent, smooth] :
+         {std::pair(2.0, true), {1.5, false}, {0.5, false}, {-1.0, false}})
+    {
+        SCOPED_TRACE(exponent);
+        Model model;
+        model.add_variables(std::array{continuous(-kInfinity, kInfinity)});
+        add_objective(model, add_function(model, {}), ObjectiveSense::Minimize);
+        add_power(model, 0, exponent);
+        Evaluation evaluation(model, env.stream(), env.pool());
+        Problem problem = adapted(model, evaluation, lookup);
+        EXPECT_TRUE(problem.smooth(beside));
+        EXPECT_EQ(problem.smooth(origin), smooth);
+    }
+}
+
+TEST_F(ProblemTest, SmoothOutputs)
+{
+    for (const auto &outputs : {std::array{1.0, 2.0, 3.0},
+                                {kInfinity, 2.0, 3.0},
+                                {1.0, kInfinity, 3.0},
+                                {1.0, 2.0, kInfinity}})
+    {
+        Model model;
+        model.add_variables(std::array{continuous(-kInfinity, kInfinity)});
+        add_objective(model, add_function(model, {}), ObjectiveSense::Minimize);
+        add_outputs(model, 0, outputs);
+        Evaluation evaluation(model, env.stream(), env.pool());
+        Problem problem = adapted(model, evaluation, lookup);
+        EXPECT_EQ(problem.smooth(Reals{0.0}), all_finite(outputs));
+    }
+}
+
+TEST_F(ProblemTest, SmoothKept)
+{
+    Model model;
+    model.add_variables(std::array{continuous(-kInfinity, kInfinity)});
+    add_objective(model, add_function(model, {}), ObjectiveSense::Minimize);
+    add_power(model, 0, 2.0);
+    Evaluation evaluation(model, env.stream(), env.pool());
+    Problem problem = adapted(model, evaluation, lookup);
+    const Reals beside{0.5};
+    const Real value = problem.objective(beside);
+    const Reals slopes = gradient_of(problem, beside);
+    EXPECT_TRUE(problem.smooth(Reals{3.0}));
+    EXPECT_EQ(problem.objective(beside), value);
+    EXPECT_EQ(gradient_of(problem, beside), slopes);
+}
+
+TEST_F(ProblemTest, RoughValues)
+{
+    Model model;
+    model.add_variables(std::array{continuous(-kInfinity, kInfinity)});
+    add_objective(model, add_function(model, {}), ObjectiveSense::Minimize);
+    add_power(model, 0, -1.0);
+    Evaluation evaluation(model, env.stream(), env.pool());
+    Problem problem = adapted(model, evaluation, lookup);
+    const Reals origin{0.0};
+    EXPECT_FALSE(problem.smooth(origin));
+    EXPECT_NE(failure([&] { problem.objective(origin); }, ErrorKind::Callback), "");
 }
 
 TEST_F(ProblemTest, SharedFunctions)

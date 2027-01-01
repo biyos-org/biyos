@@ -279,7 +279,7 @@ nlp::Referee NodeSolve::referee_of(const ipm::Form &form, Boxed &back, Timing ti
     return nlp::Referee(form,
                         root_.postsolve,
                         back,
-                        root_.measure,
+                        recheck_of(root_, back, method_.lookup),
                         method_.lookup,
                         policies_,
                         timing);

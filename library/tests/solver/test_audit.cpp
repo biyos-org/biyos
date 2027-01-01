@@ -23,11 +23,11 @@
 #include "presolve/reduction.hpp"
 #include "solver/bricks.hpp"
 #include "solver/mpcc/lift.hpp"
-#include "solver/mpcc/measure.hpp"
 #include "solver/nlp/audit.hpp"
 #include "solver/nlp/build/problem.hpp"
 #include "solver/nlp/presolved.hpp"
 #include "solver/nlp/referee.hpp"
+#include "solver/nlp/verify.hpp"
 #include "solver/result.hpp"
 
 #include <gtest/gtest.h>
@@ -73,12 +73,12 @@ using biyos::presolve::Engine;
 using biyos::presolve::Reduction;
 using biyos::solver::Point;
 using biyos::solver::mpcc::Lift;
-using biyos::solver::mpcc::Measure;
 using biyos::solver::nlp::Audit;
 using biyos::solver::nlp::Policies;
 using biyos::solver::nlp::policies_of;
 using biyos::solver::nlp::Presolved;
 using biyos::solver::nlp::Problem;
+using biyos::solver::nlp::Recheck;
 using biyos::solver::nlp::Referee;
 using biyos::stopping::Check;
 using biyos::stopping::Misses;
@@ -122,6 +122,17 @@ Model loose()
     return model_of(columns, lines);
 }
 
+Model tied()
+{
+    const std::array columns{column(-kInfinity, kInfinity), column(-kInfinity, kInfinity)};
+    const std::array lines{
+        Line{.constant = 0.0,
+             .terms = {{.variable = 0, .coefficient = 0.1}, {.variable = 1, .coefficient = -1.0}},
+             .lower = 0.0,
+             .upper = 0.0}};
+    return model_of(columns, lines);
+}
+
 Bounds below(Real upper)
 {
     return {.lower = -kInfinity, .upper = upper, .band = {.absolute = 0.0, .relative = 0.0}};
@@ -148,7 +159,7 @@ struct Court
           const Lookup &final,
           Problem &problem,
           Reduction reduced,
-          Measure measure,
+          Recheck recheck,
           Timing timing)
         : engine(registry, lookup, {}), reduction(std::move(reduced)),
           presolved(problem, reduction, engine), form(Form::build(presolved, lookup, timing)),
@@ -157,7 +168,7 @@ struct Court
           referee(form,
                   {.presolved = presolved, .reduction = reduction, .engine = engine},
                   problem,
-                  std::move(measure),
+                  std::move(recheck),
                   lookup,
                   policies,
                   timing)
@@ -190,13 +201,13 @@ class AuditTest : public testing::Test
 
     Court convene(Problem &problem, Reduction reduction, const Lookup &final)
     {
-        Measure measure = biyos::test::measured(model, *evaluation, lookup);
+        Recheck recheck = biyos::test::rechecked(model, problem, *evaluation, lookup);
         return {env.registry(),
                 lookup,
                 final,
                 problem,
                 std::move(reduction),
-                std::move(measure),
+                std::move(recheck),
                 timing};
     }
 
@@ -369,6 +380,23 @@ TEST_F(AuditTest, Ruling)
     const Ruling ruling = court.referee.judge(iterate);
     EXPECT_FALSE(ruling.accepted);
     EXPECT_DOUBLE_EQ(ruling.threshold, kComplRel);
+}
+
+TEST_F(AuditTest, Distant)
+{
+    constexpr Real kHuge = 1e14 + 3.0;
+    model = tied();
+    Problem problem = adapt();
+    Court court = convene(problem, reduction_of(model), lookup);
+    Iterate iterate(court.form.counts(), Blocks(court.form).size());
+    iterate.x = {1.0, 0.2};
+    EXPECT_FALSE(court.referee.judge(iterate).accepted);
+    EXPECT_FALSE(court.referee.distant());
+    iterate.x = {kHuge, 0.1 * kHuge};
+    EXPECT_FALSE(court.referee.judge(iterate).accepted);
+    iterate.x = {1.0, 0.2};
+    EXPECT_FALSE(court.referee.judge(iterate).accepted);
+    EXPECT_TRUE(court.referee.distant());
 }
 
 TEST_F(AuditTest, Strong)

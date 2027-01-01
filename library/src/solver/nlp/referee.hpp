@@ -3,7 +3,6 @@
 #include "core/bricks/registry.hpp"
 #include "core/events/event.hpp"
 #include "core/numbers.hpp"
-#include "core/numeric/tolerances.hpp"
 #include "core/options/lookup.hpp"
 #include "core/options/options.hpp"
 #include "core/stopping/stopping.hpp"
@@ -16,7 +15,6 @@
 #include "presolve/engine.hpp"
 #include "presolve/reduction.hpp"
 #include "solver/mpcc/lift.hpp"
-#include "solver/mpcc/measure.hpp"
 #include "solver/nlp/audit.hpp"
 #include "solver/nlp/point.hpp"
 #include "solver/nlp/presolved.hpp"
@@ -58,12 +56,13 @@ class Referee final : public ipm::Exit
     Referee(const ipm::Form &form,
             Postsolve postsolve,
             ipm::Problem &problem,
-            mpcc::Measure measure,
+            Recheck recheck,
             const Lookup &lookup,
             Policies &policies,
             Timing timing);
 
     ipm::Ruling judge(const ipm::Iterate &iterate) override;
+    bool distant() const noexcept;
     const Point &recover(const ipm::Iterate &iterate);
     const Point &recover(const ipm::Outcome &outcome);
     Verified verify(const Point &point, stopping::Misses misses);
@@ -87,8 +86,8 @@ class Referee final : public ipm::Exit
     Audit audit_;
     Recheck recheck_;
     Policies &policies_;
-    Tolerances tolerances_;
     Timing timing_;
+    bool distant_ = false;
 };
 
 }

@@ -24,7 +24,6 @@ enum class Part
 bool has(const Callback &callback, Part part) noexcept;
 void require(const Callback &callback, Index index, Part part);
 void require(const Model &model, Part part);
-void evaluate(const Callback &callback, Part part, const Request &request, std::span<Real> out);
 void evaluate(const Checker &checker,
               const Callback &callback,
               Part part,

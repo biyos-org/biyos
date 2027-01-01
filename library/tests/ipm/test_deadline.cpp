@@ -72,7 +72,7 @@ class DeadlineTest : public testing::Test
         Form form = Form::build(problem, lookup, timing);
         const Deadline deadline(lookup, env.clock(), env.interrupt());
         return biyos::ipm::solve(form,
-                                 start,
+                                 {.start = start},
                                  env.registry(),
                                  lookup,
                                  Stopping::Kkt,

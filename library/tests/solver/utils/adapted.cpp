@@ -7,6 +7,7 @@
 #include "solver/mpcc/lift.hpp"
 #include "solver/mpcc/measure.hpp"
 #include "solver/nlp/build/problem.hpp"
+#include "solver/nlp/verify.hpp"
 
 #include <vector>
 
@@ -32,6 +33,14 @@ solver::nlp::Problem adapted(const Model &model, Evaluation &evaluation, const L
 solver::mpcc::Measure measured(const Model &model, Evaluation &evaluation, const Lookup &lookup)
 {
     return solver::mpcc::Measure(model, evaluation, lookup, lifted(model, evaluation, lookup));
+}
+
+solver::nlp::Recheck rechecked(const Model &model,
+                               solver::nlp::Problem &problem,
+                               Evaluation &evaluation,
+                               const Lookup &lookup)
+{
+    return {problem, measured(model, evaluation, lookup), {model, problem.functions()}, lookup};
 }
 
 }

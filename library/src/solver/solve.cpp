@@ -300,14 +300,21 @@ Result continuous(const Root &root, const Method &method, const Deadline &deadli
     nlp::Problem &problem = root.problem;
     ipm::Form form = ipm::Form::build(root.postsolve.presolved, lookup, timing);
     nlp::Policies policies = nlp::policies_of(registry, lookup, method.preset, lifted);
-    nlp::Referee referee(form, root.postsolve, problem, root.measure, lookup, policies, timing);
+    nlp::Referee referee(form,
+                         root.postsolve,
+                         problem,
+                         recheck_of(root, problem, lookup),
+                         lookup,
+                         policies,
+                         timing);
     Appraiser appraiser(root, method, referee, deadline, timing);
     const Attempt attempt{.form = form,
                           .problem = problem,
                           .referee = referee,
                           .exit = appraiser,
                           .policy = policies.accept};
-    return appraiser.result(outcome_of(attempt, root, method, deadline, timing));
+    ipm::Outcome outcome = outcome_of(attempt, root, method, deadline, timing);
+    return appraiser.result(retried(attempt, root, method, std::move(outcome), deadline, timing));
 }
 
 }
@@ -346,6 +353,7 @@ Result solve(Session &session, std::span<const Real> start)
     nlp::Presolved presolved(treated, reduction, engine);
     const mpcc::Measure measure(session.model(), session.evaluation(), lookup, lifted);
     const Root root{.model = session.model(),
+                    .evaluation = session.evaluation(),
                     .problem = problem,
                     .postsolve = {.presolved = presolved, .reduction = reduction, .engine = engine},
                     .measure = measure,

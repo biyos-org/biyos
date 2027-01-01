@@ -17,6 +17,7 @@ class Checker
 {
   public:
     Checker(Stream stream, const Lookup &lookup, StaticName module);
+    Checker(Stream stream, Checking checking, StaticName module) noexcept;
 
     bool active(Checking cost) const noexcept
     {

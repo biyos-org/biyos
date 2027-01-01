@@ -4,6 +4,7 @@
 #include "core/events/event.hpp"
 #include "core/numbers.hpp"
 #include "core/numeric/finite.hpp"
+#include "core/numeric/identical.hpp"
 #include "core/stopping/stopping.hpp"
 #include "core/timing/deadline.hpp"
 #include "core/timing/timer.hpp"
@@ -18,10 +19,12 @@
 #include "model/model.hpp"
 #include "solver/claim.hpp"
 #include "solver/method.hpp"
+#include "solver/mpcc/lift.hpp"
 #include "solver/nlp/referee.hpp"
 #include "solver/result.hpp"
 #include "solver/root.hpp"
 
+#include <algorithm>
 #include <cmath>
 #include <optional>
 #include <span>
@@ -52,6 +55,13 @@ void describe(Event &event)
 {
     event.module = kSolver.text();
     event.text = "the only point left cannot be judged";
+}
+
+void describe_return(Event &event)
+{
+    event.module = kSolver.text();
+    event.text = "the solve finds no answer and meets points too large to judge, so it starts "
+                 "again from the origin";
 }
 
 bool evaluated(ipm::Form &form, const ipm::Iterate &iterate, Timing timing)
@@ -117,6 +127,58 @@ std::optional<ipm::Outcome> judge(const Model &model,
                         .misses = stopping::Misses::Excused};
 }
 
+ipm::Outcome run(const Attempt &attempt,
+                 const Method &method,
+                 const ipm::Departure &departure,
+                 const Deadline &deadline,
+                 Timing timing)
+{
+    return ipm::solve(attempt.form,
+                      departure,
+                      method.registry,
+                      method.lookup,
+                      method.preset,
+                      deadline,
+                      timing,
+                      &attempt.exit);
+}
+
+std::vector<Real> origin_of(const Root &root, const Lookup &lookup)
+{
+    const std::vector<Real> zeros(to_size(root.lifted.prefix.variables));
+    return mpcc::lift(root.model, root.evaluation, lookup, zeros).start;
+}
+
+bool usable(const Attempt &attempt,
+            const Root &root,
+            const Method &method,
+            std::span<const Real> origin,
+            Timing timing)
+{
+    const Timer timer(timing.stream, timing.tree, kSolver, "origin");
+    const auto &[registry, lookup, preset] = method;
+    const std::vector<Real> former =
+        ipm::opening(attempt.form, root.lifted.start, registry, lookup, timing);
+    const std::vector<Real> next = ipm::opening(attempt.form, origin, registry, lookup, timing);
+    return !std::ranges::equal(former, next, identical) && root.problem.smooth(next);
+}
+
+bool claimed(const Attempt &attempt, const ipm::Outcome &outcome)
+{
+    if (outcome.report.claim != Claim::None)
+    {
+        return true;
+    }
+    const ipm::Ruling ruling = attempt.exit.judge(outcome.iterate);
+    return ruling.accepted || ruling.excused;
+}
+
+bool adrift(const Attempt &attempt, const ipm::Outcome &outcome)
+{
+    return attempt.referee.distant() && stopping::limit_of(outcome.report) == nullptr &&
+           !claimed(attempt, outcome);
+}
+
 }
 
 ipm::Outcome outcome_of(const Attempt &attempt,
@@ -129,14 +191,30 @@ ipm::Outcome outcome_of(const Attempt &attempt,
     {
         return *std::move(judged);
     }
-    return ipm::solve(attempt.form,
-                      root.lifted.start,
-                      method.registry,
-                      method.lookup,
-                      method.preset,
-                      deadline,
-                      timing,
-                      &attempt.exit);
+    return run(attempt, method, {.start = root.lifted.start}, deadline, timing);
+}
+
+ipm::Outcome retried(const Attempt &attempt,
+                     const Root &root,
+                     const Method &method,
+                     ipm::Outcome first,
+                     const Deadline &deadline,
+                     Timing timing)
+{
+    if (!adrift(attempt, first))
+    {
+        return first;
+    }
+    attempt.form.reset(method.lookup);
+    const std::vector<Real> origin = origin_of(root, method.lookup);
+    if (!usable(attempt, root, method, origin, timing))
+    {
+        return first;
+    }
+    timing.stream.emit(EventKind::Message, EventLevel::Info, describe_return);
+    ipm::Outcome second =
+        run(attempt, method, {.start = origin, .first = first.iterations + 1}, deadline, timing);
+    return claimed(attempt, second) ? second : ipm::resumed(std::move(first), second);
 }
 
 }

@@ -63,6 +63,7 @@ class Problem final : public ipm::Problem
 
     Real sense() const noexcept;
     Functions functions() const noexcept;
+    bool smooth(std::span<const Real> x);
 
     ipm::Shape shape() const override;
     ipm::Bounds variable_bounds() const override;

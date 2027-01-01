@@ -31,7 +31,14 @@ class Solving : public testing::Test
     {
         const std::vector<Real> start(form.original().variables.own.size(), 1.0);
         const Deadline deadline(lookup, env.clock(), env.interrupt());
-        return ipm::solve(form, start, env.registry(), lookup, preset, deadline, timing, referee);
+        return ipm::solve(form,
+                          {.start = start},
+                          env.registry(),
+                          lookup,
+                          preset,
+                          deadline,
+                          timing,
+                          referee);
     }
 
     ipm::Outcome solve(Quadratic &problem, Stopping preset, ipm::Exit *referee = nullptr)

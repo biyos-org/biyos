@@ -279,7 +279,7 @@ class PresolvedTest : public testing::Test
         const biyos::Deadline deadline(lookup_, env_.clock(), env_.interrupt());
         const std::vector<Real> start(3, 0.0);
         return biyos::ipm::solve(form,
-                                 start,
+                                 {.start = start},
                                  env_.registry(),
                                  lookup_,
                                  Stopping::Kkt,

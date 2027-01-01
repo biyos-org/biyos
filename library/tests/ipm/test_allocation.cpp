@@ -196,7 +196,7 @@ std::size_t solve_allocations(Env &env,
     const std::vector<Real> start{0.5, 2.0, 0.5};
     const std::size_t before = allocations();
     const Outcome outcome = biyos::ipm::solve(form,
-                                              start,
+                                              {.start = start},
                                               env.registry(),
                                               lookup,
                                               Stopping::Kkt,

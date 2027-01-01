@@ -8,11 +8,14 @@
 #include "core/stopping/stopping.hpp"
 #include "core/timing/deadline.hpp"
 #include "core/timing/timer.hpp"
+#include "ipm/block/blocks.hpp"
 #include "ipm/engine.hpp"
 #include "ipm/form/form.hpp"
+#include "ipm/form/iterate.hpp"
 #include "ipm/form/relaxation.hpp"
 #include "ipm/outcome.hpp"
 #include "ipm/spread.hpp"
+#include "ipm/start/start.hpp"
 #include "ipm/utils/progress.hpp"
 
 #include <algorithm>
@@ -33,12 +36,6 @@ struct Setting
     Stopping preset;
     const Deadline &deadline;
     Timing timing;
-};
-
-struct Departure
-{
-    std::span<const Real> start;
-    Index first = 0;
 };
 
 Outcome attempt(Form &form, const Departure &departure, Exit *referee, const Setting &setting)
@@ -92,6 +89,8 @@ bool answered(const Outcome &outcome, Exit *referee)
            outcome.report.status != TerminationStatus::Infeasible;
 }
 
+}
+
 Outcome resumed(Outcome held, const Outcome &last)
 {
     held.iterations = last.iterations;
@@ -103,6 +102,9 @@ Outcome resumed(Outcome held, const Outcome &last)
     }
     return held;
 }
+
+namespace
+{
 
 Outcome reopened(const Form &form, Outcome outcome, Exit *referee, const Setting &setting)
 {
@@ -123,7 +125,7 @@ Outcome reopened(const Form &form, Outcome outcome, Exit *referee, const Setting
 }
 
 Outcome solve(Form &form,
-              std::span<const Real> start,
+              const Departure &departure,
               const Registry &registry,
               const Lookup &lookup,
               Stopping preset,
@@ -137,13 +139,25 @@ Outcome solve(Form &form,
                           .preset = preset,
                           .deadline = deadline,
                           .timing = timing};
-    Outcome outcome =
-        reopened(form, attempt(form, {.start = start}, referee, setting), referee, setting);
+    Outcome outcome = reopened(form, attempt(form, departure, referee, setting), referee, setting);
     if (!outcome.stuck.empty())
     {
         warn(timing.stream, outcome.stuck);
     }
     return outcome;
+}
+
+std::vector<Real> opening(const Form &form,
+                          std::span<const Real> start,
+                          const Registry &registry,
+                          const Lookup &lookup,
+                          Timing timing)
+{
+    Iterate iterate(form.counts(), Blocks(form).size());
+    registry.select<Start>(lookup)->point(form, start, iterate, timing);
+    std::vector<Real> x(form.original().variables.own.size());
+    form.expand(iterate.x, x);
+    return x;
 }
 
 }

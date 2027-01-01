@@ -158,6 +158,12 @@ Row blurred()
     return {.function = weighted({kHuge, 1.0, -kHuge}), .lower = 4.0};
 }
 
+Equilibrium hiding(Real value)
+{
+    const Row row{.function = weighted({kHuge, value, -kHuge}), .lower = -kInfinity, .upper = 0.0};
+    return {.variables = pinned_at(Reals(3, 1.0)), .objective = variable(0), .rows = {row}};
+}
+
 Real floor_reaching(Real value)
 {
     return value / (1.0 - kRelative);
@@ -376,16 +382,17 @@ TEST_F(PinnedTest, Shadow)
 
 TEST_F(PinnedTest, Hidden)
 {
-    const Row hidden{.function = weighted({kHuge, 3.0, -kHuge}), .lower = -kInfinity, .upper = 0.0};
-    const Equilibrium problem{.variables = pinned_at(Reals(3, 1.0)),
-                              .objective = variable(0),
-                              .rows = {hidden}};
-    const auto check = [](const Result &result)
-    {
-        expect_solved(result, 1.0);
-        EXPECT_NEAR(result.bound, 1.0, kGap);
-    };
-    everywhere(problem, check);
+    everywhere(hiding(-3.0),
+               [](const Result &result)
+               {
+                   expect_solved(result, 1.0);
+                   EXPECT_NEAR(result.bound, 1.0, kGap);
+               });
+}
+
+TEST_F(PinnedTest, Exposed)
+{
+    everywhere(hiding(3.0), expect_missed);
 }
 
 TEST_F(PinnedTest, Crowd)

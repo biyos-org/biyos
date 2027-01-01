@@ -303,6 +303,28 @@ Functions Problem::functions() const noexcept
     return {.objective = objective_, .rows = functions_};
 }
 
+bool Problem::smooth(std::span<const Real> x)
+{
+    constexpr auto kOutputs = evaluation::Outputs::Unchecked;
+    const std::span<const Real> inputs = x.first(inputs_);
+    values_.valid = false;
+    evaluation_.values(lookup_, inputs, values_.out, kOutputs);
+    if (!all_finite(values_.out))
+    {
+        return false;
+    }
+    derivatives_.valid = false;
+    evaluation_.jacobian(lookup_, inputs, derivatives_.out, kOutputs);
+    if (!all_finite(derivatives_.out))
+    {
+        return false;
+    }
+    std::ranges::fill(weights_, 1.0);
+    std::vector<Real> curvature(evaluation_.hessian_pattern().rows.size());
+    evaluation_.hessian(lookup_, {.x = inputs, .w = weights_, .v = {}}, curvature, kOutputs);
+    return all_finite(curvature);
+}
+
 ipm::Shape Problem::shape() const
 {
     return {.variables = to_index(variables_.lower.size()), .rows = to_index(functions_.size())};

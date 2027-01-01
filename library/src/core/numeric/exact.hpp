@@ -6,6 +6,7 @@
 #include "core/numeric/zero.hpp"
 
 #include <cmath>
+#include <cstddef>
 #include <limits>
 #include <vector>
 
@@ -52,15 +53,25 @@ inline bool exact_product(Real a, Real b) noexcept
 class ExactSum
 {
   public:
+    void reserve();
+    void clear() noexcept;
     void add(Real value);
     void add_product(Real a, Real b);
     void add_product(Real a, Real b, Real c);
 
     bool known() const noexcept;
     int sign() const noexcept;
+    Real value() const noexcept;
 
   private:
+    using Limits = std::numeric_limits<Real>;
+    static constexpr std::size_t kMost =
+        Limits::max_exponent - Limits::min_exponent + Limits::digits;
+
+    Real kept(Real error) noexcept;
+
     std::vector<Real> parts_;
+    bool lost_ = false;
 };
 
 }

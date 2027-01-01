@@ -501,13 +501,14 @@ biyos_add_test(test_solver
     solver/ray/test_ray.cpp
     solver/ray/test_refute.cpp
     solver/search/utils/mixed.cpp
+    solver/start/test_far.cpp
+    solver/start/test_rough.cpp
     solver/test_audit.cpp
     solver/test_extents.cpp
     solver/test_lagrangian.cpp
     solver/test_point.cpp
     solver/test_problem.cpp
     solver/test_refuse.cpp
-    solver/test_rough.cpp
     solver/test_solve.cpp
     solver/test_verify.cpp
     solver/utils/adapted.cpp
@@ -515,9 +516,11 @@ biyos_add_test(test_solver
     solver/utils/convex.cpp
     solver/utils/derivatives.cpp
     solver/utils/equilibrium.cpp
+    solver/utils/far.cpp
     solver/utils/formula.cpp
     solver/utils/models.cpp
-    solver/utils/pinned.cpp)
+    solver/utils/pinned.cpp
+    utils/exact.cpp)
 target_include_directories(test_solver PRIVATE linalg/utils model/utils presolve/utils solver/search/utils solver/utils utils)
 target_link_libraries(test_solver PRIVATE biyos_internal)
 

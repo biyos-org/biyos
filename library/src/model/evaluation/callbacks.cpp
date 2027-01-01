@@ -176,11 +176,6 @@ void require(const Model &model, Part part)
     }
 }
 
-void evaluate(const Callback &callback, Part part, const Request &request, std::span<Real> out)
-{
-    computed(callback, part, request, out);
-}
-
 void evaluate(const Checker &checker,
               const Callback &callback,
               Part part,

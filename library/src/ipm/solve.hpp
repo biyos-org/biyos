@@ -11,17 +11,32 @@
 #include "ipm/outcome.hpp"
 
 #include <span>
+#include <vector>
 
 namespace biyos::ipm
 {
 
+struct Departure
+{
+    std::span<const Real> start;
+    Index first = 0;
+};
+
 Outcome solve(Form &form,
-              std::span<const Real> start,
+              const Departure &departure,
               const Registry &registry,
               const Lookup &lookup,
               Stopping preset,
               const Deadline &deadline,
               Timing timing,
               Exit *referee);
+
+std::vector<Real> opening(const Form &form,
+                          std::span<const Real> start,
+                          const Registry &registry,
+                          const Lookup &lookup,
+                          Timing timing);
+
+Outcome resumed(Outcome held, const Outcome &last);
 
 }
