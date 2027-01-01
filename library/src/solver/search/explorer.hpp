@@ -39,6 +39,7 @@ class Explorer final : public tree::Explorer
                               const tree::Box &box,
                               Real incumbent) override;
     void accept(const tree::Node &node) override;
+    void hold(const tree::Node &node) override;
     std::span<const tree::Branch> split(const tree::Node &node,
                                         const tree::Box &box,
                                         const tree::Bounds &bounds) override;
@@ -59,10 +60,14 @@ class Explorer final : public tree::Explorer
                 const NodeResult &solved,
                 Real candidate,
                 Real incumbent) const;
-    std::optional<tree::Candidate> attempt(const tree::Node &node, const tree::Box &box);
+    void attempt(const tree::Node &node, const tree::Box &box, tree::Evaluation &evaluation);
+    void weigh(std::string_view brick,
+               const std::optional<tree::Candidate> &candidate,
+               tree::Evaluation &evaluation);
+    void keep(Found &found, std::string_view brick, Real objective) const;
+    void announce(const Found &found) const;
     std::optional<tree::Candidate> repair(const tree::Box &box);
     std::optional<std::span<const Real>> point() const noexcept;
-    void keep(std::string_view brick, const tree::Candidate &candidate);
     void check(const tree::Node &node) const;
 
     NodeSolve &solve_;
@@ -78,7 +83,9 @@ class Explorer final : public tree::Explorer
     Pins pins_;
     bool leaf_ = false;
     Found found_;
-    Point best_;
+    Found passed_;
+    Found best_;
+    Found held_;
 };
 
 }

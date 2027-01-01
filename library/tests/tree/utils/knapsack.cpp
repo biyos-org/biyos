@@ -100,6 +100,8 @@ Evaluation Greedy::evaluate(const Node &, const Box &box, Real)
 
 void Greedy::accept(const Node &) {}
 
+void Greedy::hold(const Node &) {}
+
 std::span<const Branch> Greedy::split(const Node &, const Box &, const Bounds &)
 {
     if (!fractional_)
@@ -144,7 +146,8 @@ Evaluation Greedy::relaxed(const Box &box, Real room, Real value)
     return {.outcome = Outcome::Bounded,
             .bound = -(value + fraction),
             .proved = proved_,
-            .candidate = candidate};
+            .candidate = candidate,
+            .claimed = passing(candidate)};
 }
 
 }

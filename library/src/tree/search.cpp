@@ -13,6 +13,7 @@
 namespace biyos::tree
 {
 
+using stopping::Incumbent;
 using stopping::Report;
 
 namespace
@@ -31,6 +32,11 @@ Entry entry_of(Index slot, const Node &node, Real bound) noexcept
 Bounds bounds_of(const Node &node) noexcept
 {
     return {.pruning = node.bound, .proven = node.proven};
+}
+
+bool finite(const std::optional<Candidate> &candidate) noexcept
+{
+    return candidate && std::isfinite(candidate->objective);
 }
 
 }
@@ -113,7 +119,26 @@ Result Search::ended()
     tree_.bound = (std::max)(tree_.bound, tree_.proven);
     stopping::Record record;
     record.tree = tree_;
-    return {.report = policy_.recheck(record), .tree = tree_, .source = source_};
+    const Report &report = policy_.recheck(record);
+    return {.report = report, .tree = tree_, .source = source_, .claimed = claimed(report)};
+}
+
+std::optional<Ending> Search::claimed(const Report &report) const
+{
+    const std::optional<Incumbent> &lowest = tree_.incumbent;
+    if (!held_ || !lowest || lowest->claim != Claim::None ||
+        !gap_.closes(held_->objective, lowest->objective))
+    {
+        return std::nullopt;
+    }
+    const Incumbent incumbent{.objective = held_->objective, .claim = Claim::Local};
+    stopping::Record record;
+    record.tree = tree_;
+    record.tree->incumbent = incumbent;
+    record.tree->open = 0;
+    Ending ending{.report = report, .incumbent = incumbent, .source = held_->source};
+    policy_.recheck(record, ending.report);
+    return ending;
 }
 
 Index Search::selected(Timing timing) const
@@ -138,6 +163,10 @@ void Search::visit(Explorer &explorer, Index slot, Stream stream)
     if (offer(evaluation.candidate, node.id))
     {
         explorer.accept(node);
+    }
+    if (hold(evaluation.claimed, node.id))
+    {
+        explorer.hold(node);
     }
     const std::optional<std::uint64_t> parent =
         node.parent < 0 ? std::nullopt : std::optional(store_.node(node.parent).id);
@@ -191,13 +220,13 @@ Index Search::branch(Explorer &explorer, Index slot, const Bounds &bounds)
 
 bool Search::offer(const std::optional<Candidate> &candidate, std::uint64_t id)
 {
-    if (!candidate || !std::isfinite(candidate->objective))
+    if (!finite(candidate))
     {
         return false;
     }
     if (tree_.incumbent)
     {
-        const stopping::Incumbent &held = *tree_.incumbent;
+        const Incumbent &held = *tree_.incumbent;
         const bool converged = held.claim != Claim::None;
         if (!better(*candidate, {.objective = held.objective, .converged = converged}))
         {
@@ -205,8 +234,18 @@ bool Search::offer(const std::optional<Candidate> &candidate, std::uint64_t id)
         }
     }
     const Claim claim = candidate->converged ? Claim::Local : Claim::None;
-    tree_.incumbent = stopping::Incumbent{.objective = candidate->objective, .claim = claim};
+    tree_.incumbent = Incumbent{.objective = candidate->objective, .claim = claim};
     source_ = id;
+    return true;
+}
+
+bool Search::hold(const std::optional<Candidate> &claimed, std::uint64_t id)
+{
+    if (!finite(claimed) || (held_ && !(claimed->objective < held_->objective)))
+    {
+        return false;
+    }
+    held_ = Held{.objective = claimed->objective, .source = id};
     return true;
 }
 

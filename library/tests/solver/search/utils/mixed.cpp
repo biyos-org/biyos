@@ -81,6 +81,15 @@ Mixed bowl()
             .sense = ObjectiveSense::Minimize};
 }
 
+Mixed sliding(Real slide)
+{
+    return {.columns = {integer(0.0, 4.0), continuous(0.0, 200.0)},
+            .linear = {-1.0 - 2.0 * slide, -1.0},
+            .squares = {1.0, 0.0},
+            .rows = {{.linear = {-1.0, 1.0}, .squares = {}, .lower = -kInfinity, .upper = 100.0}},
+            .sense = ObjectiveSense::Minimize};
+}
+
 Model built(const Mixed &mixed)
 {
     Model model;

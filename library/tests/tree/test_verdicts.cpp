@@ -122,6 +122,8 @@ class Stopped final : public Explorer
 
     void accept(const Node &node) override { script_.accept(node); }
 
+    void hold(const Node &node) override { script_.hold(node); }
+
     std::span<const Branch> split(const Node &node, const Box &box, const Bounds &bounds) override
     {
         return script_.split(node, box, bounds);
