@@ -39,6 +39,7 @@ class Refiner
                                              const linalg::Inverse &inverse,
                                              Iterate &direction,
                                              Timing timing);
+    void invert(const linalg::Inverse &inverse, Iterate &direction, Timing timing);
 
   private:
     linalg::Refinement refined(const Leeway::Grant *leeway,

@@ -177,6 +177,24 @@ Scene::Scene(Problem &problem, const Lookup &lookup, Timing timing)
     measure(form, blocks, values, iterate, kMu, residuals, timing);
 }
 
+void expect_inverted(const Scene &scene, const Iterate &right, Delta shift)
+{
+    const Iterate &found = scene.direction;
+    ASSERT_EQ(found.x.size(), 1U);
+    Equations equations(1 + found.lambda.size());
+    equations.add(0, (scene.hessian[0] + shift.w) * found.x[0]);
+    equations.add(0, -right.x[0]);
+    for (std::size_t i = 0; i < found.lambda.size(); ++i)
+    {
+        const Real jacobian = scene.values.jacobian[i];
+        equations.add(0, -jacobian * found.lambda[i]);
+        equations.add(1 + i, -jacobian * found.x[0]);
+        equations.add(1 + i, -shift.c * found.lambda[i]);
+        equations.add(1 + i, -right.lambda[i]);
+    }
+    equations.expect_small();
+}
+
 void expect_shifted(const Scene &scene, Delta shift)
 {
     const Iterate &direction = scene.direction;
@@ -432,6 +450,19 @@ void KktTest::expect_pair(Index k) const
 
 }
 
+TEST_P(KktTest, Inverted)
+{
+    constexpr Delta strong{.w = 1e-2, .c = 1e-2};
+    Quadratic rows = inconsistent();
+    Scene scene(rows, lookup, timing);
+    stepped(kkt, scene, strong, {});
+    std::ranges::fill(scene.direction.x, 0.5);
+    std::ranges::fill(scene.direction.lambda, -2.0);
+    const Iterate right = scene.direction;
+    kkt.invert(scene.direction, timing);
+    expect_inverted(scene, right, strong);
+}
+
 TEST_P(KktTest, Newton)
 {
     ASSERT_EQ(blocks.size(), 6);
@@ -656,6 +687,22 @@ TEST_P(KktTest, Aimed)
     {
         ASSERT_TRUE(kkt.assemble(iterate, values, hessian, kDelta, kept, timing));
         EXPECT_EQ(spy.aimed(), kept.w > 0.0 ? Target::Factored : Target::Other);
+    }
+}
+
+TEST_P(KktTest, Alone)
+{
+    Spy spy;
+    kkt.prepare(form, blocks, spy, timing);
+    for (const Delta kept : {kDelta, Delta{}})
+    {
+        ASSERT_TRUE(kkt.assemble(iterate, values, hessian, kDelta, kept, timing));
+        kkt.factor(timing);
+        const Target told = spy.aimed();
+        spy.solves.clear();
+        kkt.invert(direction, timing);
+        EXPECT_EQ(spy.solves, (std::vector<Target>{Target::Other}));
+        EXPECT_EQ(spy.aimed(), told);
     }
 }
 

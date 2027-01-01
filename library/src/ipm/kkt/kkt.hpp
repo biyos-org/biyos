@@ -61,6 +61,7 @@ class Kkt : public Brick
     const linalg::Report &factor(Timing timing);
     Newton solve(const Residuals &residuals, Real mu, Iterate &direction, Timing timing);
     Newton refine(const Residuals &residuals, Real mu, Iterate &direction, Timing timing);
+    void invert(Iterate &direction, Timing timing);
     linalg::Inertia expected() const noexcept;
     Accuracy take_accuracy() noexcept;
     virtual bool definite() const noexcept;
@@ -110,6 +111,7 @@ class Kkt : public Brick
                                                         linalg::LinearSolver &solver,
                                                         Iterate &direction,
                                                         Timing timing) = 0;
+    virtual void do_invert(linalg::LinearSolver &solver, Iterate &direction, Timing timing) = 0;
 
     Tolerances tolerances_;
     linalg::LinearSolver *solver_ = nullptr;
@@ -118,6 +120,7 @@ class Kkt : public Brick
     Stage stage_ = Stage::Prepared;
     linalg::Inertia expected_{};
     Delta retained_{};
+    linalg::Target target_ = linalg::Target::Factored;
     std::optional<Leeway> leeway_;
     bool settling_ = false;
     bool bare_ = false;

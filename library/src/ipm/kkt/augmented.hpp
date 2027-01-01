@@ -82,6 +82,7 @@ class Augmented final : public Kkt
                                                 linalg::LinearSolver &solver,
                                                 Iterate &direction,
                                                 Timing timing) override;
+    void do_invert(linalg::LinearSolver &solver, Iterate &direction, Timing timing) override;
 
     void build_system(const Form &form, const Blocks &blocks);
     void shift(std::span<Real> matrix, Delta delta) const;

@@ -117,6 +117,7 @@ constexpr Real kAgree = 1e-9;
 constexpr Real kProbe = -2.0;
 constexpr Real kNan = std::numeric_limits<Real>::quiet_NaN();
 constexpr Delta kDelta{.w = Fixed::kDelta, .c = Fixed::kDelta};
+constexpr Delta kStrong{.w = 1e-2, .c = 1e-2};
 constexpr Delta kPrimal{.w = Fixed::kDelta, .c = 0.0};
 constexpr Delta kLift{.w = 7.0, .c = 1e-3};
 constexpr Delta kSmall{.w = 1e-2, .c = 1e-3};
@@ -401,6 +402,22 @@ class NormalTest : public testing::TestWithParam<std::string>
         return run(augmented, delta, kept);
     }
 
+    Iterate inverted(Kkt &system)
+    {
+        Model &m = *model;
+        const std::unique_ptr<LinearSolver> own =
+            env->registry().make<LinearSolver>(GetParam(), lookup);
+        Iterate found(m.form.counts(), m.blocks.size());
+        system.prepare(m.form, m.blocks, *own, timing);
+        system.assemble(m.iterate, m.values, m.hessian, kStrong, {}, timing);
+        system.factor(timing);
+        std::ranges::fill(found.x, 1.0);
+        std::ranges::fill(found.s, -0.5);
+        std::ranges::fill(found.lambda, 2.0);
+        system.invert(found, timing);
+        return found;
+    }
+
     void expect_reference(Delta delta, Delta kept = {})
     {
         const Iterate expected = reference(delta, kept);
@@ -585,6 +602,18 @@ TEST_P(NormalTest, Refine)
     expect_agree(first.x, direction.x);
     expect_agree(first.lambda, direction.lambda);
     expect_agree(first.w, direction.w);
+}
+
+TEST_P(NormalTest, Inverted)
+{
+    Augmented augmented(env->registry().make<Refining>("classic", lookup),
+                        kSettings,
+                        Tolerances(lookup));
+    const Iterate expected = inverted(augmented);
+    const Iterate found = inverted(kkt);
+    expect_agree(expected.x, found.x);
+    expect_agree(expected.s, found.s);
+    expect_agree(expected.lambda, found.lambda);
 }
 
 TEST_P(NormalTest, Restart)

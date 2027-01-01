@@ -163,6 +163,12 @@ std::optional<linalg::Refinement> Augmented::do_refine(const Residuals &residual
         .refine(residuals, leeway, mu, linalg::Operator(matrix), inverse, direction, timing);
 }
 
+void Augmented::do_invert(linalg::LinearSolver &solver, Iterate &direction, Timing timing)
+{
+    Recovered recovered(*this, solver);
+    refiner_.invert(linalg::Inverse(recovered), direction, timing);
+}
+
 Augmented::Recovered::Recovered(Augmented &augmented, linalg::LinearSolver &solver) noexcept
     : augmented_(augmented), solver_(solver)
 {
