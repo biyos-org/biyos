@@ -76,6 +76,7 @@ using biyos::ipm::Barrier;
 using biyos::ipm::Blocks;
 using biyos::ipm::Entry;
 using biyos::ipm::Exit;
+using biyos::ipm::Extent;
 using biyos::ipm::Feasibility;
 using biyos::ipm::Form;
 using biyos::ipm::Globalization;
@@ -617,6 +618,19 @@ TEST_F(RestorationTest, Shape)
     EXPECT_EQ(std::vector<Real>(rows.upper.begin(), rows.upper.end()),
               (std::vector<Real>{3.0, 1.0}));
     EXPECT_EQ(Form::build(elastic, lookup, timing).counts().slacks, 1);
+}
+
+TEST_F(RestorationTest, Extents)
+{
+    Shaped shaped;
+    shaped.edges = {{.lower = 0.0}};
+    Form form = Form::build(shaped, lookup, timing);
+    Feasibility feasibility;
+    const Problem &elastic = *feasibility.prepare(form, timing);
+    const std::vector<Extent> extents = elastic.extents(elastic.variable_bounds());
+    ASSERT_EQ(extents.size(), 3U);
+    EXPECT_EQ(extents[0].lower, 0.0);
+    EXPECT_EQ(extents[1].lower, -kInfinity);
 }
 
 TEST_F(RestorationTest, Cones)

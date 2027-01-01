@@ -80,6 +80,7 @@ class Problem final : public ipm::Problem
                  Real weight,
                  std::span<const Real> weights,
                  std::span<Real> values) override;
+    std::vector<ipm::Extent> extents(const ipm::Bounds &box) const override;
     bool linear() const override;
     std::span<const ipm::Conic> cones() const override;
 
@@ -94,6 +95,7 @@ class Problem final : public ipm::Problem
     std::span<const Real> values_at(std::span<const Real> x);
     std::span<const Real> jacobian_at(std::span<const Real> x);
 
+    const Model &model_;
     Evaluation &evaluation_;
     Lookup lookup_;
     std::size_t inputs_;

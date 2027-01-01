@@ -27,7 +27,7 @@ class Orthant final : public Block
     explicit Orthant(const Form &form);
 
     Duals duals(std::span<const Real> w) const noexcept;
-    Index widen(std::span<const Real> u, Real floor) noexcept;
+    Index widen(std::span<Real> x, std::span<const Real> u, Real floor) noexcept;
     void loosen(const Form &form) noexcept;
     std::vector<Real> least(const Form &form, Real mu) const;
     std::vector<Index> take(std::span<const Real> z,
@@ -73,6 +73,7 @@ class Orthant final : public Block
     Orthant(const Form &form, const Starts &starts);
 
     Starts starts_;
+    std::vector<Real> edges_;
     std::vector<bool> moved_;
 };
 

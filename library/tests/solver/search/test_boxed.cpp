@@ -20,6 +20,7 @@ using biyos::Band;
 using biyos::kInfinity;
 using biyos::Real;
 using biyos::ipm::Bounds;
+using biyos::ipm::Extent;
 using biyos::ipm::MultiplierStarts;
 using biyos::ipm::Shape;
 using biyos::ipm::Standing;
@@ -139,6 +140,11 @@ class Marked final : public biyos::ipm::Problem
 
     void follow(const Bounds &box) noexcept override { held = box; }
 
+    std::vector<Extent> extents(const Bounds &box) const override
+    {
+        return {{.lower = box.lower[1]}, {.upper = box.upper[1]}};
+    }
+
     std::optional<Real> restoration_scale(std::span<const Real> x) const override
     {
         record("restoration_scale");
@@ -254,4 +260,12 @@ TEST_F(BoxedTest, Followed)
     EXPECT_EQ(base_.held.lower.data(), kNodeLower.data());
     EXPECT_EQ(base_.held.upper.data(), kNodeUpper.data());
     EXPECT_EQ(base_.held.own.data(), kBands.data());
+}
+
+TEST_F(BoxedTest, Extents)
+{
+    const std::vector<Extent> extents = boxed_.extents(boxed_.variable_bounds());
+    ASSERT_EQ(extents.size(), 2U);
+    EXPECT_EQ(extents[0].lower, kNodeLower[1]);
+    EXPECT_EQ(extents[1].upper, kNodeUpper[1]);
 }

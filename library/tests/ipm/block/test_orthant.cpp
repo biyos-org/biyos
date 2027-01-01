@@ -12,6 +12,7 @@
 #include "ipm/form/form.hpp"
 #include "linalg/sparse/pattern.hpp"
 #include "quadratic.hpp"
+#include "shaped.hpp"
 
 #include <gtest/gtest.h>
 
@@ -45,6 +46,7 @@ using biyos::test::Bound;
 using biyos::test::held;
 using biyos::test::Quadratic;
 using biyos::test::Row;
+using biyos::test::Shaped;
 
 using Reals = std::vector<Real>;
 
@@ -168,33 +170,54 @@ TEST_F(OrthantTest, Noise)
 
 TEST_F(OrthantTest, Widen)
 {
+    Reals x{0.5, 7.0, -1.0};
     const Reals before = orthant.selection().offsets;
-    EXPECT_EQ(orthant.widen(Reals{0.0, kFloor, 0.5 * kFloor, 1.0}, kFloor), 2);
+    EXPECT_EQ(orthant.widen(x, Reals{0.0, kFloor, 0.5 * kFloor, 1.0}, kFloor), 2);
     const Reals &after = orthant.selection().offsets;
     EXPECT_EQ(after[0], before[0] - Tolerances::bound_move(before[0]));
     EXPECT_EQ(after[1], before[1]);
     EXPECT_EQ(after[2], before[2] + Tolerances::bound_move(before[2]));
     EXPECT_EQ(after[3], before[3]);
+    EXPECT_EQ(x, (Reals{0.5, 7.0, -1.0}));
+}
+
+TEST_F(OrthantTest, Edge)
+{
+    constexpr Real kHigh = 14.7;
+    Shaped shaped;
+    shaped.upper = {kHigh};
+    shaped.edges = {{.lower = 0.0, .upper = kHigh}};
+    const Form held = Form::build(shaped, Lookup(options), timing);
+    Orthant edged(held);
+    const Reals before = edged.selection().offsets;
+    Reals x{0.0};
+    EXPECT_EQ(edged.widen(x, Reals{0.0, kHigh, 1.0, 1.0}, kFloor), 0);
+    EXPECT_EQ(x[0], kFloor);
+    x[0] = kHigh;
+    EXPECT_EQ(edged.widen(x, Reals{kHigh, 0.0, 1.0, 1.0}, kFloor), 0);
+    EXPECT_EQ(x[0], std::nextafter(kHigh, 0.0));
+    EXPECT_EQ(edged.selection().offsets, before);
 }
 
 TEST_F(OrthantTest, Once)
 {
+    Reals x{0.5, 7.0, -1.0};
     const Reals gaps{0.0, 0.0, 0.0, 0.0};
-    EXPECT_EQ(orthant.widen(gaps, kFloor), 4);
+    EXPECT_EQ(orthant.widen(x, gaps, kFloor), 4);
     const Reals moved = orthant.selection().offsets;
-    EXPECT_EQ(orthant.widen(gaps, kFloor), 0);
+    EXPECT_EQ(orthant.widen(x, gaps, kFloor), 0);
     EXPECT_EQ(orthant.selection().offsets, moved);
 }
 
 TEST_F(OrthantTest, Loosened)
 {
+    Reals x{0.5, 0.5, 0.5};
     const Reals gaps{0.0, 0.0, 0.0, 0.0};
-    orthant.widen(gaps, kFloor);
+    orthant.widen(x, gaps, kFloor);
     const Reals widened = orthant.selection().offsets;
     orthant.loosen(form);
     EXPECT_EQ(orthant.selection().offsets, widened);
     Reals s{1.0};
-    const Reals x{0.5, 0.5, 0.5};
     ASSERT_TRUE(form.loosen(x, Reals{1.0 - 5e-7, 0.0}, s, Tolerances(Lookup(options))));
     orthant.loosen(form);
     const Reals &offsets = orthant.selection().offsets;
@@ -202,7 +225,7 @@ TEST_F(OrthantTest, Loosened)
               Reals(widened.begin(), widened.begin() + 3));
     EXPECT_EQ(offsets[3], relaxed.s.lower[0]);
     EXPECT_LT(offsets[3], widened[3]);
-    EXPECT_EQ(orthant.widen(gaps, kFloor), 1);
+    EXPECT_EQ(orthant.widen(x, gaps, kFloor), 1);
     EXPECT_LT(offsets[3], relaxed.s.lower[0]);
 }
 

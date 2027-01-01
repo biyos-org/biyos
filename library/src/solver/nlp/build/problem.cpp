@@ -15,6 +15,7 @@
 #include "model/model.hpp"
 #include "model/parts/attributes/records.hpp"
 #include "solver/mpcc/lift.hpp"
+#include "solver/nlp/build/extents.hpp"
 #include "solver/nlp/build/lowering.hpp"
 #include "solver/nlp/build/records.hpp"
 
@@ -268,9 +269,9 @@ Problem::Problem(const Model &model,
                  const Lookup &lookup,
                  const mpcc::Lift &lift,
                  Lowered lowered)
-    : evaluation_(evaluation), lookup_(lookup), inputs_(to_size(lift.prefix.variables)),
-      objective_(objective_of(model)), sense_(sense_of(model)),
-      functions_(functions_of(model, lift, lowered.functions)),
+    : model_(model), evaluation_(evaluation), lookup_(lookup),
+      inputs_(to_size(lift.prefix.variables)), objective_(objective_of(model)),
+      sense_(sense_of(model)), functions_(functions_of(model, lift, lowered.functions)),
       variables_(variables_of(std::move(lowered.variables), lift)),
       rows_(rows_of(model, lift, lowered.rows)), multipliers_(multipliers_of(model, shape())),
       units_(units_of(lift)),
@@ -401,6 +402,16 @@ void Problem::hessian(std::span<const Real> x,
     const std::span<Real> evaluated = values.first(values.size() - hessian_.added.size());
     evaluation_.hessian(lookup_, {.x = x.first(inputs_), .w = weights_, .v = {}}, evaluated);
     spread(values, hessian_.added);
+}
+
+std::vector<ipm::Extent> Problem::extents(const ipm::Bounds &box) const
+{
+    std::vector<Index> read = functions_;
+    if (objective_)
+    {
+        read.push_back(*objective_);
+    }
+    return extents_of(model_, read, box, Tolerances(lookup_));
 }
 
 bool Problem::linear() const

@@ -488,6 +488,7 @@ biyos_add_test(test_solver
     solver/ray/test_refute.cpp
     solver/search/utils/mixed.cpp
     solver/test_audit.cpp
+    solver/test_extents.cpp
     solver/test_lagrangian.cpp
     solver/test_point.cpp
     solver/test_problem.cpp

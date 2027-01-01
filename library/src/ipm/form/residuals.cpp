@@ -158,6 +158,16 @@ void add(Pull &total, const Pull &pull) noexcept
     total.allowance += pull.allowance;
 }
 
+Pull capped(Pull pull, Real multiplier, const Entry &entry, Extent extent) noexcept
+{
+    const Real room = multiplier > 0.0 ? entry.lower - extent.lower : extent.upper - entry.upper;
+    if (bounded(room))
+    {
+        pull.allowance = (std::min)(pull.allowance, std::abs(multiplier) * room);
+    }
+    return pull;
+}
+
 std::vector<Real> weights_of(const Records &rows, const Tolerances &tolerances)
 {
     std::vector<Real> weights;
@@ -452,10 +462,12 @@ Real Recorder::share(const Values &values, const Iterate &iterate) noexcept
         add(total, stopping::pull_of(rows_[i], iterate.lambda[i], tolerances_));
     }
     const std::span<const Index> members = form_.layout().variables.members;
+    const std::span<const Extent> extents = form_.original().variables.extents;
     for (std::size_t j = 0; j < members.size(); ++j)
     {
-        const Entry &bound = bounds_[to_size(members[j])];
-        add(total, stopping::pull_of(bound, net_.x[j], tolerances_));
+        const std::size_t own = to_size(members[j]);
+        const Pull pull = stopping::pull_of(bounds_[own], net_.x[j], tolerances_);
+        add(total, capped(pull, net_.x[j], bounds_[own], extents[own]));
     }
     return total.distance / total.allowance;
 }

@@ -865,7 +865,7 @@ void Engine::widen()
 {
     const Timer timer(timing_.stream, timing_.tree, "ipm", "widen");
     blocks_.select(iterate_.x, iterate_.s, u_);
-    progress_.moved = blocks_.widen(u_, Tolerances::gap_floor(progress_.mu));
+    progress_.moved = blocks_.widen(iterate_.x, u_, Tolerances::gap_floor(progress_.mu));
 }
 
 void Engine::fail(const std::string &text)

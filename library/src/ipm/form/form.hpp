@@ -34,6 +34,7 @@ struct Records
 {
     Box box;
     std::vector<Band> own;
+    std::vector<Extent> extents;
 };
 
 struct Multipliers
@@ -53,6 +54,7 @@ struct Relaxed
 {
     Box x;
     Box s;
+    Box edges;
     std::vector<Real> targets;
 };
 

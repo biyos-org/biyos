@@ -7,6 +7,7 @@
 
 #include <optional>
 #include <span>
+#include <vector>
 
 namespace biyos::solver::search
 {
@@ -89,6 +90,11 @@ bool Boxed::reweight(const ipm::Standing &at, std::span<const Real> x)
 void Boxed::follow(const ipm::Bounds &box) noexcept
 {
     problem_.follow(box);
+}
+
+std::vector<ipm::Extent> Boxed::extents(const ipm::Bounds &box) const
+{
+    return problem_.extents(box);
 }
 
 std::optional<Real> Boxed::restoration_scale(std::span<const Real> x) const

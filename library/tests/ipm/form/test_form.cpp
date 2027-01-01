@@ -485,6 +485,45 @@ TEST_F(FormTest, Near)
     EXPECT_FALSE(built.loosen(x, std::vector<Real>{0.5}, s, tolerances));
 }
 
+TEST_F(FormTest, Edges)
+{
+    Shaped shaped;
+    box(shaped);
+    shaped.edges = {{.lower = 0.0}, {}, {.upper = 1.0}};
+    Form built = form(shaped);
+    expect_close(built.relaxed().x.lower, {0.0, -kInfinity});
+    expect_close(built.relaxed().x.upper, {1.0 + 1e-8, 1.0});
+    EXPECT_EQ(built.relaxed().x.lower[0], 0.0);
+    EXPECT_EQ(built.relaxed().x.upper[1], 1.0);
+    const Tolerances tolerances{Lookup(options)};
+    std::vector<Real> s{0.5};
+    const std::vector<Real> x{1e-12, 1.0 - 1e-12};
+    EXPECT_FALSE(built.loosen(x, std::vector<Real>{0.5}, s, tolerances));
+    const Form wide = built.spread(0.5, Lookup(options));
+    EXPECT_EQ(wide.relaxed().x.lower[0], 0.0);
+    EXPECT_EQ(wide.relaxed().x.upper[1], 1.0);
+    expect_close(wide.relaxed().x.upper, {1.0 + 5e-7, 1.0});
+}
+
+TEST_F(FormTest, Capped)
+{
+    constexpr Real kEdge = 3e-7;
+    Shaped shaped;
+    box(shaped);
+    shaped.edges = {{.lower = -kEdge}, {}, {.upper = 1.0 + kEdge}};
+    Form built = form(shaped);
+    const Tolerances tolerances{Lookup(options)};
+    EXPECT_EQ(built.relaxed().x.lower[0], relaxed_lower(0.0, {}, tolerances));
+    EXPECT_EQ(built.relaxed().x.upper[1], relaxed_upper(1.0, {}, tolerances));
+    const Form wide = built.spread(0.5, Lookup(options));
+    EXPECT_EQ(wide.relaxed().x.lower[0], -kEdge);
+    EXPECT_EQ(wide.relaxed().x.upper[1], 1.0 + kEdge);
+    std::vector<Real> s{0.5};
+    const std::vector<Real> x{-0.999 * kEdge, 0.5};
+    EXPECT_TRUE(built.loosen(x, std::vector<Real>{0.5}, s, tolerances));
+    EXPECT_EQ(built.relaxed().x.lower[0], -kEdge);
+}
+
 TEST_F(FormTest, Adopted)
 {
     Quadratic problem = sample();

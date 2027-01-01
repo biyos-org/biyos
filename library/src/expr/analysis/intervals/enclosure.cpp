@@ -216,6 +216,19 @@ Interval enclosure(const Pass &pass, Offset node) noexcept
 
 }
 
+Interval enclosure_at(const Graph &graph,
+                      Offset node,
+                      std::span<const Interval> nodes,
+                      const Tolerances &tolerances) noexcept
+{
+    return enclosure({.graph = graph,
+                      .box = {},
+                      .tolerances = tolerances,
+                      .nodes = nodes,
+                      .reading = Reading::Exact},
+                     node);
+}
+
 void enclose(const Graph &graph,
              std::span<const Interval> box,
              const Tolerances &tolerances,

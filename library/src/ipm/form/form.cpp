@@ -93,7 +93,16 @@ Records records_of(const Bounds &bounds)
 {
     return {.box = {.lower = {bounds.lower.begin(), bounds.lower.end()},
                     .upper = {bounds.upper.begin(), bounds.upper.end()}},
-            .own = {bounds.own.begin(), bounds.own.end()}};
+            .own = {bounds.own.begin(), bounds.own.end()},
+            .extents = std::vector<Extent>(bounds.own.size())};
+}
+
+Records variables_of(const Problem &problem)
+{
+    const Bounds bounds = problem.variable_bounds();
+    Records records = records_of(bounds);
+    std::ranges::copy(problem.extents(bounds), records.extents.begin());
+    return records;
 }
 
 std::vector<Real> resolved(std::span<const Real> starts, Index count)
@@ -124,16 +133,31 @@ Box relaxed_box(const Records &records, const Subset &subset, const Move &move)
     {
         const std::size_t at = to_size(i);
         const Band own = records.own[at];
-        box.lower.push_back(relaxed_lower(records.box.lower[at], own, move.tolerances, move.share));
-        box.upper.push_back(relaxed_upper(records.box.upper[at], own, move.tolerances, move.share));
+        const Extent extent = records.extents[at];
+        const Real lower = relaxed_lower(records.box.lower[at], own, move.tolerances, move.share);
+        const Real upper = relaxed_upper(records.box.upper[at], own, move.tolerances, move.share);
+        box.lower.push_back((std::max)(lower, extent.lower));
+        box.upper.push_back((std::min)(upper, extent.upper));
     }
     return box;
+}
+
+Box edges_of(const Records &records, const Subset &subset)
+{
+    Box edges;
+    for (const Index i : subset.members)
+    {
+        edges.lower.push_back(records.extents[to_size(i)].lower);
+        edges.upper.push_back(records.extents[to_size(i)].upper);
+    }
+    return edges;
 }
 
 Relaxed relaxed_of(const Original &original, const Layout &layout, const Move &move)
 {
     return {.x = relaxed_box(original.variables, layout.variables, move),
             .s = relaxed_box(original.rows, layout.rows, move),
+            .edges = edges_of(original.variables, layout.variables),
             .targets = original.rows.box.lower};
 }
 
@@ -177,8 +201,15 @@ bool loosen_box(Box &held,
                 const Tolerances &tolerances) noexcept
 {
     const Band own = records.own[reached.own];
-    const Miss lower{.value = reached.value, .bound = records.box.lower[reached.own], .own = own};
-    const Miss upper{.value = reached.value, .bound = records.box.upper[reached.own], .own = own};
+    const Extent extent = records.extents[reached.own];
+    const Miss lower{.value = reached.value,
+                     .bound = records.box.lower[reached.own],
+                     .own = own,
+                     .extent = extent};
+    const Miss upper{.value = reached.value,
+                     .bound = records.box.upper[reached.own],
+                     .own = own,
+                     .extent = extent};
     const bool below = loosen_lower(held.lower[reached.held], lower, tolerances);
     const bool above = loosen_upper(held.upper[reached.held], upper, tolerances);
     return below || above;
@@ -218,7 +249,7 @@ Form Form::spread(Real share, const Lookup &lookup) const
 }
 
 Form::Form(Problem &problem, Layout layout, Real share, const Lookup &lookup)
-    : problem_(problem), original_{.variables = records_of(problem.variable_bounds()),
+    : problem_(problem), original_{.variables = variables_of(problem),
                                    .rows = records_of(problem.row_bounds()),
                                    .multipliers = multipliers_of(problem)},
       layout_(std::move(layout)),

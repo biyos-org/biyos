@@ -40,6 +40,7 @@ class Presolved final : public ipm::Problem
     bool weighted() const override;
     bool reweight(const ipm::Standing &standing, std::span<const Real> x) override;
     void follow(const ipm::Bounds &box) noexcept override;
+    std::vector<ipm::Extent> extents(const ipm::Bounds &box) const override;
     bool linear() const override;
     std::span<const ipm::Conic> cones() const override;
 
