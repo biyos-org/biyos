@@ -20,6 +20,7 @@
 #include "linalg/residual/symmetric.hpp"
 #include "linalg/scale/scale.hpp"
 #include "linalg/shelves/shelves.hpp"
+#include "linalg/sparse/norms.hpp"
 #include "linalg/sparse/pattern.hpp"
 #include "linalg/sparse/permutation.hpp"
 #include "linalg/symbolic/analyse.hpp"
@@ -144,7 +145,7 @@ void Multifrontal::do_factor(std::span<const Real> values,
                              const Deadline *deadline)
 {
     rescale(values, timing);
-    column_largest(pattern_, values, scale_.d, references_);
+    column_largest(pattern_, values, scale_.d, Pairing::Paired, references_);
     Job job{.tree = *tree_,
             .children = *children_,
             .entries = entries_,

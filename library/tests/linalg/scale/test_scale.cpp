@@ -1,6 +1,7 @@
 #include "linalg/scale/none.hpp"
 #include "linalg/scale/ruiz.hpp"
 #include "linalg/scale/scale.hpp"
+#include "linalg/sparse/norms.hpp"
 
 #include "contract.hpp"
 #include "core/env/env.hpp"
@@ -36,6 +37,7 @@ using biyos::TimingTree;
 using biyos::to_size;
 using biyos::linalg::column_largest;
 using biyos::linalg::Matrix;
+using biyos::linalg::Pairing;
 using biyos::linalg::Pattern;
 using biyos::linalg::Ruiz;
 using biyos::linalg::Scale;
@@ -117,7 +119,7 @@ std::vector<Real> columns_of(std::span<const Real> values, std::vector<Real> sca
 {
     const Matrix matrix = small();
     std::vector<Real> largest(3, 1e300);
-    column_largest(matrix.pattern(), values, scale, largest);
+    column_largest(matrix.pattern(), values, scale, Pairing::Paired, largest);
     return largest;
 }
 

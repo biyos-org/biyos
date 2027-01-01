@@ -11,6 +11,7 @@
 #include "linalg/factor/factor.hpp"
 #include "linalg/scale/scale.hpp"
 #include "linalg/sparse/block.hpp"
+#include "linalg/sparse/norms.hpp"
 #include "linalg/sparse/pattern.hpp"
 #include "linalg/symbolic/assembly.hpp"
 #include "linalg/symbolic/forest.hpp"
@@ -166,7 +167,7 @@ void Lapack::count(std::span<const Real> values, Report &report)
         report.claim = Report::Claim::None;
         return;
     }
-    column_largest(pattern_, values, scale_.d, references_);
+    column_largest(pattern_, values, scale_.d, Pairing::Paired, references_);
     for (std::size_t k = 0; k < pivot_scale_.size(); ++k)
     {
         const std::size_t column = to_size(order_[k]);

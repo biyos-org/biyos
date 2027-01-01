@@ -7,7 +7,6 @@
 #include "linalg/sparse/partner.hpp"
 #include "linalg/sparse/pattern.hpp"
 
-#include <algorithm>
 #include <cmath>
 #include <cstddef>
 #include <span>
@@ -59,26 +58,6 @@ void Scaling::scale(const Pattern &pattern,
     check_values(pattern, values);
     result.reset(pattern.size());
     fill(pattern, values, result);
-}
-
-void column_largest(const Pattern &pattern,
-                    std::span<const Real> values,
-                    std::span<const Real> scale,
-                    std::span<Real> largest)
-{
-    const std::span<const Offset> starts = pattern.starts();
-    const std::span<const Index> rows = pattern.rows();
-    std::ranges::fill(largest, 0.0);
-    for (Index j = 0; j < pattern.size(); ++j)
-    {
-        for (Offset p = starts[to_size(j)]; p < starts[to_size(j) + 1]; ++p)
-        {
-            const Index i = rows[to_size(p)];
-            const Real size = std::abs(scale[to_size(i)] * scale[to_size(j)] * values[to_size(p)]);
-            largest[to_size(i)] = (std::max)(largest[to_size(i)], size);
-            largest[to_size(j)] = (std::max)(largest[to_size(j)], size);
-        }
-    }
 }
 
 }

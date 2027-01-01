@@ -4,6 +4,7 @@
 #include "core/numbers.hpp"
 #include "core/numeric/zero.hpp"
 #include "linalg/scale/scale.hpp"
+#include "linalg/sparse/norms.hpp"
 #include "linalg/sparse/pattern.hpp"
 
 #include <algorithm>
@@ -51,7 +52,7 @@ void Ruiz::fill(const Pattern &pattern, std::span<const Real> values, Scale &sca
     mark(pattern, values);
     for (int sweep = 0; sweep < sweeps_; ++sweep)
     {
-        measure(pattern, values, scale.d);
+        column_largest(pattern, values, scale.d, Pairing::Chained, norms_);
         if (balanced())
         {
             return;
@@ -74,23 +75,6 @@ void Ruiz::mark(const Pattern &pattern, std::span<const Real> values)
                 zero_rows_[to_size(rows[k])] = false;
                 zero_rows_[j] = false;
             }
-        }
-    }
-}
-
-void Ruiz::measure(const Pattern &pattern, std::span<const Real> values, std::span<const Real> d)
-{
-    std::ranges::fill(norms_, 0.0);
-    const std::span<const Offset> starts = pattern.starts();
-    const std::span<const Index> rows = pattern.rows();
-    for (std::size_t j = 0; j < norms_.size(); ++j)
-    {
-        for (auto k = to_size(starts[j]); k < to_size(starts[j + 1]); ++k)
-        {
-            const std::size_t i = to_size(rows[k]);
-            const Real scaled = d[i] * std::abs(values[k]) * d[j];
-            norms_[i] = (std::max)(norms_[i], scaled);
-            norms_[j] = (std::max)(norms_[j], scaled);
         }
     }
 }

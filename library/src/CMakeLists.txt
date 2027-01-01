@@ -379,6 +379,7 @@ add_library(biyos_internal ${internal_kind}
     linalg/sparse/checks.cpp
     linalg/sparse/columns.cpp
     linalg/sparse/matrix.cpp
+    linalg/sparse/norms.cpp
     linalg/sparse/partner.cpp
     linalg/sparse/pattern.cpp
     linalg/sparse/permutation.cpp
