@@ -9,6 +9,7 @@
 #include "core/options/lookup.hpp"
 #include "core/options/options.hpp"
 #include "core/stopping/stopping.hpp"
+#include "edges.hpp"
 #include "equilibrium.hpp"
 #include "ipm/globalize/globalize.hpp"
 #include "ipm/step/step.hpp"
@@ -24,9 +25,11 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <cstddef>
 #include <functional>
 #include <memory>
 #include <optional>
+#include <string>
 #include <string_view>
 #include <vector>
 
@@ -61,6 +64,7 @@ using biyos::stopping::Verdict;
 using biyos::test::continuous;
 using biyos::test::distance;
 using biyos::test::Equilibrium;
+using biyos::test::field_of;
 using biyos::test::model_of;
 using biyos::test::Row;
 
@@ -72,6 +76,8 @@ constexpr std::string_view kBack =
     "the bounds the point crosses move back within the gap tolerance";
 constexpr std::string_view kMoved =
     "the sides move within the feasibility tolerance and the solve restarts";
+constexpr std::string_view kLeft =
+    "the convergence tests leave out the gain from bounds missed within tolerance";
 
 class Blocking final : public Globalization
 {
@@ -175,6 +181,16 @@ Model vacant()
     return model_of(problem);
 }
 
+Model pinned(Real price)
+{
+    const std::vector<biyos::LinearTerm> unit{{.variable = 0, .coefficient = 1.0}};
+    return model_of(
+        {.variables = {continuous(-kInfinity, kInfinity)},
+         .objective = {.constant = -price, .linear = {{.variable = 0, .coefficient = price}}},
+         .rows = {{.function = {.linear = unit}, .lower = 1.0},
+                  {.function = {.linear = unit}, .upper = 1.0 - kApart}}});
+}
+
 Row between(Real first, Real second, Real lower, Real upper)
 {
     return {.function = {.linear = {{.variable = 0, .coefficient = first},
@@ -204,6 +220,7 @@ class CrossingTest : public testing::Test
     {
         biyos::solver::add_bricks(env.registry(), env.pool());
         env.events().add_hook(EventKind::Message, EventLevel::Info, count());
+        env.events().add_hook(EventKind::Message, EventLevel::Warning, read());
         env.options().set_bool(Option::Presolve, false);
         env.registry().add<Globalization>("blocking",
                                           {},
@@ -217,6 +234,18 @@ class CrossingTest : public testing::Test
             rounds += event.text == kBack ? 1 : 0;
             restarts += event.text == kMoved ? 1 : 0;
             blocked = blocked && event.text != kMoved;
+        };
+    }
+
+    biyos::Hook read()
+    {
+        return [this](const Event &event)
+        {
+            if (event.text == kLeft)
+            {
+                gains.push_back(std::stod(field_of(event, "gain")));
+                allowed = std::stod(field_of(event, "tol"));
+            }
         };
     }
 
@@ -242,6 +271,7 @@ class CrossingTest : public testing::Test
             EXPECT_NEAR(result.objective, known.optimum, threshold_of(scale, tolerances.gap()));
         }
         EXPECT_GT(rounds, 0);
+        EXPECT_TRUE(gains.empty());
     }
 
     void expect_lasting(const Known &known)
@@ -265,6 +295,8 @@ class CrossingTest : public testing::Test
     bool blocked = true;
     int rounds = 0;
     int restarts = 0;
+    std::vector<Real> gains;
+    Real allowed = 0.0;
 };
 
 }
@@ -301,6 +333,41 @@ TEST_F(CrossingTest, Restarted)
     env.options().set_string(Option::IpmGlobalize, "blocking");
     expect_lasting(covered());
     EXPECT_GT(restarts, 0);
+    EXPECT_FALSE(gains.empty());
+}
+
+TEST_F(CrossingTest, Left)
+{
+    const Model model = covered().model;
+    const Real gap = Tolerances(Lookup(env.options())).gap().relative;
+    const int last = static_cast<int>(check_of(solve(model).report, kIterations).value);
+    std::size_t warned = 0;
+    for (int limit = 1; limit <= last; ++limit)
+    {
+        SCOPED_TRACE(limit);
+        env.options().set_int(Option::IterationLimit, limit);
+        const Result result = solve(model);
+        const bool crossed = result.claim != Claim::None && result.objective < -gap;
+        ASSERT_EQ(gains.size() - warned, crossed ? 1U : 0U);
+        if (crossed)
+        {
+            EXPECT_NEAR(gains.back(), -result.objective, gap);
+            EXPECT_EQ(allowed, gap);
+        }
+        warned = gains.size();
+    }
+    EXPECT_GT(warned, 0U);
+}
+
+TEST_F(CrossingTest, Pinned)
+{
+    env.options().set_bool(Option::Presolve, true);
+    for (const Real price : {kPrice, -kPrice})
+    {
+        const Result result = solve(pinned(price));
+        EXPECT_GE(result.claim, Claim::Local);
+    }
+    EXPECT_EQ(gains.size(), 1U);
 }
 
 TEST_F(CrossingTest, Vacant)
@@ -314,6 +381,7 @@ TEST_F(CrossingTest, Vacant)
         EXPECT_EQ(check_of(result.report, kFeasibility).verdict, Verdict::Passed);
         EXPECT_NEAR(result.objective, 0.0, kPrice * kApart);
     }
+    EXPECT_EQ(gains.size(), kPresets.size());
 }
 
 TEST_F(CrossingTest, Distant)

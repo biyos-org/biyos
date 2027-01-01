@@ -8,6 +8,7 @@
 #include "core/options/lookup.hpp"
 #include "core/options/options.hpp"
 #include "core/stopping/stopping.hpp"
+#include "core/text/text.hpp"
 #include "core/timing/timer.hpp"
 #include "ipm/form/form.hpp"
 #include "ipm/form/iterate.hpp"
@@ -59,6 +60,13 @@ presolve::Box box_of(const ipm::Form &form) noexcept
     return {.lower = box.lower, .upper = box.upper};
 }
 
+void describe(Event &event, const Excuse &excuse)
+{
+    event.module = kSolver.text();
+    event.text = "the convergence tests leave out the gain from bounds missed within tolerance";
+    event.fields = {{"gain", text_of(excuse.gain)}, {"tol", text_of(excuse.allowed)}};
+}
+
 Real complementarity_threshold(const stopping::Report &report)
 {
     const stopping::Check &check = check_of(report, stopping::kComplementarity);
@@ -97,7 +105,8 @@ Referee::Referee(const ipm::Form &form,
     : problem_(problem), reduction_(postsolve.reduction), engine_(postsolve.engine),
       box_(box_of(form)), expansion_(form, postsolve.presolved),
       audit_(problem, postsolve.reduction.matrix, lookup, timing.stream),
-      recheck_(problem, std::move(measure)), policies_(policies), timing_(timing)
+      recheck_(problem, std::move(measure)), policies_(policies), tolerances_(lookup),
+      timing_(timing)
 {
 }
 
@@ -148,15 +157,16 @@ Point &Referee::certificate(const ipm::Iterate &iterate)
     return expansion_.ray_of(iterate);
 }
 
-stopping::Report Referee::verify(const Point &point, stopping::Misses misses)
+Verified Referee::verify(const Point &point, stopping::Misses misses)
 {
-    stopping::Report counted = verify(point, stopping::Misses::Counted, policies_.final);
-    if (misses == stopping::Misses::Counted || counted.claim != Claim::None)
+    Verified counted{.report = verify(point, stopping::Misses::Counted, policies_.final)};
+    if (misses == stopping::Misses::Counted || counted.report.claim != Claim::None)
     {
         return counted;
     }
-    const stopping::Report &excused = verify(point, misses, policies_.final);
-    return excused.claim == Claim::None ? counted : excused;
+    const Excuse excuse = recheck_.excuse(tolerances_);
+    const stopping::Report &report = verify(point, misses, policies_.final);
+    return report.claim == Claim::None ? counted : Verified{.report = report, .excuse = excuse};
 }
 
 const stopping::Report &Referee::verify(const Point &point,
@@ -166,6 +176,12 @@ const stopping::Report &Referee::verify(const Point &point,
     const Timer timer(timing_.stream, timing_.tree, kSolver, "verify");
     audit_.check(point.x);
     return recheck_.verify(point, misses, policy, timing_);
+}
+
+void Referee::note(const Excuse &excuse, EventLevel level) const noexcept
+{
+    const auto fill = [&](Event &event) { describe(event, excuse); };
+    timing_.stream.emit(EventKind::Message, level, fill);
 }
 
 Real Referee::settle(Point &point, const stopping::Report &verified)

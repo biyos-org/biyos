@@ -63,6 +63,10 @@ constexpr std::array kNearest{1.0, 3.0, 0.0};
 constexpr Real kCap = 1.9999995;
 constexpr Real kShort = 1e-7;
 constexpr Real kFixed = 0.3;
+constexpr Real kPrice = 1e5;
+constexpr Real kApart = 5e-9;
+constexpr std::string_view kLeft =
+    "the convergence tests leave out the gain from bounds missed within tolerance";
 
 struct Ceiling
 {
@@ -216,6 +220,23 @@ Mixed shallow()
             .linear = {1.0, 2.0, 1.0},
             .squares = {},
             .rows = {floor},
+            .sense = biyos::ObjectiveSense::Minimize};
+}
+
+Mixed squeezed()
+{
+    const Mixed::Row floor{.linear = {0.0, 1.0},
+                           .squares = {},
+                           .lower = 0.0,
+                           .upper = biyos::kInfinity};
+    const Mixed::Row cap{.linear = {0.0, 1.0},
+                         .squares = {},
+                         .lower = -biyos::kInfinity,
+                         .upper = -kApart};
+    return {.columns = {integer(0.0, 4.0), continuous(-1.0, 1.0)},
+            .linear = {1.0, -kPrice},
+            .squares = {},
+            .rows = {floor, cap},
             .sense = biyos::ObjectiveSense::Minimize};
 }
 
@@ -403,6 +424,25 @@ TEST(CandidateTest, Whole)
         EXPECT_TRUE(identical(x[1], 0.0));
         EXPECT_TRUE(identical(x[2], kFixed));
     }
+}
+
+TEST(CandidateTest, Missed)
+{
+    Rig rig(built(squeezed()));
+    std::vector<EventLevel> levels;
+    const auto keep = [&levels](const Event &event)
+    {
+        if (event.text == kLeft)
+        {
+            levels.push_back(event.level);
+        }
+    };
+    rig.env.events().add_hook(EventKind::Message, EventLevel::Debug, keep);
+    Explorer explorer = explorer_of(rig);
+    const Evaluation evaluation = evaluated(rig, explorer, kChild);
+    ASSERT_TRUE(evaluation.candidate);
+    EXPECT_TRUE(evaluation.candidate->converged);
+    EXPECT_EQ(levels, std::vector{EventLevel::Debug});
 }
 
 TEST(CandidateTest, Settled)

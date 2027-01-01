@@ -3,6 +3,7 @@
 #include "core/numbers.hpp"
 #include "core/numeric/finite.hpp"
 #include "core/numeric/identical.hpp"
+#include "core/numeric/tolerances.hpp"
 #include "core/stopping/stopping.hpp"
 #include "core/timing/timer.hpp"
 #include "ipm/form/problem.hpp"
@@ -143,6 +144,11 @@ void Recheck::take(const Point &point)
     place(values_, rows_);
 }
 
+Excuse Recheck::excuse(const Tolerances &tolerances) const noexcept
+{
+    return {.gain = record_.missed.total, .allowed = gap_threshold(record_, tolerances)};
+}
+
 std::optional<Trial> Recheck::trial(const Point &point, stopping::Policy &policy, Timing timing)
 {
     const Real objective = problem_.trial(point.x, values_);
@@ -194,7 +200,7 @@ const stopping::Report &Recheck::judge(const Point &point,
     bound_multipliers(bounds_, rows_, point, multipliers_);
     add_inequalities(measure_.sides(), measure_.multipliers(), multipliers_);
     const stopping::Gaps gaps = gaps_of(point);
-    const stopping::Record record{
+    record_ = {
         .bounds = bounds_,
         .rows = rows_,
         .complements = measure_.entries(),
@@ -212,7 +218,7 @@ const stopping::Report &Recheck::judge(const Point &point,
                    .restoration = std::nullopt},
         .iteration = std::nullopt,
         .deadline = nullptr};
-    return policy.decide(record, timing);
+    return policy.decide(record_, timing);
 }
 
 void cut(Point &point, mpcc::Prefix prefix)

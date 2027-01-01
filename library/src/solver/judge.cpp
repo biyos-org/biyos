@@ -96,7 +96,7 @@ std::optional<ipm::Outcome> judge(const Model &model,
         return std::nullopt;
     }
     const Point &point = referee.recover(iterate);
-    const Report verified = referee.verify(point, stopping::Misses::Excused);
+    const Report verified = referee.verify(point, stopping::Misses::Excused).report;
     const Ending ending = ending_of(verified, problem, point);
     if (ending == kMissed && !refutable(model, problem.variable_bounds()))
     {

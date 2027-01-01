@@ -91,6 +91,7 @@ constexpr std::string_view kMergeConflict =
 constexpr std::string_view kBoundConflict =
     "presolve: constraint 1 and the upper bound of variable 1 cannot both be met after presolve, "
     "so the solve runs without presolve";
+constexpr std::string_view kDropped = ", so the solve runs without presolve";
 constexpr std::string_view kInfeasible = ", so the model is infeasible";
 constexpr std::string_view kProved =
     "presolve: constraint 2 cannot be met, so the model is infeasible";
@@ -544,7 +545,7 @@ class PresolveTest : public testing::Test
         env.options().set_bool(Option::PropTighten, false);
         env.events().add_hook(EventKind::Span, EventLevel::Info, keep_span());
         env.events().add_hook(EventKind::Message, EventLevel::Info, keep_message());
-        env.events().add_hook(EventKind::Message, EventLevel::Warning, keep_fields());
+        env.events().add_hook(EventKind::Message, EventLevel::Warning, keep_dropped());
     }
 
     biyos::Hook keep_span()
@@ -564,9 +565,15 @@ class PresolveTest : public testing::Test
         fields[text] = fields_of(event);
     }
 
-    biyos::Hook keep_fields()
+    biyos::Hook keep_dropped()
     {
-        return [this](const Event &event) { warned = fields_of(event); };
+        return [this](const Event &event)
+        {
+            if (event.text.ends_with(kDropped))
+            {
+                warned = fields_of(event);
+            }
+        };
     }
 
     Result solve(const Model &model)

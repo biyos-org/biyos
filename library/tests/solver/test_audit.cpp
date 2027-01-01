@@ -355,8 +355,8 @@ TEST_F(AuditTest, Policies)
     Iterate iterate(court.form.counts(), Blocks(court.form).size());
     iterate.x = kWideColumn;
     EXPECT_FALSE(court.referee.judge(iterate).accepted);
-    EXPECT_NE(court.referee.verify(court.referee.recover(iterate), Misses::Counted).claim,
-              biyos::Claim::None);
+    const auto verified = court.referee.verify(court.referee.recover(iterate), Misses::Counted);
+    EXPECT_NE(verified.report.claim, biyos::Claim::None);
 }
 
 TEST_F(AuditTest, Ruling)

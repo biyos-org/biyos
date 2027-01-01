@@ -1,6 +1,7 @@
 #pragma once
 
 #include "core/numbers.hpp"
+#include "core/numeric/tolerances.hpp"
 #include "core/stopping/stopping.hpp"
 #include "core/timing/timer.hpp"
 #include "ipm/form/problem.hpp"
@@ -22,6 +23,12 @@ struct Trial
     stopping::Verdict feasibility;
 };
 
+struct Excuse
+{
+    Real gain = 0.0;
+    Real allowed = 0.0;
+};
+
 struct Evaluated
 {
     std::span<const Real> lagrangian;
@@ -39,6 +46,7 @@ class Recheck
                                    stopping::Misses misses,
                                    stopping::Policy &policy,
                                    Timing timing);
+    Excuse excuse(const Tolerances &tolerances) const noexcept;
     std::optional<Trial> trial(const Point &point, stopping::Policy &policy, Timing timing);
     void hand_over(Point &point) const noexcept;
 
@@ -59,6 +67,7 @@ class Recheck
     std::vector<Real> values_;
     std::vector<Real> multipliers_;
     std::vector<Real> residual_;
+    stopping::Record record_;
 };
 
 void cut(Point &point, mpcc::Prefix prefix);

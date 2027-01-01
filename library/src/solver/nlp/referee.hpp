@@ -1,7 +1,9 @@
 #pragma once
 
 #include "core/bricks/registry.hpp"
+#include "core/events/event.hpp"
 #include "core/numbers.hpp"
+#include "core/numeric/tolerances.hpp"
 #include "core/options/lookup.hpp"
 #include "core/options/options.hpp"
 #include "core/stopping/stopping.hpp"
@@ -44,6 +46,12 @@ Policies policies_of(const Registry &registry,
                      Stopping preset,
                      const mpcc::Lift &lifted);
 
+struct Verified
+{
+    stopping::Report report;
+    std::optional<Excuse> excuse = {};
+};
+
 class Referee final : public ipm::Exit
 {
   public:
@@ -58,8 +66,9 @@ class Referee final : public ipm::Exit
     ipm::Ruling judge(const ipm::Iterate &iterate) override;
     const Point &recover(const ipm::Iterate &iterate);
     const Point &recover(const ipm::Outcome &outcome);
-    stopping::Report verify(const Point &point, stopping::Misses misses);
+    Verified verify(const Point &point, stopping::Misses misses);
     Real settle(Point &point, const stopping::Report &verified);
+    void note(const Excuse &excuse, EventLevel level) const noexcept;
 
   private:
     Point &expand(const ipm::Iterate &iterate);
@@ -78,6 +87,7 @@ class Referee final : public ipm::Exit
     Audit audit_;
     Recheck recheck_;
     Policies &policies_;
+    Tolerances tolerances_;
     Timing timing_;
 };
 

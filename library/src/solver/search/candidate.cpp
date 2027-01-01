@@ -1,5 +1,6 @@
 #include "solver/search/candidate.hpp"
 
+#include "core/events/event.hpp"
 #include "core/numbers.hpp"
 #include "core/numeric/tolerances.hpp"
 #include "core/stopping/stopping.hpp"
@@ -111,10 +112,14 @@ bool pin(const Model &model,
 
 std::optional<tree::Candidate> verified(nlp::Referee &referee, Point &point)
 {
-    const stopping::Report report = referee.verify(point, stopping::Misses::Excused);
+    const auto [report, excuse] = referee.verify(point, stopping::Misses::Excused);
     if (stopping::check_of(report, stopping::kFeasibility).verdict != stopping::Verdict::Passed)
     {
         return std::nullopt;
+    }
+    if (excuse)
+    {
+        referee.note(*excuse, EventLevel::Debug);
     }
     const bool converged = report.claim != Claim::None;
     const Real objective = referee.settle(point, report);
