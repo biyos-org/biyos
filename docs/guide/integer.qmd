@@ -46,17 +46,17 @@ A global claim needs a proved bound at the nodes. Three things make that possibl
 - the solve proves them convex, as a minimised convex objective or a convex function below an upper bound;
 - the variables have finite bounds.
 
-The search also runs without them. It then returns the best point it found with the claim `BIYOS_CLM_LOCAL`, or `BIYOS_CLM_NONE` when that point did not pass the convergence tests, and a better one can exist. [Solving in the C API](#sec-capi-result) gives the exact rule.
+The search also runs without them. The claim is then `BIYOS_CLM_LOCAL`, or `BIYOS_CLM_NONE` when the point returned did not pass the convergence tests, and a better one can exist. The point returned is the best one found, except when that one did not pass the tests and another within `optgap_abs` or `optgap_rel` of it did. The search then returns the other. [Solving in the C API](#sec-capi-result) gives the exact rule.
 
 ## Stopping early {#sec-integer-limits}
 
-The search stops as soon as the incumbent is within `optgap_abs` or `optgap_rel` of the bound. The default `optgap_rel` is 0.01 %. A larger value ends the search sooner.
+The search stops as soon as the incumbent is within `optgap_abs` or `optgap_rel` of the bound. The default `optgap_rel` is 0.01 %. A larger value ends the search sooner. The same two options say how much worse than the best point found the point returned can be.
 
-`maxnodes` limits the number of nodes and `maxtime` the time. A search stopped by a limit keeps its incumbent, so read the point when `BIYOS_getresprim` is not `BIYOS_RES_NONE`. The distance between its objective and the bound says how much better the optimum can be.
+`maxnodes` limits the number of nodes and `maxtime` the time. A search stopped by a limit still returns a point when it has found one, so read it when `BIYOS_getresprim` is not `BIYOS_RES_NONE`. The distance between its objective and the bound says how much better the optimum can be.
 
 Give a limit to a model where an integer variable has an infinite bound: without one, its search may never end. A limit is also useful when the bounds are finite but far apart. The search can then visit every value between them, for example when the method does not converge at its nodes and they give no bound of their own.
 
-A hook on `BIYOS_EVTKND_SOL` hears of each new incumbent, and one on `BIYOS_EVTKND_NODE` of each node ([Events and timing](#sec-events)).
+A hook on `BIYOS_EVTKND_SOL` hears of each new incumbent, and at the end of the point returned when it is another one. A hook on `BIYOS_EVTKND_NODE` hears of each node ([Events and timing](#sec-events)).
 
 ## Integer variables in Python {#sec-integer-python}
 

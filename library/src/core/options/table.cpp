@@ -545,8 +545,9 @@ constexpr std::array kTable{
         .name = "optgap_abs",
         .scope = Scope::Model,
         .rule = DoubleRule{.default_value = 1e-6, .lower = 0.0},
-        .doc = "Absolute tolerance of a tree search's gap between its incumbent and its bound, "
-               "apart from the gap test of gaptol_abs.",
+        .doc = "Absolute tolerance of a tree search, on the gap between its incumbent and its "
+               "bound and on the one between its incumbent and the point it returns. The gap "
+               "test of a solve has gaptol_abs instead.",
         .versions = {.since = {0, 1, 0}},
     },
     OptionSpec{
@@ -554,8 +555,9 @@ constexpr std::array kTable{
         .name = "optgap_rel",
         .scope = Scope::Model,
         .rule = DoubleRule{.default_value = 1e-4, .lower = 0.0},
-        .doc = "Relative tolerance of a tree search's gap between its incumbent and its bound, "
-               "apart from the gap test of gaptol_rel.",
+        .doc = "Relative tolerance of a tree search, on the gap between its incumbent and its "
+               "bound and on the one between its incumbent and the point it returns. The gap "
+               "test of a solve has gaptol_rel instead.",
         .versions = {.since = {0, 1, 0}},
     },
     OptionSpec{

@@ -56,6 +56,22 @@ void describe(Event &event, std::string_view brick, Real objective)
                     {"rank", "1"}};
 }
 
+struct Trade
+{
+    Real objective;
+    Real best;
+    Real allowed;
+};
+
+void describe(Event &event, const Trade &trade)
+{
+    event.module = kSolver.text();
+    event.text = "a better point within the gap tolerance fails the convergence tests";
+    event.fields = {{"objective", text_of(trade.objective)},
+                    {"best", text_of(trade.best)},
+                    {"tol", text_of(trade.allowed)}};
+}
+
 }
 
 Explorer::Explorer(NodeSolve &solve,
@@ -117,6 +133,18 @@ void Explorer::hold(const tree::Node &node)
 {
     check(node);
     held_ = passed_;
+}
+
+void Explorer::replace_incumbent()
+{
+    const Real sense = solve_.sense();
+    const Trade trade{.objective = sense * held_.objective,
+                      .best = sense * best_.objective,
+                      .allowed = gap_.allowance(held_.objective)};
+    const auto fill = [&](Event &event) { describe(event, trade); };
+    timing_.stream.emit(EventKind::Message, EventLevel::Info, fill);
+    best_ = held_;
+    announce(best_);
 }
 
 std::span<const tree::Branch> Explorer::split(const tree::Node &node,
@@ -240,6 +268,11 @@ std::span<const Real> Explorer::incumbent() const noexcept
 const Point &Explorer::best() const noexcept
 {
     return best_.point;
+}
+
+const Point &Explorer::claimed() const noexcept
+{
+    return held_.point;
 }
 
 void Explorer::check(const tree::Node &node) const

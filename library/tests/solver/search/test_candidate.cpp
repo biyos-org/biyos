@@ -674,6 +674,8 @@ TEST(CandidateTest, Better)
 TEST(CandidateTest, Claimed)
 {
     Rig rig(built(sliding()));
+    std::vector<Found> found;
+    rig.env.events().add_hook(EventKind::Solution, EventLevel::Info, Keeper{&found});
     Explorer explorer = explorer_of(rig);
     const Evaluation evaluation = evaluated(rig, explorer, kRoot);
     ASSERT_TRUE(evaluation.candidate);
@@ -681,6 +683,16 @@ TEST(CandidateTest, Claimed)
     EXPECT_FALSE(evaluation.candidate->converged);
     EXPECT_TRUE(evaluation.claimed->converged);
     EXPECT_LT(evaluation.candidate->objective, evaluation.claimed->objective);
+    explorer.accept(kRoot);
+    explorer.hold(kRoot);
+    const Real lowest = rig.problem.objective(explorer.incumbent());
+    EXPECT_TRUE(identical(lowest, evaluation.candidate->objective));
+    explorer.replace_incumbent();
+    const Real claimed = rig.problem.objective(explorer.incumbent());
+    EXPECT_TRUE(identical(claimed, evaluation.claimed->objective));
+    ASSERT_EQ(found.size(), 2U);
+    EXPECT_EQ(found[0].brick, "round");
+    EXPECT_EQ(found[1].brick, "fix");
 }
 
 TEST(CandidateTest, Cheapest)

@@ -37,16 +37,21 @@ namespace
 
 constexpr Real kAbsent = std::numeric_limits<Real>::quiet_NaN();
 
-tree::Result undecided() noexcept
+struct Choice
 {
-    return {.report = {},
-            .tree = {.incumbent = std::nullopt,
-                     .bound = -kInfinity,
-                     .proven = -kInfinity,
-                     .nodes = 0,
-                     .open = 0,
-                     .undecided = true},
-            .source = std::nullopt};
+    const stopping::Report &report;
+    const stopping::Incumbent &incumbent;
+    const Point &point;
+};
+
+stopping::Tree undecided() noexcept
+{
+    return {.incumbent = std::nullopt,
+            .bound = -kInfinity,
+            .proven = -kInfinity,
+            .nodes = 0,
+            .open = 0,
+            .undecided = true};
 }
 
 ResultStatus dual_of(Claim claim) noexcept
@@ -71,18 +76,18 @@ Point absent(const Model &model)
             .bounds = std::vector<Real>(variables, kAbsent)};
 }
 
-Result result_of(const tree::Result &searched, const Root &root)
+Result result_of(const stopping::Report &report, const stopping::Tree &tree, const Root &root)
 {
     const Real sense = root.problem.sense();
-    return {.termination = searched.report.status,
+    return {.termination = report.status,
             .primal = ResultStatus::None,
             .dual = ResultStatus::None,
-            .claim = searched.report.claim,
+            .claim = report.claim,
             .objective = kAbsent,
-            .bound = sense * searched.tree.proven,
-            .nodes = searched.tree.nodes,
+            .bound = sense * tree.proven,
+            .nodes = tree.nodes,
             .point = absent(root.model),
-            .report = searched.report};
+            .report = report};
 }
 
 void take(Result &result, const Root &root, const stopping::Incumbent &found, const Point &best)
@@ -105,13 +110,27 @@ void restrain(Result &result, Claim found, Claim warrant) noexcept
     result.claim = result.report.claim;
 }
 
+Result answer_of(const Choice &choice,
+                 const stopping::Tree &tree,
+                 const Root &root,
+                 const Tolerances &tolerances,
+                 Timing timing)
+{
+    Result result = result_of(choice.report, tree, root);
+    take(result, root, choice.incumbent, choice.point);
+    const std::vector<Real> &x = result.point.x;
+    const Claim warrant = warrant_of(root.problem, root.model, x, tolerances, timing);
+    restrain(result, choice.incumbent.claim, warrant);
+    return result;
+}
+
 }
 
 Result solve(const Root &root, const Method &method, const Deadline &deadline, Timing timing)
 {
     if (crossed(root.problem.variable_bounds()))
     {
-        return result_of(undecided(), root);
+        return result_of({}, undecided(), root);
     }
     const Registry &registry = method.registry;
     const Lookup &lookup = method.lookup;
@@ -120,16 +139,30 @@ Result solve(const Root &root, const Method &method, const Deadline &deadline, T
     Explorer explorer(node, registry, lookup, deadline, timing);
     tree::Search search(registry, lookup, node.box());
     const tree::Result searched = search.run(explorer, deadline, timing);
-    Result result = result_of(searched, root);
-    if (searched.tree.incumbent)
+    const stopping::Tree &tree = searched.tree;
+    if (!tree.incumbent)
     {
-        const stopping::Incumbent &found = *searched.tree.incumbent;
-        take(result, root, found, explorer.best());
-        const Tolerances tolerances(lookup);
-        const std::vector<Real> &x = result.point.x;
-        result.fit = fit_of(root.problem, root.model, x, tolerances, timing);
-        restrain(result, found.claim, warrant_of(root.problem, root.model, x, tolerances, timing));
+        return result_of(searched.report, tree, root);
     }
+    const Tolerances tolerances(lookup);
+    const Choice lowest{.report = searched.report,
+                        .incumbent = *tree.incumbent,
+                        .point = explorer.best()};
+    Result result = answer_of(lowest, tree, root, tolerances, timing);
+    if (searched.claimed)
+    {
+        const tree::Ending &ending = *searched.claimed;
+        const Choice passed{.report = ending.report,
+                            .incumbent = ending.incumbent,
+                            .point = explorer.claimed()};
+        Result converged = answer_of(passed, tree, root, tolerances, timing);
+        if (converged.claim >= result.claim)
+        {
+            explorer.replace_incumbent();
+            result = std::move(converged);
+        }
+    }
+    result.fit = fit_of(root.problem, root.model, result.point.x, tolerances, timing);
     return result;
 }
 

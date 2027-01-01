@@ -44,8 +44,11 @@ class Explorer final : public tree::Explorer
                                         const tree::Box &box,
                                         const tree::Bounds &bounds) override;
 
+    void replace_incumbent();
+
     std::span<const Real> incumbent() const noexcept;
     const Point &best() const noexcept;
+    const Point &claimed() const noexcept;
 
   private:
     struct Found

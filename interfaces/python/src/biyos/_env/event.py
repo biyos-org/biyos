@@ -27,7 +27,8 @@ class EventKind(IntEnum):
     NODE
         One node of a tree search.
     SOLUTION
-        A new incumbent of a tree search.
+        A new incumbent of a tree search, or the point its result returns in
+        place of the last one.
     """
 
     MESSAGE = 1
