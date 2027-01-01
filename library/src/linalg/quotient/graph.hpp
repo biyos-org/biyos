@@ -56,4 +56,26 @@ class Graph
     Offset top_ = 0;
 };
 
+inline State Graph::state(Index node) const noexcept
+{
+    return state_[to_size(node)];
+}
+
+inline std::span<Index> Graph::list(Index node) noexcept
+{
+    return std::span(cells_).subspan(to_size(start_[to_size(node)]),
+                                     to_size(length_[to_size(node)]));
+}
+
+inline std::span<const Index> Graph::list(Index node) const noexcept
+{
+    return std::span(cells_).subspan(to_size(start_[to_size(node)]),
+                                     to_size(length_[to_size(node)]));
+}
+
+inline Index Graph::adjacent(Index node) const noexcept
+{
+    return adjacent_[to_size(node)];
+}
+
 }
