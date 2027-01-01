@@ -17,6 +17,12 @@ std::atomic<std::size_t> remaining{0};
 std::atomic<std::size_t> least{0};
 std::mutex guard;
 std::array<void *, 64> watched{};
+std::size_t highest = 0;
+
+std::size_t alive() noexcept
+{
+    return watched.size() - static_cast<std::size_t>(std::ranges::count(watched, nullptr));
+}
 
 void keep(void *memory, std::size_t size) noexcept
 {
@@ -32,6 +38,7 @@ void keep(void *memory, std::size_t size) noexcept
         std::abort();
     }
     *slot = memory;
+    highest = (std::max)(highest, alive());
 }
 
 void release(void *memory) noexcept
@@ -114,13 +121,20 @@ void biyos::test::watch(std::size_t floor) noexcept
 {
     const std::lock_guard lock(guard);
     watched.fill(nullptr);
+    highest = 0;
     least.store(floor);
 }
 
 std::size_t biyos::test::held() noexcept
 {
     const std::lock_guard lock(guard);
-    return watched.size() - static_cast<std::size_t>(std::ranges::count(watched, nullptr));
+    return alive();
+}
+
+std::size_t biyos::test::most() noexcept
+{
+    const std::lock_guard lock(guard);
+    return highest;
 }
 
 void *operator new(std::size_t size)
