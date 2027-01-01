@@ -159,6 +159,15 @@ TEST_F(PresetTest, Names)
     }
 }
 
+TEST_F(PresetTest, Holds)
+{
+    const Lookup filled = lookup(Stopping::Gap);
+    const Policy policy(env_.registry(), filled, Stopping::Gap);
+    EXPECT_TRUE(policy.holds(record_));
+    record_.gap = 1.0;
+    EXPECT_FALSE(policy.holds(record_));
+}
+
 TEST_F(PresetTest, Thresholds)
 {
     const Report report = decided(Stopping::Gap);

@@ -243,9 +243,11 @@ class Policy
 
     const Report &decide(const Record &record, Timing timing);
     const Report &recheck(const Record &record);
+    void recheck(const Record &record, Report &report) const;
+    bool holds(const Record &record) const;
 
   private:
-    void test(std::size_t slot, const Record &record);
+    Check checked(std::size_t slot, const Record &record) const;
 
     std::span<const Slot> slots_;
     Conclusion conclusion_;

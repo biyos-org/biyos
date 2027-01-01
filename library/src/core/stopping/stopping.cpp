@@ -766,7 +766,7 @@ const Report &Policy::decide(const Record &record, Timing timing)
     const Timer timer(timing.stream, timing.tree, "core", "stopping");
     for (std::size_t slot = 0; slot < tests_.size(); ++slot)
     {
-        test(slot, record);
+        report_.checks[slot] = checked(slot, record);
     }
     conclusion_(report_, record);
     return report_;
@@ -774,21 +774,34 @@ const Report &Policy::decide(const Record &record, Timing timing)
 
 const Report &Policy::recheck(const Record &record)
 {
-    for (std::size_t slot = 0; slot < tests_.size(); ++slot)
-    {
-        if (converging(report_.checks[slot]))
-        {
-            test(slot, record);
-        }
-    }
-    conclusion_(report_, record);
+    recheck(record, report_);
     return report_;
 }
 
-void Policy::test(std::size_t slot, const Record &record)
+void Policy::recheck(const Record &record, Report &report) const
 {
-    report_.checks[slot] = tests_[slot]->check(record);
-    report_.checks[slot].name = slots_[slot].name;
+    for (std::size_t slot = 0; slot < tests_.size(); ++slot)
+    {
+        if (converging(report.checks[slot]))
+        {
+            report.checks[slot] = checked(slot, record);
+        }
+    }
+    conclusion_(report, record);
+}
+
+bool Policy::holds(const Record &record) const
+{
+    return std::ranges::all_of(tests_,
+                               [&record](const std::unique_ptr<StoppingTest> &test)
+                               { return !unmet(test->check(record)); });
+}
+
+Check Policy::checked(std::size_t slot, const Record &record) const
+{
+    Check check = tests_[slot]->check(record);
+    check.name = slots_[slot].name;
+    return check;
 }
 
 }
