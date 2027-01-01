@@ -5,6 +5,8 @@
 #include "linalg/numeric/store.hpp"
 #include "linalg/pivot/pivot.hpp"
 
+#include <vector>
+
 namespace biyos::linalg::numeric
 {
 
@@ -19,6 +21,7 @@ struct Tally
     void merge(const Tally &other) noexcept;
 };
 
+void add_zeros(std::vector<Index> &zeros, const Store &store);
 void fill(Report &report, const Tally &tally, const Store &store);
 
 }

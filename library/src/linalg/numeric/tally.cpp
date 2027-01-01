@@ -33,22 +33,6 @@ void add_counts(Counts &sum, const Counts &more) noexcept
     sum.weak += more.weak;
 }
 
-void add_zeros(std::vector<Index> &zeros, const Store &store)
-{
-    const Diagonal d = store.diagonal();
-    const std::span<const Index> order = store.order();
-    std::size_t k = 0;
-    for (const Index size : d.sizes)
-    {
-        if (size == 1 && is_zero(d.main[k]))
-        {
-            zeros.push_back(order[k]);
-        }
-        k += to_size(size);
-    }
-    std::ranges::sort(zeros);
-}
-
 Index late_of(const Elimination &elimination, Index planned) noexcept
 {
     Index late = 0;
@@ -83,12 +67,32 @@ void Tally::merge(const Tally &other) noexcept
     claim = worse(claim, other.claim);
 }
 
+void add_zeros(std::vector<Index> &zeros, const Store &store)
+{
+    const Diagonal d = store.diagonal();
+    const std::span<const Index> order = store.order();
+    std::size_t k = 0;
+    for (const Index size : d.sizes)
+    {
+        if (size == 1 && is_zero(d.main[k]))
+        {
+            zeros.push_back(order[k]);
+        }
+        k += to_size(size);
+    }
+    std::ranges::sort(zeros);
+}
+
 void fill(Report &report, const Tally &tally, const Store &store)
 {
     report.claim = tally.claim;
     if (tally.claim == Report::Claim::None)
     {
         return;
+    }
+    if (tally.counts.weak > 0)
+    {
+        report.claim = Report::Claim::Perturbed;
     }
     report.inertia = {.positive = tally.counts.positive,
                       .negative = tally.counts.negative,

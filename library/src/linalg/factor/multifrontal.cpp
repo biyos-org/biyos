@@ -16,6 +16,7 @@
 #include "linalg/numeric/tally.hpp"
 #include "linalg/order/order.hpp"
 #include "linalg/pivot/pivot.hpp"
+#include "linalg/residual/symmetric.hpp"
 #include "linalg/scale/scale.hpp"
 #include "linalg/shelves/shelves.hpp"
 #include "linalg/sparse/pattern.hpp"
@@ -26,6 +27,8 @@
 #include "linalg/symbolic/utils/saturated.hpp"
 
 #include <algorithm>
+#include <cstddef>
+#include <optional>
 #include <span>
 #include <utility>
 #include <variant>
@@ -55,8 +58,10 @@ numeric::Extent padded(const numeric::Extent &extent, Real slack, Index front) n
 Multifrontal::Multifrontal(Bricks bricks,
                            const Pivoting::Settings &settings,
                            const symbolic::Settings &symbolic,
-                           const Threads &threads)
-    : bricks_(std::move(bricks)), settings_(settings), symbolic_(symbolic), shelves_(threads)
+                           const Threads &threads,
+                           int seed)
+    : bricks_(std::move(bricks)), settings_(settings), symbolic_(symbolic), shelves_(threads),
+      seed_(seed)
 {
 }
 
@@ -116,6 +121,14 @@ void Multifrontal::do_analyse(const Pattern &pattern,
         bricks_.scaling->prepare(n, pattern.entries());
     }
     shelves_.analyse(*tree_, *bricks_.pivoting);
+    if (hints.refined)
+    {
+        climb_.emplace().prepare(pattern_, *tree_, seed_);
+    }
+    else
+    {
+        climb_.reset();
+    }
     census_.reserve(n, to_index(tree_->nodes.size()));
     const numeric::Extent extent = numeric::extent_of(tree_->nodes, *children_);
     width_ = 1;
@@ -130,22 +143,34 @@ void Multifrontal::do_factor(std::span<const Real> values,
 {
     rescale(values, timing);
     column_largest(pattern_, values, scale_.d, references_);
-    const Job job{.tree = *tree_,
-                  .children = *children_,
-                  .entries = entries_,
-                  .input = {.values = values,
-                            .scale = scale_.d,
-                            .signs = signs_,
-                            .references = references_,
-                            .settings = settings_},
-                  .kernel = *bricks_.kernel,
-                  .deadline = deadline};
-    shelves_.eliminate(job, timing);
+    Job job{.tree = *tree_,
+            .children = *children_,
+            .entries = entries_,
+            .input = {.values = values,
+                      .scale = scale_.d,
+                      .signs = signs_,
+                      .references = references_,
+                      .settings = settings_},
+            .kernel = *bricks_.kernel,
+            .deadline = deadline};
+    numeric::Substitution solves = substitution();
+    if (climb_)
+    {
+        climb_->run({.shelves = shelves_,
+                     .job = job,
+                     .matrix = Symmetric(pattern_, values),
+                     .substitution = solves,
+                     .timing = timing});
+    }
+    else
+    {
+        shelves_.eliminate(job, timing);
+    }
     numeric::fill(report, shelves_.tally(), shelves_.store());
     report.statistics = statistics_of(report.claim);
     if (report.claim != Report::Claim::None)
     {
-        substitution().fit(width_, timing.stream);
+        solves.fit(width_, timing.stream);
     }
 }
 
@@ -156,6 +181,11 @@ void Multifrontal::do_solve(Part part, Tile<Real> block, Timing timing)
     {
         width_ = block.columns();
         solves.fit(width_, timing.stream);
+    }
+    if (climb_ && part == Part::All)
+    {
+        climb_->solve(pattern_, block, target(), solves, timing);
+        return;
     }
     solves.run(part, block, timing);
 }

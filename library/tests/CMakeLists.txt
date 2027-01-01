@@ -99,6 +99,7 @@ biyos_add_test(test_allocation
     linalg/utils/draws.cpp
     linalg/utils/entries.cpp
     linalg/utils/graphs.cpp
+    linalg/utils/systems/star.cpp
     linalg/utils/systems/systems.cpp
     model/evaluation/test_allocation.cpp
     model/test_allocation.cpp
@@ -369,6 +370,7 @@ biyos_add_test(test_linalg
     linalg/factor/test_factor.cpp
     linalg/factor/test_lapack.cpp
     linalg/factor/test_multifrontal.cpp
+    linalg/factor/test_refined.cpp
     linalg/factor/test_report.cpp
     linalg/factor/test_role.cpp
     linalg/factor/utils/factors.cpp

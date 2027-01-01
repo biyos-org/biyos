@@ -145,6 +145,7 @@ constexpr Real kRoundoff = 1e-8;
 constexpr Real kPivotZero = 100.0 * std::numeric_limits<Real>::epsilon();
 constexpr int kSweeps = 20;
 constexpr Index kWidth = 6;
+constexpr int kSeed = 0;
 constexpr Index kTail = 60;
 constexpr Index kDelays = 4;
 constexpr std::size_t kStackField = 2;
@@ -551,7 +552,8 @@ class MultifrontalTest : public testing::Test
                                  .kernel = std::move(kernel)},
             settings,
             Settings{.costs = recipe.costs, .slack = recipe.slack},
-            Threads{.pool = pool_, .count = recipe.threads, .grain = recipe.grain});
+            Threads{.pool = pool_, .count = recipe.threads, .grain = recipe.grain},
+            kSeed);
     }
 
     const Report &factored(LinearSolver &solver, const Matrix &a, const Hints &hints = {})
@@ -1301,7 +1303,7 @@ TEST_F(MultifrontalTest, Striped)
 TEST_F(MultifrontalTest, Registered)
 {
     const auto env = linalg_env();
-    const std::vector<Option> options{Option::PivotThresholdU};
+    const std::vector<Option> options{Option::PivotThresholdU, Option::Seed};
     EXPECT_TRUE(std::ranges::equal(env->registry().options<LinearSolver>("multifrontal"), options));
     const std::string_view doc = biyos::row_of(biyos::option_table(), Option::LinalgFactor).doc;
     EXPECT_NE(doc.find("multifrontal"), std::string_view::npos);

@@ -61,6 +61,7 @@ class Shelves
     Offset peak() const noexcept;
     Offset opened() const noexcept;
     bool spent() const noexcept;
+    bool interrupted() const noexcept;
     Index front() const noexcept;
 
   private:

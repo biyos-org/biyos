@@ -11,6 +11,7 @@
 #include "linalg/sparse/block.hpp"
 #include "linalg/sparse/matrix.hpp"
 #include "linalg/sparse/pattern.hpp"
+#include "star.hpp"
 #include "systems.hpp"
 
 #include <gtest/gtest.h>
@@ -40,6 +41,7 @@ using biyos::linalg::LinearSolver;
 using biyos::linalg::Matrix;
 using biyos::linalg::Part;
 using biyos::linalg::Pattern;
+using biyos::linalg::Report;
 using biyos::test::allocated_bytes;
 using biyos::test::allocations;
 using biyos::test::assemble;
@@ -49,6 +51,8 @@ using biyos::test::failures;
 using biyos::test::indefinite;
 using biyos::test::kSizes;
 using biyos::test::linalg_env;
+using biyos::test::Star;
+using biyos::test::stars;
 
 constexpr std::size_t kAttempts = 5000;
 constexpr Index kLeaves = 600;
@@ -171,6 +175,29 @@ void expect_thrown(const Matrix &a, const std::string &name)
 TEST(AllocationTest, Factor)
 {
     expect_quiet(indefinite_matrix(), {});
+}
+
+TEST(AllocationTest, Refined)
+{
+    const auto env = linalg_env();
+    TimingTree tree;
+    const Timing timing{env->stream(), tree};
+    const Star dear{.leaves = kLeaves, .border = 1, .pivot = 1e-5, .corner = 1.0};
+    const Star calm{.leaves = kLeaves, .border = 1, .pivot = 1.0, .corner = 1.0};
+    const Star poor{.leaves = 2, .border = 2, .pivot = 3e-8, .corner = 2.3e-8};
+    const Star twins{.leaves = 2, .border = 2, .pivot = 3e-8, .corner = 0.0};
+    const Matrix a = stars(std::vector<Star>{dear, poor});
+    const Matrix singular = stars(std::vector<Star>{dear, twins});
+    const auto solver = env->registry().make<LinearSolver>("multifrontal", Lookup(env->options()));
+    solver->analyse(a.pattern(), {.refined = true}, timing);
+    EXPECT_EQ(solver->factor(stars(std::vector<Star>{calm, twins}).values(), timing).zeros.size(),
+              1U);
+    solver->factor(a.values(), timing);
+    const std::size_t first = allocations();
+    solver->factor(a.values(), timing);
+    solver->factor(singular.values(), timing);
+    EXPECT_EQ(allocations(), first);
+    EXPECT_EQ(solver->factor(singular.values(), timing).claim, Report::Claim::Perturbed);
 }
 
 TEST(AllocationTest, Failed)

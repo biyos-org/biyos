@@ -2,6 +2,7 @@
 
 #include "core/numbers.hpp"
 #include "core/timing/timer.hpp"
+#include "linalg/climb/climb.hpp"
 #include "linalg/dense/tile.hpp"
 #include "linalg/factor/factor.hpp"
 #include "linalg/kernel/kernel.hpp"
@@ -9,6 +10,7 @@
 #include "linalg/numeric/entries.hpp"
 #include "linalg/numeric/solve/substitution.hpp"
 #include "linalg/numeric/solve/work.hpp"
+#include "linalg/numeric/store.hpp"
 #include "linalg/order/order.hpp"
 #include "linalg/pivot/pivot.hpp"
 #include "linalg/scale/scale.hpp"
@@ -39,7 +41,8 @@ class Multifrontal final : public LinearSolver
     Multifrontal(Bricks bricks,
                  const Pivoting::Settings &settings,
                  const symbolic::Settings &symbolic,
-                 const Threads &threads);
+                 const Threads &threads,
+                 int seed);
 
     Capabilities capabilities() const noexcept override;
 
@@ -74,9 +77,11 @@ class Multifrontal final : public LinearSolver
     numeric::Census census_;
     numeric::Work work_;
     Index width_ = 1;
+    std::optional<Climb> climb_;
     Scale scale_;
     std::vector<Real> references_;
     std::vector<signed char> signs_;
+    int seed_;
     bool hinted_ = false;
 };
 

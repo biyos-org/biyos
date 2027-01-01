@@ -194,6 +194,11 @@ bool Shelves::spent() const noexcept
     return std::ranges::any_of(outcomes_, spent_in);
 }
 
+bool Shelves::interrupted() const noexcept
+{
+    return std::ranges::any_of(outcomes_, halted);
+}
+
 Index Shelves::front() const noexcept
 {
     Index front = 0;
