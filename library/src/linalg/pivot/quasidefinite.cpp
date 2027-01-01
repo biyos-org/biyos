@@ -10,7 +10,6 @@
 #include "linalg/pivot/pivot.hpp"
 #include "linalg/vector/norm.hpp"
 
-#include <algorithm>
 #include <cmath>
 #include <memory>
 #include <span>
@@ -24,16 +23,6 @@ namespace
 bool lifted(Real d, Real sign, Real delta) noexcept
 {
     return std::signbit(d) != std::signbit(sign) || std::abs(d) < delta;
-}
-
-void open(Window &window, Index summed)
-{
-    window.flush();
-    const Index last = (std::min)(summed, window.end() + Window::kPending);
-    for (Index c = window.end(); c < last; ++c)
-    {
-        window.bring(c);
-    }
 }
 
 }
@@ -80,7 +69,7 @@ Elimination Quasidefinite::do_eliminate(Kernel &kernel,
     {
         if (k == window.end())
         {
-            open(window, front.summed);
+            window.open(Window::kPending);
         }
         const Real d = a.at(k, k);
         if (!std::isfinite(d))

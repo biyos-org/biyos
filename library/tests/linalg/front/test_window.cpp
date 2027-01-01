@@ -379,6 +379,23 @@ TEST(WindowTest, Held)
     pair.expect_whole();
 }
 
+TEST(WindowTest, Opened)
+{
+    Engine engine(7);
+    Compared pair(dominant(engine, kLong.rows), kLong.summed);
+    for (Index k = 0; k < kLong.summed; ++k)
+    {
+        if (k == pair.window().end())
+        {
+            pair.window().open(Window::kPending);
+            EXPECT_EQ(pair.window().end(), (std::min)(k + Window::kPending, kLong.summed));
+        }
+        pair.eliminate(1);
+        pair.expect_current();
+    }
+    pair.expect_whole();
+}
+
 TEST(WindowTest, Refused)
 {
     Engine engine(5);

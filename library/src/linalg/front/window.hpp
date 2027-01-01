@@ -31,6 +31,7 @@ class Window
     Index first() const noexcept { return first_; }
     Index end() const noexcept { return end_; }
 
+    void open(Index count);
     Index bring(Index c);
     void exchange(Index i, Index j);
     void eliminate(const Diagonal &d);
@@ -40,6 +41,7 @@ class Window
 
   private:
     Index pending() const noexcept { return first_ - base_; }
+    Index summed() const noexcept { return to_index(permutation_.size()); }
 
     void check(Index c, Index limit) const
     {

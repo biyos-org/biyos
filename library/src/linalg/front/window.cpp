@@ -35,9 +35,15 @@ Window::Window(Kernel &kernel, Tile<Real> front, Index summed, Room &room)
     std::iota(permutation_.begin(), permutation_.end(), Index{0});
 }
 
+void Window::open(Index count)
+{
+    flush();
+    end_ = (std::min)(summed(), first_ + count);
+}
+
 Index Window::bring(Index c)
 {
-    check(c, to_index(permutation_.size()));
+    check(c, summed());
     if (c < end_)
     {
         return c;
