@@ -109,6 +109,16 @@ void Graph::tidy(Index node) noexcept
     resize(node, variables, variables + elements);
 }
 
+void Graph::trim(Index node, Index count) noexcept
+{
+    const std::span<Index> head = list(node).first(to_size(count));
+    const auto merged = [this](Index entry) { return state(entry) == State::Merged; };
+    const auto kept = std::remove_if(head.rbegin(), head.rend(), merged);
+    const auto gone = static_cast<Index>(head.rend() - kept);
+    start_[to_size(node)] += gone;
+    resize(node, adjacent(node) - gone, length_[to_size(node)] - gone);
+}
+
 Index Graph::owner_of(Index element) noexcept
 {
     Index owner = element;

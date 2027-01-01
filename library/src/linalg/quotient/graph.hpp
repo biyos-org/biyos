@@ -39,6 +39,7 @@ class Graph
     void close(Index node, Index length) noexcept;
     void resize(Index node, Index adjacent, Index length) noexcept;
     void tidy(Index node) noexcept;
+    void trim(Index node, Index count) noexcept;
 
   private:
     void count(const Pattern &pattern, Index dense);

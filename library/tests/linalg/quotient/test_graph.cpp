@@ -115,6 +115,19 @@ TEST(GraphTest, Tidy)
     EXPECT_EQ(graph.adjacent(0), 1);
 }
 
+TEST(GraphTest, Trim)
+{
+    Graph graph = loaded(arrow(7), kSparse);
+    graph.mark(1, State::Merged);
+    graph.mark(3, State::Merged);
+    graph.mark(6, State::Merged);
+    graph.trim(0, 4);
+    EXPECT_EQ(listed(graph, 0), (Nodes{2, 4, 5, 6}));
+    EXPECT_EQ(graph.adjacent(0), 4);
+    graph.trim(0, 0);
+    EXPECT_EQ(listed(graph, 0), (Nodes{2, 4, 5, 6}));
+}
+
 TEST(GraphTest, Compact)
 {
     Graph graph = path(4);
