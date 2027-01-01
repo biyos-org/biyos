@@ -27,6 +27,7 @@ using biyos::TimingTree;
 using biyos::to_index;
 using biyos::to_size;
 using biyos::linalg::symbolic::analyse;
+using biyos::linalg::symbolic::extra_of;
 using biyos::linalg::symbolic::flops_of;
 using biyos::linalg::symbolic::kRoot;
 using biyos::linalg::symbolic::Node;
@@ -94,6 +95,19 @@ TEST(FlopTest, Exact)
     }
 }
 
+TEST(FlopTest, Extra)
+{
+    for (const Index front : {5, 9, 30})
+    {
+        for (const Index rows : {front, front + 1, front + 17})
+        {
+            const Node before{.start = 0, .stop = 4, .front = front, .parent = kRoot};
+            const Node after{.start = 0, .stop = 4, .front = rows, .parent = kRoot};
+            EXPECT_EQ(extra_of(4, front, rows), flops_of(after) - flops_of(before));
+        }
+    }
+}
+
 TEST(FlopTest, Saturated)
 {
     constexpr Index kLargest = (std::numeric_limits<Index>::max)();
@@ -102,6 +116,7 @@ TEST(FlopTest, Saturated)
                                   {.start = 9, .stop = 10, .front = 1, .parent = kRoot}};
     const Sources sources({0, 0, 1}, {{.node = 0, .from = 9, .to = kLargest}});
     EXPECT_EQ(flops_of(nodes, sources), (std::vector<Offset>{kMost, kMost}));
+    EXPECT_EQ(extra_of(kLargest / 2, kLargest / 2, kLargest), kMost);
 }
 
 }
