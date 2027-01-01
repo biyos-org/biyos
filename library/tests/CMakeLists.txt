@@ -344,7 +344,7 @@ biyos_add_test(test_ipm
     linalg/utils/entries.cpp
     linalg/utils/graphs.cpp
     linalg/utils/wrapped.cpp)
-target_include_directories(test_ipm PRIVATE core/utils ipm/utils linalg/utils utils)
+target_include_directories(test_ipm PRIVATE core/utils ipm/crossing/utils ipm/utils linalg/utils utils)
 target_link_libraries(test_ipm PRIVATE biyos_internal)
 
 biyos_add_test(test_linalg

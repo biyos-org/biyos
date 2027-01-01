@@ -1,5 +1,4 @@
 #include "core/bricks/registry.hpp"
-#include "core/env/env.hpp"
 #include "core/env/status.hpp"
 #include "core/events/event.hpp"
 #include "core/numbers.hpp"
@@ -7,21 +6,17 @@
 #include "core/options/lookup.hpp"
 #include "core/options/options.hpp"
 #include "core/stopping/stopping.hpp"
-#include "core/timing/deadline.hpp"
-#include "core/timing/timer.hpp"
 #include "counting.hpp"
 #include "edges.hpp"
 #include "ipm/barrier/barrier.hpp"
 #include "ipm/barrier/monotone.hpp"
 #include "ipm/engine.hpp"
 #include "ipm/fallback.hpp"
-#include "ipm/form/form.hpp"
 #include "ipm/form/iterate.hpp"
 #include "ipm/globalize/globalize.hpp"
-#include "ipm/solve.hpp"
 #include "problems.hpp"
 #include "quadratic.hpp"
-#include "solver/bricks.hpp"
+#include "solving.hpp"
 
 #include <gtest/gtest.h>
 
@@ -39,27 +34,21 @@ namespace
 {
 
 using biyos::Claim;
-using biyos::Deadline;
-using biyos::Env;
 using biyos::Event;
 using biyos::EventKind;
 using biyos::EventLevel;
 using biyos::Index;
 using biyos::Lookup;
 using biyos::Option;
-using biyos::Options;
 using biyos::Real;
 using biyos::Stopping;
 using biyos::TerminationStatus;
-using biyos::Timing;
-using biyos::TimingTree;
 using biyos::Tolerances;
 using biyos::ipm::Accepted;
 using biyos::ipm::Barrier;
 using biyos::ipm::Counts;
 using biyos::ipm::Exit;
 using biyos::ipm::Fallback;
-using biyos::ipm::Form;
 using biyos::ipm::Globalization;
 using biyos::ipm::Iterate;
 using biyos::ipm::Lengths;
@@ -166,32 +155,18 @@ Outcome found_at(Real x, Index iterations)
     return outcome;
 }
 
-class FallbackTest : public testing::Test
+class FallbackTest : public biyos::test::Solving
 {
   protected:
     void SetUp() override
     {
-        biyos::solver::add_bricks(env.registry(), env.pool());
+        Solving::SetUp();
         env.registry().add<Barrier>("holding", {}, make_holding);
         env.registry().add<Globalization>("quitting",
                                           {},
                                           std::bind_front(make_quitting, std::cref(steps)));
         const auto keep = [this](const Event &event) { warnings.push_back(event.text); };
         env.events().add_hook(EventKind::Message, EventLevel::Warning, keep);
-    }
-
-    Outcome solve(Quadratic &problem, Stopping preset, Exit *referee = nullptr)
-    {
-        Form form = Form::build(problem, lookup, timing);
-        const Deadline deadline(lookup, env.clock(), env.interrupt());
-        return biyos::ipm::solve(form,
-                                 Reals(static_cast<std::size_t>(problem.shape().variables), 1.0),
-                                 env.registry(),
-                                 lookup,
-                                 preset,
-                                 deadline,
-                                 timing,
-                                 referee);
     }
 
     void expect_kept(const Outcome &found, const Outcome &first)
@@ -203,11 +178,6 @@ class FallbackTest : public testing::Test
         EXPECT_TRUE(warnings.empty());
     }
 
-    Env env;
-    Options options{env};
-    Lookup lookup{options};
-    TimingTree tree;
-    Timing timing{env.stream(), tree};
     Index steps = 0;
     std::vector<std::string> warnings;
 };
