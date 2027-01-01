@@ -404,6 +404,7 @@ biyos_add_test(test_linalg
     linalg/pivot/test_pivot.cpp
     linalg/pivot/test_quasidefinite.cpp
     linalg/pivot/test_threshold.cpp
+    linalg/pivot/test_weak.cpp
     linalg/pivot/utils/harness.cpp
     linalg/product/test_absorb.cpp
     linalg/product/test_product.cpp

@@ -35,17 +35,22 @@ TEST(TallyTest, Late)
 
 TEST(TallyTest, Merge)
 {
-    Tally tally{
-        .counts =
-            {.positive = 1, .negative = 2, .zero = 3, .pairs = 4, .perturbed = 5, .nonfinite = 6},
-        .delayed = 7,
-        .claim = Report::Claim::Perturbed};
+    Tally tally{.counts = {.positive = 1,
+                           .negative = 2,
+                           .zero = 3,
+                           .pairs = 4,
+                           .perturbed = 5,
+                           .nonfinite = 6,
+                           .weak = 7},
+                .delayed = 7,
+                .claim = Report::Claim::Perturbed};
     const Tally other{.counts = {.positive = 10,
                                  .negative = 20,
                                  .zero = 30,
                                  .pairs = 40,
                                  .perturbed = 50,
-                                 .nonfinite = 60},
+                                 .nonfinite = 60,
+                                 .weak = 70},
                       .delayed = 70,
                       .claim = Report::Claim::Exact};
     tally.merge(other);
@@ -56,6 +61,7 @@ TEST(TallyTest, Merge)
     EXPECT_EQ(counts.pairs, 44);
     EXPECT_EQ(counts.perturbed, 55);
     EXPECT_EQ(counts.nonfinite, 66);
+    EXPECT_EQ(counts.weak, 77);
     EXPECT_EQ(tally.delayed, 77);
     EXPECT_EQ(tally.claim, Report::Claim::Perturbed);
     tally.merge(Tally{.counts = {}, .delayed = 0, .claim = Report::Claim::None});

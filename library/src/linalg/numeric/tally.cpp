@@ -30,6 +30,7 @@ void add_counts(Counts &sum, const Counts &more) noexcept
     sum.pairs += more.pairs;
     sum.perturbed += more.perturbed;
     sum.nonfinite += more.nonfinite;
+    sum.weak += more.weak;
 }
 
 void add_zeros(std::vector<Index> &zeros, const Store &store)
