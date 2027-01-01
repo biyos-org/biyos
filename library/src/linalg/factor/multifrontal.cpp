@@ -9,7 +9,6 @@
 #include "linalg/kernel/kernel.hpp"
 #include "linalg/numeric/census.hpp"
 #include "linalg/numeric/entries.hpp"
-#include "linalg/numeric/notices.hpp"
 #include "linalg/numeric/solve/substitution.hpp"
 #include "linalg/numeric/solve/sweep.hpp"
 #include "linalg/numeric/solve/work.hpp"
@@ -131,7 +130,6 @@ void Multifrontal::do_factor(std::span<const Real> values,
 {
     rescale(values, timing);
     column_largest(pattern_, values, scale_.d, references_);
-    const Timer timer(timing.stream, timing.tree, "linalg", "fronts");
     const Job job{.tree = *tree_,
                   .children = *children_,
                   .entries = entries_,
@@ -142,10 +140,7 @@ void Multifrontal::do_factor(std::span<const Real> values,
                             .settings = settings_},
                   .kernel = *bricks_.kernel,
                   .deadline = deadline};
-    while (!shelves_.run(job))
-    {
-        announce(timing.stream, shelves_.grow());
-    }
+    shelves_.eliminate(job, timing);
     numeric::fill(report, shelves_.tally(), shelves_.store());
     report.statistics = statistics_of(report.claim);
     if (report.claim != Report::Claim::None)

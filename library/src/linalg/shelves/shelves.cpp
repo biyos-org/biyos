@@ -3,9 +3,11 @@
 #include "core/env/fault.hpp"
 #include "core/env/pool.hpp"
 #include "core/numbers.hpp"
+#include "core/timing/timer.hpp"
 #include "linalg/kernel/kernel.hpp"
 #include "linalg/kernel/tiled.hpp"
 #include "linalg/numeric/budget.hpp"
+#include "linalg/numeric/notices.hpp"
 #include "linalg/numeric/pass.hpp"
 #include "linalg/numeric/split.hpp"
 #include "linalg/numeric/stack.hpp"
@@ -96,6 +98,15 @@ bool Shelves::run(const Job &job)
     const Index top = split_.top();
     outcomes_[to_size(top)] = unfinished() ? kSkipped : pass(job, top, lanes_[kTopLane], tiled);
     return std::ranges::any_of(outcomes_, halted) || std::ranges::none_of(outcomes_, fell_short);
+}
+
+void Shelves::eliminate(const Job &job, Timing timing)
+{
+    const Timer timer(timing.stream, timing.tree, "linalg", "fronts");
+    while (!run(job))
+    {
+        announce(timing.stream, grow());
+    }
 }
 
 Room Shelves::grow()

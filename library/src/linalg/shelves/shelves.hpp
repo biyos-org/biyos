@@ -3,6 +3,8 @@
 #include "core/env/fault.hpp"
 #include "core/env/pool.hpp"
 #include "core/numbers.hpp"
+#include "core/timing/deadline.hpp"
+#include "core/timing/timer.hpp"
 #include "linalg/kernel/kernel.hpp"
 #include "linalg/numeric/budget.hpp"
 #include "linalg/numeric/entries.hpp"
@@ -48,6 +50,7 @@ class Shelves
     void analyse(const symbolic::Tree &tree, const Pivoting &pivoting);
 
     bool run(const Job &job);
+    void eliminate(const Job &job, Timing timing);
     numeric::Room grow();
     numeric::Room reserved() const noexcept;
     numeric::Tally tally() const noexcept;
