@@ -25,6 +25,7 @@ struct Statistics
     Offset stack;
 };
 
+Offset stored_of(const Node &node) noexcept;
 Work work_of(std::span<const Node> nodes) noexcept;
 Statistics statistics_of(std::span<const Node> nodes,
                          std::span<const Index> counts,

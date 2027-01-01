@@ -27,12 +27,6 @@ Offset entries_of(std::span<const Index> counts) noexcept
     return entries;
 }
 
-Offset stored_of(const Node &node) noexcept
-{
-    const Offset k = node.columns();
-    return k * node.front - k * (k - 1) / 2;
-}
-
 Index depth_of(std::span<const Node> nodes)
 {
     std::vector<Index> depths(nodes.size());
@@ -46,6 +40,12 @@ Index depth_of(std::span<const Node> nodes)
     return depth;
 }
 
+}
+
+Offset stored_of(const Node &node) noexcept
+{
+    const Offset k = node.columns();
+    return k * node.front - k * (k - 1) / 2;
 }
 
 Work work_of(std::span<const Node> nodes) noexcept
