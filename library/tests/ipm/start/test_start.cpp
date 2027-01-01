@@ -311,6 +311,28 @@ TEST_F(StartTest, Optimal)
     EXPECT_NEAR(lambda[1], -1.0, kAccuracy);
 }
 
+TEST_F(StartTest, Given)
+{
+    for (const Reals &given : {Reals{0.0, 0.0}, Reals{7.0, 3.0}, Reals{2.0, -1.0}})
+    {
+        SCOPED_TRACE(given.front());
+        Quadratic model = optimal();
+        model.set_multipliers(given);
+        const Reals lambda = estimate(model, {1.0, 2.0, 3.0});
+        ASSERT_EQ(lambda.size(), 2U);
+        EXPECT_NEAR(lambda[0], 2.0, kAccuracy);
+        EXPECT_NEAR(lambda[1], -1.0, kAccuracy);
+    }
+}
+
+TEST_F(StartTest, Dropped)
+{
+    const std::vector<Row> rows{equal({1.0, 1.0}, 1.0), equal({1.0, 1.0}, 1.0)};
+    Quadratic model = linear({1.0, 1.0}, rows);
+    model.set_multipliers({7.0, 3.0});
+    EXPECT_EQ(estimate(model, {0.5, 0.5}), Reals(2, 0.0));
+}
+
 TEST_F(StartTest, Infeasible)
 {
     Quadratic model = optimal();
