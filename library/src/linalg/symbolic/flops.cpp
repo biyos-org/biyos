@@ -45,6 +45,13 @@ Offset flops_of(const Node &node) noexcept
     return eliminated_in(node, node.front);
 }
 
+Offset extra_of(Index columns, Index front, Index rows) noexcept
+{
+    const Offset zeros = Offset{rows} - front;
+    const Offset mean = Offset{front} + rows - columns + 1;
+    return saturated_product(saturated_product(zeros, columns), mean);
+}
+
 std::vector<Offset> flops_of(std::span<const Node> nodes, const Sources &sources)
 {
     std::vector<Offset> flops;

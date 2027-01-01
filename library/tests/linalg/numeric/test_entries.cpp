@@ -5,7 +5,9 @@
 #include "core/timing/timer.hpp"
 #include "linalg/sparse/pattern.hpp"
 #include "linalg/symbolic/analyse.hpp"
+#include "linalg/symbolic/merge.hpp"
 #include "symbolic/cases.hpp"
+#include "symbolic/costs.hpp"
 
 #include <gtest/gtest.h>
 
@@ -26,13 +28,13 @@ using biyos::to_size;
 using biyos::linalg::Pattern;
 using biyos::linalg::numeric::Entries;
 using biyos::linalg::numeric::Entry;
+using biyos::linalg::symbolic::Costs;
 using biyos::linalg::symbolic::Settings;
 using biyos::linalg::symbolic::Tree;
 using biyos::test::amd_of;
 using biyos::test::Case;
 using biyos::test::cases;
-
-constexpr Index kNemins[] = {1, 4, 16};
+using biyos::test::kCosts;
 
 struct Pair
 {
@@ -86,13 +88,13 @@ void expect_placed(const Pattern &pattern, const Tree &tree)
     EXPECT_TRUE(std::ranges::all_of(seen, [](int count) { return count == 1; }));
 }
 
-Tree analysed(const Pattern &pattern, const biyos::linalg::Permutation &order, Index nemin)
+Tree analysed(const Pattern &pattern, const biyos::linalg::Permutation &order, const Costs &costs)
 {
     Env env;
     TimingTree timing;
     return biyos::linalg::symbolic::analyse(pattern,
                                             order,
-                                            Settings{.nemin = nemin},
+                                            Settings{.costs = costs},
                                             Timing{env.stream(), timing});
 }
 
@@ -102,11 +104,11 @@ TEST(EntriesTest, Placed)
 {
     for (const Case &item : cases())
     {
-        for (const Index nemin : kNemins)
+        for (const Costs &costs : kCosts)
         {
             SCOPED_TRACE(item.name);
-            expect_placed(item.pattern, analysed(item.pattern, item.permutation, nemin));
-            expect_placed(item.pattern, analysed(item.pattern, amd_of(item.pattern), nemin));
+            expect_placed(item.pattern, analysed(item.pattern, item.permutation, costs));
+            expect_placed(item.pattern, analysed(item.pattern, amd_of(item.pattern), costs));
         }
     }
 }
@@ -114,7 +116,7 @@ TEST(EntriesTest, Placed)
 TEST(EntriesTest, Empty)
 {
     const Pattern pattern(0, {0}, {});
-    const Tree tree = analysed(pattern, biyos::linalg::Permutation({}), 1);
+    const Tree tree = analysed(pattern, biyos::linalg::Permutation({}), {});
     EXPECT_TRUE(tree.nodes.empty());
     expect_placed(pattern, tree);
 }

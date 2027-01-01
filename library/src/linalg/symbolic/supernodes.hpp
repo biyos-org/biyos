@@ -19,6 +19,5 @@ struct Supernodes
 };
 
 Supernodes fundamental(std::span<const Index> parent, std::span<const Index> counts);
-std::vector<Index> amalgamated(const Supernodes &supernodes, Index nemin);
 
 }

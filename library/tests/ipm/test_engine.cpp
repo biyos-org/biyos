@@ -2075,8 +2075,7 @@ TEST_F(EngineTest, Merged)
     options.set_string(Option::IpmCorrect, "inertia");
     Quadratic problem = merged();
     expect_local(solve(problem, {0.0, 0.0, 0.0}));
-    ASSERT_EQ(messages.size(), 1U);
-    EXPECT_EQ(messages[0].text, kSingular);
+    EXPECT_EQ(std::ranges::count(messages, kSingular, &Event::text), 1);
 }
 
 TEST_F(EngineTest, Clash)

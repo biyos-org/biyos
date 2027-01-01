@@ -7,6 +7,7 @@
 #include "linalg/symbolic/assembly.hpp"
 #include "linalg/symbolic/columns/counts.hpp"
 #include "linalg/symbolic/fronts.hpp"
+#include "linalg/symbolic/merge.hpp"
 #include "linalg/symbolic/sources.hpp"
 #include "linalg/symbolic/statistics.hpp"
 
@@ -15,12 +16,11 @@
 namespace biyos::linalg::symbolic
 {
 
-constexpr Index kNemin = 16;
 constexpr Real kSlack = 0.2;
 
 struct Settings
 {
-    Index nemin = kNemin;
+    Costs costs{};
     Real slack = kSlack;
 };
 

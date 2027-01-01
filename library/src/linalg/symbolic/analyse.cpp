@@ -13,6 +13,7 @@
 #include "linalg/symbolic/flops.hpp"
 #include "linalg/symbolic/forest.hpp"
 #include "linalg/symbolic/fronts.hpp"
+#include "linalg/symbolic/merge.hpp"
 #include "linalg/symbolic/sources.hpp"
 #include "linalg/symbolic/stack.hpp"
 #include "linalg/symbolic/statistics.hpp"
@@ -50,9 +51,13 @@ void check(const Pattern &pattern, const Permutation &permutation, const Setting
         refuse("permutation",
                "size " + text_of(permutation.size()) + " for size " + text_of(pattern.size()));
     }
-    if (settings.nemin < 1)
+    const Costs &costs = settings.costs;
+    for (const Offset cost : {costs.front, costs.block, costs.addition, costs.fill})
     {
-        refuse("nemin", text_of(settings.nemin) + " is below 1");
+        if (cost < 0)
+        {
+            refuse("cost", text_of(cost) + " is below 0");
+        }
     }
     if (!std::isfinite(settings.slack) || settings.slack < 0.0)
     {
@@ -96,7 +101,7 @@ Tree analyse(const Pattern &pattern,
     const Adjacency graph(pattern, ordered.permutation.inverse());
     const Counts counts = counts_of(graph, ordered.parent);
     const Supernodes supernodes = fundamental(ordered.parent, counts.columns);
-    const std::vector<Index> owner = amalgamated(supernodes, settings.nemin);
+    const std::vector<Index> owner = merged(supernodes, counts, settings.costs);
     Assembly assembly = assembly_of(supernodes, owner);
     const Permutation order(std::move(assembly.order));
     Fronts fronts(assembly.nodes, graph, order);

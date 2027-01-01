@@ -6,8 +6,10 @@
 #include "linalg/symbolic/analyse.hpp"
 #include "linalg/symbolic/assembly.hpp"
 #include "linalg/symbolic/forest.hpp"
+#include "linalg/symbolic/merge.hpp"
 #include "linalg/symbolic/sources.hpp"
 #include "symbolic/cases.hpp"
+#include "symbolic/costs.hpp"
 
 #include <gtest/gtest.h>
 
@@ -27,6 +29,8 @@ using biyos::TimingTree;
 using biyos::to_index;
 using biyos::to_size;
 using biyos::linalg::symbolic::analyse;
+using biyos::linalg::symbolic::Costs;
+using biyos::linalg::symbolic::extra_of;
 using biyos::linalg::symbolic::flops_of;
 using biyos::linalg::symbolic::kRoot;
 using biyos::linalg::symbolic::Node;
@@ -36,8 +40,7 @@ using biyos::linalg::symbolic::Sources;
 using biyos::linalg::symbolic::Tree;
 using biyos::test::Case;
 using biyos::test::cases;
-
-constexpr Index kNemins[] = {1, 2, 5, 16};
+using biyos::test::kCosts;
 
 Offset updated(Index front, Index from, Index to)
 {
@@ -85,11 +88,24 @@ TEST(FlopTest, Exact)
     TimingTree timings;
     for (const Case &item : cases())
     {
-        for (const Index nemin : kNemins)
+        for (const Costs &costs : kCosts)
         {
-            SCOPED_TRACE(item.name + " " + std::to_string(nemin));
+            SCOPED_TRACE(item.name + " " + std::to_string(costs.front));
             expect_flops(
-                analyse(item.pattern, item.permutation, {.nemin = nemin}, {env.stream(), timings}));
+                analyse(item.pattern, item.permutation, {.costs = costs}, {env.stream(), timings}));
+        }
+    }
+}
+
+TEST(FlopTest, Extra)
+{
+    for (const Index front : {5, 9, 30})
+    {
+        for (const Index rows : {front, front + 1, front + 17})
+        {
+            const Node before{.start = 0, .stop = 4, .front = front, .parent = kRoot};
+            const Node after{.start = 0, .stop = 4, .front = rows, .parent = kRoot};
+            EXPECT_EQ(extra_of(4, front, rows), flops_of(after) - flops_of(before));
         }
     }
 }
@@ -102,6 +118,7 @@ TEST(FlopTest, Saturated)
                                   {.start = 9, .stop = 10, .front = 1, .parent = kRoot}};
     const Sources sources({0, 0, 1}, {{.node = 0, .from = 9, .to = kLargest}});
     EXPECT_EQ(flops_of(nodes, sources), (std::vector<Offset>{kMost, kMost}));
+    EXPECT_EQ(extra_of(kLargest / 2, kLargest / 2, kLargest), kMost);
 }
 
 }

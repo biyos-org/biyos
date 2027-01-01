@@ -11,6 +11,7 @@
 #include "linalg/symbolic/analyse.hpp"
 #include "symbolic/blocks.hpp"
 #include "symbolic/cases.hpp"
+#include "symbolic/costs.hpp"
 
 #include <gtest/gtest.h>
 
@@ -36,6 +37,7 @@ using biyos::linalg::symbolic::Settings;
 using biyos::linalg::symbolic::Tree;
 using biyos::test::assemble;
 using biyos::test::Entry;
+using biyos::test::kUnmerged;
 using biyos::test::natural_of;
 using biyos::test::with_blocks;
 
@@ -53,7 +55,7 @@ Tree postponed(const Matrix &a, double slack)
     const Index n = a.pattern().size();
     return biyos::linalg::symbolic::analyse(a.pattern(),
                                             natural_of(n),
-                                            Settings{.nemin = 1, .slack = slack},
+                                            Settings{.costs = kUnmerged, .slack = slack},
                                             Timing{env.stream(), tree});
 }
 

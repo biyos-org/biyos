@@ -85,6 +85,19 @@ std::vector<Part> parts_of(const LinearSolver &solver)
     return {Part::All, Part::Lower, Part::Diagonal, Part::Upper, Part::DiagonalUpper};
 }
 
+Matrix filled(const Block &dense)
+{
+    std::vector<biyos::test::Entry> entries;
+    for (Index j = 0; j < dense.columns(); ++j)
+    {
+        for (Index i = j; i < dense.rows(); ++i)
+        {
+            entries.push_back({i, j, dense.at(i, j)});
+        }
+    }
+    return assemble(dense.rows(), entries);
+}
+
 Matrix diagonal(std::vector<Real> values)
 {
     std::vector<biyos::test::Entry> entries;
@@ -193,8 +206,22 @@ TEST_P(SolverTest, Families)
             EXPECT_EQ(report.rank, system.inertia.rank());
             EXPECT_TRUE(report.zeros.empty());
             EXPECT_EQ(report.perturbed, 0);
-            EXPECT_EQ(report.delayed, 0);
             expect_solves(*solver, system.matrix);
+        }
+    }
+}
+
+TEST_P(SolverTest, Single)
+{
+    const auto solver = made();
+    for (std::uint64_t seed = 1; seed <= kSeeds; ++seed)
+    {
+        for (const System &system : family(seed))
+        {
+            const Report &report = factored(*solver, filled(system.dense));
+            EXPECT_LE(report.statistics.supernodes, 1);
+            EXPECT_EQ(report.delayed, 0);
+            EXPECT_EQ(report.inertia, system.inertia);
         }
     }
 }

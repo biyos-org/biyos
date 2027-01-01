@@ -4,7 +4,6 @@
 #include "linalg/symbolic/forest.hpp"
 
 #include <cstddef>
-#include <numeric>
 #include <span>
 #include <utility>
 #include <vector>
@@ -97,32 +96,6 @@ Supernodes fundamental(std::span<const Index> parent, std::span<const Index> cou
     std::vector<Index> parents = parents_of(starts, parent);
     std::vector<Index> fronts = fronts_of(starts, counts);
     return {.starts = std::move(starts), .parent = std::move(parents), .fronts = std::move(fronts)};
-}
-
-std::vector<Index> amalgamated(const Supernodes &supernodes, Index nemin)
-{
-    const Children children(supernodes.parent);
-    std::vector<Index> sizes(supernodes.parent.size());
-    std::vector<Index> owner(supernodes.parent.size());
-    std::iota(owner.begin(), owner.end(), Index{0});
-    for (Index s = 0; s < supernodes.size(); ++s)
-    {
-        Index &size = sizes[to_size(s)];
-        size = supernodes.columns(s);
-        for (const Index c : children.of(s))
-        {
-            if (sizes[to_size(c)] < nemin && size < nemin)
-            {
-                size += sizes[to_size(c)];
-                owner[to_size(c)] = s;
-            }
-        }
-    }
-    for (std::size_t s = owner.size(); s-- > 0;)
-    {
-        owner[s] = owner[to_size(owner[s])];
-    }
-    return owner;
 }
 
 }

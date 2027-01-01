@@ -14,6 +14,9 @@ class FactorFlag(IntFlag):
     ----------
     INERTIA
         The counts of positive, negative and zero pivots are exact.
+        They are those of the factorization, whose matrix is the given one up
+        to rounding, so the sign of an eigenvalue near the rounding error is
+        not decided.
     REENTRANT
         Instances may run at once on different threads.
     REPEATABLE

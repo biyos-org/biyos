@@ -3640,7 +3640,7 @@ see BIYOS_ldl
 since 0.1.0
 
 table Linear solver flags
-value BIYOS_LDLFLG_INRT The counts of positive, negative and zero pivots are exact.
+value BIYOS_LDLFLG_INRT The counts of positive, negative and zero pivots are exact. They are those of the factorization, whose matrix is the given one up to rounding, so the sign of an eigenvalue near the rounding error is not decided.
 value BIYOS_LDLFLG_REENT Instances may run at once on different threads. Ignored without `newinst`, since the one instance is shared.
 value BIYOS_LDLFLG_DET The same matrix gives the same factor and solutions, to the bit, on the same number of threads.
 value BIYOS_LDLFLG_INVAR The same matrix gives the same factor and solutions, to the bit, on any number of threads.

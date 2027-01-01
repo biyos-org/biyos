@@ -23,10 +23,12 @@
 #include "linalg/symbolic/analyse.hpp"
 #include "linalg/symbolic/assembly.hpp"
 #include "linalg/symbolic/forest.hpp"
+#include "linalg/symbolic/merge.hpp"
 #include "linalg/symbolic/sources.hpp"
 #include "spy.hpp"
 #include "symbolic/blocks.hpp"
 #include "symbolic/cases.hpp"
+#include "symbolic/costs.hpp"
 
 #include <gtest/gtest.h>
 
@@ -64,6 +66,7 @@ using biyos::linalg::numeric::Entries;
 using biyos::linalg::numeric::Store;
 using biyos::linalg::symbolic::analyse;
 using biyos::linalg::symbolic::Children;
+using biyos::linalg::symbolic::Costs;
 using biyos::linalg::symbolic::parents_of;
 using biyos::linalg::symbolic::Source;
 using biyos::linalg::symbolic::Tree;
@@ -73,14 +76,15 @@ using biyos::test::dense_of;
 using biyos::test::dyadic;
 using biyos::test::Engine;
 using biyos::test::expect_rebuilt;
+using biyos::test::kCosts;
 using biyos::test::kSettings;
+using biyos::test::kUnmerged;
 using biyos::test::restored;
 using biyos::test::Spy;
 using biyos::test::stored_bits;
 using biyos::test::stored_indices;
 using biyos::test::with_blocks;
 
-constexpr Index kNemins[] = {1, 4};
 constexpr std::size_t kCounts[] = {1, 2, 4, 8};
 constexpr std::size_t kPool = 8;
 constexpr Offset kWhole = (std::numeric_limits<Offset>::max)();
@@ -170,9 +174,9 @@ Index late_in(const Store &store, Index node)
 class PendingTest : public testing::Test
 {
   protected:
-    Tree analysed(const Pattern &pattern, const Permutation &order, Index nemin)
+    Tree analysed(const Pattern &pattern, const Permutation &order, const Costs &costs)
     {
-        return analyse(pattern, order, {.nemin = nemin, .slack = 0.0}, {env_.stream(), timings_});
+        return analyse(pattern, order, {.costs = costs, .slack = 0.0}, {env_.stream(), timings_});
     }
 
     Factored factored(const Tree &tree, const Matrix &a, const Lanes &lanes)
@@ -272,10 +276,10 @@ TEST_F(PendingTest, Rebuilt)
 {
     for (const Case &item : cases())
     {
-        for (const Index nemin : kNemins)
+        for (const Costs &costs : kCosts)
         {
-            SCOPED_TRACE(item.name + " " + std::to_string(nemin));
-            const Tree tree = analysed(item.pattern, item.permutation, nemin);
+            SCOPED_TRACE(item.name + " " + std::to_string(costs.front));
+            const Tree tree = analysed(item.pattern, item.permutation, costs);
             const Matrix a = with_holes(item.pattern, kSeed);
             expect_exact(tree, a);
             expect_same(tree, a, {.grain = 1}, factored(tree, a, {}));
@@ -291,10 +295,10 @@ TEST_F(PendingTest, Peak)
 {
     for (const Case &item : cases())
     {
-        for (const Index nemin : kNemins)
+        for (const Costs &costs : kCosts)
         {
-            SCOPED_TRACE(item.name + " " + std::to_string(nemin));
-            const Tree tree = analysed(item.pattern, item.permutation, nemin);
+            SCOPED_TRACE(item.name + " " + std::to_string(costs.front));
+            const Tree tree = analysed(item.pattern, item.permutation, costs);
             const Factored have = factored(tree, dominant(item.pattern), {});
             EXPECT_EQ(have.report.delayed, 0);
             EXPECT_EQ(have.peak, tree.statistics.stack);
@@ -307,16 +311,16 @@ TEST_F(PendingTest, Lanes)
 {
     const Pattern pattern = biyos::test::scattered(kSeed, kScattered, 2 * kScattered);
     const Permutation order = biyos::test::amd_of(pattern);
-    for (const Index nemin : kNemins)
+    for (const Costs &costs : kCosts)
     {
-        expect_lanes(analysed(pattern, order, nemin), with_holes(pattern, kSeed));
+        expect_lanes(analysed(pattern, order, costs), with_holes(pattern, kSeed));
     }
 }
 
 TEST_F(PendingTest, Shared)
 {
     const Pattern pattern = fringed();
-    const Tree tree = analysed(pattern, biyos::test::natural_of(pattern.size()), 1);
+    const Tree tree = analysed(pattern, biyos::test::natural_of(pattern.size()), kUnmerged);
     const Matrix a = with_holes(pattern, kSeed);
     expect_lanes(tree, a);
     EXPECT_GT(factored(tree, a, {}).absorptions, 1);

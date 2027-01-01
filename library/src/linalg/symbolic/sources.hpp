@@ -29,6 +29,8 @@ class Sources
     std::vector<Source> items_;
 };
 
+Offset triangle_of(Index order) noexcept;
+bool replaces(Offset held, Index below) noexcept;
 Sources postpone(std::span<Node> nodes, const Fronts &fronts);
 
 }
