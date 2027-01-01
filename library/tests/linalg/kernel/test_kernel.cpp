@@ -142,6 +142,13 @@ constexpr Triangle kTriangles[] = {
     {40, 36, 3},
 };
 
+constexpr Triangle kBlocked[] = {
+    {64, 64, 1},
+    {65, 65, 2},
+    {150, 128, 2},
+    {150, 130, 1},
+};
+
 struct Run
 {
     Index first;
@@ -161,6 +168,15 @@ std::vector<Index> runs_of(const std::vector<Run> &runs)
     return map;
 }
 
+void shrink(Block &block)
+{
+    const Real size = static_cast<Real>(block.rows());
+    for (Real &value : block.values())
+    {
+        value /= size;
+    }
+}
+
 constexpr Index kFront = 9;
 constexpr Index kSolved = 3;
 
@@ -175,9 +191,6 @@ using NaiveDivide = void (*)(Tile<Real>, const Diagonal &);
 
 using Move = void (Kernel::*)(Tile<const Real>, Rows, Tile<Real>);
 using NaiveMove = void (*)(Tile<const Real>, Rows, Tile<Real>);
-
-using Solve = void (Kernel::*)(Tile<const Real>, Tile<Real>);
-using NaiveSolve = void (*)(Tile<const Real>, Tile<Real>);
 
 struct Subject
 {
@@ -226,7 +239,8 @@ class KernelTest : public testing::TestWithParam<Subject>
     void expect_absorbed(const std::vector<Source> &sources, Rows places, Shape shape);
     void expect_moved(const std::vector<Index> &rows, Index n, Index columns);
     void expect_scattered(Rows rows, Index n, Index columns, Move move, NaiveMove naive);
-    void expect_solved(const Triangle &triangle, Solve solve, NaiveSolve naive);
+    void expect_forward(const Triangle &triangle);
+    void expect_backward(const Triangle &triangle);
 
     std::unique_ptr<Kernel> brick = GetParam().make();
     Kernel &kernel = *brick;
@@ -329,14 +343,25 @@ void KernelTest::expect_scattered(Rows rows, Index n, Index columns, Move move, 
     expect_same(to, want);
 }
 
-void KernelTest::expect_solved(const Triangle &triangle, Solve solve, NaiveSolve naive)
+void KernelTest::expect_forward(const Triangle &triangle)
 {
     const Block l = drawn(engine, {triangle.rows, triangle.pivots}, kLMargin);
     Block b = drawn(engine, {triangle.rows, triangle.columns}, kBMargin);
     Block want = b;
-    naive(inside(l, kLMargin), inside(want, kBMargin));
-    (kernel.*solve)(inside(l, kLMargin), inside(b, kBMargin));
+    naive_forward(inside(l, kLMargin), inside(want, kBMargin));
+    kernel.forward(inside(l, kLMargin), inside(b, kBMargin));
     expect_match(b, want);
+}
+
+void KernelTest::expect_backward(const Triangle &triangle)
+{
+    Block l = drawn(engine, {triangle.rows, triangle.pivots}, kLMargin);
+    shrink(l);
+    Block b = drawn(engine, {triangle.rows, triangle.columns}, kBMargin);
+    Block want = b;
+    naive_backward(inside(l, kLMargin), inside(want, kBMargin));
+    kernel.backward(inside(l, kLMargin), inside(b, kBMargin));
+    expect_close(b, want);
 }
 
 }
@@ -664,7 +689,7 @@ TEST_P(KernelTest, Forward)
 {
     for (const Triangle &triangle : kTriangles)
     {
-        expect_solved(triangle, &Kernel::forward, naive_forward);
+        expect_forward(triangle);
     }
 }
 
@@ -672,7 +697,11 @@ TEST_P(KernelTest, Backward)
 {
     for (const Triangle &triangle : kTriangles)
     {
-        expect_solved(triangle, &Kernel::backward, naive_backward);
+        expect_backward(triangle);
+    }
+    for (const Triangle &triangle : kBlocked)
+    {
+        expect_backward(triangle);
     }
 }
 

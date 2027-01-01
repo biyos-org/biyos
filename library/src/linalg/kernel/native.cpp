@@ -6,6 +6,7 @@
 #include "linalg/kernel/kernel.hpp"
 #include "linalg/product/absorb.hpp"
 #include "linalg/product/product.hpp"
+#include "linalg/vector/dot.hpp"
 
 #include <algorithm>
 #include <cstddef>
@@ -38,6 +39,42 @@ void divide_pair(const Inverse &inverse, Real &x, Real &y)
     const Real v = y;
     x = inverse.scale * (inverse.first * u - v);
     y = inverse.scale * (inverse.second * v - u);
+}
+
+struct Pivots
+{
+    Index start;
+    Index stop;
+};
+
+void subtract_below(Tile<const Real> l, const Pivots &pivots, std::span<Real> x) noexcept
+{
+    const std::span<const Real> below = x.subspan(to_size(pivots.stop));
+    for (Index j = pivots.start; j < pivots.stop; ++j)
+    {
+        x[to_size(j)] -= dot(l.column(j).subspan(to_size(pivots.stop)), below);
+    }
+}
+
+void substitute(Tile<const Real> l, const Pivots &pivots, Index end, std::span<Real> x) noexcept
+{
+    for (Index j = pivots.stop - 1; j >= pivots.start; --j)
+    {
+        const std::size_t next = to_size(j) + 1;
+        const std::size_t size = to_size(end) - next;
+        x[to_size(j)] -= dot(l.column(j).subspan(next, size), x.subspan(next, size));
+    }
+}
+
+void substitute_blocks(Tile<const Real> l, std::span<Real> x) noexcept
+{
+    for (Index stop = l.columns(); stop > 0;)
+    {
+        const Index start = (stop - 1) / kTile * kTile;
+        subtract_below(l, {.start = start, .stop = stop}, x);
+        substitute(l, {.start = start, .stop = stop}, stop, x);
+        stop = start;
+    }
 }
 
 struct Extension
@@ -155,16 +192,13 @@ void Native::do_backward(Tile<const Real> l, Tile<Real> b)
 {
     for (Index c = 0; c < b.columns(); ++c)
     {
-        const std::span<Real> x = b.column(c);
-        for (Index j = l.columns() - 1; j >= 0; --j)
+        if (l.columns() <= kTile)
         {
-            const std::span<const Real> lj = l.column(j);
-            Real sum = x[to_size(j)];
-            for (Index i = j + 1; i < l.rows(); ++i)
-            {
-                sum -= lj[to_size(i)] * x[to_size(i)];
-            }
-            x[to_size(j)] = sum;
+            substitute(l, {.start = 0, .stop = l.columns()}, l.rows(), b.column(c));
+        }
+        else
+        {
+            substitute_blocks(l, b.column(c));
         }
     }
 }
