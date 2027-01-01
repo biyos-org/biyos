@@ -8,6 +8,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <numeric>
 #include <optional>
 
 namespace biyos::linalg
@@ -26,15 +27,26 @@ Offset over(Offset work, Offset least) noexcept
 
 }
 
-void Ladder::Mean::add(Offset work, Index times) noexcept
+void Ladder::Mean::add(Offset cost) noexcept
 {
-    sum = saturated_sum(sum, work);
-    count += times;
+    sum = saturated_sum(sum, cost);
+    ++count;
 }
 
 Offset Ladder::Mean::of(Offset unseen) const noexcept
 {
     return count == 0 ? unseen : sum / count + (sum % count == 0 ? 0 : 1);
+}
+
+void Ladder::Recent::add(Offset cost) noexcept
+{
+    before = last.value_or(cost);
+    last = cost;
+}
+
+Offset Ladder::Recent::mean(Offset unseen) const noexcept
+{
+    return last ? std::midpoint(*last, *before) : unseen;
 }
 
 void Ladder::prepare(const symbolic::Load &planned) noexcept
@@ -46,41 +58,41 @@ void Ladder::prepare(const symbolic::Load &planned) noexcept
 void Ladder::serve(Index sides, Offset solves) noexcept
 {
     asked_.add(sides);
-    if (weak_)
+    if (weak_ && sides > 0)
     {
-        side_.add(solves, sides);
-        waste_ = saturated_sum(waste_, over(solves, saturated_product(planned_.side, sides)));
-        return;
+        side_.add(solves / sides);
     }
-    excess_ = saturated_sum(excess_, gain(sides));
+    const Offset cost = weak_ ? saturated_sum(work_, solves) : strict_.total(sides);
+    waste_ = saturated_sum(waste_, over(cost, planned_.total(sides)));
 }
 
 void Ladder::weigh(const symbolic::Load &strict) noexcept
 {
     overruns_ = strict.total(sides()) > price() ? overruns_ + 1 : 0;
     strict_ = strict;
-    waste_ = 0;
+    waste_ = weak_ ? 0 : waste_;
     weak_ = false;
 }
 
 void Ladder::climbed(Offset work, bool trusted) noexcept
 {
-    Mean &mean = trusted ? good_ : bad_;
-    mean.add(work);
+    Recent &costs = trusted ? good_ : bad_;
+    costs.add(work);
     streak_ = trusted == trusted_ ? streak_ + 1 : 1;
+    losses_ = trusted && climb() <= strict_.total(sides()) ? 0 : losses_ + 1;
+    waste_ = trusted && weak_ ? waste_ : 0;
     trusted_ = trusted;
     weak_ = trusted;
-    excess_ = 0;
+    work_ = work;
     if (trusted)
     {
-        waste_ = saturated_sum(waste_, over(work, planned_.factor));
         fall_.reset();
     }
 }
 
 Offset Ladder::price() const noexcept
 {
-    return saturated_sum(climb(sides()), stake());
+    return saturated_sum(climb(), stake());
 }
 
 numeric::Quota Ladder::quota() const noexcept
@@ -90,7 +102,9 @@ numeric::Quota Ladder::quota() const noexcept
 
 bool Ladder::dear() const noexcept
 {
-    return (std::max)(gain(sides()), excess_) > stake() && waste_ <= patience();
+    const bool gains = gain() > stake();
+    const bool spared = waste_ <= patience();
+    return weak_ ? gains && spared : gains || !spared;
 }
 
 Offset Ladder::sides() const noexcept
@@ -98,26 +112,28 @@ Offset Ladder::sides() const noexcept
     return asked_.of(0);
 }
 
-Offset Ladder::climb(Offset sides) const noexcept
+Offset Ladder::climb() const noexcept
 {
-    const symbolic::Load mean{.factor = good_.of(planned_.factor), .side = side_.of(planned_.side)};
-    return mean.total(sides);
+    const symbolic::Load recent{.factor = good_.mean(planned_.factor),
+                                .side = side_.mean(planned_.side)};
+    return recent.total(sides());
 }
 
 Offset Ladder::stake() const noexcept
 {
     const Real runs = static_cast<Real>(streak_ + 1);
-    return symbolic::share_of(bad_.of(planned_.factor), trusted_ ? 1.0 / runs : runs);
+    return symbolic::share_of(bad_.mean(planned_.factor), trusted_ ? 1.0 / runs : runs);
 }
 
-Offset Ladder::gain(Offset sides) const noexcept
+Offset Ladder::gain() const noexcept
 {
-    return over(strict_.total(sides), climb(sides));
+    return over(strict_.total(sides()), climb());
 }
 
 Offset Ladder::patience() const noexcept
 {
-    return saturated_product(price(), (std::max)(overruns_, Index{1}));
+    const Index tries = weak_ ? overruns_ : losses_;
+    return saturated_product(price(), (std::max)(tries, Index{1}));
 }
 
 std::optional<Real> Ladder::first(Real u) noexcept

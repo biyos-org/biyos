@@ -38,12 +38,30 @@ Ladder overrun()
     return ladder;
 }
 
+void climb(Ladder &ladder, Offset work)
+{
+    ladder.climbed(work, true);
+    ladder.serve(0, 0);
+}
+
 int climbs(Ladder &ladder, Offset work)
 {
     int count = 0;
     while (ladder.dear())
     {
-        ladder.climbed(work, true);
+        climb(ladder, work);
+        ++count;
+    }
+    return count;
+}
+
+int factors(Ladder &ladder, Offset work)
+{
+    int count = 0;
+    while (!ladder.dear())
+    {
+        ladder.weigh({.factor = work});
+        ladder.serve(0, 0);
         ++count;
     }
     return count;
@@ -153,6 +171,9 @@ TEST(LadderTest, Corrected)
     ladder.serve(4, 3 * 4 * kSide);
     EXPECT_EQ(ladder.price(), kPlanned + 3 * 4 * kSide + kPlanned / 2);
     EXPECT_EQ(ladder.quota().growth, 2 * 4 * kSide + kPlanned / 2);
+    ladder.weigh({.factor = kPlanned, .side = kSide});
+    ladder.serve(4, 4 * kSide);
+    EXPECT_EQ(ladder.quota().growth, 2 * 4 * kSide + kPlanned / 2);
 }
 
 TEST(LadderTest, Asked)
@@ -182,19 +203,61 @@ TEST(LadderTest, Gain)
 TEST(LadderTest, Lasting)
 {
     Ladder ladder = prepared();
-    const Offset strict = 3 * kPlanned / 2;
-    for (int k = 0; k < 2; ++k)
-    {
-        ladder.weigh({.factor = strict});
-        EXPECT_FALSE(ladder.dear());
-        ladder.serve(0, 0);
-    }
+    EXPECT_EQ(factors(ladder, 3 * kPlanned / 2), 5);
+    climb(ladder, kPlanned);
     EXPECT_FALSE(ladder.dear());
+}
+
+TEST(LadderTest, Regime)
+{
+    const Offset strict = 4 * kPlanned;
+    Ladder ladder = prepared();
     ladder.weigh({.factor = strict});
-    ladder.serve(0, 0);
+    for (int k = 0; k < 25; ++k)
+    {
+        climb(ladder, kPlanned);
+    }
+    EXPECT_EQ(climbs(ladder, 8 * kPlanned), 1);
+    const int first = factors(ladder, strict);
+    EXPECT_EQ(first, 2);
+    climb(ladder, 8 * kPlanned);
+    EXPECT_GE(factors(ladder, strict), first);
+    climb(ladder, kPlanned);
+    climb(ladder, kPlanned);
     EXPECT_TRUE(ladder.dear());
-    ladder.climbed(kPlanned, true);
-    EXPECT_FALSE(ladder.dear());
+}
+
+TEST(LadderTest, Tries)
+{
+    const Offset strict = 3 * kPlanned;
+    const Offset dear = 4 * kPlanned;
+    Ladder ladder = prepared();
+    ladder.weigh({.factor = strict});
+    climb(ladder, dear);
+    const int first = factors(ladder, strict);
+    climb(ladder, dear);
+    const int second = factors(ladder, strict);
+    EXPECT_GT(second, first);
+    ladder.climbed(dear, false);
+    EXPECT_GT(factors(ladder, strict), second);
+    climb(ladder, kPlanned);
+    climb(ladder, kPlanned);
+    EXPECT_TRUE(ladder.dear());
+    climb(ladder, dear);
+    climb(ladder, dear);
+    EXPECT_EQ(factors(ladder, strict), first);
+}
+
+TEST(LadderTest, Unlucky)
+{
+    Ladder ladder = prepared();
+    ladder.weigh({.factor = 5 * kPlanned / 2});
+    for (int k = 0; k < 5; ++k)
+    {
+        climb(ladder, kPlanned);
+    }
+    climb(ladder, 5 * kPlanned / 2);
+    EXPECT_TRUE(ladder.dear());
 }
 
 TEST(LadderTest, Return)
@@ -206,7 +269,7 @@ TEST(LadderTest, Return)
     EXPECT_GE(first, 6);
     EXPECT_LE(first, 9);
     ladder.weigh({.factor = 100 * kPlanned});
-    EXPECT_GT(climbs(ladder, work), first);
+    EXPECT_GT(climbs(ladder, work), 3 * first / 2);
     ladder.weigh({.factor = kPlanned});
     EXPECT_FALSE(ladder.dear());
     ladder.weigh({.factor = 100 * kPlanned});

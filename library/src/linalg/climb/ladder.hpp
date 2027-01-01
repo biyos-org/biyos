@@ -33,26 +33,36 @@ class Ladder
         Offset sum = 0;
         Index count = 0;
 
-        void add(Offset work, Index times = 1) noexcept;
+        void add(Offset cost) noexcept;
         Offset of(Offset unseen) const noexcept;
     };
 
+    struct Recent
+    {
+        std::optional<Offset> last;
+        std::optional<Offset> before;
+
+        void add(Offset cost) noexcept;
+        Offset mean(Offset unseen) const noexcept;
+    };
+
     Offset sides() const noexcept;
-    Offset climb(Offset sides) const noexcept;
+    Offset climb() const noexcept;
     Offset stake() const noexcept;
-    Offset gain(Offset sides) const noexcept;
+    Offset gain() const noexcept;
     Offset patience() const noexcept;
 
     symbolic::Load planned_;
     symbolic::Load strict_;
-    Offset excess_ = 0;
+    Offset work_ = 0;
     Offset waste_ = 0;
-    Mean good_;
-    Mean bad_;
-    Mean side_;
+    Recent good_;
+    Recent bad_;
+    Recent side_;
     Mean asked_;
     Index streak_ = 0;
     Index overruns_ = 0;
+    Index losses_ = 0;
     bool trusted_ = false;
     bool weak_ = false;
     std::optional<Real> before_;
