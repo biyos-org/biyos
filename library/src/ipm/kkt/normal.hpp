@@ -11,6 +11,7 @@
 #include "ipm/newton/border.hpp"
 #include "ipm/newton/constraints.hpp"
 #include "ipm/newton/leeway.hpp"
+#include "ipm/newton/products.hpp"
 #include "ipm/newton/refiner.hpp"
 #include "ipm/newton/scaling.hpp"
 #include "linalg/dense/inertia.hpp"
@@ -82,7 +83,6 @@ class Normal final : public Kkt
     void load(const Iterate &iterate, const Values &values, std::span<const Real> hessian);
     bool pivot(Real w);
     void reduce(Delta delta);
-    void add_products();
     void add_slacks();
     void add_shifts(Real c);
     void eliminate(std::span<Real> y, Timing timing);
@@ -91,6 +91,7 @@ class Normal final : public Kkt
     newton::Refiner refiner_;
     newton::Constraints constraints_;
     newton::Border border_;
+    newton::Products products_;
     Eliminated eliminated_{*this};
     linalg::LinearSolver *inner_ = nullptr;
     linalg::Pattern pattern_{0, {0}, {}};
@@ -98,7 +99,6 @@ class Normal final : public Kkt
     linalg::Report deficient_;
     std::vector<Offset> hessian_;
     std::vector<Offset> scaled_;
-    std::vector<Offset> products_;
     std::vector<Offset> slacks_;
     std::vector<Offset> shifts_;
     std::vector<Offset> bordered_;

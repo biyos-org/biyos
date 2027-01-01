@@ -2,14 +2,13 @@
 
 #include "core/numbers.hpp"
 #include "ipm/form/form.hpp"
-#include "ipm/newton/border.hpp"
 #include "ipm/newton/entries.hpp"
+#include "ipm/newton/products.hpp"
 #include "linalg/sparse/columns.hpp"
 #include "linalg/sparse/pattern.hpp"
 
 #include <cstddef>
 #include <cstdint>
-#include <optional>
 #include <span>
 #include <utility>
 #include <vector>
@@ -25,23 +24,6 @@ std::vector<std::int8_t> signs_of(Counts counts)
     std::vector<std::int8_t> signs(to_size(counts.variables + counts.slacks), 1);
     signs.resize(signs.size() + to_size(counts.rows), -1);
     return signs;
-}
-
-Entries product_entries(const linalg::Columns &jacobian, std::span<const Index> columns)
-{
-    Entries entries;
-    for (const Index j : columns)
-    {
-        const std::span<const Index> rows = jacobian.column(j);
-        for (std::size_t a = 0; a < rows.size(); ++a)
-        {
-            for (std::size_t b = 0; b <= a; ++b)
-            {
-                entries.push_back(lower(rows[a], rows[b]));
-            }
-        }
-    }
-    return entries;
 }
 
 Entries slack_entries(std::span<const Index> members)
@@ -77,22 +59,19 @@ AugmentedSystem augmented_system(const Form &form, Entries scaling)
 
 NormalSystem normal_system(const linalg::Columns &jacobian,
                            std::span<const Index> members,
-                           Border &border,
-                           std::optional<Index> threshold)
+                           Entries border,
+                           Index width,
+                           Products &products)
 {
     const Index rows = jacobian.height();
-    Entries bordered = border.prepare(jacobian, threshold);
-    Entries products = product_entries(jacobian, border.sparse());
+    linalg::Pattern pattern = products.pattern(jacobian, border, width);
     Entries slacks = slack_entries(members);
     Entries shifts = diagonal_entries(rows);
-    const Index size = rows + border.width();
-    linalg::Pattern pattern = pattern_of(size, {products, slacks, shifts, bordered});
     std::vector<std::int8_t> signs(to_size(rows), 1);
-    signs.resize(to_size(size), -1);
-    return {.products = std::move(products),
-            .slacks = std::move(slacks),
+    signs.resize(to_size(pattern.size()), -1);
+    return {.slacks = std::move(slacks),
             .shifts = std::move(shifts),
-            .border = std::move(bordered),
+            .border = std::move(border),
             .pattern = std::move(pattern),
             .signs = std::move(signs)};
 }

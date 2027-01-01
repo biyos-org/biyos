@@ -2,13 +2,12 @@
 
 #include "core/numbers.hpp"
 #include "ipm/form/form.hpp"
-#include "ipm/newton/border.hpp"
 #include "ipm/newton/entries.hpp"
+#include "ipm/newton/products.hpp"
 #include "linalg/sparse/columns.hpp"
 #include "linalg/sparse/pattern.hpp"
 
 #include <cstdint>
-#include <optional>
 #include <span>
 #include <vector>
 
@@ -28,7 +27,6 @@ struct AugmentedSystem
 
 struct NormalSystem
 {
-    Entries products;
     Entries slacks;
     Entries shifts;
     Entries border;
@@ -39,7 +37,8 @@ struct NormalSystem
 AugmentedSystem augmented_system(const Form &form, Entries scaling);
 NormalSystem normal_system(const linalg::Columns &jacobian,
                            std::span<const Index> members,
-                           Border &border,
-                           std::optional<Index> threshold);
+                           Entries border,
+                           Index width,
+                           Products &products);
 
 }

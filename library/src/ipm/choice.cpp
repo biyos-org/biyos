@@ -12,9 +12,11 @@
 #include "ipm/form/form.hpp"
 #include "ipm/newton/border.hpp"
 #include "ipm/newton/entries.hpp"
+#include "ipm/newton/products.hpp"
 #include "ipm/newton/scaling.hpp"
 #include "ipm/newton/systems.hpp"
 #include "linalg/order/order.hpp"
+#include "linalg/sparse/columns.hpp"
 #include "linalg/sparse/pattern.hpp"
 #include "linalg/sparse/permutation.hpp"
 #include "linalg/symbolic/analyse.hpp"
@@ -70,16 +72,21 @@ Choice compared(const Registry &registry,
 {
     const std::unique_ptr<linalg::Ordering> ordering = registry.select<linalg::Ordering>(lookup);
     const newton::AugmentedSystem augmented = newton::augmented_system(form, std::move(scaling));
+    const linalg::Columns &jacobian = form.jacobian_pattern();
     newton::Border border;
-    const newton::NormalSystem normal = newton::normal_system(form.jacobian_pattern(),
+    Entries bordered = border.prepare(jacobian, newton::threshold_of(lookup));
+    newton::Products products;
+    products.prepare(jacobian, border.sparse());
+    const newton::NormalSystem normal = newton::normal_system(jacobian,
                                                               form.layout().rows.members,
-                                                              border,
-                                                              newton::threshold_of(lookup));
+                                                              std::move(bordered),
+                                                              border.width(),
+                                                              products);
     const Counts counts = form.counts();
     const std::size_t coupling = augmented.jacobian.size() + augmented.members.size();
     const std::size_t scaled = to_size(counts.variables + counts.slacks) + coupling;
-    const Real elimination = operations_of(kPerProduct * static_cast<Real>(normal.products.size()),
-                                           static_cast<Real>(scaled));
+    const Real forming = kPerProduct * newton::products_of(jacobian, border.sparse());
+    const Real elimination = operations_of(forming, static_cast<Real>(scaled));
     const Real reduced =
         operations_of(normal.pattern, normal.signs, *ordering, timing) + elimination;
     const Real whole = operations_of(augmented.pattern, augmented.signs, *ordering, timing);

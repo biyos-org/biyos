@@ -36,10 +36,12 @@
 #include "linalg/sparse/pattern.hpp"
 #include "quadratic.hpp"
 #include "solver/bricks.hpp"
+#include "sparse.hpp"
 #include "tally.hpp"
 
 #include <gtest/gtest.h>
 
+#include <algorithm>
 #include <array>
 #include <cmath>
 #include <cstddef>
@@ -47,6 +49,7 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 namespace
@@ -94,6 +97,7 @@ using biyos::ipm::Values;
 using biyos::ipm::Violation;
 using biyos::ipm::newton::diagonal_entries;
 using biyos::ipm::newton::Entries;
+using biyos::ipm::newton::Entry;
 using biyos::ipm::newton::hessian_entries;
 using biyos::ipm::newton::jacobian_entries;
 using biyos::ipm::newton::member_entries;
@@ -102,11 +106,14 @@ using biyos::linalg::LinearSolver;
 using biyos::linalg::Pattern;
 using biyos::linalg::Refining;
 using biyos::stopping::slots_of;
+using biyos::test::allocated_bytes;
 using biyos::test::allocations;
 using biyos::test::Bound;
+using biyos::test::Column;
 using biyos::test::Function;
 using biyos::test::Quadratic;
 using biyos::test::Row;
+using biyos::test::Sparse;
 using biyos::test::Structure;
 using biyos::test::Tally;
 
@@ -232,6 +239,65 @@ std::vector<std::unique_ptr<Kkt>> bricks(const Registry &registry, const Lookup 
     return made;
 }
 
+Column tall_column(Index first, Index length, Index stride, Index height)
+{
+    std::vector<Index> rows;
+    for (Index k = 0; k < length; ++k)
+    {
+        rows.push_back((first + k * stride) % height);
+    }
+    std::ranges::sort(rows);
+    return {.cost = 1.0,
+            .bound = {.lower = 0.0, .upper = 4.0},
+            .rows = std::move(rows),
+            .values = std::vector<Real>(to_size(length), 1.0)};
+}
+
+struct Shape
+{
+    Index height;
+    Index columns;
+    Index length;
+    Index stride;
+};
+
+std::size_t products_of(const Shape &shape)
+{
+    return to_size(shape.columns) * to_size(shape.length * (shape.length + 1) / 2);
+}
+
+Sparse tall(const Shape &shape)
+{
+    std::vector<Column> columns;
+    for (Index i = 0; i < shape.height; ++i)
+    {
+        columns.push_back(tall_column(i, 1, 1, shape.height));
+    }
+    for (Index j = 0; j < shape.columns; ++j)
+    {
+        columns.push_back(tall_column(j, shape.length, shape.stride, shape.height));
+    }
+    const Bound one{.lower = 1.0, .upper = 1.0};
+    return {columns, std::vector<Bound>(to_size(shape.height), one)};
+}
+
+std::size_t taken(const Shape &shape, std::string_view kkt)
+{
+    Env env;
+    biyos::solver::add_bricks(env.registry(), env.pool());
+    env.options().set_string(Option::IpmKkt, kkt);
+    const Lookup lookup(env.options());
+    TimingTree tree;
+    const Timing timing{env.stream(), tree};
+    Sparse problem = tall(shape);
+    Form form = Form::build(problem, lookup, timing);
+    const Blocks blocks(form);
+    const std::unique_ptr<LinearSolver> solver = env.registry().select<LinearSolver>(lookup);
+    const std::size_t before = allocated_bytes();
+    roles_of(env.registry(), lookup, form, timing).kkt->prepare(form, blocks, *solver, timing);
+    return allocated_bytes() - before;
+}
+
 std::size_t shifted(Kkt &kkt, Pass &pass, LinearSolver &solver, Timing timing)
 {
     Iterate direction(pass.form.counts(), pass.blocks.size());
@@ -355,6 +421,12 @@ TEST(AllocationTest, Kkt)
         kkt.solve(pass.residuals, 0.01, direction, timing);
         EXPECT_EQ(allocations(), first);
     }
+}
+
+TEST(AllocationTest, Products)
+{
+    const Shape narrow{.height = 200, .columns = 4000, .length = 20, .stride = 1};
+    EXPECT_LT(taken(narrow, "normal"), products_of(narrow) * sizeof(Entry));
 }
 
 TEST(AllocationTest, Shifted)

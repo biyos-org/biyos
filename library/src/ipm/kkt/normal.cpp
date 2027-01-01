@@ -16,6 +16,7 @@
 #include "ipm/newton/constraints.hpp"
 #include "ipm/newton/entries.hpp"
 #include "ipm/newton/leeway.hpp"
+#include "ipm/newton/products.hpp"
 #include "ipm/newton/refiner.hpp"
 #include "ipm/newton/scaling.hpp"
 #include "ipm/newton/systems.hpp"
@@ -149,9 +150,14 @@ linalg::Inertia Normal::do_prepare(const Form &form,
 
 void Normal::analyse(linalg::LinearSolver &solver, Timing timing)
 {
-    newton::NormalSystem system =
-        newton::normal_system(constraints_.jacobian(), constraints_.members(), border_, threshold_);
-    products_ = slots_of(system.pattern, system.products);
+    const linalg::Columns &jacobian = constraints_.jacobian();
+    Entries bordered = border_.prepare(jacobian, threshold_);
+    products_.prepare(jacobian, border_.sparse());
+    newton::NormalSystem system = newton::normal_system(jacobian,
+                                                        constraints_.members(),
+                                                        std::move(bordered),
+                                                        border_.width(),
+                                                        products_);
     slacks_ = slots_of(system.pattern, system.slacks);
     shifts_ = slots_of(system.pattern, system.shifts);
     bordered_ = slots_of(system.pattern, system.border);
@@ -209,30 +215,10 @@ bool Normal::pivot(Real w)
 void Normal::reduce(Delta delta)
 {
     std::ranges::fill(values_, 0.0);
-    add_products();
+    products_.add(pattern_, constraints_, pivots_, values_);
     add_slacks();
     add_shifts(delta.c);
     border_.add(bordered_, constraints_, pivots_, values_);
-}
-
-void Normal::add_products()
-{
-    const linalg::Columns &jacobian = constraints_.jacobian();
-    const std::span<const Real> values = constraints_.values();
-    std::size_t at = 0;
-    for (const Index j : border_.sparse())
-    {
-        const std::span<const Real> column =
-            values.subspan(to_size(jacobian.starts()[to_size(j)]), jacobian.column(j).size());
-        const Real pivot = pivots_[to_size(j)];
-        for (std::size_t a = 0; a < column.size(); ++a)
-        {
-            for (std::size_t b = 0; b <= a; ++b)
-            {
-                values_[to_size(products_[at++])] += column[a] * column[b] / pivot;
-            }
-        }
-    }
 }
 
 void Normal::add_slacks()
