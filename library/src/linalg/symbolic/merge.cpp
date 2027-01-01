@@ -69,6 +69,19 @@ Offset summing_of(const Node &node, const Costs &costs) noexcept
     return summed ? saturated_product(costs.addition, triangle_of(node.contribution())) : 0;
 }
 
+Offset factoring_of(const Node &node, Offset entries, const Costs &costs) noexcept
+{
+    const Offset eliminated = saturated_sum(flops_of(node), saturated_product(costs.fill, entries));
+    const Offset closed = closing_of(node.contribution(), node.pending, costs);
+    return saturated_sum(eliminated, saturated_sum(closed, summing_of(node, costs)));
+}
+
+Offset solving_of(Index front, Offset entries, const Costs &costs) noexcept
+{
+    const Offset read = saturated_product(costs.solve, entries);
+    return saturated_product(2, saturated_sum(saturated_product(costs.addition, front), read));
+}
+
 Offset room_of(const Supernodes &supernodes, const Counts &counts)
 {
     Index largest = 0;
@@ -174,39 +187,32 @@ Offset Merge::saved_by(const Group &child) const noexcept
 
 }
 
-Offset cost_of(const Node &node, const Costs &costs) noexcept
+void Load::add(const Load &load) noexcept
+{
+    factor = saturated_sum(factor, load.factor);
+    side = saturated_sum(side, load.side);
+}
+
+Offset Load::total(Offset sides) const noexcept
+{
+    return saturated_sum(factor, saturated_product(side, sides));
+}
+
+Load load_of(const Node &node, const Costs &costs) noexcept
 {
     const Offset entries = triangle_of(node.front) - triangle_of(node.contribution());
-    const Offset eliminated = saturated_sum(flops_of(node), saturated_product(costs.fill, entries));
-    const Offset closed = closing_of(node.contribution(), node.pending, costs);
-    return saturated_sum(eliminated, saturated_sum(closed, summing_of(node, costs)));
+    return {.factor = factoring_of(node, entries, costs),
+            .side = solving_of(node.front, entries, costs)};
 }
 
-Offset cost_of(std::span<const Node> nodes, const Costs &costs) noexcept
+Load load_of(std::span<const Node> nodes, const Costs &costs) noexcept
 {
-    Offset cost = 0;
+    Load load;
     for (const Node &node : nodes)
     {
-        cost = saturated_sum(cost, cost_of(node, costs));
+        load.add(load_of(node, costs));
     }
-    return cost;
-}
-
-Offset solving_of(Index front, Index columns, const Costs &costs) noexcept
-{
-    const Offset entries = triangle_of(front) - triangle_of(front - columns);
-    const Offset read = saturated_product(costs.solve, entries);
-    return saturated_product(2, saturated_sum(saturated_product(costs.addition, front), read));
-}
-
-Offset solving_of(std::span<const Node> nodes, const Costs &costs) noexcept
-{
-    Offset work = 0;
-    for (const Node &node : nodes)
-    {
-        work = saturated_sum(work, solving_of(node.front, node.columns(), costs));
-    }
-    return work;
+    return load;
 }
 
 std::vector<Index> merged(const Supernodes &supernodes, const Counts &counts, const Costs &costs)

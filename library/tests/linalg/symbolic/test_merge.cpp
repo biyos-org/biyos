@@ -32,16 +32,16 @@ using biyos::to_size;
 using biyos::linalg::Pattern;
 using biyos::linalg::Permutation;
 using biyos::linalg::symbolic::assembly_of;
-using biyos::linalg::symbolic::cost_of;
 using biyos::linalg::symbolic::Costs;
 using biyos::linalg::symbolic::Counts;
 using biyos::linalg::symbolic::extra_of;
 using biyos::linalg::symbolic::flops_of;
 using biyos::linalg::symbolic::fundamental;
 using biyos::linalg::symbolic::kRoot;
+using biyos::linalg::symbolic::Load;
+using biyos::linalg::symbolic::load_of;
 using biyos::linalg::symbolic::merged;
 using biyos::linalg::symbolic::Node;
-using biyos::linalg::symbolic::solving_of;
 using biyos::linalg::symbolic::Statistics;
 using biyos::linalg::symbolic::statistics_of;
 using biyos::linalg::symbolic::Supernodes;
@@ -437,33 +437,43 @@ TEST(MergeTest, Bounded)
     EXPECT_EQ(joined_to(merged(result, costs), kSize - 1), 13);
 }
 
-TEST(MergeTest, Cost)
+TEST(MergeTest, Factor)
 {
     Node node{.start = 3, .stop = 5, .front = 5, .parent = kRoot};
     const Offset flops = flops_of(node);
-    EXPECT_EQ(cost_of(node, kUnmerged), flops);
+    EXPECT_EQ(load_of(node, kUnmerged).factor, flops);
     const Costs costs{.front = 1000, .block = 7, .addition = 2, .fill = 100};
     const Offset entries = 9;
     const Offset below = 6;
-    const Offset blocked = cost_of(node, costs);
+    const Offset blocked = load_of(node, costs).factor;
     EXPECT_EQ(blocked, flops + 1000 + 100 * entries + 7 * below);
     node.pending = true;
-    const Offset summed = cost_of(node, costs);
+    const Offset summed = load_of(node, costs).factor;
     EXPECT_EQ(summed, flops + 1000 + 100 * entries + 2 * 2 * below);
-    EXPECT_EQ(cost_of(std::vector<Node>{node, node}, costs), 2 * summed);
     const Node single{.start = 4, .stop = 5, .front = 4, .parent = kRoot, .pending = true};
-    EXPECT_EQ(cost_of(single, costs), flops_of(single) + 1000 + 100 * 4 + 2 * below);
+    const Offset once = flops_of(single) + 1000 + 100 * 4 + 2 * below;
+    EXPECT_EQ(load_of(single, costs).factor, once);
 }
 
-TEST(MergeTest, Solving)
+TEST(MergeTest, Side)
 {
     const Costs costs{.front = 1000, .block = 7, .addition = 2, .fill = 100, .solve = 3};
     const Offset entries = 9;
-    const Offset solving = 2 * (2 * 5 + 3 * entries);
-    EXPECT_EQ(solving_of(5, 2, costs), solving);
     const Node node{.start = 3, .stop = 5, .front = 5, .parent = kRoot};
-    EXPECT_EQ(solving_of(std::vector<Node>{node, node}, costs), 2 * solving);
-    EXPECT_EQ(solving_of(5, 2, kUnmerged), 0);
+    EXPECT_EQ(load_of(node, costs).side, 2 * (2 * 5 + 3 * entries));
+    EXPECT_EQ(load_of(node, kUnmerged).side, 0);
+}
+
+TEST(MergeTest, Load)
+{
+    const Costs costs{};
+    const Node node{.start = 3, .stop = 5, .front = 5, .parent = kRoot};
+    const Load one = load_of(node, costs);
+    const Load two = load_of(std::vector<Node>{node, node}, costs);
+    EXPECT_EQ(two.factor, 2 * one.factor);
+    EXPECT_EQ(two.side, 2 * one.side);
+    EXPECT_EQ(two.total(0), two.factor);
+    EXPECT_EQ(two.total(3), two.factor + 3 * two.side);
 }
 
 TEST(MergeTest, Empty)

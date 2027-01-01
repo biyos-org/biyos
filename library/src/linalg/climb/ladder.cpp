@@ -2,6 +2,8 @@
 
 #include "core/numbers.hpp"
 #include "core/numeric/tolerances.hpp"
+#include "linalg/numeric/pass.hpp"
+#include "linalg/symbolic/merge.hpp"
 #include "linalg/symbolic/utils/saturated.hpp"
 
 #include <algorithm>
@@ -24,38 +26,38 @@ Offset over(Offset work, Offset least) noexcept
 
 }
 
-void Ladder::Mean::add(Offset work) noexcept
+void Ladder::Mean::add(Offset work, Index times) noexcept
 {
     sum = saturated_sum(sum, work);
-    ++count;
+    count += times;
 }
 
 Offset Ladder::Mean::of(Offset unseen) const noexcept
 {
-    return count == 0 ? unseen : sum / count;
+    return count == 0 ? unseen : sum / count + (sum % count == 0 ? 0 : 1);
 }
 
-void Ladder::prepare(Offset planned) noexcept
+void Ladder::prepare(const symbolic::Load &planned) noexcept
 {
     *this = Ladder{};
     planned_ = planned;
 }
 
-void Ladder::serve(Offset solves, Offset least) noexcept
+void Ladder::serve(Index sides, Offset solves) noexcept
 {
+    asked_.add(sides);
     if (weak_)
     {
-        good_.sum = saturated_sum(good_.sum, solves);
-        waste_ = saturated_sum(waste_, over(solves, least));
+        side_.add(solves, sides);
+        waste_ = saturated_sum(waste_, over(solves, saturated_product(planned_.side, sides)));
         return;
     }
-    solves_ = solves;
-    excess_ = saturated_sum(excess_, gain());
+    excess_ = saturated_sum(excess_, gain(sides));
 }
 
-void Ladder::weigh(Offset strict) noexcept
+void Ladder::weigh(const symbolic::Load &strict) noexcept
 {
-    overruns_ = strict > price() ? overruns_ + 1 : 0;
+    overruns_ = strict.total(sides()) > price() ? overruns_ + 1 : 0;
     strict_ = strict;
     waste_ = 0;
     weak_ = false;
@@ -71,35 +73,46 @@ void Ladder::climbed(Offset work, bool trusted) noexcept
     excess_ = 0;
     if (trusted)
     {
-        waste_ = saturated_sum(waste_, over(work, planned_));
+        waste_ = saturated_sum(waste_, over(work, planned_.factor));
         fall_.reset();
     }
 }
 
 Offset Ladder::price() const noexcept
 {
-    return over(saturated_sum(climb(), stake()), solves_);
+    return saturated_sum(climb(sides()), stake());
+}
+
+numeric::Quota Ladder::quota() const noexcept
+{
+    return {.growth = over(price(), planned_.total(sides())), .sides = sides()};
 }
 
 bool Ladder::dear() const noexcept
 {
-    return (std::max)(gain(), excess_) > stake() && waste_ <= patience();
+    return (std::max)(gain(sides()), excess_) > stake() && waste_ <= patience();
 }
 
-Offset Ladder::climb() const noexcept
+Offset Ladder::sides() const noexcept
 {
-    return good_.of(saturated_sum(planned_, solves_));
+    return asked_.of(0);
+}
+
+Offset Ladder::climb(Offset sides) const noexcept
+{
+    const symbolic::Load mean{.factor = good_.of(planned_.factor), .side = side_.of(planned_.side)};
+    return mean.total(sides);
 }
 
 Offset Ladder::stake() const noexcept
 {
     const Real runs = static_cast<Real>(streak_ + 1);
-    return symbolic::share_of(bad_.of(planned_), trusted_ ? 1.0 / runs : runs);
+    return symbolic::share_of(bad_.of(planned_.factor), trusted_ ? 1.0 / runs : runs);
 }
 
-Offset Ladder::gain() const noexcept
+Offset Ladder::gain(Offset sides) const noexcept
 {
-    return over(saturated_sum(strict_, solves_), climb());
+    return over(strict_.total(sides), climb(sides));
 }
 
 Offset Ladder::patience() const noexcept

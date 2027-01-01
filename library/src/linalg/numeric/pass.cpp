@@ -15,7 +15,6 @@
 #include "linalg/symbolic/forest.hpp"
 #include "linalg/symbolic/merge.hpp"
 #include "linalg/symbolic/sources.hpp"
-#include "linalg/symbolic/utils/saturated.hpp"
 
 #include <cstddef>
 #include <span>
@@ -35,6 +34,16 @@ Index delayed_of(const Panel &panel) noexcept
 Shape widened(const Shape &shape, Index delays) noexcept
 {
     return {.rows = shape.rows + delays, .columns = shape.columns + delays};
+}
+
+symbolic::Load growth_of(const symbolic::Node &planned, Index delays, const symbolic::Costs &costs)
+{
+    symbolic::Node grown = planned;
+    grown.stop += delays;
+    grown.front += delays;
+    const symbolic::Load before = symbolic::load_of(planned, costs);
+    const symbolic::Load after = symbolic::load_of(grown, costs);
+    return {.factor = after.factor - before.factor, .side = after.side - before.side};
 }
 
 }
@@ -105,16 +114,17 @@ bool Pass::halted() const
 
 bool Pass::spent(Index node, const Frame &frame) noexcept
 {
-    symbolic::Node grown = node_at(node);
-    grown.stop += frame.delays;
-    grown.front += frame.delays;
-    opened_ = symbolic::saturated_sum(opened_, symbolic::cost_of(grown, plan_.tree.costs));
-    return opened_ > plan_.quota;
+    if (frame.delays == 0)
+    {
+        return false;
+    }
+    growth_.add(growth_of(node_at(node), frame.delays, plan_.tree.costs));
+    return growth_.total(plan_.quota.sides) > plan_.quota.growth;
 }
 
 Outcome Pass::outcome(State state, const Room &need, const Tally &tally) const noexcept
 {
-    return {.state = state, .need = need, .peak = stack_.peak(), .opened = opened_, .tally = tally};
+    return {.state = state, .need = need, .peak = stack_.peak(), .growth = growth_, .tally = tally};
 }
 
 Index Pass::join(Index task, Index node)

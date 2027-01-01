@@ -5,12 +5,14 @@
 #include "linalg/climb/check.hpp"
 #include "linalg/climb/ladder.hpp"
 #include "linalg/dense/tile.hpp"
+#include "linalg/numeric/pass.hpp"
 #include "linalg/numeric/solve/residue.hpp"
 #include "linalg/numeric/solve/substitution.hpp"
-#include "linalg/numeric/store.hpp"
 #include "linalg/sparse/pattern.hpp"
 #include "linalg/symbolic/analyse.hpp"
 #include "linalg/symbolic/merge.hpp"
+
+#include <optional>
 
 namespace biyos::linalg
 {
@@ -29,16 +31,15 @@ class Climb
 
   private:
     void settle();
-    bool strict(const Attempt &attempt, Offset quota);
+    bool strict(const Attempt &attempt, const numeric::Quota &quota);
     bool rise(const Attempt &attempt);
-    Offset solving_of(const numeric::Store &store) const noexcept;
+    symbolic::Load load_of(const Shelves &shelves) const noexcept;
 
     Ladder ladder_;
     Check check_;
     numeric::Residue residue_;
-    symbolic::Costs costs_;
-    Offset planned_ = 0;
-    Offset solving_ = 0;
+    symbolic::Load planned_;
+    std::optional<symbolic::Load> load_;
     Index sides_ = 0;
     Index passes_ = 0;
     Index corrections_ = 0;

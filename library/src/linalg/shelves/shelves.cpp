@@ -33,7 +33,7 @@ using numeric::Outcome;
 using numeric::Room;
 using numeric::State;
 
-const Outcome kSkipped{.state = State::Fitted, .need = {}, .peak = 0, .opened = 0, .tally = {}};
+const Outcome kSkipped{.state = State::Fitted, .need = {}, .peak = 0, .growth = {}, .tally = {}};
 
 std::vector<Index> bases_of(const symbolic::Tree &tree, const numeric::Split &split)
 {
@@ -105,8 +105,7 @@ bool Shelves::run(const Job &job)
     if (!unfinished())
     {
         Tiled tiled(job.kernel, threads_.pool, threads_.count);
-        const Offset left = job.quota - (std::min)(job.quota, opened());
-        outcomes_[top] = pass(job, split_.top(), lanes_[kTopLane], tiled, left);
+        outcomes_[top] = pass(job, split_.top(), lanes_[kTopLane], tiled, left_of(job.quota));
     }
     return std::ranges::any_of(outcomes_, halted) || spent() ||
            std::ranges::none_of(outcomes_, fell_short);
@@ -179,14 +178,14 @@ Offset Shelves::peak() const noexcept
     return peak;
 }
 
-Offset Shelves::opened() const noexcept
+symbolic::Load Shelves::growth() const noexcept
 {
-    Offset opened = 0;
+    symbolic::Load growth;
     for (const Outcome &outcome : outcomes_)
     {
-        opened = symbolic::saturated_sum(opened, outcome.opened);
+        growth.add(outcome.growth);
     }
-    return opened;
+    return growth;
 }
 
 bool Shelves::spent() const noexcept
@@ -223,7 +222,7 @@ void Shelves::Runner::operator()(std::size_t task, std::size_t worker) const noe
     }
 }
 
-Outcome Shelves::pass(const Job &job, Index shelf, Lane &lane, Kernel &kernel, Offset quota)
+Outcome Shelves::pass(const Job &job, Index shelf, Lane &lane, Kernel &kernel, numeric::Quota quota)
 {
     const numeric::Plan plan{.tree = job.tree,
                              .children = job.children,
@@ -239,6 +238,12 @@ Outcome Shelves::pass(const Job &job, Index shelf, Lane &lane, Kernel &kernel, O
                                .held = held_,
                                .scratch = lane.scratch};
     return numeric::Pass(plan, job.input, tools, shelf).run(budgets_[at].room());
+}
+
+numeric::Quota Shelves::left_of(const numeric::Quota &quota) const noexcept
+{
+    const Offset used = (std::min)(growth().total(quota.sides), quota.growth);
+    return {.growth = quota.growth - used, .sides = quota.sides};
 }
 
 Shelves::Lane &Shelves::lane_of(std::size_t task, std::size_t worker) noexcept

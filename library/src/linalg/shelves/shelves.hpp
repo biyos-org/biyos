@@ -34,7 +34,7 @@ struct Job
     numeric::Input input;
     Kernel &kernel;
     const Deadline *deadline;
-    Offset quota = kLargestOffset;
+    numeric::Quota quota{};
 };
 
 struct Threads
@@ -59,7 +59,7 @@ class Shelves
 
     const numeric::Store &store() const noexcept;
     Offset peak() const noexcept;
-    Offset opened() const noexcept;
+    symbolic::Load growth() const noexcept;
     bool spent() const noexcept;
     bool interrupted() const noexcept;
     Index front() const noexcept;
@@ -81,7 +81,12 @@ class Shelves
         void operator()(std::size_t task, std::size_t worker) const noexcept;
     };
 
-    numeric::Outcome pass(const Job &job, Index shelf, Lane &lane, Kernel &kernel, Offset quota);
+    numeric::Outcome pass(const Job &job,
+                          Index shelf,
+                          Lane &lane,
+                          Kernel &kernel,
+                          numeric::Quota quota);
+    numeric::Quota left_of(const numeric::Quota &quota) const noexcept;
     Lane &lane_of(std::size_t task, std::size_t worker) noexcept;
     bool unfinished() const noexcept;
     bool task(Index shelf) const noexcept;

@@ -20,10 +20,17 @@ struct Costs
     Offset solve = 17;
 };
 
-Offset cost_of(const Node &node, const Costs &costs) noexcept;
-Offset cost_of(std::span<const Node> nodes, const Costs &costs) noexcept;
-Offset solving_of(Index front, Index columns, const Costs &costs) noexcept;
-Offset solving_of(std::span<const Node> nodes, const Costs &costs) noexcept;
+struct Load
+{
+    Offset factor = 0;
+    Offset side = 0;
+
+    void add(const Load &load) noexcept;
+    Offset total(Offset sides) const noexcept;
+};
+
+Load load_of(const Node &node, const Costs &costs) noexcept;
+Load load_of(std::span<const Node> nodes, const Costs &costs) noexcept;
 std::vector<Index> merged(const Supernodes &supernodes, const Counts &counts, const Costs &costs);
 
 }
