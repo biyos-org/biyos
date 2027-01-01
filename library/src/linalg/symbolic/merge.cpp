@@ -2,6 +2,7 @@
 
 #include "core/numbers.hpp"
 #include "linalg/dense/tile.hpp"
+#include "linalg/symbolic/assembly.hpp"
 #include "linalg/symbolic/columns/counts.hpp"
 #include "linalg/symbolic/flops.hpp"
 #include "linalg/symbolic/forest.hpp"
@@ -55,6 +56,18 @@ class Merge
     std::vector<Group> groups_;
     std::vector<Index> owner_;
 };
+
+Offset closing_of(Index below, bool pending, const Costs &costs) noexcept
+{
+    const Offset entry = pending ? costs.addition : costs.block;
+    return saturated_sum(costs.front, saturated_product(entry, triangle_of(below)));
+}
+
+Offset summing_of(const Node &node, const Costs &costs) noexcept
+{
+    const bool summed = node.pending && node.columns() > 1;
+    return summed ? saturated_product(costs.addition, triangle_of(node.contribution())) : 0;
+}
 
 Offset room_of(const Supernodes &supernodes, const Counts &counts)
 {
@@ -156,10 +169,27 @@ Offset Merge::added_by(const Group &child, Index rows) const noexcept
 
 Offset Merge::saved_by(const Group &child) const noexcept
 {
-    const Offset entry = child.pending ? costs_.addition : costs_.block;
-    return saturated_sum(costs_.front, saturated_product(entry, triangle_of(child.below)));
+    return closing_of(child.below, child.pending, costs_);
 }
 
+}
+
+Offset cost_of(const Node &node, const Costs &costs) noexcept
+{
+    const Offset entries = triangle_of(node.front) - triangle_of(node.contribution());
+    const Offset eliminated = saturated_sum(flops_of(node), saturated_product(costs.fill, entries));
+    const Offset closed = closing_of(node.contribution(), node.pending, costs);
+    return saturated_sum(eliminated, saturated_sum(closed, summing_of(node, costs)));
+}
+
+Offset cost_of(std::span<const Node> nodes, const Costs &costs) noexcept
+{
+    Offset cost = 0;
+    for (const Node &node : nodes)
+    {
+        cost = saturated_sum(cost, cost_of(node, costs));
+    }
+    return cost;
 }
 
 std::vector<Index> merged(const Supernodes &supernodes, const Counts &counts, const Costs &costs)

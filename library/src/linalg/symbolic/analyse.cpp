@@ -120,6 +120,7 @@ Tree analyse(const Pattern &pattern,
             .sources = std::move(sources),
             .flops = std::move(flops),
             .statistics = statistics,
+            .costs = settings.costs,
             .slack = settings.slack};
 }
 

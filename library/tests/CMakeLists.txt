@@ -397,6 +397,7 @@ biyos_add_test(test_linalg
     linalg/numeric/test_work.cpp
     linalg/shelves/test_layout.cpp
     linalg/shelves/test_pending.cpp
+    linalg/shelves/test_quota.cpp
     linalg/shelves/test_reserve.cpp
     linalg/order/test_matched.cpp
     linalg/pivot/test_contract.cpp
@@ -444,6 +445,7 @@ biyos_add_test(test_linalg
     linalg/utils/symbolic/exact.cpp
     linalg/utils/symbolic/simulation.cpp
     linalg/utils/systems/spectrum.cpp
+    linalg/utils/systems/star.cpp
     linalg/utils/systems/systems.cpp
     linalg/utils/tiles/front.cpp
     linalg/utils/tiles/naive.cpp

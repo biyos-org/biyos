@@ -13,7 +13,9 @@
 #include "linalg/symbolic/analyse.hpp"
 #include "linalg/symbolic/assembly.hpp"
 #include "linalg/symbolic/forest.hpp"
+#include "linalg/symbolic/merge.hpp"
 #include "linalg/symbolic/sources.hpp"
+#include "linalg/symbolic/utils/saturated.hpp"
 
 #include <cstddef>
 #include <span>
@@ -73,6 +75,11 @@ Outcome Pass::run(const Room &room)
         }
         task = join(task, node);
         const Frame frame = frame_of(node);
+        if (spent(node, frame))
+        {
+            tally.refuse();
+            return outcome(State::Spent, {}, tally);
+        }
         const Room need = need_of(frame);
         if (!fits(need, room))
         {
@@ -96,9 +103,18 @@ bool Pass::halted() const
     return plan_.deadline != nullptr && plan_.deadline->reached();
 }
 
+bool Pass::spent(Index node, const Frame &frame) noexcept
+{
+    symbolic::Node grown = node_at(node);
+    grown.stop += frame.delays;
+    grown.front += frame.delays;
+    opened_ = symbolic::saturated_sum(opened_, symbolic::cost_of(grown, plan_.tree.costs));
+    return opened_ > plan_.quota;
+}
+
 Outcome Pass::outcome(State state, const Room &need, const Tally &tally) const noexcept
 {
-    return {.state = state, .need = need, .peak = stack_.peak(), .tally = tally};
+    return {.state = state, .need = need, .peak = stack_.peak(), .opened = opened_, .tally = tally};
 }
 
 Index Pass::join(Index task, Index node)
