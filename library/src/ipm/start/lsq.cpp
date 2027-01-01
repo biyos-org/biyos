@@ -55,6 +55,7 @@ void LeastSquares::do_complete(const Form &form,
         return;
     }
     const Timer timer(timing.stream, timing.tree, "ipm", "multipliers");
+    std::ranges::fill(iterate.lambda, 0.0);
     if (estimated(form, values, iterate, timing))
     {
         std::ranges::copy(direction_.lambda, iterate.lambda.begin());
