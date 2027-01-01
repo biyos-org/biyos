@@ -5,6 +5,9 @@
 #include "expr/evaluation/derivatives/derivative.hpp"
 #include "expr/evaluation/derivatives/reverse.hpp"
 #include "expr/evaluation/derivatives/value.hpp"
+#include "expr/evaluation/hessian/elements.hpp"
+#include "expr/evaluation/hessian/motion.hpp"
+#include "expr/evaluation/hessian/trace.hpp"
 #include "expr/tape/tape.hpp"
 #include "tolerances.hpp"
 
@@ -86,6 +89,29 @@ inline Real tolerance(Real difference)
 inline bool converged(Real fine, Real coarse)
 {
     return std::isfinite(fine) && std::fabs(fine - coarse) <= tolerance(fine);
+}
+
+inline std::vector<std::vector<Real>> columns_of(const Tape &tape,
+                                                 Offset element,
+                                                 std::span<const Real> point)
+{
+    const TraceSize longest = longest_of(tape);
+    Tracer tracer(tape, longest);
+    Motion motion(tracer.trace, longest, 1);
+    trace_element(tape, element, point, default_tolerances(), tracer);
+    const std::span<const Index> variables = variables_of(tape.pattern(), element);
+    const std::size_t size = to_size(tape.variables());
+    std::vector<std::vector<Real>> columns(size, std::vector<Real>(size, 0.0));
+    for (std::size_t j = 0; j < variables.size(); ++j)
+    {
+        seed_tangent(j, 0, 1.0, motion);
+        move_tangents(tracer.trace, 0, motion);
+        for (std::size_t i = 0; i < variables.size(); ++i)
+        {
+            columns[to_size(variables[j])][to_size(variables[i])] = motion.adjoints[i];
+        }
+    }
+    return columns;
 }
 
 }

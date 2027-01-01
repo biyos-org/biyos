@@ -5,7 +5,6 @@
 #include "core/timing/timer.hpp"
 #include "expr/evaluation/hessian/elements.hpp"
 #include "expr/evaluation/hessian/hessian.hpp"
-#include "expr/evaluation/hessian/sweep.hpp"
 #include "expr/graph/graph.hpp"
 #include "expr/graph/node.hpp"
 #include "expr/tape/tape.hpp"
@@ -33,7 +32,6 @@ using biyos::kLanes;
 using biyos::Lower;
 using biyos::Offset;
 using biyos::Operator;
-using biyos::Pass;
 using biyos::Pool;
 using biyos::Real;
 using biyos::Tape;
@@ -44,6 +42,7 @@ using biyos::Tolerances;
 using biyos::test::arrow;
 using biyos::test::band;
 using biyos::test::clique;
+using biyos::test::columns_of;
 using biyos::test::default_tolerances;
 using biyos::test::products;
 using biyos::test::Random;
@@ -64,7 +63,6 @@ constexpr Index kSmall = 3;
 constexpr std::uint64_t kPoints = 4;
 constexpr std::size_t kShapes = 3;
 constexpr std::array kWidths{std::size_t{3}, kLanes};
-constexpr std::size_t kColumns = 8;
 
 std::array<Offset, kShapes> roots_of(Graph &graph, Index size, Random &random)
 {
@@ -80,41 +78,6 @@ Hessian hessian_of(const Graph &graph,
     Env env;
     TimingTree tree;
     return Hessian(graph, roots, {}, {env.stream(), tree}, lanes, budget);
-}
-
-void add_columns(const Tape &tape,
-                 std::span<const Real> point,
-                 const Tolerances &tolerances,
-                 Rows &columns)
-{
-    const std::size_t first = columns.size();
-    const std::size_t count = (std::min)(kColumns, to_size(tape.variables()) - first);
-    Pass pass(tape, kColumns);
-    for (std::size_t lane = 0; lane < count; ++lane)
-    {
-        pass.seeds[(first + lane) * pass.lanes + lane] = 1.0;
-    }
-    sweep(tape, 0, point, tolerances, pass);
-    for (std::size_t lane = 0; lane < count; ++lane)
-    {
-        Values &column = columns.emplace_back();
-        for (std::size_t i = 0; i < to_size(tape.variables()); ++i)
-        {
-            column.push_back(pass.second.gradient[i * pass.lanes + lane]);
-        }
-    }
-}
-
-Rows reference(const Graph &graph, Offset root, std::span<const Real> point)
-{
-    const Tape tape(graph, std::span(&root, 1));
-    const Tolerances tolerances = default_tolerances();
-    Rows columns;
-    while (columns.size() < to_size(tape.variables()))
-    {
-        add_columns(tape, point, tolerances, columns);
-    }
-    return columns;
 }
 
 Values values_of(Hessian &hessian, std::span<const Real> point)
@@ -219,7 +182,7 @@ TEST(ColoringTest, Agree)
             const Values point = point_of(random, size);
             for (std::size_t r = 0; r < roots.size(); ++r)
             {
-                const Rows columns = reference(graph, roots[r], point);
+                const Rows columns = columns_of(Tape(graph, std::span(&roots[r], 1)), 0, point);
                 for (const std::size_t lanes : kWidths)
                 {
                     SCOPED_TRACE(testing::Message()

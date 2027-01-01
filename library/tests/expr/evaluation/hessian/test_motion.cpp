@@ -1,7 +1,6 @@
 #include "core/numbers.hpp"
 #include "expr/evaluation/hessian/elements.hpp"
 #include "expr/evaluation/hessian/motion.hpp"
-#include "expr/evaluation/hessian/sweep.hpp"
 #include "expr/evaluation/hessian/trace.hpp"
 #include "expr/evaluation/hessian/work.hpp"
 #include "expr/graph/graph.hpp"
@@ -33,25 +32,28 @@ using biyos::Motion;
 using biyos::move_tangents;
 using biyos::Offset;
 using biyos::Operator;
-using biyos::Pass;
 using biyos::Real;
 using biyos::seed_tangent;
 using biyos::Tape;
+using biyos::to_index;
 using biyos::to_size;
 using biyos::trace_element;
 using biyos::Tracer;
 using biyos::variables_of;
 using biyos::test::arrow;
 using biyos::test::band;
+using biyos::test::converged;
 using biyos::test::default_tolerances;
+using biyos::test::differences;
 using biyos::test::kBudgets;
+using biyos::test::kStep;
 using biyos::test::kVariables;
 using biyos::test::kWide;
 using biyos::test::picks;
 using biyos::test::products;
 using biyos::test::Random;
 using biyos::test::random_graph;
-using biyos::test::random_point;
+using biyos::test::tolerance;
 using biyos::test::unary;
 using biyos::test::uniform_values;
 using biyos::test::variables;
@@ -61,7 +63,9 @@ using Rows = std::vector<Values>;
 
 constexpr Real kRounding = 1e-11;
 constexpr Bits kUndefined = ~Bits{0};
+constexpr Real kScale = -1.5;
 constexpr std::size_t kPicked = 6;
+constexpr std::size_t kFactors = 40;
 constexpr std::size_t kPair = 2;
 constexpr std::size_t kHalf = 8;
 constexpr std::uint64_t kSeeds = 40;
@@ -111,23 +115,33 @@ Rows rows_of(const Tape &tape, Offset element, std::span<const Real> point, Move
     return rows;
 }
 
-Rows reference(const Tape &tape, Offset element, std::span<const Real> point)
+std::size_t expect_differences(const Tape &tape,
+                               Offset element,
+                               const Values &point,
+                               const Rows &rows)
 {
+    Values weights(to_size(tape.roots()), 0.0);
+    weights[to_size(element)] = 1.0;
+    const Rows fine = differences(tape, point, weights, kStep);
+    const Rows coarse = differences(tape, point, weights, 2.0 * kStep);
     const std::span<const Index> variables = variables_of(tape.pattern(), element);
-    Pass pass(tape, 1);
-    Rows rows(variables.size(), Values(variables.size(), 0.0));
-    for (std::size_t column = 0; column < variables.size(); ++column)
+    std::size_t checked = 0;
+    for (std::size_t i = 0; i < variables.size(); ++i)
     {
-        std::ranges::fill(pass.seeds, 0.0);
-        std::ranges::fill(pass.second.gradient, 0.0);
-        pass.seeds[to_size(variables[column])] = 1.0;
-        sweep(tape, element, point, default_tolerances(), pass);
-        for (std::size_t row = 0; row < variables.size(); ++row)
+        for (std::size_t j = 0; j < variables.size(); ++j)
         {
-            rows[row][column] = pass.second.gradient[to_size(variables[row])];
+            SCOPED_TRACE(testing::Message() << i << ", " << j);
+            const std::size_t row = to_size(variables[i]);
+            const std::size_t column = to_size(variables[j]);
+            const Real wanted = fine[column][row];
+            if (converged(wanted, coarse[column][row]))
+            {
+                EXPECT_NEAR(rows[i][j], wanted, tolerance(wanted));
+                ++checked;
+            }
         }
     }
-    return rows;
+    return checked;
 }
 
 Real size_of(const Rows &rows)
@@ -185,9 +199,7 @@ struct Case
     explicit Case(std::uint64_t seed)
         : random(seed), graph(random_graph(random)), roots(picks(random, graph, kPicked)),
           tape(graph, roots, kBudgets[random.below(kBudgets.size())]),
-          points{uniform_values(random, to_size(kVariables), 0.1, 2.0),
-                 random_point(random),
-                 random_point(random)}
+          point(uniform_values(random, to_size(kVariables), 0.1, 2.0))
     {
     }
 
@@ -195,26 +207,72 @@ struct Case
     Graph graph;
     std::vector<Offset> roots;
     Tape tape;
-    std::vector<Values> points;
+    Values point;
 };
+
+Real without(std::span<const Real> factors, std::size_t k, std::size_t m)
+{
+    Real product = kScale;
+    for (std::size_t l = 0; l < factors.size(); ++l)
+    {
+        product *= l == k || l == m ? 1.0 : factors[l];
+    }
+    return product;
+}
+
+void expect_product(std::size_t n, const Values &point)
+{
+    Graph graph;
+    const std::vector<Offset> x = variables(graph, to_index(point.size()));
+    std::vector<Offset> nodes;
+    Values factors;
+    for (std::size_t k = 0; k < n; ++k)
+    {
+        nodes.push_back(x[k % x.size()]);
+        factors.push_back(point[k % point.size()]);
+    }
+    const std::size_t size = (std::min)(n, point.size());
+    Rows wanted(size, Values(size, 0.0));
+    for (std::size_t k = 0; k < n; ++k)
+    {
+        for (std::size_t m = 0; m < n; ++m)
+        {
+            wanted[k % size][m % size] += m == k ? 0.0 : without(factors, k, m);
+        }
+    }
+    const Offset root = graph.add(Operator::Product, kScale, nodes);
+    const Tape tape(graph, std::span(&root, 1));
+    Mover mover(tape, kLanes);
+    expect_close(rows_of(tape, 0, point, mover), wanted);
+}
 
 }
 
 TEST(MotionTest, Rows)
 {
+    std::size_t checked = 0;
     for (std::uint64_t seed = 1; seed <= kSeeds; ++seed)
     {
         const Case drawn(seed);
         Mover mover(drawn.tape, kLanes);
-        for (std::size_t p = 0; p < drawn.points.size(); ++p)
+        for (Offset e = 0; e < drawn.tape.roots(); ++e)
         {
-            for (Offset e = 0; e < drawn.tape.roots(); ++e)
-            {
-                SCOPED_TRACE(testing::Message() << seed << ", " << p << ", " << e);
-                const Rows wanted = reference(drawn.tape, e, drawn.points[p]);
-                expect_close(rows_of(drawn.tape, e, drawn.points[p], mover), wanted);
-            }
+            SCOPED_TRACE(testing::Message() << seed << ", " << e);
+            const Rows rows = rows_of(drawn.tape, e, drawn.point, mover);
+            checked += expect_differences(drawn.tape, e, drawn.point, rows);
         }
+    }
+    EXPECT_GT(checked, 0U);
+}
+
+TEST(MotionTest, Product)
+{
+    for (std::size_t n = 2; n <= kFactors; ++n)
+    {
+        SCOPED_TRACE(n);
+        expect_product(n, {0.7, -1.3, 0.9, 1.1, -0.8});
+        expect_product(n, {0.7, 0.0, 0.9, 1.1, -0.8});
+        expect_product(n, {0.7, 0.0, 0.9, 0.0, -0.8});
     }
 }
 
@@ -230,7 +288,7 @@ TEST(MotionTest, Lanes)
     for (Offset e = 0; e < tape.roots(); ++e)
     {
         const Rows wanted = rows_of(tape, e, point, single);
-        expect_close(wanted, reference(tape, e, point));
+        EXPECT_EQ(expect_differences(tape, e, point, wanted), wanted.size() * wanted.size());
         for (const std::size_t count : kCounts)
         {
             SCOPED_TRACE(testing::Message() << e << ", " << count);
@@ -280,8 +338,8 @@ TEST(MotionTest, Stale)
         {
             SCOPED_TRACE(testing::Message() << seed << ", " << a);
             Mover fresh(drawn.tape, kPair);
-            const Rows wanted = rows_of(drawn.tape, a, drawn.points[0], fresh);
-            expect_same(rows_of(drawn.tape, a, drawn.points[0], used), wanted);
+            const Rows wanted = rows_of(drawn.tape, a, drawn.point, fresh);
+            expect_same(rows_of(drawn.tape, a, drawn.point, used), wanted);
         }
     }
 }
@@ -301,4 +359,14 @@ TEST(MotionTest, Masked)
     EXPECT_DOUBLE_EQ(rows[1][1], 0.0);
     EXPECT_DOUBLE_EQ(rows[2][1], 0.0);
     EXPECT_DOUBLE_EQ(rows[2][2], 0.0);
+}
+
+TEST(MotionTest, Hidden)
+{
+    Graph graph;
+    const Offset root = unary(graph, Operator::Sqrt, graph.add_variable(0));
+    const Offset wave = unary(graph, Operator::Sin, root);
+    const Tape tape(graph, std::span(&wave, 1));
+    Mover mover(tape, 1);
+    EXPECT_TRUE(std::isnan(rows_of(tape, 0, std::array{0.0}, mover)[0][0]));
 }

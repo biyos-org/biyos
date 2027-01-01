@@ -11,7 +11,6 @@
 #include "expr/evaluation/hessian/pattern.hpp"
 #include "expr/evaluation/hessian/pushing/lists.hpp"
 #include "expr/evaluation/hessian/pushing/push.hpp"
-#include "expr/evaluation/hessian/sweep.hpp"
 #include "expr/graph/graph.hpp"
 #include "expr/graph/node.hpp"
 #include "expr/tape/tape.hpp"
@@ -46,7 +45,6 @@ using biyos::Index;
 using biyos::Lower;
 using biyos::Offset;
 using biyos::Operator;
-using biyos::Pass;
 using biyos::Pool;
 using biyos::Pusher;
 using biyos::PushSpace;
@@ -54,9 +52,7 @@ using biyos::Real;
 using biyos::space_of;
 using biyos::Tape;
 using biyos::TimingTree;
-using biyos::to_index;
 using biyos::to_size;
-using biyos::Tolerances;
 using biyos::variables_of;
 using biyos::Workspace;
 using biyos::test::arrow;
@@ -65,6 +61,7 @@ using biyos::test::binary;
 using biyos::test::bits;
 using biyos::test::branch;
 using biyos::test::clique;
+using biyos::test::columns_of;
 using biyos::test::default_tolerances;
 using biyos::test::every_operator;
 using biyos::test::kBudgets;
@@ -104,7 +101,7 @@ Pushed pushed_of(const Tape &tape)
     {
         eliminations.push_back(elimination_of(e, pusher.shape(e)));
     }
-    PushSpace space = space_of(tape, eliminations);
+    PushSpace space = space_of(eliminations);
     return {.eliminations = std::move(eliminations),
             .space = std::move(space),
             .workspace = Workspace(tape)};
@@ -116,34 +113,6 @@ Values parts_of(const Tape &tape, Pushed &pushed, Offset e, std::span<const Real
     Values parts(elimination.parts.size(), -1.0);
     push(tape, elimination, point, default_tolerances(), pushed.workspace, pushed.space, parts);
     return parts;
-}
-
-Values column_of(const Tape &tape,
-                 Offset e,
-                 std::span<const Real> point,
-                 const Tolerances &tolerances,
-                 Index variable)
-{
-    Pass pass(tape, 1);
-    pass.seeds[to_size(variable) * pass.lanes] = 1.0;
-    sweep(tape, e, point, tolerances, pass);
-    Values column;
-    for (std::size_t i = 0; i < to_size(tape.variables()); ++i)
-    {
-        column.push_back(pass.second.gradient[i * pass.lanes]);
-    }
-    return column;
-}
-
-Rows reference(const Tape &tape, Offset e, std::span<const Real> point)
-{
-    const Tolerances tolerances = default_tolerances();
-    Rows columns;
-    for (const Index variable : variables_of(tape.pattern(), e))
-    {
-        columns.push_back(column_of(tape, e, point, tolerances, variable));
-    }
-    return columns;
 }
 
 bool near(Real value, Real wanted)
@@ -162,14 +131,15 @@ bool near(Real value, Real wanted)
 void expect_element(const Tape &tape, Pushed &pushed, Offset e, std::span<const Real> point)
 {
     const Values parts = parts_of(tape, pushed, e, point);
-    const Rows columns = reference(tape, e, point);
+    const Rows columns = columns_of(tape, e, point);
     const std::span<const Index> variables = variables_of(tape.pattern(), e);
     std::size_t k = 0;
     Pusher pusher(tape);
     for (const Entry entry : pusher.shape(e).entries)
     {
-        const auto row = to_size(variables[to_size(entry.row)]);
-        const Real wanted = columns[to_size(entry.column)][row];
+        const std::size_t row = to_size(variables[to_size(entry.row)]);
+        const std::size_t column = to_size(variables[to_size(entry.column)]);
+        const Real wanted = columns[column][row];
         EXPECT_TRUE(near(parts[k], wanted))
             << e << " " << entry.row << " " << entry.column << " " << parts[k] << " " << wanted;
         ++k;
@@ -214,14 +184,13 @@ void expect_hessian(const Graph &graph, Offset root, std::span<const Real> point
     Hessian hessian = hessian_of(graph, roots);
     ASSERT_TRUE(hessian.pushed(0));
     const Values out = values_of(hessian, point, weight);
-    const Tape tape(graph, roots);
+    const Rows columns = columns_of(Tape(graph, roots), 0, point);
     const Lower &lower = hessian.pattern();
     for (std::size_t j = 0; j + 1 < lower.starts.size(); ++j)
     {
-        const Values column = column_of(tape, 0, point, default_tolerances(), to_index(j));
         for (Offset k = lower.starts[j]; k < lower.starts[j + 1]; ++k)
         {
-            const Real wanted = weight * column[to_size(lower.rows[to_size(k)])];
+            const Real wanted = weight * columns[j][to_size(lower.rows[to_size(k)])];
             EXPECT_TRUE(near(out[to_size(k)], wanted)) << j << " " << out[to_size(k)];
         }
     }

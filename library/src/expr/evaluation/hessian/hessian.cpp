@@ -308,7 +308,7 @@ Hessian::Hessian(const Graph &graph,
         c = places[c];
     }
     movers_.push_back(mover_of(tape_, longest_, widths_));
-    spaces_.push_back(space_of(tape_, eliminations_));
+    spaces_.push_back(space_of(eliminations_));
     chunks_ = chunks_of(tape_.pattern());
     scales_.assign(to_size(tape_.roots()), 0.0);
     parts_.assign((std::max)(map_.blocks.size(), tape_.pattern().variables.size()), 0.0);
@@ -429,7 +429,7 @@ void Hessian::check(std::span<const Real> point, std::span<const Real> weights) 
 void Hessian::fit(std::size_t threads)
 {
     resize(movers_, threads, [&] { return mover_of(tape_, longest_, widths_); });
-    resize(spaces_, threads, [&] { return space_of(tape_, eliminations_); });
+    resize(spaces_, threads, [&] { return space_of(eliminations_); });
 }
 
 void Hessian::weigh(std::span<const Real> weights) noexcept
