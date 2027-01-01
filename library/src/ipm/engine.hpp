@@ -120,6 +120,7 @@ class Engine
 
     Problem *elastic();
     void place(std::span<const Real> start);
+    void search(bool going);
     bool opened();
     bool next();
     bool decided();

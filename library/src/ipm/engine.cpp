@@ -147,11 +147,17 @@ Outcome Engine::run(std::span<const Real> start, Index first, Exit *referee)
     roles_.step->reset(iterate_, given, progress_.mu, timing_);
     progress_.mode = roles_.barrier->mode();
     iteration_ = first;
-    while (next())
+    search(next());
+    return outcome();
+}
+
+void Engine::search(bool going)
+{
+    while (going)
     {
         ++iteration_;
+        going = next();
     }
-    return outcome();
 }
 
 Resumed Engine::resume(const Iterate &from, Real mu, Index first, Exit &exit)
@@ -171,12 +177,7 @@ Resumed Engine::resume(const Iterate &from, Real mu, Index first, Exit &exit)
     exit_ = &exit;
     exited_ = false;
     iteration_ = first;
-    bool going = opened();
-    while (going)
-    {
-        ++iteration_;
-        going = next();
-    }
+    search(opened());
     exit_ = nullptr;
     return {.last = iteration_, .exited = exited_, .status = status(), .claim = claim()};
 }
