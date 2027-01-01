@@ -5,10 +5,10 @@
 #include "core/numeric/tolerances.hpp"
 #include "core/numeric/zero.hpp"
 #include "expr/evaluation/derivatives/value.hpp"
+#include "expr/evaluation/hessian/bends.hpp"
 #include "expr/evaluation/hessian/pattern.hpp"
 #include "expr/evaluation/hessian/pushing/lists.hpp"
 #include "expr/evaluation/hessian/pushing/walk.hpp"
-#include "expr/evaluation/hessian/tangents.hpp"
 #include "expr/tape/tape.hpp"
 
 #include <algorithm>
