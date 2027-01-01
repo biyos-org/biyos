@@ -43,6 +43,14 @@ class Magnitude
 
     bool covers(Index function, Real weight) const noexcept;
     void add(Sums &sums, Index function, Real weight, std::span<const Real> x) const noexcept;
+    void add_value(Products &value,
+                   Index function,
+                   Real weight,
+                   std::span<const Real> x) const noexcept;
+    void add_slopes(std::span<Products> slopes,
+                    Index function,
+                    Real weight,
+                    std::span<const Real> x) const noexcept;
 
     const Model &model_;
     std::optional<Index> objective_;
