@@ -15,8 +15,14 @@
 namespace biyos::ipm
 {
 
+struct Departure
+{
+    std::span<const Real> start;
+    Index first = 0;
+};
+
 Outcome solve(Form &form,
-              std::span<const Real> start,
+              const Departure &departure,
               const Registry &registry,
               const Lookup &lookup,
               Stopping preset,

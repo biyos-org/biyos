@@ -160,8 +160,14 @@ Point Harness::solve()
 {
     const Deadline deadline(lookup, env.clock(), env.interrupt());
     const std::vector<Real> start = solver::nlp::starts_of(model, Family::Variable);
-    const ipm::Outcome outcome =
-        ipm::solve(form, start, env.registry(), lookup, Stopping::Kkt, deadline, timing, nullptr);
+    const ipm::Outcome outcome = ipm::solve(form,
+                                            {.start = start},
+                                            env.registry(),
+                                            lookup,
+                                            Stopping::Kkt,
+                                            deadline,
+                                            timing,
+                                            nullptr);
     return solver::nlp::Expansion(form, presolved).point_of(outcome.iterate);
 }
 

@@ -130,7 +130,7 @@ ipm::Outcome outcome_of(const Attempt &attempt,
         return *std::move(judged);
     }
     return ipm::solve(attempt.form,
-                      root.lifted.start,
+                      {.start = root.lifted.start},
                       method.registry,
                       method.lookup,
                       method.preset,

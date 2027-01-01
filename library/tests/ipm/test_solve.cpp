@@ -326,7 +326,7 @@ class SolveTest : public testing::Test
     {
         const Deadline deadline(lookup, env.clock(), env.interrupt());
         return biyos::ipm::solve(built,
-                                 start,
+                                 {.start = start},
                                  env.registry(),
                                  lookup,
                                  preset,

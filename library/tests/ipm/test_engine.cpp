@@ -1512,7 +1512,7 @@ TEST_F(EngineTest, Interrupt)
     const Deadline deadline(lookup, env.clock(), env.interrupt());
     env.interrupt().request();
     const Outcome outcome = biyos::ipm::solve(form,
-                                              Reals{0.5, 0.5},
+                                              {.start = Reals{0.5, 0.5}},
                                               env.registry(),
                                               lookup,
                                               Stopping::Kkt,

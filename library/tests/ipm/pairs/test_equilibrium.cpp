@@ -153,7 +153,7 @@ class EquilibriumTest : public testing::Test
         const Deadline deadline(lookup, env.clock(), env.interrupt());
         Closed referee;
         return biyos::ipm::solve(form,
-                                 start,
+                                 {.start = start},
                                  env.registry(),
                                  lookup,
                                  Stopping::Kkt,

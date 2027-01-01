@@ -35,12 +35,6 @@ struct Setting
     Timing timing;
 };
 
-struct Departure
-{
-    std::span<const Real> start;
-    Index first = 0;
-};
-
 Outcome attempt(Form &form, const Departure &departure, Exit *referee, const Setting &setting)
 {
     const auto &[registry, lookup, preset, deadline, timing] = setting;
@@ -123,7 +117,7 @@ Outcome reopened(const Form &form, Outcome outcome, Exit *referee, const Setting
 }
 
 Outcome solve(Form &form,
-              std::span<const Real> start,
+              const Departure &departure,
               const Registry &registry,
               const Lookup &lookup,
               Stopping preset,
@@ -137,8 +131,7 @@ Outcome solve(Form &form,
                           .preset = preset,
                           .deadline = deadline,
                           .timing = timing};
-    Outcome outcome =
-        reopened(form, attempt(form, {.start = start}, referee, setting), referee, setting);
+    Outcome outcome = reopened(form, attempt(form, departure, referee, setting), referee, setting);
     if (!outcome.stuck.empty())
     {
         warn(timing.stream, outcome.stuck);

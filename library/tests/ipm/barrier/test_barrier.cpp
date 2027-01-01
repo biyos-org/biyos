@@ -429,7 +429,7 @@ class BarrierTest : public testing::Test
         Form built = Form::build(model, lookup, timed);
         const Deadline deadline(lookup, env.clock(), env.interrupt());
         return biyos::ipm::solve(built,
-                                 start,
+                                 {.start = start},
                                  env.registry(),
                                  lookup,
                                  Stopping::Kkt,

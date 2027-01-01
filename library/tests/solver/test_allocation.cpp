@@ -131,7 +131,7 @@ std::size_t refereed_allocations(const Endless &endless, int limit)
     const std::vector<Real> start(4, 0.0);
     const std::size_t before = allocations();
     const biyos::ipm::Outcome outcome = biyos::ipm::solve(form,
-                                                          start,
+                                                          {.start = start},
                                                           env.registry(),
                                                           lookup,
                                                           endless.preset,
@@ -162,7 +162,7 @@ TEST(AllocationTest, Recheck)
     const biyos::Deadline deadline(lookup, env.clock(), env.interrupt());
     const std::vector<Real> start(4, 0.0);
     const biyos::ipm::Outcome outcome = biyos::ipm::solve(form,
-                                                          start,
+                                                          {.start = start},
                                                           env.registry(),
                                                           lookup,
                                                           Stopping::Kkt,

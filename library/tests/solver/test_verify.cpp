@@ -272,7 +272,7 @@ class Harness : public testing::Test
     {
         const biyos::Deadline deadline(lookup, env.clock(), env.interrupt());
         return biyos::ipm::solve(form,
-                                 start,
+                                 {.start = start},
                                  env.registry(),
                                  lookup,
                                  Stopping::Kkt,
