@@ -137,10 +137,14 @@ Real descent_of(const Spread &slope, Real below, Real above) noexcept
     return (std::min)(left, right);
 }
 
+bool conclusive(const Estimate &found) noexcept
+{
+    return found.proved && std::isfinite(found.value);
+}
+
 Estimate better(const Estimate &found, const Estimate &best) noexcept
 {
-    const bool proves = found.proved && std::isfinite(found.value);
-    return proves && (!best.proved || found.value > best.value) ? found : best;
+    return conclusive(found) && (!best.proved || found.value > best.value) ? found : best;
 }
 
 bool refutes(const Estimate &found) noexcept
@@ -182,7 +186,7 @@ Estimate Bound::estimate(const Node &node, Timing timing)
     {
         best = better(least(covered_), best);
     }
-    if (retried && partial(node.rows))
+    if (retried && priced() && (partial(node.rows) || !conclusive(best)))
     {
         best = better(least(none_), best);
     }
@@ -292,17 +296,21 @@ bool Bound::mixed() const noexcept
     return !magnitude_.covers({.objective = 0.0, .rows = multipliers_});
 }
 
+bool Bound::priced() const noexcept
+{
+    return !std::ranges::all_of(covered_, is_zero);
+}
+
 bool Bound::partial(std::span<const Real> rows) const noexcept
 {
-    bool kept = false;
-    bool dropped = false;
     for (std::size_t i = 0; i < sides_.lower.size(); ++i)
     {
-        const bool zero = is_zero(covered_[i]);
-        kept = kept || !zero;
-        dropped = dropped || (zero && !is_zero(rows[i]));
+        if (is_zero(covered_[i]) && !is_zero(rows[i]))
+        {
+            return true;
+        }
     }
-    return kept && dropped;
+    return false;
 }
 
 Estimate Bound::least(std::span<const Real> rows)
