@@ -604,6 +604,7 @@ bool Engine::ended(Factoring factoring)
         check();
         return true;
     case Factoring::Failed:
+        fail("the KKT matrix is not finite");
         return true;
     }
     return true;
@@ -682,7 +683,8 @@ Engine::Factoring Engine::strengthened(std::span<const Real> hessian)
     {
         return factoring;
     }
-    return directed() ? Factoring::Done : Factoring::Failed;
+    direction_ = probe_.direction(progress_.mu);
+    return all_finite(direction_) ? Factoring::Done : Factoring::Unsolved;
 }
 
 Engine::Factoring Engine::factored(std::span<const Real> hessian, Delta delta)
@@ -717,7 +719,6 @@ Engine::Factoring Engine::factored(std::span<const Real> hessian, Delta delta)
         }
         delta = *retried;
     }
-    fail("the KKT matrix is not finite");
     return Factoring::Failed;
 }
 
