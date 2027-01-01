@@ -391,6 +391,7 @@ biyos_add_test(test_linalg
     linalg/lu/utils/state.cpp
     linalg/numeric/test_budget.cpp
     linalg/numeric/test_entries.cpp
+    linalg/numeric/test_residue.cpp
     linalg/numeric/test_split.cpp
     linalg/numeric/test_stack.cpp
     linalg/numeric/test_store.cpp

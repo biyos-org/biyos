@@ -333,6 +333,7 @@ add_library(biyos_internal ${internal_kind}
     linalg/numeric/entries.cpp
     linalg/numeric/notices.cpp
     linalg/numeric/pass.cpp
+    linalg/numeric/solve/residue.cpp
     linalg/numeric/solve/substitution.cpp
     linalg/numeric/solve/sweep.cpp
     linalg/numeric/solve/work.cpp
