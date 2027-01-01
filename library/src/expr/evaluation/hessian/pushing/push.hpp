@@ -11,7 +11,7 @@
 namespace biyos
 {
 
-PushSpace space_of(const Tape &tape, std::span<const Elimination> eliminations);
+PushSpace space_of(std::span<const Elimination> eliminations);
 void push(const Tape &tape,
           const Elimination &elimination,
           std::span<const Real> point,

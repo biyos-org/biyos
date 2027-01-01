@@ -59,10 +59,14 @@ using biyos::test::band;
 using biyos::test::binary;
 using biyos::test::branch;
 using biyos::test::constant;
+using biyos::test::converged;
 using biyos::test::default_tolerances;
+using biyos::test::differences;
 using biyos::test::gradient_of;
+using biyos::test::kBound;
 using biyos::test::kBudgets;
 using biyos::test::kSide;
+using biyos::test::kStep;
 using biyos::test::kVariables;
 using biyos::test::kWide;
 using biyos::test::picks;
@@ -71,7 +75,9 @@ using biyos::test::Random;
 using biyos::test::random_graph;
 using biyos::test::refusal;
 using biyos::test::tail_squares;
+using biyos::test::tolerance;
 using biyos::test::unary;
+using biyos::test::uniform_values;
 using biyos::test::variables;
 using biyos::test::waves_of;
 using biyos::triangle::n_cells;
@@ -79,8 +85,6 @@ using biyos::triangle::n_cells;
 using Values = std::vector<Real>;
 using Rows = std::vector<Values>;
 
-constexpr Real kStep = 1e-5;
-constexpr Real kBound = 1e-6;
 constexpr Real kRounding = 1e-12;
 constexpr std::array kLaneCounts{std::size_t{1}, std::size_t{2}, std::size_t{3}, std::size_t{16}};
 constexpr std::size_t kPicked = 4;
@@ -89,6 +93,13 @@ constexpr Real kWeight = 1.5;
 constexpr std::array<Index, 8> kCliques{3, 4, 5, 6, 7, 8, 9, 16};
 constexpr Index kEnds = 9;
 constexpr Index kStem = 64;
+
+struct Logarithm
+{
+    Real scale;
+    Real factor;
+    Real point;
+};
 
 Values values_of(Hessian &hessian, std::span<const Real> point, std::span<const Real> weights)
 {
@@ -135,38 +146,6 @@ Rows dense(const Lower &lower, const Values &out, std::size_t size)
         }
     }
     return rows;
-}
-
-Rows differences(const Tape &tape, Values point, std::span<const Real> weights, Real step)
-{
-    Rows columns;
-    for (std::size_t j = 0; j < point.size(); ++j)
-    {
-        const Real middle = point[j];
-        const Real size = step * (std::max)(1.0, std::fabs(middle));
-        point[j] = middle + size;
-        const Values ahead = gradient_of(tape, point, weights);
-        point[j] = middle - size;
-        const Values behind = gradient_of(tape, point, weights);
-        point[j] = middle;
-        Values column(point.size());
-        for (std::size_t i = 0; i < point.size(); ++i)
-        {
-            column[i] = (ahead[i] - behind[i]) / (2.0 * size);
-        }
-        columns.push_back(column);
-    }
-    return columns;
-}
-
-Real tolerance(Real difference)
-{
-    return kBound * (1.0 + std::fabs(difference));
-}
-
-bool converged(Real fine, Real coarse)
-{
-    return std::isfinite(fine) && std::fabs(fine - coarse) <= tolerance(fine);
 }
 
 std::size_t check_differences(const Graph &graph,
@@ -273,22 +252,12 @@ Offset vanished(Graph &graph, Offset inner, Offset factor)
 
 Values interior_point(Random &random)
 {
-    Values point;
-    for (Index k = 0; k < kVariables; ++k)
-    {
-        point.push_back(random.uniform(0.1, 2.0));
-    }
-    return point;
+    return uniform_values(random, to_size(kVariables), 0.1, 2.0);
 }
 
 Values random_weights(Random &random, std::size_t size)
 {
-    Values weights;
-    for (std::size_t k = 0; k < size; ++k)
-    {
-        weights.push_back(random.uniform(-2.0, 2.0));
-    }
-    return weights;
+    return uniform_values(random, size, -2.0, 2.0);
 }
 
 Offset wide(Graph &graph, const std::vector<Offset> &x)
@@ -660,6 +629,41 @@ TEST(HessianTest, Masked)
     Hessian hessian(graph, std::span(&root, 1), {}, {env.stream(), tree});
     expect_zero(entry_of(hessian, std::array{2.0, 0.5}, 0, 0));
     expect_zero(entry_of(hessian, std::array{2.0, 0.5}, 1, 0));
+}
+
+TEST(HessianTest, Steep)
+{
+    Env env;
+    TimingTree tree;
+    Graph graph;
+    const std::vector<Offset> x = variables(graph, 2);
+    const Offset root =
+        graph.add(Operator::Product, 1.0, std::array{x[0], power(graph, x[1], 1.5)});
+    Hessian hessian(graph, std::span(&root, 1), {}, {env.stream(), tree});
+    expect_zero(entry_of(hessian, std::array{2.0, 0.0}, 1, 0));
+}
+
+TEST(HessianTest, Extreme)
+{
+    Env env;
+    TimingTree tree;
+    Graph graph;
+    const Offset x = graph.add_variable(0);
+    const std::array cases{
+        Logarithm{.scale = 1e-150, .factor = 1e175, .point = 1e-75},
+        Logarithm{.scale = 1e100, .factor = 1e-160, .point = 1e50},
+        Logarithm{.scale = 1e-20, .factor = 1e160, .point = 1e-10},
+    };
+    for (const auto &[scale, factor, point] : cases)
+    {
+        SCOPED_TRACE(scale);
+        const Offset inner = graph.add_sum(0.0, std::array{x}, std::array{factor});
+        const Offset log = unary(graph, Operator::Log, inner);
+        const Offset root =
+            graph.add(Operator::Product, 1.0, std::array{constant(graph, scale), log});
+        Hessian hessian(graph, std::span(&root, 1), {}, {env.stream(), tree});
+        EXPECT_NEAR(entry_of(hessian, std::array{point}, 0, 0), -1.0, kRounding);
+    }
 }
 
 TEST(HessianTest, Undefined)

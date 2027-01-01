@@ -426,6 +426,16 @@ inline Real coordinate(Random &random)
     return random.uniform(-0.5, 2.0);
 }
 
+inline std::vector<Real> uniform_values(Random &random, std::size_t size, Real low, Real high)
+{
+    std::vector<Real> values;
+    for (std::size_t k = 0; k < size; ++k)
+    {
+        values.push_back(random.uniform(low, high));
+    }
+    return values;
+}
+
 inline std::vector<Real> random_point(Random &random)
 {
     std::vector<Real> point;

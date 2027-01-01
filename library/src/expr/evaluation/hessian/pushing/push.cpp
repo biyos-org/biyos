@@ -5,10 +5,10 @@
 #include "core/numeric/tolerances.hpp"
 #include "core/numeric/zero.hpp"
 #include "expr/evaluation/derivatives/value.hpp"
+#include "expr/evaluation/hessian/bends.hpp"
 #include "expr/evaluation/hessian/pattern.hpp"
 #include "expr/evaluation/hessian/pushing/lists.hpp"
 #include "expr/evaluation/hessian/pushing/walk.hpp"
-#include "expr/evaluation/hessian/tangents.hpp"
 #include "expr/tape/tape.hpp"
 
 #include <algorithm>
@@ -32,6 +32,7 @@ struct Widest
     std::size_t ids;
     std::size_t operands;
     std::size_t bends;
+    std::size_t factors;
 };
 
 struct Push
@@ -42,13 +43,17 @@ struct Push
 
 Widest widest_of(std::span<const Elimination> eliminations) noexcept
 {
-    Widest widest{.capacity = 0, .ids = 0, .operands = 0, .bends = 0};
+    Widest widest{.capacity = 0, .ids = 0, .operands = 0, .bends = 0, .factors = 0};
     for (const Elimination &elimination : eliminations)
     {
         widest.capacity = (std::max)(widest.capacity, to_size(elimination.lists.back()));
         widest.ids = (std::max)(widest.ids, elimination.lists.size() - 1);
         widest.operands = (std::max)(widest.operands, elimination.operands.size());
         widest.bends = (std::max)(widest.bends, std::size_t{elimination.bends.back()});
+        for (const Node &node : elimination.nodes)
+        {
+            widest.factors = (std::max)(widest.factors, std::size_t{node.end - node.begin});
+        }
     }
     return widest;
 }
@@ -228,7 +233,7 @@ void scatter(const Push &push, std::uint32_t row, std::span<Real> parts) noexcep
 
 }
 
-PushSpace space_of(const Tape &tape, std::span<const Elimination> eliminations)
+PushSpace space_of(std::span<const Elimination> eliminations)
 {
     const Widest widest = widest_of(eliminations);
     return {
@@ -239,7 +244,7 @@ PushSpace space_of(const Tape &tape, std::span<const Elimination> eliminations)
         .adjoints = std::vector<Real>(widest.ids, 0.0),
         .slopes = std::vector<Real>(widest.operands, 0.0),
         .bends = std::vector<Real>(widest.bends, 0.0),
-        .suffix = std::vector<Real>(widest_product(tape) + 1, 0.0),
+        .suffix = std::vector<Real>(widest.factors + 1, 0.0),
     };
 }
 
