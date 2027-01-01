@@ -4,13 +4,13 @@
 #include "expr/graph/node.hpp"
 #include "expr/graph/uses.hpp"
 #include "graphs.hpp"
+#include "parts.hpp"
 #include "refusal.hpp"
 
 #include <gtest/gtest.h>
 
 #include <algorithm>
 #include <array>
-#include <bit>
 #include <cmath>
 #include <cstddef>
 #include <span>
@@ -19,21 +19,31 @@
 namespace
 {
 
-using biyos::Bits;
 using biyos::Graph;
 using biyos::Index;
 using biyos::kNoRemainder;
-using biyos::LinearTerm;
 using biyos::Offset;
 using biyos::Operator;
 using biyos::Parts;
-using biyos::QuadraticTerm;
 using biyos::Real;
 using biyos::split;
 using biyos::Uses;
 using biyos::test::binary;
+using biyos::test::bits;
+using biyos::test::constant;
+using biyos::test::expect_linear;
+using biyos::test::expect_quadratic;
+using biyos::test::expect_term;
+using biyos::test::expect_whole;
+using biyos::test::ids;
+using biyos::test::parts_of;
+using biyos::test::power;
 using biyos::test::powers;
+using biyos::test::product;
 using biyos::test::refusal;
+using biyos::test::sum;
+using biyos::test::unary;
+using biyos::test::variables;
 
 constexpr Real kHuge = 1e200;
 constexpr Real kLargest = 1e308;
@@ -44,53 +54,12 @@ constexpr Real kNearOne = 1.0000000000000002;
 constexpr Real kAbsorber = 0x1p54;
 constexpr Index kDepth = 100000;
 
-Bits bits(Real value)
-{
-    return std::bit_cast<Bits>(value);
-}
-
-std::vector<Bits> bits(std::span<const Real> values)
-{
-    std::vector<Bits> words;
-    for (const Real value : values)
-    {
-        words.push_back(bits(value));
-    }
-    return words;
-}
-
-std::vector<Offset> ids(std::span<const Offset> nodes)
-{
-    return {nodes.begin(), nodes.end()};
-}
-
 void expect_values(std::span<const Real> found, const std::vector<Real> &wanted)
 {
     ASSERT_EQ(found.size(), wanted.size());
     for (std::size_t k = 0; k < wanted.size(); ++k)
     {
         EXPECT_DOUBLE_EQ(found[k], wanted[k]);
-    }
-}
-
-void expect_linear(const Parts &parts, const std::vector<LinearTerm> &wanted)
-{
-    ASSERT_EQ(parts.linear.size(), wanted.size());
-    for (std::size_t k = 0; k < wanted.size(); ++k)
-    {
-        EXPECT_EQ(parts.linear[k].variable, wanted[k].variable);
-        EXPECT_DOUBLE_EQ(parts.linear[k].coefficient, wanted[k].coefficient);
-    }
-}
-
-void expect_quadratic(const Parts &parts, const std::vector<QuadraticTerm> &wanted)
-{
-    ASSERT_EQ(parts.quadratic.size(), wanted.size());
-    for (std::size_t k = 0; k < wanted.size(); ++k)
-    {
-        EXPECT_EQ(parts.quadratic[k].row, wanted[k].row);
-        EXPECT_EQ(parts.quadratic[k].column, wanted[k].column);
-        EXPECT_DOUBLE_EQ(parts.quadratic[k].coefficient, wanted[k].coefficient);
     }
 }
 
@@ -102,63 +71,11 @@ void expect_alike(const Parts &found, const Parts &wanted)
     EXPECT_EQ(found.remainder, wanted.remainder);
 }
 
-void expect_whole(const Parts &parts, Offset node)
-{
-    EXPECT_EQ(parts.remainder, node);
-    EXPECT_DOUBLE_EQ(parts.constant, 0.0);
-    EXPECT_TRUE(parts.linear.empty());
-    EXPECT_TRUE(parts.quadratic.empty());
-}
-
-Parts parts_of(Graph &graph, Offset node)
-{
-    const Uses uses(graph);
-    return split(graph, uses, std::span(&node, 1)).front();
-}
-
-Offset constant(Graph &graph, Real value)
-{
-    return graph.add(Operator::Constant, value, {});
-}
-
-Offset unary(Graph &graph, Operator op, Offset child)
-{
-    return graph.add(op, std::span(&child, 1));
-}
-
-Offset product(Graph &graph, Real coefficient, const std::vector<Offset> &factors)
-{
-    return graph.add(Operator::Product, coefficient, factors);
-}
-
-Offset power(Graph &graph, Offset base, Real exponent)
-{
-    return graph.add(Operator::ConstantPower, exponent, std::span(&base, 1));
-}
-
-Offset sum(Graph &graph,
-           Real constant,
-           const std::vector<Offset> &terms,
-           const std::vector<Real> &weights)
-{
-    return graph.add_sum(constant, terms, weights);
-}
-
 std::vector<Offset> unit_powers(Graph &graph, Offset base)
 {
     std::vector<Offset> units = powers(graph, base, 1.0);
     units.push_back(power(graph, power(graph, units[1], 1.0), 1.0));
     return units;
-}
-
-std::vector<Offset> variables(Graph &graph, Index n)
-{
-    std::vector<Offset> nodes;
-    for (Index k = 0; k < n; ++k)
-    {
-        nodes.push_back(graph.add_variable(k));
-    }
-    return nodes;
 }
 
 void expect_wrapped(Graph &graph, Offset x, Offset node)
@@ -176,13 +93,7 @@ void expect_wrapped(Graph &graph, Offset x, Offset node)
 
 void expect_pair(Graph &graph, Offset node, Real coefficient)
 {
-    const Offset size = graph.size();
-    const Parts parts = parts_of(graph, node);
-    expect_quadratic(parts, {{.row = 0, .column = 1, .coefficient = coefficient}});
-    EXPECT_DOUBLE_EQ(parts.constant, 0.0);
-    EXPECT_TRUE(parts.linear.empty());
-    EXPECT_EQ(parts.remainder, kNoRemainder);
-    EXPECT_EQ(graph.size(), size);
+    expect_term(graph, node, {.row = 0, .column = 1, .coefficient = coefficient});
 }
 
 void expect_pairs(Graph &graph, const std::vector<Offset> &roots, Real coefficient)
