@@ -46,7 +46,7 @@ jobs:
           ALL: ${{ github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || contains(github.event.pull_request.labels.*.name, 'full-ci') }}
         run: |
           if [ "$ALL" = true ]; then
-            echo 'os=["ubuntu-24.04", "macos-15", "windows-2022"]' >> "$GITHUB_OUTPUT"
+            echo 'os=["ubuntu-24.04", "ubuntu-24.04-arm", "macos-15", "windows-2022"]' >> "$GITHUB_OUTPUT"
           else
             echo 'os=["ubuntu-24.04"]' >> "$GITHUB_OUTPUT"
           fi
@@ -320,7 +320,7 @@ jobs:
           Pkg.add("MathOptInterface")'
       - if: env.RUN == 'true'
         run: julia --project=build/examples examples/test/julia/runtests.jl examples/code/julia
-      - if: env.RUN == 'true' && runner.os == 'Linux' && matrix.julia == '1'
+      - if: env.RUN == 'true' && matrix.os == 'ubuntu-24.04' && matrix.julia == '1'
         run: >-
           julia --project=build/format -e
           'using Pkg; Pkg.add(name="JuliaFormatter", version="2.14.12");
