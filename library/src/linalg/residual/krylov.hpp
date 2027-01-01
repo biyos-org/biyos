@@ -48,7 +48,6 @@ class Krylov
     Block triangle_{0, 0};
     std::vector<Rotation> rotations_;
     std::vector<Real> weights_;
-    std::vector<Real> absolute_;
     std::vector<Real> magnitude_;
 };
 

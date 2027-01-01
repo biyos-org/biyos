@@ -17,6 +17,7 @@ using biyos::Offset;
 using biyos::Real;
 using biyos::linalg::Columns;
 using biyos::linalg::multiply;
+using biyos::linalg::multiply_both;
 using biyos::linalg::multiply_transposed;
 using biyos::test::held;
 using biyos::test::refusal;
@@ -76,6 +77,26 @@ TEST(ColumnTest, Transposed)
     std::vector<Real> y{9.0, 9.0, 9.0};
     multiply_transposed(kColumns, kValues, std::vector<Real>{1.0, 4.0, -2.0}, y);
     EXPECT_EQ(y, (std::vector<Real>{4.0, 0.0, 11.0}));
+}
+
+TEST(ColumnTest, Both)
+{
+    const std::vector<Real> x{1.0, 7.0, -2.0};
+    const std::vector<Real> z{1.0, 4.0, -2.0};
+    std::vector<Real> y(3, 9.0);
+    std::vector<Real> y_sizes(3, 9.0);
+    std::vector<Real> w(3, 9.0);
+    std::vector<Real> w_sizes(3, 9.0);
+    multiply_both(kColumns,
+                  kValues,
+                  x,
+                  z,
+                  {.values = y, .magnitudes = y_sizes},
+                  {.values = w, .magnitudes = w_sizes});
+    EXPECT_EQ(y, (std::vector<Real>{2.0, -6.0, -2.0}));
+    EXPECT_EQ(y_sizes, (std::vector<Real>{2.0, 6.0, 2.0}));
+    EXPECT_EQ(w, (std::vector<Real>{4.0, 0.0, 11.0}));
+    EXPECT_EQ(w_sizes, (std::vector<Real>{4.0, 0.0, 13.0}));
 }
 
 TEST(ColumnTest, Empty)

@@ -16,6 +16,7 @@
 #include "linalg/residual/backward.hpp"
 #include "linalg/residual/symmetric.hpp"
 #include "linalg/sparse/block.hpp"
+#include "linalg/sparse/image.hpp"
 #include "linalg/sparse/matrix.hpp"
 #include "linalg/sparse/pattern.hpp"
 #include "refusal.hpp"
@@ -29,6 +30,7 @@
 #include <memory>
 #include <span>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace
@@ -47,6 +49,7 @@ using biyos::linalg::Backward;
 using biyos::linalg::Block;
 using biyos::linalg::Classic;
 using biyos::linalg::Hints;
+using biyos::linalg::Image;
 using biyos::linalg::LinearSolver;
 using biyos::linalg::Matrix;
 using biyos::linalg::Part;
@@ -138,6 +141,24 @@ class Idle final : public LinearSolver
     bool do_improve() override { return false; }
 };
 
+class Counted
+{
+  public:
+    explicit Counted(const Matrix &matrix) : symmetric_(matrix) {}
+
+    void apply(std::span<const Real> x, const Image &y) const
+    {
+        ++passes_;
+        symmetric_.apply(x, y);
+    }
+
+    Index passes() const { return std::exchange(passes_, 0); }
+
+  private:
+    Symmetric symmetric_;
+    mutable Index passes_ = 0;
+};
+
 class RefineTest : public testing::Test
 {
   protected:
@@ -156,6 +177,15 @@ class RefineTest : public testing::Test
             Symmetric(matrix()).apply(ones.column(j), b.column(j));
         }
         return b;
+    }
+
+    Index passes(const Counted &a)
+    {
+        const Block b = right(1);
+        Block x = filled(size(), 1, 1.0 + kOffset);
+        const Refinement result = classic_.refine(a, *solver_, b, x, capped(1), timing_).front();
+        EXPECT_EQ(result.steps, 1);
+        return a.passes();
     }
 
     Refinement refined(Refining &brick, const Block &b, Block &x, const Settings &settings)
@@ -273,6 +303,38 @@ TEST_F(RefineTest, Close)
     const Refinement result = refined(b, x, settings);
     EXPECT_EQ(result.outcome, Outcome::Converged);
     EXPECT_EQ(result.steps, 1);
+}
+
+TEST_F(RefineTest, Passes)
+{
+    factored(perturbed(matrix()));
+    const Counted a(matrix());
+    classic_.prepare(size(), 1);
+    EXPECT_EQ(passes(a), 3);
+    EXPECT_EQ(passes(a), 2);
+    classic_.forget();
+    EXPECT_EQ(passes(a), 3);
+    classic_.prepare(size(), 1);
+    EXPECT_EQ(passes(a), 3);
+}
+
+TEST_F(RefineTest, Forgotten)
+{
+    Block b(2, 1);
+    b.at(0, 0) = 0x1p-60;
+    b.at(1, 0) = 3.0;
+    Block x(2, 1);
+    x.at(0, 0) = 0.0;
+    x.at(1, 0) = -1.0;
+    unrefined_.prepare(2, 1);
+    for (const Real pivot : {2.0, 8.0})
+    {
+        const Matrix diagonal = assemble(2, {{0, 0, pivot}, {1, 1, -3.0}});
+        unrefined_.forget();
+        const Refinement result =
+            unrefined_.refine(Symmetric(diagonal), *solver_, b, x, defaults_, timing_).front();
+        EXPECT_TRUE(identical(result.backward.omega2, 0x1p-60 / pivot));
+    }
 }
 
 TEST_F(RefineTest, AtTarget)
