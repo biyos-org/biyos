@@ -405,6 +405,20 @@ TEST(TraceTest, Adjoints)
     EXPECT_DOUBLE_EQ(trace.moves[1].adjoint, 1.0);
 }
 
+TEST(TraceTest, Chained)
+{
+    Graph graph;
+    const std::vector<Offset> x = variables(graph, 3);
+    const Offset product = graph.add(Operator::Product, 2.0, x);
+    const Offset root = graph.add_sum(0.0, std::array{product}, std::array{3.0});
+    const Trace trace = trace_at(graph, root, std::array{5.0, 7.0, 11.0});
+    ASSERT_EQ(trace.length, 3U);
+    EXPECT_DOUBLE_EQ(trace.moves[0].adjoint, 3.0);
+    EXPECT_DOUBLE_EQ(trace.moves[0].bends.xy, 22.0);
+    EXPECT_DOUBLE_EQ(trace.moves[1].adjoint, 3.0);
+    EXPECT_DOUBLE_EQ(trace.moves[1].bends.xy, 1.0);
+}
+
 TEST(TraceTest, Flows)
 {
     Graph graph;

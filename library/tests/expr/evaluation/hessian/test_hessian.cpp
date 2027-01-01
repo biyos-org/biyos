@@ -94,6 +94,13 @@ constexpr std::array<Index, 8> kCliques{3, 4, 5, 6, 7, 8, 9, 16};
 constexpr Index kEnds = 9;
 constexpr Index kStem = 64;
 
+struct Weighted
+{
+    Real outer;
+    Real inner;
+    Real last;
+};
+
 struct Logarithm
 {
     Real scale;
@@ -629,6 +636,44 @@ TEST(HessianTest, Masked)
     Hessian hessian(graph, std::span(&root, 1), {}, {env.stream(), tree});
     expect_zero(entry_of(hessian, std::array{2.0, 0.5}, 0, 0));
     expect_zero(entry_of(hessian, std::array{2.0, 0.5}, 1, 0));
+}
+
+TEST(HessianTest, Chained)
+{
+    Env env;
+    TimingTree tree;
+    Graph graph;
+    const std::vector<Offset> x = variables(graph, 3);
+    const std::array cases{
+        Weighted{.outer = 1e200, .inner = 1e-200, .last = 1e150},
+        Weighted{.outer = 1e-200, .inner = 1e200, .last = 1e-150},
+    };
+    for (const auto &[outer, inner, last] : cases)
+    {
+        SCOPED_TRACE(outer);
+        const Offset product = graph.add(Operator::Product, inner, x);
+        const Offset root =
+            graph.add(Operator::Product, 1.0, std::array{constant(graph, outer), product});
+        Hessian hessian(graph, std::span(&root, 1), {}, {env.stream(), tree});
+        EXPECT_NEAR(entry_of(hessian, std::array{1.0, 1.0, last}, 1, 0) / last, 1.0, kRounding);
+    }
+}
+
+TEST(HessianTest, Orders)
+{
+    Env env;
+    TimingTree tree;
+    Graph graph;
+    const std::vector<Offset> x = variables(graph, 3);
+    std::array factors{unary(graph, Operator::Sqrt, x[0]), x[1], x[2]};
+    std::ranges::sort(factors);
+    do
+    {
+        SCOPED_TRACE(testing::PrintToString(factors));
+        const Offset root = graph.add(Operator::Product, 1.0, factors);
+        Hessian hessian(graph, std::span(&root, 1), {}, {env.stream(), tree});
+        EXPECT_TRUE(std::isnan(entry_of(hessian, std::array{0.0, 2.0, 0.0}, 1, 0)));
+    } while (std::ranges::next_permutation(factors).found);
 }
 
 TEST(HessianTest, Steep)
