@@ -26,9 +26,11 @@
 #include "linalg/scale/ruiz.hpp"
 #include "linalg/scale/scale.hpp"
 #include "linalg/shelves/shelves.hpp"
+#include "linalg/sparse/norms.hpp"
 #include "linalg/symbolic/analyse.hpp"
 
 #include <array>
+#include <cstddef>
 #include <functional>
 #include <memory>
 #include <utility>
@@ -38,6 +40,11 @@ namespace biyos::linalg
 
 namespace
 {
+
+std::size_t threads_of(const Pool &pool, const Lookup &lookup)
+{
+    return pool.capped(to_size(lookup.options().get_int(Option::Threads)));
+}
 
 std::unique_ptr<Ordering> make_natural(const Lookup &)
 {
@@ -59,11 +66,11 @@ std::unique_ptr<Scaling> make_unscaled(const Lookup &)
     return std::make_unique<Unscaled>();
 }
 
-std::unique_ptr<Scaling> make_ruiz(const Lookup &lookup)
+std::unique_ptr<Scaling> make_ruiz(Pool &pool, const Lookup &lookup)
 {
     const int sweeps = lookup.get_int(Option::ScaleRuizSweeps);
     const Real tolerance = Tolerances(lookup).threshold<Option::ScaleRuizTol>();
-    return std::make_unique<Ruiz>(sweeps, tolerance);
+    return std::make_unique<Ruiz>(sweeps, tolerance, Norms(pool, threads_of(pool, lookup)));
 }
 
 std::unique_ptr<LinearSolver> make_lapack(const Registry &registry, const Lookup &lookup)
@@ -81,9 +88,8 @@ std::unique_ptr<LinearSolver> make_multifrontal(const Registry &registry,
                                 .pivoting = std::make_unique<Threshold>(),
                                 .kernel = registry.select<Kernel>(lookup)};
     const Pivoting::Settings settings = settings_of(Tolerances(lookup));
-    const Index count = lookup.options().get_int(Option::Threads);
     const Threads threads{.pool = pool,
-                          .count = pool.capped(to_size(count)),
+                          .count = threads_of(pool, lookup),
                           .grain = numeric::kGrain};
     return std::make_unique<Multifrontal>(std::move(bricks),
                                           settings,
@@ -123,7 +129,7 @@ void add_bricks(Registry &registry, Pool &pool)
     registry.add<Ordering>("amd", {}, make_amd);
     registry.add<Ordering>("matched", {}, make_matched);
     registry.add<Scaling>("none", {}, make_unscaled);
-    registry.add<Scaling>("ruiz", kRuizOptions, make_ruiz);
+    registry.add<Scaling>("ruiz", kRuizOptions, std::bind_front(make_ruiz, std::ref(pool)));
     registry.add<LinearSolver>("lapack", {}, std::bind_front(make_lapack, std::cref(registry)));
     registry.add<LinearSolver>(
         "multifrontal",

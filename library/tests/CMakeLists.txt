@@ -355,9 +355,11 @@ biyos_add_test(test_linalg
     linalg/test_columns.cpp
     linalg/test_dense.cpp
     linalg/test_matrix.cpp
+    linalg/test_norms.cpp
     linalg/test_order.cpp
     linalg/test_pattern.cpp
     linalg/test_permutation.cpp
+    linalg/test_ranges.cpp
     linalg/test_systems.cpp
     linalg/climb/test_drift.cpp
     linalg/climb/test_ladder.cpp

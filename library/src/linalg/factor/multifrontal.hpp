@@ -16,6 +16,7 @@
 #include "linalg/pivot/pivot.hpp"
 #include "linalg/scale/scale.hpp"
 #include "linalg/shelves/shelves.hpp"
+#include "linalg/sparse/norms.hpp"
 #include "linalg/sparse/pattern.hpp"
 #include "linalg/symbolic/analyse.hpp"
 #include "linalg/symbolic/forest.hpp"
@@ -81,6 +82,7 @@ class Multifrontal final : public LinearSolver
     Index width_ = 1;
     std::optional<Climb> climb_;
     Scale scale_;
+    Norms norms_;
     std::vector<Real> references_;
     std::vector<signed char> signs_;
     int seed_;

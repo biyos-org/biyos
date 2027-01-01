@@ -11,6 +11,7 @@
 #include <cmath>
 #include <cstddef>
 #include <span>
+#include <utility>
 
 namespace biyos::linalg
 {
@@ -30,28 +31,32 @@ Real rescaled(Real factor, Real norm) noexcept
 
 }
 
-Ruiz::Ruiz(int sweeps, Real tolerance) noexcept : sweeps_(sweeps), tolerance_(tolerance) {}
+Ruiz::Ruiz(int sweeps, Real tolerance, Norms norms) noexcept
+    : sweeps_(sweeps), tolerance_(tolerance), norms_(std::move(norms))
+{
+}
 
 Scaling::Capabilities Ruiz::capabilities() const noexcept
 {
     return {.matching = false, .rank = false};
 }
 
-void Ruiz::prepare(Index size, Offset)
+void Ruiz::prepare(Index size, Offset entries)
 {
-    norms_.assign(to_size(size), 0.0);
+    norms_.prepare(size, entries);
+    largest_.assign(to_size(size), 0.0);
     zero_rows_.assign(to_size(size), true);
 }
 
 void Ruiz::fill(const Pattern &pattern, std::span<const Real> values, Scale &scale)
 {
-    if (norms_.size() != to_size(pattern.size()))
+    if (largest_.size() != to_size(pattern.size()))
     {
         throw Error(ErrorKind::Internal, "ruiz scaling", "was not prepared for the matrix");
     }
     for (int sweep = 0; sweep < sweeps_; ++sweep)
     {
-        column_largest(pattern, values, scale.d, Pairing::Chained, norms_);
+        norms_.measure(pattern, values, scale.d, Pairing::Chained, largest_);
         if (sweep == 0)
         {
             mark();
@@ -66,17 +71,17 @@ void Ruiz::fill(const Pattern &pattern, std::span<const Real> values, Scale &sca
 
 void Ruiz::mark()
 {
-    for (std::size_t i = 0; i < norms_.size(); ++i)
+    for (std::size_t i = 0; i < largest_.size(); ++i)
     {
-        zero_rows_[i] = is_zero(norms_[i]);
+        zero_rows_[i] = is_zero(largest_[i]);
     }
 }
 
 bool Ruiz::balanced() const noexcept
 {
-    for (std::size_t i = 0; i < norms_.size(); ++i)
+    for (std::size_t i = 0; i < largest_.size(); ++i)
     {
-        if (!zero_rows_[i] && std::abs(norms_[i] - 1.0) > tolerance_)
+        if (!zero_rows_[i] && std::abs(largest_[i] - 1.0) > tolerance_)
         {
             return false;
         }
@@ -86,9 +91,9 @@ bool Ruiz::balanced() const noexcept
 
 void Ruiz::rescale(std::span<Real> d) const noexcept
 {
-    for (std::size_t i = 0; i < norms_.size(); ++i)
+    for (std::size_t i = 0; i < largest_.size(); ++i)
     {
-        d[i] = rescaled(d[i], norms_[i]);
+        d[i] = rescaled(d[i], largest_[i]);
     }
 }
 

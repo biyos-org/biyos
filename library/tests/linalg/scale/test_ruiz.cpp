@@ -2,6 +2,7 @@
 
 #include "core/env/env.hpp"
 #include "core/env/error.hpp"
+#include "core/env/pool.hpp"
 #include "core/numbers.hpp"
 #include "core/numeric/tolerances.hpp"
 #include "core/options/lookup.hpp"
@@ -11,6 +12,7 @@
 #include "linalg/scale/scale.hpp"
 #include "linalg/sparse/block.hpp"
 #include "linalg/sparse/matrix.hpp"
+#include "linalg/sparse/norms.hpp"
 #include "refusal.hpp"
 #include "scalings.hpp"
 #include "systems.hpp"
@@ -33,11 +35,13 @@ using biyos::ErrorKind;
 using biyos::Index;
 using biyos::Lookup;
 using biyos::Option;
+using biyos::Pool;
 using biyos::Real;
 using biyos::to_size;
 using biyos::Tolerances;
 using biyos::linalg::Block;
 using biyos::linalg::Matrix;
+using biyos::linalg::Norms;
 using biyos::linalg::Ruiz;
 using biyos::linalg::Scale;
 using biyos::test::assemble;
@@ -110,6 +114,12 @@ Real default_tolerance()
     return defaults().get_double(Option::ScaleRuizTol);
 }
 
+Ruiz made(int sweeps, Real tolerance)
+{
+    static Pool pool;
+    return {sweeps, tolerance, Norms(pool, 1)};
+}
+
 Real chained(int sweeps)
 {
     return std::pow(10.0, 1.0 - std::ldexp(1.0, 1 - sweeps));
@@ -148,7 +158,7 @@ TEST(RuizTest, Balanced)
 {
     for (const System &system : unbalanced())
     {
-        Ruiz ruiz(default_sweeps(), default_tolerance());
+        Ruiz ruiz = made(default_sweeps(), default_tolerance());
         const Scale scale = scaled(ruiz, system.matrix);
         EXPECT_TRUE(balanced(norms_of(system.dense, scale.d), default_tolerance()));
     }
@@ -165,7 +175,7 @@ TEST(RuizTest, Unbalanced)
 
 TEST(RuizTest, Exact)
 {
-    Ruiz ruiz(default_sweeps(), default_tolerance());
+    Ruiz ruiz = made(default_sweeps(), default_tolerance());
     EXPECT_TRUE(close(scaled(ruiz, small()).d, std::vector<Real>{0.5, 0.25, 2.0}));
     EXPECT_FALSE(ruiz.capabilities().matching);
     EXPECT_FALSE(ruiz.capabilities().rank);
@@ -175,7 +185,7 @@ TEST(RuizTest, Sweeps)
 {
     for (int sweeps = 1; sweeps <= 5; ++sweeps)
     {
-        Ruiz ruiz(sweeps, default_tolerance());
+        Ruiz ruiz = made(sweeps, default_tolerance());
         const std::vector<Real> expected{chained(sweeps), 0.1, 0.1};
         EXPECT_TRUE(close(scaled(ruiz, chain()).d, expected));
     }
@@ -183,15 +193,15 @@ TEST(RuizTest, Sweeps)
 
 TEST(RuizTest, Tolerance)
 {
-    Ruiz loose(default_sweeps(), 15.0);
-    Ruiz tight(default_sweeps(), 14.5);
+    Ruiz loose = made(default_sweeps(), 15.0);
+    Ruiz tight = made(default_sweeps(), 14.5);
     EXPECT_TRUE(same(scaled(loose, small()).d, std::vector<Real>{1.0, 1.0, 1.0}));
     EXPECT_TRUE(close(scaled(tight, small()).d, std::vector<Real>{0.5, 0.25, 2.0}));
 }
 
 TEST(RuizTest, Zero)
 {
-    Ruiz ruiz(default_sweeps(), default_tolerance());
+    Ruiz ruiz = made(default_sweeps(), default_tolerance());
     EXPECT_TRUE(close(scaled(ruiz, zero_row(4.0)).d, std::vector<Real>{1.0, 0.5}));
     scaled(ruiz, unit());
     EXPECT_TRUE(same(unprepared(ruiz, zero_row(1.005)).d, std::vector<Real>{1.0, 1.0}));
@@ -199,7 +209,7 @@ TEST(RuizTest, Zero)
 
 TEST(RuizTest, Underflow)
 {
-    Ruiz ruiz(default_sweeps(), default_tolerance());
+    Ruiz ruiz = made(default_sweeps(), default_tolerance());
     const Scale scale = scaled(ruiz, underflow());
     const Real lifted = scale.d[3] * std::sqrt(std::numeric_limits<Real>::denorm_min());
     const std::vector<Real> relative{scale.d[0] / chained(default_sweeps()),
@@ -212,7 +222,7 @@ TEST(RuizTest, Underflow)
 
 TEST(RuizTest, Extreme)
 {
-    Ruiz ruiz(default_sweeps(), default_tolerance());
+    Ruiz ruiz = made(default_sweeps(), default_tolerance());
     const Scale scale = scaled(ruiz, extreme());
     const std::vector<Real> relative{scale.d[0] / 1e-150, scale.d[1] / 1e-150, scale.d[2] / 1e300};
     EXPECT_TRUE(std::ranges::all_of(scale.d, normal));
@@ -221,7 +231,7 @@ TEST(RuizTest, Extreme)
 
 TEST(RuizTest, Unprepared)
 {
-    Ruiz ruiz(default_sweeps(), default_tolerance());
+    Ruiz ruiz = made(default_sweeps(), default_tolerance());
     const auto bare = [&] { unprepared(ruiz, small()); };
     const std::string message = "internal error: ruiz scaling: was not prepared for the matrix";
     EXPECT_EQ(failure(bare, ErrorKind::Internal), message);
@@ -235,7 +245,7 @@ TEST(RuizTest, SelectedSweeps)
 {
     const auto env = linalg_env();
     env->options().set_int(Option::ScaleRuizSweeps, 2);
-    Ruiz ruiz(2, default_tolerance());
+    Ruiz ruiz = made(2, default_tolerance());
     EXPECT_TRUE(same(scaled(*selected(*env), chain()).d, scaled(ruiz, chain()).d));
 }
 

@@ -383,6 +383,7 @@ add_library(biyos_internal ${internal_kind}
     linalg/sparse/partner.cpp
     linalg/sparse/pattern.cpp
     linalg/sparse/permutation.cpp
+    linalg/sparse/ranges.cpp
     linalg/symbolic/analyse.cpp
     linalg/symbolic/assembly.cpp
     linalg/symbolic/columns/adjacency.cpp
