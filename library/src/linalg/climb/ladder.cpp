@@ -27,17 +27,6 @@ Offset over(Offset work, Offset least) noexcept
 
 }
 
-void Ladder::Mean::add(Offset cost) noexcept
-{
-    sum = saturated_sum(sum, cost);
-    ++count;
-}
-
-Offset Ladder::Mean::of(Offset unseen) const noexcept
-{
-    return count == 0 ? unseen : sum / count + (sum % count == 0 ? 0 : 1);
-}
-
 void Ladder::Recent::add(Offset cost) noexcept
 {
     before = last.value_or(cost);
@@ -57,18 +46,22 @@ void Ladder::prepare(const symbolic::Load &planned) noexcept
 
 void Ladder::serve(Index sides, Offset solves) noexcept
 {
-    asked_.add(sides);
+    if (sides > 0)
+    {
+        sides_ = (sides + idle_) / (1 + idle_);
+    }
     if (weak_ && sides > 0)
     {
         side_.add(solves / sides);
     }
+    idle_ = sides > 0 ? 0 : idle_ + 1;
     const Offset cost = weak_ ? saturated_sum(work_, solves) : strict_.total(sides);
     waste_ = saturated_sum(waste_, over(cost, planned_.total(sides)));
 }
 
 void Ladder::weigh(const symbolic::Load &strict) noexcept
 {
-    overruns_ = strict.total(sides()) > price() ? overruns_ + 1 : 0;
+    overruns_ = strict.total(sides_) > price() ? overruns_ + 1 : 0;
     strict_ = strict;
     waste_ = weak_ ? 0 : waste_;
     weak_ = false;
@@ -79,7 +72,7 @@ void Ladder::climbed(Offset work, bool trusted) noexcept
     Recent &costs = trusted ? good_ : bad_;
     costs.add(work);
     streak_ = trusted == trusted_ ? streak_ + 1 : 1;
-    losses_ = trusted && climb() <= strict_.total(sides()) ? 0 : losses_ + 1;
+    losses_ = trusted && climb() <= strict_.total(sides_) ? 0 : losses_ + 1;
     waste_ = trusted && weak_ ? waste_ : 0;
     trusted_ = trusted;
     weak_ = trusted;
@@ -97,7 +90,7 @@ Offset Ladder::price() const noexcept
 
 numeric::Quota Ladder::quota() const noexcept
 {
-    return {.growth = over(price(), planned_.total(sides())), .sides = sides()};
+    return {.growth = over(price(), planned_.total(sides_)), .sides = sides_};
 }
 
 bool Ladder::dear() const noexcept
@@ -107,16 +100,11 @@ bool Ladder::dear() const noexcept
     return weak_ ? gains && spared : gains || !spared;
 }
 
-Offset Ladder::sides() const noexcept
-{
-    return asked_.of(0);
-}
-
 Offset Ladder::climb() const noexcept
 {
     const symbolic::Load recent{.factor = good_.mean(planned_.factor),
                                 .side = side_.mean(planned_.side)};
-    return recent.total(sides());
+    return recent.total(sides_);
 }
 
 Offset Ladder::stake() const noexcept
@@ -127,7 +115,7 @@ Offset Ladder::stake() const noexcept
 
 Offset Ladder::gain() const noexcept
 {
-    return over(strict_.total(sides()), climb());
+    return over(strict_.total(sides_), climb());
 }
 
 Offset Ladder::patience() const noexcept

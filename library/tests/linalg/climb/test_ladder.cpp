@@ -2,6 +2,7 @@
 
 #include "core/numbers.hpp"
 #include "core/numeric/limits.hpp"
+#include "linalg/symbolic/merge.hpp"
 
 #include <gtest/gtest.h>
 
@@ -16,6 +17,7 @@ using biyos::kLargestOffset;
 using biyos::Offset;
 using biyos::Real;
 using biyos::linalg::Ladder;
+using biyos::linalg::symbolic::Load;
 
 constexpr Real kFirst = 0x1p-26;
 constexpr Real kSecond = 0x1p-16;
@@ -180,9 +182,14 @@ TEST(LadderTest, Asked)
 {
     Ladder ladder = prepared();
     EXPECT_EQ(ladder.quota().sides, 0);
-    for (const Index sides : {0, 4, 0, 5})
+    for (const Index sides : {2, 2, 2, 2, 12})
     {
-        ladder.weigh({.factor = kPlanned, .side = kSide});
+        ladder.serve(sides, sides * kSide);
+        EXPECT_EQ(ladder.quota().sides, sides);
+    }
+    for (const Index sides : {0, 0, 7})
+    {
+        EXPECT_EQ(ladder.quota().sides, 12);
         ladder.serve(sides, sides * kSide);
     }
     EXPECT_EQ(ladder.quota().sides, 3);
@@ -274,6 +281,19 @@ TEST(LadderTest, Return)
     EXPECT_FALSE(ladder.dear());
     ladder.weigh({.factor = 100 * kPlanned});
     EXPECT_LE(climbs(ladder, work), first);
+}
+
+TEST(LadderTest, Overruns)
+{
+    const Offset work = 6 * kPlanned / 5;
+    const Load strict{.factor = kPlanned, .side = 10 * kPlanned};
+    Ladder ladder = prepared();
+    ladder.weigh({.factor = kPlanned, .side = kSide});
+    ladder.serve(10, 10 * kSide);
+    ladder.weigh(strict);
+    const int first = climbs(ladder, work);
+    ladder.weigh(strict);
+    EXPECT_GT(climbs(ladder, work), 3 * first / 2);
 }
 
 TEST(LadderTest, Served)

@@ -28,15 +28,6 @@ class Ladder
     std::optional<Real> next(Real weak, std::optional<Real> drift, Real u) noexcept;
 
   private:
-    struct Mean
-    {
-        Offset sum = 0;
-        Index count = 0;
-
-        void add(Offset cost) noexcept;
-        Offset of(Offset unseen) const noexcept;
-    };
-
     struct Recent
     {
         std::optional<Offset> last;
@@ -46,7 +37,6 @@ class Ladder
         Offset mean(Offset unseen) const noexcept;
     };
 
-    Offset sides() const noexcept;
     Offset climb() const noexcept;
     Offset stake() const noexcept;
     Offset gain() const noexcept;
@@ -59,7 +49,8 @@ class Ladder
     Recent good_;
     Recent bad_;
     Recent side_;
-    Mean asked_;
+    Offset sides_ = 0;
+    Index idle_ = 0;
     Index streak_ = 0;
     Index overruns_ = 0;
     Index losses_ = 0;
