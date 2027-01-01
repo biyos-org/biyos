@@ -17,7 +17,6 @@ namespace biyos::linalg::quotient
 namespace
 {
 
-constexpr Index kNone = -1;
 constexpr double kDenseScale = 100.0;
 
 }

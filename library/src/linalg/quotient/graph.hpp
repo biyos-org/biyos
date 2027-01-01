@@ -10,6 +10,8 @@
 namespace biyos::linalg::quotient
 {
 
+inline constexpr Index kNone = -1;
+
 enum class State : std::uint8_t
 {
     Variable,
