@@ -21,6 +21,7 @@ namespace biyos::linalg
 void Window::Room::prepare(Index largest)
 {
     permutation.assign(to_size(largest), 0);
+    places.assign(to_size(largest), 0);
     panel.assign(to_size(kPending) * to_size(largest), 0.0);
     exchanges.prepare(largest);
 }
@@ -28,11 +29,20 @@ void Window::Room::prepare(Index largest)
 Window::Window(Kernel &kernel, Tile<Real> front, Index summed, Room &room)
     : kernel_(kernel), front_(front),
       permutation_(std::span(room.permutation).first(to_size(summed))),
+      places_(std::span(room.places).first(to_size(summed))),
       panel_(room.panel, {front.rows(), kPending}, (std::max)(front.rows(), 1)),
       exchanges_(room.exchanges)
 {
     exchanges_.start();
     std::iota(permutation_.begin(), permutation_.end(), Index{0});
+    std::iota(places_.begin(), places_.end(), Index{0});
+}
+
+Window::Change Window::change() const
+{
+    const Shape shape{front_.rows(), first_ - last_};
+    return {.left = front_.part(0, last_, shape),
+            .right = panel_.part(0, pending() - shape.columns, shape)};
 }
 
 void Window::open(Index count)
@@ -70,6 +80,7 @@ void Window::eliminate(const Diagonal &d)
     const Tile<Real> inside = front_.part(0, 0, {front_.rows(), end_});
     const Tile<Real> copies = panel_.part(0, pending(), {front_.rows(), size});
     apply_pivot(kernel_, inside, first_, d, copies);
+    last_ = first_;
     first_ += size;
 }
 
@@ -87,6 +98,7 @@ void Window::skip()
         std::ranges::fill(panel_.column(pending()), 0.0);
     }
     ++first_;
+    last_ = first_;
 }
 
 void Window::flush()
@@ -99,6 +111,7 @@ void Window::flush()
                       panel_.part(end_, 0, {rest.columns, pending()}));
     }
     base_ = first_;
+    last_ = first_;
 }
 
 void Window::close()
@@ -125,6 +138,8 @@ void Window::swap(Index i, Index j)
     interchange(front_.part(base_, base_, open), i - base_, j - base_);
     exchanges_.defer(front_, i, j, base_);
     std::swap(permutation_[to_size(i)], permutation_[to_size(j)]);
+    places_[to_size(permutation_[to_size(i)])] = i;
+    places_[to_size(permutation_[to_size(j)])] = j;
     for (Index q = 0; q < pending(); ++q)
     {
         std::swap(panel_.at(i, q), panel_.at(j, q));

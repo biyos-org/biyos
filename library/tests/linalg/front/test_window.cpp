@@ -163,6 +163,7 @@ class Compared
 
     Window &window() { return window_; }
     Block &front() { return front_; }
+    const Block &eager() const { return eager_.front; }
     bool done() const { return window_.first() == summed_; }
     Index held() const { return window_.end() - window_.first(); }
 
@@ -394,6 +395,46 @@ TEST(WindowTest, Opened)
         pair.expect_current();
     }
     pair.expect_whole();
+}
+
+TEST(WindowTest, Places)
+{
+    Engine engine(8);
+    Compared pair(dominant(engine, kLong.rows), kLong.summed);
+    const Window &window = pair.window();
+    pair.bring(0);
+    pair.eliminate(1);
+    pair.bring(7);
+    pair.bring(9);
+    pair.exchange(1, 2);
+    EXPECT_EQ(window.column_at(1), 9);
+    for (Index c = 0; c < kLong.rows; ++c)
+    {
+        EXPECT_EQ(window.place_of(window.column_at(c)), c);
+    }
+    EXPECT_EQ(window.place_of(kLong.summed), kLong.summed);
+}
+
+TEST(WindowTest, Change)
+{
+    Engine engine(9);
+    Compared pair(dominant(engine, kLong.rows), kLong.summed);
+    for (const Index size : {1, 2})
+    {
+        pair.bring(kLong.summed - 1);
+        pair.bring(kLong.summed - 2);
+        const Block before = pair.eager();
+        pair.eliminate(size);
+        const Window::Change change = pair.window().change();
+        for (Index j = pair.window().first(); j < kLong.summed; ++j)
+        {
+            const Real want = before.at(kLong.rows - 1, j) - pair.eager().at(kLong.rows - 1, j);
+            EXPECT_NEAR(change.at(kLong.rows - 1, j), want, kRounding * kLong.rows);
+        }
+    }
+    pair.bring(kLong.summed - 1);
+    pair.skip();
+    EXPECT_EQ(pair.window().change().left.columns(), 0);
 }
 
 TEST(WindowTest, Refused)

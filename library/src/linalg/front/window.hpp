@@ -17,9 +17,26 @@ class Window
   public:
     static constexpr Index kPending = 32;
 
+    struct Change
+    {
+        Tile<const Real> left;
+        Tile<const Real> right;
+
+        Real at(Index i, Index j) const noexcept
+        {
+            Real sum = 0.0;
+            for (Index q = 0; q < left.columns(); ++q)
+            {
+                sum += left.at(i, q) * right.at(j, q);
+            }
+            return sum;
+        }
+    };
+
     struct Room
     {
         std::vector<Index> permutation;
+        std::vector<Index> places;
         std::vector<Real> panel;
         Exchanges exchanges;
 
@@ -30,6 +47,18 @@ class Window
 
     Index first() const noexcept { return first_; }
     Index end() const noexcept { return end_; }
+
+    Index column_at(Index place) const noexcept
+    {
+        return place < summed() ? permutation_[to_size(place)] : place;
+    }
+
+    Index place_of(Index column) const noexcept
+    {
+        return column < summed() ? places_[to_size(column)] : column;
+    }
+
+    Change change() const;
 
     void open(Index count);
     Index bring(Index c);
@@ -59,9 +88,11 @@ class Window
     Kernel &kernel_;
     Tile<Real> front_;
     std::span<Index> permutation_;
+    std::span<Index> places_;
     Tile<Real> panel_;
     Exchanges &exchanges_;
     Index base_ = 0;
+    Index last_ = 0;
     Index first_ = 0;
     Index end_ = 0;
 };
