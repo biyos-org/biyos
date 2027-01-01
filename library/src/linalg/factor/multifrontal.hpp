@@ -1,6 +1,5 @@
 #pragma once
 
-#include "core/events/stream.hpp"
 #include "core/numbers.hpp"
 #include "core/timing/timer.hpp"
 #include "linalg/dense/tile.hpp"
@@ -8,7 +7,7 @@
 #include "linalg/kernel/kernel.hpp"
 #include "linalg/numeric/census.hpp"
 #include "linalg/numeric/entries.hpp"
-#include "linalg/numeric/solve/sweep.hpp"
+#include "linalg/numeric/solve/substitution.hpp"
 #include "linalg/numeric/solve/work.hpp"
 #include "linalg/order/order.hpp"
 #include "linalg/pivot/pivot.hpp"
@@ -62,9 +61,7 @@ class Multifrontal final : public LinearSolver
     Permutation order_of(const Pattern &pattern, const Hints &hints, Timing timing);
     symbolic::Statistics statistics_of(Report::Claim claim);
     void rescale(std::span<const Real> values, Timing timing);
-    void widen(Index width, Stream stream);
-    void lower(numeric::Sweep &sweep, Tile<Real> block, const Timing &timing);
-    void upper(numeric::Sweep &sweep, Tile<Real> block, const Timing &timing);
+    numeric::Substitution substitution() noexcept;
 
     Bricks bricks_;
     Pivoting::Settings settings_;
