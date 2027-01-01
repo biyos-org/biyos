@@ -81,6 +81,7 @@ using biyos::solver::nlp::Presolved;
 using biyos::solver::nlp::Problem;
 using biyos::solver::nlp::Referee;
 using biyos::stopping::Check;
+using biyos::stopping::Misses;
 using biyos::stopping::Policy;
 using biyos::stopping::Record;
 using biyos::test::adapted;
@@ -339,7 +340,7 @@ TEST_F(AuditTest, Referee)
     Problem problem = adapt();
     Court court = convene(problem, reduction_of(loose()), lookup);
     const Point point{.x = kWideColumn, .rows = {0.0}, .bounds = {0.0, 0.0}};
-    const Error error = caught([&] { court.referee.verify(point); });
+    const Error error = caught([&] { court.referee.verify(point, Misses::Counted); });
     EXPECT_EQ(error.kind(), ErrorKind::Internal);
 }
 
@@ -354,7 +355,8 @@ TEST_F(AuditTest, Policies)
     Iterate iterate(court.form.counts(), Blocks(court.form).size());
     iterate.x = kWideColumn;
     EXPECT_FALSE(court.referee.judge(iterate).accepted);
-    EXPECT_NE(court.referee.verify(court.referee.recover(iterate)).claim, biyos::Claim::None);
+    const auto verified = court.referee.verify(court.referee.recover(iterate), Misses::Counted);
+    EXPECT_NE(verified.report.claim, biyos::Claim::None);
 }
 
 TEST_F(AuditTest, Ruling)

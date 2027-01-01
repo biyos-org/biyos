@@ -61,6 +61,7 @@ using biyos::ipm::Violation;
 using biyos::stopping::Complementarity;
 using biyos::stopping::Entry;
 using biyos::stopping::Feasibility;
+using biyos::stopping::Gaps;
 using biyos::stopping::Multipliers;
 using biyos::stopping::Record;
 using biyos::stopping::scaled_by;
@@ -436,10 +437,41 @@ TEST_F(ResidualTest, Sum)
 {
     Quadratic problem = known();
     Form built = form(problem);
-    const Run result = run(built, solution(built), 0.25);
-    EXPECT_NEAR(*result.record.gap, (2.0 + 0.5 + 0.7) * 1e-8, kRounding);
+    Iterate iterate = solution(built);
+    iterate.x[0] -= 1e-3;
+    iterate.x[2] += 2e-3;
+    const Run result = run(built, iterate, 0.25);
+    EXPECT_NEAR(*result.record.gap, 0.5 * 1e-3 + 2.0 * 2e-3, kRounding);
+    EXPECT_NEAR(result.record.missed.total, 0.7 * 2e-3 + 1.5 * 1e-3, kRounding);
+    EXPECT_NEAR(result.record.missed.largest, 0.7 * 2e-3, kRounding);
     EXPECT_EQ(*result.record.scales.objective, result.values.objective);
     EXPECT_EQ(result.record.pairs, 7);
+}
+
+TEST_F(ResidualTest, HeldGap)
+{
+    Quadratic problem = known();
+    Form built = form(problem);
+    run(built, solution(built), 0.25);
+    EXPECT_NEAR(recorder->held_gap(), (2.0 + 0.5 + 0.7) * 1e-8, kRounding);
+}
+
+TEST_F(ResidualTest, Priced)
+{
+    Quadratic problem = known();
+    Form built = form(problem);
+    Iterate iterate = solution(built);
+    iterate.x[0] += 1e-3;
+    const Run result = run(built, iterate, 0.0);
+    EXPECT_EQ(recorder->net().x, (std::vector<Real>{-0.5, 0.0, 2.0}));
+    EXPECT_EQ(recorder->net().s, (std::vector<Real>{0.7, 0.0, 0.0}));
+    EXPECT_NEAR(result.record.missed.total, (0.5 + 1.5) * 1e-3, kRounding);
+    Iterate prices = iterate;
+    prices.w[1] *= 2.0;
+    prices.lambda[0] *= 2.0;
+    const Gaps gaps = recorder->priced(prices);
+    EXPECT_EQ(recorder->net().x[0], -0.5);
+    EXPECT_NEAR(gaps.missed.total, 2.0 * (0.5 + 1.5) * 1e-3, kRounding);
 }
 
 TEST_F(ResidualTest, Sign)

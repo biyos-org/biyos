@@ -200,6 +200,11 @@ void Blocks::loosen(const Form &form) noexcept
     orthant_->loosen(form);
 }
 
+void Blocks::tighten(const Form &form) noexcept
+{
+    orthant_->tighten(form);
+}
+
 std::vector<Real> Blocks::least(const Form &form, Real mu) const
 {
     std::vector<Real> least = orthant_->least(form, mu);

@@ -122,7 +122,6 @@ using biyos::ipm::MultiplierStarts;
 using biyos::ipm::Outcome;
 using biyos::ipm::Probe;
 using biyos::ipm::Problem;
-using biyos::ipm::relaxed_lower;
 using biyos::ipm::Resumed;
 using biyos::ipm::roles_of;
 using biyos::ipm::Ruling;
@@ -151,6 +150,7 @@ using biyos::stopping::kComplementarity;
 using biyos::stopping::kFeasibility;
 using biyos::stopping::kStationarity;
 using biyos::stopping::Measures;
+using biyos::stopping::Misses;
 using biyos::stopping::slots_of;
 using biyos::stopping::threshold_of;
 using biyos::stopping::Verdict;
@@ -215,6 +215,8 @@ constexpr Real kShare = 1e-2;
 constexpr Real kLarge = 10.0;
 constexpr std::size_t kMoves = 200;
 constexpr std::string_view kMoved = "the bounds at the point move within the feasibility tolerance";
+constexpr std::string_view kBack =
+    "the bounds the point crosses move back within the gap tolerance";
 constexpr std::string_view kRested = "the last steps prove no progress";
 constexpr std::string_view kRefused = "the line search found no acceptable step";
 constexpr Index kAlways = 100;
@@ -1133,7 +1135,9 @@ class Strict final : public Exit
     Ruling judge(const Iterate &iterate) override
     {
         const Real product = iterate.w[0] * (iterate.x[0] - lower_);
-        return {.accepted = product <= kStrict, .threshold = kStrict};
+        return {.accepted = std::abs(product) <= kStrict,
+                .excused = product <= kStrict,
+                .threshold = kStrict};
     }
 
   private:
@@ -1247,6 +1251,21 @@ class EngineTest : public testing::Test
                       deadline,
                       timing);
         return engine.run(start, 0, referee);
+    }
+
+    Outcome closed(Problem &problem)
+    {
+        Form form = Form::build(problem, lookup, timing);
+        const Deadline deadline(lookup, env.clock(), env.interrupt());
+        Engine engine(form,
+                      roles_of(env.registry(), lookup, form, timing),
+                      env.registry(),
+                      lookup,
+                      Stopping::Auto,
+                      slots_of(Stopping::Auto),
+                      deadline,
+                      timing);
+        return engine.run(Reals{1.0}, 0, nullptr);
     }
 
     Reals selected(Problem &problem, const Outcome &outcome)
@@ -1371,9 +1390,20 @@ TEST_F(EngineTest, Ruled)
 {
     options.set_int(Option::IterationLimit, 100);
     Quadratic problem = ray(kSteep);
-    Strict referee(relaxed_lower(0.0, {}, Tolerances(lookup)));
+    Strict referee(0.0);
     const Outcome outcome = solve(problem, {1.0}, &referee);
     expect_local(outcome);
+}
+
+TEST_F(EngineTest, Crossed)
+{
+    Quadratic problem = ray(kSteep);
+    const Outcome outcome = closed(problem);
+    expect_local(outcome);
+    EXPECT_EQ(outcome.misses, Misses::Counted);
+    EXPECT_LE(kSteep * std::abs(outcome.iterate.x[0]), Tolerances(lookup).gap().relative);
+    ASSERT_FALSE(messages.empty());
+    EXPECT_EQ(messages[0].text, kBack);
 }
 
 TEST_F(EngineTest, Rulings)

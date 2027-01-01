@@ -58,6 +58,7 @@ using biyos::ipm::Carrier;
 using biyos::ipm::Conic;
 using biyos::ipm::Form;
 using biyos::ipm::kNone;
+using biyos::ipm::Pressure;
 using biyos::ipm::Problem;
 using biyos::ipm::reduce;
 using biyos::ipm::Relaxed;
@@ -524,6 +525,61 @@ TEST_F(FormTest, Capped)
     const std::vector<Real> x{-0.999 * kEdge, 0.5};
     EXPECT_TRUE(built.loosen(x, std::vector<Real>{0.5}, s, tolerances));
     EXPECT_EQ(built.relaxed().x.lower[0], -kEdge);
+}
+
+TEST_F(FormTest, Tightened)
+{
+    Quadratic problem = sample();
+    Form built = form(problem);
+    const Tolerances tolerances{Lookup(options)};
+    std::vector<Real> s{0.0, 1.0};
+    ASSERT_TRUE(built.loosen(kInside, std::vector<Real>{3.0 + 1e-6, 0.0, 4.0}, s, tolerances));
+    std::vector<Real> x{1.0 + 9e-9, 0.0};
+    s = {-1.0 - 9e-9, 1.0};
+    const std::vector<Real> net{-1e6, 0.0};
+    const std::vector<Real> rows{1e6, 0.0};
+    const std::vector<Real> lambda{-1e6, 0.0, 0.0};
+    const Pressure pressure{.x = net, .s = rows, .lambda = lambda, .absorbed = 1e-4};
+    const Relaxed before = built.relaxed();
+    EXPECT_TRUE(built.tighten(x, s, pressure));
+    const Relaxed &relaxed = built.relaxed();
+    EXPECT_DOUBLE_EQ(relaxed.x.upper[0], 1.0 + 1e-10);
+    EXPECT_EQ(relaxed.x.lower, before.x.lower);
+    EXPECT_DOUBLE_EQ(relaxed.s.lower[0], -1.0 - 1e-10);
+    EXPECT_EQ(relaxed.s.upper, before.s.upper);
+    EXPECT_DOUBLE_EQ(relaxed.targets[0], 3.0 + 1e-10);
+    EXPECT_LT(x[0], 1.0);
+    EXPECT_GT(s[0], -1.0);
+    EXPECT_EQ(x[1], 0.0);
+    EXPECT_EQ(s[1], 1.0);
+    const std::vector<Real> held = x;
+    EXPECT_FALSE(built.tighten(x, s, {.x = net, .s = rows, .lambda = lambda, .absorbed = 2e-4}));
+    EXPECT_EQ(x, held);
+}
+
+TEST_F(FormTest, TightenedNarrow)
+{
+    Quadratic problem = bounded({{.lower = 1.0, .upper = 1.0 + 1e-9}});
+    Form built = form(problem);
+    std::vector<Real> x{1.0 + 1e-8};
+    const std::vector<Real> net{-1e6};
+    EXPECT_TRUE(built.tighten(x, {}, {.x = net, .s = {}, .lambda = {}, .absorbed = 1e-5}));
+    EXPECT_GT(x[0], built.relaxed().x.lower[0]);
+    EXPECT_LT(x[0], built.relaxed().x.upper[0]);
+}
+
+TEST_F(FormTest, TightenedTold)
+{
+    Shaped shaped;
+    box(shaped);
+    Form built = form(shaped);
+    std::vector<Real> x{0.5, 1.0};
+    std::vector<Real> s{0.5};
+    const std::vector<Real> net{0.0, -1e6};
+    const std::vector<Real> none{0.0};
+    EXPECT_TRUE(built.tighten(x, s, {.x = net, .s = none, .lambda = none, .absorbed = 1e-4}));
+    EXPECT_EQ(shaped.held.upper[2], built.relaxed().x.upper[1]);
+    EXPECT_DOUBLE_EQ(shaped.held.upper[2], 1.0 + 1e-10);
 }
 
 TEST_F(FormTest, Adopted)

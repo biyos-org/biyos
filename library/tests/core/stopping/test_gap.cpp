@@ -83,6 +83,18 @@ TEST_F(GapTest, Options)
     EXPECT_EQ(check(gapped(5e-7, 1e3)).verdict, Verdict::Passed);
 }
 
+TEST_F(GapTest, Missed)
+{
+    Record record = gapped(6e-9, 0.5);
+    record.missed = {.largest = 1e-9, .total = 3e-9};
+    EXPECT_EQ(check(record).value, 6e-9 + 3e-9);
+    EXPECT_EQ(check(record).verdict, Verdict::Passed);
+    record.missed.total = 6e-9;
+    EXPECT_EQ(check(record).verdict, Verdict::Failed);
+    record.missed.total = kInfinity;
+    EXPECT_EQ(check(record).verdict, Verdict::Failed);
+}
+
 TEST_F(GapTest, Unfilled)
 {
     Record record = gapped(0.0, 1.0);

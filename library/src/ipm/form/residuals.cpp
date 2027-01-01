@@ -350,7 +350,7 @@ void measure_rounding(const Form &form,
 Recorder::Recorder(const Form &form, const Blocks &blocks, const Tolerances &tolerances)
     : form_(form), blocks_(blocks), tolerances_(tolerances), linear_(form.linear()),
       x_(form.original().variables.own.size()), u_(to_size(blocks.size())),
-      gaps_(to_size(blocks.size())), net_(parts_of(form.counts())),
+      gaps_(to_size(blocks.size())), net_(parts_of(form.counts())), prices_(net_),
       charges_(to_size(form.counts().slacks)), margins_(charges_.size()),
       farkas_{.rows = std::vector<Real>(to_size(form.counts().rows)),
               .residual = std::vector<Real>(to_size(form.counts().variables))},
@@ -377,9 +377,43 @@ Real Recorder::charge() noexcept
     const std::span<const Index> members = form_.layout().rows.members;
     for (std::size_t k = 0; k < members.size(); ++k)
     {
-        charges_[k] = stopping::product_of(rows_[to_size(members[k])], net_.s[k]);
+        const Entry &row = rows_[to_size(members[k])];
+        const bool missed = stopping::missed(row, net_.s[k]);
+        charges_[k] = missed ? 0.0 : stopping::product_of(row, net_.s[k]);
     }
     return linalg::infinity_norm(charges_);
+}
+
+Real Recorder::held_gap() const noexcept
+{
+    return linalg::one_norm(gaps_);
+}
+
+const Parts &Recorder::net() const noexcept
+{
+    return net_;
+}
+
+stopping::Gaps Recorder::priced(const Iterate &prices) noexcept
+{
+    blocks_.multiply_transposed(prices.w, prices_.x, prices_.s);
+    return gaps_of(prices_, prices.lambda);
+}
+
+stopping::Gaps Recorder::gaps_of(const Parts &net, std::span<const Real> lambda) const noexcept
+{
+    const Layout &layout = form_.layout();
+    stopping::Gaps gaps;
+    for (std::size_t j = 0; j < net.x.size(); ++j)
+    {
+        add(gaps, bounds_[to_size(layout.variables.members[j])], net.x[j]);
+    }
+    for (std::size_t i = 0; i < rows_.size(); ++i)
+    {
+        const Index slot = layout.rows.slots[i];
+        add(gaps, rows_[i], slot == kNone ? lambda[i] : net.s[to_size(slot)]);
+    }
+    return gaps;
 }
 
 stopping::Record Recorder::beyond(stopping::Record record,
@@ -400,6 +434,7 @@ stopping::Record Recorder::beyond(stopping::Record record,
     record.stationarity = stationarity_of(residuals.dual, rounding.dual);
     record.complementarity = linalg::excess_norm(gaps_, rounding.gaps);
     record.charge = linalg::excess_norm(charges_, margins_);
+    record.missed = {};
     return record;
 }
 
@@ -497,12 +532,14 @@ stopping::Record Recorder::record(const Values &values,
     blocks_.select(iterate.x, iterate.s, u_);
     blocks_.gaps(u_, iterate.w, 0.0, gaps_);
     blocks_.multiply_transposed(iterate.w, net_.x, net_.s);
+    const stopping::Gaps gaps = gaps_of(net_, iterate.lambda);
     return {.bounds = bounds_,
             .rows = rows_,
             .stationarity = stationarity_of(residuals.dual),
             .complementarity = linalg::infinity_norm(gaps_),
             .charge = charge(),
-            .gap = linalg::one_norm(gaps_),
+            .gap = gaps.inside.total,
+            .missed = gaps.missed,
             .pairs = blocks_.size(),
             .ray = linear_ ? std::optional(ray_of(values, iterate)) : std::nullopt,
             .scales = {.gradient = linalg::infinity_norm(values.gradient),

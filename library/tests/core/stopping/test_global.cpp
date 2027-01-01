@@ -262,6 +262,18 @@ TEST_F(GlobalTest, GapRechecked)
     expect(policy.recheck(record_of(kMet)), TerminationStatus::Optimal, Claim::Global);
 }
 
+TEST_F(GlobalTest, Rechecked)
+{
+    const Lookup lookup(options_);
+    Policy policy(env_.registry(), lookup, global_preset());
+    TimingTree tree;
+    Report report = policy.decide(record_of(kApart), Timing{env_.stream(), tree});
+    interrupt_.request();
+    policy.recheck(record_of(kMet), report);
+    expect(report, TerminationStatus::Optimal, Claim::Global);
+    expect(policy.recheck(record_of(kApart)), TerminationStatus::LocallySolved, Claim::Local);
+}
+
 TEST_F(GlobalTest, LimitKept)
 {
     const Lookup lookup(options_);

@@ -3,6 +3,7 @@
 #include "core/bricks/registry.hpp"
 #include "core/env/env.hpp"
 #include "core/env/status.hpp"
+#include "core/events/event.hpp"
 #include "core/numbers.hpp"
 #include "core/numeric/limits.hpp"
 #include "core/numeric/tolerances.hpp"
@@ -44,6 +45,7 @@
 #include "solver/search/solve.hpp"
 
 #include <memory>
+#include <optional>
 #include <span>
 #include <utility>
 #include <vector>
@@ -237,12 +239,20 @@ class Appraiser final : public ipm::Exit
     Claim appraise(const ipm::Outcome &outcome) override
     {
         const Timer timer(timing_.stream, timing_.tree, kSolver, "appraise");
-        return result(outcome).claim;
+        return appraised(outcome).result.claim;
     }
 
     Result result(const ipm::Outcome &outcome);
 
   private:
+    struct Appraisal
+    {
+        Result result;
+        std::optional<nlp::Excuse> excuse;
+    };
+
+    Appraisal appraised(const ipm::Outcome &outcome);
+
     const Root &root_;
     const Lookup &lookup_;
     nlp::Referee &referee_;
@@ -252,14 +262,24 @@ class Appraiser final : public ipm::Exit
 
 Result Appraiser::result(const ipm::Outcome &outcome)
 {
+    Appraisal appraisal = appraised(outcome);
+    if (appraisal.excuse)
+    {
+        referee_.note(*appraisal.excuse, EventLevel::Warning);
+    }
+    return std::move(appraisal.result);
+}
+
+Appraiser::Appraisal Appraiser::appraised(const ipm::Outcome &outcome)
+{
     nlp::Problem &problem = root_.problem;
     Report report = outcome.report;
     Point point = referee_.recover(outcome);
     certify(report, point, root_.model, problem, problem.variable_bounds(), lookup_, timing_);
-    const Report verified = referee_.verify(point);
-    const Real objective = problem.sense() * referee_.settle(point, verified);
+    const nlp::Verified verified = referee_.verify(point, outcome.misses);
+    const Real objective = problem.sense() * referee_.settle(point, verified.report);
     nlp::cut(point, root_.lifted.prefix);
-    report = stopping::merged(verified, report);
+    report = stopping::merged(verified.report, report);
     const Solved solved{.problem = problem, .point = point, .objective = objective};
     const Real bound = claimant_.claim(report, solved);
     if (stopping::converged(report))
@@ -268,7 +288,8 @@ Result Appraiser::result(const ipm::Outcome &outcome)
         const Claim warrant = warrant_of(problem, root_.model, point.x, tolerances, timing_);
         stopping::restrain(report, warrant);
     }
-    return result_of(std::move(point), objective, bound, std::move(report));
+    return {.result = result_of(std::move(point), objective, bound, std::move(report)),
+            .excuse = verified.excuse};
 }
 
 Result continuous(const Root &root, const Method &method, const Deadline &deadline, Timing timing)

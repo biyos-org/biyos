@@ -15,14 +15,20 @@ class Fallback
   public:
     bool held() const noexcept;
     bool spent(Index iteration) const noexcept;
+    bool excused() const noexcept;
     Claim claim() const noexcept;
-    void hold(Outcome outcome, Claim claim) noexcept;
+    const Iterate &iterate() const noexcept;
+    void hold(Outcome outcome, Claim claim, Index limit) noexcept;
+    void swap(Outcome &outcome) noexcept;
+    void allow(Index limit) noexcept;
+    void extend(Index limit) noexcept;
     Outcome take(const stopping::Report &last, Index iterations);
 
   private:
     std::optional<Outcome> outcome_;
     Claim claim_ = Claim::None;
     Index limit_ = 0;
+    bool extended_ = false;
 };
 
 }

@@ -96,7 +96,8 @@ std::optional<ipm::Outcome> judge(const Model &model,
         return std::nullopt;
     }
     const Point &point = referee.recover(iterate);
-    const Ending ending = ending_of(referee.verify(point), problem, point);
+    const Report verified = referee.verify(point, stopping::Misses::Excused).report;
+    const Ending ending = ending_of(verified, problem, point);
     if (ending == kMissed && !refutable(model, problem.variable_bounds()))
     {
         return std::nullopt;
@@ -111,7 +112,9 @@ std::optional<ipm::Outcome> judge(const Model &model,
     Report report = policy.decide(record, timing);
     report.status = ending.status;
     report.claim = ending.claim;
-    return ipm::Outcome{.iterate = std::move(iterate), .report = std::move(report)};
+    return ipm::Outcome{.iterate = std::move(iterate),
+                        .report = std::move(report),
+                        .misses = stopping::Misses::Excused};
 }
 
 }

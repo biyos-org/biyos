@@ -1,9 +1,11 @@
 #pragma once
 
 #include "core/numbers.hpp"
+#include "core/numeric/limits.hpp"
 #include "quadratic.hpp"
 #include "shaped.hpp"
 
+#include <cstddef>
 #include <vector>
 
 namespace biyos::test
@@ -42,5 +44,18 @@ Quadratic clash();
 Quadratic saddle();
 Quadratic tables();
 void cone(Shaped &shaped);
+
+template <class Kind = Quadratic> Kind ray_row(Real cost, std::size_t others = 0)
+{
+    std::vector<Bound> variables(1 + others, {.lower = 0.0, .upper = kInfinity});
+    variables.front().lower = -kInfinity;
+    std::vector<Real> costs(1 + others, 1.0);
+    costs.front() = cost;
+    std::vector<Real> unit(1 + others, 0.0);
+    unit.front() = 1.0;
+    const std::vector<Row> rows{{.function = {.linear = unit, .quadratic = {}},
+                                 .bound = {.lower = 0.0, .upper = kInfinity}}};
+    return {{.linear = costs, .quadratic = {}}, variables, rows};
+}
 
 }

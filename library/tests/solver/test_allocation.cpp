@@ -172,9 +172,15 @@ TEST(AllocationTest, Recheck)
     biyos::solver::nlp::Expansion expansion(form, presolved);
     biyos::solver::nlp::Recheck recheck(problem, biyos::test::measured(model, evaluation, lookup));
     biyos::stopping::Policy policy(env.registry(), lookup, Stopping::Kkt);
-    recheck.verify(expansion.point_of(outcome.iterate), policy, timing);
+    recheck.verify(expansion.point_of(outcome.iterate),
+                   biyos::stopping::Misses::Counted,
+                   policy,
+                   timing);
     const std::size_t first = allocations();
-    recheck.verify(expansion.point_of(outcome.iterate), policy, timing);
+    recheck.verify(expansion.point_of(outcome.iterate),
+                   biyos::stopping::Misses::Counted,
+                   policy,
+                   timing);
     EXPECT_EQ(allocations(), first);
 }
 
@@ -195,9 +201,9 @@ TEST(AllocationTest, Measure)
     const biyos::solver::Point point{.x = {2.0, 0.0, 2.0, 0.0},
                                      .rows = {0.0, 1.0},
                                      .bounds = {0.0, 0.0, 0.0, 0.0}};
-    recheck.verify(point, policy, timing);
+    recheck.verify(point, biyos::stopping::Misses::Counted, policy, timing);
     const std::size_t first = allocations();
-    recheck.verify(point, policy, timing);
+    recheck.verify(point, biyos::stopping::Misses::Counted, policy, timing);
     EXPECT_EQ(allocations(), first);
 }
 

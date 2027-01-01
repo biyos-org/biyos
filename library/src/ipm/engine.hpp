@@ -31,6 +31,7 @@
 #include "linalg/factor/factor.hpp"
 
 #include <memory>
+#include <optional>
 #include <span>
 #include <string>
 #include <string_view>
@@ -57,6 +58,7 @@ Roles roles_of(const Registry &registry, const Lookup &lookup, const Form &form,
 struct Ruling
 {
     bool accepted = false;
+    bool excused = false;
     Real threshold = kInfinity;
 };
 
@@ -120,6 +122,7 @@ class Engine
 
     Problem *elastic();
     void place(std::span<const Real> start);
+    void search(bool going);
     bool opened();
     bool next();
     bool decided();
@@ -127,9 +130,31 @@ class Engine
     bool refuses();
     bool concluded();
     bool passed() const noexcept;
-    bool closed() const noexcept;
+    bool closed(const stopping::Record &record) const noexcept;
+    bool halted() const noexcept;
     bool expired() const noexcept;
+    bool admitted();
+    bool ended();
+    bool reopened();
+    Real gap_of(const stopping::Record &record) const;
+    bool stands();
+    void back();
+    void narrow();
+    bool answered();
+    void compare();
+    bool reached() const;
+    bool matched();
+    bool crossed();
+    void improve();
+    Outcome found() const;
+    void fill(Outcome &outcome) const;
     void keep();
+    void sharpen();
+    bool absorbs(const stopping::Products &missed) const;
+    void tighten();
+    void resettle();
+    Real quota() const;
+    void take_record();
     Claim appraised(const Outcome &outcome);
     void check();
     stopping::Measures measured() const;
@@ -149,6 +174,8 @@ class Engine
     Subproblem subproblem() const noexcept;
     void target();
     Real sigma() const noexcept;
+    Shift floored(Shift shift) const noexcept;
+    Real owed() const noexcept;
     void follow(Shift shift);
     void renew();
     void reweight();
@@ -200,13 +227,18 @@ class Engine
     const Registry &registry_;
     const Lookup &lookup_;
     Stopping preset_;
+    Stopping aim_;
+    stopping::Misses misses_ = stopping::Misses::Excused;
     stopping::Policy policy_;
     stopping::Record record_;
+    stopping::Record whole_;
+    Real least_ = kInfinity;
     stopping::Measures measures_{};
     std::vector<Real> u_;
     std::vector<Real> du_;
     Former former_;
     Fallback fallback_;
+    std::optional<Outcome> closer_;
     Rest rest_;
     Response response_;
     std::unique_ptr<Recovery> recovery_;
@@ -222,6 +254,7 @@ class Engine
     Length row_length_;
     bool affine_;
     bool exited_ = false;
+    bool unsettled_ = false;
     bool refused_ = false;
     bool restored_ = false;
     bool trouble_ = false;

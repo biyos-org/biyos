@@ -61,6 +61,37 @@ bool loosen_upper(Real &held, const Miss &miss, const Tolerances &tolerances) no
     return true;
 }
 
+Real tighten_lower(Real &held, Real bound, Real multiplier, Real absorbed) noexcept
+{
+    Real mirrored = -held;
+    const Real moved = tighten_upper(mirrored, -bound, -multiplier, absorbed);
+    held = -mirrored;
+    return moved;
+}
+
+Real tighten_upper(Real &held, Real bound, Real multiplier, Real absorbed) noexcept
+{
+    const Real move = held - bound;
+    if (!bounded(bound) || !(-multiplier * move > absorbed))
+    {
+        return 0.0;
+    }
+    const Real former = held;
+    held = bound + absorbed / -multiplier;
+    return former - held;
+}
+
+bool tighten_target(Real &held, Real bound, Real multiplier, Real absorbed) noexcept
+{
+    const Real move = held - bound;
+    if (!(std::abs(multiplier * move) > absorbed))
+    {
+        return false;
+    }
+    held = bound + std::copysign(absorbed / std::abs(multiplier), move);
+    return true;
+}
+
 bool loosen_target(Real &held, const Miss &miss, const Tolerances &tolerances) noexcept
 {
     const Real allowance = tolerances.allowance(miss.bound, miss.own);

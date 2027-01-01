@@ -455,8 +455,8 @@ TEST_F(FreeTest, LinearClass)
     const Trace found = solve(coupled(linear()));
     const Tolerances tolerances{Lookup(env.options())};
     EXPECT_EQ(base.result.claim, Claim::Global);
-    EXPECT_EQ(found.result.termination, TerminationStatus::LocallySolved);
-    EXPECT_EQ(found.result.claim, Claim::Local);
+    EXPECT_EQ(found.result.termination, TerminationStatus::Optimal);
+    EXPECT_EQ(found.result.claim, Claim::Global);
     EXPECT_TRUE(tolerances.approx_equal(found.result.objective, base.result.objective));
 }
 

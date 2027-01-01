@@ -182,6 +182,26 @@ void Orthant::loosen(const Form &form) noexcept
     }
 }
 
+void Orthant::tighten(const Form &form) noexcept
+{
+    const std::span<Real> bounds = offsets();
+    std::size_t at = 0;
+    for (const Side &side : sides_of(form))
+    {
+        for (const Index k : side.finite)
+        {
+            const Real bound = side.bound[to_size(k)];
+            const Real least = side.sign * (bound - bounds[at]);
+            if (least > Tolerances::bound_move(bound))
+            {
+                bounds[at] = bound;
+                moved_[at] = false;
+            }
+            ++at;
+        }
+    }
+}
+
 std::vector<Real> Orthant::least(const Form &form, Real mu) const
 {
     std::vector<Real> least;

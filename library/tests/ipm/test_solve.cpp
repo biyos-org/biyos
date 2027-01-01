@@ -289,15 +289,20 @@ class Shapes final : public Exit
 class Restarted final : public Exit
 {
   public:
-    explicit Restarted(const std::vector<std::string> &messages) : messages_(messages) {}
+    Restarted(const std::vector<std::string> &messages, Ruling ruling)
+        : messages_(messages), ruling_(ruling)
+    {
+    }
 
     Ruling judge(const Iterate &) override
     {
-        return {.accepted = std::ranges::find(messages_, kMoved) != messages_.end()};
+        const bool restarted = std::ranges::find(messages_, kMoved) != messages_.end();
+        return restarted ? ruling_ : Ruling{};
     }
 
   private:
     const std::vector<std::string> &messages_;
+    Ruling ruling_;
 };
 
 class SolveTest : public testing::Test
@@ -529,13 +534,17 @@ TEST_F(SolveTest, Accepted)
 {
     refuse(kAlways);
     Quadratic problem = capped();
-    Form built = form(problem);
-    Restarted referee(messages);
-    const Outcome outcome = solve(built, &referee);
-    EXPECT_EQ(count(kMoved), 1);
-    EXPECT_EQ(count(kSettled), 1);
-    EXPECT_EQ(count(kRefused), 0);
-    EXPECT_TRUE(outcome.stuck.empty());
+    for (const Ruling ruling : {Ruling{.accepted = true}, Ruling{.excused = true}})
+    {
+        messages.clear();
+        Form built = form(problem);
+        Restarted referee(messages, ruling);
+        const Outcome outcome = solve(built, &referee);
+        EXPECT_EQ(count(kMoved), 1);
+        EXPECT_EQ(count(kSettled), 1);
+        EXPECT_EQ(count(kRefused), 0);
+        EXPECT_TRUE(outcome.stuck.empty());
+    }
 }
 
 TEST_F(SolveTest, Stopped)
