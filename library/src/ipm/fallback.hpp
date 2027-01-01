@@ -16,7 +16,7 @@ class Fallback
     bool held() const noexcept;
     bool spent(Index iteration) const noexcept;
     Claim claim() const noexcept;
-    void hold(Outcome outcome, Claim claim) noexcept;
+    void hold(Outcome outcome, Claim claim, Index limit) noexcept;
     Outcome take(const stopping::Report &last, Index iterations);
 
   private:

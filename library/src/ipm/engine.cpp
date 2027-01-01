@@ -287,7 +287,7 @@ void Engine::keep()
 {
     Outcome first{.iterate = iterate_, .report = *report_, .iterations = iteration_};
     const Claim claim = appraised(first);
-    fallback_.hold(std::move(first), claim);
+    fallback_.hold(std::move(first), claim, claim == Claim::Global ? iteration_ : 2 * iteration_);
     if (!fallback_.spent(iteration_))
     {
         debug(timing_.stream, "the convergence tests pass and the gap is still open");

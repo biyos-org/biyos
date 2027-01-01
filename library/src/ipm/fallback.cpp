@@ -17,7 +17,7 @@ bool Fallback::held() const noexcept
 
 bool Fallback::spent(Index iteration) const noexcept
 {
-    return held() && (claim_ == Claim::Global || iteration >= limit_);
+    return held() && iteration >= limit_;
 }
 
 Claim Fallback::claim() const noexcept
@@ -25,9 +25,9 @@ Claim Fallback::claim() const noexcept
     return claim_;
 }
 
-void Fallback::hold(Outcome outcome, Claim claim) noexcept
+void Fallback::hold(Outcome outcome, Claim claim, Index limit) noexcept
 {
-    limit_ = 2 * outcome.iterations;
+    limit_ = limit;
     claim_ = claim;
     outcome_ = std::move(outcome);
 }

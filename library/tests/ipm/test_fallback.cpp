@@ -218,7 +218,7 @@ TEST_F(FallbackTest, Taken)
 {
     Fallback fallback;
     EXPECT_FALSE(fallback.held());
-    fallback.hold(found_at(1.0, 4), Claim::Local);
+    fallback.hold(found_at(1.0, 4), Claim::Local, 8);
     EXPECT_TRUE(fallback.held());
     EXPECT_FALSE(fallback.spent(7));
     EXPECT_TRUE(fallback.spent(8));
