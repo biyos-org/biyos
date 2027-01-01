@@ -87,11 +87,10 @@ void Walk::visit(Index node)
 {
     const std::size_t base = base_of(node);
     const std::span<Live> tail = std::span(live_).subspan(base);
-    const Offset below = at(node).contribution();
     advance(at(node).stop, tail);
     bases_[to_size(node)] = base;
     nodes_[to_size(node)].pending =
-        !settled(node) && held_by(node, tail) <= below * (below + 1) / 2;
+        !settled(node) && replaces(held_by(node, tail), at(node).contribution());
     list(node, tail);
     carry(node, base);
 }
@@ -154,6 +153,16 @@ void Walk::carry(Index node, std::size_t base)
     }
 }
 
+}
+
+Offset triangle_of(Index order) noexcept
+{
+    return Offset{order} * (Offset{order} + 1) / 2;
+}
+
+bool replaces(Offset held, Index below) noexcept
+{
+    return held <= triangle_of(below);
 }
 
 Sources::Sources(std::vector<Offset> starts, std::vector<Source> items) noexcept

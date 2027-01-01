@@ -32,6 +32,7 @@ using biyos::linalg::symbolic::Fronts;
 using biyos::linalg::symbolic::kRoot;
 using biyos::linalg::symbolic::Node;
 using biyos::linalg::symbolic::postpone;
+using biyos::linalg::symbolic::replaces;
 using biyos::linalg::symbolic::Source;
 using biyos::linalg::symbolic::Sources;
 using biyos::linalg::symbolic::Tree;
@@ -226,6 +227,14 @@ TEST_F(SourceTest, Exact)
     EXPECT_GT(seen_.chained, 0);
     EXPECT_GT(seen_.split, 0);
     EXPECT_GT(seen_.settled, 0);
+}
+
+TEST_F(SourceTest, Replaced)
+{
+    EXPECT_TRUE(replaces(0, 0));
+    EXPECT_FALSE(replaces(1, 0));
+    EXPECT_TRUE(replaces(10, 4));
+    EXPECT_FALSE(replaces(11, 4));
 }
 
 TEST_F(SourceTest, Empty)
