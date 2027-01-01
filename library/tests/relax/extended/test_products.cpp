@@ -170,10 +170,10 @@ TEST(LiftTest, ConstantFactor)
 TEST(LiftTest, ScaledSquare)
 {
     Model model = plane();
-    add_expression(model, square(model, product(model, {leaf(model, 1)}, -3.0)), {});
+    add_expression(model, square(model, product(model, {shifted(model, 1)}, -3.0)), {});
     const auto [columns, forms] = lift(model);
-    EXPECT_EQ(factors_of(columns, 2), (Factors{1, 1}));
-    EXPECT_EQ(terms_of(forms[0]), (Terms{{2, 9.0}}));
+    EXPECT_EQ(factors_of(columns, 3), (Factors{2, 2}));
+    EXPECT_EQ(terms_of(forms[0]), (Terms{{3, 9.0}}));
 }
 
 TEST(LiftTest, UnitPower)
