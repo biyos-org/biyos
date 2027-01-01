@@ -307,6 +307,11 @@ bool Tolerances::refinable(Real growth) noexcept
     return growth * kEpsilon <= kHalfDigits;
 }
 
+Real Tolerances::half_digits(Real magnitude) noexcept
+{
+    return std::isfinite(magnitude) ? kHalfDigits * std::abs(magnitude) : 0.0;
+}
+
 bool Tolerances::exceeds(Noisy a, Noisy b) noexcept
 {
     return !(a.value - b.value <= a.noise + b.noise);

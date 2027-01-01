@@ -83,6 +83,55 @@ void add_terms(const linalg::Columns &columns,
     }
 }
 
+void row_terms(const Form &form,
+               const Values &values,
+               const Iterate &iterate,
+               std::span<Real> out) noexcept
+{
+    expand(form.layout().rows, iterate.s, form.relaxed().targets, out);
+    for (std::size_t i = 0; i < out.size(); ++i)
+    {
+        out[i] = std::abs(values.rows[i]) + std::abs(out[i]);
+    }
+    add_terms(form.jacobian_pattern(), values.jacobian, iterate.x, out);
+}
+
+void column_terms(const Form &form,
+                  const Values &values,
+                  const Iterate &iterate,
+                  std::span<Real> sums) noexcept
+{
+    const linalg::Columns &columns = form.jacobian_pattern();
+    for (Index j = 0; j < columns.width(); ++j)
+    {
+        Real &sum = sums[to_size(j)];
+        sum = std::abs(sum) + std::abs(values.gradient[to_size(j)]);
+        const Offset end = columns.starts()[to_size(j) + 1];
+        for (Offset p = columns.starts()[to_size(j)]; p < end; ++p)
+        {
+            const std::size_t at = to_size(p);
+            sum += std::abs(values.jacobian[at] * iterate.lambda[to_size(columns.rows()[at])]);
+        }
+    }
+}
+
+void slack_terms(const Form &form, const Iterate &iterate, std::span<Real> sums) noexcept
+{
+    const std::span<const Index> members = form.layout().rows.members;
+    for (std::size_t k = 0; k < sums.size(); ++k)
+    {
+        sums[k] = std::abs(sums[k]) + std::abs(iterate.lambda[to_size(members[k])]);
+    }
+}
+
+void to_noise(const Tolerances &tolerances, std::span<Real> terms) noexcept
+{
+    for (Real &term : terms)
+    {
+        term = tolerances.noise(term);
+    }
+}
+
 void add(Pull &total, const Pull &pull) noexcept
 {
     total.distance += pull.distance;
@@ -164,12 +213,7 @@ Real Violation::noise(const Form &form,
                       const Iterate &iterate,
                       std::span<Real> magnitudes) const noexcept
 {
-    expand(form.layout().rows, iterate.s, form.relaxed().targets, magnitudes);
-    for (std::size_t i = 0; i < magnitudes.size(); ++i)
-    {
-        magnitudes[i] = std::abs(values.rows[i]) + std::abs(magnitudes[i]);
-    }
-    add_terms(form.jacobian_pattern(), values.jacobian, iterate.x, magnitudes);
+    row_terms(form, values, iterate, magnitudes);
     return tolerances_.noise(norm(magnitudes));
 }
 
@@ -241,6 +285,23 @@ void measure(const Form &form,
     primal(form, values.rows, iterate.s, residuals.primal);
     blocks.select(iterate.x, iterate.s, residuals.scratch);
     blocks.gaps(residuals.scratch, iterate.w, mu, residuals.gaps);
+}
+
+void measure_noise(const Form &form,
+                   const Blocks &blocks,
+                   const Values &values,
+                   const Iterate &iterate,
+                   const Tolerances &tolerances,
+                   Residuals &noise) noexcept
+{
+    std::ranges::transform(iterate.w, noise.scratch.begin(), [](Real w) { return std::abs(w); });
+    blocks.multiply_transposed(noise.scratch, noise.dual.x, noise.dual.s);
+    column_terms(form, values, iterate, noise.dual.x);
+    slack_terms(form, iterate, noise.dual.s);
+    row_terms(form, values, iterate, noise.primal);
+    to_noise(tolerances, noise.dual.x);
+    to_noise(tolerances, noise.dual.s);
+    to_noise(tolerances, noise.primal);
 }
 
 Recorder::Recorder(const Form &form, const Blocks &blocks, const Tolerances &tolerances)

@@ -234,7 +234,8 @@ constexpr std::array kTable{
         .name = "la_refine",
         .scope = Scope::Model,
         .rule = StringRule{.default_value = "classic"},
-        .doc = "The refinement of a solve: none or classic.",
+        .doc = "The refinement of a solve: none or classic. In a step of the interior point method "
+               "whose constraints are regularised, classic goes on with GMRES.",
         .versions = {.since = {0, 1, 0}},
     },
     OptionSpec{
@@ -250,7 +251,7 @@ constexpr std::array kTable{
         .name = "la_refineratio",
         .scope = Scope::Model,
         .rule = DoubleRule{.default_value = 0.5, .lower = 0.0, .upper = 1.0},
-        .doc = "Largest ratio of two successive backward errors that keeps the refinement going.",
+        .doc = "Largest ratio of successive backward errors that keeps classic refinement going.",
         .versions = {.since = {0, 1, 0}},
     },
     OptionSpec{
@@ -258,7 +259,8 @@ constexpr std::array kTable{
         .name = "la_refinecap",
         .scope = Scope::Model,
         .rule = IntRule{.default_value = 10, .lower = 0},
-        .doc = "Largest number of steps of the refinement of a solve.",
+        .doc = "Largest number of steps of the refinement of a solve. An interior point method "
+               "reserves two vectors a step, for at most 30 steps.",
         .versions = {.since = {0, 1, 0}},
     },
     OptionSpec{

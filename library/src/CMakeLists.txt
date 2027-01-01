@@ -264,6 +264,7 @@ add_library(biyos_internal ${internal_kind}
     ipm/newton/border.cpp
     ipm/newton/constraints.cpp
     ipm/newton/entries.cpp
+    ipm/newton/leeway.cpp
     ipm/newton/refiner.cpp
     ipm/newton/scaling.cpp
     ipm/newton/slacks.cpp
@@ -352,6 +353,8 @@ add_library(biyos_internal ${internal_kind}
     linalg/refine/none.cpp
     linalg/refine/refine.cpp
     linalg/residual/backward.cpp
+    linalg/residual/judge.cpp
+    linalg/residual/krylov.cpp
     linalg/residual/residual.cpp
     linalg/residual/symmetric.cpp
     linalg/scale/none.cpp
@@ -376,6 +379,7 @@ add_library(biyos_internal ${internal_kind}
     linalg/symbolic/stack.cpp
     linalg/symbolic/statistics.cpp
     linalg/symbolic/supernodes.cpp
+    linalg/vector/axpy.cpp
     linalg/vector/blend.cpp
     linalg/vector/norm.cpp
     model/compare/compare.cpp

@@ -3,6 +3,7 @@
 #include "core/env/error.hpp"
 #include "core/numbers.hpp"
 #include "core/numeric/finite.hpp"
+#include "core/numeric/tolerances.hpp"
 #include "core/options/options.hpp"
 #include "core/options/text.hpp"
 #include "core/timing/timer.hpp"
@@ -14,6 +15,7 @@
 #include "ipm/newton/border.hpp"
 #include "ipm/newton/constraints.hpp"
 #include "ipm/newton/entries.hpp"
+#include "ipm/newton/leeway.hpp"
 #include "ipm/newton/refiner.hpp"
 #include "ipm/newton/scaling.hpp"
 #include "ipm/newton/systems.hpp"
@@ -128,8 +130,10 @@ linalg::Report failed()
 
 Normal::Normal(std::unique_ptr<linalg::Refining> refining,
                linalg::Refining::Settings settings,
+               Tolerances tolerances,
                std::optional<Index> threshold)
-    : refiner_(std::move(refining), settings), failed_(failed()), threshold_(threshold)
+    : Kkt(tolerances), refiner_(std::move(refining), settings), failed_(failed()),
+      threshold_(threshold)
 {
 }
 
@@ -276,7 +280,18 @@ const linalg::Report &Normal::do_factor(linalg::LinearSolver &solver,
     return report.inertia.negative == negatives_ ? report : failed_;
 }
 
+void Normal::do_aim(Delta kept)
+{
+    kept_ = kept;
+}
+
+bool Normal::convex() const noexcept
+{
+    return std::ranges::all_of(diagonal_, [](Real d) { return d >= 0.0; });
+}
+
 std::optional<linalg::Refinement> Normal::do_solve(const Residuals &residuals,
+                                                   const Leeway::Grant *leeway,
                                                    Real mu,
                                                    linalg::LinearSolver &,
                                                    Iterate &direction,
@@ -284,10 +299,12 @@ std::optional<linalg::Refinement> Normal::do_solve(const Residuals &residuals,
 {
     const System system(diagonal_, constraints_, kept_);
     const linalg::Inverse inverse(eliminated_);
-    return refiner_.solve(residuals, mu, linalg::Operator(system), inverse, direction, timing);
+    return refiner_
+        .solve(residuals, leeway, mu, linalg::Operator(system), inverse, direction, timing);
 }
 
 std::optional<linalg::Refinement> Normal::do_refine(const Residuals &residuals,
+                                                    const Leeway::Grant *leeway,
                                                     Real mu,
                                                     linalg::LinearSolver &,
                                                     Iterate &direction,
@@ -295,7 +312,8 @@ std::optional<linalg::Refinement> Normal::do_refine(const Residuals &residuals,
 {
     const System system(diagonal_, constraints_, kept_);
     const linalg::Inverse inverse(eliminated_);
-    return refiner_.refine(residuals, mu, linalg::Operator(system), inverse, direction, timing);
+    return refiner_
+        .refine(residuals, leeway, mu, linalg::Operator(system), inverse, direction, timing);
 }
 
 void Normal::eliminate(std::span<Real> y, Timing timing)

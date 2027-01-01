@@ -7,6 +7,7 @@
 #include "core/timing/timer.hpp"
 #include "linalg/residual/backward.hpp"
 #include "linalg/residual/inverse.hpp"
+#include "linalg/residual/judge.hpp"
 #include "linalg/residual/operator.hpp"
 #include "linalg/residual/residual.hpp"
 #include "linalg/sparse/block.hpp"
@@ -25,6 +26,7 @@ struct Refinement
         Converged,
         Stalled,
         Capped,
+        Refused,
     };
 
     Index steps;
@@ -45,7 +47,7 @@ class Refining : public Brick
         int cap;
     };
 
-    void prepare(Index size, Index columns);
+    void prepare(Index size, Index columns, Index steps = 0);
 
     template <linear_operator A, typename S>
     std::span<const Refinement> refine(const A &a,
@@ -58,6 +60,18 @@ class Refining : public Brick
         return run(Operator(a), Inverse(solver), b, x, settings, timing);
     }
 
+    template <linear_operator A, typename S>
+    Refinement settle(const A &a,
+                      S &solver,
+                      std::span<const Real> b,
+                      const Judge::Leeway &leeway,
+                      std::span<Real> x,
+                      const Settings &settings,
+                      Timing timing)
+    {
+        return run(Operator(a), Inverse(solver), b, leeway, x, settings, timing);
+    }
+
   private:
     std::span<const Refinement> run(const Operator &a,
                                     const Inverse &inverse,
@@ -65,7 +79,14 @@ class Refining : public Brick
                                     Block &x,
                                     const Settings &settings,
                                     Timing timing);
-    virtual void reserve(Index size) = 0;
+    Refinement run(const Operator &a,
+                   const Inverse &inverse,
+                   std::span<const Real> b,
+                   const Judge::Leeway &leeway,
+                   std::span<Real> x,
+                   const Settings &settings,
+                   Timing timing);
+    virtual void reserve(Index size, Index steps) = 0;
     virtual Refinement do_refine(const Operator &a,
                                  const Inverse &inverse,
                                  std::span<const Real> b,
@@ -73,6 +94,14 @@ class Refining : public Brick
                                  const Settings &settings,
                                  Residual &residual,
                                  Timing timing) = 0;
+    virtual Refinement do_settle(const Operator &a,
+                                 const Inverse &inverse,
+                                 std::span<const Real> b,
+                                 const Judge::Leeway &leeway,
+                                 std::span<Real> x,
+                                 const Settings &settings,
+                                 Residual &residual,
+                                 Timing timing);
 
     Residual residual_{0};
     std::vector<Refinement> results_;

@@ -2,6 +2,7 @@
 #include "core/env/env.hpp"
 #include "core/numbers.hpp"
 #include "core/numeric/limits.hpp"
+#include "core/numeric/tolerances.hpp"
 #include "core/options/lookup.hpp"
 #include "core/timing/timer.hpp"
 #include "environment.hpp"
@@ -40,6 +41,7 @@ using biyos::Real;
 using biyos::Timing;
 using biyos::TimingTree;
 using biyos::to_size;
+using biyos::Tolerances;
 using biyos::ipm::Augmented;
 using biyos::ipm::Blocks;
 using biyos::ipm::Correction;
@@ -149,7 +151,9 @@ System::System(Quadratic &problem,
       direction(form.counts(), blocks.size()), residuals(form.counts(), blocks.size()),
       hessian(to_size(form.hessian_pattern().entries())),
       solver(env.registry().make<LinearSolver>(name, lookup)),
-      kkt(env.registry().make<Refining>("classic", lookup), biyos::linalg::settings_of(lookup))
+      kkt(env.registry().make<Refining>("classic", lookup),
+          biyos::linalg::settings_of(lookup),
+          Tolerances(lookup))
 {
     iterate.x.assign(iterate.x.size(), 0.5);
     iterate.w.assign(iterate.w.size(), multiplier);

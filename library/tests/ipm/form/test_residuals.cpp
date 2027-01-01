@@ -48,6 +48,7 @@ using biyos::ipm::Blocks;
 using biyos::ipm::Form;
 using biyos::ipm::Iterate;
 using biyos::ipm::measure;
+using biyos::ipm::measure_noise;
 using biyos::ipm::primal;
 using biyos::ipm::Problem;
 using biyos::ipm::Recorder;
@@ -183,6 +184,27 @@ Iterate relaxed_solution(const Form &form)
     return iterate;
 }
 
+Quadratic boxed()
+{
+    const std::vector<Bound> variables{{.lower = -1.0, .upper = 4.0},
+                                       {.lower = -kInfinity, .upper = kInfinity}};
+    const std::vector<Row> rows{{.function = {.linear = {2.0, -3.0}, .quadratic = {}},
+                                 .bound = {.lower = 1.0, .upper = 5.0}},
+                                {.function = {.linear = {1.0, 0.0}, .quadratic = {}},
+                                 .bound = {.lower = -0.5, .upper = -0.5}}};
+    return {{.linear = {0.5, -7.0}, .quadratic = {}}, variables, rows};
+}
+
+Iterate boxed_iterate(const Form &form)
+{
+    Iterate iterate = blank(form);
+    iterate.x = {3.0, 1.0};
+    iterate.s = {-4.0};
+    iterate.lambda = {-1.5, 4.0};
+    iterate.w = {0.25, 6.0, 1.0, 0.125};
+    return iterate;
+}
+
 std::vector<Real> nudged(std::size_t code)
 {
     constexpr std::array<Real, 3> kTowards{0.0, 1.0, 2.0};
@@ -225,6 +247,14 @@ class ResidualTest : public testing::Test
         recorder.emplace(form, *blocks, Tolerances(Lookup(options)));
         result.record = recorder->record(result.values, iterate, result.residuals, timing);
         return result;
+    }
+
+    Residuals noise_of(Form &form, const Iterate &iterate)
+    {
+        const Run result = run(form, iterate, 0.0);
+        Residuals noise(form.counts(), blocks->size());
+        measure_noise(form, *blocks, result.values, iterate, Tolerances(Lookup(options)), noise);
+        return noise;
     }
 
     Form form(Problem &problem) { return Form::build(problem, Lookup(options), timing); }
@@ -808,6 +838,41 @@ TEST_F(ResidualTest, Noise)
     const Real noise = violation.noise(built, result.values, iterate, magnitudes);
     const std::span<const Real> weights = violation.weights();
     EXPECT_DOUBLE_EQ(noise, kEpsilon * (20.0 / weights[0] + 2.5 / weights[1]));
+}
+
+TEST_F(ResidualTest, Floor)
+{
+    Quadratic problem = boxed();
+    Form built = form(problem);
+    const Residuals noise = noise_of(built, boxed_iterate(built));
+    EXPECT_DOUBLE_EQ(noise.dual.x[0], kEpsilon * (0.5 + 5.75 + 3.0 + 4.0));
+    EXPECT_DOUBLE_EQ(noise.dual.x[1], kEpsilon * (7.0 + 4.5));
+    EXPECT_DOUBLE_EQ(noise.dual.s[0], kEpsilon * (1.5 + 0.875));
+    EXPECT_DOUBLE_EQ(noise.primal[0], kEpsilon * (3.0 + 4.0 + 6.0 + 3.0));
+    EXPECT_DOUBLE_EQ(noise.primal[1], kEpsilon * (3.0 + 0.5 + 3.0));
+}
+
+TEST_F(ResidualTest, FloorOverflow)
+{
+    Quadratic problem = boxed();
+    Form built = form(problem);
+    Iterate iterate = boxed_iterate(built);
+    iterate.lambda[1] = kInfinity;
+    iterate.s[0] = kNan;
+    const Residuals noise = noise_of(built, iterate);
+    EXPECT_EQ(noise.dual.x[0], 0.0);
+    EXPECT_EQ(noise.primal[0], 0.0);
+    EXPECT_DOUBLE_EQ(noise.primal[1], kEpsilon * 6.5);
+}
+
+TEST_F(ResidualTest, FloorEmpty)
+{
+    Quadratic problem({.linear = {}, .quadratic = {}}, {}, {});
+    Form built = form(problem);
+    const Residuals noise = noise_of(built, blank(built));
+    EXPECT_TRUE(noise.dual.x.empty());
+    EXPECT_TRUE(noise.dual.s.empty());
+    EXPECT_TRUE(noise.primal.empty());
 }
 
 TEST_F(ResidualTest, Cancel)

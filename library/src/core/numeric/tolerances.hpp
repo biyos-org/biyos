@@ -71,6 +71,7 @@ class Tolerances
     static bool same_ratio(Real ratio, Real reference) noexcept;
     static bool agree(Real a, Real b) noexcept;
     static bool refinable(Real growth) noexcept;
+    static Real half_digits(Real magnitude) noexcept;
     bool is_integral(Real x) const noexcept;
     Band stationarity() const noexcept;
     Band complementarity() const noexcept;

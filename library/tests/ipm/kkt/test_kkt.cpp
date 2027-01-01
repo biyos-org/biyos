@@ -2,6 +2,7 @@
 #include "core/env/env.hpp"
 #include "core/numbers.hpp"
 #include "core/numeric/limits.hpp"
+#include "core/numeric/tolerances.hpp"
 #include "core/options/lookup.hpp"
 #include "core/timing/deadline.hpp"
 #include "core/timing/timer.hpp"
@@ -56,6 +57,7 @@ using biyos::Real;
 using biyos::Timing;
 using biyos::TimingTree;
 using biyos::to_size;
+using biyos::Tolerances;
 using biyos::ipm::Accuracy;
 using biyos::ipm::apply;
 using biyos::ipm::Augmented;
@@ -101,9 +103,10 @@ using Span = std::span<const Real>;
 
 constexpr Real kMu = 0.1;
 constexpr Real kSlack = 64.0;
+constexpr Real kRounding = kSlack * kEpsilon;
 constexpr Real kTarget = 1e-10;
 constexpr Real kNan = std::numeric_limits<Real>::quiet_NaN();
-constexpr Delta kDelta{.w = Fixed::kDelta, .c = Fixed::kDelta};
+constexpr Delta kDelta{.w = Fixed::kDelta, .c = 0.0};
 constexpr Delta kShift{.w = 1e-4, .c = 1e-9};
 
 Quadratic convex()
@@ -138,11 +141,11 @@ class Equations
         scale_[k] += std::abs(term);
     }
 
-    void expect_small() const
+    void expect_small(Real level = kRounding) const
     {
         for (std::size_t k = 0; k < residual_.size(); ++k)
         {
-            EXPECT_LE(std::abs(residual_[k]), kSlack * kEpsilon * scale_[k]) << "equation " << k;
+            EXPECT_LE(std::abs(residual_[k]), level * scale_[k]) << "equation " << k;
         }
     }
 
@@ -243,7 +246,7 @@ class KktTest : public testing::TestWithParam<std::string>
         measure(form, blocks, values, iterate, kMu, residuals, timing);
     }
 
-    void stall()
+    void steepen()
     {
         iterate.x = {1e-6, 0.0, 1.5};
         iterate.s = {1.1, 4.0 - 1e-6};
@@ -271,7 +274,9 @@ class KktTest : public testing::TestWithParam<std::string>
 
     Augmented refined(Refining::Settings settings)
     {
-        return Augmented(env->registry().make<Refining>("classic", lookup), settings);
+        return Augmented(env->registry().make<Refining>("classic", lookup),
+                         settings,
+                         Tolerances(lookup));
     }
 
     Newton stepped(Kkt &system, Scene &scene, Delta kept)
@@ -287,7 +292,7 @@ class KktTest : public testing::TestWithParam<std::string>
         return system.solve(scene.residuals, kMu, scene.direction, timing);
     }
 
-    void expect_newton() const;
+    void expect_newton(Real shift = 0.0, Real level = kRounding) const;
     void expect_orthant() const;
     void expect_pair(Index k) const;
 
@@ -305,10 +310,11 @@ class KktTest : public testing::TestWithParam<std::string>
     Residuals residuals{form.counts(), blocks.size()};
     std::unique_ptr<LinearSolver> solver = env->registry().make<LinearSolver>(GetParam(), lookup);
     Augmented kkt{env->registry().make<Refining>("classic", lookup),
-                  biyos::linalg::settings_of(lookup)};
+                  biyos::linalg::settings_of(lookup),
+                  Tolerances(lookup)};
 };
 
-void KktTest::expect_newton() const
+void KktTest::expect_newton(Real shift, Real level) const
 {
     const std::size_t n = iterate.x.size();
     const std::size_t ns = iterate.s.size();
@@ -357,17 +363,19 @@ void KktTest::expect_newton() const
     }
     for (std::size_t j = 0; j < n; ++j)
     {
+        equations.add(j, shift * direction.x[j]);
         equations.add(j, residuals.dual.x[j]);
     }
     for (std::size_t k = 0; k < ns; ++k)
     {
+        equations.add(n + k, shift * direction.s[k]);
         equations.add(n + k, residuals.dual.s[k]);
     }
     for (std::size_t i = 0; i < iterate.lambda.size(); ++i)
     {
         equations.add(n + ns + i, residuals.primal[i]);
     }
-    equations.expect_small();
+    equations.expect_small(level);
 }
 
 void KktTest::expect_orthant() const
@@ -431,6 +439,15 @@ TEST_P(KktTest, Newton)
     expect_orthant();
 }
 
+TEST_P(KktTest, Cleared)
+{
+    const Newton newton = solved(kkt, kShift);
+    EXPECT_EQ(newton.delta.c, kShift.c);
+    EXPECT_EQ(newton.refinement.value().steps, 0);
+    expect_newton(kShift.w, Tolerances::half_digits(1.0));
+    expect_orthant();
+}
+
 TEST_P(KktTest, Target)
 {
     kkt.prepare(form, blocks, *solver, timing);
@@ -444,7 +461,7 @@ TEST_P(KktTest, Target)
 TEST_P(KktTest, Refined)
 {
     Augmented system = refined({.target = kTarget, .ratio = 0.5, .cap = 10});
-    const Refinement refinement = solved(system, {.w = 1e-4, .c = 1e-4}).refinement.value();
+    const Refinement refinement = solved(system, {.w = 1e-4, .c = 0.0}).refinement.value();
     EXPECT_EQ(refinement.outcome, Refinement::Outcome::Converged);
     EXPECT_EQ(refinement.steps, 2);
     EXPECT_LE(refinement.backward.worst(), kTarget);
@@ -456,15 +473,15 @@ TEST_P(KktTest, Unrefined)
     const Refinement refinement = solved(system, kDelta).refinement.value();
     EXPECT_EQ(refinement.outcome, Refinement::Outcome::Capped);
     EXPECT_EQ(refinement.steps, 0);
-    EXPECT_LE(refinement.backward.worst(), kSlack * kDelta.c);
+    EXPECT_LE(refinement.backward.worst(), kSlack * kDelta.w);
 }
 
-TEST_P(KktTest, Stalled)
+TEST_P(KktTest, Steep)
 {
-    stall();
-    const Refinement refinement = solved().refinement.value();
-    EXPECT_EQ(refinement.outcome, Refinement::Outcome::Stalled);
-    EXPECT_GT(refinement.backward.worst(), kTarget);
+    steepen();
+    const Refinement refinement = solved(kkt, kShift).refinement.value();
+    EXPECT_GT(refinement.steps, 0);
+    EXPECT_LE(refinement.backward.worst(), kTarget);
 }
 
 TEST_P(KktTest, Exact)
@@ -478,9 +495,11 @@ TEST_P(KktTest, Exact)
 
 TEST_P(KktTest, Inexact)
 {
-    stall();
-    const Refinement first = solved().refinement.value();
-    const Refinement second = kkt.refine(residuals, kMu, direction, timing).refinement.value();
+    Quadratic model = inconsistent();
+    Scene scene(model, lookup, timing);
+    const Refinement first = stepped(kkt, scene, {}).refinement.value();
+    const Refinement second =
+        kkt.refine(scene.residuals, kMu, scene.direction, timing).refinement.value();
     EXPECT_EQ(second.outcome, Refinement::Outcome::Stalled);
     const Real worst = (std::max)(first.backward.worst(), second.backward.worst());
     const Accuracy accuracy = kkt.take_accuracy();
@@ -489,7 +508,7 @@ TEST_P(KktTest, Inexact)
     const Accuracy taken = kkt.take_accuracy();
     EXPECT_EQ(taken.backward, 0.0);
     EXPECT_FALSE(taken.inexact);
-    kkt.refine(residuals, kMu, direction, timing);
+    kkt.refine(scene.residuals, kMu, scene.direction, timing);
     EXPECT_TRUE(kkt.take_accuracy().inexact);
 }
 

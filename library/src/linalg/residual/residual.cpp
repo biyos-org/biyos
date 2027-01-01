@@ -85,4 +85,21 @@ void Residual::correct(const Inverse &inverse, std::span<Real> x, Timing timing)
     }
 }
 
+std::span<const Real> Residual::values() const noexcept
+{
+    return residual_.column(0);
+}
+
+void Residual::scales(std::span<const Real> b, std::span<Real> out) const noexcept
+{
+    const Real largest = norm_of(absolute_);
+    for (std::size_t i = 0; i < out.size(); ++i)
+    {
+        const Real terms = magnitude_[i] + std::abs(b[i]);
+        const Real spread = norms_[i] * largest;
+        const Real other = spread > 0.0 ? spread : 1.0;
+        out[i] = terms > 0.0 ? terms : other;
+    }
+}
+
 }

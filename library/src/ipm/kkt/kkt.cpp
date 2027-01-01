@@ -3,11 +3,13 @@
 #include "core/env/error.hpp"
 #include "core/numbers.hpp"
 #include "core/numeric/finite.hpp"
+#include "core/numeric/tolerances.hpp"
 #include "core/timing/timer.hpp"
 #include "ipm/block/blocks.hpp"
 #include "ipm/form/form.hpp"
 #include "ipm/form/iterate.hpp"
 #include "ipm/form/residuals.hpp"
+#include "ipm/newton/leeway.hpp"
 #include "ipm/utils/prepared.hpp"
 #include "linalg/dense/inertia.hpp"
 #include "linalg/factor/factor.hpp"
@@ -23,6 +25,8 @@
 namespace biyos::ipm
 {
 
+Kkt::Kkt(Tolerances tolerances) noexcept : tolerances_(tolerances) {}
+
 void Kkt::prepare(const Form &form,
                   const Blocks &blocks,
                   linalg::LinearSolver &solver,
@@ -32,6 +36,7 @@ void Kkt::prepare(const Form &form,
     const Timer timer(timing.stream, timing.tree, "ipm", "prepare");
     solver_ = &solver;
     deadline_ = deadline;
+    leeway_.emplace(form, blocks, tolerances_);
     expected_ = do_prepare(form, blocks, solver, timing);
     stage_ = Stage::Prepared;
 }
@@ -45,7 +50,19 @@ bool Kkt::assemble(const Iterate &iterate,
 {
     const Timer timer(timing.stream, timing.tree, "ipm", "assemble");
     check_prepared(solver_ != nullptr, "kkt", "assemble");
+    retained_ = kept;
+    settling_ = delta.c > 0.0;
+    if (settling_)
+    {
+        leeway_->measure(values, iterate);
+        kept = {.w = delta.w, .c = 0.0};
+    }
     matrix_ = do_assemble(iterate, values, hessian, delta, kept);
+    bare_ = settling_ && delta.w > 0.0 && convex();
+    if (bare_)
+    {
+        do_aim({});
+    }
     newton_ = {.delta = delta, .inertia = {}, .refinement = {}};
     stage_ = all_finite(matrix_) ? Stage::Assembled : Stage::Prepared;
     return stage_ == Stage::Assembled;
@@ -64,7 +81,11 @@ Newton Kkt::solve(const Residuals &residuals, Real mu, Iterate &direction, Timin
 {
     const Timer timer(timing.stream, timing.tree, "ipm", "solve");
     require(Stage::Factored, "solve", "factor");
-    newton_.refinement = do_solve(residuals, mu, *solver_, direction, timing);
+    do
+    {
+        newton_.refinement =
+            do_solve(residuals, leeway(residuals), mu, *solver_, direction, timing);
+    } while (withdraws());
     record(newton_.refinement);
     return newton_;
 }
@@ -73,7 +94,11 @@ Newton Kkt::refine(const Residuals &residuals, Real mu, Iterate &direction, Timi
 {
     const Timer timer(timing.stream, timing.tree, "ipm", "refine");
     require(Stage::Factored, "refine", "factor");
-    newton_.refinement = do_refine(residuals, mu, *solver_, direction, timing);
+    do
+    {
+        newton_.refinement =
+            do_refine(residuals, leeway(residuals), mu, *solver_, direction, timing);
+    } while (withdraws());
     record(newton_.refinement);
     return newton_;
 }
@@ -87,6 +112,29 @@ void Kkt::require(Stage stage, std::string_view operation, std::string_view afte
                     "kkt",
                     std::string(operation) + " before " + std::string(after));
     }
+}
+
+const Leeway::Grant *Kkt::leeway(const Residuals &residuals) noexcept
+{
+    return settling_ ? &leeway_->grant(residuals) : nullptr;
+}
+
+bool Kkt::withdraws()
+{
+    const std::optional<linalg::Refinement> &refinement = newton_.refinement;
+    if (!settling_ || !refinement || refinement->outcome != linalg::Refinement::Outcome::Refused)
+    {
+        return false;
+    }
+    if (bare_)
+    {
+        bare_ = false;
+        do_aim({.w = newton_.delta.w, .c = 0.0});
+        return true;
+    }
+    settling_ = false;
+    do_aim(retained_);
+    return true;
 }
 
 void Kkt::record(const std::optional<linalg::Refinement> &refinement) noexcept
@@ -111,6 +159,11 @@ linalg::Inertia Kkt::expected() const noexcept
 }
 
 bool Kkt::definite() const noexcept
+{
+    return false;
+}
+
+bool Kkt::convex() const noexcept
 {
     return false;
 }

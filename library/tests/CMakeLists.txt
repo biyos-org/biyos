@@ -310,6 +310,8 @@ biyos_add_test(test_ipm
     ipm/hessian/test_hessian.cpp
     ipm/kkt/test_kkt.cpp
     ipm/kkt/test_normal.cpp
+    ipm/kkt/test_rows.cpp
+    ipm/newton/test_leeway.cpp
     ipm/newton/test_slacks.cpp
     ipm/pairs/test_dynamic.cpp
     ipm/pairs/test_equilibrium.cpp
@@ -402,7 +404,9 @@ biyos_add_test(test_linalg
     linalg/quotient/test_queue.cpp
     linalg/quotient/test_twins.cpp
     linalg/refine/test_refine.cpp
+    linalg/refine/test_settle.cpp
     linalg/residual/test_backward.cpp
+    linalg/residual/test_judge.cpp
     linalg/residual/test_residual.cpp
     linalg/residual/test_symmetric.cpp
     linalg/symbolic/test_adjacency.cpp
@@ -415,6 +419,7 @@ biyos_add_test(test_linalg
     linalg/symbolic/test_statistics.cpp
     linalg/symbolic/test_supernodes.cpp
     linalg/symbolic/test_symbolic.cpp
+    linalg/vector/test_axpy.cpp
     linalg/vector/test_blend.cpp
     linalg/vector/test_norm.cpp
     linalg/utils/draws.cpp

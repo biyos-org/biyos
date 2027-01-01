@@ -159,6 +159,7 @@ using biyos::test::between;
 using biyos::test::boxed;
 using biyos::test::Chain;
 using biyos::test::circle;
+using biyos::test::clash;
 using biyos::test::concave;
 using biyos::test::Counting;
 using biyos::test::covered;
@@ -174,6 +175,7 @@ using biyos::test::kTall;
 using biyos::test::kTop;
 using biyos::test::linear;
 using biyos::test::loose;
+using biyos::test::merged;
 using biyos::test::outside;
 using biyos::test::pinned;
 using biyos::test::Quadratic;
@@ -804,7 +806,7 @@ class Watched final : public Globalization
 class Poisoned final : public Refining
 {
   private:
-    void reserve(Index) override {}
+    void reserve(Index, Index) override {}
     Refinement do_refine(const Operator &,
                          const Inverse &,
                          std::span<const Real>,
@@ -821,7 +823,7 @@ class Poisoned final : public Refining
 class Settling final : public Refining
 {
   private:
-    void reserve(Index) override {}
+    void reserve(Index, Index) override {}
     Refinement do_refine(const Operator &,
                          const Inverse &,
                          std::span<const Real>,
@@ -848,7 +850,7 @@ class Measured final : public Refining
     explicit Measured(Watch &watch) : watch_(watch) {}
 
   private:
-    void reserve(Index) override {}
+    void reserve(Index, Index) override {}
     Refinement do_refine(const Operator &a,
                          const Inverse &,
                          std::span<const Real> b,
@@ -2020,6 +2022,28 @@ TEST_F(EngineTest, Inconsistent)
     ASSERT_GE(iterations.size(), 2U);
     EXPECT_NE(field(iterations[1], "deltac"), "0");
     EXPECT_GT(watch.backward, kBackward);
+}
+
+TEST_F(EngineTest, Merged)
+{
+    options.set_string(Option::IpmGlobalize, "filter");
+    options.set_string(Option::IpmCorrect, "inertia");
+    Quadratic problem = merged();
+    expect_local(solve(problem, {0.0, 0.0, 0.0}));
+    ASSERT_EQ(messages.size(), 1U);
+    EXPECT_EQ(messages[0].text, kSingular);
+}
+
+TEST_F(EngineTest, Clash)
+{
+    options.set_string(Option::IpmGlobalize, "filter");
+    options.set_string(Option::IpmCorrect, "inertia");
+    options.set_int(Option::IterationLimit, 100);
+    Quadratic problem = clash();
+    const Outcome outcome = solve(problem, {0.0, 0.0});
+    EXPECT_EQ(outcome.report.status, TerminationStatus::Infeasible);
+    ASSERT_EQ(iterations.size(), 2U);
+    EXPECT_NE(field(iterations.back(), "deltac"), "0");
 }
 
 TEST_F(EngineTest, Kept)

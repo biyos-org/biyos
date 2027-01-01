@@ -1,4 +1,5 @@
 #include "allocations.hpp"
+#include "core/bricks/registry.hpp"
 #include "core/env/env.hpp"
 #include "core/numbers.hpp"
 #include "core/numeric/limits.hpp"
@@ -21,6 +22,8 @@
 #include "ipm/form/residuals.hpp"
 #include "ipm/globalize/filter.hpp"
 #include "ipm/kkt/augmented.hpp"
+#include "ipm/kkt/kkt.hpp"
+#include "ipm/kkt/normal.hpp"
 #include "ipm/newton/entries.hpp"
 #include "ipm/pairs/penalty.hpp"
 #include "ipm/solve.hpp"
@@ -40,6 +43,7 @@
 #include <cmath>
 #include <cstddef>
 #include <memory>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -56,6 +60,7 @@ using biyos::Offset;
 using biyos::Option;
 using biyos::Options;
 using biyos::Real;
+using biyos::Registry;
 using biyos::Stopping;
 using biyos::Timing;
 using biyos::TimingTree;
@@ -69,10 +74,12 @@ using biyos::ipm::Filter;
 using biyos::ipm::Fixed;
 using biyos::ipm::Form;
 using biyos::ipm::Iterate;
+using biyos::ipm::Kkt;
 using biyos::ipm::Line;
 using biyos::ipm::measure;
 using biyos::ipm::Monotone;
 using biyos::ipm::NewtonProbe;
+using biyos::ipm::Normal;
 using biyos::ipm::Outcome;
 using biyos::ipm::Pair;
 using biyos::ipm::Penalty;
@@ -96,8 +103,10 @@ using biyos::linalg::Refining;
 using biyos::stopping::slots_of;
 using biyos::test::allocations;
 using biyos::test::Bound;
+using biyos::test::Function;
 using biyos::test::Quadratic;
 using biyos::test::Row;
+using biyos::test::Structure;
 using biyos::test::Tally;
 
 Quadratic problem()
@@ -110,6 +119,17 @@ Quadratic problem()
                                 {.function = {.linear = {1.0, 0.0, -1.0}, .quadratic = {}},
                                  .bound = {.lower = -1.0, .upper = 4.0}}};
     return {{.linear = {1.0, 2.0, 3.0}, .quadratic = {}}, variables, rows};
+}
+
+Quadratic parallel(Real slope, Real target)
+{
+    const std::vector<Bound> variables(2, {.lower = -kInfinity, .upper = kInfinity});
+    const std::vector<Row> rows{{.function = {.linear = {1.0, 0.0}, .quadratic = {}},
+                                 .bound = {.lower = 1.5, .upper = 1.5}},
+                                {.function = {.linear = {1.0, slope}, .quadratic = {}},
+                                 .bound = {.lower = target, .upper = target}}};
+    const Function objective{.linear = {0.0, 0.0}, .quadratic = {1.0, 0.0, 0.0, 1.0}};
+    return {objective, variables, rows, Structure::Diagonal};
 }
 
 struct Pass
@@ -189,6 +209,33 @@ void probe_sweep(Augmented &kkt, NewtonProbe &probe, Pass &pass, Real delta, Tim
     {
         probe.lengths(probe.direction(mu), 0.99);
     }
+}
+
+std::vector<std::unique_ptr<Kkt>> bricks(const Registry &registry, const Lookup &lookup)
+{
+    const Refining::Settings settings = biyos::linalg::settings_of(lookup);
+    const Tolerances tolerances(lookup);
+    std::vector<std::unique_ptr<Kkt>> made;
+    made.push_back(std::make_unique<Augmented>(registry.make<Refining>("classic", lookup),
+                                               settings,
+                                               tolerances));
+    made.push_back(std::make_unique<Normal>(registry.make<Refining>("classic", lookup),
+                                            settings,
+                                            tolerances,
+                                            std::nullopt));
+    return made;
+}
+
+std::size_t shifted(Kkt &kkt, Pass &pass, LinearSolver &solver, Timing timing)
+{
+    Iterate direction(pass.form.counts(), pass.blocks.size());
+    kkt.prepare(pass.form, pass.blocks, solver, timing);
+    const std::size_t first = allocations();
+    kkt.assemble(pass.iterate, pass.values, pass.hessian, {.w = 1e-4, .c = 1e-9}, {}, timing);
+    kkt.factor(timing);
+    kkt.solve(pass.residuals, 0.1, direction, timing);
+    kkt.refine(pass.residuals, 0.1, direction, timing);
+    return allocations() - first;
 }
 
 }
@@ -290,7 +337,8 @@ TEST(AllocationTest, Kkt)
         const std::unique_ptr<LinearSolver> solver =
             env->registry().make<LinearSolver>(name, lookup);
         Augmented kkt(env->registry().make<Refining>("classic", lookup),
-                      biyos::linalg::settings_of(lookup));
+                      biyos::linalg::settings_of(lookup),
+                      Tolerances(lookup));
         kkt.prepare(form, pass.blocks, *solver, timing);
         kkt.assemble(pass.iterate, pass.values, pass.hessian, Fixed().first(0.1), {}, timing);
         kkt.factor(timing);
@@ -300,6 +348,37 @@ TEST(AllocationTest, Kkt)
         kkt.factor(timing);
         kkt.solve(pass.residuals, 0.01, direction, timing);
         EXPECT_EQ(allocations(), first);
+    }
+}
+
+TEST(AllocationTest, Shifted)
+{
+    const std::unique_ptr<Env> env = biyos::test::linalg_env();
+    const Lookup lookup(env->options());
+    TimingTree tree;
+    const Timing timing{env->stream(), tree};
+    Quadratic taken = parallel(1e-5, 1.500015);
+    Quadratic refused = parallel(0.0, 2.5);
+    for (Quadratic *model : {&taken, &refused})
+    {
+        Form form = Form::build(*model, lookup, timing);
+        Pass pass(form, Tolerances(lookup));
+        pass.iterate.x.assign(pass.iterate.x.size(), 0.5);
+        pass.run(timing);
+        for (const std::string &name : env->registry().names<LinearSolver>())
+        {
+            SCOPED_TRACE(name);
+            const std::unique_ptr<LinearSolver> solver =
+                env->registry().make<LinearSolver>(name, lookup);
+            for (const std::unique_ptr<Kkt> &kkt : bricks(env->registry(), lookup))
+            {
+                shifted(*kkt, pass, *solver, timing);
+            }
+            for (const std::unique_ptr<Kkt> &kkt : bricks(env->registry(), lookup))
+            {
+                EXPECT_EQ(shifted(*kkt, pass, *solver, timing), 0U);
+            }
+        }
     }
 }
 
@@ -318,7 +397,8 @@ TEST(AllocationTest, Probe)
     pass.run(timing);
     const std::unique_ptr<LinearSolver> solver = env->registry().select<LinearSolver>(lookup);
     Augmented kkt(env->registry().make<Refining>("classic", lookup),
-                  biyos::linalg::settings_of(lookup));
+                  biyos::linalg::settings_of(lookup),
+                  Tolerances(lookup));
     kkt.prepare(form, pass.blocks, *solver, timing);
     Boundary step;
     step.prepare(pass.blocks);
@@ -405,7 +485,8 @@ TEST(AllocationTest, Filter)
     const Violation violation(form, Tolerances(lookup));
     const std::unique_ptr<LinearSolver> solver = env->registry().select<LinearSolver>(lookup);
     Augmented kkt(env->registry().make<Refining>("classic", lookup),
-                  biyos::linalg::settings_of(lookup));
+                  biyos::linalg::settings_of(lookup),
+                  Tolerances(lookup));
     kkt.prepare(form, pass.blocks, *solver, timing);
     kkt.assemble(pass.iterate, pass.values, pass.hessian, Fixed().first(0.1), {}, timing);
     kkt.factor(timing);

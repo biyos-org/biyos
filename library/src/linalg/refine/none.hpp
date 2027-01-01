@@ -15,7 +15,7 @@ namespace biyos::linalg
 class Unrefined final : public Refining
 {
   private:
-    void reserve(Index size) override;
+    void reserve(Index size, Index steps) override;
     Refinement do_refine(const Operator &a,
                          const Inverse &inverse,
                          std::span<const Real> b,

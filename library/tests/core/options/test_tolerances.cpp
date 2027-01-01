@@ -1,6 +1,7 @@
 #include "core/env/env.hpp"
 #include "core/events/stream.hpp"
 #include "core/numbers.hpp"
+#include "core/numeric/identical.hpp"
 #include "core/numeric/limits.hpp"
 #include "core/numeric/tolerances.hpp"
 #include "core/options/lookup.hpp"
@@ -26,6 +27,7 @@ namespace
 using biyos::Band;
 using biyos::double_rule;
 using biyos::Env;
+using biyos::identical;
 using biyos::kRoundoff;
 using biyos::Lookup;
 using biyos::Offset;
@@ -638,6 +640,20 @@ TEST(ToleranceTest, Refinable)
     EXPECT_FALSE(Tolerances::refinable(std::nextafter(0x1p26, kInfinity)));
     EXPECT_FALSE(Tolerances::refinable(kInfinity));
     EXPECT_FALSE(Tolerances::refinable(kNan));
+}
+
+TEST(ToleranceTest, HalfDigits)
+{
+    for (const Real magnitude : {0x1p-900, 1.0, 0x1p900})
+    {
+        SCOPED_TRACE(magnitude);
+        EXPECT_TRUE(identical(Tolerances::half_digits(magnitude), 0x1p-26 * magnitude));
+        EXPECT_TRUE(identical(Tolerances::half_digits(-magnitude), 0x1p-26 * magnitude));
+    }
+    for (const Real magnitude : {0.0, kInfinity, -kInfinity, kNan})
+    {
+        EXPECT_TRUE(identical(Tolerances::half_digits(magnitude), 0.0));
+    }
 }
 
 TEST(ToleranceTest, Noise)
