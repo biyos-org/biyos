@@ -12,7 +12,9 @@ class Queue
   public:
     void prepare(Index size);
     bool empty() const noexcept;
+    Index front() const noexcept;
     void push(Index node, Index key);
+    void move(Index node, Index key);
     void remove(Index node);
     Index pop();
 

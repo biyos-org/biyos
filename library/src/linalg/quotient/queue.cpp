@@ -42,10 +42,20 @@ bool Queue::empty() const noexcept
     return count_ == 0;
 }
 
+Index Queue::front() const noexcept
+{
+    return node_of(heap_[0]);
+}
+
 void Queue::push(Index node, Index key)
 {
     ++count_;
     rise(count_ - 1, packed(node, key));
+}
+
+void Queue::move(Index node, Index key)
+{
+    sift(slot_[to_size(node)], packed(node, key));
 }
 
 void Queue::remove(Index node)
@@ -65,7 +75,7 @@ void Queue::remove(Index node)
 
 Index Queue::pop()
 {
-    const Index top = node_of(heap_[0]);
+    const Index top = front();
     remove(top);
     return top;
 }
