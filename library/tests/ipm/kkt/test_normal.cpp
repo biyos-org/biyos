@@ -230,6 +230,7 @@ struct Products
 {
     Reals applied;
     Reals magnitude;
+    Reals scales;
 };
 
 class Recording final : public Refining
@@ -247,13 +248,19 @@ class Recording final : public Refining
                          std::span<const Real>,
                          std::span<Real> x,
                          const Settings &,
-                         Residual &,
+                         Residual &residual,
                          Timing) override
     {
         const Reals probe(x.size(), kProbe);
         products_.applied.assign(x.size(), 0.0);
         products_.magnitude.assign(x.size(), 0.0);
         a.apply(probe, {.values = products_.applied, .magnitudes = products_.magnitude});
+        const Reals zero(x.size(), 0.0);
+        Reals unit = zero;
+        unit.front() = 1.0;
+        products_.scales = zero;
+        residual.measure(a, zero, unit);
+        residual.scales(zero, products_.scales);
         return {.steps = 0, .backward = {}, .outcome = outcome_};
     }
 
@@ -366,6 +373,14 @@ class NormalTest : public testing::TestWithParam<std::string>
         return kkt.solve(model->residuals, kMu, model->direction, timing);
     }
 
+    void step(Kkt &system, Delta delta, Delta kept, Iterate &found)
+    {
+        const Model &m = *model;
+        system.assemble(m.iterate, m.values, m.hessian, delta, kept, timing);
+        system.factor(timing);
+        system.solve(m.residuals, kMu, found, timing);
+    }
+
     Iterate run(Kkt &system, Delta delta, Delta kept)
     {
         Model &m = *model;
@@ -373,9 +388,7 @@ class NormalTest : public testing::TestWithParam<std::string>
             env->registry().make<LinearSolver>(GetParam(), lookup);
         Iterate found(m.form.counts(), m.blocks.size());
         system.prepare(m.form, m.blocks, *own, timing);
-        system.assemble(m.iterate, m.values, m.hessian, delta, kept, timing);
-        system.factor(timing);
-        system.solve(m.residuals, kMu, found, timing);
+        step(system, delta, kept, found);
         return found;
     }
 
@@ -418,7 +431,21 @@ class NormalTest : public testing::TestWithParam<std::string>
         run(reference, delta, kept);
         expect_agree(augmented.applied, normal.applied);
         expect_agree(augmented.magnitude, normal.magnitude);
+        expect_agree(augmented.scales, normal.scales);
         return normal;
+    }
+
+    void expect_renewed(Kkt &system, const Products &products)
+    {
+        Model &m = *model;
+        system.prepare(m.form, m.blocks, *solver, timing);
+        for (const Real change : {0.0, 3.0})
+        {
+            m.hessian.back() += change;
+            step(system, kPrimal, {}, m.direction);
+            const Products fresh = aimed(Refinement::Outcome::Converged, kPrimal, {});
+            expect_agree(fresh.scales, products.scales);
+        }
     }
 
     void expect_change(const Products &before, const Products &after, Delta delta)
@@ -630,7 +657,24 @@ TEST_P(NormalTest, Withdrawn)
     const Delta kept{.w = 0.5, .c = 0.25};
     const Products plain = recorded(Refinement::Outcome::Stalled, kPrimal, {});
     const Products withdrawn = recorded(Refinement::Outcome::Refused, kLift, kept);
+    const Products direct = recorded(Refinement::Outcome::Stalled, kPrimal, kept);
     expect_change(plain, withdrawn, kept);
+    expect_agree(direct.scales, withdrawn.scales);
+}
+
+TEST_P(NormalTest, Renewed)
+{
+    use(separable(diagonal_of({2.0, 0.0, 1.0})));
+    Products products;
+    Normal normal(std::make_unique<Recording>(products, Refinement::Outcome::Converged),
+                  kSettings,
+                  Tolerances(lookup),
+                  std::nullopt);
+    Augmented augmented(std::make_unique<Recording>(products, Refinement::Outcome::Converged),
+                        kSettings,
+                        Tolerances(lookup));
+    expect_renewed(normal, products);
+    expect_renewed(augmented, products);
 }
 
 TEST_P(NormalTest, Overflow)

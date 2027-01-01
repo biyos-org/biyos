@@ -48,6 +48,7 @@ class Refining : public Brick
     };
 
     void prepare(Index size, Index columns, Index steps = 0);
+    void forget() noexcept;
 
     template <linear_operator A, typename S>
     std::span<const Refinement> refine(const A &a,
@@ -73,6 +74,7 @@ class Refining : public Brick
     }
 
   private:
+    void weigh(const Operator &a);
     std::span<const Refinement> run(const Operator &a,
                                     const Inverse &inverse,
                                     const Block &b,
@@ -104,6 +106,7 @@ class Refining : public Brick
                                  Timing timing);
 
     Residual residual_{0};
+    bool weighed_ = false;
     std::vector<Refinement> results_;
 };
 

@@ -23,6 +23,7 @@ class Refiner
     Refiner(std::unique_ptr<linalg::Refining> refining, linalg::Refining::Settings settings);
 
     void prepare(Index size, Scaling &scaling);
+    void forget() noexcept;
     std::optional<linalg::Refinement> solve(const Residuals &residuals,
                                             const Leeway::Grant *leeway,
                                             Real mu,

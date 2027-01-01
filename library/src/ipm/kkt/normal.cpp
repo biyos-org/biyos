@@ -169,8 +169,8 @@ std::span<const Real> Normal::do_assemble(const Iterate &iterate,
                                           Delta delta,
                                           Delta kept)
 {
-    kept_ = kept;
     load(iterate, values, hessian);
+    do_aim(kept);
     if (!all_finite(diagonal_))
     {
         return diagonal_;
@@ -268,6 +268,7 @@ const linalg::Report &Normal::do_factor(linalg::LinearSolver &solver,
 void Normal::do_aim(Delta kept)
 {
     kept_ = kept;
+    refiner_.forget();
 }
 
 bool Normal::convex() const noexcept

@@ -123,6 +123,7 @@ void Augmented::do_aim(Delta kept)
         values_[to_size(slots_.diagonal[k])] = unshifted_[k];
     }
     shift(values_, kept);
+    refiner_.forget();
 }
 
 void Augmented::shift(std::span<Real> matrix, Delta delta) const

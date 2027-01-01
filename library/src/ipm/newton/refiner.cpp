@@ -35,6 +35,11 @@ void Refiner::prepare(Index size, Scaling &scaling)
     refining_->prepare(size, 1, settings_.cap);
 }
 
+void Refiner::forget() noexcept
+{
+    refining_->forget();
+}
+
 std::optional<linalg::Refinement> Refiner::solve(const Residuals &residuals,
                                                  const Leeway::Grant *leeway,
                                                  Real mu,

@@ -89,7 +89,22 @@ void Refining::prepare(Index size, Index columns, Index steps)
     }
     residual_ = Residual(size);
     results_.assign(to_size(columns), {});
+    forget();
     reserve(size, steps);
+}
+
+void Refining::forget() noexcept
+{
+    weighed_ = false;
+}
+
+void Refining::weigh(const Operator &a)
+{
+    if (!weighed_)
+    {
+        residual_.weigh(a);
+        weighed_ = true;
+    }
 }
 
 std::span<const Refinement> Refining::run(const Operator &a,
@@ -110,7 +125,7 @@ std::span<const Refinement> Refining::run(const Operator &a,
     }
     check_finite("b", b.values());
     check_finite("x", x.values());
-    residual_.weigh(a);
+    weigh(a);
     for (Index j = 0; j < b.columns(); ++j)
     {
         results_[to_size(j)] =
@@ -135,7 +150,7 @@ Refinement Refining::run(const Operator &a,
     check_size("x", x, residual_.size());
     check_finite("b", b);
     check_finite("x", x);
-    residual_.weigh(a);
+    weigh(a);
     return do_settle(a, inverse, b, leeway, x, settings, residual_, timing);
 }
 
