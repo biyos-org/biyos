@@ -90,8 +90,8 @@ std::optional<Monomial> Monomials::expand(Offset product)
 
 bool Monomials::opens(Offset factor) const noexcept
 {
-    const Operator op = graph_.op(factor);
-    return op == Operator::Product || (op == Operator::Negation && !uses_.shared(factor));
+    const bool closed = graph_.op(factor) == Operator::Negation && uses_.shared(factor);
+    return is_product(graph_, factor) && !closed;
 }
 
 bool Monomials::expands(const Monomial &monomial) const noexcept

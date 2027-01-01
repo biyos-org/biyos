@@ -6,6 +6,7 @@
 #include "core/numeric/identical.hpp"
 #include "core/numeric/zero.hpp"
 #include "core/text/text.hpp"
+#include "expr/forms/factors.hpp"
 #include "expr/forms/monomials.hpp"
 #include "expr/forms/terms.hpp"
 #include "expr/graph/graph.hpp"
@@ -228,6 +229,11 @@ void Walk::open_constant(const Item &item)
 
 void Walk::open_sum(const Item &item)
 {
+    if (is_product(graph_, item.node))
+    {
+        open_product(item);
+        return;
+    }
     if (shared(item) || !scales(graph_, item.node, item.factor))
     {
         close(item);
