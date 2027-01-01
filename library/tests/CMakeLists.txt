@@ -493,13 +493,13 @@ biyos_add_test(test_solver
     solver/ray/test_ray.cpp
     solver/ray/test_refute.cpp
     solver/search/utils/mixed.cpp
+    solver/start/test_rough.cpp
     solver/test_audit.cpp
     solver/test_extents.cpp
     solver/test_lagrangian.cpp
     solver/test_point.cpp
     solver/test_problem.cpp
     solver/test_refuse.cpp
-    solver/test_rough.cpp
     solver/test_solve.cpp
     solver/test_verify.cpp
     solver/utils/adapted.cpp
