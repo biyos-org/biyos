@@ -98,6 +98,13 @@ class LeewayTest : public testing::Test
 
 }
 
+TEST_F(LeewayTest, Shift)
+{
+    EXPECT_DOUBLE_EQ(Leeway::shift(3.0, 1e4), Leeway::kShare * 3e-4);
+    EXPECT_DOUBLE_EQ(Leeway::shift(3.0, 1e-4), Leeway::kShare * 3.0);
+    EXPECT_EQ(Leeway::shift(0.0, 1e4), 0.0);
+}
+
 TEST_F(LeewayTest, Noise)
 {
     fill(0.0, 0.0);

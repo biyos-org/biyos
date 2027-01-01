@@ -22,6 +22,8 @@ class Leeway
         Residuals share;
     };
 
+    static Real shift(Real violation, Real multiplier) noexcept;
+
     Leeway(const Form &form, const Blocks &blocks, const Tolerances &tolerances);
 
     void measure(const Values &values, const Iterate &iterate) noexcept;

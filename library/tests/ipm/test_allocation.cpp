@@ -346,7 +346,7 @@ TEST(AllocationTest, Kkt)
                       biyos::linalg::settings_of(lookup),
                       Tolerances(lookup));
         kkt.prepare(form, pass.blocks, *solver, timing);
-        kkt.assemble(pass.iterate, pass.values, pass.hessian, Fixed().first(0.1), {}, timing);
+        kkt.assemble(pass.iterate, pass.values, pass.hessian, Fixed().first(0.1, 0.0), {}, timing);
         kkt.factor(timing);
         kkt.solve(pass.residuals, 0.1, direction, timing);
         const std::size_t first = allocations();
@@ -494,7 +494,7 @@ TEST(AllocationTest, Filter)
                   biyos::linalg::settings_of(lookup),
                   Tolerances(lookup));
     kkt.prepare(form, pass.blocks, *solver, timing);
-    kkt.assemble(pass.iterate, pass.values, pass.hessian, Fixed().first(0.1), {}, timing);
+    kkt.assemble(pass.iterate, pass.values, pass.hessian, Fixed().first(0.1, 0.0), {}, timing);
     kkt.factor(timing);
     Boundary step;
     step.prepare(pass.blocks);

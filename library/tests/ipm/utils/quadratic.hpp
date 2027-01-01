@@ -72,6 +72,7 @@ class Quadratic : public ipm::Problem
                  std::span<const Real> weights,
                  std::span<Real> values) override;
     bool linear() const override;
+    bool affine() const override;
 
   private:
     Index size_;

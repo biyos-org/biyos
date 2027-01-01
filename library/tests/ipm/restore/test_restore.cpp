@@ -114,6 +114,7 @@ using biyos::test::Function;
 using biyos::test::Quadratic;
 using biyos::test::Row;
 using biyos::test::Shaped;
+using biyos::test::tables;
 
 constexpr Band kStrict{.absolute = 0.0, .relative = 0.0};
 constexpr Real kExact = 1e-12;
@@ -631,6 +632,16 @@ TEST_F(RestorationTest, Extents)
     ASSERT_EQ(extents.size(), 3U);
     EXPECT_EQ(extents[0].lower, 0.0);
     EXPECT_EQ(extents[1].lower, -kInfinity);
+}
+
+TEST_F(RestorationTest, Affine)
+{
+    Quadratic bent = tables();
+    Form curved = Form::build(bent, lookup, timing);
+    EXPECT_FALSE(Feasibility().prepare(curved, timing)->affine());
+    Quadratic straight = equality();
+    Form flat = Form::build(straight, lookup, timing);
+    EXPECT_TRUE(Feasibility().prepare(flat, timing)->affine());
 }
 
 TEST_F(RestorationTest, Cones)

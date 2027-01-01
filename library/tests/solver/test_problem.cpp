@@ -496,6 +496,15 @@ TEST_F(ProblemTest, Linear)
     EXPECT_TRUE(adapt(flat).linear());
 }
 
+TEST_F(ProblemTest, Affine)
+{
+    Model model = bilinear();
+    EXPECT_TRUE(adapt(model).affine());
+    model.add_constraints(std::array{Constraint{.function = 0, .lower = 0.0, .upper = 1.0}});
+    EXPECT_FALSE(adapt(model).affine());
+    EXPECT_FALSE(adapt(shared()).affine());
+}
+
 TEST_F(ProblemTest, Bilinear)
 {
     const Model model = bilinear();

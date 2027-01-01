@@ -24,7 +24,7 @@ class Inertial final : public Correction
     static constexpr Real kShiftPower = 0.25;
 
     static Real shift(Real mu) noexcept;
-    Delta first(Real mu) noexcept override;
+    Delta first(Real mu, Real rows) noexcept override;
     std::optional<Delta> retry(const linalg::Report &report,
                                const linalg::Inertia &expected,
                                Real mu) noexcept override;
@@ -41,6 +41,8 @@ class Inertial final : public Correction
 
     Real accepted_ = 0.0;
     std::optional<Delta> trial_;
+    Real held_ = 0.0;
+    bool dependent_ = false;
     bool definite_ = false;
     bool clearing_ = false;
 };

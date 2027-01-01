@@ -186,6 +186,7 @@ using biyos::test::rowless;
 using biyos::test::saddle;
 using biyos::test::sloped;
 using biyos::test::Sparse;
+using biyos::test::tables;
 using biyos::test::thin;
 using biyos::test::unit_circle;
 using biyos::test::unused;
@@ -617,7 +618,7 @@ class Retry final : public Correction
 
     explicit Retry(std::optional<Delta> stronger) : stronger_(stronger) {}
 
-    Delta first(Real) noexcept override { return {}; }
+    Delta first(Real, Real) noexcept override { return {}; }
     std::optional<Delta> retry(const Report &, const Inertia &, Real) noexcept override;
     std::optional<Delta> stronger(Real) noexcept override { return stronger_; }
     Delta retained(Delta) const noexcept override { return {}; }
@@ -640,7 +641,7 @@ std::optional<Delta> Retry::retry(const Report &, const Inertia &, Real) noexcep
 class Infinite final : public Correction
 {
   public:
-    Delta first(Real) noexcept override { return {.w = kInfinity, .c = 0.0}; }
+    Delta first(Real, Real) noexcept override { return {.w = kInfinity, .c = 0.0}; }
     std::optional<Delta> retry(const Report &, const Inertia &, Real) noexcept override
     {
         return std::nullopt;
@@ -2055,6 +2056,24 @@ TEST_F(EngineTest, Dependent)
     EXPECT_NE(field(iterations[1], "deltac"), "0");
     ASSERT_EQ(messages.size(), 1U);
     EXPECT_EQ(messages[0].text, kSingular);
+}
+
+TEST_F(EngineTest, Tables)
+{
+    options.set_string(Option::IpmGlobalize, "filter");
+    options.set_string(Option::IpmCorrect, "inertia");
+    options.set_int(Option::IterationLimit, 100);
+    const std::vector<Reals> starts{
+        {2.996, 0.767, 1.178, 1.445, 0.983, 0.941, 1.211, 2.615, 0.419, 1.697, 2.549, 0.122},
+        {0.083, 2.591, 2.318, 1.775, 2.987, 1.121, 2.792, 0.611, 1.670, 2.420, 0.497, 1.181},
+        {1.451, 0.347, 1.643, 1.601, 1.751, 1.487, 2.948, 1.145, 2.009, 0.377, 0.731, 0.497},
+    };
+    for (const Reals &start : starts)
+    {
+        SCOPED_TRACE(start.front());
+        Quadratic problem = tables();
+        expect_local(solve(problem, start));
+    }
 }
 
 TEST_F(EngineTest, Inconsistent)

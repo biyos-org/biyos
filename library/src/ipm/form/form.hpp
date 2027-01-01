@@ -115,6 +115,7 @@ class Form
     bool weighted() const;
     bool reweight(const Standing &standing, std::span<const Real> x);
     bool linear() const;
+    bool affine() const;
     bool loosen(std::span<const Real> x,
                 std::span<const Real> rows,
                 std::span<Real> s,

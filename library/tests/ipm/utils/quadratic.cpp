@@ -211,7 +211,12 @@ void Quadratic::hessian(std::span<const Real>,
 
 bool Quadratic::linear() const
 {
-    return flat(objective_) && std::ranges::all_of(functions_, flat);
+    return flat(objective_) && affine();
+}
+
+bool Quadratic::affine() const
+{
+    return std::ranges::all_of(functions_, flat);
 }
 
 }

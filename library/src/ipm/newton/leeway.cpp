@@ -33,6 +33,11 @@ Leeway::Leeway(const Form &form, const Blocks &blocks, const Tolerances &toleran
 {
 }
 
+Real Leeway::shift(Real violation, Real multiplier) noexcept
+{
+    return kShare * violation / Tolerances::scale_of(multiplier);
+}
+
 void Leeway::measure(const Values &values, const Iterate &iterate) noexcept
 {
     measure_noise(form_, blocks_, values, iterate, tolerances_, noise_);

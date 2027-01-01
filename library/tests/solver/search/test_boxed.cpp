@@ -157,6 +157,8 @@ class Marked final : public biyos::ipm::Problem
         return true;
     }
 
+    bool affine() const override { return true; }
+
     mutable std::vector<std::string> calls;
     std::vector<Real> points;
     const Standing *standing = nullptr;
@@ -252,6 +254,7 @@ TEST_F(BoxedTest, Barrier)
     EXPECT_EQ(base_.points.size(), 2 * kPoint.size());
     EXPECT_EQ(boxed_.restoration_scale(kPoint), kPoint[0] + kScale);
     EXPECT_TRUE(boxed_.linear());
+    EXPECT_TRUE(boxed_.affine());
 }
 
 TEST_F(BoxedTest, Followed)

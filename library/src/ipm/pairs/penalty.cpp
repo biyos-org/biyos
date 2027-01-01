@@ -206,6 +206,7 @@ class Penalized final : public Problem
     std::vector<Extent> extents(const Bounds &box) const override;
     std::optional<Real> restoration_scale(std::span<const Real> jacobian) const override;
     bool linear() const override;
+    bool affine() const override;
 
   private:
     Real charge(std::span<const Real> x) const noexcept;
@@ -349,6 +350,11 @@ std::optional<Real> Penalized::restoration_scale(std::span<const Real> jacobian)
 bool Penalized::linear() const
 {
     return pairs_.empty() && inner_.linear();
+}
+
+bool Penalized::affine() const
+{
+    return inner_.affine();
 }
 
 Real Penalized::charge(std::span<const Real> x) const noexcept

@@ -100,6 +100,7 @@ class Problem
         return std::nullopt;
     }
     virtual bool linear() const { return false; }
+    virtual bool affine() const { return false; }
     virtual std::span<const Conic> cones() const { return {}; }
 };
 

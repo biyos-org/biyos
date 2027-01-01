@@ -519,10 +519,14 @@ TEST_F(PresolvedTest, Linear)
 {
     const Model curved = lines();
     Problem nonlinear = adapt(curved);
-    EXPECT_FALSE(Presolved(nonlinear, removed(curved), engine()).linear());
+    const Presolved bent(nonlinear, removed(curved), engine());
+    EXPECT_FALSE(bent.linear());
+    EXPECT_FALSE(bent.affine());
     const Model flat = infeasible();
     Problem linear = adapt(flat);
-    EXPECT_TRUE(Presolved(linear, reduction_of(flat), engine()).linear());
+    const Presolved straight(linear, reduction_of(flat), engine());
+    EXPECT_TRUE(straight.linear());
+    EXPECT_TRUE(straight.affine());
 }
 
 TEST_F(PresolvedTest, FullPoints)

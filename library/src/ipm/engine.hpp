@@ -134,6 +134,7 @@ class Engine
     void check();
     stopping::Measures measured() const;
     bool advanced();
+    Real shift() const noexcept;
     bool ended(Factoring factoring);
     Factoring factored(std::span<const Real> hessian, Delta delta);
     Factoring judged(const linalg::Report &report, const linalg::Inertia &expected);
@@ -219,6 +220,7 @@ class Engine
     Index iteration_ = 0;
     Index limit_ = 0;
     Length row_length_;
+    bool affine_;
     bool exited_ = false;
     bool refused_ = false;
     bool restored_ = false;

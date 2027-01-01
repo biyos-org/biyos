@@ -71,6 +71,7 @@ using biyos::ipm::Values;
 using biyos::linalg::Columns;
 using biyos::linalg::Pattern;
 using biyos::test::Bound;
+using biyos::test::concave;
 using biyos::test::cone;
 using biyos::test::expect_same;
 using biyos::test::Function;
@@ -80,6 +81,7 @@ using biyos::test::Row;
 using biyos::test::Shaped;
 using biyos::test::Spans;
 using biyos::test::spans;
+using biyos::test::tables;
 
 Quadratic sample()
 {
@@ -623,6 +625,15 @@ TEST_F(FormTest, Linear)
     const std::vector<Bound> bounds{{.lower = 0.0, .upper = 1.0}};
     Quadratic flat = bounded(bounds);
     EXPECT_TRUE(form(flat).linear());
+}
+
+TEST_F(FormTest, Affine)
+{
+    Quadratic bent = tables();
+    EXPECT_FALSE(form(bent).affine());
+    Quadratic flat = concave();
+    EXPECT_TRUE(form(flat).affine());
+    EXPECT_FALSE(form(flat).linear());
 }
 
 TEST_F(FormTest, Shapes)

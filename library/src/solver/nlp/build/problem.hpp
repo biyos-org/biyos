@@ -82,6 +82,7 @@ class Problem final : public ipm::Problem
                  std::span<Real> values) override;
     std::vector<ipm::Extent> extents(const ipm::Bounds &box) const override;
     bool linear() const override;
+    bool affine() const override;
     std::span<const ipm::Conic> cones() const override;
 
   private:
@@ -102,6 +103,7 @@ class Problem final : public ipm::Problem
     std::optional<Index> objective_;
     Real sense_;
     std::vector<Index> functions_;
+    bool affine_;
     Records variables_;
     Records rows_;
     Multipliers multipliers_;

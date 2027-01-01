@@ -322,6 +322,38 @@ Quadratic saddle()
     return {objective, variables, rows};
 }
 
+Quadratic tables()
+{
+    constexpr std::size_t kWidth = 12;
+    constexpr std::size_t kFlows = 8;
+    const std::vector<Real> targets{3.0, 0.0, 0.0, 1.0};
+    Function objective{.linear = std::vector<Real>(kWidth),
+                       .quadratic = std::vector<Real>(kWidth * kWidth)};
+    std::vector<Row> rows;
+    for (std::size_t k = 0; k < kFlows; ++k)
+    {
+        const std::size_t half = k / 4 * 4;
+        const std::size_t left = half + k / 2 % 2;
+        const std::size_t right = half + 2 + k % 2;
+        Function function{.linear = std::vector<Real>(kWidth),
+                          .quadratic = std::vector<Real>(kWidth * kWidth)};
+        function.linear[kFlows + k % 4] = -1.0;
+        function.quadratic[left * kWidth + right] = 1.0;
+        function.quadratic[right * kWidth + left] = 1.0;
+        rows.push_back({.function = function, .bound = {.lower = 0.0, .upper = 0.0}});
+        objective.quadratic[k * kWidth + k] = 0.1;
+        objective.linear[k] = -0.1;
+    }
+    for (std::size_t k = 0; k < targets.size(); ++k)
+    {
+        const std::size_t flow = kFlows + k;
+        objective.quadratic[flow * kWidth + flow] = 1.0;
+        objective.linear[flow] = -targets[k];
+    }
+    const std::vector<Bound> variables(kWidth, {.lower = 0.0, .upper = 10.0});
+    return {objective, variables, rows};
+}
+
 void cone(Shaped &shaped)
 {
     shaped.size = {.variables = 3, .rows = 3};

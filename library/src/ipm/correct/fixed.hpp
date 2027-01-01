@@ -18,7 +18,7 @@ class Fixed final : public Correction
     static constexpr Real kGrowth = 10.0;
     static constexpr Real kCeiling = 1e40;
 
-    Delta first(Real mu) noexcept override;
+    Delta first(Real mu, Real rows) noexcept override;
     std::optional<Delta> retry(const linalg::Report &report,
                                const linalg::Inertia &expected,
                                Real mu) noexcept override;

@@ -21,6 +21,7 @@
 #include "ipm/globalize/globalize.hpp"
 #include "ipm/hessian/hessian.hpp"
 #include "ipm/kkt/kkt.hpp"
+#include "ipm/newton/leeway.hpp"
 #include "ipm/outcome.hpp"
 #include "ipm/recovery.hpp"
 #include "ipm/restore/restore.hpp"
@@ -121,7 +122,7 @@ Engine::Engine(Form &form,
       former_{.lambda = std::vector<Real>(iterate_.lambda.size()),
               .w = std::vector<Real>(u_.size())},
       response_(blocks_), limit_(lookup.get_int(Option::IterationLimit)),
-      row_length_(row_length(form.linear()))
+      row_length_(row_length(form.linear())), affine_(form.affine())
 {
     timing_.tree.reserve(timing_.tree.nodes().size() + kSpans);
     roles_.correction->prepare(roles_.solver->capabilities(), roles_.kkt->definite());
@@ -331,7 +332,8 @@ bool Engine::advanced()
         return false;
     }
     progress_.factors = 0;
-    const Factoring factoring = factored(*hessian, roles_.correction->first(progress_.mu));
+    const Delta delta = roles_.correction->first(progress_.mu, shift());
+    const Factoring factoring = factored(*hessian, delta);
     if (ended(factoring))
     {
         return false;
@@ -341,6 +343,16 @@ bool Engine::advanced()
         return restored("the KKT matrix has the wrong inertia");
     }
     return searched(*hessian);
+}
+
+Real Engine::shift() const noexcept
+{
+    if (affine_)
+    {
+        return 0.0;
+    }
+    return Leeway::shift(linalg::infinity_norm(residuals_.primal),
+                         linalg::infinity_norm(iterate_.lambda));
 }
 
 bool Engine::ended(Factoring factoring)
