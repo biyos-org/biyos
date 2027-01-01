@@ -245,22 +245,22 @@ TEST_F(ChoiceTest, Unconstrained)
 TEST_F(ChoiceTest, Sparse)
 {
     EXPECT_EQ(chosen(identity(kTall)), "normal");
-    EXPECT_EQ(value("rule"), "fill");
-    EXPECT_EQ(value("normal"), text_of(3 * kTall));
-    EXPECT_EQ(value("augmented"), text_of(3 * kTall));
+    EXPECT_EQ(value("rule"), "work");
+    EXPECT_EQ(value("normal"), text_of(50.0 * kTall));
+    EXPECT_EQ(value("augmented"), text_of(51.0 * kTall));
 }
 
 TEST_F(ChoiceTest, Ranged)
 {
     EXPECT_EQ(chosen(ranged()), "normal");
-    EXPECT_EQ(value("normal"), text_of(5 * kTall));
-    EXPECT_EQ(value("augmented"), text_of(5 * kTall));
+    EXPECT_EQ(value("normal"), text_of(82.0 * kTall));
+    EXPECT_EQ(value("augmented"), text_of(107.0 * kTall));
 }
 
 TEST_F(ChoiceTest, Filled)
 {
     EXPECT_EQ(chosen(overlapped()), "augmented");
-    EXPECT_EQ(value("rule"), "fill");
+    EXPECT_EQ(value("rule"), "work");
 }
 
 TEST_F(ChoiceTest, Hinted)

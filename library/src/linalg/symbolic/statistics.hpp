@@ -8,6 +8,12 @@
 namespace biyos::linalg::symbolic
 {
 
+struct Work
+{
+    Offset stored = 0;
+    Offset flops = 0;
+};
+
 struct Statistics
 {
     Offset entries;
@@ -19,6 +25,7 @@ struct Statistics
     Offset stack;
 };
 
+Work work_of(std::span<const Node> nodes) noexcept;
 Statistics statistics_of(std::span<const Node> nodes,
                          std::span<const Index> counts,
                          Offset stack,
