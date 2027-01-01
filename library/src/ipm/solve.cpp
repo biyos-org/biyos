@@ -17,6 +17,7 @@
 
 #include <algorithm>
 #include <span>
+#include <utility>
 #include <vector>
 
 namespace biyos::ipm
@@ -56,7 +57,7 @@ Outcome attempt(Form &form, const Departure &departure, Exit *referee, const Set
 
 bool open(const Outcome &outcome) noexcept
 {
-    return outcome.report.status == TerminationStatus::LocallyInfeasible && outcome.share <= 1.0;
+    return outcome.share <= 1.0;
 }
 
 Outcome spread(const Form &form,
@@ -80,6 +81,44 @@ Outcome spread(const Form &form,
     return outcome;
 }
 
+bool answered(const Outcome &outcome, Exit *referee)
+{
+    if (outcome.report.claim == Claim::None)
+    {
+        return referee != nullptr && referee->judge(outcome.iterate).accepted;
+    }
+    return outcome.report.status != TerminationStatus::LocallyInfeasible &&
+           outcome.report.status != TerminationStatus::Infeasible;
+}
+
+Outcome resumed(Outcome held, const Outcome &last)
+{
+    held.iterations = last.iterations;
+    stopping::adopt_limits(held.report, last.report);
+    if (const stopping::Check *limit = stopping::limit_of(held.report))
+    {
+        held.report.status = limit->status;
+        held.stuck.clear();
+    }
+    return held;
+}
+
+Outcome reopened(const Form &form, Outcome outcome, Exit *referee, const Setting &setting)
+{
+    Real level = 0.0;
+    while (open(outcome) && 1.0 - level > kRelaxation)
+    {
+        level = 0.5 * ((std::max)(level, outcome.share) + 1.0);
+        Outcome next = spread(form, outcome, level, referee, setting);
+        if (!outcome.stuck.empty() && !answered(next, referee))
+        {
+            return resumed(std::move(outcome), next);
+        }
+        outcome = std::move(next);
+    }
+    return outcome;
+}
+
 }
 
 Outcome solve(Form &form,
@@ -97,12 +136,11 @@ Outcome solve(Form &form,
                           .preset = preset,
                           .deadline = deadline,
                           .timing = timing};
-    Outcome outcome = attempt(form, {.start = start}, referee, setting);
-    Real level = 0.0;
-    while (open(outcome) && 1.0 - level > kRelaxation)
+    Outcome outcome =
+        reopened(form, attempt(form, {.start = start}, referee, setting), referee, setting);
+    if (!outcome.stuck.empty())
     {
-        level = 0.5 * ((std::max)(level, outcome.share) + 1.0);
-        outcome = spread(form, outcome, level, referee, setting);
+        warn(timing.stream, outcome.stuck);
     }
     return outcome;
 }

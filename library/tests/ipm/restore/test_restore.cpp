@@ -38,6 +38,7 @@
 #include <cstddef>
 #include <limits>
 #include <memory>
+#include <numbers>
 #include <optional>
 #include <span>
 #include <string>
@@ -1082,8 +1083,10 @@ TEST_F(RestorationTest, Correction)
     EXPECT_EQ(texts(messages, EventLevel::Warning), Texts{kInertia});
     EXPECT_TRUE(texts(messages, EventLevel::Debug).empty());
     const Outcome restored = solve(problem, {0.0, 0.0}, "feasibility");
-    EXPECT_EQ(restored.report.status, TerminationStatus::NumericalTrouble);
-    EXPECT_EQ(texts(messages, EventLevel::Warning), Texts{kInertia});
+    EXPECT_EQ(restored.report.status, TerminationStatus::LocallySolved);
+    EXPECT_TRUE(texts(messages, EventLevel::Warning).empty());
+    EXPECT_NEAR(restored.iterate.x[0], 2.0 * std::numbers::sqrt2, kNear);
+    EXPECT_NEAR(restored.iterate.x[1], 0.0, kNear);
     const Texts debug = texts(messages, EventLevel::Debug);
     ASSERT_FALSE(debug.empty());
     EXPECT_EQ(debug.front(), kStarts);

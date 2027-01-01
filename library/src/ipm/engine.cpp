@@ -682,7 +682,7 @@ bool Engine::restored(std::string_view text)
     if (fallback_.held() || measures_.feasibility.verdict == stopping::Verdict::Passed ||
         recovery() == nullptr)
     {
-        fail(std::string(text));
+        stuck(std::string(text));
         return false;
     }
     const Timer timer(timing_.stream, timing_.tree, "ipm", "restore");
@@ -721,17 +721,34 @@ void Engine::stopped(Claim claim)
     {
         return;
     }
-    if (converged && measures_.feasibility.verdict == stopping::Verdict::Failed)
+    infeasible_ = converged && measures_.feasibility.verdict == stopping::Verdict::Failed;
+    if (infeasible_)
     {
         missed();
         return;
     }
-    fail("the restoration phase stopped without an acceptable point");
+    stuck("the restoration phase stopped without an acceptable point");
+}
+
+bool Engine::reopens() const noexcept
+{
+    return !refused_ && form_.slices().empty();
+}
+
+void Engine::stuck(const std::string &text)
+{
+    if (!reopens())
+    {
+        fail(text);
+        return;
+    }
+    trouble_ = true;
+    stuck_ = text;
+    share_ = recorder_.share(values_, iterate_.x);
 }
 
 void Engine::missed()
 {
-    infeasible_ = true;
     if (form_.slices().empty())
     {
         share_ = recorder_.share(values_, iterate_.x, recovery_->multipliers());
@@ -835,7 +852,8 @@ Outcome Engine::outcome()
     Outcome last{.iterate = std::move(iterate_),
                  .report = *report_,
                  .iterations = iteration_,
-                 .share = share_};
+                 .share = share_,
+                 .stuck = std::move(stuck_)};
     last.report.status = status();
     last.report.claim = claim();
     if (fallback_.held() && appraised(last) < fallback_.claim())
