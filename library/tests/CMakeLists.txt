@@ -423,6 +423,7 @@ biyos_add_test(test_linalg
     linalg/quotient/test_graph.cpp
     linalg/quotient/test_marks.cpp
     linalg/quotient/test_queue.cpp
+    linalg/quotient/test_reads.cpp
     linalg/quotient/test_twins.cpp
     linalg/quotient/test_watches.cpp
     linalg/refine/test_refine.cpp
