@@ -8,6 +8,7 @@
 #include "linalg/kernel/kernel.hpp"
 #include "linalg/numeric/census.hpp"
 #include "linalg/numeric/entries.hpp"
+#include "linalg/numeric/solve/cut.hpp"
 #include "linalg/numeric/solve/substitution.hpp"
 #include "linalg/numeric/solve/work.hpp"
 #include "linalg/numeric/store.hpp"
@@ -72,6 +73,7 @@ class Multifrontal final : public LinearSolver
     Pattern pattern_{0, {0}, {}};
     std::optional<symbolic::Tree> tree_;
     std::optional<symbolic::Children> children_;
+    std::optional<numeric::Cut> cut_;
     numeric::Entries entries_;
     Shelves shelves_;
     numeric::Census census_;

@@ -3,6 +3,7 @@
 #include "core/env/error.hpp"
 #include "core/numbers.hpp"
 #include "linalg/dense/tile.hpp"
+#include "linalg/numeric/solve/cut.hpp"
 #include "linalg/numeric/store.hpp"
 #include "linalg/symbolic/assembly.hpp"
 #include "linalg/symbolic/forest.hpp"
@@ -19,36 +20,33 @@ namespace biyos::linalg::numeric
 namespace
 {
 
-struct Size
-{
-    Index front;
-    Index contribution;
-};
+using symbolic::kRoot;
+using symbolic::Node;
 
-Size analysed(const symbolic::Node &node) noexcept
+Index front_of(std::span<const Node> nodes, Index node) noexcept
 {
-    return {.front = node.front, .contribution = node.contribution()};
+    return nodes[to_size(node)].front;
 }
 
-Size factored(const Panel &panel) noexcept
+Index front_of(const Store &store, Index node) noexcept
 {
-    return {.front = panel.front, .contribution = panel.contribution()};
+    return store.panel(node).front;
 }
 
-template <typename Sizes> Extent extent_over(const symbolic::Children &children, Sizes sizes)
+template <typename Fronts>
+Extent placed(const Fronts &fronts, const Cut &cut, std::vector<Offset> &starts)
 {
     Extent extent{.front = 0, .held = 0};
-    Offset top = 0;
-    for (Index node = 0; node < children.size(); ++node)
+    starts.assign(1, 0);
+    for (Index part = 0; part < cut.parts(); ++part)
     {
-        for (const Index child : children.of(node))
+        for (const Index node : cut.nodes(part))
         {
-            top -= sizes(child).contribution;
+            extent.front = (std::max)(extent.front, front_of(fronts, node));
         }
-        const Size size = sizes(node);
-        top += size.contribution;
-        extent.front = (std::max)(extent.front, size.front);
-        extent.held = (std::max)(extent.held, top);
+        const Index above = cut.above(part);
+        extent.held += above == kRoot ? 0 : front_of(fronts, above);
+        starts.push_back(extent.held);
     }
     return extent;
 }
@@ -63,73 +61,63 @@ template <typename T> bool widen(std::vector<T> &items, std::size_t size)
     return true;
 }
 
-template <typename T> std::span<T> first_of(std::vector<T> &items, Offset length, const char *what)
+Tile<Real> tile_in(std::vector<Real> &items, Offset at, Shape shape, const char *what)
 {
-    if (to_size(length) > items.size())
+    const Offset length = Offset{shape.rows} * shape.columns;
+    if (to_size(at + length) > items.size())
     {
         throw Error(ErrorKind::Internal,
                     "solve workspace",
                     std::string(what) + " past the capacity");
     }
-    return std::span(items).first(to_size(length));
+    return {std::span(items).subspan(to_size(at), to_size(length)),
+            shape,
+            (std::max)(shape.rows, Index{1})};
 }
 
-Index stride_of(Index rows) noexcept
+}
+
+Extent Work::place(std::span<const Node> nodes, const Cut &cut)
 {
-    return (std::max)(rows, Index{1});
+    return placed(nodes, cut, starts_);
 }
 
-}
-
-Extent extent_of(std::span<const symbolic::Node> nodes, const symbolic::Children &children)
+Extent Work::place(const Store &store, const Cut &cut)
 {
-    const auto sizes = [&](Index node) { return analysed(nodes[to_size(node)]); };
-    return extent_over(children, sizes);
-}
-
-Extent extent_of(const Store &store, const symbolic::Children &children)
-{
-    const auto sizes = [&](Index node) { return factored(store.panel(node)); };
-    return extent_over(children, sizes);
+    return placed(store, cut, starts_);
 }
 
 void Work::reserve(Index size, const Extent &extent, Index width)
 {
+    size_ = size;
+    sums_.assign(to_size(size) * to_size(width), 0.0);
     front_.assign(to_size(extent.front) * to_size(width), 0.0);
     held_.assign(to_size(extent.held) * to_size(width), 0.0);
-    map_.assign(to_size(extent.front), 0);
-    position_.assign(to_size(size), 0);
 }
 
 bool Work::grow(const Extent &extent, Index width)
 {
+    const bool sums = widen(sums_, to_size(size_) * to_size(width));
     const bool front = widen(front_, to_size(extent.front) * to_size(width));
     const bool held = widen(held_, to_size(extent.held) * to_size(width));
-    const bool map = widen(map_, to_size(extent.front));
-    return front || held || map;
+    return sums || front || held;
+}
+
+Tile<Real> Work::sums(Index width)
+{
+    return tile_in(sums_, 0, {size_, width}, "sums are");
 }
 
 Tile<Real> Work::front(Index rows, Index width)
 {
-    const std::span<Real> values = first_of(front_, Offset{rows} * width, "front is");
-    std::ranges::fill(values, 0.0);
-    return {values, {rows, width}, stride_of(rows)};
+    return tile_in(front_, 0, {rows, width}, "front is");
 }
 
-Tile<Real> Work::held(Offset at, Index rows, Index width)
+Tile<Real> Work::held(Index part, Index width)
 {
-    const std::span<Real> values = first_of(held_, at + Offset{rows} * width, "held are");
-    return {values.subspan(to_size(at)), {rows, width}, stride_of(rows)};
-}
-
-std::span<Index> Work::map(Index size)
-{
-    return first_of(map_, size, "map is");
-}
-
-std::span<Index> Work::position() noexcept
-{
-    return position_;
+    const Offset start = starts_[to_size(part)];
+    const Offset rows = starts_[to_size(part) + 1] - start;
+    return tile_in(held_, start * width, {static_cast<Index>(rows), width}, "held sums are");
 }
 
 }
