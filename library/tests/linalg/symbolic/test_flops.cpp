@@ -6,8 +6,10 @@
 #include "linalg/symbolic/analyse.hpp"
 #include "linalg/symbolic/assembly.hpp"
 #include "linalg/symbolic/forest.hpp"
+#include "linalg/symbolic/merge.hpp"
 #include "linalg/symbolic/sources.hpp"
 #include "symbolic/cases.hpp"
+#include "symbolic/costs.hpp"
 
 #include <gtest/gtest.h>
 
@@ -27,6 +29,7 @@ using biyos::TimingTree;
 using biyos::to_index;
 using biyos::to_size;
 using biyos::linalg::symbolic::analyse;
+using biyos::linalg::symbolic::Costs;
 using biyos::linalg::symbolic::extra_of;
 using biyos::linalg::symbolic::flops_of;
 using biyos::linalg::symbolic::kRoot;
@@ -37,8 +40,7 @@ using biyos::linalg::symbolic::Sources;
 using biyos::linalg::symbolic::Tree;
 using biyos::test::Case;
 using biyos::test::cases;
-
-constexpr Index kNemins[] = {1, 2, 5, 16};
+using biyos::test::kCosts;
 
 Offset updated(Index front, Index from, Index to)
 {
@@ -86,11 +88,11 @@ TEST(FlopTest, Exact)
     TimingTree timings;
     for (const Case &item : cases())
     {
-        for (const Index nemin : kNemins)
+        for (const Costs &costs : kCosts)
         {
-            SCOPED_TRACE(item.name + " " + std::to_string(nemin));
+            SCOPED_TRACE(item.name + " " + std::to_string(costs.front));
             expect_flops(
-                analyse(item.pattern, item.permutation, {.nemin = nemin}, {env.stream(), timings}));
+                analyse(item.pattern, item.permutation, {.costs = costs}, {env.stream(), timings}));
         }
     }
 }

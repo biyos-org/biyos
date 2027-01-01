@@ -15,6 +15,7 @@
 #include "linalg/symbolic/analyse.hpp"
 #include "symbolic/blocks.hpp"
 #include "symbolic/cases.hpp"
+#include "symbolic/costs.hpp"
 
 #include <gtest/gtest.h>
 
@@ -42,6 +43,7 @@ using biyos::linalg::numeric::Split;
 using biyos::linalg::symbolic::Settings;
 using biyos::linalg::symbolic::Tree;
 using biyos::test::Entry;
+using biyos::test::kUnmerged;
 using biyos::test::with_blocks;
 
 constexpr Index kBlocks = 8;
@@ -120,7 +122,7 @@ Tree analysed(const Pattern &pattern, const Permutation &order)
     TimingTree tree;
     return biyos::linalg::symbolic::analyse(pattern,
                                             order,
-                                            Settings{.nemin = 1, .slack = 0.0},
+                                            Settings{.costs = kUnmerged, .slack = 0.0},
                                             Timing{env.stream(), tree});
 }
 

@@ -37,10 +37,12 @@
 #include "linalg/sparse/pattern.hpp"
 #include "linalg/symbolic/assembly.hpp"
 #include "linalg/symbolic/flops.hpp"
+#include "linalg/symbolic/merge.hpp"
 #include "refusal.hpp"
 #include "scalings.hpp"
 #include "solutions.hpp"
 #include "spy.hpp"
+#include "symbolic/costs.hpp"
 #include "systems.hpp"
 
 #include <gtest/gtest.h>
@@ -102,6 +104,7 @@ using biyos::linalg::Threads;
 using biyos::linalg::Threshold;
 using biyos::linalg::Unscaled;
 using biyos::linalg::numeric::kGrain;
+using biyos::linalg::symbolic::Costs;
 using biyos::linalg::symbolic::flops_of;
 using biyos::linalg::symbolic::Node;
 using biyos::linalg::symbolic::Settings;
@@ -116,9 +119,11 @@ using biyos::test::Engine;
 using biyos::test::Entry;
 using biyos::test::expect_close;
 using biyos::test::failure;
+using biyos::test::kCosts;
 using biyos::test::kMild;
 using biyos::test::kSettings;
 using biyos::test::kSides;
+using biyos::test::kUnmerged;
 using biyos::test::linalg_env;
 using biyos::test::mixed_systems;
 using biyos::test::refusal;
@@ -139,7 +144,6 @@ constexpr Real kRuizTol = 1e-2;
 constexpr Real kRoundoff = 1e-8;
 constexpr Real kPivotZero = 100.0 * std::numeric_limits<Real>::epsilon();
 constexpr int kSweeps = 20;
-constexpr Index kNemins[] = {1, 4, 16};
 constexpr Index kWidth = 6;
 constexpr Index kTail = 60;
 constexpr Index kDelays = 4;
@@ -192,7 +196,7 @@ struct Recipe
     bool silent = false;
     bool ruiz = false;
     bool amd = true;
-    Index nemin = 16;
+    Costs costs{};
     Real slack = 0.2;
     Real u = kSettings.u;
     Real small = kSettings.small;
@@ -546,7 +550,7 @@ class MultifrontalTest : public testing::Test
                                  .pivoting = pivoting_of(recipe),
                                  .kernel = std::move(kernel)},
             settings,
-            Settings{.nemin = recipe.nemin, .slack = recipe.slack},
+            Settings{.costs = recipe.costs, .slack = recipe.slack},
             Threads{.pool = pool_, .count = recipe.threads, .grain = recipe.grain});
     }
 
@@ -716,10 +720,10 @@ TEST_F(MultifrontalTest, Rebuilt)
 {
     for (const System &system : mixed_systems())
     {
-        for (const Index nemin : kNemins)
+        for (const Costs &costs : kCosts)
         {
-            expect_system({.nemin = nemin, .small = kRoundoff}, system);
-            expect_system({.amd = false, .nemin = nemin, .small = kRoundoff}, system);
+            expect_system({.costs = costs, .small = kRoundoff}, system);
+            expect_system({.amd = false, .costs = costs, .small = kRoundoff}, system);
         }
     }
 }
@@ -730,14 +734,14 @@ TEST_F(MultifrontalTest, Scaled)
     for (const System &system : mixed_systems())
     {
         const System spread = badly_scaled(system, ++seed, kMild);
-        expect_system({.ruiz = true, .nemin = 1, .small = kRoundoff}, spread);
+        expect_system({.ruiz = true, .costs = kUnmerged, .small = kRoundoff}, spread);
         expect_system({.ruiz = true, .small = kRoundoff}, spread);
     }
 }
 
 TEST_F(MultifrontalTest, Rescaled)
 {
-    const auto solver = made({.ruiz = true, .nemin = 1});
+    const auto solver = made({.ruiz = true, .costs = kUnmerged});
     Ruiz ruiz(kSweeps, kRuizTol);
     std::uint64_t seed = 0;
     for (const System &system : mixed_systems())
@@ -757,9 +761,9 @@ TEST_F(MultifrontalTest, Quasidefinite)
     for (const System &system : biyos::test::quasidefinite_systems())
     {
         const SignList signs = signs_of(system.dense);
-        for (const Index nemin : kNemins)
+        for (const Costs &costs : kCosts)
         {
-            expect_system({.quasidefinite = true, .nemin = nemin}, system, {.signs = signs});
+            expect_system({.quasidefinite = true, .costs = costs}, system, {.signs = signs});
         }
     }
 }
@@ -788,7 +792,7 @@ TEST_F(MultifrontalTest, Delayed)
 {
     record();
     const Matrix a = delaying();
-    const auto solver = made({.amd = false, .nemin = 1, .slack = 0.25});
+    const auto solver = made({.amd = false, .costs = kUnmerged, .slack = 0.25});
     const Report &report = factored(*solver, a);
     EXPECT_EQ(report.claim, Report::Claim::Exact);
     EXPECT_EQ(report.inertia, (Inertia{.positive = 2, .negative = 1, .zero = 0}));
@@ -809,7 +813,7 @@ TEST_F(MultifrontalTest, Delayed)
 
 TEST_F(MultifrontalTest, Relayed)
 {
-    const auto solver = made({.amd = false, .nemin = 1});
+    const auto solver = made({.amd = false, .costs = kUnmerged});
     const Report &report = factored(*solver, relayed());
     EXPECT_EQ(report.claim, Report::Claim::Exact);
     EXPECT_EQ(report.statistics.supernodes, 3);
@@ -819,8 +823,8 @@ TEST_F(MultifrontalTest, Relayed)
 TEST_F(MultifrontalTest, Holed)
 {
     const Matrix a = holed(scattered(kGraphSeed, kScattered, 2 * kScattered));
-    const auto solver = made({.nemin = 1});
-    const auto twin = made({.nemin = 1, .grain = 1, .threads = kPool});
+    const auto solver = made({.costs = kUnmerged});
+    const auto twin = made({.costs = kUnmerged, .grain = 1, .threads = kPool});
     const Report &report = factored(*solver, a);
     const Report &copy = factored(*twin, a);
     ASSERT_NE(report.claim, Report::Claim::None);
@@ -832,7 +836,7 @@ TEST_F(MultifrontalTest, Regrown)
 {
     record();
     const Matrix a = delaying();
-    const auto solver = made({.amd = false, .nemin = 1, .slack = 0.0});
+    const auto solver = made({.amd = false, .costs = kUnmerged, .slack = 0.0});
     EXPECT_EQ(factored(*solver, a).claim, Report::Claim::Exact);
     expect_rebuilt(*solver, biyos::test::dense_of(a));
     ASSERT_EQ(events_.size(), 3U);
@@ -844,7 +848,7 @@ TEST_F(MultifrontalTest, Held)
 {
     record();
     const Matrix a = early(kDelays, kWidth, kDelays);
-    const auto solver = made({.amd = false, .nemin = 1, .slack = 0.0, .grain = 1});
+    const auto solver = made({.amd = false, .costs = kUnmerged, .slack = 0.0, .grain = 1});
     EXPECT_EQ(factored(*solver, a).claim, Report::Claim::Exact);
     expect_rebuilt(*solver, biyos::test::dense_of(a));
     ASSERT_EQ(events_.size(), 6U);
@@ -860,7 +864,7 @@ TEST_F(MultifrontalTest, Reserved)
     {
         events_.clear();
         const Recipe recipe{.amd = false,
-                            .nemin = 1,
+                            .costs = kUnmerged,
                             .slack = 0.0,
                             .grain = kFine,
                             .threads = lanes};
@@ -874,8 +878,8 @@ TEST_F(MultifrontalTest, Reserved)
 TEST_F(MultifrontalTest, Geometric)
 {
     record();
-    const Recipe tight{.amd = false, .nemin = 1, .slack = 0.0};
-    const Recipe roomy{.amd = false, .nemin = 1, .slack = kRoomy};
+    const Recipe tight{.amd = false, .costs = kUnmerged, .slack = 0.0};
+    const Recipe roomy{.amd = false, .costs = kUnmerged, .slack = kRoomy};
     const Matrix a = chained(kLong);
     EXPECT_EQ(regrowths(tight, a), regrowths(tight, chained(kShort)));
     EXPECT_EQ(regrowths(roomy, a), 0);
@@ -886,7 +890,7 @@ TEST_F(MultifrontalTest, Widened)
 {
     record();
     const Matrix a = delaying();
-    const auto solver = made({.amd = false, .nemin = 1, .slack = 0.0});
+    const auto solver = made({.amd = false, .costs = kUnmerged, .slack = 0.0});
     expect_solved(*solver, a);
     ASSERT_EQ(events_.size(), 4U);
     expect_widened(events_[2], {"2", "3", "1"});
@@ -917,7 +921,7 @@ TEST_F(MultifrontalTest, Wider)
 TEST_F(MultifrontalTest, Early)
 {
     record();
-    const auto solver = made({.amd = false, .nemin = 1, .slack = 0.2});
+    const auto solver = made({.amd = false, .costs = kUnmerged, .slack = 0.2});
     constexpr Index kLeaves = 4;
     const Report &report = factored(*solver, early(kLeaves, kWidth, kTail));
     EXPECT_EQ(report.claim, Report::Claim::Exact);
@@ -930,7 +934,7 @@ TEST_F(MultifrontalTest, Early)
 TEST_F(MultifrontalTest, Excess)
 {
     record();
-    const auto solver = made({.amd = false, .nemin = 1, .slack = 0.0});
+    const auto solver = made({.amd = false, .costs = kUnmerged, .slack = 0.0});
     EXPECT_EQ(factored(*solver, early(1, kWidth, kTail)).claim, Report::Claim::Exact);
     ASSERT_EQ(events_.size(), 4U);
     expect_regrown(events_[0], {"98", "68", "72", "0", "12"});
@@ -943,7 +947,7 @@ TEST_F(MultifrontalTest, Spread)
     record();
     constexpr Index kBlocks = 6;
     const Matrix a = spread(kBlocks);
-    const auto solver = made({.amd = false, .nemin = 1, .slack = 2.0});
+    const auto solver = made({.amd = false, .costs = kUnmerged, .slack = 2.0});
     const Report &report = factored(*solver, a);
     EXPECT_EQ(report.claim, Report::Claim::Exact);
     EXPECT_EQ(report.delayed, kBlocks);
@@ -953,7 +957,7 @@ TEST_F(MultifrontalTest, Spread)
 TEST_F(MultifrontalTest, Padded)
 {
     record();
-    const auto solver = made({.amd = false, .nemin = 1, .slack = 2.0});
+    const auto solver = made({.amd = false, .costs = kUnmerged, .slack = 2.0});
     const Report &report = factored(*solver, early(1, kWidth, kTail));
     EXPECT_EQ(report.delayed, 1);
     EXPECT_EQ(report.statistics.front, kWidth + 1);
@@ -962,7 +966,7 @@ TEST_F(MultifrontalTest, Padded)
 
 TEST_F(MultifrontalTest, Statistics)
 {
-    const auto solver = made({.amd = false, .nemin = 1});
+    const auto solver = made({.amd = false, .costs = kUnmerged});
     const Matrix a = arrow(4);
     EXPECT_EQ(solver->analyse(a.pattern(), {}, timing_).statistics.entries, Offset{10});
     const auto statistics = solver->factor(a.values(), timing_).statistics;
@@ -977,7 +981,7 @@ TEST_F(MultifrontalTest, Statistics)
 TEST_F(MultifrontalTest, Hints)
 {
     const Matrix a = arrow(6);
-    const auto solver = made({.nemin = 1});
+    const auto solver = made({.costs = kUnmerged});
     EXPECT_EQ(factored(*solver, a).statistics.front, 2);
     const std::vector<Index> natural{0, 1, 2, 3, 4, 5};
     EXPECT_EQ(factored(*solver, a, {.order = natural}).statistics.front, 6);
@@ -1007,7 +1011,7 @@ TEST_F(MultifrontalTest, Zeros)
 
 TEST_F(MultifrontalTest, Perturbed)
 {
-    const auto solver = made({.quasidefinite = true, .amd = false, .nemin = 1});
+    const auto solver = made({.quasidefinite = true, .amd = false, .costs = kUnmerged});
     const Matrix a = assemble(2, {{0, 0, -1.0}, {1, 1, 1.0}});
     const SignList signs{1, 1};
     const Report &report = factored(*solver, a, {.signs = signs});
@@ -1044,7 +1048,7 @@ TEST_F(MultifrontalTest, Nonfinite)
                                {2, 2, 1.0},
                                {3, 2, 1.0},
                                {3, 3, 1.0}});
-    const auto solver = made({.amd = false, .nemin = 1, .slack = 0.0});
+    const auto solver = made({.amd = false, .costs = kUnmerged, .slack = 0.0});
     const Report &report = factored(*solver, a);
     EXPECT_EQ(report.claim, Report::Claim::None);
     EXPECT_EQ(report.statistics.supernodes, 3);
@@ -1087,10 +1091,10 @@ TEST_F(MultifrontalTest, Solved)
 {
     for (const System &system : regular_systems())
     {
-        for (const Index nemin : kNemins)
+        for (const Costs &costs : kCosts)
         {
-            expect_solved({.nemin = nemin}, system.matrix);
-            expect_solved({.amd = false, .nemin = nemin}, system.matrix);
+            expect_solved({.costs = costs}, system.matrix);
+            expect_solved({.amd = false, .costs = costs}, system.matrix);
         }
     }
 }
@@ -1101,9 +1105,9 @@ TEST_F(MultifrontalTest, Scales)
     for (const System &system : regular_systems())
     {
         const System spread = badly_scaled(system, ++seed, kMild);
-        expect_solved({.ruiz = true, .nemin = 1}, spread.matrix);
+        expect_solved({.ruiz = true, .costs = kUnmerged}, spread.matrix);
         const std::vector<Real> scale(to_size(spread.matrix.pattern().size()), 0.5);
-        expect_solved({.nemin = 1}, spread.matrix, {.scale = scale});
+        expect_solved({.costs = kUnmerged}, spread.matrix, {.scale = scale});
     }
 }
 
@@ -1148,7 +1152,8 @@ TEST_F(MultifrontalTest, Dependent)
     const System system = dependent();
     for (const bool amd : {false, true})
     {
-        const auto solver = made({.ruiz = true, .amd = amd, .nemin = 1, .small = kPivotZero});
+        const auto solver =
+            made({.ruiz = true, .amd = amd, .costs = kUnmerged, .small = kPivotZero});
         const Report &report = factored(*solver, system.matrix);
         EXPECT_EQ(report.inertia, system.inertia);
         EXPECT_EQ(report.rank, 4);
@@ -1158,7 +1163,7 @@ TEST_F(MultifrontalTest, Dependent)
 
 TEST_F(MultifrontalTest, DelayedFloor)
 {
-    const auto solver = made({.amd = false, .nemin = 1, .slack = 0.25, .small = 1e-8});
+    const auto solver = made({.amd = false, .costs = kUnmerged, .slack = 0.25, .small = 1e-8});
     const Report above = factored(*solver, near_floor(2e-8));
     EXPECT_EQ(above.delayed, 1);
     EXPECT_EQ(above.inertia, (Inertia{.positive = 4, .negative = 0, .zero = 0}));
@@ -1170,17 +1175,17 @@ TEST_F(MultifrontalTest, DelayedFloor)
 
 TEST_F(MultifrontalTest, Postponed)
 {
-    expect_solved({.amd = false, .nemin = 1, .slack = 0.25}, delaying());
-    expect_solved({.amd = false, .nemin = 1, .slack = 0.0}, delaying());
-    expect_solved({.amd = false, .nemin = 1, .slack = 0.2}, paired(4, kWidth, kTail));
-    expect_solved({.amd = false, .nemin = 1, .slack = 0.0}, early(1, kWidth, kTail));
-    expect_solved({.amd = false, .nemin = 1, .slack = 2.0}, spread(6));
+    expect_solved({.amd = false, .costs = kUnmerged, .slack = 0.25}, delaying());
+    expect_solved({.amd = false, .costs = kUnmerged, .slack = 0.0}, delaying());
+    expect_solved({.amd = false, .costs = kUnmerged, .slack = 0.2}, paired(4, kWidth, kTail));
+    expect_solved({.amd = false, .costs = kUnmerged, .slack = 0.0}, early(1, kWidth, kTail));
+    expect_solved({.amd = false, .costs = kUnmerged, .slack = 2.0}, spread(6));
     expect_solved({.u = kLoose}, crowded());
 }
 
 TEST_F(MultifrontalTest, Composed)
 {
-    const auto solver = made({.amd = false, .nemin = 1, .slack = 0.2});
+    const auto solver = made({.amd = false, .costs = kUnmerged, .slack = 0.2});
     const Matrix a = paired(4, kWidth, kTail);
     EXPECT_EQ(factored(*solver, a).delayed, 4);
     expect_parts(*solver, a);
@@ -1198,10 +1203,10 @@ TEST_F(MultifrontalTest, Shelved)
                               staggered(kBranches, kBlock, kTail)};
     for (const Matrix &a : systems)
     {
-        for (const Index nemin : kNemins)
+        for (const Costs &costs : kCosts)
         {
-            expect_shelved({.amd = false, .nemin = nemin, .slack = 0.0}, a);
-            expect_shelved({.ruiz = true, .nemin = nemin}, a);
+            expect_shelved({.amd = false, .costs = costs, .slack = 0.0}, a);
+            expect_shelved({.ruiz = true, .costs = costs}, a);
         }
     }
 }
@@ -1214,7 +1219,7 @@ TEST_F(MultifrontalTest, Threaded)
                               staggered(kBranches, kBroad, kTail)};
     for (const Matrix &a : systems)
     {
-        expect_threaded({.amd = false, .nemin = 1, .slack = 0.0, .grain = 1}, a);
+        expect_threaded({.amd = false, .costs = kUnmerged, .slack = 0.0, .grain = 1}, a);
         expect_threaded({.ruiz = true, .grain = 1}, a);
         expect_threaded({}, a);
     }
@@ -1272,7 +1277,7 @@ TEST_F(MultifrontalTest, Halted)
 TEST_F(MultifrontalTest, NoRegrowth)
 {
     record();
-    const Recipe tight{.amd = false, .nemin = 1, .slack = 0.0, .grain = twig_grain()};
+    const Recipe tight{.amd = false, .costs = kUnmerged, .slack = 0.0, .grain = twig_grain()};
     const Matrix a = twigs(kBranches, kWidth, kStem, kStem);
     EXPECT_GT(regrowths(tight, a), 0);
     events_.clear();
@@ -1339,7 +1344,7 @@ TEST_F(MultifrontalTest, Timed)
 TEST_F(MultifrontalTest, Narrow)
 {
     const Matrix a = twigs(kTwigs, kWidth, kStem, 0);
-    const Recipe recipe{.amd = false, .nemin = 1, .slack = 0.0};
+    const Recipe recipe{.amd = false, .costs = kUnmerged, .slack = 0.0};
     Recipe shelved = recipe;
     shelved.grain = twig_grain();
     expect_same(recipe, shelved, a, {});
@@ -1353,7 +1358,7 @@ TEST_F(MultifrontalTest, Refused)
     const Matrix a = overflowing(kBranches, kBlock);
     auto owned = std::make_unique<Spy>(false);
     const Spy &spy = *owned;
-    const auto solver = made({.amd = false, .nemin = 1, .grain = 1}, std::move(owned));
+    const auto solver = made({.amd = false, .costs = kUnmerged, .grain = 1}, std::move(owned));
     EXPECT_EQ(factored(*solver, a).claim, Report::Claim::None);
     EXPECT_LE(spy.widest(), 1);
 }
@@ -1365,7 +1370,7 @@ TEST_F(MultifrontalTest, Stopped)
     auto owned = std::make_unique<Spy>(false);
     const Spy &spy = *owned;
     const auto solver =
-        made({.amd = false, .nemin = 1, .slack = 0.0, .grain = 1}, std::move(owned));
+        made({.amd = false, .costs = kUnmerged, .slack = 0.0, .grain = 1}, std::move(owned));
     ASSERT_NE(factored(*solver, a).claim, Report::Claim::None);
     EXPECT_FALSE(events_.empty());
     const Index first = spy.above(kBlock / 2);

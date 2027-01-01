@@ -8,8 +8,10 @@
 #include "linalg/sparse/permutation.hpp"
 #include "linalg/symbolic/assembly.hpp"
 #include "linalg/symbolic/forest.hpp"
+#include "linalg/symbolic/merge.hpp"
 #include "refusal.hpp"
 #include "symbolic/cases.hpp"
+#include "symbolic/costs.hpp"
 #include "symbolic/exact.hpp"
 #include "symbolic/simulation.hpp"
 
@@ -37,6 +39,7 @@ using biyos::linalg::Pattern;
 using biyos::linalg::Permutation;
 using biyos::linalg::symbolic::analyse;
 using biyos::linalg::symbolic::Children;
+using biyos::linalg::symbolic::Costs;
 using biyos::linalg::symbolic::fill_of;
 using biyos::linalg::symbolic::kRoot;
 using biyos::linalg::symbolic::Node;
@@ -54,11 +57,11 @@ using biyos::test::filled;
 using biyos::test::flops_of;
 using biyos::test::fundamental_of;
 using biyos::test::grid;
+using biyos::test::kCosts;
+using biyos::test::kUnmerged;
 using biyos::test::natural_of;
 using biyos::test::refusal;
 using biyos::test::simulated;
-
-constexpr Index kNemins[] = {1, 2, 5, 16};
 
 Tree analysed(const Pattern &pattern, const Permutation &permutation, const Settings &settings)
 {
@@ -118,10 +121,10 @@ TEST(SymbolicTest, Exact)
 {
     for (const Case &item : cases())
     {
-        for (const Index nemin : kNemins)
+        for (const Costs &costs : kCosts)
         {
             SCOPED_TRACE(item.name);
-            expect_exact(item, analysed(item.pattern, item.permutation, {.nemin = nemin}));
+            expect_exact(item, analysed(item.pattern, item.permutation, {.costs = costs}));
         }
     }
 }
@@ -130,7 +133,7 @@ TEST(SymbolicTest, Fundamental)
 {
     for (const Case &item : cases())
     {
-        const Tree tree = analysed(item.pattern, item.permutation, {.nemin = 1});
+        const Tree tree = analysed(item.pattern, item.permutation, {.costs = kUnmerged});
         const Exact exact = exact_of(item.pattern, tree.permutation);
         const std::vector<Index> starts = fundamental_of(exact);
         ASSERT_EQ(tree.nodes.size() + 1, starts.size()) << item.name;
@@ -143,12 +146,12 @@ TEST(SymbolicTest, Fundamental)
     }
 }
 
-TEST(SymbolicTest, Amalgamated)
+TEST(SymbolicTest, Merged)
 {
     for (const Case &item : cases())
     {
-        const Tree fine = analysed(item.pattern, item.permutation, {.nemin = 1});
-        const Tree coarse = analysed(item.pattern, item.permutation, {.nemin = 16});
+        const Tree fine = analysed(item.pattern, item.permutation, {.costs = kUnmerged});
+        const Tree coarse = analysed(item.pattern, item.permutation, {});
         EXPECT_LE(coarse.nodes.size(), fine.nodes.size()) << item.name;
         EXPECT_GE(coarse.statistics.stored, fine.statistics.stored) << item.name;
         EXPECT_GE(coarse.statistics.front, fine.statistics.front) << item.name;
@@ -156,11 +159,11 @@ TEST(SymbolicTest, Amalgamated)
     }
 }
 
-TEST(SymbolicTest, Nemin)
+TEST(SymbolicTest, Costs)
 {
     const Permutation reversed({6, 5, 4, 3, 2, 1, 0});
-    EXPECT_EQ(analysed(arrow(7), reversed, {.nemin = 1}).nodes.size(), std::size_t{7});
-    EXPECT_EQ(analysed(arrow(7), reversed, {.nemin = 4}).nodes.size(), std::size_t{4});
+    EXPECT_EQ(analysed(arrow(7), reversed, {.costs = kUnmerged}).nodes.size(), std::size_t{7});
+    EXPECT_EQ(analysed(arrow(7), reversed, {}).nodes.size(), std::size_t{4});
 }
 
 TEST(SymbolicTest, Slack)
@@ -195,7 +198,11 @@ TEST(SymbolicTest, Refusals)
     const Real infinity = std::numeric_limits<Real>::infinity();
     const std::string ratio = " is not a finite nonnegative ratio";
     EXPECT_EQ(refused(natural_of(3), {}), "invalid argument: permutation: size 3 for size 4");
-    EXPECT_EQ(refused(natural_of(4), {.nemin = 0}), "invalid argument: nemin: 0 is below 1");
+    for (const Costs &costs : {Costs{.front = -1}, {.block = -1}, {.addition = -1}, {.fill = -1}})
+    {
+        EXPECT_EQ(refused(natural_of(4), {.costs = costs}),
+                  "invalid argument: cost: -1 is below 0");
+    }
     EXPECT_EQ(refused(natural_of(4), {.slack = -0.5}), "invalid argument: slack: -0.5" + ratio);
     EXPECT_EQ(refused(natural_of(4), {.slack = nan}), "invalid argument: slack: nan" + ratio);
     EXPECT_EQ(refused(natural_of(4), {.slack = infinity}), "invalid argument: slack: inf" + ratio);

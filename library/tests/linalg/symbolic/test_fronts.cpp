@@ -9,7 +9,9 @@
 #include "linalg/symbolic/assembly.hpp"
 #include "linalg/symbolic/columns/adjacency.hpp"
 #include "linalg/symbolic/forest.hpp"
+#include "linalg/symbolic/merge.hpp"
 #include "symbolic/cases.hpp"
+#include "symbolic/costs.hpp"
 #include "symbolic/exact.hpp"
 
 #include <gtest/gtest.h>
@@ -32,6 +34,7 @@ using biyos::linalg::Pattern;
 using biyos::linalg::Permutation;
 using biyos::linalg::symbolic::Adjacency;
 using biyos::linalg::symbolic::analyse;
+using biyos::linalg::symbolic::Costs;
 using biyos::linalg::symbolic::Fronts;
 using biyos::linalg::symbolic::kRoot;
 using biyos::linalg::symbolic::Node;
@@ -41,16 +44,16 @@ using biyos::test::Case;
 using biyos::test::cases;
 using biyos::test::Exact;
 using biyos::test::exact_of;
+using biyos::test::kCosts;
+using biyos::test::kModest;
 using biyos::test::natural_of;
 using biyos::test::rows_outside;
 
-constexpr Index kNemins[] = {1, 2, 5, 16};
-
-Tree analysed(const Case &item, Index nemin)
+Tree analysed(const Case &item, const Costs &costs)
 {
     Env env;
     TimingTree tree;
-    return analyse(item.pattern, item.permutation, Settings{.nemin = nemin}, {env.stream(), tree});
+    return analyse(item.pattern, item.permutation, Settings{.costs = costs}, {env.stream(), tree});
 }
 
 Fronts built(const Pattern &pattern, const Tree &tree)
@@ -155,10 +158,10 @@ TEST(FrontTest, Exact)
 {
     for (const Case &item : cases())
     {
-        for (const Index nemin : kNemins)
+        for (const Costs &costs : kCosts)
         {
             SCOPED_TRACE(item.name);
-            const Tree tree = analysed(item, nemin);
+            const Tree tree = analysed(item, costs);
             expect_rows(item, tree, built(item.pattern, tree));
         }
     }
@@ -168,10 +171,10 @@ TEST(FrontTest, Map)
 {
     for (const Case &item : cases())
     {
-        for (const Index nemin : kNemins)
+        for (const Costs &costs : kCosts)
         {
             SCOPED_TRACE(item.name);
-            const Tree tree = analysed(item, nemin);
+            const Tree tree = analysed(item, costs);
             expect_maps(tree, built(item.pattern, tree));
         }
     }
@@ -182,7 +185,7 @@ TEST(FrontTest, Relabelled)
     for (const Case &item : cases())
     {
         SCOPED_TRACE(item.name);
-        const Tree tree = analysed(item, 5);
+        const Tree tree = analysed(item, kModest);
         expect_same(relabelled(item.pattern, tree), built(item.pattern, tree));
     }
 }
@@ -191,10 +194,10 @@ TEST(FrontTest, Analysed)
 {
     for (const Case &item : cases())
     {
-        for (const Index nemin : kNemins)
+        for (const Costs &costs : kCosts)
         {
             SCOPED_TRACE(item.name);
-            const Tree tree = analysed(item, nemin);
+            const Tree tree = analysed(item, costs);
             expect_same(tree.fronts, built(item.pattern, tree));
         }
     }

@@ -7,7 +7,9 @@
 #include "linalg/symbolic/assembly.hpp"
 #include "linalg/symbolic/forest.hpp"
 #include "linalg/symbolic/fronts.hpp"
+#include "linalg/symbolic/merge.hpp"
 #include "symbolic/cases.hpp"
+#include "symbolic/costs.hpp"
 
 #include <gtest/gtest.h>
 
@@ -28,6 +30,7 @@ using biyos::TimingTree;
 using biyos::to_index;
 using biyos::to_size;
 using biyos::linalg::symbolic::analyse;
+using biyos::linalg::symbolic::Costs;
 using biyos::linalg::symbolic::Fronts;
 using biyos::linalg::symbolic::kRoot;
 using biyos::linalg::symbolic::Node;
@@ -38,8 +41,8 @@ using biyos::linalg::symbolic::Sources;
 using biyos::linalg::symbolic::Tree;
 using biyos::test::Case;
 using biyos::test::cases;
-
-constexpr Index kNemins[] = {1, 2, 5, 16};
+using biyos::test::kCosts;
+using biyos::test::kUnmerged;
 
 using List = std::vector<std::array<Index, 3>>;
 
@@ -58,11 +61,11 @@ struct Seen
     Index settled = 0;
 };
 
-Tree analysed(const Case &item, Index nemin)
+Tree analysed(const Case &item, const Costs &costs)
 {
     Env env;
     TimingTree timings;
-    return analyse(item.pattern, item.permutation, {.nemin = nemin}, {env.stream(), timings});
+    return analyse(item.pattern, item.permutation, {.costs = costs}, {env.stream(), timings});
 }
 
 Index before(std::span<const Index> rows, Index stop)
@@ -216,10 +219,10 @@ TEST_F(SourceTest, Exact)
 {
     for (const Case &item : cases())
     {
-        for (const Index nemin : kNemins)
+        for (const Costs &costs : kCosts)
         {
-            SCOPED_TRACE(item.name + " " + std::to_string(nemin));
-            expect_postponed(analysed(item, nemin));
+            SCOPED_TRACE(item.name + " " + std::to_string(costs.front));
+            expect_postponed(analysed(item, costs));
         }
     }
     EXPECT_GT(seen_.pending, 0);
@@ -240,7 +243,7 @@ TEST_F(SourceTest, Replaced)
 TEST_F(SourceTest, Empty)
 {
     std::vector<Node> nodes;
-    postpone(nodes, analysed(cases().front(), 1).fronts);
+    postpone(nodes, analysed(cases().front(), kUnmerged).fronts);
     EXPECT_TRUE(nodes.empty());
 }
 
