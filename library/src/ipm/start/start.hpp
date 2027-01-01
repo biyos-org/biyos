@@ -27,6 +27,7 @@ class Start : public Brick
 
     void prepare(const Form &form, const Blocks &blocks, Kkt &kkt, const Correction &correction);
     void point(const Form &form, std::span<const Real> start, Iterate &iterate, Timing timing);
+    static void scatter(const Form &form, int seed, Iterate &iterate, Timing timing);
     std::vector<Index> complete(const Form &form,
                                 const Blocks &blocks,
                                 const Values &values,
