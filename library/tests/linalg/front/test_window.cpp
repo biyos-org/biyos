@@ -2,6 +2,7 @@
 
 #include "core/env/error.hpp"
 #include "core/numbers.hpp"
+#include "core/numeric/identical.hpp"
 #include "draws.hpp"
 #include "linalg/dense/interchange.hpp"
 #include "linalg/dense/tile.hpp"
@@ -28,6 +29,7 @@ namespace
 {
 
 using biyos::ErrorKind;
+using biyos::identical;
 using biyos::Index;
 using biyos::Real;
 using biyos::to_size;
@@ -341,6 +343,7 @@ TEST(WindowTest, Zeros)
         pair.skip();
     }
     EXPECT_TRUE(pair.idle());
+    EXPECT_EQ(pair.window().end(), pair.window().first());
     pair.bring(kLong.summed - 1);
     pair.eliminate(1);
     pair.bring(kLong.summed - 1);
@@ -435,6 +438,23 @@ TEST(WindowTest, Change)
     pair.bring(kLong.summed - 1);
     pair.skip();
     EXPECT_EQ(pair.window().change().left.columns(), 0);
+}
+
+TEST(WindowTest, Abandoned)
+{
+    Engine engine(9);
+    Native kernel;
+    Window::Room room = blank(kLong.rows);
+    Block left = dominant(engine, kLong.rows);
+    Window open(kernel, tile_of(left), kLong.summed, room);
+    open.eliminate(pivot_of(left, 0, 1).view());
+    open.flush();
+    open.eliminate(pivot_of(left, 1, 1).view());
+    open.bring(kPast);
+    const Block whole = dominant(engine, kLong.rows);
+    Block front = whole;
+    Window(kernel, tile_of(front), kLong.summed, room).close();
+    EXPECT_TRUE(std::ranges::equal(front.values(), whole.values(), identical));
 }
 
 TEST(WindowTest, Refused)
