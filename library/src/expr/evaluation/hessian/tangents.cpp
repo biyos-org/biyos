@@ -274,11 +274,6 @@ std::size_t widest_product(const Tape &tape) noexcept
     return widest;
 }
 
-Real scaled(Real tangent, Real factor) noexcept
-{
-    return is_zero(tangent) ? 0.0 : tangent * factor;
-}
-
 bool curved(Real exponent) noexcept
 {
     return !is_zero(exponent * (exponent - 1.0));

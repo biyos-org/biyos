@@ -1,6 +1,7 @@
 #pragma once
 
 #include "core/numbers.hpp"
+#include "core/numeric/zero.hpp"
 #include "expr/tape/frame.hpp"
 #include "expr/tape/tape.hpp"
 
@@ -25,8 +26,12 @@ struct Bends
     Real yy;
 };
 
+inline Real scaled(Real tangent, Real factor) noexcept
+{
+    return is_zero(tangent) ? 0.0 : tangent * factor;
+}
+
 std::size_t widest_product(const Tape &tape) noexcept;
-Real scaled(Real tangent, Real factor) noexcept;
 bool curved(Real exponent) noexcept;
 Bends bends_of(const Instruction &instruction,
                const Frame &frame,
