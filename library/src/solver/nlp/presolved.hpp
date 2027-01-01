@@ -42,6 +42,7 @@ class Presolved final : public ipm::Problem
     void follow(const ipm::Bounds &box) noexcept override;
     std::vector<ipm::Extent> extents(const ipm::Bounds &box) const override;
     bool linear() const override;
+    bool affine() const override;
     std::span<const ipm::Conic> cones() const override;
 
     ipm::Shape original() const;

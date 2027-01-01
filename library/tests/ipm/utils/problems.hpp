@@ -40,6 +40,7 @@ Quadratic skewed();
 Quadratic merged();
 Quadratic clash();
 Quadratic saddle();
+Quadratic tables();
 void cone(Shaped &shaped);
 
 }

@@ -107,4 +107,9 @@ bool Boxed::linear() const
     return problem_.linear();
 }
 
+bool Boxed::affine() const
+{
+    return problem_.affine();
+}
+
 }

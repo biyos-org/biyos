@@ -193,6 +193,7 @@ class Elastic final : public Problem
     bool reweight(const Standing &standing, std::span<const Real>) override;
     std::vector<Extent> extents(const Bounds &) const override;
     std::optional<Real> restoration_scale(std::span<const Real> jacobian) const override;
+    bool affine() const override;
     std::span<const Conic> cones() const override;
 
     Form &form() noexcept;
@@ -338,6 +339,11 @@ std::vector<Extent> Elastic::extents(const Bounds &) const
 std::optional<Real> Elastic::restoration_scale(std::span<const Real> jacobian) const
 {
     return Feasibility::kPenalty * linalg::infinity_norm(jacobian.first(entries_));
+}
+
+bool Elastic::affine() const
+{
+    return form_.affine();
 }
 
 std::span<const Conic> Elastic::cones() const

@@ -14,6 +14,7 @@
 #include "model/evaluation/evaluation.hpp"
 #include "model/model.hpp"
 #include "model/parts/attributes/records.hpp"
+#include "model/utils/linear.hpp"
 #include "solver/mpcc/lift.hpp"
 #include "solver/nlp/build/extents.hpp"
 #include "solver/nlp/build/lowering.hpp"
@@ -91,6 +92,13 @@ Records rows_of(const Model &model, const mpcc::Lift &lift, const Records &inter
     }
     append(records, internal);
     return records;
+}
+
+bool affine_of(const Model &model, std::span<const Index> functions)
+{
+    const std::vector<bool> affine = affine_functions(model);
+    const auto flat = [&affine](Index function) { return affine[to_size(function)]; };
+    return std::ranges::all_of(functions, flat);
 }
 
 std::vector<Index> functions_of(const Model &model,
@@ -272,6 +280,7 @@ Problem::Problem(const Model &model,
     : model_(model), evaluation_(evaluation), lookup_(lookup),
       inputs_(to_size(lift.prefix.variables)), objective_(objective_of(model)),
       sense_(sense_of(model)), functions_(functions_of(model, lift, lowered.functions)),
+      affine_(affine_of(model, functions_)),
       variables_(variables_of(std::move(lowered.variables), lift)),
       rows_(rows_of(model, lift, lowered.rows)), multipliers_(multipliers_of(model, shape())),
       units_(units_of(lift)),
@@ -417,6 +426,11 @@ std::vector<ipm::Extent> Problem::extents(const ipm::Bounds &box) const
 bool Problem::linear() const
 {
     return evaluation_.hessian_pattern().rows.empty();
+}
+
+bool Problem::affine() const
+{
+    return affine_;
 }
 
 std::span<const ipm::Conic> Problem::cones() const

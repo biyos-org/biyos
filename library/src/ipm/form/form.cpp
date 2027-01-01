@@ -355,6 +355,11 @@ bool Form::linear() const
     return problem_.linear();
 }
 
+bool Form::affine() const
+{
+    return problem_.affine();
+}
+
 bool Form::loosen(std::span<const Real> x,
                   std::span<const Real> rows,
                   std::span<Real> s,

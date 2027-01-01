@@ -39,6 +39,7 @@ class Boxed final : public ipm::Problem
     std::vector<ipm::Extent> extents(const ipm::Bounds &box) const override;
     std::optional<Real> restoration_scale(std::span<const Real> x) const override;
     bool linear() const override;
+    bool affine() const override;
 
   private:
     ipm::Problem &problem_;

@@ -276,6 +276,11 @@ bool Presolved::linear() const
     return problem_.linear();
 }
 
+bool Presolved::affine() const
+{
+    return problem_.affine();
+}
+
 std::span<const ipm::Conic> Presolved::cones() const
 {
     return problem_.cones();
