@@ -59,10 +59,14 @@ using biyos::test::band;
 using biyos::test::binary;
 using biyos::test::branch;
 using biyos::test::constant;
+using biyos::test::converged;
 using biyos::test::default_tolerances;
+using biyos::test::differences;
 using biyos::test::gradient_of;
+using biyos::test::kBound;
 using biyos::test::kBudgets;
 using biyos::test::kSide;
+using biyos::test::kStep;
 using biyos::test::kVariables;
 using biyos::test::kWide;
 using biyos::test::picks;
@@ -71,6 +75,7 @@ using biyos::test::Random;
 using biyos::test::random_graph;
 using biyos::test::refusal;
 using biyos::test::tail_squares;
+using biyos::test::tolerance;
 using biyos::test::unary;
 using biyos::test::uniform_values;
 using biyos::test::variables;
@@ -80,8 +85,6 @@ using biyos::triangle::n_cells;
 using Values = std::vector<Real>;
 using Rows = std::vector<Values>;
 
-constexpr Real kStep = 1e-5;
-constexpr Real kBound = 1e-6;
 constexpr Real kRounding = 1e-12;
 constexpr std::array kLaneCounts{std::size_t{1}, std::size_t{2}, std::size_t{3}, std::size_t{16}};
 constexpr std::size_t kPicked = 4;
@@ -136,38 +139,6 @@ Rows dense(const Lower &lower, const Values &out, std::size_t size)
         }
     }
     return rows;
-}
-
-Rows differences(const Tape &tape, Values point, std::span<const Real> weights, Real step)
-{
-    Rows columns;
-    for (std::size_t j = 0; j < point.size(); ++j)
-    {
-        const Real middle = point[j];
-        const Real size = step * (std::max)(1.0, std::fabs(middle));
-        point[j] = middle + size;
-        const Values ahead = gradient_of(tape, point, weights);
-        point[j] = middle - size;
-        const Values behind = gradient_of(tape, point, weights);
-        point[j] = middle;
-        Values column(point.size());
-        for (std::size_t i = 0; i < point.size(); ++i)
-        {
-            column[i] = (ahead[i] - behind[i]) / (2.0 * size);
-        }
-        columns.push_back(column);
-    }
-    return columns;
-}
-
-Real tolerance(Real difference)
-{
-    return kBound * (1.0 + std::fabs(difference));
-}
-
-bool converged(Real fine, Real coarse)
-{
-    return std::isfinite(fine) && std::fabs(fine - coarse) <= tolerance(fine);
 }
 
 std::size_t check_differences(const Graph &graph,

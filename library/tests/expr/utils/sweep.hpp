@@ -8,6 +8,8 @@
 #include "expr/tape/tape.hpp"
 #include "tolerances.hpp"
 
+#include <algorithm>
+#include <cmath>
 #include <cstddef>
 #include <limits>
 #include <span>
@@ -17,6 +19,8 @@ namespace biyos::test
 {
 
 constexpr Real kSide = 1e-7;
+constexpr Real kStep = 1e-5;
+constexpr Real kBound = 1e-6;
 
 inline std::vector<Real> values_of(const Tape &tape, std::span<const Real> point)
 {
@@ -47,6 +51,41 @@ inline std::vector<Real> gradient_of(const Tape &tape,
     const Tolerances tolerances = default_tolerances();
     weighted_gradient(tape, point, weights, tolerances, workspace, adjoints, values, gradient);
     return gradient;
+}
+
+inline std::vector<std::vector<Real>> differences(const Tape &tape,
+                                                  std::vector<Real> point,
+                                                  std::span<const Real> weights,
+                                                  Real step)
+{
+    std::vector<std::vector<Real>> columns;
+    for (std::size_t j = 0; j < point.size(); ++j)
+    {
+        const Real middle = point[j];
+        const Real size = step * (std::max)(1.0, std::fabs(middle));
+        point[j] = middle + size;
+        const std::vector<Real> ahead = gradient_of(tape, point, weights);
+        point[j] = middle - size;
+        const std::vector<Real> behind = gradient_of(tape, point, weights);
+        point[j] = middle;
+        std::vector<Real> column(point.size());
+        for (std::size_t i = 0; i < point.size(); ++i)
+        {
+            column[i] = (ahead[i] - behind[i]) / (2.0 * size);
+        }
+        columns.push_back(column);
+    }
+    return columns;
+}
+
+inline Real tolerance(Real difference)
+{
+    return kBound * (1.0 + std::fabs(difference));
+}
+
+inline bool converged(Real fine, Real coarse)
+{
+    return std::isfinite(fine) && std::fabs(fine - coarse) <= tolerance(fine);
 }
 
 }
