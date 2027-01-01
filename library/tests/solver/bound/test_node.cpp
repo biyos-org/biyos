@@ -30,7 +30,7 @@ class NodeTest : public ::testing::Test
     {
         Bound bound = harness.bound(harness.proved());
         const auto estimate = [&] { static_cast<void>(bound.estimate(node, harness.timing)); };
-        const auto infeasible = [&] { static_cast<void>(bound.infeasible(node, harness.timing)); };
+        const auto infeasible = [&] { static_cast<void>(bound.refutation(node, harness.timing)); };
         EXPECT_EQ(failure(estimate, ErrorKind::Internal), message);
         EXPECT_EQ(failure(infeasible, ErrorKind::Internal), message);
     }

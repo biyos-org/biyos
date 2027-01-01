@@ -40,7 +40,8 @@ class Claimant
 
   private:
     relax::Prover &prover();
-    bool refuted(const Solved &solved);
+    void refute(stopping::Report &report, const Solved &solved);
+    std::optional<Real> refuted(const Solved &solved);
     Real bound_of(const Solved &solved);
     bool provably_met(const Solved &solved) const;
     void raise(Real bound, Real sense) noexcept;

@@ -67,7 +67,7 @@ class Trial
     {
         const Estimate found = harness_.estimate(flags_, x, rows);
         EXPECT_TRUE(found.proved);
-        EXPECT_FALSE(harness_.bound(flags_).infeasible(harness_.node(x, rows), harness_.timing));
+        EXPECT_FALSE(harness_.bound(flags_).refutation(harness_.node(x, rows), harness_.timing));
         return (optimum_ - sign_ * found.value) / scale_;
     }
 

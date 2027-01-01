@@ -252,7 +252,7 @@ Real NodeSolve::exact(Timing timing)
         return -kInfinity;
     }
     const nlp::Bound::Node node = subject_of(back_.view(), *run_->point);
-    if (exact_.infeasible(node, timing))
+    if (exact_.refutation(node, timing))
     {
         return kInfinity;
     }
@@ -352,7 +352,7 @@ Evaluation NodeSolve::judged(const Point &point,
                              Timing timing)
 {
     const nlp::Bound::Node node = subject_of(back_.view(), point);
-    if (bound_.infeasible(node, timing))
+    if (bound_.refutation(node, timing))
     {
         return infeasible(true);
     }
