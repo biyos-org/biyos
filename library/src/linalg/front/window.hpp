@@ -47,6 +47,7 @@ class Window
 
     Index first() const noexcept { return first_; }
     Index end() const noexcept { return end_; }
+    Index current() const noexcept { return pending() == 0 ? summed() : end_; }
 
     Index column_at(Index place) const noexcept
     {

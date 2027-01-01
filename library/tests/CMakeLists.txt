@@ -383,6 +383,7 @@ biyos_add_test(test_linalg
     linalg/factor/utils/solutions.cpp
     linalg/factor/utils/spy.cpp
     linalg/front/test_exchanges.cpp
+    linalg/front/test_refusals.cpp
     linalg/front/test_step.cpp
     linalg/front/test_turns.cpp
     linalg/front/test_window.cpp

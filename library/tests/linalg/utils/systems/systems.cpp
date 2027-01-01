@@ -29,6 +29,8 @@ using linalg::Pattern;
 using linalg::Permutation;
 
 constexpr Real kMargin = 1.0;
+constexpr Real kWeak = 1e-12;
+constexpr Index kStrong = 10;
 constexpr std::array kFactors{-2.0, -1.0, 1.0, 2.0};
 
 struct Range
@@ -122,6 +124,16 @@ void add_rows(std::vector<Entry> &entries, Index first, std::span<const Row> row
     }
 }
 
+void add_weak(std::vector<Entry> &entries, Engine &engine, Range range)
+{
+    for (Index at = range.first; at < range.first + range.count; ++at)
+    {
+        const Real scale = below(engine, kStrong) == 0 ? 1.0 : kWeak;
+        const Real value = scale * std::abs(dyadic(engine));
+        entries.push_back({.row = at, .column = at, .value = value});
+    }
+}
+
 void add_zeros(std::vector<Entry> &entries, Range range)
 {
     for (Index at = range.first; at < range.first + range.count; ++at)
@@ -183,6 +195,18 @@ System indefinite(std::uint64_t seed, const Sizes &sizes)
 System singular(std::uint64_t seed, const Sizes &sizes, Index copies)
 {
     return saddle(seed, sizes, copies);
+}
+
+System weak(std::uint64_t seed, const Sizes &sizes)
+{
+    check(sizes, 0);
+    Engine engine(seed);
+    std::vector<Entry> entries;
+    add_weak(entries, engine, {.first = 0, .count = sizes.primal});
+    add_zeros(entries, {.first = sizes.primal, .count = sizes.dual});
+    add_rows(entries, sizes.primal, coupling(engine, sizes, sizes.dual));
+    const Inertia inertia{.positive = sizes.primal, .negative = sizes.dual, .zero = 0};
+    return finish(engine, sizes.primal + sizes.dual, std::move(entries), inertia);
 }
 
 System badly_scaled(const System &system, std::uint64_t seed, int spread)

@@ -3,6 +3,7 @@
 #include "core/numbers.hpp"
 #include "linalg/dense/diagonal.hpp"
 #include "linalg/dense/tile.hpp"
+#include "linalg/front/refusals.hpp"
 #include "linalg/front/turns.hpp"
 #include "linalg/front/window.hpp"
 #include "linalg/kernel/kernel.hpp"
@@ -38,6 +39,7 @@ class Threshold final : public Pivoting
     std::vector<Index> sizes_;
     Window::Room room_;
     Turns turns_;
+    Refusals refusals_;
 };
 
 }

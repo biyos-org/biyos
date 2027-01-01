@@ -165,7 +165,7 @@ class Compared
     Block &front() { return front_; }
     const Block &eager() const { return eager_.front; }
     bool done() const { return window_.first() == summed_; }
-    Index held() const { return window_.end() - window_.first(); }
+    Index held() const { return window_.current() - window_.first(); }
 
     bool idle() const
     {
@@ -174,9 +174,9 @@ class Compared
 
     void bring(Index c)
     {
-        const Index end = window_.end();
+        const Index want = c < window_.current() ? c : window_.end();
         const Index to = window_.bring(c);
-        EXPECT_EQ(to, c < end ? c : end);
+        EXPECT_EQ(to, want);
         eager_.exchange(to, c);
     }
 
@@ -198,7 +198,7 @@ class Compared
         eager_.skip();
     }
 
-    void expect_current() const { expect_columns(window_.first(), window_.end()); }
+    void expect_current() const { expect_columns(window_.first(), window_.current()); }
 
     void expect_whole()
     {
@@ -363,21 +363,21 @@ TEST(WindowTest, Late)
     pair.expect_current();
 }
 
-TEST(WindowTest, Held)
+TEST(WindowTest, Returned)
 {
     Engine engine(4);
     Compared pair(dominant(engine, kLong.rows), kLong.summed);
-    for (Index c = 0; c < Window::kPending + kPast; ++c)
+    pair.eliminate(1);
+    for (Index c = 1; c < 1 + kPast; ++c)
     {
         pair.bring(c);
     }
-    for (Index k = 0; k < Window::kPending + 1; ++k)
-    {
-        pair.eliminate(1);
-        pair.expect_current();
-    }
-    EXPECT_EQ(pair.held(), kPast - 1);
-    pair.expect_whole();
+    EXPECT_EQ(pair.window().end(), 1 + kPast);
+    pair.window().flush();
+    EXPECT_EQ(pair.window().end(), 1);
+    EXPECT_EQ(pair.window().current(), kLong.summed);
+    pair.expect_current();
+    EXPECT_EQ(pair.window().bring(kLong.summed - 1), kLong.summed - 1);
 }
 
 TEST(WindowTest, Opened)
@@ -443,9 +443,8 @@ TEST(WindowTest, Refused)
     Compared pair(dominant(engine, kLong.rows), kLong.summed);
     const Pivots two{.main = {1.0, 1.0}, .below = {0.0, 0.0}, .sizes = {2}};
     Window &window = pair.window();
-    pair.bring(0);
-    pair.bring(1);
     pair.eliminate(1);
+    pair.bring(1);
     EXPECT_EQ(misuse([&] { window.bring(0); }),
               "internal error: front window: column 0 is outside 1 to 50");
     EXPECT_EQ(misuse([&] { window.bring(50); }),

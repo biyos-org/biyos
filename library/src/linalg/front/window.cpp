@@ -54,7 +54,7 @@ void Window::open(Index count)
 Index Window::bring(Index c)
 {
     check(c, summed());
-    if (c < end_)
+    if (c < current())
     {
         return c;
     }
@@ -67,16 +67,17 @@ Index Window::bring(Index c)
 
 void Window::exchange(Index i, Index j)
 {
-    check(i, end_);
-    check(j, end_);
+    check(i, current());
+    check(j, current());
     swap(i, j);
 }
 
 void Window::eliminate(const Diagonal &d)
 {
     const auto size = to_index(d.main.size());
-    check(first_ + size - 1, end_);
+    check(first_ + size - 1, current());
     reserve(size);
+    end_ = (std::max)(end_, first_ + size);
     const Tile<Real> inside = front_.part(0, 0, {front_.rows(), end_});
     const Tile<Real> copies = panel_.part(0, pending(), {front_.rows(), size});
     apply_pivot(kernel_, inside, first_, d, copies);
@@ -86,8 +87,9 @@ void Window::eliminate(const Diagonal &d)
 
 void Window::skip()
 {
-    check(first_, end_);
+    check(first_, current());
     reserve(1);
+    end_ = (std::max)(end_, first_ + 1);
     std::ranges::fill(front_.column(first_).subspan(to_size(first_)), 0.0);
     if (pending() == 0)
     {
@@ -112,6 +114,7 @@ void Window::flush()
     }
     base_ = first_;
     last_ = first_;
+    end_ = first_;
 }
 
 void Window::close()

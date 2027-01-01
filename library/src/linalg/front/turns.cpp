@@ -1,58 +1,29 @@
 #include "linalg/front/turns.hpp"
 
 #include "core/numbers.hpp"
-
-#include <algorithm>
-#include <span>
+#include "linalg/front/window.hpp"
 
 namespace biyos::linalg
 {
 
-void Turns::prepare(Index largest)
+void Turns::start(Index own)
 {
-    turns_.assign(to_size(largest), 0);
+    own_ = own;
+    tried_ = 0;
 }
 
-void Turns::start(Index summed)
+Index Turns::next(const Window &window)
 {
-    std::fill_n(turns_.begin(), summed, kUntried);
-    bound_ = 0;
-}
-
-void Turns::refuse(Index column, Index first)
-{
-    turns_[to_size(column)] = first;
-}
-
-Index Turns::next(std::span<const Index> permutation, Index first, Index end)
-{
-    for (Index c = first; c < end; ++c)
+    while (tried_ < own_)
     {
-        const Index turn = turns_[to_size(permutation[to_size(c)])];
-        if (turn != kUntried && turn < first)
+        const Index column = tried_;
+        ++tried_;
+        if (window.place_of(column) >= window.first())
         {
-            return c;
+            return column;
         }
     }
-    return untried(permutation, first);
-}
-
-Index Turns::untried(std::span<const Index> permutation, Index first)
-{
-    const Index summed = to_index(permutation.size());
-    Index best = kNone;
-    Index least = summed;
-    for (Index c = first; c < summed && least > bound_; ++c)
-    {
-        const Index column = permutation[to_size(c)];
-        if (column < least && turns_[to_size(column)] == kUntried)
-        {
-            best = c;
-            least = column;
-        }
-    }
-    bound_ = least + 1;
-    return best;
+    return kNone;
 }
 
 }
