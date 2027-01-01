@@ -20,16 +20,44 @@ bool Fallback::spent(Index iteration) const noexcept
     return held() && iteration >= limit_;
 }
 
+bool Fallback::excused() const noexcept
+{
+    return held() && outcome_->misses == stopping::Misses::Excused;
+}
+
 Claim Fallback::claim() const noexcept
 {
     return claim_;
+}
+
+const Iterate &Fallback::iterate() const noexcept
+{
+    return outcome_->iterate;
 }
 
 void Fallback::hold(Outcome outcome, Claim claim, Index limit) noexcept
 {
     limit_ = limit;
     claim_ = claim;
+    extended_ = false;
     outcome_ = std::move(outcome);
+}
+
+void Fallback::swap(Outcome &outcome) noexcept
+{
+    extended_ = false;
+    std::swap(*outcome_, outcome);
+}
+
+void Fallback::allow(Index limit) noexcept
+{
+    limit_ = limit;
+}
+
+void Fallback::extend(Index limit) noexcept
+{
+    limit_ = extended_ ? limit_ : limit;
+    extended_ = true;
 }
 
 Outcome Fallback::take(const stopping::Report &last, Index iterations)

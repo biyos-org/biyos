@@ -82,6 +82,24 @@ struct Pull
     Real allowance = 0.0;
 };
 
+enum class Misses
+{
+    Counted,
+    Excused
+};
+
+struct Products
+{
+    Real largest = 0.0;
+    Real total = 0.0;
+};
+
+struct Gaps
+{
+    Products inside;
+    Products missed;
+};
+
 struct Incumbent
 {
     Real objective;
@@ -109,6 +127,7 @@ struct Record
     std::optional<Real> complementarity;
     std::optional<Real> charge;
     std::optional<Real> gap;
+    Products missed = {};
     Index pairs = 0;
     std::optional<Ray> ray;
     Scales scales;
@@ -194,6 +213,8 @@ void supported(std::span<const Entry> entries,
                std::span<const Real> multipliers,
                std::span<Real> out) noexcept;
 Real product_of(const Entry &entry, Real multiplier) noexcept;
+bool missed(const Entry &entry, Real multiplier) noexcept;
+void add(Gaps &gaps, const Entry &entry, Real multiplier) noexcept;
 Pull pull_of(const Entry &entry, Real multiplier, const Tolerances &tolerances) noexcept;
 Real support_of(const Entry &entry, Real multiplier, const Tolerances &tolerances) noexcept;
 Real share_of(const Entry &entry, const Tolerances &tolerances) noexcept;
@@ -204,6 +225,7 @@ Check stationarity_at(std::optional<Real> value,
 Check stationarity_of(const Record &record, const Tolerances &tolerances) noexcept;
 Record stationarity_record(Real residual, Real gradient, std::span<const Real> rows) noexcept;
 Check complementarity_of(const Record &record, const Tolerances &tolerances) noexcept;
+Real gap_threshold(const Record &record, const Tolerances &tolerances) noexcept;
 Check gap_of(const Record &record, const Tolerances &tolerances) noexcept;
 void prove(Report &report,
            Real objective,

@@ -85,7 +85,8 @@ bool answered(const Outcome &outcome, Exit *referee)
 {
     if (outcome.report.claim == Claim::None)
     {
-        return referee != nullptr && referee->judge(outcome.iterate).accepted;
+        const Ruling ruling = referee == nullptr ? Ruling{} : referee->judge(outcome.iterate);
+        return ruling.accepted || ruling.excused;
     }
     return outcome.report.status != TerminationStatus::LocallyInfeasible &&
            outcome.report.status != TerminationStatus::Infeasible;

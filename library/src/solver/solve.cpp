@@ -256,7 +256,7 @@ Result Appraiser::result(const ipm::Outcome &outcome)
     Report report = outcome.report;
     Point point = referee_.recover(outcome);
     certify(report, point, root_.model, problem, problem.variable_bounds(), lookup_, timing_);
-    const Report verified = referee_.verify(point);
+    const Report verified = referee_.verify(point, outcome.misses);
     const Real objective = problem.sense() * referee_.settle(point, verified);
     nlp::cut(point, root_.lifted.prefix);
     report = stopping::merged(verified, report);

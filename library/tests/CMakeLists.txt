@@ -306,6 +306,8 @@ biyos_add_test(test_ipm
     ipm/block/test_orthant.cpp
     ipm/block/test_response.cpp
     ipm/correct/test_correct.cpp
+    ipm/crossing/test_kept.cpp
+    ipm/crossing/test_share.cpp
     ipm/form/test_form.cpp
     ipm/form/test_iterate.cpp
     ipm/form/test_relaxation.cpp
@@ -466,6 +468,7 @@ biyos_add_test(test_solver
     solver/claim/test_bound.cpp
     solver/claim/test_claimant.cpp
     solver/claim/test_closing.cpp
+    solver/claim/test_crossing.cpp
     solver/claim/test_undefined.cpp
     solver/enclosures/test_edges.cpp
     solver/enclosures/test_kinks.cpp

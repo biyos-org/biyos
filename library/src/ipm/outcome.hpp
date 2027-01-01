@@ -15,6 +15,7 @@ struct Outcome
     Iterate iterate;
     stopping::Report report;
     Index iterations = 0;
+    stopping::Misses misses = stopping::Misses::Counted;
     Real share = kInfinity;
     std::string stuck = {};
 };

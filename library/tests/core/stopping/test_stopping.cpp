@@ -25,6 +25,7 @@
 #include <cstdint>
 #include <limits>
 #include <memory>
+#include <optional>
 #include <span>
 #include <string>
 #include <string_view>
@@ -51,9 +52,11 @@ using biyos::TerminationStatus;
 using biyos::Timing;
 using biyos::TimingTree;
 using biyos::Tolerances;
+using biyos::stopping::add;
 using biyos::stopping::binds;
 using biyos::stopping::Check;
 using biyos::stopping::check_of;
+using biyos::stopping::complementarity_of;
 using biyos::stopping::Corners;
 using biyos::stopping::detection_of;
 using biyos::stopping::Entry;
@@ -62,6 +65,8 @@ using biyos::stopping::Errors;
 using biyos::stopping::errors_of;
 using biyos::stopping::exact;
 using biyos::stopping::failure_of;
+using biyos::stopping::gap_threshold;
+using biyos::stopping::Gaps;
 using biyos::stopping::Incumbent;
 using biyos::stopping::kComplementarity;
 using biyos::stopping::Kind;
@@ -69,6 +74,7 @@ using biyos::stopping::kStationarity;
 using biyos::stopping::Measures;
 using biyos::stopping::measures;
 using biyos::stopping::merged;
+using biyos::stopping::missed;
 using biyos::stopping::Multipliers;
 using biyos::stopping::Policy;
 using biyos::stopping::product_of;
@@ -85,6 +91,7 @@ using biyos::stopping::stationarity_of;
 using biyos::stopping::stationarity_record;
 using biyos::stopping::support_of;
 using biyos::stopping::supported;
+using biyos::stopping::threshold_of;
 using biyos::stopping::Tree;
 using biyos::stopping::unchecked;
 using biyos::stopping::Verdict;
@@ -867,8 +874,60 @@ TEST(SlacknessTest, Upper)
 TEST(SlacknessTest, Outside)
 {
     const Entry entry{.value = 3.0, .lower = 0.0, .upper = 2.0, .own = {}};
-    EXPECT_EQ(product_of(entry, -2.0), 0.0);
-    EXPECT_EQ(product_of({.value = -1.0, .lower = 0.0, .upper = 2.0, .own = {}}, 2.0), 0.0);
+    EXPECT_EQ(product_of(entry, -2.0), 2.0);
+    EXPECT_EQ(product_of({.value = -1.0, .lower = 0.0, .upper = 2.0, .own = {}}, 2.0), 2.0);
+}
+
+TEST(SlacknessTest, Missed)
+{
+    const Entry crossed{.value = 3.0, .lower = 0.0, .upper = 2.0, .own = {}};
+    EXPECT_TRUE(missed(crossed, -2.0));
+    EXPECT_FALSE(missed(crossed, 2.0));
+    EXPECT_FALSE(missed(crossed, 0.0));
+    const Entry pinned{.value = 3.0, .lower = 2.0, .upper = 2.0, .own = {}};
+    EXPECT_TRUE(missed(pinned, 2.0));
+    EXPECT_TRUE(missed(pinned, -2.0));
+    EXPECT_FALSE(missed(pinned, 0.0));
+    const Entry open{.value = -1.0, .lower = 0.0, .upper = kInfinity, .own = {}};
+    EXPECT_TRUE(missed(open, 2.0));
+    EXPECT_FALSE(missed(open, -2.0));
+}
+
+TEST(SlacknessTest, Added)
+{
+    const Entry inside{.value = 1.0, .lower = 0.0, .upper = 4.0, .own = {}};
+    const Entry crossed{.value = 6.0, .lower = 0.0, .upper = 4.0, .own = {}};
+    const Entry pinned{.value = 3.0, .lower = 2.0, .upper = 2.0, .own = {}};
+    Gaps gaps;
+    add(gaps, inside, 2.0);
+    add(gaps, inside, -2.0);
+    add(gaps, crossed, -2.0);
+    add(gaps, crossed, -3.0);
+    add(gaps, pinned, 50.0);
+    EXPECT_EQ(gaps.inside.total, 2.0 + 6.0);
+    EXPECT_EQ(gaps.inside.largest, 6.0);
+    EXPECT_EQ(gaps.missed.total, 4.0 + 6.0 + 50.0);
+    EXPECT_EQ(gaps.missed.largest, 6.0);
+}
+
+TEST(SlacknessTest, Absorbed)
+{
+    Env env;
+    const Tolerances tolerances{Lookup(Options(env))};
+    Record record;
+    record.complementarity = 0.25;
+    record.scales = {.gradient = 1.0,
+                     .multipliers = Multipliers{},
+                     .objective = -100.0,
+                     .restoration = std::nullopt};
+    const Real threshold = gap_threshold(record, tolerances);
+    EXPECT_EQ(threshold, threshold_of(100.0, tolerances.gap()));
+    record.missed = {.largest = 0.5, .total = threshold};
+    EXPECT_EQ(complementarity_of(record, tolerances).value, 0.25);
+    record.missed.total = 2.0 * threshold;
+    EXPECT_EQ(complementarity_of(record, tolerances).value, 0.5);
+    record.complementarity = 0.75;
+    EXPECT_EQ(complementarity_of(record, tolerances).value, 0.75);
 }
 
 TEST(SlacknessTest, WrongSign)

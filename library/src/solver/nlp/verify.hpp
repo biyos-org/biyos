@@ -27,6 +27,7 @@ struct Evaluated
     std::span<const Real> lagrangian;
     Real gradient;
     Real objective;
+    stopping::Misses misses;
 };
 
 class Recheck
@@ -34,13 +35,17 @@ class Recheck
   public:
     Recheck(ipm::Problem &problem, mpcc::Measure measure);
 
-    const stopping::Report &verify(const Point &point, stopping::Policy &policy, Timing timing);
+    const stopping::Report &verify(const Point &point,
+                                   stopping::Misses misses,
+                                   stopping::Policy &policy,
+                                   Timing timing);
     std::optional<Trial> trial(const Point &point, stopping::Policy &policy, Timing timing);
     void hand_over(Point &point) const noexcept;
 
   private:
     void take(const Point &point);
     Real stationarity(const Point &point, std::span<const Real> lagrangian);
+    stopping::Gaps gaps_of(const Point &point) const noexcept;
     const stopping::Report &judge(const Point &point,
                                   const Evaluated &evaluated,
                                   stopping::Policy &policy,
@@ -53,7 +58,6 @@ class Recheck
     std::vector<stopping::Entry> rows_;
     std::vector<Real> values_;
     std::vector<Real> multipliers_;
-    std::vector<Real> gaps_;
     std::vector<Real> residual_;
 };
 

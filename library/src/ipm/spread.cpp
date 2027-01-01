@@ -91,6 +91,7 @@ Claim Spread::appraise(const Outcome &outcome)
     return referee_->appraise({.iterate = narrowed(outcome.iterate),
                                .report = outcome.report,
                                .iterations = outcome.iterations,
+                               .misses = outcome.misses,
                                .share = outcome.share});
 }
 

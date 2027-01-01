@@ -9,6 +9,7 @@
 #include "core/stopping/stopping.hpp"
 #include "core/timing/deadline.hpp"
 #include "core/timing/timer.hpp"
+#include "equilibrium.hpp"
 #include "ipm/block/blocks.hpp"
 #include "ipm/engine.hpp"
 #include "ipm/form/form.hpp"
@@ -91,13 +92,17 @@ using biyos::stopping::Kind;
 using biyos::stopping::kMultiplierCap;
 using biyos::stopping::kStationarity;
 using biyos::stopping::kStrong;
+using biyos::stopping::Misses;
 using biyos::stopping::Policy;
 using biyos::stopping::Report;
 using biyos::stopping::Slot;
 using biyos::stopping::slots_of;
 using biyos::stopping::Verdict;
 using biyos::test::continuous;
+using biyos::test::model_of;
 using biyos::test::paired;
+using biyos::test::Polynomial;
+using biyos::test::Row;
 using biyos::test::shaped;
 using biyos::test::sloped;
 
@@ -116,6 +121,11 @@ constexpr Real kPast = 2e-6;
 constexpr std::array kBounds{0.0, 100.0};
 constexpr std::array kPoles{-0.25, 0.0};
 
+constexpr Real kPrice = 1e5;
+constexpr Real kMissed = 5e-9;
+const Point kShort{.x = {0.5, 0.5 - kMissed}, .rows = {kPrice}, .bounds = {0.0, 0.0}};
+const std::span<const Slot> kGapSlots = slots_of(Stopping::Gap);
+
 struct Nearby
 {
     Real lower;
@@ -125,6 +135,17 @@ struct Nearby
 
 constexpr std::array kNearby{Nearby{.lower = 100.0, .x = 100.0 + 5e-5, .y = 4e-5},
                              Nearby{.lower = kFar, .x = kFar + 0.5, .y = 0.4}};
+
+Model priced(const Row &bounds)
+{
+    const Polynomial total{
+        .linear = {{.variable = 0, .coefficient = 1.0}, {.variable = 1, .coefficient = 1.0}}};
+    return model_of({.variables = {continuous(0.0, 1.0), continuous(0.0, 1.0)},
+                     .objective = {.constant = -kPrice,
+                                   .linear = {{.variable = 0, .coefficient = kPrice},
+                                              {.variable = 1, .coefficient = kPrice}}},
+                     .rows = {{.function = total, .lower = bounds.lower, .upper = bounds.upper}}});
+}
 
 Point at(Real x, Real y, std::vector<Real> rows)
 {
@@ -230,7 +251,7 @@ class Harness : public testing::Test
     {
         Policy policy(env.registry(), lookup, preset);
         Recheck recheck(problem, biyos::test::measured(model, evaluation, lookup));
-        return recheck.verify(point, policy, timing);
+        return recheck.verify(point, Misses::Counted, policy, timing);
     }
 
     Report rechecked(const Model &other,
@@ -238,7 +259,7 @@ class Harness : public testing::Test
                      std::span<const Slot> slots = slots_of(Stopping::Kkt))
     {
         Judge judge(other, env, lookup, slots);
-        return judge.recheck.verify(point, judge.policy, timing);
+        return judge.recheck.verify(point, Misses::Counted, judge.policy, timing);
     }
 
     std::optional<Trial> trial(const Model &other,
@@ -340,6 +361,36 @@ TEST_F(VerifyTest, Equality)
     const Report report = verify(point);
     EXPECT_EQ(check_of(report, biyos::stopping::kFeasibility).verdict, Verdict::Passed);
     EXPECT_EQ(check_of(report, kComplementarity).verdict, Verdict::Passed);
+}
+
+TEST_F(VerifyTest, MissedEquality)
+{
+    const Report report = rechecked(priced({.lower = 1.0, .upper = 1.0}), kShort, kGapSlots);
+    EXPECT_EQ(check_of(report, kFeasibility).verdict, Verdict::Passed);
+    EXPECT_EQ(check_of(report, kStationarity).verdict, Verdict::Passed);
+    EXPECT_NEAR(check_of(report, kGap).value, kPrice * kMissed, 1e-9);
+    EXPECT_EQ(check_of(report, kGap).verdict, Verdict::Failed);
+    EXPECT_EQ(report.claim, Claim::None);
+}
+
+TEST_F(VerifyTest, MissedRow)
+{
+    const Report report = rechecked(priced({.lower = 1.0}), kShort, kGapSlots);
+    EXPECT_EQ(check_of(report, kFeasibility).verdict, Verdict::Passed);
+    EXPECT_NEAR(check_of(report, kGap).value, kPrice * kMissed, 1e-9);
+    EXPECT_EQ(check_of(report, kGap).verdict, Verdict::Failed);
+    EXPECT_NEAR(check_of(report, kComplementarity).value, kPrice * kMissed, 1e-9);
+    EXPECT_EQ(report.claim, Claim::None);
+}
+
+TEST_F(VerifyTest, Excused)
+{
+    const Model row = priced({.lower = 1.0});
+    Judge judge(row, env, lookup, kGapSlots);
+    const Report report = judge.recheck.verify(kShort, Misses::Excused, judge.policy, timing);
+    EXPECT_EQ(check_of(report, kGap).value, 0.0);
+    EXPECT_EQ(check_of(report, kComplementarity).value, 0.0);
+    EXPECT_EQ(report.claim, Claim::Local);
 }
 
 TEST_F(VerifyTest, Gap)

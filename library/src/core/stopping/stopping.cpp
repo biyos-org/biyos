@@ -5,6 +5,7 @@
 #include "core/env/status.hpp"
 #include "core/numbers.hpp"
 #include "core/numeric/finite.hpp"
+#include "core/numeric/identical.hpp"
 #include "core/numeric/larger.hpp"
 #include "core/numeric/limits.hpp"
 #include "core/numeric/tolerances.hpp"
@@ -307,13 +308,21 @@ Real inside(Real distance) noexcept
     return distance < 0.0 ? 0.0 : distance;
 }
 
-std::optional<Real> charged(const Record &record) noexcept
+Real distance_of(const Entry &entry, Real multiplier) noexcept
 {
-    if (!record.complementarity || !record.charge)
+    return multiplier > 0.0 ? entry.value - entry.lower : entry.upper - entry.value;
+}
+
+std::optional<Real> charged(const Record &record, const Tolerances &tolerances) noexcept
+{
+    if (!record.complementarity)
     {
-        return record.complementarity;
+        return std::nullopt;
     }
-    return larger(*record.complementarity, *record.charge);
+    const Real held =
+        record.charge ? larger(*record.complementarity, *record.charge) : *record.complementarity;
+    const bool absorbed = record.missed.total <= gap_threshold(record, tolerances);
+    return absorbed ? held : larger(held, record.missed.largest);
 }
 
 Check complementarity_at(std::optional<Real> value,
@@ -431,8 +440,24 @@ Real product_of(const Entry &entry, Real multiplier) noexcept
     {
         return std::abs(multiplier);
     }
-    const Real distance = multiplier > 0.0 ? entry.value - entry.lower : entry.upper - entry.value;
-    return std::abs(multiplier) * inside(distance);
+    return std::abs(multiplier * distance_of(entry, multiplier));
+}
+
+bool missed(const Entry &entry, Real multiplier) noexcept
+{
+    return binds(entry, multiplier) &&
+           (pinned(entry.lower, entry.upper) || distance_of(entry, multiplier) < 0.0);
+}
+
+void add(Gaps &gaps, const Entry &entry, Real multiplier) noexcept
+{
+    const Real product = product_of(entry, multiplier);
+    Products &part = missed(entry, multiplier) ? gaps.missed : gaps.inside;
+    part.total += product;
+    if (!pinned(entry.lower, entry.upper))
+    {
+        part.largest = larger(part.largest, product);
+    }
 }
 
 Pull pull_of(const Entry &entry, Real multiplier, const Tolerances &tolerances) noexcept
@@ -501,7 +526,13 @@ Record stationarity_record(Real residual, Real gradient, std::span<const Real> r
 
 Check complementarity_of(const Record &record, const Tolerances &tolerances) noexcept
 {
-    return complementarity_at(charged(record), record, tolerances);
+    return complementarity_at(charged(record, tolerances), record, tolerances);
+}
+
+Real gap_threshold(const Record &record, const Tolerances &tolerances) noexcept
+{
+    const Real objective = record.scales.objective.value_or(0.0);
+    return threshold_of((std::max)(1.0, std::abs(objective)), tolerances.gap());
 }
 
 Check gap_of(const Record &record, const Tolerances &tolerances) noexcept
@@ -511,8 +542,9 @@ Check gap_of(const Record &record, const Tolerances &tolerances) noexcept
         return unchecked(Kind::Convergence);
     }
     const Real objective = *record.scales.objective;
-    Check check = scaled(*record.gap, (std::max)(1.0, std::abs(objective)), tolerances.gap());
-    if (!std::isfinite(objective) || !std::isfinite(*record.gap))
+    const Real gap = *record.gap + record.missed.total;
+    Check check = scaled(gap, (std::max)(1.0, std::abs(objective)), tolerances.gap());
+    if (!std::isfinite(objective) || !std::isfinite(gap))
     {
         check.verdict = Verdict::Failed;
     }
@@ -595,7 +627,7 @@ Check restoration_stationarity_of(const Record &record, const Tolerances &tolera
 
 Check gap_complementarity_of(const Record &record, const Tolerances &tolerances) noexcept
 {
-    const std::optional<Real> value = charged(record);
+    const std::optional<Real> value = charged(record, tolerances);
     if (!value)
     {
         return unchecked(Kind::Convergence);

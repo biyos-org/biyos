@@ -400,7 +400,7 @@ class Checker
 
     const Report &verify(const Point &point, Timing timing)
     {
-        return recheck_.verify(point, policy_, timing);
+        return recheck_.verify(point, biyos::stopping::Misses::Counted, policy_, timing);
     }
 
   private:

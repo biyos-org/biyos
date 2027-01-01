@@ -103,13 +103,17 @@ Referee::Referee(const ipm::Form &form,
 
 ipm::Ruling Referee::judge(const ipm::Iterate &iterate)
 {
-    const stopping::Report &report = verify(recover(iterate), policies_.accept);
-    const ipm::Ruling ruling{.accepted = report.claim != Claim::None,
-                             .threshold = complementarity_threshold(report)};
-    if (!ruling.accepted)
+    const Point &point = recover(iterate);
+    const stopping::Report &report = verify(point, stopping::Misses::Counted, policies_.accept);
+    ipm::Ruling ruling{.accepted = report.claim != Claim::None,
+                       .threshold = complementarity_threshold(report)};
+    if (ruling.accepted)
     {
-        note_refusal(timing_.stream, report);
+        return ruling;
     }
+    note_refusal(timing_.stream, report);
+    const stopping::Report &excused = verify(point, stopping::Misses::Excused, policies_.accept);
+    ruling.excused = excused.claim != Claim::None;
     return ruling;
 }
 
@@ -144,16 +148,24 @@ Point &Referee::certificate(const ipm::Iterate &iterate)
     return expansion_.ray_of(iterate);
 }
 
-const stopping::Report &Referee::verify(const Point &point)
+stopping::Report Referee::verify(const Point &point, stopping::Misses misses)
 {
-    return verify(point, policies_.final);
+    stopping::Report counted = verify(point, stopping::Misses::Counted, policies_.final);
+    if (misses == stopping::Misses::Counted || counted.claim != Claim::None)
+    {
+        return counted;
+    }
+    const stopping::Report &excused = verify(point, misses, policies_.final);
+    return excused.claim == Claim::None ? counted : excused;
 }
 
-const stopping::Report &Referee::verify(const Point &point, stopping::Policy &policy)
+const stopping::Report &Referee::verify(const Point &point,
+                                        stopping::Misses misses,
+                                        stopping::Policy &policy)
 {
     const Timer timer(timing_.stream, timing_.tree, kSolver, "verify");
     audit_.check(point.x);
-    return recheck_.verify(point, policy, timing_);
+    return recheck_.verify(point, misses, policy, timing_);
 }
 
 Real Referee::settle(Point &point, const stopping::Report &verified)

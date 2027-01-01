@@ -97,6 +97,9 @@ class Recorder
                             const Residuals &residuals,
                             const Residuals &rounding) noexcept;
     bool within(std::span<const Real> rounding) const noexcept;
+    Real held_gap() const noexcept;
+    const Parts &net() const noexcept;
+    stopping::Gaps priced(const Iterate &prices) noexcept;
     Real share(const Values &values, const Iterate &iterate) noexcept;
     Real share(const Values &values, std::span<const Real> x) noexcept;
 
@@ -109,6 +112,7 @@ class Recorder
 
     void place(const Values &values, std::span<const Real> x) noexcept;
     Real charge() noexcept;
+    stopping::Gaps gaps_of(const Parts &net, std::span<const Real> lambda) const noexcept;
     Real support() const noexcept;
     stopping::Ray ray_of(const Values &values, const Iterate &iterate) noexcept;
 
@@ -121,6 +125,7 @@ class Recorder
     std::vector<Real> u_;
     std::vector<Real> gaps_;
     Parts net_;
+    Parts prices_;
     std::vector<Real> charges_;
     std::vector<Real> margins_;
     Farkas farkas_;

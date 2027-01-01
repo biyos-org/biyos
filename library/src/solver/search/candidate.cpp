@@ -111,7 +111,7 @@ bool pin(const Model &model,
 
 std::optional<tree::Candidate> verified(nlp::Referee &referee, Point &point)
 {
-    const stopping::Report &report = referee.verify(point);
+    const stopping::Report report = referee.verify(point, stopping::Misses::Excused);
     if (stopping::check_of(report, stopping::kFeasibility).verdict != stopping::Verdict::Passed)
     {
         return std::nullopt;

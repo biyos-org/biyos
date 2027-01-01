@@ -37,14 +37,11 @@ void place(std::span<const Real> values, std::span<Entry> entries) noexcept
 
 void add_gaps(std::span<const Entry> entries,
               std::span<const Real> multipliers,
-              std::vector<Real> &gaps)
+              stopping::Gaps &gaps) noexcept
 {
     for (std::size_t i = 0; i < entries.size(); ++i)
     {
-        if (!pinned(entries[i].lower, entries[i].upper))
-        {
-            gaps.push_back(stopping::product_of(entries[i], multipliers[i]));
-        }
+        add(gaps, entries[i], multipliers[i]);
     }
 }
 
@@ -82,16 +79,6 @@ void bound_multipliers(std::span<const Entry> bounds,
     add_inequalities(rows, point.rows, multipliers);
 }
 
-void gaps_of(std::span<const Entry> bounds,
-             std::span<const Entry> rows,
-             const Point &point,
-             std::vector<Real> &gaps)
-{
-    gaps.clear();
-    add_gaps(bounds, point.bounds, gaps);
-    add_gaps(rows, point.rows, gaps);
-}
-
 bool releasable(const stopping::Report &report)
 {
     return check_of(report, stopping::kFeasibility).verdict == stopping::Verdict::Passed &&
@@ -119,7 +106,6 @@ Recheck::Recheck(ipm::Problem &problem, mpcc::Measure measure)
       rows_(first(ipm::entries_of(problem.row_bounds()), measure_.prefix().rows)),
       values_(to_size(problem.shape().rows)),
       multipliers_(reserved(bounds_.size() + rows_.size() + measure_.sides().size())),
-      gaps_(reserved(bounds_.size() + rows_.size() + measure_.sides().size())),
       residual_(bounds_.size())
 {
 }
@@ -134,6 +120,15 @@ Real Recheck::stationarity(const Point &point, std::span<const Real> lagrangian)
                                   .values = lagrangian_.jacobian()};
     measure_.take_from(residual_, point.rows, jacobian);
     return linalg::infinity_norm(residual_);
+}
+
+stopping::Gaps Recheck::gaps_of(const Point &point) const noexcept
+{
+    stopping::Gaps gaps;
+    add_gaps(bounds_, point.bounds, gaps);
+    add_gaps(rows_, point.rows, gaps);
+    add_gaps(measure_.sides(), measure_.multipliers(), gaps);
+    return gaps;
 }
 
 void Recheck::hand_over(Point &point) const noexcept
@@ -169,14 +164,18 @@ std::optional<Trial> Recheck::trial(const Point &point, stopping::Policy &policy
     return Trial{.objective = objective, .feasibility = feasibility.verdict};
 }
 
-const stopping::Report &Recheck::verify(const Point &point, stopping::Policy &policy, Timing timing)
+const stopping::Report &Recheck::verify(const Point &point,
+                                        stopping::Misses misses,
+                                        stopping::Policy &policy,
+                                        Timing timing)
 {
     problem_.rows(point.x, values_);
     take(point);
     const std::span<const Real> lagrangian = lagrangian_.residual(point.x, point.rows);
     const Evaluated evaluated{.lagrangian = lagrangian,
                               .gradient = linalg::infinity_norm(lagrangian_.gradient(point.x)),
-                              .objective = problem_.objective(point.x)};
+                              .objective = problem_.objective(point.x),
+                              .misses = misses};
     const stopping::Report &report = judge(point, evaluated, policy, timing);
     const Real threshold = check_of(report, stopping::kComplementarity).threshold;
     if (!releasable(report) || !measure_.release(threshold))
@@ -194,17 +193,18 @@ const stopping::Report &Recheck::judge(const Point &point,
     const Real stationary = stationarity(point, evaluated.lagrangian);
     bound_multipliers(bounds_, rows_, point, multipliers_);
     add_inequalities(measure_.sides(), measure_.multipliers(), multipliers_);
-    gaps_of(bounds_, rows_, point, gaps_);
-    add_gaps(measure_.sides(), measure_.multipliers(), gaps_);
+    const stopping::Gaps gaps = gaps_of(point);
     const stopping::Record record{
         .bounds = bounds_,
         .rows = rows_,
         .complements = measure_.entries(),
         .corners = measure_.corners(),
         .stationarity = stationary,
-        .complementarity = linalg::infinity_norm(gaps_),
+        .complementarity = gaps.inside.largest,
         .charge = std::nullopt,
-        .gap = linalg::one_norm(gaps_),
+        .gap = gaps.inside.total,
+        .missed =
+            evaluated.misses == stopping::Misses::Counted ? gaps.missed : stopping::Products{},
         .ray = std::nullopt,
         .scales = {.gradient = evaluated.gradient,
                    .multipliers = stopping::Multipliers{.rows = point.rows, .bounds = multipliers_},

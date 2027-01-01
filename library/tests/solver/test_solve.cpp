@@ -737,7 +737,7 @@ TEST_P(SolveTest, MissedAlone)
     EXPECT_EQ(result.objective, 0.0);
 }
 
-TEST_P(SolveTest, Exceeded)
+TEST_P(SolveTest, Coarse)
 {
     env.options().set_double(Option::FeasAbs, kCoarse);
     env.options().set_double(Option::FeasRel, kCoarse);
@@ -750,8 +750,7 @@ TEST_P(SolveTest, Exceeded)
             const Result result = solve(biyos::test::floored(sense));
             expect_solved(result, kGlobal);
             EXPECT_NEAR(result.bound, sense, kLoose);
-            EXPECT_GT(sense * (result.bound - result.objective), kLoose);
-            EXPECT_NEAR(result.objective, sense, kCoarse);
+            EXPECT_NEAR(result.objective, sense, kLoose);
         }
     }
 }
