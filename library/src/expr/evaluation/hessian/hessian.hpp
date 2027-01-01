@@ -7,9 +7,11 @@
 #include "core/timing/timer.hpp"
 #include "expr/evaluation/hessian/coloring.hpp"
 #include "expr/evaluation/hessian/elements.hpp"
+#include "expr/evaluation/hessian/motion.hpp"
 #include "expr/evaluation/hessian/pattern.hpp"
 #include "expr/evaluation/hessian/pushing/lists.hpp"
 #include "expr/evaluation/hessian/sweep.hpp"
+#include "expr/evaluation/hessian/trace.hpp"
 #include "expr/evaluation/hessian/work.hpp"
 #include "expr/graph/graph.hpp"
 #include "expr/tape/tape.hpp"
@@ -20,6 +22,12 @@
 
 namespace biyos
 {
+
+struct Mover
+{
+    Tracer tracer;
+    std::vector<Motion> motions;
+};
 
 class Hessian
 {
@@ -76,11 +84,16 @@ class Hessian
                        std::span<const Real> point,
                        std::span<const Real> direction,
                        const Tolerances &tolerances) noexcept;
+    void write_columns(Offset e,
+                       std::size_t first,
+                       Real scale,
+                       const Trace &trace,
+                       Motion &motion) noexcept;
     void write_block(Offset e,
                      Real scale,
                      std::span<const Real> point,
                      const Tolerances &tolerances,
-                     std::vector<Pass> &passes) noexcept;
+                     Mover &mover) noexcept;
     void write_colored(Offset e,
                        Real scale,
                        std::span<const Real> point,
@@ -108,6 +121,8 @@ class Hessian
     std::vector<std::size_t> widths_;
     std::vector<std::size_t> classes_;
     std::vector<std::vector<Pass>> workers_;
+    TraceSize longest_;
+    std::vector<Mover> movers_;
     std::vector<Offset> chunks_;
     std::vector<Real> scales_;
     std::vector<Real> parts_;

@@ -14,10 +14,12 @@
 #include "expr/evaluation/derivatives/value.hpp"
 #include "expr/evaluation/hessian/coloring.hpp"
 #include "expr/evaluation/hessian/elements.hpp"
+#include "expr/evaluation/hessian/motion.hpp"
 #include "expr/evaluation/hessian/pattern.hpp"
 #include "expr/evaluation/hessian/pushing/lists.hpp"
 #include "expr/evaluation/hessian/pushing/push.hpp"
 #include "expr/evaluation/hessian/sweep.hpp"
+#include "expr/evaluation/hessian/trace.hpp"
 #include "expr/evaluation/hessian/work.hpp"
 #include "expr/graph/graph.hpp"
 #include "expr/sparsity/reach.hpp"
@@ -63,15 +65,6 @@ void check_size(std::string_view object,
     {
         refuse(std::string(object),
                "size " + text_of(given) + ", not " + std::string(name) + " " + text_of(wanted));
-    }
-}
-
-void seed(std::span<const Index> variables, Chunk chunk, Pass &pass, Real value) noexcept
-{
-    for (std::size_t l = 0; l < chunk.count; ++l)
-    {
-        const auto variable = to_size(variables[chunk.first + l]);
-        pass.seeds[variable * pass.lanes + l] = value;
     }
 }
 
@@ -298,6 +291,16 @@ std::vector<Pass> passes_of(const Tape &tape, std::span<const std::size_t> width
     return passes;
 }
 
+Mover mover_of(const Tape &tape, TraceSize longest, std::span<const std::size_t> widths)
+{
+    Mover mover{.tracer = Tracer(tape, longest), .motions = {}};
+    for (const std::size_t width : widths)
+    {
+        mover.motions.emplace_back(mover.tracer.trace, longest, width);
+    }
+    return mover;
+}
+
 template <typename Place>
 void gather(std::span<const Real> parts,
             std::span<const Place> places,
@@ -321,7 +324,7 @@ Hessian::Hessian(const Graph &graph,
       tape_(tape_of(graph, roots, elements_, budget, timing)),
       shapes_(shapes_of(tape_, elements_, timing)), blocks_(blocks_of(tape_.pattern(), shapes_)),
       lower_(lower_of(tape_.pattern(), blocks_, declared)),
-      map_(map_of(lower_, tape_.pattern(), blocks_, declared))
+      map_(map_of(lower_, tape_.pattern(), blocks_, declared)), longest_(longest_of(tape_))
 {
     color(timing);
     const std::vector<std::size_t> widths = widths_of(lanes_of(lanes));
@@ -346,6 +349,7 @@ Hessian::Hessian(const Graph &graph,
         c = places[c];
     }
     workers_.push_back(passes_of(tape_, widths_));
+    movers_.push_back(mover_of(tape_, longest_, widths_));
     spaces_.push_back(space_of(tape_, eliminations_));
     chunks_ = chunks_of(tape_.pattern());
     scales_.assign(to_size(tape_.roots()), 0.0);
@@ -467,6 +471,7 @@ void Hessian::check(std::span<const Real> point, std::span<const Real> weights) 
 void Hessian::fit(std::size_t threads)
 {
     resize(workers_, threads, [&] { return passes_of(tape_, widths_); });
+    resize(movers_, threads, [&] { return mover_of(tape_, longest_, widths_); });
     resize(spaces_, threads, [&] { return space_of(tape_, eliminations_); });
 }
 
@@ -478,31 +483,42 @@ void Hessian::weigh(std::span<const Real> weights) noexcept
     }
 }
 
+void Hessian::write_columns(Offset e,
+                            std::size_t first,
+                            Real scale,
+                            const Trace &trace,
+                            Motion &motion) noexcept
+{
+    const std::size_t end = (std::min)(first + motion.lanes, trace.variables);
+    for (std::size_t column = first; column < end; ++column)
+    {
+        seed_tangent(column, column - first, 1.0, motion);
+    }
+    move_tangents(trace, first, motion);
+    const std::span<const Entry> entries = entries_of(blocks_, e);
+    const std::span<Real> parts = slice(std::span(parts_), map_.starts, to_size(e));
+    const auto begin = std::ranges::lower_bound(entries, to_index(first), {}, &Entry::column);
+    for (auto k = static_cast<std::size_t>(begin - entries.begin());
+         k < entries.size() && to_size(entries[k].column) < end;
+         ++k)
+    {
+        const std::size_t lane = to_size(entries[k].column) - first;
+        parts[k] = scale * motion.adjoints[to_size(entries[k].row) * motion.stride + lane];
+    }
+}
+
 void Hessian::write_block(Offset e,
                           Real scale,
                           std::span<const Real> point,
                           const Tolerances &tolerances,
-                          std::vector<Pass> &passes) noexcept
+                          Mover &mover) noexcept
 {
-    Pass &pass = passes[classes_[to_size(e)]];
-    const std::span<const Index> variables = variables_of(tape_.pattern(), e);
-    const std::span<const Entry> entries = entries_of(blocks_, e);
-    const std::span<Real> parts = std::span(parts_).subspan(to_size(map_.starts[to_size(e)]));
-    std::size_t k = 0;
-    for (std::size_t first = 0; first < variables.size(); first += pass.lanes)
+    trace_element(tape_, e, point, tolerances, mover.tracer);
+    const Trace &trace = mover.tracer.trace;
+    Motion &motion = mover.motions[classes_[to_size(e)]];
+    for (std::size_t first = 0; first < trace.variables; first += motion.lanes)
     {
-        const Chunk chunk{.first = first,
-                          .count = (std::min)(pass.lanes, variables.size() - first)};
-        seed(variables, chunk, pass, 1.0);
-        sweep(tape_, e, point, tolerances, pass);
-        for (; k < entries.size() && to_size(entries[k].column) < first + chunk.count; ++k)
-        {
-            const auto variable = to_size(variables[to_size(entries[k].row)]);
-            const std::size_t lane = to_size(entries[k].column) - first;
-            parts[k] = scale * pass.second.gradient[variable * pass.lanes + lane];
-        }
-        clear(variables, pass);
-        seed(variables, chunk, pass, 0.0);
+        write_columns(e, first, scale, trace, motion);
     }
 }
 
@@ -579,7 +595,7 @@ void Hessian::fill_blocks(std::size_t chunk,
         }
         else
         {
-            write_block(e, scale, point, tolerances, workers_[worker]);
+            write_block(e, scale, point, tolerances, movers_[worker]);
         }
     }
 }
