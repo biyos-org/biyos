@@ -4,6 +4,7 @@
 #include "core/numbers.hpp"
 #include "core/text/text.hpp"
 #include "linalg/sparse/checks.hpp"
+#include "linalg/sparse/image.hpp"
 #include "linalg/sparse/partner.hpp"
 
 #include <algorithm>
@@ -95,6 +96,31 @@ void multiply_transposed(const Columns &columns,
             sum += values[at] * x[to_size(columns.rows()[at])];
         }
         y[to_size(j)] = sum;
+    }
+}
+
+void multiply_both(const Columns &columns,
+                   std::span<const Real> values,
+                   std::span<const Real> x,
+                   std::span<const Real> z,
+                   const Image &product,
+                   const Image &transposed) noexcept
+{
+    const std::span<const Offset> starts = columns.starts();
+    const std::size_t width = to_size(columns.width());
+    product.clear();
+    for (std::size_t j = 0; j < width; ++j)
+    {
+        const std::span<const Index> rows = slice(columns.rows(), starts, j);
+        const std::span<const Real> column = slice(values, starts, j);
+        Image::Row sum;
+        for (std::size_t k = 0; k < rows.size(); ++k)
+        {
+            const std::size_t i = to_size(rows[k]);
+            product.add(i, column[k] * x[j]);
+            sum.add(column[k] * z[i]);
+        }
+        transposed.set(j, sum);
     }
 }
 
