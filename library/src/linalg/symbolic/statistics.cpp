@@ -48,22 +48,32 @@ Index depth_of(std::span<const Node> nodes)
 
 }
 
+Work work_of(std::span<const Node> nodes) noexcept
+{
+    Work work;
+    for (const Node &node : nodes)
+    {
+        work.stored = saturated_sum(work.stored, stored_of(node));
+        work.flops = saturated_sum(work.flops, flops_of(node));
+    }
+    return work;
+}
+
 Statistics statistics_of(std::span<const Node> nodes,
                          std::span<const Index> counts,
                          Offset stack,
                          Index depth) noexcept
 {
+    const Work work = work_of(nodes);
     Statistics statistics{.entries = entries_of(counts),
-                          .stored = 0,
-                          .flops = 0,
+                          .stored = work.stored,
+                          .flops = work.flops,
                           .supernodes = to_index(nodes.size()),
                           .front = 0,
                           .depth = depth,
                           .stack = stack};
     for (const Node &node : nodes)
     {
-        statistics.stored = saturated_sum(statistics.stored, stored_of(node));
-        statistics.flops = saturated_sum(statistics.flops, flops_of(node));
         statistics.front = (std::max)(statistics.front, node.front);
     }
     return statistics;

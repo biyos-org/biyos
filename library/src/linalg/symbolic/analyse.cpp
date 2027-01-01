@@ -21,7 +21,6 @@
 
 #include <cmath>
 #include <cstddef>
-#include <numeric>
 #include <span>
 #include <string>
 #include <utility>
@@ -83,6 +82,12 @@ Ordered postordered(const Pattern &pattern, const Permutation &permutation)
             .parent = relabelled(parent, order)};
 }
 
+Assembly assembled(const Ordered &ordered, const Counts &counts, const Costs &costs)
+{
+    const Supernodes supernodes = fundamental(ordered.parent, counts.columns);
+    return assembly_of(supernodes, merged(supernodes, counts, costs));
+}
+
 Counts counts_in(const Counts &counts, std::span<const Index> order)
 {
     return {.rows = gathered(counts.rows, order), .columns = gathered(counts.columns, order)};
@@ -100,9 +105,7 @@ Tree analyse(const Pattern &pattern,
     const Ordered ordered = postordered(pattern, permutation);
     const Adjacency graph(pattern, ordered.permutation.inverse());
     const Counts counts = counts_of(graph, ordered.parent);
-    const Supernodes supernodes = fundamental(ordered.parent, counts.columns);
-    const std::vector<Index> owner = merged(supernodes, counts, settings.costs);
-    Assembly assembly = assembly_of(supernodes, owner);
+    Assembly assembly = assembled(ordered, counts, settings.costs);
     const Permutation order(std::move(assembly.order));
     Fronts fronts(assembly.nodes, graph, order);
     Sources sources = postpone(assembly.nodes, fronts);
@@ -120,12 +123,13 @@ Tree analyse(const Pattern &pattern,
             .slack = settings.slack};
 }
 
-Offset fill_of(const Pattern &pattern, const Permutation &permutation)
+Work work_of(const Pattern &pattern, const Permutation &permutation, const Settings &settings)
 {
+    check(pattern, permutation, settings);
     const Ordered ordered = postordered(pattern, permutation);
     const Adjacency graph(pattern, ordered.permutation.inverse());
     const Counts counts = counts_of(graph, ordered.parent);
-    return std::accumulate(counts.columns.begin(), counts.columns.end(), Offset{0});
+    return work_of(assembled(ordered, counts, settings.costs).nodes);
 }
 
 }

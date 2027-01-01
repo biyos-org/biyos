@@ -337,9 +337,13 @@ constexpr std::array kTable{
         .name = "ipm_kkt",
         .scope = Scope::Model,
         .rule = StringRule{.default_value = "augmented"},
-        .doc = "The Newton system an interior point method solves: augmented, normal, or auto, "
-               "which picks one per model from its structure. Under normal, a linear solver that "
-               "does not count its pivots cannot see a negative pivot.",
+        .doc = "The Newton system an interior point method solves: augmented, normal, or auto. "
+               "On a model whose Hessian has no entry, such as a linear one, auto compares the "
+               "work of an iteration under both and takes the smaller. On any other model it "
+               "takes augmented. A debug message names the system taken and, after a comparison, "
+               "gives both works in its fields normal and augmented. The comparison stops once "
+               "normal is past augmented, and normal is then a lower bound. Under normal, a "
+               "linear solver that does not count its pivots cannot see a negative pivot.",
         .versions = {.since = {0, 1, 0}},
     },
     OptionSpec{

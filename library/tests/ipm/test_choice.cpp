@@ -8,17 +8,21 @@
 #include "core/text/text.hpp"
 #include "core/timing/timer.hpp"
 #include "environment.hpp"
+#include "ipm/block/blocks.hpp"
 #include "ipm/bricks.hpp"
+#include "ipm/choice.hpp"
 #include "ipm/engine.hpp"
 #include "ipm/form/form.hpp"
 #include "ipm/form/problem.hpp"
 #include "linalg/order/order.hpp"
 #include "linalg/sparse/pattern.hpp"
+#include "pair.hpp"
 #include "quadratic.hpp"
 #include "sparse.hpp"
 
 #include <gtest/gtest.h>
 
+#include <algorithm>
 #include <cstdint>
 #include <memory>
 #include <numeric>
@@ -46,6 +50,9 @@ using biyos::text_of;
 using biyos::Timing;
 using biyos::TimingTree;
 using biyos::to_size;
+using biyos::ipm::Blocks;
+using biyos::ipm::Choice;
+using biyos::ipm::choice_of;
 using biyos::ipm::Form;
 using biyos::ipm::Problem;
 using biyos::ipm::Roles;
@@ -57,6 +64,7 @@ using biyos::test::Column;
 using biyos::test::Function;
 using biyos::test::identity;
 using biyos::test::linalg_env;
+using biyos::test::Pair;
 using biyos::test::Quadratic;
 using biyos::test::Row;
 using biyos::test::Sparse;
@@ -76,14 +84,14 @@ Column unit_column(Index row)
             .values = {1.0}};
 }
 
-Column wide_column(Index first)
+Column wide_column(Index first, Index width = kWidth)
 {
-    std::vector<Index> rows(to_size(kWidth));
+    std::vector<Index> rows(to_size(width));
     std::iota(rows.begin(), rows.end(), first);
     return {.cost = 0.0,
             .bound = {.lower = 0.0, .upper = 4.0},
             .rows = std::move(rows),
-            .values = std::vector<Real>(to_size(kWidth), 0.5)};
+            .values = std::vector<Real>(to_size(width), 0.5)};
 }
 
 std::vector<Column> unit_columns()
@@ -96,9 +104,14 @@ std::vector<Column> unit_columns()
     return columns;
 }
 
-std::vector<Bound> equal_rows()
+std::vector<Bound> equal_rows(Index height = kTall)
 {
-    return std::vector<Bound>(to_size(kTall), Bound{.lower = 1.0, .upper = 1.0});
+    return std::vector<Bound>(to_size(height), Bound{.lower = 1.0, .upper = 1.0});
+}
+
+std::unique_ptr<Problem> alone(Index width)
+{
+    return std::make_unique<Sparse>(std::vector<Column>{wide_column(0, width)}, equal_rows(width));
 }
 
 std::unique_ptr<Problem> overlapped()
@@ -131,13 +144,13 @@ std::unique_ptr<Problem> ranged()
     return std::make_unique<Sparse>(unit_columns(), rows);
 }
 
-std::unique_ptr<Problem> coupled()
+std::unique_ptr<Problem> squared(const std::vector<Real> &quadratic, Structure structure)
 {
     const std::vector<Bound> variables{{.lower = 0.0, .upper = 4.0}, {.lower = -1.0, .upper = 3.0}};
     const std::vector<Row> rows{{.function = {.linear = {1.0, 1.0}, .quadratic = {}},
                                  .bound = {.lower = 1.0, .upper = 1.0}}};
-    const Function objective{.linear = {1.0, -2.0}, .quadratic = {2.0, 1.0, 1.0, 3.0}};
-    return std::make_unique<Quadratic>(objective, variables, rows, Structure::Dense);
+    const Function objective{.linear = {1.0, -2.0}, .quadratic = quadratic};
+    return std::make_unique<Quadratic>(objective, variables, rows, structure);
 }
 
 std::string value_of(const std::vector<Field> &fields, std::string_view name)
@@ -168,10 +181,19 @@ class Hinted final : public Ordering
     {
         seen_.emplace_back(hints.signs.begin(), hints.signs.end());
         std::iota(order.begin(), order.end(), Index{0});
+        const auto negative = [&hints](Index i) { return hints.signs[to_size(i)] < 0; };
+        std::ranges::stable_partition(order, negative);
     }
 
     std::vector<Signs> &seen_;
 };
+
+Signs signs_of(Index positive, Index negative)
+{
+    Signs signs(to_size(positive), 1);
+    signs.resize(to_size(positive + negative), -1);
+    return signs;
+}
 
 struct Hinting
 {
@@ -203,6 +225,12 @@ class ChoiceTest : public testing::Test
         return name;
     }
 
+    void ask_hinted()
+    {
+        env->registry().add_user<Ordering>("hinted", Hinting{&seen});
+        env->options().set_string(Option::LinalgOrder, "hinted");
+    }
+
     void record(const Event &event)
     {
         if (event.module == "ipm" && !value_of(event.fields, "kkt").empty())
@@ -220,59 +248,99 @@ class ChoiceTest : public testing::Test
     Timing timing{env->stream(), tree};
     std::vector<std::string> choices;
     std::vector<Field> fields;
+    std::vector<Signs> seen;
 };
 
 }
 
+TEST_F(ChoiceTest, Nonlinear)
+{
+    EXPECT_EQ(chosen(squared({2.0, 1.0, 1.0, 3.0}, Structure::Dense)), "augmented");
+    EXPECT_EQ(value("rule"), "nonlinear");
+    EXPECT_TRUE(value("normal").empty());
+    EXPECT_TRUE(value("augmented").empty());
+}
+
 TEST_F(ChoiceTest, Coupled)
 {
-    EXPECT_EQ(chosen(coupled()), "augmented");
-    EXPECT_EQ(value("rule"), "coupled");
+    const std::unique_ptr<Problem> problem = identity(kTall);
+    const Form form = Form::build(*problem, lookup, timing);
+    Blocks blocks(form);
+    blocks.add(std::make_unique<Pair>(std::vector<Index>{0, 1}, std::vector<Real>{1.0, 1.0}));
+    const Choice choice = choice_of(env->registry(), lookup, form, blocks, timing);
+    EXPECT_EQ(choice.kkt, "augmented");
+    EXPECT_EQ(choice.rule, "coupled");
+}
+
+TEST_F(ChoiceTest, Convex)
+{
+    EXPECT_EQ(chosen(squared({2.0, 0.0, 0.0, 3.0}, Structure::Diagonal)), "augmented");
+    EXPECT_EQ(value("rule"), "nonlinear");
 }
 
 TEST_F(ChoiceTest, Unbounded)
 {
-    EXPECT_EQ(chosen(unbounded()), "augmented");
-    EXPECT_EQ(value("rule"), "free");
+    EXPECT_EQ(chosen(unbounded()), "normal");
+    EXPECT_EQ(value("rule"), "work");
 }
 
 TEST_F(ChoiceTest, Unconstrained)
 {
-    EXPECT_EQ(chosen(unconstrained()), "augmented");
-    EXPECT_EQ(value("rule"), "free");
+    EXPECT_EQ(chosen(unconstrained()), "normal");
+    EXPECT_EQ(value("rule"), "work");
 }
 
 TEST_F(ChoiceTest, Sparse)
 {
     EXPECT_EQ(chosen(identity(kTall)), "normal");
-    EXPECT_EQ(value("rule"), "fill");
-    EXPECT_EQ(value("normal"), text_of(3 * kTall));
-    EXPECT_EQ(value("augmented"), text_of(3 * kTall));
+    EXPECT_EQ(value("rule"), "work");
+    EXPECT_EQ(value("normal"), text_of(50.0 * kTall));
+    EXPECT_EQ(value("augmented"), text_of(51.0 * kTall));
 }
 
 TEST_F(ChoiceTest, Ranged)
 {
     EXPECT_EQ(chosen(ranged()), "normal");
-    EXPECT_EQ(value("normal"), text_of(5 * kTall));
-    EXPECT_EQ(value("augmented"), text_of(5 * kTall));
+    EXPECT_EQ(value("normal"), text_of(82.0 * kTall));
+    EXPECT_EQ(value("augmented"), text_of(107.0 * kTall));
 }
 
 TEST_F(ChoiceTest, Filled)
 {
     EXPECT_EQ(chosen(overlapped()), "augmented");
-    EXPECT_EQ(value("rule"), "fill");
+    EXPECT_EQ(value("rule"), "work");
+}
+
+TEST_F(ChoiceTest, Tied)
+{
+    EXPECT_EQ(chosen(alone(0)), "normal");
+    EXPECT_EQ(value("normal"), "16");
+    EXPECT_EQ(value("augmented"), "16");
 }
 
 TEST_F(ChoiceTest, Hinted)
 {
-    std::vector<Signs> seen;
-    env->registry().add_user<Ordering>("hinted", Hinting{&seen});
-    env->options().set_string(Option::LinalgOrder, "hinted");
+    ask_hinted();
     EXPECT_EQ(chosen(identity(kTall)), "normal");
-    const Signs rows(to_size(kTall), 1);
-    Signs augmented(to_size(kTall), 1);
-    augmented.resize(to_size(2 * kTall), -1);
-    EXPECT_EQ(seen, (std::vector<Signs>{rows, augmented}));
+    EXPECT_EQ(seen, (std::vector<Signs>{signs_of(kTall, kTall), signs_of(kTall, 0)}));
+}
+
+TEST_F(ChoiceTest, Dear)
+{
+    ask_hinted();
+    EXPECT_EQ(chosen(alone(40)), "augmented");
+    EXPECT_EQ(value("normal"), "2296");
+    EXPECT_EQ(value("augmented"), "2116");
+    EXPECT_EQ(seen, std::vector<Signs>{signs_of(1, 40)});
+}
+
+TEST_F(ChoiceTest, Dense)
+{
+    ask_hinted();
+    EXPECT_EQ(chosen(alone(18)), "augmented");
+    EXPECT_EQ(value("normal"), "4988.5");
+    EXPECT_EQ(value("augmented"), "876");
+    EXPECT_EQ(seen, std::vector<Signs>{signs_of(1, 18)});
 }
 
 TEST_F(ChoiceTest, Given)

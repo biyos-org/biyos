@@ -9,6 +9,7 @@
 #include "linalg/symbolic/assembly.hpp"
 #include "linalg/symbolic/forest.hpp"
 #include "linalg/symbolic/merge.hpp"
+#include "linalg/symbolic/statistics.hpp"
 #include "refusal.hpp"
 #include "symbolic/cases.hpp"
 #include "symbolic/costs.hpp"
@@ -40,12 +41,14 @@ using biyos::linalg::Permutation;
 using biyos::linalg::symbolic::analyse;
 using biyos::linalg::symbolic::Children;
 using biyos::linalg::symbolic::Costs;
-using biyos::linalg::symbolic::fill_of;
 using biyos::linalg::symbolic::kRoot;
 using biyos::linalg::symbolic::Node;
 using biyos::linalg::symbolic::parents_of;
 using biyos::linalg::symbolic::Settings;
+using biyos::linalg::symbolic::Statistics;
 using biyos::linalg::symbolic::Tree;
+using biyos::linalg::symbolic::Work;
+using biyos::linalg::symbolic::work_of;
 using biyos::test::areas_of;
 using biyos::test::arrow;
 using biyos::test::Case;
@@ -72,7 +75,10 @@ Tree analysed(const Pattern &pattern, const Permutation &permutation, const Sett
 
 std::string refused(const Permutation &permutation, const Settings &settings)
 {
-    return refusal([&] { analysed(arrow(4), permutation, settings); });
+    const Pattern pattern = arrow(4);
+    const std::string reason = refusal([&] { analysed(pattern, permutation, settings); });
+    EXPECT_EQ(refusal([&] { work_of(pattern, permutation, settings); }), reason);
+    return reason;
 }
 
 void expect_topological(const std::vector<Index> &parent)
@@ -182,14 +188,21 @@ TEST(SymbolicTest, Empty)
     EXPECT_EQ(tree.statistics.depth, 0);
 }
 
-TEST(SymbolicTest, Fill)
+TEST(SymbolicTest, Work)
 {
     for (const Case &item : cases())
     {
-        EXPECT_EQ(fill_of(item.pattern, item.permutation), filled(item.pattern, item.permutation))
-            << item.name;
+        for (const Costs &costs : kCosts)
+        {
+            SCOPED_TRACE(item.name);
+            const Settings settings{.costs = costs};
+            const Statistics whole = analysed(item.pattern, item.permutation, settings).statistics;
+            const Work work = work_of(item.pattern, item.permutation, settings);
+            EXPECT_EQ(work.stored, whole.stored);
+            EXPECT_EQ(work.flops, whole.flops);
+        }
     }
-    EXPECT_EQ(fill_of(Pattern(0, {0}, {}), natural_of(0)), Offset{0});
+    EXPECT_EQ(work_of(Pattern(0, {0}, {}), natural_of(0), {}).stored, Offset{0});
 }
 
 TEST(SymbolicTest, Refusals)

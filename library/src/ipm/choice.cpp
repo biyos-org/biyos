@@ -12,22 +12,24 @@
 #include "ipm/form/form.hpp"
 #include "ipm/newton/border.hpp"
 #include "ipm/newton/entries.hpp"
+#include "ipm/newton/products.hpp"
 #include "ipm/newton/scaling.hpp"
 #include "ipm/newton/systems.hpp"
 #include "linalg/order/order.hpp"
+#include "linalg/sparse/columns.hpp"
 #include "linalg/sparse/pattern.hpp"
+#include "linalg/sparse/permutation.hpp"
 #include "linalg/symbolic/analyse.hpp"
+#include "linalg/symbolic/statistics.hpp"
 
 #include <algorithm>
-#include <cstddef>
 #include <cstdint>
-#include <functional>
 #include <memory>
+#include <optional>
 #include <span>
 #include <string>
 #include <string_view>
 #include <utility>
-#include <vector>
 
 namespace biyos::ipm
 {
@@ -35,39 +37,83 @@ namespace biyos::ipm
 namespace
 {
 
+using linalg::symbolic::Work;
 using newton::all_diagonal;
 using newton::Entries;
 
 constexpr std::string_view kAuto = "auto";
 constexpr std::string_view kAugmented = "augmented";
 constexpr std::string_view kNormal = "normal";
-constexpr std::string_view kFill = "fill";
+constexpr std::string_view kWork = "work";
+constexpr Real kSolves = 4.0;
+constexpr Real kPerEntry = 4.0;
+constexpr Real kPerProduct = 2.0;
 
-struct Choice
+Real operations_of(Real factoring, Real entries) noexcept
 {
-    std::string_view kkt;
-    std::string_view rule;
-    Offset normal = 0;
-    Offset augmented = 0;
-};
-
-bool all_scaled(Index primal, const Entries &scaling)
-{
-    std::vector<bool> covered(to_size(primal), false);
-    for (const newton::Entry &entry : scaling)
-    {
-        covered[to_size(entry.column)] = true;
-    }
-    return std::ranges::all_of(covered, std::identity());
+    return factoring + kSolves * kPerEntry * entries;
 }
 
-Offset estimate(const linalg::Pattern &pattern,
-                std::span<const std::int8_t> signs,
-                linalg::Ordering &ordering,
-                Timing timing)
+Real operations_of(const linalg::Pattern &pattern,
+                   std::span<const std::int8_t> signs,
+                   linalg::Ordering &ordering,
+                   Timing timing)
 {
     ordering.prepare(pattern.size(), pattern.entries());
-    return linalg::symbolic::fill_of(pattern, ordering.order(pattern, {.signs = signs}, timing));
+    const linalg::Permutation order = ordering.order(pattern, {.signs = signs}, timing);
+    const Work work = linalg::symbolic::work_of(pattern, order, {});
+    return operations_of(static_cast<Real>(work.flops), static_cast<Real>(work.stored));
+}
+
+Real augmented_of(const Form &form, Entries scaling, linalg::Ordering &ordering, Timing timing)
+{
+    const newton::AugmentedSystem system = newton::augmented_system(form, std::move(scaling));
+    return operations_of(system.pattern, system.signs, ordering, timing);
+}
+
+Real least_of(Index rows, Offset entries) noexcept
+{
+    const Real total = static_cast<Real>(entries);
+    const Real mean = total / static_cast<Real>((std::max)(rows, Index{1}));
+    return operations_of(static_cast<Real>(rows) * (mean * mean - 1.0), total);
+}
+
+Real elimination_of(const Form &form, std::span<const Index> eliminated) noexcept
+{
+    const Counts counts = form.counts();
+    const linalg::Columns &jacobian = form.jacobian_pattern();
+    const Offset scaled = counts.variables + 2 * Offset{counts.slacks} + jacobian.entries();
+    const Real forming = kPerProduct * newton::products_of(jacobian, eliminated);
+    return operations_of(forming, static_cast<Real>(scaled));
+}
+
+Real reduced_of(const Form &form,
+                linalg::Ordering &ordering,
+                std::optional<Index> threshold,
+                Real limit,
+                Timing timing)
+{
+    const linalg::Columns &jacobian = form.jacobian_pattern();
+    newton::Border border;
+    Entries bordered = border.prepare(jacobian, threshold);
+    const Real elimination = elimination_of(form, border.sparse());
+    if (elimination > limit)
+    {
+        return elimination;
+    }
+    newton::Products products;
+    products.prepare(jacobian, border.sparse());
+    const Real least = elimination + least_of(jacobian.height(), products.entries());
+    if (least > limit)
+    {
+        return least;
+    }
+    const newton::NormalSystem normal = newton::normal_system(jacobian,
+                                                              form.layout().rows.members,
+                                                              std::move(bordered),
+                                                              border.width(),
+                                                              products);
+    return elimination + operations_of(normal.pattern, normal.signs, ordering, timing);
 }
 
 Choice compared(const Registry &registry,
@@ -77,39 +123,12 @@ Choice compared(const Registry &registry,
                 Timing timing)
 {
     const std::unique_ptr<linalg::Ordering> ordering = registry.select<linalg::Ordering>(lookup);
-    const newton::AugmentedSystem augmented = newton::augmented_system(form, std::move(scaling));
-    newton::Border border;
-    const newton::NormalSystem normal = newton::normal_system(form.jacobian_pattern(),
-                                                              form.layout().rows.members,
-                                                              border,
-                                                              newton::threshold_of(lookup));
-    const Counts counts = form.counts();
-    const std::size_t coupling = augmented.jacobian.size() + augmented.members.size();
-    const Offset eliminated = counts.variables + counts.slacks + to_offset(coupling);
-    const Offset reduced = estimate(normal.pattern, normal.signs, *ordering, timing) + eliminated;
-    const Offset whole = estimate(augmented.pattern, augmented.signs, *ordering, timing);
+    const Real whole = augmented_of(form, std::move(scaling), *ordering, timing);
+    const Real reduced = reduced_of(form, *ordering, newton::threshold_of(lookup), whole, timing);
     return {.kkt = reduced <= whole ? kNormal : kAugmented,
-            .rule = kFill,
+            .rule = kWork,
             .normal = reduced,
             .augmented = whole};
-}
-
-Choice choice_of(const Registry &registry, const Lookup &lookup, const Form &form, Timing timing)
-{
-    const Blocks blocks(form);
-    newton::Scaling scaling;
-    Entries scaled = scaling.prepare(blocks);
-    const Entries hessian = newton::hessian_entries(form.hessian_pattern());
-    if (!all_diagonal(hessian) || !all_diagonal(scaled))
-    {
-        return {.kkt = kAugmented, .rule = "coupled"};
-    }
-    const Counts counts = form.counts();
-    if (!all_scaled(counts.variables + counts.slacks, scaled))
-    {
-        return {.kkt = kAugmented, .rule = "free"};
-    }
-    return compared(registry, lookup, form, std::move(scaled), timing);
 }
 
 void describe(Event &event, const Choice &choice)
@@ -117,13 +136,32 @@ void describe(Event &event, const Choice &choice)
     event.module = "ipm";
     event.text = std::string(name_of(Option::IpmKkt)) + " auto picks " + std::string(choice.kkt);
     event.fields = {{"kkt", std::string(choice.kkt)}, {"rule", std::string(choice.rule)}};
-    if (choice.rule == kFill)
+    if (choice.rule == kWork)
     {
         event.fields.push_back({"normal", text_of(choice.normal)});
         event.fields.push_back({"augmented", text_of(choice.augmented)});
     }
 }
 
+}
+
+Choice choice_of(const Registry &registry,
+                 const Lookup &lookup,
+                 const Form &form,
+                 const Blocks &blocks,
+                 Timing timing)
+{
+    if (!form.linear())
+    {
+        return {.kkt = kAugmented, .rule = "nonlinear"};
+    }
+    newton::Scaling scaling;
+    Entries scaled = scaling.prepare(blocks);
+    if (!all_diagonal(scaled))
+    {
+        return {.kkt = kAugmented, .rule = "coupled"};
+    }
+    return compared(registry, lookup, form, std::move(scaled), timing);
 }
 
 std::string_view kkt_of(const Registry &registry,
@@ -137,7 +175,7 @@ std::string_view kkt_of(const Registry &registry,
         return given;
     }
     const Timer timer(timing.stream, timing.tree, "ipm", "choice");
-    const Choice choice = choice_of(registry, lookup, form, timing);
+    const Choice choice = choice_of(registry, lookup, form, Blocks(form), timing);
     const auto fill = [&choice](Event &event) { describe(event, choice); };
     timing.stream.emit(EventKind::Message, EventLevel::Debug, fill);
     return choice.kkt;
