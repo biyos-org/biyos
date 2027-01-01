@@ -103,16 +103,28 @@ TEST(GraphTest, Fits)
     EXPECT_EQ(listed(graph, 0), (Nodes{1}));
 }
 
+TEST(GraphTest, Tidy)
+{
+    Graph graph = loaded(arrow(6), kSparse);
+    graph.mark(1, State::Element);
+    graph.absorb(2, 1);
+    graph.absorb(3, 2);
+    graph.mark(4, State::Merged);
+    graph.tidy(0);
+    EXPECT_EQ(listed(graph, 0), (Nodes{5, 1}));
+    EXPECT_EQ(graph.adjacent(0), 1);
+}
+
 TEST(GraphTest, Compact)
 {
     Graph graph = path(4);
     graph.mark(1, State::Merged);
     graph.mark(2, State::Element);
-    EXPECT_EQ(graph.open(16).size(), 16);
+    EXPECT_EQ(graph.open(15).size(), 15);
     EXPECT_EQ(listed(graph, 0), Nodes{});
     EXPECT_EQ(listed(graph, 2), (Nodes{3}));
     EXPECT_EQ(graph.adjacent(2), 1);
-    EXPECT_EQ(listed(graph, 3), Nodes{});
+    EXPECT_EQ(listed(graph, 3), (Nodes{2}));
     EXPECT_EQ(graph.adjacent(3), 0);
 }
 
@@ -120,13 +132,13 @@ TEST(GraphTest, CompactElements)
 {
     Graph graph = path(4);
     graph.mark(1, State::Element);
-    graph.mark(3, State::Absorbed);
+    graph.absorb(3, 1);
     graph.resize(0, 0, 1);
-    EXPECT_EQ(graph.open(14).size(), 14);
+    EXPECT_EQ(graph.open(13).size(), 13);
     EXPECT_EQ(listed(graph, 0), (Nodes{1}));
     EXPECT_EQ(graph.adjacent(0), 0);
     EXPECT_EQ(listed(graph, 1), (Nodes{0, 2}));
-    EXPECT_EQ(listed(graph, 2), Nodes{});
+    EXPECT_EQ(listed(graph, 2), (Nodes{1}));
 }
 
 TEST(GraphTest, CompactMoved)

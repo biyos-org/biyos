@@ -1,6 +1,7 @@
 #pragma once
 
 #include "core/numbers.hpp"
+#include "linalg/quotient/marks.hpp"
 #include "linalg/sparse/pattern.hpp"
 
 #include <cstdint>
@@ -29,6 +30,7 @@ class Graph
 
     State state(Index node) const noexcept;
     void mark(Index node, State state) noexcept;
+    void absorb(Index element, Index into) noexcept;
     std::span<Index> list(Index node) noexcept;
     std::span<const Index> list(Index node) const noexcept;
     Index adjacent(Index node) const noexcept;
@@ -36,6 +38,7 @@ class Graph
     std::span<Index> open(Offset bound);
     void close(Index node, Index length) noexcept;
     void resize(Index node, Index adjacent, Index length) noexcept;
+    void tidy(Index node) noexcept;
 
   private:
     void count(const Pattern &pattern, Index dense);
@@ -45,14 +48,17 @@ class Graph
     bool linked(Index i, Index j) const noexcept;
     void compact();
     Offset slide(Index node, Offset to) noexcept;
-    Index keep(std::span<const Index> nodes, State wanted, Offset to) noexcept;
+    Index owner_of(Index element) noexcept;
 
     std::vector<Index> cells_;
     std::vector<Offset> start_;
     std::vector<Index> length_;
     std::vector<Index> adjacent_;
     std::vector<State> state_;
+    std::vector<Index> owner_;
     std::vector<Index> live_;
+    std::vector<Index> elements_;
+    Marks met_;
     Offset top_ = 0;
 };
 

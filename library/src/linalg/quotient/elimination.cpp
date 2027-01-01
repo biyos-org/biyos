@@ -124,7 +124,7 @@ void Elimination::form(Index pivot)
         if (graph_.state(element) == State::Element)
         {
             count = gather(graph_.list(element), into, count);
-            graph_.mark(element, State::Absorbed);
+            graph_.absorb(element, pivot);
         }
     }
     graph_.mark(pivot, State::Element);
@@ -200,7 +200,7 @@ void Elimination::refresh(Index pivot, Index node)
     const Index adjacent = tally.kept;
     for (std::size_t k = split; k < cells.size(); ++k)
     {
-        keep_element(cells, cells[k], tally);
+        keep_element(pivot, cells, cells[k], tally);
     }
     cells[to_size(tally.kept)] = pivot;
     graph_.resize(node, adjacent, tally.kept + 1);
@@ -220,7 +220,7 @@ void Elimination::keep_variable(std::span<Index> cells, Index node, Tally &tally
     tally.hash += node;
 }
 
-void Elimination::keep_element(std::span<Index> cells, Index element, Tally &tally)
+void Elimination::keep_element(Index pivot, std::span<Index> cells, Index element, Tally &tally)
 {
     if (graph_.state(element) != State::Element)
     {
@@ -229,7 +229,7 @@ void Elimination::keep_element(std::span<Index> cells, Index element, Tally &tal
     const Offset external = external_[to_size(element)];
     if (external == 0)
     {
-        graph_.mark(element, State::Absorbed);
+        graph_.absorb(element, pivot);
         return;
     }
     cells[to_size(tally.kept)] = element;

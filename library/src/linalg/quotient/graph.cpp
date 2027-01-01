@@ -7,6 +7,7 @@
 #include <algorithm>
 #include <cstddef>
 #include <span>
+#include <utility>
 #include <vector>
 
 namespace biyos::linalg::quotient
@@ -30,7 +31,10 @@ void Graph::prepare(Index size, Offset entries)
     length_.assign(to_size(size), 0);
     adjacent_.assign(to_size(size), 0);
     state_.assign(to_size(size), State::Variable);
+    owner_.assign(to_size(size), 0);
     live_.assign(to_size(size), 0);
+    elements_.assign(to_size(size), 0);
+    met_.prepare(size);
     top_ = 0;
 }
 
@@ -44,6 +48,12 @@ void Graph::load(const Pattern &pattern, Index dense)
 void Graph::mark(Index node, State state) noexcept
 {
     state_[to_size(node)] = state;
+}
+
+void Graph::absorb(Index element, Index into) noexcept
+{
+    mark(element, State::Absorbed);
+    owner_[to_size(element)] = into;
 }
 
 std::span<Index> Graph::open(Offset bound)
@@ -71,6 +81,46 @@ void Graph::resize(Index node, Index adjacent, Index length) noexcept
 {
     adjacent_[to_size(node)] = adjacent;
     length_[to_size(node)] = length;
+}
+
+void Graph::tidy(Index node) noexcept
+{
+    const std::span<Index> cells = list(node);
+    met_.renew();
+    Index variables = 0;
+    Index elements = 0;
+    for (const Index entry : cells)
+    {
+        if (state(entry) == State::Variable)
+        {
+            cells[to_size(variables)] = entry;
+            ++variables;
+        }
+        else if (const Index element = owner_of(entry);
+                 state(element) == State::Element && !met_.has(element))
+        {
+            met_.set(element);
+            elements_[to_size(elements)] = element;
+            ++elements;
+        }
+    }
+    std::ranges::copy(std::span(elements_).first(to_size(elements)),
+                      cells.subspan(to_size(variables)).begin());
+    resize(node, variables, variables + elements);
+}
+
+Index Graph::owner_of(Index element) noexcept
+{
+    Index owner = element;
+    while (state(owner) == State::Absorbed)
+    {
+        owner = owner_[to_size(owner)];
+    }
+    while (state(element) == State::Absorbed)
+    {
+        element = std::exchange(owner_[to_size(element)], owner);
+    }
+    return owner;
 }
 
 void Graph::count(const Pattern &pattern, Index dense)
@@ -158,27 +208,11 @@ void Graph::compact()
 
 Offset Graph::slide(Index node, Offset to) noexcept
 {
-    const std::span<const Index> old = list(node);
-    const auto split = to_size(adjacent_[to_size(node)]);
-    const Index adjacent = keep(old.first(split), State::Variable, to);
-    const Index elements = keep(old.subspan(split), State::Element, to + adjacent);
+    tidy(node);
+    const std::span<const Index> kept = list(node);
+    std::ranges::copy(kept, std::span(cells_).subspan(to_size(to)).begin());
     start_[to_size(node)] = to;
-    resize(node, adjacent, adjacent + elements);
-    return to + adjacent + elements;
-}
-
-Index Graph::keep(std::span<const Index> nodes, State wanted, Offset to) noexcept
-{
-    Index kept = 0;
-    for (const Index node : nodes)
-    {
-        if (state(node) == wanted)
-        {
-            cells_[to_size(to + kept)] = node;
-            ++kept;
-        }
-    }
-    return kept;
+    return to + to_offset(kept.size());
 }
 
 }

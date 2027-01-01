@@ -41,7 +41,7 @@ class Elimination
     void subtract(Index node);
     void refresh(Index pivot, Index node);
     void keep_variable(std::span<Index> cells, Index node, Tally &tally) const;
-    void keep_element(std::span<Index> cells, Index element, Tally &tally);
+    void keep_element(Index pivot, std::span<Index> cells, Index element, Tally &tally);
     Index degree_of(Index pivot, Index node, const Tally &tally) const;
     void merge(Merge merge);
     void prune(Index pivot);
