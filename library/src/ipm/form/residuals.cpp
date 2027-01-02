@@ -1,6 +1,7 @@
 #include "ipm/form/residuals.hpp"
 
 #include "core/numbers.hpp"
+#include "core/numeric/exact.hpp"
 #include "core/numeric/finite.hpp"
 #include "core/numeric/tolerances.hpp"
 #include "core/stopping/stopping.hpp"
@@ -168,6 +169,25 @@ Pull capped(Pull pull, Real multiplier, const Entry &entry, Extent extent) noexc
     return pull;
 }
 
+Pull pull_of(const Entry &entry,
+             Real multiplier,
+             Extent extent,
+             const Tolerances &tolerances) noexcept
+{
+    return capped(stopping::pull_of(entry, multiplier, tolerances), multiplier, entry, extent);
+}
+
+Real fall_of(const Entry &entry, Real slope, Extent extent, const Tolerances &tolerances) noexcept
+{
+    const Real scaled = std::abs(slope) * Tolerances::scale_of(entry.value);
+    if (!stopping::binds(entry, -slope))
+    {
+        return scaled;
+    }
+    const Pull pull = pull_of(entry, -slope, extent, tolerances);
+    return (std::min)(scaled, pull.allowance - pull.distance);
+}
+
 std::vector<Real> weights_of(const Records &rows, const Tolerances &tolerances)
 {
     std::vector<Real> weights;
@@ -179,6 +199,22 @@ std::vector<Real> weights_of(const Records &rows, const Tolerances &tolerances)
     return weights;
 }
 
+}
+
+Real Evidence::share() const noexcept
+{
+    return pull.distance / pull.allowance;
+}
+
+Real Evidence::excess() const noexcept
+{
+    return rows.distance - rows.allowance;
+}
+
+Proof Evidence::proof() const noexcept
+{
+    const bool certified = pull.distance <= pull.allowance || excess() > fall;
+    return certified ? Proof::Local : Proof::Open;
 }
 
 Parts parts_of(Counts counts)
@@ -358,6 +394,7 @@ Recorder::Recorder(const Form &form, const Blocks &blocks, const Tolerances &tol
       bounds_(entries_of(form.original().variables)), rows_(entries_of(form.original().rows)),
       near_(rows_)
 {
+    sum_.reserve();
 }
 
 void Recorder::place(const Values &values, std::span<const Real> x) noexcept
@@ -498,24 +535,40 @@ stopping::Ray Recorder::ray_of(const Values &values, const Iterate &iterate) noe
             .magnitude = magnitude_of(*coefficient_, farkas_.rows, net_.x)};
 }
 
-Real Recorder::share(const Values &values, const Iterate &iterate) noexcept
+Real Recorder::slope_of(const Values &values, std::size_t variable)
 {
+    const linalg::Columns &columns = form_.jacobian_pattern();
+    sum_.clear();
+    for (Offset p = columns.starts()[variable]; p < columns.starts()[variable + 1]; ++p)
+    {
+        const std::size_t at = to_size(p);
+        sum_.add_product(values.jacobian[at], farkas_.rows[to_size(columns.rows()[at])]);
+    }
+    return sum_.value();
+}
+
+Evidence Recorder::evidence(const Values &values, const Iterate &iterate, Timing timing)
+{
+    const Timer timer(timing.stream, timing.tree, "ipm", "evidence");
     place(values, iterate.x);
     blocks_.multiply_transposed(iterate.w, net_.x, net_.s);
-    Pull total;
+    stopping::supported(rows_, iterate.lambda, farkas_.rows);
+    Evidence evidence;
     for (std::size_t i = 0; i < rows_.size(); ++i)
     {
-        add(total, stopping::pull_of(rows_[i], iterate.lambda[i], tolerances_));
+        add(evidence.rows, stopping::pull_of(rows_[i], iterate.lambda[i], tolerances_));
     }
+    evidence.pull = evidence.rows;
     const std::span<const Index> members = form_.layout().variables.members;
     const std::span<const Extent> extents = form_.original().variables.extents;
     for (std::size_t j = 0; j < members.size(); ++j)
     {
         const std::size_t own = to_size(members[j]);
-        const Pull pull = stopping::pull_of(bounds_[own], net_.x[j], tolerances_);
-        add(total, capped(pull, net_.x[j], bounds_[own], extents[own]));
+        const Entry &bound = bounds_[own];
+        add(evidence.pull, pull_of(bound, net_.x[j], extents[own], tolerances_));
+        evidence.fall += fall_of(bound, slope_of(values, j), extents[own], tolerances_);
     }
-    return total.distance / total.allowance;
+    return evidence;
 }
 
 Real Recorder::share(const Values &values, std::span<const Real> x) noexcept

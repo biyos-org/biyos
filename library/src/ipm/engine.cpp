@@ -1301,7 +1301,7 @@ void Engine::missed()
     recovery_->multipliers(iterate_);
     if (form_.slices().empty())
     {
-        share_ = recorder_.share(values_, iterate_);
+        share_ = recorder_.evidence(values_, iterate_, timing_).share();
     }
 }
 
