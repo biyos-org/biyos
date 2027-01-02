@@ -210,7 +210,7 @@ TEST(EdgeTest, Openings)
     Bound bound = harness.bound(harness.proved(false));
     const std::array x{1.0};
     const std::optional<Openings> found =
-        bound.openings(harness.node(x, kPulls), 0.0, harness.timing);
+        bound.openings(harness.node(x, kPulls), 0.0, {}, harness.timing);
     ASSERT_TRUE(found);
     EXPECT_TRUE(std::ranges::equal(found->rows, std::array{0.0, kPulls[1]}));
     ASSERT_EQ(found->columns.size(), 1U);

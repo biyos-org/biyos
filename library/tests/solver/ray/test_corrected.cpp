@@ -229,6 +229,21 @@ TEST_F(CorrectedTest, Zero)
     }
 }
 
+TEST_F(CorrectedTest, Released)
+{
+    Ray ray{
+        .rows = {0.0, 1.0},
+        .jacobian = {1.0, 0.0, 0.0, 1.0},
+        .columns = {{.column = 0, .excess = 0.0}, {.column = 1, .excess = kSmall}},
+    };
+    const Corrected found = corrected(ray);
+    ASSERT_TRUE(found);
+    EXPECT_EQ((*found)[0], 0.0);
+    EXPECT_NEAR(((*found)[1] - 1.0) / kSmall, 1.0, 1e-4);
+    ray.columns[0].excess = kSmall;
+    EXPECT_FALSE(corrected(ray));
+}
+
 TEST_F(CorrectedTest, Nothing)
 {
     Ray ray = kPair;

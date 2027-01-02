@@ -51,6 +51,7 @@ using Reals = std::vector<Real>;
 
 constexpr Real kAllowance = 1e-6;
 constexpr Real kSkew = 1.0 + 1e-9;
+constexpr Real kDrift = 0x1p-30;
 constexpr std::array kSizes{1e-100, 1e-6, 1.0, 1e6, 1e100};
 
 Check found(Kind kind, Verdict verdict)
@@ -98,13 +99,17 @@ bool refuted(const Model &model, const Reals &rows)
     return claimant.refutes({.problem = harness.problem, .point = point, .objective = 0.0});
 }
 
-Claim claim_of(const Model &model, const Reals &rows)
+Claim claim_at(const Model &model, const Reals &x, const Reals &rows)
 {
-    const auto columns = biyos::to_size(model.n_variables());
-    Point point{.x = Reals(columns), .rows = rows, .bounds = Reals(columns)};
+    Point point{.x = x, .rows = rows, .bounds = Reals(x.size())};
     const Report report = claimed(detected(), model, point);
     EXPECT_EQ(report.status, TerminationStatus::Infeasible);
     return report.claim;
+}
+
+Claim claim_of(const Model &model, const Reals &rows)
+{
+    return claim_at(model, Reals(biyos::to_size(model.n_variables())), rows);
 }
 
 Model faint(Real side, Real lower, Real upper)
@@ -251,6 +256,28 @@ TEST(RefuteTest, Corrected)
             }
         }
     }
+}
+
+TEST(RefuteTest, Repeated)
+{
+    const Variable half = continuous(0.0, kInfinity);
+    const Model model = model_of({
+        .variables = {half, half},
+        .rows = {{.function = weighted({1.0, 0.0}), .lower = -kInfinity, .upper = 1.0},
+                 {.function = weighted({1.0, -1.0}), .lower = 1.0},
+                 {.function = weighted({0.0, 1.0}), .lower = 1.0}},
+    });
+    EXPECT_EQ(claim_of(model, {-1.0, 1.0 + kDrift, 1.0 + 0.875 * kDrift}), Claim::Global);
+}
+
+TEST(RefuteTest, Distant)
+{
+    const Model model = model_of({
+        .variables = {continuous(0.0, kInfinity)},
+        .rows = {{.function = variable(0), .lower = 1.0},
+                 {.function = variable(0), .lower = -kInfinity, .upper = 0.0}},
+    });
+    EXPECT_EQ(claim_at(model, {2.0 / kDrift}, {1.0 + kDrift, -1.0}), Claim::Global);
 }
 
 TEST(RefuteTest, Uncorrected)

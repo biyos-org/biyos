@@ -11,9 +11,11 @@
 #include "ipm/form/problem.hpp"
 #include "model/model.hpp"
 #include "relax/prover.hpp"
+#include "solver/nlp/bound.hpp"
 #include "solver/nlp/build/problem.hpp"
 #include "solver/result.hpp"
 
+#include <concepts>
 #include <optional>
 #include <span>
 
@@ -43,6 +45,11 @@ class Claimant
     relax::Prover &prover();
     void refute(stopping::Report &report, const Solved &solved);
     std::optional<Real> refuted(const Solved &solved);
+    template <std::predicate<Real> Worth>
+    std::optional<nlp::Openings> repaired(nlp::Bound &dual,
+                                          nlp::Bound::Node node,
+                                          Real objective,
+                                          Worth worth);
     Real bound_of(const Solved &solved);
     bool provably_met(const Solved &solved) const;
     void raise(Real bound, Real sense) noexcept;

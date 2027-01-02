@@ -71,7 +71,11 @@ struct Openings
     const linalg::Columns &pattern;
     std::span<const Real> jacobian;
     std::vector<Opening> columns;
+    Real value = 0.0;
+    Index open = 0;
 };
+
+bool infeasible(Real support) noexcept;
 
 class Bound
 {
@@ -87,7 +91,10 @@ class Bound
 
     Estimate estimate(const Node &node, Timing timing);
     std::optional<Refutation> refutation(const Node &node, Timing timing);
-    std::optional<Openings> openings(const Node &node, Real objective, Timing timing);
+    std::optional<Openings> openings(const Node &node,
+                                     Real objective,
+                                     std::span<const Opening> held,
+                                     Timing timing);
 
   private:
     struct Split

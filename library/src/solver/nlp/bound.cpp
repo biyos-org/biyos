@@ -121,9 +121,10 @@ bool escapes(const Spread &slope, Real lower, Real upper) noexcept
     return falls || rises;
 }
 
-Real target_of(Real error, Real lower) noexcept
+Real excess_of(Real slope, Real error, Real lower) noexcept
 {
-    return bounded(lower) ? kMargin * error : -kMargin * error;
+    return bounded(lower) ? (std::min)(slope - kMargin * error, 0.0)
+                          : (std::max)(slope + kMargin * error, 0.0);
 }
 
 Real descent_of(const Spread &slope, Real below, Real above) noexcept
@@ -143,6 +144,11 @@ Estimate better(const Estimate &found, const Estimate &best) noexcept
     return conclusive(found) && (!best.proved || found.value > best.value) ? found : best;
 }
 
+}
+
+bool infeasible(Real support) noexcept
+{
+    return support > 0.0;
 }
 
 Bound::Bound(Problem &problem,
@@ -197,14 +203,17 @@ std::optional<Refutation> Bound::refutation(const Node &node, Timing timing)
 std::optional<Refutation> Bound::refuted(std::span<const Real> rows)
 {
     const Estimate found = dual({.objective = 0.0, .rows = rows});
-    if (!found.proved || found.dropped.columns > 0 || !(found.value > 0.0))
+    if (!found.proved || found.dropped.columns > 0 || !infeasible(found.value))
     {
         return std::nullopt;
     }
     return Refutation{.support = found.value, .rows = rows};
 }
 
-std::optional<Openings> Bound::openings(const Node &node, Real objective, Timing timing)
+std::optional<Openings> Bound::openings(const Node &node,
+                                        Real objective,
+                                        std::span<const Opening> held,
+                                        Timing timing)
 {
     const Timer timer(timing.stream, timing.tree, kSolver, kBound);
     place(node);
@@ -218,23 +227,27 @@ std::optional<Openings> Bound::openings(const Node &node, Real objective, Timing
     {
         const Real lower = box_.lower[j];
         const Real upper = box_.upper[j];
-        if (!escapes(spreads_[j], lower, upper))
+        const Index column = to_index(j);
+        const bool open = escapes(spreads_[j], lower, upper);
+        if (!open && !std::ranges::binary_search(held, column, {}, &Opening::column))
         {
             continue;
         }
         const bool closable = bounded(lower) || bounded(upper);
-        const Real excess = spreads_[j].middle - target_of(slopes_[j].error(), lower);
+        const Real excess = excess_of(spreads_[j].middle, slopes_[j].error(), lower);
         if (!closable || !std::isfinite(excess))
         {
             return std::nullopt;
         }
-        columns.push_back({.column = to_index(j), .excess = excess});
+        columns.push_back({.column = column, .excess = excess});
     }
     return Openings{
         .rows = covered_,
         .pattern = problem_.jacobian_pattern(),
         .jacobian = lagrangian_.jacobian(),
         .columns = std::move(columns),
+        .value = found.value,
+        .open = found.dropped.columns,
     };
 }
 

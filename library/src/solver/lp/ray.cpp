@@ -119,7 +119,12 @@ std::optional<System> system_of(const Openings &openings, const Tolerances &tole
         const std::size_t height = openings.pattern.column(column).size();
         const std::span<Real> products = std::span(values).subspan(diagonal + 1, height);
         weigh(openings, column, products);
+        values[diagonal] = -diagonals.columns;
         const Real largest = linalg::infinity_norm(products);
+        if (is_zero(excess) && is_zero(largest))
+        {
+            continue;
+        }
         if (!std::isnormal(largest))
         {
             return std::nullopt;
@@ -128,7 +133,6 @@ std::optional<System> system_of(const Openings &openings, const Tolerances &tole
         {
             product /= largest;
         }
-        values[diagonal] = -diagonals.columns;
         side.at(to_index(k), 0) = excess / largest;
     }
     return System{.pattern = std::move(pattern),
