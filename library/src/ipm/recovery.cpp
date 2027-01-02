@@ -18,7 +18,6 @@
 
 #include <cmath>
 #include <span>
-#include <vector>
 
 namespace biyos::ipm
 {
@@ -45,28 +44,45 @@ bool defined(const Measures &measures) noexcept
 class Return final : public Exit
 {
   public:
-    Return(Restoration &brick, const Target &target, Iterate &point, Timing timing)
-        : brick_(brick), target_(target), point_(point), timing_(timing)
+    Return(Restoration &brick, Form &outer, const Target &target, Landing &landing, Timing timing)
+        : brick_(brick), outer_(outer), target_(target), landing_(landing), timing_(timing)
     {
     }
 
     Ruling judge(const Iterate &iterate) override
     {
-        brick_.recover(iterate, point_.x, point_.s, timing_);
-        return {.accepted = reached(target_.line.measure(point_.x, point_.s), target_.goal)};
+        Iterate &point = landing_.point;
+        brick_.recover(iterate, point.x, point.s, timing_);
+        return {.accepted = reached(target_.line.measure(point.x, point.s), target_.goal)};
     }
 
     bool refutes(const Iterate &iterate) override
     {
-        brick_.recover(iterate, point_.x, point_.s, timing_);
-        brick_.multipliers(iterate, point_);
-        return target_.referee != nullptr && target_.referee->refutes(point_);
+        Iterate &point = landing_.point;
+        brick_.recover(iterate, point.x, point.s, timing_);
+        brick_.multipliers(iterate, point);
+        return target_.referee != nullptr && target_.referee->refutes(point);
+    }
+
+    Proof prove(const Iterate &iterate) override
+    {
+        auto &[point, values] = landing_;
+        brick_.multipliers(iterate, point);
+        outer_.evaluate(point.x, values, timing_);
+        const Evidence evidence = target_.recorder.evidence(values, point, timing_);
+        const Proof proof = evidence.proof();
+        if (proof == Proof::Open)
+        {
+            brick_.recentre(iterate, evidence.excess());
+        }
+        return proof;
     }
 
   private:
     Restoration &brick_;
+    Form &outer_;
     const Target &target_;
-    Iterate &point_;
+    Landing &landing_;
     Timing timing_;
 };
 
@@ -94,8 +110,9 @@ Recovery::Recovery(Inner inner,
               stopping::restoration_slots_of(preset),
               deadline,
               timing),
-      start_(engine_.iterate()), reached_(outer_.counts(), Blocks(outer_).size()),
-      rows_(reached_.lambda.size()), residual_(rows_.size()), timing_(timing)
+      start_(engine_.iterate()),
+      landing_{.point = Iterate(outer_.counts(), Blocks(outer_).size()), .values = outer_.values()},
+      rows_(landing_.point.lambda.size()), residual_(rows_.size()), timing_(timing)
 {
 }
 
@@ -103,7 +120,7 @@ Resumed Recovery::run(const Entry &entry, Span span, const Target &target)
 {
     form_.adopt(outer_);
     const Real mu = brick_.start(entry, start_);
-    Return exit(brick_, target, reached_, timing_);
+    Return exit(brick_, outer_, target, landing_, timing_);
     Resumed resumed = engine_.resume(start_, mu, span, exit);
     while (resumed.descended)
     {
@@ -115,11 +132,12 @@ Resumed Recovery::run(const Entry &entry, Span span, const Target &target)
 
 Real Recovery::again(Real mu)
 {
-    recover(reached_.x, reached_.s);
-    multipliers(reached_);
-    outer_.rows(reached_.x, rows_, timing_);
-    primal(outer_, rows_, reached_.s, residual_);
-    return brick_.start({.point = reached_, .residual = residual_, .mu = mu}, start_);
+    Iterate &point = landing_.point;
+    recover(point.x, point.s);
+    multipliers(point);
+    outer_.rows(point.x, rows_, timing_);
+    primal(outer_, rows_, point.s, residual_);
+    return brick_.start({.point = point, .residual = residual_, .mu = mu}, start_);
 }
 
 void Recovery::recover(std::span<Real> x, std::span<Real> s)

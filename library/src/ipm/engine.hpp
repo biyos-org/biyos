@@ -27,6 +27,7 @@
 #include "ipm/step/step.hpp"
 #include "ipm/utils/probe.hpp"
 #include "ipm/utils/progress.hpp"
+#include "ipm/utils/refusals.hpp"
 #include "ipm/utils/rest.hpp"
 #include "ipm/utils/trial.hpp"
 #include "linalg/factor/factor.hpp"
@@ -75,6 +76,7 @@ class Exit
     virtual Ruling judge(const Iterate &iterate) = 0;
     virtual Claim appraise(const Outcome &outcome);
     virtual bool refutes(const Iterate &point);
+    virtual Proof prove(const Iterate &iterate);
 };
 
 struct Span
@@ -138,6 +140,7 @@ class Engine
     bool decided();
     bool exited();
     bool refuses();
+    bool proved();
     bool concluded();
     bool passed() const noexcept;
     bool closed(const stopping::Record &record) const noexcept;
@@ -275,6 +278,7 @@ class Engine
     Exit *referee_ = nullptr;
     Ruling ruling_;
     Real share_ = kInfinity;
+    Refusals refusals_;
     std::string stuck_;
     Index iteration_ = 0;
     Index limit_ = 0;

@@ -122,6 +122,7 @@ using biyos::ipm::MultiplierStarts;
 using biyos::ipm::Outcome;
 using biyos::ipm::Probe;
 using biyos::ipm::Problem;
+using biyos::ipm::Proof;
 using biyos::ipm::Resumed;
 using biyos::ipm::roles_of;
 using biyos::ipm::Ruling;
@@ -156,6 +157,7 @@ using biyos::stopping::threshold_of;
 using biyos::stopping::Verdict;
 using biyos::test::below;
 using biyos::test::between;
+using biyos::test::Bound;
 using biyos::test::boxed;
 using biyos::test::Chain;
 using biyos::test::circle;
@@ -168,8 +170,10 @@ using biyos::test::duplicated;
 using biyos::test::equality;
 using biyos::test::expect_same;
 using biyos::test::failure;
+using biyos::test::flat;
 using biyos::test::inconsistent;
 using biyos::test::inequality;
+using biyos::test::inexact;
 using biyos::test::kConcave;
 using biyos::test::kTall;
 using biyos::test::kTop;
@@ -488,6 +492,34 @@ struct Trace
 };
 
 using Traces = std::vector<Trace>;
+
+class Sliding final : public Quadratic
+{
+  public:
+    Sliding() : Quadratic({.linear = {0.0}, .quadratic = {1.0}}, kVariables, {}) {}
+
+    Real objective(std::span<const Real> x) override
+    {
+        return Quadratic::objective(x) - center_ * x[0];
+    }
+    void gradient(std::span<const Real> x, std::span<Real> g) override
+    {
+        Quadratic::gradient(x, g);
+        g[0] -= center_;
+    }
+    bool weighted() const override { return true; }
+    bool reweight(const Standing &, std::span<const Real>) override
+    {
+        return std::exchange(center_, kCenter) < kCenter;
+    }
+
+    static constexpr Real kCenter = 1.0;
+
+  private:
+    static constexpr std::array kVariables{Bound{.lower = -kInfinity, .upper = kInfinity}};
+
+    Real center_ = 0.0;
+};
 
 class Weighted final : public Problem
 {
@@ -1159,6 +1191,25 @@ class Witness final : public Exit
 
   private:
     Real least_;
+};
+
+class Doubting final : public Exit
+{
+  public:
+    explicit Doubting(Index doubts, bool leaves = false) : doubts_(doubts), leaves_(leaves) {}
+
+    Ruling judge(const Iterate &) override { return {.accepted = leaves_ && asked > 0}; }
+    Proof prove(const Iterate &) override
+    {
+        ++asked;
+        return asked > doubts_ ? Proof::Local : Proof::Open;
+    }
+
+    Index asked = 0;
+
+  private:
+    Index doubts_;
+    bool leaves_;
 };
 
 struct Docket
@@ -2862,6 +2913,101 @@ TEST_F(EngineTest, Bounded)
     EXPECT_EQ(iterations.size(), 2U);
 }
 
+TEST_F(EngineTest, Doubted)
+{
+    Quadratic problem = boxed();
+    Form form = Form::build(problem, lookup, timing);
+    const Deadline deadline(lookup, env.clock(), env.interrupt());
+    Engine engine(form,
+                  roles_of(env.registry(), lookup, form, timing),
+                  env.registry(),
+                  lookup,
+                  Stopping::Kkt,
+                  slots_of(Stopping::Kkt),
+                  deadline,
+                  timing);
+    Iterate from(form.counts(), Blocks(form).size());
+    std::ranges::fill(from.x, 0.5);
+    std::ranges::fill(from.w, 1.0);
+    Doubting sure(0);
+    const Resumed first = engine.resume(from, 1.0, {.first = 0}, sure);
+    Doubting slow(2);
+    const Resumed later = engine.resume(from, 1.0, {.first = 0}, slow);
+    EXPECT_NE(first.claim, Claim::None);
+    EXPECT_EQ(later.claim, first.claim);
+    EXPECT_EQ(later.status, first.status);
+    EXPECT_EQ(sure.asked, 1);
+    EXPECT_EQ(slow.asked, 3);
+    EXPECT_EQ(later.last, first.last + 2);
+    const Iterate solved = engine.iterate();
+    Doubting unsure(1);
+    const Resumed again = engine.resume(solved, kTight, {.first = 0}, unsure);
+    EXPECT_EQ(again.claim, first.claim);
+    EXPECT_EQ(again.last, 1);
+    EXPECT_EQ(unsure.asked, 2);
+    warnings.clear();
+    Doubting never(kAlways);
+    const Resumed last = engine.resume(from, 1.0, {.first = 0}, never);
+    EXPECT_EQ(last.claim, Claim::None);
+    EXPECT_EQ(last.status, TerminationStatus::NumericalTrouble);
+    EXPECT_LT(last.last, first.last + 20);
+    ASSERT_EQ(warnings.size(), 1U);
+    EXPECT_EQ(warnings[0].text, "the violation stops falling before a stationary point");
+    Doubting leaving(kAlways, true);
+    const Resumed left = engine.resume(from, 1.0, {.first = 0}, leaving);
+    EXPECT_TRUE(left.exited);
+    EXPECT_EQ(left.last, first.last + 1);
+}
+
+TEST_F(EngineTest, Reweighed)
+{
+    Sliding problem;
+    Form form = Form::build(problem, lookup, timing);
+    const Deadline deadline(lookup, env.clock(), env.interrupt());
+    Engine engine(form,
+                  roles_of(env.registry(), lookup, form, timing),
+                  env.registry(),
+                  lookup,
+                  Stopping::Kkt,
+                  slots_of(Stopping::Kkt),
+                  deadline,
+                  timing);
+    const Iterate from(form.counts(), Blocks(form).size());
+    Doubting unsure(1);
+    const Resumed resumed = engine.resume(from, 1.0, {.first = 0}, unsure);
+    EXPECT_NE(resumed.claim, Claim::None);
+    EXPECT_EQ(resumed.last, 1);
+    EXPECT_EQ(engine.iterate().x, Reals{Sliding::kCenter});
+}
+
+TEST_F(EngineTest, Eased)
+{
+    Quadratic problem = flat();
+    Form form = Form::build(problem, lookup, timing);
+    const Deadline deadline(lookup, env.clock(), env.interrupt());
+    Engine engine(form,
+                  roles_of(env.registry(), lookup, form, timing),
+                  env.registry(),
+                  lookup,
+                  Stopping::Kkt,
+                  slots_of(Stopping::Kkt),
+                  deadline,
+                  timing);
+    Iterate from(form.counts(), Blocks(form).size());
+    std::ranges::fill(from.x, 1.0);
+    Doubting exit(kAlways);
+    const Resumed resumed = engine.resume(from, 1.0, {.first = 0}, exit);
+    EXPECT_EQ(resumed.claim, Claim::None);
+    Reals shifts;
+    for (const Event &event : iterations)
+    {
+        shifts.push_back(number(event, "delta"));
+    }
+    ASSERT_GT(shifts.size(), 2U);
+    EXPECT_TRUE(std::ranges::is_sorted(shifts, std::greater<>()));
+    EXPECT_TRUE(warnings.empty());
+}
+
 TEST_F(EngineTest, Cleared)
 {
     options.set_string(Option::IpmBarrier, "shifting");
@@ -2946,6 +3092,32 @@ TEST_F(EngineTest, RestedLowered)
     expect_stuck(outcome, kRested);
     EXPECT_EQ(outcome.iterations, 5);
     EXPECT_EQ(watch.lowerings, 0);
+}
+
+TEST_F(EngineTest, RestedRounded)
+{
+    options.set_string(Option::IpmBarrier, "shifting");
+    options.set_string(Option::IpmGlobalize, "resting");
+    watch.rests = kAlways;
+    watch.lowerings = 1;
+    Quadratic problem = inexact();
+    Form form = Form::build(problem, lookup, timing);
+    const Deadline deadline(lookup, env.clock(), env.interrupt());
+    Engine engine(form,
+                  roles_of(env.registry(), lookup, form, timing),
+                  env.registry(),
+                  lookup,
+                  Stopping::Kkt,
+                  slots_of(Stopping::Kkt),
+                  deadline,
+                  timing);
+    Iterate from(form.counts(), Blocks(form).size());
+    std::ranges::fill(from.x, 1.0);
+    Doubting sure(0);
+    const Resumed resumed = engine.resume(from, Monotone::kStart, {.first = 0}, sure);
+    EXPECT_EQ(resumed.claim, Claim::Local);
+    EXPECT_EQ(resumed.last, 2);
+    EXPECT_EQ(watch.lowerings, 1);
 }
 
 TEST_F(EngineTest, RestedLoose)

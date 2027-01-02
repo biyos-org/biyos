@@ -43,6 +43,10 @@ Quadratic merged();
 Quadratic clash();
 Quadratic saddle();
 Quadratic tables();
+Quadratic flat();
+Quadratic inexact();
+Quadratic faint();
+Quadratic receding(Real side);
 void cone(Shaped &shaped);
 
 template <class Kind = Quadratic> Kind ray_row(Real cost, std::size_t others = 0)

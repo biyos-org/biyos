@@ -589,7 +589,7 @@ TEST_F(ExitTest, Restarted)
     Quadratic problem = square(1.0);
     solve(problem, {0.0});
     EXPECT_EQ(left, 1);
-    EXPECT_EQ(notes, "start multipliers multipliers start ");
+    EXPECT_EQ(notes, "start multipliers multipliers multipliers start ");
 }
 
 TEST_F(ExitTest, Dependent)

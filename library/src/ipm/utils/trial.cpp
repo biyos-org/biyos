@@ -14,6 +14,7 @@
 #include "ipm/step/step.hpp"
 #include "ipm/utils/nonfinite.hpp"
 #include "linalg/vector/axpy.hpp"
+#include "linalg/vector/dot.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -208,6 +209,15 @@ Measures Line::measure(std::span<const Real> x, std::span<const Real> s)
         return kOverflow;
     }
     return measures_of(x, s, values_.objective, primal_);
+}
+
+Measures Line::lagrangian()
+{
+    const Iterate &iterate = point_.iterate;
+    Measures measures = measure(iterate.x, iterate.s);
+    measures.objective -= linalg::dot(iterate.lambda, primal_);
+    measures.noise.phi += price() * measures.noise.theta;
+    return measures;
 }
 
 Index Line::nonfinite() const noexcept

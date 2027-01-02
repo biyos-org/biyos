@@ -52,6 +52,7 @@ class Line final : public Trial
     Corrected arc(const Iterate &direction, Real length, Real mu);
     const Iterate &correction() const noexcept;
     Measures measure(std::span<const Real> x, std::span<const Real> s);
+    Measures lagrangian();
     Index nonfinite() const noexcept;
 
   private:

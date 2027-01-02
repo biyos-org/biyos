@@ -37,4 +37,10 @@ void Restoration::multipliers(const Iterate &inner, Iterate &outer)
     do_multipliers(inner, outer);
 }
 
+void Restoration::recentre(const Iterate &inner, Real excess)
+{
+    check_prepared(prepared_, "restore", "recentre");
+    do_recentre(inner, excess);
+}
+
 }
