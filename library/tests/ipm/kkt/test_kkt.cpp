@@ -452,15 +452,15 @@ void KktTest::expect_pair(Index k) const
 
 TEST_P(KktTest, Inverted)
 {
-    constexpr Delta strong{.w = 1e-2, .c = 1e-2};
+    constexpr Delta kStrong{.w = 1e-2, .c = 1e-2};
     Quadratic rows = inconsistent();
     Scene scene(rows, lookup, timing);
-    stepped(kkt, scene, strong, {});
+    stepped(kkt, scene, kStrong, {});
     std::ranges::fill(scene.direction.x, 0.5);
     std::ranges::fill(scene.direction.lambda, -2.0);
     const Iterate right = scene.direction;
     kkt.invert(scene.direction, timing);
-    expect_inverted(scene, right, strong);
+    expect_inverted(scene, right, kStrong);
 }
 
 TEST_P(KktTest, Newton)
