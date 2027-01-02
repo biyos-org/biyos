@@ -2,6 +2,7 @@
 
 #include "core/numbers.hpp"
 #include "core/numeric/tolerances.hpp"
+#include "core/numeric/zero.hpp"
 #include "core/options/options.hpp"
 #include "core/timing/deadline.hpp"
 #include "core/timing/timer.hpp"
@@ -16,6 +17,7 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <iterator>
 #include <optional>
 #include <span>
 #include <utility>
@@ -30,6 +32,12 @@ namespace
 using linalg::Pattern;
 using linalg::Report;
 using nlp::Openings;
+
+struct Diagonals
+{
+    Real columns;
+    Real rows;
+};
 
 struct System
 {
@@ -76,11 +84,33 @@ Real shift_of(const Pattern &pattern, const Tolerances &tolerances) noexcept
     return 2.0 * (zero + Tolerances::compounded(pattern.entries()));
 }
 
+std::ptrdiff_t reached_of(const Openings &openings)
+{
+    std::vector<bool> reached(openings.rows.size());
+    for (const nlp::Opening &opening : openings.columns)
+    {
+        for (const Index row : openings.pattern.column(opening.column))
+        {
+            reached[to_size(row)] = !is_zero(openings.rows[to_size(row)]);
+        }
+    }
+    return std::ranges::count(reached, true);
+}
+
+Diagonals diagonals_of(const Openings &openings, Real shift)
+{
+    if (std::ssize(openings.columns) > reached_of(openings))
+    {
+        return {.columns = 1.0, .rows = shift};
+    }
+    return {.columns = shift, .rows = 1.0};
+}
+
 std::optional<System> system_of(const Openings &openings, const Tolerances &tolerances)
 {
     Pattern pattern = pattern_of(openings);
-    const Real shift = shift_of(pattern, tolerances);
-    std::vector<Real> values(to_size(pattern.entries()), 1.0);
+    const Diagonals diagonals = diagonals_of(openings, shift_of(pattern, tolerances));
+    std::vector<Real> values(to_size(pattern.entries()), diagonals.rows);
     linalg::Block side(pattern.size(), 1);
     for (std::size_t k = 0; k < openings.columns.size(); ++k)
     {
@@ -98,7 +128,7 @@ std::optional<System> system_of(const Openings &openings, const Tolerances &tole
         {
             product /= largest;
         }
-        values[diagonal] = -shift;
+        values[diagonal] = -diagonals.columns;
         side.at(to_index(k), 0) = excess / largest;
     }
     return System{.pattern = std::move(pattern),
