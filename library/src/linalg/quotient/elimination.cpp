@@ -2,6 +2,7 @@
 
 #include "core/env/error.hpp"
 #include "core/numbers.hpp"
+#include "linalg/quotient/externals.hpp"
 #include "linalg/quotient/graph.hpp"
 #include "linalg/quotient/twins.hpp"
 #include "linalg/sparse/pattern.hpp"
@@ -34,16 +35,13 @@ void Elimination::prepare(Index size, Offset entries)
         throw Error(ErrorKind::Internal, "minimum degree", "cannot hold a graph of that size");
     }
     graph_.prepare(size, entries);
+    groups_.prepare(size);
     queue_.prepare(size);
     twins_.prepare(size);
     watches_.prepare(size);
     estimates_.prepare(size);
+    externals_.prepare(size);
     inside_.prepare(size);
-    scanned_.prepare(size);
-    weight_.assign(to_size(size), 0);
-    external_.assign(to_size(size), 0);
-    next_.assign(to_size(size), kNone);
-    last_.assign(to_size(size), kNone);
     size_ = size;
     entries_ = entries;
 }
@@ -84,15 +82,13 @@ void Elimination::check(const Pattern &pattern, std::span<Index> order) const
 void Elimination::start(const Pattern &pattern)
 {
     graph_.load(pattern, dense_of(size_));
+    groups_.clear();
     watches_.clear();
     emitted_ = 0;
     left_ = 0;
     reads_ = 0;
     for (Index i = 0; i < size_; ++i)
     {
-        weight_[to_size(i)] = 1;
-        next_[to_size(i)] = kNone;
-        last_[to_size(i)] = i;
         if (graph_.state(i) == State::Variable)
         {
             estimates_.start(i, graph_.adjacent(i));
@@ -105,7 +101,7 @@ void Elimination::start(const Pattern &pattern)
 void Elimination::eliminate(Index pivot)
 {
     emit(pivot);
-    const Index pivots = weight_[to_size(pivot)];
+    const Index pivots = groups_.weight(pivot);
     left_ -= pivots;
     form(pivot);
     if (graph_.list(pivot).empty())
@@ -116,7 +112,7 @@ void Elimination::eliminate(Index pivot)
     touch(pivot, pivots);
     if (brief(pivot))
     {
-        settle(pivot);
+        settle(pivot, Side::Nodes);
     }
     else
     {
@@ -127,7 +123,7 @@ void Elimination::eliminate(Index pivot)
 
 void Elimination::emit(Index pivot)
 {
-    for (Index node = pivot; node != kNone; node = next_[to_size(node)])
+    for (Index node = pivot; node != kNone; node = groups_.after(node))
     {
         order_[to_size(emitted_)] = node;
         ++emitted_;
@@ -152,7 +148,7 @@ void Elimination::form(Index pivot)
     }
     graph_.mark(pivot, State::Element);
     graph_.close(pivot, count);
-    weight_[to_size(pivot)] = weight_of(graph_.list(pivot));
+    groups_.weigh(pivot, graph_.list(pivot));
 }
 
 bool Elimination::outside(Index node) const
@@ -179,16 +175,6 @@ Index Elimination::gather(std::span<const Index> nodes, std::span<Index> into, I
     return count;
 }
 
-Index Elimination::weight_of(std::span<const Index> nodes) const
-{
-    Index total = 0;
-    for (const Index node : nodes)
-    {
-        total += weight_[to_size(node)];
-    }
-    return total;
-}
-
 void Elimination::absorb(Index pivot)
 {
     for (const Index node : graph_.list(pivot))
@@ -201,13 +187,20 @@ void Elimination::absorb(Index pivot)
             element = next;
         }
     }
-    watches_.watch(pivot, graph_.list(pivot).front());
+    const std::span<const Index> nodes = graph_.list(pivot);
+    watches_.add(pivot, nodes.front(), nodes.back());
 }
 
 void Elimination::inspect(Index pivot, Index element)
 {
     if (graph_.state(element) != State::Element)
     {
+        return;
+    }
+    const Index spare = watches_.spare(element);
+    if (outside(spare))
+    {
+        watches_.watch(element, spare);
         return;
     }
     Index inner = 0;
@@ -233,13 +226,13 @@ void Elimination::touch(Index pivot, Index pivots)
                          {.element = pivot,
                           .pivots = pivots,
                           .beside = beside(pivot, node),
-                          .most = Offset{left_} - weight_[to_size(node)]});
+                          .most = Offset{left_} - groups_.weight(node)});
     }
 }
 
 Offset Elimination::beside(Index pivot, Index node) const
 {
-    return Offset{weight_[to_size(pivot)]} - weight_[to_size(node)];
+    return Offset{groups_.weight(pivot)} - groups_.weight(node);
 }
 
 bool Elimination::brief(Index pivot) const
@@ -273,63 +266,60 @@ void Elimination::revisit(Index element)
     for (const Index node : graph_.list(element))
     {
         inside_.set(node);
+        if (estimates_.waits(node, element))
+        {
+            clean(node);
+            estimates_.read(node);
+        }
     }
-    settle(element);
+    settle(element, cheaper(graph_, estimates_, inside_, element));
     requeue(element);
 }
 
-void Elimination::settle(Index pivot)
+void Elimination::settle(Index pivot, Side side)
 {
-    measure(pivot);
+    measure(pivot, side);
     for (const Index node : graph_.list(pivot))
     {
-        refresh(pivot, node);
+        refresh(pivot, side, node);
     }
     unite(pivot);
     release(pivot);
 }
 
-void Elimination::measure(Index pivot)
+void Elimination::measure(Index pivot, Side side)
 {
-    scanned_.renew();
+    externals_.renew();
     for (const Index node : graph_.list(pivot))
     {
-        if (estimates_.ragged(node))
+        if (side == Side::Nodes)
         {
-            reads_ += to_offset(graph_.list(node).size());
-            graph_.tidy(node);
+            clean(node);
+            reads_ += externals_.subtract(graph_, groups_, node);
         }
-        subtract(node);
+        else if (estimates_.waits(node, pivot))
+        {
+            reads_ += externals_.add(graph_, groups_, inside_, node);
+        }
     }
 }
 
-void Elimination::subtract(Index node)
+void Elimination::clean(Index node)
 {
-    const std::span<const Index> cells = graph_.list(node);
-    const std::span<const Index> elements = cells.subspan(to_size(graph_.adjacent(node)));
-    reads_ += to_offset(elements.size());
-    for (const Index element : elements)
+    if (estimates_.ragged(node))
     {
-        if (graph_.state(element) != State::Element)
-        {
-            continue;
-        }
-        if (!scanned_.has(element))
-        {
-            scanned_.set(element);
-            external_[to_size(element)] = weight_[to_size(element)];
-        }
-        external_[to_size(element)] -= weight_[to_size(node)];
+        reads_ += to_offset(graph_.list(node).size());
+        graph_.tidy(node);
     }
 }
 
-void Elimination::refresh(Index pivot, Index node)
+void Elimination::refresh(Index pivot, Side side, Index node)
 {
-    if (estimates_.pending(node) == pivot)
+    if (estimates_.waits(node, pivot))
     {
         rate(pivot, node, prune(pivot, node));
     }
-    else if (estimates_.ragged(node))
+    else if (side == Side::Nodes && estimates_.ragged(node))
     {
         prune(pivot, node);
     }
@@ -373,18 +363,18 @@ void Elimination::keep_variable(std::span<Index> cells, Index node, Tally &tally
     }
     cells[to_size(tally.kept)] = node;
     ++tally.kept;
-    tally.adjacent += weight_[to_size(node)];
-    tally.free += estimates_.covered(node) ? 0 : weight_[to_size(node)];
+    tally.adjacent += groups_.weight(node);
+    tally.free += estimates_.covered(node) ? 0 : groups_.weight(node);
     tally.hash += node;
 }
 
 void Elimination::keep_element(std::span<Index> cells, Index element, Tally &tally) const
 {
-    if (graph_.state(element) != State::Element || inside_.has(element))
+    if (!counted(graph_, inside_, element))
     {
         return;
     }
-    const Offset external = external_[to_size(element)];
+    const Offset external = externals_.of(element);
     cells[to_size(tally.kept)] = element;
     ++tally.kept;
     tally.external += external;
@@ -407,12 +397,8 @@ void Elimination::unite(Index pivot)
 
 void Elimination::merge(Merge merge)
 {
-    const auto into = to_size(merge.into);
-    const auto from = to_size(merge.from);
-    weight_[into] += weight_[from];
-    estimates_.lower(merge.into, weight_[from]);
-    next_[to_size(last_[into])] = merge.from;
-    last_[into] = last_[from];
+    estimates_.lower(merge.into, groups_.weight(merge.from));
+    groups_.join(merge.into, merge.from);
     watches_.move(merge.from, merge.into);
     queue_.remove(merge.from);
     graph_.mark(merge.from, State::Merged);
@@ -422,7 +408,7 @@ void Elimination::release(Index pivot)
 {
     for (const Index node : graph_.list(pivot))
     {
-        if (estimates_.pending(node) == pivot)
+        if (estimates_.waits(node, pivot))
         {
             estimates_.release(node);
         }

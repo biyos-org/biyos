@@ -2,7 +2,9 @@
 
 #include "core/numbers.hpp"
 #include "linalg/quotient/estimates.hpp"
+#include "linalg/quotient/externals.hpp"
 #include "linalg/quotient/graph.hpp"
+#include "linalg/quotient/groups.hpp"
 #include "linalg/quotient/marks.hpp"
 #include "linalg/quotient/queue.hpp"
 #include "linalg/quotient/twins.hpp"
@@ -10,7 +12,6 @@
 #include "linalg/sparse/pattern.hpp"
 
 #include <span>
-#include <vector>
 
 namespace biyos::linalg::quotient
 {
@@ -42,7 +43,6 @@ class Elimination
     void form(Index pivot);
     bool outside(Index node) const;
     Index gather(std::span<const Index> nodes, std::span<Index> into, Index count);
-    Index weight_of(std::span<const Index> nodes) const;
     void absorb(Index pivot);
     void inspect(Index pivot, Index element);
     void touch(Index pivot, Index pivots);
@@ -50,10 +50,10 @@ class Elimination
     bool brief(Index pivot) const;
     void pair(Index pivot);
     void revisit(Index element);
-    void settle(Index pivot);
-    void measure(Index pivot);
-    void subtract(Index node);
-    void refresh(Index pivot, Index node);
+    void settle(Index pivot, Side side);
+    void measure(Index pivot, Side side);
+    void clean(Index node);
+    void refresh(Index pivot, Side side, Index node);
     Tally prune(Index pivot, Index node);
     void rate(Index pivot, Index node, const Tally &tally);
     void keep_variable(std::span<Index> cells, Index node, Tally &tally) const;
@@ -65,16 +65,13 @@ class Elimination
     void finish();
 
     Graph graph_;
+    Groups groups_;
     Queue queue_;
     Twins twins_;
     Watches watches_;
     Estimates estimates_;
+    Externals externals_;
     Marks inside_;
-    Marks scanned_;
-    std::vector<Index> weight_;
-    std::vector<Offset> external_;
-    std::vector<Index> next_;
-    std::vector<Index> last_;
     std::span<Index> order_;
     Index size_ = 0;
     Offset entries_ = 0;

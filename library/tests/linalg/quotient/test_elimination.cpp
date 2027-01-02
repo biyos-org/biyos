@@ -246,6 +246,9 @@ TEST(EliminationTest, LongColumns)
     EXPECT_EQ(among(eliminated(twinned(277, 30, 600, 4)), 30),
               (Nodes{1,  0,  7,  19, 5, 4,  17, 16, 22, 29, 28, 10, 15, 3, 23,
                      21, 20, 18, 26, 6, 14, 27, 2,  25, 24, 13, 12, 11, 9, 8}));
+    EXPECT_EQ(among(eliminated(twinned(8, 30, 600, 4)), 30),
+              (Nodes{5,  4,  10, 2,  22, 23, 26, 7,  29, 28, 3,  18, 15, 14, 11,
+                     27, 19, 6,  25, 24, 21, 20, 13, 12, 17, 16, 9,  8,  1,  0}));
 }
 
 TEST(EliminationTest, Band)

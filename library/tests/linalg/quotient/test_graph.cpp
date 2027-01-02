@@ -95,6 +95,14 @@ TEST(GraphTest, Resize)
     EXPECT_EQ(graph.adjacent(1), 1);
 }
 
+TEST(GraphTest, Elements)
+{
+    Graph graph = path(3);
+    graph.resize(1, 1, 2);
+    EXPECT_EQ(held(graph.elements(1)), (Nodes{2}));
+    EXPECT_TRUE(graph.elements(0).empty());
+}
+
 TEST(GraphTest, Fits)
 {
     Graph graph = path(4);

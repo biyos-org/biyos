@@ -46,6 +46,8 @@ TEST(EstimateTest, Touch)
     EXPECT_EQ(estimates.least(kNode), 5);
     EXPECT_EQ(estimates.most(kNode), 12);
     EXPECT_EQ(estimates.pending(kNode), 2);
+    EXPECT_TRUE(estimates.waits(kNode, 2));
+    EXPECT_FALSE(estimates.waits(kNode, 0));
 }
 
 TEST(EstimateTest, Key)

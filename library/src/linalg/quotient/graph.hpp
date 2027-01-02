@@ -34,6 +34,7 @@ class Graph
     std::span<Index> list(Index node) noexcept;
     std::span<const Index> list(Index node) const noexcept;
     Index adjacent(Index node) const noexcept;
+    std::span<const Index> elements(Index node) const noexcept;
 
     std::span<Index> open(Offset bound);
     void close(Index node, Index length) noexcept;
@@ -83,6 +84,11 @@ inline std::span<const Index> Graph::list(Index node) const noexcept
 inline Index Graph::adjacent(Index node) const noexcept
 {
     return adjacent_[to_size(node)];
+}
+
+inline std::span<const Index> Graph::elements(Index node) const noexcept
+{
+    return list(node).subspan(to_size(adjacent(node)));
 }
 
 }
