@@ -29,6 +29,7 @@ biyos_add_test(test_core
     core/env/test_env.cpp
     core/env/test_error.cpp
     core/env/test_fault.cpp
+    core/env/test_mode.cpp
     core/env/test_pool.cpp
     core/env/test_status.cpp
     core/env/test_thread.cpp
@@ -473,7 +474,7 @@ biyos_add_test(test_linalg
     linalg/utils/tiles/naive.cpp
     linalg/utils/tiles/sources.cpp
     linalg/utils/tiles/tiles.cpp)
-target_include_directories(test_linalg PRIVATE linalg/factor/utils linalg/lu/utils linalg/pivot/utils linalg/utils linalg/utils/systems model/utils utils)
+target_include_directories(test_linalg PRIVATE core/utils linalg/factor/utils linalg/lu/utils linalg/pivot/utils linalg/utils linalg/utils/systems model/utils utils)
 target_link_libraries(test_linalg PRIVATE biyos_internal)
 
 biyos_add_test(test_solver
