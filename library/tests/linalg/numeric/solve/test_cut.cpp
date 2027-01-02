@@ -248,6 +248,28 @@ TEST(CutTest, Share)
     EXPECT_EQ(parts_of(cut_of(fronts, kCosts)), (std::vector<Indices>{{0, 1, 2}, {3}}));
 }
 
+TEST(CutTest, Bound)
+{
+    const std::vector<Front> fronts{{.rows = 63, .parent = kRoot},
+                                    {.rows = 64, .parent = kRoot},
+                                    {.rows = 690, .parent = kRoot, .columns = 100}};
+    EXPECT_EQ(parts_of(cut_of(fronts, kCosts)), (std::vector<Indices>{{0}, {1}, {2}}));
+}
+
+TEST(CutTest, Forked)
+{
+    std::vector<Front> fronts;
+    for (const Index front : {6, 13})
+    {
+        fronts.insert(fronts.end(), 6, {.rows = kLeaf, .parent = front});
+        fronts.push_back({.rows = 1, .parent = 14});
+    }
+    fronts.push_back({.rows = 1, .parent = kRoot});
+    EXPECT_EQ(
+        parts_of(cut_of(fronts, kCosts)),
+        (std::vector<Indices>{{0, 1, 2}, {3, 4, 5}, {6}, {7, 8, 9}, {10, 11, 12}, {13}, {14}}));
+}
+
 TEST(CutTest, Small)
 {
     std::vector<Front> fronts{{.rows = kQuarter - 1, .parent = 2},
