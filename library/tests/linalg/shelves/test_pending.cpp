@@ -86,12 +86,14 @@ using biyos::test::stored_bits;
 using biyos::test::stored_indices;
 using biyos::test::with_blocks;
 
-constexpr std::size_t kCounts[] = {1, 2, 4, 8};
-constexpr std::size_t kPool = 8;
+constexpr std::size_t kCounts[] = {1, 2, 3, 8, 16};
+constexpr std::size_t kPool = 16;
 constexpr Offset kWhole = (std::numeric_limits<Offset>::max)();
 constexpr Offset kGrains[] = {kWhole, 1};
 constexpr std::uint64_t kSeed = 3;
 constexpr Index kLeaves = 24;
+constexpr Index kDelayed = 200;
+constexpr Real kWeak = 1e-3;
 constexpr Index kReach = 40;
 constexpr Index kRoot = kWide + 44;
 constexpr Index kScattered = 900;
@@ -133,38 +135,44 @@ Matrix with_holes(const Pattern &pattern, std::uint64_t seed)
     return {pattern, values};
 }
 
-Matrix dominant(const Pattern &pattern)
+Matrix weakened(const Pattern &pattern, Index leaves)
 {
     std::vector<Real> values;
     for (Index j = 0; j < pattern.size(); ++j)
     {
+        const Real diagonal = j < leaves ? kWeak : Real(pattern.size() + 1);
         for (const Index i : pattern.column(j))
         {
-            values.push_back(i == j ? Real(pattern.size() + 1) : 1.0);
+            values.push_back(i == j ? diagonal : 1.0);
         }
     }
     return {pattern, values};
 }
 
-Pattern fringed()
+Matrix dominant(const Pattern &pattern)
+{
+    return weakened(pattern, 0);
+}
+
+Pattern fringed(Index leaves)
 {
     Engine engine(kSeed);
     std::vector<biyos::test::Link> links;
-    for (Index leaf = 0; leaf < kLeaves; ++leaf)
+    for (Index leaf = 0; leaf < leaves; ++leaf)
     {
         for (Index k = 0; k < kReach; ++k)
         {
-            links.push_back({.row = kLeaves + biyos::test::below(engine, kRoot), .column = leaf});
+            links.push_back({.row = leaves + biyos::test::below(engine, kRoot), .column = leaf});
         }
     }
-    for (Index j = kLeaves; j < kLeaves + kRoot; ++j)
+    for (Index j = leaves; j < leaves + kRoot; ++j)
     {
-        for (Index i = j + 1; i < kLeaves + kRoot; ++i)
+        for (Index i = j + 1; i < leaves + kRoot; ++i)
         {
             links.push_back({.row = i, .column = j});
         }
     }
-    return biyos::test::linked(kLeaves + kRoot, links);
+    return biyos::test::linked(leaves + kRoot, links);
 }
 
 Index late_in(const Store &store, Index node)
@@ -180,16 +188,25 @@ class PendingTest : public testing::Test
         return analyse(pattern, order, {.costs = costs, .slack = 0.0}, {env_.stream(), timings_});
     }
 
-    Factored factored(const Tree &tree, const Matrix &a, const Lanes &lanes)
+    Tree unmerged(const Pattern &pattern)
+    {
+        return analysed(pattern, biyos::test::natural_of(pattern.size()), kUnmerged);
+    }
+
+    Shelves shelved(const Tree &tree, const Lanes &lanes)
+    {
+        Shelves shelves(Threads{.pool = pool_, .count = lanes.count, .grain = lanes.grain});
+        shelves.analyse(tree, Threshold());
+        return shelves;
+    }
+
+    void factor(Shelves &shelves, Spy &kernel, const Tree &tree, const Matrix &a)
     {
         const Children children(parents_of(tree.nodes));
         const Entries entries(a.pattern(), tree);
         const std::vector<Real> scale(to_size(a.pattern().size()), 1.0);
         std::vector<Real> references(scale.size(), 0.0);
         column_largest(a.pattern(), a.values(), scale, Pairing::Paired, references);
-        Shelves shelves(Threads{.pool = pool_, .count = lanes.count, .grain = lanes.grain});
-        shelves.analyse(tree, Threshold());
-        Spy kernel(false);
         const Job job{.tree = tree,
                       .children = children,
                       .entries = entries,
@@ -204,6 +221,13 @@ class PendingTest : public testing::Test
         {
             shelves.grow();
         }
+    }
+
+    Factored factored(const Tree &tree, const Matrix &a, const Lanes &lanes)
+    {
+        Shelves shelves = shelved(tree, lanes);
+        Spy kernel(false);
+        factor(shelves, kernel, tree, a);
         Report report;
         fill(report, shelves.tally(), shelves.store());
         return {.store = shelves.store(),
@@ -318,10 +342,58 @@ TEST_F(PendingTest, Lanes)
     }
 }
 
+TEST_F(PendingTest, Widest)
+{
+    const Pattern pattern = fringed(kLeaves);
+    const Tree tree = unmerged(pattern);
+    const Matrix a = dominant(pattern);
+    factored(tree, a, {.count = kPool});
+    EXPECT_EQ(pool_.workers(), 2U);
+    factored(tree, a, {.count = 2});
+    EXPECT_EQ(pool_.workers(), 1U);
+}
+
+TEST_F(PendingTest, Delayed)
+{
+    const Pattern pattern = fringed(kDelayed);
+    const Tree tree = unmerged(pattern);
+    const Matrix a = weakened(pattern, kDelayed);
+    const Factored want = factored(tree, a, {});
+    EXPECT_EQ(want.report.delayed, kDelayed);
+    expect_same(tree, a, {.count = kPool}, want);
+    EXPECT_EQ(pool_.workers(), 4U);
+}
+
+TEST_F(PendingTest, Last)
+{
+    const Pattern pattern = fringed(kDelayed);
+    const Tree tree = unmerged(pattern);
+    Shelves shelves = shelved(tree, {.count = kPool});
+    Spy kernel(false);
+    factor(shelves, kernel, tree, weakened(pattern, kDelayed));
+    EXPECT_EQ(pool_.workers(), 4U);
+    factor(shelves, kernel, tree, dominant(pattern));
+    EXPECT_EQ(pool_.workers(), 4U);
+    factor(shelves, kernel, tree, dominant(pattern));
+    EXPECT_EQ(pool_.workers(), 2U);
+}
+
+TEST_F(PendingTest, Analysed)
+{
+    const Pattern pattern = fringed(kDelayed);
+    const Tree tree = unmerged(pattern);
+    Shelves shelves = shelved(tree, {.count = kPool});
+    Spy kernel(false);
+    factor(shelves, kernel, tree, weakened(pattern, kDelayed));
+    shelves.analyse(tree, Threshold());
+    factor(shelves, kernel, tree, dominant(pattern));
+    EXPECT_EQ(pool_.workers(), 2U);
+}
+
 TEST_F(PendingTest, Shared)
 {
-    const Pattern pattern = fringed();
-    const Tree tree = analysed(pattern, biyos::test::natural_of(pattern.size()), kUnmerged);
+    const Pattern pattern = fringed(kLeaves);
+    const Tree tree = unmerged(pattern);
     const Matrix a = with_holes(pattern, kSeed);
     expect_lanes(tree, a);
     EXPECT_GT(factored(tree, a, {}).absorptions, 1);

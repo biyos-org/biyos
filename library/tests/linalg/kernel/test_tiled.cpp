@@ -17,10 +17,9 @@
 #include <atomic>
 #include <cstddef>
 #include <cstdint>
+#include <functional>
 #include <mutex>
-#include <set>
 #include <stdexcept>
-#include <thread>
 #include <vector>
 
 namespace
@@ -29,12 +28,12 @@ namespace
 using biyos::Index;
 using biyos::Pool;
 using biyos::Real;
+using biyos::to_index;
 using biyos::to_size;
 using biyos::linalg::Absorption;
 using biyos::linalg::Block;
 using biyos::linalg::Diagonal;
 using biyos::linalg::Kernel;
-using biyos::linalg::kStrips;
 using biyos::linalg::kTile;
 using biyos::linalg::kWide;
 using biyos::linalg::lanes_of;
@@ -112,27 +111,33 @@ class Probe final : public Kernel
 
     std::size_t runs() const noexcept { return runs_; }
 
-    std::size_t seen() const noexcept { return seen_.size(); }
+    const std::vector<Index> &heights() const noexcept { return heights_; }
 
   private:
-    void do_update(Tile<Real>, Tile<const Real>, Tile<const Real>) override { touch(); }
-    void do_schur(Tile<Real>, Tile<const Real>, Tile<const Real>) override { touch(); }
+    void do_update(Tile<Real> target, Tile<const Real>, Tile<const Real>) override
+    {
+        touch(target.rows());
+    }
+    void do_schur(Tile<Real> target, Tile<const Real>, Tile<const Real>) override
+    {
+        touch(target.rows());
+    }
     void do_forward(Tile<const Real>, Tile<Real>) override {}
     void do_backward(Tile<const Real>, Tile<Real>) override {}
     void do_divide_rows(Tile<Real>, const Diagonal &) override {}
     void do_divide_columns(Tile<Real>, const Diagonal &) override {}
     void do_extend_add(Tile<const Real>, Rows, Tile<Real>) override {}
-    void do_absorb(const Absorption &) override { touch(); }
+    void do_absorb(const Absorption &absorption) override { touch(absorption.target.rows()); }
     void do_gather(Tile<const Real>, Rows, Tile<Real>) override {}
     void do_scatter(Tile<const Real>, Rows, Tile<Real>) override {}
     void do_scatter_add(Tile<const Real>, Rows, Tile<Real>) override {}
 
-    void touch()
+    void touch(Index height)
     {
         ++runs_;
         {
             const std::lock_guard lock(mutex_);
-            seen_.insert(std::this_thread::get_id());
+            heights_.push_back(height);
         }
         if (refuse_)
         {
@@ -143,7 +148,7 @@ class Probe final : public Kernel
     bool refuse_;
     std::atomic<std::size_t> runs_{0};
     std::mutex mutex_;
-    std::set<std::thread::id> seen_;
+    std::vector<Index> heights_;
 };
 
 class TiledTest : public testing::Test
@@ -165,15 +170,26 @@ class TiledTest : public testing::Test
         }
     }
 
-    std::size_t probed(Shape target, Multiply multiply)
+    void multiplied(Tiled &tiled, Shape target, Multiply multiply)
     {
-        Probe probe(false);
-        Tiled tiled(probe, pool_, kPool);
         Block block(target.rows, target.columns);
         const Block l(target.rows, 1);
         const Block w(target.columns, 1);
         (tiled.*multiply)(tile_of(block), tile_of(l), tile_of(w));
+    }
+
+    std::size_t probed(Shape target, Multiply multiply)
+    {
+        Probe probe(false);
+        Tiled tiled(probe, pool_, kPool);
+        multiplied(tiled, target, multiply);
         return probe.runs();
+    }
+
+    std::size_t started(Tiled &tiled, Shape target)
+    {
+        multiplied(tiled, target, &Kernel::schur);
+        return pool_.workers() + 1;
     }
 
     std::size_t banded(Index columns, const std::vector<Index> &heights)
@@ -269,29 +285,6 @@ TEST_F(TiledTest, Bands)
     EXPECT_EQ(banded(kWide + 1, {kWide, 1}), to_size(kWide / kTile + 1));
 }
 
-TEST_F(TiledTest, Lanes)
-{
-    EXPECT_EQ(Tiled(native_, pool_, 1).lanes(), 1U);
-    EXPECT_EQ(Tiled(native_, pool_, kStrips).lanes(), kStrips);
-    for (std::size_t threads = 1; threads <= 4 * kStrips; ++threads)
-    {
-        EXPECT_LE(Tiled(native_, pool_, threads).lanes(), kStrips);
-    }
-}
-
-TEST_F(TiledTest, Bounded)
-{
-    constexpr Index strips = 40;
-    Probe probe(false);
-    Tiled tiled(probe, pool_, kPool);
-    Block target(4, strips * kTile);
-    const Block l(4, 1);
-    const Block w(strips * kTile, 1);
-    tiled.update(tile_of(target), tile_of(l), tile_of(w));
-    EXPECT_EQ(probe.runs(), to_size(strips));
-    EXPECT_LE(probe.seen(), kStrips);
-}
-
 TEST_F(TiledTest, Needed)
 {
     EXPECT_EQ(lanes_of({1, 1}), 1U);
@@ -312,6 +305,51 @@ TEST_F(TiledTest, Busy)
         EXPECT_EQ(ended(strips, lanes), strips);
         EXPECT_GT(ended(strips, lanes - 1), strips);
     }
+}
+
+TEST_F(TiledTest, Tallest)
+{
+    Probe probe(false);
+    Tiled tiled(probe, pool_, 1);
+    multiplied(tiled, square(6), &Kernel::schur);
+    EXPECT_EQ(probe.heights().size(), 6U);
+    EXPECT_TRUE(std::ranges::is_sorted(probe.heights(), std::ranges::greater{}));
+}
+
+TEST_F(TiledTest, Widened)
+{
+    Probe probe(false);
+    Tiled tiled(probe, pool_, kPool);
+    EXPECT_EQ(tiled.widest(), 1U);
+    EXPECT_EQ(started(tiled, square(5)), 3U);
+    EXPECT_EQ(started(tiled, square(11)), 6U);
+    EXPECT_EQ(started(tiled, square(5)), 6U);
+    EXPECT_EQ(tiled.widest(), 6U);
+    EXPECT_EQ(started(tiled, square(40)), kPool);
+    EXPECT_EQ(tiled.widest(), 21U);
+}
+
+TEST_F(TiledTest, Started)
+{
+    Probe probe(false);
+    Tiled tiled(probe, pool_, kPool, 6);
+    EXPECT_EQ(started(tiled, square(5)), 6U);
+    EXPECT_EQ(tiled.widest(), 3U);
+    Tiled bounded(probe, pool_, 2, 6);
+    EXPECT_EQ(started(bounded, square(5)), 2U);
+}
+
+TEST_F(TiledTest, EveryStrip)
+{
+    EXPECT_EQ(probed({4, to_index(kPool) * kTile}, &Kernel::update), kPool);
+    EXPECT_EQ(pool_.workers() + 1, kPool);
+}
+
+TEST_F(TiledTest, EveryBand)
+{
+    const Index columns = 11 * kTile;
+    EXPECT_EQ(banded(columns, {columns}), 11U);
+    EXPECT_EQ(pool_.workers() + 1, 6U);
 }
 
 TEST_F(TiledTest, Refused)

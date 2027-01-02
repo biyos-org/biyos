@@ -14,17 +14,16 @@ namespace biyos::linalg
 {
 
 constexpr Index kWide = 256;
-constexpr std::size_t kStrips = 4;
 
 std::size_t lanes_of(Shape target) noexcept;
 
 class Tiled final : public Kernel
 {
   public:
-    Tiled(Kernel &inner, Pool &pool, std::size_t threads) noexcept;
+    Tiled(Kernel &inner, Pool &pool, std::size_t threads, std::size_t lanes = 1) noexcept;
 
     Capabilities capabilities() const noexcept override;
-    std::size_t lanes() const noexcept;
+    std::size_t widest() const noexcept;
 
   private:
     struct Bands
@@ -51,10 +50,13 @@ class Tiled final : public Kernel
     void do_scatter_add(Tile<const Real> from, Rows rows, Tile<Real> to) override;
 
     void spread(Tile<Real> target, Tile<const Real> l, Tile<const Real> w, bool lower);
+    void widen(std::size_t needed) noexcept;
 
     Kernel &inner_;
     Pool &pool_;
     std::size_t threads_;
+    std::size_t lanes_;
+    std::size_t widest_ = 1;
 };
 
 }

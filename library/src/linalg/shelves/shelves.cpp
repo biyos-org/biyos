@@ -81,6 +81,7 @@ void Shelves::analyse(const symbolic::Tree &tree, const Pivoting &pivoting)
     const std::size_t tasks = to_size(split_.tasks());
     const std::size_t lanes = (std::max)((std::min)(threads_.count, tasks), std::size_t{1});
     dedicated_ = lanes == tasks;
+    top_lanes_ = 1;
     for (std::size_t lane = 0; lane < lanes; ++lane)
     {
         lanes_.push_back({.pivoting = pivoting.fresh(), .scratch = {}, .stack = {}});
@@ -104,8 +105,9 @@ bool Shelves::run(const Job &job)
     outcomes_[top] = kSkipped;
     if (!unfinished())
     {
-        Tiled tiled(job.kernel, threads_.pool, threads_.count);
+        Tiled tiled(job.kernel, threads_.pool, threads_.count, top_lanes_);
         outcomes_[top] = pass(job, split_.top(), lanes_[kTopLane], tiled, left_of(job.quota));
+        top_lanes_ = tiled.widest();
     }
     return std::ranges::any_of(outcomes_, halted) || spent() ||
            std::ranges::none_of(outcomes_, fell_short);
