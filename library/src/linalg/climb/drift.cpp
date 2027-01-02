@@ -4,28 +4,17 @@
 #include "linalg/dense/tile.hpp"
 #include "linalg/residual/symmetric.hpp"
 #include "linalg/sparse/block.hpp"
+#include "linalg/vector/draw.hpp"
 #include "linalg/vector/norm.hpp"
 
 #include <cstddef>
 #include <cstdint>
 #include <numbers>
-#include <random>
 #include <span>
 #include <utility>
 
 namespace biyos::linalg
 {
-
-namespace
-{
-
-Real between(std::mt19937_64 &engine, Real largest) noexcept
-{
-    const auto bits = static_cast<std::int64_t>(engine() >> 11);
-    return largest * (0x1p-52 * static_cast<Real>(bits) - 1.0);
-}
-
-}
 
 void Drift::prepare(Index size, int seed)
 {
@@ -38,10 +27,7 @@ void Drift::prepare(Index size, int seed)
 
 Tile<Real> Drift::pose(const Symmetric &matrix, std::span<const Real> scale)
 {
-    for (Real &value : probe_)
-    {
-        value = between(engine_, std::numbers::sqrt3);
-    }
+    draw(engine_, probe_, std::numbers::sqrt3);
     apply(matrix, scale, probe_);
     return tile_of(trial_);
 }
