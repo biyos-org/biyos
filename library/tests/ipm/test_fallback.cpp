@@ -490,6 +490,30 @@ TEST_F(FallbackTest, Doubted)
     }
 }
 
+TEST_F(FallbackTest, Lapsed)
+{
+    Quadratic problem = ray(1e3);
+    const Outcome first = solve(problem, Stopping::Kkt);
+    std::vector<Claim> claims(kTried, Claim::None);
+    claims.front() = Claim::Local;
+    Appraising referee(claims);
+    const Outcome found = solve(problem, Stopping::Auto, &referee);
+    expect_kept(found, first);
+    EXPECT_EQ(found.misses, Misses::Excused);
+    EXPECT_GT(referee.asked, 2);
+}
+
+TEST_F(FallbackTest, Claimless)
+{
+    Quadratic problem = ray(kSteep);
+    const Outcome closed = solve(problem, Stopping::Auto);
+    Appraising referee(std::vector<Claim>(kTried, Claim::None));
+    const Outcome found = solve(problem, Stopping::Auto, &referee);
+    EXPECT_EQ(found.misses, Misses::Counted);
+    EXPECT_EQ(found.iterate.x, closed.iterate.x);
+    EXPECT_EQ(found.iterations, closed.iterations);
+}
+
 TEST_F(FallbackTest, Sought)
 {
     Quadratic problem = ray(kSteep);
