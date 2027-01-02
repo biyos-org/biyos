@@ -30,8 +30,17 @@ class Inertial final : public Correction
                                Real mu) noexcept override;
     std::optional<Delta> stronger(Real mu) noexcept override;
     Delta retained(Delta delta) const noexcept override;
+    void remember() noexcept override;
+    void recall() noexcept override;
 
   private:
+    struct Memory
+    {
+        Real accepted = 0.0;
+        std::optional<Delta> trial;
+        bool dependent = false;
+    };
+
     void do_prepare(const linalg::LinearSolver::Capabilities &capabilities, bool definite) override;
     std::optional<Delta> raised(bool suspect, Real mu) noexcept;
     Real next() const noexcept;
@@ -39,10 +48,9 @@ class Inertial final : public Correction
     Real start() const noexcept;
     Real grown(Real w) const noexcept;
 
-    Real accepted_ = 0.0;
-    std::optional<Delta> trial_;
+    Memory memory_;
+    Memory former_;
     Real held_ = 0.0;
-    bool dependent_ = false;
     bool definite_ = false;
     bool clearing_ = false;
 };

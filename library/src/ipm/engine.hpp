@@ -22,6 +22,7 @@
 #include "ipm/kkt/kkt.hpp"
 #include "ipm/outcome.hpp"
 #include "ipm/restore/restore.hpp"
+#include "ipm/saddle/saddle.hpp"
 #include "ipm/start/start.hpp"
 #include "ipm/step/step.hpp"
 #include "ipm/utils/probe.hpp"
@@ -30,6 +31,7 @@
 #include "ipm/utils/trial.hpp"
 #include "linalg/factor/factor.hpp"
 
+#include <limits>
 #include <memory>
 #include <optional>
 #include <span>
@@ -72,12 +74,20 @@ class Exit
 
     virtual Ruling judge(const Iterate &iterate) = 0;
     virtual Claim appraise(const Outcome &outcome);
+    virtual bool refutes(const Iterate &point);
+};
+
+struct Span
+{
+    Index first = 0;
+    Index last = (std::numeric_limits<Index>::max)();
 };
 
 struct Resumed
 {
     Index last = 0;
     bool exited = false;
+    bool descended = false;
     TerminationStatus status = TerminationStatus::NotSolved;
     Claim claim = Claim::None;
 };
@@ -100,7 +110,7 @@ class Engine
     ~Engine();
 
     Outcome run(std::span<const Real> start, Index first, Exit *referee);
-    Resumed resume(const Iterate &from, Real mu, Index first, Exit &exit);
+    Resumed resume(const Iterate &from, Real mu, Span span, Exit &exit);
     const Iterate &iterate() const noexcept;
 
   private:
@@ -132,6 +142,7 @@ class Engine
     bool passed() const noexcept;
     bool closed(const stopping::Record &record) const noexcept;
     bool halted() const noexcept;
+    Index last() const noexcept;
     bool expired() const noexcept;
     bool admitted();
     bool ended();
@@ -149,6 +160,19 @@ class Engine
     Outcome found() const;
     void fill(Outcome &outcome) const;
     void keep();
+    bool suspect() const noexcept;
+    std::optional<Outcome> doubted();
+    Index patience() const noexcept;
+    void stow(Outcome saddle);
+    bool descended();
+    bool refactored(std::span<const Real> hessian);
+    void descend(const Accepted &accepted);
+    void forget() noexcept;
+    void prolong() noexcept;
+    bool improved() noexcept;
+    bool lower(Real missed, Real margin) const noexcept;
+    bool yields(const Outcome &later, Claim claim) const noexcept;
+    Outcome held();
     void sharpen();
     bool absorbs(const stopping::Products &missed) const;
     void tighten();
@@ -224,6 +248,7 @@ class Engine
     Tolerances tolerances_;
     Violation violation_;
     Line line_;
+    Saddle saddle_;
     Recorder recorder_;
     const Registry &registry_;
     const Lookup &lookup_;
@@ -233,6 +258,8 @@ class Engine
     stopping::Record record_;
     stopping::Record whole_;
     Real least_ = kInfinity;
+    Real margin_ = 0.0;
+    Real allowed_ = 0.0;
     stopping::Measures measures_{};
     std::vector<Real> u_;
     std::vector<Real> du_;
@@ -251,10 +278,13 @@ class Engine
     std::string stuck_;
     Index iteration_ = 0;
     Index limit_ = 0;
+    Index last_ = Span{}.last;
     Length row_length_;
     bool affine_;
     bool exited_ = false;
+    bool descended_ = false;
     bool pursuing_ = false;
+    bool definite_ = false;
     bool unsettled_ = false;
     bool refused_ = false;
     bool restored_ = false;

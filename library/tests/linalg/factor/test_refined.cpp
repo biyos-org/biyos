@@ -32,6 +32,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <memory>
+#include <random>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -78,6 +79,8 @@ constexpr Pivoting::Settings kSettings{.u = 1e-3, .small = 2.2e-14, .delta = 1e-
 constexpr std::size_t kPool = 8;
 constexpr std::size_t kMany = 64;
 constexpr int kPatience = 50;
+constexpr std::size_t kRounds = 30;
+constexpr Index kSides[] = {0, 0, 0, 2, 9};
 constexpr std::size_t kThreads[] = {2, 4, 8};
 constexpr Real kFourDigits = 1e-4;
 constexpr Real kSevenDigits = 1e-7;
@@ -90,6 +93,7 @@ constexpr Star kSmall{.leaves = 10, .border = 1, .pivot = 1e-4, .corner = 1.0};
 constexpr Star kPoor{.leaves = 2, .border = 2, .pivot = 3e-8, .corner = 2.3e-8};
 constexpr Star kLost{.leaves = 2, .border = 2, .pivot = 3e-8, .corner = 2e-9};
 constexpr Star kTwins{.leaves = 2, .border = 2, .pivot = 3e-8, .corner = 0.0};
+constexpr Star kTwice{.leaves = 2, .border = 2, .pivot = 5e-6, .corner = 3e-11};
 constexpr Star kHidden{.leaves = 2, .border = 2, .pivot = 3e-8, .corner = 1e-9};
 constexpr Star kFaint{.leaves = 2, .border = 2, .pivot = 3e-8, .corner = 2.3e-4};
 
@@ -101,6 +105,16 @@ Matrix dear()
 Matrix poor()
 {
     return stars(std::vector<Star>{kDear, kPoor});
+}
+
+Matrix lost()
+{
+    return stars(std::vector<Star>{kDear, kLost});
+}
+
+Matrix hidden()
+{
+    return stars(std::vector<Star>{kDear, kHidden});
 }
 
 Matrix faint()
@@ -233,6 +247,53 @@ class RefinedTest : public testing::Test
     std::ptrdiff_t count(std::string_view text) const
     {
         return std::ranges::count(events_, text, &Event::text);
+    }
+
+    std::string decided()
+    {
+        std::string all;
+        for (const Event &event : events_)
+        {
+            if (event.text != kOver && event.text != kRefused)
+            {
+                continue;
+            }
+            all += event.text;
+            for (const Field &part : event.fields)
+            {
+                all += " " + part.name + "=" + part.value;
+            }
+            all += "\n";
+        }
+        events_.clear();
+        return all;
+    }
+
+    Index served(Multifrontal &solver, const Matrix &a, Index sides)
+    {
+        const Index delayed = factored(solver, a).delayed;
+        if (sides > 0)
+        {
+            solved(solver, a, biyos::test::sides(a.pattern().size(), sides));
+        }
+        return delayed;
+    }
+
+    template <class Question> std::vector<std::string> told(const Question &question)
+    {
+        const std::vector<Matrix> models{poor(), lost(), easy(), faint(), calm()};
+        const auto solver = analysed(models.front(), true, {.costs = kSolving});
+        std::mt19937 engine(5);
+        std::vector<std::string> all;
+        for (std::size_t k = 0; k < kRounds; ++k)
+        {
+            const Matrix &a = models[engine() % models.size()];
+            const Index delayed = served(*solver, a, kSides[engine() % std::size(kSides)]);
+            all.push_back(decided() + std::to_string(delayed));
+            question(*solver, k);
+            events_.clear();
+        }
+        return all;
     }
 
     Env env_;
@@ -435,6 +496,43 @@ TEST_F(RefinedTest, Served)
         ++climbs;
     }
     EXPECT_LT(climbs, kPatience);
+}
+
+TEST_F(RefinedTest, Recalled)
+{
+    const std::vector<Matrix> models{faint(), lost(), poor(), hidden(), calm(), easy()};
+    const auto none = [](Multifrontal &, std::size_t) {};
+    const auto ask = [&](Multifrontal &solver, std::size_t k)
+    {
+        served(solver, models[k % models.size()], k % 3 == 0 ? 0 : 2);
+        served(solver, models[(5 * k + 1) % models.size()], k % 2 == 0 ? 0 : 10);
+    };
+    const auto aside = [&](Multifrontal &solver, std::size_t k)
+    {
+        solver.remember();
+        ask(solver, k);
+        solver.recall();
+    };
+    const std::vector<std::string> alone = told(none);
+    EXPECT_NE(told(ask), alone);
+    EXPECT_EQ(told(aside), alone);
+}
+
+TEST_F(RefinedTest, Regained)
+{
+    const Matrix a = stars(std::vector<Star>{kDear, kTwice});
+    const auto solver = analysed(a, true);
+    factored(*solver, a);
+    EXPECT_EQ(count(kRefused), 2);
+    solver->remember();
+    factored(*solver, faint());
+    solver->recall();
+    events_.clear();
+    for (int k = 0; count(kRefused) == 0 && k < kPatience; ++k)
+    {
+        factored(*solver, a);
+    }
+    EXPECT_EQ(count(kRefused), 1);
 }
 
 TEST_F(RefinedTest, Checked)

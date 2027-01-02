@@ -452,15 +452,15 @@ void KktTest::expect_pair(Index k) const
 
 TEST_P(KktTest, Inverted)
 {
-    constexpr Delta strong{.w = 1e-2, .c = 1e-2};
+    constexpr Delta kStrong{.w = 1e-2, .c = 1e-2};
     Quadratic rows = inconsistent();
     Scene scene(rows, lookup, timing);
-    stepped(kkt, scene, strong, {});
+    stepped(kkt, scene, kStrong, {});
     std::ranges::fill(scene.direction.x, 0.5);
     std::ranges::fill(scene.direction.lambda, -2.0);
     const Iterate right = scene.direction;
     kkt.invert(scene.direction, timing);
-    expect_inverted(scene, right, strong);
+    expect_inverted(scene, right, kStrong);
 }
 
 TEST_P(KktTest, Newton)
@@ -702,8 +702,24 @@ TEST_P(KktTest, Alone)
         spy.solves.clear();
         kkt.invert(direction, timing);
         EXPECT_EQ(spy.solves, (std::vector<Target>{Target::Other}));
+        EXPECT_EQ(spy.served, 0);
         EXPECT_EQ(spy.aimed(), told);
     }
+}
+
+TEST_P(KktTest, Recalled)
+{
+    Spy spy;
+    kkt.prepare(form, blocks, spy, timing);
+    ASSERT_TRUE(kkt.assemble(iterate, values, hessian, kDelta, {}, timing));
+    kkt.factor(timing);
+    kkt.remember();
+    kkt.solve(residuals, kMu, direction, timing);
+    EXPECT_GT(spy.served, 0);
+    kkt.recall();
+    EXPECT_EQ(spy.served, 0);
+    EXPECT_EQ(kkt.take_accuracy().backward, 0.0);
+    EXPECT_FALSE(kkt.take_accuracy().inexact);
 }
 
 TEST_P(KktTest, Expected)

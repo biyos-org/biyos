@@ -65,6 +65,7 @@ class Referee final : public ipm::Exit
     bool distant() const noexcept;
     const Point &recover(const ipm::Iterate &iterate);
     const Point &recover(const ipm::Outcome &outcome);
+    const Point &witness(const ipm::Iterate &iterate);
     Verified verify(const Point &point, stopping::Misses misses);
     Real settle(Point &point, const stopping::Report &verified);
     void note(const Excuse &excuse, EventLevel level) const noexcept;

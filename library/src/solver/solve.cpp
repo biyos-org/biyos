@@ -242,6 +242,7 @@ class Appraiser final : public ipm::Exit
         return appraised(outcome).result.claim;
     }
 
+    bool refutes(const ipm::Iterate &iterate) override;
     Result result(const ipm::Outcome &outcome);
 
   private:
@@ -259,6 +260,13 @@ class Appraiser final : public ipm::Exit
     Claimant claimant_;
     Timing timing_;
 };
+
+bool Appraiser::refutes(const ipm::Iterate &iterate)
+{
+    Point point = referee_.witness(iterate);
+    nlp::cut(point, root_.lifted.prefix);
+    return claimant_.refutes({.problem = root_.problem, .point = point, .objective = 0.0});
+}
 
 Result Appraiser::result(const ipm::Outcome &outcome)
 {

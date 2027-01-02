@@ -328,6 +328,8 @@ biyos_add_test(test_ipm
     ipm/pairs/test_pairs.cpp
     ipm/pairs/test_penalty.cpp
     ipm/restore/test_restore.cpp
+    ipm/saddle/test_exit.cpp
+    ipm/saddle/test_saddle.cpp
     ipm/start/test_start.cpp
     ipm/step/test_step.cpp
     ipm/test_bricks.cpp
@@ -347,7 +349,7 @@ biyos_add_test(test_ipm
     linalg/utils/entries.cpp
     linalg/utils/graphs.cpp
     linalg/utils/wrapped.cpp)
-target_include_directories(test_ipm PRIVATE core/utils ipm/crossing/utils ipm/utils linalg/utils utils)
+target_include_directories(test_ipm PRIVATE core/utils ipm/crossing/utils ipm/saddle/utils ipm/utils linalg/utils utils)
 target_link_libraries(test_ipm PRIVATE biyos_internal)
 
 biyos_add_test(test_linalg
@@ -490,6 +492,7 @@ biyos_add_test(test_solver
     solver/claim/test_claimant.cpp
     solver/claim/test_closing.cpp
     solver/claim/test_crossing.cpp
+    solver/claim/test_saddle.cpp
     solver/claim/test_undefined.cpp
     solver/enclosures/test_edges.cpp
     solver/enclosures/test_kinks.cpp

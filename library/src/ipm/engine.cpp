@@ -26,6 +26,7 @@
 #include "ipm/outcome.hpp"
 #include "ipm/recovery.hpp"
 #include "ipm/restore/restore.hpp"
+#include "ipm/saddle/saddle.hpp"
 #include "ipm/start/start.hpp"
 #include "ipm/step/step.hpp"
 #include "ipm/utils/nonfinite.hpp"
@@ -90,6 +91,11 @@ Claim Exit::appraise(const Outcome &outcome)
     return outcome.report.claim;
 }
 
+bool Exit::refutes(const Iterate &)
+{
+    return false;
+}
+
 Roles roles_of(const Registry &registry, const Lookup &lookup, const Form &form, Timing timing)
 {
     return {.solver = registry.select<LinearSolver>(lookup),
@@ -127,6 +133,11 @@ Engine::Engine(Form &form,
             {values_, iterate_, direction_, residuals_},
             {*roles_.kkt, *roles_.step},
             timing),
+      saddle_({form, blocks_, iterate_, *roles_.kkt, lookup.get_int(Option::Seed), timing},
+              line_,
+              *roles_.step,
+              iterate_,
+              timing),
       recorder_(form, blocks_, tolerances_), registry_(registry), lookup_(lookup), preset_(preset),
       policy_(registry, lookup, slots), u_(to_size(blocks_.size())), du_(u_.size()),
       former_{.lambda = std::vector<Real>(iterate_.lambda.size()),
@@ -158,6 +169,15 @@ Outcome Engine::run(std::span<const Real> start, Index first, Exit *referee)
     progress_.mode = roles_.barrier->mode();
     iteration_ = first;
     search(next());
+    while (std::optional<Outcome> saddle = doubted())
+    {
+        if (!descended())
+        {
+            break;
+        }
+        stow(*std::move(saddle));
+        search(true);
+    }
     if (reopened())
     {
         narrow();
@@ -175,7 +195,7 @@ void Engine::search(bool going)
     }
 }
 
-Resumed Engine::resume(const Iterate &from, Real mu, Index first, Exit &exit)
+Resumed Engine::resume(const Iterate &from, Real mu, Span span, Exit &exit)
 {
     note_exact();
     iterate_.x = from.x;
@@ -191,10 +211,20 @@ Resumed Engine::resume(const Iterate &from, Real mu, Index first, Exit &exit)
     trouble_ = false;
     exit_ = &exit;
     exited_ = false;
-    iteration_ = first;
+    if (!descended_)
+    {
+        saddle_.clear();
+    }
+    iteration_ = span.first;
+    last_ = span.last;
     search(opened());
+    descended_ = suspect() && !exit.refutes(iterate_) && descended();
     exit_ = nullptr;
-    return {.last = iteration_, .exited = exited_, .status = status(), .claim = claim()};
+    return {.last = iteration_,
+            .exited = exited_,
+            .descended = descended_,
+            .status = status(),
+            .claim = claim()};
 }
 
 const Iterate &Engine::iterate() const noexcept
@@ -273,6 +303,7 @@ bool Engine::concluded()
 
 bool Engine::ended()
 {
+    prolong();
     if (!passed())
     {
         return expired();
@@ -291,26 +322,31 @@ bool Engine::ended()
 bool Engine::reopened()
 {
     const bool closing = reached();
-    const bool open = closing ? !stands() : fallback_.held();
+    const bool kept = fallback_.held() && !improved();
+    const bool open = closing ? !stands() : kept;
     if (!open || halted())
     {
         return false;
     }
     Outcome today = found();
     const Claim claim = closing ? appraised(today) : Claim::None;
-    const bool here = closing && fallback_.yields(today, claim);
+    const bool here = closing && yields(today, claim);
+    if (!here && fallback_.refuted())
+    {
+        return false;
+    }
     least_ = gap_of(whole_);
-    if (fallback_.held())
+    if (fallback_.held() && (pursuing_ || !here))
     {
         back();
     }
     if (here)
     {
-        fallback_.hold(std::move(today), claim, 2 * iteration_);
+        fallback_.hold(std::move(today), claim, patience());
         return true;
     }
     least_ = gap_of(whole_);
-    fallback_.allow(2 * iteration_);
+    fallback_.reopen(patience());
     return passed() && !stands();
 }
 
@@ -328,7 +364,10 @@ bool Engine::stands()
 void Engine::back()
 {
     iterate_ = fallback_.iterate();
+    definite_ = fallback_.definite();
     trouble_ = false;
+    infeasible_ = false;
+    stuck_.clear();
     resettle();
     check();
     refused_ = refuses();
@@ -368,7 +407,7 @@ void Engine::compare()
     }
     if (absorbs(recorder_.priced(fallback_.iterate()).missed))
     {
-        fallback_.extend(2 * iteration_);
+        fallback_.extend(patience());
     }
 }
 
@@ -390,7 +429,7 @@ bool Engine::matched()
     if (fallback_.yields(*closer_, claim))
     {
         fallback_.swap(*closer_);
-        fallback_.allow(2 * iteration_);
+        fallback_.allow(patience());
     }
     return false;
 }
@@ -425,7 +464,7 @@ void Engine::improve()
     }
     least_ = gap_of(record_);
     fallback_.swap(*closer_);
-    fallback_.allow(2 * iteration_);
+    fallback_.allow(patience());
 }
 
 bool Engine::passed() const noexcept
@@ -444,14 +483,23 @@ bool Engine::halted() const noexcept
     return stopping::limit_of(*report_) != nullptr || stopping::detection_of(*report_) != nullptr;
 }
 
+Index Engine::last() const noexcept
+{
+    return fallback_.held() ? fallback_.last() : last_;
+}
+
 bool Engine::expired() const noexcept
 {
-    return fallback_.spent(iteration_) || halted();
+    return iteration_ >= last() || halted();
 }
 
 Outcome Engine::found() const
 {
-    return {.iterate = iterate_, .report = *report_, .iterations = iteration_, .misses = misses_};
+    return {.iterate = iterate_,
+            .report = *report_,
+            .iterations = iteration_,
+            .misses = misses_,
+            .definite = definite_};
 }
 
 void Engine::fill(Outcome &outcome) const
@@ -460,18 +508,178 @@ void Engine::fill(Outcome &outcome) const
     outcome.report = *report_;
     outcome.iterations = iteration_;
     outcome.misses = misses_;
+    outcome.definite = definite_;
 }
 
 void Engine::keep()
 {
     Outcome first = found();
     const Claim claim = appraised(first);
-    fallback_.hold(std::move(first), claim, claim == Claim::Global ? iteration_ : 2 * iteration_);
+    const Index limit = claim == Claim::Global ? iteration_ : patience();
+    if (yields(first, claim))
+    {
+        fallback_.hold(std::move(first), claim, limit);
+    }
+    else
+    {
+        fallback_.allow(limit);
+    }
     if (!fallback_.spent(iteration_))
     {
         debug(timing_.stream, "the convergence tests pass and the gap is still open");
         sharpen();
     }
+}
+
+bool Engine::suspect() const noexcept
+{
+    const bool lower = saddle_.below(values_.objective, 0.0);
+    return lower && !definite_ && !exited_ && !halted() && passed();
+}
+
+std::optional<Outcome> Engine::doubted()
+{
+    if (halted() || (reached() && !suspect() && !fallback_.doubtful()))
+    {
+        return std::nullopt;
+    }
+    if (reached())
+    {
+        Outcome last = found();
+        const Claim claim = appraised(last);
+        if (yields(last, claim))
+        {
+            const bool open = claim == Claim::Local && suspect();
+            return open ? std::optional(std::move(last)) : std::nullopt;
+        }
+    }
+    if (!fallback_.doubtful())
+    {
+        return std::nullopt;
+    }
+    back();
+    return suspect() ? std::optional(found()) : std::nullopt;
+}
+
+Index Engine::patience() const noexcept
+{
+    return 2 * iteration_;
+}
+
+void Engine::stow(Outcome saddle)
+{
+    const Real accuracy = stopping::gap_threshold(record_, tolerances_);
+    const Real margin = (std::max)(accuracy, record_.gap.value_or(0.0));
+    margin_ = margin;
+    allowed_ = whole_.missed.total;
+    fallback_.leave(std::move(saddle), patience());
+    if (saddle_.beaten(margin))
+    {
+        fallback_.refute(limit_);
+    }
+    pursuing_ = false;
+}
+
+bool Engine::descended()
+{
+    const auto hessian = roles_.hessian->evaluate(iterate_, values_, timing_);
+    if (!hessian || hessian->empty())
+    {
+        return false;
+    }
+    progress_.factors = 0;
+    if (!refactored(*hessian))
+    {
+        return false;
+    }
+    const Loose loose{.rows = values_.rows, .multipliers = recorder_.loose(iterate_.lambda)};
+    const std::optional<Accepted> accepted = saddle_.descent(*hessian, loose, progress_.mu);
+    if (accepted)
+    {
+        descend(*accepted);
+    }
+    return accepted.has_value();
+}
+
+bool Engine::refactored(std::span<const Real> hessian)
+{
+    roles_.correction->remember();
+    roles_.kkt->remember();
+    const Delta delta = roles_.correction->first(progress_.mu, 0.0);
+    const Factoring factoring = factored(hessian, delta);
+    roles_.kkt->recall();
+    roles_.correction->recall();
+    return factoring == Factoring::Done;
+}
+
+void Engine::descend(const Accepted &accepted)
+{
+    const Measures corner = line_.current(progress_.mu);
+    renew();
+    roles_.globalization->augment(corner);
+    std::ranges::fill(direction_.x, 0.0);
+    std::ranges::fill(direction_.s, 0.0);
+    const Real length = accepted.lengths.primal;
+    move(direction_, line_.correction(), {.primal = length, .rows = 0.0, .bounds = 0.0});
+    blocks_.select(iterate_.x, iterate_.s, u_);
+    const Real dual = respond();
+    move(iterate_, direction_, {.primal = 1.0, .rows = 0.0, .bounds = dual});
+    moved({.lengths = {.primal = length, .dual = dual}, .trials = accepted.trials}, 0);
+    forget();
+}
+
+void Engine::forget() noexcept
+{
+    restored_ = false;
+    former_.held = false;
+}
+
+void Engine::prolong() noexcept
+{
+    if (improved())
+    {
+        fallback_.refute(limit_);
+        pursuing_ = false;
+    }
+    else if (lower(0.0, 0.0))
+    {
+        fallback_.prolong(patience());
+    }
+}
+
+bool Engine::improved() noexcept
+{
+    if (!lower(0.0, margin_))
+    {
+        return false;
+    }
+    const Real missed = recorder_.priced(fallback_.iterate()).missed.total;
+    return lower(missed - allowed_, margin_);
+}
+
+bool Engine::lower(Real missed, Real margin) const noexcept
+{
+    const bool feasible = measures_.feasibility.verdict == stopping::Verdict::Passed;
+    const Real objective = values_.objective + missed + saddle_.charge(progress_.theta);
+    return fallback_.saddle() && feasible && saddle_.below(objective, margin);
+}
+
+bool Engine::yields(const Outcome &later, Claim claim) const noexcept
+{
+    const bool level = fallback_.saddle() && !saddle_.below(values_.objective, 0.0);
+    const Claim own = later.definite ? claim : Claim::None;
+    return level ? own > fallback_.claim() : fallback_.yields(later, claim);
+}
+
+Outcome Engine::held()
+{
+    Outcome outcome = fallback_.take(*report_, iteration_);
+    if (outcome.report.saddle && trouble_)
+    {
+        outcome.report.status = TerminationStatus::NumericalTrouble;
+        outcome.stuck = std::move(stuck_);
+    }
+    return outcome;
 }
 
 void Engine::sharpen()
@@ -651,8 +859,7 @@ bool Engine::escaped(std::string_view text)
 
 bool Engine::stepped()
 {
-    restored_ = false;
-    former_.held = false;
+    forget();
     follow(roles_.barrier->accepted(progress_.mu));
     return true;
 }
@@ -737,6 +944,7 @@ void Engine::accept(bool singular, Delta delta)
 {
     progress_.delta = delta.w;
     progress_.deltac = delta.c;
+    definite_ = !(delta.w > 0.0);
     note_shift(singular, delta);
 }
 
@@ -1010,11 +1218,12 @@ bool Engine::restored(std::string_view text)
     rest_.clear();
     debug(timing_.stream, "restoration starts");
     const Entry entry{.point = iterate_, .residual = residuals_.primal, .mu = progress_.mu};
-    const Target target{.line = line_,
-                        .goal = {.globalization = *roles_.globalization,
-                                 .theta = corner.theta,
-                                 .mu = progress_.mu}};
-    const Resumed resumed = recovery_->run(entry, iteration_, target);
+    const Target target{
+        .line = line_,
+        .goal = {.globalization = *roles_.globalization, .theta = corner.theta, .mu = progress_.mu},
+        .referee = referee_};
+    const Span span{.first = iteration_, .last = last()};
+    const Resumed resumed = recovery_->run(entry, span, target);
     debug(timing_.stream, "restoration ends");
     iteration_ = resumed.last;
     if (resumed.exited)
@@ -1147,7 +1356,7 @@ void Engine::widen()
 void Engine::fail(const std::string &text)
 {
     trouble_ = true;
-    if (fallback_.held())
+    if (fallback_.held() && !fallback_.saddle())
     {
         debug(timing_.stream, "the gap stays open: " + text);
         return;
@@ -1159,6 +1368,7 @@ void Engine::restart(bool corrections)
 {
     const std::span<const Real> weights = violation_.weights();
     rest_.clear();
+    definite_ = false;
     roles_.globalization->prepare({.iterations = limit_,
                                    .unit = Tolerances::violation_unit(weights),
                                    .scale = Tolerances::violation_scale(weights),
@@ -1189,21 +1399,22 @@ Claim Engine::claim() const noexcept
 
 Outcome Engine::outcome()
 {
-    const bool closing = reached();
-    if (fallback_.held() && !closing)
+    const bool lower = improved();
+    if (fallback_.held() && !lower && !reached())
     {
-        return fallback_.take(*report_, iteration_);
+        return held();
     }
     revert();
     Outcome last{.iterate = std::move(iterate_),
                  .report = *report_,
                  .iterations = iteration_,
                  .misses = misses_,
+                 .definite = definite_,
                  .share = share_,
                  .stuck = std::move(stuck_)};
     last.report.status = status();
     last.report.claim = claim();
-    if (fallback_.held() && !fallback_.yields(last, appraised(last)))
+    if (fallback_.held() && !lower && !yields(last, appraised(last)))
     {
         return fallback_.take(last.report, iteration_);
     }

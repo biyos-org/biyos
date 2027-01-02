@@ -40,7 +40,7 @@ objective 0.500 at (0.500, 1.500)
 row multiplier -1.000
 ```
 
-Termination 101 is `BIYOS_TRM_OPTIMAL` and claim 2 is `BIYOS_CLM_GLOBAL`: the model is convex, and the solve proved that no feasible point is better than the returned one by more than the gap tolerances. On a model that is not proved convex, a solve usually ends with `BIYOS_TRM_LOCAL` and the claim `BIYOS_CLM_LOCAL`: the point is a local optimum. The row multiplier is negative because the upper bound of the row binds. A multiplier is positive when its lower bound binds, for a minimisation and a maximisation alike. [Solving in the C API](#sec-capi-result) gives the rule and every reader.
+Termination 101 is `BIYOS_TRM_OPTIMAL` and claim 2 is `BIYOS_CLM_GLOBAL`: the model is convex, and the solve proved that no feasible point is better than the returned one by more than the gap tolerances. On a model that is not proved convex, a solve usually ends with `BIYOS_TRM_LOCAL` and the claim `BIYOS_CLM_LOCAL`: the point is a local optimum. The tests of a solve also hold at a saddle, where the objective has no slope and still falls along some direction. A solve that finds such a direction goes on along it, and a saddle it returns in the end can have no claim. The row multiplier is negative because the upper bound of the row binds. A multiplier is positive when its lower bound binds, for a minimisation and a maximisation alike. [Solving in the C API](#sec-capi-result) gives the rule and every reader.
 
 ## Reading the report {#sec-solve-tests}
 

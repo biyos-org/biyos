@@ -37,6 +37,7 @@ class Claimant
              Timing timing);
 
     Real claim(stopping::Report &report, const Solved &solved);
+    bool refutes(const Solved &solved);
 
   private:
     relax::Prover &prover();

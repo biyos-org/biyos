@@ -99,6 +99,7 @@ class Recorder
     bool within(std::span<const Real> rounding) const noexcept;
     Real held_gap() const noexcept;
     const Parts &net() const noexcept;
+    std::span<const Real> loose(std::span<const Real> lambda) noexcept;
     stopping::Gaps priced(const Iterate &prices) noexcept;
     Real share(const Values &values, const Iterate &iterate) noexcept;
     Real share(const Values &values, std::span<const Real> x) noexcept;
@@ -128,6 +129,7 @@ class Recorder
     Parts prices_;
     std::vector<Real> charges_;
     std::vector<Real> margins_;
+    std::vector<Real> loose_;
     Farkas farkas_;
     std::vector<stopping::Entry> bounds_;
     std::vector<stopping::Entry> rows_;

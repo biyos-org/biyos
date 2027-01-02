@@ -163,7 +163,7 @@ void adopt(Report &report, const Report &from, bool (*taken)(const Check &) noex
 
 void conclude(Report &report) noexcept
 {
-    if (converged(report))
+    if (converged(report) && !report.saddle)
     {
         report.status = TerminationStatus::LocallySolved;
         report.claim = Claim::Local;
@@ -484,6 +484,18 @@ Real support_of(const Entry &entry, Real multiplier, const Tolerances &tolerance
     return pull.distance - pull.allowance;
 }
 
+Real loose_of(const Entry &entry, Real multiplier, const Tolerances &tolerances) noexcept
+{
+    const Real size = std::abs(multiplier);
+    if (!binds(entry, multiplier))
+    {
+        return size;
+    }
+    const Pull pull = pull_of(entry, multiplier, tolerances);
+    const Real inside = -pull.distance;
+    return inside > 0.0 ? size * (std::min)(1.0, inside / pull.allowance) : 0.0;
+}
+
 Check feasibility_of(const Record &record, const Tolerances &tolerances) noexcept
 {
     if (!record.bounds || !record.rows)
@@ -579,11 +591,26 @@ void refute(Report &report) noexcept
     }
 }
 
-void refute(Report &report, Real support, const Tolerances &tolerances) noexcept
+namespace
+{
+
+Check certificate_at(Real support, const Tolerances &tolerances) noexcept
 {
     Record record;
     record.ray = Ray{.residual = 0.0, .support = support, .extent = 0.0, .magnitude = 1.0};
-    Check certificate = certificate_of(record, tolerances);
+    return certificate_of(record, tolerances);
+}
+
+}
+
+bool refutes(Real support, const Tolerances &tolerances) noexcept
+{
+    return certificate_at(support, tolerances).verdict == Verdict::Passed;
+}
+
+void refute(Report &report, Real support, const Tolerances &tolerances) noexcept
+{
+    Check certificate = certificate_at(support, tolerances);
     const auto slot = std::ranges::find(report.checks, kCertificate, &Check::name);
     if (slot == report.checks.end() || certificate.verdict != Verdict::Passed)
     {
@@ -717,11 +744,16 @@ bool converged(const Report &report) noexcept
 void adopt_limits(Report &report, const Report &last)
 {
     adopt(report, last, limiting);
+    if (report.saddle)
+    {
+        conclude(report);
+    }
 }
 
 Report merged(Report recheck, const Report &engine)
 {
     adopt(recheck, engine, stops);
+    recheck.saddle = engine.saddle;
     conclude(recheck);
     if (recheck.status == engine.status)
     {

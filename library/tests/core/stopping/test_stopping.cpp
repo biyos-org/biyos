@@ -53,6 +53,7 @@ using biyos::Timing;
 using biyos::TimingTree;
 using biyos::Tolerances;
 using biyos::stopping::add;
+using biyos::stopping::adopt_limits;
 using biyos::stopping::binds;
 using biyos::stopping::Check;
 using biyos::stopping::check_of;
@@ -71,6 +72,7 @@ using biyos::stopping::Incumbent;
 using biyos::stopping::kComplementarity;
 using biyos::stopping::Kind;
 using biyos::stopping::kStationarity;
+using biyos::stopping::loose_of;
 using biyos::stopping::Measures;
 using biyos::stopping::measures;
 using biyos::stopping::merged;
@@ -83,6 +85,7 @@ using biyos::stopping::pull_of;
 using biyos::stopping::Ray;
 using biyos::stopping::Record;
 using biyos::stopping::refute;
+using biyos::stopping::refutes;
 using biyos::stopping::Report;
 using biyos::stopping::scaled;
 using biyos::stopping::scaled_by;
@@ -579,6 +582,27 @@ TEST_F(PolicyTest, MergedInfeasible)
     EXPECT_EQ(feasible.claim, Claim::None);
 }
 
+TEST_F(PolicyTest, Saddle)
+{
+    Report engine = decided();
+    engine.saddle = true;
+    script_[4] = limit(Verdict::Passed, TerminationStatus::IterationLimit);
+    const Report last = decided();
+    held();
+    const Report open = merged(decided(), engine);
+    EXPECT_TRUE(open.saddle);
+    EXPECT_EQ(open.status, TerminationStatus::NotSolved);
+    EXPECT_EQ(open.claim, Claim::None);
+    adopt_limits(engine, last);
+    EXPECT_EQ(engine.status, TerminationStatus::IterationLimit);
+    EXPECT_EQ(engine.claim, Claim::None);
+    EXPECT_EQ(merged(decided(), engine).status, TerminationStatus::IterationLimit);
+    Report solved = decided();
+    adopt_limits(solved, last);
+    EXPECT_EQ(solved.status, TerminationStatus::LocallySolved);
+    EXPECT_EQ(solved.claim, Claim::Local);
+}
+
 TEST_F(PolicyTest, Detected)
 {
     script_[1] = converging(Verdict::Failed);
@@ -996,6 +1020,36 @@ TEST(SlacknessTest, Support)
     const Entry missed{.value = 2.0, .lower = 5.0, .upper = kInfinity, .own = own};
     EXPECT_EQ(support_of(missed, 3.0, tolerances), 3.0 * (3.0 - 2.5));
     EXPECT_EQ(support_of(missed, -3.0, tolerances), 0.0);
+}
+
+TEST(SlacknessTest, Refutes)
+{
+    Env env;
+    const Tolerances tolerances{Lookup(Options(env))};
+    EXPECT_TRUE(refutes(2.0, tolerances));
+    for (const Real support : {0.0, -1.0, kInfinity, std::nan("")})
+    {
+        SCOPED_TRACE(support);
+        EXPECT_FALSE(refutes(support, tolerances));
+    }
+}
+
+TEST(SlacknessTest, Loose)
+{
+    Env env;
+    const Tolerances tolerances{Lookup(Options(env))};
+    const Band own{.absolute = 1.0, .relative = 0.5};
+    const Entry far{.value = 2.0, .lower = -1.0, .upper = 8.0, .own = own};
+    EXPECT_EQ(loose_of(far, 3.0, tolerances), 3.0);
+    EXPECT_EQ(loose_of(far, -3.0, tolerances), 3.0);
+    EXPECT_EQ(loose_of(far, 0.0, tolerances), 0.0);
+    const Entry near{.value = -0.75, .lower = -1.0, .upper = kInfinity, .own = own};
+    EXPECT_EQ(loose_of(near, 3.0, tolerances), 3.0 * 0.25);
+    EXPECT_EQ(loose_of(near, -3.0, tolerances), 3.0);
+    const Entry held{.value = -1.0, .lower = -1.0, .upper = 8.0, .own = own};
+    EXPECT_EQ(loose_of(held, 3.0, tolerances), 0.0);
+    const Entry missed{.value = 2.0, .lower = 5.0, .upper = kInfinity, .own = own};
+    EXPECT_EQ(loose_of(missed, 3.0, tolerances), 0.0);
 }
 
 TEST(SlacknessTest, Pull)

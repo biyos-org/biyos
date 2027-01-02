@@ -21,11 +21,14 @@ class Drift
     Tile<Real> repose(const Symmetric &matrix, std::span<const Real> scale);
     Real measure(std::span<const Real> scale);
     Real strain(const Symmetric &matrix, std::span<const Real> scale, Real largest);
+    void remember() noexcept;
+    void recall() noexcept;
 
   private:
     void apply(const Symmetric &matrix, std::span<const Real> scale, std::span<const Real> x);
 
     std::mt19937_64 engine_;
+    std::mt19937_64 former_;
     std::vector<Real> probe_;
     std::vector<Real> error_;
     std::vector<Real> scaled_;

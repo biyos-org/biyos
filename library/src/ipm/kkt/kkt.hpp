@@ -64,6 +64,8 @@ class Kkt : public Brick
     void invert(Iterate &direction, Timing timing);
     linalg::Inertia expected() const noexcept;
     Accuracy take_accuracy() noexcept;
+    void remember() noexcept;
+    void recall() noexcept;
     virtual bool definite() const noexcept;
 
   protected:
@@ -126,6 +128,7 @@ class Kkt : public Brick
     bool bare_ = false;
     Newton newton_{};
     Accuracy accuracy_{};
+    Accuracy former_{};
 };
 
 }

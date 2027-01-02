@@ -278,6 +278,8 @@ add_library(biyos_internal ${internal_kind}
     ipm/restore/feasibility.cpp
     ipm/restore/restore.cpp
     ipm/restore/unrestored.cpp
+    ipm/saddle/curvature.cpp
+    ipm/saddle/saddle.cpp
     ipm/solve.cpp
     ipm/spread.cpp
     ipm/start/lsq.cpp

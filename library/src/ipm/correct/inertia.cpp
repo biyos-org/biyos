@@ -22,14 +22,14 @@ Real Inertial::shift(Real mu) noexcept
 
 Delta Inertial::first(Real, Real rows) noexcept
 {
-    if (trial_)
+    if (memory_.trial)
     {
-        accepted_ = trial_->w;
-        dependent_ = dependent_ || trial_->c > 0.0;
+        memory_.accepted = memory_.trial->w;
+        memory_.dependent = memory_.dependent || memory_.trial->c > 0.0;
     }
-    trial_.reset();
+    memory_.trial.reset();
     clearing_ = false;
-    held_ = dependent_ ? rows : 0.0;
+    held_ = memory_.dependent ? rows : 0.0;
     return {.w = 0.0, .c = held_};
 }
 
@@ -47,21 +47,31 @@ std::optional<Delta> Inertial::stronger(Real mu) noexcept
 
 std::optional<Delta> Inertial::raised(bool suspect, Real mu) noexcept
 {
-    const bool shifted = trial_ && trial_->c > 0.0;
-    clearing_ = suspect && !trial_ && !definite_;
+    const bool shifted = memory_.trial && memory_.trial->c > 0.0;
+    clearing_ = suspect && !memory_.trial && !definite_;
     const Real c = (shifted || suspect) && !clearing_ ? shift(mu) : 0.0;
-    trial_ = Delta{.w = suspect && !shifted ? kept() : next(), .c = c};
-    if (trial_->w > kCeiling)
+    memory_.trial = Delta{.w = suspect && !shifted ? kept() : next(), .c = c};
+    if (memory_.trial->w > kCeiling)
     {
-        trial_.reset();
+        memory_.trial.reset();
         return std::nullopt;
     }
-    return Delta{.w = trial_->w, .c = (std::max)(trial_->c, held_)};
+    return Delta{.w = memory_.trial->w, .c = (std::max)(memory_.trial->c, held_)};
 }
 
 Delta Inertial::retained(Delta) const noexcept
 {
     return {};
+}
+
+void Inertial::remember() noexcept
+{
+    former_ = memory_;
+}
+
+void Inertial::recall() noexcept
+{
+    memory_ = former_;
 }
 
 void Inertial::do_prepare(const linalg::LinearSolver::Capabilities &capabilities, bool definite)
@@ -77,22 +87,22 @@ void Inertial::do_prepare(const linalg::LinearSolver::Capabilities &capabilities
 
 Real Inertial::next() const noexcept
 {
-    return trial_ ? grown(trial_->w) : start();
+    return memory_.trial ? grown(memory_.trial->w) : start();
 }
 
 Real Inertial::kept() const noexcept
 {
-    return trial_ ? trial_->w : start();
+    return memory_.trial ? memory_.trial->w : start();
 }
 
 Real Inertial::start() const noexcept
 {
-    return accepted_ > 0.0 ? (std::max)(kFloor, kShrink * accepted_) : kStart;
+    return memory_.accepted > 0.0 ? (std::max)(kFloor, kShrink * memory_.accepted) : kStart;
 }
 
 Real Inertial::grown(Real w) const noexcept
 {
-    return w * (accepted_ > 0.0 ? kGrowth : kFirstGrowth);
+    return w * (memory_.accepted > 0.0 ? kGrowth : kFirstGrowth);
 }
 
 }

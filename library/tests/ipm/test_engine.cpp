@@ -2789,9 +2789,9 @@ TEST_F(EngineTest, ZeroResumed)
     std::ranges::fill(from.x, 0.5);
     std::ranges::fill(from.w, 1.0);
     Counting once(1);
-    engine.resume(from, 1.0, 0, once);
+    engine.resume(from, 1.0, {.first = 0}, once);
     Counting again(1);
-    engine.resume(from, 1.0, 0, again);
+    engine.resume(from, 1.0, {.first = 0}, again);
     ASSERT_EQ(warnings.size(), 1U);
     EXPECT_EQ(warnings[0].text, "the complementarity test cannot pass with compltol_abs at zero");
 }
@@ -2825,7 +2825,7 @@ TEST_F(EngineTest, Exit)
     std::ranges::fill(from.x, 0.5);
     std::ranges::fill(from.w, 1.0);
     Counting exit(3);
-    const Resumed resumed = engine.resume(from, kMu, kFirst, exit);
+    const Resumed resumed = engine.resume(from, kMu, {.first = kFirst}, exit);
     EXPECT_TRUE(resumed.exited);
     EXPECT_EQ(resumed.last, kFirst + 3);
     EXPECT_EQ(resumed.status, TerminationStatus::NotSolved);
@@ -2836,6 +2836,30 @@ TEST_F(EngineTest, Exit)
         EXPECT_EQ(field(iterations[k], "iter"), text_of(kFirst + 1 + biyos::to_index(k)));
         EXPECT_EQ(field(iterations[k], "mu"), text_of(kMu));
     }
+}
+
+TEST_F(EngineTest, Bounded)
+{
+    options.set_string(Option::IpmBarrier, "shifting");
+    Quadratic problem = boxed();
+    Form form = Form::build(problem, lookup, timing);
+    const Deadline deadline(lookup, env.clock(), env.interrupt());
+    Engine engine(form,
+                  roles_of(env.registry(), lookup, form, timing),
+                  env.registry(),
+                  lookup,
+                  Stopping::Kkt,
+                  slots_of(Stopping::Kkt),
+                  deadline,
+                  timing);
+    Iterate from(form.counts(), Blocks(form).size());
+    std::ranges::fill(from.x, 0.5);
+    std::ranges::fill(from.w, 1.0);
+    Counting exit(3);
+    const Resumed resumed = engine.resume(from, 0.25, {.first = 5, .last = 7}, exit);
+    EXPECT_FALSE(resumed.exited);
+    EXPECT_EQ(resumed.last, 7);
+    EXPECT_EQ(iterations.size(), 2U);
 }
 
 TEST_F(EngineTest, Cleared)
@@ -2857,10 +2881,10 @@ TEST_F(EngineTest, Cleared)
     std::ranges::fill(from.x, 0.5);
     std::ranges::fill(from.w, 1.0);
     Counting once(1);
-    engine.resume(from, 0.25, 0, once);
+    engine.resume(from, 0.25, {.first = 0}, once);
     EXPECT_EQ(watch.clears, 1);
     Counting again(1);
-    engine.resume(from, 0.25, 0, again);
+    engine.resume(from, 0.25, {.first = 0}, again);
     EXPECT_EQ(watch.clears, 2);
 }
 
@@ -2883,7 +2907,7 @@ TEST_F(EngineTest, Uncorrected)
     std::ranges::fill(from.x, 0.5);
     std::ranges::fill(from.w, 1.0);
     Counting exit(1);
-    engine.resume(from, 0.25, 0, exit);
+    engine.resume(from, 0.25, {.first = 0}, exit);
     EXPECT_FALSE(watch.corrections);
 }
 
@@ -2978,7 +3002,7 @@ TEST_F(EngineTest, RestResumed)
     const Outcome outcome = engine.run(start, 0, nullptr);
     EXPECT_EQ(outcome.iterations, 2);
     Witness never;
-    EXPECT_EQ(engine.resume(outcome.iterate, Monotone::kStart, 0, never).last, 2);
+    EXPECT_EQ(engine.resume(outcome.iterate, Monotone::kStart, {.first = 0}, never).last, 2);
 }
 
 TEST_F(EngineTest, Progressing)

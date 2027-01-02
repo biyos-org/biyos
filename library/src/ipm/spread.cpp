@@ -95,6 +95,11 @@ Claim Spread::appraise(const Outcome &outcome)
                                .share = outcome.share});
 }
 
+bool Spread::refutes(const Iterate &point)
+{
+    return referee_->refutes(narrowed(point));
+}
+
 const Iterate &Spread::narrowed(const Iterate &iterate) noexcept
 {
     std::ranges::copy(iterate.x, narrow_.x.begin());

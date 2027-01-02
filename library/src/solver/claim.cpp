@@ -205,6 +205,17 @@ Real Claimant::claim(stopping::Report &report, const Solved &solved)
     return *bound_;
 }
 
+bool Claimant::refutes(const Solved &solved)
+{
+    if (!provable(model_))
+    {
+        return false;
+    }
+    const Timer timer(timing_.stream, timing_.tree, kSolver, "claim");
+    const std::optional<Real> support = refuted(solved);
+    return support && stopping::refutes(*support, Tolerances(lookup_));
+}
+
 void Claimant::refute(stopping::Report &report, const Solved &solved)
 {
     const std::optional<Real> support = refuted(solved);
