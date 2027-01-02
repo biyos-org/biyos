@@ -31,7 +31,7 @@ constexpr Offset kMoves = 3;
 class Grouping
 {
   public:
-    Grouping(std::span<const Node> nodes, const Children &children, const Costs &costs);
+    Grouping(std::span<const Node> nodes, const Children &children, const Least &least);
 
     std::vector<Index> leaders();
 
@@ -46,15 +46,15 @@ class Grouping
 
     std::span<const Node> nodes_;
     const Children &children_;
-    Costs costs_;
+    Least least_;
     Offset limit_ = 0;
     std::vector<Offset> pieces_;
     std::vector<Offset> subtrees_;
     std::vector<Index> leaders_;
 };
 
-Grouping::Grouping(std::span<const Node> nodes, const Children &children, const Costs &costs)
-    : nodes_(nodes), children_(children), costs_(costs), leaders_(nodes.size())
+Grouping::Grouping(std::span<const Node> nodes, const Children &children, const Least &least)
+    : nodes_(nodes), children_(children), least_(least), leaders_(nodes.size())
 {
     std::iota(leaders_.begin(), leaders_.end(), 0);
     weigh();
@@ -74,7 +74,7 @@ void Grouping::weigh()
         Offset &above = parent == kRoot ? total : subtrees_[to_size(parent)];
         above = saturated_sum(above, subtrees_[s]);
     }
-    limit_ = total < costs_.tree ? total : (std::max)(kShare * costs_.part, total / kParts);
+    limit_ = total < least_.tree ? total : (std::max)(kShare * least_.part, total / kParts);
 }
 
 std::vector<Index> Grouping::leaders()
@@ -97,7 +97,7 @@ std::vector<Index> Grouping::leaders()
 
 void Grouping::close(Index front)
 {
-    const Offset least = kShare * (costs_.part + kMoves * nodes_[to_size(front)].front);
+    const Offset least = kShare * (least_.part + kMoves * nodes_[to_size(front)].front);
     std::vector<Index> groups = packed(children_.of(front), least);
     if (!groups.empty() && pieces_[to_size(groups.back())] < least)
     {
@@ -167,8 +167,8 @@ bool Grouping::fits(Index piece, Index other) const noexcept
 
 }
 
-Cut::Cut(std::span<const Node> nodes, const Children &children, const Costs &costs)
-    : Cut(parts_of(nodes, Grouping(nodes, children, costs).leaders()))
+Cut::Cut(std::span<const Node> nodes, const Children &children, const Least &least)
+    : Cut(parts_of(nodes, Grouping(nodes, children, least).leaders()))
 {
 }
 

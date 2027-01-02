@@ -62,9 +62,9 @@ using biyos::linalg::Threshold;
 using biyos::linalg::Tile;
 using biyos::linalg::tile_of;
 using biyos::linalg::Unscaled;
-using biyos::linalg::numeric::Costs;
 using biyos::linalg::numeric::Cut;
 using biyos::linalg::numeric::kGrain;
+using biyos::linalg::numeric::Least;
 using biyos::linalg::numeric::Passes;
 using biyos::linalg::numeric::Store;
 using biyos::linalg::numeric::Sweep;
@@ -90,7 +90,7 @@ using biyos::test::sides;
 
 using Order = std::vector<Index>;
 
-constexpr Costs kFine{.part = 1, .tree = 0};
+constexpr Least kFine{.part = 1, .tree = 0};
 constexpr Passes kAll{.lower = true, .diagonal = true, .upper = true};
 constexpr Settings kMerging{.costs = kUnmerged};
 constexpr Index kColumns = 3;
@@ -117,7 +117,7 @@ struct Problem
 {
     Matrix matrix;
     Permutation permutation;
-    Costs costs;
+    Least least;
 };
 
 class Solver
@@ -161,7 +161,7 @@ Solver::Solver(const Problem &problem)
               {.pool = env_.pool(), .count = 1, .grain = kGrain},
               kSeed),
       tree_(analyse(problem.matrix.pattern(), problem.permutation, kMerging, timing_)),
-      cut_(tree_.nodes, Children(parents_of(tree_.nodes)), problem.costs)
+      cut_(tree_.nodes, Children(parents_of(tree_.nodes)), problem.least)
 {
     const Matrix &a = problem.matrix;
     factor_.analyse(a.pattern(), {.order = problem.permutation.order()}, timing_);
@@ -268,10 +268,10 @@ class SweepTest : public testing::Test
         biyos::test::expect_close(tolerances_, have, want);
     }
 
-    void expect_solved(const Case &item, const Costs &costs) const
+    void expect_solved(const Case &item, const Least &least) const
     {
         const Matrix a = drawn(item.pattern);
-        Solver solver({.matrix = a, .permutation = item.permutation, .costs = costs});
+        Solver solver({.matrix = a, .permutation = item.permutation, .least = least});
         ASSERT_EQ(solver.report().claim, Report::Claim::Exact);
         const Block b = sides(a.pattern().size(), kColumns);
         expect_close(applied(a, solver.solved(b, kAll)), b);

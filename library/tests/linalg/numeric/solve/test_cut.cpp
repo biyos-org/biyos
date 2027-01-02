@@ -21,8 +21,8 @@ using biyos::Index;
 using biyos::kLargestIndex;
 using biyos::to_index;
 using biyos::to_size;
-using biyos::linalg::numeric::Costs;
 using biyos::linalg::numeric::Cut;
+using biyos::linalg::numeric::Least;
 using biyos::linalg::symbolic::Children;
 using biyos::linalg::symbolic::kRoot;
 using biyos::linalg::symbolic::Node;
@@ -32,7 +32,7 @@ using biyos::test::Engine;
 
 using Indices = std::vector<Index>;
 
-constexpr Costs kCosts{.part = 2, .tree = 0};
+constexpr Least kFine{.part = 2, .tree = 0};
 constexpr Index kLeaf = 8;
 constexpr Index kHalf = 4;
 constexpr Index kTall = 20;
@@ -61,10 +61,10 @@ std::vector<Node> nodes_of(const std::vector<Front> &fronts)
     return nodes;
 }
 
-Cut cut_of(const std::vector<Front> &fronts, const Costs &costs)
+Cut cut_of(const std::vector<Front> &fronts, const Least &least)
 {
     const std::vector<Node> nodes = nodes_of(fronts);
-    return Cut(nodes, Children(parents_of(nodes)), costs);
+    return Cut(nodes, Children(parents_of(nodes)), least);
 }
 
 Indices listed(std::span<const Index> items)
@@ -149,12 +149,12 @@ std::vector<Front> drawn_tree(Engine &engine)
 
 TEST(CutTest, Empty)
 {
-    EXPECT_EQ(cut_of({}, kCosts).parts(), 0);
+    EXPECT_EQ(cut_of({}, kFine).parts(), 0);
 }
 
 TEST(CutTest, Single)
 {
-    const Cut cut = cut_of({{.rows = 1, .parent = kRoot}}, kCosts);
+    const Cut cut = cut_of({{.rows = 1, .parent = kRoot}}, kFine);
     EXPECT_EQ(parts_of(cut), (std::vector<Indices>{{0}}));
     EXPECT_EQ(above_of(cut), (Indices{kRoot}));
     EXPECT_TRUE(cut.below(0).empty());
@@ -164,7 +164,7 @@ TEST(CutTest, Groups)
 {
     std::vector<Front> fronts(7, {.rows = kLeaf, .parent = 7});
     fronts.push_back({.rows = 1, .parent = kRoot});
-    const Cut cut = cut_of(fronts, kCosts);
+    const Cut cut = cut_of(fronts, kFine);
     EXPECT_EQ(parts_of(cut), (std::vector<Indices>{{0, 1, 2}, {3, 4, 5}, {6, 7}}));
     EXPECT_EQ(above_of(cut), (Indices{7, 7, kRoot}));
     EXPECT_EQ(listed(cut.below(7)), (Indices{0, 1}));
@@ -175,7 +175,7 @@ TEST(CutTest, Wide)
 {
     std::vector<Front> fronts(7, {.rows = kLeaf, .parent = 7});
     fronts.push_back({.rows = kTall, .parent = kRoot});
-    EXPECT_EQ(cut_of(fronts, kCosts).parts(), 1);
+    EXPECT_EQ(cut_of(fronts, kFine).parts(), 1);
 }
 
 TEST(CutTest, Apart)
@@ -185,7 +185,7 @@ TEST(CutTest, Apart)
                             {.rows = kLeaf, .parent = 4},
                             {.rows = kLeaf, .parent = 4},
                             {.rows = 1, .parent = kRoot}},
-                           kCosts);
+                           kFine);
     EXPECT_EQ(parts_of(cut), (std::vector<Indices>{{1}, {0, 2, 3}, {4}}));
     EXPECT_EQ(above_of(cut), (Indices{4, 4, kRoot}));
 }
@@ -197,9 +197,9 @@ TEST(CutTest, Least)
                               {.rows = kHalf, .parent = 4},
                               {.rows = kTall, .parent = 4},
                               {.rows = 1, .parent = kRoot}};
-    EXPECT_EQ(parts_of(cut_of(fronts, kCosts)), (std::vector<Indices>{{0, 1, 2}, {3}, {4}}));
+    EXPECT_EQ(parts_of(cut_of(fronts, kFine)), (std::vector<Indices>{{0, 1, 2}, {3}, {4}}));
     fronts[2].rows = kHalf - 1;
-    EXPECT_EQ(parts_of(cut_of(fronts, kCosts)), (std::vector<Indices>{{0, 1, 2, 3, 4}}));
+    EXPECT_EQ(parts_of(cut_of(fronts, kFine)), (std::vector<Indices>{{0, 1, 2, 3, 4}}));
 }
 
 TEST(CutTest, Chain)
@@ -210,7 +210,7 @@ TEST(CutTest, Chain)
         fronts.push_back({.rows = kTall, .parent = node});
     }
     fronts.push_back({.rows = kTall, .parent = kRoot});
-    EXPECT_EQ(cut_of(fronts, kCosts).parts(), 1);
+    EXPECT_EQ(cut_of(fronts, kFine).parts(), 1);
 }
 
 TEST(CutTest, Fed)
@@ -222,7 +222,7 @@ TEST(CutTest, Fed)
         fronts.push_back({.rows = 1, .parent = front + 4});
     }
     fronts.back().parent = kRoot;
-    const Cut cut = cut_of(fronts, kCosts);
+    const Cut cut = cut_of(fronts, kFine);
     EXPECT_EQ(parts_of(cut), (std::vector<Indices>{{0, 1, 2, 3}, {4, 5, 6}, {8, 9, 10}, {7, 11}}));
     EXPECT_EQ(above_of(cut), (Indices{7, 7, 11, kRoot}));
     EXPECT_EQ(listed(cut.below(7)), (Indices{0, 1}));
@@ -232,7 +232,7 @@ TEST(CutTest, Fed)
 TEST(CutTest, Roots)
 {
     const std::vector<Front> fronts(5, {.rows = kHalf, .parent = kRoot});
-    const Cut cut = cut_of(fronts, kCosts);
+    const Cut cut = cut_of(fronts, kFine);
     EXPECT_EQ(parts_of(cut), (std::vector<Indices>{{0, 1}, {2, 3}, {4}}));
     EXPECT_EQ(above_of(cut), (Indices{kRoot, kRoot, kRoot}));
 }
@@ -243,9 +243,9 @@ TEST(CutTest, Share)
                               {.rows = 10, .parent = kRoot},
                               {.rows = 11, .parent = kRoot},
                               {.rows = 100, .parent = kRoot, .columns = 100}};
-    EXPECT_EQ(parts_of(cut_of(fronts, kCosts)), (std::vector<Indices>{{0}, {1}, {2}, {3}}));
+    EXPECT_EQ(parts_of(cut_of(fronts, kFine)), (std::vector<Indices>{{0}, {1}, {2}, {3}}));
     fronts.back().rows = 220;
-    EXPECT_EQ(parts_of(cut_of(fronts, kCosts)), (std::vector<Indices>{{0, 1, 2}, {3}}));
+    EXPECT_EQ(parts_of(cut_of(fronts, kFine)), (std::vector<Indices>{{0, 1, 2}, {3}}));
 }
 
 TEST(CutTest, Bound)
@@ -253,7 +253,7 @@ TEST(CutTest, Bound)
     const std::vector<Front> fronts{{.rows = 63, .parent = kRoot},
                                     {.rows = 64, .parent = kRoot},
                                     {.rows = 690, .parent = kRoot, .columns = 100}};
-    EXPECT_EQ(parts_of(cut_of(fronts, kCosts)), (std::vector<Indices>{{0}, {1}, {2}}));
+    EXPECT_EQ(parts_of(cut_of(fronts, kFine)), (std::vector<Indices>{{0}, {1}, {2}}));
 }
 
 TEST(CutTest, Forked)
@@ -266,7 +266,7 @@ TEST(CutTest, Forked)
     }
     fronts.push_back({.rows = 1, .parent = kRoot});
     EXPECT_EQ(
-        parts_of(cut_of(fronts, kCosts)),
+        parts_of(cut_of(fronts, kFine)),
         (std::vector<Indices>{{0, 1, 2}, {3, 4, 5}, {6}, {7, 8, 9}, {10, 11, 12}, {13}, {14}}));
 }
 
@@ -294,7 +294,7 @@ TEST(CutTest, Drawn)
     {
         SCOPED_TRACE(tree);
         const std::vector<Front> fronts = drawn_tree(engine);
-        expect_closed(cut_of(fronts, kCosts), fronts);
+        expect_closed(cut_of(fronts, kFine), fronts);
         expect_closed(cut_of(fronts, {.part = 1 + below(engine, 40), .tree = 500}), fronts);
     }
 }
