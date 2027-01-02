@@ -297,7 +297,7 @@ void Elimination::measure(Index pivot)
 
 void Elimination::refresh(Index pivot, Index node)
 {
-    if (estimates_.pending(node) == pivot)
+    if (estimates_.waits(node, pivot))
     {
         rate(pivot, node, prune(pivot, node));
     }
@@ -390,7 +390,7 @@ void Elimination::release(Index pivot)
 {
     for (const Index node : graph_.list(pivot))
     {
-        if (estimates_.pending(node) == pivot)
+        if (estimates_.waits(node, pivot))
         {
             estimates_.release(node);
         }

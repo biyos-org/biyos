@@ -31,6 +31,7 @@ class Estimates
     Index most(Index node) const noexcept;
     Index key(Index node) const noexcept;
     Index pending(Index node) const noexcept;
+    bool waits(Index node, Index element) const noexcept;
     bool ragged(Index node) const noexcept;
     bool covered(Index node) const noexcept;
 
@@ -60,6 +61,11 @@ inline Index Estimates::key(Index node) const noexcept
 inline Index Estimates::pending(Index node) const noexcept
 {
     return pending_[to_size(node)];
+}
+
+inline bool Estimates::waits(Index node, Index element) const noexcept
+{
+    return pending(node) == element;
 }
 
 inline bool Estimates::ragged(Index node) const noexcept
