@@ -12,8 +12,8 @@
 #include "linalg/numeric/entries.hpp"
 #include "linalg/numeric/pass.hpp"
 #include "linalg/pivot/threshold.hpp"
-#include "linalg/scale/scale.hpp"
 #include "linalg/sparse/matrix.hpp"
+#include "linalg/sparse/norms.hpp"
 #include "linalg/sparse/pattern.hpp"
 #include "linalg/symbolic/analyse.hpp"
 #include "linalg/symbolic/forest.hpp"
@@ -42,6 +42,7 @@ using biyos::linalg::column_largest;
 using biyos::linalg::Job;
 using biyos::linalg::Matrix;
 using biyos::linalg::Native;
+using biyos::linalg::Pairing;
 using biyos::linalg::Pattern;
 using biyos::linalg::Report;
 using biyos::linalg::Shelves;
@@ -106,7 +107,7 @@ class QuotaTest : public testing::TestWithParam<std::size_t>
 
     Seen seen(Shelves &shelves, const Matrix &a, const Quota &quota)
     {
-        column_largest(pattern_, a.values(), scale_, references_);
+        column_largest(pattern_, a.values(), scale_, Pairing::Paired, references_);
         const Job job{.tree = tree_,
                       .children = children_,
                       .entries = entries_,

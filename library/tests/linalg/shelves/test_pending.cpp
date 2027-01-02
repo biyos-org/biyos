@@ -16,8 +16,8 @@
 #include "linalg/numeric/entries.hpp"
 #include "linalg/numeric/tally.hpp"
 #include "linalg/pivot/threshold.hpp"
-#include "linalg/scale/scale.hpp"
 #include "linalg/sparse/matrix.hpp"
+#include "linalg/sparse/norms.hpp"
 #include "linalg/sparse/pattern.hpp"
 #include "linalg/sparse/permutation.hpp"
 #include "linalg/symbolic/analyse.hpp"
@@ -56,6 +56,7 @@ using biyos::Tolerances;
 using biyos::linalg::Job;
 using biyos::linalg::kWide;
 using biyos::linalg::Matrix;
+using biyos::linalg::Pairing;
 using biyos::linalg::Pattern;
 using biyos::linalg::Permutation;
 using biyos::linalg::Report;
@@ -185,7 +186,7 @@ class PendingTest : public testing::Test
         const Entries entries(a.pattern(), tree);
         const std::vector<Real> scale(to_size(a.pattern().size()), 1.0);
         std::vector<Real> references(scale.size(), 0.0);
-        column_largest(a.pattern(), a.values(), scale, references);
+        column_largest(a.pattern(), a.values(), scale, Pairing::Paired, references);
         Shelves shelves(Threads{.pool = pool_, .count = lanes.count, .grain = lanes.grain});
         shelves.analyse(tree, Threshold());
         Spy kernel(false);

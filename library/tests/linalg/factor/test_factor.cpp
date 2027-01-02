@@ -40,7 +40,6 @@ using biyos::linalg::LinearSolver;
 using biyos::linalg::Matrix;
 using biyos::linalg::Part;
 using biyos::linalg::Report;
-using biyos::test::applied;
 using biyos::test::assemble;
 using biyos::test::badly_scaled;
 using biyos::test::bits_of;
@@ -63,6 +62,8 @@ constexpr Sizes kSquare{.primal = 8, .dual = 8, .links = 2};
 constexpr Sizes kWide{.primal = 40, .dual = 30, .links = 3};
 constexpr std::uint64_t kSeeds = 4;
 constexpr Index kCopies = 4;
+constexpr Real kSteep = 1e-300;
+constexpr Real kFlat = 1e10;
 
 std::vector<System> family(std::uint64_t seed)
 {
@@ -136,6 +137,17 @@ Matrix duplicated()
                      {2, 2, 0.0},
                      {3, 2, 0.0},
                      {3, 3, 0.0}});
+}
+
+Matrix steep(Real left, Real right)
+{
+    return assemble(3,
+                    {{0, 0, 0.0},
+                     {1, 0, left / kSteep},
+                     {2, 0, right / kSteep},
+                     {1, 1, left * left / kFlat},
+                     {2, 1, left * right / kFlat},
+                     {2, 2, right * right / kFlat}});
 }
 
 }
@@ -327,6 +339,15 @@ TEST_P(SolverTest, Duplicate)
     const Report &report = factored(*solver, duplicated());
     EXPECT_EQ(report.zeros.size(), 1U);
     EXPECT_EQ(report.inertia, (Inertia{.positive = 2, .negative = 1, .zero = 1}));
+}
+
+TEST_P(SolverTest, Steep)
+{
+    const auto solver = made();
+    const std::vector<Real> scale{kSteep, kFlat, kFlat};
+    const Report &report = factored(*solver, steep(0.3, 0.7), {.scale = scale});
+    EXPECT_EQ(report.claim, Report::Claim::Exact);
+    EXPECT_EQ(report.inertia, (Inertia{.positive = 1, .negative = 1, .zero = 1}));
 }
 
 TEST_P(SolverTest, Refactor)

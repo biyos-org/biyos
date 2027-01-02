@@ -20,6 +20,7 @@
 #include "linalg/residual/symmetric.hpp"
 #include "linalg/scale/scale.hpp"
 #include "linalg/shelves/shelves.hpp"
+#include "linalg/sparse/norms.hpp"
 #include "linalg/sparse/pattern.hpp"
 #include "linalg/sparse/permutation.hpp"
 #include "linalg/symbolic/analyse.hpp"
@@ -62,7 +63,7 @@ Multifrontal::Multifrontal(Bricks bricks,
                            const Threads &threads,
                            int seed)
     : bricks_(std::move(bricks)), settings_(settings), symbolic_(symbolic), shelves_(threads),
-      seed_(seed)
+      norms_(threads.pool, threads.count), seed_(seed)
 {
 }
 
@@ -114,6 +115,7 @@ void Multifrontal::do_analyse(const Pattern &pattern,
     scale_.reset(n);
     std::ranges::copy(hints.scale, scale_.d.begin());
     references_.assign(to_size(n), 0.0);
+    norms_.prepare(n, pattern.entries());
     tree_.emplace(symbolic::analyse(pattern, order_of(pattern, hints, timing), symbolic_, timing));
     children_.emplace(symbolic::parents_of(tree_->nodes));
     cut_.emplace(tree_->nodes, *children_);
@@ -144,7 +146,7 @@ void Multifrontal::do_factor(std::span<const Real> values,
                              const Deadline *deadline)
 {
     rescale(values, timing);
-    column_largest(pattern_, values, scale_.d, references_);
+    norms_.measure(pattern_, values, scale_.d, Pairing::Paired, references_);
     Job job{.tree = *tree_,
             .children = *children_,
             .entries = entries_,

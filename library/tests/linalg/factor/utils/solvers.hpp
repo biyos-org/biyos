@@ -39,9 +39,11 @@ class SolverTest : public testing::TestWithParam<Solver>
   protected:
     std::unique_ptr<linalg::LinearSolver> made() const;
 
-    const linalg::Report &factored(linalg::LinearSolver &solver, const linalg::Matrix &a)
+    const linalg::Report &factored(linalg::LinearSolver &solver,
+                                   const linalg::Matrix &a,
+                                   const linalg::Hints &hints = {})
     {
-        solver.analyse(a.pattern(), {}, timing_);
+        solver.analyse(a.pattern(), hints, timing_);
         return solver.factor(a.values(), timing_);
     }
 

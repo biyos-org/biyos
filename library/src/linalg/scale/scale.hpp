@@ -45,9 +45,4 @@ class Scaling : public Brick
     virtual void fill(const Pattern &pattern, std::span<const Real> values, Scale &scale) = 0;
 };
 
-void column_largest(const Pattern &pattern,
-                    std::span<const Real> values,
-                    std::span<const Real> scale,
-                    std::span<Real> largest);
-
 }

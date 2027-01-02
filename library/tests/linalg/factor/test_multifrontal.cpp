@@ -34,6 +34,7 @@
 #include "linalg/shelves/shelves.hpp"
 #include "linalg/sparse/block.hpp"
 #include "linalg/sparse/matrix.hpp"
+#include "linalg/sparse/norms.hpp"
 #include "linalg/sparse/pattern.hpp"
 #include "linalg/symbolic/assembly.hpp"
 #include "linalg/symbolic/flops.hpp"
@@ -91,6 +92,7 @@ using biyos::linalg::Matrix;
 using biyos::linalg::Multifrontal;
 using biyos::linalg::Native;
 using biyos::linalg::Natural;
+using biyos::linalg::Norms;
 using biyos::linalg::Ordering;
 using biyos::linalg::Part;
 using biyos::linalg::Pattern;
@@ -206,11 +208,11 @@ struct Recipe
     std::size_t threads = 1;
 };
 
-std::unique_ptr<Scaling> scaling_of(const Recipe &recipe)
+std::unique_ptr<Scaling> scaling_of(const Recipe &recipe, Pool &pool)
 {
     if (recipe.ruiz)
     {
-        return std::make_unique<Ruiz>(kSweeps, kRuizTol);
+        return std::make_unique<Ruiz>(kSweeps, kRuizTol, Norms(pool, recipe.threads));
     }
     return std::make_unique<Unscaled>();
 }
@@ -547,7 +549,7 @@ class MultifrontalTest : public testing::Test
         settings.u = recipe.u;
         settings.small = recipe.small;
         return std::make_unique<Multifrontal>(
-            Multifrontal::Bricks{.scaling = scaling_of(recipe),
+            Multifrontal::Bricks{.scaling = scaling_of(recipe, pool_),
                                  .ordering = ordering_of(recipe),
                                  .pivoting = pivoting_of(recipe),
                                  .kernel = std::move(kernel)},
@@ -745,7 +747,7 @@ TEST_F(MultifrontalTest, Scaled)
 TEST_F(MultifrontalTest, Rescaled)
 {
     const auto solver = made({.ruiz = true, .costs = kUnmerged});
-    Ruiz ruiz(kSweeps, kRuizTol);
+    Ruiz ruiz(kSweeps, kRuizTol, Norms(pool_, 1));
     std::uint64_t seed = 0;
     for (const System &system : mixed_systems())
     {
