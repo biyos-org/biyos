@@ -36,14 +36,14 @@ Shape widened(const Shape &shape, Index delays) noexcept
     return {.rows = shape.rows + delays, .columns = shape.columns + delays};
 }
 
-symbolic::Load growth_of(const symbolic::Node &planned, Index delays, const symbolic::Costs &costs)
+symbolic::Grown opened_of(const Panel &panel) noexcept
 {
-    symbolic::Node grown = planned;
-    grown.stop += delays;
-    grown.front += delays;
-    const symbolic::Load before = symbolic::load_of(planned, costs);
-    const symbolic::Load after = symbolic::load_of(grown, costs);
-    return {.factor = after.factor - before.factor, .side = after.side - before.side};
+    return {.columns = panel.summed, .front = panel.front, .closed = false};
+}
+
+symbolic::Grown closed_of(const Panel &panel) noexcept
+{
+    return {.columns = panel.count, .front = panel.front, .closed = true};
 }
 
 }
@@ -84,7 +84,8 @@ Outcome Pass::run(const Room &room)
         }
         task = join(task, node);
         const Frame frame = frame_of(node);
-        if (spent(node, frame))
+        charge(node, frame);
+        if (spent())
         {
             tally.refuse();
             return outcome(State::Spent, {}, tally);
@@ -112,13 +113,35 @@ bool Pass::halted() const
     return plan_.deadline != nullptr && plan_.deadline->reached();
 }
 
-bool Pass::spent(Index node, const Frame &frame) noexcept
+void Pass::charge(Index node, const Frame &frame) noexcept
 {
-    if (frame.delays == 0)
+    const symbolic::Costs &costs = plan_.tree.costs;
+    symbolic::Load replaced;
+    if (frame.delays > 0)
     {
-        return false;
+        const symbolic::Grown opened{.columns = frame.summed,
+                                     .front = frame.opened.rows,
+                                     .closed = false};
+        replaced.add(load_of(node_at(node), costs));
+        growth_.add(load_of(node_at(node), opened, costs));
     }
-    growth_.add(growth_of(node_at(node), frame.delays, plan_.tree.costs));
+    for (const Index child : plan_.children.of(node))
+    {
+        const Panel &panel = tools_.store.panel(child);
+        const symbolic::Node &planned = node_at(child);
+        const bool received = panel.front > planned.front;
+        const bool passed = delayed_of(panel) > 0;
+        if (received || passed)
+        {
+            replaced.add(load_of(planned, opened_of(panel), costs));
+            growth_.add(load_of(planned, closed_of(panel), costs));
+        }
+    }
+    growth_.remove(replaced);
+}
+
+bool Pass::spent() const noexcept
+{
     return growth_.total(plan_.quota.sides) > plan_.quota.growth;
 }
 

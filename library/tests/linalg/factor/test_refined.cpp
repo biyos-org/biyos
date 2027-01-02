@@ -1,5 +1,6 @@
 #include "linalg/factor/multifrontal.hpp"
 
+#include "chain.hpp"
 #include "core/env/env.hpp"
 #include "core/env/pool.hpp"
 #include "core/events/event.hpp"
@@ -51,11 +52,9 @@ using biyos::Pool;
 using biyos::Real;
 using biyos::Timing;
 using biyos::TimingTree;
-using biyos::to_index;
 using biyos::linalg::Amd;
 using biyos::linalg::Block;
 using biyos::linalg::Inertia;
-using biyos::linalg::LinearSolver;
 using biyos::linalg::Matrix;
 using biyos::linalg::Multifrontal;
 using biyos::linalg::Native;
@@ -68,6 +67,7 @@ using biyos::linalg::Threshold;
 using biyos::linalg::Unscaled;
 using biyos::linalg::symbolic::Costs;
 using biyos::test::assemble;
+using biyos::test::chained;
 using biyos::test::Entry;
 using biyos::test::kUnmerged;
 using biyos::test::Star;
@@ -450,6 +450,22 @@ TEST_F(RefinedTest, Checked)
     EXPECT_LT(climbs, kPatience);
 }
 
+TEST_F(RefinedTest, Chained)
+{
+    const Matrix a = chained({.stages = 10, .width = 40, .pivot = kSevenDigits});
+    const Block x = biyos::test::sides(a.pattern().size(), 9);
+    const auto solver = analysed(a, true, {.costs = {}});
+    solver->aim(Target::Other);
+    int climbs = 0;
+    for (int k = 0; k < kPatience; ++k)
+    {
+        climbs += factored(*solver, a).claim == Report::Claim::Perturbed ? 1 : 0;
+        solved(*solver, a, x);
+    }
+    EXPECT_GT(climbs, 0);
+    EXPECT_LT(climbs, kPatience / 4);
+}
+
 TEST_F(RefinedTest, Closed)
 {
     const Matrix a = dear();
@@ -520,6 +536,30 @@ TEST_F(RefinedTest, Threaded)
         factored(*many, a);
         EXPECT_EQ(stored_bits(many->factors()), stored_bits(one->factors()));
     }
+}
+
+TEST_F(RefinedTest, Resumed)
+{
+    const Matrix a = calm();
+    const Block x = biyos::test::sides(a.pattern().size(), 12);
+    const Deadline deadline(Lookup(env_.options()), env_.clock(), env_.interrupt());
+    env_.interrupt().request();
+    std::vector<std::string> growths;
+    for (const bool interrupted : {false, true})
+    {
+        const auto solver = analysed(a, true, {.costs = kSolving});
+        factored(*solver, a);
+        solved(*solver, a, x);
+        if (interrupted)
+        {
+            solver->factor(a.values(), timing_, &deadline);
+        }
+        events_.clear();
+        factored(*solver, faint());
+        growths.push_back(field(kOver, "growth"));
+    }
+    EXPECT_FALSE(growths.front().empty());
+    EXPECT_EQ(growths.front(), growths.back());
 }
 
 TEST_F(RefinedTest, Interrupted)

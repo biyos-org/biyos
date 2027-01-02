@@ -242,8 +242,8 @@ Outcome Shelves::pass(const Job &job, Index shelf, Lane &lane, Kernel &kernel, n
 
 numeric::Quota Shelves::left_of(const numeric::Quota &quota) const noexcept
 {
-    const Offset used = (std::min)(growth().total(quota.sides), quota.growth);
-    return {.growth = quota.growth - used, .sides = quota.sides};
+    const Offset used = growth().total(quota.sides);
+    return {.growth = symbolic::saturated_difference(quota.growth, used), .sides = quota.sides};
 }
 
 Shelves::Lane &Shelves::lane_of(std::size_t task, std::size_t worker) noexcept

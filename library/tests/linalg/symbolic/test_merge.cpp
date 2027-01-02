@@ -37,6 +37,7 @@ using biyos::linalg::symbolic::Counts;
 using biyos::linalg::symbolic::extra_of;
 using biyos::linalg::symbolic::flops_of;
 using biyos::linalg::symbolic::fundamental;
+using biyos::linalg::symbolic::Grown;
 using biyos::linalg::symbolic::kRoot;
 using biyos::linalg::symbolic::Load;
 using biyos::linalg::symbolic::load_of;
@@ -59,6 +60,10 @@ using biyos::test::postordered;
 
 constexpr Offset kFill = 1000000;
 constexpr Offset kEndless = (std::numeric_limits<Offset>::max)();
+constexpr Costs kSummed{.front = 10, .block = 1, .addition = 1, .fill = 3, .solve = 2};
+constexpr Node kSingle{.start = 0, .stop = 1, .front = 4, .parent = kRoot, .pending = true};
+constexpr Node kPair{.start = 0, .stop = 2, .front = 5, .parent = kRoot, .pending = true};
+constexpr Offset kSum = 6;
 
 struct Analysed
 {
@@ -72,6 +77,12 @@ Analysed analysed(const Pattern &pattern, const Permutation &permutation)
     Supernodes supernodes = fundamental(exact.parent, exact.columns);
     return {.supernodes = std::move(supernodes),
             .counts = {.rows = std::move(exact.rows), .columns = std::move(exact.columns)}};
+}
+
+Offset unsummed(const Grown &grown)
+{
+    const Node node{.start = 0, .stop = grown.columns, .front = grown.front, .parent = kRoot};
+    return load_of(node, kSummed).factor;
 }
 
 std::vector<Index> identity_of(Index size)
@@ -453,6 +464,24 @@ TEST(MergeTest, Factor)
     const Node single{.start = 4, .stop = 5, .front = 4, .parent = kRoot, .pending = true};
     const Offset once = flops_of(single) + 1000 + 100 * 4 + 2 * below;
     EXPECT_EQ(load_of(single, costs).factor, once);
+}
+
+TEST(MergeTest, Opened)
+{
+    const Grown opened{.columns = 3, .front = 6, .closed = false};
+    EXPECT_EQ(load_of(kSingle, opened, kSummed).factor, unsummed(opened));
+    EXPECT_EQ(load_of(kPair, opened, kSummed).factor, unsummed(opened) + kSum);
+}
+
+TEST(MergeTest, Closed)
+{
+    for (const Index columns : {0, 1, 2})
+    {
+        const Grown closed{.columns = columns, .front = 6, .closed = true};
+        const Offset sum = columns > 1 ? kSum : 0;
+        EXPECT_EQ(load_of(kSingle, closed, kSummed).factor, unsummed(closed) + sum);
+        EXPECT_EQ(load_of(kPair, closed, kSummed).factor, unsummed(closed) + kSum);
+    }
 }
 
 TEST(MergeTest, Side)

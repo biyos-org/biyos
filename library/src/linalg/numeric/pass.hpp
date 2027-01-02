@@ -113,7 +113,8 @@ class Pass
     };
 
     bool halted() const;
-    bool spent(Index node, const Frame &frame) noexcept;
+    void charge(Index node, const Frame &frame) noexcept;
+    bool spent() const noexcept;
     Outcome outcome(State state, const Room &need, const Tally &tally) const noexcept;
     Index join(Index task, Index node);
     bool owns(Index node) const noexcept;

@@ -26,7 +26,6 @@ using symbolic::saturated_sum;
 void Climb::prepare(const Pattern &pattern, const symbolic::Tree &tree, int seed)
 {
     planned_ = symbolic::load_of(tree.nodes, tree.costs);
-    load_.reset();
     ladder_.prepare(planned_);
     check_.prepare(pattern.size(), seed);
     residue_.prepare(pattern.size(), pattern.entries());
@@ -42,10 +41,8 @@ void Climb::run(const Attempt &attempt)
     {
         strict(attempt, {});
     }
-    if (attempt.shelves.tally().claim != Report::Claim::None)
-    {
-        load_ = load_of(attempt.shelves);
-    }
+    const bool made = attempt.shelves.tally().claim != Report::Claim::None;
+    load_ = made ? std::optional(load_of(attempt.shelves)) : std::nullopt;
 }
 
 void Climb::settle()
@@ -54,7 +51,6 @@ void Climb::settle()
     {
         ladder_.serve(sides_, saturated_product(load_->side, passes_));
     }
-    load_.reset();
     sides_ = 0;
     passes_ = 0;
     corrections_ = 0;

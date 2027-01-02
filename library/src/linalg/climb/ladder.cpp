@@ -10,22 +10,14 @@
 #include <cmath>
 #include <numeric>
 #include <optional>
+#include <utility>
 
 namespace biyos::linalg
 {
 
+using symbolic::saturated_difference;
 using symbolic::saturated_product;
 using symbolic::saturated_sum;
-
-namespace
-{
-
-Offset over(Offset work, Offset least) noexcept
-{
-    return work - (std::min)(work, least);
-}
-
-}
 
 void Ladder::Recent::add(Offset cost) noexcept
 {
@@ -44,19 +36,30 @@ void Ladder::prepare(const symbolic::Load &planned) noexcept
     planned_ = planned;
 }
 
-void Ladder::serve(Index sides, Offset solves) noexcept
+void Ladder::serve(Index sides, Offset paid) noexcept
+{
+    count(sides);
+    if (weak_ && sides > 0)
+    {
+        side_.add(paid / sides);
+    }
+    const Offset cost = weak_ ? saturated_sum(work_, paid) : strict_.total(sides);
+    waste_ = saturated_sum(waste_, saturated_difference(cost, planned_.total(sides)));
+}
+
+void Ladder::count(Index sides) noexcept
 {
     if (sides > 0)
     {
-        sides_ = (sides + idle_) / (1 + idle_);
+        asked_ = sides;
+        gap_ = std::exchange(idle_, 0);
     }
-    if (weak_ && sides > 0)
+    else
     {
-        side_.add(solves / sides);
+        ++idle_;
     }
-    idle_ = sides > 0 ? 0 : idle_ + 1;
-    const Offset cost = weak_ ? saturated_sum(work_, solves) : strict_.total(sides);
-    waste_ = saturated_sum(waste_, over(cost, planned_.total(sides)));
+    const Offset idle = (std::max)(gap_, idle_);
+    sides_ = (asked_ + idle) / (1 + idle);
 }
 
 void Ladder::weigh(const symbolic::Load &strict) noexcept
@@ -69,6 +72,10 @@ void Ladder::weigh(const symbolic::Load &strict) noexcept
 
 void Ladder::climbed(Offset work, bool trusted) noexcept
 {
+    if (trusted && losses_ > 0)
+    {
+        good_ = {};
+    }
     Recent &costs = trusted ? good_ : bad_;
     costs.add(work);
     streak_ = trusted == trusted_ ? streak_ + 1 : 1;
@@ -90,7 +97,7 @@ Offset Ladder::price() const noexcept
 
 numeric::Quota Ladder::quota() const noexcept
 {
-    return {.growth = over(price(), planned_.total(sides_)), .sides = sides_};
+    return {.growth = saturated_difference(price(), planned_.total(sides_)), .sides = sides_};
 }
 
 bool Ladder::dear() const noexcept
@@ -115,7 +122,7 @@ Offset Ladder::stake() const noexcept
 
 Offset Ladder::gain() const noexcept
 {
-    return over(strict_.total(sides_), climb());
+    return saturated_difference(strict_.total(sides_), climb());
 }
 
 Offset Ladder::patience() const noexcept
@@ -135,14 +142,14 @@ std::optional<Real> Ladder::next(Real weak, std::optional<Real> drift, Real u) n
     const Real second = std::sqrt(Tolerances::half_digits(1.0) * u);
     if (weak < second)
     {
-        before_ = drift;
+        drift_ = drift;
         const Real fall = fall_.value_or(weak / second);
         const bool reached = !drift || *drift * fall <= kLimit;
         return reached ? std::optional(second) : std::nullopt;
     }
-    if (drift && before_)
+    if (drift && drift_)
     {
-        fall_ = *drift / *before_;
+        fall_ = *drift / *drift_;
     }
     return std::nullopt;
 }

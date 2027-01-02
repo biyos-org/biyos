@@ -63,17 +63,25 @@ Offset closing_of(Index below, bool pending, const Costs &costs) noexcept
     return saturated_sum(costs.front, saturated_product(entry, triangle_of(below)));
 }
 
-Offset summing_of(const Node &node, const Costs &costs) noexcept
+Node resized(const Node &planned, const Grown &grown) noexcept
 {
-    const bool summed = node.pending && node.columns() > 1;
-    return summed ? saturated_product(costs.addition, triangle_of(node.contribution())) : 0;
+    Node node = planned;
+    node.stop = node.start + grown.columns;
+    node.front = grown.front;
+    return node;
+}
+
+Offset summing_of(const Node &planned, const Grown &grown, const Costs &costs) noexcept
+{
+    const Index pivots = (std::max)(planned.columns(), grown.closed ? grown.columns : 0);
+    const bool summed = planned.pending && pivots > 1;
+    return summed ? saturated_product(costs.addition, triangle_of(planned.contribution())) : 0;
 }
 
 Offset factoring_of(const Node &node, Offset entries, const Costs &costs) noexcept
 {
     const Offset eliminated = saturated_sum(flops_of(node), saturated_product(costs.fill, entries));
-    const Offset closed = closing_of(node.contribution(), node.pending, costs);
-    return saturated_sum(eliminated, saturated_sum(closed, summing_of(node, costs)));
+    return saturated_sum(eliminated, closing_of(node.contribution(), node.pending, costs));
 }
 
 Offset solving_of(Index front, Offset entries, const Costs &costs) noexcept
@@ -193,16 +201,29 @@ void Load::add(const Load &load) noexcept
     side = saturated_sum(side, load.side);
 }
 
+void Load::remove(const Load &load) noexcept
+{
+    factor = saturated_difference(factor, load.factor);
+    side = saturated_difference(side, load.side);
+}
+
 Offset Load::total(Offset sides) const noexcept
 {
     return saturated_sum(factor, saturated_product(side, sides));
 }
 
+Load load_of(const Node &planned, const Grown &grown, const Costs &costs) noexcept
+{
+    const Node node = resized(planned, grown);
+    const Offset entries = triangle_of(node.front) - triangle_of(node.contribution());
+    const Offset factoring = factoring_of(node, entries, costs);
+    return {.factor = saturated_sum(factoring, summing_of(planned, grown, costs)),
+            .side = solving_of(node.front, entries, costs)};
+}
+
 Load load_of(const Node &node, const Costs &costs) noexcept
 {
-    const Offset entries = triangle_of(node.front) - triangle_of(node.contribution());
-    return {.factor = factoring_of(node, entries, costs),
-            .side = solving_of(node.front, entries, costs)};
+    return load_of(node, {.columns = node.columns(), .front = node.front, .closed = true}, costs);
 }
 
 Load load_of(std::span<const Node> nodes, const Costs &costs) noexcept

@@ -17,6 +17,7 @@ using biyos::Index;
 using biyos::Offset;
 using biyos::linalg::symbolic::kRoot;
 using biyos::linalg::symbolic::Node;
+using biyos::linalg::symbolic::saturated_difference;
 using biyos::linalg::symbolic::share_of;
 using biyos::linalg::symbolic::Statistics;
 using biyos::linalg::symbolic::statistics_of;
@@ -84,6 +85,13 @@ TEST(StatisticTest, Share)
     EXPECT_EQ(share_of(4, 0.25), 1);
     EXPECT_EQ(share_of(Offset{13}, 0.0), Offset{0});
     EXPECT_EQ(share_of(4, 0.0), 0);
+}
+
+TEST(StatisticTest, Difference)
+{
+    EXPECT_EQ(saturated_difference(30, 13), 17);
+    EXPECT_EQ(saturated_difference(13, 30), 0);
+    EXPECT_EQ(saturated_difference(kMost, kMost), 0);
 }
 
 TEST(StatisticTest, Saturated)
