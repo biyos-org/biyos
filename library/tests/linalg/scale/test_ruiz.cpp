@@ -46,6 +46,7 @@ using biyos::linalg::Ruiz;
 using biyos::linalg::Scale;
 using biyos::test::assemble;
 using biyos::test::chain;
+using biyos::test::dense_of;
 using biyos::test::failure;
 using biyos::test::linalg_env;
 using biyos::test::normal;
@@ -95,6 +96,14 @@ Matrix underflow()
                      {.row = 3, .column = 3, .value = 0.0},
                      {.row = 4, .column = 3, .value = std::numeric_limits<Real>::denorm_min()},
                      {.row = 4, .column = 4, .value = 1e308}});
+}
+
+Matrix denormal()
+{
+    return assemble(2,
+                    {{.row = 0, .column = 0, .value = 1e-310},
+                     {.row = 1, .column = 0, .value = 1e-312},
+                     {.row = 1, .column = 1, .value = 1e-315}});
 }
 
 const Lookup &defaults()
@@ -227,6 +236,13 @@ TEST(RuizTest, Extreme)
     const std::vector<Real> relative{scale.d[0] / 1e-150, scale.d[1] / 1e-150, scale.d[2] / 1e300};
     EXPECT_TRUE(std::ranges::all_of(scale.d, normal));
     EXPECT_TRUE(close(relative, std::vector<Real>{1.0, 1.0, 1.0}));
+}
+
+TEST(RuizTest, Denormal)
+{
+    Ruiz ruiz = made(default_sweeps(), default_tolerance());
+    const Scale scale = scaled(ruiz, denormal());
+    EXPECT_TRUE(balanced(norms_of(dense_of(denormal()), scale.d), default_tolerance()));
 }
 
 TEST(RuizTest, Unprepared)
