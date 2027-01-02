@@ -13,6 +13,7 @@
 
 #include <gtest/gtest.h>
 
+#include <algorithm>
 #include <atomic>
 #include <cstddef>
 #include <cstdint>
@@ -36,6 +37,7 @@ using biyos::linalg::Kernel;
 using biyos::linalg::kStrips;
 using biyos::linalg::kTile;
 using biyos::linalg::kWide;
+using biyos::linalg::lanes_of;
 using biyos::linalg::Native;
 using biyos::linalg::Rows;
 using biyos::linalg::Shape;
@@ -58,6 +60,7 @@ using biyos::test::views_of;
 constexpr std::uint64_t kSeed = 13;
 constexpr std::size_t kThreads[] = {1, 2, 8};
 constexpr std::size_t kPool = 8;
+constexpr Index kMost = 90;
 
 struct Product
 {
@@ -79,6 +82,21 @@ constexpr Product kUpdates[] = {
     {{7, kWide - 1}, 4},
     {{0, 300}, 2},
 };
+
+Shape square(Index strips)
+{
+    return {strips * kTile, strips * kTile};
+}
+
+Index ended(Index strips, std::size_t lanes)
+{
+    std::vector<Index> busy(lanes, 0);
+    for (Index height = strips; height > 0; --height)
+    {
+        *std::ranges::min_element(busy) += height;
+    }
+    return *std::ranges::max_element(busy);
+}
 
 using Multiply = void (Kernel::*)(Tile<Real>, Tile<const Real>, Tile<const Real>);
 
@@ -272,6 +290,28 @@ TEST_F(TiledTest, Bounded)
     tiled.update(tile_of(target), tile_of(l), tile_of(w));
     EXPECT_EQ(probe.runs(), to_size(strips));
     EXPECT_LE(probe.seen(), kStrips);
+}
+
+TEST_F(TiledTest, Needed)
+{
+    EXPECT_EQ(lanes_of({1, 1}), 1U);
+    EXPECT_EQ(lanes_of(square(1)), 1U);
+    EXPECT_EQ(lanes_of(square(5)), 3U);
+    EXPECT_EQ(lanes_of(square(16)), 9U);
+    EXPECT_EQ(lanes_of({7 * kTile + 2, 6 * kTile}), 4U);
+    EXPECT_EQ(lanes_of({6 * kTile, 4 * kTile}), 3U);
+    EXPECT_EQ(lanes_of({400 * kTile, 16 * kTile}), 16U);
+}
+
+TEST_F(TiledTest, Busy)
+{
+    for (Index strips = 2; strips <= kMost; ++strips)
+    {
+        SCOPED_TRACE(strips);
+        const std::size_t lanes = lanes_of(square(strips));
+        EXPECT_EQ(ended(strips, lanes), strips);
+        EXPECT_GT(ended(strips, lanes - 1), strips);
+    }
 }
 
 TEST_F(TiledTest, Refused)

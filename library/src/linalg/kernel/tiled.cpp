@@ -80,6 +80,13 @@ Index bands_of(const Absorption &absorption) noexcept
 
 }
 
+std::size_t lanes_of(Shape target) noexcept
+{
+    const Offset strips = tiles_of(target.columns);
+    const Offset idle = kTile * strips * (strips - 1) / (2 * Offset{target.rows});
+    return to_size(strips - idle);
+}
+
 Tiled::Tiled(Kernel &inner, Pool &pool, std::size_t threads) noexcept
     : inner_(inner), pool_(pool), threads_(threads)
 {

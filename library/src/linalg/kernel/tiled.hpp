@@ -16,6 +16,8 @@ namespace biyos::linalg
 constexpr Index kWide = 256;
 constexpr std::size_t kStrips = 4;
 
+std::size_t lanes_of(Shape target) noexcept;
+
 class Tiled final : public Kernel
 {
   public:
