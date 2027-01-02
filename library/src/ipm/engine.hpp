@@ -228,7 +228,6 @@ class Engine
     const Registry &registry_;
     const Lookup &lookup_;
     Stopping preset_;
-    Stopping aim_;
     stopping::Misses misses_ = stopping::Misses::Excused;
     stopping::Policy policy_;
     stopping::Record record_;
@@ -255,6 +254,7 @@ class Engine
     Length row_length_;
     bool affine_;
     bool exited_ = false;
+    bool pursuing_ = false;
     bool unsettled_ = false;
     bool refused_ = false;
     bool restored_ = false;

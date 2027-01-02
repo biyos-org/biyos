@@ -128,7 +128,7 @@ Engine::Engine(Form &form,
             {*roles_.kkt, *roles_.step},
             timing),
       recorder_(form, blocks_, tolerances_), registry_(registry), lookup_(lookup), preset_(preset),
-      aim_(preset), policy_(registry, lookup, slots), u_(to_size(blocks_.size())), du_(u_.size()),
+      policy_(registry, lookup, slots), u_(to_size(blocks_.size())), du_(u_.size()),
       former_{.lambda = std::vector<Real>(iterate_.lambda.size()),
               .w = std::vector<Real>(u_.size())},
       response_(blocks_), limit_(lookup.get_int(Option::IterationLimit)),
@@ -281,7 +281,7 @@ bool Engine::ended()
     {
         return true;
     }
-    if (!fallback_.held())
+    if (!pursuing_)
     {
         keep();
     }
@@ -475,7 +475,7 @@ void Engine::keep()
 
 void Engine::sharpen()
 {
-    aim_ = Stopping::Gap;
+    pursuing_ = true;
     measures_ = measured();
 }
 
@@ -555,7 +555,7 @@ void Engine::check()
 stopping::Measures Engine::measured() const
 {
     const Timer timer(timing_.stream, timing_.tree, "ipm", "measures");
-    return stopping::measures(record_, tolerances_, aim_);
+    return stopping::measures(record_, tolerances_, pursuing_ ? Stopping::Gap : preset_);
 }
 
 bool Engine::advanced()
@@ -641,7 +641,7 @@ bool Engine::searched(std::span<const Real> hessian)
 bool Engine::escaped(std::string_view text)
 {
     discount();
-    if (fallback_.held() || settled() || rounded())
+    if (pursuing_ || settled() || rounded())
     {
         return false;
     }
@@ -998,7 +998,7 @@ Real Engine::stationarity()
 
 bool Engine::restored(std::string_view text)
 {
-    if (fallback_.held() || feasible() || recovery() == nullptr)
+    if (pursuing_ || feasible() || recovery() == nullptr)
     {
         stuck(std::string(text));
         return false;
