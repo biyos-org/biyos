@@ -25,6 +25,7 @@ constexpr Real kCeiling = 0x1p-6;
 constexpr Real kReach = Ladder::kLimit * (kSecond / kFirst);
 constexpr Offset kPlanned = 1000;
 constexpr Offset kSide = 100;
+constexpr int kPatience = 1000;
 
 Ladder prepared()
 {
@@ -49,7 +50,7 @@ void climb(Ladder &ladder, Offset work)
 int climbs(Ladder &ladder, Offset work)
 {
     int count = 0;
-    while (ladder.dear())
+    while (ladder.dear() && count < kPatience)
     {
         climb(ladder, work);
         ++count;
@@ -60,7 +61,7 @@ int climbs(Ladder &ladder, Offset work)
 int factors(Ladder &ladder, Offset work)
 {
     int count = 0;
-    while (!ladder.dear())
+    while (!ladder.dear() && count < kPatience)
     {
         ladder.weigh({.factor = work});
         ladder.serve(0, 0);
