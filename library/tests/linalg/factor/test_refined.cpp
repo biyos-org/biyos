@@ -540,6 +540,30 @@ TEST_F(RefinedTest, Threaded)
     }
 }
 
+TEST_F(RefinedTest, Resumed)
+{
+    const Matrix a = calm();
+    const Block x = biyos::test::sides(a.pattern().size(), 12);
+    const Deadline deadline(Lookup(env_.options()), env_.clock(), env_.interrupt());
+    env_.interrupt().request();
+    std::vector<std::string> growths;
+    for (const bool interrupted : {false, true})
+    {
+        const auto solver = analysed(a, true, {.costs = kSolving});
+        factored(*solver, a);
+        solved(*solver, a, x);
+        if (interrupted)
+        {
+            solver->factor(a.values(), timing_, &deadline);
+        }
+        events_.clear();
+        factored(*solver, faint());
+        growths.push_back(field(kOver, "growth"));
+    }
+    EXPECT_FALSE(growths.front().empty());
+    EXPECT_EQ(growths.front(), growths.back());
+}
+
 TEST_F(RefinedTest, Interrupted)
 {
     const Matrix a = dear();
