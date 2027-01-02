@@ -75,7 +75,7 @@ Pattern waiting(Index size)
     return linked(rows.last, links);
 }
 
-Pattern turns(Index size)
+Pattern turns(Index size, bool braced)
 {
     const Range twins = after({}, size);
     const Range slacks = after(twins, size);
@@ -88,6 +88,10 @@ Pattern turns(Index size)
     fill(links, {core.first, far.last});
     join(links, last, far);
     join(links, far, slacks);
+    if (braced)
+    {
+        join(links, far, twins);
+    }
     join(links, rows, twins);
     join(links, cuts, core);
     for (Index i = 0; i < size; ++i)
@@ -117,5 +121,10 @@ TEST(ReadTest, Waiting)
 
 TEST(ReadTest, Turns)
 {
-    EXPECT_LE(reads_of(turns(40)), 4 * reads_of(turns(20)));
+    EXPECT_LE(reads_of(turns(40, false)), 4 * reads_of(turns(20, false)));
+}
+
+TEST(ReadTest, Braced)
+{
+    EXPECT_LE(reads_of(turns(60, true)), 4 * reads_of(turns(30, true)));
 }

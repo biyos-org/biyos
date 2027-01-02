@@ -186,13 +186,20 @@ void Elimination::absorb(Index pivot)
             element = next;
         }
     }
-    watches_.watch(pivot, graph_.list(pivot).front());
+    const std::span<const Index> nodes = graph_.list(pivot);
+    watches_.add(pivot, nodes.front(), nodes.back());
 }
 
 void Elimination::inspect(Index pivot, Index element)
 {
     if (graph_.state(element) != State::Element)
     {
+        return;
+    }
+    const Index spare = watches_.spare(element);
+    if (outside(spare))
+    {
+        watches_.watch(element, spare);
         return;
     }
     Index inner = 0;

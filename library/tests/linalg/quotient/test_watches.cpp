@@ -41,6 +41,30 @@ TEST(WatchTest, Take)
     EXPECT_EQ(taken(watches, 0), Nodes{});
 }
 
+TEST(WatchTest, Spare)
+{
+    Watches watches;
+    watches.prepare(6);
+    watches.add(0, 3, 5);
+    EXPECT_EQ(watches.spare(0), 5);
+    watches.take(3);
+    watches.watch(0, 4);
+    EXPECT_EQ(watches.spare(0), 3);
+    EXPECT_EQ(taken(watches, 4), Nodes{0});
+}
+
+TEST(WatchTest, MoveSpare)
+{
+    Watches watches;
+    watches.prepare(6);
+    watches.add(0, 3, 5);
+    watches.move(3, 4);
+    EXPECT_EQ(watches.spare(0), 5);
+    watches.take(4);
+    watches.watch(0, 2);
+    EXPECT_EQ(watches.spare(0), 4);
+}
+
 TEST(WatchTest, Move)
 {
     Watches watches;
