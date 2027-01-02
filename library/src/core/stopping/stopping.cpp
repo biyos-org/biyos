@@ -581,20 +581,25 @@ Check gap_of(const Record &record, const Tolerances &tolerances) noexcept
     return check;
 }
 
+bool closes(Real objective, Real bound, Real sense, const Tolerances &tolerances) noexcept
+{
+    if (!std::isfinite(bound))
+    {
+        return false;
+    }
+    Record record;
+    record.gap = inside(sense * (objective - bound));
+    record.scales.objective = objective;
+    return gap_of(record, tolerances).verdict == Verdict::Passed;
+}
+
 void prove(Report &report,
            Real objective,
            Real bound,
            Real sense,
            const Tolerances &tolerances) noexcept
 {
-    if (!converged(report) || !std::isfinite(bound))
-    {
-        return;
-    }
-    Record record;
-    record.gap = inside(sense * (objective - bound));
-    record.scales.objective = objective;
-    if (gap_of(record, tolerances).verdict == Verdict::Passed)
+    if (converged(report) && closes(objective, bound, sense, tolerances))
     {
         report.status = TerminationStatus::Optimal;
         report.claim = Claim::Global;
