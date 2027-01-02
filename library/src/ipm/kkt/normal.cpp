@@ -288,6 +288,11 @@ std::optional<linalg::Refinement> Normal::do_refine(const Residuals &residuals,
         .refine(residuals, leeway, mu, linalg::Operator(system), inverse, direction, timing);
 }
 
+void Normal::do_invert(linalg::LinearSolver &, Iterate &direction, Timing timing)
+{
+    refiner_.invert(linalg::Inverse(eliminated_), direction, timing);
+}
+
 void Normal::eliminate(std::span<Real> y, Timing timing)
 {
     const std::span<Real> xs = y.first(pivots_.size());

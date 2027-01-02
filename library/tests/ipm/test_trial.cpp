@@ -403,6 +403,32 @@ TEST_F(LineTest, Slope)
     EXPECT_DOUBLE_EQ(slope.objective, -1.5);
 }
 
+TEST_F(LineTest, Arc)
+{
+    factor();
+    const Real theta = scene.line.current(kMu).theta;
+    const Corrected whole = scene.line.arc(scene.direction, kAlpha, kMu);
+    const Iterate move = scene.line.correction();
+    const Corrected half = scene.line.arc(scene.direction, 0.5 * kAlpha, kMu);
+    EXPECT_EQ(whole.lengths.primal, 1.0);
+    EXPECT_EQ(half.lengths.primal, 1.0);
+    EXPECT_LT(std::abs(half.measures.theta - theta), 0.3 * std::abs(whole.measures.theta - theta));
+    EXPECT_LT(std::abs(whole.measures.theta - theta),
+              0.5 * std::abs(scene.line.at(kAlpha).theta - theta));
+    const Scene there = at(moved(move, 1.0), timing);
+    EXPECT_DOUBLE_EQ(there.values.objective, whole.measures.objective);
+}
+
+TEST_F(LineTest, Blocked)
+{
+    factor();
+    Iterate far = along(form, blocks);
+    far.x = {0.0, -10.0};
+    const Corrected point = scene.line.arc(far, 1.0, kMu);
+    EXPECT_LT(point.lengths.primal, 1.0);
+    EXPECT_TRUE(std::isfinite(point.measures.barrier));
+}
+
 TEST_F(LineTest, Corrected)
 {
     factor();

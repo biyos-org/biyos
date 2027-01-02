@@ -8,6 +8,7 @@
 #include "ipm/form/iterate.hpp"
 #include "ipm/form/layout.hpp"
 #include "ipm/kkt/kkt.hpp"
+#include "linalg/vector/draw.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -45,12 +46,6 @@ Real pushed(Real value, Real lower, Real upper) noexcept
 {
     const Span span = inner(lower, upper);
     return (std::max)(span.low, (std::min)(value, span.high));
-}
-
-Real drawn(std::mt19937_64 &draws) noexcept
-{
-    constexpr int kSpare = 11;
-    return static_cast<Real>(draws() >> kSpare) * 0x1p-53;
 }
 
 Real moved(Real value, Real lower, Real upper, Real share) noexcept
@@ -96,7 +91,7 @@ void Start::scatter(const Form &form, int seed, Iterate &iterate, Timing timing)
     const Box &box = form.relaxed().x;
     for (std::size_t j = 0; j < iterate.x.size(); ++j)
     {
-        iterate.x[j] = moved(iterate.x[j], box.lower[j], box.upper[j], drawn(draws));
+        iterate.x[j] = moved(iterate.x[j], box.lower[j], box.upper[j], linalg::drawn(draws));
     }
 }
 

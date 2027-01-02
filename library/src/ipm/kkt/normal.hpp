@@ -78,6 +78,7 @@ class Normal final : public Kkt
                                                 linalg::LinearSolver &solver,
                                                 Iterate &direction,
                                                 Timing timing) override;
+    void do_invert(linalg::LinearSolver &solver, Iterate &direction, Timing timing) override;
 
     void analyse(linalg::LinearSolver &solver, Timing timing);
     void load(const Iterate &iterate, const Values &values, std::span<const Real> hessian);

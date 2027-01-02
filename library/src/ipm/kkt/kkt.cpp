@@ -105,6 +105,15 @@ Newton Kkt::refine(const Residuals &residuals, Real mu, Iterate &direction, Timi
     return newton_;
 }
 
+void Kkt::invert(Iterate &direction, Timing timing)
+{
+    const Timer timer(timing.stream, timing.tree, "ipm", "invert");
+    require(Stage::Factored, "invert", "factor");
+    solver_->aim(linalg::Target::Other);
+    do_invert(*solver_, direction, timing);
+    solver_->aim(target_);
+}
+
 void Kkt::require(Stage stage, std::string_view operation, std::string_view after) const
 {
     check_prepared(solver_ != nullptr, "kkt", operation);
@@ -149,7 +158,8 @@ void Kkt::tell(Delta kept) noexcept
 {
     const Delta &delta = newton_.delta;
     const bool same = identical(kept.w, delta.w) && identical(kept.c, delta.c);
-    solver_->aim(same ? linalg::Target::Factored : linalg::Target::Other);
+    target_ = same ? linalg::Target::Factored : linalg::Target::Other;
+    solver_->aim(target_);
 }
 
 void Kkt::record(const std::optional<linalg::Refinement> &refinement) noexcept

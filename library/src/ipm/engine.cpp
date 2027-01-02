@@ -128,7 +128,7 @@ Engine::Engine(Form &form,
             {*roles_.kkt, *roles_.step},
             timing),
       recorder_(form, blocks_, tolerances_), registry_(registry), lookup_(lookup), preset_(preset),
-      aim_(preset), policy_(registry, lookup, slots), u_(to_size(blocks_.size())), du_(u_.size()),
+      policy_(registry, lookup, slots), u_(to_size(blocks_.size())), du_(u_.size()),
       former_{.lambda = std::vector<Real>(iterate_.lambda.size()),
               .w = std::vector<Real>(u_.size())},
       response_(blocks_), limit_(lookup.get_int(Option::IterationLimit)),
@@ -281,7 +281,7 @@ bool Engine::ended()
     {
         return true;
     }
-    if (!fallback_.held())
+    if (!pursuing_)
     {
         keep();
     }
@@ -475,7 +475,7 @@ void Engine::keep()
 
 void Engine::sharpen()
 {
-    aim_ = Stopping::Gap;
+    pursuing_ = true;
     measures_ = measured();
 }
 
@@ -555,7 +555,7 @@ void Engine::check()
 stopping::Measures Engine::measured() const
 {
     const Timer timer(timing_.stream, timing_.tree, "ipm", "measures");
-    return stopping::measures(record_, tolerances_, aim_);
+    return stopping::measures(record_, tolerances_, pursuing_ ? Stopping::Gap : preset_);
 }
 
 bool Engine::advanced()
@@ -604,6 +604,7 @@ bool Engine::ended(Factoring factoring)
         check();
         return true;
     case Factoring::Failed:
+        fail("the KKT matrix is not finite");
         return true;
     }
     return true;
@@ -640,7 +641,7 @@ bool Engine::searched(std::span<const Real> hessian)
 bool Engine::escaped(std::string_view text)
 {
     discount();
-    if (fallback_.held() || settled() || rounded())
+    if (pursuing_ || settled() || rounded())
     {
         return false;
     }
@@ -682,7 +683,8 @@ Engine::Factoring Engine::strengthened(std::span<const Real> hessian)
     {
         return factoring;
     }
-    return directed() ? Factoring::Done : Factoring::Failed;
+    direction_ = probe_.direction(progress_.mu);
+    return all_finite(direction_) ? Factoring::Done : Factoring::Unsolved;
 }
 
 Engine::Factoring Engine::factored(std::span<const Real> hessian, Delta delta)
@@ -717,7 +719,6 @@ Engine::Factoring Engine::factored(std::span<const Real> hessian, Delta delta)
         }
         delta = *retried;
     }
-    fail("the KKT matrix is not finite");
     return Factoring::Failed;
 }
 
@@ -997,7 +998,7 @@ Real Engine::stationarity()
 
 bool Engine::restored(std::string_view text)
 {
-    if (fallback_.held() || feasible() || recovery() == nullptr)
+    if (pursuing_ || feasible() || recovery() == nullptr)
     {
         stuck(std::string(text));
         return false;
@@ -1122,12 +1123,17 @@ void Engine::leave()
     recovery_->recover(direction_.x, direction_.s);
     std::ranges::transform(direction_.x, iterate_.x, direction_.x.begin(), std::minus<>());
     std::ranges::transform(direction_.s, iterate_.s, direction_.s.begin(), std::minus<>());
+    const Real dual = respond();
+    move(iterate_, direction_, {.primal = 0.0, .rows = 0.0, .bounds = dual});
+    recovery_->recover(iterate_.x, iterate_.s);
+    moved({.lengths = {.primal = 1.0, .dual = dual}, .trials = 0}, 0);
+}
+
+Real Engine::respond()
+{
     blocks_.apply(direction_.x, direction_.s, du_);
     response_.dual(u_, iterate_.w, du_, progress_.mu, direction_.w);
-    const Lengths lengths = roles_.step->lengths(iterate_, direction_, progress_.mu, timing_);
-    move(iterate_, direction_, {.primal = 0.0, .rows = 0.0, .bounds = lengths.dual});
-    recovery_->recover(iterate_.x, iterate_.s);
-    moved({.lengths = {.primal = 1.0, .dual = lengths.dual}, .trials = 0}, 0);
+    return roles_.step->lengths(iterate_, direction_, progress_.mu, timing_).dual;
 }
 
 void Engine::widen()

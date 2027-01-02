@@ -35,11 +35,6 @@ Noisy theta_of(const Measures &measures) noexcept
     return {.value = measures.theta, .noise = measures.noise.theta};
 }
 
-Noisy phi_of(const Measures &measures, Real mu) noexcept
-{
-    return {.value = measures.objective + mu * measures.barrier, .noise = measures.noise.phi};
-}
-
 Noisy objective_of(const Measures &measures) noexcept
 {
     return {.value = measures.objective, .noise = measures.noise.phi};

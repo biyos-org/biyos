@@ -22,6 +22,7 @@ class Spy final : public linalg::LinearSolver
     std::vector<std::int8_t> signs;
     std::vector<Real> values;
     bool refined = false;
+    std::vector<linalg::Target> solves;
 
   private:
     void do_analyse(const linalg::Pattern &,
@@ -40,7 +41,7 @@ class Spy final : public linalg::LinearSolver
         values.assign(matrix.begin(), matrix.end());
         report.claim = linalg::Report::Claim::Exact;
     }
-    void do_solve(linalg::Part, linalg::Tile<Real>, Timing) override {}
+    void do_solve(linalg::Part, linalg::Tile<Real>, Timing) override { solves.push_back(target()); }
     bool do_improve() override { return false; }
 };
 

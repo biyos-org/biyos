@@ -450,6 +450,7 @@ biyos_add_test(test_linalg
     linalg/vector/test_axpy.cpp
     linalg/vector/test_blend.cpp
     linalg/vector/test_dot.cpp
+    linalg/vector/test_draw.cpp
     linalg/vector/test_norm.cpp
     linalg/utils/draws.cpp
     linalg/utils/elimination/elimination.cpp

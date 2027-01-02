@@ -84,6 +84,13 @@ std::optional<linalg::Refinement> Refiner::refine(const Residuals &residuals,
     return refined(leeway, matrix, inverse, direction, timing);
 }
 
+void Refiner::invert(const linalg::Inverse &inverse, Iterate &direction, Timing timing)
+{
+    stack(direction, solution_.column(0));
+    inverse.solve(solution_, timing);
+    unstack(solution_.column(0), direction);
+}
+
 linalg::Refinement Refiner::refined(const Leeway::Grant *leeway,
                                     const linalg::Operator &matrix,
                                     const linalg::Inverse &inverse,
