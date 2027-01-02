@@ -56,6 +56,7 @@ using biyos::test::stars;
 
 constexpr std::size_t kAttempts = 5000;
 constexpr Index kLeaves = 600;
+constexpr Index kMany = 7000;
 constexpr Index kHub = 40;
 constexpr Index kWide = 3;
 constexpr Index kSquare = 60;
@@ -65,9 +66,9 @@ Matrix indefinite_matrix()
     return indefinite(1, kSizes).matrix;
 }
 
-Matrix hub()
+Matrix hub(Index leaves)
 {
-    const Index size = kLeaves + kHub;
+    const Index size = leaves + kHub;
     std::vector<Offset> starts{0};
     std::vector<Index> rows;
     std::vector<Real> values;
@@ -75,7 +76,7 @@ Matrix hub()
     {
         rows.push_back(j);
         values.push_back(size);
-        for (Index i = (std::max)(j + 1, kLeaves); i < size; ++i)
+        for (Index i = (std::max)(j + 1, leaves); i < size; ++i)
         {
             rows.push_back(i);
             values.push_back(1.0);
@@ -109,6 +110,14 @@ std::size_t solve_allocations(LinearSolver &solver, Index size, Index columns, T
     return allocations() - first;
 }
 
+Block solved(LinearSolver &solver, Index size, Index columns, Timing timing)
+{
+    Block x(size, columns);
+    std::ranges::fill(x.values(), 1.0);
+    solver.solve(Part::All, x, timing);
+    return x;
+}
+
 struct Trial
 {
     bool failed;
@@ -116,7 +125,7 @@ struct Trial
     Block x;
 };
 
-Trial tried(const Matrix &a, std::size_t successes)
+Trial factored(const Matrix &a, std::size_t successes)
 {
     const auto env = linalg_env();
     TimingTree tree;
@@ -125,10 +134,39 @@ Trial tried(const Matrix &a, std::size_t successes)
     solver->analyse(a.pattern(), {}, timing);
     const bool failed = exhausted(successes, [&] { solver->factor(a.values(), timing); });
     const Index delayed = solver->factor(a.values(), timing).delayed;
-    Block x(a.pattern().size(), 1);
-    std::ranges::fill(x.values(), 1.0);
-    solver->solve(Part::All, x, timing);
-    return {.failed = failed, .delayed = delayed, .x = std::move(x)};
+    EXPECT_GT(delayed, 0);
+    return {.failed = failed,
+            .delayed = delayed,
+            .x = solved(*solver, a.pattern().size(), 1, timing)};
+}
+
+Trial widened(const Matrix &a, std::size_t successes)
+{
+    const auto env = linalg_env();
+    TimingTree tree;
+    const Timing timing{env->stream(), tree};
+    const Index size = a.pattern().size();
+    const auto solver = env->registry().make<LinearSolver>("multifrontal", Lookup(env->options()));
+    solver->analyse(a.pattern(), {}, timing);
+    const Index delayed = solver->factor(a.values(), timing).delayed;
+    const bool failed = exhausted(successes, [&] { solved(*solver, size, kWide, timing); });
+    return {.failed = failed, .delayed = delayed, .x = solved(*solver, size, kWide, timing)};
+}
+
+void expect_retried(const Matrix &a, Trial (*tried)(const Matrix &, std::size_t))
+{
+    const Trial calm = tried(a, kAttempts);
+    ASSERT_FALSE(calm.failed);
+    std::size_t successes = 0;
+    Trial trial = tried(a, successes);
+    while (trial.failed && successes < kAttempts)
+    {
+        EXPECT_EQ(trial.delayed, calm.delayed);
+        EXPECT_TRUE(std::ranges::equal(trial.x.values(), calm.x.values(), identical)) << successes;
+        trial = tried(a, ++successes);
+    }
+    EXPECT_GT(successes, 0U);
+    EXPECT_LT(successes, kAttempts);
 }
 
 void expect_quiet(const Matrix &a, const Hints &hints)
@@ -222,7 +260,7 @@ TEST(AllocationTest, Width)
     const auto env = linalg_env();
     TimingTree tree;
     const Timing timing{env->stream(), tree};
-    const Matrix a = hub();
+    const Matrix a = hub(kLeaves);
     const Index size = a.pattern().size();
     const auto solver = env->registry().make<LinearSolver>("multifrontal", Lookup(env->options()));
     const std::size_t first = allocated_bytes();
@@ -241,18 +279,10 @@ TEST(AllocationTest, Width)
 
 TEST(AllocationTest, Retried)
 {
-    const Matrix a = delayed(kSquare);
-    const Trial calm = tried(a, kAttempts);
-    ASSERT_FALSE(calm.failed);
-    EXPECT_GT(calm.delayed, 0);
-    std::size_t successes = 0;
-    Trial trial = tried(a, successes);
-    while (trial.failed && successes < kAttempts)
-    {
-        EXPECT_EQ(trial.delayed, calm.delayed);
-        EXPECT_TRUE(std::ranges::equal(trial.x.values(), calm.x.values(), identical)) << successes;
-        trial = tried(a, ++successes);
-    }
-    EXPECT_GT(successes, 0U);
-    EXPECT_LT(successes, kAttempts);
+    expect_retried(delayed(kSquare), factored);
+}
+
+TEST(AllocationTest, Widened)
+{
+    expect_retried(hub(kMany), widened);
 }

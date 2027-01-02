@@ -174,6 +174,7 @@ constexpr Index kShort = 8;
 constexpr Index kLong = 128;
 constexpr Real kRoomy = 5.0;
 constexpr std::string_view kRegrown = "factor storage regrown";
+constexpr std::string_view kWidened = "solve workspace regrown";
 
 class Silent final : public Pivoting
 {
@@ -520,7 +521,7 @@ void expect_regrown(const Event &event, const std::vector<std::string> &values)
 
 void expect_widened(const Event &event, const std::vector<std::string> &values)
 {
-    expect_event(event, "solve workspace regrown", {"front", "held", "columns"}, values);
+    expect_event(event, kWidened, {"front", "held", "columns"}, values);
 }
 
 template <typename R, typename Made> struct Counted
@@ -941,6 +942,24 @@ TEST_F(MultifrontalTest, Parted)
     expect_parts(*solver, a);
     ASSERT_EQ(events_.size(), 1U);
     expect_widened(events_[0], {"140", "1600", std::to_string(LinearSolver::kPanel)});
+}
+
+TEST_F(MultifrontalTest, Wide)
+{
+    record();
+    const Matrix a = early(1, kWidth, kTail);
+    const Block wide(a.pattern().size(), 2);
+    std::vector<Real> calm(a.values().begin(), a.values().end());
+    std::ranges::replace(calm, 0.0, 1.0);
+    const auto solver = made({.amd = false, .costs = kUnmerged, .slack = 0.0});
+    EXPECT_EQ(factored(*solver, {a.pattern(), calm}).delayed, 0);
+    solved(*solver, Part::All, wide);
+    events_.clear();
+    EXPECT_EQ(solver->factor(a.values(), timing_).delayed, 1);
+    EXPECT_EQ(std::ranges::count(events_, kWidened, &Event::text), 1);
+    events_.clear();
+    solved(*solver, Part::All, wide);
+    EXPECT_TRUE(events_.empty());
 }
 
 TEST_F(MultifrontalTest, Early)
