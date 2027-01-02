@@ -40,7 +40,6 @@ using biyos::linalg::LinearSolver;
 using biyos::linalg::Matrix;
 using biyos::linalg::Part;
 using biyos::linalg::Report;
-using biyos::test::applied;
 using biyos::test::assemble;
 using biyos::test::badly_scaled;
 using biyos::test::bits_of;
